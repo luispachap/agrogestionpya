@@ -21,3 +21,18 @@ export function subDeParcela(p, ranchos) {
   const ha = Number(p?.hectareas);
   return [rancho && rancho !== p?.nombre ? rancho : "", p?.cultivo || "", ha > 0 ? `${ha} ha` : ""].filter(Boolean).join(" · ");
 }
+
+// «Igual que la última vez»: lo último que hizo ESA persona (su parcela y su actividad), para ofrecerlo de un toque.
+// Sólo llena la captura; la persona todavía revisa y confirma. No se ofrece lo cancelado ni una parcela que ya no existe.
+export function ultimaDe(actividades, parcelas, personaId) {
+  if (!personaId) return null;
+  const suyas = (actividades || []).filter(a => a && !a.cancelado && a.registradoPor?.id === personaId && a.parcelaId && a.tipo && !a.pendienteAprobacion);
+  if (!suyas.length) return null;
+  const llave = (a) => `${a.fecha || ""}|${a.capturado || a._actualizado || ""}`;
+  const u = suyas.reduce((m, a) => (llave(a) >= llave(m) ? a : m));
+  const parcela = (parcelas || []).find(p => p.id === u.parcelaId);
+  return parcela ? { parcelaId: u.parcelaId, parcela: parcela.nombre, tipo: u.tipo, fecha: u.fecha || "" } : null;
+}
+
+// Las horas de siempre, de un toque (la barra sigue para las demás).
+export const HORAS_RAPIDAS = [4, 6, 8, 10];

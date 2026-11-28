@@ -71,6 +71,21 @@ with sync_playwright() as p:
     listo = T.locator(".reg-step .btn-accent").last
     tocar(T, listo, "Registrar"); T.wait_for_timeout(500)
     caso("el trabajador registra su día en cuatro toques, sin deslizar", len(toques) == 4 and not resumen(), resumen() or [t[0] for t in toques])
+    # ── 2b · Igual que la última vez ──
+    T.wait_for_timeout(3200); toques.clear()
+    caso("al día siguiente se le ofrece «igual que la última vez» con lo que hizo", T.locator(".igual-ultima").count() == 1 and "Deshierbe en SAN INVENTADO 2" in T.locator(".igual-ultima").inner_text(), T.locator("body").inner_text()[:300])
+    tocar(T, T.locator(".igual-ultima"), "igual que la última")
+    tocar(T, T.locator(".horas-rapidas .tab-pill", has_text="6 h"), "seis horas")
+    tocar(T, T.get_by_role("button", name="Continuar →"), "Continuar")
+    tx = T.locator(".reg-step").inner_text()
+    caso("sólo llenó la captura: todavía se revisa antes de guardar", "Deshierbe" in tx and "SAN INVENTADO 2" in tx and "6" in tx, tx[:400])
+    tocar(T, T.locator(".reg-step .btn-accent").last, "Registrar"); T.wait_for_timeout(500)
+    acts = T.evaluate("() => JSON.parse(localStorage.getItem('agro_v8:local')).actividades || []")
+    caso("repetir lo de ayer con otras horas son cuatro toques, tres si son las mismas", len(toques) == 4 and not resumen() and len(acts) == 2 and acts[-1].get("horas_trab") == 6 and acts[-1].get("tipo") == "Deshierbe", [resumen(), len(acts), acts and acts[-1].get("horas_trab")])
+    ir(E, "registrar-actividad"); E.get_by_placeholder("Buscar a la persona…").fill("carla"); E.wait_for_timeout(200); E.locator(".parcela-card", has_text="CARLA INVENTADA").click(); E.wait_for_timeout(400)
+    caso("al encargado se le ofrece lo último de ESA persona", E.locator(".igual-ultima").count() == 1 and "Riego en SAN INVENTADO 10" in E.locator(".igual-ultima").inner_text())
+    E.evaluate("p => window.__agroIr(p)", "home"); E.wait_for_timeout(300); ir(E, "registrar-actividad"); E.get_by_placeholder("Buscar a la persona…").fill("beto"); E.wait_for_timeout(200); E.locator(".parcela-card", has_text="BETO INVENTADA").click(); E.wait_for_timeout(400)
+    caso("y de quien no ha registrado nada no se ofrece nada", E.locator(".igual-ultima").count() == 0)
     # ── 3 · Teclado de números y escribir encima ──
     A = abre("Admin", "7391"); ir(A, "caja"); A.get_by_role("button", name="+ Movimiento").click(); A.wait_for_timeout(400)
     monto = A.locator("input[type=number]").first

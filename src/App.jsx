@@ -178,7 +178,7 @@ import { conSelloOriginal } from "./filas.js";
 import { marcarEspacio, llavesQueSeReinician, loDeAntes, sobreDeRespaldo, revisarRespaldo, soloLoCapturado, LLAVES_ANTERIORES } from "./espacio.js";
 import { registrarFallo, mandarFallos, vigilarFallos, contextoDeFallos, leerFallos, fallosDeEsteAparato } from "./fallosRed.js";
 import { resumenDeFallos, CLASES as CLASES_DE_FALLO } from "./fallos.js";
-import { coincide, subDeParcela, pideBuscador } from "./facilidad.js";
+import { coincide, subDeParcela, pideBuscador, ultimaDe, HORAS_RAPIDAS } from "./facilidad.js";
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo, consumoPorHora } from "./maquinaria.js";
 
@@ -641,6 +641,10 @@ textarea.inp{min-height:90px;resize:none;}
 .top-bar .btn-ghost{min-width:44px;min-height:44px;}
 .tab-pill,.btn-sm{min-height:40px;}
 .fam-p{min-height:42px;}
+.jor-acc button{min-height:40px;}
+.igual-ultima{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;background:rgba(228,178,63,.10);border:1.5px solid var(--accent);border-radius:16px;padding:12px 16px;margin-bottom:14px;cursor:pointer;color:var(--text);font-family:'Nunito',sans-serif;}
+.igual-ultima .iu-t{font-weight:800;font-size:15px;color:var(--accent);}.igual-ultima .iu-s{font-size:13px;color:var(--muted);}
+.horas-rapidas{display:flex;gap:8px;justify-content:center;margin:4px 0 12px;}
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:flex;align-items:flex-end;justify-content:center;animation:fadeIn .2s;}
 .modal-sheet{background:var(--surface);width:100%;max-width:480px;max-height:88vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:20px;animation:slideUp .28s cubic-bezier(.25,.46,.45,.94);}
 @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
@@ -5367,6 +5371,21 @@ const QUE_PASO = {
   borro: { verbo: "borró", color: "var(--red)" },
   cambio: { verbo: "cambió", color: "var(--muted)" },
 };
+// «Igual que la última vez»: un toque llena parcela y actividad con lo último de esa persona. Todavía se revisa y se confirma.
+function IgualQueLaUltima({ ultima, onUsar }) {
+  if (!ultima) return null;
+  return (
+    <button type="button" className="igual-ultima" onClick={onUsar}>
+      <span className="iu-t">Igual que la última vez</span>
+      <span className="iu-s">{ultima.tipo} en {ultima.parcela}{ultima.fecha ? ` · ${ultima.fecha.slice(8, 10)}/${ultima.fecha.slice(5, 7)}` : ""}</span>
+    </button>
+  );
+}
+// Las horas de siempre, de un toque; la barra sigue para medias horas y lo demás.
+function HorasRapidas({ valor, onCambio }) {
+  return <div className="horas-rapidas">{HORAS_RAPIDAS.map(h => <button type="button" key={h} className={`tab-pill${Number(valor) === h ? " active" : ""}`} onClick={() => onCambio(h)}>{h} h</button>)}</div>;
+}
+
 // El buscador de una lista para escoger (gente, parcelas): sale sólo cuando la lista ya no cabe en una pantalla.
 function BuscarEnLista({ lista, valor, onCambio, que }) {
   if (!pideBuscador(lista)) return null;
@@ -12724,6 +12743,7 @@ function TrabReg({ data, add, upd, setInv, session, online, onLogout, onNav }) {
             )}
             <div className="big-question">¿Dónde trabajaste?</div>
             <div className="big-sub">Selecciona la parcela</div>
+            {(() => { const u = ultimaDe(data.actividades, data.parcelas, session.id); return <IgualQueLaUltima ultima={u} onUsar={() => { setForm(f => ({ ...f, parcelaId: u.parcelaId, tipo: u.tipo })); setPaso(3); }} />; })()}
             {!gps
               ? <button className="btn btn-outline mb-3" onClick={obtenerGPS} disabled={gpsLoading}>{gpsLoading ? <><span className="spinner" />&nbsp;Localizando...</> : "Usar mi ubicación"}</button>
               : <div className="gps-chip mb-3"><Ic e="📍" /> {gps.simulado ? "Ubicación demo" : "GPS activo"} — más cercanas primero</div>}
@@ -12776,6 +12796,7 @@ function TrabReg({ data, add, upd, setInv, session, online, onLogout, onNav }) {
             <div className="big-question">¿Cuántas horas?</div>
             <div className="big-sub">{form.tipo}</div>
             <div className="horas-display"><div className="horas-big">{form.horas_trab}</div><div className="horas-unit">horas</div></div>
+            <HorasRapidas valor={form.horas_trab} onCambio={h => setForm(f => ({ ...f, horas_trab: h }))} />
             <input type="range" className="horas-slider mb-3" min="1" max="12" step="0.5" value={form.horas_trab} onChange={e => setForm(f => ({ ...f, horas_trab: parseFloat(e.target.value) }))} />
             <div className="divider" />
             {categoria === "tractorista" ? (
@@ -16151,6 +16172,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
           <>
             <div className="big-question">¿En qué parcela?</div>
             <div className="big-sub">Selecciona dónde se trabajó</div>
+            {(() => { const u = ultimaDe(data.actividades, data.parcelas, form.ejecutorId); return <IgualQueLaUltima ultima={u} onUsar={() => { setForm(f => ({ ...f, parcelaId: u.parcelaId, cultivoBodega: "", tipo: u.tipo })); setPaso(3); }} />; })()}
             <BuscarEnLista lista={data.parcelas} valor={busca} onCambio={setBusca} que="la parcela" />
             {data.parcelas.filter(p => (p.clave || "") !== "BOD" && !(p.nombre || "").toUpperCase().includes("BODEGA") && coincide(busca, p.nombre, subDeParcela(p, data.ranchos))).map(p => {
               const sug = getSugerencia(p, mesActual());
@@ -16237,6 +16259,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
                 <div className="form-group">
                   <label className="form-label">Horas trabajadas</label>
                   <div className="horas-display"><div className="horas-big">{form.horas_trab}</div><div className="horas-unit">horas</div></div>
+                  <HorasRapidas valor={form.horas_trab} onCambio={h => setForm(f => ({ ...f, horas_trab: h }))} />
                   <input type="range" className="horas-slider" min="1" max="12" step="0.5" value={form.horas_trab} onChange={e => setForm(f => ({ ...f, horas_trab: parseFloat(e.target.value) }))} />
                 </div>
                 <div className="form-group">

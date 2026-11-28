@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coincide, subDeParcela, pideBuscador } from "./facilidad.js";
+import { coincide, subDeParcela, pideBuscador, ultimaDe } from "./facilidad.js";
 
 test("buscar_no_pide_acentos_ni_orden_ni_la_palabra_completa", () => {
   assert.ok(coincide("san fel 2", "San Felipe 2"));
@@ -24,4 +24,19 @@ test("el_buscador_sale_cuando_la_lista_ya_no_cabe_en_una_pantalla", () => {
   assert.equal(pideBuscador(Array(8).fill(0)), false);
   assert.equal(pideBuscador(Array(9).fill(0)), true);
   assert.equal(pideBuscador(null), false);
+});
+
+test("igual_que_la_ultima_vez_es_lo_ultimo_de_esa_persona_no_de_otra_ni_lo_cancelado", () => {
+  const parcelas = [{ id: "p1", nombre: "San Felipe 1" }, { id: "p2", nombre: "San Felipe 2" }];
+  const acts = [
+    { id: "a1", fecha: "2026-11-25", parcelaId: "p1", tipo: "Riego", registradoPor: { id: "ana" } },
+    { id: "a2", fecha: "2026-11-27", parcelaId: "p2", tipo: "Deshierbe", registradoPor: { id: "ana" } },
+    { id: "a3", fecha: "2026-11-28", parcelaId: "p1", tipo: "Siembra", registradoPor: { id: "ana" }, cancelado: { motivo: "error" } },
+    { id: "a4", fecha: "2026-11-28", parcelaId: "p1", tipo: "Cosecha", registradoPor: { id: "beto" } },
+    { id: "a5", fecha: "2026-11-28", parcelaId: "p-ya-no-esta", tipo: "Riego", registradoPor: { id: "carla" } },
+  ];
+  assert.deepEqual(ultimaDe(acts, parcelas, "ana"), { parcelaId: "p2", parcela: "San Felipe 2", tipo: "Deshierbe", fecha: "2026-11-27" });
+  assert.equal(ultimaDe(acts, parcelas, "carla"), null, "una parcela que ya no existe no se ofrece");
+  assert.equal(ultimaDe(acts, parcelas, "nadie"), null);
+  assert.equal(ultimaDe(acts, parcelas, ""), null);
 });
