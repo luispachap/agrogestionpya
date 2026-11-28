@@ -178,12 +178,21 @@ import { conSelloOriginal } from "./filas.js";
 import { marcarEspacio, llavesQueSeReinician, loDeAntes, sobreDeRespaldo, revisarRespaldo, soloLoCapturado, LLAVES_ANTERIORES } from "./espacio.js";
 import { registrarFallo, mandarFallos, vigilarFallos, contextoDeFallos, leerFallos, fallosDeEsteAparato } from "./fallosRed.js";
 import { resumenDeFallos, CLASES as CLASES_DE_FALLO } from "./fallos.js";
+import { coincide, subDeParcela, pideBuscador } from "./facilidad.js";
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo, consumoPorHora } from "./maquinaria.js";
 
 // Aplicar el tema guardado (oscuro/claro) antes del primer render.
 aplicarTemaGuardado();
 vigilarFallos();   // lo que nadie atrape queda anotado (src/fallos.js)
+// Todo campo de número abre el teclado de números (en iPhone, sin esto sale el de letras con números arriba), y al
+// tocarlo queda seleccionado lo que traía: escribir encima lo reemplaza, no hay que borrar primero.
+if (typeof document !== "undefined") document.addEventListener("focusin", (e) => {
+  const el = e.target;
+  if (!el || el.tagName !== "INPUT" || el.type !== "number") return;
+  if (!el.getAttribute("inputmode")) el.setAttribute("inputmode", "decimal");
+  setTimeout(() => { try { if (document.activeElement === el && el.value !== "") el.select(); } catch { /* hay navegadores que no dejan seleccionar un número */ } }, 0);
+});
 
 /* ════════════ LOGO ════════════ */
 /* Logo de Agroselectos P&A en formato base64. */
@@ -211,7 +220,7 @@ input,select,textarea{font-family:'Nunito',-apple-system,system-ui,sans-serif;}
 ::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:#16200D;}::-webkit-scrollbar-thumb{background:#3A4A22;border-radius:2px;}
 :root{--pincel-1:#2F6B3A;--pincel-2:#2F5B7A;--pincel-3:#7A5A1E;--pincel-4:#6B2F5E;--pincel-5:#2F6B6B;--pincel-6:#6B3A2F;--bg:#0C1207;--surface:#151D0E;--card:#131B0B;--card2:#0E1408;--border:#2B361B;--border-soft:#22301399;--accent:#E4B23F;--accent-deep:#C99427;--gold:#E4B23F;--red:#E36464;--blue:#6FB4E2;--text:#F4F1E2;--muted:#8FA077;--safe:#9FD648;--money:#C6F067;--brand:#84C001;--shadow:0 2px 10px rgba(0,0,0,.28);--shadow-lg:0 18px 44px rgba(0,0,0,.45);--ring:0 0 0 3px rgba(228,178,63,.16);}
 .app{display:flex;flex-direction:column;min-height:100vh;max-width:480px;margin:0 auto;position:relative;background:#0C1207;}
-.screen{flex:1;overflow-y:auto;padding-bottom:80px;}
+.screen{flex:1;overflow-y:auto;padding-bottom:150px;}
 .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:rgba(12,18,7,.97);backdrop-filter:blur(20px);border-top:1px solid var(--border);display:flex;z-index:50;padding:8px 4px 12px;}
 .bn-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border:none;background:transparent;cursor:pointer;color:var(--muted);transition:color .15s;font-family:'Nunito',sans-serif;position:relative;}
 .bn-item.active{color:var(--accent);}
@@ -624,6 +633,14 @@ textarea.inp{min-height:90px;resize:none;}
 .success-sub{font-size:15px;color:var(--muted);}
 .ai-fab{position:fixed;bottom:90px;right:20px;width:52px;height:52px;border-radius:50%;background:var(--accent);border:none;box-shadow:0 8px 24px rgba(228,178,63,.35);cursor:pointer;font-size:22px;z-index:60;transition:all .2s;}
 .ai-fab:active{transform:scale(.92);}
+/* FACILIDAD DE CAPTURA (28 nov): al capturar paso a paso el botón de seguir va SIEMPRE a la vista, pegado abajo, y el
+   flotante de Mensajes se quita de ahí para no taparlo. Lo que se toca mide al menos 40 px. */
+.app:has(.reg-step) .ai-fab{display:none;}
+.reg-step > .gap-row:has(> .btn-accent){position:fixed;left:0;right:0;margin:0 auto;max-width:480px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:40;background:var(--bg);padding:10px 20px 12px;box-shadow:0 -14px 14px -8px var(--bg);}
+.reg-step:has(> .gap-row > .btn-accent){padding-bottom:96px;}
+.top-bar .btn-ghost{min-width:44px;min-height:44px;}
+.tab-pill,.btn-sm{min-height:40px;}
+.fam-p{min-height:42px;}
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:flex;align-items:flex-end;justify-content:center;animation:fadeIn .2s;}
 .modal-sheet{background:var(--surface);width:100%;max-width:480px;max-height:88vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:20px;animation:slideUp .28s cubic-bezier(.25,.46,.45,.94);}
 @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
@@ -704,6 +721,7 @@ textarea.inp{min-height:90px;resize:none;}
 
 /* ════ TABLETA DE PIE (600 a 899px): la misma app del teléfono, a todo lo ancho ════ */
 @media (min-width:600px) and (max-width:899px){
+  .reg-step > .gap-row:has(> .btn-accent){max-width:none;}
   .app{max-width:none;}
   .bottom-nav{max-width:none;justify-content:center;gap:24px;}
   .bn-item{flex:0 1 120px;}
@@ -725,7 +743,8 @@ textarea.inp{min-height:90px;resize:none;}
 @media (min-width:900px){
   body{background:var(--bg);}
   .app{max-width:1680px;padding-left:252px;}
-  .screen{padding-bottom:24px;}
+  .screen{padding-bottom:96px;}
+  .reg-step > .gap-row:has(> .btn-accent){bottom:0;max-width:none;left:calc(max(0px, 50% - 840px) + 252px);right:max(0px, calc(50% - 840px));padding:12px 28px 16px;}
   .bottom-nav{top:0;bottom:0;left:max(0px,calc(50% - 840px));right:auto;transform:none;width:252px;max-width:252px;flex-direction:column;border-top:none;border-right:1px solid var(--border);padding:18px 10px;gap:2px;justify-content:flex-start;overflow-y:auto;scrollbar-width:thin;}
   .bn-item{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 12px;border-radius:10px;width:100%;}
   .bn-item.active{background:rgba(228,178,63,.12);}
@@ -5348,6 +5367,12 @@ const QUE_PASO = {
   borro: { verbo: "borró", color: "var(--red)" },
   cambio: { verbo: "cambió", color: "var(--muted)" },
 };
+// El buscador de una lista para escoger (gente, parcelas): sale sólo cuando la lista ya no cabe en una pantalla.
+function BuscarEnLista({ lista, valor, onCambio, que }) {
+  if (!pideBuscador(lista)) return null;
+  return <input className="inp mb-3 buscar-lista" type="search" enterKeyHint="search" autoComplete="off" placeholder={`Buscar ${que}…`} aria-label={`Buscar ${que}`} value={valor} onChange={e => onCambio(e.target.value)} />;
+}
+
 // Sólo en desarrollo: una pantalla que truena, para probar que el fallo queda anotado (pruebas/fallos_navegador.py).
 function TronarAProposito() { throw new Error("pantalla de prueba que truena"); }
 
@@ -12471,6 +12496,7 @@ function AvisoHorometro({ data, maquinaId, form }) {
 }
 
 function TrabReg({ data, add, upd, setInv, session, online, onLogout, onNav }) {
+  const [busca, setBusca] = useState("");
   const [paso, setPaso] = useState(1);
   const FORM0 = { parcelaId: "", tipo: "", horas_trab: 8, maquinariaId: "", insumos: [], observaciones: "", fecha: null, extras: {}, cosechaCant: "", cosechaUnidad: "kg", hectareas_trab: "" };
   const [form, setForm] = useState(FORM0);
@@ -12701,15 +12727,16 @@ function TrabReg({ data, add, upd, setInv, session, online, onLogout, onNav }) {
             {!gps
               ? <button className="btn btn-outline mb-3" onClick={obtenerGPS} disabled={gpsLoading}>{gpsLoading ? <><span className="spinner" />&nbsp;Localizando...</> : "Usar mi ubicación"}</button>
               : <div className="gps-chip mb-3"><Ic e="📍" /> {gps.simulado ? "Ubicación demo" : "GPS activo"} — más cercanas primero</div>}
-            {parcOrd.map(p => {
+            <BuscarEnLista lista={parcOrd} valor={busca} onCambio={setBusca} que="la parcela" />
+            {parcOrd.filter(p => coincide(busca, p.nombre, subDeParcela(p, data.ranchos))).map(p => {
               const dist = gps ? distKm(gps.lat, gps.lng, p.lat, p.lng) : null;
               const sug = getSugerencia(p, mes);
               return (
                 <div key={p.id} className={`parcela-card${form.parcelaId === p.id ? " active" : ""}`} onClick={() => { setForm(f => ({ ...f, parcelaId: p.id })); setPaso(2); }}>
-                  {p.foto ? <Foto src={p.foto} className="parcela-thumb" alt="" /> : <div className="parcela-thumb-ph"><Ic e={p.emoji} /></div>}
+                  {p.foto ? <Foto src={p.foto} className="parcela-thumb" alt="" /> : <div className="parcela-thumb-ph"><Ic e={p.emoji || "🗺️"} /></div>}
                   <div className="parcela-body">
                     <div className="pc-name">{p.nombre}</div>
-                    <div className="pc-sub">{p.cultivo} · {p.hectareas} ha</div>
+                    <div className="pc-sub">{subDeParcela(p, data.ranchos)}</div>
                     {sug && <div className="pc-tag"><Ic e="💡" /> {sug.actividad} este mes</div>}
                   </div>
                   {dist !== null && <div className="pc-dist"><span style={{ fontSize: 13, fontWeight: 800, color: "var(--accent)" }}>{dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}</span><span style={{ fontSize: 10, color: "var(--muted)" }}>de aquí</span></div>}
@@ -12995,6 +13022,7 @@ function TrabReporte({ data, add, session, onLogout }) {
 
 /* ════════════ CUADRILLA — REGISTRO DE JORNADA ════════════ */
 function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout }) {
+  const [busca, setBusca] = useState("");
   const [paso, setPaso] = useState(1);
   const FORM0 = { parcelaId: "", tipo: "", modalidad: "jornal", tarifa: 0, unidades: 0, personas: session.miembros || 1, insumos: [], observaciones: "", fecha: null, flete: session.flete_dia || 0, cosechaCant: "", cosechaUnidad: "kg", hectareas_trab: "" };
   const [form, setForm] = useState(FORM0);
@@ -13078,15 +13106,16 @@ function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout }) {
             {!gps
               ? <button className="btn btn-outline mb-3" onClick={obtenerGPS} disabled={gpsLoading}>{gpsLoading ? <><span className="spinner" />&nbsp;Localizando...</> : "Usar ubicación"}</button>
               : <div className="gps-chip mb-3"><Ic e="📍" /> {gps.simulado ? "Ubicación demo" : "GPS activo"}</div>}
-            {parcOrd.map(p => {
+            <BuscarEnLista lista={parcOrd} valor={busca} onCambio={setBusca} que="la parcela" />
+            {parcOrd.filter(p => coincide(busca, p.nombre, subDeParcela(p, data.ranchos))).map(p => {
               const dist = gps ? distKm(gps.lat, gps.lng, p.lat, p.lng) : null;
               const sug = getSugerencia(p, mesActual());
               return (
                 <div key={p.id} className={`parcela-card${form.parcelaId === p.id ? " active" : ""}`} onClick={() => { setForm(f => ({ ...f, parcelaId: p.id })); setPaso(2); }}>
-                  {p.foto ? <Foto src={p.foto} className="parcela-thumb" alt="" /> : <div className="parcela-thumb-ph"><Ic e={p.emoji} /></div>}
+                  {p.foto ? <Foto src={p.foto} className="parcela-thumb" alt="" /> : <div className="parcela-thumb-ph"><Ic e={p.emoji || "🗺️"} /></div>}
                   <div className="parcela-body">
                     <div className="pc-name">{p.nombre}</div>
-                    <div className="pc-sub">{p.cultivo} · {p.hectareas} ha</div>
+                    <div className="pc-sub">{subDeParcela(p, data.ranchos)}</div>
                     {sug && <div className="pc-tag"><Ic e="💡" /> {sug.actividad} este mes</div>}
                   </div>
                   {dist !== null && <div className="pc-dist"><span style={{ fontSize: 13, fontWeight: 800, color: "var(--accent)" }}>{dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}</span></div>}
@@ -14282,7 +14311,7 @@ function ExternoReg({ data, add, setInv, session, online, onLogout }) {
               const sug = getSugerencia(p, mesActual());
               return (
                 <div key={p.id} className={`parcela-card${form.parcelaId === p.id ? " active" : ""}`} onClick={() => { setForm(f => ({ ...f, parcelaId: p.id })); setPaso(2); }}>
-                  {p.foto ? <Foto src={p.foto} className="parcela-thumb" alt="" /> : <div className="parcela-thumb-ph"><Ic e={p.emoji} /></div>}
+                  {p.foto ? <Foto src={p.foto} className="parcela-thumb" alt="" /> : <div className="parcela-thumb-ph"><Ic e={p.emoji || "🗺️"} /></div>}
                   <div className="parcela-body">
                     <div className="pc-name">{p.nombre}</div>
                     <div className="pc-sub">{p.cultivo || "Sin cultivo"} · {p.hectareas} ha</div>
@@ -15959,6 +15988,8 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
    de cualquier trabajador o cuadrilla, incluyendo insumos y cosecha. */
 function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
   const [paso, setPaso] = useState(1);
+  const [busca, setBusca] = useState("");
+  useEffect(() => { setBusca(""); }, [paso]);
   const FORM0 = {
     ejecutorTipo: "", ejecutorId: "", parcelaId: "", cultivoBodega: "", siembraId: "", tipo: "", fecha: today(),
     horas_trab: 8, maquinariaId: "", insumos: [], observaciones: "",
@@ -16072,7 +16103,8 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
           <>
             <div className="big-question">¿Quién realizó el trabajo?</div>
             <div className="big-sub">Registra la actividad a nombre de un trabajador, encargado o cuadrilla</div>
-            {session.role === "encargado" && (data.encargados || []).find(e => e.id === session.id) && (
+            <BuscarEnLista lista={data.trabajadores} valor={busca} onCambio={setBusca} que="a la persona" />
+            {session.role === "encargado" && (data.encargados || []).find(e => e.id === session.id) && coincide(busca, session.nombre) && (
               <>
                 <div className="card-title mb-2">Yo mismo</div>
                 <div className={`parcela-card${form.ejecutorTipo === "encargado" && form.ejecutorId === session.id ? " active" : ""}`}
@@ -16083,7 +16115,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
               </>
             )}
             <div className="card-title mb-2 mt-3">Trabajadores de planta</div>
-            {data.trabajadores.map(t => (
+            {data.trabajadores.filter(t => coincide(busca, t.nombre)).map(t => (
               <div key={t.id} className={`parcela-card${form.ejecutorTipo === "planta" && form.ejecutorId === t.id ? " active" : ""}`}
                 onClick={() => { setForm(f => ({ ...f, ejecutorTipo: "planta", ejecutorId: t.id })); setPaso(2); }}>
                 <div className="parcela-thumb-ph"><Ic e="👷" /></div>
@@ -16093,7 +16125,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
             {(data.encargados || []).length > 0 && (
               <>
                 <div className="card-title mb-2 mt-3">Encargados</div>
-                {data.encargados.filter(e => !(session.role === "encargado" && e.id === session.id)).map(e => (
+                {data.encargados.filter(e => !(session.role === "encargado" && e.id === session.id) && coincide(busca, e.nombre)).map(e => (
                   <div key={e.id} className={`parcela-card${form.ejecutorTipo === "encargado" && form.ejecutorId === e.id ? " active" : ""}`}
                     onClick={() => { setForm(f => ({ ...f, ejecutorTipo: "encargado", ejecutorId: e.id })); setPaso(2); }}>
                     <div className="parcela-thumb-ph"><Ic e="🧰" /></div>
@@ -16119,14 +16151,15 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
           <>
             <div className="big-question">¿En qué parcela?</div>
             <div className="big-sub">Selecciona dónde se trabajó</div>
-            {data.parcelas.filter(p => (p.clave || "") !== "BOD" && !(p.nombre || "").toUpperCase().includes("BODEGA")).map(p => {
+            <BuscarEnLista lista={data.parcelas} valor={busca} onCambio={setBusca} que="la parcela" />
+            {data.parcelas.filter(p => (p.clave || "") !== "BOD" && !(p.nombre || "").toUpperCase().includes("BODEGA") && coincide(busca, p.nombre, subDeParcela(p, data.ranchos))).map(p => {
               const sug = getSugerencia(p, mesActual());
               return (
                 <div key={p.id} className={`parcela-card${form.parcelaId === p.id ? " active" : ""}`} onClick={() => { setForm(f => ({ ...f, parcelaId: p.id, cultivoBodega: "" })); setPaso(3); }}>
-                  {p.foto ? <Foto src={p.foto} className="parcela-thumb" alt="" /> : <div className="parcela-thumb-ph"><Ic e={p.emoji} /></div>}
+                  {p.foto ? <Foto src={p.foto} className="parcela-thumb" alt="" /> : <div className="parcela-thumb-ph"><Ic e={p.emoji || "🗺️"} /></div>}
                   <div className="parcela-body">
                     <div className="pc-name">{p.nombre}</div>
-                    <div className="pc-sub">{p.cultivo} · {p.hectareas} ha</div>
+                    <div className="pc-sub">{subDeParcela(p, data.ranchos)}</div>
                     {sug && <div className="pc-tag"><Ic e="💡" /> {sug.actividad} este mes</div>}
                   </div>
                 </div>
