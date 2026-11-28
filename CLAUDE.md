@@ -684,6 +684,21 @@ Usuarios reales de la app:
   recorridos corren a 390 px; lo ancho tiene el suyo: `pruebas/ancho_navegador.py` (computadora, tableta acostada y de pie,
   teléfono; que nada se salga de lo ancho). **La barra de fábrica no gasta dos botones en la misma familia** (hay prueba).
   La franja de arriba dice «se reintenta solo» cuando la última pasada de la cola no tuvo respuesta (`reintentando`).
+- **LOS FALLOS DE LA APP QUEDAN ANOTADOS (Luis, 28 nov; hoja 59).** `src/fallos.js` (puro) arma la FICHA de cada fallo:
+  clase (`pantalla` · `codigo` · `promesa` · `base` · `ocupado`), mensaje, rastro, dónde, pantalla, perfil, versión y
+  aparato. **No lleva lo capturado**: `limpiar` quita correos, llaves, números largos y el renglón que Postgres pega al
+  rechazar; el rastro se limpia igual. El mismo fallo en la misma versión es UN renglón con sus veces (`anotar`), y sólo
+  se mandan las veces nuevas. `src/fallosRed.js` los guarda en el aparato (`LLAVES.fallos`) y los manda cada minuto si
+  hay cuenta y señal (`mandarFallos`); **nunca truena y nunca anota que falló anotar**. Entran por tres lados: la
+  pantalla que truena (`ErrorBoundary`), lo que nadie atrapó (`vigilarFallos`: `error` y `unhandledrejection`; la mala
+  señal no cuenta) y el registro que la cola aparta porque la base lo rechazó (`procesarCola`). En la base, tabla
+  `fallos`: anota cualquier cuenta con perfil y sólo a su nombre (la cuenta la pone la base), **lee sólo el
+  superadministrador**, nadie cambia ni borra, tope de 200 por cuenta al día. Se ven en Bitácora → «Fallos de la app»,
+  y Claude los lee de la tabla para corregirlos (`select … from fallos order by recibido desc`). La versión es el
+  nombre del archivo principal del sitio (`index-…`). La pantalla de «Algo salió mal» ya NO ofrece «Reiniciar datos de
+  la app» (borraba lo que no había subido): no lo regreses. La nube de imitación guarda los fallos y los dice al final
+  de cada recorrido (`[nube] la app anotó fallos: …`). Recorrido: `pruebas/fallos_navegador.py` (21); base:
+  `pruebas/base/fallos.test.mjs`. Una clase nueva de fallo se agrega a `CLASES` Y al `check` de la hoja.
 - **`src/pdf.js`**: leer PDF. **Se carga con `import()` dinámico** — pesa ~365 kB
   y sale en su propio archivo, así que sólo lo baja quien abre un PDF. El
   tractorista que nada más captura diésel nunca lo descarga.
@@ -1003,7 +1018,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **231 módulos**, y el
+2. `npm run build` — debe decir "✓ built" y transformar **233 módulos**, y el
    archivo `pdf-*.js` debe seguir saliendo APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.

@@ -53,8 +53,10 @@ class Nube:
     def __init__(self, cuentas, inicio="2026-11-01"):
         self.cuentas = {c["ficha"]: c for c in cuentas}; self.porCorreo = {c["correo"]: c for c in cuentas}
         self.t = {}; self.subidas = []; self.rechazos = []; self.ocupados = []; self.otorgados = {}; self.inicio = inicio; self.caida = False; self.depura = None; self.restaurando = set(); self.restauraciones = []; self.sin_hoja_53 = False; self.reloj = None
+        self.fallos = []    # lo que la app anotó que le falló (hoja 59)
         self.detalle = []   # qué rechazó, a quién y por qué: lo que en el rancho sería «no se pudo subir»
         import atexit
+        atexit.register(lambda: self.fallos and print("   [nube] la app anotó fallos:", "; ".join(sorted({f"{f.get('clase')}·{f.get('pagina')}·{f.get('donde')}·{str(f.get('mensaje'))[:90]}" for f in self.fallos}))[:1500], flush=True))
         atexit.register(lambda: self.detalle and print("   [nube] rechazó:", "; ".join(sorted({f"{t}·{r}·{m}" for t, r, m in self.detalle}))[:1500], flush=True))
     def rechazar(self, tabla, c, porque, f=None):
         self.rechazos.append(tabla); self.detalle.append((tabla, (c or {}).get("rol", "sin sesión"), porque))
@@ -123,6 +125,13 @@ class Nube:
             objeto = "vnd.pgrst.object" in (r.headers.get("accept") or "")
             fila = {"id": c["id"], "nombre": c["nombre"], "rol": c["rol"]} if c else None
             return J(fila if objeto else ([fila] if fila else []))
+        # Como la hoja 59: los fallos de la app se anotan con sesión; sólo el superadministrador los lee.
+        if ruta == "/rest/v1/fallos":
+            if r.method == "POST":
+                if not c: return J({"code": "42501", "message": "sin sesión"}, 401)
+                for f in (cuerpo if isinstance(cuerpo, list) else [cuerpo]): self.fallos.append({**f, "cuenta": c["id"], "recibido": self.ahora()})
+                return J([], 201)
+            return J(self.fallos if c and c["rol"] == "superadmin" else [])
         if ruta == "/rest/v1/operacion": return J({"espacio": E, "inicio_operaciones": self.inicio, "declarado_el": None, "nota": None})
         if not ruta.startswith("/rest/v1/"): return J({})
         tabla = ruta.split("/")[-1]; filas = self.t.setdefault(tabla, {})

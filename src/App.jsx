@@ -176,11 +176,14 @@ import {
 import { revisarConteoInicial, revisarSaldoInicial } from "./arranque.js";
 import { conSelloOriginal } from "./filas.js";
 import { marcarEspacio, llavesQueSeReinician, loDeAntes, sobreDeRespaldo, revisarRespaldo, soloLoCapturado, LLAVES_ANTERIORES } from "./espacio.js";
+import { registrarFallo, mandarFallos, vigilarFallos, contextoDeFallos, leerFallos, fallosDeEsteAparato } from "./fallosRed.js";
+import { resumenDeFallos, CLASES as CLASES_DE_FALLO } from "./fallos.js";
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo, consumoPorHora } from "./maquinaria.js";
 
 // Aplicar el tema guardado (oscuro/claro) antes del primer render.
 aplicarTemaGuardado();
+vigilarFallos();   // lo que nadie atrape queda anotado (src/fallos.js)
 
 /* ════════════ LOGO ════════════ */
 /* Logo de Agroselectos P&A en formato base64. */
@@ -2412,10 +2415,10 @@ function useOffline() {
         // Sin respuesta (mala señal) no es un rechazo: no gasta intentos y se reintenta sola más tarde.
         if (esFallaDeRed(e)) { console.warn(`Cola: sin respuesta al subir ${op.sec}; se reintenta sola.`); sinRespuesta = true; break; }
         // La base encontró OTRO registro con ese identificador y no lo sobrescribió: reintentar no cambia nada. Se aparta ya, y se dice.
-        if (esIdentificadorOcupado(e)) { aApartar.push({ ...op, intentos: (op.intentos || 0) + 1, ultimoError: e.message, ocupado: true }); continue; }
+        if (esIdentificadorOcupado(e)) { aApartar.push({ ...op, intentos: (op.intentos || 0) + 1, ultimoError: e.message, ocupado: true }); registrarFallo("ocupado", e, `${op.sec} · ${op.operacion}`); continue; }
         const intentos = (op.intentos || 0) + 1;
         nuevosIntentos.set(op.id, intentos);
-        if (intentos >= MAX_INTENTOS) aApartar.push({ ...op, intentos, ultimoError: e?.message || "desconocido" });
+        if (intentos >= MAX_INTENTOS) { aApartar.push({ ...op, intentos, ultimoError: e?.message || "desconocido" }); registrarFallo("base", e, `${op.sec} · ${op.operacion}`); }
         console.warn(`Cola: falló ${op.operacion} en ${op.sec} (intento ${intentos}):`, e?.message);
       }
     }
@@ -2426,7 +2429,7 @@ function useOffline() {
       .map(op => nuevosIntentos.has(op.id) ? { ...op, intentos: nuevosIntentos.get(op.id) } : op)
     );
     // Guardar las apartadas (sin perderlas)
-    if (aApartar.length > 0) setFallidas(f => [...f, ...aApartar]);
+    if (aApartar.length > 0) { setFallidas(f => [...f, ...aApartar]); mandarFallos(); }
     setReintentando(sinRespuesta || nuevosIntentos.size > aApartar.filter(o => !o.ocupado).length);
     if (exitosas.size > 0) {
       setJustSynced(true);
@@ -2466,7 +2469,7 @@ function useOffline() {
 class ErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null }; }
   static getDerivedStateFromError(error) { return { error }; }
-  componentDidCatch(error, info) { console.error("AgroGestión error:", error, info); }
+  componentDidCatch(error, info) { console.error("AgroGestión error:", error, info); registrarFallo("pantalla", error, String(info?.componentStack || "").split("\n").map(x => x.trim().replace(/^at /, "").replace(/[ @(].*$/, "")).filter(Boolean).slice(0, 4).join(" < ")); mandarFallos(); }
   render() {
     if (this.state.error) {
       return (
@@ -2475,17 +2478,11 @@ class ErrorBoundary extends Component {
             <div style={{ fontSize: 44, marginBottom: 12 }}><Ic e="🌾" /></div>
             <div className="font-syne font-bold" style={{ fontSize: 18, marginBottom: 8 }}>Algo salió mal</div>
             <div className="text-sm text-muted" style={{ marginBottom: 18 }}>
-              Ocurrió un error al mostrar esta pantalla. Puedes reintentar o, si el problema persiste, reiniciar los datos de la app.
+              Ocurrió un error al mostrar esta pantalla. Lo que capturaste sigue guardado. El fallo ya quedó anotado para corregirlo; mientras, puedes reintentar o volver al inicio.
             </div>
             <button className="btn btn-accent" onClick={() => this.setState({ error: null })}>Reintentar</button>
             <button className="btn btn-outline" style={{ marginTop: 10 }} onClick={() => { if (this.props.onReset) this.props.onReset(); this.setState({ error: null }); }}>Volver al inicio</button>
-            <button className="btn btn-danger" style={{ marginTop: 10 }} onClick={() => {
-              if (confirm("Esto borra de ESTE teléfono los datos de la operación actual (lo que ya subió a la nube se vuelve a bajar; lo que no haya subido se pierde). ¿Continuar?")) {
-                // Nunca se borra TODO el teléfono: ahí vive, aparte, lo de antes.
-                try { llavesQueSeReinician(ESPACIO).forEach(k => window.localStorage.removeItem(k)); } catch {}
-                window.location.reload();
-              }
-            }}>Reiniciar datos de la app</button>
+            {/* Aquí había «Reiniciar datos de la app»: borraba también lo que no había subido. Un fallo de pantalla no se arregla borrando capturas. */}
           </div>
         </div>
       );
@@ -5351,8 +5348,46 @@ const QUE_PASO = {
   borro: { verbo: "borró", color: "var(--red)" },
   cambio: { verbo: "cambió", color: "var(--muted)" },
 };
+// Sólo en desarrollo: una pantalla que truena, para probar que el fallo queda anotado (pruebas/fallos_navegador.py).
+function TronarAProposito() { throw new Error("pantalla de prueba que truena"); }
+
+// Los fallos de la app, para quien administra: qué falló, cuántas veces, en qué pantalla y en qué versión.
+// No trae lo que se capturó: sólo el error. Sirve para saber que algo anda mal y para corregirlo.
+function FallosDeLaApp() {
+  const [estado, setEstado] = useState({ cargando: true, ok: false, filas: [] });
+  const [abierto, setAbierto] = useState(null);
+  useEffect(() => { let vivo = true; mandarFallos().then(() => leerFallos()).then(r => { if (vivo) setEstado({ cargando: false, ...r }); }); return () => { vivo = false; }; }, []);
+  const aqui = fallosDeEsteAparato();
+  const porMandarAqui = aqui.filter(f => (f.veces || 1) > (f.mandadas || 0)).length;
+  const grupos = resumenDeFallos(estado.ok ? estado.filas : aqui.map(f => ({ ...f, cuando: f.ultima || f.cuando })));
+  const dia = (s) => { try { return new Date(s).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return String(s || ""); } };
+  return (
+    <div>
+      <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
+        Cuando una pantalla truena o la base rechaza un registro, el teléfono lo anota y lo manda aquí: qué falló, en qué pantalla,
+        con qué perfil y en qué versión. <b>No lleva lo que se capturó</b>: ni nombres ni importes. Nadie los puede cambiar ni borrar.
+      </div>
+      {estado.cargando && <div className="text-muted text-sm">Leyendo…</div>}
+      {!estado.cargando && !estado.ok && <div className="alert alert-warn mb-3"><div className="alert-desc">No se pudieron leer los de la base (sin señal, o esta cuenta no es de administrador). Abajo salen sólo los de este aparato.</div></div>}
+      {porMandarAqui > 0 && <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>En este aparato hay {porMandarAqui} por mandar; suben solos cuando hay señal.</div>}
+      {!estado.cargando && grupos.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>No hay fallos anotados.</div>}
+      {grupos.slice(0, 80).map(g => (
+        <div key={g.huella} className="list-item" style={{ cursor: "pointer", alignItems: "flex-start" }} onClick={() => setAbierto(abierto === g.huella ? null : g.huella)}>
+          <div className="li-body">
+            <div className="li-title" style={{ whiteSpace: "normal" }}>{CLASES_DE_FALLO[g.clase] || g.clase}{g.donde ? ` · ${g.donde}` : ""}</div>
+            <div className="li-sub" style={{ whiteSpace: "normal" }}>{g.mensaje}</div>
+            <div className="li-sub">{g.veces} {g.veces === 1 ? "vez" : "veces"}{g.cuentas > 1 ? ` · ${g.cuentas} cuentas` : ""} · última {dia(g.ultima)}{g.paginas.length ? ` · en ${g.paginas.slice(0, 3).join(", ")}` : ""}{g.perfiles.length ? ` · ${g.perfiles.join(", ")}` : ""}</div>
+            {abierto === g.huella && <pre className="text-xs text-muted" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", marginTop: 8 }}>{`fallo ${g.huella} · desde ${dia(g.primera)}\nversión: ${g.versiones.join(", ") || "—"}\n${g.pila || "(sin rastro)"}`}</pre>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Bitacora({ data, onClose }) {
   const [filtro, setFiltro] = useState("");
+  const [vista, setVista] = useState("bitacora");
   const todo = [...(data.auditoria || [])].sort((a, b) => String(b.cuando || b.fecha || "").localeCompare(String(a.cuando || a.fecha || "")));
   const filtrado = filtro
     ? todo.filter(r => JSON.stringify(r).toLowerCase().includes(filtro.toLowerCase()))
@@ -5375,7 +5410,12 @@ function Bitacora({ data, onClose }) {
         <button className="btn-ghost" onClick={onClose}>‹</button>
         <h2 style={{ flex: 1 }}>Bitácora</h2>
       </div>
-      <div className="section-pad">
+      <div className="tabs-pill">
+        <button className={`tab-pill${vista === "bitacora" ? " active" : ""}`} onClick={() => setVista("bitacora")}>Movimientos</button>
+        <button className={`tab-pill${vista === "fallos" ? " active" : ""}`} onClick={() => setVista("fallos")}>Fallos de la app</button>
+      </div>
+      {vista === "fallos" && <div className="section-pad"><FallosDeLaApp /></div>}
+      {vista === "bitacora" && <div className="section-pad">
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
           Quién hizo qué y cuándo. <b>Esta bitácora sólo se agrega</b>: en la base de datos no
           tiene permiso de edición ni de borrado, así que nadie —tampoco el admin— puede
@@ -5405,7 +5445,7 @@ function Bitacora({ data, onClose }) {
           );
         })}
         {filtrado.length > 100 && <div className="text-xs text-muted mt-2">…y {filtrado.length - 100} más. Usa el buscador.</div>}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -7837,6 +7877,9 @@ function AppInner() {
   // Sólo al desarrollar: deja que la prueba de recorrido abra cada pantalla.
   // Vite quita este bloque entero de la versión que se publica.
   useEffect(() => { if (import.meta.env.DEV) window.__agroIr = setPage; }, [setPage]);
+  // Los fallos de la app: se dice en qué pantalla y con qué perfil se está, y lo anotado se manda cada minuto si hay cuenta y señal.
+  contextoDeFallos({ pagina: page, perfil: session?.role || "" });   // al pintar, no en un efecto: si la pantalla truena, el efecto ya no corre
+  useEffect(() => { const t = setTimeout(mandarFallos, 8000); const c = setInterval(mandarFallos, 60000); return () => { clearTimeout(t); clearInterval(c); }; }, []);
   // Abrir lo que dice un aviso del teléfono: sólo la pantalla y, si es un mensaje, la conversación. El contenido lo
   // enseña la pantalla con la sesión de la persona; si ya no tiene acceso, no ve nada.
   const [desdeAviso, setDesdeAviso] = useState(null);
@@ -8428,6 +8471,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           {session && !clavado && <PestanasDeFamilia rol={session.role} pagina={page} onIr={setPage} />}
           <MenuCtx.Provider value={ctxMenu}>
           <ErrorBoundary key={`${session.role}-${page}`} onReset={() => { setSession(null); setPage("home"); setNavParam(null); }}>
+            {import.meta.env.DEV && page === "__tronar" && <TronarAProposito />}
             {isAdmin && <>
               {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onLogout={cerrarSesion} pending={pending} online={online} />}
               {page === "movimientos" && <AdminMovimientos data={data} add={add} upd={upd} del={del} setInv={setInv} />}
