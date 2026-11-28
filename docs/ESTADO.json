@@ -1,6 +1,6 @@
 {
   "_nota": "ÚNICA FUENTE DE VERDAD del estado de AgroGestión 1.0. De aquí se generan docs/AUDITORIA-FUNCIONAL.md y el tablero de cierre (node herramientas/estado.mjs). No se escriben cifras en ningún otro documento.",
-  "corte": "martes 24 de noviembre de 2026, en la noche",
+  "corte": "sábado 28 de noviembre de 2026, en la tarde",
   "veredicto": {
     "sello": "NO LISTO",
     "detalle": "como sistema completo · listo para prueba de campo en la operación diaria",
@@ -24,7 +24,7 @@
     {
       "que": "Reglas y cálculos",
       "con": "npm test",
-      "resultado": "1,376 de 1,376"
+      "resultado": "1,380 de 1,380"
     },
     {
       "que": "La base, armada desde cero y atacada por perfil",
@@ -1708,7 +1708,7 @@
     {
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
-      "detalle": "Versión `eb8a852` (24 nov, noche): subir dos veces lo mismo ya no es un rechazo (con mala señal la base guarda y la respuesta no llega); el encargado da de alta externos y el agrónomo la actividad de una indicación hecha y el fertirriego del chat (hoja 58, instalada); las credenciales las emite el administrador; lo dicho con dinero distingue precio de cada uno y total, y pregunta lo que no cuadra. Prueba nueva de contrato: lo que sube la app, contra la base aislada, por colección y perfil (9 de 9). Batería completa (1,376 reglas, 174 ataques a la base, todos los recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (18 de 18), sitio en teléfono 18 de 18, base sin sesión 6 de 6 y producción igual a la base probada (7 huellas)."
+      "detalle": "Versión `8030b83` (28 nov): las mismas 67 funciones, juntas por familia (una entrada en el menú y pestañas arriba de la página: Almacén = Inventario · Entregas · Conteo y mermas; Ajo en bodega = Corrida · Estibas · Ajo terminado…); ninguna pantalla, permiso ni cuenta cambió. En tableta y computadora el menú completo queda a la izquierda y las tarjetas van en columnas (revisado con capturas a cuatro tamaños y en tema claro; sin probar en una tableta o computadora de verdad). Batería completa (1,380 reglas, 174 ataques a la base, todos los recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (18 de 18), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sigue vigente lo del 24 nov (`eb8a852`): subir dos veces lo mismo no es un rechazo, hoja 58 y contrato app–base 9 de 9."
     },
     {
       "que": "La nave (Agroselectos P&A, Palmira, Zac.) dada de alta en producción como rancho con su ubicación, y su punto en el mapa",

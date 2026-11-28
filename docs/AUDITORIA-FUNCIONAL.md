@@ -2,7 +2,7 @@
 
 > **Generado desde `docs/ESTADO.json` con `node herramientas/estado.mjs`. No se edita a mano:** se cambia el archivo de estado y se vuelve a generar. Es la única fuente de las cifras, los módulos, los pendientes y lo publicado; el tablero de cierre sale de aquí mismo.
 
-Corte: martes 24 de noviembre de 2026, en la noche. **66 aprobados · 1 recorridos en parte · 0 sin verificar.**
+Corte: sábado 28 de noviembre de 2026, en la tarde. **66 aprobados · 1 recorridos en parte · 0 sin verificar.**
 
 **Veredicto: NO LISTO** como sistema completo · listo para prueba de campo en la operación diaria. Lo que se ha probado funciona, y lo que falló al probarlo está corregido. Se prefiere una entrega completa y comprobada a forzar una fecha con errores de dinero (decisión de Luis, 22 nov).
 
@@ -18,7 +18,7 @@ Corte: martes 24 de noviembre de 2026, en la noche. **66 aprobados · 1 recorrid
 
 | Qué | Con qué | Resultado |
 |---|---|---|
-| Reglas y cálculos | `npm test` | 1,376 de 1,376 |
+| Reglas y cálculos | `npm test` | 1,380 de 1,380 |
 | La base, armada desde cero y atacada por perfil | `npm run test:base` | 174 de 174 |
 | Lo que la app sube lo acepta la base, por colección y perfil: alta, reintento, corrección, cancelación y lo que firma el chat | `node --test pruebas/base/contrato.test.mjs` | 9 de 9 |
 | Respaldo y restauración, de punta a punta en local | `sh pruebas/respaldo_local/ensayo.sh` | 26 de 26 |
@@ -62,7 +62,7 @@ Corte: martes 24 de noviembre de 2026, en la noche. **66 aprobados · 1 recorrid
 
 | Qué | Estado | Detalle |
 |---|---|---|
-| La app en app.agroselectos.com | **Publicado** | Versión `eb8a852` (24 nov, noche): subir dos veces lo mismo ya no es un rechazo (con mala señal la base guarda y la respuesta no llega); el encargado da de alta externos y el agrónomo la actividad de una indicación hecha y el fertirriego del chat (hoja 58, instalada); las credenciales las emite el administrador; lo dicho con dinero distingue precio de cada uno y total, y pregunta lo que no cuadra. Prueba nueva de contrato: lo que sube la app, contra la base aislada, por colección y perfil (9 de 9). Batería completa (1,376 reglas, 174 ataques a la base, todos los recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (18 de 18), sitio en teléfono 18 de 18, base sin sesión 6 de 6 y producción igual a la base probada (7 huellas). |
+| La app en app.agroselectos.com | **Publicado** | Versión `8030b83` (28 nov): las mismas 67 funciones, juntas por familia (una entrada en el menú y pestañas arriba de la página: Almacén = Inventario · Entregas · Conteo y mermas; Ajo en bodega = Corrida · Estibas · Ajo terminado…); ninguna pantalla, permiso ni cuenta cambió. En tableta y computadora el menú completo queda a la izquierda y las tarjetas van en columnas (revisado con capturas a cuatro tamaños y en tema claro; sin probar en una tableta o computadora de verdad). Batería completa (1,380 reglas, 174 ataques a la base, todos los recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (18 de 18), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sigue vigente lo del 24 nov (`eb8a852`): subir dos veces lo mismo no es un rechazo, hoja 58 y contrato app–base 9 de 9. |
 | La nave (Agroselectos P&A, Palmira, Zac.) dada de alta en producción como rancho con su ubicación, y su punto en el mapa | **Publicado** | 23 de noviembre, 11:50, a petición de Luis. Ubicación de Google Maps; faltan sus hectáreas. |
 | Personal y ranchos dados de alta en producción (a petición de Luis, 23 nov) | **Publicado** | 23 de noviembre, 18:25. 23 personas de la lista de nómina del 16 al 21 de noviembre, con el nombre impreso, sin sueldo, sin PIN y sin fecha de ingreso. 22 ranchos del catálogo de ubicaciones del Excel de rayas de 2024, con su clave y sin hectáreas. Fuera, a propósito: General (no es un lugar), Ganado y las cinco bodegas. Cada registro lleva su marca de espacio, de nacimiento y de dónde salió; no se repitió ninguno. 24 de noviembre, 9:30 (a petición de Luis): las 23 con su sueldo por semana, el de la columna «Sueldo» de esa lista (antes de repartirlo en dispersado, préstamo y efectivo); el del día sale de la semana entre 6 y su historial de sueldo empieza el 16 de noviembre. Siguen sin PIN y sin fecha de ingreso. |
 | Lo de las respuestas de Luis del 23 nov: la tabla por cortes con lo de «Registro de varios» y del reparto, el tiempo esperando tarea, la calidad de la corrida por origen y ritmo, corona/grano/deshecho/pata de perro al ajo terminado, prestaciones sobre la semana entre 7, y checar con el teléfono propio | **Publicado** | 23 de noviembre, 5:30 de la mañana. Sin hojas nuevas en la base. |
