@@ -69,7 +69,7 @@ test("anclar_y_soltar_del_inicio_y_de_la_barra_con_su_tope", () => {
   assert.ok(lleno.dice.includes("caben") && !enBarraDe("admin", lleno.prefs).includes("corrida"), "la barra llena avisa y no mete otro");
   p = alternarBarra("admin", p, "inventario").prefs;
   p = alternarBarra("admin", p, "corrida").prefs;
-  assert.deepEqual(enBarraDe("admin", p), ["movimientos", "contabilidad", "corrida"]);
+  assert.deepEqual(enBarraDe("admin", p), ["contabilidad", "nomina", "corrida"]);
 });
 
 test("nadie_ancla_una_pantalla_que_no_es_de_su_perfil_aunque_venga_guardada", () => {
@@ -86,11 +86,11 @@ test("mover_un_acceso_lo_sube_o_lo_baja_y_en_la_orilla_no_hace_nada", () => {
 
 test("lo_que_mas_usas_sale_de_la_costumbre_y_no_repite_lo_ya_anclado", () => {
   let p = prefsVacias();
-  for (let i = 0; i < 5; i++) p = anotarUso(p, "nomina", `2026-11-1${i}`);
+  for (let i = 0; i < 5; i++) p = anotarUso(p, "banco", `2026-11-1${i}`);
   for (let i = 0; i < 9; i++) p = anotarUso(p, "papeles", `2026-11-1${i}`);   // ya está anclado de fábrica
   p = anotarUso(p, "dron", "2026-11-19");                                      // una vez por curiosidad
   p = anotarUso(p, "no-existe", "2026-11-19");
-  assert.deepEqual(masUsadas("admin", p).map(x => x.id), ["nomina"]);
+  assert.deepEqual(masUsadas("admin", p).map(x => x.id), ["banco"]);
   assert.deepEqual(masUsadas("trabajador", p), [], "el uso de otro perfil no le abre pantallas");
 });
 
@@ -106,7 +106,7 @@ test("las_preferencias_son_de_cada_persona_en_el_mismo_telefono", () => {
 test("el_contador_y_el_capataz_abren_con_cosas_distintas_aunque_los_dos_puedan_todo", () => {
   const contador = elegirEnfoque(prefsVacias(), "dinero"), capataz = elegirEnfoque(prefsVacias(), "campo");
   assert.ok(faltaEnfoque("admin", prefsVacias()) && !faltaEnfoque("admin", contador) && !faltaEnfoque("agronomo", prefsVacias()));
-  assert.deepEqual(barraDe("admin", contador).map(x => x.id), ["movimientos", "contabilidad", "banco"]);
+  assert.deepEqual(barraDe("admin", contador).map(x => x.id), ["contabilidad", "nomina", "banco"]);
   assert.deepEqual(barraDe("admin", capataz).map(x => x.id), ["checador", "reparto", "papeles"]);
   assert.equal(menuDe("admin", contador)[0].id, "dinero");
   assert.equal(menuDe("admin", capataz)[0].id, "campo");
@@ -190,4 +190,14 @@ test("a_quien_solo_le_toca_una_pantalla_de_la_familia_no_le_salen_pestanas_ni_la
   assert.equal(a.pestanas.find(p => p.aqui).id, "estibas");
   assert.equal(pestanasDe("admin", "asistencia").pestanas.filter(p => p.pestana === "Pase de lista").length, 1);
   assert.equal(pestanasDe("admin", "nomina"), null); assert.equal(familiaDe("chat"), null);
+});
+
+test("la_barra_de_fabrica_no_gasta_dos_botones_en_la_misma_familia", () => {
+  // Con las pestañas de familia, dos hermanas en la barra son el mismo botón dos veces.
+  const revisar = (rol, barra, quien) => {
+    const fams = (barra || []).map(id => familiaDe(id)?.nombre).filter(Boolean);
+    assert.equal(new Set(fams).size, fams.length, `${quien}: ${barra}`);
+  };
+  for (const [rol, d] of Object.entries(DE_FABRICA)) revisar(rol, d.barra, rol);
+  for (const e of ENFOQUES) revisar("admin", e.barra, e.id);
 });

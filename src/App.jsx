@@ -2357,6 +2357,8 @@ function useOffline() {
   // Así NUNCA se pierde un dato en silencio.
   const [fallidas, setFallidas] = useLS(LLAVES.fallidas, []);
   const [justSynced, setJustSynced] = useState(false);
+  // La última pasada de la cola no pudo subir todo: la franja dice que se está reintentando, no «Sincronizando…» sin fin.
+  const [reintentando, setReintentando] = useState(false);
   const [sinCuenta, setSinCuenta] = useState(false);
   const procesandoRef = useRef(false);
   const pendingRef = useRef(pending);
@@ -2400,6 +2402,7 @@ function useOffline() {
     const exitosas = new Set();
     const nuevosIntentos = new Map(); // id -> intentos nuevos
     const aApartar = [];             // operaciones que superaron el máximo
+    let sinRespuesta = false;
     for (const op of actuales) {
       try {
         if (op.operacion === "del") await borrarRegistro(op.sec, op.payload);
@@ -2407,7 +2410,7 @@ function useOffline() {
         exitosas.add(op.id);
       } catch (e) {
         // Sin respuesta (mala señal) no es un rechazo: no gasta intentos y se reintenta sola más tarde.
-        if (esFallaDeRed(e)) { console.warn(`Cola: sin respuesta al subir ${op.sec}; se reintenta sola.`); break; }
+        if (esFallaDeRed(e)) { console.warn(`Cola: sin respuesta al subir ${op.sec}; se reintenta sola.`); sinRespuesta = true; break; }
         // La base encontró OTRO registro con ese identificador y no lo sobrescribió: reintentar no cambia nada. Se aparta ya, y se dice.
         if (esIdentificadorOcupado(e)) { aApartar.push({ ...op, intentos: (op.intentos || 0) + 1, ultimoError: e.message, ocupado: true }); continue; }
         const intentos = (op.intentos || 0) + 1;
@@ -2424,6 +2427,7 @@ function useOffline() {
     );
     // Guardar las apartadas (sin perderlas)
     if (aApartar.length > 0) setFallidas(f => [...f, ...aApartar]);
+    setReintentando(sinRespuesta || nuevosIntentos.size > aApartar.filter(o => !o.ocupado).length);
     if (exitosas.size > 0) {
       setJustSynced(true);
       setTimeout(() => setJustSynced(false), 4000);
@@ -2453,7 +2457,7 @@ function useOffline() {
   }, [online, pending.length, procesarCola]);
 
   const soltarOcupadas = useCallback((llaves) => setFallidas(f => f.filter(op => !(op.ocupado && llaves.has(op.sec + "/" + op.payload?.id)))), [setFallidas]);
-  return { online, pending, fallidas, queue, justSynced, procesarCola, reintentarFallidas, sinCuenta, soltarOcupadas };
+  return { online, pending, fallidas, queue, justSynced, reintentando, procesarCola, reintentarFallidas, sinCuenta, soltarOcupadas };
 }
 
 /* ════════════ ERROR BOUNDARY ════════════ */
@@ -7598,7 +7602,7 @@ function AppInner() {
   }, []);
   const [page, setPageRaw] = useState("home");
   const [navParam, setNavParam] = useState(null);
-  const { online, pending, fallidas, queue, justSynced, reintentarFallidas, procesarCola, sinCuenta, soltarOcupadas } = useOffline();
+  const { online, pending, fallidas, queue, justSynced, reintentando, reintentarFallidas, procesarCola, sinCuenta, soltarOcupadas } = useOffline();
   // El cajón de fotos del teléfono se abre antes que nada.
   useEffect(() => { abrirAlmacen(); }, []);
   // ¿Este teléfono quedó ligado a la cuenta de un encargado para que su gente capture?
@@ -8381,7 +8385,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           </div>
         )}
         {online && pending.length > 0 && (
-          <div className="sync-bar"><span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /><span>Sincronizando {pending.length} registro(s)...</span></div>
+          <div className="sync-bar"><span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /><span>{reintentando ? `${pending.length} registro(s) por subir. No hubo respuesta; se reintenta solo cada medio minuto. Siguen guardados aquí.` : `Sincronizando ${pending.length} registro(s)...`}</span></div>
         )}
         {justSynced && <div className="online-bar"><span><Ic e="✅" /></span><span>Datos sincronizados correctamente</span></div>}
         {fallidas && fallidas.length > 0 && (

@@ -681,7 +681,9 @@ Usuarios reales de la app:
   menú completo (`<MenuLateral>`, sólo existe en pantalla ancha) y las tarjetas se acomodan en columnas (CSS con
   `:has(> .card + .card + .card)`; una tarjeta con tabla o seguida de texto ocupa todo el ancho; `.card.ancha` lo
   fuerza). De 600 a 899 px (tableta de pie) es el teléfono a todo lo ancho con tarjetas en dos columnas. Los
-  recorridos corren a 390 px: lo ancho se revisa con capturas, no tiene recorrido propio todavía.
+  recorridos corren a 390 px; lo ancho tiene el suyo: `pruebas/ancho_navegador.py` (computadora, tableta acostada y de pie,
+  teléfono; que nada se salga de lo ancho). **La barra de fábrica no gasta dos botones en la misma familia** (hay prueba).
+  La franja de arriba dice «se reintenta solo» cuando la última pasada de la cola no tuvo respuesta (`reintentando`).
 - **`src/pdf.js`**: leer PDF. **Se carga con `import()` dinámico** — pesa ~365 kB
   y sale en su propio archivo, así que sólo lo baja quien abre un PDF. El
   tractorista que nada más captura diésel nunca lo descarga.

@@ -174,14 +174,14 @@ export function menuAgrupado(rol, prefs) {
 
 // Con qué abre cada perfil antes de que la persona acomode nada.
 export const DE_FABRICA = {
-  admin: { barra: ["movimientos", "contabilidad", "inventario"], inicio: ["arranque", "papeles", "registrar-actividad", "aldia", "corrida", "pase-lista"] },
+  admin: { barra: ["contabilidad", "nomina", "inventario"], inicio: ["arranque", "papeles", "registrar-actividad", "aldia", "corrida", "pase-lista"] },
   encargado: { barra: ["checador", "reparto", "tareas"], inicio: ["checador", "reparto", "cuadrillas-dia", "jornadas", "registrar-actividad", "registro-masivo", "pase-lista", "entregas", "solicitudes", "corrida"] },
   trabajador: { barra: ["mis", "compras", "reporte"], inicio: [] },
   cuadrilla: { barra: ["mis", "compras", "reporte"], inicio: [] },
   externo: { barra: ["mis", "reporte"], inicio: [] },
-  agronomo: { barra: ["aplicaciones", "panel-parcelas", "reporte"], inicio: ["aplicaciones", "indicaciones", "compras-insumos", "solicitudes", "variedades", "operacion"] },
+  agronomo: { barra: ["aplicaciones", "panel-parcelas", "indicaciones"], inicio: ["aplicaciones", "indicaciones", "compras-insumos", "solicitudes", "variedades", "operacion"] },
   dueno: { barra: ["panel-financiero", "reportes", "panel-parcelas"], inicio: ["panel-financiero", "mano-obra", "resumen", "operacion", "reportes", "panel-parcelas"] },
-  finanzas: { barra: ["solicitudes", "deudas", "contabilidad"], inicio: ["contabilidad", "mano-obra", "corrida", "nomina", "proyeccion", "embarque", "terminados"] },
+  finanzas: { barra: ["solicitudes", "contabilidad", "nomina"], inicio: ["contabilidad", "mano-obra", "corrida", "nomina", "proyeccion", "embarque", "terminados"] },
 };
 
 // A qué se dedica más cada administrador. Los dos superadministradores pueden
@@ -189,7 +189,7 @@ export const DE_FABRICA = {
 // Escoger uno cambia con qué abre y en qué orden salen los grupos. Nada más.
 export const ENFOQUES = [
   { id: "dinero", nombre: "Los números", sub: "Pólizas, movimientos, conciliar",
-    barra: ["movimientos", "contabilidad", "banco"],
+    barra: ["contabilidad", "nomina", "banco"],
     inicio: ["arranque", "mano-obra", "papeles", "banco", "contpaqi", "socios", "aldia", "deudas", "nomina", "reportes"],
     orden: ["dinero", "almacen", "gente", "ajo", "campo", "control"] },
   { id: "campo", nombre: "El rancho", sub: "Actividades, gente, comprobantes",
@@ -197,7 +197,7 @@ export const ENFOQUES = [
     inicio: ["arranque", "checador", "reparto", "cuadrillas-dia", "jornadas", "mano-obra", "registrar-actividad", "pase-lista", "papeles", "entregas", "tareas", "operacion"],
     orden: ["campo", "gente", "almacen", "ajo", "dinero", "control"] },
   { id: "bodega", nombre: "La bodega", sub: "Corrida, estibas, embarques",
-    barra: ["corrida", "estibas", "terminados"],
+    barra: ["corrida", "embarque", "inventario"],
     inicio: ["arranque", "corrida", "estibas", "terminados", "embarque", "consignaciones", "comercializacion", "pase-lista"],
     orden: ["ajo", "almacen", "gente", "dinero", "campo", "control"] },
   { id: "todo", nombre: "De todo un poco", sub: "Lo dejo como viene",
