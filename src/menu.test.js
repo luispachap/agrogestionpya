@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  GRUPOS, FUNCIONES, PANTALLAS_DE, DE_FABRICA, TOPE_BARRA, TOPE_INICIO, menuDe, buscarEnMenu, prefsVacias, prefsDe, conPrefs,
+  GRUPOS, FUNCIONES, PANTALLAS_DE, DE_FABRICA, TOPE_BARRA, TOPE_INICIO, menuDe, menuAgrupado, pestanasDe, familiaDe, FAMILIAS, buscarEnMenu, prefsVacias, prefsDe, conPrefs,
   ancladasDe, enBarraDe, barraDe, ENFOQUES, faltaEnfoque, elegirEnfoque, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, masUsadas,
 } from "./menu.js";
 
@@ -153,4 +153,41 @@ test("entre_dos_aparatos_gana_el_acomodo_mas_reciente_y_el_uso_se_junta", () => 
   assert.deepEqual(mezclarPrefs(tel, null).inicio, ["banco"], "si en la nube no hay nada, se queda lo del teléfono");
   assert.deepEqual(mezclarPrefs(prefsVacias(), compu).inicio, ["corrida"], "un teléfono nuevo toma lo de la nube");
   assert.ok(mismoAcomodo(m, compu) && !mismoAcomodo(m, tel));
+});
+
+/* ── Familias: varias funciones en una pantalla (Luis, 28 nov) ── */
+test("cada_pantalla_vive_en_una_sola_familia_y_en_el_grupo_de_su_familia", () => {
+  const vistas = new Set();
+  for (const f of FAMILIAS) for (const m of f.miembros) {
+    assert.ok(FUNCIONES[m.id], `${f.nombre}: ${m.id} no existe`);
+    assert.ok(!vistas.has(m.id), `${m.id} está en dos familias`); vistas.add(m.id);
+    assert.equal(FUNCIONES[m.id].grupo, f.grupo, `${m.id} cambió de grupo al entrar a ${f.nombre}`);
+    assert.ok(m.pestana.length <= 24, `pestaña larga: ${m.pestana}`);
+  }
+});
+test("juntar_pantallas_no_le_quita_ninguna_funcion_a_ningun_perfil", () => {
+  for (const rol of Object.keys(PANTALLAS_DE)) {
+    const alcanza = new Set(menuAgrupado(rol, prefsVacias()).flatMap(g => g.funciones.flatMap(x => x.familia || [x.id])));
+    for (const id of PANTALLAS_DE[rol]) {
+      if (id === "asistencia" && PANTALLAS_DE[rol].includes("pase-lista")) continue; // la misma pantalla con dos nombres
+      assert.ok(alcanza.has(id), `${rol} ya no llega a ${id}`);
+    }
+    for (const g of menuAgrupado(rol, prefsVacias())) for (const x of g.funciones) for (const id of x.familia || [x.id]) assert.ok(PANTALLAS_DE[rol].includes(id), `${rol} ve ${id} sin tenerla`);
+  }
+});
+test("el_menu_del_administrador_queda_en_menos_de_la_mitad_de_entradas", () => {
+  const cuenta = (m) => m.reduce((n, g) => n + g.funciones.length, 0);
+  const antes = cuenta(menuDe("admin", prefsVacias())), ahora = cuenta(menuAgrupado("admin", prefsVacias()));
+  assert.ok(ahora <= antes / 2, `${antes} → ${ahora}`);
+});
+test("a_quien_solo_le_toca_una_pantalla_de_la_familia_no_le_salen_pestanas_ni_las_de_otros", () => {
+  assert.equal(pestanasDe("externo", "reporte"), null);
+  const enc = pestanasDe("encargado", "caja");
+  assert.ok(!enc || enc.pestanas.every(p => PANTALLAS_DE.encargado.includes(p.id)));
+  assert.equal(pestanasDe("encargado", "banco"), null, "Banco y socios no son del encargado");
+  const a = pestanasDe("admin", "estibas");
+  assert.deepEqual(a.pestanas.map(p => p.pestana), ["Corrida", "Estibas", "Ajo terminado"]);
+  assert.equal(a.pestanas.find(p => p.aqui).id, "estibas");
+  assert.equal(pestanasDe("admin", "asistencia").pestanas.filter(p => p.pestana === "Pase de lista").length, 1);
+  assert.equal(pestanasDe("admin", "nomina"), null); assert.equal(familiaDe("chat"), null);
 });

@@ -28,7 +28,7 @@ import { costoDeVehiculos, indirectoPorParcela, vehiculosPorMes, fuenteVehiculos
 // Costo directo y costo completo: la estructura general para cualquier costo indirecto.
 import { juntarFuentes, indirectoDe, costoCompleto, capturadoDespues } from "./indirectos.js";
 // Encontrar las cosas: grupos, lo de cada perfil, lo anclado y lo que más se usa.
-import { FUNCIONES, menuDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, masUsadas, ancladasConDatos, TOPE_BARRA, ENFOQUES, PERFILES_CON_ENFOQUE, faltaEnfoque, elegirEnfoque, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
+import { FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, masUsadas, ancladasConDatos, TOPE_BARRA, ENFOQUES, PERFILES_CON_ENFOQUE, faltaEnfoque, elegirEnfoque, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
 import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, revisarAlta, debeCerrarse } from "./acceso.js";
@@ -190,6 +190,14 @@ const LOGO_AGROSELECTOS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAAD
 
 /* ════════════ ESTILOS ════════════ */
 const CSS = `
+.fam{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid var(--border);padding:8px 14px 0}
+.fam-n{font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.fam-tira{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.fam-tira::-webkit-scrollbar{display:none}
+.fam-p{flex:0 0 auto;background:none;border:none;border-bottom:3px solid transparent;color:var(--muted);font-family:'Nunito',sans-serif;font-weight:700;font-size:14px;padding:8px 12px 9px;cursor:pointer;white-space:nowrap}
+.fam-p.on{color:var(--text);border-bottom-color:var(--accent)}
+@media print{.fam{display:none}}
+
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 html,body,#root{height:100%;}
 html{font-size:16px;}
@@ -691,32 +699,61 @@ textarea.inp{min-height:90px;resize:none;}
   .list-item:hover .li-title{color:var(--accent);}
 }
 
-/* ════ ADAPTACIÓN A ESCRITORIO ════ */
+/* ════ TABLETA DE PIE (600 a 899px): la misma app del teléfono, a todo lo ancho ════ */
+@media (min-width:600px) and (max-width:899px){
+  .app{max-width:none;}
+  .bottom-nav{max-width:none;justify-content:center;gap:24px;}
+  .bn-item{flex:0 1 120px;}
+  .modal-sheet,.ai-panel{max-width:620px;}
+  .modal-overlay{align-items:center;}.modal-sheet{border-radius:18px;}
+  .msj-pantalla{max-width:none;}
+  .section-pad{padding:0 28px;}
+  .fam{padding:8px 28px 0;}
+  .stat-row{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));}
+  .acc-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));}
+  .rep-barra{max-width:620px;}
+  .section-pad:has(> .card + .card + .card){display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:0 14px;align-items:start;}
+  .section-pad:has(> .card + .card + .card) > :not(.card),.section-pad:has(> .card + .card + .card) > .card:has(table),.section-pad:has(> .card + .card + .card) > .card:has(+ :not(.card)){grid-column:1/-1;}
+}
+
+/* ════ TABLETA Y COMPUTADORA ════
+   De 900px en adelante la navegación es una columna a la izquierda con el menú completo, y el contenido usa el ancho
+   que haya. De 1200px en adelante, las pantallas que son una fila de tarjetas las acomodan en columnas. */
 @media (min-width:900px){
-  body{background:#070B04;}
-  .app{max-width:1000px;border-left:1px solid var(--border);border-right:1px solid var(--border);box-shadow:0 0 60px rgba(0,0,0,.5);}
+  body{background:var(--bg);}
+  .app{max-width:1680px;padding-left:252px;}
   .screen{padding-bottom:24px;}
-  /* La navegación pasa a barra lateral */
-  .app{padding-left:208px;}
-  .bottom-nav{top:0;bottom:0;left:max(0px,calc(50% - 500px));right:auto;transform:none;width:208px;max-width:208px;flex-direction:column;border-top:none;border-right:1px solid var(--border);padding:24px 12px;gap:6px;justify-content:flex-start;}
-  .bn-item{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:14px;padding:13px 16px;border-radius:12px;width:100%;}
+  .bottom-nav{top:0;bottom:0;left:max(0px,calc(50% - 840px));right:auto;transform:none;width:252px;max-width:252px;flex-direction:column;border-top:none;border-right:1px solid var(--border);padding:18px 10px;gap:2px;justify-content:flex-start;overflow-y:auto;scrollbar-width:thin;}
+  .bn-item{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 12px;border-radius:10px;width:100%;}
   .bn-item.active{background:rgba(228,178,63,.12);}
   .bn-item.active::after{display:none;}
-  .bn-item .bn-icon{font-size:20px;}
+  .bn-item .bn-icon{font-size:18px;}
   .bn-item .bn-label{font-size:14px;}
   .bn-badge{position:static;margin-left:auto;}
-  .ai-panel,.modal-sheet{max-width:560px;}
+  .lat{margin-top:10px;padding-top:6px;border-top:1px solid var(--border);}
+  .lat-gn{font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:12px 12px 4px;}
+  .lat-f{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;border-radius:8px;padding:7px 12px;color:var(--text);font-family:'Nunito',sans-serif;font-size:14px;font-weight:600;text-align:left;cursor:pointer;}
+  .lat-f:hover{background:rgba(228,178,63,.08);}
+  .lat-f.on{background:rgba(228,178,63,.14);color:var(--accent);}
+  .lat-ic{color:var(--muted);display:inline-flex;font-size:16px;}.lat-f.on .lat-ic{color:var(--accent);}
+  .ai-panel,.modal-sheet{max-width:640px;}
   .modal-overlay{align-items:center;}
   .modal-sheet{border-radius:18px;}
   .section-pad{padding:20px 32px;}
-  .stat-row{gap:14px;}
+  .stat-row{gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));}
   .top-bar{padding:22px 32px 14px;}
   .login-logo-img{max-width:220px;max-height:160px;}
   .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .fam{padding:10px 32px 0;}
+  .fam-p{font-size:15px;padding:9px 16px 10px;}
+  .acc-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
+  .rep-barra{left:calc(50% + 126px);}
 }
 @media (min-width:1200px){
-  .app{max-width:1140px;}
-  .bottom-nav{left:max(0px,calc(50% - 570px));}
+  /* Tres o más tarjetas seguidas se acomodan en columnas; lo que no es tarjeta (títulos, filtros, tablas) va a todo lo ancho. */
+  .section-pad:has(> .card + .card + .card){display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:0 16px;align-items:start;}
+  .section-pad:has(> .card + .card + .card) > :not(.card){grid-column:1/-1;}
+  .section-pad:has(> .card + .card + .card) > .card:has(table),.section-pad:has(> .card + .card + .card) > .card:has(svg.grafica),.section-pad:has(> .card + .card + .card) > .card.ancha,.section-pad:has(> .card + .card + .card) > .card:has(+ :not(.card)){grid-column:1/-1;}
 }
 
 /* ═════════ REDISEÑO 2a · Hacienda de Oro ═════════ */
@@ -8235,6 +8272,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     }, 1500);
     return () => clearTimeout(t);
   }, [cuentaMenu, online, prefsMenu]);
+  const pantallaAncha = usePantallaAncha();
   const ctxMenu = useMemo(() => ({
     rol: rolMenu, prefs: prefsMenu, cambiar: cambiarPrefsMenu, pagina: page, conCuenta: !!(session?.cuenta && supabaseListo),
     ir: (id) => { setMenuAbierto(null); setPage(id); },
@@ -8383,6 +8421,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           {session && page === "home" && <AvisoCompras data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoSalarioMinimo data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoGastoIA session={session} />}
+          {session && !clavado && <PestanasDeFamilia rol={session.role} pagina={page} onIr={setPage} />}
           <MenuCtx.Provider value={ctxMenu}>
           <ErrorBoundary key={`${session.role}-${page}`} onReset={() => { setSession(null); setPage("home"); setNavParam(null); }}>
             {isAdmin && <>
@@ -8562,7 +8601,8 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           </MenuCtx.Provider>
         </div>
         {!clavado && <nav className="bottom-nav">
-          {nav.map(n => (
+          {/* Con el menú completo a la vista, los atajos de la barra sobran: se queda Inicio. */}
+          {nav.filter(n => !(conMenu && pantallaAncha) || n.id === "home").map(n => (
             <button key={n.id} className={`bn-item${page === n.id ? " active" : ""}`} onClick={() => setPage(n.id)}>
               <span className="bn-icon"><Ic e={n.icon} /></span>
               <span className="bn-label">{n.label}</span>
@@ -8573,9 +8613,11 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           {conMenu && (
             <button className={`bn-item${menuAbierto ? " active" : ""}`} onClick={() => setMenuAbierto("ver")}>
               <span className="bn-icon"><Ic name="menu" /></span>
-              <span className="bn-label">Menú</span>
+              <span className="bn-label">{pantallaAncha ? "Buscar y acomodar" : "Menú"}</span>
             </button>
           )}
+          {/* En tableta acostada y computadora hay lugar: el menú completo se queda a la vista, por grupos. */}
+          {conMenu && pantallaAncha && <MenuLateral rol={rolMenu} prefs={prefsMenu} pagina={page} onIr={setPage} />}
         </nav>}
         {menuAbierto && !clavado && <MenuCtx.Provider value={ctxMenu}><MenuTodo acomodar={menuAbierto === "acomodar"} /></MenuCtx.Provider>}
         {/* Un solo acceso: Mensajes. Ahí está la gente y, fijada arriba, la conversación con AgroGestión
@@ -11276,14 +11318,64 @@ function Enfoques({ m }) {
   );
 }
 
+// ¿Hay lugar para dejar el menú a la vista? (tableta acostada y computadora)
+const ANCHO_CON_MENU = "(min-width:900px)";
+function usePantallaAncha() {
+  const [ancha, setAncha] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(ANCHO_CON_MENU).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(ANCHO_CON_MENU); if (!mq) return;
+    const oir = () => setAncha(mq.matches);
+    mq.addEventListener?.("change", oir); return () => mq.removeEventListener?.("change", oir);
+  }, []);
+  return ancha;
+}
+// El menú completo, fijo a la izquierda, por grupos. Mismas entradas que el menú del teléfono (las familias juntas).
+function MenuLateral({ rol, prefs, pagina, onIr }) {
+  const grupos = useMemo(() => menuAgrupado(rol, prefs).filter(g => !g.oculto), [rol, prefs]);
+  return (
+    <div className="lat">
+      {grupos.map(g => (
+        <div key={g.id} className="lat-g">
+          <div className="lat-gn">{g.nombre}</div>
+          {g.funciones.map(x => (
+            <button key={x.id} className={`lat-f${pagina === x.id || x.familia?.includes(pagina) ? " on" : ""}`} title={x.sub} onClick={() => onIr(x.id)}>
+              <span className="lat-ic"><Ic e={x.icono} /></span><span className="lat-n">{x.nombre}</span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Las funciones que conviven en una pantalla: una tira de pestañas arriba. Cada pestaña es la pantalla de siempre.
+function PestanasDeFamilia({ rol, pagina, onIr }) {
+  const f = pestanasDe(rol, pagina);
+  const tira = useRef(null);
+  useEffect(() => { tira.current?.querySelector(".fam-p.on")?.scrollIntoView?.({ block: "nearest", inline: "center" }); }, [pagina]);
+  if (!f) return null;
+  return (
+    <nav className="fam" aria-label={f.nombre}>
+      <div className="fam-n"><Ic e={f.icono} /> {f.nombre}</div>
+      <div className="fam-tira" ref={tira} role="tablist">
+        {f.pestanas.map(p => (
+          <button key={p.id} role="tab" aria-selected={p.aqui} className={`fam-p${p.aqui ? " on" : ""}`} onClick={() => { if (!p.aqui) onIr(p.id); }}>{p.pestana}</button>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
 // El menú completo: buscador arriba, y los grupos se abren y se cierran.
 function MenuTodo({ acomodar: empiezaAcomodando }) {
   const m = useContext(MenuCtx);
-  const grupos = useMemo(() => menuDe(m.rol, m.prefs), [m.rol, m.prefs]);
+  const [acomodar, setAcomodar] = useState(!!empiezaAcomodando);
+  // Para andar por el menú, las pantallas que van juntas salen como UNA entrada; al acomodar salen todas, para poder
+  // anclar o poner en la barra cada una.
+  const grupos = useMemo(() => (acomodar ? menuDe : menuAgrupado)(m.rol, m.prefs), [m.rol, m.prefs, acomodar]);
   const [verEscondidos, setVerEscondidos] = useState(false);
   const escondidos = grupos.filter(g => g.oculto).length;
   const [q, setQ] = useState("");
-  const [acomodar, setAcomodar] = useState(!!empiezaAcomodando);
   const [dice, setDice] = useState("");
   const [abiertos, setAbiertos] = useState(() => {
     const g = FUNCIONES[m.pagina]?.grupo || grupos.find(x => !x.oculto)?.id;
@@ -11295,7 +11387,7 @@ function MenuTodo({ acomodar: empiezaAcomodando }) {
   const tocar = (alternar, id) => m.cambiar(p => { const r = alternar(m.rol, p, id); setDice(r.dice); return r.prefs; });
 
   const fila = (x) => (
-    <div key={x.id} className={`mn-fila${m.pagina === x.id ? " aqui" : ""}`}>
+    <div key={x.id} className={`mn-fila${m.pagina === x.id || x.familia?.includes(m.pagina) ? " aqui" : ""}`}>
       <button className="mn-ir" onClick={() => m.ir(x.id)}>
         <span className="mn-ic"><Ic e={x.icono} /></span>
         <span className="mn-tx"><span className="mn-n">{x.nombre}</span><span className="mn-s">{x.sub}</span></span>

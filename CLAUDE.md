@@ -671,6 +671,17 @@ Usuarios reales de la app:
   cuadrícula de tarjetas: lleva `<AccesosInicio/>`. **Una pantalla nueva se da
   de alta en `menu.js`** o nadie la encuentra; la prueba compara contra `App.jsx`.
   La app acomoda, no decide: lo que la persona ancló no lo mueve el uso.
+- **FAMILIAS DE PANTALLAS (Luis, 28 nov): las mismas 67 funciones, menos dispersas.** `FAMILIAS` (`menu.js`) junta
+  pantallas hermanas (Almacén = Inventario · Entregas · Conteo y mermas; Ajo en bodega = Corrida · Estibas · Ajo
+  terminado…). **No se fusionó ningún componente**: páginas, rutas y permisos son los de siempre. El menú enseña una
+  entrada por familia (`menuAgrupado`; en «Acomodar» sigue saliendo cada pantalla) y arriba de la página sale una tira
+  de pestañas con las hermanas que ese perfil puede abrir (`pestanasDe`, `<PestanasDeFamilia>`; con una sola no sale).
+  Una pantalla nueva va en `FUNCIONES` y, si tiene hermanas, en su familia (misma familia = mismo grupo; hay prueba).
+- **Tableta y computadora** (`usePantallaAncha`, 900 px o más): la barra de abajo se vuelve columna izquierda con el
+  menú completo (`<MenuLateral>`, sólo existe en pantalla ancha) y las tarjetas se acomodan en columnas (CSS con
+  `:has(> .card + .card + .card)`; una tarjeta con tabla o seguida de texto ocupa todo el ancho; `.card.ancha` lo
+  fuerza). De 600 a 899 px (tableta de pie) es el teléfono a todo lo ancho con tarjetas en dos columnas. Los
+  recorridos corren a 390 px: lo ancho se revisa con capturas, no tiene recorrido propio todavía.
 - **`src/pdf.js`**: leer PDF. **Se carga con `import()` dinámico** — pesa ~365 kB
   y sale en su propio archivo, así que sólo lo baja quien abre un PDF. El
   tractorista que nada más captura diésel nunca lo descarga.

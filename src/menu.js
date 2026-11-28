@@ -28,7 +28,7 @@ export const FUNCIONES = {
   // (No hay grupo "Hoy": lo de hoy no es lo mismo para el contador que para
   // el capataz. Lo de cada quien es lo que ancló, y sale primero en SU menú.)
   operacion: f("campo", "🎯", "Operación", "Qué pasa ahora en campo"),
-  eldia: f("campo", "🌦", "El día", "Clima, reparto y qué se acaba"),
+  eldia: f("gente", "🌦", "El día", "Clima, reparto y qué se acaba"),
   aldia: f("dinero", "🎯", "¿Alcanza?", "Y qué dejó de aparecer"),
   resumen: f("dinero", "📰", "Resumen", "Cómo va la semana"),
   "panel-financiero": f("dinero", "💰", "¿Cómo vamos?", "Resumen del dinero"),
@@ -117,6 +117,60 @@ export const PANTALLAS_DE = {
   dueno: ["chat", "mapa", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
   finanzas: ["chat", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
 };
+
+// ── FAMILIAS: varias funciones que conviven en UNA pantalla, como pestañas (Luis, 28 nov) ──
+// Las pantallas estaban muy dispersas: 67 entradas en el menú. No se quitó ninguna función: las que van juntas se
+// abren desde una sola entrada del menú y se cambia de una a otra con las pestañas de arriba. Cada pestaña sigue
+// siendo la pantalla de siempre (mismo identificador, mismos permisos): quien tenía una anclada la conserva, y a
+// quien sólo le toca una de la familia no le sale ninguna pestaña. Esto ACOMODA; no da ni quita permiso.
+const fam = (grupo, icono, nombre, sub, miembros) => ({ grupo, icono, nombre, sub, miembros: miembros.map(([id, pestana]) => ({ id, pestana })) });
+export const FAMILIAS = [
+  fam("campo", "✏️", "Captura de campo", "Actividades, aplicaciones e incidencias", [["registrar-actividad", "Una actividad"], ["registro-masivo", "De varios"], ["aplicaciones", "Aplicaciones"], ["reporte", "Reportar"]]),
+  fam("campo", "📋", "Indicaciones y tareas", "Mandar al personal y darle seguimiento", [["indicaciones", "Indicaciones"], ["tareas", "Tareas"], ["fito", "Hoja de Fito"]]),
+  fam("campo", "🗺️", "Parcelas", "Ranchos, estado, mapa y dron", [["parcelas", "Ranchos y parcelas"], ["panel-parcelas", "Estado"], ["mapa", "Mapa"], ["dron", "Dron"]]),
+  fam("campo", "🗓️", "Cultivos", "Calendario de siembras y variedades", [["calendario", "Calendario"], ["variedades", "Variedades"], ["reporte-variedades", "Comparar"]]),
+  fam("campo", "🌾", "Cosechas", "Lo cosechado y su rendimiento", [["cosechas", "Cosechas"], ["rendimiento-parcelas", "Rendimiento"]]),
+  fam("ajo", "🏭", "Ajo en bodega", "Corrida, estibas y ajo terminado", [["corrida", "Corrida"], ["estibas", "Estibas"], ["terminados", "Ajo terminado"]]),
+  fam("ajo", "🚛", "Ventas de ajo", "Camiones, cobros y clientes", [["embarque", "Salida de camión"], ["consignaciones", "Por cobrar"], ["comercializacion", "Clientes y precios"]]),
+  fam("dinero", "💵", "Finanzas", "Ingresos, egresos, caja chica y deudas", [["contabilidad", "Finanzas"], ["movimientos", "Movimientos"], ["caja", "Caja chica"], ["deudas", "Deudas"]]),
+  fam("dinero", "📷", "Documentos", "Tickets, facturas y papeles de un jalón", [["papeles", "Papeles"], ["importar", "Importar"]]),
+  fam("dinero", "🏦", "Banco y socios", "Estados de cuenta, socios y si alcanza", [["banco", "Banco"], ["socios", "Socios"], ["aldia", "¿Alcanza?"]]),
+  fam("dinero", "💰", "¿Cómo vamos?", "El dinero del año, la semana y lo que viene", [["panel-financiero", "¿Cómo vamos?"], ["resumen", "Resumen"], ["proyeccion", "Semana"]]),
+  fam("dinero", "📈", "Reportes", "Por cultivo, parcela, temporada y pólizas", [["reportes", "Reportes"], ["ciclos", "Temporadas"], ["contpaqi", "ContPAQi"]]),
+  fam("almacen", "📦", "Almacén", "Lo que hay, quién lo trae y el conteo", [["inventario", "Inventario"], ["entregas", "Entregas"], ["vales", "Conteo y mermas"]]),
+  fam("almacen", "🛒", "Compras", "Lo que se pide, se compra y a quién", [["solicitudes", "Solicitudes"], ["compras", "Mis compras"], ["compras-insumos", "Registrar compra"], ["proveedores", "Proveedores"]]),
+  fam("gente", "👷", "Personal", "Fichas, préstamos y credenciales", [["equipo", "Equipo"], ["personal", "Actividades y préstamos"], ["credenciales", "Credenciales"]]),
+  fam("gente", "📲", "Asistencia", "Checar, jornadas y pase de lista", [["checador", "Checador"], ["jornadas", "Jornadas"], ["pase-lista", "Pase de lista"], ["asistencia", "Pase de lista"]]),
+  fam("gente", "👥", "Trabajo del día", "El plan, los equipos, las cuadrillas y los externos", [["eldia", "El día"], ["reparto", "Equipos"], ["cuadrillas-dia", "Cuadrillas"], ["aprobacion-externos", "Externos"]]),
+  fam("control", "🔐", "Administración", "Arranque, organización, seguridad y respaldo", [["arranque", "Arranque"], ["organizacion", "Organización"], ["seguridad", "Seguridad"], ["respaldo", "Respaldo"], ["subir-nube", "Subir catálogos"], ["bitacora", "Bitácora"]]),
+];
+// «Asistencia» y «Pase de lista» son la misma pantalla con dos nombres: en las pestañas sale una sola.
+const MISMA_PESTANA = { asistencia: "pase-lista" };
+export const familiaDe = (id) => FAMILIAS.find(f => f.miembros.some(m => m.id === id)) || null;
+// Las pestañas que le tocan a un perfil estando en una pantalla. Con menos de dos no hay pestañas.
+export function pestanasDe(rol, id) {
+  const f = familiaDe(id); if (!f) return null;
+  const ok = new Set(PANTALLAS_DE[rol] || []);
+  const mias = f.miembros.filter(m => ok.has(m.id) && !(MISMA_PESTANA[m.id] && ok.has(MISMA_PESTANA[m.id])));
+  if (mias.length < 2) return null;
+  const aqui = mias.some(m => m.id === id) ? id : (MISMA_PESTANA[id] || id);
+  return { nombre: f.nombre, icono: f.icono, pestanas: mias.map(m => ({ ...m, aqui: m.id === aqui })) };
+}
+// El menú con las familias juntas: una entrada por familia (abre la primera pestaña que le toca a la persona).
+// A quien de una familia sólo le toca una pantalla, le sale esa pantalla con su nombre de siempre.
+export function menuAgrupado(rol, prefs) {
+  return menuDe(rol, prefs).map(g => {
+    const vistas = new Set(); const funciones = [];
+    for (const x of g.funciones) {
+      const f = familiaDe(x.id); const p = f && pestanasDe(rol, x.id);
+      if (!p) { if (!(MISMA_PESTANA[x.id] && g.funciones.some(y => y.id === MISMA_PESTANA[x.id]))) funciones.push(x); continue; }
+      if (vistas.has(f)) continue;
+      vistas.add(f);
+      funciones.push({ id: p.pestanas[0].id, grupo: f.grupo, icono: f.icono, nombre: f.nombre, sub: f.sub, familia: p.pestanas.map(m => m.id) });
+    }
+    return { ...g, funciones };
+  });
+}
 
 // Con qué abre cada perfil antes de que la persona acomode nada.
 export const DE_FABRICA = {
