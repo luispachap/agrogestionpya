@@ -22,6 +22,10 @@ export function subDeParcela(p, ranchos) {
   return [rancho && rancho !== p?.nombre ? rancho : "", p?.cultivo || "", ha > 0 ? `${ha} ha` : ""].filter(Boolean).join(" · ");
 }
 
+// El renglón de una parcela en una lista para escoger: su nombre y, sólo si se sabe, rancho · cultivo · hectáreas.
+// (Con los datos de arranque salía «SAN FELIPE 1 — » con la raya colgando y «( ha)».)
+export const rotuloDeParcela = (p, ranchos) => { const sub = subDeParcela(p, ranchos); return `${p?.nombre || ""}${sub ? " — " + sub : ""}`; };
+
 // «Igual que la última vez»: lo último que hizo ESA persona (su parcela y su actividad), para ofrecerlo de un toque.
 // Sólo llena la captura; la persona todavía revisa y confirma. No se ofrece lo cancelado ni una parcela que ya no existe.
 export function ultimaDe(actividades, parcelas, personaId) {

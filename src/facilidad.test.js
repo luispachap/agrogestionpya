@@ -40,3 +40,11 @@ test("igual_que_la_ultima_vez_es_lo_ultimo_de_esa_persona_no_de_otra_ni_lo_cance
   assert.equal(ultimaDe(acts, parcelas, "nadie"), null);
   assert.equal(ultimaDe(acts, parcelas, ""), null);
 });
+
+test("el_renglon_de_una_parcela_sin_cultivo_no_deja_la_raya_colgando", async () => {
+  const { rotuloDeParcela } = await import("./facilidad.js");
+  const ranchos = [{ id: "r1", nombre: "SAN INVENTADO" }];
+  assert.equal(rotuloDeParcela({ nombre: "EL CANAL" }, ranchos), "EL CANAL");
+  assert.equal(rotuloDeParcela({ nombre: "SAN INVENTADO 1", ranchoId: "r1" }, ranchos), "SAN INVENTADO 1 — SAN INVENTADO");
+  assert.equal(rotuloDeParcela({ nombre: "LA 3", ranchoId: "r1", cultivo: "Ajo", hectareas: 5 }, ranchos), "LA 3 — SAN INVENTADO · Ajo · 5 ha");
+});

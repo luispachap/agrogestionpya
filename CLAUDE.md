@@ -700,14 +700,14 @@ Usuarios reales de la app:
   de cada recorrido (`[nube] la app anotó fallos: …`). Recorrido: `pruebas/fallos_navegador.py` (21); base:
   `pruebas/base/fallos.test.mjs`. Una clase nueva de fallo se agrega a `CLASES` Y al `check` de la hoja.
 - **QUE SEA FÁCIL CAPTURAR (Luis, 28 nov: «ver que sea realmente fácil ingresar lo que sea»).** Se mide como persona en
-  `pruebas/facilidad_navegador.py` (22): cuántos toques cuesta registrar una actividad (cinco el encargado, cuatro el
+  `pruebas/facilidad_navegador.py` (25): cuántos toques cuesta registrar una actividad (cinco el encargado, cuatro el
   trabajador) y que **ninguno pida deslizar ni esté tapado** (`tocar()` falla si lo que se toca no está a la vista).
   Reglas que salieron de ahí y no se rompen: en los pasos de captura (`.reg-step`) el botón de seguir va FIJO abajo y el
   flotante de Mensajes se quita; todo `input type="number"` abre el teclado de números y al tocarlo se selecciona lo
   que traía (un solo `focusin` al arrancar: no hace falta ponerle `inputMode` a cada campo); regresar, pestañas y
   botones chicos miden al menos 40 px; una lista para escoger con más de ocho opciones trae buscador
   (`<BuscarEnLista>`, `coincide` en `src/facilidad.js`: sin acentos ni orden); de una parcela sólo se dice lo que se
-  sabe (`subDeParcela`: rancho · cultivo · hectáreas; con los datos de arranque salía «undefined · undefined ha»).
+  sabe (`subDeParcela`: rancho · cultivo · hectáreas; con los datos de arranque salía «undefined · undefined ha»). En un `<select>` de parcelas se usa `rotuloDeParcela(p, data.ranchos)`, nunca `{p.nombre} — {p.cultivo}` (dejaba la raya colgando). Un formulario de captura que no va por pasos lleva la clase `captura` en su tarjeta: quita el flotante para que no tape el botón.
   **«Igual que la última vez»** (`ultimaDe`, `<IgualQueLaUltima>`): un toque llena parcela y actividad con lo último de
   ESA persona (no lo cancelado, no una parcela que ya no existe); sólo llena, todavía se revisa y se confirma. Las horas
   de siempre van de un toque (`HORAS_RAPIDAS`); la barra sigue.

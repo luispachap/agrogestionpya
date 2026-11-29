@@ -178,7 +178,7 @@ import { conSelloOriginal } from "./filas.js";
 import { marcarEspacio, llavesQueSeReinician, loDeAntes, sobreDeRespaldo, revisarRespaldo, soloLoCapturado, LLAVES_ANTERIORES } from "./espacio.js";
 import { registrarFallo, mandarFallos, vigilarFallos, contextoDeFallos, leerFallos, fallosDeEsteAparato } from "./fallosRed.js";
 import { resumenDeFallos, CLASES as CLASES_DE_FALLO } from "./fallos.js";
-import { coincide, subDeParcela, pideBuscador, ultimaDe, HORAS_RAPIDAS } from "./facilidad.js";
+import { coincide, subDeParcela, pideBuscador, ultimaDe, HORAS_RAPIDAS, rotuloDeParcela } from "./facilidad.js";
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo, consumoPorHora } from "./maquinaria.js";
 
@@ -635,7 +635,7 @@ textarea.inp{min-height:90px;resize:none;}
 .ai-fab:active{transform:scale(.92);}
 /* FACILIDAD DE CAPTURA (28 nov): al capturar paso a paso el botón de seguir va SIEMPRE a la vista, pegado abajo, y el
    flotante de Mensajes se quita de ahí para no taparlo. Lo que se toca mide al menos 40 px. */
-.app:has(.reg-step) .ai-fab{display:none;}
+.app:has(.reg-step) .ai-fab,.app:has(.captura) .ai-fab{display:none;}
 .reg-step > .gap-row:has(> .btn-accent){position:fixed;left:0;right:0;margin:0 auto;max-width:480px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:40;background:var(--bg);padding:10px 20px 12px;box-shadow:0 -14px 14px -8px var(--bg);}
 .reg-step:has(> .gap-row > .btn-accent){padding-bottom:96px;}
 .top-bar .btn-ghost{min-width:44px;min-height:44px;}
@@ -10830,7 +10830,7 @@ function EntregasAlmacen({ data, add, upd, session, onNav, onClose }) {
         {articulos.length === 0 && <div className="card"><div className="text-sm text-muted">Todavía no hay artículos en el inventario. Se dan de alta en Inventario, con su conteo inicial.</div></div>}
 
         {tab === "entregar" && articulos.length > 0 && (
-          <div className="card">
+          <div className="card captura">
             <div className="card-title">Sale del almacén y lo trae alguien</div>
             {elegirArticulo()}
             <select className="inp" aria-label="Quién lo recibe" value={form.recibe} onChange={e => pon({ recibe: e.target.value })} style={{ marginBottom: 8 }}>
@@ -13912,7 +13912,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
             <div className="form-group"><label className="form-label">Parcela de origen (opcional)</label>
               <select className="inp" value={ingForm.parcelaId} onChange={e => setIngForm(f => ({ ...f, parcelaId: e.target.value }))}>
                 <option value="">Sin asignar a parcela</option>
-                {data.parcelas.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre} — {p.cultivo}</option>)}
+                {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
               </select>
             </div>
             {ingForm.categoria === "venta_cosecha" && dispVenta && dispVenta.total > 0 && (
@@ -13972,7 +13972,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
             <div className="form-group"><label className="form-label">Parcela / cultivo afectado (opcional)</label>
               <select className="inp" value={egForm.parcelaId} onChange={e => setEgForm(f => ({ ...f, parcelaId: e.target.value }))}>
                 <option value="">Gasto general del rancho</option>
-                {data.parcelas.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre} — {p.cultivo}</option>)}
+                {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
               </select>
             </div>
             {(data.maquinaria || []).length > 0 && !egForm.parcelaId && (
@@ -15756,7 +15756,7 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, onBack }) 
                 <div className="form-group"><label className="form-label">Parcela de origen (opcional)</label>
                   <select className="inp" value={credForm.parcelaId} onChange={e => setCredForm(f => ({ ...f, parcelaId: e.target.value }))}>
                     <option value="">Sin parcela específica</option>
-                    {data.parcelas.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre} — {p.cultivo}</option>)}
+                    {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
                   </select>
                 </div>
               </>
@@ -15943,7 +15943,7 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
                   <div className="form-group"><label className="form-label">Parcela de origen</label>
                     <select className="inp" value={abForm.parcelaId} onChange={e => setAbForm(f => ({ ...f, parcelaId: e.target.value }))}>
                       <option value="">Sin parcela específica</option>
-                      {data.parcelas.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre} — {p.cultivo}</option>)}
+                      {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
                     </select>
                   </div>
                 </>
@@ -17944,7 +17944,7 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
             <div className="form-group"><label className="form-label">Parcela</label>
               <select className="inp" value={parcelaId} onChange={e => setParcelaId(e.target.value)}>
                 <option value="">Seleccionar...</option>
-                {data.parcelas.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre} — {p.cultivo}</option>)}
+                {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
               </select>
             </div>
             <label className="form-label">Actividad</label>
@@ -17964,7 +17964,7 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
                 {data.maquinaria.map(m => <option key={m.id} value={m.id}>{m.emoji} {m.nombre} ({fmt(m.costo_hora)}/h)</option>)}
               </select>
             </div>
-            <button className="btn btn-accent" onClick={() => { if (!parcelaId || !tipo) { alert("Falta parcela o actividad"); return; } setPaso(2); }}>Continuar →</button>
+            <div className="gap-row mt-2"><button className="btn btn-accent" onClick={() => { if (!parcelaId || !tipo) { alert("Falta parcela o actividad"); return; } setPaso(2); }}>Continuar →</button></div>
           </>
         )}
 
@@ -18384,7 +18384,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
             <div className="form-group"><label className="form-label">Parcela</label>
               <select className="inp" value={form.parcelaId} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value }))}>
                 <option value="">Seleccionar...</option>
-                {data.parcelas.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre} — {p.cultivo} ({p.hectareas} ha)</option>)}
+                {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
               </select>
             </div>
             <div className="inp-row">
@@ -18572,7 +18572,7 @@ function AgronomoIndicaciones({ data, add, upd, del, setInv, session, onClose })
             <div className="form-group"><label className="form-label">Parcela</label>
               <select className="inp" value={form.parcelaId} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value }))}>
                 <option value="">Sin parcela específica</option>
-                {data.parcelas.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre} — {p.cultivo}</option>)}
+                {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
               </select>
             </div>
             <div className="form-group"><label className="form-label">Indicación</label><input className="inp" placeholder="Ej: Aplicar fertirriego en bloque norte" value={form.titulo} onChange={e => setForm(f => ({ ...f, titulo: e.target.value }))} /></div>
