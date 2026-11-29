@@ -63,8 +63,9 @@ with sync_playwright() as p:
     B = aparato(ENC, "07:00")
     def actividad(pg, quien, parcela, tipo, horas=None, fecha=None):
         ir(pg, "registrar-actividad"); pg.get_by_text(quien).first.click(); pg.wait_for_timeout(400)
-        pg.get_by_text(parcela).first.click(); pg.wait_for_timeout(400)
-        if tipo: pg.get_by_text(tipo, exact=True).first.click(); pg.wait_for_timeout(250)
+        # Fuera de la barra de «Deshacer»: ahí también sale la parcela y la actividad de lo recién registrado.
+        pg.locator(f':text("{parcela}"):not(.deshacer *)').first.click(); pg.wait_for_timeout(400)
+        if tipo: pg.locator(f':text-is("{tipo}"):not(.deshacer *)').first.click(); pg.wait_for_timeout(250)
         if horas is not None: campo(pg, "Horas trabajadas").fill(str(horas))
         if fecha: campo(pg, "Fecha").fill(fecha)
         pg.get_by_role("button", name="Continuar →").click(); pg.wait_for_timeout(500)
