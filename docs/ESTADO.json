@@ -59,12 +59,12 @@
     {
       "que": "Lo publicado es exactamente lo probado, byte por byte",
       "con": "pruebas/real_identico.py",
-      "resultado": "18 de 18 archivos idénticos a `eb8a852`"
+      "resultado": "18 de 18 archivos idénticos a `010a2b2`"
     },
     {
       "que": "Producción igual a la base probada",
       "con": "node pruebas/base/paridad.mjs --consulta",
-      "resultado": "7 huellas iguales (última hoja instalada: 58, el 24 nov en la noche)"
+      "resultado": "7 huellas iguales (última hoja instalada: 59, el 28 nov en la noche)"
     },
     {
       "que": "La base de producción rechaza pisar un identificador ocupado",
@@ -1727,8 +1727,8 @@
     },
     {
       "que": "Hoja 59: la tabla donde se juntan los fallos de todos los teléfonos",
-      "estado": "sin_publicar",
-      "detalle": "Probada en la base aislada (6 ataques). NO instalada en producción: la instalación pidió la confirmación de Luis y no se contestó. Mientras, cada teléfono guarda sus fallos y los manda solo cuando la tabla exista; Bitácora → «Fallos de la app» sale vacía."
+      "estado": "instalado",
+      "detalle": "Hoja 59 instalada en producción el 28 de noviembre, 11:20 de la noche, con el visto bueno de Luis. Las siete huellas de producción iguales a las de la base probada; sin sesión no se lee (6 de 6). Anota cualquier cuenta con perfil, sólo lee el superadministrador, nadie cambia ni borra. Se ven en Bitácora → «Fallos de la app»."
     },
     {
       "que": "La nave (Agroselectos P&A, Palmira, Zac.) dada de alta en producción como rancho con su ubicación, y su punto en el mapa",
