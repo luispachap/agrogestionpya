@@ -14018,9 +14018,11 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
 
       {showForm === "egreso" && (
         <div className="section-pad">
-          <div className="card ab">
+          <div className="card ab captura">
             <div className="card-title">Nuevo Egreso</div>
             <div className="form-group"><label className="form-label">Concepto</label><input className="inp" placeholder="Ej: Pago de electricidad" value={egForm.concepto} onChange={e => setEgForm(f => ({ ...f, concepto: e.target.value }))} /></div>
+            <div className="inp-row"><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Monto ($)</label><input type="number" className="inp" value={egForm.monto || ""} onChange={e => setEgForm(f => ({ ...f, monto: e.target.value }))} /></div><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Fecha</label><input type="date" className="inp" value={egForm.fecha} onChange={e => setEgForm(f => ({ ...f, fecha: e.target.value }))} /></div></div>
+            {(() => { const d = posibleDuplicado({ fecha: egForm.fecha, monto: egForm.monto }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [] }); return d.length ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay algo capturado por ese mismo importe en esos días ({d.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es lo mismo, no lo captures otra vez: se contaría dos veces.</div> : null; })()}
             <div className="form-group"><label className="form-label">Categoría</label>
               <select className="inp" value={egForm.categoria} onChange={e => setEgForm(f => ({ ...f, categoria: e.target.value }))}>
                 {catEgreso.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -14048,15 +14050,11 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                 <div className="text-xs text-muted mt-1">Sólo lo que se pagó directo para él: taller, refacción, diésel en la gasolinera. Lo que entra al almacén se le carga cuando se usa, no aquí.</div>
               </div>
             )}
-            <div className="form-group"><label className="form-label">Monto ($)</label><input type="number" className="inp" value={egForm.monto || ""} onChange={e => setEgForm(f => ({ ...f, monto: e.target.value }))} /></div>
-            {(() => { const d = posibleDuplicado({ fecha: egForm.fecha, monto: egForm.monto }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [] }); return d.length ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay algo capturado por ese mismo importe en esos días ({d.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es lo mismo, no lo captures otra vez: se contaría dos veces.</div> : null; })()}
-            <div className="form-group"><label className="form-label">Proveedor</label><input className="inp" value={egForm.proveedor} onChange={e => setEgForm(f => ({ ...f, proveedor: e.target.value }))} /></div>
-            <div className="form-group"><label className="form-label">Fecha</label><input type="date" className="inp" value={egForm.fecha} onChange={e => setEgForm(f => ({ ...f, fecha: e.target.value }))} /></div>
-            <div className="form-group"><label className="form-label">Método de pago</label>
+            <div className="inp-row"><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Proveedor</label><input className="inp" value={egForm.proveedor} onChange={e => setEgForm(f => ({ ...f, proveedor: e.target.value }))} /></div><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Método de pago</label>
               <select className="inp" value={egForm.metodo} onChange={e => setEgForm(f => ({ ...f, metodo: e.target.value }))}>
                 <option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option><option value="cheque">Cheque</option>
               </select>
-            </div>
+            </div></div>
             <input ref={egFileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleTicket} />
             {egForm.ticket
               ? <div style={{ marginBottom: 12 }}><Foto src={egForm.ticket} alt="ticket" className="parcela-foto" /></div>
@@ -18760,7 +18758,7 @@ function AgronomoCompras({ data, add, upd, del, setInv, session, onClose }) {
         <h2>Registrar compra de insumo</h2>
       </div>
       <div className="section-pad">
-        <div className="card ab">
+        <div className="card ab captura">
           <div className="card-title">Compra ya realizada</div>
           <div className="text-xs text-muted mb-3">Registra aquí un insumo que YA compraste. Entra al inventario; el dinero sale hoy en el flujo, y su costo llega a los resultados cuando se usa. Si lo que quieres es <b>pedir</b> una compra para que la cotice finanzas, usa "Solicitar compra".</div>
           <div className="form-group"><label className="form-label">Insumo</label>
