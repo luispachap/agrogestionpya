@@ -8,7 +8,10 @@ import { unico } from "./calculos.js";
 //  Agrónomos, Cuadrillas, Proveedores, Cultivos.
 // ============================================================
 
-import * as XLSX from "xlsx";
+// La librería de Excel pesa cerca de medio mega y casi nadie la usa (sólo quien sube o baja una hoja): se carga
+// hasta que hace falta, igual que el lector de PDF, y sale en su propio archivo.
+let _xlsx = null;
+export const cargarXlsx = async () => _xlsx || (_xlsx = await import("xlsx"));
 
 // ------------------------------------------------------------
 //  ESTRUCTURA DE LAS HOJAS
@@ -129,7 +132,8 @@ const INSTRUCCIONES = [
 // ------------------------------------------------------------
 //  GENERAR PLANTILLA EXCEL
 // ------------------------------------------------------------
-export function generarPlantilla() {
+export async function generarPlantilla() {
+  const XLSX = await cargarXlsx();
   const wb = XLSX.utils.book_new();
 
   // Hoja de instrucciones
@@ -155,6 +159,7 @@ export function generarPlantilla() {
 // ------------------------------------------------------------
 export async function leerExcel(file) {
   const buffer = await file.arrayBuffer();
+  const XLSX = await cargarXlsx();
   const wb = XLSX.read(buffer, { type: "array" });
   const resultado = {};
 
@@ -349,7 +354,7 @@ export function validar(colecciones) {
    póliza de diario que el usuario puede ajustar a su catálogo. */
 
 // movimientos: [{ fecha, tipo: "egreso"|"ingreso"|"costoMO", concepto, monto, cuenta, cultivo, contracuenta }]
-export function exportarPolizas(movimientos, opciones = {}) {
+export async function exportarPolizas(movimientos, opciones = {}) {
   const { nombreEmpresa = "Agroselectos P&A", tipoPoliza = "Diario" } = opciones;
 
   // Agrupar por fecha (una póliza por día)
@@ -393,6 +398,7 @@ export function exportarPolizas(movimientos, opciones = {}) {
     numPoliza++;
   });
 
+  const XLSX = await cargarXlsx();
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet(filas);
   // Anchos de columna
@@ -426,6 +432,7 @@ export async function leerHojaCruda(file, { hoja } = {}) {
   if (/\.csv$/i.test(file.name || "")) return leerCsvCrudo(await file.text());
 
   const buffer = await file.arrayBuffer();
+  const XLSX = await cargarXlsx();
   const wb = XLSX.read(buffer, { type: "array", cellDates: false, raw: false });
   const nombre = hoja || wb.SheetNames[0];
   const ws = wb.Sheets[nombre];
@@ -471,6 +478,7 @@ export async function leerHojaCompleta(file, { hoja } = {}) {
     return { hojas: [], hoja: null, filas: [r.encabezados, ...r.filas].filter(f => f && f.length) };
   }
   const buffer = await file.arrayBuffer();
+  const XLSX = await cargarXlsx();
   const wb = XLSX.read(buffer, { type: "array", cellDates: false, raw: false });
   const nombre = hoja || wb.SheetNames[0];
   const ws = wb.Sheets[nombre];

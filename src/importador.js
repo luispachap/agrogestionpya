@@ -10,7 +10,7 @@
 //  (hace falta la lectura con IA, que es un gasto y la autoriza Luis): ésos
 //  se guardan y se dicen, no se inventan.
 // ════════════════════════════════════════════════════════════════════════
-import * as XLSX from "xlsx";
+import { cargarXlsx } from "./excelLoader.js";
 import { sha256Hex } from "./archivos.js";
 import { supabase, supabaseListo } from "./supabase";
 import { formatoDe, leerCfdi, csvAFilas, docxAContenido, entenderHoja } from "./importacion.js";
@@ -34,12 +34,12 @@ export async function abrirArchivo(file) {
     if (formato === "imagen" || formato === "word_viejo") return doc;
     if (formato === "xml") { const t = aTexto(bytes), c = leerCfdi(t); return c.ok ? { ...doc, cfdi: c } : { ...doc, texto: t.replace(/<[^>]+>/g, " ").slice(0, 20000), aviso: c.dice }; }
     if (formato === "csv" || formato === "texto") { const t = aTexto(bytes), filas = csvAFilas(t).slice(0, TOPE_DE_RENGLONES); return { ...doc, hojas: [{ nombre: "Hoja", filas }], texto: t.slice(0, 20000) }; }
-    if (formato === "excel") {
+    if (formato === "excel") { const XLSX = await cargarXlsx();
       const wb = XLSX.read(bytes, { type: "array", cellDates: false, raw: true });
       const hojas = wb.SheetNames.slice(0, 30).map(n => ({ nombre: n, filas: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "", blankrows: false, raw: true }).slice(0, TOPE_DE_RENGLONES) })).filter(h => h.filas.length > 0);
       return { ...doc, hojas };
     }
-    if (formato === "word") {
+    if (formato === "word") { const XLSX = await cargarXlsx();
       const zip = XLSX.CFB.read(bytes, { type: "array" }), parte = XLSX.CFB.find(zip, "word/document.xml") || XLSX.CFB.find(zip, "/word/document.xml");
       if (!parte?.content) return { ...doc, error: "El Word no trae contenido que se pueda leer (¿está dañado o protegido?)." };
       const c = docxAContenido(aTexto(parte.content instanceof Uint8Array ? parte.content : new Uint8Array(parte.content)));

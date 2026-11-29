@@ -765,6 +765,29 @@ export function ventanasDeSeguridad({ aplicaciones, inventario, hoy }) {
   };
 }
 
+// LO QUE VE QUIEN VA A ENTRAR A LA PARCELA (Luis, 28 nov). El tablero del administrador ya lo decía; faltaba que le
+// saliera a la persona antes de entrar: al escoger la parcela para registrar su trabajo y al checar, si el plan lo
+// manda ahí. Dos cosas distintas, que no se mezclan:
+//   · `noEntrar`: hay una aplicación cuya reentrada todavía no pasa. Se dice hasta qué día y por qué producto.
+//   · `noSeSabe`: se aplicó hace poco (hoy o en los últimos `recienteDias`) un producto SIN reentrada capturada.
+//     No dice «no entres» ni «ya se puede»: dice que no se sabe y que se pregunte.
+// `recienteDias` es PROVISIONAL (2): falta que Fito diga cuántos días hay que seguir avisando de un producto sin dato.
+// Informa; no bloquea nada.
+export const RECIENTE_SIN_DATO_DIAS = 2;
+export function seguridadDeParcela({ parcelaId, aplicaciones, inventario, hoy, recienteDias = RECIENTE_SIN_DATO_DIAS }) {
+  if (!parcelaId || !hoy) return { noEntrar: null, noSeSabe: null };
+  const v = ventanasDeSeguridad({ aplicaciones: (aplicaciones || []).filter(a => a && a.parcelaId === parcelaId), inventario, hoy });
+  const rojas = v.noEntrar;
+  const hasta = rojas.map(f => f.entrarDesde).sort().pop() || null;
+  const desde = sumarDiasSimple(hoy, -recienteDias);
+  const azules = v.filas.filter(f => f.entrada.estado === "no se sabe" && f.fecha >= desde && f.fecha <= hoy);
+  const unicos = (l) => [...new Set(l)];
+  return {
+    noEntrar: rojas.length ? { hasta, productos: unicos(rojas.map(f => f.producto)), dice: `No entrar hasta el ${hasta}: se aplicó ${unicos(rojas.map(f => f.producto)).join(", ")}.` } : null,
+    noSeSabe: azules.length ? { productos: unicos(azules.map(f => f.producto)), fecha: azules.map(f => f.fecha).sort().pop(), dice: `Aquí se aplicó ${unicos(azules.map(f => f.producto)).join(", ")} y no se sabe cuánto hay que esperar para entrar. Pregunta antes de entrar.` } : null,
+  };
+}
+
 // Suma días a una fecha AAAA-MM-DD por calendario local, sin depender de
 // calculos.js para no cruzar los módulos.
 function sumarDiasSimple(fecha, dias) {

@@ -96,7 +96,7 @@ import {
 } from "./socios.js";
 // El lector de PDF se carga aparte (pesa ~1 MB): sólo lo baja quien abre un PDF.
 import { leerPdf, comoHoja } from "./pdf.js";
-import { leerHojaCompleta } from "./excelLoader.js";
+import { leerHojaCompleta, cargarXlsx } from "./excelLoader.js";
 // Que el dueño se entere a tiempo.
 import { alcanzaPara, rutinasDelRancho, contraElAnoPasado } from "./vigilancia.js";
 // El ganado: padrón, báscula, jeringa y potreros.
@@ -164,7 +164,7 @@ import {
 } from "./lectorPapeles";
 import {
   tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables,
-  emparejarConInventario, costoUnitarioDe, costoPromedio, ventanasDeSeguridad,
+  emparejarConInventario, costoUnitarioDe, costoPromedio, ventanasDeSeguridad, seguridadDeParcela,
   papelesParecidos, avisoDeParecidos,
 } from "./lectura.js";
 // Las fotos y los PDF viven fuera de los registros (teléfono + almacén privado).
@@ -176,8 +176,9 @@ import {
 import { revisarConteoInicial, revisarSaldoInicial } from "./arranque.js";
 import { conSelloOriginal } from "./filas.js";
 import { marcarEspacio, llavesQueSeReinician, loDeAntes, sobreDeRespaldo, revisarRespaldo, soloLoCapturado, LLAVES_ANTERIORES } from "./espacio.js";
-import { registrarFallo, mandarFallos, vigilarFallos, contextoDeFallos, leerFallos, fallosDeEsteAparato } from "./fallosRed.js";
+import { registrarFallo, mandarFallos, vigilarFallos, contextoDeFallos, leerFallos, fallosDeEsteAparato, versionDeLaApp } from "./fallosRed.js";
 import { resumenDeFallos, CLASES as CLASES_DE_FALLO } from "./fallos.js";
+import { hayVersionNueva, tocaRevisarVersion, DONDE_PREGUNTAR } from "./version.js";
 import { coincide, subDeParcela, pideBuscador, ultimaDe, HORAS_RAPIDAS, rotuloDeParcela } from "./facilidad.js";
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo, consumoPorHora } from "./maquinaria.js";
@@ -642,6 +643,9 @@ textarea.inp{min-height:90px;resize:none;}
 .tab-pill,.btn-sm{min-height:40px;}
 .fam-p{min-height:42px;}
 .jor-acc button{min-height:40px;}
+.reentrada{font-size:12px;font-weight:700;line-height:1.35;border-radius:8px;padding:6px 8px;margin-top:6px;}
+.reentrada-roja{background:rgba(232,90,82,.16);color:var(--red);}
+.reentrada-azul{background:rgba(90,150,232,.14);color:var(--blue,#7fb0ff);}
 .igual-ultima{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;background:rgba(228,178,63,.10);border:1.5px solid var(--accent);border-radius:16px;padding:12px 16px;margin-bottom:14px;cursor:pointer;color:var(--text);font-family:'Nunito',sans-serif;}
 .igual-ultima .iu-t{font-weight:800;font-size:15px;color:var(--accent);}.igual-ultima .iu-s{font-size:13px;color:var(--muted);}
 .horas-rapidas{display:flex;gap:8px;justify-content:center;margin:4px 0 12px;}
@@ -5393,6 +5397,51 @@ function BuscarEnLista({ lista, valor, onCambio, que }) {
 }
 
 // Sólo en desarrollo: una pantalla que truena, para probar que el fallo queda anotado (pruebas/fallos_navegador.py).
+// REENTRADA A LA VISTA DE QUIEN VA A ENTRAR. En rojo «no entrar hasta…»; aparte y en azul «no se sabe» (no es lo mismo
+// que peligro, y tampoco es «ya se puede»). Sólo informa: no impide escoger la parcela ni registrar.
+function AvisoReentrada({ data, parcelaId, nombre = "" }) {
+  const s = seguridadDeParcela({ parcelaId, aplicaciones: data.aplicaciones, inventario: data.inventario, hoy: today() });
+  if (!s.noEntrar && !s.noSeSabe) return null;
+  return (<>
+    {s.noEntrar && <div className="reentrada reentrada-roja"><Ic e="⚠️" /> {nombre ? `${nombre}: ` : ""}{s.noEntrar.dice.replace(s.noEntrar.hasta, fechaLarga(new Date(`${s.noEntrar.hasta}T12:00:00`)).toLowerCase())}</div>}
+    {s.noSeSabe && <div className="reentrada reentrada-azul"><Ic e="ℹ️" /> {nombre ? `${nombre}: ` : ""}{s.noSeSabe.dice}</div>}
+  </>);
+}
+
+// Hay una versión nueva en el sitio y este teléfono sigue con la anterior (lo dejaron abierto). Se AVISA; actualizar
+// lo decide la persona, porque recargar a media captura le borra lo que estaba escribiendo. Lo ya guardado no se pierde.
+// Lo que se sabe de la versión vive fuera del componente: la pantalla de entrada y la app son dos lugares distintos
+// del árbol, y al cerrarse sola una sesión el aviso no debe olvidarse ni volver a preguntar.
+const estadoDeVersion = { hay: false, ultima: Date.now() };   // recién abierta trae la versión del sitio: la primera pregunta es al rato
+function AvisoVersionNueva({ porSubir = 0 }) {
+  const [hay, setHayLocal] = useState(estadoDeVersion.hay);
+  const setHay = (v) => { estadoDeVersion.hay = v; setHayLocal(v); };
+  const ultima = { get current() { return estadoDeVersion.ultima; }, set current(v) { estadoDeVersion.ultima = v; } };
+  useEffect(() => { const oir = () => setHayLocal(estadoDeVersion.hay); window.addEventListener("agro-version", oir); oir(); return () => window.removeEventListener("agro-version", oir); }, []);
+  useEffect(() => {
+    if (hay) return;
+    let vivo = true;
+    const revisar = async () => {
+      if (!tocaRevisarVersion({ ahora: Date.now(), ultima: ultima.current, visible: document.visibilityState !== "hidden", enLinea: navigator.onLine !== false })) return;
+      ultima.current = Date.now();
+      try {
+        const r = await fetch(DONDE_PREGUNTAR, { cache: "no-store" });
+        if (r.ok && hayVersionNueva(await r.text(), versionDeLaApp())) { estadoDeVersion.hay = true; window.dispatchEvent(new Event("agro-version")); }
+      } catch { /* sin señal: se pregunta después */ }
+    };
+    const t = setInterval(revisar, 60 * 1000);
+    document.addEventListener("visibilitychange", revisar);
+    return () => { vivo = false; clearInterval(t); document.removeEventListener("visibilitychange", revisar); };
+  }, [hay]);
+  if (!hay) return null;
+  return (
+    <div className="sync-bar aviso-version" style={{ justifyContent: "space-between" }}>
+      <span><Ic e="🔄" /> Hay una versión nueva de AgroGestión.{porSubir > 0 ? " Lo que falta por subir se queda guardado." : ""}</span>
+      <button className="btn btn-accent btn-sm" style={{ width: "auto", flex: "0 0 auto", padding: "8px 14px" }} onClick={() => window.location.reload()}>Actualizar</button>
+    </div>
+  );
+}
+
 function TronarAProposito() { throw new Error("pantalla de prueba que truena"); }
 
 // Los fallos de la app, para quien administra: qué falló, cuántas veces, en qué pantalla y en qué versión.
@@ -8333,6 +8382,13 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
   // El checador tiene que servir sin señal. En los aparatos que no traen lector
   // de códigos (iPhone, iPad) el nuestro se baja aparte: se baja de una vez, con
   // señal, para que ya esté guardado cuando la tableta se quede sin internet.
+  // La librería de Excel ya no viene en el archivo principal. A quien sí la usa se le baja sola, con señal y sin
+  // estorbar el arranque, para que la tenga guardada cuando se quede sin internet.
+  useEffect(() => {
+    if (!["admin", "finanzas"].includes(session?.role) || !online) return;
+    const t = setTimeout(() => { cargarXlsx().catch(() => {}); }, 15000);
+    return () => clearTimeout(t);
+  }, [session?.role, online]);
   useEffect(() => {
     if (!["admin", "encargado"].includes(session?.role) || !online) return;
     if (!("BarcodeDetector" in window)) import("jsqr").catch(() => {});
@@ -8370,7 +8426,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     abrir: (acomodar) => setMenuAbierto(acomodar ? "acomodar" : "ver"), cerrar: () => setMenuAbierto(null),
   }), [rolMenu, prefsMenu, cambiarPrefsMenu, page, session]);
 
-  if (!session) return <div className="agro-root"><style>{CSS}</style><LoginScreen data={data} add={add} upd={upd} onLogin={setSession} vinculo={vinculo} eventosListos={eventosListos} cerradaSola={cerradaSola} /></div>;
+  if (!session) return <div className="agro-root"><style>{CSS}</style><AvisoVersionNueva /><LoginScreen data={data} add={add} upd={upd} onLogin={setSession} vinculo={vinculo} eventosListos={eventosListos} cerradaSola={cerradaSola} /></div>;
 
   const isAdmin = session.role === "admin";
   const isCuad = session.role === "cuadrilla";
@@ -8436,6 +8492,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     <div className="agro-root">
       <style>{CSS}</style>
       <div className="app">
+        <AvisoVersionNueva porSubir={pending.length} />
         {guardadoFallo && (
           <div className="sync-bar" style={{ background: "rgba(232,90,82,.16)", color: "var(--red)", fontWeight: 700 }}>
             <span><Ic e="⚠️" /></span><span>Este teléfono NO está guardando (memoria llena). No cierres la app: avisa al administrador y descarga un respaldo.</span>
@@ -8950,7 +9007,7 @@ function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosListos = 
             : <><div className="text-xs text-muted" style={{ marginBottom: 8 }}>Sólo queda anotada tu hora. No abre la app ni enseña nada de nadie. Este aparato lo dejó {puerta.quien.nombre}.</div>
               <LectorQR onLeer={(texto) => checar(quienEsPorQR(texto, quienesChecan(data)))} pausado={false} /></>}
           <div className={`chk-aviso ${marca ? marca.tono : "espera"}`} role="status" aria-live="polite">
-            {marca ? <><div className="chk-aviso-t">{marca.titulo}</div><div className="chk-aviso-l">{marca.linea}</div><TocaHoy toca={marca.toca} /></> : <><div className="chk-aviso-t">Acerca tu credencial</div><div className="chk-aviso-l">o escribe tu PIN</div></>}
+            {marca ? <><div className="chk-aviso-t">{marca.titulo}</div><div className="chk-aviso-l">{marca.linea}</div><TocaHoy toca={marca.toca} data={data} /></> : <><div className="chk-aviso-t">Acerca tu credencial</div><div className="chk-aviso-l">o escribe tu PIN</div></>}
           </div>
           <div className="chk-pin">
             <div className="chk-pin-caja" aria-label="PIN para checar">{pinChk ? "•".repeat(pinChk.length) : <span className="text-muted">PIN</span>}</div>
@@ -9792,14 +9849,19 @@ function LectorQR({ onLeer, pausado }) {
 // A qué va quien checa, según el plan mandado para ese día. No registra nada.
 function tocaAlChecar(data, trabajadorId, fecha) {
   const t = loQueLeToca(data.indicaciones || [], trabajadorId, fecha, { personas: [...(data.trabajadores || []), ...(data.encargados || [])], parcelas: data.parcelas || [] });
-  return t.dice ? t : null;
+  if (!t.dice) return null;
+  // Si el plan lo manda a una parcela donde todavía no se debe entrar, se le dice ahí mismo, al checar.
+  const ids = new Set(t.tareas.map(x => x.id));
+  const parcelas = [...new Set((data.indicaciones || []).filter(i => ids.has(i.id) && i.parcelaId).map(i => i.parcelaId))];
+  return { ...t, parcelas };
 }
-function TocaHoy({ toca }) {
+function TocaHoy({ toca, data }) {
   if (!toca) return null;
   return (
     <div className="chk-toca">
       <div className={toca.hay ? "chk-toca-t" : "chk-toca-l"}>{toca.dice}</div>
       {toca.lineas.map((l, i) => <div key={i} className="chk-toca-l">{l}</div>)}
+      {data && (toca.parcelas || []).map(id => <AvisoReentrada key={id} data={data} parcelaId={id} nombre={(data.parcelas || []).find(p => p.id === id)?.nombre || ""} />)}
     </div>
   );
 }
@@ -9884,7 +9946,7 @@ function Checador({ data, add, session, onNav, onClose, listo = true, cerrado = 
         <LectorQR onLeer={(texto) => registrar(quienEsPorQR(texto, quienesChecan(data)))} pausado={false} />
 
         <div className={`chk-aviso ${aviso ? aviso.tono : "espera"}`} role="status" aria-live="polite">
-          {aviso ? <><div className="chk-aviso-t">{aviso.titulo}</div><div className="chk-aviso-l">{aviso.linea}</div><TocaHoy toca={aviso.toca} /></>
+          {aviso ? <><div className="chk-aviso-t">{aviso.titulo}</div><div className="chk-aviso-l">{aviso.linea}</div><TocaHoy toca={aviso.toca} data={data} /></>
             : <><div className="chk-aviso-t">Acerca tu credencial</div><div className="chk-aviso-l">o escribe tu PIN</div></>}
         </div>
 
@@ -12757,6 +12819,7 @@ function TrabReg({ data, add, upd, setInv, session, online, onLogout, onNav }) {
                   <div className="parcela-body">
                     <div className="pc-name">{p.nombre}</div>
                     <div className="pc-sub">{subDeParcela(p, data.ranchos)}</div>
+                    <AvisoReentrada data={data} parcelaId={p.id} />
                     {sug && <div className="pc-tag"><Ic e="💡" /> {sug.actividad} este mes</div>}
                   </div>
                   {dist !== null && <div className="pc-dist"><span style={{ fontSize: 13, fontWeight: 800, color: "var(--accent)" }}>{dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}</span><span style={{ fontSize: 10, color: "var(--muted)" }}>de aquí</span></div>}
@@ -13137,6 +13200,7 @@ function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout }) {
                   <div className="parcela-body">
                     <div className="pc-name">{p.nombre}</div>
                     <div className="pc-sub">{subDeParcela(p, data.ranchos)}</div>
+                    <AvisoReentrada data={data} parcelaId={p.id} />
                     {sug && <div className="pc-tag"><Ic e="💡" /> {sug.actividad} este mes</div>}
                   </div>
                   {dist !== null && <div className="pc-dist"><span style={{ fontSize: 13, fontWeight: 800, color: "var(--accent)" }}>{dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}</span></div>}
@@ -16182,6 +16246,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
                   <div className="parcela-body">
                     <div className="pc-name">{p.nombre}</div>
                     <div className="pc-sub">{subDeParcela(p, data.ranchos)}</div>
+                    <AvisoReentrada data={data} parcelaId={p.id} />
                     {sug && <div className="pc-tag"><Ic e="💡" /> {sug.actividad} este mes</div>}
                   </div>
                 </div>
@@ -19268,9 +19333,9 @@ function SubirCatalogos({ data, add, session, onClose }) {
   const [errorMsg, setErrorMsg] = useState("");
   const fileRef = useRef(null);
 
-  const descargar = () => {
-    try { generarPlantilla(); }
-    catch (e) { alert("No se pudo descargar la plantilla: " + (e.message || e)); }
+  const descargar = async () => {
+    try { await generarPlantilla(); }
+    catch (e) { alert(navigator.onLine === false ? "Para bajar la plantilla por primera vez hace falta señal." : "No se pudo descargar la plantilla: " + (e.message || e)); }
   };
 
   const cargarArchivo = async (e) => {
@@ -20704,7 +20769,7 @@ function ExportarContPAQi({ data, upd, add, session, onClose }) {
     return partes.map((x, i) => ({ cultivo: x.siembra.cultivoNombre || "", monto: montos[i] }));
   };
 
-  const exportar = () => {
+  const exportar = async () => {
     const d = desde || "2000-01-01";
     const h = hasta || today();
     const enRango = f => f && f >= d && f <= h;
@@ -20739,8 +20804,8 @@ function ExportarContPAQi({ data, upd, add, session, onClose }) {
     });
 
     if (movimientos.length === 0) { alert("No hay movimientos en ese rango de fechas."); return; }
-    const r = exportarPolizas(movimientos, { nombreEmpresa: "Agroselectos P&A" });
-    setResultado(r);
+    try { setResultado(await exportarPolizas(movimientos, { nombreEmpresa: "Agroselectos P&A" })); }
+    catch (e) { alert(navigator.onLine === false ? "Para armar el Excel por primera vez hace falta señal." : "No se pudo armar el Excel: " + (e?.message || e)); }
   };
 
   const faltanCuentas = !cfg.cuentaEgresos && !cfg.cuentaIngresos && !cfg.cuentaManoObra;

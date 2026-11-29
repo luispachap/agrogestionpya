@@ -713,6 +713,16 @@ Usuarios reales de la app:
   de siempre van de un toque (`HORAS_RAPIDAS`); la barra sigue.
   **Una pantalla nueva de captura por pasos usa `.reg-step` y una lista larga usa `<BuscarEnLista>`.** Falta medir así
   las demás capturas (gasto, compra, entrega del almacén, pago); ver `docs/ESTADO.json`.
+- **La librería de Excel se carga hasta que se usa** (`cargarXlsx` en `excelLoader.js`, 28 nov): sale en su propio
+  archivo (~430 kB menos en el principal). **Nunca `import * as XLSX` arriba de un archivo**: toda función que la use
+  es `async` y empieza con `const XLSX = await cargarXlsx()`. A administradores y Finanzas se les baja sola a los 15 s
+  con señal, para tenerla guardada sin internet; quien la pide por primera vez sin señal recibe el aviso.
+- **`src/version.js`: HAY UNA VERSIÓN NUEVA** (`<AvisoVersionNueva>`, arriba de la app y de la pantalla de entrada). La
+  app toma la versión nueva al abrirse; la que se deja abierta pregunta cada diez minutos (a la vista y con señal) por
+  `DONDE_PREGUNTAR` — **nunca `/index.html` a secas**: el trabajador de servicio lo guardaría como portada sin sus
+  piezas — y si el archivo principal ya es otro, AVISA. No recarga sola (borraría lo que se está escribiendo):
+  «Actualizar» lo toca la persona. Lo que se sabe vive fuera del componente (`estadoDeVersion`) porque la entrada y la
+  app son dos lugares del árbol. Prueba contra la versión compilada: `pruebas/version_navegador.py` (10).
 - **`src/pdf.js`**: leer PDF. **Se carga con `import()` dinámico** — pesa ~365 kB
   y sale en su propio archivo, así que sólo lo baja quien abre un PDF. El
   tractorista que nada más captura diésel nunca lo descarga.
@@ -902,6 +912,8 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
 - **La misma compra no sale dos veces del flujo** (`gastosDeLaMismaCompra`, `ligarEntradaAGasto`, `resultado.js`): una
   entrada con costo en Inventario y un gasto de insumos del mismo importe (±3 días) se PROPONEN como la misma compra
   en Inventario → Entradas; una persona lo dice. No se liga solo.
+- **Lo aplicado con producto del almacén sale en «Insumos consumidos»** del resultado (no en «Gastos capturados a una
+  parcela»): mismo total, otro renglón.
 - **Usar lo del almacén no es dinero que sale** (`esConsumoDeAlmacen`): el gasto que nace de una aplicación con
   producto del inventario (`deInventario`, `aplicacionId`, `indicacionId`) es costo y NO va al flujo.
 - **Una merma o un faltante vale lo del día en que pasó** (`costoEntonces`), como un consumo; lo recibido sin precio
@@ -1032,8 +1044,8 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **234 módulos**, y el
-   archivo `pdf-*.js` debe seguir saliendo APARTE del principal.
+2. `npm run build` — debe decir "✓ built" y transformar **235 módulos**, y los
+   archivos `pdf-*.js` y `xlsx-*.js` deben seguir saliendo APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.
 4. **Levanta la app y ábrela.** El build NO detecta un `ReferenceError`: compila
@@ -1363,8 +1375,11 @@ es normal y no esconde nada.
   de dato faltante, y confundirlas enseña a ignorar las dos. En el inventario se
   ve producto por producto. **Es seguridad de personas, no un dato más**, y por
   eso un producto sin reentrada capturada NUNCA dice "ya se puede entrar".
-  Lo que falta: que el aviso llegue también al trabajador antes de mandarlo, no
-  sólo al admin en el tablero.
+  **Ya le llega a quien va a entrar** (`seguridadDeParcela` en `lectura.js`, `<AvisoReentrada>`, 28 nov): en la
+  tarjeta de la parcela al registrar trabajo (trabajador, cuadrilla y encargado) y al checar si el plan lo manda ahí.
+  Rojo = «no entrar hasta…»; azul y aparte = «no se sabe» (producto sin reentrada, aplicado hoy o en los últimos
+  `RECIENTE_SIN_DATO_DIAS` = 2, PROVISIONAL hasta que Fito lo diga). No bloquea. Recorrido:
+  `pruebas/reentrada_navegador.py` (10). Falta en Reparto, la tabla por cortes y Tareas (quien MANDA a la parcela).
 
 **Y una regla de esa parte:** un papel se aplica **UNA sola vez**. La marca vive en
 el propio registro (`lectura.aplicado`), no en una lista aparte, para que no haya

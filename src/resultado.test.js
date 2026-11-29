@@ -140,3 +140,14 @@ test("lo_que_se_marca_como_personal_en_socios_no_es_ingreso_ni_gasto_del_rancho_
   assert.equal(f.egresos, 1800); assert.equal(f.ingresos, 5000);
   assert.equal(egresos.length, 5, "nada se borró: la lista sigue completa para Socios y el banco");
 });
+
+test("lo_aplicado_con_producto_del_almacen_sale_en_insumos_consumidos_y_el_total_no_cambia", () => {
+  const base = { ingresos: [], actividades: [{ costoMO: 400, costoInsumos: 300, costoMaq: 0 }], egresos: [
+    { id: "e1", fecha: "2026-11-05", monto: 250, categoria: "refacciones", parcelaId: "p1" },
+    { id: "e2", fecha: "2026-11-06", monto: 1200, categoria: "insumos", parcelaId: "p1", deInventario: true, aplicacionId: "ap1" },
+  ] };
+  const r = resultadoDelRancho(base), de = (k) => r.produccion.find(x => x.clave === k).monto;
+  assert.equal(de("insumos"), 1500, "lo de la actividad más lo de la aplicación");
+  assert.equal(de("gastos_parcela"), 250, "y ya no sale además entre los gastos capturados");
+  assert.equal(r.produccion.reduce((a, x) => a + x.monto, 0), 400 + 300 + 250 + 1200, "la suma es la misma: sólo cambió de renglón");
+});

@@ -596,3 +596,25 @@ test("una_aplicacion_cancelada_no_cuenta_para_reentrada_ni_carencia_porque_no_se
   assert.equal(ventanasDeSeguridad({ aplicaciones: [ap], inventario, hoy: "2026-11-19" }).noEntrar.length, 1);
   assert.equal(ventanasDeSeguridad({ aplicaciones: [{ ...ap, cancelado: true, motivoCancelacion: "se capturó por error" }], inventario, hoy: "2026-11-19" }).noEntrar.length, 0);
 });
+
+import { seguridadDeParcela } from "./lectura.js";
+test("quien_va_a_entrar_a_la_parcela_ve_hasta_cuando_no_y_lo_que_no_se_sabe_no_se_dice_como_libre", () => {
+  const inventario = [{ id: "i1", nombre: "HERBICIDA INVENTADO", reentradaDias: 3 }, { id: "i2", nombre: "FOLIAR SIN ETIQUETA" }, { id: "i3", nombre: "OTRO", reentradaDias: 1 }];
+  const aplicaciones = [
+    { id: "a1", fecha: "2026-11-27", parcelaId: "p1", productos: [{ insumoId: "i1" }, { insumoId: "i3" }] },
+    { id: "a2", fecha: "2026-11-28", parcelaId: "p2", productos: [{ insumoId: "i2" }] },
+    { id: "a3", fecha: "2026-11-20", parcelaId: "p3", productos: [{ insumoId: "i2" }] },
+    { id: "a4", fecha: "2026-11-28", parcelaId: "p4", productos: [{ insumoId: "i1" }], cancelado: { motivo: "no se aplicó" } },
+  ];
+  const de = (parcelaId, hoy = "2026-11-28") => seguridadDeParcela({ parcelaId, aplicaciones, inventario, hoy });
+  assert.equal(de("p1").noEntrar.hasta, "2026-11-30");
+  assert.deepEqual(de("p1").noEntrar.productos, ["HERBICIDA INVENTADO"], "el de un día ya pasó: no se nombra");
+  assert.equal(de("p1", "2026-11-30").noEntrar, null, "el día que ya se puede, ya no avisa");
+  assert.equal(de("p1").noSeSabe, null);
+  assert.equal(de("p2").noEntrar, null);
+  assert.ok(de("p2").noSeSabe && /no se sabe/.test(de("p2").noSeSabe.dice) && !/ya se puede/.test(de("p2").noSeSabe.dice));
+  assert.equal(de("p3").noSeSabe, null, "una aplicación vieja sin dato no avisa para siempre a quien entra (sigue en el tablero del administrador)");
+  assert.deepEqual(de("p4"), { noEntrar: null, noSeSabe: null }, "una aplicación cancelada no se aplicó");
+  assert.deepEqual(de("p9"), { noEntrar: null, noSeSabe: null });
+  assert.deepEqual(seguridadDeParcela({ parcelaId: "p1", aplicaciones, inventario }), { noEntrar: null, noSeSabe: null }, "sin saber qué día es no se afirma nada");
+});
