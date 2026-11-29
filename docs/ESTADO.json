@@ -1,6 +1,6 @@
 {
   "_nota": "ÚNICA FUENTE DE VERDAD del estado de AgroGestión 1.0. De aquí se generan docs/AUDITORIA-FUNCIONAL.md y el tablero de cierre (node herramientas/estado.mjs). No se escriben cifras en ningún otro documento.",
-  "corte": "sábado 28 de noviembre de 2026, en la tarde",
+  "corte": "sábado 28 de noviembre de 2026, en la noche",
   "veredicto": {
     "sello": "NO LISTO",
     "detalle": "como sistema completo · listo para prueba de campo en la operación diaria",
@@ -24,12 +24,12 @@
     {
       "que": "Reglas y cálculos",
       "con": "npm test",
-      "resultado": "1,380 de 1,380"
+      "resultado": "1,398 de 1,398"
     },
     {
       "que": "La base, armada desde cero y atacada por perfil",
       "con": "npm run test:base",
-      "resultado": "174 de 174"
+      "resultado": "180 de 180"
     },
     {
       "que": "Lo que la app sube lo acepta la base, por colección y perfil: alta, reintento, corrección, cancelación y lo que firma el chat",
@@ -42,9 +42,9 @@
       "resultado": "26 de 26"
     },
     {
-      "que": "Todo junto: lo anterior, compilación y 70 recorridos en navegador",
+      "que": "Todo junto: lo anterior, compilación y 73 recorridos en navegador",
       "con": "sh pruebas/todo.sh",
-      "resultado": "Todo pasa sobre la versión publicada, `eb8a852` (se corrió en dos tandas: la primera se quedó sin tiempo antes de los últimos recorridos). Ningún recorrido dejó registros rechazados en la nube de imitación"
+      "resultado": "Todo pasa sobre la versión publicada, `010a2b2`, en una sola corrida. Ningún recorrido dejó registros rechazados en la nube de imitación"
     },
     {
       "que": "Producción cerrada sin sesión",
@@ -215,6 +215,21 @@
       "que": "Prestaciones sobre la semana entre 7",
       "con": "pruebas/auditoria_aguinaldo_navegador.py",
       "resultado": "4 de 4"
+    },
+    {
+      "que": "Tableta y computadora: menú a la izquierda, tarjetas en columnas y nada se sale de lo ancho (cuatro tamaños)",
+      "con": "pruebas/ancho_navegador.py",
+      "resultado": "14 de 14"
+    },
+    {
+      "que": "Los fallos de la app quedan anotados: pantalla que truena, error sin atrapar y rechazo de la base; sin lo capturado",
+      "con": "pruebas/fallos_navegador.py",
+      "resultado": "21 de 21"
+    },
+    {
+      "que": "Facilidad de captura: cuántos toques cuesta registrar una actividad y que ninguno pida deslizar ni esté tapado",
+      "con": "pruebas/facilidad_navegador.py",
+      "resultado": "22 de 22"
     }
   ],
   "para_listo": [
@@ -1708,7 +1723,12 @@
     {
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
-      "detalle": "Versión `8030b83` (28 nov): las mismas 67 funciones, juntas por familia (una entrada en el menú y pestañas arriba de la página: Almacén = Inventario · Entregas · Conteo y mermas; Ajo en bodega = Corrida · Estibas · Ajo terminado…); ninguna pantalla, permiso ni cuenta cambió. En tableta y computadora el menú completo queda a la izquierda y las tarjetas van en columnas (revisado con capturas a cuatro tamaños y en tema claro; sin probar en una tableta o computadora de verdad). Batería completa (1,380 reglas, 174 ataques a la base, todos los recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (18 de 18), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sigue vigente lo del 24 nov (`eb8a852`): subir dos veces lo mismo no es un rechazo, hoja 58 y contrato app–base 9 de 9."
+      "detalle": "Versión `010a2b2` (28 nov, en la noche). Captura más fácil: el botón de seguir va fijo abajo, los campos de números abren el teclado de números, las listas largas traen buscador, «Igual que la última vez» llena parcela y actividad de un toque y las horas de siempre van de un toque (registrar una actividad cuesta cinco toques al encargado y cuatro al trabajador, ninguno pide deslizar). La franja de arriba dice que se reintenta solo cuando una subida no tuvo respuesta. Los fallos de la app se anotan en el teléfono (pantalla que truena, error sin atrapar, rechazo de la base; sin lo capturado). Siguen las familias de pantallas y el acomodo para tableta y computadora de `8030b83`. Batería completa (1,398 reglas, 180 ataques a la base, 73 recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (18 de 18), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad."
+    },
+    {
+      "que": "Hoja 59: la tabla donde se juntan los fallos de todos los teléfonos",
+      "estado": "sin_publicar",
+      "detalle": "Probada en la base aislada (6 ataques). NO instalada en producción: la instalación pidió la confirmación de Luis y no se contestó. Mientras, cada teléfono guarda sus fallos y los manda solo cuando la tabla exista; Bitácora → «Fallos de la app» sale vacía."
     },
     {
       "que": "La nave (Agroselectos P&A, Palmira, Zac.) dada de alta en producción como rancho con su ubicación, y su punto en el mapa",
@@ -1805,11 +1825,11 @@
     "«Nueva parcela» trae una lista fija de ubicaciones heredada. Hay que decidir si se queda.",
     "El reparto hablado entiende «deshierbar» como «limpiar la parcela».",
     "El insumo aplicado cuenta una sola vez, pero en Resultados sale bajo «Gastos capturados» y no bajo «Insumos consumidos».",
-    "Mientras una subida falla, la pantalla dice «Sincronizando…» en vez de decir que está reintentando.",
     "El archivo principal pesa 2.7 MB: la primera carga con mala señal es lenta.",
     "En producción quedan los datos de la prueba de avisos (1 conversación, 3 mensajes). Hay que retirarlos.",
     "Eliminar una siembra del calendario avisa que sus costos quedan sin temporada, pero lo permite.",
-    "En un teléfono ligado para la gente, cada recarga le vuelve a pedir la contraseña al encargado (así está pensado; puede cansar)."
+    "En un teléfono ligado para la gente, cada recarga le vuelve a pedir la contraseña al encargado (así está pensado; puede cansar).",
+    "Falta medir como persona (toques, sin deslizar) las demás capturas: entrega del almacén, registro de varios, tabla por cortes, gasto, compra y pago."
   ],
   "de_luis": [
     "Del personal que se subió de la lista de nómina faltan el PIN y la fecha de ingreso de cada quien (el sueldo por semana ya está, el de la columna «Sueldo» de la lista del 16 al 21 de noviembre). Cuatro traen centavos: si esa semana incluía algo extra, se corrige su ficha a su sueldo de siempre.",

@@ -2,7 +2,7 @@
 
 > **Generado desde `docs/ESTADO.json` con `node herramientas/estado.mjs`. No se edita a mano:** se cambia el archivo de estado y se vuelve a generar. Es la única fuente de las cifras, los módulos, los pendientes y lo publicado; el tablero de cierre sale de aquí mismo.
 
-Corte: sábado 28 de noviembre de 2026, en la tarde. **66 aprobados · 1 recorridos en parte · 0 sin verificar.**
+Corte: sábado 28 de noviembre de 2026, en la noche. **66 aprobados · 1 recorridos en parte · 0 sin verificar.**
 
 **Veredicto: NO LISTO** como sistema completo · listo para prueba de campo en la operación diaria. Lo que se ha probado funciona, y lo que falló al probarlo está corregido. Se prefiere una entrega completa y comprobada a forzar una fecha con errores de dinero (decisión de Luis, 22 nov).
 
@@ -18,11 +18,11 @@ Corte: sábado 28 de noviembre de 2026, en la tarde. **66 aprobados · 1 recorri
 
 | Qué | Con qué | Resultado |
 |---|---|---|
-| Reglas y cálculos | `npm test` | 1,380 de 1,380 |
-| La base, armada desde cero y atacada por perfil | `npm run test:base` | 174 de 174 |
+| Reglas y cálculos | `npm test` | 1,398 de 1,398 |
+| La base, armada desde cero y atacada por perfil | `npm run test:base` | 180 de 180 |
 | Lo que la app sube lo acepta la base, por colección y perfil: alta, reintento, corrección, cancelación y lo que firma el chat | `node --test pruebas/base/contrato.test.mjs` | 9 de 9 |
 | Respaldo y restauración, de punta a punta en local | `sh pruebas/respaldo_local/ensayo.sh` | 26 de 26 |
-| Todo junto: lo anterior, compilación y 70 recorridos en navegador | `sh pruebas/todo.sh` | Todo pasa sobre la versión publicada, `eb8a852` (se corrió en dos tandas: la primera se quedó sin tiempo antes de los últimos recorridos). Ningún recorrido dejó registros rechazados en la nube de imitación |
+| Todo junto: lo anterior, compilación y 73 recorridos en navegador | `sh pruebas/todo.sh` | Todo pasa sobre la versión publicada, `010a2b2`, en una sola corrida. Ningún recorrido dejó registros rechazados en la nube de imitación |
 | Producción cerrada sin sesión | `pruebas/real_sin_sesion.py` | 6 de 6 |
 | El sitio publicado, en Android y iPhone imitados | `pruebas/real_sitio.py` | 18 de 18 |
 | Lo publicado es exactamente lo probado, byte por byte | `pruebas/real_identico.py` | 18 de 18 archivos idénticos a `eb8a852` |
@@ -57,12 +57,16 @@ Corte: sábado 28 de noviembre de 2026, en la tarde. **66 aprobados · 1 recorri
 | Tabla por cortes como sucesora de Registro de varios y del reparto, tiempo esperando tarea, sin señal | `pruebas/auditoria_cortes2_navegador.py` | 31 de 31 |
 | Checar con el teléfono propio y su ubicación (GPS de imitación) | `pruebas/auditoria_gps_navegador.py` | 16 de 16 |
 | Prestaciones sobre la semana entre 7 | `pruebas/auditoria_aguinaldo_navegador.py` | 4 de 4 |
+| Tableta y computadora: menú a la izquierda, tarjetas en columnas y nada se sale de lo ancho (cuatro tamaños) | `pruebas/ancho_navegador.py` | 14 de 14 |
+| Los fallos de la app quedan anotados: pantalla que truena, error sin atrapar y rechazo de la base; sin lo capturado | `pruebas/fallos_navegador.py` | 21 de 21 |
+| Facilidad de captura: cuántos toques cuesta registrar una actividad y que ninguno pida deslizar ni esté tapado | `pruebas/facilidad_navegador.py` | 22 de 22 |
 
 ## Qué está publicado y qué no
 
 | Qué | Estado | Detalle |
 |---|---|---|
-| La app en app.agroselectos.com | **Publicado** | Versión `8030b83` (28 nov): las mismas 67 funciones, juntas por familia (una entrada en el menú y pestañas arriba de la página: Almacén = Inventario · Entregas · Conteo y mermas; Ajo en bodega = Corrida · Estibas · Ajo terminado…); ninguna pantalla, permiso ni cuenta cambió. En tableta y computadora el menú completo queda a la izquierda y las tarjetas van en columnas (revisado con capturas a cuatro tamaños y en tema claro; sin probar en una tableta o computadora de verdad). Batería completa (1,380 reglas, 174 ataques a la base, todos los recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (18 de 18), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sigue vigente lo del 24 nov (`eb8a852`): subir dos veces lo mismo no es un rechazo, hoja 58 y contrato app–base 9 de 9. |
+| La app en app.agroselectos.com | **Publicado** | Versión `010a2b2` (28 nov, en la noche). Captura más fácil: el botón de seguir va fijo abajo, los campos de números abren el teclado de números, las listas largas traen buscador, «Igual que la última vez» llena parcela y actividad de un toque y las horas de siempre van de un toque (registrar una actividad cuesta cinco toques al encargado y cuatro al trabajador, ninguno pide deslizar). La franja de arriba dice que se reintenta solo cuando una subida no tuvo respuesta. Los fallos de la app se anotan en el teléfono (pantalla que truena, error sin atrapar, rechazo de la base; sin lo capturado). Siguen las familias de pantallas y el acomodo para tableta y computadora de `8030b83`. Batería completa (1,398 reglas, 180 ataques a la base, 73 recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (18 de 18), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad. |
+| Hoja 59: la tabla donde se juntan los fallos de todos los teléfonos | **Sin publicar** | Probada en la base aislada (6 ataques). NO instalada en producción: la instalación pidió la confirmación de Luis y no se contestó. Mientras, cada teléfono guarda sus fallos y los manda solo cuando la tabla exista; Bitácora → «Fallos de la app» sale vacía. |
 | La nave (Agroselectos P&A, Palmira, Zac.) dada de alta en producción como rancho con su ubicación, y su punto en el mapa | **Publicado** | 23 de noviembre, 11:50, a petición de Luis. Ubicación de Google Maps; faltan sus hectáreas. |
 | Personal y ranchos dados de alta en producción (a petición de Luis, 23 nov) | **Publicado** | 23 de noviembre, 18:25. 23 personas de la lista de nómina del 16 al 21 de noviembre, con el nombre impreso, sin sueldo, sin PIN y sin fecha de ingreso. 22 ranchos del catálogo de ubicaciones del Excel de rayas de 2024, con su clave y sin hectáreas. Fuera, a propósito: General (no es un lugar), Ganado y las cinco bodegas. Cada registro lleva su marca de espacio, de nacimiento y de dónde salió; no se repitió ninguno. 24 de noviembre, 9:30 (a petición de Luis): las 23 con su sueldo por semana, el de la columna «Sueldo» de esa lista (antes de repartirlo en dispersado, préstamo y efectivo); el del día sale de la semana entre 6 y su historial de sueldo empieza el 16 de noviembre. Siguen sin PIN y sin fecha de ingreso. |
 | Lo de las respuestas de Luis del 23 nov: la tabla por cortes con lo de «Registro de varios» y del reparto, el tiempo esperando tarea, la calidad de la corrida por origen y ritmo, corona/grano/deshecho/pata de perro al ajo terminado, prestaciones sobre la semana entre 7, y checar con el teléfono propio | **Publicado** | 23 de noviembre, 5:30 de la mañana. Sin hojas nuevas en la base. |
@@ -321,11 +325,11 @@ Corte: sábado 28 de noviembre de 2026, en la tarde. **66 aprobados · 1 recorri
 - «Nueva parcela» trae una lista fija de ubicaciones heredada. Hay que decidir si se queda.
 - El reparto hablado entiende «deshierbar» como «limpiar la parcela».
 - El insumo aplicado cuenta una sola vez, pero en Resultados sale bajo «Gastos capturados» y no bajo «Insumos consumidos».
-- Mientras una subida falla, la pantalla dice «Sincronizando…» en vez de decir que está reintentando.
 - El archivo principal pesa 2.7 MB: la primera carga con mala señal es lenta.
 - En producción quedan los datos de la prueba de avisos (1 conversación, 3 mensajes). Hay que retirarlos.
 - Eliminar una siembra del calendario avisa que sus costos quedan sin temporada, pero lo permite.
 - En un teléfono ligado para la gente, cada recarga le vuelve a pedir la contraseña al encargado (así está pensado; puede cansar).
+- Falta medir como persona (toques, sin deslizar) las demás capturas: entrega del almacén, registro de varios, tabla por cortes, gasto, compra y pago.
 
 ## Riesgos que quedan aunque todo pase
 
