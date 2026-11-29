@@ -1,6 +1,6 @@
 {
   "_nota": "ÚNICA FUENTE DE VERDAD del estado de AgroGestión 1.0. De aquí se generan docs/AUDITORIA-FUNCIONAL.md y el tablero de cierre (node herramientas/estado.mjs). No se escriben cifras en ningún otro documento.",
-  "corte": "sábado 28 de noviembre de 2026, en la noche",
+  "corte": "domingo 29 de noviembre de 2026, en la madrugada",
   "veredicto": {
     "sello": "NO LISTO",
     "detalle": "como sistema completo · listo para prueba de campo en la operación diaria",
@@ -24,7 +24,7 @@
     {
       "que": "Reglas y cálculos",
       "con": "npm test",
-      "resultado": "1,398 de 1,398"
+      "resultado": "1,413 de 1,413"
     },
     {
       "que": "La base, armada desde cero y atacada por perfil",
@@ -42,9 +42,9 @@
       "resultado": "26 de 26"
     },
     {
-      "que": "Todo junto: lo anterior, compilación y 73 recorridos en navegador",
+      "que": "Todo junto: lo anterior, compilación y 76 recorridos en navegador",
       "con": "sh pruebas/todo.sh",
-      "resultado": "Todo pasa sobre la versión publicada, `010a2b2`, en una sola corrida. Ningún recorrido dejó registros rechazados en la nube de imitación"
+      "resultado": "Corrida completa sobre `3c4391a`: todo pasó menos el recorrido de captura, que tocaba la barra nueva de «Deshacer» en vez de la parcela. Se corrigió el recorrido (la app estaba bien) y, corrido solo, pasa 68 de 68: es la versión publicada, `89f4866`. Ningún recorrido dejó registros rechazados en la nube de imitación"
     },
     {
       "que": "Producción cerrada sin sesión",
@@ -59,7 +59,7 @@
     {
       "que": "Lo publicado es exactamente lo probado, byte por byte",
       "con": "pruebas/real_identico.py",
-      "resultado": "18 de 18 archivos idénticos a `010a2b2`"
+      "resultado": "19 de 19 archivos idénticos a `89f4866`"
     },
     {
       "que": "Producción igual a la base probada",
@@ -227,9 +227,24 @@
       "resultado": "21 de 21"
     },
     {
-      "que": "Facilidad de captura: cuántos toques cuesta registrar una actividad y que ninguno pida deslizar ni esté tapado",
+      "que": "Facilidad de captura: cuántos toques cuesta registrar una actividad y que ninguno pida deslizar ni esté tapado; y deshacer lo recién registrado",
       "con": "pruebas/facilidad_navegador.py",
-      "resultado": "22 de 22"
+      "resultado": "27 de 27"
+    },
+    {
+      "que": "Para arrancar: «Qué falta» con nombre, llenar parcelas y personas de una sentada, PIN propuesto con su hoja, reentrada para quien manda, buscador en Registro de varios y «Hoy en el rancho»",
+      "con": "pruebas/arrancar_navegador.py",
+      "resultado": "15 de 15"
+    },
+    {
+      "que": "Reentrada: el aviso de «no entrar» y el de «no se sabe» a quien va a entrar a la parcela",
+      "con": "pruebas/reentrada_navegador.py",
+      "resultado": "10 de 10"
+    },
+    {
+      "que": "Aviso de versión nueva, contra la versión compilada",
+      "con": "pruebas/version_navegador.py",
+      "resultado": "10 de 10"
     }
   ],
   "para_listo": [
@@ -1723,7 +1738,7 @@
     {
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
-      "detalle": "Versión `010a2b2` (28 nov, en la noche). Captura más fácil: el botón de seguir va fijo abajo, los campos de números abren el teclado de números, las listas largas traen buscador, «Igual que la última vez» llena parcela y actividad de un toque y las horas de siempre van de un toque (registrar una actividad cuesta cinco toques al encargado y cuatro al trabajador, ninguno pide deslizar). La franja de arriba dice que se reintenta solo cuando una subida no tuvo respuesta. Los fallos de la app se anotan en el teléfono (pantalla que truena, error sin atrapar, rechazo de la base; sin lo capturado). Siguen las familias de pantallas y el acomodo para tableta y computadora de `8030b83`. Batería completa (1,398 reglas, 180 ataques a la base, 73 recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (18 de 18), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad."
+      "detalle": "Versión `89f4866` (29 nov, en la madrugada). Nuevo: Arranque → «Qué falta» dice con nombre qué parcela no tiene hectáreas o cultivo y qué persona no tiene PIN, fecha de ingreso o sueldo, y se llena ahí mismo de una sentada (el PIN se propone, no se repite, y sale una hoja para imprimir y recortar); el aviso de reentrada le sale también a quien manda gente (Reparto, Cuadrillas, tabla por cortes, tareas del encargado y del agrónomo) y a quien va a entrar; «Hoy en el rancho» en el inicio de Dirección; «Deshacer» durante cinco minutos lo recién registrado (no borra: queda rechazado con su porqué; no aplica a actividades con insumos, máquina o cosecha); buscador de personas en Registro de varios; aviso de «hay versión nueva»; la librería de Excel se baja hasta que se usa; lo aplicado con producto del almacén sale en «Insumos consumidos»; el gasto se captura más corto. Los estilos salieron a su propio archivo (etapa 1 de partir el archivo grande; plan en `docs/PARTIR-APP.md`). Sigue todo lo de `010a2b2`. Batería completa (1,413 reglas, 180 ataques a la base, 76 recorridos sin rechazos en la nube de imitación; el de captura se corrigió y se corrió aparte); archivo por archivo igual a lo que sirve el sitio (19 de 19), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad."
     },
     {
       "que": "Hoja 59: la tabla donde se juntan los fallos de todos los teléfonos",
@@ -1824,12 +1839,13 @@
   "pendientes_menores": [
     "«Nueva parcela» trae una lista fija de ubicaciones heredada. Hay que decidir si se queda.",
     "El reparto hablado entiende «deshierbar» como «limpiar la parcela».",
-    "El insumo aplicado cuenta una sola vez, pero en Resultados sale bajo «Gastos capturados» y no bajo «Insumos consumidos».",
-    "El archivo principal pesa 2.7 MB: la primera carga con mala señal es lenta.",
     "En producción quedan los datos de la prueba de avisos (1 conversación, 3 mensajes). Hay que retirarlos.",
     "Eliminar una siembra del calendario avisa que sus costos quedan sin temporada, pero lo permite.",
     "En un teléfono ligado para la gente, cada recarga le vuelve a pedir la contraseña al encargado (así está pensado; puede cansar).",
-    "Falta medir como persona (toques, sin deslizar) las demás capturas: entrega del almacén, registro de varios, tabla por cortes, gasto, compra y pago."
+    "El archivo principal pesa 2.5 MB (Excel ya va aparte): la primera carga con mala señal sigue lenta. Baja de verdad en la etapa 3 de `docs/PARTIR-APP.md` (pantallas pesadas hasta que se abren); faltan las etapas 2 a 5.",
+    "Falta medir como persona (toques, sin deslizar) el pago en Pagos al personal y la caja chica.",
+    "La hoja de PIN de «Qué falta» sólo trae los PIN puestos en esa sentada: si no se imprime antes de salir, se consultan en la ficha de cada persona.",
+    "El aviso de reentrada usa dos días para «no se sabe» cuando el producto no tiene reentrada capturada: provisional hasta que Fito lo diga."
   ],
   "de_luis": [
     "Del personal que se subió de la lista de nómina faltan el PIN y la fecha de ingreso de cada quien (el sueldo por semana ya está, el de la columna «Sueldo» de la lista del 16 al 21 de noviembre). Cuatro traen centavos: si esa semana incluía algo extra, se corrige su ficha a su sueldo de siempre.",

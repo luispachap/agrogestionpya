@@ -2,7 +2,7 @@
 
 > **Generado desde `docs/ESTADO.json` con `node herramientas/estado.mjs`. No se edita a mano:** se cambia el archivo de estado y se vuelve a generar. Es la única fuente de las cifras, los módulos, los pendientes y lo publicado; el tablero de cierre sale de aquí mismo.
 
-Corte: sábado 28 de noviembre de 2026, en la noche. **66 aprobados · 1 recorridos en parte · 0 sin verificar.**
+Corte: domingo 29 de noviembre de 2026, en la madrugada. **66 aprobados · 1 recorridos en parte · 0 sin verificar.**
 
 **Veredicto: NO LISTO** como sistema completo · listo para prueba de campo en la operación diaria. Lo que se ha probado funciona, y lo que falló al probarlo está corregido. Se prefiere una entrega completa y comprobada a forzar una fecha con errores de dinero (decisión de Luis, 22 nov).
 
@@ -18,14 +18,14 @@ Corte: sábado 28 de noviembre de 2026, en la noche. **66 aprobados · 1 recorri
 
 | Qué | Con qué | Resultado |
 |---|---|---|
-| Reglas y cálculos | `npm test` | 1,398 de 1,398 |
+| Reglas y cálculos | `npm test` | 1,413 de 1,413 |
 | La base, armada desde cero y atacada por perfil | `npm run test:base` | 180 de 180 |
 | Lo que la app sube lo acepta la base, por colección y perfil: alta, reintento, corrección, cancelación y lo que firma el chat | `node --test pruebas/base/contrato.test.mjs` | 9 de 9 |
 | Respaldo y restauración, de punta a punta en local | `sh pruebas/respaldo_local/ensayo.sh` | 26 de 26 |
-| Todo junto: lo anterior, compilación y 73 recorridos en navegador | `sh pruebas/todo.sh` | Todo pasa sobre la versión publicada, `010a2b2`, en una sola corrida. Ningún recorrido dejó registros rechazados en la nube de imitación |
+| Todo junto: lo anterior, compilación y 76 recorridos en navegador | `sh pruebas/todo.sh` | Corrida completa sobre `3c4391a`: todo pasó menos el recorrido de captura, que tocaba la barra nueva de «Deshacer» en vez de la parcela. Se corrigió el recorrido (la app estaba bien) y, corrido solo, pasa 68 de 68: es la versión publicada, `89f4866`. Ningún recorrido dejó registros rechazados en la nube de imitación |
 | Producción cerrada sin sesión | `pruebas/real_sin_sesion.py` | 6 de 6 |
 | El sitio publicado, en Android y iPhone imitados | `pruebas/real_sitio.py` | 18 de 18 |
-| Lo publicado es exactamente lo probado, byte por byte | `pruebas/real_identico.py` | 18 de 18 archivos idénticos a `010a2b2` |
+| Lo publicado es exactamente lo probado, byte por byte | `pruebas/real_identico.py` | 19 de 19 archivos idénticos a `89f4866` |
 | Producción igual a la base probada | `node pruebas/base/paridad.mjs --consulta` | 7 huellas iguales (última hoja instalada: 59, el 28 nov en la noche) |
 | La base de producción rechaza pisar un identificador ocupado | `prueba directa que se deshace sola` | Otra marca: rechazado · sin marca: rechazado · misma marca: corrige |
 | Asistencia con dos teléfonos, semana cerrada y pago hecho | `pruebas/auditoria_ausencias_navegador.py` | 37 de 37 |
@@ -59,13 +59,16 @@ Corte: sábado 28 de noviembre de 2026, en la noche. **66 aprobados · 1 recorri
 | Prestaciones sobre la semana entre 7 | `pruebas/auditoria_aguinaldo_navegador.py` | 4 de 4 |
 | Tableta y computadora: menú a la izquierda, tarjetas en columnas y nada se sale de lo ancho (cuatro tamaños) | `pruebas/ancho_navegador.py` | 14 de 14 |
 | Los fallos de la app quedan anotados: pantalla que truena, error sin atrapar y rechazo de la base; sin lo capturado | `pruebas/fallos_navegador.py` | 21 de 21 |
-| Facilidad de captura: cuántos toques cuesta registrar una actividad y que ninguno pida deslizar ni esté tapado | `pruebas/facilidad_navegador.py` | 22 de 22 |
+| Facilidad de captura: cuántos toques cuesta registrar una actividad y que ninguno pida deslizar ni esté tapado; y deshacer lo recién registrado | `pruebas/facilidad_navegador.py` | 27 de 27 |
+| Para arrancar: «Qué falta» con nombre, llenar parcelas y personas de una sentada, PIN propuesto con su hoja, reentrada para quien manda, buscador en Registro de varios y «Hoy en el rancho» | `pruebas/arrancar_navegador.py` | 15 de 15 |
+| Reentrada: el aviso de «no entrar» y el de «no se sabe» a quien va a entrar a la parcela | `pruebas/reentrada_navegador.py` | 10 de 10 |
+| Aviso de versión nueva, contra la versión compilada | `pruebas/version_navegador.py` | 10 de 10 |
 
 ## Qué está publicado y qué no
 
 | Qué | Estado | Detalle |
 |---|---|---|
-| La app en app.agroselectos.com | **Publicado** | Versión `010a2b2` (28 nov, en la noche). Captura más fácil: el botón de seguir va fijo abajo, los campos de números abren el teclado de números, las listas largas traen buscador, «Igual que la última vez» llena parcela y actividad de un toque y las horas de siempre van de un toque (registrar una actividad cuesta cinco toques al encargado y cuatro al trabajador, ninguno pide deslizar). La franja de arriba dice que se reintenta solo cuando una subida no tuvo respuesta. Los fallos de la app se anotan en el teléfono (pantalla que truena, error sin atrapar, rechazo de la base; sin lo capturado). Siguen las familias de pantallas y el acomodo para tableta y computadora de `8030b83`. Batería completa (1,398 reglas, 180 ataques a la base, 73 recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (18 de 18), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad. |
+| La app en app.agroselectos.com | **Publicado** | Versión `89f4866` (29 nov, en la madrugada). Nuevo: Arranque → «Qué falta» dice con nombre qué parcela no tiene hectáreas o cultivo y qué persona no tiene PIN, fecha de ingreso o sueldo, y se llena ahí mismo de una sentada (el PIN se propone, no se repite, y sale una hoja para imprimir y recortar); el aviso de reentrada le sale también a quien manda gente (Reparto, Cuadrillas, tabla por cortes, tareas del encargado y del agrónomo) y a quien va a entrar; «Hoy en el rancho» en el inicio de Dirección; «Deshacer» durante cinco minutos lo recién registrado (no borra: queda rechazado con su porqué; no aplica a actividades con insumos, máquina o cosecha); buscador de personas en Registro de varios; aviso de «hay versión nueva»; la librería de Excel se baja hasta que se usa; lo aplicado con producto del almacén sale en «Insumos consumidos»; el gasto se captura más corto. Los estilos salieron a su propio archivo (etapa 1 de partir el archivo grande; plan en `docs/PARTIR-APP.md`). Sigue todo lo de `010a2b2`. Batería completa (1,413 reglas, 180 ataques a la base, 76 recorridos sin rechazos en la nube de imitación; el de captura se corrigió y se corrió aparte); archivo por archivo igual a lo que sirve el sitio (19 de 19), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad. |
 | Hoja 59: la tabla donde se juntan los fallos de todos los teléfonos | **Instalado en la base** | Hoja 59 instalada en producción el 28 de noviembre, 11:20 de la noche, con el visto bueno de Luis. Las siete huellas de producción iguales a las de la base probada; sin sesión no se lee (6 de 6). Anota cualquier cuenta con perfil, sólo lee el superadministrador, nadie cambia ni borra. Se ven en Bitácora → «Fallos de la app». |
 | La nave (Agroselectos P&A, Palmira, Zac.) dada de alta en producción como rancho con su ubicación, y su punto en el mapa | **Publicado** | 23 de noviembre, 11:50, a petición de Luis. Ubicación de Google Maps; faltan sus hectáreas. |
 | Personal y ranchos dados de alta en producción (a petición de Luis, 23 nov) | **Publicado** | 23 de noviembre, 18:25. 23 personas de la lista de nómina del 16 al 21 de noviembre, con el nombre impreso, sin sueldo, sin PIN y sin fecha de ingreso. 22 ranchos del catálogo de ubicaciones del Excel de rayas de 2024, con su clave y sin hectáreas. Fuera, a propósito: General (no es un lugar), Ganado y las cinco bodegas. Cada registro lleva su marca de espacio, de nacimiento y de dónde salió; no se repitió ninguno. 24 de noviembre, 9:30 (a petición de Luis): las 23 con su sueldo por semana, el de la columna «Sueldo» de esa lista (antes de repartirlo en dispersado, préstamo y efectivo); el del día sale de la semana entre 6 y su historial de sueldo empieza el 16 de noviembre. Siguen sin PIN y sin fecha de ingreso. |
@@ -324,12 +327,13 @@ Corte: sábado 28 de noviembre de 2026, en la noche. **66 aprobados · 1 recorri
 
 - «Nueva parcela» trae una lista fija de ubicaciones heredada. Hay que decidir si se queda.
 - El reparto hablado entiende «deshierbar» como «limpiar la parcela».
-- El insumo aplicado cuenta una sola vez, pero en Resultados sale bajo «Gastos capturados» y no bajo «Insumos consumidos».
-- El archivo principal pesa 2.7 MB: la primera carga con mala señal es lenta.
 - En producción quedan los datos de la prueba de avisos (1 conversación, 3 mensajes). Hay que retirarlos.
 - Eliminar una siembra del calendario avisa que sus costos quedan sin temporada, pero lo permite.
 - En un teléfono ligado para la gente, cada recarga le vuelve a pedir la contraseña al encargado (así está pensado; puede cansar).
-- Falta medir como persona (toques, sin deslizar) las demás capturas: entrega del almacén, registro de varios, tabla por cortes, gasto, compra y pago.
+- El archivo principal pesa 2.5 MB (Excel ya va aparte): la primera carga con mala señal sigue lenta. Baja de verdad en la etapa 3 de `docs/PARTIR-APP.md` (pantallas pesadas hasta que se abren); faltan las etapas 2 a 5.
+- Falta medir como persona (toques, sin deslizar) el pago en Pagos al personal y la caja chica.
+- La hoja de PIN de «Qué falta» sólo trae los PIN puestos en esa sentada: si no se imprime antes de salir, se consultan en la ficha de cada persona.
+- El aviso de reentrada usa dos días para «no se sabe» cuando el producto no tiene reentrada capturada: provisional hasta que Fito lo diga.
 
 ## Riesgos que quedan aunque todo pase
 
