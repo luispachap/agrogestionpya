@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { candidatosDeCatalogo, catalogoAprobado, dudasDe, revisarConteoInicial, revisarSaldoInicial, respectoAlInicio } from "./arranque.js";
+import { candidatosDeCatalogo, catalogoAprobado, dudasDe, revisarConteoInicial, revisarSaldoInicial, respectoAlInicio, queFalta, proponerPines } from "./arranque.js";
 
 const telefonoA = { nombre: "teléfono A", datos: {
   trabajadores: [{ id: "t1", nombre: "Persona Uno", pin: "1234", sueldo_dia: 350, categoria: "jornalero" }, { id: "t2", nombre: "prueba", pin: "0000", sueldo_dia: 0 }],
@@ -97,4 +97,25 @@ test("las_parcelas_quedan_en_su_rancho_solo_si_no_hay_duda_de_cual", () => {
   assert.equal(una.registros.parcelas[0].ranchoId, una.registros.ranchos[0].id); assert.equal(una.parcelasSinRancho, 0);
   const dos = catalogoAprobado([{ tabla: "ranchos", nombre: "Rancho Uno", entra: "sí" }, { tabla: "ranchos", nombre: "Rancho Dos", entra: "sí" }, { tabla: "parcelas", nombre: "Tabla 1", entra: "sí" }], { ...base, nuevoId: base.nuevoId() });
   assert.equal(dos.registros.parcelas[0].ranchoId, undefined); assert.equal(dos.parcelasSinRancho, 1);
+});
+
+test("que_falta_dice_con_nombre_lo_que_no_tiene_cada_parcela_y_cada_persona", () => {
+  const f = queFalta({
+    parcelas: [{ id: "p1", nombre: "Norte", hectareas: 4, cultivo: "Ajo" }, { id: "p2", nombre: "Sur" }, { id: "p3", nombre: "Loma", hectareas: 2 }],
+    siembras: [{ id: "s1", parcelaId: "p3", cultivo: "Chile" }],
+    trabajadores: [{ id: "t1", nombre: "Ana Inventada", pin: "4821", fechaIngreso: "2020-03-01", sueldo_dia: 300 }, { id: "t2", nombre: "Beto Inventado", sueldo_semana: 2100 }, { id: "t3", nombre: "Ya se fue", activo: false }],
+    encargados: [{ id: "e1", nombre: "Caro Inventada", pin: "7730", sueldo_dia: 500 }],
+  });
+  assert.deepEqual(f.parcelas, [{ id: "p2", nombre: "Sur", falta: ["hectáreas", "cultivo"] }]);   // la Loma tiene ciclo: su cultivo ya se sabe
+  assert.deepEqual(f.personas.map(x => [x.nombre, x.falta.join("+")]), [["Beto Inventado", "PIN+fecha de ingreso"], ["Caro Inventada", "fecha de ingreso"]]);
+  assert.equal(f.avisos.length, 0);
+  assert.equal(queFalta({}).avisos.length, 3);
+});
+
+test("los_pin_propuestos_no_se_repiten_ni_son_de_los_que_se_adivinan", () => {
+  const serie = [0.1234, 0.1234, 0.0, 0.4821, 0.5555, 0.9001, 0.9001, 0.3317];   // 1234 (adivinable), 0000, 4821 (ocupado), 5555…
+  let i = 0; const azar = () => serie[i++ % serie.length];
+  const p = proponerPines(["a", "b"], ["4821", " 7730 "], azar);
+  assert.deepEqual(p, { a: "9001", b: "3317" });
+  assert.equal(Object.keys(proponerPines(["a"], [], () => 0)).length, 0);   // si no hay uno libre no inventa: se queda sin propuesta
 });

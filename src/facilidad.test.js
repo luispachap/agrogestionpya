@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coincide, subDeParcela, pideBuscador, ultimaDe } from "./facilidad.js";
+import { coincide, subDeParcela, pideBuscador, ultimaDe, seDeshace, deshecha, DESHACER_MS } from "./facilidad.js";
 
 test("buscar_no_pide_acentos_ni_orden_ni_la_palabra_completa", () => {
   assert.ok(coincide("san fel 2", "San Felipe 2"));
@@ -47,4 +47,20 @@ test("el_renglon_de_una_parcela_sin_cultivo_no_deja_la_raya_colgando", async () 
   assert.equal(rotuloDeParcela({ nombre: "EL CANAL" }, ranchos), "EL CANAL");
   assert.equal(rotuloDeParcela({ nombre: "SAN INVENTADO 1", ranchoId: "r1" }, ranchos), "SAN INVENTADO 1 — SAN INVENTADO");
   assert.equal(rotuloDeParcela({ nombre: "LA 3", ranchoId: "r1", cultivo: "Ajo", hectareas: 5 }, ranchos), "LA 3 — SAN INVENTADO · Ajo · 5 ha");
+});
+
+test("lo_recien_capturado_se_deshace_cinco_minutos_solo_por_quien_lo_capturo_y_si_no_movio_nada_mas", () => {
+  const a = { id: "a1", parcelaId: "p1", tipo: "Deshierbe", insumos: [], registradoPor: { id: "t1" } };
+  const base = { ahora: 1_000_000, capturadaEn: 1_000_000 - 60_000, capturadaPor: "t1", sesionId: "t1", rol: "trabajador" };
+  assert.equal(seDeshace(a, base), true);
+  assert.equal(seDeshace(a, { ...base, capturadaEn: base.ahora - DESHACER_MS - 1 }), false);   // ya pasaron los cinco minutos
+  assert.equal(seDeshace(a, { ...base, sesionId: "t2" }), false);                              // no la capturó esta persona
+  assert.equal(seDeshace(a, { ...base, rol: "agronomo" }), false);                              // la base no le deja corregir
+  assert.equal(seDeshace({ ...a, insumos: [{ id: "i1", cantidad: 2 }] }, base), false);        // movió el almacén
+  assert.equal(seDeshace({ ...a, maquinariaId: "m1" }, base), false);
+  assert.equal(seDeshace({ ...a, cosecha: { cantidad: 10 } }, base), false);
+  assert.equal(seDeshace({ ...a, estado: "rechazado" }, base), false);
+  const d = deshecha(a, { quien: { id: "t1", nombre: "Ana Inventada" }, ahora: base.ahora, capturadaEn: base.capturadaEn });
+  assert.equal(d.estado, "rechazado"); assert.equal(d.deshecha, true); assert.match(d.motivoRechazo, /a los 1 min/);
+  assert.equal(d.parcelaId, "p1");                                                             // no se borra nada
 });

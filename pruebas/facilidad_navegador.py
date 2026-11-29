@@ -82,6 +82,13 @@ with sync_playwright() as p:
     tocar(T, T.locator(".reg-step .btn-accent").last, "Registrar"); T.wait_for_timeout(500)
     acts = T.evaluate("() => JSON.parse(localStorage.getItem('agro_v8:local')).actividades || []")
     caso("repetir lo de ayer con otras horas son cuatro toques, tres si son las mismas", len(toques) == 4 and not resumen() and len(acts) == 2 and acts[-1].get("horas_trab") == 6 and acts[-1].get("tipo") == "Deshierbe", [resumen(), len(acts), acts and acts[-1].get("horas_trab")])
+    # ── 2c · Deshacer lo recién capturado ──
+    T.wait_for_timeout(3000)
+    caso("recién registrada, arriba se ofrece deshacerla", T.locator(".deshacer").count() == 1 and "Deshierbe" in T.locator(".deshacer").inner_text(), T.locator("body").inner_text()[:200])
+    T.locator(".deshacer").get_by_role("button", name="Deshacer").click(); T.wait_for_timeout(200)
+    T.get_by_role("button", name="Sí, deshacerla").click(); T.wait_for_timeout(400)
+    acts = T.evaluate("() => JSON.parse(localStorage.getItem('agro_v8:local')).actividades || []")
+    caso("deshacer no borra: la deja rechazada con su porqué, y la de antes ni se toca", len(acts) == 2 and acts[-1].get("estado") == "rechazado" and acts[-1].get("deshecha") is True and "deshizo" in (acts[-1].get("motivoRechazo") or "") and acts[0].get("estado") != "rechazado", [(a.get("estado"), a.get("motivoRechazo")) for a in acts])
     ir(E, "registrar-actividad"); E.get_by_placeholder("Buscar a la persona…").fill("carla"); E.wait_for_timeout(200); E.locator(".parcela-card", has_text="CARLA INVENTADA").click(); E.wait_for_timeout(400)
     caso("al encargado se le ofrece lo último de ESA persona", E.locator(".igual-ultima").count() == 1 and "Riego en SAN INVENTADO 10" in E.locator(".igual-ultima").inner_text())
     E.evaluate("p => window.__agroIr(p)", "home"); E.wait_for_timeout(300); ir(E, "registrar-actividad"); E.get_by_placeholder("Buscar a la persona…").fill("beto"); E.wait_for_timeout(200); E.locator(".parcela-card", has_text="BETO INVENTADA").click(); E.wait_for_timeout(400)

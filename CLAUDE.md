@@ -36,6 +36,8 @@ Usuarios reales de la app:
 - **Casi un solo archivo**: `src/App.jsx` (~14,600 líneas). Es grande a propósito:
   nació en StackBlitz y así se ha mantenido. Si vas a partirlo, propónlo antes y
   hazlo por etapas verificando build en cada una — nunca de golpe.
+- **`src/estilos.js`**: los estilos (`CSS`). Salieron de `App.jsx` tal cual (etapa 1 de `docs/PARTIR-APP.md`, 29 nov).
+  Las etapas siguientes van una por batería completa; ninguna cambia reglas.
 - **`src/calculos.js`**: lo que se puede probar sin abrir la app — dinero, fechas,
   cancelación, costo de mano de obra, saldos de crédito. Salió de `App.jsx` porque
   ahí dentro no se podía llamar nada desde fuera y por lo tanto **no se podía
@@ -713,6 +715,17 @@ Usuarios reales de la app:
   de siempre van de un toque (`HORAS_RAPIDAS`); la barra sigue.
   **Una pantalla nueva de captura por pasos usa `.reg-step` y una lista larga usa `<BuscarEnLista>`.** Falta medir así
   las demás capturas (gasto, compra, entrega del almacén, pago); ver `docs/ESTADO.json`.
+- **PARA ARRANCAR (Luis, 29 nov: «dale a todo»).** `queFalta` y `proponerPines` (`src/arranque.js`) + Arranque → «Qué
+  falta» (`<QueFaltaParaArrancar>`): dice CON NOMBRE qué parcela no tiene hectáreas o cultivo (una con ciclo ya lo dice)
+  y qué persona no tiene PIN, fecha de ingreso o sueldo, y deja llenarlo ahí de una sentada. El PIN se PROPONE (cuatro
+  números, sin repetir ni adivinables) y sólo se guarda cuando la persona lo dice, pasando por `revisarAlta`; la hoja
+  para imprimir trae sólo los de esa sentada y se borra al salir. **`src/hoy.js`** (`hoyEnElRancho`, tarjeta «Hoy en el
+  rancho» del inicio de Dirección): JUNTA lo registrado hoy (quién checó, trabajo por parcela, gastos, ventas,
+  aplicaciones, incidencias); de quien no checó dice «sin registro de entrada», nunca «no vino» (hay prueba), y lo que
+  no hay es «nada registrado», no un cero. **Deshacer lo recién capturado** (`seDeshace`, `deshecha` en `facilidad.js`,
+  `<DeshacerReciente>`): cinco minutos, sólo la sesión que la guardó en ese teléfono, sólo una actividad sin insumos,
+  máquina ni cosecha; no borra: queda `rechazado` con `deshecha` y su porqué, y va a la bitácora. Recorrido:
+  `pruebas/arrancar_navegador.py` (15).
 - **La librería de Excel se carga hasta que se usa** (`cargarXlsx` en `excelLoader.js`, 28 nov): sale en su propio
   archivo (~430 kB menos en el principal). **Nunca `import * as XLSX` arriba de un archivo**: toda función que la use
   es `async` y empieza con `const XLSX = await cargarXlsx()`. A administradores y Finanzas se les baja sola a los 15 s
@@ -1044,7 +1057,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **235 módulos**, y los
+2. `npm run build` — debe decir "✓ built" y transformar **237 módulos**, y los
    archivos `pdf-*.js` y `xlsx-*.js` deben seguir saliendo APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.
@@ -1379,7 +1392,7 @@ es normal y no esconde nada.
   tarjeta de la parcela al registrar trabajo (trabajador, cuadrilla y encargado) y al checar si el plan lo manda ahí.
   Rojo = «no entrar hasta…»; azul y aparte = «no se sabe» (producto sin reentrada, aplicado hoy o en los últimos
   `RECIENTE_SIN_DATO_DIAS` = 2, PROVISIONAL hasta que Fito lo diga). No bloquea. Recorrido:
-  `pruebas/reentrada_navegador.py` (10). Falta en Reparto, la tabla por cortes y Tareas (quien MANDA a la parcela).
+  `pruebas/reentrada_navegador.py` (10). También le sale a quien MANDA: Reparto, Cuadrillas, el pincel de la tabla por cortes, cambiar una tarea en El día y las tareas del encargado y del agrónomo.
 
 **Y una regla de esa parte:** un papel se aplica **UNA sola vez**. La marca vive en
 el propio registro (`lectura.aplicado`), no en una lista aparte, para que no haya

@@ -149,3 +149,48 @@ export function respectoAlInicio(fechaRegistro, inicio) {
   if (!fechaRegistro) return { seSabe: false, dice: "El registro no trae fecha." };
   return { seSabe: true, antes: fechaRegistro < inicio, dice: fechaRegistro < inicio ? `Es anterior al inicio de operaciones (${inicio}).` : "" };
 }
+
+// ── QUÉ FALTA PARA ARRANCAR, CON NOMBRE ────────────────────────────────────────────────────────────────────────────
+// No decide nada: enseña lo que cada parcela y cada persona todavía no tiene, para que se llene de una sentada.
+// Una parcela con ciclo registrado ya dice su cultivo (el del ciclo); sin PIN una persona no entra ni checa con PIN;
+// sin fecha de ingreso no se le pueden calcular prestaciones (y eso no es un cero: es «no se puede calcular»).
+const deAlta = (lista) => (Array.isArray(lista) ? lista : []).filter(p => p && p.activo !== false && !p._porBaja && !p.cancelado);
+export function queFalta({ parcelas = [], siembras = [], trabajadores = [], encargados = [] } = {}) {
+  const conCiclo = new Set((siembras || []).filter(s => s && !s.cancelado).map(s => s.parcelaId));
+  const deParcelas = deAlta(parcelas).map(p => {
+    const falta = [];
+    if (!(Number(p.hectareas) > 0)) falta.push("hectáreas");
+    if (!String(p.cultivo || "").trim() && !conCiclo.has(p.id)) falta.push("cultivo");
+    return { id: p.id, nombre: p.nombre || "", falta };
+  }).filter(x => x.falta.length);
+  const persona = (sec) => (p) => {
+    const falta = [];
+    if (String(p.pin ?? "").trim() === "") falta.push("PIN");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(p.fechaIngreso || ""))) falta.push("fecha de ingreso");
+    if (!(Number(p.sueldo_dia) > 0) && !(Number(p.sueldo_semana) > 0)) falta.push("sueldo");
+    return { id: p.id, sec, nombre: p.nombre || "", falta };
+  };
+  const dePersonas = [...deAlta(trabajadores).map(persona("trabajadores")), ...deAlta(encargados).map(persona("encargados"))].filter(x => x.falta.length);
+  const avisos = [];
+  if (!deAlta(parcelas).length) avisos.push("Todavía no hay ninguna parcela dada de alta.");
+  if (!deAlta(trabajadores).length) avisos.push("Todavía no hay ningún trabajador dado de alta.");
+  if (!deAlta(encargados).length) avisos.push("Todavía no hay ningún encargado: sin encargado nadie liga un teléfono de campo ni pasa lista.");
+  return { parcelas: deParcelas, personas: dePersonas, avisos, total: deParcelas.length + dePersonas.length + avisos.length };
+}
+
+// PIN para quien no tiene: de cuatro números, que no lo tenga nadie más (ni de los que ya tienen ni de los propuestos)
+// y que no sea de los que se adivinan (1234, 0000, 1111…). Sólo PROPONE: se guardan cuando una persona lo dice.
+const ADIVINABLES = new Set(["1234", "4321", "0123", "2580", "1212", "6969"]);
+export function proponerPines(ids = [], ocupados = [], azar = Math.random) {
+  const usados = new Set((ocupados || []).map(x => String(x ?? "").trim()).filter(Boolean));
+  const sale = {};
+  for (const id of ids) {
+    let pin = "", vueltas = 0;
+    do {
+      pin = String(Math.floor(azar() * 10000)).padStart(4, "0"); vueltas++;
+    } while ((usados.has(pin) || ADIVINABLES.has(pin) || /^(\d)\1{3}$/.test(pin)) && vueltas < 500);
+    if (vueltas >= 500) continue;      // no se encontró uno libre: se queda sin propuesta, no se repite uno
+    usados.add(pin); sale[id] = pin;
+  }
+  return sale;
+}

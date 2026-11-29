@@ -40,3 +40,22 @@ export function ultimaDe(actividades, parcelas, personaId) {
 
 // Las horas de siempre, de un toque (la barra sigue para las demás).
 export const HORAS_RAPIDAS = [4, 6, 8, 10];
+
+// DESHACER LO RECIÉN CAPTURADO. Cinco minutos, sólo quien la capturó, y sólo una actividad «sola»: si movió el almacén
+// (insumos), una máquina o una cosecha, deshacerla aquí dejaría eso volando, así que no se ofrece: se corrige en su
+// pantalla. Deshacer no borra: la actividad queda como rechazada, con quién y por qué, y deja de contar.
+export const DESHACER_MS = 5 * 60 * 1000;
+export const ROLES_QUE_DESHACEN = ["trabajador", "encargado", "admin", "cuadrilla"];
+// Quién la capturó es la sesión que la guardó en ESTE teléfono (un encargado captura a nombre de otros).
+export function seDeshace(act, { ahora, capturadaEn, capturadaPor, sesionId, rol } = {}) {
+  if (!act || !sesionId || !ROLES_QUE_DESHACEN.includes(rol)) return false;
+  if (act.cancelado || act.estado === "rechazado") return false;
+  if (capturadaPor !== sesionId) return false;
+  if (!(capturadaEn > 0) || ahora < capturadaEn || ahora - capturadaEn > DESHACER_MS) return false;
+  if ((act.insumos || []).length || act.maquinariaId || act.cosecha) return false;
+  return true;
+}
+export function deshecha(act, { quien, ahora, capturadaEn }) {
+  const min = Math.max(0, Math.round((ahora - capturadaEn) / 60000));
+  return { ...act, estado: "rechazado", deshecha: true, motivoRechazo: `La deshizo quien la capturó, ${min < 1 ? "al momento" : `a los ${min} min`} de registrarla`, revisadoPor: quien, revisadoEn: new Date(ahora).toISOString() };
+}
