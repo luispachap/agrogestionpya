@@ -33,11 +33,28 @@ Usuarios reales de la app:
 
 ## Arquitectura
 
-- **Casi un solo archivo**: `src/App.jsx` (~14,600 líneas). Es grande a propósito:
-  nació en StackBlitz y así se ha mantenido. Si vas a partirlo, propónlo antes y
-  hazlo por etapas verificando build en cada una — nunca de golpe.
-- **`src/estilos.js`**: los estilos (`CSS`). Salieron de `App.jsx` tal cual (etapa 1 de `docs/PARTIR-APP.md`, 29 nov).
-  Las etapas siguientes van una por batería completa; ninguna cambia reglas.
+- **YA NO ES UN SOLO ARCHIVO (1 dic; `docs/PARTIR-APP.md`).** `src/App.jsx` (~5,000 líneas) es el NÚCLEO: la entrada,
+  `AppInner` (datos, sincronización, sesión, qué pantalla se pinta), los inicios de cada perfil y las capturas de la
+  gente de campo (lo que tiene que abrir siempre). Lo demás:
+  - **`src/piezas.jsx`**: lo que usan dos o más pantallas (botones de cancelar, `Foto`, avisos, `INITIAL`,
+    `TABLAS_NUBE`, `puedeOp`, estibas, siembras…). No depende de ninguna pantalla. Los permisos de la sesión se cambian
+    con `ponerPermisos` y se leen con `permisosVivos` (una variable no se reasigna desde otro archivo).
+  - **`src/pantallas/<Pantalla>.jsx`** (53): cada pantalla pesada con lo que SÓLO ella usa, `export default`.
+    **Se bajan hasta que se abren** (`src/perezosa.jsx`: `perezosa(nombre, () => import(…), [páginas])` en `App.jsx`).
+    A los 4 s de entrar con señal se bajan solas las que ESE perfil puede abrir (`precargar(PANTALLAS_DE[rol])`) y
+    quedan guardadas (el trabajador de servicio guarda `/assets/`); abrir una por primera vez sin señal lo dice
+    («todavía no está guardada en este teléfono», con «Volver a intentar»). En desarrollo se bajan TODAS antes de pintar
+    (`bajarTodas` en `App`), para que ningún recorrido dependa de cuándo llegó cada una; el camino de verdad lo prueba
+    `pruebas/pantallas_navegador.py` (13) contra la versión compilada.
+  - **`public/sw.js` + `/piezas.json`**: la compilación escribe la lista de piezas de esa versión (`vite.config.js`); al
+    cambiar de versión el trabajador de servicio quita del teléfono las que ya no están en la lista.
+  - **Una pantalla nueva** va en su archivo de `src/pantallas/` y se registra con `perezosa` (o en `App.jsx` si la abre
+    la gente de campo sin señal desde el primer día). **Algo que usen dos pantallas va en `piezas.jsx`**, nunca copiado.
+    Una pantalla no importa nada de `App.jsx`.
+  - Las pruebas que leen el código como texto usan `todaLaApp()` (`src/todaLaApp.js`: núcleo + piezas + pantallas);
+    **no vuelvas a leer sólo `App.jsx`**: una regla de «esto NO debe estar» dejaría de ver casi todo.
+  - El archivo principal bajó de 2.5 MB a 1.2 MB. Lo que queda por partir está en `docs/PARTIR-APP.md`.
+- **`src/estilos.js`**: los estilos (`CSS`), un solo texto. Ya no viven en `App.jsx`.
 - **`src/calculos.js`**: lo que se puede probar sin abrir la app — dinero, fechas,
   cancelación, costo de mano de obra, saldos de crédito. Salió de `App.jsx` porque
   ahí dentro no se podía llamar nada desde fuera y por lo tanto **no se podía
@@ -744,7 +761,7 @@ Usuarios reales de la app:
 - **Backend**: Supabase (PostgreSQL + auth). `src/supabase.js` (cliente),
   `src/dataApi.js` (lectura/escritura por tabla).
 - **Excel**: `src/excelLoader.js` (plantillas, importación, pólizas CONTPAQi).
-- **Estilos**: un único template string `const CSS` dentro de `App.jsx`. No hay
+- **Estilos**: un único template string `const CSS` en `src/estilos.js`. No hay
   Tailwind ni CSS externo.
 - **Iconos**: SVG dibujados **dentro del propio código**, en `src/icons.jsx`. El
   mapa `ICONS` guarda el trazo y `EMOJI_MAP` traduce emoji → nombre; el componente
@@ -1057,8 +1074,8 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **237 módulos**, y los
-   archivos `pdf-*.js` y `xlsx-*.js` deben seguir saliendo APARTE del principal.
+2. `npm run build` — debe decir "✓ built" y transformar **291 módulos**; los
+   archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.
 4. **Levanta la app y ábrela.** El build NO detecta un `ReferenceError`: compila
