@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { todaLaApp } from "./todaLaApp.js";
 import {
   GRUPOS, FUNCIONES, PANTALLAS_DE, DE_FABRICA, TOPE_BARRA, TOPE_INICIO, menuDe, menuAgrupado, pestanasDe, familiaDe, FAMILIAS, buscarEnMenu, prefsVacias, prefsDe, conPrefs,
   ancladasDe, enBarraDe, barraDe, ENFOQUES, faltaEnfoque, elegirEnfoque, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, masUsadas,
 } from "./menu.js";
 
-const APP = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+const APP = todaLaApp();
 const ICONOS = readFileSync(new URL("./icons.jsx", import.meta.url), "utf8");
 const BANDERA = { admin: "isAdmin", encargado: "isEncargado", trabajador: "isTrab", cuadrilla: "isCuad", externo: "isExterno", agronomo: "isAgronomo", dueno: "isDueno", finanzas: "isFinanzas" };
 const quePinta = (rol) => {

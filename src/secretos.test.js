@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { todaLaApp } from "./todaLaApp.js";
 
 const dir = new URL(".", import.meta.url);
 const fuentes = readdirSync(dir).filter(f => /\.(js|jsx)$/.test(f) && !f.endsWith(".test.js"));
@@ -20,12 +21,12 @@ test("C-2 · las únicas variables de entorno del cliente son la URL y la llave 
   for (const v of vistas) assert.ok(["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY", "VITE_ESPACIO_HEREDADO", "DEV", "PROD", "MODE", "BASE_URL"].includes(v), `variable no permitida: ${v}`);
 });
 test("C-1 · no queda ningún PIN de fábrica de dirección en el código", () => {
-  const app = leer("App.jsx");
+  const app = todaLaApp();
   assert.equal(/verificarPinRol\("\w+",\s*"\d+"\)/.test(app), false);
   assert.equal(/busq === fabrica/.test(app), false);
 });
 test("M-7 · el código no trae trabajadores reales (nombre, sueldo, PIN)", () => {
-  const app = leer("App.jsx");
+  const app = todaLaApp();
   const ini = app.indexOf("const INITIAL = {"); const fin = app.indexOf("\n};", ini);
   const bloque = app.slice(ini, fin);
   assert.match(bloque, /trabajadores: \[\],/);
@@ -33,13 +34,13 @@ test("M-7 · el código no trae trabajadores reales (nombre, sueldo, PIN)", () =
   assert.equal(/codigoNomina/.test(bloque), false);
 });
 test("C-3 · la sesión guardada pasa siempre por sesionRestaurable", () => {
-  const app = leer("App.jsx");
+  const app = todaLaApp();
   assert.equal(/setSessionRaw\(s\); \/\/ roles de campo/.test(app), false);
   assert.equal(/data\.session && s\.cuenta/.test(app), false);
   assert.match(app, /sesionRestaurable\(JSON\.parse\(guardada\)/);
 });
 test("C-6 · la recarga remota ya no borra las colas de pendientes", () => {
-  const app = leer("App.jsx");
+  const app = todaLaApp();
   const i = app.indexOf("planDeRecarga({");
   assert.ok(i > 0);
   const tramo = app.slice(i, i + 900);

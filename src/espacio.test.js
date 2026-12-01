@@ -22,7 +22,7 @@ test("reiniciar_el_telefono_solo_borra_lo_de_este_espacio_nunca_lo_de_antes", ()
 
 test("la_app_no_nombra_las_llaves_viejas_en_ningun_otro_lado", () => {
   // Si alguien vuelve a escribir "agro_v7" en la app, los datos de prueba vuelven a entrar.
-  const app = readFileSync(new URL("./App.jsx", import.meta.url), "utf8") + readFileSync(new URL("./acceso.js", import.meta.url), "utf8");
+  const app = todaLaApp() + readFileSync(new URL("./acceso.js", import.meta.url), "utf8");
   for (const k of LLAVES_ANTERIORES) assert.equal(app.includes(`"${k}"`), false, `App.jsx o acceso.js nombran ${k}`);
   assert.equal(/localStorage\.clear\(\)/.test(app), false, "nadie borra TODO el teléfono: ahí vive lo de antes");
 });
@@ -57,6 +57,7 @@ test("un_respaldo_de_otro_espacio_tampoco_y_el_de_este_si", () => {
 
 // ── Respaldo fiel y recuperación (cierre de la versión 1.0) ──
 import { soloLoCapturado, respaldoParaOtroEspacio } from "./espacio.js";
+import { todaLaApp } from "./todaLaApp.js";
 test("el_respaldo_lleva_lo_capturado_y_no_las_cuentas_ya_hechas", () => {
   const enPantalla = { inventario: [{ id: "i1", existencia: 20 }], eventos: [{ id: "e1" }], actividadesContables: [{ id: "x" }], almacen: { consumos: [] }, indirectos: {}, _seed_encargado: true, egresos: "no es lista" };
   const r = soloLoCapturado(enPantalla, ["inventario", "eventos", "egresos", "trabajadores"]);

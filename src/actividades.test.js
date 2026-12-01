@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { catalogoEn, porLigar, guardarActividad, ligarTexto, ponerRequisito, claveDe, DE_FABRICA, DEL_RANCHO, TIPOS, OPERACION, RESTRICCIONES_ACTIVAS, CLASES_DE_REQUISITO, UMBRAL_PROVISIONAL } from "./actividades.js";
 import { OPERACION_DE, nuevoEvento, exigirValidacion } from "./eventos.js";
+import { todaLaApp } from "./todaLaApp.js";
 
 const HOY = "2026-11-23", jefa = { id: "adm1", nombre: "ADMINISTRADORA INVENTADA", rol: "admin" };
 let n = 0; const ctx = () => ({ quien: jefa, hoy: HOY, cuando: `${HOY}T15:00:${String(n++ % 60).padStart(2, "0")}.000Z` });
@@ -20,7 +21,7 @@ test("de_fabrica_solo_estan_las_actividades_que_las_pantallas_ya_ofrecian_y_las_
   assert.equal(c.actividades.length, DE_FABRICA.length); assert.ok(c.actividades.every(a => a.deFabrica && a.requisitos.length === 0), "ninguna nace con requisitos: la app no decide qué pide cada una");
   // Todo lo que CUALQUIER captura ya ofrecía está en el catálogo con su mismo nombre: nada queda «por ligar» de fábrica
   // y nada nació duplicado (incluye el trabajo de bodega, que usa la captura del administrador).
-  const app0 = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+  const app0 = todaLaApp();
   const ofrecidas = new Set([...app0.matchAll(/\{ label: "([^"]+)", icon: "[^"]+" \}/g)].map(m => m[1]).filter(n => n !== "Otro"));
   assert.ok(ofrecidas.size >= 20, "se leyeron las listas de las capturas");
   for (const n of ofrecidas) assert.ok(c.normalizar(n).actividadId, `«${n}» se ofrece en una captura y no está en el catálogo`);
@@ -29,7 +30,7 @@ test("de_fabrica_solo_estan_las_actividades_que_las_pantallas_ya_ofrecian_y_las_
   assert.ok(!c.nombres().includes("Surcado") && !c.nombres().includes("Empaque"), "las de las capturas por oficio se reconocen, pero no se meten a Equipos de trabajo ni a Cuadrillas");
   assert.ok(c.nombres(["vehiculo"]).includes("Subsoleo"), "salvo las que el rancho tiene en su catálogo (Subsuelar, Arrastre)");
   // Y son las mismas que usa la app: una sola lista, no una copia.
-  const app = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+  const app = todaLaApp();
   assert.ok(!/const ACTIVIDADES_DE_CAMPO = \[/.test(app) && !/const tiposAct = \["Preparación/.test(app), "las pantallas ya no traen su propia lista escrita a mano");
 });
 
