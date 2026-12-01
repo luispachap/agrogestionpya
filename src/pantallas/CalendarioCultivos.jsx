@@ -1,0 +1,393 @@
+// La pantalla «CalendarioCultivos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
+// que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { unico } from "../calculos.js";
+import { useState } from "react";
+import { cosechaPorTemporada } from "../ciclos.js";
+import { Ic } from "../icons.jsx";
+import { fmtN, sumarDias, totalCosecha, usoDeSiembra } from "../calculos";
+import { today, nombreSiembra, rangoSiembra, etapaActual, progresoSiembra, EditorRegistro, ReportarAvanceModal } from "../piezas.jsx";
+
+/* ════════════ CALENDARIO DE CULTIVOS — ADMIN ════════════ */
+/* Planea qué cultivo va en qué parcela y cuándo. Cada siembra es un ciclo. */
+/* ════════════ CALENDARIO DE CULTIVOS (TABLA) — ADMIN ════════════ */
+/* Tabla de planeación: parcelas en filas, meses en columnas.
+   En cada celda se asigna el cultivo que estará en esa parcela ese mes. */
+function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
+  const hoy = new Date();
+  const [anio, setAnio] = useState(hoy.getFullYear());
+  const [celda, setCelda] = useState(null); // { parcelaId, mes }
+  const [detalleSiembra, setDetalleSiembra] = useState(null);
+  const [editSiembra, setEditSiembra] = useState(null);
+  const [reportarAvance, setReportarAvance] = useState(null); // { siembra, etapa }
+  const MESES_CORTO = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+  // Calcula la fecha de cosecha estimada dada una fecha de siembra y cultivo
+  const cosechaEstimada = (fechaSiembra, cultivoId) => {
+    const cul = (data.cultivos || []).find(c => c.id === cultivoId);
+    if (!cul || !fechaSiembra) return "";
+    // Por el calendario local. Aquí el resultado ya salía bien, pero se pasa
+    // por el mismo helper que los demás para que nadie repita el tropiezo.
+    return sumarDias(fechaSiembra, cul.duracionDias || 120);
+  };
+
+  // ¿Qué siembra ocupa una parcela en un mes/año dado?
+  const siembraEnMes = (parcelaId, mes, anioRef) => {
+    // Primer día del mes y último día
+    const ini = `${anioRef}-${String(mes + 1).padStart(2, "0")}-01`;
+    const fin = `${anioRef}-${String(mes + 1).padStart(2, "0")}-28`;
+    return (data.siembras || []).find(s => {
+      if (s.parcelaId !== parcelaId) return false;
+      const { ini: si, fin: sf } = rangoSiembra(s);
+      return si <= fin && sf >= ini; // se traslapan
+    });
+  };
+
+  // Crear una siembra desde una celda (mes/parcela)
+  const FC0 = { cultivoId: "", presupuesto: 0, notas: "", variedadId: "", superficie: "", semillaOrigen: "", semillaCosechaId: "", semillaProveedor: "", semillaLote: "", semillaAnio: "" };
+  const [celdaForm, setCeldaForm] = useState(FC0);
+
+  const crearSiembraEnCelda = () => {
+    if (!celda || !celdaForm.cultivoId) { alert("Elige un cultivo"); return; }
+    const cul = (data.cultivos || []).find(c => c.id === celdaForm.cultivoId);
+    // La siembra inicia el día 1 del mes elegido
+    const fechaSiembra = `${anio}-${String(celda.mes + 1).padStart(2, "0")}-01`;
+    const fechaCosecha = cosechaEstimada(fechaSiembra, celdaForm.cultivoId);
+    // NOTA: ya NO cerramos la siembra anterior. El calendario es el plan anual de
+    // cultivos: una parcela puede tener varias siembras (rotación por temporada,
+    // o varias variedades a la vez). Cada una vive por su cuenta.
+    const culVar = (cul?.variedades || []).find(v => v.id === celdaForm.variedadId);
+    add("siembras", {
+      id: `si${unico()}`, parcelaId: celda.parcelaId, cultivoId: celdaForm.cultivoId,
+      cultivoNombre: cul?.nombre || "Cultivo", fechaSiembra,
+      fechaCosechaEstimada: fechaCosecha, fechaCosechaReal: "", estado: "activa",
+      presupuesto: parseFloat(celdaForm.presupuesto) || 0, notas: celdaForm.notas,
+      superficie: parseFloat(celdaForm.superficie) || 0,
+      // Capa 2: variedad y trazabilidad de semilla
+      variedadId: celdaForm.variedadId || "",
+      variedadNombre: culVar?.nombre || "",
+      semilla: {
+        origen: celdaForm.semillaOrigen || "",        // "propia" | "comprada" | ""
+        // Si es propia: de qué cosecha y DE QUÉ TEMPORADA (la cosecha de una parcela junta todas sus temporadas).
+        cosechaId: (celdaForm.semillaCosechaId || "").split("|")[0] || "",
+        siembraId: (celdaForm.semillaCosechaId || "").split("|")[1] || "",
+        proveedor: celdaForm.semillaProveedor || "",   // si es comprada
+        lote: celdaForm.semillaLote || "",
+        anio: celdaForm.semillaAnio || "",
+      },
+    });
+    const p = data.parcelas.find(x => x.id === celda.parcelaId);
+    if (p) upd("parcelas", { ...p, cultivo: cul?.nombre || p.cultivo });
+    setCelda(null); setCeldaForm(FC0);
+  };
+
+  // ── Detalle de siembra ──
+  if (detalleSiembra) {
+    const si = (data.siembras || []).find(s => s.id === detalleSiembra);
+    if (!si) { setDetalleSiembra(null); return null; }
+    const cultivo = (data.cultivos || []).find(c => c.id === si.cultivoId);
+    const ea = etapaActual(data, si);
+    const pr = progresoSiembra(data, si.id);
+    return (
+      <div>
+        <div className="top-bar">
+          <button className="btn-ghost" onClick={() => setDetalleSiembra(null)}>‹</button>
+          <h2>{nombreSiembra(si)}</h2>
+        </div>
+        <div className="section-pad">
+          <div className="card">
+            <div className="flex-b mb-2">
+              <div className="font-syne font-bold" style={{ fontSize: 16 }}>{cultivo?.emoji} {si.cultivoNombre}</div>
+              <span className={`badge badge-${si.estado === "activa" ? "green" : si.estado === "planeada" ? "blue" : "gray"}`}>{si.estado}</span>
+            </div>
+            <div className="text-sm text-muted mb-2">{data.parcelas.find(p => p.id === si.parcelaId)?.nombre}</div>
+            <div className="confirm-row"><span className="cr-label">Siembra</span><span className="cr-val">{si.fechaSiembra}</span></div>
+            <div className="confirm-row"><span className="cr-label">Cosecha estimada</span><span className="cr-val">{si.fechaCosechaEstimada || "—"}</span></div>
+            {si.fechaCosechaReal && <div className="confirm-row"><span className="cr-label">Cosecha real</span><span className="cr-val">{si.fechaCosechaReal}</span></div>}
+            {si.variedadNombre && <div className="confirm-row"><span className="cr-label">Variedad</span><span className="cr-val"><Ic e="🧬" /> {si.variedadNombre}</span></div>}
+            {si.semilla && si.semilla.origen === "propia" && (() => {
+              const co = (data.cosechas || []).find(x => x.id === si.semilla.cosechaId);
+              const p = co && data.parcelas.find(x => x.id === co.parcelaId);
+              const de = si.semilla.siembraId && (data.siembras || []).find(x => x.id === si.semilla.siembraId);
+              return <div className="confirm-row"><span className="cr-label">Semilla</span><span className="cr-val">Propia{co ? ` · ${p?.nombre || ""}${de ? ` · ${de.cultivoNombre || ""}${de.variedadNombre ? ` ${de.variedadNombre}` : ""} ${String(de.fechaSiembra || "").slice(0, 4)}` : ""}` : ""}</span></div>;
+            })()}
+            {si.semilla && si.semilla.origen === "comprada" && (
+              <div className="confirm-row"><span className="cr-label">Semilla</span><span className="cr-val">Comprada{si.semilla.proveedor ? ` · ${si.semilla.proveedor}` : ""}{si.semilla.lote ? ` · lote ${si.semilla.lote}` : ""}</span></div>
+            )}
+          </div>
+
+          {ea && si.estado === "activa" && (
+            <div className="card" style={{ background: "rgba(228,178,63,.06)", border: "1px solid rgba(228,178,63,.2)" }}>
+              <div className="card-title">Etapa actual del cultivo</div>
+              <div className="font-syne font-bold" style={{ fontSize: 18 }}>{ea.etapa}</div>
+              <div className="text-xs text-muted mt-2">Día {ea.dias} desde la siembra{ea.proxima ? ` · Próxima: ${ea.proxima.etapa}` : ""}</div>
+              {pr && (
+                <>
+                  <div className="flex-b mt-3 mb-2"><span className="text-sm">Avance del ciclo</span><span className="text-sm font-bold text-accent">{Math.round(pr.avanceGeneral)}%</span></div>
+                  <div className="progress"><div className="progress-fill green" style={{ width: `${pr.avanceGeneral}%` }} /></div>
+                </>
+              )}
+            </div>
+          )}
+
+          {cultivo && cultivo.fenologia && pr && (
+            <div className="card">
+              <div className="card-title">Avance por fase — {cultivo.nombre}</div>
+              <div className="text-xs text-muted mb-3">El avance se calcula solo, pero puedes reportar a mano lo que se ve en campo (emergencia, brotación, etc.).</div>
+              {pr.etapas.map((e, i) => {
+                const fechaEt = new Date(si.fechaSiembra + "T00:00:00");
+                fechaEt.setDate(fechaEt.getDate() + e.diaInicio);
+                const esActual = ea && ea.etapa === e.etapa;
+                const colorBarra = e.estado === "completada" ? "var(--safe)" : e.semaforo === "rojo" ? "var(--red)" : e.semaforo === "amarillo" ? "var(--gold)" : "var(--accent)";
+                return (
+                  <div key={i} style={{ borderBottom: i < pr.etapas.length - 1 ? "1px solid var(--border)" : "none", paddingBottom: 12, marginBottom: 12 }}>
+                    <div className="flex-b mb-1">
+                      <span className="text-sm font-bold" style={esActual ? { color: "var(--accent)" } : {}}>
+                        {esActual ? "▶ " : ""}{e.etapa}
+                      </span>
+                      <span className="text-sm font-bold">{Math.round(e.avanceReal)}%</span>
+                    </div>
+                    <div className="progress mb-1"><div className="progress-fill" style={{ width: `${e.avanceReal}%`, background: colorBarra }} /></div>
+                    <div className="flex-b">
+                      <span className="text-xs text-muted">
+                        {e.fuenteAvance === "manual"
+                          ? `Reportado en campo${e.avManual?.fecha ? " · " + e.avManual.fecha : ""}`
+                          : e.nActs > 0 ? `${e.nActs} actividad(es)` : "Calculado por fecha"}
+                      </span>
+                      {si.estado === "activa" && (
+                        <button className="btn-ghost text-xs" style={{ color: "var(--accent)", fontWeight: 700 }}
+                                onClick={() => setReportarAvance({ siembra: si, etapa: e.etapa, actual: e.avManual })}>
+                          Reportar avance
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {si.estado === "activa" && (
+            <button className="btn btn-accent" onClick={() => {
+              const f = (prompt("Fecha de cosecha real (AAAA-MM-DD):", today()) || "").trim();
+              if (!f) return;
+              // Una fecha mal escrita partía los costos del ciclo: todo se calcula entre la siembra y esta fecha.
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || isNaN(new Date(`${f}T12:00:00`).getTime())) { alert("Escribe la fecha como AAAA-MM-DD, por ejemplo " + today() + "."); return; }
+              if (f < si.fechaSiembra) { alert(`La cosecha no puede ser antes de la siembra (${si.fechaSiembra}).`); return; }
+              upd("siembras", { ...si, estado: "finalizada", fechaCosechaReal: f }); setDetalleSiembra(null);
+            }}><Ic e="🌾" /> Marcar como cosechada</button>
+          )}
+          {si.estado === "finalizada" && (
+            <button className="btn btn-outline" onClick={() => upd("siembras", { ...si, estado: "activa" })}>Reactivar siembra</button>
+          )}
+          <button className="btn btn-outline mt-2" onClick={() => setEditSiembra(si)}><Ic e="✏️" /> Editar datos de la siembra</button>
+          <button className="btn btn-danger mt-2" onClick={() => { const u = usoDeSiembra(data, si.id); if (u.usada) { alert(u.dice); return; } if (confirm("¿Eliminar esta siembra? No tiene nada registrado.")) { del("siembras", si.id); setDetalleSiembra(null); } }}><Ic e="🗑" /> Eliminar siembra</button>
+        </div>
+        {editSiembra && (
+          <EditorRegistro
+            seccion="siembras" registro={editSiembra} titulo={nombreSiembra(editSiembra)} upd={upd}
+            campos={[
+              ["cultivoNombre", "Nombre del cultivo", "text"],
+              ["fechaSiembra", "Fecha de siembra", "date"],
+              ["fechaCosechaEstimada", "Cosecha estimada", "date"],
+              ["fechaCosechaReal", "Cosecha real", "date"],
+              ["presupuesto", "Presupuesto del ciclo", "number"],
+              // La superficie reparte el costo cuando dos temporadas comparten la parcela: tiene que poderse corregir.
+              ["superficie", "Superficie (ha)", "number"],
+              ["estado", "Estado", "select", [{ v: "activa", l: "Activa" }, { v: "finalizada", l: "Finalizada" }, { v: "planeada", l: "Planeada" }]],
+              ["notas", "Notas", "textarea"],
+            ]}
+            onClose={() => setEditSiembra(null)}
+          />
+        )}
+        {reportarAvance && (
+          <ReportarAvanceModal
+            siembra={reportarAvance.siembra} etapa={reportarAvance.etapa} actual={reportarAvance.actual}
+            data={data} add={add} session={session} onClose={() => setReportarAvance(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="top-bar">
+        <button className="btn-ghost" onClick={onClose}>‹</button>
+        <h2 style={{ flex: 1 }}>Calendario de cultivos</h2>
+      </div>
+      <div className="section-pad">
+        <div className="flex-b mb-3">
+          <button className="btn btn-outline btn-sm" style={{ width: "auto", padding: "8px 14px" }} onClick={() => setAnio(a => a - 1)}>‹</button>
+          <div className="font-syne font-bold" style={{ fontSize: 18 }}>{anio}</div>
+          <button className="btn btn-outline btn-sm" style={{ width: "auto", padding: "8px 14px" }} onClick={() => setAnio(a => a + 1)}>›</button>
+        </div>
+        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Toca una celda para asignar un cultivo a esa parcela en ese mes. La temporada se nombra automáticamente con el año de cosecha.</div>
+
+        {/* Tabla de planeación */}
+        <div style={{ overflowX: "auto", borderRadius: 12, border: "1px solid var(--border)" }}>
+          <table className="cal-table">
+            <thead>
+              <tr>
+                <th className="cal-corner">Parcela</th>
+                {MESES_CORTO.map((m, i) => <th key={i} className="cal-mes">{m}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {data.parcelas.map(p => (
+                <tr key={p.id}>
+                  <td className="cal-parcela">{p.emoji} {p.nombre}</td>
+                  {MESES_CORTO.map((m, mi) => {
+                    const si = siembraEnMes(p.id, mi, anio);
+                    const cul = si ? (data.cultivos || []).find(c => c.id === si.cultivoId) : null;
+                    // ¿es el mes de siembra o cosecha?
+                    const esSiembra = si && si.fechaSiembra && si.fechaSiembra.slice(0, 7) === `${anio}-${String(mi + 1).padStart(2, "0")}`;
+                    const fc = si && (si.fechaCosechaReal || si.fechaCosechaEstimada);
+                    const esCosecha = fc && fc.slice(0, 7) === `${anio}-${String(mi + 1).padStart(2, "0")}`;
+                    return (
+                      <td key={mi} className="cal-celda"
+                        style={{ background: si ? "rgba(228,178,63,.14)" : "transparent", cursor: "pointer" }}
+                        onClick={() => { if (si) { setDetalleSiembra(si.id); } else { setCelda({ parcelaId: p.id, mes: mi }); setCeldaForm(FC0); } }}>
+                        {si ? (
+                          <div className="cal-cell-content">
+                            <span style={{ fontSize: 15 }}>{cul?.emoji || <Ic e="🌱" />}</span>
+                            {esSiembra && <span className="cal-tag" style={{ background: "var(--accent)" }}>S</span>}
+                            {esCosecha && <span className="cal-tag" style={{ background: "var(--gold)" }}>C</span>}
+                          </div>
+                        ) : <span style={{ color: "var(--border)", fontSize: 16 }}>+</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex-b text-xs text-muted mt-2" style={{ gap: 12, justifyContent: "flex-start", paddingLeft: 4 }}>
+          <span><span className="cal-tag" style={{ background: "var(--accent)", position: "static", display: "inline-block" }}>S</span> = mes de siembra</span>
+          <span><span className="cal-tag" style={{ background: "var(--gold)", position: "static", display: "inline-block" }}>C</span> = mes de cosecha</span>
+        </div>
+
+        {/* Progreso de los cultivos activos */}
+        <div className="card-title mt-3 mb-2" style={{ paddingLeft: 4 }}>Progreso de los cultivos</div>
+        {(data.siembras || []).filter(s => s.estado === "activa").length === 0 && (
+          <div className="text-muted text-sm" style={{ textAlign: "center", padding: "20px 0" }}>Sin cultivos activos. Asigna uno en la tabla.</div>
+        )}
+        {(data.siembras || []).filter(s => s.estado === "activa").map(s => {
+          const pr = progresoSiembra(data, s.id);
+          const ea = etapaActual(data, s);
+          const cul = (data.cultivos || []).find(c => c.id === s.cultivoId);
+          return (
+            <div key={s.id} className="card" style={{ cursor: "pointer" }} onClick={() => setDetalleSiembra(s.id)}>
+              <div className="flex-b mb-2">
+                <div className="font-bold">{cul?.emoji} {nombreSiembra(s)}</div>
+                <span className="text-xs text-muted">{data.parcelas.find(p => p.id === s.parcelaId)?.nombre}</span>
+              </div>
+              <div className="flex-b text-xs mb-1">
+                <span className="text-muted">{ea?.etapa || "—"}</span>
+                <span className="font-bold text-accent">{pr ? Math.round(pr.avanceGeneral) : 0}%</span>
+              </div>
+              <div className="progress"><div className="progress-fill green" style={{ width: `${pr ? pr.avanceGeneral : 0}%` }} /></div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Modal de asignación de cultivo a una celda */}
+      {celda && (
+        <div className="modal-overlay" onClick={() => setCelda(null)}>
+          <div className="modal-sheet" onClick={e => e.stopPropagation()}>
+            <div className="flex-b mb-3">
+              <div className="font-syne font-bold" style={{ fontSize: 17 }}>
+                Asignar cultivo
+              </div>
+              <button className="btn-ghost" onClick={() => setCelda(null)} style={{ fontSize: 20 }}>✕</button>
+            </div>
+            <div className="text-sm text-muted mb-3">
+              {data.parcelas.find(p => p.id === celda.parcelaId)?.nombre} · {MESES_CORTO[celda.mes]} {anio}
+            </div>
+            <div className="form-group"><label className="form-label">Cultivo</label>
+              <select className="inp" value={celdaForm.cultivoId} onChange={e => setCeldaForm(f => ({ ...f, cultivoId: e.target.value }))}>
+                <option value="">Seleccionar...</option>
+                {(data.cultivos || []).map(c => <option key={c.id} value={c.id}>{c.emoji} {c.nombre} ({c.duracionDias} días)</option>)}
+              </select>
+            </div>
+            {celdaForm.cultivoId && (
+              <div className="alert alert-blue mb-3">
+                <span className="alert-icon"><Ic e="📅" /></span>
+                <div className="alert-body">
+                  <div className="alert-desc">
+                    {(() => {
+                      const fs = `${anio}-${String(celda.mes + 1).padStart(2, "0")}-01`;
+                      const fc = cosechaEstimada(fs, celdaForm.cultivoId);
+                      const cul = (data.cultivos || []).find(c => c.id === celdaForm.cultivoId);
+                      return `Se nombrará "${cul?.nombre} ${fc ? fc.slice(0, 4) : ""}" · cosecha estimada ${fc}`;
+                    })()}
+                  </div>
+                </div>
+              </div>
+            )}
+            {/* Capa 2: variedad y semilla (solo si el cultivo tiene variedades) */}
+            {(() => {
+              const cul = (data.cultivos || []).find(c => c.id === celdaForm.cultivoId);
+              const variedades = cul?.variedades || [];
+              if (!celdaForm.cultivoId) return null;
+              return (
+                <>
+                  {variedades.length > 0 && (
+                    <div className="form-group"><label className="form-label">Variedad (opcional)</label>
+                      <select className="inp" value={celdaForm.variedadId} onChange={e => setCeldaForm(f => ({ ...f, variedadId: e.target.value }))}>
+                        <option value="">Sin especificar</option>
+                        {variedades.map(v => <option key={v.id} value={v.id}>{v.nombre}</option>)}
+                      </select>
+                    </div>
+                  )}
+                  {variedades.length === 0 && (
+                    <div className="text-xs text-muted mb-3" style={{ paddingLeft: 2 }}><Ic e="💡" /> Este cultivo no tiene variedades definidas. Puedes agregarlas en "Variedades".</div>
+                  )}
+                  <div className="form-group"><label className="form-label">Origen de la semilla (opcional)</label>
+                    <select className="inp" value={celdaForm.semillaOrigen} onChange={e => setCeldaForm(f => ({ ...f, semillaOrigen: e.target.value, semillaCosechaId: "", semillaProveedor: "" }))}>
+                      <option value="">Sin especificar</option>
+                      <option value="propia">Propia (de una cosecha)</option>
+                      <option value="comprada">Comprada</option>
+                    </select>
+                  </div>
+                  {celdaForm.semillaOrigen === "propia" && (
+                    <div className="form-group"><label className="form-label">¿De qué cosecha?</label>
+                      <select className="inp" value={celdaForm.semillaCosechaId} onChange={e => setCeldaForm(f => ({ ...f, semillaCosechaId: e.target.value }))}>
+                        <option value="">Seleccionar cosecha...</option>
+                        {(data.cosechas || []).flatMap(co => {
+                          // Una opción por temporada que de verdad cosechó (antes decía «undefined · … · 0»: la cosecha de
+                          // una parcela no tiene fecha ni cantidad propias, las tienen sus registros).
+                          const p = data.parcelas.find(x => x.id === co.parcelaId);
+                          const temps = cosechaPorTemporada({ cosecha: co, siembras: data.siembras || [], parcelaId: co.parcelaId, costoEntre: () => 0, hoy: today() }).filter(t => t.cantidad > 0);
+                          if (!temps.length) { const tot = totalCosecha(co); return tot > 0 ? [<option key={co.id} value={`${co.id}|`}>{p?.nombre || "—"} · {fmtN(tot)} {co.unidad}</option>] : []; }
+                          return temps.map(t => <option key={`${co.id}|${t.id}`} value={`${co.id}|${t.id}`}>{p?.nombre || "—"} · {t.cultivo}{t.variedad ? ` ${t.variedad}` : ""} {t.desde.slice(0, 4)} · {fmtN(t.cantidad)} {co.unidad}</option>);
+                        })}
+                      </select>
+                      {(data.cosechas || []).length === 0 && <div className="text-xs text-muted mt-1">No hay cosechas registradas todavía.</div>}
+                    </div>
+                  )}
+                  {celdaForm.semillaOrigen === "comprada" && (
+                    <>
+                      <div className="form-group"><label className="form-label">Proveedor</label><input className="inp" value={celdaForm.semillaProveedor} onChange={e => setCeldaForm(f => ({ ...f, semillaProveedor: e.target.value }))} /></div>
+                      <div className="inp-row">
+                        <div className="form-group" style={{ flex: 1 }}><label className="form-label">Lote</label><input className="inp" value={celdaForm.semillaLote} onChange={e => setCeldaForm(f => ({ ...f, semillaLote: e.target.value }))} /></div>
+                        <div className="form-group" style={{ flex: 1 }}><label className="form-label">Año</label><input className="inp" value={celdaForm.semillaAnio} onChange={e => setCeldaForm(f => ({ ...f, semillaAnio: e.target.value }))} /></div>
+                      </div>
+                    </>
+                  )}
+                </>
+              );
+            })()}
+            <div className="form-group"><label className="form-label">Superficie de esta siembra (ha, opcional)</label><input type="number" className="inp" placeholder="Si hay varias siembras en la parcela, sirve para repartir costos" value={celdaForm.superficie} onChange={e => setCeldaForm(f => ({ ...f, superficie: e.target.value }))} /></div>
+            <div className="form-group"><label className="form-label">Presupuesto del ciclo (opcional)</label><input type="number" className="inp" value={celdaForm.presupuesto || ""} onChange={e => setCeldaForm(f => ({ ...f, presupuesto: e.target.value }))} /></div>
+            <div className="form-group"><label className="form-label">Notas (opcional)</label><input className="inp" value={celdaForm.notas} onChange={e => setCeldaForm(f => ({ ...f, notas: e.target.value }))} /></div>
+            <button className="btn btn-accent" onClick={crearSiembraEnCelda}>Asignar cultivo</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default CalendarioCultivos;

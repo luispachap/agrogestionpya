@@ -29,7 +29,20 @@ async function guardarLoNecesario(portada) {
     await Promise.all(piezas.map((u) => c.match(u, { ignoreVary: true }).then((ya) => ya || c.add(u))));
     await c.put("/index.html", resp.clone()); await c.put("/", resp);
     // Las piezas de arranque de versiones anteriores ya no sirven: se quitan para no llenar el teléfono.
-    for (const req of await c.keys()) { const ruta = new URL(req.url).pathname; if (/^\/assets\/index-/.test(ruta) && !piezas.includes(ruta)) await c.delete(req); }
+    let cambioDeVersion = false;
+    for (const req of await c.keys()) { const ruta = new URL(req.url).pathname; if (/^\/assets\/index-/.test(ruta) && !piezas.includes(ruta)) { await c.delete(req); cambioDeVersion = true; } }
+    // Las pantallas se bajan aparte, cada una en su archivo. Al cambiar de versión, las de la versión anterior ya nadie
+    // las va a pedir: se quitan las que NO están en la lista de la versión nueva (/piezas.json). Lo que sigue igual
+    // (el lector de PDF, la librería de Excel) se queda. Si la lista no se puede leer, no se quita nada.
+    if (cambioDeVersion) {
+      try {
+        const r = await fetch("/piezas.json", { cache: "no-store" });
+        const vigentes = r && r.ok ? await r.json() : null;
+        if (Array.isArray(vigentes) && vigentes.length && piezas.every((u) => vigentes.includes(u))) {
+          for (const req of await c.keys()) { const ruta = new URL(req.url).pathname; if (ruta.startsWith("/assets/") && !vigentes.includes(ruta)) await c.delete(req); }
+        }
+      } catch { /* sin señal o sin lista: lo guardado se queda */ }
+    }
   } catch { /* sin señal: lo guardado de antes se queda como estaba */ }
 }
 // Con señal mala, esperar a la red sin límite deja la app sin abrir: se le da un rato y, si no contesta, se usa lo guardado.

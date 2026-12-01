@@ -1,0 +1,480 @@
+// La pantalla «ImportarDocumentos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
+// que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { unico } from "../calculos.js";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { supabase, supabaseListo, LLAVES } from "../supabase";
+import { ESTADOS as ESTADOS_DOC, CLASES as CLASES_DOC, CAMPOS_DE, NOMBRE_DE_CAMPO, esBasura, proponer, refrescar, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, eventoDeAprendizaje, bandejaDe, historicoDe, aprendidosDe, resumenDeBandeja, resumenDelHistorico } from "../importacion.js";
+import { abrirArchivo, originalDe, guardarPropuesta, leerPropuesta, olvidarPropuesta, imagenParaIA, paginasParaIA, pedirInterpretacion, leerPresupuestoIA } from "../importador.js";
+import { NIVELES as NIVELES_IA, necesitaIA, pedidoDeHoja, pedidoDeTexto, resultadoConIA, metricasDeIA, costoMaximo, enDolares, estadoDelPresupuesto, NOMBRE_DE_RESULTADO } from "../interpretacion.js";
+import { entenderHoja, fecharRaya } from "../importacion.js";
+import { CLASES_DE_CLAVE, catalogoDeClaves, listaDeClaves, aprenderClave, relacionDeRenglon, decirRelacion, clavesPorPreguntar, usoDeClaves, referenciasDeClaves, sugerenciasDe, parecidasDe, decirFuente, CLASE_REFERENCIA, ligarParcela, ligasDeParcelas, TIPOS_DE_LIGA } from "../claves.js";
+import { fuentesPorDia, cotejar } from "../cotejo.js";
+import { fmt } from "../calculos";
+import { almacenListo, contenidoDeArchivo } from "../almacenArchivos.js";
+import { today, Foto, quienDe } from "../piezas.jsx";
+
+// ════════════════════════════════════════════════════════════════════════
+//  IMPORTAR DOCUMENTOS: muchos papeles de un jalón (sueltos, por montones o
+//  una carpeta entera). Cada uno se abre EN ESTE APARATO, se dice qué es y se
+//  propone qué hacer con él; nada entra hasta que una persona lo confirma.
+//  Las reglas viven en importacion.js; aquí sólo se enseñan y se guardan.
+// ════════════════════════════════════════════════════════════════════════
+let __inicioSabido;   // la fecha de inicio de operaciones, ya preguntada a la base en esta sesión
+function useInicioDeOperaciones() {
+  const [v, setV] = useState(__inicioSabido !== undefined ? { sabido: true, inicio: __inicioSabido } : { sabido: false, inicio: null });
+  useEffect(() => {
+    if (v.sabido) return; let vivo = true;
+    (async () => {
+      if (import.meta.env.DEV && typeof window !== "undefined" && window.__agroInicio !== undefined) { __inicioSabido = window.__agroInicio; if (vivo) setV({ sabido: true, inicio: __inicioSabido }); return; }
+      if (!supabaseListo) { if (vivo) setV({ sabido: true, inicio: null, sinNube: true }); return; }
+      try {
+        const { data: o, error } = await supabase.from("operacion").select("inicio_operaciones").maybeSingle();
+        if (error) throw error;
+        __inicioSabido = o?.inicio_operaciones || null; if (vivo) setV({ sabido: true, inicio: __inicioSabido });
+      } catch { if (vivo) setV({ sabido: false, inicio: null, falla: true }); }
+    })();
+    return () => { vivo = false; };
+  }, [v.sabido]);
+  return v;
+}
+const NOMBRE_DE_DESTINO = { egresos: "Gasto por registrar", historico: "Al histórico (no crea nada de hoy)", trabajadores: "Persona para el catálogo", proveedores: "Proveedor para el catálogo" };
+const CLASE_HISTORICA = { gasto: "Compras y gastos", referencia_clave: "Claves de un Excel anterior (referencia)", raya: "Rayas (quién hizo qué y dónde)", nomina: "Pagos al personal", combustible: "Combustible", actividad: "Actividades", venta: "Ventas", otro: "Otros comprobantes" };
+// Una clave de una raya que todavía no se sabe qué significa. La app pregunta; no propone significado.
+// Lo que un documento anterior decía de una clave. Es una pista con su procedencia: la persona decide si la usa.
+const COMO_CLASE = { actividad: "una actividad", ubicacion: "una ubicación", cultivo: "un cultivo", general: "trabajo general" };
+function PistaDeClave({ r, onUsar }) {
+  return (<div className="text-xs" style={{ marginTop: 4, padding: "6px 8px", border: "1px dashed var(--border-soft)", borderRadius: 8 }}>
+    {r.parecida ? <>Se parece a <b>{r.claveDeLaReferencia}</b>, que en </> : <>En </>}{r.fuentes.map(decirFuente).join(" y en ")} {r.parecida ? "era" : "esta clave era"} {COMO_CLASE[r.clase] || r.clase}: <b>«{r.significado}»</b>{r.cultivoAsociado ? `, con cultivo ${r.cultivoAsociado}` : ""}.
+    {" "}<span className="text-muted">{r.parecida ? "Parecerse no es ser la misma. " : ""}{r.variasInterpretaciones ? "Hay más de una interpretación de esta clave. " : ""}{r.estado === "otra_clase" ? "Aquí se usa para otra cosa: no se mezcla. " : "Vigencia por confirmar."}</span>
+    {onUsar && r.estado !== "otra_clase" && <div className="acc-row" style={{ marginTop: 4 }}><button aria-label={`Usar ${r.significado}`} onClick={() => onUsar(r)}>Usar «{r.significado}»</button></div>}
+  </div>);
+}
+function PreguntaDeClave({ p, onGuardar, pistas = [] }) {
+  const [clase, setClase] = useState(p.clase || "");
+  const [que, setQue] = useState("");
+  const [de, setDe] = useState(null);
+  const [dice, setDice] = useState(null);
+  const pide = clase === "actividad" || clase === "ubicacion" || clase === "cultivo" || clase === "nota";
+  const otras = (p.escritas || []).filter(x => x !== p.clave);
+  return (<div style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}>
+    <div className="text-sm"><b>{p.clave}</b>{otras.length ? <span className="text-muted"> (en el papel: {otras.join(", ")})</span> : null} · sale {p.veces} {p.veces === 1 ? "vez" : "veces"}</div>
+    {p.ejemplo && <div className="text-xs text-muted">Por ejemplo: {p.ejemplo}</div>}
+    {pistas.slice(0, 4).map((r, i) => <PistaDeClave key={i} r={r} onUsar={(p.clase && p.clase !== r.clase) ? null : (x) => { setClase(x.clase); setQue(x.significado); setDe({ documento: x.fuentes[0]?.documento || "", clave: x.claveDeLaReferencia || x.clave, ...(x.parecida ? { parecida: true } : {}) }); setDice(null); }} />)}
+    {p.clase ? <div className="text-xs text-muted" style={{ marginTop: 2 }}>Por cómo está escrita, es {p.clase === "actividad" ? "una clave de actividad" : p.clase === "cultivo" ? "un cultivo" : p.clase === "general" ? "trabajo general" : "una clave de ubicación"}.</div>
+      : <select className="inp" style={{ marginTop: 6 }} aria-label={`Qué es ${p.clave}`} value={clase} onChange={e => { setClase(e.target.value); setDice(null); }}><option value="">¿Qué es «{p.original}»?</option>{Object.entries(CLASES_DE_CLAVE).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>}
+    {pide && <input className="inp" style={{ marginTop: 6 }} aria-label={`Qué significa ${p.clave}`} placeholder={clase === "actividad" ? `¿Qué actividad es ${p.clave}?` : clase === "ubicacion" ? `¿Qué lugar es ${p.clave}?` : clase === "cultivo" ? "¿Qué cultivo es?" : "¿Qué quiere decir?"} value={que} onChange={e => { setQue(e.target.value); setDice(null); }} />}
+    {dice && <div className="text-xs" style={{ color: dice.ok ? "var(--gold)" : "var(--red)", marginTop: 4 }}>{dice.texto}</div>}
+    {clase && <div className="acc-row" style={{ marginTop: 6 }}><button onClick={() => { const r = onGuardar(p.original, clase, que, de); if (!r.ok || r.aviso) setDice({ ok: r.ok, texto: r.ok ? r.aviso : r.dice }); }}>Guardar {p.clave}</button></div>}
+  </div>);
+}
+// Una equivalencia ya guardada: se puede corregir; lo anterior queda a la vista.
+function ClaveGuardada({ c, usos, onGuardar }) {
+  const [edita, setEdita] = useState(false);
+  const [que, setQue] = useState(c.significado);
+  const [clase, setClase] = useState(c.clase);
+  const [grupo, setGrupo] = useState(c.grupo || "");
+  const [dice, setDice] = useState("");
+  return (<div style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
+    <div className="flex-b text-sm"><span><b>{c.clave}</b> · {c.clase === "ignorar" ? "se ignora" : c.significado || (c.soloPeriodos ? "hoy: sin confirmar" : "—")}{c.grupo ? <span className="text-muted"> · grupo {c.grupo}</span> : null}</span><button className="btn-ghost" aria-label={`Corregir ${c.clave}`} onClick={() => { setEdita(x => !x); setQue(c.significado); setClase(c.clase); setGrupo(c.grupo || ""); setDice(""); }}>{edita ? "Cancelar" : "Corregir"}</button></div>
+    <div className="text-xs text-muted">{c.deArranque ? "Lo dijo Luis al arrancar" : c.soloPeriodos ? "Confirmada sólo para unas fechas; fuera de ellas se sigue preguntando" : `Lo guardó ${c.quien || "alguien"} el ${c.fecha}`}{usos ? ` · sale ${usos} ${usos === 1 ? "vez" : "veces"} en lo ya importado` : ""}{c.anteriores.length ? ` · antes decía: ${c.anteriores.map(a => `«${a.significado || "se ignora"}»`).join(", ")}` : ""}{c.mismaQue ? ` · es otra forma de escribir ${c.mismaQue}${c.denominacionDe ? ` (así venía en ${c.denominacionDe})` : ""}` : ""}{c.puedeSer ? " · puede ser más de un lugar: no se escoge, se pregunta" : ""}</div>
+    {(c.periodos || []).map((x, i) => <div key={i} className="text-xs" style={{ color: "var(--gold)" }}>Del {x.desde || "…"} al {x.hasta || "…"}: «{x.significado}»{x.quien ? ` · lo confirmó ${x.quien}` : ""}</div>)}
+    {edita && <><select className="inp" style={{ marginTop: 6 }} aria-label={`Qué es ${c.clave}`} value={clase} onChange={e => setClase(e.target.value)}>{Object.entries(CLASES_DE_CLAVE).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+      <input className="inp" style={{ marginTop: 6 }} aria-label={`Nuevo significado de ${c.clave}`} value={que} onChange={e => setQue(e.target.value)} />
+      {clase === "ubicacion" && <input className="inp" style={{ marginTop: 6 }} aria-label={`Grupo de ${c.clave}`} placeholder="Grupo (opcional): San Felipe, Ranchos 50s…" value={grupo} onChange={e => setGrupo(e.target.value)} />}
+      <div className="text-xs text-muted" style={{ marginTop: 4 }}>Al corregir, lo ya importado con {c.clave} se enseña con el significado nuevo, pero cada renglón conserva el código del papel y lo que se entendió el día que se incorporó: nada confirmado se reescribe.</div>
+      {dice && <div className="text-xs" style={{ color: "var(--red)", marginTop: 4 }}>{dice}</div>}
+      <div className="acc-row" style={{ marginTop: 6 }}><button onClick={() => { const r = onGuardar(c.clave, clase, que, null, clase === "ubicacion" ? grupo : undefined); if (r.ok) setEdita(false); else setDice(r.dice); }}>Guardar corrección</button></div></>}
+  </div>);
+}
+
+function ImportarDocumentos({ data, add, session, onClose }) {
+  const hoy = today(), quien = quienDe(session);
+  const docs = useMemo(() => bandejaDe(data.eventos), [data.eventos]);
+  const historico = useMemo(() => historicoDe(data.eventos), [data.eventos]);
+  const aprendidos = useMemo(() => aprendidosDe(data.eventos), [data.eventos]);
+  const catalogo = useMemo(() => catalogoDeClaves(data.eventos), [data.eventos]);
+  const usos = useMemo(() => usoDeClaves(historico), [historico]);
+  const ligas = useMemo(() => ligasDeParcelas(data.eventos), [data.eventos]);
+  const [notaLiga, setNotaLiga] = useState({});
+  const ligar = (clave, valor) => { const tipo = TIPOS_DE_LIGA[valor] ? valor : "parcela", nota = (notaLiga[clave] || "").trim();
+    const r = ligarParcela({ catalogo: catalogoDeClaves(datosRef.current.eventos), clave, tipo, parcelaId: tipo === "parcela" ? valor : null, parcelas: datosRef.current.parcelas || [], nota, ...sello() });
+    if (r.ok) { add("eventos", r.evento); setNotaLiga(x => ({ ...x, [clave]: "", [`dice:${clave}`]: "" })); } else setNotaLiga(x => ({ ...x, [`dice:${clave}`]: r.dice })); };
+  const diasConVarias = useMemo(() => fuentesPorDia(historico).varias, [historico]);
+  // Lo que decían los Excel anteriores de cada clave: referencias con su procedencia. Sólo se sugieren.
+  const referencias = useMemo(() => referenciasDeClaves(historico), [historico]);
+  const pistasDe = (clave, refs = referencias) => { const s = sugerenciasDe(clave, refs, catalogo); return s.length ? s : parecidasDe(clave, refs); };
+  const ini = useInicioDeOperaciones();
+  const [tab, setTab] = useState("bandeja");
+  const [filtro, setFiltro] = useState("atender");
+  const [avance, setAvance] = useState(null);          // { total, hechas, actual }
+  const [aviso, setAviso] = useState([]);
+  const [abierto, setAbierto] = useState(null);        // { doc, resultado, marcadas:Set, falta }
+  const [ensena, setEnsena] = useState(null);          // { hoja, clase, mapa } — decir qué es una hoja
+  const [motivo, setMotivo] = useState("");
+  const [dice, setDice] = useState("");
+  const trabajando = useRef(false);
+  const archivosRef = useRef(null), carpetaRef = useRef(null);
+  const datosRef = useRef(data); datosRef.current = data;
+  const contexto = (extra = {}) => { const d = datosRef.current; return { inicio: ini.inicio, rfcsPropios: (d.titulares || []).map(t => t.rfc).filter(Boolean), egresos: d.egresos || [], historico: historicoDe(d.eventos), trabajadores: d.trabajadores || [], encargados: d.encargados || [], proveedores: d.proveedores || [], maquinaria: d.maquinaria || [], parcelas: d.parcelas || [], documentos: bandejaDe(d.eventos), aprendidos: aprendidosDe(d.eventos), claves: catalogoDeClaves(d.eventos), ...extra }; };
+  // Guardar (o corregir) lo que significa una clave de las rayas. Queda para todos los documentos, también los ya importados.
+  const guardarClave = (clave, clase, significado, docId = null, grupo = undefined, deReferencia = null, vigencia = {}) => { const r = aprenderClave({ catalogo: catalogoDeClaves(datosRef.current.eventos), clave, clase, significado, grupo, docId, deReferencia, ...vigencia, ...sello() }); if (r.ok) add("eventos", r.evento); return r; };
+  const sello = () => ({ quien, cuando: new Date().toISOString(), fecha: hoy });
+  const cede = () => new Promise(r => setTimeout(r, 0));
+
+  // Lee un documento ya abierto y anota lo que salió. Las propuestas se quedan en este aparato hasta confirmarse.
+  const leerYAnotar = async (doc, abiertoDeArchivo, vistos) => {
+    if (abiertoDeArchivo.error) { add("eventos", anotarLectura({ doc, error: abiertoDeArchivo.error, ...sello() })); return { estado: "error", error: abiertoDeArchivo.error }; }
+    const res = proponer({ ...doc, ...abiertoDeArchivo, id: doc.id }, contexto({ documentos: vistos || bandejaDe(datosRef.current.eventos) }));
+    await guardarPropuesta(LLAVES.importacion, doc.id, res);
+    add("eventos", anotarLectura({ doc, resultado: res, ...sello() }));
+    return { estado: res.estado, res };
+  };
+  const recibir = async (lista) => {
+    if (trabajando.current) return;
+    const archivos = [...lista].filter(f => !esBasura(f.webkitRelativePath || f.name));
+    if (archivos.length === 0) return;
+    if (!ini.sabido) { setAviso(["Todavía no se sabe la fecha de inicio de operaciones (hace falta señal para preguntarla). Sin ella no se puede decidir qué es histórico: intenta de nuevo cuando haya conexión."]); return; }
+    trabajando.current = true; setAviso([]); setDice("");
+    const lote = `L${unico()}`, notas = []; let repetidos = 0, sinOriginal = 0;
+    const vistos = bandejaDe(datosRef.current.eventos).slice(), huellas = new Set(vistos.map(d => d.huella));
+    for (let i = 0; i < archivos.length; i++) {
+      const f = archivos[i]; setAvance({ total: archivos.length, hechas: i, actual: f.name }); await cede();
+      const a = await abrirArchivo(f);
+      if (!a.huella) { notas.push(`${f.name}: ${a.error}`); continue; }
+      if (huellas.has(a.huella)) { repetidos++; continue; }
+      const conOriginal = almacenListo(); if (!conOriginal) sinOriginal++;
+      const r = recibirDocumento({ huella: a.huella, nombre: a.nombre, ruta: a.ruta, formato: a.formato, bytes: a.bytes, lote, original: conOriginal ? originalDe(a) : null, eventos: [], ...sello() });
+      if (!r.ok) { notas.push(`${f.name}: ${r.dice}`); continue; }
+      const guardado = add("eventos", r.evento) || r.evento; huellas.add(a.huella);
+      const doc = { id: r.evento.id, ...r.evento.datos, original: guardado?.datos?.original || null, estado: "recibido", intentos: 0, fecha: hoy, recibido: r.evento.cuando };
+      const { _bytes, ...limpio } = a;
+      const leido = await leerYAnotar(doc, limpio, vistos);
+      vistos.push({ ...doc, estado: leido.estado, uuid: limpio.cfdi?.uuid || leido.res?.uuid || null });
+    }
+    if (repetidos) notas.unshift(`${repetidos} archivo(s) ya se habían recibido antes: no se recibieron otra vez.`);
+    if (sinOriginal) notas.push(`Este aparato no deja guardar archivos (¿modo privado?): de ${sinOriginal} documento(s) se guardó lo leído, pero no el original.`);
+    setAviso(notas); setAvance(null); trabajando.current = false; setFiltro("atender");
+  };
+  // Volver a leer uno que se quedó a medias, que tronó, o después de enseñarle una hoja: desde su original guardado.
+  const releer = async (d) => {
+    if (!d.original) return { estado: "sin_original" };
+    const contenido = await contenidoDeArchivo(d.original);
+    if (!contenido) return { estado: "sin_original" };
+    const blob = await (await fetch(contenido)).blob();
+    const a = await abrirArchivo(new File([blob], d.nombre, { type: blob.type }));
+    const { _bytes, ...limpio } = a;
+    return leerYAnotar(d, limpio);
+  };
+  const releerVarios = async (lista) => {
+    if (trabajando.current || lista.length === 0) return; trabajando.current = true; let faltan = 0;
+    for (let i = 0; i < lista.length; i++) { setAvance({ total: lista.length, hechas: i, actual: lista[i].nombre }); await cede(); if ((await releer(lista[i])).estado === "sin_original") faltan++; }
+    setAvance(null); trabajando.current = false;
+    setAviso(faltan ? [`${faltan} documento(s) no se pudieron volver a leer porque su original no está en este aparato ni en la nube. Vuelve a subirlos.`] : []);
+  };
+  const abrir = async (d) => {
+    setDice(""); setMotivo(""); setEnsena(null);
+    let res = await leerPropuesta(LLAVES.importacion, d.id);
+    if (res) res = refrescar(res, contexto());
+    // Lo que leyó la IA sin estar segura llega SIN marcar: la persona lo compara contra el papel y marca lo que sí va.
+    const dudoso = !!res?.ia && !res.ia.confiable;
+    setAbierto({ doc: d, resultado: res, marcadas: new Set(dudoso ? [] : (res?.propuestas || []).filter(p => p.accion !== "duplicado").map(p => p.llave)) });
+  };
+  // ── La lectura con IA: sólo para lo que los lectores gratuitos no pudieron, y sólo cuando una persona la pide ──
+  const [presu, setPresu] = useState(undefined);
+  const verPresupuesto = useCallback(async () => { setPresu(await leerPresupuestoIA()); }, []);
+  useEffect(() => { verPresupuesto(); }, [verPresupuesto, tab, abierto?.doc?.id]);   // se vuelve a preguntar al abrir la pestaña o un documento: otro aparato pudo gastar
+  const leerConIA = async (d, nivel = "economico") => {
+    const nec = necesitaIA(d) || (d.ia ? { modo: d.ia.modo || "documento", via: d.ia.modo === "hoja" ? "hoja" : d.formato === "imagen" ? "imagen" : d.formato === "pdf" && !d.sinEntender ? "paginas" : "texto" } : null);
+    if (!nec) return { error: "Este documento no necesita lectura con IA." };
+    if (!d.original) return { error: "El original de este documento no está guardado: vuelve a subirlo." };
+    const contenido = await contenidoDeArchivo(d.original);
+    if (!contenido) return { error: "El original no está en este aparato ni en la nube: vuelve a subirlo." };
+    const blob = await (await fetch(contenido)).blob();
+    const pedido = { huella: d.huella, nivel, modo: nec.modo, nombre: d.nombre, imagenes: [], texto: "" }; let hojas = null, hojaIA = 0;
+    if (nec.via === "imagen") { const r = await imagenParaIA(blob); if (!r.ok) return { error: r.dice }; pedido.imagenes = [r.imagen]; }
+    else if (nec.via === "paginas") { const r = await paginasParaIA(blob, d.nombre); if (!r.ok) return { error: r.dice }; pedido.imagenes = r.imagenes; }
+    else {
+      const a = await abrirArchivo(new File([blob], d.nombre, { type: blob.type })); if (a.error) return { error: a.error };
+      hojas = a.hojas || [];
+      if (nec.via === "hoja") { hojaIA = hojas.findIndex(h => entenderHoja(h.filas, aprendidosDe(datosRef.current.eventos)).clase === "desconocido"); if (hojaIA < 0) return { error: "Esta hoja ya se reconoce sola: vuelve a leerla, sin IA." }; pedido.texto = pedidoDeHoja(hojas[hojaIA].filas); }
+      else pedido.texto = pedidoDeTexto(a.texto || "");
+      if (!pedido.texto.trim()) return { error: "El documento no trae texto que mandar a leer." };
+    }
+    // Los códigos que el rancho ya tiene registrados ayudan a leer un trazo dudoso (RA51 y no RASI). Sólo los códigos.
+    if (nec.modo !== "hoja") pedido.claves = listaDeClaves(catalogoDeClaves(datosRef.current.eventos)).filter(c => ["actividad", "ubicacion", "general"].includes(c.clase)).map(c => c.clave);
+    const respuesta = await pedirInterpretacion(pedido);
+    const r = resultadoConIA({ ...d, hojas: hojas || undefined, hojaIA }, respuesta, contexto());
+    verPresupuesto();
+    if (r.error) return { error: r.error, motivo: r.motivo };
+    const res = { ...r.resultado, ia: r.ia, ...(r.aprendido ? { aprendidoIA: r.aprendido } : {}) };
+    await guardarPropuesta(LLAVES.importacion, d.id, res);
+    add("eventos", anotarLectura({ doc: d, resultado: res, ia: r.ia, ...sello() }));
+    return { estado: res.estado, res };
+  };
+  const leerVariosConIA = async (lista) => {
+    if (trabajando.current || lista.length === 0) return; trabajando.current = true; const notas = []; let hechos = 0;
+    for (let i = 0; i < lista.length; i++) {
+      setAvance({ total: lista.length, hechas: i, actual: `${lista[i].nombre} (con IA)` }); await cede();
+      const r = await leerConIA(lista[i]);
+      if (r.error) { notas.push(`${lista[i].nombre}: ${r.error}`); if (["sin_presupuesto", "sin_llave", "sin_saldo", "llave_invalida", "sin_permiso", "sin_nube", "sin_senal", "sin_libreta"].includes(r.motivo)) { notas.push(`Se detuvo ahí: faltaron ${lista.length - i - 1} por leer.`); break; } }
+      else hechos++;
+    }
+    setAvance(null); trabajando.current = false; setAviso([`Leídos con IA: ${hechos} de ${lista.length}. Revisa cada uno antes de incorporarlo.`, ...notas.slice(0, 6)]);
+  };
+  const leerEsteConIA = async (nivel) => {
+    const d = abierto.doc; setDice(""); setLeyendoIA(true);
+    const r = await leerConIA(d, nivel); setLeyendoIA(false);
+    if (r.error) { setDice(r.error); return; }
+    abrir({ ...d, estado: r.estado, resumen: r.res.resumen, excepciones: r.res.excepciones, ia: r.res.ia, iaMicrousd: (d.iaMicrousd || 0) + (r.res.ia?.microusd || 0) });
+  };
+  const [leyendoIA, setLeyendoIA] = useState(false);
+  const confirmar = () => {
+    const { doc, resultado, marcadas } = abierto;
+    const c = confirmarIncorporacion({ doc, resultado: refrescar(resultado, contexto()), escogidas: [...marcadas], conIA: !!resultado.ia, ...sello(), azar: Math.random });
+    if (!c.ok) { setDice(c.dice); return; }
+    for (const o of c.registros) add(o.sec, o.item);
+    for (const e of c.eventos) add("eventos", e);
+    // Sólo se aprende de lo que una persona confirmó: ahora sí, las columnas que reconoció la IA quedan para las siguientes hojas iguales.
+    if (resultado.aprendidoIA) { const a = eventoDeAprendizaje({ aprendidos, ...resultado.aprendidoIA, ...sello() }); if (a.ok) add("eventos", a.evento); }
+    olvidarPropuesta(LLAVES.importacion, doc.id);
+    const partes = Object.entries(c.cuenta).map(([k, n]) => `${n} ${({ egresos: "gasto(s)", historico: "renglón(es) al histórico", trabajadores: "persona(s)", proveedores: "proveedor(es)" })[k] || k}`);
+    setAbierto(null); setAviso([`«${doc.nombre}» incorporado: ${partes.join(" · ")}.${c.cuenta.egresos ? " Los gastos quedaron en Finanzas; los de «insumos» hay que decir qué fueron." : ""}`]);
+  };
+  const descartar = () => {
+    const r = descartarDocumento({ doc: abierto.doc, motivo, ...sello() });
+    if (!r.ok) { setDice(r.dice); return; }
+    add("eventos", r.evento); olvidarPropuesta(LLAVES.importacion, abierto.doc.id); setAbierto(null);
+  };
+  const ensenar = async () => {
+    const r = eventoDeAprendizaje({ aprendidos, encabezados: ensena.hoja.encabezadosVistos, clase: ensena.clase, mapa: Object.fromEntries(Object.entries(ensena.mapa).filter(([, v]) => v !== "" && v != null).map(([k, v]) => [k, Number(v)])), ...sello() });
+    if (!r.ok) { setDice(r.dice); return; }
+    add("eventos", r.evento); const d = abierto.doc; setEnsena(null); setDice("");
+    await cede(); await cede(); const r2 = await releer(d);
+    if (r2.estado === "sin_original") { setDice("Quedó aprendido para las siguientes, pero este documento no se pudo volver a leer: su original no está en este aparato. Vuelve a subirlo."); return; }
+    abrir({ ...d, estado: r2.estado, resumen: r2.res?.resumen || "", error: r2.error || "", excepciones: r2.res?.excepciones || [] });
+  };
+
+  const res = resumenDeBandeja(docs);
+  const pe = estadoDelPresupuesto(presu), mi = useMemo(() => metricasDeIA(data.eventos), [data.eventos]);
+  const candidatos = docs.filter(d => necesitaIA(d) && d.original && !d.ia);
+  const costoDeCandidatos = candidatos.reduce((s, d) => s + costoMaximo("economico", { imagenes: d.formato === "imagen" ? 1 : d.formato === "pdf" && d.estado === "necesita_lectura" ? 3 : 0, caracteres: d.formato === "imagen" ? 0 : 6000 }), 0);
+  const FILTROS = { atender: ["propuesto", "por_revisar", "necesita_lectura", "error", "recibido"], incorporado: ["incorporado"], duplicado: ["duplicado", "sin_uso", "descartado"], todos: null };
+  const lista = docs.filter(d => !FILTROS[filtro] || FILTROS[filtro].includes(d.estado));
+  const colorDe = (e) => ({ propuesto: "var(--accent)", incorporado: "var(--safe)", por_revisar: "var(--gold)", necesita_lectura: "var(--gold)", error: "var(--red)" })[e] || "var(--muted)";
+  const pendientesDeLeer = docs.filter(d => d.estado === "recibido"), conError = docs.filter(d => d.estado === "error");
+  const rh = resumenDelHistorico(historico), mesesH = [...new Set(rh.map(x => x.mes))].sort().reverse();
+  const soltar = (ev) => { ev.preventDefault(); if (ev.dataTransfer?.files?.length) recibir(ev.dataTransfer.files); };
+  return (
+    <div className="section-pad">
+      <div className="flex-b mb-3"><div className="font-syne font-bold" style={{ fontSize: 18 }}>Importar documentos</div>{onClose && <button className="btn-ghost" onClick={onClose}>Cerrar</button>}</div>
+      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10 }}>{[["bandeja", `Bandeja${res.porAtender ? ` (${res.porAtender})` : ""}`], ["ia", "Lectura con IA"], ["claves", "Claves de las rayas"], ["historico", "Histórico"], ["como", "Qué lee y qué no"]].map(([k, t]) => <button key={k} className={`tab-pill${tab === k ? " active" : ""}`} onClick={() => setTab(k)}>{t}</button>)}</div>
+
+      {tab === "bandeja" && <>
+        <div className="card" onDragOver={e => e.preventDefault()} onDrop={soltar} style={{ borderStyle: "dashed" }}>
+          <div className="card-title">Subir documentos</div>
+          <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Uno, muchos a la vez o una carpeta completa: facturas en XML, hojas de Excel o CSV, PDF, Word y fotos. Se abren aquí mismo, en este aparato; nada entra a la operación hasta que tú lo confirmes.</div>
+          <input ref={archivosRef} type="file" multiple style={{ display: "none" }} aria-label="Escoger archivos para importar" onChange={e => { recibir(e.target.files); e.target.value = ""; }} />
+          <input ref={carpetaRef} type="file" multiple webkitdirectory="" directory="" style={{ display: "none" }} aria-label="Escoger una carpeta para importar" onChange={e => { recibir(e.target.files); e.target.value = ""; }} />
+          <div className="acc-row"><button disabled={!!avance} onClick={() => archivosRef.current?.click()}>Escoger archivos</button><button disabled={!!avance} onClick={() => carpetaRef.current?.click()}>Escoger una carpeta</button></div>
+          {avance && <div style={{ marginTop: 10 }}><div className="text-sm">Leyendo {avance.hechas + 1} de {avance.total}: {avance.actual}</div><div className="progress"><div className="progress-fill green" style={{ width: `${Math.round(avance.hechas / avance.total * 100)}%` }} /></div><div className="text-xs text-muted" style={{ marginTop: 4 }}>Si se cierra la app a la mitad, lo ya recibido no se pierde: al volver se sigue con lo que falte.</div></div>}
+          {!ini.sabido && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}>Falta señal para saber la fecha de inicio de operaciones. Sin ella no se puede separar lo histórico de lo de hoy.</div>}
+          {ini.sabido && !ini.inicio && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}>Todavía no se declara la fecha de inicio de operaciones (se declara en Arranque). Mientras tanto, TODO lo que se importe entra como histórico: sirve para consultar y comparar, y no crea gastos, pagos ni existencias.</div>}
+          {ini.sabido && ini.inicio && <div className="text-xs text-muted" style={{ marginTop: 8 }}>La operación arrancó el {ini.inicio}. Lo anterior a esa fecha entra como histórico (no crea nada de hoy); lo posterior se propone como gasto por confirmar.</div>}
+          {aviso.map((a, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginTop: 6 }}>{a}</div>)}
+          {candidatos.length > 0 && !avance && <div className="text-xs text-muted" style={{ marginTop: 8 }}>{candidatos.length} documento(s) no se pudieron leer gratis (fotos, escaneos u hojas desordenadas). Se pueden leer con IA, uno por uno o todos, en la pestaña «Lectura con IA».</div>}
+          {(pendientesDeLeer.length > 0 || conError.length > 0) && !avance && <div className="acc-row" style={{ marginTop: 8 }}>
+            {pendientesDeLeer.length > 0 && <button onClick={() => releerVarios(pendientesDeLeer)}>Seguir leyendo los {pendientesDeLeer.length} que faltan</button>}
+            {conError.length > 0 && <button onClick={() => releerVarios(conError)}>Reintentar los {conError.length} que fallaron</button>}
+          </div>}
+        </div>
+        <div className="card">
+          <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Bandeja</span><span className="text-xs text-muted">{res.total} documento(s)</span></div>
+          <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>{Object.entries(res.por).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${ESTADOS_DOC[k].split(":")[0].toLowerCase()}`).join(" · ") || "Todavía no se ha subido nada."}</div>
+          <div style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 8 }}>{[["atender", `Por atender (${res.porAtender + res.pendientes})`], ["incorporado", `Incorporados (${res.por.incorporado || 0})`], ["duplicado", `Duplicados y sin uso (${(res.por.duplicado || 0) + (res.por.sin_uso || 0) + (res.por.descartado || 0)})`], ["todos", "Todos"]].map(([k, t]) => <button key={k} className={`tab-pill${filtro === k ? " active" : ""}`} style={{ padding: "5px 12px", fontSize: 12 }} onClick={() => setFiltro(k)}>{t}</button>)}</div>
+          {lista.length === 0 && <div className="text-sm text-muted" style={{ padding: "12px 0" }}>Nada aquí.</div>}
+          {lista.slice(0, 200).map(d => <div key={d.id} role="button" tabIndex={0} aria-label={`Abrir ${d.nombre}`} onClick={() => abrir(d)} onKeyDown={e => e.key === "Enter" && abrir(d)} style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0", cursor: "pointer" }}>
+            <div className="flex-b"><b className="text-sm" style={{ wordBreak: "break-word" }}>{d.nombre}</b><span className="text-xs" style={{ color: colorDe(d.estado), whiteSpace: "nowrap", marginLeft: 8 }}>{ESTADOS_DOC[d.estado].split(":")[0]}</span></div>
+            <div className="text-xs text-muted">{d.ruta ? `${d.ruta} · ` : ""}{d.estado === "error" ? d.error : d.resumen || ESTADOS_DOC[d.estado]}</div>
+          </div>)}
+          {lista.length > 200 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Se enseñan los 200 más recientes de {lista.length}.</div>}
+        </div>
+      </>}
+
+      {tab === "ia" && <>
+        <div className="card" style={{ borderColor: pe.agotado ? "var(--red)" : undefined }}>
+          <div className="card-title">Presupuesto de la lectura con IA</div>
+          <div className="text-sm" style={{ color: pe.seSabe ? undefined : "var(--gold)" }}>{pe.dice}</div>
+          {pe.seSabe && <div className="progress"><div className="progress-fill green" style={{ width: `${Math.min(100, Math.round((pe.tope - pe.queda) / pe.tope * 100))}%` }} /></div>}
+          <div className="text-xs text-muted" style={{ marginTop: 6 }}>Es un tope total, no mensual: al acabarse, el servidor deja de leer con IA y no gasta más hasta que un superadministrador autorice subirlo. La llave de la IA vive en el servidor; nunca en este aparato.</div>
+          {pe.agotado && <div className="text-sm" style={{ color: "var(--red)", marginTop: 6 }}>Se acabó lo autorizado. Los documentos quedan guardados; se pueden capturar a mano.</div>}
+        </div>
+        <div className="card">
+          <div className="card-title">Qué tan bien está leyendo</div>
+          {mi.documentos === 0 ? <div className="text-sm text-muted">Todavía no se ha leído ningún documento con IA.</div> : <>
+            <div className="stat-row"><div className="stat-card"><div className="stat-label">Documentos</div><div className="stat-val">{mi.documentos}</div></div><div className="stat-card"><div className="stat-label">Costo</div><div className="stat-val">{enDolares(mi.microusd)}</div></div><div className="stat-card"><div className="stat-label">Por documento</div><div className="stat-val">{enDolares(mi.promedio)}</div></div></div>
+            <div className="mo-act" style={{ marginTop: 8 }}><span>Aceptados tal cual</span><span /><b>{mi.correctos}</b></div>
+            <div className="mo-act"><span>Aceptados, pero alguien quitó o corrigió algo</span><span /><b>{mi.conCambios}</b></div>
+            <div className="mo-act"><span>Descartados por una persona</span><span /><b>{mi.descartados}</b></div>
+            <div className="mo-act"><span>La IA no pudo leerlos</span><span /><b>{mi.noPudo}</b></div>
+            <div className="mo-act"><span>Leídos, falta que alguien los confirme</span><span /><b>{mi.pendientes}</b></div>
+            <div className="mo-act"><span>La app pidió revisión humana (dudas, sumas que no cuadran, datos sin leer)</span><span /><b>{mi.pidieronRevision}</b></div>
+            <div className="text-sm" style={{ marginTop: 8 }}>{mi.tasa == null ? "Todavía no hay documentos confirmados o descartados por una persona: no hay con qué medir." : `De ${mi.decididos} documento(s) ya decididos por una persona, ${mi.tasa} % se aceptaron tal cual.`}{mi.superior ? ` ${mi.superior} necesitaron el nivel superior.` : ""}</div>
+          </>}
+        </div>
+        {candidatos.length > 0 && <div className="card">
+          <div className="card-title">Documentos que podrían leerse con IA ({candidatos.length})</div>
+          <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Son los que los lectores gratuitos no pudieron: fotos, escaneos y hojas desordenadas. Leerlos todos con el nivel económico costaría, a lo más, {enDolares(costoDeCandidatos)}. Nada se manda si no lo pides.</div>
+          <div className="acc-row"><button disabled={!!avance || !pe.seSabe || pe.agotado} onClick={() => leerVariosConIA(candidatos)}>Leer con IA los {candidatos.length}</button></div>
+        </div>}
+        {mi.filas.length > 0 && <div className="card">
+          <div className="card-title">Costo por documento</div>
+          {mi.filas.slice(0, 100).map(f => <div key={f.docId} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
+            <div className="flex-b"><b className="text-sm" style={{ wordBreak: "break-word" }}>{f.nombre}</b><span className="text-sm" style={{ whiteSpace: "nowrap", marginLeft: 8 }}>{enDolares(f.microusd)}</span></div>
+            <div className="text-xs text-muted">{NOMBRE_DE_RESULTADO[f.resultado]} · {f.lecturas} lectura(s) · {f.modelo}{f.revision.length ? ` · pidió revisión: ${f.revision[0]}` : ""}</div>
+          </div>)}
+        </div>}
+      </>}
+
+      {tab === "claves" && (() => { const lista = listaDeClaves(catalogo), pend = clavesPorPreguntar(historico.filter(h => h.clase === "raya").map(h => ({ nombre: h.contraparte, fecha: h.fecha, claves: h.claves || [], cultivo: h.cultivoEscrito || "" })), catalogo);
+        return (<>
+          <div className="card">
+            <div className="card-title">Claves de las rayas</div>
+            <div className="text-xs text-muted">En las libretas cada renglón trae códigos: unos dicen qué se hizo (los que empiezan con A y un número) y otros dónde (Bod, SF4); el cultivo (Ajo) va aparte y no es una clave. Aquí está lo que ya se sabe. La app no inventa ninguno: los va preguntando conforme salen en los documentos, y lo que contestes sirve para todos.</div>
+          </div>
+          {pend.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
+            <div className="card-title">Salen en lo ya importado y falta decir qué son ({pend.length})</div>
+            {pend.slice(0, 40).map(p => <PreguntaDeClave key={p.clave} p={p} pistas={pistasDe(p.clave)} onGuardar={(c, k, q, de) => guardarClave(c, k, q, null, undefined, de)} />)}
+          </div>}
+          {referencias.size > 0 && (() => { const filas = [...referencias.entries()].filter(([, l]) => l.some(r => !r.aliasDe)).sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true }));
+            return (<div className="card">
+              <div className="card-title">Lo que decían tus Excel anteriores ({filas.length} claves)</div>
+              <div className="text-xs text-muted">Son referencias históricas, no definiciones: dicen qué significaba cada clave en ese archivo y en esas fechas. Los significados cambiaron entre versiones, así que ninguna se aplica sola. Si una era cierta sólo entonces, confírmala «en esas fechas»: vale para los papeles de ese periodo y no cambia lo que la clave significa hoy.</div>
+              {filas.slice(0, 150).map(([clave, lista]) => (<div key={clave} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
+                <div className="text-sm"><b>{clave}</b>{catalogo.get(clave) ? <span className="text-muted"> · hoy: {catalogo.get(clave).significado || "se ignora"}</span> : <span style={{ color: "var(--gold)" }}> · sin confirmar</span>}</div>
+                {sugerenciasDe(clave, referencias, catalogo).filter(r => !r.aliasDe).map((r, i) => (<div key={i} className="text-xs" style={{ marginTop: 2 }}>
+                  {COMO_CLASE[r.clase] || r.clase}: «{r.significado}»{r.cultivoAsociado ? ` · cultivo que tenía: ${r.cultivoAsociado}` : ""} <span className="text-muted">— {r.fuentes.map(decirFuente).join("; ")}{r.estado === "coincide" ? " · coincide con lo confirmado" : r.estado === "difiere" ? " · distinto de lo confirmado: no lo cambia" : r.estado === "otra_clase" ? " · aquí se usa para otra cosa" : ""}</span>
+                  {r.estado === "nueva" && <button className="btn-ghost" aria-label={`Confirmar ${clave} como ${r.significado}`} onClick={() => guardarClave(clave, r.clase, r.significado, null, undefined, { documento: r.fuentes[0]?.documento || "", clave })}>Sí, y sigue igual hoy</button>}
+                  {r.estado !== "otra_clase" && r.fuentes[0]?.desde && !(catalogo.get(clave)?.periodos || []).some(x => x.desde === r.fuentes[0].desde && x.significado === r.significado) && <button className="btn-ghost" aria-label={`Confirmar ${clave} como ${r.significado} sólo en esas fechas`} onClick={() => guardarClave(clave, r.clase, r.significado, null, undefined, { documento: r.fuentes[0]?.documento || "", clave }, { desde: r.fuentes[0].desde, hasta: r.fuentes[0].hasta || r.fuentes[0].desde })}>Sí, pero sólo en esas fechas</button>}
+                </div>))}
+              </div>))}
+            </div>); })()}
+          {(() => { const ubis = lista.filter(c => c.clase === "ubicacion" && !c.mismaQue && !c.soloPeriodos), parcelas = data.parcelas || [], faltan = ubis.filter(c => !ligas.has(c.clave)).length; if (!ubis.length) return null;
+            return (<div className="card">
+              <div className="card-title">¿Qué parcela de hoy es cada ubicación? ({faltan} por decir)</div>
+              <div className="text-xs text-muted">Un lugar de las rayas antiguas no es una parcela de la app hasta que alguien que lo sabe lo dice. Mientras esté «por decir», lo histórico de ese lugar no se le carga a ninguna parcela ni a ningún cultivo. Se puede corregir; lo anterior se conserva.</div>
+              {ubis.map(c => { const l = ligas.get(c.clave), valor = l ? (l.tipo === "parcela" ? l.parcelaId : l.tipo) : "";
+                return (<div key={c.clave} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
+                  <div className="text-sm"><b>{c.clave}</b> · {c.significado}{c.grupo ? <span className="text-muted"> · grupo {c.grupo}</span> : null}</div>
+                  <select className="inp" style={{ marginTop: 4 }} aria-label={`Parcela de ${c.clave}`} value={valor} onChange={e => e.target.value && ligar(c.clave, e.target.value)}>
+                    <option value="">Por decir</option>{parcelas.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}{Object.entries(TIPOS_DE_LIGA).filter(([k]) => k !== "parcela").map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+                  </select>
+                  <input className="inp" style={{ marginTop: 4 }} aria-label={`Nota de ${c.clave}`} placeholder="Nota (hace falta si son varias o ya no existe)" value={notaLiga[c.clave] || ""} onChange={e => setNotaLiga(x => ({ ...x, [c.clave]: e.target.value }))} />
+                  {notaLiga[`dice:${c.clave}`] && <div className="text-xs" style={{ color: "var(--red)" }}>{notaLiga[`dice:${c.clave}`]}</div>}
+                  {l && <div className="text-xs text-muted">Lo dijo {l.quien || "alguien"} el {l.fecha}{l.nota ? ` · ${l.nota}` : ""}{l.anteriores.length ? ` · antes: ${l.anteriores.map(a => a.tipo === "parcela" ? (parcelas.find(p => p.id === a.parcelaId)?.nombre || "otra parcela") : TIPOS_DE_LIGA[a.tipo]).join(", ")}` : ""}</div>}
+                </div>); })}
+            </div>); })()}
+          {[["actividad", "Actividades"], ["ubicacion", "Ubicaciones"], ["general", "Trabajo general (sin rancho específico)"], ["cultivo", "Cultivos"], ["nota", "Anotaciones"], ["ignorar", "Se ignoran"]].map(([k, titulo]) => { const de = lista.filter(c => c.clase === k); if (!de.length && k !== "actividad") return null;
+            return (<div className="card" key={k}><div className="card-title">{titulo} ({de.length})</div>
+              {de.length === 0 && <div className="text-sm text-muted">Todavía no se ha guardado ninguna. Aparecen aquí conforme se contestan.</div>}
+              {de.map(c => <ClaveGuardada key={c.clave} c={c} usos={usos.get(c.clave) || 0} onGuardar={guardarClave} />)}</div>); })}
+        </>); })()}
+
+      {tab === "historico" && diasConVarias.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
+        <div className="card-title">Días que llegaron por más de un papel ({diasConVarias.length})</div>
+        <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Son dos testigos del mismo día, no el doble de trabajo: el día cuenta una sola vez y los dos papeles se conservan. Aquí se comparan; la app no corrige a ninguno ni junta personas por su cuenta.</div>
+        {diasConVarias.slice(0, 30).map(d => { const [a, b] = d.fuentes, c = cotejar({ nombre: a.documento, renglones: a.renglones }, { nombre: b.documento, renglones: b.renglones }, catalogo, referencias);
+          const dif = [...c.actividades, ...c.ubicaciones, ...c.cultivos].filter(x => !["coincide", "compatible: un papel no dice cuál", "mismo cultivo, clasificado distinto"].includes(x.estado));
+          return (<div key={d.fecha} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
+            <div className="text-sm font-bold">{d.dia} {d.fecha}</div>
+            <div className="text-xs text-muted">A: {a.documento} ({a.renglones.length} renglones) · B: {b.documento} ({b.renglones.length}){d.fuentes.length > 2 ? ` · y ${d.fuentes.length - 2} papel(es) más` : ""}</div>
+            <div className="text-xs">Actividades: {c.actividades.map(x => `${x.clave} ${x.enA}/${x.enB}`).join(" · ") || "—"}</div>
+            <div className="text-xs">Lugares: {c.ubicaciones.map(x => `${x.clave} ${x.enA}/${x.enB}${x.estado.startsWith("compatible") ? " (un papel no dice cuál)" : ""}`).join(" · ") || "—"}</div>
+            <div className="text-xs">Cultivos: {c.cultivos.map(x => `${x.clave} ${x.enA}/${x.enB}`).join(" · ") || "—"}</div>
+            <div className="text-xs" style={{ color: dif.length ? "var(--gold)" : "var(--muted)" }}>{dif.length ? `${dif.length} cosa(s) no coinciden: ${dif.slice(0, 6).map(x => `${x.clave} (${x.estado})`).join(", ")}.` : "Lo que se pudo comparar coincide."} Personas que podrían ser la misma: {c.personas.posibles.length} (por confirmar); sin pareja: {c.personas.sinParejaEnA.length + c.personas.ambiguas.length} en A y {c.personas.sinParejaEnB.length} en B.</div>
+          </div>); })}
+      </div>}
+      {tab === "historico" && <div className="card">
+        <div className="card-title">Histórico importado</div>
+        <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Lo de antes del arranque (y lo que quedó sólo como referencia). Sirve para consultar y comparar. NO está en los costos, ni en el resultado, ni en el flujo, ni en el almacén, ni le debe nada a nadie.</div>
+        {historico.length === 0 && <div className="text-sm text-muted">Todavía no hay nada en el histórico.</div>}
+        {mesesH.slice(0, 60).map(m => <div key={m} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
+          <div className="text-sm font-bold">{m}</div>
+          {rh.filter(x => x.mes === m).map(x => <div key={x.clase} className="flex-b text-sm"><span className="text-muted">{CLASE_HISTORICA[x.clase] || x.clase} · {x.n} renglón(es)</span><span>{x.monto ? fmt(x.monto) : "—"}</span></div>)}
+        </div>)}
+      </div>}
+
+      {tab === "como" && <div className="card">
+        <div className="card-title">Qué lee y qué no</div>
+        <div className="text-sm" style={{ marginBottom: 8 }}><b>Las rayas con claves</b> (A07, Bod, SF4…) entran como relación de quién hizo qué y dónde, siempre al histórico. Lo que significa cada clave no se inventa: se pregunta una vez y queda guardado en «Claves de las rayas» para todos los documentos. </div><div className="text-sm" style={{ marginBottom: 8 }}><b>Lee solo, exacto y sin costo</b> (en este aparato, sin mandar el documento a ningún lado): el XML de una factura o de un recibo de nómina; hojas de Excel y CSV de personal, pagos al personal, combustible, actividades, compras y gastos, y proveedores; tablas dentro de un PDF con texto o de un Word.</div>
+        <div className="text-sm" style={{ marginBottom: 8 }}><b>Con IA, sólo si tú lo pides:</b> fotos, tickets, escaneos y hojas desordenadas que los lectores gratuitos no pudieron. Cada lectura cuesta (fracciones de centavo de dólar con el nivel económico) y sale de un presupuesto con tope; el documento viaja al servidor de la IA para leerse. Lo que lea entra por el mismo camino: propuesta, comparación contra el original y tu confirmación.</div>
+        <div className="text-sm" style={{ marginBottom: 8 }}><b>No adivina:</b> un renglón sin fecha o sin importe legible no se inventa: se dice cuál es. De una factura en PDF no saca el total (por eso pide su XML). Una hoja que no reconoce te pregunta qué es y cuáles son sus columnas, y lo aprende para la siguiente.</div>
+        <div className="text-sm" style={{ marginBottom: 8 }}><b>No duplica:</b> el mismo archivo no se recibe dos veces; la misma factura (mismo folio fiscal) tampoco, aunque llegue como XML y como PDF; y un renglón igual a algo ya registrado no se propone otra vez.</div>
+        <div className="text-sm"><b>Nunca crea solo:</b> pagos al personal, préstamos, deudas, existencias del almacén ni actividades. Lo anterior al arranque entra al histórico; de lo posterior sólo propone gastos, y personas y proveedores para el catálogo, y espera tu sí.</div>
+      </div>}
+
+      {abierto && <div className="modal-overlay" onClick={() => setAbierto(null)}><div className="modal-sheet" onClick={e => e.stopPropagation()}>
+        <div className="flex-b mb-3"><div className="font-syne font-bold" style={{ fontSize: 16, wordBreak: "break-word" }}>{abierto.doc.nombre}</div><button className="btn-ghost" aria-label="Cerrar documento" onClick={() => setAbierto(null)} style={{ fontSize: 20 }}>✕</button></div>
+        <div className="text-sm" style={{ color: colorDe(abierto.doc.estado) }}>{ESTADOS_DOC[abierto.doc.estado]}</div>
+        <div className="text-xs text-muted" style={{ marginBottom: 8 }}>{abierto.doc.resumen || abierto.doc.error}{abierto.doc.recibio ? ` · lo subió ${abierto.doc.recibio} el ${abierto.doc.fecha}` : ""}{abierto.doc.incorporo ? ` · lo incorporó ${abierto.doc.incorporo}` : ""}{abierto.doc.motivo ? ` · ${abierto.doc.motivo}` : ""}</div>
+        {(abierto.resultado?.excepciones || abierto.doc.excepciones || []).map((x, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginBottom: 6 }}>{x}</div>)}
+        {abierto.doc.estado === "propuesto" && !abierto.resultado && <div className="text-sm" style={{ color: "var(--gold)" }}>Las propuestas de este documento se quedaron en el aparato donde se subió. Ábrelo ahí, o vuelve a leerlo aquí.</div>}
+        {abierto.resultado && ["propuesto", "por_revisar"].includes(abierto.doc.estado) && <>
+          {(abierto.resultado.hojas || []).filter(h => h.clase === "desconocido").map((h, i) => <div key={i} className="card" style={{ borderColor: "var(--gold)" }}>
+            <div className="text-sm"><b>La hoja «{h.nombre}» no se reconoce.</b> Dime qué es y cuáles son sus columnas; queda aprendido para las siguientes que vengan igual.</div>
+            {ensena?.hoja.nombre === h.nombre ? <>
+              <select className="inp" style={{ marginTop: 6 }} aria-label="Qué es esta hoja" value={ensena.clase} onChange={e => setEnsena(x => ({ ...x, clase: e.target.value, mapa: {} }))}><option value="">¿Qué es?</option>{["gastos", "raya", "nomina", "personal", "combustible", "actividades", "proveedores"].map(k => <option key={k} value={k}>{CLASES_DOC[k]}</option>)}</select>
+              {ensena.clase && CAMPOS_DE(ensena.clase).map(c => <label key={c} className="text-xs text-muted" style={{ display: "block", marginTop: 6 }}>{NOMBRE_DE_CAMPO[c]}<select className="inp" aria-label={`Columna de ${NOMBRE_DE_CAMPO[c]}`} value={ensena.mapa[c] ?? ""} onChange={e => setEnsena(x => ({ ...x, mapa: { ...x.mapa, [c]: e.target.value } }))}><option value="">(no viene)</option>{ensena.hoja.encabezadosVistos.map((t, k) => t ? <option key={k} value={k}>{t}</option> : null)}</select></label>)}
+              <div className="acc-row" style={{ marginTop: 8 }}><button onClick={ensenar}>Guardar y volver a leer</button><button onClick={() => { setEnsena(null); setDice(""); }}>Cancelar</button></div>
+            </> : <div className="acc-row" style={{ marginTop: 6 }}><button onClick={() => { setEnsena({ hoja: { ...h, encabezadosVistos: h.primeraFila || [] }, clase: "", mapa: {} }); setDice(""); }}>Decir qué es</button></div>}
+          </div>)}
+          {abierto.resultado.propuestas.some(p => p.datos.clase === "raya" && !p.datos.fecha) && <div className="card" style={{ borderColor: "var(--gold)" }}>
+            <div className="text-sm"><b>¿De qué día es esta raya?</b> No se alcanzó a leer en el papel. Si lo sabes, ponlo; si no, entra «sin fecha».</div>
+            <input className="inp" type="date" style={{ marginTop: 6 }} aria-label="Día de esta raya" value={abierto.dia || ""} onChange={e => setAbierto(a => ({ ...a, dia: e.target.value }))} />
+            <div className="acc-row" style={{ marginTop: 6 }}><button onClick={async () => { const f = fecharRaya(abierto.resultado, abierto.dia || "", { historico, claves: catalogo, documento: abierto.doc.nombre }); if (!f.ok) { setDice(f.dice); return; } setDice(""); const antes = abierto.resultado.propuestas; await guardarPropuesta(LLAVES.importacion, abierto.doc.id, f.resultado);
+              setAbierto(a => ({ ...a, resultado: f.resultado, marcadas: new Set(f.resultado.propuestas.filter((p, i) => p.accion !== "duplicado" && a.marcadas.has(antes[i].llave)).map(p => p.llave)) })); }}>Poner ese día a los renglones</button></div>
+          </div>}
+          {(() => { const pend = clavesPorPreguntar(abierto.resultado.propuestas.filter(p => p.datos.clase === "raya" && p.accion !== "duplicado").map(p => ({ nombre: p.datos.contraparte, fecha: p.datos.fecha, claves: p.datos.claves || [], cultivo: p.datos.cultivoEscrito || "" })), catalogo);
+            return pend.length === 0 ? null : (<div className="card" style={{ borderColor: "var(--gold)" }}>
+              <div className="text-sm"><b>Claves que falta decir qué son ({pend.length}).</b> Contesta las que sepas; las demás se pueden dejar para después: el renglón se guarda con su código.</div>
+              {(() => { const refs = referenciasDeClaves([...historico, ...abierto.resultado.propuestas.filter(x => x.datos.clase === CLASE_REFERENCIA).map(x => x.datos)]);
+                return pend.slice(0, 30).map(p => <PreguntaDeClave key={p.clave} p={p} pistas={pistasDe(p.clave, refs)} onGuardar={(c, k, q, de) => guardarClave(c, k, q, abierto.doc.id, undefined, de)} />); })()}
+            </div>); })()}
+          {abierto.resultado.propuestas.length > 0 && <>
+            <div className="text-sm font-bold" style={{ marginTop: 6 }}>Lo que se propone ({abierto.marcadas.size} marcado(s) de {abierto.resultado.propuestas.filter(p => p.accion !== "duplicado").length})</div>
+            {abierto.resultado.propuestas.filter(p => p.accion !== "duplicado").length > 3 && <div className="acc-row" style={{ margin: "6px 0" }}><button onClick={() => setAbierto(a => ({ ...a, marcadas: new Set(a.resultado.propuestas.filter(p => p.accion !== "duplicado").map(p => p.llave)) }))}>Marcar todos</button><button onClick={() => setAbierto(a => ({ ...a, marcadas: new Set() }))}>Quitar todos</button></div>}
+            {abierto.resultado.propuestas.slice(0, 150).map((p, i) => <label key={i} className="text-sm" style={{ display: "flex", gap: 8, alignItems: "flex-start", borderTop: "1px solid var(--border-soft)", padding: "6px 0", opacity: p.accion === "duplicado" ? 0.55 : 1 }}>
+              <input type="checkbox" disabled={p.accion === "duplicado"} aria-label={`Incorporar ${p.datos.concepto || p.datos.nombre || p.datos.contraparte || p.llave}`} checked={p.accion !== "duplicado" && abierto.marcadas.has(p.llave)} onChange={e => setAbierto(a => { const m = new Set(a.marcadas); e.target.checked ? m.add(p.llave) : m.delete(p.llave); return { ...a, marcadas: m }; })} />
+              <span style={{ flex: 1 }}>{p.datos.nombre || (p.destino === "historico" ? p.datos.contraparte || p.datos.concepto : p.datos.concepto || p.datos.proveedor) || "Renglón"}{p.datos.monto != null ? <b> · {fmt(p.datos.monto)}</b> : null}{p.datos.importeTentativo ? <span style={{ color: "var(--gold)" }}> · {fmt(p.datos.importeTentativo)} tentativo, por confirmar</span> : null}{p.datos.clase === "raya" && (() => { const rel = relacionDeRenglon({ nombre: p.datos.contraparte, fecha: p.datos.fecha, claves: p.datos.claves || [], cultivo: p.datos.cultivoEscrito || "", observacion: p.datos.observacion || "" }, catalogo); return rel.dudas.length ? <div className="text-xs" style={{ color: "var(--gold)" }}>{rel.dudas.join(" ")}</div> : null; })()}<div className="text-xs text-muted">{[p.datos.fecha || (p.datos.clase === "raya" ? "sin día" : ""), p.datos.clase === "raya" ? decirRelacion(relacionDeRenglon({ claves: p.datos.claves || [], cultivo: p.datos.cultivoEscrito || "", observacion: p.datos.observacion || "", fecha: p.datos.fecha, nombre: p.datos.contraparte }, catalogo)) : p.destino === "historico" ? (p.datos.contraparte ? p.datos.concepto : "") : p.datos.proveedor, p.datos.puesto, p.destino === "trabajadores" ? (p.datos.sueldo_dia ? `sueldo ${fmt(p.datos.sueldo_dia)} por día` : p.datos.sueldoEscrito ? `la hoja dice «sueldo» ${fmt(p.datos.sueldoEscrito)} sin decir si es por día: entra sin sueldo` : "sin sueldo") : "", p.datos.litros ? `${p.datos.litros} L` : "", p.datos.parcela].filter(Boolean).join(" · ")}</div><div className="text-xs" style={{ color: p.accion === "duplicado" ? "var(--muted)" : p.destino === "historico" ? "var(--muted)" : "var(--accent)" }}>{p.accion === "duplicado" ? p.nota : `${p.viaIA ? "Leído con IA · " : ""}${NOMBRE_DE_DESTINO[p.destino]}${p.datos.referencia ? " · posterior al arranque: sólo referencia" : ""}${p.destino === "egresos" && p.datos.categoria ? ` · ${p.datos.categoria}` : ""}`}</div></span>
+            </label>)}
+            {abierto.resultado.propuestas.length > 150 && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Se enseñan 150 de {abierto.resultado.propuestas.length}; al incorporar entran todos los marcados.</div>}
+          </>}
+          {(abierto.resultado.descartadas || []).length > 0 && <div style={{ marginTop: 8 }}><div className="text-sm font-bold">Renglones que no se pudieron leer ({abierto.resultado.descartadas.length})</div>{abierto.resultado.descartadas.slice(0, 15).map((x, i) => <div key={i} className="text-xs text-muted">{x.hoja ? `${x.hoja}, ` : ""}renglón {x.renglon}: {x.porque} {x.vista ? `(${x.vista})` : ""}</div>)}</div>}
+        </>}
+        {abierto.doc.ia && <div className="text-xs" style={{ color: abierto.doc.ia.confiable ? "var(--muted)" : "var(--gold)", marginTop: 8 }}>Leído con IA ({NIVELES_IA[abierto.doc.ia.nivel] || abierto.doc.ia.nivel}{abierto.doc.ia.deMemoria ? ", de memoria: no volvió a costar" : ""}) · este documento lleva {enDolares(abierto.doc.iaMicrousd ?? abierto.doc.ia.microusd)}. {abierto.doc.ia.confiable ? "No encontró nada dudoso; aun así, compáralo contra el papel antes de incorporarlo." : "Hay algo por revisar: lo propuesto llega sin marcar. Compáralo contra el papel y marca sólo lo que esté bien."}</div>}
+        {abierto.doc.formato === "imagen" && abierto.doc.original && (abierto.doc.ia || necesitaIA(abierto.doc)) && <Foto src={abierto.doc.original} alt={`Original de ${abierto.doc.nombre}`} style={{ width: "100%", borderRadius: 10, marginTop: 8 }} />}
+        {(() => { const nec = necesitaIA(abierto.doc), ya = abierto.doc.ia; if (!abierto.doc.original || ["incorporado", "descartado"].includes(abierto.doc.estado) || (!nec && !ya)) return null;
+          const tam = { imagenes: abierto.doc.formato === "imagen" ? 1 : abierto.doc.formato === "pdf" && !abierto.doc.sinEntender ? 3 : 0, caracteres: abierto.doc.formato === "imagen" ? 0 : 6000 };
+          return (<div className="card" style={{ marginTop: 8 }}>
+            <div className="text-sm">{ya ? "¿No quedó bien? Se puede intentar con el nivel superior, que lee mejor y cuesta unas veinte veces más." : `${nec.porque} Se puede mandar a leer con IA.`}</div>
+            <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>{pe.dice}</div>
+            <div className="acc-row">
+              {!ya && <button disabled={leyendoIA || !pe.seSabe || pe.agotado} onClick={() => leerEsteConIA("economico")}>{leyendoIA ? "Leyendo…" : `Leer con IA (hasta ${enDolares(costoMaximo("economico", tam))})`}</button>}
+              {ya && ya.nivel !== "superior" && <button disabled={leyendoIA || !pe.seSabe || pe.agotado} onClick={() => leerEsteConIA("superior")}>{leyendoIA ? "Leyendo…" : `Intentar con el nivel superior (hasta ${enDolares(costoMaximo("superior", tam))})`}</button>}
+            </div>
+          </div>); })()}
+        {dice && <div className="text-sm" style={{ color: "var(--red)", margin: "8px 0" }}>{dice}</div>}
+        <div className="acc-row" style={{ marginTop: 10 }}>
+          {abierto.resultado && abierto.doc.estado === "propuesto" && <button onClick={confirmar}>Incorporar lo marcado</button>}
+          {["error", "recibido", "por_revisar", "necesita_lectura"].includes(abierto.doc.estado) && abierto.doc.original && <button onClick={async () => { const d = abierto.doc; setAbierto(null); await releerVarios([d]); }}>Volver a leer</button>}
+        </div>
+        {!["incorporado", "descartado"].includes(abierto.doc.estado) && <div style={{ marginTop: 10 }}>
+          <input className="inp" aria-label="Motivo para descartar el documento" placeholder="Para descartarlo: por qué (no es del rancho, ya está capturado…)" value={motivo} onChange={e => setMotivo(e.target.value)} />
+          <div className="acc-row" style={{ marginTop: 6 }}><button onClick={descartar}>Descartar este documento</button></div>
+        </div>}
+        {abierto.doc.original && <div className="text-xs text-muted" style={{ marginTop: 8 }}>El original está guardado{abierto.doc.bytes > 3 * 1024 * 1024 ? " sólo en el aparato donde se subió (pesa más de 3 MB)" : ""}.</div>}
+      </div></div>}
+    </div>
+  );
+}
+
+export default ImportarDocumentos;

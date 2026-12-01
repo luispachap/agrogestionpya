@@ -1,0 +1,327 @@
+// La pantalla «PanelParcelas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
+// que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { useState } from "react";
+import { Ic } from "../icons.jsx";
+import { fmtN, estaCritico } from "../calculos";
+import { today, nombreSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal } from "../piezas.jsx";
+
+/* ════════════ PANEL DE ESTADO DE PARCELAS — ADMIN ════════════ */
+/* Vista visual del avance de cada parcela: etapa fenológica, progreso
+   de cada actividad (real vs esperado) y señal de atraso. */
+function PanelParcelas({ data, add, del, session, onClose, onNav }) {
+  const [detalle, setDetalle] = useState(null); // siembraId
+  const [verBitacora, setVerBitacora] = useState(false);
+  const [reportarAvance, setReportarAvance] = useState(null); // { siembra, etapa, actual }
+
+  const colorSemaforo = s => s === "rojo" ? "var(--red)" : s === "amarillo" ? "var(--gold)" : "var(--safe)";
+  const textoSemaforo = s => s === "rojo" ? "Atrasada" : s === "amarillo" ? "Algo atrasada" : "A tiempo";
+
+  // Detalle de una parcela/siembra
+  if (detalle) {
+    const pr = progresoSiembra(data, detalle);
+    if (!pr) { setDetalle(null); return null; }
+    const r = reporteSiembra(data, detalle);
+    return (
+      <div>
+        <div className="top-bar">
+          <button className="btn-ghost" onClick={() => setDetalle(null)}>‹</button>
+          <h2>{pr.p?.nombre}</h2>
+        </div>
+        <div className="section-pad">
+          <div className="card">
+            <div className="flex-b mb-2">
+              <div className="font-syne font-bold" style={{ fontSize: 16 }}>{pr.cultivo?.emoji} {nombreSiembra(pr.si)}</div>
+              <span className="badge badge-green">{pr.si.estado}</span>
+            </div>
+            <div className="text-xs text-muted">Día {pr.diasTranscurridos} del ciclo · {pr.p?.hectareas} ha · Sembrado {pr.si.fechaSiembra}</div>
+            <div className="flex-b mt-3 mb-2"><span className="text-sm font-bold">Avance general</span><span className="text-sm font-bold text-accent">{Math.round(pr.avanceGeneral)}%</span></div>
+            <div className="progress"><div className="progress-fill green" style={{ width: `${pr.avanceGeneral}%` }} /></div>
+            <div className="text-xs text-muted mt-2">{pr.completadas} de {pr.totalEtapas} etapas completadas{pr.atrasadas > 0 ? ` · ${pr.atrasadas} con atraso` : ""}</div>
+          </div>
+
+          <div className="card">
+            <div className="card-title">Avance por fase</div>
+            <div className="text-xs text-muted mb-3">Barra: lo realizado. Línea: lo esperado a esta fecha. Puedes reportar a mano lo que se ve en campo.</div>
+            {pr.etapas.map((e, i) => (
+              <div key={i} style={{ borderBottom: i < pr.etapas.length - 1 ? "1px solid var(--border)" : "none", paddingBottom: 14, marginBottom: 14 }}>
+                <div className="flex-b mb-2">
+                  <span className="font-bold text-sm">{e.etapa}</span>
+                  <span className="badge" style={{ background: `${colorSemaforo(e.semaforo)}22`, color: colorSemaforo(e.semaforo) }}>
+                    {e.estado === "completada" ? "✓ Completada" : textoSemaforo(e.semaforo)}
+                  </span>
+                </div>
+                <div style={{ position: "relative", marginBottom: 6 }}>
+                  <div className="progress" style={{ height: 14 }}>
+                    <div className="progress-fill" style={{ width: `${e.avanceReal}%`, background: colorSemaforo(e.semaforo) }} />
+                  </div>
+                  {/* Marcador de lo esperado */}
+                  {e.avanceEsperado > 0 && e.avanceEsperado < 100 && (
+                    <div style={{ position: "absolute", top: -3, left: `${e.avanceEsperado}%`, width: 2, height: 20, background: "var(--text)", opacity: 0.6 }} />
+                  )}
+                </div>
+                <div className="flex-b text-xs">
+                  <span className="text-muted">Realizado: {Math.round(e.avanceReal)}%{e.tieneSuperficie ? ` (${fmtN(e.supCubierta)} ha)` : ""}</span>
+                  <span className="text-muted">Esperado: {Math.round(e.avanceEsperado)}%</span>
+                </div>
+                {e.semaforo !== "ok" && e.estado !== "completada" && (
+                  <div className="text-xs" style={{ color: colorSemaforo(e.semaforo), marginTop: 4 }}>
+                    ⚠ Lleva {Math.round(e.atraso)}% de atraso respecto a lo esperado
+                  </div>
+                )}
+                {!e.tieneSuperficie && e.nActs > 0 && (
+                  <div className="text-xs text-muted" style={{ marginTop: 4 }}>Avance estimado por fechas (no se capturó superficie)</div>
+                )}
+                {e.fuenteAvance === "manual" && (
+                  <div className="text-xs" style={{ color: "var(--accent)", marginTop: 4 }}>✓ Reportado en campo{e.avManual?.fecha ? ` · ${e.avManual.fecha}` : ""}</div>
+                )}
+                {pr.si.estado === "activa" && session && ["admin", "encargado", "agronomo", "dueno", "finanzas"].includes(session.role) && (
+                  <button className="btn-ghost text-xs" style={{ color: "var(--accent)", fontWeight: 700, marginTop: 6, padding: 0 }}
+                          onClick={() => setReportarAvance({ siembra: pr.si, etapa: e.etapa, actual: e.avManual })}>
+                    + Reportar avance de esta fase
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Posibles causas de atraso */}
+          {pr.atrasadas > 0 && (
+            <div className="card" style={{ background: "rgba(245,166,35,.05)", border: "1px solid rgba(245,166,35,.2)" }}>
+              <div className="card-title">Posibles causas del atraso</div>
+              {(() => {
+                const causas = [];
+                const incPend = (data.incidencias || []).filter(i => i.estado === "pendiente");
+                if (incPend.length) causas.push(`Hay ${incPend.length} incidencia(s) sin resolver que pueden estar frenando el trabajo`);
+                const stockBajo = (data.inventario || []).filter(estaCritico);
+                if (stockBajo.length) causas.push(`${stockBajo.length} insumo(s) con stock crítico — puede faltar material`);
+                const ultimaAct = pr.etapas.reduce((acc, e) => Math.max(acc, e.nActs), 0);
+                if (ultimaAct === 0) causas.push("No hay actividades registradas en este ciclo — quizá no se están capturando");
+                if (r && r.avancePresupuesto > 100) causas.push("El presupuesto ya se excedió — puede haber faltado recurso");
+                if (causas.length === 0) causas.push("Revisa si hubo clima adverso, falta de personal o problemas de maquinaria. Considera registrar una incidencia.");
+                return causas.map((c, i) => (
+                  <div key={i} className="flex-b" style={{ padding: "5px 0", alignItems: "flex-start", gap: 8 }}>
+                    <span style={{ color: "var(--gold)" }}>•</span>
+                    <span className="text-xs" style={{ flex: 1 }}>{c}</span>
+                  </div>
+                ));
+              })()}
+            </div>
+          )}
+
+          <div className="gap-row">
+            <button className="btn btn-outline" onClick={() => setVerBitacora(true)}><Ic e="📒" /> Bitácora</button>
+            {onNav && <button className="btn btn-outline" onClick={() => onNav("registrar-actividad")}>Registrar actividad</button>}
+          </div>
+        </div>
+        {verBitacora && (
+          <div className="modal-overlay" onClick={() => setVerBitacora(false)}>
+            <div className="modal-sheet" onClick={e => e.stopPropagation()}>
+              <div className="flex-b mb-3">
+                <h3 style={{ margin: 0, fontSize: 18 }}>📒 Bitácora · {pr.p?.nombre}</h3>
+                <button className="btn-ghost" onClick={() => setVerBitacora(false)} style={{ fontSize: 20 }}>✕</button>
+              </div>
+              <BitacoraParcela data={data} add={add} del={del} parcelaId={pr.p?.id} session={session} embedded />
+            </div>
+          </div>
+        )}
+        {reportarAvance && (
+          <ReportarAvanceModal
+            siembra={reportarAvance.siembra} etapa={reportarAvance.etapa} actual={reportarAvance.actual}
+            data={data} add={add} session={session} onClose={() => setReportarAvance(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // Vista general: todas las parcelas con su estado
+  const parcelasConSiembra = data.parcelas.map(p => {
+    const si = siembraActiva(data, p.id);
+    const pr = si ? progresoSiembra(data, si.id) : null;
+    return { p, si, pr };
+  });
+
+  return (
+    <div>
+      <div className="top-bar">
+        <button className="btn-ghost" onClick={onClose}>‹</button>
+        <h2>Estado de parcelas</h2>
+      </div>
+      <div className="section-pad">
+        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Avance de cada parcela según su ciclo. Toca una para ver el detalle por actividad.</div>
+        {parcelasConSiembra.map(({ p, si, pr }) => {
+          if (!si || !pr) return (
+            <div key={p.id} className="card">
+              <div className="flex-b">
+                <div className="font-bold">{p.emoji} {p.nombre}</div>
+                <span className="badge badge-gray">Sin siembra activa</span>
+              </div>
+              <div className="text-xs text-muted mt-2">Registra una siembra en el Calendario para ver su avance.</div>
+            </div>
+          );
+          const ea = etapaActual(data, si);
+          return (
+            <div key={p.id} className="card" style={{ cursor: "pointer" }} onClick={() => setDetalle(si.id)}>
+              <div className="flex-b mb-2">
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  {p.foto ? <Foto src={p.foto} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: "cover" }} /> : <span style={{ fontSize: 26 }}>{pr.cultivo?.emoji || p.emoji}</span>}
+                  <div>
+                    <div className="font-bold">{p.nombre}</div>
+                    <div className="text-xs text-muted">{nombreSiembra(si)} · {ea?.etapa || "—"}</div>
+                  </div>
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <div className="font-syne font-bold text-accent" style={{ fontSize: 16 }}>{Math.round(pr.avanceGeneral)}%</div>
+                  {pr.atrasadas > 0
+                    ? <div className="text-xs" style={{ color: "var(--gold)" }}>{pr.atrasadas} atraso(s)</div>
+                    : <div className="text-xs" style={{ color: "var(--safe)" }}>A tiempo</div>}
+                </div>
+              </div>
+              <div className="progress mb-2"><div className="progress-fill green" style={{ width: `${pr.avanceGeneral}%` }} /></div>
+              {/* Mini-semáforo de etapas */}
+              <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                {pr.etapas.map((e, i) => (
+                  <div key={i} title={e.etapa} style={{
+                    flex: 1, minWidth: 18, height: 6, borderRadius: 3,
+                    background: e.estado === "completada" ? "var(--safe)" : e.semaforo === "rojo" ? "var(--red)" : e.semaforo === "amarillo" ? "var(--gold)" : "var(--surface2)",
+                  }} />
+                ))}
+              </div>
+              <div className="text-xs text-accent" style={{ marginTop: 8, fontWeight: 700 }}>Ver progreso detallado ›</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+
+/* ════════════ BITÁCORA DE PARCELA ════════════ */
+/* Historial de notas de manejo por parcela. Tipos: observación, problema,
+   aplicación, decisión, clima, otro. Todas las cuentas reales pueden escribir. */
+const TIPOS_BITACORA = [
+  { v: "observacion", label: "Observación", emoji: "👁️", color: "blue" },
+  { v: "problema", label: "Problema", emoji: "⚠️", color: "red" },
+  { v: "aplicacion", label: "Aplicación", emoji: "🧪", color: "green" },
+  { v: "decision", label: "Decisión", emoji: "🧭", color: "gold" },
+  { v: "clima", label: "Clima", emoji: "🌦️", color: "blue" },
+  { v: "otro", label: "Otro", emoji: "📝", color: "gray" },
+];
+
+function BitacoraParcela({ data, add, del, parcelaId, session, onClose, embedded }) {
+  const [showForm, setShowForm] = useState(false);
+  const [filtro, setFiltro] = useState("todas");
+  const [form, setForm] = useState({ tipo: "observacion", texto: "", fecha: today() });
+
+  const parcela = (data.parcelas || []).find(p => p.id === parcelaId);
+  const puedeEscribir = ["admin", "encargado", "agronomo", "dueno", "finanzas"].includes(session.role);
+
+  const notas = (data.bitacora || [])
+    .filter(n => n.parcelaId === parcelaId)
+    .filter(n => filtro === "todas" || n.tipo === filtro)
+    .sort((a, b) => (b.fecha || "").localeCompare(a.fecha || "") || (b.creadaEn || 0) - (a.creadaEn || 0));
+
+  const tipoInfo = (t) => TIPOS_BITACORA.find(x => x.v === t) || TIPOS_BITACORA[5];
+
+  const guardar = () => {
+    if (!form.texto.trim()) { alert("Escribe la nota."); return; }
+    const siembra = (data.siembras || []).find(s => s.parcelaId === parcelaId && s.estado !== "cosechada");
+    add("bitacora", {
+      parcelaId,
+      tipo: form.tipo,
+      texto: form.texto.trim(),
+      fecha: form.fecha || today(),
+      creadaEn: Date.now(),
+      cultivoNombre: siembra?.cultivoNombre || parcela?.cultivo || "",
+      creadaPor: { id: session.id, nombre: session.nombre || "", rol: session.role },
+    });
+    setForm({ tipo: "observacion", texto: "", fecha: today() });
+    setShowForm(false);
+  };
+
+  const contenido = (
+    <>
+      {puedeEscribir && !showForm && (
+        <button className="btn btn-accent mb-3" style={{ width: "100%" }} onClick={() => setShowForm(true)}>
+          + Nueva nota
+        </button>
+      )}
+
+      {showForm && (
+        <div className="card">
+          <div className="card-title">Nueva nota de bitácora</div>
+          <div className="form-group">
+            <label className="form-label">Tipo</label>
+            <div className="gap-row" style={{ flexWrap: "wrap" }}>
+              {TIPOS_BITACORA.map(t => (
+                <button key={t.v} className={`btn btn-sm ${form.tipo === t.v ? "btn-accent" : "btn-outline"}`}
+                        style={{ flex: "1 1 30%" }} onClick={() => setForm(f => ({ ...f, tipo: t.v }))}>
+                  {t.emoji} {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Fecha</label>
+            <input type="date" className="inp" value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} max={today()} />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Nota</label>
+            <textarea className="inp" style={{ minHeight: 90 }} placeholder="Ej: Se aplicó fungicida en el sector norte porque apareció mancha foliar tras las lluvias..." value={form.texto} onChange={e => setForm(f => ({ ...f, texto: e.target.value }))} />
+          </div>
+          <div className="gap-row mt-2">
+            <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => { setForm({ tipo: "observacion", texto: "", fecha: today() }); setShowForm(false); }}>Cancelar</button>
+            <button className="btn btn-accent" style={{ flex: 1.5 }} onClick={guardar}>Guardar nota</button>
+          </div>
+        </div>
+      )}
+
+      {!showForm && (
+        <div className="tabs-pill mb-3" style={{ flexWrap: "wrap" }}>
+          <button className={`tab-pill${filtro === "todas" ? " active" : ""}`} onClick={() => setFiltro("todas")}>Todas</button>
+          {TIPOS_BITACORA.map(t => (
+            <button key={t.v} className={`tab-pill${filtro === t.v ? " active" : ""}`} onClick={() => setFiltro(t.v)}><Ic e={t.emoji} /></button>
+          ))}
+        </div>
+      )}
+
+      {notas.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "28px 0" }}>Sin notas {filtro !== "todas" ? `de tipo "${tipoInfo(filtro).label}"` : "todavía"}</div>}
+
+      {notas.map(n => {
+        const ti = tipoInfo(n.tipo);
+        return (
+          <div key={n.id} className="card" style={{ borderLeft: `3px solid var(--${ti.color === "gray" ? "muted" : ti.color === "red" ? "red" : ti.color === "green" ? "safe" : ti.color === "gold" ? "gold" : "accent"})` }}>
+            <div className="flex-b mb-1">
+              <span className="text-sm font-bold">{ti.emoji} {ti.label}</span>
+              <span className="text-xs text-muted">{n.fecha}</span>
+            </div>
+            <div className="text-sm" style={{ lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{n.texto}</div>
+            <div className="flex-b" style={{ marginTop: 8 }}>
+              <span className="text-xs text-muted">{n.creadaPor?.nombre || "—"}{n.cultivoNombre ? ` · ${n.cultivoNombre}` : ""}</span>
+              {puedeEscribir && (n.creadaPor?.id === session.id || session.role === "admin") && (
+                <button className="btn-ghost text-xs" style={{ color: "var(--red)" }} onClick={() => { if (confirm("¿Borrar esta nota?")) del("bitacora", n.id); }}>borrar</button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+
+  // Modo embebido (dentro de otra pantalla): solo el contenido, sin top-bar.
+  if (embedded) return <div>{contenido}</div>;
+
+  // Modo pantalla completa
+  return (
+    <div>
+      <div className="top-bar">
+        {onClose && <button className="btn-ghost" onClick={onClose}>‹</button>}
+        <h2>Bitácora{parcela ? ` · ${parcela.nombre}` : ""} 📒</h2>
+      </div>
+      <div className="section-pad">{contenido}</div>
+    </div>
+  );
+}
+
+export default PanelParcelas;

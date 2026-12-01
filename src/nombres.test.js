@@ -36,7 +36,9 @@ function sinDefinir(archivo) {
   return [...faltan].map(([n, l]) => `${n} (renglón ${l})`);
 }
 
-for (const f of readdirSync(new URL(".", import.meta.url)).filter(f => /\.(jsx|js)$/.test(f) && !/\.test\.js$/.test(f))) {
+const deAqui = readdirSync(new URL(".", import.meta.url)).filter(f => /\.(jsx|js)$/.test(f) && !/\.test\.js$/.test(f));
+const dePantallas = readdirSync(new URL("./pantallas/", import.meta.url)).filter(f => /\.jsx$/.test(f)).map(f => "pantallas/" + f);   // cada pantalla que salió a su archivo
+for (const f of [...deAqui, ...dePantallas]) {
   test(`ningun_nombre_sin_definir_en_${f.replace(/\W/g, "_")}`, () => {
     assert.deepEqual(sinDefinir("./" + f), []);
   });

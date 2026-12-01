@@ -1,0 +1,274 @@
+// La pantalla «EncargadoPersonal» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
+// que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { unico } from "../calculos.js";
+import { useState } from "react";
+import { revisarAlta } from "../acceso.js";
+import { MEDIOS_DE_PAGO, abonar } from "../pagos.js";
+import { solicitarPrestamo, autorizarPrestamo, rechazarPrestamo, entregarPrestamo, saldoInicialDePrestamo, corregirSaldoInicial } from "../prestamos.js";
+import { Ic } from "../icons.jsx";
+import { fmt, estaCancelado } from "../calculos";
+import { today, estiloCancelado, SelloCancelado, BotonCancelar, nombreEjecutorAct, Foto, quienDe, puedeOp, seOfrece, revisaFicha, EditorRegistro } from "../piezas.jsx";
+
+/* ════════════ ENCARGADO — PERSONAL (actividades, préstamos, cuadrillas) ════════════ */
+function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }) {
+  const [tab, setTab] = useState("actividades");
+  const [showPrest, setShowPrest] = useState(false);
+  const [showCuad, setShowCuad] = useState(false);
+  const [abono, setAbono] = useState({ id: null, monto: "" });
+  const [editItem, setEditItem] = useState(null);
+  const FP0 = { trabajadorId: "", tipoTrab: "planta", monto: 0, motivo: "" };
+  const [prestForm, setPrestForm] = useState(FP0);
+  // Lo que un trabajador ya debía cuando arrancó la app: a una fecha de corte, quién responde y con qué evidencia.
+  const FA0 = { trabajadorId: "", monto: "", fechaCorte: today(), abonoSemanal: "", responsable: session?.nombre || "", evidencia: null, nota: "" };
+  const [antes, setAntes] = useState(null);
+  const [antesDice, setAntesDice] = useState("");
+  const guardarAntes = () => {
+    const r = saldoInicialDePrestamo({ permitido: puedeOp("autorizar_prestamos"), eventos: data.eventos || [], trabajador: (data.trabajadores || []).find(t => t.id === antes.trabajadorId), monto: antes.monto, fechaCorte: antes.fechaCorte, responsable: antes.responsable, evidencia: antes.evidencia, abonoSemanal: antes.abonoSemanal, nota: antes.nota, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
+    if (!r.ok) { setAntesDice(r.dice); return; }
+    add("eventos", r.evento); setAntes(null); setAntesDice(r.avisos.join(" "));
+  };
+  const [corrige, setCorrige] = useState(null);   // { pr, monto, motivo }
+  const guardarCorreccion = () => {
+    const r = corregirSaldoInicial({ permitido: puedeOp("autorizar_prestamos"), evento: (data.eventos || []).find(e => e.id === corrige.pr.ev), monto: corrige.monto, motivo: corrige.motivo, quien: quienDe(session), cuando: new Date().toISOString() });
+    if (!r.ok) { setCorrige(c => ({ ...c, dice: r.dice })); return; }
+    upd("eventos", r.anterior); add("eventos", r.nuevo); setCorrige(null);
+  };
+  const FC0 = { nombre: "", responsable: "", miembros: 1, flete_dia: 0, pin: "" };
+  const [cuadForm, setCuadForm] = useState(FC0);
+
+  const guardarPrest = () => {
+    if (!prestForm.trabajadorId || !prestForm.monto) { alert("Falta trabajador o monto"); return; }
+    // Aquí sólo se SOLICITA. No es deuda ni dinero entregado: eso viene después, con su permiso.
+    const r = solicitarPrestamo({ trabajador: (data.trabajadores || []).find(t => t.id === prestForm.trabajadorId), monto: prestForm.monto, motivo: prestForm.motivo, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
+    if (!r.ok) { alert(r.dice); return; }
+    add("eventos", r.evento); setPrestForm(FP0); setShowPrest(false);
+  };
+  const [paso, setPaso] = useState(null);     // { tipo: "autorizar" | "rechazar" | "entregar", pr, monto, texto, autorizo, medio, foto }
+  const [pasoDice, setPasoDice] = useState("");
+  const hacerPaso = () => {
+    const comun = { eventos: data.eventos, solicitudId: paso.pr.id, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() };
+    const r = paso.tipo === "autorizar" ? autorizarPrestamo({ ...comun, permitido: puedeOp("autorizar_prestamos"), monto: paso.monto, condiciones: paso.texto, autorizo: paso.autorizo })
+      : paso.tipo === "rechazar" ? rechazarPrestamo({ ...comun, permitido: puedeOp("autorizar_prestamos"), motivo: paso.texto })
+      : entregarPrestamo({ ...comun, permitido: puedeOp("autorizar_pagos"), monto: paso.monto, medio: paso.medio, recibe: paso.texto, comprobante: paso.foto || null });
+    if (!r.ok) { setPasoDice(r.dice); return; }
+    add("eventos", r.evento); setPaso(null); setPasoDice("");
+  };
+  const guardarCuad = () => {
+    const r = revisarAlta(cuadForm, data, { pideSueldo: false }); if (!r.ok) { alert(r.dice); return; }
+    add("cuadrillas", { ...cuadForm, id: `cq${unico()}`, miembros: parseInt(cuadForm.miembros) || 1, flete_dia: parseFloat(cuadForm.flete_dia) || 0 });
+    setCuadForm(FC0); setShowCuad(false);
+  };
+  const aplicarAbono = pr => {
+    const m = parseFloat(abono.monto) || 0;
+    if (m <= 0) return;
+    // Cada abono es un movimiento propio: el saldo se calcula de ellos, nadie lo escribe.
+    const r = abonar({ permitido: puedeOp("autorizar_pagos"), prestamos: [pr], monto: m, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
+    if (!r.ok) { alert(r.dice); return; }
+    r.eventos.forEach(e => add("eventos", e));
+    if (r.avisos.length) alert(r.avisos.join("\n"));
+    setAbono({ id: null, monto: "" });
+  };
+
+  return (
+    <div>
+      <div className="top-bar">
+        <h2>Personal</h2>
+        {tab === "prestamos" && seOfrece(session, "autorizar_prestamos") && <button className="btn btn-outline btn-sm" onClick={() => { setAntes(a => a ? null : FA0); setAntesDice(""); setShowPrest(false); }}>{antes ? "✕" : "Lo que ya debían"}</button>}
+        {tab === "prestamos" && <button className="btn btn-accent btn-sm" onClick={() => { setShowPrest(v => !v); setAntes(null); }}>{showPrest ? "✕" : "+ Solicitar"}</button>}
+        {tab === "cuadrillas" && <button className="btn btn-accent btn-sm" onClick={() => setShowCuad(v => !v)}>{showCuad ? "✕" : "+ Cuadrilla"}</button>}
+      </div>
+      <div className="tabs-pill">
+        {[["actividades", "Actividades"], ["prestamos", "Préstamos"], ["cuadrillas", "Cuadrillas"]].map(([v, lb]) => (
+          <button key={v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => { setTab(v); setShowPrest(false); setShowCuad(false); }}>{lb}</button>
+        ))}
+      </div>
+
+      {tab === "prestamos" && showPrest && (
+        <div className="section-pad">
+          <div className="card ab">
+            <div className="card-title">Solicitar un préstamo</div>
+            <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Esto es una solicitud: todavía no es deuda ni dinero entregado. La autoriza quien tiene ese permiso, y la deuda nace cuando se registra la entrega.</div>
+            <div className="form-group"><label className="form-label">Trabajador</label>
+              <select className="inp" value={prestForm.trabajadorId} onChange={e => setPrestForm(f => ({ ...f, trabajadorId: e.target.value }))}>
+                <option value="">Seleccionar...</option>
+                {data.trabajadores.map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+              </select>
+            </div>
+            <div className="form-group"><label className="form-label">Monto del préstamo</label><input type="number" className="inp" value={prestForm.monto || ""} onChange={e => setPrestForm(f => ({ ...f, monto: e.target.value }))} /></div>
+            <div className="form-group"><label className="form-label">Motivo</label><input className="inp" placeholder="Ej: Adelanto de quincena" value={prestForm.motivo} onChange={e => setPrestForm(f => ({ ...f, motivo: e.target.value }))} /></div>
+            <button className="btn btn-accent" onClick={guardarPrest}>Mandar la solicitud</button>
+          </div>
+        </div>
+      )}
+
+      {tab === "prestamos" && antes && (
+        <div className="section-pad">
+          <div className="card ab">
+            <div className="card-title">Lo que ya debía al arrancar la app</div>
+            <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Un préstamo que se dio antes de la app y que se le sigue descontando. Se anota lo que debía a una fecha de corte, quién responde por esa cifra y la foto de la hoja firmada. No cuenta como dinero que sale: salió antes.</div>
+            <div className="form-group"><label className="form-label" htmlFor="ant-t">Trabajador</label>
+              <select id="ant-t" className="inp" value={antes.trabajadorId} onChange={e => setAntes(f => ({ ...f, trabajadorId: e.target.value }))}>
+                <option value="">Seleccionar...</option>
+                {(data.trabajadores || []).filter(t => t.activo !== false).map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+              </select>
+            </div>
+            <div className="form-group"><label className="form-label" htmlFor="ant-m">Cuánto debía al corte ($)</label><input id="ant-m" type="number" inputMode="decimal" className="inp" value={antes.monto} onChange={e => setAntes(f => ({ ...f, monto: e.target.value }))} /></div>
+            <div className="form-group"><label className="form-label" htmlFor="ant-f">Fecha de corte</label><input id="ant-f" type="date" className="inp" value={antes.fechaCorte} onChange={e => setAntes(f => ({ ...f, fechaCorte: e.target.value }))} /></div>
+            <div className="form-group"><label className="form-label" htmlFor="ant-a">Abono acordado por semana ($, si lo hay)</label><input id="ant-a" type="number" inputMode="decimal" className="inp" value={antes.abonoSemanal} onChange={e => setAntes(f => ({ ...f, abonoSemanal: e.target.value }))} /></div>
+            <div className="form-group"><label className="form-label" htmlFor="ant-r">Quién responde por esa cifra</label><input id="ant-r" className="inp" value={antes.responsable} onChange={e => setAntes(f => ({ ...f, responsable: e.target.value }))} /></div>
+            <div className="form-group"><label className="form-label" htmlFor="ant-e">Evidencia (foto de la hoja firmada)</label><input id="ant-e" type="file" accept="image/*" capture="environment" onChange={e => { const x = e.target.files?.[0]; if (!x) return; const fr = new FileReader(); fr.onload = () => setAntes(v => ({ ...v, evidencia: fr.result })); fr.readAsDataURL(x); }} />{antes.evidencia && <div className="text-xs" style={{ color: "var(--safe)" }}>Foto lista</div>}</div>
+            <div className="form-group"><label className="form-label" htmlFor="ant-n">Nota (opcional)</label><input id="ant-n" className="inp" value={antes.nota} onChange={e => setAntes(f => ({ ...f, nota: e.target.value }))} /></div>
+            {antesDice && <div className="text-sm" style={{ color: "var(--red)", marginBottom: 8 }}>{antesDice}</div>}
+            <button className="btn btn-accent" onClick={guardarAntes}>Guardar lo que debía</button>
+          </div>
+        </div>
+      )}
+      {tab === "prestamos" && !antes && antesDice && <div className="section-pad"><div className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{antesDice}</div></div></div>}
+
+      {tab === "cuadrillas" && showCuad && (
+        <div className="section-pad">
+          <div className="card ab">
+            <div className="card-title">Registrar cuadrilla</div>
+            {[["Nombre", "text", "nombre"], ["Responsable", "text", "responsable"], ["Miembros", "number", "miembros"], ["Flete por día", "number", "flete_dia"], ["PIN de acceso", "text", "pin"]].map(([l, t, k]) => (
+              <div key={k} className="form-group"><label className="form-label">{l}</label><input type={t} className="inp" value={cuadForm[k]} onChange={e => setCuadForm(f => ({ ...f, [k]: e.target.value }))} /></div>
+            ))}
+            <button className="btn btn-accent" onClick={guardarCuad}>Registrar cuadrilla</button>
+          </div>
+        </div>
+      )}
+
+      <div className="section-pad">
+        {tab === "actividades" && (
+          <>
+            <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Actividades registradas por el personal</div>
+            {[...(data.actividades || [])].sort((a, b) => b.fecha.localeCompare(a.fecha)).map(a => {
+              const p = data.parcelas.find(x => x.id === a.parcelaId);
+              const quien = nombreEjecutorAct(data, a.registradoPor);
+              return (
+                <div key={a.id} className="list-item">
+                  <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
+                  <div className="li-body">
+                    <div className="li-title">{a.tipo}</div>
+                    <div className="li-sub">{quien || "—"} · {p?.nombre || "—"}</div>
+                    <div className="li-sub">{a.fecha} · {a.horas_trab || 0}h</div>
+                  </div>
+                  <div className="li-right"><span className="badge badge-green">✓</span></div>
+                </div>
+              );
+            })}
+            {(data.actividades || []).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin actividades registradas</div>}
+          </>
+        )}
+
+        {tab === "prestamos" && (
+          <>
+            {(data.prestamos || []).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin préstamos. Usa "+ Solicitar".</div>}
+            {[...(data.prestamos || [])].sort((a, b) => b.fecha.localeCompare(a.fecha)).map(pr => {
+              const trab = data.trabajadores.find(t => t.id === pr.trabajadorId);
+              const saldo = pr.monto - (pr.abonado || 0);
+              return (
+                <div key={pr.id} className="card" style={{ padding: 14 }}>
+                  <div className="flex-b mb-2">
+                    <div>
+                      <div className="font-bold text-sm">{trab?.nombre || "—"}</div>
+                      <div className="text-xs text-muted">{pr.motivo} · {pr.fecha}</div>
+                    </div>
+                    <span className={`badge badge-${estaCancelado(pr) || pr.estado === "rechazado" ? "red" : pr.estado === "pagado" ? "green" : "gold"}`}>{estaCancelado(pr) ? "Cancelado" : pr.estado === "pagado" ? "✓ Pagado" : pr.estado === "solicitado" ? "Solicitado" : pr.estado === "autorizado" ? "Autorizado" : pr.estado === "rechazado" ? "No autorizado" : "Debe"}</span>
+                  </div>
+                  {pr.saldoInicial && <div className="text-xs text-muted" style={{ marginBottom: 6 }}>
+                    <div>Debía {fmt(pr.solicitado)} al {pr.saldoInicial.fechaCorte}, antes de la app · responde {pr.saldoInicial.responsable} · lo anotó {pr.saldoInicial.anoto}</div>
+                    {pr.autorizacion?.abonoSemanal ? <div>Abono acordado: {fmt(pr.autorizacion.abonoSemanal)} por semana</div> : null}
+                    {pr.autorizacion?.condiciones ? <div>{pr.autorizacion.condiciones}</div> : null}
+                    {pr.saldoInicial.evidencia ? <div style={{ marginTop: 4 }}><Foto src={pr.saldoInicial.evidencia} alt="Evidencia de lo que debía" style={{ height: 64, borderRadius: 6 }} /></div> : <div style={{ color: "var(--gold)" }}>Sin evidencia</div>}
+                    {seOfrece(session, "autorizar_prestamos") && corrige?.pr.id !== pr.id && <button className="btn-ghost text-xs" style={{ padding: 0, marginTop: 4 }} onClick={() => setCorrige({ pr, monto: String(pr.solicitado), motivo: "" })}>Corregir la cifra</button>}
+                    {corrige?.pr.id === pr.id && <div style={{ marginTop: 6 }}>
+                      <input className="inp" type="number" inputMode="decimal" aria-label="Cifra correcta de lo que debía" value={corrige.monto} onChange={e => setCorrige(c => ({ ...c, monto: e.target.value }))} style={{ marginBottom: 6 }} />
+                      <input className="inp" aria-label="Por qué se corrige" placeholder="Por qué se corrige" value={corrige.motivo} onChange={e => setCorrige(c => ({ ...c, motivo: e.target.value }))} style={{ marginBottom: 6 }} />
+                      {corrige.dice && <div className="text-sm" style={{ color: "var(--red)", marginBottom: 6 }}>{corrige.dice}</div>}
+                      <div className="gap-row"><button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => setCorrige(null)}>No</button><button className="btn btn-accent btn-sm" style={{ flex: 1 }} onClick={guardarCorreccion}>Guardar la corrección</button></div>
+                    </div>}
+                  </div>}
+                  {pr._deEventos && !pr.saldoInicial && <div className="text-xs text-muted" style={{ marginBottom: 6 }}>
+                    <div>Solicitó {pr.solicito}: {fmt(pr.solicitado)}</div>
+                    {pr.autorizacion && <div>Autorizó {pr.autorizacion.por} el {pr.autorizacion.fecha}: {fmt(pr.autorizado)}{pr.autorizacion.condiciones ? ` · ${pr.autorizacion.condiciones}` : ""}</div>}
+                    {pr.rechazo && <div>No se autorizó ({pr.rechazo.por}, {pr.rechazo.fecha}): {pr.rechazo.motivo}</div>}
+                    {pr.entregas.map(e => <div key={e.ev}>Entregado el {e.fecha}: {fmt(e.monto)} en {(MEDIOS_DE_PAGO[e.medio] || e.medio).toLowerCase()}{e.recibe ? ` · recibió ${e.recibe}` : ""}{e.comprobante ? "" : " · sin comprobante"}</div>)}
+                    {pr.estado === "solicitado" && <div style={{ color: "var(--gold)" }}>Falta que lo autoricen. Todavía no es deuda.</div>}
+                    {pr.porEntregar > 0 && <div style={{ color: "var(--gold)" }}>Autorizado y sin entregar: {fmt(pr.porEntregar)}. Eso todavía no se debe.</div>}
+                  </div>}
+                  {pr._deMas > 0 && <div className="text-xs" style={{ color: "var(--red)", marginBottom: 6 }}>Se abonaron {fmt(pr._deMas)} de más.</div>}
+                  {pr._deEventos && (pr.estado === "solicitado" || pr.porEntregar > 0) && paso?.pr.id !== pr.id && <div className="gap-row" style={{ marginBottom: 8 }}>
+                    {pr.estado === "solicitado" && seOfrece(session, "autorizar_prestamos") && <><button className="btn btn-accent btn-sm" style={{ flex: 1 }} onClick={() => { setPaso({ tipo: "autorizar", pr, monto: String(pr.solicitado), texto: "", autorizo: "" }); setPasoDice(""); }}>Autorizar</button>
+                      <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => { setPaso({ tipo: "rechazar", pr, texto: "" }); setPasoDice(""); }}>No autorizar</button></>}
+                    {pr.porEntregar > 0 && seOfrece(session, "autorizar_pagos") && <button className="btn btn-accent btn-sm" style={{ flex: 1 }} onClick={() => { setPaso({ tipo: "entregar", pr, monto: String(pr.porEntregar), medio: "efectivo", texto: trab?.nombre || "" }); setPasoDice(""); }}>Registrar entrega del dinero</button>}
+                  </div>}
+                  {paso?.pr.id === pr.id && <div style={{ marginBottom: 8 }}>
+                    {paso.tipo !== "rechazar" && <div className="form-group"><label className="form-label" htmlFor={`pp-m-${pr.id}`}>{paso.tipo === "autorizar" ? "Cuánto se autoriza ($)" : "Cuánto se entregó ($)"}</label><input id={`pp-m-${pr.id}`} type="number" inputMode="decimal" className="inp" value={paso.monto} onChange={e => setPaso(x => ({ ...x, monto: e.target.value }))} /></div>}
+                    {paso.tipo === "autorizar" && <input className="inp" aria-label="Quién autoriza el préstamo" placeholder="Quién lo autoriza" value={paso.autorizo} onChange={e => setPaso(x => ({ ...x, autorizo: e.target.value }))} style={{ marginBottom: 8 }} />}
+                    {paso.tipo === "entregar" && <select className="inp" aria-label="Medio de la entrega" value={paso.medio} onChange={e => setPaso(x => ({ ...x, medio: e.target.value }))} style={{ marginBottom: 8 }}>{Object.entries(MEDIOS_DE_PAGO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
+                    <input className="inp" aria-label={paso.tipo === "autorizar" ? "Condiciones del préstamo" : paso.tipo === "rechazar" ? "Por qué no se autoriza" : "Quién recibió el dinero"} placeholder={paso.tipo === "autorizar" ? "Condiciones (cómo lo va a pagar)" : paso.tipo === "rechazar" ? "Por qué no se autoriza" : "Quién recibió el dinero"} value={paso.texto} onChange={e => setPaso(x => ({ ...x, texto: e.target.value }))} style={{ marginBottom: 8 }} />
+                    {paso.tipo === "entregar" && <label className="text-xs text-muted" style={{ display: "block", marginBottom: 8 }}>Comprobante <input type="file" accept="image/*" capture="environment" aria-label="Comprobante de la entrega" onChange={e => { const x = e.target.files?.[0]; if (!x) return; const fr = new FileReader(); fr.onload = () => setPaso(v => ({ ...v, foto: fr.result })); fr.readAsDataURL(x); }} /></label>}
+                    {pasoDice && <div className="text-sm" style={{ color: "var(--red)", marginBottom: 8 }}>{pasoDice}</div>}
+                    <div className="gap-row"><button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => setPaso(null)}>No</button><button className="btn btn-accent btn-sm" style={{ flex: 1 }} onClick={hacerPaso}>{paso.tipo === "autorizar" ? "Autorizar el préstamo" : paso.tipo === "rechazar" ? "Dejarlo sin autorizar" : "Guardar la entrega"}</button></div>
+                  </div>}
+                  <SelloCancelado registro={pr} seccion="prestamos" reactivar={reactivar} />
+                  <div className="flex-b text-sm" style={{ marginBottom: 4, ...estiloCancelado(pr) }}><span className="text-muted">{pr.saldoInicial ? "Debía al corte" : "Entregado"}</span><span>{fmt(pr.monto)}</span></div>
+                  <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted">Abonado</span><span style={{ color: "var(--safe)" }}>{fmt(pr.abonado || 0)}</span></div>
+                  <div className="flex-b text-sm" style={{ marginBottom: 8 }}><span className="font-bold">Saldo pendiente</span><span className="font-bold" style={{ color: saldo > 0 ? "var(--red)" : "var(--safe)" }}>{fmt(saldo)}</span></div>
+                  <div className="progress mb-2"><div className="progress-fill green" style={{ width: `${pr.monto ? ((pr.abonado || 0) / pr.monto) * 100 : 0}%` }} /></div>
+                  {pr.estado === "activo" && (
+                    abono.id === pr.id ? (
+                      <div className="inp-row">
+                        <input type="number" className="inp" placeholder="Monto del abono" value={abono.monto} onChange={e => setAbono(a => ({ ...a, monto: e.target.value }))} />
+                        <button className="btn btn-accent btn-sm" style={{ flex: "0 0 auto" }} onClick={() => aplicarAbono(pr)}>✓</button>
+                        <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} onClick={() => setAbono({ id: null, monto: "" })}>✕</button>
+                      </div>
+                    ) : (
+                      <div className="gap-row">
+                        <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => setAbono({ id: pr.id, monto: "" })}>Registrar abono</button>
+                        {!pr._deEventos && <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} onClick={() => setEditItem({ seccion: "prestamos", registro: pr, titulo: trab?.nombre || "Préstamo", campos: [["motivo", "Motivo", "text"], ["monto", "Monto prestado", "number"], ["abonado", "Total abonado", "number"], ["fecha", "Fecha", "date"], ["estado", "Estado", "select", [{ v: "activo", l: "Activo" }, { v: "pagado", l: "Pagado" }]]] })}><Ic e="✏️" /></button>}
+                        {!pr._deEventos && <BotonCancelar seccion="prestamos" registro={pr} etiqueta={`el préstamo de ${fmt(pr.monto)} a ${trab?.nombre || "este trabajador"}`}
+                          cancelar={cancelar} className="btn btn-danger btn-sm" estilo={{ flex: "0 0 auto" }} />}
+                      </div>
+                    )
+                  )}
+                  {pr.estado === "pagado" && !pr._deEventos && (
+                    <button className="btn btn-outline btn-sm" onClick={() => setEditItem({ seccion: "prestamos", registro: pr, titulo: trab?.nombre || "Préstamo", campos: [["motivo", "Motivo", "text"], ["monto", "Monto prestado", "number"], ["abonado", "Total abonado", "number"], ["fecha", "Fecha", "date"], ["estado", "Estado", "select", [{ v: "activo", l: "Activo" }, { v: "pagado", l: "Pagado" }]]] })}><Ic e="✏️" /> Editar</button>
+                  )}
+                </div>
+              );
+            })}
+          </>
+        )}
+
+        {tab === "cuadrillas" && (
+          <>
+            {(data.cuadrillas || []).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin cuadrillas. Usa "+ Cuadrilla".</div>}
+            {(data.cuadrillas || []).map(c => (
+              <div key={c.id} className="list-item">
+                <div className="li-icon"><Ic e="👥" /></div>
+                <div className="li-body">
+                  <div className="li-title">{c.nombre}</div>
+                  <div className="li-sub">{c.responsable || "—"} · {c.miembros} personas</div>
+                  <div className="li-sub">Flete {fmt(c.flete_dia)}/día · PIN {c.pin}</div>
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button className="btn-ghost" style={{ padding: 4, fontSize: 14 }} onClick={() => setEditItem({ seccion: "cuadrillas", registro: c, titulo: c.nombre, campos: [["nombre", "Nombre", "text"], ["responsable", "Responsable", "text"], ["miembros", "Miembros", "number"], ["flete_dia", "Flete por día", "number"], ["pin", "PIN", "text"]] })}><Ic e="✏️" /></button>
+                  <button className="btn-ghost" style={{ padding: 4, fontSize: 14, color: "var(--red)" }} onClick={() => del("cuadrillas", c.id)}><Ic e="🗑" /></button>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+      </div>
+      {editItem && (
+        <EditorRegistro
+          seccion={editItem.seccion} registro={editItem.registro} titulo={editItem.titulo}
+          campos={editItem.campos} upd={upd} del={del} onClose={() => setEditItem(null)} revisar={revisaFicha(data, editItem.seccion)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default EncargadoPersonal;

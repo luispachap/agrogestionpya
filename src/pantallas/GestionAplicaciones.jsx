@@ -1,0 +1,346 @@
+// La pantalla «GestionAplicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
+// que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { unico } from "../calculos.js";
+import { useState } from "react";
+import { quienesDe, textoDe as textoDeQuienes } from "../ejecucion.js";
+import { Ic } from "../icons.jsx";
+import { fmt, fmtN, estaCancelado, marcarCancelado } from "../calculos";
+import { rotuloDeParcela } from "../facilidad.js";
+import { today, SelloCancelado, siembraEnFecha } from "../piezas.jsx";
+
+/* Genera un reporte de texto de una aplicación y lo comparte o descarga.
+   Replica el formato de los reportes de fertirriego en Excel. */
+function generarReporteAplicacion(a, parcela) {
+  const lineas = [];
+  lineas.push("REPORTE DE " + (a.tipo || "APLICACIÓN").toUpperCase());
+  lineas.push("Agroselectos P&A");
+  lineas.push("");
+  lineas.push("Parcela: " + (parcela?.nombre || "—"));
+  lineas.push("Cultivo: " + (a.cultivo || "—"));
+  lineas.push("Superficie: " + (a.superficie || 0) + " ha");
+  lineas.push("Fecha: " + a.fecha);
+  lineas.push("");
+  lineas.push("PRODUCTOS APLICADOS");
+  lineas.push("Producto | Dosis | Total");
+  (a.productos || []).forEach(pr => {
+    lineas.push(pr.nombre + " | " + pr.dosis + " " + pr.unidad + " | " + fmtN(pr.total));
+  });
+  if (a.notas) { lineas.push(""); lineas.push("Notas: " + a.notas); }
+  lineas.push("");
+  lineas.push("Generado con AgroGestión — " + today());
+  const texto = lineas.join("\n");
+  // Intentar compartir; si no se puede, descargar como archivo de texto
+  if (navigator.share) {
+    navigator.share({ title: "Reporte de aplicación", text: texto }).catch(() => descargarTexto(texto, a));
+  } else {
+    descargarTexto(texto, a);
+  }
+}
+function descargarTexto(texto, a) {
+  try {
+    const blob = new Blob([texto], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const el = document.createElement("a");
+    el.href = url;
+    el.download = "reporte-" + (a.tipo || "aplicacion").toLowerCase().replace(/\s+/g, "-") + "-" + a.fecha + ".txt";
+    document.body.appendChild(el);
+    el.click();
+    document.body.removeChild(el);
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    alert("No se pudo generar el archivo: " + e.message);
+  }
+}
+
+/* ──── Gestión de aplicaciones (fertirriego / tratamientos) ──── */
+function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) {
+  const [showForm, setShowForm] = useState(false);
+  const [detalle, setDetalle] = useState(null);
+  const [filtroParcela, setFiltroParcela] = useState("");
+  const F0 = { parcelaId: "", tipo: "Fertirriego", fecha: today(), notas: "", productos: [], aplicaron: [], indicoId: "" };
+  // Quién pudo aplicar o indicar: la gente que la app conoce. Una aplicación puede tener varios aplicadores.
+  const genteAp = [...(data.trabajadores || []), ...(data.encargados || []), ...(data.agronomos || []), { id: session.id, nombre: session.nombre }].filter((x, i, l) => x?.id && x.nombre && x.activo !== false && l.findIndex(y => y.id === x.id) === i).map(x => ({ id: x.id, nombre: x.nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const catalogosAp = { trabajadores: data.trabajadores, encargados: data.encargados, agronomos: data.agronomos };
+  const [form, setForm] = useState(F0);
+  // Guardar sin decir quién aplicó se puede, pero nunca sin que la pantalla lo advierta antes.
+  const [avisoSinAplicador, setAvisoSinAplicador] = useState(false);
+  const [prod, setProd] = useState({ nombre: "", dosis: "", unidad: "kg/ha", insumoId: "", ingredienteActivo: "", paraQueSirve: "", tipoAgro: "" });
+
+  const parcelaSel = data.parcelas.find(p => p.id === form.parcelaId);
+  const superficie = parcelaSel?.hectareas || 0;
+
+  const agregarProducto = () => {
+    if (!prod.nombre || !prod.dosis) { alert("Falta nombre o dosis del producto"); return; }
+    const dosis = parseFloat(prod.dosis) || 0;
+    const total = dosis * superficie;
+    setForm(f => ({ ...f, productos: [...f.productos, { ...prod, dosis, total }] }));
+    setProd({ nombre: "", dosis: "", unidad: "kg/ha", insumoId: "", ingredienteActivo: "", paraQueSirve: "", tipoAgro: "" });
+  };
+
+  const guardar = (asi) => {
+    if (!form.parcelaId) { alert("Elige una parcela"); return; }
+    if ((form.productos || []).length === 0) { alert("Agrega al menos un producto"); return; }
+    if ((form.aplicaron || []).length === 0 && asi !== true) { setAvisoSinAplicador(true); return; }
+    const apId = `ap${unico()}`;
+    const { aplicaron, indicoId, ...loDemas } = form;
+    // El cultivo es el de la temporada que tenía la parcela ESE día, no el anotado en la parcela; y la aplicación queda
+    // ligada a esa temporada (así una siembra con aplicaciones no se puede eliminar).
+    const _sb = siembraEnFecha(data, form.parcelaId, form.fecha || today());
+    // Cada producto guarda el costo con que salió: si la aplicación se cancela, regresa al almacén con ESE costo.
+    const productos = (form.productos || []).map(pr => { const inv = pr.insumoId && data.inventario.find(i => i.id === pr.insumoId); return inv ? { ...pr, costoUnit: inv.costo_unit || 0 } : pr; });
+    add("aplicaciones", {
+      ...loDemas, productos, id: apId, cultivo: _sb?.cultivoNombre || parcelaSel?.cultivo || "", siembraId: _sb?.id || null,
+      superficie, registradoPor: session.id,
+      // Quien registra no es por eso quien aplicó: si no se dice quién aplicó, queda vacío y así se enseña.
+      ejecutores: genteAp.filter(g => aplicaron.includes(g.id)), ordenadoPor: genteAp.find(g => g.id === indicoId) || null,
+    });
+    // Descontar del inventario y calcular el costo de los insumos aplicados
+    let costoAplicacion = 0;
+    form.productos.forEach(pr => {
+      if (pr.insumoId && pr.total > 0) {
+        setInv(pr.insumoId, -pr.total);
+        const inv = data.inventario.find(i => i.id === pr.insumoId);
+        if (inv) costoAplicacion += (inv.costo_unit || 0) * pr.total;
+      }
+    });
+    // Cargar el costo de los insumos a la parcela como egreso
+    if (costoAplicacion > 0) {
+      add("egresos", {
+        fecha: form.fecha, concepto: `${form.tipo} — ${parcelaSel?.nombre || "parcela"}`,
+        categoria: "insumos", monto: costoAplicacion, parcelaId: form.parcelaId,
+        aplicacionId: apId, deInventario: true, registradoPor: { rol: "agronomo", id: session.id, nombre: session.nombre },
+      });
+    }
+    setForm(F0); setShowForm(false); setAvisoSinAplicador(false);
+    if (costoAplicacion > 0) alert(`Aplicación registrada. Se descontó del inventario y se cargó ${fmt(costoAplicacion)} a la parcela.`);
+  };
+
+  if (detalle) {
+    const a = (data.aplicaciones || []).find(x => x.id === detalle);
+    if (!a) { setDetalle(null); return null; }
+    const p = data.parcelas.find(x => x.id === a.parcelaId);
+    return (
+      <div>
+        <div className="top-bar">
+          <button className="btn-ghost" onClick={() => setDetalle(null)}>‹</button>
+          <h2>Aplicación</h2>
+        </div>
+        <div className="section-pad">
+          <div className="card">
+            <div className="flex-b mb-2">
+              <div className="font-bold font-syne" style={{ fontSize: 16 }}>{a.tipo}</div>
+              <span className="badge badge-green">{a.fecha}</span>
+            </div>
+            <div className="confirm-row"><span className="cr-label">Parcela</span><span className="cr-val">{p?.nombre || "—"}</span></div>
+            <div className="confirm-row"><span className="cr-label">Cultivo</span><span className="cr-val">{a.cultivo || "—"}</span></div>
+            <div className="confirm-row"><span className="cr-label">Superficie</span><span className="cr-val">{a.superficie} ha</span></div>
+          </div>
+          {(() => { const q = quienesDe("aplicaciones", a, catalogosAp); return (
+            <div className="card ap-quienes-detalle">
+              <div className="card-title">Quién</div>
+              <div className="confirm-row"><span className="cr-label">La aplicó</span><span className="cr-val" style={{ color: q.sabeQuienEjecuto ? undefined : "var(--gold)" }}>{q.sabeQuienEjecuto ? textoDeQuienes(q.ejecutaron) : "No se dijo quién aplicó"}</span></div>
+              {!q.sabeQuienEjecuto && <div className="text-xs ap-detalle-aviso" style={{ color: "var(--gold)", margin: "2px 0 6px" }}>Atención: esta aplicación no tiene aplicadores identificados. Quien la registró no cuenta como quien la aplicó.</div>}
+              <div className="confirm-row"><span className="cr-label">La indicó</span><span className="cr-val">{q.ordeno?.nombre || "No se dijo"}</span></div>
+              <div className="confirm-row"><span className="cr-label">La registró</span><span className="cr-val">{q.capturo?.nombre || "No quedó anotado"}</span></div>
+              <div className="confirm-row"><span className="cr-label">La confirmó</span><span className="cr-val">{q.confirmo?.nombre || "Todavía nadie"}</span></div>
+              {q.origen === "registro_anterior" && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Registro de antes de que se anotara quién aplica: no se le supone aplicador.</div>}
+            </div>
+          ); })()}
+          <div className="card">
+            <div className="card-title">Productos aplicados</div>
+            {(a.productos || []).map((pr, i) => (
+              <div key={i} className="list-item" style={{ alignItems: "flex-start" }}>
+                <div className="li-icon"><Ic e="🧴" /></div>
+                <div className="li-body">
+                  <div className="li-title">{pr.nombre}{pr.tipoAgro ? ` · ${pr.tipoAgro}` : ""}</div>
+                  <div className="li-sub">{pr.dosis} {pr.unidad}</div>
+                  {pr.ingredienteActivo && <div className="text-xs text-muted" style={{ marginTop: 2 }}>I.A.: {pr.ingredienteActivo}</div>}
+                  {pr.paraQueSirve && <div className="text-xs" style={{ marginTop: 2, color: "var(--accent)" }}>{pr.paraQueSirve}</div>}
+                </div>
+                <div className="li-right"><div className="li-val">{fmtN(pr.total)}</div><div className="li-val-sub">total</div></div>
+              </div>
+            ))}
+          </div>
+          {a.notas && <div className="card"><div className="card-title">Notas</div><div className="text-sm text-muted">{a.notas}</div></div>}
+          <button className="btn btn-accent mb-2" onClick={() => generarReporteAplicacion(a, p)}><Ic e="📄" /> Generar reporte para compartir</button>
+          {/* Una aplicación no se borra: borrarla dejaba su costo cargado a la parcela y el producto descontado, y quitaba
+              en silencio el aviso de reentrada. Se CANCELA con su porqué: queda tachada, el producto regresa al almacén
+              (un movimiento) y su costo se cancela con el mismo porqué. */}
+          <SelloCancelado registro={a} />
+          {!estaCancelado(a) && <button className="btn btn-danger" onClick={() => {
+            const motivo = window.prompt("¿Por qué se cancela esta aplicación? (por ejemplo: se capturó por error, no se aplicó). El producto regresa al almacén y su costo se cancela.");
+            if (motivo == null) return;
+            if (!motivo.trim()) { alert("Hace falta decir por qué se cancela."); return; }
+            const quien = session.nombre || "—", cuando = new Date().toISOString();
+            upd("aplicaciones", marcarCancelado(a, { motivo, quien, cuando }));
+            (data.egresos || []).filter(e => e.aplicacionId === a.id && !estaCancelado(e)).forEach(e => upd("egresos", marcarCancelado(e, { motivo: `Se canceló la aplicación: ${motivo}`, quien, cuando })));
+            const eg = (data.egresos || []).filter(e => e.aplicacionId === a.id);
+            const conInsumo = (a.productos || []).filter(pr => pr.insumoId && pr.total > 0);
+            conInsumo.forEach(pr => {
+              // El costo con que salió; de una aplicación de antes con un solo producto, el del gasto que cargó. Si no se sabe, entra sin precio (por valuar), no al de hoy.
+              const cu = pr.costoUnit ?? (conInsumo.length === 1 && eg[0] ? (Number(eg[0].monto) || 0) / pr.total : null);
+              setInv(pr.insumoId, pr.total, { concepto: `Regresa: se canceló la aplicación del ${a.fecha}`, ...(cu > 0 ? { costoUnit: cu } : {}), fecha: today() });
+            });
+            setDetalle(null);
+          }}><Ic e="⚠️" /> Cancelar aplicación</button>}
+        </div>
+      </div>
+    );
+  }
+
+  const apls = [...(data.aplicaciones || [])].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  return (
+    <div>
+      <div className="top-bar">
+        <button className="btn-ghost" onClick={onClose}>‹</button>
+        <h2 style={{ flex: 1 }}>Aplicaciones</h2>
+        <button className="btn btn-accent btn-sm" onClick={() => setShowForm(v => !v)}>{showForm ? "✕" : "+ Nueva"}</button>
+      </div>
+      <div className="section-pad">
+        {showForm && (
+          <div className="card ab">
+            <div className="card-title">Registrar aplicación</div>
+            <div className="form-group"><label className="form-label">Parcela</label>
+              <select className="inp" value={form.parcelaId} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value }))}>
+                <option value="">Seleccionar...</option>
+                {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
+              </select>
+            </div>
+            <div className="inp-row">
+              <div className="form-group" style={{ flex: 1 }}><label className="form-label">Tipo</label>
+                <select className="inp" value={form.tipo} onChange={e => setForm(f => ({ ...f, tipo: e.target.value }))}>
+                  {["Fertirriego", "Foliar", "Control de plagas", "Fungicida", "Herbicida", "Bioestimulante", "Otro"].map(t => <option key={t}>{t}</option>)}
+                </select>
+              </div>
+              <div className="form-group" style={{ flex: 1 }}><label className="form-label">Fecha</label>
+                <input type="date" className="inp" value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} max={today()} />
+              </div>
+            </div>
+            {parcelaSel && <div className="alert alert-blue mb-3"><span className="alert-icon"><Ic e="📐" /></span><div className="alert-body"><div className="alert-desc">Superficie: {superficie} ha — las dosis se multiplican por esta superficie</div></div></div>}
+
+            <div className="card" style={{ background: "var(--card2)", padding: 12 }}>
+              <div className="text-sm font-bold mb-2">Agregar producto</div>
+              <div className="form-group"><label className="form-label">Producto</label><input className="inp" placeholder="Ej: MAP, Nitrato de calcio..." value={prod.nombre} onChange={e => setProd(p => ({ ...p, nombre: e.target.value }))} /></div>
+              <div className="inp-row">
+                <div className="form-group" style={{ flex: 1 }}><label className="form-label">Dosis</label><input type="number" className="inp" placeholder="0" value={prod.dosis} onChange={e => setProd(p => ({ ...p, dosis: e.target.value }))} /></div>
+                <div className="form-group" style={{ flex: 1 }}><label className="form-label">Unidad</label>
+                  <select className="inp" value={prod.unidad} onChange={e => setProd(p => ({ ...p, unidad: e.target.value }))}>
+                    {["kg/ha", "L/ha", "g/ha", "mL/ha"].map(u => <option key={u}>{u}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="form-group"><label className="form-label">Vincular a insumo del inventario (opcional)</label>
+                <select className="inp" value={prod.insumoId} onChange={e => {
+                  const inv = data.inventario.find(i => i.id === e.target.value);
+                  setProd(p => ({
+                    ...p, insumoId: e.target.value,
+                    nombre: inv ? inv.nombre : p.nombre,
+                    // Jalar la ficha del catálogo: dosis recomendada, unidad, ingrediente y para qué sirve
+                    dosis: inv && inv.dosisRec ? String(inv.dosisRec) : p.dosis,
+                    unidad: inv && inv.unidadDosis ? inv.unidadDosis : p.unidad,
+                    ingredienteActivo: inv ? (inv.ingredienteActivo || "") : "",
+                    paraQueSirve: inv ? (inv.paraQueSirve || "") : "",
+                    tipoAgro: inv ? (inv.tipoAgro || "") : "",
+                  }));
+                }}>
+                  <option value="">No descontar de inventario</option>
+                  {data.inventario.filter(i => i.cat === "agroquimico" || i.cat === "nutricion").map(i => <option key={i.id} value={i.id}>{i.emoji} {i.nombre}{i.ingredienteActivo ? ` — ${i.ingredienteActivo}` : ""} ({fmtN(i.existencia)} {i.unidad})</option>)}
+                  <option disabled>──────────</option>
+                  {data.inventario.filter(i => i.cat !== "agroquimico" && i.cat !== "nutricion").map(i => <option key={i.id} value={i.id}>{i.emoji} {i.nombre} ({fmtN(i.existencia)} {i.unidad})</option>)}
+                </select>
+              </div>
+              {/* Ficha del producto elegido: ingrediente activo, para qué sirve, dosis recomendada */}
+              {prod.insumoId && (() => {
+                const inv = data.inventario.find(i => i.id === prod.insumoId);
+                if (!inv || (!inv.ingredienteActivo && !inv.paraQueSirve && !inv.dosisRec)) return null;
+                return (
+                  <div className="text-xs mb-2" style={{ background: "rgba(228,178,63,.08)", borderRadius: 8, padding: "6px 8px", lineHeight: 1.5 }}>
+                    {inv.tipoAgro && <div><b>Tipo:</b> {inv.tipoAgro}</div>}
+                    {inv.ingredienteActivo && <div><b>Ingrediente activo:</b> {inv.ingredienteActivo}</div>}
+                    {inv.paraQueSirve && <div><b>Para qué sirve:</b> {inv.paraQueSirve}</div>}
+                    {inv.dosisRec && <div><b>Dosis recomendada:</b> {fmtN(inv.dosisRec)} {inv.unidadDosis}</div>}
+                    {inv.intervaloSeguridad && <div style={{ color: "var(--gold)" }}><b>⚠️ No cosechar antes de {inv.intervaloSeguridad} días</b></div>}
+                  </div>
+                );
+              })()}
+              {prod.dosis && superficie > 0 && <div className="text-xs text-accent mb-2" style={{ fontWeight: 700 }}>Total a aplicar: {fmtN((parseFloat(prod.dosis) || 0) * superficie)}</div>}
+              <button className="btn btn-outline btn-sm" onClick={agregarProducto}>+ Agregar a la lista</button>
+            </div>
+
+            {(form.productos || []).length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <div className="text-sm font-bold mb-2">Productos en esta aplicación:</div>
+                {(form.productos || []).map((pr, i) => (
+                  <div key={i} className="ins-chip">
+                    <span><Ic e="🧴" /></span>
+                    <div className="ic-body"><div className="ic-name">{pr.nombre}</div><div className="ic-qty">{pr.dosis} {pr.unidad} · total {fmtN(pr.total)}{pr.insumoId ? " · descuenta inventario" : ""}</div></div>
+                    <button className="ic-del" onClick={() => setForm(f => ({ ...f, productos: f.productos.filter((_, j) => j !== i) }))}>✕</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="card ap-quienes" style={{ padding: 12, marginTop: 12 }}>
+              <div className="card-title">¿Quién aplicó?</div>
+              <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Pueden ser varias personas. Quien registra la aplicación no cuenta como quien la aplicó: si no lo marcas, queda «no se dijo quién aplicó».</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {genteAp.map(g => <label key={g.id} className="text-sm" style={{ display: "flex", gap: 4, alignItems: "center", border: "1px solid var(--border)", borderRadius: 50, padding: "4px 10px" }}><input type="checkbox" aria-label={`Aplicó ${g.nombre}`} checked={form.aplicaron.includes(g.id)} onChange={e => setForm(f => ({ ...f, aplicaron: e.target.checked ? [...f.aplicaron, g.id] : f.aplicaron.filter(x => x !== g.id) }))} />{g.nombre}</label>)}
+              </div>
+              <div className="form-group" style={{ marginTop: 10 }}><label className="form-label">¿Quién la indicó? (si se sabe)</label>
+                <select className="inp" aria-label="Quién indicó la aplicación" value={form.indicoId} onChange={e => setForm(f => ({ ...f, indicoId: e.target.value }))}>
+                  <option value="">No se sabe o no se dijo</option>
+                  {genteAp.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="form-group" style={{ marginTop: 12 }}><label className="form-label">Notas (opcional)</label><textarea className="inp" value={form.notas} onChange={e => setForm(f => ({ ...f, notas: e.target.value }))} /></div>
+            {avisoSinAplicador && form.aplicaron.length === 0 ? (
+              <div className="card ap-sin-aplicador" role="alert" style={{ padding: 12, border: "1px solid var(--gold)" }}>
+                <div className="font-bold" style={{ color: "var(--gold)" }}>No marcaste quién aplicó</div>
+                <div className="text-sm" style={{ margin: "6px 0 10px" }}>Si la guardas así, la aplicación queda registrada pero incompleta: dirá «no se dijo quién aplicó», no se le pondrá a quien la registra y no le contará de experiencia a nadie.</div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button className="btn btn-accent" onClick={() => { setAvisoSinAplicador(false); document.querySelector(".ap-quienes")?.scrollIntoView({ block: "center" }); }}>Marcar quién aplicó</button>
+                  <button className="btn" onClick={() => guardar(true)}>Guardar sin aplicadores</button>
+                </div>
+              </div>
+            ) : <button className="btn btn-accent" onClick={guardar}>Guardar aplicación</button>}
+          </div>
+        )}
+        <div className="form-group">
+          <label className="form-label">Filtrar por parcela</label>
+          <select className="inp" value={filtroParcela} onChange={e => setFiltroParcela(e.target.value)}>
+            <option value="">Todas las parcelas</option>
+            {data.parcelas.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre}</option>)}
+          </select>
+        </div>
+        {filtroParcela && (() => {
+          const p = data.parcelas.find(x => x.id === filtroParcela);
+          const aplsP = apls.filter(a => a.parcelaId === filtroParcela);
+          return (
+            <div className="card" style={{ background: "rgba(228,178,63,.06)", border: "1px solid rgba(228,178,63,.2)" }}>
+              <div className="card-title">Historial de {p?.nombre}</div>
+              <div className="text-sm text-muted">{aplsP.length} aplicación(es) registrada(s)</div>
+            </div>
+          );
+        })()}
+        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Registro de fertirriego y tratamientos por parcela. Toca uno para ver el detalle.</div>
+        {apls.filter(a => !filtroParcela || a.parcelaId === filtroParcela).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin aplicaciones registradas</div>}
+        {apls.filter(a => !filtroParcela || a.parcelaId === filtroParcela).map(a => {
+          const p = data.parcelas.find(x => x.id === a.parcelaId);
+          return (
+            <div key={a.id} className="card ap-fila" style={{ cursor: "pointer" }} onClick={() => setDetalle(a.id)}>
+              <div className="flex-b mb-2">
+                <div className="font-bold">{a.tipo}</div>
+                <span className="text-xs text-muted">{a.fecha}</span>
+              </div>
+              <div className="text-sm text-muted">{p?.emoji} {p?.nombre || "—"} · {a.cultivo} · {a.superficie} ha</div>
+              {!quienesDe("aplicaciones", a, catalogosAp).sabeQuienEjecuto && <div className="text-xs ap-sin-aplicador-marca" style={{ marginTop: 6, color: "var(--gold)", fontWeight: 700 }}>Sin aplicadores identificados</div>}
+              <div className="text-xs text-accent" style={{ marginTop: 6, fontWeight: 700 }}>{(a.productos || []).length} producto(s) · ver detalle ›</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export default GestionAplicaciones;
