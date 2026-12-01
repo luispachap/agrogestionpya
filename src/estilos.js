@@ -86,6 +86,7 @@ textarea.inp{min-height:90px;resize:none;}
 .tgl.on::after{transform:translateX(18px);}
 .option-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
 .option-card{background:var(--card2);border:2px solid var(--border);border-radius:16px;padding:18px 12px;cursor:pointer;text-align:center;transition:all .15s;}
+.option-card.chica{padding:8px 10px;border-radius:12px;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;text-align:left;}.option-card.chica .oc-icon{margin:0;grid-row:span 2;width:32px;height:32px;font-size:16px;}.option-card.chica .oc-sub{margin-top:0;}
 .option-card.active{border-color:var(--accent);background:rgba(228,178,63,.08);}
 .option-card:active{transform:scale(.96);}
 .option-card .oc-icon{font-size:30px;display:block;margin-bottom:8px;}
@@ -443,6 +444,9 @@ textarea.inp{min-height:90px;resize:none;}
 .app:has(.reg-step) .ai-fab,.app:has(.captura) .ai-fab{display:none;}
 .reg-step > .gap-row:has(> .btn-accent){position:fixed;left:0;right:0;margin:0 auto;max-width:480px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:40;background:var(--bg);padding:10px 20px 12px;box-shadow:0 -14px 14px -8px var(--bg);}
 .reg-step:has(> .gap-row > .btn-accent){padding-bottom:96px;}
+/* En una captura que no va por pasos, «Guardar» se queda pegado arriba de la barra de abajo mientras la forma no acabe de caber. */
+.screen:has(.captura){overflow:visible;}
+.captura > .btn.btn-accent:last-child{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:5;box-shadow:0 0 0 6px var(--card),0 -14px 12px -6px var(--card);}
 .top-bar .btn-ghost{min-width:44px;min-height:44px;}
 .tab-pill,.btn-sm{min-height:40px;}
 .fam-p{min-height:42px;}
@@ -556,6 +560,7 @@ textarea.inp{min-height:90px;resize:none;}
   body{background:var(--bg);}
   .app{max-width:1680px;padding-left:252px;}
   .screen{padding-bottom:96px;}
+  .captura > .btn.btn-accent:last-child{bottom:14px;}
   .reg-step > .gap-row:has(> .btn-accent){bottom:0;max-width:none;left:calc(max(0px, 50% - 840px) + 252px);right:max(0px, calc(50% - 840px));padding:12px 28px 16px;}
   .bottom-nav{top:0;bottom:0;left:max(0px,calc(50% - 840px));right:auto;transform:none;width:252px;max-width:252px;flex-direction:column;border-top:none;border-right:1px solid var(--border);padding:18px 10px;gap:2px;justify-content:flex-start;overflow-y:auto;scrollbar-width:thin;}
   .bn-item{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 12px;border-radius:10px;width:100%;}

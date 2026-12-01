@@ -15076,36 +15076,20 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
         <button className="btn btn-accent btn-sm" onClick={() => setShowForm(v => !v)}>{showForm ? "✕" : "+ Movimiento"}</button>
       </div>
       <div className="section-pad">
-        <div className="stat-row">
-          <div className="stat-card wide">
-            <div className="stat-label">Saldo disponible en caja</div>
-            <div className="stat-val" style={{ fontSize: 28, color: saldo >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(saldo)}</div>
-            <div className="stat-sub">Lo que entró menos todo lo que salió, sea gasto o no</div>
-          </div>
-        </div>
-        <div className="stat-row">
-          <div className="stat-card"><div className="stat-label">Total recibido</div><div className="stat-val" style={{ fontSize: 16, color: "var(--safe)" }}>{fmt(totalEntradas)}</div></div>
-          <div className="stat-card"><div className="stat-label">Total que salió</div><div className="stat-val" style={{ fontSize: 16, color: "var(--red)" }}>{fmt(totalSalidas)}</div></div>
-        </div>
-
-        {aviso && <div className="card" role="alert" style={{ borderColor: "var(--red)", color: "var(--red)" }}>{aviso}</div>}
-        {(pend.porClasificar.length > 0 || pend.porLigar.length > 0) && <div className="card" style={{ borderColor: "var(--gold)" }}>
-          <div className="card-title">Por resolver</div>
-          {pend.porClasificar.length > 0 && <div className="text-sm">{pend.porClasificar.length} salida(s) por <b>{fmt(pend.montoPorClasificar)}</b> que nadie ha dicho qué fueron. El dinero ya salió y está en el flujo de efectivo; no están en los resultados hasta que alguien lo diga.</div>}
-          {pend.porLigar.length > 0 && <div className="text-sm" style={{ marginTop: 4 }}>{pend.porLigar.length} salida(s) por <b>{fmt(pend.montoPorLigar)}</b> anotadas como préstamo o pago a un trabajador y sin ligar a su registro. Si ese préstamo o ese pago ya está registrado, líguenlo aquí abajo para que no se cuente dos veces.</div>}
-        </div>}
+        {/* La captura va ARRIBA de los saldos: monto y «Guardar» quedan a la vista sin deslizar. */}
         {showForm && (
-          <div className="card ab">
+          <div className="card ab captura">
             <div className="card-title">Nuevo movimiento de caja</div>
-            <div className="form-group"><label className="form-label">Tipo</label>
-              <div className="option-grid" style={{ marginBottom: 0 }}>
+            <div className="form-group">
+              <div className="option-grid" role="group" aria-label="Tipo de movimiento" style={{ marginBottom: 0 }}>
                 {[["entrada", "⬇️", "Entrada", "Fondo que recibí"], ["salida", "⬆️", "Salida", "Salió dinero"]].map(([v, ic, lb, sb]) => (
-                  <div key={v} className={`option-card${form.tipo === v ? " active" : ""}`} onClick={() => setForm(f => ({ ...f, tipo: v }))}>
+                  <div key={v} className={`option-card chica${form.tipo === v ? " active" : ""}`} onClick={() => setForm(f => ({ ...f, tipo: v }))}>
                     <span className="oc-icon"><Ic e={ic} /></span><span className="oc-label">{lb}</span><span className="oc-sub">{sb}</span>
                   </div>
                 ))}
               </div>
             </div>
+            <div className="inp-row"><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Monto</label><input type="number" className="inp" value={form.monto || ""} onChange={e => setForm(f => ({ ...f, monto: e.target.value }))} /></div><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Fecha</label><input type="date" className="inp" value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} max={today()} /></div></div>
             <div className="form-group"><label className="form-label">Concepto</label><input className="inp" placeholder={form.tipo === "entrada" ? "Ej: Fondo recibido de administración" : "Ej: Compra de diésel, refacción, pago de un día de trabajo..."} value={form.concepto} onChange={e => setForm(f => ({ ...f, concepto: e.target.value }))} /></div>
             {form.tipo === "entrada" && <div className="text-xs text-muted" style={{ marginBottom: 8 }}>El fondo que entra a la caja (o su reposición) no es un ingreso ni un gasto: es dinero del rancho que cambió de lugar. El gasto se cuenta cuando se usa.</div>}
             {form.tipo === "salida" && (
@@ -15135,12 +15119,28 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
                 <div className="text-xs text-muted" style={{ marginTop: 4 }}>Ligarla evita que el mismo dinero se cuente dos veces: una por la caja y otra por {form.clase === "prestamo" ? "el préstamo" : "el pago"}.</div>
               </div>;
             })()}
-            <div className="form-group"><label className="form-label">Monto</label><input type="number" className="inp" value={form.monto || ""} onChange={e => setForm(f => ({ ...f, monto: e.target.value }))} /></div>
-            <div className="form-group"><label className="form-label">Fecha</label><input type="date" className="inp" value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} max={today()} /></div>
             <button className="btn btn-accent" onClick={guardar}>Guardar movimiento</button>
           </div>
         )}
 
+        <div className="stat-row">
+          <div className="stat-card wide">
+            <div className="stat-label">Saldo disponible en caja</div>
+            <div className="stat-val" style={{ fontSize: 28, color: saldo >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(saldo)}</div>
+            <div className="stat-sub">Lo que entró menos todo lo que salió, sea gasto o no</div>
+          </div>
+        </div>
+        <div className="stat-row">
+          <div className="stat-card"><div className="stat-label">Total recibido</div><div className="stat-val" style={{ fontSize: 16, color: "var(--safe)" }}>{fmt(totalEntradas)}</div></div>
+          <div className="stat-card"><div className="stat-label">Total que salió</div><div className="stat-val" style={{ fontSize: 16, color: "var(--red)" }}>{fmt(totalSalidas)}</div></div>
+        </div>
+
+        {aviso && <div className="card" role="alert" style={{ borderColor: "var(--red)", color: "var(--red)" }}>{aviso}</div>}
+        {(pend.porClasificar.length > 0 || pend.porLigar.length > 0) && <div className="card" style={{ borderColor: "var(--gold)" }}>
+          <div className="card-title">Por resolver</div>
+          {pend.porClasificar.length > 0 && <div className="text-sm">{pend.porClasificar.length} salida(s) por <b>{fmt(pend.montoPorClasificar)}</b> que nadie ha dicho qué fueron. El dinero ya salió y está en el flujo de efectivo; no están en los resultados hasta que alguien lo diga.</div>}
+          {pend.porLigar.length > 0 && <div className="text-sm" style={{ marginTop: 4 }}>{pend.porLigar.length} salida(s) por <b>{fmt(pend.montoPorLigar)}</b> anotadas como préstamo o pago a un trabajador y sin ligar a su registro. Si ese préstamo o ese pago ya está registrado, líguenlo aquí abajo para que no se cuente dos veces.</div>}
+        </div>}
         <div className="card">
           <div className="card-title">Movimientos de caja</div>
           {movs.length === 0 && <div className="text-muted text-sm">Sin movimientos registrados</div>}
