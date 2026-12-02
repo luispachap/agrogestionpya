@@ -30,6 +30,9 @@ def nube(route):
     try: cuerpo = json.loads(r.post_data) if r.post_data else {}
     except Exception: cuerpo = {}          # un archivo subiendo, no un registro
     if ruta == "/auth/v1/resend": estado.setdefault("reenvios", []).append(cuerpo); return J({})
+    if ruta == "/auth/v1/recover": estado.setdefault("enlaces", []).append(cuerpo); return J({})
+    if ruta == "/auth/v1/user" and r.method == "PUT": estado.setdefault("cambios", []).append(cuerpo); return J(USUARIO)
+    if ruta == "/auth/v1/logout": estado.setdefault("salidas", []).append(r.url.split("?")[-1]); return route.fulfill(status=204, headers=CORS)
     if ruta == "/auth/v1/signup": estado["altas"].append(cuerpo); return J({**USUARIO, "email": cuerpo.get("email"), "email_confirmed_at": None})
     if ruta == "/auth/v1/token": return J(SESION) if cuerpo.get("password") == "contrasena-larga-1" else J({"error": "invalid_grant", "error_description": "Invalid login credentials"}, 400)
     if ruta.startswith("/auth/v1/"): return J(USUARIO if ruta.endswith("/user") else {})
@@ -74,6 +77,34 @@ with sync_playwright() as p:
     pg.goto("about:blank")
     pg.goto(URL + f"#access_token={FICHA}&expires_in=36000&refresh_token=r&token_type=bearer&type=signup"); pg.wait_for_timeout(3000)
     caso("al volver con el correo confirmado, la app lo dice y pide entrar", pg.get_by_text("Correo confirmado. Ahora entra").count() > 0 and pg.locator(".login-bg").count() == 1)
+    pg.evaluate("() => localStorage.clear()"); pg.goto(URL); pg.wait_for_timeout(1200)
+
+    # ── 0b · olvidé mi contraseña ──
+    caso("sin escribir un correo no se ofrece «Olvidé mi contraseña» (el PIN se le pide al encargado)", pg.get_by_role("button", name="Olvidé mi contraseña").count() == 0)
+    pg.get_by_placeholder("Tu correo o tu PIN").fill("uno@prueba.invalid")
+    pg.get_by_role("button", name="Olvidé mi contraseña").click(); pg.wait_for_timeout(300)
+    pg.get_by_role("button", name="Mandarme el enlace").click(); pg.wait_for_timeout(900)
+    en = (estado.get("enlaces") or [{}])[0]
+    caso("pedir el enlace lo manda a ese correo y la app no dice si la cuenta existe", en.get("email") == "uno@prueba.invalid" and pg.get_by_text("Si ese correo tiene cuenta").count() > 0 and pg.get_by_placeholder("Contraseña", exact=True).count() == 1)
+    estado["perfil"] = {"id": CUENTA, "nombre": "PERSONA UNO", "rol": "superadmin"}     # la cuenta ya tenía perfil: el enlace podría abrirle todo
+    pg.goto("about:blank")
+    pg.goto(URL + f"#access_token={FICHA}&expires_in=36000&refresh_token=r&token_type=bearer&type=recovery"); pg.wait_for_timeout(3000)
+    caso("el enlace del correo NO abre la app: pide la contraseña nueva", pg.get_by_text("Pon tu contraseña nueva").count() > 0 and pg.locator(".login-bg").count() == 1 and "#" not in pg.url)
+    pg.get_by_placeholder("Contraseña nueva (10 caracteres o más)").fill("corta"); pg.get_by_placeholder("Repite la contraseña").fill("corta")
+    pg.get_by_role("button", name="Guardar mi contraseña nueva").click(); pg.wait_for_timeout(400)
+    caso("una contraseña corta no se acepta", pg.get_by_text("al menos 10 caracteres").count() > 0 and not estado.get("cambios"))
+    pg.get_by_placeholder("Contraseña nueva (10 caracteres o más)").fill("contrasena-larga-1"); pg.get_by_placeholder("Repite la contraseña").fill("contrasena-larga-2")
+    pg.get_by_role("button", name="Guardar mi contraseña nueva").click(); pg.wait_for_timeout(400)
+    caso("ni dos que no coinciden", pg.get_by_text("no coinciden").count() > 0 and not estado.get("cambios"))
+    pg.get_by_placeholder("Repite la contraseña").fill("contrasena-larga-1")
+    pg.get_by_role("button", name="Guardar mi contraseña nueva").click(); pg.wait_for_timeout(1500)
+    ca = (estado.get("cambios") or [{}])[0]
+    caso("la contraseña nueva se guarda, se cierra la sesión en todos los aparatos y se pide entrar con ella",
+         ca.get("password") == "contrasena-larga-1" and any("global" in s for s in estado.get("salidas", [])) and pg.get_by_text("Contraseña cambiada").count() > 0
+         and pg.locator(".login-bg").count() == 1 and pg.get_by_placeholder("Tu correo o tu PIN").input_value() == "uno@prueba.invalid")
+    pg.reload(); pg.wait_for_timeout(2000)
+    caso("al recargar sigue en la entrada: el enlace no dejó una sesión abierta", pg.locator(".login-bg").count() == 1)
+    estado["perfil"] = None
     pg.evaluate("() => localStorage.clear()"); pg.goto(URL); pg.wait_for_timeout(1200)
 
     # ── 1 · crear la cuenta ──

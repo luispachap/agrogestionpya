@@ -24,7 +24,7 @@
     {
       "que": "Reglas y cálculos",
       "con": "npm test",
-      "resultado": "1,469 de 1,469"
+      "resultado": "1,473 de 1,473"
     },
     {
       "que": "La base, armada desde cero y atacada por perfil",
@@ -42,7 +42,7 @@
       "resultado": "26 de 26"
     },
     {
-      "que": "Todo junto: lo anterior, compilación y 77 recorridos en navegador",
+      "que": "Todo junto: lo anterior, compilación y 78 recorridos en navegador",
       "con": "sh pruebas/todo.sh",
       "resultado": "Corrida completa sobre `0b8a479`, la versión publicada: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación"
     },
@@ -250,6 +250,11 @@
       "que": "Las pantallas se bajan al abrirse y solas por perfil; sin señal abren las ya guardadas y la que falta lo dice; al cambiar de versión se quitan las anteriores. Contra la versión compilada",
       "con": "pruebas/pantallas_navegador.py",
       "resultado": "13 de 13"
+    },
+    {
+      "que": "Olvidé mi contraseña con dos teléfonos: pedir el enlace, que no abra la app, poner la nueva, que se cierre en todos lados y que sea la misma cuenta; y que salir de un teléfono no saque al otro",
+      "con": "pruebas/auditoria_contrasena_navegador.py",
+      "resultado": "21 de 21"
     }
   ],
   "para_listo": [
@@ -756,7 +761,7 @@
       "n": 62,
       "nombre": "Arranque",
       "estado": "APROBADO",
-      "prueba": "cuentas 24 · auditoria_control 32",
+      "prueba": "cuentas 31 · auditoria_control 32",
       "probado": "Invitar cuentas y dar permisos; conteo inicial (con lugar y quién) que deja la existencia en el almacén; saldo inicial con corte, responsable y evidencia (o el aviso de que no la trae) que usa ¿Alcanza?; la fecha de inicio una sola vez; otro teléfono",
       "falta": "—"
     },
@@ -1719,6 +1724,15 @@
       "estado": "corregido",
       "publicado": true,
       "nota": "decisión de Luis (24 nov): las emite un administrador; el encargado las ve y las imprime, y la pantalla se lo dice"
+    },
+    {
+      "n": 103,
+      "modulo": "Entrada y sesión",
+      "que": "Salir de la cuenta en un teléfono la cerraba en TODOS los aparatos: el teléfono que un encargado deja ligado para su gente (sube con su cuenta) habría dejado de subir en menos de una hora cuando él saliera en el suyo. Se encontró al construir «Olvidé mi contraseña»; no se llegó a ver en el rancho",
+      "nivel": "P1",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "salir cierra sólo ese aparato; el único cierre en todos es a propósito, al cambiar la contraseña. Hay una regla que falla si alguien vuelve a poner un cierre sin alcance, y el recorrido lo comprueba con dos teléfonos"
     }
   ],
   "no_se_pudo": [
@@ -1852,6 +1866,7 @@
     "El aviso de reentrada usa dos días para «no se sabe» cuando el producto no tiene reentrada capturada: provisional hasta que Fito lo diga."
   ],
   "de_luis": [
+    "Probar «Olvidé mi contraseña» con tu propio correo en app.agroselectos.com (pide el enlace, tócalo, pon una contraseña nueva) y decirme si el mensaje llegó y en qué idioma. Si el límite de pocos correos por hora estorba, decidir si se pone un correo propio para mandarlos.",
     "Del personal que se subió de la lista de nómina faltan el PIN y la fecha de ingreso de cada quien (el sueldo por semana ya está, el de la columna «Sueldo» de la lista del 16 al 21 de noviembre). Cuatro traen centavos: si esa semana incluía algo extra, se corrige su ficha a su sueldo de siempre.",
     "Invitar a Migue como Superadministrador (su puesto es administrador del rancho; la app no tiene un perfil intermedio que lo deje hacer pagos, préstamos y cierres sin también lo contable).",
     "Los 22 ranchos del Excel entraron sin hectáreas ni ubicación, y sin parcelas: sin parcelas no se puede pintar la tabla por cortes ni repartir costos. Ganado, General y las cinco bodegas del Excel no se subieron como ranchos: dime si alguno lo es.",
@@ -1879,6 +1894,13 @@
     "Producción todavía no opera: ya tiene el personal de la lista de nómina (con su sueldo por semana, sin PIN) y los ranchos del Excel de rayas (sin hectáreas), pero ninguna parcela y ninguna fecha de inicio declarada."
   ],
   "nuevas": [
+    {
+      "nombre": "Olvidé mi contraseña (cuentas con correo)",
+      "estado": "PARCIAL",
+      "prueba": "auditoria_contrasena 21 · cuentas 31 · acceso.test",
+      "probado": "Con dos teléfonos de la misma cuenta. En la entrada, al escribir un correo: pedir el enlace (la app contesta igual exista o no la cuenta); el enlace del correo no abre ninguna pantalla, sólo deja poner la contraseña nueva (diez caracteres, dos veces); al guardarla se cierra la sesión en todos los aparatos y se entra con la nueva; un enlace caducado se explica. Quien entra con PIN no lo ve: su PIN lo cambia un administrador en su ficha",
+      "falta": "Probarlo con un correo de verdad (que el mensaje llegue y el enlace regrese bien). El servicio de correo del plan gratuito manda muy pocos mensajes por hora y su texto es el de fábrica. Cómo funciona: docs/CONTRASENAS.md"
+    },
     {
       "nombre": "Tabla por cortes (El día → Por cortes)",
       "estado": "APROBADO",

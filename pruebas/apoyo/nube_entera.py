@@ -67,7 +67,9 @@ class Nube:
     def ahora(self):
         return (self.reloj() if self.reloj else datetime.datetime.now(datetime.timezone.utc)).isoformat().replace("+00:00", "Z")
     def quien(self, r):
-        return self.cuentas.get((r.headers.get("authorization") or "").replace("Bearer ", ""))
+        c = self.cuentas.get((r.headers.get("authorization") or "").replace("Bearer ", ""))
+        # Una cuenta cuyas sesiones se cerraron en todos los aparatos no vuelve a ser nadie hasta que entre otra vez con su contraseña.
+        return None if (c and c.get("cerrada") and not r.url.split("?")[0].endswith(("/auth/v1/user", "/auth/v1/logout"))) else c
     def sellar(self, f, c):
         viejo = self.t.setdefault("eventos", {}).get(f["id"])
         fila = {k: v for k, v in f.items() if k in ("id", "tipo", "fecha", "estado", "datos")}
@@ -105,7 +107,22 @@ class Nube:
         if ruta == "/auth/v1/token":
             k = self.porCorreo.get(cuerpo.get("email"))
             if cuerpo.get("refresh_token"): k = next((x for x in self.cuentas.values() if x["sesion"]["refresh_token"] == cuerpo["refresh_token"]), None)
-            return J(k["sesion"]) if k and (cuerpo.get("refresh_token") or cuerpo.get("password") == "contrasena-larga-1") else J({"error": "invalid_grant", "error_description": "Invalid login credentials"}, 400)
+            if k and cuerpo.get("refresh_token") and k.get("cerrada"): k = None
+            if k and (cuerpo.get("refresh_token") or cuerpo.get("password") == k.get("clave", "contrasena-larga-1")):
+                if cuerpo.get("password"): k["cerrada"] = False
+                return J(k["sesion"])
+            return J({"error": "invalid_grant", "error_description": "Invalid login credentials"}, 400)
+        # Olvidé mi contraseña: pedir el enlace (contesta igual exista o no la cuenta), poner la nueva y cerrar en todos lados.
+        if ruta == "/auth/v1/recover": self.enlaces = getattr(self, "enlaces", []) + [cuerpo.get("email")]; return J({})
+        if ruta == "/auth/v1/user" and r.method == "PUT":
+            c0 = self.cuentas.get((r.headers.get("authorization") or "").replace("Bearer ", ""))
+            if not c0: return J({"code": 401, "msg": "sin sesión"}, 401)
+            if cuerpo.get("password"): c0["clave"] = cuerpo["password"]
+            return J(c0["usuario"])
+        if ruta == "/auth/v1/logout":
+            c0 = self.cuentas.get((r.headers.get("authorization") or "").replace("Bearer ", ""))
+            if c0 and "scope=global" in r.url: c0["cerrada"] = True
+            return route.fulfill(status=204, headers=CORS)
         if ruta.startswith("/auth/v1/"): return J(c["usuario"] if (c and ruta.endswith("/user")) else {})
         if ruta.startswith("/storage/"): return J({"Key": "x"}) if c else J({"message": "no"}, 401)
         if ruta == "/rest/v1/rpc/mis_permisos": return J({"rol": c["rol"], "operaciones": self.otorgados.get(c["id"], [])} if c else None)

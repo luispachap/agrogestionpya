@@ -112,11 +112,31 @@ export function regresoDelCorreo(direccion) {
         : "No se pudo confirmar el correo con ese enlace. Pide que te lo manden otra vez.",
     };
   }
+  // Viene del correo de «Olvidé mi contraseña»: ese enlace NO abre la app; sólo deja poner una contraseña nueva.
+  if (p.get("type") === "recovery" && p.get("access_token")) {
+    return { viene: true, ok: true, recuperar: true, dice: "Escribe tu contraseña nueva." };
+  }
   if (p.get("type") === "signup" || (p.get("access_token") && p.get("type") !== "recovery")) {
     return { viene: true, ok: true, dice: "Correo confirmado. Ahora entra con tu correo y contraseña." };
   }
   return { viene: false, ok: false, dice: "" };
 }
+
+// ── Olvidé mi contraseña ────────────────────────────────────────────────────
+// Sólo para cuentas con correo (quien entra con PIN se lo pide a su encargado o
+// a un administrador, que lo cambia en su ficha). La contraseña la pone la
+// persona, con un enlace que llega a SU correo: nadie más la ve ni la escoge.
+export const LARGO_DE_CONTRASENA = 10;
+export function revisarContrasenaNueva(una, otra) {
+  const a = String(una || ""), b = String(otra || "");
+  if (a.length < LARGO_DE_CONTRASENA) return { ok: false, dice: `La contraseña debe tener al menos ${LARGO_DE_CONTRASENA} caracteres` };
+  if (a !== b) return { ok: false, dice: "Las dos contraseñas no coinciden" };
+  return { ok: true, dice: "" };
+}
+export const esCorreo = (texto) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(texto || "").trim());
+// Lo que se contesta al pedir el enlace: lo mismo exista o no la cuenta, para que
+// nadie pueda averiguar desde la puerta qué correos tienen cuenta.
+export const AVISO_DE_ENLACE = "Si ese correo tiene cuenta, le acaba de llegar un mensaje con un enlace para poner una contraseña nueva. Revisa también la carpeta de spam. El enlace sirve una sola vez y caduca en una hora.";
 
 // ════════════════════════════════════════════════════════════════════════
 //  UNA SOLA ENTRADA — nadie escoge su perfil

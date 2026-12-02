@@ -89,7 +89,7 @@ test("los_demas_roles_entran_como_lo_que_son_y_no_como_superadministrador", () =
 });
 
 // ── El regreso desde el correo de confirmación ──────────────────────────────
-import { regresoDelCorreo } from "./acceso.js";
+import { regresoDelCorreo, revisarContrasenaNueva, AVISO_DE_ENLACE, esCorreo } from "./acceso.js";
 test("al_volver_del_correo_confirmado_la_app_lo_dice_y_pide_entrar", () => {
   const r = regresoDelCorreo("https://sitio.example/#access_token=abc&expires_in=3600&refresh_token=x&token_type=bearer&type=signup");
   assert.equal(r.viene, true); assert.equal(r.ok, true); assert.match(r.dice, /Correo confirmado/);
@@ -102,8 +102,25 @@ test("un_enlace_caducado_se_explica_en_vez_de_dejar_una_pagina_rota", () => {
 test("abrir_la_app_normal_no_es_volver_del_correo", () => {
   assert.equal(regresoDelCorreo("https://sitio.example/").viene, false);
   assert.equal(regresoDelCorreo("").viene, false);
-  // un enlace de recuperar contraseña no se anuncia como "correo confirmado"
-  assert.equal(regresoDelCorreo("https://sitio.example/#access_token=abc&type=recovery").viene, false);
+});
+test("el_enlace_de_olvide_mi_contrasena_no_abre_la_app_solo_deja_poner_una_nueva", () => {
+  const r = regresoDelCorreo("https://sitio.example/#access_token=abc&refresh_token=x&type=recovery");
+  assert.equal(r.viene, true); assert.equal(r.recuperar, true);
+  assert.doesNotMatch(r.dice, /Correo confirmado/);
+  // el de confirmar el correo no pide contraseña nueva
+  assert.equal(regresoDelCorreo("https://sitio.example/#access_token=abc&type=signup").recuperar, undefined);
+  // y uno de recuperar ya caducado se explica como caducado
+  assert.equal(regresoDelCorreo("https://sitio.example/#error=access_denied&error_code=otp_expired&type=recovery").ok, false);
+});
+test("la_contrasena_nueva_pide_diez_caracteres_y_escribirla_dos_veces_igual", () => {
+  assert.equal(revisarContrasenaNueva("corta", "corta").ok, false);
+  assert.match(revisarContrasenaNueva("contrasena-larga-1", "contrasena-larga-2").dice, /no coinciden/);
+  assert.equal(revisarContrasenaNueva("contrasena-larga-1", "contrasena-larga-1").ok, true);
+  assert.equal(revisarContrasenaNueva("", "").ok, false);
+});
+test("al_pedir_el_enlace_no_se_dice_si_el_correo_tiene_cuenta", () => {
+  assert.match(AVISO_DE_ENLACE, /^Si ese correo tiene cuenta/);
+  assert.equal(esCorreo("uno@prueba.invalid"), true); assert.equal(esCorreo("4821"), false); assert.equal(esCorreo("uno@"), false);
 });
 
 // ── Una sola entrada ────────────────────────────────────────────────────────
@@ -199,4 +216,14 @@ test("en_un_telefono_compartido_la_sesion_de_quien_entro_con_pin_se_cierra_sola_
   assert.equal(debeCerrarse({ role: "encargado", id: "e1" }, pasado * 2, t0), false, "su aparato puede estar de checador todo el día");
   assert.equal(debeCerrarse({ role: "admin", id: "a1", cuenta: true }, pasado * 2, t0), false, "quien entró con cuenta, tampoco");
   assert.equal(debeCerrarse(null, pasado, t0), false);
+});
+
+// ── Salir de un aparato no saca a la cuenta de los demás ────────────────────
+import { todaLaApp } from "./todaLaApp.js";
+test("cerrar_sesion_en_un_telefono_no_cierra_la_cuenta_en_el_telefono_ligado_para_la_gente", () => {
+  const app = todaLaApp();
+  // Sin decir el alcance, el servicio cierra la cuenta en todos los aparatos.
+  assert.equal(/auth\.signOut\(\s*\)/.test(app), false, "hay un signOut() sin alcance: cerraría la cuenta en todos los aparatos");
+  // El único cierre en todos lados es a propósito: al cambiar la contraseña.
+  assert.equal((app.match(/scope: "global"/g) || []).length, 1);
 });

@@ -18,7 +18,7 @@ import { juntarFuentes } from "./indirectos.js";
 import { PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
-import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, debeCerrarse } from "./acceso.js";
+import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, revisarContrasenaNueva, AVISO_DE_ENLACE, esCorreo, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, debeCerrarse } from "./acceso.js";
 import { estadoDeIA, leerTodo, guardarRegistro, borrarRegistro, leerColeccion, leerConsumo, hayCuentaLigada, leerPreferencias, guardarPreferencias, leerEventosDesde, horaDelServidor, cuandoSelle, misPermisos } from "./dataApi";
 import { desfaseDe, selloDeReloj, estadoDelReloj } from "./reloj.js";
 // Pagos al personal: ausencias, lo que corresponde, lo entregado, lo pendiente y los recibos.
@@ -843,6 +843,8 @@ function AppInner() {
     let activo = true;
     (async () => {
       try {
+        // Quien viene del correo de «Olvidé mi contraseña» NO entra con ese enlace: primero pone su contraseña nueva.
+        if (regresoDelCorreo(DIRECCION_AL_ABRIR).recuperar) return;
         const { data: { session: ses } } = await supabase.auth.getSession();
         if (!ses || !activo) return;
         const { data: perfil } = await supabase.from("perfiles")
@@ -888,8 +890,9 @@ function AppInner() {
       else {
         setVinculo(null);
         // Con mala señal el aviso al servidor puede tardar: se espera poco y, pase lo que pase, la sesión se quita de ESTE aparato.
-        try { await conLimite(supabase.auth.signOut(), 5000); } catch { /* ignorar */ }
-        try { await conLimite(supabase.auth.signOut({ scope: "local" }), 2000); } catch { /* ignorar */ }
+        // SÓLO la de este aparato (`local`): sin decirlo, el servicio cierra la cuenta en TODOS, y el teléfono que el
+        // encargado dejó ligado para su gente dejaría de subir en menos de una hora.
+        try { await conLimite(supabase.auth.signOut({ scope: "local" }), 5000); } catch { /* ignorar */ }
         ponPermisos(null);     // sin cuenta en el aparato, no hay permiso de nadie que recordar
       }
     }
@@ -1918,10 +1921,54 @@ function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosListos = 
   useEffect(() => {
     const r = regresoDelCorreo(DIRECCION_AL_ABRIR);
     if (!r.viene) return;
+    if (r.recuperar) {   // la sesión del enlace se conserva sólo para cambiar la contraseña; no abre ninguna pantalla
+      setOlvide("nueva");
+      try { window.history.replaceState(null, "", window.location.pathname); } catch { /* ignorar */ }
+      return;
+    }
     if (r.ok) setAviso(r.dice); else { setError(r.dice); setReenviarA(" "); }
     try { window.history.replaceState(null, "", window.location.pathname); } catch { /* ignorar */ }
-    if (supabaseListo) setTimeout(() => { supabase.auth.signOut().catch(() => {}); }, 1500);
+    if (supabaseListo) setTimeout(() => { supabase.auth.signOut({ scope: "local" }).catch(() => {}); }, 1500);
   }, []);
+  // Olvidé mi contraseña: "pedir" = escribir el correo para que llegue el enlace; "nueva" = ya volvió del enlace.
+  const [olvide, setOlvide] = useState(false);
+  const [nuevaPwd, setNuevaPwd] = useState({ a: "", b: "" });
+  const salirDeOlvide = async () => {
+    if (olvide === "nueva" && supabaseListo) { try { await supabase.auth.signOut({ scope: "local" }); } catch { /* ignorar */ } }
+    setOlvide(false); setNuevaPwd({ a: "", b: "" }); setError("");
+  };
+  const pedirEnlace = async () => {
+    setError(""); setAviso("");
+    if (!supabaseListo) { setError("La conexión con la nube no está configurada"); return; }
+    const correo = busq.trim().toLowerCase();
+    if (!esCorreo(correo)) { setError("Escribe el correo de tu cuenta"); return; }
+    setCargando(true);
+    try {
+      const { error: e } = await supabase.auth.resetPasswordForEmail(correo, { redirectTo: window.location.origin });
+      if (e && /rate|seconds|limit/i.test(e.message)) setError("Se acaba de mandar uno, o ya se mandaron varios en esta hora. Espera unos minutos y vuelve a intentar.");
+      else if (e && /fetch|network/i.test(e.message)) setError("No se pudo conectar. Intenta de nuevo.");
+      else { setOlvide(false); setPwd(""); setAviso(AVISO_DE_ENLACE); }
+    } catch { setError("No se pudo conectar. Intenta de nuevo."); }
+    finally { setCargando(false); }
+  };
+  const guardarNueva = async () => {
+    setError(""); setAviso("");
+    const rev = revisarContrasenaNueva(nuevaPwd.a, nuevaPwd.b);
+    if (!rev.ok) { setError(rev.dice); return; }
+    setCargando(true);
+    try {
+      const { data: { session: ses } } = await supabase.auth.getSession();
+      if (!ses) { setOlvide("pedir"); setError("Ese enlace ya se usó o caducó. Pide otro."); return; }
+      const { error: e } = await supabase.auth.updateUser({ password: nuevaPwd.a });
+      if (e) { setError(/different|same/i.test(e.message) ? "Esa es la contraseña que ya tenías. Escribe una distinta." : /weak|least|short/i.test(e.message) ? "Esa contraseña es muy fácil de adivinar. Escribe otra." : `No se pudo cambiar: ${e.message}`); return; }
+      const correo = ses.user?.email || "";
+      // Se cierra la sesión en TODOS los aparatos de esa cuenta: quien tuviera la contraseña vieja ya no entra.
+      try { await supabase.auth.signOut({ scope: "global" }); } catch { /* ignorar */ }
+      setOlvide(false); setNuevaPwd({ a: "", b: "" }); setBusq(correo); setPwd("");
+      setAviso("Contraseña cambiada. Se cerró la sesión de esta cuenta en todos los aparatos: entra con tu correo y la contraseña nueva.");
+    } catch { setError("No se pudo conectar. Intenta de nuevo."); }
+    finally { setCargando(false); }
+  };
   const reenviar = async () => {
     const correo = (busq.includes("@") ? busq : nuevo.correo).trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { setError("Escribe tu correo arriba y vuelve a tocar \"Mandar otra vez\"."); return; }
@@ -1952,7 +1999,7 @@ function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosListos = 
       setAviso(r?.session
         ? "Cuenta creada. Escribe tu contraseña para entrar."
         : "Cuenta creada. Te llegó un correo: toca el enlace para confirmarlo y regresa aquí a entrar con tu correo y contraseña.");
-      if (r?.session) { try { await supabase.auth.signOut(); } catch { /* ignorar */ } }
+      if (r?.session) { try { await supabase.auth.signOut({ scope: "local" }); } catch { /* ignorar */ } }
     } catch { setError("No se pudo conectar con la nube. Intenta de nuevo."); }
     finally { setCargando(false); }
   };
@@ -2027,14 +2074,14 @@ function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosListos = 
           if (errR) {
             setPideCodigo(true);
             setError(errR.message || "Tu cuenta todavía no está invitada.");
-            await supabase.auth.signOut();
+            await supabase.auth.signOut({ scope: "local" });
             setCargando(false); return;
           }
           ({ data: perfil, error: errP } = await leerPerfil("id, nombre, rol, creado_en"));
         }
         if (errP || !sesionDeCuenta(perfil)) {
           setError("Tu cuenta entró pero no tiene un perfil asignado. Avisa al administrador.");
-          await supabase.auth.signOut();
+          await supabase.auth.signOut({ scope: "local" });
           setCargando(false); return;
         }
         onLogin(sesionDeCuenta(perfil));
@@ -2114,6 +2161,28 @@ function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosListos = 
             </div>
           </div>
           <button className="btn btn-outline mt-2" style={{ width: "100%" }} onClick={() => { setChecando(false); setMarca(null); setPinChk(""); }}>Quiero entrar a la app</button>
+        </> : olvide ? <>
+        <h3>{olvide === "nueva" ? "Pon tu contraseña nueva" : "Olvidé mi contraseña"}</h3>
+        {olvide === "pedir" ? (
+          <div className="form-group">
+            <label className="form-label" htmlFor="olvide-correo">Correo de tu cuenta</label>
+            <input id="olvide-correo" className="inp" type="email" autoCapitalize="none" placeholder="Tu correo" value={busq} onChange={e => setBusq(e.target.value)} onKeyDown={e => e.key === "Enter" && pedirEnlace()} />
+            <div className="text-xs text-muted mt-2" style={{ paddingLeft: 4 }}>Te llega un mensaje con un enlace. Al tocarlo regresas aquí a escribir tu contraseña nueva. Nadie más la ve. Si entras con PIN, no es aquí: pídeselo a tu encargado.</div>
+          </div>
+        ) : (
+          <div className="form-group">
+            <label className="form-label" htmlFor="olvide-nueva">Contraseña nueva</label>
+            <input id="olvide-nueva" className="inp" type="password" autoComplete="new-password" placeholder="Contraseña nueva (10 caracteres o más)" value={nuevaPwd.a} onChange={e => setNuevaPwd(n => ({ ...n, a: e.target.value }))} />
+            <input className="inp mt-2" type="password" autoComplete="new-password" placeholder="Repite la contraseña" value={nuevaPwd.b} onChange={e => setNuevaPwd(n => ({ ...n, b: e.target.value }))} onKeyDown={e => e.key === "Enter" && guardarNueva()} />
+            <div className="text-xs text-muted mt-2" style={{ paddingLeft: 4 }}>Apúntala o deja que tu teléfono la guarde. Al cambiarla se cierra la sesión de tu cuenta en todos los aparatos.</div>
+          </div>
+        )}
+        {aviso && <div className="alert alert-green mb-3"><span className="alert-icon"><Ic e="✅" /></span><div className="alert-body"><div className="alert-desc">{aviso}</div></div></div>}
+        {error && <div className="alert alert-red mb-3"><span className="alert-icon"><Ic e="❌" /></span><div className="alert-body"><div className="alert-desc">{error}</div></div></div>}
+        {olvide === "pedir"
+          ? <button className="btn btn-accent" onClick={pedirEnlace} disabled={cargando}>{cargando ? "Mandando..." : "Mandarme el enlace"}</button>
+          : <button className="btn btn-accent" onClick={guardarNueva} disabled={cargando}>{cargando ? "Guardando..." : "Guardar mi contraseña nueva"}</button>}
+        <button className="btn-ghost text-xs mt-2" style={{ width: "100%" }} onClick={salirDeOlvide}>Regresar a entrar</button>
         </> : <>
         <h3>{cred?.persona ? `Hola, ${cred.persona.nombre}` : externo ? "Entrar como externo" : crear ? "Crear mi cuenta" : "Entrar"}</h3>
         {puerta.ok && !crear && !cred && !externo && (
@@ -2175,6 +2244,9 @@ function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosListos = 
         )}
         {!crear && !cred && !externo && (
           <button className="btn-ghost text-xs mt-2" style={{ width: "100%" }} onClick={() => { setExterno(true); setBusq(""); setError(""); setAviso(""); }}>Soy externo y no tengo PIN</button>
+        )}
+        {supabaseListo && esCuenta && !crear && (
+          <button className="btn-ghost text-xs mt-2" style={{ width: "100%" }} onClick={() => { setOlvide("pedir"); setError(""); setAviso(""); }}>Olvidé mi contraseña</button>
         )}
         {supabaseListo && !cred && !externo && (
           <button className="btn-ghost text-xs mt-2" style={{ width: "100%" }} onClick={() => { setCrear(c => !c); setError(""); setAviso(""); }}>

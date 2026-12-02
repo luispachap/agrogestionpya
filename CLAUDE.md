@@ -674,6 +674,18 @@ Usuarios reales de la app:
   el correo dicen quién es. **La credencial sola no abre sesión** (pide el
   PIN). Un PIN repetido no deja entrar a nadie. Checar desde la pantalla de
   entrada, sin sesión, sólo en un aparato ligado por un encargado.
+- **OLVIDÉ MI CONTRASEÑA (Luis, 1 dic; `docs/CONTRASENAS.md`).** Sólo cuentas con correo; en la entrada, al escribir
+  un correo. `resetPasswordForEmail` manda el enlace y la app contesta lo mismo exista o no la cuenta
+  (`AVISO_DE_ENLACE`). **El enlace NO abre la app** (`regresoDelCorreo(...).recuperar`; la restauración de sesión de
+  `AppInner` lo respeta): sólo deja poner la contraseña nueva (`revisarContrasenaNueva`), y al guardarla se cierra la
+  sesión en todos los aparatos. La cuenta, su perfil y sus permisos no cambian: **no se borra una cuenta para
+  «reiniciarla»** (lo que capturó quedaría sin autor). El PIN no tiene autoservicio: lo cambia un administrador en la
+  ficha. Recorridos: `pruebas/auditoria_contrasena_navegador.py` (21, dos teléfonos) y `cuentas` (31). Sin probar con
+  un correo de verdad.
+  **SALIR CIERRA SÓLO ESE APARATO**: todo `supabase.auth.signOut` lleva `{ scope: "local" }` (sin decirlo, el servicio
+  cierra la cuenta en TODOS los aparatos y el teléfono ligado para la gente dejaría de subir); el único `global` es el
+  de cambiar la contraseña. Hay prueba (`acceso.test.js`), y la nube de imitación ya cierra de verdad la cuenta con un
+  `global`.
 - **`src/almacenEventos.js`**: los eventos NO viven en el cajón de 5 MB: viven
   en IndexedDB (`LLAVES.eventos`), uno por renglón (`useCajon`). De la nube se
   bajan aparte, sólo lo nuevo y por páginas (`leerEventosDesde`), cada 2 min.
