@@ -44,7 +44,7 @@
     {
       "que": "Todo junto: lo anterior, compilación y 78 recorridos en navegador",
       "con": "sh pruebas/todo.sh",
-      "resultado": "Corrida completa sobre `0b8a479`, la versión publicada: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación"
+      "resultado": "Corrida completa sobre `5523f38`, la versión publicada: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación"
     },
     {
       "que": "Producción cerrada sin sesión",
@@ -59,7 +59,7 @@
     {
       "que": "Lo publicado es exactamente lo probado, byte por byte",
       "con": "pruebas/real_identico.py",
-      "resultado": "79 de 79 archivos idénticos a `0b8a479`"
+      "resultado": "79 de 79 archivos idénticos a `5523f38`"
     },
     {
       "que": "Producción igual a la base probada",
@@ -1731,7 +1731,7 @@
       "que": "Salir de la cuenta en un teléfono la cerraba en TODOS los aparatos: el teléfono que un encargado deja ligado para su gente (sube con su cuenta) habría dejado de subir en menos de una hora cuando él saliera en el suyo. Se encontró al construir «Olvidé mi contraseña»; no se llegó a ver en el rancho",
       "nivel": "P1",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "salir cierra sólo ese aparato; el único cierre en todos es a propósito, al cambiar la contraseña. Hay una regla que falla si alguien vuelve a poner un cierre sin alcance, y el recorrido lo comprueba con dos teléfonos"
     }
   ],
@@ -1757,7 +1757,7 @@
     {
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
-      "detalle": "Versión `0b8a479` (1 dic). Nuevo: la app baja la mitad al abrir (1.2 MB en vez de 2.5): cada pantalla va en su archivo, se baja al abrirse y a cada perfil se le bajan solas las suyas para tenerlas sin señal; en Caja chica la captura va arriba de los saldos y «Guardar» se queda a la vista (también en gasto, compra y «Qué falta»). De la versión anterior: Arranque → «Qué falta» dice con nombre qué parcela no tiene hectáreas o cultivo y qué persona no tiene PIN, fecha de ingreso o sueldo, y se llena ahí mismo de una sentada (el PIN se propone, no se repite, y sale una hoja para imprimir y recortar); el aviso de reentrada le sale también a quien manda gente (Reparto, Cuadrillas, tabla por cortes, tareas del encargado y del agrónomo) y a quien va a entrar; «Hoy en el rancho» en el inicio de Dirección; «Deshacer» durante cinco minutos lo recién registrado (no borra: queda rechazado con su porqué; no aplica a actividades con insumos, máquina o cosecha); buscador de personas en Registro de varios; aviso de «hay versión nueva»; la librería de Excel se baja hasta que se usa; lo aplicado con producto del almacén sale en «Insumos consumidos»; el gasto se captura más corto. Los estilos salieron a su propio archivo (etapa 1 de partir el archivo grande; plan en `docs/PARTIR-APP.md`). Sigue todo lo de `010a2b2`. Batería completa (1,413 reglas, 180 ataques a la base, 76 recorridos sin rechazos en la nube de imitación; el de captura se corrigió y se corrió aparte); archivo por archivo igual a lo que sirve el sitio (19 de 19), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad."
+      "detalle": "Versión `5523f38` (1 dic). Nuevo: «Olvidé mi contraseña» en la entrada, para quien entra con correo (enlace al correo que sirve una vez y no abre la app; contraseña nueva de diez caracteres o más; al guardarla se cierra la cuenta en todos los aparatos) y salir de la cuenta cierra sólo ese aparato (antes la cerraba en todos, también en el teléfono ligado para la gente). De la versión anterior: la app baja la mitad al abrir (1.2 MB en vez de 2.5): cada pantalla va en su archivo, se baja al abrirse y a cada perfil se le bajan solas las suyas para tenerlas sin señal; en Caja chica la captura va arriba de los saldos y «Guardar» se queda a la vista (también en gasto, compra y «Qué falta»). De la versión anterior: Arranque → «Qué falta» dice con nombre qué parcela no tiene hectáreas o cultivo y qué persona no tiene PIN, fecha de ingreso o sueldo, y se llena ahí mismo de una sentada (el PIN se propone, no se repite, y sale una hoja para imprimir y recortar); el aviso de reentrada le sale también a quien manda gente (Reparto, Cuadrillas, tabla por cortes, tareas del encargado y del agrónomo) y a quien va a entrar; «Hoy en el rancho» en el inicio de Dirección; «Deshacer» durante cinco minutos lo recién registrado (no borra: queda rechazado con su porqué; no aplica a actividades con insumos, máquina o cosecha); buscador de personas en Registro de varios; aviso de «hay versión nueva»; la librería de Excel se baja hasta que se usa; lo aplicado con producto del almacén sale en «Insumos consumidos»; el gasto se captura más corto. Los estilos salieron a su propio archivo (etapa 1 de partir el archivo grande; plan en `docs/PARTIR-APP.md`). Sigue todo lo de `010a2b2`. Batería completa (1,473 reglas, 180 ataques a la base, 78 recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (79 de 79), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad."
     },
     {
       "que": "Hoja 59: la tabla donde se juntan los fallos de todos los teléfonos",
