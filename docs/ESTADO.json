@@ -1,6 +1,6 @@
 {
   "_nota": "ÚNICA FUENTE DE VERDAD del estado de AgroGestión 1.0. De aquí se generan docs/AUDITORIA-FUNCIONAL.md y el tablero de cierre (node herramientas/estado.mjs). No se escriben cifras en ningún otro documento.",
-  "corte": "martes 1 de diciembre de 2026",
+  "corte": "jueves 3 de diciembre de 2026",
   "veredicto": {
     "sello": "NO LISTO",
     "detalle": "como sistema completo · listo para prueba de campo en la operación diaria",
@@ -24,7 +24,7 @@
     {
       "que": "Reglas y cálculos",
       "con": "npm test",
-      "resultado": "1,473 de 1,473"
+      "resultado": "1,475 de 1,475"
     },
     {
       "que": "La base, armada desde cero y atacada por perfil",
@@ -264,7 +264,7 @@
     },
     {
       "t": "Prueba de campo",
-      "d": "Lunes o martes, en los teléfonos de verdad: 20 pasos en el documento «AgroGestión — Prueba de campo» (también en docs/OPERACION-1.0.md, sección 7)."
+      "d": "En los teléfonos de verdad: 20 pasos en el documento «AgroGestión — Prueba de campo» (también en docs/OPERACION-1.0.md, sección 7)."
     },
     {
       "t": "Papeles con fotos",
@@ -413,7 +413,7 @@
       "estado": "APROBADO",
       "prueba": "auditoria_campo 63",
       "probado": "Anotar lo cosechado (pide cantidad y quién), total y rendimiento por hectárea, ajuste con motivo y autor, cancelar un registro con motivo (no revive), dos teléfonos sin señal en la misma parcela y en la primera cosecha de otra (nada se pisa ni se duplica), un gasto de Finanzas llega como costo por kilo, apartar semilla (entra al almacén a su costo, no más de lo disponible), mandar a bodega con transporte; encargado, recarga, aparato nuevo",
-      "falta": "El costo por kilo junta todas las temporadas de la parcela (defecto 39, abierto)"
+      "falta": "Dos temporadas en la misma parcela, cada una con su costo por kilo: probado en cálculo (`ciclos.test`), no en un recorrido"
     },
     {
       "n": 18,
@@ -537,7 +537,7 @@
       "estado": "APROBADO",
       "prueba": "auditoria_dinero 37 · auditoria_pagos 40 · caja.test",
       "probado": "Ligar una salida a su préstamo o a su pago (toma el importe, no cuenta doble, una segunda no encuentra a qué ligarse y queda por ligar). Fondo, las siete clases de salida, por clasificar y clasificar después, cancelar con su gasto ligado, sólo se corrige el concepto, flujo sin duplicar, saldo al centavo",
-      "falta": "Ligar una salida a un préstamo o pago real: probado en cálculo, sin recorrido en navegador"
+      "falta": "—"
     },
     {
       "n": 34,
@@ -577,7 +577,7 @@
       "estado": "APROBADO",
       "prueba": "auditoria_proveedores 27 · base 4",
       "probado": "Mismo crédito y saldo que Proveedores; abonar; el abono sale en el flujo; cancelar abono; el encargado no entra",
-      "falta": "El proveedor se guarda distinto que en Proveedores (P2 abierto)"
+      "falta": "Que una deuda nueva queda en la ficha del proveedor (defecto 14): probado en cálculo, no en un recorrido"
     },
     {
       "n": 39,
@@ -1746,12 +1746,12 @@
     "El PIN de dirección en un teléfono nuevo: por diseño no funciona hasta que alguien entra ahí con su cuenta (la base no le da los PINs a nadie sin sesión)."
   ],
   "orden": [
-    "Bodega: calidad, categorías aparte, revoltura, re-limpia, estibas (alta individual, cierre manual), salida a nuestra bodega, varias tarimas, pago a cuenta de deuda; y el pendiente abierto 16.",
-    "Personal y pagos con cuentas: Equipo (editar, baja, maquinaria), Personal, Equipos de trabajo (pago por tarea, vehículo), Cuadrillas (destajo, precio, flete), Checador y Jornadas (marcas que faltan, «era salida»), horas adicionales, prestaciones y bajas.",
-    "Captura: Registrar actividad (bodega, cosecha con cantidad, quién lo ordenó, otro día), Registro de varios (maquinaria, encargados, externos), Aplicaciones (reentrada y carencia), Tareas, Entregas del almacén, Mis compras.",
-    "Reportes por parcela, por ciclo y de rendimiento contra las mismas cifras; Estado de parcelas y Calendario con etapas escritas en la app; «Cosecha en curso» en Operación; Papeles (PDF, etiqueta, horómetro).",
+    "Arrancar con datos reales (al 3 de diciembre la base tiene 11 ranchos, 22 parcelas y 23 personas, y nada capturado desde las pruebas de noviembre): hectáreas y cultivo de cada parcela, lo sembrado en este ciclo (Calendario), PIN y fecha de ingreso del personal (Arranque → «Qué falta»), conteo inicial del almacén, «lo que ya debían» y, al final, la fecha de inicio.",
+    "Probar «Olvidé mi contraseña» con un correo de verdad.",
     "Requisitos de salida: el respaldo real (falta el repositorio privado) y la prueba de campo con la familia, en teléfonos de verdad.",
-    "Decidido por Luis (22 nov): el checado con GPS desde el teléfono propio y la tabla de colores por cortes se construyen DESPUÉS de cerrar los 67 módulos (diseño en docs/PROPUESTAS-ASISTENCIA.md; los cortes se validan con Miguel)."
+    "Con Miguel: los cortes del día y si la tabla por cortes reemplaza «Registro de varios». Con Fito: los dos días del aviso de reentrada sin dato.",
+    "Lo que espera una decisión de Luis: la llave de la lectura con IA (Papeles con fotos), qué puede capturar Finanzas y la bodega de Aguascalientes.",
+    "Diciembre: el salario mínimo de 2027. Al 3 de diciembre no se había publicado en el Diario Oficial; cuando salga se captura en Pagos al personal → Prestaciones → «Salarios mínimos oficiales»."
   ],
   "publicado": [
     {
@@ -1858,7 +1858,7 @@
   "pendientes_menores": [
     "«Nueva parcela» trae una lista fija de ubicaciones heredada. Hay que decidir si se queda.",
     "El reparto hablado entiende «deshierbar» como «limpiar la parcela».",
-    "En producción quedan los datos de la prueba de avisos (1 conversación, 3 mensajes). Hay que retirarlos.",
+    "En producción queda lo capturado en las pruebas con teléfonos del 24 al 29 de noviembre: 7 mensajes en 2 conversaciones, 3 marcas del checador y un artículo de almacén con una entrada, una entrega y un consumo. Antes de declarar la fecha de inicio hay que decidir qué se cancela (un hecho no se borra: se cancela con su porqué desde la app).",
     "Eliminar una siembra del calendario avisa que sus costos quedan sin temporada, pero lo permite.",
     "En un teléfono ligado para la gente, cada recarga le vuelve a pedir la contraseña al encargado (así está pensado; puede cansar).",
     "El archivo que el teléfono baja al abrir pesa 1.2 MB (eran 2.5): 53 pantallas van cada una en su archivo y se bajan al abrirse, o solas por perfil a los pocos segundos de entrar con señal. Falta la etapa 5 de `docs/PARTIR-APP.md` (lo que queda del archivo principal), sin urgencia. Las pantallas bajadas al momento no se han probado en un teléfono de verdad.",
@@ -1867,9 +1867,9 @@
   ],
   "de_luis": [
     "Probar «Olvidé mi contraseña» con tu propio correo en app.agroselectos.com (pide el enlace, tócalo, pon una contraseña nueva) y decirme si el mensaje llegó y en qué idioma. Si el límite de pocos correos por hora estorba, decidir si se pone un correo propio para mandarlos.",
-    "Del personal que se subió de la lista de nómina faltan el PIN y la fecha de ingreso de cada quien (el sueldo por semana ya está, el de la columna «Sueldo» de la lista del 16 al 21 de noviembre). Cuatro traen centavos: si esa semana incluía algo extra, se corrige su ficha a su sueldo de siempre.",
-    "Invitar a Migue como Superadministrador (su puesto es administrador del rancho; la app no tiene un perfil intermedio que lo deje hacer pagos, préstamos y cierres sin también lo contable).",
-    "Los 22 ranchos del Excel entraron sin hectáreas ni ubicación, y sin parcelas: sin parcelas no se puede pintar la tabla por cortes ni repartir costos. Ganado, General y las cinco bodegas del Excel no se subieron como ranchos: dime si alguno lo es.",
+    "Del personal que se subió de la lista de nómina (23 personas) faltan el PIN (al 3 de diciembre lo tiene una) y la fecha de ingreso (ninguna): Arranque → «Qué falta» los pide de una sentada y propone el PIN. El sueldo por semana ya está, el de la columna «Sueldo» de la lista del 16 al 21 de noviembre. Cuatro traen centavos: si esa semana incluía algo extra, se corrige su ficha a su sueldo de siempre.",
+    "La invitación con perfil de Dirección está abierta desde el 24 de noviembre y nadie la ha usado: se entra con «Es mi primera vez: crear mi cuenta» y ese mismo correo. (Migue ya tiene su cuenta de superadministrador desde el 3 de diciembre.)",
+    "Hay 11 ranchos (contando la nave) y 22 parcelas. A las 22 parcelas les faltan las hectáreas y el cultivo, y no hay ninguna siembra en el Calendario: sin eso los costos no se pueden ver por hectárea ni por cultivo. Sólo la nave tiene ubicación (hace falta para el mapa y para checar con el teléfono propio).",
     "Crear el repositorio privado de respaldos y sus tres secretos.",
     "Hacer la prueba de campo con la familia.",
     "Otorgarse el permiso para configurar la organización (Arranque → Cuentas), si la va a usar.",
@@ -1891,7 +1891,7 @@
     "El teléfono ligado guarda lo que ve la cuenta del encargado: por eso nunca se liga la de un administrador.",
     "El PIN no es identidad: lo que mueve dinero se hace con cuenta, y la base lo exige.",
     "La base gratuita se pausa si pasan varios días sin uso. Se reactiva sin perder nada.",
-    "Producción todavía no opera: ya tiene el personal de la lista de nómina (con su sueldo por semana, sin PIN) y los ranchos del Excel de rayas (sin hectáreas), pero ninguna parcela y ninguna fecha de inicio declarada."
+    "Producción todavía no opera (corte: 3 de diciembre): tiene 23 personas con su sueldo por semana (una con PIN, ninguna con fecha de ingreso), 11 ranchos y 22 parcelas (sin hectáreas ni cultivo), ninguna siembra, ningún gasto, ingreso ni actividad, y la fecha de inicio sin declarar."
   ],
   "nuevas": [
     {

@@ -25,6 +25,8 @@ export function revisar(e) {
   if (e.modulos.length !== 67 || new Set(ns).size !== 67 || ns.some((n, i) => n !== i + 1)) fallas.push("Los módulos deben ser 67, numerados del 1 al 67 sin repetir.");
   for (const m of e.modulos) { if (!ESTADOS.includes(m.estado)) fallas.push(`Módulo ${m.n}: estado desconocido «${m.estado}».`); if (m.estado !== "NO VERIFICADO" && !/auditoria_|entrega/.test(m.prueba)) fallas.push(`Módulo ${m.n} (${m.nombre}) dice ${m.estado} sin un recorrido de auditoría que lo respalde.`); if (m.estado === "PARCIAL" && (!m.falta || m.falta === "—")) fallas.push(`Módulo ${m.n}: PARCIAL sin decir qué falta.`); }
   for (const m of e.nuevas || []) if (m.estado !== "NO VERIFICADO" && !/auditoria_|entrega/.test(m.prueba)) fallas.push(`Lo nuevo «${m.nombre}» dice ${m.estado} sin un recorrido.`);
+  // Una nota de «qué falta» no puede seguir diciendo que un defecto está abierto cuando ya no queda ninguno abierto.
+  if (!e.defectos.some(d => d.estado === "abierto")) for (const m of [...e.modulos, ...(e.nuevas || [])]) if (/abierto\)/.test(m.falta || "")) fallas.push(`«${m.nombre}» dice que hay un defecto abierto y ya no queda ninguno.`);
   const dn = e.defectos.map(d => d.n);
   if (new Set(dn).size !== dn.length) fallas.push("Hay defectos con el mismo número.");
   for (const d of e.defectos) { if (!["corregido", "abierto"].includes(d.estado)) fallas.push(`Defecto ${d.n}: estado desconocido.`); if (d.estado === "corregido" && typeof d.publicado !== "boolean") fallas.push(`Defecto ${d.n}: corregido sin decir si está publicado.`); }
@@ -52,8 +54,8 @@ export function documento(e) {
     "| # | Módulo | Qué pasaba | Nivel | Estado |", "|---|---|---|---|---|", ...e.defectos.map(d => `| ${d.n} | ${d.modulo} | ${d.que} | ${d.nivel} | ${estadoDe(d)} |`), "",
     "## Lo que no se pudo ejecutar y por qué", "", ...e.no_se_pudo.map(x => `- ${x}`), "",
     "## Inventario", "", "| # | Módulo | Estado | Prueba | Qué se probó | Qué falta |", "|---|---|---|---|---|---|",
-    ...e.modulos.map(m => `| ${m.n} | ${m.nombre} | ${m.estado === "NO VERIFICADO" ? m.estado : `**${m.estado}**`} | ${m.prueba} | ${m.probado} | ${m.falta} |`), "",
-    ...((e.nuevas || []).length ? ["## Lo nuevo, fuera de los 67 (pedido por Luis el 23 nov)", "", "| Qué | Estado | Prueba | Qué se probó | Qué falta |", "|---|---|---|---|---|",
+    ...e.modulos.map(m => `| ${m.n} | ${m.nombre} | ${m.estado === "NO VERIFICADO" ? m.estado : `**${m.estado}**`} | ${m.prueba} | ${m.probado} | ${m.falta || "—"} |`), "",
+    ...((e.nuevas || []).length ? ["## Lo nuevo, fuera de los 67", "", "| Qué | Estado | Prueba | Qué se probó | Qué falta |", "|---|---|---|---|---|",
       ...e.nuevas.map(m => `| ${m.nombre} | **${m.estado}** | ${m.prueba} | ${m.probado} | ${m.falta || ""} |`), ""] : []),
     "## Orden en que sigue", "", ...e.orden.map((x, i) => `${i + 1}. ${x}`), "",
     "## Qué falta para decir «listo»", "", ...e.para_listo.map((p, i) => `${i + 1}. **${p.t}.** ${p.d}`), "",
@@ -134,7 +136,7 @@ ${e.defectos.map(d => `      <tr><td class="n">${d.n}</td><td>${h(d.modulo)}</td
   <section>
     <h2>Módulo por módulo</h2>
     <div class="tabla"><table><thead><tr><th>#</th><th>Módulo</th><th>Estado</th><th>Prueba</th><th>Qué se probó</th><th>Qué falta</th></tr></thead><tbody>
-${e.modulos.map(m => `      <tr><td class="n">${m.n}</td><td>${h(m.nombre)}</td><td>${sello(CLASE[m.estado], m.estado === "APROBADO" ? "Aprobado" : m.estado === "PARCIAL" ? "En parte" : "Sin verificar")}</td><td>${rico(m.prueba)}</td><td>${rico(m.probado)}</td><td>${rico(m.falta)}</td></tr>`).join("\n")}
+${e.modulos.map(m => `      <tr><td class="n">${m.n}</td><td>${h(m.nombre)}</td><td>${sello(CLASE[m.estado], m.estado === "APROBADO" ? "Aprobado" : m.estado === "PARCIAL" ? "En parte" : "Sin verificar")}</td><td>${rico(m.prueba)}</td><td>${rico(m.probado)}</td><td>${rico(m.falta || "—")}</td></tr>`).join("\n")}
     </tbody></table></div>
 ${(e.nuevas || []).length ? `    <h3>Lo nuevo, fuera de los 67</h3>
     <div class="tabla"><table><thead><tr><th>Qué</th><th>Estado</th><th>Prueba</th><th>Qué se probó</th><th>Qué falta</th></tr></thead><tbody>

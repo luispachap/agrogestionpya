@@ -21,3 +21,15 @@ test("un_modulo_no_se_aprueba_sin_un_recorrido_de_auditoria_que_lo_respalde", ()
   const e = leerEstado(); e.modulos[0] = { ...e.modulos[0], estado: "APROBADO", prueba: "calculos.test" };
   assert.ok(revisar(e).some(f => /sin un recorrido de auditoría/.test(f)));
 });
+test("un_modulo_sin_pendientes_dice_raya_y_nunca_undefined", () => {
+  const { md, html } = generar();
+  const filas = md.split("\n").filter(l => /^\| \d+ \| /.test(l));
+  assert.equal(filas.length >= 67, true);
+  assert.equal(filas.filter(l => /\| undefined \|$/.test(l)).length, 0, "un módulo sin «falta» debe decir —");
+  assert.equal(/<td>undefined<\/td>/.test(html), false);
+});
+test("una_nota_no_dice_que_un_defecto_sigue_abierto_si_ya_no_queda_ninguno", () => {
+  const e = leerEstado(); e.defectos = e.defectos.map(d => ({ ...d, estado: "corregido", publicado: true }));
+  e.modulos[16] = { ...e.modulos[16], falta: "El costo por kilo junta todas las temporadas (defecto 39, abierto)" };
+  assert.ok(revisar(e).some(f => /ya no queda ninguno/.test(f)));
+});
