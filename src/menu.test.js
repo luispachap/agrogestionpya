@@ -5,6 +5,7 @@ import { todaLaApp } from "./todaLaApp.js";
 import {
   GRUPOS, FUNCIONES, PANTALLAS_DE, DE_FABRICA, TOPE_BARRA, TOPE_INICIO, menuDe, menuAgrupado, pestanasDe, familiaDe, FAMILIAS, buscarEnMenu, prefsVacias, prefsDe, conPrefs,
   ancladasDe, enBarraDe, barraDe, ENFOQUES, faltaEnfoque, elegirEnfoque, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, masUsadas,
+  TARJETAS, estaQuitada, quitarTarjeta, ponerTarjeta, tarjetasPorVolver, buscarTarjetas,
 } from "./menu.js";
 
 const APP = todaLaApp();
@@ -201,4 +202,78 @@ test("la_barra_de_fabrica_no_gasta_dos_botones_en_la_misma_familia", () => {
   };
   for (const [rol, d] of Object.entries(DE_FABRICA)) revisar(rol, d.barra, rol);
   for (const e of ENFOQUES) revisar("admin", e.barra, e.id);
+});
+
+// ── Las tarjetas del inicio se quitan y se vuelven a encontrar (Luis, 5 dic) ──
+test("quitar_una_tarjeta_del_inicio_es_de_cada_quien_y_se_vuelve_a_poner", () => {
+  const p0 = prefsVacias();
+  assert.deepEqual(p0.quitadas, [], "de fábrica no hay nada quitado");
+  const p1 = quitarTarjeta(p0, "preguntas");
+  assert.ok(estaQuitada(p1, "preguntas") && !estaQuitada(p1, "empezar"));
+  assert.notEqual(p1, p0, "devuelve preferencias nuevas, no cambia las que recibió"); assert.deepEqual(p0.quitadas, []);
+  assert.equal(quitarTarjeta(p1, "preguntas"), p1, "quitarla dos veces no cambia nada (ni le pone otra hora al acomodo)");
+  assert.equal(quitarTarjeta(p1, "una-que-no-existe"), p1, "sólo se quita lo que está dado de alta como tarjeta");
+  const p2 = ponerTarjeta(p1, "preguntas");
+  assert.ok(!estaQuitada(p2, "preguntas")); assert.equal(ponerTarjeta(p2, "preguntas"), p2, "ponerla cuando ya está no cambia nada");
+  // Es de cada persona: en el mismo teléfono, lo que quitó una no se le quita a la otra.
+  const todas = conPrefs(conPrefs({}, "fito", p1), "migue", p0);
+  assert.ok(estaQuitada(prefsDe(todas, "fito"), "preguntas") && !estaQuitada(prefsDe(todas, "migue"), "preguntas"));
+  // Lo guardado con algo que ya no es una tarjeta (o repetido) no estorba.
+  assert.deepEqual(prefsDe({ x: { quitadas: ["preguntas", "preguntas", "ya-no-existe", 7] } }, "x").quitadas, ["preguntas"]);
+  assert.deepEqual(prefsDe({ x: { quitadas: "preguntas" } }, "x").quitadas, []);
+});
+
+test("solo_se_ofrece_volver_a_poner_la_tarjeta_que_hoy_tendria_algo_que_decir", () => {
+  const todo = quitarTarjeta(quitarTarjeta(prefsVacias(), "preguntas"), "empezar");
+  // Nada quitado: nada que ofrecer, haya lo que haya.
+  assert.deepEqual(tarjetasPorVolver("admin", prefsVacias(), { preguntas: 24, empezar: true }), []);
+  // El administrador quitó las dos y las dos tienen algo: se ofrecen con lo que dirían.
+  const dos = tarjetasPorVolver("admin", todo, { preguntas: 24, empezar: true });
+  assert.deepEqual(dos.map(x => x.id), ["empezar", "preguntas"], "en el orden en que salen en el inicio");
+  assert.equal(dos[1].dice, "Tiene 24 preguntas para ti"); assert.equal(dos[1].nombre, "AgroGestión te pregunta"); assert.ok(dos[0].dice && dos[0].icono);
+  assert.equal(tarjetasPorVolver("admin", todo, { preguntas: 1 })[0].dice, "Tiene 1 pregunta para ti");
+  assert.equal(tarjetasPorVolver("admin", todo, { preguntas: 20, delCampo: true })[0].dice, "Tiene 20 preguntas del campo, por si las sabes");
+  // Sin preguntas por contestar no se ofrece: ponerla y que no salga nada es peor que no ofrecerla.
+  assert.deepEqual(tarjetasPorVolver("agronomo", todo, { preguntas: 0 }), []);
+  assert.deepEqual(tarjetasPorVolver("agronomo", todo, {}), []);
+  // «Para empezar» deja de ofrecerse en cuanto hay un día de trabajo registrado: ya no tendría nada que decir.
+  assert.deepEqual(tarjetasPorVolver("admin", todo, { preguntas: 0, empezar: false }), []);
+  // A cada quien lo suyo: «Para empezar» es de la administración; al agrónomo no se le ofrece aunque la traiga quitada.
+  assert.deepEqual(tarjetasPorVolver("agronomo", todo, { preguntas: 3, empezar: true }).map(x => x.id), ["preguntas"]);
+  assert.deepEqual(tarjetasPorVolver("encargado", todo, { preguntas: 3, empezar: true }), [], "y a quien no tiene esas tarjetas, nada");
+  // Buscando en el menú también se encuentran, sin acentos ni mayúsculas.
+  assert.deepEqual(buscarTarjetas(dos, "PREGUNTA").map(x => x.id), ["preguntas"]);
+  assert.deepEqual(buscarTarjetas(dos, "gestion").map(x => x.id), ["preguntas"]);
+  assert.deepEqual(buscarTarjetas(dos, "empezar").map(x => x.id), ["empezar"]);
+  assert.deepEqual(buscarTarjetas(dos, "banco"), []); assert.deepEqual(buscarTarjetas(dos, "  "), []); assert.deepEqual(buscarTarjetas(null, "preguntas"), []);
+});
+
+test("lo_que_se_quito_del_inicio_sigue_a_la_persona_a_otro_aparato_y_dejarlo_como_venia_lo_regresa", () => {
+  // En el teléfono quitó la tarjeta hoy; en la computadora traía su acomodo de ayer, sin quitar nada.
+  const tel = sellarAcomodo(quitarTarjeta({ ...prefsVacias(), inicio: ["banco"] }, "preguntas"), "2026-12-05T10:00:00.000Z");
+  const compu = sellarAcomodo({ ...prefsVacias(), inicio: ["banco"] }, "2026-12-04T10:00:00.000Z");
+  assert.ok(estaQuitada(mezclarPrefs(compu, tel), "preguntas"), "la computadora toma lo más reciente: ahí tampoco sale");
+  assert.ok(estaQuitada(mezclarPrefs(tel, compu), "preguntas"), "y el teléfono no la revive por lo viejo de la nube");
+  assert.ok(!mismoAcomodo(tel, compu), "quitar una tarjeta es un cambio de acomodo: se sube");
+  assert.ok(mismoAcomodo(tel, { ...tel, uso: { banco: { n: 9 } } }), "el puro uso no");
+  // Si después la volvió a poner en la computadora, eso es lo más reciente y gana entero.
+  const compu2 = sellarAcomodo(ponerTarjeta(mezclarPrefs(compu, tel), "preguntas"), "2026-12-06T08:00:00.000Z");
+  assert.ok(!estaQuitada(mezclarPrefs(tel, compu2), "preguntas"));
+  // Lo guardado antes de que existiera esto no trae `quitadas`: es «nada quitado», no un error.
+  assert.deepEqual(mezclarPrefs({ inicio: ["banco"], cuando: "2026-11-01T00:00:00.000Z" }, null).quitadas, []);
+  // «Dejarlo como venía» regresa también las tarjetas.
+  assert.deepEqual(volverALoDeFabrica(tel).quitadas, []);
+});
+
+test("cada_tarjeta_que_se_puede_quitar_tiene_nombre_icono_y_dueno_y_la_pantalla_la_usa", () => {
+  for (const [id, t] of Object.entries(TARJETAS)) {
+    assert.ok(t.nombre && t.sub && t.icono, id);
+    assert.ok(Array.isArray(t.perfiles) && t.perfiles.length > 0 && t.perfiles.every(r => PANTALLAS_DE[r]), `${id}: sus perfiles existen`);
+    assert.ok(new RegExp(`"${t.icono}":`).test(ICONOS), `${id}: su icono está en el mapa de iconos`);
+    assert.ok(APP.includes(`useTarjetaDelInicio("${id}")`), `${id}: la tarjeta que sale en el inicio trae su ✕`);
+    assert.ok(APP.includes(`aria-label="${t.nombre}"`), `${id}: la tarjeta se llama igual que como se ofrece volver a ponerla`);
+  }
+  // El renglón para volver a ponerlas está en «Tus accesos» y en el menú, y los dos leen la misma lista.
+  assert.ok((APP.match(/<TarjetasQuitadas /g) || []).length >= 2, "en los dos lados");
+  assert.ok(/tarjetas: tarjetasMenu/.test(APP) && /tarjetasPorVolver\(rolMenu, prefsMenu, estado\)/.test(APP), "la lista sale de lo que la persona quitó y de lo que hoy hay");
 });

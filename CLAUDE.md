@@ -796,6 +796,9 @@ Usuarios reales de la app:
     `quien_puede_corregir_y_no_dar_de_alta_sube_su_correccion…` (contrato) falla si falta.
   - `borrar_registro()` se redefinió: con `borra_lo_suyo` borra sólo lo que tiene `creado_por` = su cuenta, y ya dice la
     verdad sobre si borró algo (antes contestaba «sí» siempre).
+  - **Una hoja CAMBIA lo que existe; no lo quita para volverlo a poner**: `alter policy` y `create or replace trigger` /
+    `function`, no `drop … ; create …`. Así no hay un instante sin regla ni sin candado, y si lo que se iba a cambiar no
+    existe, la hoja truena en vez de dejar dos reglas. La hoja 60 se reescribió así (misma base: siete huellas iguales).
   - Ataques: `pruebas/base/agronomo.test.mjs` (12). La nube de imitación ya aplica la letra chica (`con_letra_chica`),
     anota quién dio de alta cada renglón, conserva la lápida al subir encima y **pide permiso para borrar**.
   - `siembraNueva` (`ciclos.js`): UNA forma de siembra, para el Calendario y para las preguntas.
@@ -822,7 +825,19 @@ Usuarios reales de la app:
   empezar» (`plegadaDeEntrada`): lo primero es lo de hoy, y el inicio tiene que caber en menos de dos pantallas (lo mide
   `menu_navegador.py`; con la tarjeta abierta se pasó). Al preguntar qué hay sembrado se enseñan los cuatro cultivos más
   usados (por lo ya dicho, no por suposición) y «Otro cultivo…» abre los demás. Recorrido:
-  `pruebas/auditoria_preguntas_navegador.py` (57): tres teléfonos, de la factura a la parcela.
+  `pruebas/auditoria_preguntas_navegador.py` (80): tres teléfonos, de la factura a la parcela.
+- **LAS TARJETAS DEL INICIO SE QUITAN Y SE VUELVEN A ENCONTRAR (Luis, 5 dic: «una forma de quitar las tarjetas esas… o de
+  encontrarlas una vez que las quitas»).** `TARJETAS` (`menu.js`): «Para empezar» y «AgroGestión te pregunta» traen su ✕
+  (`useTarjetaDelInicio`, `piezas.jsx`). **Quitar no apaga ni borra nada**: es parte del ACOMODO de cada quien
+  (`prefs.quitadas`: sube a su renglón de `preferencias`, la sigue a sus otros aparatos, vale lo último que decidió, y
+  «Dejarlo como venía» las regresa). Al quitarla queda en su lugar, mientras siga en el inicio, un renglón que dice dónde
+  quedó y deja deshacer. **Se vuelve a poner en dos lados que leen la misma lista** (`m.tarjetas` ←
+  `tarjetasPorVolver`): al final de «Tus accesos» y arriba del Menú (`<TarjetasQuitadas>`; buscando «preguntas» también
+  sale). Sólo se ofrece la que HOY tendría algo que decir (preguntas por contestar; «Para empezar» mientras no haya un
+  día de trabajo registrado): ponerla y que no salga nada es peor que no ofrecerla. Quien la vuelve a poner quiere
+  verla: abre desplegada y se trae a la vista. «Ahora no» sigue siendo sólo plegarla por esa vez. **Una tarjeta nueva que
+  salga sola en el inicio se da de alta en `TARJETAS` y usa el gancho** (hay prueba). Lo de seguridad (no entrar, no
+  cortar) NO es una tarjeta de éstas: no se quita. Recorrido: sección 8 de `auditoria_preguntas_navegador.py`.
 - **LA PUERTA DEL CONTADOR (5 dic).** Quien sube una factura en Papeles casi nunca sabe si eso llegó a la bodega: dice
   «ahora no», el gasto queda `por_clasificar` y **se vuelve pregunta** para la administración del rancho. Lo que salió de
   recorrerlo y no se rompe:

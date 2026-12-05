@@ -8,7 +8,7 @@ import { ajusteVigente, cambiarAjuste, AJUSTES } from "./cuadrillas.js";
 import { recibirCompra, valuar as valuarEntrada, valorDelInventario, resumenDeAjustes as resumenDeAjustesAlm, costoDeConsumos as costoDeConsumosAlm } from "./movimientos.js";
 import { conciliarMaquinaria } from "./vehiculos.js";
 import { indirectoDe, costoCompleto } from "./indirectos.js";
-import { alternarInicio, masUsadas, ancladasConDatos, ENFOQUES, faltaEnfoque, elegirEnfoque } from "./menu.js";
+import { alternarInicio, masUsadas, ancladasConDatos, ENFOQUES, faltaEnfoque, elegirEnfoque, TARJETAS, estaQuitada, quitarTarjeta, ponerTarjeta } from "./menu.js";
 import { supabaseListo } from "./supabase";
 import { revisarAlta } from "./acceso.js";
 import { necesidadDeLaSemana } from "./pagos.js";
@@ -23,7 +23,7 @@ import { seguridadDeParcela } from "./lectura.js";
 import { esReferencia } from "./archivos.js";
 import { enlaceDeArchivo } from "./almacenArchivos.js";
 import { pideBuscador, HORAS_RAPIDAS, coincide } from "./facilidad.js";
-import { preguntasDe, contestar, mesEnPalabras } from "./preguntas.js";
+import { preguntasDe, contestar, mesEnPalabras, cuantasFaltan } from "./preguntas.js";
 import { queFalta } from "./arranque.js";
 
 // El resultado y el flujo del rancho: TODAS las pantallas los sacan de aquí, para que digan lo mismo.
@@ -1104,6 +1104,51 @@ export function RecepcionDeCompras({ data, add, session = {} }) {
 // ════════════════════════════════════════════════════════════════════════
 export const MenuCtx = createContext(null);
 
+// QUITAR UNA TARJETA DEL INICIO Y VOLVER A ENCONTRARLA (Luis, 5 dic). Cada tarjeta que sale sola en el inicio («Para
+// empezar», «AgroGestión te pregunta») trae su ✕. Al quitarla queda, mientras la persona siga en su inicio, un renglón
+// que dice dónde se vuelve a poner y deja deshacerlo. Qué está quitado vive en el acomodo de cada quien (`quitadas`,
+// menu.js): es suyo y lo sigue a sus otros aparatos. Se vuelve a poner en «Tus accesos» y en el menú (`m.tarjetas`).
+export function useTarjetaDelInicio(id) {
+  const m = useContext(MenuCtx);
+  const [recien, setRecien] = useState(false);
+  const quitada = !!m && estaQuitada(m.prefs, id);
+  // Al volver a ponerla (desde «Tus accesos», el menú o «Deshacer») se trae a la vista: quedó arriba de donde se tocó.
+  const ref = useRef(null), antes = useRef(quitada);
+  useEffect(() => {
+    if (antes.current && !quitada) ref.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    antes.current = quitada;
+  }, [quitada]);
+  if (!m) return { quitada: false, boton: null, aviso: null, ref };
+  const nombre = TARJETAS[id].nombre;
+  const seOfrece = (m.tarjetas || []).some(t => t.id === id);
+  const boton = <button type="button" className="tarjeta-x" aria-label={`Quitar «${nombre}» de mi inicio`} title="Quitar de mi inicio" onClick={() => { setRecien(true); m.cambiar(p => quitarTarjeta(p, id)); }}>✕</button>;
+  const aviso = quitada && recien
+    ? <div className="deshacer tarjeta-quitada" role="status">
+        <span>Quité «{nombre}» de tu inicio. {seOfrece ? "Se vuelve a poner en «Tus accesos», aquí abajo, o en el Menú." : "Cuando tenga algo que decirte, se vuelve a poner en «Tus accesos» o en el Menú."}</span>
+        <button className="btn btn-outline btn-sm" onClick={() => { setRecien(false); m.cambiar(p => ponerTarjeta(p, id)); }}>Deshacer</button>
+      </div>
+    : null;
+  return { quitada, boton, aviso, ref };
+}
+// El renglón que la deja volver a poner. Va en «Tus accesos» y en el menú: el mismo en los dos lados.
+export function TarjetasQuitadas({ lista, alPoner, titulo = "Quitaste de tu inicio" }) {
+  if (!lista?.length) return null;
+  return (
+    <div role="region" aria-label="Tarjetas que quitaste de tu inicio">
+      <div className="acc-tit">{titulo}</div>
+      {lista.map(t => (
+        <div key={t.id} className="mn-fila mn-volver">
+          <button className="mn-ir" aria-label={`Volver a poner «${t.nombre}» en mi inicio`} onClick={() => alPoner(t.id)}>
+            <span className="mn-ic"><Ic e={t.icono} /></span>
+            <span className="mn-tx"><span className="mn-n">{t.nombre}</span><span className="mn-s">{t.dice}</span></span>
+            <span className="mn-chip">Volver a poner</span>
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // Lo que cada quien ancló + lo que más abre. Reemplaza a la pared de tarjetas.
 export function AccesosInicio() {
   const m = useContext(MenuCtx);
@@ -1144,6 +1189,7 @@ export function AccesosInicio() {
           </div>
         ))}
       </>}
+      <TarjetasQuitadas lista={m.tarjetas} alPoner={(id) => m.cambiar(p => ponerTarjeta(p, id))} />
       <button className="acc-todo" onClick={() => m.abrir(false)}><Ic name="menu" /> Ver todo el menú</button>
     </div>
   </>);
@@ -1472,8 +1518,12 @@ export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = f
   const lista = todas.filter(p => !saltadas.includes(p.id));
   const p = lista[0];
   // Cuántas faltan se cuenta con las SUYAS; las que sabe mejor otra persona (al administrador, las del campo) van aparte.
-  const mias = lista.filter(x => !x.deOtro).length, cuantas = mias || lista.length;
+  const { mias, cuantas } = cuantasFaltan(lista);
   const plegar = (v) => { PLEGADA[yo] = v; setPlegada(v); };
+  // Se puede quitar del inicio (✕) y volver a poner. Quien la vuelve a poner quiere verla: abre desplegada.
+  const tarjeta = useTarjetaDelInicio("preguntas");
+  const estabaQuitada = useRef(tarjeta.quitada);
+  useEffect(() => { if (estabaQuitada.current && !tarjeta.quitada) plegar(false); estabaQuitada.current = tarjeta.quitada; }, [tarjeta.quitada]);   // eslint-disable-line react-hooks/exhaustive-deps
   const saltar = () => { const n = [...saltadas, p.id]; SALTADAS[yo] = n; setSaltadas(n); setR({}); setBusca(""); setDice(null); };
   const volver = () => { SALTADAS[yo] = []; setSaltadas([]); setDice(null); };
   const guardar = (resp) => {
@@ -1483,18 +1533,25 @@ export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = f
     setR({}); setBusca("");
     setDice({ ok: true, txt: res.dice, papel: res.cargarAlAlmacen ? (data.egresos || []).find(e => e.id === p.sobre.id)?.origenLectura || null : null });
   };
+  if (tarjeta.quitada) return tarjeta.aviso;
   if (!todas.length && !dice) return null;
   const aviso = dice && <div className="preg-dice" role="status" style={{ color: dice.ok ? "var(--safe)" : "var(--danger)" }}>{dice.ok ? "✓ " : ""}{dice.txt}
     {dice.papel && onIr && <button className="acc-link" style={{ display: "block", padding: "6px 0 0" }} onClick={() => onIr("papeles", { almacenDe: dice.papel })}>Darle entrada en el almacén a lo que trae ese papel ›</button>}</div>;
   if (plegada) return (
-    <div className="card preg preg-min" role="region" aria-label="AgroGestión te pregunta">
-      <button className="preg-plegada" onClick={() => plegar(false)}><Ic e="💬" /> <span>AgroGestión tiene {cuantas === 1 ? "1 pregunta" : `${cuantas} preguntas`} {mias ? "para ti" : "del campo, por si las sabes"}</span><span className="acc-link">Contestar</span></button>
+    <div className="card preg preg-min" role="region" aria-label="AgroGestión te pregunta" ref={tarjeta.ref}>
+      <div className="preg-min-fila">
+        <button className="preg-plegada" onClick={() => plegar(false)}><Ic e="💬" /> <span>AgroGestión tiene {cuantas === 1 ? "1 pregunta" : `${cuantas} preguntas`} {mias ? "para ti" : "del campo, por si las sabes"}</span><span className="acc-link">Contestar</span></button>
+        {tarjeta.boton}
+      </div>
     </div>);
   return (
-    <div className="card preg" role="region" aria-label="AgroGestión te pregunta" style={{ borderColor: "var(--accent)" }}>
-      <div className="flex-b" style={{ marginBottom: 4 }}>
-        <div className="card-title" style={{ margin: 0 }}><Ic e="💬" /> AgroGestión te pregunta</div>
-        {p && <span className="text-xs text-muted" aria-label="Cuántas faltan">{p.deOtro ? `del campo: ${lista.length}` : cuantas === 1 ? "es la última" : `faltan ${cuantas}`}</span>}
+    <div className="card preg" role="region" aria-label="AgroGestión te pregunta" style={{ borderColor: "var(--accent)" }} ref={tarjeta.ref}>
+      <div className="tarjeta-cab">
+        <div className="tarjeta-cab-tx">
+          <div className="card-title" style={{ margin: 0 }}><Ic e="💬" /> AgroGestión te pregunta</div>
+          {p && <span className="text-xs text-muted" aria-label="Cuántas faltan">{p.deOtro ? `del campo: ${lista.length}` : cuantas === 1 ? "es la última" : `faltan ${cuantas}`}</span>}
+        </div>
+        {tarjeta.boton}
       </div>
       {aviso}
       {!p && <div className="text-sm" style={{ marginTop: 6 }}>
@@ -1528,7 +1585,7 @@ export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = f
 
         {p.forma === "numero" && <form className="inp-row" onSubmit={e => { e.preventDefault(); guardar({ hectareas: r.numero }); }}>
           <input className="inp" type="number" min="0" step="0.01" placeholder={p.unidad} aria-label={`${p.unidad} de ${p.sobre.nombre}`} value={r.numero ?? ""} onChange={e => setR({ numero: e.target.value })} />
-          <button className="btn btn-accent" style={{ width: "auto", padding: "0 18px" }}>Guardar</button>
+          <button className="btn btn-accent" style={{ width: "auto", padding: "0 18px", alignSelf: "stretch", minHeight: 46 }}>Guardar</button>
         </form>}
 
         {p.forma === "etiqueta" && <form onSubmit={e => { e.preventDefault(); guardar({ reentradaDias: r.re, carenciaDias: r.ca }); }}>
@@ -1541,7 +1598,7 @@ export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = f
 
         {p.forma === "fecha" && <form className="inp-row" onSubmit={e => { e.preventDefault(); guardar({ fecha: r.fecha }); }}>
           <input className="inp" type="date" max={hoy} aria-label={`Fecha de ingreso de ${p.sobre.nombre}`} value={r.fecha ?? ""} onChange={e => setR({ fecha: e.target.value })} />
-          <button className="btn btn-accent" style={{ width: "auto", padding: "0 18px" }}>Guardar</button>
+          <button className="btn btn-accent" style={{ width: "auto", padding: "0 18px", alignSelf: "stretch", minHeight: 46 }}>Guardar</button>
         </form>}
 
         {p.forma === "destino" && !r.enParcela && <div className="preg-opciones preg-columna">

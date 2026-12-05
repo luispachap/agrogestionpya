@@ -122,6 +122,14 @@ export function preguntasDe(data = {}, { rol, hoy } = {}) {
 const entero = (v) => (String(v ?? "").trim() !== "" && /^\d+$/.test(String(v).trim()) ? Number(v) : null);
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
+// CUÁNTAS FALTAN se cuenta con las SUYAS; si no tiene ninguna propia, con las que sabe mejor otra persona (a la
+// administración, las del campo). Lo usan la tarjeta y el renglón que la deja volver a poner: dicen lo mismo.
+export function cuantasFaltan(lista) {
+  const todas = Array.isArray(lista) ? lista : [];
+  const mias = todas.filter(x => !x.deOtro).length;
+  return { mias, cuantas: mias || todas.length, delCampo: !mias && todas.length > 0 };
+}
+
 export const idDeSiembraDicha = (parcelaId, cultivoId, mes) => `si-dicho-${parcelaId}-${cultivoId}-${mes}`;
 
 // QUÉ SE ESCRIBE con una respuesta. No guarda nada: devuelve `escribir` (alta o corrección, en orden) y lo que se le

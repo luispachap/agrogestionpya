@@ -261,14 +261,44 @@ export function buscarEnMenu(rol, texto) {
   return conDatos(permitidas(rol).filter(id => FUNCIONES[id] && (plano(FUNCIONES[id].nombre).includes(q) || plano(FUNCIONES[id].sub).includes(q))));
 }
 
+// ── Las tarjetas del inicio que cada quien puede quitar (Luis, 5 dic: «una forma de quitar las tarjetas esas… o de
+// encontrarlas una vez que las quitas») ──
+// «Para empezar» y «AgroGestión te pregunta» salen solas en el inicio. Quitar una NO apaga ni borra nada: deja de salir
+// en el inicio de ESA persona, y se vuelve a poner desde «Tus accesos» o desde el menú. Es parte de su acomodo: la sigue
+// a cualquier aparato donde entre con su cuenta. Una tarjeta nueva que se pueda quitar se da de alta aquí.
+export const TARJETAS = {
+  empezar: { nombre: "Para empezar", icono: "🏁", sub: "Por dónde se empieza: lo de hoy, los PIN y las parcelas", perfiles: ["admin"] },
+  preguntas: { nombre: "AgroGestión te pregunta", icono: "💬", sub: "Lo que le falta saber a la app, una pregunta a la vez", perfiles: ["admin", "agronomo"] },
+};
+const quitadasDe = (p) => (Array.isArray(p?.quitadas) ? [...new Set(p.quitadas.filter(id => TARJETAS[id]))] : []);
+export const estaQuitada = (prefs, id) => quitadasDe(prefs).includes(id);
+export const quitarTarjeta = (prefs, id) => (!TARJETAS[id] || estaQuitada(prefs, id) ? prefs : { ...prefs, quitadas: [...quitadasDe(prefs), id] });
+export const ponerTarjeta = (prefs, id) => (estaQuitada(prefs, id) ? { ...prefs, quitadas: quitadasDe(prefs).filter(x => x !== id) } : prefs);
+// Lo que se le ofrece VOLVER A PONER: lo que esta persona quitó, es de su perfil y HOY tendría algo que decir. Una
+// tarjeta que no enseñaría nada no se ofrece: ponerla y que no salga nada es peor que no ofrecerla.
+// `estado` lo arma quien tiene los datos: { preguntas: cuántas hay por contestar, delCampo: si ninguna es suya,
+// empezar: si todavía no hay ningún día de trabajo registrado }.
+export function tarjetasPorVolver(rol, prefs, estado = {}) {
+  return Object.keys(TARJETAS).filter(id => estaQuitada(prefs, id) && TARJETAS[id].perfiles.includes(rol)).map(id => {
+    if (id !== "preguntas") return estado[id] ? { id, ...TARJETAS[id], dice: TARJETAS[id].sub } : null;
+    const n = Math.max(0, Math.floor(Number(estado.preguntas) || 0));
+    if (!n) return null;
+    const cuantas = n === 1 ? "1 pregunta" : `${n} preguntas`;
+    return { id, ...TARJETAS[id], dice: estado.delCampo ? `Tiene ${cuantas} del campo, por si las sabes` : `Tiene ${cuantas} para ti` };
+  }).filter(Boolean);
+}
+// Buscando en el menú también se encuentran («preguntas», «empezar»).
+export const buscarTarjetas = (lista, texto) => { const q = plano(texto); return q ? (lista || []).filter(t => plano(t.nombre).includes(q) || plano(t.dice).includes(q)) : []; };
+
 // Las preferencias de UNA persona. `null` en barra/inicio = todavía no acomoda
 // nada y se le enseña lo de fábrica de su perfil; una lista vacía es SU decisión.
-export const prefsVacias = () => ({ barra: null, inicio: null, enfoque: null, ocultos: [], cuando: null, uso: {} });
+export const prefsVacias = () => ({ barra: null, inicio: null, enfoque: null, ocultos: [], quitadas: [], cuando: null, uso: {} });
 export function prefsDe(todas, quien) {
   const p = (todas && quien && todas[quien]) || {};
   return {
     barra: Array.isArray(p.barra) ? p.barra : null, inicio: Array.isArray(p.inicio) ? p.inicio : null,
     enfoque: typeof p.enfoque === "string" ? p.enfoque : null, ocultos: Array.isArray(p.ocultos) ? p.ocultos : [],
+    quitadas: quitadasDe(p),
     cuando: typeof p.cuando === "string" ? p.cuando : null, uso: p.uso && typeof p.uso === "object" ? p.uso : {},
   };
 }
@@ -314,7 +344,7 @@ export function moverEnInicio(rol, prefs, id, dir) {
   const n = [...ya]; [n[i], n[j]] = [n[j], n[i]];
   return { ...prefs, inicio: n };
 }
-export const volverALoDeFabrica = (prefs) => ({ ...prefs, barra: null, inicio: null, ocultos: [] });
+export const volverALoDeFabrica = (prefs) => ({ ...prefs, barra: null, inicio: null, ocultos: [], quitadas: [] });
 
 // Cada vez que se abre una pantalla del menú, se cuenta. Sólo eso: cuántas
 // veces y cuándo fue la última. No se guarda qué se hizo adentro.
@@ -343,7 +373,7 @@ export const ancladasConDatos = (rol, prefs) => conDatos(ancladasDe(rol, prefs))
 // se cambió: gana el más reciente, entero, no una mezcla de los dos. El uso sí
 // se junta: de cada pantalla se queda la cuenta más alta.
 export const sellarAcomodo = (prefs, cuando) => ({ ...prefs, cuando });
-const acomodoDe = (p) => ({ barra: p.barra, inicio: p.inicio, enfoque: p.enfoque, ocultos: p.ocultos, cuando: p.cuando });
+const acomodoDe = (p) => ({ barra: p.barra, inicio: p.inicio, enfoque: p.enfoque, ocultos: p.ocultos, quitadas: p.quitadas, cuando: p.cuando });
 export function mezclarPrefs(local, nube) {
   const l = prefsDe({ x: local }, "x"), n = prefsDe({ x: nube }, "x");
   const ganaNube = !!n.cuando && (!l.cuando || n.cuando > l.cuando);

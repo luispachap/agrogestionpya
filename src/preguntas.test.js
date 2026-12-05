@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { preguntasDe, contestar, mesesHacia, EN_DESCANSO, CLASES } from "./preguntas.js";
+import { preguntasDe, contestar, mesesHacia, EN_DESCANSO, CLASES, cuantasFaltan } from "./preguntas.js";
 import { conNacimiento } from "./calculos.js";
 import { queFalta } from "./arranque.js";
 import { claseDeInsumo } from "./resultado.js";
@@ -202,4 +202,11 @@ test("el_modulo_de_preguntas_no_guarda_nada_ni_toca_permisos", () => {
   const src = readFileSync(new URL("./preguntas.js", import.meta.url), "utf8");
   assert.ok(!/localStorage|supabase|setData|fetch\(/.test(src.replace(/\/\/[^\n]*/g, "")), "es puro: dice qué escribir, no lo escribe");
   assert.deepEqual(Object.keys(CLASES).sort(), ["destino", "etiqueta", "hectareas", "ingreso", "siembra"]);
+});
+
+test("cuantas_faltan_se_cuenta_con_las_suyas_y_si_no_tiene_con_las_del_campo", () => {
+  assert.deepEqual(cuantasFaltan([{ id: "a" }, { id: "b" }, { id: "c", deOtro: "el agrónomo" }]), { mias: 2, cuantas: 2, delCampo: false });
+  assert.deepEqual(cuantasFaltan([{ id: "c", deOtro: "el agrónomo" }, { id: "d", deOtro: "el agrónomo" }]), { mias: 0, cuantas: 2, delCampo: true }, "sin ninguna propia se dicen las que sabe mejor otra persona");
+  assert.deepEqual(cuantasFaltan([]), { mias: 0, cuantas: 0, delCampo: false });
+  assert.deepEqual(cuantasFaltan(null), { mias: 0, cuantas: 0, delCampo: false }, "sin lista no truena: no hay nada que preguntar");
 });

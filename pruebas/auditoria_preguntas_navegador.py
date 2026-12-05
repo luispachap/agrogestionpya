@@ -102,6 +102,8 @@ with sync_playwright() as p:
     toca(F, PREG(F).get_by_role("button", name="Listo: Ajo en 21 parcelas"), 600); t = texto(F); sb = datos(F)["siembras"]
     caso("con cuatro toques quedó dicho lo de 21 parcelas: cada una con SU siembra de ajo de octubre, a nombre del agrónomo y sin presupuesto", F.toques == 4 and len(sb) == 21 and len({s["parcelaId"] for s in sb}) == 21 and all(s["cultivoId"] == "cul_ajo" and s["fechaSiembra"] == "2026-10-01" and s["fechaCosechaEstimada"] == "2027-04-29" and s["registradoPor"]["id"] == AGR["id"] and "presupuesto" not in s for s in sb), (F.toques, len(sb), sb[:1]))
     caso("lo dice («Ajo en 21 parcelas, sembrado en octubre de 2026») y sigue con lo que falta: las hectáreas", "Ajo en 21 parcelas, sembrado en octubre de 2026" in t and "¿Cuántas hectáreas tiene ALAMOS 1?" in t and "faltan 22" in t, t[:300])
+    gb = PREG(F).get_by_role("button", name="Guardar").bounding_box()
+    caso("el botón de guardar la respuesta mide lo de un dedo (medía 17 px de alto: no traía relleno)", gb["height"] >= 40 and gb["width"] >= 60, gb)
     PREG(F).get_by_label("hectáreas de ALAMOS 1").fill("0"); PREG(F).get_by_role("button", name="Guardar").click(); F.wait_for_timeout(300); t = texto(F)
     caso("un cero no es una superficie: dice por qué y no guarda nada", "mayor que cero" in t and not next(x for x in datos(F)["parcelas"] if x["id"] == "p-a0").get("hectareas"), t[:200])
     PREG(F).get_by_label("hectáreas de ALAMOS 1").fill("4.5"); PREG(F).get_by_label("hectáreas de ALAMOS 1").press("Enter"); F.wait_for_timeout(400); t = texto(F)
@@ -229,6 +231,64 @@ with sync_playwright() as p:
     # ══════════ 7 · EN LA COMPUTADORA ══════════
     D = aparato(AGR, "18:00", ancho=1280, alto=800); ancho = D.evaluate("() => document.documentElement.scrollWidth"); foto(D, "09-computadora")
     caso("en la computadora la pregunta se ve igual y nada se sale de lo ancho", PREG(D).count() == 1 and "¿Cuántas hectáreas tiene" in texto(D) and ancho <= 1280, (ancho, texto(D)[:200]))
+
+    # ══════════ 8 · QUITAR LAS TARJETAS DEL INICIO Y VOLVER A ENCONTRARLAS (Luis, 5 dic) ══════════
+    QUITAR = lambda pg, nombre: pg.get_by_role("button", name=f"Quitar «{nombre}» de mi inicio")
+    PONER = lambda pg, nombre: pg.get_by_role("button", name=f"Volver a poner «{nombre}» en mi inicio")
+    GUARDADAS = lambda pg: pg.get_by_role("region", name="Tarjetas que quitaste de tu inicio")
+    EMPEZAR = lambda pg: pg.get_by_role("region", name="Para empezar")
+    prefs = lambda c: dat(nube.t.get("preferencias", {}).get(c["id"], {}))
+    del_rancho = lambda: [s for s in nube.subidas if s[0] != "preferencias"]
+    turno(F); ir(F, "home"); F.evaluate("() => window.scrollTo(0, 0)"); F.wait_for_timeout(200); t = texto(F)
+    faltan = int(re.search(r"faltan (\d+)", t).group(1)); antes = (len(del_rancho()), len(datos(F)["siembras"]), sum(1 for x in datos(F)["parcelas"] if x.get("hectareas")))
+    x = QUITAR(F, "AgroGestión te pregunta"); caja = x.bounding_box() if x.count() else {}; foto(F, "10-tarjeta-con-su-x")
+    caso("la tarjeta de preguntas trae su ✕ para quitarla del inicio: del tamaño de un dedo y a la vista", x.count() == 1 and caja["width"] >= 40 and caja["height"] >= 40 and caja["y"] >= 0 and caja["y"] + caja["height"] <= 820, caja)
+    F.toques = 0; toca(F, x, 400); t = cuerpo(F)
+    caso("un toque la quita: ya no está en el inicio, y en su lugar dice que la quitó, dónde se vuelve a poner y deja deshacerlo", F.toques == 1 and PREG(F).count() == 0 and "Quité «AgroGestión te pregunta» de tu inicio" in t and "Tus accesos" in t and "Menú" in t and F.get_by_role("button", name="Deshacer").count() == 1, t[:400])
+    g = GUARDADAS(F); tg = plano(g.inner_text()) if g.count() else ""; foto(F, "11-quitada", True)
+    caso("en «Tus accesos» queda un renglón con su nombre y cuántas preguntas tiene (las mismas que decía la tarjeta)", "QUITASTE DE TU INICIO" in tg.upper() and "AgroGestión te pregunta" in tg and f"Tiene {faltan} preguntas para ti" in tg and "Volver a poner" in tg, tg)
+    caso("no usa palabras que no se dicen en el rancho", not PALABRAS.findall(cuerpo(F).lower()))
+    toca(F, F.get_by_role("button", name="Deshacer"), 500); t = texto(F) if PREG(F).count() else ""
+    caso("«Deshacer» la regresa a su lugar, abierta en su pregunta, y el renglón de «Tus accesos» se va", f"faltan {faltan}" in t and "¿" in t and GUARDADAS(F).count() == 0 and "Quité «" not in cuerpo(F), t[:200])
+    toca(F, QUITAR(F, "AgroGestión te pregunta")); F.wait_for_timeout(2600); hora(F)
+    caso("lo que quitó es parte de SU acomodo: sube a su renglón de preferencias y al de nadie más", prefs(AGR).get("quitadas") == ["preguntas"] and not prefs(ADM).get("quitadas") and not prefs(CON).get("quitadas"), [prefs(AGR), prefs(ADM), prefs(CON)])
+    refresca(F); t = cuerpo(F)
+    caso("al volver a abrir la app sigue quitada (ya no sale sola), sin el aviso, y el renglón para volver a ponerla sigue en «Tus accesos»", PREG(F).count() == 0 and "Quité «" not in t and GUARDADAS(F).count() == 1 and PONER(F, "AgroGestión te pregunta").count() == 1, t[:300])
+    toca(F, F.locator(".bn-item", has_text="Menú"), 400); hoja = F.locator(".mn-hoja"); th = plano(hoja.inner_text()); foto(F, "12-en-el-menu")
+    caso("en el Menú también está: «Quitaste de tu inicio», con su nombre y cuántas preguntas tiene", hoja.get_by_role("region", name="Tarjetas que quitaste de tu inicio").count() == 1 and "AgroGestión te pregunta" in th and f"Tiene {faltan} preguntas para ti" in th, th[:300])
+    hoja.locator("input.inp").first.fill("pregun"); F.wait_for_timeout(300); th = plano(hoja.inner_text())
+    caso("buscando «pregun» en el menú también sale (y no dice «no hay nada con ese nombre»)", PONER(hoja, "AgroGestión te pregunta").count() == 1 and "No hay nada con ese nombre" not in th, th[:300])
+    hoja.locator("input.inp").first.fill("no existe esto"); F.wait_for_timeout(300)
+    caso("y buscando otra cosa que no existe, no sale y sí lo dice", PONER(hoja, "AgroGestión te pregunta").count() == 0 and "No hay nada con ese nombre" in plano(hoja.inner_text()))
+    hoja.locator("input.inp").first.fill("pregun"); F.wait_for_timeout(300); F.toques = 0
+    toca(F, PONER(hoja, "AgroGestión te pregunta"), 700); t = texto(F) if PREG(F).count() else ""
+    caso("al tocarla ahí se cierra el menú, queda en su inicio y la tarjeta está otra vez, abierta en su pregunta", F.toques == 1 and F.locator(".mn-hoja").count() == 0 and f"faltan {faltan}" in t and "¿" in t and GUARDADAS(F).count() == 0, t[:200])
+    ahora = (len(del_rancho()), len(datos(F)["siembras"]), sum(1 for x in datos(F)["parcelas"] if x.get("hectareas")))
+    caso("quitar y volver a poner no contestó, borró ni subió nada del rancho: sólo cambió su acomodo", ahora == antes, (antes, ahora))
+    # Lo que quitó lo sigue a sus otros aparatos: la misma cuenta en la computadora.
+    turno(F); toca(F, QUITAR(F, "AgroGestión te pregunta")); F.wait_for_timeout(2600); hora(F)
+    refresca(D); t = cuerpo(D)
+    caso("en su computadora, con la misma cuenta, tampoco sale ya, y ahí también se le ofrece volver a ponerla", PREG(D).count() == 0 and GUARDADAS(D).count() == 1 and D.evaluate("() => document.documentElement.scrollWidth") <= 1280, t[:300])
+    PONER(D, "AgroGestión te pregunta").click(); D.wait_for_timeout(2600); hora(D)
+    caso("la vuelve a poner desde «Tus accesos» de la computadora: sale otra vez y eso también sube", PREG(D).count() == 1 and GUARDADAS(D).count() == 0 and prefs(AGR).get("quitadas") == [], prefs(AGR))
+    refresca(F)
+    caso("y en el teléfono vuelve a salir sola: vale lo último que la persona decidió, en el aparato que sea", PREG(F).count() == 1 and GUARDADAS(F).count() == 0, cuerpo(F)[:200])
+    # La administración: «Para empezar» también se quita; las preguntas se quitan igual estando plegadas.
+    refresca(A); A.evaluate("() => window.scrollTo(0, 0)"); alto = A.evaluate("() => document.documentElement.scrollHeight")
+    caso("a la administración le salen las dos, cada una con su ✕ (las preguntas, plegadas en su renglón)", EMPEZAR(A).count() == 1 and QUITAR(A, "Para empezar").count() == 1 and "AgroGestión tiene" in texto(A) and QUITAR(A, "AgroGestión te pregunta").count() == 1, cuerpo(A)[:300])
+    toca(A, QUITAR(A, "AgroGestión te pregunta"), 400); tg = plano(GUARDADAS(A).inner_text()) if GUARDADAS(A).count() else ""
+    caso("quita las preguntas desde su renglón plegado: «Para empezar» se queda, y el renglón dice cuántas tiene", PREG(A).count() == 0 and EMPEZAR(A).count() == 1 and re.search(r"Tiene \d+ preguntas para ti", tg) and "Para empezar" not in tg, tg)
+    toca(A, QUITAR(A, "Para empezar"), 400); t = cuerpo(A); tg = plano(GUARDADAS(A).inner_text()) if GUARDADAS(A).count() else ""
+    foto(A, "13-admin-sin-tarjetas", True)
+    caso("quita también «Para empezar»: lo dice, deja deshacer, y en «Tus accesos» quedan las dos, en el orden en que salían", EMPEZAR(A).count() == 0 and "Quité «Para empezar» de tu inicio" in t and 0 <= tg.find("Para empezar") < tg.find("AgroGestión te pregunta"), tg)
+    caso("y el inicio quedó más corto: sin las dos tarjetas", A.evaluate("() => document.documentElement.scrollHeight") < alto, (alto, A.evaluate("() => document.documentElement.scrollHeight")))
+    A.wait_for_timeout(2600); hora(A); refresca(C)
+    caso("lo que quitó la administración no se le quitó al contador: a él le siguen saliendo las dos", prefs(ADM).get("quitadas") == ["preguntas", "empezar"] and EMPEZAR(C).count() == 1 and PREG(C).count() == 1 and GUARDADAS(C).count() == 0, [prefs(ADM), prefs(CON)])
+    toca(A, PONER(A, "Para empezar"), 600)
+    caso("vuelve a poner «Para empezar» con un toque y sale otra vez arriba, con sus pasos; las preguntas siguen quitadas hasta que las ponga", EMPEZAR(A).count() == 1 and "Registra el trabajo de hoy" in plano(EMPEZAR(A).inner_text()) and PREG(A).count() == 0 and PONER(A, "AgroGestión te pregunta").count() == 1 and PONER(A, "Para empezar").count() == 0, cuerpo(A)[:300])
+    toca(A, A.locator(".bn-item", has_text="Menú"), 400); toca(A, A.locator(".mn-hoja .acc-link", has_text="Acomodar"), 300)
+    toca(A, A.locator(".mn-hoja").get_by_role("button", name="Dejarlo como venía"), 400); toca(A, A.locator(".mn-hoja .acc-link", has_text="Cerrar"), 400)
+    caso("«Dejarlo como venía», en Acomodar, regresa también las tarjetas que se quitaron", EMPEZAR(A).count() == 1 and PREG(A).count() == 1 and GUARDADAS(A).count() == 0, cuerpo(A)[:300])
 
     caso("nada quedó rechazado ni con identificador ocupado en la base", not nube.detalle and not nube.ocupados, [nube.detalle[:3], nube.ocupados[:3]])
     caso("ninguna pantalla tronó", not errs, errs[:2])

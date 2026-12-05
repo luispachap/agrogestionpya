@@ -15,8 +15,9 @@ import { vehiculosPorMes, fuenteVehiculos, consumosConAjustes } from "./vehiculo
 // Costo directo y costo completo: la estructura general para cualquier costo indirecto.
 import { juntarFuentes } from "./indirectos.js";
 import { paraEmpezar } from "./arranque.js";
+import { preguntasDe, cuantasFaltan } from "./preguntas.js";
 // Encontrar las cosas: grupos, lo de cada perfil, lo anclado y lo que más se usa.
-import { PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
+import { TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas, PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
 import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, revisarContrasenaNueva, AVISO_DE_ENLACE, esCorreo, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, debeCerrarse } from "./acceso.js";
@@ -69,7 +70,7 @@ import { hayVersionNueva, tocaRevisarVersion, DONDE_PREGUNTAR } from "./version.
 import { coincide, subDeParcela, ultimaDe, seDeshace, deshecha } from "./facilidad.js";
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo } from "./maquinaria.js";
-import { TePregunta, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
+import { TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
 import { perezosa, precargar, bajarTodas } from "./perezosa.jsx";
 
 // Las pantallas que se bajan hasta que se abren. Cada una vive en src/pantallas/ con lo que sólo ella usa.
@@ -1525,11 +1526,20 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     return () => clearTimeout(t);
   }, [cuentaMenu, online, prefsMenu]);
   const pantallaAncha = usePantallaAncha();
+  // Las tarjetas que esta persona quitó de su inicio y que HOY tendrían algo que decir: se le ofrece volver a ponerlas
+  // en «Tus accesos» y en el menú. Sólo se hace la cuenta de la que de verdad quitó.
+  const tarjetasMenu = useMemo(() => {
+    const quito = (id) => estaQuitada(prefsMenu, id) && TARJETAS[id].perfiles.includes(rolMenu);
+    const estado = {};
+    if (quito("preguntas")) { const f = cuantasFaltan(preguntasDe(data, { rol: rolMenu, hoy: today() })); estado.preguntas = f.cuantas; estado.delCampo = f.delCampo; }
+    if (quito("empezar")) { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }); estado.empezar = !g.empezo && g.pasos.length > 0; }
+    return tarjetasPorVolver(rolMenu, prefsMenu, estado);
+  }, [rolMenu, prefsMenu, data]);
   const ctxMenu = useMemo(() => ({
-    rol: rolMenu, prefs: prefsMenu, cambiar: cambiarPrefsMenu, pagina: page, conCuenta: !!(session?.cuenta && supabaseListo),
+    rol: rolMenu, prefs: prefsMenu, cambiar: cambiarPrefsMenu, pagina: page, conCuenta: !!(session?.cuenta && supabaseListo), tarjetas: tarjetasMenu,
     ir: (id) => { setMenuAbierto(null); setPage(id); },
     abrir: (acomodar) => setMenuAbierto(acomodar ? "acomodar" : "ver"), cerrar: () => setMenuAbierto(null),
-  }), [rolMenu, prefsMenu, cambiarPrefsMenu, page, session]);
+  }), [rolMenu, prefsMenu, cambiarPrefsMenu, page, session, tarjetasMenu]);
 
   if (!session) return <div className="agro-root"><style>{CSS}</style><AvisoVersionNueva /><LoginScreen data={data} add={add} upd={upd} onLogin={setSession} vinculo={vinculo} eventosListos={eventosListos} cerradaSola={cerradaSola} /></div>;
 
@@ -2621,6 +2631,9 @@ function MenuTodo({ acomodar: empiezaAcomodando }) {
   const enInicio = ancladasDe(m.rol, m.prefs);
   const enBarra = enBarraDe(m.rol, m.prefs);
   const hallados = q.trim() ? buscarEnMenu(m.rol, q) : null;
+  // Las tarjetas que la persona quitó de su inicio: aquí se vuelven a poner (y la lleva a su inicio, a verla).
+  const quitadas = q.trim() ? buscarTarjetas(m.tarjetas, q) : (m.tarjetas || []);
+  const ponerEnInicio = (id) => { m.cambiar(p => ponerTarjeta(p, id)); m.ir("home"); };
   const tocar = (alternar, id) => m.cambiar(p => { const r = alternar(m.rol, p, id); setDice(r.dice); return r.prefs; });
 
   const fila = (x) => (
@@ -2660,6 +2673,7 @@ function MenuTodo({ acomodar: empiezaAcomodando }) {
           </div>
         )}
         {dice && <div className="mn-ayuda" style={{ color: "var(--gold)" }}>{dice}</div>}
+        {quitadas.length > 0 && <div className="mn-grupo abierto mn-quitadas"><TarjetasQuitadas lista={quitadas} alPoner={ponerEnInicio} /></div>}
 
         {acomodar && !hallados && enInicio.length > 0 && (
           <div className="mn-grupo abierto">
@@ -2679,7 +2693,7 @@ function MenuTodo({ acomodar: empiezaAcomodando }) {
         )}
 
         {hallados && (hallados.length === 0
-          ? <div className="text-sm text-muted" style={{ padding: "8px 4px" }}>No hay nada con ese nombre en tu menú.</div>
+          ? (quitadas.length === 0 && <div className="text-sm text-muted" style={{ padding: "8px 4px" }}>No hay nada con ese nombre en tu menú.</div>)
           : <div className="mn-grupo abierto">{hallados.map(fila)}</div>)}
 
         {!hallados && grupos.filter(g => acomodar || verEscondidos || !g.oculto).map(g => {
@@ -2705,7 +2719,7 @@ function MenuTodo({ acomodar: empiezaAcomodando }) {
           </button>
         )}
 
-        {acomodar && (m.prefs.inicio || m.prefs.barra || m.prefs.ocultos.length > 0) && (
+        {acomodar && (m.prefs.inicio || m.prefs.barra || m.prefs.ocultos.length > 0 || m.prefs.quitadas.length > 0) && (
           <button className="acc-todo" onClick={() => { m.cambiar(volverALoDeFabrica); setDice(""); }}>Dejarlo como venía</button>
         )}
       </div>
@@ -2716,11 +2730,13 @@ function MenuTodo({ acomodar: empiezaAcomodando }) {
 // PARA EMPEZAR: mientras el rancho no tenga ningún día de trabajo registrado, el inicio dice por dónde se empieza
 // (`paraEmpezar`, arranque.js). Lo primero es lo de hoy; desaparece solo con el primer día registrado.
 function ParaEmpezar({ data, onIr }) {
+  const tarjeta = useTarjetaDelInicio("empezar");   // se puede quitar del inicio (✕) y volver a poner
   const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades });
   if (g.empezo || !g.pasos.length) return null;
+  if (tarjeta.quitada) return tarjeta.aviso;
   return (
-    <div className="card" role="region" aria-label="Para empezar" style={{ borderColor: "var(--accent)" }}>
-      <div className="card-title" style={{ marginBottom: 2 }}>Para empezar</div>
+    <div className="card" role="region" aria-label="Para empezar" style={{ borderColor: "var(--accent)" }} ref={tarjeta.ref}>
+      <div className="tarjeta-cab" style={{ marginBottom: 2 }}><div className="tarjeta-cab-tx"><div className="card-title" style={{ margin: 0 }}>Para empezar</div></div>{tarjeta.boton}</div>
       <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Todavía no hay ningún día de trabajo registrado. Lo primero es lo de hoy; lo demás se puede ir llenando después.</div>
       {g.pasos.map((p, i) => (
         <button key={p.id} className="empezar-paso" onClick={() => onIr(p.pagina, p.tab ? { tab: p.tab } : null)}>
@@ -2734,6 +2750,7 @@ function ParaEmpezar({ data, onIr }) {
 }
 
 function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add, upd, session }) {
+  const menu = useContext(MenuCtx);
   const actsC = data.actividadesContables || data.actividades;
   const cTotal = actsC.reduce((s, a) => s + a.costoTotal, 0);
   const cMO = actsC.reduce((s, a) => s + a.costoMO, 0);
@@ -2767,7 +2784,7 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
         <ParaEmpezar data={data} onIr={onIr || onNav} />
         {/* Mientras «Para empezar» esté a la vista, las preguntas abren plegadas en un renglón: lo primero es lo de hoy. */}
         {add && upd && session && <TePregunta data={data} add={add} upd={upd} session={session} onIr={onIr}
-          plegadaDeEntrada={(() => { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }); return !g.empezo && g.pasos.length > 0; })()} />}
+          plegadaDeEntrada={(() => { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }); return !g.empezo && g.pasos.length > 0 && !estaQuitada(menu?.prefs, "empezar"); })()} />}
         <div className="stat-row">
           <div className="stat-card wide stat-hero" style={{ cursor: "pointer" }} onClick={() => onNav("contabilidad")}>
             <div className="stat-label">Utilidad neta del rancho</div>
