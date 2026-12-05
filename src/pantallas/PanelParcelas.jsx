@@ -4,13 +4,15 @@ import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmtN, estaCritico } from "../calculos";
 import { PANTALLAS_DE } from "../menu.js";
-import { today, nombreSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal } from "../piezas.jsx";
+import { today, nombreSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal, LoQueFaltaDeLasParcelas } from "../piezas.jsx";
 
 /* ════════════ PANEL DE ESTADO DE PARCELAS — ADMIN ════════════ */
 /* Vista visual del avance de cada parcela: etapa fenológica, progreso
    de cada actividad (real vs esperado) y señal de atraso. */
-function PanelParcelas({ data, add, del, session, onClose, onNav }) {
+function PanelParcelas({ data, add, upd, del, session, onClose, onNav }) {
   const puedeCalendario = (PANTALLAS_DE[session?.role] || []).includes("calendario");
+  // Las hectáreas y el cultivo de una parcela los dice quien lleva el campo: el administrador o el agrónomo (hoja 60).
+  const puedeDecirlo = !!upd && ["admin", "agronomo"].includes(session?.role);
   const [detalle, setDetalle] = useState(null); // siembraId
   const [verBitacora, setVerBitacora] = useState(false);
   const [reportarAvance, setReportarAvance] = useState(null); // { siembra, etapa, actual }
@@ -151,6 +153,7 @@ function PanelParcelas({ data, add, del, session, onClose, onNav }) {
       </div>
       <div className="section-pad">
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Avance de cada parcela según su ciclo. Toca una para ver el detalle por actividad.</div>
+        {puedeDecirlo && <LoQueFaltaDeLasParcelas data={data} upd={upd} titulo="Falta decir de estas parcelas" />}
         {parcelasConSiembra.map(({ p, si, pr }) => {
           if (!si || !pr) return (
             <div key={p.id} className="card">

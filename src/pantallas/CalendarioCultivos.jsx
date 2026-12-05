@@ -1,8 +1,7 @@
 // La pantalla «CalendarioCultivos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { unico } from "../calculos.js";
 import { useState } from "react";
-import { cosechaPorTemporada } from "../ciclos.js";
+import { cosechaPorTemporada, siembraNueva } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
 import { fmtN, sumarDias, totalCosecha, usoDeSiembra } from "../calculos";
 import { today, nombreSiembra, rangoSiembra, etapaActual, progresoSiembra, siembraEnFecha, EditorRegistro, ReportarAvanceModal } from "../piezas.jsx";
@@ -14,6 +13,11 @@ import { today, nombreSiembra, rangoSiembra, etapaActual, progresoSiembra, siemb
    En cada celda se asigna el cultivo que estará en esa parcela ese mes. */
 function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
   const hoy = new Date();
+  // EL CALENDARIO TAMBIÉN ES DEL AGRÓNOMO (Luis, 5 dic; hoja 60): es quien sabe qué hay sembrado. Lo que no es suyo no se
+  // le enseña ni lo manda: el PRESUPUESTO del ciclo es de la administración (la base tampoco se lo deja poner ni cambiar),
+  // y sólo puede eliminar las siembras que él mismo registró (la base borra sólo lo que subió su cuenta).
+  const esAdmin = session?.role === "admin";
+  const esMia = (si) => !!si?.registradoPor?.id && si.registradoPor.id === session?.id;
   const [anio, setAnio] = useState(hoy.getFullYear());
   const [celda, setCelda] = useState(null); // { parcelaId, mes }
   const [detalleSiembra, setDetalleSiembra] = useState(null);
@@ -53,36 +57,30 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
     const cul = (data.cultivos || []).find(c => c.id === celdaForm.cultivoId);
     // La siembra inicia el día 1 del mes elegido
     const fechaSiembra = `${anio}-${String(celda.mes + 1).padStart(2, "0")}-01`;
-    const fechaCosecha = cosechaEstimada(fechaSiembra, celdaForm.cultivoId);
     // NOTA: ya NO cerramos la siembra anterior. El calendario es el plan anual de
     // cultivos: una parcela puede tener varias siembras (rotación por temporada,
     // o varias variedades a la vez). Cada una vive por su cuenta.
-    const culVar = (cul?.variedades || []).find(v => v.id === celdaForm.variedadId);
     // LO MISMO EN VARIAS PARCELAS (4 dic): en un rancho de ajo casi todas llevan lo mismo, sembrado el mismo mes; decirlo
     // parcela por parcela eran 22 formas. Cada parcela queda con SU siembra (su propio registro): la superficie y el
     // presupuesto que se escriben aquí son sólo de la parcela que se tocó; los de las demás se ponen en su siembra.
     const libres = parcelasLibresEn(fechaSiembra, celda.parcelaId).map(p => p.id);
     const destinos = [celda.parcelaId, ...(celdaForm.tambien || []).filter(id => libres.includes(id))];
     destinos.forEach((parcelaId, i) => {
-      add("siembras", {
-        id: `si${unico()}`, parcelaId, cultivoId: celdaForm.cultivoId,
-        cultivoNombre: cul?.nombre || "Cultivo", fechaSiembra,
-        fechaCosechaEstimada: fechaCosecha, fechaCosechaReal: "", estado: "activa",
-        presupuesto: i === 0 ? parseFloat(celdaForm.presupuesto) || 0 : 0, notas: celdaForm.notas,
+      // La forma de una siembra es una sola (`siembraNueva`): la misma que deja la respuesta a «¿qué hay sembrado?».
+      add("siembras", siembraNueva({
+        parcelaId, cultivo: cul, fechaSiembra, variedadId: celdaForm.variedadId || "", notas: celdaForm.notas,
         superficie: i === 0 ? parseFloat(celdaForm.superficie) || 0 : 0,
-        // Capa 2: variedad y trazabilidad de semilla
-        variedadId: celdaForm.variedadId || "",
-        variedadNombre: culVar?.nombre || "",
+        ...(esAdmin ? { presupuesto: i === 0 ? parseFloat(celdaForm.presupuesto) || 0 : 0 } : {}),
         semilla: {
           origen: celdaForm.semillaOrigen || "",        // "propia" | "comprada" | ""
           // Si es propia: de qué cosecha y DE QUÉ TEMPORADA (la cosecha de una parcela junta todas sus temporadas).
           cosechaId: (celdaForm.semillaCosechaId || "").split("|")[0] || "",
           siembraId: (celdaForm.semillaCosechaId || "").split("|")[1] || "",
           proveedor: celdaForm.semillaProveedor || "",   // si es comprada
-          lote: celdaForm.semillaLote || "",
-          anio: celdaForm.semillaAnio || "",
+          lote: celdaForm.semillaLote || "", anio: celdaForm.semillaAnio || "",
         },
-      });
+        quien: { rol: session?.role || "", id: session?.id || "", nombre: session?.nombre || "" },
+      }));
       const p = data.parcelas.find(x => x.id === parcelaId);
       if (p) upd("parcelas", { ...p, cultivo: cul?.nombre || p.cultivo });
     });
@@ -189,7 +187,9 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
             <button className="btn btn-outline" onClick={() => upd("siembras", { ...si, estado: "activa" })}>Reactivar siembra</button>
           )}
           <button className="btn btn-outline mt-2" onClick={() => setEditSiembra(si)}><Ic e="✏️" /> Editar datos de la siembra</button>
-          <button className="btn btn-danger mt-2" onClick={() => { const u = usoDeSiembra(data, si.id); if (u.usada) { alert(u.dice); return; } if (confirm("¿Eliminar esta siembra? No tiene nada registrado.")) { del("siembras", si.id); setDetalleSiembra(null); } }}><Ic e="🗑" /> Eliminar siembra</button>
+          {(esAdmin || esMia(si))
+            ? <button className="btn btn-danger mt-2" onClick={() => { const u = usoDeSiembra(data, si.id); if (u.usada) { alert(u.dice); return; } if (confirm("¿Eliminar esta siembra? No tiene nada registrado.")) { del("siembras", si.id); setDetalleSiembra(null); } }}><Ic e="🗑" /> Eliminar siembra</button>
+            : <div className="text-xs text-muted mt-2" aria-label="Por qué no se puede eliminar">Esta siembra la registró {si.registradoPor?.nombre || "la administración"}: sólo quien la registró o un administrador la puede eliminar. Sus fechas y su estado sí los puedes corregir.</div>}
         </div>
         {editSiembra && (
           <EditorRegistro
@@ -199,7 +199,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
               ["fechaSiembra", "Fecha de siembra", "date"],
               ["fechaCosechaEstimada", "Cosecha estimada", "date"],
               ["fechaCosechaReal", "Cosecha real", "date"],
-              ["presupuesto", "Presupuesto del ciclo", "number"],
+              ...(esAdmin ? [["presupuesto", "Presupuesto del ciclo", "number"]] : []),
               // La superficie reparte el costo cuando dos temporadas comparten la parcela: tiene que poderse corregir.
               ["superficie", "Superficie (ha)", "number"],
               ["estado", "Estado", "select", [{ v: "activa", l: "Activa" }, { v: "finalizada", l: "Finalizada" }, { v: "planeada", l: "Planeada" }]],
@@ -389,7 +389,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
               );
             })()}
             <div className="form-group"><label className="form-label">Superficie de esta siembra (ha, opcional)</label><input type="number" className="inp" placeholder="Si hay varias siembras en la parcela, sirve para repartir costos" value={celdaForm.superficie} onChange={e => setCeldaForm(f => ({ ...f, superficie: e.target.value }))} /></div>
-            <div className="form-group"><label className="form-label">Presupuesto del ciclo (opcional)</label><input type="number" className="inp" value={celdaForm.presupuesto || ""} onChange={e => setCeldaForm(f => ({ ...f, presupuesto: e.target.value }))} /></div>
+            {esAdmin && <div className="form-group"><label className="form-label">Presupuesto del ciclo (opcional)</label><input type="number" className="inp" value={celdaForm.presupuesto || ""} onChange={e => setCeldaForm(f => ({ ...f, presupuesto: e.target.value }))} /></div>}
             <div className="form-group"><label className="form-label">Notas (opcional)</label><input className="inp" value={celdaForm.notas} onChange={e => setCeldaForm(f => ({ ...f, notas: e.target.value }))} /></div>
             {(() => {
               const libres = parcelasLibresEn(`${anio}-${String(celda.mes + 1).padStart(2, "0")}-01`, celda.parcelaId);
@@ -399,7 +399,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
               return (
                 <div className="form-group" role="group" aria-label="Lo mismo en otras parcelas">
                   <label className="form-label">Lo mismo en otras parcelas (opcional)</label>
-                  <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Mismo cultivo y mismo mes de siembra. La superficie y el presupuesto de arriba son sólo de esta parcela; los de las demás se ponen después, en su siembra.</div>
+                  <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Mismo cultivo y mismo mes de siembra. {esAdmin ? "La superficie y el presupuesto de arriba son sólo de esta parcela; los de las demás se ponen después, en su siembra." : "La superficie de arriba es sólo de esta parcela; la de las demás se pone después, en su siembra."}</div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     <button type="button" className={`btn btn-sm ${todas ? "btn-accent" : "btn-outline"}`} aria-pressed={todas} onClick={() => setCeldaForm(f => ({ ...f, tambien: todas ? [] : libres.map(p => p.id) }))}>Todas las que no tienen siembra ({libres.length})</button>
                     {libres.map(p => <button type="button" key={p.id} className={`btn btn-sm ${marcadas.includes(p.id) ? "btn-accent" : "btn-outline"}`} aria-pressed={marcadas.includes(p.id)} aria-label={`También en ${p.nombre}`} onClick={() => alternar(p.id)}>{p.nombre}</button>)}

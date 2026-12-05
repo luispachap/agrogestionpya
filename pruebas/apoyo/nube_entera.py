@@ -43,6 +43,37 @@ def puede(c, tabla, accion):
     if not c: return False
     if c["rol"] == "superadmin" or tabla in POR_OTRA_REGLA: return True
     return bool(PERMISOS.get(c["rol"], {}).get(tabla, {}).get(accion))
+# LA LETRA CHICA (hoja 60), como la aplica el candado `cuidar_campos` de la base: `solo_cambia` = al corregir sólo cambian
+# esos campos (lo demás se queda como estaba, y lo que llega vacío no borra lo que había); `nunca_toca` = campos que ese
+# perfil no pone al dar de alta ni cambia al corregir. Un campo es una columna de la tabla o una llave dentro de `datos`.
+ALTA_ACEPTA_CORREGIR = set(PERMISOS.get("_alta_acepta_corregir") or [])
+def letra(c, tabla):
+    if not c or c["rol"] == "superadmin": return {}
+    return PERMISOS.get(c["rol"], {}).get(tabla, {}) or {}
+def con_letra_chica(c, tabla, nueva, vieja=None):
+    l = letra(c, tabla); solo, nunca = l.get("solo_cambia"), l.get("nunca_toca")
+    if not solo and not nunca: return nueva
+    cols = COLUMNAS.get(tabla, set()) - {"datos"}
+    dat = lambda f: dict(f.get("datos")) if isinstance(f.get("datos"), dict) else {}
+    if vieja is None:
+        sale = {**nueva, "datos": dat(nueva)}
+        for k in nunca or []:
+            if k in cols: sale[k] = None
+            else: sale["datos"].pop(k, None)
+        return sale
+    if solo:
+        sale = {**vieja, "datos": dat(vieja), "actualizado": nueva.get("actualizado")}
+        for k in solo:
+            if k in cols:
+                if nueva.get(k) is not None: sale[k] = nueva[k]
+            elif dat(nueva).get(k) is not None: sale["datos"][k] = dat(nueva)[k]
+    else:
+        sale = {**nueva, "datos": dat(nueva)}
+    for k in nunca or []:
+        if k in cols: sale[k] = vieja.get(k)
+        elif k in dat(vieja): sale["datos"][k] = dat(vieja)[k]
+        else: sale["datos"].pop(k, None)
+    return sale
 
 def firma(fila, llave="llave-de-la-nube-de-mentira"):
     """Como la hoja 53: la firma amarra el evento entero (qué es, lo que dice, su estado) con su sello."""
@@ -134,9 +165,19 @@ class Nube:
         if ruta == "/rest/v1/rpc/borrar_registro":
             # Como la hoja 30: borrar no quita el renglón, le pone una lápida que los demás teléfonos bajan.
             if not c: return J({"code": "42501", "message": "sin sesión"}, 401)
-            fila = self.t.get(cuerpo.get("p_tabla"), {}).get(str(cuerpo.get("p_id")))
-            if fila: fila["borrado"] = self.ahora(); fila["actualizado"] = self.ahora()
-            return J(bool(fila))
+            tb = cuerpo.get("p_tabla"); fila = self.t.get(tb, {}).get(str(cuerpo.get("p_id")))
+            # El dinero y la bitácora no se borran: se cancelan (hojas 22 y 30).
+            if tb in ("ingresos", "egresos", "prestamos", "cajachica", "creditos", "estados_cuenta", "archivos", "auditoria"):
+                self.rechazar(tb, c, "borrar dinero"); return J({"code": "P0001", "message": "Esto no se borra: se cancela"}, 400)
+            # Como la base: borrar pide el permiso de borrar en esa tabla; o, con la letra chica `borra_lo_suyo` (hoja 60),
+            # sólo lo que subió la propia cuenta.
+            if not puede(c, tb, "borrar"):
+                if not letra(c, tb).get("borra_lo_suyo"):
+                    self.rechazar(tb, c, "sin permiso de borrar"); return J({"code": "42501", "message": f"No tienes permiso para borrar en {tb}"}, 403)
+                if fila and not fila.get("borrado") and fila.get("creado_por") != c["id"]:
+                    self.rechazar(tb, c, "borrar lo ajeno"); return J({"code": "42501", "message": "Sólo puedes borrar lo que registró tu propia cuenta"}, 403)
+            if fila and not fila.get("borrado"): fila["borrado"] = self.ahora(); fila["actualizado"] = self.ahora(); return J(True)
+            return J(False)
         if ruta.startswith("/rest/v1/rpc/"): return J(None)
         if ruta == "/rest/v1/perfiles":
             objeto = "vnd.pgrst.object" in (r.headers.get("accept") or "")
@@ -192,6 +233,7 @@ class Nube:
             for fid, ya in list(filas.items()):
                 if not filtros or not all(str(ya.get(k)) == v for k, v in filtros): continue
                 cambio = {**ya, **(entran[0] if entran and isinstance(entran[0], dict) else {}), "id": fid}
+                cambio = con_letra_chica(c, tabla, cambio, ya)
                 self.subidas.append((tabla, fid, c["rol"]))
                 g = self.sellar(cambio, c) if tabla == "eventos" else {**cambio, "actualizado": cambio.get("actualizado") or self.ahora()}
                 filas[fid] = g; salen.append(g)
@@ -208,7 +250,10 @@ class Nube:
                 self.rechazar(tabla, c, "sin tipo o sin día"); return J({"code": "23502", "message": 'null value in column "fecha" of relation "eventos" violates not-null constraint'}, 400)
             # Como las reglas de la base: dar de alta pide «crear»; un upsert de algo que ya está va además por el camino
             # de actualizar, que pide «editar».
-            if not puede(c, tabla, "crear") or (f["id"] in filas and not solo_faltantes and not puede(c, tabla, "editar")):
+            # Hoja 60: en las tablas cuya regla de alta lo acepta (parcelas), quien puede corregir y no dar de alta sube
+            # encima del renglón que YA existe; uno nuevo no entra.
+            puede_alta = puede(c, tabla, "crear") or (tabla in ALTA_ACEPTA_CORREGIR and f["id"] in filas and puede(c, tabla, "editar"))
+            if not puede_alta or (f["id"] in filas and not solo_faltantes and not puede(c, tabla, "editar")):
                 self.rechazar(tabla, c, "sin permiso", f); return J({"code": "42501", "message": f'new row violates row-level security policy for table "{tabla}"'}, 403)
             # La bitácora de auditoría no tiene regla para cambiar: un upsert de algo que ya está va por el camino de
             # actualizar y la base lo rechaza (aunque sea lo mismo que ya subió).
@@ -222,6 +267,11 @@ class Nube:
             if ya and nace(ya) and nace(f) != nace(ya):
                 self.ocupados.append((tabla, f["id"], c["rol"])); return J({"code": "23505", "message": f'identificador_ocupado: ya existe otro registro con el identificador "{f["id"]}" en {tabla}. No se sobrescribió.'}, 409)
             self.subidas.append((tabla, f["id"], c["rol"]))
+            if tabla != "eventos":
+                # Como la base: la letra chica del perfil, y quién lo dio de alta (no se reescribe) y quién lo tocó al último.
+                f = con_letra_chica(c, tabla, f, ya)
+                f = {**f, "creado_por": (ya or {}).get("creado_por") if ya else c["id"], "subido_por": c["id"]}
+                if ya and ya.get("borrado"): f["borrado"] = ya["borrado"]          # la lápida no se quita subiendo encima
             g = self.sellar(f, c) if tabla == "eventos" else {**f, "actualizado": f.get("actualizado") or self.ahora()}
             # Como la política «crear eventos» de la base: lo que entra por INSERT —también un upsert que acaba
             # actualizando— tiene que ser vigente (o venir restaurado con su sello). Cancelar o corregir es un UPDATE.

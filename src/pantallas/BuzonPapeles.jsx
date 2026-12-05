@@ -1,6 +1,6 @@
 // La pantalla «BuzonPapeles» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { leerPdf } from "../pdf.js";
 import { Ic } from "../icons.jsx";
 import { fmt } from "../calculos";
@@ -8,7 +8,8 @@ import { leerPapel, aprenderDeLaConfirmacion, CAMPOS_ESPERADOS, EXPLICA_FUENTE }
 import { tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables, emparejarConInventario, costoUnitarioDe, costoPromedio, papelesParecidos, avisoDeParecidos } from "../lectura.js";
 import { lecturaYaHecha, sha256Hex, partirDataUrl } from "../archivos.js";
 import { revisarHorometro } from "../maquinaria.js";
-import { today, Foto, normalizarNombre } from "../piezas.jsx";
+import { claseDeInsumo } from "../resultado.js";
+import { today, Foto, normalizarNombre, CAT_EMOJI, CAT_LABEL } from "../piezas.jsx";
 
 /* ════════════ EL BUZÓN DE PAPELES ════════════ */
 /* El encargado paga $2,340 en efectivo por una banda y guarda el ticket en
@@ -37,7 +38,7 @@ const TIPOS_PAPEL_UI = [
   ["estado_cuenta", "Estado de cuenta"], ["por identificar", "No sé qué es"],
 ];
 
-function BuzonPapeles({ data, add, upd, setInv, session, onClose }) {
+function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = null }) {
   const fileRef = useRef(null);
   const [foto, setFoto] = useState(null);          // dataURL
   const [textoArchivo, setTextoArchivo] = useState(null);
@@ -55,6 +56,30 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose }) {
   // Un papel confirmado pero SIN aplicar sigue siendo un pendiente: leerlo no
   // sirve de nada si se queda en el buzón.
   const pendientes = (data.lecturas || []).filter(l => l.estado === "por revisar" || l.estado === "no se pudo leer" || !yaSeAplico(l));
+  // UN PAPEL QUE YA ES GASTO Y CUYA MERCANCÍA TODAVÍA NO ENTRA AL ALMACÉN (5 dic). Quien sube la factura (el contador) casi
+  // nunca sabe si eso llegó a la bodega: cierra la pregunta y el gasto queda «por clasificar». Antes ya no había forma de
+  // volver a cargar sus renglones; ahora quien lo sabe (se le pregunta en su inicio) le da entrada desde aquí. La entrada
+  // se hace UNA vez: el papel queda marcado (`alAlmacen`) y no se vuelve a ofrecer.
+  const egresoDe = (l) => (data.egresos || []).find(e => e.id === l?.aplicado?.id);
+  const faltaEntrada = (l) => yaSeAplico(l) && l.aplicado.seccion === "egresos" && !l.alAlmacen && renglonesAplicables(l).sirven.length > 0
+    && (() => { const e = egresoDe(l); return !!e && !e.cancelado && ["por_clasificar", "inventario"].includes(claseDeInsumo(e)); })();
+  const porEntrar = (data.lecturas || []).filter(faltaEntrada);
+  const filasParaAlmacen = (lec) => renglonesAplicables(lec).sirven.map((r, i) => {
+    const m = emparejarConInventario(r, data.inventario || []);
+    // Sólo se pre-elige cuando NO hay duda. En un empate va vacío y lo decide la persona.
+    return { i, renglon: r, costoUnit: costoUnitarioDe(r), insumoId: m.seguro ? m.insumo.id : "", sugerencia: m, entra: true };
+  });
+  const abrirAlmacenDe = (lec) => {
+    const e = egresoDe(lec); if (!e) return;
+    setAlAlmacen({ lecturaId: lec.id, egresoId: e.id, fecha: e.fecha, proveedor: e.proveedor, filas: filasParaAlmacen(lec) });
+    setTab("nuevo");
+  };
+  // Si se llegó aquí desde la pregunta del inicio («entró al almacén»), se abre de una vez lo de ese papel.
+  useEffect(() => {
+    const lec = almacenDe && (data.lecturas || []).find(l => l.id === almacenDe);
+    if (lec && faltaEntrada(lec)) abrirAlmacenDe(lec);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [almacenDe]);
   const medida = tasaSobrevivencia(data.lecturas || []);
 
   // Achica la foto antes de mandarla: el rancho tiene internet intermitente y
@@ -233,21 +258,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose }) {
       // renglón; nada se carga solo. Dos fertilizantes parecidos no son el
       // mismo saco, y un costo mal enganchado se arrastra todo el año.
       if (rs.sirven.length > 0) {
-        setAlAlmacen({
-          lecturaId: lec.id, egresoId: eg.id, fecha: b.fecha, proveedor: b.proveedor,
-          filas: rs.sirven.map((r, i) => {
-            const m = emparejarConInventario(r, data.inventario || []);
-            return {
-              i, renglon: r,
-              costoUnit: costoUnitarioDe(r),
-              // Sólo se pre-elige cuando NO hay duda. En un empate va vacío
-              // y lo decide la persona.
-              insumoId: m.seguro ? m.insumo.id : "",
-              sugerencia: m,
-              entra: true,
-            };
-          }),
-        });
+        setAlAlmacen({ lecturaId: lec.id, egresoId: eg.id, fecha: b.fecha, proveedor: b.proveedor, filas: filasParaAlmacen(lec) });
         setTab("nuevo");
         return;
       }
@@ -304,6 +315,13 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose }) {
       alert(`Falta decir a qué insumo va: ${sinEnganchar.map(f => f.renglon.concepto).join(", ")}.\n\nElige uno del almacén o marca "dar de alta".`);
       return;
     }
+    // Un artículo nuevo dice QUÉ ES. Antes entraba como «insumo» a secas, y un fungicida dado de alta así nunca pedía su
+    // reentrada: la app sólo pregunta la etiqueta de lo que sabe que es agroquímico o nutrición.
+    const sinDecirQueEs = marcadas.filter(f => !f.insumoId && f.alta && !CAT_LABEL[f.cat]);
+    if (sinDecirQueEs.length > 0) {
+      alert(`Falta decir qué es: ${sinDecirQueEs.map(f => f.renglon.concepto).join(", ")}.\n\nDe eso depende, por ejemplo, que la app pida la reentrada de un agroquímico.`);
+      return;
+    }
     let cargados = 0;
     const avisos = [];
     for (const f of marcadas) {
@@ -313,7 +331,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose }) {
       if (!id) {
         // Alta nueva: entra con existencia 0 y enseguida se le carga la entrada.
         const nuevo = add("inventario", {
-          nombre: f.renglon.concepto, cat: "insumo",
+          nombre: f.renglon.concepto, cat: f.cat, emoji: CAT_EMOJI[f.cat],
           unidad: f.renglon.unidad || "pieza",
           existencia: 0, costo_unit: f.costoUnit || 0, minimo: 0,
         });
@@ -331,6 +349,8 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose }) {
       setInv(id, cant, {
         fecha: alAlmacen.fecha || today(),
         concepto: `Compra a ${alAlmacen.proveedor || "proveedor"} (del buzón de papeles)`, costoUnit: f.costoUnit,
+        // Es la mercancía del gasto que ya quedó registrado con este papel: no es otro dinero que sale.
+        egresoId: alAlmacen.egresoId, idFijo: `papel-${alAlmacen.lecturaId}-${f.i}`,
         registradoPor: { rol: session.role, id: session.id, nombre: session.nombre },
       });
       cargados++;
@@ -340,6 +360,9 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose }) {
     // volver a decirlo en Finanzas. Si sólo entró una parte, queda por clasificar y se dice.
     const todo = cargados > 0 && marcadas.length === alAlmacen.filas.length && cargados === marcadas.length;
     const eg = (data.egresos || []).find(e => e.id === alAlmacen.egresoId);
+    // El papel queda marcado: su mercancía ya entró (toda o la parte que se dijo). No se le vuelve a dar entrada.
+    const lecCargada = (data.lecturas || []).find(l => l.id === alAlmacen.lecturaId);
+    if (lecCargada && cargados > 0) upd("lecturas", { ...lecCargada, alAlmacen: { cuando: new Date().toISOString(), renglones: cargados, de: alAlmacen.filas.length, por: session.nombre } });
     if (todo && eg && !eg.destinoInsumo) upd("egresos", { ...eg, destinoInsumo: "inventario", clasificadoPor: session.nombre, clasificadoEn: new Date().toISOString(), clasificadoAl: "cargar al almacén desde el buzón de papeles" });
     const cola = avisos.length ? `\n\nOjo:\n${avisos.join("\n")}` : "";
     const parte = !todo && cargados > 0 ? "\n\nNo todo lo del papel entró al almacén: el gasto queda «por clasificar» en Finanzas → Resultados, para decir qué fue lo demás." : "";
@@ -399,6 +422,11 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose }) {
                         {(data.inventario || []).map(i => <option key={i.id} value={i.id}>{i.nombre} ({i.existencia} {i.unidad})</option>)}
                         <option value="__alta__">+ Darlo de alta como insumo nuevo</option>
                       </select>
+                      {f.alta && <select className="inp" style={{ marginTop: 6 }} aria-label={`Qué es ${f.renglon.concepto}`} value={f.cat || ""}
+                        onChange={e => setAlAlmacen(a => ({ ...a, filas: a.filas.map((x, j) => j === idx ? { ...x, cat: e.target.value } : x) }))}>
+                        <option value="">— ¿qué es? —</option>
+                        {Object.keys(CAT_LABEL).map(c => <option key={c} value={c}>{CAT_LABEL[c]}</option>)}
+                      </select>}
                       {f.costoUnit === null && (
                         <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>
                           Este renglón no trae importe o cantidad, así que no se puede sacar su costo.
@@ -414,7 +442,9 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose }) {
                 <button className="btn btn-outline" style={{ flex: "0 0 auto" }} onClick={() => setAlAlmacen(null)}>Ahora no</button>
               </div>
               <div className="text-xs text-muted mt-2">
-                Si dices "ahora no", el egreso se queda igual: sólo no se toca el inventario.
+                Si dices "ahora no", el egreso se queda igual: sólo no se toca el inventario. Si no sabes si esto llegó a
+                la bodega, di "ahora no": la app se lo pregunta a la administración del rancho en su inicio, y quien lo sepa
+                le da entrada después.
               </div>
             </div>
           )}
@@ -522,7 +552,16 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose }) {
 
       {tab === "pendientes" && (
         <div className="section-pad">
-          {pendientes.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>No hay papeles esperando revisión.</div>}
+          {pendientes.length === 0 && porEntrar.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>No hay papeles esperando revisión.</div>}
+          {porEntrar.length > 0 && <div className="card" style={{ padding: 12 }} role="region" aria-label="Papeles sin entrada al almacén">
+            <div className="card-title" style={{ marginBottom: 4 }}>Ya son un gasto; falta su entrada al almacén ({porEntrar.length})</div>
+            <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Si lo que traen llegó a la bodega, dale entrada para que el almacén lo tenga en existencia y con su precio. Si no entró al almacén, se dice en Finanzas → Resultados.</div>
+            {porEntrar.map(l => { const e = egresoDe(l); return (
+              <div key={l.id} className="list-item">
+                <div className="li-body"><div className="li-title">{l.campos?.emisor || e?.proveedor || "Papel"}</div><div className="li-sub">{e?.fecha} · {fmt(e?.monto)} · {renglonesAplicables(l).sirven.length} renglón(es)</div></div>
+                <button className="btn btn-outline btn-sm" style={{ width: "auto" }} aria-label={`Dar entrada al almacén: ${l.campos?.emisor || "papel"}`} onClick={() => abrirAlmacenDe(l)}>Dar entrada</button>
+              </div>); })}
+          </div>}
           {pendientes.map(l => (
             <div key={l.id} className="card" style={{ padding: 12 }}>
               <div className="flex-b">

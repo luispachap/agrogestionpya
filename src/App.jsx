@@ -69,7 +69,7 @@ import { hayVersionNueva, tocaRevisarVersion, DONDE_PREGUNTAR } from "./version.
 import { coincide, subDeParcela, ultimaDe, seDeshace, deshecha } from "./facilidad.js";
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo } from "./maquinaria.js";
-import { resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
+import { TePregunta, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
 import { perezosa, precargar, bajarTodas } from "./perezosa.jsx";
 
 // Las pantallas que se bajan hasta que se abren. Cada una vive en src/pantallas/ con lo que sólo ella usa.
@@ -1244,6 +1244,10 @@ function AppInner() {
     if (sec === "eventos" && !item.reloj) item = { ...item, reloj: selloDeReloj(relojRef.current, Date.now()) };
     const ni = marcarTocado(conNacimiento({ ...item, id: item.id || `${sec[0]}${unico()}${Math.floor(Math.random() * 1000)}` }));
     if (ni._nace) marcasRef.current.set(`${sec}|${ni.id}`, ni._nace);
+    // Un artículo recién dado de alta puede recibir su entrada EN EL MISMO INSTANTE (alta + entrada desde un papel). `setInv`
+    // busca el artículo en lo que ya se pintó, y el recién creado todavía no estaba: la entrada no se registraba y la
+    // pantalla decía «entró al almacén» (5 dic). Aquí se deja a la vista de inmediato.
+    if (sec === "inventario" && !inventarioRef.current.some(a => a.id === ni.id)) inventarioRef.current = [...inventarioRef.current, ni];
     // Un evento con el mismo identificador es el MISMO evento: un doble toque no lo mete dos veces. Y en las demás
     // colecciones, el mismo identificador es el mismo registro: se queda uno (el último), nunca dos renglones.
     setData(d => { const lista = Array.isArray(d[sec]) ? d[sec] : []; if (!lista.some(x => x.id === ni.id)) return { ...d, [sec]: [...lista, ni] }; return sec === "eventos" ? d : { ...d, [sec]: lista.map(x => x.id === ni.id ? ni : x) }; });
@@ -1414,12 +1418,18 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     const ahora = new Date().toISOString(); const fecha = (movimiento && movimiento.fecha) || contexto?.fecha || today();
     const quien = quienDe(session);
     const ev = movimientoDeSiempre({ articulo: item, delta, movimiento: { ...(contexto || {}), ...(movimiento || {}) }, usadoPor: movimiento?.usadoPor || contexto?.usadoPor || null, quien, cuando: instanteDe(fecha, today(), ahora), fecha });
-    if (ev) add("eventos", { ...ev, capturado: ahora });
+    // `idFijo`: la entrada que es UN hecho con nombre propio (el renglón tal de la factura tal). Dos teléfonos que le den
+    // entrada al mismo papel sin señal meten el mismo movimiento una vez, no dos.
+    const fijo = Number(delta) > 0 && movimiento?.idFijo ? String(movimiento.idFijo) : null;
+    if (ev) add("eventos", { ...ev, ...(fijo ? { id: `alm_entrada-${fijo}` } : {}), capturado: ahora });
     if (movimiento) add("entradas_inv", {
-      id: `mov${unico()}_${id}`, insumoId: id, nombre: item.nombre, unidad: item.unidad, cantidad: delta, fecha,
+      id: fijo ? `mov-${fijo}` : `mov${unico()}_${id}`, insumoId: id, nombre: item.nombre, unidad: item.unidad, cantidad: delta, fecha,
       concepto: movimiento.concepto || (delta < 0 ? "Salida" : "Entrada"), parcelaId: movimiento.parcelaId || "", actividadId: movimiento.actividadId || "", indicacionId: movimiento.indicacionId || "",
-      costo_unit: item.costo_unit || 0, costo_total: (item.costo_unit || 0) * delta, registradoPor: movimiento.registradoPor || null, _evento: ev?.id || null,
+      costo_unit: item.costo_unit || 0, costo_total: (item.costo_unit || 0) * delta, registradoPor: movimiento.registradoPor || null, _evento: (fijo ? `alm_entrada-${fijo}` : ev?.id) || null,
       ...(movimiento.esVale ? { esVale: true } : {}), ...(movimiento.destino ? { destino: movimiento.destino } : {}),
+      // La entrada que nace de un gasto YA registrado (los renglones de una factura): el dinero salió con ese gasto, y
+      // contar además la entrada lo sacaba dos veces del flujo y duplicaba «lo comprado para el almacén».
+      ...(movimiento.egresoId ? { yaEsEgreso: true, egresoId: movimiento.egresoId } : {}),
     });
   }, [add, session]);
   moverInvRef.current = setInv;
@@ -1670,12 +1680,12 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           <ErrorBoundary key={`${session.role}-${page}`} onReset={() => { setSession(null); setPage("home"); setNavParam(null); }}>
             {import.meta.env.DEV && page === "__tronar" && <TronarAProposito />}
             {isAdmin && <>
-              {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} pending={pending} online={online} />}
+              {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} pending={pending} online={online} add={add} upd={upd} session={session} />}
               {page === "movimientos" && <AdminMovimientos data={data} add={add} upd={upd} del={del} setInv={setInv} />}
               {page === "reportes" && <AdminReportes data={data} navParam={navParam} setNavParam={setNavParam} add={add} session={session} />}
               {page === "contabilidad" && <AdminContabilidad data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} setInv={setInv} onNav={setPage} session={session} />}
               {page === "importar" && <ImportarDocumentos data={data} add={add} session={session} onClose={() => setPage("home")} />}
-              {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
+              {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} onClose={() => setPage("home")} />}
               {page === "banco" && <EstadoDeCuenta data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "socios" && <SociosYBolsas data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "aldia" && <AlDia data={data} onClose={() => setPage("home")} />}
@@ -1697,7 +1707,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "cosechas" && <GestionCosechas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
               {page === "ciclos" && <GestionCiclos data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
               {page === "calendario" && <CalendarioCultivos data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
-              {page === "panel-parcelas" && <PanelParcelas data={data} add={add} del={del} session={session} onClose={() => setPage("home")} onNav={setPage} />}
+              {page === "panel-parcelas" && <PanelParcelas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} onNav={setPage} />}
               {page === "mapa" && <MapaAgricola data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
               {page === "asistencia" && <PaseLista data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "resumen" && <ResumenSemanal data={data} onClose={() => setPage("home")} />}
@@ -1752,7 +1762,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "tareas" && <EncargadoTareas data={data} add={add} upd={upd} del={del} session={session} />}
               {page === "personal" && <EncargadoPersonal data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} session={session} />}
               {page === "caja" && <EncargadoCaja data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} session={session} />}
-              {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
+              {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} onClose={() => setPage("home")} />}
               {page === "ganado" && <Ganado data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "bitacora" && <Bitacora data={data} onClose={() => setPage("home")} />}
               {page === "vales" && <AlmacenVales data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
@@ -1797,9 +1807,10 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             </>}
             {isAgronomo && <>
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onClose={() => setPage("home")} />}
-              {page === "home" && <AgronomoHome data={data} session={session} onNav={setPage} onLogout={cerrarSesion} online={online} />}
+              {page === "home" && <AgronomoHome data={data} session={session} onNav={setPage} onLogout={cerrarSesion} online={online} add={add} upd={upd} />}
               {page === "aplicaciones" && <GestionAplicaciones data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} onClose={() => setPage("home")} />}
-              {page === "panel-parcelas" && <PanelParcelas data={data} add={add} del={del} session={session} onClose={() => setPage("home")} />}
+              {page === "calendario" && <CalendarioCultivos data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
+              {page === "panel-parcelas" && <PanelParcelas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} onNav={setPage} />}
               {page === "mapa" && <MapaAgricola data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
               {page === "indicaciones" && <AgronomoIndicaciones data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "compras-insumos" && <AgronomoCompras data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} onClose={() => setPage("home")} />}
@@ -2722,7 +2733,7 @@ function ParaEmpezar({ data, onIr }) {
   );
 }
 
-function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online }) {
+function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add, upd, session }) {
   const actsC = data.actividadesContables || data.actividades;
   const cTotal = actsC.reduce((s, a) => s + a.costoTotal, 0);
   const cMO = actsC.reduce((s, a) => s + a.costoMO, 0);
@@ -2754,6 +2765,7 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online }) {
           </div>
         ))}
         <ParaEmpezar data={data} onIr={onIr || onNav} />
+        {add && upd && session && <TePregunta data={data} add={add} upd={upd} session={session} onIr={onIr} />}
         <div className="stat-row">
           <div className="stat-card wide stat-hero" style={{ cursor: "pointer" }} onClick={() => onNav("contabilidad")}>
             <div className="stat-label">Utilidad neta del rancho</div>
@@ -4223,7 +4235,7 @@ function EncargadoHome({ data, session, onNav, onLogout, online }) {
 }
 
 /* ════════════ PERFIL AGRÓNOMO ════════════ */
-function AgronomoHome({ data, session, onNav, onLogout, online }) {
+function AgronomoHome({ data, session, onNav, onLogout, online, add, upd }) {
   const apls = (data.aplicaciones || []).filter(a => a.registradoPor === session.id);
   const esteMes = apls.filter(a => a.fecha.slice(0, 7) === today().slice(0, 7));
   const parcelasActivas = data.parcelas.length;
@@ -4237,6 +4249,8 @@ function AgronomoHome({ data, session, onNav, onLogout, online }) {
         <button className="btn btn-outline btn-sm" onClick={onLogout}>Salir</button>
       </div>
       <div className="section-pad">
+        {/* Lo que el sistema no sabe y él sí (qué hay sembrado, cuánto mide, la etiqueta): se le pregunta aquí, una a la vez. */}
+        {add && upd && <TePregunta data={data} add={add} upd={upd} session={session} />}
         <div className="stat-row">
           <div className="stat-card"><div className="stat-label">Aplicaciones del mes</div><div className="stat-val">{esteMes.length}</div></div>
           <div className="stat-card"><div className="stat-label">Parcelas en campo</div><div className="stat-val">{parcelasActivas}</div></div>

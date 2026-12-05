@@ -98,6 +98,37 @@ test("cada_coleccion_que_sincroniza_la_acepta_la_base_con_quien_puede_y_subir_do
   assert.deepEqual(fallas, []);
 });
 
+// QUIEN PUEDE CORREGIR Y NO DAR DE ALTA (hoja 60: el agrónomo con las parcelas). La app sube «encima de lo que haya», y
+// PostgreSQL revisa primero la regla de ALTA aunque el renglón ya exista: sin su regla, la corrección de quien sólo puede
+// corregir no subía nunca. Aquí se prueba con cada tabla y perfil que tenga esa combinación, hoy y mañana.
+test("quien_puede_corregir_y_no_dar_de_alta_sube_su_correccion_y_solo_cambia_lo_que_le_toca", async () => {
+  const casos = await verdad(db, "select rol, tabla, solo_cambia from permisos_rol where editar and not crear order by 1, 2");
+  assert.ok(casos.some(c => c.rol === "agronomo" && c.tabla === "parcelas"), "el agrónomo corrige parcelas sin darlas de alta");
+  const fallas = [];
+  for (const { rol, tabla, solo_cambia } of casos) {
+    if (!TABLAS.includes(tabla) || !PERFILES.includes(rol)) continue;
+    const r = registroDe(tabla);
+    const alta = await subirRegistro(clienteDe(db, "luis"), tabla, r).then(() => null, (e) => e);
+    if (alta) { fallas.push(`${tabla}: la administración no pudo darlo de alta (${alta.message})`); continue; }
+    // Lo que le toca cambiar: sus campos si tiene letra chica, o la nota si corrige el renglón entero.
+    const suyo = (solo_cambia || []).filter(k => k !== "id");
+    const cambio = { ...r, nota: "CORREGIDO" };
+    for (const k of suyo) cambio[k] = k === "hectareas" ? 9.5 : `${k}-corregido`;
+    const cor = await subirRegistro(clienteDe(db, rol), tabla, cambio).then(() => null, (e) => e);
+    if (cor) { fallas.push(`${tabla} · ${rol}: la corrección de quien puede corregir se rechazó (${cor.message})`); continue; }
+    const quedo = (await verdad(db, `select * from ${tabla} where id = $1`, [r.id]))[0];
+    const valor = (k) => (k in quedo ? quedo[k] : quedo.datos?.[k]);
+    if (suyo.length) {
+      for (const k of suyo) if (String(valor(k)) !== String(cambio[k])) fallas.push(`${tabla} · ${rol}: su campo «${k}» no quedó (${valor(k)})`);
+      if (quedo.datos?.nota !== "DE PRUEBA") fallas.push(`${tabla} · ${rol}: cambió un campo que no le toca (nota = ${quedo.datos?.nota})`);
+    } else if (quedo.datos?.nota !== "CORREGIDO") fallas.push(`${tabla} · ${rol}: la corrección no quedó (${quedo.datos?.nota})`);
+    // Y subir otra vez lo mismo (la respuesta se perdió) no es un rechazo.
+    const otra = await subirRegistro(clienteDe(db, rol), tabla, cambio).then(() => null, (e) => e);
+    if (otra) fallas.push(`${tabla} · ${rol}: subir otra vez su corrección se rechazó (${otra.message})`);
+  }
+  assert.deepEqual(fallas, []);
+});
+
 const quienEs = (rol, id) => ({ id, nombre: `Prueba ${rol}`, rol });
 test("un_evento_de_cada_perfil_que_crea_eventos_entra_y_subirlo_otra_vez_no_es_rechazo", async () => {
   const fallas = [];

@@ -779,9 +779,59 @@ Usuarios reales de la app:
     lo que vive en una lista que se abre con un botón, y por ahí se coló «— jornalero» en Indicaciones.
   - «Qué falta»: un cultivo para todas las parcelas que no lo tienen (sólo llena). Calendario: lo mismo en varias parcelas
     de un jalón (`parcelasLibresEn`; cada parcela con SU siembra; superficie y presupuesto sólo los de la que se tocó).
-  - **Pendiente, y es decisión de Luis**: el agrónomo no puede decir qué hay sembrado (la base sólo le deja leer parcelas y
-    siembras); no hay ningún encargado con cuenta (el aparato del administrador puede hacer de checador con «Dejar
-    cerrada»). No cambies esos permisos sin que lo diga.
+  - **Pendiente, y es decisión de Luis**: no hay ningún encargado con cuenta (el aparato del administrador puede hacer de
+    checador con «Dejar cerrada»). No cambies ese permiso sin que lo diga. (Que el agrónomo diga qué hay sembrado ya se
+    decidió: ver abajo.)
+- **EL AGRÓNOMO DICE QUÉ HAY SEMBRADO (Luis, 5 dic: «adelante con todo»; hoja 60).** Lo que se le dio, y nada más: dar de
+  alta y corregir SIEMBRAS (el Calendario es suyo también: `PANTALLAS_DE.agronomo`), borrar sólo las que subió su cuenta,
+  y de una PARCELA que ya existe sólo sus hectáreas y su cultivo. **La letra chica vive en `permisos_rol`** (tres columnas:
+  `solo_cambia` = al corregir sólo cambian esos campos · `nunca_toca` = campos que ese perfil no pone ni cambia ·
+  `borra_lo_suyo`) y la aplica la BASE con el candado `cuidar_campos` (`b_cuidar_campos`, en cada tabla que tenga letra
+  chica; hay prueba). Lo que no le toca **se queda como estaba, no se rechaza**: el teléfono sube el renglón entero y
+  puede traer una copia vieja; rechazarlo dejaría sus hectáreas «sin subir» para siempre. El PRESUPUESTO de un ciclo es
+  de la administración: al agrónomo no se le enseña (`esAdmin` en el Calendario) ni entra aunque lo mande.
+  - **Quien corrige y no da de alta también sube**: la app sube «encima de lo que haya» y PostgreSQL revisa primero la
+    regla de ALTA aunque el renglón exista. La regla «crear parcelas» acepta además el renglón que YA EXISTE de quien
+    puede corregirlo. **Una combinación nueva de «editar sin crear» en otra tabla necesita lo mismo**: la prueba
+    `quien_puede_corregir_y_no_dar_de_alta_sube_su_correccion…` (contrato) falla si falta.
+  - `borrar_registro()` se redefinió: con `borra_lo_suyo` borra sólo lo que tiene `creado_por` = su cuenta, y ya dice la
+    verdad sobre si borró algo (antes contestaba «sí» siempre).
+  - Ataques: `pruebas/base/agronomo.test.mjs` (12). La nube de imitación ya aplica la letra chica (`con_letra_chica`),
+    anota quién dio de alta cada renglón, conserva la lápida al subir encima y **pide permiso para borrar**.
+  - `siembraNueva` (`ciclos.js`): UNA forma de siembra, para el Calendario y para las preguntas.
+    `<LoQueFaltaDeLasParcelas>` (`piezas.jsx`): hectáreas y cultivo de una sentada, en Arranque → «Qué falta» y en
+    «Estado de parcelas» (administrador y agrónomo).
+  - **Una aplicación en una parcela sin hectáreas ya no se calla** (`GestionAplicaciones`): las dosis van por hectárea,
+    y con la superficie en cero no descontaba producto ni cargaba costo, sin decir nada. Ahora lo dice, deja poner las
+    hectáreas ahí mismo y, si se guarda así, avisa antes. El total de cada producto se saca AL GUARDAR.
+- **LA APP PREGUNTA Y ELLOS SÓLO CONTESTAN (Luis, 5 dic; `src/preguntas.js`, `<TePregunta>` en `piezas.jsx`).** En el inicio
+  del administrador y del agrónomo, una pregunta a la vez. `preguntasDe(data, { rol, hoy })` dice qué preguntar y
+  `contestar(pregunta, respuesta, …)` dice QUÉ ESCRIBIR (puro; la tarjeta sólo pinta y guarda con `add`/`upd`). Reglas:
+  **no inventa preguntas** (cada una sale de algo que falta: `queFalta`, la etiqueta de un producto, un gasto de insumos
+  `por_clasificar`; contestada, deja de salir sola: no hay lista de «ya contestadas»); **no inventa respuestas** («no sé»
+  es saltar y no se guarda; la etiqueta de un producto —seguridad— se pide con números, nunca con botones que propongan);
+  cada respuesta deja la MISMA forma que su pantalla, a nombre de quien contestó; a cada quien lo suyo (`CLASES`: el campo
+  al agrónomo; la gente y el dinero a la administración, a la que le salen también las del campo, al final y dicho de
+  quién son). Clases: `siembra` (cultivo → mes → «lo mismo en las otras»; «nada, en descanso» anota `EN_DESCANSO` en la
+  parcela), `hectareas`, `etiqueta` (la del producto que YA SE APLICÓ va primero), `ingreso`, `destino`. A la
+  administración la fecha de ingreso se le pregunta DESPUÉS de lo del campo (`ORDEN`): casi siempre hay que ir a buscarla, y
+  una pregunta que no se contesta de memoria, puesta al frente, hace que se cierre la tarjeta. **La siembra que nace de
+  una respuesta lleva identificador fijo** (`idDeSiembraDicha`: parcela + cultivo + mes): si el agrónomo y la
+  administración contestan lo mismo en dos teléfonos, queda una. **Una clase nueva se agrega a `CLASES`, a `ORDEN` y a
+  `contestar`, con su prueba.** Recorrido: `pruebas/auditoria_preguntas_navegador.py` (55): tres teléfonos, de la factura
+  a la parcela.
+- **LA PUERTA DEL CONTADOR (5 dic).** Quien sube una factura en Papeles casi nunca sabe si eso llegó a la bodega: dice
+  «ahora no», el gasto queda `por_clasificar` y **se vuelve pregunta** para la administración del rancho. Lo que salió de
+  recorrerlo y no se rompe:
+  - **A un papel que ya es gasto se le da entrada después** (`faltaEntrada`, `abrirAlmacenDe`, `almacenDe` en
+    `BuzonPapeles`; pestaña «Por revisar»), UNA vez: el papel queda marcado (`alAlmacen`).
+  - **La mercancía de una factura no es otro dinero que sale**: su entrada nace con `egresoId` → `yaEsEgreso` (`setInv`).
+    Antes la compra salía dos veces del flujo y duplicaba «lo comprado» en cuanto el artículo tenía costo en el catálogo.
+    Y lleva identificador fijo (`idFijo`: `alm_entrada-papel-<lectura>-<i>`): dos teléfonos la meten una vez.
+  - **Un artículo dado de alta y su entrada en el mismo instante**: `add("inventario")` lo deja a la vista de `setInv` de
+    inmediato (antes la entrada no se registraba y la pantalla decía «entró al almacén»).
+  - **Un artículo nuevo dice QUÉ ES** (`CAT_LABEL`, `CAT_EMOJI` en `piezas.jsx`): entraba como «insumo» a secas, y un
+    fungicida así nunca pedía su reentrada.
 - **La librería de Excel se carga hasta que se usa** (`cargarXlsx` en `excelLoader.js`, 28 nov): sale en su propio
   archivo (~430 kB menos en el principal). **Nunca `import * as XLSX` arriba de un archivo**: toda función que la use
   es `async` y empieza con `const XLSX = await cargarXlsx()`. A administradores y Finanzas se les baja sola a los 15 s
@@ -1113,7 +1163,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **291 módulos**; los
+2. `npm run build` — debe decir "✓ built" y transformar **292 módulos**; los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.

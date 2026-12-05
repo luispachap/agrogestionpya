@@ -13,7 +13,7 @@ const SQL = {
   reglas: `select tablename||'|'||policyname||'|'||cmd||'|'||array_to_string(roles, ',')||'|'||md5(regexp_replace(coalesce(qual,'')||'/'||coalesce(with_check,''), '[\\s()]+|::[a-z ]+|public\\.', '', 'g')) x from pg_policies where schemaname='public'`,
   funciones: `select ${FUN} x from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname <> 'rls_auto_enable'`,
   tablas: `select c.relname||'|'||c.relrowsecurity x from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'`,
-  permisos: `select to_jsonb(p) - 'actualizado' x from (select rol, tabla, leer, crear, editar, borrar from permisos_rol) p`,
+  permisos: `select to_jsonb(p) - 'actualizado' x from (select rol, tabla, leer, crear, editar, borrar, solo_cambia, nunca_toca, borra_lo_suyo from permisos_rol) p`,
   sensibles: `select to_jsonb(o) x from (select * from operaciones_sensibles) o`,
   puertas: `select p.proname||'|'||has_function_privilege('anon', p.oid, 'execute')||'|'||has_function_privilege('authenticated', p.oid, 'execute') x from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname <> 'rls_auto_enable'`,
   candados: `select c.relname||'|'||tg.tgname||'|'||tg.tgenabled::text x from pg_trigger tg join pg_class c on c.oid=tg.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and not tg.tgisinternal`,

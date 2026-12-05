@@ -13,7 +13,7 @@ select 'estructura' clase, 'funciones' nombre, count(*)::text n, coalesce(md5(st
 union all
 select 'estructura' clase, 'tablas' nombre, count(*)::text n, coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text) collate "C")), '') huella from (select c.relname||'|'||c.relrowsecurity x from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r') t
 union all
-select 'estructura' clase, 'permisos' nombre, count(*)::text n, coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text) collate "C")), '') huella from (select to_jsonb(p) - 'actualizado' x from (select rol, tabla, leer, crear, editar, borrar from permisos_rol) p) t
+select 'estructura' clase, 'permisos' nombre, count(*)::text n, coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text) collate "C")), '') huella from (select to_jsonb(p) - 'actualizado' x from (select rol, tabla, leer, crear, editar, borrar, solo_cambia, nunca_toca, borra_lo_suyo from permisos_rol) p) t
 union all
 select 'estructura' clase, 'sensibles' nombre, count(*)::text n, coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text) collate "C")), '') huella from (select to_jsonb(o) x from (select * from operaciones_sensibles) o) t
 union all

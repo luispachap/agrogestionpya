@@ -224,13 +224,16 @@ with sync_playwright() as p:
     F = aparato(AGR, JUEVES, "08:00")
     ir(F, "panel-parcelas"); t = cuerpo(F)
     caso("el agrónomo ve las 21 parcelas con su siembra de ajo que registró el administrador", t.count("Ajo 2027") >= 21, t[:500])
-    caso("y en la que no tiene siembra NO lo mandan al Calendario (no lo puede abrir): le dicen quién la registra", "lo registra un administrador en el Calendario" in t and F.get_by_role("button", name="Decirlo en el Calendario").count() == 0 and "Registra una siembra en el Calendario" not in t, t[-500:])
+    # Desde la hoja 60 (5 dic) el Calendario también es del agrónomo: en la parcela sin siembra lo llevan ahí, que ya puede abrirlo.
+    caso("y en la que no tiene siembra lo llevan al Calendario, que el agrónomo ya puede abrir (a nadie se le manda a una pantalla que no tiene)", F.get_by_role("button", name="Decirlo en el Calendario").count() == 1 and "lo registra un administrador en el Calendario" not in t, t[-500:])
+    F.get_by_role("button", name="Decirlo en el Calendario").click(); F.wait_for_timeout(600)
+    caso("y al tocarlo se abre el Calendario de cultivos", "Calendario de cultivos" in cuerpo(F), cuerpo(F)[:200])
     ir(F, "indicaciones"); F.get_by_role("button", name="+ Nueva").click(); F.wait_for_timeout(500); t = cuerpo(F)
     caso("al mandar una indicación, la lista de personas no enseña la categoría guardada por dentro ni ninguna palabra que no se dice en el rancho", "ANA INVENTADA" in t and not PALABRAS.findall(t.lower()), PALABRAS.findall(t.lower())[:5])
     ir(F, "aplicaciones"); F.get_by_role("button", name="+ Nueva").click(); F.wait_for_timeout(500)
     forma = F.locator(".card", has_text="Registrar aplicación").last
     forma.locator("select").nth(0).select_option("p-a1"); forma.locator("select").nth(1).select_option(label="Fertirriego")
-    forma.get_by_placeholder("Ej: MAP, Nitrato de calcio...").fill("FERTILIZANTE INVENTADO"); forma.locator("input[type=number]").first.fill("25")
+    forma.get_by_placeholder("Ej: MAP, Nitrato de calcio...").fill("FERTILIZANTE INVENTADO"); forma.locator(".form-group", has_text="Dosis").locator("input").first.fill("25")
     forma.get_by_role("button", name="+ Agregar a la lista").click(); F.wait_for_timeout(200)
     forma.get_by_label("Aplicó BETO INVENTADA").check()
     forma.get_by_role("button", name="Guardar aplicación").click(); F.wait_for_timeout(800)

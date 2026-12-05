@@ -21,7 +21,7 @@
 //    parcela; el general de bodega y lo que no tiene parcela van aparte.
 //    Nada de eso se reparte para que «cuadre».
 // ============================================================
-import { sumarDinero, repartirDinero } from "./calculos.js";
+import { sumarDinero, repartirDinero, sumarDias, unico } from "./calculos.js";
 
 const LEJOS = "2999-12-31";
 export function rangoDeSiembra(s) { return { ini: s.fechaSiembra || "0000-01-01", fin: s.fechaCosechaReal || s.fechaCosechaEstimada || LEJOS }; }
@@ -105,4 +105,20 @@ export function cosechaPorTemporada({ cosecha, siembras = [], parcelaId, costoEn
     return { id: s.id, cultivo: s.cultivoNombre || "", variedad: s.variedadNombre || "", desde: ini, hasta: s.fechaCosechaReal || s.fechaCosechaEstimada || "", cerrada: !!s.fechaCosechaReal,
       costo, cantidad, costoPorUnidad: cantidad > 0 ? Math.round(costo / cantidad * 100) / 100 : null };
   }).sort((a, b) => b.desde.localeCompare(a.desde));
+}
+
+// UNA SIEMBRA NUEVA, con la forma de siempre. La arman el Calendario y la respuesta a «¿qué hay sembrado?» (preguntas.js):
+// una sola forma, para que un ciclo dicho por un lado sea igual al dicho por el otro. La cosecha estimada sale de los
+// días del cultivo. El presupuesto sólo va si se manda (es de la administración; el agrónomo no lo pone: hoja 60).
+export function siembraNueva({ id, parcelaId, cultivo, fechaSiembra, variedadId = "", semilla = null, superficie = 0, presupuesto, notas = "", quien = null }) {
+  const variedad = (cultivo?.variedades || []).find(v => v.id === variedadId);
+  return {
+    id: id || `si${unico()}`, parcelaId, cultivoId: cultivo?.id || "", cultivoNombre: cultivo?.nombre || "Cultivo", fechaSiembra,
+    fechaCosechaEstimada: fechaSiembra ? sumarDias(fechaSiembra, cultivo?.duracionDias || 120) : "", fechaCosechaReal: "", estado: "activa",
+    ...(presupuesto !== undefined ? { presupuesto: Number(presupuesto) || 0 } : {}), notas: notas || "",
+    superficie: Number(superficie) || 0,
+    variedadId: variedad ? variedadId : "", variedadNombre: variedad?.nombre || "",
+    semilla: { origen: semilla?.origen || "", cosechaId: semilla?.cosechaId || "", siembraId: semilla?.siembraId || "", proveedor: semilla?.proveedor || "", lote: semilla?.lote || "", anio: semilla?.anio || "" },
+    ...(quien?.id ? { registradoPor: { rol: quien.rol || "", id: quien.id, nombre: quien.nombre || "" } } : {}),
+  };
 }

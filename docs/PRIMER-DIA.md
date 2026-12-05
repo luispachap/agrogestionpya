@@ -51,9 +51,8 @@ segundo día igual al anterior, 4. Si esos números suben, el recorrido falla.
 
 ## Lo que NO se resolvió: son decisiones
 
-1. **Fito no puede decir qué hay sembrado.** La base sólo le deja al agrónomo LEER parcelas y siembras; el Calendario y
-   «Qué falta» son del administrador. El que sabe qué hay sembrado en cada parcela es él. Darle el Calendario (y las
-   hectáreas) es un cambio de permisos: lo decide Luis.
+1. ~~Fito no puede decir qué hay sembrado.~~ **Decidido por Luis el 5 de diciembre («adelante con todo») y construido**:
+   ver «El 5 de diciembre» abajo.
 2. **No hay ningún encargado con cuenta.** Un teléfono se «liga» para la gente con la cuenta de un encargado, nunca con
    la de un superadministrador. Mientras, el aparato del administrador puede hacer de checador con «Dejar cerrada»
    (queda sólo el checador, con clave para abrirlo). Quién va a ser encargado lo deciden ellos.
@@ -66,3 +65,34 @@ segundo día igual al anterior, 4. Si esos números suben, el recorrido falla.
 
 Todo esto es con teléfono imitado y nombres inventados. Falta lo único que cuenta: que Miguel y Fito lo hagan un día de
 verdad. La app ya anota sus fallos (Bitácora → «Fallos de la app»); lo que les estorbe a ellos se ve ahí o lo dicen.
+
+## El 5 de diciembre: el agrónomo, las preguntas y la puerta del contador
+
+Luis aprobó las tres cosas propuestas. Lo que quedó (el detalle técnico vive en `CLAUDE.md`):
+
+**1. El agrónomo dice qué hay sembrado (hoja 60).** Tiene el Calendario (sin el presupuesto del ciclo, que es de la
+administración), da de alta y corrige siembras, borra sólo las que él registró, y de una parcela que ya existe pone sus
+hectáreas y su cultivo, nada más. Lo cuida la base, no la pantalla: se ataca en `pruebas/base/agronomo.test.mjs`.
+
+**2. La app pregunta y ellos sólo contestan.** En el inicio del agrónomo y del administrador sale UNA pregunta a la vez,
+de lo que de verdad falta: qué hay sembrado, cuántas hectáreas, qué dice la etiqueta de un producto, desde cuándo trabaja
+una persona, para qué fue una compra. Contestar es un toque o un número; «no sé» la salta. Decir qué hay sembrado en las
+22 parcelas son cuatro toques.
+
+**3. La puerta del contador.** Se recorrió como persona: el contador sube una factura (XML), no sabe si llegó a la bodega
+y dice «ahora no»; la compra le llega como pregunta a la administración del rancho, que contesta y le da entrada al
+almacén; el agrónomo la aplica y el costo cae en la parcela. Recorrerlo destapó cuatro cosas que ya estaban mal:
+
+| Dónde | Qué pasaba |
+|---|---|
+| Papeles → «dar de alta como insumo nuevo» | El artículo se creaba y su entrada NO se registraba (quedaba en cero), y la pantalla decía «entró al almacén». |
+| Papeles → cargar al almacén | La misma compra salía DOS veces del flujo (el gasto y la entrada) en cuanto el artículo tenía costo en el catálogo. |
+| Papeles → artículo nuevo | Entraba como «insumo» a secas: un fungicida dado de alta así nunca pedía su reentrada. |
+| Aplicaciones | En una parcela sin hectáreas (hoy, las 22) la aplicación se guardaba con «0 ha»: no descontaba producto ni cargaba costo, sin avisar. |
+
+Se mide en `pruebas/auditoria_preguntas_navegador.py` (55): tres teléfonos, de la factura a la parcela.
+
+**Lo que sigue siendo decisión o falta medir:** quién va a ser el encargado con cuenta; los estados de cuenta del banco
+todavía no se vuelven preguntas (lo «sin explicación» de la conciliación se sigue viendo sólo en Banco); «Importar
+documentos» manda todo al histórico mientras no se declare la fecha de inicio (las facturas de hoy se suben en Papeles);
+y nada de esto lo han usado todavía Miguel ni Fito.

@@ -1,0 +1,195 @@
+// La app pregunta y ellos sólo contestan: qué se pregunta, a quién, y qué se escribe con cada respuesta.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { preguntasDe, contestar, mesesHacia, EN_DESCANSO, CLASES } from "./preguntas.js";
+import { conNacimiento } from "./calculos.js";
+import { queFalta } from "./arranque.js";
+import { claseDeInsumo } from "./resultado.js";
+
+const HOY = "2026-12-05";
+const FITO = { id: "ag1", rol: "agronomo", nombre: "FITO DE PRUEBA" }, MIGUE = { id: "ad1", rol: "admin", nombre: "MIGUE DE PRUEBA" };
+// Un rancho como estaba el de verdad el primer día: parcelas sin nada dicho, gente sin fecha de ingreso.
+const rancho = () => ({
+  ranchos: [{ id: "r1", nombre: "San Felipe" }, { id: "r2", nombre: "Ranchos 50s" }],
+  parcelas: [
+    { id: "p1", nombre: "SAN FELIPE 1", ranchoId: "r1" }, { id: "p2", nombre: "SAN FELIPE 2", ranchoId: "r1" },
+    { id: "p3", nombre: "EL 51", ranchoId: "r2" }, { id: "p4", nombre: "EL 53", ranchoId: "r2", hectareas: 6, cultivo: "Ajo" },
+  ],
+  cultivos: [{ id: "cul_ajo", nombre: "Ajo", emoji: "🧄", duracionDias: 210, variedades: [{ id: "v1", nombre: "Chino" }] }, { id: "cul_chile", nombre: "Chile", duracionDias: 150 }],
+  siembras: [],
+  trabajadores: [{ id: "t1", nombre: "ANA DE PRUEBA", pin: "4471", sueldo_semana: 2100 }, { id: "t2", nombre: "BETO DE PRUEBA", pin: "4472", sueldo_semana: 2100, fechaIngreso: "2020-03-02" }],
+  encargados: [],
+  inventario: [
+    { id: "i1", nombre: "MANCOZEB 80", cat: "agroquimico" }, { id: "i2", nombre: "UREA", cat: "nutricion", reentradaDias: 0 },
+    { id: "i3", nombre: "GUANTES", cat: "insumo" }, { id: "i4", nombre: "CLORPIRIFOS", cat: "agroquimico" },
+  ],
+  aplicaciones: [{ id: "a1", fecha: "2026-12-04", parcelaId: "p4", productos: [{ insumoId: "i4" }] }],
+  lecturas: [{ id: "l1", renglones: [{ concepto: "UREA 46% SACO 50 KG", cantidad: 20, unidad: "SACO" }, { concepto: "FLETE", cantidad: null }] }],
+  egresos: [
+    { id: "e1", fecha: "2026-12-02", concepto: "Compra a FERTILIZANTES DE PRUEBA", monto: 18800, categoria: "insumos", origenLectura: "l1" },
+    { id: "e2", fecha: "2026-12-01", concepto: "Compra: guantes", monto: 300, categoria: "insumos", destinoInsumo: "general" },
+    { id: "e3", fecha: "2026-11-30", concepto: "Compra cancelada", monto: 999, categoria: "insumos", cancelado: true },
+    { id: "e4", fecha: "2026-12-03", concepto: "Diésel", monto: 1500, categoria: "combustible" },
+  ],
+});
+const clases = (l) => l.map(p => p.clase);
+
+test("al_agronomo_se_le_pregunta_lo_del_campo_y_nada_de_dinero_ni_de_la_gente", () => {
+  const l = preguntasDe(rancho(), { rol: "agronomo", hoy: HOY });
+  assert.deepEqual([...new Set(clases(l))], ["etiqueta", "siembra", "hectareas"]);
+  assert.equal(l[0].sobre.nombre, "CLORPIRIFOS", "lo primero es la etiqueta del producto que ya se aplicó: es seguridad");
+  assert.deepEqual(clases(l).slice(-2), ["etiqueta", "etiqueta"], "las etiquetas de lo que no se ha aplicado van al final");
+  assert.deepEqual(l.filter(p => p.clase === "siembra").map(p => p.sobre.nombre), ["SAN FELIPE 1", "SAN FELIPE 2", "EL 51"], "EL 53 ya tiene cultivo anotado");
+  assert.ok(l.every(p => p.deOtro === null), "todas son suyas");
+  assert.ok(!JSON.stringify(l).includes("18800") && !JSON.stringify(l).includes("ANA"), "ni importes ni personas");
+});
+
+test("a_la_administracion_primero_la_compra_despues_lo_del_campo_dicho_de_quien_es_y_al_final_las_fechas_de_ingreso", () => {
+  const l = preguntasDe(rancho(), { rol: "admin", hoy: HOY });
+  // La fecha de ingreso casi siempre hay que ir a buscarla: al frente, haría que se cerrara la tarjeta sin ver lo demás.
+  assert.deepEqual([...new Set(clases(l))], ["destino", "etiqueta", "siembra", "hectareas", "ingreso"]);
+  assert.deepEqual(clases(l).slice(-2), ["etiqueta", "etiqueta"], "y lo último, las etiquetas de lo que no se ha aplicado");
+  assert.equal(l[0].deOtro, null);
+  assert.equal(l.find(p => p.clase === "ingreso").deOtro, null, "la de la gente es suya");
+  assert.equal(l.find(p => p.clase === "siembra").deOtro, "el agrónomo");
+  assert.deepEqual(l.filter(p => p.clase === "ingreso").map(p => p.sobre.nombre), ["ANA DE PRUEBA"], "a quien ya tiene fecha no se le pregunta");
+});
+
+test("a_los_demas_perfiles_no_se_les_pregunta_nada", () => {
+  for (const rol of ["encargado", "dueno", "finanzas", "trabajador", undefined]) assert.deepEqual(preguntasDe(rancho(), { rol, hoy: HOY }), []);
+});
+
+test("una_pregunta_contestada_deja_de_salir_sola_porque_sale_de_lo_que_falta", () => {
+  const d = rancho();
+  const antes = preguntasDe(d, { rol: "agronomo", hoy: HOY }).length;
+  d.parcelas[0] = { ...d.parcelas[0], hectareas: 4.5, cultivo: "Ajo" };
+  const l = preguntasDe(d, { rol: "agronomo", hoy: HOY });
+  assert.equal(l.length, antes - 2);
+  assert.ok(!l.some(p => p.sobre.id === "p1"));
+  assert.deepEqual(preguntasDe({}, { rol: "admin", hoy: HOY }), [], "sin nada dado de alta no hay nada que preguntar");
+});
+
+test("decir_que_hay_sembrado_deja_una_siembra_como_la_del_calendario_a_nombre_de_quien_contesto", () => {
+  const d = rancho(), p = preguntasDe(d, { rol: "agronomo", hoy: HOY }).find(x => x.clase === "siembra");
+  assert.equal(p.texto, "¿Qué hay sembrado en SAN FELIPE 1?");
+  assert.deepEqual(p.meses.slice(0, 3), ["2026-12", "2026-11", "2026-10"]);
+  const r = contestar(p, { cultivoId: "cul_ajo", mes: "2026-10" }, { data: d, quien: FITO, hoy: HOY });
+  assert.ok(r.ok, r.dice);
+  assert.deepEqual(r.escribir.map(x => `${x.accion} ${x.sec}`), ["add siembras", "upd parcelas"]);
+  const s = r.escribir[0].registro;
+  assert.deepEqual([s.id, s.parcelaId, s.cultivoId, s.cultivoNombre, s.fechaSiembra, s.fechaCosechaEstimada, s.estado], ["si-dicho-p1-cul_ajo-2026-10", "p1", "cul_ajo", "Ajo", "2026-10-01", "2027-04-29", "activa"]);
+  assert.deepEqual(s.registradoPor, { rol: "agronomo", id: "ag1", nombre: "FITO DE PRUEBA" });
+  assert.equal("presupuesto" in s, false, "el presupuesto no lo pone quien contesta");
+  assert.equal(r.escribir[1].registro.cultivo, "Ajo");
+  assert.match(r.dice, /Ajo en SAN FELIPE 1, sembrado en octubre de 2026/);
+});
+
+test("lo_mismo_en_las_demas_solo_alcanza_a_las_que_siguen_sin_dato", () => {
+  const d = rancho(), p = preguntasDe(d, { rol: "agronomo", hoy: HOY }).find(x => x.clase === "siembra");
+  assert.deepEqual(p.tambien.map(t => [t.id, t.parcelas]), [["rancho", ["p2"]], ["todas", ["p2", "p3"]]]);
+  assert.deepEqual(p.tambien.map(t => t.dice), ["la otra de San Felipe (SAN FELIPE 2)", "las otras 2 que faltan"]);
+  // Mientras tanto otra persona ya dijo lo de SAN FELIPE 2: a ésa no se le pone encima, y p4 (que ya tenía) tampoco.
+  d.siembras.push({ id: "si-otra", parcelaId: "p2", cultivoId: "cul_chile", fechaSiembra: "2026-09-01" });
+  const r = contestar(p, { cultivoId: "cul_ajo", mes: "2026-10", tambien: ["p2", "p3", "p4", "p3", "no-existe"] }, { data: d, quien: FITO, hoy: HOY });
+  assert.ok(r.ok);
+  assert.deepEqual(r.escribir.filter(x => x.accion === "add").map(x => x.registro.parcelaId), ["p1", "p3"]);
+  assert.match(r.dice, /Ajo en 2 parcelas/);
+});
+
+test("si_dos_personas_contestan_lo_mismo_en_dos_telefonos_queda_una_siembra_y_no_dos", () => {
+  // El agrónomo y la administración saben lo mismo, y los dos lo pueden contestar el primer día sin haber visto la respuesta
+  // del otro. El mismo hecho lleva el mismo identificador (sin marca de nacimiento: es de nombre propio, no hecho al momento).
+  const p = (rol) => preguntasDe(rancho(), { rol, hoy: HOY }).find(x => x.clase === "siembra");
+  const a = contestar(p("agronomo"), { cultivoId: "cul_ajo", mes: "2026-10" }, { data: rancho(), quien: FITO, hoy: HOY }).escribir[0].registro;
+  const b = contestar(p("admin"), { cultivoId: "cul_ajo", mes: "2026-10" }, { data: rancho(), quien: MIGUE, hoy: HOY }).escribir[0].registro;
+  assert.equal(a.id, b.id);
+  assert.equal(conNacimiento(a)._nace, undefined, "no lleva marca: en la base, la segunda respuesta cae sobre la misma siembra");
+  // Con los identificadores de verdad (letra + hora + azar) tampoco se confunde con uno hecho al momento.
+  const d = rancho(); d.parcelas[0] = { ...d.parcelas[0], id: "p1763500000000ab12cd3" };
+  const real = contestar(preguntasDe(d, { rol: "agronomo", hoy: HOY }).find(x => x.clase === "siembra"), { cultivoId: "cul_ajo", mes: "2026-10" }, { data: d, quien: FITO, hoy: HOY }).escribir[0].registro;
+  assert.equal(real.id, "si-dicho-p1763500000000ab12cd3-cul_ajo-2026-10"); assert.equal(conNacimiento(real)._nace, undefined);
+  // Si contestan DISTINTO (otro cultivo u otro mes) son dos siembras: quedan las dos a la vista, nadie escoge por ellos.
+  const c = contestar(p("admin"), { cultivoId: "cul_chile", mes: "2026-10" }, { data: rancho(), quien: MIGUE, hoy: HOY }).escribir[0].registro;
+  assert.notEqual(c.id, a.id);
+});
+
+test("un_mes_que_no_ha_llegado_o_un_cultivo_que_no_existe_no_se_guarda", () => {
+  const d = rancho(), p = preguntasDe(d, { rol: "agronomo", hoy: HOY }).find(x => x.clase === "siembra");
+  assert.equal(contestar(p, { cultivoId: "cul_ajo", mes: "2027-01" }, { data: d, quien: FITO, hoy: HOY }).ok, false);
+  assert.equal(contestar(p, { cultivoId: "cul_inventado", mes: "2026-10" }, { data: d, quien: FITO, hoy: HOY }).ok, false);
+  assert.equal(contestar(p, { cultivoId: "cul_ajo" }, { data: d, quien: FITO, hoy: HOY }).ok, false);
+  assert.deepEqual(contestar(p, {}, { data: d, quien: FITO, hoy: HOY }).escribir, []);
+});
+
+test("decir_que_no_hay_nada_sembrado_queda_anotado_y_no_inventa_una_siembra", () => {
+  const d = rancho(), p = preguntasDe(d, { rol: "agronomo", hoy: HOY }).find(x => x.clase === "siembra");
+  const r = contestar(p, { descanso: true }, { data: d, quien: FITO, hoy: HOY });
+  assert.deepEqual(r.escribir.map(x => [x.accion, x.sec, x.registro.cultivo]), [["upd", "parcelas", EN_DESCANSO]]);
+  d.parcelas[0] = r.escribir[0].registro;
+  assert.ok(!queFalta({ parcelas: d.parcelas, siembras: d.siembras }).parcelas.find(x => x.id === "p1")?.falta.includes("cultivo"), "ya no se vuelve a preguntar");
+});
+
+test("las_hectareas_son_un_numero_mayor_que_cero_y_no_un_disparate", () => {
+  const d = rancho(), p = preguntasDe(d, { rol: "agronomo", hoy: HOY }).find(x => x.clase === "hectareas");
+  assert.equal(contestar(p, { hectareas: "4,25" }, { data: d, quien: FITO, hoy: HOY }).escribir[0].registro.hectareas, 4.25, "con coma también se entiende");
+  for (const mal of ["", "0", "-3", "muchas", "45000"]) assert.equal(contestar(p, { hectareas: mal }, { data: d, quien: FITO, hoy: HOY }).ok, false, mal);
+  const r = contestar(p, { hectareas: 4.5 }, { data: d, quien: FITO, hoy: HOY });
+  assert.deepEqual(Object.keys(r.escribir[0].registro).sort(), ["hectareas", "id", "nombre", "ranchoId"], "sólo se agrega ese dato a la parcela");
+});
+
+test("la_etiqueta_se_pide_como_numero_y_primero_la_del_producto_que_ya_se_aplico", () => {
+  const d = rancho(), l = preguntasDe(d, { rol: "agronomo", hoy: HOY }).filter(x => x.clase === "etiqueta");
+  assert.deepEqual(l.map(p => p.sobre.nombre), ["CLORPIRIFOS", "MANCOZEB 80", "UREA"], "los guantes no llevan etiqueta; el aplicado va primero");
+  assert.match(l[0].ayuda, /Ya se aplicó/);
+  assert.deepEqual(l[2].pide, ["carencia"], "de la urea ya se sabía la reentrada");
+  assert.equal(JSON.stringify(l).includes("opciones"), false, "un dato de seguridad no se ofrece con botones");
+  const r = contestar(l[0], { reentradaDias: "2", carenciaDias: "21" }, { data: d, quien: FITO, hoy: HOY });
+  assert.deepEqual([r.escribir[0].registro.reentradaDias, r.escribir[0].registro.carenciaDias], [2, 21]);
+  // Cero es una respuesta; vacío no; decimales y letras no entran; y lo ya capturado no se pisa por aquí.
+  assert.equal(contestar(l[0], { reentradaDias: "0" }, { data: d, quien: FITO, hoy: HOY }).escribir[0].registro.reentradaDias, 0);
+  assert.equal("carenciaDias" in contestar(l[0], { reentradaDias: "0" }, { data: d, quien: FITO, hoy: HOY }).escribir[0].registro, false, "lo que no se contestó sigue sin saberse");
+  for (const mal of [{}, { reentradaDias: "1.5" }, { reentradaDias: "dos" }, { carenciaDias: "900" }, { reentradaDias: "-1" }]) assert.equal(contestar(l[0], mal, { data: d, quien: FITO, hoy: HOY }).ok, false, JSON.stringify(mal));
+  const urea = contestar(l[2], { reentradaDias: "5", carenciaDias: "3" }, { data: d, quien: FITO, hoy: HOY }).escribir[0].registro;
+  assert.deepEqual([urea.reentradaDias, urea.carenciaDias], [0, 3]);
+});
+
+test("la_fecha_de_ingreso_es_una_fecha_completa_que_ya_paso", () => {
+  const d = rancho(), p = preguntasDe(d, { rol: "admin", hoy: HOY }).find(x => x.clase === "ingreso");
+  const r = contestar(p, { fecha: "2019-08-12" }, { data: d, quien: MIGUE, hoy: HOY });
+  assert.deepEqual([r.escribir[0].sec, r.escribir[0].registro.fechaIngreso, r.escribir[0].registro.pin], ["trabajadores", "2019-08-12", "4471"]);
+  assert.match(r.dice, /desde el 12 de agosto de 2019/, "la fecha se dice como se dice, con su año");
+  for (const mal of ["", "2019-08", "2027-01-01", "1900-01-01", "2026-02-31x"]) assert.equal(contestar(p, { fecha: mal }, { data: d, quien: MIGUE, hoy: HOY }).ok, false, mal);
+  assert.equal(contestar(p, { fecha: "2019-08-12" }, { data: d, quien: FITO, hoy: HOY }).ok, false, "el agrónomo no contesta lo de la gente");
+});
+
+test("una_compra_por_clasificar_se_pregunta_con_lo_que_trae_el_papel_y_queda_clasificada_como_en_finanzas", () => {
+  const d = rancho(), l = preguntasDe(d, { rol: "admin", hoy: HOY }).filter(x => x.clase === "destino");
+  assert.deepEqual(l.map(p => p.sobre.id), ["e1"], "ni la ya clasificada, ni la cancelada, ni lo que no es insumo");
+  assert.equal(l[0].texto, "Compra a FERTILIZANTES DE PRUEBA por $18,800, del 2 de diciembre: ¿qué pasó con eso?");
+  assert.deepEqual(l[0].detalle, ["20 SACO UREA 46% SACO 50 KG"], "el flete, sin cantidad, no se enseña como si fuera mercancía");
+  const dir = contestar(l[0], { destino: "produccion", parcelaId: "p3" }, { data: d, quien: MIGUE, hoy: HOY, ahora: "2026-12-05T18:00:00.000Z" });
+  assert.ok(dir.ok, dir.dice);
+  const e = dir.escribir[0].registro;
+  assert.deepEqual([e.destinoInsumo, e.parcelaId, e.clasificadoPor, e.clasificadoEn, e.monto], ["produccion", "p3", "MIGUE DE PRUEBA", "2026-12-05T18:00:00.000Z", 18800]);
+  assert.equal(claseDeInsumo(e), "produccion");
+  assert.equal(contestar(l[0], { destino: "produccion" }, { data: d, quien: MIGUE, hoy: HOY }).ok, false, "usado directo pide la parcela");
+  const alm = contestar(l[0], { destino: "inventario" }, { data: d, quien: MIGUE, hoy: HOY });
+  assert.equal(claseDeInsumo(alm.escribir[0].registro), "inventario");
+  assert.equal(alm.cargarAlAlmacen, true, "viene de un papel: falta darle entrada a lo que trae");
+  assert.equal(contestar(l[0], { destino: "regalo" }, { data: d, quien: MIGUE, hoy: HOY }).ok, false);
+  // Si alguien ya lo clasificó en Finanzas mientras tanto, la respuesta tardía no lo pisa.
+  d.egresos[0] = { ...d.egresos[0], destinoInsumo: "general" };
+  assert.equal(contestar(l[0], { destino: "inventario" }, { data: d, quien: MIGUE, hoy: HOY }).ok, false);
+});
+
+test("los_meses_que_se_ofrecen_cruzan_el_cambio_de_ano", () => {
+  assert.deepEqual(mesesHacia("2027-02-10", 4), ["2027-02", "2027-01", "2026-12", "2026-11"]);
+  assert.deepEqual(mesesHacia("", 4), []);
+});
+
+test("el_modulo_de_preguntas_no_guarda_nada_ni_toca_permisos", () => {
+  const src = readFileSync(new URL("./preguntas.js", import.meta.url), "utf8");
+  assert.ok(!/localStorage|supabase|setData|fetch\(/.test(src.replace(/\/\/[^\n]*/g, "")), "es puro: dice qué escribir, no lo escribe");
+  assert.deepEqual(Object.keys(CLASES).sort(), ["destino", "etiqueta", "hectareas", "ingreso", "siembra"]);
+});

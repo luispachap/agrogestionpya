@@ -122,6 +122,18 @@ textarea.inp{min-height:90px;resize:none;}
 .li-right{text-align:right;flex-shrink:0;}
 .empezar-paso{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 0;border:none;border-top:1px solid var(--border);background:transparent;color:var(--text);font-family:inherit;text-align:left;cursor:pointer;}
 .empezar-paso:first-of-type{border-top:none;}
+/* «AgroGestión te pregunta»: una pregunta a la vez, con respuestas del tamaño de un dedo. */
+.preg-texto{font-size:17px;font-weight:700;line-height:1.3;margin:8px 0 10px;}
+.preg-dice{font-size:13px;margin:4px 0 2px;}
+.preg-opciones{display:flex;flex-wrap:wrap;gap:8px;}
+.preg-opciones.preg-columna{flex-direction:column;}
+.preg-op{min-height:46px;padding:8px 14px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text);font-family:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer;}
+.preg-op.preg-op-suave{background:transparent;font-weight:500;color:var(--muted);}
+.preg-op.activa{border-color:var(--accent);color:var(--accent);background:transparent;}
+.preg-op.preg-mes{min-width:58px;text-align:center;text-transform:capitalize;padding:6px 8px;}
+.preg-op.preg-mes small{display:block;font-size:10px;font-weight:500;color:var(--muted);}
+.preg-plegada{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border:none;background:transparent;color:var(--text);font-family:inherit;font-size:14px;text-align:left;cursor:pointer;padding:0;}
+.preg-plegada span:first-of-type{flex:1;}
 .li-val{font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;font-weight:700;color:var(--money);}
 .li-val-sub{font-size:11px;color:var(--muted);}
 /* ── Checador, credenciales y jornadas ── */

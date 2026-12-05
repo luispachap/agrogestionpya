@@ -22,7 +22,9 @@ import { fmt, fmtN, sumarDinero, fechaLocal, sumarDias, saldoCredito, diasParaVe
 import { seguridadDeParcela } from "./lectura.js";
 import { esReferencia } from "./archivos.js";
 import { enlaceDeArchivo } from "./almacenArchivos.js";
-import { pideBuscador, HORAS_RAPIDAS } from "./facilidad.js";
+import { pideBuscador, HORAS_RAPIDAS, coincide } from "./facilidad.js";
+import { preguntasDe, contestar, mesEnPalabras } from "./preguntas.js";
+import { queFalta } from "./arranque.js";
 
 // El resultado y el flujo del rancho: TODAS las pantallas los sacan de aquí, para que digan lo mismo.
 // Cada ajuste de valuación sigue a su consumo: a la parcela, al uso general, o al vehículo (que lo lleva en su propia cuenta).
@@ -1389,4 +1391,170 @@ export function rangoSemanaNomina(offset) {
   const domingo = new Date(lunes.getTime() + 6 * 86400000);
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   return { ini: iso(lunes), fin: iso(domingo) };
+}
+
+// QUÉ ES UN ARTÍCULO DEL ALMACÉN. Una sola lista para el Inventario y para el alta desde un papel: de la categoría depende
+// que la app pida la etiqueta (reentrada y carencia) de un agroquímico o de un producto de nutrición.
+export const CAT_EMOJI = { combustible: "⛽", nutricion: "🌱", semilla: "🌾", agroquimico: "🧴", refaccion: "🔧", otro: "📦" };
+// Etiquetas legibles para las categorías (Fito pidió «Nutrición / Bioestimulación»)
+export const CAT_LABEL = { combustible: "Combustible", nutricion: "Nutrición / Bioestimulación", semilla: "Semilla", agroquimico: "Agroquímico", refaccion: "Refacción", otro: "Otro" };
+
+// LO QUE FALTA DECIR DE LAS PARCELAS (hectáreas y cultivo), para llenarlo de una sentada. Lo usan Arranque → «Qué falta»
+// (el administrador) y «Estado de parcelas» (también el agrónomo, que es quien lo sabe: hoja 60). Sólo toca esos dos
+// campos de cada parcela y nada se guarda hasta tocar el botón. Lo que se deja en blanco se queda pendiente.
+export function LoQueFaltaDeLasParcelas({ data, upd, titulo = "Parcelas" }) {
+  const f = queFalta({ parcelas: data.parcelas, siembras: data.siembras });
+  const [par, setPar] = useState({});       // { parcelaId: { hectareas, cultivo } }
+  const [dice, setDice] = useState(null);
+  const cultivos = (data.cultivos || []).map(c => c.nombre).filter(Boolean);
+  // El mismo cultivo para todas las que no lo tienen (en un rancho de ajo, casi todas): sólo LLENA las casillas vacías;
+  // se cambian las que sean de otro cultivo y no se guarda nada hasta tocar «Guardar lo de las parcelas».
+  const sinCultivo = f.parcelas.filter(x => x.falta.includes("cultivo"));
+  const elMismoCultivo = (c) => {
+    if (!c) return;
+    const vacias = sinCultivo.filter(x => !String(par[x.id]?.cultivo || "").trim());
+    setPar(a => { const b = { ...a }; for (const x of vacias) b[x.id] = { ...b[x.id], cultivo: c }; return b; });
+    setDice({ ok: true, txt: `Se puso «${c}» en ${vacias.length === 1 ? "la que no tenía" : `las ${vacias.length} que no tenían`}. Cambia las que sean de otro cultivo y toca «Guardar lo de las parcelas».` });
+  };
+  const guardar = () => {
+    let n = 0;
+    for (const x of f.parcelas) {
+      const c = par[x.id]; if (!c) continue;
+      const p = (data.parcelas || []).find(q => q.id === x.id); if (!p) continue;
+      const cambio = {};
+      if (Number(c.hectareas) > 0) cambio.hectareas = Number(c.hectareas);
+      if (String(c.cultivo || "").trim()) cambio.cultivo = String(c.cultivo).trim();
+      if (Object.keys(cambio).length) { upd("parcelas", { ...p, ...cambio }); n++; }
+    }
+    setPar({}); setDice(n ? { ok: true, txt: `Se guardó lo de ${n} parcela${n === 1 ? "" : "s"}.` } : { ok: false, txt: "No escribiste nada de ninguna parcela." });
+  };
+  if (!f.parcelas.length) return dice ? <div className="card ancha"><div className="text-sm" role="status" style={{ color: dice.ok ? "var(--safe)" : "var(--danger)" }}>{dice.txt}</div></div> : null;
+  return (
+    <div className="card ancha captura" role="region" aria-label="Lo que falta decir de las parcelas">
+      <div className="card-title">{titulo} ({f.parcelas.length})</div>
+      {sinCultivo.length > 2 && cultivos.length > 0 && <select className="inp" aria-label="El mismo cultivo para todas las que faltan" style={{ marginBottom: 10 }} value="" onChange={e => elMismoCultivo(e.target.value)}>
+        <option value="">Poner el mismo cultivo a las {sinCultivo.length} que no lo tienen…</option>{cultivos.map(c => <option key={c} value={c}>{c}</option>)}
+      </select>}
+      {f.parcelas.map(x => (
+        <div key={x.id} className="falta-fila">
+          <div className="falta-nombre"><b>{x.nombre}</b><span className="text-xs text-muted"> · falta {x.falta.join(" y ")}</span></div>
+          <div className="inp-row">
+            {x.falta.includes("hectáreas") && <input className="inp" type="number" min="0" step="0.01" placeholder="Hectáreas" aria-label={`Hectáreas de ${x.nombre}`} value={par[x.id]?.hectareas ?? ""} onChange={e => setPar(a => ({ ...a, [x.id]: { ...a[x.id], hectareas: e.target.value } }))} />}
+            {x.falta.includes("cultivo") && (cultivos.length
+              ? <select className="inp" aria-label={`Cultivo de ${x.nombre}`} value={par[x.id]?.cultivo ?? ""} onChange={e => setPar(a => ({ ...a, [x.id]: { ...a[x.id], cultivo: e.target.value } }))}><option value="">Cultivo…</option>{cultivos.map(c => <option key={c} value={c}>{c}</option>)}</select>
+              : <input className="inp" placeholder="Cultivo" aria-label={`Cultivo de ${x.nombre}`} value={par[x.id]?.cultivo ?? ""} onChange={e => setPar(a => ({ ...a, [x.id]: { ...a[x.id], cultivo: e.target.value } }))} />)}
+          </div>
+        </div>
+      ))}
+      {dice && <div className="text-sm" role="status" style={{ color: dice.ok ? "var(--safe)" : "var(--danger)", marginTop: 8 }}>{dice.txt}</div>}
+      <button className="btn btn-accent" style={{ width: "100%", marginTop: 10 }} onClick={guardar}>Guardar lo de las parcelas</button>
+    </div>
+  );
+}
+
+// «AGROGESTIÓN TE PREGUNTA» (Luis, 5 dic): lo que le falta al sistema se le pregunta a quien lo sabe, una cosa a la vez, en
+// su inicio. Qué se pregunta y qué se escribe con cada respuesta lo dice `preguntas.js` (puro); aquí sólo se pinta y se
+// guarda por el camino de siempre (`add`/`upd`). «No sé» no se guarda en ningún lado: la pregunta vuelve otro día.
+const SALTADAS = {};   // por persona, mientras la app esté abierta
+const PLEGADA = {};
+export function TePregunta({ data, add, upd, session, onIr }) {
+  const hoy = today(), yo = session?.id || "";
+  const quien = { id: yo, rol: session?.role, nombre: session?.nombre || "" };
+  const todas = useMemo(() => preguntasDe(data, { rol: session?.role, hoy }), [data, session?.role, hoy]);
+  const [saltadas, setSaltadas] = useState(() => SALTADAS[yo] || []);
+  const [plegada, setPlegada] = useState(() => !!PLEGADA[yo]);
+  const [r, setR] = useState({});            // la respuesta a medio armar
+  const [dice, setDice] = useState(null);    // lo último que se guardó, o por qué no se pudo
+  const [busca, setBusca] = useState("");
+  const lista = todas.filter(p => !saltadas.includes(p.id));
+  const p = lista[0];
+  // Cuántas faltan se cuenta con las SUYAS; las que sabe mejor otra persona (al administrador, las del campo) van aparte.
+  const mias = lista.filter(x => !x.deOtro).length, cuantas = mias || lista.length;
+  const plegar = (v) => { PLEGADA[yo] = v; setPlegada(v); };
+  const saltar = () => { const n = [...saltadas, p.id]; SALTADAS[yo] = n; setSaltadas(n); setR({}); setBusca(""); setDice(null); };
+  const volver = () => { SALTADAS[yo] = []; setSaltadas([]); setDice(null); };
+  const guardar = (resp) => {
+    const res = contestar(p, resp, { data, quien, hoy, ahora: new Date().toISOString() });
+    if (!res.ok) { setDice({ ok: false, txt: res.dice }); return; }
+    for (const w of res.escribir) (w.accion === "add" ? add : upd)(w.sec, w.registro);
+    setR({}); setBusca("");
+    setDice({ ok: true, txt: res.dice, papel: res.cargarAlAlmacen ? (data.egresos || []).find(e => e.id === p.sobre.id)?.origenLectura || null : null });
+  };
+  if (!todas.length && !dice) return null;
+  const aviso = dice && <div className="preg-dice" role="status" style={{ color: dice.ok ? "var(--safe)" : "var(--danger)" }}>{dice.ok ? "✓ " : ""}{dice.txt}
+    {dice.papel && onIr && <button className="acc-link" style={{ display: "block", padding: "6px 0 0" }} onClick={() => onIr("papeles", { almacenDe: dice.papel })}>Darle entrada en el almacén a lo que trae ese papel ›</button>}</div>;
+  if (plegada) return (
+    <div className="card preg" role="region" aria-label="AgroGestión te pregunta">
+      <button className="preg-plegada" onClick={() => plegar(false)}><Ic e="💬" /> <span>AgroGestión tiene {cuantas === 1 ? "1 pregunta" : `${cuantas} preguntas`} {mias ? "para ti" : "del campo, por si las sabes"}</span><span className="acc-link">Contestar</span></button>
+    </div>);
+  return (
+    <div className="card preg" role="region" aria-label="AgroGestión te pregunta" style={{ borderColor: "var(--accent)" }}>
+      <div className="flex-b" style={{ marginBottom: 4 }}>
+        <div className="card-title" style={{ margin: 0 }}><Ic e="💬" /> AgroGestión te pregunta</div>
+        {p && <span className="text-xs text-muted" aria-label="Cuántas faltan">{p.deOtro ? `del campo: ${lista.length}` : cuantas === 1 ? "es la última" : `faltan ${cuantas}`}</span>}
+      </div>
+      {aviso}
+      {!p && <div className="text-sm" style={{ marginTop: 6 }}>
+        {saltadas.length ? <>Por ahora es todo. Dejaste {saltadas.length === 1 ? "1 pregunta" : `${saltadas.length} preguntas`} para después. <button className="acc-link" style={{ padding: 0 }} onClick={volver}>Volver a preguntarlas</button></> : "Por ahora es todo: no hay nada más que preguntarte."}
+      </div>}
+      {p && <>
+        <div className="preg-texto" aria-label="La pregunta">{p.forma === "cultivo" && r.cultivoId ? `${(p.cultivos.find(c => c.id === r.cultivoId) || {}).nombre} en ${p.sobre.nombre}: ¿en qué mes se sembró?` : p.texto}</div>
+        {p.deOtro && <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Esta la sabe mejor {p.deOtro}. Si tú la sabes, contéstala; si no, sáltala.</div>}
+        {p.ayuda && <div className="text-xs text-muted" style={{ marginBottom: 6 }}>{p.ayuda}</div>}
+        {(p.detalle || []).length > 0 && <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Lo que trae el papel: {p.detalle.join(" · ")}</div>}
+
+        {p.forma === "cultivo" && !r.cultivoId && <div className="preg-opciones">
+          {p.cultivos.map(c => <button key={c.id} className="preg-op" onClick={() => { setR({ cultivoId: c.id }); setDice(null); }}>{c.emoji ? `${c.emoji} ` : ""}{c.nombre}</button>)}
+          <button className="preg-op preg-op-suave" onClick={() => guardar({ descanso: true })}>Nada: está en descanso</button>
+          {!p.cultivos.length && <div className="text-xs text-muted">Todavía no hay cultivos dados de alta: se agregan en Variedades.</div>}
+        </div>}
+        {p.forma === "cultivo" && r.cultivoId && <>
+          <div className="preg-opciones" role="group" aria-label="Mes de siembra">
+            {p.meses.map(m => <button key={m} className={`preg-op preg-mes${r.mes === m ? " activa" : ""}`} aria-pressed={r.mes === m} aria-label={mesEnPalabras(m)} onClick={() => setR(a => ({ ...a, mes: m }))}>{mesEnPalabras(m).slice(0, 3)}<small>{m.slice(0, 4)}</small></button>)}
+          </div>
+          {p.tambien.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Lo mismo en otras parcelas">
+            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>¿Lo mismo, sembrado el mismo mes, en otras?</div>
+            <div className="preg-opciones">{p.tambien.map(t => <button key={t.id} className={`preg-op preg-op-suave${r.tambien === t.id ? " activa" : ""}`} aria-pressed={r.tambien === t.id} onClick={() => setR(a => ({ ...a, tambien: a.tambien === t.id ? null : t.id }))}>También en {t.dice}</button>)}</div>
+          </div>}
+          <button className="btn btn-accent" style={{ width: "100%", marginTop: 12 }} disabled={!r.mes} onClick={() => guardar({ cultivoId: r.cultivoId, mes: r.mes, tambien: (p.tambien.find(t => t.id === r.tambien) || {}).parcelas || [] })}>
+            {r.mes ? `Listo: ${(p.cultivos.find(c => c.id === r.cultivoId) || {}).nombre} en ${1 + ((p.tambien.find(t => t.id === r.tambien) || {}).parcelas || []).length === 1 ? p.sobre.nombre : `${1 + (p.tambien.find(t => t.id === r.tambien) || {}).parcelas.length} parcelas`}` : "Escoge el mes"}
+          </button>
+          <button className="acc-link" style={{ padding: "8px 0 0" }} onClick={() => setR({})}>‹ Era otro cultivo</button>
+        </>}
+
+        {p.forma === "numero" && <form className="inp-row" onSubmit={e => { e.preventDefault(); guardar({ hectareas: r.numero }); }}>
+          <input className="inp" type="number" min="0" step="0.01" placeholder={p.unidad} aria-label={`${p.unidad} de ${p.sobre.nombre}`} value={r.numero ?? ""} onChange={e => setR({ numero: e.target.value })} />
+          <button className="btn btn-accent" style={{ width: "auto", padding: "0 18px" }}>Guardar</button>
+        </form>}
+
+        {p.forma === "etiqueta" && <form onSubmit={e => { e.preventDefault(); guardar({ reentradaDias: r.re, carenciaDias: r.ca }); }}>
+          <div className="inp-row">
+            {p.pide.includes("reentrada") && <div className="form-group" style={{ flex: 1 }}><label className="form-label">Días para volver a entrar</label><input className="inp" type="number" min="0" step="1" aria-label={`Días de reentrada de ${p.sobre.nombre}`} value={r.re ?? ""} onChange={e => setR(a => ({ ...a, re: e.target.value }))} /></div>}
+            {p.pide.includes("carencia") && <div className="form-group" style={{ flex: 1 }}><label className="form-label">Días antes de cortar</label><input className="inp" type="number" min="0" step="1" aria-label={`Días de carencia de ${p.sobre.nombre}`} value={r.ca ?? ""} onChange={e => setR(a => ({ ...a, ca: e.target.value }))} /></div>}
+          </div>
+          <button className="btn btn-accent" style={{ width: "100%" }}>Guardar lo de la etiqueta</button>
+        </form>}
+
+        {p.forma === "fecha" && <form className="inp-row" onSubmit={e => { e.preventDefault(); guardar({ fecha: r.fecha }); }}>
+          <input className="inp" type="date" max={hoy} aria-label={`Fecha de ingreso de ${p.sobre.nombre}`} value={r.fecha ?? ""} onChange={e => setR({ fecha: e.target.value })} />
+          <button className="btn btn-accent" style={{ width: "auto", padding: "0 18px" }}>Guardar</button>
+        </form>}
+
+        {p.forma === "destino" && !r.enParcela && <div className="preg-opciones preg-columna">
+          {p.opciones.map(o => <button key={o.v} className="preg-op" onClick={() => (o.v === "produccion" ? setR({ enParcela: true }) : guardar({ destino: o.v }))}>{o.l}</button>)}
+        </div>}
+        {p.forma === "destino" && r.enParcela && <>
+          <div className="text-xs text-muted" style={{ marginBottom: 6 }}>¿En qué parcela se usó?</div>
+          <BuscarEnLista lista={p.parcelas} valor={busca} onCambio={setBusca} que="parcela" />
+          <div className="preg-opciones">{p.parcelas.filter(x => coincide(busca, x.nombre)).map(x => <button key={x.id} className="preg-op" onClick={() => guardar({ destino: "produccion", parcelaId: x.id })}>{x.nombre}</button>)}</div>
+          <button className="acc-link" style={{ padding: "8px 0 0" }} onClick={() => setR({})}>‹ Fue otra cosa</button>
+        </>}
+
+        <div className="flex-b" style={{ marginTop: 12 }}>
+          <button className="acc-link" style={{ padding: 0 }} aria-label="No sé, saltar esta pregunta" onClick={saltar}>No sé · después</button>
+          <button className="acc-link" style={{ padding: 0, color: "var(--muted)" }} onClick={() => plegar(true)}>Ahora no</button>
+        </div>
+      </>}
+    </div>
+  );
 }

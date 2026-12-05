@@ -67,7 +67,17 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
   const [prod, setProd] = useState({ nombre: "", dosis: "", unidad: "kg/ha", insumoId: "", ingredienteActivo: "", paraQueSirve: "", tipoAgro: "" });
 
   const parcelaSel = data.parcelas.find(p => p.id === form.parcelaId);
-  const superficie = parcelaSel?.hectareas || 0;
+  const superficie = Number(parcelaSel?.hectareas) || 0;
+  // SIN HECTÁREAS NO SE CALLA (5 dic). Las dosis van por hectárea: con la parcela sin superficie el total salía en cero, no
+  // se descontaba nada del almacén ni se cargaba costo, y la pantalla no decía nada. Ahora lo dice, deja poner las
+  // hectáreas ahí mismo (el administrador o el agrónomo: hoja 60) y, si se guarda así, avisa antes.
+  const puedeDecirHectareas = !!upd && ["admin", "agronomo"].includes(session?.role);
+  const [haNueva, setHaNueva] = useState("");
+  const ponerHectareas = () => {
+    const h = Number(String(haNueva).replace(",", "."));
+    if (!(h > 0)) { alert("Escribe cuántas hectáreas son (un número mayor que cero)."); return; }
+    upd("parcelas", { ...parcelaSel, hectareas: Math.round(h * 100) / 100 }); setHaNueva("");
+  };
 
   const agregarProducto = () => {
     if (!prod.nombre || !prod.dosis) { alert("Falta nombre o dosis del producto"); return; }
@@ -81,13 +91,17 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
     if (!form.parcelaId) { alert("Elige una parcela"); return; }
     if ((form.productos || []).length === 0) { alert("Agrega al menos un producto"); return; }
     if ((form.aplicaron || []).length === 0 && asi !== true) { setAvisoSinAplicador(true); return; }
+    // El total de cada producto se saca AL GUARDAR, con la superficie de ese momento (si las hectáreas se pusieron después
+    // de agregar el producto, el total que traía era de cuando no las había).
+    const conTotal = (form.productos || []).map(pr => ({ ...pr, total: (parseFloat(pr.dosis) || 0) * superficie }));
+    if (!(superficie > 0) && conTotal.some(pr => pr.insumoId) && !confirm(`${parcelaSel?.nombre || "Esta parcela"} no tiene hectáreas: la aplicación se guarda, pero NO se va a descontar producto del almacén ni a cargar su costo a la parcela.\n\n¿Guardarla así?`)) return;
     const apId = `ap${unico()}`;
     const { aplicaron, indicoId, ...loDemas } = form;
     // El cultivo es el de la temporada que tenía la parcela ESE día, no el anotado en la parcela; y la aplicación queda
     // ligada a esa temporada (así una siembra con aplicaciones no se puede eliminar).
     const _sb = siembraEnFecha(data, form.parcelaId, form.fecha || today());
     // Cada producto guarda el costo con que salió: si la aplicación se cancela, regresa al almacén con ESE costo.
-    const productos = (form.productos || []).map(pr => { const inv = pr.insumoId && data.inventario.find(i => i.id === pr.insumoId); return inv ? { ...pr, costoUnit: inv.costo_unit || 0 } : pr; });
+    const productos = conTotal.map(pr => { const inv = pr.insumoId && data.inventario.find(i => i.id === pr.insumoId); return inv ? { ...pr, costoUnit: inv.costo_unit || 0 } : pr; });
     add("aplicaciones", {
       ...loDemas, productos, id: apId, cultivo: _sb?.cultivoNombre || parcelaSel?.cultivo || "", siembraId: _sb?.id || null,
       superficie, registradoPor: session.id,
@@ -96,7 +110,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
     });
     // Descontar del inventario y calcular el costo de los insumos aplicados
     let costoAplicacion = 0;
-    form.productos.forEach(pr => {
+    conTotal.forEach(pr => {
       if (pr.insumoId && pr.total > 0) {
         setInv(pr.insumoId, -pr.total);
         const inv = data.inventario.find(i => i.id === pr.insumoId);
@@ -216,7 +230,13 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
                 <input type="date" className="inp" value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} max={today()} />
               </div>
             </div>
-            {parcelaSel && <div className="alert alert-blue mb-3"><span className="alert-icon"><Ic e="📐" /></span><div className="alert-body"><div className="alert-desc">Superficie: {superficie} ha — las dosis se multiplican por esta superficie</div></div></div>}
+            {parcelaSel && superficie > 0 && <div className="alert alert-blue mb-3"><span className="alert-icon"><Ic e="📐" /></span><div className="alert-body"><div className="alert-desc">Superficie: {superficie} ha — las dosis se multiplican por esta superficie</div></div></div>}
+            {parcelaSel && !(superficie > 0) && <div className="alert alert-gold mb-3" role="alert" aria-label="Parcela sin hectáreas"><span className="alert-icon"><Ic e="📐" /></span><div className="alert-body">
+              <div className="alert-desc">{parcelaSel.nombre} no tiene hectáreas. Las dosis van por hectárea: sin ese dato no se puede calcular cuánto producto se usó ni lo que costó.</div>
+              {puedeDecirHectareas
+                ? <div className="inp-row" style={{ marginTop: 8 }}><input className="inp" type="number" min="0" step="0.01" placeholder="Hectáreas" aria-label={`Hectáreas de ${parcelaSel.nombre}`} value={haNueva} onChange={e => setHaNueva(e.target.value)} /><button type="button" className="btn btn-outline btn-sm" style={{ width: "auto" }} onClick={ponerHectareas}>Guardar hectáreas</button></div>
+                : <div className="text-xs" style={{ marginTop: 4 }}>Las pone un administrador o el agrónomo.</div>}
+            </div></div>}
 
             <div className="card" style={{ background: "var(--card2)", padding: 12 }}>
               <div className="text-sm font-bold mb-2">Agregar producto</div>
@@ -332,7 +352,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
                 <div className="font-bold">{a.tipo}</div>
                 <span className="text-xs text-muted">{a.fecha}</span>
               </div>
-              <div className="text-sm text-muted">{p?.emoji} {p?.nombre || "—"} · {a.cultivo} · {a.superficie} ha</div>
+              <div className="text-sm text-muted">{[`${p?.emoji || ""} ${p?.nombre || "—"}`.trim(), a.cultivo, Number(a.superficie) > 0 ? `${a.superficie} ha` : "sin hectáreas (no descontó producto)"].filter(Boolean).join(" · ")}</div>
               {!quienesDe("aplicaciones", a, catalogosAp).sabeQuienEjecuto && <div className="text-xs ap-sin-aplicador-marca" style={{ marginTop: 6, color: "var(--gold)", fontWeight: 700 }}>Sin aplicadores identificados</div>}
               <div className="text-xs text-accent" style={{ marginTop: 6, fontWeight: 700 }}>{(a.productos || []).length} producto(s) · ver detalle ›</div>
             </div>

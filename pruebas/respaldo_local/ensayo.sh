@@ -79,7 +79,7 @@ paso "AUTORÍA: en la copia, la firma de cada sello sigue comprobándose con la 
 igual "AUTORÍA: la bitácora, con quién y con qué cuenta" "select id, accion, quien, datos from auditoria order by id"
 igual "CUENTAS: las mismas, con su contraseña cifrada" "select id, email, encrypted_password from auth.users order by id"
 igual "PERMISOS: perfiles y permisos otorgados (quién, cuál y quién lo otorgó)" "select 'perfil', id::text, rol, '' from perfiles union all select 'permiso', usuario::text, operacion, otorgado_por::text from permisos_operacion order by 1, 2, 3"
-igual "PERMISOS: lo que puede cada perfil en cada tabla" "select rol, tabla, leer, crear, editar, borrar from permisos_rol order by 1, 2"
+igual "PERMISOS: lo que puede cada perfil en cada tabla" "select rol, tabla, leer, crear, editar, borrar, solo_cambia, nunca_toca, borra_lo_suyo from permisos_rol order by 1, 2"
 igual "DINERO: gastos, ingresos, caja chica y créditos con sus abonos (también el cancelado)" "select 'e', id, datos::text from egresos union all select 'i', id, datos::text from ingresos union all select 'c', id, datos::text from cajachica union all select 'cr', id, datos::text from creditos order by 1, 2"
 igual "LO CANCELADO sigue cancelado, con su motivo" "select id, estado, datos->'cancelado' from eventos where estado <> 'vigente'"
 for f in "comprobantes%2Farchivo%3Aaaa111.jpg" "comprobantes%2Farchivo%3Abbb222.pdf" "comprobantes%2Fc%2Fconv-1%2Fnota%20de%20voz.webm"; do

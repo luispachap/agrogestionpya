@@ -6,7 +6,7 @@ import { gastosDeLaMismaCompra, ligarEntradaAGasto } from "../resultado.js";
 import { costoAFinanzas, revisarArticulo } from "../almacen.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, nivelDeExistencia } from "../calculos";
-import { today, reporteCosechaParcela, EditorRegistro } from "../piezas.jsx";
+import { today, reporteCosechaParcela, EditorRegistro, CAT_EMOJI, CAT_LABEL } from "../piezas.jsx";
 
 /* ════════════ ADMIN INVENTARIO ════════════ */
 function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
@@ -17,9 +17,7 @@ function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
   const [editItem, setEditItem] = useState(null);
   const [form, setForm] = useState({ nombre: "", cat: "nutricion", unidad: "kg", existencia: 0, costo_unit: 0, minimo: 0, emoji: "🌱", tipoAgro: "", ingredienteActivo: "", paraQueSirve: "", dosisRec: "", unidadDosis: "kg/ha", intervaloSeguridad: "" });
   const [ent, setEnt] = useState({ insumoId: "", cantidad: "", proveedor: "", costo_total: "", factura: "", fecha: today() });
-  const catEmoji = { combustible: "⛽", nutricion: "🌱", semilla: "🌾", agroquimico: "🧴", refaccion: "🔧", otro: "📦" };
-  // Etiquetas legibles para las categorías (Fito pidió "Nutrición/Bioestimulación")
-  const catLabel = { combustible: "Combustible", nutricion: "Nutrición / Bioestimulación", semilla: "Semilla", agroquimico: "Agroquímico", refaccion: "Refacción", otro: "Otro" };
+  const catEmoji = CAT_EMOJI, catLabel = CAT_LABEL;   // una sola lista, compartida con el alta desde un papel
   // Subtipos de agroquímico que dictó Fito
   const TIPOS_AGRO = ["Fungicida", "Herbicida", "Bactericida", "Insecticida", "Acaricida", "Nematicida", "Otro"];
   return (

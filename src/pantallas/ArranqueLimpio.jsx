@@ -9,46 +9,23 @@ import { permisosDeTodos, cambiarPermiso } from "../dataApi";
 import { Ic } from "../icons.jsx";
 import { fmt, fechaLocal } from "../calculos";
 import { revisarConteoInicial, revisarSaldoInicial, queFalta, proponerPines } from "../arranque.js";
-import { today, quienDe } from "../piezas.jsx";
+import { today, quienDe, LoQueFaltaDeLasParcelas } from "../piezas.jsx";
 
 // QUÉ FALTA PARA ARRANCAR, CON NOMBRE, Y LLENARLO DE UNA SENTADA. No decide nada: enseña lo que cada parcela y cada
 // persona no tiene y deja escribirlo ahí mismo. El PIN se PROPONE (no se guarda solo) y la hoja para imprimir trae
 // sólo los que se acaban de poner aquí, para recortar y entregar en mano.
 function QueFaltaParaArrancar({ data, upd }) {
   const f = queFalta({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados });
-  const [par, setPar] = useState({});       // { parcelaId: { hectareas, cultivo } }
   const [per, setPer] = useState({});       // { personaId: { pin, fechaIngreso } }
   const [dice, setDice] = useState(null);
   const [puestos, setPuestos] = useState([]);   // [{ nombre, pin }] de esta sentada, para la hoja
-  const cultivos = (data.cultivos || []).map(c => c.nombre).filter(Boolean);
   const sinPin = f.personas.filter(x => x.falta.includes("PIN"));
-  // El mismo cultivo para todas las que no lo tienen (en un rancho de ajo, casi todas): sólo LLENA las casillas vacías;
-  // se cambian las que sean de otro cultivo y no se guarda nada hasta tocar «Guardar lo de las parcelas».
-  const sinCultivo = f.parcelas.filter(x => x.falta.includes("cultivo"));
-  const elMismoCultivo = (c) => {
-    if (!c) return;
-    const vacias = sinCultivo.filter(x => !String(par[x.id]?.cultivo || "").trim());
-    setPar(a => { const b = { ...a }; for (const x of vacias) b[x.id] = { ...b[x.id], cultivo: c }; return b; });
-    setDice({ ok: true, txt: `Se puso «${c}» en ${vacias.length === 1 ? "la que no tenía" : `las ${vacias.length} que no tenían`}. Cambia las que sean de otro cultivo y toca «Guardar lo de las parcelas».` });
-  };
   const proponer = () => {
     const ocupados = [...(data.trabajadores || []), ...(data.encargados || []), ...(data.cuadrillas || [])].map(x => x.pin).concat(Object.values(per).map(x => x.pin));
     const libres = sinPin.filter(x => !String(per[x.id]?.pin || "").trim()).map(x => x.id);
     const nuevos = proponerPines(libres, ocupados);
     setPer(a => { const b = { ...a }; for (const [id, pin] of Object.entries(nuevos)) b[id] = { ...b[id], pin }; return b; });
     setDice({ ok: true, txt: `Se propuso PIN a ${Object.keys(nuevos).length}. Revísalos (los puedes cambiar) y toca «Guardar lo de las personas».` });
-  };
-  const guardarParcelas = () => {
-    let n = 0;
-    for (const x of f.parcelas) {
-      const c = par[x.id]; if (!c) continue;
-      const p = (data.parcelas || []).find(q => q.id === x.id); if (!p) continue;
-      const cambio = {};
-      if (Number(c.hectareas) > 0) cambio.hectareas = Number(c.hectareas);
-      if (String(c.cultivo || "").trim()) cambio.cultivo = String(c.cultivo).trim();
-      if (Object.keys(cambio).length) { upd("parcelas", { ...p, ...cambio }); n++; }
-    }
-    setPar({}); setDice(n ? { ok: true, txt: `Se guardó lo de ${n} parcela${n === 1 ? "" : "s"}.` } : { ok: false, txt: "No escribiste nada de ninguna parcela." });
   };
   const guardarPersonas = () => {
     const hoy = today(); const cambios = []; const vistos = new Map();
@@ -77,28 +54,10 @@ function QueFaltaParaArrancar({ data, upd }) {
       <div className="text-xs text-muted mb-3">Lo que cada parcela y cada persona todavía no tiene. Se puede llenar aquí mismo, de una sentada. Nada se inventa: lo que dejes en blanco se queda pendiente.</div>
       {f.total === 0 && <div className="text-sm" aria-label="Nada falta"><Ic e="✅" /> A las parcelas y a las personas dadas de alta no les falta nada de esto.</div>}
       {f.avisos.map((a, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginBottom: 6 }}><Ic e="⏳" /> {a}</div>)}
-      {dice && <div className="text-sm" role="status" style={{ color: dice.ok ? "var(--safe)" : "var(--danger)", marginTop: 6 }}>{dice.txt}</div>}
+      {dice && !f.personas.length && <div className="text-sm" role="status" style={{ color: dice.ok ? "var(--safe)" : "var(--danger)", marginTop: 6 }}>{dice.txt}</div>}
     </div>
-    {f.parcelas.length > 0 && (
-      <div className="card ancha captura">
-        <div className="card-title">Parcelas ({f.parcelas.length})</div>
-        {sinCultivo.length > 2 && cultivos.length > 0 && <select className="inp" aria-label="El mismo cultivo para todas las que faltan" style={{ marginBottom: 10 }} value="" onChange={e => elMismoCultivo(e.target.value)}>
-          <option value="">Poner el mismo cultivo a las {sinCultivo.length} que no lo tienen…</option>{cultivos.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>}
-        {f.parcelas.map(x => (
-          <div key={x.id} className="falta-fila">
-            <div className="falta-nombre"><b>{x.nombre}</b><span className="text-xs text-muted"> · falta {x.falta.join(" y ")}</span></div>
-            <div className="inp-row">
-              {x.falta.includes("hectáreas") && <input className="inp" type="number" min="0" step="0.01" placeholder="Hectáreas" aria-label={`Hectáreas de ${x.nombre}`} value={par[x.id]?.hectareas ?? ""} onChange={e => setPar(a => ({ ...a, [x.id]: { ...a[x.id], hectareas: e.target.value } }))} />}
-              {x.falta.includes("cultivo") && (cultivos.length
-                ? <select className="inp" aria-label={`Cultivo de ${x.nombre}`} value={par[x.id]?.cultivo ?? ""} onChange={e => setPar(a => ({ ...a, [x.id]: { ...a[x.id], cultivo: e.target.value } }))}><option value="">Cultivo…</option>{cultivos.map(c => <option key={c} value={c}>{c}</option>)}</select>
-                : <input className="inp" placeholder="Cultivo" aria-label={`Cultivo de ${x.nombre}`} value={par[x.id]?.cultivo ?? ""} onChange={e => setPar(a => ({ ...a, [x.id]: { ...a[x.id], cultivo: e.target.value } }))} />)}
-            </div>
-          </div>
-        ))}
-        <button className="btn btn-accent" style={{ width: "100%", marginTop: 10 }} onClick={guardarParcelas}>Guardar lo de las parcelas</button>
-      </div>
-    )}
+    {/* Lo de las parcelas (hectáreas y cultivo) es una pieza compartida: también la tiene el agrónomo en «Estado de parcelas». */}
+    <LoQueFaltaDeLasParcelas data={data} upd={upd} />
     {f.personas.length > 0 && (
       <div className="card ancha captura">
         <div className="card-title">Personas ({f.personas.length})</div>
@@ -113,6 +72,8 @@ function QueFaltaParaArrancar({ data, upd }) {
             </div>
           </div>
         ))}
+        {/* Lo que pasó con lo de las personas se dice aquí, junto a su botón (lo de las parcelas lo dice su propia tarjeta). */}
+        {dice && <div className="text-sm" role="status" style={{ color: dice.ok ? "var(--safe)" : "var(--danger)", marginTop: 8 }}>{dice.txt}</div>}
         <button className="btn btn-accent" style={{ width: "100%", marginTop: 10 }} onClick={guardarPersonas}>Guardar lo de las personas</button>
       </div>
     )}
