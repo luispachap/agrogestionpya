@@ -44,7 +44,7 @@
     {
       "que": "Todo junto: lo anterior, compilación y 79 recorridos en navegador",
       "con": "sh pruebas/todo.sh",
-      "resultado": "Corrida completa sobre `5523f38`, la versión publicada: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación"
+      "resultado": "Corrida completa sobre `7b45704`, la versión publicada: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación"
     },
     {
       "que": "Producción cerrada sin sesión",
@@ -59,7 +59,7 @@
     {
       "que": "Lo publicado es exactamente lo probado, byte por byte",
       "con": "pruebas/real_identico.py",
-      "resultado": "79 de 79 archivos idénticos a `5523f38`"
+      "resultado": "79 de 79 archivos idénticos a `7b45704`"
     },
     {
       "que": "Producción igual a la base probada",
@@ -1745,7 +1745,7 @@
       "que": "En un rancho donde todavía nadie checa (así está producción), tocar un corte para pintar a todos no pintaba a nadie y no decía nada: sólo contaba a quien checó o estaba en el pase de lista",
       "nivel": "P1",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "los toques en grupo pintan a todos los de la tabla (checó, está en lista, se agregó a mano o ya está pintado), y un toque que no pinta a nadie dice por qué"
     },
     {
@@ -1754,7 +1754,7 @@
       "que": "Poner las marcas a media mañana, con sólo el corte de 7 a 10 pintado, le ponía a todos salida a las 10: lo que se pintara en la tarde ya no contaba en el costo de la parcela, y nada avisaba",
       "nivel": "P1",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "mientras no acabe el último corte del día se pregunta si ya terminaron por hoy; si no, queda la entrada y la salida se pone al final, de todos con un toque"
     },
     {
@@ -1763,7 +1763,7 @@
       "que": "Sin checador, a la gente había que agregarla de uno en uno (23 listas) todos los días, «copiar lo de ayer» no servía y el porqué de las marcas se tecleaba a diario: registrar el primer día costaba 78 toques",
       "nivel": "P2",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "«Poner a toda la gente» y «quitar»; copiar lo de ayer vale para los de la tabla; el porqué se propone con el de la última vez. 28 toques el primer día y 4 el segundo; el recorrido falla si suben"
     },
     {
@@ -1772,7 +1772,7 @@
       "que": "Decía «todavía no tienen credencial: checan con PIN» de 23 personas que no tenían PIN, sin decir dónde ponérselo",
       "nivel": "P2",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "dice cuántos no tienen PIN ni credencial y que todavía no pueden checar, dónde se registra su día mientras, y al administrador lo lleva directo a «Qué falta»"
     },
     {
@@ -1781,7 +1781,7 @@
       "que": "La lista de a quién mandar una indicación enseñaba la categoría guardada por dentro, sin traducir («ANA — jornalero»). El recorrido general no lo veía: vive en una lista que se abre con un botón",
       "nivel": "P2",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "se traduce, y la general ni se dice; hay una regla que falla si junto al nombre de una persona se pinta la categoría guardada"
     },
     {
@@ -1790,7 +1790,7 @@
       "que": "Al agrónomo le decía «registra una siembra en el Calendario», pantalla que no puede abrir",
       "nivel": "P3",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "a quien no tiene el Calendario se le dice quién la registra; a quien sí, se le lleva"
     },
     {
@@ -1799,7 +1799,7 @@
       "que": "Un rancho recién montado abría en puros ceros y con el aviso del salario mínimo de 2027 arriba: nada decía por dónde empezar",
       "nivel": "P2",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "«Para empezar»: mientras no haya ningún día de trabajo registrado dice qué hacer, y lo primero es lo de hoy, sin pedir nada antes; el recordatorio del salario mínimo es un renglón"
     }
   ],
@@ -1825,7 +1825,7 @@
     {
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
-      "detalle": "Versión `5523f38` (1 dic). Nuevo: «Olvidé mi contraseña» en la entrada, para quien entra con correo (enlace al correo que sirve una vez y no abre la app; contraseña nueva de diez caracteres o más; al guardarla se cierra la cuenta en todos los aparatos) y salir de la cuenta cierra sólo ese aparato (antes la cerraba en todos, también en el teléfono ligado para la gente). De la versión anterior: la app baja la mitad al abrir (1.2 MB en vez de 2.5): cada pantalla va en su archivo, se baja al abrirse y a cada perfil se le bajan solas las suyas para tenerlas sin señal; en Caja chica la captura va arriba de los saldos y «Guardar» se queda a la vista (también en gasto, compra y «Qué falta»). De la versión anterior: Arranque → «Qué falta» dice con nombre qué parcela no tiene hectáreas o cultivo y qué persona no tiene PIN, fecha de ingreso o sueldo, y se llena ahí mismo de una sentada (el PIN se propone, no se repite, y sale una hoja para imprimir y recortar); el aviso de reentrada le sale también a quien manda gente (Reparto, Cuadrillas, tabla por cortes, tareas del encargado y del agrónomo) y a quien va a entrar; «Hoy en el rancho» en el inicio de Dirección; «Deshacer» durante cinco minutos lo recién registrado (no borra: queda rechazado con su porqué; no aplica a actividades con insumos, máquina o cosecha); buscador de personas en Registro de varios; aviso de «hay versión nueva»; la librería de Excel se baja hasta que se usa; lo aplicado con producto del almacén sale en «Insumos consumidos»; el gasto se captura más corto. Los estilos salieron a su propio archivo (etapa 1 de partir el archivo grande; plan en `docs/PARTIR-APP.md`). Sigue todo lo de `010a2b2`. Batería completa (1,473 reglas, 180 ataques a la base, 78 recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (79 de 79), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad."
+      "detalle": "Versión `7b45704` (4 dic). Nuevo: el primer día sin preparar nada. El inicio del administrador dice por dónde empezar («Para empezar») mientras no haya ningún día de trabajo registrado; la tabla por cortes sirve en un rancho donde todavía nadie checa («poner a toda la gente», los toques en grupo pintan a todos los de la tabla y dicen por qué cuando no pintan, copiar lo de ayer, el porqué de las marcas ya viene escrito, salida de todos con un toque) y ya no pone salida a medio día sin preguntar si terminaron; el checador dice quién todavía no puede checar y lleva a «Qué falta»; un cultivo para todas las parcelas en «Qué falta» y lo mismo en varias parcelas en el Calendario; la categoría guardada ya no sale en Indicaciones. De la versión anterior (1 dic): «Olvidé mi contraseña» en la entrada, para quien entra con correo (enlace al correo que sirve una vez y no abre la app; contraseña nueva de diez caracteres o más; al guardarla se cierra la cuenta en todos los aparatos) y salir de la cuenta cierra sólo ese aparato (antes la cerraba en todos, también en el teléfono ligado para la gente). De la versión anterior: la app baja la mitad al abrir (1.2 MB en vez de 2.5): cada pantalla va en su archivo, se baja al abrirse y a cada perfil se le bajan solas las suyas para tenerlas sin señal; en Caja chica la captura va arriba de los saldos y «Guardar» se queda a la vista (también en gasto, compra y «Qué falta»). De la versión anterior: Arranque → «Qué falta» dice con nombre qué parcela no tiene hectáreas o cultivo y qué persona no tiene PIN, fecha de ingreso o sueldo, y se llena ahí mismo de una sentada (el PIN se propone, no se repite, y sale una hoja para imprimir y recortar); el aviso de reentrada le sale también a quien manda gente (Reparto, Cuadrillas, tabla por cortes, tareas del encargado y del agrónomo) y a quien va a entrar; «Hoy en el rancho» en el inicio de Dirección; «Deshacer» durante cinco minutos lo recién registrado (no borra: queda rechazado con su porqué; no aplica a actividades con insumos, máquina o cosecha); buscador de personas en Registro de varios; aviso de «hay versión nueva»; la librería de Excel se baja hasta que se usa; lo aplicado con producto del almacén sale en «Insumos consumidos»; el gasto se captura más corto. Los estilos salieron a su propio archivo (etapa 1 de partir el archivo grande; plan en `docs/PARTIR-APP.md`). Sigue todo lo de `010a2b2`. Batería completa (1,481 reglas, 180 ataques a la base, 79 recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (79 de 79), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad."
     },
     {
       "que": "Hoja 59: la tabla donde se juntan los fallos de todos los teléfonos",
