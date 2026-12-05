@@ -1457,12 +1457,15 @@ export function LoQueFaltaDeLasParcelas({ data, upd, titulo = "Parcelas" }) {
 // guarda por el camino de siempre (`add`/`upd`). «No sé» no se guarda en ningún lado: la pregunta vuelve otro día.
 const SALTADAS = {};   // por persona, mientras la app esté abierta
 const PLEGADA = {};
-export function TePregunta({ data, add, upd, session, onIr }) {
+const CULTIVOS_A_LA_VISTA = 4;   // los más usados; los demás se abren con «Otro cultivo…» (el inicio no es una pared de botones)
+// `plegadaDeEntrada`: en el inicio del administrador, mientras «Para empezar» esté a la vista, la tarjeta abre plegada en un
+// renglón: lo primero es registrar lo de hoy, y el inicio tiene que caber en menos de dos pantallas (`menu_navegador.py`).
+export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = false }) {
   const hoy = today(), yo = session?.id || "";
   const quien = { id: yo, rol: session?.role, nombre: session?.nombre || "" };
   const todas = useMemo(() => preguntasDe(data, { rol: session?.role, hoy }), [data, session?.role, hoy]);
   const [saltadas, setSaltadas] = useState(() => SALTADAS[yo] || []);
-  const [plegada, setPlegada] = useState(() => !!PLEGADA[yo]);
+  const [plegada, setPlegada] = useState(() => (yo in PLEGADA ? !!PLEGADA[yo] : !!plegadaDeEntrada));
   const [r, setR] = useState({});            // la respuesta a medio armar
   const [dice, setDice] = useState(null);    // lo último que se guardó, o por qué no se pudo
   const [busca, setBusca] = useState("");
@@ -1484,7 +1487,7 @@ export function TePregunta({ data, add, upd, session, onIr }) {
   const aviso = dice && <div className="preg-dice" role="status" style={{ color: dice.ok ? "var(--safe)" : "var(--danger)" }}>{dice.ok ? "✓ " : ""}{dice.txt}
     {dice.papel && onIr && <button className="acc-link" style={{ display: "block", padding: "6px 0 0" }} onClick={() => onIr("papeles", { almacenDe: dice.papel })}>Darle entrada en el almacén a lo que trae ese papel ›</button>}</div>;
   if (plegada) return (
-    <div className="card preg" role="region" aria-label="AgroGestión te pregunta">
+    <div className="card preg preg-min" role="region" aria-label="AgroGestión te pregunta">
       <button className="preg-plegada" onClick={() => plegar(false)}><Ic e="💬" /> <span>AgroGestión tiene {cuantas === 1 ? "1 pregunta" : `${cuantas} preguntas`} {mias ? "para ti" : "del campo, por si las sabes"}</span><span className="acc-link">Contestar</span></button>
     </div>);
   return (
@@ -1504,7 +1507,8 @@ export function TePregunta({ data, add, upd, session, onIr }) {
         {(p.detalle || []).length > 0 && <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Lo que trae el papel: {p.detalle.join(" · ")}</div>}
 
         {p.forma === "cultivo" && !r.cultivoId && <div className="preg-opciones">
-          {p.cultivos.map(c => <button key={c.id} className="preg-op" onClick={() => { setR({ cultivoId: c.id }); setDice(null); }}>{c.emoji ? `${c.emoji} ` : ""}{c.nombre}</button>)}
+          {(r.todos ? p.cultivos : p.cultivos.slice(0, CULTIVOS_A_LA_VISTA)).map(c => <button key={c.id} className="preg-op" onClick={() => { setR({ cultivoId: c.id }); setDice(null); }}>{c.emoji ? `${c.emoji} ` : ""}{c.nombre}</button>)}
+          {!r.todos && p.cultivos.length > CULTIVOS_A_LA_VISTA && <button className="preg-op preg-op-suave" aria-label="Ver los demás cultivos" onClick={() => setR({ todos: true })}>Otro cultivo…</button>}
           <button className="preg-op preg-op-suave" onClick={() => guardar({ descanso: true })}>Nada: está en descanso</button>
           {!p.cultivos.length && <div className="text-xs text-muted">Todavía no hay cultivos dados de alta: se agregan en Variedades.</div>}
         </div>}

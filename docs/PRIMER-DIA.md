@@ -90,7 +90,7 @@ almacén; el agrónomo la aplica y el costo cae en la parcela. Recorrerlo destap
 | Papeles → artículo nuevo | Entraba como «insumo» a secas: un fungicida dado de alta así nunca pedía su reentrada. |
 | Aplicaciones | En una parcela sin hectáreas (hoy, las 22) la aplicación se guardaba con «0 ha»: no descontaba producto ni cargaba costo, sin avisar. |
 
-Se mide en `pruebas/auditoria_preguntas_navegador.py` (55): tres teléfonos, de la factura a la parcela.
+Se mide en `pruebas/auditoria_preguntas_navegador.py` (57): tres teléfonos, de la factura a la parcela.
 
 **Lo que sigue siendo decisión o falta medir:** quién va a ser el encargado con cuenta; los estados de cuenta del banco
 todavía no se vuelven preguntas (lo «sin explicación» de la conciliación se sigue viendo sólo en Banco); «Importar

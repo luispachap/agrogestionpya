@@ -818,8 +818,11 @@ Usuarios reales de la app:
   una pregunta que no se contesta de memoria, puesta al frente, hace que se cierre la tarjeta. **La siembra que nace de
   una respuesta lleva identificador fijo** (`idDeSiembraDicha`: parcela + cultivo + mes): si el agrónomo y la
   administración contestan lo mismo en dos teléfonos, queda una. **Una clase nueva se agrega a `CLASES`, a `ORDEN` y a
-  `contestar`, con su prueba.** Recorrido: `pruebas/auditoria_preguntas_navegador.py` (55): tres teléfonos, de la factura
-  a la parcela.
+  `contestar`, con su prueba.** En el inicio del administrador la tarjeta abre PLEGADA en un renglón mientras se vea «Para
+  empezar» (`plegadaDeEntrada`): lo primero es lo de hoy, y el inicio tiene que caber en menos de dos pantallas (lo mide
+  `menu_navegador.py`; con la tarjeta abierta se pasó). Al preguntar qué hay sembrado se enseñan los cuatro cultivos más
+  usados (por lo ya dicho, no por suposición) y «Otro cultivo…» abre los demás. Recorrido:
+  `pruebas/auditoria_preguntas_navegador.py` (57): tres teléfonos, de la factura a la parcela.
 - **LA PUERTA DEL CONTADOR (5 dic).** Quien sube una factura en Papeles casi nunca sabe si eso llegó a la bodega: dice
   «ahora no», el gasto queda `por_clasificar` y **se vuelve pregunta** para la administración del rancho. Lo que salió de
   recorrerlo y no se rompe:

@@ -2765,7 +2765,9 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
           </div>
         ))}
         <ParaEmpezar data={data} onIr={onIr || onNav} />
-        {add && upd && session && <TePregunta data={data} add={add} upd={upd} session={session} onIr={onIr} />}
+        {/* Mientras «Para empezar» esté a la vista, las preguntas abren plegadas en un renglón: lo primero es lo de hoy. */}
+        {add && upd && session && <TePregunta data={data} add={add} upd={upd} session={session} onIr={onIr}
+          plegadaDeEntrada={(() => { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }); return !g.empezo && g.pasos.length > 0; })()} />}
         <div className="stat-row">
           <div className="stat-card wide stat-hero" style={{ cursor: "pointer" }} onClick={() => onNav("contabilidad")}>
             <div className="stat-label">Utilidad neta del rancho</div>

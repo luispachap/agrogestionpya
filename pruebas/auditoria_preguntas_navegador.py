@@ -89,7 +89,9 @@ with sync_playwright() as p:
 
     # ══════════ 1 · EL AGRÓNOMO: LA APP LE PREGUNTA LO QUE ÉL SABE ══════════
     F = aparato(AGR, "08:00"); t = texto(F); foto(F, "01-agronomo-pregunta")
-    caso("al abrir, el agrónomo ve UNA pregunta: qué hay sembrado en la primera parcela, con los cultivos del rancho como botones", "¿Qué hay sembrado en ALAMOS 1?" in t and PREG(F).get_by_role("button", name="Ajo").count() == 1 and "faltan 44" in t, t[:400])
+    caso("al abrir, el agrónomo ve UNA pregunta: qué hay sembrado en la primera parcela, con cuatro cultivos como botones y los demás a un toque («Otro cultivo…»)", "¿Qué hay sembrado en ALAMOS 1?" in t and PREG(F).get_by_role("button", name="Ajo").count() == 1 and PREG(F).locator(".preg-op").count() == 6 and "faltan 44" in t, t[:400])
+    PREG(F).get_by_role("button", name="Ver los demás cultivos").click(); F.wait_for_timeout(200)
+    caso("«Otro cultivo…» abre los diez del catálogo", PREG(F).locator(".preg-op").count() == 11 and PREG(F).get_by_role("button", name="Tomatillo").count() == 1, texto(F)[:300])
     caso("no le pregunta nada de dinero ni de la gente, ni usa palabras que no se dicen en el rancho", "$" not in t and "INVENTADA" not in t and not PALABRAS.findall(cuerpo(F).lower()), t[:300])
     toca(F, PREG(F).get_by_role("button", name="Nada: está en descanso")); t = texto(F)
     caso("«nada, está en descanso» es una respuesta: queda anotada en la parcela y pasa a la siguiente pregunta", next(x for x in datos(F)["parcelas"] if x["id"] == "p-a0").get("cultivo") == "En descanso" and "¿Qué hay sembrado en ALAMOS 2?" in t and "no hay nada sembrado por ahora" in t and len(datos(F)["siembras"]) == 0, t[:300])
@@ -150,8 +152,10 @@ with sync_playwright() as p:
     caso("y sube", subio(C) and not nube.detalle, nube.detalle[:3])
 
     # ══════════ 4 · LA ADMINISTRACIÓN DEL RANCHO: ESA COMPRA LE LLEGA COMO PREGUNTA ══════════
-    refresca(A); t = texto(A); foto(A, "05-admin-pregunta")
-    caso("lo primero que se le pregunta es esa compra, con su importe, su fecha y lo que trae el papel", "Compra a FERTILIZANTES INVENTADOS SA DE CV por $21,500, del 3 de diciembre: ¿qué pasó con eso?" in t and "20 SACO UREA 46 SACO 50 KG" in t and "6 LITRO FUNGICIDA INVENTADO 1 L" in t, t[:500])
+    refresca(A); t = texto(A)
+    caso("a la administración, mientras no haya registrado su primer día, las preguntas le salen plegadas en un renglón debajo de «Para empezar» (lo primero es lo de hoy)", A.get_by_role("region", name="Para empezar").count() == 1 and "AgroGestión tiene 24 preguntas para ti" in t and "¿qué pasó con eso?" not in t, t[:200])
+    PREG(A).get_by_role("button").first.click(); A.wait_for_timeout(300); t = texto(A); foto(A, "05-admin-pregunta")
+    caso("al abrirlas, lo primero que se le pregunta es esa compra, con su importe, su fecha y lo que trae el papel", "Compra a FERTILIZANTES INVENTADOS SA DE CV por $21,500, del 3 de diciembre: ¿qué pasó con eso?" in t and "20 SACO UREA 46 SACO 50 KG" in t and "6 LITRO FUNGICIDA INVENTADO 1 L" in t, t[:500])
     PREG(A).get_by_role("button", name="Se usó directo en producción").click(); A.wait_for_timeout(300); t = texto(A)
     caso("si se usó directo, pregunta en qué parcela (con buscador, son 22)", "¿En qué parcela se usó?" in t and PREG(A).get_by_label("Buscar parcela").count() == 1 and PREG(A).get_by_role("button", name="JAGUEY").count() == 1, t[:300])
     PREG(A).get_by_role("button", name="‹ Fue otra cosa").click(); A.wait_for_timeout(200)
@@ -219,7 +223,7 @@ with sync_playwright() as p:
     # aguinaldo y vacaciones de esa persona (antes decía «no se puede calcular»).
     caso("y lo único más que hay de costo es lo que ya se va generando de prestaciones de la persona a la que se le puso su fecha de ingreso", round(r["resultado"]["egresos"] - 1350, 2) == round(sum(v for k, v in linea.items() if k != "insumos"), 2) and 0 < r["resultado"]["egresos"] - 1350 < 400, (r["resultado"]["egresos"], linea))
     caso("ve en su teléfono lo que dijeron los otros dos: 21 siembras, las hectáreas, la etiqueta y la fecha de ingreso", len(datos(C)["siembras"]) == 21 and next(x for x in datos(C)["parcelas"] if x["id"] == "p-b0").get("hectareas") == 3 and inv["FUNGICIDA INVENTADO 1 L"].get("reentradaDias") == 2 and next(x for x in datos(C)["trabajadores"] if x["id"] == "t-00").get("fechaIngreso") == "2019-08-12", len(datos(C)["siembras"]))
-    t = texto(C)
+    PREG(C).get_by_role("button").first.click(); C.wait_for_timeout(300); t = texto(C)
     caso("y a él ya no se le pregunta por la compra que contestó la administración: le queda lo del campo, dicho de quién es", "FERTILIZANTES" not in t and "¿Cuántas hectáreas tiene" in t and "Esta la sabe mejor el agrónomo" in t, t[:300])
 
     # ══════════ 7 · EN LA COMPUTADORA ══════════

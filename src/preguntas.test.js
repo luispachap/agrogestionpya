@@ -114,6 +114,16 @@ test("si_dos_personas_contestan_lo_mismo_en_dos_telefonos_queda_una_siembra_y_no
   assert.notEqual(c.id, a.id);
 });
 
+test("los_cultivos_se_ofrecen_con_el_mas_usado_primero_y_sin_uso_en_el_orden_del_catalogo", () => {
+  const d = rancho(); d.cultivos = [{ id: "cul_avena", nombre: "Avena" }, { id: "cul_chile", nombre: "Chile" }, { id: "cul_ajo", nombre: "Ajo" }, { id: "cul_maiz", nombre: "Maíz" }];
+  const nombres = (x) => preguntasDe(x, { rol: "agronomo", hoy: HOY }).find(p => p.clase === "siembra").cultivos.map(c => c.nombre);
+  assert.deepEqual(nombres(d), ["Ajo", "Avena", "Chile", "Maíz"], "el ajo ya está anotado en una parcela: va primero; los demás, como en el catálogo");
+  d.siembras = [{ id: "s1", parcelaId: "p4", cultivoId: "cul_maiz", fechaSiembra: "2026-05-01" }, { id: "s2", parcelaId: "p4", cultivoId: "cul_maiz", fechaSiembra: "2025-05-01" }];
+  assert.deepEqual(nombres(d), ["Maíz", "Ajo", "Avena", "Chile"]);
+  d.parcelas = d.parcelas.map(p => ({ ...p, cultivo: "" })); d.siembras = [];
+  assert.deepEqual(nombres(d), ["Avena", "Chile", "Ajo", "Maíz"], "sin nada dicho no se adivina cuál es el del rancho");
+});
+
 test("un_mes_que_no_ha_llegado_o_un_cultivo_que_no_existe_no_se_guarda", () => {
   const d = rancho(), p = preguntasDe(d, { rol: "agronomo", hoy: HOY }).find(x => x.clase === "siembra");
   assert.equal(contestar(p, { cultivoId: "cul_ajo", mes: "2027-01" }, { data: d, quien: FITO, hoy: HOY }).ok, false);

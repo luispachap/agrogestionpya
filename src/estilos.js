@@ -134,6 +134,7 @@ textarea.inp{min-height:90px;resize:none;}
 .preg-op.preg-mes small{display:block;font-size:10px;font-weight:500;color:var(--muted);}
 .preg-plegada{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border:none;background:transparent;color:var(--text);font-family:inherit;font-size:14px;text-align:left;cursor:pointer;padding:0;}
 .preg-plegada span:first-of-type{flex:1;}
+.card.preg.preg-min{padding-top:8px;padding-bottom:8px;}
 .li-val{font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;font-weight:700;color:var(--money);}
 .li-val-sub{font-size:11px;color:var(--muted);}
 /* ── Checador, credenciales y jornadas ── */

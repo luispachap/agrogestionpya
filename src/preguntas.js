@@ -67,7 +67,13 @@ export function preguntasDe(data = {}, { rol, hoy } = {}) {
 
   // ── Qué hay sembrado: la parcela de la que nunca se ha dicho nada (ni ciclo ni cultivo anotado) ──
   const sinCultivo = f.parcelas.filter(x => x.falta.includes("cultivo"));
-  const cultivos = (data.cultivos || []).filter(c => vivo(c) && c.nombre).map(c => ({ id: c.id, nombre: c.nombre, emoji: c.emoji || "" }));
+  // Los cultivos se ofrecen con el más usado primero (por las siembras y los cultivos ya anotados: no es una suposición,
+  // es lo que ya se dijo); a igual uso, en el orden del catálogo. La tarjeta enseña los primeros y deja abrir los demás.
+  const usos = new Map();
+  for (const sb of (data.siembras || []).filter(vivo)) usos.set(sb.cultivoId, (usos.get(sb.cultivoId) || 0) + 1);
+  const anotados = new Map(); for (const pa of parcelas) if (pa.cultivo) anotados.set(pa.cultivo, (anotados.get(pa.cultivo) || 0) + 1);
+  const cultivos = (data.cultivos || []).filter(c => vivo(c) && c.nombre).map((c, i) => ({ id: c.id, nombre: c.nombre, emoji: c.emoji || "", _uso: (usos.get(c.id) || 0) + (anotados.get(c.nombre) || 0), _i: i }))
+    .sort((a, b) => b._uso - a._uso || a._i - b._i).map(({ _uso, _i, ...c }) => c);
   for (const x of sinCultivo) {
     const rancho = ranchoDe.get(x.id), otras = sinCultivo.filter(y => y.id !== x.id);
     const delRancho = rancho ? otras.filter(y => ranchoDe.get(y.id) === rancho) : [];
