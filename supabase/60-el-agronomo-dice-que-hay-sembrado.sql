@@ -105,14 +105,14 @@ update permisos_rol
  where rol = 'agronomo' and tabla = 'parcelas';
 
 -- El candado va en cada tabla que tenga letra chica. Su nombre empieza con «b_»: corre después de saber que es el
--- mismo registro (a_cuidar_identidad) y antes de los demás candados de la tabla.
+-- mismo registro (a_cuidar_identidad) y antes de los demás candados de la tabla. Se pone «o se reemplaza»: nunca se
+-- quita para volverlo a poner (no hay un instante sin candado, y la hoja no trae ninguna orden que quite algo).
 do $$
 declare t text;
 begin
   for t in select distinct tabla from permisos_rol where solo_cambia is not null or nunca_toca is not null loop
     if to_regclass('public.' || quote_ident(t)) is null then continue; end if;
-    execute format('drop trigger if exists b_cuidar_campos on %I', t);
-    execute format('create trigger b_cuidar_campos before insert or update on %I for each row execute function cuidar_campos()', t);
+    execute format('create or replace trigger b_cuidar_campos before insert or update on %I for each row execute function cuidar_campos()', t);
   end loop;
 end $$;
 
@@ -122,8 +122,9 @@ end $$;
 --  esto, sus hectáreas no subirían nunca. La regla de alta de `parcelas` acepta además el renglón que YA EXISTE de
 --  quien puede corregirlo: lo que entra por ahí sólo puede acabar en una corrección (que pasa por la regla de
 --  corregir y por el candado de arriba), nunca en una parcela nueva.
-drop policy if exists "crear parcelas" on parcelas;
-create policy "crear parcelas" on parcelas for insert
+--  Se CAMBIA la regla que ya existe (la puso la hoja 24 con ese nombre); no se quita para volverla a poner: así no
+--  hay un instante sin regla, y si un día no existiera, la hoja truena en vez de dejar dos reglas de alta.
+alter policy "crear parcelas" on parcelas
   with check (
     puede('parcelas', 'crear')
     or (puede('parcelas', 'editar') and exists (select 1 from parcelas ya where ya.id = parcelas.id))
