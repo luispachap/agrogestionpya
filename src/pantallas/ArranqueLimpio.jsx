@@ -22,6 +22,15 @@ function QueFaltaParaArrancar({ data, upd }) {
   const [puestos, setPuestos] = useState([]);   // [{ nombre, pin }] de esta sentada, para la hoja
   const cultivos = (data.cultivos || []).map(c => c.nombre).filter(Boolean);
   const sinPin = f.personas.filter(x => x.falta.includes("PIN"));
+  // El mismo cultivo para todas las que no lo tienen (en un rancho de ajo, casi todas): sólo LLENA las casillas vacías;
+  // se cambian las que sean de otro cultivo y no se guarda nada hasta tocar «Guardar lo de las parcelas».
+  const sinCultivo = f.parcelas.filter(x => x.falta.includes("cultivo"));
+  const elMismoCultivo = (c) => {
+    if (!c) return;
+    const vacias = sinCultivo.filter(x => !String(par[x.id]?.cultivo || "").trim());
+    setPar(a => { const b = { ...a }; for (const x of vacias) b[x.id] = { ...b[x.id], cultivo: c }; return b; });
+    setDice({ ok: true, txt: `Se puso «${c}» en ${vacias.length === 1 ? "la que no tenía" : `las ${vacias.length} que no tenían`}. Cambia las que sean de otro cultivo y toca «Guardar lo de las parcelas».` });
+  };
   const proponer = () => {
     const ocupados = [...(data.trabajadores || []), ...(data.encargados || []), ...(data.cuadrillas || [])].map(x => x.pin).concat(Object.values(per).map(x => x.pin));
     const libres = sinPin.filter(x => !String(per[x.id]?.pin || "").trim()).map(x => x.id);
@@ -73,6 +82,9 @@ function QueFaltaParaArrancar({ data, upd }) {
     {f.parcelas.length > 0 && (
       <div className="card ancha captura">
         <div className="card-title">Parcelas ({f.parcelas.length})</div>
+        {sinCultivo.length > 2 && cultivos.length > 0 && <select className="inp" aria-label="El mismo cultivo para todas las que faltan" style={{ marginBottom: 10 }} value="" onChange={e => elMismoCultivo(e.target.value)}>
+          <option value="">Poner el mismo cultivo a las {sinCultivo.length} que no lo tienen…</option>{cultivos.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>}
         {f.parcelas.map(x => (
           <div key={x.id} className="falta-fila">
             <div className="falta-nombre"><b>{x.nombre}</b><span className="text-xs text-muted"> · falta {x.falta.join(" y ")}</span></div>
@@ -118,8 +130,9 @@ function QueFaltaParaArrancar({ data, upd }) {
 }
 
 
-function ArranqueLimpio({ data, add, upd, setInv, session, onClose }) {
-  const [tab, setTab] = useState("estado");
+const PESTANAS_DE_ARRANQUE = ["estado", "falta", "cuentas", "conteo", "saldos", "inicio"];
+function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = null }) {
+  const [tab, setTab] = useState(PESTANAS_DE_ARRANQUE.includes(abrirEn) ? abrirEn : "estado");
   const [op, setOp] = useState(null);            // el renglón de "operacion" en la base
   const [opFalla, setOpFalla] = useState("");
   const [invitaciones, setInvitaciones] = useState([]);

@@ -178,6 +178,28 @@ export function queFalta({ parcelas = [], siembras = [], trabajadores = [], enca
   return { parcelas: deParcelas, personas: dePersonas, avisos, total: deParcelas.length + dePersonas.length + avisos.length };
 }
 
+// PARA EMPEZAR (4 dic: «los que deberían usarla son mis hermanos»). Un rancho con gente y parcelas dadas de alta pero sin
+// ningún día de trabajo registrado abría en puros ceros, sin decir por dónde se empieza. Esto arma los pasos, en orden:
+// primero lo de HOY (no pide nada antes: ni PIN, ni hectáreas), después lo que conviene ir llenando. No inventa pasos:
+// cada uno sale de lo que falta de verdad. En cuanto hay un día de trabajo registrado ya no hay nada que decir aquí
+// (lo que siga faltando vive en Arranque → «Qué falta»).
+const TRABAJO = new Set(["asignacion", "destajo", "cuadrilla_dia"]);
+export function paraEmpezar({ parcelas = [], siembras = [], trabajadores = [], encargados = [], eventos = [], actividades = [] } = {}) {
+  const hayTrabajo = (eventos || []).some(e => e && TRABAJO.has(e.tipo) && (e.estado || "vigente") === "vigente")
+    || (actividades || []).some(a => a && !a.cancelado && a.estado !== "rechazado");
+  if (hayTrabajo) return { empezo: true, pasos: [] };
+  const f = queFalta({ parcelas, siembras, trabajadores, encargados });
+  const gente = deAlta(trabajadores).length + deAlta(encargados).length, tierras = deAlta(parcelas).length;
+  const pasos = [];
+  if (!gente) pasos.push({ id: "gente", titulo: "Da de alta a tu gente", dice: "Con su nombre y su sueldo basta para empezar.", pagina: "equipo" });
+  if (!tierras) pasos.push({ id: "parcelas", titulo: "Da de alta tus parcelas", dice: "Con el nombre basta para empezar; las hectáreas y el cultivo pueden ir después.", pagina: "parcelas" });
+  if (gente && tierras) pasos.push({ id: "hoy", titulo: "Registra el trabajo de hoy", dice: "Quién vino y en qué parcela anduvo, en una tabla. No hace falta que chequen ni llenar nada antes.", pagina: "eldia", tab: "cortes" });
+  const sinPin = f.personas.filter(x => x.falta.includes("PIN")).length;
+  if (sinPin) pasos.push({ id: "pin", titulo: `Ponle PIN a ${sinPin === 1 ? "1 persona" : `${sinPin} personas`}`, dice: "Para que chequen solas su entrada y su salida. La app los propone y saca la hoja para repartirlos.", pagina: "arranque", tab: "falta" });
+  if (f.parcelas.length) pasos.push({ id: "tierras", titulo: `Completa ${f.parcelas.length === 1 ? "1 parcela" : `${f.parcelas.length} parcelas`}`, dice: "Hectáreas y cultivo: con eso el costo se ve por hectárea y por cultivo.", pagina: "arranque", tab: "falta" });
+  return { empezo: false, pasos };
+}
+
 // PIN para quien no tiene: de cuatro números, que no lo tenga nadie más (ni de los que ya tienen ni de los propuestos)
 // y que no sea de los que se adivinan (1234, 0000, 1111…). Sólo PROPONE: se guardan cuando una persona lo dice.
 const ADIVINABLES = new Set(["1234", "4321", "0123", "2580", "1212", "6969"]);

@@ -122,7 +122,7 @@ export function tablaDelDia({ eventos, personas = [], asistencia = [], fecha, co
       return { corte: c, celda, fuera, despues };
     });
     const algo = fila.some(x => x.celda?.valor), porFuera = fila.some(x => x.fuera);
-    return { persona: p, checo: checaron.has(p.id), deLista: deLista.has(p.id), fila,
+    return { persona: p, checo: checaron.has(p.id), deLista: deLista.has(p.id), agregado: (incluir || []).includes(p.id), fila,
       pintadoSinChecar: algo && !checaron.has(p.id), sinPintar: checaron.has(p.id) && !algo && !porFuera, porFuera };
   }).sort((a, b) => String(a.persona.nombre).localeCompare(String(b.persona.nombre)));
   return { filas, celdas,
@@ -130,6 +130,25 @@ export function tablaDelDia({ eventos, personas = [], asistencia = [], fecha, co
       ...filas.filter(f => f.pintadoSinChecar).map(f => ({ clase: "pintado_sin_checar", persona: f.persona, dice: `${f.persona.nombre}: está pintado y no checó. Su tiempo no se sabe (no se le carga a la parcela hasta que cheque o alguien lo aclare).` })),
       ...filas.filter(f => f.sinPintar).map(f => ({ clase: "sin_pintar", persona: f.persona, dice: `${f.persona.nombre}: checó y no está pintado. Su tiempo queda «por aclarar», no se reparte solo.` })),
     ] };
+}
+
+// A QUIÉNES SE LES PINTA EN GRUPO (tocar un corte, copiar lo de ayer): a todos los que están en la tabla porque alguien
+// dijo que vinieron — checaron, se les pasó lista, se agregaron a mano ese día o ya tienen algo pintado. Quien sólo tiene
+// celdas borradas no: se le quitó a propósito. Antes sólo contaban los que checaron o estaban en lista, y en un rancho
+// donde todavía nadie checa tocar el corte no pintaba a nadie, sin decir nada (el primer día de producción, 4 dic).
+export function paraPintarEnGrupo(tabla) {
+  return (tabla?.filas || []).filter(f => f.checo || f.deLista || f.agregado || f.fila.some(x => x.celda?.valor)).map(f => f.persona.id);
+}
+// A quiénes les falta SÓLO la salida: se les puso a mano la entrada a media jornada (su último corte no acababa).
+export function conSoloLaEntradaPuesta(eventos, { fecha, trabajadorIds = [] }) {
+  return trabajadorIds.filter(id => { const m = marcasDe(eventos, { trabajadorId: id, fecha }); return m.length === 1 && m[0].datos.sentido === "entrada" && m[0].datos.via === "correccion"; });
+}
+// El último porqué que ESTA persona escribió al poner marcas a mano («todavía no hay checador»): se le propone la
+// siguiente vez para que no lo teclee todos los días. Sólo se propone: lo confirma o lo cambia quien pone la marca.
+export function ultimoMotivoDeMarcas(eventos, quienId) {
+  const l = vigentes(eventos).filter(e => e.tipo === "marca" && e.datos?.via === "correccion" && e.quien?.id === quienId && String(e.datos.motivo || "").trim())
+    .sort((a, b) => String(a.capturado || "").localeCompare(String(b.capturado || "")) || a.id.localeCompare(b.id));
+  return l.length ? String(l[l.length - 1].datos.motivo).trim() : "";
 }
 
 // Repetir: lo que tenía cada persona en un corte (o ayer), en otro corte de hoy. Sólo propone las celdas; pintar es aparte.
@@ -169,7 +188,7 @@ export function propuestaDelPlan({ indicaciones = [], fecha, presentes = [], cel
 // SU ENTRADA Y SALIDA POR LO PINTADO. Quien se pintó y no checó (un día de antes, o un rancho sin checador) no tiene
 // horas: su día no se sabe. Un encargado o un administrador puede ponerle entrada y salida desde lo pintado, con su
 // motivo (es la marca a mano de siempre). No se hace solo, ni a quien ya tiene alguna marca ese día.
-export function marcasPorLoPintado({ eventos, trabajadorId, fecha, cortes = [], quien, capturado, motivo, azar }) {
+export function marcasPorLoPintado({ eventos, trabajadorId, fecha, cortes = [], quien, capturado, motivo, azar, terminoElDia = false }) {
   const ya = marcasDe(eventos, { trabajadorId, fecha });
   // Si sólo tiene la entrada que se le puso a mano (porque su último corte no acababa), ahora se le pone la salida.
   const soloSalida = ya.length === 1 && ya[0].datos.sentido === "entrada" && ya[0].datos.via === "correccion";
@@ -178,17 +197,30 @@ export function marcasPorLoPintado({ eventos, trabajadorId, fecha, cortes = [], 
   const pintados = cortes.filter(c => valorDe(celdas, trabajadorId, c.id));
   if (!pintados.length) return { ok: false, dice: "No tiene nada pintado ese día." };
   const entra = instanteDeCorte(fecha, pintados[0].desde), sale = instanteDeCorte(fecha, pintados[pintados.length - 1].hasta);
+  // LA SALIDA NO SE PONE A MEDIO DÍA SIN QUE ALGUIEN DIGA QUE YA TERMINÓ (4 dic). Antes bastaba con que acabara el último
+  // corte PINTADO: quien pintaba el de 7 a 10 y ponía las marcas a las 10:30 dejaba a todos con salida a las 10, y lo que
+  // se pintara en la tarde ya no contaba (y no avisaba). Mientras no acabe el último corte del DÍA, la salida sólo se
+  // pone si una persona dice que ya terminaron por hoy (`terminoElDia`); si no, queda la entrada y la salida va después.
+  const finDelDia = instanteDeCorte(fecha, cortes[cortes.length - 1].hasta);
+  const acaboLoPintado = sale <= capturado, acaboElDia = capturado >= finDelDia || !!terminoElDia;
   if (soloSalida) {
-    if (sale > capturado) return { ok: false, dice: `Ya tiene su entrada. La salida se pone cuando acabe su último corte (${pintados[pintados.length - 1].hasta}).` };
+    if (!acaboLoPintado) return { ok: false, dice: `Ya tiene su entrada. La salida se pone cuando acabe su último corte (${pintados[pintados.length - 1].hasta}).` };
+    if (!acaboElDia) return { ok: false, falta: "decir_si_termino", dice: "Ya tiene su entrada. Todavía no acaba el día: la salida se pone al final, o antes si ya terminó por hoy." };
     const s = marcaQueFalto({ trabajadorId, sentido: "salida", cuando: sale, fecha, motivo, quien, capturado, azar });
     return s.ok ? { ok: true, eventos: [s.evento], dice: `Salida ${pintados[pintados.length - 1].hasta}, por lo pintado (la entrada ya estaba).` } : s;
   }
   const e = marcaQueFalto({ trabajadorId, sentido: "entrada", cuando: entra, fecha, motivo, quien, capturado, azar });
   if (!e.ok) return e;
-  if (sale > capturado) return { ok: true, eventos: [e.evento], dice: `Se le puso la entrada (${pintados[0].desde}). La salida se pone cuando acabe su último corte.` };
+  if (!acaboLoPintado) return { ok: true, eventos: [e.evento], dice: `Se le puso la entrada (${pintados[0].desde}). La salida se pone cuando acabe su último corte.` };
+  if (!acaboElDia) return { ok: true, eventos: [e.evento], dice: `Se le puso la entrada (${pintados[0].desde}). Todavía no acaba el día: la salida se pone al final, con lo que quede pintado.` };
   const s = marcaQueFalto({ trabajadorId, sentido: "salida", cuando: sale, fecha, motivo, quien, capturado, azar: azar ? azar + 1e-7 : azar });
   if (!s.ok) return s;
   return { ok: true, eventos: [e.evento, s.evento], dice: `Entrada ${pintados[0].desde} y salida ${pintados[pintados.length - 1].hasta}, por lo pintado.` };
+}
+// ¿Hay que preguntar si ya terminaron por hoy? Sólo cuando lo pintado de alguien ya acabó y el día todavía no.
+export function hayQuePreguntarSiTermino({ celdas, trabajadorIds = [], fecha, cortes = [], ahora }) {
+  if (!cortes.length || ahora >= instanteDeCorte(fecha, cortes[cortes.length - 1].hasta)) return [];
+  return trabajadorIds.filter(id => { const p = cortes.filter(c => valorDe(celdas, id, c.id)); return p.length > 0 && instanteDeCorte(fecha, p[p.length - 1].hasta) <= ahora; });
 }
 
 // EL DESTAJO DE UN EXTERNO (prestador independiente: tarifa × unidades, su pago incluye todo). Es el mismo renglón que

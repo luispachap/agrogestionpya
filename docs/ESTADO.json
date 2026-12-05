@@ -1,6 +1,6 @@
 {
   "_nota": "ÚNICA FUENTE DE VERDAD del estado de AgroGestión 1.0. De aquí se generan docs/AUDITORIA-FUNCIONAL.md y el tablero de cierre (node herramientas/estado.mjs). No se escriben cifras en ningún otro documento.",
-  "corte": "jueves 3 de diciembre de 2026",
+  "corte": "viernes 4 de diciembre de 2026",
   "veredicto": {
     "sello": "NO LISTO",
     "detalle": "como sistema completo · listo para prueba de campo en la operación diaria",
@@ -24,7 +24,7 @@
     {
       "que": "Reglas y cálculos",
       "con": "npm test",
-      "resultado": "1,475 de 1,475"
+      "resultado": "1,481 de 1,481"
     },
     {
       "que": "La base, armada desde cero y atacada por perfil",
@@ -42,7 +42,7 @@
       "resultado": "26 de 26"
     },
     {
-      "que": "Todo junto: lo anterior, compilación y 78 recorridos en navegador",
+      "que": "Todo junto: lo anterior, compilación y 79 recorridos en navegador",
       "con": "sh pruebas/todo.sh",
       "resultado": "Corrida completa sobre `5523f38`, la versión publicada: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación"
     },
@@ -255,6 +255,11 @@
       "que": "Olvidé mi contraseña con dos teléfonos: pedir el enlace, que no abra la app, poner la nueva, que se cierre en todos lados y que sea la misma cuenta; y que salir de un teléfono no saque al otro",
       "con": "pruebas/auditoria_contrasena_navegador.py",
       "resultado": "21 de 21"
+    },
+    {
+      "que": "El primer día sin preparar nada, con la base sembrada como está producción: el administrador (teléfono y computadora) y el agrónomo; cuántos toques cuesta el primer día y el segundo",
+      "con": "pruebas/auditoria_primer_dia_navegador.py",
+      "resultado": "49 de 49"
     }
   ],
   "para_listo": [
@@ -1733,6 +1738,69 @@
       "estado": "corregido",
       "publicado": true,
       "nota": "salir cierra sólo ese aparato; el único cierre en todos es a propósito, al cambiar la contraseña. Hay una regla que falla si alguien vuelve a poner un cierre sin alcance, y el recorrido lo comprueba con dos teléfonos"
+    },
+    {
+      "n": 104,
+      "modulo": "El día (tabla por cortes)",
+      "que": "En un rancho donde todavía nadie checa (así está producción), tocar un corte para pintar a todos no pintaba a nadie y no decía nada: sólo contaba a quien checó o estaba en el pase de lista",
+      "nivel": "P1",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "los toques en grupo pintan a todos los de la tabla (checó, está en lista, se agregó a mano o ya está pintado), y un toque que no pinta a nadie dice por qué"
+    },
+    {
+      "n": 105,
+      "modulo": "El día (tabla por cortes)",
+      "que": "Poner las marcas a media mañana, con sólo el corte de 7 a 10 pintado, le ponía a todos salida a las 10: lo que se pintara en la tarde ya no contaba en el costo de la parcela, y nada avisaba",
+      "nivel": "P1",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "mientras no acabe el último corte del día se pregunta si ya terminaron por hoy; si no, queda la entrada y la salida se pone al final, de todos con un toque"
+    },
+    {
+      "n": 106,
+      "modulo": "El día (tabla por cortes)",
+      "que": "Sin checador, a la gente había que agregarla de uno en uno (23 listas) todos los días, «copiar lo de ayer» no servía y el porqué de las marcas se tecleaba a diario: registrar el primer día costaba 78 toques",
+      "nivel": "P2",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "«Poner a toda la gente» y «quitar»; copiar lo de ayer vale para los de la tabla; el porqué se propone con el de la última vez. 28 toques el primer día y 4 el segundo; el recorrido falla si suben"
+    },
+    {
+      "n": 107,
+      "modulo": "Checador",
+      "que": "Decía «todavía no tienen credencial: checan con PIN» de 23 personas que no tenían PIN, sin decir dónde ponérselo",
+      "nivel": "P2",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "dice cuántos no tienen PIN ni credencial y que todavía no pueden checar, dónde se registra su día mientras, y al administrador lo lleva directo a «Qué falta»"
+    },
+    {
+      "n": 108,
+      "modulo": "Indicaciones",
+      "que": "La lista de a quién mandar una indicación enseñaba la categoría guardada por dentro, sin traducir («ANA — jornalero»). El recorrido general no lo veía: vive en una lista que se abre con un botón",
+      "nivel": "P2",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "se traduce, y la general ni se dice; hay una regla que falla si junto al nombre de una persona se pinta la categoría guardada"
+    },
+    {
+      "n": 109,
+      "modulo": "Estado de parcelas",
+      "que": "Al agrónomo le decía «registra una siembra en el Calendario», pantalla que no puede abrir",
+      "nivel": "P3",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "a quien no tiene el Calendario se le dice quién la registra; a quien sí, se le lleva"
+    },
+    {
+      "n": 110,
+      "modulo": "Inicio del administrador",
+      "que": "Un rancho recién montado abría en puros ceros y con el aviso del salario mínimo de 2027 arriba: nada decía por dónde empezar",
+      "nivel": "P2",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "«Para empezar»: mientras no haya ningún día de trabajo registrado dice qué hacer, y lo primero es lo de hoy, sin pedir nada antes; el recordatorio del salario mínimo es un renglón"
     }
   ],
   "no_se_pudo": [
@@ -1746,7 +1814,7 @@
     "El PIN de dirección en un teléfono nuevo: por diseño no funciona hasta que alguien entra ahí con su cuenta (la base no le da los PINs a nadie sin sesión)."
   ],
   "orden": [
-    "Arrancar con datos reales (al 3 de diciembre la base tiene 11 ranchos, 22 parcelas y 23 personas, y nada capturado desde las pruebas de noviembre): hectáreas y cultivo de cada parcela, lo sembrado en este ciclo (Calendario), PIN y fecha de ingreso del personal (Arranque → «Qué falta»), conteo inicial del almacén, «lo que ya debían» y, al final, la fecha de inicio.",
+    "Que Miguel y Fito empiecen: el inicio ya dice por dónde («Para empezar») y el primer día se registra sin llenar nada antes (ni PIN, ni hectáreas). Lo demás se va llenando después: PIN, hectáreas y cultivo (Arranque → «Qué falta»), lo sembrado (Calendario), conteo inicial del almacén, «lo que ya debían» y, al final, la fecha de inicio.",
     "Probar «Olvidé mi contraseña» con un correo de verdad.",
     "Requisitos de salida: el respaldo real (falta el repositorio privado) y la prueba de campo con la familia, en teléfonos de verdad.",
     "Con Miguel: los cortes del día y si la tabla por cortes reemplaza «Registro de varios». Con Fito: los dos días del aviso de reentrada sin dato.",
@@ -1863,10 +1931,14 @@
     "En un teléfono ligado para la gente, cada recarga le vuelve a pedir la contraseña al encargado (así está pensado; puede cansar).",
     "El archivo que el teléfono baja al abrir pesa 1.2 MB (eran 2.5): 53 pantallas van cada una en su archivo y se bajan al abrirse, o solas por perfil a los pocos segundos de entrar con señal. Falta la etapa 5 de `docs/PARTIR-APP.md` (lo que queda del archivo principal), sin urgencia. Las pantallas bajadas al momento no se han probado en un teléfono de verdad.",
     "La hoja de PIN de «Qué falta» sólo trae los PIN puestos en esa sentada: si no se imprime antes de salir, se consultan en la ficha de cada persona.",
-    "El aviso de reentrada usa dos días para «no se sabe» cuando el producto no tiene reentrada capturada: provisional hasta que Fito lo diga."
+    "El aviso de reentrada usa dos días para «no se sabe» cuando el producto no tiene reentrada capturada: provisional hasta que Fito lo diga.",
+    "El pase de lista es de un toque por persona y corta los nombres largos. Con «poner a toda la gente» en la tabla por cortes ya no hace falta para registrar el día; si Miguel prefiere pasar lista primero, se mejora.",
+    "En un rancho sin checador, la hora de la comida (13–14) queda «por aclarar» todos los días hasta que alguien toca «la comida fue descanso». Se valida con Miguel junto con los cortes."
   ],
   "de_luis": [
     "Probar «Olvidé mi contraseña» con tu propio correo en app.agroselectos.com (pide el enlace, tócalo, pon una contraseña nueva) y decirme si el mensaje llegó y en qué idioma. Si el límite de pocos correos por hora estorba, decidir si se pone un correo propio para mandarlos.",
+    "Decidir si Fito (agrónomo) puede decir qué hay sembrado en cada parcela y sus hectáreas. Hoy la base sólo se lo deja a un administrador, y el que lo sabe es él; a Fito la app le dice «lo registra un administrador en el Calendario».",
+    "Decidir quién será encargado con cuenta: sin encargado nadie puede dejar un teléfono ligado para que la gente cheque. Mientras, el aparato de Migue puede hacer de checador con «Dejar cerrada» (queda sólo el checador, con clave para abrirlo).",
     "Del personal que se subió de la lista de nómina (23 personas) faltan el PIN (al 3 de diciembre lo tiene una) y la fecha de ingreso (ninguna): Arranque → «Qué falta» los pide de una sentada y propone el PIN. El sueldo por semana ya está, el de la columna «Sueldo» de la lista del 16 al 21 de noviembre. Cuatro traen centavos: si esa semana incluía algo extra, se corrige su ficha a su sueldo de siempre.",
     "La invitación con perfil de Dirección está abierta desde el 24 de noviembre y nadie la ha usado: se entra con «Es mi primera vez: crear mi cuenta» y ese mismo correo. (Migue ya tiene su cuenta de superadministrador desde el 3 de diciembre.)",
     "Hay 11 ranchos (contando la nave) y 22 parcelas. A las 22 parcelas les faltan las hectáreas y el cultivo, y no hay ninguna siembra en el Calendario: sin eso los costos no se pueden ver por hectárea ni por cultivo. Sólo la nave tiene ubicación (hace falta para el mapa y para checar con el teléfono propio).",
@@ -1894,6 +1966,13 @@
     "Producción todavía no opera (corte: 3 de diciembre): tiene 23 personas con su sueldo por semana (una con PIN, ninguna con fecha de ingreso), 11 ranchos y 22 parcelas (sin hectáreas ni cultivo), ninguna siembra, ningún gasto, ingreso ni actividad, y la fecha de inicio sin declarar."
   ],
   "nuevas": [
+    {
+      "nombre": "El primer día, sin preparar nada (administrador y agrónomo)",
+      "estado": "APROBADO",
+      "prueba": "auditoria_primer_dia 49 · auditoria_cortes 17 · auditoria_cortes2 31 · cortes.test · arranque.test",
+      "probado": "Con la base sembrada como estaba producción el 4 de diciembre (23 personas sin PIN, 22 parcelas sin datos, nada capturado): el inicio dice por dónde empezar; el primer día se registra en la tabla por cortes sin que nadie cheque (28 toques; eran 78) y el segundo copiando ayer (4); las marcas a media mañana no ponen salida antes de tiempo; PIN para todos en dos toques; el mismo cultivo para todas las parcelas que no lo tienen; 21 siembras de un jalón; el agrónomo registra su primera aplicación sin inventario; otro teléfono, computadora, y todo sube",
+      "falta": "Que Miguel y Fito lo hagan un día de verdad. Dos decisiones de Luis: si el agrónomo puede decir qué hay sembrado, y quién será encargado con cuenta. Qué se encontró: docs/PRIMER-DIA.md"
+    },
     {
       "nombre": "Olvidé mi contraseña (cuentas con correo)",
       "estado": "PARCIAL",

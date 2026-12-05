@@ -755,6 +755,33 @@ Usuarios reales de la app:
   `<DeshacerReciente>`): cinco minutos, sólo la sesión que la guardó en ese teléfono, sólo una actividad sin insumos,
   máquina ni cosecha; no borra: queda `rechazado` con `deshecha` y su porqué, y va a la bitácora. Recorrido:
   `pruebas/arrancar_navegador.py` (15).
+- **EL PRIMER DÍA, SIN PREPARAR NADA (Luis, 4 dic: «yo no tengo los datos; los que deberían usarla son mis hermanos»;
+  `docs/PRIMER-DIA.md`).** La pregunta ya no es qué falta llenar sino si cada hermano puede empezar HOY con lo que hay.
+  Se mide con la base sembrada como estaba producción ese día (23 personas sin PIN, 22 parcelas sin datos, nada
+  capturado): `pruebas/auditoria_primer_dia_navegador.py` (49) cuenta los toques del primer día (28; eran 78) y del
+  segundo (4), y **falla si suben**. Lo que salió de ahí y no se rompe:
+  - **«Para empezar»** (`paraEmpezar` en `arranque.js`, `<ParaEmpezar>` en el inicio del administrador): mientras no haya
+    NINGÚN día de trabajo registrado (asignación, destajo, cuadrilla o actividad; una marca sola no cuenta) dice por dónde
+    empezar, y lo primero es lo de hoy, sin pedir nada antes. Se apaga solo. Lleva a una pestaña concreta con `irCon(página,
+    { tab })` (`abrirEn` en El día y en Arranque).
+  - **La tabla por cortes sirve sin checador**: «Poner a toda la gente» y «quitar» (lo agregado a mano vive en
+    `AGREGADOS_A_MANO`, no es un dato); los toques EN GRUPO pintan a todos los de la tabla (`paraPintarEnGrupo`: checó, está
+    en lista, se agregó a mano o ya está pintado; no quien sólo tiene celdas borradas), también «copiar lo de ayer»;
+    **un toque nunca se queda callado**: si no pintó, dice por qué. El porqué de las marcas a mano se PROPONE con el de la
+    última vez (`ultimoMotivoDeMarcas`), no se teclea a diario.
+  - **La salida no se pone a medio día sin que alguien lo diga** (`marcasPorLoPintado({ terminoElDia })`,
+    `hayQuePreguntarSiTermino`): antes bastaba que acabara el último corte PINTADO, y poner las marcas a las 10:30 dejaba a
+    todos con salida a las 10 (lo de la tarde ya no contaba, sin avisar). Mientras no acabe el último corte del DÍA se
+    pregunta «¿ya terminaron por hoy?»; si no, queda la entrada y la salida va al final (en grupo, `conSoloLaEntradaPuesta`).
+  - **A nadie se le manda a un callejón**: el checador no dice «checan con PIN» a quien no tiene PIN (dice que todavía no
+    pueden checar y lleva a «Qué falta»); a quien no tiene el Calendario no se le dice «regístralo en el Calendario».
+  - **La categoría guardada no sale junto al nombre de una persona** (`src/lenguaje.test.js`): el recorrido general no ve
+    lo que vive en una lista que se abre con un botón, y por ahí se coló «— jornalero» en Indicaciones.
+  - «Qué falta»: un cultivo para todas las parcelas que no lo tienen (sólo llena). Calendario: lo mismo en varias parcelas
+    de un jalón (`parcelasLibresEn`; cada parcela con SU siembra; superficie y presupuesto sólo los de la que se tocó).
+  - **Pendiente, y es decisión de Luis**: el agrónomo no puede decir qué hay sembrado (la base sólo le deja leer parcelas y
+    siembras); no hay ningún encargado con cuenta (el aparato del administrador puede hacer de checador con «Dejar
+    cerrada»). No cambies esos permisos sin que lo diga.
 - **La librería de Excel se carga hasta que se usa** (`cargarXlsx` en `excelLoader.js`, 28 nov): sale en su propio
   archivo (~430 kB menos en el principal). **Nunca `import * as XLSX` arriba de un archivo**: toda función que la use
   es `async` y empieza con `const XLSX = await cargarXlsx()`. A administradores y Finanzas se les baja sola a los 15 s

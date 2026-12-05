@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { candidatosDeCatalogo, catalogoAprobado, dudasDe, revisarConteoInicial, revisarSaldoInicial, respectoAlInicio, queFalta, proponerPines } from "./arranque.js";
+import { candidatosDeCatalogo, catalogoAprobado, dudasDe, revisarConteoInicial, revisarSaldoInicial, respectoAlInicio, queFalta, paraEmpezar, proponerPines } from "./arranque.js";
 
 const telefonoA = { nombre: "teléfono A", datos: {
   trabajadores: [{ id: "t1", nombre: "Persona Uno", pin: "1234", sueldo_dia: 350, categoria: "jornalero" }, { id: "t2", nombre: "prueba", pin: "0000", sueldo_dia: 0 }],
@@ -118,4 +118,28 @@ test("los_pin_propuestos_no_se_repiten_ni_son_de_los_que_se_adivinan", () => {
   const p = proponerPines(["a", "b"], ["4821", " 7730 "], azar);
   assert.deepEqual(p, { a: "9001", b: "3317" });
   assert.equal(Object.keys(proponerPines(["a"], [], () => 0)).length, 0);   // si no hay uno libre no inventa: se queda sin propuesta
+});
+
+// El primer día de producción (4 dic): 23 personas y 22 parcelas dadas de alta, nada más, y el inicio en puros ceros.
+test("un_rancho_sin_ningun_dia_de_trabajo_dice_por_donde_empezar_y_lo_primero_es_lo_de_hoy_sin_pedir_nada_antes", () => {
+  const rancho = {
+    parcelas: [{ id: "p1", nombre: "Norte" }, { id: "p2", nombre: "Sur", hectareas: 3, cultivo: "Ajo" }],
+    trabajadores: [{ id: "t1", nombre: "Ana Inventada", sueldo_semana: 2400 }, { id: "t2", nombre: "Beto Inventado", sueldo_semana: 2400, pin: "4821", fechaIngreso: "2020-01-01" }],
+  };
+  const r = paraEmpezar(rancho);
+  assert.equal(r.empezo, false);
+  assert.deepEqual(r.pasos.map(p => [p.id, p.pagina, p.tab || ""]), [["hoy", "eldia", "cortes"], ["pin", "arranque", "falta"], ["tierras", "arranque", "falta"]]);
+  assert.match(r.pasos[1].titulo, /1 persona/); assert.match(r.pasos[2].titulo, /1 parcela/);
+  // Sin gente o sin parcelas, lo primero es darlas de alta: no se manda a registrar un día que no se puede registrar.
+  assert.deepEqual(paraEmpezar({}).pasos.map(p => p.id), ["gente", "parcelas"]);
+  assert.deepEqual(paraEmpezar({ trabajadores: rancho.trabajadores }).pasos.map(p => p.id), ["parcelas", "pin"]);
+});
+
+test("en_cuanto_hay_un_dia_de_trabajo_registrado_ya_no_se_dice_por_donde_empezar_y_lo_cancelado_no_cuenta", () => {
+  const base = { parcelas: [{ id: "p1", nombre: "Norte" }], trabajadores: [{ id: "t1", nombre: "Ana Inventada", sueldo_semana: 2400 }] };
+  const pintado = { id: "e1", tipo: "asignacion", estado: "vigente", datos: {} };
+  assert.deepEqual(paraEmpezar({ ...base, eventos: [pintado] }), { empezo: true, pasos: [] });
+  assert.equal(paraEmpezar({ ...base, actividades: [{ id: "a1", tipo: "Riego" }] }).empezo, true);
+  // Una marca del checador sola no es trabajo registrado (entrar al rancho no es trabajar en una parcela), ni lo cancelado.
+  assert.equal(paraEmpezar({ ...base, eventos: [{ id: "m1", tipo: "marca", estado: "vigente", datos: {} }, { ...pintado, estado: "cancelado" }], actividades: [{ id: "a1", cancelado: true }] }).empezo, false);
 });

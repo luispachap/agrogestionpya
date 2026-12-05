@@ -62,7 +62,7 @@ with sync_playwright() as p:
     caso("tocar el corte pinta a los dos con el pincel (Riego en la uno), en UNA asignación", len([e for e in datos(B)["eventos"] if e["tipo"] == "asignacion"]) == 1 and sorted([e for e in datos(B)["eventos"] if e["tipo"] == "asignacion"][0]["datos"]["trabajadorIds"]) == ["t-ana", "t-beto"], [e["datos"] for e in datos(B)["eventos"] if e["tipo"] == "asignacion"])
     pincel("PARCELA DOS", "Deshierbe")
     B.get_by_label(re.compile("BETO INVENTADO, 10–13")).click(); B.wait_for_timeout(400)
-    caso("lo que todavía no pasa no se pinta como hecho: a las 7 no se puede pintar el corte de las 10", "todavía no llega" in cuerpo(B) and "sin pintar" in B.get_by_label(re.compile("BETO INVENTADO, 10–13")).first.get_attribute("aria-label"), cuerpo(B)[-400:])
+    caso("lo que todavía no pasa no se pinta como hecho: a las 7 no se puede pintar el corte de las 10", "10–13 todavía no empieza" in cuerpo(B) and "sin pintar" in B.get_by_label(re.compile("BETO INVENTADO, 10–13")).first.get_attribute("aria-label"), cuerpo(B)[-400:])
     # salen a las 17:00 y el encargado termina de pintar el día
     avanza(B, 10); ir(B, "checador"); teclea(B, "4101"); teclea(B, "4102"); B.wait_for_timeout(500)
     ir(B, "eldia"); B.get_by_role("button", name="Por cortes").click(); B.wait_for_timeout(500)

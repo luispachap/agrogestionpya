@@ -2,7 +2,7 @@
 
 > **Generado desde `docs/ESTADO.json` con `node herramientas/estado.mjs`. No se edita a mano:** se cambia el archivo de estado y se vuelve a generar. Es la única fuente de las cifras, los módulos, los pendientes y lo publicado; el tablero de cierre sale de aquí mismo.
 
-Corte: jueves 3 de diciembre de 2026. **66 aprobados · 1 recorridos en parte · 0 sin verificar.**
+Corte: viernes 4 de diciembre de 2026. **66 aprobados · 1 recorridos en parte · 0 sin verificar.**
 
 **Veredicto: NO LISTO** como sistema completo · listo para prueba de campo en la operación diaria. Lo que se ha probado funciona, y lo que falló al probarlo está corregido. Se prefiere una entrega completa y comprobada a forzar una fecha con errores de dinero (decisión de Luis, 22 nov).
 
@@ -18,11 +18,11 @@ Corte: jueves 3 de diciembre de 2026. **66 aprobados · 1 recorridos en parte ·
 
 | Qué | Con qué | Resultado |
 |---|---|---|
-| Reglas y cálculos | `npm test` | 1,475 de 1,475 |
+| Reglas y cálculos | `npm test` | 1,481 de 1,481 |
 | La base, armada desde cero y atacada por perfil | `npm run test:base` | 180 de 180 |
 | Lo que la app sube lo acepta la base, por colección y perfil: alta, reintento, corrección, cancelación y lo que firma el chat | `node --test pruebas/base/contrato.test.mjs` | 9 de 9 |
 | Respaldo y restauración, de punta a punta en local | `sh pruebas/respaldo_local/ensayo.sh` | 26 de 26 |
-| Todo junto: lo anterior, compilación y 78 recorridos en navegador | `sh pruebas/todo.sh` | Corrida completa sobre `5523f38`, la versión publicada: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación |
+| Todo junto: lo anterior, compilación y 79 recorridos en navegador | `sh pruebas/todo.sh` | Corrida completa sobre `5523f38`, la versión publicada: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación |
 | Producción cerrada sin sesión | `pruebas/real_sin_sesion.py` | 6 de 6 |
 | El sitio publicado, en Android y iPhone imitados | `pruebas/real_sitio.py` | 18 de 18 |
 | Lo publicado es exactamente lo probado, byte por byte | `pruebas/real_identico.py` | 79 de 79 archivos idénticos a `5523f38` |
@@ -65,6 +65,7 @@ Corte: jueves 3 de diciembre de 2026. **66 aprobados · 1 recorridos en parte ·
 | Aviso de versión nueva, contra la versión compilada | `pruebas/version_navegador.py` | 10 de 10 |
 | Las pantallas se bajan al abrirse y solas por perfil; sin señal abren las ya guardadas y la que falta lo dice; al cambiar de versión se quitan las anteriores. Contra la versión compilada | `pruebas/pantallas_navegador.py` | 13 de 13 |
 | Olvidé mi contraseña con dos teléfonos: pedir el enlace, que no abra la app, poner la nueva, que se cierre en todos lados y que sea la misma cuenta; y que salir de un teléfono no saque al otro | `pruebas/auditoria_contrasena_navegador.py` | 21 de 21 |
+| El primer día sin preparar nada, con la base sembrada como está producción: el administrador (teléfono y computadora) y el agrónomo; cuántos toques cuesta el primer día y el segundo | `pruebas/auditoria_primer_dia_navegador.py` | 49 de 49 |
 
 ## Qué está publicado y qué no
 
@@ -91,7 +92,7 @@ Corte: jueves 3 de diciembre de 2026. **66 aprobados · 1 recorridos en parte ·
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (103: 103 corregidos, 0 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (110: 110 corregidos, 7 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -198,6 +199,13 @@ Corte: jueves 3 de diciembre de 2026. **66 aprobados · 1 recorridos en parte ·
 | 101 | Indicaciones y Mensajes (agrónomo) | Al marcar como hecha una indicación, la actividad de quien hizo el trabajo, y la indicación de fertirriego que el agrónomo confirma en Mensajes, la base no se las dejaba guardar al agrónomo: se quedaban sin subir | P1 | Corregido y publicado: decisión de Luis (24 nov): el agrónomo da de alta actividades e indicaciones; no corrige ni borra las de otros. Reintentar después de una respuesta perdida no es corregir: la app compara lo que ya quedó en la base. Hoja 58, instalada |
 | 102 | Credenciales | La pantalla le ofrecía al encargado «Emitir credencial», que cambia la ficha del trabajador y la base no le deja: se veía emitida y no subía | P2 | Corregido y publicado: decisión de Luis (24 nov): las emite un administrador; el encargado las ve y las imprime, y la pantalla se lo dice |
 | 103 | Entrada y sesión | Salir de la cuenta en un teléfono la cerraba en TODOS los aparatos: el teléfono que un encargado deja ligado para su gente (sube con su cuenta) habría dejado de subir en menos de una hora cuando él saliera en el suyo. Se encontró al construir «Olvidé mi contraseña»; no se llegó a ver en el rancho | P1 | Corregido y publicado: salir cierra sólo ese aparato; el único cierre en todos es a propósito, al cambiar la contraseña. Hay una regla que falla si alguien vuelve a poner un cierre sin alcance, y el recorrido lo comprueba con dos teléfonos |
+| 104 | El día (tabla por cortes) | En un rancho donde todavía nadie checa (así está producción), tocar un corte para pintar a todos no pintaba a nadie y no decía nada: sólo contaba a quien checó o estaba en el pase de lista | P1 | Corregido **sin publicar**: los toques en grupo pintan a todos los de la tabla (checó, está en lista, se agregó a mano o ya está pintado), y un toque que no pinta a nadie dice por qué |
+| 105 | El día (tabla por cortes) | Poner las marcas a media mañana, con sólo el corte de 7 a 10 pintado, le ponía a todos salida a las 10: lo que se pintara en la tarde ya no contaba en el costo de la parcela, y nada avisaba | P1 | Corregido **sin publicar**: mientras no acabe el último corte del día se pregunta si ya terminaron por hoy; si no, queda la entrada y la salida se pone al final, de todos con un toque |
+| 106 | El día (tabla por cortes) | Sin checador, a la gente había que agregarla de uno en uno (23 listas) todos los días, «copiar lo de ayer» no servía y el porqué de las marcas se tecleaba a diario: registrar el primer día costaba 78 toques | P2 | Corregido **sin publicar**: «Poner a toda la gente» y «quitar»; copiar lo de ayer vale para los de la tabla; el porqué se propone con el de la última vez. 28 toques el primer día y 4 el segundo; el recorrido falla si suben |
+| 107 | Checador | Decía «todavía no tienen credencial: checan con PIN» de 23 personas que no tenían PIN, sin decir dónde ponérselo | P2 | Corregido **sin publicar**: dice cuántos no tienen PIN ni credencial y que todavía no pueden checar, dónde se registra su día mientras, y al administrador lo lleva directo a «Qué falta» |
+| 108 | Indicaciones | La lista de a quién mandar una indicación enseñaba la categoría guardada por dentro, sin traducir («ANA — jornalero»). El recorrido general no lo veía: vive en una lista que se abre con un botón | P2 | Corregido **sin publicar**: se traduce, y la general ni se dice; hay una regla que falla si junto al nombre de una persona se pinta la categoría guardada |
+| 109 | Estado de parcelas | Al agrónomo le decía «registra una siembra en el Calendario», pantalla que no puede abrir | P3 | Corregido **sin publicar**: a quien no tiene el Calendario se le dice quién la registra; a quien sí, se le lleva |
+| 110 | Inicio del administrador | Un rancho recién montado abría en puros ceros y con el aviso del salario mínimo de 2027 arriba: nada decía por dónde empezar | P2 | Corregido **sin publicar**: «Para empezar»: mientras no haya ningún día de trabajo registrado dice qué hacer, y lo primero es lo de hoy, sin pedir nada antes; el recordatorio del salario mínimo es un renglón |
 
 ## Lo que no se pudo ejecutar y por qué
 
@@ -286,6 +294,7 @@ Corte: jueves 3 de diciembre de 2026. **66 aprobados · 1 recorridos en parte ·
 
 | Qué | Estado | Prueba | Qué se probó | Qué falta |
 |---|---|---|---|---|
+| El primer día, sin preparar nada (administrador y agrónomo) | **APROBADO** | auditoria_primer_dia 49 · auditoria_cortes 17 · auditoria_cortes2 31 · cortes.test · arranque.test | Con la base sembrada como estaba producción el 4 de diciembre (23 personas sin PIN, 22 parcelas sin datos, nada capturado): el inicio dice por dónde empezar; el primer día se registra en la tabla por cortes sin que nadie cheque (28 toques; eran 78) y el segundo copiando ayer (4); las marcas a media mañana no ponen salida antes de tiempo; PIN para todos en dos toques; el mismo cultivo para todas las parcelas que no lo tienen; 21 siembras de un jalón; el agrónomo registra su primera aplicación sin inventario; otro teléfono, computadora, y todo sube | Que Miguel y Fito lo hagan un día de verdad. Dos decisiones de Luis: si el agrónomo puede decir qué hay sembrado, y quién será encargado con cuenta. Qué se encontró: docs/PRIMER-DIA.md |
 | Olvidé mi contraseña (cuentas con correo) | **PARCIAL** | auditoria_contrasena 21 · cuentas 31 · acceso.test | Con dos teléfonos de la misma cuenta. En la entrada, al escribir un correo: pedir el enlace (la app contesta igual exista o no la cuenta); el enlace del correo no abre ninguna pantalla, sólo deja poner la contraseña nueva (diez caracteres, dos veces); al guardarla se cierra la sesión en todos los aparatos y se entra con la nueva; un enlace caducado se explica. Quien entra con PIN no lo ve: su PIN lo cambia un administrador en su ficha | Probarlo con un correo de verdad (que el mensaje llegue y el enlace regrese bien). El servicio de correo del plan gratuito manda muy pocos mensajes por hora y su texto es el de fábrica. Cómo funciona: docs/CONTRASENAS.md |
 | Tabla por cortes (El día → Por cortes) | **APROBADO** | auditoria_cortes 17 · auditoria_cortes2 31 · cortes.test (13) | Pinceles (actividad en una parcela); pintar una celda, un corte entero y repetir el corte anterior sin pisar lo pintado; el costo sale del motor de mano de obra (pintar no es pagar: cada quien su día); repintar con historial; borrar sin borrar (ese rato queda por aclarar); lo que todavía no pasa no se pinta; avisos de pintado sin checar y checó sin pintar; otro teléfono ve lo mismo; y lo de «Registro de varios» y del reparto: vehículo y para qué parcela, agregar a quien no checó y ponerle entrada y salida por lo pintado (con motivo), pintar como el plan, lo pendiente de otros días como pincel, quién lo ha hecho antes (sólo informa), destajo del personal y de externos, avance, la comida como descanso, y lo asignado en Equipos de trabajo se ve y no se pisa; a quien ya se fue no se le pinta en grupo; la salida por lo pintado se pone después si su corte no acababa; sin señal se pinta igual y sube | Cortes PROVISIONALES hasta validarlos con Miguel; el modo «plan» (pintar mañana) no está construido; un pincel que no se usó no se guarda al salir; la cuota por hora de una máquina no la carga la tabla (lleva el costo real del vehículo). Las pantallas viejas siguen hasta validarlo |
 | Checar desde el teléfono propio, con su ubicación | **APROBADO** | auditoria_gps 16 · gps.test (4) | Activar a la persona en su ficha (rancho de siempre); el encargado liga el teléfono como de ella; ahí sólo ella checa; en su rancho (posición, precisión y distancia), en otro con su porqué, lejos de todo no registra, poca precisión queda por revisar; sin señal también; Jornadas lo distingue; el aparato compartido sigue como siempre | Ubicación de IMITACIÓN: el GPS de un teléfono de verdad es la prueba de campo. Radio (300 m) y precisión (100 m) provisionales |
@@ -296,7 +305,7 @@ Corte: jueves 3 de diciembre de 2026. **66 aprobados · 1 recorridos en parte ·
 
 ## Orden en que sigue
 
-1. Arrancar con datos reales (al 3 de diciembre la base tiene 11 ranchos, 22 parcelas y 23 personas, y nada capturado desde las pruebas de noviembre): hectáreas y cultivo de cada parcela, lo sembrado en este ciclo (Calendario), PIN y fecha de ingreso del personal (Arranque → «Qué falta»), conteo inicial del almacén, «lo que ya debían» y, al final, la fecha de inicio.
+1. Que Miguel y Fito empiecen: el inicio ya dice por dónde («Para empezar») y el primer día se registra sin llenar nada antes (ni PIN, ni hectáreas). Lo demás se va llenando después: PIN, hectáreas y cultivo (Arranque → «Qué falta»), lo sembrado (Calendario), conteo inicial del almacén, «lo que ya debían» y, al final, la fecha de inicio.
 2. Probar «Olvidé mi contraseña» con un correo de verdad.
 3. Requisitos de salida: el respaldo real (falta el repositorio privado) y la prueba de campo con la familia, en teléfonos de verdad.
 4. Con Miguel: los cortes del día y si la tabla por cortes reemplaza «Registro de varios». Con Fito: los dos días del aviso de reentrada sin dato.
@@ -313,6 +322,8 @@ Corte: jueves 3 de diciembre de 2026. **66 aprobados · 1 recorridos en parte ·
 ## Lo que le toca a Luis
 
 - Probar «Olvidé mi contraseña» con tu propio correo en app.agroselectos.com (pide el enlace, tócalo, pon una contraseña nueva) y decirme si el mensaje llegó y en qué idioma. Si el límite de pocos correos por hora estorba, decidir si se pone un correo propio para mandarlos.
+- Decidir si Fito (agrónomo) puede decir qué hay sembrado en cada parcela y sus hectáreas. Hoy la base sólo se lo deja a un administrador, y el que lo sabe es él; a Fito la app le dice «lo registra un administrador en el Calendario».
+- Decidir quién será encargado con cuenta: sin encargado nadie puede dejar un teléfono ligado para que la gente cheque. Mientras, el aparato de Migue puede hacer de checador con «Dejar cerrada» (queda sólo el checador, con clave para abrirlo).
 - Del personal que se subió de la lista de nómina (23 personas) faltan el PIN (al 3 de diciembre lo tiene una) y la fecha de ingreso (ninguna): Arranque → «Qué falta» los pide de una sentada y propone el PIN. El sueldo por semana ya está, el de la columna «Sueldo» de la lista del 16 al 21 de noviembre. Cuatro traen centavos: si esa semana incluía algo extra, se corrige su ficha a su sueldo de siempre.
 - La invitación con perfil de Dirección está abierta desde el 24 de noviembre y nadie la ha usado: se entra con «Es mi primera vez: crear mi cuenta» y ese mismo correo. (Migue ya tiene su cuenta de superadministrador desde el 3 de diciembre.)
 - Hay 11 ranchos (contando la nave) y 22 parcelas. A las 22 parcelas les faltan las hectáreas y el cultivo, y no hay ninguna siembra en el Calendario: sin eso los costos no se pueden ver por hectárea ni por cultivo. Sólo la nave tiene ubicación (hace falta para el mapa y para checar con el teléfono propio).
@@ -338,6 +349,8 @@ Corte: jueves 3 de diciembre de 2026. **66 aprobados · 1 recorridos en parte ·
 - El archivo que el teléfono baja al abrir pesa 1.2 MB (eran 2.5): 53 pantallas van cada una en su archivo y se bajan al abrirse, o solas por perfil a los pocos segundos de entrar con señal. Falta la etapa 5 de `docs/PARTIR-APP.md` (lo que queda del archivo principal), sin urgencia. Las pantallas bajadas al momento no se han probado en un teléfono de verdad.
 - La hoja de PIN de «Qué falta» sólo trae los PIN puestos en esa sentada: si no se imprime antes de salir, se consultan en la ficha de cada persona.
 - El aviso de reentrada usa dos días para «no se sabe» cuando el producto no tiene reentrada capturada: provisional hasta que Fito lo diga.
+- El pase de lista es de un toque por persona y corta los nombres largos. Con «poner a toda la gente» en la tabla por cortes ya no hace falta para registrar el día; si Miguel prefiere pasar lista primero, se mejora.
+- En un rancho sin checador, la hora de la comida (13–14) queda «por aclarar» todos los días hasta que alguien toca «la comida fue descanso». Se valida con Miguel junto con los cortes.
 
 ## Riesgos que quedan aunque todo pase
 

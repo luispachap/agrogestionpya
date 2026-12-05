@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, formatearTelefonoMX } from "../calculos";
 import { rotuloDeParcela } from "../facilidad.js";
-import { today, AvisoReentrada, EditorRegistro } from "../piezas.jsx";
+import { today, AvisoReentrada, EditorRegistro, nombreDeCategoria } from "../piezas.jsx";
 
 /* ──── Helpers de WhatsApp e indicaciones ──── */
 // Arma el mensaje de WhatsApp para una indicación y devuelve un URL de wa.me
@@ -144,7 +144,7 @@ function AgronomoIndicaciones({ data, add, upd, del, setInv, session, onClose })
             <div className="form-group"><label className="form-label">¿A quién?</label>
               <select className="inp" value={form.asignadoA} onChange={e => setForm(f => ({ ...f, asignadoA: e.target.value }))}>
                 <option value="">Seleccionar...</option>
-                {destinatarios.map(t => <option key={t.id} value={t.id}>{t.nombre} — {t.categoria}</option>)}
+                {destinatarios.map(t => { const c = nombreDeCategoria(t.categoria); return <option key={t.id} value={t.id}>{t.nombre}{c && c !== "general" ? ` — ${c}` : ""}</option>; })}
               </select>
             </div>
             <div className="form-group"><label className="form-label">Parcela</label>

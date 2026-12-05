@@ -120,6 +120,8 @@ textarea.inp{min-height:90px;resize:none;}
 .li-title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .li-sub{font-size:12px;color:var(--muted);margin-top:2px;}
 .li-right{text-align:right;flex-shrink:0;}
+.empezar-paso{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 0;border:none;border-top:1px solid var(--border);background:transparent;color:var(--text);font-family:inherit;text-align:left;cursor:pointer;}
+.empezar-paso:first-of-type{border-top:none;}
 .li-val{font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;font-weight:700;color:var(--money);}
 .li-val-sub{font-size:11px;color:var(--muted);}
 /* ── Checador, credenciales y jornadas ── */
@@ -441,7 +443,7 @@ textarea.inp{min-height:90px;resize:none;}
 .ai-fab:active{transform:scale(.92);}
 /* FACILIDAD DE CAPTURA (28 nov): al capturar paso a paso el botón de seguir va SIEMPRE a la vista, pegado abajo, y el
    flotante de Mensajes se quita de ahí para no taparlo. Lo que se toca mide al menos 40 px. */
-.app:has(.reg-step) .ai-fab,.app:has(.captura) .ai-fab{display:none;}
+.app:has(.reg-step) .ai-fab,.app:has(.captura) .ai-fab,.app:has(.tabla-cortes) .ai-fab{display:none;}
 .reg-step > .gap-row:has(> .btn-accent){position:fixed;left:0;right:0;margin:0 auto;max-width:480px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:40;background:var(--bg);padding:10px 20px 12px;box-shadow:0 -14px 14px -8px var(--bg);}
 .reg-step:has(> .gap-row > .btn-accent){padding-bottom:96px;}
 /* En una captura que no va por pasos, «Guardar» se queda pegado arriba de la barra de abajo mientras la forma no acabe de caber. */

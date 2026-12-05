@@ -3,10 +3,9 @@
 import { unico } from "../calculos.js";
 import { useState, useEffect, useRef } from "react";
 import { estaVigente } from "../eventos.js";
-import { marcasDe } from "../checador.js";
 import { anotarTareas, aclararTiempo } from "../cuadrillas.js";
 import { estadoDeSemana } from "../cierres.js";
-import { cortesVigentes, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon } from "../cortes.js";
+import { cortesVigentes, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, hayQuePreguntarSiTermino } from "../cortes.js";
 import { traerPronostico, planDelDia } from "../clima.js";
 import { planDelDia as planMandadoDe, quitarAsignacion, cambiarAsignacion } from "../asignaciones.js";
 import { experienciaObservada, catalogoEn as catalogoDeActividades } from "../actividades.js";
@@ -45,6 +44,9 @@ import { today, siembraEnFecha, AvisoReentrada, horaCorta, ReglasDelRancho } fro
 // descanso y la entrada y salida de quien no checó (con motivo). Las pantallas viejas siguen hasta validarlo con Miguel.
 const LETRAS = (t) => String(t || "").split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join("").toUpperCase();
 const capital = (t) => { const s = String(t || "").trim(); return s ? s[0].toUpperCase() + s.slice(1) : ""; };
+// A quién agregó cada quien a mano a la tabla de un día. Vive aquí (no en la pantalla) para que no se pierda al ir a otra
+// pantalla y volver: no es un dato del rancho, no se guarda ni sube; lo pintado sí.
+const AGREGADOS_A_MANO = {};
 function TablaPorCortes({ data, add, session }) {
   const hoy = today();
   const [fecha, setFecha] = useState(hoy);
@@ -53,7 +55,8 @@ function TablaPorCortes({ data, add, session }) {
   const [nuevo, setNuevo] = useState({ donde: "", beneficiaId: "", actividad: "" });
   const [dice, setDice] = useState("");
   const [hoja, setHoja] = useState(null);                  // { clase: "destajo" | "avance", pincel, ... }
-  const [agregados, setAgregados] = useState({});          // { fecha: [ids] }: gente agregada a mano a un día para pintarla
+  const [agregados, setAgregadosCrudo] = useState(() => ({ ...(AGREGADOS_A_MANO[session.id] || {}) }));   // { fecha: [ids] }: gente agregada a mano a un día para pintarla
+  const setAgregados = (f) => setAgregadosCrudo(a => { const b = f(a); AGREGADOS_A_MANO[session.id] = b; return b; });
   const cortes = cortesVigentes(data.eventos);
   const personas = [...(data.trabajadores || []), ...(data.encargados || [])].filter(p => p.activo !== false && !p._porBaja);
   const ahora = new Date().toISOString();
@@ -83,7 +86,9 @@ function TablaPorCortes({ data, add, session }) {
     if (pincel == null) { setDice("Primero escoge un pincel (arriba)."); return false; }
     const c = cortes.find(x => x.id === corteId), ini = c ? instanteDeCortePara(fecha, c.desde) : null;
     const ids = enGrupo && ini ? idsTodos.filter(id => !seFueAntes(data.eventos, { trabajadorId: id, fecha, instante: ini })) : idsTodos;
-    if (!ids.length) return false;
+    // Nunca callado: si no se pintó a nadie, se dice por qué.
+    if (!ids.length) { setDice(idsTodos.length ? `A los de ${c?.nombre || "ese corte"} ya se les registró su salida antes de esa hora: toca la celda de quien sí estuvo.` : "No hay a quién pintar: primero pon a la gente en la tabla (abajo)."); return false; }
+    if (pincel !== "borrar" && ini && ini > new Date().toISOString()) { setDice(`${c.nombre} todavía no empieza: se pinta cuando llegue su hora.`); return false; }
     const base = { trabajadorIds: ids, fecha, corteId, cortes, quien, capturado: capturado(), semanaCerrada };
     const pz = pincel === "borrar" ? null : (typeof pincel === "object" ? pincel : deLlave(pincel));
     if (pincel !== "borrar" && !pz) { setDice("Ese pincel ya no está: escógelo otra vez."); return false; }
@@ -92,6 +97,10 @@ function TablaPorCortes({ data, add, session }) {
     r.eventos.forEach(e => add("eventos", e)); setDice(""); return true;
   };
   const presentes = t.filas.filter(f => f.checo || f.deLista).map(f => f.persona.id);
+  // A quiénes pinta un toque en grupo: a todos los de la tabla (checaron, están en lista, se agregaron a mano o ya están pintados).
+  const delGrupo = paraPintarEnGrupo(t);
+  const ponerATodos = () => setAgregados(a => ({ ...a, [fecha]: [...new Set([...(a[fecha] || []), ...faltan.map(p => p.id)])] }));
+  const quitarDeLaTabla = (id) => setAgregados(a => ({ ...a, [fecha]: (a[fecha] || []).filter(x => x !== id) }));
   const repetirAnterior = (i) => {
     const c0 = cortes[i - 1], c1 = cortes[i]; const celdas = t.celdas;
     const grupos = new Map();
@@ -103,10 +112,10 @@ function TablaPorCortes({ data, add, session }) {
     const ayer = sumarDias(fecha, -1); const celdas = celdasDelDia(data.eventos, { fecha: ayer }); let hubo = 0;
     for (const c of cortes) {
       const grupos = new Map();
-      for (const id of presentes) { const v = valorDeCelda(celdas, id, c.id); if (!v || valorDeCelda(t.celdas, id, c.id)) continue; const k = llave(v); if (!grupos.has(k)) grupos.set(k, { v, ids: [] }); grupos.get(k).ids.push(id); }
+      for (const id of delGrupo) { const v = valorDeCelda(celdas, id, c.id); if (!v || valorDeCelda(t.celdas, id, c.id)) continue; const k = llave(v); if (!grupos.has(k)) grupos.set(k, { v, ids: [] }); grupos.get(k).ids.push(id); }
       for (const { v, ids } of grupos.values()) if (aplicar(ids, c.id, v, true)) hubo++;
     }
-    if (!hubo) setDice("Ayer no hay nada pintado de la gente que vino hoy (o ya está pintado).");
+    if (!hubo) setDice(delGrupo.length ? "Ayer no hay nada pintado de la gente que está hoy en la tabla (o ya está pintado, o sus cortes todavía no empiezan)." : "Primero pon a la gente en la tabla: se copia lo de ayer de quien esté en ella.");
   };
   // El plan de cada quien (las indicaciones de siempre) y «pintar como el plan».
   const planDe = (id) => (data.indicaciones || []).filter(i => i && i.tipo === "tarea" && i.fecha === fecha && i.asignadoA === id && !i.cancelado && !["cancelada", "cambiada"].includes(i.estado));
@@ -132,15 +141,23 @@ function TablaPorCortes({ data, add, session }) {
   };
   // Quien se pintó y no checó: su entrada y salida por lo pintado, con motivo (la marca a mano de siempre).
   const ponerMarcas = (ids) => {
-    const motivo = window.prompt(`¿Por qué se pone a mano la entrada y salida de ${ids.length === 1 ? nombrePersona(ids[0]) : `${ids.length} personas`}? (por ejemplo: «ese rancho no tiene checador»)`);
-    if (!motivo || !motivo.trim()) return;
-    const dichos = [];
-    for (const id of ids) { const r = marcasPorLoPintado({ eventos: data.eventos, trabajadorId: id, fecha, cortes, quien, capturado: capturado(), motivo }); if (r.ok) r.eventos.forEach(e => add("eventos", e)); dichos.push(`${nombrePersona(id)}: ${r.dice}`); }
-    setDice(dichos.join(" "));
+    // El porqué que esta persona usó la última vez va escrito de entrada: lo confirma o lo cambia, no lo teclea a diario.
+    const motivo = window.prompt(`¿Por qué se pone a mano la entrada y salida de ${ids.length === 1 ? nombrePersona(ids[0]) : `${ids.length} personas`}? (por ejemplo: «ese rancho no tiene checador»)`, ultimoMotivoDeMarcas(data.eventos, session.id));
+    if (motivo == null) return;
+    if (!motivo.trim()) { setDice("No se puso nada: hay que decir por qué se pone a mano."); return; }
+    // A medio día la salida no se pone sola: si lo pintado de alguien ya acabó y el día no, se pregunta si ya terminaron.
+    const dudosos = hayQuePreguntarSiTermino({ celdas: t.celdas, trabajadorIds: ids, fecha, cortes, ahora: new Date().toISOString() });
+    const termino = dudosos.length > 0 && window.confirm(`Todavía no acaba el día. ¿${dudosos.length === 1 ? `${nombrePersona(dudosos[0])} ya terminó` : `Esas ${dudosos.length} personas ya terminaron`} por hoy?\n\nAceptar: se pone también su salida, a la hora en que acabó lo pintado.\nCancelar: sólo la entrada; la salida se pone al final del día, con lo que quede pintado.`);
+    const dichos = []; let puestas = 0;
+    for (const id of ids) { const r = marcasPorLoPintado({ eventos: data.eventos, trabajadorId: id, fecha, cortes, quien, capturado: capturado(), motivo, terminoElDia: termino }); if (r.ok) { r.eventos.forEach(e => add("eventos", e)); puestas++; } dichos.push(`${nombrePersona(id)}: ${r.dice}`); }
+    // Con mucha gente, un renglón por persona no se lee: se dice cuántas y lo que les pasó a todas igual.
+    const iguales = new Set(dichos.map(d => d.slice(d.indexOf(": ") + 2)));
+    setDice(ids.length > 3 && iguales.size === 1 ? `${puestas === ids.length ? `A las ${ids.length} personas` : `A ${puestas} de ${ids.length}`}: ${[...iguales][0]}` : dichos.join(" "));
   };
   const sinChecar = t.filas.filter(f => f.pintadoSinChecar).map(f => f.persona.id);
   // A quien se le puso a mano sólo la entrada (su último corte no acababa): falta su salida.
-  const faltaSalida = (id) => { const m = marcasDe(data.eventos, { trabajadorId: id, fecha }); return m.length === 1 && m[0].datos.sentido === "entrada" && m[0].datos.via === "correccion"; };
+  const sinSalida = conSoloLaEntradaPuesta(data.eventos, { fecha, trabajadorIds: t.filas.map(f => f.persona.id) });
+  const faltaSalida = (id) => sinSalida.includes(id);
   // El pincel escogido: quién lo ha hecho antes (sólo informa) y lo que se puede anotar de él.
   const pz = sel && sel !== "borrar" ? deLlave(sel) : null;
   const conEse = pz ? pintadosCon(t.celdas, pz) : [];
@@ -180,7 +197,7 @@ function TablaPorCortes({ data, add, session }) {
       <div className="card">
         <div className="flex-b" style={{ marginBottom: 6 }}><div className="card-title" style={{ marginBottom: 0 }}>Tabla por cortes</div>
           <input type="date" className="inp" aria-label="Día de la tabla" style={{ width: 150 }} value={fecha} max={hoy} onChange={e => setFecha(e.target.value)} /></div>
-        <div className="text-xs text-muted">Escoge un pincel y toca las celdas. Tocar un corte pinta a todos los que vinieron; tocar un nombre pinta su día. Pintar no es pagar: cada quien cobra su día y los cortes sólo lo reparten entre parcelas. Lo asignado en Equipos de trabajo se ve punteado y la tabla no lo pisa. Las cuadrillas que llegan con su responsable se registran en «Cuadrillas».</div>
+        <div className="text-xs text-muted">Escoge un pincel y toca las celdas. Tocar un corte pinta a todos los de la tabla; tocar un nombre pinta su día. Pintar no es pagar: cada quien cobra su día y los cortes sólo lo reparten entre parcelas. Lo asignado en Equipos de trabajo se ve punteado y la tabla no lo pisa. Las cuadrillas que llegan con su responsable se registran en «Cuadrillas».</div>
         <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>Cortes provisionales ({cortes.map(c => c.nombre).join(", ")}): falta validarlos con Miguel.</div>
         {semanaCerrada && <div className="text-xs" style={{ color: "var(--red)", marginTop: 4 }}>Esa semana está cerrada: para pintar hay que reabrirla (con motivo).</div>}
       </div>
@@ -232,16 +249,18 @@ function TablaPorCortes({ data, add, session }) {
           <option value="">+ Agregar a alguien a este día (no checó ni está en la lista)…</option>
           {faltan.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
         </select>}
-        {t.filas.length === 0 ? <div className="text-sm text-muted">Ese día todavía no checó nadie ni se pasó lista. La tabla enseña a quien vino; para pintar a alguien que no checó, agrégalo arriba.</div> : (
+        {faltan.length > 1 && <button className="btn btn-outline btn-sm" style={{ width: "100%", marginBottom: 6 }} aria-label="Poner a todos en la tabla" onClick={ponerATodos}>{t.filas.length ? `Poner a los ${faltan.length} que faltan` : `Poner a toda la gente (${faltan.length})`}</button>}
+        {t.filas.length === 0 ? <div className="text-sm text-muted">Ese día todavía no checó nadie ni se pasó lista. Si en el rancho todavía no se checa, pon a toda la gente con un toque, quita a quien no vino y pinta en qué anduvo cada quien.</div> : (
           <table className="tabla-cortes" style={{ width: "100%", borderCollapse: "separate", borderSpacing: 3, fontSize: 12 }}>
-            <thead><tr><th style={{ textAlign: "left" }}>Persona</th>{cortes.map(c => <th key={c.id}><button className="btn-ghost text-xs" aria-label={`Pintar a todos en ${c.nombre}`} onClick={() => aplicar(presentes, c.id, sel, true)}>{c.nombre}</button></th>)}</tr></thead>
+            <thead><tr><th style={{ textAlign: "left" }}>Persona</th>{cortes.map(c => <th key={c.id}><button className="btn-ghost text-xs" aria-label={`Pintar a todos en ${c.nombre}`} onClick={() => aplicar(delGrupo, c.id, sel, true)}>{c.nombre}</button></th>)}</tr></thead>
             <tbody>
               {t.filas.map(f => {
                 const plan = planDe(f.persona.id);
                 return (
                   <tr key={f.persona.id}>
                     <td><button className="btn-ghost text-xs" style={{ textAlign: "left", padding: 0 }} aria-label={`Pintar el día de ${f.persona.nombre}`} onClick={() => { for (const c of cortes) aplicar([f.persona.id], c.id); }}>{f.persona.nombre}</button>
-                      {!f.checo && <div className="text-xs" style={{ color: f.pintadoSinChecar ? "var(--gold)" : "var(--muted)" }}>{f.deLista ? "en lista, no checó" : "no checó"}</div>}
+                      {!f.checo && <div className="text-xs" style={{ color: f.pintadoSinChecar ? "var(--gold)" : "var(--muted)" }}>{f.deLista ? "en lista, no checó" : "no checó"}
+                        {f.agregado && !f.deLista && !f.fila.some(x => x.celda?.valor) && <button className="acc-link text-xs" style={{ marginLeft: 6, padding: "0 4px" }} aria-label={`Quitar a ${f.persona.nombre} de la tabla de este día`} onClick={() => quitarDeLaTabla(f.persona.id)}>quitar</button>}</div>}
                       {faltaSalida(f.persona.id) && <button className="acc-link text-xs" style={{ padding: 0 }} onClick={() => ponerMarcas([f.persona.id])}>Ponerle su salida por lo pintado</button>}
                       {plan.length > 0 && <div className="text-xs text-muted" aria-label={`Plan de ${f.persona.nombre}`}>Plan: {plan.map(i => `${capital(i.que) || "tarea"}${i.parcelaId ? ` en ${nombreParcela(i.parcelaId)}` : ""}${i.hora ? ` (${i.hora})` : ""}`).join("; ")}</div>}</td>
                     {f.fila.map(({ corte, celda, fuera, despues }) => {
@@ -263,14 +282,16 @@ function TablaPorCortes({ data, add, session }) {
           {hayPlan && <button className="btn btn-outline btn-sm" onClick={pintarComoPlan}>Pintar como el plan</button>}
           {cortes.slice(1).map((c, j) => <button key={c.id} className="btn btn-outline btn-sm" onClick={() => repetirAnterior(j + 1)}>Repetir en {c.nombre} lo de {cortes[j].nombre}</button>)}
           <button className="btn btn-outline btn-sm" onClick={copiarAyer}>Copiar lo de ayer</button>
+          {sinSalida.length > 1 && <button className="btn btn-outline btn-sm" onClick={() => ponerMarcas(sinSalida)}>Ponerles su salida a los {sinSalida.length} (por lo pintado)</button>}
           {huecos.map(h => <button key={h.antes.id} className="btn btn-outline btn-sm" onClick={() => comida(h)}>La comida ({h.antes.hasta.replace(/^0/, "").replace(/:00$/, "")}–{h.despues.desde.replace(/^0/, "").replace(/:00$/, "")}) fue descanso</button>)}
         </div>}
       </div>
       {t.avisos.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
         <div className="card-title">Para revisar</div>
+        {/* Lo de todos va arriba: con veinte renglones abajo no se veía. */}
+        {sinChecar.length > 1 && <button className="btn btn-outline btn-sm" style={{ width: "100%", marginBottom: 8 }} onClick={() => ponerMarcas(sinChecar)}>Ponerles entrada y salida a los {sinChecar.length} que no checaron</button>}
         {t.avisos.map((a, i) => <div key={i} className="text-xs" style={{ padding: "3px 0" }}>{a.dice}
           {a.clase === "pintado_sin_checar" && <button className="acc-link" style={{ marginLeft: 6 }} onClick={() => ponerMarcas([a.persona.id])}>Ponerle entrada y salida por lo pintado</button>}</div>)}
-        {sinChecar.length > 1 && <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => ponerMarcas(sinChecar)}>Ponerles entrada y salida a los {sinChecar.length} que no checaron</button>}
       </div>}
       <ReglasDelRancho data={data} add={add} session={session} claves={["cortes_dia"]} />
 
@@ -344,8 +365,14 @@ function TablaPorCortes({ data, add, session }) {
   );
 }
 
-function ElDia({ data, add, upd, session, onClose }) {
-  const [tab, setTab] = useState("clima");
+const PESTANAS_DE_EL_DIA = ["clima", "reparto", "cortes", "jornada", "insumos"];
+// La pestaña en que cada quien dejó «El día»: al volver abre ahí (quien pinta la tabla a diario no pasa por el clima cada
+// vez). Vive mientras la app está abierta; no es un dato del rancho.
+const ULTIMA_PESTANA = {};
+function ElDia({ data, add, upd, session, onClose, abrirEn = null }) {
+  const [tab, setTabCrudo] = useState(PESTANAS_DE_EL_DIA.includes(abrirEn) ? abrirEn : (ULTIMA_PESTANA[session.id] || "clima"));
+  const setTab = (x) => { ULTIMA_PESTANA[session.id] = x; setTabCrudo(x); };
+  useEffect(() => { ULTIMA_PESTANA[session.id] = tab; }, []);   // también cuando llegó mandado a una pestaña
   const [pron, setPron] = useState(null);
   const [bajando, setBajando] = useState(false);
   const [texto, setTexto] = useState("");

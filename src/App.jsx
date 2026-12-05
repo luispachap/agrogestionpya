@@ -14,6 +14,7 @@ import { movimientoDeSiempre, instanteDe, fijarCosto, ajustesDeValuacion, estado
 import { vehiculosPorMes, fuenteVehiculos, consumosConAjustes } from "./vehiculos.js";
 // Costo directo y costo completo: la estructura general para cualquier costo indirecto.
 import { juntarFuentes } from "./indirectos.js";
+import { paraEmpezar } from "./arranque.js";
 // Encontrar las cosas: grupos, lo de cada perfil, lo anclado y lo que más se usa.
 import { PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR } from "./supabase";
@@ -1051,6 +1052,8 @@ function AppInner() {
   }, [online, data.archivos?.length, consumo]);
 
   const setPage = useCallback(p => { setPageRaw(p); setNavParam(null); }, []);
+  // Ir a una pantalla diciéndole en qué pestaña abrir (del inicio a «El día → Por cortes», a «Arranque → Qué falta»).
+  const irCon = useCallback((p, param) => { setPageRaw(p); setNavParam(param || null); }, []);
   // Sólo al desarrollar: deja que la prueba de recorrido abra cada pantalla.
   // Vite quita este bloque entero de la versión que se publica.
   useEffect(() => { if (import.meta.env.DEV) window.__agroIr = setPage; }, [setPage]);
@@ -1667,7 +1670,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           <ErrorBoundary key={`${session.role}-${page}`} onReset={() => { setSession(null); setPage("home"); setNavParam(null); }}>
             {import.meta.env.DEV && page === "__tronar" && <TronarAProposito />}
             {isAdmin && <>
-              {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onLogout={cerrarSesion} pending={pending} online={online} />}
+              {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} pending={pending} online={online} />}
               {page === "movimientos" && <AdminMovimientos data={data} add={add} upd={upd} del={del} setInv={setInv} />}
               {page === "reportes" && <AdminReportes data={data} navParam={navParam} setNavParam={setNavParam} add={add} session={session} />}
               {page === "contabilidad" && <AdminContabilidad data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} setInv={setInv} onNav={setPage} session={session} />}
@@ -1683,7 +1686,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "fito" && <HojaDeFito data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onClose={() => setPage("home")} />}
               {page === "dron" && <RecorridoDron data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "eldia" && <ElDia data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
+              {page === "eldia" && <ElDia data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} onClose={() => setPage("home")} />}
               {page === "proveedores" && <AdminProveedores data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} onBack={() => setPage("contabilidad")} />}
               {page === "inventario" && <AdminInventario data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} />}
               {page === "equipo" && <AdminEquipo data={data} add={add} upd={upd} del={del} session={session} onBack={() => setPage("home")} />}
@@ -1699,13 +1702,13 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "asistencia" && <PaseLista data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "resumen" && <ResumenSemanal data={data} onClose={() => setPage("home")} />}
               {page === "respaldo" && <RespaldoDatos data={data} crudos={rawData} setData={setData} pendientes={pending.length} onClose={() => setPage("home")} />}
-              {page === "checador" && <Checador data={data} add={add} session={session} onNav={setPage} onClose={() => setPage("home")} listo={eventosListos} cerrado={clavado ? cerrado : null} onCerrar={cerrarChecador} onAbrir={abrirChecador} />}
+              {page === "checador" && <Checador data={data} add={add} session={session} onNav={setPage} onIr={irCon} onClose={() => setPage("home")} listo={eventosListos} cerrado={clavado ? cerrado : null} onCerrar={cerrarChecador} onAbrir={abrirChecador} />}
               {page === "credenciales" && <Credenciales data={data} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "reparto" && <Reparto data={data} add={add} session={session} onNav={setPage} onClose={() => setPage("home")} />}
               {page === "cuadrillas-dia" && <CuadrillasDelDia data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "mano-obra" && <ManoDeObra data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "jornadas" && <Jornadas data={data} add={add} upd={upd} session={session} onNav={setPage} onClose={() => setPage("home")} />}
-              {page === "arranque" && <ArranqueLimpio data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
+              {page === "arranque" && <ArranqueLimpio data={data} add={add} upd={upd} setInv={setInv} session={session} abrirEn={navParam?.tab} onClose={() => setPage("home")} />}
               {page === "organizacion" && <Organizacion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "seguridad" && <PanelSeguridad data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "panel-financiero" && <PanelFinanciero data={data} onClose={() => setPage("home")} />}
@@ -1741,7 +1744,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             </>}
             {isEncargado && <>
               {page === "home" && <EncargadoHome data={data} session={session} onNav={setPage} onLogout={cerrarSesion} online={online} />}
-              {page === "checador" && <Checador data={data} add={add} session={session} onNav={setPage} onClose={() => setPage("home")} listo={eventosListos} cerrado={clavado ? cerrado : null} onCerrar={cerrarChecador} onAbrir={abrirChecador} />}
+              {page === "checador" && <Checador data={data} add={add} session={session} onNav={setPage} onIr={irCon} onClose={() => setPage("home")} listo={eventosListos} cerrado={clavado ? cerrado : null} onCerrar={cerrarChecador} onAbrir={abrirChecador} />}
               {page === "credenciales" && <Credenciales data={data} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "reparto" && <Reparto data={data} add={add} session={session} onNav={setPage} onClose={() => setPage("home")} />}
               {page === "cuadrillas-dia" && <CuadrillasDelDia data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
@@ -1758,7 +1761,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onClose={() => setPage("home")} />}
               {page === "dron" && <RecorridoDron data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "mapa" && <MapaAgricola data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
-              {page === "eldia" && <ElDia data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
+              {page === "eldia" && <ElDia data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} onClose={() => setPage("home")} />}
               {page === "registrar-actividad" && <RegistroActividadAdmin data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "registro-masivo" && <RegistroMasivo data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "cosechas" && <GestionCosechas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
@@ -2338,7 +2341,7 @@ function AprobacionExternos({ data, upd, onBack, session }) {
 // Con una base detrás, lo sensible (pagos, cierres, prestaciones, reglas) sólo cuenta cuando ELLA lo autoriza (hoja 37).
 exigirValidacion(supabaseListo);
 
-function Checador({ data, add, session, onNav, onClose, listo = true, cerrado = null, onCerrar, onAbrir }) {
+function Checador({ data, add, session, onNav, onIr, onClose, listo = true, cerrado = null, onCerrar, onAbrir }) {
   // En la lista del día salen los trabajadores, y los encargados sólo si ya checaron hoy: para ellos el checador no es obligatorio.
   const trabajadores = (data.trabajadores || []).concat((data.encargados || []).filter(e => (data.eventos || []).some(x => x.tipo === "marca" && x.fecha === today() && x.datos?.trabajadorId === e.id)));
   const [lugarId, setLugarId] = useState("nave");
@@ -2365,7 +2368,9 @@ function Checador({ data, add, session, onNav, onClose, listo = true, cerrado = 
   const conPin = () => { if (pin) { registrar(quienEsPorPin(pin, quienesChecan(data))); setPin(""); } };
   const hoy = today();
   const r = resumenDeAsistencia(data.eventos, trabajadores, { fecha: hoy, hoy, ahora: new Date().toISOString() });
-  const sinCredencial = trabajadores.filter(t => t.activo !== false && !t.credencial?.codigo).length;
+  // Sin PIN y sin credencial NO se puede checar: decir «checan con PIN» a quien no lo tiene mandaba a un callejón (4 dic).
+  const sinNada = trabajadores.filter(t => t.activo !== false && !t._porBaja && !t.credencial?.codigo && String(t.pin ?? "").trim() === "").length;
+  const sinCredencial = trabajadores.filter(t => t.activo !== false && !t._porBaja && !t.credencial?.codigo).length - sinNada;
   const [candado, setCandado] = useState(null);     // null · "cerrar" · "abrir"
   const [clave, setClave] = useState("");
   const [diceCandado, setDiceCandado] = useState("");
@@ -2437,6 +2442,8 @@ function Checador({ data, add, session, onNav, onClose, listo = true, cerrado = 
           <div className="stat-card"><div className="stat-label">Ya salieron</div><div className="stat-val">{r.salieron.length}</div></div>
           <div className="stat-card"><div className="stat-label">Sin llegar</div><div className="stat-val">{r.sinLlegar.length}</div></div>
         </div>
+        {sinNada > 0 && <div className="text-xs" role="note" aria-label="Quiénes no pueden checar todavía" style={{ marginTop: 8, color: "var(--gold)" }}>{sinNada === 1 ? "1 persona no tiene" : `${sinNada} personas no tienen`} PIN ni credencial: todavía no {sinNada === 1 ? "puede" : "pueden"} checar. Mientras, su día se registra en El día → «Por cortes».
+          {!cerrado && session.role === "admin" && onIr ? <button className="acc-link" style={{ marginLeft: 4 }} onClick={() => onIr("arranque", { tab: "falta" })}>Ponerles PIN</button> : " El PIN se los pone un administrador (Arranque → «Qué falta»)."}</div>}
         {sinCredencial > 0 && <div className="text-xs text-muted" style={{ marginTop: 8 }}>{sinCredencial} trabajador(es) todavía no tienen credencial: checan con PIN.</div>}
       </div>
     </div>
@@ -2695,7 +2702,27 @@ function MenuTodo({ acomodar: empiezaAcomodando }) {
   );
 }
 
-function AdminHome({ data, alertas, onNav, onLogout, pending, online }) {
+// PARA EMPEZAR: mientras el rancho no tenga ningún día de trabajo registrado, el inicio dice por dónde se empieza
+// (`paraEmpezar`, arranque.js). Lo primero es lo de hoy; desaparece solo con el primer día registrado.
+function ParaEmpezar({ data, onIr }) {
+  const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades });
+  if (g.empezo || !g.pasos.length) return null;
+  return (
+    <div className="card" role="region" aria-label="Para empezar" style={{ borderColor: "var(--accent)" }}>
+      <div className="card-title" style={{ marginBottom: 2 }}>Para empezar</div>
+      <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Todavía no hay ningún día de trabajo registrado. Lo primero es lo de hoy; lo demás se puede ir llenando después.</div>
+      {g.pasos.map((p, i) => (
+        <button key={p.id} className="empezar-paso" onClick={() => onIr(p.pagina, p.tab ? { tab: p.tab } : null)}>
+          <span className="li-icon" style={{ width: 32, height: 32, borderRadius: "50%", fontSize: 14, fontWeight: 800 }}>{i + 1}</span>
+          <span className="li-body"><span className="li-title" style={{ display: "block", whiteSpace: "normal" }}>{p.titulo}</span><span className="li-sub" style={{ display: "block" }}>{p.dice}</span></span>
+          <span aria-hidden="true" style={{ color: "var(--muted)", fontSize: 18 }}>›</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online }) {
   const actsC = data.actividadesContables || data.actividades;
   const cTotal = actsC.reduce((s, a) => s + a.costoTotal, 0);
   const cMO = actsC.reduce((s, a) => s + a.costoMO, 0);
@@ -2726,6 +2753,7 @@ function AdminHome({ data, alertas, onNav, onLogout, pending, online }) {
             <span style={{ color: "var(--muted)", fontSize: 18 }}>›</span>
           </div>
         ))}
+        <ParaEmpezar data={data} onIr={onIr || onNav} />
         <div className="stat-row">
           <div className="stat-card wide stat-hero" style={{ cursor: "pointer" }} onClick={() => onNav("contabilidad")}>
             <div className="stat-label">Utilidad neta del rancho</div>
@@ -4743,6 +4771,14 @@ function AvisoSalarioMinimo({ data, session, onNav }) {
   if (!seOfrece(session, "cambiar_reglas")) return null;
   const a = alertaDeSalarioMinimo(today(), ajusteVigente(data.eventos, "zona_salario_minimo").valor, data.eventos);
   if (!a) return null;
+  // El recordatorio de diciembre (el del año que viene) va en un renglón: todavía no urge y no debe ser lo primero que
+  // lea quien abre la app. Cuando falta el del año en curso sí va completo y en rojo.
+  if (a.nivel !== "urgente") return (
+    <div className="section-pad" style={{ paddingBottom: 0 }}>
+      <div className="card text-xs" role="note" aria-label="Recordatorio del salario mínimo" style={{ borderColor: "var(--gold)", cursor: "pointer", padding: "10px 14px", marginBottom: 8 }} onClick={() => onNav("nomina")}>
+        Falta el salario mínimo oficial de {a.anio}: se publica en diciembre y rige desde el 1 de enero. Se captura en Pagos al personal → Prestaciones. <b>›</b>
+      </div>
+    </div>);
   return (
     <div className="section-pad" style={{ paddingBottom: 0 }}>
       <div className="card" style={{ borderColor: a.nivel === "urgente" ? "var(--red)" : "var(--gold)", cursor: "pointer" }} onClick={() => onNav("nomina")}>

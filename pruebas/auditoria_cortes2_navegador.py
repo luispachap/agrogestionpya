@@ -71,7 +71,7 @@ with sync_playwright() as p:
     ir(B, "checador"); teclea(B, "4101"); teclea(B, "4102"); teclea(B, "4103")
     # ══ AYER, sin checador: lo que hacía «Registro de varios» ══
     tabla(B); dia(B, AYER)
-    caso("un día de antes sin nadie checado la tabla dice que se puede agregar a la gente a mano", "agrégalo arriba" in cuerpo(B) and B.get_by_label("Agregar a alguien a este día").count() == 1, cuerpo(B)[:600])
+    caso("un día de antes sin nadie checado la tabla dice que se puede poner a la gente a mano (a todos de un toque, o de uno en uno)", "pon a toda la gente con un toque" in cuerpo(B) and B.get_by_label("Poner a todos en la tabla").count() == 1 and B.get_by_label("Agregar a alguien a este día").count() == 1, cuerpo(B)[:600])
     B.get_by_label("Agregar a alguien a este día").select_option(label="ANA INVENTADA"); B.wait_for_timeout(400)
     pincel(B, "PARCELA UNO", "Deshierbe")
     B.get_by_label("Pintar el día de ANA INVENTADA").click(); B.wait_for_timeout(600)

@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmtN, estaCritico } from "../calculos";
+import { PANTALLAS_DE } from "../menu.js";
 import { today, nombreSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal } from "../piezas.jsx";
 
 /* ════════════ PANEL DE ESTADO DE PARCELAS — ADMIN ════════════ */
 /* Vista visual del avance de cada parcela: etapa fenológica, progreso
    de cada actividad (real vs esperado) y señal de atraso. */
 function PanelParcelas({ data, add, del, session, onClose, onNav }) {
+  const puedeCalendario = (PANTALLAS_DE[session?.role] || []).includes("calendario");
   const [detalle, setDetalle] = useState(null); // siembraId
   const [verBitacora, setVerBitacora] = useState(false);
   const [reportarAvance, setReportarAvance] = useState(null); // { siembra, etapa, actual }
@@ -156,7 +158,8 @@ function PanelParcelas({ data, add, del, session, onClose, onNav }) {
                 <div className="font-bold">{p.emoji} {p.nombre}</div>
                 <span className="badge badge-gray">Sin siembra activa</span>
               </div>
-              <div className="text-xs text-muted mt-2">Registra una siembra en el Calendario para ver su avance.</div>
+              {/* A quien no tiene el Calendario (el agrónomo, Dirección) no se le manda a una pantalla que no puede abrir. */}
+              <div className="text-xs text-muted mt-2">{puedeCalendario && onNav ? <>Falta decir qué hay sembrado aquí. <button className="acc-link" style={{ padding: 0 }} onClick={() => onNav("calendario")}>Decirlo en el Calendario</button></> : "Falta decir qué hay sembrado aquí: lo registra un administrador en el Calendario."}</div>
             </div>
           );
           const ea = etapaActual(data, si);

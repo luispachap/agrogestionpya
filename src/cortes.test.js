@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { marcar } from "./checador.js";
 import { manoDeObra, cambiarAjuste, asignar } from "./cuadrillas.js";
 import { sumarDinero } from "./calculos.js";
-import { cortesVigentes, pintar, borrarCelda, tablaDelDia, celdasDelDia, valorDe, instanteDeCorte, seFueAntes, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, llaveDePincel } from "./cortes.js";
+import { cortesVigentes, pintar, borrarCelda, tablaDelDia, celdasDelDia, valorDe, instanteDeCorte, seFueAntes, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, llaveDePincel, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, hayQuePreguntarSiTermino } from "./cortes.js";
 import { experienciaObservada, catalogoEn } from "./actividades.js";
 
 const ENC = { id: "enc1", nombre: "ENCARGADO", rol: "encargado" };
@@ -172,9 +172,38 @@ test("si_su_ultimo_corte_no_acababa_se_le_pone_la_entrada_y_la_salida_despues_co
   assert.equal(r1.eventos.length, 1, "a las 8:30 sólo la entrada: su corte acaba a las 10"); assert.equal(r1.eventos[0].datos.sentido, "entrada");
   const evs = [...p1.eventos, ...r1.eventos];
   assert.equal(marcasPorLoPintado({ eventos: evs, trabajadorId: "t1", fecha: F, cortes, quien: ENC, capturado: "2026-11-23T15:00:00.000Z", motivo: "no checó", azar: (++n) / 1e6 }).ok, false, "todavía no acaba");
-  const r2 = marcasPorLoPintado({ eventos: evs, trabajadorId: "t1", fecha: F, cortes, quien: ENC, capturado: "2026-11-23T17:00:00.000Z", motivo: "no checó", azar: (++n) / 1e6 });
+  // A las 11:00 su corte ya acabó, pero el DÍA no: la salida no se pone sola (podría pintársele la tarde).
+  const aMedias = marcasPorLoPintado({ eventos: evs, trabajadorId: "t1", fecha: F, cortes, quien: ENC, capturado: "2026-11-23T17:00:00.000Z", motivo: "no checó", azar: (++n) / 1e6 });
+  assert.equal(aMedias.ok, false); assert.equal(aMedias.falta, "decir_si_termino");
+  // Si una persona dice que ya terminó por hoy, sí: sale a las 10, cuando acabó lo pintado.
+  const r2 = marcasPorLoPintado({ eventos: evs, trabajadorId: "t1", fecha: F, cortes, quien: ENC, capturado: "2026-11-23T17:00:00.000Z", motivo: "no checó", terminoElDia: true, azar: (++n) / 1e6 });
   assert.equal(r2.ok, true, r2.dice); assert.equal(r2.eventos.length, 1); assert.equal(r2.eventos[0].datos.sentido, "salida"); assert.equal(r2.eventos[0].cuando, instanteDeCorte(F, "10:00"));
+  // Y al terminar el día (después de las 17:00) ya no hace falta decirlo.
+  const alFinal = marcasPorLoPintado({ eventos: evs, trabajadorId: "t1", fecha: F, cortes, quien: ENC, capturado: "2026-11-23T23:05:00.000Z", motivo: "no checó", azar: (++n) / 1e6 });
+  assert.equal(alFinal.ok, true, alFinal.dice); assert.equal(alFinal.eventos[0].cuando, instanteDeCorte(F, "10:00"));
   assert.equal(marcasPorLoPintado({ eventos: [...evs, ...r2.eventos], trabajadorId: "t1", fecha: F, cortes, quien: ENC, capturado: "2026-11-23T17:01:00.000Z", motivo: "otra", azar: (++n) / 1e6 }).ok, false, "con entrada y salida ya no");
+});
+
+// El día de producción donde nadie checa: se pinta el corte de 7 a 10 y a las 10:30 se ponen las marcas. Antes todos
+// quedaban con salida a las 10 y lo que se pintara en la tarde ya no contaba.
+test("poner_las_marcas_a_media_manana_no_le_pone_salida_a_nadie_y_lo_pintado_en_la_tarde_si_cuenta", () => {
+  const F = "2026-11-24", cortes = cortesVigentes([]), T1 = { id: "t1", nombre: "UNO", sueldo_dia: 400, historialSueldo: hist(400) };
+  const pintaEn = (evs, corteId, parcelaId, cuando) => [...evs, ...pintar({ eventos: evs, trabajadorIds: ["t1"], fecha: F, corteId, cortes, parcelaId, actividad: "Riego", quien: ENC, capturado: cuando, azar: (++n) / 1e6 }).eventos];
+  let evs = pintaEn([], "c1", "p1", "2026-11-24T16:20:00.000Z");                                  // 10:20: se pinta de 7 a 10
+  const celdas = celdasDelDia(evs, { fecha: F });
+  assert.deepEqual(hayQuePreguntarSiTermino({ celdas, trabajadorIds: ["t1"], fecha: F, cortes, ahora: "2026-11-24T16:30:00.000Z" }), ["t1"], "lo pintado ya acabó y el día no: se pregunta");
+  assert.deepEqual(hayQuePreguntarSiTermino({ celdas, trabajadorIds: ["t1"], fecha: F, cortes, ahora: "2026-11-24T15:30:00.000Z" }), [], "a las 9:30 su corte no acaba: no hay nada que preguntar");
+  assert.deepEqual(hayQuePreguntarSiTermino({ celdas, trabajadorIds: ["t1"], fecha: F, cortes, ahora: "2026-11-24T23:30:00.000Z" }), [], "acabado el día tampoco");
+  const m1 = marcasPorLoPintado({ eventos: evs, trabajadorId: "t1", fecha: F, cortes, quien: ENC, capturado: "2026-11-24T16:30:00.000Z", motivo: "no hay checador", azar: (++n) / 1e6 });
+  assert.equal(m1.ok, true); assert.deepEqual(m1.eventos.map(e => e.datos.sentido), ["entrada"]); assert.match(m1.dice, /Todavía no acaba el día/);
+  evs = [...evs, ...m1.eventos];
+  evs = pintaEn(evs, "c2", "p2", "2026-11-24T23:10:00.000Z"); evs = pintaEn(evs, "c3", "p2", "2026-11-24T23:10:01.000Z");   // en la tarde se pinta lo demás
+  const m2 = marcasPorLoPintado({ eventos: evs, trabajadorId: "t1", fecha: F, cortes, quien: ENC, capturado: "2026-11-24T23:11:00.000Z", motivo: "no hay checador", azar: (++n) / 1e6 });
+  assert.equal(m2.ok, true, m2.dice); assert.equal(m2.eventos[0].cuando, instanteDeCorte(F, "17:00"));
+  const r = manoDeObra([...evs, ...m2.eventos], [T1], { desde: F, hasta: F, hoy: "2026-11-25", ahora: "2026-11-25T12:00:00.000Z" });
+  const en = (p) => sumarDinero(r.partes.filter(x => x.parcelaId === p).map(x => x.monto));
+  assert.ok(en("p1") > 0 && en("p2") > en("p1"), "la tarde (seis horas en la dos) pesa más que la mañana (tres en la uno)");
+  assert.equal(sumarDinero(r.devengado.map(d => d.monto)), 400);
 });
 
 test("a_quien_ya_se_fue_no_se_le_pinta_en_grupo_el_corte_siguiente", () => {
@@ -183,4 +212,40 @@ test("a_quien_ya_se_fue_no_se_le_pinta_en_grupo_el_corte_siguiente", () => {
   assert.equal(seFueAntes(evs, { trabajadorId: "t-ana", fecha: D, instante: instanteDeCorte(D, "10:00") }), true);
   evs = checa(evs, ANA, "14:00");
   assert.equal(seFueAntes(evs, { trabajadorId: "t-ana", fecha: D, instante: instanteDeCorte(D, "14:00") }), false, "regresó: ya no se fue");
+});
+
+// El primer día de un rancho donde todavía nadie checa (producción, 4 dic): la tabla sólo pintaba en grupo a quien checó
+// o estaba en lista, así que tocar el corte no pintaba a nadie y no decía por qué.
+test("en_un_rancho_donde_nadie_checa_tocar_el_corte_pinta_a_los_que_se_agregaron_a_mano_y_a_los_ya_pintados", () => {
+  const CARLA = { id: "t-carla", nombre: "CARLA", sueldo_dia: 400, historialSueldo: hist(400) };
+  const tabla = (evs, incluir) => tablaDelDia({ eventos: evs, personas: [ANA, BETO, CARLA], fecha: D, cortes: cortesVigentes(evs), hoy: D, ahora: `${D}T18:00:00-06:00`, incluir });
+  assert.deepEqual(paraPintarEnGrupo(tabla([], [])), [], "sin nadie en la tabla no hay a quién pintar");
+  assert.deepEqual(paraPintarEnGrupo(tabla([], ["t-ana", "t-beto"])), ["t-ana", "t-beto"], "los agregados a mano sí: se agregaron para pintarlos");
+  // Otro día (o al volver a la pantalla) ya no están «agregados», pero el que está pintado sigue contando.
+  let evs = pinta([], [ANA], "c1", "p1", "Riego");
+  assert.deepEqual(paraPintarEnGrupo(tabla(evs, [])), ["t-ana"]);
+  // A quien se le borró lo pintado no se le vuelve a pintar en grupo: se le quitó a propósito.
+  const b = borrarCelda({ trabajadorIds: ["t-ana"], fecha: D, corteId: "c1", cortes: cortesVigentes(evs), quien: ENC, capturado: cap(), azar: (++n) / 1e6 });
+  evs = [...evs, ...b.eventos];
+  const t = tabla(evs, []);
+  assert.equal(t.filas.length, 1, "sigue en la tabla, con su historial");
+  assert.deepEqual(paraPintarEnGrupo(t), []);
+  // Quien checó cuenta como siempre.
+  assert.deepEqual(paraPintarEnGrupo(tabla(checa([], BETO, "07:00"), [])), ["t-beto"]);
+});
+
+test("al_que_se_le_puso_solo_la_entrada_a_media_jornada_se_le_puede_poner_la_salida_en_grupo_y_el_motivo_se_propone", () => {
+  let evs = pinta([], [ANA, BETO], "c1", "p1", "Riego"); evs = pinta(evs, [ANA, BETO], "c2", "p1", "Riego"); evs = pinta(evs, [ANA, BETO], "c3", "p1", "Riego");
+  const cortes = cortesVigentes(evs);
+  assert.equal(ultimoMotivoDeMarcas(evs, "enc1"), "", "sin marcas a mano todavía no hay qué proponer");
+  // A media mañana (11:00): sólo cabe la entrada.
+  for (const t of [ANA, BETO]) { const r = marcasPorLoPintado({ eventos: evs, trabajadorId: t.id, fecha: D, cortes, quien: ENC, capturado: `${D}T17:00:00.000Z`, motivo: "todavía no hay checador", azar: (++n) / 1e6 }); assert.ok(r.ok, r.dice); assert.equal(r.eventos.length, 1); evs = [...evs, ...r.eventos]; }
+  assert.deepEqual(conSoloLaEntradaPuesta(evs, { fecha: D, trabajadorIds: ["t-ana", "t-beto"] }), ["t-ana", "t-beto"]);
+  assert.equal(ultimoMotivoDeMarcas(evs, "enc1"), "todavía no hay checador");
+  assert.equal(ultimoMotivoDeMarcas(evs, "otra-persona"), "", "el porqué de otra persona no se le propone a nadie más");
+  // Al final del día, la salida de los dos.
+  for (const t of [ANA, BETO]) { const r = marcasPorLoPintado({ eventos: evs, trabajadorId: t.id, fecha: D, cortes, quien: ENC, capturado: cap(), motivo: "todavía no hay checador", azar: (++n) / 1e6 }); assert.ok(r.ok, r.dice); evs = [...evs, ...r.eventos]; }
+  assert.deepEqual(conSoloLaEntradaPuesta(evs, { fecha: D, trabajadorIds: ["t-ana", "t-beto"] }), []);
+  const r = mo(evs);
+  assert.equal(sumarDinero(r.devengado.map(d => d.monto)), 800, "cada quien su día, una vez");
 });
