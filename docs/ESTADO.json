@@ -1,6 +1,6 @@
 {
   "_nota": "ÚNICA FUENTE DE VERDAD del estado de AgroGestión 1.0. De aquí se generan docs/AUDITORIA-FUNCIONAL.md y el tablero de cierre (node herramientas/estado.mjs). No se escriben cifras en ningún otro documento.",
-  "corte": "viernes 4 de diciembre de 2026",
+  "corte": "sábado 5 de diciembre de 2026",
   "veredicto": {
     "sello": "NO LISTO",
     "detalle": "como sistema completo · listo para prueba de campo en la operación diaria",
@@ -24,17 +24,17 @@
     {
       "que": "Reglas y cálculos",
       "con": "npm test",
-      "resultado": "1,481 de 1,481"
+      "resultado": "1,498 de 1,498"
     },
     {
       "que": "La base, armada desde cero y atacada por perfil",
       "con": "npm run test:base",
-      "resultado": "180 de 180"
+      "resultado": "193 de 193"
     },
     {
       "que": "Lo que la app sube lo acepta la base, por colección y perfil: alta, reintento, corrección, cancelación y lo que firma el chat",
       "con": "node --test pruebas/base/contrato.test.mjs",
-      "resultado": "9 de 9"
+      "resultado": "10 de 10"
     },
     {
       "que": "Respaldo y restauración, de punta a punta en local",
@@ -42,9 +42,9 @@
       "resultado": "26 de 26"
     },
     {
-      "que": "Todo junto: lo anterior, compilación y 79 recorridos en navegador",
+      "que": "Todo junto: lo anterior, compilación y 80 recorridos en navegador",
       "con": "sh pruebas/todo.sh",
-      "resultado": "Corrida completa sobre `7b45704`, la versión publicada: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación"
+      "resultado": "Corrida completa sobre `7483136` (la versión del 5 de diciembre, todavía SIN publicar): todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación. La versión publicada (`7b45704`) pasó la suya el 4 de diciembre"
     },
     {
       "que": "Producción cerrada sin sesión",
@@ -259,7 +259,17 @@
     {
       "que": "El primer día sin preparar nada, con la base sembrada como está producción: el administrador (teléfono y computadora) y el agrónomo; cuántos toques cuesta el primer día y el segundo",
       "con": "pruebas/auditoria_primer_dia_navegador.py",
-      "resultado": "49 de 49"
+      "resultado": "50 de 50"
+    },
+    {
+      "que": "La app pregunta y ellos sólo contestan, en tres teléfonos con la base sembrada como está producción: el agrónomo dice qué hay sembrado y las hectáreas (y su Calendario, sin presupuesto); el contador sube una factura; la administración la contesta, le da entrada al almacén y dice desde cuándo trabaja cada quien; el agrónomo la aplica y el costo cae en la parcela",
+      "con": "pruebas/auditoria_preguntas_navegador.py",
+      "resultado": "57 de 57"
+    },
+    {
+      "que": "Lo que se le dio al agrónomo (hoja 60), atacando la base: siembras sin presupuesto, borrar sólo lo suyo, y de una parcela sólo hectáreas y cultivo",
+      "con": "node --test pruebas/base/agronomo.test.mjs",
+      "resultado": "12 de 12"
     }
   ],
   "para_listo": [
@@ -356,8 +366,8 @@
       "n": 9,
       "nombre": "Aplicaciones",
       "estado": "APROBADO",
-      "prueba": "auditoria_agronomo 24 · ejecutores 10 · auditoria_ciclo 30",
-      "probado": "Aplicación con un producto del inventario: descuenta lo aplicado, carga su costo a la parcela una vez, no vuelve a salir del flujo, avisa si no se dice quién aplicó, recarga, otro aparato; una compra posterior más cara no le cambia el costo; con dos aplicadores y quién la indicó; queda en la temporada de ese día; reentrada (rojo, no entrar) y carencia (ámbar, no cortar) en el tablero; el producto sin etiqueta lo dice en el inventario sin decir que ya se puede; el reporte; cancelar (ya no se borra) con su porqué: el producto regresa con su costo y el costo se cancela"
+      "prueba": "auditoria_agronomo 24 · ejecutores 10 · auditoria_ciclo 30 · auditoria_preguntas 57",
+      "probado": "Aplicación con un producto del inventario: descuenta lo aplicado, carga su costo a la parcela una vez, no vuelve a salir del flujo, avisa si no se dice quién aplicó, recarga, otro aparato; una compra posterior más cara no le cambia el costo; con dos aplicadores y quién la indicó; queda en la temporada de ese día; reentrada (rojo, no entrar) y carencia (ámbar, no cortar) en el tablero; el producto sin etiqueta lo dice en el inventario sin decir que ya se puede; el reporte; cancelar (ya no se borra) con su porqué: el producto regresa con su costo y el costo se cancela. En una parcela sin hectáreas la pantalla lo dice, deja ponerlas ahí mismo y avisa antes de guardar sin descontar producto"
     },
     {
       "n": 10,
@@ -402,15 +412,15 @@
       "n": 15,
       "nombre": "Estado de parcelas",
       "estado": "APROBADO",
-      "prueba": "auditoria_campo 63 · auditoria_ciclo 30",
-      "probado": "Enseña cada parcela con su temporada, en qué día del ciclo va, superficie y fecha de siembra; la que no tiene siembra lo dice; el agrónomo la ve; avance por etapa y semáforos con etapas escritas en la app (lo que debió pasar y nadie reportó, con atraso), y reportar el avance desde ahí"
+      "prueba": "auditoria_campo 63 · auditoria_ciclo 30 · auditoria_preguntas 57",
+      "probado": "Enseña cada parcela con su temporada, en qué día del ciclo va, superficie y fecha de siembra; la que no tiene siembra lo dice; el agrónomo la ve; avance por etapa y semáforos con etapas escritas en la app (lo que debió pasar y nadie reportó, con atraso), y reportar el avance desde ahí. El administrador y el agrónomo llenan ahí, de una sentada, las hectáreas y el cultivo que faltan"
     },
     {
       "n": 16,
       "nombre": "Calendario",
       "estado": "APROBADO",
-      "prueba": "auditoria_campo 63 · auditoria_ciclo 30",
-      "probado": "Asignar un cultivo a una parcela en un mes: nombra la temporada, estima la cosecha, guarda variedad, superficie y de dónde salió la semilla; se pinta en el calendario; detalle de la siembra; darla por cosechada (fecha mal escrita o anterior a la siembra no entra); el encargado no lo tiene; etapa actual y avance del ciclo con etapas escritas en la app; editar la siembra (también su superficie); una siembra con registros no se elimina y una sembrada por error sí; semilla propia ligada a la temporada que se cosechó"
+      "prueba": "auditoria_campo 63 · auditoria_ciclo 30 · auditoria_preguntas 57",
+      "probado": "Asignar un cultivo a una parcela en un mes: nombra la temporada, estima la cosecha, guarda variedad, superficie y de dónde salió la semilla; se pinta en el calendario; detalle de la siembra; darla por cosechada (fecha mal escrita o anterior a la siembra no entra); el encargado no lo tiene; etapa actual y avance del ciclo con etapas escritas en la app; editar la siembra (también su superficie); una siembra con registros no se elimina y una sembrada por error sí; semilla propia ligada a la temporada que se cosechó. También del agrónomo: sin el presupuesto, corrige las de todos y elimina sólo las que él registró (lo cuida la base)"
     },
     {
       "n": 17,
@@ -548,8 +558,8 @@
       "n": 34,
       "nombre": "Papeles",
       "estado": "PARCIAL",
-      "prueba": "auditoria_papeles 15 · auditoria_papeles2 14",
-      "probado": "Factura en XML leída exacta y sin IA; aplicar pregunta y deja UN gasto con folio fiscal; lo comprado entra al almacén con su costo y la compra queda como inventario (una vez en el flujo); la misma factura otra vez se avisa; una foto sin lectura se guarda igual como evidencia; otro teléfono; un ticket en PDF (con su texto) de un proveedor nuevo se captura una vez y se aprende; el siguiente del mismo proveedor se lee solo, sin señal y sin IA, con el total y no el subtotal, también en otro teléfono; la ficha de un agroquímico en PDF deja el producto con su reentrada, y la carencia no capturada queda vacía (no en cero)",
+      "prueba": "auditoria_papeles 15 · auditoria_papeles2 14 · auditoria_preguntas 57",
+      "probado": "Factura en XML leída exacta y sin IA; aplicar pregunta y deja UN gasto con folio fiscal; lo comprado entra al almacén con su costo y la compra queda como inventario (una vez en el flujo); la misma factura otra vez se avisa; una foto sin lectura se guarda igual como evidencia; otro teléfono; un ticket en PDF (con su texto) de un proveedor nuevo se captura una vez y se aprende; el siguiente del mismo proveedor se lee solo, sin señal y sin IA, con el total y no el subtotal, también en otro teléfono; la ficha de un agroquímico en PDF deja el producto con su reentrada, y la carencia no capturada queda vacía (no en cero). A un papel que ya es gasto se le da entrada al almacén después (una sola vez), el artículo nuevo dice qué es, y la compra sale una vez del flujo",
       "falta": "La lectura de horómetro y cualquier FOTO (ticket, etiqueta): se leen con la lectura con IA, que espera la llave (es un gasto que autoriza Luis). Mientras, la foto se guarda y se captura a mano"
     },
     {
@@ -1801,6 +1811,69 @@
       "estado": "corregido",
       "publicado": true,
       "nota": "«Para empezar»: mientras no haya ningún día de trabajo registrado dice qué hacer, y lo primero es lo de hoy, sin pedir nada antes; el recordatorio del salario mínimo es un renglón"
+    },
+    {
+      "n": 111,
+      "modulo": "Papeles",
+      "que": "«Dar de alta como insumo nuevo» al cargar una factura creaba el artículo y NO registraba su entrada: quedaba en cero y la pantalla decía «entró al almacén»",
+      "nivel": "P1",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "El artículo recién creado queda a la vista de la entrada en el mismo instante: entra con su cantidad y su precio"
+    },
+    {
+      "n": 112,
+      "modulo": "Papeles · Finanzas",
+      "que": "La mercancía de una factura cargada al almacén contaba otra vez como dinero que salió en cuanto el artículo tenía costo en el catálogo: la misma compra salía dos veces del flujo y duplicaba «lo comprado para el almacén»",
+      "nivel": "P1",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "La entrada que nace de un gasto ya registrado lo dice (no es otro dinero) y lleva identificador fijo por papel y renglón: dos teléfonos la meten una vez"
+    },
+    {
+      "n": 113,
+      "modulo": "Papeles",
+      "que": "Un artículo dado de alta desde una factura entraba como «insumo» a secas: un fungicida así nunca pedía su reentrada ni avisaba a quien iba a entrar",
+      "nivel": "P1",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "Al darlo de alta hay que decir qué es (agroquímico, nutrición, semilla…); sin eso no entra"
+    },
+    {
+      "n": 114,
+      "modulo": "Aplicaciones",
+      "que": "En una parcela sin hectáreas la aplicación se guardaba con «0 ha»: no descontaba producto ni cargaba costo, y no decía nada (en producción, las 22 parcelas estaban así)",
+      "nivel": "P1",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "La pantalla lo dice, deja poner las hectáreas ahí mismo (administrador o agrónomo) y, si se guarda así, avisa antes; el total de cada producto se saca al guardar"
+    },
+    {
+      "n": 115,
+      "modulo": "Papeles",
+      "que": "Si quien subía la factura decía «ahora no» a la pregunta del almacén, ya no había forma de darle entrada después a lo que traía ese papel",
+      "nivel": "P2",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "«Por revisar» enseña los papeles que ya son gasto y no tienen entrada; se les da una sola vez y queda marcado"
+    },
+    {
+      "n": 116,
+      "modulo": "Base · borrar",
+      "que": "La función de borrar contestaba «sí» aunque no hubiera borrado nada (contaba la orden equivocada)",
+      "nivel": "P3",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "Dice la verdad: falso cuando no había qué borrar"
+    },
+    {
+      "n": 117,
+      "modulo": "Nube de imitación",
+      "que": "La imitación dejaba borrar a cualquier perfil y, al subir encima de un renglón borrado, le quitaba la lápida: no negaba lo que la base niega",
+      "nivel": "P3",
+      "estado": "corregido",
+      "publicado": false,
+      "nota": "Pide el permiso de borrar, conserva la lápida y anota quién dio de alta cada renglón"
     }
   ],
   "no_se_pudo": [
@@ -1814,7 +1887,8 @@
     "El PIN de dirección en un teléfono nuevo: por diseño no funciona hasta que alguien entra ahí con su cuenta (la base no le da los PINs a nadie sin sesión)."
   ],
   "orden": [
-    "Que Miguel y Fito empiecen: el inicio ya dice por dónde («Para empezar») y el primer día se registra sin llenar nada antes (ni PIN, ni hectáreas). Lo demás se va llenando después: PIN, hectáreas y cultivo (Arranque → «Qué falta»), lo sembrado (Calendario), conteo inicial del almacén, «lo que ya debían» y, al final, la fecha de inicio.",
+    "Instalar la hoja 60 en la base (pide la confirmación de Luis) y publicar la versión `7483136`. Ya está probada; sólo falta ese permiso.",
+    "Que Miguel y Fito empiecen: el inicio ya dice por dónde («Para empezar») y además les PREGUNTA lo que falta, una cosa a la vez (qué hay sembrado, hectáreas, etiquetas, fechas de ingreso, para qué fue una compra). El primer día se registra sin llenar nada antes. Y tú subes las facturas en Papeles.",
     "Probar «Olvidé mi contraseña» con un correo de verdad.",
     "Requisitos de salida: el respaldo real (falta el repositorio privado) y la prueba de campo con la familia, en teléfonos de verdad.",
     "Con Miguel: los cortes del día y si la tabla por cortes reemplaza «Registro de varios». Con Fito: los dos días del aviso de reentrada sin dato.",
@@ -1826,6 +1900,11 @@
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
       "detalle": "Versión `7b45704` (4 dic). Nuevo: el primer día sin preparar nada. El inicio del administrador dice por dónde empezar («Para empezar») mientras no haya ningún día de trabajo registrado; la tabla por cortes sirve en un rancho donde todavía nadie checa («poner a toda la gente», los toques en grupo pintan a todos los de la tabla y dicen por qué cuando no pintan, copiar lo de ayer, el porqué de las marcas ya viene escrito, salida de todos con un toque) y ya no pone salida a medio día sin preguntar si terminaron; el checador dice quién todavía no puede checar y lleva a «Qué falta»; un cultivo para todas las parcelas en «Qué falta» y lo mismo en varias parcelas en el Calendario; la categoría guardada ya no sale en Indicaciones. De la versión anterior (1 dic): «Olvidé mi contraseña» en la entrada, para quien entra con correo (enlace al correo que sirve una vez y no abre la app; contraseña nueva de diez caracteres o más; al guardarla se cierra la cuenta en todos los aparatos) y salir de la cuenta cierra sólo ese aparato (antes la cerraba en todos, también en el teléfono ligado para la gente). De la versión anterior: la app baja la mitad al abrir (1.2 MB en vez de 2.5): cada pantalla va en su archivo, se baja al abrirse y a cada perfil se le bajan solas las suyas para tenerlas sin señal; en Caja chica la captura va arriba de los saldos y «Guardar» se queda a la vista (también en gasto, compra y «Qué falta»). De la versión anterior: Arranque → «Qué falta» dice con nombre qué parcela no tiene hectáreas o cultivo y qué persona no tiene PIN, fecha de ingreso o sueldo, y se llena ahí mismo de una sentada (el PIN se propone, no se repite, y sale una hoja para imprimir y recortar); el aviso de reentrada le sale también a quien manda gente (Reparto, Cuadrillas, tabla por cortes, tareas del encargado y del agrónomo) y a quien va a entrar; «Hoy en el rancho» en el inicio de Dirección; «Deshacer» durante cinco minutos lo recién registrado (no borra: queda rechazado con su porqué; no aplica a actividades con insumos, máquina o cosecha); buscador de personas en Registro de varios; aviso de «hay versión nueva»; la librería de Excel se baja hasta que se usa; lo aplicado con producto del almacén sale en «Insumos consumidos»; el gasto se captura más corto. Los estilos salieron a su propio archivo (etapa 1 de partir el archivo grande; plan en `docs/PARTIR-APP.md`). Sigue todo lo de `010a2b2`. Batería completa (1,481 reglas, 180 ataques a la base, 79 recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (79 de 79), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad."
+    },
+    {
+      "que": "Hoja 60 y la versión `7483136`: el agrónomo dice qué hay sembrado, la app pregunta y la puerta del contador",
+      "estado": "sin_publicar",
+      "detalle": "Construido y probado: la batería completa pasó en limpio sobre `7483136` (5 de diciembre, de madrugada). FALTA instalar la hoja 60 en la base de producción: al correrla, la base pide la confirmación de Luis y él no estaba (no se aplicó nada: producción quedó exactamente igual). Mientras la hoja no esté instalada NO se publica la app: primero va la base, porque sin ella lo que contestara el agrónomo no subiría. El sitio sigue en `7b45704`."
     },
     {
       "que": "Hoja 59: la tabla donde se juntan los fallos de todos los teléfonos",
@@ -1933,15 +2012,20 @@
     "La hoja de PIN de «Qué falta» sólo trae los PIN puestos en esa sentada: si no se imprime antes de salir, se consultan en la ficha de cada persona.",
     "El aviso de reentrada usa dos días para «no se sabe» cuando el producto no tiene reentrada capturada: provisional hasta que Fito lo diga.",
     "El pase de lista es de un toque por persona y corta los nombres largos. Con «poner a toda la gente» en la tabla por cortes ya no hace falta para registrar el día; si Miguel prefiere pasar lista primero, se mejora.",
-    "En un rancho sin checador, la hora de la comida (13–14) queda «por aclarar» todos los días hasta que alguien toca «la comida fue descanso». Se valida con Miguel junto con los cortes."
+    "En un rancho sin checador, la hora de la comida (13–14) queda «por aclarar» todos los días hasta que alguien toca «la comida fue descanso». Se valida con Miguel junto con los cortes.",
+    "El agrónomo sólo puede PONER las hectáreas de una parcela que no las tiene (en la pregunta, en «Estado de parcelas» o al registrar una aplicación). Corregir unas ya puestas lo hace un administrador en Parcelas.",
+    "Las preguntas saltadas con «no sé» vuelven a salir al abrir la app otra vez: no se guarda que alguien no supo.",
+    "Una aplicación guardada antes del 5 de diciembre en una parcela sin hectáreas no descontó producto: en la lista dice «sin hectáreas (no descontó producto)»; no se corrige sola."
   ],
   "de_luis": [
+    "Estar presente para instalar la hoja 60: cuando me digas «ya estoy», corro la instalación y la base te va a pedir permitirla (un toque). Con eso publico la versión `7483136`. Es lo que aprobaste el 5 de diciembre («adelante con todo»): que Fito diga qué hay sembrado y las hectáreas. Lo que la hoja le da, y nada más: dar de alta y corregir siembras (sin el presupuesto, que sigue siendo de la administración), borrar sólo las que él registró, y de una parcela que ya existe poner sólo sus hectáreas y su cultivo.",
     "Probar «Olvidé mi contraseña» con tu propio correo en app.agroselectos.com (pide el enlace, tócalo, pon una contraseña nueva) y decirme si el mensaje llegó y en qué idioma. Si el límite de pocos correos por hora estorba, decidir si se pone un correo propio para mandarlos.",
-    "Decidir si Fito (agrónomo) puede decir qué hay sembrado en cada parcela y sus hectáreas. Hoy la base sólo se lo deja a un administrador, y el que lo sabe es él; a Fito la app le dice «lo registra un administrador en el Calendario».",
+    "Avisarle a Fito que ya tiene el Calendario y que la app le va a preguntar en su inicio qué hay sembrado, las hectáreas y la etiqueta de los productos; y a Migue, que le va a preguntar por las compras que subas y por la fecha de ingreso de cada quien.",
+    "Tu puerta: sube las facturas (el XML) en Papeles → «Confirmar y aplicar». Si no sabes si eso llegó a la bodega, di «ahora no»: la app se lo pregunta a Migue en su inicio y él le da entrada al almacén. Si me dices que las facturas y los estados de cuenta sí te llegan al despacho, lo siguiente es que los movimientos del banco «sin explicación» también se vuelvan preguntas.",
     "Decidir quién será encargado con cuenta: sin encargado nadie puede dejar un teléfono ligado para que la gente cheque. Mientras, el aparato de Migue puede hacer de checador con «Dejar cerrada» (queda sólo el checador, con clave para abrirlo).",
-    "Del personal que se subió de la lista de nómina (23 personas) faltan el PIN (al 3 de diciembre lo tiene una) y la fecha de ingreso (ninguna): Arranque → «Qué falta» los pide de una sentada y propone el PIN. El sueldo por semana ya está, el de la columna «Sueldo» de la lista del 16 al 21 de noviembre. Cuatro traen centavos: si esa semana incluía algo extra, se corrige su ficha a su sueldo de siempre.",
+    "Del personal que se subió de la lista de nómina (23 personas) faltan el PIN (al 3 de diciembre lo tiene una) y la fecha de ingreso (ninguna). El PIN se pone en Arranque → «Qué falta» (la app lo propone y saca la hoja). La fecha de ingreso ya se le pregunta a la administración en su inicio, persona por persona; ojo: en cuanto se pone, la app empieza a contar lo que esa persona va generando de aguinaldo y vacaciones como costo.",
     "La invitación con perfil de Dirección está abierta desde el 24 de noviembre y nadie la ha usado: se entra con «Es mi primera vez: crear mi cuenta» y ese mismo correo. (Migue ya tiene su cuenta de superadministrador desde el 3 de diciembre.)",
-    "Hay 11 ranchos (contando la nave) y 22 parcelas. A las 22 parcelas les faltan las hectáreas y el cultivo, y no hay ninguna siembra en el Calendario: sin eso los costos no se pueden ver por hectárea ni por cultivo. Sólo la nave tiene ubicación (hace falta para el mapa y para checar con el teléfono propio).",
+    "Hay 11 ranchos (contando la nave) y 22 parcelas, sin hectáreas, sin cultivo y sin ninguna siembra. Ya no hay que llenarlo en una pantalla: a Fito la app se lo pregunta en su inicio (decir qué hay sembrado en las 22 son cuatro toques) y a Migue también le sale, por si lo sabe.",
     "Crear el repositorio privado de respaldos y sus tres secretos.",
     "Hacer la prueba de campo con la familia.",
     "Otorgarse el permiso para configurar la organización (Arranque → Cuentas), si la va a usar.",
@@ -1963,13 +2047,34 @@
     "El teléfono ligado guarda lo que ve la cuenta del encargado: por eso nunca se liga la de un administrador.",
     "El PIN no es identidad: lo que mueve dinero se hace con cuenta, y la base lo exige.",
     "La base gratuita se pausa si pasan varios días sin uso. Se reactiva sin perder nada.",
-    "Producción todavía no opera (corte: 3 de diciembre): tiene 23 personas con su sueldo por semana (una con PIN, ninguna con fecha de ingreso), 11 ranchos y 22 parcelas (sin hectáreas ni cultivo), ninguna siembra, ningún gasto, ingreso ni actividad, y la fecha de inicio sin declarar."
+    "Producción todavía no opera (corte: 5 de diciembre): tiene 23 personas con su sueldo por semana (una con PIN, ninguna con fecha de ingreso), 11 ranchos y 22 parcelas (sin hectáreas ni cultivo), ninguna siembra, ningún gasto, ingreso ni actividad, y la fecha de inicio sin declarar. Lo construido el 5 de diciembre (las preguntas, el Calendario del agrónomo, la factura que se vuelve pregunta) está probado con datos inventados y teléfonos imitados, y todavía no está publicado: nadie de la familia lo ha usado."
   ],
   "nuevas": [
     {
+      "nombre": "La puerta del contador: de la factura a la parcela",
+      "estado": "APROBADO",
+      "prueba": "auditoria_preguntas 57 · auditoria_papeles 15",
+      "probado": "El contador sube una factura en XML y dice «ahora no» al almacén; la compra queda por clasificar y le llega como pregunta a la administración; al contestarla se le da entrada al almacén (20 sacos y 6 litros con su precio), el agrónomo la aplica y $1,350 caen en la parcela; el dinero sale una sola vez ($21,500) y el almacén queda en $20,150",
+      "falta": "Los estados de cuenta del banco todavía no se vuelven preguntas. «Importar documentos» manda todo al histórico mientras no se declare la fecha de inicio · SIN PUBLICAR: espera la instalación de la hoja 60 (la confirma Luis)"
+    },
+    {
+      "nombre": "El agrónomo dice qué hay sembrado (Calendario, hectáreas y cultivo)",
+      "estado": "APROBADO",
+      "prueba": "auditoria_preguntas 57 · auditoria_primer_dia 50 · agronomo.test (base, 12) · contrato (base)",
+      "probado": "Tiene el Calendario sin el presupuesto; da de alta y corrige siembras; elimina sólo las que él registró; de una parcela que ya existe pone hectáreas y cultivo. Atacando la base: no da de alta ni borra parcelas, no les cambia nombre, rancho ni nada más aunque lo mande, el presupuesto no entra ni cambia, no borra siembras de otros, y los demás perfiles siguen igual",
+      "falta": "SIN PUBLICAR: espera la instalación de la hoja 60 (la confirma Luis)"
+    },
+    {
+      "nombre": "La app pregunta y ellos sólo contestan (inicio del agrónomo y del administrador)",
+      "estado": "APROBADO",
+      "prueba": "auditoria_preguntas 57 · preguntas.test (16)",
+      "probado": "Una pregunta a la vez, de lo que de verdad falta: qué hay sembrado (cultivo, mes y «lo mismo en las otras»: 21 parcelas en cuatro toques; «nada, en descanso» también es respuesta), hectáreas, la etiqueta de un producto (primero la del que ya se aplicó, con números y sin botones que propongan), desde cuándo trabaja cada quien y para qué fue una compra por clasificar. «No sé» la salta sin guardar nada; cada respuesta queda con la forma de su pantalla y a nombre de quien contestó; al agrónomo nada de dinero ni de la gente",
+      "falta": "Que Miguel y Fito la usen. Los movimientos del banco «sin explicación» y la hora de la comida todavía no se preguntan · SIN PUBLICAR: espera la instalación de la hoja 60 (la confirma Luis)"
+    },
+    {
       "nombre": "El primer día, sin preparar nada (administrador y agrónomo)",
       "estado": "APROBADO",
-      "prueba": "auditoria_primer_dia 49 · auditoria_cortes 17 · auditoria_cortes2 31 · cortes.test · arranque.test",
+      "prueba": "auditoria_primer_dia 50 · auditoria_cortes 17 · auditoria_cortes2 31 · cortes.test · arranque.test",
       "probado": "Con la base sembrada como estaba producción el 4 de diciembre (23 personas sin PIN, 22 parcelas sin datos, nada capturado): el inicio dice por dónde empezar; el primer día se registra en la tabla por cortes sin que nadie cheque (28 toques; eran 78) y el segundo copiando ayer (4); las marcas a media mañana no ponen salida antes de tiempo; PIN para todos en dos toques; el mismo cultivo para todas las parcelas que no lo tienen; 21 siembras de un jalón; el agrónomo registra su primera aplicación sin inventario; otro teléfono, computadora, y todo sube",
       "falta": "Que Miguel y Fito lo hagan un día de verdad. Dos decisiones de Luis: si el agrónomo puede decir qué hay sembrado, y quién será encargado con cuenta. Qué se encontró: docs/PRIMER-DIA.md"
     },
