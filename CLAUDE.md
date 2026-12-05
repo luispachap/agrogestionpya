@@ -1562,6 +1562,10 @@ tocan sin que Luis lo diga). Reglas de ahí:
   la nube de mentira de `pruebas/*_navegador.py`.
 - Una hoja nueva se instala con `apply_migration` y va también a
   `supabase/orden.json`. Después: `get_advisors` y `pruebas/real_sin_sesion.py`.
+  **Instalar le pide a Luis una confirmación en la conversación, que se cierra sola a los tres minutos y medio** (5 dic:
+  se cerró dos veces sin respuesta). Se le AVISA antes y se manda cuando él está presente; nunca se le da la vuelta por
+  otro camino. Lo que cambia permisos se comprueba además en la base de verdad con una prueba que se deshace sola, como
+  si fuera la cuenta de ese perfil (así se comprobó la hoja 60).
 - Las cuentas se dan de alta desde la app (hoja 32: invitación por correo; el
   código de arranque es de un solo uso y sólo para el primer superadministrador). Nunca crees cuentas por SQL ni manejes contraseñas de nadie.
 - La pantalla **Arranque** (Admin) lleva cuentas, conteo inicial, saldos
