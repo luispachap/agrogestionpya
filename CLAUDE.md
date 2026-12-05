@@ -12,6 +12,12 @@ di "la pantalla de la corrida", no "el componente `CorridaAjo`". Nada de jerga s
 explicarla. Va directo al grano: no le ofrezcas pausas ni le adviertas de límites,
 entrega el trabajo hecho.
 
+**Sin comillas angulares en lo que es para Luis (5 dic: las pidió quitar).** En las
+respuestas a Luis, en los mensajes que va a mandar como suyos (a sus hermanos) y en
+sus reportes van comillas normales (" " o “ ”), nunca las angulares. Lo que ya está
+escrito en las pantallas de la app y en estos documentos de trabajo no se cambió por
+eso: si lo pide, es otro trabajo (con su batería).
+
 **Cómo se habla en las pantallas.** Lenguaje moderno, claro y natural, como se
 habla en el rancho. **Nunca** «jornal», «jornalero», «labor» ni «faena». Se dice
 «trabajador», «personal», «actividad», «pago por día», «destajo», «equipo de
