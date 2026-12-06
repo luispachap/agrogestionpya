@@ -1561,7 +1561,7 @@ export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = f
         <div className="preg-texto" aria-label="La pregunta">{p.forma === "cultivo" && r.cultivoId ? `${(p.cultivos.find(c => c.id === r.cultivoId) || {}).nombre} en ${p.sobre.nombre}: ¿en qué mes se sembró?` : p.texto}</div>
         {p.deOtro && <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Esta la sabe mejor {p.deOtro}. Si tú la sabes, contéstala; si no, sáltala.</div>}
         {p.ayuda && <div className="text-xs text-muted" style={{ marginBottom: 6 }}>{p.ayuda}</div>}
-        {(p.detalle || []).length > 0 && <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Lo que trae el papel: {p.detalle.join(" · ")}</div>}
+        {(p.detalle || []).length > 0 && <div className="text-xs text-muted" style={{ marginBottom: 8 }}>{p.forma === "banco" ? "" : "Lo que trae el papel: "}{p.detalle.join(" · ")}</div>}
 
         {p.forma === "cultivo" && !r.cultivoId && <div className="preg-opciones">
           {(r.todos ? p.cultivos : p.cultivos.slice(0, CULTIVOS_A_LA_VISTA)).map(c => <button key={c.id} className="preg-op" onClick={() => { setR({ cultivoId: c.id }); setDice(null); }}>{c.emoji ? `${c.emoji} ` : ""}{c.nombre}</button>)}
@@ -1610,6 +1610,19 @@ export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = f
           <div className="preg-opciones">{p.parcelas.filter(x => coincide(busca, x.nombre)).map(x => <button key={x.id} className="preg-op" onClick={() => guardar({ destino: "produccion", parcelaId: x.id })}>{x.nombre}</button>)}</div>
           <button className="acc-link" style={{ padding: "8px 0 0" }} onClick={() => setR({})}>‹ Fue otra cosa</button>
         </>}
+
+        {p.forma === "banco" && !r.escribir && <div className="preg-opciones preg-columna">
+          {p.candidatos.length > 0 && <div className="text-xs text-muted">{p.varias ? `Cuadran ${p.candidatos.length} registros igual de bien: escoge cuál es (dos pagos del mismo importe también cuadran).` : "Esto ya capturado cuadra:"}</div>}
+          {p.candidatos.map(c => <button key={c.id} className="preg-op" onClick={() => guardar({ tipo: "capturado", id: c.id })}>Es {c.dice}<small style={{ display: "block", fontWeight: 400 }}>{c.porque}</small></button>)}
+          <button className="preg-op" onClick={() => guardar({ tipo: "personal" })}>Es personal (no es del rancho)</button>
+          <button className="preg-op" onClick={() => guardar({ tipo: "traspaso" })}>Traspaso entre cuentas nuestras</button>
+          <button className="preg-op preg-op-suave" onClick={() => setR({ escribir: true })}>Otra cosa: escribir qué fue</button>
+        </div>}
+        {p.forma === "banco" && r.escribir && <form className="inp-row" onSubmit={e => { e.preventDefault(); guardar({ tipo: "otro", texto: r.texto }); }}>
+          <input className="inp" autoFocus placeholder="Ej: retiro para la raya del sábado" aria-label="Qué fue ese movimiento del banco" value={r.texto ?? ""} onChange={e => setR(a => ({ ...a, texto: e.target.value }))} />
+          <button className="btn btn-accent" style={{ width: "auto", padding: "0 18px", alignSelf: "stretch", minHeight: 46 }}>Guardar</button>
+        </form>}
+        {p.forma === "banco" && r.escribir && <button className="acc-link" style={{ padding: "8px 0 0" }} onClick={() => setR({})}>‹ Ver las otras opciones</button>}
 
         <div className="flex-b" style={{ marginTop: 12 }}>
           <button className="acc-link" style={{ padding: 0 }} aria-label="No sé, saltar esta pregunta" onClick={saltar}>No sé · después</button>

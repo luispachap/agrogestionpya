@@ -97,9 +97,9 @@
       "resultado": "39 de 39"
     },
     {
-      "que": "Socios, Banco y ¿Alcanza?: lo personal fuera de todo, estados que cuadran y que no, conciliar",
+      "que": "Socios, Banco y ¿Alcanza?: lo personal fuera de todo, estados que cuadran y que no, conciliar · y los movimientos sin nombre, contestados como pregunta en el inicio",
       "con": "pruebas/auditoria_banco_navegador.py",
-      "resultado": "37 de 37"
+      "resultado": "42 de 42"
     },
     {
       "que": "Papeles: factura en XML, almacén, la misma dos veces, foto sin lectura",
@@ -2262,7 +2262,7 @@
     "Un día que no se trabaja para nadie (un festivo): ¿se paga como descanso a todos? Hoy se dice persona por persona.",
     "Los pagos del sábado: ¿todos en efectivo, o a algunos se les dispersa una parte? Registrar el pago de los 23 son hoy dos toques por persona; si casi todos cobran igual, se puede registrar el de todos de un jalón (y cambiar sólo al distinto). Y si la foto de la hoja firmada vale como comprobante de todos los pagos de la semana.",
     "El horario del sábado: ¿se trabaja el día completo o hasta mediodía? La app tiene un horario de 8 horas para todos los días; si el sábado se sale a la 1, a cada quien se le paga su día completo, pero las 23 salidas quedan «por revisar» cada sábado, una por persona, hasta que el rancho diga su horario.",
-    "Tu puerta: sube las facturas (el XML) en Papeles → «Confirmar y aplicar». Si no sabes si eso llegó a la bodega, di «ahora no»: la app se lo pregunta a Migue en su inicio y él le da entrada al almacén. Si me dices que las facturas y los estados de cuenta sí te llegan al despacho, lo siguiente es que los movimientos del banco «sin explicación» también se vuelvan preguntas.",
+    "Tu puerta: sube las facturas (el XML) en Papeles → «Confirmar y aplicar». Si no sabes si eso llegó a la bodega, di «ahora no»: la app se lo pregunta a Migue en su inicio y él le da entrada al almacén. Sube también los estados de cuenta (Banco): cada movimiento que nadie ha explicado le sale a la administración como pregunta en su inicio.",
     "Decidir quién será encargado con cuenta: sin encargado nadie puede dejar un teléfono ligado para que la gente cheque. Mientras, el aparato de Migue puede hacer de checador con «Dejar cerrada» (queda sólo el checador, con clave para abrirlo).",
     "Del personal que se subió de la lista de nómina (23 personas) faltan el PIN (al 3 de diciembre lo tiene una) y la fecha de ingreso (ninguna). El PIN se pone en Arranque → «Qué falta» (la app lo propone y saca la hoja). La fecha de ingreso ya se le pregunta a la administración en su inicio, persona por persona; ojo: en cuanto se pone, la app empieza a contar lo que esa persona va generando de aguinaldo y vacaciones como costo.",
     "La invitación con perfil de Dirección está abierta desde el 24 de noviembre y nadie la ha usado: se entra con «Es mi primera vez: crear mi cuenta» y ese mismo correo. (Migue ya tiene su cuenta de superadministrador desde el 3 de diciembre.)",
@@ -2317,7 +2317,7 @@
       "estado": "APROBADO",
       "prueba": "auditoria_preguntas 80 · auditoria_papeles 15",
       "probado": "El contador sube una factura en XML y dice «ahora no» al almacén; la compra queda por clasificar y le llega como pregunta a la administración; al contestarla se le da entrada al almacén (20 sacos y 6 litros con su precio), el agrónomo la aplica y $1,350 caen en la parcela; el dinero sale una sola vez ($21,500) y el almacén queda en $20,150",
-      "falta": "Los estados de cuenta del banco todavía no se vuelven preguntas. «Importar documentos» manda todo al histórico mientras no se declare la fecha de inicio"
+      "falta": "«Importar documentos» manda todo al histórico mientras no se declare la fecha de inicio"
     },
     {
       "nombre": "El agrónomo dice qué hay sembrado (Calendario, hectáreas y cultivo)",
@@ -2329,9 +2329,9 @@
     {
       "nombre": "La app pregunta y ellos sólo contestan (inicio del agrónomo y del administrador)",
       "estado": "APROBADO",
-      "prueba": "auditoria_preguntas 80 · preguntas.test (17)",
-      "probado": "Una pregunta a la vez, de lo que de verdad falta: qué hay sembrado (cultivo, mes y «lo mismo en las otras»: 21 parcelas en cuatro toques; «nada, en descanso» también es respuesta), hectáreas, la etiqueta de un producto (primero la del que ya se aplicó, con números y sin botones que propongan), desde cuándo trabaja cada quien y para qué fue una compra por clasificar. «No sé» la salta sin guardar nada; cada respuesta queda con la forma de su pantalla y a nombre de quien contestó; al agrónomo nada de dinero ni de la gente",
-      "falta": "Que Miguel y Fito la usen. Los movimientos del banco «sin explicación» y la hora de la comida todavía no se preguntan"
+      "prueba": "auditoria_preguntas 80 · preguntas.test (20) · auditoria_banco 42",
+      "probado": "Una pregunta a la vez, de lo que de verdad falta: qué hay sembrado (cultivo, mes y «lo mismo en las otras»: 21 parcelas en cuatro toques; «nada, en descanso» también es respuesta), hectáreas, la etiqueta de un producto (primero la del que ya se aplicó, con números y sin botones que propongan), desde cuándo trabaja cada quien y para qué fue una compra por clasificar. «No sé» la salta sin guardar nada; cada respuesta queda con la forma de su pantalla y a nombre de quien contestó; al agrónomo nada de dinero ni de la gente. Los movimientos del banco sin explicación (de un estado de cuenta que cuadró) también se preguntan a la administración: lo capturado que cuadra, con su criterio; personal; traspaso; u otra cosa escrita. Sólo se anota en el movimiento, que no cambia",
+      "falta": "Que Miguel y Fito la usen. La hora de la comida todavía no se pregunta"
     },
     {
       "nombre": "El primer día, sin preparar nada (administrador y agrónomo)",

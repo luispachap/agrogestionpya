@@ -877,7 +877,7 @@ Usuarios reales de la app:
   cada respuesta deja la MISMA forma que su pantalla, a nombre de quien contestó; a cada quien lo suyo (`CLASES`: el campo
   al agrónomo; la gente y el dinero a la administración, a la que le salen también las del campo, al final y dicho de
   quién son). Clases: `siembra` (cultivo → mes → «lo mismo en las otras»; «nada, en descanso» anota `EN_DESCANSO` en la
-  parcela), `hectareas`, `etiqueta` (la del producto que YA SE APLICÓ va primero), `ingreso`, `destino`. A la
+  parcela), `hectareas`, `etiqueta` (la del producto que YA SE APLICÓ va primero), `ingreso`, `destino`. **`banco` (6 dic)**: cada movimiento SIN EXPLICACIÓN de un estado de cuenta CONFIABLE (`movimientosPorExplicar`), del más reciente al más viejo, después de lo del campo; ofrece lo ya capturado que cuadra (`proponerConciliacion`, con su criterio; si cuadran varios, todos y ninguno marcado), «es personal», «traspaso entre cuentas nuestras» u «otra cosa» escrita. Sólo ANOTA en el movimiento (`conciliadoCon` o `explicacion`, `anotadoAl`), igual que la pantalla del banco: el movimiento no cambia y no se crea ningún gasto. Comprueba que el renglón sigue siendo el mismo (fecha, concepto, saldo) y que el registro no se ligó ya a otro. A la
   administración la fecha de ingreso se le pregunta DESPUÉS de lo del campo (`ORDEN`): casi siempre hay que ir a buscarla, y
   una pregunta que no se contesta de memoria, puesta al frente, hace que se cierre la tarjeta. **La siembra que nace de
   una respuesta lleva identificador fijo** (`idDeSiembraDicha`: parcela + cultivo + mes): si el agrónomo y la

@@ -22,7 +22,8 @@ import { queFalta } from "./arranque.js";
 import { claseDeInsumo, DESTINOS_DE_INSUMO } from "./resultado.js";
 import { renglonesAplicables } from "./lectura.js";
 import { siembraNueva } from "./ciclos.js";
-import { fmt, estaCancelado } from "./calculos.js";
+import { fmt, estaCancelado, vivos } from "./calculos.js";
+import { proponerConciliacion } from "./banco.js";
 
 const MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export const mesEnPalabras = (m) => (/^\d{4}-\d{2}$/.test(m || "") ? `${MES[Number(m.slice(5)) - 1]} de ${m.slice(0, 4)}` : "");
@@ -34,6 +35,7 @@ export const EN_DESCANSO = "En descanso";
 // De quién es cada clase de pregunta. El primero es quien la sabe; a los demás les sale después, dicho de quién es.
 export const CLASES = {
   destino:   { de: ["admin"], dice: "Dinero por clasificar" },
+  banco:     { de: ["admin"], dice: "Un movimiento del banco" },
   ingreso:   { de: ["admin"], dice: "La gente" },
   etiqueta:  { de: ["agronomo", "admin"], dice: "La etiqueta de un producto" },
   siembra:   { de: ["agronomo", "admin"], dice: "Qué hay sembrado" },
@@ -45,7 +47,8 @@ const DE_QUIEN = { agronomo: "el agrónomo", admin: "la administración" };
 // A la administración: primero la compra por clasificar (es dinero y lo sabe de memoria); después lo del campo, que también
 // suele saber; la fecha de ingreso de cada quien va DESPUÉS, porque casi siempre hay que ir a buscarla en un papel y una
 // pregunta que no se puede contestar de memoria, puesta al frente, hace que se cierre la tarjeta y ya no se vea lo demás.
-const ORDEN = { admin: ["destino", "etiquetaYa", "siembra", "hectareas", "ingreso", "etiqueta"], agronomo: ["etiquetaYa", "siembra", "hectareas", "etiqueta"] };
+// Los movimientos del banco van después de lo del campo: pueden ser muchos (un mes entero) y no deben tapar lo demás.
+const ORDEN = { admin: ["destino", "etiquetaYa", "siembra", "hectareas", "banco", "ingreso", "etiqueta"], agronomo: ["etiquetaYa", "siembra", "hectareas", "etiqueta"] };
 const CON_ETIQUETA = ["agroquimico", "nutricion"];   // lo mismo que señala el Inventario («Falta de la etiqueta»)
 const vivo = (x) => x && x.activo !== false && !x.cancelado && !x._borrado;
 
@@ -63,7 +66,7 @@ export function preguntasDe(data = {}, { rol, hoy } = {}) {
   const parcelas = (data.parcelas || []).filter(vivo), ranchoDe = new Map(parcelas.map(p => [p.id, p.ranchoId || ""]));
   const nombreRancho = (id) => (data.ranchos || []).find(r => r.id === id)?.nombre || "";
   const deOtro = (clase) => (CLASES[clase].de[0] === rol ? null : DE_QUIEN[CLASES[clase].de[0]]);
-  const por = { destino: [], ingreso: [], etiquetaYa: [], etiqueta: [], siembra: [], hectareas: [] };
+  const por = { destino: [], banco: [], ingreso: [], etiquetaYa: [], etiqueta: [], siembra: [], hectareas: [] };
 
   // ── Qué hay sembrado: la parcela de la que nunca se ha dicho nada (ni ciclo ni cultivo anotado) ──
   const sinCultivo = f.parcelas.filter(x => x.falta.includes("cultivo"));
@@ -116,7 +119,39 @@ export function preguntasDe(data = {}, { rol, hoy } = {}) {
       parcelas: parcelas.map(p => ({ id: p.id, nombre: p.nombre })) });
   }
 
+  // ── Un movimiento del banco SIN EXPLICACIÓN (de un estado de cuenta que cuadró): ninguno se queda sin nombre ──
+  for (const p of movimientosPorExplicar(data, hoy)) por.banco.push(p);
+
   return orden.flatMap(grupo => por[grupo].map(p => ({ ...p, deOtro: deOtro(p.clase) })));
+}
+
+// LOS MOVIMIENTOS DEL BANCO QUE NADIE HA EXPLICADO, como preguntas (Luis, 6 dic; punto 8 del plan). Sólo de estados de
+// cuenta CONFIABLES (los que no cuadraron no alimentan nada). Lo que se ofrece, sin escoger por la persona: lo ya
+// capturado que cuadra (con el criterio en palabras; si hay varios, todos y ninguno marcado), «es personal», «traspaso
+// entre cuentas nuestras» u «otra cosa» con lo que la persona escriba. El movimiento del banco no se edita: sólo se le
+// anota qué fue, igual que en la pantalla del banco. Del más reciente al más viejo (lo reciente se recuerda mejor).
+const montoDe = (m) => (Number(m.cargo) > 0 ? Number(m.cargo) : Number(m.abono) || 0);
+function movimientosPorExplicar(data, hoy) {
+  const estados = (data.estados_cuenta || []).filter(e => e && e.confiable && !estaCancelado(e) && !e._borrado);
+  const yaConciliados = estados.flatMap(e => (e.movimientos || []).map(m => m.conciliadoCon).filter(Boolean));
+  const egresos = vivos(data.egresos || []), ingresos = vivos(data.ingresos || []);
+  const salida = [];
+  for (const e of estados) (e.movimientos || []).forEach((m, i) => {
+    if (!m || m.conciliadoCon || m.explicacion || !(montoDe(m) > 0)) return;
+    const esSalida = Number(m.cargo) > 0, cuenta = [e.banco, e.cuenta].filter(Boolean).join(" ");
+    const r = proponerConciliacion({ movimiento: { ...m, cargo: Number(m.cargo) || 0, abono: Number(m.abono) || 0 }, candidatos: (esSalida ? egresos : ingresos).map(c => ({ ...c, proveedor: c.proveedor || "", cliente: c.cliente || "" })), yaConciliados });
+    const propuestas = r.hay ? (r.varias ? r.propuestas : [r.propuesta]) : [];
+    salida.push({
+      id: `banco:${e.id}:${i}`, clase: "banco", forma: "banco", _fecha: m.fecha || "",
+      sobre: { sec: "estados_cuenta", id: e.id, nombre: cuenta || "Estado de cuenta" },
+      mov: { i, fecha: m.fecha, concepto: m.concepto, saldo: m.saldo ?? null },
+      texto: `${esSalida ? "Salieron" : "Entraron"} ${fmt(montoDe(m))} ${esSalida ? "de" : "a"} ${cuenta || "la cuenta"}${diaEnPalabras(m.fecha, hoy) ? ` el ${diaEnPalabras(m.fecha, hoy)}` : ""}: ¿qué fue?`,
+      detalle: m.concepto ? [`Dice el banco: «${String(m.concepto).slice(0, 120)}»`] : [],
+      candidatos: propuestas.map(x => ({ id: x.candidato.id, dice: `${x.candidato.concepto || x.candidato.categoria || (esSalida ? "Gasto" : "Ingreso")} · ${fmt(x.candidato.monto)}${x.candidato.fecha ? ` · ${diaEnPalabras(x.candidato.fecha, hoy)}` : ""}`, porque: x.dice })),
+      varias: propuestas.length > 1, esSalida,
+    });
+  });
+  return salida.sort((a, b) => String(b._fecha).localeCompare(String(a._fecha))).map(({ _fecha, ...p }) => p);
 }
 
 const entero = (v) => (String(v ?? "").trim() !== "" && /^\d+$/.test(String(v).trim()) ? Number(v) : null);
@@ -201,6 +236,30 @@ export function contestar(pregunta, respuesta = {}, { data = {}, quien, hoy, aho
     const registro = { ...reg, destinoInsumo: respuesta.destino, ...(parcela ? { parcelaId: parcela.id } : {}), clasificadoPor: quien?.nombre || "", clasificadoEn: ahora || "", clasificadoAl: "contestar la pregunta del inicio" };
     const fue = respuesta.destino === "produccion" ? `se usó directo en ${parcela.nombre}` : respuesta.destino === "inventario" ? "entró al almacén (cuenta como costo cuando se use)" : respuesta.destino === "general" ? "fue de uso general del rancho" : "no era un insumo: queda como otro gasto";
     return { ok: true, escribir: [{ accion: "upd", sec: "egresos", registro }], dice: `Anotado: ${reg.concepto || "esa compra"} ${fue}.`, cargarAlAlmacen: respuesta.destino === "inventario" && !!reg.origenLectura };
+  }
+  if (pregunta.clase === "banco") {
+    const movs = reg.movimientos || [], { i, fecha, concepto, saldo } = pregunta.mov || {};
+    const m = movs[i];
+    // El renglón tiene que ser el mismo que se preguntó (fecha, concepto y saldo), no otro que quedó en su lugar.
+    if (!m || m.fecha !== fecha || m.concepto !== concepto || (m.saldo ?? null) !== (saldo ?? null)) return no("Ese movimiento ya no está igual en el estado de cuenta: ábrelo en Banco.");
+    if (m.conciliadoCon || m.explicacion) return no("Ese movimiento ya lo explicó alguien.");
+    let cambio;
+    if (respuesta.tipo === "capturado") {
+      const vigente = movimientosPorExplicar(data, hoy).find(x => x.id === pregunta.id);
+      const c = (vigente?.candidatos || []).find(x => x.id === respuesta.id);
+      if (!c) return no("Ese registro ya no cuadra con el movimiento (o ya se ligó a otro).");
+      const registro = [...(data.egresos || []), ...(data.ingresos || [])].find(x => x.id === c.id);
+      cambio = { conciliadoCon: c.id, tieneComprobante: !!registro?.uuid, criterio: c.porque };
+    } else if (respuesta.tipo === "personal") cambio = { explicacion: "Personal: no es del rancho", destino: "personal" };
+    else if (respuesta.tipo === "traspaso") cambio = { explicacion: "Traspaso entre cuentas nuestras", traspaso: true };
+    else if (respuesta.tipo === "otro") {
+      const t = String(respuesta.texto || "").trim();
+      if (t.length < 3) return no("Escribe qué fue, aunque sea en pocas palabras.");
+      cambio = { explicacion: t.slice(0, 300) };
+    } else return no("Falta decir qué fue.");
+    const anotado = { ...cambio, anotadoPor: quien?.nombre || "", anotadoEn: ahora || "", anotadoAl: "contestar la pregunta del inicio" };
+    const dice = cambio.conciliadoCon ? "Anotado: ese movimiento es lo que ya estaba capturado." : cambio.destino === "personal" ? "Anotado como personal: no cuenta para el rancho y el estado de cuenta sigue cuadrando." : cambio.traspaso ? "Anotado como traspaso entre cuentas nuestras: no es ingreso ni gasto." : "Anotado. Si es un gasto o un ingreso del rancho que no está capturado, captúralo en Finanzas.";
+    return { ok: true, escribir: [{ accion: "upd", sec: "estados_cuenta", registro: { ...reg, movimientos: movs.map((x, k) => (k === i ? { ...x, ...anotado } : x)) } }], dice };
   }
   return no("No se reconoce la pregunta.");
 }
