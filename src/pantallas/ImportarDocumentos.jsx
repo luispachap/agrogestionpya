@@ -4,7 +4,8 @@ import { unico } from "../calculos.js";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase, supabaseListo, LLAVES } from "../supabase";
 import { ESTADOS as ESTADOS_DOC, CLASES as CLASES_DOC, CAMPOS_DE, NOMBRE_DE_CAMPO, esBasura, proponer, refrescar, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, eventoDeAprendizaje, bandejaDe, historicoDe, aprendidosDe, resumenDeBandeja, resumenDelHistorico } from "../importacion.js";
-import { abrirArchivo, originalDe, guardarPropuesta, leerPropuesta, olvidarPropuesta, imagenParaIA, paginasParaIA, pedirInterpretacion, leerPresupuestoIA } from "../importador.js";
+import { abrirArchivo, originalDe, guardarPropuesta, leerPropuesta, olvidarPropuesta, imagenParaIA, paginasParaIA, pedirInterpretacion, leerPresupuestoIA, expandirZips, pedirAlSat } from "../importador.js";
+import { conexionSat, mesPasado, revisarPeriodo, claveDeSolicitud, NOMBRE_DE_TIPO, deBase64 } from "../satDescarga.js";
 import { NIVELES as NIVELES_IA, necesitaIA, pedidoDeHoja, pedidoDeTexto, resultadoConIA, metricasDeIA, costoMaximo, enDolares, estadoDelPresupuesto, NOMBRE_DE_RESULTADO } from "../interpretacion.js";
 import { entenderHoja, fecharRaya } from "../importacion.js";
 import { CLASES_DE_CLAVE, catalogoDeClaves, listaDeClaves, aprenderClave, relacionDeRenglon, decirRelacion, clavesPorPreguntar, usoDeClaves, referenciasDeClaves, sugerenciasDe, parecidasDe, decirFuente, CLASE_REFERENCIA, ligarParcela, ligasDeParcelas, TIPOS_DE_LIGA } from "../claves.js";
@@ -87,6 +88,151 @@ function ClaveGuardada({ c, usos, onGuardar }) {
   </div>);
 }
 
+// ════════════════════════════════════════════════════════════════════════
+//  DEL SAT: la descarga masiva con la e.firma. La e.firma se abre EN ESTE APARATO y vive sólo en la memoria de esta
+//  pestaña: no se guarda en ningún lado y se olvida al salir. Las peticiones salen ya firmadas; el servidor sólo las
+//  pasa al SAT. Lo que llega entra a la bandeja como cualquier XML: nada se registra sin confirmarlo.
+//  Lo que se recuerda en el aparato es la lista de solicitudes (RFC, tipo, periodo, número del SAT, cómo va): nada
+//  de la e.firma.
+// ════════════════════════════════════════════════════════════════════════
+const SOLICITUDES = "sat-solicitudes";
+const ESTADO_EN_PALABRAS = { pedida: "Pedida al SAT", en_proceso: "El SAT la está armando", aceptada: "El SAT la aceptó; todavía no está lista", terminada: "Lista", bajada: "Bajada a la bandeja", sin_comprobantes: "El SAT no encontró comprobantes", error: "No se pudo" };
+function DescargaSat({ hoy, recibir, ocupado, irABandeja }) {
+  const firmaRef = useRef(null), conexionRef = useRef(null), revisandoRef = useRef(false);
+  const [publica, setPublica] = useState(null);                 // { rfc, nombre, vence } — lo único que se enseña
+  const [cer, setCer] = useState(null), [key, setKey] = useState(null), [contrasena, setContrasena] = useState("");
+  const [abriendo, setAbriendo] = useState(false);
+  const inicial = mesPasado(hoy);
+  const [tipo, setTipo] = useState("recibidos"), [desde, setDesde] = useState(inicial.desde), [hasta, setHasta] = useState(inicial.hasta);
+  const [solicitudes, setSolicitudes] = useState([]);
+  const [dice, setDice] = useState(null);                       // { ok, texto }
+  const [trabajando, setTrabajando] = useState("");
+  const solRef = useRef([]); solRef.current = solicitudes;
+  useEffect(() => { let vivo = true; leerPropuesta(LLAVES.importacion, SOLICITUDES).then(l => { if (vivo && Array.isArray(l)) setSolicitudes(l); }); return () => { vivo = false; firmaRef.current = null; conexionRef.current = null; }; }, []);
+  const guardarLista = (fn) => setSolicitudes(prev => { const l = fn(prev); guardarPropuesta(LLAVES.importacion, SOLICITUDES, l); return l; });
+  const cambiar = (clave, cambio) => guardarLista(l => l.map(x => x.clave === clave ? { ...x, ...cambio, revisada: new Date().toISOString() } : x));
+
+  const abrir = async () => {
+    setDice(null); setAbriendo(true);
+    try {
+      const [c, k] = await Promise.all([cer?.arrayBuffer(), key?.arrayBuffer()]);
+      const { abrirFirma } = await import("../firmaSat.js");
+      const r = await abrirFirma({ cer: c ? new Uint8Array(c) : null, key: k ? new Uint8Array(k) : null, contrasena });
+      setContrasena("");
+      if (!r.ok) { setDice({ ok: false, texto: r.dice }); return; }
+      firmaRef.current = r.firma; conexionRef.current = conexionSat(r.firma, pedirAlSat);
+      setPublica({ rfc: r.firma.rfc, nombre: r.firma.nombre, vence: r.firma.vence }); setCer(null); setKey(null);
+    } catch (e) { setDice({ ok: false, texto: `No se pudo abrir la e.firma (${e?.message || e}).` }); }
+    finally { setAbriendo(false); }
+  };
+  const olvidar = () => { firmaRef.current = null; conexionRef.current = null; setPublica(null); setDice({ ok: true, texto: "La e.firma se olvidó en este aparato." }); };
+
+  // Bajar los paquetes de una solicitud lista y meterlos a la bandeja (cada paquete es un ZIP de XML).
+  const bajar = async (s, paquetes) => {
+    const sat = conexionRef.current; if (!sat) return;
+    const hechos = new Set(s.bajados || []);
+    for (const [i, id] of paquetes.entries()) {
+      if (hechos.has(id)) continue;
+      setTrabajando(`Bajando el paquete ${i + 1} de ${paquetes.length}…`);
+      const r = await sat.descargar(id);
+      if (!r.ok) { cambiar(s.clave, { dice: r.dice }); setDice({ ok: false, texto: r.dice }); return; }
+      const nombre = `SAT ${s.tipo === "emitidos" ? "emitidas" : "recibidas"} ${s.desde} a ${s.hasta} paquete ${i + 1}.zip`;
+      const archivo = new File([deBase64(r.paqueteBase64)], nombre, { type: "application/zip" });
+      setTrabajando("Leyendo los XML del paquete…");
+      const r2 = await recibir([archivo]);
+      if (!r2 || r2.ocupado || r2.sinInicio) { const t = r2?.sinInicio ? "Falta señal para saber la fecha de inicio de operaciones; el paquete se vuelve a bajar en un rato." : "Se está leyendo otra cosa en la bandeja; el paquete se baja en cuanto termine."; cambiar(s.clave, { dice: t }); setDice({ ok: false, texto: t }); return; }
+      hechos.add(id); cambiar(s.clave, { bajados: [...hechos] });
+    }
+    cambiar(s.clave, { estado: "bajada", dice: null });
+    setDice({ ok: true, texto: `Listo: lo del SAT (${s.desde} a ${s.hasta}) ya está en la bandeja. Nada se registra hasta que lo confirmes.` });
+  };
+  // Preguntarle al SAT cómo va cada solicitud que no ha terminado.
+  const revisar = async () => {
+    const sat = conexionRef.current; if (!sat || revisandoRef.current) return;
+    const pendientes = solRef.current.filter(s => s.rfc === firmaRef.current?.rfc && ["pedida", "aceptada", "en_proceso", "terminada"].includes(s.estado));
+    if (!pendientes.length) return;
+    revisandoRef.current = true;
+    try {
+      for (const s of pendientes) {
+        setTrabajando(`Preguntando al SAT por ${s.desde} a ${s.hasta}…`);
+        const v = await sat.verificar(s.idSolicitud);
+        if (!v.ok) { cambiar(s.clave, { estado: v.estado && ["error", "rechazada", "vencida"].includes(v.estado) ? "error" : s.estado, dice: v.dice }); if (v.estado) setDice({ ok: false, texto: v.dice }); continue; }
+        if (v.sinComprobantes) { cambiar(s.clave, { estado: "sin_comprobantes", numero: 0, dice: null }); continue; }
+        if (v.estado !== "terminada") { cambiar(s.clave, { estado: v.estado, dice: null }); continue; }
+        cambiar(s.clave, { estado: "terminada", numero: v.numero, paquetes: v.paquetes, dice: null });
+        await bajar({ ...s, paquetes: v.paquetes }, v.paquetes);
+      }
+    } finally { revisandoRef.current = false; setTrabajando(""); }
+  };
+  // Mientras la e.firma esté abierta y haya algo en camino, se pregunta solo cada minuto.
+  useEffect(() => {
+    if (!publica) return undefined;
+    const cada = setInterval(() => { if (document.visibilityState === "visible") revisar(); }, 60000);
+    return () => clearInterval(cada);
+  }, [publica]);
+
+  const pedir = async () => {
+    setDice(null);
+    const per = revisarPeriodo({ desde, hasta, hoy }); if (!per.ok) { setDice({ ok: false, texto: per.dice }); return; }
+    const firma = firmaRef.current, sat = conexionRef.current; if (!firma || !sat) return;
+    const clave = claveDeSolicitud({ rfc: firma.rfc, tipo, desde, hasta });
+    const ya = solRef.current.find(s => s.clave === clave && s.estado !== "error");
+    if (ya) { setDice({ ok: false, texto: `Ese mismo periodo ya se pidió en este aparato (${ESTADO_EN_PALABRAS[ya.estado] || ya.estado}). El SAT sólo deja pedir el mismo periodo pocas veces.` }); return; }
+    setTrabajando("Pidiendo al SAT…");
+    try {
+      const r = await sat.solicitar({ tipo, desde, hasta });
+      if (!r.ok) { setDice({ ok: false, texto: r.dice }); return; }
+      const nueva = { clave, rfc: firma.rfc, tipo, desde, hasta, idSolicitud: r.idSolicitud, estado: "pedida", pedida: new Date().toISOString() };
+      guardarLista(l => [nueva, ...l.filter(x => x.clave !== clave)]);
+      solRef.current = [nueva, ...solRef.current.filter(x => x.clave !== clave)];
+      setDice({ ok: true, texto: "El SAT recibió la solicitud. Tarda de unos minutos a unas horas en armar el paquete: deja esta pantalla abierta o vuelve luego, abre la e.firma y toca «Preguntar cómo va»." });
+    } finally { setTrabajando(""); }
+    await revisar();
+  };
+
+  const mias = publica ? solicitudes.filter(s => s.rfc === publica.rfc) : solicitudes;
+  return (<>
+    <div className="card captura">
+      <div className="card-title">Bajar las facturas del SAT</div>
+      <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Con la e.firma (FIEL) del RFC: el SAT entrega los XML del periodo y entran a la bandeja como cualquier factura. Lo de antes del arranque va al histórico, lo repetido no entra dos veces y nada se registra sin que lo confirmes.</div>
+      {!publica && <>
+        <div className="text-xs" style={{ marginBottom: 8, padding: "6px 8px", border: "1px dashed var(--border-soft)", borderRadius: 8 }}>La e.firma se abre en este aparato y <b>no se guarda en ningún lado</b>: ni en la base, ni en el servidor, ni en el teléfono. Al salir de esta pantalla se olvida.</div>
+        <label className="text-xs text-muted">Certificado (.cer)</label>
+        <input className="inp" type="file" accept=".cer" aria-label="Certificado de la e.firma (.cer)" onChange={e => { setCer(e.target.files?.[0] || null); setDice(null); }} />
+        <label className="text-xs text-muted">Llave privada (.key)</label>
+        <input className="inp" type="file" accept=".key" aria-label="Llave privada de la e.firma (.key)" onChange={e => { setKey(e.target.files?.[0] || null); setDice(null); }} />
+        <label className="text-xs text-muted">Contraseña de la e.firma</label>
+        <input className="inp" type="password" autoComplete="off" aria-label="Contraseña de la e.firma" value={contrasena} onChange={e => { setContrasena(e.target.value); setDice(null); }} />
+        <div className="captura-pie">
+          {dice && <div role={dice.ok ? "status" : "alert"} className="text-sm" style={{ color: dice.ok ? "var(--safe)" : "var(--red)", marginBottom: 6 }}>{dice.texto}</div>}
+          <button className="btn-accent" disabled={abriendo} onClick={abrir}>{abriendo ? "Abriendo…" : "Abrir la e.firma"}</button>
+        </div>
+      </>}
+      {publica && <>
+        <div className="flex-b" style={{ marginBottom: 8 }}><div className="text-sm"><b>{publica.rfc}</b>{publica.nombre ? ` · ${publica.nombre}` : ""}<div className="text-xs text-muted">e.firma abierta en este aparato · vence el {publica.vence}</div></div><button className="btn-ghost" onClick={olvidar}>Olvidarla</button></div>
+        <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>{Object.entries(NOMBRE_DE_TIPO).map(([k, t]) => <button key={k} className={`tab-pill${tipo === k ? " active" : ""}`} aria-pressed={tipo === k} onClick={() => setTipo(k)}>{t}</button>)}</div>
+        <div style={{ display: "flex", gap: 8 }}><div style={{ flex: 1 }}><label className="text-xs text-muted">Desde</label><input className="inp" type="date" aria-label="Desde" value={desde} onChange={e => setDesde(e.target.value)} /></div><div style={{ flex: 1 }}><label className="text-xs text-muted">Hasta</label><input className="inp" type="date" aria-label="Hasta" value={hasta} onChange={e => setHasta(e.target.value)} /></div></div>
+        <div className="text-xs text-muted" style={{ marginTop: 4 }}>De entrada, el mes pasado completo. Sólo se piden los XML vigentes (los cancelados el SAT no los entrega como XML).</div>
+        {trabajando && <div role="status" className="text-sm" style={{ marginTop: 8 }}>{trabajando}</div>}
+        <div className="captura-pie">
+          {dice && <div role={dice.ok ? "status" : "alert"} className="text-sm" style={{ color: dice.ok ? "var(--safe)" : "var(--red)", marginBottom: 6 }}>{dice.texto}</div>}
+          <button className="btn-accent" disabled={!!trabajando || ocupado} onClick={pedir}>Pedir al SAT</button>
+        </div>
+      </>}
+    </div>
+    <div className="card">
+      <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Lo que se ha pedido desde este aparato</span>{publica && mias.some(s => ["pedida", "aceptada", "en_proceso", "terminada"].includes(s.estado)) && <button className="btn-ghost" disabled={!!trabajando} onClick={revisar}>Preguntar cómo va</button>}</div>
+      {mias.length === 0 && <div className="text-sm text-muted" style={{ padding: "10px 0" }}>Todavía nada.</div>}
+      {mias.map(s => <div key={s.clave} style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}>
+        <div className="flex-b text-sm"><b>{s.tipo === "emitidos" ? "Emitidas" : "Recibidas"} · {s.desde} a {s.hasta}</b><span className="text-xs" style={{ color: s.estado === "error" ? "var(--red)" : s.estado === "bajada" ? "var(--safe)" : "var(--gold)" }}>{ESTADO_EN_PALABRAS[s.estado] || s.estado}</span></div>
+        <div className="text-xs text-muted">{s.rfc}{s.numero != null ? ` · ${s.numero} comprobante(s)` : ""}{s.paquetes?.length ? ` · ${s.paquetes.length} paquete(s)` : ""}{s.dice ? ` · ${s.dice}` : ""}</div>
+        {s.estado === "bajada" && <button className="btn-ghost" style={{ marginTop: 4 }} onClick={irABandeja}>Ver en la bandeja</button>}
+        {!publica && ["pedida", "aceptada", "en_proceso", "terminada"].includes(s.estado) && <div className="text-xs text-muted">Para saber cómo va, abre la e.firma de {s.rfc}.</div>}
+      </div>)}
+    </div>
+  </>);
+}
+
 function ImportarDocumentos({ data, add, session, onClose }) {
   const hoy = today(), quien = quienDe(session);
   const docs = useMemo(() => bandejaDe(data.eventos), [data.eventos]);
@@ -130,12 +276,14 @@ function ImportarDocumentos({ data, add, session, onClose }) {
     return { estado: res.estado, res };
   };
   const recibir = async (lista) => {
-    if (trabajando.current) return;
-    const archivos = [...lista].filter(f => !esBasura(f.webkitRelativePath || f.name));
-    if (archivos.length === 0) return;
-    if (!ini.sabido) { setAviso(["Todavía no se sabe la fecha de inicio de operaciones (hace falta señal para preguntarla). Sin ella no se puede decidir qué es histórico: intenta de nuevo cuando haya conexión."]); return; }
+    if (trabajando.current) return { ocupado: true };
+    const escogidos = [...lista].filter(f => !esBasura(f.webkitRelativePath || f.name));
+    if (escogidos.length === 0) return { recibidos: 0 };
+    if (!ini.sabido) { setAviso(["Todavía no se sabe la fecha de inicio de operaciones (hace falta señal para preguntarla). Sin ella no se puede decidir qué es histórico: intenta de nuevo cuando haya conexión."]); return { recibidos: 0, sinInicio: true }; }
     trabajando.current = true; setAviso([]); setDice("");
-    const lote = `L${unico()}`, notas = []; let repetidos = 0, sinOriginal = 0;
+    // Un ZIP (el del portal de facturas o el paquete de la descarga masiva) se abre aquí y entra archivo por archivo.
+    const { archivos, notas: notasDeZip } = await expandirZips(escogidos);
+    const lote = `L${unico()}`, notas = [...notasDeZip]; let repetidos = 0, sinOriginal = 0, recibidos = 0;
     const vistos = bandejaDe(datosRef.current.eventos).slice(), huellas = new Set(vistos.map(d => d.huella));
     for (let i = 0; i < archivos.length; i++) {
       const f = archivos[i]; setAvance({ total: archivos.length, hechas: i, actual: f.name }); await cede();
@@ -145,7 +293,7 @@ function ImportarDocumentos({ data, add, session, onClose }) {
       const conOriginal = almacenListo(); if (!conOriginal) sinOriginal++;
       const r = recibirDocumento({ huella: a.huella, nombre: a.nombre, ruta: a.ruta, formato: a.formato, bytes: a.bytes, lote, original: conOriginal ? originalDe(a) : null, eventos: [], ...sello() });
       if (!r.ok) { notas.push(`${f.name}: ${r.dice}`); continue; }
-      const guardado = add("eventos", r.evento) || r.evento; huellas.add(a.huella);
+      const guardado = add("eventos", r.evento) || r.evento; huellas.add(a.huella); recibidos++;
       const doc = { id: r.evento.id, ...r.evento.datos, original: guardado?.datos?.original || null, estado: "recibido", intentos: 0, fecha: hoy, recibido: r.evento.cuando };
       const { _bytes, ...limpio } = a;
       const leido = await leerYAnotar(doc, limpio, vistos);
@@ -154,6 +302,7 @@ function ImportarDocumentos({ data, add, session, onClose }) {
     if (repetidos) notas.unshift(`${repetidos} archivo(s) ya se habían recibido antes: no se recibieron otra vez.`);
     if (sinOriginal) notas.push(`Este aparato no deja guardar archivos (¿modo privado?): de ${sinOriginal} documento(s) se guardó lo leído, pero no el original.`);
     setAviso(notas); setAvance(null); trabajando.current = false; setFiltro("atender");
+    return { recibidos, repetidos };
   };
   // Volver a leer uno que se quedó a medias, que tronó, o después de enseñarle una hoja: desde su original guardado.
   const releer = async (d) => {
@@ -267,12 +416,12 @@ function ImportarDocumentos({ data, add, session, onClose }) {
   return (
     <div className="section-pad">
       <div className="flex-b mb-3"><div className="font-syne font-bold" style={{ fontSize: 18 }}>Importar documentos</div>{onClose && <button className="btn-ghost" onClick={onClose}>Cerrar</button>}</div>
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10 }}>{[["bandeja", `Bandeja${res.porAtender ? ` (${res.porAtender})` : ""}`], ["ia", "Lectura con IA"], ["claves", "Claves de las rayas"], ["historico", "Histórico"], ["como", "Qué lee y qué no"]].map(([k, t]) => <button key={k} className={`tab-pill${tab === k ? " active" : ""}`} onClick={() => setTab(k)}>{t}</button>)}</div>
+      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10 }}>{[["bandeja", `Bandeja${res.porAtender ? ` (${res.porAtender})` : ""}`], ...(session.role === "admin" ? [["sat", "Del SAT"]] : []), ["ia", "Lectura con IA"], ["claves", "Claves de las rayas"], ["historico", "Histórico"], ["como", "Qué lee y qué no"]].map(([k, t]) => <button key={k} className={`tab-pill${tab === k ? " active" : ""}`} onClick={() => setTab(k)}>{t}</button>)}</div>
 
       {tab === "bandeja" && <>
         <div className="card" onDragOver={e => e.preventDefault()} onDrop={soltar} style={{ borderStyle: "dashed" }}>
           <div className="card-title">Subir documentos</div>
-          <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Uno, muchos a la vez o una carpeta completa: facturas en XML, hojas de Excel o CSV, PDF, Word y fotos. Se abren aquí mismo, en este aparato; nada entra a la operación hasta que tú lo confirmes.</div>
+          <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Uno, muchos a la vez o una carpeta completa: facturas en XML (sueltas o en un ZIP), hojas de Excel o CSV, PDF, Word y fotos. Se abren aquí mismo, en este aparato; nada entra a la operación hasta que tú lo confirmes.</div>
           <input ref={archivosRef} type="file" multiple style={{ display: "none" }} aria-label="Escoger archivos para importar" onChange={e => { recibir(e.target.files); e.target.value = ""; }} />
           <input ref={carpetaRef} type="file" multiple webkitdirectory="" directory="" style={{ display: "none" }} aria-label="Escoger una carpeta para importar" onChange={e => { recibir(e.target.files); e.target.value = ""; }} />
           <div className="acc-row"><button disabled={!!avance} onClick={() => archivosRef.current?.click()}>Escoger archivos</button><button disabled={!!avance} onClick={() => carpetaRef.current?.click()}>Escoger una carpeta</button></div>
@@ -300,6 +449,7 @@ function ImportarDocumentos({ data, add, session, onClose }) {
         </div>
       </>}
 
+      {tab === "sat" && session.role === "admin" && <DescargaSat hoy={hoy} recibir={recibir} ocupado={!!avance} irABandeja={() => { setTab("bandeja"); setFiltro("atender"); }} />}
       {tab === "ia" && <>
         <div className="card" style={{ borderColor: pe.agotado ? "var(--red)" : undefined }}>
           <div className="card-title">Presupuesto de la lectura con IA</div>
@@ -405,7 +555,7 @@ function ImportarDocumentos({ data, add, session, onClose }) {
 
       {tab === "como" && <div className="card">
         <div className="card-title">Qué lee y qué no</div>
-        <div className="text-sm" style={{ marginBottom: 8 }}><b>Las rayas con claves</b> (A07, Bod, SF4…) entran como relación de quién hizo qué y dónde, siempre al histórico. Lo que significa cada clave no se inventa: se pregunta una vez y queda guardado en «Claves de las rayas» para todos los documentos. </div><div className="text-sm" style={{ marginBottom: 8 }}><b>Lee solo, exacto y sin costo</b> (en este aparato, sin mandar el documento a ningún lado): el XML de una factura o de un recibo de nómina; hojas de Excel y CSV de personal, pagos al personal, combustible, actividades, compras y gastos, y proveedores; tablas dentro de un PDF con texto o de un Word.</div>
+        <div className="text-sm" style={{ marginBottom: 8 }}><b>Las rayas con claves</b> (A07, Bod, SF4…) entran como relación de quién hizo qué y dónde, siempre al histórico. Lo que significa cada clave no se inventa: se pregunta una vez y queda guardado en «Claves de las rayas» para todos los documentos. </div><div className="text-sm" style={{ marginBottom: 8 }}><b>Lee solo, exacto y sin costo</b> (en este aparato, sin mandar el documento a ningún lado): el XML de una factura o de un recibo de nómina (también dentro de un ZIP, como el del portal de facturas o el paquete de la descarga masiva del SAT); hojas de Excel y CSV de personal, pagos al personal, combustible, actividades, compras y gastos, y proveedores; tablas dentro de un PDF con texto o de un Word.</div>
         <div className="text-sm" style={{ marginBottom: 8 }}><b>Con IA, sólo si tú lo pides:</b> fotos, tickets, escaneos y hojas desordenadas que los lectores gratuitos no pudieron. Cada lectura cuesta (fracciones de centavo de dólar con el nivel económico) y sale de un presupuesto con tope; el documento viaja al servidor de la IA para leerse. Lo que lea entra por el mismo camino: propuesta, comparación contra el original y tu confirmación.</div>
         <div className="text-sm" style={{ marginBottom: 8 }}><b>No adivina:</b> un renglón sin fecha o sin importe legible no se inventa: se dice cuál es. De una factura en PDF no saca el total (por eso pide su XML). Una hoja que no reconoce te pregunta qué es y cuáles son sus columnas, y lo aprende para la siguiente.</div>
         <div className="text-sm" style={{ marginBottom: 8 }}><b>No duplica:</b> el mismo archivo no se recibe dos veces; la misma factura (mismo folio fiscal) tampoco, aunque llegue como XML y como PDF; y un renglón igual a algo ya registrado no se propone otra vez.</div>
