@@ -1630,3 +1630,11 @@ autorización de Luis. Luis y Migue entran como superadministradores, cada uno c
 es administrador del rancho (Luis, 24 nov): la administración del rancho (pagos, préstamos, cierres de semana) la
 comparten; lo contable y el desarrollo de la app los lleva Luis. La app no tiene un perfil intermedio de
 «administrador» que se pueda invitar (`invitaciones` no acepta `admin` y `es_admin()` es `es_superadmin()`).
+
+**EL REPORTE DE LA SEMANA SE CORTA, Y EL SIGUIENTE EMPIEZA AHÍ (Luis, 5 dic; `docs/REPORTES.md`).** Luis le entrega
+a Migue un reporte de lo hecho en AgroGestión, los sábados o cuando lo pide. Es un documento de Claude, no un archivo
+de aquí. Cada reporte cierra con un corte de dos marcas: un commit (lo construido) y una hora (la base de producción).
+**El siguiente sale de lo que hay después del último corte**: no repite lo de antes, y a un reporte ya cortado no se le
+agrega nada. En esa hoja están los cortes, cómo sacar lo nuevo (git, `docs/ESTADO.json`, y el uso en el rancho con
+consultas que sólo cuentan) y cómo se escribe: todo y por tema, sin fechas en el cuerpo, sin lo que le falta a Luis,
+y abriendo con lo que le sirvió al rancho en cuanto haya uso.
