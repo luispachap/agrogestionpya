@@ -12,5 +12,7 @@ const listaDePiezas = () => ({
 
 export default defineConfig({
   plugins: [react(), listaDePiezas()],
-  build: { outDir: "dist" },
+  // La librería de criptografía (sólo la usa quien abre la e.firma para la descarga del SAT) sale con su propio nombre:
+  // si saliera como «index-…» se confundiría con el archivo principal, que es el que dice la versión.
+  build: { outDir: "dist", rollupOptions: { output: { manualChunks: (id) => (id.includes("node_modules/node-forge/") ? "forge" : undefined) } } },
 });

@@ -1246,7 +1246,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **293 módulos**; los
+2. `npm run build` — debe decir "✓ built" y transformar **404 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.
@@ -1609,6 +1609,21 @@ y un gasto duplicado se descubre tarde y mal.
   APUNTA (`agrogestion-compartido`); la app lo recoge con la sesión, lo borra del aparato y lo lleva a «Papeles» en
   fila (o, si sólo trae texto, a la conversación con AgroGestión). Compartir es pedir la lectura: se lee con IA como
   cualquier foto del buzón. Nada se registra sin confirmar. **Sin probar en un teléfono real.**
+- **DESCARGA MASIVA DEL SAT (Luis, 6 dic: «sí hay que meter descarga masiva de XML»).** Importar documentos → «Del SAT»
+  (sólo administrador). `src/satDescarga.js` (puro) arma las cuatro peticiones del servicio web v1.5 (autenticar,
+  solicitar recibidas/emitidas, verificar, descargar) YA en forma canónica y lee lo que contesta (`CODIGOS` en
+  palabras); `conexionSat` renueva solo el permiso de cinco minutos. **La e.firma (FIEL) NO SE GUARDA EN NINGÚN LADO**:
+  `src/firmaSat.js` la abre en el aparato (`node-forge`, que sale en su archivo `forge-*.js`; nunca `import` arriba) y
+  vive en la memoria de la pestaña; la contraseña se borra del campo al abrir; recargar la olvida. Rechaza un CSD (trae
+  OU), una vencida y un .key que no es pareja del .cer. **La función `sat-descarga` sólo PASA** la petición ya firmada a
+  las cuatro direcciones fijas del SAT (sólo administrador con sesión; no guarda nada, no tiene llaves; si cambian las
+  direcciones, en los DOS archivos: hay prueba). Lo bajado es un ZIP y entra por `recibir` como cualquier XML (mismo
+  camino: no duplica por huella ni folio fiscal, lo de antes del arranque al histórico, nada se registra sin confirmar).
+  La lista de lo pedido vive en el aparato (`sat-solicitudes`, sin nada de la e.firma) y el mismo periodo no se pide dos
+  veces desde ahí (el SAT limita las repeticiones). **Un ZIP subido a mano también se abre** (`src/zip.js`, sin
+  librerías: `DecompressionStream`; `expandirZips`). Pruebas: `satDescarga.test.js` (las firmas se verifican con
+  `xml-crypto`, sólo de prueba), `pruebas/funcion_sat.test.mjs` y `pruebas/auditoria_sat_navegador.py` (23, SAT y e.firma
+  de mentira). **Sin probar contra el SAT de verdad**: no hay salida a sus servidores desde aquí ni e.firma real.
 - Meter AgroGestión a los grupos de WhatsApp del rancho: la API oficial no deja (grupos creados por la empresa, 8
   personas, cuenta oficial); lo no oficial banea el número. Por ahora Luis reenvía lo que importa.
 - Lo que sigue después está en `ARRANQUE-CLAUDE.md` (sección 9) y en

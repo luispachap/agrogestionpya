@@ -72,7 +72,7 @@ export const CLASES = {
 };
 
 /* ════════════ 1 · QUÉ ARCHIVO ES ════════════ */
-const POR_EXTENSION = { xml: "xml", xlsx: "excel", xls: "excel", xlsm: "excel", ods: "excel", csv: "csv", tsv: "csv", txt: "texto", pdf: "pdf", docx: "word", doc: "word_viejo", jpg: "imagen", jpeg: "imagen", png: "imagen", webp: "imagen", heic: "imagen", heif: "imagen", tif: "imagen", tiff: "imagen", bmp: "imagen", gif: "imagen" };
+const POR_EXTENSION = { xml: "xml", xlsx: "excel", xls: "excel", xlsm: "excel", ods: "excel", csv: "csv", tsv: "csv", txt: "texto", pdf: "pdf", docx: "word", doc: "word_viejo", jpg: "imagen", jpeg: "imagen", png: "imagen", webp: "imagen", heic: "imagen", heif: "imagen", tif: "imagen", tiff: "imagen", bmp: "imagen", gif: "imagen", zip: "zip" };
 export function formatoDe(nombre, mime = "") {
   const ext = (String(nombre || "").match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();
   if (POR_EXTENSION[ext]) return POR_EXTENSION[ext];

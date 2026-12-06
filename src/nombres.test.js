@@ -18,7 +18,7 @@ const DEL_NAVEGADOR = new Set(("window document navigator localStorage sessionSt
   "DOMParser BarcodeDetector MediaRecorder AbortController FormData Event CustomEvent DOMException Storage globalThis location history screen " +
   "structuredClone queueMicrotask performance Notification caches self Audio SpeechRecognition webkitSpeechRecognition speechSynthesis " +
   "SpeechSynthesisUtterance HTMLElement Node getComputedStyle matchMedia open close print arguments Reflect Proxy BigInt Float32Array Float64Array " +
-  "Uint8ClampedArray Int32Array createImageBitmap OffscreenCanvas ImageData XMLSerializer ResizeObserver IntersectionObserver MutationObserver escape unescape").split(" "));
+  "Uint8ClampedArray Int32Array createImageBitmap OffscreenCanvas ImageData XMLSerializer ResizeObserver IntersectionObserver MutationObserver escape unescape DecompressionStream Response").split(" "));
 
 function sinDefinir(archivo) {
   const codigo = readFileSync(new URL(archivo, import.meta.url), "utf8");

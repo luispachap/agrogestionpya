@@ -13,7 +13,8 @@
 import { cargarXlsx } from "./excelLoader.js";
 import { sha256Hex } from "./archivos.js";
 import { supabase, supabaseListo } from "./supabase";
-import { formatoDe, leerCfdi, csvAFilas, docxAContenido, entenderHoja } from "./importacion.js";
+import { formatoDe, leerCfdi, csvAFilas, docxAContenido, entenderHoja, esBasura } from "./importacion.js";
+import { abrirZip } from "./zip.js";
 
 export const TOPE_DE_LECTURA = 20 * 1024 * 1024;     // más que esto no se abre en un teléfono sin atorarlo
 export const TOPE_DE_RENGLONES = 20000;
@@ -25,6 +26,7 @@ const aTexto = (bytes) => { try { return new TextDecoder("utf-8", { fatal: true 
 export async function abrirArchivo(file) {
   const nombre = file.name || "archivo", formato = formatoDe(nombre, file.type);
   const base = { nombre, ruta: (file.webkitRelativePath || "").replace(/[^/]*$/, "").replace(/\/$/, ""), formato, bytes: file.size || 0 };
+  if (formato === "zip") return { ...base, error: "Un ZIP se abre al subirlo: vuelve a escogerlo en «Subir documentos»." };
   if (formato === "otro") return { ...base, error: "Ese tipo de archivo no se puede abrir aquí. Se aceptan XML, Excel, CSV, PDF, Word (.docx) e imágenes." };
   if (file.size > TOPE_DE_LECTURA) return { ...base, error: `Pesa ${(file.size / 1048576).toFixed(1)} MB y aquí se abren archivos de hasta ${TOPE_DE_LECTURA / 1048576} MB. Pártelo en varios o súbelo desde una computadora.` };
   let bytes;
@@ -65,6 +67,50 @@ export function originalDe(doc) {
   if (!doc?._bytes) return null;
   let bin = ""; const b = doc._bytes; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
   return `data:${doc.tipo};base64,${btoa(bin)}`;
+}
+
+// UN ZIP SE ABRE Y SUS ARCHIVOS ENTRAN UNO POR UNO (el que da el portal de facturas o el paquete de la descarga masiva
+// del SAT). Cada archivo de adentro es un documento con su huella: el mismo XML suelto o dentro de un ZIP es el mismo.
+// La carpeta de adentro se conserva en la ruta («nombre del zip/carpeta»). Un ZIP dentro de otro no se abre.
+export async function expandirZips(lista) {
+  const archivos = [], notas = [];
+  for (const f of lista) {
+    if (formatoDe(f.name, f.type) !== "zip") { archivos.push(f); continue; }
+    if (f.size > TOPE_DE_LECTURA * 5) { notas.push(`${f.name}: pesa ${(f.size / 1048576).toFixed(1)} MB; aquí se abren ZIP de hasta ${TOPE_DE_LECTURA * 5 / 1048576} MB.`); continue; }
+    let r;
+    try { r = await abrirZip(new Uint8Array(await f.arrayBuffer())); } catch (e) { r = { error: `no se pudo abrir (${e?.message || e})` }; }
+    if (r.error && !r.archivos?.length) { notas.push(`${f.name}: ${r.error}`); continue; }
+    const base = [(f.webkitRelativePath || "").replace(/[^/]*$/, "").replace(/\/$/, ""), f.name].filter(Boolean).join("/");
+    let dentro = 0;
+    for (const a of r.archivos) {
+      const ruta = [base, a.ruta].filter(Boolean).join("/");
+      if (esBasura(`${ruta}/${a.nombre}`) || formatoDe(a.nombre) === "zip") continue;
+      const nuevo = new File([a.bytes], a.nombre, { type: formatoDe(a.nombre) === "xml" ? "application/xml" : "" });
+      try { Object.defineProperty(nuevo, "webkitRelativePath", { value: `${ruta}/${a.nombre}` }); } catch { /* sin ruta */ }
+      archivos.push(nuevo); dentro++;
+    }
+    if (!dentro) notas.push(`${f.name}: el ZIP no trae documentos que se puedan leer aquí.`);
+    for (const x of r.noSeAbrieron || []) notas.push(`${f.name} → ${x.nombre}: ${x.porque}.`);
+  }
+  return { archivos, notas };
+}
+
+/* ──── La descarga masiva del SAT: pasar la petición YA FIRMADA por la función del servidor ──── */
+// El navegador no puede hablarle directo al SAT; la función sólo pasa la petición y regresa lo que contestó.
+// Nunca truena: si no se pudo, devuelve { error, dice }.
+export async function pedirAlSat({ paso, sobre, token }) {
+  // (En desarrollo, las pruebas ponen aquí un SAT de mentira: ninguna prueba le habla al SAT de verdad.)
+  if (import.meta.env.DEV && typeof window !== "undefined" && typeof window.__agroSat === "function") return window.__agroSat({ paso, sobre, token });
+  if (!supabaseListo) return { error: "sin_nube", dice: "Este aparato no está conectado a la nube: la descarga se pide por el servidor." };
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return { error: "sin_senal", dice: "Pedir al SAT necesita señal." };
+  try {
+    const { data, error } = await supabase.functions.invoke("sat-descarga", { body: { paso, sobre, token } });
+    if (error) {
+      let cuerpo = null; try { cuerpo = await error.context?.json?.(); } catch { /* sin cuerpo */ }
+      return cuerpo?.error ? cuerpo : { error: "fallo", dice: `No se pudo hablar con el SAT (${error.message}).` };
+    }
+    return data || { error: "fallo", dice: "El servidor no contestó nada." };
+  } catch (e) { return { error: "fallo", dice: `No se pudo hablar con el SAT (${e?.message || e}).` }; }
 }
 
 /* ──── Lo que se queda en el aparato mientras se confirma ──── */
