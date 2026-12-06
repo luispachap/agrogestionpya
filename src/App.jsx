@@ -1,4 +1,4 @@
-import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcupado } from "./calculos.js";
+import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcupado, diaConNombre } from "./calculos.js";
 import { useState, useEffect, useCallback, useRef, useMemo, Component, useContext } from "react";
 // Una operación, múltiples consecuencias: el evento se captura una vez.
 import { sinRepetir, juntarEventos, exigirValidacion, sinValidar } from "./eventos.js";
@@ -63,7 +63,8 @@ import { ventanasDeSeguridad } from "./lectura.js";
 import { sacarArchivos, estadoDeConsumo, sha256Hex } from "./archivos.js";
 import { abrirAlmacen, almacenListo, guardarEnTelefono, subirArchivosPendientes, archivosSinSubir } from "./almacenArchivos.js";
 import { CSS } from "./estilos.js";
-import { hoyEnElRancho } from "./hoy.js";
+import { posibleDuplicado } from "./compras.js";
+import { hoyEnElRancho, elTrabajoDeHoy } from "./hoy.js";
 import { marcarEspacio } from "./espacio.js";
 import { registrarFallo, mandarFallos, vigilarFallos, contextoDeFallos, versionDeLaApp } from "./fallosRed.js";
 import { hayVersionNueva, tocaRevisarVersion, DONDE_PREGUNTAR } from "./version.js";
@@ -1533,6 +1534,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     const estado = {};
     if (quito("preguntas")) { const f = cuantasFaltan(preguntasDe(data, { rol: rolMenu, hoy: today() })); estado.preguntas = f.cuantas; estado.delCampo = f.delCampo; }
     if (quito("empezar")) { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }); estado.empezar = !g.empezo && g.pasos.length > 0; }
+    if (quito("hoy")) { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }); estado.hoy = g.empezo && (data.trabajadores || []).some(t => t && t.activo !== false && !t._porBaja); }
     return tarjetasPorVolver(rolMenu, prefsMenu, estado);
   }, [rolMenu, prefsMenu, data]);
   const ctxMenu = useMemo(() => ({
@@ -1706,7 +1708,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "fito" && <HojaDeFito data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onClose={() => setPage("home")} />}
               {page === "dron" && <RecorridoDron data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "eldia" && <ElDia data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} onClose={() => setPage("home")} />}
+              {page === "eldia" && <ElDia data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} fechaInicial={navParam?.fecha} onClose={() => setPage("home")} />}
               {page === "proveedores" && <AdminProveedores data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} onBack={() => setPage("contabilidad")} />}
               {page === "inventario" && <AdminInventario data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} />}
               {page === "equipo" && <AdminEquipo data={data} add={add} upd={upd} del={del} session={session} onBack={() => setPage("home")} />}
@@ -1757,7 +1759,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "consignaciones" && <Consignaciones data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "corrida" && <CorridaAjo data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "estibas" && <Estibas data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "nomina" && <NominaSemanal data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
+              {page === "nomina" && <NominaSemanal data={data} add={add} upd={upd} session={session} onIr={irCon} onClose={() => setPage("home")} />}
               {page === "pase-lista" && <PaseLista data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "comercializacion" && <ReporteComercializacion data={data} onClose={() => setPage("home")} />}
               {page === "rendimiento-parcelas" && <RendimientoParcelas data={data} onClose={() => setPage("home")} />}
@@ -1781,7 +1783,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onClose={() => setPage("home")} />}
               {page === "dron" && <RecorridoDron data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "mapa" && <MapaAgricola data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
-              {page === "eldia" && <ElDia data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} onClose={() => setPage("home")} />}
+              {page === "eldia" && <ElDia data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} fechaInicial={navParam?.fecha} onClose={() => setPage("home")} />}
               {page === "registrar-actividad" && <RegistroActividadAdmin data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "registro-masivo" && <RegistroMasivo data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "cosechas" && <GestionCosechas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
@@ -2749,8 +2751,55 @@ function ParaEmpezar({ data, onIr }) {
   );
 }
 
+// EL TRABAJO DE HOY (inicio del administrador). «Para empezar» se apaga al registrar el primer día, y después en el inicio
+// no quedaba nada que dijera dónde se registra el siguiente (recorrido de la primera semana, 5 dic). Aquí: un toque a la
+// tabla de hoy, y lo que esta semana se quedó sin registrar o sin entrada y salida. Sólo dice y lleva: no registra nada.
+// Lo de hoy para quien lleva el rancho: sólo cuando ya hubo un primer día (antes manda «Para empezar») y hay gente.
+function useTrabajoDeHoy(data) {
+  const hoy = today();
+  const empezo = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }).empezo;
+  const t = useMemo(() => (empezo ? elTrabajoDeHoy({ eventos: data.eventos, personas: data.trabajadores, actividades: data.actividades, asistencia: data.asistencia, hoy, ahora: new Date().toISOString() }) : null),
+    [empezo, data.eventos, data.trabajadores, data.actividades, data.asistencia, hoy]);
+  return t && t.gente > 0 ? t : null;
+}
+// Si la tarjeta tiene algo que pedir (hoy sin registrar, días atrasados o gente sin entrada ni salida).
+const faltaAlgoDeHoy = (t) => !!t && (t.hoySinNada || t.conAlgoHoy === 0 || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 || t.atrasados.length > 0 || t.atrasadosDeAntes.length > 0 || t.sinMarcasAntes.length > 0 || t.sinSalidaAntes.length > 0);
+function ElTrabajoDeHoy({ t, onIr }) {
+  const tarjeta = useTarjetaDelInicio("hoy");
+  const hoy = today();
+  if (!t) return null;
+  if (tarjeta.quitada) return tarjeta.aviso;
+  const abrir = (fecha) => onIr("eldia", { tab: "cortes", fecha });
+  const nadaHoy = t.hoySinNada || t.conAlgoHoy === 0;
+  return (
+    <div className="card" role="region" aria-label="El trabajo de hoy" ref={tarjeta.ref} style={nadaHoy ? { borderColor: "var(--accent)" } : undefined}>
+      <div className="tarjeta-cab" style={{ marginBottom: 2 }}><div className="tarjeta-cab-tx"><div className="card-title" style={{ margin: 0 }}>El trabajo de hoy</div></div>{tarjeta.boton}</div>
+      <div className="text-sm" style={{ marginBottom: 8 }}>{nadaHoy ? "Hoy todavía no hay nada registrado." : `Hoy hay registro de ${t.conAlgoHoy} de ${t.gente} personas.`}{t.sinMarcasHoy > 0 ? ` A ${t.sinMarcasHoy === 1 ? "una" : t.sinMarcasHoy} le${t.sinMarcasHoy === 1 ? "" : "s"} falta su entrada y su salida: sin eso su día no cuenta.` : ""}{t.sinSalidaHoy > 0 ? ` A ${t.sinSalidaHoy === 1 ? "una" : t.sinSalidaHoy} le${t.sinSalidaHoy === 1 ? "" : "s"} falta su salida: sin ella, mañana su costo de hoy ya no llega a la parcela.` : ""}</div>
+      <button className={`btn ${nadaHoy || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 ? "btn-accent" : "btn-outline"}`} style={{ width: "100%" }} onClick={() => abrir(hoy)}>{nadaHoy ? "Registrar el trabajo de hoy" : "Abrir la tabla de hoy"}</button>
+      {t.atrasados.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días de esta semana sin registrar">
+        <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Esta semana nadie tiene nada registrado {t.atrasados.length === 1 ? "este día" : "estos días"}. Si se trabajó, se registra igual que hoy:</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{t.atrasados.map(f => <button key={f} className="btn btn-outline btn-sm" aria-label={`Registrar el ${diaConNombre(f)}`} onClick={() => abrir(f)}>{diaConNombre(f)}</button>)}</div>
+      </div>}
+      {t.atrasadosDeAntes.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días de la semana pasada sin registrar">
+        <div className="text-xs text-muted" style={{ marginBottom: 6 }}>La semana pasada nadie tiene nada registrado {t.atrasadosDeAntes.length === 1 ? "este día" : "estos días"}. Si se trabajó, todavía se puede registrar:</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{t.atrasadosDeAntes.map(f => <button key={f} className="btn btn-outline btn-sm" aria-label={`Registrar el ${diaConNombre(f)} de la semana pasada`} onClick={() => abrir(f)}>{diaConNombre(f)}</button>)}</div>
+      </div>}
+      {t.sinMarcasAntes.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días con gente pintada y sin entrada ni salida">
+        {t.sinMarcasAntes.map(x => <div key={x.fecha} className="flex-b" style={{ gap: 8, marginTop: 4 }}><span className="text-xs">El {diaConNombre(x.fecha)}: {x.cuantos === 1 ? "1 persona pintada" : `${x.cuantos} personas pintadas`} sin entrada ni salida. Ese día todavía no {x.cuantos === 1 ? "le" : "les"} cuenta.</span>
+          <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Abrir la tabla del ${diaConNombre(x.fecha)}`} onClick={() => abrir(x.fecha)}>Abrir</button></div>)}
+      </div>}
+      {t.sinSalidaAntes.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días con gente a la que le falta su salida">
+        {t.sinSalidaAntes.map(x => <div key={x.fecha} className="flex-b" style={{ gap: 8, marginTop: 4 }}><span className="text-xs">El {diaConNombre(x.fecha)}: a {x.cuantos === 1 ? "1 persona le" : `${x.cuantos} personas les`} falta su salida. Su día sí cuenta para el pago; sin la salida, su costo no llega a la parcela.</span>
+          <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Abrir la tabla del ${diaConNombre(x.fecha)} para poner las salidas`} onClick={() => abrir(x.fecha)}>Abrir</button></div>)}
+      </div>}
+      <button className="acc-link" style={{ marginTop: 10, padding: 0 }} onClick={() => onIr("nomina")}>Pagos de la semana ›</button>
+    </div>
+  );
+}
+
 function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add, upd, session }) {
   const menu = useContext(MenuCtx);
+  const trabajoDeHoy = useTrabajoDeHoy(data);
   const actsC = data.actividadesContables || data.actividades;
   const cTotal = actsC.reduce((s, a) => s + a.costoTotal, 0);
   const cMO = actsC.reduce((s, a) => s + a.costoMO, 0);
@@ -2782,9 +2831,11 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
           </div>
         ))}
         <ParaEmpezar data={data} onIr={onIr || onNav} />
-        {/* Mientras «Para empezar» esté a la vista, las preguntas abren plegadas en un renglón: lo primero es lo de hoy. */}
+        <ElTrabajoDeHoy t={trabajoDeHoy} onIr={onIr || onNav} />
+        {/* Mientras «Para empezar» esté a la vista, o falte algo del trabajo de hoy, las preguntas abren plegadas en un renglón: lo primero es lo de hoy. */}
         {add && upd && session && <TePregunta data={data} add={add} upd={upd} session={session} onIr={onIr}
-          plegadaDeEntrada={(() => { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }); return !g.empezo && g.pasos.length > 0 && !estaQuitada(menu?.prefs, "empezar"); })()} />}
+          plegadaDeEntrada={(() => { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades });
+            return (!g.empezo && g.pasos.length > 0 && !estaQuitada(menu?.prefs, "empezar")) || (faltaAlgoDeHoy(trabajoDeHoy) && !estaQuitada(menu?.prefs, "hoy")); })()} />}
         <div className="stat-row">
           <div className="stat-card wide stat-hero" style={{ cursor: "pointer" }} onClick={() => onNav("contabilidad")}>
             <div className="stat-label">Utilidad neta del rancho</div>
@@ -4310,17 +4361,22 @@ function AgronomoHome({ data, session, onNav, onLogout, online, add, upd }) {
 /* ──── Agrónomo: compras de insumos y órdenes de compra ──── */
 function AgronomoCompras({ data, add, upd, del, setInv, session, onClose }) {
   const [compraForm, setCompraForm] = useState({ insumoId: "", nuevoNombre: "", cat: "nutricion", unidad: "kg", cantidad: "", costoTotal: "", proveedor: "", fecha: today() });
+  // Lo que falta y lo que quedó guardado se dicen en la pantalla (antes eran ventanas del navegador).
+  const [falta, setFalta] = useState("");
+  const [listo, setListo] = useState("");
 
   // Registrar una compra: entra al inventario y genera un egreso
   const registrarCompra = () => {
     const cant = parseFloat(compraForm.cantidad) || 0;
     const costo = parseFloat(compraForm.costoTotal) || 0;
-    if (cant <= 0 || costo <= 0) { alert("Indica cantidad y costo de la compra"); return; }
+    setListo("");
+    if (!compraForm.insumoId) { setFalta("Elige el insumo, o «Insumo nuevo» si no está en la lista."); return; }
+    if (cant <= 0 || costo <= 0) { setFalta("Falta la cantidad o el costo total de la compra."); return; }
     let insumoId = compraForm.insumoId;
-    let nombreInsumo = "";
+    let nombreInsumo = "", unidad = compraForm.unidad;
     if (insumoId === "__nuevo__") {
-      if (!compraForm.nuevoNombre.trim()) { alert("Escribe el nombre del nuevo insumo"); return; }
-      { const rv = revisarArticulo({ nombre: compraForm.nuevoNombre, unidad: compraForm.unidad }, data.inventario); if (!rv.ok) { alert(rv.dice); return; } }
+      if (!compraForm.nuevoNombre.trim()) { setFalta("Escribe el nombre del insumo nuevo."); return; }
+      { const rv = revisarArticulo({ nombre: compraForm.nuevoNombre, unidad: compraForm.unidad }, data.inventario); if (!rv.ok) { setFalta(rv.dice); return; } }
       const nuevo = add("inventario", {
         nombre: compraForm.nuevoNombre, cat: compraForm.cat, unidad: compraForm.unidad,
         existencia: cant, costo_unit: costo / cant, minimo: 0, emoji: "🧪",
@@ -4328,8 +4384,8 @@ function AgronomoCompras({ data, add, upd, del, setInv, session, onClose }) {
       insumoId = nuevo.id; nombreInsumo = compraForm.nuevoNombre;
     } else {
       const inv = data.inventario.find(i => i.id === insumoId);
-      if (!inv) { alert("Elige un insumo o crea uno nuevo"); return; }
-      nombreInsumo = inv.nombre;
+      if (!inv) { setFalta("Elige el insumo, o «Insumo nuevo» si no está en la lista."); return; }
+      nombreInsumo = inv.nombre; unidad = inv.unidad || "";
       // La compra entra como movimiento, con su cantidad y su precio. El promedio se calcula de ahí.
       setInv(inv.id, cant, null, { fecha: compraForm.fecha || today(), concepto: "Compra", costoUnit: cant > 0 ? costo / cant : null });
     }
@@ -4337,7 +4393,7 @@ function AgronomoCompras({ data, add, upd, del, setInv, session, onClose }) {
     add("egresos", {
       fecha: compraForm.fecha, concepto: `Compra de insumo: ${nombreInsumo}`,
       categoria: "insumos", destinoInsumo: "inventario", monto: costo, proveedor: compraForm.proveedor,
-      registradoPor: { rol: "agronomo", id: session.id, nombre: session.nombre },
+      registradoPor: { rol: session.role, id: session.id, nombre: session.nombre },   // quien de verdad la registró (decía siempre «agrónomo»)
     });
     // Registro de entrada de inventario.
     // `yaEsEgreso` es lo que evita que la compra cuente DOS veces: aqui arriba
@@ -4348,8 +4404,10 @@ function AgronomoCompras({ data, add, upd, del, setInv, session, onClose }) {
       proveedor: compraForm.proveedor, factura: "", yaEsEgreso: true,
     });
     setCompraForm({ insumoId: "", nuevoNombre: "", cat: "nutricion", unidad: "kg", cantidad: "", costoTotal: "", proveedor: "", fecha: today() });
-    alert("Compra registrada: entró al inventario. Su costo contará cuando se use.");
+    setFalta(""); setListo(`Compra registrada: ${fmtN(cant)} ${unidad} de ${nombreInsumo} por ${fmt(costo)}. Entró al inventario; su costo contará cuando se use.`);
   };
+  // El mismo importe ya capturado en esos días por otro lado (un gasto, una compra del personal, una entrada): se avisa.
+  const repetida = posibleDuplicado({ fecha: compraForm.fecha, monto: compraForm.costoTotal }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [] });
 
   return (
     <div>
@@ -4358,6 +4416,7 @@ function AgronomoCompras({ data, add, upd, del, setInv, session, onClose }) {
         <h2>Registrar compra de insumo</h2>
       </div>
       <div className="section-pad">
+        {listo && <div className="card" role="status" style={{ borderColor: "var(--green)" }}><div className="text-sm">{listo}</div></div>}
         <div className="card ab captura">
           <div className="card-title">Compra ya realizada</div>
           <div className="text-xs text-muted mb-3">Registra aquí un insumo que YA compraste. Entra al inventario; el dinero sale hoy en el flujo, y su costo llega a los resultados cuando se usa. Si lo que quieres es <b>pedir</b> una compra para que la cotice finanzas, usa "Solicitar compra".</div>
@@ -4391,7 +4450,9 @@ function AgronomoCompras({ data, add, upd, del, setInv, session, onClose }) {
           </div>
           <div className="form-group"><label className="form-label">Proveedor</label><input className="inp" value={compraForm.proveedor} onChange={e => setCompraForm(f => ({ ...f, proveedor: e.target.value }))} /></div>
           <div className="form-group"><label className="form-label">Fecha</label><input type="date" className="inp" value={compraForm.fecha} onChange={e => setCompraForm(f => ({ ...f, fecha: e.target.value }))} max={today()} /></div>
-          <button className="btn btn-accent" onClick={registrarCompra}>Registrar compra</button>
+          {repetida.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay algo capturado por ese mismo importe en esos días ({repetida.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es lo mismo, no lo registres otra vez: se contaría dos veces.</div>}
+          <div className="captura-pie">{falta && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginBottom: 8 }}>{falta}</div>}
+            <button className="btn btn-accent" onClick={registrarCompra}>Registrar compra</button></div>
         </div>
       </div>
     </div>

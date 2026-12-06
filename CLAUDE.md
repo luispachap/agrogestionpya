@@ -737,7 +737,7 @@ Usuarios reales de la app:
   de cada recorrido (`[nube] la app anotó fallos: …`). Recorrido: `pruebas/fallos_navegador.py` (21); base:
   `pruebas/base/fallos.test.mjs`. Una clase nueva de fallo se agrega a `CLASES` Y al `check` de la hoja.
 - **QUE SEA FÁCIL CAPTURAR (Luis, 28 nov: «ver que sea realmente fácil ingresar lo que sea»).** Se mide como persona en
-  `pruebas/facilidad_navegador.py` (25): cuántos toques cuesta registrar una actividad (cinco el encargado, cuatro el
+  `pruebas/facilidad_navegador.py` (44): cuántos toques cuesta registrar una actividad (cinco el encargado, cuatro el
   trabajador) y que **ninguno pida deslizar ni esté tapado** (`tocar()` falla si lo que se toca no está a la vista).
   Reglas que salieron de ahí y no se rompen: en los pasos de captura (`.reg-step`) el botón de seguir va FIJO abajo y el
   flotante de Mensajes se quita; todo `input type="number"` abre el teclado de números y al tocarlo se selecciona lo
@@ -748,8 +748,16 @@ Usuarios reales de la app:
   **«Igual que la última vez»** (`ultimaDe`, `<IgualQueLaUltima>`): un toque llena parcela y actividad con lo último de
   ESA persona (no lo cancelado, no una parcela que ya no existe); sólo llena, todavía se revisa y se confirma. Las horas
   de siempre van de un toque (`HORAS_RAPIDAS`); la barra sigue.
-  **Una pantalla nueva de captura por pasos usa `.reg-step` y una lista larga usa `<BuscarEnLista>`.** Falta medir así
-  las demás capturas (gasto, compra, entrega del almacén, pago); ver `docs/ESTADO.json`.
+  **Una pantalla nueva de captura por pasos usa `.reg-step` y una lista larga usa `<BuscarEnLista>`.** También están
+  medidos (5 dic) la salida de caja (seis toques), el pago de la semana (dos), el gasto de Finanzas (tres en su
+  formulario) y la compra de un insumo (cinco). De ahí: **lo que falta y lo que quedó guardado se dicen EN LA PANTALLA**
+  (`role="alert"` / `role="status"`), no con `alert()` — quedan unas 170 ventanas del navegador en pantallas viejas: no
+  agregues más, y al tocar una pantalla cambia las suyas. Como el botón de guardar va FIJO abajo (`.captura >
+  .btn-accent:last-child`), el aviso de lo que falta va en el PIE FIJO, pegado arriba del botón (`<div
+  className="captura-pie">` con el aviso y el botón, último hijo de la tarjeta): suelto en la forma queda fuera de la
+  pantalla, y traerlo con `scrollIntoView` esconde los primeros campos (se probó y falló el recorrido). **Un botón
+  secundario nunca va justo arriba del de guardar: queda tapado** (así estaba «Adjuntar comprobante»; ahora va en el
+  encabezado de la tarjeta). Falta medir así la entrega del almacén desde el inicio; ver `docs/ESTADO.json`.
 - **PARA ARRANCAR (Luis, 29 nov: «dale a todo»).** `queFalta` y `proponerPines` (`src/arranque.js`) + Arranque → «Qué
   falta» (`<QueFaltaParaArrancar>`): dice CON NOMBRE qué parcela no tiene hectáreas o cultivo (una con ciclo ya lo dice)
   y qué persona no tiene PIN, fecha de ingreso o sueldo, y deja llenarlo ahí de una sentada. El PIN se PROPONE (cuatro
@@ -788,6 +796,53 @@ Usuarios reales de la app:
   - **Pendiente, y es decisión de Luis**: no hay ningún encargado con cuenta (el aparato del administrador puede hacer de
     checador con «Dejar cerrada»). No cambies ese permiso sin que lo diga. (Que el agrónomo diga qué hay sembrado ya se
     decidió: ver abajo.)
+- **LA PRIMERA SEMANA, DEL LUNES A LA HOJA DE PAGOS DEL SÁBADO (5 dic; `docs/PRIMERA-SEMANA.md`).** Lo que hace que se use
+  todos los días es que, con sólo registrar los días, el sábado salga solo lo que le toca a cada quien. Se recorre con la
+  base como está producción y como pasa de verdad (se empieza un miércoles, alguien falta, alguien sale antes, se olvida
+  un paso): `pruebas/auditoria_primera_semana_navegador.py` (83), que cuenta los toques DESDE EL INICIO de la app y falla
+  si suben (un día igual al anterior: 5; el lunes: 5; la hoja para firmar: a 2). Lo que salió de ahí y no se rompe:
+  - **Después del primer día el inicio sigue diciendo dónde se registra el día**: «El trabajo de hoy» (`elTrabajoDeHoy` en
+    `hoy.js`, `<ElTrabajoDeHoy>`; tarjeta `hoy` de `TARJETAS`, con su ✕). Un toque a la tabla de hoy; nombra los días de
+    esta semana que nadie registró y los que tienen gente pintada sin entrada ni salida; lleva a Pagos. Sólo dice y lleva
+    (hay prueba: `hoy.js` no escribe y ningún módulo de dinero lo importa). Mientras tenga algo que pedir, las preguntas
+    abren plegadas (`faltaAlgoDeHoy`). La tabla se abre en un día con `irCon("eldia", { tab: "cortes", fecha })`.
+  - **Un día que nadie registró NO son 23 personas que «no vinieron»** (`diasSinNadie`, `registradosPorDia` en
+    `pagos.js`): si de nadie hay nada (marca, celda, destajo, actividad, ausencia ni pase de lista), Pagos lo dice UNA
+    vez por día (`<DiasSinRegistrar>`), con su botón a la tabla, y Asistencia lo cuenta una vez. Pasaba cada mañana hasta
+    registrar el día. **No cambia el pago**: ese día sigue sin contar. La lista persona por persona sigue detrás de un
+    toque. Con menos de tres personas no se supone nada. A quien no tiene El día (Finanzas) no se le ofrece el botón.
+  - **Pintado y sin entrada ni salida tampoco es «no vino»** (`pintadosSinMarcas`, `cortes.js`): se dice por día y lleva a
+    su tabla. En la tarjeta de cada quien: «sin explicar» es sólo lo suyo; lo del día va aparte.
+  - **Copiar del día más cercano con algo pintado** (`diaParaCopiar`): los lunes «ayer» fue domingo. Hacia atrás hasta una
+    semana y, si no hay, hacia adelante sin pasar de hoy (un día atrasado). El botón dice de cuál («Copiar lo del
+    sábado 12»). **No vuelvas a suponer que ayer hay algo.**
+  - En Pagos el total y «Hoja para firmar» van ARRIBA (estaban debajo de las 23 personas), y la hoja avisa si le faltan
+    días enteros. `diaConNombre`/`diasConNombre` (`calculos.js`): donde lo lee una persona, «lunes 7», no 2026-12-07.
+  - **A quién le falta la SALIDA** (`sinSalidaHoy`, `sinSalidaAntes` de `elTrabajoDeHoy`): si el día se registra antes de
+    que acabe el último corte, la tabla pone sólo la entrada. Mientras es HOY ese tiempo corre (provisional) y se ve en
+    la parcela; al cambiar el día, entrada sin salida = «no se sabe cuánto tiempo»: el día SÍ cuenta para el pago y su
+    costo NO llega a ninguna parcela (queda por aclarar). El inicio lo dice por día, con su botón a esa tabla, donde un
+    toque pone las salidas por lo pintado. De hoy sólo lo dice cuando ya acabó el último corte. **No pone salidas solo.**
+  - En la lista persona por persona de Asistencia, junto a «Decir qué pasó» va «Sí vino: registrar su día» (a la tabla de
+    ese día). Lo pintado HOY sin entrada ni salida se dice, pero no cuenta como pendiente de Asistencia hasta mañana.
+  - Lo pintado sin marcas y lo que quedó sin salida se recuerda SIETE días aunque ya sea otra semana (el sábado se
+    arregla el lunes); los días que NADIE registró, sólo los de esta semana (lo de antes de empezar no es atraso).
+    `pintadosSinMarcas` no pide a quien ya tiene su ausencia dicha o su actividad tecleada de ese día (pásale
+    `actividades`). La hoja para firmar avisa si HOY todavía no está registrado. Lo que nadie registró la SEMANA
+    PASADA (`atrasadosDeAntes`) se recuerda toda esta semana, sólo si esa semana se usó la app y no se cerró, y sólo
+    los días posteriores al primero registrado de esa semana.
+  - **La hora de la comida se AVISA al poner las marcas** (`ponerMarcas` en `ElDia.jsx`: `pista`): entre dos cortes que
+    no se tocan queda un rato sin pintar, «por aclarar» (un décimo del día de cada quien no llega a ninguna parcela) hasta
+    que alguien toca «La comida (13–14) fue descanso». Sólo avisa; decirlo sigue siendo un toque de una persona. Si debe
+    ser regla del rancho es decisión pendiente (va con los cortes, con Miguel): **no lo aclares solo**.
+  - En un papel que se firma la semana va en palabras: `periodoEnPalabras` («del lunes 7 al domingo 13 de diciembre de
+    2026»), en la hoja para firmar y en la ventana del pago. El navegador de semanas de Pagos sigue con la fecha corta.
+  - En el recorrido, el reloj de la nube de imitación avanza ANTES que el del teléfono (`avanza`): si no, la app mide
+    —bien— que el teléfono va adelantado y lo dice.
+  - **Pendientes, y son decisiones del rancho** (no las construyas sin que Luis lo diga): el horario del sábado (con 8
+    horas para todos los días, un sábado hasta la 1 deja 23 salidas «por revisar»; el pago no cambia), registrar el pago
+    de todos de un jalón (hoy dos toques por persona), la foto de la hoja firmada como comprobante de la semana, y un día
+    que no se trabajó para nadie (festivo).
 - **EL AGRÓNOMO DICE QUÉ HAY SEMBRADO (Luis, 5 dic: «adelante con todo»; hoja 60).** Lo que se le dio, y nada más: dar de
   alta y corregir SIEMBRAS (el Calendario es suyo también: `PANTALLAS_DE.agronomo`), borrar sólo las que subió su cuenta,
   y de una PARCELA que ya existe sólo sus hectáreas y su cultivo. **La letra chica vive en `permisos_rol`** (tres columnas:
@@ -885,7 +940,11 @@ Usuarios reales de la app:
   suelto, porque `<Ic>` cae a una etiqueta genérica cuando no encuentra el nombre.
 - **Tema claro/oscuro**: `aplicarTemaGuardado()` corre antes del primer render y
   `<ThemeBtn/>` lo cambia. Cualquier color nuevo va como variable CSS, nunca
-  quemado, o se rompe en uno de los dos temas.
+  quemado, o se rompe en uno de los dos temas. **Y un color que se usa tiene que EXISTIR** (`src/colores.test.js`,
+  5 dic): `--green`, `--danger`, `--surface2`, `--text-muted` y `--bg-2` se usaron en una docena de lugares sin estar
+  definidos; el navegador no avisa, sólo deja de pintar (lo que «quedó bien» no salía verde ni lo que falló, rojo).
+  Ahora son otro nombre de los que sí existen (`--green:var(--safe)`…), declarado en los DOS temas: el claro redefine
+  los colores en `.app`, no en la raíz, y un nombre que apunta a otro se resuelve donde se declara.
 - **Despliegue**: GitHub (`luispachap/agrogestionpya`, rama
   `produccion/base-vigente`) → Vercel, proyecto `agrogestion-operacion`. Se
   publica SÓLO mandando esa rama a producción a propósito; Vercel omite todo lo
@@ -1225,6 +1284,11 @@ Después de **cada** cambio en `App.jsx`, en este orden:
   pruebas no la trae. Al primer superadministrador no lo dejó entrar con su
   código de arranque. Toda sentencia dice cuál renglón (`where id = 'unico'`),
   y `src/hojasSql.test.js` lo vigila.
+- **Un recorrido que falla «a veces»** (5 dic, `auditoria_identidad`, con la máquina cargada): con la hora DETENIDA
+  (`clock.pause_at`) los reintentos de la librería de la base no corren. Si la nube de imitación se cae a media
+  renovación de sesión, la bajada del teléfono termina hasta soltar el reloj y cambia el orden de lo que la prueba
+  espera. Antes de tirar la nube, deja que los teléfonos terminen lo que traían. Era de la prueba, no de la app; se
+  reprodujo tirando la nube en el mismo instante del brinco de hora. Una falla que no se repite se explica, no se ignora.
 - **Un dato que falta no es un cero**: `leerTodo()` convertía en lista vacía toda
   tabla que fallara al bajar, y la utilidad salía igual de verde. Ahora devuelve
   `_fallas` y `_topes` y la app lo dice en una banda arriba.

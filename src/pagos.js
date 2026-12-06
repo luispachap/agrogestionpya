@@ -147,6 +147,31 @@ export function semanaDe({ trabajador, desde, hasta, hoy, devengado = [], activi
     sinRegistro: dias.filter(d => d.estado === "sin_registro").map(d => d.fecha), presentesSinDetalle: dias.filter(d => d.paseLista).map(d => d.fecha), provisional: dias.some(d => d.provisional) };
 }
 
+// ── Los días que nadie registró ────────────────────────────────────────────
+// Un día en que le tocaba venir a la gente y de NADIE hay nada —ni checó, ni se le pintó, ni tiene actividad, ni
+// ausencia, ni pase de lista— no son veintitrés personas que «no vinieron y nadie ha dicho por qué»: es un día que no
+// se registró en la app (todavía no acaba, o se empezó a usar a media semana). Salió al recorrer la primera semana
+// (5 dic): cada mañana, hasta que alguien registraba el día, la app decía que no había venido nadie. Se pregunta UNA
+// vez por día, no una por persona. No cambia el pago: ese día sigue sin contar hasta que se registre o se diga qué pasó.
+// Con menos de `minimo` personas no se supone nada: si de una sola persona no hay nada, la pregunta es por ella.
+const DICEN_ALGO_DEL_DIA = new Set(["marca", "asignacion", "destajo", T_AUSENCIA]);
+const deQuienes = (e) => [e.datos?.trabajadorId, ...(e.datos?.trabajadorIds || []), ...(e.datos?.produccion || []).map(x => x?.trabajadorId)].filter(Boolean);
+// De quién hay ALGO cada día (una marca, una celda pintada, un destajo, una actividad tecleada, una ausencia o el pase de
+// lista). No dice que trabajó ni que se le paga: sólo que ese día alguien registró algo de esa persona.
+export function registradosPorDia({ personas = [], eventos = [], actividades = [], asistencia = [], desde, hasta } = {}) {
+  const gente = (personas || []).filter(p => p && p.activo !== false && !p._porBaja), ids = new Set(gente.map(p => p.id)), por = new Map();
+  const anota = (f, id) => { if (!f || f < desde || f > hasta || !ids.has(id)) return; if (!por.has(f)) por.set(f, new Set()); por.get(f).add(id); };
+  for (const e of vigentes(eventos)) if (DICEN_ALGO_DEL_DIA.has(e.tipo)) for (const id of deQuienes(e)) anota(e.fecha, id);
+  for (const a of actividades || []) if (a && !a.cancelado && a.estado !== "rechazado") anota(a.fecha, a.registradoPor?.id || a.trabajadorId);
+  for (const a of asistencia || []) if (a && a.presente === true) anota(a.fecha, a.trabajadorId);
+  return { gente, por };
+}
+export function diasSinNadie({ desde, hasta, hoy, minimo = 3, ...resto } = {}) {
+  if (!desde || !hasta || !hoy) return [];
+  const { gente, por } = registradosPorDia({ ...resto, desde, hasta });
+  return diasEntre(desde, hasta > hoy ? hoy : hasta).filter(f => !por.has(f) && gente.filter(p => leToca(p, f) && (!p.fechaIngreso || p.fechaIngreso <= f)).length >= minimo);
+}
+
 // ── Cuadrillas y temporales: a quién se le entrega ─────────────────────────
 // Una cuadrilla = una cuenta, la de su responsable. Un temporal independiente =
 // su propia cuenta. `partes`: los pagos que salen de `costoDeCuadrillas`.

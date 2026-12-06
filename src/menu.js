@@ -269,6 +269,7 @@ export function buscarEnMenu(rol, texto) {
 export const TARJETAS = {
   empezar: { nombre: "Para empezar", icono: "🏁", sub: "Por dónde se empieza: lo de hoy, los PIN y las parcelas", perfiles: ["admin"] },
   preguntas: { nombre: "AgroGestión te pregunta", icono: "💬", sub: "Lo que le falta saber a la app, una pregunta a la vez", perfiles: ["admin", "agronomo"] },
+  hoy: { nombre: "El trabajo de hoy", icono: "📋", sub: "La tabla de hoy y los días de la semana que faltan de registrar", perfiles: ["admin"] },
 };
 const quitadasDe = (p) => (Array.isArray(p?.quitadas) ? [...new Set(p.quitadas.filter(id => TARJETAS[id]))] : []);
 export const estaQuitada = (prefs, id) => quitadasDe(prefs).includes(id);
@@ -277,7 +278,7 @@ export const ponerTarjeta = (prefs, id) => (estaQuitada(prefs, id) ? { ...prefs,
 // Lo que se le ofrece VOLVER A PONER: lo que esta persona quitó, es de su perfil y HOY tendría algo que decir. Una
 // tarjeta que no enseñaría nada no se ofrece: ponerla y que no salga nada es peor que no ofrecerla.
 // `estado` lo arma quien tiene los datos: { preguntas: cuántas hay por contestar, delCampo: si ninguna es suya,
-// empezar: si todavía no hay ningún día de trabajo registrado }.
+// empezar: si todavía no hay ningún día de trabajo registrado, hoy: si ya hay alguno y hay gente dada de alta }.
 export function tarjetasPorVolver(rol, prefs, estado = {}) {
   return Object.keys(TARJETAS).filter(id => estaQuitada(prefs, id) && TARJETAS[id].perfiles.includes(rol)).map(id => {
     if (id !== "preguntas") return estado[id] ? { id, ...TARJETAS[id], dice: TARJETAS[id].sub } : null;

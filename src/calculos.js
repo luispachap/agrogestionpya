@@ -391,6 +391,23 @@ export function calcularCostoManoObra(actividades, trabajadores) {
 // enseña y la base de sus prestaciones.
 export const DIAS_DE_SIEMPRE = [1, 2, 3, 4, 5, 6];
 export const diaDeLaSemana = (fecha) => { const d = new Date(fecha + "T12:00:00Z").getUTCDay(); return d === 0 ? 7 : d; };
+// UN DÍA EN PALABRAS, como se dice en el rancho: «lunes 7». Donde lo lee una persona no va 2026-12-07.
+const NOMBRE_DEL_DIA = ["", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+export const diaConNombre = (fecha) => (/^\d{4}-\d{2}-\d{2}$/.test(String(fecha || "")) ? `${NOMBRE_DEL_DIA[diaDeLaSemana(fecha)]} ${Number(String(fecha).slice(8))}` : "");
+// Varios días en una frase: «lunes 7», «lunes 7 y martes 8», «lunes 7, martes 8 y jueves 10».
+// Un periodo como va en un papel que se firma: «del lunes 7 al domingo 13 de diciembre de 2026». Si cambia el mes o el
+// año, cada fecha lleva lo suyo. Lo que no es una fecha no se inventa.
+const NOMBRE_DEL_MES = ["", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+export const periodoEnPalabras = (desde, hasta) => {
+  const esFecha = (f) => /^\d{4}-\d{2}-\d{2}$/.test(String(f || ""));
+  if (!esFecha(desde) || !esFecha(hasta)) return "";
+  const anio = (f) => f.slice(0, 4), mes = (f) => NOMBRE_DEL_MES[Number(f.slice(5, 7))];
+  const fin = `${diaConNombre(hasta)} de ${mes(hasta)} de ${anio(hasta)}`;
+  if (desde === hasta) return `el ${fin}`;
+  const ini = anio(desde) !== anio(hasta) ? `${diaConNombre(desde)} de ${mes(desde)} de ${anio(desde)}` : mes(desde) !== mes(hasta) ? `${diaConNombre(desde)} de ${mes(desde)}` : diaConNombre(desde);
+  return `del ${ini} al ${fin}`;
+};
+export const diasConNombre = (fechas) => { const l = (fechas || []).map(diaConNombre).filter(Boolean); return l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`; };
 const diasDelCalendario = (t) => (Array.isArray(t?.diasAsistencia) && t.diasAsistencia.length ? [...new Set(t.diasAsistencia.map(Number))].sort((a, b) => a - b) : DIAS_DE_SIEMPRE);
 // EL SALARIO DIARIO DE LEY (Luis, 23 nov): «el aguinaldo se calcula en base a salario semanal entre 7, ése es el
 // verdadero salario diario». La semana entre 7 es la base de aguinaldo, vacaciones, prima, finiquito y salario integrado.

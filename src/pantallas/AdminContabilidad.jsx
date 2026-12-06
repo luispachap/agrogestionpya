@@ -2,7 +2,7 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { unico } from "../calculos.js";
 import { quizaRepetidos, marcarDistintos } from "../repetidos.js";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { estadoDeCompra, posibleDuplicado, esParaAlmacen } from "../compras.js";
 import { resultadoPorCultivo } from "../ciclos.js";
 import { NOMBRE_DE_FLUJO, DESTINOS_DE_INSUMO, insumosPorClasificar, comprasQuizaDobles } from "../resultado.js";
@@ -27,6 +27,11 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
   const [ingForm, setIngForm] = useState(FORM_ING);
   const [egForm, setEgForm] = useState(FORM_EG);
   const egFileRef = useRef(null);
+  // Lo que falta y lo que quedó guardado se dicen en la pantalla (antes: una ventana del navegador, o nada).
+  const [falta, setFalta] = useState("");
+  const [guardado, setGuardado] = useState("");
+  // «Guardado» es un aviso de paso: se quita solo a los pocos segundos (el registro ya está en su pestaña).
+  useEffect(() => { if (!guardado) return; const t = setTimeout(() => setGuardado(""), 8000); return () => clearTimeout(t); }, [guardado]);
 
   const catIngreso = [["venta_cosecha", "Venta de cosecha"], ["venta_subproducto", "Subproducto"], ["apoyo", "Apoyo/subsidio"], ["otro", "Otro ingreso"]];
   const catEgreso = [["servicios", "Servicios (luz, agua)"], ["maquinaria", "Renta de maquinaria"], ["mano_obra", "Mano de obra externa"], ["transporte", "Transporte/flete"], ["insumos", "Insumos (fertilizante, agroquímico, combustible…)"], ["administrativo", "Administrativo"], ["financiero", "Financiero/intereses"], ["otro", "Otro gasto"]];
@@ -47,7 +52,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
   };
 
   const guardarIngreso = () => {
-    if (!ingForm.concepto || !ingForm.monto) { alert("Completa concepto y monto"); return; }
+    if (!ingForm.concepto || !ingForm.monto) { setFalta("Falta el concepto o el monto."); return; }
     const p = data.parcelas.find(x => x.id === ingForm.parcelaId);
     const cant = parseFloat(ingForm.cantidad) || 0;
     const costoVenta = parseFloat(ingForm.costoVenta) || 0;
@@ -60,11 +65,13 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
       // Si la venta es de cosecha y tiene parcela, vincular la cantidad al inventario de cosecha
       cosechaCantidad: (ingForm.categoria === "venta_cosecha" && ingForm.parcelaId) ? cant : 0,
     });
+    setFalta(""); setGuardado(`Ingreso guardado: ${ingForm.concepto}, ${fmt(montoBruto - costoVenta)}.`);
     setIngForm(FORM_ING); setShowForm(null);
   };
   const guardarEgreso = () => {
-    if (!egForm.concepto || !egForm.monto) { alert("Completa concepto y monto"); return; }
+    if (!egForm.concepto || !egForm.monto) { setFalta("Falta el concepto o el monto."); return; }
     add("egresos", { ...egForm, id: `eg${unico()}`, monto: parseFloat(egForm.monto) || 0, parcelaId: egForm.parcelaId || null, vehiculoId: egForm.parcelaId ? null : egForm.vehiculoId || null });
+    setFalta(""); setGuardado(`Gasto guardado: ${egForm.concepto}, ${fmt(parseFloat(egForm.monto) || 0)}${egForm.ticket ? ", con su comprobante" : ""}.`);
     setEgForm(FORM_EG); setShowForm(null);
   };
   // Disponible de cosecha de la parcela elegida en el form de ingreso
@@ -74,7 +81,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
     <div>
       <div className="top-bar">
         <h2>Finanzas</h2>
-        <button className="btn btn-accent btn-sm" onClick={() => setShowForm(showForm ? null : "menu")}>{showForm ? "✕" : "+ Movimiento"}</button>
+        <button className="btn btn-accent btn-sm" onClick={() => { setShowForm(showForm ? null : "menu"); setFalta(""); setGuardado(""); }}>{showForm ? "✕" : "+ Movimiento"}</button>
       </div>
       <div className="tabs-pill">
         {[["flujo", "Flujo de efectivo"], ["resultados", "Resultados"], ["ingresos", "Ingresos"], ["egresos", "Egresos"], ["compras", "Compras"]].map(([v, lb]) => (
@@ -82,6 +89,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
         ))}
       </div>
 
+      {guardado && !showForm && <div className="section-pad" style={{ paddingBottom: 0 }}><div className="card" role="status" style={{ borderColor: "var(--green)", marginBottom: 0 }}><div className="text-sm">{guardado}</div></div></div>}
       {showForm === "menu" && (
         <div className="section-pad">
           <div className="option-grid">
@@ -143,6 +151,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                 <option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option><option value="cheque">Cheque</option>
               </select>
             </div>
+            {falta && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginBottom: 8 }}>{falta}</div>}
             <button className="btn btn-accent" onClick={guardarIngreso}>Guardar Ingreso</button>
           </div>
         </div>
@@ -151,7 +160,9 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
       {showForm === "egreso" && (
         <div className="section-pad">
           <div className="card ab captura">
-            <div className="card-title">Nuevo Egreso</div>
+            {/* El comprobante va ARRIBA: abajo quedaba tapado por el botón de guardar, que va fijo, y nada decía que estaba ahí. */}
+            <div className="flex-b" style={{ gap: 8, marginBottom: 10 }}><div className="card-title" style={{ margin: 0 }}>Nuevo Egreso</div>
+              <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={egForm.ticket ? "Cambiar el comprobante" : "Adjuntar el comprobante"} onClick={() => egFileRef.current?.click()}><Ic e="📷" /> {egForm.ticket ? "Cambiar comprobante" : "Comprobante"}</button></div>
             <div className="form-group"><label className="form-label">Concepto</label><input className="inp" placeholder="Ej: Pago de electricidad" value={egForm.concepto} onChange={e => setEgForm(f => ({ ...f, concepto: e.target.value }))} /></div>
             <div className="inp-row"><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Monto ($)</label><input type="number" className="inp" value={egForm.monto || ""} onChange={e => setEgForm(f => ({ ...f, monto: e.target.value }))} /></div><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Fecha</label><input type="date" className="inp" value={egForm.fecha} onChange={e => setEgForm(f => ({ ...f, fecha: e.target.value }))} /></div></div>
             {(() => { const d = posibleDuplicado({ fecha: egForm.fecha, monto: egForm.monto }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [] }); return d.length ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay algo capturado por ese mismo importe en esos días ({d.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es lo mismo, no lo captures otra vez: se contaría dos veces.</div> : null; })()}
@@ -188,11 +199,10 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
               </select>
             </div></div>
             <input ref={egFileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleTicket} />
-            {egForm.ticket
-              ? <div style={{ marginBottom: 12 }}><Foto src={egForm.ticket} alt="ticket" className="parcela-foto" /></div>
-              : <button className="btn btn-outline mb-3" onClick={() => egFileRef.current?.click()}><Ic e="📷" /> Adjuntar comprobante</button>}
-            {egForm.ticket && <button className="btn btn-outline mb-3" onClick={() => egFileRef.current?.click()}><Ic e="📷" /> Cambiar comprobante</button>}
-            <button className="btn btn-accent" onClick={guardarEgreso}>Guardar Egreso</button>
+            {egForm.ticket && <div style={{ marginBottom: 12 }}><Foto src={egForm.ticket} alt="comprobante" className="parcela-foto" /></div>}
+            {/* El aviso va pegado arriba del botón, en el pie fijo: suelto en la forma podía quedar fuera de la pantalla. */}
+            <div className="captura-pie">{falta && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginBottom: 8 }}>{falta}</div>}
+              <button className="btn btn-accent" onClick={guardarEgreso}>Guardar Egreso</button></div>
           </div>
         </div>
       )}

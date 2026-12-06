@@ -15,6 +15,7 @@
 //   · Con la semana cerrada no se pinta (se reabre con motivo).
 // ═════════════════════════════════════════════════════════════════════════════
 import { vigentes } from "./eventos.js";
+import { sumarDias } from "./calculos.js";
 import { asignar, terminar, ajusteVigente, TIPO_ASIGNACION, TIPO_FIN } from "./cuadrillas.js";
 import { jornadasDe, marcasDe, marcaQueFalto } from "./checador.js";
 import { vigentesDelPlan } from "./asignaciones.js";
@@ -141,7 +142,8 @@ export function paraPintarEnGrupo(tabla) {
 }
 // A quiénes les falta SÓLO la salida: se les puso a mano la entrada a media jornada (su último corte no acababa).
 export function conSoloLaEntradaPuesta(eventos, { fecha, trabajadorIds = [] }) {
-  return trabajadorIds.filter(id => { const m = marcasDe(eventos, { trabajadorId: id, fecha }); return m.length === 1 && m[0].datos.sentido === "entrada" && m[0].datos.via === "correccion"; });
+  const por = new Map(); for (const m of marcasDe(eventos, { fecha })) { const id = m.datos.trabajadorId; if (!por.has(id)) por.set(id, []); por.get(id).push(m); }
+  return trabajadorIds.filter(id => { const m = por.get(id) || []; return m.length === 1 && m[0].datos.sentido === "entrada" && m[0].datos.via === "correccion"; });
 }
 // El último porqué que ESTA persona escribió al poner marcas a mano («todavía no hay checador»): se le propone la
 // siguiente vez para que no lo teclee todos los días. Sólo se propone: lo confirma o lo cambia quien pone la marca.
@@ -149,6 +151,33 @@ export function ultimoMotivoDeMarcas(eventos, quienId) {
   const l = vigentes(eventos).filter(e => e.tipo === "marca" && e.datos?.via === "correccion" && e.quien?.id === quienId && String(e.datos.motivo || "").trim())
     .sort((a, b) => String(a.capturado || "").localeCompare(String(b.capturado || "")) || a.id.localeCompare(b.id));
   return l.length ? String(l[l.length - 1].datos.motivo).trim() : "";
+}
+
+// DE QUÉ DÍA SE COPIA. «Copiar lo de ayer» no servía los lunes (ayer fue domingo y no hay nada pintado) ni al poner al
+// corriente un día atrasado: había que armar los pinceles otra vez. Se copia del día más cercano HACIA ATRÁS que tenga
+// algo pintado (hasta una semana); si no hay ninguno —se está registrando un día anterior al primero— del más cercano
+// hacia adelante, sin pasar de hoy. La pantalla dice de cuál («Copiar lo del sábado 5»): copiar sigue siendo un toque
+// de una persona, que después quita o cambia lo que ese día fue distinto.
+export function diaParaCopiar(eventos, { fecha, hoy, alcance = 7 } = {}) {
+  if (!fecha) return null;
+  const conAlgo = new Set(vigentes(eventos).filter(e => e.tipo === TIPO_ASIGNACION && e.datos?.corte).map(e => e.fecha));
+  const tiene = (f) => conAlgo.has(f) && [...celdasDelDia(eventos, { fecha: f }).values()].some(c => c.valor);
+  for (let k = 1; k <= alcance; k++) { const f = sumarDias(fecha, -k); if (tiene(f)) return { fecha: f, ayer: k === 1, despues: false }; }
+  for (let k = 1; k <= alcance; k++) { const f = sumarDias(fecha, k); if (hoy && f > hoy) break; if (tiene(f)) return { fecha: f, ayer: false, despues: true }; }
+  return null;
+}
+// QUIÉNES ESTÁN PINTADOS Y SIN ENTRADA NI SALIDA un día. Pintar no es pagar: sin marcas su tiempo «no se sabe» y ese día
+// no cuenta. En Pagos no son gente que «no vino»: son gente a la que le falta la entrada y la salida, y se arregla en la
+// tabla de ese día con un toque.
+// De quien ya se dijo qué pasó ese día (una ausencia) o tiene su actividad tecleada, ya no se pide: su día está explicado
+// por otro lado, y seguirlo pidiendo es una alarma que no se puede apagar.
+export function pintadosSinMarcas(eventos, { fecha, personas = [], hoy, ahora, actividades = [] } = {}) {
+  const pintados = new Set([...celdasDelDia(eventos, { fecha })].filter(([, c]) => c.valor).map(([k]) => k.split("|")[0]));
+  if (!pintados.size) return [];
+  const checaron = new Set(jornadasDe(eventos, { fecha, hoy, ahora }).map(j => j.trabajadorId));
+  const explicado = new Set(vigentes(eventos).filter(e => e.tipo === "ausencia" && e.fecha === fecha).map(e => e.datos?.trabajadorId));
+  for (const a of actividades || []) if (a && a.fecha === fecha && !a.cancelado && a.estado !== "rechazado" && !a._deEventos) explicado.add(a.registradoPor?.id || a.trabajadorId);
+  return (personas || []).filter(p => p && pintados.has(p.id) && !checaron.has(p.id) && !explicado.has(p.id)).map(p => p.id);
 }
 
 // Repetir: lo que tenía cada persona en un corte (o ayer), en otro corte de hoy. Sólo propone las celdas; pintar es aparte.

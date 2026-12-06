@@ -3,7 +3,7 @@ registrar una actividad y que NINGUNO pida deslizar para encontrar el botón; qu
 los campos de número abran el teclado de números; que lo que se toca tenga buen tamaño; que una lista larga se pueda
 buscar; y que una parcela sin datos no diga «undefined».
 Uso:  npx vite --port 5173 &   →   python3 pruebas/facilidad_navegador.py"""
-import os, sys, pathlib
+import os, sys, pathlib, base64
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
 g = {"__file__": str(aqui / "recorrido_navegador.py")}
@@ -18,6 +18,7 @@ g["SEMILLA"].update({
     "parcelas": [{"id": f"p-sf{i}", "nombre": f"SAN INVENTADO {i}", "ranchoId": "r-sf"} for i in range(1, 11)] + [{"id": "p-ca", "nombre": "EL CANAL", "ranchoId": "r-ca"}],
 })
 ir = lambda pg, p: (pg.evaluate("p => window.__agroIr(p)", p), pg.wait_for_timeout(600))
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")   # una foto de un punto
 toques = []
 def tocar(pg, loc, que):
     """Un toque de persona: lo que se toca tiene que estar A LA VISTA (sin deslizar) y no tapado por otra cosa."""
@@ -35,7 +36,7 @@ with sync_playwright() as p:
     def abre(tarjeta, clave, ancho=390, alto=800):
         ctx = b.new_context(viewport={"width": ancho, "height": alto})
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-        pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: d.accept())
+        pg = ctx.new_page(); pg.errs = []; pg.ventanas = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: (pg.ventanas.append(d.message), d.accept()))
         g["sembrar"](pg); g["entrar"](pg, tarjeta, clave); pg.wait_for_timeout(500)
         if pg.locator(".enf").count(): pg.locator(".enf").last.click(); pg.wait_for_timeout(300)
         return pg
@@ -152,6 +153,43 @@ with sync_playwright() as p:
     caso("pagarle a alguien lo de su semana son dos toques, sin deslizar dentro de la ventana", len(toques) == 2 and not resumen(), resumen() or [t[0] for t in toques])
     tx = A.locator(".card", has_text="CARLA INVENTADA").first.inner_text()
     caso("queda entregado y sin pendiente", "Entregado\n$350" in tx.replace("\n\n", "\n") and "Pendiente\n$0" in tx.replace("\n\n", "\n"), tx[:300])
+    # ── 9 · Un gasto en Finanzas, con su comprobante ──
+    ir(A, "contabilidad"); toques.clear(); A.ventanas.clear()
+    tocar(A, A.get_by_role("button", name="+ Movimiento"), "+ Movimiento")
+    tocar(A, A.locator(".option-card", has_text="Registrar Egreso"), "Registrar Egreso")
+    caso("al capturar un gasto el flotante se quita", A.locator(".ai-fab").is_hidden())
+    tocar(A, A.get_by_role("button", name="Guardar Egreso"), "Guardar (vacío)"); A.wait_for_timeout(200)
+    caso("lo que falta se dice en la pantalla, no en una ventana del navegador", "Falta el concepto o el monto." in A.locator(".card.captura [role=alert]").inner_text() and not A.ventanas, A.ventanas)
+    toques.clear()
+    tocar(A, A.get_by_placeholder("Ej: Pago de electricidad"), "el concepto"); A.keyboard.type("RECIBO DE LUZ INVENTADO")
+    tocar(A, A.locator(".card.captura input[type=number]").first, "el monto"); A.keyboard.type("4850")
+    comp = A.get_by_role("button", name="Adjuntar el comprobante"); c = comp.bounding_box(); g_ = A.get_by_role("button", name="Guardar Egreso").bounding_box()
+    caso("el comprobante se adjunta desde arriba de la tarjeta: a la vista y sin que lo tape el botón de guardar (estaba debajo de él)", bool(c and g_) and c["y"] >= 0 and c["y"] + c["height"] <= g_["y"], [c, g_])
+    A.locator(".card.captura input[type=file]").set_input_files({"name": "ticket.png", "mimeType": "image/png", "buffer": PNG}); A.wait_for_timeout(500)
+    caso("con la foto puesta, el botón ofrece cambiarla", A.get_by_role("button", name="Cambiar el comprobante").count() == 1)
+    tocar(A, A.get_by_role("button", name="Guardar Egreso"), "Guardar"); A.wait_for_timeout(600)
+    d = A.evaluate("() => JSON.parse(localStorage.getItem('agro_v8:local'))"); eg = [e for e in d.get("egresos") or [] if e.get("concepto") == "RECIBO DE LUZ INVENTADO"]
+    caso("un gasto (concepto, monto y guardar) son tres toques en su formulario, y ninguno pidió deslizar ni estaba tapado", len(toques) == 3 and not resumen(), resumen() or [t[0] for t in toques])
+    caso("quedó guardado una vez, con su comprobante, y la pantalla lo dice (antes no decía nada)", len(eg) == 1 and float(eg[0]["monto"]) == 4850 and bool(eg[0].get("ticket")) and A.locator("[role=status]", has_text="Gasto guardado: RECIBO DE LUZ INVENTADO, $4,850, con su comprobante.").count() == 1,
+         [eg and {k: str(eg[0].get(k))[:40] for k in ("monto", "ticket")}, A.locator("[role=status]").all_inner_texts()])
+    # ── 10 · La compra de un insumo que no está en la lista ──
+    ir(A, "compras-insumos"); toques.clear(); A.ventanas.clear()
+    tocar(A, A.get_by_role("button", name="Registrar compra"), "Registrar (vacío)"); A.wait_for_timeout(200)
+    caso("en la compra, lo que falta también se dice en la pantalla", "Elige el insumo" in A.locator(".card.captura [role=alert]").inner_text() and not A.ventanas, A.ventanas)
+    toques.clear(); f = A.locator(".card.captura")
+    tocar(A, f.locator("select").first, "el insumo"); f.locator("select").first.select_option("__nuevo__"); A.wait_for_timeout(250)
+    tocar(A, f.locator(".form-group", has=A.locator("label", has_text="Nombre del nuevo insumo")).locator("input"), "el nombre"); A.keyboard.type("UREA INVENTADA")
+    tocar(A, f.locator("input[type=number]").nth(0), "la cantidad"); A.keyboard.type("40")
+    tocar(A, f.locator("input[type=number]").nth(1), "el costo"); A.keyboard.type("37600")
+    tocar(A, A.get_by_role("button", name="Registrar compra"), "Registrar"); A.wait_for_timeout(700)
+    d = A.evaluate("() => JSON.parse(localStorage.getItem('agro_v8:local'))")
+    inv = [i for i in d.get("inventario") or [] if i.get("nombre") == "UREA INVENTADA"]; eg = [e for e in d.get("egresos") or [] if "UREA INVENTADA" in (e.get("concepto") or "")]
+    caso("la compra de un insumo nuevo son cinco toques y ninguno pidió deslizar ni estaba tapado", len(toques) == 5 and not resumen(), resumen() or [t[0] for t in toques])
+    caso("entró al inventario (40 a $940) y dejó su gasto como compra para el almacén, a nombre del perfil que de verdad la registró (decía siempre «agrónomo»)",
+         len(inv) == 1 and float(inv[0]["existencia"]) == 40 and abs(float(inv[0]["costo_unit"]) - 940) < 0.01 and len(eg) == 1 and eg[0].get("destinoInsumo") == "inventario" and (eg[0].get("registradoPor") or {}).get("rol") == "admin", [inv, eg and eg[0].get("registradoPor")])
+    caso("y lo dice en la pantalla, sin ventana del navegador: cuánto, de qué y que su costo cuenta cuando se use", not A.ventanas and A.locator("[role=status]", has_text="Compra registrada: 40 kg de UREA INVENTADA por $37,600. Entró al inventario; su costo contará cuando se use.").count() == 1, [A.ventanas, A.locator("[role=status]").all_inner_texts()])
+    A.locator(".card.captura input[type=number]").nth(1).click(); A.keyboard.type("37600"); A.wait_for_timeout(250)
+    caso("si se va a registrar otra vez el mismo importe, avisa que ya hay algo capturado por esa cantidad en esos días (no bloquea)", "ya hay algo capturado por ese mismo importe" in A.locator(".card.captura").inner_text(), A.locator(".card.captura").inner_text()[-300:])
     caso("ninguna pantalla tronó", not (E.errs or T.errs or A.errs or C.errs), (E.errs + T.errs + A.errs + C.errs)[:2])
 malos = res.count(False)
 print(f"\n{len(res) - malos}/{len(res)} pasan")

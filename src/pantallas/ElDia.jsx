@@ -1,11 +1,11 @@
 // La pantalla «ElDia» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { unico } from "../calculos.js";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { estaVigente } from "../eventos.js";
 import { anotarTareas, aclararTiempo } from "../cuadrillas.js";
 import { estadoDeSemana } from "../cierres.js";
-import { cortesVigentes, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, hayQuePreguntarSiTermino } from "../cortes.js";
+import { cortesVigentes, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, diaParaCopiar, hayQuePreguntarSiTermino } from "../cortes.js";
 import { traerPronostico, planDelDia } from "../clima.js";
 import { planDelDia as planMandadoDe, quitarAsignacion, cambiarAsignacion } from "../asignaciones.js";
 import { experienciaObservada, catalogoEn as catalogoDeActividades } from "../actividades.js";
@@ -15,7 +15,7 @@ import { loQueVaAFaltar } from "../prediccion.js";
 import { sugerenciasDeContinuidad, registrarAvance, UNIDADES_DE_AVANCE } from "../avances.js";
 import { comoPuedeOir, dictar, grabar } from "../dictado.js";
 import { Ic, fechaLarga } from "../icons.jsx";
-import { fmt, sumarDias } from "../calculos";
+import { fmt, sumarDias, diaConNombre } from "../calculos";
 import { today, siembraEnFecha, AvisoReentrada, horaCorta, ReglasDelRancho } from "../piezas.jsx";
 
 /* ════════════ EL DÍA ════════════ */
@@ -47,9 +47,9 @@ const capital = (t) => { const s = String(t || "").trim(); return s ? s[0].toUpp
 // A quién agregó cada quien a mano a la tabla de un día. Vive aquí (no en la pantalla) para que no se pierda al ir a otra
 // pantalla y volver: no es un dato del rancho, no se guarda ni sube; lo pintado sí.
 const AGREGADOS_A_MANO = {};
-function TablaPorCortes({ data, add, session }) {
+function TablaPorCortes({ data, add, session, fechaInicial = null }) {
   const hoy = today();
-  const [fecha, setFecha] = useState(hoy);
+  const [fecha, setFecha] = useState(/^\d{4}-\d{2}-\d{2}$/.test(fechaInicial || "") && fechaInicial <= hoy ? fechaInicial : hoy);
   const [pinceles, setPinceles] = useState([]);           // [{ parcelaId, vehiculoId, vehiculo, beneficiaId, actividad }]
   const [sel, setSel] = useState(null);                    // la llave del pincel, o "borrar"
   const [nuevo, setNuevo] = useState({ donde: "", beneficiaId: "", actividad: "" });
@@ -108,14 +108,17 @@ function TablaPorCortes({ data, add, session }) {
     if (!grupos.size) { setDice(`En ${c0.nombre} no hay a quién repetirle (o en ${c1.nombre} ya están pintados).`); return; }
     for (const { v, ids } of grupos.values()) aplicar(ids, c1.id, v, true);
   };
+  // De qué día se copia: de ayer, o del más cercano con algo pintado (un lunes, ayer fue domingo; un día atrasado).
+  const origenDeCopia = useMemo(() => diaParaCopiar(data.eventos, { fecha, hoy }), [data.eventos, fecha, hoy]);
   const copiarAyer = () => {
-    const ayer = sumarDias(fecha, -1); const celdas = celdasDelDia(data.eventos, { fecha: ayer }); let hubo = 0;
+    const ayer = origenDeCopia?.fecha || sumarDias(fecha, -1); const celdas = celdasDelDia(data.eventos, { fecha: ayer }); let hubo = 0;
     for (const c of cortes) {
       const grupos = new Map();
       for (const id of delGrupo) { const v = valorDeCelda(celdas, id, c.id); if (!v || valorDeCelda(t.celdas, id, c.id)) continue; const k = llave(v); if (!grupos.has(k)) grupos.set(k, { v, ids: [] }); grupos.get(k).ids.push(id); }
       for (const { v, ids } of grupos.values()) if (aplicar(ids, c.id, v, true)) hubo++;
     }
-    if (!hubo) setDice(delGrupo.length ? "Ayer no hay nada pintado de la gente que está hoy en la tabla (o ya está pintado, o sus cortes todavía no empiezan)." : "Primero pon a la gente en la tabla: se copia lo de ayer de quien esté en ella.");
+    const deCual = origenDeCopia && !origenDeCopia.ayer ? `El ${diaConNombre(ayer)}` : "Ayer";
+    if (!hubo) setDice(delGrupo.length ? `${deCual} no hay nada pintado de la gente que está hoy en la tabla (o ya está pintado, o sus cortes todavía no empiezan).` : `Primero pon a la gente en la tabla: se copia lo ${origenDeCopia && !origenDeCopia.ayer ? `del ${diaConNombre(ayer)}` : "de ayer"} de quien esté en ella.`);
   };
   // El plan de cada quien (las indicaciones de siempre) y «pintar como el plan».
   const planDe = (id) => (data.indicaciones || []).filter(i => i && i.tipo === "tarea" && i.fecha === fecha && i.asignadoA === id && !i.cancelado && !["cancelada", "cambiada"].includes(i.estado));
@@ -131,9 +134,11 @@ function TablaPorCortes({ data, add, session }) {
   // La comida: el rato entre dos cortes que no se tocan. Para quien checó y se pintó antes y después, un toque lo aclara
   // como descanso autorizado (lo dice una persona; si no, queda «por aclarar» como siempre).
   const huecos = cortes.slice(1).map((c, j) => ({ antes: cortes[j], despues: c })).filter(h => h.antes.hasta < h.despues.desde);
+  const rotuloDeHueco = (h) => `${h.antes.hasta.replace(/^0/, "").replace(/:00$/, "")}–${h.despues.desde.replace(/^0/, "").replace(/:00$/, "")}`;
+  const comidaAclarada = (id, h) => { const desde = instanteDeCortePara(fecha, h.antes.hasta); return (data.eventos || []).some(e => e.tipo === "aclaracion" && estaVigente(e) && e.fecha === fecha && e.datos?.trabajadorId === id && e.datos.desde === desde); };
   const comida = (h) => {
     const desde = instanteDeCortePara(fecha, h.antes.hasta), hasta = instanteDeCortePara(fecha, h.despues.desde);
-    const ya = (id) => (data.eventos || []).some(e => e.tipo === "aclaracion" && estaVigente(e) && e.fecha === fecha && e.datos?.trabajadorId === id && e.datos.desde === desde);
+    const ya = (id) => comidaAclarada(id, h);
     const ids = t.filas.filter(f => f.checo && valorDeCelda(t.celdas, f.persona.id, h.antes.id) && valorDeCelda(t.celdas, f.persona.id, h.despues.id) && !ya(f.persona.id)).map(f => f.persona.id);
     if (!ids.length) { setDice(`Nadie que haya checado está pintado antes y después de ${h.antes.hasta.replace(/^0/, "")} (o ya está aclarado).`); return; }
     for (const id of ids) { const r = aclararTiempo({ trabajadorId: id, fecha, desde, hasta, causa: "descanso_autorizado", nota: "La comida, entre cortes (tabla por cortes)", quien, cuando: capturado() }); if (r.ok) add("eventos", r.evento); else { setDice(r.dice); return; } }
@@ -148,11 +153,21 @@ function TablaPorCortes({ data, add, session }) {
     // A medio día la salida no se pone sola: si lo pintado de alguien ya acabó y el día no, se pregunta si ya terminaron.
     const dudosos = hayQuePreguntarSiTermino({ celdas: t.celdas, trabajadorIds: ids, fecha, cortes, ahora: new Date().toISOString() });
     const termino = dudosos.length > 0 && window.confirm(`Todavía no acaba el día. ¿${dudosos.length === 1 ? `${nombrePersona(dudosos[0])} ya terminó` : `Esas ${dudosos.length} personas ya terminaron`} por hoy?\n\nAceptar: se pone también su salida, a la hora en que acabó lo pintado.\nCancelar: sólo la entrada; la salida se pone al final del día, con lo que quede pintado.`);
-    const dichos = []; let puestas = 0;
-    for (const id of ids) { const r = marcasPorLoPintado({ eventos: data.eventos, trabajadorId: id, fecha, cortes, quien, capturado: capturado(), motivo, terminoElDia: termino }); if (r.ok) { r.eventos.forEach(e => add("eventos", e)); puestas++; } dichos.push(`${nombrePersona(id)}: ${r.dice}`); }
+    const dichos = []; const conMarcas = [];
+    for (const id of ids) { const r = marcasPorLoPintado({ eventos: data.eventos, trabajadorId: id, fecha, cortes, quien, capturado: capturado(), motivo, terminoElDia: termino }); if (r.ok) { r.eventos.forEach(e => add("eventos", e)); conMarcas.push(id); } dichos.push(`${nombrePersona(id)}: ${r.dice}`); }
+    const puestas = conMarcas.length;
+    // LA HORA DE LA COMIDA. Entre dos cortes que no se tocan queda un rato sin pintar; no se reparte solo (queda «por
+    // aclarar») y, si fue descanso, lo dice una persona con un toque. Sin saber que ese botón existe, la hora de cada
+    // quien se quedaba por aclarar todos los días (un décimo del día de cada persona, recorrido del 5 dic). Aquí sólo se
+    // AVISA, al poner las marcas: decir que fue descanso lo sigue tocando una persona.
+    const hueco = huecos.find(h => conMarcas.some(id => valorDeCelda(t.celdas, id, h.antes.id) && valorDeCelda(t.celdas, id, h.despues.id) && !comidaAclarada(id, h)));
+    const pista = hueco ? ` La hora de la comida (${rotuloDeHueco(hueco)}) queda por aclarar: si fue descanso, toca «La comida (${rotuloDeHueco(hueco)}) fue descanso».` : "";
     // Con mucha gente, un renglón por persona no se lee: se dice cuántas y lo que les pasó a todas igual.
     const iguales = new Set(dichos.map(d => d.slice(d.indexOf(": ") + 2)));
-    setDice(ids.length > 3 && iguales.size === 1 ? `${puestas === ids.length ? `A las ${ids.length} personas` : `A ${puestas} de ${ids.length}`}: ${[...iguales][0]}` : dichos.join(" "));
+    if (ids.length > 3 && iguales.size === 1) { setDice(`${puestas === ids.length ? `A las ${ids.length} personas` : `A ${puestas} de ${ids.length}`}: ${[...iguales][0]}${pista}`); return; }
+    // Con mucha gente y casos distintos: lo que les pasó igual a varias va junto, y cada caso distinto con su nombre.
+    const grupos = new Map(); for (const d of dichos) { const k = d.slice(d.indexOf(": ") + 2); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(d.slice(0, d.indexOf(": "))); }
+    setDice((ids.length > 3 ? [...grupos].sort((a, b) => b[1].length - a[1].length).map(([k, nombres]) => (nombres.length > 3 ? `A ${nombres.length} personas: ${k}` : `${nombres.join(", ")}: ${k}`)).join(" ") : dichos.join(" ")) + pista);
   };
   const sinChecar = t.filas.filter(f => f.pintadoSinChecar).map(f => f.persona.id);
   // A quien se le puso a mano sólo la entrada (su último corte no acababa): falta su salida.
@@ -281,9 +296,9 @@ function TablaPorCortes({ data, add, session }) {
         {t.filas.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
           {hayPlan && <button className="btn btn-outline btn-sm" onClick={pintarComoPlan}>Pintar como el plan</button>}
           {cortes.slice(1).map((c, j) => <button key={c.id} className="btn btn-outline btn-sm" onClick={() => repetirAnterior(j + 1)}>Repetir en {c.nombre} lo de {cortes[j].nombre}</button>)}
-          <button className="btn btn-outline btn-sm" onClick={copiarAyer}>Copiar lo de ayer</button>
+          {(origenDeCopia || fecha === hoy) && <button className="btn btn-outline btn-sm" onClick={copiarAyer}>{origenDeCopia && !origenDeCopia.ayer ? `Copiar lo del ${diaConNombre(origenDeCopia.fecha)}` : "Copiar lo de ayer"}</button>}
           {sinSalida.length > 1 && <button className="btn btn-outline btn-sm" onClick={() => ponerMarcas(sinSalida)}>Ponerles su salida a los {sinSalida.length} (por lo pintado)</button>}
-          {huecos.map(h => <button key={h.antes.id} className="btn btn-outline btn-sm" onClick={() => comida(h)}>La comida ({h.antes.hasta.replace(/^0/, "").replace(/:00$/, "")}–{h.despues.desde.replace(/^0/, "").replace(/:00$/, "")}) fue descanso</button>)}
+          {huecos.map(h => <button key={h.antes.id} className="btn btn-outline btn-sm" onClick={() => comida(h)}>La comida ({rotuloDeHueco(h)}) fue descanso</button>)}
         </div>}
       </div>
       {t.avisos.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
@@ -369,7 +384,7 @@ const PESTANAS_DE_EL_DIA = ["clima", "reparto", "cortes", "jornada", "insumos"];
 // La pestaña en que cada quien dejó «El día»: al volver abre ahí (quien pinta la tabla a diario no pasa por el clima cada
 // vez). Vive mientras la app está abierta; no es un dato del rancho.
 const ULTIMA_PESTANA = {};
-function ElDia({ data, add, upd, session, onClose, abrirEn = null }) {
+function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial = null }) {
   const [tab, setTabCrudo] = useState(PESTANAS_DE_EL_DIA.includes(abrirEn) ? abrirEn : (ULTIMA_PESTANA[session.id] || "clima"));
   const setTab = (x) => { ULTIMA_PESTANA[session.id] = x; setTabCrudo(x); };
   useEffect(() => { ULTIMA_PESTANA[session.id] = tab; }, []);   // también cuando llegó mandado a una pestaña
@@ -557,7 +572,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null }) {
           <div className="text-xs text-muted" style={{ marginTop: 6 }}>Sale de los avances registrados. Es una sugerencia: quién va y a dónde lo decide quien reparte el día.</div>
         </div></div>); })()}
 
-      {tab === "cortes" && <TablaPorCortes data={data} add={add} session={session} />}
+      {tab === "cortes" && <TablaPorCortes data={data} add={add} session={session} fechaInicial={fechaInicial} />}
 
       {/* ══ CLIMA ══ */}
       {tab === "clima" && (

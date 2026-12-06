@@ -148,6 +148,12 @@ with sync_playwright() as p:
     for pg in (A, C):
         pg.clock.pause_at(f"{HOY}T23:30:00-06:00"); pg.wait_for_timeout(200)
         pg.evaluate("() => { Math.random = () => 0.123456789; }")
+    # Al brincar ocho horas cada teléfono renueva su sesión y vuelve a bajar. Con la hora DETENIDA, si la nube «se cae» a
+    # media renovación la librería se queda esperando un reintento que no corre hasta soltar el reloj, y esa bajada
+    # termina DESPUÉS de que el otro teléfono subió: el choque se reubica solo antes de que la prueba lo vea. Falló así
+    # una vez (5 dic, con la máquina cargada) y se reprodujo tirando la nube en el mismo instante del brinco. Antes de
+    # tirarla se deja que los dos teléfonos terminen lo que traían. Es de la prueba (reloj detenido), no de la app.
+    for pg in (A, C): pg.wait_for_timeout(1500)
     nube.caida = True
     egreso(A, "GASTO DE UN TELEFONO INVENTADO", 111); egreso(C, "GASTO DEL OTRO TELEFONO INVENTADO", 99999)
     gA = next(e for e in datos(A)["egresos"] if e["concepto"] == "GASTO DE UN TELEFONO INVENTADO"); gC = next(e for e in datos(C)["egresos"] if e["concepto"] == "GASTO DEL OTRO TELEFONO INVENTADO")

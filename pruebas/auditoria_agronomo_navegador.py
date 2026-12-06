@@ -67,7 +67,9 @@ with sync_playwright() as p:
     caso("compra de 20 L por $4,000: el insumo queda dado de alta con 20 L a $200", f and f["existencia"] == 20 and f["costo_unit"] == 200, f)
     caso("comprar no es gastar: el resultado sigue en $0, el inventario vale $4,000 y el dinero salió una vez", c1["egresos"] == 0 and c1["inv"]["valor"] == 4000 and c1["sale"] == 4000 and c1["inv"]["comprado"] == 4000, c1)
     compra(G, 5, 1000, "foliar  inventado")
-    caso("el mismo insumo no se da de alta dos veces con otro nombre parecido", len(datos(G)["inventario"]) == 1 and "Ya hay un artículo" in (G.dialogos[-1] if G.dialogos else ""), G.dialogos[-1:])
+    # Lo que falta o no se puede ya no sale en una ventana del navegador: se dice en la pantalla, pegado al botón (5 dic).
+    dicho = G.locator(".card.captura [role=alert]").inner_text() if G.locator(".card.captura [role=alert]").count() else ""
+    caso("el mismo insumo no se da de alta dos veces con otro nombre parecido, y la pantalla dice por qué", len(datos(G)["inventario"]) == 1 and "Ya hay un artículo" in dicho, [dicho, G.dialogos[-1:]])
     compra(G, 10, 2500)
     f = art(G, "FOLIAR INVENTADO"); c2 = G.evaluate(CUENTAS)
     caso("otra compra del mismo insumo: 30 L, y su costo promedio sube a $216.67", f["existencia"] == 30 and abs(f["costo_unit"] - 216.6667) < 0.01, f)

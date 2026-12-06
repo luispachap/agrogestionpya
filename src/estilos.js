@@ -17,7 +17,7 @@ body{background:#0A1005;background-image:radial-gradient(125% 80% at 50% -8%,#1F
 h1,h2,h3{font-family:'Plus Jakarta Sans',-apple-system,system-ui,sans-serif;letter-spacing:-.015em;line-height:1.15;}
 input,select,textarea{font-family:'Nunito',-apple-system,system-ui,sans-serif;}
 ::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:#16200D;}::-webkit-scrollbar-thumb{background:#3A4A22;border-radius:2px;}
-:root{--pincel-1:#2F6B3A;--pincel-2:#2F5B7A;--pincel-3:#7A5A1E;--pincel-4:#6B2F5E;--pincel-5:#2F6B6B;--pincel-6:#6B3A2F;--bg:#0C1207;--surface:#151D0E;--card:#131B0B;--card2:#0E1408;--border:#2B361B;--border-soft:#22301399;--accent:#E4B23F;--accent-deep:#C99427;--gold:#E4B23F;--red:#E36464;--blue:#6FB4E2;--text:#F4F1E2;--muted:#8FA077;--safe:#9FD648;--money:#C6F067;--brand:#84C001;--shadow:0 2px 10px rgba(0,0,0,.28);--shadow-lg:0 18px 44px rgba(0,0,0,.45);--ring:0 0 0 3px rgba(228,178,63,.16);}
+:root{--pincel-1:#2F6B3A;--pincel-2:#2F5B7A;--pincel-3:#7A5A1E;--pincel-4:#6B2F5E;--pincel-5:#2F6B6B;--pincel-6:#6B3A2F;--bg:#0C1207;--surface:#151D0E;--card:#131B0B;--card2:#0E1408;--border:#2B361B;--border-soft:#22301399;--accent:#E4B23F;--accent-deep:#C99427;--gold:#E4B23F;--red:#E36464;--blue:#6FB4E2;--text:#F4F1E2;--muted:#8FA077;--safe:#9FD648;--money:#C6F067;--brand:#84C001;--shadow:0 2px 10px rgba(0,0,0,.28);--shadow-lg:0 18px 44px rgba(0,0,0,.45);--ring:0 0 0 3px rgba(228,178,63,.16);--green:var(--safe);--danger:var(--red);--surface2:var(--card2);--text-muted:var(--muted);--bg-2:var(--card2);}
 .app{display:flex;flex-direction:column;min-height:100vh;max-width:480px;margin:0 auto;position:relative;background:#0C1207;}
 .screen{flex:1;overflow-y:auto;padding-bottom:150px;}
 .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:rgba(12,18,7,.97);backdrop-filter:blur(20px);border-top:1px solid var(--border);display:flex;z-index:50;padding:8px 4px 12px;}
@@ -476,6 +476,9 @@ textarea.inp{min-height:90px;resize:none;}
 /* En una captura que no va por pasos, «Guardar» se queda pegado arriba de la barra de abajo mientras la forma no acabe de caber. */
 .screen:has(.captura){overflow:visible;}
 .captura > .btn.btn-accent:last-child{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:5;box-shadow:0 0 0 6px var(--card),0 -14px 12px -6px var(--card);}
+/* El pie de una captura: el aviso de lo que falta va PEGADO arriba del botón de guardar y se queda fijo con él. Suelto
+   en la forma podía quedar fuera de la pantalla (el botón está fijo abajo, el aviso no) y parecía que no pasaba nada. */
+.captura > .captura-pie:last-child{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:5;background:var(--card);box-shadow:0 0 0 6px var(--card),0 -14px 12px -6px var(--card);}
 .top-bar .btn-ghost{min-width:44px;min-height:44px;}
 .tab-pill,.btn-sm{min-height:40px;}
 .fam-p{min-height:42px;}
@@ -590,6 +593,7 @@ textarea.inp{min-height:90px;resize:none;}
   .app{max-width:1680px;padding-left:252px;}
   .screen{padding-bottom:96px;}
   .captura > .btn.btn-accent:last-child{bottom:14px;}
+  .captura > .captura-pie:last-child{bottom:14px;}
   .reg-step > .gap-row:has(> .btn-accent){bottom:0;max-width:none;left:calc(max(0px, 50% - 840px) + 252px);right:max(0px, calc(50% - 840px));padding:12px 28px 16px;}
   .bottom-nav{top:0;bottom:0;left:max(0px,calc(50% - 840px));right:auto;transform:none;width:252px;max-width:252px;flex-direction:column;border-top:none;border-right:1px solid var(--border);padding:18px 10px;gap:2px;justify-content:flex-start;overflow-y:auto;scrollbar-width:thin;}
   .bn-item{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 12px;border-radius:10px;width:100%;}
@@ -672,7 +676,7 @@ html[data-tema="claro"]{color-scheme:light;}
 html[data-tema="claro"] :root,html[data-tema="claro"] .agro-root{}
 html[data-tema="claro"] body{background:#F6F3E8;background-image:linear-gradient(180deg,#FBF8EE 0%,#F4F0DF 100%);color:#3D4A2E;}
 html[data-tema="claro"] .agro-root,html[data-tema="claro"] .app{background:#F6F3E8;color:#3D4A2E;}
-html[data-tema="claro"] .app{--pincel-1:#BFE3C4;--pincel-2:#BFD6EA;--pincel-3:#F1DDB0;--pincel-4:#E8C4DF;--pincel-5:#BFE6E3;--pincel-6:#EECBC0;--bg:#F6F3E8;--surface:#FFFDF6;--card:#FFFDF6;--card2:#FAF7EC;--border:#E2DCC4;--border-soft:#E6DFC8;--accent:#C8901B;--accent-deep:#A87812;--gold:#B8830F;--red:#C94F3D;--blue:#2E6E9E;--text:#24321B;--muted:#7A8468;--safe:#4C8A22;--money:#3A6519;--brand:#4C8A22;--shadow:0 2px 10px rgba(101,90,50,.08);--shadow-lg:0 18px 44px rgba(101,90,50,.16);--ring:0 0 0 3px rgba(200,144,27,.18);}
+html[data-tema="claro"] .app{--pincel-1:#BFE3C4;--pincel-2:#BFD6EA;--pincel-3:#F1DDB0;--pincel-4:#E8C4DF;--pincel-5:#BFE6E3;--pincel-6:#EECBC0;--bg:#F6F3E8;--surface:#FFFDF6;--card:#FFFDF6;--card2:#FAF7EC;--border:#E2DCC4;--border-soft:#E6DFC8;--accent:#C8901B;--accent-deep:#A87812;--gold:#B8830F;--red:#C94F3D;--blue:#2E6E9E;--text:#24321B;--muted:#7A8468;--safe:#4C8A22;--money:#3A6519;--brand:#4C8A22;--shadow:0 2px 10px rgba(101,90,50,.08);--shadow-lg:0 18px 44px rgba(101,90,50,.16);--ring:0 0 0 3px rgba(200,144,27,.18);--green:var(--safe);--danger:var(--red);--surface2:var(--card2);--text-muted:var(--muted);--bg-2:var(--card2);}
 html[data-tema="claro"] .bottom-nav{background:rgba(255,253,246,.97);}
 html[data-tema="claro"] ::-webkit-scrollbar-track{background:#EFE9D5;}html[data-tema="claro"] ::-webkit-scrollbar-thumb{background:#CBC29F;}
 html[data-tema="claro"] .login-bg{background:linear-gradient(180deg,#FBF8EE 0%,#F4F0DF 100%);}
