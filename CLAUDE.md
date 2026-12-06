@@ -1246,7 +1246,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **292 módulos**; los
+2. `npm run build` — debe decir "✓ built" y transformar **293 módulos**; los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.
@@ -1592,6 +1592,25 @@ es normal y no esconde nada.
 el propio registro (`lectura.aplicado`), no en una lista aparte, para que no haya
 forma de que se desincronicen. Dos aplicaciones del mismo ticket duplican el gasto,
 y un gasto duplicado se descubre tarde y mal.
+**Lo que salió de la primera foto real leída con IA (6 dic; costó 0.0013 dólares):**
+- **Una remisión de proveedor se aplica como su gasto**, igual que un ticket (antes apuntaba a una «entrada de almacén»
+  que ninguna pantalla sabía aplicar). La revisión pide su total.
+- **«Falta: …» dice sólo lo que sigue faltando** (`loQueFalta`): lo que el papel traía en blanco y una persona ya
+  completó, ya no falta.
+- **Un papel se revisa otra vez** (`sePuedeRevisarOtraVez`, `revisionNueva`): mientras no se haya vuelto movimiento,
+  corrige ese mismo renglón y lo de antes queda en `revisiones`. Ya aplicado, su movimiento manda: se cancela con
+  motivo y entonces el papel vuelve a «Por revisar» (`sigueAplicado`; la aplicación cancelada queda en
+  `aplicacionesAnteriores`). Si el movimiento no está en el aparato, se supone que sigue: aplicar otra vez duplicaría.
+- **Comprobante de transferencia** (tipo `transferencia`, también en la función `leer-papel`): gasto pagado sin
+  factura, con `metodo`, `claveRastreo` y la cuenta destino sólo con sus últimos 4 dígitos. Lo que se compró lo dice
+  la nota de quien lo mandó (`nota`, «¿Para qué fue?»), que se vuelve el concepto del gasto.
+- **Compartir con AgroGestión** (`src/compartir.js`, `share_target` en `public/manifest.json`, `/compartir` en
+  `public/sw.js`): desde WhatsApp o la galería, en Android con la app instalada. El trabajador de servicio sólo lo
+  APUNTA (`agrogestion-compartido`); la app lo recoge con la sesión, lo borra del aparato y lo lleva a «Papeles» en
+  fila (o, si sólo trae texto, a la conversación con AgroGestión). Compartir es pedir la lectura: se lee con IA como
+  cualquier foto del buzón. Nada se registra sin confirmar. **Sin probar en un teléfono real.**
+- Meter AgroGestión a los grupos de WhatsApp del rancho: la API oficial no deja (grupos creados por la empresa, 8
+  personas, cuenta oficial); lo no oficial banea el número. Por ahora Luis reenvía lo que importa.
 - Lo que sigue después está en `ARRANQUE-CLAUDE.md` (sección 9) y en
   `LO-QUE-FALTA-CONSTRUIR.md`: titulares y bolsas, lectura de estados de cuenta,
   cuenta corriente entre socios, el ganado.

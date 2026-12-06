@@ -90,10 +90,66 @@ with sync_playwright() as p:
     tab(A, "Por revisar"); tx = cuerpo(A)
     caso("queda en «Por revisar» para resolverlo después", "Por revisar (" in tx, tx[:600])
 
+    # ── 3b · La foto de una remisión leída con IA (lo que pasó con la primera foto real, 6 dic) ──
+    # La lectura se imita: ninguna prueba gasta crédito. Trae lo que de verdad pasó: el papel sin fecha ni total impresos.
+    import json as _json
+    REM = {"tipo": "remision", "fuente": "ia", "campos": {"emisor": "REFACCIONES INVENTADAS", "fecha": "", "total": ""}, "renglones": [],
+           "noSeLeyo": ["fecha", "folio", "rfc", "cliente", "total"], "avisos": ["El total no venía impreso; está escrito a mano."], "transcripcion": ""}
+    A.context.route(N.NUBE + "/functions/v1/leer-papel", lambda r: r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=_json.dumps(REM)))
+    tab(A, "Subir papel"); subir(A, "remision.png", "image/png", png(601, 800)); A.wait_for_timeout(1500); foto(A, "03b-remision-leida")
+    caso("la remisión leída pide su total en la revisión (sin total no hay gasto)", A.locator(".form-group", has=A.locator("label", has_text="Total")).count() == 1, cuerpo(A)[:900])
+    A.locator(".form-group", has=A.locator("label", has_text="Fecha")).locator("input").fill(HOY)
+    # Se confirma con el total MAL tecleado (2018): antes ya no había forma de volver a revisarlo.
+    A.locator(".form-group", has=A.locator("label", has_text="Total")).locator("input").fill("2018")
+    A.get_by_role("button", name="Sólo confirmar").click(); A.wait_for_timeout(700)
+    tab(A, "Por revisar"); otra = A.get_by_role("button", name="Revisar otra vez: REFACCIONES INVENTADAS")
+    caso("un papel confirmado sin aplicar ofrece «Revisar otra vez»", otra.count() == 1, cuerpo(A)[:900])
+    tarjeta = A.locator(".card", has=otra).last.inner_text()
+    caso("su tarjeta ya no dice que falta la fecha ni el total que se completaron (decía «Falta: Fecha, … Total»)", "Falta: Folio, RFC, cliente" in tarjeta and "Fecha," not in tarjeta.split("Falta:")[-1], tarjeta)
+    otra.click(); A.wait_for_timeout(600); total = A.locator(".form-group", has=A.locator("label", has_text="Total")).locator("input")
+    caso("y abre la revisión con lo que se había confirmado, diciendo que corrige ese mismo papel", total.input_value() == "2018" and "Revisa otra vez y corrige" in cuerpo(A), [total.input_value(), cuerpo(A)[:600]])
+    total.fill("2081")
+    A.dialogos.clear(); A.get_by_role("button", name="Confirmar y aplicar").click(); A.wait_for_timeout(900); foto(A, "03c-remision-aplicada")
+    lr = [l for l in datos(A)["lecturas"] if (l.get("campos") or {}).get("emisor") == "REFACCIONES INVENTADAS"]
+    caso("corregir no crea otro papel: es el mismo, con lo de antes en su historial", len(lr) == 1 and len(lr[0].get("revisiones") or []) == 1 and (lr[0]["revisiones"][0].get("campos") or {}).get("total") == "2018", [(l.get("campos"), l.get("revisiones")) for l in lr])
+    eg = [e for e in datos(A)["egresos"] if not e.get("cancelado") and e.get("proveedor") == "REFACCIONES INVENTADAS"]
+    caso("aplicar una remisión ya no dice «todavía no se puede»: pregunta y deja su gasto de $2,081 con la foto como comprobante, sin folio fiscal",
+         len(eg) == 1 and eg[0]["monto"] == 2081 and str(eg[0].get("ticket") or "").startswith("archivo:") and eg[0].get("tieneComprobanteFiscal") is False
+         and not any("todavía no" in x.lower() for x in A.dialogos) and any("EGRESO de $2,081" in x for x in A.dialogos), [A.dialogos, eg])
+    tab(A, "Por revisar")
+    caso("ya aplicado, sale de «Por revisar» y ya no ofrece revisarlo otra vez (su gasto manda: primero se cancela)", A.get_by_role("button", name="Revisar otra vez: REFACCIONES INVENTADAS").count() == 0, cuerpo(A)[:600])
+
+    # ── 3c · Compartido desde WhatsApp: el comprobante de una transferencia con «son unos muelles» ──
+    # El trabajador de servicio (bloqueado en esta prueba) lo apunta en el almacén del aparato; aquí se apunta igual, a mano,
+    # y la app lo recoge al volver al frente. La lectura se imita.
+    TRANS = {"tipo": "transferencia", "fuente": "ia", "campos": {"beneficiario": "REFACCIONES INVENTADAS", "fecha": HOY, "total": "800", "claveRastreo": "MBAN01002611190000001", "banco": "BANCO INVENTADO"},
+             "renglones": [], "noSeLeyo": [], "avisos": [], "transcripcion": ""}
+    A.context.route(N.NUBE + "/functions/v1/leer-papel", lambda r: r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=_json.dumps(TRANS)))
+    import base64 as _b64
+    A.evaluate("""async ([foto, ahora]) => {
+      const c = await caches.open('agrogestion-compartido'), bytes = Uint8Array.from(atob(foto), x => x.charCodeAt(0));
+      await c.put('/__compartido/0', new Response(new Blob([bytes], { type: 'image/png' }), { headers: { 'Content-Type': 'image/png', 'X-Nombre': 'IMG-WA0007.png' } }));
+      await c.put('/__compartido/1', new Response(new Blob(['x'], { type: 'audio/ogg' }), { headers: { 'Content-Type': 'audio/ogg', 'X-Nombre': 'PTT-WA0001.opus' } }));
+      await c.put('/__compartido/meta', new Response(JSON.stringify({ cuando: ahora, cuantos: 2, titulo: '', texto: 'son unos muelles para la camioneta', liga: '' }), { headers: { 'Content-Type': 'application/json' } }));
+      document.dispatchEvent(new Event('visibilitychange'));
+    }""", [_b64.b64encode(png(602, 800)).decode(), A.evaluate("() => Date.now()")])
+    A.wait_for_timeout(2500); foto(A, "03d-compartido")
+    tx = cuerpo(A); notaInp = A.locator(".form-group", has=A.locator("label", has_text="¿Para qué fue?")).locator("input")
+    caso("lo compartido desde WhatsApp abre Papeles con la foto ya leída, dice que llegó compartido y que el audio no se tomó",
+         "Llegó compartido" in tx and "no es un papel" in tx and notaInp.count() == 1 and A.locator("select").first.input_value() == "transferencia", tx[:900])
+    caso("lo que decía el mensaje queda como «¿Para qué fue?»", notaInp.input_value() == "son unos muelles para la camioneta", notaInp.input_value() if notaInp.count() else None)
+    A.dialogos.clear(); A.get_by_role("button", name="Confirmar y aplicar").click(); A.wait_for_timeout(900)
+    eg = [e for e in datos(A)["egresos"] if not e.get("cancelado") and e.get("claveRastreo") == "MBAN01002611190000001"]
+    caso("la transferencia queda como su gasto: lo que dijo el mensaje es el concepto, pagado por transferencia, sin factura y con su clave de rastreo",
+         len(eg) == 1 and eg[0]["monto"] == 800 and eg[0].get("concepto") == "son unos muelles para la camioneta (REFACCIONES INVENTADAS)" and eg[0].get("metodo") == "transferencia" and eg[0].get("tieneComprobanteFiscal") is False,
+         [A.dialogos, eg])
+    quedan = A.evaluate("async () => (await (await caches.open('agrogestion-compartido')).keys()).length")
+    caso("lo compartido se recoge una vez: ya no queda nada apuntado en el aparato", quedan == 0, quedan)
+
     # ── 4 · Otro teléfono ──
     caso("todo subió a la nube", subio(A))
     B = aparato(ADM); d = B.evaluate("() => ({ eg: window.__agroDatos.egresos.length, lec: window.__agroDatos.lecturas.length, ex: window.__agroDatos.inventario.find(i => i.id === 'i-urea').existencia })")
-    caso("en otro teléfono: el mismo gasto, los tres papeles y la urea en 20", d == {"eg": 1, "lec": 3, "ex": 20}, d)
+    caso("en otro teléfono: los tres gastos, los cinco papeles y la urea en 20", d == {"eg": 3, "lec": 5, "ex": 20}, d)
     caso("ninguna pantalla tronó", not errs, errs[:3])
     caso("la nube no rechazó ningún registro por identificador ocupado", not nube.ocupados, nube.ocupados[:3])
     b.close()

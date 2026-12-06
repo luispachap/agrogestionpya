@@ -74,7 +74,9 @@ const responder = (cuerpo: unknown, status = 200) =>
 const CAMPOS_POR_TIPO: Record<string, string> = {
   ticket: "emisor, rfc, fecha, folio, subtotal, iva, total, y los renglones de la compra (concepto, cantidad, unidad, importe)",
   factura: "emisor, rfc, uuid (folio fiscal), fecha, subtotal, iva, total, y los renglones",
-  remision: "emisor, fecha, folio, y los renglones (concepto, cantidad, unidad); una remisión normalmente NO trae impuestos",
+  remision: "emisor, fecha, folio, total, y los renglones (concepto, cantidad, unidad, importe); una remisión normalmente NO trae impuestos; si el total está escrito a mano, dilo en avisos",
+  transferencia:
+    "un comprobante de transferencia (SPEI) del banco o de su app. Usa estos nombres en campos: banco (el que la emitió), fecha (AAAA-MM-DD), total (el importe transferido), beneficiario (a quién se le pagó), bancoDestino, cuentaDestino (SÓLO los últimos 4 dígitos, nunca la cuenta completa), claveRastreo y concepto (lo que escribió quien pagó). No trae renglones",
   horometro: "la lectura del horómetro en horas, y el identificador de la máquina si se alcanza a ver",
   etiqueta_agroquimico:
     "nombre comercial, ingrediente activo, concentración, presentación (litros o kilos), número de registro, y MUY IMPORTANTE: el intervalo de reentrada y el intervalo de seguridad (carencia) al corte, en días",
@@ -259,7 +261,7 @@ Deno.serve(async (req: Request) => {
       },
       tipo: {
         type: "string",
-        enum: ["ticket", "factura", "remision", "estado_cuenta", "horometro", "etiqueta_agroquimico", "por identificar"],
+        enum: ["ticket", "factura", "remision", "transferencia", "estado_cuenta", "horometro", "etiqueta_agroquimico", "por identificar"],
         description: "Qué es este papel. Si no estás seguro, 'por identificar'.",
       },
       campos: {

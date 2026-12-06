@@ -55,13 +55,32 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_APP && k !== CACHE_EXT && k !== "agrogestion-aviso").map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_APP && k !== CACHE_EXT && k !== "agrogestion-aviso" && k !== CACHE_COMPARTIDO).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
+// ── Compartir con AgroGestión (6 dic) ──────────────────────────────────────
+// Desde WhatsApp (o la galería): Compartir → AgroGestión. El teléfono manda aquí la foto, el PDF o el XML con el texto que
+// traía. Se APUNTA en el aparato (como el destino de un aviso) y se abre la app: ella lo recoge con la sesión de la
+// persona y lo lleva a «Papeles». Aquí no se lee ni se sube nada: sólo se guarda para que la app lo tome.
+const CACHE_COMPARTIDO = "agrogestion-compartido";
+async function guardarCompartido(request) {
+  try {
+    const fd = await request.formData();
+    const c = await caches.open(CACHE_COMPARTIDO);
+    for (const req of await c.keys()) await c.delete(req);   // lo compartido antes y nunca abierto se reemplaza
+    const archivos = fd.getAll("archivos").filter((f) => f && typeof f === "object" && f.size > 0).slice(0, 10);
+    await Promise.all(archivos.map((f, i) => c.put(`/__compartido/${i}`, new Response(f, { headers: { "Content-Type": f.type || "application/octet-stream", "X-Nombre": encodeURIComponent(f.name || `compartido-${i}`) } }))));
+    const meta = { cuando: Date.now(), cuantos: archivos.length, titulo: String(fd.get("titulo") || ""), texto: String(fd.get("texto") || ""), liga: String(fd.get("liga") || "") };
+    await c.put("/__compartido/meta", new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
+  } catch { /* si no se pudo guardar, la app abre igual y no hay nada que recoger */ }
+  return Response.redirect("/?compartido=1", 303);
+}
+
 self.addEventListener("fetch", (e) => {
   const { request } = e;
+  if (request.method === "POST" && new URL(request.url).pathname === "/compartir") { e.respondWith(guardarCompartido(request)); return; }
   if (request.method !== "GET") return;
   const url = new URL(request.url);
 

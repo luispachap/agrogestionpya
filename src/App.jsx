@@ -48,6 +48,7 @@ import { revisarArticulo } from "./almacen.js";
 import { destinoDe as destinoDeAviso } from "./avisos.js";
 import { conLimite, desactivarAvisos } from "./avisosRed.js";
 import { idConAsistente, ROLES_CON_MENSAJES, carpetaDe } from "./mensajeria.js";
+import { queLlego } from "./compartir.js";
 import { conQuienes, CLASES as CLASES_CON_QUIENES } from "./ejecucion.js";
 // El recorrido del dron: fotos fechadas y ubicadas. NO es fotogrametría.
 // El chat del rancho: lo que mandan Fito y Gera, ya clasificado.
@@ -1085,6 +1086,34 @@ function AppInner() {
     pendiente(); document.addEventListener("visibilitychange", alVolver); window.addEventListener("focus", alVolver);
     return () => { navigator.serviceWorker?.removeEventListener?.("message", oir); document.removeEventListener("visibilitychange", alVolver); window.removeEventListener("focus", alVolver); };
   }, [setPage]);
+  // LO COMPARTIDO DESDE WHATSAPP (6 dic): el trabajador de servicio lo apuntó en el aparato (public/sw.js); aquí se recoge
+  // con la sesión de la persona y se lleva a «Papeles» (o, si sólo trajo texto, a la conversación con AgroGestión).
+  const [compartido, setCompartido] = useState(null);
+  useEffect(() => {
+    if (!session?.id) return;
+    const recoger = async () => {
+      try {
+        if (typeof caches === "undefined") return;
+        const c = await caches.open("agrogestion-compartido"), r = await c.match("/__compartido/meta"); if (!r) return;
+        const meta = await r.json(), archivos = [];
+        for (let i = 0; i < (meta.cuantos || 0); i++) {
+          const a = await c.match(`/__compartido/${i}`); if (!a) continue;
+          const blob = await a.blob(), nombre = decodeURIComponent(a.headers.get("X-Nombre") || `compartido-${i}`);
+          archivos.push(Object.assign(new File([blob], nombre, { type: blob.type || a.headers.get("Content-Type") || "" }), { nombre, tipo: blob.type || "" }));
+        }
+        for (const req of await c.keys()) await c.delete(req);
+        try { if (window.location.search.includes("compartido=")) window.history.replaceState(null, "", window.location.pathname); } catch { /* da igual */ }
+        const llego = queLlego(meta, archivos);
+        if (!llego) return;
+        const puedo = (pg) => (PANTALLAS_DE[session.role] || []).includes(pg);
+        if (llego.destino === "papeles" && puedo("papeles")) { setCompartido({ ...llego, n: Date.now() }); setPage("papeles"); return; }
+        if (llego.nota && puedo("chat")) { setDesdeAviso({ pagina: "chat", conversacion: idConAsistente(session.id), texto: llego.nota, n: Date.now() }); setPage("chat"); }
+      } catch { /* sin almacén: no hay nada que recoger */ }
+    };
+    const alVolver = () => { if (document.visibilityState === "visible") recoger(); };
+    recoger(); document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [session?.id, session?.role, setPage]);
   // Sólo en desarrollo: las pruebas leen aquí lo calculado para cruzar una pantalla contra otra.
   useEffect(() => { if (import.meta.env.DEV) { window.__agroDatos = data; window.__agroCuentas = () => ({ resultado: resultadoDe(data), flujo: flujoDe(data), costo: (periodo) => costoDe(data, periodo) }); } }, [data]);
 
@@ -1697,7 +1726,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "reportes" && <AdminReportes data={data} navParam={navParam} setNavParam={setNavParam} add={add} session={session} />}
               {page === "contabilidad" && <AdminContabilidad data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} setInv={setInv} onNav={setPage} session={session} />}
               {page === "importar" && <ImportarDocumentos data={data} add={add} session={session} onClose={() => setPage("home")} />}
-              {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} onClose={() => setPage("home")} />}
+              {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} compartido={compartido} onClose={() => setPage("home")} />}
               {page === "banco" && <EstadoDeCuenta data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "socios" && <SociosYBolsas data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "aldia" && <AlDia data={data} onClose={() => setPage("home")} />}
@@ -1774,7 +1803,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "tareas" && <EncargadoTareas data={data} add={add} upd={upd} del={del} session={session} />}
               {page === "personal" && <EncargadoPersonal data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} session={session} />}
               {page === "caja" && <EncargadoCaja data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} session={session} />}
-              {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} onClose={() => setPage("home")} />}
+              {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} compartido={compartido} onClose={() => setPage("home")} />}
               {page === "ganado" && <Ganado data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "bitacora" && <Bitacora data={data} onClose={() => setPage("home")} />}
               {page === "vales" && <AlmacenVales data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
