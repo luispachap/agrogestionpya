@@ -44,7 +44,7 @@
     {
       "que": "Todo junto: lo anterior, compilación y 80 recorridos en navegador",
       "con": "sh pruebas/todo.sh",
-      "resultado": "Corrida completa sobre `11eff6e` (el mismo código publicado; `10791a1` sólo arregla una prueba): todo pasó menos la prueba de lo ancho, que dependía del día en que se corre (en domingo, sin nada sembrado, Pagos ya no enseña una tarjeta por persona); se arregló la prueba y pasó sola 14 de 14. Ningún recorrido dejó registros rechazados en la nube de imitación"
+      "resultado": "Corrida completa sobre `61d3bda` (lo publicado): 1535 reglas, 193 ataques a la base, 293 módulos compilados y 80 recorridos. Todo pasó menos uno de los 44 pasos del recorrido de facilidad; ese recorrido solo pasó 44 de 44 tres veces seguidas, así que fue la máquina cargada, no la app. Ningún recorrido dejó registros rechazados en la nube de imitación"
     },
     {
       "que": "Producción cerrada sin sesión",
@@ -2053,7 +2053,7 @@
       "que": "Una remisión de proveedor leída con IA no se podía aplicar: decía «todavía no se puede aplicar un papel de tipo remisión» (primera foto real, 6 dic)",
       "nivel": "P1",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "Se aplica como su gasto, igual que un ticket; su revisión pide el total"
     },
     {
@@ -2062,7 +2062,7 @@
       "que": "La tarjeta del papel decía «Falta: Fecha, Total» aunque la fecha y el total ya estaban puestos",
       "nivel": "P3",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "Sólo dice lo que sigue faltando"
     },
     {
@@ -2071,7 +2071,7 @@
       "que": "Un papel confirmado por error no se podía volver a revisar",
       "nivel": "P1",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "«Revisar otra vez» corrige ese mismo papel y deja lo de antes en su historial; ya aplicado, primero se cancela su gasto con motivo"
     },
     {
@@ -2080,7 +2080,7 @@
       "que": "El comprobante de una transferencia («esto es de unos muelles») no tenía cómo registrarse",
       "nivel": "P2",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "Tipo «Comprobante de transferencia»: gasto pagado sin factura, con clave de rastreo; la nota «¿Para qué fue?» es el concepto"
     },
     {
@@ -2089,7 +2089,7 @@
       "que": "Meter a la app lo que llega por WhatsApp costaba guardar, abrir, buscar y adjuntar",
       "nivel": "P2",
       "estado": "corregido",
-      "publicado": false,
+      "publicado": true,
       "nota": "«Compartir con AgroGestión» desde WhatsApp o la galería (Android, app instalada); sin probar en un teléfono real"
     }
   ],
@@ -2115,7 +2115,7 @@
     {
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
-      "detalle": "Versión `10791a1` (6 dic, en la madrugada). Nuevo, de recorrer la primera semana como persona: pasado el primer día el inicio del administrador trae «El trabajo de hoy» (un toque a la tabla de hoy, los días de la semana que faltan y los pagos); un día que nadie registró ya no sale como 23 personas que «no vinieron»: se dice una vez, con su botón; quien está pintado sin entrada ni salida tampoco; si a alguien le falta su salida lo recuerda (sin ella su costo no llega a la parcela), y también lo que nadie registró la semana pasada; al poner las entradas y salidas avisa de la hora de la comida; los lunes se copia lo del sábado; en Pagos el total y la hoja para firmar van arriba, y la hoja dice la semana en palabras y avisa si hoy no está registrado. En el gasto, el comprobante ya no queda tapado por el botón de guardar; lo que falta y lo guardado se dicen en la pantalla. De la versión de mediodía (`6daabfe`): las tarjetas que salen solas en el inicio («Para empezar» y «AgroGestión te pregunta») traen su ✕ para quitarlas; quitar es parte del acomodo de cada quien (lo sigue a sus aparatos y no borra nada) y se vuelven a poner en «Tus accesos» o en el Menú; el botón de guardar de una pregunta ya mide lo de un dedo. Batería completa (1,521 reglas, 193 ataques a la base, 80 recorridos sin rechazos en la nube de imitación); archivo por archivo igual a lo que sirve el sitio (77 de 77), sitio en teléfono 18 de 18 y base sin sesión 6 de 6. Sin probar en teléfonos, tableta o computadora de verdad."
+      "detalle": "Versión `61d3bda` (6 dic, mañana). Nuevo, de la primera foto real leída con IA: una remisión se aplica como su gasto; la tarjeta dice sólo lo que de verdad falta; un papel confirmado se puede «Revisar otra vez» y corregir sin crear otro (lo de antes queda en su historial); el comprobante de transferencia es su propio tipo de papel (gasto pagado, con clave de rastreo y lo que se escribió en «¿Para qué fue?» como concepto); y desde WhatsApp se comparte una foto a AgroGestión (Android con la app instalada; sin probar en un teléfono real). La función que lee las fotos se volvió a instalar con el tipo transferencia y sigue negando a quien no tiene sesión. Antes (`10791a1`, madrugada del 6 dic): «El trabajo de hoy» en el inicio, días sin registrar dichos una vez, hoja de pagos arriba con la semana en palabras. Comprobado: 77 de 77 archivos idénticos a lo probado, 18/18 del sitio y 6/6 sin sesión."
     },
     {
       "que": "La primera semana (el trabajo de hoy en el inicio, los días sin registrar dichos una vez, a quién le falta su salida, la comida, copiar del día más cercano, la hoja para firmar arriba y en palabras) y el gasto y la compra medidos como persona",
