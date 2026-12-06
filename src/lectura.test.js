@@ -10,7 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  normalizar, renglones, aNumero, numerosDe, aFecha,
+  loQueFalta, sigueAplicado, sePuedeRevisarOtraVez, revisionNueva, normalizar, renglones, aNumero, numerosDe, aFecha,
   uuidDe, uuidDeQR, clasificar,
   identificarEmisor, leerConPatron, aprenderPatron,
   cobertura, criteriosCoincidencia, evaluarFoto, tasaSobrevivencia,
@@ -617,4 +617,81 @@ test("quien_va_a_entrar_a_la_parcela_ve_hasta_cuando_no_y_lo_que_no_se_sabe_no_s
   assert.deepEqual(de("p4"), { noEntrar: null, noSeSabe: null }, "una aplicación cancelada no se aplicó");
   assert.deepEqual(de("p9"), { noEntrar: null, noSeSabe: null });
   assert.deepEqual(seguridadDeParcela({ parcelaId: "p1", aplicaciones, inventario }), { noEntrar: null, noSeSabe: null }, "sin saber qué día es no se afirma nada");
+});
+
+// Primera foto real leída con IA (6 dic): una remisión de un proveedor, con el total escrito a mano. «Aplicar» decía
+// «todavía no se puede aplicar un papel de tipo remisión» y la tarjeta decía «Falta: Fecha, Total» con los dos puestos.
+test("la_remision_de_un_proveedor_se_registra_como_su_gasto_igual_que_un_ticket", () => {
+  const lec = { id: "lec1", tipo: "remision", foto: "archivo:abc.jpg", campos: { emisor: "REFACCIONES INVENTADAS", fecha: "2026-11-26", total: "2081" }, noSeLeyo: ["fecha", "folio", "rfc", "cliente", "total"] };
+  const p = proponerAplicacion(lec);
+  assert.equal(p.puede, true, p.porque);
+  assert.equal(p.seccion, "egresos");
+  assert.equal(p.borrador.monto, 2081);
+  assert.equal(p.borrador.proveedor, "REFACCIONES INVENTADAS");
+  assert.equal(p.borrador.ticket, "archivo:abc.jpg");
+  assert.equal(p.borrador.tieneComprobanteFiscal, false);
+});
+
+test("la_remision_sin_total_no_se_registra_y_dice_que_falta", () => {
+  const p = proponerAplicacion({ id: "lec2", tipo: "remision", campos: { emisor: "X", fecha: "2026-11-26" } });
+  assert.equal(p.puede, false);
+  assert.deepEqual(p.faltan, ["total"]);
+});
+
+test("lo_que_el_papel_traia_en_blanco_ya_no_falta_cuando_una_persona_lo_completo", () => {
+  const lec = { campos: { fecha: "2026-11-26", total: "2081", rfc: "" }, noSeLeyo: ["fecha", "folio", "rfc", "cliente", "total", "folio"] };
+  assert.deepEqual(loQueFalta(lec), ["folio", "rfc", "cliente"]);
+  assert.deepEqual(loQueFalta({}), []);
+});
+
+// «Si das a seguir aunque esté mal lo toma como confirmado y no hay forma de revisarlo otra vez» (Luis, 6 dic).
+test("un_papel_confirmado_sin_aplicar_se_puede_revisar_otra_vez_y_lo_de_antes_queda_en_su_historial", () => {
+  const previa = { id: "lec1", tipo: "remision", estado: "confirmada", leido: { emisor: "X", total: "2081" }, campos: { emisor: "X", total: "2081", fecha: "2026-11-26" } };
+  assert.equal(sePuedeRevisarOtraVez(previa, {}), true);
+  const nueva = revisionNueva(previa, { tipo: "ticket", estado: "confirmada", campos: { emisor: "X", total: "2018", fecha: "2026-11-25" }, quien: { nombre: "Q" }, cuando: "2026-12-06T10:00:00Z" });
+  assert.equal(nueva.id, "lec1");
+  assert.equal(nueva.campos.total, "2018");
+  assert.equal(nueva.fecha, "2026-11-25");
+  assert.equal(nueva.corregida, true);
+  assert.equal(nueva.revisiones.length, 1);
+  assert.deepEqual(nueva.revisiones[0].campos, previa.campos);
+  assert.equal(nueva.revisiones[0].tipo, "remision");
+});
+
+test("un_papel_ya_aplicado_no_se_revisa_otra_vez_mientras_su_gasto_cuente_ni_si_el_gasto_no_esta_en_el_aparato", () => {
+  const l = { id: "lec1", aplicado: { seccion: "egresos", id: "eg1", cuando: "x" } };
+  assert.equal(sigueAplicado(l, { egresos: [{ id: "eg1", monto: 5 }] }), true);
+  assert.equal(sePuedeRevisarOtraVez(l, { egresos: [{ id: "eg1", monto: 5 }] }), false);
+  assert.equal(sigueAplicado(l, { egresos: [] }), true);
+});
+
+test("con_su_gasto_cancelado_el_papel_se_revisa_otra_vez_y_se_puede_volver_a_aplicar_sin_perder_la_aplicacion_de_antes", () => {
+  const l = { id: "lec1", tipo: "ticket", estado: "confirmada", campos: { total: "10", fecha: "2026-12-01" }, aplicado: { seccion: "egresos", id: "eg1", cuando: "x" } };
+  const data = { egresos: [{ id: "eg1", monto: 10, cancelado: { motivo: "mal leído" } }] };
+  assert.equal(sigueAplicado(l, data), false);
+  assert.equal(sePuedeRevisarOtraVez(l, data), true);
+  const nueva = revisionNueva(l, { tipo: "ticket", estado: "confirmada", campos: { total: "100", fecha: "2026-12-01" }, cuando: "c" });
+  assert.equal(nueva.aplicado, null);
+  assert.deepEqual(nueva.aplicacionesAnteriores, [{ seccion: "egresos", id: "eg1", cuando: "x", cancelada: true }]);
+  assert.equal(proponerAplicacion(nueva).puede, true);
+});
+
+test("lo_que_dijo_quien_mando_el_papel_es_el_concepto_de_su_gasto", () => {
+  const p = proponerAplicacion({ id: "l9", tipo: "ticket", nota: "muelles para la camioneta", campos: { emisor: "REFACCIONES INVENTADAS", total: "800", fecha: "2026-12-05" } });
+  assert.equal(p.borrador.concepto, "muelles para la camioneta (REFACCIONES INVENTADAS)");
+  assert.equal(proponerAplicacion({ id: "l8", tipo: "ticket", campos: { emisor: "X", total: "1", fecha: "2026-12-05" } }).borrador.concepto, "Compra a X");
+});
+
+// «Es común que manden sólo el comprobante de transferencia y digan: esto es de muelles» (Luis, 6 dic).
+test("el_comprobante_de_transferencia_se_reconoce_y_se_registra_como_gasto_pagado_sin_factura_con_su_clave_de_rastreo", () => {
+  assert.equal(clasificar("BANCO INVENTADO\nCOMPROBANTE DE OPERACION SPEI\nCLAVE DE RASTREO 0123456789\nBENEFICIARIO REFACCIONES X").tipo, "transferencia");
+  const sinNota = proponerAplicacion({ id: "t1", tipo: "transferencia", campos: { beneficiario: "REFACCIONES INVENTADAS", fecha: "2026-12-05", total: "2081", claveRastreo: "MBAN01002612050012345" } });
+  assert.equal(sinNota.puede, true);
+  assert.equal(sinNota.borrador.proveedor, "REFACCIONES INVENTADAS");
+  assert.equal(sinNota.borrador.metodo, "transferencia");
+  assert.equal(sinNota.borrador.claveRastreo, "MBAN01002612050012345");
+  assert.equal(sinNota.borrador.tieneComprobanteFiscal, false);
+  assert.match(sinNota.borrador.concepto, /falta decir qué se pagó/);
+  const conNota = proponerAplicacion({ id: "t2", tipo: "transferencia", nota: "muelles de la camioneta", campos: { beneficiario: "REFACCIONES INVENTADAS", fecha: "2026-12-05", total: "2081" } });
+  assert.equal(conNota.borrador.concepto, "muelles de la camioneta (REFACCIONES INVENTADAS)");
 });

@@ -5,7 +5,7 @@ import { leerPdf } from "../pdf.js";
 import { Ic } from "../icons.jsx";
 import { fmt } from "../calculos";
 import { leerPapel, aprenderDeLaConfirmacion, CAMPOS_ESPERADOS, EXPLICA_FUENTE } from "../lectorPapeles";
-import { tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables, emparejarConInventario, costoUnitarioDe, costoPromedio, papelesParecidos, avisoDeParecidos } from "../lectura.js";
+import { tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables, emparejarConInventario, costoUnitarioDe, costoPromedio, papelesParecidos, avisoDeParecidos, loQueFalta, sigueAplicado, sePuedeRevisarOtraVez, revisionNueva } from "../lectura.js";
 import { lecturaYaHecha, sha256Hex, partirDataUrl } from "../archivos.js";
 import { revisarHorometro } from "../maquinaria.js";
 import { claseDeInsumo } from "../resultado.js";
@@ -25,6 +25,8 @@ import { today, Foto, normalizarNombre, CAT_EMOJI, CAT_LABEL } from "../piezas.j
 const ETIQUETAS_CAMPO = {
   emisor: "Proveedor", rfc: "RFC", fecha: "Fecha", folio: "Folio",
   subtotal: "Subtotal", iva: "IVA", total: "Total", uuid: "Folio fiscal",
+  beneficiario: "A quién se le pagó", claveRastreo: "Clave de rastreo", banco: "Banco", concepto: "Concepto del banco",
+  bancoDestino: "Banco de quien cobró", cuentaDestino: "Cuenta de quien cobró (últimos 4)",
   lectura: "Lectura del horómetro", nombre: "Nombre del producto",
   ingredienteActivo: "Ingrediente activo", reentradaDias: "Días de reentrada",
   carenciaDias: "Días de carencia al corte", banco: "Banco",
@@ -33,12 +35,12 @@ const ETIQUETAS_CAMPO = {
 const etiquetaCampo = (k) => ETIQUETAS_CAMPO[k] || k;
 
 const TIPOS_PAPEL_UI = [
-  ["ticket", "Ticket o nota"], ["factura", "Factura"], ["remision", "Remisión"],
+  ["ticket", "Ticket o nota"], ["factura", "Factura"], ["remision", "Remisión"], ["transferencia", "Comprobante de transferencia"],
   ["horometro", "Lectura de horómetro"], ["etiqueta_agroquimico", "Etiqueta de agroquímico"],
   ["estado_cuenta", "Estado de cuenta"], ["por identificar", "No sé qué es"],
 ];
 
-function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = null }) {
+function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = null, compartido = null }) {
   const fileRef = useRef(null);
   const [foto, setFoto] = useState(null);          // dataURL
   const [textoArchivo, setTextoArchivo] = useState(null);
@@ -51,11 +53,19 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
   // Lo que va a entrar al almacén, esperando que una persona lo confirme
   // renglón por renglón. No se carga nada solo.
   const [alAlmacen, setAlAlmacen] = useState(null);
+  // El papel que se está revisando OTRA VEZ (ya estaba en el buzón): al guardar se corrige ese mismo renglón, no se crea otro.
+  const [editando, setEditando] = useState(null);
+  // LO QUE LLEGÓ COMPARTIDO DESDE WHATSAPP: los papeles en fila (se revisan uno por uno) y lo que decía el mensaje, que
+  // se queda como la nota de cada papel («son unos muelles para la camioneta»).
+  const colaRef = useRef([]);
+  const [enFila, setEnFila] = useState(0);
+  const [nota, setNota] = useState("");
+  const [deWhatsApp, setDeWhatsApp] = useState(null);
 
   const patrones = data.patrones_lectura || [];
   // Un papel confirmado pero SIN aplicar sigue siendo un pendiente: leerlo no
   // sirve de nada si se queda en el buzón.
-  const pendientes = (data.lecturas || []).filter(l => l.estado === "por revisar" || l.estado === "no se pudo leer" || !yaSeAplico(l));
+  const pendientes = (data.lecturas || []).filter(l => l.estado === "por revisar" || l.estado === "no se pudo leer" || !sigueAplicado(l, data));
   // UN PAPEL QUE YA ES GASTO Y CUYA MERCANCÍA TODAVÍA NO ENTRA AL ALMACÉN (5 dic). Quien sube la factura (el contador) casi
   // nunca sabe si eso llegó a la bodega: cierra la pregunta y el gasto queda «por clasificar». Antes ya no había forma de
   // volver a cargar sus renglones; ahora quien lo sabe (se le pregunta en su inicio) le da entrada desde aquí. La entrada
@@ -118,8 +128,8 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
     fr.readAsDataURL(archivo);
   });
 
-  const tomarArchivo = async (e) => {
-    const f = e.target.files?.[0];
+  const tomarArchivo = (e) => abrirArchivo(e.target.files?.[0]);
+  const abrirArchivo = async (f) => {
     if (!f) return;
     setLectura(null); setBorrador({}); setNombreArchivo(f.name);
     if (/\.(xml|csv|txt)$/i.test(f.name)) {
@@ -187,8 +197,22 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
     const corregida = Object.keys({ ...leidoOriginal, ...campos })
       .some(k => String(leidoOriginal[k] ?? "") !== String(campos[k] ?? ""));
 
+    if (editando) {
+      const reg = { ...revisionNueva(editando, { tipo: tipoElegido, estado, campos, quien: { rol: session.role, id: session.id, nombre: session.nombre }, cuando: new Date().toISOString() }), nota: nota.trim() || null };
+      upd("lecturas", reg);
+      if (estado === "confirmada" || estado === "corregida") {
+        const previo = patrones.find(p => normalizarNombre(p.emisor) === normalizarNombre(campos.emisor));
+        const nuevo = aprenderDeLaConfirmacion({ patronPrevio: previo, transcripcion: editando.transcripcion || "", tipo: tipoElegido, camposConfirmados: campos, fuente: editando.fuente });
+        if (nuevo) {
+          if (previo) upd("patrones_lectura", { ...previo, ...nuevo, id: previo.id, correcciones: (previo.correcciones || 0) + (reg.corregida ? 1 : 0) });
+          else add("patrones_lectura", nuevo);
+        }
+      }
+      limpiar();
+      return reg;
+    }
     const reg = add("lecturas", {
-      tipo: tipoElegido, estado,
+      tipo: tipoElegido, estado, nota: nota.trim() || null, ...(deWhatsApp ? { llegoPor: "compartido" } : {}),
       fecha: campos.fecha || today(),
       foto: foto || null, nombreArchivo, huella,
       transcripcion: lectura?.transcripcion || textoArchivo || "",
@@ -370,7 +394,26 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
     setAlAlmacen(null);
   };
 
-  const limpiar = () => { setFoto(null); setTextoArchivo(null); setNombreArchivo(""); setLectura(null); setBorrador({}); };
+  const limpiar = () => {
+    setFoto(null); setTextoArchivo(null); setNombreArchivo(""); setLectura(null); setBorrador({}); setEditando(null);
+    // Si llegaron varios compartidos, sigue el próximo; al acabar la fila se olvida la nota.
+    if (colaRef.current.length) { const [sig, ...resto] = colaRef.current; colaRef.current = resto; setEnFila(resto.length); setTimeout(() => abrirArchivo(sig), 0); }
+    else { setNota(""); setDeWhatsApp(null); }
+  };
+  useEffect(() => {
+    if (!compartido?.papeles?.length) return;
+    const [primero, ...resto] = compartido.papeles;
+    colaRef.current = resto; setEnFila(resto.length); setNota(compartido.nota || ""); setDeWhatsApp({ total: compartido.papeles.length, noSirven: compartido.noSirven || 0 });
+    setAlAlmacen(null); setEditando(null); setTab("nuevo"); abrirArchivo(primero);
+  }, [compartido?.n]);
+  // Abre un papel del buzón otra vez en «Revisa y corrige», con lo que se había confirmado.
+  const revisarOtraVez = (l) => {
+    setEditando(l); setFoto(l.foto || null); setTextoArchivo(null); setNombreArchivo(l.nombreArchivo || ""); setHuella(l.huella || null);
+    setLectura({ tipo: l.tipo, campos: l.leido || l.campos || {}, transcripcion: l.transcripcion || "", renglones: l.renglones || [], noSeLeyo: l.noSeLeyo || [], fuente: l.fuente, avisos: l.avisos || [],
+      pasos: [{ paso: "otra vez", dice: `Revisando otra vez un papel que ya estaba en el buzón (${l.estado}). Al guardar se corrige ese mismo papel; lo que decía antes queda en su historial.` }] });
+    setTipoElegido(l.tipo && l.tipo !== "por identificar" ? l.tipo : "ticket"); setBorrador({ ...(l.campos || {}) }); setNota(l.nota || "");
+    setTab("nuevo"); window.scrollTo?.(0, 0);
+  };
 
   const camposAMostrar = [...new Set([
     ...(CAMPOS_ESPERADOS[tipoElegido] || []),
@@ -391,6 +434,12 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
 
       {tab === "nuevo" && (
         <div className="section-pad">
+          {deWhatsApp && (lectura || leyendo) && (
+            <div className="card" role="status" style={{ marginBottom: 10, padding: 12 }}>
+              <div className="font-bold text-sm">Llegó compartido{deWhatsApp.total > 1 ? `: ${deWhatsApp.total - enFila} de ${deWhatsApp.total}` : ""}</div>
+              <div className="text-xs text-muted">Revísalo y confírmalo; nada se registra solo.{enFila ? ` Al terminar sigue el próximo (${enFila} en fila).` : ""}{deWhatsApp.noSirven ? ` ${deWhatsApp.noSirven} de lo compartido no es un papel (audio, video…) y no se tomó.` : ""}</div>
+            </div>
+          )}
           {alAlmacen && (
             <div className="card ab" style={{ marginBottom: 10 }}>
               <div className="card-title">¿Qué de esto entró al almacén?</div>
@@ -501,11 +550,15 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
               )}
 
               <div className="card ab">
-                <div className="card-title">Revisa y corrige</div>
+                <div className="card-title">{editando ? "Revisa otra vez y corrige" : "Revisa y corrige"}</div>
+                {editando && <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Ya estaba en el buzón como «{editando.estado}». Lo que guardes corrige ese mismo papel; lo de antes queda en su historial.</div>}
                 <div className="form-group"><label className="form-label">¿Qué es este papel?</label>
                   <select className="inp" value={tipoElegido} onChange={e => setTipoElegido(e.target.value)}>
                     {TIPOS_PAPEL_UI.map(([v, lb]) => <option key={v} value={v}>{lb}</option>)}
                   </select>
+                </div>
+                <div className="form-group"><label className="form-label">¿Para qué fue? <span className="text-muted">(opcional)</span></label>
+                  <input className="inp" value={nota} placeholder="Ej: muelles para la camioneta" onChange={e => setNota(e.target.value)} />
                 </div>
                 {camposAMostrar.map(k => (
                   <div key={k} className="form-group">
@@ -569,13 +622,19 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
                 <span className={`badge badge-${l.estado === "no se pudo leer" ? "red" : "gold"}`}>{l.estado}</span>
               </div>
               <div className="text-xs text-muted">{l.fecha} · {l.tipo}{l.campos?.total ? ` · ${fmt(l.campos.total)}` : ""}</div>
-              {(l.noSeLeyo || []).length > 0 && (
-                <div className="text-xs" style={{ color: "var(--red)", marginTop: 3 }}>Falta: {l.noSeLeyo.map(etiquetaCampo).join(", ")}</div>
+              {loQueFalta(l).length > 0 && (
+                <div className="text-xs" style={{ color: "var(--red)", marginTop: 3 }}>Falta: {loQueFalta(l).map(etiquetaCampo).join(", ")}</div>
               )}
               {l.foto && <Foto src={l.foto} alt="papel" style={{ width: "100%", borderRadius: 10, marginTop: 8, maxHeight: 160, objectFit: "cover" }} />}
-              {yaSeAplico(l)
-                ? <div className="text-xs" style={{ color: "var(--safe)", marginTop: 6 }}>Ya se aplicó como {l.aplicado.seccion}.</div>
-                : <button className="btn btn-outline btn-sm mt-2" onClick={() => aplicar(l)}>Aplicar</button>}
+              {sigueAplicado(l, data)
+                ? <div className="text-xs" style={{ color: "var(--safe)", marginTop: 6 }}>Ya se aplicó como {l.aplicado.seccion}. Para corregirlo, cancela ese movimiento con su motivo y aquí se podrá revisar otra vez.</div>
+                : <>
+                    {yaSeAplico(l) && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>Su movimiento se canceló: revísalo otra vez y vuelve a aplicarlo.</div>}
+                    <div className="gap-row mt-2">
+                      {!yaSeAplico(l) && <button className="btn btn-outline btn-sm" onClick={() => aplicar(l)}>Aplicar</button>}
+                      {sePuedeRevisarOtraVez(l, data) && <button className="btn btn-outline btn-sm" aria-label={`Revisar otra vez: ${l.campos?.emisor || l.nombreArchivo || "papel"}`} onClick={() => revisarOtraVez(l)}>Revisar otra vez</button>}
+                    </div>
+                  </>}
             </div>
           ))}
         </div>

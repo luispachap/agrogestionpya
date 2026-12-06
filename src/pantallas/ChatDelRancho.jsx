@@ -64,7 +64,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
   const [avisos, setAvisos] = useState({ activo: false, prefs: {}, dice: "", ver: false });
   useEffect(() => { let vivo = true; (async () => { const sus = await suscripcionDeEsteAparato(); const prefs = await misPreferenciasDeAvisos(); if (vivo) setAvisos(a => ({ ...a, activo: !!sus, prefs })); })(); return () => { vivo = false; }; }, []);
   // Si se llegó tocando un aviso, se abre esa conversación (si todavía participo en ella).
-  useEffect(() => { if (abrir?.conversacion) { setConvId(abrir.conversacion); setTab("hilo"); } }, [abrir?.n]);
+  useEffect(() => { if (abrir?.conversacion) { setConvId(abrir.conversacion); setTab("hilo"); } if (abrir?.texto) setTexto(abrir.texto); }, [abrir?.n]);
   const llaveLeido = `${LLAVES.menu}:mensajes-leidos:${session.id}`;
   const [leido, setLeido] = useState(() => { try { return JSON.parse(localStorage.getItem(llaveLeido) || "{}"); } catch { return {}; } });
   const otorgados = (permisosVivos() && permisosVivos().operaciones) || [];

@@ -160,7 +160,8 @@ export async function leerConIA({ imagenBase64, tipoMedio, tipo, pistaEmisor, ni
 export const CAMPOS_ESPERADOS = {
   ticket: ["emisor", "fecha", "total"],
   factura: ["emisor", "rfc", "fecha", "total", "uuid"],
-  remision: ["emisor", "fecha"],
+  remision: ["emisor", "fecha", "total"],
+  transferencia: ["beneficiario", "fecha", "total", "claveRastreo"],   // se registra como su gasto: sin total no hay gasto
   horometro: ["lectura"],
   etiqueta_agroquimico: ["nombre", "ingredienteActivo", "reentradaDias", "carenciaDias"],
   estado_cuenta: ["banco", "saldoInicial", "saldoFinal"],

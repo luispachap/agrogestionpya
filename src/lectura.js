@@ -20,7 +20,7 @@
 //  Sus pruebas están en src/lectura.test.js.
 // ============================================================
 
-import { aCentavos, aPesos } from "./calculos.js";
+import { aCentavos, aPesos, estaCancelado } from "./calculos.js";
 
 /* ════════════ TEXTO ════════════ */
 
@@ -124,7 +124,7 @@ export function uuidDeQR(contenidoQR) {
 }
 
 export const TIPOS_PAPEL = [
-  "factura", "ticket", "remision", "estado_cuenta", "horometro", "por identificar",
+  "factura", "ticket", "remision", "transferencia", "estado_cuenta", "horometro", "por identificar",
 ];
 
 const PISTAS = {
@@ -133,6 +133,8 @@ const PISTAS = {
   factura: ["FACTURA", "CFDI", "FOLIO FISCAL", "COMPROBANTE FISCAL"],
   ticket: ["TOTAL", "SUBTOTAL", "IVA", "EFECTIVO", "CAMBIO"],
   horometro: ["HOROMETRO", "HORAS MAQUINA", "HR TOTALES"],
+  // El comprobante que manda el banco o la app del banco al pagar (SPEI). No dice QUÉ se compró: eso lo dice quien lo manda.
+  transferencia: ["SPEI", "TRANSFERENCIA", "CLAVE DE RASTREO", "BENEFICIARIO", "CUENTA DESTINO", "COMPROBANTE DE OPERACION", "REFERENCIA NUMERICA"],
 };
 
 // Cascada de barato a caro. Y si duda, NO adivina: devuelve "por identificar"
@@ -527,7 +529,13 @@ export function tasaSobrevivencia(lecturas) {
 export const APLICACION_POR_TIPO = {
   ticket:    { seccion: "egresos", requiere: ["total", "fecha"], nombre: "un egreso" },
   factura:   { seccion: "egresos", requiere: ["total", "fecha"], nombre: "un egreso" },
-  remision:  { seccion: "entradas_inv", requiere: ["fecha"], nombre: "una entrada de almacén" },
+  // La remisión de un proveedor es una compra como el ticket: se registra el gasto y, si trae mercancía, sus renglones
+  // se PROPONEN para el almacén (el mismo camino del ticket). Antes apuntaba a una entrada de almacén que ninguna
+  // pantalla sabía aplicar, y «Aplicar» decía «todavía no se puede» (primera foto real leída con IA, 6 dic).
+  remision:  { seccion: "egresos", requiere: ["total", "fecha"], nombre: "un egreso" },
+  // Un pago por transferencia ES un gasto pagado, aunque todavía no llegue la factura: se registra como gasto sin comprobante
+  // fiscal, con su clave de rastreo (para cruzarlo con el banco). Lo que se compró lo dice la nota de quien lo mandó.
+  transferencia: { seccion: "egresos", requiere: ["total", "fecha"], nombre: "un egreso pagado por transferencia" },
   horometro: { seccion: "maquinaria", requiere: ["lectura"], nombre: "una lectura de horómetro" },
   etiqueta_agroquimico: { seccion: "inventario", requiere: ["nombre"], nombre: "una ficha de agroquímico" },
 };
@@ -573,8 +581,13 @@ function borradorDe(lectura, seccion) {
     return {
       ...origen,
       fecha: c.fecha,
-      concepto: c.emisor ? `Compra a ${c.emisor}` : "Compra (del buzón de papeles)",
-      proveedor: c.emisor || "",
+      // Lo que dijo quien lo mandó («son unos muelles para la camioneta») es el mejor concepto que hay: un comprobante de
+      // pago no dice qué se compró.
+      concepto: lectura.nota ? ((c.emisor || c.beneficiario) ? `${lectura.nota} (${c.emisor || c.beneficiario})` : lectura.nota)
+        : lectura.tipo === "transferencia" ? `Pago por transferencia${c.beneficiario ? ` a ${c.beneficiario}` : ""} (falta decir qué se pagó)`
+        : c.emisor ? `Compra a ${c.emisor}` : "Compra (del buzón de papeles)",
+      proveedor: c.emisor || c.beneficiario || "",
+      ...(lectura.tipo === "transferencia" ? { metodo: "transferencia", claveRastreo: c.claveRastreo || null, comprobanteDePago: true } : {}),
       monto: aPesos(aCentavos(c.total)),
       categoria: "insumos",
       // La foto ES el comprobante. Va pegada al egreso, no suelta en otro lado.
@@ -794,4 +807,44 @@ function sumarDiasSimple(fecha, dias) {
   const d = new Date(String(fecha).slice(0, 10) + "T00:00:00");
   d.setDate(d.getDate() + (parseInt(dias, 10) || 0));
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// Lo que el papel traía en blanco se dice como «falta» sólo mientras siga faltando: si una persona ya lo completó (la
+// fecha, el total escrito a mano), ya no falta. Antes salía «Falta: Fecha, Total» junto a la fecha y el total puestos.
+export const loQueFalta = (lectura) => {
+  const c = (lectura && lectura.campos) || {};
+  return [...new Set((lectura && lectura.noSeLeyo) || [])].filter(k => c[k] === undefined || c[k] === null || c[k] === "");
+};
+
+// REVISAR OTRA VEZ (Luis, 6 dic: «si das a seguir aunque esté mal lo toma como confirmado y no hay forma de revisarlo otra
+// vez»). Un papel confirmado se puede volver a revisar mientras no se haya vuelto movimiento. Si ya se aplicó, su
+// movimiento manda: primero se cancela ese gasto (con su motivo, en su pantalla; el dinero no se borra) y entonces el papel
+// se puede revisar y aplicar otra vez. Nada se pierde: lo que decía antes queda en `revisiones`, y la aplicación cancelada
+// en `aplicacionesAnteriores`.
+export const registroAplicado = (lectura, data = {}) =>
+  yaSeAplico(lectura) ? ((data && data[lectura.aplicado.seccion]) || []).find(x => x && x.id === lectura.aplicado.id) || null : null;
+
+// ¿Su movimiento sigue contando? Si no se encuentra en este aparato se supone que sí: aplicar otra vez por no encontrarlo
+// duplicaría el gasto.
+export const sigueAplicado = (lectura, data = {}) => {
+  if (!yaSeAplico(lectura)) return false;
+  const r = registroAplicado(lectura, data);
+  return !(r && estaCancelado(r));
+};
+
+export const sePuedeRevisarOtraVez = (lectura, data = {}) => !!lectura && !sigueAplicado(lectura, data);
+
+export function revisionNueva(previa, { tipo, estado, campos = {}, quien = null, cuando }) {
+  const leido = previa.leido || {};
+  const corregida = Object.keys({ ...leido, ...campos }).some(k => String(leido[k] ?? "") !== String(campos[k] ?? ""));
+  const nueva = {
+    ...previa, tipo, estado, campos, fecha: campos.fecha || previa.fecha,
+    revisada: estado !== "por revisar", corregida: estado !== "por revisar" ? corregida : false,
+    revisiones: [...(previa.revisiones || []), { cuando, quien, tipo: previa.tipo, estado: previa.estado, campos: previa.campos || {} }],
+  };
+  if (yaSeAplico(previa)) {
+    nueva.aplicado = null;
+    nueva.aplicacionesAnteriores = [...(previa.aplicacionesAnteriores || []), { ...previa.aplicado, cancelada: true }];
+  }
+  return nueva;
 }
