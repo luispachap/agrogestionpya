@@ -7,6 +7,11 @@ aqui = pathlib.Path(__file__).parent
 g = {"__file__": str(aqui / "recorrido_navegador.py")}
 exec((aqui / "recorrido_navegador.py").read_text(encoding="utf8").split("with sync_playwright()")[0], g)
 g["SEMILLA"]["trabajadores"] = g["SEMILLA"]["trabajadores"] + [{"id": f"t-ancho{i}", "nombre": f"PERSONA {i} DE PRUEBA", "categoria": "jornalero", "sueldo_dia": 350, "pin": str(5600 + i)} for i in range(1, 6)]
+# Con algo trabajado el LUNES de esta semana, para que Pagos tenga una tarjeta por persona. Desde el 5 dic, quien no tiene nada esta semana ya no
+# sale persona por persona (se dice una vez «ese día nadie registró»), y sin esto la prueba dependía de qué día se corría.
+import datetime, zoneinfo
+_d = datetime.datetime.now(zoneinfo.ZoneInfo("America/Mexico_City")).date(); _lunes = (_d - datetime.timedelta(days=_d.weekday())).isoformat()
+g["SEMILLA"]["actividades"] = [{"id": f"act-ancho{i}", "fecha": _lunes, "trabajadorId": f"t-ancho{i}", "tipo": "Deshierbe", "horas_trab": 8, "insumos": [], "registradoPor": {"id": f"t-ancho{i}"}} for i in range(1, 6)]
 res = []
 def caso(n, ok, det=""): res.append(ok); print(("PASA  " if ok else "FALLA ") + n + (" — " + str(det) if det else ""))
 PAGINAS = ["home", "contabilidad", "nomina", "inventario", "reportes", "corrida", "eldia", "parcelas", "equipo", "arranque", "chat", "checador", "calendario"]
