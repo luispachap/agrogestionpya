@@ -201,7 +201,7 @@ test("los_meses_que_se_ofrecen_cruzan_el_cambio_de_ano", () => {
 test("el_modulo_de_preguntas_no_guarda_nada_ni_toca_permisos", () => {
   const src = readFileSync(new URL("./preguntas.js", import.meta.url), "utf8");
   assert.ok(!/localStorage|supabase|setData|fetch\(/.test(src.replace(/\/\/[^\n]*/g, "")), "es puro: dice qué escribir, no lo escribe");
-  assert.deepEqual(Object.keys(CLASES).sort(), ["destino", "etiqueta", "hectareas", "ingreso", "siembra"]);
+  assert.deepEqual(Object.keys(CLASES).sort(), ["banco", "destino", "etiqueta", "hectareas", "ingreso", "siembra"]);
 });
 
 test("cuantas_faltan_se_cuenta_con_las_suyas_y_si_no_tiene_con_las_del_campo", () => {
@@ -209,4 +209,63 @@ test("cuantas_faltan_se_cuenta_con_las_suyas_y_si_no_tiene_con_las_del_campo", (
   assert.deepEqual(cuantasFaltan([{ id: "c", deOtro: "el agrónomo" }, { id: "d", deOtro: "el agrónomo" }]), { mias: 0, cuantas: 2, delCampo: true }, "sin ninguna propia se dicen las que sabe mejor otra persona");
   assert.deepEqual(cuantasFaltan([]), { mias: 0, cuantas: 0, delCampo: false });
   assert.deepEqual(cuantasFaltan(null), { mias: 0, cuantas: 0, delCampo: false }, "sin lista no truena: no hay nada que preguntar");
+});
+
+// ── Los movimientos del banco sin explicación (6 dic) ──
+const conBanco = () => {
+  const d = rancho();
+  d.egresos.push({ id: "eg1764000000000aa11bb2", fecha: "2026-11-27", concepto: "Muelles para la camioneta", proveedor: "REFACCIONES DE PRUEBA", monto: 2400, categoria: "mantenimiento" });
+  d.estados_cuenta = [
+    { id: "ec1", banco: "BANCO DE PRUEBA", cuenta: "••1234", periodo: "2026-11", confiable: true, movimientos: [
+      { fecha: "2026-11-28", concepto: "SPEI REFACCIONES DE PRUEBA", cargo: 2400, abono: 0, saldo: 97600 },
+      { fecha: "2026-11-29", concepto: "RETIRO CAJERO", cargo: 5000, abono: 0, saldo: 92600 },
+      { fecha: "2026-11-30", concepto: "DEPOSITO", cargo: 0, abono: 800, saldo: 93400, explicacion: "Ya explicado" },
+    ] },
+    { id: "ec2", banco: "OTRO", cuenta: "••9999", periodo: "2026-11", confiable: false, movimientos: [{ fecha: "2026-11-29", concepto: "X", cargo: 10, abono: 0, saldo: 1 }] },
+  ];
+  return d;
+};
+const delBanco = (d) => preguntasDe(d, { rol: "admin", hoy: HOY }).filter(p => p.clase === "banco");
+
+test("cada_movimiento_del_banco_sin_explicacion_se_vuelve_pregunta_solo_de_estados_que_cuadraron", () => {
+  const l = delBanco(conBanco());
+  assert.deepEqual(l.map(p => p.mov.concepto), ["RETIRO CAJERO", "SPEI REFACCIONES DE PRUEBA"], "del más reciente al más viejo; lo explicado y lo no confiable no se pregunta");
+  assert.match(l[1].texto, /Salieron \$2,400 de BANCO DE PRUEBA ••1234 el 28 de noviembre: ¿qué fue\?/);
+  assert.deepEqual(l[1].candidatos.map(c => c.id), ["eg1764000000000aa11bb2"], "propone lo capturado que cuadra…");
+  assert.match(l[1].candidatos[0].porque, /importe exacto.*1 día/, "…y dice en qué se basa");
+  assert.deepEqual(l[0].candidatos, [], "lo que no cuadra con nada no se inventa");
+  assert.equal(delBanco(conBanco()).every(p => p.deOtro === null), true);
+  assert.deepEqual(preguntasDe(conBanco(), { rol: "agronomo", hoy: HOY }).filter(p => p.clase === "banco"), [], "al agrónomo nada del banco");
+  assert.equal(CLASES.banco.de.join(), "admin");
+});
+
+test("contestar_lo_del_banco_solo_anota_que_fue_y_el_movimiento_no_cambia", () => {
+  const d = conBanco(), [retiro, spei] = delBanco(d), ahora = "2026-12-05T18:00:00Z";
+  const r = contestar(spei, { tipo: "capturado", id: "eg1764000000000aa11bb2" }, { data: d, quien: MIGUE, hoy: HOY, ahora });
+  assert.equal(r.ok, true, r.dice);
+  const m = r.escribir[0].registro.movimientos[0];
+  assert.deepEqual([m.fecha, m.concepto, m.cargo, m.saldo], ["2026-11-28", "SPEI REFACCIONES DE PRUEBA", 2400, 97600], "lo del banco queda igual");
+  assert.deepEqual([m.conciliadoCon, m.tieneComprobante, m.anotadoPor, m.anotadoAl], ["eg1764000000000aa11bb2", false, "MIGUE DE PRUEBA", "contestar la pregunta del inicio"]);
+  d.estados_cuenta[0] = r.escribir[0].registro;
+  assert.deepEqual(delBanco(d).map(p => p.mov.concepto), ["RETIRO CAJERO"], "contestada, deja de salir sola");
+  const p = contestar(delBanco(d)[0], { tipo: "personal" }, { data: d, quien: MIGUE, hoy: HOY, ahora });
+  assert.equal(p.escribir[0].registro.movimientos[1].destino, "personal");
+  assert.match(contestar(retiro, { tipo: "otro", texto: "  " }, { data: d, quien: MIGUE, hoy: HOY }).dice, /Escribe qué fue/);
+  const o = contestar(retiro, { tipo: "otro", texto: "Retiro para la raya del sábado" }, { data: d, quien: MIGUE, hoy: HOY, ahora });
+  assert.equal(o.escribir[0].registro.movimientos[1].explicacion, "Retiro para la raya del sábado");
+  assert.equal(contestar(retiro, { tipo: "traspaso" }, { data: d, quien: MIGUE, hoy: HOY, ahora }).escribir[0].registro.movimientos[1].traspaso, true);
+});
+
+test("lo_del_banco_no_se_contesta_dos_veces_ni_sobre_un_renglon_que_ya_cambio_ni_con_un_registro_ya_ligado", () => {
+  const d = conBanco(), [retiro, spei] = delBanco(d);
+  assert.equal(contestar(spei, { tipo: "capturado", id: "eg1764000000000aa11bb2" }, { data: d, quien: FITO, hoy: HOY }).ok, false, "no es para el agrónomo");
+  assert.match(contestar(retiro, { tipo: "capturado", id: "eg1764000000000aa11bb2" }, { data: d, quien: MIGUE, hoy: HOY }).dice, /ya no cuadra/, "un registro que no cuadra con ESE movimiento no se liga");
+  const otra = conBanco(); otra.estados_cuenta[0].movimientos[0].explicacion = "Lo dijo alguien más";
+  assert.match(contestar(spei, { tipo: "personal" }, { data: otra, quien: MIGUE, hoy: HOY }).dice, /ya lo explicó alguien/);
+  const movida = conBanco(); movida.estados_cuenta[0].movimientos.unshift({ fecha: "2026-11-01", concepto: "OTRO", cargo: 1, abono: 0, saldo: 1 });
+  assert.match(contestar(spei, { tipo: "personal" }, { data: movida, quien: MIGUE, hoy: HOY }).dice, /ya no está igual/);
+  // Si el gasto ya quedó ligado a OTRO movimiento del banco, no se ofrece ni se acepta otra vez.
+  const ligada = conBanco(); ligada.estados_cuenta[0].movimientos[2].conciliadoCon = "eg1764000000000aa11bb2";
+  assert.deepEqual(delBanco(ligada).find(p => p.mov.concepto.startsWith("SPEI")).candidatos, []);
+  assert.match(contestar(spei, { tipo: "capturado", id: "eg1764000000000aa11bb2" }, { data: ligada, quien: MIGUE, hoy: HOY }).dice, /ya no cuadra/);
 });

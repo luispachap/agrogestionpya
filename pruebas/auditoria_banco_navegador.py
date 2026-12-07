@@ -164,6 +164,26 @@ with sync_playwright() as p:
     ir(B, "banco"); tab(B, "Conciliar"); tx = cuerpo(B)
     caso("y los mismos movimientos conciliados: sólo quedan por nombrar los dos de la tarjeta", "Conciliar (2)" in tx and "PAGO CFE" not in tx and "PAPELERIA" in tx, tx[:700])
     caso("y Finanzas, sin la despensa", B.evaluate("() => window.__agroCuentas().resultado.egresos") == 2500)
+    # Los dos movimientos sin nombre le llegan como pregunta al inicio, y se contestan ahí (6 dic).
+    ir(B, "home"); B.wait_for_timeout(600)
+    if B.get_by_role("button", name="Contestar").count(): B.get_by_role("button", name="Contestar").first.click(); B.wait_for_timeout(300)
+    def a_la_del_banco():
+        for _ in range(40):
+            t = B.get_by_label("La pregunta").inner_text() if B.get_by_label("La pregunta").count() else ""
+            if "¿qué fue?" in t: return t
+            if not B.get_by_label("No sé, saltar esta pregunta").count(): return ""
+            B.get_by_label("No sé, saltar esta pregunta").click(); B.wait_for_timeout(150)
+        return ""
+    t1 = a_la_del_banco(); foto(B, "09-pregunta-del-banco")
+    caso("en el inicio la app pregunta qué fue el movimiento del banco más reciente, con lo que dice el banco", "Salieron $500 de TARJETA ****4321 el 12 de noviembre" in t1 and "PAPELERIA" in cuerpo(B), t1)
+    B.get_by_role("button", name="Otra cosa: escribir qué fue").click(); B.get_by_label("Qué fue ese movimiento del banco").fill("Papelería de la oficina"); B.get_by_role("button", name="Guardar").click(); B.wait_for_timeout(500)
+    caso("se contesta escribiendo qué fue, y lo dice en la pantalla", any("Anotado" in x for x in B.get_by_role("status").all_inner_texts()), B.get_by_role("status").all_inner_texts())
+    t2 = a_la_del_banco()
+    caso("y sigue con el otro movimiento sin nombre", "Entraron $500 a TARJETA ****4321 el 10 de noviembre" in t2, t2)
+    B.get_by_role("button", name="Traspaso entre cuentas nuestras").click(); B.wait_for_timeout(500)
+    ir(B, "banco"); tab(B, "Conciliar"); tx = cuerpo(B)
+    caso("contestadas en el inicio, en Banco ya no queda nada por nombrar", "Conciliar (0)" in tx or "Todos los movimientos ya tienen nombre" in tx, tx[:500])
+    caso("subió a la nube lo que se contestó, con quién y desde dónde", subio(B) and any(m.get("explicacion") == "Papelería de la oficina" and m.get("anotadoAl") == "contestar la pregunta del inicio" for e in nube.t["estados_cuenta"].values() for m in (e["datos"].get("movimientos") or [])) and any(m.get("traspaso") for e in nube.t["estados_cuenta"].values() for m in (e["datos"].get("movimientos") or [])), [(m.get("concepto"), m.get("explicacion")) for e in nube.t["estados_cuenta"].values() for m in (e["datos"].get("movimientos") or [])])
     caso("ninguna pantalla tronó", not errs, errs[:3])
     caso("la nube no rechazó ningún registro por identificador ocupado", not nube.ocupados, nube.ocupados[:3])
     b.close()
