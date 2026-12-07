@@ -24,7 +24,7 @@
     {
       "que": "Reglas y cálculos",
       "con": "npm test",
-      "resultado": "1,557 de 1,557"
+      "resultado": "1,579 de 1,579"
     },
     {
       "que": "La base, armada desde cero y atacada por perfil",
@@ -44,7 +44,7 @@
     {
       "que": "Todo junto: lo anterior, compilación y 82 recorridos en navegador",
       "con": "sh pruebas/todo.sh",
-      "resultado": "Corrida completa sobre `29cf80c` (lo publicado): 1,557 reglas, 193 ataques a la base, las dos funciones del servidor sin red, 405 módulos compilados y 82 recorridos: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación"
+      "resultado": "Corrida completa sobre `311ac8f`: 1,579 reglas, 193 ataques a la base, las dos funciones del servidor sin red, 406 módulos compilados y 82 recorridos; falló uno (auditoria_numeros: el nombre nuevo de las reglas del sábado y domingo decía «desde» y chocaba con el campo «Desde» de los reportes). Se cambió sólo ese nombre (`b923c2c`) y ese recorrido pasó solo (39 de 39), igual que cortes, cortes2, identidad y reportes. Ningún recorrido dejó registros rechazados en la nube de imitación"
     },
     {
       "que": "Producción cerrada sin sesión",
@@ -269,7 +269,7 @@
     {
       "que": "La primera semana como persona, con la base como está producción: se empieza un miércoles, alguien falta, alguien sale antes, se olvidan las marcas; el sábado la hoja para firmar, los pagos, el cierre; el lunes siguiente. Toques contados desde el inicio de la app",
       "con": "pruebas/auditoria_primera_semana_navegador.py",
-      "resultado": "83 de 83"
+      "resultado": "87 de 87"
     },
     {
       "que": "La app pregunta y ellos sólo contestan, en tres teléfonos con la base sembrada como está producción: el agrónomo dice qué hay sembrado y las hectáreas (y su Calendario, sin presupuesto); el contador sube una factura; la administración la contesta, le da entrada al almacén y dice desde cuándo trabaja cada quien; el agrónomo la aplica y el costo cae en la parcela; y quitar las tarjetas del inicio y volver a ponerlas, con dos aparatos de la misma cuenta y desde el Menú",
@@ -282,9 +282,9 @@
       "resultado": "12 de 12"
     },
     {
-      "que": "La descarga masiva del SAT y el ZIP de XML, con un SAT y una e.firma de imitación: abrir la e.firma, pedir, esperar, bajar el paquete a la bandeja, no pedir dos veces, nada de la e.firma guardado en el teléfono, recargar, y un ZIP subido a mano",
+      "que": "La descarga masiva del SAT y el ZIP de XML, con un SAT y una e.firma de imitación: abrir la e.firma, pedir, esperar, bajar el paquete a la bandeja, no pedir dos veces, nada de la e.firma guardado en el teléfono, recargar, y un ZIP subido a mano · y el cruce del mes contra lo capturado: proponer el gasto que cuadra, ligarlo, decir «no tiene factura», subir y verlo igual en otro teléfono",
       "con": "pruebas/auditoria_sat_navegador.py",
-      "resultado": "23 de 23"
+      "resultado": "32 de 32"
     },
     {
       "que": "La función que pasa al SAT la descarga: sólo administrador, sólo las direcciones del SAT, el permiso como lo pide el SAT, no guarda nada",
@@ -2101,6 +2101,24 @@
       "estado": "corregido",
       "publicado": true,
       "nota": "«Compartir con AgroGestión» desde WhatsApp o la galería (Android, app instalada); sin probar en un teléfono real"
+    },
+    {
+      "n": 141,
+      "modulo": "Todos los registros (sincronización)",
+      "que": "Con el teléfono muy ocupado, al mudar a otro identificador un registro que chocaba con uno de otro teléfono, la mudanza podía hacerse dos veces con dos identificadores al azar distintos, y subían los dos: el mismo gasto quedaba dos veces en la nube. Salió en la batería (auditoria_identidad) y se reprodujo con la máquina cargada",
+      "nivel": "P1",
+      "estado": "corregido",
+      "publicado": true,
+      "nota": "El identificador nuevo sale del propio registro (su identificador y su marca de nacimiento), no del azar: mudarlo dos veces da el mismo y sube uno. Con la máquina cargada: antes 1 de 2 fallaba, después 3 de 3 pasaron"
+    },
+    {
+      "n": 142,
+      "modulo": "Inicio del administrador",
+      "que": "Sólo se enseñaban los dos primeros avisos, en el orden en que se armaban: un «no entrar» a una parcela o un crédito vencido podían quedar escondidos detrás de dos avisos del almacén",
+      "nivel": "P2",
+      "estado": "corregido",
+      "publicado": true,
+      "nota": "Van primero no entrar y no cortar, luego lo rojo, lo ámbar y lo que es un dato que falta; los demás a un toque («Ver N avisos más»)"
     }
   ],
   "no_se_pudo": [
@@ -2125,7 +2143,7 @@
     {
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
-      "detalle": "Versión `29cf80c` (6 dic, noche). Nuevo: en la conversación con AgroGestión, una captura de pantalla del grupo de WhatsApp se lee con IA sólo si se toca «Es captura de un chat»; cada mensaje con algo que registrar se vuelve propuesta con quién lo dijo y cuándo, y nada se guarda sin confirmarlo. La función de lectura del servidor se actualizó para eso. Antes (`43104ee`): las preguntas del banco en el inicio; (`9267842`): la descarga masiva del SAT y el ZIP de XML. Comprobado: 79 de 79 archivos idénticos a lo probado, 18/18 del sitio y 6/6 sin sesión."
+      "detalle": "Versión `b923c2c` (7 dic, mañana). Nuevo: el cruce del SAT contra lo capturado (Importar documentos → «Cruce con lo capturado»: cada factura con su gasto o su venta, cada gasto con su factura; sólo liga el folio o dice «no tiene factura»); «Pagar a todos» en Pagos al personal (transferencia de la semana pasada + el resto en efectivo, un toque) y la foto de la lista de raya firmada como comprobante de la semana; el sábado y el domingo como días cortos (desde 6 horas, provisional; el pago no cambia); los avisos del inicio en orden y todos a la vista; y una corrección: reubicar un registro con identificador ocupado ya no puede duplicarlo. Antes (`29cf80c`): las capturas del grupo de WhatsApp. Comprobado: 79 de 79 archivos idénticos a lo probado, 18/18 del sitio y 6/6 sin sesión."
     },
     {
       "que": "La primera semana (el trabajo de hoy en el inicio, los días sin registrar dichos una vez, a quién le falta su salida, la comida, copiar del día más cercano, la hoja para firmar arriba y en palabras) y el gasto y la compra medidos como persona",
@@ -2256,12 +2274,12 @@
     "Quedan unas 170 ventanas del navegador (avisos de «falta tal dato» o «guardado») en pantallas viejas. En el gasto, el ingreso y la compra de insumo ya se dicen en la pantalla; las demás se cambian al tocar cada pantalla."
   ],
   "de_luis": [
+    "Pasarme el Excel de dispersión que sale de CONTPAQi Nóminas (uno de una semana): con él, «Pagar a todos» llena solo las transferencias. Y subir un estado de cuenta de BanBajío para ver cómo sale la dispersión (un cargo por el total) y las transferencias a otros bancos (una por persona).",
+    "Revisar las 6 horas del sábado y del domingo (Mano de obra → reglas): desde ahí es día completo y la salida no se pone a revisar. Y la prima dominical: hoy la app no la calcula porque va incluida en el salario; si un día hay inspección, conviene que el contrato lo diga.",
     "Estrenar la descarga masiva: Importar documentos → Del SAT, con la e.firma (.cer, .key y contraseña) del RFC que quieras bajar; empieza con noviembre, recibidas. La e.firma no se guarda en ningún lado. Si el SAT contesta con un error, la pantalla dice cuál: mándamelo tal cual.",
     "Probar «Olvidé mi contraseña» con tu propio correo en app.agroselectos.com (pide el enlace, tócalo, pon una contraseña nueva) y decirme si el mensaje llegó y en qué idioma. Si el límite de pocos correos por hora estorba, decidir si se pone un correo propio para mandarlos.",
     "Avisarle a Fito que ya tiene el Calendario y que la app le va a preguntar en su inicio qué hay sembrado, las hectáreas y la etiqueta de los productos; y a Migue, que le va a preguntar por las compras que subas y por la fecha de ingreso de cada quien.",
     "Un día que no se trabaja para nadie (un festivo): ¿se paga como descanso a todos? Hoy se dice persona por persona.",
-    "Los pagos del sábado: ¿todos en efectivo, o a algunos se les dispersa una parte? Registrar el pago de los 23 son hoy dos toques por persona; si casi todos cobran igual, se puede registrar el de todos de un jalón (y cambiar sólo al distinto). Y si la foto de la hoja firmada vale como comprobante de todos los pagos de la semana.",
-    "El horario del sábado: ¿se trabaja el día completo o hasta mediodía? La app tiene un horario de 8 horas para todos los días; si el sábado se sale a la 1, a cada quien se le paga su día completo, pero las 23 salidas quedan «por revisar» cada sábado, una por persona, hasta que el rancho diga su horario.",
     "Tu puerta: sube las facturas (el XML) en Papeles → «Confirmar y aplicar». Si no sabes si eso llegó a la bodega, di «ahora no»: la app se lo pregunta a Migue en su inicio y él le da entrada al almacén. Sube también los estados de cuenta (Banco): cada movimiento que nadie ha explicado le sale a la administración como pregunta en su inicio.",
     "Decidir quién será encargado con cuenta: sin encargado nadie puede dejar un teléfono ligado para que la gente cheque. Mientras, el aparato de Migue puede hacer de checador con «Dejar cerrada» (queda sólo el checador, con clave para abrirlo).",
     "Del personal que se subió de la lista de nómina (23 personas) faltan el PIN (al 3 de diciembre lo tiene una) y la fecha de ingreso (ninguna). El PIN se pone en Arranque → «Qué falta» (la app lo propone y saca la hoja). La fecha de ingreso ya se le pregunta a la administración en su inicio, persona por persona; ojo: en cuanto se pone, la app empieza a contar lo que esa persona va generando de aguinaldo y vacaciones como costo.",
@@ -2291,6 +2309,20 @@
     "Producción todavía no opera (corte: 5 de diciembre, 9:30 de la mañana): tiene 23 personas con su sueldo por semana (una con PIN, ninguna con fecha de ingreso), 11 ranchos y 22 parcelas (sin hectáreas ni cultivo), ninguna siembra, ningún gasto, ingreso ni actividad, y la fecha de inicio sin declarar. Desde el 5 de diciembre la app ya se lo PREGUNTA a Fito y a Migue en su inicio; nadie de la familia lo ha usado todavía."
   ],
   "nuevas": [
+    {
+      "nombre": "Cruce del SAT contra lo capturado (Importar documentos → «Cruce con lo capturado»)",
+      "estado": "PARCIAL",
+      "prueba": "auditoria_sat 32 · cruceSat.test (13)",
+      "probado": "Con facturas de imitación: por mes, cada factura recibida con su gasto, cada emitida con su venta y cada gasto del rancho con su factura; la factura de un gasto capturado a mano sin folio se propone con su criterio (mismo importe al centavo, días de diferencia, si el nombre coincide) y, si cuadran varios, ninguno se escoge; «Es este gasto» sólo le anota el folio (el importe no cambia); «No tiene factura» con su nota; no se cruzan lo anterior al arranque, la nómina, las notas de crédito ni lo que viene en dólares; lo personal, lo cancelado y lo que nace del almacén no es «sin factura»; sube y otro teléfono lo ve igual",
+      "falta": "Probarlo con las facturas de verdad de un mes (primero bajarlas del SAT o subir el ZIP). Que los titulares tengan su RFC en Socios, o todas se toman como recibidas"
+    },
+    {
+      "nombre": "Pagar a todos y la lista de raya firmada (Pagos al personal)",
+      "estado": "APROBADO",
+      "prueba": "auditoria_primera_semana 87 · pagosDeTodos.test (5)",
+      "probado": "23 personas: de entrada todo en efectivo (sin transferencias la semana pasada); a tres se les escribe la transferencia y el efectivo se ajusta solo; un toque registra los 26 pagos (tres en dos partes), validados por la base uno por uno, sin descontar nada; la transferencia de la semana pasada se propone sin pasar de lo que falta; la foto de la lista firmada queda como hecho de la semana y los pagos dicen «con la lista firmada»; la hoja para firmar trae la transferencia de cada quien",
+      "falta": "Que la usen un sábado de verdad. Leer el Excel de dispersión que sale de CONTPAQi Nóminas para llenar las transferencias (falta ver uno)"
+    },
     {
       "nombre": "Capturas del grupo de WhatsApp (Mensajes → conversación con AgroGestión)",
       "estado": "PARCIAL",
