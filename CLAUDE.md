@@ -840,9 +840,18 @@ Usuarios reales de la app:
   - En el recorrido, el reloj de la nube de imitación avanza ANTES que el del teléfono (`avanza`): si no, la app mide
     —bien— que el teléfono va adelantado y lo dice.
   - **Pendientes, y son decisiones del rancho** (no las construyas sin que Luis lo diga): el horario del sábado (con 8
-    horas para todos los días, un sábado hasta la 1 deja 23 salidas «por revisar»; el pago no cambia), registrar el pago
-    de todos de un jalón (hoy dos toques por persona), la foto de la hoja firmada como comprobante de la semana, y un día
-    que no se trabajó para nadie (festivo).
+    horas para todos los días, un sábado hasta la 1 deja 23 salidas «por revisar»; el pago no cambia) y un día que no se
+    trabajó para nadie (festivo).
+  - **PAGAR A TODOS Y LA LISTA FIRMADA (Luis, 7 dic: «la mayoría en parte con dispersión por transferencia, pero todos
+    tienen efectivo»; «la lista de raya firmada sí sirve como comprobante… los recibos de nómina no los firman, firman la
+    lista»).** Pagos al personal → «Pagar a todos» (`propuestaDePagos`, `registrarPagosDeTodos` en `pagos.js`,
+    `<PagarATodos>`): por persona, de entrada la transferencia que se le dispersó la SEMANA PASADA (sin pasar de lo que
+    falta) y el resto en efectivo; se revisa y se registra con un toque; cada persona queda con sus `pago_personal` (uno
+    por medio), validados por la base uno por uno. **No toca los abonos a préstamo** (se aplican antes, en el renglón de
+    cada quien; nunca se descuentan solos). La foto de la LISTA DE RAYA FIRMADA es el comprobante de la semana: evento
+    `lista_firmada` (`guardarListaFirmada`, `listasFirmadasDe`; la foto sale sola al almacén de comprobantes); otra foto
+    es otra versión y la de antes se queda; con ella, los pagos de esa semana dicen «con la lista firmada». Recorrido:
+    `auditoria_primera_semana` (23 personas, tres con transferencia: cinco toques; eran 46).
 - **EL AGRÓNOMO DICE QUÉ HAY SEMBRADO (Luis, 5 dic: «adelante con todo»; hoja 60).** Lo que se le dio, y nada más: dar de
   alta y corregir SIEMBRAS (el Calendario es suyo también: `PANTALLAS_DE.agronomo`), borrar sólo las que subió su cuenta,
   y de una PARCELA que ya existe sólo sus hectáreas y su cultivo. **La letra chica vive en `permisos_rol`** (tres columnas:
@@ -1246,7 +1255,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **405 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
+2. `npm run build` — debe decir "✓ built" y transformar **406 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.
@@ -1635,6 +1644,18 @@ y un gasto duplicado se descubre tarde y mal.
   POR MENSAJE (el mismo importe en dos mensajes no es «el mismo dinero dicho dos veces»), y lo registrado dice
   `origen.dijo` = «<nombre> (en el grupo)» y la fecha del grupo. Un nombre de WhatsApp NO se liga solo a nadie del
   catálogo. Recorrido: `auditoria_mensajes` (19). **Sin probar con una captura real.**
+- **EL CRUCE DEL SAT CONTRA LO CAPTURADO (Luis, 7 dic; `src/cruceSat.js`, Importar documentos → «Cruce con lo
+  capturado», sólo administrador).** Por mes: cada factura recibida con su gasto, cada emitida con su venta, y cada gasto
+  del rancho con su factura. **No registra nada**: sólo LIGA (`ligarFactura`: anota el folio fiscal, el RFC y quién lo
+  ligó; el importe no cambia y tiene que seguir cuadrando al centavo) o dice que un gasto **no tiene factura**
+  (`sinFacturaDicho`: no deducible, sigue contando igual). Ligar por folio es seguro; por importe al centavo, ±7 días y el
+  nombre, sólo se PROPONE con el criterio en palabras, y si cuadran varios ninguno va marcado. No se cruza: lo anterior
+  al inicio (histórico), los recibos de nómina (nunca contra los pagos al personal), notas de crédito y complementos de
+  pago (referencia), lo que viene en otra moneda y lo que es entre RFC que no son titulares. Lo personal, lo cancelado y
+  lo que nace de usar el almacén no es «gasto sin factura». Para cruzar, la bandeja guarda un RESUMEN del CFDI en el
+  evento de «leído» (`resumenCfdi`: sin conceptos y, en una nómina, sin el nombre de la persona); un XML leído antes del
+  7 dic no lo trae (se vuelve a leer). El SAT sólo da lo vigente al bajarlo: una cancelación posterior no se sabe y se
+  dice. Recorrido: `auditoria_sat` (32, con otro teléfono).
 - Meter AgroGestión a los grupos de WhatsApp del rancho: la API oficial no deja (grupos creados por la empresa, 8
   personas, cuenta oficial); lo no oficial banea el número. Por ahora Luis reenvía lo que importa.
 - Lo que sigue después está en `ARRANQUE-CLAUDE.md` (sección 9) y en

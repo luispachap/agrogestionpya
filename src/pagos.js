@@ -221,6 +221,43 @@ export function registrarPagoEnPartes({ partes = [], corresponde = null, azar, .
   if (!resto.comprobante) avisos.push("Quedó sin comprobante. Se puede pagar así, pero no hay con qué probar la entrega.");
   return { ok: true, eventos, total, avisos };
 }
+// ── EL SÁBADO DE UN JALÓN (Luis, 7 dic: «la mayoría son en parte con dispersión por transferencia, pero todos tienen
+// efectivo»). Se propone, por persona, lo que se le dispersó la semana pasada como transferencia (sin pasar de lo que
+// falta) y el resto en efectivo; una persona lo revisa y lo registra todo con un toque. NO toca los abonos a préstamo:
+// esos se aplican antes, en el renglón de cada quien, y nunca se descuentan solos.
+//   renglones: [{ a, pendiente }] · anteriores: pagos de la semana anterior (eventos pago_personal)
+export function propuestaDePagos(renglones = [], { anteriores = [] } = {}) {
+  const transfPrevia = (a) => sumarDinero(anteriores.filter(p => p.datos?.a?.id === a.id && p.datos?.a?.tipo === a.tipo && p.datos?.medio === "transferencia").map(p => p.datos.monto));
+  return renglones.filter(r => r.pendiente > 0.004).map(r => {
+    const antes = transfPrevia(r.a), transferencia = antes > 0 ? Math.min(antes, r.pendiente) : 0;
+    return { a: r.a, pendiente: r.pendiente, transferencia, efectivo: sumarDinero(r.pendiente, -transferencia), deLaSemanaPasada: antes > 0, recortada: antes > r.pendiente + 0.004 };
+  });
+}
+// Registrar los pagos de todos. Cada persona queda con SUS pagos (uno por medio), como si se hubieran registrado uno por
+// uno: la base valida cada uno con la cuenta de quien los registra. Una fila en cero se salta.
+export function registrarPagosDeTodos({ filas = [], desde, hasta, permitido, quien, cuando, fecha, azar }) {
+  const eventos = [], avisos = []; let k = 0, personas = 0;
+  for (const f of filas) {
+    const partes = [{ medio: "transferencia", monto: Number(f.transferencia) || 0 }, { medio: "efectivo", monto: Number(f.efectivo) || 0 }];
+    if (partes.some(p => p.monto < 0)) return { ok: false, dice: `A ${f.a.nombre} le quedó un importe negativo: revísalo.` };
+    if (!partes.some(p => p.monto > 0)) continue;
+    const r = registrarPagoEnPartes({ permitido, a: f.a, desde, hasta, partes, corresponde: f.pendiente, nota: "Pago de la semana, registrado con los de todos", quien, cuando, fecha, azar: azar != null ? azar + (k += 10) / 1e7 : undefined });
+    if (!r.ok) return { ok: false, dice: `${f.a.nombre}: ${r.dice}` };
+    eventos.push(...r.eventos); personas++;
+    avisos.push(...r.avisos.filter(x => !/sin comprobante/.test(x)).map(x => `${f.a.nombre}: ${x}`));
+  }
+  if (!eventos.length) return { ok: false, dice: "No hay ningún importe que registrar." };
+  return { ok: true, eventos, personas, avisos, total: sumarDinero(eventos.map(e => e.datos.monto)), porMedio: entregadoPorMedio(eventos) };
+}
+// LA LISTA DE RAYA FIRMADA es el comprobante de la semana (Luis, 7 dic: los recibos de nómina no se firman; se firma la
+// lista). Su foto se guarda como un hecho de la semana: otra foto después es otra versión y la de antes se queda.
+export const T_LISTA_FIRMADA = "lista_firmada";
+export function guardarListaFirmada({ desde, hasta, foto, nota = "", quien, cuando, fecha, azar }) {
+  if (!desde || !hasta) return { ok: false, dice: "Falta la semana." };
+  if (!foto) return { ok: false, dice: "Falta la foto de la lista firmada." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_LISTA_FIRMADA, cuando, fecha, quien, azar, datos: { desde, hasta, foto, nota: limpio(nota) } }) };
+}
+export const listasFirmadasDe = (eventos, desde, hasta) => vigentes(eventos).filter(e => e.tipo === T_LISTA_FIRMADA && e.datos.desde === desde && e.datos.hasta === hasta).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)));
 // Lo entregado en la semana, por medio: la hoja que se firma enseña aparte lo dispersado y lo que se dio en efectivo.
 export function entregadoPorMedio(pagos = []) {
   const r = { transferencia: 0, efectivo: 0, otro: 0 };

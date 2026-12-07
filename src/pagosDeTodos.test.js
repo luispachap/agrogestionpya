@@ -1,0 +1,56 @@
+// El sábado de un jalón: la transferencia de la semana pasada se propone, el resto en efectivo, y la lista firmada es el
+// comprobante de la semana. Nada se descuenta solo.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { propuestaDePagos, registrarPagosDeTodos, registrarPago, guardarListaFirmada, listasFirmadasDe, pagosA, saldoDe } from "./pagos.js";
+
+const ADMIN = { id: "u1", nombre: "Luis", rol: "admin" }, ENC = { id: "enc1", nombre: "Encargado", rol: "encargado" };
+const ANA = { tipo: "trabajador", id: "t-ana", nombre: "Ana" }, BETO = { tipo: "trabajador", id: "t-beto", nombre: "Beto" }, CHUY = { tipo: "trabajador", id: "t-chuy", nombre: "Chuy" };
+const ANTES = { desde: "2026-11-30", hasta: "2026-12-06" }, ESTA = { desde: "2026-12-07", hasta: "2026-12-13" };
+const pago = (a, monto, medio, sem = ANTES) => registrarPago({ permitido: true, a, ...sem, monto, medio, quien: ADMIN, cuando: "2026-12-05T20:00:00Z", fecha: "2026-12-05", azar: Math.random() }).evento;
+const sello = { permitido: true, quien: ADMIN, cuando: "2026-12-12T20:00:00Z", fecha: "2026-12-12", azar: 0.3 };
+
+test("se_propone_la_transferencia_de_la_semana_pasada_y_el_resto_en_efectivo", () => {
+  const anteriores = [pago(ANA, 2000, "transferencia"), pago(ANA, 1500, "efectivo"), pago(BETO, 3500, "efectivo")];
+  const p = propuestaDePagos([{ a: ANA, pendiente: 3500 }, { a: BETO, pendiente: 3200 }, { a: CHUY, pendiente: 0 }], { anteriores });
+  assert.equal(p.length, 2, "a quien no se le debe nada no se le propone pago");
+  assert.deepEqual([p[0].transferencia, p[0].efectivo, p[0].deLaSemanaPasada], [2000, 1500, true]);
+  assert.deepEqual([p[1].transferencia, p[1].efectivo, p[1].deLaSemanaPasada], [0, 3200, false], "quien sólo cobró en efectivo sigue en efectivo");
+});
+
+test("si_esta_semana_se_le_debe_menos_que_lo_dispersado_la_transferencia_no_pasa_de_lo_que_falta", () => {
+  const p = propuestaDePagos([{ a: ANA, pendiente: 1200 }], { anteriores: [pago(ANA, 2000, "transferencia")] });
+  assert.deepEqual([p[0].transferencia, p[0].efectivo, p[0].recortada], [1200, 0, true]);
+});
+
+test("registrar_los_de_todos_deja_a_cada_quien_sus_pagos_por_medio_y_su_pendiente_en_cero", () => {
+  const filas = propuestaDePagos([{ a: ANA, pendiente: 3500 }, { a: BETO, pendiente: 3200 }], { anteriores: [pago(ANA, 2000, "transferencia")] });
+  const r = registrarPagosDeTodos({ filas, ...ESTA, ...sello });
+  assert.equal(r.ok, true, r.dice);
+  assert.equal(r.personas, 2);
+  assert.equal(r.eventos.length, 3, "Ana en dos partes, Beto en una");
+  assert.deepEqual(r.porMedio, { transferencia: 2000, efectivo: 4700, otro: 0 });
+  assert.equal(r.total, 6700);
+  assert.equal(new Set(r.eventos.map(e => e.id)).size, 3, "cada pago con su identificador");
+  assert.equal(saldoDe({ corresponde: 3500, pagos: pagosA(r.eventos, ANA, ESTA) }).pendiente, 0);
+  assert.ok(r.eventos.every(e => !e.datos.descuento), "no se descuenta nada");
+  assert.equal(r.avisos.length, 0, "no se repite «sin comprobante» por cada uno: el comprobante es la lista firmada");
+});
+
+test("sin_permiso_no_se_registra_ninguno_y_una_fila_en_cero_se_salta", () => {
+  const filas = [{ a: ANA, pendiente: 100, transferencia: 0, efectivo: 100 }, { a: BETO, pendiente: 50, transferencia: 0, efectivo: 0 }];
+  assert.equal(registrarPagosDeTodos({ filas, ...ESTA, ...sello, permitido: false, quien: ENC }).ok, false);
+  const r = registrarPagosDeTodos({ filas, ...ESTA, ...sello });
+  assert.equal(r.personas, 1);
+  assert.equal(registrarPagosDeTodos({ filas: [{ a: ANA, pendiente: 100, transferencia: 150, efectivo: -50 }], ...ESTA, ...sello }).ok, false, "un importe negativo no entra");
+  const de_mas = registrarPagosDeTodos({ filas: [{ a: ANA, pendiente: 100, transferencia: 100, efectivo: 50 }], ...ESTA, ...sello });
+  assert.match(de_mas.avisos.join(" "), /Ana: Se están entregando .*150.*quedaban .*100/, "entregar de más se registra y se dice");
+});
+
+test("la_lista_firmada_es_un_hecho_de_la_semana_y_otra_foto_no_borra_la_anterior", () => {
+  assert.equal(guardarListaFirmada({ ...ESTA, foto: null, ...sello }).ok, false);
+  const a = guardarListaFirmada({ ...ESTA, foto: "archivo:aaa.jpg", ...sello }), b = guardarListaFirmada({ ...ESTA, foto: "archivo:bbb.jpg", nota: "la otra hoja", ...sello, cuando: "2026-12-12T21:00:00Z", azar: 0.4 });
+  const l = listasFirmadasDe([a.evento, b.evento], ESTA.desde, ESTA.hasta);
+  assert.deepEqual(l.map(e => e.datos.foto), ["archivo:aaa.jpg", "archivo:bbb.jpg"]);
+  assert.equal(listasFirmadasDe([a.evento], ANTES.desde, ANTES.hasta).length, 0);
+});
