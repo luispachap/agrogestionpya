@@ -14,6 +14,7 @@ import { comoPuedeOir, dictar, grabar } from "../dictado.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fechaLocal } from "../calculos";
 import { leerPapel } from "../lectorPapeles";
+import { mensajesDeLaCaptura, cuandoDe, origenDelGrupo, decirDelGrupo, numeroEnLaCaptura, quienLoDijo } from "../capturasChat.js";
 import { partirDataUrl, revisarArchivo } from "../archivos.js";
 import { contenidoDeArchivo } from "../almacenArchivos.js";
 import { today, atrasInterno, Foto, horaCorta, permisosVivos } from "../piezas.jsx";
@@ -179,7 +180,12 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
   const planDe = (m) => {
     const dichas = (m.propuestas || []).filter(x => typeof x.i === "number"); if (!dichas.length) return null;
     const de = m.de?.id ? m.de : { id: m.deQuien || "sin-nombre", nombre: m.deQuien || "", rol: null };
-    try { return prepararOperaciones({ mensaje: { id: m.id, canal: m.canal || "chat", de, cuando: m.cuando }, entendido: { propuestas: dichas } }); } catch { return null; }
+    // De una captura del grupo, cada mensaje se ve por separado: con quién lo dijo y cuándo.
+    const grupos = [...new Set(dichas.map(x => x.delGrupo?.k ?? null))];
+    try {
+      return { propuestas: grupos.flatMap(k => { const g = dichas.find(x => (x.delGrupo?.k ?? null) === k)?.delGrupo || null;
+        return prepararOperaciones({ mensaje: { id: m.id, canal: m.canal || "chat", de: g ? { ...de, nombre: quienLoDijo(g, de.nombre) } : de, cuando: g?.cuando || m.cuando }, entendido: { propuestas: dichas.filter(x => (x.delGrupo?.k ?? null) === k) } }).propuestas; }) };
+    } catch { return null; }
   };
   // Lo que no se pudo clasificar se puede dejar en la bitácora tal cual, con su audio: nunca se pierde lo dicho.
   const aLaBitacora = (m) => {
@@ -326,7 +332,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
       // El asistente sólo contesta cuando se le habla.
       if (alAsistente.es) {
         const plan = prepararOperaciones({ mensaje: { id: crudo.id, canal: "chat", de: crudo.de, cuando: crudo.cuando }, entendido: { propuestas: conDestino.filter(x => typeof x.i === "number") } });
-        add("chat", { id: `${crudo.id}r`, de: ASISTENTE, delAsistente: true, cuando: new Date(Date.now() + 1).toISOString(), texto: !plan.propuestas.length && conDestino.length ? "Leí lo que mandaste y dejé una propuesta. Revísala antes de confirmar." : !plan.propuestas.length && doc ? "Guardé el documento en esta conversación. Para que entre a los registros, súbelo en «Importar documentos»." : respuestaDelAsistente({ plan, relacion }), conversacion: conv.id, canal: "chat", propuestas: [], tipo: "texto", estado: "platica", fecha: today(), deQuien: ASISTENTE.nombre, respondeA: crudo.id });
+        add("chat", { id: `${crudo.id}r`, de: ASISTENTE, delAsistente: true, cuando: new Date(Date.now() + 1).toISOString(), texto: !plan.propuestas.length && conDestino.length ? "Leí lo que mandaste y dejé una propuesta. Revísala antes de confirmar." : !plan.propuestas.length && foto && !crudo.texto ? "Guardé la foto sin leerla. Si es un papel, toca «Leer este papel con IA»; si es una captura de un chat, toca «Es captura de un chat»: cada mensaje que traiga algo se vuelve propuesta." : !plan.propuestas.length && doc ? "Guardé el documento en esta conversación. Para que entre a los registros, súbelo en «Importar documentos»." : respuestaDelAsistente({ plan, relacion }), conversacion: conv.id, canal: "chat", propuestas: [], tipo: "texto", estado: "platica", fecha: today(), deQuien: ASISTENTE.nombre, respondeA: crudo.id });
       }
 
       setTexto(""); setFoto(null); setAudio(null); setDoc(null);
@@ -338,13 +344,30 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
   // de qué mensaje salió, con qué modelo y cuánto costó. Lo leído sólo PROPONE: sigue faltando la confirmación.
   const [leyendo, setLeyendo] = useState(null);
   const [lectDice, setLectDice] = useState(null);
-  const leerFotoDe = async (m, nivel = "economico") => {
+  const leerFotoDe = async (m, nivel = "economico", tipo = null) => {
     setLeyendo(m.id); setLectDice(null);
     try {
       const contenido = await contenidoDeArchivo(m.foto.dataUrl);
       if (!contenido) { setLectDice({ id: m.id, dice: "Esta foto todavía no se ha bajado a este aparato." }); return; }
-      const lect = await leerPapel({ imagenDataUrl: contenido, patrones: data.patrones_lectura || [], nivel, operacion: "foto_en_mensaje", origen: m.id });
+      const lect = await leerPapel({ imagenDataUrl: contenido, patrones: data.patrones_lectura || [], nivel, operacion: "foto_en_mensaje", origen: m.id, tipo });
       if (!lect.ok) { setLectDice({ id: m.id, dice: lect.dice }); return; }
+      // UNA CAPTURA DEL GRUPO: cada mensaje que se ve entra por el mismo camino que lo escrito aquí (la plática no
+      // cuenta) y su propuesta lleva quién lo dijo en el grupo y cuándo. Nada se guarda sin confirmar.
+      if (tipo === "conversacion" || lect.tipo === "conversacion") {
+        const { mensajes, saltados } = mensajesDeLaCaptura(lect, { dia: m.fecha || today() });
+        const nuevas = [];
+        for (const g of mensajes) {
+          const e = clasificarMensaje({ mensaje: { id: `${m.id}g${g.k}`, de: m.de, cuando: cuandoDe(g, m.cuando), texto: g.texto }, personas: gente, parcelas: data.parcelas, insumos: data.inventario, hoy: g.fecha || today() });
+          for (const pr of propuestasDeLaPlatica(e.propuestas || [], { alAsistente: false })) {
+            if ((m.propuestas || []).some(x => x.id === pr.id)) continue;
+            nuevas.push({ ...pr, i: numeroEnLaCaptura(g.k, pr.i), ...(pr.parteDe != null ? { parteDe: numeroEnLaCaptura(g.k, pr.parteDe) } : {}), delGrupo: origenDelGrupo(g, cuandoDe(g, m.cuando)), destino: aQuienLeToca({ propuesta: pr, personas: gente }) });
+          }
+        }
+        const actualizado = { ...m, foto: { ...m.foto, lectura: lect, captura: { mensajes: mensajes.length, saltados: saltados.length } }, propuestas: [...(m.propuestas || []), ...nuevas], porIdentificar: nuevas.length === 0 && !(m.propuestas || []).length, platica: false };
+        upd("chat", { ...actualizado, estado: estadoParaLaTabla(actualizado) });
+        setLectDice({ id: m.id, dice: `Se leyeron ${mensajes.length} mensaje(s) de la captura${saltados.length ? ` (${saltados.length} eran foto, audio o sticker)` : ""}: ${nuevas.length ? `quedaron ${nuevas.length} propuesta(s) para revisar; lo demás era plática.` : "ninguno trae algo que registrar."}${lect.presupuesto?.aviso ? ` El gasto en IA de este mes ya va en ${lect.presupuesto.pct} % de su límite.` : ""}` });
+        return;
+      }
       const t = String(lect.transcripcion || ""), fotoLeida = { ...m.foto, lectura: lect, ...(/ferti\s?l?r?riego/i.test(t) ? { renglones: t.split(/\r?\n/) } : {}) };
       const e = clasificarMensaje({ mensaje: { id: m.id, de: m.de, cuando: m.cuando, texto: "", foto: fotoLeida }, personas: gente, parcelas: data.parcelas, insumos: data.inventario, hoy: today() });
       const nuevas = (e.propuestas || []).filter(pr => !(m.propuestas || []).some(x => x.id === pr.id)).map(pr => ({ ...pr, destino: aQuienLeToca({ propuesta: pr, personas: gente }) }));
@@ -401,6 +424,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
           {firma && <span className={`badge${firma.estado === "rechazado" ? "" : " badge-green"}`}>{firma.estado}</span>}
         </div>
         <div className="text-xs text-muted" style={{ margin: "4px 0" }}>{pr.resumen || pr.frase}</div>
+        {pr.delGrupo && <div className="text-xs text-muted chat-sobre">{decirDelGrupo(pr.delGrupo)}</div>}
         {pr.comoLlego && pr.monto != null && pr.comoLlego.monto == null && <div className="text-xs">Importe aclarado después: {fmt(pr.monto)}</div>}
 
         {/* La hoja de Fito: si no cuadra la multiplicación, se dice y no se firma. */}
@@ -466,6 +490,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
           {firma && <span className={`badge${firma.estado === "rechazado" ? "" : " badge-green"}`}>{firma.estado === "rechazado" ? "descartado" : "guardado"}</span>}
         </div>
         <div className="text-xs text-muted" style={{ margin: "4px 0", fontStyle: "italic" }}>«{p.frase}»</div>
+        {pr.delGrupo && <div className="text-xs text-muted chat-sobre">{decirDelGrupo(pr.delGrupo)}</div>}
         <div className="text-xs text-muted">{NATURALEZAS[p.naturaleza]} · queda en {OPERACIONES_DICHAS[p.tipo]?.a}</div>
         {p.datos.personas.length > 0 && <div className="text-xs">Gente: {p.datos.personas.map(x => x.nombre).join(", ")}</div>}
         {p.datos.parcelaNombre && <div className="text-xs">Parcela: {p.datos.parcelaNombre}</div>}
@@ -602,6 +627,10 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
                           {m.foto?.dataUrl && !m.foto.lectura && !m.foto.renglones && puedoEscribir && (
                             <button className="msj-prop-chip" disabled={leyendo === m.id} title="Usa una lectura pagada del mes. Sólo propone: nada se guarda sin confirmar." onClick={() => leerFotoDe(m)}>
                               <Ic e="✨" /><span>{leyendo === m.id ? "Leyendo…" : "Leer este papel con IA (lectura pagada)"}</span>
+                            </button>)}
+                          {m.foto?.dataUrl && !m.foto.lectura && !m.foto.renglones && puedoEscribir && leyendo !== m.id && (
+                            <button className="msj-prop-chip" title="Usa una lectura pagada del mes. Cada mensaje de la captura sólo propone: nada se guarda sin confirmar." onClick={() => leerFotoDe(m, "economico", "conversacion")}>
+                              <Ic e="💬" /><span>Es captura de un chat: leer sus mensajes</span>
                             </button>)}
                           {lectDice?.id === m.id && <div className="msj-nota chat-lectura">{lectDice.dice}</div>}
                           {m.documento && <button className="msj-doc" onClick={() => abrirDoc(m.documento)}><Ic e="📄" style={{ fontSize: 22 }} /><b>{m.documento.nombre || "Documento"}</b><span className="text-xs text-muted">Abrir</span></button>}
