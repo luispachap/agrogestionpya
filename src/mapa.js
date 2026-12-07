@@ -17,7 +17,7 @@ import { vivos } from "./calculos.js";
 import { siembrasEn, rangoDeSiembra } from "./ciclos.js";
 
 export const T_LIMITE = "limite_geo";
-export const FUENTES_DE_LIMITE = { dibujado: "Dibujado sobre la imagen", gps: "Caminado con el teléfono", archivo: "Importado de un archivo" };
+export const FUENTES_DE_LIMITE = { dibujado: "Dibujado sobre la imagen", gps: "Caminado con el teléfono", archivo: "Importado de un archivo", varita: "Propuesto por la imagen de satélite y confirmado por una persona" };
 const r7 = (n) => Math.round(Number(n) * 1e7) / 1e7;
 const esNum = (n) => typeof n === "number" && Number.isFinite(n);
 const texto = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
@@ -89,7 +89,7 @@ export function guardarLimite({ de, anillo, huecos = [], fuente, archivo = "", p
   if (!de || !["parcela", "rancho"].includes(de.tipo) || !de.id) return { ok: false, dice: "Falta decir de qué parcela o rancho es este límite." };
   const lista = de.tipo === "parcela" ? parcelas : ranchos;
   if (lista.length && !lista.some(x => x.id === de.id)) return { ok: false, dice: de.tipo === "parcela" ? "Esa parcela no existe." : "Ese rancho no existe." };
-  if (!FUENTES_DE_LIMITE[fuente]) return { ok: false, dice: "Falta decir de dónde salió el límite (dibujado, caminado o de un archivo)." };
+  if (!FUENTES_DE_LIMITE[fuente]) return { ok: false, dice: "Falta decir de dónde salió el límite (dibujado, caminado, de un archivo o propuesto por la imagen)." };
   if (fuente === "archivo" && !texto(archivo)) return { ok: false, dice: "Falta el nombre del archivo del que se importó." };
   const r = revisarAnillo(anillo); if (!r.ok) return r;
   const h = (huecos || []).map(limpiarAnillo).filter(x => x.length >= 3), s = superficieDe({ anillo: r.anillo, huecos: h });

@@ -416,7 +416,7 @@
       "n": 13,
       "nombre": "Mapa del rancho",
       "estado": "APROBADO",
-      "prueba": "auditoria_mapa 14 · mapa 22 · satelite 22",
+      "prueba": "auditoria_mapa 14 · mapa 22 · satelite 22 · auditoria_varita 27",
       "probado": "Con cuentas y dos teléfonos: trazar el límite (la superficie se mide; la capturada no cambia sola), contarlo en el mapa, verlo en otro teléfono; quien no es administrador ve y no traza; en local: moño, KML, ficha del ciclo y satélite (vigor y humedad, sin diagnosticar); un rancho sin límite pero con su ubicación (la nave) se ve como punto con su nombre",
       "falta": "Con el GPS y la imagen de fondo de verdad (prueba de campo)"
     },
@@ -2427,6 +2427,13 @@
       "prueba": "auditoria_aguinaldo (4) · prestaciones.test · bajas.test",
       "probado": "Aguinaldo, vacaciones, prima, prima de antigüedad y salario integrado de quien cobra por semana salen de semana ÷ 7; su día de pago y de costo sigue ÷ 6; la base de su ficha manda",
       "falta": ""
+    },
+    {
+      "nombre": "La varita del mapa: tocar una parcela y que se proponga su orilla",
+      "estado": "PARCIAL",
+      "prueba": "auditoria_varita (27) · varita.test (16)",
+      "probado": "Con imágenes de mentira: la orilla sale con su superficie; dos parcelas pegadas no se juntan; varias fechas separan lo que hoy es igual; nube y monte parejo no inventan nada; se guarda sólo cuando una persona dice de qué es, como límite «propuesto por la imagen» con sus fechas; parcela nueva desde ahí; las hectáreas de una parcela que existe no cambian; si el servicio falla se dice; el encargado no la tiene. Aparte, con imágenes reales de Sentinel-2 de una zona agrícola de Calera (no del rancho): parcelas con orilla clara salen enteras y dos toques en la misma dan el mismo contorno",
+      "falta": "Probarla en campo con las parcelas del rancho. En monte o cerro todavía puede dibujar algo que no es parcela (por eso la persona confirma)"
     }
   ]
 }

@@ -98,6 +98,35 @@ y calculan, sin guardar.
 con el límite de la parcela. Un ortomosaico entrará por el mismo lugar: otra fuente de imagen, el mismo recorte,
 la misma cuenta por parcela, con su propia resolución y sus propias advertencias.
 
+## 3b. La varita: tocar una parcela y que se proponga su orilla (7 dic 2026)
+
+Luis: «sale en el satélite como los cuadraditos de una parcela… si sabes que esta parcela es tuya, le picas y ya
+queda seleccionada». Mapa → ✦ (o «✦ Tocarla» en la lista de parcelas sin límite). Sólo administración.
+
+- **De dónde sale.** De Sentinel-2 (Copernicus), la misma fuente abierta y sin cuenta del análisis de satélite: un
+  cuadro de 1.5 km alrededor del toque, en cuadros de 10 m, de la fecha reciente más limpia y de la más limpia de cada
+  trimestre del último año (`pasadasParaLaVarita`; cuatro como mucho, como 1 MB en total). **No sale del fondo del
+  mapa**: la licencia del fondo (Esri) deja trazar a mano encima, no sacarle orillas con un programa. Por eso la
+  propuesta se hace con Sentinel-2 y la persona la revisa y la ajusta sobre el fondo, que es más fino.
+- **Cómo** (`src/varita.js`, puro): las orillas de las parcelas (caminos, bordos, canales, el cambio de un cultivo a
+  otro) salen en casi todas las fechas; lo de adentro cambia. Se mide qué tan «orilla» es cada cuadro en cada fecha, se
+  promedia, lo más orilla es muro, y la parcela es lo que queda encerrado alrededor del toque. Se le regresa la parte
+  del muro que se parece a ella, se le quitan picos de menos de 30 m y huecos (un árbol), y la orilla se simplifica.
+  Un cuadro con nube o sombra marcada no cuenta; una sombra que el satélite NO marcó (pasó en las imágenes reales de
+  prueba) se reconoce porque ese día el cuadro sale mucho más oscuro que en las demás fechas, y tampoco cuenta.
+- **Cómo se probó.** Con imágenes sintéticas en las pruebas (`varita.test.js`, 16; `auditoria_varita_navegador.py`, 27, sin red)
+  y, aparte, con imágenes reales de Sentinel-2 de una zona agrícola de Calera, Zac. (no son parcelas del rancho):
+  con UNA fecha (diciembre: todo es tierra del mismo color) se juntaban parcelas vecinas; juntando cuadros parecidos
+  desde el toque, se desbordaba o partía las parcelas en pedazos; con muros de varias fechas, las parcelas con orilla
+  clara salen enteras, dos toques en la misma parcela dan el mismo contorno, y donde no encuentra dónde termina lo dice.
+  En monte o cerro todavía puede dibujar algo que no es parcela: por eso nunca se guarda sola.
+- **Reglas.** Propone; una persona dice de qué es (una parcela, el contorno de un rancho o una parcela nueva que se da
+  de alta ahí con nombre, cultivo y hectáreas) y la guarda, o la ajusta en el editor de siempre. Queda como límite de
+  fuente «varita» («propuesto por la imagen de satélite y confirmado por una persona»), con las fechas de las imágenes
+  y si se ajustó a mano. Las hectáreas de una parcela que ya existe NO cambian; en una nueva, de entrada se proponen las
+  medidas y la persona las cambia si sabe otras. Más chico / Más grande cambian qué tanto es muro, sin volver a bajar.
+- **Lo que falta:** probarla en campo con las parcelas del rancho.
+
 ## 4. Etapa 3 — drones: qué se puede y qué no
 
 Ya existe: subir fotos sueltas del dron, leer su posición y fecha, saber de qué parcela son y compararlas en el
