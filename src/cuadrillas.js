@@ -88,8 +88,8 @@ export const AJUSTES = {
   // Luis, 7 dic: «el sábado se trabaja hasta las 3 más o menos, a lo mejor antes; ese día se paga y se van»; el domingo es
   // raro y va incluido en el salario. Sólo decide desde cuántas horas una salida NO se pone a revisar; el pago no cambia
   // (su día completo) ni cambian las horas adicionales ni el pago por hora. PROVISIONAL: 6 horas.
-  horas_sabado: { defecto: 6, minimo: 2, maximo: 12, nombre: "Sábado · desde cuántas horas es día completo y la salida no se pone a revisar (provisional)" },
-  horas_domingo: { defecto: 6, minimo: 2, maximo: 12, nombre: "Domingo · desde cuántas horas es día completo y la salida no se pone a revisar (provisional)" },
+  horas_sabado: { defecto: 6, minimo: 2, maximo: 12, nombre: "Sábado · horas que ya son día completo; con menos, la salida se pone a revisar (provisional)" },
+  horas_domingo: { defecto: 6, minimo: 2, maximo: 12, nombre: "Domingo · horas que ya son día completo; con menos, la salida se pone a revisar (provisional)" },
   // La tabla por cortes (src/cortes.js). PROVISIONAL: cuántos cortes y de qué horas falta validarlo con Miguel.
   // Checar desde el teléfono propio (src/gps.js). PROVISIONALES: falta probarlo en campo y validarlo con Miguel.
   gps_radio_m: { defecto: 300, minimo: 50, maximo: 5000, nombre: "Checar desde el teléfono · qué tan cerca del rancho (metros) cuenta como «en el rancho» (provisional)" },
