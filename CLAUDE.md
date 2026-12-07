@@ -1246,7 +1246,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **404 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
+2. `npm run build` — debe decir "✓ built" y transformar **405 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.
@@ -1624,6 +1624,17 @@ y un gasto duplicado se descubre tarde y mal.
   librerías: `DecompressionStream`; `expandirZips`). Pruebas: `satDescarga.test.js` (las firmas se verifican con
   `xml-crypto`, sólo de prueba), `pruebas/funcion_sat.test.mjs` y `pruebas/auditoria_sat_navegador.py` (23, SAT y e.firma
   de mentira). **Sin probar contra el SAT de verdad**: no hay salida a sus servidores desde aquí ni e.firma real.
+- **LAS CAPTURAS DEL GRUPO DE WHATSAPP (Luis, 6 dic: «le mando screenshots del grupo»; `src/capturasChat.js`).** En
+  Mensajes, una foto mandada tiene además el botón «Es captura de un chat: leer sus mensajes» (`leerFotoDe(m, nivel,
+  "conversacion")`; lectura pagada, sólo cuando se pide). `leer-papel` tiene el tipo `conversacion`: devuelve
+  `campos.mensajes` = quién · día (hoy/ayer/fecha) · hora · texto TAL CUAL. `mensajesDeLaCaptura` los acomoda (el día se
+  cuenta desde el día en que se mandó la captura; sin día visible se toma ése y SE DICE; fotos/audios/stickers se saltan)
+  y cada mensaje pasa por `clasificarMensaje` + `propuestasDeLaPlatica` (la plática no cuenta), como si se hubiera
+  escrito. Cada propuesta lleva `delGrupo` (quién, cuándo, texto) y su número se recorre por mensaje
+  (`numeroEnLaCaptura`: 100·(k+1)+i) para que sean únicas; la pantalla (`planDe`) y `confirmarDelChat` las preparan
+  POR MENSAJE (el mismo importe en dos mensajes no es «el mismo dinero dicho dos veces»), y lo registrado dice
+  `origen.dijo` = «<nombre> (en el grupo)» y la fecha del grupo. Un nombre de WhatsApp NO se liga solo a nadie del
+  catálogo. Recorrido: `auditoria_mensajes` (19). **Sin probar con una captura real.**
 - Meter AgroGestión a los grupos de WhatsApp del rancho: la API oficial no deja (grupos creados por la empresa, 8
   personas, cuenta oficial); lo no oficial banea el número. Por ahora Luis reenvía lo que importa.
 - Lo que sigue después está en `ARRANQUE-CLAUDE.md` (sección 9) y en

@@ -24,6 +24,7 @@
 //  · Lo que todavía no tiene su operación conectada se dice, y se manda a su
 //    pantalla; no se guarda «parecido» por otro lado.
 // ============================================================
+import { quienLoDijo } from "./capturasChat.js";
 import { registrarAvance, unidadDe, actividadDicha, decirUnidad } from "./avances.js";
 import { entenderLoDicho, numerosDichos, aQuienesSeRefiere, deQueParcela } from "./voz.js";
 import { solicitarPrestamo } from "./prestamos.js";
@@ -198,7 +199,11 @@ export function confirmarDelChat({ mensaje, propuesta, quien, hoy, cuando, parce
   if (pr.parteDe != null) return { ok: true, escrituras: [], camino: "comun", dice: "Va junto con el avance del que es parte: no se registra aparte." };
 
   if (typeof pr.i === "number") {
-    const dichas = (mensaje.propuestas || []).filter(x => typeof x.i === "number").map(x => (x.id === pr.id ? pr : x));
+    // De una captura del grupo (`delGrupo`): se prepara sólo con lo de ESE mensaje, y lo registrado dice quién lo dijo
+    // en el grupo y cuándo, no quién mandó la captura (`capturasChat.js`).
+    const g = pr.delGrupo || null, delMismo = (x) => (x.delGrupo?.k ?? null) === (g?.k ?? null);
+    if (g) Object.assign(msj, { de: { ...de, nombre: quienLoDijo(g, de.nombre) }, cuando: g.cuando || msj.cuando });
+    const dichas = (mensaje.propuestas || []).filter(x => typeof x.i === "number" && delMismo(x)).map(x => (x.id === pr.id ? pr : x));
     const plan = preparar({ mensaje: msj, entendido: { propuestas: dichas } });
     const p = plan.propuestas.find(x => x.i === pr.i);
     if (!p) return { ok: false, dice: "No se encontró esa parte del mensaje." };
@@ -208,7 +213,7 @@ export function confirmarDelChat({ mensaje, propuesta, quien, hoy, cuando, parce
       p.datos.parcelaNombre = parcelas.find(x => x.id === pr.parcelaId)?.nombre || "";
     }
     // Pasó cuando se dijo, no cuando alguien lo firmó.
-    const r = ejecutar(p, { mensaje: msj, quien, cuando: mensaje.cuando || cuando, fecha: hoy, parcelas, evidencia });
+    const r = ejecutar(p, { mensaje: msj, quien, cuando: msj.cuando || cuando, fecha: g?.fecha || hoy, parcelas, evidencia });
     return { ...r, camino: "comun", tipo: p.tipo, aviso: p.aviso || "" };
   }
 

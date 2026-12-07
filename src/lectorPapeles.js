@@ -165,6 +165,7 @@ export const CAMPOS_ESPERADOS = {
   horometro: ["lectura"],
   etiqueta_agroquimico: ["nombre", "ingredienteActivo", "reentradaDias", "carenciaDias"],
   estado_cuenta: ["banco", "saldoInicial", "saldoFinal"],
+  conversacion: ["mensajes"],   // captura de pantalla de un chat: cada mensaje con quién, cuándo y qué dijo
   "por identificar": [],
 };
 
@@ -176,7 +177,7 @@ export const CAMPOS_ESPERADOS = {
 // horómetro.
 // `sinIA`: sólo los pasos gratis (archivo, patrón aprendido, QR). Una foto que llega dentro de un mensaje se lee así:
 // la lectura pagada se hace cuando la persona la pide (`operacion`, `origen` dicen de dónde salió; `nivel`, con qué modelo).
-export async function leerPapel({ imagenDataUrl, textoArchivo, nombreArchivo, patrones = [], nitidez = null, ancho = null, alto = null, sinIA = false, nivel = "economico", operacion = "papel", origen = null }) {
+export async function leerPapel({ imagenDataUrl, textoArchivo, nombreArchivo, patrones = [], nitidez = null, ancho = null, alto = null, sinIA = false, nivel = "economico", operacion = "papel", origen = null, tipo: tipoDicho = null }) {
   const pasos = [];
 
   // La foto se guarda SIEMPRE, se lea o no. Nunca se pierde evidencia de un pago.
@@ -246,7 +247,8 @@ export async function leerPapel({ imagenDataUrl, textoArchivo, nombreArchivo, pa
   }
   const ia = await leerConIA({
     imagenBase64: base64, tipoMedio,
-    tipo: clase.tipo === "por identificar" ? "ticket" : clase.tipo,
+    // Quien pide la lectura puede decir qué es (una captura de un chat no se parece a ningún papel).
+    tipo: tipoDicho || (clase.tipo === "por identificar" ? "ticket" : clase.tipo),
     pistaEmisor: clase.emisor, nivel, operacion, origen,
   });
 

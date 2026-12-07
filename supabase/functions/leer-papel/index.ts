@@ -77,6 +77,8 @@ const CAMPOS_POR_TIPO: Record<string, string> = {
   remision: "emisor, fecha, folio, total, y los renglones (concepto, cantidad, unidad, importe); una remisión normalmente NO trae impuestos; si el total está escrito a mano, dilo en avisos",
   transferencia:
     "un comprobante de transferencia (SPEI) del banco o de su app. Usa estos nombres en campos: banco (el que la emitió), fecha (AAAA-MM-DD), total (el importe transferido), beneficiario (a quién se le pagó), bancoDestino, cuentaDestino (SÓLO los últimos 4 dígitos, nunca la cuenta completa), claveRastreo y concepto (lo que escribió quien pagó). No trae renglones",
+  conversacion:
+    "una CAPTURA DE PANTALLA DE UN CHAT (WhatsApp o parecido). En campos pon «mensajes»: la lista de TODOS los mensajes que se ven, en orden, cada uno así: {quien: el nombre que aparece arriba del mensaje (o \"yo\" si es un mensaje propio, del lado derecho; null si no se ve), dia: \"hoy\", \"ayer\" o la fecha AAAA-MM-DD si el chat la enseña arriba del grupo de mensajes (null si no se ve), hora: HH:MM como aparece, texto: lo que dice TAL CUAL, sin resumir ni corregir}. Un mensaje que sólo es foto, audio o sticker va con texto \"[foto]\", \"[audio]\" o \"[sticker]\". Si un mensaje está cortado, transcribe lo que se ve y dilo en avisos",
   horometro: "la lectura del horómetro en horas, y el identificador de la máquina si se alcanza a ver",
   etiqueta_agroquimico:
     "nombre comercial, ingrediente activo, concentración, presentación (litros o kilos), número de registro, y MUY IMPORTANTE: el intervalo de reentrada y el intervalo de seguridad (carencia) al corte, en días",
@@ -261,7 +263,7 @@ Deno.serve(async (req: Request) => {
       },
       tipo: {
         type: "string",
-        enum: ["ticket", "factura", "remision", "transferencia", "estado_cuenta", "horometro", "etiqueta_agroquimico", "por identificar"],
+        enum: ["ticket", "factura", "remision", "transferencia", "conversacion", "estado_cuenta", "horometro", "etiqueta_agroquimico", "por identificar"],
         description: "Qué es este papel. Si no estás seguro, 'por identificar'.",
       },
       campos: {

@@ -4,7 +4,7 @@ lo dijo y quién lo confirmó; la plática no genera nada; recargar no lo duplic
 cuida la base y se ataca en `npm run test:base`.)
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_mensajes_navegador.py          (FOTOS=/ruta para guardar capturas)"""
-import os, pathlib, sys
+import base64, json as _json, os, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
 URL = "http://localhost:5174/"; HOY = "2026-11-23"
@@ -62,6 +62,31 @@ with sync_playwright() as p:
     r_ = A.evaluate("() => JSON.parse(JSON.stringify(window.__agroCuentas().resultado))")
     caso("recargar el teléfono del administrador tampoco lo duplica", len(datos(A)["egr"]) == 1, [(x.get("monto"), x.get("categoria"), x.get("destinoInsumo")) for x in datos(A)["egr"]])
     caso("y el gasto cuenta una vez en Finanzas (o queda por clasificar si es de insumos)", r_["egresos"] + r_["porClasificar"]["monto"] == 60, (r_["egresos"], r_["porClasificar"]))
+    # UNA CAPTURA DEL GRUPO DE WHATSAPP (6 dic): se manda en la conversación con AgroGestión y se pide leerla como chat.
+    LEIDO = {"ok": True, "fuente": "ia", "tipo": "conversacion", "transcripcion": "…", "noSeLeyo": [], "avisos": [], "uso": {"microusd": 1200}, "campos": {"mensajes": [
+        {"quien": "Chuy Rancho", "dia": "ayer", "hora": "18:40", "texto": "Compré 20 litros de diésel en 560 pesos"},
+        {"quien": "Chuy Rancho", "dia": "ayer", "hora": "18:41", "texto": "[foto]"},
+        {"quien": "Pepe", "dia": "hoy", "hora": "7:05", "texto": "buenos días"}]}}
+    pedidos = []
+    def lee(r):
+        pedidos.append(_json.loads(r.request.post_data or "{}").get("tipo")); r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=_json.dumps(LEIDO))
+    A.context.route(N.NUBE + "/functions/v1/leer-papel", lee)
+    ir(A, "chat"); A.locator(".msj-conv").first.click(); A.wait_for_timeout(500)
+    png = pathlib.Path(__file__).parent / "apoyo" / "captura_de_mentira.png"
+    if not png.exists(): png.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="))
+    A.get_by_label("Adjuntar foto").set_input_files(str(png)); A.wait_for_timeout(400); A.get_by_role("button", name="Mandar").click(); A.wait_for_timeout(900)
+    caso("mandar la captura no la lee sola (la lectura pagada se pide)", pedidos == [], pedidos)
+    A.get_by_role("button", name="Es captura de un chat: leer sus mensajes").last.click(); A.wait_for_timeout(1500); foto(A, "03-captura")
+    tx = plano(A.locator("body").inner_text())
+    caso("se pide leerla como chat, y dice cuántos mensajes leyó y cuántas propuestas quedaron", pedidos == ["conversacion"] and "Se leyeron 2 mensaje(s) de la captura (1 eran foto, audio o sticker): quedaron 1 propuesta(s)" in tx, (pedidos, tx[-700:]))
+    m = [x for x in datos(A)["chat"] if x.get("foto") and x["propuestas"]][-1]; pr = m["propuestas"][0]
+    caso("la propuesta es el diésel, con quién lo dijo en el grupo y cuándo; el saludo no generó nada", len(m["propuestas"]) == 1 and pr["tipo"] == "gasto" and pr["monto"] == 560 and pr["delGrupo"]["quien"] == "Chuy Rancho" and pr["delGrupo"]["fecha"] == "2026-11-22", m["propuestas"])
+    caso("la propuesta dice quién lo dijo en el grupo y a qué hora", "Lo dijo Chuy Rancho en el grupo el 2026-11-22 a las 18:40" in tx, tx[-700:])
+    caso("y al mandar la foto, AgroGestión dijo cómo leerla (como papel o como captura de un chat)", "si es una captura de un chat, toca «Es captura de un chat»" in tx, tx[-400:])
+    A.get_by_role("button", name="Guardar Gasto de $560").last.click(); A.wait_for_timeout(800)
+    e = [x for x in datos(A)["egr"] if x.get("monto") == 560]
+    caso("confirmada, queda UN gasto de $560 del día que se dijo, con Chuy (en el grupo) como quien lo dijo y el administrador como quien confirmó", len(e) == 1 and e[0]["fecha"] == "2026-11-22" and e[0]["origen"]["dijo"] == "Chuy Rancho (en el grupo)" and e[0]["origen"]["confirmo"] == "ADMIN DE PRUEBA", [(x.get("fecha"), x.get("origen")) for x in e])
+    caso("subió", subio(A))
     caso("ninguna pantalla tronó", not errs, errs[:3])
     caso("la nube no rechazó ningún registro por identificador ocupado", not nube.ocupados, nube.ocupados[:3])
     b.close()
