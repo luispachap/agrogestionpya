@@ -24,7 +24,7 @@
     {
       "que": "Reglas y cálculos",
       "con": "npm test",
-      "resultado": "1,553 de 1,553"
+      "resultado": "1,557 de 1,557"
     },
     {
       "que": "La base, armada desde cero y atacada por perfil",
@@ -42,9 +42,9 @@
       "resultado": "26 de 26"
     },
     {
-      "que": "Todo junto: lo anterior, compilación y 81 recorridos en navegador",
+      "que": "Todo junto: lo anterior, compilación y 82 recorridos en navegador",
       "con": "sh pruebas/todo.sh",
-      "resultado": "Corrida completa sobre `43104ee` (lo publicado): 1,553 reglas, 193 ataques a la base, las dos funciones del servidor sin red, 404 módulos compilados y 81 recorridos: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación"
+      "resultado": "Corrida completa sobre `29cf80c` (lo publicado): 1,557 reglas, 193 ataques a la base, las dos funciones del servidor sin red, 405 módulos compilados y 82 recorridos: todo pasó. Ningún recorrido dejó registros rechazados en la nube de imitación"
     },
     {
       "que": "Producción cerrada sin sesión",
@@ -2125,7 +2125,7 @@
     {
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
-      "detalle": "Versión `43104ee` (6 dic, noche). Nuevo: los movimientos del banco que nadie ha explicado le salen a la administración como pregunta en su inicio (lo capturado que cuadra, personal, traspaso u otra cosa escrita); sólo se anota qué fue, el movimiento no cambia. Antes (`9267842`, tarde): la descarga masiva del SAT con la e.firma en el teléfono, y el ZIP de XML. Comprobado: 79 de 79 archivos idénticos a lo probado, 18/18 del sitio y 6/6 sin sesión."
+      "detalle": "Versión `29cf80c` (6 dic, noche). Nuevo: en la conversación con AgroGestión, una captura de pantalla del grupo de WhatsApp se lee con IA sólo si se toca «Es captura de un chat»; cada mensaje con algo que registrar se vuelve propuesta con quién lo dijo y cuándo, y nada se guarda sin confirmarlo. La función de lectura del servidor se actualizó para eso. Antes (`43104ee`): las preguntas del banco en el inicio; (`9267842`): la descarga masiva del SAT y el ZIP de XML. Comprobado: 79 de 79 archivos idénticos a lo probado, 18/18 del sitio y 6/6 sin sesión."
     },
     {
       "que": "La primera semana (el trabajo de hoy en el inicio, los días sin registrar dichos una vez, a quién le falta su salida, la comida, copiar del día más cercano, la hoja para firmar arriba y en palabras) y el gasto y la compra medidos como persona",
