@@ -21,7 +21,12 @@ const UNIONES = UNIONES_DE_REGISTROS;
 // que el de este teléfono pisara al de la nube (hoja 56); aquí se termina de resolver sin perder ninguno: el de la nube
 // se queda con el identificador, y el de este teléfono se REUBICA con uno nuevo (anotando de cuál venía) y se sube.
 const sonDistintos = (a, b) => !!(a && b && a._nace && b._nace && a._nace !== b._nace);
-const otroIdentificador = (id) => `${id}r${Math.random().toString(36).slice(2, 9).padEnd(7, "0")}`;
+// El identificador nuevo sale del registro mismo (su marca de nacimiento), NO del azar: React puede llamar dos veces la
+// función que mezcla (al rehacer un render con la máquina cargada), y con azar salían DOS reubicados del mismo gasto y
+// los dos subían: un gasto duplicado. Así, mezclar dos veces lo mismo da el mismo identificador (7 dic,
+// auditoria_identidad con la máquina cargada).
+const huellaCorta = (t) => { let h = 2166136261; for (const c of String(t)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36).padStart(7, "0").slice(-7); };
+const otroIdentificador = (id, registro) => `${id}r${huellaCorta(`${id}|${registro?._nace || ""}`)}`;
 export function mezclarConNube(local, nube, { nuevoId = otroIdentificador } = {}) {
   const next = { ...(local || {}) };
   let quitados = 0;
@@ -39,7 +44,7 @@ export function mezclarConNube(local, nube, { nuevoId = otroIdentificador } = {}
       }
       const rl = porId[rn.id];
       if (sonDistintos(rl, rn)) {
-        const movido = { ...rl, id: nuevoId(rl.id), _reubicadoDe: rl.id };
+        const movido = { ...rl, id: nuevoId(rl.id, rl), _reubicadoDe: rl.id };
         porId[rn.id] = rn; porId[movido.id] = movido;
         porSubir.push({ tabla, registro: movido }); reubicados.push({ tabla, de: rl.id, a: movido.id });
         continue;

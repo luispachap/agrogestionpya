@@ -363,8 +363,8 @@ with sync_playwright() as p:
     ir(B, "nomina"); t = cuerpo(B)
     caso("a nadie se le descuenta nada por salir a la 1: el sábado se le paga a cada quien su día completo", "ANA INVENTADA | 2 días trabajados | $800" in t and f"FELIPE INVENTADA | 2 días trabajados | {pesos(round(SEMANA(5) / 6, 2) + round(SEMANA(5) - 5 * round(SEMANA(5) / 6, 2), 2))}" in t, t[300:900])
     tab(B, "Asistencia"); t = cuerpo(B)
-    caso("PENDIENTE DE DECISIÓN: con el horario de 8 horas para todos los días, las 23 salidas del sábado quedan «por revisar», una por persona (su día se paga completo mientras nadie decida)",
-         B.get_by_role("button", name="Decidir").count() == 23 and "Mientras nadie decida, su día se paga completo. No hay descuento automático." in t, [B.get_by_role("button", name="Decidir").count(), t[:400]])
+    caso("el sábado es día corto (Luis, 7 dic: se sale como a las 3, a veces antes): salir a la 1 ya no deja 23 salidas «por revisar»",
+         B.get_by_role("button", name="Decidir").count() == 0, [B.get_by_role("button", name="Decidir").count(), t[:400]])
 
     # ══════════ 9 · EL LUNES DE LA TERCERA SEMANA: LO QUE SE QUEDÓ SIN REGISTRAR DE LA SEGUNDA ══════════
     hasta(B, "2026-12-21", "08:00"); inicio(B); h = hoy_(B); th = plano(h.inner_text())

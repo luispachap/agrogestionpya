@@ -288,3 +288,19 @@ test("la_hoja_de_la_semana_dice_lo_que_debia_al_cierre_y_lo_que_se_le_presto_esa
   assert.deepEqual(prestadoEnLaSemana(pr, "t1", "2026-11-16", "2026-11-22"), [], "lo que ya debía no es préstamo nuevo");
   assert.deepEqual(prestadoEnLaSemana(pr, "t1", "2026-11-23", "2026-11-29"), [{ monto: 1500, medio: "efectivo", abonoSemanal: 750, condiciones: "Se paga en 2 semanas" }]);
 });
+
+test("el_sabado_salir_a_las_tres_es_dia_completo_y_no_se_pone_a_revisar_y_entre_semana_si", () => {
+  // Luis, 7 dic: el sábado se trabaja hasta las 3 más o menos y se paga ese día. S = sábado 21, L = lunes 16.
+  const dia = (fecha, sale) => {
+    let evs = [];
+    const m1 = marcar({ eventos: evs, trabajador: ANA, via: "pin", ahora: c(fecha, "08:00"), fecha, quien: ENC, azar: az() }); evs = [...evs, m1.evento];
+    evs = [...evs, asignar({ trabajadorIds: ["t-ana"], parcelaId: "p7", actividad: "Riego", desde: c(fecha, "08:00"), fecha, quien: ENC, azar: az() }).evento];
+    const m2 = marcar({ eventos: evs, trabajador: ANA, via: "pin", ahora: c(fecha, sale), fecha, quien: ENC, azar: az() }); evs = [...evs, m2.evento];
+    return manoDeObra(evs, [ANA], { desde: fecha, hasta: fecha, hoy: HOY, ahora: c(HOY, "23:00") });
+  };
+  const sab = dia(S, "14:30"), lun = dia(L, "14:30");
+  assert.equal(sab.salidasPorRevisar.length, 0, "el sábado seis horas y media son su día");
+  assert.equal(sab.total, 400, "y se le paga completo");
+  assert.equal(lun.salidasPorRevisar.length, 1, "entre semana la misma salida sí se revisa");
+  assert.equal(dia(S, "12:00").salidasPorRevisar.length, 1, "el sábado a mediodía (cuatro horas) sí se revisa");
+});

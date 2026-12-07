@@ -839,9 +839,11 @@ Usuarios reales de la app:
     2026»), en la hoja para firmar y en la ventana del pago. El navegador de semanas de Pagos sigue con la fecha corta.
   - En el recorrido, el reloj de la nube de imitación avanza ANTES que el del teléfono (`avanza`): si no, la app mide
     —bien— que el teléfono va adelantado y lo dice.
-  - **Pendientes, y son decisiones del rancho** (no las construyas sin que Luis lo diga): el horario del sábado (con 8
-    horas para todos los días, un sábado hasta la 1 deja 23 salidas «por revisar»; el pago no cambia) y un día que no se
-    trabajó para nadie (festivo).
+  - **El sábado y el domingo son días cortos (Luis, 7 dic: «el sábado se trabaja hasta las 3 más o menos, a lo mejor
+    antes… ese día se paga»; el domingo es raro y va incluido en el salario, sin prima aparte).** Reglas `horas_sabado` y
+    `horas_domingo` (6, PROVISIONALES): desde cuántas horas la salida NO se pone a revisar. Sólo eso: el pago sigue siendo
+    su día completo, y no cambian las horas adicionales ni el pago por hora (`horasDelDia` en `manoDeObra`).
+  - **Pendiente, y es decisión del rancho**: un día que no se trabajó para nadie (festivo).
   - **PAGAR A TODOS Y LA LISTA FIRMADA (Luis, 7 dic: «la mayoría en parte con dispersión por transferencia, pero todos
     tienen efectivo»; «la lista de raya firmada sí sirve como comprobante… los recibos de nómina no los firman, firman la
     lista»).** Pagos al personal → «Pagar a todos» (`propuestaDePagos`, `registrarPagosDeTodos` en `pagos.js`,
@@ -1154,6 +1156,11 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   este teléfono con otro identificador (`_reubicadoDe`) y lo sube: ninguno se pierde. Los identificadores de nombre
   propio NO llevan marca (son «el mismo hecho» a propósito). **Si una pantalla vuelve a armar un registro existente,
   que pase por `upd`**, o pierde la marca y la base lo rechaza.
+- **Reubicar da SIEMPRE el mismo identificador nuevo** (`otroIdentificador` en `sincroniza.js`: sale del identificador y
+  de la marca de nacimiento, no del azar). React puede llamar DOS veces la función que se le pasa a `setData` (al rehacer
+  un render con la máquina cargada); con azar salían dos reubicados del mismo gasto y los dos subían: un gasto
+  duplicado (7 dic, `auditoria_identidad` en la batería). **Lo que va dentro de `setData(prev => …)` no debe depender del
+  azar ni de la hora, y lo que junta para después tiene que aguantar que se llame dos veces.**
 - **La marca sólo la lleva el identificador HECHO AL MOMENTO, entero** (`HECHO_AL_MOMENTO`: letras + hora + azar). Uno de
   nombre propio que lleva DENTRO otro identificador (`eg-sol-<solicitud>-0`, `eg-<movimiento>`, `cos-<parcela>`) NO: con
   marca, el mismo hecho desde dos teléfonos se rechazaba, se reubicaba y quedaba duplicado. **En las pruebas usa
@@ -1595,7 +1602,9 @@ es normal y no esconde nada.
   tarjeta de la parcela al registrar trabajo (trabajador, cuadrilla y encargado) y al checar si el plan lo manda ahí.
   Rojo = «no entrar hasta…»; azul y aparte = «no se sabe» (producto sin reentrada, aplicado hoy o en los últimos
   `RECIENTE_SIN_DATO_DIAS` = 2, PROVISIONAL hasta que Fito lo diga). No bloquea. Recorrido:
-  `pruebas/reentrada_navegador.py` (10). También le sale a quien MANDA: Reparto, Cuadrillas, el pincel de la tabla por cortes, cambiar una tarea en El día y las tareas del encargado y del agrónomo.
+  `pruebas/reentrada_navegador.py` (10). En el inicio de la administración los avisos van en orden (`ordenarAvisos`):
+  primero no entrar y no cortar, luego lo rojo, lo ámbar y lo que es un dato que falta; de entrada dos, los demás a un
+  toque («Ver N avisos más»). También le sale a quien MANDA: Reparto, Cuadrillas, el pincel de la tabla por cortes, cambiar una tarea en El día y las tareas del encargado y del agrónomo.
 
 **Y una regla de esa parte:** un papel se aplica **UNA sola vez**. La marca vive en
 el propio registro (`lectura.aplicado`), no en una lista aparte, para que no haya

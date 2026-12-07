@@ -1,4 +1,4 @@
-import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcupado, diaConNombre } from "./calculos.js";
+import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcupado, diaConNombre, ordenarAvisos } from "./calculos.js";
 import { useState, useEffect, useCallback, useRef, useMemo, Component, useContext } from "react";
 // Una operación, múltiples consecuencias: el evento se captura una vez.
 import { sinRepetir, juntarEventos, exigirValidacion, sinValidar } from "./eventos.js";
@@ -269,10 +269,10 @@ function genAlertas(data) {
     const v = ventanasDeSeguridad({ aplicaciones: data.aplicaciones, inventario: data.inventario, hoy: hoyStr });
     const nombreP = id => (data.parcelas || []).find(p => p.id === id)?.nombre || "una parcela";
     for (const f of v.noEntrar) {
-      al.push({ tipo: "red", titulo: `No entrar a ${nombreP(f.parcelaId)}`, desc: f.entrada.dice, sec: "parcelas" });
+      al.push({ tipo: "red", seguridad: true, titulo: `No entrar a ${nombreP(f.parcelaId)}`, desc: f.entrada.dice, sec: "parcelas" });
     }
     for (const f of v.noCortar) {
-      al.push({ tipo: "gold", titulo: `No cortar en ${nombreP(f.parcelaId)}`, desc: f.corte.dice, sec: "parcelas" });
+      al.push({ tipo: "gold", seguridad: true, titulo: `No cortar en ${nombreP(f.parcelaId)}`, desc: f.corte.dice, sec: "parcelas" });
     }
     // Lo que NO se sabe va aparte: no es una alarma de peligro, es una alarma
     // de dato faltante. Confundirlas enseña a ignorar las dos.
@@ -2828,6 +2828,7 @@ function ElTrabajoDeHoy({ t, onIr }) {
 
 function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add, upd, session }) {
   const menu = useContext(MenuCtx);
+  const [verAvisos, setVerAvisos] = useState(false);
   const trabajoDeHoy = useTrabajoDeHoy(data);
   const actsC = data.actividadesContables || data.actividades;
   const cTotal = actsC.reduce((s, a) => s + a.costoTotal, 0);
@@ -2852,13 +2853,16 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
         </div>
       </div>
       <div className="section-pad">
-        {alertas.slice(0, 2).map((a, i) => (
+        {/* Los avisos más graves primero; de entrada sólo dos, y los demás a un toque (antes se perdían: un crédito
+            vencido quedaba escondido detrás de un aviso del almacén). */}
+        {ordenarAvisos(alertas).slice(0, verAvisos ? undefined : 2).map((a, i) => (
           <div key={i} className={`alert alert-${a.tipo}`} onClick={() => onNav(a.sec)} style={{ cursor: "pointer" }}>
             <span className="alert-icon"><Ic e={a.tipo === "red" ? "🚨" : a.tipo === "gold" ? "⚠️" : "ℹ️"} /></span>
             <div className="alert-body"><div className="alert-title">{a.titulo}</div><div className="alert-desc">{a.desc}</div></div>
             <span style={{ color: "var(--muted)", fontSize: 18 }}>›</span>
           </div>
         ))}
+        {alertas.length > 2 && <button className="acc-link" style={{ padding: "4px 0 10px", minHeight: 40 }} aria-expanded={verAvisos} onClick={() => setVerAvisos(v => !v)}>{verAvisos ? "Ver sólo los dos primeros avisos" : `Ver ${alertas.length - 2} aviso${alertas.length - 2 === 1 ? "" : "s"} más`}</button>}
         <ParaEmpezar data={data} onIr={onIr || onNav} />
         <ElTrabajoDeHoy t={trabajoDeHoy} onIr={onIr || onNav} />
         {/* Mientras «Para empezar» esté a la vista, o falte algo del trabajo de hoy, las preguntas abren plegadas en un renglón: lo primero es lo de hoy. */}
