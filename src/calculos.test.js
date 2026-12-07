@@ -715,3 +715,11 @@ test("cada_muestra_de_calidad_sabe_de_que_parcelas_venia_lo_que_habia_en_la_mesa
   assert.match(t.dice, /Bajó de 95\.0% a 88\.0% de bueno\. Ahora vas a ritmo alto \(antes medio\)\. En la mesa: AS-L-001, AS-L-002 \(UNO, DOS\); antes: AS-L-001 \(UNO\)\./);
   assert.doesNotMatch(t.dice, /convenga|deber|baja el ritmo|sube el ritmo/i, "la app informa, Migue manda");
 });
+
+import { ordenarAvisos } from "./calculos.js";
+test("los_avisos_del_inicio_ponen_primero_no_entrar_y_luego_lo_rojo_y_un_credito_vencido_no_queda_escondido", () => {
+  const av = [{ tipo: "gold", titulo: "Stock bajo: urea" }, { tipo: "blue", titulo: "Sin fecha" }, { tipo: "red", titulo: "2 crédito(s) vencidos" },
+    { tipo: "gold", seguridad: true, titulo: "No cortar en P2" }, { tipo: "red", seguridad: true, titulo: "No entrar a P1" }, { tipo: "red", titulo: "Stock crítico: diésel" }];
+  assert.deepEqual(ordenarAvisos(av).map(a => a.titulo), ["No entrar a P1", "No cortar en P2", "2 crédito(s) vencidos", "Stock crítico: diésel", "Stock bajo: urea", "Sin fecha"]);
+  assert.deepEqual(ordenarAvisos([]), []);
+});

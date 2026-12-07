@@ -25,7 +25,7 @@
 // ════════════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, reglasDe, negado } from "./eventos.js";
 import { jornadasDe } from "./checador.js";
-import { sueldoVigente, repartirDinero, multiplicarDinero, sumarDinero } from "./calculos.js";
+import { sueldoVigente, repartirDinero, multiplicarDinero, sumarDinero, diaDeLaSemana } from "./calculos.js";
 
 export const TIPO_ASIGNACION = "asignacion";
 export const TIPO_FIN = "fin_asignacion";
@@ -85,6 +85,11 @@ export const AJUSTES = {
   // registro la puede cambiar para un caso especial (una parcela con mucha hierba se paga más); nada cuenta sin aprobación.
   tarifa_externo_dia: { defecto: null, minimo: 1, maximo: 10000, nombre: "Externos · pago por día que se le sugiere al registrar (cada registro lo puede cambiar, y nada cuenta hasta que se aprueba)" },
   horas_jornada: { defecto: 8, minimo: 4, maximo: 12, nombre: "Horas del horario habitual (de ahí en adelante son horas adicionales)" },
+  // Luis, 7 dic: «el sábado se trabaja hasta las 3 más o menos, a lo mejor antes; ese día se paga y se van»; el domingo es
+  // raro y va incluido en el salario. Sólo decide desde cuántas horas una salida NO se pone a revisar; el pago no cambia
+  // (su día completo) ni cambian las horas adicionales ni el pago por hora. PROVISIONAL: 6 horas.
+  horas_sabado: { defecto: 6, minimo: 2, maximo: 12, nombre: "Sábado · horas que ya son día completo; con menos, la salida se pone a revisar (provisional)" },
+  horas_domingo: { defecto: 6, minimo: 2, maximo: 12, nombre: "Domingo · horas que ya son día completo; con menos, la salida se pone a revisar (provisional)" },
   // La tabla por cortes (src/cortes.js). PROVISIONAL: cuántos cortes y de qué horas falta validarlo con Miguel.
   // Checar desde el teléfono propio (src/gps.js). PROVISIONALES: falta probarlo en campo y validarlo con Miguel.
   gps_radio_m: { defecto: 300, minimo: 50, maximo: 5000, nombre: "Checar desde el teléfono · qué tan cerca del rancho (metros) cuenta como «en el rancho» (provisional)" },
@@ -313,6 +318,9 @@ export function manoDeObra(eventos, trabajadores, { desde, hasta, hoy, ahora } =
   const { tramos, avisos } = tramosDeTrabajo(eventos, { desde, hasta, hoy, ahora });
   const horasJornada = ajusteVigente(eventos, "horas_jornada").valor;
   const tolerancia = Number(ajusteVigente(eventos, "tolerancia_salida_min").valor) || 0;
+  // Las horas que hacen un día completo, según el día: el sábado y el domingo se sale antes (sólo para revisar salidas).
+  const completoSab = Number(ajusteVigente(eventos, "horas_sabado").valor) || horasJornada, completoDom = Number(ajusteVigente(eventos, "horas_domingo").valor) || horasJornada;
+  const horasDelDia = (fecha) => { const d = diaDeLaSemana(fecha); return Math.min(horasJornada, d === 6 ? completoSab : d === 7 ? completoDom : horasJornada); };
   const decisiones = decisionesDeJornada(eventos); const salidasPorRevisar = [];
   const porId = new Map((trabajadores || []).map(t => [t.id, t]));
   const partes = []; const devengado = [];
@@ -351,7 +359,7 @@ export function manoDeObra(eventos, trabajadores, { desde, hasta, hoy, ahora } =
         // Pago por día: completo, salvo que una persona haya decidido otra cosa para ESE día.
         const min = sabidos.reduce((n, x) => n + x.minutos, 0); const dec = decisiones.get(k);
         const factor = !dec ? 1 : dec.datos.pago === "medio" ? 0.5 : dec.datos.pago === "ninguno" ? 0 : dec.datos.pago === "horas" ? Math.min(1, min / (horasJornada * 60)) : 1;
-        if (!dec && !provisional && min < horasJornada * 60 - tolerancia) salidasPorRevisar.push({ trabajadorId, nombre: t.nombre, fecha, minutos: min, faltaron: Math.round(horasJornada * 60 - min), sueldo: v.sueldo });
+        if (!dec && !provisional && min < horasDelDia(fecha) * 60 - tolerancia) salidasPorRevisar.push({ trabajadorId, nombre: t.nombre, fecha, minutos: min, faltaron: Math.round(horasDelDia(fecha) * 60 - min), sueldo: v.sueldo });
         const sueldoDelDia = Math.round(v.sueldo * factor * 100) / 100;
         const montos = repartirDinero(sueldoDelDia, sabidos.map(x => x.minutos));
         if (dec) sabidos.forEach(x => { x.evDecision = dec.id; });

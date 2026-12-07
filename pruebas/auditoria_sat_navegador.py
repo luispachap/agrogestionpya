@@ -5,7 +5,9 @@ RFC; que una contraseña mala lo dice; que las peticiones salen firmadas y la de
 paquete entra a la bandeja como cualquier XML (lo de después del arranque como gasto por confirmar, lo de antes al
 histórico) y nada se registra sin confirmar; que el mismo periodo no se pide dos veces; que NI LA CONTRASEÑA NI LA
 LLAVE quedan guardadas en ningún lado del teléfono; que al recargar la e.firma ya no está; y que un ZIP subido a mano
-también se abre, sin recibir dos veces lo mismo.
+también se abre, sin recibir dos veces lo mismo. Y el CRUCE del mes contra lo capturado: la factura que ya estaba
+capturada a mano sin folio se propone con su criterio y se liga (sólo se le anota el folio), el gasto sin factura se dice
+como tal con su nota, sube, y otro teléfono ve el mismo cruce.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_sat_navegador.py          (FOTOS=/ruta para guardar capturas)"""
 import base64, io, json, os, pathlib, subprocess, sys, tempfile, zipfile
@@ -19,6 +21,10 @@ plano = lambda t: t.replace("\n", " | ")
 ADM = N.cuenta(1, "admin@prueba.invalid", "ADMIN DE PRUEBA", "superadmin")
 nube = N.Nube([ADM], inicio="2026-11-20"); E = {"_espacio": "localhost"}; V = "2026-11-01T00:00:00Z"; t = nube.t
 t["ranchos"] = {"r1": {"id": "r1", "nombre": "RANCHO INVENTADO", "datos": {"hectareas": 40, **E}, "actualizado": V}}
+# Para el cruce: la manguera de la tercera factura ya se había capturado a mano (sin folio) y un flete que no tiene factura.
+EG_MANGUERA, EG_FLETE = "eg1764200000000ab12cd3", "eg1764200000001ab12cd4"
+t["egresos"] = {EG_MANGUERA: {"id": EG_MANGUERA, "fecha": "2026-11-27", "datos": {"concepto": "Manguera", "proveedor": "Agroquímicos de prueba", "monto": 75, "categoria": "herramientas", **E}, "actualizado": V},
+                EG_FLETE: {"id": EG_FLETE, "fecha": "2026-11-26", "datos": {"concepto": "Flete de material", "proveedor": "Fletes Juan", "monto": 500, "categoria": "transporte", **E}, "actualizado": V}}
 d = pathlib.Path(tempfile.mkdtemp())
 subprocess.run(["node", str(pathlib.Path(__file__).parent / "apoyo" / "efirma_de_mentira.mjs"), str(d), CONTRA], check=True)
 def cfdi(fecha, uuid, total):
@@ -107,7 +113,7 @@ with sync_playwright() as p:
     rutas = sorted(e["datos"].get("ruta") or "" for e in rec)
     caso("cuando el SAT termina, el paquete se baja y sus dos XML entran a la bandeja", len(rec) == 2 and all("SAT recibidas 2026-11-01 a 2026-11-30 paquete 1.zip" in r for r in rutas), rutas)
     caso("la factura de después del arranque se propone como gasto y la de antes va al histórico", est.get(f"{U1}.xml", {}).get("n") == {"egresos": 1} and est.get(f"{U2}.xml", {}).get("n") == {"historico": 1}, est)
-    caso("pero no se registra ningún gasto hasta confirmarlo", len(egresos(A)) == 0)
+    caso("pero no se registra ningún gasto hasta confirmarlo", len(egresos(A)) == 2 and not any(e.get("uuid") for e in egresos(A)))
     caso("la pantalla dice que ya está en la bandeja y que nada se registra sin confirmar", "ya está en la bandeja" in tx and "Nada se registra hasta que lo confirmes" in tx, tx[:600])
     A.get_by_role("button", name="Pedir al SAT").click(); A.wait_for_timeout(800)
     al = A.get_by_role("alert").all_inner_texts()
@@ -117,13 +123,42 @@ with sync_playwright() as p:
     # Confirmar el gasto propuesto, como siempre.
     A.locator(".tab-pill", has_text="Bandeja").first.click(); A.wait_for_timeout(300)
     A.get_by_label(f"Abrir {U1}.xml").click(); A.wait_for_timeout(400); A.get_by_role("button", name="Incorporar lo marcado").click(); A.wait_for_timeout(600)
-    eg = egresos(A)
+    eg = [e for e in egresos(A) if e.get("uuid")]
     caso("al confirmar queda UN gasto con su folio fiscal", len(eg) == 1 and eg[0]["monto"] == 1450 and eg[0]["uuid"] == U1, eg)
     # Un ZIP bajado a mano del portal: trae la misma factura y una nueva en una carpeta.
     A.get_by_label("Escoger archivos para importar").set_input_files(str(d / "portal.zip"))
     A.wait_for_function("() => !document.body.innerText.includes('Leyendo ')", timeout=60000); A.wait_for_timeout(800)
     rec = de(A, "doc_recibido"); nuevo = [e for e in rec if e["datos"]["nombre"] == f"{U3}.xml"]
     caso("un ZIP subido a mano se abre: entra la factura nueva (con su carpeta) y la repetida no", len(rec) == 3 and len(nuevo) == 1 and nuevo[0]["datos"].get("ruta") == "portal.zip/otra" and "ya se habían recibido antes" in A.locator("body").inner_text(), [(e["datos"]["nombre"], e["datos"].get("ruta")) for e in rec])
+    # El cruce del mes contra lo capturado.
+    A.locator(".tab-pill", has_text="Cruce con lo capturado").click(); A.wait_for_timeout(500)
+    tx = plano(A.locator("body").inner_text()); foto(A, "04-cruce")
+    caso("el cruce abre en noviembre (el mes con facturas) y lo cuenta", A.get_by_label("Mes del cruce").input_value() == "2026-11" and "Facturas recibidas: 2" in tx and "con su gasto: 1" in tx, tx[:900])
+    caso("la factura de la manguera propone el gasto capturado a mano, con el criterio en palabras", "Puede ser este gasto ya capturado" in tx and "mismo importe al centavo · 1 día de diferencia · el nombre coincide" in tx, tx[:1500])
+    caso("el flete sale como gasto sin factura, y la manguera dice qué factura puede ser", "Flete de material (Fletes Juan)" in tx and "Puede ser la factura CCCCCCCC" in tx, tx)
+    caso("lo de antes del arranque no se cruza", "Anteriores al inicio de operaciones" not in tx or "Facturas recibidas: 2" in tx)
+    A.get_by_role("button", name="Es este gasto").click(); A.wait_for_timeout(700)
+    st = A.get_by_role("status").all_inner_texts(); eg = {e["id"]: e for e in egresos(A)}
+    caso("al decir «es este gasto» se le anota el folio, el importe no cambia y queda quién lo ligó", eg[EG_MANGUERA].get("uuid") == U3 and eg[EG_MANGUERA]["monto"] == 75 and eg[EG_MANGUERA]["ligadoAlSat"]["por"] == "ADMIN DE PRUEBA" and any("El importe no cambió" in x for x in st), (eg.get(EG_MANGUERA), st))
+    A.get_by_label("Nota de por qué no tiene factura: Flete de material").fill("el fletero no factura")
+    A.get_by_role("button", name="No tiene factura").click(); A.wait_for_timeout(700)
+    tx = plano(A.locator("body").inner_text()); eg = {e["id"]: e for e in egresos(A)}
+    caso("el flete queda dicho «no tiene factura» con su nota, y el mes ya no tiene nada por revisar", eg[EG_FLETE].get("sinFactura", {}).get("nota") == "el fletero no factura" and eg[EG_FLETE]["monto"] == 500 and "Nada por revisar en este mes" in tx, (eg.get(EG_FLETE), tx[:600]))
+    caso("no se creó ningún gasto nuevo", len(egresos(A)) == 3)
+    A.wait_for_timeout(2500)
+    caso("lo ligado y lo dicho subió a la nube", (nube.t["egresos"][EG_MANGUERA].get("datos") or {}).get("uuid") == U3 and "sinFactura" in json.dumps(nube.t["egresos"][EG_FLETE]), nube.t["egresos"].get(EG_MANGUERA))
+    # Otro teléfono de la misma cuenta ve el mismo cruce.
+    ctx2 = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
+    ctx2.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx2.route(N.NUBE + "/**", nube)
+    B = ctx2.new_page(); B.on("pageerror", lambda e: errs.append(str(e))); B.clock.install(time=f"{HOY}T11:10:00-06:00"); B.goto(URL); B.wait_for_timeout(1500)
+    B.get_by_placeholder("Tu correo o tu PIN").fill(ADM["correo"]); B.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); B.get_by_role("button", name="Entrar").click()
+    for _ in range(30):
+        B.wait_for_timeout(300)
+        if B.locator(".login-bg").count() == 0: break
+    B.wait_for_timeout(3000); ir(B, "importar"); B.locator(".tab-pill", has_text="Cruce con lo capturado").click(); B.wait_for_timeout(600)
+    tx = plano(B.locator("body").inner_text())
+    caso("en otro teléfono el mismo mes sale igual: dos facturas con su gasto y nada por revisar", "con su gasto: 2" in tx and "Nada por revisar en este mes" in tx, tx[:900])
+    ctx2.close()
     # Recargar: la e.firma se olvidó; la lista de lo pedido sigue.
     A.reload(); A.wait_for_timeout(3000); ir(A, "importar"); A.locator(".tab-pill", has_text="Del SAT").click(); A.wait_for_timeout(600)
     tx = plano(A.locator("body").inner_text())

@@ -116,6 +116,17 @@ export function leerCfdi(xml) {
   return r;
 }
 
+// Lo que se guarda de un comprobante fiscal en la bandeja (en el evento de «leído»): lo justo para cruzarlo después con lo
+// capturado, sin los renglones de conceptos ni nada de la persona en un recibo de nómina.
+export function resumenCfdi(c, clase = null) {
+  if (!c?.uuid) return null;
+  const rfc = (x) => String(x?.rfc || "").toUpperCase(), nom = (x) => String(x?.nombre || "").slice(0, 120);
+  return { uuid: String(c.uuid).toUpperCase(), tipo: c.tipo || "otro", clase: clase || null, fecha: c.fecha || null, serie: c.serie || "", folio: c.folio || "", total: c.total ?? null, subtotal: c.subtotal ?? null,
+    moneda: c.moneda || "MXN", metodoPago: c.metodoPago || "", formaPago: c.formaPago || "",
+    emisor: { rfc: rfc(c.emisor), nombre: nom(c.emisor) }, receptor: { rfc: rfc(c.receptor), nombre: c.tipo === "nomina" ? "" : nom(c.receptor) },
+    concepto: (c.conceptos || []).map(x => x.concepto).filter(Boolean).slice(0, 3).join(" · ").slice(0, 120) };
+}
+
 /* ════════════ 3 · LAS HOJAS: QUÉ COLUMNA ES QUÉ ════════════ */
 // Cada campo, con las palabras con que suele venir escrito. Se compara ya normalizado (sin acentos, en mayúsculas).
 const PALABRAS = {
@@ -529,6 +540,7 @@ export function proponer(doc, contexto = {}) {
   const cuenta = (k) => utiles.filter(p => p.destino === k).length;
   const partes = [cuenta("egresos") && `${cuenta("egresos")} gasto(s) por confirmar`, cuenta("historico") && `${cuenta("historico")} renglón(es) al histórico`, cuenta("trabajadores") && `${cuenta("trabajadores")} persona(s) para el catálogo`, cuenta("proveedores") && `${cuenta("proveedores")} proveedor(es) para el catálogo`, dobles.length && `${dobles.length} que ya estaban`, descartadas.length && `${descartadas.length} sin leer`].filter(Boolean);
   return { estado, clase, periodo, propuestas, descartadas, excepciones, hojas: hojasVistas, uuid: doc.cfdi?.uuid || impreso?.uuid || null,
+    ...(doc.cfdi?.uuid ? { cfdi: resumenCfdi(doc.cfdi, clase) } : {}),
     total: sumarDinero(utiles.map(p => Number(p.datos.monto) || 0)),
     resumen: `${CLASES[clase]}${periodo ? ` · ${periodo.desde === periodo.hasta ? periodo.desde : `${periodo.desde} a ${periodo.hasta}`}` : ""}${partes.length ? ` · ${partes.join(" · ")}` : ""}` };
 }
@@ -628,7 +640,8 @@ export function anotarLectura({ doc, resultado, error = "", ia = null, quien, cu
     : { docId: doc.id, estado: resultado.estado, clase: resultado.clase, periodo: resultado.periodo || null, resumen: resultado.resumen || "", excepciones: (resultado.excepciones || []).slice(0, 12), uuid: resultado.uuid || null,
         n, duplicados: (resultado.propuestas || []).length - utiles.length, sinLeer: (resultado.descartadas || []).length, total: resultado.total || 0, intento: (doc.intentos || 0) + 1,
         ...(sinReconocer ? { hojasSinReconocer: sinReconocer } : {}), ...(sinEntender ? { sinEntender: true } : {}), ...(ia ? { ia } : {}),
-        ...(resultado.duplicadoDe ? { duplicadoDe: resultado.duplicadoDe } : {}), ...(resultado.relacionadoCon ? { relacionadoCon: resultado.relacionadoCon } : {}) };
+        ...(resultado.duplicadoDe ? { duplicadoDe: resultado.duplicadoDe } : {}), ...(resultado.relacionadoCon ? { relacionadoCon: resultado.relacionadoCon } : {}),
+        ...(resultado.cfdi ? { cfdi: resultado.cfdi } : {}) };
   return nuevoEvento({ tipo: T_DOC.leido, cuando, fecha, quien, azar, datos });
 }
 // Confirmar: devuelve TODO lo que hay que guardar — los registros (gastos, personas, proveedores), los lotes del
@@ -666,7 +679,7 @@ export function bandejaDe(eventos = []) {
     const d = docs.get(e.datos?.docId); if (!d) continue;
     if (e.tipo === T_DOC.leido && d.estado !== "incorporado" && d.estado !== "descartado") Object.assign(d, { estado: e.datos.estado, clase: e.datos.clase || d.clase, periodo: e.datos.periodo || null, resumen: e.datos.resumen || "", excepciones: e.datos.excepciones || [], uuid: e.datos.uuid || d.uuid || null,
       n: e.datos.n || {}, duplicados: e.datos.duplicados || 0, sinLeer: e.datos.sinLeer || 0, total: e.datos.total || 0, intentos: e.datos.intento || d.intentos + 1, error: e.datos.error || "", duplicadoDe: e.datos.duplicadoDe || null, relacionadoCon: e.datos.relacionadoCon || null, leido: e.cuando,
-      hojasSinReconocer: e.datos.hojasSinReconocer || 0, sinEntender: !!e.datos.sinEntender, ia: e.datos.ia || d.ia || null, iaMicrousd: (d.iaMicrousd || 0) + (Number(e.datos.ia?.microusd) || 0) });
+      hojasSinReconocer: e.datos.hojasSinReconocer || 0, sinEntender: !!e.datos.sinEntender, ia: e.datos.ia || d.ia || null, cfdi: e.datos.cfdi || d.cfdi || null, iaMicrousd: (d.iaMicrousd || 0) + (Number(e.datos.ia?.microusd) || 0) });
     else if (e.tipo === T_DOC.incorporado) Object.assign(d, { estado: "incorporado", cuenta: e.datos.cuenta || {}, incorporado: e.cuando, incorporo: e.quien?.nombre || "", registros: e.datos.registros || [], lotes: e.datos.lotes || [], eventoIncorporacion: e.id });
     else if (e.tipo === T_DOC.descartado) Object.assign(d, { estado: "descartado", motivo: e.datos.motivo, descarto: e.quien?.nombre || "" });
   }

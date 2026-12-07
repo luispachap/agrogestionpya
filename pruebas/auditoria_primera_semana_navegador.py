@@ -73,6 +73,11 @@ def pintados(pg, fecha):
     vivas = [k for k, v in vistas.items() if v]
     return len({k[0] for k in vivas}), len(vivas)
 
+def hoja_jpg():
+    import io, random
+    from PIL import Image
+    random.seed(7); im = Image.frombytes("RGB", (500, 380), bytes(random.randrange(256) for _ in range(500 * 380 * 3))); b = io.BytesIO(); im.save(b, "jpeg"); return b.getvalue()
+
 with sync_playwright() as p:
     b = p.chromium.launch(); errs = []
     def aparato(cuenta, dia, hh, ancho=390, alto=820):
@@ -286,16 +291,28 @@ with sync_playwright() as p:
     foto(A, "03-hoja-para-firmar", completa=True)
     A.get_by_role("button", name="Volver").click(); A.wait_for_timeout(400)
 
-    # Los pagos: en efectivo, lo que le falta a cada quien
+    # Los pagos de todos de un jalón (Luis, 7 dic: «la mayoría en parte por transferencia, pero todos tienen efectivo»):
+    # a tres se les dispersaron $1,000 por transferencia y el resto va en efectivo.
     A.toques = 0
-    for k, n in enumerate(GENTE):
-        toca(A, tarjeta(A, f"{n} INVENTADA").get_by_role("button", name="Registrar pago"), 350)
-        toca(A, A.locator(".modal-sheet").get_by_role("button", name="Registrar pago"), 450)
-    pg_ = evs(A, "pago_personal")
-    caso(f"REGISTRAR EL PAGO EN EFECTIVO DE LOS 23 CUESTA {A.toques} TOQUES (dos por persona: no más de 46)", A.toques <= 46 and len(pg_) == 23 and abs(sum(x["datos"]["monto"] for x in pg_) - esperado) < 0.01 and all(x["datos"]["medio"] == "efectivo" for x in pg_), [A.toques, len(pg_), round(sum(x["datos"]["monto"] for x in pg_), 2), esperado])
+    toca(A, A.get_by_role("region", name="Total de la semana").get_by_role("button", name="Pagar a todos (23)"), 500)
+    pt = A.get_by_role("region", name="Pagar a todos")
+    caso("«Pagar a todos» propone a los 23, de entrada todo en efectivo (la semana pasada no hubo transferencias)", pt.count() == 1 and pt.get_by_label("Efectivo de ANA INVENTADA").input_value() == "2400" and pt.get_by_label("Transferencia de ANA INVENTADA").input_value() == "", plano(pt.inner_text())[:300] if pt.count() else "no está")
+    beto_antes = float(pt.get_by_label("Efectivo de BETO INVENTADA").input_value())
+    for n in ["BETO", "CARLA", "DANIEL"]:
+        pt.get_by_label(f"Transferencia de {n} INVENTADA").fill("1000"); A.toques += 1
+    beto_ef = float(pt.get_by_label("Efectivo de BETO INVENTADA").input_value())
+    caso("al escribir la transferencia, el efectivo se ajusta solo a lo que falta", abs(beto_ef - (beto_antes - 1000)) < 0.01, [beto_antes, beto_ef])
+    toca(A, pt.get_by_role("button", name="Registrar los pagos de 23"), 1500)
+    pg_ = evs(A, "pago_personal"); por = Counter(x["datos"]["medio"] for x in pg_)
+    caso(f"REGISTRAR LOS PAGOS DE LOS 23, TRES CON TRANSFERENCIA, CUESTA {A.toques} TOQUES (eran 46 todo en efectivo)", A.toques <= 5 and len(pg_) == 26 and por == Counter({"efectivo": 23, "transferencia": 3}) and abs(sum(x["datos"]["monto"] for x in pg_) - esperado) < 0.01 and not any(x["datos"].get("descuento") for x in pg_), [A.toques, len(pg_), por, round(sum(x["datos"]["monto"] for x in pg_), 2), esperado])
+    caso("y la pantalla dice lo dispersado y el efectivo, y que falta la foto de la lista firmada", "$3,000 por transferencia" in cuerpo(A) and "sube su foto" in cuerpo(A) and "Lista firmada: todavía no está la foto" in cuerpo(A), cuerpo(A)[:600])
+    # La lista de raya firmada: el comprobante de la semana.
+    A.get_by_label("Foto de la lista de raya firmada").set_input_files(files=[{"name": "lista.jpg", "mimeType": "image/jpeg", "buffer": hoja_jpg()}]); A.wait_for_timeout(900)
+    lf = evs(A, "lista_firmada")
+    caso("la foto de la lista firmada queda como hecho de la semana, y los pagos dicen «con la lista firmada»", len(lf) == 1 and lf[0]["datos"]["desde"] == LUN and str(lf[0]["datos"]["foto"]).startswith("archivo:") and "Lista firmada: guardada" in cuerpo(A) and "con la lista firmada" in cuerpo(A) and "sin comprobante" not in cuerpo(A), [lf[:1], cuerpo(A)[:300]])
     caso("los pagos suben y la base los autoriza a nombre de quien pagó", subio(A) and not nube.detalle and all(x.get("_validacion") == "autorizado" for x in evs(A, "pago_personal")), [nube.detalle[:3], Counter(x.get("_validacion") for x in evs(A, "pago_personal"))])
     A.get_by_role("region", name="Total de la semana").get_by_role("button", name="Hoja para firmar").click(); A.wait_for_timeout(600); th_ = A.locator(".printable").inner_text()
-    caso("con los pagos registrados, la hoja trae el efectivo de cada quien y a nadie le falta por entregar", "todavía no se le registra el pago" not in cuerpo(A) and "Falta por entregar" not in th_ and f"ANA INVENTADA\t6\t$2,400\t—\t—\t$2,400" in th_, th_[:400])
+    caso("con los pagos registrados, la hoja trae el efectivo de cada quien y a nadie le falta por entregar", "todavía no se le registra el pago" not in cuerpo(A) and "Falta por entregar" not in th_ and f"ANA INVENTADA\t6\t$2,400\t—\t—\t$2,400" in th_ and re.search(r"BETO INVENTADA\t6\t\$[\d,]+\t—\t\$1,000\t\$[\d,]+", th_), th_[:400])
     A.get_by_role("button", name="Volver").click(); A.wait_for_timeout(400)
 
     # Cerrar la semana y confirmar los pagos
@@ -346,8 +363,8 @@ with sync_playwright() as p:
     ir(B, "nomina"); t = cuerpo(B)
     caso("a nadie se le descuenta nada por salir a la 1: el sábado se le paga a cada quien su día completo", "ANA INVENTADA | 2 días trabajados | $800" in t and f"FELIPE INVENTADA | 2 días trabajados | {pesos(round(SEMANA(5) / 6, 2) + round(SEMANA(5) - 5 * round(SEMANA(5) / 6, 2), 2))}" in t, t[300:900])
     tab(B, "Asistencia"); t = cuerpo(B)
-    caso("PENDIENTE DE DECISIÓN: con el horario de 8 horas para todos los días, las 23 salidas del sábado quedan «por revisar», una por persona (su día se paga completo mientras nadie decida)",
-         B.get_by_role("button", name="Decidir").count() == 23 and "Mientras nadie decida, su día se paga completo. No hay descuento automático." in t, [B.get_by_role("button", name="Decidir").count(), t[:400]])
+    caso("el sábado es día corto (Luis, 7 dic: se sale como a las 3, a veces antes): salir a la 1 ya no deja 23 salidas «por revisar»",
+         B.get_by_role("button", name="Decidir").count() == 0, [B.get_by_role("button", name="Decidir").count(), t[:400]])
 
     # ══════════ 9 · EL LUNES DE LA TERCERA SEMANA: LO QUE SE QUEDÓ SIN REGISTRAR DE LA SEGUNDA ══════════
     hasta(B, "2026-12-21", "08:00"); inicio(B); h = hoy_(B); th = plano(h.inner_text())

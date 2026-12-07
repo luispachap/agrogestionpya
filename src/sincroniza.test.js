@@ -96,3 +96,15 @@ test("el_mismo_registro_o_uno_de_antes_sin_marca_se_mezcla_como_siempre", () => 
   assert.deepEqual(mezclarConNube({ egresos: [a] }, { egresos: [b] }).datos.egresos.map(e => e.monto), [2]);
   assert.equal(mezclarConNube({ egresos: [{ id: "x", monto: 1 }] }, { egresos: [{ id: "x", monto: 2, _nace: "n", _actualizado: "2026-11-19T11:00:00Z" }] }).reubicados.length, 0);
 });
+
+test("mezclar_dos_veces_lo_mismo_reubica_con_el_mismo_identificador_y_no_duplica_el_gasto", () => {
+  // React puede llamar dos veces la mezcla al rehacer un render: con un identificador al azar salían dos reubicados del
+  // mismo gasto y los dos subían. Pasó con la máquina cargada (auditoria_identidad, 7 dic).
+  const mio = { id: "eg1764200000000ab12cd3", concepto: "GASTO DEL OTRO TELEFONO", monto: 99999, _nace: "bbb" };
+  const deLaNube = { id: "eg1764200000000ab12cd3", concepto: "GASTO DE UN TELEFONO", monto: 111, _nace: "aaa" };
+  const a = mezclarConNube({ egresos: [mio] }, { egresos: [deLaNube] }), b = mezclarConNube({ egresos: [mio] }, { egresos: [deLaNube] });
+  assert.equal(a.reubicados[0].a, b.reubicados[0].a);
+  assert.notEqual(a.reubicados[0].a, mio.id);
+  const otro = mezclarConNube({ egresos: [{ ...mio, _nace: "ccc" }] }, { egresos: [deLaNube] });
+  assert.notEqual(otro.reubicados[0].a, a.reubicados[0].a, "otro registro distinto se reubica en otro lado");
+});

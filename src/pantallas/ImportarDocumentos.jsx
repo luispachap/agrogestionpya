@@ -1,6 +1,6 @@
 // La pantalla «ImportarDocumentos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { unico } from "../calculos.js";
+import { unico, diaConNombre } from "../calculos.js";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase, supabaseListo, LLAVES } from "../supabase";
 import { ESTADOS as ESTADOS_DOC, CLASES as CLASES_DOC, CAMPOS_DE, NOMBRE_DE_CAMPO, esBasura, proponer, refrescar, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, eventoDeAprendizaje, bandejaDe, historicoDe, aprendidosDe, resumenDeBandeja, resumenDelHistorico } from "../importacion.js";
@@ -10,6 +10,7 @@ import { NIVELES as NIVELES_IA, necesitaIA, pedidoDeHoja, pedidoDeTexto, resulta
 import { entenderHoja, fecharRaya } from "../importacion.js";
 import { CLASES_DE_CLAVE, catalogoDeClaves, listaDeClaves, aprenderClave, relacionDeRenglon, decirRelacion, clavesPorPreguntar, usoDeClaves, referenciasDeClaves, sugerenciasDe, parecidasDe, decirFuente, CLASE_REFERENCIA, ligarParcela, ligasDeParcelas, TIPOS_DE_LIGA } from "../claves.js";
 import { fuentesPorDia, cotejar } from "../cotejo.js";
+import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "../cruceSat.js";
 import { fmt } from "../calculos";
 import { almacenListo, contenidoDeArchivo } from "../almacenArchivos.js";
 import { today, Foto, quienDe } from "../piezas.jsx";
@@ -233,7 +234,114 @@ function DescargaSat({ hoy, recibir, ocupado, irABandeja }) {
   </>);
 }
 
-function ImportarDocumentos({ data, add, session, onClose }) {
+// EL CRUCE CON LO CAPTURADO: por mes, cada factura con su gasto (o su venta) y cada gasto con su factura. Las reglas viven
+// en cruceSat.js; aquí sólo se enseñan y lo único que se guarda es lo que una persona dice: «es este gasto» o «no tiene factura».
+const Renglon = ({ children }) => <div style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}>{children}</div>;
+const corto = (uuid) => String(uuid || "").slice(0, 8);
+const mesEnPalabras = (m) => { const [a, n] = String(m).split("-"); return `${["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][Number(n) - 1] || n} de ${a}`; };
+function CruceConLoCapturado({ data, upd, session, docs, inicio, irABandeja }) {
+  const rfcsPropios = (data.titulares || []).map(t => t.rfc).filter(Boolean);
+  const meses = useMemo(() => mesesConMovimiento({ documentos: docs, egresos: data.egresos, ingresos: data.ingresos }), [docs, data.egresos, data.ingresos]);
+  const [mes, setMes] = useState(null);
+  const elMes = mes || meses.find(m => docs.some(d => d.cfdi?.fecha?.startsWith(m))) || meses[0] || today().slice(0, 7);
+  const r = useMemo(() => cruceDelMes({ documentos: docs, egresos: data.egresos, ingresos: data.ingresos, rfcsPropios, inicio, mes: elMes }), [docs, data.egresos, data.ingresos, rfcsPropios.join(","), inicio, elMes]);
+  const [dice, setDice] = useState(null), [nota, setNota] = useState({}), [ver, setVer] = useState({});
+  const quien = { id: session.id, rol: session.role, nombre: session.nombre || "" }, hoy = today();
+  const ligar = (lado, p, c) => {
+    const sec = lado === "emitidas" ? "ingresos" : "egresos", reg = (data[sec] || []).find(x => x.id === c.registro.id);
+    const x = ligarFactura(p.factura, reg, { quien, fecha: hoy, criterio: c.criterio });
+    if (!x.ok) { setDice({ ok: false, texto: x.dice }); return; }
+    upd(sec, { ...reg, ...x.cambio });
+    setDice({ ok: true, texto: `Listo: la factura ${corto(p.factura.uuid)}… quedó ligada a «${reg.concepto || reg.proveedor || reg.cliente || "el registro"}». El importe no cambió.` });
+  };
+  const sinFactura = (g) => {
+    const reg = (data.egresos || []).find(x => x.id === g.registro.id), x = sinFacturaDicho(reg, { quien, fecha: hoy, nota: nota[g.registro.id] || "" });
+    if (!x.ok) { setDice({ ok: false, texto: x.dice }); return; }
+    upd("egresos", { ...reg, ...x.cambio }); setNota(n => ({ ...n, [g.registro.id]: "" }));
+    setDice({ ok: true, texto: `Anotado: «${reg.concepto || reg.proveedor || "el gasto"}» no tiene factura. Sigue contando igual; sólo no es deducible.` });
+  };
+  const deFactura = (f) => `${f.direccion === "emitida" ? (f.receptor.nombre || f.receptor.rfc) : (f.emisor.nombre || f.emisor.rfc)} · ${diaConNombre(f.fecha) || f.fecha} · ${fmt(f.total)}`;
+  const deRegistro = (x) => `${x.concepto || x.proveedor || x.cliente || "Sin concepto"}${x.proveedor && x.concepto ? ` (${x.proveedor})` : ""}${x.cliente && x.concepto && !String(x.concepto).includes(x.cliente) ? ` (${x.cliente})` : ""} · ${diaConNombre(x.fecha) || x.fecha || "sin fecha"} · ${fmt(x.montoBruto ?? x.monto)}`;
+  // Se llama como función, no como componente: definida aquí adentro, como componente se volvería a montar en cada tecleo.
+  const posibles = (lado, lista, que) => lista.map(p => <Renglon key={p.factura.uuid}>
+    <div className="text-sm"><b>{deFactura(p.factura)}</b></div>
+    <div className="text-xs text-muted">Factura {corto(p.factura.uuid)}…{p.factura.concepto ? ` · ${p.factura.concepto}` : ""}</div>
+    <div className="text-xs" style={{ margin: "4px 0" }}>{p.candidatos.length === 1 ? `Puede ser ${que} ya capturado:` : `Cuadran ${p.candidatos.length}; ninguno se escoge solo:`}</div>
+    {p.candidatos.map(c => <div key={c.registro.id} style={{ padding: "6px 8px", border: "1px dashed var(--border-soft)", borderRadius: 8, marginBottom: 4 }}>
+      <div className="text-sm">{deRegistro(c.registro)}</div>
+      <div className="text-xs text-muted">{c.criterio}{c.tambienDe?.length ? ` · también cuadra con otra factura (${c.tambienDe.map(corto).join(", ")}…)` : ""}</div>
+      <button className="btn-ghost" style={{ marginTop: 4 }} onClick={() => ligar(lado, p, c)}>{lado === "emitidas" ? "Es esta venta" : "Es este gasto"}</button>
+    </div>)}
+  </Renglon>);
+  const t = r.totales;
+  return (<>
+    <div className="card">
+      <div className="card-title">Cruce con lo capturado</div>
+      <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Cada factura del mes con su gasto o su venta, y cada gasto con su factura. Aquí no se registra nada solo: sólo se liga una factura a lo que ya estaba capturado, o se dice que un gasto no tiene factura.</div>
+      <label className="text-xs text-muted">Mes</label>
+      <select className="inp" aria-label="Mes del cruce" value={elMes} onChange={e => { setMes(e.target.value); setDice(null); }}>{(meses.includes(elMes) ? meses : [elMes, ...meses]).map(m => <option key={m} value={m}>{mesEnPalabras(m)}</option>)}</select>
+      {rfcsPropios.length === 0 && <div className="text-xs" style={{ marginTop: 6, color: "var(--gold)" }}>No se sabe cuáles RFC son del rancho (faltan los titulares en Socios): todas las facturas se tomaron como recibidas.</div>}
+      {dice && <div role={dice.ok ? "status" : "alert"} className="text-sm" style={{ marginTop: 8, color: dice.ok ? "var(--safe)" : "var(--red)" }}>{dice.texto}</div>}
+      <div className="text-sm" style={{ marginTop: 10, lineHeight: 1.6 }}>
+        <div>Facturas recibidas: <b>{t.recibidas}</b>{t.recibidas ? ` por ${fmt(t.recibidasMonto)}` : ""} · con su gasto: <b>{r.recibidas.ligadas.length}</b></div>
+        <div>Facturas emitidas: <b>{t.emitidas}</b>{t.emitidas ? ` por ${fmt(t.emitidasMonto)}` : ""} · con su venta: <b>{r.emitidas.ligadas.length}</b></div>
+        <div>Gastos del rancho sin factura: <b>{r.gastosSinFactura.length + r.gastosSinFacturaDicho.length}</b>{t.gastosSinFacturaMonto ? ` por ${fmt(t.gastosSinFacturaMonto)}` : ""}</div>
+        <div style={{ marginTop: 4 }}>{r.pendientes ? <b style={{ color: "var(--gold)" }}>{r.pendientes} cosa{r.pendientes === 1 ? "" : "s"} por revisar</b> : <span style={{ color: "var(--safe)" }}>Nada por revisar en este mes.</span>}</div>
+      </div>
+      {r.sinFacturas && <div className="text-xs text-muted" style={{ marginTop: 6 }}>De este mes no hay facturas en la bandeja. Bájalas en «Del SAT» o súbelas (XML o ZIP) para que se crucen.</div>}
+    </div>
+
+    {(r.recibidas.posibles.length > 0 || r.recibidas.sinGasto.length > 0) && <div className="card">
+      <div className="card-title">Facturas recibidas sin su gasto ligado</div>
+      {posibles("recibidas", r.recibidas.posibles, "este gasto")}
+      {r.recibidas.sinGasto.map(s => <Renglon key={s.factura.uuid}>
+        <div className="text-sm"><b>{deFactura(s.factura)}</b></div>
+        <div className="text-xs text-muted">Factura {corto(s.factura.uuid)}…{s.factura.concepto ? ` · ${s.factura.concepto}` : ""} · {s.porIncorporar ? "no hay ningún gasto capturado que cuadre; está en la bandeja por confirmar" : "no hay ningún gasto capturado que cuadre"}</div>
+        {s.porIncorporar && <button className="btn-ghost" style={{ marginTop: 4 }} onClick={irABandeja}>Confirmarla en la bandeja</button>}
+      </Renglon>)}
+      {r.recibidas.sinGasto.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Sin gasto capturado: {fmt(t.sinGastoMonto)}. Puede ser algo que nadie capturó, algo personal o algo que no es del rancho: si es así, descártala en la bandeja con su porqué.</div>}
+    </div>}
+
+    {r.gastosSinFactura.length > 0 && <div className="card">
+      <div className="card-title">Gastos del mes sin factura</div>
+      <div className="text-xs text-muted" style={{ marginBottom: 4 }}>No es un problema a esconder: un gasto sin factura no es deducible, y lo que importa es saber que existe. Si la factura va a llegar, déjalo así; si no, dilo.</div>
+      {r.gastosSinFactura.map(g => <Renglon key={g.registro.id}>
+        <div className="text-sm">{deRegistro(g.registro)}</div>
+        {g.quizaEs.length > 0 && <div className="text-xs" style={{ color: "var(--gold)" }}>Puede ser la factura {g.quizaEs.map(corto).join(", ")}… (arriba)</div>}
+        <div style={{ display: "flex", gap: 6, marginTop: 4 }}><input className="inp" style={{ flex: 1, marginBottom: 0 }} placeholder="Nota (opcional)" aria-label={`Nota de por qué no tiene factura: ${g.registro.concepto || g.registro.proveedor || "gasto"}`} value={nota[g.registro.id] || ""} onChange={e => setNota(n => ({ ...n, [g.registro.id]: e.target.value }))} /><button className="btn-ghost" onClick={() => sinFactura(g)}>No tiene factura</button></div>
+      </Renglon>)}
+    </div>}
+
+    {(r.emitidas.posibles.length > 0 || r.emitidas.sinVenta.length > 0) && <div className="card">
+      <div className="card-title">Facturas emitidas sin su venta ligada</div>
+      {posibles("emitidas", r.emitidas.posibles, "esta venta")}
+      {r.emitidas.sinVenta.map(s => <Renglon key={s.factura.uuid}>
+        <div className="text-sm"><b>{deFactura(s.factura)}</b></div>
+        <div className="text-xs text-muted">Factura {corto(s.factura.uuid)}… · no hay ninguna venta capturada que cuadre. Las ventas se registran en Finanzas (o al cobrar un embarque).</div>
+      </Renglon>)}
+    </div>}
+
+    {(r.gastosSinFacturaDicho.length + r.ventasSinFactura.length + r.recibidas.descartadas.length + r.emitidas.descartadas.length + r.referencia.length + r.enOtraMoneda.length + r.ajenas.length + r.nomina + r.historicas + r.recibidas.ligadas.length + r.emitidas.ligadas.length) > 0 && <div className="card">
+      <div className="card-title">Lo demás del mes</div>
+      {[["ligadas", `Facturas ya ligadas a su gasto o venta: ${r.recibidas.ligadas.length + r.emitidas.ligadas.length}`, [...r.recibidas.ligadas, ...r.emitidas.ligadas].map(l => `${deFactura(l.factura)} → ${deRegistro(l.registro)}`)],
+        ["dicho", `Gastos que alguien dijo que no tienen factura: ${r.gastosSinFacturaDicho.length}`, r.gastosSinFacturaDicho.map(g => `${deRegistro(g.registro)} · lo dijo ${g.registro.sinFactura?.por || "alguien"}${g.registro.sinFactura?.nota ? `: ${g.registro.sinFactura.nota}` : ""}`)],
+        ["ventas", `Ventas sin factura emitida: ${r.ventasSinFactura.length}${t.ventasSinFacturaMonto ? ` por ${fmt(t.ventasSinFacturaMonto)}` : ""}`, r.ventasSinFactura.map(v => deRegistro(v.registro))],
+        ["descartadas", `Facturas descartadas en la bandeja: ${r.recibidas.descartadas.length + r.emitidas.descartadas.length}`, [...r.recibidas.descartadas, ...r.emitidas.descartadas].map(d => `${deFactura(d.factura)} · ${d.motivo}`)],
+        ["referencia", `Notas de crédito, complementos de pago y otros (no son gastos nuevos): ${r.referencia.length}`, r.referencia.map(deFactura)],
+        ["moneda", `En otra moneda (no se cruzan: el importe no se convierte solo): ${r.enOtraMoneda.length}`, r.enOtraMoneda.map(f => `${deFactura(f)} ${f.moneda}`)],
+        ["ajenas", `Entre RFC que no son titulares del rancho: ${r.ajenas.length}`, r.ajenas.map(deFactura)],
+      ].filter(([, , l]) => l.length).map(([k, titulo, l]) => <div key={k} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
+        <button className="btn-ghost" style={{ padding: "4px 0", minHeight: 40, width: "100%", textAlign: "left", fontSize: 13, justifyContent: "flex-start" }} aria-expanded={!!ver[k]} onClick={() => setVer(v => ({ ...v, [k]: !v[k] }))}>{ver[k] ? "▾" : "▸"} {titulo}</button>
+        {ver[k] && l.map((x, i) => <div key={i} className="text-xs text-muted" style={{ padding: "2px 0 2px 14px" }}>{x}</div>)}
+      </div>)}
+      {r.nomina > 0 && <div className="text-xs text-muted" style={{ padding: "4px 0" }}>Recibos de nómina: {r.nomina}. No se cruzan con los pagos al personal.</div>}
+      {r.historicas > 0 && <div className="text-xs text-muted" style={{ padding: "4px 0" }}>Anteriores al inicio de operaciones: {r.historicas}. Son histórico: no se cruzan.</div>}
+    </div>}
+    <div className="text-xs text-muted" style={{ padding: "0 4px 12px" }}>El SAT sólo entrega las facturas vigentes el día en que se bajan: si un proveedor cancela una después, aquí no se sabe hasta volver a bajar el mes.</div>
+  </>);
+}
+
+function ImportarDocumentos({ data, add, upd, session, onClose }) {
   const hoy = today(), quien = quienDe(session);
   const docs = useMemo(() => bandejaDe(data.eventos), [data.eventos]);
   const historico = useMemo(() => historicoDe(data.eventos), [data.eventos]);
@@ -416,7 +524,7 @@ function ImportarDocumentos({ data, add, session, onClose }) {
   return (
     <div className="section-pad">
       <div className="flex-b mb-3"><div className="font-syne font-bold" style={{ fontSize: 18 }}>Importar documentos</div>{onClose && <button className="btn-ghost" onClick={onClose}>Cerrar</button>}</div>
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10 }}>{[["bandeja", `Bandeja${res.porAtender ? ` (${res.porAtender})` : ""}`], ...(session.role === "admin" ? [["sat", "Del SAT"]] : []), ["ia", "Lectura con IA"], ["claves", "Claves de las rayas"], ["historico", "Histórico"], ["como", "Qué lee y qué no"]].map(([k, t]) => <button key={k} className={`tab-pill${tab === k ? " active" : ""}`} onClick={() => setTab(k)}>{t}</button>)}</div>
+      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10 }}>{[["bandeja", `Bandeja${res.porAtender ? ` (${res.porAtender})` : ""}`], ...(session.role === "admin" ? [["sat", "Del SAT"], ["cruce", "Cruce con lo capturado"]] : []), ["ia", "Lectura con IA"], ["claves", "Claves de las rayas"], ["historico", "Histórico"], ["como", "Qué lee y qué no"]].map(([k, t]) => <button key={k} className={`tab-pill${tab === k ? " active" : ""}`} onClick={() => setTab(k)}>{t}</button>)}</div>
 
       {tab === "bandeja" && <>
         <div className="card" onDragOver={e => e.preventDefault()} onDrop={soltar} style={{ borderStyle: "dashed" }}>
@@ -450,6 +558,7 @@ function ImportarDocumentos({ data, add, session, onClose }) {
       </>}
 
       {tab === "sat" && session.role === "admin" && <DescargaSat hoy={hoy} recibir={recibir} ocupado={!!avance} irABandeja={() => { setTab("bandeja"); setFiltro("atender"); }} />}
+      {tab === "cruce" && session.role === "admin" && <CruceConLoCapturado data={data} upd={upd} session={session} docs={docs} inicio={ini.inicio} irABandeja={() => { setTab("bandeja"); setFiltro("atender"); }} />}
       {tab === "ia" && <>
         <div className="card" style={{ borderColor: pe.agotado ? "var(--red)" : undefined }}>
           <div className="card-title">Presupuesto de la lectura con IA</div>

@@ -882,3 +882,9 @@ export function tendenciaDeCalidad(muestrasDeHoy = [], { nombreParcela = (id) =>
   ];
   return { dir, actual: a, previo: p, dif, ritmo: actual.ritmo || "", cambioOrigen: !!cambioOrigen, dice: partes.filter(Boolean).join(" ") };
 }
+
+// LOS AVISOS DEL INICIO, EN ORDEN (7 dic): el inicio enseña dos de entrada y los demás a un toque, así que el orden decide
+// qué se ve. Primero la seguridad de personas (no entrar, no cortar), luego lo rojo, lo ámbar y al final lo que es un
+// dato que falta. Dentro de cada nivel, el orden en que se armaron.
+const NIVEL_DE_AVISO = { red: 1, gold: 2, blue: 3 };
+export const ordenarAvisos = (avisos = []) => avisos.map((a, i) => ({ a, i })).sort((x, y) => ((y.a.seguridad ? 1 : 0) - (x.a.seguridad ? 1 : 0)) || ((NIVEL_DE_AVISO[x.a.tipo] || 9) - (NIVEL_DE_AVISO[y.a.tipo] || 9)) || x.i - y.i).map(x => x.a);

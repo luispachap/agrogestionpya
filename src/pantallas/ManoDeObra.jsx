@@ -245,7 +245,7 @@ function ManoDeObra({ data, add, session, onClose }) {
             </div>
           );
         })}
-        <ReglasDelRancho data={data} add={add} session={session} claves={["horas_jornada", "criterio_flete", "criterio_traslado", "criterio_vehiculo", "maq_diferencia"]} />
+        <ReglasDelRancho data={data} add={add} session={session} claves={["horas_jornada", "horas_sabado", "horas_domingo", "criterio_flete", "criterio_traslado", "criterio_vehiculo", "maq_diferencia"]} />
       </div>
 
       {rastro && (
