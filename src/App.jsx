@@ -1,4 +1,5 @@
 import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcupado, diaConNombre, ordenarAvisos } from "./calculos.js";
+import { conLoRecalculado } from "./integridad.js";
 import { useState, useEffect, useCallback, useRef, useMemo, Component, useContext } from "react";
 // Una operación, múltiples consecuencias: el evento se captura una vez.
 import { sinRepetir, juntarEventos, exigirValidacion, sinValidar } from "./eventos.js";
@@ -620,7 +621,11 @@ function normalizeData(d) {
   if (!Array.isArray(fix.estibas)) fix.estibas = [];
   if (!Array.isArray(fix.externos)) fix.externos = [];
   // Vista contable: solo actividades aprobadas o sin estado (planta/cuadrilla legacy)
-  const actsBase = (fix.actividades || []).filter(a => !a.estado || a.estado === "aprobado");
+  // Lo dicho manda sobre lo calculado (src/integridad.js): si una pantalla guardó mal un importe, aquí se rehace
+  // con lo que se dijo; lo guardado se queda como evidencia y lo que no cuadraba sale en `calculosQueNoCuadran`.
+  const __rehecho = conLoRecalculado((fix.actividades || []).filter(a => !a.estado || a.estado === "aprobado"));
+  fix.calculosQueNoCuadran = __rehecho.noCuadran;
+  const actsBase = __rehecho.actividades;
   // Calcular el costo de mano de obra en vivo usando la fórmula:
   // sueldoDiario / horasTotalesDelDia × horasEnEstaActividad
   // Sin tocar el campo costoMO original — si la actividad ya lo tenía guardado, se respeta.
@@ -3134,6 +3139,7 @@ function TrabReg({ data, add, upd, setInv, session, online, onLogout, onNav }) {
       siembraId: _sb?.id || null,
       registradoPor: { tipo: "planta", id: session.id }, maquinariaId: form.maquinariaId || form.extras.dronId || null,
       horas_maq: (form.maquinariaId || form.extras.dronId) ? form.horas_trab : 0, horas_trab: form.horas_trab,
+      costoHoraMaq: form.maquinariaId ? (data.maquinaria.find(m => m.id === form.maquinariaId)?.costo_hora || 0) : null,
       insumos: insumosFinales, costoMO, costoMaq, costoInsumos: costoIns, costoTotal: costoMO + costoMaq + costoIns,
       observaciones: form.observaciones, flete: 0, extras: form.extras,
       hectareas_trab: parseFloat(form.hectareas_trab) || 0,

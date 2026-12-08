@@ -314,6 +314,14 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                 {(session.role === "admin" || session.role === "finanzas") && <button className="btn btn-outline btn-sm" style={{ marginTop: 4 }} aria-label={`Son distintos: ${g.dice}`} onClick={() => marcarDistintos(g, data[g.coleccion] || [], { id: session.id, nombre: session.nombre || "" }, today()).forEach(r => upd(g.coleccion, r))}>Son distintos</button>}
               </div>)}
             </div>; })()}
+            {(data.calculosQueNoCuadran || []).length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
+              <div className="card-title">Importes que se volvieron a calcular ({data.calculosQueNoCuadran.length})</div>
+              <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Lo que la pantalla guardó no coincide con lo que se capturó (tarifa, personas, unidades, horas, el costo de cada insumo). Las cuentas usan lo capturado; lo que guardó la pantalla se conserva y se enseña aquí. Casi siempre es un error de la app que ya se corrigió.</div>
+              {data.calculosQueNoCuadran.slice(0, 30).map(r => <div key={r.id} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
+                <div className="text-sm"><b>{r.tipo || "Actividad"}</b> · {r.fecha}{r.parcelaId ? ` · ${(data.parcelas || []).find(x => x.id === r.parcelaId)?.nombre || "parcela"}` : ""}</div>
+                {r.difiere.map(d => <div key={d.campo} className="text-xs text-muted">{({ costoMO: "Mano de obra", costoMaq: "Máquina", costoInsumos: "Insumos", costoTotal: "Total" })[d.campo]}: la pantalla guardó {fmt(d.guardado)}; con lo capturado da <b>{fmt(d.calculado)}</b> ({d.con})</div>)}
+              </div>)}
+            </div>}
             <div className="card">
               <div className="card-title">Resultado por cultivo</div>
               {(() => { const g = sumarDinero((data.actividadesContables || data.actividades || []).filter(a => a.esBodega && a.cultivoBodega === "__general__").map(a => (a.costoMO || 0) + (a.costoMaq || 0) + (a.costoInsumos || 0))); return g > 0 ? <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Los trabajos generales de bodega ({fmt(g)}) no se reparten entre los cultivos: son gasto general y salen aparte en el cierre de mes.</div> : null; })()}

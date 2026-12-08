@@ -154,6 +154,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
       registradoPor: { tipo: _regTipo, id: form.ejecutorId },
       maquinariaId: esCuadrilla ? null : (form.maquinariaId || null),
       horas_maq: (!esCuadrilla && form.maquinariaId) ? form.horas_trab : 0,
+      costoHoraMaq: (!esCuadrilla && form.maquinariaId) ? (data.maquinaria.find(m => m.id === form.maquinariaId)?.costo_hora || 0) : null,
       horas_trab: esCuadrilla ? 8 : form.horas_trab,
       insumos: form.insumos, costoMO, costoMaq, costoInsumos: costoIns, costoTotal: costoMO + costoMaq + costoIns,
       observaciones: form.observaciones, flete: esCuadrilla ? form.flete : 0,

@@ -709,6 +709,14 @@ Usuarios reales de la app:
   cierra la cuenta en TODOS los aparatos y el teléfono ligado para la gente dejaría de subir); el único `global` es el
   de cambiar la contraseña. Hay prueba (`acceso.test.js`), y la nube de imitación ya cierra de verdad la cuenta con un
   `global`.
+- **`src/integridad.js`: LO DICHO MANDA SOBRE LO CALCULADO (Luis, 8 dic: «que si hay un error en la programación el
+  registro siga intacto y cuando se resuelva siga todo bien»).** Toda captura guarda lo que la persona dijo (tarifa,
+  personas, unidades, flete, horas, el costo de cada insumo de ese día, el precio por hora de la máquina usado:
+  `costoHoraMaq`) además de lo que la pantalla calculó. `normalizeData` rehace los importes con lo dicho
+  (`conLoRecalculado`); lo guardado no se toca (queda en `_guardado`) y lo que no cuadraba sale en
+  `calculosQueNoCuadran` (Finanzas → Resultados). Corregir el error en el código corrige todos los días ya capturados
+  sin reteclear. **Una captura nueva que guarde un importe calculado guarda también con qué se calculó.** Recorrido:
+  `auditoria_integridad` (12).
 - **`src/almacenEventos.js`**: los eventos NO viven en el cajón de 5 MB: viven
   en IndexedDB (`LLAVES.eventos`), uno por renglón (`useCajon`). De la nube se
   bajan aparte, sólo lo nuevo y por páginas (`leerEventosDesde`), cada 2 min.
@@ -1279,7 +1287,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **408 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
+2. `npm run build` — debe decir "✓ built" y transformar **409 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.

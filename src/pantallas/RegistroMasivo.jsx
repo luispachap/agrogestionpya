@@ -93,7 +93,7 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
     let idxGlobal = 0;
     // La máquina va UNA vez, en el primer renglón que se guarde, sea de quien sea (antes, sin trabajadores de planta en la
     // captura, sus horas no quedaban en ningún lado).
-    const conMaquina = (horas) => (maq && idxGlobal === 0) ? { maquinariaId, horas_maq: horas, costoMaq: maq.costo_hora * horas } : { maquinariaId: null, horas_maq: 0, costoMaq: 0 };
+    const conMaquina = (horas) => (maq && idxGlobal === 0) ? { maquinariaId, horas_maq: horas, costoHoraMaq: maq.costo_hora || 0, costoMaq: maq.costo_hora * horas } : { maquinariaId: null, horas_maq: 0, costoMaq: 0 };
     // Trabajadores y encargados (por horas)
     seleccionados.forEach((p) => {
       const cfg = sel[p.id];
@@ -106,6 +106,7 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
         registradoPor: { tipo: cfg.tipo, id: p.id },
         maquinariaId: (maquinariaId && idxGlobal === 0) ? maquinariaId : null,
         horas_maq: (maquinariaId && idxGlobal === 0) ? horas : 0,
+        costoHoraMaq: (maq && idxGlobal === 0) ? (maq.costo_hora || 0) : null,
         horas_trab: horas,
         insumos: [], costoMO, costoMaq, costoInsumos: 0, costoTotal: costoMO + costoMaq,
         observaciones: obs, flete: 0, extras: {},
