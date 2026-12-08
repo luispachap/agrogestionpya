@@ -639,6 +639,15 @@ Usuarios reales de la app:
   palabras de diagnóstico). Se guarda sólo el resumen (`lectura_satelital`, id fijo por
   pasada, atado al límite); la imagen no. **Ninguna prueba toca el servicio real**:
   `pruebas/satelite_navegador.py` usa recortes de mentira (`pruebas/apoyo/`).
+- **LA VARITA DEL MAPA (Luis, 7 dic; `src/varita.js`, `docs/MAPA.md` §3b).** Mapa → ✦: se toca una parcela y la app
+  PROPONE su orilla con Sentinel-2 (no con el fondo: su licencia no deja sacarle orillas con un programa) de varias
+  fechas del último año (`pasadasParaLaVarita`): lo que es «orilla» en casi todas las fechas es muro, la parcela es lo
+  encerrado (`orillaDesde`). Una persona dice de qué es (parcela, rancho o una nueva que se da de alta ahí) y la guarda
+  o la ajusta en el editor; queda con fuente `varita` y las fechas de las imágenes. Nunca se guarda sola, no cambia las
+  hectáreas de una parcela existente y, si no encuentra dónde termina, lo dice. Probado con imágenes reales de una zona
+  agrícola de Calera (una sola fecha juntaba parcelas; crecer desde el toque se desbordaba): **si cambias el método,
+  pruébalo otra vez con imágenes reales**, no sólo con las sintéticas. Recorrido: `auditoria_varita_navegador.py` (27, sin red).
+  Los recortes de mentira se escriben con `pruebas/apoyo/geotiff_a_mano.mjs`.
 - **`src/ciclos.js`: el cultivo de una parcela DEPENDE DE LA FECHA.** Sale del
   ciclo (`siembras`) que la parcela tenía ese día (`cultivoEn`, `partesDe`),
   no de `parcela.cultivo`. Un ciclo terminado sigue contando en sus fechas;

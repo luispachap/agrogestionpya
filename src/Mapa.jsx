@@ -15,8 +15,10 @@
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Ic } from "./icons.jsx";
-import { fmt, fechaLocal } from "./calculos.js";
-import { guardarLimite, quitarLimite, limitesDe, limiteDe, revisarAnillo, superficieDe, cajaDe, fichaDeParcela, resumenDelMapa, leerArchivoGeografico, sugerirParcela, colorDeCultivo, FUENTES_DE_LIMITE } from "./mapa.js";
+import { fmt, fechaLocal, sumarDias, unico, revisarParcela } from "./calculos.js";
+import { guardarLimite, quitarLimite, limitesDe, limiteDe, revisarAnillo, superficieDe, cajaDe, fichaDeParcela, resumenDelMapa, leerArchivoGeografico, sugerirParcela, colorDeCultivo, FUENTES_DE_LIMITE, metrosPorGrado, centroDe } from "./mapa.js";
+import { orillaDesde, cajaAlrededor, pasadasParaLaVarita, TOLERANCIA, BANDAS_DE_LA_VARITA, LADO_M } from "./varita.js";
+import { buscarEscenas, leerRecorte } from "./lectorSatelite.js";
 import { cultivoEn } from "./ciclos.js";
 import PanelSatelite from "./Satelite.jsx";
 
@@ -49,7 +51,10 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
   const [buscando, setBuscando] = useState(false);
   const [sat, setSat] = useState(false);                    // el análisis de satélite de la parcela tocada
   const [capaSat, setCapaSat] = useState(null);             // qué pasada se está viendo encima del fondo
+  // La varita: { fase: tocar | buscando | propuesta | no, punto, rec (el recorte bajado), res, tol, destino, nueva, dice }
+  const [vara, setVara] = useState(null);
   const editRef = useRef(edit); editRef.current = edit;
+  const varaRef = useRef(vara); varaRef.current = vara;
   const satRef = useRef(sat); satRef.current = sat;
   const archivoRef = useRef(null);
 
@@ -62,10 +67,11 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
     const m = L.map(cajaRef.current, { zoomControl: false, attributionControl: true, maxZoom: 21 }).setView([22.75, -102.55], 11);
     L.control.zoom({ position: "bottomright" }).addTo(m);
     L.control.scale({ imperial: false, position: "bottomleft" }).addTo(m);
-    capas.current = { fondo: null, ranchos: L.layerGroup().addTo(m), parcelas: L.layerGroup().addTo(m), puntos: L.layerGroup().addTo(m), importar: L.layerGroup().addTo(m), edicion: L.layerGroup().addTo(m), yo: L.layerGroup().addTo(m) };
+    capas.current = { fondo: null, ranchos: L.layerGroup().addTo(m), parcelas: L.layerGroup().addTo(m), puntos: L.layerGroup().addTo(m), importar: L.layerGroup().addTo(m), varita: L.layerGroup().addTo(m), edicion: L.layerGroup().addTo(m), yo: L.layerGroup().addTo(m) };
     m.on("click", (ev) => {
-      const e = editRef.current;
-      if (e) setEdit({ ...e, pts: [...e.pts, [ev.latlng.lat, ev.latlng.lng]], vSel: null });
+      const e = editRef.current, v = varaRef.current;
+      if (v && !e) { if (v.fase !== "buscando") tocarRef.current(ev.latlng.lat, ev.latlng.lng); }
+      else if (e) setEdit({ ...e, pts: [...e.pts, [ev.latlng.lat, ev.latlng.lng]], vSel: null });
       else if (!satRef.current) setSel(null);   // con el análisis abierto, tocar el mapa no lo cierra
     });
     m.on("zoomend", () => cajaRef.current?.classList.toggle("mp-lejos", m.getZoom() < 14));
@@ -98,11 +104,11 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
         const color = colorDeCultivo(nombre), es = sel === p.id;
         const pol = L.polygon([l.anillo, ...l.huecos], { color: es ? "#fff" : color, weight: es ? (sat ? 2.5 : 4) : 2.5, fillColor: color, fillOpacity: es ? (sat ? 0 : 0.42) : 0.22 }).addTo(c.parcelas);
         if (!(es && sat)) pol.bindTooltip(`<b>${escapar(p.nombre)}</b><br>${escapar(nombre || "sin ciclo vigente")} · ${ha(l.ha)}`, { permanent: true, direction: "center", className: "mp-rotulo" });
-        pol.on("click", (ev) => { if (editRef.current) return; L.DomEvent.stopPropagation(ev); if (p.id !== sel) setSat(false); setSel(p.id); setPanel(null); });
+        pol.on("click", (ev) => { if (editRef.current || varaRef.current) return; L.DomEvent.stopPropagation(ev); if (p.id !== sel) setSat(false); setSel(p.id); setPanel(null); });
       } else if (esPunto(p)) {
         const mk = L.circleMarker([Number(p.lat), Number(p.lng)], { radius: 8, color: "#fff", weight: 2, fillColor: "#000", fillOpacity: 0.35, dashArray: "3 3" }).addTo(c.puntos);
         mk.bindTooltip(`${escapar(p.nombre)} · sin límite`, { permanent: true, direction: "top", className: "mp-rotulo mp-falta" });
-        mk.on("click", (ev) => { if (editRef.current) return; L.DomEvent.stopPropagation(ev); setSel(p.id); setPanel(null); });
+        mk.on("click", (ev) => { if (editRef.current || varaRef.current) return; L.DomEvent.stopPropagation(ev); setSel(p.id); setPanel(null); });
       }
     }
   }, [limites, visibles, sel, sat, rancho, edit?.de?.id, data.siembras]);   // eslint-disable-line
@@ -126,6 +132,13 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
       L.marker(medio, { icon: icono("mp-medio"), keyboard: false }).addTo(g).on("click", (ev) => { L.DomEvent.stopPropagation(ev); setEdit(e => e && ({ ...e, pts: [...e.pts.slice(0, i + 1), medio, ...e.pts.slice(i + 1)], vSel: i + 1 })); });
     });
   }, [edit]);   // eslint-disable-line
+
+  /* ── lo que propone la varita (punteado: todavía no es un límite) ── */
+  useEffect(() => {
+    const m = mapa.current; if (!m || !L) return; const g = capas.current.varita; g.clearLayers(); if (!vara) return;
+    if (vara.punto) L.circleMarker(vara.punto, { radius: 6, color: "#fff", weight: 2, fillColor: "#E4B23F", fillOpacity: 1, interactive: false }).addTo(g);
+    if (vara.res?.ok) L.polygon(vara.res.anillo, { color: "#E4B23F", weight: 3, dashArray: "8 6", fillColor: "#E4B23F", fillOpacity: 0.18, interactive: false }).addTo(g);
+  }, [vara?.res, vara?.punto]);   // eslint-disable-line
 
   /* ── las figuras de un archivo, antes de aceptarlas ── */
   useEffect(() => {
@@ -178,8 +191,9 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
   const revision = edit && edit.pts.length >= 3 ? revisarAnillo(edit.pts) : null;
   const guardar = () => {
     const e = edit, d = datosRef.current;
-    const fuente = e.gps && e.gps >= e.pts.length ? "gps" : "dibujado";
-    const r = guardarLimite({ de: e.de, anillo: e.pts, fuente, precisionM: fuente === "gps" ? e.peor : null, nota: e.gps && fuente === "dibujado" ? `${e.gps} esquina(s) puestas con la ubicación del teléfono` : "", parcelas: d.parcelas || [], ranchos: d.ranchos || [], ...sello() });
+    const fuente = e.varita ? "varita" : e.gps && e.gps >= e.pts.length ? "gps" : "dibujado";
+    const nota = e.varita ? e.varita.nota(JSON.stringify(e.pts) !== e.varita.orig) : e.gps && fuente === "dibujado" ? `${e.gps} esquina(s) puestas con la ubicación del teléfono` : "";
+    const r = guardarLimite({ de: e.de, anillo: e.pts, fuente, precisionM: fuente === "gps" ? e.peor : null, nota, parcelas: d.parcelas || [], ranchos: d.ranchos || [], ...sello() });
     if (!r.ok) { setDice(r.dice); return; }
     add("eventos", r.evento); setEdit(null); setDice(`Límite guardado: ${ha(r.ha)}.`); if (e.de.tipo === "parcela") setSel(e.de.id);
   };
@@ -189,6 +203,58 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
     add("eventos", r.evento); setMotivo(null); setDice("Límite quitado. El trazo anterior queda en su historial.");
   };
   const usarMedida = () => { const p = ficha.parcela, l = ficha.limite; upd("parcelas", { ...p, hectareas: Math.round(l.ha * 100) / 100, superficieDe: "medida en el mapa", superficieEl: hoy, superficieAntes: p.hectareas ?? null }); setDice(`La parcela quedó con ${ha(l.ha)}, la medida del mapa. Antes decía ${p.hectareas ?? "—"} ha.`); };
+
+  /* ── la varita: tocar una parcela en la imagen y que se proponga su orilla ── */
+  // Se bajan pasadas de Sentinel-2 (la misma fuente abierta del análisis) alrededor de donde se tocó: la reciente y una
+  // de cada trimestre del último año, porque la orilla de una parcela se ve mejor cuando su cultivo era otro que el de
+  // junto. Con lo bajado se pueden tocar otras parcelas cerca sin volver a pedir nada. Nada se guarda sin que alguien lo diga.
+  const empezarVarita = (destino = "") => { setVara({ fase: "tocar", tol: "normal", destino, nueva: null }); setSel(null); setSat(false); setPanel(null); setDice("");
+    const x = destino.startsWith("parcela:") && parcelas.find(p => `parcela:${p.id}` === destino); if (x && esPunto(x)) mapa.current?.setView([Number(x.lat), Number(x.lng)], 16); };
+  const dentroDelRecorte = (rec, lat, lng) => { const l = rec?.limites, mg = 0.3 * (l ? (l.norte - l.sur) : 0); return !!l && lat > l.sur + mg && lat < l.norte - mg && lng > l.oeste + mg * ((l.este - l.oeste) / (l.norte - l.sur)) && lng < l.este - mg * ((l.este - l.oeste) / (l.norte - l.sur)); };
+  async function tocarConVarita(lat, lng, tolForzada) {
+    const v = varaRef.current; if (!v) return; const tol = tolForzada || v.tol, turno = unico();
+    setVara(x => x && ({ ...x, fase: "buscando", punto: [lat, lng], res: null, turno, dice: "" }));
+    try {
+      let recs = v.recs;
+      if (!recs || !dentroDelRecorte(recs[0], lat, lng)) {
+        const caja = cajaAlrededor({ lat, lng }, LADO_M, metrosPorGrado(lat));
+        const pasadas = pasadasParaLaVarita(await buscarEscenas({ anillo: caja, desde: sumarDias(hoy, -365), hasta: hoy }), hoy);
+        if (!pasadas.length) { setVara(x => (x && x.turno === turno ? { ...x, fase: "no", dice: "No hay ninguna imagen de satélite de los últimos tres meses que cubra aquí. Trázala a mano." } : x)); return; }
+        recs = await Promise.all(pasadas.map(async (escena) => ({ ...(await leerRecorte({ escena, anillo: caja, bandas: BANDAS_DE_LA_VARITA, margenM: 0 })), desfase: escena.conDesfase ? 1000 : 0, escena })));
+      }
+      const rec = recs[0], res = orillaDesde(recs, { lat, lng }, { tolerancia: TOLERANCIA[tol] });
+      setVara(x => (x && x.turno === turno ? { ...x, recs, rec, res, tol, fase: res.ok ? "propuesta" : "no", dice: res.ok ? "" : res.dice,
+        nueva: x.nueva ? { ...x.nueva, hectareas: res.ok ? String(Math.round(res.ha * 100) / 100) : x.nueva.hectareas } : null } : x));
+    } catch (err) { setVara(x => (x && x.turno === turno ? { ...x, fase: "no", dice: err?.message || "No se pudo bajar la imagen de satélite." } : x)); }
+  }
+  const tocarRef = useRef(null); tocarRef.current = tocarConVarita;
+  const otraTolerancia = (tol) => { const v = varaRef.current; if (v?.punto) { setVara(x => ({ ...x, tol })); tocarConVarita(v.punto[0], v.punto[1], tol); } };
+  const fechasDe = (v) => (v.recs || []).map(r => DIA(r.escena.fecha));
+  const notaDeVarita = (v, ajustada) => { const f = fechasDe(v); return `Propuesto con ${f.length > 1 ? `imágenes Sentinel-2 de ${f.length} fechas (${f.join(", ")})` : `la imagen Sentinel-2 del ${f[0]}`}, cuadros de 10 m${ajustada ? "; ajustado a mano" : ""}.`; };
+  // De qué es: una parcela o rancho que ya existe, o una parcela nueva que se da de alta aquí mismo (con sus datos).
+  const destinoDeVarita = () => {
+    const v = vara, d = datosRef.current;
+    if (v.destino && v.destino !== "nueva") { const [tipo, id] = v.destino.split(":"); return { ok: true, de: { tipo, id } }; }
+    if (v.destino !== "nueva") return { ok: false, dice: "Falta decir de qué parcela o rancho es." };
+    const n = v.nueva || {}, r = revisarParcela(n, d.parcelas || [], d.ranchos || []); if (!r.ok) return r;
+    const c = centroDe(v.res.anillo), id = `p${unico()}`;
+    add("parcelas", { nombre: r.nombre, ranchoId: r.ranchoId, ubicacionId: "", cultivo: r.cultivo, hectareas: Number(n.hectareas), emoji: "🌾", lat: c?.[0] ?? null, lng: c?.[1] ?? null, foto: null, cicloFenologico: [], id,
+      ...(Math.abs(Number(n.hectareas) - v.res.ha) < 0.01 ? { superficieDe: "medida en el mapa", superficieEl: hoy } : {}) });
+    return { ok: true, de: { tipo: "parcela", id }, nueva: true };
+  };
+  const guardarVarita = () => {
+    const v = vara, dst = destinoDeVarita(); if (!dst.ok) { setVara(x => ({ ...x, dice: dst.dice })); return; }
+    const d = datosRef.current, r = guardarLimite({ de: dst.de, anillo: v.res.anillo, fuente: "varita", nota: notaDeVarita(v, false), parcelas: dst.nueva ? [] : d.parcelas || [], ranchos: d.ranchos || [], ...sello() });
+    if (!r.ok) { setVara(x => ({ ...x, dice: r.dice })); return; }
+    // Lo guardado se dice en la hoja de abajo: arriba taparía parte del mapa que se va a tocar.
+    add("eventos", r.evento); setVara(x => ({ fase: "tocar", tol: x.tol, recs: x.recs, rec: x.rec, destino: "", nueva: null, hecho: `Límite guardado: ${ha(r.ha)}${dst.nueva ? " (parcela nueva dada de alta)" : ""}. Toca otra parcela, o ✕ para terminar.` }));
+  };
+  const ajustarVarita = () => {
+    const v = vara, dst = destinoDeVarita(); if (!dst.ok) { setVara(x => ({ ...x, dice: dst.dice })); return; }
+    const l = limiteDe(limites, dst.de.tipo, dst.de.id);
+    setEdit({ de: dst.de, pts: v.res.anillo.map(p => [...p]), gps: 0, vSel: null, corrige: !!l, varita: { orig: JSON.stringify(v.res.anillo), nota: (aj) => notaDeVarita(v, aj) } });
+    setVara(null); setDice("");
+  };
 
   /* ── importar un archivo ── */
   const abrirArchivo = async (ev) => {
@@ -231,9 +297,13 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
           </div>
           <button className="mp-boton" aria-label="Capas del mapa" onClick={() => setPanel(p => (p === "capas" ? null : "capas"))}><Ic name="map" e="🗺" /></button>
         </div>
-        {!edit && !imp && ranchos.length > 0 && <div className="mp-pildoras">
+        {!edit && !imp && !vara && ranchos.length > 0 && <div className="mp-pildoras">
           <button className={`mp-pildora${rancho === "" ? " activa" : ""}`} onClick={() => verRancho("")}>Todo</button>
           {ranchos.map(r => <button key={r.id} className={`mp-pildora${rancho === r.id ? " activa" : ""}`} onClick={() => verRancho(r.id)}>{r.nombre}</button>)}
+        </div>}
+        {vara && !edit && <div className="mp-aviso" role="status">
+          <b>Varita: toca dentro de una parcela</b>
+          <div>{vara.fase === "buscando" ? "Buscando las imágenes de satélite y dónde termina… (la primera vez en esta zona baja como 1 MB)" : vara.fase === "propuesta" ? "Lo punteado es lo que propone la imagen. Revísalo: tú dices si es y de qué es." : "La app busca dónde termina con imágenes de satélite del último año (cuadros de 10 m). Toca en el centro de la parcela, lejos de la orilla."}</div>
         </div>}
         {edit && <div className="mp-aviso">
           <b>{edit.corrige ? "Corrigiendo" : "Trazando"} el límite de {nombreDe(edit.de)}</b>
@@ -244,7 +314,8 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
       </div>
 
       {/* botones flotantes */}
-      {!edit && !imp && <div className="mp-flotan">
+      {!edit && !imp && !vara && <div className="mp-flotan">
+        {puedeEditar && <button className="mp-boton" aria-label="Varita: tocar una parcela en la imagen" onClick={() => empezarVarita()}>✦</button>}
         <button className="mp-boton" aria-label="Ver dónde estoy" disabled={buscando} onClick={() => ubicarme(false)}>◎</button>
         <button className="mp-boton" aria-label="Ver todo" onClick={() => verRancho(rancho)}>⤢</button>
       </div>}
@@ -265,15 +336,16 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
       </div>}
 
       {/* abajo: lo que falta, o la parcela tocada, o las herramientas de trazo */}
-      {!edit && !imp && !ficha && panel !== "capas" && (resumen.sinLimite.length > 0 || resumen.total === 0) && <div className={`mp-hoja${panel === "faltan" ? "" : " mp-cerrada"}`}>
+      {!edit && !imp && !vara && !ficha && panel !== "capas" && (resumen.sinLimite.length > 0 || resumen.total === 0) && <div className={`mp-hoja${panel === "faltan" ? "" : " mp-cerrada"}`}>
         <button className="mp-asa" aria-label="Parcelas sin límite" onClick={() => setPanel(p => (p === "faltan" ? null : "faltan"))}>
           {resumen.total === 0 ? "Primero da de alta tus ranchos y parcelas" : `${resumen.sinLimite.length} parcela(s) sin límite en el mapa`} <span>{panel === "faltan" ? "▾" : "▴"}</span></button>
         {panel === "faltan" && <>
-          <div className="mp-nota">Una parcela sin límite no se dibuja: la app no supone su forma ni su tamaño. {puedeEditar ? "Escoge una para trazarla sobre la imagen, caminarla con el teléfono, o trae los límites de un archivo (botón de capas, arriba)." : "Los traza un administrador."}</div>
+          <div className="mp-nota">Una parcela sin límite no se dibuja: la app no supone su forma ni su tamaño. {puedeEditar ? "Escoge una para tocarla en la imagen (la app propone su orilla), trazarla esquina por esquina, caminarla con el teléfono, o trae los límites de un archivo (botón de capas, arriba)." : "Los traza un administrador."}</div>
           {resumen.total === 0 && <button className="btn btn-outline" onClick={() => onNav?.("parcelas")}>Ir a Parcelas</button>}
           {resumen.sinLimite.filter(p => !rancho || p.ranchoId === rancho).map(p => <div key={p.id} className="mp-renglon">
             <span><b>{p.nombre}</b><small>{ranchos.find(r => r.id === p.ranchoId)?.nombre || "sin rancho"}{Number(p.hectareas) > 0 ? ` · ${p.hectareas} ha capturadas` : ""}{esPunto(p) ? " · tiene un punto" : ""}</small></span>
-            {puedeEditar && <button className="mp-pildora activa" aria-label={`Trazar ${p.nombre}`} onClick={() => empezar({ tipo: "parcela", id: p.id })}>Trazar</button>}
+            {puedeEditar && <span className="mp-fila" style={{ flexWrap: "nowrap" }}><button className="mp-pildora activa" aria-label={`Tocar ${p.nombre} en la imagen`} onClick={() => empezarVarita(`parcela:${p.id}`)}>✦ Tocarla</button>
+              <button className="mp-pildora" aria-label={`Trazar ${p.nombre}`} onClick={() => empezar({ tipo: "parcela", id: p.id })}>Trazar</button></span>}
           </div>)}
           {puedeEditar && rancho && <button className="btn btn-outline" style={{ marginTop: 8 }} onClick={() => empezar({ tipo: "rancho", id: rancho })}>{limiteDe(limites, "rancho", rancho) ? "Corregir" : "Trazar"} el contorno del rancho</button>}
         </>}
@@ -316,6 +388,45 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
         </div>
         {motivo != null && <div style={{ marginTop: 8 }}><input className="inp" aria-label="Por qué se quita el límite" placeholder="¿Por qué se quita?" value={motivo} onChange={e => setMotivo(e.target.value)} />
           <div className="mp-fila" style={{ marginTop: 6 }}><button className="mp-pildora" onClick={() => setMotivo(null)}>Cancelar</button><button className="mp-pildora activa" onClick={quitar}>Quitar</button></div></div>}
+      </div>}
+
+      {vara && !edit && <div className="mp-hoja" aria-label="Varita">
+        <div className="mp-cabeza">
+          <div style={{ minWidth: 0 }}><div className="mp-nombre">{vara.fase === "propuesta" ? `Propuesta: ${ha(vara.res.ha)}` : vara.fase === "buscando" ? "Buscando…" : vara.fase === "no" ? "No salió" : "Toca una parcela"}</div>
+            <div className="mp-sub">{vara.rec?.escena ? `Sentinel-2 del ${DIA(vara.rec.escena.fecha)}${vara.rec.escena.nubesEscena != null ? ` (${vara.rec.escena.nubesEscena} % de nubes)` : ""}${vara.recs.length > 1 ? `, comparada con ${vara.recs.length - 1} fecha(s) más del último año` : ""}` : "Imágenes de satélite abiertas (Copernicus Sentinel-2)"}</div></div>
+          <button className="mp-boton mp-plano" aria-label="Terminar la varita" onClick={() => { setVara(null); setDice(""); }}>✕</button>
+        </div>
+        {vara.hecho && vara.fase === "tocar" && <div className="mp-nota" role="status"><b>{vara.hecho}</b></div>}
+        {vara.dice && <div className="mp-ojo" role="alert">{vara.dice}</div>}
+        {vara.fase === "propuesta" && vara.res.avisos.map((a, i) => <div key={i} className="mp-nota">{a}</div>)}
+        {(vara.fase === "propuesta" || (vara.fase === "no" && vara.punto)) && <div className="mp-fila" style={{ marginTop: 6 }}>
+          <button className="mp-pildora" disabled={vara.tol === "chica"} onClick={() => otraTolerancia(vara.tol === "grande" ? "normal" : "chica")}>Más chico</button>
+          <button className="mp-pildora" disabled={vara.tol === "grande"} onClick={() => otraTolerancia(vara.tol === "chica" ? "normal" : "grande")}>Más grande</button>
+        </div>}
+        {vara.fase === "propuesta" && <>
+          <div className="mp-hoja-titulo" style={{ marginTop: 10 }}>¿De qué es?</div>
+          <select className="inp" aria-label="De qué parcela o rancho es" value={vara.destino} onChange={e => { const v = e.target.value; setVara(x => ({ ...x, destino: v, dice: "", nueva: v === "nueva" ? (x.nueva || { nombre: "", ranchoId: rancho || ranchos[0]?.id || "", cultivo: "", hectareas: String(Math.round(x.res.ha * 100) / 100) }) : x.nueva })); }}>
+            <option value="">Escoge…</option>
+            {parcelas.filter(p => !limiteDe(limites, "parcela", p.id)).map(p => <option key={p.id} value={`parcela:${p.id}`}>{p.nombre}{ranchos.length > 1 ? ` · ${ranchos.find(r => r.id === p.ranchoId)?.nombre || ""}` : ""}</option>)}
+            {parcelas.filter(p => limiteDe(limites, "parcela", p.id)).map(p => <option key={p.id} value={`parcela:${p.id}`}>{p.nombre} (ya tiene límite: lo corrige)</option>)}
+            {ranchos.map(r => <option key={r.id} value={`rancho:${r.id}`}>Contorno del rancho {r.nombre}</option>)}
+            {ranchos.length > 0 && <option value="nueva">Una parcela nueva…</option>}
+          </select>
+          {vara.destino === "nueva" && vara.nueva && <div style={{ marginTop: 6 }}>
+            <input className="inp" aria-label="Nombre de la parcela nueva" placeholder="Nombre de la parcela" value={vara.nueva.nombre} onChange={e => { const t = e.target.value; setVara(x => ({ ...x, nueva: { ...x.nueva, nombre: t } })); }} />
+            {ranchos.length > 1 && <select className="inp" style={{ marginTop: 6 }} aria-label="Rancho de la parcela nueva" value={vara.nueva.ranchoId} onChange={e => { const t = e.target.value; setVara(x => ({ ...x, nueva: { ...x.nueva, ranchoId: t } })); }}>{ranchos.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}</select>}
+            <input className="inp" style={{ marginTop: 6 }} list="mp-cultivos" aria-label="Cultivo de la parcela nueva" placeholder="Cultivo (el que tiene o va a tener)" value={vara.nueva.cultivo} onChange={e => { const t = e.target.value; setVara(x => ({ ...x, nueva: { ...x.nueva, cultivo: t } })); }} />
+            <datalist id="mp-cultivos">{[...new Set([...(data.cultivos || []).map(c => c.nombre), ...parcelas.map(p => p.cultivo)].filter(Boolean))].map(n => <option key={n} value={n} />)}</datalist>
+            <label className="mp-nota" style={{ display: "block", marginTop: 6 }}>Hectáreas (de entrada, la medida del mapa: cámbiala si sabes otra)
+              <input className="inp" type="number" step="0.01" aria-label="Hectáreas de la parcela nueva" value={vara.nueva.hectareas} onChange={e => { const t = e.target.value; setVara(x => ({ ...x, nueva: { ...x.nueva, hectareas: t } })); }} /></label>
+          </div>}
+          {vara.destino.startsWith("parcela:") && (() => { const p = parcelas.find(x => `parcela:${x.id}` === vara.destino), l = p && limiteDe(limites, "parcela", p.id); return <div className="mp-nota">{l ? `Ya tiene un límite de ${ha(l.ha)}: éste lo corrige y el de antes queda en su historial. ` : ""}{Number(p?.hectareas) > 0 ? `La parcela dice ${p.hectareas} ha; no cambia sola.` : ""}</div>; })()}
+          <div className="mp-fila" style={{ marginTop: 8 }}>
+            <button className="btn btn-outline" style={{ flex: 1 }} onClick={ajustarVarita}>Ajustar esquinas</button>
+            <button className="btn btn-accent" style={{ flex: 1 }} onClick={guardarVarita}>Es ésta: guardar</button>
+          </div>
+        </>}
+        <div className="mp-nota" style={{ marginTop: 8 }}>Contiene datos Copernicus Sentinel modificados, leídos de Microsoft Planetary Computer. La orilla se busca en esas imágenes; el fondo es otra (sin fecha) y sólo sirve para ver.</div>
       </div>}
 
       {edit && <div className="mp-hoja mp-herramientas">
