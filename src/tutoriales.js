@@ -3,7 +3,7 @@
 // cuando haya un cambio se haga como una novedad»; «que den feedback, si en vez de mejorar el proceso lo estoy
 // entorpeciendo, podríamos hacer una regresión»).
 //
-// · Cada pantalla trae su «Cómo se hace» (3 o 4 pasos). Sale la primera vez; «Apagar las ayudas» lo apaga para esa
+// · Cada pantalla trae su «Cómo se hace» (3 o 4 pasos). Sale la primera vez; «Ocultar las ayudas» lo apaga para esa
 //   persona en todas las pantallas; el botón ? lo vuelve a enseñar cuando quiera. Lo visto se guarda por persona
 //   (`prefs.vistos`, en su renglón de `preferencias`), no por teléfono.
 // · Cada tutorial tiene VERSIÓN. Si el proceso cambió y la persona ya había visto la versión de antes, sale sólo la

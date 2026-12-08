@@ -23,7 +23,7 @@ random.seed(1); im = Image.new("RGB", (400, 300)); im.putdata([(random.randint(4
 ir = lambda pg, p: (pg.evaluate("p => window.__agroIr(p)", "home"), pg.wait_for_timeout(250), pg.evaluate("p => window.__agroIr(p)", p), pg.wait_for_timeout(900))
 muestras = lambda: [(r.get("datos") or {}).get("datos") or {} for r in t.get("eventos", {}).values() if r.get("tipo") == "muestra_campo"]
 def cierra_tutorial(pg):
-    if pg.locator(".card.tutorial").count(): pg.locator(".card.tutorial").get_by_role("button", name="Apagar las ayudas").click(); pg.wait_for_timeout(300)
+    if pg.locator(".card.tutorial").count(): pg.locator(".card.tutorial").get_by_role("button", name="Ocultar las ayudas").click(); pg.wait_for_timeout(300)
 
 with sync_playwright() as p:
     b = p.chromium.launch(); errs = []

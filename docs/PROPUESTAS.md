@@ -8,7 +8,7 @@ Nada pide capturar más de lo que ya se captura, salvo donde se dice.
 ## 1. Tutoriales en cada pantalla (Luis: «hay que darle a todas»)
 
 - Cada pantalla trae su «Cómo se hace»: 3 o 4 pasos con captura o animación corta.
-  Sale la primera vez, se puede apagar («Apagar las ayudas») y se vuelve a ver con
+  Sale la primera vez, se puede apagar («Ocultar las ayudas») y se vuelve a ver con
   el botón **?**. Se guarda por persona (tabla `preferencias`), no por teléfono.
 - Cada perfil ve su versión (el trabajador no ve lo del administrador).
 - **Las imágenes salen de los recorridos automáticos** (`pruebas/*_navegador.py`),

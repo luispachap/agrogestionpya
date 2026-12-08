@@ -1135,7 +1135,7 @@ export function useTarjetaDelInicio(id) {
   return { quitada, boton, aviso, ref };
 }
 // EL TUTORIAL DE CADA PANTALLA (src/tutoriales.js). La primera vez sale «Cómo se hace»; si el proceso cambió, sólo la
-// novedad. «Apagar las ayudas» los apaga para esta persona; el botón ? los vuelve a enseñar. Después de ver una
+// novedad. «Ocultar las ayudas» los apaga para esta persona; el botón ? los vuelve a enseñar. Después de ver una
 // novedad se pregunta una vez si ayudó o estorbó. Al administrador, el ? le enseña además lo que opinó la gente y el
 // interruptor para regresar el proceso a como estaba.
 export function TutorialDePantalla({ pantalla, data, add, session }) {
@@ -1175,7 +1175,7 @@ export function TutorialDePantalla({ pantalla, data, add, session }) {
       <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
         {pasos && paso > 0 && <button className="btn btn-outline btn-sm" onClick={() => setPaso(x => x - 1)}>Atrás</button>}
         {pasos && paso < pasos.length - 1 ? <button className="btn btn-accent btn-sm" onClick={() => setPaso(x => x + 1)}>Siguiente</button> : <button className="btn btn-accent btn-sm" onClick={visto}>Ya entendí</button>}
-        {!abierto && <button className="btn btn-sm" onClick={() => { m.cambiar(q => marcarVisto(apagarTutoriales(q, true), pantalla)); }}>Apagar las ayudas</button>}
+        {!abierto && <button className="btn btn-sm" onClick={() => { m.cambiar(q => marcarVisto(apagarTutoriales(q, true), pantalla)); }}>Ocultar las ayudas</button>}
         {abierto && m.prefs?.sinTutoriales && <button className="btn btn-sm" onClick={() => m.cambiar(q => apagarTutoriales(q, false))}>Volver a enseñarlos</button>}
       </div>
       {esAdmin && abierto && (op.length > 0 || sw) && <div style={{ marginTop: 10, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
