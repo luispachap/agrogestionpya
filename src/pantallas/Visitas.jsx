@@ -1,8 +1,10 @@
 // LAS VISITAS A PUNTOS DE UNA PARCELA (src/visitas.js). Las propone el satélite; quien va toma las fotos guiadas en cada
 // punto (el teléfono revisa antes de guardar si salió borrosa u oscura), dice lo que vio, y Fito escribe su diagnóstico.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { contenidoDeArchivo } from "../almacenArchivos.js";
+import { leerConIA } from "../lectorPapeles.js";
 import { today, quienDe, Foto } from "../piezas.jsx";
-import { visitasDe, nuevaMuestra, nuevoDiagnostico, revisarFoto, distanciaM, rumbo, rumboEnPalabras, LO_QUE_SE_VE } from "../visitas.js";
+import { visitasDe, nuevaMuestra, nuevoDiagnostico, nuevaHipotesis, revisarFoto, distanciaM, rumbo, rumboEnPalabras, LO_QUE_SE_VE } from "../visitas.js";
 
 const ESTADO = { por_visitar: "Falta ir", por_revisar: "Falta el diagnóstico", con_diagnostico: "Con diagnóstico" };
 // Qué foto toca, en orden: lo que la persona tiene que ver para que la foto sirva.
@@ -45,6 +47,21 @@ function Visitas({ data, add, session, onClose }) {
     if (!r.ok) { setDice(r.dice); return; }
     add("eventos", r.evento); setPunto(null); setFotos([]); setVio([]); setNota(""); setDice("");
   };
+  // La IA sólo cuando alguien la pide (admin o agrónomo), una foto a la vez, con el tope del mes. Lo que diga es hipótesis.
+  const [pidiendo, setPidiendo] = useState(null);
+  const pedirIA = async (m, cultivo) => {
+    setPidiendo(m.id); setDice("");
+    try {
+      const url = await contenidoDeArchivo(m.fotos[0]);
+      if (!url || !/^data:image\//.test(String(url))) { setDice("Todavía no está la foto en este aparato ni en la nube: puede que no haya subido del teléfono que la tomó. Prueba cuando ese teléfono tenga señal."); setPidiendo(null); return; }
+      const [cab, b64] = String(url).split(","), tipoMedio = (/data:([^;]+)/.exec(cab) || [])[1] || "image/jpeg";
+      const r = await leerConIA({ imagenBase64: b64, tipoMedio, tipo: "planta", pistaEmisor: cultivo, operacion: "planta", origen: m.id });
+      if (!r.ok) { setDice(r.dice); setPidiendo(null); return; }
+      const h = nuevaHipotesis({ visitaId: v.id, muestraId: m.id, lectura: r, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
+      if (h.ok) add("eventos", h.evento); else setDice(h.dice);
+    } catch (e) { setDice(`No se pudo pedir a la IA (${e?.message || e}).`); }
+    setPidiendo(null);
+  };
   const guardarDiag = () => { const r = nuevoDiagnostico({ visitaId: v.id, dice: diag, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() }); if (!r.ok) { setDice(r.dice); return; } add("eventos", r.evento); setDiag(""); setDice(""); };
 
   if (v && punto) {
@@ -83,6 +100,13 @@ function Visitas({ data, add, session, onClose }) {
           <div className="text-xs text-muted">{m.quien} · {m.fecha}{m.donde ? ` · a ${Math.round(distanciaM(m.donde, p))} m del punto` : " · sin ubicación"}</div>
           <div className="text-sm">{m.vio.map(k => LO_QUE_SE_VE[k]).join(", ")}{m.nota ? ` · ${m.nota}` : ""}</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>{m.fotos.map((f, i) => <Foto key={i} src={f} alt="" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8 }} />)}</div>
+          {m.hipotesis.map((h, i) => <div key={i} className="text-xs" style={{ marginTop: 6, borderLeft: "3px solid var(--border)", paddingLeft: 8 }} aria-label="Sugerencia de la IA">
+            <b>Sugerencia de la IA (hipótesis, no diagnóstico):</b> {h.loQueSeVe}
+            {h.posibles.map((x, j) => <div key={j}>· {x.que} — confianza {x.confianza}. {x.porque}</div>)}
+            {h.queRevisar.length > 0 && <div>Para confirmar: {h.queRevisar.join("; ")}.</div>}
+            {h.avisos.length > 0 && <div className="text-muted">{h.avisos.join(" ")}</div>}
+          </div>)}
+          {puedeDiagnosticar && !m.hipotesis.length && <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} disabled={pidiendo === m.id} onClick={() => pedirIA(m, (data.parcelas || []).find(x => x.id === v.parcelaId)?.cultivo || "")}>{pidiendo === m.id ? "Preguntando…" : "Pedir sugerencia a la IA (menos de un centavo de dólar)"}</button>}
         </div>)}
       </div>)}
       <div className="card" aria-label="Diagnóstico">

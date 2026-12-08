@@ -70,11 +70,12 @@ export function visitasDe(eventos = []) {
     const muestras = v.filter(x => x.tipo === T_MUESTRA && x.datos.visitaId === e.id);
     const diag = v.filter(x => x.tipo === T_DIAGNOSTICO && x.datos.visitaId === e.id).sort((a, b) => String(b.cuando).localeCompare(String(a.cuando)))[0] || null;
     const hip = v.filter(x => x.tipo === T_HIPOTESIS && x.datos.visitaId === e.id);
-    const puntos = (e.datos.puntos || []).map(p => ({ ...p, muestras: muestras.filter(m => m.datos.punto === p.n).map(m => ({ id: m.id, ...m.datos, quien: m.quien?.nombre || "", fecha: m.fecha })) }));
+    const hipDe = (muestraId) => hip.filter(h => h.datos.muestraId === muestraId).map(h => ({ ...h.datos, fecha: h.fecha, quien: h.quien?.nombre || "" }));
+    const puntos = (e.datos.puntos || []).map(p => ({ ...p, muestras: muestras.filter(m => m.datos.punto === p.n).map(m => ({ id: m.id, ...m.datos, quien: m.quien?.nombre || "", fecha: m.fecha, hipotesis: hipDe(m.id) })) }));
     const faltan = puntos.filter(p => !p.muestras.length).length;
     return { id: e.id, fecha: e.fecha, parcelaId: e.datos.parcelaId, lectura: e.datos.lectura, indice: e.datos.indice, fotos: e.datos.fotos, nota: e.datos.nota, puntos, faltan,
       estado: diag ? "con_diagnostico" : faltan ? "por_visitar" : "por_revisar", diagnostico: diag ? { dice: diag.datos.dice, quien: diag.quien?.nombre || "", fecha: diag.fecha } : null,
-      hipotesis: hip.map(h => ({ dice: h.datos.dice, modelo: h.datos.modelo || "", fecha: h.fecha })), pidio: e.quien?.nombre || "" };
+      pidio: e.quien?.nombre || "" };
   }).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 }
 
@@ -93,4 +94,11 @@ export function revisarFoto(gris, ancho, alto) {
   if (brillo < BRILLO_MINIMO) problemas.push("Salió muy oscura: tómala con más luz o de espaldas al sol.");
   if (varianza < NITIDEZ_MINIMA) problemas.push("Salió borrosa: detén el teléfono quieto y toca la pantalla para enfocar.");
   return { sirve: problemas.length === 0, brillo: Math.round(brillo), nitidez: Math.round(varianza), problemas };
+}
+
+// Lo que devolvió la IA para una foto de planta, como HIPÓTESIS (nunca diagnóstico). Se guarda resumido.
+export function nuevaHipotesis({ visitaId, muestraId, lectura, quien, cuando, fecha, azar }) {
+  if (!visitaId || !muestraId || !lectura) return { ok: false, dice: "Falta la lectura." };
+  const posibles = (lectura.posibles || []).slice(0, 3).map(p => ({ que: String(p.que || ""), porque: String(p.porque || ""), confianza: ["baja", "media", "alta"].includes(p.confianza) ? p.confianza : "baja" }));
+  return { ok: true, evento: nuevoEvento({ tipo: T_HIPOTESIS, cuando, fecha, quien, azar, datos: { visitaId, muestraId, loQueSeVe: String(lectura.loQueSeVe || ""), posibles, queRevisar: (lectura.queRevisar || []).slice(0, 5).map(String), avisos: (lectura.avisos || []).map(String), modelo: lectura.uso?.modelo || "", microusd: lectura.uso?.microusd ?? null } }) };
 }

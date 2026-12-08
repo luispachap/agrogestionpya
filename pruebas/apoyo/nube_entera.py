@@ -155,7 +155,25 @@ class Nube:
             if c0 and "scope=global" in r.url: c0["cerrada"] = True
             return route.fulfill(status=204, headers=CORS)
         if ruta.startswith("/auth/v1/"): return J(c["usuario"] if (c and ruta.endswith("/user")) else {})
-        if ruta.startswith("/storage/"): return J({"Key": "x"}) if c else J({"message": "no"}, 401)
+        if ruta.startswith("/storage/"):
+            # El almacén de archivos: guarda lo que se sube y lo devuelve a quien lo baje (sin permisos por carpeta: eso
+            # lo prueba la base aislada). Antes sólo contestaba «subió» y otro aparato nunca podía ver la foto.
+            if not c: return J({"message": "no"}, 401)
+            self.archivos = getattr(self, "archivos", {})
+            llave = ruta.split("/object/", 1)[-1].replace("authenticated/", "", 1)
+            if r.method in ("POST", "PUT"):
+                if llave.startswith("sign/"): return J({"signedURL": f"/object/sign/{llave[5:]}?token=x"})
+                cuerpo_, tipo = r.post_data_buffer or b"", r.headers.get("content-type") or "application/octet-stream"
+                if tipo.startswith("multipart/form-data"):   # supabase-js sube el archivo dentro de un formulario: se saca la parte del archivo
+                    frontera = ("--" + tipo.split("boundary=", 1)[1]).encode()
+                    for parte in cuerpo_.split(frontera):
+                        cab, _, dato = parte.partition(b"\r\n\r\n")
+                        m = re.search(rb"Content-Type:\s*([^\r\n]+)", cab, re.I)
+                        if m and b"filename" in cab: cuerpo_, tipo = dato.rsplit(b"\r\n", 1)[0], m.group(1).decode(); break
+                self.archivos[llave] = (cuerpo_, tipo); return J({"Key": llave})
+            if r.method == "GET" and llave in self.archivos:
+                cuerpo_, tipo = self.archivos[llave]; return route.fulfill(status=200, headers={**CORS, "Content-Type": tipo}, body=cuerpo_)
+            return J({"Key": "x"}) if r.method != "GET" else J({"message": "Object not found"}, 400)
         if ruta == "/rest/v1/rpc/mis_permisos": return J({"rol": c["rol"], "operaciones": self.otorgados.get(c["id"], [])} if c else None)
         if ruta == "/rest/v1/rpc/hora_del_servidor": return J(self.ahora())
         if ruta == "/rest/v1/rpc/abrir_restauracion":

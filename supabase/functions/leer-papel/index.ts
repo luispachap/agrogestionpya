@@ -55,7 +55,7 @@ const MODELOS: Record<string, { modelo: string; entrada: number; salida: number;
 const ENTRADA_MAXIMA = 8000;
 const microusd = (m: { entrada: number; salida: number }, entrada: number, salida: number) => Math.ceil(entrada * m.entrada + salida * m.salida);
 // De dónde puede venir una lectura. Lo que no esté aquí se anota como «papel».
-const OPERACIONES = ["papel", "foto_en_mensaje", "estado_de_cuenta", "etiqueta", "horometro"];
+const OPERACIONES = ["papel", "foto_en_mensaje", "estado_de_cuenta", "etiqueta", "horometro", "planta"];
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -102,6 +102,21 @@ REGLAS QUE NO SE ROMPEN:
 · Las fechas van como AAAA-MM-DD. En México el día va primero: "12/08/2026" es el 12 de agosto.
 · No calcules ni corrijas nada. Si el total impreso no cuadra con la suma de los renglones, transcribe lo impreso y anótalo en "avisos". El papel es lo que es.
 · No inventes el nombre del proveedor a partir del logo si el texto no lo dice.
+
+Responde solamente con el JSON del formato indicado.`;
+
+// LA FOTO DE UNA PLANTA (src/visitas.js). No es un papel: lo que se pide es una HIPÓTESIS para que Fito la revise. La
+// respuesta nunca es un diagnóstico, y lo que no se alcanza a ver se dice.
+const INSTRUCCIONES_PLANTA = `Eres un auxiliar de un agrónomo en un rancho de Zacatecas, México (ajo, chile, cebolla, maíz, frijol, tomate). Te llega la foto de una planta que tomó un trabajador en un punto que el satélite marcó como «más bajo que el resto de la parcela», o en un punto sano para comparar.
+
+Tu trabajo NO es diagnosticar: es decirle al agrónomo qué podría ser, para que él lo confirme en el campo.
+
+REGLAS QUE NO SE ROMPEN:
+· Describe primero sólo lo que se VE en la foto (color, manchas, forma, plagas visibles), sin interpretar.
+· Luego da de una a tres POSIBILIDADES, cada una con lo que en la foto la apoya y con tu confianza (baja, media o alta). Si la foto no alcanza, dilo y deja la lista vacía.
+· Di qué revisaría el agrónomo para confirmar o descartar (por ejemplo: arrancar una planta y ver la raíz, revisar el riego, ver el envés de la hoja).
+· Si la foto está borrosa, oscura, lejos o no se ve la planta, dilo en avisos.
+· No recomiendes productos ni dosis.
 
 Responde solamente con el JSON del formato indicado.`;
 
@@ -252,7 +267,17 @@ Deno.serve(async (req: Request) => {
   const presupuesto = await apartar({ huella, cuenta: quien.cuenta ?? null, modelo: M.modelo, nivel, maximo: microusd(M, ENTRADA_MAXIMA, M.maxSalida), operacion, origen });
   if (!presupuesto.ok) return responder({ error: "sin_presupuesto", dice: presupuesto.dice }, 429);
 
-  const esquema = {
+  const esPlanta = tipo === "planta";
+  const esquemaPlanta = {
+    type: "object", additionalProperties: false, required: ["loQueSeVe", "posibles", "queRevisar", "avisos"],
+    properties: {
+      loQueSeVe: { type: "string", description: "Sólo lo que se ve en la foto, sin interpretar." },
+      posibles: { type: "array", items: { type: "object", additionalProperties: false, required: ["que", "porque", "confianza"], properties: { que: { type: "string" }, porque: { type: "string" }, confianza: { type: "string", enum: ["baja", "media", "alta"] } } } },
+      queRevisar: { type: "array", items: { type: "string" }, description: "Qué revisaría el agrónomo en el campo para confirmar o descartar." },
+      avisos: { type: "array", items: { type: "string" } },
+    },
+  };
+  const esquema = esPlanta ? esquemaPlanta : {
     type: "object",
     additionalProperties: false,
     required: ["transcripcion", "tipo", "campos", "noSeLeyo", "avisos"],
@@ -306,16 +331,16 @@ Deno.serve(async (req: Request) => {
     const espacio = (Deno.env.get("ANTHROPIC_WORKSPACE_ID") ?? "").trim();
     const cab: Record<string, string> = { "x-api-key": llave, "anthropic-version": "2023-06-01", "content-type": "application/json", ...(espacio ? { "anthropic-workspace-id": espacio } : {}) };
     const pedido = {
-      model: M.modelo, max_tokens: M.maxSalida, system: INSTRUCCIONES,
+      model: M.modelo, max_tokens: M.maxSalida, system: esPlanta ? INSTRUCCIONES_PLANTA : INSTRUCCIONES,
       messages: [{ role: "user", content: [
         { type: "image", source: { type: "base64", media_type: tipoMedio, data: imagenBase64 } },
-        { type: "text", text: `Este papel debería ser: ${tipo}. Busca sobre todo: ${queBuscar}.${pista}` },
+        { type: "text", text: esPlanta ? `Cultivo: ${pistaEmisor || "no se dijo"}. ¿Qué se ve y qué podría ser?` : `Este papel debería ser: ${tipo}. Busca sobre todo: ${queBuscar}.${pista}` },
       ] }],
     };
     let r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...pedido, output_config: { format: { type: "json_schema", schema: esquema } } }) });
     // Si el servidor no acepta el formato estructurado, se intenta UNA vez pidiéndolo con palabras (lo rechazado no se cobra).
     if (r.status === 400 && /output_config|json_schema|format|schema/i.test(await r.clone().text())) {
-      const conPalabras = INSTRUCCIONES + "\n\nEl JSON debe cumplir exactamente este esquema (JSON Schema), sin texto antes ni después:\n" + JSON.stringify(esquema);
+      const conPalabras = (esPlanta ? INSTRUCCIONES_PLANTA : INSTRUCCIONES) + "\n\nEl JSON debe cumplir exactamente este esquema (JSON Schema), sin texto antes ni después:\n" + JSON.stringify(esquema);
       r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...pedido, system: conPalabras }) });
     }
     if (!r.ok) {

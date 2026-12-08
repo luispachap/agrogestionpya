@@ -27,9 +27,14 @@ def cierra_tutorial(pg):
 
 with sync_playwright() as p:
     b = p.chromium.launch(); errs = []
+    pedidos_ia = []
+    def ia(route):
+        import json as _j
+        pedidos_ia.append(_j.loads(route.request.post_data or "{}"))
+        route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=_j.dumps({"ok": True, "fuente": "ia", "loQueSeVe": "Hojas amarillas desde la punta, sin manchas.", "posibles": [{"que": "Falta de agua", "porque": "amarillo parejo desde la punta", "confianza": "media"}], "queRevisar": ["Revisar el goteo de esa orilla"], "avisos": [], "uso": {"modelo": "claude-haiku-5-5", "microusd": 900}}))
     def aparato(cuenta, donde):
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block", geolocation=donde, permissions=["geolocation"])
-        ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
+        ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube); ctx.route(N.NUBE + "/functions/v1/leer-papel", ia)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
@@ -62,6 +67,12 @@ with sync_playwright() as p:
     G = aparato(AGR, {"latitude": 23.0, "longitude": -102.9}); ir(G, "visitas"); cierra_tutorial(G)
     G.get_by_role("button", name="Visita a PARCELA UNO").click(); G.wait_for_timeout(400)
     caso("Fito ve lo que trajeron: quién, qué vio y a cuántos metros del punto", "ENCARGADO DE PRUEBA" in G.locator('[aria-label="Punto 1"]').inner_text() and "Hojas amarillas" in G.locator('[aria-label="Punto 1"]').inner_text() and "a 100 m del punto" in G.locator('[aria-label="Punto 1"]').inner_text())
+    caso("el encargado no tenía con qué pedir a la IA; el agrónomo sí, y dice cuánto cuesta", G.get_by_role("button", name="Pedir sugerencia a la IA (menos de un centavo de dólar)").count() == 1)
+    G.get_by_role("button", name="Pedir sugerencia a la IA (menos de un centavo de dólar)").click(); G.wait_for_timeout(2500)
+    su = G.locator('[aria-label="Sugerencia de la IA"]')
+    caso("la IA contesta como hipótesis, no diagnóstico, con qué revisar", su.count() == 1 and "hipótesis, no diagnóstico" in su.inner_text() and "Falta de agua" in su.inner_text() and "Revisar el goteo" in su.inner_text(), su.inner_text() if su.count() else "")
+    caso("se le mandó la foto como planta, con el cultivo, sólo una vez", len(pedidos_ia) == 1 and pedidos_ia[0].get("tipo") == "planta" and pedidos_ia[0].get("operacion") == "planta" and pedidos_ia[0].get("pistaEmisor") == "Ajo" and len(pedidos_ia[0].get("imagenBase64", "")) > 1000, [{k: (v if k != "imagenBase64" else len(v)) for k, v in x.items()} for x in pedidos_ia])
+    caso("y ya no ofrece volver a pagar por la misma foto", G.get_by_role("button", name="Pedir sugerencia a la IA (menos de un centavo de dólar)").count() == 0)
     G.get_by_label("Escribir el diagnóstico").fill("Falta de riego en la orilla; revisar goteo"); G.get_by_role("button", name="Guardar diagnóstico").click(); G.wait_for_timeout(1000)
     caso("su diagnóstico queda con su nombre", "Falta de riego en la orilla" in G.locator('[aria-label="Diagnóstico"]').inner_text() and "AGRONOMO DE PRUEBA" in G.locator('[aria-label="Diagnóstico"]').inner_text())
     caso("ningún identificador ocupado", not nube.ocupados, nube.ocupados[:2])
