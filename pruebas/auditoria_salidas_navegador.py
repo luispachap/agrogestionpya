@@ -3,7 +3,7 @@ con la foto del ticket (o del papel a mano), quién verificó, cuánto de cada c
 pactado. La estadística por categoría con su precio promedio. Con cuentas, 390 px, nube de imitación, recarga y otro perfil.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_salidas_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import pathlib, sys, tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -33,7 +33,7 @@ with sync_playwright() as p:
     def aparato(cuenta):
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
-        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept("Se capturó dos veces") if d.type == "prompt" else d.accept()); dialogos.conectar(pg, lambda d: d.accept("Se capturó dos veces") if d.type == "prompt" else d.accept())
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept("Se capturó dos veces") if d.type == "prompt" else d.accept()); _preguntas.conectar(pg, lambda d: d.accept("Se capturó dos veces") if d.type == "prompt" else d.accept())
         pg.clock.install(time=f"{HOY}T16:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):

@@ -749,7 +749,7 @@ Usuarios reales de la app:
   hasta su ✕). `await preguntar(texto)` da sí/no y `await pedirTexto(texto, defecto)` da el texto o `null` si se
   arrepintió (`<DialogosDeLaApp>`): **las dos se ESPERAN**, así que la función que las usa es `async` y quien use lo
   que esa función regresa también espera (`if (await cancelar(...))`). Sin cuadro que la pinte, la respuesta es «no».
-  En los recorridos, `pruebas/apoyo/dialogos.py` (`dialogos.conectar(pg, manejador)`) las contesta con el mismo
+  En los recorridos, `pruebas/apoyo/dialogos.py` (`_preguntas.conectar(pg, manejador)`) las contesta con el mismo
   manejador de `pg.on("dialog")`; `pruebas/dialogos_navegador.py` (12) usa los cuadros de verdad.
 - **Las imágenes de las ayudas: UNA POR PASO** (`python3 pruebas/tutoriales_fotos.py [pantalla…]`, con `npx vite --port
   5173`). Qué se resalta en cada paso está en `pruebas/tutoriales_pasos.py` (`PASOS`, en el mismo orden que

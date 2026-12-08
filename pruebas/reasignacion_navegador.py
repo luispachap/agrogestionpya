@@ -6,7 +6,7 @@ Lo que se comprueba: el plan original se conserva; el cambio dice quién, a qué
 de verdad pasó; y NADA sale dos veces — ni trabajadores, ni horas, ni tareas, ni pendientes. Tampoco se crea ninguna
 actividad, pago ni gasto.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/reasignacion_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -39,7 +39,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:500])); pg.on("dialog", lambda x: x.accept()); dialogos.conectar(pg, lambda x: x.accept())
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:500])); pg.on("dialog", lambda x: x.accept()); _preguntas.conectar(pg, lambda x: x.accept())
     pg.clock.install(time=f"{HOY}T06:55:00-06:00"); g["sembrar"](pg); g["entrar"](pg, "Encargado", "5501"); pg.wait_for_timeout(400)
     antes = datos(pg)
 

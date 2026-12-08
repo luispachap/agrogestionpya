@@ -4,7 +4,7 @@ Lo que se comprueba es lo que se siente al usarla: abre en lo más reciente, la 
 lista, y se puede grabar un audio y mandar una foto y un documento. El teclado se imita encogiendo la pantalla: el
 teclado de verdad sólo se prueba en un teléfono.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/mensajes_movil.py   (FOTOS=carpeta guarda capturas)"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import pathlib, sys, os, base64, datetime
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -33,7 +33,7 @@ with sync_playwright() as p:
     ctx = b.new_context(**p.devices["Pixel 7"], timezone_id="America/Mexico_City", permissions=["microphone"])
     pedidos = []
     ctx.route("**/*", lambda r: (pedidos.append(r.request.url), r.continue_() if "localhost" in r.request.url else r.abort())[1])
-    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:300])); pg.on("dialog", lambda x: x.accept("no aplica")); dialogos.conectar(pg, lambda x: x.accept("no aplica"))
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:300])); pg.on("dialog", lambda x: x.accept("no aplica")); _preguntas.conectar(pg, lambda x: x.accept("no aplica"))
     g["sembrar"](pg); g["entrar"](pg, "Encargado", "5501"); pg.wait_for_timeout(400)
     pg.evaluate("p => window.__agroIr(p)", "chat"); pg.wait_for_timeout(500)
     alto = pg.viewport_size["height"]; foto(pg, "1-lista")

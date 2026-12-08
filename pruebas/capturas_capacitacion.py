@@ -1,6 +1,6 @@
 """Capturas REALES de la app para el material de capacitación, con datos de ejemplo (ninguno es del rancho).
 Uso:  npx vite --port 5173 &   →   python3 pruebas/capturas_capacitacion.py <carpeta de salida>"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import json, pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -36,7 +36,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 800}, device_scale_factor=2, timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); pg.on("dialog", lambda d: d.accept()); dialogos.conectar(pg, lambda d: d.accept())
+    pg = ctx.new_page(); pg.on("dialog", lambda d: d.accept()); _preguntas.conectar(pg, lambda d: d.accept())
     pg.add_init_script("window.__agroInicio = '2026-11-20'")
     pg.clock.install(time="2026-11-27T08:05:00-06:00")
     g["sembrar"](pg); foto(pg, "01-entrada")

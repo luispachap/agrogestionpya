@@ -3,7 +3,7 @@
 hoja para entregar), «Hoy en el rancho» de Dirección, el aviso de reentrada para quien MANDA gente y el buscador de
 Registro de varios.
 Uso:  npx vite &   →   python3 pruebas/arrancar_navegador.py     (PUERTO=5183 si el 5173 está ocupado)"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import os, sys, pathlib, datetime
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -30,7 +30,7 @@ with sync_playwright() as p:
     def abre(tarjeta, clave):
         ctx = b.new_context(viewport={"width": 390, "height": 800})
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-        pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); dialogos.conectar(pg, lambda d: d.accept())
+        pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); _preguntas.conectar(pg, lambda d: d.accept())
         g["sembrar"](pg); g["entrar"](pg, tarjeta, clave); pg.wait_for_timeout(500)
         if pg.locator(".enf").count(): pg.locator(".enf").last.click(); pg.wait_for_timeout(300)
         return pg

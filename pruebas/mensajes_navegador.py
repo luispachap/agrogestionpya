@@ -8,7 +8,7 @@ de prueba (encargado, administrador y agrónomo), cada una con su sesión. Lo qu
   5. Al asistente se le habla con «Agro,» y sólo entonces contesta.
   6. Quien no participa en un grupo no lo ve; la administración sí, y se le dice.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/mensajes_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -30,7 +30,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda x: x.accept("no aplica")); dialogos.conectar(pg, lambda x: x.accept("no aplica"))
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda x: x.accept("no aplica")); _preguntas.conectar(pg, lambda x: x.accept("no aplica"))
     g["sembrar"](pg); g["entrar"](pg, "Encargado", "5501"); pg.wait_for_timeout(400)
     pg.evaluate("p => window.__agroIr(p)", "chat"); pg.wait_for_timeout(500)
 

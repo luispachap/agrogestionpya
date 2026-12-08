@@ -2,7 +2,7 @@
 propio cuadro (src/avisar.js). Para que cada recorrido las conteste con LA MISMA regla con que contestaba las ventanas,
 aquí se le entrega a su manejador de siempre algo con la forma de un diálogo del navegador (type, message,
 default_value, accept, dismiss), y la respuesta se le da a la app por el mismo camino que usa su cuadro.
-Uso:  pg.on("dialog", manejador); dialogos.conectar(pg, manejador)"""
+Uso:  import dialogos as _preguntas  →  pg.on("dialog", manejador); _preguntas.conectar(pg, manejador)"""
 
 class _Dialogo:
     def __init__(self, tipo, mensaje, defecto):

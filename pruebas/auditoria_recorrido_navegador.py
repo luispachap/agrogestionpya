@@ -6,7 +6,7 @@ recorrido al guardar; que las hectáreas no cambian solas (se ofrece la medida y
 Calendario no se pregunta; que la foto se guarda aparte; que saltar no guarda nada y la saltada se puede retomar; que al
 recargar se retoma sin guardar nada propio; que tocar una parcela en el mapa la escoge; y que el encargado no lo tiene.
 Uso:  npx vite --port 5173 &   →   LEAFLET=…/leaflet/dist python3 pruebas/auditoria_recorrido_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import os, pathlib, sys, tempfile, subprocess, json
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -41,7 +41,7 @@ def abrir(b, pin, falla=False):
         return r.abort()
     ctx.route("**/*", ruta)
     pg = ctx.new_page(); pg.errs = []
-    pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda x: x.accept()); dialogos.conectar(pg, lambda x: x.accept())
+    pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda x: x.accept()); _preguntas.conectar(pg, lambda x: x.accept())
     pg.clock.install(time="2026-11-21T09:00:00-06:00")
     g["g"]["sembrar"](pg); g["g"]["entrar"](pg, "", pin); pg.wait_for_timeout(400)
     return pg

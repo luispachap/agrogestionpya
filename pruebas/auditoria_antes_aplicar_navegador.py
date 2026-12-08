@@ -3,7 +3,7 @@ clima de hoy para ESE tipo de aplicación, si el mismo ingrediente activo ya se 
 la dosis pasa de la recomendada. No bloquea. Agrónomo con cuenta, 390 px, nube y pronóstico de imitación.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_antes_aplicar_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -33,7 +33,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); errs = []
     ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube); ctx.route("https://api.open-meteo.com/**", meteo)
-    G = ctx.new_page(); G.on("pageerror", lambda e: errs.append(str(e))); G.on("dialog", lambda d: d.accept()); dialogos.conectar(G, lambda d: d.accept())
+    G = ctx.new_page(); G.on("pageerror", lambda e: errs.append(str(e))); G.on("dialog", lambda d: d.accept()); _preguntas.conectar(G, lambda d: d.accept())
     G.clock.install(time=f"{HOY}T07:30:00-06:00"); G.goto(URL); G.wait_for_timeout(1500)
     G.get_by_placeholder("Tu correo o tu PIN").fill(AGR["correo"]); G.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); G.get_by_role("button", name="Entrar").click()
     for _ in range(30):

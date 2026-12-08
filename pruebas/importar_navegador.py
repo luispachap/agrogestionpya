@@ -1,7 +1,7 @@
 """Importar documentos por montones, en navegador real: una factura en XML, hojas de Excel y CSV, un Word, un PDF con
 texto, una foto y una hoja que no se reconoce. Todo con datos de mentira y sin nube.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/importar_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import json, pathlib, sys, tempfile, zipfile
 from playwright.sync_api import sync_playwright
 import openpyxl
@@ -54,7 +54,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 800}, timezone_id="America/Mexico_City")
     pg = ctx.new_page(); errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda x: x.accept()); dialogos.conectar(pg, lambda x: x.accept())
+    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda x: x.accept()); _preguntas.conectar(pg, lambda x: x.accept())
     pg.add_init_script("window.__agroInicio = '2026-11-20'")
     pg.clock.install(time="2026-11-30T09:00:00-06:00")
     g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)

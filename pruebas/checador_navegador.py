@@ -6,7 +6,7 @@ credencial de un trabajador de prueba:
   4. En Jornadas se corrige con motivo y nada se borra.
   5. Las credenciales se emiten y se dibujan; finanzas ve las jornadas pero no corrige.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/checador_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import json, pathlib, subprocess, sys, tempfile
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -38,7 +38,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-video-capture={video}"])
     ctx = b.new_context(viewport={"width": 390, "height": 800}, permissions=["camera"])
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); dialogos.conectar(pg, lambda d: d.accept())
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); _preguntas.conectar(pg, lambda d: d.accept())
     g["sembrar"](pg); g["entrar"](pg, "Encargado", "5501"); pg.wait_for_timeout(400)
     caso("el checador es el primer botón de la barra del encargado", pg.locator(".bn-label").all_inner_texts()[1] == "Checador", pg.locator(".bn-label").all_inner_texts())
     pg.locator(".bn-item", has_text="Checador").click()

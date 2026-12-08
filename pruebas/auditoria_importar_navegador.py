@@ -3,7 +3,7 @@ PROPONE como gasto y sólo entra al confirmarla (una vez, con su folio y de qué
 va al histórico y no a Finanzas; el mismo archivo no se recibe dos veces; otro teléfono ve la misma bandeja y el mismo gasto.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_importar_navegador.py          (FOTOS=/ruta para guardar capturas)"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import os, pathlib, sys, tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -40,7 +40,7 @@ with sync_playwright() as p:
     def aparato(cuenta_):
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block", device_scale_factor=2 if FOTOS else 1)
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
-        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda x: x.accept("NO ERA DEL RANCHO")); dialogos.conectar(pg, lambda x: x.accept("NO ERA DEL RANCHO"))
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda x: x.accept("NO ERA DEL RANCHO")); _preguntas.conectar(pg, lambda x: x.accept("NO ERA DEL RANCHO"))
         pg.clock.install(time=f"{HOY}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta_["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):

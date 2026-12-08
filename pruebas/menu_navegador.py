@@ -1,7 +1,7 @@
 """El menú, en navegador real y sin red: se abre, busca, lleva a la pantalla, ancla,
 la barra respeta su tope, el acomodo sobrevive a recargar y es de cada persona.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/menu_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import sys, pathlib
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -13,7 +13,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 800})
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.dismiss()); dialogos.conectar(pg, lambda d: d.dismiss())
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.dismiss()); _preguntas.conectar(pg, lambda d: d.dismiss())
     g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     caso("el inicio del administrador ya no es una pared de tarjetas", pg.locator(".option-card").count() == 0 and pg.locator(".acc").count() == 6, pg.locator(".acc").count())
     caso("el inicio cabe en menos de dos pantallas", pg.evaluate("document.documentElement.scrollHeight") < 1600)

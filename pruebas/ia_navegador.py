@@ -3,7 +3,7 @@ Lo que se comprueba: que sólo se ofrece para lo que los lectores gratuitos no p
 antes, que lo leído entra por el mismo camino (propuesta y confirmación), que lo dudoso llega sin marcar, que una hoja
 desordenada sólo manda sus primeros renglones, que se lleva el costo por documento, y que sin presupuesto no pasa nada.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/ia_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import json, pathlib, sys, tempfile
 from playwright.sync_api import sync_playwright
 from PIL import Image
@@ -51,7 +51,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 390, "height": 800}, timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     pg = ctx.new_page(); errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda x: x.accept()); dialogos.conectar(pg, lambda x: x.accept())
+    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda x: x.accept()); _preguntas.conectar(pg, lambda x: x.accept())
     pg.add_init_script("window.__agroInicio = '2026-11-20';" + SERVIDOR)
     pg.clock.install(time="2026-11-30T09:00:00-06:00")
     g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
