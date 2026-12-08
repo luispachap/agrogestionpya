@@ -19,13 +19,13 @@ falla=0
 for t in humo recorrido dialogos archivos campo arranque cuentas menu ancho facilidad reentrada arrancar checador cuadrillas eventuales almacen dosaparatos pagos prestaciones sensibles fallos mes bajas cruces decisiones importar entrada ia plan jornada reasignacion organizacion ejecutores entrega sinsenal version pantallas auditoria_dinero auditoria_proveedores auditoria_bodega auditoria_pagos auditoria_almacen auditoria_semana auditoria_agronomo auditoria_identidad auditoria_entregas auditoria_cobros auditoria_ausencias auditoria_campo auditoria_captura auditoria_numeros auditoria_banco auditoria_papeles auditoria_control auditoria_agronomia auditoria_eldia auditoria_organizacion auditoria_mensajes auditoria_importar auditoria_hoja_pagos auditoria_personal auditoria_cuadrillas auditoria_prestaciones auditoria_corrida auditoria_captura2 auditoria_ciclo auditoria_reportes auditoria_entregas2 auditoria_compras auditoria_papeles2 auditoria_checador auditoria_cortes auditoria_cortes2 auditoria_gps auditoria_aguinaldo auditoria_contrasena auditoria_primer_dia auditoria_primera_semana auditoria_preguntas auditoria_sat auditoria_integridad auditoria_clima auditoria_antes_aplicar auditoria_salidas auditoria_qr auditoria_explicar auditoria_tutoriales auditoria_riego auditoria_propuestas auditoria_visitas auditoria_caja_bodega; do
   printf "   %s: " "$t"
   # El resultado es el de la prueba, no el de "tail": si truena a medias también cuenta como falla.
-  if python3 pruebas/${t}_navegador.py > /tmp/agro_prueba.log 2>&1; then tail -1 /tmp/agro_prueba.log; else tail -3 /tmp/agro_prueba.log; echo "   ^^^ FALLÓ $t"; falla=1; fi
+  if python3 pruebas/${t}_navegador.py > /tmp/agro_prueba.log 2>&1; then tail -1 /tmp/agro_prueba.log; else grep "^FALLA" /tmp/agro_prueba.log | cut -c1-600 | head -6; tail -3 /tmp/agro_prueba.log; echo "   ^^^ FALLÓ $t"; falla=1; fi
 done
 # El mapa y el satélite necesitan una copia local de la librería del mapa (no se baja de internet en una prueba).
 if [ -n "$LEAFLET" ] && [ -f "$LEAFLET/leaflet.js" ]; then
   for t in mapa satelite auditoria_mapa auditoria_varita auditoria_recorrido; do
     printf "   %s: " "$t"
-    if LEAFLET="$LEAFLET" python3 pruebas/${t}_navegador.py > /tmp/agro_prueba.log 2>&1; then tail -1 /tmp/agro_prueba.log; else tail -3 /tmp/agro_prueba.log; echo "   ^^^ FALLÓ $t"; falla=1; fi
+    if LEAFLET="$LEAFLET" python3 pruebas/${t}_navegador.py > /tmp/agro_prueba.log 2>&1; then tail -1 /tmp/agro_prueba.log; else grep "^FALLA" /tmp/agro_prueba.log | cut -c1-600 | head -6; tail -3 /tmp/agro_prueba.log; echo "   ^^^ FALLÓ $t"; falla=1; fi
   done
 else echo "   mapa, satelite, auditoria_mapa, auditoria_varita y auditoria_recorrido: no se corrieron (falta LEAFLET=/ruta/a/leaflet/dist)"; fi
 pkill -f "vite" 2>/dev/null || true
