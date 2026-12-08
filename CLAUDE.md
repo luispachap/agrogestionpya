@@ -1601,9 +1601,12 @@ demás tablas se dejan como estaban a propósito: borrar un catálogo mal captur
 es normal y no esconde nada.
 
 ## Pendiente
-- **Lectura con IA**: la función `leer-papel` ya está instalada y cerrada a
-  quien no tiene perfil, pero sin llave de IA (es un gasto: lo autoriza Luis).
-  Mientras, contesta "no está configurada" y la app ofrece capturar a mano.
+- **Lectura con IA**: la función `leer-papel` ya está instalada, cerrada a
+  quien no tiene perfil, y **ya tiene llave** (con ella se leyeron tickets). Sigue
+  todo por el tope del mes y sólo a petición de una persona.
+- **Lo que viene** (ideas acordadas con Luis el 8 dic: tutoriales por pantalla con
+  novedades, opinión y regreso a la versión anterior; riego con pozos; satélite →
+  fotos → IA → Fito; actividades propuestas): `docs/PROPUESTAS.md`. Nada construido.
 - **Salidas del almacén con el costo promedio**: la ENTRADA ya mueve el costo
   promedio ponderado (`costoPromedio`) — urea a $580 en marzo más 40 bultos a
   $940 en agosto quedan en 50 a $868, que es la respuesta a "¿cargó $23,200 o
