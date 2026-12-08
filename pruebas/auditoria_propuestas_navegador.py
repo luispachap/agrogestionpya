@@ -35,6 +35,7 @@ with sync_playwright() as p:
     A.clock.install(time=f"{HOY}T17:00:00-06:00"); A.goto(URL); A.wait_for_timeout(1500)
     A.get_by_placeholder("Tu correo o tu PIN").fill(ADM["correo"]); A.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); A.get_by_role("button", name="Entrar").click(); A.wait_for_timeout(4000)
     ir(A, "eldia"); A.locator(".tab-pill", has_text="Reparto").first.click(); A.wait_for_timeout(800)
+    if A.locator('[aria-label="Propuesto para mañana"] summary').count(): A.locator('[aria-label="Propuesto para mañana"] summary').click(); A.wait_for_timeout(200)
     tx = A.locator('[aria-label="Propuesto para mañana"]').inner_text() if A.locator('[aria-label="Propuesto para mañana"]').count() else ""
     caso("sin el plan de Fito, dice qué falta para proponer (no se inventa la frecuencia de riego)", "cada cuántos días se riega Ajo" in tx and "Riego ·" not in tx, tx)
     caso("la etapa que viene sale aunque falte lo demás", "Entra a Desarrollo" in tx and "En 2 día(s) cumple 42 días" in tx, tx)

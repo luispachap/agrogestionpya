@@ -29,7 +29,7 @@ function CajaBodega({ data, add, session, onClose }) {
     <div className="section-pad">
       {puedeSubir && <div className="card captura">
         <div className="text-sm" style={{ marginBottom: 6 }}>Sube el «Reporte de caja» que manda el punto de venta de la bodega (PDF). Se leen los totales y se revisa que cuadren entre sí; los nombres de clientes no se guardan.</div>
-        <label className="btn btn-accent btn-sm"><input type="file" accept="application/pdf" aria-label="PDF del reporte de caja" style={{ display: "none" }} onChange={e => subir(e.target.files?.[0])} />{leyendo ? "Leyendo…" : "Subir reporte"}</label>
+        <label className="btn btn-accent btn-sm"><input type="file" accept="application/pdf" aria-label="PDF del reporte de caja" style={{ display: "none" }} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; subir(f); }} />{leyendo ? "Leyendo…" : "Subir reporte"}</label>
         {dice && <div className="text-sm" role="status" style={{ marginTop: 6 }}>{dice}</div>}
       </div>}
       {!cortes.length && <div className="text-sm text-muted" style={{ textAlign: "center", padding: "24px 0" }}>Todavía no hay reportes de la bodega.</div>}
