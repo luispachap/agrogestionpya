@@ -721,6 +721,10 @@ Usuarios reales de la app:
   agronomía y encargado (Luis, 7 dic). El mismo pronóstico de El día (`clima.js`, Open-Meteo), cuatro días y las
   alertas. Se pide del rancho con coordenadas o del centro de un límite del mapa (`dondePedirClima`); sin ninguno NO se
   pide y se dice qué falta. Se puede quitar del inicio (tarjeta `clima`). Recorrido: `auditoria_clima` (13).
+- **`src/antesDeAplicar.js`: REVISAR ANTES DE APLICAR** (en Aplicaciones, al capturar): el clima de hoy con las reglas
+  de ESE tipo (`tipoDeClima`: herbicida, fumigar, fertirriego), el mismo ingrediente activo en la misma parcela en los
+  últimos `DIAS_MISMO_INGREDIENTE` (14, PROVISIONAL hasta que Fito lo diga) y la dosis contra la recomendada de la ficha.
+  Avisa y no bloquea. Recorrido: `auditoria_antes_aplicar` (9).
 - **`src/almacenEventos.js`**: los eventos NO viven en el cajón de 5 MB: viven
   en IndexedDB (`LLAVES.eventos`), uno por renglón (`useCajon`). De la nube se
   bajan aparte, sólo lo nuevo y por páginas (`leerEventosDesde`), cada 2 min.
@@ -1291,7 +1295,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **410 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
+2. `npm run build` — debe decir "✓ built" y transformar **411 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.

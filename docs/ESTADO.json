@@ -2455,6 +2455,13 @@
       "prueba": "auditoria_clima (13) · climaInicio.test (6)",
       "probado": "Sin ubicación no se pide a ciegas y dice qué falta; el administrador toma la ubicación del teléfono y el rancho queda con su origen; se pide de ese lugar en hora de aquí; salen cuatro días con mínima, máxima, probabilidad y milímetros de lluvia y viento; la helada va primero como aviso; sin señal enseña el guardado con su edad; Dirección lo ve sin botón para cambiar la ubicación; se quita del inicio y se regresa. Con un pronóstico de imitación: ninguna prueba llama al servicio real",
       "falta": "Verlo con el servicio real en un teléfono. Es Open-Meteo (el mismo de El día), no el SMN ni el INIFAP; cambiar de fuente necesita una función del servidor. Umbrales por cultivo; precio de mercado y costo por kilo junto al clima"
+    },
+    {
+      "nombre": "Revisar antes de aplicar (Aplicaciones)",
+      "estado": "PARCIAL",
+      "prueba": "auditoria_antes_aplicar (9) · antesDeAplicar.test (8)",
+      "probado": "Al capturar una aplicación sale el clima de hoy para ese tipo (con 26 km/h no conviene fumigar; como fertirriego el viento no cuenta), el mismo ingrediente activo aplicado en la misma parcela hace pocos días aunque sea otra marca (no en otra parcela, no lo cancelado), la dosis contra la recomendada de la ficha (en otra unidad dice que no se pueden comparar) y los productos sin ingrediente anotado; no bloquea: se guarda igual",
+      "falta": "Que Fito diga cuántos días cuenta como «reciente» para repetir un ingrediente (hoy 14, provisional) y si quiere el aviso también por familia química, no sólo por ingrediente"
     }
   ]
 }

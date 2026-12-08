@@ -1,7 +1,10 @@
 // La pantalla «GestionAplicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { unico } from "../calculos.js";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE } from "../antesDeAplicar.js";
+import { leerPronosticoGuardado, traerPronostico, describirEdad } from "../clima.js";
+import { dondePedirClima } from "../climaInicio.js";
 import { quienesDe, textoDe as textoDeQuienes } from "../ejecucion.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, estaCancelado, marcarCancelado } from "../calculos";
@@ -66,6 +69,19 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
   const [avisoSinAplicador, setAvisoSinAplicador] = useState(false);
   const [prod, setProd] = useState({ nombre: "", dosis: "", unidad: "kg/ha", insumoId: "", ingredienteActivo: "", paraQueSirve: "", tipoAgro: "" });
 
+  // REVISAR ANTES DE APLICAR (src/antesDeAplicar.js): el clima de hoy para ese tipo, el mismo ingrediente reciente en la
+  // parcela y la dosis contra la recomendada. Avisa; no bloquea.
+  const [pron, setPron] = useState(() => leerPronosticoGuardado());
+  useEffect(() => {
+    if (!showForm) return;
+    const edad = pron?.guardadoEn ? describirEdad({ guardadoEn: pron.guardadoEn }) : null;
+    if (edad?.fresco) return;
+    const donde = dondePedirClima({ ranchos: data.ranchos, parcelas: data.parcelas, eventos: data.eventos });
+    if (!donde) return;
+    let vivo = true;
+    traerPronostico({ lat: donde.lat, lon: donde.lon }).then(r => { if (vivo && r.pronostico) setPron({ pronostico: r.pronostico, guardadoEn: r.guardadoEn }); });
+    return () => { vivo = false; };
+  }, [showForm]); // eslint-disable-line react-hooks/exhaustive-deps
   const parcelaSel = data.parcelas.find(p => p.id === form.parcelaId);
   const superficie = Number(parcelaSel?.hectareas) || 0;
   // SIN HECTÁREAS NO SE CALLA (5 dic). Las dosis van por hectárea: con la parcela sin superficie el total salía en cero, no
@@ -299,6 +315,20 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
                 ))}
               </div>
             )}
+            {form.parcelaId && (() => {
+              const rv = revisarAntesDeAplicar({ form, aplicaciones: data.aplicaciones || [], inventario: data.inventario || [], pronostico: pron?.pronostico || null, hoy: today() });
+              const hayAlgo = rv.clima || rv.ingrediente.length || rv.dosis.length || rv.sinIngrediente.length;
+              if (!hayAlgo) return null;
+              const color = rv.clima?.puede === false || rv.ingrediente.length || rv.dosis.some(d => d.comparable) ? "var(--gold)" : "var(--border)";
+              return <div className="card" aria-label="Antes de aplicar" style={{ padding: 12, marginTop: 12, border: `1px solid ${color}` }}>
+                <div className="card-title">Antes de aplicar</div>
+                {rv.clima && <div className="text-sm" style={{ marginBottom: 6 }}><b>Clima:</b> {rv.clima.porque}{pron?.guardadoEn ? <span className="text-xs text-muted"> ({describirEdad({ guardadoEn: pron.guardadoEn }).dice})</span> : null}</div>}
+                {rv.ingrediente.map(x => <div key={x.ingrediente} className="text-sm" style={{ marginBottom: 6 }}><b>Mismo ingrediente:</b> {x.ingrediente} ya se aplicó en esta parcela hace {x.diasAtras} día(s) ({x.fechaAnterior}, {x.productoAnterior || x.tipoAnterior}). Repetir el mismo modo de acción seguido ayuda a que la plaga se haga resistente; revisa si es lo que se quiere.</div>)}
+                {rv.dosis.map(d => <div key={d.producto} className="text-sm" style={{ marginBottom: 6 }}><b>Dosis:</b> {d.comparable ? `${d.producto} va a ${d.dosis} ${d.unidad}, ${d.veces} veces la recomendada (${d.recomendada} ${d.unidadRec}).` : `${d.producto} va en ${d.unidad} y la recomendada está en ${d.unidadRec}: no se pueden comparar.`}</div>)}
+                {rv.sinIngrediente.length > 0 && <div className="text-xs text-muted">Sin ingrediente activo anotado: {rv.sinIngrediente.join(", ")}. De esos no se puede revisar si se repite.</div>}
+                <div className="text-xs text-muted" style={{ marginTop: 4 }}>Sólo avisa: la aplicación se guarda igual. El mismo ingrediente se busca en los últimos {DIAS_MISMO_INGREDIENTE} días (provisional, lo dice Fito).</div>
+              </div>;
+            })()}
             <div className="card ap-quienes" style={{ padding: 12, marginTop: 12 }}>
               <div className="card-title">¿Quién aplicó?</div>
               <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Pueden ser varias personas. Quien registra la aplicación no cuenta como quien la aplicó: si no lo marcas, queda «no se dijo quién aplicó».</div>
