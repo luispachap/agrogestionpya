@@ -1,0 +1,231 @@
+// LA NUTRICIÓN DEL CULTIVO (src/nutricion.js). Todas las parcelas en un lugar: lo que se busca, lo que ya hay en el suelo,
+// lo aplicado y lo que falta, por nutriente; la orden de la semana con su lista de compra en bultos; lo que trae cada
+// producto, y los análisis. Lo aplicado sale de las aplicaciones de siempre: aquí no se vuelve a capturar.
+import { useMemo, useState } from "react";
+import { fmtN } from "../calculos.js";
+import { today, quienDe, siembraEnFecha, Foto } from "../piezas.jsx";
+import { rotuloDeParcela } from "../facilidad.js";
+import {
+  NUTRIENTES, CATEGORIAS, FUENTES_DE_META, BULTOS, SUGERIDAS, composicionDeProducto, composicionesDe, composicionPara, unidadesAplicadas, metaDeCiclo, metaDe,
+  analisisNuevo, analisisDe, sueloPara, balance, ordenDeLaSemana, ordenesDe, totalesDeOrden, listaDeCompra, textoDeCompra, compararCiclos, sugerenciaDe, claveDeProducto, esDeNutricion,
+} from "../nutricion.js";
+
+const VACIO = Object.fromEntries(NUTRIENTES.map(n => [n.id, ""]));
+const Seis = ({ valor, onChange, rotulo, sufijo }) => <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
+  {NUTRIENTES.map(n => <div key={n.id} className="form-group" style={{ margin: 0 }}><label className="form-label">{n.corto}{sufijo ? ` ${sufijo}` : ""}</label>
+    <input type="number" className="inp" aria-label={`${rotulo} ${n.nombre}`} value={valor[n.id] ?? ""} onChange={e => onChange({ ...valor, [n.id]: e.target.value })} /></div>)}
+</div>;
+const traeTexto = (c) => NUTRIENTES.filter(n => c?.[n.id]).map(n => `${n.corto} ${c[n.id]}%`).join(" · ") || "no aporta N-P-K";
+
+function Nutricion({ data, add, session, onClose }) {
+  const puede = ["admin", "agronomo"].includes(session?.role);
+  const [tab, setTab] = useState("llevo");
+  const [dice, setDice] = useState(""), [hecho, setHecho] = useState("");
+  const eventos = data.eventos || [], parcelas = data.parcelas || [], inventario = data.inventario || [], aplicaciones = data.aplicaciones || [];
+  const composiciones = useMemo(() => composicionesDe(eventos), [eventos]);
+  const ahora = () => ({ quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
+  const guardar = (r, texto) => { if (!r.ok) { setDice(r.dice); setHecho(""); return false; } add("eventos", r.evento); setDice(""); setHecho(texto); return true; };
+
+  /* Lo que llevo: una tarjeta por parcela con su ciclo de hoy */
+  const tarjetas = useMemo(() => parcelas.map(p => {
+    const ciclo = siembraEnFecha(data, p.id, today());
+    const aplicado = unidadesAplicadas({ aplicaciones, composiciones, inventario, parcelaId: p.id, siembraId: ciclo?.id || null, hectareas: ciclo?.superficie || p.hectareas });
+    const meta = metaDe(eventos, { parcelaId: p.id, siembraId: ciclo?.id || null }) || (ciclo ? metaDe(eventos, { parcelaId: p.id }) : null);
+    const suelo = sueloPara(eventos, p.id);
+    return { p, ciclo, aplicado, meta, suelo, filas: balance({ meta, suelo, aplicado }), tiene: aplicado.aplicaciones > 0 || !!meta || aplicado.sinComposicion.length > 0 };
+  }), [parcelas, aplicaciones, composiciones, eventos, inventario]); // eslint-disable-line react-hooks/exhaustive-deps
+  const conAlgo = tarjetas.filter(t => t.tiene), sinNada = tarjetas.filter(t => !t.tiene);
+  const [fm, setFm] = useState(null);   // { parcelaId, siembraId, metas, fuente }
+  const [verCiclos, setVerCiclos] = useState("");
+
+  /* Productos: los que faltan por decir */
+  const faltan = useMemo(() => {
+    const m = new Map();
+    for (const t of tarjetas) for (const x of t.aplicado.sinComposicion) if (!m.has(x.clave)) m.set(x.clave, x);
+    for (const i of inventario) if (esDeNutricion(i) && !composicionPara(composiciones, { insumoId: i.id, nombre: i.nombre })) { const k = claveDeProducto({ insumoId: i.id }); if (!m.has(k)) m.set(k, { clave: k, insumoId: i.id, nombre: i.nombre, veces: 0, sugerida: sugerenciaDe(i.nombre) }); }
+    return [...m.values()];
+  }, [tarjetas, inventario, composiciones]);
+  const C0 = { insumoId: "", nombre: "", composicion: { ...VACIO }, categoria: "fertilizante", bultoKg: "", kgPorLitro: "" };
+  const [fc, setFc] = useState(null);
+  const usarSugerida = (x) => guardar(composicionDeProducto({ insumoId: x.insumoId || "", nombre: x.nombre, composicion: x.sugerida.composicion, deSugerencia: true, ...ahora() }), `${x.nombre}: quedó con ${traeTexto(x.sugerida.composicion)}. Lo ya aplicado con ese producto ya cuenta.`);
+
+  /* Orden de la semana */
+  const [orden, setOrden] = useState({ semana: today(), renglones: [], nota: "" });
+  const [rn, setRn] = useState({ parcelaIds: [], insumoId: "", nombre: "", dosis: "" });
+  const productosParaOrden = inventario.filter(i => esDeNutricion(i) || composicionPara(composiciones, { insumoId: i.id, nombre: i.nombre }));
+  const agregar = () => {
+    const art = inventario.find(i => i.id === rn.insumoId), nombre = art?.nombre || rn.nombre.trim();
+    if (!rn.parcelaIds.length) { setDice("Escoge por lo menos una parcela."); return; }
+    if (!nombre) { setDice("Falta el producto."); return; }
+    if (!(Number(rn.dosis) > 0)) { setDice("Falta la dosis por hectárea."); return; }
+    setOrden(o => ({ ...o, renglones: [...o.renglones, ...rn.parcelaIds.map(parcelaId => ({ parcelaId, insumoId: art?.id || null, nombre, dosis: Number(rn.dosis), unidad: "kg/ha" }))] }));
+    setRn(x => ({ ...x, insumoId: "", nombre: "", dosis: "" })); setDice("");
+  };
+  const ctx = { parcelas, inventario, composiciones };
+  const borrador = totalesDeOrden(orden, ctx);
+  const guardarOrden = () => { if (guardar(ordenDeLaSemana({ ...orden, ...ahora() }), "La orden quedó guardada. Abajo está su lista de compra.")) setOrden({ semana: today(), renglones: [], nota: "" }); };
+  const ordenes = useMemo(() => ordenesDe(eventos), [eventos]);
+  const [copiado, setCopiado] = useState("");
+
+  /* Análisis */
+  const A0 = { parcelaId: "", clase: "suelo", fechaMuestra: today(), laboratorio: "", ppm: { ...VACIO }, disponible: { ...VACIO }, foto: "", nota: "" };
+  const [fa, setFa] = useState(null);
+  const lista = useMemo(() => analisisDe(eventos), [eventos]);
+  const leerFoto = (f) => { if (!f) return; const r = new FileReader(); r.onload = () => setFa(x => ({ ...x, foto: String(r.result) })); r.readAsDataURL(f); };
+  const nombreDe = (id) => parcelas.find(p => p.id === id)?.nombre || "Parcela que ya no está";
+
+  return (
+    <div>
+      <div className="top-bar"><button className="btn-ghost" onClick={onClose} aria-label="Regresar">‹</button><h2>Nutrición</h2></div>
+      <div className="tabs-pill">
+        {[["llevo", "Lo que llevo"], ["orden", "Orden de la semana"], ["productos", `Productos${faltan.length ? ` (${faltan.length})` : ""}`], ["analisis", "Análisis"]].map(([v, lb]) => <button key={v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => { setTab(v); setDice(""); setHecho(""); }}>{lb}</button>)}
+      </div>
+      <div className="section-pad">
+        {dice && <div className="card" role="alert" style={{ borderColor: "var(--red)" }}><div className="text-sm">{dice}</div></div>}
+        {hecho && <div className="card" role="status" style={{ borderColor: "var(--green)" }}><div className="text-sm">{hecho}</div></div>}
+
+        {tab === "llevo" && <>
+          {faltan.length > 0 && <div className="card" aria-label="Productos por decir" style={{ borderColor: "var(--gold)" }}>
+            <div className="text-sm">De {faltan.length} producto{faltan.length === 1 ? "" : "s"} no se sabe qué trae{faltan.length === 1 ? "" : "n"} ({faltan.slice(0, 3).map(x => x.nombre).join(", ")}{faltan.length > 3 ? "…" : ""}). Lo aplicado con {faltan.length === 1 ? "él" : "ellos"} todavía no cuenta: no se supone.</div>
+            <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => setTab("productos")}>Decir qué traen</button>
+          </div>}
+          {conAlgo.length === 0 && <div className="card"><div className="text-sm">Todavía no hay nada que enseñar. Las unidades salen solas de las aplicaciones que se registran (Aplicaciones), cuando se sabe qué trae cada producto. Aquí se pone la meta de cada parcela.</div></div>}
+          {conAlgo.map(t => <div key={t.p.id} className="card ancha" aria-label={`Nutrición de ${t.p.nombre}`}>
+            <div className="flex-b"><b>{t.p.nombre}</b><span className="text-xs text-muted">{t.ciclo ? `${t.ciclo.cultivoNombre}${t.ciclo.fechaSiembra ? ` · desde ${t.ciclo.fechaSiembra}` : ""}` : "sin ciclo en el Calendario: cuenta todo lo aplicado"}</span></div>
+            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>{t.aplicado.hectareas ? `${fmtN(t.aplicado.hectareas)} ha` : "sin hectáreas: no se puede sacar por hectárea"} · {t.aplicado.aplicaciones} aplicaci{t.aplicado.aplicaciones === 1 ? "ón" : "ones"} con nutrientes{t.meta ? ` · meta: ${FUENTES_DE_META.find(f => f.id === t.meta.fuente)?.nombre || ""}` : " · sin meta"}{t.suelo ? ` · suelo del ${t.suelo.fechaMuestra}` : ""}</div>
+            <table style={{ width: "100%", fontSize: 14, borderCollapse: "collapse" }}>
+              <thead><tr className="text-xs text-muted" style={{ textAlign: "right" }}><th style={{ textAlign: "left", fontWeight: 500 }}>Por hectárea</th><th style={{ fontWeight: 500 }}>Meta</th><th style={{ fontWeight: 500 }}>Suelo</th><th style={{ fontWeight: 500 }}>Llevo</th><th style={{ fontWeight: 500 }}>Falta</th></tr></thead>
+              <tbody>{t.filas.map(f => <tr key={f.id} style={{ textAlign: "right", borderTop: "1px solid var(--border)" }}>
+                <td style={{ textAlign: "left", padding: "6px 0" }}><b>{f.corto}</b></td><td>{f.meta ?? "—"}</td><td>{f.suelo ?? "—"}</td><td><b>{f.aplicado ?? "—"}</b></td>
+                <td style={{ color: f.sobra ? "var(--gold)" : undefined }}>{f.falta === null ? <span className="text-xs text-muted">{f.dice}</span> : f.sobra ? `+${f.sobra} de más` : <b>{f.falta}</b>}</td></tr>)}</tbody>
+            </table>
+            {t.aplicado.hectareas && t.aplicado.aplicaciones > 0 && <details style={{ marginTop: 6 }}><summary className="text-xs text-muted" style={{ cursor: "pointer", padding: "6px 0" }}>De base, en fertirriego y otros</summary>
+              <table aria-label="Por clase de aplicación" style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
+                <thead><tr className="text-xs text-muted" style={{ textAlign: "right" }}><th style={{ textAlign: "left", fontWeight: 500 }}>Por hectárea</th><th style={{ fontWeight: 500 }}>De base</th><th style={{ fontWeight: 500 }}>Fertirriego</th><th style={{ fontWeight: 500 }}>Otros</th></tr></thead>
+                <tbody>{t.filas.map(f => <tr key={f.id} style={{ textAlign: "right", borderTop: "1px solid var(--border)" }}><td style={{ textAlign: "left", padding: "4px 0" }}>{f.corto}</td>{["base", "fertirriego", "otros"].map(k => <td key={k}>{fmtN(Math.round(f.kilos[k] / t.aplicado.hectareas * 10) / 10)}</td>)}</tr>)}</tbody>
+              </table></details>}
+            {t.aplicado.sinConvertir.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}>No se pudo pasar a kilos: {t.aplicado.sinConvertir.map(x => x.nombre).join(", ")} (falta decir cuánto pesa el litro, en Productos).</div>}
+            <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+              {puede && <button className="btn btn-outline btn-sm" onClick={() => setFm({ parcelaId: t.p.id, siembraId: t.ciclo?.id || null, metas: { ...VACIO, ...(t.meta?.metas || {}) }, fuente: t.meta?.fuente || "" })}>{t.meta ? "Cambiar la meta" : "Poner la meta"}</button>}
+              <button className="btn btn-outline btn-sm" onClick={() => setVerCiclos(v => v === t.p.id ? "" : t.p.id)}>Comparar ciclos</button>
+            </div>
+            {verCiclos === t.p.id && (() => { const cs = compararCiclos({ siembras: data.siembras || [], aplicaciones, composiciones, inventario, parcela: t.p }); return cs.length < 2 ? <div className="text-xs text-muted" style={{ marginTop: 6 }}>Todavía no hay dos ciclos de esta parcela con aplicaciones registradas para comparar.</div> :
+              <div style={{ marginTop: 6 }}>{cs.map(c => <div key={c.siembraId} className="text-xs" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}><b>{c.cultivo} {c.desde}</b> · {NUTRIENTES.map(n => `${n.corto} ${c.porNutriente[n.id].porHa ?? "—"}`).join(" · ")} (por ha)</div>)}</div>; })()}
+          </div>)}
+          {fm && <div className="card captura" aria-label="Meta del ciclo">
+            <div className="card-title">Meta de {nombreDe(fm.parcelaId)}</div>
+            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Unidades (kilos de nutriente) por hectárea que se buscan en el ciclo. Lo que no se sepa se deja en blanco.</div>
+            <Seis valor={fm.metas} onChange={metas => setFm(x => ({ ...x, metas }))} rotulo="Meta de" />
+            <div className="form-group" style={{ marginTop: 8 }}><label className="form-label">De dónde salió</label><select className="inp" aria-label="De dónde salió la meta" value={fm.fuente} onChange={e => setFm(x => ({ ...x, fuente: e.target.value }))}><option value="">Escoger…</option>{FUENTES_DE_META.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}</select></div>
+            <div className="captura-pie"><div style={{ display: "flex", gap: 8 }}><button className="btn btn-accent" onClick={() => { if (guardar(metaDeCiclo({ ...fm, ...ahora() }), `Meta de ${nombreDe(fm.parcelaId)} guardada.`)) setFm(null); }}>Guardar la meta</button><button className="btn btn-outline" onClick={() => { setFm(null); setDice(""); }}>Cancelar</button></div></div>
+          </div>}
+          {puede && !fm && sinNada.length > 0 && <div className="card"><div className="text-xs text-muted" style={{ marginBottom: 6 }}>Sin aplicaciones con nutrientes ni meta todavía:</div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{sinNada.map(t => <button key={t.p.id} className="btn btn-outline btn-sm" onClick={() => setFm({ parcelaId: t.p.id, siembraId: t.ciclo?.id || null, metas: { ...VACIO }, fuente: "" })}>{t.p.nombre}: poner meta</button>)}</div></div>}
+        </>}
+
+        {tab === "orden" && <>
+          {puede && <div className="card captura" aria-label="Orden nueva">
+            <div className="card-title">Orden de la semana</div>
+            <div className="form-group"><label className="form-label">Semana del</label><input type="date" className="inp" aria-label="Semana de la orden" value={orden.semana} onChange={e => setOrden(o => ({ ...o, semana: e.target.value }))} /></div>
+            <div className="form-group"><label className="form-label">Parcelas</label>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{parcelas.map(p => <label key={p.id} className="text-sm" style={{ display: "flex", gap: 4, alignItems: "center", border: "1px solid var(--border)", borderRadius: 50, padding: "4px 10px" }}><input type="checkbox" checked={rn.parcelaIds.includes(p.id)} onChange={e => setRn(x => ({ ...x, parcelaIds: e.target.checked ? [...x.parcelaIds, p.id] : x.parcelaIds.filter(i => i !== p.id) }))} />{p.nombre}</label>)}</div>
+            </div>
+            <div className="inp-row">
+              <div className="form-group" style={{ flex: 2 }}><label className="form-label">Producto</label>
+                <select className="inp" aria-label="Producto de la orden" value={rn.insumoId} onChange={e => setRn(x => ({ ...x, insumoId: e.target.value, nombre: "" }))}><option value="">Otro (escribirlo)…</option>{productosParaOrden.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}</select>
+                {!rn.insumoId && <input className="inp" style={{ marginTop: 6 }} aria-label="Nombre del producto" placeholder="Nombre del producto" list="nutri-sugeridas" value={rn.nombre} onChange={e => setRn(x => ({ ...x, nombre: e.target.value }))} />}
+                <datalist id="nutri-sugeridas">{[...composiciones.values()].map(c => <option key={c.clave} value={c.nombre} />)}{SUGERIDAS.map(s => <option key={s.nombre} value={s.nombre} />)}</datalist>
+              </div>
+              <div className="form-group" style={{ flex: 1 }}><label className="form-label">kg por ha</label><input type="number" className="inp" aria-label="Dosis por hectárea" value={rn.dosis} onChange={e => setRn(x => ({ ...x, dosis: e.target.value }))} /></div>
+            </div>
+            <button className="btn btn-outline" onClick={agregar}>Agregar a la orden</button>
+            {borrador.renglones.length > 0 && <div style={{ marginTop: 10 }} aria-label="Renglones de la orden">
+              {borrador.renglones.map((r, i) => <div key={i} className="flex-b text-sm" style={{ padding: "5px 0", borderTop: "1px solid var(--border)" }}>
+                <span><b>{r.parcela}</b> · {r.nombre}<div className="text-xs text-muted">{fmtN(r.dosis)} kg/ha × {r.hectareas ? `${fmtN(r.hectareas)} ha` : "sin hectáreas"}</div></span>
+                <span style={{ display: "flex", gap: 8, alignItems: "center" }}><b>{r.total === null ? "no se sabe" : `${fmtN(r.total)} kg`}</b><button className="btn btn-outline btn-sm" aria-label={`Quitar ${r.nombre} de ${r.parcela}`} onClick={() => setOrden(o => ({ ...o, renglones: o.renglones.filter((_, j) => j !== i) }))}>✕</button></span>
+              </div>)}
+              {borrador.porParcela.map(g => <div key={g.parcelaId} className="text-xs text-muted" style={{ paddingTop: 4 }}>{g.parcela} recibe por ha: {NUTRIENTES.filter(n => g.aporte[n.id] > 0).map(n => `${n.corto} ${g.aporte[n.id]}`).join(" · ") || "—"}{g.sinComposicion.length ? ` (sin contar ${g.sinComposicion.join(", ")}: no se sabe qué trae)` : ""}</div>)}
+              <div className="captura-pie"><button className="btn btn-accent" onClick={guardarOrden}>Guardar la orden</button></div>
+            </div>}
+          </div>}
+          {ordenes.length === 0 && <div className="card"><div className="text-sm">Todavía no hay ninguna orden guardada.</div></div>}
+          {ordenes.slice(0, 8).map((o, k) => { const t = totalesDeOrden(o, ctx), c = listaDeCompra(o, ctx), txt = textoDeCompra(o, c); return <div key={o.id} className="card ancha" aria-label={`Orden del ${o.semana}`}>
+            <div className="flex-b"><b>Semana del {o.semana}</b><span className="text-xs text-muted">{o.quien}</span></div>
+            {t.renglones.map((r, i) => <div key={i} className="flex-b text-sm" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}><span>{r.parcela} · {r.nombre} <span className="text-xs text-muted">{fmtN(r.dosis)} kg/ha{r.hectareas ? ` × ${fmtN(r.hectareas)} ha` : ""}</span></span><b>{r.total === null ? "sin hectáreas" : `${fmtN(r.total)} kg`}</b></div>)}
+            <div className="card-title" style={{ marginTop: 10 }}>Lo que hay que comprar</div>
+            {c.grupos.map(g => <div key={g.id}><div className="text-xs text-muted" style={{ marginTop: 6, textTransform: "uppercase" }}>{g.nombre}</div>
+              {g.productos.map(p => <div key={p.clave} className="flex-b text-sm" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}>
+                <span>{p.nombre}<div className="text-xs text-muted">se ocupan {fmtN(p.necesario)} {p.unidad} · {p.hay === null ? p.hayDice : `hay ${fmtN(p.hay)}`}</div></span>
+                <b>{p.falta <= 0 ? "alcanza" : p.bultos !== null ? `${p.bultos} bulto${p.bultos === 1 ? "" : "s"} de ${p.bultoKg} kg` : `${fmtN(p.falta)} ${p.unidad}`}</b></div>)}</div>)}
+            {c.sinHectareas.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}>Sin contar {c.sinHectareas.join(", ")}: le faltan las hectáreas.</div>}
+            {c.lista.some(p => p.falta > 0 && p.bultos === null) && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Para que salga en bultos, di de cuántos kilos es el bulto de cada producto (en Productos).</div>}
+            {k === 0 && c.lista.some(p => p.falta > 0) && <><button className="btn btn-outline btn-sm" style={{ marginTop: 8 }} onClick={() => { try { navigator.clipboard?.writeText(txt)?.catch(() => {}); } catch { /* se queda a la vista */ } setCopiado(o.id); }}>Copiar el pedido (sin precios)</button>
+              {copiado === o.id && <pre className="text-xs" aria-label="Pedido para mandar" style={{ whiteSpace: "pre-wrap", marginTop: 6, padding: 8, border: "1px solid var(--border)", borderRadius: 8 }}>{txt}</pre>}</>}
+          </div>; })}
+        </>}
+
+        {tab === "productos" && <>
+          {faltan.map(x => <div key={x.clave} className="card" aria-label={`Falta ${x.nombre}`} style={{ borderColor: "var(--gold)" }}>
+            <div className="text-sm"><b>{x.nombre}</b>{x.veces ? ` · aplicado ${x.veces} ve${x.veces === 1 ? "z" : "ces"}` : ""}</div>
+            {x.sugerida && <div className="text-xs text-muted">En la bitácora de 2024 se contaba como {traeTexto(x.sugerida.composicion)}. Confírmalo con la etiqueta.</div>}
+            {puede && <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+              {x.sugerida && <button className="btn btn-accent btn-sm" onClick={() => usarSugerida(x)}>Sí, trae eso</button>}
+              <button className="btn btn-outline btn-sm" onClick={() => setFc({ ...C0, insumoId: x.insumoId || "", nombre: x.nombre, composicion: { ...VACIO, ...(x.sugerida?.composicion || {}) } })}>Decir lo que trae</button>
+            </div>}
+          </div>)}
+          {puede && !fc && <button className="btn btn-accent" onClick={() => setFc({ ...C0 })}>+ Producto</button>}
+          {fc && <div className="card captura" aria-label="Lo que trae el producto">
+            <div className="card-title">Lo que trae el producto</div>
+            <div className="form-group"><label className="form-label">Producto</label><input className="inp" aria-label="Nombre del producto" value={fc.nombre} disabled={!!fc.insumoId} onChange={e => { const nombre = e.target.value, s = sugerenciaDe(nombre); setFc(x => ({ ...x, nombre, composicion: s && Object.values(x.composicion).every(v => v === "") ? { ...VACIO, ...s.composicion } : x.composicion })); }} /></div>
+            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Por ciento de cada nutriente, como dice la etiqueta. En blanco lo que no trae.</div>
+            <Seis valor={fc.composicion} onChange={composicion => setFc(x => ({ ...x, composicion }))} rotulo="Por ciento de" sufijo="%" />
+            <div className="inp-row" style={{ marginTop: 8 }}>
+              <div className="form-group" style={{ flex: 1 }}><label className="form-label">Qué es</label><select className="inp" aria-label="Clase de producto" value={fc.categoria} onChange={e => setFc(x => ({ ...x, categoria: e.target.value }))}>{CATEGORIAS.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></div>
+              <div className="form-group" style={{ flex: 1 }}><label className="form-label">Bulto de (kg)</label>
+                <div style={{ display: "flex", gap: 4 }}>{BULTOS.map(b => <button key={b} className={`btn btn-sm ${Number(fc.bultoKg) === b ? "btn-accent" : "btn-outline"}`} onClick={() => setFc(x => ({ ...x, bultoKg: String(b) }))}>{b}</button>)}<input type="number" className="inp" aria-label="Kilos del bulto" value={fc.bultoKg} onChange={e => setFc(x => ({ ...x, bultoKg: e.target.value }))} /></div></div>
+            </div>
+            <div className="form-group"><label className="form-label">Si es líquido: kilos que pesa el litro</label><input type="number" className="inp" aria-label="Kilos por litro" value={fc.kgPorLitro} onChange={e => setFc(x => ({ ...x, kgPorLitro: e.target.value }))} /></div>
+            <div className="captura-pie"><div style={{ display: "flex", gap: 8 }}><button className="btn btn-accent" onClick={() => { if (guardar(composicionDeProducto({ ...fc, ...ahora() }), `${fc.nombre}: guardado.`)) setFc(null); }}>Guardar producto</button><button className="btn btn-outline" onClick={() => { setFc(null); setDice(""); }}>Cancelar</button></div></div>
+          </div>}
+          {[...composiciones.values()].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(c => <div key={c.clave} className="card" aria-label={`Producto ${c.nombre}`}>
+            <div className="flex-b"><b>{c.nombre}</b>{puede && !fc && <button className="btn btn-outline btn-sm" onClick={() => setFc({ ...C0, insumoId: c.insumoId || "", nombre: c.nombre, composicion: { ...VACIO, ...c.composicion }, categoria: c.categoria, bultoKg: c.bultoKg ?? "", kgPorLitro: c.kgPorLitro ?? "" })}>Cambiar</button>}</div>
+            <div className="text-sm">{traeTexto(c.composicion)}</div>
+            <div className="text-xs text-muted">{CATEGORIAS.find(x => x.id === c.categoria)?.nombre}{c.bultoKg ? ` · bulto de ${c.bultoKg} kg` : ""}{c.kgPorLitro ? ` · ${c.kgPorLitro} kg el litro` : ""} · lo dijo {c.quien}{c.deSugerencia ? " (de la bitácora de 2024)" : ""}{c.anteriores.length ? ` · se ha cambiado ${c.anteriores.length} ve${c.anteriores.length === 1 ? "z" : "ces"}` : ""}</div>
+          </div>)}
+          {composiciones.size === 0 && faltan.length === 0 && !fc && <div className="card"><div className="text-sm">Aquí se dice qué trae cada fertilizante (su N, fósforo, potasio…). Con eso, las unidades de cada parcela salen solas de las aplicaciones.</div></div>}
+        </>}
+
+        {tab === "analisis" && <>
+          {puede && !fa && <button className="btn btn-accent" onClick={() => setFa({ ...A0 })}>+ Análisis</button>}
+          {fa && <div className="card captura" aria-label="Análisis nuevo">
+            <div className="card-title">Análisis de suelo o de agua</div>
+            <div className="inp-row">
+              <div className="form-group" style={{ flex: 2 }}><label className="form-label">Parcela</label><select className="inp" aria-label="Parcela del análisis" value={fa.parcelaId} onChange={e => setFa(x => ({ ...x, parcelaId: e.target.value }))}><option value="">Escoger…</option>{parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}</select></div>
+              <div className="form-group" style={{ flex: 1 }}><label className="form-label">De</label><select className="inp" aria-label="Clase de análisis" value={fa.clase} onChange={e => setFa(x => ({ ...x, clase: e.target.value }))}><option value="suelo">Suelo</option><option value="agua">Agua</option></select></div>
+            </div>
+            <div className="inp-row">
+              <div className="form-group" style={{ flex: 1 }}><label className="form-label">Fecha de la muestra</label><input type="date" className="inp" aria-label="Fecha de la muestra" value={fa.fechaMuestra} onChange={e => setFa(x => ({ ...x, fechaMuestra: e.target.value }))} /></div>
+              <div className="form-group" style={{ flex: 1 }}><label className="form-label">Laboratorio</label><input className="inp" aria-label="Laboratorio" value={fa.laboratorio} onChange={e => setFa(x => ({ ...x, laboratorio: e.target.value }))} /></div>
+            </div>
+            <div className="form-label">Resultado (ppm)</div>
+            <Seis valor={fa.ppm} onChange={ppm => setFa(x => ({ ...x, ppm }))} rotulo="ppm de" />
+            {fa.clase === "suelo" && <><div className="form-label" style={{ marginTop: 8 }}>Disponible por hectárea (kg/ha)</div>
+              <div className="text-xs text-muted" style={{ marginBottom: 4 }}>Lo dice quien interpreta el análisis: depende de la profundidad y del suelo, la app no lo convierte sola. Es lo que se resta de la meta.</div>
+              <Seis valor={fa.disponible} onChange={disponible => setFa(x => ({ ...x, disponible }))} rotulo="Disponible de" /></>}
+            <div className="form-group" style={{ marginTop: 8 }}><label className="form-label">Foto o PDF del análisis</label><input type="file" accept="image/*,application/pdf" aria-label="Foto del análisis" onChange={e => leerFoto(e.target.files?.[0])} />{fa.foto && <div className="text-xs text-muted">Adjunto listo.</div>}</div>
+            <div className="captura-pie"><div style={{ display: "flex", gap: 8 }}><button className="btn btn-accent" onClick={() => { if (guardar(analisisNuevo({ ...fa, ...ahora() }), "Análisis guardado.")) setFa(null); }}>Guardar análisis</button><button className="btn btn-outline" onClick={() => { setFa(null); setDice(""); }}>Cancelar</button></div></div>
+          </div>}
+          {lista.length === 0 && !fa && <div className="card"><div className="text-sm">Todavía no hay análisis guardados. El de suelo dice cuánto hay ya disponible, y eso se resta de la meta.</div></div>}
+          {lista.map(a => <div key={a.id} className="card" aria-label={`Análisis de ${nombreDe(a.parcelaId)}`}>
+            <div className="flex-b"><b>{nombreDe(a.parcelaId)} · {a.clase}</b><span className="text-xs text-muted">{a.fechaMuestra}</span></div>
+            {Object.keys(a.ppm || {}).length > 0 && <div className="text-sm">ppm: {NUTRIENTES.filter(n => a.ppm[n.id] !== undefined).map(n => `${n.corto} ${a.ppm[n.id]}`).join(" · ")}</div>}
+            {Object.keys(a.disponible || {}).length > 0 && <div className="text-sm">Disponible (kg/ha): {NUTRIENTES.filter(n => a.disponible[n.id] !== undefined).map(n => `${n.corto} ${a.disponible[n.id]}`).join(" · ")}</div>}
+            <div className="text-xs text-muted">{a.laboratorio || "laboratorio no dicho"} · lo capturó {a.quien}</div>
+            {a.foto && (/pdf/i.test(a.foto) ? <div className="text-xs">Trae su PDF adjunto.</div> : <Foto src={a.foto} alt="Análisis" style={{ maxWidth: "100%", marginTop: 6, borderRadius: 8 }} />)}
+          </div>)}
+        </>}
+      </div>
+    </div>
+  );
+}
+export default Nutricion;

@@ -241,7 +241,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
             <div className="inp-row">
               <div className="form-group" style={{ flex: 1 }}><label className="form-label">Tipo</label>
                 <select className="inp" value={form.tipo} onChange={e => setForm(f => ({ ...f, tipo: e.target.value }))}>
-                  {["Fertirriego", "Foliar", "Control de plagas", "Fungicida", "Herbicida", "Bioestimulante", "Otro"].map(t => <option key={t}>{t}</option>)}
+                  {["Fertirriego", "Fertilización de base", "Foliar", "Control de plagas", "Fungicida", "Herbicida", "Bioestimulante", "Otro"].map(t => <option key={t}>{t}</option>)}
                 </select>
               </div>
               <div className="form-group" style={{ flex: 1 }}><label className="form-label">Fecha</label>

@@ -783,6 +783,15 @@ Usuarios reales de la app:
   conserva `pozoId`), `riego` (parcela, pozo, horas de BOMBA) y `recibo_cfe`. Litros, lámina, kWh y luz se CALCULAN; sin
   aforo los litros «no se saben» (el diámetro del tubo no dice el gasto). `cruzarConCFE` avisa sin acusar
   (`TOLERANCIA_CFE` 20 %, provisional). `auditoria_riego`.
+- **`src/nutricion.js` + pantalla «Nutrición» (página `nutricion`, familia Captura de campo; administración y agrónomo
+  capturan, Dirección ve): LAS UNIDADES POR PARCELA** (Fito, 8 dic). Eventos `nutri_composicion` (qué trae un producto,
+  su clase, kilos del bulto, peso del litro), `nutri_meta` (unidades por hectárea del ciclo, con su fuente),
+  `nutri_analisis` (ppm y lo DISPONIBLE por hectárea, que lo dice quien interpreta el análisis: la app no convierte
+  ppm sola) y `nutri_orden` (parcela, producto y dosis). Lo demás se CALCULA de las `aplicaciones` de siempre
+  (`unidadesAplicadas`: de base · fertirriego · otros; `balance` = meta − suelo − aplicado; `totalesDeOrden`;
+  `listaDeCompra` en bultos, sin precios). **Un producto sin composición no vale cero**: sale en `sinComposicion` y no
+  cuenta; `SUGERIDAS` (los números de la bitácora de Fito de 2024) sólo se proponen y no cuentan hasta que alguien los
+  confirma. No lleva precios ni mueve dinero: ningún módulo de dinero lo lee (hay prueba). `auditoria_nutricion` (21).
 - **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
   `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito
   en Variedades) que no se ha registrado, y helada o lluvia fuerte de mañana. Cada una con su porqué. No crea tareas

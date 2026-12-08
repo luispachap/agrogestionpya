@@ -23,6 +23,9 @@ def sembrar_ejemplo(S):
                       {"id": "cc2", "fecha": "2026-11-25", "tipo": "salida", "monto": 350, "concepto": "Refacción de la bomba (ejemplo)", "clase": "gasto_general"}]
     S["creditos"] = [{"id": "cr1", "concepto": "Fertilizante a crédito (ejemplo)", "proveedor": "Agroinsumos (ejemplo)", "monto": 24000, "fecha": "2026-11-01", "vence": "2027-01-15", "estado": "activo", "abonos": [{"id": "ab1", "fecha": "2026-11-20", "monto": 8000, "tipo": "dinero"}]}]
     S["proveedores"] = [{"id": "pv1", "nombre": "Agroinsumos (ejemplo)", "telefono": "", "giro": "Fertilizantes"}, {"id": "pv2", "nombre": "Ferretería (ejemplo)", "telefono": "", "giro": "Refacciones"}]
+    S["aplicaciones"] = (S.get("aplicaciones") or []) + [
+        {"id": "apej1", "parcelaId": "p1", "siembraId": "s1", "fecha": "2026-10-20", "tipo": "Fertirriego", "superficie": 4, "productos": [{"nombre": "Fosfonitrato", "dosis": 25, "unidad": "kg/ha", "total": 100}, {"nombre": "Nitrato de calcio", "dosis": 20, "unidad": "kg/ha", "total": 80}]},
+        {"id": "apej2", "parcelaId": "p1", "siembraId": "s1", "fecha": "2026-11-06", "tipo": "Fertirriego", "superficie": 4, "productos": [{"nombre": "Fosfonitrato", "dosis": 25, "unidad": "kg/ha", "total": 100}, {"nombre": "Sulfato de magnesio", "dosis": 20, "unidad": "kg/ha", "total": 80}]}]
 
 P = lambda marca, *haz, **mas: {"marca": marca, "haz": list(haz), **mas}
 TAB = lambda t: ("tab", t)
@@ -34,6 +37,9 @@ TECLAS = lambda pin: ("teclas", pin)
 LLENA = lambda m, v: ("llena", m, v)
 PREPARA = [
     ("checador", [TECLAS("4821"), TECLAS("5503")]),
+    ("nutricion", [TAB("Productos"), CLIC("boton:Sí, trae eso"), ("espera", 300), CLIC("boton:Sí, trae eso"), ("espera", 300), CLIC("boton:Sí, trae eso"), ("espera", 300),
+                   TAB("Lo que llevo"), CLIC("boton:Poner la meta"), ("llena", "campo:Meta de Nitrógeno", "260"), ("llena", "campo:Meta de Fósforo", "120"), ("llena", "campo:Meta de Potasio", "200"), ("elige", "campo:De dónde salió la meta", 1), CLIC("boton:Guardar la meta"),
+                   TAB("Orden de la semana"), CLIC("css:[aria-label='Orden nueva'] label:has(input[type=checkbox]) >> nth=0"), ("llena", "campo:Nombre del producto", "Fosfonitrato"), ("llena", "campo:Dosis por hectárea", "25"), CLIC("boton:Agregar a la orden"), CLIC("boton:Guardar la orden")]),
     ("riego", [TAB("Pozos"), CLIC("boton:+ Pozo"), LLENA("campo:Nombre del pozo", "Pozo 1 (ejemplo)"), CLIC("texto:La Loma"), LLENA("campo:Litros por segundo", "18"), ("elige", "campo:De dónde salió el gasto", 1), LLENA("campo:Potencia de la bomba en kW", "30"), LLENA("campo:Precio del kWh", "1.2"), CLIC("boton:Guardar pozo"),
                TAB("Regar"), ("elige", "campo:Parcela que se regó", 1), LLENA("campo:Horas de bomba", "6"), CLIC("boton:Anotar riego")]),
     ("salidas", [("elige", "campo:Parcela", 1), LLENA("campo:Cliente", "Comprador (ejemplo)"), LLENA("campo:Pesada 1: cargado", "18500"), LLENA("campo:Pesada 1: vacío", "8200"),
@@ -66,6 +72,7 @@ PASOS = {
     "salidas": [P("campo:Parcela"), P("campo:Pesada 1: cargado"), P("css:[aria-label$=': kilos'] >> nth=0", ("elige", "campo:Parcela", 1)), P("css:[aria-label='Por categoría']", TAB("Por categoría"))],
     "riego": [P("tarjeta:Pozo 1", TAB("Pozos")), P("campo:Horas de bomba"), P("css:[aria-label='Riego por parcela']", TAB("Por parcela")), P("titulo:Recibo de CFE", TAB("Recibo de CFE"))],
     "visitas": [None, None, None, None],
+    "nutricion": [P("css:[aria-label^='Nutrición de']"), P("css:[aria-label^='Producto ']", TAB("Productos")), P("css:[aria-label^='Orden del']", TAB("Orden de la semana")), P("titulo:Análisis de suelo o de agua", TAB("Análisis"), CLIC("boton:+ Análisis"))],
     "rendimiento-parcelas": [P("css:[aria-label='Lo que salió por báscula']"), P("fila:kg/ha"), None],
     "variedades": [P("tarjeta:Ajo"), P("fila:Morado (ejemplo)"), None],
     "reporte-variedades": [P("primera:0"), None, None],

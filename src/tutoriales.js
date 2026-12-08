@@ -58,6 +58,15 @@ export const TUTORIALES = {
       { titulo: "¿De dónde viene?", texto: "Escanea la etiqueta o escribe el código: sale la parcela, el ciclo y lo que se le aplicó en ese ciclo." },
     ],
   },
+  nutricion: {
+    version: 1, titulo: "Nutrición",
+    pasos: [
+      { titulo: "Lo que llevo", texto: "Por parcela y por nutriente: la meta, lo que ya hay en el suelo, lo aplicado (de base, en fertirriego y otros) y lo que falta. Sale solo de las aplicaciones registradas." },
+      { titulo: "Qué trae cada producto", texto: "En Productos se dice el por ciento de cada nutriente, como viene en la etiqueta. Sin eso, lo aplicado con ese producto no cuenta: no se supone." },
+      { titulo: "Orden de la semana", texto: "Parcelas, producto y kilos por hectárea. El total y la lista de compra en bultos se calculan, sin precios, lista para mandar." },
+      { titulo: "Análisis", texto: "El de suelo dice cuánto hay ya disponible por hectárea; eso se resta de la meta." },
+    ],
+  },
   riego: {
     version: 1, titulo: "Riego",
     pasos: [

@@ -38,6 +38,7 @@ export const FUNCIONES = {
   "registrar-actividad": f("campo", "✏️", "Registrar actividad", "Lo que se hizo en campo"),
   "registro-masivo": f("campo", "👥", "Registro de varios", "Varios trabajadores a la vez"),
   aplicaciones: f("campo", "🧪", "Aplicaciones", "Fertirriego y tratamientos"),
+  nutricion: f("campo", "🌱", "Nutrición", "Unidades por parcela, lo que falta y la orden de la semana"),
   indicaciones: f("campo", "📋", "Indicaciones", "Mandar al personal"),
   tareas: f("campo", "✅", "Tareas", "Encargos y pendientes"),
   reporte: f("campo", "⚠️", "Reportar", "Una incidencia en el cultivo"),
@@ -110,7 +111,7 @@ export const FUNCIONES = {
 // Qué puede abrir cada perfil. Tiene que coincidir con lo que App.jsx sabe
 // pintarle a ese perfil: una prueba lo compara contra el propio App.jsx.
 export const PANTALLAS_DE = {
-  admin: ["mapa", "caja-bodega", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
+  admin: ["nutricion", "mapa", "caja-bodega", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
   // Banco, Socios y ¿Alcanza? (saldos de las cuentas) NO son del encargado: decisión de Luis, 22 nov. También lo niega la base (hoja 54).
   encargado: ["mapa", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "jornadas", "credenciales", "aprobacion-externos", "asistencia", "bitacora", "caja", "chat", "corrida", "cosechas", "salidas", "dron", "eldia", "estibas", "fito", "ganado", "operacion", "papeles", "pase-lista", "personal", "registrar-actividad", "registro-masivo", "solicitudes", "tareas", "entregas", "vales"],
   // Luis, 22 nov: sólo un encargado o superior marca la asistencia de otros. El trabajador ya no tiene el pase de lista
@@ -119,8 +120,8 @@ export const PANTALLAS_DE = {
   cuadrilla: ["compras", "mis", "reporte"],
   externo: ["mis", "reporte"],
   // El Calendario es también del agrónomo (Luis, 5 dic; hoja 60): es quien sabe qué hay sembrado. No ve el presupuesto.
-  agronomo: ["chat", "salidas", "mapa", "riego", "visitas", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "variedades"],
-  dueno: ["chat", "caja-bodega", "salidas", "mapa", "riego", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
+  agronomo: ["nutricion", "chat", "salidas", "mapa", "riego", "visitas", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "variedades"],
+  dueno: ["nutricion", "chat", "caja-bodega", "salidas", "mapa", "riego", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
   finanzas: ["chat", "caja-bodega", "salidas", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
 };
 
@@ -131,7 +132,7 @@ export const PANTALLAS_DE = {
 // quien sólo le toca una de la familia no le sale ninguna pestaña. Esto ACOMODA; no da ni quita permiso.
 const fam = (grupo, icono, nombre, sub, miembros) => ({ grupo, icono, nombre, sub, miembros: miembros.map(([id, pestana]) => ({ id, pestana })) });
 export const FAMILIAS = [
-  fam("campo", "✏️", "Captura de campo", "Actividades, aplicaciones e incidencias", [["registrar-actividad", "Una actividad"], ["registro-masivo", "De varios"], ["aplicaciones", "Aplicaciones"], ["reporte", "Reportar"]]),
+  fam("campo", "✏️", "Captura de campo", "Actividades, aplicaciones e incidencias", [["registrar-actividad", "Una actividad"], ["registro-masivo", "De varios"], ["aplicaciones", "Aplicaciones"], ["nutricion", "Nutrición"], ["reporte", "Reportar"]]),
   fam("campo", "📋", "Indicaciones y tareas", "Mandar al personal y darle seguimiento", [["indicaciones", "Indicaciones"], ["tareas", "Tareas"], ["fito", "Hoja de Fito"]]),
   fam("campo", "🗺️", "Parcelas", "Ranchos, estado, mapa y dron", [["parcelas", "Ranchos y parcelas"], ["panel-parcelas", "Estado"], ["riego", "Riego"], ["visitas", "Visitas"], ["mapa", "Mapa"], ["dron", "Dron"]]),
   fam("campo", "🗓️", "Cultivos", "Calendario de siembras y variedades", [["calendario", "Calendario"], ["variedades", "Variedades"], ["reporte-variedades", "Comparar"]]),

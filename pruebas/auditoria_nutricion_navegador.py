@@ -1,0 +1,105 @@
+"""AUDITORÍA FUNCIONAL · LA NUTRICIÓN DEL CULTIVO (Fito, 8 dic). Las unidades salen de las aplicaciones registradas cuando
+se sabe qué trae cada producto (lo que no se sabe no cuenta y se dice); la meta y el análisis de suelo dan lo que falta;
+la orden de la semana multiplica dosis por hectáreas y saca la lista de compra en bultos, sin precios. Con cuentas,
+390 px, nube de imitación, recarga y otro perfil.
+Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
+      python3 pruebas/auditoria_nutricion_navegador.py"""
+import os, pathlib, sys
+sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
+from playwright.sync_api import sync_playwright
+URL = "http://localhost:" + os.environ.get("PUERTO", "5174") + "/"; HOY = "2026-12-08"
+res = []
+def caso(n, ok, det=""): res.append(bool(ok)); print(("PASA  " if ok else "FALLA ") + n + (" — " + str(det)[:700] if det and not ok else ""), flush=True)
+ADM = N.cuenta(1, "admin@prueba.invalid", "ADMIN DE PRUEBA", "superadmin"); AGR = N.cuenta(2, "agronomo@prueba.invalid", "AGRÓNOMO DE PRUEBA", "agronomo"); DUE = N.cuenta(3, "direccion@prueba.invalid", "DIRECCIÓN DE PRUEBA", "dueno")
+nube = N.Nube([ADM, AGR, DUE]); E = {"_espacio": "localhost"}; V = "2026-11-01T00:00:00Z"; t = nube.t
+t["ranchos"] = {"r1": {"id": "r1", "nombre": "RANCHO INVENTADO", "datos": E, "actualizado": V}}
+t["parcelas"] = {p: {"id": p, "nombre": n, "rancho_id": "r1", "cultivo": "Ajo", "datos": ({"hectareas": h, **E} if h else E), "actualizado": V} for p, n, h in (("p1", "PARCELA UNO", 4), ("p2", "PARCELA DOS", 11), ("p3", "PARCELA SIN MEDIR", 0))}
+t["inventario"] = {"i-fosfo": {"id": "i-fosfo", "nombre": "FOSFONITRATO", "cat": "nutricion", "unidad": "kg", "existencia": 120, "costo_unit": 18, "minimo": 0, "datos": {"emoji": "📦", **E}, "actualizado": V},
+                   "i-fungi": {"id": "i-fungi", "nombre": "FUNGICIDA INVENTADO", "cat": "agroquimico", "unidad": "L", "existencia": 5, "costo_unit": 200, "minimo": 0, "datos": {"emoji": "📦", **E}, "actualizado": V}}
+def ap(i, dia, productos, tipo="Fertirriego", parcela="p1"):
+    k = f"ap17630000000{i:02d}ab1234"; return k, {"id": k, "parcela_id": parcela, "fecha": dia, "tipo": tipo, "datos": {"parcelaId": parcela, "superficie": 4, "productos": productos, **E}, "actualizado": V}
+fosfo = lambda dosis: {"insumoId": "i-fosfo", "nombre": "FOSFONITRATO", "dosis": dosis, "unidad": "kg/ha", "total": dosis * 4}
+t["aplicaciones"] = dict([ap(1, "2026-11-10", [fosfo(20), {"nombre": "Nitrato de calcio", "dosis": 15, "unidad": "kg/ha", "total": 60}]),
+                          ap(2, "2026-11-24", [fosfo(25), {"insumoId": "i-fungi", "nombre": "FUNGICIDA INVENTADO", "dosis": 1, "unidad": "L/ha", "total": 4}])])
+ir = lambda pg, p: (pg.evaluate("p => window.__agroIr(p)", "home"), pg.wait_for_timeout(250), pg.evaluate("p => window.__agroIr(p)", p), pg.wait_for_timeout(900))
+tab = lambda pg, n: (pg.locator(".tab-pill", has_text=n).first.click(), pg.wait_for_timeout(400))
+ev = lambda tipo: [(r.get("datos") or {}).get("datos") or {} for r in t.get("eventos", {}).values() if r.get("tipo") == tipo and r.get("estado") == "vigente"]
+def cierra_tutorial(pg):
+    if pg.locator(".card.tutorial").count(): pg.locator(".card.tutorial").get_by_role("button", name="Ocultar las ayudas").click(); pg.wait_for_timeout(300)
+fila = lambda pg, parcela, nutriente: [c.strip() for c in pg.locator(f'[aria-label="Nutrición de {parcela}"] > table tbody tr', has=pg.locator("td b", has_text=nutriente)).first.locator("td").all_inner_texts()]
+
+with sync_playwright() as p:
+    b = p.chromium.launch(); errs = []
+    def aparato(cuenta):
+        ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
+        ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.clock.install(time=f"{HOY}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
+        for _ in range(30):
+            pg.wait_for_timeout(300)
+            if pg.locator(".login-bg").count() == 0: break
+        pg.wait_for_timeout(3000); return pg
+
+    F = aparato(AGR); ir(F, "nutricion"); cierra_tutorial(F)
+    tx = F.locator('[aria-label="Productos por decir"]').inner_text()
+    caso("con aplicaciones pero sin saber qué trae cada producto, lo dice y no cuenta nada (ni pregunta por el fungicida)", "De 2 productos no se sabe qué traen" in tx and "FUNGICIDA" not in tx and fila(F, "PARCELA UNO", "N")[3] == "0", (tx, fila(F, "PARCELA UNO", "N")))
+    tab(F, "Productos")
+    c = F.locator('[aria-label="Falta FOSFONITRATO"]')
+    caso("propone lo de la bitácora de 2024 y pide confirmarlo con la etiqueta", "N 31% · P₂O₅ 4%" in c.inner_text() and "Confírmalo con la etiqueta" in c.inner_text(), c.inner_text())
+    c.get_by_role("button", name="Sí, trae eso").click(); F.wait_for_timeout(600)
+    F.locator('[aria-label="Falta Nitrato de calcio"]').get_by_role("button", name="Decir lo que trae").click(); F.wait_for_timeout(300)
+    F.get_by_label("Por ciento de Nitrógeno").fill("150"); F.get_by_role("button", name="Guardar producto").click(); F.wait_for_timeout(300)
+    caso("un por ciento imposible no se guarda", "va de 0 a 100" in F.locator("[role=alert]").inner_text() and len(ev("nutri_composicion")) == 1, F.locator("[role=alert]").inner_text())
+    F.get_by_label("Por ciento de Nitrógeno").fill("15.5"); F.get_by_role("button", name="25", exact=True).click(); F.get_by_role("button", name="Guardar producto").click(); F.wait_for_timeout(700)
+    caso("los dos productos quedan con lo que traen, a nombre de quien lo dijo", len(ev("nutri_composicion")) == 2 and "lo dijo AGRÓNOMO DE PRUEBA" in F.locator('[aria-label="Producto Nitrato de calcio"]').inner_text() and "bulto de 25 kg" in F.locator('[aria-label="Producto Nitrato de calcio"]').inner_text())
+    tab(F, "Lo que llevo"); n_ = fila(F, "PARCELA UNO", "N"); p_ = fila(F, "PARCELA UNO", "P₂O₅")
+    F.locator('[aria-label="Nutrición de PARCELA UNO"] summary').click(); F.wait_for_timeout(200)
+    clases = [c.strip() for c in F.locator('[aria-label="Nutrición de PARCELA UNO"] [aria-label="Por clase de aplicación"] tbody tr').first.locator("td").all_inner_texts()]
+    # N: fosfonitrato (20 + 25) × 31 % = 13.95 → 14 (redondeo); nitrato de calcio 15 × 15.5 % = 2.325 → total 16.3 por ha
+    caso("ya cuenta lo aplicado ANTES de decirlo: 16.3 de nitrógeno y 1.8 de fósforo por hectárea, todo en fertirriego", n_[3] == "16.3" and p_[3] == "1.8" and n_[4] == "sin meta" and clases == ["N", "0", "16.3", "0"], (n_, p_))
+    caso("y ya no hay productos por decir", F.locator('[aria-label="Productos por decir"]').count() == 0)
+    c = F.locator('[aria-label="Nutrición de PARCELA UNO"]'); c.get_by_role("button", name="Poner la meta").click(); F.wait_for_timeout(300)
+    F.get_by_label("Meta de Nitrógeno").fill("260"); F.get_by_label("Meta de Fósforo").fill("250"); F.get_by_role("button", name="Guardar la meta").click(); F.wait_for_timeout(300)
+    caso("la meta sin decir de dónde salió no se guarda", "de dónde salió la meta" in F.locator("[role=alert]").inner_text() and not ev("nutri_meta"))
+    F.get_by_label("De dónde salió la meta").select_option("laboratorio"); F.get_by_role("button", name="Guardar la meta").click(); F.wait_for_timeout(700)
+    n_ = fila(F, "PARCELA UNO", "N")
+    caso("con la meta dice lo que falta: 260 − 16.3 = 243.7", n_[1] == "260" and n_[4] == "243.7", n_)
+    tab(F, "Análisis"); F.get_by_role("button", name="+ Análisis").click(); F.wait_for_timeout(300)
+    F.get_by_label("Parcela del análisis").select_option("p1"); F.get_by_label("Fecha de la muestra").fill("2026-09-01"); F.get_by_label("Laboratorio").fill("LABORATORIO INVENTADO")
+    F.get_by_label("ppm de Nitrógeno").fill("156"); F.get_by_label("Disponible de Nitrógeno").fill("31.2"); F.get_by_role("button", name="Guardar análisis").click(); F.wait_for_timeout(700)
+    tab(F, "Lo que llevo"); n_ = fila(F, "PARCELA UNO", "N")
+    caso("el análisis de suelo se resta de la meta: 260 − 31.2 − 16.3 = 212.5", n_[2] == "31.2" and n_[4] == "212.5", n_)
+
+    tab(F, "Orden de la semana")
+    for nombre in ("PARCELA UNO", "PARCELA DOS", "PARCELA SIN MEDIR"): F.locator('[aria-label="Orden nueva"] label', has_text=nombre).locator("input").check()
+    F.get_by_label("Producto de la orden").select_option("i-fosfo"); F.get_by_label("Dosis por hectárea").fill("20"); F.get_by_role("button", name="Agregar a la orden").click(); F.wait_for_timeout(300)
+    F.get_by_label("Nombre del producto").fill("Nitrato de calcio"); F.get_by_label("Dosis por hectárea").fill("15"); F.get_by_role("button", name="Agregar a la orden").click(); F.wait_for_timeout(300)
+    tx = F.locator('[aria-label="Renglones de la orden"]').inner_text()
+    caso("cada renglón sale con su total: 20 × 11 = 220 kg; sin hectáreas «no se sabe»; y dice lo que recibe cada parcela", "220 kg" in tx and "80 kg" in tx and "no se sabe" in tx and "PARCELA DOS recibe por ha: N 8.5" in tx, tx)
+    F.get_by_role("button", name="Guardar la orden").click(); F.wait_for_timeout(900)
+    o = F.locator('[aria-label^="Orden del"]').first; tx = o.inner_text()
+    # Fosfonitrato: 80 + 220 = 300, hay 120 → faltan 180 (sin bulto dicho: en kilos). Nitrato de calcio: 60 + 165 = 225 → 9 bultos de 25.
+    caso("la lista de compra resta lo que hay en el almacén: fosfonitrato 300 − 120 = 180 kg; nitrato de calcio, 9 bultos de 25 kg", "se ocupan 300 kg · hay 120" in tx and "180 kg" in tx and "9 bultos de 25 kg" in tx and "no está en el almacén" in tx, tx)
+    caso("y avisa de la parcela sin hectáreas", "Sin contar PARCELA SIN MEDIR" in tx, tx)
+    o.get_by_role("button", name="Copiar el pedido (sin precios)").click(); F.wait_for_timeout(300)
+    ped = F.locator('[aria-label="Pedido para mandar"]').inner_text()
+    caso("el pedido para mandar no lleva precios", "Nitrato de calcio: 9 bulto(s) de 25 kg" in ped and "$" not in ped and "18" not in ped.replace("180", ""), ped)
+    caso("la orden guarda sólo parcela, producto y dosis: lo calculado no", ev("nutri_orden") and set(ev("nutri_orden")[0]["renglones"][0]) == {"parcelaId", "insumoId", "nombre", "dosis", "unidad"}, ev("nutri_orden"))
+    for _ in range(40):
+        F.wait_for_timeout(500)
+        if len(t.get("eventos", {})) >= 5: break
+    caso("todo subió: dos productos, la meta, el análisis y la orden", sorted(r.get("tipo") for r in t.get("eventos", {}).values() if str(r.get("tipo")).startswith("nutri_")) == ["nutri_analisis", "nutri_composicion", "nutri_composicion", "nutri_meta", "nutri_orden"], [r.get("tipo") for r in t.get("eventos", {}).values()])
+
+    A = aparato(ADM); ir(A, "nutricion"); cierra_tutorial(A)
+    caso("en el teléfono del administrador sale lo mismo", fila(A, "PARCELA UNO", "N")[4] == "212.5", fila(A, "PARCELA UNO", "N"))
+    D = aparato(DUE); ir(D, "nutricion"); cierra_tutorial(D)
+    caso("Dirección lo ve y no captura", fila(D, "PARCELA UNO", "N")[4] == "212.5" and D.get_by_role("button", name="Cambiar la meta").count() == 0 and (tab(D, "Productos") or True) and D.get_by_role("button", name="+ Producto").count() == 0)
+    F.reload(); F.wait_for_timeout(3500); ir(F, "nutricion")
+    caso("al recargar, igual", fila(F, "PARCELA UNO", "N")[4] == "212.5")
+    caso("la nube no rechazó nada", not nube.rechazos, nube.rechazos[:3])
+    caso("ningún identificador ocupado", not nube.ocupados, nube.ocupados[:2])
+    caso("sin errores de la página", not errs, errs[:3])
+    b.close()
+
+print(f"\n{sum(res)} de {len(res)}"); sys.exit(0 if all(res) else 1)

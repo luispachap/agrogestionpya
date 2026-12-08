@@ -2506,6 +2506,13 @@
       "falta": "Los pozos de verdad (cuántos, qué riega cada uno, un aforo) y uno o dos recibos de CFE. La tolerancia del cruce (20 %) es provisional"
     },
     {
+      "nombre": "Nutrición del cultivo: unidades por parcela, lo que falta y la orden de la semana (Captura de campo → Nutrición)",
+      "estado": "PARCIAL",
+      "prueba": "auditoria_nutricion (21) · nutricion.test (7)",
+      "probado": "Las unidades de N, fósforo, potasio, calcio, magnesio y azufre salen solas de las aplicaciones registradas, por parcela y ciclo (de base, fertirriego y otros); un producto del que no se sabe qué trae no cuenta y se dice (no se pregunta por un plaguicida); la app propone lo de la bitácora de 2024 y sólo cuenta cuando alguien lo confirma, y entonces cuenta también lo ya aplicado; con los números de la bitácora de Fito sale su misma cuenta (81.725 de nitrógeno y 53.4 de fósforo); la meta pide decir de dónde salió; el análisis de suelo se resta de la meta; la orden de la semana multiplica dosis por hectáreas, dice lo que recibe cada parcela y saca la lista de compra restando lo que hay en el almacén, en bultos y separada por clase de producto, sin precios; se guarda sólo lo dicho; lo ve Dirección sin capturar; recarga y segundo teléfono",
+      "falta": "Que Fito lo use con sus productos y sus metas de verdad. Mandar la orden como tarea a quien la aplica. El historial desde 2020 (hay que importarlo). Micronutrientes. La conversión de ppm a kilos por hectárea la dice quien interpreta el análisis: la app no la hace sola"
+    },
+    {
       "nombre": "Lo propuesto para mañana (El día → Reparto)",
       "estado": "PARCIAL",
       "prueba": "auditoria_propuestas (9) · propuestas.test (6)",

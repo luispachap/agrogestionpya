@@ -39,6 +39,7 @@ export const FOTOS_DE_TUTORIAL = {
   "mis": ["/tutoriales/mis-1.jpg?v=38ab3f23", null, "/tutoriales/mis-3.jpg?v=677dc6e5"],
   "movimientos": ["/tutoriales/movimientos-1.jpg?v=99ddf168", null, null],
   "nomina": ["/tutoriales/nomina-1.jpg?v=78a6e302", "/tutoriales/nomina-2.jpg?v=e2674e56", "/tutoriales/nomina-3.jpg?v=c06dbd61"],
+  "nutricion": ["/tutoriales/nutricion-1.jpg?v=81508bb2", "/tutoriales/nutricion-2.jpg?v=ed71e97e", "/tutoriales/nutricion-3.jpg?v=c74590c6", "/tutoriales/nutricion-4.jpg?v=24279715"],
   "operacion": ["/tutoriales/operacion-1.jpg?v=c89673b4", "/tutoriales/operacion-2.jpg?v=94f68e0b", null],
   "organizacion": ["/tutoriales/organizacion-1.jpg?v=ee5b89d1", "/tutoriales/organizacion-2.jpg?v=625cb6c4", "/tutoriales/organizacion-3.jpg?v=285d01f0"],
   "panel-financiero": ["/tutoriales/panel-financiero-1.jpg?v=7617ff67", "/tutoriales/panel-financiero-2.jpg?v=b2c49e40", "/tutoriales/panel-financiero-3.jpg?v=9fc93c1a"],
