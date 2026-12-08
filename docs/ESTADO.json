@@ -24,7 +24,7 @@
     {
       "que": "Reglas y cálculos",
       "con": "npm test",
-      "resultado": "1,579 de 1,579"
+      "resultado": "1,596 de 1,596"
     },
     {
       "que": "La base, armada desde cero y atacada por perfil",
@@ -42,9 +42,9 @@
       "resultado": "26 de 26"
     },
     {
-      "que": "Todo junto: lo anterior, compilación y 82 recorridos en navegador",
+      "que": "Todo junto: lo anterior, compilación y 83 recorridos en navegador",
       "con": "sh pruebas/todo.sh",
-      "resultado": "Corrida completa sobre `311ac8f`: 1,579 reglas, 193 ataques a la base, las dos funciones del servidor sin red, 406 módulos compilados y 82 recorridos; falló uno (auditoria_numeros: el nombre nuevo de las reglas del sábado y domingo decía «desde» y chocaba con el campo «Desde» de los reportes). Se cambió sólo ese nombre (`b923c2c`) y ese recorrido pasó solo (39 de 39), igual que cortes, cortes2, identidad y reportes. Ningún recorrido dejó registros rechazados en la nube de imitación"
+      "resultado": "Corrida completa sobre `5466d02` (la varita): 1,596 reglas, 193 ataques a la base, las dos funciones del servidor sin red, el respaldo local (26), 407 módulos compilados y 83 recorridos; todos pasan"
     },
     {
       "que": "Producción cerrada sin sesión",
@@ -59,7 +59,7 @@
     {
       "que": "Lo publicado es exactamente lo probado, byte por byte",
       "con": "pruebas/real_identico.py",
-      "resultado": "77 de 77 archivos idénticos a `10791a1`"
+      "resultado": "79 de 79 archivos idénticos a `b6ffb37`"
     },
     {
       "que": "Producción igual a la base probada",
@@ -2143,7 +2143,7 @@
     {
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
-      "detalle": "Versión `b923c2c` (7 dic, mañana). Nuevo: el cruce del SAT contra lo capturado (Importar documentos → «Cruce con lo capturado»: cada factura con su gasto o su venta, cada gasto con su factura; sólo liga el folio o dice «no tiene factura»); «Pagar a todos» en Pagos al personal (transferencia de la semana pasada + el resto en efectivo, un toque) y la foto de la lista de raya firmada como comprobante de la semana; el sábado y el domingo como días cortos (desde 6 horas, provisional; el pago no cambia); los avisos del inicio en orden y todos a la vista; y una corrección: reubicar un registro con identificador ocupado ya no puede duplicarlo. Antes (`29cf80c`): las capturas del grupo de WhatsApp. Comprobado: 79 de 79 archivos idénticos a lo probado, 18/18 del sitio y 6/6 sin sesión."
+      "detalle": "Versión `b6ffb37` (7 dic, tarde). Nuevo: la varita del mapa (Mapa → ✦: se toca una parcela y la app propone su orilla con imágenes Sentinel-2 de varias fechas del último año; una persona dice de qué es y la guarda o la ajusta; no cambia hectáreas solas). Antes en `b923c2c`: el cruce del SAT, «Pagar a todos», la lista de raya firmada, sábado y domingo como días cortos y los avisos del inicio en orden. Comprobado: 79 de 79 archivos idénticos a lo probado, sitio 18 de 18 en Android y iPhone imitados, producción cerrada sin sesión 6 de 6."
     },
     {
       "que": "La primera semana (el trabajo de hoy en el inicio, los días sin registrar dichos una vez, a quién le falta su salida, la comida, copiar del día más cercano, la hoja para firmar arriba y en palabras) y el gasto y la compra medidos como persona",
