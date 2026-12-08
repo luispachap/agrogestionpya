@@ -8,6 +8,8 @@ export const CLASES_DE_AVISO = [
   { clave: "conversacion", nombre: "Cuando me agregan a una conversación", obligatorio: false },
   { clave: "incidencia", nombre: "Incidencias de campo o maquinaria", obligatorio: false },
   { clave: "compra", nombre: "Solicitudes de compra por revisar", obligatorio: false },
+  { clave: "resumen_dia", nombre: "El resumen del día, a las 7 de la noche", obligatorio: false, perfiles: ["admin", "dueno"] },
+  { clave: "lunes", nombre: "Los lunes: lo que quedó sin explicar", obligatorio: false, perfiles: ["admin"] },
   { clave: "asignacion", nombre: "Mis asignaciones y sus cambios", obligatorio: true },
   { clave: "autorizacion", nombre: "Lo que espera mi autorización", obligatorio: true },
 ];

@@ -20,6 +20,8 @@ export const CLASES: Record<string, { nombre: string; obligatorio: boolean }> = 
   compra: { nombre: "Solicitudes de compra por revisar", obligatorio: false },
   asignacion: { nombre: "Mis asignaciones y sus cambios", obligatorio: true },
   autorizacion: { nombre: "Lo que espera mi autorización", obligatorio: true },
+  resumen_dia: { nombre: "El resumen del día, a las 7 de la noche", obligatorio: false },
+  lunes: { nombre: "Los lunes: lo que quedó sin explicar", obligatorio: false },
   prueba: { nombre: "Aviso de prueba", obligatorio: true },
 };
 const ES_CUENTA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,6 +73,27 @@ export async function avisoDe(base: B, tabla: string, fila: any): Promise<Aviso 
     if (fila.tipo === "prestamo_solicitud") return { clase: "autorizacion", titulo: "Hay un préstamo por autorizar", cuerpo: "Entra a Préstamos para revisarlo.", url: "/?ir=deudas", tag: "autorizar-prestamos", obligatorio: true, permiso: "autorizar_prestamos", excluye: autor };
     if (fila.tipo === "conversacion") { const ms = (d.datos?.miembros || []).map((m: any) => m.id).filter((id: string) => ES_CUENTA.test(String(id))); return ms.length ? { clase: "conversacion", titulo: "Te agregaron a una conversación", cuerpo: d.datos?.clase === "directa" ? "Una conversación directa" : `«${d.datos?.nombre || "Grupo"}»`, url: `/?ir=chat&conv=${encodeURIComponent(fila.id)}`, tag: `conv-${fila.id}`, obligatorio: false, usuarios: ms, excluye: autor } : null; }
   }
+  return null;
+}
+
+// LOS AVISOS A UNA HORA (hoja 61; los pide el reloj de la base, con el mismo secreto). El aviso NO lleva el resumen:
+// dice que ya está y abre el inicio, donde la app lo calcula con la sesión y los permisos de quien lo abre.
+//  · resumen_dia: a Dirección y a la administración, SÓLO si ese día se registró algo (un aviso de «no hay nada»
+//    todos los días enseña a no hacerle caso).
+//  · lunes: a la administración, para revisar lo que quedó sin explicar.
+const NO_ES_TRABAJO = "conversacion,conversacion_cambio,opinion_proceso";
+const ES_DIA = /^\d{4}-\d{2}-\d{2}$/;
+export async function avisoProgramado(base: B, cual: string, dia: string): Promise<Aviso | null> {
+  if (!ES_DIA.test(dia)) return null;
+  if (cual === "resumen_dia") {
+    const hubo = (await Promise.all([
+      base.leer(`eventos?fecha=eq.${dia}&estado=eq.vigente&tipo=not.in.(${NO_ES_TRABAJO})&select=id&limit=1`),
+      base.leer(`actividades?fecha=eq.${dia}&select=id&limit=1`), base.leer(`egresos?fecha=eq.${dia}&select=id&limit=1`), base.leer(`ingresos?fecha=eq.${dia}&select=id&limit=1`),
+    ])).some((l) => l.length > 0);
+    if (!hubo) return null;
+    return { clase: "resumen_dia", titulo: "Ya está el resumen de hoy", cuerpo: "Ábrelo para ver qué se hizo, lo que quedó pendiente y el clima de mañana.", url: "/?ir=home", tag: `resumen-${dia}`, obligatorio: false, roles: ["dueno", "admin", "superadmin"] };
+  }
+  if (cual === "lunes") return { clase: "lunes", titulo: "Revisión del lunes", cuerpo: "Abre AgroGestión para ver si quedó algo sin explicar de la semana pasada.", url: "/?ir=home", tag: `lunes-${dia}`, obligatorio: false, roles: ["admin", "superadmin"] };
   return null;
 }
 
@@ -134,6 +157,14 @@ export async function atender({ base, push, cuerpo, secreto, quien }: { base: B;
     return { status: 200, cuerpo: await mandar(base, push, k, a, [quien], `prueba:${Date.now()}`) };
   }
   if (!secreto || secreto !== k.secreto) return { status: 401, cuerpo: { error: "no_autorizado" } };
+  if (cuerpo?.programado) {
+    const cual = String(cuerpo.programado), dia = String(cuerpo.dia || "");
+    if (!["resumen_dia", "lunes"].includes(cual) || !ES_DIA.test(dia)) return { status: 400, cuerpo: { error: "pedido_invalido" } };
+    const p = await avisoProgramado(base, cual, dia);
+    if (!p) return { status: 200, cuerpo: { enviados: 0, motivo: "ese_dia_no_se_registro_nada" } };
+    const us = await destinatarios(base, p);
+    return { status: 200, cuerpo: { ...(await mandar(base, push, k, p, us, `${cual}:${dia}`)), destinatarios: us.length } };
+  }
   const tabla = String(cuerpo?.tabla || ""), id = String(cuerpo?.id || "");
   if (!["chat", "indicaciones", "incidencias", "solicitudes_compra", "eventos"].includes(tabla) || !id) return { status: 400, cuerpo: { error: "pedido_invalido" } };
   const fila = (await base.leer(`${tabla}?id=eq.${encodeURIComponent(id)}&select=*`))[0];

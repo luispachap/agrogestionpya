@@ -20,11 +20,12 @@ function montar({ prefs = [], permisos = [], conLlaves = true } = {}) {
       { id: "m2", creado_por: U(3), datos: { conversacion: "conv-g", texto: "@Fito ya llegó el producto", audio: { dataUrl: "x" }, de: { nombre: "Capataz Inventado" } } },
       { id: "m3", creado_por: U(3), datos: { texto: "hola a todos", de: { nombre: "Capataz Inventado" } } }, { id: "m4", creado_por: null, datos: { delAsistente: true, texto: "..." } }],
     indicaciones: [{ id: "i1", fecha: "2026-11-23", creado_por: U(1), datos: { tipo: "tarea", asignadoA: U(3), resumen: "Regar la 53" } }, { id: "i2", fecha: "2026-11-23", creado_por: U(1), datos: { tipo: "tarea", asignadoA: "t-de-catalogo" } }],
+    actividades: [], egresos: [], ingresos: [],
     incidencias: [{ id: "inc1", creado_por: U(3), datos: { desc: "El tractor tira aceite" } }], solicitudes_compra: [],
   };
   const pedir = async (url, opc = {}) => {
     const u = new URL(url), tabla = u.pathname.split("/").pop(), metodo = opc.method || "GET", json = (x, s = 200) => new Response(JSON.stringify(x), { status: s });
-    const pasa = (f) => [...u.searchParams].every(([k, v]) => k === "select" || k === "on_conflict" || (v.startsWith("eq.") ? String(f[k]) === v.slice(3) : v.startsWith("in.(") ? v.slice(4, -1).split(",").includes(String(f[k])) : v === "is.null" ? f[k] == null : true));
+    const pasa = (f) => [...u.searchParams].every(([k, v]) => k === "select" || k === "on_conflict" || k === "limit" || (v.startsWith("not.in.(") ? !v.slice(8, -1).split(",").includes(String(f[k])) : v.startsWith("eq.") ? String(f[k]) === v.slice(3) : v.startsWith("in.(") ? v.slice(4, -1).split(",").includes(String(f[k])) : v === "is.null" ? f[k] == null : true));
     if (metodo === "GET") return json((t[tabla] || []).filter(pasa));
     if (metodo === "POST") { const f = JSON.parse(opc.body); if (t[tabla].some(x => x.llave === f.llave)) return json([]); t[tabla].push(f); return json([f], 201); }
     if (metodo === "PATCH") { const c = JSON.parse(opc.body); t[tabla].filter(pasa).forEach(f => Object.assign(f, c)); return json([]); }
@@ -97,4 +98,32 @@ test("un_aparato_que_ya_no_existe_se_olvida_y_las_llaves_se_generan_solas_la_pri
   assert.equal(f.t.avisos_suscripciones.some(s => s.endpoint.endsWith("/4")), false);
   const g = montar({ conLlaves: false }); await g.llama({ tabla: "chat", id: "m3" });
   assert.deepEqual([g.t.avisos_llaves[0].publica, g.t.avisos_llaves[0].privada], ["PUB-NUEVA", "PRIV-NUEVA"]); assert.equal(g.enviados.length, 3);
+});
+
+test("el_resumen_de_las_7_solo_sale_si_ese_dia_se_registro_algo_y_no_lleva_cifras", async () => {
+  const f = montar(); f.t.perfiles.push({ id: U(6), rol: "dueno" }); f.t.avisos_suscripciones.push({ usuario: U(6), endpoint: "https://push.invalid/6", p256dh: "k", auth: "a" });
+  let r = await f.llama({ programado: "resumen_dia", dia: "2026-12-08" });
+  assert.equal(r.cuerpo.enviados, 0, "un día sin nada registrado no avisa: un aviso vacío diario enseña a no hacerle caso");
+  f.t.eventos.push({ id: "c9", tipo: "conversacion", fecha: "2026-12-08", estado: "vigente", datos: {} });
+  assert.equal((await f.llama({ programado: "resumen_dia", dia: "2026-12-08" })).cuerpo.enviados, 0, "abrir una conversación no es trabajo del día");
+  f.t.eventos.push({ id: "m9", tipo: "marca", fecha: "2026-12-08", estado: "vigente", datos: {} });
+  f.t.egresos.push({ id: "e9", fecha: "2026-12-08", monto: 28000 });
+  r = await f.llama({ programado: "resumen_dia", dia: "2026-12-08" });
+  assert.deepEqual(f.enviados.map(e => e.a).sort(), ["1", "6"], "a la administración y a Dirección; no al agrónomo, al encargado ni a Finanzas");
+  assert.deepEqual([f.enviados[0].titulo, f.enviados[0].url, f.enviados[0].tag], ["Ya está el resumen de hoy", "/?ir=home", "resumen-2026-12-08"]);
+  assert.equal(/28|\$|peso/.test(JSON.stringify(f.enviados)), false, "sin importes: se ve en la pantalla bloqueada");
+  await f.llama({ programado: "resumen_dia", dia: "2026-12-08" });
+  assert.equal(f.enviados.length, 2, "si el reloj llama dos veces, no llega dos veces");
+});
+
+test("el_aviso_del_lunes_va_a_la_administracion_se_puede_apagar_y_sin_secreto_no_sale", async () => {
+  const f = montar({ prefs: [] });
+  assert.equal((await f.llama({ programado: "lunes", dia: "2026-12-14" }, "OTRO")).status, 401);
+  await f.llama({ programado: "lunes", dia: "2026-12-14" });
+  assert.deepEqual(f.enviados.map(e => e.a), ["1"]);
+  const g = montar({ prefs: [{ usuario: U(1), datos: { lunes: false } }] });
+  await g.llama({ programado: "lunes", dia: "2026-12-14" });
+  assert.equal(g.enviados.length, 0, "quien lo apagó no lo recibe");
+  assert.equal((await g.llama({ programado: "otra_cosa", dia: "2026-12-14" })).status, 400);
+  assert.equal((await g.llama({ programado: "lunes", dia: "mañana" })).status, 400);
 });

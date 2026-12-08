@@ -556,7 +556,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
         </div>
         {avisos.dice && <div className="text-xs" style={{ marginTop: 6 }}>{avisos.dice}</div>}
         <div className="text-xs text-muted" style={{ margin: "10px 0 4px" }}>Qué quiero que me avise (vale para todos mis aparatos). El aviso no enseña el texto del mensaje ni importes.</div>
-        {CLASES_DE_AVISO.map(c => (
+        {CLASES_DE_AVISO.filter(c => !c.perfiles || c.perfiles.includes(session.role)).map(c => (
           <label key={c.clave} className="text-sm" style={{ display: "flex", gap: 8, padding: "5px 0" }}>
             <input type="checkbox" disabled={c.obligatorio} checked={c.obligatorio || avisos.prefs[c.clave] !== false} onChange={async e => { const prefs = { ...avisos.prefs, [c.clave]: e.target.checked }; setAvisos(a => ({ ...a, prefs })); await guardarPreferenciasDeAvisos(prefs); }} />
             <span>{c.nombre}{c.obligatorio ? " (siempre llega)" : ""}</span>
