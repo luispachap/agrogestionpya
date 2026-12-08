@@ -716,5 +716,5 @@ html[data-tema="claro"] .num-btn:active{color:#241A04;}
 .tutorial-ayuda.nueva{font-weight:700;color:var(--accent);text-decoration:underline}
 .card.tutorial{margin:10px 16px;border:1px solid var(--accent)}
 .card.tutorial-opinion{margin:10px 16px;border:1px solid var(--gold)}
-.tutorial-img{display:block;width:100%;max-height:300px;object-fit:cover;object-position:top;border:1px solid var(--border);border-radius:8px;margin-top:8px;background:var(--card2)}
+.tutorial-img{display:block;width:100%;height:auto;max-height:46vh;object-fit:contain;border-radius:10px;margin-top:8px;border:1px solid var(--border);background:#0C1207}
 `;
