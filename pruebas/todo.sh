@@ -23,10 +23,10 @@ for t in humo recorrido archivos campo arranque cuentas menu ancho facilidad ree
 done
 # El mapa y el satélite necesitan una copia local de la librería del mapa (no se baja de internet en una prueba).
 if [ -n "$LEAFLET" ] && [ -f "$LEAFLET/leaflet.js" ]; then
-  for t in mapa satelite auditoria_mapa auditoria_varita; do
+  for t in mapa satelite auditoria_mapa auditoria_varita auditoria_recorrido; do
     printf "   %s: " "$t"
     if LEAFLET="$LEAFLET" python3 pruebas/${t}_navegador.py > /tmp/agro_prueba.log 2>&1; then tail -1 /tmp/agro_prueba.log; else tail -3 /tmp/agro_prueba.log; echo "   ^^^ FALLÓ $t"; falla=1; fi
   done
-else echo "   mapa, satelite, auditoria_mapa y auditoria_varita: no se corrieron (falta LEAFLET=/ruta/a/leaflet/dist)"; fi
+else echo "   mapa, satelite, auditoria_mapa, auditoria_varita y auditoria_recorrido: no se corrieron (falta LEAFLET=/ruta/a/leaflet/dist)"; fi
 pkill -f "vite" 2>/dev/null || true
 exit $falla
