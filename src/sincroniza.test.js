@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
+import { mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola, tocaBajarMensajes, mensajesQueFaltan } from "./sincroniza.js";
 
 test("lo_borrado_en_otro_telefono_se_quita_de_este_y_no_revive", () => {
   const local = { tareas: [{ id: "t1", titulo: "regar", _actualizado: "2026-11-01T10:00:00Z" }, { id: "t2", titulo: "podar" }] };
@@ -107,4 +107,24 @@ test("mezclar_dos_veces_lo_mismo_reubica_con_el_mismo_identificador_y_no_duplica
   assert.notEqual(a.reubicados[0].a, mio.id);
   const otro = mezclarConNube({ egresos: [{ ...mio, _nace: "ccc" }] }, { egresos: [deLaNube] });
   assert.notEqual(otro.reubicados[0].a, a.reubicados[0].a, "otro registro distinto se reubica en otro lado");
+});
+
+test("los_mensajes_se_preguntan_cada_5_segundos_en_mensajes_y_cada_30_fuera_y_nunca_escondida_o_sin_señal", () => {
+  assert.equal(tocaBajarMensajes({ ahora: 10000, ultima: 0, enMensajes: true }), true);
+  assert.equal(tocaBajarMensajes({ ahora: 10000, ultima: 6000, enMensajes: true }), false);
+  assert.equal(tocaBajarMensajes({ ahora: 11000, ultima: 6000, enMensajes: true }), true);
+  assert.equal(tocaBajarMensajes({ ahora: 30000, ultima: 6000, enMensajes: false }), false);
+  assert.equal(tocaBajarMensajes({ ahora: 36000, ultima: 6000, enMensajes: false }), true);
+  assert.equal(tocaBajarMensajes({ ahora: 99999, ultima: 0, enMensajes: true, visible: false }), false);
+  assert.equal(tocaBajarMensajes({ ahora: 99999, ultima: 0, enMensajes: true, enLinea: false }), false);
+});
+
+test("de_lo_que_llega_solo_cuenta_lo_nuevo_o_lo_mas_reciente_y_el_mismo_mensaje_no_cuenta_otra_vez", () => {
+  const mio = { id: "m1", texto: "Ya regamos la 53", _actualizado: "2026-12-08T10:00:00Z" };
+  const llegan = [{ id: "m1", texto: "Ya regamos la 53", _actualizado: "2026-12-08T10:00:03Z" }, { id: "m2", texto: "Enterado", _actualizado: "2026-12-08T10:01:00Z" }];
+  assert.deepEqual(mensajesQueFaltan([mio], llegan).map(m => m.id), ["m2"], "mi mensaje, tal cual lo subí, no es novedad aunque la base le ponga otra hora");
+  assert.deepEqual(mensajesQueFaltan([mio], [{ ...mio, propuestas: [{ id: "p1" }], _actualizado: "2026-12-08T10:05:00Z" }]).map(m => m.id), ["m1"], "si el otro lo cambió (confirmó algo), sí");
+  assert.deepEqual(mensajesQueFaltan([{ ...mio, texto: "Ya regamos la 53 y la 51", _actualizado: "2026-12-08T10:09:00Z" }], llegan.slice(0, 1)), [], "lo que yo cambié después no lo pisa lo viejo de la nube");
+  assert.deepEqual(mensajesQueFaltan([mio], [{ ...mio, _borrado: "2026-12-08T11:00:00Z" }]).map(m => m.id), ["m1"], "una lápida sí llega");
+  assert.deepEqual(mensajesQueFaltan([], [{ id: "m9", _borrado: "2026-12-08T11:00:00Z" }]), []);
 });

@@ -61,6 +61,12 @@ with sync_playwright() as p:
     e = datos(A)["egr"]
     caso("al confirmar nace UN gasto de $60 con quién lo dijo y quién lo confirmó", len(e) == 1 and e[0]["monto"] == 60 and e[0]["origen"]["dijo"] == "ENCARGADO DE PRUEBA" and "ADMIN DE PRUEBA" in str(e[0]["origen"]), [(x.get("monto"), x.get("origen")) for x in e])
     caso("subió", subio(A))
+    # LOS MENSAJES LLEGAN EN SEGUNDOS (8 dic): el encargado sigue con el grupo abierto y NO recarga.
+    llego = False
+    for _ in range(24):
+        C.wait_for_timeout(500)
+        if C.locator(".msj-burbuja", has_text="20 pesos el kilo").count(): llego = True; break
+    caso("lo que escribió el administrador le llega al encargado en segundos, sin recargar ni salir de la conversación", llego, plano(C.locator("body").inner_text())[-400:])
     C.reload(); C.wait_for_timeout(4500)
     caso("el encargado, al recargar, ve el gasto confirmado, una sola vez", [x["monto"] for x in datos(C)["egr"]] == [60], [x.get("monto") for x in datos(C)["egr"]])
     ir(C, "chat"); C.locator(".msj-conv", has_text="COMPRAS INVENTADAS").click(); C.wait_for_timeout(2500)

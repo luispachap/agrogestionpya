@@ -116,6 +116,29 @@ export async function leerTodo() {
 //  este aparato ya tiene; se devuelve la nueva para guardarla.
 //  Si una página falla, se avisa (ok: false) y NO se adelanta la marca.
 // ------------------------------------------------------------
+// LOS MENSAJES NUEVOS, sin esperar la bajada de todo (8 dic: en la primera plática real los mensajes tardaban minutos
+// en llegar al otro teléfono, porque sólo venían con la bajada general de cada 5 minutos). Se piden aparte, sólo lo
+// cambiado desde la última vez; la base ya sólo entrega los de las conversaciones que esta cuenta puede leer.
+// Sin `desde`: los 60 más recientes (para saber desde dónde seguir). Nunca truena.
+export const TRASLAPE_DE_MENSAJES_MS = 10 * 60 * 1000;
+export async function leerChatDesde(desde) {
+  if (!supabaseListo) return { ok: false, filas: [], marca: desde || null };
+  try {
+    let q = supabase.from("chat").select("*");
+    // La hora de un mensaje la pone el teléfono que lo mandó, y dos teléfonos no traen el reloj igual: se pregunta desde
+    // diez minutos ANTES de lo último visto. Lo que ya se tiene no cuenta otra vez (`mensajesQueFaltan`).
+    const atras = desde && !isNaN(Date.parse(desde)) ? new Date(Date.parse(desde) - TRASLAPE_DE_MENSAJES_MS).toISOString() : desde;
+    q = desde ? q.gte("actualizado", atras).order("actualizado", { ascending: true }).limit(300) : q.order("actualizado", { ascending: false }).limit(60);
+    const { data, error } = await q;
+    if (error) throw error;
+    const filas = data || [];
+    const marca = filas.reduce((m, f) => (String(f.actualizado || "") > String(m || "") ? f.actualizado : m), desde || null);
+    return { ok: true, filas: filas.map(filaAObjeto), marca };
+  } catch (e) {
+    return { ok: false, filas: [], marca: desde || null, mensaje: e?.message || "error desconocido" };
+  }
+}
+
 export async function leerEventosDesde(desde) {
   if (!supabaseListo) return { ok: false, eventos: [], marca: desde || null };
   const PAGINA = 1000; const vistos = new Map(); let marca = desde || null;

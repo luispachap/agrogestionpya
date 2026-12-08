@@ -766,6 +766,12 @@ Usuarios reales de la app:
   no hay palomitas y nada truena (`hayPalomitas`). **«Recibido» es que su app lo bajó**: con la app cerrada no se marca.
   `pruebas/base/lecturas.test.mjs` (7), `auditoria_mensajes` (24). **La hoja 61 está en `orden.json` pero NO instalada
   en producción: se instala con Luis presente.**
+- **LOS MENSAJES LLEGAN EN SEGUNDOS (8 dic; salió de la llamada con Fito: tardaban minutos).** Aparte de la bajada
+  general de cada 5 min, la app pregunta sólo por el chat (`leerChatDesde`, `tocaBajarMensajes`: cada 5 s con Mensajes
+  abierto, cada 30 s en otra pantalla; nunca escondida ni sin señal) y mete sólo lo que falta (`mensajesQueFaltan`).
+  **La hora de un mensaje la pone el teléfono que lo mandó** (la base sólo sella eventos y bitácora), así que se
+  pregunta desde diez minutos antes de lo último visto (`TRASLAPE_DE_MENSAJES_MS`): no confíes en esa hora como marca
+  exacta. Un mensaje de una conversación que el teléfono no conoce hace bajar también los hechos.
 - **Avisos a una hora** (`avisoProgramado` en `avisar/nucleo.ts`): resumen de las 7 pm (sólo si ese día se registró
   algo) y revisión del lunes; sin cifras, abren el inicio. El reloj de la base está en
   `supabase/pendientes/avisos-a-una-hora.sql`: **NO instalado** (con Luis presente, y antes volver a desplegar `avisar`).

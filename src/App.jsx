@@ -25,7 +25,7 @@ import { TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas,
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
 import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, revisarContrasenaNueva, AVISO_DE_ENLACE, esCorreo, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, debeCerrarse } from "./acceso.js";
-import { estadoDeIA, leerTodo, guardarRegistro, borrarRegistro, leerColeccion, leerConsumo, hayCuentaLigada, leerPreferencias, guardarPreferencias, leerEventosDesde, horaDelServidor, cuandoSelle, misPermisos } from "./dataApi";
+import { estadoDeIA, leerChatDesde, leerTodo, guardarRegistro, borrarRegistro, leerColeccion, leerConsumo, hayCuentaLigada, leerPreferencias, guardarPreferencias, leerEventosDesde, horaDelServidor, cuandoSelle, misPermisos } from "./dataApi";
 import { desfaseDe, selloDeReloj, estadoDelReloj } from "./reloj.js";
 // Pagos al personal: ausencias, lo que corresponde, lo entregado, lo pendiente y los recibos.
 import { ausenciasDe, semanaDe, pagosA, saldosDePrestamos, paraGuardarPrestamo, T_ABONO } from "./pagos.js";
@@ -75,7 +75,7 @@ import { marcarEspacio } from "./espacio.js";
 import { registrarFallo, mandarFallos, vigilarFallos, contextoDeFallos, versionDeLaApp } from "./fallosRed.js";
 import { hayVersionNueva, tocaRevisarVersion, DONDE_PREGUNTAR } from "./version.js";
 import { coincide, subDeParcela, ultimaDe, seDeshace, deshecha } from "./facilidad.js";
-import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
+import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, tocaBajarMensajes, mensajesQueFaltan, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo } from "./maquinaria.js";
 import { TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, DialogosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
 import { perezosa, precargar, bajarTodas } from "./perezosa.jsx";
@@ -1076,6 +1076,31 @@ function AppInner() {
   // Los fallos de la app: se dice en qué pantalla y con qué perfil se está, y lo anotado se manda cada minuto si hay cuenta y señal.
   contextoDeFallos({ pagina: page, perfil: session?.role || "" });   // al pintar, no en un efecto: si la pantalla truena, el efecto ya no corre
   useEffect(() => { const t = setTimeout(mandarFallos, 8000); const c = setInterval(mandarFallos, 60000); return () => { clearTimeout(t); clearInterval(c); }; }, []);
+  // LOS MENSAJES LLEGAN EN SEGUNDOS (8 dic): se preguntan aparte de la bajada general, sólo lo cambiado. Si llega algo de
+  // una conversación que este teléfono todavía no conoce, se bajan también los hechos (ahí viene quién participa).
+  const marcaDeMensajes = useRef(null), ultimaDeMensajes = useRef(0), pidiendoMensajes = useRef(false);
+  useEffect(() => {
+    if (!supabaseListo || !session?.id || !ROLES_CON_MENSAJES.includes(session.role)) return;
+    const vuelta = async () => {
+      if (pidiendoMensajes.current || !tocaBajarMensajes({ ahora: Date.now(), ultima: ultimaDeMensajes.current, enMensajes: page === "chat", visible: document.visibilityState !== "hidden", enLinea: navigator.onLine !== false })) return;
+      pidiendoMensajes.current = true; ultimaDeMensajes.current = Date.now();
+      try {
+        const r = await leerChatDesde(marcaDeMensajes.current);
+        if (r.ok) {
+          marcaDeMensajes.current = r.marca;
+          const nuevos = mensajesQueFaltan(crudoRef.current?.chat || [], r.filas);
+          if (nuevos.length) {
+            setData(prev => mezclarConNube(prev, { chat: nuevos }).datos);
+            const conocidas = new Set((crudoRef.current?.eventos || []).map(e => e.id));
+            if (nuevos.some(m => m.conversacion && m.conversacion !== "general" && !conocidas.has(m.conversacion))) bajarEventosRef.current?.();
+          }
+        }
+      } catch { /* a la siguiente vuelta */ }
+      pidiendoMensajes.current = false;
+    };
+    const t = setInterval(vuelta, 2500); vuelta();
+    return () => clearInterval(t);
+  }, [session?.id, session?.role, page === "chat"]);
   // Las palomitas (hoja 61): lo que este teléfono ya bajó de mis conversaciones queda «recibido», aunque no esté en
   // Mensajes. «Leído» sólo lo pone la pantalla de la conversación abierta.
   useEffect(() => {

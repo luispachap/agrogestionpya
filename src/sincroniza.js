@@ -75,6 +75,26 @@ export function tocaBajar({ ahora, ultima, visible = true, enLinea = true, cada 
   return ahora - ultima >= cada;
 }
 
+// LOS MENSAJES LLEGAN EN SEGUNDOS, no con la bajada de cada 5 minutos: con Mensajes abierto se pregunta cada 5 s; en
+// cualquier otra pantalla, cada 30 s (para el contador de «sin leer» y la palomita de recibido). Escondida o sin
+// señal no se pregunta. Y de lo que llega sólo cuenta lo que este teléfono no tenía o tenía más viejo.
+export const MENSAJES_CADA_MS = { enMensajes: 5000, fuera: 30000 };
+export function tocaBajarMensajes({ ahora, ultima, enMensajes = false, visible = true, enLinea = true }) {
+  if (!enLinea || !visible) return false;
+  return !ultima || ahora - ultima >= (enMensajes ? MENSAJES_CADA_MS.enMensajes : MENSAJES_CADA_MS.fuera);
+}
+export function mensajesQueFaltan(locales = [], llegados = []) {
+  const tengo = new Map((locales || []).map(m => [m.id, m]));
+  const sinHora = (m) => { const { _actualizado, ...resto } = m || {}; return JSON.stringify(resto, Object.keys(resto).sort()); };
+  return (llegados || []).filter(f => {
+    const l = tengo.get(f.id);
+    if (!l) return !f._borrado;                              // lo que nunca tuve y ya está borrado no me hace falta
+    if (!!f._borrado !== !!l._borrado) return true;
+    if (sinHora(f) === sinHora(l)) return false;             // es el mismo: la última fila siempre vuelve a venir
+    return String(f._actualizado || "") > String(l._actualizado || "");
+  });
+}
+
 // ¿Falló por la RED (no hubo respuesta) o porque la base lo RECHAZÓ? Sin respuesta no es culpa del registro: con mala
 // señal cinco intentos se queman en un minuto y el registro se apartaba hasta que alguien picara «reintentar». Una
 // falla de red no gasta intentos: se vuelve a intentar sola. Un rechazo de la base (trae código) sí cuenta.
