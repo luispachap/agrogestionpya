@@ -2,7 +2,7 @@
 // docs/PARTIR-APP.md) TAL CUAL, en el mismo orden, sólo con «export». Lo que aquí vive no depende de ninguna pantalla:
 // por eso una pantalla puede salir a su propio archivo y traer de aquí lo que necesita.
 import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./avisar.js";
-import { unico, idDeCosecha, registrosVivos } from "./calculos.js";
+import { unico, idDeCosecha, registrosVivos, revisarCultivo } from "./calculos.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS } from "./eventos.js";
 import { ajusteVigente, cambiarAjuste, AJUSTES } from "./cuadrillas.js";
@@ -1705,7 +1705,14 @@ export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = f
           {(r.todos ? p.cultivos : p.cultivos.slice(0, CULTIVOS_A_LA_VISTA)).map(c => <button key={c.id} className="preg-op" onClick={() => { setR({ cultivoId: c.id }); setDice(null); }}>{c.emoji ? `${c.emoji} ` : ""}{c.nombre}</button>)}
           {!r.todos && p.cultivos.length > CULTIVOS_A_LA_VISTA && <button className="preg-op preg-op-suave" aria-label="Ver los demás cultivos" onClick={() => setR({ todos: true })}>Otro cultivo…</button>}
           <button className="preg-op preg-op-suave" onClick={() => guardar({ descanso: true })}>Nada: está en descanso</button>
-          {!p.cultivos.length && <div className="text-xs text-muted">Todavía no hay cultivos dados de alta: se agregan en Variedades.</div>}
+          {!r.nuevo && (r.todos || p.cultivos.length <= CULTIVOS_A_LA_VISTA) && <button className="preg-op preg-op-suave" aria-label="Agregar un cultivo que no está" onClick={() => setR(a => ({ ...a, todos: true, nuevo: { nombre: "", duracionDias: "" } }))}>No está aquí: agregarlo</button>}
+          {r.nuevo && <div style={{ flexBasis: "100%", marginTop: 6 }} aria-label="Cultivo nuevo">
+            <div className="inp-row">
+              <div className="form-group" style={{ flex: 2, margin: 0 }}><label className="form-label">Cultivo</label><input className="inp" aria-label="Nombre del cultivo nuevo" placeholder="Ej: Jitomate" value={r.nuevo.nombre} onChange={e => setR(a => ({ ...a, nuevo: { ...a.nuevo, nombre: e.target.value } }))} /></div>
+              <div className="form-group" style={{ flex: 1, margin: 0 }}><label className="form-label">Días a cosecha</label><input type="number" className="inp" aria-label="Días de la siembra a la cosecha" value={r.nuevo.duracionDias} onChange={e => setR(a => ({ ...a, nuevo: { ...a.nuevo, duracionDias: e.target.value } }))} /></div>
+            </div>
+            <button className="btn btn-accent btn-sm" style={{ marginTop: 6 }} onClick={() => { const c = revisarCultivo({ ...r.nuevo, duracionDias: Number(r.nuevo.duracionDias) }, data.cultivos || []); if (!c.ok) { setDice({ ok: false, txt: c.dice }); return; } add("cultivos", c.cultivo); setR({ cultivoId: c.cultivo.id }); setDice(null); }}>Agregar y seguir</button>
+          </div>}
         </div>}
         {p.forma === "cultivo" && r.cultivoId && <>
           <div className="preg-opciones" role="group" aria-label="Mes de siembra">
