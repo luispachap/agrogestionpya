@@ -648,6 +648,14 @@ Usuarios reales de la app:
   agrícola de Calera (una sola fecha juntaba parcelas; crecer desde el toque se desbordaba): **si cambias el método,
   pruébalo otra vez con imágenes reales**, no sólo con las sintéticas. Recorrido: `auditoria_varita_navegador.py` (27, sin red).
   Los recortes de mentira se escriben con `pruebas/apoyo/geotiff_a_mano.mjs`.
+- **EL RECORRIDO DE PARCELAS (Luis, 7 dic: «me voy a ir yo al rancho a registrar todo»; `src/recorrido.js`).** Mapa → ⇢
+  (o «Recorrer las parcelas una por una» en la lista de sin límite; sólo administración): parcela por parcela, su límite
+  (varita o trazo; al guardar regresa al recorrido), hectáreas, cultivo y foto, y «Guardar y seguir» a la siguiente que le
+  falte algo (`siguienteDelRecorrido`). **No guarda nada propio**: lo que falta sale de lo que ya está (`faltaDe`), así
+  que se retoma solo al recargar o en otro teléfono; saltar es sólo de esa vuelta. Las hectáreas no cambian solas: se
+  ofrece la medida del mapa y la persona la pone (queda `superficieDe` y `superficieAntes`). Con un ciclo en el Calendario
+  el cultivo no se pregunta. «Ordenar por dónde estoy» va de la más cercana a la siguiente. Tocar una parcela en el mapa
+  la escoge (no abre su ficha). Recorrido: `auditoria_recorrido_navegador.py` (21, sin red).
 - **`src/ciclos.js`: el cultivo de una parcela DEPENDE DE LA FECHA.** Sale del
   ciclo (`siembras`) que la parcela tenía ese día (`cultivoEn`, `partesDe`),
   no de `parcela.cultivo`. Un ciclo terminado sigue contando en sus fechas;
@@ -1271,7 +1279,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **406 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
+2. `npm run build` — debe decir "✓ built" y transformar **408 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.

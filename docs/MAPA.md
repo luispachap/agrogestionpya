@@ -127,6 +127,12 @@ queda seleccionada». Mapa → ✦ (o «✦ Tocarla» en la lista de parcelas si
   medidas y la persona las cambia si sabe otras. Más chico / Más grande cambian qué tanto es muro, sin volver a bajar.
 - **Lo que falta:** probarla en campo con las parcelas del rancho.
 
+**El recorrido de parcelas (7 dic).** Mapa → ⇢: una por una, límite (varita o trazo), hectáreas, cultivo y foto, y a la
+siguiente que le falte algo. No guarda nada propio (lo que falta se calcula de lo que ya está), así que se retoma solo.
+«Ordenar por dónde estoy» las acomoda de la más cercana a la siguiente. Es para una mañana en el rancho: dejar el mapa
+completo sin brincar entre pantallas. Funciona sin señal (lo bajado de satélite no: la varita necesita señal la primera
+vez en cada zona; trazar a mano no).
+
 ## 4. Etapa 3 — drones: qué se puede y qué no
 
 Ya existe: subir fotos sueltas del dron, leer su posición y fecha, saber de qué parcela son y compararlas en el
