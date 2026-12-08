@@ -40,6 +40,8 @@ with sync_playwright() as p:
         pg = ctx.new_page(); pg.dialogos = []; pg.respuesta = ""
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400]))
         pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept(pg.respuesta) if d.type == "prompt" else d.accept()))
+        # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
+        pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
         pg.on("request", lambda r: almacen.append(r.url) if "/storage/" in r.url and r.method in ("POST", "PUT") else None)
         pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
         if cuenta:

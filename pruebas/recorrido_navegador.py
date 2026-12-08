@@ -52,6 +52,8 @@ with sync_playwright() as p:
         pg = ctx.new_page(); pg.errores = []
         pg.on("pageerror", lambda e: pg.errores.append(str(e)))
         pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept() if pg.aceptar else d.dismiss()))
+        # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
+        pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
         pg.dialogos = []; pg.aceptar = False
         return pg
 

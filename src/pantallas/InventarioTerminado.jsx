@@ -1,5 +1,6 @@
 // La pantalla «InventarioTerminado» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -40,7 +41,7 @@ function InventarioTerminado({ data, add, upd, session, onClose }) {
   const totalKg = terminados.reduce((s, t) => s + (t.kg || 0), 0);
 
   const guardarEntrada = () => {
-    if ((parseFloat(ent.cajas) || 0) <= 0 && (parseFloat(ent.kg) || 0) <= 0) { alert("Captura cajas o kilos"); return; }
+    if ((parseFloat(ent.cajas) || 0) <= 0 && (parseFloat(ent.kg) || 0) <= 0) { avisar("Captura cajas o kilos"); return; }
     entradaTerminado(data, add, upd, { ...ent, registradoPor: { rol: session.role, id: session.id, nombre: session.nombre } });
     setEnt({ ...ENT0, cultivo: ent.cultivo, calibre: ent.calibre });
     setShowEntrada(false);
@@ -48,7 +49,7 @@ function InventarioTerminado({ data, add, upd, session, onClose }) {
 
   const guardarAjuste = (t) => {
     // Cambiar cuánto ajo terminado hay sin decir por qué es mover producto sin rastro: el motivo es obligatorio.
-    if (!String(aj.motivo || "").trim()) { alert("Falta el motivo del ajuste (conteo físico, merma, error de captura…). Sin motivo no se cambia el inventario."); return; }
+    if (!String(aj.motivo || "").trim()) { avisar("Falta el motivo del ajuste (conteo físico, merma, error de captura…). Sin motivo no se cambia el inventario."); return; }
     ajustarTerminado(data, upd, {
       terminadoId: t.id,
       nuevasCajas: aj.cajas === "" ? t.cajas : aj.cajas,

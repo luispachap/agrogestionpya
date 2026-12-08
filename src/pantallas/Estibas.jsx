@@ -1,5 +1,6 @@
 // La pantalla «Estibas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmtN, totalCosecha, cerrarTarima } from "../calculos";
@@ -57,18 +58,18 @@ function Estibas({ data, add, upd, session, onClose }) {
   const crearMasivo = () => {
     const num = parseInt(masForm.numEstibas) || 0;
     const cajasBase = parseFloat(masForm.cajasCadaUna) || 0;
-    if (num <= 0) { alert("¿Cuántas estibas vas a dar de alta?"); return; }
-    if (cajasBase <= 0) { alert("¿Cuántas cajas tiene cada estiba?"); return; }
+    if (num <= 0) { avisar("¿Cuántas estibas vas a dar de alta?"); return; }
+    if (cajasBase <= 0) { avisar("¿Cuántas cajas tiene cada estiba?"); return; }
 
     // Resolver origen/parcela
     let parcelaId = "", siembraId = "", consumosBarbecho = null, etiquetaOrigen = "";
     if (masForm.origenTipo === "parcela") {
-      if (!masForm.siembraId) { alert("Elige la parcela / siembra de origen"); return; }
+      if (!masForm.siembraId) { avisar("Elige la parcela / siembra de origen"); return; }
       const sb = (data.siembras || []).find(s => s.id === masForm.siembraId);
       if (sb) { parcelaId = sb.parcelaId; siembraId = sb.id; etiquetaOrigen = nombreParcela(sb.parcelaId); }
     } else {
       // Limpio que hereda de UNA estiba de barbecho ya registrada
-      if (!masForm.barbechoId) { alert("Elige la estiba de barbecho de origen"); return; }
+      if (!masForm.barbechoId) { avisar("Elige la estiba de barbecho de origen"); return; }
       consumosBarbecho = masForm.barbechoId;
       const bb = estibas.find(e => e.id === masForm.barbechoId);
       etiquetaOrigen = bb ? bb.codigo : "";
@@ -105,14 +106,14 @@ function Estibas({ data, add, upd, session, onClose }) {
   const guardar = () => {
     const nCajas = parseFloat(form.cajas) || 0;
     if (fase === "barbecho") {
-      if (!form.siembraId) { alert("Elige la parcela/siembra de origen"); return; }
-      if (nCajas <= 0) { alert("Captura el número de cajas"); return; }
+      if (!form.siembraId) { avisar("Elige la parcela/siembra de origen"); return; }
+      if (nCajas <= 0) { avisar("Captura el número de cajas"); return; }
     } else {
       const consumoArr = Object.entries(consumos).filter(([, v]) => (parseFloat(v) || 0) > 0);
       // Sin origen registrado: se permite (el ajo ya puede estar en limpio sin
       // barbecho capturado), pero con aviso claro de que quedará huérfana.
       if (consumoArr.length === 0) {
-        if (nCajas <= 0) { alert("Captura el número de cajas de la estiba"); return; }
+        if (nCajas <= 0) { avisar("Captura el número de cajas de la estiba"); return; }
         const seguir = window.confirm(`Esta estiba se registrará SIN estiba de origen: no tendrá trazabilidad hasta parcela (quedará huérfana). ¿Continuar?`);
         if (!seguir) return;
       }
@@ -120,7 +121,7 @@ function Estibas({ data, add, upd, session, onClose }) {
       for (const [id, v] of consumoArr) {
         const e = estibas.find(x => x.id === id);
         if (e && (parseFloat(v) || 0) > saldoDe(e)) {
-          alert(`No puedes tomar ${v} cajas de ${e.codigo}: solo tiene ${saldoDe(e)} disponibles.`); return;
+          avisar(`No puedes tomar ${v} cajas de ${e.codigo}: solo tiene ${saldoDe(e)} disponibles.`); return;
         }
       }
     }
@@ -465,7 +466,7 @@ function Estibas({ data, add, upd, session, onClose }) {
                         if (motivo == null) return;
                       } else if (!window.confirm(`Cerrar la tarima ${e.codigo}. Ya no aparecerá como origen en la corrida. ¿Confirmar?`)) return;
                       const r = cerrarTarima(e, { saldo, motivo, quien: { id: session.id, nombre: session.nombre, rol: session.role }, cuando: new Date().toISOString() });
-                      if (!r.ok) { alert(r.dice); return; }
+                      if (!r.ok) { avisar(r.dice); return; }
                       upd("estibas", r.estiba);
                     }}>cerrar</button>
                   )}

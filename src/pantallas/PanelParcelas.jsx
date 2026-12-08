@@ -1,5 +1,6 @@
 // La pantalla «PanelParcelas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmtN, estaCritico } from "../calculos";
@@ -231,7 +232,7 @@ function BitacoraParcela({ data, add, del, parcelaId, session, onClose, embedded
   const tipoInfo = (t) => TIPOS_BITACORA.find(x => x.v === t) || TIPOS_BITACORA[5];
 
   const guardar = () => {
-    if (!form.texto.trim()) { alert("Escribe la nota."); return; }
+    if (!form.texto.trim()) { avisar("Escribe la nota."); return; }
     const siembra = (data.siembras || []).find(s => s.parcelaId === parcelaId && s.estado !== "cosechada");
     add("bitacora", {
       parcelaId,

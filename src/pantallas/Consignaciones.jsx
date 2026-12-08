@@ -1,5 +1,6 @@
 // La pantalla «Consignaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -71,8 +72,8 @@ function Consignaciones({ data, add, upd, session, onClose }) {
   const creditosActivos = vivos(data.creditos).filter(c => c.estado !== "pagado");
 
   const hacerLiquidacion = (emb) => {
-    if ((parseFloat(liq.monto) || 0) <= 0) { alert("Captura el monto que pagó el cliente"); return; }
-    if (liq.forma === "deuda" && !liq.creditoId) { alert("Elige a qué deuda se abona"); return; }
+    if ((parseFloat(liq.monto) || 0) <= 0) { avisar("Captura el monto que pagó el cliente"); return; }
+    if (liq.forma === "deuda" && !liq.creditoId) { avisar("Elige a qué deuda se abona"); return; }
     liquidarEmbarque(data, add, upd, {
       embarque: emb, ...liq,
       registradoPor: { rol: session.role, id: session.id, nombre: session.nombre },

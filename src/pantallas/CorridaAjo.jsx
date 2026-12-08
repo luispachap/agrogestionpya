@@ -1,5 +1,6 @@
 // La pantalla «CorridaAjo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { origenDeLaMesa, calidadPorOrigen, tendenciaDeCalidad, unico } from "../calculos.js";
 import { useState, useEffect, useRef } from "react";
 import { LLAVES } from "../supabase";
@@ -133,7 +134,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
     const motivo = window.prompt(pregunta);
     if (motivo == null) return;
     const r = quitarDeLaCorrida(lista, id, { tipo, motivo, hora: horaActual, quien: session?.nombre || "" });
-    if (!r.ok) { alert(r.dice); return; }
+    if (!r.ok) { avisar(r.dice); return; }
     poner(r.lista); setQuitados(q => [...q, r.quitado]);
   };
   const borrarPlastico = (id) => quitar("limpio", plasticoEventos, setPlasticoEventos, id, "¿Por qué se quita esta entrada de limpio?");
@@ -162,7 +163,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
   const [pedirConteo, setPedirConteo] = useState(false); // bandera del recordatorio
   const registrarConteoFisico = () => {
     const limpioQueda = parseFloat(conteoInput);
-    if (isNaN(limpioQueda) || limpioQueda < 0) { alert("¿Cuántas cajas de limpio quedan ahora?"); return; }
+    if (isNaN(limpioQueda) || limpioQueda < 0) { avisar("¿Cuántas cajas de limpio quedan ahora?"); return; }
     const cartonAcum = calibresNum.reduce((s, c) => s + (contador[c] || 0), 0) + estibasCerradas.reduce((s, e) => s + (e.cajas || 0), 0);
     setConteos(cs => [...cs, { id: `cf${unico()}`, hora: horaActual, limpioQueda, cartonAcum }]);
     setConteoInput(""); setPedirConteo(false);
@@ -255,14 +256,14 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
   const malosDe = q => ["abierto", "calavereado", "hongo"].reduce((s, k) => s + (parseFloat(q[k]) || 0), 0);
   const pctBueno = q => { const t = parseFloat(q.totalCabezas) || 0; return t > 0 ? (t - malosDe(q)) / t : 0; };
   const guardarCalidad = () => {
-    if (!cal.totalCabezas || (parseFloat(cal.totalCabezas) || 0) <= 0) { alert("Captura el total de cabezas muestreadas"); return; }
+    if (!cal.totalCabezas || (parseFloat(cal.totalCabezas) || 0) <= 0) { avisar("Captura el total de cabezas muestreadas"); return; }
     // Sin hora tecleada, la hora es la de ahora; y cuándo se capturó desempata dos muestras del mismo minuto. Sin eso la
     // tendencia comparaba al revés (la muestra vieja contra la nueva).
     // Qué había en la mesa y de qué parcelas venía (Luis, 23 nov): la calidad queda ligada a su origen y al ritmo.
     const enMesa = modoRevoltura ? poolIds : (estibaOrigenId ? [estibaOrigenId] : poolIds);
     add("control_corrida", { id: `cq${unico()}`, tipo: "calidad", corridaFolio: folioCorrida, ...cal, hora: cal.hora || horaActual, capturado: new Date().toISOString(), malos: malosDe(cal), pctBueno: pctBueno(cal), ritmo: ritmoActual,
       origen: origenDeLaMesa({ estibas: data.estibas || [], enMesa, modo: modoRevoltura ? "revoltura" : "preciso" }), registradoPor: { rol: session.role, id: session.id, nombre: session.nombre } });
-    alert(`Muestreo guardado. ${(pctBueno(cal) * 100).toFixed(1)}% de bueno.`);
+    avisar(`Muestreo guardado. ${(pctBueno(cal) * 100).toFixed(1)}% de bueno.`);
     setCal({ ...Q0, calibre: cal.calibre });
     setSugerirCalidad(false);
   };
@@ -279,7 +280,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
   const registrarAparte = () => {
     const cajas = parseFloat(aparte.cajas) || 0;
     const kilos = parseFloat(aparte.kilos) || 0;
-    if (cajas <= 0 && kilos <= 0) { alert("Captura cajas o kilos de esta categoría"); return; }
+    if (cajas <= 0 && kilos <= 0) { avisar("Captura cajas o kilos de esta categoría"); return; }
     add("control_corrida", {
       id: `ca${unico()}`, tipo: "aparte", corridaFolio: folioCorrida, fecha: today(),
       categoria: aparte.categoria, cajas, kilos, nota: aparte.nota,
@@ -290,7 +291,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
     // precio es el de cuando se venden. (Antes entraban al almacén como artículos sin precio; lo que haya ahí se sigue leyendo.)
     entradaTerminado(data, add, upd, { cultivo: cultivo || "Ajo", calibre: aparte.categoria, cajas, kg: kilos, fecha: today(),
       nota: `Corrida ${folioCorrida || ""} · categoría aparte${aparte.nota ? ` · ${aparte.nota}` : ""}`.replace(/\s+/g, " ").trim(), registradoPor: { rol: session.role, id: session.id, nombre: session.nombre } });
-    alert(`${aparte.categoria}: ${cajas ? `${fmtN(cajas)} cajas` : ""}${cajas && kilos ? " · " : ""}${kilos ? `${fmtN(kilos)} kg` : ""} al ajo terminado, para venderse.`);
+    avisar(`${aparte.categoria}: ${cajas ? `${fmtN(cajas)} cajas` : ""}${cajas && kilos ? " · " : ""}${kilos ? `${fmtN(kilos)} kg` : ""} al ajo terminado, para venderse.`);
     setAparte({ categoria: aparte.categoria, cajas: "", kilos: "", nota: "" });
   };
   const registrosAparte = (data.control_corrida || []).filter(c => c.tipo === "aparte").sort((a, b) => (b.fecha || "").localeCompare(a.fecha || "")).slice(0, 15);
@@ -487,7 +488,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
   // Iniciar el cierre de una estiba de un calibre
   const iniciarCierre = (cal) => {
     const cajas = contador[cal] || 0;
-    if (cajas <= 0) { alert("Este calibre no tiene cajas aún"); return; }
+    if (cajas <= 0) { avisar("Este calibre no tiene cajas aún"); return; }
     setCerrando({ calibre: cal, cajas });
     setPesoBruto("");
   };
@@ -875,7 +876,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
                   <button className="btn btn-outline btn-sm" onClick={() => setAltaRapida(null)}>Cancelar</button>
                   <button className="btn btn-accent btn-sm" style={{ flex: 1 }} onClick={() => {
                     const cj = parseFloat(altaRapida.cajas) || 0;
-                    if (cj <= 0) { alert("¿Cuántas cajas trae la tarima?"); return; }
+                    if (cj <= 0) { avisar("¿Cuántas cajas trae la tarima?"); return; }
                     let sb = null;
                     if (altaRapida.parcelaId) sb = (data.siembras || []).find(s => s.parcelaId === altaRapida.parcelaId && s.estado !== "cancelada");
                     const nueva = crearEstiba(data, add, upd, {
@@ -900,7 +901,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
                   <input type="number" className="inp" placeholder="¿Cuántas cajas trae?" value={nuevaLimpioCajas} onChange={e => setNuevaLimpioCajas(e.target.value)} style={{ flex: 1 }} />
                   <button className="btn btn-accent btn-sm" onClick={() => {
                     const cj = parseFloat(nuevaLimpioCajas) || 0;
-                    if (cj <= 0) { alert("Captura cuántas cajas trae la tarima"); return; }
+                    if (cj <= 0) { avisar("Captura cuántas cajas trae la tarima"); return; }
                     const nueva = crearEstiba(data, add, upd, {
                       fase: "limpia", cajas: cj, cultivo, consumos: [], cajasSinOrigen: cj,
                       nota: "Registrada desde la corrida (sin barbecho previo)",

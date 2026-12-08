@@ -1,5 +1,6 @@
 // La pantalla «NominaSemanal» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { paraElBanco } from "../sobres.js";
 import { useState, useEffect, useMemo } from "react";
@@ -673,10 +674,10 @@ function PanelAsistencia({ data, add, upd, session, ini, fin, semanas, mo, cerra
   };
   const cuandoDe = (iso) => `${fechaLocal(new Date(iso))}, ${horaCorta(iso)}`;
   const cancelarDec = (id) => {
-    if (cerrada) { alert(SEMANA_CERRADA); return; }
+    if (cerrada) { avisar(SEMANA_CERRADA); return; }
     const motivo = prompt("¿Por qué se cancela esta decisión? Queda escrito con tu nombre."); if (!motivo || !motivo.trim()) return;
     const ev = (data.eventos || []).find(x => x.id === id); const r = ev && cancelarEvento(ev, { motivo: motivo.trim(), quien: quienDe(session), cuando: new Date().toISOString() });
-    if (r?.ok) upd("eventos", r.evento); else if (r?.dice) alert(r.dice);
+    if (r?.ok) upd("eventos", r.evento); else if (r?.dice) avisar(r.dice);
   };
   const historial = historialDeDecisiones(data.eventos || [], { desde: ini, hasta: fin });
   const nombreDeQuien = (id) => (data.trabajadores || []).find(t => t.id === id)?.nombre || (data.encargados || []).find(t => t.id === id)?.nombre || "—";
@@ -958,10 +959,10 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null }) {
   // Aplica el descuento como abono a los préstamos del trabajador (el más viejo primero).
   // Cada préstamo es un registro distinto: una actualización por cada uno (sin pisarse).
   const aplicarDescuento = (r) => {
-    if (r.descuento <= 0) { alert("Captura un descuento mayor a cero"); return; }
+    if (r.descuento <= 0) { avisar("Captura un descuento mayor a cero"); return; }
     // Cada abono es un movimiento propio, con la semana a la que pertenece: de ahí lo toma el cálculo de la semana.
     const ab = abonar({ permitido: puedeOp("autorizar_pagos"), prestamos: vivos(data.prestamos).filter(x => x.trabajadorId === r.p.id && x.estado === "activo"), monto: r.descuento, semana: { desde: ini, hasta: fin }, nota: `Pago de la semana ${ini} a ${fin}`, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
-    if (!ab.ok) { alert(ab.dice); return; }
+    if (!ab.ok) { avisar(ab.dice); return; }
     ab.eventos.forEach(e => add("eventos", e));
     const abonado = ab.abonado;
     setAplicados(a => ({ ...a, [r.p.id]: (a[r.p.id] || 0) + abonado }));

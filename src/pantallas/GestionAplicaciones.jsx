@@ -1,5 +1,6 @@
 // La pantalla «GestionAplicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useEffect } from "react";
 import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE } from "../antesDeAplicar.js";
@@ -52,7 +53,7 @@ function descargarTexto(texto, a) {
     document.body.removeChild(el);
     URL.revokeObjectURL(url);
   } catch (e) {
-    alert("No se pudo generar el archivo: " + e.message);
+    avisar("No se pudo generar el archivo: " + e.message);
   }
 }
 
@@ -92,12 +93,12 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
   const [haNueva, setHaNueva] = useState("");
   const ponerHectareas = () => {
     const h = Number(String(haNueva).replace(",", "."));
-    if (!(h > 0)) { alert("Escribe cuántas hectáreas son (un número mayor que cero)."); return; }
+    if (!(h > 0)) { avisar("Escribe cuántas hectáreas son (un número mayor que cero)."); return; }
     upd("parcelas", { ...parcelaSel, hectareas: Math.round(h * 100) / 100 }); setHaNueva("");
   };
 
   const agregarProducto = () => {
-    if (!prod.nombre || !prod.dosis) { alert("Falta nombre o dosis del producto"); return; }
+    if (!prod.nombre || !prod.dosis) { avisar("Falta nombre o dosis del producto"); return; }
     const dosis = parseFloat(prod.dosis) || 0;
     const total = dosis * superficie;
     setForm(f => ({ ...f, productos: [...f.productos, { ...prod, dosis, total }] }));
@@ -105,8 +106,8 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
   };
 
   const guardar = (asi) => {
-    if (!form.parcelaId) { alert("Elige una parcela"); return; }
-    if ((form.productos || []).length === 0) { alert("Agrega al menos un producto"); return; }
+    if (!form.parcelaId) { avisar("Elige una parcela"); return; }
+    if ((form.productos || []).length === 0) { avisar("Agrega al menos un producto"); return; }
     if ((form.aplicaron || []).length === 0 && asi !== true) { setAvisoSinAplicador(true); return; }
     // El total de cada producto se saca AL GUARDAR, con la superficie de ese momento (si las hectáreas se pusieron después
     // de agregar el producto, el total que traía era de cuando no las había).
@@ -143,7 +144,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
       });
     }
     setForm(F0); setShowForm(false); setAvisoSinAplicador(false);
-    if (costoAplicacion > 0) alert(`Aplicación registrada. Se descontó del inventario y se cargó ${fmt(costoAplicacion)} a la parcela.`);
+    if (costoAplicacion > 0) avisar(`Aplicación registrada. Se descontó del inventario y se cargó ${fmt(costoAplicacion)} a la parcela.`);
   };
 
   if (detalle) {
@@ -201,7 +202,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
           {!estaCancelado(a) && <button className="btn btn-danger" onClick={() => {
             const motivo = window.prompt("¿Por qué se cancela esta aplicación? (por ejemplo: se capturó por error, no se aplicó). El producto regresa al almacén y su costo se cancela.");
             if (motivo == null) return;
-            if (!motivo.trim()) { alert("Hace falta decir por qué se cancela."); return; }
+            if (!motivo.trim()) { avisar("Hace falta decir por qué se cancela."); return; }
             const quien = session.nombre || "—", cuando = new Date().toISOString();
             upd("aplicaciones", marcarCancelado(a, { motivo, quien, cuando }));
             (data.egresos || []).filter(e => e.aplicacionId === a.id && !estaCancelado(e)).forEach(e => upd("egresos", marcarCancelado(e, { motivo: `Se canceló la aplicación: ${motivo}`, quien, cuando })));

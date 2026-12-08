@@ -1,5 +1,6 @@
 // La pantalla «RegistroMasivo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -86,8 +87,8 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
   });
 
   const enviar = () => {
-    if (!parcelaId || !tipo) { alert("Falta parcela o actividad"); return; }
-    if (seleccionados.length === 0 && cuadrillasSel.length === 0 && externosSel.length === 0) { alert("Selecciona al menos un trabajador, cuadrilla o externo"); return; }
+    if (!parcelaId || !tipo) { avisar("Falta parcela o actividad"); return; }
+    if (seleccionados.length === 0 && cuadrillasSel.length === 0 && externosSel.length === 0) { avisar("Selecciona al menos un trabajador, cuadrilla o externo"); return; }
     const _sb = siembraEnFecha(data, parcelaId, fecha);
     const maq = data.maquinaria.find(m => m.id === maquinariaId);
     let idxGlobal = 0;
@@ -222,7 +223,7 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
                 {data.maquinaria.map(m => <option key={m.id} value={m.id}>{m.emoji} {m.nombre} ({fmt(m.costo_hora)}/h)</option>)}
               </select>
             </div>
-            <div className="gap-row mt-2"><button className="btn btn-accent" onClick={() => { if (!parcelaId || !tipo) { alert("Falta parcela o actividad"); return; } setPaso(2); }}>Continuar →</button></div>
+            <div className="gap-row mt-2"><button className="btn btn-accent" onClick={() => { if (!parcelaId || !tipo) { avisar("Falta parcela o actividad"); return; } setPaso(2); }}>Continuar →</button></div>
           </>
         )}
 
@@ -351,7 +352,7 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
             )}
             <div className="gap-row mt-2">
               <button className="btn btn-outline" style={{ flex: "0 0 auto", width: "auto", padding: "14px 20px" }} onClick={() => setPaso(1)}>‹</button>
-              <button className="btn btn-accent" onClick={() => { if (seleccionados.length === 0 && cuadrillasSel.length === 0 && externosSel.length === 0) { alert("Selecciona al menos uno"); return; } setPaso(3); }}>Continuar →</button>
+              <button className="btn btn-accent" onClick={() => { if (seleccionados.length === 0 && cuadrillasSel.length === 0 && externosSel.length === 0) { avisar("Selecciona al menos uno"); return; } setPaso(3); }}>Continuar →</button>
             </div>
           </>
         )}

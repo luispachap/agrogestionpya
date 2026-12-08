@@ -1,5 +1,6 @@
 // La pantalla «SolicitudesCompra» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { movimientoDeSiempre, instanteDe } from "../movimientos.js";
@@ -58,7 +59,7 @@ function SolicitudesCompra({ data, add, upd, del, setInv, aplicarLote, session, 
     const nombre = itemTmp.insumoId
       ? (data.inventario.find(i => i.id === itemTmp.insumoId)?.nombre || itemTmp.nombre)
       : itemTmp.nombre.trim();
-    if (!nombre) { alert("Escribe o elige un producto."); return; }
+    if (!nombre) { avisar("Escribe o elige un producto."); return; }
     const inv = itemTmp.insumoId ? data.inventario.find(i => i.id === itemTmp.insumoId) : null;
     setForm(f => ({
       ...f,
@@ -77,7 +78,7 @@ function SolicitudesCompra({ data, add, upd, del, setInv, aplicarLote, session, 
   const quitarItem = (id) => setForm(f => ({ ...f, items: f.items.filter(x => x.id !== id) }));
 
   const guardar = () => {
-    if (form.items.length === 0) { alert("Agrega al menos un producto a la solicitud."); return; }
+    if (form.items.length === 0) { avisar("Agrega al menos un producto a la solicitud."); return; }
     add("solicitudes_compra", {
       fecha: today(),
       paraCuando: form.paraCuando,
@@ -350,9 +351,9 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
     // Validar
     for (const l of lineas) {
       const cant = parseFloat(l.cantidad) || 0;
-      if (cant <= 0) { alert("Cada producto necesita una cantidad mayor a cero."); return; }
-      if (l.insumoId === "__nuevo__" && !l.nombreNuevo.trim()) { alert("Escribe el nombre del insumo nuevo."); return; }
-      if (l.insumoId === "__nuevo__") { const rv = revisarArticulo({ nombre: l.nombreNuevo, unidad: l.unidad }, data.inventario); if (!rv.ok) { alert(rv.dice); return; } }
+      if (cant <= 0) { avisar("Cada producto necesita una cantidad mayor a cero."); return; }
+      if (l.insumoId === "__nuevo__" && !l.nombreNuevo.trim()) { avisar("Escribe el nombre del insumo nuevo."); return; }
+      if (l.insumoId === "__nuevo__") { const rv = revisarArticulo({ nombre: l.nombreNuevo, unidad: l.unidad }, data.inventario); if (!rv.ok) { avisar(rv.dice); return; } }
     }
     if (guardando) return;
     setGuardando(true);
@@ -410,7 +411,7 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
     aplicarLote(ops);
     movimientos.forEach(ev => add("eventos", ev));
 
-    alert("Compra registrada: los productos entraron al inventario y el gasto quedó en finanzas.");
+    avisar("Compra registrada: los productos entraron al inventario y el gasto quedó en finanzas.");
     onHecho && onHecho();
   };
 

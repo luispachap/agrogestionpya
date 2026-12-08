@@ -1,5 +1,6 @@
 // La pantalla «AgronomoIndicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -118,7 +119,7 @@ function AgronomoIndicaciones({ data, add, upd, del, setInv, session, onClose })
   const destinatarios = operadores.length > 0 ? operadores : data.trabajadores;
 
   const guardar = () => {
-    if (!form.asignadoA || !form.titulo) { alert("Falta destinatario o indicación"); return; }
+    if (!form.asignadoA || !form.titulo) { avisar("Falta destinatario o indicación"); return; }
     add("tareas", {
       ...form, id: `ta${unico()}`, fecha: today(),
       asignadoPor: session.id, estado: "pendiente", origen: "agronomo",
@@ -242,7 +243,7 @@ function CompletarIndicacionModal({ tarea, data, add, upd, setInv, session, onCl
 
   const guardar = () => {
     if (tieneInsumo && cantidadNum <= 0) {
-      alert("Indica cuánto insumo se aplicó realmente.");
+      avisar("Indica cuánto insumo se aplicó realmente.");
       return;
     }
     if (tieneInsumo && insumo && cantidadNum > (insumo.existencia || 0)) {
@@ -257,7 +258,7 @@ function CompletarIndicacionModal({ tarea, data, add, upd, setInv, session, onCl
       if (onCompletado) onCompletado(r);
       onClose();
     } catch (e) {
-      alert("No se pudo registrar: " + (e.message || e));
+      avisar("No se pudo registrar: " + (e.message || e));
       setGuardando(false);
     }
   };

@@ -64,6 +64,8 @@ with sync_playwright() as p:
     pg = ctx.new_page(); errores = []; dialogos = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
     pg.on("dialog", lambda d: (dialogos.append(d.message), d.accept("INICIO") if d.type == "prompt" else d.accept()))
+    # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
+    pg.expose_function("avisoDeLaApp", lambda m: dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
     pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("() => localStorage.clear()"); pg.reload(); pg.wait_for_timeout(1200)
 
     # ── 0 · volver del correo de confirmación ──

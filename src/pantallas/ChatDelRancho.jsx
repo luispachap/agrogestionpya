@@ -1,5 +1,6 @@
 // La pantalla «ChatDelRancho» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -213,7 +214,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
   };
   const abrirDoc = async (d) => {
     const contenido = await contenidoDeArchivo(d.dataUrl);
-    if (!contenido) { alert("Este documento todavía no se ha bajado a este aparato."); return; }
+    if (!contenido) { avisar("Este documento todavía no se ha bajado a este aparato."); return; }
     const a = document.createElement("a"); a.href = contenido; a.download = d.nombre || "documento"; a.click();
   };
   // Contestar lo que le falta a una propuesta, sin repetir el mensaje. Queda como un mensaje más de la conversación.
@@ -257,16 +258,16 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
         onParcial: setTexto,
         // Si se está grabando, el dictado que termina o falla NO corta la grabación: el audio sigue hasta que la persona lo pare.
         onListo: (t) => { setTexto(t); if (!grabadora.current) setOyendo(false); },
-        onError: (err) => { if (!grabadora.current) { alert(err); setOyendo(false); } },
+        onError: (err) => { if (!grabadora.current) { avisar(err); setOyendo(false); } },
       });
     }
     setOyendo(true);
   };
 
   const mandar = async () => {
-    if (!texto.trim() && !foto && !audio && !doc) { alert("Escribe algo, o manda una foto, un audio o un documento."); return; }
-    if (!puedoEscribir) { alert("No participas en esta conversación."); return; }
-    if (doc) { const pd = partirDataUrl(doc.dataUrl), rv = pd ? revisarArchivo({ tipo: pd.tipo, bytes: pd.bytes.length }) : { sube: false, dice: "No se pudo leer el documento." }; if (!rv.sube) { alert(`Ese documento no se puede compartir: ${rv.dice}`); return; } }
+    if (!texto.trim() && !foto && !audio && !doc) { avisar("Escribe algo, o manda una foto, un audio o un documento."); return; }
+    if (!puedoEscribir) { avisar("No participas en esta conversación."); return; }
+    if (doc) { const pd = partirDataUrl(doc.dataUrl), rv = pd ? revisarArchivo({ tipo: pd.tipo, bytes: pd.bytes.length }) : { sube: false, dice: "No se pudo leer el documento." }; if (!rv.sube) { avisar(`Ese documento no se puede compartir: ${rv.dice}`); return; } }
     setMandando(true);
     try {
       let adjunto = null;
@@ -398,7 +399,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
       estado, motivo,
       quien: { id: session.id, nombre: session.nombre },
     });
-    if (!r.ok) { alert(r.dice); return; }
+    if (!r.ok) { avisar(r.dice); return; }
     const firmada = hecho ? { ...r.propuesta, quedoEn: hecho.dice, ...(hecho.aviso ? { avisoAlGuardar: hecho.aviso } : {}) } : r.propuesta;
     const nuevas = (mensaje.propuestas || []).map(x => (x.id === propuesta.id ? { ...firmada, destino: x.destino } : x));
     // Lo confirmado vuelve EVIDENCIA a los mensajes que lo sustentan (el original y sus aclaraciones).

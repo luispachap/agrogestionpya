@@ -1,5 +1,6 @@
 // La pantalla «AdminContabilidad» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { quizaRepetidos, marcarDistintos } from "../repetidos.js";
 import { useState, useRef, useEffect } from "react";
@@ -445,7 +446,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                         // Rechazar el gasto de alguien que ya pagó de su bolsa: se dice por qué (y queda quién y cuándo).
                         const motivo = window.prompt(`¿Por qué se rechaza la compra «${c.descripcion}» de ${trab}?`);
                         if (motivo == null) return;
-                        if (!motivo.trim()) { alert("Para rechazar una compra hay que decir por qué."); return; }
+                        if (!motivo.trim()) { avisar("Para rechazar una compra hay que decir por qué."); return; }
                         upd("compras", { ...c, estado: "rechazada", motivoRechazo: motivo.trim(), revisadoPor: { id: session.id, nombre: session.nombre, rol: session.role }, revisadoEn: new Date().toISOString() });
                       }}>✕ Rechazar</button>
                     </div>

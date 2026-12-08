@@ -1,5 +1,6 @@
 // La pantalla «GestionCosechas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico, idDeCosecha, cancelarRegistroDeCosecha } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -77,8 +78,8 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
 
   const aplicarAjuste = () => {
     const delta = parseFloat(ajForm.delta) || 0;
-    if (delta === 0) { alert("Indica el ajuste (puede ser positivo o negativo)"); return; }
-    if (!ajForm.motivo.trim()) { alert("Indica el motivo del ajuste"); return; }
+    if (delta === 0) { avisar("Indica el ajuste (puede ser positivo o negativo)"); return; }
+    if (!ajForm.motivo.trim()) { avisar("Indica el motivo del ajuste"); return; }
     const ajuste = { id: `aj${unico()}`, fecha: today(), delta, motivo: ajForm.motivo, ajustadoPor: { rol: session.role, nombre: session.nombre } };
     if (cos) {
       upd("cosechas", { ...cos, ajustes: [...(cos.ajustes || []), ajuste] });
@@ -91,8 +92,8 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
 
   const agregarRegistro = () => {
     const cant = parseFloat(regForm.cantidad) || 0;
-    if (cant <= 0) { alert("Indica la cantidad"); return; }
-    if (!regForm.ejecutorId) { alert("Indica quién cosechó"); return; }
+    if (cant <= 0) { avisar("Indica la cantidad"); return; }
+    if (!regForm.ejecutorId) { avisar("Indica quién cosechó"); return; }
     registrarCosecha(data, add, upd, {
       parcelaId, cantidad: cant, unidad: cos?.unidad || "kg",
       registradoPor: { tipo: regForm.ejecutorTipo, id: regForm.ejecutorId },
@@ -105,9 +106,9 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
   // y la descuenta del disponible de la cosecha.
   const apartarSemilla = () => {
     const cant = parseFloat(semForm.cantidad) || 0;
-    if (cant <= 0) { alert("Indica cuánta cosecha apartar como semilla"); return; }
-    if (cant > r.disponible) { alert(`Solo hay ${fmtN(r.disponible)} ${r.unidad} disponibles`); return; }
-    if (!cos) { alert("No hay cosecha registrada"); return; }
+    if (cant <= 0) { avisar("Indica cuánta cosecha apartar como semilla"); return; }
+    if (cant > r.disponible) { avisar(`Solo hay ${fmtN(r.disponible)} ${r.unidad} disponibles`); return; }
+    if (!cos) { avisar("No hay cosecha registrada"); return; }
     // Registrar el uso de semilla en la cosecha
     const uso = { id: `us${unico()}`, fecha: today(), cantidad: cant, nota: semForm.nota || "Apartado para siembra" };
     upd("cosechas", { ...cos, usosSemilla: [...(cos.usosSemilla || []), uso] });
@@ -130,8 +131,8 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
   // El costo asignado es la base con la que la bodega fijará su precio de venta.
   const enviarABodega = () => {
     const cant = parseFloat(envForm.cantidad) || 0;
-    if (cant <= 0) { alert("Indica cuánta cosecha enviar a la bodega"); return; }
-    if (cant > r.disponible) { alert(`Solo hay ${fmtN(r.disponible)} ${r.unidad} disponibles`); return; }
+    if (cant <= 0) { avisar("Indica cuánta cosecha enviar a la bodega"); return; }
+    if (cant > r.disponible) { avisar(`Solo hay ${fmtN(r.disponible)} ${r.unidad} disponibles`); return; }
     // Costo asignado: si no se indica, se usa el costo de producción por unidad
     const costoUnit = parseFloat(envForm.costoAsignado) || r.costoPorUnidad || 0;
     const transporte = parseFloat(envForm.transporte) || 0;
@@ -143,7 +144,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
       registradoPor: { rol: session.role, id: session.id, nombre: session.nombre },
     });
     setEnvForm(FENV0); setShowEnvio(false);
-    alert(`Envío registrado: ${fmtN(cant)} ${r.unidad} a la bodega de Aguascalientes.`);
+    avisar(`Envío registrado: ${fmtN(cant)} ${r.unidad} a la bodega de Aguascalientes.`);
   };
 
   const nombreEjecutor = rp => nombreEjecutorAct(data, rp);
@@ -270,7 +271,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
               <div className="li-right" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <div className="li-val" style={reg.cancelado ? { textDecoration: "line-through", opacity: .6 } : null}>{fmtN(reg.cantidad)} {reg.unidad}</div>
                 {!reg.cancelado && <button className="btn-ghost" style={{ padding: 2, fontSize: 13, color: "var(--red)" }} aria-label={`Cancelar el registro de ${fmtN(reg.cantidad)} ${reg.unidad}`}
-                  onClick={() => { const motivo = prompt("¿Por qué se cancela este registro de cosecha? Queda escrito con tu nombre."); if (motivo == null) return; const r = cancelarRegistroDeCosecha(cos, reg.id, { motivo, quien: session?.nombre || "", cuando: new Date().toISOString() }); if (r.ok) upd("cosechas", r.cosecha); else alert(r.dice); }}><Ic e="🗑" /></button>}
+                  onClick={() => { const motivo = prompt("¿Por qué se cancela este registro de cosecha? Queda escrito con tu nombre."); if (motivo == null) return; const r = cancelarRegistroDeCosecha(cos, reg.id, { motivo, quien: session?.nombre || "", cuando: new Date().toISOString() }); if (r.ok) upd("cosechas", r.cosecha); else avisar(r.dice); }}><Ic e="🗑" /></button>}
               </div>
             </div>
           ))}

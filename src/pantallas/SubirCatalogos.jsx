@@ -1,5 +1,6 @@
 // La pantalla «SubirCatalogos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { useState, useRef } from "react";
 import { supabaseListo } from "../supabase";
 import { CATALOGOS } from "../dataApi";
@@ -22,7 +23,7 @@ function SubirCatalogos({ data, add, session, onClose }) {
 
   const descargar = async () => {
     try { await generarPlantilla(); }
-    catch (e) { alert(navigator.onLine === false ? "Para bajar la plantilla por primera vez hace falta señal." : "No se pudo descargar la plantilla: " + (e.message || e)); }
+    catch (e) { avisar(navigator.onLine === false ? "Para bajar la plantilla por primera vez hace falta señal." : "No se pudo descargar la plantilla: " + (e.message || e)); }
   };
 
   const cargarArchivo = async (e) => {

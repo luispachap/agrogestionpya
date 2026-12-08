@@ -1,5 +1,6 @@
 // La pantalla «AdminEquipo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { revisarAlta } from "../acceso.js";
@@ -39,7 +40,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
               <div key={k} className="form-group"><label className="form-label">{l}</label><input type={t} className="inp" value={encForm[k]} onChange={e => setEncForm(f => ({ ...f, [k]: t === "number" ? (parseFloat(e.target.value) || 0) : e.target.value }))} /></div>
             ))}
             <div className="text-xs text-muted mb-3">El encargado puede asignar tareas, ver actividades del personal, registrar préstamos, manejar caja chica y reportar incidencias. También es personal con sueldo: puede registrar sus propias actividades y recibir bonificaciones.</div>
-            <button className="btn btn-accent" onClick={() => { const r = revisarAlta({ ...encForm, sueldo_dia: encForm.sueldo_dia || encForm.sueldo }, data, { pideSueldo: false }); if (!r.ok) { alert(r.dice); return; } if (r.aviso && !window.confirm(r.aviso + "\n\n¿Guardar así?")) return; add("encargados", { ...encForm, id: `en${unico()}`, categoria: "encargado", sueldo_dia: encForm.sueldo_dia || 0 }); setEncForm({ nombre: "", pin: "", sueldo_dia: 0 }); setShowAdd(false); }}>Guardar</button>
+            <button className="btn btn-accent" onClick={() => { const r = revisarAlta({ ...encForm, sueldo_dia: encForm.sueldo_dia || encForm.sueldo }, data, { pideSueldo: false }); if (!r.ok) { avisar(r.dice); return; } if (r.aviso && !window.confirm(r.aviso + "\n\n¿Guardar así?")) return; add("encargados", { ...encForm, id: `en${unico()}`, categoria: "encargado", sueldo_dia: encForm.sueldo_dia || 0 }); setEncForm({ nombre: "", pin: "", sueldo_dia: 0 }); setShowAdd(false); }}>Guardar</button>
           </div>
         </div>
       )}
@@ -57,7 +58,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
               </select>
               <div className="text-xs text-muted mt-2">El puesto define la interfaz de registro: tractorista, dronero, etc.</div>
             </div>
-            <button className="btn btn-accent" onClick={() => { const r = revisarAlta(tForm, data); if (!r.ok) { alert(r.dice); return; } if (r.aviso && !window.confirm(r.aviso + "\n\n¿Guardar así?")) return; add("trabajadores", { ...tForm, nombre: tForm.nombre.trim(), pin: String(tForm.pin || "").trim(), id: `t${unico()}` }); setTForm({ nombre: "", categoria: "jornalero", sueldo_dia: 350, pin: "", codigoNomina: "" }); setShowAdd(false); }}>Guardar</button>
+            <button className="btn btn-accent" onClick={() => { const r = revisarAlta(tForm, data); if (!r.ok) { avisar(r.dice); return; } if (r.aviso && !window.confirm(r.aviso + "\n\n¿Guardar así?")) return; add("trabajadores", { ...tForm, nombre: tForm.nombre.trim(), pin: String(tForm.pin || "").trim(), id: `t${unico()}` }); setTForm({ nombre: "", categoria: "jornalero", sueldo_dia: 350, pin: "", codigoNomina: "" }); setShowAdd(false); }}>Guardar</button>
           </div>
         </div>
       )}
@@ -68,7 +69,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
             {[["Nombre", "text", "nombre"], ["Responsable", "text", "responsable"], ["Miembros", "number", "miembros"], ["Flete/día", "number", "flete_dia"], ["PIN", "text", "pin"]].map(([l, t, k]) => (
               <div key={k} className="form-group"><label className="form-label">{l}</label><input type={t} className="inp" value={cqForm[k]} onChange={e => setCqForm(f => ({ ...f, [k]: t === "number" ? parseFloat(e.target.value) || 0 : e.target.value }))} /></div>
             ))}
-            <button className="btn btn-accent" onClick={() => { const r = revisarAlta(cqForm, data, { pideSueldo: false }); if (!r.ok) { alert(r.dice); return; } add("cuadrillas", { ...cqForm, id: `cq${unico()}` }); setCqForm({ nombre: "", responsable: "", miembros: 1, flete_dia: 0, pin: "" }); setShowAdd(false); }}>Guardar</button>
+            <button className="btn btn-accent" onClick={() => { const r = revisarAlta(cqForm, data, { pideSueldo: false }); if (!r.ok) { avisar(r.dice); return; } add("cuadrillas", { ...cqForm, id: `cq${unico()}` }); setCqForm({ nombre: "", responsable: "", miembros: 1, flete_dia: 0, pin: "" }); setShowAdd(false); }}>Guardar</button>
           </div>
         </div>
       )}
@@ -84,7 +85,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
                 {["tractor", "vehiculo", "implemento", "dron"].map(t => <option key={t}>{t}</option>)}
               </select>
             </div>
-            <button className="btn btn-accent" onClick={() => { const r = revisarMaquina(maqForm, data.maquinaria); if (!r.ok) { alert(r.dice); return; } add("maquinaria", { ...maqForm, nombre: r.nombre, id: `m${unico()}` }); setMaqForm({ nombre: "", tipo: "tractor", costo_hora: 400, emoji: "🚜", cap_tanque: 0 }); setShowAdd(false); }}>Guardar</button>
+            <button className="btn btn-accent" onClick={() => { const r = revisarMaquina(maqForm, data.maquinaria); if (!r.ok) { avisar(r.dice); return; } add("maquinaria", { ...maqForm, nombre: r.nombre, id: `m${unico()}` }); setMaqForm({ nombre: "", tipo: "tractor", costo_hora: 400, emoji: "🚜", cap_tanque: 0 }); setShowAdd(false); }}>Guardar</button>
           </div>
         </div>
       )}

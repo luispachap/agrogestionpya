@@ -1,5 +1,6 @@
 // La pantalla «EncargadoTareas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -18,12 +19,12 @@ function EncargadoTareas({ data, add, upd, del, session }) {
   const [incForm, setIncForm] = useState(FINC0);
 
   const guardarTarea = () => {
-    if (!form.asignadoA || !form.titulo) { alert("Falta asignar a quién y el título"); return; }
+    if (!form.asignadoA || !form.titulo) { avisar("Falta asignar a quién y el título"); return; }
     add("tareas", { ...form, id: `ta${unico()}`, fecha: today(), asignadoPor: session.id, estado: "pendiente" });
     setForm(FORM0); setShowForm(false);
   };
   const guardarInc = () => {
-    if (!incForm.desc.trim()) { alert("Describe la incidencia o necesidad"); return; }
+    if (!incForm.desc.trim()) { avisar("Describe la incidencia o necesidad"); return; }
     add("incidencias", {
       id: `inc${unico()}`, fecha: today(), trabajadorId: session.id, tipoTrab: "encargado",
       tipo: incForm.tipo, clase: incForm.clase, desc: incForm.desc, estado: "pendiente", prioridad: incForm.prioridad,

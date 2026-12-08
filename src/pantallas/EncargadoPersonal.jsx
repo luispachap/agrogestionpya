@@ -1,5 +1,6 @@
 // La pantalla «EncargadoPersonal» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { revisarAlta } from "../acceso.js";
@@ -37,10 +38,10 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
   const [cuadForm, setCuadForm] = useState(FC0);
 
   const guardarPrest = () => {
-    if (!prestForm.trabajadorId || !prestForm.monto) { alert("Falta trabajador o monto"); return; }
+    if (!prestForm.trabajadorId || !prestForm.monto) { avisar("Falta trabajador o monto"); return; }
     // Aquí sólo se SOLICITA. No es deuda ni dinero entregado: eso viene después, con su permiso.
     const r = solicitarPrestamo({ trabajador: (data.trabajadores || []).find(t => t.id === prestForm.trabajadorId), monto: prestForm.monto, motivo: prestForm.motivo, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
-    if (!r.ok) { alert(r.dice); return; }
+    if (!r.ok) { avisar(r.dice); return; }
     add("eventos", r.evento); setPrestForm(FP0); setShowPrest(false);
   };
   const [paso, setPaso] = useState(null);     // { tipo: "autorizar" | "rechazar" | "entregar", pr, monto, texto, autorizo, medio, foto }
@@ -54,7 +55,7 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
     add("eventos", r.evento); setPaso(null); setPasoDice("");
   };
   const guardarCuad = () => {
-    const r = revisarAlta(cuadForm, data, { pideSueldo: false }); if (!r.ok) { alert(r.dice); return; }
+    const r = revisarAlta(cuadForm, data, { pideSueldo: false }); if (!r.ok) { avisar(r.dice); return; }
     add("cuadrillas", { ...cuadForm, id: `cq${unico()}`, miembros: parseInt(cuadForm.miembros) || 1, flete_dia: parseFloat(cuadForm.flete_dia) || 0 });
     setCuadForm(FC0); setShowCuad(false);
   };
@@ -63,9 +64,9 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
     if (m <= 0) return;
     // Cada abono es un movimiento propio: el saldo se calcula de ellos, nadie lo escribe.
     const r = abonar({ permitido: puedeOp("autorizar_pagos"), prestamos: [pr], monto: m, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
-    if (!r.ok) { alert(r.dice); return; }
+    if (!r.ok) { avisar(r.dice); return; }
     r.eventos.forEach(e => add("eventos", e));
-    if (r.avisos.length) alert(r.avisos.join("\n"));
+    if (r.avisos.length) avisar(r.avisos.join("\n"));
     setAbono({ id: null, monto: "" });
   };
 

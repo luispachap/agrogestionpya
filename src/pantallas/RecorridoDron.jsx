@@ -1,5 +1,6 @@
 // La pantalla «RecorridoDron» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useRef, useMemo } from "react";
 import { supabase, supabaseListo } from "../supabase";
@@ -94,7 +95,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
       }
       setNuevas(leidas);
       if (archivos.length > TOPE_FOTOS) {
-        alert(`Se leyeron ${TOPE_FOTOS} de ${archivos.length} fotos. Las demás quedaron fuera — súbelas en otra tanda. No se guardan más de ${TOPE_FOTOS} por vuelo porque el teléfono se queda sin espacio y entonces la app deja de guardar TODO, no sólo fotos.`);
+        avisar(`Se leyeron ${TOPE_FOTOS} de ${archivos.length} fotos. Las demás quedaron fuera — súbelas en otra tanda. No se guardan más de ${TOPE_FOTOS} por vuelo porque el teléfono se queda sin espacio y entonces la app deja de guardar TODO, no sólo fotos.`);
       }
     } finally { setLeyendo(false); setAvance(null); if (fileRef.current) fileRef.current.value = ""; }
   };
@@ -137,7 +138,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
         return { id: k, parcelaId, parcelaNombre: parcelas.find(p => p.id === parcelaId)?.nombre || parcelaId, fecha, fotos: fs, cuantas: fs.length };
       }),
     ];
-    if (todos.length === 0) { alert("Ninguna foto quedó ubicada en una parcela. Elige la parcela de cada una abajo."); return; }
+    if (todos.length === 0) { avisar("Ninguna foto quedó ubicada en una parcela. Elige la parcela de cada una abajo."); return; }
     for (const v of todos) {
       add("vuelos", {
         fecha: v.fecha, parcelaId: v.parcelaId, parcelaNombre: v.parcelaNombre,
@@ -148,7 +149,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
     // Lo que NO entró se dice por su nombre. Un renglón que se cae en silencio
     // es el mismo bug del estado de cuenta del banco.
     const fuera = nuevas.length - todos.reduce((s, v) => s + v.cuantas, 0);
-    alert(`Se guardaron ${todos.length} vuelo(s).` + (fuera > 0 ? `\n\n${fuera} foto(s) NO se guardaron porque no se supo de qué parcela son. Vuelve a subirlas y elige la parcela.` : ""));
+    avisar(`Se guardaron ${todos.length} vuelo(s).` + (fuera > 0 ? `\n\n${fuera} foto(s) NO se guardaron porque no se supo de qué parcela son. Vuelve a subirlas y elige la parcela.` : ""));
     setNuevas([]);
     setTab("parcelas");
   };
@@ -162,17 +163,17 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
   const comparacion = linea.length >= 2 ? compararVuelos(linea[linea.length - 2], linea[linea.length - 1]) : null;
 
   const anotar = () => {
-    if (!nota.trim()) { alert("Escribe qué se vio."); return; }
+    if (!nota.trim()) { avisar("Escribe qué se vio."); return; }
     const r = guardarObservacion({
       parcelaId: verParcela, vueloId: linea[linea.length - 1]?.id || null,
       fecha: today(), texto: nota, tipo: tipoNota || null,
       quien: session.nombre, origen: "persona",
     });
-    if (!r.ok) { alert(r.porque); return; }
+    if (!r.ok) { avisar(r.porque); return; }
     const vuelo = (data.vuelos || []).find(v => v.id === (linea[linea.length - 1]?.id)) || (data.vuelos || []).filter(v => v.parcelaId === verParcela).slice(-1)[0];
-    if (!vuelo) { alert("No hay ningún vuelo de esta parcela al cual pegarle la nota."); return; }
+    if (!vuelo) { avisar("No hay ningún vuelo de esta parcela al cual pegarle la nota."); return; }
     upd("vuelos", { ...vuelo, observaciones: [...(vuelo.observaciones || []), r.observacion] });
-    if (r.avisos?.length) alert(r.avisos.join("\n"));
+    if (r.avisos?.length) avisar(r.avisos.join("\n"));
     setNota(""); setTipoNota("");
   };
 
@@ -184,8 +185,8 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
       vuelo: ultimo, parcela: par,
       bitacora: data.bitacora, aplicaciones: data.aplicaciones,
     });
-    if (!prep.listo) { alert(prep.dice); return; }
-    if (!supabaseListo) { alert("La revisión con IA necesita conexión con la nube. Las fotos ya están guardadas y la línea del tiempo funciona sin ella."); return; }
+    if (!prep.listo) { avisar(prep.dice); return; }
+    if (!supabaseListo) { avisar("La revisión con IA necesita conexión con la nube. Las fotos ya están guardadas y la línea del tiempo funciona sin ella."); return; }
     setRevisando(true);
     try {
       const sinCabecera = (u) => String(u || "").slice(String(u || "").indexOf(",") + 1);
@@ -198,8 +199,8 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
           dejadasFuera: prep.fotosFuera,
         },
       });
-      if (error || !res || res.error) { alert(res?.dice || error?.message || "No se pudo revisar. Las fotos siguen guardadas."); return; }
-      if (!res.seAlcanzaAVer) { alert(`La revisión no alcanzó a ver: ${res.resumen}`); return; }
+      if (error || !res || res.error) { avisar(res?.dice || error?.message || "No se pudo revisar. Las fotos siguen guardadas."); return; }
+      if (!res.seAlcanzaAVer) { avisar(`La revisión no alcanzó a ver: ${res.resumen}`); return; }
 
       // Lo que dice la IA entra como OBSERVACIÓN sin confirmar, nunca como dato.
       const vuelo = (data.vuelos || []).find(v => v.id === ultimo.id) || (data.vuelos || []).filter(v => v.parcelaId === verParcela).slice(-1)[0];
@@ -217,9 +218,9 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
         observaciones: [...(vuelo.observaciones || []), ...nuevasObs],
         revision: { ...res, cuando: new Date().toISOString(), fotosMandadas: prep.fotosMandadas, fotosFuera: prep.fotosFuera },
       });
-      alert(`${res.resumen}\n\n${(res.aDondeIr || []).length > 0 ? `Conviene ir a ver:\n· ${res.aDondeIr.join("\n· ")}` : "No hace falta ir a ningún lado."}\n\nEsto es una OPINIÓN sobre unas fotos, no una medición. Quedó anotada sin confirmar.`);
+      avisar(`${res.resumen}\n\n${(res.aDondeIr || []).length > 0 ? `Conviene ir a ver:\n· ${res.aDondeIr.join("\n· ")}` : "No hace falta ir a ningún lado."}\n\nEsto es una OPINIÓN sobre unas fotos, no una medición. Quedó anotada sin confirmar.`);
     } catch (err) {
-      alert(`No se pudo revisar (${err?.message || err}). Las fotos siguen guardadas.`);
+      avisar(`No se pudo revisar (${err?.message || err}). Las fotos siguen guardadas.`);
     } finally { setRevisando(false); }
   };
 

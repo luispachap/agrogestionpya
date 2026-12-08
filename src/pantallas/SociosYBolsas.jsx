@@ -1,5 +1,6 @@
 // La pantalla «SociosYBolsas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { useState } from "react";
 import { destinoDe, esTraspaso, libroDelRancho, cuentaCorriente, proponerDestino, comprobantesPorTitular, TIPOS_BOLSA } from "../socios.js";
 import { fmt, vivos } from "../calculos";
@@ -154,7 +155,7 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
               <div className="form-group"><label className="form-label">RFC (opcional)</label><input className="inp" value={formT.rfc} onChange={e => setFormT(f => ({ ...f, rfc: e.target.value.toUpperCase() }))} />
                 <div className="text-xs text-muted mt-2">Sirve para saber a nombre de quién quedó cada factura. Aquí NO se calculan impuestos.</div>
               </div>
-              <button className="btn btn-accent" onClick={() => { if (!formT.nombre) { alert("Falta el nombre"); return; } add("titulares", { ...formT }); setFormT({ nombre: "", rfc: "" }); setShowT(false); }}>Guardar</button>
+              <button className="btn btn-accent" onClick={() => { if (!formT.nombre) { avisar("Falta el nombre"); return; } add("titulares", { ...formT }); setFormT({ nombre: "", rfc: "" }); setShowT(false); }}>Guardar</button>
             </div>
           )}
           {showB && (
@@ -173,7 +174,7 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
                 </select>
                 <div className="text-xs text-muted mt-2">Cada bolsa tiene UN dueño. De ahí sale la cuenta entre socios.</div>
               </div>
-              <button className="btn btn-accent" onClick={() => { if (!formB.nombre || !formB.titularId) { alert("Falta el nombre o el dueño"); return; } add("bolsas", { ...formB }); setFormB({ nombre: "", tipo: "banco", titularId: "" }); setShowB(false); }}>Guardar</button>
+              <button className="btn btn-accent" onClick={() => { if (!formB.nombre || !formB.titularId) { avisar("Falta el nombre o el dueño"); return; } add("bolsas", { ...formB }); setFormB({ nombre: "", tipo: "banco", titularId: "" }); setShowB(false); }}>Guardar</button>
             </div>
           )}
           {titulares.map(t => (

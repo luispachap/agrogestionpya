@@ -1,5 +1,6 @@
 // La pantalla «BuzonPapeles» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { useState, useRef, useEffect } from "react";
 import { leerPdf } from "../pdf.js";
 import { Ic } from "../icons.jsx";
@@ -149,7 +150,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
           await correrLectura({ textoArchivo: r.texto, nombreArchivo: f.name });
           return;
         }
-        alert(r.ok
+        avisar(r.ok
           ? `${r.dice}\n\nPara leerlo hay que tratarlo como foto: vuelve a subirlo eligiendo la imagen, o pídele al proveedor el XML — ése se lee exacto y gratis.`
           : r.dice);
       } finally { setLeyendo(false); }
@@ -257,7 +258,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
   // duelen, y ninguna se arregla con un sistema seguro de sí mismo.
   const aplicar = (lec) => {
     const prop = proponerAplicacion(lec);
-    if (!prop.puede) { alert(prop.porque); return; }
+    if (!prop.puede) { avisar(prop.porque); return; }
     const b = prop.borrador;
 
     if (prop.seccion === "egresos") {
@@ -286,13 +287,13 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
         setTab("nuevo");
         return;
       }
-      alert(`Listo: quedó el egreso de ${fmt(b.monto)}. El papel ya no se puede aplicar otra vez.`);
+      avisar(`Listo: quedó el egreso de ${fmt(b.monto)}. El papel ya no se puede aplicar otra vez.`);
       return;
     }
 
     if (prop.seccion === "maquinaria") {
       const maqs = data.maquinaria || [];
-      if (maqs.length === 0) { alert("No hay maquinaria registrada a la cual aplicarle la lectura."); return; }
+      if (maqs.length === 0) { avisar("No hay maquinaria registrada a la cual aplicarle la lectura."); return; }
       const cual = prompt(`¿De cuál máquina es la lectura de ${b.lectura} hr?\n\n${maqs.map((m, i) => `${i + 1}. ${m.nombre}`).join("\n")}\n\nEscribe el número:`);
       const i = parseInt(cual, 10) - 1;
       if (!(i >= 0 && i < maqs.length)) return;
@@ -304,7 +305,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
       if (rev.marcada && !confirm(`${rev.dice}\n\nSe guarda igual y queda marcada. ¿Continúo?`)) return;
       upd("maquinaria", { ...maq, horometro: b.lectura, horometroFecha: b.fecha || today(), horometroMarcado: rev.marcada || false, horometroNota: rev.dice });
       upd("lecturas", { ...lec, aplicado: { seccion: "maquinaria", id: maq.id, cuando: new Date().toISOString() } });
-      alert(`Listo: ${maq.nombre} quedó en ${b.lectura} hr.`);
+      avisar(`Listo: ${maq.nombre} quedó en ${b.lectura} hr.`);
       return;
     }
 
@@ -323,11 +324,11 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
       if (!confirm(aviso)) return;
       const it = add("inventario", { ...b, unidad: "L", existencia: 0, costo_unit: 0 });
       upd("lecturas", { ...lec, aplicado: { seccion: "inventario", id: it.id, cuando: new Date().toISOString() } });
-      alert(`Listo: "${b.nombre}" quedó en el catálogo.`);
+      avisar(`Listo: "${b.nombre}" quedó en el catálogo.`);
       return;
     }
 
-    alert(`Todavía no se puede aplicar un papel de tipo "${lec.tipo}" por su cuenta.`);
+    avisar(`Todavía no se puede aplicar un papel de tipo "${lec.tipo}" por su cuenta.`);
   };
 
   // Carga al almacén SÓLO lo que la persona dejó marcado y enganchado.
@@ -336,14 +337,14 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
     const marcadas = alAlmacen.filas.filter(f => f.entra);
     const sinEnganchar = marcadas.filter(f => !f.insumoId && !f.alta);
     if (sinEnganchar.length > 0) {
-      alert(`Falta decir a qué insumo va: ${sinEnganchar.map(f => f.renglon.concepto).join(", ")}.\n\nElige uno del almacén o marca "dar de alta".`);
+      avisar(`Falta decir a qué insumo va: ${sinEnganchar.map(f => f.renglon.concepto).join(", ")}.\n\nElige uno del almacén o marca "dar de alta".`);
       return;
     }
     // Un artículo nuevo dice QUÉ ES. Antes entraba como «insumo» a secas, y un fungicida dado de alta así nunca pedía su
     // reentrada: la app sólo pregunta la etiqueta de lo que sabe que es agroquímico o nutrición.
     const sinDecirQueEs = marcadas.filter(f => !f.insumoId && f.alta && !CAT_LABEL[f.cat]);
     if (sinDecirQueEs.length > 0) {
-      alert(`Falta decir qué es: ${sinDecirQueEs.map(f => f.renglon.concepto).join(", ")}.\n\nDe eso depende, por ejemplo, que la app pida la reentrada de un agroquímico.`);
+      avisar(`Falta decir qué es: ${sinDecirQueEs.map(f => f.renglon.concepto).join(", ")}.\n\nDe eso depende, por ejemplo, que la app pida la reentrada de un agroquímico.`);
       return;
     }
     let cargados = 0;
@@ -390,7 +391,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
     if (todo && eg && !eg.destinoInsumo) upd("egresos", { ...eg, destinoInsumo: "inventario", clasificadoPor: session.nombre, clasificadoEn: new Date().toISOString(), clasificadoAl: "cargar al almacén desde el buzón de papeles" });
     const cola = avisos.length ? `\n\nOjo:\n${avisos.join("\n")}` : "";
     const parte = !todo && cargados > 0 ? "\n\nNo todo lo del papel entró al almacén: el gasto queda «por clasificar» en Finanzas → Resultados, para decir qué fue lo demás." : "";
-    alert(`Listo: ${cargados} renglón(es) entraron al almacén.${cola}${parte}`);
+    avisar(`Listo: ${cargados} renglón(es) entraron al almacén.${cola}${parte}`);
     setAlAlmacen(null);
   };
 

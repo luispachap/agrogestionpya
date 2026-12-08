@@ -1,5 +1,6 @@
 // La pantalla «HojaDeFito» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { useState, useRef } from "react";
 import { leerPdf } from "../pdf.js";
 import { leerHojaCompleta } from "../excelLoader.js";
@@ -93,7 +94,7 @@ function HojaDeFito({ data, add, upd, session, onClose }) {
   // una indicación sin dueño no la hace nadie.
   const mandar = () => {
     if (!validacion?.confiable) return;
-    if (!aQuien) { alert("Falta decir a quién le toca. Una indicación sin dueño no la hace nadie."); return; }
+    if (!aQuien) { avisar("Falta decir a quién le toca. Una indicación sin dueño no la hace nadie."); return; }
     add("indicaciones", {
       tipo: "fertirriego",
       estado: "mandada",
@@ -115,7 +116,7 @@ function HojaDeFito({ data, add, upd, session, onClose }) {
       faltantes: (surtido?.faltantes || []).map(f => ({ nombre: f.nombre, falta: f.falta })),
       mandadaPor: { rol: session.role, id: session.id, nombre: session.nombre },
     });
-    alert(`Listo. Le llega a ${gente.find(g => g.id === aQuien)?.nombre || "el trabajador"}.`);
+    avisar(`Listo. Le llega a ${gente.find(g => g.id === aQuien)?.nombre || "el trabajador"}.`);
     limpiar();
     setTab("mandadas");
   };
@@ -135,7 +136,7 @@ function HojaDeFito({ data, add, upd, session, onClose }) {
       origen: { comoEntro, nombreArchivo, foto: foto || null },
       mandadaPor: { rol: session.role, id: session.id, nombre: session.nombre },
     });
-    alert("Se guardó la hoja tal cual, sin mandar la indicación. Queda para revisarla con Fito.");
+    avisar("Se guardó la hoja tal cual, sin mandar la indicación. Queda para revisarla con Fito.");
     limpiar();
   };
 

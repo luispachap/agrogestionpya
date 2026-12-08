@@ -1,5 +1,6 @@
 // La pantalla «AdminProveedores» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -43,12 +44,12 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, onBack }) 
   const [credForm, setCredForm] = useState(FC0);
 
   const guardarProv = () => {
-    if (!provForm.nombre) { alert("Falta el nombre"); return; }
+    if (!provForm.nombre) { avisar("Falta el nombre"); return; }
     add("proveedores", { ...provForm, id: `pv${unico()}` });
     setProvForm(FP0); setShowProv(false);
   };
   const guardarCred = () => {
-    if (!credForm.proveedorId || !credForm.monto) { alert("Falta proveedor o monto"); return; }
+    if (!credForm.proveedorId || !credForm.monto) { avisar("Falta proveedor o monto"); return; }
     add("creditos", { ...credForm, id: `cr${unico()}`, monto: parseFloat(credForm.monto) || 0, abonos: [], estado: "activo" });
     setCredForm(FC0); setShowCred(false);
   };
@@ -252,7 +253,7 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
 
   const registrarAbono = () => {
     const monto = parseFloat(abForm.monto) || 0;
-    if (monto <= 0) { alert("El monto debe ser mayor a cero"); return; }
+    if (monto <= 0) { avisar("El monto debe ser mayor a cero"); return; }
     const abonoId = `ab${unico()}`;
     const nuevoAbono = {
       id: abonoId, fecha: abForm.fecha, tipo: abForm.tipo, monto,

@@ -1,5 +1,6 @@
 // La pantalla «GestionDeudas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -16,7 +17,7 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
   const [abono, setAbono] = useState({ id: null, monto: "" });
 
   const crearCredito = () => {
-    if (!form.concepto || !form.monto) { alert("Falta concepto o monto"); return; }
+    if (!form.concepto || !form.monto) { avisar("Falta concepto o monto"); return; }
     // El proveedor es la ficha de Proveedores. Un nombre nuevo crea su ficha (sin datos inventados); uno que ya existe usa esa.
     let ficha = (data.proveedores || []).find(p => p.id === form.proveedorId) || fichaDeProveedor(form.proveedor, data.proveedores);
     if (!ficha && String(form.proveedor || "").trim()) { ficha = { id: `pv${unico()}`, nombre: String(form.proveedor).trim().replace(/\s+/g, " ") }; add("proveedores", ficha); }
@@ -31,7 +32,7 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
 
   const aplicarAbono = cr => {
     const m = parseFloat(abono.monto) || 0;
-    if (m <= 0) { alert("Indica el monto del abono"); return; }
+    if (m <= 0) { avisar("Indica el monto del abono"); return; }
     const nuevoAbono = { id: `ab${unico()}`, fecha: today(), tipo: "dinero", monto: m, registradoPor: { rol: session.role, id: session.id, nombre: session.nombre } };
     const nuevosAbonos = [...(cr.abonos || []), nuevoAbono];
     upd("creditos", { ...cr, abonos: nuevosAbonos, estado: saldoCredito({ ...cr, abonos: nuevosAbonos }).saldo <= 0 ? "pagado" : "activo" });

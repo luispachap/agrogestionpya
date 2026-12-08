@@ -1,5 +1,6 @@
 // La pantalla «AdminParcelas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico, revisarRancho, revisarParcela, usoDeParcela } from "../calculos.js";
 import { useState, useEffect, useRef } from "react";
 import { DE_FABRICA as ACTIVIDADES_DE_FABRICA } from "../actividades.js";
@@ -193,7 +194,7 @@ function AdminParcelas({ data, add, upd, del, onBack }) {
             <button className="btn btn-accent" onClick={() => addFeno(editId)}>+ Agregar al ciclo</button>
           </div>
           <div className="mt-3">
-            <button className="btn btn-danger" onClick={() => { const u = usoDeParcela(data, editId); if (u.usada) { alert(u.dice); return; } if (confirm("¿Eliminar parcela? No tiene nada registrado.")) { del("parcelas", editId); setEditId(null); } }}><Ic e="🗑" /> Eliminar Parcela</button>
+            <button className="btn btn-danger" onClick={() => { const u = usoDeParcela(data, editId); if (u.usada) { avisar(u.dice); return; } if (confirm("¿Eliminar parcela? No tiene nada registrado.")) { del("parcelas", editId); setEditId(null); } }}><Ic e="🗑" /> Eliminar Parcela</button>
           </div>
         </div>
       )}
@@ -290,7 +291,7 @@ function AdminParcelas({ data, add, upd, del, onBack }) {
                 <div className="li-body"><div className="li-title">{r.nombre}</div><div className="li-sub">{Number(r.hectareas) > 0 ? `${fmtN(r.hectareas)} ha` : "faltan sus hectáreas"} · {data.parcelas.filter(p => p.ranchoId === r.id).length} parcelas</div></div>
                 <div style={{ display: "flex", gap: 6 }}>
                   <button className="btn-ghost" style={{ padding: 4, fontSize: 14 }} onClick={() => setEditRancho(r)}><Ic e="✏️" /></button>
-                  <button className="btn-ghost" style={{ color: "var(--red)", padding: 4 }} onClick={() => { const n = data.parcelas.filter(p => p.ranchoId === r.id).length; if (n) { alert(`No se puede eliminar: tiene ${n} parcela${n === 1 ? "" : "s"}. Un rancho con parcelas no se elimina.`); return; } if (confirm("¿Eliminar rancho? No tiene parcelas.")) del("ranchos", r.id); }}><Ic e="🗑" /></button>
+                  <button className="btn-ghost" style={{ color: "var(--red)", padding: 4 }} onClick={() => { const n = data.parcelas.filter(p => p.ranchoId === r.id).length; if (n) { avisar(`No se puede eliminar: tiene ${n} parcela${n === 1 ? "" : "s"}. Un rancho con parcelas no se elimina.`); return; } if (confirm("¿Eliminar rancho? No tiene parcelas.")) del("ranchos", r.id); }}><Ic e="🗑" /></button>
                 </div>
               </div>
             ))}

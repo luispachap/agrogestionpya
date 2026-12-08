@@ -1,5 +1,6 @@
 // La pantalla «EstadoDeCuenta» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { useState, useRef } from "react";
 import { leerHojaCruda } from "../excelLoader";
 import {
@@ -119,8 +120,8 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
     : null;
 
   const guardar = () => {
-    if (!meta.banco || !meta.periodo) { alert("Falta el banco o el periodo."); return; }
-    if (yaEsta) { alert("Ese estado de cuenta ya está cargado. Cargarlo otra vez duplicaría todos sus movimientos."); return; }
+    if (!meta.banco || !meta.periodo) { avisar("Falta el banco o el periodo."); return; }
+    if (yaEsta) { avisar("Ese estado de cuenta ya está cargado. Cargarlo otra vez duplicaría todos sus movimientos."); return; }
     if (!validacion.confiable && !confirm(`${validacion.porque}\n\nSe puede guardar de todos modos, pero va a quedar marcado NO CONFIABLE y NO va a alimentar ningún reporte. Lo correcto es pedirle otro archivo al banco.\n\n¿Lo guardo así?`)) return;
     add("estados_cuenta", {
       banco: meta.banco,

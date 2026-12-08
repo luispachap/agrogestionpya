@@ -1,5 +1,6 @@
 // La pantalla «ElDia» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { estaVigente } from "../eventos.js";
@@ -413,22 +414,22 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
   const lon = conCoords?.lng ?? null;
 
   const bajarClima = async () => {
-    if (lat == null || lon == null) { alert("No se sabe de qué lugar pedir el clima: ninguna parcela ni rancho tiene coordenadas. Usa el botón de abajo para tomarlas del teléfono, o súbelas con una foto del dron."); return; }
+    if (lat == null || lon == null) { avisar("No se sabe de qué lugar pedir el clima: ninguna parcela ni rancho tiene coordenadas. Usa el botón de abajo para tomarlas del teléfono, o súbelas con una foto del dron."); return; }
     setBajando(true);
     try { setPron(await traerPronostico({ lat, lon })); }
     finally { setBajando(false); }
   };
 
   const tomarUbicacion = () => {
-    if (!navigator.geolocation) { alert("Este teléfono no da la ubicación."); return; }
+    if (!navigator.geolocation) { avisar("Este teléfono no da la ubicación."); return; }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const r = (data.ranchos || [])[0];
-        if (!r) { alert("No hay ningún rancho dado de alta al cual ponerle las coordenadas."); return; }
+        if (!r) { avisar("No hay ningún rancho dado de alta al cual ponerle las coordenadas."); return; }
         upd("ranchos", { ...r, lat: pos.coords.latitude, lng: pos.coords.longitude, coordenadasDe: "teléfono", coordenadasEl: today() });
-        alert(`Listo: ${r.nombre} quedó en ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}. Ya se puede pedir el clima.`);
+        avisar(`Listo: ${r.nombre} quedó en ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}. Ya se puede pedir el clima.`);
       },
-      (err) => alert(`No se pudo tomar la ubicación (${err.message}).`)
+      (err) => avisar(`No se pudo tomar la ubicación (${err.message}).`)
     );
   };
 
@@ -450,14 +451,14 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
       dictador.current = dictar({
         onParcial: setTexto,
         onListo: (t) => { setTexto(t); setOyendo(false); },
-        onError: (e) => { alert(e); setOyendo(false); },
+        onError: (e) => { avisar(e); setOyendo(false); },
       });
     }
     setOyendo(true);
   };
 
   const repartir = () => {
-    if (!texto.trim()) { alert("Di o escribe cómo se reparte el día."); return; }
+    if (!texto.trim()) { avisar("Di o escribe cómo se reparte el día."); return; }
     setReparto(repartirElDia({
       texto, personas: gente, parcelas, maquinaria: data.maquinaria,
       hoy: today(), deQuien: session.nombre,
@@ -473,10 +474,10 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
     && i.asignadoA === paraId && (i.parcelaId || null) === (tarea.parcela?.id || null) && (i.que || "") === (tarea.que || ""));
   const mandarTarea = (tarea) => {
     const ind = indicacionParaElTrabajador(tarea);
-    if (!ind.mandable) { alert(ind.porque); return; }
+    if (!ind.mandable) { avisar(ind.porque); return; }
     // La misma tarea no se manda dos veces a la misma persona (un doble toque duplicaba el plan).
     const porMandar = ind.mensajes.filter(m => !yaMandada(tarea, m.paraId));
-    if (porMandar.length === 0) { alert("Esa tarea ya está en el plan. Si cambió algo, usa «Cambiar» en el plan mandado."); return; }
+    if (porMandar.length === 0) { avisar("Esa tarea ya está en el plan. Si cambió algo, usa «Cambiar» en el plan mandado."); return; }
     for (const m of porMandar) {
       add("indicaciones", {
         tipo: "tarea", estado: "mandada", fecha: tarea.fecha,
@@ -488,7 +489,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
         registradoPor: { rol: session.role, id: session.id, nombre: session.nombre },
       });
     }
-    alert(`Le llegó a ${porMandar.map(m => m.para).join(", ")}.`);
+    avisar(`Le llegó a ${porMandar.map(m => m.para).join(", ")}.`);
   };
 
   /* ── El plan mandado: se puede ver el de hoy o el de mañana, y cambiarlo ── */

@@ -704,6 +704,10 @@ html[data-tema="claro"] .num-btn:active{color:#241A04;}
 .clima-fila .tarjeta-x{min-height:40px}
 .tutorial-fila{display:flex;justify-content:flex-end;padding:0 16px}
 .tutorial-ayuda{min-height:40px;font-size:13px}
+.avisos-app{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 16px));z-index:1100;display:flex;flex-direction:column;gap:6px;pointer-events:none;background:transparent;min-height:0}
+.aviso-app{display:flex;align-items:flex-start;gap:8px;background:var(--card);color:var(--text);border:1px solid var(--accent);border-left:5px solid var(--accent);border-radius:12px;padding:10px 6px 10px 12px;font-size:14px;line-height:1.35;box-shadow:var(--shadow-lg)}
+.aviso-app span{flex:1 1 auto}
+.aviso-app button{pointer-events:auto;flex:0 0 auto;min-width:40px;min-height:40px;border:0;background:transparent;color:var(--muted);font-size:16px;cursor:pointer}
 .tutorial-ayuda.nueva{font-weight:700;color:var(--accent);text-decoration:underline}
 .card.tutorial{margin:10px 16px;border:1px solid var(--accent)}
 .card.tutorial-opinion{margin:10px 16px;border:1px solid var(--gold)}

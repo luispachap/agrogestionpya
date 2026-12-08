@@ -1,5 +1,6 @@
 // La pantalla «EmbarqueAjo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -73,7 +74,7 @@ function EmbarqueAjo({ data, add, upd, session, onClose }) {
   };
 
   const agregarTarima = () => {
-    if (!tar.pesoBruto || parseFloat(tar.pesoBruto) <= 0) { alert("Captura el peso bruto de la tarima"); return; }
+    if (!tar.pesoBruto || parseFloat(tar.pesoBruto) <= 0) { avisar("Captura el peso bruto de la tarima"); return; }
     // Aviso suave si se va a cargar más de lo disponible en inventario (no bloquea:
     // el conteo físico manda, pero conviene enterarse de la discrepancia).
     const nCajas = parseFloat(tar.numCajas) || 0;
@@ -102,7 +103,7 @@ function EmbarqueAjo({ data, add, upd, session, onClose }) {
   });
 
   const guardarEmbarque = () => {
-    if (tarimas.length === 0) { alert("Agrega al menos una tarima"); return; }
+    if (tarimas.length === 0) { avisar("Agrega al menos una tarima"); return; }
     const folio = env.folio || `EMB-${Date.now().toString().slice(-6)}`;
     const idEmb = `emb${unico()}`;
     const registro = {
@@ -140,7 +141,7 @@ function EmbarqueAjo({ data, add, upd, session, onClose }) {
         if (!ok) sinLote.push(labelCalibre(g.calibre));
       });
       if (sinLote.length > 0) {
-        alert(`Aviso: no había lote en el inventario de terminados para: ${sinLote.join(", ")}. El embarque se guardó igual, pero revisa el inventario.`);
+        avisar(`Aviso: no había lote en el inventario de terminados para: ${sinLote.join(", ")}. El embarque se guardó igual, pero revisa el inventario.`);
       }
     }
     // Consumir el saldo de las estibas de calibre ligadas a las tarimas.

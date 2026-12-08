@@ -46,6 +46,8 @@ with sync_playwright() as p:
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     pg = ctx.new_page(); errs = []; avisos = []
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: (avisos.append(d.message), d.accept()))
+    # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
+    pg.expose_function("avisoDeLaApp", lambda m: avisos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
     pg.clock.install(time="2026-11-19T07:00:00-06:00")
     g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
 

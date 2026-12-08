@@ -1,5 +1,6 @@
 // La pantalla «Ganado» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { useState } from "react";
 import {
   estaEnElHato, cuadreDelHato, gananciaDiaria, puedeVenderse, hatoParaVenta,
@@ -39,9 +40,9 @@ function Ganado({ data, add, upd, session, onClose }) {
   const venta = hatoParaVenta({ animales, tratamientos });
 
   const guardarAnimal = () => {
-    if (!formA.arete) { alert("Falta el arete: es el nombre y apellido del animal."); return; }
+    if (!formA.arete) { avisar("Falta el arete: es el nombre y apellido del animal."); return; }
     if (animales.some(a => normalizarNombre(a.arete) === normalizarNombre(formA.arete))) {
-      alert("Ya hay un animal con ese arete. Dos animales con el mismo arete hacen imposible el cuadre del hato.");
+      avisar("Ya hay un animal con ese arete. Dos animales con el mismo arete hacen imposible el cuadre del hato.");
       return;
     }
     add("animales", { ...formA, unidadAnimal: parseFloat(formA.unidadAnimal) || 1, altaEn: today(), registradoPor: session.nombre });
@@ -103,7 +104,7 @@ function Ganado({ data, add, upd, session, onClose }) {
               <input type="number" className="inp" placeholder="kg" value={formP.kg} onChange={e => setFormP(f => ({ ...f, kg: e.target.value }))} />
               <input type="date" className="inp" value={formP.fecha} onChange={e => setFormP(f => ({ ...f, fecha: e.target.value }))} />
               <button className="btn btn-accent btn-sm" style={{ flex: "0 0 auto" }}
-                      onClick={() => { if (!(parseFloat(formP.kg) > 0)) { alert("Falta el peso."); return; } add("pesajes", { animalId: a.id, kg: parseFloat(formP.kg), fecha: formP.fecha, por: session.nombre }); setFormP(P0); }}>+</button>
+                      onClick={() => { if (!(parseFloat(formP.kg) > 0)) { avisar("Falta el peso."); return; } add("pesajes", { animalId: a.id, kg: parseFloat(formP.kg), fecha: formP.fecha, por: session.nombre }); setFormP(P0); }}>+</button>
             </div>
           </div>
 
@@ -135,7 +136,7 @@ function Ganado({ data, add, upd, session, onClose }) {
               <b> "no se sabe si se puede vender"</b>, que es distinto de poder venderlo.
             </div>
             <button className="btn btn-accent mt-2"
-                    onClick={() => { if (!formT.producto) { alert("Falta el producto."); return; }
+                    onClick={() => { if (!formT.producto) { avisar("Falta el producto."); return; }
                       add("tratamientos", { animalId: a.id, producto: formT.producto, dosis: formT.dosis, fecha: formT.fecha,
                         retiroDias: formT.retiroDias === "" ? null : parseFloat(formT.retiroDias), por: session.nombre });
                       setFormT(T0); }}>Registrar tratamiento</button>

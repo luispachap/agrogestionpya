@@ -1,6 +1,7 @@
 // Las piezas que usan dos o más pantallas: botones, avisos, formatos, ayudas. Salieron de App.jsx (etapa 2 de
 // docs/PARTIR-APP.md) TAL CUAL, en el mismo orden, sólo con «export». Lo que aquí vive no depende de ninguna pantalla:
 // por eso una pantalla puede salir a su propio archivo y traer de aquí lo que necesita.
+import { avisar, AVISO, agregarAviso, vigentesDe } from "./avisar.js";
 import { unico, idDeCosecha, registrosVivos } from "./calculos.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS } from "./eventos.js";
@@ -1358,7 +1359,7 @@ export function EditorRegistro({ seccion, registro, campos, titulo, upd, del, on
       if (tipo === "number" && limpio[k] !== undefined && limpio[k] !== "") limpio[k] = parseFloat(limpio[k]) || 0;
     });
     const dice = revisar ? revisar(limpio) : null;
-    if (dice) { alert(dice); return; }
+    if (dice) { avisar(dice); return; }
     upd(seccion, limpio);
     onClose();
   };
@@ -1764,4 +1765,26 @@ export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = f
       </>}
     </div>
   );
+}
+
+// LOS AVISOS DE LA APP (src/avisar.js): lo que antes salía en una ventana del navegador. Arriba, sin tapar ni detener
+// nada (no atrapa los toques, salvo su ✕), y se quitan solos. Lleva la clase `app` para heredar el tema claro.
+export function AvisosDeLaApp() {
+  const [pila, setPila] = useState([]);
+  useEffect(() => {
+    let n = 0;
+    const llega = (e) => setPila(p => agregarAviso(vigentesDe(p, Date.now()), e.detail, Date.now(), ++n));
+    window.addEventListener(AVISO, llega);
+    return () => window.removeEventListener(AVISO, llega);
+  }, []);
+  useEffect(() => {
+    if (!pila.length) return;
+    const falta = Math.max(200, Math.min(...pila.map(a => a.hasta)) - Date.now());
+    const t = setTimeout(() => setPila(p => vigentesDe(p, Date.now())), falta);
+    return () => clearTimeout(t);
+  }, [pila]);
+  if (!pila.length) return null;
+  return <div className="app avisos-app" role="alert" aria-live="assertive" aria-label="Aviso de la app">
+    {pila.map(a => <div key={a.id} className="aviso-app"><span style={{ whiteSpace: "pre-line" }}>{a.dice}</span><button aria-label="Quitar el aviso" onClick={() => setPila(p => p.filter(x => x.id !== a.id))}>✕</button></div>)}
+  </div>;
 }

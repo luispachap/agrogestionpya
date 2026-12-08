@@ -1,5 +1,6 @@
 // La pantalla «PaseLista» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { presenciasDe } from "../checador.js";
@@ -48,7 +49,7 @@ function PaseLista({ data, add, upd, session, onClose }) {
   const togglePresente = (tid, f) => {
     if (f > hoy) return; // no se pasa lista al futuro
     const ya = asisIdx[`${tid}|${f}`];
-    if (ya?.delChecador) { alert("Esa asistencia viene del checador (checó su entrada). Si está mal, se corrige en Jornadas, con su motivo."); return; }
+    if (ya?.delChecador) { avisar("Esa asistencia viene del checador (checó su entrada). Si está mal, se corrige en Jornadas, con su motivo."); return; }
     if (ya) upd("asistencia", { ...ya, presente: !ya.presente });
     else add("asistencia", { id: `as${unico()}${Math.floor(Math.random() * 999)}`, fecha: f, trabajadorId: tid, presente: true, registradoPor: session.id });
   };
@@ -87,12 +88,12 @@ function PaseLista({ data, add, upd, session, onClose }) {
   };
 
   const ejecutarCaptura = () => {
-    if (!cap.parcelaId) { alert("Elige la parcela donde trabajaron"); return; }
+    if (!cap.parcelaId) { avisar("Elige la parcela donde trabajaron"); return; }
     const tipoFinal = cap.tipo === "__otro__" ? (cap.tipoOtro || "").trim() : cap.tipo;
-    if (!tipoFinal) { alert("Elige qué actividad hicieron"); return; }
+    if (!tipoFinal) { avisar("Elige qué actividad hicieron"); return; }
     const horas = parseFloat(cap.horas) || 8;
     const elegidos = faltantes.filter(x => selFalt[`${x.t.id}|${x.fecha}`]);
-    if (elegidos.length === 0) { alert("No hay nadie seleccionado"); return; }
+    if (elegidos.length === 0) { avisar("No hay nadie seleccionado"); return; }
     let idx = 0;
     elegidos.forEach(({ t, fecha }) => {
       const costoMO = (t.sueldo || 0) * (horas / 8);

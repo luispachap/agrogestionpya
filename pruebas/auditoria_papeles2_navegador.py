@@ -52,6 +52,8 @@ with sync_playwright() as p:
         pg = ctx.new_page(); pg.dialogos = []
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400]))
         pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept()))
+        # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
+        pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
         pg.on("request", lambda r: ia.append(r.url) if "/functions/" in r.url else None)
         pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()

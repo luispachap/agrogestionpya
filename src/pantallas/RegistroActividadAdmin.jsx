@@ -1,5 +1,6 @@
 // La pantalla «RegistroActividadAdmin» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useEffect } from "react";
 import { Ic } from "../icons.jsx";
@@ -110,10 +111,10 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
     : form.modalidad === "tarea" ? form.tarifa + form.flete : form.tarifa * form.unidades + form.flete;
 
   const enviar = () => {
-    if (!form.parcelaId || !form.tipo || !form.ejecutorId) { alert("Faltan datos por completar"); return; }
-    if (esCuadrilla && CUADRILLAS_SOLO_EN_SU_PANTALLA) { alert(AVISO_CUADRILLAS); return; }
+    if (!form.parcelaId || !form.tipo || !form.ejecutorId) { avisar("Faltan datos por completar"); return; }
+    if (esCuadrilla && CUADRILLAS_SOLO_EN_SU_PANTALLA) { avisar(AVISO_CUADRILLAS); return; }
     const esBodega = form.parcelaId === "__bodega__";
-    if (esBodega && !form.cultivoBodega) { alert("Elige a qué cultivo aplica el trabajo de bodega"); return; }
+    if (esBodega && !form.cultivoBodega) { avisar("Elige a qué cultivo aplica el trabajo de bodega"); return; }
     const actId = `a${unico()}`;
     let costoMO = 0, costoMaq = 0;
     if (esCuadrilla) {
@@ -429,7 +430,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
             <textarea className="inp mb-3" placeholder="Observaciones..." value={form.observaciones} onChange={e => setForm(f => ({ ...f, observaciones: e.target.value }))} />
             <div className="gap-row">
               <button className="btn btn-outline" style={{ flex: "0 0 auto", width: "auto", padding: "14px 20px" }} onClick={() => setPaso(2)}>‹</button>
-              <button className="btn btn-accent" onClick={() => { if (!form.tipo) { alert("Selecciona la actividad"); return; } setPaso(4); }}>Continuar →</button>
+              <button className="btn btn-accent" onClick={() => { if (!form.tipo) { avisar("Selecciona la actividad"); return; } setPaso(4); }}>Continuar →</button>
             </div>
           </>
         )}

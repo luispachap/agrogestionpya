@@ -1,3 +1,4 @@
+import { avisar } from "./avisar.js";
 import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcupado, diaConNombre, ordenarAvisos } from "./calculos.js";
 import { conLoRecalculado } from "./integridad.js";
 import { porExplicar } from "./porExplicar.js";
@@ -75,7 +76,7 @@ import { hayVersionNueva, tocaRevisarVersion, DONDE_PREGUNTAR } from "./version.
 import { coincide, subDeParcela, ultimaDe, seDeshace, deshecha } from "./facilidad.js";
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo } from "./maquinaria.js";
-import { TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
+import { TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
 import { perezosa, precargar, bajarTodas } from "./perezosa.jsx";
 
 // Las pantallas que se bajan hasta que se abren. Cada una vive en src/pantallas/ con lo que sólo ella usa.
@@ -898,7 +899,7 @@ function AppInner() {
         if (conGps.length && window.confirm("¿Este teléfono es de UNA persona, para que cheque lo suyo desde aquí con su ubicación?\n\nACEPTAR — la persona escribe su PIN y el teléfono queda como suyo: sólo ella checa aquí, y se anota dónde está.\n\nCANCELAR — se queda para tu gente, como siempre.")) {
           const r = quienEsPorPin(window.prompt("Que la persona escriba su PIN:") || "", conGps);
           if (r.ok) soloDe = { id: r.trabajador.id, nombre: r.trabajador.nombre };
-          else alert(`${r.dice} El teléfono se queda para tu gente, como siempre.`);
+          else avisar(`${r.dice} El teléfono se queda para tu gente, como siempre.`);
         }
         setVinculo({ ...vinculoDe(session), ...(soloDe ? { soloDe } : {}) });
       }
@@ -1363,7 +1364,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
 ¿Por qué se cancela?`);
     if (motivo === null) return false;              // se arrepintió
     if (!String(motivo).trim()) {                    // sin motivo no se cancela
-      alert("Hace falta el motivo. Sin él, dentro de seis meses nadie va a saber por qué se canceló.");
+      avisar("Hace falta el motivo. Sin él, dentro de seis meses nadie va a saber por qué se canceló.");
       return false;
     }
     if (abono) {
@@ -1696,7 +1697,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
         {justSynced && <div className="online-bar"><span><Ic e="✅" /></span><span>Datos sincronizados correctamente</span></div>}
         {fallidas && fallidas.length > 0 && (
           <div className="sync-bar" style={{ background: "rgba(232,90,82,.12)", color: "var(--red)", cursor: "pointer" }}
-               onClick={() => { const oc = fallidas.filter(f => f.ocupado); if (oc.length) { alert(`${oc.length} registro(s) no subieron porque en la nube ya existe OTRO registro con el mismo identificador (${oc.map(f => f.sec).join(", ")}). No se sobrescribió nada y lo tuyo sigue guardado en este teléfono: en la siguiente sincronización se le da un identificador nuevo y sube solo. Si el aviso sigue mañana, avisa al administrador.`); if (oc.length === fallidas.length) return; } if (confirm(`Hay ${fallidas.length} registro(s) que no se pudieron subir a la nube (quizá faltó crear una tabla en Supabase, o hubo un problema de red). No se han perdido. ¿Reintentar ahora?`)) reintentarFallidas(); }}>
+               onClick={() => { const oc = fallidas.filter(f => f.ocupado); if (oc.length) { avisar(`${oc.length} registro(s) no subieron porque en la nube ya existe OTRO registro con el mismo identificador (${oc.map(f => f.sec).join(", ")}). No se sobrescribió nada y lo tuyo sigue guardado en este teléfono: en la siguiente sincronización se le da un identificador nuevo y sube solo. Si el aviso sigue mañana, avisa al administrador.`); if (oc.length === fallidas.length) return; } if (confirm(`Hay ${fallidas.length} registro(s) que no se pudieron subir a la nube (quizá faltó crear una tabla en Supabase, o hubo un problema de red). No se han perdido. ¿Reintentar ahora?`)) reintentarFallidas(); }}>
             <span><Ic e="⚠️" /></span><span>{fallidas.length} registro(s) sin subir — toca para reintentar</span>
           </div>
         )}
@@ -1705,7 +1706,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             de tranquilos: un dato que falta no es un cero. */}
         {avisosLectura.fallas.length > 0 && (
           <div className="sync-bar" style={{ background: "rgba(232,90,82,.12)", color: "var(--red)", cursor: "pointer" }}
-               onClick={() => alert(
+               onClick={() => avisar(
                  avisosLectura.fallas[0].tabla === "todo"
                    ? `No se pudo leer nada de la nube (${avisosLectura.fallas[0].mensaje}).\n\nLo que estás viendo es SOLO lo que este aparato tenía guardado. Los totales pueden estar incompletos.`
                    : `No se pudieron leer estas tablas de la nube:\n\n${avisosLectura.fallas.map(f => `• ${f.tabla} — ${f.mensaje}`).join("\n")}\n\nLos totales que dependan de ellas están calculados SIN esos datos. No es que estén en cero: es que no se pudieron leer.`
@@ -1718,7 +1719,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
         )}
         {avisosLectura.fallas.length === 0 && avisosLectura.topes.length > 0 && (
           <div className="sync-bar" style={{ background: "rgba(230,160,40,.12)", color: "var(--gold)", cursor: "pointer" }}
-               onClick={() => alert(
+               onClick={() => avisar(
                  `Estas tablas traen sólo los registros más recientes, porque ya llegaron a su tope de lectura:\n\n${avisosLectura.topes.map(t => `• ${t.tabla} — se bajaron ${t.tope}`).join("\n")}\n\nHay más historial en la nube que no está en este aparato. Los reportes que abarquen fechas viejas no lo incluyen.`
                )}>
             <span><Ic e="⚠️" /></span>
@@ -1971,6 +1972,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AppInner />
+      <AvisosDeLaApp />
     </ErrorBoundary>
   );
 }
@@ -3500,7 +3502,7 @@ function TrabReporte({ data, add, session, onLogout }) {
   const [desc, setDesc] = useState("");
   const [enviado, setEnviado] = useState(false);
   const enviar = () => {
-    if (!desc.trim()) { alert("Describe el problema"); return; }
+    if (!desc.trim()) { avisar("Describe el problema"); return; }
     add("incidencias", { id: `inc${unico()}`, fecha: today(), trabajadorId: session.id, tipo, desc, estado: "pendiente", prioridad });
     setEnviado(true);
     setTimeout(() => { setEnviado(false); setDesc(""); setTipo("equipo"); setPrioridad("media"); }, 2500);
@@ -3568,7 +3570,7 @@ function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout }) {
     // Una sola fuente por día: si el encargado ya los registró en Cuadrillas,
     // aquí no se captura otra vez. (Y si aun así llegaran dos, por capturarse
     // sin señal en aparatos distintos, la cuenta toma sólo el de Cuadrillas.)
-    if (yaRegistrado) { alert("El trabajo de ese día ya está registrado por el encargado. No se registra dos veces: su pago sale de ese registro."); return; }
+    if (yaRegistrado) { avisar("El trabajo de ese día ya está registrado por el encargado. No se registra dos veces: su pago sale de ese registro."); return; }
     const mo = calcMO();
     const costoIns = form.insumos.reduce((s, i) => s + i.costo, 0);
     const actId = `a${unico()}`;
@@ -4000,7 +4002,7 @@ function ExternoReg({ data, add, setInv, session, online, onLogout }) {
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button className="btn btn-outline" onClick={() => setPaso(2)}>‹ Atrás</button>
-              <button className="btn btn-accent" style={{ flex: 1 }} onClick={() => { if (!(Number(form.tarifa) > 0)) { alert("Falta cuánto se acordó pagar."); return; } if (form.modalidad === "destajo" && !(Number(form.unidades) > 0)) { alert("Falta cuántas unidades se hicieron."); return; } setPaso(4); }}>Continuar ›</button>
+              <button className="btn btn-accent" style={{ flex: 1 }} onClick={() => { if (!(Number(form.tarifa) > 0)) { avisar("Falta cuánto se acordó pagar."); return; } if (form.modalidad === "destajo" && !(Number(form.unidades) > 0)) { avisar("Falta cuántas unidades se hicieron."); return; } setPaso(4); }}>Continuar ›</button>
             </div>
           </>
         )}
@@ -4148,7 +4150,7 @@ function TrabCompras({ data, add, setInv, session, online, onLogout }) {
 
   const enviando = useRef(false); // un doble toque no manda la compra dos veces (un gasto repetido se descubre tarde)
   const enviar = () => {
-    if (!form.descripcion || !form.monto) { alert("Falta descripción o monto"); return; }
+    if (!form.descripcion || !form.monto) { avisar("Falta descripción o monto"); return; }
     if (enviando.current) return; enviando.current = true;
     add("compras", {
       id: `co${unico()}`, fecha: form.fecha, trabajadorId: session.id, tipoTrab: session.role,
@@ -4187,7 +4189,7 @@ function TrabCompras({ data, add, setInv, session, online, onLogout }) {
             <div className="form-group"><label className="form-label">¿Dónde la compraste?</label><input className="inp" placeholder="Nombre de la tienda o proveedor" value={form.proveedor} onChange={e => setForm(f => ({ ...f, proveedor: e.target.value }))} /></div>
             <div className="form-group"><label className="form-label">Monto total pagado ($)</label><input type="number" className="inp" placeholder="0" value={form.monto || ""} onChange={e => setForm(f => ({ ...f, monto: e.target.value }))} /></div>
             <div className="form-group"><label className="form-label">Fecha</label><input type="date" className="inp" value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} max={today()} /></div>
-            <button className="btn btn-accent" onClick={() => { if (!form.descripcion || !form.monto) { alert("Falta descripción o monto"); return; } setPaso(2); }}>Continuar →</button>
+            <button className="btn btn-accent" onClick={() => { if (!form.descripcion || !form.monto) { avisar("Falta descripción o monto"); return; } setPaso(2); }}>Continuar →</button>
           </>
         )}
 

@@ -1,5 +1,6 @@
 // La pantalla «ExportarContPAQi» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { useState } from "react";
 import { partesDe } from "../ciclos.js";
 import { exportarPolizas } from "../excelLoader";
@@ -26,7 +27,7 @@ function ExportarContPAQi({ data, upd, add, session, onClose }) {
   const guardarCfg = () => {
     if (cfgExist) upd("config_contpaqi", cfg);
     else add("config_contpaqi", cfg);
-    alert("Cuentas guardadas. Se usarán en las próximas exportaciones.");
+    avisar("Cuentas guardadas. Se usarán en las próximas exportaciones.");
   };
 
   // El centro de costos es el cultivo del ciclo que tenía la parcela ESE DÍA (src/ciclos.js), no la etiqueta de la parcela:
@@ -75,9 +76,9 @@ function ExportarContPAQi({ data, upd, add, session, onClose }) {
       }));
     });
 
-    if (movimientos.length === 0) { alert("No hay movimientos en ese rango de fechas."); return; }
+    if (movimientos.length === 0) { avisar("No hay movimientos en ese rango de fechas."); return; }
     try { setResultado(await exportarPolizas(movimientos, { nombreEmpresa: "Agroselectos P&A" })); }
-    catch (e) { alert(navigator.onLine === false ? "Para armar el Excel por primera vez hace falta señal." : "No se pudo armar el Excel: " + (e?.message || e)); }
+    catch (e) { avisar(navigator.onLine === false ? "Para armar el Excel por primera vez hace falta señal." : "No se pudo armar el Excel: " + (e?.message || e)); }
   };
 
   const faltanCuentas = !cfg.cuentaEgresos && !cfg.cuentaIngresos && !cfg.cuentaManoObra;

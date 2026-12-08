@@ -1,5 +1,6 @@
 // La pantalla «GestionVariedades» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { avisar } from "../avisar.js";
 import { unico, revisarCultivo, revisarEtapas } from "../calculos.js";
 import { useState } from "react";
 import { categoriasDe } from "../salidas.js";
@@ -45,11 +46,11 @@ function GestionVariedades({ data, add, upd, session, onClose }) {
 
   const agregarVariedad = () => {
     if (!cultivo) return;
-    if (!nuevaVar.nombre.trim()) { alert("Escribe el nombre de la variedad."); return; }
+    if (!nuevaVar.nombre.trim()) { avisar("Escribe el nombre de la variedad."); return; }
     const variedades = Array.isArray(cultivo.variedades) ? cultivo.variedades : [];
     // Evitar duplicados por nombre
     if (variedades.some(v => v.nombre.toLowerCase() === nuevaVar.nombre.trim().toLowerCase())) {
-      alert("Ya existe una variedad con ese nombre en este cultivo."); return;
+      avisar("Ya existe una variedad con ese nombre en este cultivo."); return;
     }
     const nueva = {
       id: `var_${cultivo.id}_${unico()}`,
@@ -63,7 +64,7 @@ function GestionVariedades({ data, add, upd, session, onClose }) {
   const quitarVariedad = (varId) => {
     if (!cultivo) return;
     const usos = (data.siembras || []).filter(x => x.variedadId === varId).length;
-    if (usos > 0) { alert(`Esa variedad ya está en ${usos} siembra${usos === 1 ? "" : "s"} del calendario: no se quita, para no dejar esas siembras sin su variedad.`); return; }
+    if (usos > 0) { avisar(`Esa variedad ya está en ${usos} siembra${usos === 1 ? "" : "s"} del calendario: no se quita, para no dejar esas siembras sin su variedad.`); return; }
     if (!confirm("¿Quitar esta variedad del cultivo?")) return;
     const variedades = (cultivo.variedades || []).filter(v => v.id !== varId);
     upd("cultivos", { ...cultivo, variedades });
