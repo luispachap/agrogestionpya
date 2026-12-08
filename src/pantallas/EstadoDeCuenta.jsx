@@ -1,6 +1,6 @@
 // La pantalla «EstadoDeCuenta» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { useState, useRef } from "react";
 import { leerHojaCruda } from "../excelLoader";
 import {
@@ -68,8 +68,8 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
   // Un gasto sin comprobante NO es un problema a esconder: es un gasto no
   // deducible que hay que registrar como tal. Lo grave no es que exista, es
   // que nadie sepa que existe.
-  const explicarSinComprobante = (mov) => {
-    const t = prompt(`¿Qué fue este movimiento de ${fmt(mov.cargo > 0 ? mov.cargo : mov.abono)} del ${mov.fecha}?\n\n${mov.concepto}\n\nEscríbelo aunque no haya comprobante: "retiro para la raya", "préstamo a Fito". Un gasto sin factura no es un problema a esconder — lo grave es que nadie sepa que existe.`);
+  const explicarSinComprobante = async (mov) => {
+    const t = (await pedirTexto(`¿Qué fue este movimiento de ${fmt(mov.cargo > 0 ? mov.cargo : mov.abono)} del ${mov.fecha}?\n\n${mov.concepto}\n\nEscríbelo aunque no haya comprobante: "retiro para la raya", "préstamo a Fito". Un gasto sin factura no es un problema a esconder — lo grave es que nadie sepa que existe.`));
     if (!t || !t.trim()) return;
     anotarEnMovimiento(mov, { explicacion: t.trim() });
   };
@@ -119,10 +119,10 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
     ? estados.find(e => claveEstado({ banco: e.banco, cuenta: e.cuenta, periodo: e.periodo }) === claveEstado({ banco: meta.banco, cuenta: meta.cuenta, periodo: meta.periodo }))
     : null;
 
-  const guardar = () => {
+  const guardar = async () => {
     if (!meta.banco || !meta.periodo) { avisar("Falta el banco o el periodo."); return; }
     if (yaEsta) { avisar("Ese estado de cuenta ya está cargado. Cargarlo otra vez duplicaría todos sus movimientos."); return; }
-    if (!validacion.confiable && !confirm(`${validacion.porque}\n\nSe puede guardar de todos modos, pero va a quedar marcado NO CONFIABLE y NO va a alimentar ningún reporte. Lo correcto es pedirle otro archivo al banco.\n\n¿Lo guardo así?`)) return;
+    if (!validacion.confiable && !(await preguntar(`${validacion.porque}\n\nSe puede guardar de todos modos, pero va a quedar marcado NO CONFIABLE y NO va a alimentar ningún reporte. Lo correcto es pedirle otro archivo al banco.\n\n¿Lo guardo así?`))) return;
     add("estados_cuenta", {
       banco: meta.banco,
       cuenta: enmascararCuenta(meta.cuenta),   // el número completo NO se guarda

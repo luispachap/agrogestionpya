@@ -5,6 +5,7 @@ hecho antes (sólo informa), pintar como el plan, el operador en un vehículo pa
 externo, la comida como descanso, y el otro teléfono ve lo mismo. Cuentas, 390 px, nube de imitación, datos inventados.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_cortes2_navegador.py          (URL=… para otro puerto; FOTOS=/ruta para capturas)"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import datetime, os, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -49,7 +50,7 @@ with sync_playwright() as p:
     def aparato(cuenta, hh="07:00"):
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block", device_scale_factor=2 if FOTOS else 1)
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
-        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", dialogo)
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", dialogo); dialogos.conectar(pg, dialogo)
         pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):

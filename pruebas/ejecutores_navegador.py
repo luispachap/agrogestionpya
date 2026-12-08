@@ -3,6 +3,7 @@ Lo que se comprueba: que una aplicación de agroquímicos guarda aparte quién l
 indicó y quién la registró; que si no se dice quién aplicó NO se le pone a quien la registró; que un registro de antes
 se enseña como estaba, sin inventarle aplicador; y que nada de esto cambia costos.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/ejecutores_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -39,7 +40,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:500])); pg.on("dialog", lambda x: x.accept())
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:500])); pg.on("dialog", lambda x: x.accept()); dialogos.conectar(pg, lambda x: x.accept())
     pg.clock.install(time=f"{HOY}T09:00:00-06:00"); g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     antes = datos(pg); ir(pg, "aplicaciones")
     nueva(pg, aplican=("APLICADOR UNO", "APLICADOR DOS"), indico="agr-prueba")

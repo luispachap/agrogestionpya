@@ -7,6 +7,7 @@ como límite «propuesto por la imagen y confirmado por una persona», con la fe
 parcela no cambian solas; que se puede dar de alta una parcela nueva desde ahí; que donde no hay orilla, o hay nube, no
 inventa nada; que si el servicio falla se dice; y que quien no es administrador no tiene la varita.
 Uso:  npx vite --port 5173 &   →   LEAFLET=…/leaflet/dist python3 pruebas/auditoria_varita_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import os, pathlib, sys, tempfile, subprocess, json
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -41,7 +42,7 @@ def abrir(b, pin, falla=False):
         return r.abort()
     ctx.route("**/*", ruta)
     pg = ctx.new_page(); pg.errs = []
-    pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda x: x.accept())
+    pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda x: x.accept()); dialogos.conectar(pg, lambda x: x.accept())
     pg.clock.install(time="2026-11-21T09:00:00-06:00")
     g["g"]["sembrar"](pg); g["g"]["entrar"](pg, "", pin); pg.wait_for_timeout(400)
     return pg

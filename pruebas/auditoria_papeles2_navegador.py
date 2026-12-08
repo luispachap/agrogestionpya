@@ -4,6 +4,7 @@ agroquímico en PDF deja el producto con su reentrada y su carencia (seguridad d
 Los PDF son de verdad (con capa de texto), hechos aquí con datos inventados. Cuentas, 390 px, nube de imitación.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_papeles2_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -51,7 +52,7 @@ with sync_playwright() as p:
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.dialogos = []
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400]))
-        pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept()))
+        pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept())); dialogos.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
         pg.on("request", lambda r: ia.append(r.url) if "/functions/" in r.url else None)

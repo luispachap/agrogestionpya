@@ -1,6 +1,7 @@
 """Dos aparatos sin señal sobre el mismo artículo, que después se juntan en distinto orden.
 La existencia no es un número que se pisa: es la suma de los movimientos de los dos.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/dosaparatos_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import json, pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -41,7 +42,7 @@ with sync_playwright() as p:
     def aparato(hora):
         ctx = b.new_context(viewport={"width": 390, "height": 800}, timezone_id="America/Mexico_City")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())   # sin señal: nada sale de este aparato
-        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept())
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); dialogos.conectar(pg, lambda d: d.accept())
         pg.clock.install(time=f"2026-11-19T{hora}:00-06:00"); g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
         return pg
     A = aparato("09:00"); B = aparato("09:10")

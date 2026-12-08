@@ -3,6 +3,7 @@ y un registro que la base rechaza dejan su ficha, sin lo que se capturó; el mis
 cuenta no se manda; y el administrador los ve en Bitácora → «Fallos de la app» desde otro teléfono.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/fallos_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import json, os, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -22,7 +23,7 @@ with sync_playwright() as p:
     def aparato(cuenta_=None):
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
-        pg = ctx.new_page(); pg.on("dialog", lambda d: d.accept())
+        pg = ctx.new_page(); pg.on("dialog", lambda d: d.accept()); dialogos.conectar(pg, lambda d: d.accept())
         pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
         if cuenta_:
             pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta_["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()

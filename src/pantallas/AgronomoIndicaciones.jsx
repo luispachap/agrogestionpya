@@ -1,6 +1,6 @@
 // La pantalla «AgronomoIndicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -241,13 +241,13 @@ function CompletarIndicacionModal({ tarea, data, add, upd, setInv, session, onCl
   const cantidadNum = parseFloat(cantidadInsumo) || 0;
   const costoEstimado = tieneInsumo && insumo ? (insumo.costo_unit || 0) * cantidadNum : 0;
 
-  const guardar = () => {
+  const guardar = async () => {
     if (tieneInsumo && cantidadNum <= 0) {
       avisar("Indica cuánto insumo se aplicó realmente.");
       return;
     }
     if (tieneInsumo && insumo && cantidadNum > (insumo.existencia || 0)) {
-      if (!confirm(`Solo hay ${insumo.existencia} ${insumo.unidad || ""} en inventario y vas a descontar ${cantidadNum}. ¿Continuar de todas formas?`)) return;
+      if (!(await preguntar(`Solo hay ${insumo.existencia} ${insumo.unidad || ""} en inventario y vas a descontar ${cantidadNum}. ¿Continuar de todas formas?`))) return;
     }
     setGuardando(true);
     try {

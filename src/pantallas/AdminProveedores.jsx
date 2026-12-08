@@ -367,7 +367,7 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
         {/* El crédito NO se borra: se cancela. Su historial de abonos es la prueba
             de lo que ya se pagó; sin él, un proveedor puede cobrar dos veces. */}
         {!estaCancelado(cr)
-          ? <button className="btn btn-danger" onClick={() => { if (cancelar("creditos", cr.id, `el crédito "${cr.concepto || "sin concepto"}" de ${fmt(cr.monto)}`)) onClose(); }}>Cancelar crédito</button>
+          ? <button className="btn btn-danger" onClick={async () => { if (await cancelar("creditos", cr.id, `el crédito "${cr.concepto || "sin concepto"}" de ${fmt(cr.monto)}`)) onClose(); }}>Cancelar crédito</button>
           : <button className="btn btn-outline" onClick={() => reactivar("creditos", cr.id)}>Reactivar crédito</button>}
       </div>
       {editCred && (

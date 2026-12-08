@@ -1,7 +1,7 @@
 // Las piezas que usan dos o más pantallas: botones, avisos, formatos, ayudas. Salieron de App.jsx (etapa 2 de
 // docs/PARTIR-APP.md) TAL CUAL, en el mismo orden, sólo con «export». Lo que aquí vive no depende de ninguna pantalla:
 // por eso una pantalla puede salir a su propio archivo y traer de aquí lo que necesita.
-import { avisar, AVISO, agregarAviso, vigentesDe } from "./avisar.js";
+import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./avisar.js";
 import { unico, idDeCosecha, registrosVivos } from "./calculos.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS } from "./eventos.js";
@@ -28,6 +28,7 @@ import { preguntasDe, contestar, mesEnPalabras, cuantasFaltan } from "./pregunta
 import { queFalta } from "./arranque.js";
 import { dondePedirClima, resumenDelClima } from "./climaInicio.js";
 import { porExplicar } from "./porExplicar.js";
+import { FOTOS_DE_TUTORIAL } from "./tutorialesFotos.js";
 import { queEnsenar, tutorialDe, marcarVisto, apagarTutoriales, opinar, yaOpino, opinionesDe, OPINIONES, INTERRUPTORES, TUTORIALES } from "./tutoriales.js";
 import { traerPronostico, leerPronosticoGuardado, describirEdad } from "./clima.js";
 
@@ -282,7 +283,7 @@ export function BotonCancelar({ seccion, registro, etiqueta, cancelar, onHecho, 
       className={className || "btn-ghost"}
       style={estilo || { padding: 2, fontSize: 13, color: "var(--red)" }}
       title="Cancelar (no se borra: queda el registro con el motivo)" aria-label={`Cancelar ${etiqueta || "este movimiento"}`}
-      onClick={(ev) => { ev.stopPropagation(); if (cancelar(seccion, registro.id, etiqueta) && onHecho) onHecho(); }}
+      onClick={async (ev) => { ev.stopPropagation(); if ((await cancelar(seccion, registro.id, etiqueta)) && onHecho) onHecho(); }}
     ><Ic e="❌" /></button>
   );
 }
@@ -1171,7 +1172,8 @@ export function TutorialDePantalla({ pantalla, data, add, session }) {
     <div className="card tutorial" role="dialog" aria-label={t.tipo === "novedad" ? "Hay cambios en este proceso" : "Cómo se hace"}>
       <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>{t.tipo === "novedad" ? "Hay cambios en este proceso" : `Cómo se hace: ${t.titulo}`}</span>{pasos && <span className="text-xs text-muted">{Math.min(paso, pasos.length - 1) + 1} de {pasos.length}</span>}</div>
       {t.tipo === "novedad" ? t.novedades.map(n => <div key={n.version} className="text-sm" style={{ marginTop: 6 }}>{n.dice}</div>) : <>
-        {p.imagen && <img src={p.imagen} alt="" className="tutorial-img" />}
+        {(p.imagen || (paso === 0 && FOTOS_DE_TUTORIAL[pantalla])) && <img src={p.imagen || FOTOS_DE_TUTORIAL[pantalla]} alt={`Así se ve ${t.titulo} con datos de ejemplo`} className="tutorial-img" loading="lazy" onError={e => { e.currentTarget.style.display = "none"; }} />}
+        {!p.imagen && paso === 0 && FOTOS_DE_TUTORIAL[pantalla] && <div className="text-xs text-muted">Así se ve con datos de ejemplo.</div>}
         <div className="text-sm" style={{ marginTop: 6 }}><b>{p.titulo}.</b> {p.texto}</div>
       </>}
       <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
@@ -1390,7 +1392,7 @@ export function EditorRegistro({ seccion, registro, campos, titulo, upd, del, on
           <button className="btn btn-accent" onClick={guardar}>Guardar cambios</button>
         </div>
         {del && (
-          <button className="btn btn-danger mt-2" onClick={() => { if (confirm("¿Eliminar este registro? No se puede deshacer.")) { del(seccion, registro.id); onClose(); } }}><Ic e="🗑" /> Eliminar registro
+          <button className="btn btn-danger mt-2" onClick={async () => { if ((await preguntar("¿Eliminar este registro? No se puede deshacer."))) { del(seccion, registro.id); onClose(); } }}><Ic e="🗑" /> Eliminar registro
           </button>
         )}
       </div>
@@ -1786,5 +1788,34 @@ export function AvisosDeLaApp() {
   if (!pila.length) return null;
   return <div className="app avisos-app" role="alert" aria-live="assertive" aria-label="Aviso de la app">
     {pila.map(a => <div key={a.id} className="aviso-app"><span style={{ whiteSpace: "pre-line" }}>{a.dice}</span><button aria-label="Quitar el aviso" onClick={() => setPila(p => p.filter(x => x.id !== a.id))}>✕</button></div>)}
+  </div>;
+}
+
+// LAS PREGUNTAS DE LA APP (src/avisar.js): «¿seguro?» y «escribe el motivo», en un cuadro propio en vez de la ventana del
+// navegador. Una a la vez, en el orden en que se hicieron. Cancelar, la tecla Escape o tocar fuera es «no». Los botones
+// dicen «Sí, continuar» y «No»: una pregunta se contesta, no se «acepta».
+export function DialogosDeLaApp() {
+  const [cola, setCola] = useState([]);
+  const [texto, setTexto] = useState("");
+  const campo = useRef(null);
+  useEffect(() => {
+    const llega = (e) => { const d = e.detail; d.atendido = true; d.alResolver = () => setCola(c => c.filter(x => x !== d)); setCola(c => [...c, d]); };
+    window.addEventListener(DIALOGO, llega);
+    return () => window.removeEventListener(DIALOGO, llega);
+  }, []);
+  const d = cola[0] || null;
+  useEffect(() => { if (d) { setTexto(d.defecto || ""); setTimeout(() => campo.current?.focus(), 30); } }, [d]);
+  if (!d) return null;
+  const no = () => d.responder(d.tipo === "prompt" ? null : false);
+  const si = () => d.responder(d.tipo === "prompt" ? texto : true);
+  return <div className="app dialogo-fondo" onClick={e => { if (e.target === e.currentTarget) no(); }} onKeyDown={e => { if (e.key === "Escape") no(); }}>
+    <div className="dialogo-app" role="alertdialog" aria-modal="true" aria-label="AgroGestión pregunta">
+      <div className="dialogo-dice">{d.mensaje}</div>
+      {d.tipo === "prompt" && <textarea ref={campo} className="inp" rows={2} aria-label="Tu respuesta" value={texto} onChange={e => setTexto(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); si(); } }} />}
+      <div className="dialogo-botones">
+        <button className="btn btn-outline" onClick={no}>{d.tipo === "prompt" ? "No, regresar" : "No"}</button>
+        <button className="btn btn-accent" ref={d.tipo === "prompt" ? null : campo} onClick={si}>{d.tipo === "prompt" ? "Guardar respuesta" : "Sí, continuar"}</button>
+      </div>
+    </div>
   </div>;
 }

@@ -4,6 +4,7 @@
   3. Cada rol entra y se abre CADA una de sus pantallas sin que ninguna truene.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/recorrido_navegador.py
 (Corre contra el modo de desarrollo, que es el que deja abrir pantallas por nombre.)"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import hashlib, json, re, sys, pathlib
 from playwright.sync_api import sync_playwright
 URL = "http://localhost:5173/"
@@ -51,7 +52,7 @@ with sync_playwright() as p:
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
         pg = ctx.new_page(); pg.errores = []
         pg.on("pageerror", lambda e: pg.errores.append(str(e)))
-        pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept() if pg.aceptar else d.dismiss()))
+        pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept() if pg.aceptar else d.dismiss())); dialogos.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept() if pg.aceptar else d.dismiss()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
         pg.dialogos = []; pg.aceptar = False

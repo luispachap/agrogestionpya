@@ -1,4 +1,4 @@
-import { avisar } from "./avisar.js";
+import { avisar, preguntar, pedirTexto } from "./avisar.js";
 import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcupado, diaConNombre, ordenarAvisos } from "./calculos.js";
 import { conLoRecalculado } from "./integridad.js";
 import { porExplicar } from "./porExplicar.js";
@@ -76,7 +76,7 @@ import { hayVersionNueva, tocaRevisarVersion, DONDE_PREGUNTAR } from "./version.
 import { coincide, subDeParcela, ultimaDe, seDeshace, deshecha } from "./facilidad.js";
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo } from "./maquinaria.js";
-import { TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
+import { TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, DialogosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
 import { perezosa, precargar, bajarTodas } from "./perezosa.jsx";
 
 // Las pantallas que se bajan hasta que se abren. Cada una vive en src/pantallas/ con lo que sólo ella usa.
@@ -1350,18 +1350,18 @@ function AppInner() {
   // por la misma puerta que las pantallas. Vite lo quita de lo que se publica.
   useEffect(() => { if (import.meta.env.DEV) window.__agro = { add, upd, del }; }, [add, upd, del]);
 
-  const cancelar = useCallback((sec, id, etiqueta = "este movimiento", parte = null) => {
+  const cancelar = useCallback(async (sec, id, etiqueta = "este movimiento", parte = null) => {
     const col = Array.isArray(data[sec]) ? data[sec] : [];
     const registro = col.find(x => x.id === id);
     if (!registro) return false;
     // Un abono a un crédito vive dentro del crédito. Tampoco se borra: se cancela con su motivo y se queda a la vista.
     const abono = parte?.abonoId ? (registro.abonos || []).find(a => a.id === parte.abonoId) : null;
     if (parte?.abonoId && (!abono || estaCancelado(abono))) return false;
-    const motivo = prompt(`Cancelar ${etiqueta}.
+    const motivo = (await pedirTexto(`Cancelar ${etiqueta}.
 
 El registro NO se borra: se queda tachado con tu nombre y el motivo, para que después se pueda saber qué pasó.
 
-¿Por qué se cancela?`);
+¿Por qué se cancela?`));
     if (motivo === null) return false;              // se arrepintió
     if (!String(motivo).trim()) {                    // sin motivo no se cancela
       avisar("Hace falta el motivo. Sin él, dentro de seis meses nadie va a saber por qué se canceló.");
@@ -1394,11 +1394,11 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
   }, [data, upd, session]);
 
   // Reactivar algo cancelado por error. Deja constancia de que estuvo cancelado.
-  const reactivar = useCallback((sec, id) => {
+  const reactivar = useCallback(async (sec, id) => {
     const col = Array.isArray(data[sec]) ? data[sec] : [];
     const r = col.find(x => x.id === id);
     if (!r) return;
-    if (!confirm("¿Reactivar este movimiento? Vuelve a contar en los totales.")) return;
+    if (!(await preguntar("¿Reactivar este movimiento? Vuelve a contar en los totales."))) return;
     upd(sec, {
       ...r, cancelado: false,
       // Se conserva el rastro de que estuvo cancelado y por qué.
@@ -1697,7 +1697,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
         {justSynced && <div className="online-bar"><span><Ic e="✅" /></span><span>Datos sincronizados correctamente</span></div>}
         {fallidas && fallidas.length > 0 && (
           <div className="sync-bar" style={{ background: "rgba(232,90,82,.12)", color: "var(--red)", cursor: "pointer" }}
-               onClick={() => { const oc = fallidas.filter(f => f.ocupado); if (oc.length) { avisar(`${oc.length} registro(s) no subieron porque en la nube ya existe OTRO registro con el mismo identificador (${oc.map(f => f.sec).join(", ")}). No se sobrescribió nada y lo tuyo sigue guardado en este teléfono: en la siguiente sincronización se le da un identificador nuevo y sube solo. Si el aviso sigue mañana, avisa al administrador.`); if (oc.length === fallidas.length) return; } if (confirm(`Hay ${fallidas.length} registro(s) que no se pudieron subir a la nube (quizá faltó crear una tabla en Supabase, o hubo un problema de red). No se han perdido. ¿Reintentar ahora?`)) reintentarFallidas(); }}>
+               onClick={async () => { const oc = fallidas.filter(f => f.ocupado); if (oc.length) { avisar(`${oc.length} registro(s) no subieron porque en la nube ya existe OTRO registro con el mismo identificador (${oc.map(f => f.sec).join(", ")}). No se sobrescribió nada y lo tuyo sigue guardado en este teléfono: en la siguiente sincronización se le da un identificador nuevo y sube solo. Si el aviso sigue mañana, avisa al administrador.`); if (oc.length === fallidas.length) return; } if ((await preguntar(`Hay ${fallidas.length} registro(s) que no se pudieron subir a la nube (quizá faltó crear una tabla en Supabase, o hubo un problema de red). No se han perdido. ¿Reintentar ahora?`))) reintentarFallidas(); }}>
             <span><Ic e="⚠️" /></span><span>{fallidas.length} registro(s) sin subir — toca para reintentar</span>
           </div>
         )}
@@ -1973,6 +1973,7 @@ export default function App() {
     <ErrorBoundary>
       <AppInner />
       <AvisosDeLaApp />
+      <DialogosDeLaApp />
     </ErrorBoundary>
   );
 }
@@ -2362,7 +2363,7 @@ function AprobacionExternos({ data, upd, onBack, session }) {
   // Aprobar es decir «esto se paga»: queda con quién lo decidió y cuándo. Rechazar pide el porqué (el externo lo ve).
   const revisa = () => ({ revisadoPor: session?.nombre || "", revisadoPorId: session?.id || "", revisadoEn: new Date().toISOString() });
   const aprobar = a => upd("actividades", { ...a, estado: "aprobado", ...revisa() });
-  const rechazar = a => { const motivo = (prompt("¿Por qué se rechaza? Queda escrito con tu nombre.") || "").trim(); if (!motivo) return; upd("actividades", { ...a, estado: "rechazado", motivoRechazo: motivo, ...revisa() }); };
+  const rechazar = async a => { const motivo = ((await pedirTexto("¿Por qué se rechaza? Queda escrito con tu nombre.")) || "").trim(); if (!motivo) return; upd("actividades", { ...a, estado: "rechazado", motivoRechazo: motivo, ...revisa() }); };
 
   const renderAct = (a, showActions) => {
     const p = data.parcelas.find(x => x.id === a.parcelaId);

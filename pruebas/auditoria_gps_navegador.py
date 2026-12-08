@@ -5,6 +5,7 @@ también. El administrador lo ve distinguido en Jornadas. La ubicación es de IM
 teléfono de verdad es la prueba de campo. Cuentas, 390 px, nube de imitación, datos inventados.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_gps_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import datetime, os, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -49,7 +50,7 @@ with sync_playwright() as p:
             if d.type == "prompt": d.accept(pg.respuestas.pop(0) if pg.respuestas else "")
             elif d.type == "confirm": (d.accept() if (pg.confirmar.pop(0) if pg.confirmar else True) else d.dismiss())
             else: d.accept()
-        pg.on("dialog", dialogo)
+        pg.on("dialog", dialogo); dialogos.conectar(pg, dialogo)
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
         pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()

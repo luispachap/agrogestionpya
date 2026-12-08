@@ -9,6 +9,7 @@ desde la pantalla ya abierta) y se comprueba que la app nunca diga que «no vino
 Cuentas, nube de imitación, datos inventados (ni un nombre real de persona ni de parcela).
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_primera_semana_navegador.py          (FOTOS=/ruta para guardar capturas)"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import datetime, os, pathlib, re, sys
 from collections import Counter
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
@@ -90,7 +91,7 @@ with sync_playwright() as p:
             if d.type == "prompt": d.accept(pg.respuesta if pg.respuesta is not None else d.default_value)
             elif d.type == "confirm" and not pg.acepta: d.dismiss()
             else: d.accept()
-        pg.on("dialog", dialogo)
+        pg.on("dialog", dialogo); dialogos.conectar(pg, dialogo)
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(("alert", m, ""))); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
         t0 = int(datetime.datetime.fromisoformat(f"{dia}T{hh}:00-06:00").timestamp() * 1000); reloj["ms"] = max(reloj["ms"], t0)
         pg.clock.install(time=f"{dia}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)

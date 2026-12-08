@@ -1,5 +1,6 @@
 """Cierre de mes en navegador real: la foto de los costos, los ajustes posteriores y las versiones.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/mes_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import json, pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -31,7 +32,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 390, "height": 800}, timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     pg = ctx.new_page(); errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept())
+    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); dialogos.conectar(pg, lambda d: d.accept())
     pg.clock.install(time="2026-12-02T09:00:00-06:00")
     g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     c = abrir(pg); t = c.inner_text()

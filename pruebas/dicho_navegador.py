@@ -4,6 +4,7 @@ que guardarlo NO le registra el día a nadie ni genera gasto; que lo que falta s
 un encargado; que una sospecha no se guarda como hecho; que un préstamo dicho no nace como gasto; y que lo pendiente
 aparece al día siguiente en «El día» como sugerencia.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/dicho_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -22,7 +23,7 @@ g["SEMILLA"].update({"ranchos": [{"id": "r1", "nombre": "RANCHO INVENTADO"}], "p
 def abrir(b, pin, hora):
     ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda x: x.accept("no era eso"))
+    pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda x: x.accept("no era eso")); dialogos.conectar(pg, lambda x: x.accept("no era eso"))
     pg.clock.install(time=hora); g["sembrar"](pg); g["entrar"](pg, "", pin); pg.wait_for_timeout(400)
     return pg
 def decir(pg, texto):

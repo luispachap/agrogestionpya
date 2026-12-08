@@ -1,6 +1,6 @@
 // La pantalla «GestionCosechas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { unico, idDeCosecha, cancelarRegistroDeCosecha } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -271,7 +271,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
               <div className="li-right" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <div className="li-val" style={reg.cancelado ? { textDecoration: "line-through", opacity: .6 } : null}>{fmtN(reg.cantidad)} {reg.unidad}</div>
                 {!reg.cancelado && <button className="btn-ghost" style={{ padding: 2, fontSize: 13, color: "var(--red)" }} aria-label={`Cancelar el registro de ${fmtN(reg.cantidad)} ${reg.unidad}`}
-                  onClick={() => { const motivo = prompt("¿Por qué se cancela este registro de cosecha? Queda escrito con tu nombre."); if (motivo == null) return; const r = cancelarRegistroDeCosecha(cos, reg.id, { motivo, quien: session?.nombre || "", cuando: new Date().toISOString() }); if (r.ok) upd("cosechas", r.cosecha); else avisar(r.dice); }}><Ic e="🗑" /></button>}
+                  onClick={async () => { const motivo = (await pedirTexto("¿Por qué se cancela este registro de cosecha? Queda escrito con tu nombre.")); if (motivo == null) return; const r = cancelarRegistroDeCosecha(cos, reg.id, { motivo, quien: session?.nombre || "", cuando: new Date().toISOString() }); if (r.ok) upd("cosechas", r.cosecha); else avisar(r.dice); }}><Ic e="🗑" /></button>}
               </div>
             </div>
           ))}
@@ -287,7 +287,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
                 <div className="li-right" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <div className="li-val">{fmtN(u.cantidad)} {r.unidad}</div>
                   <button className="btn-ghost" style={{ padding: 2, fontSize: 13, color: "var(--red)" }}
-                    onClick={() => { if (confirm("¿Quitar este apartado de semilla? El producto vuelve al disponible.")) upd("cosechas", { ...cos, usosSemilla: cos.usosSemilla.filter(x => x.id !== u.id) }); }}><Ic e="🗑" /></button>
+                    onClick={async () => { if ((await preguntar("¿Quitar este apartado de semilla? El producto vuelve al disponible."))) upd("cosechas", { ...cos, usosSemilla: cos.usosSemilla.filter(x => x.id !== u.id) }); }}><Ic e="🗑" /></button>
                 </div>
               </div>
             ))}

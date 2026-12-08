@@ -1,6 +1,7 @@
 """Tableta y computadora: el menú a la izquierda, las pestañas de familia y que nada se salga de la pantalla.
 A 390 px (teléfono) nada de esto debe aparecer. Sin red.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/ancho_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import sys, pathlib
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -18,7 +19,7 @@ PAGINAS = ["home", "contabilidad", "nomina", "inventario", "reportes", "corrida"
 def abrir(p, ancho, alto):
     b = p.chromium.launch(); ctx = b.new_context(viewport={"width": ancho, "height": alto})
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: d.dismiss())
+    pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: d.dismiss()); dialogos.conectar(pg, lambda d: d.dismiss())
     g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     if pg.locator(".enf").count(): pg.locator(".enf").last.click(); pg.wait_for_timeout(300)
     return b, pg

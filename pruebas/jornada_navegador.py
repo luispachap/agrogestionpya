@@ -3,6 +3,7 @@ Lo que se comprueba: que la pestaña junta lo planeado con lo registrado sin dar
 sin decir por qué no se hizo cada cosa, que el cierre queda como foto, que lo que queda se pasa al plan de mañana una
 sola vez, que reabrir pide motivo, y que nada de esto crea actividades ni gastos.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/jornada_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -25,7 +26,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda x: x.accept())
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda x: x.accept()); dialogos.conectar(pg, lambda x: x.accept())
     pg.clock.install(time=f"{HOY}T18:00:00-06:00"); g["sembrar"](pg); g["entrar"](pg, "", "5501"); pg.wait_for_timeout(400)
     antes = cuenta(pg)
     pg.evaluate("p => window.__agroIr(p)", "eldia"); pg.wait_for_timeout(600)

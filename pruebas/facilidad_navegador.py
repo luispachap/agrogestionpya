@@ -3,6 +3,7 @@ registrar una actividad y que NINGUNO pida deslizar para encontrar el botón; qu
 los campos de número abran el teclado de números; que lo que se toca tenga buen tamaño; que una lista larga se pueda
 buscar; y que una parcela sin datos no diga «undefined».
 Uso:  npx vite --port 5173 &   →   python3 pruebas/facilidad_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import os, sys, pathlib, base64
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -36,7 +37,7 @@ with sync_playwright() as p:
     def abre(tarjeta, clave, ancho=390, alto=800):
         ctx = b.new_context(viewport={"width": ancho, "height": alto})
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-        pg = ctx.new_page(); pg.errs = []; pg.ventanas = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: (pg.ventanas.append(d.message), d.accept()))
+        pg = ctx.new_page(); pg.errs = []; pg.ventanas = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: (pg.ventanas.append(d.message), d.accept())); dialogos.conectar(pg, lambda d: (pg.ventanas.append(d.message), d.accept()))
         g["sembrar"](pg); g["entrar"](pg, tarjeta, clave); pg.wait_for_timeout(500)
         if pg.locator(".enf").count(): pg.locator(".enf").last.click(); pg.wait_for_timeout(300)
         return pg

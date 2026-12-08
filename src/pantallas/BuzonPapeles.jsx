@@ -1,6 +1,6 @@
 // La pantalla «BuzonPapeles» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { useState, useRef, useEffect } from "react";
 import { leerPdf } from "../pdf.js";
 import { Ic } from "../icons.jsx";
@@ -256,7 +256,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
   // gasto del rancho lo que era personal esconde un gasto real; marcar como
   // personal el pago de un proveedor infla la cuenta entre hermanos. Las dos
   // duelen, y ninguna se arregla con un sistema seguro de sí mismo.
-  const aplicar = (lec) => {
+  const aplicar = async (lec) => {
     const prop = proponerAplicacion(lec);
     if (!prop.puede) { avisar(prop.porque); return; }
     const b = prop.borrador;
@@ -275,7 +275,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
         rs.porque ? `\n${rs.porque}` : "",
         "\n¿Lo registro?",
       ].filter(Boolean).join("\n");
-      if (!confirm(aviso)) return;
+      if (!(await preguntar(aviso))) return;
       const eg = add("egresos", { ...b, registradoPor: { rol: session.role, id: session.id, nombre: session.nombre } });
       upd("lecturas", { ...lec, aplicado: { seccion: "egresos", id: eg.id, cuando: new Date().toISOString() } });
 
@@ -294,7 +294,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
     if (prop.seccion === "maquinaria") {
       const maqs = data.maquinaria || [];
       if (maqs.length === 0) { avisar("No hay maquinaria registrada a la cual aplicarle la lectura."); return; }
-      const cual = prompt(`¿De cuál máquina es la lectura de ${b.lectura} hr?\n\n${maqs.map((m, i) => `${i + 1}. ${m.nombre}`).join("\n")}\n\nEscribe el número:`);
+      const cual = (await pedirTexto(`¿De cuál máquina es la lectura de ${b.lectura} hr?\n\n${maqs.map((m, i) => `${i + 1}. ${m.nombre}`).join("\n")}\n\nEscribe el número:`));
       const i = parseInt(cual, 10) - 1;
       if (!(i >= 0 && i < maqs.length)) return;
       const maq = maqs[i];
@@ -302,7 +302,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
       // Se AVISA si algo no cuadra, pero no se bloquea ni se corrige: la
       // lectura se guarda marcada. El patrón de quién captura mal también
       // es información.
-      if (rev.marcada && !confirm(`${rev.dice}\n\nSe guarda igual y queda marcada. ¿Continúo?`)) return;
+      if (rev.marcada && !(await preguntar(`${rev.dice}\n\nSe guarda igual y queda marcada. ¿Continúo?`))) return;
       upd("maquinaria", { ...maq, horometro: b.lectura, horometroFecha: b.fecha || today(), horometroMarcado: rev.marcada || false, horometroNota: rev.dice });
       upd("lecturas", { ...lec, aplicado: { seccion: "maquinaria", id: maq.id, cuando: new Date().toISOString() } });
       avisar(`Listo: ${maq.nombre} quedó en ${b.lectura} hr.`);
@@ -321,7 +321,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
           : `\nReentrada: ${b.reentradaDias} días · Carencia al corte: ${b.carenciaDias} días.`,
         "\n¿Lo doy de alta?",
       ].join("\n");
-      if (!confirm(aviso)) return;
+      if (!(await preguntar(aviso))) return;
       const it = add("inventario", { ...b, unidad: "L", existencia: 0, costo_unit: 0 });
       upd("lecturas", { ...lec, aplicado: { seccion: "inventario", id: it.id, cuando: new Date().toISOString() } });
       avisar(`Listo: "${b.nombre}" quedó en el catálogo.`);

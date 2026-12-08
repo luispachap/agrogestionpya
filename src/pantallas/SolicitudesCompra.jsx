@@ -1,6 +1,6 @@
 // La pantalla «SolicitudesCompra» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { movimientoDeSiempre, instanteDe } from "../movimientos.js";
@@ -183,7 +183,7 @@ function SolicitudesCompra({ data, add, upd, del, setInv, aplicarLote, session, 
                 <div className="text-xs text-muted mt-2">El estado "comprada" se asigna al confirmar la compra arriba.</div>
               </div>
 
-              <button className="btn btn-danger" onClick={() => { if (confirm("¿Borrar esta solicitud?")) { del("solicitudes_compra", s.id); setVerSolic(null); } }}><Ic e="🗑" /> Borrar solicitud
+              <button className="btn btn-danger" onClick={async () => { if ((await preguntar("¿Borrar esta solicitud?"))) { del("solicitudes_compra", s.id); setVerSolic(null); } }}><Ic e="🗑" /> Borrar solicitud
               </button>
             </>
           )}

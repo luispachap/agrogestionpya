@@ -8,6 +8,7 @@ Uso (los dos servidores):
   npx vite --port 5173 &
   VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
   python3 pruebas/arranque_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import base64, hashlib, json, sys, time
 from playwright.sync_api import sync_playwright
 NUBE = "http://localhost:5199"
@@ -48,7 +49,7 @@ with sync_playwright() as p:
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     ctx.route(NUBE + "/**", nube)
     pg = ctx.new_page(); errores = []
-    pg.on("pageerror", lambda e: errores.append(str(e))); pg.on("dialog", lambda d: d.dismiss())
+    pg.on("pageerror", lambda e: errores.append(str(e))); pg.on("dialog", lambda d: d.dismiss()); dialogos.conectar(pg, lambda d: d.dismiss())
     pg.goto("http://localhost:5174/"); pg.wait_for_timeout(800)
     pg.evaluate("([v, ses]) => { localStorage.clear(); for (const k in v) localStorage.setItem(k, v[k]); localStorage.setItem('sb-localhost-auth-token', JSON.stringify(ses)); }", [VIEJO, SESION])
     pg.reload(); pg.wait_for_timeout(8000)   # tiempo de sobra para bajar, mezclar y vaciar cualquier cola
@@ -71,7 +72,7 @@ with sync_playwright() as p:
     # ── B · el respaldo viejo no se restaura; lo de antes sí se descarga ──
     ctx = b.new_context(viewport={"width": 390, "height": 800}, accept_downloads=True)
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); pg.on("dialog", lambda d: d.accept())
+    pg = ctx.new_page(); pg.on("dialog", lambda d: d.accept()); dialogos.conectar(pg, lambda d: d.accept())
     pg.goto("http://localhost:5173/"); pg.wait_for_timeout(800)
     pg.evaluate("([v, s]) => { localStorage.clear(); for (const k in v) localStorage.setItem(k, v[k]); localStorage.setItem('agro_v8:local', s); }",
                 [VIEJO, json.dumps({"config_seguridad": [{"id": "seg", "pin_admin": h("7391")}]})])

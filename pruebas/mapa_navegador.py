@@ -6,6 +6,7 @@ parcela es cada figura; y que quien no es administrador ve, pero no traza.
 La librería del mapa se sirve de una copia local (LEAFLET=/carpeta/con/leaflet/dist) y las imágenes de fondo se cortan:
 aquí se prueba la app, no al proveedor de imágenes.
 Uso:  npx vite --port 5173 &   →   LEAFLET=…/node_modules/leaflet/dist python3 pruebas/mapa_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import os, pathlib, sys, tempfile, json
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -44,7 +45,7 @@ def abrir(b, pin, ancho=390):
         return r.abort()
     ctx.route("**/*", ruta)
     pg = ctx.new_page(); pg.errs = []
-    pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda x: x.accept())
+    pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda x: x.accept()); dialogos.conectar(pg, lambda x: x.accept())
     pg.clock.install(time="2026-11-21T09:00:00-06:00")
     g["sembrar"](pg); g["entrar"](pg, "", pin); pg.wait_for_timeout(400)
     return pg

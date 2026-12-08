@@ -1,6 +1,7 @@
 """La entrada única, en navegador real: nadie escoge su perfil; el PIN o el correo dicen quién es; la credencial sola
 no abre la app (pide el PIN); y registrar asistencia va aparte, sólo en un aparato que dejó un encargado.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/entrada_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import json, pathlib, subprocess, sys, tempfile
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -29,7 +30,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-video-capture={video}"])
     ctx = b.new_context(viewport={"width": 390, "height": 800}, permissions=["camera"], timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept())
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); dialogos.conectar(pg, lambda d: d.accept())
     g["sembrar"](pg)
     t = pg.locator(".login-sheet").inner_text()
     caso("la entrada ya no pregunta «¿quién eres?»: un solo campo para el PIN o el correo", pg.locator(".role-card").count() == 0 and "¿Quién eres?" not in t and "tu pin o tu correo" in t.lower() and "No hay que escoger perfil" in t, plano(t)[:300])

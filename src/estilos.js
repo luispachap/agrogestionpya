@@ -707,9 +707,14 @@ html[data-tema="claro"] .num-btn:active{color:#241A04;}
 .avisos-app{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 16px));z-index:1100;display:flex;flex-direction:column;gap:6px;pointer-events:none;background:transparent;min-height:0}
 .aviso-app{display:flex;align-items:flex-start;gap:8px;background:var(--card);color:var(--text);border:1px solid var(--accent);border-left:5px solid var(--accent);border-radius:12px;padding:10px 6px 10px 12px;font-size:14px;line-height:1.35;box-shadow:var(--shadow-lg)}
 .aviso-app span{flex:1 1 auto}
+.dialogo-fondo{position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;min-height:0}
+.dialogo-app{width:min(460px,100%);max-height:85vh;overflow:auto;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:18px 16px 14px;box-shadow:var(--shadow-lg)}
+.dialogo-dice{white-space:pre-line;font-size:15px;line-height:1.4;margin-bottom:12px}
+.dialogo-botones{display:flex;gap:8px;margin-top:12px}
+.dialogo-botones .btn{flex:1;min-height:44px}
 .aviso-app button{pointer-events:auto;flex:0 0 auto;min-width:40px;min-height:40px;border:0;background:transparent;color:var(--muted);font-size:16px;cursor:pointer}
 .tutorial-ayuda.nueva{font-weight:700;color:var(--accent);text-decoration:underline}
 .card.tutorial{margin:10px 16px;border:1px solid var(--accent)}
 .card.tutorial-opinion{margin:10px 16px;border:1px solid var(--gold)}
-.tutorial-img{width:100%;max-height:240px;object-fit:contain;border-radius:8px;margin-top:8px;background:var(--card2)}
+.tutorial-img{display:block;width:100%;max-height:300px;object-fit:cover;object-position:top;border:1px solid var(--border);border-radius:8px;margin-top:8px;background:var(--card2)}
 `;

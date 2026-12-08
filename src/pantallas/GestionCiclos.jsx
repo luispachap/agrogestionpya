@@ -1,6 +1,6 @@
 // La pantalla «GestionCiclos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar } from "../avisar.js";
 import { unico, registrosVivos } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -85,12 +85,12 @@ function GestionCiclos({ data, add, upd, del, session, onClose }) {
           {ciclo.notas && <div className="card"><div className="card-title">Notas</div><div className="text-sm text-muted">{ciclo.notas}</div></div>}
           <button className="btn btn-outline mb-2" onClick={() => setEditCiclo(ciclo)}><Ic e="✏️" /> Editar datos de la temporada</button>
           {ciclo.estado === "activo" ? (
-            <button className="btn btn-accent" onClick={() => { if (confirm(ciclo.fechaFin ? "¿Cerrar esta temporada?" : "¿Cerrar esta temporada? Termina hoy.")) { const r = cerrarTemporada(ciclo, { hoy: today(), quien: session?.nombre || "—", cuando: new Date().toISOString() }); if (!r.ok) { avisar(r.dice); return; } upd("ciclos", r.ciclo); setDetalle(null); } }}><Ic e="🔒" /> Cerrar temporada</button>
+            <button className="btn btn-accent" onClick={async () => { if ((await preguntar(ciclo.fechaFin ? "¿Cerrar esta temporada?" : "¿Cerrar esta temporada? Termina hoy."))) { const r = cerrarTemporada(ciclo, { hoy: today(), quien: session?.nombre || "—", cuando: new Date().toISOString() }); if (!r.ok) { avisar(r.dice); return; } upd("ciclos", r.ciclo); setDetalle(null); } }}><Ic e="🔒" /> Cerrar temporada</button>
           ) : (
             <button className="btn btn-outline" onClick={() => { const motivo = window.prompt("¿Por qué se reabre esta temporada?"); if (motivo == null) return; const r = reabrirTemporada(ciclo, { motivo, quien: session?.nombre || "—", cuando: new Date().toISOString() }); if (!r.ok) { avisar(r.dice); return; } upd("ciclos", r.ciclo); }}>Reabrir temporada</button>
           )}
           {(ciclo.historial || []).length > 0 && <div className="text-xs text-muted mt-2" aria-label="Historial de la temporada">{ciclo.historial.map((h, i) => <div key={i}>{h.que === "cerrada" ? "Cerrada" : "Reabierta"} por {h.quien} el {String(h.cuando || "").slice(0, 10)}{h.motivo ? ` — ${h.motivo}` : ""}</div>)}</div>}
-          <button className="btn btn-danger mt-2" onClick={() => { if (confirm("¿Eliminar esta temporada? No borra los movimientos, solo la temporada.")) { del("ciclos", ciclo.id); setDetalle(null); } }}><Ic e="🗑" /> Eliminar temporada</button>
+          <button className="btn btn-danger mt-2" onClick={async () => { if ((await preguntar("¿Eliminar esta temporada? No borra los movimientos, solo la temporada."))) { del("ciclos", ciclo.id); setDetalle(null); } }}><Ic e="🗑" /> Eliminar temporada</button>
         </div>
         {editCiclo && (
           <EditorRegistro

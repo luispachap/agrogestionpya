@@ -1,6 +1,6 @@
 // La pantalla «GestionVariedades» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar } from "../avisar.js";
 import { unico, revisarCultivo, revisarEtapas } from "../calculos.js";
 import { useState } from "react";
 import { categoriasDe } from "../salidas.js";
@@ -61,11 +61,11 @@ function GestionVariedades({ data, add, upd, session, onClose }) {
     setNuevaVar({ nombre: "", notas: "" });
   };
 
-  const quitarVariedad = (varId) => {
+  const quitarVariedad = async (varId) => {
     if (!cultivo) return;
     const usos = (data.siembras || []).filter(x => x.variedadId === varId).length;
     if (usos > 0) { avisar(`Esa variedad ya está en ${usos} siembra${usos === 1 ? "" : "s"} del calendario: no se quita, para no dejar esas siembras sin su variedad.`); return; }
-    if (!confirm("¿Quitar esta variedad del cultivo?")) return;
+    if (!(await preguntar("¿Quitar esta variedad del cultivo?"))) return;
     const variedades = (cultivo.variedades || []).filter(v => v.id !== varId);
     upd("cultivos", { ...cultivo, variedades });
   };

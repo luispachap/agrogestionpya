@@ -3,6 +3,7 @@ sin señal queda «por validar»; lo que la base rechaza no tiene efecto; y el p
 Corre contra una nube de mentira que valida igual que la hoja 37.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/sensibles_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import base64, json, sys, time, datetime, re
 from playwright.sync_api import sync_playwright
 URL, NUBE = "http://localhost:5174/", "http://localhost:5199"
@@ -84,7 +85,7 @@ with sync_playwright() as p:
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     ctx.route(NUBE + "/**", nube)
     pg = ctx.new_page(); errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept())
+    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); dialogos.conectar(pg, lambda d: d.accept())
     pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("() => localStorage.clear()"); pg.reload(); pg.wait_for_timeout(1200)
     entrar(pg)
     pg.evaluate("p => window.__agroIr(p)", "nomina"); pg.wait_for_timeout(800)

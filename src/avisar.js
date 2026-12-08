@@ -20,3 +20,26 @@ export function agregarAviso(pila, dice, ahora, id) {
   return [...sin, { id, dice, hasta: ahora + duracionDe(dice) }].slice(-3);
 }
 export const vigentesDe = (pila, ahora) => pila.filter(a => a.hasta > ahora);
+
+// PREGUNTAR Y PEDIR UN TEXTO, también dentro de la app (antes: confirm y prompt del navegador). Las dos ESPERAN la
+// respuesta: `await preguntar("¿Eliminar?")` da true o false; `await pedirTexto("¿Por qué?", "")` da el texto o null si
+// la persona se arrepintió — lo mismo que daban las ventanas, así que un motivo vacío sigue sin valer donde no valía.
+// El cuadro lo pinta `<DialogosDeLaApp>`; si no hay quién lo pinte (o a los 10 minutos), cuenta como «no».
+export const DIALOGO = "agro:dialogo";
+function abrir(tipo, mensaje, defecto) {
+  return new Promise((resolver) => {
+    if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") { resolver(tipo === "prompt" ? null : false); return; }
+    let listo = false, reloj = null;
+    const detalle = { tipo, mensaje: String(mensaje ?? ""), defecto: String(defecto ?? ""), atendido: false, alResolver: null };
+    detalle.responder = (valor) => {
+      if (listo) return; listo = true; if (reloj) clearTimeout(reloj);
+      resolver(tipo === "prompt" ? (valor === null || valor === undefined || valor === false ? null : String(valor)) : valor === true);
+      if (detalle.alResolver) detalle.alResolver();
+    };
+    window.dispatchEvent(new CustomEvent(DIALOGO, { detail: detalle }));
+    if (!detalle.atendido) detalle.responder(null);
+    else if (!listo) reloj = setTimeout(() => detalle.responder(null), 10 * 60 * 1000);
+  });
+}
+export const preguntar = (mensaje) => abrir("confirm", mensaje, "");
+export const pedirTexto = (mensaje, defecto = "") => abrir("prompt", mensaje, defecto);

@@ -5,6 +5,7 @@ varias tarimas (y cargar más de lo que hay), una salida a nuestra bodega, cobra
 clientes. Dos teléfonos sin señal sobre el mismo lote de ajo terminado. Pixel 7 imitado, cuentas, nube de imitación.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_corrida_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import json, os, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -48,7 +49,7 @@ with sync_playwright() as p:
             pg.dialogos.append(d.message)
             if d.type == "prompt": d.dismiss() if pg.respuesta is None else d.accept(pg.respuesta)
             else: d.accept()
-        pg.on("dialog", dialogo)
+        pg.on("dialog", dialogo); dialogos.conectar(pg, dialogo)
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
         pg.goto(URL); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()

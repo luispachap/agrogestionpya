@@ -1,6 +1,6 @@
 // La pantalla «ChatDelRancho» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, pedirTexto } from "../avisar.js";
 import { unico } from "../calculos.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -382,10 +382,10 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
   // Nada cuenta como movimiento hasta aquí. Y firmar NO borra lo que llegó:
   // corregir conserva cómo venía.
 
-  const firmar = (mensaje, propuesta, estado) => {
+  const firmar = async (mensaje, propuesta, estado) => {
     let motivo = null;
     if (estado === "rechazado") {
-      motivo = prompt("¿Por qué no? (queda anotado, igual que una merma)");
+      motivo = (await pedirTexto("¿Por qué no? (queda anotado, igual que una merma)"));
       if (!motivo) return;
     }
     // Lo que se confirma entra por el camino común: se revisa el permiso de quien firma y

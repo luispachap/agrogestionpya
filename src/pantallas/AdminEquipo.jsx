@@ -1,6 +1,6 @@
 // La pantalla «AdminEquipo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { revisarAlta } from "../acceso.js";
@@ -146,7 +146,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
                     <div className="li-val">${total.toLocaleString("es-MX")}</div>
                     <div style={{ display: "flex", gap: 6 }}>
                       <button className="btn-ghost" style={{ padding: 2, fontSize: 13 }} onClick={() => setEditItem({ seccion: "externos", registro: ext, titulo: ext.nombre, campos: [["nombre", "Nombre", "text"], ["sueldo_dia", "Tarifa por día", "number"]] })}><Ic e="✏️" /></button>
-                      <button className="btn-ghost" style={{ padding: 2, fontSize: 13, color: "var(--red)" }} onClick={() => { if (confirm("¿Eliminar externo?")) del("externos", ext.id); }}><Ic e="🗑" /></button>
+                      <button className="btn-ghost" style={{ padding: 2, fontSize: 13, color: "var(--red)" }} onClick={async () => { if ((await preguntar("¿Eliminar externo?"))) del("externos", ext.id); }}><Ic e="🗑" /></button>
                     </div>
                   </div>
                 </div>

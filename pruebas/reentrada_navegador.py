@@ -2,6 +2,7 @@
 Ahora sale en la tarjeta de la parcela al registrar el trabajo (trabajador y encargado) y al checar, si el plan lo manda
 ahí. En rojo «no entrar hasta…»; aparte, «no se sabe» cuando el producto no tiene su reentrada capturada. No bloquea.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/reentrada_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import os, sys, pathlib
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -30,7 +31,7 @@ with sync_playwright() as p:
     def abre(tarjeta_, clave):
         ctx = b.new_context(viewport={"width": 390, "height": 800}, timezone_id="America/Mexico_City")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-        pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: d.accept())
+        pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); dialogos.conectar(pg, lambda d: d.accept())
         pg.clock.install(time="2026-11-28T15:00:00Z"); g["sembrar"](pg); g["entrar"](pg, tarjeta_, clave); pg.wait_for_timeout(500)
         if pg.locator(".enf").count(): pg.locator(".enf").last.click(); pg.wait_for_timeout(300)
         return pg

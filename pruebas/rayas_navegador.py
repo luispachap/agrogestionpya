@@ -4,6 +4,7 @@ clave sin registrar NO se inventa, se pregunta; que lo contestado queda guardado
 que una actividad no se puede guardar como ubicación; que corregir conserva lo anterior; y que no se crean pagos,
 actividades ni gastos.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/rayas_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import pathlib, sys, tempfile
 from playwright.sync_api import sync_playwright
 from PIL import Image
@@ -39,7 +40,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 390, "height": 800}, timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     pg = ctx.new_page(); errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda x: x.accept())
+    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda x: x.accept()); dialogos.conectar(pg, lambda x: x.accept())
     pg.add_init_script("window.__agroInicio = '2026-11-20';" + SERVIDOR)
     pg.clock.install(time="2026-11-30T09:00:00-06:00")
     g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)

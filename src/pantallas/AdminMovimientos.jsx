@@ -1,5 +1,6 @@
 // La pantalla «AdminMovimientos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { preguntar } from "../avisar.js";
 import { useState } from "react";
 import { costoAFinanzas } from "../almacen.js";
 import { Ic } from "../icons.jsx";
@@ -174,8 +175,8 @@ function MovimientoDetalle({ data, mov, upd, del, onClose }) {
     setEdit(false);
     onClose();
   };
-  const eliminar = () => {
-    if (!confirm("¿Eliminar este movimiento? No se puede deshacer.")) return;
+  const eliminar = async () => {
+    if (!(await preguntar("¿Eliminar este movimiento? No se puede deshacer."))) return;
     // Si es una actividad de cosecha, quitar también su registro del módulo de cosechas
     if (mov.tipo === "actividad" && mov.reg?.cosecha) {
       const cos = (data.cosechas || []).find(c => c.parcelaId === mov.reg.parcelaId);

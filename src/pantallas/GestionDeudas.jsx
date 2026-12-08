@@ -89,7 +89,7 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
             ))}
           </div>
           {!estaCancelado(cr)
-            ? <button className="btn btn-danger" onClick={() => { if (cancelar("creditos", cr.id, `el crédito "${cr.concepto || "sin concepto"}" de ${fmt(cr.monto)}`)) setDetalle(null); }}>Cancelar crédito</button>
+            ? <button className="btn btn-danger" onClick={async () => { if (await cancelar("creditos", cr.id, `el crédito "${cr.concepto || "sin concepto"}" de ${fmt(cr.monto)}`)) setDetalle(null); }}>Cancelar crédito</button>
             : <button className="btn btn-outline" onClick={() => reactivar("creditos", cr.id)}>Reactivar crédito</button>}
         </div>
       </div>

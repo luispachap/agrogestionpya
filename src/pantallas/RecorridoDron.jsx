@@ -1,6 +1,6 @@
 // La pantalla «RecorridoDron» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useRef, useMemo } from "react";
 import { supabase, supabaseListo } from "../supabase";
@@ -106,13 +106,13 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
   // Ubicar a mano las que no cayeron — y de paso ENSEÑARLE a la app dónde está
   // esa parcela, usando el GPS de la propia foto. Es lo que hace que la segunda
   // vez ya no haya que ubicar nada.
-  const ubicarAMano = (fila, parcelaId) => {
+  const ubicarAMano = async (fila, parcelaId) => {
     if (!parcelaId) return;
     const par = parcelas.find(x => x.id === parcelaId);
     const f = fila.foto;
     setNuevas(ns => ns.map(x => (x.id === f.id ? { ...x, parcelaIdForzada: parcelaId } : x)));
     if (par && (par.lat == null || par.lng == null) && f.lat != null && f.lng != null) {
-      if (confirm(`${par.nombre} no tiene coordenadas guardadas.\n\n¿Le pongo las de esta foto (${f.lat.toFixed(5)}, ${f.lng.toFixed(5)})?\n\nAsí las próximas fotos de esa parcela se ubican solas.`)) {
+      if ((await preguntar(`${par.nombre} no tiene coordenadas guardadas.\n\n¿Le pongo las de esta foto (${f.lat.toFixed(5)}, ${f.lng.toFixed(5)})?\n\nAsí las próximas fotos de esa parcela se ubican solas.`))) {
         { const { poligono: _calculado, ...sinPoligono } = par; upd("parcelas", { ...sinPoligono, lat: f.lat, lng: f.lng, coordenadasDe: "foto de dron", coordenadasEl: today() }); }
       }
     }

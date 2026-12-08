@@ -1,5 +1,6 @@
 // La pantalla «RespaldoDatos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { preguntar } from "../avisar.js";
 import { useState, useEffect, useRef } from "react";
 import { borrarAlmacenDeEventos } from "../almacenEventos.js";
 import { supabaseListo, ESPACIO, LLAVES } from "../supabase";
@@ -60,7 +61,7 @@ function RespaldoDatos({ data, crudos, setData, pendientes = 0, onClose }) {
         }
         const obj = soloLoCapturado(rev.datos, COLECCIONES);
         if (supabaseListo && motivo.trim().length < 5) { setMsg({ tipo: "err", txt: "Antes de restaurar escribe por qué se restaura: queda anotado junto con tu cuenta." }); return; }
-        if (!confirm(`${rev.dice}\n\n¿Reemplazar los datos de este aparato con los del respaldo y poner en la nube lo que falte? Lo que ya está en la nube NO se toca ni se duplica: si allá hay algo más reciente, se queda lo más reciente.`)) return;
+        if (!(await preguntar(`${rev.dice}\n\n¿Reemplazar los datos de este aparato con los del respaldo y poner en la nube lo que falte? Lo que ya está en la nube NO se toca ni se duplica: si allá hay algo más reciente, se queda lo más reciente.`))) return;
         setData(prev => ({ ...prev, ...Object.fromEntries(COLECCIONES.map(c => [c, []])), ...obj }));
         if (!supabaseListo) { setMsg({ tipo: "ok", txt: "Datos restaurados en este aparato." }); return; }
         // Y a la nube: registro por registro con su mismo identificador, así que lo que ya estaba no se repite.

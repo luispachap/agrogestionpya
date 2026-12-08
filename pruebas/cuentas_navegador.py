@@ -7,6 +7,7 @@ una nube de mentira que contesta como la de verdad:
 Uso:
   VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
   python3 pruebas/cuentas_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import base64, json, sys, time
 from playwright.sync_api import sync_playwright
 URL, NUBE = "http://localhost:5174/", "http://localhost:5199"
@@ -63,7 +64,7 @@ with sync_playwright() as p:
     ctx.route(NUBE + "/**", nube)
     pg = ctx.new_page(); errores = []; dialogos = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
-    pg.on("dialog", lambda d: (dialogos.append(d.message), d.accept("INICIO") if d.type == "prompt" else d.accept()))
+    pg.on("dialog", lambda d: (dialogos.append(d.message), d.accept("INICIO") if d.type == "prompt" else d.accept())); dialogos.conectar(pg, lambda d: (dialogos.append(d.message), d.accept("INICIO") if d.type == "prompt" else d.accept()))
     # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
     pg.expose_function("avisoDeLaApp", lambda m: dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
     pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("() => localStorage.clear()"); pg.reload(); pg.wait_for_timeout(1200)
@@ -199,7 +200,7 @@ with sync_playwright() as p:
     ctx2 = b.new_context(viewport={"width": 390, "height": 800})
     ctx2.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     ctx2.route(NUBE + "/**", nube)
-    pg2 = ctx2.new_page(); pg2.on("pageerror", lambda e: errores.append(str(e))); pg2.on("dialog", lambda d: d.accept())
+    pg2 = ctx2.new_page(); pg2.on("pageerror", lambda e: errores.append(str(e))); pg2.on("dialog", lambda d: d.accept()); dialogos.conectar(pg2, lambda d: d.accept())
     pg2.goto(URL); pg2.wait_for_timeout(1200)
     pg2.get_by_placeholder("Tu correo o tu PIN").fill("uno@prueba.invalid")
     pg2.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1")

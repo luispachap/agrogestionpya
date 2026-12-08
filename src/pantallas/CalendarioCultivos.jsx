@@ -1,6 +1,6 @@
 // La pantalla «CalendarioCultivos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { useState } from "react";
 import { cosechaPorTemporada, siembraNueva } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
@@ -175,8 +175,8 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
           )}
 
           {si.estado === "activa" && (
-            <button className="btn btn-accent" onClick={() => {
-              const f = (prompt("Fecha de cosecha real (AAAA-MM-DD):", today()) || "").trim();
+            <button className="btn btn-accent" onClick={async () => {
+              const f = ((await pedirTexto("Fecha de cosecha real (AAAA-MM-DD):", today())) || "").trim();
               if (!f) return;
               // Una fecha mal escrita partía los costos del ciclo: todo se calcula entre la siembra y esta fecha.
               if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || isNaN(new Date(`${f}T12:00:00`).getTime())) { avisar("Escribe la fecha como AAAA-MM-DD, por ejemplo " + today() + "."); return; }
@@ -189,7 +189,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
           )}
           <button className="btn btn-outline mt-2" onClick={() => setEditSiembra(si)}><Ic e="✏️" /> Editar datos de la siembra</button>
           {(esAdmin || esMia(si))
-            ? <button className="btn btn-danger mt-2" onClick={() => { const u = usoDeSiembra(data, si.id); if (u.usada) { avisar(u.dice); return; } if (confirm("¿Eliminar esta siembra? No tiene nada registrado.")) { del("siembras", si.id); setDetalleSiembra(null); } }}><Ic e="🗑" /> Eliminar siembra</button>
+            ? <button className="btn btn-danger mt-2" onClick={async () => { const u = usoDeSiembra(data, si.id); if (u.usada) { avisar(u.dice); return; } if ((await preguntar("¿Eliminar esta siembra? No tiene nada registrado."))) { del("siembras", si.id); setDetalleSiembra(null); } }}><Ic e="🗑" /> Eliminar siembra</button>
             : <div className="text-xs text-muted mt-2" aria-label="Por qué no se puede eliminar">Esta siembra la registró {si.registradoPor?.nombre || "la administración"}: sólo quien la registró o un administrador la puede eliminar. Sus fechas y su estado sí los puedes corregir.</div>}
         </div>
         {editSiembra && (

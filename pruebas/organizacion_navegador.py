@@ -4,6 +4,7 @@ responsable y reorganizar dejan su historial y no reescriben lo anterior; que se
 que nadie queda en un equipo ni con superior si no se captura; que sólo la captura un administrador; y que nada de
 esto toca tareas, horas, pagos ni permisos.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/organizacion_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -22,7 +23,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
-    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:500])); pg.on("dialog", lambda x: x.accept("Se capturó por error"))
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:500])); pg.on("dialog", lambda x: x.accept("Se capturó por error")); dialogos.conectar(pg, lambda x: x.accept("Se capturó por error"))
     pg.clock.install(time=f"{HOY}T09:00:00-06:00"); g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     antes = datos(pg)
     ir(pg, "organizacion")

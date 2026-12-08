@@ -1,6 +1,6 @@
 // La pantalla «PanelParcelas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar } from "../avisar.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmtN, estaCritico } from "../calculos";
@@ -307,7 +307,7 @@ function BitacoraParcela({ data, add, del, parcelaId, session, onClose, embedded
             <div className="flex-b" style={{ marginTop: 8 }}>
               <span className="text-xs text-muted">{n.creadaPor?.nombre || "—"}{n.cultivoNombre ? ` · ${n.cultivoNombre}` : ""}</span>
               {puedeEscribir && (n.creadaPor?.id === session.id || session.role === "admin") && (
-                <button className="btn-ghost text-xs" style={{ color: "var(--red)" }} onClick={() => { if (confirm("¿Borrar esta nota?")) del("bitacora", n.id); }}>borrar</button>
+                <button className="btn-ghost text-xs" style={{ color: "var(--red)" }} onClick={async () => { if ((await preguntar("¿Borrar esta nota?"))) del("bitacora", n.id); }}>borrar</button>
               )}
             </div>
           </div>

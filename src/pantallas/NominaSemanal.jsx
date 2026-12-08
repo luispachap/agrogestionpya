@@ -1,6 +1,6 @@
 // La pantalla «NominaSemanal» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, pedirTexto } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { paraElBanco } from "../sobres.js";
 import { useState, useEffect, useMemo } from "react";
@@ -673,9 +673,9 @@ function PanelAsistencia({ data, add, upd, session, ini, fin, semanas, mo, cerra
     if (cambioPermitido(jus.evento, r.anterior)) upd("eventos", r.anterior); add("eventos", r.nuevo); setJus(null); setDice("");
   };
   const cuandoDe = (iso) => `${fechaLocal(new Date(iso))}, ${horaCorta(iso)}`;
-  const cancelarDec = (id) => {
+  const cancelarDec = async (id) => {
     if (cerrada) { avisar(SEMANA_CERRADA); return; }
-    const motivo = prompt("¿Por qué se cancela esta decisión? Queda escrito con tu nombre."); if (!motivo || !motivo.trim()) return;
+    const motivo = (await pedirTexto("¿Por qué se cancela esta decisión? Queda escrito con tu nombre.")); if (!motivo || !motivo.trim()) return;
     const ev = (data.eventos || []).find(x => x.id === id); const r = ev && cancelarEvento(ev, { motivo: motivo.trim(), quien: quienDe(session), cuando: new Date().toISOString() });
     if (r?.ok) upd("eventos", r.evento); else if (r?.dice) avisar(r.dice);
   };

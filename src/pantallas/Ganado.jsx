@@ -1,6 +1,6 @@
 // La pantalla «Ganado» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, pedirTexto } from "../avisar.js";
 import { useState } from "react";
 import {
   estaEnElHato, cuadreDelHato, gananciaDiaria, puedeVenderse, hatoParaVenta,
@@ -51,11 +51,11 @@ function Ganado({ data, add, upd, session, onClose }) {
 
   // La baja SIEMPRE lleva motivo. Un animal no puede simplemente dejar de
   // aparecer: eso es exactamente lo que hay que poder ver.
-  const darDeBaja = (a) => {
-    const motivo = prompt(`Dar de baja el arete ${a.arete}.\n\n¿Por qué sale del hato?\n${MOTIVOS_BAJA.map((m, i) => `${i + 1}. ${m}`).join("\n")}\n\nEscribe el número:`);
+  const darDeBaja = async (a) => {
+    const motivo = (await pedirTexto(`Dar de baja el arete ${a.arete}.\n\n¿Por qué sale del hato?\n${MOTIVOS_BAJA.map((m, i) => `${i + 1}. ${m}`).join("\n")}\n\nEscribe el número:`));
     const i = parseInt(motivo, 10) - 1;
     if (!(i >= 0 && i < MOTIVOS_BAJA.length)) return;
-    const causa = prompt("¿Algo que anotar? (de qué murió, a quién se vendió, etc.)") || "";
+    const causa = (await pedirTexto("¿Algo que anotar? (de qué murió, a quién se vendió, etc.)")) || "";
     upd("animales", { ...a, baja: { motivo: MOTIVOS_BAJA[i], fecha: today(), causa, por: session.nombre } });
   };
 
@@ -277,10 +277,10 @@ function Ganado({ data, add, upd, session, onClose }) {
           {(
             <div className="card">
               {potreros.length === 0 && <div className="text-sm text-muted">Todavía no hay potreros. Se registran igual que las parcelas, con sus hectáreas y cuántas unidades animal aguantan.</div>}
-              <button className="btn btn-outline mt-2" onClick={() => {
-                const nombre = prompt("Nombre del potrero:"); if (!nombre) return;
-                const ha = prompt("¿Cuántas hectáreas tiene? (déjalo en blanco si no se sabe)");
-                const carga = prompt("¿Cuántas unidades animal por hectárea aguanta? (en blanco si no se sabe)");
+              <button className="btn btn-outline mt-2" onClick={async () => {
+                const nombre = (await pedirTexto("Nombre del potrero:")); if (!nombre) return;
+                const ha = (await pedirTexto("¿Cuántas hectáreas tiene? (déjalo en blanco si no se sabe)"));
+                const carga = (await pedirTexto("¿Cuántas unidades animal por hectárea aguanta? (en blanco si no se sabe)"));
                 add("potreros", { nombre, hectareas: ha === "" || ha === null ? null : parseFloat(ha), cargaMaxima: carga === "" || carga === null ? null : parseFloat(carga) });
               }}>+ Registrar potrero</button>
             </div>

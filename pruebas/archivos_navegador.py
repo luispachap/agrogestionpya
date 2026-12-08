@@ -5,6 +5,7 @@
   3. Después de cerrar y abrir la app, la foto se sigue viendo.
   4. Sin cuenta ligada, las capturas esperan y la app lo dice (no las "quema").
 Uso:  npx vite --port 5173 &   →   python3 pruebas/archivos_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import hashlib, io, json, sys, struct, zlib
 from playwright.sync_api import sync_playwright
 URL = "http://localhost:5173/"
@@ -30,7 +31,7 @@ with sync_playwright() as p:
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     pg = ctx.new_page(); errores = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
-    pg.on("dialog", lambda d: d.dismiss())
+    pg.on("dialog", lambda d: d.dismiss()); dialogos.conectar(pg, lambda d: d.dismiss())
     pg.goto(URL); pg.wait_for_timeout(1200)
     pg.evaluate("s => { localStorage.clear(); localStorage.setItem('agro_v8:local', s); }", json.dumps(SEMILLA))
     pg.reload(); pg.wait_for_timeout(1200)

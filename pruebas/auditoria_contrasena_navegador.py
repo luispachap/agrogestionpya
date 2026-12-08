@@ -3,6 +3,7 @@ Dos teléfonos con la misma cuenta, 390 px, nube de imitación que cambia la con
 Lo que la imitación NO prueba: que el correo de verdad llegue y que su enlace regrese al sitio.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_contrasena_navegador.py   (URL=… para otro puerto)"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import os, pathlib, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -33,7 +34,7 @@ with sync_playwright() as p:
     def telefono():
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
-        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.dismiss())
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.dismiss()); dialogos.conectar(pg, lambda d: d.dismiss())
         pg.goto(URL); pg.wait_for_timeout(1500); return pg
     A, B = telefono(), telefono()
     caso("la cuenta entra en dos teléfonos", entrar(A, VIEJA) and entrar(B, VIEJA))

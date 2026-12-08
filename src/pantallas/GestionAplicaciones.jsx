@@ -1,6 +1,6 @@
 // La pantalla «GestionAplicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useEffect } from "react";
 import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE } from "../antesDeAplicar.js";
@@ -105,14 +105,14 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
     setProd({ nombre: "", dosis: "", unidad: "kg/ha", insumoId: "", ingredienteActivo: "", paraQueSirve: "", tipoAgro: "" });
   };
 
-  const guardar = (asi) => {
+  const guardar = async (asi) => {
     if (!form.parcelaId) { avisar("Elige una parcela"); return; }
     if ((form.productos || []).length === 0) { avisar("Agrega al menos un producto"); return; }
     if ((form.aplicaron || []).length === 0 && asi !== true) { setAvisoSinAplicador(true); return; }
     // El total de cada producto se saca AL GUARDAR, con la superficie de ese momento (si las hectáreas se pusieron después
     // de agregar el producto, el total que traía era de cuando no las había).
     const conTotal = (form.productos || []).map(pr => ({ ...pr, total: (parseFloat(pr.dosis) || 0) * superficie }));
-    if (!(superficie > 0) && conTotal.some(pr => pr.insumoId) && !confirm(`${parcelaSel?.nombre || "Esta parcela"} no tiene hectáreas: la aplicación se guarda, pero NO se va a descontar producto del almacén ni a cargar su costo a la parcela.\n\n¿Guardarla así?`)) return;
+    if (!(superficie > 0) && conTotal.some(pr => pr.insumoId) && !(await preguntar(`${parcelaSel?.nombre || "Esta parcela"} no tiene hectáreas: la aplicación se guarda, pero NO se va a descontar producto del almacén ni a cargar su costo a la parcela.\n\n¿Guardarla así?`))) return;
     const apId = `ap${unico()}`;
     const { aplicaron, indicoId, ...loDemas } = form;
     // El cultivo es el de la temporada que tenía la parcela ESE día, no el anotado en la parcela; y la aplicación queda

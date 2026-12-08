@@ -3,6 +3,7 @@
  2 · El operador del camión: su rato de traslado se le carga al vehículo, con lo que ya gana.
  3 · El almacén: entregar no es gastar; el costo nace al decir cuánto se usó.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/almacen_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import json, pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -45,7 +46,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 390, "height": 800}, timezone_id="America/Mexico_City")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     pg = ctx.new_page(); errs = []; avisos = []
-    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: (avisos.append(d.message), d.accept()))
+    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: (avisos.append(d.message), d.accept())); dialogos.conectar(pg, lambda d: (avisos.append(d.message), d.accept()))
     # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
     pg.expose_function("avisoDeLaApp", lambda m: avisos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
     pg.clock.install(time="2026-11-19T07:00:00-06:00")

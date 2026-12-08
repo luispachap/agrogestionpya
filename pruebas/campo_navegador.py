@@ -10,6 +10,7 @@ porta como la de verdad (rechaza lo que llega sin cuenta):
 Uso:
   VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
   python3 pruebas/campo_navegador.py"""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos
 import base64, json, sys, time
 from playwright.sync_api import sync_playwright
 URL, NUBE = "http://localhost:5174/", "http://localhost:5199"
@@ -58,7 +59,7 @@ with sync_playwright() as p:
     ctx.route(NUBE + "/**", nube)   # la última regla puesta es la que manda
     pg = ctx.new_page(); errores = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
-    pg.on("dialog", lambda d: d.accept())
+    pg.on("dialog", lambda d: d.accept()); dialogos.conectar(pg, lambda d: d.accept())
     pg.goto(URL); pg.wait_for_timeout(1200)
     pg.evaluate("s => { localStorage.clear(); localStorage.setItem('agro_v8:localhost', s); }", json.dumps(SEMILLA))
     pg.reload(); pg.wait_for_timeout(1200)
