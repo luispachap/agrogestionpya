@@ -102,7 +102,7 @@ export const TUTORIALES = {
     ],
   },
   nomina: {
-    version: 2, titulo: "Pagos al personal", perfiles: ["admin", "finanzas"],
+    version: 2, compacto: true, titulo: "Pagos al personal", perfiles: ["admin", "finanzas"],
     pasos: [
       { titulo: "Lo que toca pagar", texto: "Cada tarjeta dice cuánto toca pagarle a cada quien en la semana, de lo ya registrado. Nadie lo escribe." },
       { titulo: "Pagar", texto: "Registra lo que se le entregó y con qué (transferencia o efectivo). Puede ir en partes." },

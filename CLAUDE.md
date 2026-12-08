@@ -782,7 +782,7 @@ Usuarios reales de la app:
   80 MB que se bajan UNA vez de huggingface.co cuando la persona lo pide; el motor va en `/assets/` y sólo lo baja quien
   lo usa). No hay servicio contratado y el audio no sale del teléfono. Deja un BORRADOR en la caja de texto: se revisa
   antes de mandar, nunca se manda solo. Corre en un trabajador aparte para no trabar la pantalla. **Ninguna prueba de
-  la batería baja el modelo**; la prueba de verdad es a mano (con red). Sin probar en un teléfono real.
+  la batería baja el modelo**; la prueba de verdad es a mano (con red): el 8 dic, en un navegador de escritorio imitando un teléfono, 14 segundos de habla del rancho salieron bien en unos 20 segundos contando la bajada. Sin probar en un teléfono real (ahí será más lento).
 - **Avisos a una hora** (`avisoProgramado` en `avisar/nucleo.ts`): resumen de las 7 pm (sólo si ese día se registró
   algo) y revisión del lunes; sin cifras, abren el inicio. El reloj de la base está en
   `supabase/pendientes/avisos-a-una-hora.sql`: **NO instalado** (con Luis presente, y antes volver a desplegar `avisar`).
