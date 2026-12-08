@@ -699,4 +699,12 @@ html[data-tema="claro"] .num-btn:active{color:#241A04;}
   .login-hero{padding-top:24px;}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important;}}
+
+.clima-fila{margin:0 0 8px;padding:0 4px}
+.clima-fila .tarjeta-x{min-height:40px}
+.tutorial-fila{display:flex;justify-content:flex-end;padding:0 16px}
+.tutorial-ayuda{min-height:40px;font-size:13px}
+.card.tutorial{margin:10px 16px;border:1px solid var(--accent)}
+.card.tutorial-opinion{margin:10px 16px;border:1px solid var(--gold)}
+.tutorial-img{width:100%;max-height:240px;object-fit:contain;border-radius:8px;margin-top:8px;background:var(--card2)}
 `;

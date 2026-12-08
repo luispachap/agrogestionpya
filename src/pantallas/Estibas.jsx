@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmtN, totalCosecha, cerrarTarima } from "../calculos";
-import { LOGO_AGRO, labelCalibre, FASES_ESTIBA, crearEstiba, rastrearOrigen } from "../piezas.jsx";
+import { LOGO_AGRO, labelCalibre, FASES_ESTIBA, crearEstiba, rastrearOrigen, DibujoQR, LectorQR } from "../piezas.jsx";
+import { textoDeEstiba, leerEstiba, origenDe } from "../trazabilidad.js";
 
 /* ════════════ PANTALLA: ESTIBAS Y TRAZABILIDAD ════════════ */
 /* Maneja el flujo barbecho → limpio → re-limpia con CONSUMO PARCIAL:
@@ -20,6 +21,9 @@ function Estibas({ data, add, upd, session, onClose }) {
   const [consumos, setConsumos] = useState({});
   const [verEtiqueta, setVerEtiqueta] = useState(null);
   const [rastreo, setRastreo] = useState(null);
+  // Escanear la etiqueta (src/trazabilidad.js): el QR lleva el código; también se puede escribir.
+  const [escaneando, setEscaneando] = useState(false), [codigoEscrito, setCodigoEscrito] = useState(""), [diceQR, setDiceQR] = useState("");
+  const abrirCodigo = (texto) => { const r = leerEstiba(texto, data.estibas || []); if (r.ok) { setRastreo(r.estiba); setEscaneando(false); setDiceQR(""); setCodigoEscrito(""); } else setDiceQR(r.dice); };
   // Alta MASIVA: dar de alta muchas estibas iguales de una parcela de un golpe.
   // Para barbecho/limpio cuando ya están físicamente apiladas en bodega.
   const [masivo, setMasivo] = useState(false);
@@ -162,6 +166,7 @@ function Estibas({ data, add, upd, session, onClose }) {
                 <div style={{ fontSize: 12, color: "#666", letterSpacing: 1 }}>AGROSELECTOS P&A</div>
                 <div style={{ fontSize: 11, color: "#888" }}>{(FASES_ESTIBA[creadasMasivo.fase] || {}).nombre}{creadasMasivo.origen ? ` · ${creadasMasivo.origen}` : ""}</div>
                 <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: 2, color: "#1f3a1e", fontFamily: "monospace", margin: "8px 0" }}>{e.codigo}</div>
+                <div style={{ display: "flex", justifyContent: "center" }}><DibujoQR texto={textoDeEstiba(e)} lado={100} /></div>
                 <div style={{ fontSize: 14 }}><b>{fmtN(e.cajas)} cajas</b></div>
               </div>
             ))}
@@ -184,6 +189,7 @@ function Estibas({ data, add, upd, session, onClose }) {
             <div style={{ fontSize: 13, color: "#666", letterSpacing: 1 }}>AGROSELECTOS P&A</div>
             <div style={{ fontSize: 12, color: "#888", marginBottom: 8 }}>{(FASES_ESTIBA[e.fase] || {}).nombre}</div>
             <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: 2, color: "#1f3a1e", fontFamily: "monospace", margin: "10px 0" }}>{e.codigo}</div>
+            <div style={{ display: "flex", justifyContent: "center" }} aria-label="QR de la estiba"><DibujoQR texto={textoDeEstiba(e)} lado={120} /></div>
             <div style={{ fontSize: 15, margin: "10px 0" }}><b>{fmtN(e.cajas)} cajas</b> · {e.cultivo}</div>
             <div style={{ fontSize: 12, color: "#666" }}>Fecha: {e.fecha}</div>
             {parcelas.length > 0 && <div style={{ fontSize: 12, color: "#666", marginTop: 6 }}>Origen: {parcelas.join(", ")}{(e.cajasSinOrigen || 0) > 0 ? `· ${fmtN(e.cajasSinOrigen)} cajas sin origen registrado` : ""}</div>}
@@ -217,6 +223,19 @@ function Estibas({ data, add, upd, session, onClose }) {
             <div className="text-sm font-bold" style={{ fontFamily: "monospace" }}>{rastreo.codigo}</div>
             <div className="text-sm text-muted mt-1">Parcelas de origen: <b>{parcelas.length > 0 ? parcelas.join(", ") : "—"}</b></div>
           </div>
+          {(() => {
+            const fechas = cadena.map(x => x.e.fecha).filter(Boolean).sort();
+            const og = origenDe({ parcelasIds: rastrearOrigen(data, rastreo.id), fechaMasVieja: fechas[0], parcelas: data.parcelas, siembras: data.siembras, aplicaciones: data.aplicaciones });
+            if (!og.length) return null;
+            return <div className="card" aria-label="De dónde viene">
+              <div className="card-title">De dónde viene</div>
+              {og.map(o => <div key={o.parcelaId} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
+                <div className="text-sm"><b>{o.parcela}</b>{o.ciclo ? ` · ${o.ciclo.cultivo}${o.ciclo.variedad ? ` ${o.ciclo.variedad}` : ""}, sembrado el ${o.ciclo.siembra}${o.ciclo.cosecha ? `, cosechado el ${o.ciclo.cosecha}` : ""}` : " · sin ciclo registrado"}</div>
+                {o.aplicaciones.length === 0 ? <div className="text-xs text-muted">No hay aplicaciones registradas en ese ciclo.</div>
+                  : o.aplicaciones.map((a, i) => <div key={i} className="text-xs text-muted">{a.fecha} · {a.tipo}{a.productos.length ? `: ${a.productos.join(", ")}` : ""}{a.aplicaron.length ? ` (aplicó ${a.aplicaron.join(", ")})` : ""}</div>)}
+              </div>)}
+            </div>;
+          })()}
           <div className="card">
             <div className="card-title">Cadena de origen (genealogía)</div>
             {cadena.map(({ e, nivel }, i) => (
@@ -240,6 +259,16 @@ function Estibas({ data, add, upd, session, onClose }) {
       <div className="section-pad">
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
           Cada estiba recibe un código para etiquetarla. Al avanzar de fase, las estibas nuevas toman cajas de las anteriores (total o parcial) y conservan su origen — así rastreas cualquier ajo hasta su parcela.
+        </div>
+
+        <div className="card" aria-label="Buscar una estiba por su etiqueta">
+          {escaneando ? <LectorQR pausado={false} onLeer={abrirCodigo} /> : null}
+          <div className="inp-row" style={{ alignItems: "center", marginTop: escaneando ? 8 : 0 }}>
+            <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} onClick={() => { setEscaneando(v => !v); setDiceQR(""); }}><Ic e="📷" /> {escaneando ? "Cerrar cámara" : "Escanear etiqueta"}</button>
+            <input className="inp" style={{ flex: 1 }} placeholder="o escribe el código (AS-C-012)" aria-label="Código de la estiba" value={codigoEscrito} onChange={e => setCodigoEscrito(e.target.value)} onKeyDown={e => { if (e.key === "Enter") abrirCodigo(codigoEscrito); }} />
+            <button className="btn btn-accent btn-sm" style={{ flex: "0 0 auto" }} onClick={() => abrirCodigo(codigoEscrito)}>Ver origen</button>
+          </div>
+          {diceQR && <div className="text-xs" role="alert" style={{ color: "var(--gold)", marginTop: 4 }}>{diceQR}</div>}
         </div>
 
         <div className="tabs-pill" style={{ marginBottom: 12 }}>

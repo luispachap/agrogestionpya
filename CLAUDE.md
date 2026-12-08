@@ -725,6 +725,21 @@ Usuarios reales de la app:
   de ESE tipo (`tipoDeClima`: herbicida, fumigar, fertirriego), el mismo ingrediente activo en la misma parcela en los
   últimos `DIAS_MISMO_INGREDIENTE` (14, PROVISIONAL hasta que Fito lo diga) y la dosis contra la recomendada de la ficha.
   Avisa y no bloquea. Recorrido: `auditoria_antes_aplicar` (9).
+- **`src/salidas.js` + pantalla «Salida por báscula» (página `salidas`, familia Cosechas): DE CUALQUIER CULTIVO**
+  (Luis, 7 dic). UN evento `salida_bascula` con lo dicho tal cual: pesadas (cargado, vacío, foto del ticket o del papel a
+  mano), quién verificó, kilos y precio por categoría, lo pactado. El neto, lo sin clasificar y la estadística se
+  CALCULAN. Un precio que se supo después es `corregirEvento` con motivo. Las categorías: `cultivo.categorias` (las
+  cambia quien sabe en Variedades) o `CATEGORIAS_SUGERIDAS` (lo que dijo Luis). No crea ingresos. `auditoria_salidas` (19).
+- **`src/trazabilidad.js`**: la etiqueta de la estiba lleva QR (`textoDeEstiba`); en Estibas, escanear o escribir el
+  código abre el origen con el ciclo y las aplicaciones de ESE ciclo (`origenDe`). `auditoria_qr` (7).
+- **`src/porExplicar.js`** (`<LoQueFaltaExplicar>`, tarjeta `explicar` del inicio del administrador): lo pendiente de
+  varias pantallas junto, con dónde se resuelve. No cambia números. `auditoria_explicar` (8).
+- **`src/sobres.js`**: los sobres del efectivo en la hoja para firmar (billetes y monedas a pedir). No registra pagos.
+- **`src/tutoriales.js` + `<TutorialDePantalla>`: TUTORIALES (Luis, 8 dic).** `TUTORIALES[pantalla]` con versión,
+  pasos y `cambios[v]` (la novedad). Lo visto va en las preferencias de la persona (`vistos`, se JUNTA entre aparatos y
+  no le pone hora al acomodo). `opinion_proceso` = ¿ayudó o estorbó? (evento). `INTERRUPTORES` = la regla de AJUSTES
+  para regresar un proceso a como estaba (`proc_*`). **Cuando cambies un proceso que tiene tutorial, sube su versión,
+  escribe su novedad en `cambios` y, si es un cambio grande, ponle interruptor.** `auditoria_tutoriales` (19).
 - **`src/almacenEventos.js`**: los eventos NO viven en el cajón de 5 MB: viven
   en IndexedDB (`LLAVES.eventos`), uno por renglón (`useCajon`). De la nube se
   bajan aparte, sólo lo nuevo y por páginas (`leerEventosDesde`), cada 2 min.
@@ -1035,7 +1050,7 @@ categorías aparte, administrar. **No lo vuelvas a separar** — se unificó a
 petición expresa de Luis porque control y operación son la misma faena.
 
 **Calibres**: `CALIBRES_CORRIDA` = 5–11 (cuentan para el rate).
-`CATEGORIAS_APARTE` = Corona, Grano, Deshecho/segunda, Pata de perro (no cuentan para el rate).
+`CATEGORIAS_APARTE` = Corona, Grano, Deshecho/segunda, Pata de perro, Bombón (no cuentan para el rate).
 **También se venden, sin precio fijo (Luis, 23 nov)**: entran al AJO TERMINADO como un lote por categoría
 (`entradaTerminado`, calibre = la categoría) y salen en embarque o venta con el precio de ese día; ya no van al almacén. El calibre 12 no existe, se eliminó.
 
@@ -1295,7 +1310,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **411 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
+2. `npm run build` — debe decir "✓ built" y transformar **417 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.

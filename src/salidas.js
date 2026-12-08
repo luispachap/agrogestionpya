@@ -1,0 +1,123 @@
+// LA SALIDA POR BÁSCULA, DE CUALQUIER CULTIVO (Luis, 7 dic). Casi todo sale de la parcela directo al camión: «se Tara el
+// camión y la cosecha… todos se venden por kilo… la báscula siempre da un ticket… de pronto dan un papel manuscrito,
+// pero siempre va alguien a verificar la pesada». Y «en todo hay calidades y categorías»: chile primera, segunda,
+// tercera y pintos; tomate y tomatillo por color y tamaño (canica, verde, rojo — «es importante que se respete si se
+// pactan rojos o verdes porque tienen precios diferentes»); ajo por calibre y lo aparte (pata de perro, corona,
+// bombón…). «Podríamos decir: salieron tantas toneladas de primera y tantas de segunda y el precio promedio de cada una
+// fue tal.»
+//
+// UN EVENTO por salida (`salida_bascula`): lo que se dijo, tal cual —cada pesada con su bruto y su tara, la foto del
+// ticket (o del papel a mano), quién verificó, cuánto de cada categoría y a qué precio si ya se sabe, lo pactado—. El
+// neto, el cuadre y la estadística se CALCULAN; no se guardan. Un precio que se supo después es una corrección del
+// evento (`corregirEvento`, con motivo), no un dato que se pisa. No crea ingresos: el cobro es otro hecho.
+import { nuevoEvento, vigentes } from "./eventos.js";
+import { sumarDinero, multiplicarDinero, aCentavos } from "./calculos.js";
+
+export const T_SALIDA = "salida_bascula";
+
+const sinAcentos = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const texto = (s) => String(s ?? "").trim();
+// «12,000» en una báscula son doce mil kilos, no doce: una coma seguida de grupos de tres cifras es de miles.
+const n = (v) => { if (v === null || v === undefined || v === "") return null; const s = String(v).trim(); const x = Number(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".")); return Number.isFinite(x) ? x : null; };
+const kg3 = (x) => Math.round(x * 1000) / 1000;
+
+// Las categorías de cada cultivo, como las dijo Luis. Son una SUGERENCIA de arranque: cada cultivo puede traer las
+// suyas (`cultivo.categorias`, las agrega Migue o Fito) y esas mandan. Un cultivo que no está aquí arranca con
+// primera, segunda y tercera.
+export const CATEGORIAS_SUGERIDAS = {
+  ajo: ["Calibre 5", "Calibre 6", "Calibre 7", "Calibre 8", "Calibre 9", "Calibre 10", "Calibre 11", "Corona", "Grano", "Deshecho/segunda", "Pata de perro", "Bombón"],
+  chile: ["Primera", "Segunda", "Tercera", "Pintos"],
+  tomate: ["Verde", "Rojo", "Canica"],
+  tomatillo: ["Verde", "Rojo", "Canica"],
+  tomata: ["Verde", "Rojo", "Canica"],
+};
+export const CATEGORIAS_DE_SIEMPRE = ["Primera", "Segunda", "Tercera"];
+
+export function categoriasDe(cultivo) {
+  const propias = Array.isArray(cultivo?.categorias) ? cultivo.categorias.map(texto).filter(Boolean) : [];
+  if (propias.length) return [...new Set(propias)];
+  const nombre = sinAcentos(typeof cultivo === "string" ? cultivo : cultivo?.nombre);
+  const llave = Object.keys(CATEGORIAS_SUGERIDAS).find(k => nombre === k || nombre.startsWith(k + " "));
+  return llave ? CATEGORIAS_SUGERIDAS[llave] : CATEGORIAS_DE_SIEMPRE;
+}
+
+// Una pesada: bruto (camión cargado) − tara (camión vacío). Si la tara es mayor o igual que el bruto, la pesada no sirve.
+export function netoDePesada(p) {
+  const b = n(p?.bruto), t = n(p?.tara);
+  if (b === null || t === null || !(b > 0) || !(t >= 0) || t >= b) return null;
+  return kg3(b - t);
+}
+export const netoDe = (pesadas = []) => { const ns = pesadas.map(netoDePesada); return ns.some(x => x === null) ? null : kg3(ns.reduce((s, x) => s + x, 0)); };
+
+// Lo que no deja guardar (faltan datos que hacen inútil el registro) y lo que sólo se avisa (se guarda igual).
+export function revisarSalida(d = {}) {
+  const faltan = [], avisos = [];
+  if (!texto(d.cultivo)) faltan.push("Falta el cultivo.");
+  if (!d.parcelaId) faltan.push("Falta de qué parcela salió.");
+  const pes = Array.isArray(d.pesadas) ? d.pesadas : [];
+  if (!pes.length) faltan.push("Falta la pesada: lo que marcó la báscula con el camión cargado y vacío.");
+  pes.forEach((p, i) => { if (netoDePesada(p) === null) faltan.push(`La pesada ${i + 1} no cuadra: el camión cargado tiene que pesar más que vacío.`); });
+  pes.forEach((p, i) => { if (!p.ticket) avisos.push(`La pesada ${i + 1} no trae foto del ticket${p.aMano ? " (el papel a mano)" : ""}.`); });
+  if (!d.verifico?.id && !texto(d.verifico?.nombre)) avisos.push("No se dijo quién verificó la pesada.");
+  const cats = (d.categorias || []).filter(c => texto(c.categoria) && n(c.kg) > 0);
+  if (!cats.length) avisos.push("No se dijo cuánto salió de cada categoría: queda todo como «sin clasificar».");
+  return { ok: faltan.length === 0, faltan, avisos };
+}
+
+export function nuevaSalida({ datos, quien, cuando, fecha, azar }) {
+  const r = revisarSalida(datos);
+  if (!r.ok) return { ok: false, dice: r.faltan[0], ...r };
+  const limpio = {
+    cultivo: texto(datos.cultivo), parcelaId: datos.parcelaId, siembraId: datos.siembraId || null,
+    cliente: texto(datos.cliente), destino: texto(datos.destino), comoSeVende: texto(datos.comoSeVende),
+    pesadas: datos.pesadas.map(p => ({ bruto: n(p.bruto), tara: n(p.tara), ticket: p.ticket || "", folio: texto(p.folio), aMano: !!p.aMano, bascula: texto(p.bascula) })),
+    categorias: (datos.categorias || []).filter(c => texto(c.categoria) && n(c.kg) > 0).map(c => ({ categoria: texto(c.categoria), kg: n(c.kg), precioKg: n(c.precioKg) > 0 ? n(c.precioKg) : null, bultos: n(c.bultos) > 0 ? n(c.bultos) : null })),
+    pactado: datos.pactado && texto(datos.pactado.categoria) ? { categoria: texto(datos.pactado.categoria), precioKg: n(datos.pactado.precioKg) > 0 ? n(datos.pactado.precioKg) : null } : null,
+    verifico: datos.verifico?.id || texto(datos.verifico?.nombre) ? { id: datos.verifico.id || null, nombre: texto(datos.verifico.nombre) } : null,
+    nota: texto(datos.nota),
+  };
+  return { ok: true, avisos: r.avisos, evento: nuevoEvento({ tipo: T_SALIDA, cuando, fecha, quien, azar, datos: limpio }) };
+}
+
+// Una salida, leída: neto de báscula, lo clasificado, lo que falta o sobra, el importe que ya se sabe y lo pactado
+// contra lo entregado. Nada de esto se guarda.
+export function leerSalida(e) {
+  const d = e?.datos || {};
+  const neto = netoDe(d.pesadas || []);
+  const cats = (d.categorias || []).map(c => ({ ...c, importe: c.precioKg ? multiplicarDinero(c.precioKg, c.kg) : null }));
+  const clasificado = kg3(cats.reduce((s, c) => s + (c.kg || 0), 0));
+  const sinClasificar = neto === null ? null : kg3(neto - clasificado);
+  const importe = cats.some(c => c.importe !== null) ? sumarDinero(cats.map(c => c.importe || 0)) : null;
+  const sinPrecioKg = kg3(cats.filter(c => !c.precioKg).reduce((s, c) => s + c.kg, 0));
+  const pactado = d.pactado ? {
+    ...d.pactado,
+    entregadoKg: kg3(cats.filter(c => sinAcentos(c.categoria) === sinAcentos(d.pactado.categoria)).reduce((s, c) => s + c.kg, 0)),
+    otrasKg: kg3(cats.filter(c => sinAcentos(c.categoria) !== sinAcentos(d.pactado.categoria)).reduce((s, c) => s + c.kg, 0)),
+  } : null;
+  return { id: e.id, fecha: e.fecha, cultivo: d.cultivo, parcelaId: d.parcelaId, cliente: d.cliente, neto, clasificado, sinClasificar, categorias: cats, importe, sinPrecioKg, pactado,
+    verifico: d.verifico, tickets: (d.pesadas || []).filter(p => p.ticket).length, pesadas: (d.pesadas || []).length };
+}
+
+export const salidasDe = (eventos = []) => vigentes(eventos).filter(e => e.tipo === T_SALIDA).map(leerSalida).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+
+// «Salieron tantas toneladas de primera y tantas de segunda, y el precio promedio de cada una fue tal.» El promedio es
+// PONDERADO por kilos y sólo con lo que tiene precio; lo que no lo tiene se dice aparte (no vale cero).
+export function estadisticaPorCategoria(salidas = [], { cultivo = null, desde = null, hasta = null } = {}) {
+  const sel = salidas.filter(s => (!cultivo || sinAcentos(s.cultivo) === sinAcentos(cultivo)) && (!desde || s.fecha >= desde) && (!hasta || s.fecha <= hasta));
+  const m = new Map();
+  let total = 0, sinClasificar = 0;
+  for (const s of sel) {
+    for (const c of s.categorias) {
+      const k = c.categoria; const x = m.get(k) || { categoria: k, kg: 0, kgConPrecio: 0, importeC: 0, salidas: 0 };
+      x.kg = kg3(x.kg + c.kg); x.salidas += 1;
+      if (c.precioKg) { x.kgConPrecio = kg3(x.kgConPrecio + c.kg); x.importeC += aCentavos(multiplicarDinero(c.precioKg, c.kg)); }
+      m.set(k, x); total += c.kg;
+    }
+    if (s.sinClasificar && s.sinClasificar > 0) sinClasificar += s.sinClasificar;
+  }
+  total = kg3(total + sinClasificar);
+  const filas = [...m.values()].map(x => ({ categoria: x.categoria, kg: x.kg, pct: total ? Math.round((x.kg / total) * 1000) / 10 : null, salidas: x.salidas,
+    precioPromedio: x.kgConPrecio > 0 ? Math.round((x.importeC / 100 / x.kgConPrecio) * 100) / 100 : null, kgSinPrecio: kg3(x.kg - x.kgConPrecio), importe: x.importeC / 100 }))
+    .sort((a, b) => b.kg - a.kg);
+  return { salidas: sel.length, totalKg: total, sinClasificarKg: kg3(sinClasificar), filas };
+}

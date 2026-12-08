@@ -75,6 +75,8 @@ export const AJUSTES = {
   ind_encargado: { defecto: "actividades", opciones: POLITICA_PERSONAL, nombre: "Costo de personal · Días de un encargado sin actividad registrada: qué se hace con ese importe" },
   ind_prestaciones: { defecto: "actividades", opciones: POLITICA_PERSONAL, nombre: "Costo de personal · Prestaciones (aguinaldo, vacaciones y prima): qué se hace con ese importe" },
   ind_bajas: { defecto: "general", opciones: { general: "Gasto laboral general: no se reparte a las parcelas", ...POLITICA_PERSONAL }, nombre: "Costo de personal · Prima de antigüedad e indemnizaciones al terminar una relación de trabajo: qué se hace con ese importe" },
+  // Interruptores para regresar un proceso a como estaba (src/tutoriales.js, INTERRUPTORES): si la gente dice que estorba.
+  proc_antes_de_aplicar: { defecto: "si", opciones: { si: "Con el cuadro «Antes de aplicar» (clima, mismo ingrediente, dosis)", no: "Como estaba antes, sin ese cuadro" }, nombre: "Aplicaciones: el cuadro «Antes de aplicar»" },
   zona_salario_minimo: { defecto: "general", opciones: { general: "General (resto del país): Zacatecas y Aguascalientes", frontera: "Zona Libre de la Frontera Norte" }, nombre: "Salario mínimo que le toca al rancho. Los importes de cada año están en el catálogo oficial de abajo" },
   prest_corte: { tipo: "fecha", defecto: null, nombre: "Prestaciones · fecha de corte: desde qué día AgroGestión lleva su costo (lo de antes se captura como saldo inicial)" },
   prest_dias_promedio: { defecto: 30, minimo: 5, maximo: 365, nombre: "Prestaciones · días trabajados que se promedian para quien cobra por destajo o por hora" },

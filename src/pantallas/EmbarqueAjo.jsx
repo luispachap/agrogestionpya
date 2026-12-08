@@ -368,7 +368,7 @@ function FormatoSalida({ emb, emisor }) {
         <tbody>
           {emb.tarimas.map((t, i) => (
             <tr key={t.id}>
-              <td style={{ padding: "4px 6px", border: "1px solid #ddd" }}>Ajo {labelCalibre(t.calibre)}{t.variedad ? ` · ${t.variedad}` : ""}{t.estibaCodigo ? <span style={{ fontSize: 9, color: "#999", fontFamily: "monospace" }}> · {t.estibaCodigo}</span> : null}</td>
+              <td style={{ padding: "4px 6px", border: "1px solid #ddd" }}>{t.cultivo || emb.cultivo || "Ajo"} {labelCalibre(t.calibre)}{t.variedad ? ` · ${t.variedad}` : ""}{t.estibaCodigo ? <span style={{ fontSize: 9, color: "#999", fontFamily: "monospace" }}> · {t.estibaCodigo}</span> : null}</td>
               {conPrecio && <td style={{ textAlign: "right", padding: "4px 6px", border: "1px solid #ddd" }}>{(parseFloat(t.precio) || 0) > 0 ? `$${fmtN(parseFloat(t.precio))}` : "—"}</td>}
               {conPrecio && <td style={{ textAlign: "right", padding: "4px 6px", border: "1px solid #ddd" }}>{importeDe(t) > 0 ? `$${fmtN(importeDe(t))}` : "—"}</td>}
               <td style={{ textAlign: "right", padding: "4px 6px", border: "1px solid #ddd" }}>{fmtN(parseFloat(t.numCajas) || 0)}</td>

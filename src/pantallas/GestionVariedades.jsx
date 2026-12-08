@@ -2,6 +2,7 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { unico, revisarCultivo, revisarEtapas } from "../calculos.js";
 import { useState } from "react";
+import { categoriasDe } from "../salidas.js";
 
 /* ════════════ CAPA 1: CATÁLOGO DE VARIEDADES POR CULTIVO ════════════ */
 /* Pantalla para definir las variedades de cada cultivo (ej. tipos de ajo:
@@ -21,6 +22,8 @@ function GestionVariedades({ data, add, upd, session, onClose }) {
   // Las etapas del cultivo: se editan como borrador y se guardan sólo si están en orden (`revisarEtapas`).
   const [etapasBorr, setEtapasBorr] = useState(null);
   const [diceEtapas, setDiceEtapas] = useState("");
+  // Las categorías de la báscula (src/salidas.js): las de siempre hasta que alguien diga las suyas.
+  const [catsBorr, setCatsBorr] = useState(null);
 
   const cultivos = data.cultivos || [];
   const cultivo = cultivos.find(c => c.id === cultivoSel);
@@ -63,6 +66,22 @@ function GestionVariedades({ data, add, upd, session, onClose }) {
         <div className="section-pad">
           <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
             Define los tipos o variedades de {cultivo.nombre}. Más adelante podrás registrar costos y rendimientos por cada una.
+          </div>
+
+          <div className="card" aria-label="Categorías para la báscula">
+            <div className="card-title">Categorías para la báscula</div>
+            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Lo que se pregunta al registrar una salida por báscula de {cultivo.nombre}: cuánto salió de cada una y a qué precio.{(cultivo.categorias || []).length ? "" : " Son las de siempre; se pueden cambiar."}</div>
+            {catsBorr === null ? <>
+              <div className="text-sm">{categoriasDe(cultivo).join(" · ")}</div>
+              {puedeEditar && <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => setCatsBorr(categoriasDe(cultivo).join("\n"))}>Cambiar categorías</button>}
+            </> : <>
+              <textarea className="inp" rows={6} aria-label={`Categorías de ${cultivo.nombre}, una por renglón`} value={catsBorr} onChange={e => setCatsBorr(e.target.value)} />
+              <div className="text-xs text-muted" style={{ margin: "4px 0 6px" }}>Una por renglón. Quitar una no cambia las salidas ya registradas: se quedan con la categoría que tenían.</div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button className="btn btn-accent btn-sm" onClick={() => { const lista = [...new Set(catsBorr.split("\n").map(x => x.trim()).filter(Boolean))]; if (!lista.length) return; upd("cultivos", { ...cultivo, categorias: lista }); setCatsBorr(null); }}>Guardar categorías</button>
+                <button className="btn btn-outline btn-sm" onClick={() => setCatsBorr(null)}>Cancelar</button>
+              </div>
+            </>}
           </div>
 
           <div className="card">

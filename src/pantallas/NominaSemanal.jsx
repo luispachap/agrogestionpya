@@ -1,6 +1,7 @@
 // La pantalla «NominaSemanal» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { unico } from "../calculos.js";
+import { paraElBanco } from "../sobres.js";
 import { useState, useEffect, useMemo } from "react";
 import { cambioPermitido, cancelarEvento, vigentes } from "../eventos.js";
 import { manoDeObra, decisionesEncontradas, historialDeDecisiones, SEMANA_CERRADA, decidirJornada, PAGO_DE_JORNADA, ajusteVigente, horasDe } from "../cuadrillas.js";
@@ -868,6 +869,7 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null }) {
   const [desc, setDesc] = useState({}); // descuento a préstamo por persona {id: monto}
   const [aplicados, setAplicados] = useState({}); // {id: monto ya aplicado esta sesión}
   const [verImprimir, setVerImprimir] = useState(false);
+  const [conMil, setConMil] = useState(false);
   const [prestar, setPrestar] = useState(null);   // { id, nombre, monto, motivo, semanas, medio, dice }
   const [deUnJalon, setDeUnJalon] = useState(null); // las filas de «Pagar a todos»
   useEffect(() => { setDeUnJalon(null); }, [offset]);   // otra semana, otras cuentas
@@ -1022,6 +1024,24 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null }) {
             </table>
             <div style={{ fontSize: 10, color: "#666", marginTop: 8 }}>Le corresponde − retención − abono = lo que se le entrega (transferencia + efectivo). El préstamo nuevo se entrega aparte y ya está sumado en «Le queda debiendo». Con su firma, cada persona dice que recibió lo de su renglón. Control interno de Agroselectos P&A: no sustituye el recibo de nómina timbrado (CFDI).</div>
           </div>
+          {(() => {
+            // LOS SOBRES (src/sobres.js): el efectivo ya registrado de cada quien; si todavía no se le paga, lo que le
+            // falta, por si se le paga todo en efectivo. Cuántos billetes y monedas pedir al banco para armarlos exactos.
+            const sobres = renglones.map(r => ({ nombre: r.p.nombre, monto: r.porMedio.efectivo > 0 ? r.porMedio.efectivo : (r.saldo.entregado === 0 && r.saldo.pendiente > 0 ? r.saldo.pendiente : 0), falta: !(r.porMedio.efectivo > 0) }));
+            const b = paraElBanco(sobres, { sin: conMil ? [] : [1000] });
+            if (!b.porSobre.length) return null;
+            return <div className="card no-print" aria-label="Los sobres del efectivo">
+              <div className="card-title">Los sobres del efectivo</div>
+              <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Lo que se pide al banco para armar cada sobre exacto. Lleva el efectivo ya registrado de cada quien; a quien todavía no se le paga, lo que le falta, por si se le paga todo en efectivo (va marcado). No registra ningún pago.</div>
+              {b.piezas.map(x => <div key={x.valor} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{x.valor >= 20 ? "Billetes" : "Monedas"} de {fmt(x.valor)}</span><span><b>{x.cuantas}</b> · {fmt(x.importe)}</span></div>)}
+              <div className="flex-b text-sm" style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}><b>Total a pedir</b><b>{fmt(b.total)}</b></div>
+              {b.sobra > 0 && <div className="text-xs" style={{ color: "var(--gold)" }}>{fmt(b.sobra)} en centavos sueltos no se pueden armar con monedas.</div>}
+              <label className="text-sm" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }}><input type="checkbox" checked={conMil} onChange={e => setConMil(e.target.checked)} /> Usar billetes de $1,000</label>
+              <details style={{ marginTop: 6 }}><summary className="text-sm">Cada sobre</summary>
+                {b.porSobre.map(x => <div key={x.nombre} className="text-xs" style={{ padding: "3px 0" }}><b>{x.nombre}</b> {fmt(x.monto)}{x.falta ? " (lo que le falta)" : ""}: {x.piezas.map(q => `${q.cuantas} de ${fmt(q.valor)}`).join(", ")}</div>)}
+              </details>
+            </div>;
+          })()}
           <div className="gap-row mt-2 no-print">
             <button className="btn btn-outline" onClick={() => window.print()}><Ic e="🖨️" /> Imprimir</button>
             <button className="btn btn-accent" onClick={() => setVerImprimir(false)}>Volver</button>

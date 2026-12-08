@@ -49,7 +49,7 @@ with sync_playwright() as p:
 
     A = aparato(ADM)
     t = clima(A).inner_text() if clima(A).count() else ""
-    caso("sin ubicación del rancho, la tarjeta dice qué falta y no pide el clima a ciegas", clima(A).count() == 1 and "falta saber dónde está el rancho" in t and not servicio["pedidos"], [t[:200], servicio["pedidos"][:1]])
+    caso("sin ubicación del rancho, la tarjeta dice qué falta en un renglón y no pide el clima a ciegas", clima(A).count() == 1 and "falta ubicar el rancho" in t and not servicio["pedidos"], [t[:200], servicio["pedidos"][:1]])
     A.get_by_role("button", name="Estoy en el rancho: tomar la ubicación").click(); A.wait_for_timeout(2500)
     r1 = nube.t["ranchos"]["r1"]["datos"]
     caso("con la ubicación del teléfono, el rancho queda ubicado (y dice de dónde salió)", abs((r1.get("lat") or 0) - 23.0) < 1e-6 and r1.get("coordenadasDe") == "teléfono", r1)
@@ -57,7 +57,9 @@ with sync_playwright() as p:
     caso("y el pronóstico se pide de ese lugar, en hora de aquí", float(q.get("latitude", ["0"])[0]) == 23.0 and float(q.get("longitude", ["0"])[0]) == -102.9 and q.get("timezone") == ["America/Mexico_City"], q)
     t = clima(A).inner_text()
     filas = clima(A).locator(".flex-b").count() - 1
-    caso("salen cuatro días: hoy, mañana y dos más, con mínima, máxima, lluvia y viento", filas == 4 and "Hoy" in t and "lluvia" in t and "viento" in t and "16°" in t, t[:400])
+    caso("de entrada salen hoy y mañana, para no llenar el inicio", filas == 2 and "Ver 4 días" in t, [filas, t[:300]])
+    clima(A).get_by_role("button", name="Ver 4 días").click(); A.wait_for_timeout(300); t = clima(A).inner_text(); filas = clima(A).locator(".flex-b").count() - 1
+    caso("y con un toque los cuatro días, con mínima, máxima, lluvia y viento", filas == 4 and "Hoy" in t and "lluvia" in t and "viento" in t and "16°" in t, t[:400])
     caso("la helada de mañana sale como aviso, en rojo y antes que todo", "HELADA" in t and t.index("HELADA") < t.index("Hoy") and "helada" in t.lower(), t[:300])
     caso("el día con lluvia dice su probabilidad y sus milímetros", "70 %" in t and "3 mm" in t, t)
     caso("dice de dónde sale el pronóstico y de cuándo es", "Open-Meteo" in t and "RANCHO INVENTADO" in t and "menos de una hora" in t, t[-200:])
@@ -72,7 +74,7 @@ with sync_playwright() as p:
     # Dirección: lo ve, sin el botón de ubicar.
     D = aparato(DIR)
     t = clima(D).inner_text() if clima(D).count() else ""
-    caso("Dirección lo ve en su inicio, con los mismos días", clima(D).count() == 1 and "HELADA" in t and "70 %" in t, t[:300])
+    caso("Dirección lo ve en su inicio, con la helada de mañana", clima(D).count() == 1 and "HELADA" in t and "Mañana" in t, t[:300])
     caso("y no tiene con qué cambiar la ubicación del rancho", D.get_by_role("button", name="Estoy en el rancho: tomar la ubicación").count() == 0)
 
     # Quitarla del inicio y volverla a poner.

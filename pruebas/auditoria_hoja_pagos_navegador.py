@@ -165,6 +165,13 @@ with sync_playwright() as p:
     caso("a Carlos no se le ha pagado: sale la columna «Falta por entregar» y su renglón dice $583.35", "Falta por entregar" in h and fc.rstrip().endswith("$583.35") and "Registra los pagos antes de imprimir" in A.locator("body").inner_text(), fc)
     caso("a Ana y a Beto no les falta nada", fa.count("—") >= 1 and "$583.33" in fb, [fa, fb])
     caso("dice que es control interno y que no sustituye el recibo de nómina timbrado", "no sustituye el recibo de nómina timbrado (CFDI)" in h)
+    so = A.locator('[aria-label="Los sobres del efectivo"]'); st = so.inner_text() if so.count() else ""
+    caso("los sobres: cuántos billetes y monedas pedir al banco para el efectivo de cada quien (Ana $83.33, Beto $583.33, Carlos lo que le falta)",
+         so.count() == 1 and "Billetes de $500" in st and "Total a pedir" in st and "$1,249" in st and "$1.01 en centavos sueltos" in st, st)
+    so.locator("summary").click(); A.wait_for_timeout(200); st = so.inner_text()
+    caso("cada sobre dice su monto y con qué se arma; el de quien no se ha pagado va marcado", "ANA INVENTADA $83.33" in st and "CARLOS INVENTADO $583.35 (lo que le falta)" in st, st)
+    n0 = len(de(A, "pago_personal")); so.get_by_label("Usar billetes de $1,000").check(); A.wait_for_timeout(200)
+    caso("armar los sobres no registra ningún pago", len(de(A, "pago_personal")) == n0)
     foto(A, "03-hoja-para-firmar")
     A.get_by_role("button", name="Volver").click(); A.wait_for_timeout(300)
 

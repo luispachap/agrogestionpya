@@ -26,6 +26,8 @@ import { pideBuscador, HORAS_RAPIDAS, coincide } from "./facilidad.js";
 import { preguntasDe, contestar, mesEnPalabras, cuantasFaltan } from "./preguntas.js";
 import { queFalta } from "./arranque.js";
 import { dondePedirClima, resumenDelClima } from "./climaInicio.js";
+import { porExplicar } from "./porExplicar.js";
+import { queEnsenar, tutorialDe, marcarVisto, apagarTutoriales, opinar, yaOpino, opinionesDe, OPINIONES, INTERRUPTORES, TUTORIALES } from "./tutoriales.js";
 import { traerPronostico, leerPronosticoGuardado, describirEdad } from "./clima.js";
 
 // El resultado y el flujo del rancho: TODAS las pantallas los sacan de aquí, para que digan lo mismo.
@@ -236,7 +238,7 @@ export const UNIDADES_COSECHA = ["kg", "toneladas", "cajas", "arpillas", "costal
 // Calibres que SÍ cuentan para el rate de la corrida (cajas de cartón comerciales).
 export const CALIBRES_CORRIDA = ["5", "6", "7", "8", "9", "10", "11"];
 // Categorías que van APARTE: no cuentan en el rate de corrida, se mandan a inventario.
-export const CATEGORIAS_APARTE = ["Corona", "Grano", "Deshecho/segunda", "Pata de perro"];
+export const CATEGORIAS_APARTE = ["Corona", "Grano", "Deshecho/segunda", "Pata de perro", "Bombón"];
 // Lista completa para selectores generales (embarque, etiquetas, etc.).
 export const CALIBRES_AJO = [...CALIBRES_CORRIDA, ...CATEGORIAS_APARTE, "Otro"];
 // Muestra el calibre legible: "7" → "Cal. 7", pero deja "Otro" tal cual.
@@ -1132,13 +1134,80 @@ export function useTarjetaDelInicio(id) {
     : null;
   return { quitada, boton, aviso, ref };
 }
+// EL TUTORIAL DE CADA PANTALLA (src/tutoriales.js). La primera vez sale «Cómo se hace»; si el proceso cambió, sólo la
+// novedad. «No volver a enseñar» los apaga para esta persona; el botón ? los vuelve a enseñar. Después de ver una
+// novedad se pregunta una vez si ayudó o estorbó. Al administrador, el ? le enseña además lo que opinó la gente y el
+// interruptor para regresar el proceso a como estaba.
+export function TutorialDePantalla({ pantalla, data, add, session }) {
+  const m = useContext(MenuCtx);
+  const [abierto, setAbierto] = useState(false), [paso, setPaso] = useState(0), [porque, setPorque] = useState(""), [opine, setOpine] = useState(false);
+  useEffect(() => { setAbierto(false); setPaso(0); setOpine(false); setPorque(""); }, [pantalla]);
+  if (!m || !session || !TUTORIALES[pantalla]) return null;
+  const rol = session.role;
+  const auto = queEnsenar(m.prefs, pantalla, rol);
+  const t = abierto ? tutorialDe(pantalla, rol) : auto;
+  const tut = TUTORIALES[pantalla];
+  const pideOpinion = !t && !opine && tut.cambios?.[tut.version] && Number(m.prefs?.vistos?.[pantalla]) === tut.version && !yaOpino(data?.eventos || [], pantalla, session.id) && add;
+  // Ver un tutorial no es acomodar el menú: no le pone hora (si no, ganaría el acomodo de este aparato sobre el del otro).
+  const visto = () => { m.cambiar(p => marcarVisto(p, pantalla), false); setAbierto(false); setPaso(0); };
+  const opinarYa = (dice) => { const ahora = new Date(); const r = opinar({ pantalla, dice, porque, quien: quienDe(session), cuando: ahora.toISOString(), fecha: fechaLocal(ahora) }); if (r.ok) { add("eventos", r.evento); setOpine(true); } };
+  const boton = <div className="tutorial-fila"><button className="acc-link tutorial-ayuda" aria-label={abierto ? "Cerrar la ayuda" : "Cómo se hace"} onClick={() => { setAbierto(v => !v); setPaso(0); }}>{abierto ? "Cerrar la ayuda" : "? Cómo se hace"}</button></div>;
+  if (!t) return <>
+    {boton}
+    {pideOpinion && <div className="card tutorial-opinion" aria-label="¿Ayudó el cambio?">
+      <div className="text-sm"><b>¿El cambio en {tut.titulo} ayudó o estorbó?</b> {tut.cambios[tut.version]}</div>
+      <input className="inp" style={{ marginTop: 6 }} placeholder="Por qué (opcional)" aria-label="Por qué ayudó o estorbó" value={porque} onChange={e => setPorque(e.target.value)} />
+      <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>{Object.entries(OPINIONES).map(([k, v]) => <button key={k} className="btn btn-outline btn-sm" onClick={() => opinarYa(k)}>{v}</button>)}</div>
+    </div>}
+  </>;
+  const pasos = t.tipo === "novedad" ? null : t.pasos;
+  const p = pasos ? pasos[Math.min(paso, pasos.length - 1)] : null;
+  const esAdmin = rol === "admin", sw = INTERRUPTORES[pantalla];
+  const op = esAdmin ? opinionesDe(data?.eventos || []).filter(o => o.pantalla === pantalla) : [];
+  return <>
+    {boton}
+    <div className="card tutorial" role="dialog" aria-label={t.tipo === "novedad" ? "Hay cambios en este proceso" : "Cómo se hace"}>
+      <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>{t.tipo === "novedad" ? "Hay cambios en este proceso" : `Cómo se hace: ${t.titulo}`}</span>{pasos && <span className="text-xs text-muted">{Math.min(paso, pasos.length - 1) + 1} de {pasos.length}</span>}</div>
+      {t.tipo === "novedad" ? t.novedades.map(n => <div key={n.version} className="text-sm" style={{ marginTop: 6 }}>{n.dice}</div>) : <>
+        {p.imagen && <img src={p.imagen} alt="" className="tutorial-img" />}
+        <div className="text-sm" style={{ marginTop: 6 }}><b>{p.titulo}.</b> {p.texto}</div>
+      </>}
+      <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
+        {pasos && paso > 0 && <button className="btn btn-outline btn-sm" onClick={() => setPaso(x => x - 1)}>Atrás</button>}
+        {pasos && paso < pasos.length - 1 ? <button className="btn btn-accent btn-sm" onClick={() => setPaso(x => x + 1)}>Siguiente</button> : <button className="btn btn-accent btn-sm" onClick={visto}>Ya entendí</button>}
+        {!abierto && <button className="btn btn-sm" onClick={() => { m.cambiar(q => marcarVisto(apagarTutoriales(q, true), pantalla)); }}>No volver a enseñar</button>}
+        {abierto && m.prefs?.sinTutoriales && <button className="btn btn-sm" onClick={() => m.cambiar(q => apagarTutoriales(q, false))}>Volver a enseñarlos</button>}
+      </div>
+      {esAdmin && abierto && (op.length > 0 || sw) && <div style={{ marginTop: 10, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+        {op.map(o => <div key={o.version} className="text-xs"><b>Versión {o.version}:</b> ayudó {o.ayudo} · igual {o.igual} · estorbó {o.estorbo}{o.porques.length ? ` — ${o.porques.map(x => `«${x.porque}» (${x.quien})`).join("; ")}` : ""}</div>)}
+        {sw && <ReglasDelRancho data={data} add={add} session={session} claves={[sw.regla]} />}
+      </div>}
+    </div>
+  </>;
+}
+// LO QUE FALTA EXPLICAR (src/porExplicar.js): lo pendiente de varias pantallas, junto, con dónde se resuelve.
+export function LoQueFaltaExplicar({ data, onIr }) {
+  const tarjeta = useTarjetaDelInicio("explicar");
+  const lista = useMemo(() => porExplicar(data), [data]);
+  if (tarjeta.quitada) return tarjeta.aviso;
+  if (!lista.length) return null;
+  return (
+    <div className="card" ref={tarjeta.ref} aria-label="Lo que falta explicar">
+      <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}><Ic e="🔍" /> Lo que falta explicar</span>{tarjeta.boton}</div>
+      <div className="text-xs text-muted" style={{ margin: "4px 0 6px" }}>Falta información, no necesariamente dinero. Toca para ir a donde se resuelve.</div>
+      {lista.map(x => <button key={x.id} className="acc-link" style={{ display: "flex", justifyContent: "space-between", width: "100%", padding: "6px 0", borderTop: "1px solid var(--border)", textAlign: "left", gap: 8, minHeight: 40 }} onClick={() => onIr?.(x.donde)}>
+        <span className="text-sm">{x.que}<div className="text-xs text-muted">{x.dondeDice}</div></span>
+        <span className="text-sm" style={{ flex: "0 0 auto", textAlign: "right" }}>{x.cuantas ? <b>{x.cuantas}</b> : x.horas ? <b>{x.horas} h</b> : null}{x.monto ? <div className="text-xs text-muted">{fmt(x.monto)}</div> : null}</span>
+      </button>)}
+    </div>);
+}
 // EL CLIMA EN EL INICIO (src/climaInicio.js). El mismo pronóstico de El día, en cuatro renglones. Se baja una vez y se
 // guarda en el aparato; si no hay señal, enseña el guardado con su edad. Sin lugar de dónde pedirlo, dice qué falta.
 export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
   const tarjeta = useTarjetaDelInicio("clima");
   const donde = useMemo(() => dondePedirClima({ ranchos: data.ranchos, parcelas: data.parcelas, eventos: data.eventos }), [data.ranchos, data.parcelas, data.eventos]);
   const [pron, setPron] = useState(() => { const g = leerPronosticoGuardado(); return g ? { ok: true, pronostico: g.pronostico, guardadoEn: g.guardadoEn, lat: g.lat, lon: g.lon } : null; });
-  const [dice, setDice] = useState("");
+  const [dice, setDice] = useState(""), [todos, setTodos] = useState(false);
   useEffect(() => {
     if (!donde || tarjeta.quitada) return;
     const mismoLugar = pron && Math.abs((pron.lat ?? 999) - donde.lat) < 0.05 && Math.abs((pron.lon ?? 999) - donde.lon) < 0.05;
@@ -1161,9 +1230,12 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
   };
   const titulo = <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}><Ic e="🌦" /> El clima</span>{tarjeta.boton}</div>;
   if (!donde) return (
-    <div className="card" ref={tarjeta.ref} aria-label="El clima">{titulo}
-      <div className="text-sm" style={{ marginTop: 6 }}>Para enseñar el clima falta saber dónde está el rancho: dibuja su límite o el de una parcela en el Mapa{puedeUbicar ? ", o toma la ubicación de este teléfono estando en el rancho" : ""}.</div>
-      {puedeUbicar && upd && <button className="btn btn-outline btn-sm" style={{ marginTop: 8 }} onClick={ubicar}>Estoy en el rancho: tomar la ubicación</button>}
+    <div className="clima-fila" ref={tarjeta.ref} aria-label="El clima">
+      <div className="flex-b" style={{ gap: 8 }}>
+        <span className="text-sm" style={{ flex: "1 1 auto" }} title="Para pedir el pronóstico hace falta el límite del rancho o de una parcela en el Mapa, o la ubicación de un teléfono en el rancho."><Ic e="🌦" /> El clima: falta ubicar el rancho</span>
+        {puedeUbicar && upd && <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label="Estoy en el rancho: tomar la ubicación" onClick={ubicar}>Ubicar aquí</button>}
+        {tarjeta.boton}
+      </div>
       {dice && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{dice}</div>}
     </div>);
   const r = pron?.pronostico ? resumenDelClima(pron.pronostico, { hoy }) : null;
@@ -1173,10 +1245,11 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
     <div className="card" ref={tarjeta.ref} aria-label="El clima">{titulo}
       {!r ? <div className="text-sm text-muted" style={{ marginTop: 6 }}>{dice || "Bajando el pronóstico…"}</div> : !r.ok ? <div className="text-sm text-muted" style={{ marginTop: 6 }}>{r.dice}</div> : <>
         {r.alertas.map((a, i) => <div key={i} className="text-sm" style={{ marginTop: 6, color: a.nivel === "roja" ? "var(--red)" : "var(--gold)" }}>{a.dice}</div>)}
-        {r.dias.map(d => <div key={d.dia} className="flex-b" style={{ padding: "6px 0", borderTop: "1px solid var(--border)", gap: 8 }}>
+        {r.dias.slice(0, todos ? 4 : 2).map(d => <div key={d.dia} className="flex-b" style={{ padding: "6px 0", borderTop: "1px solid var(--border)", gap: 8 }}>
           <span className="text-sm" style={{ flex: "1 1 auto" }}><b style={{ textTransform: "capitalize" }}>{d.nombre.split(" de ")[0].replace(/^el /, "")}</b><div className="text-xs text-muted">{d.cielo || ""}{d.helada === "helada" ? " · helada" : d.helada === "riesgo" ? " · riesgo de helada" : ""}</div></span>
           <span className="text-sm" style={{ flex: "0 0 auto", textAlign: "right" }}>{n(d.min, "°")} a {n(d.max, "°")}<div className="text-xs text-muted">lluvia {n(d.probLluvia, " %")}{d.mm > 0 ? ` · ${Math.round(d.mm * 10) / 10} mm` : ""} · viento {n(d.viento, " km/h")}</div></span>
         </div>)}
+        {r.dias.length > 2 && <button className="acc-link" style={{ minHeight: 40 }} onClick={() => setTodos(v => !v)}>{todos ? "Ver sólo hoy y mañana" : `Ver ${r.dias.length} días`}</button>}
         <div className="text-xs text-muted" style={{ marginTop: 6 }}>Pronóstico de Open-Meteo para {donde.de}. {edad?.dice || ""}{dice ? ` ${dice}` : ""}</div>
       </>}
     </div>);

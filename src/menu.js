@@ -14,6 +14,7 @@
 //  Todo es puro: quién guarda y dónde lo decide App.jsx (LLAVES.menu).
 // ════════════════════════════════════════════════════════════════════════
 
+import { juntarVistos } from "./tutoriales.js";
 export const GRUPOS = [
   { id: "campo", nombre: "Campo", icono: "🌾" },
   { id: "ajo", nombre: "Bodega y ajo", icono: "🏭" },
@@ -45,6 +46,7 @@ export const FUNCIONES = {
   "panel-parcelas": f("campo", "🌾", "Estado de parcelas", "Avance de los cultivos"),
   calendario: f("campo", "🗓️", "Calendario", "Siembras y cultivos"),
   cosechas: f("campo", "🌾", "Cosechas", "Rendimiento"),
+  salidas: f("campo", "⚖", "Salida por báscula", "Lo que salió al camión, por categoría"),
   "rendimiento-parcelas": f("campo", "🌱", "Rendimiento por parcela", "Cajas y calibres"),
   variedades: f("campo", "🧬", "Variedades", "Tipos de cada cultivo"),
   "reporte-variedades": f("campo", "📊", "Comparar variedades", "Costo y rendimiento"),
@@ -105,18 +107,18 @@ export const FUNCIONES = {
 // Qué puede abrir cada perfil. Tiene que coincidir con lo que App.jsx sabe
 // pintarle a ese perfil: una prueba lo compara contra el propio App.jsx.
 export const PANTALLAS_DE = {
-  admin: ["mapa", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
+  admin: ["mapa", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
   // Banco, Socios y ¿Alcanza? (saldos de las cuentas) NO son del encargado: decisión de Luis, 22 nov. También lo niega la base (hoja 54).
-  encargado: ["mapa", "checador", "reparto", "cuadrillas-dia", "jornadas", "credenciales", "aprobacion-externos", "asistencia", "bitacora", "caja", "chat", "corrida", "cosechas", "dron", "eldia", "estibas", "fito", "ganado", "operacion", "papeles", "pase-lista", "personal", "registrar-actividad", "registro-masivo", "solicitudes", "tareas", "entregas", "vales"],
+  encargado: ["mapa", "checador", "reparto", "cuadrillas-dia", "jornadas", "credenciales", "aprobacion-externos", "asistencia", "bitacora", "caja", "chat", "corrida", "cosechas", "salidas", "dron", "eldia", "estibas", "fito", "ganado", "operacion", "papeles", "pase-lista", "personal", "registrar-actividad", "registro-masivo", "solicitudes", "tareas", "entregas", "vales"],
   // Luis, 22 nov: sólo un encargado o superior marca la asistencia de otros. El trabajador ya no tiene el pase de lista
   // (sólo el cabo que un administrador nombró para eso, desde su inicio).
   trabajador: ["compras", "mis", "reporte", "solicitudes"],
   cuadrilla: ["compras", "mis", "reporte"],
   externo: ["mis", "reporte"],
   // El Calendario es también del agrónomo (Luis, 5 dic; hoja 60): es quien sabe qué hay sembrado. No ve el presupuesto.
-  agronomo: ["chat", "mapa", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "variedades"],
-  dueno: ["chat", "mapa", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
-  finanzas: ["chat", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
+  agronomo: ["chat", "salidas", "mapa", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "variedades"],
+  dueno: ["chat", "salidas", "mapa", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
+  finanzas: ["chat", "salidas", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
 };
 
 // ── FAMILIAS: varias funciones que conviven en UNA pantalla, como pestañas (Luis, 28 nov) ──
@@ -130,7 +132,7 @@ export const FAMILIAS = [
   fam("campo", "📋", "Indicaciones y tareas", "Mandar al personal y darle seguimiento", [["indicaciones", "Indicaciones"], ["tareas", "Tareas"], ["fito", "Hoja de Fito"]]),
   fam("campo", "🗺️", "Parcelas", "Ranchos, estado, mapa y dron", [["parcelas", "Ranchos y parcelas"], ["panel-parcelas", "Estado"], ["mapa", "Mapa"], ["dron", "Dron"]]),
   fam("campo", "🗓️", "Cultivos", "Calendario de siembras y variedades", [["calendario", "Calendario"], ["variedades", "Variedades"], ["reporte-variedades", "Comparar"]]),
-  fam("campo", "🌾", "Cosechas", "Lo cosechado y su rendimiento", [["cosechas", "Cosechas"], ["rendimiento-parcelas", "Rendimiento"]]),
+  fam("campo", "🌾", "Cosechas", "Lo cosechado y su rendimiento", [["cosechas", "Cosechas"], ["salidas", "Báscula"], ["rendimiento-parcelas", "Rendimiento"]]),
   fam("ajo", "🏭", "Ajo en bodega", "Corrida, estibas y ajo terminado", [["corrida", "Corrida"], ["estibas", "Estibas"], ["terminados", "Ajo terminado"]]),
   fam("ajo", "🚛", "Ventas de ajo", "Camiones, cobros y clientes", [["embarque", "Salida de camión"], ["consignaciones", "Por cobrar"], ["comercializacion", "Clientes y precios"]]),
   fam("dinero", "💵", "Finanzas", "Ingresos, egresos, caja chica y deudas", [["contabilidad", "Finanzas"], ["movimientos", "Movimientos"], ["caja", "Caja chica"], ["deudas", "Deudas"]]),
@@ -270,6 +272,7 @@ export const TARJETAS = {
   empezar: { nombre: "Para empezar", icono: "🏁", sub: "Por dónde se empieza: lo de hoy, los PIN y las parcelas", perfiles: ["admin"] },
   preguntas: { nombre: "AgroGestión te pregunta", icono: "💬", sub: "Lo que le falta saber a la app, una pregunta a la vez", perfiles: ["admin", "agronomo"] },
   hoy: { nombre: "El trabajo de hoy", icono: "📋", sub: "La tabla de hoy y los días de la semana que faltan de registrar", perfiles: ["admin"] },
+  explicar: { nombre: "Lo que falta explicar", icono: "🔍", sub: "Caja, almacén, tiempo e importes que nadie ha explicado, en un solo lugar", perfiles: ["admin"] },
   clima: { nombre: "El clima", icono: "🌦", sub: "Lluvia, temperatura, viento y heladas de los próximos días", perfiles: ["admin", "dueno", "agronomo", "encargado"] },
 };
 const quitadasDe = (p) => (Array.isArray(p?.quitadas) ? [...new Set(p.quitadas.filter(id => TARJETAS[id]))] : []);
@@ -294,7 +297,7 @@ export const buscarTarjetas = (lista, texto) => { const q = plano(texto); return
 
 // Las preferencias de UNA persona. `null` en barra/inicio = todavía no acomoda
 // nada y se le enseña lo de fábrica de su perfil; una lista vacía es SU decisión.
-export const prefsVacias = () => ({ barra: null, inicio: null, enfoque: null, ocultos: [], quitadas: [], cuando: null, uso: {} });
+export const prefsVacias = () => ({ barra: null, inicio: null, enfoque: null, ocultos: [], quitadas: [], cuando: null, uso: {}, vistos: {}, sinTutoriales: false });
 export function prefsDe(todas, quien) {
   const p = (todas && quien && todas[quien]) || {};
   return {
@@ -302,6 +305,8 @@ export function prefsDe(todas, quien) {
     enfoque: typeof p.enfoque === "string" ? p.enfoque : null, ocultos: Array.isArray(p.ocultos) ? p.ocultos : [],
     quitadas: quitadasDe(p),
     cuando: typeof p.cuando === "string" ? p.cuando : null, uso: p.uso && typeof p.uso === "object" ? p.uso : {},
+    // Los tutoriales (src/tutoriales.js): qué versión vio de cada pantalla y si los apagó.
+    vistos: p.vistos && typeof p.vistos === "object" && !Array.isArray(p.vistos) ? p.vistos : {}, sinTutoriales: p.sinTutoriales === true,
   };
 }
 export const conPrefs = (todas, quien, prefs) => (quien ? { ...(todas || {}), [quien]: prefs } : (todas || {}));
@@ -375,7 +380,8 @@ export const ancladasConDatos = (rol, prefs) => conDatos(ancladasDe(rol, prefs))
 // se cambió: gana el más reciente, entero, no una mezcla de los dos. El uso sí
 // se junta: de cada pantalla se queda la cuenta más alta.
 export const sellarAcomodo = (prefs, cuando) => ({ ...prefs, cuando });
-const acomodoDe = (p) => ({ barra: p.barra, inicio: p.inicio, enfoque: p.enfoque, ocultos: p.ocultos, quitadas: p.quitadas, cuando: p.cuando });
+const acomodoDe = (p) => ({ barra: p.barra, inicio: p.inicio, enfoque: p.enfoque, ocultos: p.ocultos, quitadas: p.quitadas, sinTutoriales: p.sinTutoriales, cuando: p.cuando });
+// Lo visto de cada tutorial se JUNTA entre aparatos (`juntarVistos`: de cada pantalla, la versión más alta).
 export function mezclarPrefs(local, nube) {
   const l = prefsDe({ x: local }, "x"), n = prefsDe({ x: nube }, "x");
   const ganaNube = !!n.cuando && (!l.cuando || n.cuando > l.cuando);
@@ -384,8 +390,8 @@ export function mezclarPrefs(local, nube) {
     const o = uso[id];
     uso[id] = !o || (u?.n || 0) >= (o?.n || 0) ? u : o;
   }
-  return { ...acomodoDe(ganaNube ? n : l), uso };
+  return { ...acomodoDe(ganaNube ? n : l), uso, vistos: juntarVistos(l.vistos, n.vistos) };
 }
 // ¿Hay algo que valga la pena subir? El puro uso no: se sube cuando cambie el acomodo
 // o cuando ya se juntó suficiente.
-export const mismoAcomodo = (a, b) => JSON.stringify(acomodoDe(prefsDe({ x: a }, "x"))) === JSON.stringify(acomodoDe(prefsDe({ x: b }, "x")));
+export const mismoAcomodo = (a, b) => { const x = prefsDe({ x: a }, "x"), y = prefsDe({ x: b }, "x"); return JSON.stringify(acomodoDe(x)) === JSON.stringify(acomodoDe(y)) && JSON.stringify(x.vistos) === JSON.stringify(y.vistos); };

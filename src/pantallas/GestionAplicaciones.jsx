@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE } from "../antesDeAplicar.js";
 import { leerPronosticoGuardado, traerPronostico, describirEdad } from "../clima.js";
 import { dondePedirClima } from "../climaInicio.js";
+import { ajusteVigente } from "../cuadrillas.js";
 import { quienesDe, textoDe as textoDeQuienes } from "../ejecucion.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, estaCancelado, marcarCancelado } from "../calculos";
@@ -315,7 +316,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
                 ))}
               </div>
             )}
-            {form.parcelaId && (() => {
+            {form.parcelaId && ajusteVigente(data.eventos || [], "proc_antes_de_aplicar").valor !== "no" && (() => {
               const rv = revisarAntesDeAplicar({ form, aplicaciones: data.aplicaciones || [], inventario: data.inventario || [], pronostico: pron?.pronostico || null, hoy: today() });
               const hayAlgo = rv.clima || rv.ingrediente.length || rv.dosis.length || rv.sinIngrediente.length;
               if (!hayAlgo) return null;
