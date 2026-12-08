@@ -29,7 +29,8 @@ def abrir(b, pin):
             if r.request.method == "OPTIONS": return r.fulfill(status=204, headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST"})
             item = re.search(r"item=([^&]+)", u).group(1); color = "assets=visual" in u; pedidos["color" if color else "analisis"] += 1
             return r.fulfill(path=str(F / f"{item}{'-color' if color else ''}.tif"), content_type="image/tiff", headers={"access-control-allow-origin": "*"})
-        if "arcgis" not in u and "openstreetmap" not in u and "fonts" not in u: pedidos["otros"].append(u[:80])
+        # El pronóstico del inicio (open-meteo) es del clima, no del satélite.
+        if "arcgis" not in u and "openstreetmap" not in u and "fonts" not in u and "open-meteo" not in u: pedidos["otros"].append(u[:80])
         return r.abort()
     ctx.route("**/*", ruta)
     pg = ctx.new_page(); pg.errs = []

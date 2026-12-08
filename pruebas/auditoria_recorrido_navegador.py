@@ -35,7 +35,8 @@ def abrir(b, pin, falla=False):
         if "planetarycomputer.microsoft.com/api/data/v1/item/crop.tif" in u:
             pedidos["recorte"] += 1; pedidos.setdefault("items", []).append(u.split("item=")[1].split("&")[0]); pedidos["assets"] = u.count("assets=")
             return r.fulfill(path=str(F / "varita.tif"), content_type="image/tiff", headers=cors)
-        if "arcgis" not in u and "openstreetmap" not in u and "fonts" not in u: pedidos["otros"].append(u[:80])
+        # El pronóstico del inicio (open-meteo) es del clima, no del satélite.
+        if "arcgis" not in u and "openstreetmap" not in u and "fonts" not in u and "open-meteo" not in u: pedidos["otros"].append(u[:80])
         return r.abort()
     ctx.route("**/*", ruta)
     pg = ctx.new_page(); pg.errs = []

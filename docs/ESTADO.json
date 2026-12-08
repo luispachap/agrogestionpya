@@ -2488,7 +2488,7 @@
       "nombre": "Tutoriales por pantalla, con novedades, opinión e interruptor",
       "estado": "PARCIAL",
       "prueba": "auditoria_tutoriales (19) · tutoriales.test (9)",
-      "probado": "«Cómo se hace» la primera vez, paso por paso, sin tapar la pantalla; «Ya entendí» lo quita y no vuelve; lo visto sube al renglón de preferencias de la persona aunque nunca haya acomodado su menú y en otro teléfono tampoco sale; el ? lo vuelve a enseñar; a quien vio la versión anterior le sale sólo la novedad; después pregunta una vez si ayudó o estorbó y queda como hecho con su porqué; el administrador ve las opiniones en el ? y regresa el proceso a como estaba con su interruptor (sin volver a publicar), y queda quién lo cambió; «No volver a enseñar» los apaga en todas y desde el ? se vuelven a prender",
+      "probado": "«Cómo se hace» la primera vez, paso por paso, sin tapar la pantalla; «Ya entendí» lo quita y no vuelve; lo visto sube al renglón de preferencias de la persona aunque nunca haya acomodado su menú y en otro teléfono tampoco sale; el ? lo vuelve a enseñar; a quien vio la versión anterior le sale sólo la novedad; después pregunta una vez si ayudó o estorbó y queda como hecho con su porqué; el administrador ve las opiniones en el ? y regresa el proceso a como estaba con su interruptor (sin volver a publicar), y queda quién lo cambió; «Apagar las ayudas» los apaga en todas y desde el ? se vuelven a prender",
       "falta": "Tutoriales de las demás pantallas (hoy: Báscula, Aplicaciones y Pagos al personal). Las imágenes de cada paso sacadas de los recorridos"
     },
     {

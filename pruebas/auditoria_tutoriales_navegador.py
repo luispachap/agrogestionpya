@@ -68,7 +68,7 @@ with sync_playwright() as p:
 
     # ══ 3. El administrador ve las opiniones y puede regresar el proceso ══
     A = aparato(ADM); ir(A, "aplicaciones")
-    if tut(A).count(): tut(A).get_by_role("button", name="No volver a enseñar").click(); A.wait_for_timeout(500)
+    if tut(A).count(): tut(A).get_by_role("button", name="Apagar las ayudas").click(); A.wait_for_timeout(500)
     A.get_by_role("button", name="Cómo se hace").click(); A.wait_for_timeout(500)
     tx = tut(A).inner_text()
     caso("al administrador, el ? le enseña lo que opinó la gente, con sus porqués", "estorbó 1" in tx and "Tarda en salir el clima" in tx and "OTRO AGRONOMO DE PRUEBA" in tx, tx)
@@ -83,7 +83,7 @@ with sync_playwright() as p:
 
     # ══ 4. Apagarlos ══
     ir(A, "salidas")
-    caso("con «No volver a enseñar» no sale en ninguna otra pantalla", tut(A).count() == 0)
+    caso("con «Apagar las ayudas» no sale en ninguna otra pantalla", tut(A).count() == 0)
     A.get_by_role("button", name="Cómo se hace").click(); A.wait_for_timeout(300)
     caso("pero el ? sí, y desde ahí se vuelven a prender", tut(A).count() == 1 and tut(A).get_by_role("button", name="Volver a enseñarlos").count() == 1)
     caso("sin errores de la página", not errs, errs[:3])

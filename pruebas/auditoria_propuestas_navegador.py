@@ -25,7 +25,7 @@ def meteo(route):
         "hourly": {"time": hs, "temperature_2m": [15] * len(hs), "relative_humidity_2m": [50] * len(hs), "precipitation": [0] * len(hs), "precipitation_probability": [5] * len(hs), "weather_code": [0] * len(hs), "wind_speed_10m": [8] * len(hs), "wind_gusts_10m": [12] * len(hs)}}))
 ir = lambda pg, p: (pg.evaluate("p => window.__agroIr(p)", "home"), pg.wait_for_timeout(250), pg.evaluate("p => window.__agroIr(p)", p), pg.wait_for_timeout(1200))
 def cierra_tutorial(pg):
-    if pg.locator(".card.tutorial").count(): pg.locator(".card.tutorial").get_by_role("button", name="No volver a enseñar").click(); pg.wait_for_timeout(300)
+    if pg.locator(".card.tutorial").count(): pg.locator(".card.tutorial").get_by_role("button", name="Apagar las ayudas").click(); pg.wait_for_timeout(300)
 
 with sync_playwright() as p:
     b = p.chromium.launch(); errs = []

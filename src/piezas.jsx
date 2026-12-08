@@ -1135,7 +1135,7 @@ export function useTarjetaDelInicio(id) {
   return { quitada, boton, aviso, ref };
 }
 // EL TUTORIAL DE CADA PANTALLA (src/tutoriales.js). La primera vez sale «Cómo se hace»; si el proceso cambió, sólo la
-// novedad. «No volver a enseñar» los apaga para esta persona; el botón ? los vuelve a enseñar. Después de ver una
+// novedad. «Apagar las ayudas» los apaga para esta persona; el botón ? los vuelve a enseñar. Después de ver una
 // novedad se pregunta una vez si ayudó o estorbó. Al administrador, el ? le enseña además lo que opinó la gente y el
 // interruptor para regresar el proceso a como estaba.
 export function TutorialDePantalla({ pantalla, data, add, session }) {
@@ -1175,7 +1175,7 @@ export function TutorialDePantalla({ pantalla, data, add, session }) {
       <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
         {pasos && paso > 0 && <button className="btn btn-outline btn-sm" onClick={() => setPaso(x => x - 1)}>Atrás</button>}
         {pasos && paso < pasos.length - 1 ? <button className="btn btn-accent btn-sm" onClick={() => setPaso(x => x + 1)}>Siguiente</button> : <button className="btn btn-accent btn-sm" onClick={visto}>Ya entendí</button>}
-        {!abierto && <button className="btn btn-sm" onClick={() => { m.cambiar(q => marcarVisto(apagarTutoriales(q, true), pantalla)); }}>No volver a enseñar</button>}
+        {!abierto && <button className="btn btn-sm" onClick={() => { m.cambiar(q => marcarVisto(apagarTutoriales(q, true), pantalla)); }}>Apagar las ayudas</button>}
         {abierto && m.prefs?.sinTutoriales && <button className="btn btn-sm" onClick={() => m.cambiar(q => apagarTutoriales(q, false))}>Volver a enseñarlos</button>}
       </div>
       {esAdmin && abierto && (op.length > 0 || sw) && <div style={{ marginTop: 10, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
@@ -1241,9 +1241,17 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
   const r = pron?.pronostico ? resumenDelClima(pron.pronostico, { hoy }) : null;
   const edad = pron?.guardadoEn ? describirEdad({ guardadoEn: pron.guardadoEn }) : null;
   const n = (v, suf) => (v === null || v === undefined ? "—" : `${Math.round(v)}${suf}`);
+  // Sin pronóstico que enseñar (bajando, sin señal o sin datos): un renglón, no una tarjeta. El inicio tiene que caber.
+  if (!r || !r.ok) return (
+    <div className="clima-fila" ref={tarjeta.ref} aria-label="El clima">
+      <div className="flex-b" style={{ gap: 8 }}>
+        <span className="text-sm" style={{ flex: "1 1 auto" }}><Ic e="🌦" /> El clima: {!r ? (dice || "bajando el pronóstico…") : r.dice}</span>
+        {tarjeta.boton}
+      </div>
+    </div>);
   return (
     <div className="card" ref={tarjeta.ref} aria-label="El clima">{titulo}
-      {!r ? <div className="text-sm text-muted" style={{ marginTop: 6 }}>{dice || "Bajando el pronóstico…"}</div> : !r.ok ? <div className="text-sm text-muted" style={{ marginTop: 6 }}>{r.dice}</div> : <>
+      <>
         {r.alertas.map((a, i) => <div key={i} className="text-sm" style={{ marginTop: 6, color: a.nivel === "roja" ? "var(--red)" : "var(--gold)" }}>{a.dice}</div>)}
         {r.dias.slice(0, todos ? 4 : 2).map(d => <div key={d.dia} className="flex-b" style={{ padding: "6px 0", borderTop: "1px solid var(--border)", gap: 8 }}>
           <span className="text-sm" style={{ flex: "1 1 auto" }}><b style={{ textTransform: "capitalize" }}>{d.nombre.split(" de ")[0].replace(/^el /, "")}</b><div className="text-xs text-muted">{d.cielo || ""}{d.helada === "helada" ? " · helada" : d.helada === "riesgo" ? " · riesgo de helada" : ""}</div></span>
@@ -1251,7 +1259,7 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
         </div>)}
         {r.dias.length > 2 && <button className="acc-link" style={{ minHeight: 40 }} onClick={() => setTodos(v => !v)}>{todos ? "Ver sólo hoy y mañana" : `Ver ${r.dias.length} días`}</button>}
         <div className="text-xs text-muted" style={{ marginTop: 6 }}>Pronóstico de Open-Meteo para {donde.de}. {edad?.dice || ""}{dice ? ` ${dice}` : ""}</div>
-      </>}
+      </>
     </div>);
 }
 // El renglón que la deja volver a poner. Va en «Tus accesos» y en el menú: el mismo en los dos lados.
