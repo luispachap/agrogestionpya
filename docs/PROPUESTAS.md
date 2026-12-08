@@ -76,7 +76,28 @@ Nada pide capturar más de lo que ya se captura, salvo donde se dice.
 | Luis y encargado | Los sobres del sábado: billetes y monedas por tipo para pagar en efectivo |
 | Luis | Lo que nadie ha explicado, junto, cada lunes |
 
-## 6. Punto de venta de la bodega de Aguascalientes
+## 6. Lo que ya estaba acordado antes (7 y 8 dic) — no se pierde
+
+1. **Que un error de la app nunca cueste registros**: prueba de que cada captura
+   guarda lo que la persona dijo tal cual (no sólo lo calculado), y la regla escrita
+   en CLAUDE.md. Si se corrige un error de cálculo, lo de esos días se vuelve a
+   calcular bien sin reteclear nada.
+2. **El clima en el inicio** (Dirección y administración): pronóstico del SMN de
+   CONAGUA por municipio (probabilidad de lluvia, mínima, máxima, viento), por una
+   función del servidor que filtra. Umbrales por cultivo. Junto: precio de mercado
+   (SNIIM) y costo por kilo, de TODOS los cultivos, no sólo ajo.
+3. **La salida por báscula de todos los cultivos**: bruto − tara, categorías y
+   calidades por cultivo (chile primera, segunda, tercera, pintos; tomate y tomatillo
+   por color y tamaño; ajo por calibre, más pata de perro, corona y **bombón**),
+   foto del ticket (aunque sea a mano), quién verificó la pesada, y lo pactado contra
+   lo entregado (rojo contra verde no es lo mismo). Estadística por categoría con su
+   precio promedio. Migue puede agregar categorías.
+4. **La remisión del embarque** dice «Ajo {calibre}» fijo: que diga el cultivo y la
+   categoría de verdad.
+5. **Leer los reportes diarios de caja de la bodega** (PDF).
+6. **Quitar las ~170 ventanas del navegador** que quedan en pantallas viejas.
+
+## 7. Punto de venta de la bodega de Aguascalientes
 
 Documento propio: «Punto de venta de la bodega de Aguascalientes» (Claude Docs).
 Esperando el recorrido en video y las respuestas por escrito de Benito.
