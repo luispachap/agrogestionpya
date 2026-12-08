@@ -8,7 +8,7 @@ import { LLAVES } from "../supabase";
 import { consultasDeConversacion, consultarConversacion, verEvidencia, directorioDeCuentas } from "../dataApi";
 import { estadoDelAparato, CLASES_DE_AVISO } from "../avisos.js";
 import { activarAvisos, desactivarAvisos, avisoDePrueba, misPreferenciasDeAvisos, guardarPreferenciasDeAvisos, quitarAvisosDe, suscripcionDeEsteAparato } from "../avisosRed.js";
-import { abrirConAsistente, esConAsistente, misConversaciones, mensajesDe, crearConversacion, puedeEscribir as puedeEscribirEn, relacionar as relacionarMensaje, conRelacion, paraElAsistente, respuestaDelAsistente, propuestasDeLaPlatica, esPlatica, REGLAS as REGLAS_DE_MENSAJES, ASISTENTE, GENERAL as CONV_GENERAL, ROLES_CON_MENSAJES, ROLES_QUE_ABREN, NOMBRE_DE_GRUPO, nombreDeMiembro, hallazgosDe, antecedentes, temasDe, deDondeSalio, comoEvidencia, pedirConsulta, conversacionesDe as todasLasConversaciones, PERMISO_EVIDENCIA, PERMISO_SUPERVISION } from "../mensajeria.js";
+import { abrirConAsistente, esConAsistente, misConversaciones, mensajesDe, crearConversacion, puedeEscribir as puedeEscribirEn, relacionar as relacionarMensaje, conRelacion, paraElAsistente, respuestaDelAsistente, respuestaCorta, decirDeRespuestaCorta, temasAbiertos, propuestasDeLaPlatica, esPlatica, REGLAS as REGLAS_DE_MENSAJES, ASISTENTE, GENERAL as CONV_GENERAL, ROLES_CON_MENSAJES, ROLES_QUE_ABREN, NOMBRE_DE_GRUPO, nombreDeMiembro, hallazgosDe, antecedentes, temasDe, deDondeSalio, comoEvidencia, pedirConsulta, conversacionesDe as todasLasConversaciones, PERMISO_EVIDENCIA, PERMISO_SUPERVISION } from "../mensajeria.js";
 import { clasificarMensaje, aQuienLeToca, marcarConfirmacion, tipoDeMensaje, estadoParaLaTabla, hiloDeMensajes, pendientesDeConfirmar, resumenDelDia } from "../chat.js";
 import { preparar as prepararOperaciones, confirmarDelChat, aclarar as aclararPropuesta, preguntaDe, decirPropuesta, NATURALEZAS, OPERACIONES as OPERACIONES_DICHAS } from "../operaciones.js";
 import { comoPuedeOir, dictar, grabar } from "../dictado.js";
@@ -319,6 +319,28 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
         const original = enLaConversacion.find(m => m.id === relacion.con.mensaje), antes = original.propuestas.find(x => x.id === relacion.con.propuesta);
         guardarAclaracion(original, antes, relacion.propuesta, { id: crudo.id, de: crudo.de, cuando: crudo.cuando, texto: crudo.texto }, relacion.dice);
         if (alAsistente.es) add("chat", { id: `${crudo.id}r`, de: ASISTENTE, delAsistente: true, cuando: new Date(Date.now() + 1).toISOString(), texto: relacion.dice, conversacion: conv.id, canal: "chat", propuestas: [], tipo: "texto", estado: "platica", fecha: today(), deQuien: ASISTENTE.nombre, respondeA: crudo.id });
+        setTexto(""); setFoto(null); setAudio(null); setDoc(null);
+        return;
+      }
+
+      // «Sí», «no», «gracias» al asistente: no trae nada propio. Se entiende contra lo que sigue sin confirmar aquí; un
+      // «sí» con UNA sola propuesta abierta y completa la guarda igual que tocar «Guardar» (mismo permiso, mismo rastro).
+      const corta = alAsistente.es && !foto && !audio && !doc ? respuestaCorta(alAsistente.texto, temasAbiertos(enLaConversacion, crudo.cuando)) : { clase: null };
+      if (corta.clase) {
+        add("chat", { ...crudo, propuestas: [], tipo: "texto", estado: "platica", platica: true, porIdentificar: false, conversacion: conv.id, canal: "chat", alAsistente: true, fecha: today(), deQuien: session.nombre || session.id });
+        let guardado = null;
+        if (corta.clase === "si" && corta.cuantos === 1) {
+          const { mensaje: original, propuesta } = corta.tema;
+          const plan = prepararOperaciones({ mensaje: { id: original.id, canal: "chat", de: original.de, cuando: original.cuando }, entendido: { propuestas: [propuesta] } }).propuestas[0];
+          if (plan?.preguntas?.length) guardado = { ok: false, dice: `falta un dato. ${plan.preguntas[0]}` };
+          else if (plan && !plan.permiso.puede) guardado = { ok: false, dice: plan.permiso.dice };
+          else {
+            const hecho = confirmarDelChat({ mensaje: original, propuesta, quien: { id: session.id, nombre: session.nombre, rol: session.role }, hoy: today(), cuando: new Date().toISOString(), parcelas: data.parcelas || [] });
+            if (hecho.ok) await firmar(original, propuesta, "confirmado");
+            guardado = { ok: hecho.ok, dice: hecho.dice };
+          }
+        }
+        add("chat", { id: `${crudo.id}r`, de: ASISTENTE, delAsistente: true, cuando: new Date(Date.now() + 1).toISOString(), texto: decirDeRespuestaCorta(corta, { guardado }), conversacion: conv.id, canal: "chat", propuestas: [], tipo: "texto", estado: "platica", fecha: today(), deQuien: ASISTENTE.nombre, respondeA: crudo.id });
         setTexto(""); setFoto(null); setAudio(null); setDoc(null);
         return;
       }

@@ -181,6 +181,28 @@ export function respuestaDelAsistente({ plan, relacion }) {
   }).join("\n");
 }
 
+// UNA RESPUESTA CORTA («sí», «no», «gracias») no trae nada propio: se entiende contra lo que sigue sin confirmar en esa
+// conversación. Salió de la llamada con Fito (8 dic): contestó «Sí» y la app le dijo «No reconocí nada para registrar».
+const SI = /^(si+|sip|simon|claro( que si)?|correcto|asi es|asi fue|exacto|ok(ey|ay)?|va|sale|dale|adelante|guardalo|registralo|confirmo|confirmado|de acuerdo|esta bien|si (guardalo|registralo|por favor|eso|asi es|asi fue|correcto|esta bien|claro))$/;
+const NO = /^(no+|nel|no gracias|mejor no|cancelalo|cancela|olvidalo|no lo guardes|no asi no|no es correcto)$/;
+const GRACIAS = /^(gracias|muchas gracias|ok gracias|si gracias|perfecto|listo|bien|muy bien|enterado|sale gracias|va gracias|excelente)$/;
+export function respuestaCorta(texto, abiertos = []) {
+  const t = String(texto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!t || t.length > 30) return { clase: null };
+  const clase = GRACIAS.test(t) ? "gracias" : SI.test(t) ? "si" : NO.test(t) ? "no" : null;
+  return clase ? { clase, tema: abiertos[0] || null, cuantos: abiertos.length, temas: abiertos } : { clase: null };
+}
+// Lo que contesta AgroGestión a una respuesta corta. `guardado` = lo que pasó al confirmar la única propuesta abierta.
+export function decirDeRespuestaCorta(corta, { guardado = null } = {}) {
+  const frase = (x) => `«${String(x.propuesta.frase || "").slice(0, 80)}»`;
+  if (corta.clase === "gracias") return corta.cuantos ? `De nada. Sigue sin confirmar ${frase(corta.tema)}${corta.cuantos > 1 ? ` y ${corta.cuantos - 1} más` : ""}.` : "De nada.";
+  if (!corta.cuantos) return corta.clase === "si" ? "¿Sí a qué? Aquí no tengo nada pendiente de confirmar. Dime qué quieres registrar, por ejemplo: «ayer regamos La Loma seis horas»." : "De acuerdo. No hay nada pendiente de confirmar aquí.";
+  if (corta.cuantos > 1) return `Tengo ${corta.cuantos} cosas sin confirmar aquí: ${corta.temas.slice(0, 3).map(frase).join(", ")}${corta.cuantos > 3 ? "…" : ""}. ${corta.clase === "si" ? "Toca «Guardar» en la que sí va" : "Toca «Descartar» en la que no va"}, para no confundir una con otra.`;
+  if (corta.clase === "no") return `De acuerdo, no guardo ${frase(corta.tema)}. Para quitarlo de pendientes toca «Descartar» y di por qué (queda anotado).`;
+  if (!guardado) return `Para guardar ${frase(corta.tema)} toca «Guardar» en esa propuesta.`;
+  return guardado.ok ? `Listo, guardé ${frase(corta.tema)}${guardado.dice ? `: ${guardado.dice}` : "."}` : `Todavía no puedo guardar ${frase(corta.tema)}: ${guardado.dice}`;
+}
+
 /* ── Relacionar lo que se va diciendo ── */
 
 const YA_SE_HIZO = /\b(ya se aplico|ya aplicamos|ya se fumigo|ya fumigamos|ya quedo|ya se hizo|ya lo hicimos|ya esta hecho|ya se rego|ya regamos|ya terminamos|se ejecuto|ya se ejecuto|listo,? ya)\b/;

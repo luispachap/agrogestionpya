@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { clasificarMensaje } from "./chat.js";
 import { preparar, ejecutar } from "./operaciones.js";
-import { pedirConsulta, PERMISO_SUPERVISION, hallazgosDe, antecedentes, deDondeSalio, comoEvidencia, admiteArchivos, ROLES_QUE_ESCRIBEN, ROLES_QUE_ABREN, crearConversacion, cambiarConversacion, conversacionesDe, misConversaciones, puedeVer, puedeEscribir, tituloDe, mensajesDe, paraElAsistente, respuestaDelAsistente, relacionar, conRelacion, temasAbiertos, REGLAS, GENERAL, T_CONVERSACION, traeOtroAsunto, idConAsistente, abrirConAsistente, esConAsistente, ROLES_CON_ASISTENTE, ASISTENTE } from "./mensajeria.js";
+import { pedirConsulta, PERMISO_SUPERVISION, hallazgosDe, antecedentes, deDondeSalio, comoEvidencia, admiteArchivos, ROLES_QUE_ESCRIBEN, ROLES_QUE_ABREN, crearConversacion, cambiarConversacion, conversacionesDe, misConversaciones, puedeVer, puedeEscribir, tituloDe, mensajesDe, paraElAsistente, respuestaDelAsistente, relacionar, conRelacion, temasAbiertos, REGLAS, GENERAL, T_CONVERSACION, traeOtroAsunto, idConAsistente, abrirConAsistente, esConAsistente, ROLES_CON_ASISTENTE, ASISTENTE, respuestaCorta, decirDeRespuestaCorta } from "./mensajeria.js";
 
 const parcelas = [{ id: "sf4", nombre: "San Felipe 4" }], personas = [{ id: "t1", nombre: "Juan Inventado" }];
 const miguel = { id: "c-mig", nombre: "Miguel de Prueba", rol: "admin" }, fito = { id: "ag1", nombre: "Agrónomo de Prueba", rol: "agronomo" }, capataz = { id: "enc1", nombre: "Capataz de Prueba", rol: "encargado" }, finanzas = { id: "f1", nombre: "Finanzas de Prueba", rol: "finanzas" }, peon = { id: "t1", nombre: "Juan Inventado", rol: "trabajador" };
@@ -224,4 +224,21 @@ test("una_frase_con_su_propio_asunto_no_se_pega_como_respuesta_a_la_pregunta_de_
   assert.equal(con("En La 53")?.clase, "aclaracion");
   assert.equal(con("la 53")?.clase, "aclaracion");
   for (const t of ["20 pesos el kilo", "ochocientos pesos", "Se pagó de caja chica", "A Juan", "ocho horas", "de riego"]) assert.equal(traeOtroAsunto(t), false, t);
+});
+
+test("un_si_a_secas_se_entiende_contra_lo_que_sigue_sin_confirmar_y_nunca_contesta_no_reconoci_nada", () => {
+  const tema = (frase) => ({ mensaje: { id: "m1" }, propuesta: { id: "p1", frase } });
+  for (const t of ["Sí", "si", "Sí.", "ok", "Claro que sí", "sí, guárdalo", "así fue", "👍 sí"]) assert.equal(respuestaCorta(t, []).clase, "si", t);
+  for (const t of ["No", "no, gracias", "mejor no"]) assert.equal(respuestaCorta(t, []).clase, "no", t);
+  for (const t of ["Gracias", "ok, gracias", "Perfecto"]) assert.equal(respuestaCorta(t, []).clase, "gracias", t);
+  for (const t of ["Sí regamos La Loma seis horas", "No hay urea en la bodega", "compré diésel", ""]) assert.equal(respuestaCorta(t, []).clase, null, t);
+  const una = respuestaCorta("Sí", [tema("ayer regamos La Loma seis horas")]);
+  assert.match(decirDeRespuestaCorta(una, { guardado: { ok: true, dice: "quedó en Riego" } }), /^Listo, guardé «ayer regamos La Loma seis horas»: quedó en Riego/);
+  assert.match(decirDeRespuestaCorta(una, { guardado: { ok: false, dice: "falta un dato. ¿Cuánto costó?" } }), /Todavía no puedo guardar .*¿Cuánto costó\?/);
+  assert.match(decirDeRespuestaCorta(respuestaCorta("Sí", [])), /¿Sí a qué\?/);
+  const dos = respuestaCorta("sí", [tema("compré clavos"), tema("regamos la 53")]);
+  assert.match(decirDeRespuestaCorta(dos), /Tengo 2 cosas sin confirmar.*«compré clavos», «regamos la 53».*Toca «Guardar»/, "con dos abiertas no se adivina cuál");
+  assert.match(decirDeRespuestaCorta(respuestaCorta("no", [tema("compré clavos")])), /no guardo «compré clavos».*Descartar/);
+  assert.equal(decirDeRespuestaCorta(respuestaCorta("gracias", [])), "De nada.");
+  for (const r of [decirDeRespuestaCorta(una), decirDeRespuestaCorta(dos), decirDeRespuestaCorta(respuestaCorta("ok", []))]) assert.doesNotMatch(r, /No reconocí/);
 });
