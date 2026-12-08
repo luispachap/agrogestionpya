@@ -39,6 +39,57 @@ export const TUTORIALES = {
     ],
     cambios: { 2: "Ahora sale «Antes de aplicar»: el clima de hoy para ese tipo de aplicación, si el mismo ingrediente activo ya se aplicó hace poco en esa parcela y si la dosis pasa de la recomendada. Sólo avisa: se guarda igual." },
   },
+  entregas: {
+    version: 1, titulo: "Entregas del almacén",
+    pasos: [
+      { titulo: "Entregar", texto: "Escoge el artículo (o escanea su QR), cuánto, quién lo recibe y para qué es. Todavía no es gasto: queda a cargo de esa persona." },
+      { titulo: "Cerrar la entrega", texto: "En «Por cerrar», cuando regresa: cuánto se usó y cuánto regresó al almacén. Ahí nace el costo de la parcela." },
+      { titulo: "Usar directo", texto: "Si se usó en el momento, sin quedar a cargo de nadie, va en «Usar directo»." },
+      { titulo: "Lo que no cuadra", texto: "Si salió más de lo que había, no se bloquea: queda en «Por revisar» para que alguien lo explique." },
+    ],
+  },
+  estibas: {
+    version: 1, titulo: "Estibas y trazabilidad",
+    pasos: [
+      { titulo: "Cada estiba con su código", texto: "Barbecho, limpio y re-limpia. Al crear una estiba nueva se dice de cuáles toma sus cajas: así conserva su origen." },
+      { titulo: "La etiqueta", texto: "Cada etiqueta lleva su código y un QR. Imprímela y pégala en la tarima." },
+      { titulo: "¿De dónde viene?", texto: "Escanea la etiqueta o escribe el código: sale la parcela, el ciclo y lo que se le aplicó en ese ciclo." },
+    ],
+  },
+  riego: {
+    version: 1, titulo: "Riego",
+    pasos: [
+      { titulo: "Los pozos", texto: "Cada pozo con las parcelas que riega, cuánta agua da (de un aforo) y la potencia de su bomba. Lo que no se sabe se deja en blanco." },
+      { titulo: "Anotar un riego", texto: "Parcela y horas de bomba. El pozo sale solo. Los litros, los milímetros, los kWh y la luz se calculan." },
+      { titulo: "Por parcela", texto: "Primero la que lleva más días sin riego." },
+      { titulo: "El recibo de CFE", texto: "Con los kWh del recibo, la app dice si se acercan a lo calculado con las horas anotadas." },
+    ],
+  },
+  visitas: {
+    version: 1, titulo: "Visitas",
+    pasos: [
+      { titulo: "De dónde salen", texto: "El satélite señala una zona que se ve más baja y un punto sano para comparar. Es un indicio: lo que tiene la planta lo dice quien la ve." },
+      { titulo: "Ir al punto", texto: "La pantalla dice a cuántos metros y hacia dónde está." },
+      { titulo: "Las fotos", texto: "Primero marca lo que ves. Luego las fotos que pide, en orden. Si sale borrosa u oscura, el teléfono te pide repetirla." },
+      { titulo: "El diagnóstico", texto: "Fito ve las fotos, dónde se tomaron y lo que se vio, y escribe su diagnóstico." },
+    ],
+  },
+  vales: {
+    version: 1, titulo: "Conteo y mermas",
+    pasos: [
+      { titulo: "Contar a ciegas", texto: "Escribe cuánto hay de verdad. La pantalla no enseña lo que dice el sistema hasta después: así el conteo no es una copia." },
+      { titulo: "La diferencia", texto: "Si no coincide, la diferencia no se arregla sola: se vuelve un ajuste y el ajuste lleva su causa." },
+      { titulo: "Una merma", texto: "Toda merma lleva causa. «No se sabe» también es una causa, y se cuenta aparte." },
+    ],
+  },
+  caja: {
+    version: 1, titulo: "Caja chica",
+    pasos: [
+      { titulo: "Entrada o salida", texto: "Toca «+ Movimiento», di si entró o salió dinero, cuánto y el concepto." },
+      { titulo: "Qué fue la salida", texto: "Di qué fue: gasto de una parcela, gasto general, algo para el almacén, un préstamo o un pago. De eso depende a dónde se carga." },
+      { titulo: "No todo es gasto", texto: "Un préstamo o un pago que salió de la caja no es gasto: se liga al préstamo o al pago que ya está registrado en su pantalla." },
+    ],
+  },
   nomina: {
     version: 2, titulo: "Pagos al personal", perfiles: ["admin", "finanzas"],
     pasos: [

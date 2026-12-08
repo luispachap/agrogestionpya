@@ -12,6 +12,8 @@ import { experienciaObservada, catalogoEn as catalogoDeActividades } from "../ac
 import { jornadaDe, cerrarJornada, reabrirJornada, cierreDe as cierreDeJornada, diferenciasDelCierre as diferenciasDeJornada, tareasParaManana, MOTIVOS as MOTIVOS_DE_JORNADA, ESTADOS as ESTADOS_DE_JORNADA, ROLES_QUE_CIERRAN as ROLES_QUE_CIERRAN_JORNADA } from "../jornada.js";
 import { repartirElDia, aQueSeVaCadaQuien, quienNoTieneNada, chocanLasTareas, indicacionParaElTrabajador, comoVaElDia } from "../plan.js";
 import { loQueVaAFaltar } from "../prediccion.js";
+import { propuestasParaManana } from "../propuestas.js";
+import { riegosDe, pozosDe } from "../riego.js";
 import { sugerenciasDeContinuidad, registrarAvance, UNIDADES_DE_AVANCE } from "../avances.js";
 import { comoPuedeOir, dictar, grabar } from "../dictado.js";
 import { Ic, fechaLarga } from "../icons.jsx";
@@ -571,6 +573,22 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
           </div>)}
           <div className="text-xs text-muted" style={{ marginTop: 6 }}>Sale de los avances registrados. Es una sugerencia: quién va y a dónde lo decide quien reparte el día.</div>
         </div></div>); })()}
+
+      {/* LO PROPUESTO PARA MAÑANA (src/propuestas.js): riego, etapas, el plan del cultivo y el clima, cada uno con su porqué. */}
+      {tab === "reparto" && (() => {
+        const pr = propuestasParaManana({ parcelas, siembras: data.siembras || [], cultivos: data.cultivos || [], riegos: riegosDe(data.eventos || [], { pozos: pozosDe(data.eventos || []), parcelas }), actividades: data.actividadesContables || data.actividades || [], pronostico: pron?.pronostico || null, hoy: today() });
+        if (!pr.propuestas.length && !pr.noSeSabe.length) return null;
+        return <div className="section-pad" style={{ paddingTop: 0 }}><div className="card" aria-label="Propuesto para mañana">
+          <div className="card-title">Propuesto para mañana</div>
+          {pr.propuestas.length === 0 && <div className="text-sm text-muted">Con lo que se sabe hoy, nada en particular.</div>}
+          {pr.propuestas.map(x => <div key={x.id} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
+            <div className="text-sm"><b>{x.que}</b> · {x.parcela}</div>
+            <div className="text-xs text-muted">{x.porque}</div>
+          </div>)}
+          {pr.noSeSabe.length > 0 && <details style={{ marginTop: 6 }}><summary className="text-xs text-muted">Lo que falta saber para proponer más ({pr.noSeSabe.length})</summary>{pr.noSeSabe.map((x, i) => <div key={i} className="text-xs text-muted">{x.parcela}: {x.dice}</div>)}</details>}
+          <div className="text-xs text-muted" style={{ marginTop: 6 }}>Son propuestas: quién va y a dónde lo decide quien reparte. Salen del riego anotado, las etapas y el plan de cada cultivo (Variedades) y el clima.</div>
+        </div></div>;
+      })()}
 
       {tab === "cortes" && <TablaPorCortes data={data} add={add} session={session} fechaInicial={fechaInicial} />}
 

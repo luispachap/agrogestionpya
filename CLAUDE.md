@@ -740,6 +740,24 @@ Usuarios reales de la app:
   no le pone hora al acomodo). `opinion_proceso` = ¿ayudó o estorbó? (evento). `INTERRUPTORES` = la regla de AJUSTES
   para regresar un proceso a como estaba (`proc_*`). **Cuando cambies un proceso que tiene tutorial, sube su versión,
   escribe su novedad en `cambios` y, si es un cambio grande, ponle interruptor.** `auditoria_tutoriales` (19).
+- **`src/riego.js` + pantalla «Riego» (página `riego`, familia Parcelas): EL RIEGO CON SUS POZOS** (Luis, 8 dic).
+  Eventos `pozo_ficha` (parcelas que riega, L/s con su origen —aforo o instalador—, kW, precio del kWh; corregir
+  conserva `pozoId`), `riego` (parcela, pozo, horas de BOMBA) y `recibo_cfe`. Litros, lámina, kWh y luz se CALCULAN; sin
+  aforo los litros «no se saben» (el diámetro del tubo no dice el gasto). `cruzarConCFE` avisa sin acusar
+  (`TOLERANCIA_CFE` 20 %, provisional). `auditoria_riego`.
+- **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
+  `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito
+  en Variedades) que no se ha registrado, y helada o lluvia fuerte de mañana. Cada una con su porqué. No crea tareas
+  ni manda a nadie. `auditoria_propuestas`.
+- **`src/visitas.js` + pantalla «Visitas» (página `visitas`): EL SATÉLITE SEÑALA, LA GENTE TOMA FOTOS, FITO DECIDE.**
+  En el satélite, «¿Dónde conviene ir a ver?» (`puntosParaVisitar`: la zona más baja de la lectura y un punto sano;
+  `DIFERENCIA_MINIMA` provisional) → `visita_campo`. Quien va ve metros y rumbo, marca lo que ve y toma fotos guiadas
+  (`revisarFoto` rechaza borrosa u oscura en el teléfono) → `muestra_campo`. `diagnostico_campo` = lo que dice Fito.
+  La lectura con IA de las fotos (`hipotesis_ia`) NO está conectada: necesita su función del servidor. `auditoria_visitas`.
+- **`src/reporteCaja.js` + «Caja de la bodega» (página `caja-bodega`)**: el PDF «Reporte de caja» del punto de venta de
+  Aguascalientes se lee en el teléfono, se revisa con su propia aritmética (tarjeta de crédito contra detalle, ventas,
+  efectivo, lo por cobrar contra el día anterior) y queda como `corte_bodega` (id fijo por día). Sólo totales: NUNCA
+  nombres de clientes ni teléfonos. No crea ventas ni cobros. `auditoria_caja_bodega`.
 - **`src/almacenEventos.js`**: los eventos NO viven en el cajón de 5 MB: viven
   en IndexedDB (`LLAVES.eventos`), uno por renglón (`useCajon`). De la nube se
   bajan aparte, sólo lo nuevo y por páginas (`leerEventosDesde`), cada 2 min.
@@ -1310,7 +1328,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **417 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
+2. `npm run build` — debe decir "✓ built" y transformar **424 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.

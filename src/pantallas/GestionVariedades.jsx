@@ -24,6 +24,21 @@ function GestionVariedades({ data, add, upd, session, onClose }) {
   const [diceEtapas, setDiceEtapas] = useState("");
   // Las categorías de la báscula (src/salidas.js): las de siempre hasta que alguien diga las suyas.
   const [catsBorr, setCatsBorr] = useState(null);
+  // El riego y el plan del cultivo (src/propuestas.js): cada cuántos días se riega y «a los N días, tal cosa».
+  const [planBorr, setPlanBorr] = useState(null), [dicePlan, setDicePlan] = useState("");
+  const textoDePlan = (c) => [`riego cada ${c.riegoCadaDias || ""}`.trim(), ...(c.plan || []).map(x => `${x.dia} ${x.actividad}${x.nota ? ` · ${x.nota}` : ""}`)].join("\n");
+  const guardarPlan = () => {
+    const lineas = planBorr.split("\n").map(x => x.trim()).filter(Boolean);
+    let riego = null; const plan = [];
+    for (const l of lineas) {
+      const r = /^riego cada\s*(\d+)?/i.exec(l);
+      if (r) { riego = r[1] ? Number(r[1]) : null; continue; }
+      const m = /^(\d+)\s+([^·]+?)(?:\s*·\s*(.+))?$/.exec(l);
+      if (!m) { setDicePlan(`No entendí «${l}». Cada renglón: el día y la actividad, por ejemplo «40 Fertilización · segunda».`); return; }
+      plan.push({ dia: Number(m[1]), actividad: m[2].trim(), nota: (m[3] || "").trim() });
+    }
+    upd("cultivos", { ...cultivo, riegoCadaDias: riego, plan: plan.sort((a, b) => a.dia - b.dia) }); setPlanBorr(null); setDicePlan("");
+  };
 
   const cultivos = data.cultivos || [];
   const cultivo = cultivos.find(c => c.id === cultivoSel);
@@ -66,6 +81,21 @@ function GestionVariedades({ data, add, upd, session, onClose }) {
         <div className="section-pad">
           <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
             Define los tipos o variedades de {cultivo.nombre}. Más adelante podrás registrar costos y rendimientos por cada una.
+          </div>
+
+          <div className="card" aria-label="Riego y plan del cultivo">
+            <div className="card-title">Riego y plan del cultivo</div>
+            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>De aquí salen las propuestas para mañana en El día: cada cuántos días se riega {cultivo.nombre} y qué toca a cuántos días de sembrado. La app propone; quien reparte decide.</div>
+            {planBorr === null ? <>
+              <div className="text-sm">{cultivo.riegoCadaDias ? `Riego cada ${cultivo.riegoCadaDias} días` : "Sin decir cada cuántos días se riega"}</div>
+              {(cultivo.plan || []).map((x, i) => <div key={i} className="text-sm">A los {x.dia} días: {x.actividad}{x.nota ? ` (${x.nota})` : ""}</div>)}
+              {puedeEditar && <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => setPlanBorr(textoDePlan(cultivo))}>Cambiar riego y plan</button>}
+            </> : <>
+              <textarea className="inp" rows={7} aria-label={`Riego y plan de ${cultivo.nombre}`} value={planBorr} onChange={e => setPlanBorr(e.target.value)} />
+              <div className="text-xs text-muted" style={{ margin: "4px 0 6px" }}>Primer renglón «riego cada 8». Luego uno por actividad: «40 Fertilización · segunda».</div>
+              {dicePlan && <div className="text-xs" role="alert" style={{ color: "var(--red)" }}>{dicePlan}</div>}
+              <div style={{ display: "flex", gap: 8 }}><button className="btn btn-accent btn-sm" onClick={guardarPlan}>Guardar</button><button className="btn btn-outline btn-sm" onClick={() => { setPlanBorr(null); setDicePlan(""); }}>Cancelar</button></div>
+            </>}
           </div>
 
           <div className="card" aria-label="Categorías para la báscula">

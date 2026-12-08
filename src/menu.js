@@ -47,6 +47,8 @@ export const FUNCIONES = {
   calendario: f("campo", "🗓️", "Calendario", "Siembras y cultivos"),
   cosechas: f("campo", "🌾", "Cosechas", "Rendimiento"),
   salidas: f("campo", "⚖", "Salida por báscula", "Lo que salió al camión, por categoría"),
+  riego: f("campo", "💧", "Riego", "Pozos, horas de bomba y luz"),
+  visitas: f("campo", "🔍", "Visitas", "Puntos a revisar que señaló el satélite"),
   "rendimiento-parcelas": f("campo", "🌱", "Rendimiento por parcela", "Cajas y calibres"),
   variedades: f("campo", "🧬", "Variedades", "Tipos de cada cultivo"),
   "reporte-variedades": f("campo", "📊", "Comparar variedades", "Costo y rendimiento"),
@@ -58,6 +60,7 @@ export const FUNCIONES = {
   estibas: f("ajo", "🏷️", "Estibas", "Etiquetas y trazabilidad"),
   terminados: f("ajo", "🧄", "Ajo terminado", "Inventario por calibre"),
   embarque: f("ajo", "🚛", "Salida de camión", "Embarque y pesada"),
+  "caja-bodega": f("ajo", "🧾", "Caja de la bodega", "Los reportes del punto de venta de Aguascalientes"),
   consignaciones: f("ajo", "📋", "Consignaciones", "Pendientes de cobro"),
   comercializacion: f("ajo", "📈", "Comercialización", "Precio por kilo y clientes"),
   // Dinero
@@ -107,18 +110,18 @@ export const FUNCIONES = {
 // Qué puede abrir cada perfil. Tiene que coincidir con lo que App.jsx sabe
 // pintarle a ese perfil: una prueba lo compara contra el propio App.jsx.
 export const PANTALLAS_DE = {
-  admin: ["mapa", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
+  admin: ["mapa", "caja-bodega", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
   // Banco, Socios y ¿Alcanza? (saldos de las cuentas) NO son del encargado: decisión de Luis, 22 nov. También lo niega la base (hoja 54).
-  encargado: ["mapa", "checador", "reparto", "cuadrillas-dia", "jornadas", "credenciales", "aprobacion-externos", "asistencia", "bitacora", "caja", "chat", "corrida", "cosechas", "salidas", "dron", "eldia", "estibas", "fito", "ganado", "operacion", "papeles", "pase-lista", "personal", "registrar-actividad", "registro-masivo", "solicitudes", "tareas", "entregas", "vales"],
+  encargado: ["mapa", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "jornadas", "credenciales", "aprobacion-externos", "asistencia", "bitacora", "caja", "chat", "corrida", "cosechas", "salidas", "dron", "eldia", "estibas", "fito", "ganado", "operacion", "papeles", "pase-lista", "personal", "registrar-actividad", "registro-masivo", "solicitudes", "tareas", "entregas", "vales"],
   // Luis, 22 nov: sólo un encargado o superior marca la asistencia de otros. El trabajador ya no tiene el pase de lista
   // (sólo el cabo que un administrador nombró para eso, desde su inicio).
   trabajador: ["compras", "mis", "reporte", "solicitudes"],
   cuadrilla: ["compras", "mis", "reporte"],
   externo: ["mis", "reporte"],
   // El Calendario es también del agrónomo (Luis, 5 dic; hoja 60): es quien sabe qué hay sembrado. No ve el presupuesto.
-  agronomo: ["chat", "salidas", "mapa", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "variedades"],
-  dueno: ["chat", "salidas", "mapa", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
-  finanzas: ["chat", "salidas", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
+  agronomo: ["chat", "salidas", "mapa", "riego", "visitas", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "variedades"],
+  dueno: ["chat", "caja-bodega", "salidas", "mapa", "riego", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
+  finanzas: ["chat", "caja-bodega", "salidas", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
 };
 
 // ── FAMILIAS: varias funciones que conviven en UNA pantalla, como pestañas (Luis, 28 nov) ──
@@ -130,11 +133,11 @@ const fam = (grupo, icono, nombre, sub, miembros) => ({ grupo, icono, nombre, su
 export const FAMILIAS = [
   fam("campo", "✏️", "Captura de campo", "Actividades, aplicaciones e incidencias", [["registrar-actividad", "Una actividad"], ["registro-masivo", "De varios"], ["aplicaciones", "Aplicaciones"], ["reporte", "Reportar"]]),
   fam("campo", "📋", "Indicaciones y tareas", "Mandar al personal y darle seguimiento", [["indicaciones", "Indicaciones"], ["tareas", "Tareas"], ["fito", "Hoja de Fito"]]),
-  fam("campo", "🗺️", "Parcelas", "Ranchos, estado, mapa y dron", [["parcelas", "Ranchos y parcelas"], ["panel-parcelas", "Estado"], ["mapa", "Mapa"], ["dron", "Dron"]]),
+  fam("campo", "🗺️", "Parcelas", "Ranchos, estado, mapa y dron", [["parcelas", "Ranchos y parcelas"], ["panel-parcelas", "Estado"], ["riego", "Riego"], ["visitas", "Visitas"], ["mapa", "Mapa"], ["dron", "Dron"]]),
   fam("campo", "🗓️", "Cultivos", "Calendario de siembras y variedades", [["calendario", "Calendario"], ["variedades", "Variedades"], ["reporte-variedades", "Comparar"]]),
   fam("campo", "🌾", "Cosechas", "Lo cosechado y su rendimiento", [["cosechas", "Cosechas"], ["salidas", "Báscula"], ["rendimiento-parcelas", "Rendimiento"]]),
   fam("ajo", "🏭", "Ajo en bodega", "Corrida, estibas y ajo terminado", [["corrida", "Corrida"], ["estibas", "Estibas"], ["terminados", "Ajo terminado"]]),
-  fam("ajo", "🚛", "Ventas de ajo", "Camiones, cobros y clientes", [["embarque", "Salida de camión"], ["consignaciones", "Por cobrar"], ["comercializacion", "Clientes y precios"]]),
+  fam("ajo", "🚛", "Ventas de ajo", "Camiones, cobros y clientes", [["embarque", "Salida de camión"], ["consignaciones", "Por cobrar"], ["comercializacion", "Clientes y precios"], ["caja-bodega", "Caja de la bodega"]]),
   fam("dinero", "💵", "Finanzas", "Ingresos, egresos, caja chica y deudas", [["contabilidad", "Finanzas"], ["movimientos", "Movimientos"], ["caja", "Caja chica"], ["deudas", "Deudas"]]),
   fam("dinero", "📷", "Documentos", "Tickets, facturas y papeles de un jalón", [["papeles", "Papeles"], ["importar", "Importar"]]),
   fam("dinero", "🏦", "Banco y socios", "Estados de cuenta, socios y si alcanza", [["banco", "Banco"], ["socios", "Socios"], ["aldia", "¿Alcanza?"]]),

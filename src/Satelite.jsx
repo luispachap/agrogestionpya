@@ -13,6 +13,7 @@
 //  La cuenta vive en `satelite.js`; la red, en `lectorSatelite.js`.
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from "react";
+import { puntosParaVisitar, nuevaVisita } from "./visitas.js";
 import { INDICES, ESTADOS, ADVERTENCIAS, CREDITO, RESOLUCION_M, calcularIndice, pintarIndice, pintarColor, guardarLectura, lecturasDe, serieDe, compararFechas, periodoDeAnalisis, sirveParaSerie } from "./satelite.js";
 import { buscarEscenas, leerRecorte } from "./lectorSatelite.js";
 
@@ -37,6 +38,25 @@ export default function PanelSatelite({ L, mapa, parcela, limite, desdeDelCiclo,
   const [mas, setMas] = useState(false);
   const [pintando, setPintando] = useState(false);
   const recortes = useRef(new Map()), capa = useRef(null), vuelta = useRef(0), tira = useRef(null);
+  // ¿Dónde conviene ir a ver? (src/visitas.js) La zona más baja de ESTA lectura y un punto sano, marcados en el mapa.
+  const [visita, setVisita] = useState(null), marcas = useRef(null);
+  const quitarMarcas = () => { if (marcas.current && mapa) { mapa.removeLayer(marcas.current); marcas.current = null; } };
+  useEffect(() => () => quitarMarcas(), []);   // eslint-disable-line
+  const dondeIr = () => {
+    const e = (escenas || []).find(x => x.fecha === dia), r = e && recortes.current.get(e.id);
+    if (!r) { setVisita({ dice: "Todavía no está la imagen de esa fecha. Espera a que se pinte y vuelve a tocar." }); return; }
+    const c = calcularIndice(r, limite.anillo, e, indice, limite.huecos);
+    const pv = puntosParaVisitar({ ...c, ancho: r.ancho, alto: r.alto, geo: r.geo });
+    quitarMarcas();
+    if (!pv.ok) { setVisita({ dice: pv.dice }); return; }
+    if (L && mapa) marcas.current = L.layerGroup(pv.puntos.map(p => L.circleMarker([p.lat, p.lng], { radius: 9, color: p.tipo === "sano" ? "#2e7d32" : "#c62828", weight: 3, fillOpacity: 0.2 }).bindTooltip(`${p.n}`, { permanent: true, direction: "center", className: "mp-num" }))).addTo(mapa);
+    setVisita({ ...pv, dia, indice });
+  };
+  const mandarVisita = () => {
+    const r = nuevaVisita({ parcelaId: parcela.id, lectura: { dia: visita.dia, escena: escena?.id || null }, indice: visita.indice, puntos: visita.puntos, quien, cuando: new Date().toISOString(), fecha: hoy });
+    if (!r.ok) { setVisita(v => ({ ...v, dice: r.dice })); return; }
+    add("eventos", r.evento); setVisita(v => ({ ...v, mandada: true }));
+  };
 
   const lecturas = useMemo(() => { const m = new Map(guardadas.map(l => [l.dia, l])); for (const [d, l] of Object.entries(sesion)) if (!m.has(d)) m.set(d, l); return [...m.values()].filter(l => l.dia >= periodo.desde).sort((a, b) => a.dia.localeCompare(b.dia)); }, [guardadas, sesion, periodo.desde]);
   const porDia = useMemo(() => new Map(lecturas.map(l => [l.dia, l])), [lecturas]);
@@ -151,6 +171,19 @@ export default function PanelSatelite({ L, mapa, parcela, limite, desdeDelCiclo,
         <div><b>{DIA(comparacion.desde || otra)} → {DIA(comparacion.hasta || dia)}</b></div><div>{comparacion.dice}</div>
         {comparacion.se && [dia, otra].some(d => serie.dudosas.includes(d)) && <div className="text-xs" style={{ color: "var(--gold)" }}>Ojo: una de las dos fechas es dudosa (se sale de sus vecinas).</div>}
         {comparacion.se && <div className="mp-fila" style={{ marginTop: 6 }}><button className="mp-pildora" onClick={() => { const a = dia; setDia(otra); setOtra(a); }}>Ver la del {corto(otra)}</button></div>}
+      </div>}
+    </div>}
+
+    {/* dónde conviene ir a ver */}
+    {escena && vista !== "color" && res && (res.estado === "bien" || res.estado === "parcial") && <div style={{ marginTop: 8 }} aria-label="Dónde conviene ir a ver">
+      {!visita?.puntos && <button className="mp-pildora" onClick={dondeIr}>¿Dónde conviene ir a ver?</button>}
+      {visita?.dice && !visita.puntos && <div className="mp-nota">{visita.dice}</div>}
+      {visita?.puntos && <div className="mp-ojo" style={{ borderColor: "var(--border)" }}>
+        <div>En la pasada del {corto(visita.dia)}, la parcela anda en {visita.mediana.toFixed(2)}. Conviene ver:</div>
+        {visita.puntos.map(p => <div key={p.n} className="text-sm">{p.n}. {p.tipo === "sano" ? "Un punto sano, para comparar" : "Zona más baja"} ({p.valor.toFixed(2)})</div>)}
+        <div className="mp-nota">Es un indicio, no un diagnóstico: lo que tiene la planta lo dice quien la ve.</div>
+        {visita.mandada ? <div className="text-sm" role="status">Visita mandada. Sale en Parcelas → Visitas, para quien vaya.</div>
+          : puedeGuardar ? <div className="mp-fila" style={{ marginTop: 6 }}><button className="mp-pildora activa" onClick={mandarVisita}>Mandar la visita</button><button className="mp-pildora" onClick={() => { quitarMarcas(); setVisita(null); }}>Quitar</button></div> : null}
       </div>}
     </div>}
 

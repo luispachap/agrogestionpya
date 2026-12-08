@@ -100,6 +100,9 @@ const AdminProveedores = perezosa("AdminProveedores", () => import("./pantallas/
 const ArranqueLimpio = perezosa("ArranqueLimpio", () => import("./pantallas/ArranqueLimpio.jsx"), ["arranque"]);
 const AdminParcelas = perezosa("AdminParcelas", () => import("./pantallas/AdminParcelas.jsx"), ["parcelas"]);
 const HojaDeFito = perezosa("HojaDeFito", () => import("./pantallas/HojaDeFito.jsx"), ["fito"]);
+const CajaBodega = perezosa("CajaBodega", () => import("./pantallas/CajaBodega.jsx"), ["caja-bodega"]);
+const Visitas = perezosa("Visitas", () => import("./pantallas/Visitas.jsx"), ["visitas"]);
+const Riego = perezosa("Riego", () => import("./pantallas/Riego.jsx"), ["riego"]);
 const SalidasBascula = perezosa("SalidasBascula", () => import("./pantallas/SalidasBascula.jsx"), ["salidas"]);
 const GestionAplicaciones = perezosa("GestionAplicaciones", () => import("./pantallas/GestionAplicaciones.jsx"), ["aplicaciones"]);
 const PanelParcelas = perezosa("PanelParcelas", () => import("./pantallas/PanelParcelas.jsx"), ["panel-parcelas"]);
@@ -1734,6 +1737,9 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           <ErrorBoundary key={`${session.role}-${page}`} onReset={() => { setSession(null); setPage("home"); setNavParam(null); }}>
             {import.meta.env.DEV && page === "__tronar" && <TronarAProposito />}
             {isAdmin && <>
+              {page === "caja-bodega" && <CajaBodega data={data} add={add} session={session} onClose={() => setPage("home")} />}
+              {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
+              {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} pending={pending} online={online} add={add} upd={upd} session={session} />}
               {page === "movimientos" && <AdminMovimientos data={data} add={add} upd={upd} del={del} setInv={setInv} />}
@@ -1808,6 +1814,8 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "rendimiento-parcelas" && <RendimientoParcelas data={data} onClose={() => setPage("home")} />}
             </>}
             {isEncargado && <>
+              {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
+              {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "home" && <EncargadoHome data={data} session={session} onNav={setPage} onLogout={cerrarSesion} online={online} />}
               {page === "checador" && <Checador data={data} add={add} session={session} onNav={setPage} onIr={irCon} onClose={() => setPage("home")} listo={eventosListos} cerrado={clavado ? cerrado : null} onCerrar={cerrarChecador} onAbrir={abrirChecador} />}
@@ -1862,6 +1870,8 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "reporte" && <TrabReporte data={data} add={add} session={session} onLogout={cerrarSesion} />}
             </>}
             {isAgronomo && <>
+              {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
+              {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onClose={() => setPage("home")} />}
               {page === "home" && <AgronomoHome data={data} session={session} onNav={setPage} onLogout={cerrarSesion} online={online} add={add} upd={upd} />}
@@ -1879,6 +1889,8 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "rendimiento-parcelas" && <RendimientoParcelas data={data} onClose={() => setPage("home")} />}
             </>}
             {isDueno && <>
+              {page === "caja-bodega" && <CajaBodega data={data} add={add} session={session} onClose={() => setPage("home")} />}
+              {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onClose={() => setPage("home")} />}
               {page === "mano-obra" && <ManoDeObra data={data} add={add} session={session} onClose={() => setPage("home")} />}
@@ -1891,6 +1903,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "operacion" && <PanelOperacion data={data} onClose={() => setPage("home")} />}
             </>}
             {isFinanzas && <>
+              {page === "caja-bodega" && <CajaBodega data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onClose={() => setPage("home")} />}
               {page === "mano-obra" && <ManoDeObra data={data} add={add} session={session} onClose={() => setPage("home")} />}
