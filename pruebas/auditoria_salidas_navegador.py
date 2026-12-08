@@ -92,7 +92,10 @@ with sync_playwright() as p:
     caso("Dirección ve las salidas y los números, sin capturar", D.locator(".tab-pill", has_text="Nueva salida").count() == 0 and D.locator('[aria-label="Por categoría"]').inner_text().count("Chile: 10,300 kg") == 1)
     tab(D, "Salidas")
     caso("y no tiene con qué cancelar ni poner precio", D.get_by_role("button", name="Cancelar salida").count() == 0 and D.get_by_role("button", name="Poner precio").count() == 0)
-    A.reload(); A.wait_for_timeout(3500); ir(A, "salidas"); tab(A, "Salidas")
+    A.reload(); A.wait_for_timeout(3500); ir(A, "rendimiento-parcelas")
+    rb = A.locator('[aria-label="Lo que salió por báscula"]').inner_text() if A.locator('[aria-label="Lo que salió por báscula"]').count() else ""
+    caso("Rendimiento por parcela lee la báscula: kilos netos, por hectárea y por categoría", "PARCELA UNO · Chile" in rb and "10,300 kg" in rb and "3,433 kg/ha" in rb and "Primera 6,000 kg" in rb, rb)
+    ir(A, "salidas"); tab(A, "Salidas")
     caso("al recargar sigue igual, con su precio", A.locator(".card", has_text="CLIENTE INVENTADO").count() == 1 and "Pintos 1,000 kg a $5" in A.locator(".card", has_text="CLIENTE INVENTADO").inner_text())
     A.get_by_role("button", name="Cancelar salida").click(); A.wait_for_timeout(800); subio(A)
     caso("cancelar pide motivo y la salida deja de contar", A.locator(".card", has_text="CLIENTE INVENTADO").count() == 0 and any(r.get("estado") == "cancelado" and ((r.get("datos") or {}).get("cancelado") or {}).get("motivo") == "Se capturó dos veces" for r in salidas_nube()))

@@ -19,6 +19,8 @@ import { nuevoEvento, vigentes } from "./eventos.js";
 export const T_OPINION = "opinion_proceso";
 
 // perfiles: quién lo ve (si no se dice, todos los que abren la pantalla). `cambios[v]` = lo nuevo de la versión v.
+// `compacto`: en las capturas por pasos el cuadro abierto empujaba el botón de seguir fuera de la pantalla (lo midió
+// `facilidad`): ahí la primera vez sale un renglón resaltado que lo ofrece, y se abre con un toque.
 export const TUTORIALES = {
   salidas: {
     version: 1, titulo: "Salida por báscula",
@@ -98,6 +100,523 @@ export const TUTORIALES = {
       { titulo: "La hoja para firmar", texto: "Sale lista para imprimir, con lo que le queda debiendo de préstamos y lo que falta por entregar." },
     ],
     cambios: { 2: "En la hoja para firmar ahora salen «Los sobres del efectivo»: cuántos billetes y monedas pedir al banco para armar cada sobre exacto." },
+  },
+  // ── Para ver cómo va el rancho ──
+  operacion: {
+    version: 1, titulo: "Operación",
+    pasos: [
+      { titulo: "Lo que va en proceso", texto: "Cada parcela con su cultivo y la etapa en que anda, según su fecha de siembra y lo que se ha reportado en campo." },
+      { titulo: "Lo atrasado", texto: "Lo que ya debió pasar según el calendario del cultivo y nadie ha reportado sale aparte, con sus días de atraso." },
+      { titulo: "Sólo informa", texto: "Aquí no se captura nada: sale de lo registrado en las demás pantallas." },
+    ],
+  },
+  eldia: {
+    version: 1, titulo: "El día",
+    pasos: [
+      { titulo: "La tabla del día", texto: "En «Por cortes» está la gente en renglones y las partes del día en columnas. Escoge una actividad en una parcela y toca a quién le toca." },
+      { titulo: "Entradas y salidas", texto: "Si nadie checó, la tabla puede poner la entrada y la salida por lo que quedó anotado. Lo pide con un porqué." },
+      { titulo: "Cerrar el día", texto: "En «Jornada» se ve lo planeado contra lo que se sabe. Al cerrar se dice el porqué de lo que no se hizo y qué pasa a mañana." },
+      { titulo: "No es el pago", texto: "Aquí se dice en qué trabajó cada quien. Lo que le toca cobrar sale en Pagos al personal." },
+    ],
+  },
+  aldia: {
+    version: 1, titulo: "¿Alcanza?",
+    pasos: [
+      { titulo: "La respuesta", texto: "Una palabra: alcanza, falta, o no sé tu saldo. Abajo dice de dónde salió cada saldo y de qué fecha es." },
+      { titulo: "Si dice que no sabe", texto: "Falta el saldo de alguna cuenta o el que hay ya es viejo. Se pone al día subiendo el estado de cuenta en Banco." },
+      { titulo: "Lo que dejó de aparecer", texto: "Lo que antes se registraba seguido y lleva días sin registrarse. No dice por qué: sólo cuántos días lleva." },
+    ],
+  },
+  resumen: {
+    version: 1, titulo: "Resumen",
+    pasos: [
+      { titulo: "La semana", texto: "Lo que entró, lo que costó y lo que hay pendiente en los últimos siete días." },
+      { titulo: "Los pendientes", texto: "Incidencias sin atender, indicaciones sin terminar y lo que anda bajo en el almacén. Tocar uno lleva a su pantalla." },
+      { titulo: "De dónde sale", texto: "De lo que ya está registrado. Si algo no cuadra, se corrige en su pantalla, no aquí." },
+    ],
+  },
+  "panel-financiero": {
+    version: 1, titulo: "¿Cómo vamos?",
+    pasos: [
+      { titulo: "El resultado del año", texto: "Lo vendido menos lo que costó, con la misma cuenta que Finanzas y el cierre de mes." },
+      { titulo: "Contra el año pasado", texto: "Este mes se compara contra el mismo mes del año pasado, no contra el mes anterior: un rancho no vende igual en agosto que en marzo." },
+      { titulo: "Lo que va aparte", texto: "Lo comprado para el almacén y lo que nadie ha clasificado no es costo todavía: se dice aparte." },
+    ],
+  },
+  chat: {
+    version: 1, titulo: "Mensajes",
+    pasos: [
+      { titulo: "Las conversaciones", texto: "La general, las de cada equipo y las directas. Sólo las ve quien participa en ellas." },
+      { titulo: "Decirle a AgroGestión", texto: "En tu conversación con AgroGestión escribe o dicta lo que pasó, como lo dirías: «compramos 20 sacos de urea a 580». Te propone el registro." },
+      { titulo: "Nada se guarda solo", texto: "Cada propuesta la confirma una persona. Si falta un dato, te lo pregunta." },
+      { titulo: "Fotos", texto: "Una foto mandada no se lee sola. Leerla con IA es un botón aparte, porque cuesta." },
+    ],
+  },
+  // ── Campo ──
+  "registrar-actividad": {
+    version: 1, compacto: true, titulo: "Registrar actividad",
+    pasos: [
+      { titulo: "Quién, dónde y qué", texto: "La persona, la parcela y la actividad. «Igual que la última vez» llena lo último de esa persona." },
+      { titulo: "Las horas", texto: "Quien cobra por día cobra su día completo: las horas sólo reparten ese día entre las parcelas donde anduvo." },
+      { titulo: "Máquina e insumos", texto: "Si usó tractor o un producto del almacén, se anota ahí mismo y se descuenta solo." },
+      { titulo: "Revisar antes de guardar", texto: "Al final sale el resumen. Si te equivocaste, lo recién registrado se puede deshacer." },
+    ],
+  },
+  "registro-masivo": {
+    version: 1, compacto: true, titulo: "Registro de varios",
+    pasos: [
+      { titulo: "La misma actividad para varios", texto: "Escoge la parcela y la actividad una vez y marca a todos los que la hicieron." },
+      { titulo: "Las horas de cada quien", texto: "Se pueden cambiar persona por persona. No cambian su pago por día: reparten el día entre parcelas." },
+      { titulo: "Queda uno por persona", texto: "Se guarda un registro por cada quien, con quién lo capturó." },
+    ],
+  },
+  indicaciones: {
+    version: 1, titulo: "Indicaciones",
+    pasos: [
+      { titulo: "A quién y dónde", texto: "Escoge a la persona, la parcela y qué hay que hacer. Si lleva producto, con su dosis." },
+      { titulo: "Le llega a su teléfono", texto: "La ve en «Mis días» y al checar su entrada." },
+      { titulo: "Cuando se hace", texto: "Al marcarla como hecha queda la actividad a nombre de quien la hizo, y el producto sale del almacén." },
+    ],
+  },
+  tareas: {
+    version: 1, titulo: "Tareas",
+    pasos: [
+      { titulo: "Mandar un encargo", texto: "A quién, qué y para cuándo. Sin persona o sin texto no sale." },
+      { titulo: "Seguimiento", texto: "La persona la marca cuando termina, y queda quién y cuándo la dio por terminada." },
+      { titulo: "Mandar no es registrar trabajo", texto: "Una tarea es un plan. Lo trabajado se anota en El día o en Registrar actividad." },
+    ],
+  },
+  reporte: {
+    version: 1, titulo: "Reportar",
+    pasos: [
+      { titulo: "Qué viste", texto: "Una plaga, una fuga, algo descompuesto. Escríbelo como es y di qué tan urgente." },
+      { titulo: "Una foto ayuda", texto: "Si puedes, toma la foto. Se guarda aunque no haya señal." },
+      { titulo: "A quién le llega", texto: "A la administración. Cuando alguien lo atiende, queda quién." },
+    ],
+  },
+  mapa: {
+    version: 1, titulo: "Mapa del rancho",
+    pasos: [
+      { titulo: "Las parcelas en el mapa", texto: "Cada parcela con su límite. La que no lo tiene dice «sin límite»: nunca se supone." },
+      { titulo: "Poner un límite", texto: "Se traza con el dedo, se camina con el teléfono, o se toca la parcela para que la imagen proponga su orilla. Siempre lo confirma una persona." },
+      { titulo: "La superficie", texto: "Se mide del límite. Las hectáreas anotadas en la parcela no cambian solas: la app ofrece la medida y tú decides." },
+      { titulo: "Tocar una parcela", texto: "Abre su ficha: qué tiene sembrado, cuándo se regó y lo que dice el satélite." },
+    ],
+  },
+  parcelas: {
+    version: 1, titulo: "Parcelas",
+    pasos: [
+      { titulo: "Ranchos y parcelas", texto: "Primero el rancho, luego sus parcelas con sus hectáreas." },
+      { titulo: "El cultivo va en el Calendario", texto: "Qué hay sembrado depende de la fecha: se dice en el Calendario, temporada por temporada." },
+      { titulo: "Lo que ya tiene registros no se elimina", texto: "Una parcela con siembras, cosechas o gastos se queda. La que se creó por error sí se puede quitar." },
+    ],
+  },
+  "panel-parcelas": {
+    version: 1, titulo: "Estado de parcelas",
+    pasos: [
+      { titulo: "Cada parcela con su temporada", texto: "En qué día del ciclo va, su superficie y su fecha de siembra. La que no tiene siembra lo dice." },
+      { titulo: "El avance por etapa", texto: "Sale de las etapas del cultivo y de lo reportado en campo. Lo que ya debió pasar y nadie reportó se marca." },
+      { titulo: "Llenar lo que falta", texto: "Las hectáreas y el cultivo que falten se pueden poner aquí mismo." },
+    ],
+  },
+  calendario: {
+    version: 1, titulo: "Calendario",
+    pasos: [
+      { titulo: "Una siembra", texto: "Toca la parcela y el mes: cultivo, variedad, superficie y de dónde salió la semilla." },
+      { titulo: "La cosecha estimada", texto: "Sale sola, de lo que dura el cultivo. Cuando se cosecha de verdad, se pone la fecha real." },
+      { titulo: "Para qué sirve", texto: "De aquí sale a qué cultivo y a qué temporada se carga cada gasto de la parcela." },
+    ],
+  },
+  cosechas: {
+    version: 1, titulo: "Cosechas",
+    pasos: [
+      { titulo: "Anotar lo cosechado", texto: "Parcela, cantidad y quién. El rendimiento por hectárea sale solo." },
+      { titulo: "Corregir", texto: "Un registro no se borra: se ajusta o se cancela con su porqué." },
+      { titulo: "El costo por kilo", texto: "Es el de la temporada: lo gastado entre su siembra y su cosecha, entre lo cosechado." },
+    ],
+  },
+  "rendimiento-parcelas": {
+    version: 1, titulo: "Rendimiento por parcela",
+    pasos: [
+      { titulo: "Se llena solo", texto: "Con la corrida de ajo (de qué parcela vino cada tarima, sus cajas y calibres) y con las salidas por báscula de cualquier cultivo." },
+      { titulo: "Por hectárea", texto: "Los kilos por hectárea salen de las hectáreas de la parcela. Si no las tiene anotadas, dice que no se sabe." },
+      { titulo: "Sólo informa", texto: "Si un número se ve raro, se revisa en Estibas o en la Corrida." },
+    ],
+  },
+  variedades: {
+    version: 1, titulo: "Variedades",
+    pasos: [
+      { titulo: "Los cultivos", texto: "Cada cultivo con sus días a la cosecha y su unidad." },
+      { titulo: "Sus variedades", texto: "Las que se siembran de cada uno. Una variedad ya sembrada no se quita." },
+      { titulo: "Las etapas", texto: "Emergencia, desarrollo, cosecha… con sus días. De ahí sale el avance en Estado de parcelas." },
+    ],
+  },
+  "reporte-variedades": {
+    version: 1, titulo: "Comparar variedades",
+    pasos: [
+      { titulo: "Lado a lado", texto: "Cada variedad con su rendimiento, su costo y su costo por hectárea." },
+      { titulo: "De dónde sale", texto: "De las siembras del Calendario, las cosechas y los gastos de cada temporada." },
+      { titulo: "Para comparar parejo", texto: "Sirve cuando las dos tienen su cosecha anotada. Con una sola temporada es un dato, no una tendencia." },
+    ],
+  },
+  fito: {
+    version: 1, titulo: "Hoja de Fito",
+    pasos: [
+      { titulo: "Subir la hoja", texto: "La hoja de fertirriego en Excel o PDF. La app revisa que el total de cada producto sea su dosis por las hectáreas." },
+      { titulo: "Lo que no cuadra", texto: "Si una cuenta no sale, la hoja no se manda: se dice cuál renglón." },
+      { titulo: "Contra el almacén", texto: "Dice qué hay, qué falta y qué producto no está en el catálogo." },
+      { titulo: "Mandarla", texto: "Se manda como indicación a quien la va a aplicar." },
+    ],
+  },
+  dron: {
+    version: 1, titulo: "Dron",
+    pasos: [
+      { titulo: "Subir las fotos del vuelo", texto: "Las que traen su ubicación se acomodan solas en su parcela." },
+      { titulo: "Las que no traen ubicación", texto: "No se adivinan: se dice cuáles son y tú dices de qué parcela." },
+      { titulo: "Un vuelo por parcela y día", texto: "Queda para comparar una fecha con otra." },
+    ],
+  },
+  ganado: {
+    version: 1, titulo: "Ganado",
+    pasos: [
+      { titulo: "El padrón", texto: "Cada animal con su arete y su potrero." },
+      { titulo: "Báscula y jeringa", texto: "Cada pesada y cada medicamento, con su tiempo de retiro." },
+      { titulo: "¿Se puede vender?", texto: "Si no ha pasado el retiro, no. Si no se anotó el retiro, la respuesta es «no se sabe»." },
+      { titulo: "El conteo", texto: "Si lo contado no coincide con el padrón, la diferencia se queda a la vista. No se ajusta sola." },
+    ],
+  },
+  // ── Bodega y ajo ──
+  corrida: {
+    version: 1, titulo: "Corrida de ajo",
+    pasos: [
+      { titulo: "Tarimas a la mesa", texto: "Di cuáles tarimas de limpio están en la mesa. De ahí sale de qué parcela viene lo que se encaja." },
+      { titulo: "Contar por calibre", texto: "Cada caja de cartón que sale suma a su calibre. El ritmo es lo producido entre el tiempo." },
+      { titulo: "El conteo físico", texto: "Cada cierto rato cuenta el limpio que queda: con eso la cuenta deja de ser estimada." },
+      { titulo: "La calidad", texto: "Cada muestra guarda de qué tarimas venía y a qué ritmo ibas. La app dice el dato; el ritmo lo decides tú." },
+    ],
+  },
+  terminados: {
+    version: 1, titulo: "Ajo terminado",
+    pasos: [
+      { titulo: "Entra solo", texto: "Al cerrar una estiba de calibre en la corrida, sus cajas entran aquí." },
+      { titulo: "Sale al embarcar", texto: "Lo que se carga en Salida de camión baja de aquí." },
+      { titulo: "Ajustar", texto: "Un ajuste a mano pide su motivo y queda en el historial." },
+    ],
+  },
+  embarque: {
+    version: 1, titulo: "Salida de camión",
+    pasos: [
+      { titulo: "Qué se carga", texto: "Cliente o destino, y cuántas cajas de cada calibre." },
+      { titulo: "Si se carga de más", texto: "No se bloquea: avisa, y el lote queda en negativo a la vista hasta que alguien lo explique." },
+      { titulo: "El cobro va aparte", texto: "Lo que sale sin cobrar queda en Consignaciones." },
+    ],
+  },
+  "caja-bodega": {
+    version: 1, titulo: "Caja de la bodega",
+    pasos: [
+      { titulo: "Subir el reporte", texto: "El PDF del reporte de caja que manda el punto de venta de la bodega." },
+      { titulo: "Se revisa solo", texto: "La app comprueba que las cifras del reporte cuadren entre sí y contra el día anterior." },
+      { titulo: "Si no cuadra", texto: "Quiere decir que el reporte no coincide consigo mismo, no que falte dinero. No crea ventas ni cobros aquí." },
+    ],
+  },
+  consignaciones: {
+    version: 1, titulo: "Consignaciones",
+    pasos: [
+      { titulo: "Lo que anda en la calle", texto: "Cada embarque que salió sin cobrarse, con su cliente." },
+      { titulo: "Cobrar", texto: "Completo o en partes. Cada cobro queda con su fecha, su importe y quién lo registró." },
+      { titulo: "A cuenta de una deuda", texto: "Si el cliente paga descontando de lo que se le debe, la deuda baja y no cuenta como dinero que entró." },
+    ],
+  },
+  comercializacion: {
+    version: 1, titulo: "Comercialización",
+    pasos: [
+      { titulo: "Por cliente", texto: "Kilos, lo cobrado y a cuánto salió el kilo." },
+      { titulo: "Lo pendiente", texto: "Lo que cada quien trae sin pagar." },
+      { titulo: "De dónde sale", texto: "De los embarques y sus cobros. Aquí no se captura." },
+    ],
+  },
+  // ── Dinero ──
+  "mano-obra": {
+    version: 1, titulo: "Mano de obra",
+    pasos: [
+      { titulo: "Quién, dónde y cuánto", texto: "Sale de las entradas y salidas y de a qué se asignó a cada quien. Nadie lo teclea." },
+      { titulo: "Por aclarar", texto: "El tiempo en el rancho sin asignación no se le carga a ninguna parcela: queda aparte hasta que alguien diga qué fue." },
+      { titulo: "Esperando tarea", texto: "Cuánto tiempo pasó entre llegar y que le dijeran a qué iba. Es lo que ahorra un plan hecho de víspera." },
+    ],
+  },
+  contabilidad: {
+    version: 1, titulo: "Finanzas",
+    pasos: [
+      { titulo: "Gastos e ingresos", texto: "Importe, concepto, y de qué parcela o si es general. El comprobante se adjunta ahí mismo." },
+      { titulo: "No se borra", texto: "Un movimiento equivocado se cancela con su motivo: queda tachado y deja de contar." },
+      { titulo: "Tres cifras distintas", texto: "Resultado es lo que costó y lo que se vendió. Flujo es el dinero el día que se movió. Inventario es lo comprado que todavía no se usa." },
+      { titulo: "Por clasificar", texto: "Una compra de insumos sin decir para qué fue no es gasto ni inventario hasta que alguien lo diga." },
+    ],
+  },
+  movimientos: {
+    version: 1, titulo: "Movimientos",
+    pasos: [
+      { titulo: "Todo lo capturado", texto: "En una sola lista, con filtros por fecha y por clase." },
+      { titulo: "Lo cancelado", texto: "Sigue a la vista, tachado, con quién y por qué. No cuenta en los totales." },
+      { titulo: "No es el resultado", texto: "Las sumas de la lista son de lo que está en la lista. El resultado del rancho está en Finanzas." },
+    ],
+  },
+  papeles: {
+    version: 1, titulo: "Papeles",
+    pasos: [
+      { titulo: "Subir el papel", texto: "Lo mejor es el XML de la factura: se lee exacto y gratis. Si sólo hay foto, también." },
+      { titulo: "Revisar", texto: "La app propone fecha, proveedor y total. Lo que no pudo leer lo deja en blanco: no lo inventa." },
+      { titulo: "Aplicar", texto: "Al confirmar queda el gasto, una sola vez. Si es mercancía, pregunta si entró al almacén." },
+      { titulo: "La foto cuenta", texto: "Para que se lea bien: todo el papel dentro del cuadro, sin sombra y sin doblar." },
+    ],
+  },
+  importar: {
+    version: 1, titulo: "Importar documentos",
+    pasos: [
+      { titulo: "Muchos de un jalón", texto: "Facturas en XML, hojas de Excel, PDF. Se abren en tu aparato." },
+      { titulo: "Propone, no registra", texto: "De cada documento dice qué es y qué registraría. Nada entra sin tu confirmación." },
+      { titulo: "Lo de antes", texto: "Lo anterior al inicio de operaciones va al histórico: no crea gastos, pagos ni existencias." },
+      { titulo: "No duplica", texto: "El mismo archivo o la misma factura no entran dos veces." },
+    ],
+  },
+  banco: {
+    version: 1, titulo: "Banco",
+    pasos: [
+      { titulo: "Subir el estado de cuenta", texto: "El archivo que da el banco. Nunca se piden claves." },
+      { titulo: "Se comprueba solo", texto: "Saldo inicial más abonos menos cargos debe dar el saldo final, renglón por renglón. Si no cuadra, el archivo no se usa." },
+      { titulo: "Ponerle nombre a cada movimiento", texto: "Cada uno contra lo que ya está capturado. La app propone y tú dices sí." },
+      { titulo: "Sin explicación", texto: "Quiere decir que falta información, no que falte dinero." },
+    ],
+  },
+  socios: {
+    version: 1, titulo: "Socios",
+    pasos: [
+      { titulo: "Titulares y bolsas", texto: "Cada cuenta, tarjeta o efectivo tiene un solo dueño." },
+      { titulo: "Del rancho o personal", texto: "Cada movimiento se marca. Lo personal no se borra: se marca y deja de contar para el rancho." },
+      { titulo: "La cuenta entre socios", texto: "Quién pagó algo del rancho con lo suyo, y quién tiene dinero del rancho en su cuenta." },
+    ],
+  },
+  deudas: {
+    version: 1, titulo: "Deudas",
+    pasos: [
+      { titulo: "Cada crédito", texto: "Con quién, cuánto y cuándo vence." },
+      { titulo: "Abonar", texto: "Cada abono queda con su fecha y quién lo registró. El saldo sale solo." },
+      { titulo: "Un abono no se borra", texto: "Se cancela con su motivo." },
+    ],
+  },
+  proyeccion: {
+    version: 1, titulo: "Semana",
+    pasos: [
+      { titulo: "Lo que se va a necesitar", texto: "Una estimación de la semana de pago: el sueldo de cada quien por los días que le toca venir." },
+      { titulo: "Lo que va aparte", texto: "Quien cobra por tarea o no tiene sueldo anotado se dice aparte, no como cero." },
+      { titulo: "Es estimación", texto: "Lo que de verdad corresponde sale en Pagos al personal." },
+    ],
+  },
+  reportes: {
+    version: 1, titulo: "Reportes",
+    pasos: [
+      { titulo: "Por cultivo y por parcela", texto: "El costo de cada temporada, con lo directo y lo que le toca de lo indirecto." },
+      { titulo: "El cierre de mes", texto: "Una foto del mes. Lo que cambie después sale como ajuste; la foto no se toca." },
+      { titulo: "Lo pendiente", texto: "Lo que no se pudo repartir a una parcela queda a la vista con su causa." },
+    ],
+  },
+  ciclos: {
+    version: 1, titulo: "Temporadas",
+    pasos: [
+      { titulo: "Una temporada", texto: "Con sus fechas de inicio y de fin. Lo gastado y lo vendido en esas fechas es su resultado." },
+      { titulo: "Cerrar", texto: "Queda quién la cerró y cuándo." },
+      { titulo: "Reabrir", texto: "Pide el porqué, y queda en su historial." },
+    ],
+  },
+  contpaqi: {
+    version: 1, titulo: "ContPAQi",
+    pasos: [
+      { titulo: "Las cuentas", texto: "Una vez se dice a qué cuenta va cada clase de movimiento." },
+      { titulo: "El periodo", texto: "Escoge las fechas y baja el Excel de pólizas." },
+      { titulo: "Lo que lleva", texto: "Gastos, ventas y mano de obra. Lo personal y lo cancelado no van." },
+    ],
+  },
+  // ── Almacén y compras ──
+  inventario: {
+    version: 1, titulo: "Inventario",
+    pasos: [
+      { titulo: "Lo que hay", texto: "La existencia se calcula de las entradas y salidas: nadie la escribe." },
+      { titulo: "Una entrada", texto: "Cantidad y precio. Con eso se mueve el costo promedio." },
+      { titulo: "En negativo", texto: "Quiere decir que entró algo que nadie anotó o salió más de lo anotado. Se explica; no se recorta a cero." },
+      { titulo: "Los agroquímicos", texto: "Cada uno con su reentrada y su carencia. Sin ese dato la app dice «no se sabe», nunca «ya se puede entrar»." },
+    ],
+  },
+  solicitudes: {
+    version: 1, titulo: "Solicitudes de compra",
+    pasos: [
+      { titulo: "Pedir", texto: "Qué hace falta y cuánto. Pedir no mueve dinero ni almacén." },
+      { titulo: "Quién compra", texto: "La administración ve lo pedido y registra la compra cuando se hace." },
+      { titulo: "Entra una vez", texto: "Una solicitud ya comprada no se compra otra vez, aunque dos la toquen a la vez." },
+    ],
+  },
+  compras: {
+    version: 1, titulo: "Mis compras",
+    pasos: [
+      { titulo: "Lo que compraste", texto: "Qué fue, cuánto pagaste y la foto del ticket." },
+      { titulo: "Se revisa", texto: "La administración la aprueba o la regresa con su porqué." },
+      { titulo: "Lo que es mercancía", texto: "Entra al almacén cuando alguien la recibe, no al aprobarla." },
+    ],
+  },
+  "compras-insumos": {
+    version: 1, compacto: true, titulo: "Registrar compra",
+    pasos: [
+      { titulo: "Un insumo ya comprado", texto: "Escoge el producto o dalo de alta, con cantidad y precio." },
+      { titulo: "Entra al almacén", texto: "No es gasto todavía: su costo llega a la parcela cuando se usa." },
+      { titulo: "Si ya estaba capturado", texto: "Si ese mismo importe ya está por otro lado en esos días, la app avisa. No bloquea." },
+    ],
+  },
+  proveedores: {
+    version: 1, titulo: "Proveedores",
+    pasos: [
+      { titulo: "El directorio", texto: "A quién se le compra, con sus datos." },
+      { titulo: "Lo que se le debe", texto: "Cada crédito con su vencimiento y sus abonos." },
+      { titulo: "Abonos", texto: "En dinero o en especie. Un abono equivocado se cancela con su motivo." },
+    ],
+  },
+  // ── Gente ──
+  equipo: {
+    version: 1, titulo: "Equipo",
+    pasos: [
+      { titulo: "Dar de alta", texto: "Nombre, sueldo y PIN. El PIN no puede repetirse con el de nadie más." },
+      { titulo: "Cambiar un sueldo", texto: "Vale desde el día que se cambia. Lo anterior queda en su historial." },
+      { titulo: "La maquinaria", texto: "Cada máquina con su nombre. De ahí salen su diésel, sus horas y su costo." },
+    ],
+  },
+  personal: {
+    version: 1, titulo: "Personal",
+    pasos: [
+      { titulo: "Las actividades de cada quien", texto: "Lo que lleva registrado, por persona." },
+      { titulo: "Préstamos", texto: "Se pide, se autoriza y se entrega: son tres pasos. La deuda nace cuando se entrega el dinero." },
+      { titulo: "Abonos", texto: "Cada abono es su propio registro. Nada se descuenta solo del pago." },
+    ],
+  },
+  reparto: {
+    version: 1, titulo: "Equipos de trabajo",
+    pasos: [
+      { titulo: "A qué va cada quien", texto: "Escoge a la gente, la parcela y la actividad. Desde ese momento su tiempo se carga ahí." },
+      { titulo: "Cambiar de parcela", texto: "Es otra asignación, no una corrección: así queda cuánto estuvo en cada lado." },
+      { titulo: "Por tarea", texto: "Se anota lo que hizo cada persona. Parejo sólo si alguien lo pide." },
+      { titulo: "Al checar salida", texto: "Se termina su asignación. Si regresa, se le asigna otra vez." },
+    ],
+  },
+  "cuadrillas-dia": {
+    version: 1, titulo: "Cuadrillas",
+    pasos: [
+      { titulo: "Quiénes vinieron", texto: "El grupo, la parcela y la actividad del día." },
+      { titulo: "Cómo cobran", texto: "Por día, cada quien lo suyo; por tarea, con lo que hizo cada persona; o un precio por el trabajo completo." },
+      { titulo: "Cómo llegaron", texto: "Si se pagó un flete, se anota y se reparte. En vehículo propio no lleva importe: su costo ya está en los gastos del vehículo." },
+    ],
+  },
+  checador: {
+    version: 1, titulo: "Checador",
+    pasos: [
+      { titulo: "Entrada y salida", texto: "Con la credencial frente a la cámara o con el PIN." },
+      { titulo: "A qué vas", texto: "Al marcar la entrada dice lo que te toca hoy, si ya está el plan." },
+      { titulo: "Si falta la salida", texto: "Una entrada sin salida no vale un día completo: vale «no se sabe» hasta que alguien la corrija en Jornadas." },
+    ],
+  },
+  jornadas: {
+    version: 1, titulo: "Jornadas",
+    pasos: [
+      { titulo: "Quién está", texto: "Las entradas y salidas de cada quien, con sus horas." },
+      { titulo: "Corregir", texto: "Una marca equivocada se cancela con su motivo. La que faltó se pone a mano y queda marcada como tal." },
+      { titulo: "Entrar no es trabajar en una parcela", texto: "En qué trabajó se dice en El día o en Equipos de trabajo." },
+    ],
+  },
+  credenciales: {
+    version: 1, titulo: "Credenciales",
+    pasos: [
+      { titulo: "El código de cada quien", texto: "Cada credencial lleva un código propio. No trae PIN ni sueldo." },
+      { titulo: "Imprimir", texto: "Sale la hoja con el nombre y el código." },
+      { titulo: "Si se pierde", texto: "Se emite otra y la anterior deja de servir." },
+    ],
+  },
+  "pase-lista": {
+    version: 1, titulo: "Pase de lista",
+    pasos: [
+      { titulo: "Quién vino", texto: "Un toque por persona y por día." },
+      { titulo: "No es el pago", texto: "Marcar que vino no genera pago ni costo: falta decir en qué trabajó." },
+      { titulo: "Lo que falta", texto: "La pantalla avisa de los días marcados sin actividad, y desde ahí se captura." },
+    ],
+  },
+  asistencia: {
+    version: 1, titulo: "Asistencia",
+    pasos: [
+      { titulo: "Quién vino", texto: "Un toque por persona y por día." },
+      { titulo: "No es el pago", texto: "Marcar que vino no genera pago ni costo: falta decir en qué trabajó." },
+      { titulo: "Lo que falta", texto: "La pantalla avisa de los días marcados sin actividad, y desde ahí se captura." },
+    ],
+  },
+  "aprobacion-externos": {
+    version: 1, titulo: "Aprobar externos",
+    pasos: [
+      { titulo: "Lo que registró la gente de fuera", texto: "Cada registro con el pago que dijo. Mientras nadie lo apruebe, no cuenta." },
+      { titulo: "Aprobar o rechazar", texto: "Aprobar lo vuelve costo de la parcela. Rechazar pide el porqué." },
+      { titulo: "Lo que se aparta", texto: "Si el pago es distinto al acostumbrado en el rancho, se señala." },
+    ],
+  },
+  mis: {
+    version: 1, titulo: "Mis días",
+    pasos: [
+      { titulo: "Tu semana", texto: "Lo que te corresponde, lo que ya te entregaron y lo que falta. Es la misma cuenta que ve quien paga." },
+      { titulo: "Lo que llevas registrado", texto: "Tus actividades, día por día." },
+      { titulo: "Tus encargos", texto: "Lo que te mandaron hacer. Márcalo cuando termines." },
+    ],
+  },
+  // ── Control y respaldo ──
+  arranque: {
+    version: 1, titulo: "Arranque",
+    pasos: [
+      { titulo: "Qué falta", texto: "La lista de lo que falta para empezar, con nombre: a quién le falta PIN, qué parcela no tiene hectáreas." },
+      { titulo: "Cuentas", texto: "Se invita por correo. Los permisos para pagar, prestar o cerrar se dan cuenta por cuenta." },
+      { titulo: "Conteo y saldos iniciales", texto: "Lo que hay en el almacén y en las cuentas al empezar, con fecha y quién responde." },
+      { titulo: "La fecha de inicio", texto: "Se declara una sola vez. Lo anterior a esa fecha es histórico." },
+    ],
+  },
+  organizacion: {
+    version: 1, titulo: "Organización",
+    pasos: [
+      { titulo: "El mapa de la gente", texto: "Áreas, equipos, quién responde por cada uno y a qué equipo pertenece cada quien." },
+      { titulo: "Todo con fecha", texto: "Cada cambio dice desde cuándo vale. Lo anterior queda en el historial." },
+      { titulo: "No da permisos", texto: "Estar a cargo de un equipo aquí no deja hacer nada más en la app." },
+    ],
+  },
+  bitacora: {
+    version: 1, titulo: "Bitácora",
+    pasos: [
+      { titulo: "Quién hizo qué", texto: "Cada cancelación y cada cambio delicado, con quién, cuándo y por qué." },
+      { titulo: "No se edita", texto: "Nadie la puede cambiar ni borrar, tampoco un administrador." },
+      { titulo: "Los fallos de la app", texto: "Si una pantalla truena en cualquier teléfono, queda anotado aquí para corregirlo." },
+    ],
+  },
+  seguridad: {
+    version: 1, titulo: "Seguridad",
+    pasos: [
+      { titulo: "El PIN de dirección", texto: "De 6 a 10 números. No puede repetirse con el de otro perfil ni con el de nadie del personal." },
+      { titulo: "En un teléfono nuevo", texto: "Funciona después de que alguien entre ahí con su cuenta." },
+      { titulo: "Un PIN es una llave", texto: "No se comparte ni se manda por mensaje." },
+    ],
+  },
+  respaldo: {
+    version: 1, titulo: "Respaldo",
+    pasos: [
+      { titulo: "Guardar copia", texto: "Baja un archivo con todo lo capturado. Guárdalo fuera del teléfono." },
+      { titulo: "Restaurar", texto: "Pide un motivo, reemplaza lo de este aparato y vuelve a subir lo que falte. No duplica." },
+      { titulo: "Lo que no trae", texto: "Lo capturado después de la copia." },
+    ],
+  },
+  "subir-nube": {
+    version: 1, titulo: "Subir catálogos",
+    pasos: [
+      { titulo: "La plantilla", texto: "Una hoja de Excel con personas, parcelas y productos." },
+      { titulo: "Sólo lo que falta", texto: "Se dan de alta los que no existen. Lo que ya está no se toca." },
+      { titulo: "Lo que no lee", texto: "Ni contraseñas ni PIN: ésos se ponen en la ficha de cada persona." },
+    ],
   },
 };
 

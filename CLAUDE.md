@@ -740,6 +740,13 @@ Usuarios reales de la app:
   no le pone hora al acomodo). `opinion_proceso` = ¿ayudó o estorbó? (evento). `INTERRUPTORES` = la regla de AJUSTES
   para regresar un proceso a como estaba (`proc_*`). **Cuando cambies un proceso que tiene tutorial, sube su versión,
   escribe su novedad en `cambios` y, si es un cambio grande, ponle interruptor.** `auditoria_tutoriales` (19).
+  **Toda pantalla del menú tiene el suyo (hay prueba): una pantalla nueva se da de alta también en `TUTORIALES`.** En una
+  captura por pasos va `compacto: true`: la primera vez se OFRECE en un renglón resaltado y no se abre solo (el cuadro
+  abierto empujaba «Continuar» fuera de la pantalla; lo mide `facilidad`). No cites en un paso el texto exacto de un
+  botón de dinero («Pagar», «Volver»): los recorridos lo confunden con el botón.
+- **Rendimiento por parcela también lee la báscula** (`rendimientoPorBascula`, `salidas.js`): kilos netos por parcela,
+  cultivo y año; sin hectáreas el kg/ha «no se sabe»; una salida sin pesada completa no cuenta y se dice. Va APARTE de
+  lo encajado en la corrida: no se suman.
 - **`src/riego.js` + pantalla «Riego» (página `riego`, familia Parcelas): EL RIEGO CON SUS POZOS** (Luis, 8 dic).
   Eventos `pozo_ficha` (parcelas que riega, L/s con su origen —aforo o instalador—, kW, precio del kWh; corregir
   conserva `pozoId`), `riego` (parcela, pozo, horas de BOMBA) y `recibo_cfe`. Litros, lámina, kWh y luz se CALCULAN; sin

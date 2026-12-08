@@ -704,6 +704,7 @@ html[data-tema="claro"] .num-btn:active{color:#241A04;}
 .clima-fila .tarjeta-x{min-height:40px}
 .tutorial-fila{display:flex;justify-content:flex-end;padding:0 16px}
 .tutorial-ayuda{min-height:40px;font-size:13px}
+.tutorial-ayuda.nueva{font-weight:700;color:var(--accent);text-decoration:underline}
 .card.tutorial{margin:10px 16px;border:1px solid var(--accent)}
 .card.tutorial-opinion{margin:10px 16px;border:1px solid var(--gold)}
 .tutorial-img{width:100%;max-height:240px;object-fit:contain;border-radius:8px;margin-top:8px;background:var(--card2)}

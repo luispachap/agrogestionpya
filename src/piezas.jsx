@@ -1145,13 +1145,14 @@ export function TutorialDePantalla({ pantalla, data, add, session }) {
   if (!m || !session || !TUTORIALES[pantalla]) return null;
   const rol = session.role;
   const auto = queEnsenar(m.prefs, pantalla, rol);
-  const t = abierto ? tutorialDe(pantalla, rol) : auto;
+  const ofrecido = !abierto && auto && auto.compacto && auto.tipo === "completo";   // captura por pasos: se ofrece, no se abre solo
+  const t = abierto ? tutorialDe(pantalla, rol) : ofrecido ? null : auto;
   const tut = TUTORIALES[pantalla];
   const pideOpinion = !t && !opine && tut.cambios?.[tut.version] && Number(m.prefs?.vistos?.[pantalla]) === tut.version && !yaOpino(data?.eventos || [], pantalla, session.id) && add;
   // Ver un tutorial no es acomodar el menú: no le pone hora (si no, ganaría el acomodo de este aparato sobre el del otro).
   const visto = () => { m.cambiar(p => marcarVisto(p, pantalla), false); setAbierto(false); setPaso(0); };
   const opinarYa = (dice) => { const ahora = new Date(); const r = opinar({ pantalla, dice, porque, quien: quienDe(session), cuando: ahora.toISOString(), fecha: fechaLocal(ahora) }); if (r.ok) { add("eventos", r.evento); setOpine(true); } };
-  const boton = <div className="tutorial-fila"><button className="acc-link tutorial-ayuda" aria-label={abierto ? "Cerrar la ayuda" : "Cómo se hace"} onClick={() => { setAbierto(v => !v); setPaso(0); }}>{abierto ? "Cerrar la ayuda" : "? Cómo se hace"}</button></div>;
+  const boton = <div className="tutorial-fila"><button className={"acc-link tutorial-ayuda" + (ofrecido ? " nueva" : "")} aria-label={abierto ? "Cerrar la ayuda" : "Cómo se hace"} onClick={() => { setAbierto(v => !v); setPaso(0); }}>{abierto ? "Cerrar la ayuda" : ofrecido ? "Primera vez aquí: ver cómo se hace" : "? Cómo se hace"}</button></div>;
   if (!t) return <>
     {boton}
     {pideOpinion && <div className="card tutorial-opinion" aria-label="¿Ayudó el cambio?">

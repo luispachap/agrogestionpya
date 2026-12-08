@@ -121,3 +121,26 @@ export function estadisticaPorCategoria(salidas = [], { cultivo = null, desde = 
     .sort((a, b) => b.kg - a.kg);
   return { salidas: sel.length, totalKg: total, sinClasificarKg: kg3(sinClasificar), filas };
 }
+
+// EL RENDIMIENTO QUE SALE DE LA BÁSCULA (Rendimiento por parcela). Por parcela, cultivo y año: los kilos netos que
+// marcó la báscula, por hectárea si la parcela tiene hectáreas, y cómo se repartieron entre categorías. Una salida sin
+// pesada completa NO cuenta (no se supone su peso): se dice cuántas son. Sin hectáreas no hay kilos por hectárea (no
+// es cero). No se suma con lo encajado en la corrida: son dos medidas distintas del mismo ajo.
+export function rendimientoPorBascula(salidas = [], parcelas = []) {
+  const m = new Map();
+  for (const s of salidas) {
+    const anio = String(s.fecha || "").slice(0, 4), k = `${s.parcelaId || ""}|${sinAcentos(s.cultivo)}|${anio}`;
+    const x = m.get(k) || { parcelaId: s.parcelaId || null, cultivo: s.cultivo || "", anio, kg: 0, salidas: 0, sinPesar: 0, sinClasificarKg: 0, cats: new Map() };
+    if (s.neto === null || s.neto === undefined) { x.sinPesar += 1; m.set(k, x); continue; }
+    x.kg = kg3(x.kg + s.neto); x.salidas += 1;
+    if (s.sinClasificar > 0) x.sinClasificarKg = kg3(x.sinClasificarKg + s.sinClasificar);
+    for (const c of s.categorias || []) x.cats.set(c.categoria, kg3((x.cats.get(c.categoria) || 0) + (c.kg || 0)));
+    m.set(k, x);
+  }
+  return [...m.values()].map(x => {
+    const p = parcelas.find(q => q.id === x.parcelaId), ha = p ? parseFloat(p.hectareas) || 0 : 0;
+    return { parcelaId: x.parcelaId, parcela: p ? p.nombre : "Sin parcela", cultivo: x.cultivo, anio: x.anio, kg: x.kg, salidas: x.salidas, sinPesar: x.sinPesar, sinClasificarKg: x.sinClasificarKg,
+      ha: ha > 0 ? ha : null, kgHa: ha > 0 && x.kg > 0 ? Math.round(x.kg / ha) : null,
+      categorias: [...x.cats.entries()].map(([categoria, kg]) => ({ categoria, kg, pct: x.kg > 0 ? Math.round((kg / x.kg) * 1000) / 10 : null })).sort((a, b) => b.kg - a.kg) };
+  }).sort((a, b) => b.anio.localeCompare(a.anio) || b.kg - a.kg);
+}

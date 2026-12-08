@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { categoriasDe, netoDe, netoDePesada, revisarSalida, nuevaSalida, salidasDe, estadisticaPorCategoria, leerSalida } from "./salidas.js";
+import { categoriasDe, netoDe, netoDePesada, revisarSalida, nuevaSalida, salidasDe, estadisticaPorCategoria, leerSalida, rendimientoPorBascula } from "./salidas.js";
 
 const Q = { id: "u1", nombre: "ADMIN DE PRUEBA" };
 const base = (extra = {}) => ({ cultivo: "Chile", parcelaId: "p1", pesadas: [{ bruto: 18500, tara: 8200, ticket: "archivo:abc.jpg" }], verifico: { id: "t1", nombre: "ANA INVENTADA" },
@@ -66,4 +66,23 @@ test("lo_pactado_contra_lo_entregado", () => {
 test("una_salida_cancelada_no_cuenta_en_la_estadistica", () => {
   const a = { ...salida("2026-12-01"), estado: "cancelado" };
   assert.equal(salidasDe([a]).length, 0);
+});
+
+test("el_rendimiento_por_bascula_es_por_parcela_cultivo_y_año_y_sin_hectareas_no_hay_kilos_por_hectarea", () => {
+  const P = [{ id: "p1", nombre: "SF1", hectareas: 2 }, { id: "p2", nombre: "RA50" }];
+  const ss = [salida("2026-12-01"), salida("2026-12-02"), salida("2026-12-03", { parcelaId: "p2" }), salida("2025-11-20")].map(leerSalida);
+  const r = rendimientoPorBascula(ss, P);
+  const sf = r.find(x => x.parcelaId === "p1" && x.anio === "2026");
+  assert.equal(sf.kg, 20600); assert.equal(sf.salidas, 2); assert.equal(sf.kgHa, 10300);
+  assert.equal(sf.categorias[0].categoria, "Primera"); assert.equal(sf.categorias[0].kg, 12000);
+  const ra = r.find(x => x.parcelaId === "p2");
+  assert.equal(ra.kg, 10300); assert.equal(ra.kgHa, null, "sin hectáreas no se inventa un rendimiento");
+  assert.equal(r.find(x => x.anio === "2025").kg, 10300, "otro año va aparte");
+  assert.equal(r[0].anio, "2026", "lo más reciente primero");
+});
+
+test("una_salida_sin_pesada_completa_no_cuenta_en_el_rendimiento_y_se_dice", () => {
+  const completa = leerSalida(salida("2026-12-01"));
+  const r = rendimientoPorBascula([completa, { ...completa, neto: null }], [{ id: "p1", nombre: "SF1", hectareas: 2 }]);
+  assert.equal(r[0].kg, 10300); assert.equal(r[0].salidas, 1); assert.equal(r[0].sinPesar, 1);
 });

@@ -1,7 +1,7 @@
 import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcupado, diaConNombre, ordenarAvisos } from "./calculos.js";
 import { conLoRecalculado } from "./integridad.js";
 import { porExplicar } from "./porExplicar.js";
-import { salidasDe } from "./salidas.js";
+import { salidasDe, rendimientoPorBascula } from "./salidas.js";
 import { useState, useEffect, useCallback, useRef, useMemo, Component, useContext } from "react";
 // Una operación, múltiples consecuencias: el evento se captura una vez.
 import { sinRepetir, juntarEventos, exigirValidacion, sinValidar } from "./eventos.js";
@@ -5082,6 +5082,9 @@ function RendimientoParcelas({ data, onClose }) {
     return { pid, nombre: p ? p.nombre : (pid === "__sin__" ? "Sin parcela ligada" : pid), ...a, ha, kgHa: ha > 0 ? a.kg / ha : 0, cals, top };
   }).filter(f => f.cajas > 0).sort((a, b) => b.kg - a.kg);
 
+  // Lo que salió por báscula (todos los cultivos). Va APARTE de lo encajado en la corrida: son dos medidas, no se suman.
+  const bascula = rendimientoPorBascula(salidasDe(data.eventos || []), data.parcelas || []);
+
   return (
     <div>
       <div className="top-bar">
@@ -5090,8 +5093,20 @@ function RendimientoParcelas({ data, onClose }) {
       </div>
       <div className="section-pad">
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
-          Sale de las corridas: qué parcela produce más cajas y qué calibres da. Útil para decidir dónde sembrar qué.
+          Sale de las corridas de ajo (cajas y calibres) y de las salidas por báscula (kilos de cualquier cultivo). Útil para decidir dónde sembrar qué.
         </div>
+        {bascula.length > 0 && <div className="card" aria-label="Lo que salió por báscula">
+          <div className="card-title">Lo que salió por báscula</div>
+          <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Kilos netos de las salidas por báscula, por parcela, cultivo y año. No se suma con lo encajado en la corrida: es otra medida.</div>
+          {bascula.map(b => <div key={`${b.parcelaId}|${b.cultivo}|${b.anio}`} style={{ borderTop: "1px solid var(--border)", padding: "8px 0" }}>
+            <div className="flex-b">
+              <div><div className="font-bold">{b.parcela} · {b.cultivo}</div><div className="text-xs text-muted">{b.anio} · {b.salidas} salida{b.salidas === 1 ? "" : "s"}{b.ha ? ` · ${fmtN(b.ha)} ha` : " · sin hectáreas anotadas"}</div></div>
+              <div style={{ textAlign: "right" }}><div className="li-val">{fmtN(Math.round(b.kg))} kg</div><div className="text-xs text-muted">{b.kgHa !== null ? `${fmtN(b.kgHa)} kg/ha` : "kg/ha: no se sabe"}</div></div>
+            </div>
+            {b.categorias.length > 0 && <div className="text-xs" style={{ marginTop: 4 }}>{b.categorias.map(c => `${c.categoria} ${fmtN(Math.round(c.kg))} kg${c.pct !== null ? ` (${c.pct}%)` : ""}`).join(" · ")}{b.sinClasificarKg > 0 ? ` · sin clasificar ${fmtN(Math.round(b.sinClasificarKg))} kg` : ""}</div>}
+            {b.sinPesar > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>{b.sinPesar} salida{b.sinPesar === 1 ? "" : "s"} sin pesada completa: no cuenta{b.sinPesar === 1 ? "" : "n"} aquí.</div>}
+          </div>)}
+        </div>}
         {filas.length === 0 && (
           <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>
             Aún no hay corridas con parcela de origen. Conforme Migue corra ajo ligando la estiba de origen, esto se llena solo.

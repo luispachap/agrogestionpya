@@ -68,3 +68,22 @@ test("las_pantallas_con_tutorial_lo_enseñan", () => {
   const app = ["App.jsx", "piezas.jsx"].map(f => readFileSync(new URL(`./${f}`, import.meta.url), "utf8")).join("\n");
   assert.ok(/<TutorialDePantalla /.test(app), "la app pinta el tutorial");
 });
+
+test("toda_pantalla_del_menu_tiene_su_como_se_hace", () => {
+  const sin = Object.keys(FUNCIONES).filter(k => !TUTORIALES[k]);
+  assert.deepEqual(sin, [], "una pantalla nueva se da de alta en tutoriales.js con sus pasos");
+  for (const [id, t] of Object.entries(TUTORIALES)) {
+    assert.ok(t.pasos.length >= 3 && t.pasos.length <= 4, `${id}: tres o cuatro pasos`);
+    for (const p of t.pasos) assert.ok(p.titulo && p.texto && p.texto.length <= 260, `${id}: paso corto y con texto`);
+  }
+});
+
+test("los_tutoriales_hablan_como_en_el_rancho", () => {
+  const todo = JSON.stringify(TUTORIALES).toLowerCase();
+  for (const mala of ["jornal", "faena", "devengado", "provisión", " labor"]) assert.ok(!todo.includes(mala), `sobra «${mala}»`);
+});
+
+test("en_una_captura_por_pasos_el_tutorial_se_ofrece_y_no_empuja_la_pantalla", () => {
+  for (const id of ["registrar-actividad", "registro-masivo", "compras-insumos"]) assert.equal(queEnsenar({}, id, "admin").compacto, true, id);
+  assert.ok(!queEnsenar({}, "riego", "admin").compacto);
+});
