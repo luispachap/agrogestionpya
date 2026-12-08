@@ -2143,7 +2143,7 @@
     {
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
-      "detalle": "Versión `ddf382f` (7 dic, noche). Nuevo: el recorrido de parcelas (Mapa → ⇢: una por una, límite con la varita o trazado, hectáreas, cultivo y foto; se retoma solo). Antes en `b6ffb37`: la varita del mapa; y en `b923c2c`: el cruce del SAT, «Pagar a todos», la lista de raya firmada, sábado y domingo como días cortos y los avisos del inicio en orden. Comprobado: 79 de 79 archivos idénticos a lo probado, sitio 18 de 18 en Android y iPhone imitados, producción cerrada sin sesión 6 de 6."
+      "detalle": "Versión `710990b` (8 dic, noche). Nuevo: el riego con pozos, las propuestas para mañana, las visitas del satélite (fotos por punto y sugerencia de la IA como hipótesis para Fito), la caja de la bodega desde su PDF, el clima del inicio, revisar antes de aplicar, la báscula de todos los cultivos, el QR de origen, lo que falta explicar y las ayudas por pantalla (con novedades, opinión y regreso). La lectura con IA de fotos de plantas quedó instalada en el servidor. Antes en `ddf382f`: el recorrido de parcelas. Comprobado: batería completa limpia, 84 de 84 archivos idénticos a lo probado, sitio 18 de 18 en Android y iPhone imitados, producción cerrada sin sesión 6 de 6. Nada de esto se ha probado todavía en el campo."
     },
     {
       "que": "La primera semana (el trabajo de hoy en el inicio, los días sin registrar dichos una vez, a quién le falta su salida, la comida, copiar del día más cercano, la hoja para firmar arriba y en palabras) y el gasto y la compra medidos como persona",
