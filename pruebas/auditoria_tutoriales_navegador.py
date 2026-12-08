@@ -54,6 +54,15 @@ with sync_playwright() as p:
     caso("el ? lo vuelve a enseñar cuando quiera", tut(G).count() == 1 and "1 de 4" in tut(G).inner_text())
     G.get_by_role("button", name="Cerrar la ayuda").click(); G.wait_for_timeout(200)
 
+    # La imagen de ejemplo: no se abre sola (el cuadro no empuja la pantalla); se pide con un toque.
+    ir(G, "panel-parcelas"); G.wait_for_timeout(400)
+    caso("una ayuda con imagen de ejemplo la ofrece sin abrirla", tut(G).get_by_role("button", name="Ver cómo se ve ya con datos").count() == 1 and tut(G).locator("img").count() == 0)
+    tut(G).get_by_role("button", name="Ver cómo se ve ya con datos").click(); G.wait_for_timeout(1200)
+    caso("al pedirla se ve la pantalla con datos de ejemplo", tut(G).locator("img").count() == 1 and G.evaluate("() => document.querySelector('.card.tutorial img').naturalWidth") > 100 and "datos de ejemplo" in tut(G).inner_text())
+    while tut(G).get_by_role("button", name="Siguiente").count(): tut(G).get_by_role("button", name="Siguiente").click(); G.wait_for_timeout(120)
+    tut(G).get_by_role("button", name="Ya entendí").click()
+    G.wait_for_timeout(800)
+
     # ══ 2. La novedad y la opinión ══
     F = aparato(FIT); ir(F, "aplicaciones")
     tx = tut(F).inner_text() if tut(F).count() else ""

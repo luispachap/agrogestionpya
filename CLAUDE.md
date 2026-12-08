@@ -744,6 +744,19 @@ Usuarios reales de la app:
   captura por pasos va `compacto: true`: la primera vez se OFRECE en un renglón resaltado y no se abre solo (el cuadro
   abierto empujaba «Continuar» fuera de la pantalla; lo mide `facilidad`). No cites en un paso el texto exacto de un
   botón de dinero («Pagar», «Volver»): los recorridos lo confunden con el botón.
+- **`src/avisar.js`: LA APP AVISA Y PREGUNTA DENTRO DE LA APP (8 dic).** Ya no hay `alert`, `confirm` ni `prompt` en
+  ninguna pantalla (hay prueba). `avisar(texto)` lo dice arriba sin detener nada (`<AvisosDeLaApp>`; lo largo se queda
+  hasta su ✕). `await preguntar(texto)` da sí/no y `await pedirTexto(texto, defecto)` da el texto o `null` si se
+  arrepintió (`<DialogosDeLaApp>`): **las dos se ESPERAN**, así que la función que las usa es `async` y quien use lo
+  que esa función regresa también espera (`if (await cancelar(...))`). Sin cuadro que la pinte, la respuesta es «no».
+  En los recorridos, `pruebas/apoyo/dialogos.py` (`dialogos.conectar(pg, manejador)`) las contesta con el mismo
+  manejador de `pg.on("dialog")`; `pruebas/dialogos_navegador.py` (12) usa los cuadros de verdad.
+- **Las imágenes de las ayudas** salen de `python3 pruebas/tutoriales_fotos.py` (datos de ejemplo; deja
+  `public/tutoriales/` y `src/tutorialesFotos.js`, que no se edita a mano). Una pantalla que sale vacía no se retrata.
+  En la ayuda la imagen se pide con un toque: abierta sola empujaba la pantalla. Si cambias una pantalla, vuelve a correrla.
+- **Avisos a una hora** (`avisoProgramado` en `avisar/nucleo.ts`): resumen de las 7 pm (sólo si ese día se registró
+  algo) y revisión del lunes; sin cifras, abren el inicio. El reloj de la base está en
+  `supabase/pendientes/avisos-a-una-hora.sql`: **NO instalado** (con Luis presente, y antes volver a desplegar `avisar`).
 - **Rendimiento por parcela también lee la báscula** (`rendimientoPorBascula`, `salidas.js`): kilos netos por parcela,
   cultivo y año; sin hectáreas el kg/ha «no se sabe»; una salida sin pesada completa no cuenta y se dice. Va APARTE de
   lo encajado en la corrida: no se suman.

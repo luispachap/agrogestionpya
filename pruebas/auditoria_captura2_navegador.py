@@ -126,7 +126,7 @@ with sync_playwright() as p:
     B.siConfirma = True
     B.locator(".card", has_text="REGAR LA PARCELA DOS").get_by_label("Borrar la indicación").click(); B.wait_for_timeout(500)
     caso("si se dice que sí, la indicación se borra", not any(x["titulo"] == "REGAR LA PARCELA DOS" for x in datos(B)["tareas"]), [x["titulo"] for x in datos(B)["tareas"]])
-    B.locator(".tab-pill", has_text="Incidencias y necesidades").click(); B.wait_for_timeout(300); B.locator(".top-bar .btn-accent, .btn-accent.btn-sm").first.click(); B.wait_for_timeout(300)
+    B.locator(".tab-pill", has_text="Incidencias y necesidades").click(); B.wait_for_timeout(300); B.locator(".top-bar .btn-accent, :not(.card.tutorial *).btn-accent.btn-sm").first.click(); B.wait_for_timeout(300)
     B.get_by_text("Necesidad", exact=True).first.click(); campo(B, "Descripción").fill("SE NECESITAN MANGUERAS"); B.locator(".pill", has_text="Alta").last.click()
     B.get_by_role("button", name="Enviar reporte").click(); B.wait_for_timeout(500)
     inc = [x for x in datos(B)["incidencias"] if x.get("desc") == "SE NECESITAN MANGUERAS"]

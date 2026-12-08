@@ -22,6 +22,9 @@ PROPIAS = {"mis": "trabajador", "reporte": "trabajador"}
 quien = {p: PROPIAS.get(p) or next((r for r, _, _ in ORDEN if p in DE["de"].get(r, [])), None) for p in DE["todas"]}
 OCULTA = ".card.tutorial,.tutorial-fila,.card.tutorial-opinion,.avisos-app,.sync-bar{display:none!important}"
 ANCHO, ALTO, MINIMO = 390, 620, 160   # lo que se retrata (la parte de arriba de la pantalla) y cuánto texto hace falta para que valga
+# Una pantalla que con los datos de ejemplo sale «sin nada» es la misma que la persona ya tiene enfrente: no se retrata.
+VACIA = ["Sin aplicaciones", "Sin créditos", "Sin temporadas", "Sin indicaciones", "Sin movimientos registrados", "Todavía no hay", "Aún no hay", "No hay embarques", "no hay nada anotado", "Sin cultivos activos",
+         "NO SÉ TU SALDO", "no se ha registrado ninguna", "No se sabe de qué lugar", "nunca", "Sin cosecha", "Todavía no hay animales", "Sin estibas", "No hay bolsas", "Sin lecturas", "0 embarques"]
 sal = raiz / "public" / "tutoriales"; sal.mkdir(parents=True, exist_ok=True)
 for viejo in sal.glob("*.jpg"): viejo.unlink()
 hechas, vacias = {}, []
@@ -42,7 +45,8 @@ with sync_playwright() as p:
                 ir(pg, pant); pg.add_style_tag(content=OCULTA); pg.wait_for_timeout(500)
                 if pg.get_by_text("Algo salió mal").count(): print("TRONÓ", pant); pg.get_by_role("button", name="Volver al inicio").click(); continue
                 letras = pg.evaluate("() => (document.querySelector('.screen')?.innerText || '').trim().length")
-                if letras < MINIMO: vacias.append(pant); continue
+                dice = pg.evaluate("() => (document.querySelector('.screen')?.innerText || '')")
+                if letras < MINIMO or any(v in dice for v in VACIA): vacias.append(pant); continue
                 im = Image.open(io.BytesIO(pg.screenshot())).convert("RGB").resize((ANCHO, ALTO), Image.LANCZOS)
                 buf = io.BytesIO(); im.save(buf, "JPEG", quality=60, optimize=True, progressive=True)
                 (sal / f"{pant}.jpg").write_bytes(buf.getvalue())

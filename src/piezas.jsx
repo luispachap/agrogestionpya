@@ -9,7 +9,7 @@ import { ajusteVigente, cambiarAjuste, AJUSTES } from "./cuadrillas.js";
 import { recibirCompra, valuar as valuarEntrada, valorDelInventario, resumenDeAjustes as resumenDeAjustesAlm, costoDeConsumos as costoDeConsumosAlm } from "./movimientos.js";
 import { conciliarMaquinaria } from "./vehiculos.js";
 import { indirectoDe, costoCompleto } from "./indirectos.js";
-import { alternarInicio, masUsadas, ancladasConDatos, ENFOQUES, faltaEnfoque, elegirEnfoque, TARJETAS, estaQuitada, quitarTarjeta, ponerTarjeta } from "./menu.js";
+import { alternarInicio, masUsadas, ancladasConDatos, ENFOQUES, faltaEnfoque, elegirEnfoque, TARJETAS, estaQuitada, quitarTarjeta, ponerTarjeta, PANTALLAS_DE } from "./menu.js";
 import { supabaseListo } from "./supabase";
 import { revisarAlta } from "./acceso.js";
 import { necesidadDeLaSemana } from "./pagos.js";
@@ -1142,10 +1142,13 @@ export function useTarjetaDelInicio(id) {
 // interruptor para regresar el proceso a como estaba.
 export function TutorialDePantalla({ pantalla, data, add, session }) {
   const m = useContext(MenuCtx);
-  const [abierto, setAbierto] = useState(false), [paso, setPaso] = useState(0), [porque, setPorque] = useState(""), [opine, setOpine] = useState(false);
-  useEffect(() => { setAbierto(false); setPaso(0); setOpine(false); setPorque(""); }, [pantalla]);
+  const [abierto, setAbierto] = useState(false), [paso, setPaso] = useState(0), [porque, setPorque] = useState(""), [opine, setOpine] = useState(false), [verFoto, setVerFoto] = useState(false);
+  useEffect(() => { setAbierto(false); setPaso(0); setOpine(false); setPorque(""); setVerFoto(false); }, [pantalla]);
   if (!m || !session || !TUTORIALES[pantalla]) return null;
   const rol = session.role;
+  // Sólo de las pantallas que ese perfil puede abrir: pedir una ajena por su nombre no enseña ni su ayuda (la ayuda
+  // de Banco o de Socios le contaría al encargado lo que hay ahí).
+  if (!(PANTALLAS_DE[rol] || []).includes(pantalla)) return null;
   const auto = queEnsenar(m.prefs, pantalla, rol);
   const ofrecido = !abierto && auto && auto.compacto && auto.tipo === "completo";   // captura por pasos: se ofrece, no se abre solo
   const t = abierto ? tutorialDe(pantalla, rol) : ofrecido ? null : auto;
@@ -1172,8 +1175,9 @@ export function TutorialDePantalla({ pantalla, data, add, session }) {
     <div className="card tutorial" role="dialog" aria-label={t.tipo === "novedad" ? "Hay cambios en este proceso" : "Cómo se hace"}>
       <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>{t.tipo === "novedad" ? "Hay cambios en este proceso" : `Cómo se hace: ${t.titulo}`}</span>{pasos && <span className="text-xs text-muted">{Math.min(paso, pasos.length - 1) + 1} de {pasos.length}</span>}</div>
       {t.tipo === "novedad" ? t.novedades.map(n => <div key={n.version} className="text-sm" style={{ marginTop: 6 }}>{n.dice}</div>) : <>
-        {(p.imagen || (paso === 0 && FOTOS_DE_TUTORIAL[pantalla])) && <img src={p.imagen || FOTOS_DE_TUTORIAL[pantalla]} alt={`Así se ve ${t.titulo} con datos de ejemplo`} className="tutorial-img" loading="lazy" onError={e => { e.currentTarget.style.display = "none"; }} />}
-        {!p.imagen && paso === 0 && FOTOS_DE_TUTORIAL[pantalla] && <div className="text-xs text-muted">Así se ve con datos de ejemplo.</div>}
+        {(p.imagen || (paso === 0 && FOTOS_DE_TUTORIAL[pantalla])) && (verFoto
+          ? <><img src={p.imagen || FOTOS_DE_TUTORIAL[pantalla]} alt={`Así se ve ${t.titulo} con datos de ejemplo`} className="tutorial-img" onError={e => { e.currentTarget.style.display = "none"; }} /><div className="text-xs text-muted">Así se ve con datos de ejemplo (ninguno es del rancho).</div></>
+          : <button className="acc-link" style={{ minHeight: 40, fontSize: 13 }} onClick={() => setVerFoto(true)}>Ver cómo se ve ya con datos</button>)}
         <div className="text-sm" style={{ marginTop: 6 }}><b>{p.titulo}.</b> {p.texto}</div>
       </>}
       <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
