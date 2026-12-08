@@ -52,6 +52,7 @@ import { revisarArticulo } from "./almacen.js";
 import { destinoDe as destinoDeAviso } from "./avisos.js";
 import { conLimite, desactivarAvisos } from "./avisosRed.js";
 import { idConAsistente, ROLES_CON_MENSAJES, carpetaDe } from "./mensajeria.js";
+import { marcarLoMio } from "./lecturasRed.js";
 import { queLlego } from "./compartir.js";
 import { conQuienes, CLASES as CLASES_CON_QUIENES } from "./ejecucion.js";
 // El recorrido del dron: fotos fechadas y ubicadas. NO es fotogrametría.
@@ -1075,6 +1076,13 @@ function AppInner() {
   // Los fallos de la app: se dice en qué pantalla y con qué perfil se está, y lo anotado se manda cada minuto si hay cuenta y señal.
   contextoDeFallos({ pagina: page, perfil: session?.role || "" });   // al pintar, no en un efecto: si la pantalla truena, el efecto ya no corre
   useEffect(() => { const t = setTimeout(mandarFallos, 8000); const c = setInterval(mandarFallos, 60000); return () => { clearTimeout(t); clearInterval(c); }; }, []);
+  // Las palomitas (hoja 61): lo que este teléfono ya bajó de mis conversaciones queda «recibido», aunque no esté en
+  // Mensajes. «Leído» sólo lo pone la pantalla de la conversación abierta.
+  useEffect(() => {
+    if (!session?.id || !ROLES_CON_MENSAJES.includes(session.role) || page === "chat") return;
+    const t = setTimeout(() => { marcarLoMio({ data, yo: { id: session.id, nombre: session.nombre, rol: session.role } }); }, 2500);
+    return () => clearTimeout(t);
+  }, [session?.id, (data.chat || []).length, page]);
   // Abrir lo que dice un aviso del teléfono: sólo la pantalla y, si es un mensaje, la conversación. El contenido lo
   // enseña la pantalla con la sesión de la persona; si ya no tiene acceso, no ve nada.
   const [desdeAviso, setDesdeAviso] = useState(null);

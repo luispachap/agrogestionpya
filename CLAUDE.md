@@ -757,6 +757,15 @@ Usuarios reales de la app:
   `public/tutoriales/<pantalla>-<paso>.jpg` y `src/tutorialesFotos.js` (no se edita a mano; hay prueba de que no falte
   ni sobre ninguna). **Si cambias una pantalla o los pasos de su ayuda, vuelve a correrla para esa pantalla**: si ya no
   encuentra lo que un paso resalta, lo dice y falla. Un paso puede ir sin imagen (`None`).
+- **ENVIADO · RECIBIDO · LEÍDO en Mensajes (Luis, 8 dic; hoja 61, `src/lecturas.js` puro + `src/lecturasRed.js`).** Por
+  persona y conversación se guarda hasta qué mensaje RECIBIÓ (su app lo bajó) y hasta cuál LEYÓ (abrió la conversación):
+  dos marcas, no un renglón por mensaje, y ningún texto. Se marca con `marcar_lectura()` (sólo un participante; una
+  consulta excepcional NO deja marca; nunca regresa) y las ve quien puede leer la conversación. `estadoDeMensaje` saca
+  las palomitas de cada mensaje mío; en grupo «Leído por 2 de 4» y al tocar, quién; con un puesto completo o en la
+  general no se inventa «de cuántos». No va por la cola de sincronización: si la base no tiene la hoja o no hay señal,
+  no hay palomitas y nada truena (`hayPalomitas`). **«Recibido» es que su app lo bajó**: con la app cerrada no se marca.
+  `pruebas/base/lecturas.test.mjs` (7), `auditoria_mensajes` (24). **La hoja 61 está en `orden.json` pero NO instalada
+  en producción: se instala con Luis presente.**
 - **Avisos a una hora** (`avisoProgramado` en `avisar/nucleo.ts`): resumen de las 7 pm (sólo si ese día se registró
   algo) y revisión del lunes; sin cifras, abren el inicio. El reloj de la base está en
   `supabase/pendientes/avisos-a-una-hora.sql`: **NO instalado** (con Luis presente, y antes volver a desplegar `avisar`).

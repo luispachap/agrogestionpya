@@ -212,6 +212,10 @@ textarea.inp{min-height:90px;resize:none;}
 .msj-cita{border-left:3px solid var(--accent);background:rgba(0,0,0,.14);border-radius:6px;padding:4px 8px;font-size:12.5px;color:var(--muted);margin-bottom:4px;}
 .msj-nota{font-size:12px;color:var(--muted);margin-top:3px;}
 .msj-pie{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:10.5px;color:var(--muted);margin-top:2px;}
+.msj-palomitas{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--muted);font-size:10.5px;padding:8px 2px 8px 6px;margin:-8px 0;min-height:32px;cursor:pointer;letter-spacing:-1px}
+.msj-palomitas span + span{letter-spacing:0}
+.msj-palomitas.leido{color:var(--blue)}
+.msj-quien{font-size:12px;line-height:1.45;text-align:left}
 .msj-img{display:block;max-width:100%;max-height:280px;border-radius:10px;margin:2px 0 4px;cursor:pointer;object-fit:cover;}
 .msj-doc{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;margin:2px 0 4px;border-radius:10px;border:1px solid var(--border);background:rgba(0,0,0,.12);color:var(--text);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;}
 .msj-doc b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}

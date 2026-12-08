@@ -13,6 +13,8 @@ import { clasificarMensaje, aQuienLeToca, marcarConfirmacion, tipoDeMensaje, est
 import { preparar as prepararOperaciones, confirmarDelChat, aclarar as aclararPropuesta, preguntaDe, decirPropuesta, NATURALEZAS, OPERACIONES as OPERACIONES_DICHAS } from "../operaciones.js";
 import { comoPuedeOir, dictar, grabar } from "../dictado.js";
 import { Ic } from "../icons.jsx";
+import { estadoDeMensaje } from "../lecturas.js";
+import { leerLecturas, marcarLoMio, hayPalomitas } from "../lecturasRed.js";
 import { fmt, fechaLocal } from "../calculos";
 import { leerPapel } from "../lectorPapeles";
 import { mensajesDeLaCaptura, cuandoDe, origenDelGrupo, decirDelGrupo, numeroEnLaCaptura, quienLoDijo } from "../capturasChat.js";
@@ -119,6 +121,20 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
     const ids = (llave) => { try { return new Set(JSON.parse(localStorage.getItem(llave) || "[]").filter(o => o?.sec === "chat").map(o => o?.payload?.id)); } catch { return new Set(); } };
     return { porSubir: ids(LLAVES.cola), fallidas: ids(LLAVES.fallidas) };
   }, [tic, convId, (data.chat || []).length]);
+  // Enviado · recibido · leído (hoja 61): las marcas de mis conversaciones se piden al entrar y cada rato con una
+  // conversación abierta; y lo mío se marca (recibido lo que ya bajó; leído lo de la conversación que tengo abierta).
+  const [lecturas, setLecturas] = useState([]);
+  const [detalleDe, setDetalleDe] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    const vuelta = async () => {
+      if (document.visibilityState === "hidden") return;
+      await marcarLoMio({ data, yo: { id: session.id, nombre: session.nombre, rol: session.role }, abierta: convId || null });
+      const l = await leerLecturas(); if (vivo && l) setLecturas(l);
+    };
+    vuelta(); const r = setInterval(vuelta, convId ? 15000 : 60000);
+    return () => { vivo = false; clearInterval(r); };
+  }, [convId, (data.chat || []).length, session.id]);
   // El botón «atrás» del teléfono cierra lo de encima y luego la conversación, antes de salir de Mensajes.
   atrasInterno.fn = convId ? () => { if (verFoto) setVerFoto(null); else if (hoja || menu || adjuntar || verReglas) { setHoja(null); setMenu(false); setAdjuntar(false); setVerReglas(false); } else setConvId(null); return true; } : null;
   useEffect(() => () => { atrasInterno.fn = null; }, []);
@@ -657,7 +673,20 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
                             <span>{m.cuando ? horaCorta(m.cuando) : ""}</span>
                             {mio && envio.fallidas.has(m.id) && <span title="No se pudo subir; se reintenta desde Sincronización" style={{ color: "var(--red)" }}>no subió</span>}
                             {mio && !envio.fallidas.has(m.id) && envio.porSubir.has(m.id) && <span title="Guardado en este teléfono; sube cuando haya señal"><Ic name="clock" /> por subir</span>}
+                            {mio && !conAsistente && !m.delAsistente && hayPalomitas() && !envio.fallidas.has(m.id) && !envio.porSubir.has(m.id) && (() => {
+                              const e = estadoDeMensaje(m, { lecturas: lecturas.filter(l => l.conversacion === convId), conversacion: conv, yo });
+                              return <button className={`msj-palomitas${e.enColor ? " leido" : ""}`} aria-label={`${e.dice}. Tocar para ver quién`} title={e.dice} onClick={() => setDetalleDe(d => (d === m.id ? null : m.id))}>
+                                <span aria-hidden="true">{e.palomitas === 2 ? "✓✓" : "✓"}</span>{e.deGrupo && e.dice !== "Enviado" && e.dice !== "Leído" && e.dice !== "Recibido" ? <span>{e.dice}</span> : null}
+                              </button>;
+                            })()}
                           </div>
+                          {mio && detalleDe === m.id && (() => { const e = estadoDeMensaje(m, { lecturas: lecturas.filter(l => l.conversacion === convId), conversacion: conv, yo }); const fila = (t, l) => l.length ? <div><b>{t}:</b> {l.join(", ")}</div> : null; return (
+                            <div className="msj-nota msj-quien" role="status" aria-label="Quién lo recibió y quién lo leyó">
+                              {fila("Lo leyó", e.leyeron)}{fila("Lo recibió y no lo ha abierto", e.recibieron)}{fila("No le ha llegado", e.faltan)}
+                              {!e.leyeron.length && !e.recibieron.length && !e.faltan.length && <div>Enviado. Todavía nadie lo ha recibido.</div>}
+                              {!e.seSabeElTotal && <div className="text-muted">En esta conversación entra un puesto completo: sólo se cuenta a quien ya la abrió alguna vez.</div>}
+                              <div className="text-muted">«Recibido» es que su app ya lo bajó; «leído», que abrió la conversación.</div>
+                            </div>); })()}
                         </div>
                       </div>
                     </React.Fragment>

@@ -81,10 +81,19 @@ def firma(fila, llave="llave-de-la-nube-de-mentira"):
     return hashlib.sha256("|".join([llave, str(fila.get("id")), str(fila.get("tipo")), str(fila.get("estado")), json.dumps(datos, sort_keys=True), str(fila.get("validacion")), str(fila.get("validacion_dice")), str(fila.get("validado_por")), str(fila.get("validado_rol")), str(fila.get("validado")), str(fila.get("recibido"))]).encode()).hexdigest()
 
 class Nube:
+    def participa(self, c, conv):
+        """Como `participa_en` (hoja 46): la general es de todos los que tienen mensajería; las demás, de sus miembros."""
+        if conv in ("", "general", None): return True
+        ev = self.t.get("eventos", {}).get(conv) or {}
+        d = ev.get("datos") or {}; d = d.get("datos") or d
+        puesto = "admin" if c["rol"] == "superadmin" else c["rol"]
+        return any((m.get("tipo") == "rol" and m.get("rol") == puesto) or m.get("id") == c["id"] for m in d.get("miembros") or [])
+
     def __init__(self, cuentas, inicio="2026-11-01"):
         self.cuentas = {c["ficha"]: c for c in cuentas}; self.porCorreo = {c["correo"]: c for c in cuentas}
         self.t = {}; self.subidas = []; self.rechazos = []; self.ocupados = []; self.otorgados = {}; self.inicio = inicio; self.caida = False; self.depura = None; self.restaurando = set(); self.restauraciones = []; self.sin_hoja_53 = False; self.reloj = None
         self.fallos = []    # lo que la app anotó que le falló (hoja 59)
+        self.lecturas = {}  # (conversación, miembro) → hasta dónde recibió y leyó (hoja 61)
         self.detalle = []   # qué rechazó, a quién y por qué: lo que en el rancho sería «no se pudo subir»
         import atexit
         atexit.register(lambda: self.fallos and print("   [nube] la app anotó fallos:", "; ".join(sorted({f"{f.get('clase')}·{f.get('pagina')}·{f.get('donde')}·{str(f.get('mensaje'))[:90]}" for f in self.fallos}))[:1500], flush=True))
@@ -196,6 +205,16 @@ class Nube:
                     self.rechazar(tb, c, "borrar lo ajeno"); return J({"code": "42501", "message": "Sólo puedes borrar lo que registró tu propia cuenta"}, 403)
             if fila and not fila.get("borrado"): fila["borrado"] = self.ahora(); fila["actualizado"] = self.ahora(); return J(True)
             return J(False)
+        # Las palomitas (hoja 61): marca sólo quien participa; ve quien puede leer la conversación.
+        if ruta == "/rest/v1/rpc/marcar_lectura":
+            if not c: return J(False)
+            conv = cuerpo.get("p_conversacion") or "general"; mi = str(cuerpo.get("p_miembro") or "")
+            if not mi or not self.participa(c, conv): return J(False)
+            l = self.lecturas.setdefault((conv, mi), {"conversacion": conv, "miembro": mi, "nombre": "", "recibido": "", "leido": ""})
+            l["nombre"] = cuerpo.get("p_nombre") or l["nombre"]; l["leido"] = max(l["leido"], cuerpo.get("p_leido") or ""); l["recibido"] = max(l["recibido"], cuerpo.get("p_recibido") or "", l["leido"])
+            return J(True)
+        if ruta == "/rest/v1/chat_lecturas":
+            return J([l for l in self.lecturas.values() if c and self.participa(c, l["conversacion"])])
         if ruta.startswith("/rest/v1/rpc/"): return J(None)
         if ruta == "/rest/v1/perfiles":
             objeto = "vnd.pgrst.object" in (r.headers.get("accept") or "")
