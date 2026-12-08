@@ -802,7 +802,7 @@ export function alertasDelClima(pronostico, { ahora = null, desde = null, hoy = 
       if (hrs !== null) {
         return {
           horas: hrs, dias: null, yaPaso: hrs < 0,
-          dice: hrs > 0 ? ` (faltan ${hrs} hora(s))`
+          dice: hrs > 0 ? ` (${hrs === 1 ? "falta 1 hora" : `faltan ${hrs} horas`})`
             : hrs === 0 ? " (está pasando)"
               : ` (ya pasó hace ${-hrs} hora(s))`,
         };
@@ -814,7 +814,7 @@ export function alertasDelClima(pronostico, { ahora = null, desde = null, hoy = 
     }
     return {
       horas: null, dias: ds, yaPaso: ds < 0,
-      dice: ds > 0 ? ` (faltan ${ds} día(s))` : ds === 0 ? " (es hoy)" : ` (fue hace ${-ds} día(s))`,
+      dice: ds > 0 ? ` (${ds === 1 ? "falta 1 día" : `faltan ${ds} días`})` : ds === 0 ? " (es hoy)" : ` (fue hace ${-ds === 1 ? "1 día" : `${-ds} días`})`,
     };
   }
 

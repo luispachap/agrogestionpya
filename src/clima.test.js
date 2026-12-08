@@ -490,7 +490,7 @@ test("sin_saber_que_hora_es_la_anticipacion_se_da_en_dias_no_en_horas_inventadas
   const helada = alertasDelClima(p, { hoy: D1 }).alertas.find((x) => x.que === "helada");
   assert.equal(helada.horasDeAviso, null);
   assert.equal(helada.diasDeAviso, 1);
-  assert.match(helada.dice, /faltan 1 día/);
+  assert.match(helada.dice, /falta 1 día\)/);
 });
 
 test("un_pronostico_en_greenwich_no_pone_una_hora_falsa_al_frente_del_plan", () => {
