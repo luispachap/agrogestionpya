@@ -751,9 +751,12 @@ Usuarios reales de la app:
   que esa función regresa también espera (`if (await cancelar(...))`). Sin cuadro que la pinte, la respuesta es «no».
   En los recorridos, `pruebas/apoyo/dialogos.py` (`dialogos.conectar(pg, manejador)`) las contesta con el mismo
   manejador de `pg.on("dialog")`; `pruebas/dialogos_navegador.py` (12) usa los cuadros de verdad.
-- **Las imágenes de las ayudas** salen de `python3 pruebas/tutoriales_fotos.py` (datos de ejemplo; deja
-  `public/tutoriales/` y `src/tutorialesFotos.js`, que no se edita a mano). Una pantalla que sale vacía no se retrata.
-  En la ayuda la imagen se pide con un toque: abierta sola empujaba la pantalla. Si cambias una pantalla, vuelve a correrla.
+- **Las imágenes de las ayudas: UNA POR PASO** (`python3 pruebas/tutoriales_fotos.py [pantalla…]`, con `npx vite --port
+  5173`). Qué se resalta en cada paso está en `pruebas/tutoriales_pasos.py` (`PASOS`, en el mismo orden que
+  `tutoriales.js`; `PREPARA` = lo que se hace antes en la app para que no salga vacía; datos de EJEMPLO). Deja
+  `public/tutoriales/<pantalla>-<paso>.jpg` y `src/tutorialesFotos.js` (no se edita a mano; hay prueba de que no falte
+  ni sobre ninguna). **Si cambias una pantalla o los pasos de su ayuda, vuelve a correrla para esa pantalla**: si ya no
+  encuentra lo que un paso resalta, lo dice y falla. Un paso puede ir sin imagen (`None`).
 - **Avisos a una hora** (`avisoProgramado` en `avisar/nucleo.ts`): resumen de las 7 pm (sólo si ese día se registró
   algo) y revisión del lunes; sin cifras, abren el inicio. El reloj de la base está en
   `supabase/pendientes/avisos-a-una-hora.sql`: **NO instalado** (con Luis presente, y antes volver a desplegar `avisar`).

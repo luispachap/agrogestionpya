@@ -173,7 +173,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
             <div className="stat-val" style={{ fontSize: 18 }}>{fmt(r.costoTotal)}</div>
             <div className="stat-sub">{r.total > 0 ? `Producir cada ${r.unidad === "kg" ? "kilo" : r.unidad.replace(/s$/, "")} costó ${fmt(r.costoPorUnidad)}` : "Aún sin cosecha registrada"}</div>
           </div>
-          {r.temporadas.length > 0 && <div className="card" aria-label="Costo por temporada">
+          {r.temporadas.length > 0 && <div className="card" aria-label="Costo por temporada" style={{ gridColumn: "1 / -1", flex: "1 1 100%", margin: 0 }}>
             <div className="card-title">Por temporada</div>
             <div className="text-xs text-muted" style={{ marginBottom: 6 }}>El costo de la parcela entre la siembra y la cosecha de cada temporada, entre lo cosechado en esas fechas.</div>
             {r.temporadas.map(t => <div key={t.id} className="flex-b text-sm" style={{ padding: "4px 0", borderTop: "1px solid var(--border-soft)" }}>

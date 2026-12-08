@@ -87,3 +87,16 @@ test("en_una_captura_por_pasos_el_tutorial_se_ofrece_y_no_empuja_la_pantalla", (
   for (const id of ["registrar-actividad", "registro-masivo", "compras-insumos"]) assert.equal(queEnsenar({}, id, "admin").compacto, true, id);
   assert.ok(!queEnsenar({}, "riego", "admin").compacto);
 });
+
+test("las_imagenes_de_los_pasos_existen_y_ninguna_sobra", async () => {
+  const { FOTOS_DE_TUTORIAL } = await import("./tutorialesFotos.js");
+  const { existsSync, readdirSync } = await import("node:fs");
+  const dir = new URL("../public/tutoriales/", import.meta.url);
+  let n = 0;
+  for (const [pantalla, fotos] of Object.entries(FOTOS_DE_TUTORIAL)) {
+    assert.ok(TUTORIALES[pantalla], `${pantalla} no tiene tutorial`);
+    assert.equal(fotos.length, TUTORIALES[pantalla].pasos.length, `${pantalla}: una casilla por paso (vuelve a correr pruebas/tutoriales_fotos.py)`);
+    for (const f of fotos) if (f) { n++; assert.ok(existsSync(new URL(f.split("?")[0].replace("/tutoriales/", ""), dir)), f); }
+  }
+  assert.equal(readdirSync(dir).filter(x => x.endsWith(".jpg")).length, n, "no hay imágenes sueltas que nadie enseña");
+});

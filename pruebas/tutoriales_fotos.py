@@ -38,6 +38,9 @@ def busca(pg, m):
     if clase == "texto": return raiz_.get_by_text(v).first
     if clase == "campo": return raiz_.get_by_label(v).or_(raiz_.get_by_placeholder(v)).first
     if clase == "primera": return pg.locator(".screen .card:not(.tutorial):not(.tutorial-opinion)").nth(int(v or 0))
+    if clase == "fila":      # el renglón (o la tarjeta chica) que contiene ese texto: sube hasta algo de al menos 44 px de alto
+        raiz_.get_by_text(v).first.evaluate("e => { document.querySelectorAll('[data-tut]').forEach(x => x.removeAttribute('data-tut')); let a = e; while (a.parentElement && (a.getBoundingClientRect().height < 44 || a.getBoundingClientRect().width < 250)) a = a.parentElement; a.setAttribute('data-tut', '1'); }")
+        return pg.locator("[data-tut='1']").first
     if clase == "css": return pg.locator(v).first
     raise ValueError(m)
 
@@ -51,6 +54,9 @@ def haz(pg, paso):
         elif a[0] == "clic": busca(pg, a[1]).click()
         elif a[0] == "llena": busca(pg, a[1]).fill(a[2])
         elif a[0] == "elige": busca(pg, a[1]).select_option(a[2] if isinstance(a[2], dict) else {"label": a[2]}) if not isinstance(a[2], int) else busca(pg, a[1]).select_option(index=a[2])
+        elif a[0] == "teclas":
+            for d in a[1]: pg.locator(".chk-teclas button", has_text=d).first.click()
+            pg.locator(".chk-teclas button.ok").click(); pg.wait_for_timeout(600)
         elif a[0] == "espera": pg.wait_for_timeout(a[1])
         else: raise ValueError(a)
         pg.wait_for_timeout(350)
@@ -72,6 +78,11 @@ with sync_playwright() as p:
         G["sembrar"](pg)
         if not G["entrar"](pg, tarjeta, clave): faltas.append(f"{rol}: no entró"); ctx.close(); continue
         pg.wait_for_timeout(600)
+        if rol == "admin":       # la preparación: lo que una persona habría hecho antes
+            for pant, acciones in P.PREPARA:
+                try: ir(pg, pant); haz(pg, {"haz": acciones}); pg.wait_for_timeout(400)
+                except Exception as e: faltas.append(f"preparación de {pant}: {str(e).splitlines()[0][:110]}")
+                if pg.locator(".modal-sheet").count(): pg.keyboard.press("Escape")
         for pant in suyas:
             pasos = P.PASOS[pant]
             if len(pasos) != DE["pasos"].get(pant): faltas.append(f"{pant}: {len(pasos)} pasos aquí y {DE['pasos'].get(pant)} en tutoriales.js")
@@ -83,7 +94,7 @@ with sync_playwright() as p:
                     el = busca(pg, paso["marca"]); el.wait_for(state="visible", timeout=2500)
                     el.evaluate("e => e.scrollIntoView({ block: 'center', inline: 'nearest' })"); pg.wait_for_timeout(250)
                     r = el.bounding_box()
-                    r = {"x": max(6, r["x"]), "y": r["y"], "width": min(r["width"], ANCHO - 12 - max(0, r["x"] - 6) if r["x"] > 6 else ANCHO - 12), "height": min(r["height"], paso.get("alto", 330))}
+                    r = {"x": max(6, r["x"]), "y": r["y"], "width": min(r["width"], ANCHO - 12 - max(0, r["x"] - 6) if r["x"] > 6 else ANCHO - 12), "height": min(r["height"], paso.get("alto", 420))}
                     pg.evaluate(RESALTA, [r, str(n + 1)]); pg.wait_for_timeout(120)
                     im = Image.open(io.BytesIO(pg.screenshot())).convert("RGB")
                     alto = max(200, min(ALTO, int(r["height"]) + 110)); centro = r["y"] + r["height"] / 2
