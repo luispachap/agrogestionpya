@@ -85,7 +85,7 @@ export const TUTORIALES = {
     ],
   },
   caja: {
-    version: 1, titulo: "Caja chica",
+    version: 1, compacto: true, titulo: "Caja chica",
     pasos: [
       { titulo: "Entrada o salida", texto: "Toca «+ Movimiento», di si entró o salió dinero, cuánto y el concepto." },
       { titulo: "Qué fue la salida", texto: "Di qué fue: gasto de una parcela, gasto general, algo para el almacén, un préstamo o un pago. De eso depende a dónde se carga." },
