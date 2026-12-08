@@ -15,7 +15,7 @@ const DEL_NAVEGADOR = new Set(("window document navigator localStorage sessionSt
   "setTimeout clearTimeout setInterval clearInterval requestAnimationFrame cancelAnimationFrame Promise Math JSON Date Object Array String Number Boolean " +
   "Map Set WeakMap Symbol Error TypeError RegExp parseFloat parseInt isNaN isFinite Infinity NaN undefined Intl URL URLSearchParams Blob File FileReader " +
   "Image crypto TextEncoder TextDecoder Uint8Array Uint32Array DataView ArrayBuffer atob btoa encodeURIComponent decodeURIComponent encodeURI " +
-  "DOMParser BarcodeDetector MediaRecorder AbortController FormData Event CustomEvent DOMException Storage globalThis location history screen " +
+  "DOMParser BarcodeDetector MediaRecorder Worker WebAssembly AbortController FormData Event CustomEvent DOMException Storage globalThis location history screen " +
   "structuredClone queueMicrotask performance Notification caches self Audio SpeechRecognition webkitSpeechRecognition speechSynthesis " +
   "SpeechSynthesisUtterance HTMLElement Node getComputedStyle matchMedia open close print arguments Reflect Proxy BigInt Float32Array Float64Array " +
   "Uint8ClampedArray Int32Array createImageBitmap OffscreenCanvas ImageData XMLSerializer ResizeObserver IntersectionObserver MutationObserver escape unescape DecompressionStream Response").split(" "));
