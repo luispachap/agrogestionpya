@@ -73,7 +73,7 @@ import { hayVersionNueva, tocaRevisarVersion, DONDE_PREGUNTAR } from "./version.
 import { coincide, subDeParcela, ultimaDe, seDeshace, deshecha } from "./facilidad.js";
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo } from "./maquinaria.js";
-import { TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
+import { TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
 import { perezosa, precargar, bajarTodas } from "./perezosa.jsx";
 
 // Las pantallas que se bajan hasta que se abren. Cada una vive en src/pantallas/ con lo que sólo ella usa.
@@ -1569,6 +1569,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     if (quito("preguntas")) { const f = cuantasFaltan(preguntasDe(data, { rol: rolMenu, hoy: today() })); estado.preguntas = f.cuantas; estado.delCampo = f.delCampo; }
     if (quito("empezar")) { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }); estado.empezar = !g.empezo && g.pasos.length > 0; }
     if (quito("hoy")) { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }); estado.hoy = g.empezo && (data.trabajadores || []).some(t => t && t.activo !== false && !t._porBaja); }
+    if (quito("clima")) estado.clima = true;
     return tarjetasPorVolver(rolMenu, prefsMenu, estado);
   }, [rolMenu, prefsMenu, data]);
   const ctxMenu = useMemo(() => ({
@@ -2885,6 +2886,7 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
           <div className="stat-card"><div className="stat-label">Costo directo de campo</div><div className="stat-val" style={{ fontSize: 18 }}>{fmt(cTotal)}</div><div className="stat-sub">{actsC.length} actividades</div></div>
           <div className="stat-card"><div className="stat-label">Conexión</div><div className="stat-val" style={{ fontSize: 15, color: online ? "var(--safe)" : "var(--red)" }}>{online ? <><span className="dot-live" /> Online</> : <><span className="dot-live off" /> Offline</>}</div>{pending.length > 0 && <div className="stat-sub">{pending.length} por sync</div>}</div>
         </div>
+        <ClimaDelInicio data={data} upd={upd} puedeUbicar />
         <AccesosInicio />
         <div className="card">
           <div className="flex-b mb-2"><span className="card-title" style={{ marginBottom: 0 }}>Últimas actividades</span><button className="btn-ghost btn-sm" onClick={() => onNav("movimientos")}>Ver todo ›</button></div>
@@ -4322,6 +4324,7 @@ function EncargadoHome({ data, session, onNav, onLogout, online }) {
           <div className="stat-card"><div className="stat-label">Tareas activas</div><div className="stat-val" style={{ fontSize: 20 }}>{tareasActivas}</div></div>
           <div className="stat-card"><div className="stat-label">Préstamos por cobrar</div><div className="stat-val" style={{ fontSize: 16, color: "var(--gold)" }}>{fmt(saldoPrestamos)}</div></div>
         </div>
+        <ClimaDelInicio data={data} />
         <AccesosInicio />
         <div className="card">
           <div className="card-title">Actividad reciente del equipo</div>
@@ -4365,6 +4368,7 @@ function AgronomoHome({ data, session, onNav, onLogout, online, add, upd }) {
           <div className="stat-card"><div className="stat-label">Parcelas en campo</div><div className="stat-val">{parcelasActivas}</div></div>
         </div>
 
+        <ClimaDelInicio data={data} upd={upd} />
         <AccesosInicio />
 
         <div className="card">
@@ -4573,6 +4577,7 @@ function DuenoHome({ data, session, onNav, onLogout }) {
           </div>
         )}
 
+        <ClimaDelInicio data={data} />
         <AccesosInicio />
 
         <div className="card">

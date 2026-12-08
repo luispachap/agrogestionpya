@@ -270,6 +270,7 @@ export const TARJETAS = {
   empezar: { nombre: "Para empezar", icono: "🏁", sub: "Por dónde se empieza: lo de hoy, los PIN y las parcelas", perfiles: ["admin"] },
   preguntas: { nombre: "AgroGestión te pregunta", icono: "💬", sub: "Lo que le falta saber a la app, una pregunta a la vez", perfiles: ["admin", "agronomo"] },
   hoy: { nombre: "El trabajo de hoy", icono: "📋", sub: "La tabla de hoy y los días de la semana que faltan de registrar", perfiles: ["admin"] },
+  clima: { nombre: "El clima", icono: "🌦", sub: "Lluvia, temperatura, viento y heladas de los próximos días", perfiles: ["admin", "dueno", "agronomo", "encargado"] },
 };
 const quitadasDe = (p) => (Array.isArray(p?.quitadas) ? [...new Set(p.quitadas.filter(id => TARJETAS[id]))] : []);
 export const estaQuitada = (prefs, id) => quitadasDe(prefs).includes(id);

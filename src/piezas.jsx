@@ -25,6 +25,8 @@ import { enlaceDeArchivo } from "./almacenArchivos.js";
 import { pideBuscador, HORAS_RAPIDAS, coincide } from "./facilidad.js";
 import { preguntasDe, contestar, mesEnPalabras, cuantasFaltan } from "./preguntas.js";
 import { queFalta } from "./arranque.js";
+import { dondePedirClima, resumenDelClima } from "./climaInicio.js";
+import { traerPronostico, leerPronosticoGuardado, describirEdad } from "./clima.js";
 
 // El resultado y el flujo del rancho: TODAS las pantallas los sacan de aquí, para que digan lo mismo.
 // Cada ajuste de valuación sigue a su consumo: a la parcela, al uso general, o al vehículo (que lo lleva en su propia cuenta).
@@ -1129,6 +1131,55 @@ export function useTarjetaDelInicio(id) {
       </div>
     : null;
   return { quitada, boton, aviso, ref };
+}
+// EL CLIMA EN EL INICIO (src/climaInicio.js). El mismo pronóstico de El día, en cuatro renglones. Se baja una vez y se
+// guarda en el aparato; si no hay señal, enseña el guardado con su edad. Sin lugar de dónde pedirlo, dice qué falta.
+export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
+  const tarjeta = useTarjetaDelInicio("clima");
+  const donde = useMemo(() => dondePedirClima({ ranchos: data.ranchos, parcelas: data.parcelas, eventos: data.eventos }), [data.ranchos, data.parcelas, data.eventos]);
+  const [pron, setPron] = useState(() => { const g = leerPronosticoGuardado(); return g ? { ok: true, pronostico: g.pronostico, guardadoEn: g.guardadoEn, lat: g.lat, lon: g.lon } : null; });
+  const [dice, setDice] = useState("");
+  useEffect(() => {
+    if (!donde || tarjeta.quitada) return;
+    const mismoLugar = pron && Math.abs((pron.lat ?? 999) - donde.lat) < 0.05 && Math.abs((pron.lon ?? 999) - donde.lon) < 0.05;
+    const edad = pron?.guardadoEn ? describirEdad({ guardadoEn: pron.guardadoEn }) : null;
+    if (mismoLugar && edad?.fresco) return;
+    let vivo = true;
+    traerPronostico({ lat: donde.lat, lon: donde.lon }).then(r => { if (!vivo) return; if (r.pronostico) setPron({ ...r, lat: donde.lat, lon: donde.lon }); setDice(r.ok ? "" : r.pronostico ? "No se pudo bajar uno nuevo; éste es el que estaba guardado." : r.dice); });
+    return () => { vivo = false; };
+  }, [donde?.lat, donde?.lon, tarjeta.quitada]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (tarjeta.quitada) return tarjeta.aviso;
+  const hoy = fechaLocal();
+  const ubicar = () => {
+    if (!navigator.geolocation) { setDice("Este teléfono no da su ubicación."); return; }
+    const r = (data.ranchos || [])[0];
+    if (!r) { setDice("Primero hay que dar de alta un rancho."); return; }
+    setDice("Tomando la ubicación…");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { upd("ranchos", { ...r, lat: pos.coords.latitude, lng: pos.coords.longitude, coordenadasDe: "teléfono", coordenadasEl: hoy }); setDice(""); },
+      (err) => setDice(`No se pudo tomar la ubicación (${err.message}).`));
+  };
+  const titulo = <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}><Ic e="🌦" /> El clima</span>{tarjeta.boton}</div>;
+  if (!donde) return (
+    <div className="card" ref={tarjeta.ref} aria-label="El clima">{titulo}
+      <div className="text-sm" style={{ marginTop: 6 }}>Para enseñar el clima falta saber dónde está el rancho: dibuja su límite o el de una parcela en el Mapa{puedeUbicar ? ", o toma la ubicación de este teléfono estando en el rancho" : ""}.</div>
+      {puedeUbicar && upd && <button className="btn btn-outline btn-sm" style={{ marginTop: 8 }} onClick={ubicar}>Estoy en el rancho: tomar la ubicación</button>}
+      {dice && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{dice}</div>}
+    </div>);
+  const r = pron?.pronostico ? resumenDelClima(pron.pronostico, { hoy }) : null;
+  const edad = pron?.guardadoEn ? describirEdad({ guardadoEn: pron.guardadoEn }) : null;
+  const n = (v, suf) => (v === null || v === undefined ? "—" : `${Math.round(v)}${suf}`);
+  return (
+    <div className="card" ref={tarjeta.ref} aria-label="El clima">{titulo}
+      {!r ? <div className="text-sm text-muted" style={{ marginTop: 6 }}>{dice || "Bajando el pronóstico…"}</div> : !r.ok ? <div className="text-sm text-muted" style={{ marginTop: 6 }}>{r.dice}</div> : <>
+        {r.alertas.map((a, i) => <div key={i} className="text-sm" style={{ marginTop: 6, color: a.nivel === "roja" ? "var(--red)" : "var(--gold)" }}>{a.dice}</div>)}
+        {r.dias.map(d => <div key={d.dia} className="flex-b" style={{ padding: "6px 0", borderTop: "1px solid var(--border)", gap: 8 }}>
+          <span className="text-sm" style={{ flex: "1 1 auto" }}><b style={{ textTransform: "capitalize" }}>{d.nombre.split(" de ")[0].replace(/^el /, "")}</b><div className="text-xs text-muted">{d.cielo || ""}{d.helada === "helada" ? " · helada" : d.helada === "riesgo" ? " · riesgo de helada" : ""}</div></span>
+          <span className="text-sm" style={{ flex: "0 0 auto", textAlign: "right" }}>{n(d.min, "°")} a {n(d.max, "°")}<div className="text-xs text-muted">lluvia {n(d.probLluvia, " %")}{d.mm > 0 ? ` · ${Math.round(d.mm * 10) / 10} mm` : ""} · viento {n(d.viento, " km/h")}</div></span>
+        </div>)}
+        <div className="text-xs text-muted" style={{ marginTop: 6 }}>Pronóstico de Open-Meteo para {donde.de}. {edad?.dice || ""}{dice ? ` ${dice}` : ""}</div>
+      </>}
+    </div>);
 }
 // El renglón que la deja volver a poner. Va en «Tus accesos» y en el menú: el mismo en los dos lados.
 export function TarjetasQuitadas({ lista, alPoner, titulo = "Quitaste de tu inicio" }) {

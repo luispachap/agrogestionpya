@@ -2448,6 +2448,13 @@
       "prueba": "auditoria_integridad (12) · integridad.test (9)",
       "probado": "Dos ranchos con las mismas capturas, uno con los importes mal guardados por un error de la app: las cuentas por parcela y el resultado salen iguales, rehechos con lo que se dijo (tarifa, personas, unidades, flete, el costo de cada insumo); el registro de la nube no se toca y la app conserva lo guardado como evidencia; Finanzas → Resultados enseña qué se rehízo, cuánto y con qué; sin errores, no aparece; al recargar, igual. Sin el cambio, la misma prueba falla en 6 de 12",
       "falta": "La máquina sólo se rehace en lo capturado desde hoy (antes no se guardaba el precio por hora usado). Revisar con la misma idea las demás capturas que guardan un importe calculado (cosechas, ventas, embarques)"
+    },
+    {
+      "nombre": "El clima en el inicio (administración, Dirección, agronomía, encargado)",
+      "estado": "PARCIAL",
+      "prueba": "auditoria_clima (13) · climaInicio.test (6)",
+      "probado": "Sin ubicación no se pide a ciegas y dice qué falta; el administrador toma la ubicación del teléfono y el rancho queda con su origen; se pide de ese lugar en hora de aquí; salen cuatro días con mínima, máxima, probabilidad y milímetros de lluvia y viento; la helada va primero como aviso; sin señal enseña el guardado con su edad; Dirección lo ve sin botón para cambiar la ubicación; se quita del inicio y se regresa. Con un pronóstico de imitación: ninguna prueba llama al servicio real",
+      "falta": "Verlo con el servicio real en un teléfono. Es Open-Meteo (el mismo de El día), no el SMN ni el INIFAP; cambiar de fuente necesita una función del servidor. Umbrales por cultivo; precio de mercado y costo por kilo junto al clima"
     }
   ]
 }
