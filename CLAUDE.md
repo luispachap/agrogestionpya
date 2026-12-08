@@ -772,6 +772,17 @@ Usuarios reales de la app:
   **La hora de un mensaje la pone el teléfono que lo mandó** (la base sólo sella eventos y bitácora), así que se
   pregunta desde diez minutos antes de lo último visto (`TRASLAPE_DE_MENSAJES_MS`): no confíes en esa hora como marca
   exacta. Un mensaje de una conversación que el teléfono no conoce hace bajar también los hechos.
+- **UNA RESPUESTA CORTA AL ASISTENTE** (`respuestaCorta`, `decirDeRespuestaCorta` en `mensajeria.js`; 8 dic, Fito
+  contestó «Sí» y le dijo «No reconocí nada para registrar»): «sí», «no» y «gracias» se entienden contra lo que sigue
+  sin confirmar en esa conversación (`temasAbiertos`). Un «sí» con UNA sola propuesta abierta y completa la guarda igual
+  que tocar «Guardar» (`firmar` → `confirmarDelChat`: mismo permiso y rastro); si falta un dato dice cuál; con dos
+  abiertas no adivina cuál; «no» no descarta solo (descartar pide el porqué). Recorrido: `dicho_navegador` (38).
+- **LA NOTA DE VOZ A TEXTO, EN EL TELÉFONO** (`src/vozLocal.js` + `src/vozTrabajador.js`; Luis, 8 dic: «no lo contrates,
+  haz la otra»). El audio ya grabado se pasa a texto con un modelo que corre dentro del aparato (Whisper base, unos
+  80 MB que se bajan UNA vez de huggingface.co cuando la persona lo pide; el motor va en `/assets/` y sólo lo baja quien
+  lo usa). No hay servicio contratado y el audio no sale del teléfono. Deja un BORRADOR en la caja de texto: se revisa
+  antes de mandar, nunca se manda solo. Corre en un trabajador aparte para no trabar la pantalla. **Ninguna prueba de
+  la batería baja el modelo**; la prueba de verdad es a mano (con red). Sin probar en un teléfono real.
 - **Avisos a una hora** (`avisoProgramado` en `avisar/nucleo.ts`): resumen de las 7 pm (sólo si ese día se registró
   algo) y revisión del lunes; sin cifras, abren el inicio. El reloj de la base está en
   `supabase/pendientes/avisos-a-una-hora.sql`: **NO instalado** (con Luis presente, y antes volver a desplegar `avisar`).

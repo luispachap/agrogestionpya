@@ -1,6 +1,6 @@
 // La pantalla «ChatDelRancho» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar, pedirTexto } from "../avisar.js";
+import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -12,6 +12,7 @@ import { abrirConAsistente, esConAsistente, misConversaciones, mensajesDe, crear
 import { clasificarMensaje, aQuienLeToca, marcarConfirmacion, tipoDeMensaje, estadoParaLaTabla, hiloDeMensajes, pendientesDeConfirmar, resumenDelDia } from "../chat.js";
 import { preparar as prepararOperaciones, confirmarDelChat, aclarar as aclararPropuesta, preguntaDe, decirPropuesta, NATURALEZAS, OPERACIONES as OPERACIONES_DICHAS } from "../operaciones.js";
 import { comoPuedeOir, dictar, grabar } from "../dictado.js";
+import { puedePasarATexto, pasarATexto, decirAvance, MODELO_DE_VOZ } from "../vozLocal.js";
 import { Ic } from "../icons.jsx";
 import { estadoDeMensaje } from "../lecturas.js";
 import { leerLecturas, marcarLoMio, hayPalomitas } from "../lecturasRed.js";
@@ -278,6 +279,18 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
       });
     }
     setOyendo(true);
+  };
+
+  // LA NOTA DE VOZ A TEXTO, EN EL TELÉFONO (src/vozLocal.js). Deja un borrador en la caja: se revisa antes de mandar.
+  const [voz, setVoz] = useState({ pasando: false, dice: "" });
+  const aTexto = async () => {
+    if (!audio?.dataUrl || voz.pasando) return;
+    let yaEsta = false; try { yaEsta = !!(await globalThis.caches?.has?.("transformers-cache")); } catch { /* se pregunta */ }
+    if (!yaEsta && !(await preguntar(`Para pasar audios a texto en este teléfono se baja, una sola vez, lo necesario (unos ${MODELO_DE_VOZ.megas} MB; mejor con wifi). El audio no sale del teléfono. ¿Lo bajo ahora?`))) return;
+    setVoz({ pasando: true, dice: "Preparando…" });
+    const r = await pasarATexto(audio.dataUrl, { alAvanzar: (a) => setVoz({ pasando: true, dice: decirAvance(a) }) });
+    if (r.ok) { setTexto(t => (t.trim() ? `${t.trim()} ${r.texto}` : r.texto)); setVoz({ pasando: false, dice: "Es un borrador: léelo y corrígelo antes de mandar." }); }
+    else setVoz({ pasando: false, dice: r.dice });
   };
 
   const mandar = async () => {
@@ -735,6 +748,10 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
             {foto && <div className="msj-prev"><Foto src={foto.dataUrl} alt="" /><span className="msj-prev-n">{foto.nombre || "Foto"}</span><button className="msj-ico" aria-label="Quitar la foto" onClick={() => setFoto(null)}>×</button></div>}
             {doc && <div className="msj-prev"><Ic e="📄" style={{ fontSize: 22 }} /><span className="msj-prev-n">{doc.nombre}</span><button className="msj-ico" aria-label="Quitar el documento" onClick={() => setDoc(null)}>×</button></div>}
             {audio && <div className="msj-prev"><audio className="msj-audio" style={{ flex: 1, width: "auto" }} controls src={audio.dataUrl} /><button className="msj-ico" aria-label="Quitar el audio" onClick={() => setAudio(null)}>×</button></div>}
+            {audio && puedePasarATexto() && <div className="msj-prev" style={{ flexWrap: "wrap", gap: 6 }}>
+              <button className="btn btn-outline btn-sm" style={{ width: "auto" }} disabled={!!voz.pasando} onClick={aTexto}>{voz.pasando ? "Pasando a texto…" : "Pasar el audio a texto"}</button>
+              {voz.dice && <span className="text-xs text-muted" role="status" style={{ flex: 1, minWidth: 160 }}>{voz.dice}</span>}
+            </div>}
             {oyendo ? (
               <div className="msj-barra-fila">
                 <button className="msj-ico" aria-label="Cancelar la grabación" onClick={cancelarAudio}><Ic e="🗑" /></button>
