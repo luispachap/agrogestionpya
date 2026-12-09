@@ -28,11 +28,20 @@ def cierra_tutorial(pg):
     if pg.locator(".card.tutorial").count(): pg.locator(".card.tutorial").get_by_role("button", name="Ocultar las ayudas").click(); pg.wait_for_timeout(300)
 fila = lambda pg, parcela, nutriente: [c.strip() for c in pg.locator(f'[aria-label="Nutrición de {parcela}"] > table tbody tr', has=pg.locator("td b", has_text=nutriente)).first.locator("td").all_inner_texts()]
 
+# El archivo histórico del clima, de imitación (ninguna prueba toca el servicio real).
+pedidos_hist = []
+def historico(route):
+    import json as _j, urllib.parse as _u, datetime as _d
+    q = _u.parse_qs(_u.urlparse(route.request.url).query); pedidos_hist.append(q)
+    d0 = _d.date.fromisoformat(q["start_date"][0]); d1 = _d.date.fromisoformat(q["end_date"][0]); dias = [(d0 + _d.timedelta(days=i)).isoformat() for i in range((d1 - d0).days + 1)]
+    route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=_j.dumps({"daily": {"time": dias, "temperature_2m_max": [24] * len(dias), "temperature_2m_min": [-2 if x == "2024-09-19" else 9 for x in dias],
+        "precipitation_sum": [15 if x == "2024-09-19" else 0 for x in dias], "relative_humidity_2m_mean": [45] * len(dias), "wind_speed_10m_max": [11] * len(dias)}}))
+
 with sync_playwright() as p:
     b = p.chromium.launch(); errs = []
     def aparato(cuenta):
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
-        ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
+        ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube); ctx.route("https://archive-api.open-meteo.com/**", historico)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.clock.install(time=f"{HOY}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
@@ -149,6 +158,19 @@ with sync_playwright() as p:
     nueva = F.locator('[aria-label^="Orden del"]').first; antes = nueva.inner_text()
     nueva.get_by_label("N. Calcio: bulto de 25 kg").click(); F.wait_for_timeout(900)
     caso("en la lista de compra, de un producto sin bulto dicho se toca 25 o 50 kg ahí mismo y ya sale en bultos (80 kg = 4 de 25)", "bulto de" in antes and "4 bultos de 25 kg" in F.locator('[aria-label^="Orden del"]').first.inner_text() and any(c.get("nombre") == "N. Calcio" and c.get("bultoKg") == 25 and c.get("composicion", {}).get("N") == 15.5 for c in ev("nutri_composicion")), F.locator('[aria-label^="Orden del"]').first.inner_text()[-400:])
+    # EL CLIMA DE ENTONCES: para las fechas del ciclo ya subido.
+    tab(F, "Mi bitácora"); tarjeta = F.locator('[aria-label^="Bitácora de PARCELA UNO"]').first; cl = tarjeta.locator('[aria-label="Clima de ese ciclo"]')
+    cl.get_by_role("button", name="Ver cómo estuvo el clima en esas fechas").click(); F.wait_for_timeout(1200)
+    caso("sin el rancho ubicado no se pide el clima de entonces a ciegas, y dice qué falta", not pedidos_hist and "falta ubicar el rancho" in cl.inner_text(), cl.inner_text()[:300])
+    r1 = t["ranchos"]["r1"]; r1["datos"] = {**(r1.get("datos") or {}), "lat": 23.0, "lng": -102.9}; r1["actualizado"] = "2026-12-08T18:00:00Z"
+    F.reload(); F.wait_for_timeout(3500); ir(F, "nutricion"); tab(F, "Mi bitácora")
+    tarjeta = F.locator('[aria-label^="Bitácora de PARCELA UNO"]').first; cl = tarjeta.locator('[aria-label="Clima de ese ciclo"]')
+    cl.get_by_role("button", name="Ver cómo estuvo el clima en esas fechas").click(); F.wait_for_timeout(1500); tc = cl.inner_text()
+    caso("ya ubicado, trae el clima de esas fechas de ese lugar y lo resume: lluvia, heladas, y dice que es una estimación", len(pedidos_hist) == 1 and pedidos_hist[0]["latitude"] == ["23"] and pedidos_hist[0]["start_date"] == ["2024-09-18"] and "15 mm de lluvia en 1 día" in tc and "1 día con helada" in tc and "no una estación del rancho" in tc, [pedidos_hist[:1], tc[:400]])
+    tarjeta.locator("summary", has_text="Fecha por fecha").click(); F.wait_for_timeout(300)
+    d18 = tarjeta.get_by_label("Clima del 2024-09-18").inner_text()
+    caso("y en cada fecha regada dice cómo estuvo ese día y lo que pasó en los tres siguientes (llovió 15 mm y heló)", "9° a 24°" in d18 and "sin lluvia" in d18 and "llovió 15 mm" in d18 and "heló" in d18, d18)
+    caso("ver el clima no guardó ni subió nada", not nube.rechazos and not [1 for r in t.get("eventos", {}).values() if "clima" in str(r.get("tipo"))])
     # LA ORDEN SEMANAL DE EXCEL: un cuadro por parcela. Se lee, se dice de qué parcela es cada uno y pasa a la orden.
     wo = openpyxl.Workbook(); ho = wo.active; ho.title = "sem. 1"; N_ = None
     for renglon in ([N_, "REGISTRO", "ORDENES DE FERTIRRIEGO"],

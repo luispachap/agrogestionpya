@@ -2,7 +2,7 @@
 // lo aplicado y lo que falta, por nutriente; la orden de la semana con su lista de compra en bultos; lo que trae cada
 // producto, y los análisis. Lo aplicado sale de las aplicaciones de siempre: aquí no se vuelve a capturar.
 import { useMemo, useState } from "react";
-import { fmtN, unico } from "../calculos.js";
+import { fmtN, unico, sumarDias } from "../calculos.js";
 import { today, quienDe, siembraEnFecha, Foto } from "../piezas.jsx";
 import { cargarXlsx } from "../excelLoader.js";
 import { pedirTexto } from "../avisar.js";
@@ -12,6 +12,8 @@ import {
   analisisNuevo, analisisDe, sueloPara, balance, ordenDeLaSemana, ordenesDe, totalesDeOrden, listaDeCompra, textoDeCompra, compararCiclos, sugerenciaDe, claveDeProducto, esDeNutricion,
   leerBitacora, bitacoraParaGuardar, bitacorasDe, unidadesDeBitacora, ciclosDeBitacora, conBitacora, renglonesDesdeBitacora, retiroDeBitacora, cicloDeFecha, normal,
 } from "../nutricion.js";
+import { dondePedirClima } from "../climaInicio.js";
+import { traerHistorico, resumenDelPeriodo, climaDeLaFecha, fechaEnPalabras, resumenEnPalabras, FUENTE_HISTORICO } from "../climaHistorico.js";
 import { leerPesticidas, articulosDePesticidas } from "../pesticidasExcel.js";
 import { leerOrdenSemanal, proponerParcela, renglonesDeOrdenExcel, hectareasDeLaHoja } from "../ordenExcel.js";
 
@@ -62,6 +64,14 @@ function Nutricion({ data, add, upd, session, onClose }) {
       setDelArchivo(m => ({ ...m, ...Object.fromEntries(r.bitacoras.flatMap(b => b.productos.filter(x => Object.keys(x.composicion).length).map(x => [normal(x.nombre), x.composicion]))) }));
     } catch { setDice("No se pudo abrir ese archivo. Tiene que ser el Excel (.xlsx) de la bitácora."); }
     finally { setLeyendo(false); }
+  };
+  /* El clima de entonces, para las fechas de un ciclo ya subido. Se pide cuando la persona lo toca; no guarda nada. */
+  const [climaDe, setClimaDe] = useState({});
+  const verClima = async (g) => {
+    const k = g.parcelaId + g.ciclo, donde = dondePedirClima({ ranchos: data.ranchos, parcelas, eventos });
+    setClimaDe(c => ({ ...c, [k]: { cargando: true } }));
+    const r = await traerHistorico({ lat: donde?.lat, lon: donde?.lon, desde: g.desde, hasta: sumarDias(g.hasta, 3), hoy: today() });
+    setClimaDe(c => ({ ...c, [k]: { ...r, de: donde?.de || "" } }));
   };
   /* La hoja de pesticidas del mismo Excel: de ahí sólo sale el catálogo (no dice en qué parcela se aplicó). */
   const [pest, setPest] = useState(null);
@@ -344,12 +354,20 @@ function Nutricion({ data, add, upd, session, onClose }) {
               <span><b>{x.nombre}</b> todavía no cuenta: no se ha dicho qué trae.{c ? <div className="text-xs text-muted">{delArchivo[normal(x.nombre)] ? "Tu archivo dice" : "En la bitácora de 2024 se contaba como"}: {traeTexto(c)}</div> : null}</span>
               {puede && (c ? <button className="btn btn-accent btn-sm" aria-label={`Confirmar lo que trae ${x.nombre}`} onClick={() => confirmarDelArchivo(x)}>Sí, trae eso</button> : <button className="btn btn-outline btn-sm" onClick={() => { setTab("productos"); setFc({ ...C0, nombre: x.nombre }); }}>Decirlo</button>)}
             </div>; })}
+            {(() => { const cl = climaDe[g.parcelaId + g.ciclo]; return <div aria-label="Clima de ese ciclo" style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+              {!cl && <button className="btn btn-outline btn-sm" onClick={() => verClima(g)}>Ver cómo estuvo el clima en esas fechas</button>}
+              {cl?.cargando && <div className="text-xs text-muted">Trayendo el clima de entonces…</div>}
+              {cl && !cl.cargando && !cl.ok && <div className="flex-b" style={{ gap: 8 }}><span className="text-xs" style={{ color: "var(--gold)" }}>{cl.dice}</span><button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} onClick={() => verClima(g)}>Reintentar</button></div>}
+              {cl?.ok && <><div className="text-sm"><b>El clima del {g.desde} al {g.hasta}:</b> {resumenEnPalabras(resumenDelPeriodo(cl.dias, { desde: g.desde, hasta: g.hasta }))}.</div>
+                <div className="text-xs text-muted" style={{ marginTop: 2 }}>En «Fecha por fecha» sale cómo estuvo cada día que regaste. Es una estimación para {cl.de || "ese lugar"} ({FUENTE_HISTORICO}), no una estación del rancho; sólo dice cómo estuvo, no por qué pasó algo.</div></>}
+            </div>; })()}
             <details style={{ marginTop: 6 }}><summary className="text-xs text-muted" style={{ cursor: "pointer", padding: "6px 0" }}>Kilos por hectárea de cada producto en el ciclo</summary>
               {g.productos.map(x => <div key={x.nombre} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{x.nombre} <span className="text-xs text-muted">· {x.veces} ve{x.veces === 1 ? "z" : "ces"}</span></span><b>{fmtN(x.kgHa)} kg/ha</b></div>)}</details>
             <details><summary className="text-xs text-muted" style={{ cursor: "pointer", padding: "6px 0" }}>Fecha por fecha</summary>
               {g.entradas.map(e => <div key={e.id} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
                 <div className="flex-b text-sm"><b>{e.dia}</b>{e.horas ? <span className="text-xs text-muted">{fmtN(e.horas)} h de riego</span> : null}</div>
                 <div className="text-xs text-muted">{e.productos.map(x => `${x.nombre} ${fmtN(x.dosis)}`).join(" · ")} (kg/ha)</div>
+                {(() => { const cl = climaDe[g.parcelaId + g.ciclo], c = cl?.ok ? climaDeLaFecha(cl.dias, e.dia) : null; return c ? <div className="text-xs" style={{ marginTop: 2 }} aria-label={`Clima del ${e.dia}`}>Ese día: {fechaEnPalabras(c)}</div> : null; })()}
                 {puede && <button className="btn btn-outline btn-sm" style={{ marginTop: 4 }} aria-label={`Usar lo del ${e.dia} como orden`} onClick={() => usarComoOrden(e)}>Usar como orden de esta semana</button>}
               </div>)}</details>
             {puede && <button className="btn btn-outline btn-sm" style={{ marginTop: 8 }} aria-label={`Quitar la bitácora de ${nombreDe(g.parcelaId)} ${g.ciclo}`} onClick={() => quitarCiclo(g)}>Quitar este ciclo</button>}
