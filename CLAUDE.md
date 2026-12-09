@@ -535,7 +535,7 @@ Usuarios reales de la app:
   dichas se enseñan con `PropuestaDicha` (la tarjeta que tenía «Dile a la app», sobre `preparar`) y se guardan con
   `firmar` → `confirmarDelChat`: mismo permiso, mismo rastro. Lo que no se clasifica se puede «dejar tal cual en la
   bitácora». **Es privada también en la base (hoja 49)**: su único participante es la cuenta que la abre, no admite
-  cambios de gente y NO se abre por consulta excepcional. No contesta preguntas sobre los datos: sólo prepara registros.
+  cambios de gente y NO se abre por consulta excepcional. Prepara registros y, desde el 9 dic, contesta preguntas (abajo).
   `traeOtroAsunto` (en `relacionar`): una frase con su propio asunto no se pega como respuesta a la pregunta de otra cosa.
   Prueba: `pruebas/dicho_navegador.py` (30) recorre todo lo que hacía «Dile a la app» en su lugar nuevo.
 - **IA: HÍBRIDO Y CON TOPE (Luis, 21 nov; `docs/IA-COSTOS.md`).** Ningún mensaje llama a un modelo: entender, proponer,
@@ -847,6 +847,21 @@ Usuarios reales de la app:
   de siempre. Un número que la IA puso y no venía se avisa. Haiku, 500 unidades de salida, tope del MES
   (`reservar_ia_mes`, operación `entender_mensaje`); la misma frase no se paga dos veces.
   `pruebas/funcion_entender.test.mjs` (sin red). **Desplegada el 9 dic; sin estrenar con la IA de verdad.**
+- **`src/consultas.js`: PREGUNTARLE AL RANCHO (Luis, 9 dic, tras ver un anuncio: «constrúyelo; si no hay datos
+  suficientes pues se dice»).** En la conversación con AgroGestión una PREGUNTA se contesta con lo ya registrado:
+  lo gastado de un mes y en qué (`costoDe`, la cuenta del cierre), por hectárea por parcela, la última aplicación de
+  una parcela, el último riego, los pendientes y de quién son, lo que se debe y lo por cobrar, lo que salió por
+  báscula de un año contra el anterior, lo de hoy, y la lluvia de este año contra la del pasado (archivo histórico;
+  necesita el rancho ubicado). Reglas: **la cuenta la hace la app con la función de su pantalla** (aquí no se suma
+  dinero por otro lado y ningún modelo calcula ni redacta una cifra: entender es con reglas, sin IA); **lo que no hay
+  se dice** («no hay nada registrado», nunca un cero); **a cada quien sólo lo que ya puede ver** (cada consulta dice de
+  qué `pantallas` sale y se revisa contra `PANTALLAS_DE[rol]`; sin ella contesta `sin_permiso`, sin cifras; a quien no
+  tiene Finanzas lo de hoy va sin dinero); no diagnostica ni ordena (hay prueba); no registra nada (el mensaje queda
+  como plática, `esPregunta`). Sin signo ni acento («cuanto llevo gastado») sólo es pregunta si casa con una consulta
+  Y las reglas de registro no encontraron nada; «cuando acabe el riego, que pasen al 4» es una instrucción. La que no
+  se sabe contestar lo dice y enseña las que sí. La respuesta lleva botón a su pantalla (`consulta.irA`). **Una
+  consulta nueva se agrega a `C` y a `ORDEN`, con sus `pantallas` y su prueba, y usa la función que su pantalla ya
+  tiene.** Las de ganado no están (Luis: «sin meternos tanto a la ganadería»). Recorrido: `dicho_navegador` (65).
 - Qué hacen otros programas agrícolas y qué se trajo de ellos: `docs/OTROS-PROGRAMAS.md`.
 - **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
   `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito
@@ -1454,7 +1469,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **424 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
+2. `npm run build` — debe decir "✓ built" y transformar **439 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.

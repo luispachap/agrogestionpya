@@ -154,7 +154,8 @@ export const TUTORIALES = {
     ],
   },
   chat: {
-    version: 1, titulo: "Mensajes",
+    version: 2, titulo: "Mensajes",
+    cambios: { 2: "Nuevo: a AgroGestión también le puedes preguntar. «¿Cuánto llevo gastado este mes y en qué?», «¿Cuándo aplicamos en El 53?». Contesta con lo ya registrado y sólo de lo que tu perfil puede ver." },
     pasos: [
       { titulo: "Las conversaciones", texto: "La general, las de cada equipo y las directas. Sólo las ve quien participa en ellas." },
       { titulo: "Decirle a AgroGestión", texto: "En tu conversación con AgroGestión escribe o dicta lo que pasó, como lo dirías: «compramos 20 sacos de urea a 580». Te propone el registro." },

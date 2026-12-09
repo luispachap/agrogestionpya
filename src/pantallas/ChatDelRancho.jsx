@@ -4,6 +4,10 @@ import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { pedidoParaEntender, borradorDeLaIA } from "../entender.js";
 import { pedirQueLoEntienda } from "../entenderRed.js";
 import { catalogoEn } from "../actividades.js";
+import { entenderPregunta, contestar as contestarPregunta, periodosDeLluvia, decirLluvia } from "../consultas.js";
+import { traerHistorico } from "../climaHistorico.js";
+import { dondePedirClima } from "../climaInicio.js";
+import { FUNCIONES } from "../menu.js";
 import { unico } from "../calculos.js";
 import { PANTALLAS_DE } from "../menu.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
@@ -25,7 +29,7 @@ import { leerPapel } from "../lectorPapeles";
 import { mensajesDeLaCaptura, cuandoDe, origenDelGrupo, decirDelGrupo, numeroEnLaCaptura, quienLoDijo } from "../capturasChat.js";
 import { partirDataUrl, revisarArchivo } from "../archivos.js";
 import { contenidoDeArchivo } from "../almacenArchivos.js";
-import { today, atrasInterno, Foto, horaCorta, permisosVivos } from "../piezas.jsx";
+import { today, atrasInterno, Foto, horaCorta, permisosVivos, costoDe } from "../piezas.jsx";
 
 /* ════════════ EL CHAT DEL RANCHO ════════════ */
 /* Luis: «se me acaba de ocurrir poner un chat en la aplicacion para hacer eso».
@@ -379,6 +383,27 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
         mensaje: { ...crudo, texto: alAsistente.texto }, personas: gente, parcelas: data.parcelas, insumos: data.inventario, hoy: today(),
       });
       entendido.texto = crudo.texto;
+
+      // UNA PREGUNTA al asistente (consultas.js): la cuenta la hace la app con lo ya registrado, sólo de lo que este
+      // perfil ya puede ver; no registra nada ni llama a ningún modelo. Sin signo ni acento sólo es pregunta si además
+      // no trae nada que registrar.
+      const pregunta = alAsistente.es && !foto && !audio && !doc ? entenderPregunta(alAsistente.texto) : null;
+      if (pregunta && (pregunta.segura || !(entendido.propuestas || []).some(x => x.tipo !== "nota" || x.seguro))) {
+        add("chat", { ...crudo, propuestas: [], tipo: "texto", estado: "platica", platica: true, esPregunta: true, porIdentificar: false, conversacion: conv.id, canal: "chat", alAsistente: true, fecha: today(), deQuien: session.nombre || session.id });
+        setTexto(""); setFoto(null); setAudio(null); setDoc(null);
+        let r = contestarPregunta(pregunta, { data, hoy: today(), ahora: crudo.cuando, pantallasDelRol: PANTALLAS_DE[session?.role] || [], costoDe: (per) => costoDe(data, per) });
+        if (r.pide === "lluvia") {
+          const lugar = dondePedirClima({ ranchos: data.ranchos || [], parcelas: data.parcelas || [], eventos: data.eventos || [] }), per = periodosDeLluvia(today());
+          if (!lugar) r = { ...r, sinDatos: true, texto: "Para decir la lluvia falta ubicar el rancho: en el inicio, en la tarjeta del clima, toca «Ubicar aquí» estando allá, o dibuja su límite en el Mapa." };
+          else if (!per) r = { ...r, ...decirLluvia({ hoy: today() }) };
+          else {
+            const [este, pasado] = await Promise.all([traerHistorico({ lat: lugar.lat, lon: lugar.lon, ...per.este, hoy: today() }), traerHistorico({ lat: lugar.lat, lon: lugar.lon, ...per.pasado, hoy: today() })]);
+            r = { ...r, ...decirLluvia({ hoy: today(), donde: lugar.de, este, pasado }) };
+          }
+        }
+        add("chat", { id: `${crudo.id}r`, de: ASISTENTE, delAsistente: true, cuando: new Date().toISOString(), texto: r.texto, consulta: { id: r.consulta || null, irA: r.irA || null, sinDatos: !!r.sinDatos }, conversacion: conv.id, canal: "chat", propuestas: [], tipo: "texto", estado: "platica", fecha: today(), deQuien: ASISTENTE.nombre, respondeA: crudo.id });
+        return;
+      }
       // Entre personas casi todo es plática: sólo queda como propuesta lo que de verdad dice algo del trabajo.
       entendido.propuestas = conRelacion(propuestasDeLaPlatica(entendido.propuestas, { alAsistente: alAsistente.es }), relacion);
       const platica = entendido.propuestas.length === 0 && !foto && !audio;
@@ -676,6 +701,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
                 <div>Dile lo que pasó, como se dice, escrito o con el micrófono. Puedes juntar varias cosas en un mismo mensaje:</div>
                 <i>«Hoy en San Felipe 1 anduvieron Juan y Pedro regando ocho horas. También se compraron doscientos litros de diésel, tres mil ochocientos pesos. Y hace falta un filtro para el tractor 3.»</i>
                 <div>Lo entiende, lo separa y te lo deja listo. <b>Nada se guarda hasta que tú lo confirmas</b>, y sólo lo que a tu perfil le toca confirmar.</div>
+                <div>También le puedes <b>preguntar</b>: <i>«¿Cuándo aplicamos en San Felipe 1 y con qué?»</i>, <i>«¿Qué pendientes quedaron?»</i>. Contesta con lo que ya está registrado y de lo que tu perfil puede ver; si no hay nada, lo dice.</div>
                 <div className="text-xs text-muted">No es una persona y no participa en los grupos. {capacidad.porque}</div>
               </div>
             )}
@@ -710,13 +736,15 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
                           {m.documento && <button className="msj-doc" onClick={() => abrirDoc(m.documento)}><Ic e="📄" style={{ fontSize: 22 }} /><b>{m.documento.nombre || "Documento"}</b><span className="text-xs text-muted">Abrir</span></button>}
                           {m.audio?.dataUrl && <audio className="msj-audio" controls preload="metadata" src={m.audio.dataUrl} />}
                           {m.texto && <div className="msj-texto">{m.texto}</div>}
+                          {m.delAsistente && m.consulta?.irA && onIr && (PANTALLAS_DE[session?.role] || []).includes(m.consulta.irA) && (
+                            <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => onIr(m.consulta.irA)}>Verlo en {FUNCIONES[m.consulta.irA]?.nombre || "su pantalla"}</button>)}
                           {m.aclaraA && m.seEntendio && <div className="msj-nota">{m.seEntendio}</div>}
                           {m.relacion && m.relacion.clase !== "aclaracion" && <div className="msj-nota chat-relacion">{m.relacion.dice}</div>}
                           {m.porIdentificar && !esPlatica(m) && <div className="msj-nota">Guardado tal cual; AgroGestión no encontró qué registrar de esto.</div>}
-                          {conAsistente && mio && !props.length && !m.aclaraA && (m.texto || m.audio) && (m.enBitacora
+                          {conAsistente && mio && !m.esPregunta && !props.length && !m.aclaraA && (m.texto || m.audio) && (m.enBitacora
                             ? <div className="msj-nota">Guardado en la bitácora, tal cual.</div>
                             : <button className="msj-prop-chip" onClick={() => aLaBitacora(m)}><Ic e="📝" /><span>Dejar tal cual en la bitácora</span></button>)}
-                          {conAsistente && mio && (!props.length || (plan?.propuestas?.length > 0 && plan.propuestas.every(x => x.tipoEntendido === "nota" && !x.seguro) && !props.some(x => x.confirmacion))) && !m.aclaraA && m.texto && !m.enBitacora && (iaDe[m.id]?.pedida
+                          {conAsistente && mio && !m.esPregunta && (!props.length || (plan?.propuestas?.length > 0 && plan.propuestas.every(x => x.tipoEntendido === "nota" && !x.seguro) && !props.some(x => x.confirmacion))) && !m.aclaraA && m.texto && !m.enBitacora && (iaDe[m.id]?.pedida
                             ? <div className="msj-nota" role="status" aria-label="Lo que dijo la IA">{iaDe[m.id].dice}</div>
                             : <button className="msj-prop-chip" disabled={!!iaDe[m.id]?.pasando} onClick={() => entenderConIA(m)}><Ic e="✨" /><span>{iaDe[m.id]?.pasando ? "Preguntándole a la IA…" : "Pedirle a la IA que lo entienda"}</span></button>)}
                           {props.map(pr => { const firma = pr.confirmacion, falta = (pr.falta || []).length > 0, abierta = !!estaAbierta(pr), dicha = plan && typeof pr.i === "number" ? plan.propuestas.find(x => x.i === pr.i) : null; return (

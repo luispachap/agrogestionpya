@@ -185,7 +185,7 @@ Lo que se confirma sí queda en los registros de siempre y se ve con los permiso
 **Límites que hay que saber.**
 - La tienen quienes escriben mensajes y pueden abrir conversaciones: administración, encargados y agrónomo. Finanzas y
   dirección no (tampoco tenían «Dile a la app»).
-- No contesta preguntas sobre los datos («¿cuánto gastamos?»): prepara registros, igual que antes.
+- Desde el 9 dic SÍ contesta preguntas sobre los datos (`src/consultas.js`): unas cuantas, con reglas, con la cuenta que ya hace cada pantalla y sólo de lo que ese perfil puede ver. No registra nada al contestar.
 - Quien entra con PIN en un teléfono ligado a la cuenta de un encargado sube con ESA cuenta: en la base, su
   conversación con AgroGestión queda a nombre de esa cuenta.
 - Sin probar en un teléfono real.
