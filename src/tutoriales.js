@@ -63,8 +63,8 @@ export const TUTORIALES = {
     pasos: [
       { titulo: "Lo que llevo", texto: "Por parcela y por nutriente: la meta, lo que ya hay en el suelo, lo aplicado (de base, en fertirriego y otros) y lo que falta. Sale solo de las aplicaciones registradas." },
       { titulo: "Qué trae cada producto", texto: "En Productos se dice el por ciento de cada nutriente, como viene en la etiqueta; los micronutrientes (zinc, boro, hierro…) también, si los trae. Sin eso, lo aplicado con ese producto no cuenta: no se supone." },
-      { titulo: "Orden de la semana", texto: "Parcelas, producto y kilos por hectárea; o sube tu orden de Excel (un cuadro por parcela) y sólo dices de qué parcela es cada cuadro. El total y la lista de compra en bultos se calculan, sin precios, lista para mandar." },
-      { titulo: "Análisis y tu bitácora de Excel", texto: "El análisis de suelo dice cuánto hay ya disponible; eso se resta de la meta. En «Mi bitácora» subes tu Excel de fertirriego: quedan las unidades de cada ciclo, una fecha se copia a la orden de esta semana y se puede ver cómo estuvo el clima en esas fechas. No mueve el almacén ni el dinero." },
+      { titulo: "Orden de la semana", texto: "Parcelas, producto y kilos por hectárea; o sube tu orden de Excel y sólo dices de qué parcela es cada cuadro. El total y la lista de compra en bultos se calculan, sin precios, lista para mandar." },
+      { titulo: "Análisis y tu bitácora de Excel", texto: "El análisis de suelo dice cuánto hay disponible; eso se resta de la meta. En «Mi bitácora» subes tu Excel de fertirriego: quedan las unidades de cada ciclo, una fecha se copia a la orden y se ve el clima que hubo. No mueve almacén ni dinero." },
     ],
     cambios: { 2: "Nuevo: «Mi bitácora». Sube tu Excel de fertirriego y ve las unidades de ciclos pasados sin volver a teclearlas.", 3: "Nuevo: tu orden semanal de Excel pasa a la orden con decir de qué parcela es cada cuadro; micronutrientes; y el clima que hubo en las fechas de tu bitácora." },
   },
