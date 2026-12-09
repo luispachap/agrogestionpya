@@ -3,7 +3,7 @@
 import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useEffect } from "react";
-import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE } from "../antesDeAplicar.js";
+import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE, climaDelDia, climaEnPalabras } from "../antesDeAplicar.js";
 import { leerPronosticoGuardado, traerPronostico, describirEdad } from "../clima.js";
 import { dondePedirClima } from "../climaInicio.js";
 import { ajusteVigente } from "../cuadrillas.js";
@@ -123,6 +123,8 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
     add("aplicaciones", {
       ...loDemas, productos, id: apId, cultivo: _sb?.cultivoNombre || parcelaSel?.cultivo || "", siembraId: _sb?.id || null,
       superficie, registradoPor: session.id,
+      // Lo que decía el pronóstico para ese día (si se tiene): queda pegado a la aplicación para verlo después.
+      ...(climaDelDia(pron?.pronostico, form.fecha || today()) ? { clima: climaDelDia(pron?.pronostico, form.fecha || today()) } : {}),
       // Quien registra no es por eso quien aplicó: si no se dice quién aplicó, queda vacío y así se enseña.
       ejecutores: genteAp.filter(g => aplicaron.includes(g.id)), ordenadoPor: genteAp.find(g => g.id === indicoId) || null,
     });
@@ -385,6 +387,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
                 <span className="text-xs text-muted">{a.fecha}</span>
               </div>
               <div className="text-sm text-muted">{[`${p?.emoji || ""} ${p?.nombre || "—"}`.trim(), a.cultivo, Number(a.superficie) > 0 ? `${a.superficie} ha` : "sin hectáreas (no descontó producto)"].filter(Boolean).join(" · ")}</div>
+              {a.clima && <div className="text-xs text-muted" aria-label="Clima de ese día">Ese día: {climaEnPalabras(a.clima)} <span>(pronóstico)</span></div>}
               {!quienesDe("aplicaciones", a, catalogosAp).sabeQuienEjecuto && <div className="text-xs ap-sin-aplicador-marca" style={{ marginTop: 6, color: "var(--gold)", fontWeight: 700 }}>Sin aplicadores identificados</div>}
               <div className="text-xs text-accent" style={{ marginTop: 6, fontWeight: 700 }}>{(a.productos || []).length} producto(s) · ver detalle ›</div>
             </div>

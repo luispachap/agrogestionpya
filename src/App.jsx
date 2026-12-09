@@ -1782,7 +1782,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "caja-bodega" && <CajaBodega data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "nutricion" && <Nutricion data={data} add={add} session={session} onClose={() => setPage("home")} />}
+              {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} pending={pending} online={online} add={add} upd={upd} session={session} />}
               {page === "movimientos" && <AdminMovimientos data={data} add={add} upd={upd} del={del} setInv={setInv} />}
@@ -1915,7 +1915,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             {isAgronomo && <>
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "nutricion" && <Nutricion data={data} add={add} session={session} onClose={() => setPage("home")} />}
+              {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onClose={() => setPage("home")} />}
               {page === "home" && <AgronomoHome data={data} session={session} onNav={setPage} onLogout={cerrarSesion} online={online} add={add} upd={upd} />}
@@ -1935,7 +1935,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             {isDueno && <>
               {page === "caja-bodega" && <CajaBodega data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "nutricion" && <Nutricion data={data} add={add} session={session} onClose={() => setPage("home")} />}
+              {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onClose={() => setPage("home")} />}
               {page === "mano-obra" && <ManoDeObra data={data} add={add} session={session} onClose={() => setPage("home")} />}

@@ -55,3 +55,25 @@ test("un_producto_sin_ingrediente_anotado_se_dice_no_se_da_por_bueno", () => {
   const r = revisarAntesDeAplicar({ form: { parcelaId: "p1", fecha: "2026-12-08", productos: [{ nombre: "SIN FICHA" }] }, hoy: "2026-12-09", inventario: inv, aplicaciones: [] });
   assert.deepEqual(r.sinIngrediente, ["SIN FICHA"]);
 });
+
+import { climaDelDia, climaEnPalabras } from "./antesDeAplicar.js";
+const PRON = {
+  daily: { time: ["2026-12-08", "2026-12-09"], temperature_2m_min: [4.2, 6], temperature_2m_max: [22.6, 24], precipitation_sum: [0, 3.4], wind_speed_10m_max: [18.3, 30], wind_gusts_10m_max: [31, 44] },
+  hourly: { time: ["2026-12-08T06:00", "2026-12-08T14:00", "2026-12-09T06:00"], relative_humidity_2m: [78, 31, 90] },
+};
+test("al_guardar_una_aplicacion_se_le_queda_el_clima_que_decia_el_pronostico_para_ese_dia", () => {
+  const c = climaDelDia(PRON, "2026-12-08");
+  assert.deepEqual(c, { tMin: 4.2, tMax: 22.6, lluviaMm: 0, viento: 18.3, rachas: 31, humedadMin: 31, humedadMax: 78, de: "pronostico", fuente: "Open-Meteo" });
+  assert.equal(climaEnPalabras(c), "4.2 a 22.6 °C · humedad 31 a 78 % · viento hasta 18.3 km/h · sin lluvia");
+  assert.match(climaEnPalabras(climaDelDia(PRON, "2026-12-09")), /lluvia 3\.4 mm/);
+});
+test("de_un_dia_que_no_esta_en_el_pronostico_no_se_inventa_el_clima", () => {
+  assert.equal(climaDelDia(PRON, "2026-12-01"), null);
+  assert.equal(climaDelDia(null, "2026-12-08"), null);
+  assert.equal(climaDelDia({ daily: { time: ["2026-12-08"] } }, "2026-12-08"), null, "un día sin ningún dato no deja un clima vacío");
+  assert.equal(climaEnPalabras(null), "");
+});
+test("si_el_pronostico_solo_trae_las_horas_el_clima_del_dia_sale_de_ellas", () => {
+  const c = climaDelDia({ hourly: { time: ["2026-12-08T06:00", "2026-12-08T14:00"], temperature_2m: [5, 21], relative_humidity_2m: [80, 30], precipitation: [0, 1.5], wind_speed_10m: [8, 26], wind_gusts_10m: [12, 40] } }, "2026-12-08");
+  assert.deepEqual([c.tMin, c.tMax, c.lluviaMm, c.viento, c.rachas, c.humedadMin, c.humedadMax], [5, 21, 1.5, 26, 40, 30, 80]);
+});

@@ -20,7 +20,7 @@ const Seis = ({ valor, onChange, rotulo, sufijo }) => <div style={{ display: "gr
 </div>;
 const traeTexto = (c) => NUTRIENTES.filter(n => c?.[n.id]).map(n => `${n.corto} ${c[n.id]}%`).join(" · ") || "no aporta N-P-K";
 
-function Nutricion({ data, add, session, onClose }) {
+function Nutricion({ data, add, upd, session, onClose }) {
   const puede = ["admin", "agronomo"].includes(session?.role);
   const [tab, setTab] = useState("llevo");
   const [dice, setDice] = useState(""), [hecho, setHecho] = useState("");
@@ -105,6 +105,13 @@ function Nutricion({ data, add, session, onClose }) {
     setRn(x => ({ ...x, insumoId: "", nombre: "", dosis: "" })); setDice("");
   };
   const ctx = { parcelas, inventario, composiciones };
+  // Una parcela de la orden sin hectáreas: se le ponen aquí mismo (sin ellas no hay total ni lista de compra).
+  const [haNueva, setHaNueva] = useState({});
+  const ponerHectareas = (p) => {
+    const v = Number(String(haNueva[p.id] ?? "").replace(",", "."));
+    if (!(v > 0)) { setDice(`Las hectáreas de ${p.nombre} tienen que ser más de cero.`); return; }
+    upd("parcelas", { ...p, hectareas: v }); setDice(""); setHecho(`${p.nombre}: quedó con ${fmtN(v)} ha.`);
+  };
   const borrador = totalesDeOrden(orden, ctx);
   const guardarOrden = () => { if (guardar(ordenDeLaSemana({ ...orden, ...ahora() }), "La orden quedó guardada. Abajo está su lista de compra.")) setOrden({ semana: today(), renglones: [], nota: "" }); };
   const ordenes = useMemo(() => ordenesDe(eventos), [eventos]);
@@ -188,6 +195,10 @@ function Nutricion({ data, add, session, onClose }) {
                 <span><b>{r.parcela}</b> · {r.nombre}<div className="text-xs text-muted">{fmtN(r.dosis)} kg/ha × {r.hectareas ? `${fmtN(r.hectareas)} ha` : "sin hectáreas"}</div></span>
                 <span style={{ display: "flex", gap: 8, alignItems: "center" }}><b>{r.total === null ? "no se sabe" : `${fmtN(r.total)} kg`}</b><button className="btn btn-outline btn-sm" aria-label={`Quitar ${r.nombre} de ${r.parcela}`} onClick={() => setOrden(o => ({ ...o, renglones: o.renglones.filter((_, j) => j !== i) }))}>✕</button></span>
               </div>)}
+              {upd && borrador.porParcela.filter(g => !g.hectareas).map(g => { const p = parcelas.find(x => x.id === g.parcelaId); return !p ? null : <div key={"ha" + g.parcelaId} className="flex-b" aria-label={`Faltan las hectáreas de ${p.nombre}`} style={{ gap: 8, padding: "6px 0", borderTop: "1px solid var(--border)" }}>
+                <span className="text-sm" style={{ color: "var(--gold)" }}>A {p.nombre} le faltan sus hectáreas: sin ellas no sale el total.</span>
+                <span style={{ display: "flex", gap: 6, flex: "none" }}><input type="number" className="inp" style={{ width: 84 }} placeholder="ha" aria-label={`Hectáreas de ${p.nombre}`} value={haNueva[p.id] ?? ""} onChange={e => setHaNueva(x => ({ ...x, [p.id]: e.target.value }))} /><button className="btn btn-outline btn-sm" onClick={() => ponerHectareas(p)}>Poner</button></span>
+              </div>; })}
               {borrador.porParcela.map(g => <div key={g.parcelaId} className="text-xs text-muted" style={{ paddingTop: 4 }}>{g.parcela} recibe por ha: {NUTRIENTES.filter(n => g.aporte[n.id] > 0).map(n => `${n.corto} ${g.aporte[n.id]}`).join(" · ") || "—"}{g.sinComposicion.length ? ` (sin contar ${g.sinComposicion.join(", ")}: no se sabe qué trae)` : ""}</div>)}
               <div className="captura-pie"><button className="btn btn-accent" onClick={guardarOrden}>Guardar la orden</button></div>
             </div>}

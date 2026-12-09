@@ -74,3 +74,38 @@ export function revisarAntesDeAplicar({ form, aplicaciones, inventario, pronosti
   const sinIngrediente = (f.productos || []).filter(pr => !ingredientesDeProducto(pr, inventario).length).map(pr => pr.nombre).filter(Boolean);
   return { clima, ingrediente, dosis, sinIngrediente };
 }
+
+// EL CLIMA QUE HABÍA EL DÍA DE LA APLICACIÓN (Fito, 8 dic: «tal día había nubosidad, tanta humedad, hiciste una
+// aplicación… y para el otro año, ten cuidado»). Al guardar una aplicación se le queda pegado lo que decía el
+// pronóstico para ESE día: temperatura, humedad, viento y lluvia. Es el pronóstico de ese día, no una medición en la
+// parcela, y así se dice. Si la fecha no está en el pronóstico que se tiene (una aplicación de hace una semana), no se
+// guarda nada: no se inventa el clima de un día que no se vio.
+const n1 = (x) => (Number.isFinite(Number(x)) && x !== null && x !== "" ? Math.round(Number(x) * 10) / 10 : null);
+export function climaDelDia(pronostico, fecha) {
+  const D = pronostico?.daily || {}, H = pronostico?.hourly || {};
+  const i = Array.isArray(D.time) ? D.time.indexOf(fecha) : -1;
+  // Las horas de ese día: de ahí sale la humedad y, si el resumen del día no vino, también lo demás.
+  const ks = Array.isArray(H.time) ? H.time.map((t, k) => (String(t).slice(0, 10) === fecha ? k : -1)).filter(k => k >= 0) : [];
+  if (i < 0 && !ks.length) return null;
+  const deHoras = (campo) => ks.map(k => Number(H[campo]?.[k])).filter(Number.isFinite);
+  const dia = (campo) => (i >= 0 ? n1(D[campo]?.[i]) : null);
+  const o = (a, b) => (a !== null ? a : b);
+  const t = deHoras("temperature_2m"), ll = deHoras("precipitation"), v = deHoras("wind_speed_10m"), r = deHoras("wind_gusts_10m"), hum = deHoras("relative_humidity_2m");
+  const sale = {
+    tMin: o(dia("temperature_2m_min"), t.length ? n1(Math.min(...t)) : null), tMax: o(dia("temperature_2m_max"), t.length ? n1(Math.max(...t)) : null),
+    lluviaMm: o(dia("precipitation_sum"), ll.length ? n1(ll.reduce((a, b) => a + b, 0)) : null),
+    viento: o(dia("wind_speed_10m_max"), v.length ? n1(Math.max(...v)) : null), rachas: o(dia("wind_gusts_10m_max"), r.length ? n1(Math.max(...r)) : null),
+    humedadMin: hum.length ? Math.round(Math.min(...hum)) : null, humedadMax: hum.length ? Math.round(Math.max(...hum)) : null,
+    de: "pronostico", fuente: "Open-Meteo",
+  };
+  return [sale.tMin, sale.tMax, sale.lluviaMm, sale.viento, sale.humedadMin].some(x => x !== null) ? sale : null;
+}
+export function climaEnPalabras(c) {
+  if (!c) return "";
+  const p = [];
+  if (c.tMin !== null && c.tMax !== null) p.push(`${c.tMin} a ${c.tMax} °C`);
+  if (c.humedadMin !== null) p.push(c.humedadMin === c.humedadMax ? `humedad ${c.humedadMin} %` : `humedad ${c.humedadMin} a ${c.humedadMax} %`);
+  if (c.viento !== null) p.push(`viento hasta ${c.viento} km/h`);
+  if (c.lluviaMm !== null) p.push(c.lluviaMm > 0 ? `lluvia ${c.lluviaMm} mm` : "sin lluvia");
+  return p.join(" · ");
+}

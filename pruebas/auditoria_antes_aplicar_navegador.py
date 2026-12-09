@@ -7,7 +7,7 @@ import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).p
 import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
-URL = "http://localhost:5174/"; HOY = "2026-12-08"
+URL = "http://localhost:" + __import__("os").environ.get("PUERTO", "5174") + "/"; HOY = "2026-12-08"
 res = []
 def caso(n, ok, det=""): res.append(bool(ok)); print(("PASA  " if ok else "FALLA ") + n + (" — " + str(det)[:700] if det and not ok else ""), flush=True)
 AGR = N.cuenta(5, "agronomo@prueba.invalid", "AGRONOMO DE PRUEBA", "agronomo")
@@ -64,6 +64,10 @@ with sync_playwright() as p:
     G.get_by_role("button", name="Guardar sin aplicadores").click(); G.wait_for_timeout(1500)
     aps = [a for a in G.evaluate("() => window.__agroDatos").get("aplicaciones", []) if a.get("fecha") == HOY]
     caso("con todos los avisos, la aplicación se guarda igual: no bloquea", len(aps) == 1 and aps[0]["productos"][0]["dosis"] == 4, aps[:1])
+    cl = (aps[0].get("clima") or {}) if aps else {}
+    caso("y se le queda pegado el clima que decía el pronóstico para ese día (temperatura, viento, lluvia), dicho como pronóstico", cl.get("de") == "pronostico" and cl.get("viento") is not None and cl.get("tMax") is not None, cl)
+    lista = G.locator('[aria-label="Clima de ese día"]')
+    caso("en la lista de aplicaciones se ve el clima de ese día", lista.count() >= 1 and "Ese día:" in lista.first.inner_text() and "km/h" in lista.first.inner_text() and "(pronóstico)" in lista.first.inner_text(), lista.count() and lista.first.inner_text())
     caso("sin errores de la página", not errs, errs[:3])
     b.close()
 
