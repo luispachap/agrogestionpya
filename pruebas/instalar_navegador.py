@@ -6,8 +6,7 @@ import os, pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
 g = {"__file__": str(aqui / "recorrido_navegador.py")}
-exec((aqui / "recorrido_navegador.py").read_text(encoding="utf8").split("with sync_playwright()")[0], g)
-URL = g.get("URL") or f"http://localhost:{os.environ.get('PUERTO', '5173')}/"
+exec((aqui / "recorrido_navegador.py").read_text(encoding="utf8").replace("localhost:5173", f"localhost:{os.environ.get('PUERTO', '5173')}").split("with sync_playwright()")[0], g)
 res = []
 def caso(n, ok, det=""): res.append(ok); print(("PASA  " if ok else "FALLA ") + n + ("" if ok or det == "" else f" — {det}"))
 ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
@@ -27,7 +26,7 @@ with sync_playwright() as p:
     # ── Android ──
     A = telefono(ANDROID); g["sembrar"](A); A.wait_for_timeout(500)
     caso("en Android, mientras el navegador no avise que se puede, la entrada no ofrece instalar (el botón no haría nada)", A.locator(BOTON).count() == 0)
-    A.evaluate(AVISA, "accepted"); A.wait_for_timeout(300)
+    A.locator(".login-sheet").wait_for(timeout=15000); A.evaluate(AVISA, "accepted"); A.wait_for_timeout(600)
     bt = A.locator(BOTON)
     caso("cuando avisa, la pantalla de entrada ofrece «Instalar AgroGestión en este teléfono», del tamaño de un dedo", bt.count() == 1 and "Instalar AgroGestión en este teléfono" in bt.inner_text() and (bt.bounding_box() or {}).get("height", 0) >= 40, bt.count() and bt.bounding_box())
     bt.click(); A.wait_for_timeout(400)
@@ -52,6 +51,16 @@ with sync_playwright() as p:
     caso("abierta como aplicación instalada, no se ofrece instalar (ni aunque el navegador avise)", Y.locator(BOTON).count() == 0)
     Z = telefono(IPHONE); Z.add_init_script("Object.defineProperty(navigator, 'standalone', { get: () => true })"); g["sembrar"](Z); Z.wait_for_timeout(400)
     caso("en un iPhone que ya la tiene en su inicio, tampoco", Z.locator(BOTON).count() == 0)
+    # ── La barra de arriba, sólo instalada ──
+    caso("en el navegador no sale la barra de arriba (ahí ya está la del navegador)", A.locator(".barra-app").count() == 0)
+    g["entrar"](Y, "Admin", "7391"); Y.wait_for_timeout(700)
+    ba = Y.locator(".barra-app"); t = ba.inner_text() if ba.count() else ""
+    caso("instalada, arriba hay una barra con el nombre de la app, quién está dentro y que todo está al día", ba.count() == 1 and "AgroGestión" in t and "Administración" in t and "Al día" in t and (ba.bounding_box() or {}).get("y", 9) == 0 and (ba.bounding_box() or {}).get("height", 99) <= 40, [t, ba.count() and ba.bounding_box()])
+    Y.context.set_offline(True); Y.wait_for_timeout(500)
+    caso("sin señal, la barra lo dice", "Sin señal" in Y.locator(".barra-app-estado").inner_text(), Y.locator(".barra-app-estado").inner_text())
+    Y.context.set_offline(False); Y.wait_for_timeout(500)
+    caso("y al volver la señal regresa a «Al día»", "Al día" in Y.locator(".barra-app-estado").inner_text(), Y.locator(".barra-app-estado").inner_text())
+    Y.screenshot(path=os.environ.get("FOTO", "/dev/null")) if os.environ.get("FOTO") else None
     caso("ninguna pantalla tronó", not (A.errs or I.errs or Y.errs or Z.errs), (A.errs + I.errs + Y.errs + Z.errs)[:2])
 malos = res.count(False)
 print(f"\n{len(res) - malos}/{len(res)} pasan")

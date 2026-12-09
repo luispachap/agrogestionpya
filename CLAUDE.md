@@ -1054,8 +1054,13 @@ Usuarios reales de la app:
   (la que deja la app entre las aplicaciones, no el acceso directo), y sólo sale cuando Chrome avisó que se puede
   (`beforeinstallprompt`, que se guarda al arrancar con `escucharInstalacion`). En iPhone no hay instalación de un
   toque: el botón enseña los pasos (Safari → Compartir → «Agregar a inicio»). Ya instalada, o donde no se puede, no
-  sale nada. Recorrido: `pruebas/instalar_navegador.py` (11), con el aviso del navegador de IMITACIÓN: sin probar en un
+  sale nada. Recorrido: `pruebas/instalar_navegador.py`, con el aviso del navegador de IMITACIÓN: sin probar en un
   teléfono real. Google Play quedó en «todavía no» (25 USD y trámites; decide Luis).
+  **La barra de arriba, sólo instalada** (`<BarraDeLaApp>`, `estadoEnLaBarra`; Luis: «la siento pelona de arriba»): al
+  instalarla se va la barra del navegador, y arriba queda una barrita con el nombre de la app, quién está dentro y
+  «Al día» · «N por subir» · «Sin señal» · «N no subieron». En el navegador NO sale (los recorridos corren ahí: no
+  cambia ninguna medida de pantalla), ni en pantalla ancha. En iPhone instalado deja libre la franja del reloj
+  (`safe-area-inset-top`). Recorrido: `instalar_navegador.py` (15).
 - **`src/version.js`: HAY UNA VERSIÓN NUEVA** (`<AvisoVersionNueva>`, arriba de la app y de la pantalla de entrada). La
   app toma la versión nueva al abrirse; la que se deja abierta pregunta cada diez minutos (a la vista y con señal) por
   `DONDE_PREGUNTAR` — **nunca `/index.html` a secas**: el trabajador de servicio lo guardaría como portada sin sus

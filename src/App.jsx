@@ -78,7 +78,7 @@ import { coincide, subDeParcela, ultimaDe, seDeshace, deshecha } from "./facilid
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, tocaBajarMensajes, mensajesQueFaltan, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo } from "./maquinaria.js";
 import { escucharInstalacion } from "./instalar.js";
-import { InstalarLaApp, TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, DialogosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
+import { InstalarLaApp, BarraDeLaApp, TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, DialogosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
 import { perezosa, precargar, bajarTodas } from "./perezosa.jsx";
 
 // Las pantallas que se bajan hasta que se abren. Cada una vive en src/pantallas/ con lo que sólo ella usa.
@@ -1694,6 +1694,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     <div className="agro-root">
       <style>{CSS}</style>
       <div className="app">
+        {!pantallaAncha && <BarraDeLaApp session={session} enLinea={online} porSubir={pending.length} noSubieron={(fallidas || []).length} />}
         <AvisoVersionNueva porSubir={pending.length} />
         <DeshacerReciente data={rawData} upd={upd} session={session} anotar={anotarEnBitacora} />
         {guardadoFallo && (

@@ -2,7 +2,7 @@
 // docs/PARTIR-APP.md) TAL CUAL, en el mismo orden, sólo con «export». Lo que aquí vive no depende de ninguna pantalla:
 // por eso una pantalla puede salir a su propio archivo y traer de aquí lo que necesita.
 import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./avisar.js";
-import { comoSeInstala, hayAvisoDeInstalar, alCambiarInstalacion, pedirInstalacion } from "./instalar.js";
+import { comoSeInstala, hayAvisoDeInstalar, alCambiarInstalacion, pedirInstalacion, estaInstalada, estadoEnLaBarra, PERFIL_EN_LA_BARRA } from "./instalar.js";
 import { unico, idDeCosecha, registrosVivos, revisarCultivo } from "./calculos.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS } from "./eventos.js";
@@ -1268,6 +1268,22 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
         <div className="text-xs text-muted" style={{ marginTop: 6 }}>Pronóstico de Open-Meteo para {donde.de}. {edad?.dice || ""}{dice ? ` ${dice}` : ""}</div>
       </>
     </div>);
+}
+// La barrita de arriba cuando la app está INSTALADA (ya no hay barra del navegador): de qué app es, quién está dentro
+// y si lo capturado ya subió. En el navegador no sale: ahí arriba ya está la barra de direcciones.
+export function BarraDeLaApp({ session, enLinea, porSubir, noSubieron }) {
+  if (!estaInstalada()) return null;
+  const e = estadoEnLaBarra({ enLinea, porSubir, noSubieron });
+  const perfil = PERFIL_EN_LA_BARRA[session?.role] || "";
+  const nombre = String(session?.nombre || "").trim().split(/\s+/)[0] || "";
+  return (
+    <div className="barra-app" role="banner" aria-label="AgroGestión">
+      <img src={LOGO_AGRO} alt="" className="barra-app-logo" />
+      <span className="barra-app-marca">AgroGestión</span>
+      <span className="barra-app-quien">{[nombre, perfil].filter(Boolean).join(" · ")}</span>
+      <span className={`barra-app-estado ${e.tono}`} role="status"><span className="barra-app-punto" />{e.dice}</span>
+    </div>
+  );
 }
 // INSTALAR AGROGESTIÓN (src/instalar.js). En Android un toque la instala de verdad (no el acceso directo); en iPhone
 // enseña los pasos, que es lo único que Apple deja. Ya instalada, o donde no se puede, no sale nada.

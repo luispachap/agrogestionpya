@@ -306,6 +306,18 @@ textarea.inp{min-height:90px;resize:none;}
 .acc-tit{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:18px 0 4px;}
 .acc-todo{width:100%;margin-top:14px;padding:12px;background:transparent;border:1px dashed var(--border);border-radius:12px;color:var(--text);font-family:'Nunito',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;}
 .mn-hoja{padding-bottom:calc(24px + env(safe-area-inset-bottom));min-height:70vh;}
+.barra-app{display:flex;align-items:center;gap:8px;padding:6px 14px;padding-top:calc(6px + env(safe-area-inset-top));background:var(--surface);border-bottom:1px solid var(--border);font-size:12px;color:var(--muted);min-height:34px;}
+.barra-app-logo{width:20px;height:20px;border-radius:5px;object-fit:contain;flex:none;}
+.barra-app-marca{font-weight:800;color:var(--text);letter-spacing:.2px;flex:none;}
+.barra-app-quien{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.barra-app-estado{flex:none;display:flex;align-items:center;gap:5px;font-weight:700;}
+.barra-app-punto{width:8px;height:8px;border-radius:50%;background:var(--safe);}
+.barra-app-estado.aviso{color:var(--gold);} .barra-app-estado.aviso .barra-app-punto{background:var(--gold);}
+.barra-app-estado.mal{color:var(--red);} .barra-app-estado.mal .barra-app-punto{background:var(--red);}
+@media (display-mode: standalone){
+  .app::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:60;}
+  .top-bar,.fam{top:env(safe-area-inset-top,0px);}
+}
 .instalar-btn{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--border);border-radius:12px;font-size:13px;}
 .instalar-pasos{margin:8px 0 0;padding:10px 12px 10px 30px;border:1px solid var(--border);border-radius:12px;font-size:13px;line-height:1.5;color:var(--text);}
 .instalar-pasos li{margin-bottom:4px;}

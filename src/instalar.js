@@ -55,3 +55,14 @@ export async function pedirInstalacion() {
     return r && r.outcome === "accepted" ? "aceptada" : "rechazada";
   } catch { return "no_se_pudo"; }
 }
+
+// LA BARRA DE ARRIBA, SÓLO INSTALADA (Luis, 8 dic: «la siento pelona de arriba»). Al instalarla se va la barra del
+// navegador y arriba no queda nada. Esta barrita dice de qué app es, quién está dentro y si lo capturado ya subió.
+// El estado se dice con lo que el aparato SABE: sin señal · cuántos por subir · al día. No inventa «sincronizado».
+export const PERFIL_EN_LA_BARRA = { admin: "Administración", superadmin: "Administración", encargado: "Encargado", agronomo: "Agronomía", dueno: "Dirección", finanzas: "Finanzas", cuadrilla: "Cuadrilla", externo: "Externo" };
+export function estadoEnLaBarra({ enLinea = true, porSubir = 0, noSubieron = 0 } = {}) {
+  if (noSubieron > 0) return { tono: "mal", dice: noSubieron === 1 ? "1 no subió" : `${noSubieron} no subieron` };
+  if (!enLinea) return { tono: "aviso", dice: porSubir > 0 ? `Sin señal · ${porSubir} por subir` : "Sin señal" };
+  if (porSubir > 0) return { tono: "aviso", dice: `${porSubir} por subir` };
+  return { tono: "bien", dice: "Al día" };
+}
