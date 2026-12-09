@@ -28,6 +28,7 @@ import { fmt, fechaLocal } from "../calculos";
 import { leerPapel } from "../lectorPapeles";
 import { mensajesDeLaCaptura, cuandoDe, origenDelGrupo, decirDelGrupo, numeroEnLaCaptura, quienLoDijo } from "../capturasChat.js";
 import { partirDataUrl, revisarArchivo } from "../archivos.js";
+import { leerCfdi } from "../importacion.js";
 import { contenidoDeArchivo } from "../almacenArchivos.js";
 import { today, atrasInterno, Foto, horaCorta, permisosVivos, costoDe } from "../piezas.jsx";
 
@@ -335,7 +336,33 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
         } catch { /* si no se pudo leer, el mensaje entra "por identificar" */ }
       }
 
+      // LA FACTURA EN LA CONVERSACIÓN (9 dic): el XML de un CFDI se abre aquí mismo, gratis y exacto (sin IA), y sale la
+      // propuesta del gasto para confirmar. Una factura que ya está capturada (mismo folio fiscal) se dice y no se
+      // propone otra vez. De un PDF no se saca el total: se dice y se pide el XML.
+      let papel = null, delArchivo = "";
+      if (doc && !foto) {
+        try {
+          if (/\.xml$/i.test(doc.nombre || "")) {
+            const pd = partirDataUrl(doc.dataUrl), xml = pd ? new TextDecoder("utf-8").decode(pd.bytes) : "";
+            const lect = await leerPapel({ textoArchivo: xml, nombreArchivo: doc.nombre, patrones: data.patrones_lectura || [], sinIA: true });
+            const folio = String(lect?.campos?.uuid || "").toUpperCase(), cf = leerCfdi(xml);
+            const ya = folio ? (data.egresos || []).find(e => String(e.uuid || "").toUpperCase() === folio) : null;
+            const mios = (data.titulares || []).map(t => String(t.rfc || "").toUpperCase()).filter(Boolean);
+            if (ya) delArchivo = `Esa factura ya está registrada: ${ya.concepto || ya.proveedor || "gasto"} del ${ya.fecha}${ya.cancelado ? " (está cancelada)" : ""}. No propuse otro gasto.`;
+            else if (cf.ok && cf.tipo === "nomina") delArchivo = "Es un recibo de nómina timbrado. No crea ningún pago: los pagos se registran en Pagos al personal. Quedó guardado aquí.";
+            else if (cf.ok && cf.tipo === "pago") delArchivo = "Es un complemento de pago, no una compra nueva. No propuse ningún gasto; quedó guardado aquí.";
+            else if (cf.ok && cf.tipo === "egreso") delArchivo = "Es una nota de crédito (devuelve o descuenta), no un gasto nuevo. No propuse nada; quedó guardada aquí.";
+            else if (cf.ok && cf.tipo !== "ingreso") delArchivo = "Es un comprobante fiscal que no es una factura de compra. No propuse ningún gasto; quedó guardado aquí.";
+            else if (cf.ok && mios.includes(cf.emisor.rfc)) delArchivo = "Esa factura la emitió el rancho: es una venta, no un gasto. Las ventas se registran en Finanzas; aquí quedó guardada.";
+            else if (cf.ok && !cf.uuid) delArchivo = "Ese XML no trae folio fiscal (timbre): puede ser una prefactura. No propuse ningún gasto; quedó guardado aquí.";
+            else if (cf.ok && cf.moneda && cf.moneda !== "MXN") delArchivo = `Esa factura está en ${cf.moneda}, no en pesos: el importe no se convierte solo. Captúrala en Finanzas con el tipo de cambio; aquí quedó guardada.`;
+            else if (lect?.ok) papel = { lectura: lect, nombre: doc.nombre };
+            else delArchivo = `No pude leer ese XML como factura${lect?.dice ? `: ${lect.dice}` : "."} Quedó guardado en la conversación.`;
+          } else if (/\.pdf$/i.test(doc.nombre || "") && conAsistente) delArchivo = "De un PDF no saco el total: un número mal leído se ve creíble y nadie lo revisa. Si es una factura, mándame su XML y propongo el gasto; el PDF quedó guardado aquí.";
+        } catch { delArchivo = "No pude abrir ese archivo. Quedó guardado en la conversación."; }
+      }
       const crudo = {
+        ...(papel ? { papel } : {}),
         id: `msj${unico()}${Math.floor(Math.random() * 1000)}`,
         de: { id: session.id, nombre: session.nombre, rol: session.role },
         cuando: new Date().toISOString(),
@@ -426,9 +453,10 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
       // El asistente sólo contesta cuando se le habla.
       if (alAsistente.es) {
         const plan = prepararOperaciones({ mensaje: { id: crudo.id, canal: "chat", de: crudo.de, cuando: crudo.cuando }, entendido: { propuestas: conDestino.filter(x => typeof x.i === "number") } });
-        add("chat", { id: `${crudo.id}r`, de: ASISTENTE, delAsistente: true, cuando: new Date(Date.now() + 1).toISOString(), texto: !plan.propuestas.length && conDestino.length ? "Leí lo que mandaste y dejé una propuesta. Revísala antes de confirmar." : !plan.propuestas.length && foto && !crudo.texto ? "Guardé la foto sin leerla. Si es un papel, toca «Leer este papel con IA»; si es una captura de un chat, toca «Es captura de un chat»: cada mensaje que traiga algo se vuelve propuesta." : !plan.propuestas.length && doc ? "Guardé el documento en esta conversación. Para que entre a los registros, súbelo en «Importar documentos»." : respuestaDelAsistente({ plan, relacion }), conversacion: conv.id, canal: "chat", propuestas: [], tipo: "texto", estado: "platica", fecha: today(), deQuien: ASISTENTE.nombre, respondeA: crudo.id });
+        add("chat", { id: `${crudo.id}r`, de: ASISTENTE, delAsistente: true, cuando: new Date(Date.now() + 1).toISOString(), texto: delArchivo ? delArchivo : !plan.propuestas.length && conDestino.length ? (papel ? "Abrí la factura (su XML, sin costo y exacto) y dejé la propuesta del gasto. Revísala antes de confirmar." : "Leí lo que mandaste y dejé una propuesta. Revísala antes de confirmar.") : !plan.propuestas.length && foto && !crudo.texto ? "Guardé la foto sin leerla. Si es un papel, toca «Leer este papel con IA»; si es una captura de un chat, toca «Es captura de un chat»: cada mensaje que traiga algo se vuelve propuesta." : !plan.propuestas.length && doc ? "Guardé el documento en esta conversación. Para que entre a los registros, súbelo en «Importar documentos»." : respuestaDelAsistente({ plan, relacion }), conversacion: conv.id, canal: "chat", propuestas: [], tipo: "texto", estado: "platica", fecha: today(), deQuien: ASISTENTE.nombre, respondeA: crudo.id });
       }
 
+      if (delArchivo && !alAsistente.es) avisar(delArchivo);
       setTexto(""); setFoto(null); setAudio(null); setDoc(null);
     } finally { setMandando(false); }
   };
@@ -530,6 +558,8 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
           </div>
         )}
         {pr.monto != null && <div className="text-xs">Monto: {fmt(pr.monto)}</div>}
+        {pr.deQue === "archivo" && <div className="text-xs">{pr.proveedor ? `De: ${pr.proveedor}. ` : ""}{pr.campos?.fecha ? `Fecha de la factura: ${pr.campos.fecha}. ` : ""}{(pr.renglones || []).map(x => x?.concepto).filter(Boolean).slice(0, 2).join(" · ")}</div>}
+        {pr.deQue === "archivo" && pr.campos?.uuid && <div className="text-xs text-muted">Folio fiscal …{String(pr.campos.uuid).slice(-12)}. Sale del XML: los datos son exactos.</div>}
         {(pr.personas || []).length > 0 && <div className="text-xs">Gente: {pr.personas.map(x => x.nombre).join(", ")}</div>}
         {(pr.falta || []).length > 0 && (
           <div className="text-xs" style={{ color: "var(--gold)" }}>Falta: {pr.falta.join(", ")}.</div>

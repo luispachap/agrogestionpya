@@ -894,6 +894,19 @@ Usuarios reales de la app:
   eventos (no es dinero). `pruebas/funcion_opinion.test.mjs` (sin red); recorrido: `auditoria_visitas` (40).
   **Sin estrenar con la IA de verdad.** Análisis de hoja: `clase: "hoja"` en `nutri_analisis` (no cuenta para el
   balance; viaja en el expediente).
+- **`src/capasMapa.js`: LAS CAPAS DEL MAPA (9 dic).** En «Capas del mapa» se escoge QUÉ dice el color de cada parcela:
+  cultivo (lo de siempre), días sin revisión, días sin riego, gastado por hectárea o kilos por hectárea. Cada capa lee
+  la cuenta de su pantalla (`ultimasRevisiones`, `ultimoRiego`, `costoDe`, `rendimientoPorBascula`); lo que no se sabe
+  va en GRIS con su porqué, nunca un cero pintado; la de dinero sólo existe para quien tiene Finanzas o Reportes
+  (`capasPara`); días van de verde a rojo, dinero y kilos de claro a oscuro (más no es peor); los tonos se reparten por
+  posición (`tonos`). No dice qué hacer (hay prueba). **Una capa nueva se agrega a `CAPAS` con sus `pantallas`.**
+  Recorrido: `mapa_navegador` (29).
+- **LA FACTURA EN LA CONVERSACIÓN (9 dic).** Un XML de CFDI adjunto en Mensajes se abre en el aparato (`leerPapel` con
+  `textoArchivo`, sin IA) y viaja como `m.papel.lectura` (chat.js lo trata igual que la foto leída; `deQue:
+  "archivo"`): sale la propuesta del gasto con total, proveedor, fecha y folio, y al confirmar queda el gasto con
+  `uuid` y `tieneComprobanteFiscal` (`confirmarDelChat`). El mismo folio fiscal ya capturado NO se propone otra vez;
+  nómina, complemento de pago, nota de crédito, venta emitida por un titular, sin timbre o en otra moneda: se dice qué
+  es y no se propone gasto. **De un PDF no se saca el total** (se pide el XML). Recorrido: `dicho_navegador` (75).
 - Qué hacen otros programas agrícolas y qué se trajo de ellos: `docs/OTROS-PROGRAMAS.md`.
 - **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
   `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito

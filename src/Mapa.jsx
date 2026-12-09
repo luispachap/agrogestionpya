@@ -22,6 +22,9 @@ import { buscarEscenas, leerRecorte } from "./lectorSatelite.js";
 import { listaDelRecorrido, siguienteDelRecorrido, resumenDelRecorrido } from "./recorrido.js";
 import { cultivoEn } from "./ciclos.js";
 import PanelSatelite from "./Satelite.jsx";
+import { capaDelMapa, capasPara } from "./capasMapa.js";
+import { PANTALLAS_DE } from "./menu.js";
+import { costoDe } from "./piezas.jsx";
 
 export const CAPAS_BASE = {
   satelite: { nombre: "Satélite", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", opciones: { maxZoom: 21, maxNativeZoom: 18, attribution: "Imagen: Esri, Maxar, Earthstar Geographics" } },
@@ -46,6 +49,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
   const [sel, setSel] = useState(null);                     // id de la parcela tocada
   const [edit, setEdit] = useState(null);                   // { de, pts, gps: n, vSel }
   const [panel, setPanel] = useState(null);                 // "faltan" | "capas" | null
+  const [capa, setCapa] = useState("cultivo");              // qué dice el color de cada parcela (capasMapa.js)
   const [dice, setDice] = useState("");
   const [motivo, setMotivo] = useState(null);               // texto del motivo al quitar un límite
   const [imp, setImp] = useState(null);                     // { archivo, figuras: [{..., parcelaId}], avisos, descartadas }
@@ -93,6 +97,11 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
     capas.current.fondo = L.tileLayer(CAPAS_BASE[base].url, CAPAS_BASE[base].opciones).addTo(m); capas.current.fondo.bringToBack();
   }, [base]);   // eslint-disable-line
 
+  // QUÉ DICE EL COLOR (capasMapa.js): por cultivo, o por una cifra que ya calcula su pantalla. Lo que no se sabe, gris.
+  const pantallasDelRol = PANTALLAS_DE[session?.role] || [];
+  const capasQueHay = useMemo(() => capasPara(pantallasDelRol), [session?.role]);   // eslint-disable-line
+  const pintado = useMemo(() => capaDelMapa(capa, { parcelas: visibles, data, hoy, pantallasDelRol, costoDe: (per) => costoDe(data, per) }), [capa, visibles, data, hoy]);   // eslint-disable-line
+
   /* ── ranchos y parcelas ── */
   useEffect(() => {
     const m = mapa.current; if (!m || !L) return;
@@ -107,9 +116,9 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
       const l = limiteDe(limites, "parcela", p.id), ce = cultivoEn(data.siembras || [], p.id, hoy), nombre = ce.cultivos.join(" + ") || "";
       if (l) {
         if (edit?.de.tipo === "parcela" && edit.de.id === p.id) continue;
-        const color = colorDeCultivo(nombre), es = sel === p.id;
-        const pol = L.polygon([l.anillo, ...l.huecos], { color: es ? "#fff" : color, weight: es ? (sat ? 2.5 : 4) : 2.5, fillColor: color, fillOpacity: es ? (sat ? 0 : 0.42) : 0.22 }).addTo(c.parcelas);
-        if (!(es && sat)) pol.bindTooltip(`<b>${escapar(p.nombre)}</b><br>${escapar(nombre || "sin ciclo vigente")} · ${ha(l.ha)}`, { permanent: true, direction: "center", className: "mp-rotulo" });
+        const dato = pintado?.porParcela.get(p.id) || null, color = dato ? dato.color : colorDeCultivo(nombre), es = sel === p.id;
+        const pol = L.polygon([l.anillo, ...l.huecos], { color: es ? "#fff" : color, weight: es ? (sat ? 2.5 : 4) : 2.5, fillColor: color, fillOpacity: es ? (sat ? 0 : 0.42) : dato ? 0.5 : 0.22 }).addTo(c.parcelas);
+        if (!(es && sat)) pol.bindTooltip(`<b>${escapar(p.nombre)}</b><br>${dato ? escapar(dato.dice) : `${escapar(nombre || "sin ciclo vigente")} · ${ha(l.ha)}`}`, { permanent: true, direction: "center", className: "mp-rotulo" });
         pol.on("click", (ev) => { if (editRef.current || varaRef.current) return; if (recorridoRef.current) { L.DomEvent.stopPropagation(ev); irA(p.id); return; } L.DomEvent.stopPropagation(ev); if (p.id !== sel) setSat(false); setSel(p.id); setPanel(null); });
       } else if (esPunto(p)) {
         const mk = L.circleMarker([Number(p.lat), Number(p.lng)], { radius: 8, color: "#fff", weight: 2, fillColor: "#000", fillOpacity: 0.35, dashArray: "3 3" }).addTo(c.puntos);
@@ -117,7 +126,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
         mk.on("click", (ev) => { if (editRef.current || varaRef.current) return; L.DomEvent.stopPropagation(ev); if (recorridoRef.current) { irA(p.id); return; } setSel(p.id); setPanel(null); });
       }
     }
-  }, [limites, visibles, sel, sat, rancho, edit?.de?.id, data.siembras]);   // eslint-disable-line
+  }, [limites, visibles, sel, sat, rancho, edit?.de?.id, data.siembras, pintado]);   // eslint-disable-line
 
   /* ── el trazo que se está haciendo ── */
   useEffect(() => {
@@ -361,6 +370,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
           <b>{edit.corrige ? "Corrigiendo" : "Trazando"} el límite de {nombreDe(edit.de)}</b>
           <div>{edit.pts.length < 3 ? `Toca cada esquina sobre la imagen, en el orden en que se recorre la orilla. Llevas ${edit.pts.length}.` : revision && !revision.ok ? revision.dice : `${edit.pts.length} esquinas · ${ha(medida.ha)} (${medida.m2.toLocaleString("es-MX")} m²). Arrastra una esquina para afinarla.`}</div>
         </div>}
+        {pintado && !sat && !edit && panel !== "capas" && <button className="mp-aviso mp-capa" style={{ textAlign: "left", fontFamily: "inherit", cursor: "pointer" }} aria-label="Capa activa" onClick={() => setPanel("capas")}><b>Color: {capasQueHay.find(c => c.id === capa)?.nombre}</b> · tocar para ver la leyenda o cambiarla</button>}
         {sat && capaSat && !edit && <div className="mp-aviso mp-capa" role="status"><b>Encima: Sentinel-2 del {DIA(capaSat.dia)}</b> ({capaSat.vista === "color" ? "color real" : capaSat.vista === "ndvi" ? "vigor" : "humedad"}, para análisis). El fondo es otra imagen, sin fecha.</div>}
         {dice && <div className="mp-dice" role="status" onClick={() => setDice("")}>{dice}</div>}
       </div>
@@ -375,10 +385,18 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
 
       {/* capas */}
       {panel === "capas" && <div className="mp-hoja mp-chica">
-        <div className="mp-hoja-titulo">Fondo del mapa</div>
+        {capasQueHay.length > 1 && <>
+          <div className="mp-hoja-titulo">Qué dice el color</div>
+          <div className="mp-fila" role="group" aria-label="Qué dice el color">{capasQueHay.map(c => <button key={c.id} className={`mp-pildora${capa === c.id ? " activa" : ""}`} aria-pressed={capa === c.id} onClick={() => setCapa(c.id)}>{c.nombre}</button>)}</div>
+          {pintado && <div aria-label="Leyenda de la capa" style={{ marginTop: 8 }}>
+            <div className="mp-fila">{pintado.leyenda.map(x => <span key={x.texto} className="mp-leyenda"><i style={{ background: x.color }} />{x.texto}</span>)}</div>
+            <div className="mp-nota">{pintado.nota} Sólo se pintan las parcelas que tienen su límite en el mapa.</div>
+          </div>}
+        </>}
+        <div className="mp-hoja-titulo" style={{ marginTop: capasQueHay.length > 1 ? 10 : 0 }}>Fondo del mapa</div>
         <div className="mp-fila">{Object.entries(CAPAS_BASE).map(([k, c]) => <button key={k} className={`mp-pildora${base === k ? " activa" : ""}`} onClick={() => setBase(k)}>{c.nombre}</button>)}</div>
         <div className="mp-nota">La imagen de satélite del fondo es un mosaico de fechas distintas (puede tener meses o años). Sirve para ubicar y trazar; no dice cómo está hoy el cultivo. Para eso está «Satélite», en la ficha de cada parcela: imágenes con fecha, para análisis.</div>
-        {Object.keys(Object.fromEntries(visibles.map(p => [cultivoEn(data.siembras || [], p.id, hoy).cultivos.join(" + "), 1]))).length > 0 && <>
+        {!pintado && Object.keys(Object.fromEntries(visibles.map(p => [cultivoEn(data.siembras || [], p.id, hoy).cultivos.join(" + "), 1]))).length > 0 && <>
           <div className="mp-hoja-titulo" style={{ marginTop: 10 }}>Colores</div>
           <div className="mp-fila">{[...new Set(visibles.filter(p => limiteDe(limites, "parcela", p.id)).map(p => cultivoEn(data.siembras || [], p.id, hoy).cultivos.join(" + ")))].map(n => <span key={n || "sin"} className="mp-leyenda"><i style={{ background: colorDeCultivo(n) }} />{n || "Sin ciclo vigente"}</span>)}</div>
         </>}

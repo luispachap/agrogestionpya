@@ -107,6 +107,22 @@ with sync_playwright() as p:
     ev = de(pg, "limite_geo"); u = ev[-1]["datos"]
     caso("se guarda sólo lo que la persona asignó, con el nombre del archivo", len(ev) == 3 and u["de"]["id"] == "p2" and u["fuente"] == "archivo" and u["archivo"] == "ranchos.kml", {k: v for k, v in u.items() if k != "anillo"})
     caso("el mapa ya tiene las dos parcelas", "2 de 2 parcelas con límite" in pg.locator(".mp-pagina").inner_text())
+    # ── LAS CAPAS (9 dic): qué dice el color de cada parcela, con la cuenta que ya hace su pantalla ──
+    def abrir_capas(x):
+        if x.get_by_role("group", name="Qué dice el color").count() == 0: x.get_by_label("Capas del mapa").click(); x.wait_for_timeout(300)
+    rotulos = lambda x: plano(" ## ".join(x.locator(".mp-rotulo").all_inner_texts()))
+    abrir_capas(pg); grupo = pg.get_by_role("group", name="Qué dice el color")
+    caso("el administrador puede escoger qué dice el color, y de entrada es el cultivo", [b_.inner_text() for b_ in grupo.get_by_role("button").all()] == ["Cultivo", "Días sin revisión", "Días sin riego", "Gastado por hectárea", "Kilos por hectárea"] and "Ajo" in rotulos(pg), rotulos(pg))
+    grupo.get_by_role("button", name="Gastado por hectárea").click(); pg.wait_for_timeout(500); r = rotulos(pg); ley = pg.get_by_label("Leyenda de la capa").inner_text()
+    caso("por lo gastado: la parcela con costo dice sus pesos por hectárea y la que no tiene nada lo dice, sin un cero", "PARCELA UNO" in r and "por hectárea" in r and "$" in r and "sin costo registrado" in r and "$0" not in r, r)
+    caso("la leyenda dice de qué año es y que más oscuro no es peor", "Costo completo de 2026" in ley and "no peor" in ley and "Sin costo o sin hectáreas" in ley, plano(ley))
+    grupo.get_by_role("button", name="Días sin revisión").click(); pg.wait_for_timeout(500); r = rotulos(pg)
+    caso("por revisión: sin ninguna revisión registrada lo dice así, no como abandono", r.count("sin revisión registrada") == 2 and "nadie ha ido" in pg.get_by_label("Leyenda de la capa").inner_text(), r)
+    pg.get_by_label("Capas del mapa").click(); pg.wait_for_timeout(300)
+    caso("con una capa puesta, el mapa dice cuál es aunque se cierre el panel", "Color: Días sin revisión" in pg.get_by_label("Capa activa").inner_text())
+    pg.get_by_label("Capa activa").click(); pg.wait_for_timeout(300); pg.get_by_role("group", name="Qué dice el color").get_by_role("button", name="Cultivo").click(); pg.wait_for_timeout(400)
+    caso("y se regresa al color por cultivo", "Ajo" in rotulos(pg) and pg.get_by_label("Leyenda de la capa").count() == 0, rotulos(pg))
+    pg.get_by_label("Capas del mapa").click(); pg.wait_for_timeout(200)
     caso("el mapa no creó gastos, actividades ni pagos", pg.evaluate("() => [window.__agroDatos.egresos.length, window.__agroDatos.actividades.length, (window.__agroDatos.eventos || []).filter(e => e.tipo !== 'limite_geo').length]") == [1, 4, 0])
     caso("nada tronó (administrador)", not g["trono"](pg) and not pg.errs, pg.errs[:2])
     # el encargado ve y no traza
@@ -114,5 +130,8 @@ with sync_playwright() as p:
     t = pg2.locator(".mp-pagina").inner_text()
     pg2.get_by_label("Parcelas sin límite").click(); pg2.wait_for_timeout(300); h = pg2.locator(".mp-hoja").inner_text()
     caso("el encargado ve el mapa pero no traza límites ni ve dinero", "Mapa del rancho" in t and pg2.get_by_role("button", name="Trazar").count() == 0 and "Los traza un administrador" in h and not pg2.errs, plano(h)[:300])
+    pg2.get_by_label("Parcelas sin límite").click(); pg2.wait_for_timeout(200); pg2.get_by_label("Capas del mapa").click(); pg2.wait_for_timeout(300)
+    nombres = [b_.inner_text() for b_ in pg2.get_by_role("group", name="Qué dice el color").get_by_role("button").all()]
+    caso("al encargado no se le ofrece la capa de dinero", "Cultivo" in nombres and "Días sin riego" in nombres and "Gastado por hectárea" not in nombres, nombres)
     b.close()
 print(f"\n{sum(res)}/{len(res)} pasan"); sys.exit(0 if all(res) else 1)

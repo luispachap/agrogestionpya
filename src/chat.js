@@ -225,7 +225,7 @@ const enPalabras = (campo) => EN_PALABRAS[campo] || campo;
 // texto son dos frases distintas —"se compró diésel" y "se pagó la comida"— y
 // marcarlos sería una alarma falsa, que es justo lo que enseña a ignorar las
 // alarmas.
-const ladoDe = (p) => (p?.deQue === "foto" ? "foto" : "dicho");
+const ladoDe = (p) => (p?.deQue === "foto" || p?.deQue === "archivo" ? "foto" : "dicho");
 
 export function posiblesDuplicados(propuestas, { mismoMensaje = false } = {}) {
   const movs = (propuestas || []).filter(p => p && p.tipo !== "nota");
@@ -352,15 +352,16 @@ export function clasificarMensaje({ mensaje, personas, parcelas, insumos, hoy } 
   }
 
   /* ── La foto de un papel, ya leída por el lector ── */
-  if (m.foto?.lectura) {
-    const l = m.foto.lectura;
+  // …o un archivo (el XML de una factura) que el aparato abrió sin costo: `m.papel` (9 dic). Mismo camino.
+  if (m.foto?.lectura || m.papel?.lectura) {
+    const l = m.foto?.lectura || m.papel.lectura;
     const tipo = PAPEL_A_MOVIMIENTO[l.tipo] || null;
     if (l.ok && tipo) {
       const c = l.campos || {};
       const falta = (l.noSeLeyo || []).map(enPalabras);
       const p = {
         id: `${m.id || "msj"}:papel`,
-        tipo, deQue: "foto",
+        tipo, deQue: m.foto?.lectura ? "foto" : "archivo",
         fecha: c.fecha || dia,
         campos: c,
         // Los renglones que el lector SÍ devolvió viajan pegados. Antes se

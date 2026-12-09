@@ -193,5 +193,39 @@ with sync_playwright() as p:
     bur, t = decir(y, "Hoy terminamos tres reguladores de deshierbe en San Felipe 4 con cinco personas.")
     caso("un registro dicho sigue entrando como registro, no como pregunta", guardar(bur).count() == 1 and "3 reguladores" in t, plano(t)[-300:])
     caso("nada tronó con las preguntas (encargado)", not y.errs and not g["trono"](y), y.errs[:2])
+    # ── LA FACTURA EN LA CONVERSACIÓN (9 dic): el XML se abre en el aparato, sin IA, y sale la propuesta del gasto ──
+    import tempfile as _tf, pathlib as _pl2
+    D = _pl2.Path(_tf.mkdtemp())
+    def cfdi(nombre, uuid, tipo="I", total="37600.00", moneda="MXN", emisor="AAA010101AAA", timbre=True):
+        (D / nombre).write_text(f"""<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Fecha="2026-11-21T10:00:00" Folio="881" SubTotal="32413.79" Total="{total}" Moneda="{moneda}" TipoDeComprobante="{tipo}" FormaPago="03">
+<cfdi:Emisor Rfc="{emisor}" Nombre="AGROINSUMOS INVENTADOS SA DE CV"/><cfdi:Receptor Rfc="XAXX010101000" Nombre="RECEPTOR DE PRUEBA"/>
+<cfdi:Conceptos><cfdi:Concepto Descripcion="UREA 46% BULTO 50 KG" Cantidad="40" ValorUnitario="810.34" Importe="32413.79" ClaveProdServ="10171500"/></cfdi:Conceptos>
+<cfdi:Complemento>{f'<tfd:TimbreFiscalDigital UUID="{uuid}" FechaTimbrado="2026-11-21T10:01:00"/>' if timbre else ''}</cfdi:Complemento></cfdi:Comprobante>""", encoding="utf8"); return str(D / nombre)
+    def mandar_archivo(z, ruta):
+        z.evaluate("p => window.__agroIr(p)", "home"); z.wait_for_timeout(250); z.evaluate("p => window.__agroIr(p)", "dictado"); z.wait_for_timeout(600)
+        z.get_by_label("Adjuntar documento").set_input_files(ruta); z.wait_for_timeout(400); z.get_by_role("button", name="Mandar").click(); z.wait_for_timeout(1200)
+        return z.locator(".msj-burbuja.mio").last, z.locator(".msj-burbuja.asistente").last.inner_text()
+    U = "A1B2C3D4-0000-4000-8000-AAAAAAAAAAAA"
+    x.evaluate("""() => { window.__pedidosIA = []; window.__agroEntender = async (p) => { window.__pedidosIA.push(p); return { ok: false }; }; }""")
+    c0 = cuenta(x); bur, r = mandar_archivo(x, cfdi("factura.xml", U)); t = bur.inner_text()
+    caso("el XML de una factura sale como propuesta de gasto con su total y su proveedor, sin llamar a ningún modelo", "Abrí la factura" in r and "37,600" in t and "AGROINSUMOS INVENTADOS" in t and x.evaluate("() => window.__pedidosIA.length") == 0, plano(t)[-500:] + " ## " + plano(r))
+    caso("abrirla no guardó nada todavía", cuenta(x)["egr"] == c0["egr"])
+    bur.get_by_role("button", name="Sí, así fue").click(); x.wait_for_timeout(900)
+    eg = x.evaluate("u => (window.__agroDatos.egresos || []).filter(e => e.uuid === u)", U)
+    caso("al confirmar queda UN gasto con el total exacto, la fecha de la factura, su proveedor y su folio fiscal", len(eg) == 1 and eg[0]["monto"] == 37600 and eg[0]["fecha"] == "2026-11-21" and eg[0]["proveedor"] == "AGROINSUMOS INVENTADOS SA DE CV" and eg[0].get("tieneComprobanteFiscal") is True and "UREA" in eg[0]["concepto"], eg)
+    bur, r = mandar_archivo(x, cfdi("factura-otra-vez.xml", U))
+    caso("la misma factura mandada otra vez no se propone: dice que ya está registrada", "ya está registrada" in r and bur.get_by_role("button", name="Sí, así fue").count() == 0 and cuenta(x)["egr"] == c0["egr"] + 1, plano(r))
+    bur, r = mandar_archivo(x, cfdi("nomina.xml", "B1B2C3D4-0000-4000-8000-BBBBBBBBBBBB", tipo="N"))
+    caso("un recibo de nómina no crea ningún pago ni gasto, y lo dice", "recibo de nómina" in r and "Pagos al personal" in r and cuenta(x)["egr"] == c0["egr"] + 1, plano(r))
+    bur, r = mandar_archivo(x, cfdi("credito.xml", "C1B2C3D4-0000-4000-8000-CCCCCCCCCCCC", tipo="E"))
+    caso("una nota de crédito no es un gasto nuevo", "nota de crédito" in r and bur.get_by_role("button", name="Sí, así fue").count() == 0, plano(r))
+    bur, r = mandar_archivo(x, cfdi("dolares.xml", "D1B2C3D4-0000-4000-8000-DDDDDDDDDDDD", moneda="USD"))
+    caso("una factura en dólares no se convierte sola", "está en USD" in r and bur.get_by_role("button", name="Sí, así fue").count() == 0, plano(r))
+    bur, r = mandar_archivo(x, cfdi("prefactura.xml", "", timbre=False))
+    caso("un XML sin timbre no se toma como factura", "no trae folio fiscal" in r and bur.get_by_role("button", name="Sí, así fue").count() == 0, plano(r))
+    (D / "factura.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")
+    bur, r = mandar_archivo(x, str(D / "factura.pdf"))
+    caso("de un PDF no se saca el total: lo dice y pide el XML", "De un PDF no saco el total" in r and "XML" in r and cuenta(x)["egr"] == c0["egr"] + 1, plano(r))
+    caso("nada tronó con las facturas", not x.errs and not g["trono"](x), x.errs[:2])
     b.close()
 print(f"\n{sum(res)}/{len(res)} pasan"); sys.exit(0 if all(res) else 1)

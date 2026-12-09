@@ -236,7 +236,11 @@ export function confirmarDelChat({ mensaje, propuesta, quien, hoy, cuando, parce
   }
   if (tipo === "gasto") {
     if (pr.monto == null) return { ok: false, falta: ["cuánto costó"], dice: "Falta cuánto costó: el total sale del papel o se pregunta, no se supone." };
-    return una("egresos", { ...comun, concepto: (frase || "Gasto del chat").slice(0, 90), monto: pr.monto, categoria: "insumos", proveedor: pr.proveedor || "" });
+    // De una factura abierta (XML o QR) se guarda también su folio fiscal: así no se captura dos veces y se sabe que
+    // tiene comprobante. El concepto sale de sus renglones, no se inventa.
+    const c = pr.campos || {}, deLaFactura = (pr.renglones || []).map(x => x?.concepto).filter(Boolean).slice(0, 3).join(" · ");
+    return una("egresos", { ...comun, concepto: (frase || deLaFactura || (pr.proveedor ? `Factura de ${pr.proveedor}` : "Gasto del chat")).slice(0, 90), monto: pr.monto, categoria: "insumos", proveedor: pr.proveedor || "",
+      ...(c.uuid ? { uuid: String(c.uuid).toUpperCase(), tieneComprobanteFiscal: true, ...(c.rfc ? { rfcEmisor: String(c.rfc).toUpperCase() } : {}), ...(c.folio ? { folio: c.folio } : {}) } : {}) });
   }
   return una("bitacora", { ...comun, nota: frase || "(del chat)", ...(pr.tipo && pr.tipo !== "nota" ? { sonabaA: pr.tipo } : {}) });
 }
