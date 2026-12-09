@@ -822,6 +822,31 @@ Usuarios reales de la app:
 - **Una aplicación DICHA al asistente** (`loDichoDeAplicacion`): sigue sin registrarse hablando, pero el mensaje
   ofrece «Abrir Aplicaciones con esto ya puesto» (`onIr("aplicaciones", { dicho })`): parcela (sólo si es una, y
   «Rancho 10» no es «Rancho 1»), clase y lo dicho como nota. La dosis la pone la persona.
+- **`src/ordenExcel.js`: LA ORDEN SEMANAL DE EXCEL** (la hoja «sem. NN» de Fito: un cuadro por parcela, lado a lado y en
+  pisos). `leerOrdenSemanal` lee sólo lo que trae dosis; `proponerParcela` propone la parcela sólo si lo escrito casa con
+  UNA («R4» = Rancho 4, «53» = El 53; «GÜERO(52)» con dos Güeros no se escoge); los «extras» vienen sin unidad y sólo
+  pasan si la persona dice litros o kilos; las hectáreas de la hoja se PROPONEN para la parcela que no las tiene (casilla
+  a la vista); el cuadro de existencias de la hoja no se lee. Pasa a la orden nueva, que se revisa y se guarda como
+  siempre (`nutri_orden`). El mismo «Escoger el archivo» reconoce bitácora, orden y hoja de pesticidas.
+- **`src/pesticidasExcel.js`**: de la hoja de pesticidas por el riego sólo sale el CATÁLOGO (la hoja no dice la parcela,
+  así que no entra ninguna aplicación): producto, función, ingrediente activo y dosis; entra sin existencia, sin costo y
+  sin reentrada (eso es de la etiqueta). Una dosis ilegible («.0.2») no se supone.
+- **Micronutrientes** (`MICROS`, `TODOS`, `nutrientesConAlgo` en `nutricion.js`): Fe, Mn, Zn, Cu, B, Mo cuentan igual, en
+  milésimas de kilo, y sólo se enseñan donde alguien dijo algo de ellos. **En una tabla usa `nutrientesConAlgo`, no
+  `TODOS`** (doce columnas no caben en el teléfono).
+- **`src/climaHistorico.js`: EL CLIMA DE ENTONCES** (Fito, 8 dic). Para las fechas de un ciclo de la bitácora, cómo
+  estuvo cada día (y los tres siguientes) y el resumen del periodo. Sale del archivo histórico de Open-Meteo (reanálisis
+  ERA5, unos cinco días de atraso): es una ESTIMACIÓN para ese lugar, no una estación del rancho ni el INIFAP, y se
+  dice. Se pide cuando la persona lo toca, sólo con el rancho ubicado; no guarda nada y **sólo dice cómo estuvo, nunca
+  por qué pasó algo** (hay prueba). Ninguna prueba toca el servicio real.
+- **`src/entender.js` + `src/entenderRed.js` + `supabase/functions/entender-mensaje/`: PEDIRLE A LA IA QUE ENTIENDA UN
+  MENSAJE** (Luis, 9 dic). En la conversación con AgroGestión, un mensaje que las reglas no reconocieron ofrece
+  «Pedirle a la IA que lo entienda». **Sólo cuando la persona lo toca** (hay prueba: mandar no la llama). Viajan la
+  frase y los NOMBRES de parcelas, actividades y productos (no personas; los números largos se tapan en el servidor).
+  Lo que contesta regresa como BORRADOR a la caja de texto: la persona lo lee y lo manda, y entonces lo leen las reglas
+  de siempre. Un número que la IA puso y no venía se avisa. Haiku, 500 unidades de salida, tope del MES
+  (`reservar_ia_mes`, operación `entender_mensaje`); la misma frase no se paga dos veces.
+  `pruebas/funcion_entender.test.mjs` (sin red). **Desplegada el 9 dic; sin estrenar con la IA de verdad.**
 - Qué hacen otros programas agrícolas y qué se trajo de ellos: `docs/OTROS-PROGRAMAS.md`.
 - **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
   `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito

@@ -12,6 +12,7 @@ Mensajes entre personas, mensajes a AgroGestión, propuestas, preguntas de lo qu
 |---|---|---|---|
 | `leer-papel` | Alguien pide leer una foto (botón del mensaje, o la pantalla de Papeles) | Haiku; Sonnet sólo si lo pide un administrador | Mensual (hoja 50) |
 | `interpretar-documento` | «Lectura con IA» en Importar documentos | Haiku; Sonnet a petición | Dos a la vez: total de 4 USD (hoja 44) Y el mensual (hoja 51) |
+| `entender-mensaje` | En la conversación con AgroGestión, alguien toca «Pedirle a la IA que lo entienda» en un mensaje que las reglas no reconocieron. Regresa un borrador; no registra | Haiku, salida corta (menos de una milésima de dólar por mensaje) | Mensual (hoja 50), operación `entender_mensaje` |
 
 No instaladas (no pueden gastar): `oir-audio`, `revisar-parcela`, `whatsapp-entrada`.
 `comprobar-ia`: sirvió para las comprobaciones reales del 20 nov. Está **apagada** (contesta «cerrada» y no hace nada
