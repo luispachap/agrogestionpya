@@ -1049,6 +1049,13 @@ Usuarios reales de la app:
   archivo (~430 kB menos en el principal). **Nunca `import * as XLSX` arriba de un archivo**: toda función que la use
   es `async` y empieza con `const XLSX = await cargarXlsx()`. A administradores y Finanzas se les baja sola a los 15 s
   con señal, para tenerla guardada sin internet; quien la pide por primera vez sin señal recibe el aviso.
+- **`src/instalar.js` + `<InstalarLaApp>` (piezas.jsx): INSTALAR AGROGESTIÓN (Luis, 8 dic: «ponerle un acceso directo
+  no es instalarla»).** En la pantalla de entrada y arriba del Menú. En Android el botón pide la instalación de verdad
+  (la que deja la app entre las aplicaciones, no el acceso directo), y sólo sale cuando Chrome avisó que se puede
+  (`beforeinstallprompt`, que se guarda al arrancar con `escucharInstalacion`). En iPhone no hay instalación de un
+  toque: el botón enseña los pasos (Safari → Compartir → «Agregar a inicio»). Ya instalada, o donde no se puede, no
+  sale nada. Recorrido: `pruebas/instalar_navegador.py` (11), con el aviso del navegador de IMITACIÓN: sin probar en un
+  teléfono real. Google Play quedó en «todavía no» (25 USD y trámites; decide Luis).
 - **`src/version.js`: HAY UNA VERSIÓN NUEVA** (`<AvisoVersionNueva>`, arriba de la app y de la pantalla de entrada). La
   app toma la versión nueva al abrirse; la que se deja abierta pregunta cada diez minutos (a la vista y con señal) por
   `DONDE_PREGUNTAR` — **nunca `/index.html` a secas**: el trabajador de servicio lo guardaría como portada sin sus

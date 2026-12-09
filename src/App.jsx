@@ -77,7 +77,8 @@ import { hayVersionNueva, tocaRevisarVersion, DONDE_PREGUNTAR } from "./version.
 import { coincide, subDeParcela, ultimaDe, seDeshace, deshecha } from "./facilidad.js";
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, tocaBajarMensajes, mensajesQueFaltan, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo } from "./maquinaria.js";
-import { TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, DialogosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
+import { escucharInstalacion } from "./instalar.js";
+import { InstalarLaApp, TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, DialogosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
 import { perezosa, precargar, bajarTodas } from "./perezosa.jsx";
 
 // Las pantallas que se bajan hasta que se abren. Cada una vive en src/pantallas/ con lo que sólo ella usa.
@@ -143,6 +144,7 @@ const Bitacora = perezosa("Bitacora", () => import("./pantallas/Bitacora.jsx"), 
 // Aplicar el tema guardado (oscuro/claro) antes del primer render.
 aplicarTemaGuardado();
 vigilarFallos();   // lo que nadie atrape queda anotado (src/fallos.js)
+escucharInstalacion();   // el aviso de «se puede instalar» llega una vez, antes de pintar (src/instalar.js)
 // Todo campo de número abre el teclado de números (en iPhone, sin esto sale el de letras con números arriba), y al
 // tocarlo queda seleccionado lo que traía: escribir encima lo reemplaza, no hay que borrar primero.
 if (typeof document !== "undefined") document.addEventListener("focusin", (e) => {
@@ -2385,6 +2387,7 @@ function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosListos = 
         )}
         {!puerta.ok && !crear && !cred && !externo && <div className="text-xs text-muted mt-2" style={{ textAlign: "center" }}>¿Sólo vienes a checar? {puerta.dice}</div>}
         </>}
+        <InstalarLaApp estilo={{ marginTop: 14 }} />
       </div>
     </div>
   );
@@ -2779,6 +2782,7 @@ function MenuTodo({ acomodar: empiezaAcomodando }) {
           </div>
         )}
         {dice && <div className="mn-ayuda" style={{ color: "var(--gold)" }}>{dice}</div>}
+        {!q.trim() && !acomodar && <InstalarLaApp estilo={{ marginBottom: 12 }} />}
         {quitadas.length > 0 && <div className="mn-grupo abierto mn-quitadas"><TarjetasQuitadas lista={quitadas} alPoner={ponerEnInicio} /></div>}
 
         {acomodar && !hallados && enInicio.length > 0 && (

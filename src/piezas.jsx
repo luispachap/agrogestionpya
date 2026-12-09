@@ -2,6 +2,7 @@
 // docs/PARTIR-APP.md) TAL CUAL, en el mismo orden, sólo con «export». Lo que aquí vive no depende de ninguna pantalla:
 // por eso una pantalla puede salir a su propio archivo y traer de aquí lo que necesita.
 import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./avisar.js";
+import { comoSeInstala, hayAvisoDeInstalar, alCambiarInstalacion, pedirInstalacion } from "./instalar.js";
 import { unico, idDeCosecha, registrosVivos, revisarCultivo } from "./calculos.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS } from "./eventos.js";
@@ -1267,6 +1268,35 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
         <div className="text-xs text-muted" style={{ marginTop: 6 }}>Pronóstico de Open-Meteo para {donde.de}. {edad?.dice || ""}{dice ? ` ${dice}` : ""}</div>
       </>
     </div>);
+}
+// INSTALAR AGROGESTIÓN (src/instalar.js). En Android un toque la instala de verdad (no el acceso directo); en iPhone
+// enseña los pasos, que es lo único que Apple deja. Ya instalada, o donde no se puede, no sale nada.
+export function InstalarLaApp({ estilo }) {
+  const [, repintar] = useState(0);
+  const [pasos, setPasos] = useState(false);
+  const [dice, setDice] = useState("");
+  useEffect(() => alCambiarInstalacion(() => repintar(n => n + 1)), []);
+  const como = comoSeInstala(globalThis, { hayAviso: hayAvisoDeInstalar() });
+  if (como.clase === "instalada" || como.clase === "nada") return dice ? <div className="text-xs" role="status" style={{ color: "var(--green)", textAlign: "center", ...estilo }}>{dice}</div> : null;
+  const tocar = async () => {
+    if (como.clase === "iphone") { setPasos(v => !v); return; }
+    const r = await pedirInstalacion();
+    setDice(r === "aceptada" ? "Listo: AgroGestión ya está entre tus aplicaciones." : r === "rechazada" ? "" : "No se pudo instalar desde aquí. En Chrome: menú ⋮ → «Instalar aplicación».");
+  };
+  return (
+    <div className="instalar" style={estilo}>
+      <button className="btn-ghost instalar-btn" onClick={tocar} aria-expanded={como.clase === "iphone" ? pasos : undefined}>
+        <Ic name="smartphone" /> {como.clase === "iphone" ? "Instalar AgroGestión en este iPhone" : "Instalar AgroGestión en este teléfono"}
+      </button>
+      {como.clase === "iphone" && pasos && (
+        <ol className="instalar-pasos" aria-label="Cómo instalar AgroGestión en iPhone">
+          {como.pasos.map((p, i) => <li key={i}>{p}</li>)}
+          <div className="text-xs text-muted" style={{ marginTop: 6 }}>En iPhone no hay otra forma de instalarla: así queda a pantalla completa y con avisos.</div>
+        </ol>
+      )}
+      {dice && <div className="text-xs" role="status" style={{ color: "var(--gold)", marginTop: 6 }}>{dice}</div>}
+    </div>
+  );
 }
 // El renglón que la deja volver a poner. Va en «Tus accesos» y en el menú: el mismo en los dos lados.
 export function TarjetasQuitadas({ lista, alPoner, titulo = "Quitaste de tu inicio" }) {

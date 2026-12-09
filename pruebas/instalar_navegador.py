@@ -1,0 +1,58 @@
+"""INSTALAR AGROGESTIÓN (src/instalar.js): en Android el botón la instala de verdad (no el acceso directo), en iPhone
+enseña los pasos, y ya instalada no sale. El aviso del navegador («se puede instalar») es de IMITACIÓN: un teléfono
+de verdad es la prueba de campo.
+Uso:  npx vite --port 5173 &   →   python3 pruebas/instalar_navegador.py"""
+import os, pathlib, sys
+from playwright.sync_api import sync_playwright
+aqui = pathlib.Path(__file__).parent
+g = {"__file__": str(aqui / "recorrido_navegador.py")}
+exec((aqui / "recorrido_navegador.py").read_text(encoding="utf8").split("with sync_playwright()")[0], g)
+URL = g.get("URL") or f"http://localhost:{os.environ.get('PUERTO', '5173')}/"
+res = []
+def caso(n, ok, det=""): res.append(ok); print(("PASA  " if ok else "FALLA ") + n + ("" if ok or det == "" else f" — {det}"))
+ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+# El aviso que manda Chrome cuando la app se puede instalar, imitado: anota si se pidió y contesta lo que se le diga.
+AVISA = """(respuesta) => { const e = new Event('beforeinstallprompt', { cancelable: true }); window.__pedidas = 0;
+  e.prompt = () => { window.__pedidas++; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: respuesta }); window.dispatchEvent(e); }"""
+BOTON = "button.instalar-btn"
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    def telefono(ua, instalada=False):
+        ctx = b.new_context(viewport={"width": 390, "height": 800}, user_agent=ua, timezone_id="America/Mexico_City")
+        ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
+        pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
+        if instalada: pg.add_init_script("const mm = window.matchMedia.bind(window); window.matchMedia = (q) => /standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q);")
+        return pg
+    # ── Android ──
+    A = telefono(ANDROID); g["sembrar"](A); A.wait_for_timeout(500)
+    caso("en Android, mientras el navegador no avise que se puede, la entrada no ofrece instalar (el botón no haría nada)", A.locator(BOTON).count() == 0)
+    A.evaluate(AVISA, "accepted"); A.wait_for_timeout(300)
+    bt = A.locator(BOTON)
+    caso("cuando avisa, la pantalla de entrada ofrece «Instalar AgroGestión en este teléfono», del tamaño de un dedo", bt.count() == 1 and "Instalar AgroGestión en este teléfono" in bt.inner_text() and (bt.bounding_box() or {}).get("height", 0) >= 40, bt.count() and bt.bounding_box())
+    bt.click(); A.wait_for_timeout(400)
+    caso("un toque pide la instalación de verdad al navegador (una vez) y dice que quedó", A.evaluate("() => window.__pedidas") == 1 and A.locator("[role=status]", has_text="ya está entre tus aplicaciones").count() == 1 and A.locator(BOTON).count() == 0, A.evaluate("() => window.__pedidas"))
+    A.evaluate(AVISA, "dismissed"); A.wait_for_timeout(300); A.locator(BOTON).click(); A.wait_for_timeout(400)
+    caso("si la persona dice que no, no se insiste ni se dice que quedó", A.locator("[role=status]", has_text="ya está entre").count() == 0 and A.locator(BOTON).count() == 0)
+    A.evaluate(AVISA, "accepted"); A.wait_for_timeout(200)
+    g["entrar"](A, "Admin", "7391"); A.wait_for_timeout(700)
+    A.locator(".bn-item", has_text="Menú").click(); A.wait_for_timeout(500)
+    caso("ya dentro, el botón está también arriba del Menú", A.locator(BOTON).count() == 1 and A.locator(BOTON).is_visible())
+    # ── iPhone ──
+    I = telefono(IPHONE); g["sembrar"](I); I.wait_for_timeout(500)
+    bi = I.locator(BOTON)
+    caso("en iPhone la entrada ofrece «Instalar AgroGestión en este iPhone» sin esperar ningún aviso", bi.count() == 1 and "en este iPhone" in bi.inner_text())
+    bi.click(); I.wait_for_timeout(300)
+    t = I.locator(".instalar-pasos").inner_text() if I.locator(".instalar-pasos").count() else ""
+    caso("al tocarlo enseña los pasos: Safari, Compartir, «Agregar a inicio» y Agregar", all(x in t for x in ("Safari", "Compartir", "Agregar a inicio", "Toca «Agregar»")) and I.locator(".instalar-pasos li").count() == 4, t[:200])
+    bi.click(); I.wait_for_timeout(300)
+    caso("y otro toque los guarda", I.locator(".instalar-pasos").count() == 0)
+    # ── Ya instalada ──
+    Y = telefono(ANDROID, instalada=True); g["sembrar"](Y); Y.wait_for_timeout(400); Y.evaluate(AVISA, "accepted"); Y.wait_for_timeout(300)
+    caso("abierta como aplicación instalada, no se ofrece instalar (ni aunque el navegador avise)", Y.locator(BOTON).count() == 0)
+    Z = telefono(IPHONE); Z.add_init_script("Object.defineProperty(navigator, 'standalone', { get: () => true })"); g["sembrar"](Z); Z.wait_for_timeout(400)
+    caso("en un iPhone que ya la tiene en su inicio, tampoco", Z.locator(BOTON).count() == 0)
+    caso("ninguna pantalla tronó", not (A.errs or I.errs or Y.errs or Z.errs), (A.errs + I.errs + Y.errs + Z.errs)[:2])
+malos = res.count(False)
+print(f"\n{len(res) - malos}/{len(res)} pasan")
+sys.exit(1 if malos else 0)
