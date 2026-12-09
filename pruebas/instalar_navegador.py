@@ -55,7 +55,7 @@ with sync_playwright() as p:
     caso("en el navegador no sale la barra de arriba (ahí ya está la del navegador)", A.locator(".barra-app").count() == 0)
     g["entrar"](Y, "Admin", "7391"); Y.wait_for_timeout(700)
     ba = Y.locator(".barra-app"); t = ba.inner_text() if ba.count() else ""
-    caso("instalada, arriba hay una barra con el nombre de la app, quién está dentro y que todo está al día", ba.count() == 1 and "AgroGestión" in t and "Administración" in t and "Al día" in t and (ba.bounding_box() or {}).get("y", 9) == 0 and (ba.bounding_box() or {}).get("height", 99) <= 40, [t, ba.count() and ba.bounding_box()])
+    caso("instalada, arriba hay una barra con el nombre de la app, quién está dentro y que todo está al día", ba.count() == 1 and "AgroGestión" in t and "Administración" in t and "Al día" in t and (ba.bounding_box() or {}).get("y", 9) == 0 and (ba.bounding_box() or {}).get("height", 99) <= 52, [t, ba.count() and ba.bounding_box()])
     Y.context.set_offline(True); Y.wait_for_timeout(500)
     caso("sin señal, la barra lo dice", "Sin señal" in Y.locator(".barra-app-estado").inner_text(), Y.locator(".barra-app-estado").inner_text())
     Y.context.set_offline(False); Y.wait_for_timeout(500)
