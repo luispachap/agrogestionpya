@@ -5,6 +5,7 @@ import { unico } from "../calculos.js";
 import { useState, useEffect } from "react";
 import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE, climaDelDia, climaEnPalabras } from "../antesDeAplicar.js";
 import { leerPronosticoGuardado, traerPronostico, describirEdad } from "../clima.js";
+import { mezclaPorTanque } from "../mezcla.js";
 import { dondePedirClima } from "../climaInicio.js";
 import { ajusteVigente } from "../cuadrillas.js";
 import { quienesDe, textoDe as textoDeQuienes } from "../ejecucion.js";
@@ -62,7 +63,9 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
   const [showForm, setShowForm] = useState(false);
   const [detalle, setDetalle] = useState(null);
   const [filtroParcela, setFiltroParcela] = useState("");
-  const F0 = { parcelaId: "", tipo: "Fertirriego", fecha: today(), notas: "", productos: [], aplicaron: [], indicoId: "" };
+  // El tanque y el agua por hectárea casi nunca cambian: se proponen los de la última aplicación que los dijo.
+  const ultMezcla = [...(data.aplicaciones || [])].filter(x => x.tanqueL && x.aguaLHa && !x.cancelado).sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)))[0] || null;
+  const F0 = { parcelaId: "", tipo: "Fertirriego", fecha: today(), notas: "", productos: [], aplicaron: [], indicoId: "", ...(ultMezcla ? { tanqueL: ultMezcla.tanqueL, aguaLHa: ultMezcla.aguaLHa } : {}) };
   // Quién pudo aplicar o indicar: la gente que la app conoce. Una aplicación puede tener varios aplicadores.
   const genteAp = [...(data.trabajadores || []), ...(data.encargados || []), ...(data.agronomos || []), { id: session.id, nombre: session.nombre }].filter((x, i, l) => x?.id && x.nombre && x.activo !== false && l.findIndex(y => y.id === x.id) === i).map(x => ({ id: x.id, nombre: x.nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const catalogosAp = { trabajadores: data.trabajadores, encargados: data.encargados, agronomos: data.agronomos };
@@ -319,6 +322,30 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
                 ))}
               </div>
             )}
+            {(form.productos || []).length > 0 && (() => {
+              // La mezcla por tanque (src/mezcla.js): sólo hace la cuenta con lo que se le dice; no cambia la dosis.
+              const m = mezclaPorTanque({ superficie, tanqueL: form.tanqueL, aguaLHa: form.aguaLHa, productos: form.productos });
+              return (
+                <details style={{ marginTop: 10 }} aria-label="Mezcla por tanque" open={!!(form.tanqueL || form.aguaLHa)}>
+                  <summary className="text-sm" style={{ cursor: "pointer", padding: "8px 0", fontWeight: 700 }}>¿Cuánto va en cada tanque?</summary>
+                  <div className="inp-row">
+                    <div className="form-group" style={{ flex: 1 }}><label className="form-label">Litros del tanque</label><input type="number" className="inp" aria-label="Litros del tanque" value={form.tanqueL ?? ""} onChange={e => setForm(f => ({ ...f, tanqueL: e.target.value }))} /></div>
+                    <div className="form-group" style={{ flex: 1 }}><label className="form-label">Litros de agua por ha</label><input type="number" className="inp" aria-label="Litros de agua por hectárea" value={form.aguaLHa ?? ""} onChange={e => setForm(f => ({ ...f, aguaLHa: e.target.value }))} /></div>
+                  </div>
+                  {!m.ok ? ((form.tanqueL || form.aguaLHa) ? <div className="text-xs text-muted">{m.dice}</div> : <div className="text-xs text-muted">Con esos dos datos sale cuántos tanques son y cuánto de cada producto va en cada uno.</div>) : (
+                    <div role="status" aria-label="Cuenta de la mezcla">
+                      <div className="text-sm"><b>{m.tanques} tanque{m.tanques === 1 ? "" : "s"}</b> · cada tanque lleno cubre {fmtN(m.haPorTanque)} ha{m.ultimoL ? ` · el último va con ${fmtN(m.ultimoL)} L de agua` : ""}</div>
+                      {m.productos.map((x, i) => <div key={i} className="flex-b text-sm" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}>
+                        <span>{x.nombre}</span>
+                        <span style={{ textAlign: "right" }}><b>{m.completos > 0 ? `${fmtN(x.porTanque)} ${x.unidad} por tanque` : `${fmtN(x.enElUltimo)} ${x.unidad}`}</b>{m.completos > 0 && x.enElUltimo !== null ? <div className="text-xs text-muted">en el último: {fmtN(x.enElUltimo)} {x.unidad}</div> : null}</span>
+                      </div>)}
+                      <div className="text-xs text-muted" style={{ marginTop: 4 }}>Es sólo la cuenta: la dosis y lo que se descuenta del almacén no cambian.</div>
+                    </div>
+                  )}
+                </details>
+              );
+            })()}
+
             {form.parcelaId && ajusteVigente(data.eventos || [], "proc_antes_de_aplicar").valor !== "no" && (() => {
               const rv = revisarAntesDeAplicar({ form, aplicaciones: data.aplicaciones || [], inventario: data.inventario || [], pronostico: pron?.pronostico || null, hoy: today() });
               const hayAlgo = rv.clima || rv.ingrediente.length || rv.dosis.length || rv.sinIngrediente.length;

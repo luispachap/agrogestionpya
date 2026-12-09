@@ -60,10 +60,19 @@ with sync_playwright() as p:
     caso("en otra parcela no hay repetición de ingrediente que avisar", "Mismo ingrediente" not in tx, tx[:300])
 
     G.locator("select.inp").first.select_option("p1"); campo(G, "Tipo").select_option("Fungicida"); G.wait_for_timeout(300)
+    # La mezcla por tanque: sólo hace la cuenta.
+    mz = G.locator('[aria-label="Mezcla por tanque"]'); mz.locator("summary").click(); G.wait_for_timeout(200)
+    caso("sin decir el tanque ni el agua por hectárea, la mezcla no supone nada", G.locator('[aria-label="Cuenta de la mezcla"]').count() == 0)
+    ha_p1 = float(G.evaluate("() => (window.__agroDatos.parcelas.find(p => p.id === 'p1') || {}).hectareas || 0"))
+    G.get_by_label("Litros del tanque").fill("2000"); G.get_by_label("Litros de agua por hectárea").fill("400"); G.wait_for_timeout(300)
+    cm = G.locator('[aria-label="Cuenta de la mezcla"]').inner_text() if G.locator('[aria-label="Cuenta de la mezcla"]').count() else ""
+    import math
+    caso("con tanque de 2,000 L y 400 L por hectárea dice cuántos tanques son (cada uno cubre 5 ha) y cuánto del producto va en cada tanque (dosis 4 × 5 = 20)", f"{math.ceil(ha_p1 * 400 / 2000)} tanque" in cm and "cubre 5 ha" in cm and ("20 " in cm or ha_p1 < 5), [ha_p1, cm])
     G.get_by_role("button", name="Guardar aplicación").click(); G.wait_for_timeout(400)
     G.get_by_role("button", name="Guardar sin aplicadores").click(); G.wait_for_timeout(1500)
     aps = [a for a in G.evaluate("() => window.__agroDatos").get("aplicaciones", []) if a.get("fecha") == HOY]
     caso("con todos los avisos, la aplicación se guarda igual: no bloquea", len(aps) == 1 and aps[0]["productos"][0]["dosis"] == 4, aps[:1])
+    caso("la cuenta de la mezcla no cambió la dosis ni el total, y el tanque queda anotado para proponerlo la próxima vez", aps[0]["productos"][0]["total"] == 4 * ha_p1 and str(aps[0].get("tanqueL")) == "2000" and str(aps[0].get("aguaLHa")) == "400", aps[:1])
     cl = (aps[0].get("clima") or {}) if aps else {}
     caso("y se le queda pegado el clima que decía el pronóstico para ese día (temperatura, viento, lluvia), dicho como pronóstico", cl.get("de") == "pronostico" and cl.get("viento") is not None and cl.get("tMax") is not None, cl)
     lista = G.locator('[aria-label="Clima de ese día"]')
