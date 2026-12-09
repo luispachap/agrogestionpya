@@ -115,6 +115,8 @@ function Nutricion({ data, add, upd, session, onClose }) {
   const borrador = totalesDeOrden(orden, ctx);
   const guardarOrden = () => { if (guardar(ordenDeLaSemana({ ...orden, ...ahora() }), "La orden quedó guardada. Abajo está su lista de compra.")) setOrden({ semana: today(), renglones: [], nota: "" }); };
   const ordenes = useMemo(() => ordenesDe(eventos), [eventos]);
+  // De cuántos kilos es el bulto de un producto, dicho desde la lista de compra: lo que ya se sabía de él no cambia.
+  const ponerBulto = (p, kg) => { const c = composicionPara(composiciones, p); if (c) guardar(composicionDeProducto({ insumoId: c.insumoId || "", nombre: c.nombre, composicion: c.composicion, categoria: c.categoria, bultoKg: kg, kgPorLitro: c.kgPorLitro ?? "", ...ahora() }), `${c.nombre}: bulto de ${kg} kg. La lista ya sale en bultos.`); };
   const [copiado, setCopiado] = useState("");
 
   /* Análisis */
@@ -211,9 +213,11 @@ function Nutricion({ data, add, upd, session, onClose }) {
             {c.grupos.map(g => <div key={g.id}><div className="text-xs text-muted" style={{ marginTop: 6, textTransform: "uppercase" }}>{g.nombre}</div>
               {g.productos.map(p => <div key={p.clave} className="flex-b text-sm" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}>
                 <span>{p.nombre}<div className="text-xs text-muted">se ocupan {fmtN(p.necesario)} {p.unidad} · {p.hay === null ? p.hayDice : `hay ${fmtN(p.hay)}`}</div></span>
-                <b>{p.falta <= 0 ? "alcanza" : p.bultos !== null ? `${p.bultos} bulto${p.bultos === 1 ? "" : "s"} de ${p.bultoKg} kg` : `${fmtN(p.falta)} ${p.unidad}`}</b></div>)}</div>)}
+                <span style={{ textAlign: "right" }}><b>{p.falta <= 0 ? "alcanza" : p.bultos !== null ? `${p.bultos} bulto${p.bultos === 1 ? "" : "s"} de ${p.bultoKg} kg` : `${fmtN(p.falta)} ${p.unidad}`}</b>
+                  {puede && p.bultos === null && p.falta > 0 && composicionPara(composiciones, p) && <div style={{ display: "flex", gap: 4, justifyContent: "flex-end", marginTop: 4 }} aria-label={`Bulto de ${p.nombre}`}><span className="text-xs text-muted" style={{ alignSelf: "center", whiteSpace: "nowrap" }}>bulto de</span>{BULTOS.map(b => <button key={b} className="btn btn-outline btn-sm" style={{ whiteSpace: "nowrap" }} aria-label={`${p.nombre}: bulto de ${b} kg`} onClick={() => ponerBulto(p, b)}>{b} kg</button>)}</div>}
+                </span></div>)}</div>)}
             {c.sinHectareas.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}>Sin contar {c.sinHectareas.join(", ")}: le faltan las hectáreas.</div>}
-            {c.lista.some(p => p.falta > 0 && p.bultos === null) && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Para que salga en bultos, di de cuántos kilos es el bulto de cada producto (en Productos).</div>}
+            {c.lista.some(p => p.falta > 0 && p.bultos === null) && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Para que salga en bultos, toca de cuántos kilos es el bulto de cada producto.</div>}
             {k === 0 && c.lista.some(p => p.falta > 0) && <><button className="btn btn-outline btn-sm" style={{ marginTop: 8 }} onClick={() => { try { navigator.clipboard?.writeText(txt)?.catch(() => {}); } catch { /* se queda a la vista */ } setCopiado(o.id); }}>Copiar el pedido (sin precios)</button>
               {copiado === o.id && <pre className="text-xs" aria-label="Pedido para mandar" style={{ whiteSpace: "pre-wrap", marginTop: 6, padding: 8, border: "1px solid var(--border)", borderRadius: 8 }}>{txt}</pre>}</>}
           </div>; })}
