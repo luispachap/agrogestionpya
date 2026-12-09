@@ -174,6 +174,18 @@ with sync_playwright() as p:
     F.get_by_role("button", name="Guardar la orden").click(); F.wait_for_timeout(2000)
     oo = [o for o in ev("nutri_orden") if o.get("semana") == "2026-12-07"]
     caso("guardada, es una orden como las de siempre: sube con sus renglones y su unidad", len(oo) == 1 and any(r.get("nombre") == "BIOLOGICO INVENTADO" and r.get("unidad") == "L/ha" for r in oo[0].get("renglones", [])) and sum(1 for r in oo[0].get("renglones", []) if r.get("parcelaId") == "p4") == 3, oo[:1])
+    # LA HOJA DE PESTICIDAS: sólo propone el catálogo.
+    wp = openpyxl.Workbook(); hp = wp.active; hp.title = "PESTICIDAS VIA RIEGO"
+    for renglon in (["BITACORA DE USO DE PESTICIDAS"], ["NUMERO DE SEMANA", "FECHA DE APLICACIÓN", "NOMBRE DE PRODUCTO", "PROVEDOR", "FUNCION", "Dosis (KG/HA)", "Dosis (LT/HA)", "INGREDIENTE ACTIVO (S)", None, None, "PORCENTAJE"],
+                    [1, __import__("datetime").date(2022, 4, 28), "MATABICHOS INVENTADO", "PROVEEDOR", "INCECTICIDA", None, 1, "ingrediente uno"], [None, None, "HONGOFUERA INVENTADO", "PROVEEDOR", "FUNGICIDA", ".0.2", None, "ingrediente dos", None, None, 25]): hp.append(renglon)
+    archivo_p = os.path.join(tempfile.mkdtemp(), "pesticidas-inventados.xlsx"); wp.save(archivo_p)
+    tab(F, "Mi bitácora"); inv0 = len(t.get("inventario", {}))
+    F.locator('input[aria-label="Archivo de la bitácora"]').set_input_files(archivo_p); F.wait_for_timeout(1500)
+    hp_ = F.locator('[aria-label="Hoja de pesticidas"]'); tp = hp_.inner_text() if hp_.count() else ""
+    caso("de la hoja de pesticidas enseña sus productos con función e ingrediente, dice que no entra ninguna aplicación, y no guarda nada todavía", hp_.count() == 1 and "MATABICHOS INVENTADO" in tp and "Insecticida" in tp and "ingrediente dos 25%" in tp and "sin dosis legible" in tp and "no entra ninguna aplicación" in tp and len(t.get("inventario", {})) == inv0, tp[:500])
+    hp_.get_by_role("button", name="Dar de alta los 2 en el catálogo").click(); F.wait_for_timeout(2500)
+    nuevos = [(r.get("datos") or {}) | {"nombre": r.get("nombre"), "cat": r.get("cat") or (r.get("datos") or {}).get("cat"), "existencia": r.get("existencia") or (r.get("datos") or {}).get("existencia")} for r in t.get("inventario", {}).values() if r.get("nombre") in ("MATABICHOS INVENTADO", "HONGOFUERA INVENTADO")]
+    caso("al darlos de alta suben al catálogo como agroquímicos, sin existencia ni costo ni reentrada inventada", len(nuevos) == 2 and all(x.get("cat") == "agroquimico" for x in nuevos) and all(not float(x.get("existencia") or 0) and x.get("reentradaDias") is None for x in nuevos) and not nube.rechazos, [nuevos, nube.rechazos[:2]])
     # MICRONUTRIENTES: un producto que dice su zinc; sólo entonces se habla de zinc.
     tab(F, "Productos"); F.get_by_role("button", name="+ Producto").click(); F.wait_for_timeout(300)
     pf = F.locator(".card.captura").last

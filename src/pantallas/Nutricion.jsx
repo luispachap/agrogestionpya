@@ -2,7 +2,7 @@
 // lo aplicado y lo que falta, por nutriente; la orden de la semana con su lista de compra en bultos; lo que trae cada
 // producto, y los análisis. Lo aplicado sale de las aplicaciones de siempre: aquí no se vuelve a capturar.
 import { useMemo, useState } from "react";
-import { fmtN } from "../calculos.js";
+import { fmtN, unico } from "../calculos.js";
 import { today, quienDe, siembraEnFecha, Foto } from "../piezas.jsx";
 import { cargarXlsx } from "../excelLoader.js";
 import { pedirTexto } from "../avisar.js";
@@ -12,6 +12,7 @@ import {
   analisisNuevo, analisisDe, sueloPara, balance, ordenDeLaSemana, ordenesDe, totalesDeOrden, listaDeCompra, textoDeCompra, compararCiclos, sugerenciaDe, claveDeProducto, esDeNutricion,
   leerBitacora, bitacoraParaGuardar, bitacorasDe, unidadesDeBitacora, ciclosDeBitacora, conBitacora, renglonesDesdeBitacora, retiroDeBitacora, cicloDeFecha, normal,
 } from "../nutricion.js";
+import { leerPesticidas, articulosDePesticidas } from "../pesticidasExcel.js";
 import { leerOrdenSemanal, proponerParcela, renglonesDeOrdenExcel, hectareasDeLaHoja } from "../ordenExcel.js";
 
 const VACIO = Object.fromEntries(TODOS.map(n => [n.id, ""]));
@@ -47,18 +48,27 @@ function Nutricion({ data, add, upd, session, onClose }) {
       const XLSX = await cargarXlsx();
       const wb = XLSX.read(await f.arrayBuffer());
       const hojas = wb.SheetNames.map(n => ({ nombre: n, filas: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) }));
-      const r = leerBitacora(hojas), o = leerOrdenSemanal(hojas);
+      const r = leerBitacora(hojas), o = leerOrdenSemanal(hojas), pe = leerPesticidas(hojas);
+      setPest(pe.productos.length ? { archivo: f.name, hojas: pe.hojas, productos: pe.productos } : null);
       if (o.ordenes.length) {
         setOrdenSubida({ archivo: f.name, ordenes: o.ordenes.map(x => ({ ...x, bloques: x.bloques.map(b => ({ ...b, parcelaId: proponerParcela(b.parcelaEscrita, parcelas) || "" })) })) });
         setUnidadExtra({}); setConHa(true);
         if (!r.bitacoras.length) { setSubida(null); setTab("orden"); setHecho(`«${f.name}» es una orden semanal: revisa abajo de qué parcela es cada cuadro y pásala a la orden.`); return; }
       }
+      if (!r.bitacoras.length && pe.productos.length) { setSubida(null); setTab("bitacora"); return; }
       if (!r.bitacoras.length) { setSubida(null); setDice(`En «${f.name}» no se encontró ninguna hoja con la forma de la bitácora de fertirriego (renglón «Producto», «Elemento» y una columna «Fecha») ni de la orden semanal (cuadros de «Parcela:» con sus «Fertilizantes:»). No se guardó nada.`); return; }
       const propuesta = (hoja) => { const n = normal(hoja); const c = parcelas.filter(p => n && (normal(p.nombre) === n || normal(p.clave) === n || normal(p.nombre).split(" ").includes(n))); return c.length === 1 ? c[0].id : ""; };
       setSubida({ archivo: f.name, noSon: r.noSon, bitacoras: r.bitacoras.map(b => ({ ...b, parcelaId: propuesta(b.hoja), ciclo: cicloDeFecha(b.desde), porHectarea: true })) });
       setDelArchivo(m => ({ ...m, ...Object.fromEntries(r.bitacoras.flatMap(b => b.productos.filter(x => Object.keys(x.composicion).length).map(x => [normal(x.nombre), x.composicion]))) }));
     } catch { setDice("No se pudo abrir ese archivo. Tiene que ser el Excel (.xlsx) de la bitácora."); }
     finally { setLeyendo(false); }
+  };
+  /* La hoja de pesticidas del mismo Excel: de ahí sólo sale el catálogo (no dice en qué parcela se aplicó). */
+  const [pest, setPest] = useState(null);
+  const altaDePesticidas = () => {
+    const r = articulosDePesticidas(pest.productos, inventario);
+    r.nuevos.forEach(a => add("inventario", { ...a, id: `i${unico()}` }));
+    setPest(null); setDice(""); setHecho(`${r.nuevos.length} producto${r.nuevos.length === 1 ? "" : "s"} de tu hoja de pesticidas quedaron en el catálogo, sin existencia y sin costo. La reentrada y la carencia no venían en la hoja: hay que ponerlas de la etiqueta.`);
   };
   /* Mi orden semanal de Excel: se lee, se dice de qué parcela es cada cuadro y pasa a la orden nueva (que se revisa y se guarda). */
   const [ordenSubida, setOrdenSubida] = useState(null), [unidadExtra, setUnidadExtra] = useState({}), [conHa, setConHa] = useState(true);
@@ -312,6 +322,15 @@ function Nutricion({ data, add, upd, session, onClose }) {
             <div className="form-group"><label className="form-label">Los kilos de la hoja son</label><select className="inp" aria-label={`Kilos de la hoja ${b.hoja}`} value={b.porHectarea ? "ha" : "total"} onChange={e => cambiaHoja(i, { porHectarea: e.target.value === "ha" })}><option value="ha">por hectárea</option><option value="total">el total de la parcela</option></select></div>
             <div className="captura-pie"><div style={{ display: "flex", gap: 8 }}><button className="btn btn-accent" onClick={() => guardarHoja(i)}>Guardar las {b.renglones.length} fechas</button><button className="btn btn-outline" onClick={() => setSubida(x => { const q = x.bitacoras.filter((_, k) => k !== i); return q.length ? { ...x, bitacoras: q } : null; })}>No guardar</button></div></div>
           </div>)}
+          {puede && pest && (() => { const pr = articulosDePesticidas(pest.productos, inventario); return <div className="card ancha" aria-label="Hoja de pesticidas">
+            <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Tu hoja de pesticidas</span><span className="text-xs text-muted">{pest.productos.length} producto{pest.productos.length === 1 ? "" : "s"}{pr.yaEstaban.length ? ` · ${pr.yaEstaban.length} ya en el catálogo` : ""}</span></div>
+            <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>De «{pest.archivo}» ({pest.hojas.join(", ")}). La hoja no dice en qué parcela se aplicó cada cosa, así que no entra ninguna aplicación: sólo se propone el catálogo, para que la app sepa qué ingrediente trae cada producto.</div>
+            {pest.productos.map(x => <div key={x.nombre} className="flex-b text-sm" style={{ padding: "5px 0", borderTop: "1px solid var(--border)", gap: 8 }}>
+              <span><b>{x.nombre}</b>{x.tipoAgro ? <span className="text-xs" style={{ color: "var(--accent)" }}> · {x.tipoAgro === "Otro" && x.funcion ? x.funcion.toLowerCase() : x.tipoAgro}</span> : null}<div className="text-xs text-muted">{x.ingredienteActivo ? `I.A.: ${x.ingredienteActivo}` : "sin ingrediente activo en la hoja"}{pr.yaEstaban.includes(x.nombre) ? " · ya está en el catálogo" : ""}</div></span>
+              <span className="text-sm" style={{ flex: "0 0 auto" }}>{x.dosisRec !== null ? `${fmtN(x.dosisRec)} ${x.unidadDosis}` : <span className="text-xs text-muted">sin dosis legible</span>}</span>
+            </div>)}
+            <div style={{ display: "flex", gap: 8, marginTop: 10 }}>{pr.nuevos.length > 0 && <button className="btn btn-accent" onClick={altaDePesticidas}>Dar de alta {pr.nuevos.length === 1 ? "el que falta" : `los ${pr.nuevos.length}`} en el catálogo</button>}<button className="btn btn-outline" onClick={() => setPest(null)}>{pr.nuevos.length ? "No darlos de alta" : "Cerrar"}</button></div>
+          </div>; })()}
           {subida?.noSon?.length > 0 && <div className="card"><div className="text-xs text-muted">Hojas del archivo que no son bitácora y no se leyeron: {subida.noSon.map(x => `«${x.hoja}»`).join(", ")}.</div></div>}
           {ciclosBit.length === 0 && !subida && <div className="card"><div className="text-sm">Todavía no hay nada de tu bitácora. Al subirla vas a ver aquí, por parcela y por ciclo, las unidades por hectárea que aplicaste, y vas a poder copiar lo de una fecha a la orden de esta semana.</div></div>}
           {ciclosBit.map(g => <div key={g.parcelaId + g.ciclo} className="card ancha" aria-label={`Bitácora de ${nombreDe(g.parcelaId)} ${g.ciclo}`}>
