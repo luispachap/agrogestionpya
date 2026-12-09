@@ -1573,7 +1573,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     return () => clearTimeout(t);
   }, [session?.role, online]);
   useEffect(() => {
-    if (!["admin", "finanzas"].includes(session?.role) || !online) return;
+    if (!["admin", "finanzas", "agronomo"].includes(session?.role) || !online) return;
     const t = setTimeout(() => { cargarXlsx().catch(() => {}); }, 15000);
     return () => clearTimeout(t);
   }, [session?.role, online]);

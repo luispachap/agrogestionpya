@@ -1068,7 +1068,7 @@ Usuarios reales de la app:
     fungicida así nunca pedía su reentrada.
 - **La librería de Excel se carga hasta que se usa** (`cargarXlsx` en `excelLoader.js`, 28 nov): sale en su propio
   archivo (~430 kB menos en el principal). **Nunca `import * as XLSX` arriba de un archivo**: toda función que la use
-  es `async` y empieza con `const XLSX = await cargarXlsx()`. A administradores y Finanzas se les baja sola a los 15 s
+  es `async` y empieza con `const XLSX = await cargarXlsx()`. A administradores, Finanzas y al agrónomo (sube su bitácora de Excel) se les baja sola a los 15 s
   con señal, para tenerla guardada sin internet; quien la pide por primera vez sin señal recibe el aviso.
 - **`src/instalar.js` + `<InstalarLaApp>` (piezas.jsx): INSTALAR AGROGESTIÓN (Luis, 8 dic: «ponerle un acceso directo
   no es instalarla»).** En la pantalla de entrada y arriba del Menú. En Android el botón pide la instalación de verdad

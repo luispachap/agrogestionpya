@@ -1,7 +1,7 @@
 // GENERADO por pruebas/tutoriales_fotos.py: no se edita a mano. La imagen de cada paso de cada «Cómo se hace».
 export const FOTOS_DE_TUTORIAL = {
   "aldia": ["/tutoriales/aldia-1.jpg?v=b91b5f51", "/tutoriales/aldia-2.jpg?v=2f46fc5c", "/tutoriales/aldia-3.jpg?v=af7379b2"],
-  "aplicaciones": ["/tutoriales/aplicaciones-1.jpg?v=f358ae68", "/tutoriales/aplicaciones-2.jpg?v=3786008b", null, "/tutoriales/aplicaciones-4.jpg?v=289f28c4"],
+  "aplicaciones": ["/tutoriales/aplicaciones-1.jpg?v=8cb2ee23", "/tutoriales/aplicaciones-2.jpg?v=3786008b", null, "/tutoriales/aplicaciones-4.jpg?v=289f28c4"],
   "aprobacion-externos": ["/tutoriales/aprobacion-externos-1.jpg?v=0f4060ee", "/tutoriales/aprobacion-externos-2.jpg?v=b2329c3f", "/tutoriales/aprobacion-externos-3.jpg?v=5ff1e43d"],
   "arranque": ["/tutoriales/arranque-1.jpg?v=ac14262e", "/tutoriales/arranque-2.jpg?v=adedd357", "/tutoriales/arranque-3.jpg?v=5b1f53d7", "/tutoriales/arranque-4.jpg?v=33558b1a"],
   "asistencia": ["/tutoriales/asistencia-1.jpg?v=dd9a72f7", "/tutoriales/asistencia-2.jpg?v=fd9a0869", "/tutoriales/asistencia-3.jpg?v=6aa060e5"],
@@ -39,7 +39,7 @@ export const FOTOS_DE_TUTORIAL = {
   "mis": ["/tutoriales/mis-1.jpg?v=38ab3f23", null, "/tutoriales/mis-3.jpg?v=677dc6e5"],
   "movimientos": ["/tutoriales/movimientos-1.jpg?v=99ddf168", null, null],
   "nomina": ["/tutoriales/nomina-1.jpg?v=78a6e302", "/tutoriales/nomina-2.jpg?v=e2674e56", "/tutoriales/nomina-3.jpg?v=c06dbd61"],
-  "nutricion": ["/tutoriales/nutricion-1.jpg?v=81508bb2", "/tutoriales/nutricion-2.jpg?v=ed71e97e", "/tutoriales/nutricion-3.jpg?v=c74590c6", "/tutoriales/nutricion-4.jpg?v=24279715"],
+  "nutricion": ["/tutoriales/nutricion-1.jpg?v=d797ca5e", "/tutoriales/nutricion-2.jpg?v=ed71e97e", "/tutoriales/nutricion-3.jpg?v=dbd4e655", "/tutoriales/nutricion-4.jpg?v=24279715"],
   "operacion": ["/tutoriales/operacion-1.jpg?v=c89673b4", "/tutoriales/operacion-2.jpg?v=94f68e0b", null],
   "organizacion": ["/tutoriales/organizacion-1.jpg?v=ee5b89d1", "/tutoriales/organizacion-2.jpg?v=625cb6c4", "/tutoriales/organizacion-3.jpg?v=285d01f0"],
   "panel-financiero": ["/tutoriales/panel-financiero-1.jpg?v=7617ff67", "/tutoriales/panel-financiero-2.jpg?v=b2c49e40", "/tutoriales/panel-financiero-3.jpg?v=9fc93c1a"],
