@@ -312,6 +312,8 @@ textarea.inp{min-height:90px;resize:none;}
 .barra-app-marca{font-weight:800;font-size:16px;color:var(--text);letter-spacing:.2px;flex:none;}
 .barra-app-quien{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .barra-app-estado{flex:none;display:flex;align-items:center;gap:5px;font-weight:700;}
+.barra-app-lupa{flex:none;width:40px;height:40px;margin:-6px -8px -6px 0;display:flex;align-items:center;justify-content:center;background:none;border:none;border-radius:50%;color:var(--text);font-size:20px;cursor:pointer;}
+.barra-app-lupa:active{background:var(--card2);}
 .barra-app-punto{width:9px;height:9px;border-radius:50%;background:var(--safe);}
 .barra-app-estado.aviso{color:var(--gold);} .barra-app-estado.aviso .barra-app-punto{background:var(--gold);}
 .barra-app-estado.mal{color:var(--red);} .barra-app-estado.mal .barra-app-punto{background:var(--red);}

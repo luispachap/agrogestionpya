@@ -1271,7 +1271,7 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
 }
 // La barrita de arriba cuando la app está INSTALADA (ya no hay barra del navegador): de qué app es, quién está dentro
 // y si lo capturado ya subió. En el navegador no sale: ahí arriba ya está la barra de direcciones.
-export function BarraDeLaApp({ session, enLinea, porSubir, noSubieron }) {
+export function BarraDeLaApp({ session, enLinea, porSubir, noSubieron, alBuscar = null }) {
   const instalada = estaInstalada();
   // Se repliega al deslizar hacia abajo y regresa al deslizar hacia arriba (como la barra de un navegador). Lo que va
   // pegado arriba (el título de la pantalla, las pestañas) lee `--barra-alto` para ponerse debajo de ella o subir.
@@ -1305,6 +1305,7 @@ export function BarraDeLaApp({ session, enLinea, porSubir, noSubieron }) {
       <span className="barra-app-marca">AgroGestión</span>
       <span className="barra-app-quien">{[nombre, perfil].filter(Boolean).join(" · ")}</span>
       <span className={`barra-app-estado ${e.tono}`} role="status"><span className="barra-app-punto" />{e.dice}</span>
+      {alBuscar && <button className="barra-app-lupa" aria-label="Buscar una pantalla" onClick={alBuscar}><Ic name="search" /></button>}
     </div>
   );
 }

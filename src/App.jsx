@@ -1694,7 +1694,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     <div className="agro-root">
       <style>{CSS}</style>
       <div className="app">
-        {!pantallaAncha && <BarraDeLaApp session={session} enLinea={online} porSubir={pending.length} noSubieron={(fallidas || []).length} />}
+        {!pantallaAncha && <BarraDeLaApp session={session} enLinea={online} porSubir={pending.length} noSubieron={(fallidas || []).length} alBuscar={conMenu && !clavado ? () => { setMenuAbierto("buscar"); window.scrollTo(0, 0); } : null} />}
         <AvisoVersionNueva porSubir={pending.length} />
         <DeshacerReciente data={rawData} upd={upd} session={session} anotar={anotarEnBitacora} />
         {guardadoFallo && (
@@ -1992,7 +1992,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           {/* En tableta acostada y computadora hay lugar: el menú completo se queda a la vista, por grupos. */}
           {conMenu && pantallaAncha && <MenuLateral rol={rolMenu} prefs={prefsMenu} pagina={page} onIr={setPage} />}
         </nav>}
-        {menuAbierto && !clavado && <MenuCtx.Provider value={ctxMenu}><MenuTodo acomodar={menuAbierto === "acomodar"} /></MenuCtx.Provider>}
+        {menuAbierto && !clavado && <MenuCtx.Provider value={ctxMenu}><MenuTodo acomodar={menuAbierto === "acomodar"} buscando={menuAbierto === "buscar"} /></MenuCtx.Provider>}
         {/* Un solo acceso: Mensajes. Ahí está la gente y, fijada arriba, la conversación con AgroGestión
             (lo que antes era «Dile a la app»). Sólo le sale a quien tiene mensajería. */}
         {ROLES_CON_MENSAJES.includes(session?.role) && page !== "chat" && page !== "checador" && page !== "reparto" && (
@@ -2724,7 +2724,7 @@ function PestanasDeFamilia({ rol, pagina, onIr }) {
 }
 
 // El menú completo: buscador arriba, y los grupos se abren y se cierran.
-function MenuTodo({ acomodar: empiezaAcomodando }) {
+function MenuTodo({ acomodar: empiezaAcomodando, buscando = false }) {
   const m = useContext(MenuCtx);
   const [acomodar, setAcomodar] = useState(!!empiezaAcomodando);
   // Para andar por el menú, las pantallas que van juntas salen como UNA entrada; al acomodar salen todas, para poder
@@ -2769,7 +2769,7 @@ function MenuTodo({ acomodar: empiezaAcomodando }) {
             <button className="acc-link" onClick={m.cerrar}>Cerrar</button>
           </div>
         </div>
-        <input className="inp" placeholder="Buscar: nómina, banco, corrida…" value={q} onChange={e => setQ(e.target.value)} style={{ marginBottom: 12 }} />
+        <input className="inp" aria-label="Buscar una pantalla" autoFocus={buscando} placeholder="Buscar: nómina, banco, corrida…" value={q} onChange={e => setQ(e.target.value)} style={{ marginBottom: 12 }} />
         {acomodar && (
           <div className="mn-ayuda">
             La <b>estrella</b> lo pone en tu inicio. <b>Barra</b> lo pone abajo (caben {TOPE_BARRA}, además de Inicio y Menú). <b>Esconder</b> quita de tu vista un grupo que no usas; buscando sigue saliendo. Es sólo tuyo{m.conCuenta ? " y te sigue a cualquier aparato donde entres con tu cuenta" : " y de este teléfono"}.
