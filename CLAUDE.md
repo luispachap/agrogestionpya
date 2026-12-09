@@ -802,6 +802,27 @@ Usuarios reales de la app:
   `listaDeCompra` en bultos, sin precios). **Un producto sin composición no vale cero**: sale en `sinComposicion` y no
   cuenta; `SUGERIDAS` (los números de la bitácora de Fito de 2024) sólo se proponen y no cuentan hasta que alguien los
   confirma. No lleva precios ni mueve dinero: ningún módulo de dinero lo lee (hay prueba). `auditoria_nutricion` (21).
+  **LA BITÁCORA DE EXCEL (Fito, 8 dic: «si tienes el archivo lo puedes subir y ya»)** — pestaña «Mi bitácora»:
+  `leerBitacora(hojas)` lee su forma (renglón «Producto», «Elemento», «Fórmula» y un renglón por fecha; una hoja por
+  parcela) y PROPONE; la persona dice parcela y ciclo (`bitacoraParaGuardar` → hechos `nutri_bitacora`, kilos por
+  hectárea). No inventa («Bases» y lo sin fecha no entran, y se dice), no duplica (`yaEstan`; y `bitacorasDe` cuenta
+  una vez parcela + día), **sólo cuenta para las unidades**: no es una aplicación (no descuenta almacén, no carga
+  costo, no avisa reentrada). Lo del ciclo de hoy se suma a «Lo que llevo» (`conBitacora`); el mismo día y producto ya
+  registrado como aplicación NO se cuenta otra vez. `ciclosDeBitacora` para verlos; `renglonesDesdeBitacora` copia una
+  fecha a la orden (se revisa y se guarda aparte). **Quitar un ciclo es OTRO hecho (`nutri_bitacora_retiro`), no
+  cancelar**: el agrónomo da de alta hechos y no los corrige (la base no se lo deja). Un nombre escrito igual que un
+  artículo que ya dijo qué trae usa esa composición (`composicionPara`). Ensayado con su archivo real (no está en el
+  repositorio): salen sus cifras.
+- **`src/mezcla.js`: LA MEZCLA POR TANQUE** (Aplicaciones, «¿Cuánto va en cada tanque?»): litros del tanque y de agua
+  por hectárea → tanques, hectáreas por tanque y cuánto de cada producto en cada uno. Sólo hace la cuenta: no cambia la
+  dosis ni lo que se descuenta; se proponen los datos de la última aplicación que los dijo.
+- **El clima de cada aplicación** (`climaDelDia`, `antesDeAplicar.js`): al guardar se le queda lo que decía el
+  PRONÓSTICO para ese día (temperatura, humedad, viento, lluvia), dicho como pronóstico. De un día que no está en el
+  pronóstico no se guarda nada.
+- **Una aplicación DICHA al asistente** (`loDichoDeAplicacion`): sigue sin registrarse hablando, pero el mensaje
+  ofrece «Abrir Aplicaciones con esto ya puesto» (`onIr("aplicaciones", { dicho })`): parcela (sólo si es una, y
+  «Rancho 10» no es «Rancho 1»), clase y lo dicho como nota. La dosis la pone la persona.
+- Qué hacen otros programas agrícolas y qué se trajo de ellos: `docs/OTROS-PROGRAMAS.md`.
 - **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
   `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito
   en Variedades) que no se ha registrado, y helada o lluvia fuerte de mañana. Cada una con su porqué. No crea tareas
