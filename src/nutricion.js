@@ -185,7 +185,7 @@ export function metaDe(eventos, { parcelaId, siembraId = null }) {
 
 export function analisisNuevo({ parcelaId, clase = "suelo", fechaMuestra, laboratorio = "", ppm = {}, disponible = {}, foto = "", nota = "", quien, cuando, fecha, azar }) {
   if (!parcelaId) return { ok: false, dice: "Falta la parcela." };
-  if (!["suelo", "agua"].includes(clase)) return { ok: false, dice: "Falta decir si es de suelo o de agua." };
+  if (!["suelo", "agua", "hoja"].includes(clase)) return { ok: false, dice: "Falta decir si es de suelo, de agua o de hoja." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(texto(fechaMuestra))) return { ok: false, dice: "Falta la fecha de la muestra." };
   const p = limpiarPartes(ppm), d = limpiarPartes(disponible);
   if (!Object.keys(p).length && !Object.keys(d).length && !foto) return { ok: false, dice: "Falta por lo menos un resultado o la foto del análisis." };

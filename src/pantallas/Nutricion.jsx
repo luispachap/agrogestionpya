@@ -377,10 +377,10 @@ function Nutricion({ data, add, upd, session, onClose }) {
         {tab === "analisis" && <>
           {puede && !fa && <button className="btn btn-accent" onClick={() => setFa({ ...A0 })}>+ Análisis</button>}
           {fa && <div className="card captura" aria-label="Análisis nuevo">
-            <div className="card-title">Análisis de suelo o de agua</div>
+            <div className="card-title">Análisis de suelo, de agua o de hoja</div>
             <div className="inp-row">
               <div className="form-group" style={{ flex: 2 }}><label className="form-label">Parcela</label><select className="inp" aria-label="Parcela del análisis" value={fa.parcelaId} onChange={e => setFa(x => ({ ...x, parcelaId: e.target.value }))}><option value="">Escoger…</option>{parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}</select></div>
-              <div className="form-group" style={{ flex: 1 }}><label className="form-label">De</label><select className="inp" aria-label="Clase de análisis" value={fa.clase} onChange={e => setFa(x => ({ ...x, clase: e.target.value }))}><option value="suelo">Suelo</option><option value="agua">Agua</option></select></div>
+              <div className="form-group" style={{ flex: 1 }}><label className="form-label">De</label><select className="inp" aria-label="Clase de análisis" value={fa.clase} onChange={e => setFa(x => ({ ...x, clase: e.target.value }))}><option value="suelo">Suelo</option><option value="agua">Agua</option><option value="hoja">Hoja (foliar)</option></select></div>
             </div>
             <div className="inp-row">
               <div className="form-group" style={{ flex: 1 }}><label className="form-label">Fecha de la muestra</label><input type="date" className="inp" aria-label="Fecha de la muestra" value={fa.fechaMuestra} onChange={e => setFa(x => ({ ...x, fechaMuestra: e.target.value }))} /></div>

@@ -78,7 +78,8 @@ export const TUTORIALES = {
     ],
   },
   visitas: {
-    version: 1, titulo: "Visitas",
+    version: 2, titulo: "Visitas",
+    cambios: { 2: "Nuevo: «Recorrido de hoy» dice a qué parcela ir primero y pide las fotos de la revisión. Y la administración y el agrónomo pueden mandar el expediente de la semana a la IA y decidir sobre lo que propone." },
     pasos: [
       { titulo: "De dónde salen", texto: "El satélite señala una zona que se ve más baja y un punto sano para comparar. Es un indicio: lo que tiene la planta lo dice quien la ve." },
       { titulo: "Ir al punto", texto: "La pantalla dice a cuántos metros y hacia dónde está." },

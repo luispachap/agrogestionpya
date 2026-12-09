@@ -73,8 +73,11 @@ export function visitasDe(eventos = []) {
     const hipDe = (muestraId) => hip.filter(h => h.datos.muestraId === muestraId).map(h => ({ ...h.datos, fecha: h.fecha, quien: h.quien?.nombre || "" }));
     const puntos = (e.datos.puntos || []).map(p => ({ ...p, muestras: muestras.filter(m => m.datos.punto === p.n).map(m => ({ id: m.id, ...m.datos, quien: m.quien?.nombre || "", fecha: m.fecha, hipotesis: hipDe(m.id) })) }));
     const faltan = puntos.filter(p => !p.muestras.length).length;
-    return { id: e.id, fecha: e.fecha, parcelaId: e.datos.parcelaId, lectura: e.datos.lectura, indice: e.datos.indice, fotos: e.datos.fotos, nota: e.datos.nota, puntos, faltan,
-      estado: diag ? "con_diagnostico" : faltan ? "por_visitar" : "por_revisar", diagnostico: diag ? { dice: diag.datos.dice, quien: diag.quien?.nombre || "", fecha: diag.fecha } : null,
+    // Una revisión de RUTINA (rutina.js) en la que nadie vio nada raro no espera diagnóstico: queda «sin novedad».
+    const clase = e.datos.clase === "rutina" ? "rutina" : "satelite";
+    const sinNovedad = clase === "rutina" && !faltan && puntos.every(p => p.muestras.every(m => (m.vio || []).every(k => k === "nada")));
+    return { id: e.id, fecha: e.fecha, clase, parcelaId: e.datos.parcelaId, lectura: e.datos.lectura, indice: e.datos.indice, fotos: e.datos.fotos, nota: e.datos.nota, puntos, faltan,
+      estado: diag ? "con_diagnostico" : faltan ? "por_visitar" : sinNovedad ? "sin_novedad" : "por_revisar", diagnostico: diag ? { dice: diag.datos.dice, quien: diag.quien?.nombre || "", fecha: diag.fecha } : null,
       pidio: e.quien?.nombre || "" };
   }).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 }

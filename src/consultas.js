@@ -102,7 +102,7 @@ C.costoHa = {
     if (dicha.parcela) r = r.filter(x => x.parcelaId === dicha.parcela.id);
     if (!r.length) return { sinDatos: true, texto: `No hay costo registrado en ${anio} ${dicha.parcela ? `para ${dicha.parcela.nombre}` : "en ninguna parcela"}.` };
     const lineas = r.sort((a, b) => b.completo - a.completo).slice(0, 8).map(x => { const ha = Number((data.parcelas || []).find(p => p.id === x.parcelaId)?.hectareas) || 0; return `· ${x.nombre}: ${fmt(x.completo)}${ha > 0 ? ` en ${fmtN(ha)} ha = ${fmt(Math.round(x.completo / ha))} por hectárea` : " (no tiene hectáreas: por hectárea no se sabe)"}`; });
-    return { texto: [`En lo que va de ${anio}, costo completo (directo más lo indirecto ya repartido):`, ...lineas, r.length > 8 ? `…y ${r.length - 8} parcelas más.` : ""].filter(Boolean).join("\n") };
+    return { texto: [`En lo que va de ${anio}, costo completo (directo más lo indirecto ya repartido):`, ...lineas, r.length > 8 ? `…y ${r.length - 8} parcelas más.` : "", c.pendiente > 0 ? `Falta: ${fmt(c.pendiente)} de indirectos todavía no están repartidos a ninguna parcela.` : ""].filter(Boolean).join("\n") };
   },
 };
 
@@ -117,7 +117,8 @@ C.aplicacion = {
     l.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
     if (!l.length) return { sinDatos: true, texto: `No hay ninguna aplicación registrada${dicha.parcela ? ` en ${dicha.parcela.nombre}` : ""}.` };
     const una = (a) => `${fechaEnPalabras(a.fecha, hoy)} (${hace(a.fecha, hoy)})${dicha.parcela ? "" : `, ${nombre(a.parcelaId)}`}: ${a.tipo || "aplicación"}${(a.productos || []).length ? ` con ${a.productos.map(p => `${p.nombre}${p.dosis ? ` ${fmtN(Number(p.dosis))} ${p.unidad || ""}`.trimEnd() : ""}`).join(", ")}` : ", sin productos anotados"}`;
-    return { texto: [`${dicha.parcela ? `En ${dicha.parcela.nombre}, la` : "La"} última aplicación registrada fue el ${una(l[0])}.`, ...l.slice(1, 3).map(a => `· Antes: el ${una(a)}.`), l.length > 3 ? `Hay ${l.length - 3} más en Aplicaciones.` : ""].filter(Boolean).join("\n") };
+    const sinDosis = l.slice(0, 3).some(a => (a.productos || []).some(p => !p.dosis));
+    return { texto: [`${dicha.parcela ? `En ${dicha.parcela.nombre}, la` : "La"} última aplicación registrada fue el ${una(l[0])}.`, ...l.slice(1, 3).map(a => `· Antes: el ${una(a)}.`), l.length > 3 ? `Hay ${l.length - 3} más en Aplicaciones.` : "", sinDosis ? "Falta: hay productos anotados sin dosis." : ""].filter(Boolean).join("\n") };
   },
 };
 

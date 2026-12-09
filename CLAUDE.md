@@ -862,6 +862,36 @@ Usuarios reales de la app:
   se sabe contestar lo dice y enseña las que sí. La respuesta lleva botón a su pantalla (`consulta.irA`). **Una
   consulta nueva se agrega a `C` y a `ORDEN`, con sus `pantallas` y su prueba, y usa la función que su pantalla ya
   tiene.** Las de ganado no están (Luis: «sin meternos tanto a la ganadería»). Recorrido: `dicho_navegador` (65).
+- **`src/rutina.js`: EL RECORRIDO DE RUTINA (Luis, 9 dic: «que la aplicación pida fotos… decir éste no lo han
+  recorrido en más tiempo… si el satélite dice aquí ocupa revisión, manda ahí mismo»).** Visitas → «Recorrido de hoy»
+  (`rutaDeRevision`): las parcelas con cultivo, en orden — primero donde el satélite pidió ver (una visita con puntos
+  sin visitar), luego lo nunca revisado, luego lo que lleva más días — cada una con su porqué. Lo que está en descanso
+  o sin cultivo no se manda a revisar. `REVISAR_CADA_DIAS` = 7, **PROVISIONAL hasta que Fito diga cada cuánto**. Una
+  revisión de rutina es una VISITA de siempre (`visita_campo` con `clase: "rutina"`, un punto sin coordenadas, id fijo
+  por parcela y día: `idDeRutina`) con las mismas fotos guiadas que revisa el teléfono (`GUIA_DE_RUTINA`). Sin nada
+  raro queda `sin_novedad` y no espera diagnóstico; con algo raro espera al agrónomo. «Sin revisión registrada» no es
+  «nadie ha ido». **La ficha de la parcela** (`parcela_ficha`, evento: `suelo`, `ambiente`; vale lo último dicho de
+  cada dato; lo no dicho es «sin decir») se llena de paso en la revisión o desde el expediente: es evento porque el
+  agrónomo no corrige la parcela (sólo hectáreas y cultivo). Ningún módulo de dinero ni de asistencia lo lee (hay prueba).
+- **`src/expediente.js` + `src/expedienteRed.js` + `supabase/functions/opinion-agronomica/`: EL EXPEDIENTE DE LA SEMANA
+  Y LO QUE PROPONE LA IA (Luis, 9 dic, tras ver ORTH: «mandamos expedientes a la IA, la IA recomienda, Fito revisa
+  recomendaciones y fundamentos y decide si modificar, ignorar o tomarlo como viene»).** Visitas → «Lo que recomienda
+  la IA» (sólo administración y agrónomo; el servidor lo comprueba con `mi_rol`). `expedienteDe` JUNTA lo ya registrado
+  de una parcela: cultivo y días desde la siembra, ficha, revisiones de la semana y hasta 3 fotos (primero las de donde
+  se vio algo, achicadas a 1,024 puntos en el teléfono), aplicaciones y riegos del último mes, análisis (suelo, agua,
+  hoja), satélite, diagnósticos del agrónomo y **lo que decidió sobre recomendaciones anteriores**; y `falta`, que
+  viaja («no lo supongas»). Sin nombres de personas ni dinero (hay prueba). **Se manda SÓLO cuando alguien toca el
+  botón**, que dice lo más que puede costar (`costoMaximo`, lo mismo que aparta el servidor: los precios viven en
+  `PRECIOS` y en `MODELOS` del servidor, hay prueba de que coinciden); tope del MES, operación `opinion_agronomica`; el
+  mismo expediente no se paga dos veces. Lo que regresa es `recomendacion_ia`: propuestas con fundamento, en qué se
+  basan, confianza y lo que les faltó. **No es diagnóstico, no receta dosis de plaguicidas, no crea tareas ni
+  aplicaciones.** El agrónomo decide una por una (`revision_recomendacion`: aceptada · modificada, que pide cómo queda ·
+  ignorada); vale la última y las anteriores quedan; decidir tampoco hace nada solo. **No se manda por horario**: la
+  regla de siempre (ningún modelo se llama solo) sigue; si Luis quiere que salga cada semana sin tocar, es otra
+  decisión. Quién revisa lo limita la app; la base no distingue estos tipos de evento entre quienes pueden dar de alta
+  eventos (no es dinero). `pruebas/funcion_opinion.test.mjs` (sin red); recorrido: `auditoria_visitas` (40).
+  **Sin estrenar con la IA de verdad.** Análisis de hoja: `clase: "hoja"` en `nutri_analisis` (no cuenta para el
+  balance; viaja en el expediente).
 - Qué hacen otros programas agrícolas y qué se trajo de ellos: `docs/OTROS-PROGRAMAS.md`.
 - **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
   `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito
@@ -1469,7 +1499,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **439 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
+2. `npm run build` — debe decir "✓ built" y transformar **442 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.

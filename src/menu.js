@@ -49,7 +49,7 @@ export const FUNCIONES = {
   cosechas: f("campo", "🌾", "Cosechas", "Rendimiento"),
   salidas: f("campo", "⚖", "Salida por báscula", "Lo que salió al camión, por categoría"),
   riego: f("campo", "💧", "Riego", "Pozos, horas de bomba y luz"),
-  visitas: f("campo", "🔍", "Visitas", "Puntos a revisar que señaló el satélite"),
+  visitas: f("campo", "🔍", "Visitas", "Recorrido de hoy, puntos del satélite y lo que propone la IA"),
   "rendimiento-parcelas": f("campo", "🌱", "Rendimiento por parcela", "Cajas y calibres"),
   variedades: f("campo", "🧬", "Variedades", "Tipos de cada cultivo"),
   "reporte-variedades": f("campo", "📊", "Comparar variedades", "Costo y rendimiento"),
