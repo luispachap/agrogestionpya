@@ -1060,7 +1060,7 @@ Usuarios reales de la app:
   instalarla se va la barra del navegador, y arriba queda una barrita con el nombre de la app, quién está dentro y
   «Al día» · «N por subir» · «Sin señal» · «N no subieron». En el navegador NO sale (los recorridos corren ahí: no
   cambia ninguna medida de pantalla), ni en pantalla ancha. En iPhone instalado deja libre la franja del reloj
-  (`safe-area-inset-top`). Mide 48 px (Luis la pidió más grande que la primera, de 34). Recorrido: `instalar_navegador.py` (15).
+  (`safe-area-inset-top`). Mide 48 px (Luis la pidió más grande que la primera, de 34). Se repliega al deslizar hacia abajo y regresa al deslizar hacia arriba (`--barra-alto`). Recorrido: `instalar_navegador.py` (18).
 - **`src/version.js`: HAY UNA VERSIÓN NUEVA** (`<AvisoVersionNueva>`, arriba de la app y de la pantalla de entrada). La
   app toma la versión nueva al abrirse; la que se deja abierta pregunta cada diez minutos (a la vista y con señal) por
   `DONDE_PREGUNTAR` — **nunca `/index.html` a secas**: el trabajador de servicio lo guardaría como portada sin sus

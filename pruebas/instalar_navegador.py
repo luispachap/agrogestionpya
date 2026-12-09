@@ -60,6 +60,15 @@ with sync_playwright() as p:
     caso("sin señal, la barra lo dice", "Sin señal" in Y.locator(".barra-app-estado").inner_text(), Y.locator(".barra-app-estado").inner_text())
     Y.context.set_offline(False); Y.wait_for_timeout(500)
     caso("y al volver la señal regresa a «Al día»", "Al día" in Y.locator(".barra-app-estado").inner_text(), Y.locator(".barra-app-estado").inner_text())
+    # Se repliega al deslizar hacia abajo y regresa al deslizar hacia arriba.
+    arriba = lambda: (Y.locator(".barra-app").bounding_box() or {}).get("y", 0)
+    Y.mouse.move(195, 400); Y.mouse.wheel(0, 500); Y.wait_for_timeout(600)
+    caso("al deslizar hacia abajo la barra se repliega (deja la pantalla entera a lo que se está viendo)", Y.evaluate("() => window.scrollY") > 100 and arriba() <= -40, [Y.evaluate("() => window.scrollY"), arriba()])
+    Y.mouse.wheel(0, -60); Y.wait_for_timeout(600)
+    caso("al deslizar tantito hacia arriba regresa, sin tener que volver hasta el principio", Y.evaluate("() => window.scrollY") > 100 and arriba() == 0, [Y.evaluate("() => window.scrollY"), arriba()])
+    Y.evaluate("p => window.__agroIr(p)", "contabilidad"); Y.wait_for_timeout(900); Y.evaluate("() => window.scrollTo(0, 0)"); Y.wait_for_timeout(500)
+    caso("al cambiar de pantalla y volver arriba, la barra está a la vista", arriba() == 0)
+    Y.evaluate("p => window.__agroIr(p)", "home"); Y.wait_for_timeout(600); Y.evaluate("() => window.scrollTo(0, 0)"); Y.wait_for_timeout(500)
     Y.screenshot(path=os.environ.get("FOTO", "/dev/null")) if os.environ.get("FOTO") else None
     caso("ninguna pantalla tronó", not (A.errs or I.errs or Y.errs or Z.errs), (A.errs + I.errs + Y.errs + Z.errs)[:2])
 malos = res.count(False)

@@ -306,7 +306,8 @@ textarea.inp{min-height:90px;resize:none;}
 .acc-tit{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:18px 0 4px;}
 .acc-todo{width:100%;margin-top:14px;padding:12px;background:transparent;border:1px dashed var(--border);border-radius:12px;color:var(--text);font-family:'Nunito',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;}
 .mn-hoja{padding-bottom:calc(24px + env(safe-area-inset-bottom));min-height:70vh;}
-.barra-app{display:flex;align-items:center;gap:10px;padding:9px 16px;padding-top:calc(9px + env(safe-area-inset-top));background:var(--surface);border-bottom:1px solid var(--border);font-size:13px;color:var(--muted);min-height:48px;}
+.barra-app{display:flex;align-items:center;gap:10px;padding:9px 16px;padding-top:calc(9px + env(safe-area-inset-top));background:var(--surface);border-bottom:1px solid var(--border);font-size:13px;color:var(--muted);min-height:48px;position:sticky;top:0;z-index:50;transition:transform .22s ease;}
+.barra-app.oculta{transform:translateY(-100%);}
 .barra-app-logo{width:28px;height:28px;border-radius:7px;object-fit:contain;flex:none;}
 .barra-app-marca{font-weight:800;font-size:16px;color:var(--text);letter-spacing:.2px;flex:none;}
 .barra-app-quien{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -316,8 +317,9 @@ textarea.inp{min-height:90px;resize:none;}
 .barra-app-estado.mal{color:var(--red);} .barra-app-estado.mal .barra-app-punto{background:var(--red);}
 @media (display-mode: standalone){
   .app::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:60;}
-  .top-bar,.fam{top:env(safe-area-inset-top,0px);}
 }
+/* Fuera de la consulta: sin barra y en el navegador las dos medidas valen cero, o sea «arriba», como siempre. */
+.top-bar,.fam{top:calc(env(safe-area-inset-top,0px) + var(--barra-alto,0px));transition:top .22s ease;}
 .instalar-btn{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--border);border-radius:12px;font-size:13px;}
 .instalar-pasos{margin:8px 0 0;padding:10px 12px 10px 30px;border:1px solid var(--border);border-radius:12px;font-size:13px;line-height:1.5;color:var(--text);}
 .instalar-pasos li{margin-bottom:4px;}

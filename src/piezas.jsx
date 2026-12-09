@@ -1272,12 +1272,35 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
 // La barrita de arriba cuando la app está INSTALADA (ya no hay barra del navegador): de qué app es, quién está dentro
 // y si lo capturado ya subió. En el navegador no sale: ahí arriba ya está la barra de direcciones.
 export function BarraDeLaApp({ session, enLinea, porSubir, noSubieron }) {
-  if (!estaInstalada()) return null;
+  const instalada = estaInstalada();
+  // Se repliega al deslizar hacia abajo y regresa al deslizar hacia arriba (como la barra de un navegador). Lo que va
+  // pegado arriba (el título de la pantalla, las pestañas) lee `--barra-alto` para ponerse debajo de ella o subir.
+  const [oculta, setOculta] = useState(false);
+  useEffect(() => {
+    if (!instalada) return undefined;
+    let antes = window.scrollY || 0;
+    const alDeslizar = () => {
+      const y = window.scrollY || 0, paso = y - antes;
+      if (y < 12) setOculta(false);
+      else if (paso > 6 && y > 60) setOculta(true);
+      else if (paso < -6) setOculta(false);
+      if (Math.abs(paso) > 6 || y < 12) antes = y;
+    };
+    window.addEventListener("scroll", alDeslizar, { passive: true });
+    return () => window.removeEventListener("scroll", alDeslizar);
+  }, [instalada]);
+  useEffect(() => {
+    if (!instalada) return undefined;
+    const raiz = document.documentElement;
+    raiz.style.setProperty("--barra-alto", oculta ? "0px" : "48px");
+    return () => raiz.style.removeProperty("--barra-alto");
+  }, [instalada, oculta]);
+  if (!instalada) return null;
   const e = estadoEnLaBarra({ enLinea, porSubir, noSubieron });
   const perfil = PERFIL_EN_LA_BARRA[session?.role] || "";
   const nombre = String(session?.nombre || "").trim().split(/\s+/)[0] || "";
   return (
-    <div className="barra-app" role="banner" aria-label="AgroGestión">
+    <div className={`barra-app${oculta ? " oculta" : ""}`} role="banner" aria-label="AgroGestión">
       <img src={LOGO_AGRO} alt="" className="barra-app-logo" />
       <span className="barra-app-marca">AgroGestión</span>
       <span className="barra-app-quien">{[nombre, perfil].filter(Boolean).join(" · ")}</span>
