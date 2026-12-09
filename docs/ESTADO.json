@@ -2281,7 +2281,8 @@
   "Las preguntas saltadas con «no sé» vuelven a salir al abrir la app otra vez: no se guarda que alguien no supo.",
   "Una aplicación guardada antes del 5 de diciembre en una parcela sin hectáreas no descontó producto: en la lista dice «sin hectáreas (no descontó producto)»; no se corrige sola.",
   "Lo que se quita del inicio viaja con el acomodo de la persona: un aparato que siga abierto con una versión anterior, si ahí cambia su acomodo, puede regresar una tarjeta quitada (se quita otra vez con la ✕).",
-  "Quedan unas 170 ventanas del navegador (avisos de «falta tal dato» o «guardado») en pantallas viejas. En el gasto, el ingreso y la compra de insumo ya se dicen en la pantalla; las demás se cambian al tocar cada pantalla."
+  "Quedan unas 170 ventanas del navegador (avisos de «falta tal dato» o «guardado») en pantallas viejas. En el gasto, el ingreso y la compra de insumo ya se dicen en la pantalla; las demás se cambian al tocar cada pantalla.",
+  "Pedirle a la IA que entienda un mensaje (conversación con AgroGestión): publicado y con la función `entender-mensaje` desplegada, pero todavía sin recorrido de auditoría propio (sus casos están en `dicho`, 47, y en `funcion_entender.test`, 6 sin red) y sin estrenar con la IA de verdad. Falta: un caso en `auditoria_mensajes` con cuentas y la primera llamada real."
  ],
  "de_luis": [
   "Pasarme el Excel de dispersión que sale de CONTPAQi Nóminas (uno de una semana): con él, «Pagar a todos» llena solo las transferencias. Y subir un estado de cuenta de BanBajío para ver cómo sale la dispersión (un cargo por el total) y las transferencias a otros bancos (una por persona).",
@@ -2542,13 +2543,6 @@
    "prueba": "auditoria_caja_bodega (8) · reporteCaja.test (6)",
    "probado": "Con PDF de imitación (cifras de un reporte real de mayo, clientes inventados): se leen los totales en el teléfono; la tarjeta de crédito que no coincide con el detalle se dice con su diferencia ($1,232); lo por cobrar que no sigue del día anterior se dice; un día que cuadra lo dice; no guarda nombres ni teléfonos; el mismo día no entra dos veces; Dirección lo ve sin subir. El reporte real del 18 de mayo se leyó completo (diferencia de $500 entre la tarjeta y el detalle)",
    "falta": "Subir los reportes de diciembre (los manda Benito)"
-  },
-  {
-   "nombre": "Pedirle a la IA que entienda un mensaje (Mensajes → conversación con AgroGestión)",
-   "estado": "PARCIAL",
-   "prueba": "dicho (47) · entender.test (4) · funcion_entender.test (6, sin red)",
-   "probado": "Un mensaje que las reglas no reconocen ofrece pedirle a la IA; mandar el mensaje no la llama; viajan sólo la frase y los nombres de parcelas, actividades y productos; lo que contesta queda como borrador en la caja de texto y avisa de un número que no venía; al mandarlo la persona, lo leen las reglas de siempre. En el servidor: sin sesión, sin perfil, sin llave o con el tope del mes alcanzado no se llama; se aparta antes y se anota lo real después; la misma frase no se paga dos veces; los números largos no viajan.",
-   "falta": "Estrenarla con la IA de verdad: la función está desplegada y rechaza a quien no trae sesión (comprobado), pero ninguna llamada real se ha hecho todavía."
   }
  ]
 }
