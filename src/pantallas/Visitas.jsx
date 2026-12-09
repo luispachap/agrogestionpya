@@ -6,7 +6,7 @@ import { leerConIA } from "../lectorPapeles.js";
 import { today, quienDe, Foto } from "../piezas.jsx";
 import { visitasDe, nuevaMuestra, nuevoDiagnostico, nuevaHipotesis, revisarFoto, distanciaM, rumbo, rumboEnPalabras, LO_QUE_SE_VE } from "../visitas.js";
 import { rutaDeRevision, nuevaRutina, idDeRutina, nuevaFicha, fichasDe, fichaEnPalabras, SUELOS, AMBIENTES, GUIA_DE_RUTINA } from "../rutina.js";
-import { expedientesDeLaSemana, textoDelExpediente, costoMaximo, enDolares, nuevaRecomendacion, nuevaRevision, recomendacionesDe, DECISIONES, PRECIOS } from "../expediente.js";
+import { expedientesDeLaSemana, textoDelExpediente, nuevaRecomendacion, nuevaRevision, recomendacionesDe, DECISIONES } from "../expediente.js";
 import { fotosParaMandar, pedirOpinion } from "../expedienteRed.js";
 import { diaConNombre } from "../calculos.js";
 
@@ -155,7 +155,7 @@ function Visitas({ data, add, session, onClose }) {
             {h.queRevisar.length > 0 && <div>Para confirmar: {h.queRevisar.join("; ")}.</div>}
             {h.avisos.length > 0 && <div className="text-muted">{h.avisos.join(" ")}</div>}
           </div>)}
-          {puedeDiagnosticar && !m.hipotesis.length && <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} disabled={pidiendo === m.id} onClick={() => pedirIA(m, (data.parcelas || []).find(x => x.id === v.parcelaId)?.cultivo || "")}>{pidiendo === m.id ? "Preguntando…" : "Pedir sugerencia a la IA (menos de un centavo de dólar)"}</button>}
+          {puedeDiagnosticar && !m.hipotesis.length && <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} disabled={pidiendo === m.id} onClick={() => pedirIA(m, (data.parcelas || []).find(x => x.id === v.parcelaId)?.cultivo || "")}>{pidiendo === m.id ? "Preguntando…" : "Pedir sugerencia de esta foto"}</button>}
         </div>)}
       </div>)}
       <div className="card" aria-label="Diagnóstico">
@@ -172,11 +172,11 @@ function Visitas({ data, add, session, onClose }) {
     <div className="top-bar"><button className="btn-ghost" onClick={() => { setVista("lista"); setDice(""); }} aria-label="Regresar">‹</button><h2>Lo que recomienda la IA</h2></div>
     <div className="section-pad">
       <div className="card"><div className="text-sm">La IA lee el expediente de la semana de una parcela (lo que se vio en los recorridos y sus fotos, lo aplicado, lo regado, los análisis) y <b>propone</b>. Tú revisas cada propuesta con su fundamento y decides: tomarla como viene, modificarla o ignorarla.</div>
-        <div className="text-xs text-muted">No es un diagnóstico y no hace nada sola: no manda tareas ni registra aplicaciones. Se manda sólo cuando tú lo tocas y gasta del tope de IA del mes.</div></div>
+        <div className="text-xs text-muted">No es un diagnóstico y no hace nada sola: no manda tareas ni registra aplicaciones. Sólo se analiza cuando tú lo pides.</div></div>
       {dice && <div className="text-sm" role="alert" style={{ color: "var(--gold)", margin: "6px 0" }}>{dice}</div>}
       <div className="card" aria-label="Expedientes de esta semana">
         <div className="flex-b"><div className="card-title">Expedientes de esta semana</div>
-          <select className="inp" style={{ width: "auto" }} aria-label="Lectura" value={nivel} onChange={e => setNivel(e.target.value)}><option value="economico">Lectura económica</option><option value="superior">Lectura superior (cuesta más)</option></select></div>
+          <select className="inp" style={{ width: "auto" }} aria-label="Qué tan a fondo" value={nivel} onChange={e => setNivel(e.target.value)}><option value="economico">Análisis normal</option><option value="superior">Análisis a fondo</option></select></div>
         {!expedientes.length && <div className="text-sm text-muted">Todavía no hay con qué armar un expediente: esta semana ninguna parcela con cultivo tiene revisiones, aplicaciones ni riegos registrados.</div>}
         {expedientes.map(x => <div key={x.parcelaId} style={{ borderTop: "1px solid var(--border)", padding: "8px 0" }} aria-label={`Expediente de ${x.parcela}`}>
           <div className="flex-b"><b>{x.parcela}</b><span className="text-xs text-muted">{x.cultivo}</span></div>
@@ -187,15 +187,15 @@ function Visitas({ data, add, session, onClose }) {
             {!x.ambiente && <select className="inp" aria-label={`Ambiente de ${x.parcela}`} value="" onChange={e => { const f = nuevaFicha({ parcelaId: x.parcelaId, ambiente: e.target.value, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() }); if (f.ok) add("eventos", f.evento); }}><option value="">Decir dónde está…</option>{Object.entries(AMBIENTES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>}
           </div>}
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
-            <button className="btn btn-accent btn-sm" disabled={!!mandando} onClick={() => mandarExpediente(x)}>{mandando === x.parcelaId ? "Mandando…" : `${x.yaMandado ? "Mandarlo otra vez" : "Mandar a la IA"} (${enDolares(costoMaximo(x, nivel))})`}</button>
-            <button className="btn btn-outline btn-sm" onClick={() => setVerTexto(verTexto === x.parcelaId ? null : x.parcelaId)}>{verTexto === x.parcelaId ? "Ocultar" : "Ver lo que se manda"}</button>
+            <button className="btn btn-accent btn-sm" disabled={!!mandando} onClick={() => mandarExpediente(x)}>{mandando === x.parcelaId ? "Analizando…" : x.yaMandado ? "Pedir recomendaciones otra vez" : "Pedir recomendaciones"}</button>
+            <button className="btn btn-outline btn-sm" onClick={() => setVerTexto(verTexto === x.parcelaId ? null : x.parcelaId)}>{verTexto === x.parcelaId ? "Ocultar" : "Ver el expediente"}</button>
           </div>
-          {x.yaMandado && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Ya se mandó esta semana. Mandarlo otra vez sin nada nuevo no cuesta: se devuelve lo de entonces.</div>}
-          {verTexto === x.parcelaId && <pre className="text-xs" style={{ whiteSpace: "pre-wrap", marginTop: 6, background: "var(--bg)", padding: 8, borderRadius: 8 }} aria-label="Lo que viaja">{textoDelExpediente(x)}</pre>}
+          {x.yaMandado && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Ya se pidieron esta semana. Si no hay nada nuevo en el expediente, sale lo mismo.</div>}
+          {verTexto === x.parcelaId && <pre className="text-xs" style={{ whiteSpace: "pre-wrap", marginTop: 6, background: "var(--bg)", padding: 8, borderRadius: 8 }} aria-label="El expediente">{textoDelExpediente(x)}</pre>}
         </div>)}
       </div>
       {recomendaciones.map(r => <div key={r.id} className="card" aria-label={`Recomendaciones para ${parcela(r.parcelaId)}`}>
-        <div className="flex-b"><b>{parcela(r.parcelaId)}</b><span className="text-xs text-muted">semana del {diaConNombre(r.semana)} · lectura {PRECIOS[r.nivel]?.dice || r.nivel}</span></div>
+        <div className="flex-b"><b>{parcela(r.parcelaId)}</b><span className="text-xs text-muted">semana del {diaConNombre(r.semana)}{r.nivel === "superior" ? " · análisis a fondo" : ""}</span></div>
         <div className="text-xs text-muted">Con {r.conQue.revisiones ?? 0} revisi{r.conQue.revisiones === 1 ? "ón" : "ones"}, {r.conQue.fotos ?? 0} foto{r.conQue.fotos === 1 ? "" : "s"}, {r.conQue.aplicaciones ?? 0} aplicaci{r.conQue.aplicaciones === 1 ? "ón" : "ones"} y {r.conQue.riegos ?? 0} riego{r.conQue.riegos === 1 ? "" : "s"}. La pidió {r.pidio}.</div>
         {r.resumen && <div className="text-sm" style={{ marginTop: 6 }}>{r.resumen}</div>}
         {!r.recomendaciones.length && <div className="text-sm text-muted" style={{ marginTop: 6 }}>No propuso nada para esta semana.</div>}
@@ -242,7 +242,7 @@ function Visitas({ data, add, session, onClose }) {
       </div>
       {puedeIA && <button className="card" style={{ width: "100%", textAlign: "left" }} aria-label="Lo que recomienda la IA" onClick={() => { setVista("ia"); setDice(""); }}>
         <div className="flex-b"><b>Lo que recomienda la IA</b><span className="text-xs">{porRevisarIA ? `${porRevisarIA} por revisar` : "Abrir"}</span></div>
-        <div className="text-xs text-muted">Manda el expediente de la semana de una parcela y revisa lo que propone.</div>
+        <div className="text-xs text-muted">Pide recomendaciones con el expediente de la semana de una parcela y decide sobre cada una.</div>
       </button>}
       {!deSatelite.length && <div className="text-sm text-muted" style={{ textAlign: "center", padding: "24px 0" }}>No hay visitas. Se piden desde el satélite de una parcela (Mapa → la parcela → Satélite → «¿Dónde conviene ir a ver?»).</div>}
       {[...deSatelite, ...deRutinaConAlgo].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).map(x => <button key={x.id} className="card" style={{ width: "100%", textAlign: "left" }} aria-label={`${x.clase === "rutina" ? "Revisión de" : "Visita a"} ${parcela(x.parcelaId)}`} onClick={() => setAbierta(x.id)}>

@@ -880,8 +880,10 @@ Usuarios reales de la app:
   de una parcela: cultivo y días desde la siembra, ficha, revisiones de la semana y hasta 3 fotos (primero las de donde
   se vio algo, achicadas a 1,024 puntos en el teléfono), aplicaciones y riegos del último mes, análisis (suelo, agua,
   hoja), satélite, diagnósticos del agrónomo y **lo que decidió sobre recomendaciones anteriores**; y `falta`, que
-  viaja («no lo supongas»). Sin nombres de personas ni dinero (hay prueba). **Se manda SÓLO cuando alguien toca el
-  botón**, que dice lo más que puede costar (`costoMaximo`, lo mismo que aparta el servidor: los precios viven en
+  viaja («no lo supongas»). Sin nombres de personas ni dinero (hay prueba). **Se manda SÓLO cuando alguien toca
+  «Pedir recomendaciones»**. **El botón NO dice el costo (Luis, 9 dic: «no debe decir el costo»; tampoco «mandar a la
+  IA»)**: en Visitas no se enseñan centavos ni dólares; el tope del mes protege igual (`costoMaximo` sigue existiendo
+  para la cuenta: es lo mismo que aparta el servidor: los precios viven en
   `PRECIOS` y en `MODELOS` del servidor, hay prueba de que coinciden); tope del MES, operación `opinion_agronomica`; el
   mismo expediente no se paga dos veces. Lo que regresa es `recomendacion_ia`: propuestas con fundamento, en qué se
   basan, confianza y lo que les faltó. **No es diagnóstico, no receta dosis de plaguicidas, no crea tareas ni
