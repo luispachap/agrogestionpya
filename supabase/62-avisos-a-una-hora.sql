@@ -1,5 +1,5 @@
 -- ============================================================
---  AVISOS A UNA HORA (pendiente de instalar; será la hoja 61)
+--  HOJA 62 — AVISOS A UNA HORA (instalada el 8 dic 2026, con Luis presente)
 --
 --  Dos avisos que no nacen de un registro sino del reloj:
 --    · resumen_dia: todos los días a las 7 de la noche (hora del rancho), a
@@ -15,11 +15,10 @@
 --  mismo secreto (avisos_llaves, que ninguna cuenta lee). Si no hay con qué
 --  llamar, no pasa nada. No cuesta: el reloj (pg_cron) viene con la base.
 --
---  ANTES DE INSTALAR: volver a desplegar la función `avisar` (cambió nucleo.ts).
+--  La función `avisar` se volvió a desplegar antes de instalarla (versión 5).
+--  Donde la base no trae reloj (la de pruebas), la hoja deja la función y no programa nada.
 --  PARA QUITARLO: select cron.unschedule('agro_resumen_dia'); select cron.unschedule('agro_lunes');
 -- ============================================================
-
-create extension if not exists pg_cron;
 
 create or replace function avisar_a_la_hora(p_cual text)
 returns void language plpgsql security definer set search_path = public as $$
@@ -41,5 +40,10 @@ revoke execute on function avisar_a_la_hora(text) from public, anon, authenticat
 
 -- El reloj va en UTC y Zacatecas es UTC−6 todo el año: 7 de la noche = 01:00 UTC; lunes 8 de la mañana = lunes 14:00 UTC.
 -- cron.schedule con el mismo nombre reemplaza la tarea: instalar la hoja dos veces no la duplica.
-select cron.schedule('agro_resumen_dia', '0 1 * * *', $$select public.avisar_a_la_hora('resumen_dia')$$);
-select cron.schedule('agro_lunes', '0 14 * * 1', $$select public.avisar_a_la_hora('lunes')$$);
+do $do$
+begin
+  if not exists (select 1 from pg_available_extensions where name = 'pg_cron') then return; end if;
+  create extension if not exists pg_cron;
+  perform cron.schedule('agro_resumen_dia', '0 1 * * *', $$select public.avisar_a_la_hora('resumen_dia')$$);
+  perform cron.schedule('agro_lunes', '0 14 * * 1', $$select public.avisar_a_la_hora('lunes')$$);
+end $do$;

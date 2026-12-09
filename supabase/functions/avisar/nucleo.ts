@@ -26,7 +26,7 @@ export const CLASES: Record<string, { nombre: string; obligatorio: boolean }> = 
 };
 const ES_CUENTA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CON_MENSAJES = ["superadmin", "admin", "encargado", "agronomo", "finanzas", "dueno"];
-const plano = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const plano = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function crearBase(b: Base, pedir: typeof fetch) {
   const cab = { apikey: b.llave, Authorization: `Bearer ${b.llave}`, "Content-Type": "application/json" };

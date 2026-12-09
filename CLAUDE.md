@@ -764,8 +764,7 @@ Usuarios reales de la app:
   las palomitas de cada mensaje mío; en grupo «Leído por 2 de 4» y al tocar, quién; con un puesto completo o en la
   general no se inventa «de cuántos». No va por la cola de sincronización: si la base no tiene la hoja o no hay señal,
   no hay palomitas y nada truena (`hayPalomitas`). **«Recibido» es que su app lo bajó**: con la app cerrada no se marca.
-  `pruebas/base/lecturas.test.mjs` (7), `auditoria_mensajes` (24). **La hoja 61 está en `orden.json` pero NO instalada
-  en producción: se instala con Luis presente.**
+  `pruebas/base/lecturas.test.mjs` (7), `auditoria_mensajes` (24). **Hoja 61 instalada en producción el 8 dic.**
 - **LOS MENSAJES LLEGAN EN SEGUNDOS (8 dic; salió de la llamada con Fito: tardaban minutos).** Aparte de la bajada
   general de cada 5 min, la app pregunta sólo por el chat (`leerChatDesde`, `tocaBajarMensajes`: cada 5 s con Mensajes
   abierto, cada 30 s en otra pantalla; nunca escondida ni sin señal) y mete sólo lo que falta (`mensajesQueFaltan`).
@@ -784,8 +783,8 @@ Usuarios reales de la app:
   antes de mandar, nunca se manda solo. Corre en un trabajador aparte para no trabar la pantalla. **Ninguna prueba de
   la batería baja el modelo**; la prueba de verdad es a mano (con red): el 8 dic, en un navegador de escritorio imitando un teléfono, 14 segundos de habla del rancho salieron bien en unos 20 segundos contando la bajada. Sin probar en un teléfono real (ahí será más lento).
 - **Avisos a una hora** (`avisoProgramado` en `avisar/nucleo.ts`): resumen de las 7 pm (sólo si ese día se registró
-  algo) y revisión del lunes; sin cifras, abren el inicio. El reloj de la base está en
-  `supabase/pendientes/avisos-a-una-hora.sql`: **NO instalado** (con Luis presente, y antes volver a desplegar `avisar`).
+  algo) y revisión del lunes; sin cifras, abren el inicio. El reloj de la base es la hoja 62 (`pg_cron`),
+  **instalada el 8 dic** con `avisar` vuelta a desplegar. Sin probar en un teléfono real.
 - **Rendimiento por parcela también lee la báscula** (`rendimientoPorBascula`, `salidas.js`): kilos netos por parcela,
   cultivo y año; sin hectáreas el kg/ha «no se sabe»; una salida sin pesada completa no cuenta y se dice. Va APARTE de
   lo encajado en la corrida: no se suman.

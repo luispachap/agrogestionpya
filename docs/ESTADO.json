@@ -2143,7 +2143,17 @@
     {
       "que": "La app en app.agroselectos.com",
       "estado": "publicado",
-      "detalle": "Versión `4c84ed1` (8 dic, noche). Nuevo: los mensajes llegan en segundos; Nutrición (unidades por parcela, orden de la semana y lista de compra, sin precios); el asistente entiende \"sí\", \"no\" y \"gracias\"; agregar un cultivo que no está en la lista desde la pregunta; la nota de voz a texto dentro del teléfono (sin servicio contratado); la ayuda de Pagos y Caja chica ya no empuja el total fuera de la pantalla; y un campo de número ya no se come los primeros números al escribir rápido en un teléfono lento. Antes en `710990b`: riego, propuestas, visitas, caja de la bodega, clima, ayudas por pantalla. Comprobado: batería completa limpia, 87 de 87 archivos idénticos a lo probado, sitio 18 de 18 en Android y iPhone imitados, producción cerrada sin sesión 6 de 6. La voz a texto sólo se probó en un navegador de escritorio imitando un teléfono. Nada de esto se ha probado todavía en el campo. Sin instalar (con Luis presente): hoja 61 (palomitas) y los avisos a una hora."
+      "detalle": "Versión `4c84ed1` (8 dic, noche). Nuevo: los mensajes llegan en segundos; Nutrición (unidades por parcela, orden de la semana y lista de compra, sin precios); el asistente entiende \"sí\", \"no\" y \"gracias\"; agregar un cultivo que no está en la lista desde la pregunta; la nota de voz a texto dentro del teléfono (sin servicio contratado); la ayuda de Pagos y Caja chica ya no empuja el total fuera de la pantalla; y un campo de número ya no se come los primeros números al escribir rápido en un teléfono lento. Antes en `710990b`: riego, propuestas, visitas, caja de la bodega, clima, ayudas por pantalla. Comprobado: batería completa limpia, 87 de 87 archivos idénticos a lo probado, sitio 18 de 18 en Android y iPhone imitados, producción cerrada sin sesión 6 de 6. La voz a texto sólo se probó en un navegador de escritorio imitando un teléfono. Nada de esto se ha probado todavía en el campo."
+    },
+    {
+      "que": "Hoja 61: enviado, recibido y leído en Mensajes (las palomitas)",
+      "estado": "instalado",
+      "detalle": "Instalada en producción el 8 de diciembre a las 9:05 de la noche, con Luis presente. Las siete huellas de producción iguales a las de la base probada; sin sesión no se lee nada (6 de 6). Por persona y conversación guarda hasta qué mensaje recibió y hasta cuál leyó, sin ningún texto; sólo marca quien participa, y una consulta excepcional no deja marca. «Recibido» es que su app lo bajó: con la app cerrada no se marca. Sin probar con teléfonos de verdad."
+    },
+    {
+      "que": "Hoja 62: avisos a una hora (resumen de las 7 de la noche y revisión del lunes a las 8)",
+      "estado": "instalado",
+      "detalle": "Instalada en producción el 8 de diciembre a las 9:10 de la noche, con Luis presente, después de volver a desplegar la función de avisos (versión 5). El reloj de la base (pg_cron, sin costo) llama a la función con el secreto de siempre: el resumen sale sólo si ese día se registró algo, a Dirección y a la administración; el del lunes, a la administración. No llevan cifras y cada quien los puede apagar. Las huellas de producción iguales a las de la base probada. Sin probar en un teléfono real: el primero toca mañana a las 7 de la noche."
     },
     {
       "que": "La primera semana (el trabajo de hoy en el inicio, los días sin registrar dichos una vez, a quién le falta su salida, la comida, copiar del día más cercano, la hoja para firmar arriba y en palabras) y el gasto y la compra medidos como persona",

@@ -40,8 +40,8 @@ no activarlos (y se puede apagar del lado del servidor borrando la dirección de
 
 **Preparado, sin instalar (8 dic):** el resumen del día a las 7 de la noche (a Dirección y a la administración, sólo si
 ese día se registró algo) y la revisión de los lunes a las 8 (a la administración). El aviso no lleva cifras: abre el
-inicio, donde está «Hoy en el rancho». La función ya los sabe mandar (probado sin red); falta volver a desplegarla e
-instalar el reloj en la base (`supabase/pendientes/avisos-a-una-hora.sql`), con Luis presente. Se pueden apagar.
+inicio, donde está «Hoy en el rancho». La función ya los sabe mandar (probado sin red); desde el 8 de diciembre está
+desplegada y el reloj instalado en la base (hoja 62). Sin probar en un teléfono real. Se pueden apagar.
 
 - **No fastidia:** los mensajes de una misma conversación se juntan en un solo aviso que dice cuántos van; nunca se
   le avisa a quien lo escribió; el mismo aviso no se manda dos veces.
