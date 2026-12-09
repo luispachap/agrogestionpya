@@ -137,5 +137,20 @@ with sync_playwright() as p:
     ent = w.locator('[aria-label="Lo que se entendió de lo dicho"]'); te = ent.inner_text() if ent.count() else ""
     caso("abre la forma de la aplicación con la parcela y la clase ya puestas y lo dicho como nota; la dosis la pone la persona", ent.count() == 1 and "Ya está puesta la parcela" in te and "Fungicida" in te and w.locator(".card.ab select.inp").first.input_value() == "sf4" and "Aplicamos fungicida en San Felipe 4" in w.locator(".card.ab").inner_text(), te)
     caso("y no guardó nada sola", len(w.evaluate("() => window.__agroDatos.aplicaciones || []")) == n_ap and not w.errs, w.errs[:2])
+    # PEDIRLE A LA IA QUE LO ENTIENDA (9 dic): sólo cuando la persona lo toca, y regresa como BORRADOR. El servidor es de mentira.
+    pg2.evaluate("""() => { window.__pedidosIA = []; window.__agroEntender = async (p) => { window.__pedidosIA.push(p); return { ok: true, esRegistro: true, frases: ["Compramos 10 bultos de urea a 580 cada uno."], dudas: [] }; }; }""")
+    eg0 = len(pg2.evaluate("() => window.__agroDatos.egresos || []"))
+    bur, t = decir(pg2, "ps ya kedo lo d la uera dies bts a 580 cu")
+    chip = bur.get_by_role("button", name="Pedirle a la IA que lo entienda")
+    caso("lo que las reglas no entienden ofrece pedirle a la IA, y mandar el mensaje NO la llamó", chip.count() == 1 and pg2.evaluate("() => window.__pedidosIA.length") == 0, plano(t)[-300:])
+    chip.click(); pg2.wait_for_timeout(900)
+    ped = pg2.evaluate("() => window.__pedidosIA"); caja = pg2.get_by_label("Mensaje", exact=True).input_value(); dijo = bur.get_by_label("Lo que dijo la IA").inner_text() if bur.get_by_label("Lo que dijo la IA").count() else ""
+    caso("al tocarlo viaja la frase con los nombres de parcelas y productos, y nada más", len(ped) == 1 and ped[0]["frase"].startswith("ps ya kedo") and isinstance(ped[0]["parcelas"], list) and set(ped[0].keys()) == {"frase", "parcelas", "actividades", "productos", "origen"}, ped[:1])
+    caso("lo que contestó queda como BORRADOR en la caja de texto, dice que hay que leerlo y avisa del número que no venía", caja == "Compramos 10 bultos de urea a 580 cada uno." and "borrador" in dijo and "10" in dijo and "no venía" in dijo, [caja, dijo])
+    caso("y no registró nada sola", len(pg2.evaluate("() => window.__agroDatos.egresos || []")) == eg0)
+    pg2.get_by_role("button", name="Mandar").click(); pg2.wait_for_timeout(700)
+    bur2 = pg2.locator(".msj-burbuja.mio", has_text="Compramos 10 bultos de urea").first
+    caso("al mandarlo la persona, lo leen las reglas de siempre: propone el gasto de $5,800 para confirmar", "$5,800" in bur2.inner_text() and guardar(bur2).count() == 1 and len(pg2.evaluate("() => window.__agroDatos.egresos || []")) == eg0, plano(bur2.inner_text())[-300:])
+    caso("sin errores de la página en esto", not pg2.errs, pg2.errs[:2])
     b.close()
 print(f"\n{sum(res)}/{len(res)} pasan"); sys.exit(0 if all(res) else 1)

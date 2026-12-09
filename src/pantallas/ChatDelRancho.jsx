@@ -1,6 +1,9 @@
 // La pantalla «ChatDelRancho» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, pedirTexto, preguntar } from "../avisar.js";
+import { pedidoParaEntender, borradorDeLaIA } from "../entender.js";
+import { pedirQueLoEntienda } from "../entenderRed.js";
+import { catalogoEn } from "../actividades.js";
 import { unico } from "../calculos.js";
 import { PANTALLAS_DE } from "../menu.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
@@ -207,6 +210,19 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
     } catch { return null; }
   };
   // Lo que no se pudo clasificar se puede dejar en la bitácora tal cual, con su audio: nunca se pierde lo dicho.
+  // PEDIRLE A LA IA QUE LO ENTIENDA: sólo cuando la persona lo toca, en un mensaje que las reglas no reconocieron. Lo que
+  // regresa queda como BORRADOR en la caja de texto; no se manda ni se registra solo (`entender.js`).
+  const [iaDe, setIaDe] = useState({});
+  const entenderConIA = async (m) => {
+    if (iaDe[m.id]?.pasando) return;
+    let acts = []; try { acts = (catalogoEn(data.eventos || [], today()).actividades || []).filter(a => a.activa !== false); } catch { /* sin lista de actividades también se puede pedir */ }
+    const p = pedidoParaEntender({ frase: m.texto, parcelas: data.parcelas || [], actividades: acts, productos: (data.inventario || []).slice(0, 60), origen: m.id });
+    if (!p.ok) { avisar(p.dice); return; }
+    setIaDe(x => ({ ...x, [m.id]: { pasando: true } }));
+    const b = borradorDeLaIA(m.texto, await pedirQueLoEntienda(p.pedido));
+    setIaDe(x => ({ ...x, [m.id]: { pasando: false, pedida: true, dice: b.dice } }));
+    if (b.ok) setTexto(t => (t.trim() ? `${t.trim()} ${b.texto}` : b.texto));
+  };
   const aLaBitacora = (m) => {
     add("bitacora", { fecha: today(), nota: m.texto || "(audio sin transcribir)", audio: m.audio?.dataUrl || null, sinEntender: true, registradoPor: { rol: session.role, id: session.id, nombre: session.nombre }, origen: { canal: "chat", mensaje: m.id } });
     upd("chat", { ...m, enBitacora: true });
@@ -700,6 +716,9 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
                           {conAsistente && mio && !props.length && !m.aclaraA && (m.texto || m.audio) && (m.enBitacora
                             ? <div className="msj-nota">Guardado en la bitácora, tal cual.</div>
                             : <button className="msj-prop-chip" onClick={() => aLaBitacora(m)}><Ic e="📝" /><span>Dejar tal cual en la bitácora</span></button>)}
+                          {conAsistente && mio && (!props.length || (plan?.propuestas?.length > 0 && plan.propuestas.every(x => x.tipoEntendido === "nota" && !x.seguro) && !props.some(x => x.confirmacion))) && !m.aclaraA && m.texto && !m.enBitacora && (iaDe[m.id]?.pedida
+                            ? <div className="msj-nota" role="status" aria-label="Lo que dijo la IA">{iaDe[m.id].dice}</div>
+                            : <button className="msj-prop-chip" disabled={!!iaDe[m.id]?.pasando} onClick={() => entenderConIA(m)}><Ic e="✨" /><span>{iaDe[m.id]?.pasando ? "Preguntándole a la IA…" : "Pedirle a la IA que lo entienda"}</span></button>)}
                           {props.map(pr => { const firma = pr.confirmacion, falta = (pr.falta || []).length > 0, abierta = !!estaAbierta(pr), dicha = plan && typeof pr.i === "number" ? plan.propuestas.find(x => x.i === pr.i) : null; return (
                             <React.Fragment key={pr.id}>
                               <button className={`msj-prop-chip${firma ? (firma.estado === "rechazado" ? "" : " listo") : " espera"}`} aria-expanded={abierta} onClick={() => { pegado.current = false; setAbiertas(a => ({ ...a, [pr.id]: !abierta })); }}>
