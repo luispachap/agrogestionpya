@@ -1390,6 +1390,17 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
 
 ## Cómo verificar tu trabajo
 
+**Cuánto se prueba antes de publicar (Luis, 9 dic: «no podría ser una parte nomás de lo que se mueve, y ya al terminar
+una fase hacer completo»).** Tres niveles:
+- **Parte corta y se publica** (15–20 min): cambio de apariencia o de una sola pantalla que NO toca dinero, permisos,
+  entrada, sincronización ni la base. Es: `npm test`, la compilación, el recorrido de lo que se movió y los generales
+  `recorrido`, `menu`, `facilidad`, `entrada`, `entrega`, `sinsenal`, `version` y `pantallas`.
+- **Batería completa ANTES de publicar** (`sh pruebas/todo.sh`): todo lo que toque pagos, costos, almacén o cualquier
+  cuenta de dinero; permisos o entrada; cómo sube y baja la información; o una hoja de la base. Sin atajo.
+- **Batería completa al cerrar la fase** (fin del día o del bloque), sobre lo ya publicado. Si falla: se corrige o se
+  regresa el sitio a la versión anterior (el alias de Vercel al despliegue de antes; no toca los datos).
+En la duda de en cuál cae un cambio, es de los de batería completa.
+
 Después de **cada** cambio en `App.jsx`, en este orden:
 
 1. `npm test` — las pruebas de `src/calculos.js`. Corren con el corredor que ya
