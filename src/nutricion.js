@@ -92,7 +92,14 @@ export function composicionesDe(eventos = []) {
   return sale;
 }
 // La composición de un producto de una aplicación: por su artículo y, si no, por su nombre.
-export const composicionPara = (composiciones, pr) => composiciones.get(claveDeProducto(pr)) || composiciones.get("n:" + normal(pr?.nombre)) || null;
+export function composicionPara(composiciones, pr) {
+  const directa = composiciones.get(claveDeProducto(pr)) || composiciones.get("n:" + normal(pr?.nombre));
+  if (directa) return directa;
+  // Escrito a mano (o venido de la bitácora) con el MISMO nombre que un artículo que ya dijo qué trae: es ese.
+  const n = normal(pr?.nombre); if (!n || pr?.insumoId) return null;
+  for (const c of composiciones.values()) if (normal(c.nombre) === n) return c;
+  return null;
+}
 
 // A kilos: lo aplicado viene como total en la unidad de su dosis (kg, L, g o mL por hectárea).
 export function aKilos(total, unidad, comp) {
@@ -263,3 +270,156 @@ export function compararCiclos({ siembras = [], aplicaciones = [], composiciones
     .map(s => ({ siembraId: s.id, cultivo: s.cultivoNombre || s.cultivo || "", desde: s.fechaSiembra || s.fecha || "", ...unidadesAplicadas({ aplicaciones, composiciones, inventario, parcelaId: parcela.id, siembraId: s.id, hectareas: s.superficie || parcela.hectareas }) }))
     .filter(c => c.aplicaciones > 0);
 }
+
+// ───────────────────────── LA BITÁCORA DE EXCEL (Fito, 8 dic: «si tienes el archivo lo puedes subir y ya… vaciar lo
+// que tengo desde el 2020») ─────────────────────────
+// Su bitácora de fertirriego es una hoja por parcela: arriba el renglón «Producto» (cada fertilizante), debajo
+// «Elemento» y «Fórmula» (qué trae cada uno) y después un renglón por fecha con los kilos de cada producto.
+// Aquí se LEE esa forma y se propone; nada se guarda sin que una persona diga de qué parcela y de qué ciclo es.
+//   · No inventa: una columna que no se entiende (el bloque «Bases», que mezcla nutrientes sin decir el producto) se
+//     dice y NO se importa. Una fecha ilegible deja fuera su renglón, y se dice cuál.
+//   · Lo importado es `nutri_bitacora`: sirve SÓLO para las unidades (no es una aplicación del almacén: no descuenta
+//     producto, no carga costo, no avisa reentrada). El mismo archivo subido dos veces no duplica: lo que ya está de
+//     esa parcela y ese día no se vuelve a guardar, y si aun así llega repetido de otro teléfono, cuenta una vez.
+//   · Si ese mismo día y producto ya está como aplicación de verdad, cuenta la aplicación y no la bitácora.
+export const T_BITACORA = "nutri_bitacora";
+const celda = (v) => (v === null || v === undefined ? "" : String(v).trim());
+// Una fecha de Excel: número de serie (sin ambigüedad), fecha ya hecha, o texto día/mes/año (en México el día va primero).
+export function fechaDeExcel(v) {
+  if (v instanceof Date && !Number.isNaN(v.getTime())) { const d = new Date(v.getTime() + 12 * 3600 * 1000); return d.toISOString().slice(0, 10); }
+  if (typeof v === "number" && v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 86400 * 1000)); return d.toISOString().slice(0, 10); }
+  const t = celda(v); let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(t);
+  if (m) { const a = m[3].length === 2 ? "20" + m[3] : m[3]; if (+m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) return `${a}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+  return null;
+}
+const NUTRIENTE_DE = { n: "N", p2o5: "P2O5", p: "P2O5", k2o: "K2O", k: "K2O", ca: "Ca", mg: "Mg", s: "S", so: "S", so4: "S" };
+// El ciclo de una fecha, como se dice en el rancho: lo sembrado de julio en adelante es del ciclo que termina el año siguiente.
+export const cicloDeFecha = (f) => { const a = +String(f).slice(0, 4), m = +String(f).slice(5, 7); if (!a || !m) return ""; const i = m >= 7 ? a : a - 1; return `${i}-${String(i + 1).slice(2)}`; };
+
+// `hojas` = [{ nombre, filas: [[celda…]…] }] tal como salen del Excel. Devuelve, por hoja que se entendió, sus productos
+// (con lo que el archivo dice que traen) y sus renglones por fecha; y aparte las hojas que no son una bitácora.
+export function leerBitacora(hojas = []) {
+  const bitacoras = [], noSon = [];
+  for (const h of hojas) {
+    const filas = h.filas || [];
+    let rp = -1, cp = -1;
+    for (let i = 0; i < Math.min(filas.length, 30) && rp < 0; i++) { const c = (filas[i] || []).findIndex(v => normal(v) === "producto"); if (c >= 0) { rp = i; cp = c; } }
+    const re = rp >= 0 ? [rp + 1, rp + 2, rp + 3].find(i => (filas[i] || []).some(v => normal(v) === "elemento")) : undefined;
+    if (rp < 0 || re === undefined) { noSon.push({ hoja: h.nombre, dice: "no trae el renglón «Producto» con su «Elemento»: no es una bitácora de fertirriego" }); continue; }
+    const rf = [re + 1, re + 2].find(i => (filas[i] || []).some(v => /^formula/.test(normal(v))));
+    let cFecha = -1, cHoras = -1, cSemana = -1;
+    for (let i = rp; i <= (rf ?? re) + 1; i++) (filas[i] || []).forEach((v, c) => { const n = normal(v); if (c < cp && n === "fecha") cFecha = c; if (c < cp && /^horas ?de riego/.test(n)) cHoras = c; if (c < cp && /^no de semana|^semana$/.test(n)) cSemana = c; });
+    if (cFecha < 0) { noSon.push({ hoja: h.nombre, dice: "no se encontró la columna «Fecha»" }); continue; }
+    // Los productos: cada nombre del renglón «Producto» abre su grupo de columnas, hasta el siguiente nombre.
+    const fp = filas[rp] || [], fe = filas[re] || [], ff = rf !== undefined ? filas[rf] || [] : [];
+    const ancho = Math.max(fp.length, fe.length, ff.length), grupos = [];
+    for (let c = cp + 1; c < ancho; c++) { const nombre = celda(fp[c]); if (nombre) grupos.push({ nombre, desde: c, hasta: c }); else if (grupos.length && (celda(fe[c]) || celda(ff[c]))) grupos[grupos.length - 1].hasta = c; }
+    const productos = [], noEntendido = [];
+    for (const g of grupos) {
+      if (/^bases?$/.test(normal(g.nombre))) { noEntendido.push({ columna: g.nombre, dice: "el bloque «Bases» junta nutrientes sin decir el producto: no se importa. La fertilización de base se registra como una aplicación «Fertilización de base»." }); continue; }
+      const composicion = {};
+      for (let c = g.desde; c <= g.hasta; c++) { const id = NUTRIENTE_DE[normal(fe[c]).replace(/ /g, "")], pct = num(ff[c]); if (id && pct !== null && pct > 0 && pct <= 100) composicion[id] = pct; }
+      productos.push({ nombre: g.nombre, columna: g.desde, composicion });
+    }
+    const renglones = [], sinFecha = [];
+    for (let i = (rf ?? re) + 1; i < filas.length; i++) {
+      const f = filas[i] || [];
+      if (f.some(v => /^total de producto|^registro de unidades/.test(normal(v)))) break;
+      const ps = productos.map(p => ({ nombre: p.nombre, dosis: num(f[p.columna]) })).filter(p => p.dosis !== null && p.dosis > 0);
+      if (!ps.length) continue;
+      const fecha = fechaDeExcel(f[cFecha]);
+      if (!fecha) { sinFecha.push({ renglon: i + 1, productos: ps.map(p => p.nombre) }); continue; }
+      renglones.push({ fecha, semana: cSemana >= 0 ? num(f[cSemana]) : null, horas: cHoras >= 0 ? num(f[cHoras]) : null, productos: ps });
+    }
+    if (!renglones.length && !sinFecha.length) { noSon.push({ hoja: h.nombre, dice: "tiene la forma de la bitácora pero ningún renglón con kilos" }); continue; }
+    const usados = new Set(renglones.flatMap(r => r.productos.map(p => p.nombre)));
+    bitacoras.push({ hoja: h.nombre, productos: productos.filter(p => usados.has(p.nombre)).map(({ nombre, composicion }) => ({ nombre, composicion })), renglones, sinFecha, noEntendido,
+      desde: renglones.map(r => r.fecha).sort()[0] || null, hasta: renglones.map(r => r.fecha).sort().pop() || null });
+  }
+  return { bitacoras, noSon };
+}
+
+// Lo que se guarda de una hoja ya revisada: un hecho por fecha. `porHectarea` lo dice la persona: sus números son kilos
+// por hectárea (lo usual en su bitácora) o el total de la parcela (entonces hacen falta las hectáreas para sacarlo).
+export function bitacoraParaGuardar({ parcelaId, ciclo, renglones = [], porHectarea = true, hectareas = null, archivo = "", hoja = "", yaEstan = [], quien, cuando, fecha, azar }) {
+  if (!parcelaId) return { ok: false, dice: "Falta decir de qué parcela es esa hoja." };
+  if (!texto(ciclo)) return { ok: false, dice: "Falta decir de qué ciclo es (por ejemplo 2024-25)." };
+  const ha = num(hectareas);
+  if (!porHectarea && !(ha > 0)) return { ok: false, dice: "Para pasar los totales a kilos por hectárea hacen falta las hectáreas de la parcela." };
+  if (!renglones.length) return { ok: false, dice: "Esa hoja no trae ningún renglón que guardar." };
+  // Lo que ya está de esa parcela y ese día no se vuelve a guardar: subir el mismo archivo otra vez no duplica.
+  const tengo = new Set(yaEstan.filter(e => e.parcelaId === parcelaId).map(e => e.dia)), total = renglones.length;
+  renglones = renglones.filter(r => !tengo.has(r.fecha));
+  if (!renglones.length) return { ok: false, dice: `Las ${total} fechas de esa hoja ya estaban guardadas en esa parcela: no se repiten.` };
+  const eventos = renglones.map((r, i) => nuevoEvento({
+    tipo: T_BITACORA, cuando: new Date(new Date(cuando).getTime() + i).toISOString(), fecha, quien, azar,
+    datos: { parcelaId, ciclo: texto(ciclo), dia: r.fecha, clase: "fertirriego", horas: r.horas ?? null, semana: r.semana ?? null, archivo: texto(archivo), hoja: texto(hoja), comoVenia: porHectarea ? "por_hectarea" : "total",
+      productos: r.productos.map(p => ({ nombre: texto(p.nombre), dosis: porHectarea ? p.dosis : r2(p.dosis / ha), unidad: "kg/ha" })) },
+  }));
+  return { ok: true, eventos, yaEstaban: total - renglones.length };
+}
+// Una entrada por parcela y día: si el mismo archivo se subió desde dos teléfonos, vale la última y no se suma doble.
+// QUITAR un ciclo subido por error es OTRO hecho (`nutri_bitacora_retiro`, con su porqué), no cancelar los anteriores:
+// así lo puede hacer quien lo subió aunque la base no le deje corregir hechos (el agrónomo da de alta, no corrige).
+// Lo subido ANTES del retiro deja de contar; lo que se suba después cuenta otra vez.
+export const T_RETIRO = "nutri_bitacora_retiro";
+export function retiroDeBitacora({ parcelaId, ciclo, motivo, quien, cuando, fecha, azar }) {
+  if (!parcelaId || !texto(ciclo)) return { ok: false, dice: "Falta decir qué ciclo de qué parcela se quita." };
+  if (!texto(motivo)) return { ok: false, dice: "Para quitarlo hay que decir por qué." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_RETIRO, cuando, fecha, quien, azar, datos: { parcelaId, ciclo: texto(ciclo), motivo: texto(motivo) } }) };
+}
+export function bitacorasDe(eventos = []) {
+  const m = new Map(), vivos = vigentes(eventos), retiros = new Map();
+  for (const e of vivos) if (e.tipo === T_RETIRO) { const k = `${e.datos.parcelaId}|${e.datos.ciclo}`; if (!(retiros.get(k) >= e.capturado)) retiros.set(k, e.capturado); }
+  for (const e of vivos.filter(x => x.tipo === T_BITACORA && !(retiros.get(`${x.datos.parcelaId}|${x.datos.ciclo}`) >= x.capturado)).sort((a, b) => String(a.capturado).localeCompare(String(b.capturado)) || String(a.id).localeCompare(String(b.id)))) m.set(`${e.datos.parcelaId}|${e.datos.dia}`, { ...e.datos, id: e.id, quien: e.quien?.nombre || "" });
+  return [...m.values()].sort((a, b) => String(a.dia).localeCompare(String(b.dia)));
+}
+// Lo de la bitácora que cae en el ciclo de hoy, sumado a lo aplicado (va como fertirriego). Lo que no se sabe sigue sin contar.
+export function conBitacora(aplicado, bit) {
+  if (!bit || (!bit.fechas && !bit.sinComposicion.length)) return aplicado;
+  const ha = aplicado.hectareas, porNutriente = {};
+  for (const id of IDS) {
+    const a = aplicado.porNutriente[id], masKg = ha ? r2(bit.porHa[id] * ha) : 0;
+    porNutriente[id] = { ...a, fertirriego: r2(a.fertirriego + masKg), total: r2(a.total + masKg), porHa: ha ? r1(a.total / ha + bit.porHa[id]) : (aplicado.aplicaciones ? null : bit.porHa[id]) };
+  }
+  const claves = new Set(aplicado.sinComposicion.map(x => x.clave));
+  return { ...aplicado, porNutriente, aplicaciones: aplicado.aplicaciones + bit.fechas, deBitacora: bit.fechas, empalmes: bit.empalmes, sinComposicion: [...aplicado.sinComposicion, ...bit.sinComposicion.filter(x => !claves.has(x.clave))] };
+}
+
+// Las unidades por hectárea de lo que vino de la bitácora (no hacen falta las hectáreas: ya viene por hectárea).
+// `aplicaciones`: las de verdad; el mismo día, parcela y producto ya registrado ahí NO se cuenta otra vez.
+export function unidadesDeBitacora({ entradas = [], composiciones = new Map(), aplicaciones = [], parcelaId = null, ciclo = null, desde = null, hasta = null } = {}) {
+  const porHa = Object.fromEntries(IDS.map(id => [id, 0])), sinComposicion = new Map(), productos = new Map();
+  const yaEsta = new Set();
+  for (const a of aplicaciones) if (a && !estaCancelado(a)) for (const pr of a.productos || []) yaEsta.add(`${a.parcelaId}|${a.fecha}|${normal(pr.nombre)}`);
+  let fechas = 0, empalmes = 0;
+  for (const e of entradas) {
+    if (parcelaId && e.parcelaId !== parcelaId) continue;
+    if (ciclo && e.ciclo !== ciclo) continue;
+    if (desde && e.dia < desde) continue;
+    if (hasta && e.dia > hasta) continue;
+    let conto = false;
+    for (const pr of e.productos || []) {
+      if (yaEsta.has(`${e.parcelaId}|${e.dia}|${normal(pr.nombre)}`)) { empalmes++; continue; }
+      const x = productos.get(normal(pr.nombre)) || { nombre: pr.nombre, kgHa: 0, veces: 0 }; x.kgHa = r2(x.kgHa + pr.dosis); x.veces++; productos.set(normal(pr.nombre), x);
+      const comp = composicionPara(composiciones, { nombre: pr.nombre });
+      if (!comp) { const k = claveDeProducto({ nombre: pr.nombre }), s = sinComposicion.get(k) || { clave: k, insumoId: null, nombre: pr.nombre, veces: 0, sugerida: sugeridaPara(pr.nombre) }; s.veces++; sinComposicion.set(k, s); continue; }
+      for (const [id, pct] of Object.entries(comp.composicion || {})) porHa[id] += pr.dosis * pct / 100;
+      conto = true;
+    }
+    if (conto) fechas++;
+  }
+  return { porHa: Object.fromEntries(IDS.map(id => [id, r1(porHa[id])])), fechas, empalmes, sinComposicion: [...sinComposicion.values()], productos: [...productos.values()].sort((a, b) => b.kgHa - a.kgHa) };
+}
+
+// Los ciclos que hay en la bitácora, por parcela: para verlos, compararlos y usar una fecha como orden de esta semana.
+export function ciclosDeBitacora(eventos = [], { composiciones = new Map(), aplicaciones = [] } = {}) {
+  const entradas = bitacorasDe(eventos), llaves = new Map();
+  for (const e of entradas) { const k = `${e.parcelaId}|${e.ciclo}`; if (!llaves.has(k)) llaves.set(k, { parcelaId: e.parcelaId, ciclo: e.ciclo, entradas: [] }); llaves.get(k).entradas.push(e); }
+  return [...llaves.values()].map(g => ({ ...g, desde: g.entradas[0].dia, hasta: g.entradas[g.entradas.length - 1].dia, ...unidadesDeBitacora({ entradas: g.entradas, composiciones, aplicaciones }) }))
+    .sort((a, b) => String(b.ciclo).localeCompare(String(a.ciclo)) || String(a.parcelaId).localeCompare(String(b.parcelaId)));
+}
+// Una fecha de la bitácora, como renglones de una orden (para otra parcela si se quiere): se revisa y se guarda aparte.
+export const renglonesDesdeBitacora = (entrada, parcelaIds = []) => (parcelaIds.length ? parcelaIds : [entrada.parcelaId]).flatMap(parcelaId => (entrada.productos || []).map(p => ({ parcelaId, insumoId: null, nombre: p.nombre, dosis: p.dosis, unidad: "kg/ha" })));

@@ -4,10 +4,13 @@
 import { useMemo, useState } from "react";
 import { fmtN } from "../calculos.js";
 import { today, quienDe, siembraEnFecha, Foto } from "../piezas.jsx";
+import { cargarXlsx } from "../excelLoader.js";
+import { pedirTexto } from "../avisar.js";
 import { rotuloDeParcela } from "../facilidad.js";
 import {
   NUTRIENTES, CATEGORIAS, FUENTES_DE_META, BULTOS, SUGERIDAS, composicionDeProducto, composicionesDe, composicionPara, unidadesAplicadas, metaDeCiclo, metaDe,
   analisisNuevo, analisisDe, sueloPara, balance, ordenDeLaSemana, ordenesDe, totalesDeOrden, listaDeCompra, textoDeCompra, compararCiclos, sugerenciaDe, claveDeProducto, esDeNutricion,
+  leerBitacora, bitacoraParaGuardar, bitacorasDe, unidadesDeBitacora, ciclosDeBitacora, conBitacora, renglonesDesdeBitacora, retiroDeBitacora, cicloDeFecha, normal,
 } from "../nutricion.js";
 
 const VACIO = Object.fromEntries(NUTRIENTES.map(n => [n.id, ""]));
@@ -26,14 +29,54 @@ function Nutricion({ data, add, session, onClose }) {
   const ahora = () => ({ quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
   const guardar = (r, texto) => { if (!r.ok) { setDice(r.dice); setHecho(""); return false; } add("eventos", r.evento); setDice(""); setHecho(texto); return true; };
 
+  /* Mi bitácora de Excel */
+  const entradas = useMemo(() => bitacorasDe(eventos), [eventos]);
+  const ciclosBit = useMemo(() => ciclosDeBitacora(eventos, { composiciones, aplicaciones }), [eventos, composiciones, aplicaciones]);
+  const [subida, setSubida] = useState(null);   // { archivo, bitacoras: [{ …, parcelaId, ciclo, porHectarea }], noSon }
+  const [delArchivo, setDelArchivo] = useState({});   // nombre normalizado → lo que el archivo dice que trae
+  const [leyendo, setLeyendo] = useState(false);
+  const leerExcel = async (f) => {
+    if (!f) return;
+    setLeyendo(true); setDice(""); setHecho("");
+    try {
+      const XLSX = await cargarXlsx();
+      const wb = XLSX.read(await f.arrayBuffer());
+      const hojas = wb.SheetNames.map(n => ({ nombre: n, filas: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) }));
+      const r = leerBitacora(hojas);
+      if (!r.bitacoras.length) { setSubida(null); setDice(`En «${f.name}» no se encontró ninguna hoja con la forma de la bitácora de fertirriego (renglón «Producto», «Elemento» y una columna «Fecha»). No se guardó nada.`); return; }
+      const propuesta = (hoja) => { const n = normal(hoja); const c = parcelas.filter(p => n && (normal(p.nombre) === n || normal(p.clave) === n || normal(p.nombre).split(" ").includes(n))); return c.length === 1 ? c[0].id : ""; };
+      setSubida({ archivo: f.name, noSon: r.noSon, bitacoras: r.bitacoras.map(b => ({ ...b, parcelaId: propuesta(b.hoja), ciclo: cicloDeFecha(b.desde), porHectarea: true })) });
+      setDelArchivo(m => ({ ...m, ...Object.fromEntries(r.bitacoras.flatMap(b => b.productos.filter(x => Object.keys(x.composicion).length).map(x => [normal(x.nombre), x.composicion]))) }));
+    } catch { setDice("No se pudo abrir ese archivo. Tiene que ser el Excel (.xlsx) de la bitácora."); }
+    finally { setLeyendo(false); }
+  };
+  const cambiaHoja = (i, cambio) => setSubida(x => ({ ...x, bitacoras: x.bitacoras.map((b, k) => k === i ? { ...b, ...cambio } : b) }));
+  const guardarHoja = (i) => {
+    const b = subida.bitacoras[i], p = parcelas.find(x => x.id === b.parcelaId);
+    const r = bitacoraParaGuardar({ parcelaId: b.parcelaId, ciclo: b.ciclo, renglones: b.renglones, porHectarea: b.porHectarea, hectareas: p?.hectareas, archivo: subida.archivo, hoja: b.hoja, yaEstan: entradas, ...ahora() });
+    if (!r.ok) { setDice(r.dice); setHecho(""); return; }
+    r.eventos.forEach(e => add("eventos", e));
+    setDice(""); setHecho(`Se guardaron ${r.eventos.length} fecha${r.eventos.length === 1 ? "" : "s"} de la hoja «${b.hoja}» en ${p?.nombre}, ciclo ${b.ciclo}${r.yaEstaban ? ` (${r.yaEstaban} ya estaban y no se repitieron)` : ""}. Sólo cuentan para las unidades: no mueven el almacén ni el dinero.`);
+    setSubida(x => { const quedan = x.bitacoras.filter((_, k) => k !== i); return quedan.length ? { ...x, bitacoras: quedan } : null; });
+  };
+  const quitarCiclo = async (g) => {
+    const motivo = await pedirTexto(`¿Por qué se quita lo de la bitácora de ${nombreDe(g.parcelaId)}, ciclo ${g.ciclo}? (${g.entradas.length} fechas)`, "");
+    if (!motivo || !motivo.trim()) return;
+    guardar(retiroDeBitacora({ parcelaId: g.parcelaId, ciclo: g.ciclo, motivo, ...ahora() }), `Se quitaron las ${g.entradas.length} fechas de la bitácora de ${nombreDe(g.parcelaId)}, ciclo ${g.ciclo}. Queda anotado quién lo quitó y por qué; se puede volver a subir.`);
+  };
+  const confirmarDelArchivo = (x) => { const c = delArchivo[normal(x.nombre)] || x.sugerida?.composicion; if (c) guardar(composicionDeProducto({ nombre: x.nombre, composicion: c, deSugerencia: true, ...ahora() }), `${x.nombre}: quedó con ${traeTexto(c)}. Lo de la bitácora con ese producto ya cuenta.`); };
+  const usarComoOrden = (e) => { setOrden(o => ({ ...o, renglones: [...o.renglones, ...renglonesDesdeBitacora(e)] })); setTab("orden"); setDice(""); setHecho(`Se copió lo del ${e.dia} (${nombreDe(e.parcelaId)}) a la orden nueva. Revísala, cambia lo que haga falta y guárdala.`); };
+
   /* Lo que llevo: una tarjeta por parcela con su ciclo de hoy */
   const tarjetas = useMemo(() => parcelas.map(p => {
     const ciclo = siembraEnFecha(data, p.id, today());
-    const aplicado = unidadesAplicadas({ aplicaciones, composiciones, inventario, parcelaId: p.id, siembraId: ciclo?.id || null, hectareas: ciclo?.superficie || p.hectareas });
+    const propias = unidadesAplicadas({ aplicaciones, composiciones, inventario, parcelaId: p.id, siembraId: ciclo?.id || null, hectareas: ciclo?.superficie || p.hectareas });
+    // Lo de la bitácora de Excel que cae en el ciclo de hoy también cuenta (lo de ciclos pasados se ve en «Mi bitácora»).
+    const aplicado = ciclo?.fechaSiembra ? conBitacora(propias, unidadesDeBitacora({ entradas, composiciones, aplicaciones, parcelaId: p.id, desde: ciclo.fechaSiembra })) : propias;
     const meta = metaDe(eventos, { parcelaId: p.id, siembraId: ciclo?.id || null }) || (ciclo ? metaDe(eventos, { parcelaId: p.id }) : null);
     const suelo = sueloPara(eventos, p.id);
     return { p, ciclo, aplicado, meta, suelo, filas: balance({ meta, suelo, aplicado }), tiene: aplicado.aplicaciones > 0 || !!meta || aplicado.sinComposicion.length > 0 };
-  }), [parcelas, aplicaciones, composiciones, eventos, inventario]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [parcelas, aplicaciones, composiciones, eventos, inventario, entradas]); // eslint-disable-line react-hooks/exhaustive-deps
   const conAlgo = tarjetas.filter(t => t.tiene), sinNada = tarjetas.filter(t => !t.tiene);
   const [fm, setFm] = useState(null);   // { parcelaId, siembraId, metas, fuente }
   const [verCiclos, setVerCiclos] = useState("");
@@ -78,7 +121,7 @@ function Nutricion({ data, add, session, onClose }) {
     <div>
       <div className="top-bar"><button className="btn-ghost" onClick={onClose} aria-label="Regresar">‹</button><h2>Nutrición</h2></div>
       <div className="tabs-pill">
-        {[["llevo", "Lo que llevo"], ["orden", "Orden de la semana"], ["productos", `Productos${faltan.length ? ` (${faltan.length})` : ""}`], ["analisis", "Análisis"]].map(([v, lb]) => <button key={v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => { setTab(v); setDice(""); setHecho(""); }}>{lb}</button>)}
+        {[["llevo", "Lo que llevo"], ["orden", "Orden de la semana"], ["productos", `Productos${faltan.length ? ` (${faltan.length})` : ""}`], ["analisis", "Análisis"], ["bitacora", "Mi bitácora"]].map(([v, lb]) => <button key={v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => { setTab(v); setDice(""); setHecho(""); }}>{lb}</button>)}
       </div>
       <div className="section-pad">
         {dice && <div className="card" role="alert" style={{ borderColor: "var(--red)" }}><div className="text-sm">{dice}</div></div>}
@@ -119,6 +162,7 @@ function Nutricion({ data, add, session, onClose }) {
             <div className="form-group" style={{ marginTop: 8 }}><label className="form-label">De dónde salió</label><select className="inp" aria-label="De dónde salió la meta" value={fm.fuente} onChange={e => setFm(x => ({ ...x, fuente: e.target.value }))}><option value="">Escoger…</option>{FUENTES_DE_META.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}</select></div>
             <div className="captura-pie"><div style={{ display: "flex", gap: 8 }}><button className="btn btn-accent" onClick={() => { if (guardar(metaDeCiclo({ ...fm, ...ahora() }), `Meta de ${nombreDe(fm.parcelaId)} guardada.`)) setFm(null); }}>Guardar la meta</button><button className="btn btn-outline" onClick={() => { setFm(null); setDice(""); }}>Cancelar</button></div></div>
           </div>}
+          {puede && <div className="card" aria-label="Tu bitácora de Excel"><div className="flex-b" style={{ gap: 8 }}><span className="text-sm">{ciclosBit.length ? `Tu bitácora de Excel: ${ciclosBit.length} ciclo${ciclosBit.length === 1 ? "" : "s"} guardado${ciclosBit.length === 1 ? "" : "s"}.` : "¿Llevas tu fertirriego en Excel? Súbelo y no lo vuelves a teclear."}</span><button className="btn btn-outline btn-sm" style={{ flex: "none" }} onClick={() => { setTab("bitacora"); setDice(""); setHecho(""); }}>{ciclosBit.length ? "Ver" : "Subir mi bitácora"}</button></div></div>}
           {puede && !fm && sinNada.length > 0 && <div className="card"><div className="text-xs text-muted" style={{ marginBottom: 6 }}>Sin aplicaciones con nutrientes ni meta todavía:</div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{sinNada.map(t => <button key={t.p.id} className="btn btn-outline btn-sm" onClick={() => setFm({ parcelaId: t.p.id, siembraId: t.ciclo?.id || null, metas: { ...VACIO }, fuente: "" })}>{t.p.nombre}: poner meta</button>)}</div></div>}
         </>}
@@ -193,6 +237,50 @@ function Nutricion({ data, add, session, onClose }) {
             <div className="text-xs text-muted">{CATEGORIAS.find(x => x.id === c.categoria)?.nombre}{c.bultoKg ? ` · bulto de ${c.bultoKg} kg` : ""}{c.kgPorLitro ? ` · ${c.kgPorLitro} kg el litro` : ""} · lo dijo {c.quien}{c.deSugerencia ? " (de la bitácora de 2024)" : ""}{c.anteriores.length ? ` · se ha cambiado ${c.anteriores.length} ve${c.anteriores.length === 1 ? "z" : "ces"}` : ""}</div>
           </div>)}
           {composiciones.size === 0 && faltan.length === 0 && !fc && <div className="card"><div className="text-sm">Aquí se dice qué trae cada fertilizante (su N, fósforo, potasio…). Con eso, las unidades de cada parcela salen solas de las aplicaciones.</div></div>}
+        </>}
+
+        {tab === "bitacora" && <>
+          {puede && <div className="card" aria-label="Subir la bitácora">
+            <div className="card-title">Subir mi bitácora de Excel</div>
+            <div className="text-xs text-muted" style={{ marginBottom: 8 }}>El Excel de fertirriego, con una hoja por parcela (renglón «Producto», «Elemento», «Fórmula» y un renglón por fecha). Se lee aquí en el teléfono, se enseña lo que se entendió y tú dices de qué parcela y de qué ciclo es cada hoja. Sirve para las unidades y para comparar ciclos: no mueve el almacén ni el dinero.</div>
+            <label className="btn btn-accent" style={{ display: "inline-flex", cursor: "pointer" }}>{leyendo ? "Leyendo…" : "Escoger el archivo"}<input type="file" accept=".xlsx,.xls" aria-label="Archivo de la bitácora" style={{ display: "none" }} onChange={e => { leerExcel(e.target.files?.[0]); e.target.value = ""; }} /></label>
+          </div>}
+          {subida && subida.bitacoras.map((b, i) => <div key={b.hoja} className="card captura ancha" aria-label={`Hoja ${b.hoja}`} style={{ borderColor: "var(--gold)" }}>
+            <div className="flex-b"><b>Hoja «{b.hoja}»</b><span className="text-xs text-muted">{subida.archivo}</span></div>
+            <div className="text-sm">{b.renglones.length} fecha{b.renglones.length === 1 ? "" : "s"} con fertilizante, del {b.desde} al {b.hasta}.</div>
+            <div className="text-xs text-muted" style={{ margin: "4px 0" }}>{b.productos.map(x => `${x.nombre}${Object.keys(x.composicion).length ? ` (${traeTexto(x.composicion)})` : ""}`).join(" · ")}</div>
+            {b.noEntendido.map(x => <div key={x.columna} className="text-xs" style={{ color: "var(--gold)" }}>No se importa: {x.dice}</div>)}
+            {b.sinFecha.length > 0 && <div className="text-xs" style={{ color: "var(--gold)" }}>{b.sinFecha.length} renglón(es) sin fecha legible no se importan (renglón {b.sinFecha.map(x => x.renglon).join(", ")} del Excel).</div>}
+            <div className="inp-row" style={{ marginTop: 8 }}>
+              <div className="form-group" style={{ flex: 2 }}><label className="form-label">¿De qué parcela es?</label><select className="inp" aria-label={`Parcela de la hoja ${b.hoja}`} value={b.parcelaId} onChange={e => cambiaHoja(i, { parcelaId: e.target.value })}><option value="">Escoger…</option>{parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}</select></div>
+              <div className="form-group" style={{ flex: 1 }}><label className="form-label">Ciclo</label><input className="inp" aria-label={`Ciclo de la hoja ${b.hoja}`} value={b.ciclo} onChange={e => cambiaHoja(i, { ciclo: e.target.value })} /></div>
+            </div>
+            <div className="form-group"><label className="form-label">Los kilos de la hoja son</label><select className="inp" aria-label={`Kilos de la hoja ${b.hoja}`} value={b.porHectarea ? "ha" : "total"} onChange={e => cambiaHoja(i, { porHectarea: e.target.value === "ha" })}><option value="ha">por hectárea</option><option value="total">el total de la parcela</option></select></div>
+            <div className="captura-pie"><div style={{ display: "flex", gap: 8 }}><button className="btn btn-accent" onClick={() => guardarHoja(i)}>Guardar las {b.renglones.length} fechas</button><button className="btn btn-outline" onClick={() => setSubida(x => { const q = x.bitacoras.filter((_, k) => k !== i); return q.length ? { ...x, bitacoras: q } : null; })}>No guardar</button></div></div>
+          </div>)}
+          {subida?.noSon?.length > 0 && <div className="card"><div className="text-xs text-muted">Hojas del archivo que no son bitácora y no se leyeron: {subida.noSon.map(x => `«${x.hoja}»`).join(", ")}.</div></div>}
+          {ciclosBit.length === 0 && !subida && <div className="card"><div className="text-sm">Todavía no hay nada de tu bitácora. Al subirla vas a ver aquí, por parcela y por ciclo, las unidades por hectárea que aplicaste, y vas a poder copiar lo de una fecha a la orden de esta semana.</div></div>}
+          {ciclosBit.map(g => <div key={g.parcelaId + g.ciclo} className="card ancha" aria-label={`Bitácora de ${nombreDe(g.parcelaId)} ${g.ciclo}`}>
+            <div className="flex-b"><b>{nombreDe(g.parcelaId)} · ciclo {g.ciclo}</b><span className="text-xs text-muted">{g.entradas.length} fechas · {g.desde} a {g.hasta}</span></div>
+            <table aria-label="Unidades por hectárea del ciclo" style={{ width: "100%", fontSize: 14, borderCollapse: "collapse", marginTop: 6 }}>
+              <thead><tr className="text-xs text-muted">{NUTRIENTES.map(n => <th key={n.id} style={{ fontWeight: 500, textAlign: "right" }}>{n.corto}</th>)}</tr></thead>
+              <tbody><tr>{NUTRIENTES.map(n => <td key={n.id} style={{ textAlign: "right", padding: "4px 0" }}><b>{fmtN(g.porHa[n.id])}</b></td>)}</tr></tbody>
+            </table>
+            <div className="text-xs text-muted">Unidades por hectárea en fertirriego, de lo que ya se sabe qué trae.{g.empalmes ? ` ${g.empalmes} producto(s) ya estaban como aplicación ese día y no se contaron dos veces.` : ""}</div>
+            {g.sinComposicion.map(x => { const c = delArchivo[normal(x.nombre)] || x.sugerida?.composicion; return <div key={x.clave} className="flex-b text-sm" style={{ padding: "6px 0", borderTop: "1px solid var(--border)", gap: 8 }}>
+              <span><b>{x.nombre}</b> todavía no cuenta: no se ha dicho qué trae.{c ? <div className="text-xs text-muted">{delArchivo[normal(x.nombre)] ? "Tu archivo dice" : "En la bitácora de 2024 se contaba como"}: {traeTexto(c)}</div> : null}</span>
+              {puede && (c ? <button className="btn btn-accent btn-sm" aria-label={`Confirmar lo que trae ${x.nombre}`} onClick={() => confirmarDelArchivo(x)}>Sí, trae eso</button> : <button className="btn btn-outline btn-sm" onClick={() => { setTab("productos"); setFc({ ...C0, nombre: x.nombre }); }}>Decirlo</button>)}
+            </div>; })}
+            <details style={{ marginTop: 6 }}><summary className="text-xs text-muted" style={{ cursor: "pointer", padding: "6px 0" }}>Kilos por hectárea de cada producto en el ciclo</summary>
+              {g.productos.map(x => <div key={x.nombre} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{x.nombre} <span className="text-xs text-muted">· {x.veces} ve{x.veces === 1 ? "z" : "ces"}</span></span><b>{fmtN(x.kgHa)} kg/ha</b></div>)}</details>
+            <details><summary className="text-xs text-muted" style={{ cursor: "pointer", padding: "6px 0" }}>Fecha por fecha</summary>
+              {g.entradas.map(e => <div key={e.id} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
+                <div className="flex-b text-sm"><b>{e.dia}</b>{e.horas ? <span className="text-xs text-muted">{fmtN(e.horas)} h de riego</span> : null}</div>
+                <div className="text-xs text-muted">{e.productos.map(x => `${x.nombre} ${fmtN(x.dosis)}`).join(" · ")} (kg/ha)</div>
+                {puede && <button className="btn btn-outline btn-sm" style={{ marginTop: 4 }} aria-label={`Usar lo del ${e.dia} como orden`} onClick={() => usarComoOrden(e)}>Usar como orden de esta semana</button>}
+              </div>)}</details>
+            {puede && <button className="btn btn-outline btn-sm" style={{ marginTop: 8 }} aria-label={`Quitar la bitácora de ${nombreDe(g.parcelaId)} ${g.ciclo}`} onClick={() => quitarCiclo(g)}>Quitar este ciclo</button>}
+          </div>)}
         </>}
 
         {tab === "analisis" && <>

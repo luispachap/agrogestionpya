@@ -107,3 +107,136 @@ test("ningun_modulo_de_dinero_lee_la_nutricion", () => {
   for (const f of ["resultado.js", "pagos.js", "cierreMes.js", "indirectos.js", "calculos.js", "movimientos.js", "cuadrillas.js", "caja.js"])
     assert.doesNotMatch(readFileSync(new URL("./" + f, import.meta.url), "utf8"), /nutricion\.js/, f);
 });
+
+// ── La bitácora de Excel ──
+import { leerBitacora, fechaDeExcel, cicloDeFecha, bitacoraParaGuardar, bitacorasDe, unidadesDeBitacora, ciclosDeBitacora, conBitacora, renglonesDesdeBitacora, composicionPara, retiroDeBitacora } from "./nutricion.js";
+
+// La forma de la hoja de Fito, con números inventados: «Producto» abre cada grupo, debajo «Elemento» y «Fórmula».
+const HOJA = (filasDeDatos) => [
+  ["NUTRICION EN CULTIVO", null, null, "DIA DE TRANSPLANTE:", 45555],
+  [null, "No. De semana", "DATOS ESPECIFICOS", null, "Producto", "Fosfonitrato", null, "N. Calcio", null, "MKP", null, "Bases", null, null],
+  [null, null, null, null, "Elemento", "N", "P2O5", "N", "Ca", "P2O5", "K2O", "N", "P2O5", "S"],
+  [null, null, "FECHA", "HORASDE RIEGO", "Formula", 31, 4, 15.5, 19, 52, 34, 18, 46, null],
+  ...filasDeDatos,
+  [null, "TOTAL DE PRODUCTO UTILIZADO", null, null, null, 999, null, 999],
+  ["Sem", "FOSFONIT"], [1, 6.2],
+];
+const DATOS = [
+  ["BITACORA", 38, 45553, 6, null, 20, null, 20, null, null, null, 21, null, 24],   // 45553 = 18 sep 2024
+  [null, 40, 45572, 6, null, 30, null, null, null, 20, null, null, null, null],     // 45572 = 7 oct 2024
+  [null, 41, "sin fecha", 6, null, 10, null, null, null, null, null, null, null, null],
+  [null, null, null, null, null, null, null, null, null, null, null, 0, 0, 0],
+];
+
+test("la_bitacora_de_excel_se_lee_con_sus_productos_lo_que_traen_y_un_renglon_por_fecha", () => {
+  const r = leerBitacora([{ nombre: "53", filas: HOJA(DATOS) }, { nombre: "CATALOGO", filas: [["Producto", "Precio"], ["Urea", 1]] }]);
+  assert.equal(r.bitacoras.length, 1);
+  assert.deepEqual(r.noSon.map(x => x.hoja), ["CATALOGO"]);
+  const b = r.bitacoras[0];
+  assert.deepEqual(b.productos, [{ nombre: "Fosfonitrato", composicion: { N: 31, P2O5: 4 } }, { nombre: "N. Calcio", composicion: { N: 15.5, Ca: 19 } }, { nombre: "MKP", composicion: { P2O5: 52, K2O: 34 } }]);
+  assert.deepEqual(b.renglones, [
+    { fecha: "2024-09-18", semana: 38, horas: 6, productos: [{ nombre: "Fosfonitrato", dosis: 20 }, { nombre: "N. Calcio", dosis: 20 }] },
+    { fecha: "2024-10-07", semana: 40, horas: 6, productos: [{ nombre: "Fosfonitrato", dosis: 30 }, { nombre: "MKP", dosis: 20 }] },
+  ]);
+  assert.equal(b.desde, "2024-09-18"); assert.equal(b.hasta, "2024-10-07");
+});
+
+test("de_la_bitacora_no_se_inventa_nada_bases_no_se_importa_un_renglon_sin_fecha_se_dice_y_los_totales_no_son_un_renglon", () => {
+  const b = leerBitacora([{ nombre: "53", filas: HOJA(DATOS) }]).bitacoras[0];
+  assert.deepEqual(b.noEntendido.map(x => x.columna), ["Bases"]);
+  assert.ok(!b.productos.some(p => /bases/i.test(p.nombre)));
+  assert.deepEqual(b.sinFecha, [{ renglon: 7, productos: ["Fosfonitrato"] }]);
+  assert.ok(!b.renglones.some(r => r.productos.some(p => p.dosis === 999)), "el renglón de totales no es una fecha");
+});
+
+test("una_fecha_de_excel_no_se_lee_a_la_americana", () => {
+  assert.equal(fechaDeExcel(45553), "2024-09-18");
+  assert.equal(fechaDeExcel("12/08/2026"), "2026-08-12");   // día primero: 12 de agosto, no 8 de diciembre
+  assert.equal(fechaDeExcel("2024-09-18T00:00:00"), "2024-09-18");
+  assert.equal(fechaDeExcel("sin fecha"), null);
+  assert.equal(fechaDeExcel(20), null);                       // 20 kilos no son una fecha
+  assert.equal(cicloDeFecha("2024-09-18"), "2024-25"); assert.equal(cicloDeFecha("2025-03-02"), "2024-25");
+});
+
+const guardarBit = (mas = {}) => bitacoraParaGuardar({ parcelaId: "p53", ciclo: "2024-25", renglones: leerBitacora([{ nombre: "53", filas: HOJA(DATOS) }]).bitacoras[0].renglones, archivo: "bitacora.xlsx", hoja: "53", ...ahora(), ...mas });
+
+test("la_bitacora_no_se_guarda_sin_parcela_ni_sin_ciclo_y_subirla_dos_veces_no_duplica", () => {
+  assert.match(guardarBit({ parcelaId: "" }).dice, /parcela/);
+  assert.match(guardarBit({ ciclo: " " }).dice, /ciclo/);
+  const r = guardarBit(); assert.equal(r.eventos.length, 2);
+  assert.equal(new Set(r.eventos.map(e => e.id)).size, 2);
+  assert.ok(r.eventos.every(e => e.tipo === "nutri_bitacora" && e.datos.productos.every(p => p.unidad === "kg/ha")));
+  const otra = guardarBit({ yaEstan: bitacorasDe(r.eventos) });
+  assert.equal(otra.ok, false); assert.match(otra.dice, /ya estaban/);
+  // Y si de todos modos llega repetida de otro teléfono, cuenta una vez.
+  assert.equal(bitacorasDe([...r.eventos, ...guardarBit().eventos]).length, 2);
+});
+
+test("si_los_kilos_de_la_hoja_son_el_total_de_la_parcela_se_pasan_a_por_hectarea_y_sin_hectareas_no_se_guarda", () => {
+  assert.match(guardarBit({ porHectarea: false, hectareas: "" }).dice, /hectáreas/);
+  const r = guardarBit({ porHectarea: false, hectareas: 4 });
+  assert.equal(r.eventos[0].datos.productos[0].dosis, 5);   // 20 kilos entre 4 hectáreas
+  assert.equal(r.eventos[0].datos.comoVenia, "total");
+});
+
+test("las_unidades_de_la_bitacora_salen_por_hectarea_y_un_producto_sin_composicion_no_vale_cero", () => {
+  const ev = guardarBit().eventos, entradas = bitacorasDe(ev);
+  const sin = unidadesDeBitacora({ entradas, composiciones: composicionesDe([]) });
+  assert.equal(sin.fechas, 0); assert.equal(sin.porHa.N, 0);
+  assert.deepEqual(sin.sinComposicion.map(x => x.nombre).sort(), ["Fosfonitrato", "MKP", "N. Calcio"]);
+  const comps = composicionesDe([comp("Fosfonitrato", { N: 31, P2O5: 4 }), comp("N. Calcio", { N: 15.5, Ca: 19 })]);
+  const u = unidadesDeBitacora({ entradas, composiciones: comps });
+  assert.equal(u.porHa.N, 18.6);      // 50 × 31 % + 20 × 15.5 %
+  assert.equal(u.porHa.P2O5, 2);      // el MKP todavía no cuenta
+  assert.equal(u.porHa.Ca, 3.8);
+  assert.deepEqual(u.sinComposicion.map(x => x.nombre), ["MKP"]);
+  assert.deepEqual(u.productos.map(p => [p.nombre, p.kgHa]), [["Fosfonitrato", 50], ["N. Calcio", 20], ["MKP", 20]]);
+});
+
+test("lo_escrito_con_el_mismo_nombre_que_un_articulo_del_almacen_usa_lo_que_ese_articulo_trae", () => {
+  const comps = composicionesDe([composicionDeProducto({ insumoId: "i-fosfo", nombre: "FOSFONITRATO", composicion: { N: 31 }, ...ahora() }).evento]);
+  assert.equal(composicionPara(comps, { nombre: "Fosfonitrato" })?.composicion.N, 31);
+  assert.equal(composicionPara(comps, { insumoId: "i-otro", nombre: "Fosfonitrato" }), null, "otro artículo con ese nombre no se supone igual");
+});
+
+test("el_mismo_dia_y_producto_que_ya_es_una_aplicacion_de_verdad_no_se_cuenta_otra_vez_de_la_bitacora", () => {
+  const entradas = bitacorasDe(guardarBit().eventos), comps = composicionesDe([comp("Fosfonitrato", { N: 31 })]);
+  const aplicaciones = [{ id: "ap1", parcelaId: "p53", fecha: "2024-09-18", productos: [{ nombre: "FOSFONITRATO", total: 80, unidad: "kg" }] }];
+  const u = unidadesDeBitacora({ entradas, composiciones: comps, aplicaciones });
+  assert.equal(u.empalmes, 1);
+  assert.equal(u.porHa.N, 9.3);       // sólo los 30 del 7 de octubre
+});
+
+test("lo_de_la_bitacora_que_cae_en_el_ciclo_de_hoy_se_suma_a_lo_aplicado_como_fertirriego", () => {
+  const comps = composicionesDe([comp("Fosfonitrato", { N: 31 })]);
+  const propias = unidadesAplicadas({ aplicaciones: [{ id: "a", parcelaId: "p53", fecha: "2024-11-01", tipo: "Fertirriego", productos: [{ nombre: "Fosfonitrato", total: 40, unidad: "kg" }] }], composiciones: comps, parcelaId: "p53", hectareas: 4 });
+  assert.equal(propias.porNutriente.N.porHa, 3.1);
+  const junto = conBitacora(propias, unidadesDeBitacora({ entradas: bitacorasDe(guardarBit().eventos), composiciones: comps, parcelaId: "p53", desde: "2024-09-01" }));
+  assert.equal(junto.porNutriente.N.porHa, 18.6);            // 3.1 + 15.5
+  assert.equal(junto.porNutriente.N.fertirriego, 74.4);      // 12.4 + 15.5 × 4 ha
+  assert.equal(junto.aplicaciones, 3); assert.equal(junto.deBitacora, 2);
+  assert.equal(conBitacora(propias, unidadesDeBitacora({ entradas: [], composiciones: comps })), propias);
+});
+
+test("los_ciclos_de_la_bitacora_se_ven_por_parcela_y_una_fecha_se_copia_a_la_orden_sin_guardarla", () => {
+  const ev = [...guardarBit().eventos, ...guardarBit({ parcelaId: "p51", ciclo: "2023-24" }).eventos, comp("Fosfonitrato", { N: 31 })];
+  const cs = ciclosDeBitacora(ev, { composiciones: composicionesDe(ev) });
+  assert.deepEqual(cs.map(c => [c.parcelaId, c.ciclo, c.entradas.length, c.porHa.N]), [["p53", "2024-25", 2, 15.5], ["p51", "2023-24", 2, 15.5]]);
+  const rs = renglonesDesdeBitacora(cs[0].entradas[0]);
+  assert.deepEqual(rs, [{ parcelaId: "p53", insumoId: null, nombre: "Fosfonitrato", dosis: 20, unidad: "kg/ha" }, { parcelaId: "p53", insumoId: null, nombre: "N. Calcio", dosis: 20, unidad: "kg/ha" }]);
+  assert.equal(renglonesDesdeBitacora(cs[0].entradas[0], ["a", "b"]).length, 4);
+});
+
+test("quitar_un_ciclo_de_la_bitacora_es_otro_hecho_con_su_porque_y_lo_puede_hacer_quien_no_corrige_hechos", () => {
+  const ev = guardarBit().eventos;
+  assert.match(retiroDeBitacora({ parcelaId: "p53", ciclo: "2024-25", motivo: " ", ...ahora() }).dice, /por qué/);
+  const retiro = retiroDeBitacora({ parcelaId: "p53", ciclo: "2024-25", motivo: "ERA DE OTRA PARCELA", ...ahora() }).evento;
+  assert.equal(retiro.estado, "vigente"); assert.equal(retiro.datos.motivo, "ERA DE OTRA PARCELA");
+  assert.equal(bitacorasDe([...ev, retiro]).length, 0);
+  assert.ok(ev.every(e => e.estado === "vigente"), "los hechos subidos no se tocan");
+  // Otro ciclo de la misma parcela no se quita, y lo que se suba DESPUÉS del retiro vuelve a contar.
+  assert.equal(bitacorasDe([...ev, ...guardarBit({ ciclo: "2023-24" }).eventos.map(e => ({ ...e, datos: { ...e.datos, dia: e.datos.dia.replace("2024", "2023") } })), retiro]).length, 2);
+  const otraVez = guardarBit({ yaEstan: bitacorasDe([...ev, retiro]) });
+  assert.equal(otraVez.eventos.length, 2);
+  assert.equal(bitacorasDe([...ev, retiro, ...otraVez.eventos]).length, 2);
+});

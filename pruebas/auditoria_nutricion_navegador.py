@@ -91,6 +91,51 @@ with sync_playwright() as p:
         if len(t.get("eventos", {})) >= 5: break
     caso("todo subió: dos productos, la meta, el análisis y la orden", sorted(r.get("tipo") for r in t.get("eventos", {}).values() if str(r.get("tipo")).startswith("nutri_")) == ["nutri_analisis", "nutri_composicion", "nutri_composicion", "nutri_meta", "nutri_orden"], [r.get("tipo") for r in t.get("eventos", {}).values()])
 
+    # ── MI BITÁCORA DE EXCEL: se sube, se revisa y se guarda; no duplica; se copia a la orden; se quita con su porqué ──
+    import tempfile, openpyxl
+    wb = openpyxl.Workbook(); h = wb.active; h.title = "UNO"
+    for renglon in ([ "NUTRICION EN CULTIVO" ],
+                 [None, "No. De semana", "DATOS ESPECIFICOS", None, "Producto", "Fosfonitrato", None, "N. Calcio", None, "MKP", None, "Bases", None, None],
+                 [None, None, None, None, "Elemento", "N", "P2O5", "N", "Ca", "P2O5", "K2O", "N", "P2O5", "S"],
+                 [None, None, "FECHA", "HORASDE RIEGO", "Formula", 31, 4, 15.5, 19, 52, 34, 18, 46, None],
+                 ["BITACORA", 38, __import__("datetime").date(2024, 9, 18), 6, None, 20, None, 20, None, None, None, 21, None, 24],
+                 [None, 40, __import__("datetime").date(2024, 10, 7), 6, None, 30, None, None, None, 20, None, None, None, None],
+                 [None, 41, "sin fecha", 6, None, 10],
+                 [None, "TOTAL DE PRODUCTO UTILIZADO", None, None, None, 999]): h.append(renglon)
+    wb.create_sheet("NOTAS").append(["esto no es una bitácora"])
+    archivo = os.path.join(tempfile.mkdtemp(), "bitacora-inventada.xlsx"); wb.save(archivo)
+    subir = lambda: (F.locator('input[aria-label="Archivo de la bitácora"]').set_input_files(archivo), F.wait_for_timeout(1500))
+    ir(F, "nutricion"); tab(F, "Mi bitácora")
+    caso("«Mi bitácora» empieza vacía y dice para qué sirve", "Todavía no hay nada de tu bitácora" in F.locator(".section-pad").last.inner_text())
+    subir(); hoja = F.locator('[aria-label="Hoja UNO"]'); th = hoja.inner_text() if hoja.count() else ""
+    caso("al subir el Excel enseña lo que entendió: 2 fechas, sus productos con lo que traen, y nada guardado todavía", hoja.count() == 1 and "2 fechas con fertilizante, del 2024-09-18 al 2024-10-07" in th and "Fosfonitrato (N 31% · P₂O₅ 4%)" in th and not ev("nutri_bitacora"), th[:300])
+    caso("dice lo que NO importa: el bloque «Bases», el renglón sin fecha y la hoja que no es bitácora", "No se importa: el bloque «Bases»" in th and "1 renglón(es) sin fecha" in th and "«NOTAS»" in F.locator(".section-pad").last.inner_text(), th[-300:])
+    caso("propone la parcela por el nombre de la hoja y el ciclo por la fecha, y se pueden cambiar", hoja.get_by_label("Parcela de la hoja UNO").input_value() == "p1" and hoja.get_by_label("Ciclo de la hoja UNO").input_value() == "2024-25")
+    hoja.get_by_label("Parcela de la hoja UNO").select_option(""); hoja.get_by_role("button", name="Guardar las 2 fechas").click(); F.wait_for_timeout(400)
+    caso("sin decir de qué parcela es, no se guarda", "Falta decir de qué parcela" in F.locator("[role=alert]").first.inner_text() and not ev("nutri_bitacora"))
+    hoja.get_by_label("Parcela de la hoja UNO").select_option("p1"); hoja.get_by_role("button", name="Guardar las 2 fechas").click(); F.wait_for_timeout(2500)
+    bt = ev("nutri_bitacora")
+    caso("al guardar quedan sus 2 fechas en la nube, en kilos por hectárea, con su archivo y su hoja, y la pantalla lo dice", len(bt) == 2 and all(x.get("parcelaId") == "p1" and x.get("ciclo") == "2024-25" and x.get("hoja") == "UNO" and x.get("archivo") == "bitacora-inventada.xlsx" for x in bt) and sorted(x["dia"] for x in bt) == ["2024-09-18", "2024-10-07"] and "Se guardaron 2 fechas" in F.locator("[role=status]").first.inner_text(), bt)
+    tarjeta = F.locator('[aria-label="Bitácora de PARCELA UNO 2024-25"]'); un = lambda: [c.strip() for c in tarjeta.locator('table[aria-label="Unidades por hectárea del ciclo"] tbody td').all_inner_texts()]
+    caso("el ciclo sale con sus unidades por hectárea: el fosfonitrato ya cuenta (el artículo del almacén ya dijo qué trae); lo demás todavía no", tarjeta.count() == 1 and un()[0] == "15.5" and un()[3] == "0" and "N. Calcio todavía no cuenta" in tarjeta.inner_text() and "MKP todavía no cuenta" in tarjeta.inner_text(), [tarjeta.count() and un(), tarjeta.count() and tarjeta.inner_text()[:400]])
+    caso("y ofrece confirmar lo que el archivo dice que traen", "Tu archivo dice: N 15.5% · Ca 19%" in tarjeta.inner_text())
+    tarjeta.get_by_label("Confirmar lo que trae N. Calcio").click(); F.wait_for_timeout(700); tarjeta.get_by_label("Confirmar lo que trae MKP").click(); F.wait_for_timeout(700)
+    caso("al confirmarlos ya cuentan: N 18.6, P₂O₅ 12.4, K₂O 6.8, Ca 3.8 por hectárea", un()[:4] == ["18.6", "12.4", "6.8", "3.8"], un())
+    caso("lo de 2024 no se mezcla con lo que se lleva este ciclo", (tab(F, "Lo que llevo") or True) and fila(F, "PARCELA UNO", "N")[4] == "212.5", fila(F, "PARCELA UNO", "N"))
+    tab(F, "Mi bitácora"); subir(); F.locator('[aria-label="Hoja UNO"]').get_by_role("button", name="Guardar las 2 fechas").click(); F.wait_for_timeout(600)
+    caso("subir el mismo archivo otra vez no duplica nada, y lo dice", "ya estaban guardadas" in F.locator("[role=alert]").first.inner_text() and len(ev("nutri_bitacora")) == 2, F.locator("[role=alert]").first.inner_text())
+    F.locator('[aria-label="Hoja UNO"]').get_by_role("button", name="No guardar").click(); F.wait_for_timeout(300)
+    tarjeta.locator("summary", has_text="Fecha por fecha").click(); F.wait_for_timeout(200); tarjeta.get_by_label("Usar lo del 2024-09-18 como orden").click(); F.wait_for_timeout(600)
+    rg = F.locator('[aria-label="Renglones de la orden"]').inner_text() if F.locator('[aria-label="Renglones de la orden"]').count() else ""
+    caso("una fecha de la bitácora se copia a la orden nueva (20 kg/ha × 4 ha = 80 kg) para revisarla; no se guarda sola", "PARCELA UNO · Fosfonitrato" in rg and "80 kg" in rg and "N. Calcio" in rg and "Se copió lo del 2024-09-18" in F.locator("[role=status]").first.inner_text(), rg[:300])
+    n_ord = len(ev("nutri_orden")); tab(F, "Mi bitácora")
+    tarjeta.get_by_label("Quitar la bitácora de PARCELA UNO 2024-25").click(); F.wait_for_timeout(400)
+    F.locator(".dialogo-app").get_by_label("Tu respuesta").fill("ERA DE OTRA PARCELA"); F.locator(".dialogo-app").get_by_role("button", name="Guardar respuesta").click(); F.wait_for_timeout(2500)
+    ret = ev("nutri_bitacora_retiro")
+    caso("quitar un ciclo pide el porqué y queda como un hecho nuevo (el agrónomo no corrige hechos): deja de verse, nada se borra y sube", tarjeta.count() == 0 and len(ret) == 1 and ret[0].get("motivo") == "ERA DE OTRA PARCELA" and len(ev("nutri_bitacora")) == 2 and len(ev("nutri_orden")) == n_ord, [tarjeta.count(), ret])
+    subir(); F.locator('[aria-label="Hoja UNO"]').get_by_role("button", name="Guardar las 2 fechas").click(); F.wait_for_timeout(2500)
+    caso("ya quitado, se puede volver a subir y vuelve a verse", len(ev("nutri_bitacora")) == 4 and tarjeta.count() == 1 and un()[0] == "18.6", [len(ev("nutri_bitacora")), tarjeta.count()])
+    ir(F, "nutricion")
     A = aparato(ADM); ir(A, "nutricion"); cierra_tutorial(A)
     caso("en el teléfono del administrador sale lo mismo", fila(A, "PARCELA UNO", "N")[4] == "212.5", fila(A, "PARCELA UNO", "N"))
     D = aparato(DUE); ir(D, "nutricion"); cierra_tutorial(D)
