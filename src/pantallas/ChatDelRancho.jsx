@@ -2,6 +2,7 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
+import { PANTALLAS_DE } from "../menu.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { LLAVES } from "../supabase";
@@ -44,7 +45,7 @@ const ICONO_CHAT = {
   fertirriego: "💧", horometro: "⏱️", etiqueta: "🏷️", estado_cuenta: "🏦", nota: "📝",
 };
 
-function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
+function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = null }) {
   const fileRef = useRef(null);
   const [texto, setTexto] = useState("");
   const [foto, setFoto] = useState(null);
@@ -553,6 +554,11 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null }) {
         {p.datos.paraQuien && <div className="text-xs">Se le manda a: {p.datos.paraQuien}</div>}
         {pr.pagadoCon && <div className="text-xs">Se pagó: {String(pr.pagadoCon).replace(/_/g, " ")}</div>}
         {p.aviso && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>{p.aviso}</div>}
+        {p.aviso && p.pantalla && onIr && (PANTALLAS_DE[session?.role] || []).includes(p.pantalla) && (
+          <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => onIr(p.pantalla, p.pantalla === "aplicaciones" ? { dicho: p.frase } : null)}>
+            {p.pantalla === "aplicaciones" ? "Abrir Aplicaciones con esto ya puesto" : "Ir a su pantalla"}
+          </button>
+        )}
         {!firma && p.preguntas.length > 0 && (
           <div className="chat-pregunta" style={{ marginTop: 6 }}>
             <div className="text-xs" style={{ fontWeight: 700, color: "var(--gold)" }}>{p.preguntas[0]}</div>

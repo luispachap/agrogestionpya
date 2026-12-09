@@ -3,7 +3,7 @@
 import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useEffect } from "react";
-import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE, climaDelDia, climaEnPalabras } from "../antesDeAplicar.js";
+import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE, climaDelDia, climaEnPalabras, loDichoDeAplicacion } from "../antesDeAplicar.js";
 import { leerPronosticoGuardado, traerPronostico, describirEdad } from "../clima.js";
 import { mezclaPorTanque } from "../mezcla.js";
 import { dondePedirClima } from "../climaInicio.js";
@@ -59,7 +59,7 @@ function descargarTexto(texto, a) {
 }
 
 /* ──── Gestión de aplicaciones (fertirriego / tratamientos) ──── */
-function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) {
+function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, dicho = "" }) {
   const [showForm, setShowForm] = useState(false);
   const [detalle, setDetalle] = useState(null);
   const [filtroParcela, setFiltroParcela] = useState("");
@@ -70,6 +70,15 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
   const genteAp = [...(data.trabajadores || []), ...(data.encargados || []), ...(data.agronomos || []), { id: session.id, nombre: session.nombre }].filter((x, i, l) => x?.id && x.nombre && x.activo !== false && l.findIndex(y => y.id === x.id) === i).map(x => ({ id: x.id, nombre: x.nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const catalogosAp = { trabajadores: data.trabajadores, encargados: data.encargados, agronomos: data.agronomos };
   const [form, setForm] = useState(F0);
+  // Vino de lo que se le dijo al asistente: la forma abre con lo que se alcanzó a entender. Nada se guarda solo.
+  const [deLoDicho, setDeLoDicho] = useState(null);
+  useEffect(() => {
+    if (!dicho) return;
+    const d = loDichoDeAplicacion(dicho, { parcelas: data.parcelas, inventario: data.inventario });
+    if (!d) return;
+    setForm(f => ({ ...f, parcelaId: d.parcelaId || f.parcelaId, tipo: d.tipo || f.tipo, notas: d.notas }));
+    setDeLoDicho(d); setShowForm(true);
+  }, [dicho]); // eslint-disable-line react-hooks/exhaustive-deps
   // Guardar sin decir quién aplicó se puede, pero nunca sin que la pantalla lo advierta antes.
   const [avisoSinAplicador, setAvisoSinAplicador] = useState(false);
   const [prod, setProd] = useState({ nombre: "", dosis: "", unidad: "kg/ha", insumoId: "", ingredienteActivo: "", paraQueSirve: "", tipoAgro: "" });
@@ -237,6 +246,9 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose }) 
         {showForm && (
           <div className="card ab">
             <div className="card-title">Registrar aplicación</div>
+            {deLoDicho && <div className="text-xs" role="status" aria-label="Lo que se entendió de lo dicho" style={{ border: "1px solid var(--gold)", borderRadius: 10, padding: 8, marginBottom: 10 }}>
+              <b>De lo que dijiste:</b> «{deLoDicho.notas}». {deLoDicho.parcelaId ? "Ya está puesta la parcela" : deLoDicho.dudaDeParcela.length ? `Nombraste ${deLoDicho.dudaDeParcela.join(" y ")}: escoge la parcela` : "No se reconoció la parcela: escógela"}{deLoDicho.tipo ? ` y la clase (${deLoDicho.tipo})` : ""}. {deLoDicho.productos.length ? `Del almacén nombraste ${deLoDicho.productos.map(x => x.nombre).join(", ")}: agrégalo con su dosis.` : "Agrega el producto con su dosis."} Nada se guarda hasta que tú lo guardes.
+            </div>}
             <div className="form-group"><label className="form-label">Parcela</label>
               <select className="inp" value={form.parcelaId} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value }))}>
                 <option value="">Seleccionar...</option>

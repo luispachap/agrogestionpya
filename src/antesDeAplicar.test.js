@@ -77,3 +77,22 @@ test("si_el_pronostico_solo_trae_las_horas_el_clima_del_dia_sale_de_ellas", () =
   const c = climaDelDia({ hourly: { time: ["2026-12-08T06:00", "2026-12-08T14:00"], temperature_2m: [5, 21], relative_humidity_2m: [80, 30], precipitation: [0, 1.5], wind_speed_10m: [8, 26], wind_gusts_10m: [12, 40] } }, "2026-12-08");
   assert.deepEqual([c.tMin, c.tMax, c.lluviaMm, c.viento, c.rachas, c.humedadMin, c.humedadMax], [5, 21, 1.5, 26, 40, 30, 80]);
 });
+
+import { loDichoDeAplicacion } from "./antesDeAplicar.js";
+const PARCELAS = [{ id: "p1", nombre: "Rancho 1" }, { id: "p10", nombre: "Rancho 10" }, { id: "p53", nombre: "El 53" }];
+const ALMACEN = [{ id: "i-manco", nombre: "FUNGICIDA INVENTADO" }, { id: "i-x", nombre: "AB" }];
+test("de_lo_dicho_de_una_aplicacion_se_saca_la_parcela_la_clase_y_los_productos_del_almacen_y_nada_mas", () => {
+  const d = loDichoDeAplicacion("Guárdame una aplicación de fungicida inventado en El 53 por problemas de mancha", { parcelas: PARCELAS, inventario: ALMACEN });
+  assert.equal(d.parcelaId, "p53"); assert.equal(d.tipo, "Fungicida");
+  assert.deepEqual(d.productos, [{ insumoId: "i-manco", nombre: "FUNGICIDA INVENTADO" }]);
+  assert.equal(d.notas, "Guárdame una aplicación de fungicida inventado en El 53 por problemas de mancha");
+  assert.ok(!("dosis" in d), "la dosis nunca se pone sola");
+});
+test("lo_dicho_no_adivina_la_parcela_rancho_10_no_es_rancho_1_y_con_dos_parcelas_no_pone_ninguna", () => {
+  assert.equal(loDichoDeAplicacion("aplicamos herbicida en rancho 10", { parcelas: PARCELAS }).parcelaId, "p10");
+  assert.equal(loDichoDeAplicacion("aplicamos herbicida en rancho 1", { parcelas: PARCELAS }).parcelaId, "p1");
+  const dos = loDichoDeAplicacion("foliar en el 53 y en rancho 1", { parcelas: PARCELAS });
+  assert.equal(dos.parcelaId, ""); assert.deepEqual(dos.dudaDeParcela.sort(), ["El 53", "Rancho 1"]); assert.equal(dos.tipo, "Foliar");
+  const nada = loDichoDeAplicacion("se fumigó la parcela de allá con un producto nuevo", { parcelas: PARCELAS, inventario: ALMACEN });
+  assert.deepEqual([nada.parcelaId, nada.tipo, nada.productos], ["", "", []]);
+});

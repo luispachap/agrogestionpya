@@ -109,3 +109,21 @@ export function climaEnPalabras(c) {
   if (c.lluviaMm !== null) p.push(c.lluviaMm > 0 ? `lluvia ${c.lluviaMm} mm` : "sin lluvia");
   return p.join(" · ");
 }
+
+// LO DICHO DE UNA APLICACIÓN (Fito, 8 dic: «decirle: guárdame una aplicación foliar de tal en tal parcela»).
+// El asistente no registra aplicaciones hablando (llevan dosis y tiempos de seguridad). Lo que sí hace es ABRIR la
+// pantalla de Aplicaciones con lo que se alcanzó a entender ya puesto: la parcela, la clase de aplicación y los
+// productos del almacén que se nombraron. La dosis y lo demás los pone la persona, y guarda ella. No adivina: si dos
+// parcelas caben en la frase, no pone ninguna; un producto que no está en el almacén no se inventa.
+const llano = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const TIPO_DICHO = [[/fertirrieg|fertirrig/, "Fertirriego"], [/de base|presiembra/, "Fertilización de base"], [/foliar/, "Foliar"], [/herbicida/, "Herbicida"], [/fungicida/, "Fungicida"], [/insecticida|plaga/, "Control de plagas"], [/bioestimulante|enraizador/, "Bioestimulante"]];
+export function loDichoDeAplicacion(frase, { parcelas = [], inventario = [] } = {}) {
+  const f = " " + llano(frase) + " ";
+  if (!f.trim()) return null;
+  // La parcela: el nombre completo dentro de la frase. Si un nombre contiene a otro («Rancho 1» y «Rancho 10»), vale el más largo.
+  const caben = parcelas.filter(p => llano(p.nombre) && f.includes(" " + llano(p.nombre) + " ")).sort((a, b) => llano(b.nombre).length - llano(a.nombre).length);
+  const distintas = caben.filter(p => !caben.some(q => q !== p && llano(q.nombre).includes(llano(p.nombre)) && llano(q.nombre) !== llano(p.nombre)));
+  const tipo = (TIPO_DICHO.find(([re]) => re.test(f)) || [null, ""])[1];
+  const productos = inventario.filter(i => llano(i.nombre).length >= 3 && f.includes(" " + llano(i.nombre) + " ")).map(i => ({ insumoId: i.id, nombre: i.nombre }));
+  return { parcelaId: distintas.length === 1 ? distintas[0].id : "", tipo, productos, notas: String(frase).trim(), dudaDeParcela: distintas.length > 1 ? distintas.map(p => p.nombre) : [] };
+}

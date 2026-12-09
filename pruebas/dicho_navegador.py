@@ -128,5 +128,14 @@ with sync_playwright() as p:
     decir(q, "Gracias"); r = ultimo()
     caso("«gracias» se contesta como persona y recuerda lo que sigue sin confirmar", "De nada" in r and "Sigue sin confirmar «Compramos tres kilos de clavos.»" in r, plano(r))
     caso("ninguna pantalla tronó con las respuestas cortas", not q.errs, q.errs[:2])
+    # ── Una aplicación dicha: no se registra hablando, pero abre su pantalla con lo entendido ya puesto ──
+    w = abrir(b, "7391", "2026-11-22T18:10:00-06:00")
+    bur, t = decir(w, "Aplicamos fungicida en San Felipe 4 por la mancha")
+    bt = bur.get_by_role("button", name="Abrir Aplicaciones con esto ya puesto")
+    caso("una aplicación dicha no se registra como aplicación hablando, y ofrece abrir Aplicaciones con eso ya puesto", "Suena a una aplicación" in t and bt.count() == 1, plano(t)[-300:])
+    n_ap = len(w.evaluate("() => window.__agroDatos.aplicaciones || []")); bt.click(); w.wait_for_timeout(1200)
+    ent = w.locator('[aria-label="Lo que se entendió de lo dicho"]'); te = ent.inner_text() if ent.count() else ""
+    caso("abre la forma de la aplicación con la parcela y la clase ya puestas y lo dicho como nota; la dosis la pone la persona", ent.count() == 1 and "Ya está puesta la parcela" in te and "Fungicida" in te and w.locator(".card.ab select.inp").first.input_value() == "sf4" and "Aplicamos fungicida en San Felipe 4" in w.locator(".card.ab").inner_text(), te)
+    caso("y no guardó nada sola", len(w.evaluate("() => window.__agroDatos.aplicaciones || []")) == n_ap and not w.errs, w.errs[:2])
     b.close()
 print(f"\n{sum(res)}/{len(res)} pasan"); sys.exit(0 if all(res) else 1)
