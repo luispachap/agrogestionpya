@@ -4,7 +4,7 @@ la orden de la semana multiplica dosis por hectáreas y saca la lista de compra 
 390 px, nube de imitación, recarga y otro perfil.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_nutricion_navegador.py"""
-import os, pathlib, sys
+import os, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
 URL = "http://localhost:" + os.environ.get("PUERTO", "5174") + "/"; HOY = "2026-12-08"
@@ -13,7 +13,7 @@ def caso(n, ok, det=""): res.append(bool(ok)); print(("PASA  " if ok else "FALLA
 ADM = N.cuenta(1, "admin@prueba.invalid", "ADMIN DE PRUEBA", "superadmin"); AGR = N.cuenta(2, "agronomo@prueba.invalid", "AGRÓNOMO DE PRUEBA", "agronomo"); DUE = N.cuenta(3, "direccion@prueba.invalid", "DIRECCIÓN DE PRUEBA", "dueno")
 nube = N.Nube([ADM, AGR, DUE]); E = {"_espacio": "localhost"}; V = "2026-11-01T00:00:00Z"; t = nube.t
 t["ranchos"] = {"r1": {"id": "r1", "nombre": "RANCHO INVENTADO", "datos": E, "actualizado": V}}
-t["parcelas"] = {p: {"id": p, "nombre": n, "rancho_id": "r1", "cultivo": "Ajo", "datos": ({"hectareas": h, **E} if h else E), "actualizado": V} for p, n, h in (("p1", "PARCELA UNO", 4), ("p2", "PARCELA DOS", 11), ("p3", "PARCELA SIN MEDIR", 0))}
+t["parcelas"] = {p: {"id": p, "nombre": n, "rancho_id": "r1", "cultivo": "Ajo", "datos": ({"hectareas": h, **E} if h else E), "actualizado": V} for p, n, h in (("p1", "PARCELA UNO", 4), ("p2", "PARCELA DOS", 11), ("p3", "PARCELA SIN MEDIR", 0), ("p4", "LOTE NUEVO", 0))}
 t["inventario"] = {"i-fosfo": {"id": "i-fosfo", "nombre": "FOSFONITRATO", "cat": "nutricion", "unidad": "kg", "existencia": 120, "costo_unit": 18, "minimo": 0, "datos": {"emoji": "📦", **E}, "actualizado": V},
                    "i-fungi": {"id": "i-fungi", "nombre": "FUNGICIDA INVENTADO", "cat": "agroquimico", "unidad": "L", "existencia": 5, "costo_unit": 200, "minimo": 0, "datos": {"emoji": "📦", **E}, "actualizado": V}}
 def ap(i, dia, productos, tipo="Fertirriego", parcela="p1"):
@@ -149,6 +149,39 @@ with sync_playwright() as p:
     nueva = F.locator('[aria-label^="Orden del"]').first; antes = nueva.inner_text()
     nueva.get_by_label("N. Calcio: bulto de 25 kg").click(); F.wait_for_timeout(900)
     caso("en la lista de compra, de un producto sin bulto dicho se toca 25 o 50 kg ahí mismo y ya sale en bultos (80 kg = 4 de 25)", "bulto de" in antes and "4 bultos de 25 kg" in F.locator('[aria-label^="Orden del"]').first.inner_text() and any(c.get("nombre") == "N. Calcio" and c.get("bultoKg") == 25 and c.get("composicion", {}).get("N") == 15.5 for c in ev("nutri_composicion")), F.locator('[aria-label^="Orden del"]').first.inner_text()[-400:])
+    # LA ORDEN SEMANAL DE EXCEL: un cuadro por parcela. Se lee, se dice de qué parcela es cada uno y pasa a la orden.
+    wo = openpyxl.Workbook(); ho = wo.active; ho.title = "sem. 1"; N_ = None
+    for renglon in ([N_, "REGISTRO", "ORDENES DE FERTIRRIEGO"],
+                    [N_, N_, N_, N_, N_, "Fertiliriego  en el cultivo:", N_, "AJO", N_, "Superficie en Ha:", 6, N_, "Fertiliriego  en el cultivo:", N_, N_, N_, "Superficie en Ha:", 3],
+                    [N_, N_, "NUMERO DE SEMANA:", 1, N_, "Parcela:", "LOTE NUEVO", "Fecha:", __import__("datetime").date(2026, 12, 7), N_, N_, N_, "Parcela:", "LA DE ALLA(2)", "Fecha:", __import__("datetime").date(2026, 12, 7)],
+                    ["X", N_, N_, N_, N_, "Fertilizantes:", "Dosis kg/ha", "Fertilizante total:", "Productos Extras:", "Dosis/ha: Lt o Kg", "Producto total", N_, "Fertilizantes:", "Dosis kg/ha", "Fertilizante total:", "Productos Extras:", "Dosis/ha", "Producto total"],
+                    ["Fertilizantes:", "necesario", "stock", "total", N_, "Fosfonitrato", 20, 120, "BIOLOGICO INVENTADO", 3, 0, N_, "Fosfonitrato", 10, 30],
+                    ["Fosfonitrato", 999, N_, 999, N_, "MKP", N_, 0, N_, N_, 0, N_, "MKP", 0, 0],
+                    ["MKP", 0, N_, 0, N_, "N. Calcio", 15, 90]): ho.append(renglon)
+    archivo_o = os.path.join(tempfile.mkdtemp(), "orden-inventada.xlsx"); wo.save(archivo_o)
+    tab(F, "Orden de la semana"); n_ord = len(ev("nutri_orden"))
+    F.locator('input[aria-label="Archivo de la orden"]').set_input_files(archivo_o); F.wait_for_timeout(1500)
+    xl = F.locator('[aria-label="Orden de Excel sem. 1"]'); tx = xl.inner_text() if xl.count() else ""
+    caso("al subir la orden de Excel enseña sus dos cuadros con sus dosis, y nada guardado todavía", xl.count() == 1 and "2 cuadros con dosis" in tx and "LOTE NUEVO" in tx and "LA DE ALLA(2)" in tx and "20 kg/ha" in tx and "999" not in tx and len(ev("nutri_orden")) == n_ord, tx[:500])
+    caso("propone la parcela que se llama igual y no adivina la otra", xl.get_by_label("Parcela del cuadro LOTE NUEVO").input_value() == "p4" and xl.get_by_label("Parcela del cuadro LA DE ALLA(2)").input_value() == "")
+    caso("ofrece poner las hectáreas de la hoja a la parcela que no las tiene (6 ha), y sólo a ésa", "LOTE NUEVO 6 ha" in tx and xl.get_by_label("Poner las hectáreas de mi hoja").is_checked())
+    xl.get_by_label("En qué se mide BIOLOGICO INVENTADO").select_option("L/ha")
+    xl.get_by_role("button", name="Pasar a la orden").click(); F.wait_for_timeout(2500)
+    rg = F.locator('[aria-label="Renglones de la orden"]').inner_text()
+    caso("pasa a la orden nueva lo del cuadro con parcela (con su total: 20 kg/ha × 6 ha = 120 kg), el extra al que se le dijo litros, y dice lo que no pasó", "LOTE NUEVO · Fosfonitrato" in rg and "120 kg" in rg and "LOTE NUEVO · N. Calcio" in rg and "BIOLOGICO INVENTADO" in rg and "LA DE ALLA" in F.locator("[role=status]").first.inner_text(), [rg[:400], F.locator("[role=status]").all_inner_texts()])
+    caso("las hectáreas de la hoja quedaron en la parcela y subieron", float((t["parcelas"]["p4"].get("datos") or {}).get("hectareas") or t["parcelas"]["p4"].get("hectareas") or 0) == 6, t["parcelas"]["p4"])
+    caso("la semana de la orden quedó en la fecha de la hoja", F.get_by_label("Semana de la orden").input_value() == "2026-12-07")
+    F.get_by_role("button", name="Guardar la orden").click(); F.wait_for_timeout(2000)
+    oo = [o for o in ev("nutri_orden") if o.get("semana") == "2026-12-07"]
+    caso("guardada, es una orden como las de siempre: sube con sus renglones y su unidad", len(oo) == 1 and any(r.get("nombre") == "BIOLOGICO INVENTADO" and r.get("unidad") == "L/ha" for r in oo[0].get("renglones", [])) and sum(1 for r in oo[0].get("renglones", []) if r.get("parcelaId") == "p4") == 3, oo[:1])
+    # MICRONUTRIENTES: un producto que dice su zinc; sólo entonces se habla de zinc.
+    tab(F, "Productos"); F.get_by_role("button", name="+ Producto").click(); F.wait_for_timeout(300)
+    pf = F.locator(".card.captura").last
+    pf.get_by_label("Nombre del producto").fill("MICROS INVENTADOS"); pf.locator("summary", has_text="Micronutrientes").click(); F.wait_for_timeout(200)
+    pf.get_by_label("Por ciento de Zinc").fill("6"); pf.get_by_label("Por ciento de Boro").fill("0.5")
+    pf.get_by_role("button", name=re.compile("^Guardar")).click(); F.wait_for_timeout(2000)
+    cm = [c for c in ev("nutri_composicion") if c.get("nombre") == "MICROS INVENTADOS"]
+    caso("un producto puede decir sus micronutrientes (zinc 6 %, boro 0.5 %), y sube así", len(cm) == 1 and cm[0].get("composicion") == {"Zn": 6, "B": 0.5} and "Zn 6%" in F.locator(".section-pad").last.inner_text(), [cm[:1], F.locator("[role=alert]").all_inner_texts()])
     ir(F, "nutricion")
     A = aparato(ADM); ir(A, "nutricion"); cierra_tutorial(A)
     caso("en el teléfono del administrador sale lo mismo", fila(A, "PARCELA UNO", "N")[4] == "212.5", fila(A, "PARCELA UNO", "N"))

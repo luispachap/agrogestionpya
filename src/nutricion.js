@@ -26,7 +26,21 @@ export const NUTRIENTES = [
   { id: "Mg", nombre: "Magnesio", corto: "Mg" },
   { id: "S", nombre: "Azufre", corto: "S" },
 ];
-const IDS = NUTRIENTES.map(n => n.id);
+// LOS MICRONUTRIENTES (Fito, 8 dic). Van en gramos de producto como cualquier otro: lo que cambia es que son poquitos,
+// así que se redondean a milésimas de kilo y sólo se enseñan cuando alguien dijo algo de ellos (un producto que los
+// trae, una meta o un análisis). Nada de esto se supone: un producto sin su porcentaje de zinc no aporta zinc.
+export const MICROS = [
+  { id: "Fe", nombre: "Hierro", corto: "Fe", micro: true },
+  { id: "Mn", nombre: "Manganeso", corto: "Mn", micro: true },
+  { id: "Zn", nombre: "Zinc", corto: "Zn", micro: true },
+  { id: "Cu", nombre: "Cobre", corto: "Cu", micro: true },
+  { id: "B", nombre: "Boro", corto: "B", micro: true },
+  { id: "Mo", nombre: "Molibdeno", corto: "Mo", micro: true },
+];
+export const TODOS = [...NUTRIENTES, ...MICROS];
+const IDS = TODOS.map(n => n.id), ES_MICRO = new Set(MICROS.map(n => n.id));
+// Los que se enseñan: los seis de siempre y, de los micronutrientes, sólo los que traen algo en alguno de los `objetos`.
+export const nutrientesConAlgo = (...objetos) => TODOS.filter(n => !n.micro || objetos.some(o => { const v = o?.[n.id]; return v !== undefined && v !== null && v !== "" && Number(typeof v === "object" ? (v.total ?? v.porHa ?? 0) : v) !== 0; }));
 export const CATEGORIAS = [
   { id: "fertilizante", nombre: "Fertilizante" }, { id: "enraizador", nombre: "Enraizador" }, { id: "arrancador", nombre: "Arrancador" },
   { id: "bioestimulante", nombre: "Bioestimulante" }, { id: "otro", nombre: "Otro producto" },
@@ -58,6 +72,10 @@ const num = (v) => { if (v === null || v === undefined || v === "") return null;
 const texto = (s) => String(s ?? "").trim();
 const r1 = (x) => Math.round(x * 10) / 10;
 const r2 = (x) => Math.round(x * 100) / 100;
+const r3 = (x) => Math.round(x * 1000) / 1000;
+// Por hectárea: décimas para los de siempre, milésimas para los micronutrientes.
+const rPorHa = (id, x) => (ES_MICRO.has(id) ? r3(x) : r1(x));
+const rKilos = (id, x) => (ES_MICRO.has(id) ? r3(x) : r2(x));
 export const normal = (s) => texto(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
 // Un producto se reconoce por su artículo del almacén o, si se escribió a mano, por su nombre.
@@ -146,7 +164,7 @@ export function unidadesAplicadas({ aplicaciones = [], composiciones = new Map()
     if (conto) cuantas++;
   }
   const ha = num(hectareas);
-  const porNutriente = Object.fromEntries(IDS.map(id => [id, { base: r2(kg[id].base), fertirriego: r2(kg[id].fertirriego), otros: r2(kg[id].otros), total: r2(kg[id].total), porHa: ha > 0 ? r1(kg[id].total / ha) : null }]));
+  const porNutriente = Object.fromEntries(IDS.map(id => [id, { base: rKilos(id, kg[id].base), fertirriego: rKilos(id, kg[id].fertirriego), otros: rKilos(id, kg[id].otros), total: rKilos(id, kg[id].total), porHa: ha > 0 ? rPorHa(id, kg[id].total / ha) : null }]));
   return { porNutriente, aplicaciones: cuantas, hectareas: ha > 0 ? ha : null, sinComposicion: [...sinComposicion.values()], sinConvertir: [...sinConvertir.values()] };
 }
 
@@ -181,13 +199,13 @@ export const sueloPara = (eventos, parcelaId, hasta = null) => analisisDe(evento
 
 // Meta − lo que ya hay en el suelo − lo aplicado = lo que falta, por hectárea. Lo que no se sabe se dice; no es cero.
 export function balance({ meta = null, suelo = null, aplicado = null } = {}) {
-  return NUTRIENTES.map(n => {
+  return TODOS.map(n => {
     const m = num(meta?.metas?.[n.id]), s = suelo ? num(suelo.disponible?.[n.id]) : null, a = aplicado ? aplicado.porNutriente[n.id].porHa : null;
     const tot = aplicado ? aplicado.porNutriente[n.id] : null;
     let falta = null, sobra = null, dice = "";
     if (m === null) dice = "sin meta";
     else if (a === null) dice = "faltan las hectáreas de la parcela";
-    else { const f = r1(m - (s || 0) - a); if (f >= 0) falta = f; else { falta = 0; sobra = r1(-f); } }
+    else { const f = rPorHa(n.id, m - (s || 0) - a); if (f >= 0) falta = f; else { falta = 0; sobra = rPorHa(n.id, -f); } }
     return { ...n, meta: m, suelo: s, aplicado: a, kilos: tot, falta, sobra, avance: m > 0 && a !== null ? Math.min(100, Math.round(((s || 0) + a) / m * 100)) : null, dice };
   });
 }
@@ -217,7 +235,7 @@ export function totalesDeOrden(orden, { parcelas = [], composiciones = new Map()
     const comp = composicionPara(composiciones, r);
     const g = porParcela.get(r.parcelaId) || { parcelaId: r.parcelaId, parcela: p?.nombre || "Parcela que ya no está", hectareas: ha > 0 ? ha : null, aporte: Object.fromEntries(IDS.map(id => [id, 0])), sinComposicion: [] };
     const kgHa = aKilos(r.dosis, r.unidad, comp);
-    if (comp && kgHa !== null) for (const [id, pct] of Object.entries(comp.composicion || {})) g.aporte[id] = r1(g.aporte[id] + kgHa * pct / 100);
+    if (comp && kgHa !== null) for (const [id, pct] of Object.entries(comp.composicion || {})) g.aporte[id] = rPorHa(id, (g.aporte[id] || 0) + kgHa * pct / 100);
     else if (!comp) g.sinComposicion.push(r.nombre);
     porParcela.set(r.parcelaId, g);
     return { ...r, parcela: g.parcela, hectareas: g.hectareas, total, categoria: comp?.categoria || null };
@@ -294,7 +312,7 @@ export function fechaDeExcel(v) {
   if (m) { const a = m[3].length === 2 ? "20" + m[3] : m[3]; if (+m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) return `${a}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
   return null;
 }
-const NUTRIENTE_DE = { n: "N", p2o5: "P2O5", p: "P2O5", k2o: "K2O", k: "K2O", ca: "Ca", mg: "Mg", s: "S", so: "S", so4: "S" };
+const NUTRIENTE_DE = { n: "N", p2o5: "P2O5", p: "P2O5", k2o: "K2O", k: "K2O", ca: "Ca", mg: "Mg", s: "S", so: "S", so4: "S", fe: "Fe", mn: "Mn", zn: "Zn", cu: "Cu", b: "B", mo: "Mo" };
 // El ciclo de una fecha, como se dice en el rancho: lo sembrado de julio en adelante es del ciclo que termina el año siguiente.
 export const cicloDeFecha = (f) => { const a = +String(f).slice(0, 4), m = +String(f).slice(5, 7); if (!a || !m) return ""; const i = m >= 7 ? a : a - 1; return `${i}-${String(i + 1).slice(2)}`; };
 
@@ -381,8 +399,8 @@ export function conBitacora(aplicado, bit) {
   if (!bit || (!bit.fechas && !bit.sinComposicion.length)) return aplicado;
   const ha = aplicado.hectareas, porNutriente = {};
   for (const id of IDS) {
-    const a = aplicado.porNutriente[id], masKg = ha ? r2(bit.porHa[id] * ha) : 0;
-    porNutriente[id] = { ...a, fertirriego: r2(a.fertirriego + masKg), total: r2(a.total + masKg), porHa: ha ? r1(a.total / ha + bit.porHa[id]) : (aplicado.aplicaciones ? null : bit.porHa[id]) };
+    const a = aplicado.porNutriente[id], masKg = ha ? rKilos(id, bit.porHa[id] * ha) : 0;
+    porNutriente[id] = { ...a, fertirriego: rKilos(id, a.fertirriego + masKg), total: rKilos(id, a.total + masKg), porHa: ha ? rPorHa(id, a.total / ha + bit.porHa[id]) : (aplicado.aplicaciones ? null : bit.porHa[id]) };
   }
   const claves = new Set(aplicado.sinComposicion.map(x => x.clave));
   return { ...aplicado, porNutriente, aplicaciones: aplicado.aplicaciones + bit.fechas, deBitacora: bit.fechas, empalmes: bit.empalmes, sinComposicion: [...aplicado.sinComposicion, ...bit.sinComposicion.filter(x => !claves.has(x.clave))] };
@@ -406,12 +424,12 @@ export function unidadesDeBitacora({ entradas = [], composiciones = new Map(), a
       const x = productos.get(normal(pr.nombre)) || { nombre: pr.nombre, kgHa: 0, veces: 0 }; x.kgHa = r2(x.kgHa + pr.dosis); x.veces++; productos.set(normal(pr.nombre), x);
       const comp = composicionPara(composiciones, { nombre: pr.nombre });
       if (!comp) { const k = claveDeProducto({ nombre: pr.nombre }), s = sinComposicion.get(k) || { clave: k, insumoId: null, nombre: pr.nombre, veces: 0, sugerida: sugeridaPara(pr.nombre) }; s.veces++; sinComposicion.set(k, s); continue; }
-      for (const [id, pct] of Object.entries(comp.composicion || {})) porHa[id] += pr.dosis * pct / 100;
+      for (const [id, pct] of Object.entries(comp.composicion || {})) if (id in porHa) porHa[id] += pr.dosis * pct / 100;
       conto = true;
     }
     if (conto) fechas++;
   }
-  return { porHa: Object.fromEntries(IDS.map(id => [id, r1(porHa[id])])), fechas, empalmes, sinComposicion: [...sinComposicion.values()], productos: [...productos.values()].sort((a, b) => b.kgHa - a.kgHa) };
+  return { porHa: Object.fromEntries(IDS.map(id => [id, rPorHa(id, porHa[id])])), fechas, empalmes, sinComposicion: [...sinComposicion.values()], productos: [...productos.values()].sort((a, b) => b.kgHa - a.kgHa) };
 }
 
 // Los ciclos que hay en la bitácora, por parcela: para verlos, compararlos y usar una fecha como orden de esta semana.

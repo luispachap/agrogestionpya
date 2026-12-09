@@ -725,6 +725,8 @@ html[data-tema="claro"] .num-btn:active{color:#241A04;}
 
 .clima-fila{margin:0 0 8px;padding:0 4px}
 .card.clima{overflow:hidden}
+.orden-xl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.orden-xl-c{border:1px solid var(--border);border-radius:12px;padding:10px 12px;min-width:0}
 .clima-alerta{display:flex;gap:8px;align-items:flex-start;margin-top:8px;padding:8px 10px;border-radius:10px;font-size:13px;line-height:1.35;font-weight:600}
 .clima-alerta.roja{background:rgba(229,83,61,.14);color:var(--red);border:1px solid rgba(229,83,61,.35)}
 .clima-alerta.ambar{background:rgba(228,178,63,.12);color:var(--gold);border:1px solid rgba(228,178,63,.3)}

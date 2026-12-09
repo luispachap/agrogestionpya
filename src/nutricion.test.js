@@ -240,3 +240,23 @@ test("quitar_un_ciclo_de_la_bitacora_es_otro_hecho_con_su_porque_y_lo_puede_hace
   assert.equal(otraVez.eventos.length, 2);
   assert.equal(bitacorasDe([...ev, retiro, ...otraVez.eventos]).length, 2);
 });
+
+// LOS MICRONUTRIENTES: cuentan igual que los demás, en milésimas de kilo, y sólo se enseñan cuando alguien los dijo.
+import { MICROS, TODOS, nutrientesConAlgo } from "./nutricion.js";
+test("un_producto_que_dice_su_zinc_y_su_boro_los_aporta_en_gramos_y_el_que_no_lo_dice_no_aporta_ninguno", () => {
+  const eventos = [comp("MEZCLA DE MICROS INVENTADA", { Zn: 6, B: 0.5, Fe: 4 }), comp("UREA INVENTADA", { N: 46 })];
+  const aplicaciones = [{ id: "m1", parcelaId: "pm", tipo: "Fertirriego", fecha: "2026-11-01", productos: [{ nombre: "MEZCLA DE MICROS INVENTADA", dosis: 0.5, unidad: "kg/ha", total: 2 }, { nombre: "UREA INVENTADA", dosis: 50, unidad: "kg/ha", total: 200 }] }];
+  const r = unidadesAplicadas({ aplicaciones, composiciones: composicionesDe(eventos), parcelaId: "pm", hectareas: 4 });
+  assert.equal(r.porNutriente.Zn.total, 0.12, "2 kg × 6 %"); assert.equal(r.porNutriente.Zn.porHa, 0.03);
+  assert.equal(r.porNutriente.B.porHa, 0.003, "medio gramo por kilo no se redondea a cero");   // 2 × 0.5 % ÷ 4
+  assert.equal(r.porNutriente.Mn.total, 0, "nadie dijo manganeso"); assert.equal(r.porNutriente.N.porHa, 23);
+  const meta = metaDe([metaDeCiclo({ parcelaId: "pm", metas: { N: 200, Zn: 1 }, fuente: "propia", ...ahora() }).evento], { parcelaId: "pm" });
+  const b = balance({ meta, aplicado: r });
+  assert.equal(b.length, TODOS.length);
+  assert.equal(b.find(x => x.id === "Zn").falta, 0.97); assert.equal(b.find(x => x.id === "Zn").micro, true);
+  assert.equal(b.find(x => x.id === "Mo").dice, "sin meta");
+});
+test("de_los_micronutrientes_solo_se_ensenan_los_que_traen_algo", () => {
+  assert.deepEqual(nutrientesConAlgo({ N: 10, Zn: 0, B: 0.2 }).map(n => n.id), ["N", "P2O5", "K2O", "Ca", "Mg", "S", "B"]);
+  assert.deepEqual(nutrientesConAlgo({}).length, 6); assert.equal(MICROS.length, 6);
+});
