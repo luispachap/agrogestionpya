@@ -149,7 +149,11 @@ if (typeof document !== "undefined") document.addEventListener("focusin", (e) =>
   const el = e.target;
   if (!el || el.tagName !== "INPUT" || el.type !== "number") return;
   if (!el.getAttribute("inputmode")) el.setAttribute("inputmode", "decimal");
-  setTimeout(() => { try { if (document.activeElement === el && el.value !== "") el.select(); } catch { /* hay navegadores que no dejan seleccionar un número */ } }, 0);
+  // Sólo si sigue como estaba al tocarlo: si la persona ya empezó a escribir (teléfono lento), seleccionar aquí le
+  // comía los primeros números («37600» quedaba en «7600»).
+  const alTocar = el.value;
+  if (alTocar === "") return;
+  setTimeout(() => { try { if (document.activeElement === el && el.value === alTocar) el.select(); } catch { /* hay navegadores que no dejan seleccionar un número */ } }, 0);
 });
 
 // El cajón del teléfono, con los EVENTOS aparte. Todo lo demás sigue en el
