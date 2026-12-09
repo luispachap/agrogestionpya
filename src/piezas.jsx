@@ -1214,7 +1214,7 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
   const tarjeta = useTarjetaDelInicio("clima");
   const donde = useMemo(() => dondePedirClima({ ranchos: data.ranchos, parcelas: data.parcelas, eventos: data.eventos }), [data.ranchos, data.parcelas, data.eventos]);
   const [pron, setPron] = useState(() => { const g = leerPronosticoGuardado(); return g ? { ok: true, pronostico: g.pronostico, guardadoEn: g.guardadoEn, lat: g.lat, lon: g.lon } : null; });
-  const [dice, setDice] = useState(""), [todos, setTodos] = useState(false);
+  const [dice, setDice] = useState("");
   useEffect(() => {
     if (!donde || tarjeta.quitada) return;
     const mismoLugar = pron && Math.abs((pron.lat ?? 999) - donde.lat) < 0.05 && Math.abs((pron.lon ?? 999) - donde.lon) < 0.05;
@@ -1256,18 +1256,55 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
         {tarjeta.boton}
       </div>
     </div>);
+  const corto = (d) => { const p = d.nombre.split(" de ")[0].replace(/^el /, "").split(" "); return /^(hoy|mañana)$/.test(p[0]) ? p[0] : `${p[0].slice(0, 3)} ${p[1] || ""}`.trim(); };
+  const hoyD = r.dias[0], otros = r.dias.slice(1);
+  const lluviaDe = (d) => <>{n(d.probLluvia, " %")}{d.mm > 0 ? ` · ${Math.round(d.mm * 10) / 10} mm` : ""}</>;
   return (
-    <div className="card" ref={tarjeta.ref} aria-label="El clima">{titulo}
-      <>
-        {r.alertas.map((a, i) => <div key={i} className="text-sm" style={{ marginTop: 6, color: a.nivel === "roja" ? "var(--red)" : "var(--gold)" }}>{a.dice}</div>)}
-        {r.dias.slice(0, todos ? 4 : 2).map(d => <div key={d.dia} className="flex-b" style={{ padding: "6px 0", borderTop: "1px solid var(--border)", gap: 8 }}>
-          <span className="text-sm" style={{ flex: "1 1 auto" }}><b style={{ textTransform: "capitalize" }}>{d.nombre.split(" de ")[0].replace(/^el /, "")}</b><div className="text-xs text-muted">{d.cielo || ""}{d.helada === "helada" ? " · helada" : d.helada === "riesgo" ? " · riesgo de helada" : ""}</div></span>
-          <span className="text-sm" style={{ flex: "0 0 auto", textAlign: "right" }}>{n(d.min, "°")} a {n(d.max, "°")}<div className="text-xs text-muted">lluvia {n(d.probLluvia, " %")}{d.mm > 0 ? ` · ${Math.round(d.mm * 10) / 10} mm` : ""} · viento {n(d.viento, " km/h")}</div></span>
+    <div className="card clima" ref={tarjeta.ref} aria-label="El clima">{titulo}
+      {r.alertas.map((a, i) => <div key={i} className={`clima-alerta ${a.nivel === "roja" ? "roja" : "ambar"}`}><span className="clima-alerta-p" aria-hidden="true" />{a.dice}</div>)}
+      {hoyD && <div className="clima-hoy">
+        <CieloDibujo cielo={hoyD.cielo} grande />
+        <div className="clima-hoy-t">
+          <div className="clima-hoy-dia">{corto(hoyD)}{hoyD.cielo ? <span> · {hoyD.cielo}</span> : null}</div>
+          <div className="clima-temp"><b>{n(hoyD.max, "°")}</b><span>{n(hoyD.min, "°")}</span></div>
+          {hoyD.helada && <div className="clima-chip-helada">{hoyD.helada === "helada" ? "helada" : "riesgo de helada"}</div>}
+        </div>
+        <div className="clima-hoy-d">
+          <div><span>lluvia</span><b>{lluviaDe(hoyD)}</b></div>
+          <div><span>viento</span><b>{n(hoyD.viento, " km/h")}</b></div>
+        </div>
+      </div>}
+      {otros.length > 0 && <div className="clima-dias">
+        {otros.map(d => <div key={d.dia} className={`clima-dia${d.helada ? " fria" : ""}`}>
+          <div className="clima-dia-n">{corto(d)}</div>
+          <CieloDibujo cielo={d.cielo} />
+          <div className="clima-temp chica"><b>{n(d.max, "°")}</b><span>{n(d.min, "°")}</span></div>
+          <div className="clima-dia-ll"><span className="clima-barra"><i style={{ width: `${Math.max(0, Math.min(100, d.probLluvia ?? 0))}%` }} /></span>{lluviaDe(d)}</div>
+          {d.helada && <div className="clima-chip-helada">{d.helada === "helada" ? "helada" : "riesgo de helada"}</div>}
         </div>)}
-        {r.dias.length > 2 && <button className="acc-link" style={{ minHeight: 40 }} onClick={() => setTodos(v => !v)}>{todos ? "Ver sólo hoy y mañana" : `Ver ${r.dias.length} días`}</button>}
-        <div className="text-xs text-muted" style={{ marginTop: 6 }}>Pronóstico de Open-Meteo para {donde.de}. {edad?.dice || ""}{dice ? ` ${dice}` : ""}</div>
-      </>
+      </div>}
+      <div className="text-xs text-muted" style={{ marginTop: 8 }}>Pronóstico de Open-Meteo para {donde.de}. {edad?.dice || ""}{dice ? ` ${dice}` : ""}</div>
     </div>);
+}
+// El cielo, dibujado (sol, nube, lluvia, tormenta, neblina, nieve). Sale de la palabra del pronóstico; sin palabra, nada.
+export function CieloDibujo({ cielo, grande = false }) {
+  if (!cielo) return <span className={`cielo${grande ? " grande" : ""}`} aria-hidden="true" />;
+  const c = String(cielo).toLowerCase();
+  const que = /tormenta/.test(c) ? "tormenta" : /nieve/.test(c) ? "nieve" : /lluvia|llovizna|chubasco|aguacero/.test(c) ? "lluvia" : /neblina/.test(c) ? "neblina" : /medio nublado|casi despejado/.test(c) ? "solnube" : /nublado/.test(c) ? "nube" : /despejado/.test(c) ? "sol" : "nube";
+  const sol = (cx, cy, r) => <g className="cielo-sol"><circle cx={cx} cy={cy} r={r} />{[0, 45, 90, 135, 180, 225, 270, 315].map(g => <line key={g} x1={cx + Math.cos(g * Math.PI / 180) * (r + 2.5)} y1={cy + Math.sin(g * Math.PI / 180) * (r + 2.5)} x2={cx + Math.cos(g * Math.PI / 180) * (r + 5.5)} y2={cy + Math.sin(g * Math.PI / 180) * (r + 5.5)} />)}</g>;
+  const nube = <path className="cielo-nube" d="M11 30h17a6.5 6.5 0 0 0 .6-13 9 9 0 0 0-17.3 2.3A5.4 5.4 0 0 0 11 30z" />;
+  return (
+    <span className={`cielo${grande ? " grande" : ""}`} aria-hidden="true">
+      <svg viewBox="0 0 40 40" width="100%" height="100%" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {que === "sol" && sol(20, 20, 7)}
+        {que === "solnube" && <>{sol(27, 13, 5)}{nube}</>}
+        {(que === "nube" || que === "lluvia" || que === "tormenta" || que === "nieve" || que === "neblina") && <g transform={que === "nube" ? "translate(0,-3)" : "translate(0,-7)"}>{nube}</g>}
+        {que === "lluvia" && <g className="cielo-gota"><line x1="14" y1="28" x2="12.5" y2="33" /><line x1="20" y1="28" x2="18.5" y2="33" /><line x1="26" y1="28" x2="24.5" y2="33" /></g>}
+        {que === "tormenta" && <path className="cielo-rayo" d="M21 26l-4 6h4l-2 5 6-7h-4l2-4z" />}
+        {que === "nieve" && <g className="cielo-gota"><circle cx="14" cy="30" r="1" /><circle cx="20" cy="33" r="1" /><circle cx="26" cy="30" r="1" /></g>}
+        {que === "neblina" && <g className="cielo-nube"><line x1="10" y1="29" x2="30" y2="29" /><line x1="13" y1="34" x2="27" y2="34" /></g>}
+      </svg>
+    </span>);
 }
 // La barrita de arriba cuando la app está INSTALADA (ya no hay barra del navegador): de qué app es, quién está dentro
 // y si lo capturado ya subió. En el navegador no sale: ahí arriba ya está la barra de direcciones.

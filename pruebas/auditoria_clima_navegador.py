@@ -5,9 +5,10 @@ se enseña el guardado con su edad; Dirección lo ve sin poder cambiar nada; se 
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_clima_navegador.py"""
 import json, pathlib, sys, urllib.parse
+import os
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
-URL = "http://localhost:5174/"; HOY = "2026-12-08"
+URL = "http://localhost:" + os.environ.get("PUERTO", "5174") + "/"; HOY = "2026-12-08"
 res = []
 def caso(n, ok, det=""): res.append(bool(ok)); print(("PASA  " if ok else "FALLA ") + n + (" — " + str(det)[:700] if det and not ok else ""), flush=True)
 ADM = N.cuenta(1, "admin@prueba.invalid", "ADMIN DE PRUEBA", "superadmin"); DIR = N.cuenta(3, "direccion@prueba.invalid", "DIRECCION DE PRUEBA", "dueno")
@@ -56,10 +57,11 @@ with sync_playwright() as p:
     q = urllib.parse.parse_qs(urllib.parse.urlparse(servicio["pedidos"][-1]).query) if servicio["pedidos"] else {}
     caso("y el pronóstico se pide de ese lugar, en hora de aquí", float(q.get("latitude", ["0"])[0]) == 23.0 and float(q.get("longitude", ["0"])[0]) == -102.9 and q.get("timezone") == ["America/Mexico_City"], q)
     t = clima(A).inner_text()
-    filas = clima(A).locator(".flex-b").count() - 1
-    caso("de entrada salen hoy y mañana, para no llenar el inicio", filas == 2 and "Ver 4 días" in t, [filas, t[:300]])
-    clima(A).get_by_role("button", name="Ver 4 días").click(); A.wait_for_timeout(300); t = clima(A).inner_text(); filas = clima(A).locator(".flex-b").count() - 1
-    caso("y con un toque los cuatro días, con mínima, máxima, lluvia y viento", filas == 4 and "Hoy" in t and "lluvia" in t and "viento" in t and "16°" in t, t[:400])
+    caso("hoy va en grande y los tres días que siguen en sus cuadros, sin tocar nada", clima(A).locator(".clima-hoy").count() == 1 and clima(A).locator(".clima-dia").count() == 3, t[:300])
+    caso("con máxima, mínima, lluvia y viento", "Hoy" in t and "lluvia" in t.lower() and "viento" in t.lower() and "16°" in t, t[:400])
+    caso("cada día trae su dibujo del cielo", clima(A).locator(".cielo svg").count() == 4)
+    caso("la tarjeta no se sale de lo ancho del teléfono", A.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
+    if os.environ.get("FOTO"): clima(A).scroll_into_view_if_needed(); A.screenshot(path=os.environ["FOTO"])
     caso("la helada de mañana sale como aviso, en rojo y antes que todo", "HELADA" in t and t.index("HELADA") < t.index("Hoy") and "helada" in t.lower(), t[:300])
     caso("el día con lluvia dice su probabilidad y sus milímetros", "70 %" in t and "3 mm" in t, t)
     caso("dice de dónde sale el pronóstico y de cuándo es", "Open-Meteo" in t and "RANCHO INVENTADO" in t and "menos de una hora" in t, t[-200:])
