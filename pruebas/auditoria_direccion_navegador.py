@@ -111,7 +111,7 @@ with sync_playwright() as p:
 
     # ══ 8. El agrónomo ve los costos ══
     G = aparato(AGR); menu = ver_menu(G)
-    caso("en el menú del agrónomo ya están el dinero y los reportes, y no la captura de Finanzas ni los pagos", "Dinero | 2" in menu and "Pagos al personal" not in menu and "Caja chica" not in menu, menu[:900])
+    caso("en el menú del agrónomo ya están el dinero, los reportes y la cuenta de los socios (Luis, 10 dic), y no la captura de Finanzas ni los pagos", "Dinero | 3" in menu and "Pagos al personal" not in menu and "Caja chica" not in menu, menu[:900])
     ir(G, "panel-financiero"); cierra_tutorial(G); tx = cuerpo(G)
     caso("abre el panel de dinero y ve lo gastado", "13,200" in tx or "9,000" in tx, tx[:700])
     ir(G, "reportes"); cierra_tutorial(G); tx = cuerpo(G)
