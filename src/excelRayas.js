@@ -257,15 +257,27 @@ function cuentasDeAbajo(filas, desde, numero) {
 // inventa clave. «G01» se escribe también «GO1»: es la misma (el catálogo de la hoja la trae con O).
 const CLAVE_26 = /^(A\d{1,2}|G[O0A]\d|VAC|FAJ|FNJ)$/;
 const normalizarClave26 = (t) => { let k = plano(t).replace(/\s+/g, ""); if (/^G0\d$/.test(k)) k = "GO" + k.slice(2); if (/^A\d$/.test(k)) k = "A0" + k.slice(1); return k; };
-export function separarCelda(celda) {
-  const p = plano(celda).split(" ").filter(Boolean);
+// Los lugares también se escriben con palabra (CARRETERA, NARANJO 1, GON, CAN) y con faltas de dedo (BO, BOB por BOD; NARA 1
+// por NARANJO1). Se reconocen como LUGAR para que una persona diga qué parcela es; ninguno se liga solo a una parcela.
+const PALABRA_LUGAR = [[/^(BOD|BO|BOB|BODEGA)$/, () => "BOD"], [/^GEN(ERAL)?$/, () => "GEN"], [/^CARRE(TERA)?$/, () => "CARRETERA"], [/^NARA(N(JO)?)?(\d{0,2})$/, (m) => `NARANJO${m[4] || ""}`], [/^(GON|CAN|CANAL)$/, (m) => m[1]]];
+const comoLugar = (t) => { if (/^[A-Z]{2,3}\d{1,2}$/.test(t) && !/^[AG][O0A]?\d+$/.test(t) && !/^DIA\d/.test(t)) return t; for (const [re, f] of PALABRA_LUGAR) { const m = t.match(re); if (m) return f(m); } return ""; };
+function fichas(celda) {
+  let p = plano(celda).replace(/[,;]/g, " ").split(" ").filter(Boolean);
+  // «A 14» = A14; «AO8» = A08; «A04SF3» = A04 SF3; «DJ3AJOS» = DJ3 AJOS; «SF 1», «RA 53», «NARANJO 2» = SF1, RA53, NARANJO2.
   if (p[0] === "A" && /^\d{1,2}$/.test(p[1] || "")) p.splice(0, 2, "A" + p[1]);
-  // Sin clave de actividad («LIMPIA RA4», «FALTA», «CHOFER»): es texto libre; si trae un lugar se reconoce, lo demás se queda
-  // como se escribió.
-  if (!p.length || !CLAVE_26.test(normalizarClave26(p[0]))) { const k = p.findIndex(t => /^[A-Z]{2,3}\d{1,2}$/.test(t) && !/^[AG][O0A]?\d/.test(t)); return { actividad: "", lugar: k >= 0 ? p[k] : "", resto: plano(celda) }; }
+  if (/^A[O0]\d$/.test(p[0] || "")) p[0] = "A0" + p[0].slice(2);
+  p = p.flatMap(t => { const m = t.match(/^(A\d\d|G[O0]\d)([A-Z]{2,3}\d{1,2})$/) || t.match(/^([A-Z]{2,3}\d)([A-Z]{3,})$/); return m ? [m[1], m[2]] : [t]; });
+  for (let k = 0; k < p.length - 1; k++) if (/^[A-Z]{2,}$/.test(p[k]) && /^\d{1,2}$/.test(p[k + 1]) && (comoLugar(p[k] + p[k + 1]) || /^(SF|RA|DJ|GU|CA|NA)$/.test(p[k]))) p.splice(k, 2, p[k] + p[k + 1]);
+  return p;
+}
+export function separarCelda(celda) {
+  const p = fichas(celda);
+  // Sin clave de actividad («QUITA HILO NARANJO», «FALTA», «CHOFER»): es texto libre; si trae un lugar se reconoce, lo demás
+  // se queda como se escribió.
+  if (!p.length || !CLAVE_26.test(normalizarClave26(p[0]))) { const lugar = p.map(comoLugar).find(Boolean) || ""; return { actividad: "", lugar, resto: plano(celda) }; }
   const actividad = normalizarClave26(p[0]), resto = p.slice(1);
-  const k = resto.findIndex(t => /^[A-Z]{2,3}\d{1,2}$/.test(t) || t === "BOD" || t === "GEN");
-  const lugar = k >= 0 ? resto.splice(k, 1)[0] : "";
+  const k = resto.findIndex(t => comoLugar(t));
+  const lugar = k >= 0 ? comoLugar(resto.splice(k, 1)[0]) : "";
   return { actividad, lugar, resto: resto.join(" ") };
 }
 // El catálogo que viene al lado de cada semana de 2026: «#16 | A16 | REGAR». Sólo REFERENCIA (se sugiere al preguntar

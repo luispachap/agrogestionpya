@@ -12,6 +12,7 @@ import { CLASES_DE_CLAVE, catalogoDeClaves, listaDeClaves, aprenderClave, relaci
 import { fuentesPorDia, cotejar } from "../cotejo.js";
 import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "../cruceSat.js";
 import { fmt } from "../calculos";
+import RayaAlCosto from "./RayaAlCosto.jsx";
 import { almacenListo, contenidoDeArchivo } from "../almacenArchivos.js";
 import { today, Foto, quienDe } from "../piezas.jsx";
 
@@ -524,7 +525,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
   return (
     <div className="section-pad">
       <div className="flex-b mb-3"><div className="font-syne font-bold" style={{ fontSize: 18 }}>Importar documentos</div>{onClose && <button className="btn-ghost" onClick={onClose}>Cerrar</button>}</div>
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10 }}>{[["bandeja", `Bandeja${res.porAtender ? ` (${res.porAtender})` : ""}`], ...(session.role === "admin" ? [["sat", "Del SAT"], ["cruce", "Cruce con lo capturado"]] : []), ["ia", "Lectura con IA"], ["claves", "Claves de las rayas"], ["historico", "Histórico"], ["como", "Qué lee y qué no"]].map(([k, t]) => <button key={k} className={`tab-pill${tab === k ? " active" : ""}`} onClick={() => setTab(k)}>{t}</button>)}</div>
+      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10 }}>{[["bandeja", `Bandeja${res.porAtender ? ` (${res.porAtender})` : ""}`], ...(session.role === "admin" ? [["sat", "Del SAT"], ["cruce", "Cruce con lo capturado"]] : []), ["ia", "Lectura con IA"], ["claves", "Claves de las rayas"], ["costo", "De la raya al costo"], ["historico", "Histórico"], ["como", "Qué lee y qué no"]].map(([k, t]) => <button key={k} className={`tab-pill${tab === k ? " active" : ""}`} onClick={() => setTab(k)}>{t}</button>)}</div>
 
       {tab === "bandeja" && <>
         <div className="card" onDragOver={e => e.preventDefault()} onDrop={soltar} style={{ borderStyle: "dashed" }}>
@@ -638,6 +639,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
               {de.map(c => <ClaveGuardada key={c.clave} c={c} usos={usos.get(c.clave) || 0} onGuardar={guardarClave} />)}</div>); })}
         </>); })()}
 
+      {tab === "costo" && <RayaAlCosto data={data} add={add} sello={sello} historico={historico} datosRef={datosRef} />}
       {tab === "historico" && diasConVarias.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
         <div className="card-title">Días que llegaron por más de un papel ({diasConVarias.length})</div>
         <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Son dos testigos del mismo día, no el doble de trabajo: el día cuenta una sola vez y los dos papeles se conservan. Aquí se comparan; la app no corrige a ninguno ni junta personas por su cuenta.</div>

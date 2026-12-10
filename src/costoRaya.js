@@ -1,0 +1,163 @@
+// ============================================================
+// DE LA RAYA AL COSTO (Luis, 10 dic 2026: «los costos son lo que busco meter; si quedan como históricos y no hacen
+// nada, no sirve de nada»; y «que se sepa exactamente cuál fue el costo histórico, no que se acumule todo a la misma
+// cosecha de diferentes ciclos»).
+//
+// De la raya semanal de 2026 (excelRayas.js → histórico) sale el COSTO DE MANO DE OBRA de esas fechas:
+//  · Lo que se le PAGÓ a cada persona esa semana (la columna «PAGO», `raya_pago`) se reparte, parejo y al centavo
+//    (`repartirDinero`), entre los días que esa misma persona tiene escritos en ese mismo renglón.
+//  · Cada día va a donde dice su celda: el lugar (RA4, SF3…) → la parcela que una persona dijo que es (`clave_parcela`);
+//    BOD → la bodega del cultivo escrito; GEN → general. Así cae en el CICLO que esa parcela tenía ESE día (ciclos.js lo
+//    decide por fecha y parcela); nunca se carga «a la cosecha» en general.
+//  · Una falta, un descanso o «sin» no se lleva parte. Vacaciones, incapacidad o el día festivo sí (se pagaron), pero no
+//    van a ninguna parcela: quedan aparte, a la vista.
+//  · Lo que no se puede ubicar (un lugar que nadie ha dicho qué parcela es, un día sin lugar, un pago sin días) NO se
+//    reparte a ojo: queda «sin parcela», con su porqué. Cuando alguien liga el lugar, el costo se mueve solo (se calcula).
+//  · Sólo es el EFECTIVO: lo dispersado por transferencia no viene en la raya. Cada renglón lo dice.
+//  · Lo que ya está registrado en la app no se cuenta dos veces: desde el primer día con mano de obra registrada en la app,
+//    la raya ya no se cuenta (sale en `noContado`).
+//
+// Los renglones que salen tienen la forma de una actividad contable (`_deRaya`), SIN `trabajadorId`: son costo, no un
+// día que Pagos al personal deba pagar (ese dinero ya se entregó). No se guardan: se calculan cada vez.
+// ============================================================
+
+import { repartirDinero, sumarDinero } from "./calculos.js";
+import { canonica } from "./claves.js";
+import { nuevoEvento, vigentes } from "./eventos.js";
+
+const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+
+// Qué fue cada día escrito.
+const FALTA = /^(FALTA|FALTO|FNJ|FAJ|SIN|SN|DESCANS|NO VINO|NO TRABAJ)/;
+const PAGADO_SIN_TRABAJO = /^(VAC|DE VACACION|VACA[CS]ION|INCAPA|IN CA|PERMISO|DIA (PRIMERO|1)\b|FESTIVO)/;
+export function claseDeDia(r) {
+  const act = plano(r.actividad || r.claves?.[0] || ""), texto = plano(r.observacion || r.escrito?.actividad || "");
+  if (act === "FNJ" || act === "FAJ" || (!r.actividad && FALTA.test(texto))) return "falta";
+  if (act === "VAC" || (!r.actividad && PAGADO_SIN_TRABAJO.test(texto))) return "pagado_sin_trabajo";
+  return "trabajo";
+}
+
+// El cultivo como se escribió («AJOS», «9JO», «CHLES», «FRJ») → su nombre. Lo que no se reconoce se queda sin cultivo.
+const FAMILIAS = [[/^(AJ|9J|2J|PAJ)/, "Ajo"], [/^CH[IL]/, "Chile"], [/^(FR[IJ]|FRJ)/, "Frijol"], [/^CEB|^D ?CEB/, "Cebolla"], [/^ALF/, "Alfalfa"], [/^MA[IÍ][ZS]|^MAB/, "Maíz"], [/^TRIG/, "Trigo"], [/^AVEN/, "Avena"], [/^TOMAT|^JITOM/, "Jitomate"]];
+export function cultivoDeRaya(escrito) {
+  const t = plano(escrito).replace(/^\d+\s+/, "");
+  for (const [re, nombre] of FAMILIAS) if (re.test(t)) return nombre;
+  return "";
+}
+
+/* ── Las personas de la raya ── Un nombre escrito («BENITO TORRES») todavía no es una persona de la app. Una persona dice
+   quién es (`persona_de_raya`): alguien del catálogo, o se da de alta como alguien que ya no trabaja. No cambia el costo
+   (el costo va por lugar y fecha); deja ligado el historial a una persona. */
+export const T_PERSONA_RAYA = "persona_de_raya";
+export const llaveDeNombre = (n) => plano(n).replace(/[^A-Z ]/g, "").replace(/\s+/g, " ").trim();
+export function personasDeRayaLigadas(eventos = []) {
+  const m = new Map();
+  for (const e of vigentes(eventos).filter(x => x.tipo === T_PERSONA_RAYA).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando))))
+    m.set(e.datos.nombre, { nombre: e.datos.nombre, escrito: e.datos.escrito || e.datos.nombre, trabajadorId: e.datos.trabajadorId, quien: e.quien?.nombre || "", fecha: e.fecha || "" });
+  return m;
+}
+export function ligarPersonaDeRaya({ nombre, trabajadorId, trabajadores = [], quien, cuando, fecha, azar }) {
+  const n = llaveDeNombre(nombre);
+  if (!n) return { ok: false, dice: "Falta el nombre." };
+  if (!trabajadorId || !trabajadores.some(t => t.id === trabajadorId)) return { ok: false, dice: "Falta decir quién es." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_PERSONA_RAYA, cuando, fecha, quien, azar, datos: { nombre: n, escrito: String(nombre).trim(), trabajadorId } }) };
+}
+// La ficha de quien sale en la raya y ya no está en el catálogo: sin PIN, sin sueldo y como que ya no trabaja aquí
+// (Luis, 10 dic: «alta como que ya no trabajan»). No entra a pagos, checador ni asistencia.
+export function altaDeQuienYaNoTrabaja({ nombre, desde, hasta, id }) {
+  const bonito = String(nombre).trim().toLowerCase().replace(/(^|\s)\S/g, (x) => x.toUpperCase());
+  return { id, nombre: bonito, activo: false, estado: "baja", deRaya: true, rayaDesde: desde || null, rayaHasta: hasta || null, categoria: "jornalero", nota: `Sale en la raya de ${desde || "?"} a ${hasta || "?"}; se dio de alta para que su historial quede ligado. No trabaja aquí hoy.` };
+}
+// Quién del catálogo podría ser (sólo se PROPONE): el nombre o el apodo al principio del nombre escrito.
+export function quienPodriaSer(nombre, trabajadores = []) {
+  const t = llaveDeNombre(nombre).split(" ");
+  return trabajadores.filter(x => {
+    const n = llaveDeNombre(x.nombre).split(" ").filter(Boolean); if (!n.length || !t[0]) return false;
+    if (n.join(" ") === t.join(" ")) return true;
+    if (n.length >= 2 && n.every(p => t.includes(p))) return true;
+    return n[0].length >= 4 && t[0].startsWith(n[0]) && (n.length === 1 || t.includes(n[1]));
+  }).map(x => x.id);
+}
+
+/* ── El cálculo ── */
+export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], desdeLaApp = null } = {}) {
+  const pagos = historico.filter(h => h.clase === "raya_pago" && Number(h.monto) > 0);
+  const dias = new Map();
+  for (const h of historico) if (h.clase === "raya" && h.hoja && h.renglon) { const k = `${h.documento}|${h.hoja}|${h.renglon}`; if (!dias.has(k)) dias.set(k, []); dias.get(k).push(h); }
+  const existe = new Set(parcelas.map(p => p.id));
+  const actividades = [], noContado = []; let total = 0;
+  for (const p of pagos) {
+    const k = `${p.documento}|${p.hoja}|${p.renglon}`, suyos = (dias.get(k) || []).filter(d => d.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    const base = { documento: p.documento, hoja: p.hoja, renglon: p.renglon, semana: p.semana || null, nombre: p.contraparte, pagoSemana: Number(p.monto), soloEfectivo: true };
+    if (desdeLaApp && (p.semana?.desde || p.fecha) >= desdeLaApp) { noContado.push({ ...base, porque: `Desde el ${desdeLaApp} la mano de obra ya está registrada en la app: esta semana de la raya no se cuenta otra vez.` }); continue; }
+    total = sumarDinero(total, p.monto);
+    const cuentan = suyos.filter(d => claseDeDia(d) !== "falta");
+    const renglon = (fecha, monto, destino, d, porque) => actividades.push({
+      id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}`, fecha, tipo: d ? (d.actividad || d.observacion || d.escrito?.actividad || "Trabajo") : "Pago de la semana", horas: null,
+      trabajadorNombre: p.contraparte, insumos: [], costoInsumos: 0, costoMaq: 0, costoMO: monto, costoTotal: monto, ...destino,
+      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}) } });
+    // Un renglón cuyos días dicen «PRESTAMO» es dinero prestado, no trabajo: no es costo. Uno que dice «AGUINALDO» es una
+    // prestación: costo de personal, pero de ninguna parcela.
+    const texto = suyos.map(d => plano(d.observacion || d.escrito?.actividad || "")).join(" ");
+    if (!suyos.some(d => d.actividad) && /P[RT]*E?STAMO/.test(texto)) { noContado.push({ ...base, porque: "Sus días dicen «préstamo»: es dinero prestado, no trabajo. No es costo (queda en el histórico)." }); total = sumarDinero(total, -p.monto); continue; }
+    if (/AGUINALDO/.test(texto)) { renglon(p.semana?.hasta || p.fecha, Number(p.monto), { parcelaId: null }, null, "Es el aguinaldo: costo de personal, de ninguna parcela."); continue; }
+    if (!cuentan.length) { renglon(p.semana?.hasta || p.fecha, Number(p.monto), { parcelaId: null }, null, suyos.length ? "Todos sus días dicen falta o descanso: lo pagado no se puede poner en ningún día." : "Lo pagado no trae días escritos en ese renglón."); continue; }
+    const partes = repartirDinero(Number(p.monto), cuentan.map(() => 1));
+    cuentan.forEach((d, i) => {
+      const clase = claseDeDia(d);
+      if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
+      const x = destinoDe(d, { catalogo, ligas, existe });
+      renglon(d.fecha, partes[i], x.destino, d, x.porque);
+    });
+  }
+  const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
+  return { actividades, noContado, total, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
+}
+function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""); }
+function destinoDe(d, { catalogo, ligas, existe }) {
+  const escrito = lugarDe(d), lugar = escrito ? canonica(escrito, catalogo) : "", e = lugar ? catalogo.get(lugar) : null;
+  // El cultivo: lo escrito después del lugar; en texto libre («APARTA CHILES BOD»), la palabra que lo nombra.
+  const cultivo = cultivoDeRaya(d.cultivoEscrito || "") || plano(d.escrito?.actividad || d.observacion || "").split(" ").map(cultivoDeRaya).find(Boolean) || "";
+  if (!lugar) return { destino: { parcelaId: null }, porque: "El día no dice en qué lugar." };
+  if (lugar === "GEN" || e?.clase === "general") return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__" } };
+  if (lugar === "BOD" || /BODEGA/.test(plano(e?.significado))) return cultivo ? { destino: { parcelaId: null, esBodega: true, cultivoBodega: cultivo } } : { destino: { parcelaId: null }, porque: `Trabajo en la bodega sin cultivo reconocible («${d.cultivoEscrito || "nada escrito"}»).` };
+  const liga = ligas.get(lugar);
+  if (!liga) return { destino: { parcelaId: null }, porque: `Falta decir qué parcela es «${lugar}».` };
+  if (liga.tipo === "parcela" && existe.has(liga.parcelaId)) return { destino: { parcelaId: liga.parcelaId } };
+  if (liga.tipo === "no_es_parcela") return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__" } };
+  return { destino: { parcelaId: null }, porque: liga.tipo === "parcela" ? `La parcela que se dijo para «${lugar}» ya no existe.` : `«${lugar}» se dijo que ${liga.tipo === "varias" ? "son varias parcelas" : "ya no se trabaja"}: no se reparte a ojo.` };
+}
+function porLugarPendiente(pendientes) {
+  const m = new Map();
+  for (const a of pendientes) { const k = a._deRaya.lugar || "(sin lugar)"; const x = m.get(k) || { lugar: k, monto: 0, dias: 0, porque: a._deRaya.porque || "" }; x.monto = sumarDinero(x.monto, a.costoTotal); x.dias++; m.set(k, x); }
+  return [...m.values()].sort((a, b) => b.monto - a.monto);
+}
+
+// Desde qué día la app ya tiene mano de obra propia (checador, asignaciones, cuadrillas o actividad tecleada): de ahí en
+// adelante la raya no se cuenta.
+export function primerDiaDeLaApp(actividades = []) {
+  const f = actividades.filter(a => !a._deRaya && (Number(a.costoMO) > 0) && a.fecha).map(a => a.fecha).sort();
+  return f[0] || null;
+}
+
+/* ── Los ciclos que delata la raya ── Si en RA4 se escribió «AJOS» de diciembre a junio, ahí hubo ajo. Se PROPONE con sus
+   fechas (primer y último día escrito; dos tramos si pasaron más de 45 días sin nada) y una persona lo da de alta en el
+   Calendario. No se inventa la siembra ni la cosecha: son los días en que se trabajó ese cultivo ahí. */
+export function ciclosDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), separacion = 45 } = {}) {
+  const m = new Map();
+  for (const h of historico) {
+    if (h.clase !== "raya" || !h.fecha || claseDeDia(h) !== "trabajo") continue;
+    const escrito = lugarDe(h), lugar = escrito ? canonica(escrito, catalogo) : "", cultivo = cultivoDeRaya(h.cultivoEscrito || "");
+    if (!lugar || !cultivo || lugar === "BOD" || lugar === "GEN") continue;
+    const k = `${lugar}|${cultivo}`; if (!m.has(k)) m.set(k, []); m.get(k).push(h.fecha);
+  }
+  const salen = [];
+  for (const [k, fechas] of m) {
+    const [lugar, cultivo] = k.split("|"), f = [...new Set(fechas)].sort(), liga = ligas.get(lugar);
+    let ini = f[0], prev = f[0], n = 1;
+    const cierra = (fin) => salen.push({ lugar, cultivo, desde: ini, hasta: fin, dias: n, parcelaId: liga?.tipo === "parcela" ? liga.parcelaId : null });
+    for (const x of f.slice(1)) { if ((Date.parse(x) - Date.parse(prev)) / 864e5 > separacion) { cierra(prev); ini = x; n = 0; } prev = x; n++; }
+    cierra(prev);
+  }
+  return salen.filter(c => c.dias >= 3).sort((a, b) => a.lugar.localeCompare(b.lugar, "es", { numeric: true }) || a.desde.localeCompare(b.desde));
+}

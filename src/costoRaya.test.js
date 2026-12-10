@@ -1,0 +1,83 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { costoDeLaRaya, ciclosDeLaRaya, claseDeDia, cultivoDeRaya, primerDiaDeLaApp, ligarPersonaDeRaya, personasDeRayaLigadas, quienPodriaSer, altaDeQuienYaNoTrabaja } from "./costoRaya.js";
+import { catalogoDeClaves } from "./claves.js";
+import { resultadoPorCultivo } from "./ciclos.js";
+import { sumarDinero } from "./calculos.js";
+
+// Nombres e importes inventados.
+const D = "rayas.xlsx", H = "SEMANA 1";
+const dia = (renglon, fecha, escrito, extra = {}) => {
+  const p = escrito.split(" "), act = /^(A\d\d|GO\d|VAC|FAJ|FNJ)$/.test(p[0]) ? p[0] : null;
+  return { clase: "raya", documento: D, hoja: H, renglon, fecha, contraparte: "x", actividad: act, claves: act ? [act, p[1]].filter(Boolean) : [], escrito: { actividad: escrito, ubicacion: act ? p[1] || "" : "" }, cultivoEscrito: act ? p.slice(2).join(" ") : "", observacion: act ? "" : escrito, ...extra };
+};
+const pago = (renglon, monto, nombre = "PERSONA UNO") => ({ clase: "raya_pago", documento: D, hoja: H, renglon, contraparte: nombre, monto, semana: { desde: "2026-01-05", hasta: "2026-01-10" }, fecha: "2026-01-10" });
+const ligas = new Map([["RA4", { clave: "RA4", tipo: "parcela", parcelaId: "p4" }], ["SF3", { clave: "SF3", tipo: "parcela", parcelaId: "p3" }]]);
+const parcelas = [{ id: "p4", nombre: "Rancho 4" }, { id: "p3", nombre: "San Felipe 3" }];
+const cat = catalogoDeClaves([]);
+
+test("lo_pagado_en_la_semana_se_reparte_al_centavo_entre_los_dias_trabajados_y_cada_dia_va_a_su_lugar", () => {
+  const h = [pago(5, 1000), dia(5, "2026-01-05", "A16 RA4 AJOS"), dia(5, "2026-01-06", "A16 RA4 AJOS"), dia(5, "2026-01-07", "FALTA"), dia(5, "2026-01-08", "A08 SF3 AJOS"),
+    dia(5, "2026-01-09", "A10 BOD CHILES"), dia(5, "2026-01-10", "A23 GEN")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
+  assert.equal(sumarDinero(r.actividades.map(a => a.costoTotal)), 1000, "lo repartido suma exacto lo pagado");
+  assert.equal(r.actividades.length, 5, "la falta no se lleva parte");
+  assert.deepEqual(r.actividades.map(a => [a.fecha, a.parcelaId, a.esBodega ? a.cultivoBodega : ""]), [
+    ["2026-01-05", "p4", ""], ["2026-01-06", "p4", ""], ["2026-01-08", "p3", ""], ["2026-01-09", null, "Chile"], ["2026-01-10", null, "__general__"]]);
+  assert.ok(r.actividades.every(a => !a.trabajadorId && a._deRaya.soloEfectivo), "sin trabajadorId: Pagos al personal no lo vuelve a pagar; y dice que es sólo el efectivo");
+});
+
+test("lo_que_no_se_puede_ubicar_no_se_reparte_a_ojo_y_se_mueve_solo_cuando_se_liga", () => {
+  const h = [pago(5, 600), dia(5, "2026-01-05", "A16 DJ1 AJOS"), dia(5, "2026-01-06", "QUITA HILO"), dia(5, "2026-01-07", "VACACIONES"), pago(6, 300, "PERSONA DOS")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
+  assert.equal(r.pendiente, 900, "lugar sin ligar, día sin lugar, vacaciones y un pago sin días: todo a la vista, sin parcela");
+  assert.deepEqual(r.actividades.map(a => a._deRaya.porque.slice(0, 22)), ["Falta decir qué parcel", "El día no dice en qué ", "Se pagó sin trabajar e", "Lo pagado no trae días"]);
+  const r2 = costoDeLaRaya({ historico: h, catalogo: cat, ligas: new Map([...ligas, ["DJ1", { clave: "DJ1", tipo: "parcela", parcelaId: "p4" }]]), parcelas });
+  assert.equal(r2.actividades[0].parcelaId, "p4", "al ligar DJ1 el costo cae en su parcela sin volver a importar nada");
+});
+
+test("el_costo_de_la_raya_cae_en_el_ciclo_que_la_parcela_tenia_ese_dia_y_no_se_mezcla_entre_ciclos", () => {
+  // El mismo lugar con dos ciclos: ajo hasta junio y chile desde julio. Cada día va al suyo; lo que cae entre los dos queda sin ciclo.
+  const h = [pago(5, 300), dia(5, "2026-03-02", "A16 RA4 AJOS"), dia(5, "2026-07-06", "A16 RA4 CHILES"), dia(5, "2026-06-25", "A16 RA4 NADA")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
+  const siembras = [{ id: "s1", parcelaId: "p4", cultivoNombre: "Ajo", fechaSiembra: "2025-10-01", fechaCosechaReal: "2026-06-15" }, { id: "s2", parcelaId: "p4", cultivoNombre: "Chile", fechaSiembra: "2026-07-01" }];
+  const R = resultadoPorCultivo(r.actividades.map(a => ({ tipo: "costo", monto: a.costoTotal, fecha: a.fecha, parcelaId: a.parcelaId })), siembras);
+  const de = (c) => R.cultivos.find(x => x.cultivo === c)?.costo || 0;
+  assert.deepEqual([de("Ajo"), de("Chile"), R.sinCiclo.costo], [100, 100, 100]);
+});
+
+test("desde_que_la_app_registra_mano_de_obra_la_raya_ya_no_se_cuenta_otra_vez", () => {
+  const h = [pago(5, 600), dia(5, "2026-01-05", "A16 RA4 AJOS")];
+  assert.equal(primerDiaDeLaApp([{ fecha: "2026-01-12", costoMO: 500 }, { fecha: "2026-01-02", costoMO: 0 }, { fecha: "2026-01-01", costoMO: 9, _deRaya: {} }]), "2026-01-12");
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas, desdeLaApp: "2026-01-05" });
+  assert.deepEqual([r.actividades.length, r.noContado.length, r.total], [0, 1, 0]);
+});
+
+test("que_fue_cada_dia_y_que_cultivo_dice_como_se_escribio", () => {
+  assert.deepEqual(["A16", "FNJ", "VAC"].map(a => claseDeDia({ actividad: a })), ["trabajo", "falta", "pagado_sin_trabajo"]);
+  assert.deepEqual(["FALTA", "DESCANSA", "SIN", "INCAPASITADO", "De vacaciones", "Día primero del año", "CHOFER"].map(o => claseDeDia({ observacion: o })),
+    ["falta", "falta", "falta", "pagado_sin_trabajo", "pagado_sin_trabajo", "pagado_sin_trabajo", "trabajo"]);
+  assert.deepEqual(["AJOS", "9JO", "4 AJOS", "CHLES", "FRJ", "D CEBOLLA", "TR", ""].map(cultivoDeRaya), ["Ajo", "Ajo", "Ajo", "Chile", "Frijol", "Cebolla", "", ""]);
+});
+
+test("los_ciclos_que_delata_la_raya_se_proponen_con_sus_fechas_y_dos_tramos_si_hubo_hueco", () => {
+  const h = ["2026-01-05", "2026-02-01", "2026-03-01", "2026-06-20", "2026-06-21", "2026-06-22"].map(f => dia(5, f, "A16 RA4 AJOS")).concat([dia(5, "2026-01-05", "A10 BOD AJOS")]);
+  assert.deepEqual(ciclosDeLaRaya({ historico: h, catalogo: cat, ligas }).map(c => [c.lugar, c.cultivo, c.desde, c.hasta, c.dias, c.parcelaId]),
+    [["RA4", "Ajo", "2026-01-05", "2026-03-01", 3, "p4"], ["RA4", "Ajo", "2026-06-20", "2026-06-22", 3, "p4"]]);
+});
+
+test("una_persona_de_la_raya_se_liga_a_alguien_del_catalogo_o_se_da_de_alta_como_que_ya_no_trabaja", () => {
+  const trab = [{ id: "t1", nombre: "Beni" }, { id: "t2", nombre: "Jesús Torres" }, { id: "t3", nombre: "Gera" }];
+  assert.deepEqual(quienPodriaSer("BENITO TORRES", trab), ["t1"]); assert.deepEqual(quienPodriaSer("JESUS TORRES", trab), ["t2"]); assert.deepEqual(quienPodriaSer("PERSONA NUEVA", trab), []);
+  assert.equal(ligarPersonaDeRaya({ nombre: "X", trabajadorId: "no", trabajadores: trab }).ok, false);
+  const ev = ligarPersonaDeRaya({ nombre: "Benito  Torres", trabajadorId: "t1", trabajadores: trab, quien: { id: "u1", nombre: "Admin" }, cuando: "2026-12-10T10:00:00Z", fecha: "2026-12-10", azar: 0.1 }).evento;
+  assert.equal(personasDeRayaLigadas([ev]).get("BENITO TORRES").trabajadorId, "t1");
+  const a = altaDeQuienYaNoTrabaja({ nombre: "PERSONA NUEVA", desde: "2026-01-05", hasta: "2026-03-01", id: "tr1" });
+  assert.deepEqual([a.nombre, a.activo, a.pin, a.sueldo_dia], ["Persona Nueva", false, undefined, undefined], "sin PIN ni sueldo: no entra a pagos ni al checador");
+});
+
+test("un_prestamo_escrito_en_la_raya_no_es_costo_y_el_aguinaldo_no_va_a_ninguna_parcela", () => {
+  const h = [pago(5, 1000), dia(5, "2026-01-05", "PRESTAMO"), pago(6, 2000, "PERSONA DOS"), dia(6, "2026-01-05", "PAGO DE"), dia(6, "2026-01-06", "AGUINALDO")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
+  assert.deepEqual([r.total, r.noContado.length, r.actividades.length, r.actividades[0]?.costoTotal, r.actividades[0]?.parcelaId], [2000, 1, 1, 2000, null]);
+});

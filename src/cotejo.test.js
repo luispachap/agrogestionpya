@@ -104,10 +104,14 @@ test("una_ubicacion_historica_no_es_una_parcela_hasta_que_alguien_lo_dice", () =
   assert.ok(!ubicacionesPorLigar(cat, ligasDeParcelas(ev)).some(u => ["SF4", "BOD", "RA51"].includes(u.clave)));
 });
 
-test("las_rayas_historicas_no_llegan_a_ningun_calculo_de_costos_ni_de_pagos", () => {
-  // El histórico de la importación sólo lo leen la importación, el cotejo y las claves. Si un módulo de dinero empieza
-  // a leerlo, esta prueba truena: antes hace falta un tabulador histórico confiable (Luis, 21 nov 2026).
-  const permitidos = new Set(["importacion.js", "importador.js", "cotejo.js", "claves.js", "excelRayas.js", "interpretacion.js"]);
+test("del_historico_de_las_rayas_solo_lo_pagado_llega_al_costo_y_por_un_solo_camino", () => {
+  // El histórico de la importación lo leen la importación, el cotejo y las claves. Desde el 10 dic (Luis: «los costos son
+  // lo que busco meter») lo PAGADO de la raya llega al costo, y SÓLO por costoRaya.js (que reparte lo pagado por día, lugar
+  // y fecha, y así por ciclo). Ningún otro módulo de dinero lo lee, y el importe tentativo de un renglón nunca es costo.
+  const permitidos = new Set(["importacion.js", "importador.js", "cotejo.js", "claves.js", "excelRayas.js", "interpretacion.js", "costoRaya.js", "historicoLotes.js"]);
+  const costo = readFileSync(new URL("costoRaya.js", import.meta.url), "utf8");
+  assert.ok(!/importeTentativo/.test(costo), "un importe tentativo (sin confirmar) no es costo");
+  assert.ok(!/historicoDe\(|historico_lote/.test(costo), "costoRaya no baja el histórico por su lado: se lo dan");
   const culpables = readdirSync(new URL(".", import.meta.url)).filter(f => f.endsWith(".js") && !f.endsWith(".test.js") && !permitidos.has(f))
     .filter(f => /historico_lote|historicoDe\(|unaFuentePorDia|fuentesPorDia/.test(readFileSync(new URL(f, import.meta.url), "utf8")));
   assert.deepEqual(culpables, []);

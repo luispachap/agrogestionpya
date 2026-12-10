@@ -41,6 +41,7 @@ import { sumarDinero } from "./calculos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { catalogoDeClaves, normalizarClave, formaDe, partirClaves, relacionDeRenglon, clavesPorPreguntar, CLASE_REFERENCIA, canonica } from "./claves.js";
 import { leerCatalogos, leerRayaSemanal, periodoDelLibro } from "./excelRayas.js";
+import { renglonesDelHistorico } from "./historicoLotes.js";
 
 export const ESTADOS = {
   recibido: "Recibido, falta abrirlo",
@@ -729,7 +730,5 @@ export function bandejaDe(eventos = []) {
   return [...docs.values()].sort((a, b) => String(b.recibido).localeCompare(String(a.recibido)));
 }
 // El histórico: todos los renglones de los lotes vigentes, cada uno con su documento.
-export function historicoDe(eventos = []) {
-  return vigentes(eventos).filter(e => e.tipo === T_DOC.historico).flatMap(e => (e.datos.renglones || []).map((r, i) => ({ ...r, id: `${e.id}:${i}`, docId: e.datos.docId, documento: e.datos.documento, lote: e.id })));
-}
+export function historicoDe(eventos = []) { return renglonesDelHistorico(eventos); }
 export const aprendidosDe = (eventos = []) => { const m = new Map(); for (const e of vigentes(eventos).filter(x => x.tipo === T_DOC.aprendida).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)))) m.set(e.datos.firma, { firma: e.datos.firma, clase: e.datos.clase, mapa: e.datos.mapa, quien: e.quien?.nombre || "", fecha: e.fecha }); return [...m.values()]; };
