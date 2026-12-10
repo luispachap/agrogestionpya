@@ -265,21 +265,24 @@ export function compararConReferencias(claves = [], referencias = new Map(), cat
    una persona, cuando se sabe (`clave_parcela`), y se puede corregir; mientras no exista, la ubicación está «por ligar»
    y lo histórico de ese lugar NO se le carga a ninguna parcela ni a ningún ciclo. */
 export const T_LIGA = "clave_parcela";
-export const TIPOS_DE_LIGA = { parcela: "Es esta parcela", varias: "Son varias parcelas (no se puede decir cuál)", no_es_parcela: "No es una parcela (bodega, general…)", ya_no_existe: "Ya no se trabaja / no está en la app" };
-export function ligarParcela({ catalogo, clave: escrita, tipo, parcelaId = null, parcelas = [], nota = "", quien, cuando, fecha, azar }) {
+export const TIPOS_DE_LIGA = { parcela: "Es esta parcela", grupo: "Es una de varias (según el cultivo de ese día)", varias: "Son varias parcelas (no se puede decir cuál)", no_es_parcela: "No es una parcela (bodega, general…)", ya_no_existe: "Ya no se trabaja / no está en la app" };
+export function ligarParcela({ catalogo, clave: escrita, tipo, parcelaId = null, parcelaIds = [], parcelas = [], nota = "", quien, cuando, fecha, azar }) {
   const clave = canonica(escrita, catalogo), e = catalogo?.get(clave);
   if (!e || (e.clase !== "ubicacion" && e.clase !== "general")) return { ok: false, dice: "Sólo una ubicación ya confirmada se puede ligar a una parcela." };
   if (!TIPOS_DE_LIGA[tipo]) return { ok: false, dice: "Falta decir qué es." };
   if (tipo === "parcela" && !parcelaId) return { ok: false, dice: "Falta escoger la parcela." };
   if (tipo === "parcela" && parcelas.length && !parcelas.some(p => p.id === parcelaId)) return { ok: false, dice: "Esa parcela no existe." };
-  if (tipo !== "parcela" && String(nota).trim().length < 3 && tipo !== "no_es_parcela") return { ok: false, dice: "Falta una nota que lo explique." };
-  return { ok: true, evento: nuevoEvento({ tipo: T_LIGA, cuando, fecha, quien, azar, datos: { clave, tipo, parcelaId: tipo === "parcela" ? parcelaId : null, nota: String(nota || "").trim() } }) };
+  // «CARRETERA» sin número (Luis, 10 dic): es una de varias parcelas; cuál, lo decide el cultivo que se escribió ese día. La
+  // primera de la lista es la que vale cuando el cultivo no dice nada.
+  if (tipo === "grupo" && (new Set(parcelaIds).size < 2 || (parcelas.length && !parcelaIds.every(id => parcelas.some(p => p.id === id))))) return { ok: false, dice: "Faltan las parcelas (al menos dos que existan)." };
+  if (tipo !== "parcela" && tipo !== "grupo" && String(nota).trim().length < 3 && tipo !== "no_es_parcela") return { ok: false, dice: "Falta una nota que lo explique." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_LIGA, cuando, fecha, quien, azar, datos: { clave, tipo, parcelaId: tipo === "parcela" ? parcelaId : null, ...(tipo === "grupo" ? { parcelaIds: [...new Set(parcelaIds)] } : {}), nota: String(nota || "").trim() } }) };
 }
 export function ligasDeParcelas(eventos = []) {
   const m = new Map();
   for (const e of vigentes(eventos).filter(x => x.tipo === T_LIGA).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)))) {
     const d = e.datos, previo = m.get(d.clave);
-    m.set(d.clave, { clave: d.clave, tipo: d.tipo, parcelaId: d.parcelaId || null, nota: d.nota || "", quien: e.quien?.nombre || "", fecha: e.fecha || "", anteriores: previo ? [...previo.anteriores, { tipo: previo.tipo, parcelaId: previo.parcelaId, quien: previo.quien, fecha: previo.fecha }] : [] });
+    m.set(d.clave, { clave: d.clave, tipo: d.tipo, parcelaId: d.parcelaId || null, parcelaIds: d.parcelaIds || [], nota: d.nota || "", quien: e.quien?.nombre || "", fecha: e.fecha || "", anteriores: previo ? [...previo.anteriores, { tipo: previo.tipo, parcelaId: previo.parcelaId, quien: previo.quien, fecha: previo.fecha }] : [] });
   }
   return m;
 }

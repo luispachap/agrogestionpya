@@ -45,21 +45,25 @@ def libro(ruta):
     b.cell(2, 11, "DE"); b.cell(3, 11, "PRESTAMO")
     for i, d in enumerate(DIAS): b.cell(2, 3 + i, d); b.cell(3, 3 + i, "ACTIVIDAD UVICASION")
     b.cell(4, 1, "#"); b.cell(4, 2, "NOMBRE"); b.cell(4, 9, "PAGO")
-    filas = [(1, "PERSONA RAYA UNO", ["A16 RA4 AJOS"] * 6, 1800, "PAGADO", None), (2, "PERSONA RAYA TRES", ["A08 RA4 AJOS"] * 5 + ["DESCANSA"], 1000, "PAGADO", 200)]
+    filas = [(1, "PERSONA RAYA UNO", ["A16 RA4 AJOS"] * 6, 1800, "PAGADO", None), (2, "PERSONA RAYA TRES", ["A08 RA4 AJOS"] * 5 + ["DESCANSA"], 1000, "PAGADO", 200),
+             (3, "PERSONA RAYA CUATRO", ["A08 CA2 AJOS"] * 3 + ["A04 CARRETERA AJOS", "A04 CARRETERA FRIJOL", "A08 DEJ3 AJOS"], 600, "PAGADO", None),
+             (4, "PERSONA RAYA CINCO", ["A08 NA1 CHILES"] * 3, 300, "PAGADO", None)]
     for r, (n, nom, dias, pago, como, abono) in enumerate(filas, 5):
         b.cell(r, 1, n); b.cell(r, 2, nom); b.cell(r, 9, pago); b.cell(r, 10, como)
         if abono: b.cell(r, 11, abono)
         for i, v in enumerate(dias): b.cell(r, 3 + i, v)
-    b.cell(7, 9, 2900)   # la suma que escribió la hoja (no cuadra: 1800 + 1000 = 2800): se dice, no se corrige
-    b.cell(9, 2, "INGRESOS"); b.cell(9, 6, "GASTOS")
-    b.cell(10, 2, 5000); b.cell(10, 3, "LO DEJO EL PATRON PARA RAYAS"); b.cell(10, 6, 2800); b.cell(10, 7, "DE RAYAS")
-    b.cell(11, 2, 200); b.cell(11, 3, "ABONO DE PERSONA RAYA TRES"); b.cell(11, 6, 350); b.cell(11, 7, "GAS PARA MONTACARGAS")
-    b.cell(12, 5, 2050); b.cell(12, 4, "SOBRAN")
-    b.cell(14, 2, "DEUDA ANTERIOR"); b.cell(14, 3, "ABONOS"); b.cell(14, 4, "PRESTAMO"); b.cell(14, 5, "SALDO")
-    b.cell(15, 1, "PERSONA RAYA TRES"); b.cell(15, 2, 3000); b.cell(15, 3, 200); b.cell(15, 5, 2800); b.cell(15, 6, "PRESTAMO")
+    b.cell(9, 9, 2900)   # la suma que escribió la hoja (no cuadra: 1800+1000+600+300 = 3700): se dice, no se corrige
+    b.cell(11, 2, "INGRESOS"); b.cell(11, 6, "GASTOS")
+    b.cell(12, 2, 5000); b.cell(12, 3, "LO DEJO EL PATRON PARA RAYAS"); b.cell(12, 6, 2800); b.cell(12, 7, "DE RAYAS")
+    b.cell(13, 2, 200); b.cell(13, 3, "ABONO DE PERSONA RAYA TRES"); b.cell(13, 6, 350); b.cell(13, 7, "GAS PARA MONTACARGAS")
+    b.cell(14, 5, 2050); b.cell(14, 4, "SOBRAN")
+    b.cell(16, 2, "DEUDA ANTERIOR"); b.cell(16, 3, "ABONOS"); b.cell(16, 4, "PRESTAMO"); b.cell(16, 5, "SALDO")
+    b.cell(17, 1, "PERSONA RAYA TRES"); b.cell(17, 2, 3000); b.cell(17, 3, 200); b.cell(17, 5, 2800); b.cell(17, 6, "PRESTAMO")
     wb.save(ruta)
 
-EXTRA = {"ranchos": [{"id": "r0", "nombre": "Rancho"}, {"id": "r4", "nombre": "Rancho 4", "clave": "RA4"}], "parcelas": [{"id": "p4", "nombre": "Rancho 4", "ranchoId": "r0", "hectareas": 10}, {"id": "p9", "nombre": "Otra", "ranchoId": "r0", "hectareas": 5}],
+EXTRA = {"ranchos": [{"id": "r0", "nombre": "Rancho"}, {"id": "r4", "nombre": "Rancho 4", "clave": "RA4"}, {"id": "rc", "nombre": "Carretera"}, {"id": "rc2", "nombre": "Carretera 2", "clave": "CA2"}, {"id": "rd", "nombre": "Don José"}, {"id": "rd3", "nombre": "Don José 3", "clave": "DJ3"}],
+         "parcelas": [{"id": "p4", "nombre": "Rancho 4", "ranchoId": "r0", "hectareas": 10}, {"id": "p9", "nombre": "Otra", "ranchoId": "r0", "hectareas": 5},
+                      {"id": "pc1", "nombre": "Carretera 1", "ranchoId": "rc", "hectareas": 4}, {"id": "pc2", "nombre": "Carretera 2", "ranchoId": "rc", "hectareas": 4}, {"id": "pd3", "nombre": "Don José 3", "ranchoId": "rd", "hectareas": 6}],
          "cultivos": [{"id": "c-ajo", "nombre": "Ajo", "duracionDias": 200}]}
 d = pathlib.Path(tempfile.mkdtemp()); libro(d / "rayas 2026 inventadas.xlsx")
 with sync_playwright() as p:
@@ -75,8 +79,8 @@ with sync_playwright() as p:
     pg.wait_for_function("() => !document.body.innerText.includes('Leyendo ')", timeout=90000); pg.wait_for_timeout(800)
     pg.get_by_label("Abrir rayas 2026 inventadas.xlsx").click(); pg.wait_for_timeout(600)
     m = pg.locator(".modal-sheet").inner_text()
-    caso("se dice cuánto se pagó, que es sólo el efectivo y que no es un pago de hoy", "Lo PAGADO en las 2 semana(s): 4 pago(s) por 5500 pesos" in m and "lo dispersado por transferencia no viene aquí" in m and "no es un pago de hoy" in m, plano(m)[:900])
-    caso("la semana cuya suma escrita no da se dice, sin corregir ninguna", "las personas suman 2800 y la hoja dice 2900" in m, plano(m)[:1500])
+    caso("se dice cuánto se pagó, que es sólo el efectivo y que no es un pago de hoy", "Lo PAGADO en las 2 semana(s): 6 pago(s) por 6400 pesos" in m and "lo dispersado por transferencia no viene aquí" in m and "no es un pago de hoy" in m, plano(m)[:900])
+    caso("la semana cuya suma escrita no da se dice, sin corregir ninguna", "las personas suman 3700 y la hoja dice 2900" in m, plano(m)[:1500])
     caso("la caja y los préstamos entran tal cual, y «DE RAYAS» no se cuenta otra vez", "movimiento(s) de la caja" in m and "«DE RAYAS» es la suma de la raya" in m and "renglón(es) de préstamos" in m)
     pg.get_by_role("button", name="Agregar una nota sobre este documento").click(); pg.get_by_label("Nota sobre este documento").fill("El pago que viene aquí es sólo el efectivo; la dispersión va aparte.")
     pg.get_by_role("button", name="Guardar la nota").click(); pg.wait_for_timeout(500)
@@ -86,7 +90,7 @@ with sync_playwright() as p:
     R = [x for l in de(pg, "historico_lote") for x in l["datos"]["renglones"]]
     clases = sorted(set(x["clase"] for x in R))
     pagos = [x for x in R if x["clase"] == "raya_pago"]
-    caso("quedan en el histórico los días, lo pagado, la caja y los préstamos", {"raya", "raya_pago", "caja_raya", "prestamo_raya"} <= set(clases) and sorted(x["monto"] for x in pagos) == [1000, 1200, 1500, 1800], [clases, [x["monto"] for x in pagos]])
+    caso("quedan en el histórico los días, lo pagado, la caja y los préstamos", {"raya", "raya_pago", "caja_raya", "prestamo_raya"} <= set(clases) and sorted(x["monto"] for x in pagos) == [300, 600, 1000, 1200, 1500, 1800], [clases, [x["monto"] for x in pagos]])
     caso("el abono a préstamo de la semana se guarda junto a su pago", any(x["contraparte"] == "PERSONA RAYA TRES" and x["abono"] == 200 and x.get("estado") == "PAGADO" for x in pagos))
     inc = [x for x in R if x["clase"] == "raya" and x["contraparte"] == "PERSONA RAYA DOS" and x.get("observacion")]
     caso("una palabra escrita una sílaba por día se lee como una sola", len(inc) == 6 and all(x["observacion"] == "INCAPASITADO" for x in inc), [x.get("observacion") for x in inc])
@@ -94,10 +98,10 @@ with sync_playwright() as p:
     caso("no se creó ningún gasto, pago, préstamo ni movimiento de caja de hoy", D == {"eg": 0, "pres": 0, "pagos": 0, "caja": 0}, D)
 
     tab(pg, "De la raya al costo"); t = pg.locator("body").inner_text()
-    caso("el resumen dice lo pagado y que es sólo el efectivo", "Pagado en las rayas: $5,500" in t and "Es sólo el efectivo" in t, plano(t)[:800])
+    caso("el resumen dice lo pagado y que es sólo el efectivo", "Pagado en las rayas: $6,400" in t and "Es sólo el efectivo" in t, plano(t)[:800])
     C = datos(pg, "d.costoRaya")
     suma = round(sum(a["costoTotal"] for a in C["actividades"]), 2)
-    caso("lo repartido suma exacto lo pagado", suma == 5500 and C["total"] == 5500, suma)
+    caso("lo repartido suma exacto lo pagado", suma == 6400 and C["total"] == 6400, suma)
     caso("ningún renglón de la raya lleva trabajador: Pagos al personal no lo vuelve a pagar", all(not a.get("trabajadorId") for a in C["actividades"]))
     caso("antes de decir qué parcela es RA4, nada cae en una parcela y lo de ahí queda sin parcela", not any(a.get("parcelaId") for a in C["actividades"]) and "Sin parcela todavía" in t)
     bod = [a for a in C["actividades"] if a.get("esBodega") and a["cultivoBodega"] == "Ajo"]; gen = [a for a in C["actividades"] if a.get("esBodega") and a["cultivoBodega"] == "__general__"]
@@ -110,10 +114,24 @@ with sync_playwright() as p:
     C = datos(pg, "d.costoRaya")
     en4 = round(sum(a["costoTotal"] for a in C["actividades"] if a.get("parcelaId") == "p4"), 2)
     caso("todo lo de RA4 se acomodó solo en su parcela", en4 == 3700, en4)
+    # Luis, 10 dic: DEJ3 es DJ3 mal escrito; «CARRETERA» sin número es Carretera 1 o 2 según el cultivo; NA1 es Naranjo 1 (no está en la app).
+    caso("DEJ3 se propone como Don José 3 y CA2 como Carretera 2", pg.get_by_label("Parcela de DEJ3").input_value() == "pd3" and pg.get_by_label("Parcela de CA2").input_value() == "pc2", [pg.get_by_label("Parcela de DEJ3").input_value(), pg.get_by_label("Parcela de CA2").input_value()])
+    caso("CARRETERA sin número se propone como una de Carretera 1 y 2, según el cultivo del día", pg.get_by_label("Parcela de CARRETERA").input_value() == "grupo:pc1,pc2", pg.get_by_label("Parcela de CARRETERA").input_value())
+    for k in ("CA2", "DEJ3", "CARRETERA"): pg.get_by_label(f"Guardar qué es {k}").click(); pg.wait_for_timeout(500)
+    C = datos(pg, "d.costoRaya"); car = {a["fecha"]: a["parcelaId"] for a in C["actividades"] if a["_deRaya"]["lugar"] == "CARRETERA"}
+    caso("el día de CARRETERA con ajo cae en Carretera 2 (la que tenía ajo) y el de frijol en Carretera 1", car == {"2026-01-15": "pc2", "2026-01-16": "pc1"}, car)
+    caso("y dice por qué escogió cada una", any("Carretera 2, que ese día tenía Ajo" in a["_deRaya"].get("eleccion", "") for a in C["actividades"]))
+    pg.get_by_label("Parcela de NA1").select_option("nueva"); pg.get_by_label("Nombre de la parcela nueva de NA1").fill("Naranjo 1")
+    pg.get_by_label("Cultivo de la parcela nueva de NA1").select_option("Ajo"); pg.get_by_label("Hectáreas de la parcela nueva de NA1").fill("7")
+    pg.get_by_role("button", name="Dar de alta la parcela").click(); pg.wait_for_timeout(600)
+    nueva = datos(pg, "d.parcelas.find(p => p.nombre === 'Naranjo 1')")
+    caso("una parcela que no estaba en la app se da de alta ahí mismo y queda escogida", bool(nueva) and pg.get_by_label("Parcela de NA1").input_value() == nueva["id"], nueva)
+    pg.get_by_label("Guardar qué es NA1").click(); pg.wait_for_timeout(500)
+    caso("y lo de NA1 cae en Naranjo 1", all(a.get("parcelaId") == nueva["id"] for a in datos(pg, "d.costoRaya.actividades") if a["_deRaya"]["lugar"] == "NA1"))
     # El ciclo que delata la raya: se da de alta y el costo cae en él.
     pg.get_by_role("button", name="Los ciclos que se ven en la raya").click(); pg.wait_for_timeout(300); t = pg.locator("body").inner_text()
     caso("la raya propone el ciclo de Ajo en RA4 con sus fechas de trabajo", "Ajo en RA4 (Rancho 4) · del 2026-01-05 al 2026-01-17" in t, plano(t)[-900:])
-    pg.get_by_role("button", name="Darlo de alta en el Calendario").first.click(); pg.wait_for_timeout(600)
+    pg.get_by_label("Dar de alta Ajo en RA4 del 2026-01-05").click(); pg.wait_for_timeout(600)
     S = datos(pg, "d.siembras.map(s => [s.parcelaId, s.cultivoNombre, s.fechaSiembra, s.fechaCosechaReal])")
     caso("queda el ciclo en el Calendario con las fechas de la raya", S == [["p4", "Ajo", "2026-01-05", "2026-01-17"]], S)
     caso("ya no lo vuelve a ofrecer", "Ya hay un ciclo de Ajo en esas fechas" in pg.locator("body").inner_text())
@@ -128,7 +146,7 @@ with sync_playwright() as p:
     ir(pg, "reportes")
     if pg.locator("button", has_text="Cierre de mes").count(): pg.locator("button", has_text="Cierre de mes").first.click(); pg.wait_for_timeout(400)
     pg.get_by_label("Mes que se cierra").fill("2026-01"); pg.wait_for_timeout(500); t = pg.locator("body").inner_text()
-    caso("el cierre de enero enseña cuánto de su mano de obra sale de la raya y que es sólo el efectivo", "salen de la RAYA importada" in t and "$5,500" in t and "Rancho 4" in t, plano(t)[:1600])
+    caso("el cierre de enero enseña cuánto de su mano de obra sale de la raya y que es sólo el efectivo", "salen de la RAYA importada" in t and "$6,400" in t and "Rancho 4" in t, plano(t)[:1600])
     caso("ninguna pantalla tronó", not g["trono"](pg) and not errs, errs[:2])
     br.close()
 print(f"\n{sum(res)}/{len(res)} pasan"); sys.exit(0 if all(res) else 1)

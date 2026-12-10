@@ -81,3 +81,18 @@ test("un_prestamo_escrito_en_la_raya_no_es_costo_y_el_aguinaldo_no_va_a_ninguna_
   const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
   assert.deepEqual([r.total, r.noContado.length, r.actividades.length, r.actividades[0]?.costoTotal, r.actividades[0]?.parcelaId], [2000, 1, 1, 2000, null]);
 });
+
+test("un_lugar_sin_numero_va_a_la_parcela_que_ese_dia_tenia_el_cultivo_escrito_y_si_ninguna_a_la_primera", () => {
+  // Luis, 10 dic: «si nomás dice carretera, ponle Carretera 1, o busca dónde diga el cultivo; si coincide, ahí; si no, en la otra».
+  const ps = [{ id: "c1", nombre: "Carretera 1" }, { id: "c2", nombre: "Carretera 2" }];
+  const lg = new Map([["CA2", { clave: "CA2", tipo: "parcela", parcelaId: "c2" }], ["CARRETERA", { clave: "CARRETERA", tipo: "grupo", parcelaIds: ["c1", "c2"] }]]);
+  const h = [pago(5, 600), ...["2026-03-02", "2026-03-03", "2026-03-04"].map(f => dia(5, f, "A08 CA2 AJOS")),
+    pago(6, 300, "PERSONA DOS"), dia(6, "2026-03-10", "A04 CARRETERA AJOS"), dia(6, "2026-03-11", "A04 CARRETERA FRIJOL"), dia(6, "2026-03-12", "A04 CARRETERA")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas: lg, parcelas: ps });
+  const de6 = r.actividades.filter(a => a._deRaya.renglon === 6).map(a => [a.fecha, a.parcelaId]);
+  assert.deepEqual(de6, [["2026-03-10", "c2"], ["2026-03-11", "c1"], ["2026-03-12", "c1"]], "ajo → la que tenía ajo (por su CA2); frijol y sin cultivo → la primera");
+  assert.match(r.actividades.find(a => a.fecha === "2026-03-10")._deRaya.eleccion, /Carretera 2, que ese día tenía Ajo/);
+  // Con un ciclo en el Calendario manda el Calendario.
+  const r2 = costoDeLaRaya({ historico: h, catalogo: cat, ligas: lg, parcelas: ps, siembras: [{ id: "s", parcelaId: "c1", cultivoNombre: "Frijol", fechaSiembra: "2026-02-01" }] });
+  assert.equal(r2.actividades.find(a => a.fecha === "2026-03-11").parcelaId, "c1");
+});

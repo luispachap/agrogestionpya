@@ -23,6 +23,7 @@
 
 import { repartirDinero, sumarDinero } from "./calculos.js";
 import { canonica } from "./claves.js";
+import { cultivoEn } from "./ciclos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 
 const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
@@ -80,11 +81,20 @@ export function quienPodriaSer(nombre, trabajadores = []) {
 }
 
 /* ── El cálculo ── */
-export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], desdeLaApp = null } = {}) {
+export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], desdeLaApp = null } = {}) {
+  // Para los lugares escritos sin número («CARRETERA»): qué cultivo tenía cada parcela en una fecha. Primero el ciclo del
+  // Calendario; si no hay, lo que la propia raya dice de esa parcela por su código con número (CA1, CA2), con un mes de margen.
+  const deLaRaya = ciclosDeLaRaya({ historico, catalogo, ligas });
+  const cultivoDeParcela = (pid, fecha) => {
+    const c = cultivoEn(siembras, pid, fecha); if (c.cultivo) return c.cultivo;
+    const m = (f, n) => new Date(Date.parse(f) + n * 864e5).toISOString().slice(0, 10);
+    const r = deLaRaya.filter(x => x.parcelaId === pid && m(x.desde, -30) <= fecha && fecha <= m(x.hasta, 30));
+    return r.length === 1 ? r[0].cultivo : "";
+  };
+  const ctx = { catalogo, ligas, existe: new Set(parcelas.map(p => p.id)), nombre: new Map(parcelas.map(p => [p.id, p.nombre])), cultivoDeParcela };
   const pagos = historico.filter(h => h.clase === "raya_pago" && Number(h.monto) > 0);
   const dias = new Map();
   for (const h of historico) if (h.clase === "raya" && h.hoja && h.renglon) { const k = `${h.documento}|${h.hoja}|${h.renglon}`; if (!dias.has(k)) dias.set(k, []); dias.get(k).push(h); }
-  const existe = new Set(parcelas.map(p => p.id));
   const actividades = [], noContado = []; let total = 0;
   for (const p of pagos) {
     const k = `${p.documento}|${p.hoja}|${p.renglon}`, suyos = (dias.get(k) || []).filter(d => d.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
@@ -95,7 +105,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     const renglon = (fecha, monto, destino, d, porque) => actividades.push({
       id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}`, fecha, tipo: d ? (d.actividad || d.observacion || d.escrito?.actividad || "Trabajo") : "Pago de la semana", horas: null,
       trabajadorNombre: p.contraparte, insumos: [], costoInsumos: 0, costoMaq: 0, costoMO: monto, costoTotal: monto, ...destino,
-      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}) } });
+      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}) } });
     // Un renglón cuyos días dicen «PRESTAMO» es dinero prestado, no trabajo: no es costo. Uno que dice «AGUINALDO» es una
     // prestación: costo de personal, pero de ninguna parcela.
     const texto = suyos.map(d => plano(d.observacion || d.escrito?.actividad || "")).join(" ");
@@ -106,7 +116,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     cuentan.forEach((d, i) => {
       const clase = claseDeDia(d);
       if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
-      const x = destinoDe(d, { catalogo, ligas, existe });
+      const x = destinoDe(d, ctx);
       renglon(d.fecha, partes[i], x.destino, d, x.porque);
     });
   }
@@ -114,7 +124,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   return { actividades, noContado, total, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
 }
 function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""); }
-function destinoDe(d, { catalogo, ligas, existe }) {
+function destinoDe(d, { catalogo, ligas, existe, nombre, cultivoDeParcela }) {
   const escrito = lugarDe(d), lugar = escrito ? canonica(escrito, catalogo) : "", e = lugar ? catalogo.get(lugar) : null;
   // El cultivo: lo escrito después del lugar; en texto libre («APARTA CHILES BOD»), la palabra que lo nombra.
   const cultivo = cultivoDeRaya(d.cultivoEscrito || "") || plano(d.escrito?.actividad || d.observacion || "").split(" ").map(cultivoDeRaya).find(Boolean) || "";
@@ -124,6 +134,13 @@ function destinoDe(d, { catalogo, ligas, existe }) {
   const liga = ligas.get(lugar);
   if (!liga) return { destino: { parcelaId: null }, porque: `Falta decir qué parcela es «${lugar}».` };
   if (liga.tipo === "parcela" && existe.has(liga.parcelaId)) return { destino: { parcelaId: liga.parcelaId } };
+  if (liga.tipo === "grupo") {
+    const ids = (liga.parcelaIds || []).filter(id => existe.has(id));
+    if (!ids.length) return { destino: { parcelaId: null }, porque: `Las parcelas que se dijeron para «${lugar}» ya no existen.` };
+    const coincide = cultivo ? ids.filter(id => plano(cultivoDeParcela(id, d.fecha)) === plano(cultivo)) : [];
+    const id = coincide[0] || ids[0];
+    return { destino: { parcelaId: id, _eleccion: coincide.length ? `«${lugar}» sin número: ${nombre.get(id)}, que ese día tenía ${cultivo}.` : `«${lugar}» sin número: ${nombre.get(id)}, la que vale cuando el cultivo no lo decide${cultivo ? ` (ninguna tenía ${cultivo} ese día)` : ""}.` } };
+  }
   if (liga.tipo === "no_es_parcela") return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__" } };
   return { destino: { parcelaId: null }, porque: liga.tipo === "parcela" ? `La parcela que se dijo para «${lugar}» ya no existe.` : `«${lugar}» se dijo que ${liga.tipo === "varias" ? "son varias parcelas" : "ya no se trabaja"}: no se reparte a ojo.` };
 }

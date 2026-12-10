@@ -700,7 +700,7 @@ function normalizeData(d) {
   // que no se puede ubicar queda sin parcela, a la vista. Sin trabajadorId: es costo, no un día por pagar. Desde el primer
   // día con mano de obra propia de la app, la raya ya no se cuenta.
   const __hist = renglonesDelHistorico(fix.eventos, CLASES_DE_COSTO_RAYA);
-  fix.costoRaya = __hist.length ? costoDeLaRaya({ historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], desdeLaApp: primerDiaDeLaApp(fix.actividadesContables) }) : null;
+  fix.costoRaya = __hist.length ? costoDeLaRaya({ historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], desdeLaApp: primerDiaDeLaApp(fix.actividadesContables) }) : null;
   if (fix.costoRaya) fix.actividadesContables = fix.actividadesContables.concat(fix.costoRaya.actividades);
   // COSTOS INDIRECTOS. No entran a `actividadesContables` (eso es el costo DIRECTO,
   // que se queda como estaba): viven aparte y los reportes los enseñan encima.

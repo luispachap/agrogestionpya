@@ -2,7 +2,7 @@
 // rayas importadas llegue a su parcela y a su ciclo: qué parcela es cada lugar, qué ciclos hubo y quién es cada persona.
 // La cuenta la hace src/costoRaya.js (en normalizeData); aquí sólo se enseña y se contesta.
 import { useMemo, useState } from "react";
-import { fmt, unico, sumarDinero } from "../calculos.js";
+import { fmt, unico, sumarDinero, revisarParcela } from "../calculos.js";
 import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcelas } from "../claves.js";
 import { ciclosDeLaRaya, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer } from "../costoRaya.js";
 import { siembraNueva } from "../ciclos.js";
@@ -36,9 +36,25 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
     if (deR.length === 1) return deR[0].id;
     // En el rancho, «Rancho 4» (RA4) es un lugar y la parcela «Rancho 4» vive dentro de «Rancho»: se busca por su nombre.
     const mismo = r ? parcelas.filter(p => plano(p.nombre) === plano(r.nombre)) : []; if (mismo.length === 1) return mismo[0].id;
-    const sig = catalogo.get(clave)?.significado, porNombre = parcelas.filter(p => sig && plano(p.nombre) === plano(sig));
-    return porNombre.length === 1 ? porNombre[0].id : "";
+    const sig = catalogo.get(clave)?.significado, porNombre = parcelas.filter(p => sig && plano(p.nombre) === plano(sig) || plano(p.nombre) === plano(clave));
+    if (porNombre.length === 1) return porNombre[0].id;
+    // Escrita con faltas o abreviada (Luis, 10 dic: DEJ3 es DJ3; NA1, NJ2 y NARANJO1 son Naranjo 1): el mismo número y las
+    // letras de una dentro de las de la otra, en orden y empezando igual.
+    const { letras, num } = partes(clave);
+    if (num) {
+      const r2 = ranchos.filter(x => x.clave && partes(x.clave).num === num && dentro(partes(x.clave).letras, letras));
+      const p2 = r2.length === 1 ? parcelas.filter(p => plano(p.nombre) === plano(r2[0].nombre) || p.ranchoId === r2[0].id) : [];
+      if (p2.length === 1) return p2[0].id;
+      const p3 = parcelas.filter(p => { const n = partes(p.nombre); return n.num === num && dentro(letras, n.letras); });
+      if (p3.length === 1) return p3[0].id;
+    }
+    // Sin número («CARRETERA», «NARANJO»): si hay varias parcelas que se llaman así con número, es una de ellas.
+    const grupo = grupoDe(clave); return grupo.length >= 2 ? `grupo:${grupo.map(p => p.id).join(",")}` : "";
   };
+  const partes = (t) => { const x = plano(t); return { letras: x.replace(/\d+/g, ""), num: (x.match(/\d+/) || [""])[0] }; };
+  const dentro = (corta, larga) => { if (!corta || !larga || corta[0] !== larga[0]) return false; let i = 0; for (const ch of larga) if (ch === corta[i]) i++; return i === corta.length; };
+  const grupoDe = (clave) => { const { letras, num } = partes(clave); if (num || letras.length < 3) return [];
+    return parcelas.filter(p => { const n = partes(p.nombre); return n.num && n.letras === letras; }).sort((a, b) => Number(partes(a.nombre).num) - Number(partes(b.nombre).num)); };
   const [eleccion, setEleccion] = useState({});
   const decirLugar = (clave, valor) => {
     if (!valor) return;
@@ -46,6 +62,14 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
     if (valor === "general") {
       const r = aprenderClave({ catalogo: cat0, clave, clase: "general", significado: "Trabajo general (sin parcela)", ...s });
       if (!r.ok) return avisar(r.dice); add("eventos", r.evento); return;
+    }
+    if (valor.startsWith("grupo:")) {
+      const ids = valor.slice(6).split(","), nombres = ids.map(id => parcelas.find(p => p.id === id)?.nombre).filter(Boolean), nuevos = [];
+      if (!previo || previo.clase !== "ubicacion") { const r = aprenderClave({ catalogo: cat0, clave, clase: "ubicacion", significado: `Una de: ${nombres.join(", ")}`, ...s }); if (!r.ok) return avisar(r.dice); nuevos.push(r.evento); }
+      const r2 = ligarParcela({ catalogo: catalogoDeClaves([...ev, ...nuevos]), clave, tipo: "grupo", parcelaIds: ids, parcelas, ...s, cuando: new Date(Date.now() + 1).toISOString() });
+      if (!r2.ok) return avisar(r2.dice);
+      for (const e of [...nuevos, r2.evento]) add("eventos", e);
+      return avisar(`Listo: cada día de «${clave}» va a ${nombres.join(" o ")} según el cultivo que se escribió; si no lo decide, a ${nombres[0]}.`);
     }
     const p = parcelas.find(x => x.id === valor); if (!p) return;
     const nuevos = [];
@@ -109,15 +133,17 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
       <button className="btn-ghost" style={{ width: "100%", textAlign: "left" }} aria-expanded={ver.lugares} onClick={() => setVer(v => ({ ...v, lugares: !v.lugares }))}><b>¿Qué parcela es cada lugar?</b> {lugaresFaltan.length ? `(${lugaresFaltan.length} por decir)` : "(todos dichos)"}</button>
       {ver.lugares && <>
         <div className="text-xs text-muted" style={{ marginTop: 4 }}>Mientras un lugar esté por decir, lo de ahí queda sin parcela. Al decirlo, todo lo de ese lugar se acomoda solo. Se puede corregir después; lo anterior se conserva.</div>
-        {lugares.map(l => { const pr = propuesta(l.clave), valor = eleccion[l.clave] ?? (l.parcelaId || pr);
+        {lugares.map(l => { const pr = propuesta(l.clave), valor = eleccion[l.clave] ?? (l.parcelaId || pr), g = grupoDe(l.clave), lg = ligas.get(l.clave);
+          if (lg?.tipo === "grupo") return (<div key={l.clave} className="text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}><b>{l.clave}</b> · {l.dias} días · {fmt(l.monto)}<span className="text-muted"> · una de {(lg.parcelaIds || []).map(id => parcelas.find(p => p.id === id)?.nombre).join(", ")}, según el cultivo del día</span></div>);
           return (<div key={l.clave} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
             <div className="text-sm"><b>{l.clave}</b> · {l.dias} días · {fmt(l.monto)}{l.parcelaId ? <span className="text-muted"> · ya es {parcelas.find(p => p.id === l.parcelaId)?.nombre}</span> : l.general ? <span className="text-muted"> · general</span> : <span style={{ color: "var(--gold)" }}> · por decir</span>}</div>
             {!l.parcelaId && !l.general && <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
               <select className="inp" aria-label={`Parcela de ${l.clave}`} value={valor} onChange={e => setEleccion(x => ({ ...x, [l.clave]: e.target.value }))}>
-                <option value="">Escoge…</option>{parcelas.map(p => <option key={p.id} value={p.id}>{p.nombre}{p.id === pr ? " (parece ésta)" : ""}</option>)}<option value="general">No es una parcela: trabajo general</option>
+                <option value="">Escoge…</option>{parcelas.map(p => <option key={p.id} value={p.id}>{p.nombre}{p.id === pr ? " (parece ésta)" : ""}</option>)}{g.length >= 2 && <option value={`grupo:${g.map(p => p.id).join(",")}`}>Una de: {g.map(p => p.nombre).join(", ")} (según el cultivo del día; si no, {g[0].nombre}){pr.startsWith("grupo:") ? " (parece)" : ""}</option>}<option value="general">No es una parcela: trabajo general</option><option value="nueva">No está en la app: darla de alta…</option>
               </select>
-              <button className="btn-accent" aria-label={`Guardar qué es ${l.clave}`} disabled={!valor} onClick={() => decirLugar(l.clave, valor)}>Es ésta</button>
+              <button className="btn-accent" aria-label={`Guardar qué es ${l.clave}`} disabled={!valor || valor === "nueva"} onClick={() => decirLugar(l.clave, valor)}>Es ésta</button>
             </div>}
+            {valor === "nueva" && !l.parcelaId && <ParcelaNueva clave={l.clave} data={data} add={add} alGuardar={(id) => { setEleccion(x => ({ ...x, [l.clave]: id })); }} />}
           </div>); })}
         {(costo?.porLugar || []).filter(x => !lugares.some(l => l.clave === x.lugar)).map(x => (<div key={x.lugar} className="text-xs text-muted" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>{x.lugar === "(sin lugar)" ? "Días sin lugar escrito" : x.lugar}: {x.dias} días · {fmt(x.monto)} — {x.porque}</div>))}
       </>}
@@ -131,7 +157,7 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
           return (<div key={i} className="text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
             <b>{c.cultivo}</b> en {c.lugar}{c.parcelaId ? ` (${parcelas.find(p => p.id === c.parcelaId)?.nombre || "?"})` : ""} · del {c.desde} al {c.hasta} · {c.dias} días escritos
             <div style={{ marginTop: 4 }}>{ya ? <span className="text-xs text-muted">Ya hay un ciclo de {c.cultivo} en esas fechas.</span>
-              : c.parcelaId ? <button className="btn-ghost" onClick={() => darDeAlta(c)}>Darlo de alta en el Calendario</button>
+              : c.parcelaId ? <button className="btn-ghost" aria-label={`Dar de alta ${c.cultivo} en ${c.lugar} del ${c.desde}`} onClick={() => darDeAlta(c)}>Darlo de alta en el Calendario</button>
               : <span className="text-xs" style={{ color: "var(--gold)" }}>Primero di qué parcela es {c.lugar}.</span>}</div>
           </div>); })}
       </>}
@@ -158,4 +184,20 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
       </>}
     </div>
   </>);
+}
+
+// Una parcela que sale en la raya y no está en la app (Naranjo 1, Naranjo 2): se da de alta aquí con lo mínimo de siempre.
+function ParcelaNueva({ clave, data, add, alGuardar }) {
+  const ranchos = data.ranchos || [], cultivos = data.cultivos || [];
+  const [f, setF] = useState({ nombre: "", ranchoId: ranchos[0]?.id || "", cultivo: "", hectareas: "" }), [dice, setDice] = useState("");
+  return (<div style={{ marginTop: 6, padding: 8, border: "1px dashed var(--border)", borderRadius: 8 }}>
+    <div className="text-xs text-muted">Parcela nueva para «{clave}». Si son varias (1 y 2), da de alta cada una; luego «{clave}» se liga a la suya.</div>
+    <input className="inp" aria-label={`Nombre de la parcela nueva de ${clave}`} placeholder="Nombre (por ejemplo: Naranjo 1)" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} />
+    <select className="inp" aria-label={`Rancho de la parcela nueva de ${clave}`} value={f.ranchoId} onChange={e => setF({ ...f, ranchoId: e.target.value })}>{ranchos.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}</select>
+    <select className="inp" aria-label={`Cultivo de la parcela nueva de ${clave}`} value={f.cultivo} onChange={e => setF({ ...f, cultivo: e.target.value })}><option value="">Cultivo principal…</option>{cultivos.map(c => <option key={c.id} value={c.nombre}>{c.nombre}</option>)}</select>
+    <input className="inp" type="number" aria-label={`Hectáreas de la parcela nueva de ${clave}`} placeholder="Hectáreas" value={f.hectareas} onChange={e => setF({ ...f, hectareas: e.target.value })} />
+    {dice && <div className="text-xs" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
+    <button className="btn-accent" style={{ marginTop: 4 }} onClick={() => { const r = revisarParcela(f, data.parcelas || [], ranchos); if (!r.ok) return setDice(r.dice);
+      const id = `p${unico()}`; add("parcelas", { id, nombre: r.nombre, ranchoId: r.ranchoId, cultivo: r.cultivo, hectareas: Number(f.hectareas) }); setDice(""); setF({ ...f, nombre: "" }); alGuardar(id); avisar(`${r.nombre} dada de alta.`); }}>Dar de alta la parcela</button>
+  </div>);
 }

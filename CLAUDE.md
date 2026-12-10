@@ -950,7 +950,10 @@ Usuarios reales de la app:
   `actividadesContables` con `_deRaya` y **SIN `trabajadorId`** (es costo; Pagos al personal no lo debe volver a pagar).
   Sólo es el efectivo: se dice en cada lugar. Desde el primer día con mano de obra propia en la app, la raya ya no se
   cuenta (`primerDiaDeLaApp`). Importar documentos → «De la raya al costo» (`RayaAlCosto.jsx`): qué parcela es cada lugar
-  (escribe la clave como ubicación y la liga), los ciclos que delata la raya (`ciclosDeLaRaya`, a dar de alta en el
+  (escribe la clave como ubicación y la liga; propone también lo mal escrito —DEJ3 = DJ3, NA1 = Naranjo 1— y, para un lugar
+  sin número —CARRETERA—, «una de varias» (`clave_parcela` tipo `grupo`): cada día va a la que ESE día tenía el cultivo
+  escrito (Calendario, o lo que la raya dice con número), y si ninguna, a la primera — Luis, 10 dic; deja dicho por qué
+  en `_deRaya.eleccion`; y deja dar de alta ahí la parcela que no está en la app), los ciclos que delata la raya (`ciclosDeLaRaya`, a dar de alta en el
   Calendario) y quién es cada persona (`persona_de_raya`; quien ya no trabaja se da de alta como baja, sin PIN ni sueldo).
   El cierre de mes dice cuánto sale de la raya. Recorrido: `pruebas/raya_costo_navegador.py` (23, datos inventados). El
   archivo real NO va al repositorio (trae nombres y pagos). A cada documento se le puede dejar una NOTA (`doc_nota`, `anotarDocumento`): se enseña
