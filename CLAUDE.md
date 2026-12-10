@@ -953,7 +953,10 @@ Usuarios reales de la app:
   (escribe la clave como ubicación y la liga), los ciclos que delata la raya (`ciclosDeLaRaya`, a dar de alta en el
   Calendario) y quién es cada persona (`persona_de_raya`; quien ya no trabaja se da de alta como baja, sin PIN ni sueldo).
   El cierre de mes dice cuánto sale de la raya. Recorrido: `pruebas/raya_costo_navegador.py` (23, datos inventados). El
-  archivo real NO va al repositorio (trae nombres y pagos).
+  archivo real NO va al repositorio (trae nombres y pagos). A cada documento se le puede dejar una NOTA (`doc_nota`, `anotarDocumento`): se enseña
+  al revisarlo y, si se lee con IA, viaja como contexto (`pedido.nota`, sin datos sensibles; si cambias `nucleo.ts` se
+  vuelve a desplegar `interpretar-documento`). Los colores de la hoja NO se leen (en la raya de 2026 casi todos repiten lo
+  escrito).
 - **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
   `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito
   en Variedades) que no se ha registrado, y helada o lluvia fuerte de mañana. Cada una con su porqué. No crea tareas

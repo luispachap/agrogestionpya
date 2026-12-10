@@ -29,7 +29,7 @@ const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").to
 
 // Qué fue cada día escrito.
 const FALTA = /^(FALTA|FALTO|FNJ|FAJ|SIN|SN|DESCANS|NO VINO|NO TRABAJ)/;
-const PAGADO_SIN_TRABAJO = /^(VAC|DE VACACION|VACA[CS]ION|INCAPA|IN CA|PERMISO|DIA (PRIMERO|1)\b|FESTIVO)/;
+const PAGADO_SIN_TRABAJO = /^(VAC|DE VACACION|VACA[CS]ION|INCA|IN CA|ICAPA|PERMISO|DIA (PRIMERO|1)\b|FESTIVO)/;
 export function claseDeDia(r) {
   const act = plano(r.actividad || r.claves?.[0] || ""), texto = plano(r.observacion || r.escrito?.actividad || "");
   if (act === "FNJ" || act === "FAJ" || (!r.actividad && FALTA.test(texto))) return "falta";

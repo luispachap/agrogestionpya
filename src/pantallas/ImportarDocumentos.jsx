@@ -6,8 +6,8 @@ import { supabase, supabaseListo, LLAVES } from "../supabase";
 import { ESTADOS as ESTADOS_DOC, CLASES as CLASES_DOC, CAMPOS_DE, NOMBRE_DE_CAMPO, esBasura, proponer, refrescar, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, eventoDeAprendizaje, bandejaDe, historicoDe, aprendidosDe, resumenDeBandeja, resumenDelHistorico } from "../importacion.js";
 import { abrirArchivo, originalDe, guardarPropuesta, leerPropuesta, olvidarPropuesta, imagenParaIA, paginasParaIA, pedirInterpretacion, leerPresupuestoIA, expandirZips, pedirAlSat } from "../importador.js";
 import { conexionSat, mesPasado, revisarPeriodo, claveDeSolicitud, NOMBRE_DE_TIPO, deBase64 } from "../satDescarga.js";
-import { NIVELES as NIVELES_IA, necesitaIA, pedidoDeHoja, pedidoDeTexto, resultadoConIA, metricasDeIA, costoMaximo, enDolares, estadoDelPresupuesto, NOMBRE_DE_RESULTADO } from "../interpretacion.js";
-import { entenderHoja, fecharRaya } from "../importacion.js";
+import { sinDatosSensibles, NIVELES as NIVELES_IA, necesitaIA, pedidoDeHoja, pedidoDeTexto, resultadoConIA, metricasDeIA, costoMaximo, enDolares, estadoDelPresupuesto, NOMBRE_DE_RESULTADO } from "../interpretacion.js";
+import { entenderHoja, fecharRaya, anotarDocumento } from "../importacion.js";
 import { CLASES_DE_CLAVE, catalogoDeClaves, listaDeClaves, aprenderClave, relacionDeRenglon, decirRelacion, clavesPorPreguntar, usoDeClaves, referenciasDeClaves, sugerenciasDe, parecidasDe, decirFuente, CLASE_REFERENCIA, ligarParcela, ligasDeParcelas, TIPOS_DE_LIGA } from "../claves.js";
 import { fuentesPorDia, cotejar } from "../cotejo.js";
 import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "../cruceSat.js";
@@ -342,6 +342,21 @@ function CruceConLoCapturado({ data, upd, session, docs, inicio, irABandeja }) {
   </>);
 }
 
+// La nota de quien sube el documento: lo que sabe y el papel no dice («el pago que viene aquí es sólo el efectivo»).
+function NotaDelDocumento({ doc, guardar }) {
+  const [abierta, setAbierta] = useState(false), [texto, setTexto] = useState(""), [dice, setDice] = useState("");
+  return (<div style={{ margin: "4px 0 8px" }}>
+    {doc.nota && <div className="text-sm" style={{ borderLeft: "3px solid var(--accent)", paddingLeft: 8 }}>Nota: {doc.nota.texto} <span className="text-xs text-muted">— {doc.nota.quien} el {doc.nota.fecha}</span></div>}
+    {!abierta ? <button className="btn-ghost" onClick={() => { setTexto(doc.nota?.texto || ""); setAbierta(true); }}>{doc.nota ? "Cambiar la nota" : "Agregar una nota sobre este documento"}</button>
+      : <div style={{ marginTop: 4 }}>
+        <textarea className="inp" rows={2} aria-label="Nota sobre este documento" placeholder="Lo que sabes y el papel no dice. Por ejemplo: el pago que viene aquí es sólo el efectivo." value={texto} onChange={e => setTexto(e.target.value)} />
+        {dice && <div className="text-xs" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
+        <div style={{ display: "flex", gap: 6, marginTop: 4 }}><button className="btn-accent" onClick={() => { const r = guardar(texto); if (r.ok) { setAbierta(false); setDice(""); } else setDice(r.dice); }}>Guardar la nota</button><button className="btn-ghost" onClick={() => setAbierta(false)}>Cancelar</button></div>
+        <div className="text-xs text-muted" style={{ marginTop: 2 }}>Se enseña a quien revise el documento y, si se lee con IA, va como contexto. No cambia nada de lo leído.</div>
+      </div>}
+  </div>);
+}
+
 function ImportarDocumentos({ data, add, upd, session, onClose }) {
   const hoy = today(), quien = quienDe(session);
   const docs = useMemo(() => bandejaDe(data.eventos), [data.eventos]);
@@ -459,6 +474,8 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
       if (!pedido.texto.trim()) return { error: "El documento no trae texto que mandar a leer." };
     }
     // Los códigos que el rancho ya tiene registrados ayudan a leer un trazo dudoso (RA51 y no RASI). Sólo los códigos.
+    // Lo que anotó quien lo subió: contexto para leerlo, sin datos sensibles.
+    const nota = docs.find(x => x.id === d.id)?.nota?.texto; if (nota) pedido.nota = sinDatosSensibles(nota);
     if (nec.modo !== "hoja") pedido.claves = listaDeClaves(catalogoDeClaves(datosRef.current.eventos)).filter(c => ["actividad", "ubicacion", "general"].includes(c.clase)).map(c => c.clave);
     const respuesta = await pedirInterpretacion(pedido);
     const r = resultadoConIA({ ...d, hojas: hojas || undefined, hojaIA }, respuesta, contexto());
@@ -677,6 +694,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
         <div className="flex-b mb-3"><div className="font-syne font-bold" style={{ fontSize: 16, wordBreak: "break-word" }}>{abierto.doc.nombre}</div><button className="btn-ghost" aria-label="Cerrar documento" onClick={() => setAbierto(null)} style={{ fontSize: 20 }}>✕</button></div>
         <div className="text-sm" style={{ color: colorDe(abierto.doc.estado) }}>{ESTADOS_DOC[abierto.doc.estado]}</div>
         <div className="text-xs text-muted" style={{ marginBottom: 8 }}>{abierto.doc.resumen || abierto.doc.error}{abierto.doc.recibio ? ` · lo subió ${abierto.doc.recibio} el ${abierto.doc.fecha}` : ""}{abierto.doc.incorporo ? ` · lo incorporó ${abierto.doc.incorporo}` : ""}{abierto.doc.motivo ? ` · ${abierto.doc.motivo}` : ""}</div>
+        <NotaDelDocumento doc={docs.find(x => x.id === abierto.doc.id) || abierto.doc} guardar={(texto) => { const r = anotarDocumento({ doc: abierto.doc, texto, ...sello() }); if (r.ok) add("eventos", r.evento); return r; }} />
         {(abierto.resultado?.excepciones || abierto.doc.excepciones || []).map((x, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginBottom: 6 }}>{x}</div>)}
         {abierto.doc.estado === "propuesto" && !abierto.resultado && <div className="text-sm" style={{ color: "var(--gold)" }}>Las propuestas de este documento se quedaron en el aparato donde se subió. Ábrelo ahí, o vuelve a leerlo aquí.</div>}
         {abierto.resultado && ["propuesto", "por_revisar"].includes(abierto.doc.estado) && <>

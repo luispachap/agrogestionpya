@@ -30,10 +30,12 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
   // La parcela que PROBABLEMENTE es: el rancho que tiene esa clave (si tiene una sola parcela, o una con su mismo nombre),
   // o la parcela que se llama como lo que ya se dijo de la clave. Sólo se propone.
   const propuesta = (clave) => {
-    const r = ranchos.find(x => plano(x.clave) === plano(clave));
+    // (RA51 en la raya es «R51 · El 51» en el catálogo del rancho.)
+    const r = ranchos.find(x => plano(x.clave) === plano(clave)) || ranchos.find(x => plano(x.clave) === plano(clave).replace(/^RA(5\d)$/, "R$1"));
     const deR = r ? parcelas.filter(p => p.ranchoId === r.id) : [];
     if (deR.length === 1) return deR[0].id;
-    const mismo = deR.find(p => plano(p.nombre) === plano(r?.nombre)); if (mismo) return mismo.id;
+    // En el rancho, «Rancho 4» (RA4) es un lugar y la parcela «Rancho 4» vive dentro de «Rancho»: se busca por su nombre.
+    const mismo = r ? parcelas.filter(p => plano(p.nombre) === plano(r.nombre)) : []; if (mismo.length === 1) return mismo[0].id;
     const sig = catalogo.get(clave)?.significado, porNombre = parcelas.filter(p => sig && plano(p.nombre) === plano(sig));
     return porNombre.length === 1 ? porNombre[0].id : "";
   };

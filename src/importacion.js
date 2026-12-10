@@ -664,7 +664,7 @@ export function resumenDelHistorico(historico = []) {
 // lotes, así que deshacer una incorporación es cancelar su lote: no queda nada regado.
 // Lo que se pagó, la caja y los préstamos de las rayas semanales de 2026 (excelRayas.js): históricos, con su clase.
 export const CLASE_PAGO_RAYA = "raya_pago", CLASE_CAJA_RAYA = "caja_raya", CLASE_PRESTAMO_RAYA = "prestamo_raya";
-export const T_DOC = { recibido: "doc_recibido", leido: "doc_leido", incorporado: "doc_incorporado", descartado: "doc_descartado", historico: "historico_lote", aprendida: "hoja_aprendida" };
+export const T_DOC = { recibido: "doc_recibido", leido: "doc_leido", incorporado: "doc_incorporado", descartado: "doc_descartado", historico: "historico_lote", aprendida: "hoja_aprendida", nota: "doc_nota" };
 export const RENGLONES_POR_LOTE = 400;
 const limpio = (s) => String(s || "").trim();
 
@@ -703,6 +703,14 @@ export function confirmarIncorporacion({ doc, resultado, escogidas = null, conIA
     ...(conIA ? { ia: { sinCambios: incorporadas.length === resultado.propuestas.filter(p => p.accion !== "duplicado").length } } : {}) } }));
   return { ok: true, registros, eventos, cuenta };
 }
+// Una nota sobre un documento: lo que sabe quien lo sube y el papel no dice. Se enseña al revisarlo y, si se pide leerlo
+// con IA, viaja como contexto (sin datos sensibles). No cambia nada de lo leído.
+export function anotarDocumento({ doc, texto, quien, cuando, fecha, azar }) {
+  const t = String(texto || "").replace(/\s+/g, " ").trim();
+  if (t.length < 3) return { ok: false, dice: "Escribe la nota." };
+  if (t.length > 600) return { ok: false, dice: "La nota es muy larga (hasta 600 letras)." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_DOC.nota, cuando, fecha, quien, azar, datos: { docId: doc.id, texto: t } }) };
+}
 export function descartarDocumento({ doc, motivo, quien, cuando, fecha, azar }) {
   if (limpio(motivo).length < 4) return { ok: false, dice: "Falta decir por qué se descarta (por ejemplo: «no es del rancho», «ya está capturado»)." };
   if (doc.estado === "incorporado") return { ok: false, dice: "Ese documento ya se incorporó: no se descarta. Si entró mal, se cancela lo que generó." };
@@ -726,6 +734,8 @@ export function bandejaDe(eventos = []) {
       hojasSinReconocer: e.datos.hojasSinReconocer || 0, sinEntender: !!e.datos.sinEntender, ia: e.datos.ia || d.ia || null, cfdi: e.datos.cfdi || d.cfdi || null, iaMicrousd: (d.iaMicrousd || 0) + (Number(e.datos.ia?.microusd) || 0) });
     else if (e.tipo === T_DOC.incorporado) Object.assign(d, { estado: "incorporado", cuenta: e.datos.cuenta || {}, incorporado: e.cuando, incorporo: e.quien?.nombre || "", registros: e.datos.registros || [], lotes: e.datos.lotes || [], eventoIncorporacion: e.id });
     else if (e.tipo === T_DOC.descartado) Object.assign(d, { estado: "descartado", motivo: e.datos.motivo, descarto: e.quien?.nombre || "" });
+    // La nota de quien lo subió («el pago que viene aquí es sólo el efectivo»): vale la última; las de antes se quedan.
+    else if (e.tipo === T_DOC.nota) Object.assign(d, { nota: { texto: e.datos.texto, quien: e.quien?.nombre || "", fecha: e.fecha }, notas: [...(d.notas || []), { texto: e.datos.texto, quien: e.quien?.nombre || "", fecha: e.fecha }] });
   }
   return [...docs.values()].sort((a, b) => String(b.recibido).localeCompare(String(a.recibido)));
 }

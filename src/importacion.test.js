@@ -249,3 +249,14 @@ test("en_una_lista_de_pagos_un_apodo_corto_es_un_nombre", () => {
   assert.deepEqual(x.registros.map(r => [r.nombre, r.monto]), [["Abcd", 2128], ["Ab", 1731], ["Abcdefg", 1000]], "un apodo de cuatro letras («Gera», «Rigo») no se tira");
   assert.equal(x.descartadas.length, 1, "una sola letra no es un nombre");
 });
+
+test("una_nota_sobre_un_documento_se_guarda_aparte_y_no_cambia_lo_leido", async () => {
+  const { anotarDocumento, bandejaDe, recibirDocumento } = await import("./importacion.js");
+  const s = { quien: { id: "u1", nombre: "Admin" }, cuando: "2026-12-10T10:00:00Z", fecha: "2026-12-10", azar: 0.2 };
+  const r0 = recibirDocumento({ huella: "a".repeat(64), nombre: "rayas.xlsx", formato: "excel", bytes: 10, lote: "l1", eventos: [], ...s });
+  const doc = { id: r0.evento.id };
+  assert.equal(anotarDocumento({ doc, texto: " ", ...s }).ok, false);
+  const n = anotarDocumento({ doc, texto: "El pago que viene aquí es sólo el efectivo", ...s, cuando: "2026-12-10T10:01:00Z", azar: 0.3 });
+  const b = bandejaDe([r0.evento, n.evento])[0];
+  assert.deepEqual([b.nota.texto, b.nota.quien, b.estado], ["El pago que viene aquí es sólo el efectivo", "Admin", "recibido"]);
+});

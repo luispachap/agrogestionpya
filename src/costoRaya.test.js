@@ -55,8 +55,8 @@ test("desde_que_la_app_registra_mano_de_obra_la_raya_ya_no_se_cuenta_otra_vez", 
 
 test("que_fue_cada_dia_y_que_cultivo_dice_como_se_escribio", () => {
   assert.deepEqual(["A16", "FNJ", "VAC"].map(a => claseDeDia({ actividad: a })), ["trabajo", "falta", "pagado_sin_trabajo"]);
-  assert.deepEqual(["FALTA", "DESCANSA", "SIN", "INCAPASITADO", "De vacaciones", "Día primero del año", "CHOFER"].map(o => claseDeDia({ observacion: o })),
-    ["falta", "falta", "falta", "pagado_sin_trabajo", "pagado_sin_trabajo", "pagado_sin_trabajo", "trabajo"]);
+  assert.deepEqual(["FALTA", "DESCANSA", "SIN", "INCAPASITADO", "INCASITADO", "ICAPACITADO", "De vacaciones", "Día primero del año", "CHOFER"].map(o => claseDeDia({ observacion: o })),
+    ["falta", "falta", "falta", "pagado_sin_trabajo", "pagado_sin_trabajo", "pagado_sin_trabajo", "pagado_sin_trabajo", "pagado_sin_trabajo", "trabajo"]);
   assert.deepEqual(["AJOS", "9JO", "4 AJOS", "CHLES", "FRJ", "D CEBOLLA", "TR", ""].map(cultivoDeRaya), ["Ajo", "Ajo", "Ajo", "Chile", "Frijol", "Cebolla", "", ""]);
 });
 

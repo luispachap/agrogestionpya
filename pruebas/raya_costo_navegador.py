@@ -59,7 +59,7 @@ def libro(ruta):
     b.cell(15, 1, "PERSONA RAYA TRES"); b.cell(15, 2, 3000); b.cell(15, 3, 200); b.cell(15, 5, 2800); b.cell(15, 6, "PRESTAMO")
     wb.save(ruta)
 
-EXTRA = {"ranchos": [{"id": "r4", "nombre": "Rancho 4", "clave": "RA4"}], "parcelas": [{"id": "p4", "nombre": "Rancho 4", "ranchoId": "r4", "hectareas": 10}],
+EXTRA = {"ranchos": [{"id": "r0", "nombre": "Rancho"}, {"id": "r4", "nombre": "Rancho 4", "clave": "RA4"}], "parcelas": [{"id": "p4", "nombre": "Rancho 4", "ranchoId": "r0", "hectareas": 10}, {"id": "p9", "nombre": "Otra", "ranchoId": "r0", "hectareas": 5}],
          "cultivos": [{"id": "c-ajo", "nombre": "Ajo", "duracionDias": 200}]}
 d = pathlib.Path(tempfile.mkdtemp()); libro(d / "rayas 2026 inventadas.xlsx")
 with sync_playwright() as p:
@@ -78,6 +78,9 @@ with sync_playwright() as p:
     caso("se dice cuánto se pagó, que es sólo el efectivo y que no es un pago de hoy", "Lo PAGADO en las 2 semana(s): 4 pago(s) por 5500 pesos" in m and "lo dispersado por transferencia no viene aquí" in m and "no es un pago de hoy" in m, plano(m)[:900])
     caso("la semana cuya suma escrita no da se dice, sin corregir ninguna", "las personas suman 2800 y la hoja dice 2900" in m, plano(m)[:1500])
     caso("la caja y los préstamos entran tal cual, y «DE RAYAS» no se cuenta otra vez", "movimiento(s) de la caja" in m and "«DE RAYAS» es la suma de la raya" in m and "renglón(es) de préstamos" in m)
+    pg.get_by_role("button", name="Agregar una nota sobre este documento").click(); pg.get_by_label("Nota sobre este documento").fill("El pago que viene aquí es sólo el efectivo; la dispersión va aparte.")
+    pg.get_by_role("button", name="Guardar la nota").click(); pg.wait_for_timeout(500)
+    caso("al documento se le puede dejar una nota, con quién y cuándo, sin cambiar lo leído", "Nota: El pago que viene aquí es sólo el efectivo" in pg.locator(".modal-sheet").inner_text() and len(de(pg, "doc_nota")) == 1)
     pg.get_by_role("button", name="Marcar todos").click(); pg.get_by_role("button", name="Incorporar lo marcado").click(); pg.wait_for_timeout(1500)
     if pg.locator(".modal-sheet").count(): pg.locator(".modal-sheet").get_by_label("Cerrar documento").click(); pg.wait_for_timeout(300)
     R = [x for l in de(pg, "historico_lote") for x in l["datos"]["renglones"]]
@@ -100,7 +103,7 @@ with sync_playwright() as p:
     bod = [a for a in C["actividades"] if a.get("esBodega") and a["cultivoBodega"] == "Ajo"]; gen = [a for a in C["actividades"] if a.get("esBodega") and a["cultivoBodega"] == "__general__"]
     caso("la bodega va al cultivo escrito y GEN a general", len(bod) == 1 and len(gen) == 1 and bod[0]["costoTotal"] == 300, [len(bod), len(gen)])
     caso("la incapacidad se pagó pero no va a ninguna parcela, con su porqué", any("Se pagó sin trabajar" in a["_deRaya"].get("porque", "") for a in C["actividades"]))
-    caso("el lugar que nadie ha dicho qué es se enseña con lo que tiene", "RA4 ·" in t and "por decir" in t and pg.get_by_label("Parcela de RA4").input_value() == "p4", pg.get_by_label("Parcela de RA4").input_value())
+    caso("el lugar que nadie ha dicho qué es se enseña con lo que tiene, y se propone la parcela que se llama como su rancho", "RA4 ·" in t and "por decir" in t and pg.get_by_label("Parcela de RA4").input_value() == "p4", pg.get_by_label("Parcela de RA4").input_value())
     pg.get_by_label("Guardar qué es RA4").click(); pg.wait_for_timeout(700)
     ev = de(pg, "clave_parcela"); cl = de(pg, "clave_aprendida")
     caso("decir qué parcela es deja dicho que RA4 es una ubicación y cuál parcela es, con quién", len(ev) == 1 and ev[0]["datos"]["parcelaId"] == "p4" and any(c["datos"]["clave"] == "RA4" and c["datos"]["clase"] == "ubicacion" for c in cl), [e["datos"] for e in ev])
