@@ -250,6 +250,11 @@ with sync_playwright() as p:
     aj = [e for e in datos(A)["eventos"] if e["tipo"] == "ajuste" and e["datos"].get("clave") == "tarifa_externo_dia"]
     caso("el administrador pone la base para externos ($350): queda como cambio de regla, con quién la puso", len(aj) == 1 and aj[0]["datos"]["valor"] == 350 and "Lo puso ADMIN DE PRUEBA" in cuerpo(A), [e["datos"] for e in aj])
     subio(A); avanza(B, 1 / 60); recarga(B); B.wait_for_timeout(500)   # menos de 5 min: el teléfono del externo se cierra solo si nadie lo toca
+    # Con la máquina cargada, el teléfono del externo tarda en bajar la regla recién puesta: se espera a que la tenga
+    # (10 dic: falló en la batería y sola pasó dos de dos; era la espera fija de medio segundo, no la app).
+    for _ in range(60):
+        if any(e["tipo"] == "ajuste" and e["datos"].get("clave") == "tarifa_externo_dia" for e in (datos(B).get("eventos") or [])): break
+        B.wait_for_timeout(500)
     B.get_by_text("PARCELA DOS").first.click(); B.wait_for_timeout(400); B.get_by_text("Riego", exact=True).first.click(); B.wait_for_timeout(500); t = cuerpo(B)
     caso("con la base puesta, al externo se le sugiere $350 y se le dice que lo puede cambiar si se acordó otro", campo(B, "Pago por día").input_value() == "350" and "Lo de siempre es $350" in t, [campo(B, "Pago por día").input_value(), t[200:700]])
     campo(B, "Pago por día").fill("9000"); B.get_by_role("button", name="Continuar ›").click(); B.wait_for_timeout(500); B.get_by_role("button", name="✓ Enviar registro").click(); B.wait_for_timeout(3300)
