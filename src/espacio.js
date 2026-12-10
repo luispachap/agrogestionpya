@@ -57,6 +57,8 @@ export function llavesDe(espacio) {
     fallos: `agro_fallos_v8:${e}`,
     // Las propuestas de los documentos importados que todavía no confirma nadie (IndexedDB; no suben hasta confirmarse).
     importacion: `agro_importacion_v8:${e}`,
+    // Si este aparato lee en voz alta lo que contesta AgroGestión (src/vozRespuesta.js). Es de quien usa el aparato: no sube.
+    voz: `agro_voz_v8:${e}`,
   };
 }
 // Lo que se puede borrar al "reiniciar este teléfono": SÓLO lo de este espacio.

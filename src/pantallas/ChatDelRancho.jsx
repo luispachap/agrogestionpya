@@ -22,6 +22,7 @@ import { preparar as prepararOperaciones, confirmarDelChat, aclarar as aclararPr
 import { comoPuedeOir, dictar, grabar } from "../dictado.js";
 import { puedePasarATexto, pasarATexto, decirAvance, MODELO_DE_VOZ } from "../vozLocal.js";
 import { Ic } from "../icons.jsx";
+import { hayVoz, vozPrendida, prenderVoz, decir, callar } from "../vozRespuesta.js";
 import { estadoDeMensaje } from "../lecturas.js";
 import { leerLecturas, marcarLoMio, hayPalomitas } from "../lecturasRed.js";
 import { fmt, fechaLocal } from "../calculos";
@@ -203,6 +204,18 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
   const puedoEscribir = !!conv && puedeEscribirEn(conv, yo);
   // La conversación con AgroGestión: todo lo que ahí se escribe es para el asistente, sin tener que llamarlo.
   const conAsistente = esConAsistente(conv);
+  // AgroGestión contesta en voz alta si la persona lo prendió en este aparato (src/vozRespuesta.js). Sólo lo que llega DESPUÉS de abrir
+  // la conversación: al abrirla no se lee lo de antes.
+  const [enVoz, setEnVoz] = useState(() => vozPrendida(LLAVES.voz));
+  const ultimoDicho = useRef(null);
+  const ultimoDelAsistente = conAsistente ? [...mensajes].reverse().find(m => m.delAsistente) : null;
+  useEffect(() => { ultimoDicho.current = ultimoDelAsistente?.id || null; }, [conv?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!conAsistente || !ultimoDelAsistente || ultimoDelAsistente.id === ultimoDicho.current) return;
+    ultimoDicho.current = ultimoDelAsistente.id;
+    if (enVoz) decir(ultimoDelAsistente.texto);
+  }, [ultimoDelAsistente?.id, enVoz, conAsistente]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => callar(), [conv?.id]);
   // Lo dicho, visto por el camino común (el mismo de siempre): qué es, dónde queda, qué falta y quién lo confirma.
   const planDe = (m) => {
     const dichas = (m.propuestas || []).filter(x => typeof x.i === "number"); if (!dichas.length) return null;
@@ -717,6 +730,8 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
             <h2>{conv.titulo}</h2>
             <div className="msj-cabeza-s">{conAsistente ? "Asistente del sistema · sólo tú ves esta conversación" : esGrupo ? integrantes : "Conversación directa"}</div>
           </button>
+          {conAsistente && hayVoz() && <button className="msj-ico" aria-pressed={enVoz} aria-label={enVoz ? "Dejar de leer las respuestas en voz alta" : "Leer las respuestas en voz alta"} title={enVoz ? "Contesta en voz alta" : "Contesta sólo por escrito"}
+            onClick={() => { const n = !enVoz; prenderVoz(LLAVES.voz, n); setEnVoz(n); if (n) decir("Listo. Te contesto en voz alta."); }}><Ic name={enVoz ? "bocina" : "bocinaNo"} /></button>}
           <button className="msj-ico" aria-label="Opciones" onClick={() => setMenu(true)}><Ic name="dots" /></button>
         </div>
         {pendientes.cuantos > 0 && <button className="msj-pend" onClick={() => setHoja("pendientes")}><span>{pendientes.cuantos} por confirmar en esta conversación</span><span>Ver ›</span></button>}
