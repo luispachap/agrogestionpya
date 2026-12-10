@@ -102,7 +102,7 @@ test("sin_sesion_o_sin_perfil_no_se_sube_ni_se_ve_un_comprobante", async () => {
   assert.equal((await como(db, null, "select * from storage.objects")).filas.length, 0);
   assert.equal((await como(db, "intruso", "select * from storage.objects")).filas.length, 0);
   assert.equal((await como(db, "dueno", "select * from storage.objects")).filas.length, 1); // el dueño sí los ve
-  assert.ok(negado(await subir("dueno", "ddd.jpg", 1000)));                                   // pero no sube
+  assert.equal((await subir("dueno", "ddd.jpg", 1000)).ok, true);                             // y desde la hoja 63 también sube (las fotos de sus recorridos)
 });
 test("la_misma_foto_no_ocupa_dos_veces", async () => {
   const otra = await subir("finanzas", "aaa.jpg", 300000); // mismo nombre = misma huella
@@ -129,8 +129,8 @@ test("cuando_el_almacen_llega_al_tope_ya_no_acepta_archivos_nuevos", async () =>
 test("el_medidor_dice_cuanto_se_lleva_y_contra_que_tope", async () => {
   const c = (await como(db, "luis", "select consumo() as c")).filas[0].c;
   assert.ok(c.base_bytes > 0);
-  assert.equal(Number(c.archivos_bytes), 300000);
-  assert.equal(c.archivos_n, 1);
+  assert.equal(Number(c.archivos_bytes), 301000);
+  assert.equal(c.archivos_n, 2);
   assert.equal(c.limites.base_mb, 500); assert.equal(c.limites.archivos_mb, 1024);
   assert.equal(c.limites.ia_llamadas_mes, 150);
   assert.ok(c.tablas.length > 0, "el superadministrador ve el desglose por tabla");

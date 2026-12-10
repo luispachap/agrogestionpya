@@ -30,7 +30,8 @@ cambian (`"jornalero"`, `"jornal"`, `"destajo"`): se traducen al enseñarlos
 revisa todas las pantallas de todos los perfiles.
 
 Usuarios reales de la app:
-- **Rodolfo** (papá, dueño) — solo lectura, ve reportes y resúmenes.
+- **Rodolfo** (papá, dueño) — ve reportes y resúmenes y, desde el 9 dic, también participa: manda tareas, hace
+  recorridos, pide compras y escribe en Mensajes. No captura dinero.
 - **Migue** (hermano, finanzas) — usuario principal del módulo de corrida de ajo.
   Todo el diseño de ese módulo sale de cómo trabaja él en la bodega.
 - **Fito** (hermano, ingeniero agrónomo) — catálogo de agroquímicos y bitácora de
@@ -907,6 +908,18 @@ Usuarios reales de la app:
   `uuid` y `tieneComprobanteFiscal` (`confirmarDelChat`). El mismo folio fiscal ya capturado NO se propone otra vez;
   nómina, complemento de pago, nota de crédito, venta emitida por un titular, sin timbre o en otra moneda: se dice qué
   es y no se propone gasto. **De un PDF no se saca el total** (se pide el XML). Recorrido: `dicho_navegador` (75).
+- **DIRECCIÓN TAMBIÉN PARTICIPA Y EL AGRÓNOMO VE LOS COSTOS (Luis, 9 dic; hoja 63).** Dirección («él también quiere
+  estar involucrado»): Visitas (el recorrido; no diagnostica ni pide recomendaciones a la IA), Tareas, Solicitudes de
+  compra (pedir, no comprar), escribir y abrir conversaciones en Mensajes y su conversación con AgroGestión
+  (`ROLES_QUE_ESCRIBEN`, `ROLES_QUE_ABREN`, `ROLES_CON_ASISTENTE`), donde confirma necesidades, incidencias y notas. En
+  la base: `crear` en chat, tareas, solicitudes_compra, incidencias, eventos y archivos; `editar` en chat, tareas,
+  solicitudes_compra y archivos. **Sigue sin capturar dinero, sin tocar gente, parcelas ni almacén, sin borrar, y sin
+  ningún permiso por operación** (un pago que suba queda `rechazado`). El agrónomo («no puede ir por la vida ciego a
+  los costos… sería hasta insultante que se le esconda»): el panel de dinero y Reportes, SÓLO PARA VER, y en la base
+  `leer` ventas, deudas con proveedores y caja chica (para que el resultado no salga a medias). Con eso el asistente le
+  contesta lo gastado y el mapa le ofrece la capa de costo. **No ve** préstamos del personal, Pagos al personal, banco
+  ni socios, y no captura dinero. Ataques: `pruebas/base/direccion.test.mjs` (6); recorrido: `auditoria_direccion` (22).
+  No le quites nada de esto a ninguno de los dos sin que Luis lo diga.
 - Qué hacen otros programas agrícolas y qué se trajo de ellos: `docs/OTROS-PROGRAMAS.md`.
 - **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
   `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito

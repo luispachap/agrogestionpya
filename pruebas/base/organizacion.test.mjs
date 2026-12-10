@@ -23,14 +23,13 @@ test("la_hoja_no_le_dio_el_permiso_a_nadie", async () => {
 });
 
 test("sin_el_permiso_otorgado_nadie_captura_la_organizacion_ni_el_superadministrador", async () => {
-  for (const t of TIPOS) for (const q of ["encargado", "agronomo", "luis", "migue"]) {
+  for (const t of TIPOS) for (const q of ["encargado", "agronomo", "dueno", "luis", "migue"]) {   // Dirección ya guarda eventos (hoja 63), y tampoco tiene este permiso
     const r = await mete(q, `o-no-${q}-${t}`, t, UNIDAD);
     assert.ok(r.ok, `${q}/${t}: se guarda (la cola del teléfono no se atora) — ${r.error}`);
     const f = await fila(`o-no-${q}-${t}`);
     assert.equal(f.validacion, "rechazado", `${q}/${t}`); assert.equal(f.validacion_dice, "sin_permiso"); assert.equal(f.validado_por, CUENTAS[q], "quién lo subió lo dice la sesión");
   }
   assert.equal((await mete("finanzas", "o-fin", "org_unidad", UNIDAD)).ok, false, "quien no puede guardar eventos, ni eso");
-  assert.equal((await mete("dueno", "o-due", "org_unidad", UNIDAD)).ok, false);
   assert.equal((await mete("intruso", "o-int", "org_unidad", UNIDAD)).ok, false);
   assert.equal((await mete(null, "o-anon", "org_unidad", UNIDAD)).ok, false);
 });

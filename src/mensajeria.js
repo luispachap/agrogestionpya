@@ -77,7 +77,7 @@ export function crearConversacion({ clase, nombre = "", miembros = [], quien, cu
    El id es fijo por persona: la misma en todos sus aparatos. Mientras no se le ha escrito no existe en la base:
    `misConversaciones` la enseña igual (`virtual`) y nace con el primer mensaje. */
 export const CLASE_ASISTENTE = "asistente";
-export const ROLES_CON_ASISTENTE = ["admin", "encargado", "agronomo"];   // los que escriben mensajes Y pueden abrir una conversación
+export const ROLES_CON_ASISTENTE = ["admin", "encargado", "agronomo", "dueno"];   // los que escriben mensajes Y pueden abrir una conversación
 export const idConAsistente = (personaId) => `ev-conv-a-${String(personaId || "").replace(/[^A-Za-z0-9]/g, "")}`.slice(0, 120);
 export const esConAsistente = (c) => c?.clase === CLASE_ASISTENTE;
 export function abrirConAsistente({ quien, cuando, fecha }) {
@@ -112,10 +112,10 @@ export function conversacionesDe(eventos) {
 
 export const nombreDeMiembro = (m) => (m.tipo === "rol" ? NOMBRE_DE_GRUPO[m.rol] || m.rol : m.nombre || "Alguien");
 export const esParticipante = (c, persona) => !!persona?.id && (c?.miembros || []).some(m => (m.tipo === "rol" ? m.rol === persona.rol : m.id === persona.id));
-// Dirección lee y no escribe, como en el resto de la app (por confirmar con Luis si debe poder escribir mensajes).
-export const ROLES_QUE_ESCRIBEN = ["admin", "encargado", "agronomo", "finanzas"];
-// Abrir una conversación es un evento, y la base sólo deja crear eventos a estos perfiles (hoja 35).
-export const ROLES_QUE_ABREN = ["admin", "encargado", "agronomo"];
+// Dirección también escribe y abre conversaciones (Luis, 9 dic; hoja 63). Antes sólo leía.
+export const ROLES_QUE_ESCRIBEN = ["admin", "encargado", "agronomo", "finanzas", "dueno"];
+// Abrir una conversación es un evento, y la base sólo deja crear eventos a estos perfiles (hojas 35 y 63).
+export const ROLES_QUE_ABREN = ["admin", "encargado", "agronomo", "dueno"];
 export const puedeEscribir = (c, persona) => ROLES_QUE_ESCRIBEN.includes(persona?.rol) && esParticipante(c, persona);
 // `consultas` = consultas excepcionales vigentes (las otorga y las vence la base).
 export function puedeVer(c, persona, { consultas = [], ahora } = {}) {

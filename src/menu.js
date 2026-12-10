@@ -120,8 +120,10 @@ export const PANTALLAS_DE = {
   cuadrilla: ["compras", "mis", "reporte"],
   externo: ["mis", "reporte"],
   // El Calendario es también del agrónomo (Luis, 5 dic; hoja 60): es quien sabe qué hay sembrado. No ve el presupuesto.
-  agronomo: ["nutricion", "chat", "salidas", "mapa", "riego", "visitas", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "variedades"],
-  dueno: ["nutricion", "chat", "caja-bodega", "salidas", "mapa", "riego", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
+  // El agrónomo también ve los costos (Luis, 9 dic; hoja 63): el panel de dinero y los reportes, sólo para ver.
+  agronomo: ["nutricion", "chat", "salidas", "mapa", "riego", "visitas", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "panel-financiero", "reportes", "variedades"],
+  // Dirección también participa (Luis, 9 dic; hoja 63): manda tareas, hace recorridos y pide compras. No captura dinero.
+  dueno: ["nutricion", "chat", "caja-bodega", "salidas", "mapa", "riego", "visitas", "tareas", "solicitudes", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
   finanzas: ["chat", "caja-bodega", "salidas", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
 };
 
@@ -187,7 +189,7 @@ export const DE_FABRICA = {
   cuadrilla: { barra: ["mis", "compras", "reporte"], inicio: [] },
   externo: { barra: ["mis", "reporte"], inicio: [] },
   agronomo: { barra: ["aplicaciones", "panel-parcelas", "indicaciones"], inicio: ["aplicaciones", "indicaciones", "calendario", "compras-insumos", "solicitudes", "variedades", "operacion"] },
-  dueno: { barra: ["panel-financiero", "reportes", "panel-parcelas"], inicio: ["panel-financiero", "mano-obra", "resumen", "operacion", "reportes", "panel-parcelas"] },
+  dueno: { barra: ["panel-financiero", "reportes", "panel-parcelas"], inicio: ["panel-financiero", "visitas", "tareas", "solicitudes", "mano-obra", "resumen", "operacion", "reportes", "panel-parcelas"] },
   finanzas: { barra: ["solicitudes", "contabilidad", "nomina"], inicio: ["contabilidad", "mano-obra", "corrida", "nomina", "proyeccion", "embarque", "terminados"] },
 };
 

@@ -128,12 +128,15 @@ test("al_asistente_se_le_habla_por_su_nombre_y_si_no_se_queda_callado", () => {
   assert.match(respuestaDelAsistente({ plan }), /«Compramos clavos\.» — ¿Cuánto costó\?/);
 });
 
-test("direccion_lee_y_no_escribe_y_finanzas_participa_pero_no_abre_conversaciones", () => {
+// Luis, 9 dic (hoja 63): Dirección también participa. Antes sólo leía.
+test("direccion_tambien_escribe_y_abre_conversaciones_y_finanzas_participa_pero_no_abre", () => {
   const general = conversacionesDe([]).find(c => c.id === GENERAL), dueno = { id: "d1", nombre: "Dirección de Prueba", rol: "dueno" };
-  assert.deepEqual([puedeVer(general, dueno).ve, puedeEscribir(general, dueno)], [true, false]);
+  assert.deepEqual([puedeVer(general, dueno).ve, puedeEscribir(general, dueno)], [true, true]);
+  assert.equal(crearConversacion({ clase: "grupo", nombre: "Campo", miembros: [miguel], quien: dueno, ...sello() }).ok, true);
+  assert.equal(abrirConAsistente({ quien: dueno, ...sello() }).ok, true);
   assert.equal(puedeEscribir(general, finanzas), true);
   assert.equal(crearConversacion({ clase: "grupo", nombre: "Pagos", miembros: [miguel], quien: finanzas, ...sello() }).ok, false, "la base no le deja crear eventos: la app no se lo ofrece");
-  assert.deepEqual([ROLES_QUE_ESCRIBEN.includes("dueno"), ROLES_QUE_ABREN.includes("finanzas")], [false, false]);
+  assert.deepEqual([ROLES_QUE_ESCRIBEN.includes("dueno"), ROLES_QUE_ABREN.includes("dueno"), ROLES_QUE_ABREN.includes("finanzas")], [true, true, false]);
 });
 
 test("de_un_hallazgo_se_puede_preguntar_de_donde_salio_y_se_separa_lo_dicho_lo_interpretado_lo_confirmado_y_lo_registrado", () => {
@@ -203,8 +206,8 @@ test("la_conversacion_con_agrogestion_de_otra_persona_no_la_ve_nadie_ni_por_cons
   assert.equal(puedeVer(c, miguel, { consultas: [{ conversacion: c.id, usuario: miguel.id, motivo: "x", hasta: "2999-01-01T00:00:00Z" }] }).ve, false);
   // Y a miguel le sale la SUYA, no la del capataz.
   assert.deepEqual(misConversaciones({ eventos: [r.evento], mensajes: [], persona: miguel }).map(x => x.id), [idConAsistente(miguel.id), GENERAL]);
-  // Quien no escribe mensajes o no puede abrir conversaciones no la tiene (finanzas, dirección, personal de campo).
-  assert.deepEqual(ROLES_CON_ASISTENTE, ["admin", "encargado", "agronomo"]);
+  // Quien no puede abrir conversaciones no la tiene (finanzas, personal de campo). Dirección sí, desde la hoja 63.
+  assert.deepEqual(ROLES_CON_ASISTENTE, ["admin", "encargado", "agronomo", "dueno"]);
   assert.equal(abrirConAsistente({ quien: finanzas, ...sello() }).ok, false);
   assert.ok(!misConversaciones({ eventos: [], mensajes: [], persona: finanzas }).some(esConAsistente));
 });

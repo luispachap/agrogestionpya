@@ -52,15 +52,15 @@ export const OPERACIONES = {
   actividad: { nombre: "Trabajo de personas en una parcela", confirma: ["admin", "encargado"], dinero: true, requiereSesion: true, a: "Actividades", porque: "el registro de campo lo confirma el encargado" },
   cosecha: { nombre: "Cosecha", confirma: ["admin", "encargado"], dinero: false, a: "Cosechas", porque: "la cosecha la confirma el encargado" },
   gasto: { nombre: "Gasto", confirma: ["admin", "finanzas"], dinero: true, requiereSesion: true, a: "Egresos", porque: "un gasto lo confirma quien lleva las cuentas" },
-  necesidad: { nombre: "Algo que hace falta", confirma: ["admin", "encargado", "finanzas", "agronomo"], dinero: false, a: "Solicitudes de compra", porque: "pedir no es comprar: cualquiera con captura puede levantar la necesidad" },
-  incidencia: { nombre: "Incidencia", confirma: ["admin", "encargado", "agronomo"], dinero: false, a: "Incidencias", porque: "una incidencia la levanta quien la ve" },
+  necesidad: { nombre: "Algo que hace falta", confirma: ["admin", "encargado", "finanzas", "agronomo", "dueno"], dinero: false, a: "Solicitudes de compra", porque: "pedir no es comprar: cualquiera con captura puede levantar la necesidad" },
+  incidencia: { nombre: "Incidencia", confirma: ["admin", "encargado", "agronomo", "dueno"], dinero: false, a: "Incidencias", porque: "una incidencia la levanta quien la ve" },
   fertirriego: { nombre: "Indicación de fertirriego", confirma: ["admin", "agronomo", "encargado"], dinero: false, a: "Indicaciones", porque: "la indicación la confirma el agrónomo o quien la ejecuta" },
   // Lo dicho de un préstamo nace como SOLICITUD (prestamos.js): no es deuda, no es gasto y no descuenta nada.
   // Sin Finanzas: la base no le deja crear hechos (`permisos_rol`: eventos sin «crear»). Antes se le ofrecía, firmaba y se
   // quedaba sin subir. Dárselo es un permiso de la base, no de esta lista.
   prestamo: { nombre: "Solicitud de préstamo", confirma: ["admin", "encargado"], dinero: false, requiereSesion: true, a: "Préstamos, como solicitud por autorizar", porque: "pedir un préstamo no lo autoriza ni lo entrega" },
   // Sin Finanzas: la base no le deja escribir la bitácora (`permisos_rol`).
-  nota: { nombre: "Nota en la bitácora", confirma: ["admin", "encargado", "agronomo"], dinero: false, a: "Bitácora", porque: "una nota no mueve nada" },
+  nota: { nombre: "Nota en la bitácora", confirma: ["admin", "encargado", "agronomo", "dueno"], dinero: false, a: "Bitácora", porque: "una nota no mueve nada" },
 };
 // Lo que la gente va a decir y TODAVÍA no se registra por aquí. Se reconoce para decir a dónde ir; no se guarda parecido.
 export const POR_CONECTAR = [

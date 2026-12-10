@@ -1914,6 +1914,9 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             </>}
             {isAgronomo && <>
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
+              {/* El agrónomo también ve los costos (Luis, 9 dic; hoja 63). Sólo para ver. */}
+              {page === "panel-financiero" && <PanelFinanciero data={data} onClose={() => setPage("home")} />}
+              {page === "reportes" && <AdminReportes data={data} soloLectura={true} session={session} />}
               {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
@@ -1940,6 +1943,10 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onIr={irCon} onClose={() => setPage("home")} />}
               {page === "mano-obra" && <ManoDeObra data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "home" && <DuenoHome data={data} session={session} onNav={setPage} onLogout={cerrarSesion} />}
+              {/* Dirección también participa (Luis, 9 dic; hoja 63): recorridos, tareas y pedir compras. */}
+              {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
+              {page === "tareas" && <EncargadoTareas data={data} add={add} upd={upd} del={del} session={session} />}
+              {page === "solicitudes" && <SolicitudesCompra data={data} add={add} upd={upd} del={del} setInv={setInv} aplicarLote={aplicarLote} session={session} onClose={() => setPage("home")} />}
               {page === "panel-financiero" && <PanelFinanciero data={data} onClose={() => setPage("home")} />}
               {page === "reportes" && <AdminReportes data={data} soloLectura={true} session={session} />}
               {page === "panel-parcelas" && <PanelParcelas data={data} add={add} del={del} session={session} onClose={() => setPage("home")} />}

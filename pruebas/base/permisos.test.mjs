@@ -47,9 +47,12 @@ test("nadie_se_asciende_solo_a_superadministrador", async () => {
   }
   assert.equal(await cuenta(db, "select count(*) n from perfiles where rol = 'superadmin'"), 2);
 });
-test("el_agronomo_no_ve_el_dinero_ni_toca_gastos_ajenos_a_su_permiso", async () => {
-  for (const t of ["ingresos", "creditos", "prestamos", "cajachica", "estados_cuenta", "bolsas", "config_seguridad"])
+// Desde la hoja 63 (Luis, 9 dic) el agrónomo VE ventas, deudas con proveedores y caja chica. Sigue sin ver los préstamos
+// del personal, el banco, las bolsas ni los PIN; y no escribe dinero.
+test("el_agronomo_ve_los_costos_pero_no_los_prestamos_del_personal_ni_el_banco_y_no_escribe_dinero", async () => {
+  for (const t of ["prestamos", "estados_cuenta", "bolsas", "config_seguridad"])
     assert.equal((await como(db, "agronomo", `select * from ${t}`)).filas.length, 0, t);
+  for (const t of ["creditos", "cajachica"]) assert.ok(negado(await como(db, "agronomo", `insert into ${t} (id, datos) values ('x', '{}')`)), t);
   assert.ok(negado(await como(db, "agronomo", `insert into ingresos (id, datos) values ('x', '{}')`)));
   assert.ok(negado(await como(db, "agronomo", "delete from trabajadores")));
   // y lo suyo sí lo puede hacer
