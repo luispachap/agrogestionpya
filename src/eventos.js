@@ -86,6 +86,7 @@ export const OPERACION_DE = {
   pago_personal: "autorizar_pagos", pago_prestacion: "autorizar_pagos", pago_baja: "autorizar_pagos", abono_prestamo: "autorizar_pagos", prestamo_entrega: "autorizar_pagos", recibo_personal: "autorizar_pagos",
   prestamo_autorizacion: "autorizar_prestamos", prestamo_rechazo: "autorizar_prestamos", prestamo_saldo_inicial: "autorizar_prestamos",
   decision_jornada: "decidir_asistencia", horas_reconocidas: "decidir_asistencia",
+  socio_sueldo: "cambiar_reglas", socio_pago: "autorizar_pagos", socio_descuento: "autorizar_pagos",  // la cuenta de los socios (hoja 64)
   ajuste: "cambiar_reglas", salario_minimo: "cambiar_reglas", bono_personal: "autorizar_pagos", pago_bono: "autorizar_pagos", bono_revision: "autorizar_pagos",  // La organización y el catálogo de actividades (hoja 52): los captura sólo quien tiene el permiso OTORGADO.
   org_unidad: "configurar_organizacion", org_unidad_cambio: "configurar_organizacion", org_unidad_cierre: "configurar_organizacion", org_cargo: "configurar_organizacion", org_cargo_fin: "configurar_organizacion",
   org_adscripcion: "configurar_organizacion", org_adscripcion_fin: "configurar_organizacion", org_apoyo: "configurar_organizacion",
@@ -106,8 +107,10 @@ export const OPERACIONES = {
   configurar_organizacion: "Capturar la organización (áreas, equipos, responsables) y el catálogo de actividades y sus requisitos",
   // Banco y Socios (hoja 55). Pertenecer a Finanzas no lo da: se otorga a la cuenta. Sólo consulta, y sólo vale para Finanzas o Administración.
   consultar_banco_y_socios: "Consultar Banco y Socios (estados de cuenta, bolsas y la cuenta entre socios), sin capturar. Sólo vale para cuentas de Finanzas o de Administración",
+  // La cuenta de cada socio con el rancho (hoja 64): superadministración y Dirección la ven por serlo; a alguien más se le otorga.
+  ver_cuenta_socios: "Ver la cuenta de los socios con el rancho (sueldos, pagos y descuentos de la familia), sin capturar",
 };
-export const SOLO_OTORGADOS = ["ver_evidencia", "supervisar_conversaciones", "configurar_organizacion", "consultar_banco_y_socios"];
+export const SOLO_OTORGADOS = ["ver_evidencia", "supervisar_conversaciones", "configurar_organizacion", "consultar_banco_y_socios", "ver_cuenta_socios"];
 // Sin servidor (un aparato que no está conectado a ninguna nube, o las pruebas) no hay quién valide:
 // ahí mandan las reglas de la app. Con servidor, se exige el sello. Lo prende la app al arrancar.
 let conServidor = false;

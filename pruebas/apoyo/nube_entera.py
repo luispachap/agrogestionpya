@@ -110,6 +110,10 @@ class Nube:
         c = self.cuentas.get((r.headers.get("authorization") or "").replace("Bearer ", ""))
         # Una cuenta cuyas sesiones se cerraron en todos los aparatos no vuelve a ser nadie hasta que entre otra vez con su contraseña.
         return None if (c and c.get("cerrada") and not r.url.split("?")[0].endswith(("/auth/v1/user", "/auth/v1/logout"))) else c
+    # Como la hoja 64: los hechos de la cuenta de los socios (`socio_*`) sólo los ven, suben o tocan la superadministración,
+    # Dirección y quien tenga otorgado `ver_cuenta_socios`. A los demás ni les llegan.
+    def ve_socios(self, c):
+        return bool(c) and (c["rol"] in ("superadmin", "dueno") or "ver_cuenta_socios" in self.otorgados.get(c["id"], []))
     def sellar(self, f, c):
         viejo = self.t.setdefault("eventos", {}).get(f["id"])
         fila = {k: v for k, v in f.items() if k in ("id", "tipo", "fecha", "estado", "datos")}
@@ -237,6 +241,7 @@ class Nube:
             # Como la base: lo que el perfil no puede leer no le llega (lista vacía, sin error).
             if not puede(c, tabla, "leer"): return J(None if "vnd.pgrst.object" in (r.headers.get("accept") or "") else [])
             lista = sorted(filas.values(), key=lambda x: (x.get("actualizado") or "", str(x.get("id"))))
+            if tabla == "eventos" and not self.ve_socios(c): lista = [x for x in lista if not str(x.get("tipo") or "").startswith("socio_")]
             m = re.search(r"actualizado=gte\.([^&]+)", r.url)
             if m:
                 desde = m.group(1).replace("%3A", ":").replace("%2B", "+")
@@ -269,6 +274,7 @@ class Nube:
             # Actualizar: sólo los renglones que ya están y cumplen el filtro; si no hay ninguno, no pasa nada (lista vacía).
             for fid, ya in list(filas.items()):
                 if not filtros or not all(str(ya.get(k)) == v for k, v in filtros): continue
+                if tabla == "eventos" and str(ya.get("tipo") or "").startswith("socio_") and not self.ve_socios(c): continue
                 cambio = {**ya, **(entran[0] if entran and isinstance(entran[0], dict) else {}), "id": fid}
                 cambio = con_letra_chica(c, tabla, cambio, ya)
                 self.subidas.append((tabla, fid, c["rol"]))
@@ -289,6 +295,8 @@ class Nube:
             # de actualizar, que pide «editar».
             # Hoja 60: en las tablas cuya regla de alta lo acepta (parcelas), quien puede corregir y no dar de alta sube
             # encima del renglón que YA existe; uno nuevo no entra.
+            if tabla == "eventos" and str(f.get("tipo") or "").startswith("socio_") and not self.ve_socios(c):
+                self.rechazar(tabla, c, "cuenta de los socios sin permiso", f); return J({"code": "42501", "message": 'new row violates row-level security policy for table "eventos"'}, 403)
             puede_alta = puede(c, tabla, "crear") or (tabla in ALTA_ACEPTA_CORREGIR and f["id"] in filas and puede(c, tabla, "editar"))
             if not puede_alta or (f["id"] in filas and not solo_faltantes and not puede(c, tabla, "editar")):
                 self.rechazar(tabla, c, "sin permiso", f); return J({"code": "42501", "message": f'new row violates row-level security policy for table "{tabla}"'}, 403)

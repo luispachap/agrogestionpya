@@ -30,7 +30,8 @@ import { desfaseDe, selloDeReloj, estadoDelReloj } from "./reloj.js";
 // Pagos al personal: ausencias, lo que corresponde, lo entregado, lo pendiente y los recibos.
 import { ausenciasDe, semanaDe, pagosA, saldosDePrestamos, paraGuardarPrestamo, T_ABONO } from "./pagos.js";
 // Lo que se paga y no es una actividad en una parcela, las prestaciones y el cierre de la semana.
-import { baseDePersonas, pagadoSinActividad, fuentePersonal, fuentePrestaciones, fuenteBajas, fuenteBonos } from "./personal.js";
+import { baseDePersonas, pagadoSinActividad, fuentePersonal, fuentePrestaciones, fuenteBajas, fuenteBonos, fuenteSocios } from "./personal.js";
+import { renglonesDeSocios } from "./cuentaSocios.js";
 import { T_DETERMINADA, T_PAGO_PRESTACION, cuentaDe as cuentaDePrestaciones, renglonesAlCosto, determinadasRepetidas, T_SALDO_INICIAL, remuneracionesDe } from "./prestaciones.js";
 import { dondeEstoy, marcaDesdeSuTelefono, reglasDeGps, puedeChecarConGps } from "./gps.js";
 import { prestamosDe } from "./prestamos.js";
@@ -123,6 +124,7 @@ const SubirCatalogos = perezosa("SubirCatalogos", () => import("./pantallas/Subi
 const PaseLista = perezosa("PaseLista", () => import("./pantallas/PaseLista.jsx"), ["asistencia","pase-lista"]);
 const CuadrillasDelDia = perezosa("CuadrillasDelDia", () => import("./pantallas/CuadrillasDelDia.jsx"), ["cuadrillas-dia"]);
 const SociosYBolsas = perezosa("SociosYBolsas", () => import("./pantallas/SociosYBolsas.jsx"), ["socios"]);
+const CuentaSocios = perezosa("CuentaSocios", () => import("./pantallas/CuentaSocios.jsx"), ["cuenta-socios"]);
 const EncargadoCaja = perezosa("EncargadoCaja", () => import("./pantallas/EncargadoCaja.jsx"), ["caja"]);
 const RespaldoDatos = perezosa("RespaldoDatos", () => import("./pantallas/RespaldoDatos.jsx"), ["respaldo"]);
 const EncargadoTareas = perezosa("EncargadoTareas", () => import("./pantallas/EncargadoTareas.jsx"), ["tareas"]);
@@ -730,7 +732,9 @@ function normalizeData(d) {
     fuentePrestaciones({ renglones: renglonesAlCosto(fix.prestaciones.cuentas), base: __base, politica: __regla.prestaciones }),
     fuenteBajas({ renglones: renglonesDeBajas(__evBaja), base: __base, politica: ajusteVigente(fix.eventos, "ind_bajas").valor }),
     // Bonos e incentivos: cada uno con el tratamiento de costo que se le dio al otorgarlo.
-    fuenteBonos({ renglones: renglonesDeBonos(fix.eventos), base: __base })]);
+    fuenteBonos({ renglones: renglonesDeBonos(fix.eventos), base: __base }),
+    // Los sueldos de los socios: gasto general de administración (Luis, 10 dic). Sólo llegan a quien la base deja verlos.
+    fuenteSocios({ renglones: renglonesDeSocios(fix.eventos, __hoy), base: __base })]);
   fix.bonos = bonosDe(fix.eventos);
   // Quien ya tiene una baja registrada deja de salir como activo. No se escribe en su ficha: sale del evento.
   const __conBaja = (l) => (l || []).map(t => (__bajas.has(t.id) ? { ...t, activo: false, fechaBaja: __bajas.get(t.id).datos.fecha, _porBaja: true, _activoBase: t.activo, _fechaBajaBase: t.fechaBaja } : t));
@@ -1792,6 +1796,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} compartido={compartido} onClose={() => setPage("home")} />}
               {page === "banco" && <EstadoDeCuenta data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "socios" && <SociosYBolsas data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
+              {page === "cuenta-socios" && <CuentaSocios data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "aldia" && <AlDia data={data} onClose={() => setPage("home")} />}
               {page === "ganado" && <Ganado data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "bitacora" && <Bitacora data={data} onClose={() => setPage("home")} />}
@@ -1915,6 +1920,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             {isAgronomo && <>
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {/* El agrónomo también ve los costos (Luis, 9 dic; hoja 63). Sólo para ver. */}
+              {page === "cuenta-socios" && <CuentaSocios data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "panel-financiero" && <PanelFinanciero data={data} onClose={() => setPage("home")} />}
               {page === "reportes" && <AdminReportes data={data} soloLectura={true} session={session} />}
               {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
@@ -1944,6 +1950,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "mano-obra" && <ManoDeObra data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "home" && <DuenoHome data={data} session={session} onNav={setPage} onLogout={cerrarSesion} />}
               {/* Dirección también participa (Luis, 9 dic; hoja 63): recorridos, tareas y pedir compras. */}
+              {page === "cuenta-socios" && <CuentaSocios data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "tareas" && <EncargadoTareas data={data} add={add} upd={upd} del={del} session={session} />}
               {page === "solicitudes" && <SolicitudesCompra data={data} add={add} upd={upd} del={del} setInv={setInv} aplicarLote={aplicarLote} session={session} onClose={() => setPage("home")} />}

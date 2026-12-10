@@ -408,6 +408,14 @@ export const TUTORIALES = {
       { titulo: "La cuenta entre socios", texto: "Quién pagó algo del rancho con lo suyo, y quién tiene dinero del rancho en su cuenta." },
     ],
   },
+  "cuenta-socios": {
+    version: 1, titulo: "Cuenta de los socios",
+    pasos: [
+      { titulo: "Lo que gana cada quien", texto: "El sueldo por semana se genera solo cada sábado, se trabaje lo que se trabaje. Sólo lo que paga el rancho." },
+      { titulo: "Lo que se le paga", texto: "Cada pago se anota con su fecha y cómo se entregó. Lo que se le debe sale solo." },
+      { titulo: "Un descuento", texto: "Si alguien decide quitarle algo de una semana, se anota con su motivo y su nombre. Nunca nace solo." },
+    ],
+  },
   deudas: {
     version: 1, titulo: "Deudas",
     pasos: [

@@ -1772,7 +1772,7 @@ export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = f
   const saltar = () => { const n = [...saltadas, p.id]; SALTADAS[yo] = n; setSaltadas(n); setR({}); setBusca(""); setDice(null); };
   const volver = () => { SALTADAS[yo] = []; setSaltadas([]); setDice(null); };
   const guardar = (resp) => {
-    const res = contestar(p, resp, { data, quien, hoy, ahora: new Date().toISOString() });
+    const res = contestar(p, resp, { data, quien, hoy, ahora: new Date().toISOString(), puede: (op) => puedeOp(op) });
     if (!res.ok) { setDice({ ok: false, txt: res.dice }); return; }
     for (const w of res.escribir) (w.accion === "add" ? add : upd)(w.sec, w.registro);
     setR({}); setBusca("");
@@ -1863,6 +1863,16 @@ export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = f
           <button className="acc-link" style={{ padding: "8px 0 0" }} onClick={() => setR({})}>‹ Fue otra cosa</button>
         </>}
 
+        {p.forma === "socio" && !r.parte && <div className="preg-opciones preg-columna">
+          <button className="preg-op" onClick={() => guardar({ completa: true, medio: "efectivo" })}>Sí, completa, en efectivo</button>
+          <button className="preg-op" onClick={() => guardar({ completa: true, medio: "transferencia" })}>Sí, completa, por transferencia</button>
+          <button className="preg-op" onClick={() => setR({ parte: true, medio: "efectivo" })}>Sólo una parte</button>
+          <button className="preg-op preg-op-suave" onClick={saltar}>Todavía no</button>
+        </div>}
+        {p.forma === "socio" && r.parte && <form className="inp-row" onSubmit={e => { e.preventDefault(); guardar({ monto: r.monto, medio: r.medio }); }}>
+          <input className="inp" type="number" min="0" step="0.01" placeholder="¿Cuánto?" aria-label={`Cuánto se le entregó a ${p.sobre.nombre}`} value={r.monto ?? ""} onChange={e => setR({ ...r, monto: e.target.value })} />
+          <button className="btn btn-accent" style={{ width: "auto", padding: "0 18px", alignSelf: "stretch", minHeight: 46 }}>Guardar</button>
+        </form>}
         {p.forma === "banco" && !r.escribir && <div className="preg-opciones preg-columna">
           {p.candidatos.length > 0 && <div className="text-xs text-muted">{p.varias ? `Cuadran ${p.candidatos.length} registros igual de bien: escoge cuál es (dos pagos del mismo importe también cuadran).` : "Esto ya capturado cuadra:"}</div>}
           {p.candidatos.map(c => <button key={c.id} className="preg-op" onClick={() => guardar({ tipo: "capturado", id: c.id })}>Es {c.dice}<small style={{ display: "block", fontWeight: 400 }}>{c.porque}</small></button>)}

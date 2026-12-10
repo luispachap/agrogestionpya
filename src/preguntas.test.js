@@ -201,7 +201,7 @@ test("los_meses_que_se_ofrecen_cruzan_el_cambio_de_ano", () => {
 test("el_modulo_de_preguntas_no_guarda_nada_ni_toca_permisos", () => {
   const src = readFileSync(new URL("./preguntas.js", import.meta.url), "utf8");
   assert.ok(!/localStorage|supabase|setData|fetch\(/.test(src.replace(/\/\/[^\n]*/g, "")), "es puro: dice qué escribir, no lo escribe");
-  assert.deepEqual(Object.keys(CLASES).sort(), ["banco", "destino", "etiqueta", "hectareas", "ingreso", "siembra"]);
+  assert.deepEqual(Object.keys(CLASES).sort(), ["banco", "destino", "etiqueta", "hectareas", "ingreso", "siembra", "socio"]);
 });
 
 test("cuantas_faltan_se_cuenta_con_las_suyas_y_si_no_tiene_con_las_del_campo", () => {

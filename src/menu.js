@@ -73,6 +73,7 @@ export const FUNCIONES = {
   importar: f("dinero", "🗂️", "Importar documentos", "Muchos papeles de un jalón: facturas, hojas, PDF"),
   banco: f("dinero", "🏦", "Banco", "Estado de cuenta"),
   socios: f("dinero", "👥", "Socios", "Quién puso y quién sacó"),
+  "cuenta-socios": f("dinero", "💵", "Cuenta de los socios", "Sueldos de la familia, lo pagado y lo que se debe"),
   deudas: f("dinero", "🏦", "Deudas", "Créditos y pagos"),
   proyeccion: f("dinero", "📅", "Semana", "Qué se va a necesitar"),
   reportes: f("dinero", "📈", "Reportes", "Por cultivo y parcela"),
@@ -111,7 +112,7 @@ export const FUNCIONES = {
 // Qué puede abrir cada perfil. Tiene que coincidir con lo que App.jsx sabe
 // pintarle a ese perfil: una prueba lo compara contra el propio App.jsx.
 export const PANTALLAS_DE = {
-  admin: ["nutricion", "mapa", "caja-bodega", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
+  admin: ["cuenta-socios", "nutricion", "mapa", "caja-bodega", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
   // Banco, Socios y ¿Alcanza? (saldos de las cuentas) NO son del encargado: decisión de Luis, 22 nov. También lo niega la base (hoja 54).
   encargado: ["mapa", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "jornadas", "credenciales", "aprobacion-externos", "asistencia", "bitacora", "caja", "chat", "corrida", "cosechas", "salidas", "dron", "eldia", "estibas", "fito", "ganado", "operacion", "papeles", "pase-lista", "personal", "registrar-actividad", "registro-masivo", "solicitudes", "tareas", "entregas", "vales"],
   // Luis, 22 nov: sólo un encargado o superior marca la asistencia de otros. El trabajador ya no tiene el pase de lista
@@ -121,9 +122,9 @@ export const PANTALLAS_DE = {
   externo: ["mis", "reporte"],
   // El Calendario es también del agrónomo (Luis, 5 dic; hoja 60): es quien sabe qué hay sembrado. No ve el presupuesto.
   // El agrónomo también ve los costos (Luis, 9 dic; hoja 63): el panel de dinero y los reportes, sólo para ver.
-  agronomo: ["nutricion", "chat", "salidas", "mapa", "riego", "visitas", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "panel-financiero", "reportes", "variedades"],
+  agronomo: ["cuenta-socios", "nutricion", "chat", "salidas", "mapa", "riego", "visitas", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "panel-financiero", "reportes", "variedades"],
   // Dirección también participa (Luis, 9 dic; hoja 63): manda tareas, hace recorridos y pide compras. No captura dinero.
-  dueno: ["nutricion", "chat", "caja-bodega", "salidas", "mapa", "riego", "visitas", "tareas", "solicitudes", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
+  dueno: ["cuenta-socios", "nutricion", "chat", "caja-bodega", "salidas", "mapa", "riego", "visitas", "tareas", "solicitudes", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
   finanzas: ["chat", "caja-bodega", "salidas", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
 };
 
@@ -143,7 +144,7 @@ export const FAMILIAS = [
   fam("ajo", "🚛", "Ventas de ajo", "Camiones, cobros y clientes", [["embarque", "Salida de camión"], ["consignaciones", "Por cobrar"], ["comercializacion", "Clientes y precios"], ["caja-bodega", "Caja de la bodega"]]),
   fam("dinero", "💵", "Finanzas", "Ingresos, egresos, caja chica y deudas", [["contabilidad", "Finanzas"], ["movimientos", "Movimientos"], ["caja", "Caja chica"], ["deudas", "Deudas"]]),
   fam("dinero", "📷", "Documentos", "Tickets, facturas y papeles de un jalón", [["papeles", "Papeles"], ["importar", "Importar"]]),
-  fam("dinero", "🏦", "Banco y socios", "Estados de cuenta, socios y si alcanza", [["banco", "Banco"], ["socios", "Socios"], ["aldia", "¿Alcanza?"]]),
+  fam("dinero", "🏦", "Banco y socios", "Estados de cuenta, socios y si alcanza", [["banco", "Banco"], ["socios", "Socios"], ["cuenta-socios", "Sueldos"], ["aldia", "¿Alcanza?"]]),
   fam("dinero", "💰", "¿Cómo vamos?", "El dinero del año, la semana y lo que viene", [["panel-financiero", "¿Cómo vamos?"], ["resumen", "Resumen"], ["proyeccion", "Semana"]]),
   fam("dinero", "📈", "Reportes", "Por cultivo, parcela, temporada y pólizas", [["reportes", "Reportes"], ["ciclos", "Temporadas"], ["contpaqi", "ContPAQi"]]),
   fam("almacen", "📦", "Almacén", "Lo que hay, quién lo trae y el conteo", [["inventario", "Inventario"], ["entregas", "Entregas"], ["vales", "Conteo y mermas"]]),

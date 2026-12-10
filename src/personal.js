@@ -129,3 +129,6 @@ export const fuenteBajas = ({ renglones, base, politica }) => armar({ fuente: "b
 // Bonos e incentivos (`renglones`: los de `renglonesDeBonos`). Cada bono trae SU tratamiento de costo, que se decidió al otorgarlo.
 export const fuenteBonos = ({ renglones, base }) => armar({ fuente: "bonos", nombre: "Bonos e incentivos al personal", items: renglones, base, politica: (_c, it) => it.tratamiento, categoriaGeneral: "bonos",
   texto: (it) => `${it.nombre || "Alguien"} · ${it.que} · ${it.detalle}` });
+// Los sueldos de los socios (`renglonesDeSocios`): gasto general de administración, siempre. No suben ninguna parcela.
+export const fuenteSocios = ({ renglones, base }) => armar({ fuente: "socios", nombre: "Sueldos de los socios", items: renglones, base, politica: () => "general", categoriaGeneral: "sueldos_socios",
+  texto: (it) => `${it.nombre || "Un socio"} · ${it.que} · ${it.detalle}` });

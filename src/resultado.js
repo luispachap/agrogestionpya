@@ -162,6 +162,7 @@ export function flujoDeEfectivo({ ingresos = [], egresos = [], compras = [], ent
     else if (e.tipo === "pago_prestacion") reg(e.fecha, "egresos", "pagos_prestaciones", m);
     else if (e.tipo === "pago_baja") reg(e.fecha, "egresos", "pagos_bajas", m);
     else if (e.tipo === "pago_bono") reg(e.fecha, "egresos", "pagos_bonos", m);
+    else if (e.tipo === "socio_pago") reg(e.fecha, "egresos", "pagos_socios", m);
     else if (e.tipo === "prestamo_entrega") reg(e.fecha, "egresos", "prestamos_entregados", m);
     // Un abono que sale de lo que ganó en la semana no es dinero que entra: ya se le entregó de menos. Sólo el abono aparte.
     else if (e.tipo === "abono_prestamo" && !e.datos?.semana) reg(e.fecha, "ingresos", "abonos_prestamos", m);
@@ -174,5 +175,5 @@ export function flujoDeEfectivo({ ingresos = [], egresos = [], compras = [], ent
   return { meses: lista, ingresos: S(lista.map(m => m.ingresos)), egresos: S(lista.map(m => m.egresos)), neto: acumulado, ventasSinDinero: sinDinero };
 }
 export const NOMBRE_DE_FLUJO = { ventas: "ingresos capturados", creditos: "créditos recibidos", abonos_prestamos: "abonos de préstamos al personal", gastos: "gastos capturados", compras: "compras del personal", almacen: "compras para el almacén",
-  abonos_creditos: "abonos a créditos", pagos_personal: "pagos al personal", pagos_prestaciones: "pagos de prestaciones", pagos_bajas: "pagos de bajas", pagos_bonos: "pagos de bonos", prestamos_entregados: "préstamos entregados al personal",
+  abonos_creditos: "abonos a créditos", pagos_personal: "pagos al personal", pagos_prestaciones: "pagos de prestaciones", pagos_bajas: "pagos de bajas", pagos_bonos: "pagos de bonos", pagos_socios: "sueldos pagados a los socios", prestamos_entregados: "préstamos entregados al personal",
   caja_por_clasificar: "salidas de caja chica por clasificar", caja_por_ligar: "salidas de caja chica por ligar a su préstamo o pago" };

@@ -22,8 +22,9 @@ import { queFalta } from "./arranque.js";
 import { claseDeInsumo, DESTINOS_DE_INSUMO } from "./resultado.js";
 import { renglonesAplicables } from "./lectura.js";
 import { siembraNueva } from "./ciclos.js";
-import { fmt, estaCancelado, vivos } from "./calculos.js";
+import { fmt, estaCancelado, vivos, periodoEnPalabras, sumarDias } from "./calculos.js";
 import { proponerConciliacion } from "./banco.js";
+import { semanasPorPagar, pagarASocio, T_SUELDO_SOCIO } from "./cuentaSocios.js";
 
 const MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export const mesEnPalabras = (m) => (/^\d{4}-\d{2}$/.test(m || "") ? `${MES[Number(m.slice(5)) - 1]} de ${m.slice(0, 4)}` : "");
@@ -35,6 +36,7 @@ export const EN_DESCANSO = "En descanso";
 // De quién es cada clase de pregunta. El primero es quien la sabe; a los demás les sale después, dicho de quién es.
 export const CLASES = {
   destino:   { de: ["admin"], dice: "Dinero por clasificar" },
+  socio:     { de: ["admin"], dice: "Los sueldos de los socios" },
   banco:     { de: ["admin"], dice: "Un movimiento del banco" },
   ingreso:   { de: ["admin"], dice: "La gente" },
   etiqueta:  { de: ["agronomo", "admin"], dice: "La etiqueta de un producto" },
@@ -48,7 +50,8 @@ const DE_QUIEN = { agronomo: "el agrónomo", admin: "la administración" };
 // suele saber; la fecha de ingreso de cada quien va DESPUÉS, porque casi siempre hay que ir a buscarla en un papel y una
 // pregunta que no se puede contestar de memoria, puesta al frente, hace que se cierre la tarjeta y ya no se vea lo demás.
 // Los movimientos del banco van después de lo del campo: pueden ser muchos (un mes entero) y no deben tapar lo demás.
-const ORDEN = { admin: ["destino", "etiquetaYa", "siembra", "hectareas", "banco", "ingreso", "etiqueta"], agronomo: ["etiquetaYa", "siembra", "hectareas", "etiqueta"] };
+// Los sueldos de los socios van justo después: se saben de memoria y, si no se dicen, la cuenta de la familia se atrasa.
+const ORDEN = { admin: ["destino", "socio", "etiquetaYa", "siembra", "hectareas", "banco", "ingreso", "etiqueta"], agronomo: ["etiquetaYa", "siembra", "hectareas", "etiqueta"] };
 const CON_ETIQUETA = ["agroquimico", "nutricion"];   // lo mismo que señala el Inventario («Falta de la etiqueta»)
 const vivo = (x) => x && x.activo !== false && !x.cancelado && !x._borrado;
 
@@ -66,7 +69,7 @@ export function preguntasDe(data = {}, { rol, hoy } = {}) {
   const parcelas = (data.parcelas || []).filter(vivo), ranchoDe = new Map(parcelas.map(p => [p.id, p.ranchoId || ""]));
   const nombreRancho = (id) => (data.ranchos || []).find(r => r.id === id)?.nombre || "";
   const deOtro = (clase) => (CLASES[clase].de[0] === rol ? null : DE_QUIEN[CLASES[clase].de[0]]);
-  const por = { destino: [], banco: [], ingreso: [], etiquetaYa: [], etiqueta: [], siembra: [], hectareas: [] };
+  const por = { destino: [], socio: [], banco: [], ingreso: [], etiquetaYa: [], etiqueta: [], siembra: [], hectareas: [] };
 
   // ── Qué hay sembrado: la parcela de la que nunca se ha dicho nada (ni ciclo ni cultivo anotado) ──
   const sinCultivo = f.parcelas.filter(x => x.falta.includes("cultivo"));
@@ -119,6 +122,15 @@ export function preguntasDe(data = {}, { rol, hoy } = {}) {
       parcelas: parcelas.map(p => ({ id: p.id, nombre: p.nombre })) });
   }
 
+  // ── La semana de un socio que ya se generó (llegó su sábado) y nadie ha dicho que se pagó (Luis, 10 dic) ──
+  for (const x of semanasPorPagar(data.eventos || [], hoy)) {
+    const s = x.semana, ultimo = [...(data.eventos || [])].filter(e => e.tipo === T_SUELDO_SOCIO && e.datos?.socioId === x.socioId && e.estado !== "cancelado").pop();
+    if (!ultimo) continue;
+    por.socio.push({ id: `socio:${x.socioId}:${s.lunes}`, clase: "socio", forma: "socio", sobre: { sec: "eventos", id: ultimo.id, nombre: x.nombre }, socioId: x.socioId, semana: s.lunes, falta: s.falta,
+      texto: `¿Ya se le pagó a ${x.nombre} su semana ${periodoEnPalabras(s.lunes, sumarDias(s.lunes, 6)).replace(/ de \d{4}$/, "")}?`,
+      detalle: [`${s.falta === s.generado ? "Son" : "Le faltan"} ${fmt(s.falta)}${x.cuantas > 1 ? ` · tiene ${x.cuantas} semanas sin pagar (${fmt(x.debe)})` : ""}`] });
+  }
+
   // ── Un movimiento del banco SIN EXPLICACIÓN (de un estado de cuenta que cuadró): ninguno se queda sin nombre ──
   for (const p of movimientosPorExplicar(data, hoy)) por.banco.push(p);
 
@@ -169,13 +181,24 @@ export const idDeSiembraDicha = (parcelaId, cultivoId, mes) => `si-dicho-${parce
 
 // QUÉ SE ESCRIBE con una respuesta. No guarda nada: devuelve `escribir` (alta o corrección, en orden) y lo que se le
 // dice a la persona. Lo que no se puede guardar se dice con su porqué (`ok: false`), y no se guarda a medias.
-export function contestar(pregunta, respuesta = {}, { data = {}, quien, hoy, ahora } = {}) {
+export function contestar(pregunta, respuesta = {}, { data = {}, quien, hoy, ahora, puede } = {}) {
   const no = (dice) => ({ ok: false, dice, escribir: [] });
   if (!pregunta || !CLASES[pregunta.clase]) return no("No se reconoce la pregunta.");
   if (!CLASES[pregunta.clase].de.includes(quien?.rol)) return no("Esta pregunta no es para este perfil.");
   const de = (sec, id) => (data[sec] || []).find(x => x.id === id);
   const reg = de(pregunta.sobre.sec, pregunta.sobre.id);
   if (!reg) return no("Eso ya no existe: quizá alguien lo quitó.");
+
+  if (pregunta.clase === "socio") {
+    const vigente = semanasPorPagar(data.eventos || [], hoy).find(x => x.socioId === pregunta.socioId);
+    if (!vigente || vigente.semana.lunes !== pregunta.semana) return no("Esa semana ya está anotada como pagada.");
+    const monto = respuesta.completa ? vigente.semana.falta : Number(String(respuesta.monto ?? "").replace(",", "."));
+    if (!(monto > 0)) return no("Escribe cuánto se le entregó.");
+    const r = pagarASocio({ permitido: puede ? puede("autorizar_pagos") : undefined, eventos: data.eventos || [], socioId: pregunta.socioId, monto, medio: respuesta.medio || "efectivo",
+      nota: "contestado en la pregunta del inicio", hoy, quien, cuando: ahora || new Date().toISOString(), fecha: hoy });
+    if (!r.ok) return no(r.dice);
+    return { ok: true, escribir: [{ accion: "add", sec: "eventos", registro: r.evento }], dice: `Anotado: se le pagaron ${fmt(monto)} a ${pregunta.sobre.nombre}.${r.avisos?.length ? " " + r.avisos.join(" ") : ""}` };
+  }
 
   if (pregunta.clase === "siembra") {
     if (respuesta.descanso) return { ok: true, escribir: [{ accion: "upd", sec: "parcelas", registro: { ...reg, cultivo: EN_DESCANSO } }], dice: `Anotado: en ${reg.nombre} no hay nada sembrado por ahora. Cuando se siembre, se dice en el Calendario.` };

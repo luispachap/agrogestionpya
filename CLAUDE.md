@@ -920,6 +920,19 @@ Usuarios reales de la app:
   contesta lo gastado y el mapa le ofrece la capa de costo. **No ve** préstamos del personal, Pagos al personal, banco
   ni socios, y no captura dinero. Ataques: `pruebas/base/direccion.test.mjs` (6); recorrido: `auditoria_direccion` (22).
   No le quites nada de esto a ninguno de los dos sin que Luis lo diga.
+- **`src/cuentaSocios.js` + «Cuenta de los socios» (página `cuenta-socios`, familia Banco y socios): LA CUENTA DE CADA
+  SOCIO CON EL RANCHO (Luis, 10 dic; hoja 64).** El sueldo de un socio (sólo lo que paga el rancho) es fijo por semana
+  desde un lunes (`socio_sueldo`, cambiar_reglas; cambiarlo es otro con otro «desde»; cero = deja de cobrar) y se GENERA
+  cada sábado se trabaje lo que se trabaje; `socio_descuento` (una semana, con motivo, autorizar_pagos) baja lo generado;
+  `socio_pago` (autorizar_pagos) baja la deuda y no es costo. Lo que se debe se CALCULA (`cuentasDeSocios`; los pagos tapan
+  la semana más vieja). Costo = gasto general de administración (fuente `socios`, categoría `sueldos_socios`), nunca a
+  una parcela; el pago va al flujo (`pagos_socios`). Se empezó de cero: lo de antes se acomoda por fuera. El sábado la
+  administración contesta en el inicio si ya se pagó a cada quien (clase `socio` de `preguntas.js`). **QUIÉN LO VE LO
+  DECIDE LA BASE**: superadministración, Dirección y quien tenga otorgado `ver_cuenta_socios` (sólo otorgado); a ningún
+  otro teléfono le llegan los hechos `socio_*` (la regla de `eventos` se cambió sólo para esos tipos). **Nunca pongas
+  nombres ni sueldos reales en el código ni en las pruebas** (el repositorio es público; un control automático detuvo
+  un guardado por eso). Ataques: `pruebas/base/socios.test.mjs` (6); recorrido: `auditoria_socios` (29). Hoja 64 sin
+  instalar hasta que Luis esté presente.
 - Qué hacen otros programas agrícolas y qué se trajo de ellos: `docs/OTROS-PROGRAMAS.md`.
 - **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
   `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito

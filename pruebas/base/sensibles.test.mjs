@@ -38,9 +38,17 @@ test("ni_escribiendo_el_sello_a_mano_se_autoriza_solo", async () => {
 
 test("todos_los_tipos_sensibles_se_rechazan_sin_permiso_y_se_autorizan_al_superadministrador", async () => {
   const tipos = (await verdad(db, "select tipo from operaciones_sensibles where not solo_otorgado order by tipo")).map(x => x.tipo);   // las «sólo otorgadas» de la hoja 52 tienen su propia prueba
-  assert.equal(tipos.length, 26);   // 24 de dinero y reglas (la 24ª: lo que ya se debía al arrancar, hoja 57) + 2 de la mensajería (hoja 46), que además piden estar otorgados
+  // 24 de dinero y reglas (la 24ª: lo que ya se debía al arrancar, hoja 57) + 2 de la mensajería (hoja 46), que además piden
+  // estar otorgados, + 3 de la cuenta de los socios (hoja 64).
+  assert.equal(tipos.length, 29);
   for (const t of tipos) {
     const datos = { ...PAGO };
+    // La cuenta de los socios (hoja 64): a quien no la ve, ni siquiera le deja subir el hecho (su propia prueba: socios.test).
+    if (t.startsWith("socio_")) {
+      assert.equal((await mete("encargado", `s-no-${t}`, t, datos)).ok, false, t); assert.equal((await mete("agronomo", `s-ag-${t}`, t, datos)).ok, false, t);
+      assert.ok((await mete("luis", `s-si-${t}`, t, datos)).ok); assert.equal((await fila(`s-si-${t}`)).validacion, "autorizado", t);
+      continue;
+    }
     assert.ok((await mete("encargado", `s-no-${t}`, t, datos)).ok); assert.equal((await fila(`s-no-${t}`)).validacion, "rechazado", t);
     assert.ok((await mete("agronomo", `s-ag-${t}`, t, datos)).ok); assert.equal((await fila(`s-ag-${t}`)).validacion, "rechazado", t);
     assert.ok((await mete("luis", `s-si-${t}`, t, datos)).ok); assert.equal((await fila(`s-si-${t}`)).validacion, "autorizado", t);

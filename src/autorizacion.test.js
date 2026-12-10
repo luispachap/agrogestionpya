@@ -23,6 +23,12 @@ test("la_lista_de_operaciones_sensibles_de_la_app_es_la_misma_que_la_de_la_base"
   // La hoja 57 agrega lo que ya se debía al arrancar.
   const sql57 = readFileSync(new URL("../supabase/57-lo-que-ya-debian-al-arrancar.sql", import.meta.url), "utf8");
   for (const m of sql57.slice(sql57.indexOf("insert into operaciones_sensibles"), sql57.indexOf("on conflict (tipo)")).matchAll(/\('([a-z_]+)',\s+'([a-z_]+)',\s+(true|false)\)/g)) enBase[m[1]] = m[2];
+  // La hoja 64 agrega la cuenta de los socios (cuatro columnas; la consulta es un permiso sólo otorgado, no un hecho).
+  const sql64 = readFileSync(new URL("../supabase/64-cuenta-de-los-socios.sql", import.meta.url), "utf8");
+  for (const m of sql64.slice(sql64.indexOf("insert into operaciones_sensibles"), sql64.indexOf("on conflict (tipo)")).matchAll(/\('([a-z_]+)',\s+'([a-z_]+)',\s+(true|false),\s+(true|false)\)/g)) {
+    if (m[1].startsWith("consulta_")) { assert.ok(SOLO_OTORGADOS.includes(m[2])); continue; }
+    enBase[m[1]] = m[2];
+  }
   assert.deepEqual(enBase, OPERACION_DE);
   for (const op of new Set(Object.values(OPERACION_DE))) assert.ok(OPERACIONES[op], `falta el nombre en pantalla de ${op}`);
 });
