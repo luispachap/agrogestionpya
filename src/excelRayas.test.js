@@ -149,8 +149,11 @@ const S26 = [
   [1, "PERSONA UNO", "", "A16 RA4 AJOS", "", "A16  SF3 AJOS", "", "QUITA HILO", "", "VACASIONES", "", "G01 TRACTOR AZUL", "", "A23 GEN", "", 1234, "", "", "", "", "", "", "#16", "A16", "REGAR"],
   [2, "PERSONA DOS", "", "A 10 BOD CHILES", "", "", "", "A12 SINTILLA RA3", "", "", "", "", "", "", "", 999, "", "", "", "", "", "", "#33", "GO1", "ARREGLAR MAQUINARIA"],
   ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "#31", "FAJ", "FALTA", "JUSTIFICADA"],
-  ["INGRESOS"], [123, "COMIENZA LA SEMANA"],
-  ["DEUDA ANTERIOR", "ABONOS", "PRESTAMO"], ["PERSONA UNO", 4000],
+  ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", 700, "", "PERSONA TRES", "PRESTAMO"],
+  ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", 2933],
+  ["", "INGRESOS", "", "", "", "GASTOS"], ["", 50000, "LO DEJO EL PATRON PARA RAYAS", "", "", 2933, "DE RAYAS"], ["", 123, "COMIENZA LA SEMANA", "", "", 350, "GAS PARA", "MONTACARGAS"],
+  ["", "", "", "", 50123, ""], ["", "", "", "SOBRAN", 46840],
+  [], ["", "DEUDA ANTERIOR", "ABONOS", "PRESTAMO", "SALDO"], ["PERSONA UNO", 4000, 500, "", 3500, "PRESTAMO"],
 ];
 test("la_raya_de_2026_se_lee_con_su_semana_su_clave_su_lugar_y_su_cultivo_sin_tocar_el_pago", () => {
   assert.deepEqual(fechasDeSemana("SEMANA DEL 5 AL 10 DE ENERO 2026"), { desde: "2026-01-05", hasta: "2026-01-10" });
@@ -161,11 +164,25 @@ test("la_raya_de_2026_se_lee_con_su_semana_su_clave_su_lugar_y_su_cultivo_sin_to
   const uno = s.registros.filter(r => r.nombre === "PERSONA UNO");
   assert.equal(uno.length, 6, "seis días; lo de abajo (ingresos, préstamos) no es una persona");
   assert.deepEqual([uno[0].fecha, uno[0].claves, uno[0].cultivo], ["2026-01-05", ["A16", "RA4"], "AJOS"]);
-  assert.deepEqual(uno[2].claves, ["QUITA HILO"], "sin clave al principio se queda como texto: no se le inventa clave");
+  assert.deepEqual([uno[2].claves, uno[2].observacion], [[], "QUITA HILO"], "sin clave al principio se queda como texto: no se le inventa clave");
   assert.deepEqual(uno[4].claves, ["GO1"], "G01 y GO1 son la misma");
   assert.deepEqual(s.registros.find(r => r.nombre === "PERSONA DOS" && r.dia === "LUNES").claves, ["A10", "BOD"]);
   assert.deepEqual(s.registros.find(r => r.nombre === "PERSONA DOS" && r.dia === "MIERCOLES").claves, ["A12", "RA3"]);
-  assert.ok(s.registros.every(r => r.monto === null), "la columna de PAGO no se lee");
+  assert.ok(s.registros.every(r => r.monto === null), "un día no lleva importe: lo pagado va por semana, aparte");
   assert.ok(!s.registros.some(r => /INGRESOS|DEUDA|COMIENZA/.test(r.nombre)));
   assert.deepEqual(s.referencias.map(r => `${r.clave}=${r.significado}`), ["A16=REGAR", "GO1=ARREGLAR MAQUINARIA", "FAJ=FALTA JUSTIFICADA"]);
+});
+
+test("de_la_raya_de_2026_sale_lo_pagado_a_cada_quien_la_caja_y_los_prestamos_tal_cual", () => {
+  const s = leerRayaSemanal(S26);
+  assert.deepEqual(s.pagos.map(p => [p.nombre, p.monto]), [["PERSONA UNO", 1234], ["PERSONA DOS", 999]], "la columna PAGO de cada persona");
+  assert.deepEqual(s.prestamosDados.map(p => [p.nombre, p.monto]), [["PERSONA TRES", 700]], "un préstamo dado que venía en la suma de la raya");
+  assert.equal(s.totalEscrito, 2933, "la suma que escribió la hoja (1234 + 999 + 700): se compara, no se corrige");
+  assert.deepEqual(s.caja.map(c => [c.lado, c.monto, c.concepto, !!c.esLaRaya]), [
+    ["entrada", 50000, "LO DEJO EL PATRON PARA RAYAS", false], ["salida", 2933, "DE RAYAS", true],
+    ["entrada", 123, "COMIENZA LA SEMANA", false], ["salida", 350, "GAS PARA MONTACARGAS", false]], "los números sueltos (sumas) y «SOBRAN» no son movimientos");
+  assert.deepEqual(s.prestamos.map(p => [p.nombre, p.deudaAnterior, p.abonos, p.saldo, p.nota]), [["PERSONA UNO", 4000, 500, 3500, "PRESTAMO"]]);
+  // Una palabra escrita una sílaba por día es una sola palabra; y con un día por columna, la celda de junto es otro día.
+  const una = [...S26.slice(0, 4).map(f => f.slice()), [3, "PERSONA CUATRO", "", "IN", "", "CA", "", "PA", "", "SI", "", "TA", "", "DO", "", 900]];
+  assert.deepEqual(leerRayaSemanal(una).registros.map(r => r.observacion), Array(6).fill("INCAPASITADO"), "tal cual se escribió");
 });

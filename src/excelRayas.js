@@ -114,23 +114,73 @@ export function leerRayaSemanal(filas = []) {
   let colNombre = -1, colNumero = -1, rEnc = i;
   for (let r = i; r <= i + 2 && colNombre < 0; r++) { const enc = (filas[r] || []).map(plano); colNombre = enc.findIndex(v => /NOMBRE/.test(v)); if (colNombre >= 0) { rEnc = r; colNumero = enc.findIndex(v => /^NUMERO/.test(v)); } }
   if (colNombre < 0) colNombre = Math.max(0, columnas[0].c - 1);
+  // 2026: lo que se le PAGÓ en efectivo esa semana («PAGO», a la derecha del último día) y lo que abonó a su préstamo
+  // («PAGOS DE PRESTAMO», escrito de arriba abajo). Entre los dos, a veces cómo se pagó («PAGADO», «INTERNET»).
+  const ultimoDia = columnas[columnas.length - 1].c + (junto ? Math.max(1, ancho) - 1 : ancho - 1);
+  let colPago = -1, colAbono = -1;
+  for (let r = 0; r <= Math.min(rEnc + 1, filas.length - 1); r++) (filas[r] || []).forEach((v, c) => {
+    if (c <= ultimoDia) return;
+    const t = plano(v);
+    if (colPago < 0 && /^PAGO$/.test(t)) colPago = c;
+    if (colAbono < 0 && /PRESTAMO/.test(t)) colAbono = c;
+  });
+  if (colAbono >= 0 && colAbono <= colPago) colAbono = -1;
   let semana = null;
   // El título puede venir partido en varias celdas («SEMANA | DEL | 5 | AL | 10 | DE | ENERO | 2026»): se lee junto.
   for (let r = 0; r < i && !semana; r++) { const f = filas[r] || []; for (const v of f) { semana = fechasDeSemana(v); if (semana) break; } if (!semana) semana = fechasDeSemana(f.map(texto).filter(Boolean).join(" ")); }
-  const registros = [], descartadas = []; let sinActividad = 0, conError = 0;
-  for (let r = Math.max(i + 2, rEnc + 1); r < filas.length; r++) {
+  const registros = [], descartadas = [], pagos = [], caja = []; let sinActividad = 0, conError = 0, ultimoRenglon = rEnc, totalEscrito = null; const prestamosDados = [];
+  const numero = (v) => { if (typeof v === "number") return v; const t = texto(v).replace(/[$,\s]/g, ""); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+  let r = Math.max(i + 2, rEnc + 1);
+  for (; r < filas.length; r++) {
     const f = filas[r] || [], primera = plano(f.find(v => texto(v)) ?? "");
-    if (/^TOTALES|LISTA DE RAYAS AJENOS|^INGRESOS|^DEUDA ANTERIOR/.test(primera)) break;   // lo que sigue son cuadrillas, cuentas y préstamos: otra forma, no se adivina
-    const nombre = texto(f[colNombre]); if (nombre.length < 2 || esError(nombre) || /^NOMBRE$/.test(plano(nombre))) continue;
+    if (/^TOTALES|LISTA DE RAYAS AJENOS|^INGRE?SOS|^DEUDA ANTERIOR/.test(primera)) break;   // lo que sigue son cuadrillas, cuentas y préstamos
+    // «TOTAL GASTADO» a media hoja (2026, semana 1): ahí acaban las personas y empieza la cuenta de la caja.
+    if (f.some((v, c) => c !== colNombre && /^TOTAL/.test(plano(v)))) break;
+    let nombre = texto(f[colNombre]);
+    // El renglón sin nombre con un número en la columna del pago es la SUMA que escribió quien hizo la hoja: se guarda para
+    // comparar contra lo que suman las personas (si no da, se dice; no se corrige ninguno de los dos).
+    // Sin nombre pero con días escritos: es una persona a la que no le pusieron nombre (su pago cuenta igual). Sin días y con
+    // «PRESTAMO» al lado: un préstamo que se dio esa semana y entró a la suma.
+    const diasEscritos = columnas.filter(({ c }) => texto(f[c]) && numero(f[c]) === null);
+    const sinNombreConDias = !nombre && (diasEscritos.length >= 2 || diasEscritos.some(({ c }) => separarCelda(texto(f[c])).actividad));
+    if (!nombre && !sinNombreConDias && colPago >= 0 && numero(f[colPago]) > 0) {
+      const otros = f.map((v, c) => (c === colPago || c === colNumero ? "" : texto(v))).filter(v => v && numero(v) === null);
+      if (otros.some(v => /P[RT]*E?STAMO/.test(plano(v)))) prestamosDados.push({ nombre: otros.filter(v => !/P[RT]*E?STAMO/.test(plano(v))).join(" "), monto: numero(f[colPago]), renglon: r + 1 });
+      else totalEscrito = Math.max(totalEscrito || 0, numero(f[colPago]));
+      continue;
+    }
+    if (!sinNombreConDias && (nombre.length < 2 || esError(nombre) || /^NOMBRE$/.test(plano(nombre)))) continue;
     // Con columna «Número», un renglón de persona trae su número (lo de abajo —notas, préstamos— no).
-    if (colNumero >= 0 && !/^\d+$/.test(texto(f[colNumero]))) continue;
+    // (Una persona a la que se le olvidó el número sigue siendo persona si trae días y pago.)
+    if (colNumero >= 0 && !/^\d+$/.test(texto(f[colNumero])) && !(!texto(f[colNumero]) && diasEscritos.length && colPago >= 0 && numero(f[colPago]) > 0)) continue;
+    ultimoRenglon = r;
+    if (sinNombreConDias) nombre = `Sin nombre (renglón ${r + 1})`;
+    // «GASTOS LUNES… 1700»: un renglón numerado como persona que en realidad es lo que salió de la caja ese día.
+    if (/^GASTOS?\b/.test(plano(nombre))) {
+      const m = colPago >= 0 ? numero(f[colPago]) : null;
+      if (m) caja.push({ lado: "salida", monto: m, concepto: f.filter((v, c) => c !== colPago && c !== colNumero && texto(v) && numero(v) === null).map(texto).join(" "), renglon: r + 1 });
+      continue;
+    }
+    if (colPago >= 0) {
+      const m = numero(f[colPago]), a = colAbono >= 0 ? numero(f[colAbono]) : null;
+      const estado = colPago >= 0 ? f.slice(colPago + 1, colAbono >= 0 ? colAbono : colPago + 2).map(texto).filter(v => v && numero(v) === null).join(" ") : "";
+      if (m || a) pagos.push({ nombre, monto: m || 0, abono: a || 0, ...(estado ? { estado } : {}), renglon: r + 1 });
+    }
+    // Una palabra escrita una sílaba por día («IN | CA | PA | SI | TA | DO» = incapacitado): es UNA palabra para toda la semana.
+    const celdas = columnas.map(({ c }) => texto(f[c]));
+    const silabas = celdas.filter(Boolean);
+    const partida = junto && silabas.length >= 3 && silabas.every(x => /^[A-ZÁÉÍÓÚÑa-záéíóúñ]{1,3}$/.test(x) && !["SIN", "SN", "VAC", "FAJ", "FNJ"].includes(plano(x))) && new Set(silabas.map(plano)).size === silabas.length;
+    const palabra = partida ? silabas.join("").toUpperCase() : "";
     for (const { d, c } of columnas) {
       if (junto) {
-        const celda = [texto(f[c]), texto(f[c + 1])].filter(Boolean).join(" ");
+        // Una columna por día (2026 desde la semana 8): la celda de junto ya es el día siguiente. Dos por día (las primeras
+        // semanas): la de junto completa la del día.
+        const celda = palabra ? (texto(f[c]) ? palabra : "") : [texto(f[c]), ancho >= 2 ? texto(f[c + 1]) : ""].filter(Boolean).join(" ");
         if (!celda || esError(celda)) { sinActividad++; continue; }
         const x = separarCelda(celda);
-        registros.push({ clase: "raya", fecha: semana ? sumarDias(semana.desde, d) : null, nombre, claves: [x.actividad || celda, ...(x.lugar ? [x.lugar] : [])],
-          escrito: { actividad: celda, ubicacion: x.lugar }, cultivo: x.actividad ? x.resto : "", observacion: "", monto: null, renglon: r + 1, dia: DIAS[d] });
+        // Lo escrito sin clave («QUITA HILO», «FALTA», «VACACIONES») no se vuelve clave: va como observación, tal cual.
+        registros.push({ clase: "raya", fecha: semana ? sumarDias(semana.desde, d) : null, nombre, claves: [...(x.actividad ? [x.actividad] : []), ...(x.lugar ? [x.lugar] : [])],
+          escrito: { actividad: celda, ubicacion: x.lugar }, cultivo: x.actividad ? x.resto : "", observacion: x.actividad ? "" : celda, monto: null, renglon: r + 1, dia: DIAS[d] });
         continue;
       }
       const act = texto(f[c]), ubi = texto(f[c + 1]), cul = conCultivo ? texto(f[c + 2]) : "";
@@ -144,7 +194,61 @@ export function leerRayaSemanal(filas = []) {
         escrito: { actividad: act, ubicacion: ubi }, cultivo, observacion: "", monto: null, renglon: r + 1, dia: DIAS[d] });
     }
   }
-  return { semana, conCultivo, junto, registros, descartadas, sinActividad, cultivoConError: conError, referencias: junto ? claveDeLaHoja(filas) : [] };
+  const resto = junto ? cuentasDeAbajo(filas, Math.max(ultimoRenglon + 1, r), numero) : { caja: [], prestamos: [] };
+  return { semana, conCultivo, junto, registros, descartadas, sinActividad, cultivoConError: conError, referencias: junto ? claveDeLaHoja(filas) : [],
+    pagos, caja: caja.concat(resto.caja), prestamos: resto.prestamos, prestamosDados,
+    ...(totalEscrito || resto.caja.some(c => c.esLaRaya) ? { totalEscrito: totalEscrito ?? resto.caja.find(c => c.esLaRaya).monto } : {}) };
+}
+
+// Abajo de las personas (2026): la cuenta de la caja de esa semana («INGRESOS» a la izquierda, «GASTOS» a la derecha,
+// cada importe con su concepto a un lado; los números sueltos son sumas y no se leen) y, en algunas semanas, la lista de
+// préstamos («DEUDA ANTERIOR | ABONOS | PRESTAMO | SALDO»). Se lee lo que dice, tal cual: nada de esto es un pago ni una deuda.
+const SUMA = /^(TOTAL|MENOS|IGUAL|SOBRA|FALTA|SUMA|GASTOS?$|INGRE?SOS?$)/;
+function cuentasDeAbajo(filas, desde, numero) {
+  const caja = [], prestamos = [];
+  let rDeuda = filas.findIndex((f, r) => r >= desde && (f || []).some(v => /DEUDA ANTERIOR/.test(plano(v))));
+  const hasta = rDeuda >= 0 ? rDeuda : filas.length;
+  let ci = -1, cg = -1, rIng = -1, despuesDeGastado = false;
+  for (let r = desde; r < hasta; r++) (filas[r] || []).forEach((v, c) => { const t = plano(v); if (ci < 0 && /^INGRE?SOS$/.test(t)) { ci = c; rIng = r; } if (cg < 0 && t === "GASTOS") cg = c; });
+  for (let r = desde; r < hasta; r++) {
+    const f = filas[r] || [], textos = f.map((v, c) => ({ c, t: texto(v), n: numero(v) })).filter(x => x.t && !esError(x.t));
+    if (textos.some(x => /TOTAL GASTADO/.test(plano(x.t)))) { despuesDeGastado = true; continue; }
+    if (textos.some(x => x.n === null && SUMA.test(plano(x.t)))) continue;
+    const nums = textos.filter(x => x.n !== null && x.c > 0);
+    for (const x of nums) {
+      // Su concepto: el texto que sigue a la derecha (puede venir en dos celdas) hasta el siguiente número.
+      const der = []; for (let c = x.c + 1; c < f.length; c++) { const t = esError(f[c]) ? "" : texto(f[c]); if (!t) { if (der.length) break; if (c > x.c + 2) break; continue; } if (numero(t) !== null) break; der.push(t); }
+      let concepto = der.join(" ");
+      if (!concepto && nums.length === 1) concepto = textos.filter(y => y.c < x.c && y.n === null).map(y => y.t).join(" ");
+      if (!concepto || SUMA.test(plano(concepto))) continue;
+      let lado = "sin_decir";
+      if (ci >= 0 && cg >= 0) lado = Math.abs(x.c - ci) <= Math.abs(x.c - cg) ? "entrada" : "salida";
+      else if (ci >= 0) lado = r > rIng && x.c - ci <= 2 ? "entrada" : "salida";
+      else if (despuesDeGastado) lado = "entrada";
+      // «DE RAYAS» del lado de lo que salió es el total de la raya de arriba: ya está persona por persona, no es otro gasto.
+      caja.push({ lado, monto: x.n, concepto, ...(lado !== "entrada" && /RAYA/.test(plano(concepto)) ? { esLaRaya: true } : {}), renglon: r + 1 });
+    }
+  }
+  // Los préstamos: puede haber más de una lista, una tras otra, separadas por renglones vacíos.
+  while (rDeuda >= 0) {
+    const enc = (filas[rDeuda] || []).map(plano);
+    const cD = enc.findIndex(v => /DEUDA ANTERIOR/.test(v)), cA = enc.findIndex(v => /ABONO/.test(v)), cP = enc.findIndex(v => /PRESTAMO/.test(v)), cS = enc.findIndex(v => /SALDO/.test(v));
+    const cN = Math.max(0, cD - 1), titulo = texto(filas[rDeuda][cN]);
+    let lista = 1, vacios = 0, siguiente = -1;
+    for (let r = rDeuda + 1; r < filas.length; r++) {
+      const f = filas[r] || [];
+      if (f.some(v => /DEUDA ANTERIOR/.test(plano(v)))) { siguiente = r; break; }
+      if (!f.some(v => texto(v))) { vacios++; continue; }
+      if (vacios) { lista++; vacios = 0; }
+      const nombre = texto(f[cN]), n = (c) => (c >= 0 ? numero(f[c]) : null);
+      const d = { deudaAnterior: n(cD), abonos: n(cA), prestamo: n(cP), saldo: n(cS) };
+      if (!nombre || numero(nombre) !== null || Object.values(d).every(v => v === null)) continue;
+      const nota = f.slice(Math.max(cD, cA, cP, cS) + 1).map(texto).filter(Boolean).join(" ");
+      prestamos.push({ nombre, ...d, ...(nota ? { nota } : {}), lista, ...(titulo && lista === 1 ? { titulo } : {}), renglon: r + 1 });
+    }
+    rDeuda = siguiente;
+  }
+  return { caja, prestamos };
 }
 
 // 2026: en una celda va todo junto: «A16 RA4 AJOS» = actividad · lugar · cultivo. La actividad es la clave del principio
@@ -156,7 +260,9 @@ const normalizarClave26 = (t) => { let k = plano(t).replace(/\s+/g, ""); if (/^G
 export function separarCelda(celda) {
   const p = plano(celda).split(" ").filter(Boolean);
   if (p[0] === "A" && /^\d{1,2}$/.test(p[1] || "")) p.splice(0, 2, "A" + p[1]);
-  if (!p.length || !CLAVE_26.test(normalizarClave26(p[0]))) return { actividad: "", lugar: "", resto: plano(celda) };
+  // Sin clave de actividad («LIMPIA RA4», «FALTA», «CHOFER»): es texto libre; si trae un lugar se reconoce, lo demás se queda
+  // como se escribió.
+  if (!p.length || !CLAVE_26.test(normalizarClave26(p[0]))) { const k = p.findIndex(t => /^[A-Z]{2,3}\d{1,2}$/.test(t) && !/^[AG][O0A]?\d/.test(t)); return { actividad: "", lugar: k >= 0 ? p[k] : "", resto: plano(celda) }; }
   const actividad = normalizarClave26(p[0]), resto = p.slice(1);
   const k = resto.findIndex(t => /^[A-Z]{2,3}\d{1,2}$/.test(t) || t === "BOD" || t === "GEN");
   const lugar = k >= 0 ? resto.splice(k, 1)[0] : "";
