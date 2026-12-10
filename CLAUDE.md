@@ -477,8 +477,8 @@ Usuarios reales de la app:
   compara dos papeles sin corregir a ninguno ni juntar personas (sólo «posibles»).
   AJO/PAJ = mismo cultivo «clasificado distinto» (`FAMILIA_DE_CULTIVO`). Ubicación →
   parcela es un evento aparte (`clave_parcela`, `ligarParcela`): pendiente hasta que
-  alguien lo dice. **Ningún módulo de dinero lee el histórico** (hay prueba en
-  `cotejo.test.js`): antes hace falta un tabulador histórico confiable. Nómina/efectivo
+  alguien lo dice. **Del histórico, sólo lo PAGADO de la raya llega al costo, y sólo por `src/costoRaya.js`** (Luis, 10 dic; ver «De la raya al costo»; hay prueba
+  en `cotejo.test.js`). Nómina/efectivo
   como componentes: NO construido, es decisión de Luis (`docs/EXCEL-RAYAS-2024.md` §8).
 - **UNA SOLA OPERACIÓN, VARIAS PUERTAS (Luis, 21 nov; visión y plan en
   `docs/OPERACION-HABLADA.md`).** Planear, checar, trabajar, avisar, registrar y sugerir
@@ -934,6 +934,26 @@ Usuarios reales de la app:
   un guardado por eso). Ataques: `pruebas/base/socios.test.mjs` (6); recorrido: `auditoria_socios` (29). Hoja 64 sin
   instalar hasta que Luis esté presente.
 - Qué hacen otros programas agrícolas y qué se trajo de ellos: `docs/OTROS-PROGRAMAS.md`.
+- **DE LA RAYA AL COSTO (Luis, 10 dic: «los costos son lo que busco meter»; «que se sepa exactamente cuál fue el costo
+  histórico, no que se acumule todo a la misma cosecha de diferentes ciclos»).** La raya semanal de 2026 (`excelRayas.js`)
+  ya lee, además de los días: lo PAGADO a cada persona (columna «PAGO» → `raya_pago`, con su abono a préstamo y cómo se
+  pagó), la caja de abajo (`caja_raya`: entradas y salidas con concepto; las sumas sueltas no; «DE RAYAS» es el total de
+  la raya y no se cuenta otra vez), las listas de préstamos y los préstamos dados dentro de la raya (`prestamo_raya`), y
+  la suma que escribió la hoja (si no da, se DICE; no se corrige). Una persona sin nombre o sin número con días y pago
+  sigue siendo persona; una palabra escrita una sílaba por día es una sola; los lugares escritos con palabra (CARRETERA,
+  NARANJO 1, GON, CAN) o con faltas (BO, BOB) se reconocen como lugar, nunca como parcela. Todo entra al histórico; nada
+  crea un pago, gasto, deuda o movimiento de caja de hoy. **`src/costoRaya.js`** reparte lo pagado de cada renglón, parejo
+  y al centavo, entre sus días: la falta no lleva parte; vacaciones, incapacidad, día festivo y aguinaldo sí, pero a
+  ninguna parcela; un renglón que dice «préstamo» NO es costo. Cada día va por su lugar a la parcela que una persona dijo
+  (`clave_parcela`), y así al CICLO que esa parcela tenía ese día (`ciclos.js`); BOD a la bodega del cultivo escrito; GEN
+  a general; lo que no se puede ubicar queda «sin parcela» con su porqué y se acomoda solo al ligarlo. Son renglones de
+  `actividadesContables` con `_deRaya` y **SIN `trabajadorId`** (es costo; Pagos al personal no lo debe volver a pagar).
+  Sólo es el efectivo: se dice en cada lugar. Desde el primer día con mano de obra propia en la app, la raya ya no se
+  cuenta (`primerDiaDeLaApp`). Importar documentos → «De la raya al costo» (`RayaAlCosto.jsx`): qué parcela es cada lugar
+  (escribe la clave como ubicación y la liga), los ciclos que delata la raya (`ciclosDeLaRaya`, a dar de alta en el
+  Calendario) y quién es cada persona (`persona_de_raya`; quien ya no trabaja se da de alta como baja, sin PIN ni sueldo).
+  El cierre de mes dice cuánto sale de la raya. Recorrido: `pruebas/raya_costo_navegador.py` (23, datos inventados). El
+  archivo real NO va al repositorio (trae nombres y pagos).
 - **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
   `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito
   en Variedades) que no se ha registrado, y helada o lluvia fuerte de mañana. Cada una con su porqué. No crea tareas
