@@ -18,6 +18,8 @@ import { abrirZip } from "./zip.js";
 
 export const TOPE_DE_LECTURA = 20 * 1024 * 1024;     // más que esto no se abre en un teléfono sin atorarlo
 export const TOPE_DE_RENGLONES = 20000;
+// Un libro de rayas trae una hoja por semana: el de 2026 llegó con 46. Con 30 se perdían las semanas de agosto en adelante.
+export const HOJAS_POR_LIBRO = 80;
 const MIME = { xml: "application/xml", excel: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", csv: "text/csv", pdf: "application/pdf", word: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", texto: "text/plain" };
 
 const aTexto = (bytes) => { try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return new TextDecoder("windows-1252").decode(bytes); } };
@@ -38,7 +40,7 @@ export async function abrirArchivo(file) {
     if (formato === "csv" || formato === "texto") { const t = aTexto(bytes), filas = csvAFilas(t).slice(0, TOPE_DE_RENGLONES); return { ...doc, hojas: [{ nombre: "Hoja", filas }], texto: t.slice(0, 20000) }; }
     if (formato === "excel") { const XLSX = await cargarXlsx();
       const wb = XLSX.read(bytes, { type: "array", cellDates: false, raw: true });
-      const hojas = wb.SheetNames.slice(0, 30).map(n => ({ nombre: n, filas: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "", blankrows: false, raw: true }).slice(0, TOPE_DE_RENGLONES) })).filter(h => h.filas.length > 0);
+      const hojas = wb.SheetNames.slice(0, HOJAS_POR_LIBRO).map(n => ({ nombre: n, filas: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "", blankrows: false, raw: true }).slice(0, TOPE_DE_RENGLONES) })).filter(h => h.filas.length > 0);
       return { ...doc, hojas };
     }
     if (formato === "word") { const XLSX = await cargarXlsx();

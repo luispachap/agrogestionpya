@@ -448,6 +448,15 @@ export function proponer(doc, contexto = {}) {
     const sem = leerRayaSemanal(h.filas);
     const e = sem ? { clase: sem.registros.length ? "raya" : "desconocido", encabezados: [], mapa: {}, dudas: [], i: 0 } : entenderHoja(h.filas, aprendidos);
     if (sem && !sem.registros.length) { hojasVistas.push({ nombre: h.nombre, clase: "raya", encabezados: [], mapa: {}, registros: 0, descartadas: 0 }); excepciones.push(`«${h.nombre}» es una hoja semanal de rayas sin nada capturado.`); continue; }
+    // 2026: cada semana trae al lado el catálogo de claves («#16 | A16 | REGAR»). Entra UNA vez por libro, como referencia.
+    if (sem?.referencias?.length) for (const r of sem.referencias) {
+      const llave = `ref:${normalizarClave(r.clave).clave}:${r.clase}:${corto(r.significado)}::${String(doc.huella || doc.id || "").slice(0, 12)}`;
+      if (enEsteLote.has(llave)) continue;
+      if (clase === "desconocido") clase = "raya";
+      propone({ destino: "historico", accion: "agregar", origen: { hoja: h.nombre }, llave,
+        datos: { clase: CLASE_REFERENCIA, fecha: null, mes: null, monto: null, contraparte: r.clave, concepto: r.significado, clave: normalizarClave(r.clave).clave, tipoDeClave: r.clase,
+          significado: r.significado, escrita: r.escrita, documento: doc.nombre, hoja: h.nombre, desde: delLibro?.desde || null, hasta: delLibro?.hasta || null, vigencia: "por confirmar" } });
+    }
     if (sem) {
       if (!sem.semana) excepciones.push(`En «${h.nombre}» no se pudo leer de qué semana es: sus renglones entran «sin fecha».`);
       if (sem.cultivoConError) excepciones.push(`En «${h.nombre}», ${sem.cultivoConError} día(s) no traen cultivo (en el Excel venía vacío o con error #N/A, casi siempre porque el nombre de la ubicación no coincidía con su catálogo). Se conserva la actividad y la ubicación, y el cultivo queda vacío: no se supone. Esos días el Excel tampoco contó su costo.`);

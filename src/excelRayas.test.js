@@ -138,3 +138,34 @@ test("la_libreta_contra_el_excel_lo_parecido_se_sugiere_y_no_se_toma", () => {
 test("el_periodo_del_libro_sale_de_sus_semanas", () => {
   assert.deepEqual(periodoDelLibro(libro().hojas), { desde: "2024-09-30", hasta: "2024-10-06" }); assert.equal(periodoDelLibro([{ filas: BASE }]), null);
 });
+
+// El formato de 2026 (nombres inventados): título partido en celdas, «Actibidad Uvicasion» en una sola celda por día con
+// todo junto («A16 RA4 AJOS»), «Número | NOMBRE» abajo, columna de PAGO (no se lee), catálogo al lado y préstamos abajo.
+const S26 = [
+  ["", "SEMANA", "DEL", 5, "AL", 10, "DE", "ENERO", 2026],
+  ["", "", "", "LUNES", "", "MARTES", "", "MIERCOLES", "", "JUEVES", "", "VIERNES", "", "SABADO"],
+  ["", "", "", "Actibidad  Uvicasion", "", "Actibidad. Uvicasion", "Uvicasion", "Actibidad", "Uvicasion", "Actibidad Uvicasion", "", "Actibidad. Uvicasion", "", "Actibidad. Ubicacion", "", "", "", "", "", "", "", "", "NUMURO"],
+  ["Número", "NOMBRE", "", "Producto", "", "Producto", "", "Producto", "", "producto", "", "Producto", "", "producto", "", "PAGO", "FIRMA", "", "", "", "", "", "DE CLAVE", "CLAVE"],
+  [1, "PERSONA UNO", "", "A16 RA4 AJOS", "", "A16  SF3 AJOS", "", "QUITA HILO", "", "VACASIONES", "", "G01 TRACTOR AZUL", "", "A23 GEN", "", 1234, "", "", "", "", "", "", "#16", "A16", "REGAR"],
+  [2, "PERSONA DOS", "", "A 10 BOD CHILES", "", "", "", "A12 SINTILLA RA3", "", "", "", "", "", "", "", 999, "", "", "", "", "", "", "#33", "GO1", "ARREGLAR MAQUINARIA"],
+  ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "#31", "FAJ", "FALTA", "JUSTIFICADA"],
+  ["INGRESOS"], [123, "COMIENZA LA SEMANA"],
+  ["DEUDA ANTERIOR", "ABONOS", "PRESTAMO"], ["PERSONA UNO", 4000],
+];
+test("la_raya_de_2026_se_lee_con_su_semana_su_clave_su_lugar_y_su_cultivo_sin_tocar_el_pago", () => {
+  assert.deepEqual(fechasDeSemana("SEMANA DEL 5 AL 10 DE ENERO 2026"), { desde: "2026-01-05", hasta: "2026-01-10" });
+  assert.deepEqual(fechasDeSemana("SEMANA DEL 30 AL 4 DE ABRIL 2026 PAGOS"), { desde: "2026-03-30", hasta: "2026-04-04" });
+  assert.deepEqual(fechasDeSemana("SEMANA DEL 29  DE DISIEMBRE 25 AL 3 DE ENERO  26"), { desde: "2025-12-29", hasta: "2026-01-03" });
+  const s = leerRayaSemanal(S26);
+  assert.ok(s && s.junto); assert.deepEqual(s.semana, { desde: "2026-01-05", hasta: "2026-01-10" });
+  const uno = s.registros.filter(r => r.nombre === "PERSONA UNO");
+  assert.equal(uno.length, 6, "seis días; lo de abajo (ingresos, préstamos) no es una persona");
+  assert.deepEqual([uno[0].fecha, uno[0].claves, uno[0].cultivo], ["2026-01-05", ["A16", "RA4"], "AJOS"]);
+  assert.deepEqual(uno[2].claves, ["QUITA HILO"], "sin clave al principio se queda como texto: no se le inventa clave");
+  assert.deepEqual(uno[4].claves, ["GO1"], "G01 y GO1 son la misma");
+  assert.deepEqual(s.registros.find(r => r.nombre === "PERSONA DOS" && r.dia === "LUNES").claves, ["A10", "BOD"]);
+  assert.deepEqual(s.registros.find(r => r.nombre === "PERSONA DOS" && r.dia === "MIERCOLES").claves, ["A12", "RA3"]);
+  assert.ok(s.registros.every(r => r.monto === null), "la columna de PAGO no se lee");
+  assert.ok(!s.registros.some(r => /INGRESOS|DEUDA|COMIENZA/.test(r.nombre)));
+  assert.deepEqual(s.referencias.map(r => `${r.clave}=${r.significado}`), ["A16=REGAR", "GO1=ARREGLAR MAQUINARIA", "FAJ=FALTA JUSTIFICADA"]);
+});
