@@ -300,6 +300,10 @@ Usuarios reales de la app:
   que capturar el del año siguiente** (pantalla Pagos al personal →
   Prestaciones → «Salarios mínimos oficiales»). No metas cifras a
   `CATALOGO_OFICIAL` sin haberlas leído en la publicación oficial.
+  **Anunciado y sin DOF todavía (Luis, 10 dic)**: se puede capturar con el anuncio (fuente sin «DOF») y su liga o foto;
+  queda `porConfirmar` («anunciado, falta el DOF»), vale para las cuentas y apaga el recordatorio; cuando salga se vuelve a
+  capturar con la publicación. El recordatorio de diciembre del inicio es un renglón con «Ahora no» (una semana en ese
+  aparato, `LLAVES.avisoSalarioMinimo`).
 - **`src/salarioIntegrado.js`**: el salario integrado POR PARTES (`integrar`):
   cuota diaria, parte de aguinaldo y prima vacacional, las percepciones FIJAS
   de la ficha (`persona.percepciones.lista`, cada una con su periodo: semana

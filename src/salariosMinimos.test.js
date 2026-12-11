@@ -63,7 +63,10 @@ test("en_diciembre_avisa_que_falta_el_del_anio_que_viene_y_en_enero_ya_es_urgent
 });
 test("el_salario_minimo_no_entra_sin_evidencia_de_la_publicacion_oficial", () => {
   const d = { ...base, liga: "", desde: "2027-01-01", general: 350, frontera: 460 };
-  assert.match(capturarSalarioMinimo({ ...d, fuente: "Lo dijo el periódico de hoy" }).dice, /Diario Oficial de la Federación/);
+  // Luis, 10 dic: si todavía no sale en el DOF, se captura lo anunciado y queda «falta el DOF»; sin evidencia, no.
+  const anunciado = capturarSalarioMinimo({ ...d, fuente: "Anuncio de la CONASAMI, 7 dic 2026", liga: "https://www.gob.mx/conasami" });
+  assert.equal(anunciado.ok, true); assert.equal(anunciado.evento.datos.porConfirmar, true); assert.match(anunciado.avisos.join(" "), /falta su publicación en el Diario Oficial/);
+  assert.match(capturarSalarioMinimo({ ...d, fuente: "Lo dijo el periódico de hoy", liga: "", evidencia: null }).dice, /Falta la evidencia/);
   assert.match(capturarSalarioMinimo({ ...d, fuente: "Resolución CONASAMI, DOF 09/12/2026" }).dice, /Falta la evidencia/);
   assert.match(capturarSalarioMinimo({ ...d, fuente: "Resolución CONASAMI, DOF 09/12/2026", liga: "https://noticias.example.com/salario" }).dice, /sitio oficial/);
   assert.match(capturarSalarioMinimo({ ...d, fuente: "Resolución CONASAMI, DOF 09/12/2026", liga: "https://dof.gob.mx.falso.example.com/x" }).dice, /sitio oficial/);

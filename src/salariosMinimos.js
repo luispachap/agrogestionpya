@@ -48,7 +48,7 @@ export function catalogoDe(eventos = []) {
   const por = new Map(CATALOGO_OFICIAL.map(c => [c.desde, { ...c, origen: "fabrica", anteriores: [] }]));
   for (const e of vigentes(eventos).filter(e => e.tipo === T_SALARIO_MINIMO).sort((a, b) => a.cuando.localeCompare(b.cuando))) {
     const antes = por.get(e.datos.desde);
-    por.set(e.datos.desde, { desde: e.datos.desde, general: e.datos.general, frontera: e.datos.frontera, fuente: e.datos.fuente, liga: e.datos.liga || "", evidencia: e.datos.evidencia || null, nota: e.datos.nota || "", origen: "capturado", evento: e.id, por: e.quien?.nombre || "", capturado: e.fecha,
+    por.set(e.datos.desde, { desde: e.datos.desde, general: e.datos.general, frontera: e.datos.frontera, fuente: e.datos.fuente, liga: e.datos.liga || "", evidencia: e.datos.evidencia || null, nota: e.datos.nota || "", porConfirmar: !!e.datos.porConfirmar, origen: "capturado", evento: e.id, por: e.quien?.nombre || "", capturado: e.fecha,
       anteriores: antes ? [...antes.anteriores, { general: antes.general, frontera: antes.frontera, fuente: antes.fuente, origen: antes.origen, por: antes.por || "", capturado: antes.capturado || "" }] : [] });
   }
   return [...por.values()].sort((a, b) => a.desde.localeCompare(b.desde));
@@ -91,13 +91,19 @@ export function capturarSalarioMinimo({ permitido, eventos = [], desde, general,
   if (!(f > 0)) return { ok: false, dice: "Falta el salario mínimo por día de la Zona Libre de la Frontera Norte." };
   if (f < g) return { ok: false, dice: "El de la frontera norte no puede ser menor que el general. Revisa los dos importes." };
   if (limpio(fuente).length < 8) return { ok: false, dice: "Falta la publicación oficial de donde sale (por ejemplo: «Resolución de la CONASAMI, DOF del 9 de diciembre de 2026»)." };
-  if (!/dof|diario oficial/i.test(fuente)) return { ok: false, dice: "La publicación tiene que ser la del Diario Oficial de la Federación (DOF): escribe su fecha. Una nota de prensa no basta." };
-  if (limpio(liga) && !OFICIAL.test(limpio(liga))) return { ok: false, dice: "La liga tiene que ser de un sitio oficial (dof.gob.mx, sidof.segob.gob.mx o gob.mx). Si la tienes de otro lado, mejor sube una foto o el PDF de la publicación." };
-  if (!limpio(liga) && !evidencia) return { ok: false, dice: "Falta la evidencia: la liga a la publicación en el Diario Oficial, o una foto o PDF de ella." };
+  // ANUNCIADO, FALTA EL DOF (Luis, 10 dic: «no lo han publicado en el DOF y quiere del DOF»). La CONASAMI lo resuelve y el
+  // gobierno lo anuncia días antes de que salga en el Diario Oficial; el 1 de enero rige igual. Se deja capturar con el
+  // anuncio y su liga (o foto), marcado «anunciado, falta el DOF» (`porConfirmar`), y vale para las cuentas. Cuando salga en
+  // el DOF se vuelve a capturar con esa publicación: lo anunciado queda como historial.
+  const delDof = /dof|diario oficial/i.test(fuente);
+  if (delDof && limpio(liga) && !OFICIAL.test(limpio(liga))) return { ok: false, dice: "La liga tiene que ser de un sitio oficial (dof.gob.mx, sidof.segob.gob.mx o gob.mx). Si la tienes de otro lado, mejor sube una foto o el PDF de la publicación." };
+  if (!delDof && limpio(liga) && !/^https:\/\/\S+$/i.test(limpio(liga))) return { ok: false, dice: "La liga tiene que empezar con https://." };
+  if (!limpio(liga) && !evidencia) return { ok: false, dice: delDof ? "Falta la evidencia: la liga a la publicación en el Diario Oficial, o una foto o PDF de ella." : "Falta la evidencia: la liga del anuncio (de preferencia de gob.mx), o una foto o PDF de él." };
   const cat = catalogoDe(eventos), mismo = cat.find(c => c.desde === desde), previo = cat.filter(c => c.desde < desde).pop(), avisos = [];
-  if (mismo && mismo.general === g && mismo.frontera === f) return { ok: false, dice: "Ese año ya está en el catálogo con esos mismos importes." };
+  if (!delDof) avisos.push("Queda como anunciado: falta su publicación en el Diario Oficial. Vale para las cuentas desde ya; cuando salga, vuelve a capturarlo con esa publicación.");
+  if (mismo && mismo.general === g && mismo.frontera === f && (!delDof || !mismo.porConfirmar)) return { ok: false, dice: "Ese año ya está en el catálogo con esos mismos importes." };
   if (mismo) avisos.push(`Ya había importes para esa fecha (${mismo.general} y ${mismo.frontera}). Quedan como historial; desde ahora valen los nuevos.`);
   if (previo && g < previo.general) avisos.push(`El general que capturaste (${g}) es menor que el del periodo anterior (${previo.general}). Se guarda; revisa que no sea un error de dedo.`);
   if (previo && g > previo.general * 1.5) avisos.push(`El general que capturaste (${g}) sube más de 50 % contra el anterior (${previo.general}). Se guarda; revisa que no sea un error de dedo.`);
-  return { ok: true, avisos, evento: nuevoEvento({ tipo: T_SALARIO_MINIMO, cuando, fecha, quien, azar, datos: { desde, general: g, frontera: f, fuente: limpio(fuente), ...(limpio(liga) ? { liga: limpio(liga) } : {}), ...(evidencia ? { evidencia } : {}), nota: limpio(nota) } }) };
+  return { ok: true, avisos, evento: nuevoEvento({ tipo: T_SALARIO_MINIMO, cuando, fecha, quien, azar, datos: { desde, general: g, frontera: f, fuente: limpio(fuente), ...(delDof ? {} : { porConfirmar: true }), ...(limpio(liga) ? { liga: limpio(liga) } : {}), ...(evidencia ? { evidencia } : {}), nota: limpio(nota) } }) };
 }

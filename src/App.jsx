@@ -5007,17 +5007,23 @@ function AvisoGastoIA({ session }) {
 }
 
 function AvisoSalarioMinimo({ data, session, onNav }) {
+  const [escondidoHasta, setEscondidoHasta] = useState(() => { try { return Number(localStorage.getItem(LLAVES.avisoSalarioMinimo)) || 0; } catch { return 0; } });
   if (!seOfrece(session, "cambiar_reglas")) return null;
   const a = alertaDeSalarioMinimo(today(), ajusteVigente(data.eventos, "zona_salario_minimo").valor, data.eventos);
   if (!a) return null;
   // El recordatorio de diciembre (el del año que viene) va en un renglón: todavía no urge y no debe ser lo primero que
   // lea quien abre la app. Cuando falta el del año en curso sí va completo y en rojo.
-  if (a.nivel !== "urgente") return (
+  // «Ahora no» lo esconde una semana en ESTE aparato (Luis, 10 dic: estaba todo el tiempo y todavía no salía en el DOF).
+  if (a.nivel !== "urgente") {
+    if (escondidoHasta > Date.now()) return null;
+    return (
     <div className="section-pad" style={{ paddingBottom: 0 }}>
-      <div className="card text-xs" role="note" aria-label="Recordatorio del salario mínimo" style={{ borderColor: "var(--gold)", cursor: "pointer", padding: "10px 14px", marginBottom: 8 }} onClick={() => onNav("nomina")}>
-        Falta el salario mínimo oficial de {a.anio}: se publica en diciembre y rige desde el 1 de enero. Se captura en Pagos al personal → Prestaciones. <b>›</b>
+      <div className="card text-xs" role="note" aria-label="Recordatorio del salario mínimo" style={{ borderColor: "var(--gold)", padding: "8px 12px", marginBottom: 8, display: "flex", gap: 8, alignItems: "center" }}>
+        <span style={{ flex: 1, cursor: "pointer" }} onClick={() => onNav("nomina")}>Falta el salario mínimo de {a.anio} (rige el 1 de enero). <b>Capturar ›</b></span>
+        <button className="btn-ghost" style={{ minHeight: 40, padding: "0 10px" }} onClick={() => { const h = Date.now() + 7 * 864e5; try { localStorage.setItem(LLAVES.avisoSalarioMinimo, String(h)); } catch { /* sin almacenamiento: se esconde sólo ahora */ } setEscondidoHasta(h); }}>Ahora no</button>
       </div>
     </div>);
+  }
   return (
     <div className="section-pad" style={{ paddingBottom: 0 }}>
       <div className="card" style={{ borderColor: a.nivel === "urgente" ? "var(--red)" : "var(--gold)", cursor: "pointer" }} onClick={() => onNav("nomina")}>

@@ -44,6 +44,8 @@ export function llavesDe(espacio) {
     // Cómo acomodó cada persona su inicio y su barra. No son datos del rancho:
     // no suben, y no se borran al reiniciar el teléfono.
     menu: `agro_menu_v8:${e}`,
+    // Hasta cuándo se escondió en este aparato el recordatorio del salario mínimo del año que viene («Ahora no»). No sube.
+    avisoSalarioMinimo: `agro_aviso_sm_v8:${e}`,
     // La corrida de ajo que se está corriendo hoy en este aparato (src/corridaViva.js). No sube.
     corrida: `agro_corrida_viva_v8:${e}`,
     // La configuración de la corrida (cajas por estiba, taras) de este aparato y de este espacio.
