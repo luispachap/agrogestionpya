@@ -132,6 +132,9 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
   const tomarArchivo = (e) => abrirArchivo(e.target.files?.[0]);
   const abrirArchivo = async (f) => {
     if (!f) return;
+    // Un Excel (una raya, una lista) no es un papel de un gasto: va en Importar, la pestaña de al lado. Antes ni se dejaba
+    // escoger y el teléfono no lo enseñaba (Luis, 10 dic: «es formato xlsx y no lo quiere»).
+    if (/\.xlsx?$/i.test(f.name)) { avisar(`«${f.name}» es una hoja de Excel: súbela en la pestaña «Importar», junto a Papeles. Ahí se lee entera.`); return; }
     setLectura(null); setBorrador({}); setNombreArchivo(f.name);
     if (/\.(xml|csv|txt)$/i.test(f.name)) {
       const texto = await f.text();
@@ -505,7 +508,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
                 Tómale la foto y ya. No hace falta que digas qué es ni que teclees nada:
                 el sistema propone y tú corriges lo que esté mal.
               </div>
-              <input ref={fileRef} type="file" accept="image/*,.xml,.csv,.txt,.pdf" capture="environment" style={{ display: "none" }} onChange={tomarArchivo} />
+              <input ref={fileRef} type="file" accept="image/*,.xml,.csv,.txt,.pdf,.xlsx,.xls" capture="environment" style={{ display: "none" }} onChange={tomarArchivo} />
               <button className="btn btn-accent" onClick={() => fileRef.current?.click()}>
                 <Ic e="📷" /> Tomar foto o elegir archivo
               </button>

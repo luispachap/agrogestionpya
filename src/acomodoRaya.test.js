@@ -1,0 +1,25 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { propuestaDeLugar, cultivoDelCatalogo, acomodoDeLaRaya } from "./acomodoRaya.js";
+
+// Nombres inventados; la forma es la del rancho (parcelas «Rancho 4», «El 53», «Don José 3», «Carretera 1/2»).
+const parcelas = [["p4", "Rancho 4"], ["p53", "El 53"], ["pd3", "Don José 3"], ["pc1", "Carretera 1"], ["pc2", "Carretera 2"], ["pn1", "Naranjo 1"]].map(([id, nombre]) => ({ id, nombre, ranchoId: "r" }));
+
+test("cada_lugar_de_la_raya_se_propone_en_su_parcela_aunque_venga_mal_escrito_o_sin_numero", () => {
+  const p = (c) => propuestaDeLugar(c, { parcelas });
+  assert.deepEqual(["RA4", "RA53", "DEJ3", "NA1", "CARRETERA", "XYZ"].map(p), ["p4", "p53", "pd3", "pn1", "grupo:pc1,pc2", ""]);
+});
+
+test("un_cultivo_con_dos_parecidos_en_el_catalogo_no_se_escoge_y_el_jitomate_es_tomate_rojo", () => {
+  const cs = [{ id: "a", nombre: "Chile mirasol" }, { id: "b", nombre: "Chile de árbol" }, { id: "c", nombre: "Tomate rojo" }, { id: "d", nombre: "Maíz amarillo" }];
+  assert.deepEqual(["Chile", "Jitomate", "Maíz amarillo"].map(n => cultivoDelCatalogo(n, cs)?.id ?? null), [null, "c", "d"]);
+});
+
+test("meter_todo_no_liga_a_dos_nombres_con_la_misma_persona_ni_da_de_baja_a_quien_salio_en_las_ultimas_semanas", () => {
+  const pago = (nombre, desde) => ({ clase: "raya_pago", contraparte: nombre, monto: 100, fecha: desde, semana: { desde, hasta: desde } });
+  const historico = [pago("RAFAEL UNO", "2026-01-05"), pago("RAFAEL DOS", "2026-01-05"), pago("PERSONA VIEJA", "2026-01-05"), pago("PERSONA NUEVA", "2026-06-01")];
+  let n = 0;
+  const a = acomodoDeLaRaya({ historico, trabajadores: [{ id: "t1", nombre: "Rafael" }], quien: { id: "u", nombre: "x", rol: "admin" }, fecha: "2026-06-10", cuando: "2026-06-10T12:00:00Z", unico: () => `x${n++}` });
+  assert.deepEqual(a.trabajadores.map(t => [t.nombre, t.activo]), [["Persona Vieja", false]]);
+  assert.equal(a.noSe.personas.length, 3, "los dos Rafael y la persona de las últimas semanas se quedan por decir");
+});

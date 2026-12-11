@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { costoDeLaRaya, ciclosDeLaRaya, claseDeDia, cultivoDeRaya, primerDiaDeLaApp, ligarPersonaDeRaya, personasDeRayaLigadas, quienPodriaSer, altaDeQuienYaNoTrabaja } from "./costoRaya.js";
+import { costoDeLaRaya, cultivoConCatalogo, importeDelDia, trabajoGeneralDe, ciclosDeLaRaya, claseDeDia, cultivoDeRaya, primerDiaDeLaApp, ligarPersonaDeRaya, personasDeRayaLigadas, quienPodriaSer, altaDeQuienYaNoTrabaja } from "./costoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
 import { resultadoPorCultivo } from "./ciclos.js";
 import { sumarDinero } from "./calculos.js";
@@ -95,4 +95,31 @@ test("un_lugar_sin_numero_va_a_la_parcela_que_ese_dia_tenia_el_cultivo_escrito_y
   // Con un ciclo en el Calendario manda el Calendario.
   const r2 = costoDeLaRaya({ historico: h, catalogo: cat, ligas: lg, parcelas: ps, siembras: [{ id: "s", parcelaId: "c1", cultivoNombre: "Frijol", fechaSiembra: "2026-02-01" }] });
   assert.equal(r2.actividades.find(a => a.fecha === "2026-03-11").parcelaId, "c1");
+});
+
+test("una_cuadrilla_escrita_17x350_y_un_destajo_49x40_reparten_lo_pagado_en_esa_proporcion", () => {
+  // Luis, 10 dic: «10x350 es una cuadrilla: tantas personas a un pago de tanto diario».
+  assert.deepEqual(importeDelDia({ escrito: { actividad: "A08 DJ3 AJOS 17X350 O 19X350" } }).monto, 5950, "sólo la primera opción");
+  assert.equal(importeDelDia({ escrito: { actividad: "A08 SF3 AJO 16X35O" } }).monto, 5600, "35O es 350");
+  assert.equal(importeDelDia({ escrito: { actividad: "A26 RA1 AJO 49X40 12X12" } }).monto, 2104);
+  const h = [pago(5, 9000), dia(5, "2026-01-05", "A08 SF3 AJO 10X300"), dia(5, "2026-01-06", "A08 SF3 AJO 20X300"), dia(5, "2026-01-07", "A08 SF3 AJO")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
+  assert.deepEqual(r.actividades.map(a => a.costoTotal), [3000, 6000, 0], "en proporción a lo escrito; el día sin cuenta no se lleva parte");
+  assert.deepEqual(r.actividades[0]._deRaya.cuenta, { personas: 10, precio: 300, escrito: 3000 });
+  assert.equal(sumarDinero(r.actividades.map(a => a.costoTotal)), 9000);
+});
+
+test("arreglar_un_tractor_y_lo_del_ganado_van_a_general_y_dicen_que_tractor", () => {
+  // Luis, 10 dic: «cuando dice reparar estaban reparando algo; TRAC ALTO es un tractor alto».
+  assert.deepEqual(trabajoGeneralDe({ actividad: "GO1", escrito: { actividad: "GO1 TRAC ALTO CON CAVINA" } }), { que: "mantenimiento", maquina: "Tractor alto con cabina" });
+  assert.deepEqual(trabajoGeneralDe({ actividad: "GA3", escrito: { actividad: "GA3 VACAS" } }), { que: "ganado" });
+  const h = [pago(5, 700), { ...dia(5, "2026-01-05", "GO1 TRAC ALTO"), escrito: { actividad: "GO1 TRAC ALTO", ubicacion: "" }, claves: ["GO1"] }];
+  const a = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas }).actividades[0];
+  assert.deepEqual([a.parcelaId, a.esBodega, a.cultivoBodega, a._deRaya.general.maquina], [null, true, "__general__", "Tractor alto"]);
+});
+
+test("el_cultivo_que_ya_se_dijo_en_las_claves_manda_sobre_como_empieza_la_palabra", () => {
+  
+  const c = new Map([["MA", { clave: "MA", clase: "cultivo", significado: "Maiz amarillo" }], ["TR", { clave: "TR", clase: "cultivo", significado: "Jitomate" }], ["CHLES", { clave: "CHLES", clase: "cultivo", significado: "Chiles" }]]);
+  assert.deepEqual(["MA", "TR 10X350", "CHLES", "TOMATILLO", "AJOS"].map(x => cultivoConCatalogo(x, c)), ["Maíz amarillo", "Jitomate", "Chile", "Tomatillo", "Ajo"]);
 });

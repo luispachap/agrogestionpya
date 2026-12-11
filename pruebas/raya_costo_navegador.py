@@ -85,7 +85,11 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Agregar una nota sobre este documento").click(); pg.get_by_label("Nota sobre este documento").fill("El pago que viene aquí es sólo el efectivo; la dispersión va aparte.")
     pg.get_by_role("button", name="Guardar la nota").click(); pg.wait_for_timeout(500)
     caso("al documento se le puede dejar una nota, con quién y cuándo, sin cambiar lo leído", "Nota: El pago que viene aquí es sólo el efectivo" in pg.locator(".modal-sheet").inner_text() and len(de(pg, "doc_nota")) == 1)
-    pg.get_by_role("button", name="Marcar todos").click(); pg.get_by_role("button", name="Incorporar lo marcado").click(); pg.wait_for_timeout(1500)
+    # Luis, 10 dic: «lo de las propuestas se me hace una aberración… mete todo tú». Una raya con lo pagado no pregunta claves ni
+    # enseña renglón por renglón: un botón.
+    m = pg.locator(".modal-sheet").inner_text()
+    caso("la raya no pregunta claves ni enseña casillas: un solo botón", "no hace falta contestar nada" in m and "Claves que falta decir" not in m and pg.get_by_role("button", name="Incorporar lo marcado").count() == 0, plano(m)[:600])
+    pg.get_by_role("button", name="Meter todo").click(); pg.wait_for_timeout(2000)
     if pg.locator(".modal-sheet").count(): pg.locator(".modal-sheet").get_by_label("Cerrar documento").click(); pg.wait_for_timeout(300)
     R = [x for l in de(pg, "historico_lote") for x in l["datos"]["renglones"]]
     clases = sorted(set(x["clase"] for x in R))
@@ -98,26 +102,17 @@ with sync_playwright() as p:
     caso("no se creó ningún gasto, pago, préstamo ni movimiento de caja de hoy", D == {"eg": 0, "pres": 0, "pagos": 0, "caja": 0}, D)
 
     tab(pg, "De la raya al costo"); t = pg.locator("body").inner_text()
+    ev = de(pg, "clave_parcela"); lig = {e["datos"]["clave"]: (e["datos"].get("parcelaId") or ",".join(e["datos"].get("parcelaIds") or [])) for e in ev}
+    caso("Meter todo dejó dicho cada lugar que se pudo: RA4, CA2, DEJ3 (DJ3 mal escrito) y CARRETERA como una de las dos", lig.get("RA4") == "p4" and lig.get("CA2") == "pc2" and lig.get("DEJ3") == "pd3" and lig.get("CARRETERA") == "pc1,pc2", lig)
+    caso("y NA1, que no está en la app, se queda por decir", "NA1" not in lig and pg.get_by_label("Parcela de NA1").count() == 1)
     caso("el resumen dice lo pagado y que es sólo el efectivo", "Pagado en las rayas: $6,400" in t and "Es sólo el efectivo" in t, plano(t)[:800])
     C = datos(pg, "d.costoRaya")
     suma = round(sum(a["costoTotal"] for a in C["actividades"]), 2)
     caso("lo repartido suma exacto lo pagado", suma == 6400 and C["total"] == 6400, suma)
     caso("ningún renglón de la raya lleva trabajador: Pagos al personal no lo vuelve a pagar", all(not a.get("trabajadorId") for a in C["actividades"]))
-    caso("antes de decir qué parcela es RA4, nada cae en una parcela y lo de ahí queda sin parcela", not any(a.get("parcelaId") for a in C["actividades"]) and "Sin parcela todavía" in t)
-    bod = [a for a in C["actividades"] if a.get("esBodega") and a["cultivoBodega"] == "Ajo"]; gen = [a for a in C["actividades"] if a.get("esBodega") and a["cultivoBodega"] == "__general__"]
-    caso("la bodega va al cultivo escrito y GEN a general", len(bod) == 1 and len(gen) == 1 and bod[0]["costoTotal"] == 300, [len(bod), len(gen)])
-    caso("la incapacidad se pagó pero no va a ninguna parcela, con su porqué", any("Se pagó sin trabajar" in a["_deRaya"].get("porque", "") for a in C["actividades"]))
-    caso("el lugar que nadie ha dicho qué es se enseña con lo que tiene, y se propone la parcela que se llama como su rancho", "RA4 ·" in t and "por decir" in t and pg.get_by_label("Parcela de RA4").input_value() == "p4", pg.get_by_label("Parcela de RA4").input_value())
-    pg.get_by_label("Guardar qué es RA4").click(); pg.wait_for_timeout(700)
-    ev = de(pg, "clave_parcela"); cl = de(pg, "clave_aprendida")
-    caso("decir qué parcela es deja dicho que RA4 es una ubicación y cuál parcela es, con quién", len(ev) == 1 and ev[0]["datos"]["parcelaId"] == "p4" and any(c["datos"]["clave"] == "RA4" and c["datos"]["clase"] == "ubicacion" for c in cl), [e["datos"] for e in ev])
     C = datos(pg, "d.costoRaya")
     en4 = round(sum(a["costoTotal"] for a in C["actividades"] if a.get("parcelaId") == "p4"), 2)
     caso("todo lo de RA4 se acomodó solo en su parcela", en4 == 3700, en4)
-    # Luis, 10 dic: DEJ3 es DJ3 mal escrito; «CARRETERA» sin número es Carretera 1 o 2 según el cultivo; NA1 es Naranjo 1 (no está en la app).
-    caso("DEJ3 se propone como Don José 3 y CA2 como Carretera 2", pg.get_by_label("Parcela de DEJ3").input_value() == "pd3" and pg.get_by_label("Parcela de CA2").input_value() == "pc2", [pg.get_by_label("Parcela de DEJ3").input_value(), pg.get_by_label("Parcela de CA2").input_value()])
-    caso("CARRETERA sin número se propone como una de Carretera 1 y 2, según el cultivo del día", pg.get_by_label("Parcela de CARRETERA").input_value() == "grupo:pc1,pc2", pg.get_by_label("Parcela de CARRETERA").input_value())
-    for k in ("CA2", "DEJ3", "CARRETERA"): pg.get_by_label(f"Guardar qué es {k}").click(); pg.wait_for_timeout(500)
     C = datos(pg, "d.costoRaya"); car = {a["fecha"]: a["parcelaId"] for a in C["actividades"] if a["_deRaya"]["lugar"] == "CARRETERA"}
     caso("el día de CARRETERA con ajo cae en Carretera 2 (la que tenía ajo) y el de frijol en Carretera 1", car == {"2026-01-15": "pc2", "2026-01-16": "pc1"}, car)
     caso("y dice por qué escogió cada una", any("Carretera 2, que ese día tenía Ajo" in a["_deRaya"].get("eleccion", "") for a in C["actividades"]))
@@ -130,11 +125,9 @@ with sync_playwright() as p:
     caso("y lo de NA1 cae en Naranjo 1", all(a.get("parcelaId") == nueva["id"] for a in datos(pg, "d.costoRaya.actividades") if a["_deRaya"]["lugar"] == "NA1"))
     # El ciclo que delata la raya: se da de alta y el costo cae en él.
     pg.get_by_role("button", name="Los ciclos que se ven en la raya").click(); pg.wait_for_timeout(300); t = pg.locator("body").inner_text()
-    caso("la raya propone el ciclo de Ajo en RA4 con sus fechas de trabajo", "Ajo en RA4 (Rancho 4) · del 2026-01-05 al 2026-01-17" in t, plano(t)[-900:])
-    pg.get_by_label("Dar de alta Ajo en RA4 del 2026-01-05").click(); pg.wait_for_timeout(600)
     S = datos(pg, "d.siembras.map(s => [s.parcelaId, s.cultivoNombre, s.fechaSiembra, s.fechaCosechaReal])")
-    caso("queda el ciclo en el Calendario con las fechas de la raya", S == [["p4", "Ajo", "2026-01-05", "2026-01-17"]], S)
-    caso("ya no lo vuelve a ofrecer", "Ya hay un ciclo de Ajo en esas fechas" in pg.locator("body").inner_text())
+    caso("Meter todo dejó el ciclo de Ajo en Rancho 4 en el Calendario con las fechas de la raya", ["p4", "Ajo", "2026-01-05", "2026-01-17"] in S, S)
+    caso("y ya no lo vuelve a ofrecer", "Ya hay un ciclo de Ajo en esas fechas" in t, plano(t)[-900:])
     # Las personas: una que ya no trabaja se da de alta como baja; el costo no cambia.
     pg.get_by_role("button", name="¿Quién es cada persona de la raya?").click(); pg.wait_for_timeout(300)
     pg.get_by_label("Quién es PERSONA RAYA DOS", exact=True).select_option("__alta__")

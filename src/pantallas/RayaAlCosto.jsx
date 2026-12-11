@@ -7,6 +7,7 @@ import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcela
 import { ciclosDeLaRaya, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer } from "../costoRaya.js";
 import { siembraNueva } from "../ciclos.js";
 import { avisar } from "../avisar.js";
+import { acomodoDeLaRaya, resumenDelAcomodo, dichoDelAcomodo } from "../acomodoRaya.js";
 
 const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
@@ -81,14 +82,16 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
   };
 
   const ciclos = useMemo(() => ciclosDeLaRaya({ historico, catalogo, ligas }), [historico, catalogo, ligas]);
-  const cultivoDe = (nombre) => (data.cultivos || []).find(c => plano(c.nombre) === plano(nombre));
+  // El cultivo del catálogo: igual de nombre, o el ÚNICO que empieza así («Chile» con «Chile de árbol» y «Chile mirasol» no se escoge).
+  const cultivoDe = (nombre) => { const cs = data.cultivos || [], n = plano(nombre); const igual = cs.find(c => plano(c.nombre) === n); if (igual) return igual; const empiezan = cs.filter(c => plano(c.nombre).startsWith(n)); return empiezan.length === 1 ? empiezan[0] : null; };
   const yaHayCiclo = (c) => (data.siembras || []).some(s => !s.cancelado && s.parcelaId === c.parcelaId && plano(s.cultivoNombre) === plano(c.cultivo) && s.fechaSiembra <= c.hasta && (s.fechaCosechaReal || s.fechaCosechaEstimada || "9999") >= c.desde);
   const darDeAlta = (c) => {
     const cu = cultivoDe(c.cultivo);
-    if (!cu) return avisar(`Primero da de alta el cultivo «${c.cultivo}» (Variedades o Calendario).`);
-    add("siembras", { ...siembraNueva({ parcelaId: c.parcelaId, cultivo: cu, fechaSiembra: c.desde, notas: `Propuesto por la raya: se trabajó ${c.cultivo} en ${c.lugar} del ${c.desde} al ${c.hasta} (${c.dias} días escritos). Las fechas son de trabajo, no de siembra ni de cosecha: corrígelas si las sabes.`, quien: sello().quien }), fechaCosechaReal: c.hasta, estado: "cosechada", deLaRaya: { lugar: c.lugar, desde: c.desde, hasta: c.hasta } });
-    avisar(`Ciclo de ${c.cultivo} en ${parcelas.find(p => p.id === c.parcelaId)?.nombre || c.lugar} dado de alta del ${c.desde} al ${c.hasta}.`);
+    if (!cu) return avisar(`No sé cuál cultivo del catálogo es «${c.cultivo}» (no hay, o hay varios que empiezan así): dalo de alta en el Calendario escogiéndolo tú.`);
+    add("siembras", { ...siembraDeRaya(c, cu) });
+    avisar(`Ciclo de ${cu.nombre} en ${parcelas.find(p => p.id === c.parcelaId)?.nombre || c.lugar} dado de alta del ${c.desde} al ${c.hasta}.`);
   };
+  const siembraDeRaya = (c, cu) => ({ ...siembraNueva({ parcelaId: c.parcelaId, cultivo: cu, fechaSiembra: c.desde, notas: `Propuesto por la raya: se trabajó ${c.cultivo} en ${c.lugar} del ${c.desde} al ${c.hasta} (${c.dias} días escritos). Las fechas son de trabajo, no de siembra ni de cosecha: corrígelas si las sabes.`, quien: sello().quien }), fechaCosechaReal: c.hasta, estado: "cosechada", deLaRaya: { lugar: c.lugar, desde: c.desde, hasta: c.hasta } });
 
   const ligadas = useMemo(() => personasDeRayaLigadas(data.eventos), [data.eventos]);
   const personas = useMemo(() => {
@@ -106,6 +109,23 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
     if (valor === "__alta__") { const t = altaDeQuienYaNoTrabaja({ nombre: p.escrito, desde: p.desde, hasta: p.hasta, id: `tr${unico()}` }); add("trabajadores", t); lista = [...lista, t]; id = t.id; }
     const r = ligarPersonaDeRaya({ nombre: p.escrito, trabajadorId: id, trabajadores: lista, ...s });
     if (!r.ok) return avisar(r.dice); add("eventos", r.evento);
+  };
+
+  // (Para enseñar el plan hace falta quién lo haría: los eventos de muestra no se guardan.)
+  const soloQuien = (x) => ({ quien: x.quien, fecha: x.fecha });
+  // ACOMODAR TODO DE UN TOQUE (Luis, 10 dic: «ya me cansé de aclararle lo mismo mil veces… hazlo tú»): src/acomodoRaya.js.
+  const plan = useMemo(() => { try { return acomodoDeLaRaya({ historico, eventos: data.eventos || [], parcelas, ranchos, trabajadores, cultivos: data.cultivos || [], siembras: data.siembras || [], ...soloQuien(sello()), unico: () => "x" }); } catch { return { eventos: [], trabajadores: [], siembras: [], cuenta: {}, noSe: { lugares: [], ciclos: [], personas: [] } }; } },
+    [historico, data.eventos, parcelas, ranchos, trabajadores, data.cultivos, data.siembras]);
+  const [haciendo, setHaciendo] = useState(false);
+  const acomodarTodo = () => {
+    setHaciendo(true);
+    const d = datosRef.current, s = sello();
+    const a = acomodoDeLaRaya({ historico, eventos: d.eventos || [], parcelas: d.parcelas || [], ranchos: d.ranchos || [], trabajadores: d.trabajadores || [], cultivos: d.cultivos || [], siembras: d.siembras || [], quien: s.quien, fecha: s.fecha, unico });
+    for (const t of a.trabajadores) add("trabajadores", t);
+    for (const e of a.eventos) add("eventos", e);
+    for (const x of a.siembras) add("siembras", x);
+    setHaciendo(false);
+    avisar(dichoDelAcomodo(a));
   };
 
   if (!pagos.length) return (<div className="card"><div className="card-title">De la raya al costo</div>
@@ -128,6 +148,13 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
       </div>
       <div className="text-xs text-muted" style={{ marginTop: 6 }}>Se ve en Reportes (cierre de mes y resultado por cultivo), marcado como de la raya.</div>
     </div>
+
+    {(plan.eventos.length + plan.siembras.length + plan.trabajadores.length) > 0 && <div className="card" style={{ borderColor: "var(--accent)" }}>
+      <div className="card-title">Acomodar todo de un toque</div>
+      <div className="text-sm">{resumenDelAcomodo(plan)}</div>
+      <div className="text-xs text-muted" style={{ marginTop: 4 }}>Todo se puede corregir después, uno por uno; lo anterior queda guardado.</div>
+      <button className="btn-accent" style={{ marginTop: 8 }} disabled={haciendo} onClick={acomodarTodo}>{haciendo ? "Acomodando…" : "Acomodar todo así"}</button>
+    </div>}
 
     <div className="card">
       <button className="btn-ghost" style={{ width: "100%", textAlign: "left" }} aria-expanded={ver.lugares} onClick={() => setVer(v => ({ ...v, lugares: !v.lugares }))}><b>¿Qué parcela es cada lugar?</b> {lugaresFaltan.length ? `(${lugaresFaltan.length} por decir)` : "(todos dichos)"}</button>

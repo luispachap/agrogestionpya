@@ -960,6 +960,21 @@ Usuarios reales de la app:
   al revisarlo y, si se lee con IA, viaja como contexto (`pedido.nota`, sin datos sensibles; si cambias `nucleo.ts` se
   vuelve a desplegar `interpretar-documento`). Los colores de la hoja NO se leen (en la raya de 2026 casi todos repiten lo
   escrito).
+- **METER TODO DE UN TOQUE (Luis, 10 dic: «lo de las propuestas se me hace una aberración… mete todo tú»; `src/acomodoRaya.js`).**
+  Una raya con lo PAGADO (la de 2026; `esRayaConPagos`) ya no pregunta claves ni enseña casillas: en la ventana del documento
+  hay UN botón, «Meter todo», que incorpora todos sus renglones y acomoda lo que la app ya sabe (`acomodoDeLaRaya`): las
+  claves de actividad como las dice la hoja, cada lugar a su parcela (`propuestaDeLugar`: RA4 = Rancho 4, RA53 = El 53,
+  DEJ3 = Don José 3 por sus consonantes, CARRETERA = una de las dos), cada persona a quien se llama así (uno solo; si dos
+  nombres de la raya se parecen a la misma, no se liga ninguno) o de alta como baja si no salió en sus últimas ocho
+  semanas (si salió, probablemente sigue trabajando con otro nombre: se queda por decir), y los ciclos cuyo cultivo es UNO
+  del catálogo (`cultivoDelCatalogo`; Chile con dos chiles no; Jitomate = Tomate rojo). Lo que no pudo lo dice. Las rayas
+  de foto y las de 2024 siguen como antes. «De la raya al costo» tiene el mismo «Acomodar todo así» para lo que llegue
+  después (una parcela dada de alta ahí, por ejemplo). En la raya: **«17X350» es una cuadrilla** (17 personas a 350 el
+  día) y «49X40 12X12» destajo: lo pagado del renglón se reparte entre sus días en ESA proporción (`importeDelDia`; sólo
+  la primera opción de «17X350 O 19X350»; «35O» es 350); **GO = mantenimiento** («TRAC ALTO» dice qué tractor:
+  `trabajoGeneralDe`) **y GA = ganado** van a general, no a una parcela; el cultivo que Luis ya dijo en «Claves de las
+  rayas» (MA = Maíz amarillo, TR = Jitomate…) manda sobre cómo empieza la palabra (`cultivoConCatalogo`). Papeles ya deja
+  escoger un Excel y dice que va en Importar. Recorrido: `raya_costo` (25).
 - **`src/propuestas.js`: LO PROPUESTO PARA MAÑANA** (El día → Reparto): riego que ya toca (`cultivo.riegoCadaDias` +
   `riegoNecesario`), etapa que empieza (`cultivo.fenologia`), lo del plan del cultivo (`cultivo.plan`, lo escribe Fito
   en Variedades) que no se ha registrado, y helada o lluvia fuerte de mañana. Cada una con su porqué. No crea tareas

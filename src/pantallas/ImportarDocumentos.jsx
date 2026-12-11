@@ -13,6 +13,10 @@ import { fuentesPorDia, cotejar } from "../cotejo.js";
 import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "../cruceSat.js";
 import { fmt } from "../calculos";
 import RayaAlCosto from "./RayaAlCosto.jsx";
+import { renglonesDelHistorico } from "../historicoLotes.js";
+// La raya semanal que trae lo PAGADO (la de 2026): se mete entera. Las de foto o las de 2024 siguen preguntando sus claves.
+const esRayaConPagos = (r) => r?.clase === "raya" && (r.propuestas || []).some(p => p.datos?.clase === "raya_pago");
+import { acomodoDeLaRaya, dichoDelAcomodo } from "../acomodoRaya.js";
 import { almacenListo, contenidoDeArchivo } from "../almacenArchivos.js";
 import { today, Foto, quienDe } from "../piezas.jsx";
 
@@ -515,6 +519,24 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
     const partes = Object.entries(c.cuenta).map(([k, n]) => `${n} ${({ egresos: "gasto(s)", historico: "renglón(es) al histórico", trabajadores: "persona(s)", proveedores: "proveedor(es)" })[k] || k}`);
     setAbierto(null); setAviso([`«${doc.nombre}» incorporado: ${partes.join(" · ")}.${c.cuenta.egresos ? " Los gastos quedaron en Finanzas; los de «insumos» hay que decir qué fueron." : ""}`]);
   };
+  // UNA RAYA SE METE ENTERA DE UN TOQUE (Luis, 10 dic: «lo de las propuestas se me hace una aberración… mete todo tú»):
+  // todos sus renglones al histórico y, con eso, lo que la app ya sabe acomodar (claves de la hoja, lugares, personas,
+  // ciclos; src/acomodoRaya.js). Lo que no se pudo queda dicho y se ve en «De la raya al costo».
+  const meterRaya = () => {
+    const { doc, resultado } = abierto, todas = resultado.propuestas.filter(p => p.accion !== "duplicado").map(p => p.llave);
+    const c = confirmarIncorporacion({ doc, resultado: refrescar(resultado, contexto()), escogidas: todas, ...sello(), azar: Math.random });
+    if (!c.ok) { setDice(c.dice); return; }
+    for (const o of c.registros) add(o.sec, o.item);
+    for (const e of c.eventos) add("eventos", e);
+    olvidarPropuesta(LLAVES.importacion, doc.id);
+    const d = datosRef.current, s = sello(), evs = [...(d.eventos || []), ...c.eventos];
+    const a = acomodoDeLaRaya({ historico: renglonesDelHistorico(evs), eventos: evs, parcelas: d.parcelas || [], ranchos: d.ranchos || [], trabajadores: d.trabajadores || [], cultivos: d.cultivos || [], siembras: d.siembras || [], quien: s.quien, fecha: s.fecha, cuando: new Date(Date.now() + 1000).toISOString(), unico });
+    for (const t of a.trabajadores) add("trabajadores", t);
+    for (const e of a.eventos) add("eventos", e);
+    for (const x of a.siembras) add("siembras", x);
+    setAbierto(null); setTab("costo");
+    setAviso([`«${doc.nombre}» metido: ${c.cuenta.historico || 0} renglones de la raya. ${dichoDelAcomodo(a)}`]);
+  };
   const descartar = () => {
     const r = descartarDocumento({ doc: abierto.doc, motivo, ...sello() });
     if (!r.ok) { setDice(r.dice); return; }
@@ -712,13 +734,17 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
             <div className="acc-row" style={{ marginTop: 6 }}><button onClick={async () => { const f = fecharRaya(abierto.resultado, abierto.dia || "", { historico, claves: catalogo, documento: abierto.doc.nombre }); if (!f.ok) { setDice(f.dice); return; } setDice(""); const antes = abierto.resultado.propuestas; await guardarPropuesta(LLAVES.importacion, abierto.doc.id, f.resultado);
               setAbierto(a => ({ ...a, resultado: f.resultado, marcadas: new Set(f.resultado.propuestas.filter((p, i) => p.accion !== "duplicado" && a.marcadas.has(antes[i].llave)).map(p => p.llave)) })); }}>Poner ese día a los renglones</button></div>
           </div>}
-          {(() => { const pend = clavesPorPreguntar(abierto.resultado.propuestas.filter(p => p.datos.clase === "raya" && p.accion !== "duplicado").map(p => ({ nombre: p.datos.contraparte, fecha: p.datos.fecha, claves: p.datos.claves || [], cultivo: p.datos.cultivoEscrito || "" })), catalogo);
+          {esRayaConPagos(abierto.resultado) && abierto.doc.estado === "propuesto" && <div className="card" style={{ borderColor: "var(--accent)" }}>
+            <div className="text-sm"><b>Es una lista de raya: no hace falta contestar nada.</b> «Meter todo» guarda sus {abierto.resultado.propuestas.filter(p => p.accion !== "duplicado").length} renglones y acomoda solo lo que ya se sabe: las claves como las dice la hoja, cada lugar a su parcela, cada persona y los ciclos. Lo que no se pueda, queda dicho en «De la raya al costo».</div>
+            <button className="btn-accent" style={{ marginTop: 8 }} onClick={meterRaya}>Meter todo</button>
+          </div>}
+          {!esRayaConPagos(abierto.resultado) && (() => { const pend = clavesPorPreguntar(abierto.resultado.propuestas.filter(p => p.datos.clase === "raya" && p.accion !== "duplicado").map(p => ({ nombre: p.datos.contraparte, fecha: p.datos.fecha, claves: p.datos.claves || [], cultivo: p.datos.cultivoEscrito || "" })), catalogo);
             return pend.length === 0 ? null : (<div className="card" style={{ borderColor: "var(--gold)" }}>
               <div className="text-sm"><b>Claves que falta decir qué son ({pend.length}).</b> Contesta las que sepas; las demás se pueden dejar para después: el renglón se guarda con su código.</div>
               {(() => { const refs = referenciasDeClaves([...historico, ...abierto.resultado.propuestas.filter(x => x.datos.clase === CLASE_REFERENCIA).map(x => x.datos)]);
                 return pend.slice(0, 30).map(p => <PreguntaDeClave key={p.clave} p={p} pistas={pistasDe(p.clave, refs)} onGuardar={(c, k, q, de) => guardarClave(c, k, q, abierto.doc.id, undefined, de)} />); })()}
             </div>); })()}
-          {abierto.resultado.propuestas.length > 0 && <>
+          {abierto.resultado.propuestas.length > 0 && !esRayaConPagos(abierto.resultado) && <>
             <div className="text-sm font-bold" style={{ marginTop: 6 }}>Lo que se propone ({abierto.marcadas.size} marcado(s) de {abierto.resultado.propuestas.filter(p => p.accion !== "duplicado").length})</div>
             {abierto.resultado.propuestas.filter(p => p.accion !== "duplicado").length > 3 && <div className="acc-row" style={{ margin: "6px 0" }}><button onClick={() => setAbierto(a => ({ ...a, marcadas: new Set(a.resultado.propuestas.filter(p => p.accion !== "duplicado").map(p => p.llave)) }))}>Marcar todos</button><button onClick={() => setAbierto(a => ({ ...a, marcadas: new Set() }))}>Quitar todos</button></div>}
             {abierto.resultado.propuestas.slice(0, 150).map((p, i) => <label key={i} className="text-sm" style={{ display: "flex", gap: 8, alignItems: "flex-start", borderTop: "1px solid var(--border-soft)", padding: "6px 0", opacity: p.accion === "duplicado" ? 0.55 : 1 }}>
@@ -743,7 +769,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
           </div>); })()}
         {dice && <div className="text-sm" style={{ color: "var(--red)", margin: "8px 0" }}>{dice}</div>}
         <div className="acc-row" style={{ marginTop: 10 }}>
-          {abierto.resultado && abierto.doc.estado === "propuesto" && <button onClick={confirmar}>Incorporar lo marcado</button>}
+          {abierto.resultado && abierto.doc.estado === "propuesto" && !esRayaConPagos(abierto.resultado) && <button onClick={confirmar}>Incorporar lo marcado</button>}
           {["error", "recibido", "por_revisar", "necesita_lectura"].includes(abierto.doc.estado) && abierto.doc.original && <button onClick={async () => { const d = abierto.doc; setAbierto(null); await releerVarios([d]); }}>Volver a leer</button>}
         </div>
         {!["incorporado", "descartado"].includes(abierto.doc.estado) && <div style={{ marginTop: 10 }}>

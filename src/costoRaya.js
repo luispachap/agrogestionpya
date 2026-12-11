@@ -22,7 +22,7 @@
 // ============================================================
 
 import { repartirDinero, sumarDinero } from "./calculos.js";
-import { canonica } from "./claves.js";
+import { canonica, normalizarClave } from "./claves.js";
 import { cultivoEn } from "./ciclos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 
@@ -38,8 +38,43 @@ export function claseDeDia(r) {
   return "trabajo";
 }
 
+// Lo que el día dice que costó (Luis, 10 dic: «cuando dice 10x350 es una cuadrilla: tantas personas a tanto diario»;
+// «49X40 12X12» es destajo: tantas piezas a tanto). Sólo la PRIMERA opción de «17X350 O 19X350»; «35O» es 350.
+export function importeDelDia(d) {
+  const t = plano(d?.escrito?.actividad || d?.observacion || "").replace(/(\d)O(?=\d|\b)/g, "$10").split(/\s+O\s+/)[0];
+  const partes = [...t.matchAll(/(\d+)\s*[X×*]\s*\$?(\d+(?:\.\d+)?)/g)].map(m => ({ n: Number(m[1]), precio: Number(m[2]) })).filter(x => x.n > 0 && x.precio > 0);
+  return { monto: partes.reduce((a, x) => a + x.n * x.precio, 0), partes };
+}
+// Trabajo del rancho que no es de una parcela: GO = mantenimiento (arreglar maquinaria, partes, albañilería, reparar),
+// GA = ganado (ordenar, moler, alimentar). «TRAC ALTO» dice QUÉ tractor: se anota, no se inventa un vehículo.
+export function trabajoGeneralDe(d) {
+  const act = plano(d?.actividad || d?.claves?.[0] || ""), texto = plano(d?.escrito?.actividad || d?.observacion || "");
+  const maquina = (texto.match(/\bTRAC(?:TOR)?\b\s*(.*)$/) || [])[1];
+  const queMaquina = maquina !== undefined ? `Tractor${maquina ? " " + maquina.toLowerCase().replace(/\bcavina\b/, "cabina").replace(/\bsin ca\b/, "sin cabina") : ""}` : "";
+  if (/^G[O0]/.test(act) || /^(ARREGLA|REPARA|BANDA)/.test(texto)) return { que: "mantenimiento", ...(queMaquina ? { maquina: queMaquina } : {}) };
+  if (/^GA/.test(act)) return { que: "ganado" };
+  return null;
+}
+
 // El cultivo como se escribió («AJOS», «9JO», «CHLES», «FRJ») → su nombre. Lo que no se reconoce se queda sin cultivo.
-const FAMILIAS = [[/^(AJ|9J|2J|PAJ)/, "Ajo"], [/^CH[IL]/, "Chile"], [/^(FR[IJ]|FRJ)/, "Frijol"], [/^CEB|^D ?CEB/, "Cebolla"], [/^ALF/, "Alfalfa"], [/^MA[IÍ][ZS]|^MAB/, "Maíz"], [/^TRIG/, "Trigo"], [/^AVEN/, "Avena"], [/^TOMAT|^JITOM/, "Jitomate"]];
+const FAMILIAS = [[/^TOMATILL/, "Tomatillo"], [/^(AJ|9J|2J|PAJ)/, "Ajo"], [/^CH[IL]/, "Chile"], [/^(FR[IJ]|FRJ)/, "Frijol"], [/^CEB|^D ?CEB/, "Cebolla"], [/^ALF/, "Alfalfa"], [/^MA[IÍ][ZS]|^MAB/, "Maíz"], [/^TRIG/, "Trigo"], [/^AVEN/, "Avena"], [/^TOMAT|^JITOM/, "Jitomate"]];
+// Con lo que ya se dijo en «Claves de las rayas» (MA = Maíz amarillo, TR = Jitomate, CHLES = Chiles…) manda lo dicho; si
+// no, la familia por cómo empieza. El nombre que sale es el del cultivo, no cómo se escribió («Chiles» → Chile).
+export function cultivoConCatalogo(escrito, catalogo = new Map()) {
+  const t = String(escrito || "").trim(), p = t.split(/\s+/);
+  for (const intento of [t, p[0], p.slice(0, 2).join(" ")]) {
+    if (!intento) continue;
+    const e = catalogo.get(normalizarClave(intento).clave);
+    if (e?.clase === "cultivo" && e.significado) return nombreDeCultivo(e.significado);
+  }
+  return cultivoDeRaya(t);
+}
+export function nombreDeCultivo(dicho) {
+  const t = plano(dicho);
+  if (/^MAIZ AMARILL/.test(t)) return "Maíz amarillo";
+  if (/^MAIZ BLANC/.test(t)) return "Maíz blanco";
+  return cultivoDeRaya(t) || String(dicho).trim();
+}
 export function cultivoDeRaya(escrito) {
   const t = plano(escrito).replace(/^\d+\s+/, "");
   for (const [re, nombre] of FAMILIAS) if (re.test(t)) return nombre;
@@ -105,29 +140,34 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     const renglon = (fecha, monto, destino, d, porque) => actividades.push({
       id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}`, fecha, tipo: d ? (d.actividad || d.observacion || d.escrito?.actividad || "Trabajo") : "Pago de la semana", horas: null,
       trabajadorNombre: p.contraparte, insumos: [], costoInsumos: 0, costoMaq: 0, costoMO: monto, costoTotal: monto, ...destino,
-      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}) } });
+      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}) } });
     // Un renglón cuyos días dicen «PRESTAMO» es dinero prestado, no trabajo: no es costo. Uno que dice «AGUINALDO» es una
     // prestación: costo de personal, pero de ninguna parcela.
     const texto = suyos.map(d => plano(d.observacion || d.escrito?.actividad || "")).join(" ");
     if (!suyos.some(d => d.actividad) && /P[RT]*E?STAMO/.test(texto)) { noContado.push({ ...base, porque: "Sus días dicen «préstamo»: es dinero prestado, no trabajo. No es costo (queda en el histórico)." }); total = sumarDinero(total, -p.monto); continue; }
     if (/AGUINALDO/.test(texto)) { renglon(p.semana?.hasta || p.fecha, Number(p.monto), { parcelaId: null }, null, "Es el aguinaldo: costo de personal, de ninguna parcela."); continue; }
     if (!cuentan.length) { renglon(p.semana?.hasta || p.fecha, Number(p.monto), { parcelaId: null }, null, suyos.length ? "Todos sus días dicen falta o descanso: lo pagado no se puede poner en ningún día." : "Lo pagado no trae días escritos en ese renglón."); continue; }
-    const partes = repartirDinero(Number(p.monto), cuentan.map(() => 1));
+    // Parejo entre sus días; pero si los días dicen cuánto costaron (cuadrilla «17X350», destajo «49X40»), en ESA proporción.
+    const importes = cuentan.map(importeDelDia), conImporte = importes.some(x => x.monto > 0);
+    const partes = repartirDinero(Number(p.monto), conImporte ? importes.map(x => x.monto) : cuentan.map(() => 1));
     cuentan.forEach((d, i) => {
       const clase = claseDeDia(d);
       if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
-      const x = destinoDe(d, ctx);
+      const x = destinoDe(d, ctx), im = importes[i];
+      if (im.partes.length) x.destino._cuenta = im.partes.length === 1 ? { personas: im.partes[0].n, precio: im.partes[0].precio, escrito: im.monto } : { piezas: im.partes, escrito: im.monto };
       renglon(d.fecha, partes[i], x.destino, d, x.porque);
     });
   }
   const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
   return { actividades, noContado, total, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
 }
-function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""); }
+export function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""); }
 function destinoDe(d, { catalogo, ligas, existe, nombre, cultivoDeParcela }) {
   const escrito = lugarDe(d), lugar = escrito ? canonica(escrito, catalogo) : "", e = lugar ? catalogo.get(lugar) : null;
   // El cultivo: lo escrito después del lugar; en texto libre («APARTA CHILES BOD»), la palabra que lo nombra.
-  const cultivo = cultivoDeRaya(d.cultivoEscrito || "") || plano(d.escrito?.actividad || d.observacion || "").split(" ").map(cultivoDeRaya).find(Boolean) || "";
+  const cultivo = cultivoConCatalogo(d.cultivoEscrito || "", catalogo) || plano(d.escrito?.actividad || d.observacion || "").split(" ").map(cultivoDeRaya).find(Boolean) || "";
+  const gral = trabajoGeneralDe(d);
+  if (!lugar && gral) return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__", _general: gral } };
   if (!lugar) return { destino: { parcelaId: null }, porque: "El día no dice en qué lugar." };
   if (lugar === "GEN" || e?.clase === "general") return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__" } };
   if (lugar === "BOD" || /BODEGA/.test(plano(e?.significado))) return cultivo ? { destino: { parcelaId: null, esBodega: true, cultivoBodega: cultivo } } : { destino: { parcelaId: null }, porque: `Trabajo en la bodega sin cultivo reconocible («${d.cultivoEscrito || "nada escrito"}»).` };
@@ -164,7 +204,7 @@ export function ciclosDeLaRaya({ historico = [], catalogo = new Map(), ligas = n
   const m = new Map();
   for (const h of historico) {
     if (h.clase !== "raya" || !h.fecha || claseDeDia(h) !== "trabajo") continue;
-    const escrito = lugarDe(h), lugar = escrito ? canonica(escrito, catalogo) : "", cultivo = cultivoDeRaya(h.cultivoEscrito || "");
+    const escrito = lugarDe(h), lugar = escrito ? canonica(escrito, catalogo) : "", cultivo = cultivoConCatalogo(h.cultivoEscrito || "", catalogo);
     if (!lugar || !cultivo || lugar === "BOD" || lugar === "GEN") continue;
     const k = `${lugar}|${cultivo}`; if (!m.has(k)) m.set(k, []); m.get(k).push(h.fecha);
   }
