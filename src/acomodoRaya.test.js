@@ -23,3 +23,10 @@ test("meter_todo_no_liga_a_dos_nombres_con_la_misma_persona_ni_da_de_baja_a_quie
   assert.deepEqual(a.trabajadores.map(t => [t.nombre, t.activo]), [["Persona Vieja", false]]);
   assert.equal(a.noSe.personas.length, 3, "los dos Rafael y la persona de las últimas semanas se quedan por decir");
 });
+
+test("lo_de_la_raya_sale_en_las_ultimas_actividades_un_renglon_por_dia_lugar_y_actividad", async () => {
+  const { ultimasActividades } = await import("./acomodoRaya.js");
+  const raya = (p, monto, tipo = "A16") => ({ id: `raya:${p}:${monto}`, fecha: "2026-11-14", parcelaId: "p4", tipo, costoTotal: monto, _deRaya: { cuenta: p === "c" ? { personas: 10 } : undefined } });
+  const u = ultimasActividades([raya("a", 350), raya("b", 350), raya("c", 3500), { id: "x", fecha: "2026-10-01", parcelaId: "p1", tipo: "Riego", costoTotal: 100 }], { catalogo: new Map([["A16", { significado: "REGAR" }]]) });
+  assert.deepEqual(u.map(x => [x.fecha, x.tipo, x.costoTotal, x.personas, x.deRaya]), [["2026-11-14", "Regar", 4200, 12, true], ["2026-10-01", "Riego", 100, 0, false]]);
+});

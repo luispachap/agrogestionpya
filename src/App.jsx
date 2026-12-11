@@ -14,6 +14,7 @@ import { manoDeObra, actividadesDeManoDeObra, unaSolaManoDeObra, ajusteVigente }
 import { renglonesDelHistorico } from "./historicoLotes.js";
 import { costoDeLaRaya, primerDiaDeLaApp } from "./costoRaya.js";
 import { catalogoDeClaves, ligasDeParcelas } from "./claves.js";
+import { ultimasActividades } from "./acomodoRaya.js";
 const CLASES_DE_COSTO_RAYA = new Set(["raya", "raya_pago"]);
 // Cuadrillas: los grupos eventuales que llegan juntos, con su responsable y su transporte.
 import { costoDeCuadrillas, actividadesDeCuadrillas, unaSolaFuente, yaEstaEnCuadrillas } from "./eventuales.js";
@@ -2940,7 +2941,7 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
   const cMO = actsC.reduce((s, a) => s + a.costoMO, 0);
   const cIns = actsC.reduce((s, a) => s + a.costoInsumos, 0);
   const cMaq = actsC.reduce((s, a) => s + a.costoMaq, 0);
-  const ultimas = [...data.actividades].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 4);
+  const ultimas = useMemo(() => ultimasActividades(data.actividadesContables || data.actividades, { catalogo: catalogoDeClaves(data.eventos || []) }), [data.actividadesContables, data.actividades, data.eventos]);
   // La misma cuenta que enseña Finanzas (`resultadoDe`): antes cada pantalla sumaba por su lado y no coincidían.
   const { ingresos: totalIngresos, egresos: totalEgresos, utilidad } = resultadoDe(data);
   const comprasPend = (data.compras || []).filter(c => c.estado === "pendiente").length;
@@ -2995,7 +2996,7 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
             return (
               <div key={a.id} className="list-item">
                 <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
-                <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{p?.nombre} · {a.fecha}</div></div>
+                <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{p?.nombre || (a.esBodega ? (a.cultivoBodega === "__general__" ? "General" : `Bodega${a.cultivoBodega ? ` · ${a.cultivoBodega}` : ""}`) : "Sin parcela")} · {diaConNombre(a.fecha)}{a.deRaya ? ` · de la raya${a.personas ? `, ${a.personas} ${a.personas === 1 ? "persona" : "personas"}` : ""}` : ""}</div></div>
                 <div className="li-right"><div className="li-val">{fmt(a.costoTotal)}</div></div>
               </div>
             );

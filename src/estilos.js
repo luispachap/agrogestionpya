@@ -730,6 +730,7 @@ html[data-tema="claro"] .num-btn:active{color:#241A04;}
 .clima-alerta{display:flex;gap:8px;align-items:flex-start;margin-top:8px;padding:8px 10px;border-radius:10px;font-size:13px;line-height:1.35;font-weight:600}
 .clima-alerta.roja{background:rgba(229,83,61,.14);color:var(--red);border:1px solid rgba(229,83,61,.35)}
 .clima-alerta.ambar{background:rgba(228,178,63,.12);color:var(--gold);border:1px solid rgba(228,178,63,.3)}
+.clima-alerta-x{flex:0 0 auto;background:none;border:0;color:inherit;opacity:.7;font-size:15px;min-width:40px;min-height:40px;margin:-10px -8px -10px 0;cursor:pointer}
 .clima-alerta-p{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:currentColor;margin-top:5px}
 .clima-hoy{display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px;border-radius:14px;background:linear-gradient(135deg,rgba(90,160,220,.16),rgba(228,178,63,.10));border:1px solid var(--border)}
 .clima-hoy-t{flex:1 1 auto;min-width:0}

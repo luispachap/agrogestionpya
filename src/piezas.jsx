@@ -11,7 +11,7 @@ import { recibirCompra, valuar as valuarEntrada, valorDelInventario, resumenDeAj
 import { conciliarMaquinaria } from "./vehiculos.js";
 import { indirectoDe, costoCompleto } from "./indirectos.js";
 import { alternarInicio, masUsadas, ancladasConDatos, ENFOQUES, faltaEnfoque, elegirEnfoque, TARJETAS, estaQuitada, quitarTarjeta, ponerTarjeta, PANTALLAS_DE } from "./menu.js";
-import { supabaseListo } from "./supabase";
+import { supabaseListo, LLAVES } from "./supabase";
 import { revisarAlta } from "./acceso.js";
 import { necesidadDeLaSemana } from "./pagos.js";
 import { costoDelMes } from "./cierreMes.js";
@@ -1212,6 +1212,10 @@ export function LoQueFaltaExplicar({ data, onIr }) {
 // guarda en el aparato; si no hay señal, enseña el guardado con su edad. Sin lugar de dónde pedirlo, dice qué falta.
 export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
   const tarjeta = useTarjetaDelInicio("clima");
+  // Cada aviso del clima se puede descartar (Luis, 10 dic: «que puedan descartarse… no se pueden quitar»). Se recuerda en
+  // ESTE aparato por su llave (qué y qué días): si el pronóstico cambia de días, vuelve a salir. Sólo esconde: no cambia nada.
+  const [vistas, setVistas] = useState(() => { try { return JSON.parse(localStorage.getItem(LLAVES.climaVisto) || "[]"); } catch { return []; } });
+  const verAlerta = (llave) => setVistas(v => { const n = [...v.filter(x => x !== llave), llave].slice(-40); try { localStorage.setItem(LLAVES.climaVisto, JSON.stringify(n)); } catch { /* sin almacenamiento: sólo ahora */ } return n; });
   const donde = useMemo(() => dondePedirClima({ ranchos: data.ranchos, parcelas: data.parcelas, eventos: data.eventos }), [data.ranchos, data.parcelas, data.eventos]);
   const [pron, setPron] = useState(() => { const g = leerPronosticoGuardado(); return g ? { ok: true, pronostico: g.pronostico, guardadoEn: g.guardadoEn, lat: g.lat, lon: g.lon } : null; });
   const [dice, setDice] = useState("");
@@ -1261,7 +1265,7 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
   const lluviaDe = (d) => <>{n(d.probLluvia, " %")}{d.mm > 0 ? ` · ${Math.round(d.mm * 10) / 10} mm` : ""}</>;
   return (
     <div className="card clima" ref={tarjeta.ref} aria-label="El clima">{titulo}
-      {r.alertas.map((a, i) => <div key={i} className={`clima-alerta ${a.nivel === "roja" ? "roja" : "ambar"}`}><span className="clima-alerta-p" aria-hidden="true" />{a.dice}</div>)}
+      {r.alertas.filter(a => !vistas.includes(a.llave)).map((a, i) => <div key={i} className={`clima-alerta ${a.nivel === "roja" ? "roja" : "ambar"}`}><span className="clima-alerta-p" aria-hidden="true" /><span style={{ flex: 1 }}>{a.dice}</span><button className="clima-alerta-x" aria-label={`Ya lo vi: ${a.dice}`} onClick={() => verAlerta(a.llave)}>✕</button></div>)}
       {hoyD && <div className="clima-hoy">
         <CieloDibujo cielo={hoyD.cielo} grande />
         <div className="clima-hoy-t">

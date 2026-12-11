@@ -156,3 +156,22 @@ export function dichoDelAcomodo(a) {
   if (n.personas.length) falta.push(`${n.personas.length} personas por decir quién son`);
   return `Listo. ${resumenDelAcomodo(a).replace("Se meten", "Quedaron")}${falta.length ? ` Queda: ${falta.join("; ")}.` : ""}`;
 }
+
+// LAS ÚLTIMAS ACTIVIDADES DEL INICIO también enseñan lo que salió de la raya (Luis, 10 dic: «lo que ya está hecho de las
+// rayas debería aparecer como últimas actividades… en parte es de este ciclo de ajos»). Un renglón por día, lugar y
+// actividad (la raya trae uno por persona y día), con cuántas personas y lo que costó; la clave se dice con su nombre.
+export function ultimasActividades(actividades = [], { catalogo = new Map(), cuantas = 4 } = {}) {
+  const g = new Map();
+  for (const a of actividades) {
+    if (!a?.fecha || a.cancelado) continue;
+    const donde = a.parcelaId || (a.esBodega ? `bodega:${a.cultivoBodega || ""}` : "sin");
+    const k = `${a.fecha}|${donde}|${a.tipo || ""}`, x = g.get(k) || { ...a, id: k, costoTotal: 0, personas: 0, deRaya: !!a._deRaya };
+    x.costoTotal = sumarDinero(x.costoTotal, Number(a.costoTotal) || 0); x.personas += a._deRaya ? (a._deRaya.cuenta?.personas || 1) : 0;
+    g.set(k, x);
+  }
+  return [...g.values()].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.costoTotal - a.costoTotal).slice(0, cuantas).map(x => {
+    const sig = x.deRaya ? catalogo.get(x.tipo)?.significado : null;
+    const nombre = sig ? sig.charAt(0).toUpperCase() + sig.slice(1).toLowerCase() : x.tipo;
+    return { ...x, tipo: nombre || "Trabajo" };
+  });
+}
