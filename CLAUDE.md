@@ -726,6 +726,11 @@ Usuarios reales de la app:
   agronomía y encargado (Luis, 7 dic). El mismo pronóstico de El día (`clima.js`, Open-Meteo), cuatro días y las
   alertas. Se pide del rancho con coordenadas o del centro de un límite del mapa (`dondePedirClima`); sin ninguno NO se
   pide y se dice qué falta. Se puede quitar del inicio (tarjeta `clima`). Recorrido: `auditoria_clima` (13).
+  **Menos alarmista (Luis, 10 dic)**: el mismo aviso de varios días va en UN renglón («Viento fuerte sáb 12, dom 13 y
+  lun 14: ráfagas de hasta 62 km/h»), en el inicio el rojo es sólo para helada segura y granizo, y cada aviso trae ✕
+  («Ya lo vi»: se esconde en ese aparato por qué y qué días, `LLAVES.climaVisto`; si cambian los días, vuelve).
+- **Últimas actividades del inicio** (`ultimasActividades`, `acomodoRaya.js`): salen de `actividadesContables`, así que
+  también lo de la raya; un renglón por día, lugar y actividad, con su nombre y cuántas personas.
 - **`src/antesDeAplicar.js`: REVISAR ANTES DE APLICAR** (en Aplicaciones, al capturar): el clima de hoy con las reglas
   de ESE tipo (`tipoDeClima`: herbicida, fumigar, fertirriego), el mismo ingrediente activo en la misma parcela en los
   últimos `DIAS_MISMO_INGREDIENTE` (14, PROVISIONAL hasta que Fito lo diga) y la dosis contra la recomendada de la ficha.
