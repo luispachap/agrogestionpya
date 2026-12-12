@@ -2143,7 +2143,7 @@
   {
    "que": "La app en app.agroselectos.com",
    "estado": "publicado",
-   "detalle": "Versión `b39f175` (11 dic, madrugada); 90 de 90 archivos idénticos a lo probado. La batería completa salió limpia sobre `d6bec85` (salario mínimo: se captura lo anunciado mientras sale en el DOF; el recordatorio se esconde con «Ahora no»), y lo que siguió sólo cambia lo que se ve, con su prueba corta limpia: el clima del inicio sin alarma (un renglón por aviso, rojo sólo para helada y granizo, cada aviso se descarta) y lo de la raya en las últimas actividades. Antes, `9601d1f`: la raya de 2026 de un toque."
+   "detalle": "Versión `1bae536` (12 dic); 90 de 90 archivos idénticos a lo probado. Trae la dispersión estimada que no viene en la raya (se pega en Importar → De la raya al costo; se suma al costo, marcada como estimada) y el selector de periodo en la utilidad del inicio. La batería completa sobre `39d75ce` salió con 2 fallas de 63 y Luis autorizó publicar así: una era la prueba (buscaba la cifra pegada al título; corregida, 38 de 38) y la otra es que el inicio mide 1,648 de alto contra el límite de 1,640 en el recorrido de la primera semana, igual en la versión anterior `b39f175` (pendiente de corregir). Antes, `b39f175`: salario mínimo anunciado, clima sin alarma y la raya en las últimas actividades."
   },
   {
    "que": "Hoja 61: enviado, recibido y leído en Mensajes (las palomitas)",
