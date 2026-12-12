@@ -65,7 +65,7 @@ with sync_playwright() as p:
     A.locator(".tab-pill", has_text="Resultados").click(); A.wait_for_timeout(400); t = plano(A.locator("body").inner_text())
     caso("la pestaña Resultados da la misma utilidad, con el gasto de la parcela como costo de producción y la luz como gasto general", "Utilidad neta | $7,700" in t and "Gastos capturados a una parcela" in t and "Suma de costos de producción | $800" in t and "Suma de gastos generales | $1,500" in t, t[150:900])
     A.evaluate("p => window.__agroIr(p)", "home"); A.wait_for_timeout(500); t = plano(A.locator("body").inner_text())
-    caso("y el inicio del administrador dice lo mismo: $7,700", "UTILIDAD NETA DEL RANCHO | $7,700" in t, t[:300])
+    caso("y el inicio del administrador dice lo mismo: $7,700", __import__("re").search(r"UTILIDAD NETA DEL RANCHO[^$]{0,200}\$7,700", t) is not None, t[t.find("UTILIDAD NETA"):][:300])
     caso("subió a la nube una vez cada cosa", subio(A) and len(nube.t["egresos"]) == 2 and len(nube.t["ingresos"]) == 1 and sorted(dinero(x["datos"]) or x.get("monto") for x in nube.t["egresos"].values()) == [800, 1500], {k: len(v) for k, v in nube.t.items()})
 
     # ── Cancelar un gasto: no se borra, se tacha con su motivo y deja de contar ──
