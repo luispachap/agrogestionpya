@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { fmt, unico, sumarDinero, revisarParcela } from "../calculos.js";
 import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcelas } from "../claves.js";
-import { ciclosDeLaRaya, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer } from "../costoRaya.js";
+import { ciclosDeLaRaya, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer, dispersionesDeRaya, decirDispersionDeRaya, leerDispersionesPegadas } from "../costoRaya.js";
 import { siembraNueva } from "../ciclos.js";
 import { avisar } from "../avisar.js";
 import { acomodoDeLaRaya, resumenDelAcomodo, dichoDelAcomodo } from "../acomodoRaya.js";
@@ -116,6 +116,7 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
   // ACOMODAR TODO DE UN TOQUE (Luis, 10 dic: «ya me cansé de aclararle lo mismo mil veces… hazlo tú»): src/acomodoRaya.js.
   const plan = useMemo(() => { try { return acomodoDeLaRaya({ historico, eventos: data.eventos || [], parcelas, ranchos, trabajadores, cultivos: data.cultivos || [], siembras: data.siembras || [], ...soloQuien(sello()), unico: () => "x" }); } catch { return { eventos: [], trabajadores: [], siembras: [], cuenta: {}, noSe: { lugares: [], ciclos: [], personas: [] } }; } },
     [historico, data.eventos, parcelas, ranchos, trabajadores, data.cultivos, data.siembras]);
+  const [pegado, setPegado] = useState(""), [diceDisp, setDiceDisp] = useState("");
   const [haciendo, setHaciendo] = useState(false);
   const acomodarTodo = () => {
     setHaciendo(true);
@@ -134,19 +135,45 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
   const en = (f) => sumarDinero((costo?.actividades || []).filter(f).map(a => a.costoTotal));
   const enParcela = en(a => a.parcelaId), enBodega = en(a => a.esBodega && a.cultivoBodega !== "__general__"), general = en(a => a.esBodega && a.cultivoBodega === "__general__");
   const totalPagado = sumarDinero(pagos.map(p => p.monto || 0));
+  // La dispersión que no viene en la raya: se pega de un jalón o se quita una por una.
+  const dispersiones = useMemo(() => [...dispersionesDeRaya(data.eventos || []).values()].flat(), [data.eventos]);
+  const guardarDispersiones = () => {
+    const { ok, mal } = leerDispersionesPegadas(pegado), nombres = new Set(personas.map(p => p.nombre)), s = sello();
+    const noEstan = ok.filter(x => !nombres.has(llaveDeNombre(x.nombre))), si = ok.filter(x => nombres.has(llaveDeNombre(x.nombre)));
+    si.forEach((x, i) => { const r = decirDispersionDeRaya({ ...x, fuente: "Lista de nómina", ...s, cuando: new Date(Date.now() + i).toISOString() }); if (r.ok) add("eventos", r.evento); });
+    setDiceDisp([si.length ? `Guardadas ${si.length}.` : "", noEstan.length ? `No salen en la raya con ese nombre: ${noEstan.map(x => x.nombre).join(", ")}.` : "", mal.length ? `No entendí ${mal.length} renglón(es): ${mal.join(" · ")}` : ""].filter(Boolean).join(" "));
+    if (si.length && !noEstan.length && !mal.length) setPegado("");
+  };
+  const quitarDispersion = (x) => { const r = decirDispersionDeRaya({ nombre: x.escrito, monto: 0, desde: x.desde, ...sello() }); if (r.ok) add("eventos", r.evento); };
   const lugaresFaltan = lugares.filter(l => !l.parcelaId && !l.general);
   return (<>
     <div className="card">
       <div className="card-title">De la raya al costo</div>
-      <div className="text-xs text-muted">Lo que se le pagó a cada persona cada semana se reparte entre sus días, y cada día va a donde dice su raya: a la parcela de ese lugar (y así al ciclo que tenía ESE día), a la bodega de su cultivo o a general. Lo que no se puede ubicar no se reparte a ojo: queda sin parcela hasta que digas qué es. <b>Es sólo el efectivo</b>: lo dispersado por transferencia no viene en la raya.</div>
+      <div className="text-xs text-muted">Lo que se le pagó a cada persona cada semana se reparte entre sus días, y cada día va a donde dice su raya: a la parcela de ese lugar (y así al ciclo que tenía ESE día), a la bodega de su cultivo o a general. Lo que no se puede ubicar no se reparte a ojo: queda sin parcela hasta que digas qué es. <b>La raya trae sólo el efectivo</b>: lo dispersado por transferencia se dice abajo, como estimado; lo que no se diga no viene en la raya.</div>
       <div className="text-sm" style={{ marginTop: 8, display: "grid", gap: 2 }}>
         <div>Pagado en las rayas: <b>{fmt(totalPagado)}</b> ({pagos.length} pagos de {personas.length} personas)</div>
+        {costo?.dispersado > 0 && <div>Dispersión estimada, sumada al costo: <b>{fmt(costo.dispersado)}</b></div>}
         <div>Ya en una parcela: <b>{fmt(enParcela)}</b></div>
         <div>En la bodega, por cultivo: <b>{fmt(enBodega)}</b> · General: <b>{fmt(general)}</b></div>
         <div style={{ color: costo?.pendiente > 0 ? "var(--gold)" : undefined }}>Sin parcela todavía: <b>{fmt(costo?.pendiente || 0)}</b></div>
         {costo?.noContado?.length > 0 && <div className="text-muted">No se cuenta otra vez (ya está registrado en la app): {fmt(sumarDinero(costo.noContado.map(n => n.pagoSemana)))}</div>}
       </div>
       <div className="text-xs text-muted" style={{ marginTop: 6 }}>Se ve en Reportes (cierre de mes y resultado por cultivo), marcado como de la raya.</div>
+    </div>
+
+    <div className="card">
+      <button className="btn-ghost" style={{ width: "100%", textAlign: "left" }} aria-expanded={!!ver.disp} onClick={() => setVer(v => ({ ...v, disp: !v.disp }))}><b>La dispersión que no viene en la raya</b>{dispersiones.length ? ` · ${dispersiones.length} dichas` : ""} <span aria-hidden="true">{ver.disp ? "▾" : "▸"}</span></button>
+      {ver.disp && <div style={{ marginTop: 8 }}>
+        <div className="text-xs text-muted">La raya trae sólo el efectivo. A quien además se le dispersa por transferencia, di cuánto por semana y desde qué semana: se suma al costo de sus días, marcado como <b>estimado</b> (se supone igual cada semana). No es un pago ni mueve dinero.</div>
+        {dispersiones.map(x => <div key={x.nombre + x.desde} className="text-sm" style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}>
+          <span style={{ flex: 1 }}>{x.escrito} · <b>{fmt(x.monto)}</b> por semana{x.desde ? ` · desde ${x.desde}` : " · todo el año"}</span>
+          <button className="btn-ghost" style={{ minHeight: 40 }} aria-label={`Quitar la dispersión de ${x.escrito}`} onClick={() => quitarDispersion(x)}>Quitar</button>
+        </div>)}
+        <label className="form-label" htmlFor="rc-disp" style={{ marginTop: 10 }}>Pegar la lista: un renglón por persona, «NOMBRE, importe por semana, desde» (la fecha es opcional)</label>
+        <textarea id="rc-disp" className="inp" rows={4} value={pegado} onChange={e => setPegado(e.target.value)} placeholder={"NOMBRE COMO EN LA RAYA, 2395\nOTRO NOMBRE, 2395, 2026-10-17"} />
+        {diceDisp && <div className="text-xs" role="status" style={{ marginTop: 4 }}>{diceDisp}</div>}
+        <button className="btn-accent" style={{ marginTop: 8 }} disabled={!pegado.trim()} onClick={guardarDispersiones}>Guardar la dispersión</button>
+      </div>}
     </div>
 
     {(plan.eventos.length + plan.siembras.length + plan.trabajadores.length) > 0 && <div className="card" style={{ borderColor: "var(--accent)" }}>

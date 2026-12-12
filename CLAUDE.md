@@ -969,6 +969,12 @@ Usuarios reales de la app:
   al revisarlo y, si se lee con IA, viaja como contexto (`pedido.nota`, sin datos sensibles; si cambias `nucleo.ts` se
   vuelve a desplegar `interpretar-documento`). Los colores de la hoja NO se leen (en la raya de 2026 casi todos repiten lo
   escrito).
+- **LA DISPERSIÓN QUE NO VIENE EN LA RAYA (Luis, 12 dic: «sí, mételas»).** La raya trae sólo el efectivo. En «De la raya al
+  costo» se dice (pegando una lista: nombre como en la raya, importe por semana, desde) a quién se le dispersa además por
+  transferencia: evento `dispersion_de_raya` (`decirDispersionDeRaya`, `dispersionesDeRaya`; vale lo último por persona y
+  «desde»; con cero se quita). `costoDeLaRaya({ dispersiones })` la suma a lo pagado de cada semana desde esa fecha y la
+  reparte igual que el efectivo; cada renglón queda `_deRaya.estimado` (se supone igual cada semana, sacada de una lista de
+  nómina) y el cierre de mes lo dice. No es un pago ni mueve dinero. **Los nombres e importes reales no van al código.**
 - **METER TODO DE UN TOQUE (Luis, 10 dic: «lo de las propuestas se me hace una aberración… mete todo tú»; `src/acomodoRaya.js`).**
   Una raya con lo PAGADO (la de 2026; `esRayaConPagos`) ya no pregunta claves ni enseña casillas: en la ventana del documento
   hay UN botón, «Meter todo», que incorpora todos sus renglones y acomoda lo que la app ya sabe (`acomodoDeLaRaya`): las

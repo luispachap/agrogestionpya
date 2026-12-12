@@ -123,3 +123,18 @@ test("el_cultivo_que_ya_se_dijo_en_las_claves_manda_sobre_como_empieza_la_palabr
   const c = new Map([["MA", { clave: "MA", clase: "cultivo", significado: "Maiz amarillo" }], ["TR", { clave: "TR", clase: "cultivo", significado: "Jitomate" }], ["CHLES", { clave: "CHLES", clase: "cultivo", significado: "Chiles" }]]);
   assert.deepEqual(["MA", "TR 10X350", "CHLES", "TOMATILLO", "AJOS"].map(x => cultivoConCatalogo(x, c)), ["Maíz amarillo", "Jitomate", "Chile", "Tomatillo", "Ajo"]);
 });
+
+test("la_dispersion_que_no_viene_en_la_raya_se_suma_desde_su_semana_y_se_dice_estimada", async () => {
+  const { decirDispersionDeRaya, dispersionesDeRaya, leerDispersionesPegadas } = await import("./costoRaya.js");
+  const q = { id: "u", nombre: "Admin", rol: "admin" }, dice = (x, i) => decirDispersionDeRaya({ ...x, quien: q, cuando: `2026-12-12T10:00:0${i}Z`, fecha: "2026-12-12" });
+  const pegado = leerDispersionesPegadas("PERSONA UNO, $2,395.00, 2026-01-10\nrenglón sin importe\nOTRA PERSONA; 1000");
+  assert.deepEqual([pegado.ok, pegado.mal], [[{ nombre: "PERSONA UNO", monto: 2395, desde: "2026-01-10" }, { nombre: "OTRA PERSONA", monto: 1000, desde: "" }], ["renglón sin importe"]]);
+  const evs = [dice(pegado.ok[0], 1).evento];
+  const sem = (n, desde, hasta) => ({ ...pago(n, 1000), hoja: `S${n}`, fecha: hasta, semana: { desde, hasta } });
+  const h = [sem(5, "2026-01-01", "2026-01-03"), { ...dia(5, "2026-01-02", "A08 SF3 AJO"), hoja: "S5" }, { ...sem(5, "2026-01-12", "2026-01-17"), hoja: "T5" }, { ...dia(5, "2026-01-13", "A08 SF3 AJO"), hoja: "T5" }, { ...dia(5, "2026-01-14", "A08 SF3 AJO"), hoja: "T5" }];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas, dispersiones: dispersionesDeRaya(evs) });
+  assert.deepEqual(r.actividades.map(a => [a.fecha, a.costoTotal, a._deRaya.dispersion || 0, !!a._deRaya.estimado, a._deRaya.soloEfectivo]), [["2026-01-02", 1000, 0, false, true], ["2026-01-13", 1697.5, 2395, true, false], ["2026-01-14", 1697.5, 2395, true, false]]);
+  assert.deepEqual([r.total, r.dispersado], [4395, 2395]);
+  evs.push(dice({ ...pegado.ok[0], monto: 0 }, 2).evento);
+  assert.equal(dispersionesDeRaya(evs).size, 0, "con cero se quita");
+});

@@ -92,6 +92,46 @@ export function personasDeRayaLigadas(eventos = []) {
     m.set(e.datos.nombre, { nombre: e.datos.nombre, escrito: e.datos.escrito || e.datos.nombre, trabajadorId: e.datos.trabajadorId, quien: e.quien?.nombre || "", fecha: e.fecha || "" });
   return m;
 }
+// LA DISPERSIÓN QUE NO VIENE EN LA RAYA (Luis, 12 dic: «sí, mételas»). La raya trae sólo el efectivo; a quien además se le
+// dispersa por transferencia, una persona dice cuánto por semana y desde qué semana (`dispersion_de_raya`). Es una
+// ESTIMACIÓN (el importe de una lista de nómina, supuesto igual cada semana) y así se dice en cada renglón. Vale lo último
+// dicho por persona y «desde»; con importe cero se quita. No es un pago ni mueve dinero: sólo completa el costo.
+export const T_DISPERSION_RAYA = "dispersion_de_raya";
+export function decirDispersionDeRaya({ nombre, monto, desde = "", hasta = "", fuente = "", quien, cuando, fecha, azar }) {
+  const n = llaveDeNombre(nombre), m = Number(monto);
+  if (!n) return { ok: false, dice: "Falta el nombre, como viene en la raya." };
+  if (!Number.isFinite(m) || m < 0) return { ok: false, dice: "El importe por semana tiene que ser un número (cero para quitarla)." };
+  if (desde && !/^\d{4}-\d{2}-\d{2}$/.test(desde)) return { ok: false, dice: "La fecha «desde» va como 2026-10-17." };
+  if (hasta && !/^\d{4}-\d{2}-\d{2}$/.test(hasta)) return { ok: false, dice: "La fecha «hasta» va como 2026-10-17." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_DISPERSION_RAYA, cuando, fecha, quien, azar, datos: { nombre: n, escrito: String(nombre).trim(), monto: m, desde, hasta, fuente: String(fuente || "").trim() } }) };
+}
+export function dispersionesDeRaya(eventos = []) {
+  const m = new Map();
+  for (const e of vigentes(eventos).filter(x => x.tipo === T_DISPERSION_RAYA).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)))) {
+    const d = e.datos, lista = (m.get(d.nombre) || []).filter(x => x.desde !== (d.desde || ""));
+    if (Number(d.monto) > 0) lista.push({ nombre: d.nombre, escrito: d.escrito || d.nombre, monto: Number(d.monto), desde: d.desde || "", hasta: d.hasta || "", fuente: d.fuente || "", quien: e.quien?.nombre || "", fecha: e.fecha || "" });
+    if (lista.length) m.set(d.nombre, lista); else m.delete(d.nombre);
+  }
+  return m;
+}
+// Lo dispersado a esa persona en la semana de ese pago: la regla con el «desde» más reciente que la cubre.
+function dispersionDe(p, dispersiones) {
+  const lista = dispersiones.get(llaveDeNombre(p.contraparte)); if (!lista) return 0;
+  const dia = p.semana?.hasta || p.fecha || "";
+  const r = lista.filter(x => (!x.desde || dia >= x.desde) && (!x.hasta || dia <= x.hasta)).sort((a, b) => b.desde.localeCompare(a.desde))[0];
+  return r ? r.monto : 0;
+}
+// Pegado de un jalón: un renglón por persona, «NOMBRE, importe por semana, desde» (la fecha es opcional).
+export function leerDispersionesPegadas(texto) {
+  const ok = [], mal = [];
+  for (const l of String(texto || "").split(/\n/).map(x => x.trim()).filter(Boolean)) {
+    // El importe puede venir como $2,395.00: se busca el número al final (y la fecha después, si viene), no se parte por comas.
+    const m = l.match(/^(.*?)[\s,;|]+\$?\s*(\d[\d,]*(?:\.\d+)?)(?:[\s,;|]+(\d{4}-\d{2}-\d{2}))?$/);
+    const nombre = m ? m[1].replace(/[\s,;|]+$/, "").trim() : "", monto = m ? Number(m[2].replace(/,/g, "")) : NaN;
+    if (!m || !nombre || !/[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(nombre) || !Number.isFinite(monto)) mal.push(l); else ok.push({ nombre, monto, desde: m[3] || "" });
+  }
+  return { ok, mal };
+}
 export function ligarPersonaDeRaya({ nombre, trabajadorId, trabajadores = [], quien, cuando, fecha, azar }) {
   const n = llaveDeNombre(nombre);
   if (!n) return { ok: false, dice: "Falta el nombre." };
@@ -116,7 +156,7 @@ export function quienPodriaSer(nombre, trabajadores = []) {
 }
 
 /* ── El cálculo ── */
-export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], desdeLaApp = null } = {}) {
+export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], desdeLaApp = null, dispersiones = new Map() } = {}) {
   // Para los lugares escritos sin número («CARRETERA»): qué cultivo tenía cada parcela en una fecha. Primero el ciclo del
   // Calendario; si no hay, lo que la propia raya dice de esa parcela por su código con número (CA1, CA2), con un mes de margen.
   const deLaRaya = ciclosDeLaRaya({ historico, catalogo, ligas });
@@ -130,7 +170,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   const pagos = historico.filter(h => h.clase === "raya_pago" && Number(h.monto) > 0);
   const dias = new Map();
   for (const h of historico) if (h.clase === "raya" && h.hoja && h.renglon) { const k = `${h.documento}|${h.hoja}|${h.renglon}`; if (!dias.has(k)) dias.set(k, []); dias.get(k).push(h); }
-  const actividades = [], noContado = []; let total = 0;
+  const actividades = [], noContado = []; let total = 0, dispersado = 0;
   for (const p of pagos) {
     const k = `${p.documento}|${p.hoja}|${p.renglon}`, suyos = (dias.get(k) || []).filter(d => d.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
     const base = { documento: p.documento, hoja: p.hoja, renglon: p.renglon, semana: p.semana || null, nombre: p.contraparte, pagoSemana: Number(p.monto), soloEfectivo: true };
@@ -147,9 +187,12 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     if (!suyos.some(d => d.actividad) && /P[RT]*E?STAMO/.test(texto)) { noContado.push({ ...base, porque: "Sus días dicen «préstamo»: es dinero prestado, no trabajo. No es costo (queda en el histórico)." }); total = sumarDinero(total, -p.monto); continue; }
     if (/AGUINALDO/.test(texto)) { renglon(p.semana?.hasta || p.fecha, Number(p.monto), { parcelaId: null }, null, "Es el aguinaldo: costo de personal, de ninguna parcela."); continue; }
     if (!cuentan.length) { renglon(p.semana?.hasta || p.fecha, Number(p.monto), { parcelaId: null }, null, suyos.length ? "Todos sus días dicen falta o descanso: lo pagado no se puede poner en ningún día." : "Lo pagado no trae días escritos en ese renglón."); continue; }
+    // Lo dispersado de esa semana (estimado) se suma a lo pagado y se reparte igual que el efectivo.
+    const extra = dispersionDe(p, dispersiones), pagado = sumarDinero(p.monto, extra);
+    if (extra > 0) { base.dispersion = extra; base.estimado = true; base.soloEfectivo = false; total = sumarDinero(total, extra); dispersado = sumarDinero(dispersado, extra); }
     // Parejo entre sus días; pero si los días dicen cuánto costaron (cuadrilla «17X350», destajo «49X40»), en ESA proporción.
     const importes = cuentan.map(importeDelDia), conImporte = importes.some(x => x.monto > 0);
-    const partes = repartirDinero(Number(p.monto), conImporte ? importes.map(x => x.monto) : cuentan.map(() => 1));
+    const partes = repartirDinero(pagado, conImporte ? importes.map(x => x.monto) : cuentan.map(() => 1));
     cuentan.forEach((d, i) => {
       const clase = claseDeDia(d);
       if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
@@ -159,7 +202,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     });
   }
   const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
-  return { actividades, noContado, total, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
+  return { actividades, noContado, total, dispersado, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
 }
 export function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""); }
 function destinoDe(d, { catalogo, ligas, existe, nombre, cultivoDeParcela }) {

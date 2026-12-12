@@ -105,7 +105,7 @@ with sync_playwright() as p:
     ev = de(pg, "clave_parcela"); lig = {e["datos"]["clave"]: (e["datos"].get("parcelaId") or ",".join(e["datos"].get("parcelaIds") or [])) for e in ev}
     caso("Meter todo dejó dicho cada lugar que se pudo: RA4, CA2, DEJ3 (DJ3 mal escrito) y CARRETERA como una de las dos", lig.get("RA4") == "p4" and lig.get("CA2") == "pc2" and lig.get("DEJ3") == "pd3" and lig.get("CARRETERA") == "pc1,pc2", lig)
     caso("y NA1, que no está en la app, se queda por decir", "NA1" not in lig and pg.get_by_label("Parcela de NA1").count() == 1)
-    caso("el resumen dice lo pagado y que es sólo el efectivo", "Pagado en las rayas: $6,400" in t and "Es sólo el efectivo" in t, plano(t)[:800])
+    caso("el resumen dice lo pagado y que es sólo el efectivo", "Pagado en las rayas: $6,400" in t and "La raya trae sólo el efectivo" in t, plano(t)[:800])
     C = datos(pg, "d.costoRaya")
     suma = round(sum(a["costoTotal"] for a in C["actividades"]), 2)
     caso("lo repartido suma exacto lo pagado", suma == 6400 and C["total"] == 6400, suma)
@@ -135,6 +135,14 @@ with sync_playwright() as p:
     T = datos(pg, "d.trabajadores.filter(t => t.deRaya).map(t => [t.nombre, t.activo, t.pin || null, t.sueldo_dia || null])")
     caso("la persona que ya no trabaja queda dada de alta como baja, sin PIN ni sueldo", T == [["Persona Raya Dos", False, None, None]], T)
     caso("y queda ligada su raya a esa ficha", len(de(pg, "persona_de_raya")) == 1)
+    # Luis, 12 dic: la dispersión que no viene en la raya se pega de un jalón y se suma al costo, como estimada.
+    antes = datos(pg, "[d.costoRaya.total, d.costoRaya.dispersado]")
+    pg.get_by_role("button", name="La dispersión que no viene en la raya").click(); pg.wait_for_timeout(200)
+    pg.locator("#rc-disp").fill("PERSONA RAYA UNO, $1,000.00, 2026-01-12\nNADIE ASI, 500"); pg.get_by_role("button", name="Guardar la dispersión").click(); pg.wait_for_timeout(700)
+    desp = datos(pg, "[d.costoRaya.total, d.costoRaya.dispersado]"); t = pg.locator("body").inner_text()
+    caso("la dispersión dicha se suma al costo sólo desde su semana, y dice quién no sale en la raya", antes[1] == 0 and desp[1] == 1000 and desp[0] == antes[0] + 1000 and "No salen en la raya con ese nombre: NADIE ASI" in t and "Dispersión estimada, sumada al costo: $1,000" in t, [antes, desp, plano(t)[:500]])
+    pg.get_by_label("Quitar la dispersión de PERSONA RAYA UNO").click(); pg.wait_for_timeout(600)
+    caso("quitarla la saca del costo", datos(pg, "d.costoRaya.dispersado") == 0)
     # Reportes: el cierre de mes lo enseña marcado.
     ir(pg, "reportes")
     if pg.locator("button", has_text="Cierre de mes").count(): pg.locator("button", has_text="Cierre de mes").first.click(); pg.wait_for_timeout(400)
