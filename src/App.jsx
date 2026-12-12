@@ -15,6 +15,7 @@ import { renglonesDelHistorico } from "./historicoLotes.js";
 import { costoDeLaRaya, primerDiaDeLaApp, dispersionesDeRaya } from "./costoRaya.js";
 import { catalogoDeClaves, ligasDeParcelas } from "./claves.js";
 import { ultimasActividades } from "./acomodoRaya.js";
+import { periodosDelInicio, periodoDe, PERIODO_DE_FABRICA } from "./periodos.js";
 const CLASES_DE_COSTO_RAYA = new Set(["raya", "raya_pago"]);
 // Cuadrillas: los grupos eventuales que llegan juntos, con su responsable y su transporte.
 import { costoDeCuadrillas, actividadesDeCuadrillas, unaSolaFuente, yaEstaEnCuadrillas } from "./eventuales.js";
@@ -84,7 +85,7 @@ import { coincide, subDeParcela, ultimaDe, seDeshace, deshecha } from "./facilid
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, tocaBajarMensajes, mensajesQueFaltan, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo } from "./maquinaria.js";
 import { escucharInstalacion } from "./instalar.js";
-import { InstalarLaApp, BarraDeLaApp, TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, DialogosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
+import { InstalarLaApp, BarraDeLaApp, TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, ingresosDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, DialogosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
 import { perezosa, precargar, bajarTodas } from "./perezosa.jsx";
 
 // Las pantallas que se bajan hasta que se abren. Cada una vive en src/pantallas/ con lo que sólo ella usa.
@@ -2943,7 +2944,15 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
   const cMaq = actsC.reduce((s, a) => s + a.costoMaq, 0);
   const ultimas = useMemo(() => ultimasActividades(data.actividadesContables || data.actividades, { catalogo: catalogoDeClaves(data.eventos || []) }), [data.actividadesContables, data.actividades, data.eventos]);
   // La misma cuenta que enseña Finanzas (`resultadoDe`): antes cada pantalla sumaba por su lado y no coincidían.
-  const { ingresos: totalIngresos, egresos: totalEgresos, utilidad } = resultadoDe(data);
+  // De cuándo es la cifra (Luis, 12 dic): un botón por periodo; lo escogido se recuerda en este aparato. «Todo» es lo de siempre.
+  const [periodoId, setPeriodoId] = useState(() => { try { return localStorage.getItem(LLAVES.periodoInicio) || PERIODO_DE_FABRICA; } catch { return PERIODO_DE_FABRICA; } });
+  const periodo = periodoDe(periodoId, fechaLocal());
+  const escogerPeriodo = (id) => { setPeriodoId(id); try { localStorage.setItem(LLAVES.periodoInicio, id); } catch { /* sin almacenamiento: sólo ahora */ } };
+  const { totalIngresos, totalEgresos, utilidad } = useMemo(() => {
+    if (periodo.id === "todo") { const r = resultadoDe(data); return { totalIngresos: r.ingresos, totalEgresos: r.egresos, utilidad: r.utilidad }; }
+    const ing = ingresosDe(data, periodo.desde, periodo.hasta), cos = costoDe(data, { desde: periodo.desde, hasta: periodo.hasta }).rancho;
+    return { totalIngresos: ing, totalEgresos: cos, utilidad: sumarDinero(ing, -cos) };
+  }, [data, periodo.id, periodo.desde, periodo.hasta]);
   const comprasPend = (data.compras || []).filter(c => c.estado === "pendiente").length;
   return (
     <div>
@@ -2977,9 +2986,14 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
             return (!g.empezo && g.pasos.length > 0 && !estaQuitada(menu?.prefs, "empezar")) || (faltaAlgoDeHoy(trabajoDeHoy) && !estaQuitada(menu?.prefs, "hoy")); })()} />}
         <div className="stat-row">
           <div className="stat-card wide stat-hero" style={{ cursor: "pointer" }} onClick={() => onNav("contabilidad")}>
-            <div className="stat-label">Utilidad neta del rancho</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "-10px 0 -8px" }}>
+              <div className="stat-label" style={{ flex: 1, marginBottom: 0 }}>Utilidad neta del rancho</div>
+              <select className="inp" aria-label="De cuándo es la cifra" value={periodo.id} onClick={e => e.stopPropagation()} onChange={e => escogerPeriodo(e.target.value)} style={{ width: "auto", minHeight: 40, padding: "4px 8px", fontSize: 13 }}>
+                {periodosDelInicio(fechaLocal()).map(p => <option key={p.id} value={p.id}>{p.id === "todo" ? "Todo lo registrado" : p.nombre}</option>)}
+              </select>
+            </div>
             <div className="stat-val" style={{ fontSize: 28, color: utilidad >= 0 ? "var(--money)" : "var(--red)" }}>{fmt(utilidad)}</div>
-            <div className="stat-sub">Ingresos {fmt(totalIngresos)} · Egresos {fmt(totalEgresos)}</div>
+            <div className="stat-sub">Ingresos {fmt(totalIngresos)} · Egresos {fmt(totalEgresos)}{periodo.desde ? ` · del ${periodo.desde.slice(8)}/${periodo.desde.slice(5, 7)} al ${periodo.hasta.slice(8)}/${periodo.hasta.slice(5, 7)}${periodo.desde.slice(0, 4) !== fechaLocal().slice(0, 4) ? ` de ${periodo.desde.slice(0, 4)}` : ""}` : ""}</div>
           </div>
         </div>
         <div className="stat-row">

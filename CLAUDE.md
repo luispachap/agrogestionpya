@@ -969,6 +969,12 @@ Usuarios reales de la app:
   al revisarlo y, si se lee con IA, viaja como contexto (`pedido.nota`, sin datos sensibles; si cambias `nucleo.ts` se
   vuelve a desplegar `interpretar-documento`). Los colores de la hoja NO se leen (en la raya de 2026 casi todos repiten lo
   escrito).
+- **LA CIFRA DEL INICIO DICE DE CUÁNDO ES (Luis, 12 dic; `src/periodos.js`).** La utilidad del inicio del administrador sumaba
+  todo lo registrado sin decirlo (con la raya de un año salió una pérdida de millones sin fecha). Ahora trae un selector:
+  esta semana · semana pasada · este mes · mes pasado · 3 meses · este año · año pasado · todo lo registrado, y dice sus
+  fechas. Con periodo, la cuenta es `ingresosDe` − `costoDe(...).rancho` (las del cierre de mes); «todo» sigue siendo
+  `resultadoDe`. Lo escogido se recuerda en el aparato (`LLAVES.periodoInicio`). El inicio tiene que seguir cabiendo en
+  menos de dos pantallas (`menu_navegador`).
 - **LA DISPERSIÓN QUE NO VIENE EN LA RAYA (Luis, 12 dic: «sí, mételas»).** La raya trae sólo el efectivo. En «De la raya al
   costo» se dice (pegando una lista: nombre como en la raya, importe por semana, desde) a quién se le dispersa además por
   transferencia: evento `dispersion_de_raya` (`decirDispersionDeRaya`, `dispersionesDeRaya`; vale lo último por persona y

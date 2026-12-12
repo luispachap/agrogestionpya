@@ -17,6 +17,12 @@ with sync_playwright() as p:
     g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     caso("el inicio del administrador ya no es una pared de tarjetas", pg.locator(".option-card").count() == 0 and pg.locator(".acc").count() == 6, pg.locator(".acc").count())
     caso("el inicio cabe en menos de dos pantallas", pg.evaluate("document.documentElement.scrollHeight") < 1600)
+    # Luis, 12 dic: la cifra del inicio dice de cuándo es y trae un botón por periodo.
+    h = pg.locator(".stat-hero"); sel = h.get_by_label("De cuándo es la cifra")
+    caso("la utilidad del inicio dice de cuándo es y deja escoger el periodo", sel.input_value() == "todo" and sel.locator("option").all_inner_texts() == ["Esta semana", "Semana pasada", "Este mes", "Mes pasado", "3 meses", "Este año", "Año pasado", "Todo lo registrado"], sel.locator("option").all_inner_texts())
+    sel.select_option("mes"); pg.wait_for_timeout(300)
+    caso("al escoger un periodo dice sus fechas y no se va a otra pantalla", " del 01/" in h.inner_text() and pg.locator(".stat-hero").count() == 1, h.inner_text())
+    sel.select_option("todo"); pg.wait_for_timeout(200)
     caso("la barra trae Inicio, tres accesos y Menú", pg.locator(".bn-label").all_inner_texts() == ["Inicio", "Finanzas", "Pagos", "Inventario", "Menú"], pg.locator(".bn-label").all_inner_texts())
     pg.locator(".bn-item", has_text="Menú").click(); pg.wait_for_timeout(300)
     caso("el menú abre con los seis grupos y ya sin 'Hoy'", pg.locator(".mn-gn").all_inner_texts() == ["Campo", "Bodega y ajo", "Dinero", "Almacén y compras", "Gente", "Control y respaldo"], pg.locator(".mn-gn").all_inner_texts())

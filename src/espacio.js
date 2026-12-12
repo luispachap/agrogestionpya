@@ -48,6 +48,8 @@ export function llavesDe(espacio) {
     avisoSalarioMinimo: `agro_aviso_sm_v8:${e}`,
     // Los avisos del clima que esta persona ya descartó en este aparato («Ya lo vi»). No sube.
     climaVisto: `agro_clima_visto_v8:${e}`,
+    // De qué periodo quiere ver esta persona la cifra del inicio (este mes, este año, todo…). No sube.
+    periodoInicio: `agro_periodo_inicio_v8:${e}`,
     // La corrida de ajo que se está corriendo hoy en este aparato (src/corridaViva.js). No sube.
     corrida: `agro_corrida_viva_v8:${e}`,
     // La configuración de la corrida (cajas por estiba, taras) de este aparato y de este espacio.
