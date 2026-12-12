@@ -1,7 +1,7 @@
 # El reporte de la semana
 
 Luis le entrega a Migue, que administra el rancho, un reporte de lo que se hizo en AgroGestión. Sale los sábados o
-cuando Luis lo pide. El reporte es un documento de Claude (Docs), no un archivo de este repositorio: se encuentra por
+cuando Luis lo pide. El reporte es un documento de Claude (el primero en Docs; desde el segundo, una página con el aspecto de AgroGestión: Luis, 12 dic, "dale formato de AgroGestión"), no un archivo de este repositorio: se encuentra por
 su título entre los artefactos de Luis ("Reporte de la semana: ..."). Aquí sólo viven dos cosas: **los cortes** y **cómo
 se escribe**.
 
@@ -20,6 +20,7 @@ Un reporte cortado ya no se toca: lo que se haga después va al siguiente, aunqu
 | Reporte | Periodo | Corte de lo construido | Corte de la base | Uso en el rancho al corte |
 |---|---|---|---|---|
 | 1 | 30 nov al 5 dic de 2026 | `aa2763c` | 2026-12-06T02:06:00Z (sábado 5 dic, 20:06 hora del centro) | Todavía ninguno: nadie había registrado nada con lo publicado esa semana |
+| 2 | 6 al 12 dic de 2026 | `20bc049` | 2026-12-12T14:29:00Z (sábado 12 dic, 08:29 hora del centro) | La raya de 2026 completa (10,172 renglones, entró por la app), 70 claves contestadas, 6 mensajes; nadie registra todavía el día, los pagos ni el almacén |
 
 El commit que sigue a cada corte sólo anota el corte en esta hoja: no es trabajo que reportar.
 
