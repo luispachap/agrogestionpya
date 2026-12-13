@@ -1596,7 +1596,14 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   (`LLAVES.esperaBodega`). **El perfil `bodega` (hoja 65; sólo cuenta con correo, se invita en Arranque → Cuentas)**: su inicio ES el punto de
   venta, sin menú ni mensajes; en la base sólo ve, sube y corrige hechos `bod_*` y NADA del rancho, y los `bod_*` sólo le
   llegan a superadministración, Dirección y bodega (`ve_evento_de_bodega`; ataques en `pruebas/base/bodega.test.mjs`, 6).
-  **Todavía NO hay caja, cobranza, compras, inventario ni cuenta rancho ↔ bodega**, y ningún módulo de dinero del rancho lee `bod_*` (hay prueba):
+  **Etapa 2 (13 dic)**: `bod_cobro` (una transferencia paga varias notas, de la más vieja a la más nueva, en `partes`;
+  no se cobra de más), `bod_entrega` (id fijo por venta), `bod_gasto` (categoría de un toque —las más usadas primero—,
+  de dónde salió, comprobante), `bod_retiro` (efectivo que sale de la caja SIN ser gasto: al rancho, al banco),
+  `bod_fondo` (sólo la primera vez) y `bod_cierre` (foto con versión; una diferencia pide comentario). **Lo esperado en
+  caja se CALCULA** (`cajaDelDia`: fondo + efectivo vendido y cobrado − gastos de caja − retiros) y el fondo de mañana
+  es lo CONTADO hoy; sin fondo dicho «no se sabe», no es cero. Las transferencias no pasan por la caja: caen a la cuenta
+  de la familia y se dicen aparte. Recorrido: `auditoria_pos` (76).
+  **Todavía NO hay compras, proveedores, inventario ni cuenta rancho ↔ bodega**, y ningún módulo de dinero del rancho lee `bod_*` (hay prueba):
   cuando se conecte, es por la cuenta rancho ↔ bodega del diseño, no sumando ventas por otro lado. La regla de Luis:
   toda función del programa anterior permanece o mejora (lista en `docs/POS.md`). Nombres de clientes reales no van al
   código ni a las pruebas.

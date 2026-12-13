@@ -5,13 +5,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { pedirTexto, avisar } from "../avisar.js";
 import { fmt, sumarDinero, sumarDias, diaConNombre } from "../calculos.js";
 import { LLAVES } from "../supabase.js";
-import { today, quienDe } from "../piezas.jsx";
+import { today, quienDe, Foto } from "../piezas.jsx";
+import { cancelarEvento } from "../eventos.js";
 import { coincide } from "../facilidad.js";
 import {
   catalogoDeBodega, categoriasDeBodega, guardarProducto, preciosDelDia, ponerPrecio, historialDePrecios, precioEn,
   clientesDeBodega, guardarCliente, leerDiferencia, diferenciaEnPalabras, renglonDe, prepararVenta, cancelarVenta, ventasDe,
   resumenDeVentas, masVendidos, loDeSiempre, ticketDe, negocioDe, guardarNegocio,
   CLASES, FORMAS_DE_PAGO, POR_COBRAR, CLIENTE_GENERAL, DIFERENCIAS_RAPIDAS,
+  cuentasPorCobrar, saldoDeCliente, cobrar, ventasPorEntregar, entregar, registrarGasto, gastosDe, categoriasDeGasto, resumenDeGastos,
+  retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO,
 } from "../bodega.js";
 
 // Quién vende y cambia precios: la administración y quien manda en la bodega. Los demás, si la ven, sólo leen.
@@ -25,6 +28,7 @@ function aparatoDeAqui() {
   if (!a) { a = Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 3).toUpperCase().padEnd(3, "X"); guardar(LLAVES.aparatoBodega, a); }
   return a;
 }
+const leerFoto = (file) => new Promise((ok) => { const r = new FileReader(); r.onload = (e) => ok(e.target.result); r.readAsDataURL(file); });
 const horaDe = (cuando) => { try { return new Date(cuando).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" }); } catch { return ""; } };
 const TECLAS = { F2: "efectivo", F4: "transferencia", F8: "credito", F9: "pendiente" };
 const TECLA_DE = Object.fromEntries(Object.entries(TECLAS).map(([k, v]) => [v, k]));
@@ -42,7 +46,13 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
   const negocio = useMemo(() => negocioDe(eventos), [eventos]);
   const cambia = (t) => { setTab(t); setDice(""); setHecho(""); };
 
-  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["ventas", "Ventas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
+  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"]] : []), ["caja", "Caja"], ["ventas", "Ventas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
+  // Cancelar un hecho de la bodega (un cobro, un gasto, un retiro): con su porqué, y se queda a la vista.
+  const cancelarHecho = async (evento, que) => {
+    const motivo = await pedirTexto(`¿Por qué se cancela ${que}? Queda escrito con tu nombre; no se borra.`); if (!motivo || !motivo.trim()) return;
+    const r = cancelarEvento(evento, { motivo: motivo.trim(), quien: quienDe(session), cuando: new Date().toISOString() });
+    if (r.ok) { upd("eventos", r.evento); setHecho("Cancelado. Queda a la vista con su porqué."); } else avisar(r.dice);
+  };
   return (<div className="pos">
     <div className="top-bar no-print">{onClose && <button className="btn-ghost" onClick={onClose} aria-label="Regresar">‹</button>}<h2 style={{ flex: 1 }}>Punto de venta</h2>{onSalir && <button className="btn btn-sm" style={{ width: "auto" }} onClick={onSalir}>Salir</button>}</div>
     <div className="section-pad">
@@ -52,7 +62,10 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
       {hecho && <div className="card no-print" role="status" style={{ borderColor: "var(--safe)" }}><div className="text-sm">{hecho}</div></div>}
       {tab === "vender" && <Vender {...{ eventos, catalogo, clientes, negocio, hoy, add, sello, irA: cambia }} />}
       {tab === "precios" && <Precios {...{ eventos, hoy, add, sello, setHecho, dice, setDice }} />}
-      {tab === "ventas" && <Ventas {...{ eventos, hoy, upd, session, puede, negocio }} />}
+      {tab === "cobrar" && <PorCobrar {...{ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
+      {tab === "gastos" && <Gastos {...{ eventos, hoy, add, sello, setHecho, dice, setDice, cancelarHecho }} />}
+      {tab === "caja" && <Caja {...{ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
+      {tab === "ventas" && <Ventas {...{ eventos, hoy, add, upd, sello, session, puede, negocio }} />}
       {tab === "productos" && <Productos {...{ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, setDice }} />}
       {tab === "clientes" && <Clientes {...{ eventos, clientes, add, sello, puede, setHecho, dice, setDice }} />}
       {tab === "negocio" && <Negocio {...{ eventos, negocio, add, sello, setHecho, dice, setDice }} />}
@@ -119,7 +132,8 @@ function Vender({ eventos, catalogo, clientes, negocio, hoy, add, sello, irA }) 
     {espera.length > 0 && <div className="pos-espera no-print" aria-label="Ventas en espera">{espera.map((x, i) => <button key={x.hora} className="btn btn-sm" onClick={() => retomar(i)}>En espera: {x.nombre} ({x.renglones.length})</button>)}</div>}
 
     <div className="card no-print" aria-label="Cliente">
-      <div className="flex-b"><div><span className="text-xs text-muted">Cliente</span><div><b>{cliente.nombre}</b>{cliente.id !== CLIENTE_GENERAL.id && leerDiferencia(cliente.diferencia).valor !== 0 && <span className="text-xs text-muted"> · {diferenciaEnPalabras(cliente.diferencia)}</span>}</div></div>
+      <div className="flex-b"><div><span className="text-xs text-muted">Cliente</span><div><b>{cliente.nombre}</b>{cliente.id !== CLIENTE_GENERAL.id && leerDiferencia(cliente.diferencia).valor !== 0 && <span className="text-xs text-muted"> · {diferenciaEnPalabras(cliente.diferencia)}</span>}</div>
+          {cliente.id !== CLIENTE_GENERAL.id && saldoDeCliente(eventos, cliente.id, hoy) > 0 && <div className="text-xs" aria-label="Lo que ya debe" style={{ color: "var(--gold)" }}>Ya debe {fmt(saldoDeCliente(eventos, cliente.id, hoy))}</div>}</div>
         {cliente.id !== CLIENTE_GENERAL.id && <button className="btn btn-sm" onClick={() => escogerCliente(CLIENTE_GENERAL)}>Cliente general</button>}</div>
       <div className="pos-chips">
         {frecuentes.slice(0, 5).filter(c => c.id !== cliente.id).map(c => <button key={c.id} className="btn btn-sm" onClick={() => escogerCliente(c)}>{c.nombre}</button>)}
@@ -230,7 +244,7 @@ function Precios({ eventos, hoy, add, sello, setHecho, dice, setDice }) {
 }
 
 // ── Ventas del día ──────────────────────────────────────────────────────────
-function Ventas({ eventos, hoy, upd, session, puede, negocio }) {
+function Ventas({ eventos, hoy, add, upd, sello, session, puede, negocio }) {
   const [dia, setDia] = useState(hoy), [abierta, setAbierta] = useState(null);
   const lista = ventasDe(eventos, { desde: dia, hasta: dia }).reverse(), r = resumenDeVentas(eventos, dia);
   const cancelar = async (venta) => {
@@ -238,6 +252,8 @@ function Ventas({ eventos, hoy, upd, session, puede, negocio }) {
     const x = cancelarVenta(venta._evento, { motivo, quien: quienDe(session), cuando: new Date().toISOString() });
     if (x.ok) upd("eventos", x.evento); else avisar(x.dice);
   };
+  const porEntregar = new Set(ventasPorEntregar(eventos).map(x => x.id));
+  const marcarEntregada = (x) => { const e = entregar({ ...sello(), ventaId: x.id }); if (e.ok) add("eventos", e.evento); else avisar(e.dice); };
   return (<>
     <div className="card no-print">
       <div className="flex-b"><button className="btn btn-sm" aria-label="Día anterior" onClick={() => { setDia(sumarDias(dia, -1)); setAbierta(null); }}>‹</button>
@@ -249,17 +265,155 @@ function Ventas({ eventos, hoy, upd, session, puede, negocio }) {
         <div className="text-xs text-muted" style={{ marginTop: 6 }}>Producto del rancho {fmt(r.porClase.rancho)} · de terceros {fmt(r.porClase.terceros)}{r.canceladas ? ` · ${r.canceladas} cancelada${r.canceladas === 1 ? "" : "s"}` : ""}</div>
         {(r.porCobrar.length > 0 || r.porEntregar.length > 0) && <div className="text-xs" style={{ marginTop: 6 }}>{r.porCobrar.length > 0 && <>Por cobrar: {r.porCobrar.length} ({fmt(r.porCobrar.reduce((s, x) => sumarDinero(s, x.total), 0))}). </>}{r.porEntregar.length > 0 && <>Por entregar: {r.porEntregar.length}.</>}</div>}
       </>}
-      <div className="text-xs text-muted" style={{ marginTop: 6 }}>Cobrar lo pendiente, marcar entregado y el cierre de caja llegan en la siguiente etapa.</div>
     </div>
     {lista.map(x => <div key={x.id} className="card" aria-label={`Ticket ${x.folio}`} style={x.cancelada ? { opacity: 0.6 } : undefined}>
       <div className="flex-b no-print"><span style={x.cancelada ? { textDecoration: "line-through" } : undefined}><b>{x.folio}</b> · {horaDe(x.cuando)} · {x.cliente}</span><b>{fmt(x.total)}</b></div>
-      <div className="text-xs text-muted no-print">{FORMAS_DE_PAGO[x.formaPago]}{x.entrega === "por_entregar" ? ` · por entregar${x.quienLleva ? " (" + x.quienLleva + ")" : ""}` : ""} · {x.quien}{x.cancelada ? ` · CANCELADA: ${x.motivo}` : ""}</div>
-      <div className="flex no-print" style={{ gap: 6, marginTop: 6 }}>
+      <div className="text-xs text-muted no-print">{FORMAS_DE_PAGO[x.formaPago]}{x.entrega === "por_entregar" ? (porEntregar.has(x.id) ? ` · por entregar${x.quienLleva ? " (" + x.quienLleva + ")" : ""}` : " · ya se entregó") : ""} · {x.quien}{x.cancelada ? ` · CANCELADA: ${x.motivo}` : ""}</div>
+      <div className="pos-chips no-print">
         <button className="btn btn-sm" aria-expanded={abierta === x.id} onClick={() => setAbierta(abierta === x.id ? null : x.id)}>{abierta === x.id ? "Ocultar" : "Ver ticket"}</button>
+        {puede && porEntregar.has(x.id) && <button className="btn btn-sm btn-accent" aria-label={`Marcar entregado el ticket ${x.folio}`} onClick={() => marcarEntregada(x)}>Ya se entregó</button>}
         {puede && !x.cancelada && <button className="btn btn-sm" aria-label={`Cancelar el ticket ${x.folio}`} onClick={() => cancelar(x)}>Cancelar</button>}
       </div>
       {abierta === x.id && <TicketHecho venta={x} negocio={negocio} titulo={`Ticket ${x.folio}`} />}
     </div>)}
+  </>);
+}
+
+// ── Por cobrar ──────────────────────────────────────────────────────────────
+function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice }) {
+  const cuentas = cuentasPorCobrar(eventos, hoy), total = cuentas.reduce((s, c) => sumarDinero(s, c.debe), 0);
+  const [f, setF] = useState(null);
+  const guardar_ = () => {
+    const r = cobrar({ ...sello(), hoy, clienteId: f.clienteId, ventaIds: f.todas ? null : f.ventaIds, monto: f.monto, medio: f.medio });
+    if (!r.ok) { setDice(r.dice); return; }
+    add("eventos", r.evento); setF(null); setDice(""); setHecho(`Cobrado: ${fmt(r.evento.datos.monto)} de ${r.evento.datos.cliente} en ${MEDIOS_DE_COBRO[r.evento.datos.medio].toLowerCase()}, a ${r.evento.datos.partes.length} nota${r.evento.datos.partes.length === 1 ? "" : "s"}.`);
+  };
+  const estado = (c) => `Estado de cuenta de ${c.cliente}\n${c.notas.map(v => `${v.fecha}  ${v.folio}  ${fmt(v.falta)}${v.cobrado ? ` (de ${fmt(v.total)})` : ""}`).join("\n")}\nTOTAL ${fmt(c.debe)}`;
+  const mandar = async (c) => { const t = estado(c); try { if (navigator.share) { await navigator.share({ title: `Estado de cuenta de ${c.cliente}`, text: t }); return; } } catch { return; } try { await navigator.clipboard.writeText(t); avisar("El estado de cuenta quedó copiado: pégalo en WhatsApp."); } catch { avisar("Este aparato no dejó copiarlo."); } };
+  if (!cuentas.length) return <div className="card"><div className="text-sm">Nadie debe nada: no hay notas a crédito ni pendientes de pago.</div></div>;
+  return (<>
+    <div className="card"><div className="flex-b"><span className="text-sm">{cuentas.length} cliente{cuentas.length === 1 ? "" : "s"} deben</span><b aria-label="Total por cobrar">{fmt(total)}</b></div></div>
+    {cuentas.map(c => { const abierto = f?.clienteId === c.clienteId, escogido = abierto && !f.todas ? c.notas.filter(v => f.ventaIds.includes(v.id)).reduce((s, v) => sumarDinero(s, v.falta), 0) : c.debe;
+      return <div key={c.clienteId} className="card" aria-label={`Cuenta de ${c.cliente}`}>
+        <div className="flex-b"><b>{c.cliente}</b><b>{fmt(c.debe)}</b></div>
+        <div className="text-xs text-muted">{c.notas.length} nota{c.notas.length === 1 ? "" : "s"} · la más vieja es del {diaConNombre(c.masVieja)}{c.dias > 0 ? ` (hace ${c.dias} día${c.dias === 1 ? "" : "s"})` : " (hoy)"}</div>
+        {c.notas.map(v => <label key={v.id} className="flex-b text-sm pos-nota"><span>{abierto && <input type="checkbox" aria-label={`Cobrar la nota ${v.folio}`} checked={f.todas || f.ventaIds.includes(v.id)} onChange={e => { const ids = (f.todas ? c.notas.map(x => x.id) : f.ventaIds).filter(x => x !== v.id).concat(e.target.checked ? [v.id] : []); const suma = c.notas.filter(x => ids.includes(x.id)).reduce((s, x) => sumarDinero(s, x.falta), 0); setF({ ...f, todas: false, ventaIds: ids, monto: String(suma) }); setDice(""); }} />} {diaConNombre(v.fecha)} · {v.folio}</span><span>{fmt(v.falta)}{v.cobrado ? <span className="text-xs text-muted"> de {fmt(v.total)}</span> : null}</span></label>)}
+        {!abierto && <div className="flex" style={{ gap: 6, marginTop: 8 }}>
+          {puede && <button className="btn btn-sm btn-accent" onClick={() => { setF({ clienteId: c.clienteId, todas: true, ventaIds: [], monto: String(c.debe), medio: "transferencia" }); setDice(""); setHecho(""); }}>Cobrar</button>}
+          <button className="btn btn-sm" onClick={() => mandar(c)}>Mandar su estado de cuenta</button></div>}
+        {abierto && <div className="captura" style={{ marginTop: 8 }}>
+          <label className="text-sm">¿Cuánto pagó? (debe {fmt(escogido)} de lo marcado)<input className="inp" type="number" inputMode="decimal" step="any" aria-label="Importe del cobro" value={f.monto} onChange={e => { setF({ ...f, monto: e.target.value }); setDice(""); }} /></label>
+          <div className="text-xs text-muted">Si paga menos, queda como abono a la nota más vieja.</div>
+          <div className="captura-pie">{dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
+            <div className="pos-chips">{Object.entries(MEDIOS_DE_COBRO).map(([m, lb]) => <button key={m} className={`btn btn-sm${f.medio === m ? " btn-accent" : ""}`} aria-pressed={f.medio === m} onClick={() => setF({ ...f, medio: m })}>{lb}</button>)}</div>
+            <div className="flex" style={{ gap: 6, marginTop: 6 }}><button className="btn btn-sm" onClick={() => { setF(null); setDice(""); }}>No</button><button className="btn btn-accent" onClick={guardar_}>Guardar el cobro</button></div></div>
+        </div>}
+      </div>; })}
+  </>);
+}
+
+// ── Gastos ──────────────────────────────────────────────────────────────────
+function Gastos({ eventos, hoy, add, sello, setHecho, dice, setDice, cancelarHecho }) {
+  const VACIO = { categoria: "", libre: false, monto: "", origen: "caja", comentario: "", comprobante: "", pagado: true, quienPuso: "" };
+  const [f, setF] = useState(VACIO), [desde, setDesde] = useState(sumarDias(hoy, -6));
+  const categorias = categoriasDeGasto(eventos), r = resumenDeGastos(eventos, desde, hoy), lista = gastosDe(eventos, { desde, hasta: hoy }).reverse();
+  const guardar_ = () => {
+    const x = registrarGasto({ ...sello(), ...f });
+    if (!x.ok) { setDice(x.dice); return; }
+    add("eventos", x.evento); setF(VACIO); setDice(""); setHecho(`Gasto anotado: ${x.evento.datos.categoria}, ${fmt(x.evento.datos.monto)}${x.evento.datos.origen === "caja" ? ". Ya bajó de lo esperado en la caja." : "."}`);
+  };
+  return (<>
+    <div className="card captura" aria-label="Registrar un gasto">
+      <div className="card-title">Registrar un gasto</div>
+      <div className="pos-chips" role="group" aria-label="Categoría del gasto">
+        {categorias.slice(0, 9).map(c => <button key={c} className={`btn btn-sm${!f.libre && f.categoria === c ? " btn-accent" : ""}`} aria-pressed={!f.libre && f.categoria === c} onClick={() => { setF({ ...f, categoria: c, libre: false }); setDice(""); }}>{c}</button>)}
+        <button className={`btn btn-sm${f.libre ? " btn-accent" : ""}`} aria-pressed={f.libre} onClick={() => setF({ ...f, categoria: "", libre: true })}>Otra…</button>
+      </div>
+      {f.libre && <label className="text-sm">¿En qué se gastó?<input className="inp" aria-label="Otra categoría" value={f.categoria} onChange={e => setF({ ...f, categoria: e.target.value })} /></label>}
+      <label className="text-sm">¿Cuánto?<input className="inp" type="number" inputMode="decimal" step="any" aria-label="Importe del gasto" value={f.monto} onChange={e => { setF({ ...f, monto: e.target.value }); setDice(""); }} /></label>
+      <div className="text-sm" style={{ marginTop: 6 }}>¿De dónde salió?</div>
+      <div className="pos-chips">{Object.entries(ORIGENES_DE_GASTO).map(([o, lb]) => <button key={o} className={`btn btn-sm${f.origen === o ? " btn-accent" : ""}`} aria-pressed={f.origen === o} onClick={() => setF({ ...f, origen: o })}>{lb}</button>)}</div>
+      {f.origen === "otro" && <label className="text-sm">¿Quién lo puso?<input className="inp" aria-label="Quién puso el dinero" value={f.quienPuso} onChange={e => setF({ ...f, quienPuso: e.target.value })} /></label>}
+      <label className="text-sm">Comentario (opcional)<input className="inp" aria-label="Comentario del gasto" value={f.comentario} onChange={e => setF({ ...f, comentario: e.target.value })} /></label>
+      <div className="flex" style={{ gap: 8, alignItems: "center", marginTop: 6 }}>
+        <label className="btn btn-sm" style={{ width: "auto" }}>{f.comprobante ? "Cambiar la foto" : "Foto del comprobante"}<input type="file" accept="image/*" capture="environment" aria-label="Foto del comprobante" style={{ display: "none" }} onChange={async e => { const fl = e.target.files?.[0]; if (fl) setF({ ...f, comprobante: await leerFoto(fl) }); }} /></label>
+        <label className="pos-lleva text-sm" style={{ marginTop: 0 }}><input type="checkbox" checked={!f.pagado} onChange={e => setF({ ...f, pagado: !e.target.checked })} /> Todavía no se paga</label>
+      </div>
+      <div className="captura-pie">{dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
+        <button className="btn btn-accent" onClick={guardar_}>Guardar el gasto</button></div>
+    </div>
+    <div className="card" aria-label="Reporte de gastos">
+      <div className="flex-b"><div className="card-title" style={{ marginBottom: 0 }}>Gastos</div>
+        <select className="inp" style={{ width: "auto", padding: "6px 10px" }} aria-label="Desde cuándo" value={desde} onChange={e => setDesde(e.target.value)}>
+          <option value={hoy}>Hoy</option><option value={sumarDias(hoy, -6)}>Últimos 7 días</option><option value={sumarDias(hoy, -29)}>Últimos 30 días</option></select></div>
+      {!r.movimientos ? <div className="text-sm text-muted" style={{ marginTop: 8 }}>No hay gastos anotados en esos días.</div> : <>
+        <div className="flex-b" style={{ marginTop: 8 }}><span className="text-sm">{r.movimientos} movimiento{r.movimientos === 1 ? "" : "s"}</span><b aria-label="Total de gastos">{fmt(r.total)}</b></div>
+        <div className="text-xs text-muted">Salió de la caja {fmt(r.deCaja)}{r.pendiente ? ` · pendiente de pagar ${fmt(r.pendiente)}` : ""}</div>
+        {r.porCategoria.map(c => <div key={c.categoria} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{c.categoria} <span className="text-xs text-muted">({c.movimientos})</span></span><span>{fmt(c.total)}</span></div>)}
+      </>}
+    </div>
+    {lista.map(g => <div key={g.id} className="card" aria-label={`Gasto ${g.categoria} de ${g.fecha}`} style={g.cancelado ? { opacity: 0.6 } : undefined}>
+      <div className="flex-b"><span style={g.cancelado ? { textDecoration: "line-through" } : undefined}><b>{g.categoria}</b> · {diaConNombre(g.fecha)}</span><b>{fmt(g.monto)}</b></div>
+      <div className="text-xs text-muted">{ORIGENES_DE_GASTO[g.origen]}{g.quienPuso ? ` (${g.quienPuso})` : ""}{g.pagado ? "" : " · sin pagar"}{g.comentario ? ` · ${g.comentario}` : ""} · {g.quien}{g.cancelado ? ` · CANCELADO: ${g.motivo}` : ""}</div>
+      {g.comprobante && <Foto src={g.comprobante} alt="Comprobante del gasto" style={{ maxWidth: 120, borderRadius: 8, marginTop: 6 }} />}
+      {!g.cancelado && <button className="btn btn-sm" style={{ marginTop: 6 }} aria-label={`Cancelar el gasto ${g.categoria} de ${fmt(g.monto)}`} onClick={() => cancelarHecho(g._evento, "este gasto")}>Cancelar</button>}
+    </div>)}
+  </>);
+}
+
+// ── La caja del día ─────────────────────────────────────────────────────────
+function Caja({ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }) {
+  const k = cajaDelDia(eventos, hoy), tarde = diferenciaContraElCierre(eventos, hoy), cierres = cierresGuardados(eventos);
+  const [fondo, setFondo] = useState(""), [contado, setContado] = useState(""), [comentario, setComentario] = useState(""), [ret, setRet] = useState(null);
+  const guardarFondo = () => { const r = ponerFondo({ ...sello(), monto: fondo }); if (!r.ok) { setDice(r.dice); return; } add("eventos", r.evento); setFondo(""); setDice(""); setHecho(`La caja de hoy empieza con ${fmt(r.evento.datos.monto)}.`); };
+  const guardarRetiro = () => { const r = retirar({ ...sello(), ...ret }); if (!r.ok) { setDice(r.dice); return; } add("eventos", r.evento); setRet(null); setDice(""); setHecho(`Anotado: salieron ${fmt(r.evento.datos.monto)} de la caja (${DESTINOS_DE_RETIRO[r.evento.datos.destino].toLowerCase()}). No es un gasto.`); };
+  const cerrar = () => { const r = cerrarCaja({ ...sello(), contado, comentario }); if (!r.ok) { setDice(r.dice); return; } add("eventos", r.evento); setContado(""); setComentario(""); setDice(""); setHecho(`Día cerrado: se esperaban ${fmt(r.evento.datos.esperado)} y se contaron ${fmt(r.evento.datos.contado)}${r.evento.datos.diferencia ? ` (diferencia ${fmt(r.evento.datos.diferencia)})` : ", sin diferencia"}. Mañana la caja empieza con lo contado.`); };
+  const fila = (lb, v, ayuda) => <div className="flex-b text-sm" style={{ padding: "4px 0" }}><span>{lb}{ayuda && <span className="text-xs text-muted"> · {ayuda}</span>}</span><span>{v}</span></div>;
+  const dif = contado !== "" && k.esperado != null ? sumarDinero(Number(contado), -k.esperado) : null;
+  return (<>
+    {k.fondo.monto == null && <div className="card captura" aria-label="Fondo inicial">
+      <div className="card-title">¿Con cuánto efectivo empieza la caja?</div>
+      <div className="text-xs text-muted">Sólo se pregunta esta vez: desde mañana la caja empieza con lo que se cuente al cerrar.</div>
+      <input className="inp" type="number" inputMode="decimal" step="any" aria-label="Fondo inicial" value={fondo} onChange={e => { setFondo(e.target.value); setDice(""); }} />
+      <div className="captura-pie">{dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}<button className="btn btn-accent" disabled={!puede} onClick={guardarFondo}>Guardar el fondo</button></div>
+    </div>}
+    <div className="card" aria-label="La caja de hoy">
+      <div className="card-title">La caja de hoy, {diaConNombre(hoy)}</div>
+      {fila("Fondo con que empezó", k.fondo.monto == null ? "no se ha dicho" : fmt(k.fondo.monto), k.fondo.de === "cierre" ? `lo contado el ${diaConNombre(k.fondo.fecha)}` : "")}
+      {fila("Ventas en efectivo", fmt(k.ventasEfectivo))}
+      {fila("Cobros de notas en efectivo", fmt(k.cobrosEfectivo))}
+      {fila("Gastos pagados con la caja", k.gastosDeCaja ? `−${fmt(k.gastosDeCaja)}` : fmt(0))}
+      {fila("Efectivo que salió de la caja", k.retirado ? `−${fmt(k.retirado)}` : fmt(0), "no es gasto")}
+      <div className="flex-b" style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--border-soft)" }}><b>Efectivo esperado</b><b className="pos-total" aria-label="Efectivo esperado">{k.esperado == null ? "falta el fondo" : fmt(k.esperado)}</b></div>
+      <div className="card-title" style={{ marginTop: 12 }}>Lo que no pasó por la caja</div>
+      {fila("Ventas con transferencia", fmt(k.ventasTransferencia))}
+      {fila("Notas cobradas por transferencia", fmt(k.cobrosTransferencia))}
+      {fila("Cayó a la cuenta de la familia", fmt(k.transferencias))}
+      {fila("Ventas a crédito o pendientes de hoy", fmt(k.ventasCredito))}
+      {fila("Gastos del día (todos)", fmt(k.gastosTotal))}
+      {k.retiros.map(x => <div key={x.id} className="flex-b text-xs" style={{ padding: "2px 0" }}><span>Salió: {DESTINOS_DE_RETIRO[x.destino]}{x.nota ? ` · ${x.nota}` : ""} · {x.quien}</span><span>{fmt(x.monto)} {puede && <button className="btn-ghost text-xs" aria-label={`Cancelar la salida de ${fmt(x.monto)}`} onClick={() => cancelarHecho(eventos.find(e => e.id === x.id), "esta salida de efectivo")}>Cancelar</button>}</span></div>)}
+      {puede && !ret && <button className="btn btn-sm" style={{ marginTop: 8 }} onClick={() => { setRet({ monto: "", destino: "rancho", nota: "" }); setDice(""); setHecho(""); }}>Salió efectivo de la caja (al rancho, al banco…)</button>}
+      {ret && <div style={{ marginTop: 8 }}>
+        <label className="text-sm">¿Cuánto salió?<input className="inp" type="number" inputMode="decimal" step="any" aria-label="Efectivo que salió" value={ret.monto} onChange={e => { setRet({ ...ret, monto: e.target.value }); setDice(""); }} /></label>
+        <div className="pos-chips">{Object.entries(DESTINOS_DE_RETIRO).map(([d, lb]) => <button key={d} className={`btn btn-sm${ret.destino === d ? " btn-accent" : ""}`} aria-pressed={ret.destino === d} onClick={() => setRet({ ...ret, destino: d })}>{lb}</button>)}</div>
+        <label className="text-sm">Nota{ret.destino === "otro" ? "" : " (opcional)"}<input className="inp" aria-label="Nota de la salida" value={ret.nota} onChange={e => setRet({ ...ret, nota: e.target.value })} /></label>
+        {dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
+        <div className="flex" style={{ gap: 6, marginTop: 6 }}><button className="btn btn-sm" onClick={() => { setRet(null); setDice(""); }}>No</button><button className="btn btn-accent" onClick={guardarRetiro}>Guardar la salida</button></div>
+      </div>}
+    </div>
+    {k.cierre && <div className="card" role="status" aria-label="Cierre de hoy" style={{ borderColor: tarde ? "var(--gold)" : "var(--safe)" }}>
+      <div className="text-sm">Hoy ya se cerró{k.cierre.version > 1 ? ` (versión ${k.cierre.version})` : ""}: se esperaban {fmt(k.cierre.esperado)}, se contaron {fmt(k.cierre.contado)}{k.cierre.diferencia ? `, diferencia ${fmt(k.cierre.diferencia)}` : ""} · {k.cierre.quien}{k.cierre.comentario ? ` · ${k.cierre.comentario}` : ""}</div>
+      {tarde && <div className="text-sm" style={{ color: "var(--gold)", marginTop: 4 }}>Después de cerrar llegaron movimientos: lo esperado pasó de {fmt(tarde.antes)} a {fmt(tarde.ahora)}. Cuenta otra vez y cierra de nuevo.</div>}
+    </div>}
+    {puede && k.fondo.monto != null && <div className="card captura" aria-label="Cerrar el día">
+      <div className="card-title">{k.cierre ? "Cerrar otra vez" : "Cerrar el día"}</div>
+      <label className="text-sm">Efectivo contado<input className="inp" type="number" inputMode="decimal" step="any" aria-label="Efectivo contado" value={contado} onChange={e => { setContado(e.target.value); setDice(""); }} /></label>
+      {dif != null && <div className="text-sm" aria-label="Diferencia" style={{ color: Math.abs(dif) > 0.004 ? "var(--red)" : "var(--safe)" }}>{Math.abs(dif) > 0.004 ? `Diferencia ${fmt(dif)} (${dif > 0 ? "sobra" : "falta"})` : "Sin diferencia"}</div>}
+      <label className="text-sm">Comentario del cierre<input className="inp" placeholder="Faltante, sobrante, quién cerró…" aria-label="Comentario del cierre" value={comentario} onChange={e => { setComentario(e.target.value); setDice(""); }} /></label>
+      <div className="captura-pie">{dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}<button className="btn btn-accent" onClick={cerrar}>Cerrar el día</button></div>
+    </div>}
+    {cierres.length > 0 && <div className="card" aria-label="Cierres guardados"><div className="card-title">Cierres guardados</div>
+      {cierres.slice(0, 14).map(c => <div key={c.id} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{diaConNombre(c.fecha)} {c.fecha.slice(5, 7)}/{c.fecha.slice(0, 4)}{c.version > 1 ? ` v${c.version}` : ""} <span className="text-xs text-muted">{c.quien}{c.comentario ? ` · ${c.comentario}` : ""}</span></span><span>{fmt(c.contado)}{c.diferencia ? <span className="text-xs" style={{ color: "var(--red)" }}> ({fmt(c.diferencia)})</span> : null}</span></div>)}</div>}
   </>);
 }
 

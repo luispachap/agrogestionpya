@@ -6,7 +6,10 @@ import {
   guardarProducto, catalogoDeBodega, ponerPrecio, precioEn, preciosDelDia, historialDePrecios, guardarCliente, clientesDeBodega,
   precioFinal, leerDiferencia, diferenciaEnPalabras, prepararVenta, cancelarVenta, ventasDe, resumenDeVentas, folioSiguiente,
   masVendidos, loDeSiempre, ticketDe, CLIENTE_GENERAL, T_VENTA, TIPOS_DE_BODEGA, esDeBodega,
+  ventasPorCobrar, cuentasPorCobrar, saldoDeCliente, cobrar, cobrosDe, ventasPorEntregar, entregar, registrarGasto, gastosDe, categoriasDeGasto,
+  resumenDeGastos, retirar, ponerFondo, fondoDe, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre,
 } from "./bodega.js";
+import { cancelarEvento } from "./eventos.js";
 
 const BENI = { id: "u-bodega", nombre: "ENCARGADO DE PRUEBA", rol: "bodega" };
 let n = 0;
@@ -181,4 +184,115 @@ test("ningun_modulo_de_dinero_del_rancho_lee_todavia_lo_de_la_bodega", () => {
     assert.ok(!/bodega\.js|bod_(venta|precio|producto|cliente)/.test(s), f + " lee lo de la bodega");
   }
   assert.ok(TIPOS_DE_BODEGA.every(esDeBodega));
+});
+
+// ── Etapa 2: cobrar, entregar, gastos y la caja del día ─────────────────────
+function conCredito() {
+  const { ev, ajo6, guajillo } = base(); const c = cliente(ev, "Cliente A Crédito");
+  for (const [fecha, kilos] of [[D1, 10], [D2, 20], [D3, 5]]) { const r = prepararVenta({ eventos: ev, clienteId: c, formaPago: "credito", aparato: "pc", renglones: [{ productoId: ajo6, kilos }], ...at(fecha) }); assert.ok(r.ok, r.dice); ev.push(r.evento); }
+  return { ev, ajo6, guajillo, c };
+}
+const mete = (ev, r) => { assert.ok(r.ok, r.dice); ev.push(r.evento); return r.evento; };
+
+test("lo_que_debe_un_cliente_sale_de_sus_notas_a_credito_con_los_dias_de_la_mas_vieja", () => {
+  const { ev, c } = conCredito();
+  const cx = cuentasPorCobrar(ev, D3)[0];
+  assert.deepEqual([cx.debe, cx.notas.length, cx.masVieja, cx.dias], [2695, 3, D1, 2]);
+  assert.equal(saldoDeCliente(ev, c, D3), 2695);
+});
+
+test("una_transferencia_paga_varias_notas_de_la_mas_vieja_a_la_mas_nueva_y_un_abono_deja_el_resto", () => {
+  const { ev, c } = conCredito();
+  const r = mete(ev, cobrar({ eventos: ev, clienteId: c, monto: 2000, medio: "transferencia", ...at(D3, "18:00") }));
+  assert.deepEqual(r.datos.partes.map(p => p.monto), [770, 1230], "tapa la primera completa y abona a la segunda");
+  const quedan = ventasPorCobrar(ev, D3);
+  assert.deepEqual(quedan.map(v => [v.fecha, v.falta]), [[D2, 310], [D3, 385]]);
+  assert.equal(saldoDeCliente(ev, c, D3), 695);
+  assert.match(cobrar({ eventos: ev, clienteId: c, monto: 700, medio: "efectivo", ...at(D3) }).dice, /sobran/);
+  assert.match(cobrar({ eventos: ev, clienteId: c, monto: 100, medio: "", ...at(D3) }).dice, /cómo pagó/);
+});
+
+test("un_cobro_cancelado_con_motivo_regresa_la_deuda_y_el_cobro_se_queda_a_la_vista", () => {
+  const { ev, c } = conCredito();
+  const r = mete(ev, cobrar({ eventos: ev, clienteId: c, monto: 770, medio: "efectivo", ...at(D3) }));
+  assert.equal(saldoDeCliente(ev, c, D3), 1925);
+  const x = cancelarEvento(r, { motivo: "Se capturó dos veces", quien: BENI, cuando: `${D3}T19:00:00Z` }); ev[ev.indexOf(r)] = x.evento;
+  assert.equal(saldoDeCliente(ev, c, D3), 2695);
+  assert.equal(cobrosDe(ev, { desde: D3, hasta: D3 })[0].cancelado, true);
+});
+
+test("cobrar_solo_las_notas_escogidas_y_una_venta_cancelada_ya_no_se_debe", () => {
+  const { ev, c } = conCredito(); const notas = ventasPorCobrar(ev, D3);
+  const r = mete(ev, cobrar({ eventos: ev, clienteId: c, ventaIds: [notas[2].id], monto: 385, medio: "efectivo", ...at(D3) }));
+  assert.deepEqual(r.datos.partes.map(p => p.folio), [notas[2].folio]);
+  const x = cancelarVenta(notas[0]._evento, { motivo: "Se regresó el producto", quien: BENI, cuando: `${D3}T19:00:00Z` }); ev[ev.indexOf(notas[0]._evento)] = x.evento;
+  assert.equal(saldoDeCliente(ev, c, D3), 1540);
+});
+
+test("lo_que_quedo_por_entregar_se_marca_entregado_una_sola_vez", () => {
+  const { ev, ajo6 } = base(); const c = cliente(ev, "Cliente Lejos");
+  const v = mete(ev, vender(ev, { clienteId: c, formaPago: "pendiente", entrega: "por_entregar", quienLleva: "Repartidor", renglones: [{ productoId: ajo6, kilos: 10 }] }));
+  assert.equal(ventasPorEntregar(ev).length, 1);
+  const e1 = entregar({ eventos: ev, ventaId: v.id, ...at(D1, "18:00") }), e2 = entregar({ eventos: ev, ventaId: v.id, ...at(D1, "18:05") });
+  assert.equal(e1.evento.id, e2.evento.id, "dos aparatos sin señal lo marcan una vez: mismo identificador");
+  ev.push(e1.evento);
+  assert.equal(ventasPorEntregar(ev).length, 0); assert.equal(entregar({ eventos: ev, ventaId: v.id, ...at(D1) }).ok, false);
+  assert.equal(ventasPorCobrar(ev, D1).length, 1, "entregar no es cobrar");
+});
+
+test("un_gasto_lleva_categoria_monto_y_de_donde_salio_y_las_categorias_mas_usadas_salen_primero", () => {
+  const ev = [];
+  assert.match(registrarGasto({ categoria: "", monto: 100, ...at(D1) }).dice, /en qué se gastó/);
+  assert.match(registrarGasto({ categoria: "Lonches", monto: 0, ...at(D1) }).dice, /cuánto/);
+  assert.match(registrarGasto({ categoria: "Lonches", monto: 100, origen: "otro", ...at(D1) }).dice, /quién lo puso/);
+  mete(ev, registrarGasto({ categoria: "Lonches", monto: 250, ...at(D1) })); mete(ev, registrarGasto({ categoria: "Lonches", monto: 230, ...at(D2) }));
+  mete(ev, registrarGasto({ categoria: "Viáticos", monto: 1200, origen: "transferencia", comentario: "vuelta al rancho", ...at(D2) }));
+  mete(ev, registrarGasto({ categoria: "Papelería", monto: 90, pagado: false, ...at(D2) }));
+  assert.deepEqual(categoriasDeGasto(ev).slice(0, 3), ["Lonches", "Viáticos", "Papelería"]);
+  assert.ok(categoriasDeGasto(ev).includes("Flete") && categoriasDeGasto(ev).filter(c => c === "Lonches").length === 1);
+  const r = resumenDeGastos(ev, D1, D2);
+  assert.deepEqual([r.movimientos, r.total, r.deCaja, r.pendiente], [4, 1770, 480, 90]);
+  assert.equal(gastosDe(ev, { desde: D2, hasta: D2 }).length, 3);
+});
+
+test("lo_esperado_en_caja_es_fondo_mas_efectivo_que_entro_menos_gastos_de_caja_y_retiros_y_las_transferencias_van_aparte", () => {
+  const { ev, ajo6 } = base(); const c = cliente(ev, "Cliente Caja");
+  assert.equal(cajaDelDia(ev, D1).esperado, null, "sin fondo dicho no se sabe: no es cero");
+  mete(ev, ponerFondo({ monto: 3561, ...at(D1, "13:00") }));
+  mete(ev, vender(ev, { renglones: [{ productoId: ajo6, kilos: 10 }] }));                                        // efectivo 770
+  mete(ev, vender(ev, { renglones: [{ productoId: ajo6, kilos: 5 }], formaPago: "transferencia" }));           // transferencia 385
+  mete(ev, vender(ev, { clienteId: c, formaPago: "credito", renglones: [{ productoId: ajo6, kilos: 20 }] }));  // crédito 1540
+  mete(ev, cobrar({ eventos: ev, clienteId: c, monto: 500, medio: "efectivo", ...at(D1, "17:00") }));
+  mete(ev, cobrar({ eventos: ev, clienteId: c, monto: 300, medio: "transferencia", ...at(D1, "17:10") }));
+  mete(ev, registrarGasto({ categoria: "Lonches", monto: 250, ...at(D1) }));
+  mete(ev, registrarGasto({ categoria: "Flete", monto: 900, origen: "transferencia", ...at(D1) }));
+  mete(ev, retirar({ monto: 2000, destino: "rancho", ...at(D1) }));
+  const k = cajaDelDia(ev, D1);
+  assert.deepEqual([k.fondo.monto, k.ventasEfectivo, k.cobrosEfectivo, k.gastosDeCaja, k.retirado, k.esperado], [3561, 770, 500, 250, 2000, 2581]);
+  assert.deepEqual([k.ventasTransferencia, k.cobrosTransferencia, k.transferencias, k.ventasCredito, k.gastosTotal], [385, 300, 685, 1540, 1150]);
+  assert.match(retirar({ monto: 100, destino: "otro", ...at(D1) }).dice, /a dónde fue/);
+});
+
+test("al_cerrar_una_diferencia_pide_su_comentario_y_el_fondo_de_manana_es_lo_contado_hoy", () => {
+  const { ev, ajo6 } = base();
+  assert.match(cerrarCaja({ eventos: ev, contado: 100, ...at(D1) }).dice, /con cuánto efectivo empezó/);
+  mete(ev, ponerFondo({ monto: 1000, ...at(D1, "13:00") })); mete(ev, vender(ev, { renglones: [{ productoId: ajo6, kilos: 10 }] }));
+  assert.match(cerrarCaja({ eventos: ev, contado: 1700, ...at(D1, "23:00") }).dice, /diferencia de -70/);
+  const c = mete(ev, cerrarCaja({ eventos: ev, contado: 1700, comentario: "Faltó cambio, no se sabe", ...at(D1, "23:00") }));
+  assert.deepEqual([c.datos.esperado, c.datos.contado, c.datos.diferencia, c.datos.version], [1770, 1700, -70, 1]);
+  assert.deepEqual(fondoDe(ev, D2), { monto: 1700, de: "cierre", fecha: D1 });
+  assert.equal(cajaDelDia(ev, D2).esperado, 1700, "el día siguiente empieza con lo contado, sin que nadie lo teclee");
+  const sinDif = cerrarCaja({ eventos: ev, contado: 1700, ...at(D2, "23:00") }); assert.ok(sinDif.ok, "sin diferencia no pide comentario");
+  assert.equal(cierresGuardados(ev).length, 1);
+});
+
+test("lo_que_llega_despues_de_cerrar_se_ve_contra_la_foto_y_cerrar_otra_vez_es_otra_version", () => {
+  const { ev, ajo6 } = base();
+  mete(ev, ponerFondo({ monto: 0, ...at(D1, "13:00") })); mete(ev, vender(ev, { renglones: [{ productoId: ajo6, kilos: 10 }] }));
+  mete(ev, cerrarCaja({ eventos: ev, contado: 770, ...at(D1, "23:00") }));
+  assert.equal(diferenciaContraElCierre(ev, D1), null);
+  mete(ev, prepararVenta({ eventos: ev, formaPago: "efectivo", aparato: "tel", renglones: [{ productoId: ajo6, kilos: 1 }], ...at(D1, "23:30") }));   // otro aparato, llegó tarde
+  assert.deepEqual(diferenciaContraElCierre(ev, D1), { antes: 770, ahora: 847, diferencia: 77 });
+  const c2 = mete(ev, cerrarCaja({ eventos: ev, contado: 847, ...at(D1, "23:50") }));
+  assert.equal(c2.datos.version, 2); assert.equal(cierresGuardados(ev).length, 2); assert.equal(fondoDe(ev, D2).monto, 847);
 });

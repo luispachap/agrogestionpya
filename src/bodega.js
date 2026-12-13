@@ -22,7 +22,9 @@ import { nuevoEvento, vigentes, sinRepetir, cancelarEvento, estaVigente } from "
 import { sumarDinero, multiplicarDinero, sumarDias } from "./calculos.js";
 
 export const T_PRODUCTO = "bod_producto", T_PRECIO = "bod_precio", T_CLIENTE = "bod_cliente", T_VENTA = "bod_venta", T_NEGOCIO = "bod_negocio";
-export const TIPOS_DE_BODEGA = [T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO];
+// Etapa 2 (13 dic): cobrar lo que quedó debiendo, entregar, los gastos y la caja del día.
+export const T_COBRO = "bod_cobro", T_ENTREGA = "bod_entrega", T_GASTO = "bod_gasto", T_RETIRO = "bod_retiro", T_FONDO = "bod_fondo", T_CIERRE = "bod_cierre";
+export const TIPOS_DE_BODEGA = [T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE];
 export const esDeBodega = (tipo) => String(tipo || "").startsWith("bod_");
 
 export const CLASES = { rancho: "Del rancho (en consignación)", terceros: "De terceros (comprado)" };
@@ -265,4 +267,177 @@ export function ticketDe(venta, { negocio = "", direccion = "", leyenda = "", fm
   if (venta.cancelada) l.push("", "*** CANCELADA ***");
   if (leyenda) l.push("", leyenda);
   return l.join("\n");
+}
+
+// ═════════════════════════════════════════════════════════════════
+//  ETAPA 2: COBRAR, ENTREGAR, GASTOS Y LA CAJA DEL DÍA (13 dic)
+//    bod_cobro     dinero que entra por ventas que quedaron a crédito o pendientes. UNA transferencia puede pagar
+//                  varias notas: `partes` dice cuánto a cada una (de la más vieja a la más nueva).
+//    bod_entrega   la venta que quedó por entregar ya se entregó.
+//    bod_gasto     un gasto de la bodega: categoría de un toque, monto, de dónde salió y su comprobante.
+//    bod_retiro    efectivo que SALE de la caja sin ser gasto: se llevó al rancho, al banco o lo tomó alguien.
+//    bod_fondo     con cuánto efectivo empieza la caja (sólo hace falta la primera vez o para corregir).
+//    bod_cierre    el cierre del día: lo esperado, lo contado y su diferencia, con comentario. Es una foto.
+//  Lo esperado en caja se CALCULA: fondo + ventas en efectivo + cobros en efectivo − gastos pagados con la caja −
+//  retiros. El fondo de hoy es lo CONTADO en el último cierre: nadie lo teclea cada mañana.
+//  Las transferencias no pasan por la caja: caen a la cuenta de la familia (se dicen aparte, con cliente y ticket).
+// ═════════════════════════════════════════════════════════════════
+export const MEDIOS_DE_COBRO = { efectivo: "Efectivo", transferencia: "Transferencia" };
+export const ORIGENES_DE_GASTO = { caja: "De la caja", transferencia: "Transferencia", otro: "Lo puso alguien de su bolsa" };
+export const DESTINOS_DE_RETIRO = { rancho: "Se llevó al rancho", banco: "Se depositó al banco", otro: "Otro" };
+// Lo que hoy teclean a mano en el programa anterior; las que la bodega agregue salen de sus propios gastos.
+export const CATEGORIAS_DE_GASTO = ["Viáticos", "Lonches", "Flete", "Envíos", "Limpieza", "Bolsas y empaque", "Renta", "Luz", "Gastos generales"];
+
+const cobrosCrudos = (eventos) => sinRepetir(eventos).filter(e => e.tipo === T_COBRO).sort(porCuando);
+
+// Lo que se le ha cobrado a cada venta (sólo cobros vigentes).
+function cobradoPorVenta(eventos) {
+  const m = new Map();
+  for (const e of deTipo(eventos, T_COBRO)) for (const p of e.datos.partes || []) m.set(p.ventaId, sumarDinero(m.get(p.ventaId) || 0, p.monto));
+  return m;
+}
+// Las ventas a crédito o pendientes con lo que les falta. Una venta en efectivo o transferencia nació cobrada.
+export function ventasPorCobrar(eventos = [], hoy = "") {
+  const cobrado = cobradoPorVenta(eventos);
+  return ventasDe(eventos).filter(v => !v.cancelada && POR_COBRAR.includes(v.formaPago))
+    .map(v => ({ ...v, cobrado: cobrado.get(v.id) || 0, falta: sumarDinero(v.total, -(cobrado.get(v.id) || 0)), dias: hoy ? Math.round((new Date(hoy + "T12:00:00Z") - new Date(v.fecha + "T12:00:00Z")) / 86400000) : null }))
+    .filter(v => v.falta > 0.004);
+}
+// Por cliente: cuánto debe, cuántas notas y desde hace cuántos días la más vieja. Del que más debe al que menos.
+export function cuentasPorCobrar(eventos = [], hoy = "") {
+  const m = new Map();
+  for (const v of ventasPorCobrar(eventos, hoy)) {
+    const c = m.get(v.clienteId) || { clienteId: v.clienteId, cliente: v.cliente, debe: 0, notas: [], masVieja: v.fecha, dias: 0 };
+    c.debe = sumarDinero(c.debe, v.falta); c.notas.push(v); if (v.fecha < c.masVieja) c.masVieja = v.fecha; c.dias = Math.max(c.dias, v.dias || 0); m.set(v.clienteId, c);
+  }
+  return [...m.values()].sort((a, b) => b.debe - a.debe || a.cliente.localeCompare(b.cliente));
+}
+export const saldoDeCliente = (eventos, clienteId, hoy = "") => cuentasPorCobrar(eventos, hoy).find(c => c.clienteId === clienteId)?.debe || 0;
+
+// Cobrar: un importe que tapa las notas escogidas (o todas las del cliente), de la más vieja a la más nueva.
+// No se cobra de más: lo que sobre se dice y no se guarda (un anticipo todavía no existe en este sistema).
+export function cobrar({ eventos = [], clienteId, ventaIds = null, monto, medio, nota = "", hoy, quien, cuando, fecha, azar }) {
+  if (!MEDIOS_DE_COBRO[medio]) return { ok: false, dice: "Falta cómo pagó: efectivo o transferencia." };
+  const m = numero(monto);
+  if (!(m > 0)) return { ok: false, dice: "Falta cuánto pagó." };
+  let notas = ventasPorCobrar(eventos, hoy || fecha).filter(v => v.clienteId === clienteId);
+  if (ventaIds) notas = notas.filter(v => ventaIds.includes(v.id));
+  notas.sort((a, b) => a.fecha.localeCompare(b.fecha) || String(a.cuando).localeCompare(String(b.cuando)));
+  if (!notas.length) return { ok: false, dice: "Ese cliente no tiene notas por cobrar." };
+  const debe = notas.reduce((s, v) => sumarDinero(s, v.falta), 0);
+  if (m > debe + 0.004) return { ok: false, dice: `Son ${debe} lo que debe de esas notas; ${centavos(m - debe)} sobran.` };
+  let resta = centavos(m); const partes = [];
+  for (const v of notas) { if (resta <= 0) break; const p = Math.min(resta, v.falta); partes.push({ ventaId: v.id, folio: v.folio, monto: centavos(p) }); resta = sumarDinero(resta, -p); }
+  return { ok: true, evento: nuevoEvento({ tipo: T_COBRO, cuando, fecha, quien, azar, datos: { clienteId, cliente: notas[0].cliente, monto: centavos(m), medio, partes, nota: limpio(nota) } }) };
+}
+export function cobrosDe(eventos = [], { desde, hasta } = {}) {
+  return cobrosCrudos(eventos).filter(e => (!desde || e.fecha >= desde) && (!hasta || e.fecha <= hasta))
+    .map(e => ({ id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelado: !estaVigente(e), motivo: e.cancelado?.motivo || "", ...e.datos, _evento: e }));
+}
+
+// Entregar lo que quedó por entregar. Vale el primer hecho vigente de esa venta.
+const entregadas = (eventos) => new Set(deTipo(eventos, T_ENTREGA).map(e => e.datos.ventaId));
+export function ventasPorEntregar(eventos = []) {
+  const ya = entregadas(eventos);
+  return ventasDe(eventos).filter(v => !v.cancelada && v.entrega === "por_entregar" && !ya.has(v.id));
+}
+export function entregar({ eventos = [], ventaId, quienLleva = "", quien, cuando, fecha, azar }) {
+  const v = ventasPorEntregar(eventos).find(x => x.id === ventaId);
+  if (!v) return { ok: false, dice: "Esa venta ya estaba entregada o no existe." };
+  return { ok: true, evento: nuevoEvento({ id: `bod_entrega-${ventaId}`, tipo: T_ENTREGA, cuando, fecha, quien, azar, datos: { ventaId, folio: v.folio, quienLleva: limpio(quienLleva) || v.quienLleva || "" } }) };
+}
+
+// ── Gastos ──────────────────────────────────────────────────────────────────
+export function registrarGasto({ categoria, monto, origen = "caja", comentario = "", comprobante = "", pagado = true, quienPuso = "", quien, cuando, fecha, azar }) {
+  const c = limpio(categoria);
+  if (c.length < 2) return { ok: false, dice: "Falta en qué se gastó: escoge una categoría o escríbela." };
+  const m = numero(monto);
+  if (!(m > 0)) return { ok: false, dice: "Falta cuánto fue." };
+  if (!ORIGENES_DE_GASTO[origen]) return { ok: false, dice: "Falta de dónde salió el dinero." };
+  if (origen === "otro" && limpio(quienPuso).length < 2) return { ok: false, dice: "Falta quién lo puso de su bolsa." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_GASTO, cuando, fecha, quien, azar, datos: { categoria: c, monto: centavos(m), origen, comentario: limpio(comentario), pagado: pagado !== false, ...(origen === "otro" ? { quienPuso: limpio(quienPuso) } : {}), ...(comprobante ? { comprobante } : {}) } }) };
+}
+export function gastosDe(eventos = [], { desde, hasta } = {}) {
+  return sinRepetir(eventos).filter(e => e.tipo === T_GASTO && (!desde || e.fecha >= desde) && (!hasta || e.fecha <= hasta)).sort(porCuando)
+    .map(e => ({ id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelado: !estaVigente(e), motivo: e.cancelado?.motivo || "", ...e.datos, _evento: e }));
+}
+// Las categorías que se ofrecen: primero las que la bodega más usa, luego las de siempre.
+export function categoriasDeGasto(eventos = []) {
+  const n = new Map(); for (const g of gastosDe(eventos)) if (!g.cancelado) n.set(g.categoria, (n.get(g.categoria) || 0) + 1);
+  const usadas = [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  return [...usadas, ...CATEGORIAS_DE_GASTO.filter(c => !usadas.some(u => sinAcentos(u) === sinAcentos(c)))];
+}
+export function resumenDeGastos(eventos = [], desde, hasta = desde) {
+  const g = gastosDe(eventos, { desde, hasta }).filter(x => !x.cancelado), por = new Map();
+  for (const x of g) { const c = por.get(x.categoria) || { categoria: x.categoria, movimientos: 0, total: 0, deCaja: 0 }; c.movimientos++; c.total = sumarDinero(c.total, x.monto); if (x.origen === "caja" && x.pagado) c.deCaja = sumarDinero(c.deCaja, x.monto); por.set(x.categoria, c); }
+  const filas = [...por.values()].sort((a, b) => b.total - a.total);
+  return { movimientos: g.length, total: filas.reduce((s, c) => sumarDinero(s, c.total), 0), deCaja: filas.reduce((s, c) => sumarDinero(s, c.deCaja), 0), pendiente: g.filter(x => !x.pagado).reduce((s, x) => sumarDinero(s, x.monto), 0), porCategoria: filas };
+}
+
+// ── La caja del día ─────────────────────────────────────────────────────────
+export function retirar({ monto, destino, nota = "", quien, cuando, fecha, azar }) {
+  const m = numero(monto);
+  if (!(m > 0)) return { ok: false, dice: "Falta cuánto salió de la caja." };
+  if (!DESTINOS_DE_RETIRO[destino]) return { ok: false, dice: "Falta a dónde fue ese efectivo." };
+  if (destino === "otro" && limpio(nota).length < 3) return { ok: false, dice: "Falta decir a dónde fue." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_RETIRO, cuando, fecha, quien, azar, datos: { monto: centavos(m), destino, nota: limpio(nota) } }) };
+}
+export function ponerFondo({ monto, motivo = "", quien, cuando, fecha, azar }) {
+  const m = numero(monto);
+  if (!(m >= 0) || String(monto ?? "").trim() === "") return { ok: false, dice: "Falta con cuánto efectivo empieza la caja." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_FONDO, cuando, fecha, quien, azar, datos: { monto: centavos(m), fecha, motivo: limpio(motivo) } }) };
+}
+const cierresDe = (eventos) => deTipo(eventos, T_CIERRE).sort((a, b) => a.datos.fecha.localeCompare(b.datos.fecha) || porCuando(a, b));
+export const cierresGuardados = (eventos = []) => cierresDe(eventos).map(e => ({ id: e.id, quien: e.quien?.nombre || "", cuando: e.cuando, ...e.datos })).reverse();
+
+// Con cuánto empieza un día: un fondo dicho ESE día manda; si no, lo contado en el último cierre anterior; si no hay
+// ninguno, no se sabe (no es cero).
+export function fondoDe(eventos = [], fecha) {
+  const dicho = deTipo(eventos, T_FONDO).filter(e => e.datos.fecha === fecha).pop();
+  if (dicho) return { monto: centavos(dicho.datos.monto), de: "dicho", fecha };
+  const antes = cierresDe(eventos).filter(e => e.datos.fecha < fecha).pop();
+  if (antes) return { monto: centavos(antes.datos.contado), de: "cierre", fecha: antes.datos.fecha };
+  return { monto: null, de: "", fecha: "" };
+}
+// La cuenta del día. Todo sale de los hechos; lo cancelado no cuenta.
+export function cajaDelDia(eventos = [], fecha) {
+  const v = resumenDeVentas(eventos, fecha), fondo = fondoDe(eventos, fecha);
+  const cobros = cobrosDe(eventos, { desde: fecha, hasta: fecha }).filter(c => !c.cancelado);
+  const suma = (l) => l.reduce((s, x) => sumarDinero(s, x.monto), 0);
+  const cobrosEfectivo = suma(cobros.filter(c => c.medio === "efectivo")), cobrosTransferencia = suma(cobros.filter(c => c.medio === "transferencia"));
+  const gastos = gastosDe(eventos, { desde: fecha, hasta: fecha }).filter(g => !g.cancelado);
+  const gastosDeCaja = suma(gastos.filter(g => g.origen === "caja" && g.pagado));
+  const retiros = deTipo(eventos, T_RETIRO).filter(e => e.fecha === fecha).map(e => ({ id: e.id, quien: e.quien?.nombre || "", ...e.datos }));
+  const entradas = sumarDinero(v.porForma.efectivo, cobrosEfectivo), salidas = sumarDinero(gastosDeCaja, suma(retiros));
+  const cierre = cierresDe(eventos).filter(e => e.datos.fecha === fecha).pop() || null;
+  return {
+    fecha, fondo, ventas: v, ventasEfectivo: v.porForma.efectivo, ventasTransferencia: v.porForma.transferencia, ventasCredito: sumarDinero(v.porForma.credito, v.porForma.pendiente),
+    cobrosEfectivo, cobrosTransferencia, cobros, gastos, gastosDeCaja, gastosTotal: suma(gastos), retiros, retirado: suma(retiros),
+    // Lo que cayó a la cuenta de la familia sin pasar por la caja.
+    transferencias: sumarDinero(v.porForma.transferencia, cobrosTransferencia),
+    esperado: fondo.monto == null ? null : sumarDinero(fondo.monto, entradas, -salidas), movimiento: sumarDinero(entradas, -salidas),
+    cierre: cierre && { id: cierre.id, quien: cierre.quien?.nombre || "", cuando: cierre.cuando, ...cierre.datos },
+  };
+}
+// Cerrar el día: se cuenta el efectivo y queda la foto. Una diferencia pide su comentario. Cerrar otra vez el mismo
+// día es otra versión (la anterior se queda); lo que llegue después se ve comparando contra la cuenta de hoy.
+export function cerrarCaja({ eventos = [], contado, comentario = "", quien, cuando, fecha, azar }) {
+  const c = cajaDelDia(eventos, fecha);
+  if (c.fondo.monto == null) return { ok: false, dice: "Falta decir con cuánto efectivo empezó la caja (sólo se pide la primera vez)." };
+  const n = numero(contado);
+  if (!(n >= 0) || String(contado ?? "").trim() === "") return { ok: false, dice: "Falta el efectivo contado." };
+  const diferencia = sumarDinero(n, -c.esperado);
+  if (Math.abs(diferencia) > 0.004 && limpio(comentario).length < 3) return { ok: false, dice: `Hay una diferencia de ${diferencia}: escribe en el comentario qué pasó (o que no se sabe).` };
+  const version = cierresDe(eventos).filter(e => e.datos.fecha === fecha).length + 1;
+  return { ok: true, evento: nuevoEvento({ tipo: T_CIERRE, cuando, fecha, quien, azar, datos: {
+    fecha, version, fondo: c.fondo.monto, esperado: c.esperado, contado: centavos(n), diferencia, comentario: limpio(comentario),
+    ventasEfectivo: c.ventasEfectivo, ventasTransferencia: c.ventasTransferencia, ventasCredito: c.ventasCredito, cobrosEfectivo: c.cobrosEfectivo, cobrosTransferencia: c.cobrosTransferencia,
+    gastosDeCaja: c.gastosDeCaja, gastosTotal: c.gastosTotal, retirado: c.retirado, tickets: c.ventas.tickets, vendido: c.ventas.total } }) };
+}
+// Lo que cambió después de cerrar: la cuenta de hoy contra la foto.
+export function diferenciaContraElCierre(eventos = [], fecha) {
+  const c = cajaDelDia(eventos, fecha);
+  if (!c.cierre || c.esperado == null) return null;
+  const d = sumarDinero(c.esperado, -c.cierre.esperado);
+  return Math.abs(d) > 0.004 ? { antes: c.cierre.esperado, ahora: c.esperado, diferencia: d } : null;
 }

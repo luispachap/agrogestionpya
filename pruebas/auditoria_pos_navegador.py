@@ -7,7 +7,7 @@ El encargado no la tiene. Nada de esto llega todavía al resultado del rancho.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_pos_navegador.py"""
 import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
-import datetime, os, pathlib, sys
+import datetime, os, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
 URL = f"http://localhost:{os.environ.get('PUERTO', '5174')}/"; DIA = "2026-12-14"
@@ -200,6 +200,62 @@ with sync_playwright() as p:
     caso("en la nube la venta queda a nombre de quien la hizo", len(mia) == 1 and (mia[0].get("datos") or {}).get("quien", {}).get("nombre") == "BODEGA DE PRUEBA", [(x.get("datos") or {}).get("quien") for x in mia])
     pestana(Bo, "Precios del día"); Bo.get_by_label("Precio de hoy de CHILE INVENTADO").fill("115"); Bo.get_by_role("button", name="Guardar 1 precio").click(); Bo.wait_for_timeout(400)
     caso("y cambia precios sin pedirle permiso a nadie", "$115 por kilo · puesto hoy" in cuerpo(Bo) and subio(Bo), cuerpo(Bo)[:500])
+    # ══ 13. Etapa 2 — lo que debe el cliente, cobrar varias notas con una transferencia ══
+    pestana(Bo, "Vender"); Bo.get_by_role("button", name="CLIENTE UNO", exact=True).click(); Bo.wait_for_timeout(300)
+    caso("al venderle se ve lo que ya debe", "Ya debe $3,810" in Bo.get_by_label("Lo que ya debe").inner_text(), cuerpo(Bo)[:400])
+    Bo.get_by_role("button", name="Agregar AJO SEIS").click(); Bo.wait_for_timeout(200); Bo.keyboard.type("5"); Bo.get_by_text("Se le lleva (queda por entregar)").click(); Bo.wait_for_timeout(200)
+    Bo.get_by_label("Quién lo lleva").fill("REPARTIDOR"); Bo.get_by_role("button", name="Cobrar: Pendiente de pago").click(); Bo.wait_for_timeout(400)
+    pestana(Bo, "Por cobrar"); tx = cuerpo(Bo)
+    caso("Por cobrar dice quién debe, cuánto, cuántas notas y desde cuándo", "1 cliente deben" in tx and "$4,200" in Bo.get_by_label("Total por cobrar").inner_text() and "3 notas" in tx and "(hoy)" in tx, tx[:600])
+    toques.clear(); tocar(Bo, Bo.get_by_label("Cuenta de CLIENTE UNO").get_by_role("button", name="Cobrar"), "cobrar")
+    caso("cobrar propone todo lo que debe, por transferencia", Bo.get_by_label("Importe del cobro").input_value() == "4200")
+    Bo.get_by_label("Importe del cobro").fill("3000"); tocar(Bo, Bo.get_by_role("button", name="Guardar el cobro"), "guardar el cobro"); tx = cuerpo(Bo)
+    caso("una transferencia paga la nota más vieja completa y abona a la siguiente; queda lo que falta", "Cobrado: $3,000 de CLIENTE UNO en transferencia, a 2 notas" in tx and "$1,200" in Bo.get_by_label("Total por cobrar").inner_text() and "de $1,560" in tx, tx[:700])
+    caso("cobrar fueron dos toques a la vista", len(toques) == 2 and all(x[1] for x in toques), toques)
+    caso("subió", subio(Bo)); co = de_tipo("bod_cobro")
+    caso("en la nube: un cobro con sus dos partes", len(co) == 1 and [p["monto"] for p in datos(co[0])["partes"]] == [2250, 750] and datos(co[0])["medio"] == "transferencia", [datos(x) for x in co])
+
+    # ══ 14. Entregar lo que quedó por entregar ══
+    pestana(Bo, "Ventas"); tx = cuerpo(Bo)
+    caso("la venta que se lleva sale por entregar, con quién la lleva", "por entregar (REPARTIDOR)" in tx and "Por entregar: 1" in tx, tx[:700])
+    Bo.get_by_role("button", name=re.compile("Marcar entregado el ticket")).click(); Bo.wait_for_timeout(400); tx = cuerpo(Bo)
+    caso("un toque la marca entregada; sigue debiéndose", "ya se entregó" in tx and Bo.get_by_role("button", name=re.compile("Marcar entregado el ticket")).count() == 0 and len(de_tipo("bod_entrega")) <= 1, tx[:700])
+
+    # ══ 15. Gastos por categoría ══
+    pestana(Bo, "Gastos"); toques.clear()
+    tocar(Bo, Bo.get_by_role("button", name="Lonches", exact=True), "la categoría"); Bo.get_by_label("Importe del gasto").fill("150")
+    tocar(Bo, Bo.get_by_role("button", name="Guardar el gasto"), "guardar el gasto"); tx = cuerpo(Bo)
+    caso("un gasto de siempre son DOS toques y el importe, sin deslizar", len(toques) == 2 and all(x[1] for x in toques) and "Gasto anotado: Lonches, $150. Ya bajó de lo esperado en la caja." in tx, [toques, tx[:300]])
+    Bo.get_by_role("button", name="Flete", exact=True).click(); Bo.get_by_label("Importe del gasto").fill("500"); Bo.get_by_role("button", name="Transferencia", exact=True).click()
+    Bo.get_by_label("Comentario del gasto").fill("flete inventado"); Bo.get_by_role("button", name="Guardar el gasto").click(); Bo.wait_for_timeout(400)
+    Bo.get_by_role("button", name="Guardar el gasto").click(); Bo.wait_for_timeout(300)
+    caso("sin categoría ni importe lo dice en la pantalla y no guarda", "Falta en qué se gastó" in cuerpo(Bo) and len(de_tipo("bod_gasto")) <= 2, cuerpo(Bo)[:300])
+    Bo.get_by_role("button", name="Otra…").click(); Bo.get_by_label("Otra categoría").fill("Papelería inventada"); Bo.get_by_label("Importe del gasto").fill("90"); Bo.get_by_role("button", name="Guardar el gasto").click(); Bo.wait_for_timeout(400)
+    tx = plano(Bo.get_by_label("Reporte de gastos").inner_text())
+    caso("el reporte dice total, cuánto salió de la caja y por categoría; la categoría escrita a mano también cuenta", "3 movimientos" in tx and "$740" in tx and "Salió de la caja $240" in tx and "Flete (1) | $500" in tx and "Papelería inventada (1) | $90" in tx, tx)
+    caso("la categoría nueva ya sale como botón para la próxima vez", Bo.get_by_role("button", name="Papelería inventada", exact=True).count() == 1)
+    Bo.get_by_role("button", name="Cancelar el gasto Papelería inventada de $90").click(); Bo.wait_for_timeout(600)
+    caso("un gasto se cancela con motivo y queda a la vista", "CANCELADO: El cliente ya no lo quiso" in cuerpo(Bo) and "$650" in Bo.get_by_label("Total de gastos").inner_text(), cuerpo(Bo)[-600:])
+
+    # ══ 16. La caja del día y su cierre ══
+    pestana(Bo, "Caja"); tx = cuerpo(Bo)
+    caso("la primera vez pregunta con cuánto empieza la caja, y sin eso no inventa lo esperado", Bo.get_by_label("Fondo inicial").count() >= 1 and "falta el fondo" in Bo.get_by_label("Efectivo esperado").inner_text(), tx[:500])
+    Bo.get_by_label("Fondo inicial").last.fill("1000"); Bo.get_by_role("button", name="Guardar el fondo").click(); Bo.wait_for_timeout(400); tx = plano(Bo.get_by_label("La caja de hoy").inner_text())
+    caso("lo esperado sale solo: fondo + efectivo vendido − gastos de la caja", "Ventas en efectivo | $300" in tx and "Gastos pagados con la caja | −$150" in tx and "$1,150" in Bo.get_by_label("Efectivo esperado").inner_text(), tx)
+    caso("y aparte lo que no pasó por la caja: transferencias a la cuenta de la familia y lo que quedó a crédito", "Cayó a la cuenta de la familia | $3,787.50" in tx and "Notas cobradas por transferencia | $3,000" in tx and "Ventas a crédito o pendientes de hoy | $4,200" in tx, tx)
+    Bo.get_by_role("button", name="Salió efectivo de la caja (al rancho, al banco…)").click(); Bo.get_by_label("Efectivo que salió").fill("500"); Bo.get_by_role("button", name="Guardar la salida").click(); Bo.wait_for_timeout(400)
+    caso("el efectivo que se lleva al rancho baja lo esperado y no es un gasto", "$650" in Bo.get_by_label("Efectivo esperado").inner_text() and "No es un gasto" in cuerpo(Bo) and len(de_tipo("bod_gasto")) == 3, cuerpo(Bo)[:400])
+    Bo.get_by_label("Efectivo contado").fill("600"); Bo.wait_for_timeout(200)
+    caso("al teclear lo contado dice la diferencia", "falta" in Bo.get_by_label("Diferencia").inner_text() and "50" in Bo.get_by_label("Diferencia").inner_text(), Bo.get_by_label("Diferencia").inner_text())
+    Bo.get_by_role("button", name="Cerrar el día").click(); Bo.wait_for_timeout(300)
+    caso("con diferencia no cierra sin comentario, y lo dice", "escribe en el comentario qué pasó" in cuerpo(Bo) and len(de_tipo("bod_cierre")) == 0, cuerpo(Bo)[-500:])
+    Bo.get_by_label("Comentario del cierre").fill("Faltó cambio"); Bo.get_by_role("button", name="Cerrar el día").click(); Bo.wait_for_timeout(500); tx = cuerpo(Bo)
+    caso("cierra con su comentario y queda en los cierres guardados", "Hoy ya se cerró" in tx and "se contaron $600" in tx and Bo.get_by_label("Cierres guardados").count() == 1, tx[:700])
+    caso("subió", subio(Bo)); ci = de_tipo("bod_cierre")
+    caso("en la nube: el cierre con lo esperado, lo contado y la diferencia", len(ci) == 1 and [datos(ci[0])[k] for k in ("fondo", "esperado", "contado", "diferencia")] == [1000, 650, 600, -50], [datos(x) for x in ci])
+    M = aparato(BOD, dia="2026-12-15", hh="08:30"); pestana(M, "Caja"); tx = plano(M.get_by_label("La caja de hoy").inner_text())
+    caso("al día siguiente la caja empieza con lo contado, sin que nadie lo teclee", "Fondo con que empezó · lo contado el lunes 14 | $600" in tx and M.get_by_label("Fondo inicial").count() == 0 and "$600" in M.get_by_label("Efectivo esperado").inner_text(), tx)
+    pestana(M, "Por cobrar"); caso("y lo que quedó debiendo sigue ahí, ya con un día", "$1,200" in M.get_by_label("Total por cobrar").inner_text() and "hace 1 día" in cuerpo(M), cuerpo(M)[:500])
     Bo.get_by_role("button", name="Salir").click()
     for _ in range(20):
         Bo.wait_for_timeout(500)

@@ -1,6 +1,11 @@
 # El punto de venta de la bodega (decidido por Luis, 12 dic 2026)
 
-Estado: **etapa 1 construida el 13 dic** (catálogo, precio del día, clientes con precio especial, venta y ticket; sólo la administración). Lo demás, sólo diseño. Sustituye al programa de Pepe («P&A AGROSELECTOS POS PRO»), que
+Estado (13 dic): **construido** — catálogo, precio del día, clientes con precio especial, venta y ticket; el perfil
+`bodega` (hoja 65); cobrar lo que se debe (una transferencia paga varias notas), marcar entregado, gastos por categoría
+con comprobante, y la caja del día con su cierre (el fondo de mañana es lo contado hoy). **Falta**: compras a terceros,
+proveedores e inventario; la cuenta rancho ↔ bodega y los resultados; la gente de la bodega en Pagos al personal; pedir
+factura; «Resumen»; pasar los datos del programa anterior. Sin probar: el ticket en la Epson y la foto del comprobante
+contra el almacén de archivos de verdad. Sustituye al programa de Pepe («P&A AGROSELECTOS POS PRO»), que
 vive en una sola computadora y no se puede modificar sin pagar. Va DENTRO de AgroGestión: misma app, misma
 base. La dirección (probable `pos.agroselectos.com`, otra puerta al mismo sitio) se pone al final.
 

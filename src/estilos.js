@@ -504,6 +504,7 @@ textarea.inp{min-height:90px;resize:none;}
 .pos-importe{font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:16px;color:var(--money);padding-bottom:10px;min-width:74px;text-align:right;}
 .pos-dif{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;}.pos-dif-botones{display:flex;gap:4px;flex-shrink:0;}
 .pos-dif-botones .btn{min-width:44px;min-height:40px;}
+.pos-nota{padding:6px 0;border-top:1px solid var(--border-soft);gap:8px;}.pos-nota input{width:20px;height:20px;vertical-align:middle;margin-right:6px;}
 .pos-lleva{display:flex;align-items:center;gap:8px;margin-top:10px;min-height:40px;}.pos-lleva input{width:20px;height:20px;}
 .pos-total{font-family:'Plus Jakarta Sans',sans-serif;font-size:28px;color:var(--money);}
 .pos-pagos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
