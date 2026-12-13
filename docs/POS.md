@@ -176,3 +176,17 @@ toque («igual que la última vez»); de dónde salió el dinero (caja · transf
 cuenta con esa persona); gasto «del rancho pagado por la bodega» (viáticos al rancho) que va a la cuenta
 rancho ↔ bodega y no a los gastos de la bodega; foto del comprobante desde el teléfono; gastos fijos del mes
 (renta, luz) que la app pregunta; gasto contra venta del periodo; pendientes de pago con fecha.
+Los viáticos de ir al rancho por producto son gasto **de la bodega** (Luis, 13 dic).
+
+## Orden de construcción (acordado el 13 dic; nada construido)
+
+1. Catálogo de la bodega (rancho en consignación / terceros), precio del día con histórico, pantalla de venta
+   rápida con precios especiales y ticket (también digital).
+2. Caja del día y cierre con todos sus renglones; gastos por categoría.
+3. Clientes y cobranza; pendientes por cobrar y por entregar.
+4. Compras a terceros, proveedores e inventario de la bodega.
+5. Cuenta rancho ↔ bodega; resultados por célula y por canal; resumen.
+6. Gente de la bodega en Pagos al personal; pedir factura.
+7. Pasar los datos del respaldo del programa anterior; correr en paralelo; soltar el anterior.
+Cada etapa: batería completa antes de publicar. Falta para cerrar el diseño: el respaldo, la pantalla
+«Resumen», las respuestas de Benito y la prueba del ticket en la Epson.
