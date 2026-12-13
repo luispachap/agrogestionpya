@@ -1,6 +1,6 @@
 # El punto de venta de la bodega (decidido por Luis, 12 dic 2026)
 
-Estado: **sólo diseño; nada construido.** Sustituye al programa de Pepe («P&A AGROSELECTOS POS PRO»), que
+Estado: **etapa 1 construida el 13 dic** (catálogo, precio del día, clientes con precio especial, venta y ticket; sólo la administración). Lo demás, sólo diseño. Sustituye al programa de Pepe («P&A AGROSELECTOS POS PRO»), que
 vive en una sola computadora y no se puede modificar sin pagar. Va DENTRO de AgroGestión: misma app, misma
 base. La dirección (probable `pos.agroselectos.com`, otra puerta al mismo sitio) se pone al final.
 

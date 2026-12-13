@@ -1582,7 +1582,22 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   distingue (`textoDeMarcaGps`). Sin activar a nadie, nada cambia. **Sin probar con un GPS de verdad** (prueba de campo);
   se puede falsear con aplicaciones: desanima el mal uso, no lo impide.
 
-- **El punto de venta de la bodega (Luis, 12 dic): SÓLO DISEÑO, en `docs/POS.md`.** Producto del rancho en consignación a costo (sin venta interna), terceros aparte, cuenta rancho ↔ bodega propia, Benito manda sin pedir autorización, histórico de precios, pedir factura. Léelo antes de construir nada de la bodega.
+- **`src/bodega.js` + «Punto de venta» (página `pos`, familia Ventas de ajo; `docs/POS.md`): EL PUNTO DE VENTA DE LA BODEGA,
+  ETAPA 1 (Luis, 12–13 dic).** Sustituye al programa anterior de la bodega y va dentro de AgroGestión. Eventos:
+  `bod_producto` (cambiarlo es otro con el mismo `productoId`; `clase` = `rancho` —en consignación, sigue siendo del
+  rancho hasta venderse, sin venta interna— o `terceros`), `bod_precio` (el PRECIO DEL DÍA por kilo; si no se toca sigue
+  el anterior; todos se quedan: es el histórico), `bod_cliente` (su precio especial es una DIFERENCIA contra el precio
+  del día, en pesos o %, nunca un precio fijo), `bod_venta` (renglones en kilos con precio del día, diferencia y precio
+  final; forma de pago; entrega; folio con el aparato: dos aparatos sin señal no lo repiten) y `bod_negocio` (lo que
+  dice el ticket). Una venta no se borra: se cancela con motivo. Vender abajo del precio del día AVISA y no bloquea
+  (quien manda en la bodega decide). Un producto sin precio no vale cero. **La venta es UNA pantalla y el botón de la
+  forma de pago es el de cobrar, siempre a la vista (`.pos-cobro`)**: mostrador = 2 toques y los kilos; cliente
+  frecuente = 3 (lo mide `auditoria_pos`, 42, y falla si algo pide deslizar). Venta en espera = sólo en el aparato
+  (`LLAVES.esperaBodega`). **Todavía NO hay caja, cobranza, compras, inventario, cuenta rancho ↔ bodega ni perfil
+  propio para la bodega (hoy sólo la administración)**, y ningún módulo de dinero del rancho lee `bod_*` (hay prueba):
+  cuando se conecte, es por la cuenta rancho ↔ bodega del diseño, no sumando ventas por otro lado. La regla de Luis:
+  toda función del programa anterior permanece o mejora (lista en `docs/POS.md`). Nombres de clientes reales no van al
+  código ni a las pruebas.
 
 ## Cómo verificar tu trabajo
 

@@ -491,6 +491,34 @@ textarea.inp{min-height:90px;resize:none;}
 .success-sub{font-size:15px;color:var(--muted);}
 .ai-fab{position:fixed;bottom:90px;right:20px;width:52px;height:52px;border-radius:50%;background:var(--accent);border:none;box-shadow:0 8px 24px rgba(228,178,63,.35);cursor:pointer;font-size:22px;z-index:60;transition:all .2s;}
 .ai-fab:active{transform:scale(.92);}
+/* EL PUNTO DE VENTA DE LA BODEGA (13 dic): una sola pantalla para vender. */
+.pos-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.pos-espera{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+.pos-productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:8px;}
+.pos-prod{display:flex;flex-direction:column;gap:2px;align-items:flex-start;justify-content:center;min-height:58px;padding:8px 10px;border-radius:12px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-family:inherit;font-size:13px;text-align:left;cursor:pointer;}
+.pos-prod b{font-weight:800;line-height:1.15;}.pos-prod span{font-size:12px;color:var(--money);font-weight:700;}
+.pos-prod.puesto{border-color:var(--safe);}
+.pos-renglon{padding:8px 0;border-top:1px solid var(--border-soft);}.pos-renglon:first-child{border-top:none;padding-top:0;}
+.pos-renglon-fila{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;}
+.pos-renglon-fila .inp{padding:10px 12px;margin-top:2px;}
+.pos-importe{font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:16px;color:var(--money);padding-bottom:10px;min-width:74px;text-align:right;}
+.pos-dif{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;}.pos-dif-botones{display:flex;gap:4px;flex-shrink:0;}
+.pos-dif-botones .btn{min-width:44px;min-height:40px;}
+.pos-lleva{display:flex;align-items:center;gap:8px;margin-top:10px;min-height:40px;}.pos-lleva input{width:20px;height:20px;}
+.pos-total{font-family:'Plus Jakarta Sans',sans-serif;font-size:28px;color:var(--money);}
+.pos-pagos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
+.pos-pagos .btn{min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;}
+.pos-pagos .btn small{font-size:10px;opacity:.6;font-weight:600;}
+.pos-pagos-4{grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px;}.pos-pagos-4 .btn{padding:6px 2px;font-size:13px;min-height:50px;}
+.pos-cobro{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:5;background:var(--card);border:1.5px solid var(--border);border-radius:16px;padding:10px 12px;box-shadow:0 -10px 18px -8px rgba(0,0,0,.45);margin-bottom:14px;}
+.pos-cobro .pos-total{font-size:24px;}
+@media (min-width:900px){.pos-cobro{bottom:14px;}}
+@media (hover:none){.pos-pagos .btn small{display:none;}}
+.pos-ticket{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.35;white-space:pre-wrap;background:var(--card2);border-radius:10px;padding:10px;margin-top:8px;color:var(--text);}
+@media print{.pos-ticket{background:#fff;color:#000;font-size:11pt;padding:0;width:72mm;}}
+.pos-precio-fila{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border-soft);}
+.pos-precio-fila .inp{padding:10px 12px;}
+@media (min-width:900px){.pos-venta{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;align-items:start;}.pos-venta > [aria-label="Venta registrada"],.pos-venta > .pos-espera{grid-column:1 / -1;}.pos-venta > [aria-label="Productos"]{grid-row:span 3;}}
 /* FACILIDAD DE CAPTURA (28 nov): al capturar paso a paso el botón de seguir va SIEMPRE a la vista, pegado abajo, y el
    flotante de Mensajes se quita de ahí para no taparlo. Lo que se toca mide al menos 40 px. */
 .app:has(.reg-step) .ai-fab,.app:has(.captura) .ai-fab,.app:has(.tabla-cortes) .ai-fab{display:none;}

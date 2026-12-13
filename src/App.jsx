@@ -131,6 +131,7 @@ const PaseLista = perezosa("PaseLista", () => import("./pantallas/PaseLista.jsx"
 const CuadrillasDelDia = perezosa("CuadrillasDelDia", () => import("./pantallas/CuadrillasDelDia.jsx"), ["cuadrillas-dia"]);
 const SociosYBolsas = perezosa("SociosYBolsas", () => import("./pantallas/SociosYBolsas.jsx"), ["socios"]);
 const CuentaSocios = perezosa("CuentaSocios", () => import("./pantallas/CuentaSocios.jsx"), ["cuenta-socios"]);
+const PuntoDeVenta = perezosa("PuntoDeVenta", () => import("./pantallas/PuntoDeVenta.jsx"), ["pos"]);
 const EncargadoCaja = perezosa("EncargadoCaja", () => import("./pantallas/EncargadoCaja.jsx"), ["caja"]);
 const RespaldoDatos = perezosa("RespaldoDatos", () => import("./pantallas/RespaldoDatos.jsx"), ["respaldo"]);
 const EncargadoTareas = perezosa("EncargadoTareas", () => import("./pantallas/EncargadoTareas.jsx"), ["tareas"]);
@@ -1809,6 +1810,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} compartido={compartido} onClose={() => setPage("home")} />}
               {page === "banco" && <EstadoDeCuenta data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "socios" && <SociosYBolsas data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
+              {page === "pos" && <PuntoDeVenta data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "cuenta-socios" && <CuentaSocios data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "aldia" && <AlDia data={data} onClose={() => setPage("home")} />}
               {page === "ganado" && <Ganado data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}

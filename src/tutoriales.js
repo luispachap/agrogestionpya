@@ -408,6 +408,14 @@ export const TUTORIALES = {
       { titulo: "La cuenta entre socios", texto: "Quién pagó algo del rancho con lo suyo, y quién tiene dinero del rancho en su cuenta." },
     ],
   },
+  pos: {
+    version: 1, titulo: "Punto de venta", compacto: true,
+    pasos: [
+      { titulo: "Los precios de hoy", texto: "En la mañana se cambian sólo los que se movieron; los demás siguen con el que traían. Cada cambio queda guardado." },
+      { titulo: "Vender", texto: "Cliente, producto y kilos. El precio ya viene puesto; con −1 y +1 se baja o se sube. La forma de pago cierra la venta y saca el ticket." },
+      { titulo: "Una venta no se borra", texto: "Si hay que deshacerla, se cancela con su motivo y queda a la vista." },
+    ],
+  },
   "cuenta-socios": {
     version: 1, titulo: "Cuenta de los socios",
     pasos: [

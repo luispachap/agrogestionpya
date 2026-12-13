@@ -62,6 +62,7 @@ export const FUNCIONES = {
   terminados: f("ajo", "🧄", "Ajo terminado", "Inventario por calibre"),
   embarque: f("ajo", "🚛", "Salida de camión", "Embarque y pesada"),
   "caja-bodega": f("ajo", "🧾", "Caja de la bodega", "Los reportes del punto de venta de Aguascalientes"),
+  pos: f("ajo", "🛒", "Punto de venta", "Vender en la bodega: precios del día, clientes y tickets"),
   consignaciones: f("ajo", "📋", "Consignaciones", "Pendientes de cobro"),
   comercializacion: f("ajo", "📈", "Comercialización", "Precio por kilo y clientes"),
   // Dinero
@@ -112,7 +113,7 @@ export const FUNCIONES = {
 // Qué puede abrir cada perfil. Tiene que coincidir con lo que App.jsx sabe
 // pintarle a ese perfil: una prueba lo compara contra el propio App.jsx.
 export const PANTALLAS_DE = {
-  admin: ["cuenta-socios", "nutricion", "mapa", "caja-bodega", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
+  admin: ["pos", "cuenta-socios", "nutricion", "mapa", "caja-bodega", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
   // Banco, Socios y ¿Alcanza? (saldos de las cuentas) NO son del encargado: decisión de Luis, 22 nov. También lo niega la base (hoja 54).
   encargado: ["mapa", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "jornadas", "credenciales", "aprobacion-externos", "asistencia", "bitacora", "caja", "chat", "corrida", "cosechas", "salidas", "dron", "eldia", "estibas", "fito", "ganado", "operacion", "papeles", "pase-lista", "personal", "registrar-actividad", "registro-masivo", "solicitudes", "tareas", "entregas", "vales"],
   // Luis, 22 nov: sólo un encargado o superior marca la asistencia de otros. El trabajador ya no tiene el pase de lista
@@ -141,7 +142,7 @@ export const FAMILIAS = [
   fam("campo", "🗓️", "Cultivos", "Calendario de siembras y variedades", [["calendario", "Calendario"], ["variedades", "Variedades"], ["reporte-variedades", "Comparar"]]),
   fam("campo", "🌾", "Cosechas", "Lo cosechado y su rendimiento", [["cosechas", "Cosechas"], ["salidas", "Báscula"], ["rendimiento-parcelas", "Rendimiento"]]),
   fam("ajo", "🏭", "Ajo en bodega", "Corrida, estibas y ajo terminado", [["corrida", "Corrida"], ["estibas", "Estibas"], ["terminados", "Ajo terminado"]]),
-  fam("ajo", "🚛", "Ventas de ajo", "Camiones, cobros y clientes", [["embarque", "Salida de camión"], ["consignaciones", "Por cobrar"], ["comercializacion", "Clientes y precios"], ["caja-bodega", "Caja de la bodega"]]),
+  fam("ajo", "🚛", "Ventas de ajo", "Camiones, cobros y clientes", [["embarque", "Salida de camión"], ["consignaciones", "Por cobrar"], ["comercializacion", "Clientes y precios"], ["caja-bodega", "Caja de la bodega"], ["pos", "Punto de venta"]]),
   fam("dinero", "💵", "Finanzas", "Ingresos, egresos, caja chica y deudas", [["contabilidad", "Finanzas"], ["movimientos", "Movimientos"], ["caja", "Caja chica"], ["deudas", "Deudas"]]),
   fam("dinero", "📷", "Documentos", "Tickets, facturas y papeles de un jalón", [["papeles", "Papeles"], ["importar", "Importar"]]),
   fam("dinero", "🏦", "Banco y socios", "Estados de cuenta, socios y si alcanza", [["banco", "Banco"], ["socios", "Socios"], ["cuenta-socios", "Sueldos"], ["aldia", "¿Alcanza?"]]),

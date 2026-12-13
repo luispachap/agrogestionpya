@@ -50,6 +50,8 @@ export function llavesDe(espacio) {
     climaVisto: `agro_clima_visto_v8:${e}`,
     // De qué periodo quiere ver esta persona la cifra del inicio (este mes, este año, todo…). No sube.
     periodoInicio: `agro_periodo_inicio_v8:${e}`,
+    // El punto de venta de la bodega: cómo se llama este aparato en el folio, y las ventas que dejó en espera.
+    aparatoBodega: `agro_bodega_aparato_v8:${e}`, esperaBodega: `agro_bodega_espera_v8:${e}`,
     // La corrida de ajo que se está corriendo hoy en este aparato (src/corridaViva.js). No sube.
     corrida: `agro_corrida_viva_v8:${e}`,
     // La configuración de la corrida (cajas por estiba, taras) de este aparato y de este espacio.
