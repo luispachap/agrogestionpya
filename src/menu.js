@@ -126,6 +126,8 @@ export const PANTALLAS_DE = {
   agronomo: ["cuenta-socios", "nutricion", "chat", "salidas", "mapa", "riego", "visitas", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "panel-financiero", "reportes", "variedades"],
   // Dirección también participa (Luis, 9 dic; hoja 63): manda tareas, hace recorridos y pide compras. No captura dinero.
   dueno: ["cuenta-socios", "nutricion", "chat", "caja-bodega", "salidas", "mapa", "riego", "visitas", "tareas", "solicitudes", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
+  // La bodega (Luis, 13 dic; hoja 65): sólo su punto de venta. No ve nada del rancho.
+  bodega: ["pos"],
   finanzas: ["chat", "caja-bodega", "salidas", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
 };
 
@@ -191,6 +193,7 @@ export const DE_FABRICA = {
   cuadrilla: { barra: ["mis", "compras", "reporte"], inicio: [] },
   externo: { barra: ["mis", "reporte"], inicio: [] },
   agronomo: { barra: ["aplicaciones", "panel-parcelas", "indicaciones"], inicio: ["aplicaciones", "indicaciones", "calendario", "compras-insumos", "solicitudes", "variedades", "operacion"] },
+  bodega: { barra: [], inicio: [] },
   dueno: { barra: ["panel-financiero", "reportes", "panel-parcelas"], inicio: ["panel-financiero", "visitas", "tareas", "solicitudes", "mano-obra", "resumen", "operacion", "reportes", "panel-parcelas"] },
   finanzas: { barra: ["solicitudes", "contabilidad", "nomina"], inicio: ["contabilidad", "mano-obra", "corrida", "nomina", "proyeccion", "embarque", "terminados"] },
 };

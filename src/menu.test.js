@@ -10,7 +10,7 @@ import {
 
 const APP = todaLaApp();
 const ICONOS = readFileSync(new URL("./icons.jsx", import.meta.url), "utf8");
-const BANDERA = { admin: "isAdmin", encargado: "isEncargado", trabajador: "isTrab", cuadrilla: "isCuad", externo: "isExterno", agronomo: "isAgronomo", dueno: "isDueno", finanzas: "isFinanzas" };
+const BANDERA = { admin: "isAdmin", encargado: "isEncargado", trabajador: "isTrab", cuadrilla: "isCuad", externo: "isExterno", agronomo: "isAgronomo", dueno: "isDueno", finanzas: "isFinanzas", bodega: "isBodega" };
 const quePinta = (rol) => {
   const m = new RegExp("\\{" + BANDERA[rol] + " && <>([\\s\\S]*?)</>\\}").exec(APP);
   return new Set([...m[1].matchAll(/page === "([^"]+)"/g)].map(x => x[1]));

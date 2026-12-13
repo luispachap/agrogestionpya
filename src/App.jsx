@@ -1658,6 +1658,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
   const isDueno = session.role === "dueno";
   const isFinanzas = session.role === "finanzas";
   const isExterno = session.role === "externo";
+  const isBodega = session.role === "bodega";
   const navA = [
     { id: "home", icon: "📊", label: "Inicio" },
     { id: "movimientos", icon: "🗂️", label: "Movimientos" },
@@ -1701,10 +1702,11 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     { id: "mis", icon: "📋", label: "Mis Días" },
     { id: "reporte", icon: "⚠️", label: "Reportar" },
   ];
-  const navBase = isAdmin ? navA : isEncargado ? navE : isAgronomo ? navAg : isDueno ? navD : isFinanzas ? navF : isExterno ? navExt : navT;
+  const navBase = isBodega ? [{ id: "home", icon: "🛒", label: "Vender" }] : isAdmin ? navA : isEncargado ? navE : isAgronomo ? navAg : isDueno ? navD : isFinanzas ? navF : isExterno ? navExt : navT;
   // El primer botón es el inicio de ese perfil; los demás los escoge la persona.
   const nav = [navBase[0], ...barraDe(rolMenu, prefsMenu).map(x => ({ id: x.id, icon: x.icono, label: x.corto }))];
-  const conMenu = necesitaMenu(rolMenu, prefsMenu);
+  // La bodega tiene una sola pantalla: no hay menú que abrir.
+  const conMenu = !isBodega && necesitaMenu(rolMenu, prefsMenu);
   const pendBadge = alertas.filter(a => a.tipo === "red").length + data.incidencias.filter(i => i.estado === "pendiente").length + (data.compras || []).filter(c => c.estado === "pendiente").length + (data.actividades || []).filter(a => a.estado === "pendiente_aprobacion").length;
   const tareasPend = (data.tareas || []).filter(t => t.estado === "pendiente" && t.asignadoA === session.id).length;
 
@@ -1875,6 +1877,10 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "pase-lista" && <PaseLista data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "comercializacion" && <ReporteComercializacion data={data} onClose={() => setPage("home")} />}
               {page === "rendimiento-parcelas" && <RendimientoParcelas data={data} onClose={() => setPage("home")} />}
+            </>}
+            {/* La bodega: su inicio ES el punto de venta (hoja 65). */}
+            {isBodega && <>
+              {(page === "home" || page === "pos") && <PuntoDeVenta data={data} add={add} upd={upd} session={session} onSalir={cerrarSesion} />}
             </>}
             {isEncargado && <>
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}

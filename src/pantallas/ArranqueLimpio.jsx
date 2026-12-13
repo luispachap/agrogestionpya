@@ -213,7 +213,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
     setMsg({ tipo: "ok", txt: `Inicio de operaciones declarado: ${inicio.fecha}.` }); refrescar();
   };
 
-  const ROLES_INVITAR = [["encargado", "Encargado"], ["finanzas", "Finanzas"], ["agronomo", "Agrónomo"], ["dueno", "Dirección (sólo ve)"], ["superadmin", "Superadministrador"]];
+  const ROLES_INVITAR = [["encargado", "Encargado"], ["finanzas", "Finanzas"], ["agronomo", "Agrónomo"], ["bodega", "Bodega (punto de venta)"], ["dueno", "Dirección (sólo ve)"], ["superadmin", "Superadministrador"]];
   const paso = (hecho, texto, sub) => (
     <div className="list-item" style={{ cursor: "default" }}>
       <div className="li-icon"><Ic e={hecho ? "✅" : "⏳"} /></div>

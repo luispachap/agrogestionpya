@@ -10,12 +10,13 @@ import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).p
 import datetime, os, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
-URL = "http://localhost:5174/"; DIA = "2026-12-14"
+URL = f"http://localhost:{os.environ.get('PUERTO', '5174')}/"; DIA = "2026-12-14"
 res = []
 def caso(n, ok, det=""): res.append(bool(ok)); print(("PASA  " if ok else "FALLA ") + n + (" — " + str(det)[:900].replace("\n", " | ") if det and not ok else ""), flush=True)
 plano = lambda t: t.replace("\n", " | ")
 ADM = N.cuenta(1, "admin@prueba.invalid", "ADMIN DE PRUEBA", "superadmin"); ENC = N.cuenta(2, "encargado@prueba.invalid", "ENCARGADO DE PRUEBA", "encargado")
-nube = N.Nube([ADM, ENC]); t = nube.t
+BOD = N.cuenta(7, "bodega@prueba.invalid", "BODEGA DE PRUEBA", "bodega")
+nube = N.Nube([ADM, ENC, BOD]); t = nube.t
 cuerpo = lambda pg: plano(pg.locator("body").inner_text())
 COLA = "() => JSON.parse(localStorage.getItem('agro_cola_v8:localhost') || '[]').length"
 def subio(pg, seg=40):
@@ -183,6 +184,28 @@ with sync_playwright() as p:
         A.set_viewport_size({"width": 1280, "height": 800}); ir(A, "pos"); A.wait_for_timeout(400)
         A.get_by_role("button", name="Agregar AJO SEIS").click(); A.wait_for_timeout(200); A.keyboard.type("14.5"); A.wait_for_timeout(300)
         A.screenshot(path=os.environ["FOTO"] + "-ancho.png"); A.get_by_role("button", name="Quitar AJO SEIS").click()
+    caso("y a su teléfono no le llegó ningún hecho de la bodega (ni clientes ni ventas)", Enc.evaluate("() => (window.__agroDatos.eventos || []).filter(e => String(e.tipo).startsWith('bod_')).length") == 0)
+
+    # ══ 12. Quien manda en la bodega entra con su cuenta: su inicio ES el punto de venta, y no ve nada del rancho ══
+    t.setdefault("trabajadores", {})["t1"] = {"id": "t1", "nombre": "TRABAJADOR INVENTADO", "datos": {"_espacio": "localhost", "sueldo_dia": 300}, "actualizado": "2026-11-01T00:00:00Z"}
+    Bo = aparato(BOD, hh="13:00"); tx = cuerpo(Bo)
+    caso("la bodega entra directo a vender, con sus productos y sus precios de hoy", "Punto de venta" in tx and Bo.get_by_role("button", name="Agregar AJO SEIS").count() == 1 and "$80" in tx, tx[:500])
+    caso("no tiene menú del rancho ni mensajes; sí cómo salir", Bo.get_by_role("button", name="Menú").count() == 0 and Bo.get_by_label("Mensajes").count() == 0 and Bo.get_by_role("button", name="Salir").count() == 1, tx[-300:])
+    caso("a su aparato no le llega nada del rancho: ni la gente ni otros hechos", Bo.evaluate("() => (window.__agroDatos.trabajadores || []).length + (window.__agroDatos.eventos || []).filter(e => !String(e.tipo).startsWith('bod_')).length") == 0)
+    toques.clear()
+    tocar(Bo, Bo.get_by_role("button", name="CLIENTE UNO", exact=True), "el cliente"); tocar(Bo, Bo.get_by_role("button", name="Agregar AJO SEIS"), "el producto")
+    Bo.keyboard.type("20"); Bo.wait_for_timeout(200); tocar(Bo, Bo.get_by_role("button", name="Cobrar: Crédito"), "cobrar a crédito")
+    caso("vende igual: tres toques sin deslizar, con el precio del cliente sobre el precio de hoy ($78)", len(toques) == 3 and all(x[1] for x in toques) and "20 kg x $78 = $1,560" in Bo.get_by_label("Ticket").inner_text(), [toques, Bo.get_by_label("Ticket").inner_text()])
+    caso("subió", subio(Bo)); mia = [x for x in de_tipo("bod_venta") if datos(x)["total"] == 1560]
+    caso("en la nube la venta queda a nombre de quien la hizo", len(mia) == 1 and (mia[0].get("datos") or {}).get("quien", {}).get("nombre") == "BODEGA DE PRUEBA", [(x.get("datos") or {}).get("quien") for x in mia])
+    pestana(Bo, "Precios del día"); Bo.get_by_label("Precio de hoy de CHILE INVENTADO").fill("115"); Bo.get_by_role("button", name="Guardar 1 precio").click(); Bo.wait_for_timeout(400)
+    caso("y cambia precios sin pedirle permiso a nadie", "$115 por kilo · puesto hoy" in cuerpo(Bo) and subio(Bo), cuerpo(Bo)[:500])
+    Bo.get_by_role("button", name="Salir").click()
+    for _ in range(20):
+        Bo.wait_for_timeout(500)
+        if Bo.locator(".login-bg").count(): break
+    caso("salir la regresa a la entrada", Bo.locator(".login-bg").count() == 1, [cuerpo(Bo)[:300], Bo.dialogos[-2:]])
+
     caso("ningún error en las pantallas", not errs, errs[:3])
     caso("la nube no rechazó nada", not nube.rechazos, nube.rechazos)
     caso("ningún identificador ocupado", not nube.ocupados, nube.ocupados)

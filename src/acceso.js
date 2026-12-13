@@ -82,7 +82,8 @@ export function planDeRecarga({ tokenNube, tokenLocal, pendientes, fallidas, lla
 // En la base, Luis y Migue son "superadmin": cada uno con su cuenta y con las
 // mismas facultades. En las pantallas ese rol abre lo mismo que abría "admin".
 // Un rol que la app no conoce NO entra como algo parecido: no entra.
-const ROLES_DE_CUENTA = ["superadmin", "admin", "dueno", "finanzas", "encargado", "agronomo"];
+// `bodega` (hoja 65): quien manda en la bodega. Sólo abre el punto de venta.
+const ROLES_DE_CUENTA = ["superadmin", "admin", "dueno", "finanzas", "encargado", "agronomo", "bodega"];
 export function sesionDeCuenta(perfil) {
   if (!perfil || !perfil.id || !ROLES_DE_CUENTA.includes(perfil.rol)) return null;
   const superadmin = perfil.rol === "superadmin";

@@ -1593,8 +1593,10 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   (quien manda en la bodega decide). Un producto sin precio no vale cero. **La venta es UNA pantalla y el botón de la
   forma de pago es el de cobrar, siempre a la vista (`.pos-cobro`)**: mostrador = 2 toques y los kilos; cliente
   frecuente = 3 (lo mide `auditoria_pos`, 42, y falla si algo pide deslizar). Venta en espera = sólo en el aparato
-  (`LLAVES.esperaBodega`). **Todavía NO hay caja, cobranza, compras, inventario, cuenta rancho ↔ bodega ni perfil
-  propio para la bodega (hoy sólo la administración)**, y ningún módulo de dinero del rancho lee `bod_*` (hay prueba):
+  (`LLAVES.esperaBodega`). **El perfil `bodega` (hoja 65; sólo cuenta con correo, se invita en Arranque → Cuentas)**: su inicio ES el punto de
+  venta, sin menú ni mensajes; en la base sólo ve, sube y corrige hechos `bod_*` y NADA del rancho, y los `bod_*` sólo le
+  llegan a superadministración, Dirección y bodega (`ve_evento_de_bodega`; ataques en `pruebas/base/bodega.test.mjs`, 6).
+  **Todavía NO hay caja, cobranza, compras, inventario ni cuenta rancho ↔ bodega**, y ningún módulo de dinero del rancho lee `bod_*` (hay prueba):
   cuando se conecte, es por la cuenta rancho ↔ bodega del diseño, no sumando ventas por otro lado. La regla de Luis:
   toda función del programa anterior permanece o mejora (lista en `docs/POS.md`). Nombres de clientes reales no van al
   código ni a las pruebas.

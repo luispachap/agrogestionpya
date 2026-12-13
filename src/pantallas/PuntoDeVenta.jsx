@@ -31,7 +31,7 @@ const TECLA_DE = Object.fromEntries(Object.entries(TECLAS).map(([k, v]) => [v, k
 const CORTAS = { efectivo: "Efectivo", transferencia: "Transfer.", credito: "Crédito", pendiente: "Pendiente" };
 const VACIA = { clienteId: CLIENTE_GENERAL.id, renglones: [], seLleva: false, quienLleva: "", pagaCon: "" };
 
-export default function PuntoDeVenta({ data, add, upd, session, onClose }) {
+export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir }) {
   const hoy = today(), eventos = data.eventos || [];
   const puede = vendeEnBodega(session);
   const [tab, setTab] = useState(puede ? "vender" : "ventas");
@@ -44,7 +44,7 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose }) {
 
   const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["ventas", "Ventas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
   return (<div className="pos">
-    <div className="top-bar no-print"><button className="btn-ghost" onClick={onClose} aria-label="Regresar">‹</button><h2>Punto de venta</h2></div>
+    <div className="top-bar no-print">{onClose && <button className="btn-ghost" onClick={onClose} aria-label="Regresar">‹</button>}<h2 style={{ flex: 1 }}>Punto de venta</h2>{onSalir && <button className="btn btn-sm" style={{ width: "auto" }} onClick={onSalir}>Salir</button>}</div>
     <div className="section-pad">
       <div className="tabs-pill no-print" role="tablist" aria-label="Partes del punto de venta">
         {pestanas.map(([v, lb]) => <button key={v} role="tab" aria-selected={tab === v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => cambia(v)}>{lb}</button>)}
