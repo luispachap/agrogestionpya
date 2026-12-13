@@ -156,3 +156,17 @@ Resumen · Gastos · Caja · Negocio. Faltaban en la lista:
 
 **Los videos no son el inventario completo de funciones**: antes de construir cada pantalla se revisa su
 imagen en los videos, no sólo lo dicho, y se confirma con Benito.
+
+### El video 11 (gastos y nómina), revisado el 13 dic
+
+El programa anterior es **un solo archivo .html abierto desde el escritorio de la computadora** (carpeta de
+OneDrive): los datos viven en el navegador de esa máquina. Sacar el respaldo es lo primero.
+
+| # | Lo que hacía | Cómo queda o mejora |
+|---|---|---|
+| 32 (completo) | Gastos: fecha, categoría, monto, forma de pago, estado (pagado / pendiente), comentario, comprobante. En la práctica sólo hay dos categorías, «Nómina» y «Otro»: casi todo va a «Otro» con el detalle tecleado (viáticos, lonches, limpieza, bolsas) | Categorías de un toque sacadas de lo que ya teclean + modo libre; lo demás igual |
+| 37 | Tarjetas en Gastos: gastos de hoy, del intervalo, «utilidad neta propia», cuentas por cobrar | Igual, con la utilidad partida en producto del rancho y de terceros |
+| 38 | Agregar y quitar categorías de gasto | Igual |
+| 39 | Reporte de gastos por fechas y categoría: total, movimientos, cuánto salió de la caja, pendiente; imprimir | Igual |
+| 40 | Historial de gastos con buscador | Igual; cancelar con motivo |
+| 41 | Nómina sencilla de la bodega: trabajador con su sueldo guardado, periodo (semana actual), sueldos base, extras, faltas o descuentos, adelantos y bonos con motivo, pagar e imprimir recibo; el pago cae solo a Gastos | La gente de la bodega entra a Pagos al personal de AgroGestión (ya hace todo eso y más), marcada como de la bodega para que su costo vaya a los gastos de la bodega. **Por confirmar con Luis** |
