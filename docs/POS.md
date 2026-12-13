@@ -104,3 +104,22 @@ probado, y no se suelta el programa anterior antes de eso.
 | 31 | Salir al cerrar el día | Igual |
 
 Si al ver el respaldo o al platicar con Benito aparece una función que no está aquí, se agrega a la lista.
+
+## La venta se rediseña para ser rápida (Luis, 13 dic)
+
+Luis: el proceso de venta de hoy «no es un proceso internalizado, es un proceso consciente»; sí se mejora y
+hay que bajar el tiempo de captura de un ticket. **No se copia el orden de pantallas del programa anterior.**
+
+- Una sola pantalla, sin deslizar: cliente · productos · cobrar.
+- Cliente: «cliente general» de entrada; los frecuentes a un toque. Escoger un cliente trae lo suyo: sus
+  productos de siempre, su precio, su forma de pago y si se le lleva.
+- Producto: botones grandes con lo más vendido arriba; buscador al teclear; cantidad con teclado de números;
+  kilos o cajas; el precio ya viene puesto y se puede cambiar.
+- **El botón de la forma de pago ES el de cobrar** (Efectivo · Transferencia · Crédito · Pendiente): un toque
+  cierra la venta y saca el ticket. En efectivo, «con cuánto paga» opcional para decir el cambio.
+- La entrega nace «entregado» (el cliente está ahí); sólo se toca si se manda.
+- En computadora, todo con teclado: escribir busca, Enter agrega, una tecla por forma de pago.
+- Meta: venta de mostrador de un producto en 3 toques (producto, cantidad, cobro); cliente frecuente a
+  crédito en 3 o 4. Se mide con un recorrido que cuenta toques (como `facilidad_navegador.py`) y, ya en uso,
+  con el tiempo real de Benito. Imprimir sin la ventana de impresión depende de un ajuste del navegador de
+  esa computadora: sin probar.
