@@ -169,4 +169,10 @@ OneDrive): los datos viven en el navegador de esa máquina. Sacar el respaldo es
 | 38 | Agregar y quitar categorías de gasto | Igual |
 | 39 | Reporte de gastos por fechas y categoría: total, movimientos, cuánto salió de la caja, pendiente; imprimir | Igual |
 | 40 | Historial de gastos con buscador | Igual; cancelar con motivo |
-| 41 | Nómina sencilla de la bodega: trabajador con su sueldo guardado, periodo (semana actual), sueldos base, extras, faltas o descuentos, adelantos y bonos con motivo, pagar e imprimir recibo; el pago cae solo a Gastos | La gente de la bodega entra a Pagos al personal de AgroGestión (ya hace todo eso y más), marcada como de la bodega para que su costo vaya a los gastos de la bodega. **Por confirmar con Luis** |
+| 41 | Nómina sencilla de la bodega: trabajador con su sueldo guardado, periodo (semana actual), sueldos base, extras, faltas o descuentos, adelantos y bonos con motivo, pagar e imprimir recibo; el pago cae solo a Gastos | La gente de la bodega entra a Pagos al personal de AgroGestión (ya hace todo eso y más), marcada como de la bodega para que su costo vaya a los gastos de la bodega. **Luis: sí (13 dic)** |
+
+Mejoras de gastos y nómina propuestas a Luis el 13 dic (candidatas, no construidas): gasto repetido de un
+toque («igual que la última vez»); de dónde salió el dinero (caja · transferencia · bolsillo de alguien →
+cuenta con esa persona); gasto «del rancho pagado por la bodega» (viáticos al rancho) que va a la cuenta
+rancho ↔ bodega y no a los gastos de la bodega; foto del comprobante desde el teléfono; gastos fijos del mes
+(renta, luz) que la app pregunta; gasto contra venta del periodo; pendientes de pago con fecha.
