@@ -123,3 +123,17 @@ hay que bajar el tiempo de captura de un ticket. **No se copia el orden de panta
   crédito en 3 o 4. Se mide con un recorrido que cuenta toques (como `facilidad_navegador.py`) y, ya en uso,
   con el tiempo real de Benito. Imprimir sin la ventana de impresión depende de un ajuste del navegador de
   esa computadora: sin probar.
+
+## Precio del día y precios especiales (Luis, 13 dic)
+
+- Se pesa en báscula y los kilos se teclean.
+- **Precio del día** por producto: se pone en la mañana si cambió; si no se toca, sigue el de ayer. Si no se
+  sabe luego, se pone después, «pero que quede establecido». Cada precio del día queda en el histórico.
+- **El precio especial nace del precio del día**: en el renglón de la venta hay botones −1, −2… y +1 para
+  bajar o subir a consideración. Al cliente frecuente se le guarda la DIFERENCIA (−2), no un precio fijo: así
+  sigue al precio del día.
+- Cada venta guarda precio del día, diferencia y precio final: se puede decir cuánto se dio de descuento, a
+  quién y en qué producto.
+- Lo vendido antes de poner el precio del día se queda con el precio al que se vendió (no se cambia hacia
+  atrás); se dice que se vendió con el precio anterior.
+- Vender por debajo del costo se avisa; no se bloquea (Benito manda).
