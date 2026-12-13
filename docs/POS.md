@@ -137,3 +137,6 @@ hay que bajar el tiempo de captura de un ticket. **No se copia el orden de panta
 - Lo vendido antes de poner el precio del día se queda con el precio al que se vendió (no se cambia hacia
   atrás); se dice que se vendió con el precio anterior.
 - Vender por debajo del costo se avisa; no se bloquea (Benito manda).
+- Los descuentos son casi siempre en pesos por kilo (botones −1, −2, +1). También se puede en porcentaje:
+  un cambio de «$» a «%» en el mismo renglón; la diferencia guardada de un cliente dice si es pesos o
+  porcentaje. El ticket y el histórico guardan siempre el precio final en pesos.
