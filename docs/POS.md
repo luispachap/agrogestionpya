@@ -190,3 +190,11 @@ Los viáticos de ir al rancho por producto son gasto **de la bodega** (Luis, 13 
 7. Pasar los datos del respaldo del programa anterior; correr en paralelo; soltar el anterior.
 Cada etapa: batería completa antes de publicar. Falta para cerrar el diseño: el respaldo, la pantalla
 «Resumen», las respuestas de Benito y la prueba del ticket en la Epson.
+
+## Dicho por Luis el 13 dic (corrige lo supuesto de los videos)
+
+- La venta es por kilo; cada caja se pesa (pesa unos 14.5 kg, varía mucho). La caja es sólo referencia.
+- **Cuando un cliente transfiere, cae a la cuenta de la familia** («de nosotros»), no a una de la bodega.
+- **«Rancheros» es un proveedor distinto: NO es el rancho.** Las compras de ajo a «Rancheros» de los videos
+  (a $63, $77, $87) son compras a terceros. El rancho en el programa anterior es «Bodega Rancho».
+- La impresora de tickets es la Epson TM-m30III. De la báscula no se sabe marca ni modelo.
