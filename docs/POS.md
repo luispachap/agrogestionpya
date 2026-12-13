@@ -62,3 +62,45 @@ una venta se cancela con motivo.
 - El ticket en la Epson TM-m30III desde el navegador (prueba con Benito presente).
 - Qué trae el archivo de «Descargar respaldo» del programa de Pepe.
 - Lo dicho en los videos de Benito está transcrito fuera del repositorio (trae nombres de clientes).
+
+## Nada se pierde: lo que hacía el programa anterior (Luis, 12 dic)
+
+**Regla: toda función del programa anterior permanece o mejora; ninguna se quita.** Esta lista sale de los
+diez videos de Benito. El punto de venta no se da por terminado mientras un renglón no tenga su equivalente
+probado, y no se suelta el programa anterior antes de eso.
+
+| # | Lo que hacía | Cómo queda o mejora |
+|---|---|---|
+| 1 | Entrar con usuario y contraseña; dar de alta varios usuarios | Cuentas de AgroGestión, cada quien la suya; todo queda con nombre |
+| 2 | Al abrir el día, teclear el fondo inicial (el efectivo contado ayer) | Se jala solo del cierre anterior; se confirma o se corrige con motivo |
+| 3 | Alta de producto: nombre, categoría, precio de compra y de venta | Igual, más la clase (del rancho / de terceros) |
+| 4 | Cartera de productos; activar o desactivar uno | Igual |
+| 5 | Cambiar el precio de un producto | Igual, y queda el histórico de precios |
+| 6 | Venta: productos por categoría (chiles secos, frijoles, semillas, cereales, ajos por número) | Igual, con buscador |
+| 7 | Venta: escoger cliente, o «cliente general» sin nombre | Igual |
+| 8 | Venta: empleado que entrega y estado de envío (pendiente · entregado · sin entregar) | Igual |
+| 9 | Venta: ver ahí mismo lo que ese cliente ya debe | Igual |
+| 10 | Venta: cantidad en kilos o cajas y cambiar el precio en esa venta (cliente frecuente) | Igual, más precio guardado por cliente |
+| 11 | Forma de pago: efectivo · transferencia · crédito · pendiente de pago | Igual |
+| 12 | Cobrar sin ticket o cobrar con ticket; imprimir las veces necesarias | Igual, más ticket digital para compartir |
+| 13 | «Limpiar» la venta a medias para atender a otro | Mejora: la venta a medias se puede dejar en espera y retomar |
+| 14 | Pendientes por cobrar del día y pendientes por entregar, con «entregar», «ticket» y «liquidar» | Igual |
+| 15 | Historial de ventas: por cliente y por fechas; total del día, tickets, efectivo, crédito | Igual |
+| 16 | En una venta ya hecha: cambiar forma de pago, marcar entregado, reimprimir | Igual, con rastro de quién y cuándo |
+| 17 | Modificar o eliminar una venta | Mejora: se corrige o se cancela con motivo; no desaparece |
+| 18 | Clientes: compras de un periodo, estado de cuenta chico para mandar por WhatsApp | Igual |
+| 19 | Clientes: marcar notas pagadas (con qué), abonar una parte, ver abonos del periodo, deshacer un pago | Igual; una transferencia paga varias notas de un toque; deshacer = cancelar con motivo |
+| 20 | Proveedores: cartera con saldos, alta (nombre, teléfono, dirección, nota) | Igual, sólo terceros; el rancho va en su propia cuenta |
+| 21 | Proveedores: registrar compra, registrar abono (efectivo o transferencia), movimientos, modificar y eliminar | Igual; la compra en un solo lugar; cancelar con motivo |
+| 22 | Inventario: valor total, existencia en kilos por producto, aviso de que se acaba | Igual, separando lo del rancho de lo de terceros |
+| 23 | La venta descuenta la existencia sola | Igual |
+| 24 | Entrada por compra con varios productos (kilos, precio, proveedor), total y recibo impreso | Igual; lo del rancho entra como consignación, no como compra |
+| 25 | Cierre de caja: efectivo esperado contra contado y su diferencia | Igual |
+| 26 | Cierre: ventas en efectivo, a crédito, con transferencia; notas atrasadas cobradas por transferencia; transferencias que cayeron al rancho | Igual, con su nombre claro y cliente y ticket |
+| 27 | Cierres guardados | Igual |
+| 28 | Negocio: nombre, dirección, lo que dice el ticket, logo | Igual |
+| 29 | Descargar respaldo a mano | Mejora: los datos viven en la nube y en el aparato; respaldo sin depender de una persona |
+| 30 | Reporte del día en PDF para mandar al grupo del rancho | Igual, y el rancho además lo ve en la app |
+| 31 | Salir al cerrar el día | Igual |
+
+Si al ver el respaldo o al platicar con Benito aparece una función que no está aquí, se agrega a la lista.
