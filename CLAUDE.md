@@ -1582,6 +1582,8 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   distingue (`textoDeMarcaGps`). Sin activar a nadie, nada cambia. **Sin probar con un GPS de verdad** (prueba de campo);
   se puede falsear con aplicaciones: desanima el mal uso, no lo impide.
 
+- **El punto de venta de la bodega (Luis, 12 dic): SÓLO DISEÑO, en `docs/POS.md`.** Producto del rancho en consignación a costo (sin venta interna), terceros aparte, cuenta rancho ↔ bodega propia, Benito manda sin pedir autorización, histórico de precios, pedir factura. Léelo antes de construir nada de la bodega.
+
 ## Cómo verificar tu trabajo
 
 **Cuánto se prueba antes de publicar (Luis, 9 dic: «no podría ser una parte nomás de lo que se mueve, y ya al terminar
