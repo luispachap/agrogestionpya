@@ -140,3 +140,19 @@ hay que bajar el tiempo de captura de un ticket. **No se copia el orden de panta
 - Los descuentos son casi siempre en pesos por kilo (botones −1, −2, +1). También se puede en porcentaje:
   un cambio de «$» a «%» en el mismo renglón; la diferencia guardada de un cliente dice si es pesos o
   porcentaje. El ticket y el histórico guardan siempre el precio final en pesos.
+
+### Lo que la lista de 31 no traía (13 dic, visto en pantalla; Benito no lo explicó en los videos)
+
+El menú del programa anterior es: Venta · Productos · Inventario · Ventas · Clientes · Proveedores ·
+Resumen · Gastos · Caja · Negocio. Faltaban en la lista:
+
+| # | Lo que hacía | Cómo queda o mejora |
+|---|---|---|
+| 32 | **Gastos** de la bodega (hoy se teclea todo cada vez) | Categorías de un toque (flete, envíos, gastos generales… las reales las dice Benito), monto, comprobante (foto) y de dónde salió (caja u otra); «modo libre» para escribirlo. Lo pagado con la caja baja el efectivo esperado del cierre |
+| 33 | **Resumen** (no se vio qué trae) | Por ver con Benito; como mínimo ventas, utilidad, cobranza e inventario por periodo |
+| 34 | «Cargar precios rápido»: tabla de todos los productos para cambiar precios | Es la pantalla del precio del día |
+| 35 | Cierre: comentario del cierre; rango de fechas; renglones propios (abonos parciales del día en efectivo, notas atrasadas en efectivo y por transferencia, otros abonos, pagos o anticipos a proveedores en efectivo, ajustes sin caja, cobrado en efectivo, neto de transferencia) | Los mismos renglones, cada uno con su detalle al tocarlo |
+| 36 | Ayuda «?» en cada cifra del cierre | Igual |
+
+**Los videos no son el inventario completo de funciones**: antes de construir cada pantalla se revisa su
+imagen en los videos, no sólo lo dicho, y se confirma con Benito.
