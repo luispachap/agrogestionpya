@@ -1,0 +1,144 @@
+// Pasar los datos del programa anterior de la bodega. Datos INVENTADOS: ningún nombre ni importe real.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { esRespaldoDelPos, leerRespaldo, eventosDelRespaldo, origenesDe, historicoDeLaBodega } from "./respaldoPos.js";
+import { catalogoDeBodega, clientesDeBodega, proveedoresDeBodega, cuentasPorCobrar, saldosDeProveedores, cobrar, pagarAProveedor, ventasDe, precioEn, existenciasDeBodega, guardarProducto } from "./bodega.js";
+import { resultadoDeLaBodega, cuentaConElRancho } from "./cuentaBodega.js";
+
+const quien = { id: "u-prueba", nombre: "Administración de prueba", rol: "admin" };
+const sello = { quien, cuando: "2026-12-20T18:00:00Z", fecha: "2026-12-20" };
+function respaldo() {
+  const prod = (id, name, category, price, active = true) => ({ id, name, category, price, unit: "KILO", active, notes: "", components: [] });
+  const lote = (id, itemName, provider, qty) => ({ id, itemId: "inv-" + id, itemName, qtyInitial: qty, qtyRemaining: 0, unitCost: 10, provider, date: "2026-06-01" });
+  const venta = (id, folio, fecha, cliente, items, paymentMethod, collectionStatus = "Pagado") => ({ id, folio, createdAt: fecha + "T15:00:00Z", customer: { name: cliente, phone: "" }, items, total: items.reduce((t, i) => t + i.total, 0), paymentMethod, collectionStatus });
+  const it = (name, qty, price) => ({ productId: "x", qty, price, total: qty * price, productSnapshot: { name } });
+  const mov = (id, saleId, itemName, usos) => ({ id, type: "Venta", saleId, itemName, qty: usos.reduce((t, u) => t + u.qty, 0), lotUsages: usos });
+  return { app: "Programa de prueba", exportedAt: "2026-12-20T17:00:00Z", data: {
+    products: [prod("p1", "AJO UNO", "AJOS", 80), prod("p2", "CHILE DOS", "CHILES SECOS", 150), prod("p3", "FRIJOL TRES", "FRIJOL", 20), prod("p4", "Nuevo producto", "General", 0, false), prod("p5", "COSA VIEJA", "General", 5, false)],
+    customers: [{ id: "c0", name: "PUBLICO GENERAL", phone: "", active: true }, { id: "c1", name: "Cliente Inventado Uno", phone: "5550000001", active: true }, { id: "c2", name: "Cliente Inventado Dos", phone: "", active: true }, { id: "c3", name: "Cliente Archivado", phone: "", active: true, archivedAt: "2026-08-01T00:00:00Z" }],
+    suppliers: [{ id: "s1", name: "BODEGA RANCHO", phone: "", notes: "", active: true }, { id: "s2", name: "RANCHEROS", phone: "", notes: "AJOS", active: true }, { id: "s3", name: "Proveedor Inventado", phone: "", notes: "", active: true }],
+    inventoryLots: [lote("l1", "AJO UNO", "BODEGA RANCHO", 100), lote("l2", "AJO UNO", "RANCHEROS", 50), lote("l3", "CHILE DOS", "Proveedor Inventado", 30), lote("l4", "FRIJOL TRES", "RANCHO", 200)],
+    sales: [
+      venta("v1", 1, "2026-06-10", "PUBLICO GENERAL", [it("AJO UNO", 10, 80)], "Efectivo"),
+      venta("v2", 2, "2026-06-11", "Cliente Inventado Uno", [it("AJO UNO", 20, 78), it("CHILE DOS", 2, 150)], "Credito", "Credito"),
+      venta("v3", 3, "2026-07-02", "Cliente Inventado Dos", [it("FRIJOL TRES", 50, 20)], "Transferencia"),
+      venta("v4", 4, "2026-07-03", "Cliente Inventado Dos", [it("CHILE DOS", 1, 150)], "Pendiente", "Pendiente"),
+      venta("v5", 5, "2026-07-04", "PUBLICO GENERAL", [it("CHILE DOS", 1, 150)], "Pendiente", "Pendiente"),
+    ],
+    debtPayments: [{ id: "a1", targetSaleId: "v2", amount: 860, paymentMethod: "Efectivo" }],
+    inventoryMovements: [
+      mov("m1", "v1", "AJO UNO", [{ lotId: "l1", qty: 10 }]),
+      mov("m2", "v2", "AJO UNO", [{ lotId: "l1", qty: 15 }, { lotId: "l2", qty: 5 }]), mov("m3", "v2", "CHILE DOS", [{ lotId: "l3", qty: 2 }]),
+      mov("m4", "v3", "FRIJOL TRES", [{ lotId: "l4", qty: 50 }]), mov("m5", "v4", "CHILE DOS", [{ lotId: "l3", qty: 1 }]),
+      { ...mov("m6", "v1", "AJO UNO", [{ lotId: "l1", qty: 99 }]), reverseOf: "m0" },
+    ],
+    supplierPurchases: [{ supplierName: "BODEGA RANCHO", amount: 5000 }, { supplierName: "RANCHEROS", amount: 3000 }, { supplierName: "Proveedor Inventado", amount: 900 }],
+    supplierPayments: [{ supplierName: "BODEGA RANCHO", amount: 6000, paymentMethod: "Transferencia" }, { supplierName: "BODEGA RANCHO", amount: 500, paymentMethod: "Efectivo" }, { supplierName: "RANCHEROS", amount: 1000, paymentMethod: "Efectivo" }, { supplierName: "Proveedor Inventado", amount: 1000, paymentMethod: "Efectivo" }],
+    expenses: [{ date: "2026-06-15", amount: 300, category: "Otro" }],
+    users: [{ id: "u", name: "ALGUIEN", passwordHash: "no-se-lee", passwordSalt: "no-se-lee" }],
+  } };
+}
+
+test("se_reconoce_el_respaldo_y_no_cualquier_archivo", () => {
+  assert.equal(esRespaldoDelPos(respaldo()), true);
+  assert.equal(esRespaldoDelPos({ data: { ventas: [] } }), false);
+  assert.equal(leerRespaldo({}).ok, false);
+});
+
+test("se_propone_como_rancho_al_que_se_llama_asi_y_rancheros_no_lo_es", () => {
+  const o = origenesDe(respaldo());
+  assert.deepEqual(o.filter(x => x.propuesto).map(x => x.nombre).sort(), ["BODEGA RANCHO", "RANCHO"]);
+  assert.equal(o.find(x => x.nombre === "RANCHEROS").propuesto, false);
+});
+
+test("un_producto_que_llego_del_rancho_y_de_terceros_se_vuelve_dos_y_los_de_prueba_no_pasan", () => {
+  const r = leerRespaldo(respaldo());
+  assert.deepEqual(r.productos.map(p => [p.nombre, p.clase]), [["AJO UNO", "rancho"], ["AJO UNO (comprado)", "terceros"], ["CHILE DOS", "terceros"], ["FRIJOL TRES", "rancho"], ["COSA VIEJA", "terceros"]]);
+  assert.equal(r.productos.find(p => p.nombre === "COSA VIEJA").sinEntradas, true);
+  assert.equal(r.productos.some(p => /nuevo producto/i.test(p.nombre)), false);
+});
+
+test("lo_que_debe_cada_cliente_sale_nota_por_nota_con_sus_abonos_y_el_general_no_es_cliente", () => {
+  const r = leerRespaldo(respaldo());
+  assert.deepEqual(r.clientes.map(c => c.nombre), ["Cliente Inventado Uno", "Cliente Inventado Dos", "Cliente Archivado"]);
+  assert.equal(r.clientes.find(c => c.nombre === "Cliente Archivado").activo, false);
+  assert.deepEqual(r.notas.map(n => [n.cliente, n.folio, n.debe]), [["Cliente Inventado Uno", 2, 1000], ["Cliente Inventado Dos", 4, 150]]);
+  assert.match(r.avisos.join(" "), /nota 5 .*no dice de qué cliente/);
+  assert.equal(r.totales.debenClientes, 1150);
+});
+
+test("el_rancho_no_es_proveedor_y_lo_pagado_de_mas_a_uno_no_se_vuelve_saldo", () => {
+  const r = leerRespaldo(respaldo());
+  assert.deepEqual(r.proveedores.map(p => p.nombre), ["RANCHEROS", "Proveedor Inventado"]);
+  assert.deepEqual(r.saldos, [{ proveedorClave: "rancheros", proveedor: "RANCHEROS", debe: 2000 }]);
+  assert.match(r.avisos.join(" "), /Proveedor Inventado.*100 de más/);
+  assert.deepEqual(r.cuentaRancho, { leCompro: 5000, leAbono: 6500, porMedio: { transferencia: 6000, efectivo: 500 }, saldo: -1500 });
+});
+
+test("lo_vendido_de_antes_dice_de_quien_era_por_el_lote_del_que_salio", () => {
+  const r = leerRespaldo(respaldo()), [jun, jul] = r.historico;
+  assert.equal(jun.mes, "2026-06");
+  assert.deepEqual(jun.rancho, { kilos: 25, importe: 10 * 80 + 15 * 78 });
+  assert.deepEqual(jun.terceros, { kilos: 7, importe: 5 * 78 + 2 * 150 });
+  assert.equal(jun.ventas, 800 + 1860); assert.equal(jun.sinOrigen, 0); assert.equal(jun.gastos, 300);
+  assert.deepEqual(jul.rancho, { kilos: 50, importe: 1000 });
+  assert.equal(jul.sinOrigen, 150, "la venta sin movimiento de inventario no se le pega a ninguno: se dice");
+  assert.equal(r.totales.delRancho, 2970); assert.equal(r.totales.kilosDelRancho, 75);
+  // Si la persona dice que el rancho es otro, cambia de quién era.
+  const otro = leerRespaldo(respaldo(), { ranchos: ["RANCHEROS"] });
+  assert.equal(otro.totales.delRancho, 5 * 78);
+  assert.deepEqual(otro.proveedores.map(p => p.nombre), ["BODEGA RANCHO", "Proveedor Inventado"]);
+});
+
+test("pasar_los_datos_deja_catalogo_clientes_saldos_e_historico_y_nada_de_eso_es_venta_ni_compra", () => {
+  const r = leerRespaldo(respaldo()), x = eventosDelRespaldo(r, { ...sello, corte: "2026-12-20" });
+  assert.equal(x.ok, true);
+  const evs = x.eventos;
+  assert.deepEqual(catalogoDeBodega(evs).map(p => [p.nombre, p.clase]), [["AJO UNO", "rancho"], ["AJO UNO (comprado)", "terceros"], ["CHILE DOS", "terceros"], ["FRIJOL TRES", "rancho"]], "lo inactivo no pasa");
+  assert.equal(precioEn(evs, catalogoDeBodega(evs)[0].id, "2026-12-20").precio, 80);
+  assert.deepEqual(clientesDeBodega(evs).map(c => c.nombre).sort(), ["Cliente Inventado Dos", "Cliente Inventado Uno"], "el archivado sin deuda no pasa");
+  assert.deepEqual(proveedoresDeBodega(evs).map(p => p.nombre).sort(), ["Proveedor Inventado", "RANCHEROS"]);
+  assert.deepEqual(cuentasPorCobrar(evs, "2026-12-21").map(c => [c.cliente, c.debe, c.notas.length]), [["Cliente Inventado Uno", 1000, 1], ["Cliente Inventado Dos", 150, 1]]);
+  assert.deepEqual(saldosDeProveedores(evs, "2026-12-21").map(s => [s.proveedor, s.debe]), [["RANCHEROS", 2000]]);
+  assert.equal(ventasDe(evs).length, 0);
+  const res = resultadoDeLaBodega(evs, { desde: "2026-01-01", hasta: "2026-12-31", conCostoDelRancho: true });
+  assert.equal(res.terceros.ventas + res.rancho.ventas, 0, "lo de antes no entra al resultado de hoy");
+  assert.equal(res.propia, 0);
+  assert.equal(cuentaConElRancho(evs).saldo, 0, "la cuenta con el rancho no se pasa sola");
+  assert.ok(existenciasDeBodega(evs, "2026-12-21").every(e => !e.seSabe), "las existencias no se copian: se cuentan");
+  assert.equal(historicoDeLaBodega(evs).length, 2);
+  assert.doesNotMatch(JSON.stringify(evs), /no-se-lee|ALGUIEN/, "del usuario del programa no se lee nada");
+  assert.doesNotMatch(JSON.stringify(historicoDeLaBodega(evs)), /Cliente Inventado/, "el histórico no lleva nombres de clientes");
+});
+
+test("lo_que_ya_se_debia_se_cobra_y_se_paga_como_cualquier_nota", () => {
+  const r = leerRespaldo(respaldo()); let evs = eventosDelRespaldo(r, { ...sello, corte: "2026-12-20" }).eventos;
+  const uno = clientesDeBodega(evs).find(c => c.nombre === "Cliente Inventado Uno");
+  const c = cobrar({ eventos: evs, clienteId: uno.id, monto: 400, medio: "efectivo", hoy: "2026-12-21", quien, cuando: "2026-12-21T16:00:00Z", fecha: "2026-12-21" });
+  assert.equal(c.ok, true); evs = [...evs, c.evento];
+  assert.equal(cuentasPorCobrar(evs, "2026-12-21").find(x => x.clienteId === uno.id).debe, 600);
+  const pv = proveedoresDeBodega(evs).find(p => p.nombre === "RANCHEROS");
+  assert.equal(pagarAProveedor({ eventos: evs, proveedorId: pv.id, monto: 2500, medio: "caja", quien, cuando: "2026-12-21T16:05:00Z", fecha: "2026-12-21" }).ok, false, "no se paga más de lo que se debe");
+  const p = pagarAProveedor({ eventos: evs, proveedorId: pv.id, monto: 2000, medio: "caja", quien, cuando: "2026-12-21T16:06:00Z", fecha: "2026-12-21" });
+  assert.equal(p.ok, true); assert.equal(saldosDeProveedores([...evs, p.evento]).length, 0);
+});
+
+test("pasarlo_dos_veces_o_con_algo_ya_dado_de_alta_no_duplica_nada", () => {
+  const r = leerRespaldo(respaldo());
+  const ya = guardarProducto({ eventos: [], nombre: "Chile dos", categoria: "Chiles", clase: "terceros", quien, cuando: "2026-12-19T10:00:00Z", fecha: "2026-12-19", azar: 0.4 }).evento;
+  const uno = eventosDelRespaldo(r, { ...sello, eventos: [ya], corte: "2026-12-20" });
+  assert.equal(catalogoDeBodega([ya, ...uno.eventos]).filter(p => /chile dos/i.test(p.nombre)).length, 1, "el que ya existía con ese nombre se respeta");
+  const dos = eventosDelRespaldo(r, { ...sello, eventos: [ya, ...uno.eventos], corte: "2026-12-20" });
+  assert.equal(dos.eventos.length, 0);
+  assert.equal(eventosDelRespaldo(r, { ...sello, corte: "" }).ok, false, "sin fecha de corte no se pasa nada");
+  const solo = eventosDelRespaldo(r, { ...sello, partes: ["notas"], corte: "2026-12-20" });
+  assert.deepEqual([...new Set(solo.eventos.map(e => e.tipo))].sort(), ["bod_cliente", "bod_nota_anterior"], "pasar sólo lo que deben da de alta a quien debe");
+});
+
+test("los_nombres_viven_en_los_datos_y_ningun_modulo_de_dinero_del_rancho_lee_esto", () => {
+  const codigo = fs.readFileSync(new URL("./respaldoPos.js", import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
+  assert.doesNotMatch(codigo, /fetch\(|localStorage/);
+  for (const f of ["resultado.js", "cierreMes.js", "pagos.js", "caja.js", "indirectos.js", "socios.js", "cuentaSocios.js", "movimientos.js", "costoRaya.js", "conciliacion.js", "periodos.js"])
+    assert.doesNotMatch(fs.readFileSync(new URL("./" + f, import.meta.url), "utf8"), /respaldoPos|bod_historico|bod_nota_anterior|bod_saldo_proveedor/, f);
+});

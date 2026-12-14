@@ -943,6 +943,21 @@ Usuarios reales de la app:
   un guardado por eso). Ataques: `pruebas/base/socios.test.mjs` (6); recorrido: `auditoria_socios` (29). Hoja 64 sin
   instalar hasta que Luis esté presente.
 - Qué hacen otros programas agrícolas y qué se trajo de ellos: `docs/OTROS-PROGRAMAS.md`.
+- **`src/respaldoPos.js` + `PasarDelPos.jsx`: PASAR LOS DATOS DEL PROGRAMA ANTERIOR DE LA BODEGA (Luis, 14 dic: «cambia la
+  regla… no estoy en contra de que haya nombres, sólo que no estuvieran en el código»).** Punto de venta → pestaña
+  «Ticket» (sólo administración): se abre el respaldo JSON del programa anterior EN EL APARATO y se PROPONE qué pasar:
+  productos (sin los de prueba; uno que llegó del rancho Y de terceros pasa como DOS: «X» y «X (comprado)»), su precio
+  como precio del día, clientes, proveedores de terceros, lo que cada cliente ya debía nota por nota
+  (`bod_nota_anterior`: entra a Por cobrar y se cobra como cualquier nota; NO es una venta) y lo que se le debía a cada
+  proveedor (`bod_saldo_proveedor`), con FECHA DE CORTE; y lo vendido de antes por mes y de quién era
+  (`bod_historico`, sin nombres; el origen sale del lote del que salió cada venta). Quién es «el rancho» entre los
+  orígenes lo dice una persona (se propone el que se llama así, palabra completa: RANCHEROS no). **No se pasan**: las
+  existencias (conteo físico), la cuenta con el rancho del programa (se enseña; con qué saldo empezar lo decide la
+  familia), los usuarios, ni ventas/compras/gastos como hechos de hoy. Identificadores fijos: pasarlo dos veces es lo
+  mismo. Los nombres de clientes de la bodega SÍ viven en los datos (sólo los ven administración, Dirección y la
+  bodega, por la hoja 65); **en el código y en las pruebas, nunca**. El respaldo real no va al repositorio. En la
+  cuenta con el rancho, el efectivo depositado al banco cuenta igual que el llevado al rancho (lo dijo la bodega).
+  Recorrido: `auditoria_pos` (134).
 - **DE LA RAYA AL COSTO (Luis, 10 dic: «los costos son lo que busco meter»; «que se sepa exactamente cuál fue el costo
   histórico, no que se acumule todo a la misma cosecha de diferentes ciclos»).** La raya semanal de 2026 (`excelRayas.js`)
   ya lee, además de los días: lo PAGADO a cada persona (columna «PAGO» → `raya_pago`, con su abono a préstamo y cómo se
@@ -1618,7 +1633,7 @@ una fase hacer completo»).** Tres niveles:
   `bod_conteo` absoluto y a ciegas. **La existencia se CALCULA** (`existenciasDeBodega`), puede quedar en negativo y sin
   entradas ni conteo es «sin contar», nunca cero; vender más de lo que hay o abajo del costo AVISA y no bloquea. Lo
   comprado o pagado a proveedores con efectivo baja `cajaDelDia`. De lo del rancho no se dice margen hasta que exista la
-  cuenta rancho–bodega. Recorrido: `auditoria_pos` (117).
+  cuenta rancho–bodega. Recorrido: `auditoria_pos` (134).
 - **El punto de venta, etapa 5 (14 dic; `src/cuentaBodega.js`, pestaña Resumen).** Son VISTAS de lo ya registrado: **nada
   de la bodega entra a `resultado.js`, al flujo ni al cierre de mes** (hay prueba; juntar bodega y rancho en una cifra es
   decisión pendiente de Luis). `cuentaConElRancho`: + lo ya cobrado de producto del rancho, − toda transferencia de un

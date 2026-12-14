@@ -10,6 +10,8 @@ import { LLAVES } from "../supabase.js";
 import { today, quienDe, Foto } from "../piezas.jsx";
 import { cancelarEvento } from "../eventos.js";
 import { coincide } from "../facilidad.js";
+import PasarDelPos from "./PasarDelPos.jsx";
+import { historicoDeLaBodega } from "../respaldoPos.js";
 import {
   catalogoDeBodega, categoriasDeBodega, guardarProducto, preciosDelDia, ponerPrecio, historialDePrecios, precioEn,
   clientesDeBodega, guardarCliente, leerDiferencia, diferenciaEnPalabras, renglonDe, prepararVenta, cancelarVenta, ventasDe,
@@ -78,6 +80,7 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
       {tab === "productos" && <Productos {...{ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, setDice }} />}
       {tab === "clientes" && <Clientes {...{ eventos, clientes, add, sello, puede, setHecho, dice, setDice }} />}
       {tab === "negocio" && <Negocio {...{ eventos, negocio, add, sello, setHecho, dice, setDice }} />}
+      {tab === "negocio" && session?.role === "admin" && <PasarDelPos {...{ eventos, add, sello, hoy, setHecho }} />}
     </div>
   </div>);
 }
@@ -552,6 +555,7 @@ function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos, setHec
     add("eventos", x.evento); setDice(""); setCosto(null); setHecho(`Anotado: el kilo de ${x.evento.datos.categoria} cuesta ${fmt(x.evento.datos.costo)} desde el ${diaConNombre(x.evento.datos.desde)}. Lo vendido antes de ese día no cambia.`);
   };
   const debe = cuenta.saldo > 0.004, tiene = cuenta.saldo < -0.004;
+  const antes = useMemo(() => historicoDeLaBodega(eventos), [eventos]);
   return (<>
     <div className="card" aria-label="Periodo del resumen">
       <div className="flex-b" style={{ gap: 8 }}>
@@ -622,6 +626,14 @@ function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos, setHec
       {canal.bodega.porCobrar > 0.004 && <div className="text-xs text-muted" style={{ paddingLeft: 12 }}>{fmt(canal.bodega.porCobrar)} de eso todavía no se cobra.</div>}
       <div className="flex-b text-sm" style={{ padding: "6px 0" }}><span>Desde el rancho<span className="text-xs text-muted"> · {canal.rancho.ventas === 0 ? "nada capturado en ese periodo" : `${canal.rancho.ventas} ${canal.rancho.ventas === 1 ? "ingreso capturado" : "ingresos capturados"}`}</span></span><span>{canal.rancho.ventas === 0 ? "—" : fmt(canal.rancho.importe)}</span></div>
       <div className="text-xs text-muted" style={{ marginTop: 4 }}>En la bodega quedan {kg(canal.enBodega)} de producto del rancho sin vender.</div>
+    </div>}
+    {antes.length > 0 && <div className="card ancha" aria-label="Antes del cambio">
+      <div className="card-title">Antes del cambio de programa</div>
+      <div className="text-xs text-muted">Lo que vendió la bodega según el programa anterior, mes por mes, y de quién era el producto. Es historia: no entra a las cuentas de arriba.</div>
+      <div style={{ overflowX: "auto" }}><table className="tabla" style={{ width: "100%", fontSize: 13 }}><thead><tr><th style={{ textAlign: "left" }}>Mes</th><th style={{ textAlign: "right" }}>Vendido</th><th style={{ textAlign: "right" }}>Del rancho</th><th style={{ textAlign: "right" }}>De terceros</th></tr></thead>
+        <tbody>{antes.map(m => <tr key={m.mes}><td>{m.mes}</td><td style={{ textAlign: "right" }}>{fmt(m.ventas)}</td><td style={{ textAlign: "right" }}>{fmt(m.rancho.importe)}</td><td style={{ textAlign: "right" }}>{fmt(m.terceros.importe)}</td></tr>)}
+          <tr style={{ fontWeight: 700 }}><td>Total</td><td style={{ textAlign: "right" }}>{fmt(antes.reduce((t, m) => sumarDinero(t, m.ventas), 0))}</td><td style={{ textAlign: "right" }}>{fmt(antes.reduce((t, m) => sumarDinero(t, m.rancho.importe), 0))}</td><td style={{ textAlign: "right" }}>{fmt(antes.reduce((t, m) => sumarDinero(t, m.terceros.importe), 0))}</td></tr></tbody></table></div>
+      {antes.some(m => m.sinOrigen > 1) && <div className="text-xs text-muted">De {fmt(antes.reduce((t, m) => sumarDinero(t, m.sinOrigen), 0))} el programa no dice de quién era el producto (ventas de antes de que llevara inventario).</div>}
     </div>}
   </>);
 }

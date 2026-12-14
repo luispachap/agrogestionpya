@@ -43,11 +43,11 @@ test("la_bodega_le_debe_al_rancho_lo_que_ya_cobro_de_su_producto_menos_lo_que_el
   // cobrado: 20×77 de contado + 10×77 por transferencia + la parte del rancho del cobro del fiado (685 × 770/1370)
   assert.equal(c.por.cobrado, 1540 + 770 + 385);
   assert.equal(c.por.transferencia, -(770 + 685), "toda transferencia de un cliente cayó a la cuenta de la familia, sea de lo que sea");
-  assert.equal(c.por.efectivo, -1000);
+  assert.equal(c.por.efectivo, -1500, "lo que se llevó al rancho y lo depositado al banco: los dos caen del lado del rancho");
   assert.equal(c.por.pagado, 4000 + 300, "lo que la familia pagó por transferencia a nombre de la bodega");
-  assert.equal(c.saldo, 1540 + 770 + 385 - 770 - 685 - 1000 + 4000 + 300);
+  assert.equal(c.saldo, 1540 + 770 + 385 - 770 - 685 - 1500 + 4000 + 300);
   assert.equal(c.porCobrarDelRancho, 385, "lo del rancho vendido y sin cobrar todavía no es deuda de la bodega");
-  assert.deepEqual(c.aparte, { alBanco: 500, deSuBolsa: 50 }, "lo que no se sabe de quién es va aparte y no cuenta");
+  assert.deepEqual(c.aparte, { alBanco: 0, deSuBolsa: 50 }, "lo que alguien puso de su bolsa va aparte y no cuenta");
   assert.equal(c.movimientos.reduce((s, m) => s + m.monto, 0), c.saldo);
 });
 

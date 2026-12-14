@@ -297,3 +297,11 @@ Por eso su saldo sale «a favor» y revuelto con los proveedores de verdad. En A
 - Gastos fijos: luz, internet y mantenimiento de la bodega. Los demás de diario: lonches, viáticos, bolsas, comisiones.
 - «Resumen» casi no lo usa: sólo al hacer inventario físico. Dice que eso es todo lo que usa del programa.
 - El respaldo lo sube a su WhatsApp a diario o cada semana.
+
+## Etapa 7, primera parte, construida (14 dic): pasar los datos
+
+Luis: los nombres de clientes pueden vivir en los datos; lo que no va es nombres en el código. `src/respaldoPos.js`
+lee el respaldo y propone; `PasarDelPos.jsx` (pestaña «Ticket», sólo administración) lo enseña y lo pasa. Ver CLAUDE.md.
+Pendiente de esta etapa: con qué saldo empieza la cuenta con el rancho (decisión de la familia); el costo de arranque
+de lo de terceros (hoy, tras el conteo inicial, su costo «no se sabe» hasta la primera compra); el estado «en reparto»
+de un pedido por teléfono; correr en paralelo y soltar el programa anterior.

@@ -324,7 +324,7 @@ with sync_playwright() as p:
     v_rancho = round(sum(del_rancho(v) for v in vv), 2); k_rancho = round(sum(x["kilos"] for v in vv for x in v["renglones"] if x["clase"] == "rancho"), 3)
     cobrado = sum(del_rancho(v) for v in vv if v["formaPago"] in ("efectivo", "transferencia")) + sum(round(pt["monto"] * del_rancho(por_id[pt["ventaId"]]) / por_id[pt["ventaId"]]["total"], 2) for c in vivos("bod_cobro") for pt in c["partes"])
     transf = sum(v["total"] for v in vv if v["formaPago"] == "transferencia") + sum(c["monto"] for c in vivos("bod_cobro") if c["medio"] == "transferencia")
-    al_rancho = sum(x["monto"] for x in vivos("bod_retiro") if x["destino"] == "rancho")
+    al_rancho = sum(x["monto"] for x in vivos("bod_retiro") if x["destino"] in ("rancho", "banco"))
     pagado = sum(c["total"] for c in vivos("bod_compra") if c["pago"] == "transferencia") + sum(x["monto"] for x in vivos("bod_pago_proveedor") if x["medio"] == "transferencia") + sum(g["monto"] for g in vivos("bod_gasto") if g["origen"] == "transferencia" and g.get("pagado", True))
     saldo = round(cobrado - transf - al_rancho + pagado, 2)
     pestana(M, "Resumen"); M.get_by_label("De cuándo").select_option("todo"); M.wait_for_timeout(400); tx = plano(M.get_by_label("Periodo del resumen").inner_text())
@@ -352,6 +352,56 @@ with sync_playwright() as p:
     caso("las cuentas del rancho en el inicio siguen sin lo de la bodega", "Ingresos $0" in tx, tx[tx.find("UTILIDAD"):][:300])
     Bo2 = aparato(BOD, dia="2026-12-15", hh="12:00")
     caso("al aparato de la bodega no le llega el costo del rancho", Bo2.evaluate("() => (window.__agroDatos.eventos || []).filter(e => e.tipo === 'rancho_costo_kilo').length") == 0 and Bo2.evaluate("() => (window.__agroDatos.eventos || []).filter(e => String(e.tipo).startsWith('bod_')).length") > 5)
+
+    # ── 19. Pasar los datos del programa anterior (respaldo INVENTADO) ──
+    import json as _json, tempfile as _tmp
+    _lote = lambda i, item, prov, q: {"id": i, "itemName": item, "qtyInitial": q, "qtyRemaining": 0, "unitCost": 10, "provider": prov, "date": "2026-06-01"}
+    _it = lambda n, q, pr: {"productId": "x", "qty": q, "price": pr, "total": q * pr, "productSnapshot": {"name": n}}
+    _v = lambda i, fo, f, cl, items, pm, st="Pagado": {"id": i, "folio": fo, "createdAt": f + "T15:00:00Z", "customer": {"name": cl, "phone": ""}, "items": items, "total": sum(x["total"] for x in items), "paymentMethod": pm, "collectionStatus": st}
+    _resp = {"app": "Programa de prueba", "exportedAt": "2026-12-15T10:00:00Z", "data": {
+        "products": [{"id": "p1", "name": "AJO VIEJO", "category": "AJOS", "price": 90, "active": True}, {"id": "p2", "name": "CHILE INVENTADO", "category": "CHILES", "price": 150, "active": True}, {"id": "p3", "name": "Nuevo producto", "category": "General", "price": 0, "active": False}],
+        "customers": [{"id": "c1", "name": "CLIENTE DEL PROGRAMA", "phone": "", "active": True}, {"id": "c2", "name": "CLIENTE SIN DEUDA", "phone": "", "active": True}],
+        "suppliers": [{"id": "s1", "name": "BODEGA RANCHO", "active": True}, {"id": "s2", "name": "RANCHEROS", "active": True}],
+        "inventoryLots": [_lote("l1", "AJO VIEJO", "BODEGA RANCHO", 100), _lote("l2", "AJO VIEJO", "RANCHEROS", 40), _lote("l3", "CHILE INVENTADO", "RANCHEROS", 10)],
+        "sales": [_v("v1", 1, "2026-06-10", "Cliente general", [_it("AJO VIEJO", 10, 90)], "Efectivo"), _v("v2", 2, "2026-07-11", "CLIENTE DEL PROGRAMA", [_it("AJO VIEJO", 20, 88)], "Credito", "Credito")],
+        "debtPayments": [{"id": "a1", "targetSaleId": "v2", "amount": 760}],
+        "inventoryMovements": [{"id": "m1", "type": "Venta", "saleId": "v1", "itemName": "AJO VIEJO", "lotUsages": [{"lotId": "l1", "qty": 10}]}, {"id": "m2", "type": "Venta", "saleId": "v2", "itemName": "AJO VIEJO", "lotUsages": [{"lotId": "l1", "qty": 15}, {"lotId": "l2", "qty": 5}]}],
+        "supplierPurchases": [{"supplierName": "BODEGA RANCHO", "amount": 5000}, {"supplierName": "RANCHEROS", "amount": 3000}],
+        "supplierPayments": [{"supplierName": "BODEGA RANCHO", "amount": 6000, "paymentMethod": "Transferencia"}, {"supplierName": "RANCHEROS", "amount": 1200, "paymentMethod": "Efectivo"}],
+        "expenses": [], "users": [{"id": "u", "name": "NADIE", "passwordHash": "no-se-lee"}]}}
+    _arch = os.path.join(_tmp.mkdtemp(), "respaldo-de-prueba.json"); open(_arch, "w", encoding="utf8").write(_json.dumps(_resp))
+    ir(Ad2, "pos"); pestana(Ad2, "Ticket"); Ad2.wait_for_timeout(300)
+    caso("la administración tiene dónde pasar los datos del programa anterior", Ad2.get_by_label("Pasar los datos del programa anterior").count() == 1, cuerpo(Ad2)[-400:])
+    Ad2.get_by_label("Respaldo del programa anterior").set_input_files(_arch); Ad2.wait_for_timeout(600)
+    tx = plano(Ad2.get_by_label("Lo que trae el respaldo").inner_text())
+    caso("al abrir el respaldo dice lo vendido, de quién era y lo que se debe, sin guardar nada", all(x in tx for x in ("$2,660", "$2,220", "25 kg", "$440", "$1,000", "$1,800")) and not de_tipo("bod_nota_anterior"), tx)
+    gr = Ad2.get_by_label("Cuáles son el rancho")
+    caso("propone como rancho al que se llama así, y RANCHEROS no", gr.get_by_role("button", name=re.compile("^BODEGA RANCHO")).get_attribute("aria-pressed") == "true" and gr.get_by_role("button", name=re.compile("^RANCHEROS")).get_attribute("aria-pressed") == "false", gr.inner_text())
+    tp = plano(Ad2.get_by_label("Pasar los datos del programa anterior").inner_text())
+    caso("avisa que un producto que llegó de los dos lados pasa como dos, y que el que ya existe se respeta", "AJO VIEJO (comprado)" in tp and "1 ya están" in tp, tp[-900:])
+    caso("la cuenta con el rancho del programa se enseña y dice que no se pasa", "Esto NO se pasa" in Ad2.get_by_label("La cuenta con el rancho en el programa anterior").inner_text() and "$6,000" in Ad2.get_by_label("La cuenta con el rancho en el programa anterior").inner_text())
+    Ad2.get_by_role("button", name="Pasar lo marcado").click(); Ad2.wait_for_timeout(900)
+    caso("al pasarlo dice qué pasó y que las existencias se cuentan", "Pasado:" in cuerpo(Ad2) and "1 notas por cobrar" in cuerpo(Ad2) and "Contar lo que hay" in cuerpo(Ad2), cuerpo(Ad2)[:500])
+    caso("subió", subio(Ad2, 90))
+    na = [datos(x) for x in de_tipo("bod_nota_anterior")]; sp = [datos(x) for x in de_tipo("bod_saldo_proveedor")]; hi = [datos(x) for x in de_tipo("bod_historico")]
+    caso("en la nube: la nota que ya se debía, el saldo del proveedor de terceros y la historia por mes con su origen", len(na) == 1 and na[0]["debe"] == 1000 and na[0]["folio"] == "A-2" and len(sp) == 1 and sp[0]["debe"] == 1800 and sp[0]["proveedor"] == "RANCHEROS" and sorted(h["mes"] for h in hi) == ["2026-06", "2026-07"] and sum(h["rancho"]["importe"] for h in hi) == 2220, [na, sp, hi])
+    nombres_p = sorted(datos(x)["nombre"] for x in de_tipo("bod_producto"))
+    caso("el producto de los dos lados quedó como dos, el de prueba no pasó y el que ya existía no se duplicó", "AJO VIEJO" in nombres_p and "AJO VIEJO (comprado)" in nombres_p and nombres_p.count("CHILE INVENTADO") == 1 and not any("Nuevo producto" in n for n in nombres_p), nombres_p)
+    caso("del usuario del programa no viajó nada, y el rancho no quedó como proveedor", "no-se-lee" not in _json.dumps(de_tipo("bod_cliente") + de_tipo("bod_proveedor") + de_tipo("bod_historico")) and not any("RANCHO" == datos(x)["nombre"] or datos(x)["nombre"] == "BODEGA RANCHO" for x in de_tipo("bod_proveedor")), [datos(x)["nombre"] for x in de_tipo("bod_proveedor")])
+    caso("no creó ventas ni compras", len(de_tipo("bod_venta")) == len(por_id) and not any((datos(x).get("origen") or {}).get("de") == "programa_anterior" for x in de_tipo("bod_compra")))
+    Ad2.get_by_role("tab", name="Por cobrar", exact=True).last.click(); Ad2.wait_for_timeout(700); tx = plano(cuerpo(Ad2))  # la administración tiene además la pantalla hermana «Por cobrar» en la tira de la familia
+    caso("lo que ya debía sale en Por cobrar con su cliente y su importe", "CLIENTE DEL PROGRAMA" in tx and "$1,000" in tx, tx[:900])
+    pestana(Ad2, "Compras"); Ad2.wait_for_timeout(400); tx = plano(cuerpo(Ad2))
+    caso("y lo que se le debía al proveedor sale en lo que se debe a proveedores", "RANCHEROS" in tx and "$1,800" in tx, tx[:900])
+    pestana(Ad2, "Resumen"); Ad2.wait_for_timeout(400)
+    caso("el resumen enseña la historia de antes aparte, con lo del rancho y lo de terceros", Ad2.get_by_label("Antes del cambio").count() == 1 and "$2,220" in Ad2.get_by_label("Antes del cambio").inner_text() and "$440" in Ad2.get_by_label("Antes del cambio").inner_text(), cuerpo(Ad2)[-600:])
+    pestana(Ad2, "Ticket"); Ad2.get_by_label("Respaldo del programa anterior").set_input_files(_arch); Ad2.wait_for_timeout(600)
+    n_antes = len(de_tipo("bod_nota_anterior")) + len(de_tipo("bod_producto")) + len(de_tipo("bod_cliente"))
+    caso("abrirlo otra vez no ofrece pasar nada: ya está todo", Ad2.get_by_role("button", name="Ya está todo pasado").is_disabled() and len(de_tipo("bod_nota_anterior")) + len(de_tipo("bod_producto")) + len(de_tipo("bod_cliente")) == n_antes, cuerpo(Ad2)[-500:])
+    Bo3 = aparato(BOD, dia="2026-12-15", hh="13:00"); ir(Bo3, "pos"); pestana(Bo3, "Ticket"); Bo3.wait_for_timeout(300)
+    caso("la cuenta de la bodega no tiene esa tarjeta: pasar los datos es de la administración", Bo3.get_by_label("Pasar los datos del programa anterior").count() == 0)
+    pestana(Bo3, "Por cobrar"); Bo3.wait_for_timeout(400)
+    caso("pero sí ve lo que le deben para cobrarlo", "CLIENTE DEL PROGRAMA" in cuerpo(Bo3), cuerpo(Bo3)[:500])
     Bo.get_by_role("button", name="Salir").click()
     for _ in range(20):
         Bo.wait_for_timeout(500)

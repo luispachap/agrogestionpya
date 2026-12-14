@@ -26,7 +26,9 @@ export const T_PRODUCTO = "bod_producto", T_PRECIO = "bod_precio", T_CLIENTE = "
 export const T_COBRO = "bod_cobro", T_ENTREGA = "bod_entrega", T_GASTO = "bod_gasto", T_RETIRO = "bod_retiro", T_FONDO = "bod_fondo", T_CIERRE = "bod_cierre";
 // Etapa 3 (14 dic): proveedores, compras a terceros, lo que llega del rancho en consignación y las existencias.
 export const T_PROVEEDOR = "bod_proveedor", T_COMPRA = "bod_compra", T_PAGO_PROVEEDOR = "bod_pago_proveedor", T_ENTRADA = "bod_entrada", T_AJUSTE = "bod_ajuste", T_CONTEO = "bod_conteo";
-export const TIPOS_DE_BODEGA = [T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
+// Etapa 7 (14 dic): lo que ya se debía el día que se dejó el programa anterior. Saldos con fecha de corte: no son ventas ni compras.
+export const T_NOTA_ANTERIOR = "bod_nota_anterior", T_SALDO_PROVEEDOR = "bod_saldo_proveedor", T_HISTORICO = "bod_historico";
+export const TIPOS_DE_BODEGA = [T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
 export const esDeBodega = (tipo) => String(tipo || "").startsWith("bod_");
 
 export const CLASES = { rancho: "Del rancho (en consignación)", terceros: "De terceros (comprado)" };
@@ -308,9 +310,15 @@ function cobradoPorVenta(eventos) {
   return m;
 }
 // Las ventas a crédito o pendientes con lo que les falta. Una venta en efectivo o transferencia nació cobrada.
+// Una nota que el cliente YA DEBÍA el día del corte (viene del programa anterior). No es una venta de este sistema:
+// no cuenta en las ventas, en las existencias ni en el resultado. Sólo se cobra, igual que cualquier nota.
+export function notasAnteriores(eventos = []) {
+  return deTipo(eventos, T_NOTA_ANTERIOR).map(e => ({ id: e.id, folio: e.datos.folio, fecha: e.datos.fechaDeLaNota, cuando: e.cuando, clienteId: e.datos.clienteId, cliente: e.datos.cliente,
+    total: e.datos.debe, formaPago: "credito", entrega: "entregado", renglones: [], deAntes: true, corte: e.datos.corte, cancelada: false }));
+}
 export function ventasPorCobrar(eventos = [], hoy = "") {
   const cobrado = cobradoPorVenta(eventos);
-  return ventasDe(eventos).filter(v => !v.cancelada && POR_COBRAR.includes(v.formaPago))
+  return [...notasAnteriores(eventos), ...ventasDe(eventos).filter(v => !v.cancelada && POR_COBRAR.includes(v.formaPago))]
     .map(v => ({ ...v, cobrado: cobrado.get(v.id) || 0, falta: sumarDinero(v.total, -(cobrado.get(v.id) || 0)), dias: hoy ? Math.round((new Date(hoy + "T12:00:00Z") - new Date(v.fecha + "T12:00:00Z")) / 86400000) : null }))
     .filter(v => v.falta > 0.004);
 }
@@ -534,9 +542,12 @@ export function pagosAProveedoresDe(eventos = [], { desde, hasta } = {}) {
   return sinRepetir(eventos).filter(e => e.tipo === T_PAGO_PROVEEDOR && (!desde || e.fecha >= desde) && (!hasta || e.fecha <= hasta)).sort(porCuando)
     .map(e => ({ id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelado: !estaVigente(e), motivo: e.cancelado?.motivo || "", ...e.datos, _evento: e }));
 }
-// Lo que se le debe a cada proveedor: lo comprado a crédito menos lo abonado. Sólo terceros.
+const saldosAlCorte = (eventos) => { const m = new Map(); for (const e of deTipo(eventos, T_SALDO_PROVEEDOR)) m.set(e.datos.proveedorId, e); return m; };
+// Lo que se le debe a cada proveedor: lo que ya se le debía al corte + lo comprado a crédito − lo abonado. Sólo terceros.
 export function saldosDeProveedores(eventos = [], hoy = "") {
   const m = new Map(), de = (id, nombre) => { if (!m.has(id)) m.set(id, { proveedorId: id, proveedor: nombre, comprado: 0, pagado: 0, debe: 0, compras: 0, desde: "" }); return m.get(id); };
+  // Lo que ya se le debía el día del corte (del programa anterior): vale el último dicho por proveedor.
+  for (const [id, e] of saldosAlCorte(eventos)) { const x = de(id, e.datos.proveedor); x.comprado = sumarDinero(x.comprado, e.datos.debe); x.alCorte = e.datos.debe; x.corte = e.datos.corte; if (!x.desde || e.datos.corte < x.desde) x.desde = e.datos.corte; }
   for (const c of comprasDe(eventos)) if (!c.cancelada && c.pago === "credito") { const x = de(c.proveedorId, c.proveedor); x.comprado = sumarDinero(x.comprado, c.total); x.compras++; if (!x.desde || c.fecha < x.desde) x.desde = c.fecha; }
   for (const p of pagosAProveedoresDe(eventos)) if (!p.cancelado) { const x = de(p.proveedorId, p.proveedor); x.pagado = sumarDinero(x.pagado, p.monto); }
   const nombres = new Map(proveedoresDeBodega(eventos).map(p => [p.id, p.nombre]));

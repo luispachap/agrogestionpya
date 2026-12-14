@@ -8,7 +8,8 @@
 //     tiene es el dinero de la bodega que cayó de su lado (las transferencias de los clientes caen a la cuenta de la
 //     familia; el efectivo que se llevó al rancho). Y lo que la familia pagó por transferencia a nombre de la bodega
 //     (una compra a un tercero, un proveedor, un gasto) es dinero que el rancho puso. El saldo es la suma, con signo.
-//     El depósito "al banco" y lo que alguien puso de su bolsa NO se cuentan: no se sabe de quién es, y se dice.
+//     El efectivo depositado al banco cae a esa misma cuenta (lo dijo la bodega, 14 dic): cuenta igual que el que
+//     se llevó al rancho. Lo que alguien puso de su bolsa NO se cuenta: no se sabe de quién es, y se dice.
 //
 //  2) EL RESULTADO DE LA BODEGA. Lo de terceros: venta menos lo que costaba ESE día (costo promedio de entonces).
 //     Lo del rancho: venta menos su costo por kilo, que NO vive en la bodega: lo dice la administración del rancho
@@ -89,7 +90,8 @@ export function cuentaConElRancho(eventos = [], { hasta = "" } = {}) {
   for (const e of vigentes(eventos)) {
     if (e.tipo !== T_RETIRO || !enRango(e.fecha, "", hasta)) continue;
     if (e.datos.destino === "rancho") pon(e.fecha, "efectivo", -e.datos.monto, e.datos.nota || "Se llevó al rancho", e.id);
-    else if (e.datos.destino === "banco") aparte.alBanco = sumarDinero(aparte.alBanco, e.datos.monto);
+    // El depósito al banco cae a la cuenta de la familia (lo dijo la bodega, 14 dic): también es dinero que el rancho ya tiene.
+    else if (e.datos.destino === "banco") pon(e.fecha, "efectivo", -e.datos.monto, e.datos.nota || "Se depositó al banco", e.id);
   }
   for (const c of comprasDe(eventos)) if (!c.cancelada && c.pago === "transferencia") pon(c.fecha, "pagado", c.total, `Compra a ${c.proveedor}`, c.id);
   for (const p of pagosAProveedoresDe(eventos)) if (!p.cancelado && p.medio === "transferencia") pon(p.fecha, "pagado", p.monto, `Pago a ${p.proveedor}`, p.id);
