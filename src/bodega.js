@@ -594,8 +594,9 @@ export function contarExistencia({ eventos = [], productoId, kilos, nota = "", q
 // ── Las existencias ─────────────────────────────────────────────────────────
 // Se recorren los hechos de cada producto en el orden en que pasaron. Un conteo pone el número (y deja dicho cuánto
 // difería); lo demás suma o resta. El costo de lo comprado es el promedio de lo que había y lo que entra.
-export function existenciasDeBodega(eventos = [], hoy = "") {
-  const cat = catalogoDeBodega(eventos), m = new Map();
+// Los movimientos de cada producto, en el orden en que pasaron. De aquí salen la existencia y el costo de cada momento.
+function movimientosPorProducto(eventos) {
+  const m = new Map();
   const de = (id) => { if (!m.has(id)) m.set(id, { movs: [] }); return m.get(id); };
   for (const e of vigentes(eventos)) {
     if (e.tipo === T_VENTA) for (const r of e.datos.renglones || []) de(r.productoId).movs.push({ e, clase: "venta", kilos: -r.kilos });
@@ -604,9 +605,31 @@ export function existenciasDeBodega(eventos = [], hoy = "") {
     else if (e.tipo === T_AJUSTE) de(e.datos.productoId).movs.push({ e, clase: "ajuste", kilos: e.datos.kilos });
     else if (e.tipo === T_CONTEO) de(e.datos.productoId).movs.push({ e, clase: "conteo", kilos: e.datos.kilos });
   }
+  for (const x of m.values()) x.movs.sort((a, b) => porCuando(a.e, b.e));
+  return m;
+}
+// LO QUE COSTABA CADA COSA EL DÍA EN QUE SALIÓ. De lo de terceros, el costo promedio que llevaba el producto justo antes
+// de cada venta o merma (llave `<evento>|<producto>`). Una compra posterior no lo cambia: sale de recorrer los
+// movimientos en su orden. Sin ninguna compra antes, no se sabe (no está en el mapa): no es cero.
+export function costosAlSalir(eventos = []) {
+  const clase = new Map(catalogoDeBodega(eventos).map(p => [p.id, p.clase])), sale = new Map();
+  for (const [id, { movs }] of movimientosPorProducto(eventos)) {
+    if (clase.get(id) !== "terceros") continue;
+    let kilos = 0, costo = null;
+    for (const x of movs) {
+      if (x.clase === "conteo") { kilos = x.kilos; continue; }
+      if (x.clase === "compra") { const antes = Math.max(kilos, 0); costo = costo == null || antes <= 0 ? x.precio : centavos((antes * costo + x.kilos * x.precio) / (antes + x.kilos)); }
+      else if ((x.clase === "venta" || x.clase === "ajuste") && costo != null) sale.set(`${x.e.id}|${id}`, costo);
+      kilos += x.kilos;
+    }
+  }
+  return sale;
+}
+export function existenciasDeBodega(eventos = [], hoy = "") {
+  const cat = catalogoDeBodega(eventos), m = movimientosPorProducto(eventos);
   const r3 = (n) => Math.round(n * 1000) / 1000, hace28 = hoy ? sumarDias(hoy, -27) : "";
   return cat.map(p => {
-    const movs = (m.get(p.id)?.movs || []).sort((a, b) => porCuando(a.e, b.e));
+    const movs = m.get(p.id)?.movs || [];
     let kilos = 0, costo = null, entro = 0, vendido = 0, ajustado = 0, vendido28 = 0, ultimaVenta = "", ultimoConteo = null, primera = "";
     for (const x of movs) {
       if (!primera) primera = x.e.fecha;

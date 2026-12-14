@@ -1618,7 +1618,17 @@ una fase hacer completo»).** Tres niveles:
   `bod_conteo` absoluto y a ciegas. **La existencia se CALCULA** (`existenciasDeBodega`), puede quedar en negativo y sin
   entradas ni conteo es «sin contar», nunca cero; vender más de lo que hay o abajo del costo AVISA y no bloquea. Lo
   comprado o pagado a proveedores con efectivo baja `cajaDelDia`. De lo del rancho no se dice margen hasta que exista la
-  cuenta rancho–bodega. Recorrido: `auditoria_pos` (104).
+  cuenta rancho–bodega. Recorrido: `auditoria_pos` (117).
+- **El punto de venta, etapa 5 (14 dic; `src/cuentaBodega.js`, pestaña Resumen).** Son VISTAS de lo ya registrado: **nada
+  de la bodega entra a `resultado.js`, al flujo ni al cierre de mes** (hay prueba; juntar bodega y rancho en una cifra es
+  decisión pendiente de Luis). `cuentaConElRancho`: + lo ya cobrado de producto del rancho, − toda transferencia de un
+  cliente (cae a la cuenta de la familia) y el efectivo llevado al rancho, + lo pagado por transferencia a nombre de la
+  bodega (supuesto por confirmar); el depósito "al banco" y lo puesto de la bolsa de alguien NO se cuentan y se dice.
+  `resultadoDeLaBodega`: lo de terceros a lo que costaba ESE día (`costosAlSalir`; una compra posterior no lo cambia),
+  menos mermas y gastos. **El costo del producto del rancho lo dice la administración** (`rancho_costo_kilo`: categoría,
+  por kilo, desde, de dónde sale; provisional; cambiarlo es otro hecho); sin él, lo que dejó es "no se sabe", nunca cero.
+  **Ese hecho no es `bod_*` a propósito: a la bodega no le llega** (`veCostoDelRancho` = administración y Dirección).
+  `porCanal` sólo informa y no suma los dos canales.
 - **Parte corta y se publica** (15–20 min): cambio de apariencia o de una sola pantalla que NO toca dinero, permisos,
   entrada, sincronización ni la base. Es: `npm test`, la compilación, el recorrido de lo que se movió y los generales
   `recorrido`, `menu`, `facilidad`, `entrada`, `entrega`, `sinsenal`, `version` y `pantallas`.

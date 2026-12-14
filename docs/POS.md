@@ -224,3 +224,36 @@ Cada etapa: batería completa antes de publicar. Falta para cerrar el diseño: e
 
 Falta: la cuenta rancho–bodega y los resultados por célula y por canal; "Resumen"; la gente de la bodega en Pagos al
 personal; pedir factura; pasar los datos del programa anterior.
+
+## Etapa 5 construida (14 dic): el resumen, la cuenta rancho–bodega y los dos canales
+
+Todo en `src/cuentaBodega.js` (puro) y la pestaña "Resumen" del punto de venta. Son VISTAS: nada entra a las cuentas
+del rancho (resultado, flujo, cierre de mes), y hay prueba.
+
+- **Cuenta rancho ↔ bodega** (`cuentaConElRancho`): a favor del rancho, lo que la bodega YA COBRÓ por producto del rancho
+  (de contado al vender; a crédito, la parte del rancho de cada cobro). En contra: toda transferencia de un cliente (cae a
+  la cuenta de la familia, sea producto del rancho o de terceros) y el efectivo que se llevó al rancho. A favor otra vez:
+  lo pagado por transferencia a nombre de la bodega (compra a un tercero, proveedor, gasto). El saldo dice quién le debe
+  a quién. Lo del rancho vendido a crédito y sin cobrar se dice aparte: todavía no es deuda.
+  - **Supuesto por confirmar con Luis**: que toda transferencia que PAGA la bodega sale de la cuenta de la familia (la
+    bodega no tiene cuenta propia). Si no es así, ese renglón sobra.
+  - **No se cuenta, y se dice**: el efectivo "depositado al banco" (no se sabe a qué cuenta) y los gastos que alguien puso
+    de su bolsa. Falta que Luis o Benito digan qué son.
+- **Resultado de la bodega** (`resultadoDeLaBodega`, por periodo): lo propio = vendido de terceros − lo que costaba ESE
+  día (`costosAlSalir` en bodega.js: el costo promedio justo antes de cada venta; una compra posterior no lo cambia) −
+  mermas de terceros a ese costo − TODOS los gastos de la bodega. Lo vendido sin ninguna compra antes no tiene costo: se
+  dice y no cuenta utilidad. La diferencia de un conteo todavía no se valúa aquí.
+- **El costo del producto del rancho** (`rancho_costo_kilo`, `decirCostoDelRancho`): no vive en la bodega. Lo dice la
+  administración por categoría (Ajo), por kilo, con "desde" y de dónde sale; cambiarlo es otro hecho y vale de ahí en
+  adelante. Es PROVISIONAL (el costo del ciclo no se conoce hasta cerrar) y hoy lo teclea una persona: la app todavía no
+  lo propone desde el costo del ciclo entre los kilos cosechados (falta que haya kilos y ciclos cerrados). El flete del
+  rancho a la bodega va hoy en los gastos de la bodega (mismo resultado de la célula); si se quiere dentro del costo por
+  kilo, se suma al decirlo. Sin costo dicho para la fecha de una venta: "no se sabe", nunca cero.
+  - Lo ven la administración y Dirección (`veCostoDelRancho`). **A la bodega no le llega**: el hecho no es `bod_*` y la
+    base no se lo manda; su Resumen dice lo vendido del rancho y "su costo lo lleva el rancho".
+- **Los dos canales** (`porCanal`, sólo administración y Dirección): por la bodega (kilos, precio promedio, por cobrar,
+  días de la venta al cobro) y desde el rancho (los ingresos capturados en la app). No se suman. Días de cosecha a venta:
+  falta (necesita la traza de lo que llega a la bodega).
+- **No construido**: juntar bodega + rancho en una sola cifra de Agroselectos. Antes hay que saber cómo se capturan hoy
+  en el rancho las transferencias de clientes de la bodega (si alguien las anota como ingreso, se contarían dos veces).
+- Recorrido: `auditoria_pos` (117). Pruebas: `cuentaBodega.test.js` (12).

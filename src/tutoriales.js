@@ -409,8 +409,8 @@ export const TUTORIALES = {
     ],
   },
   pos: {
-    version: 2, titulo: "Punto de venta", compacto: true,
-    cambios: { 2: "Nuevo: Compras (lo que se le compra a terceros y lo que se les debe) y Existencias (lo que llega del rancho, contar lo que hay, mermas). Lo que hay se calcula solo de compras, llegadas y ventas." },
+    version: 3, titulo: "Punto de venta", compacto: true,
+    cambios: { 3: "Nuevo: Resumen. Dice cómo le fue a la bodega en el periodo que escojas (lo vendido de terceros, lo que costaba, gastos) y cómo va la cuenta entre la bodega y el rancho, aparte de los proveedores.", 2: "Nuevo: Compras (lo que se le compra a terceros y lo que se les debe) y Existencias (lo que llega del rancho, contar lo que hay, mermas). Lo que hay se calcula solo de compras, llegadas y ventas." },
     pasos: [
       { titulo: "Los precios de hoy", texto: "En la mañana se cambian sólo los que se movieron; los demás siguen con el que traían. Cada cambio queda guardado." },
       { titulo: "Vender", texto: "Cliente, producto y kilos. El precio ya viene puesto; con −1 y +1 se baja o se sube. La forma de pago cierra la venta y saca el ticket." },

@@ -3,7 +3,9 @@
 // cobrar. Todavía no hay caja, cobranza, compras ni inventario: se dice en la pantalla para que nadie lo dé por hecho.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pedirTexto, avisar } from "../avisar.js";
-import { fmt, sumarDinero, sumarDias, diaConNombre } from "../calculos.js";
+import { fmt, sumarDinero, sumarDias, diaConNombre, delRancho } from "../calculos.js";
+import { periodosDelInicio } from "../periodos.js";
+import { cuentaConElRancho, resultadoDeLaBodega, porCanal, decirCostoDelRancho, costosDelRancho, costoDelRanchoEn, llaveDeRancho, CLASES_DE_CUENTA } from "../cuentaBodega.js";
 import { LLAVES } from "../supabase.js";
 import { today, quienDe, Foto } from "../piezas.jsx";
 import { cancelarEvento } from "../eventos.js";
@@ -21,6 +23,8 @@ import {
 
 // Quién vende y cambia precios: la administración y quien manda en la bodega. Los demás, si la ven, sólo leen.
 export const vendeEnBodega = (session) => ["admin", "bodega"].includes(session?.role);
+// Quién ve lo que cuesta el producto del rancho (y por eso lo que deja): la administración y Dirección. La bodega no.
+export const veCostoDelRancho = (session) => ["admin", "dueno"].includes(session?.role);
 
 const leer = (llave, defecto) => { try { const v = localStorage.getItem(llave); return v == null ? defecto : JSON.parse(v); } catch { return defecto; } };
 const guardar = (llave, v) => { try { localStorage.setItem(llave, JSON.stringify(v)); } catch { /* sin almacenamiento: sólo en esta sesión */ } };
@@ -48,7 +52,7 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
   const negocio = useMemo(() => negocioDe(eventos), [eventos]);
   const cambia = (t) => { setTab(t); setDice(""); setHecho(""); };
 
-  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"], ["compras", "Compras"]] : []), ["existencias", "Existencias"], ["caja", "Caja"], ["ventas", "Ventas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
+  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"], ["compras", "Compras"]] : []), ["existencias", "Existencias"], ["caja", "Caja"], ["resumen", "Resumen"], ["ventas", "Ventas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
   // Cancelar un hecho de la bodega (un cobro, un gasto, un retiro): con su porqué, y se queda a la vista.
   const cancelarHecho = async (evento, que) => {
     const motivo = await pedirTexto(`¿Por qué se cancela ${que}? Queda escrito con tu nombre; no se borra.`); if (!motivo || !motivo.trim()) return;
@@ -69,6 +73,7 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
       {tab === "compras" && <Compras {...{ eventos, catalogo, hoy, add, sello, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "existencias" && <Existencias {...{ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "caja" && <Caja {...{ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
+      {tab === "resumen" && <Resumen {...{ eventos, catalogo, hoy, add, sello, session, ingresos: data.ingresos, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "ventas" && <Ventas {...{ eventos, hoy, add, upd, sello, session, puede, negocio }} />}
       {tab === "productos" && <Productos {...{ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, setDice }} />}
       {tab === "clientes" && <Clientes {...{ eventos, clientes, add, sello, puede, setHecho, dice, setDice }} />}
@@ -527,6 +532,100 @@ function Existencias({ eventos, catalogo, hoy, add, sello, puede, setHecho, dice
 }
 
 // ── La caja del día ─────────────────────────────────────────────────────────
+// EL RESUMEN: cómo le fue a la bodega en un periodo y cómo va su cuenta con el rancho. Aquí no se captura nada de
+// la bodega: se junta lo ya registrado. Lo único que se dice aquí (y sólo la administración) es cuánto cuesta el kilo
+// del producto del rancho, porque ese dato no vive en la bodega.
+function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos, setHecho, dice, setDice, cancelarHecho }) {
+  const periodos = useMemo(() => [{ id: "hoy", nombre: "Hoy", desde: hoy, hasta: hoy }, ...periodosDelInicio(hoy)], [hoy]);
+  const [pid, setPid] = useState("mes"), [verMovs, setVerMovs] = useState(false), [costo, setCosto] = useState(null);
+  const p = periodos.find(x => x.id === pid) || periodos[0];
+  const conCosto = veCostoDelRancho(session), captura = session?.role === "admin";
+  const r = useMemo(() => resultadoDeLaBodega(eventos, { desde: p.desde, hasta: p.hasta, conCostoDelRancho: conCosto }), [eventos, p.desde, p.hasta, conCosto]);
+  const cuenta = useMemo(() => cuentaConElRancho(eventos), [eventos]);
+  const canal = useMemo(() => conCosto ? porCanal({ eventos, ingresos: delRancho(ingresos || []), desde: p.desde, hasta: p.hasta }) : null, [eventos, ingresos, p.desde, p.hasta, conCosto]);
+  const costos = useMemo(() => conCosto ? costosDelRancho(eventos) : [], [eventos, conCosto]);
+  const delRanchoCat = useMemo(() => { const m = new Map(); for (const x of catalogo) if (x.clase === "rancho" && x.activo !== false) { const k = llaveDeRancho(x); if (!m.has(k)) m.set(k, x.categoria || x.nombre); } return [...m.entries()].map(([llave, nombre]) => ({ llave, nombre, vale: costoDelRanchoEn(costos, llave, hoy) })); }, [catalogo, costos, hoy]);
+  const fila = (lb, v, ayuda, fuerte) => <div className="flex-b text-sm" style={{ padding: "4px 0", fontWeight: fuerte ? 700 : 400 }}><span>{lb}{ayuda && <span className="text-xs text-muted"> · {ayuda}</span>}</span><span>{v}</span></div>;
+  const kg = (n) => `${Number(n).toLocaleString("es-MX", { maximumFractionDigits: 3 })} kg`;
+  const guardarCosto = () => {
+    const x = decirCostoDelRancho({ ...sello(), ...costo }); if (!x.ok) { setDice(x.dice); return; }
+    add("eventos", x.evento); setDice(""); setCosto(null); setHecho(`Anotado: el kilo de ${x.evento.datos.categoria} cuesta ${fmt(x.evento.datos.costo)} desde el ${diaConNombre(x.evento.datos.desde)}. Lo vendido antes de ese día no cambia.`);
+  };
+  const debe = cuenta.saldo > 0.004, tiene = cuenta.saldo < -0.004;
+  return (<>
+    <div className="card" aria-label="Periodo del resumen">
+      <div className="flex-b" style={{ gap: 8 }}>
+        <div className="card-title" style={{ margin: 0 }}>Cómo le fue a la bodega</div>
+        <select className="inp" style={{ width: "auto", minHeight: 40 }} aria-label="De cuándo" value={pid} onChange={e => setPid(e.target.value)}>{periodos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+      </div>
+      <div className="text-xs text-muted">{p.desde ? (p.desde === p.hasta ? diaConNombre(p.desde) : `Del ${diaConNombre(p.desde)} al ${diaConNombre(p.hasta)}`) : "Todo lo registrado"} · {r.tickets} {r.tickets === 1 ? "venta" : "ventas"}</div>
+      {r.tickets === 0 && r.gastos.total === 0 ? <div className="text-sm text-muted" style={{ marginTop: 8 }}>No hay nada registrado en ese periodo.</div> : <>
+        <div className="text-xs text-muted" style={{ marginTop: 10, fontWeight: 700 }}>LO PROPIO DE LA BODEGA (COMPRA Y VENTA)</div>
+        {fila("Vendido de terceros", fmt(r.terceros.ventas), kg(r.terceros.kilos))}
+        {fila("Lo que costaba ese día", `− ${fmt(r.terceros.costo)}`)}
+        {!r.terceros.completo && <div className="text-xs" role="note" style={{ color: "var(--gold)" }}>{fmt(r.terceros.sinCosto)} se vendieron sin ninguna compra anotada antes: de eso no se sabe el costo y no se cuenta su utilidad.</div>}
+        {r.mermas.kilos > 0 && fila("Mermas", `− ${fmt(r.mermas.costo)}`, kg(r.mermas.kilos) + (r.mermas.sinCosto > 0 ? `; ${kg(r.mermas.sinCosto)} sin costo conocido` : ""))}
+        {fila("Gastos de la bodega", `− ${fmt(r.gastos.total)}`)}
+        {r.gastos.porCategoria.map(g => <div key={g.categoria} className="flex-b text-xs text-muted" style={{ paddingLeft: 12 }}><span>{g.categoria}</span><span>{fmt(g.total)}</span></div>)}
+        <div aria-label="Utilidad propia de la bodega">{fila("Deja lo propio de la bodega", fmt(r.propia), null, true)}</div>
+        <div className="text-xs text-muted" style={{ marginTop: 10, fontWeight: 700 }}>PRODUCTO DEL RANCHO VENDIDO AQUÍ (EN CONSIGNACIÓN)</div>
+        {r.rancho.ventas === 0 ? <div className="text-sm text-muted">No se vendió producto del rancho en ese periodo.</div> : <>
+          {r.rancho.filas.map(f => <div key={f.llave} className="flex-b text-sm" style={{ padding: "4px 0" }}><span>{f.nombre}<span className="text-xs text-muted"> · {kg(f.kilos)} a {fmt(f.precio)} en promedio</span></span><span>{fmt(f.ventas)}</span></div>)}
+          {!conCosto ? <div className="text-xs text-muted" role="note">Lo que cuesta producirlo lo lleva el rancho: aquí sólo se dice lo vendido.</div> : <>
+            {fila("Lo que costó producirlo", `− ${fmt(r.rancho.costo)}`, "costo por kilo dicho por la administración; provisional hasta cerrar el ciclo")}
+            {!r.rancho.completo && <div className="text-xs" role="note" style={{ color: "var(--gold)" }}>{fmt(r.rancho.sinCosto)} vendidos de producto sin costo por kilo dicho para esas fechas: no se sabe cuánto dejaron (no se supone cero).</div>}
+            <div aria-label="Lo que dejó el producto del rancho">{fila("Dejó el producto del rancho", r.rancho.completo ? fmt(r.rancho.bruta) : "no se sabe", null, true)}</div>
+            <div aria-label="La bodega completa">{fila("La bodega completa (lo propio + lo del rancho vendido aquí)", r.celula == null ? "no se sabe" : fmt(r.celula), null, true)}</div>
+          </>}
+        </>}
+      </>}
+    </div>
+
+    <div className="card" aria-label="Cuenta con el rancho">
+      <div className="card-title">La cuenta entre la bodega y el rancho</div>
+      <div className="text-xs text-muted">Hasta hoy, con todo lo registrado. El rancho no es un proveedor: va aquí, aparte de lo que se debe a terceros.</div>
+      <div style={{ fontSize: 22, fontWeight: 800, margin: "8px 0" }} aria-label="Saldo con el rancho">{debe ? `La bodega le debe al rancho ${fmt(cuenta.saldo)}` : tiene ? `El rancho tiene ${fmt(-cuenta.saldo)} que son de la bodega` : "Están a mano"}</div>
+      {Object.entries(CLASES_DE_CUENTA).map(([k, lb]) => Math.abs(cuenta.por[k]) > 0.004 && <div key={k} className="flex-b text-sm" style={{ padding: "4px 0" }}><span>{lb}</span><span>{cuenta.por[k] > 0 ? "+ " : "− "}{fmt(Math.abs(cuenta.por[k]))}</span></div>)}
+      {cuenta.movimientos.length === 0 && <div className="text-sm text-muted">Todavía no hay nada que mueva esta cuenta.</div>}
+      {cuenta.porCobrarDelRancho > 0.004 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Además hay {fmt(cuenta.porCobrarDelRancho)} de producto del rancho vendido a crédito que todavía no se cobra: entra a la cuenta cuando se cobre.</div>}
+      {(cuenta.aparte.alBanco > 0 || cuenta.aparte.deSuBolsa > 0) && <div className="text-xs" role="note" style={{ marginTop: 6, color: "var(--gold)" }}>No se cuenta aquí porque no se sabe de quién es: {[cuenta.aparte.alBanco > 0 && `${fmt(cuenta.aparte.alBanco)} depositados al banco`, cuenta.aparte.deSuBolsa > 0 && `${fmt(cuenta.aparte.deSuBolsa)} de gastos que alguien puso de su bolsa`].filter(Boolean).join(" y ")}.</div>}
+      {cuenta.movimientos.length > 0 && <button className="btn btn-sm" style={{ width: "auto", marginTop: 8, minHeight: 40 }} onClick={() => setVerMovs(v => !v)}>{verMovs ? "Esconder los movimientos" : `Ver los ${cuenta.movimientos.length} movimientos`}</button>}
+      {verMovs && <div style={{ marginTop: 6 }}>{[...cuenta.movimientos].reverse().slice(0, 200).map(m => <div key={m.id} className="flex-b text-xs" style={{ padding: "3px 0", borderTop: "1px solid var(--border)" }}><span>{diaConNombre(m.fecha)} · {m.dice}<span className="text-muted"> · {CLASES_DE_CUENTA[m.clase]}</span></span><span style={{ whiteSpace: "nowrap" }}>{m.monto > 0 ? "+ " : "− "}{fmt(Math.abs(m.monto))}</span></div>)}</div>}
+    </div>
+
+    {conCosto && <div className="card captura" aria-label="Costo del producto del rancho">
+      <div className="card-title">Lo que cuesta el kilo del producto del rancho</div>
+      <div className="text-xs text-muted">No hay venta del rancho a la bodega: su producto se vende aquí y deja lo vendido menos este costo (producción más flete). Es provisional hasta que cierre el ciclo; cambiarlo vale desde la fecha que digas y lo anterior se queda.</div>
+      {delRanchoCat.length === 0 && <div className="text-sm text-muted" style={{ marginTop: 6 }}>No hay productos del rancho en el catálogo.</div>}
+      {delRanchoCat.map(x => <div key={x.llave} className="flex-b text-sm" style={{ padding: "6px 0", gap: 8 }}>
+        <span>{x.nombre}<span className="text-xs text-muted"> · {x.vale ? `${fmt(x.vale.costo)} el kilo desde el ${diaConNombre(x.vale.desde)} (${x.vale.nota})` : "sin costo dicho"}</span></span>
+        {captura && <button className="btn btn-sm" style={{ width: "auto", minHeight: 40 }} aria-label={`Decir el costo de ${x.nombre}`} onClick={() => { setCosto({ categoria: x.nombre, costo: "", desde: hoy, nota: "" }); setDice(""); }}>{x.vale ? "Cambiar" : "Decirlo"}</button>}
+      </div>)}
+      {costo && <div style={{ marginTop: 8 }}>
+        <div className="text-sm" style={{ fontWeight: 700 }}>{costo.categoria}</div>
+        <label className="text-xs text-muted">Costo por kilo</label>
+        <input className="inp" type="number" inputMode="decimal" step="any" aria-label="Costo por kilo" value={costo.costo} onChange={e => { setCosto({ ...costo, costo: e.target.value }); setDice(""); }} />
+        <label className="text-xs text-muted">Desde qué día vale</label>
+        <input className="inp" type="date" aria-label="Desde qué día vale" value={costo.desde} onChange={e => setCosto({ ...costo, desde: e.target.value })} />
+        <label className="text-xs text-muted">De dónde sale (cómo se calculó)</label>
+        <input className="inp" aria-label="De dónde sale el costo" placeholder="Costo del ciclo entre kilos cosechados, más flete" value={costo.nota} onChange={e => { setCosto({ ...costo, nota: e.target.value }); setDice(""); }} />
+        {dice && <div role="alert" className="text-sm" style={{ color: "var(--red)", margin: "6px 0" }}>{dice}</div>}
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="btn" style={{ minHeight: 44 }} onClick={() => { setCosto(null); setDice(""); }}>Cancelar</button><button className="btn btn-accent" style={{ minHeight: 44 }} onClick={guardarCosto}>Guardar el costo</button></div>
+      </div>}
+      {costos.length > 1 && <details style={{ marginTop: 8 }}><summary className="text-xs text-muted" style={{ minHeight: 40, display: "flex", alignItems: "center" }}>Los costos dichos antes ({costos.length})</summary>{costos.map(c => <div key={c.id} className="text-xs" style={{ padding: "3px 0" }}>{c.categoria}: {fmt(c.costo)} desde el {diaConNombre(c.desde)} · {c.nota} · {c.quien}</div>)}</details>}
+    </div>}
+
+    {canal && <div className="card" aria-label="Los dos canales">
+      <div className="card-title">Por dónde se vende lo del rancho</div>
+      <div className="text-xs text-muted">Sólo informa, en el mismo periodo de arriba. Los dos renglones no se suman aquí: lo vendido desde el rancho sale de los ingresos capturados en la app.</div>
+      <div className="flex-b text-sm" style={{ padding: "6px 0" }}><span>A través de la bodega<span className="text-xs text-muted"> · {kg(canal.bodega.kilos)}{canal.bodega.precio != null ? ` a ${fmt(canal.bodega.precio)} en promedio` : ""}{canal.bodega.diasACobro != null ? ` · ${canal.bodega.diasACobro} días de la venta al cobro` : ""}</span></span><span>{fmt(canal.bodega.importe)}</span></div>
+      {canal.bodega.porCobrar > 0.004 && <div className="text-xs text-muted" style={{ paddingLeft: 12 }}>{fmt(canal.bodega.porCobrar)} de eso todavía no se cobra.</div>}
+      <div className="flex-b text-sm" style={{ padding: "6px 0" }}><span>Desde el rancho<span className="text-xs text-muted"> · {canal.rancho.ventas === 0 ? "nada capturado en ese periodo" : `${canal.rancho.ventas} ${canal.rancho.ventas === 1 ? "ingreso capturado" : "ingresos capturados"}`}</span></span><span>{canal.rancho.ventas === 0 ? "—" : fmt(canal.rancho.importe)}</span></div>
+      <div className="text-xs text-muted" style={{ marginTop: 4 }}>En la bodega quedan {kg(canal.enBodega)} de producto del rancho sin vender.</div>
+    </div>}
+  </>);
+}
+
 function Caja({ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }) {
   const k = cajaDelDia(eventos, hoy), tarde = diferenciaContraElCierre(eventos, hoy), cierres = cierresGuardados(eventos);
   const [fondo, setFondo] = useState(""), [contado, setContado] = useState(""), [comentario, setComentario] = useState(""), [ret, setRet] = useState(null);
