@@ -11,6 +11,7 @@ import { today, quienDe, Foto } from "../piezas.jsx";
 import { cancelarEvento } from "../eventos.js";
 import { coincide } from "../facilidad.js";
 import PasarDelPos from "./PasarDelPos.jsx";
+import { gruposDeVenta, grupoDelArticulo, varianteDelArticulo, origenPara, articuloPara, hermanosDe, preciosPorCalibre, nombreDeVenta } from "../gruposBodega.js";
 import { historicoDeLaBodega } from "../respaldoPos.js";
 import {
   catalogoDeBodega, categoriasDeBodega, guardarProducto, preciosDelDia, ponerPrecio, historialDePrecios, precioEn,
@@ -101,7 +102,10 @@ function Vender({ eventos, catalogo, clientes, negocio, hoy, add, sello, irA }) 
     const lugar = (p) => { const i = suyos.indexOf(p.id); return i >= 0 ? i - 1000 : -(vendidos.get(p.id) || 0); };
     return [...activos].sort((a, b) => lugar(a) - lugar(b) || a.nombre.localeCompare(b.nombre));
   }, [activos, suyos, vendidos]);
-  const aLaVista = q.trim() ? orden.filter(p => coincide(q, p.nombre, p.categoria)) : orden;
+  // Cómo se vende: un botón por producto («Ajo»), no uno por calibre ni por dueño. El orden es el de su artículo más vendido.
+  const grupos = useMemo(() => { const lugar = new Map(orden.map((p, i) => [p.id, i])); return [...gruposDeVenta(activos)].sort((a, b) => Math.min(...a.ids.map(id => lugar.get(id))) - Math.min(...b.ids.map(id => lugar.get(id)))); }, [activos, orden]);
+  const hay = useMemo(() => existenciasDeBodega(eventos, hoy), [eventos, hoy]);
+  const aLaVista = q.trim() ? grupos.filter(g => coincide(q, g.nombre, g.categoria, ...g.variantes.map(x => `${g.nombre} ${x.variante}`))) : grupos;
   const frecuentes = useMemo(() => {
     const n = new Map(); for (const x of ventasDe(eventos, { desde: sumarDias(hoy, -60), hasta: hoy })) if (!x.cancelada) n.set(x.clienteId, (n.get(x.clienteId) || 0) + 1);
     return [...clientes].sort((a, b) => (n.get(b.id) || 0) - (n.get(a.id) || 0) || a.nombre.localeCompare(b.nombre));
@@ -113,12 +117,19 @@ function Vender({ eventos, catalogo, clientes, negocio, hoy, add, sello, irA }) 
 
   const pon = (cambios) => { setV(x => ({ ...x, ...cambios })); setDice(""); };
   const ponRenglon = (i, cambios) => pon({ renglones: v.renglones.map((r, j) => (j === i ? { ...r, ...cambios } : r)) });
-  const agregar = (p) => {
-    const ya = v.renglones.findIndex(r => r.productoId === p.id);
-    if (ya < 0) pon({ renglones: [...v.renglones, { productoId: p.id, kilos: "", diferencia: null, precio: null }] });
+  // Al tocar un producto entra su calibre de siempre (el de ese cliente, o el más vendido) que todavía no esté en la
+  // venta; si el calibre existe del rancho y comprado, entra el que dicen las existencias (se cambia en su renglón).
+  const agregar = (g) => {
+    const puestos = new Set(v.renglones.map(r => r.productoId)), lugar = (x) => Math.min(...x.ids.map(id => { const i = orden.findIndex(p => p.id === id); return i < 0 ? 9999 : i; }));
+    const libres = g.variantes.filter(x => !x.ids.some(id => puestos.has(id))), cual = [...(libres.length ? libres : g.variantes)].sort((a, b) => lugar(a) - lugar(b))[0];
+    const p = articuloPara(cual, origenPara(cual, hay).deRancho);
+    if (!p) return;
+    if (!puestos.has(p.id)) pon({ renglones: [...v.renglones, { productoId: p.id, kilos: "", diferencia: null, precio: null }] });
     setQ(""); setTicket(null);
     setTimeout(() => kilosDe.current[p.id]?.focus(), 30);
   };
+  // Cambiar el calibre o el dueño de un renglón cambia el artículo: el precio vuelve a ser el suyo; los kilos se quedan.
+  const cambiarArticulo = (i, p) => { if (!p || v.renglones.some((r, j) => j !== i && r.productoId === p.id)) { setDice(p ? `${nombreDeVenta(p)} ya está en la venta: súmale los kilos en su renglón.` : ""); return; } ponRenglon(i, { productoId: p.id, precio: null }); };
   const escogerCliente = (c) => { pon({ clienteId: c.id, seLleva: !!c.seLeLleva, renglones: v.renglones.map(r => ({ ...r, diferencia: null })) }); setVerClientes(false); setQc(""); };
   const moverDiferencia = (i, paso) => { const r = hechos[i], d = leerDiferencia(r.cuenta.diferencia); ponRenglon(i, { diferencia: { tipo: d.tipo, valor: d.valor + paso }, precio: null }); };
   const cambiarTipo = (i) => { const d = leerDiferencia(hechos[i].cuenta.diferencia); ponRenglon(i, { diferencia: { tipo: d.tipo === "%" ? "$" : "%", valor: 0 }, precio: null }); };
@@ -162,17 +173,21 @@ function Vender({ eventos, catalogo, clientes, negocio, hoy, add, sello, irA }) 
       {activos.length > 8 && <input ref={buscar} className="inp" type="search" autoComplete="off" enterKeyHint="search" placeholder="Buscar producto…" aria-label="Buscar producto" value={q}
         onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && aLaVista[0]) { e.preventDefault(); agregar(aLaVista[0]); } }} />}
       <div className="pos-productos">
-        {aLaVista.slice(0, q.trim() ? 24 : 12).map(p => { const d = precioEn(eventos, p.id, hoy), puesto = v.renglones.some(r => r.productoId === p.id);
-          return <button key={p.id} className={`pos-prod${puesto ? " puesto" : ""}`} onClick={() => agregar(p)} aria-label={`Agregar ${p.nombre}`}>
-            <b>{p.nombre}</b><span>{d.precio == null ? "sin precio" : fmt(d.precio)}</span></button>; })}
+        {aLaVista.slice(0, q.trim() ? 24 : 12).map(g => { const puesto = v.renglones.some(r => g.ids.includes(r.productoId)), uno = g.variantes.length === 1, d = uno ? precioEn(eventos, articuloPara(g.variantes[0], origenPara(g.variantes[0], hay).deRancho).id, hoy) : null;
+          return <button key={g.clave} className={`pos-prod${puesto ? " puesto" : ""}`} onClick={() => agregar(g)} aria-label={`Agregar ${g.nombre}`}>
+            <b>{g.nombre}</b><span>{!uno ? `${g.variantes.length} calibres` : d.precio == null ? "sin precio" : fmt(d.precio)}</span></button>; })}
       </div>
       {!q.trim() && aLaVista.length > 12 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Se ven los 12 que más se venden; busca para ver los otros {aLaVista.length - 12}.</div>}
     </div>
 
     {v.renglones.length > 0 && <div className="card no-print" aria-label="Lo que lleva">
-      {hechos.map((r, i) => { const d = leerDiferencia(r.cuenta.diferencia);
+      {hechos.map((r, i) => { const d = leerDiferencia(r.cuenta.diferencia), g = grupoDelArticulo(grupos, r.productoId), cal = varianteDelArticulo(g, r.productoId), o = origenPara(cal, hay), esDelRancho = r.producto?.clase === "rancho";
         return <div key={r.productoId} className="pos-renglon" aria-label={`Renglón de ${r.producto?.nombre}`}>
-          <div className="flex-b"><b>{r.producto?.nombre}</b><button className="btn-ghost" aria-label={`Quitar ${r.producto?.nombre}`} onClick={() => pon({ renglones: v.renglones.filter((_, j) => j !== i) })}>✕</button></div>
+          <div className="flex-b"><b>{nombreDeVenta(r.producto)}</b><button className="btn-ghost" aria-label={`Quitar ${r.producto?.nombre}`} onClick={() => pon({ renglones: v.renglones.filter((_, j) => j !== i) })}>✕</button></div>
+          {g && g.variantes.length > 1 && <div className="pos-chips" role="group" aria-label={`Calibre de ${g.nombre}`}>{g.variantes.map(x => <button key={x.variante} className={`btn btn-sm${x === cal ? " btn-accent" : ""}`} style={{ minHeight: 40 }} aria-pressed={x === cal} onClick={() => x !== cal && cambiarArticulo(i, articuloPara(x, origenPara(x, hay).deRancho))}>{x.variante || g.nombre}</button>)}</div>}
+          {o.sePregunta && <label className="text-sm" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 40 }}><input type="checkbox" aria-label={`${nombreDeVenta(r.producto)} es de Agroselectos`} checked={esDelRancho} onChange={e => cambiarArticulo(i, articuloPara(cal, e.target.checked))} /> Es de Agroselectos (del rancho)
+            {esDelRancho && o.aviso && <span className="text-xs" role="note" style={{ color: "var(--gold)" }}>{o.aviso} Si sí hay, sigue: después se cuenta.</span>}
+            {!esDelRancho && o.hayDelRancho > 0 && <span className="text-xs text-muted">Hay {Number(o.hayDelRancho).toLocaleString("es-MX", { maximumFractionDigits: 1 })} kg de Agroselectos.</span>}</label>}
           <div className="pos-renglon-fila">
             <label className="text-xs">Kilos<input ref={el => { kilosDe.current[r.productoId] = el; }} className="inp" type="number" inputMode="decimal" step="any" aria-label={`Kilos de ${r.producto?.nombre}`} value={r.kilos}
               onChange={e => ponRenglon(i, { kilos: e.target.value })} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); buscar.current?.focus(); } }} /></label>
@@ -236,21 +251,22 @@ function TicketHecho({ venta, negocio, onOtra, titulo = "Venta registrada" }) {
 
 // ── Precios del día ─────────────────────────────────────────────────────────
 function Precios({ eventos, hoy, add, sello, setHecho, dice, setDice }) {
-  const tabla = preciosDelDia(eventos, hoy);
+  // Un renglón por calibre, no uno por dueño: el del rancho y el comprado del mismo calibre llevan el mismo precio.
+  const tabla = preciosPorCalibre(preciosDelDia(eventos, hoy));
   const [nuevos, setNuevos] = useState({});
-  const cambiados = tabla.filter(p => nuevos[p.id] != null && nuevos[p.id] !== "" && Number(nuevos[p.id]) !== p.precio);
+  const cambiados = tabla.filter(p => nuevos[p.clave] != null && nuevos[p.clave] !== "" && (Number(nuevos[p.clave]) !== p.precio || p.distintos));
   const guardarTodos = () => {
     const hechos = []; let ev = eventos;
-    for (const p of cambiados) { const r = ponerPrecio({ ...sello(), eventos: ev, productoId: p.id, precio: nuevos[p.id] }); if (!r.ok) { setDice(r.dice); return; } hechos.push(r.evento); ev = [...ev, r.evento]; }
-    hechos.forEach(e => add("eventos", e)); setNuevos({}); setDice(""); setHecho(`Precio de hoy puesto en ${hechos.length} producto${hechos.length === 1 ? "" : "s"}. Lo ya vendido se queda con el precio al que se vendió.`);
+    for (const p of cambiados) for (const id of p.ids) { const r = ponerPrecio({ ...sello(), eventos: ev, productoId: id, precio: nuevos[p.clave] }); if (!r.ok && !r.igual) { setDice(r.dice); return; } if (r.ok) { hechos.push(r.evento); ev = [...ev, r.evento]; } }
+    hechos.forEach(e => add("eventos", e)); setNuevos({}); setDice(""); setHecho(`Precio de hoy puesto en ${cambiados.length} producto${cambiados.length === 1 ? "" : "s"}. Lo ya vendido se queda con el precio al que se vendió.`);
   };
   if (!tabla.length) return <div className="card"><div className="text-sm">Todavía no hay productos activos.</div></div>;
   return (<div className="card captura" aria-label="Precios del día">
     <div className="card-title">Precios de hoy, {diaConNombre(hoy)}</div>
     <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Cambia sólo los que se movieron; los demás siguen con el precio que traían. Cada cambio queda guardado con su fecha.</div>
-    {tabla.map(p => <div key={p.id} className="pos-precio-fila">
-      <div><b>{p.nombre}</b><div className="text-xs text-muted">{p.precio == null ? "Sin precio todavía" : `${fmt(p.precio)} por kilo${p.deHoy ? " · puesto hoy" : ` · desde el ${diaConNombre(p.desde)}`}`}</div></div>
-      <input className="inp" type="number" inputMode="decimal" step="any" placeholder={p.precio == null ? "Precio" : String(p.precio)} aria-label={`Precio de hoy de ${p.nombre}`} value={nuevos[p.id] ?? ""} onChange={e => { setNuevos({ ...nuevos, [p.id]: e.target.value }); setDice(""); setHecho(""); }} />
+    {tabla.map(p => <div key={p.clave} className="pos-precio-fila">
+      <div><b>{p.nombre}</b><div className="text-xs text-muted">{p.distintos ? `El de Agroselectos y el comprado traen precios distintos (${p.precios.map(x => (x.precio == null ? "sin precio" : fmt(x.precio))).join(" y ")}): al poner uno aquí quedan iguales` : p.precio == null ? "Sin precio todavía" : `${fmt(p.precio)} por kilo${p.deHoy ? " · puesto hoy" : ` · desde el ${diaConNombre(p.desde)}`}`}</div></div>
+      <input className="inp" type="number" inputMode="decimal" step="any" placeholder={p.precio == null ? "Precio" : String(p.precio)} aria-label={`Precio de hoy de ${p.nombre}`} value={nuevos[p.clave] ?? ""} onChange={e => { setNuevos({ ...nuevos, [p.clave]: e.target.value }); setDice(""); setHecho(""); }} />
     </div>)}
     <div className="captura-pie">{dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
       <button className="btn btn-accent" disabled={!cambiados.length} onClick={guardarTodos}>{cambiados.length ? `Guardar ${cambiados.length} precio${cambiados.length === 1 ? "" : "s"}` : "Guardar precios"}</button></div>
@@ -719,11 +735,12 @@ function Caja({ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancel
 }
 
 // ── Productos ───────────────────────────────────────────────────────────────
+
 function Productos({ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, setDice }) {
   const [f, setF] = useState(null), [historial, setHistorial] = useState(null);
   const categorias = categoriasDeBodega(eventos);
   const guardar_ = () => {
-    const r = guardarProducto({ ...sello(), productoId: f.id || "", nombre: f.nombre, categoria: f.categoria, clase: f.clase, activo: f.activo });
+    const r = guardarProducto({ ...sello(), productoId: f.id || "", nombre: f.nombre, categoria: f.categoria, clase: f.clase, activo: f.activo, grupo: f.grupo || "", variante: f.variante || "", ...(f.grupo ? { enTicket: f.enTicket || `${f.grupo} ${f.variante || ""}`.trim() } : { enTicket: "" }) });
     if (!r.ok) { setDice(r.dice); return; }
     const hechos = [r.evento];
     if (f.precio !== "" && f.precio != null) { const p = ponerPrecio({ ...sello(), eventos: [...eventos, r.evento], productoId: r.evento.datos.productoId, precio: f.precio }); if (!p.ok && !p.igual) { setDice(p.dice); return; } if (p.ok) hechos.push(p.evento); }
@@ -731,7 +748,7 @@ function Productos({ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, 
   };
   const activar = (p, activo) => { const r = guardarProducto({ ...sello(), productoId: p.id, nombre: p.nombre, categoria: p.categoria, clase: p.clase, activo }); if (r.ok) { add("eventos", r.evento); setHecho(`${p.nombre} quedó ${activo ? "activo" : "desactivado: ya no sale para vender"}.`); } else avisar(r.dice); };
   return (<>
-    {puede && !f && <button className="btn btn-accent" style={{ width: "100%", marginBottom: 10 }} onClick={() => { setF({ nombre: "", categoria: "", clase: "", activo: true, precio: "" }); setDice(""); setHecho(""); }}>Nuevo producto</button>}
+    {puede && !f && <button className="btn btn-accent" style={{ width: "100%", marginBottom: 10 }} onClick={() => { setF({ nombre: "", categoria: "", clase: "", activo: true, precio: "", grupo: "", variante: "" }); setDice(""); setHecho(""); }}>Nuevo producto</button>}
     {f && <div className="card captura" aria-label="Producto">
       <div className="card-title">{f.id ? "Cambiar el producto" : "Nuevo producto"}</div>
       <label className="text-sm">Nombre<input className="inp" aria-label="Nombre del producto" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} /></label>
@@ -740,6 +757,11 @@ function Productos({ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, 
       <div className="text-sm" style={{ marginTop: 6 }}>¿De quién es la mercancía?</div>
       <div className="pos-chips">{Object.entries(CLASES).map(([c, lb]) => <button key={c} className={`btn btn-sm${f.clase === c ? " btn-accent" : ""}`} aria-pressed={f.clase === c} onClick={() => setF({ ...f, clase: c })}>{lb}</button>)}</div>
       <div className="text-xs text-muted">Lo del rancho está en consignación: sigue siendo del rancho hasta que se vende. Lo de terceros es lo que la bodega compra para vender.</div>
+      <div className="text-sm" style={{ marginTop: 8, fontWeight: 700 }}>Cómo se vende (opcional)</div>
+      <div className="text-xs text-muted">Si varios productos son el mismo con distinto calibre (o el mismo del rancho y comprado), dilo aquí y al vender sale un solo botón.</div>
+      <label className="text-sm">Se vende dentro de<input className="inp" list="pos-grupos" placeholder="Por ejemplo: Ajo" aria-label="Se vende dentro de" value={f.grupo || ""} onChange={e => setF({ ...f, grupo: e.target.value })} /></label>
+      <datalist id="pos-grupos">{[...new Set(catalogo.map(p => p.grupo).filter(Boolean))].map(g => <option key={g} value={g} />)}</datalist>
+      <label className="text-sm">Calibre o presentación<input className="inp" placeholder="Por ejemplo: #8" aria-label="Calibre o presentación" value={f.variante || ""} onChange={e => setF({ ...f, variante: e.target.value })} /></label>
       {!f.id && <label className="text-sm">Precio de hoy por kilo (opcional)<input className="inp" type="number" inputMode="decimal" step="any" aria-label="Precio de hoy del producto" value={f.precio} onChange={e => setF({ ...f, precio: e.target.value })} /></label>}
       <div className="captura-pie">{dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
         <div className="flex" style={{ gap: 6 }}><button className="btn btn-sm" onClick={() => { setF(null); setDice(""); }}>No</button><button className="btn btn-accent" onClick={guardar_}>Guardar el producto</button></div></div>
@@ -748,9 +770,9 @@ function Productos({ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, 
     {catalogo.map(p => { const d = precioEn(eventos, p.id, hoy);
       return <div key={p.id} className="card" aria-label={`Producto ${p.nombre}`} style={p.activo ? undefined : { opacity: 0.6 }}>
         <div className="flex-b"><b>{p.nombre}</b><b>{d.precio == null ? "sin precio" : fmt(d.precio)}</b></div>
-        <div className="text-xs text-muted">{p.categoria || "Sin categoría"} · {CLASES[p.clase] || p.clase}{p.activo ? "" : " · desactivado"}</div>
+        <div className="text-xs text-muted">{p.categoria || "Sin categoría"} · {CLASES[p.clase] || p.clase}{p.grupo && (p.variante || p.grupo !== p.nombre) ? ` · se vende como ${p.grupo}${p.variante ? " " + p.variante : ""}` : ""}{p.activo ? "" : " · desactivado"}</div>
         <div className="flex" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-          {puede && <button className="btn btn-sm" onClick={() => { setF({ id: p.id, nombre: p.nombre, categoria: p.categoria, clase: p.clase, activo: p.activo }); setDice(""); setHecho(""); }}>Cambiar</button>}
+          {puede && <button className="btn btn-sm" onClick={() => { setF({ id: p.id, nombre: p.nombre, categoria: p.categoria, clase: p.clase, activo: p.activo, grupo: p.grupo, variante: p.variante, enTicket: p.enTicket }); setDice(""); setHecho(""); }}>Cambiar</button>}
           {puede && <button className="btn btn-sm" onClick={() => activar(p, !p.activo)}>{p.activo ? "Desactivar" : "Activar"}</button>}
           <button className="btn btn-sm" aria-expanded={historial === p.id} onClick={() => setHistorial(historial === p.id ? null : p.id)}>Precios que ha tenido</button>
         </div>

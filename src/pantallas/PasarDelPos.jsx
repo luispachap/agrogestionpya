@@ -26,7 +26,7 @@ export default function PasarDelPos({ eventos, add, sello, hoy, setHecho }) {
     if (!plan || !plan.ok) { setDice(plan?.dice || "Primero hay que abrir el respaldo."); return; }
     if (!plan.eventos.length) { setDice("Todo eso ya está pasado: no hay nada nuevo que guardar."); return; }
     for (const e of plan.eventos) add("eventos", e);
-    const h = plan.hecho, dijo = [h.catalogo && `${h.catalogo} productos`, h.clientes && `${h.clientes} clientes`, h.proveedores && `${h.proveedores} proveedores`, h.notas && `${h.notas} notas por cobrar`, h.saldos && `${h.saldos} saldos de proveedores`, h.historico && `${h.historico} meses de historia`].filter(Boolean).join(", ");
+    const h = plan.hecho, dijo = [h.catalogo && `${h.catalogo} productos`, h.clientes && `${h.clientes} clientes`, h.proveedores && `${h.proveedores} proveedores`, h.notas && `${h.notas} notas por cobrar`, h.saldos && `${h.saldos} saldos de proveedores`, h.cuentaRancho && "el saldo con el rancho", h.historico && `${h.historico} meses de historia`].filter(Boolean).join(", ");
     setDice(""); setHecho(`Pasado: ${dijo}. Las existencias no se copiaron: se ponen contando lo que hay (Existencias → Contar lo que hay).`);
   };
   const fila = (lb, v) => <div className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{lb}</span><span>{v}</span></div>;
@@ -55,10 +55,10 @@ export default function PasarDelPos({ eventos, add, sello, hoy, setHecho }) {
 
       <div className="text-sm" style={{ fontWeight: 700, marginTop: 12 }}>Qué se pasa</div>
       <div role="group" aria-label="Qué se pasa">
-        {[["catalogo", r.productos.filter(p => p.activo).length], ["clientes", r.clientes.filter(c => c.activo).length], ["proveedores", r.proveedores.filter(p => p.activo).length], ["notas", r.notas.length], ["saldos", r.saldos.length], ["historico", r.historico.length]].map(([p, n]) =>
+        {[["catalogo", r.productos.filter(p => p.activo).length], ["clientes", r.clientes.filter(c => c.activo).length], ["proveedores", r.proveedores.filter(p => p.activo).length], ["notas", r.notas.length], ["saldos", r.saldos.length], ["cuentaRancho", fmt(r.cuentaRancho.saldo)], ["historico", r.historico.length]].map(([p, n]) =>
           <label key={p} className="flex-b text-sm" style={{ padding: "6px 0", gap: 8, minHeight: 40 }}><span><input type="checkbox" checked={partes.includes(p)} onChange={() => cambiaParte(p)} aria-label={PARTES[p]} /> {PARTES[p]}</span><span className="text-xs text-muted">{cuantos(p, n)}</span></label>)}
       </div>
-      {r.productos.some(p => p.partido) && <div className="text-xs" role="note" style={{ color: "var(--gold)" }}>{r.productos.filter(p => p.partido && p.clase === "rancho").length} productos llegaron del rancho y también de terceros: cada uno pasa como dos («{r.productos.find(p => p.partido && p.clase === "terceros").nombre}» es el comprado), porque aquí lo del rancho y lo comprado no se mezclan.</div>}
+      {r.productos.some(p => p.partido) && <div className="text-xs text-muted" role="note">{r.productos.filter(p => p.partido && p.clase === "rancho").length} productos llegaron del rancho y también de terceros. Por dentro se llevan aparte (lo del rancho y lo comprado no se mezclan), pero al vender sale un solo botón por producto, con su calibre y la casilla «Es de Agroselectos».</div>}
       {r.productos.some(p => p.sinEntradas && p.activo) && <div className="text-xs text-muted">Sin ninguna entrada en el programa (pasan como comprados; se puede cambiar en Productos): {r.productos.filter(p => p.sinEntradas && p.activo).map(p => p.nombre).join(", ")}.</div>}
       <button className="btn btn-sm" style={{ width: "auto", marginTop: 6 }} onClick={() => setVerNotas(!verNotas)}>{verNotas ? "Esconder" : "Ver"} lo que debe cada quien</button>
       {verNotas && <div aria-label="Lo que debe cada quien" className="text-sm" style={{ marginTop: 6 }}>
@@ -72,7 +72,8 @@ export default function PasarDelPos({ eventos, add, sello, hoy, setHecho }) {
         {fila("Lo que le «compró» al rancho", fmt(r.cuentaRancho.leCompro))}
         {fila("Lo que le «abonó» (transferencias de clientes y efectivo)", fmt(r.cuentaRancho.leAbono))}
         {fila("Lo del rancho, a precio de venta", fmt(r.totales.delRancho))}
-        <div className="text-xs text-muted">Esto NO se pasa: con qué saldo empieza la cuenta con el rancho lo decide la familia.</div>
+        {fila(r.cuentaRancho.saldo < 0 ? "Saldo: el rancho tiene dinero de la bodega" : "Saldo: la bodega le debe al rancho", fmt(Math.abs(r.cuentaRancho.saldo)))}
+        <div className="text-xs text-muted">La cuenta con el rancho empieza con ese saldo (se puede desmarcar arriba para empezar de cero).</div>
       </div>
 
       <label className="text-sm" style={{ display: "block", marginTop: 10 }}>Fecha de corte (el día en que se deja el programa anterior)

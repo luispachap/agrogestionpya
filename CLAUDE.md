@@ -962,7 +962,18 @@ Usuarios reales de la app:
   `regresoDelReparto`, `repartidores`; lo dijo la bodega): el pedido por teléfono sale «pendiente de pago» y «por
   entregar» con quién lo lleva (se ofrece de un toque quien ya ha llevado); en Por cobrar, al regresar, UN toque lo
   entrega y dice cómo quedó: trajo el efectivo o el cliente transfirió (entrega + cobro) o firmó (entrega, queda a
-  crédito). Recorrido: `auditoria_pos` (142).
+  crédito). **La cuenta con el rancho arranca con el saldo del programa** (Luis, 14 dic; `bod_saldo_rancho`: lo que le
+  «compró» menos lo que le «abonó»; se puede desmarcar al pasar los datos para empezar de cero).
+  **`src/gruposBodega.js`: CÓMO SE VENDE (Luis, 14 dic: «que salga Ajo nomás… se mueve el calibre y se mueve el precio
+  solito… y la opción de si es producto de Agroselectos o no»).** Por dentro NADA cambió: cada calibre de cada dueño
+  sigue siendo un artículo con su existencia, su costo y su cuenta. Un artículo dice cómo se vende (`grupo`,
+  `variante`, `enTicket`; Productos → «Cómo se vende», y al pasar los datos «X #8» = calibre #8 de X): al vender sale
+  UN botón por producto, en su renglón los calibres (cambiarlo cambia el artículo y el precio vuelve a ser el suyo) y,
+  si ese calibre existe del rancho Y comprado, la casilla «Es de Agroselectos»: nace marcada si hay mercancía del
+  rancho anotada; si no, sin marcar, y se puede marcar con su advertencia (`origenPara`: avisa, no bloquea). El
+  ticket dice `enTicket` (nunca «comprado»). Precios del día: un renglón por calibre que escribe a los dos dueños
+  (`preciosPorCalibre`). **No juntes artículos de distinto dueño en uno solo**: se perdería qué es del rancho.
+  Recorrido: `auditoria_pos` (154).
 - **DE LA RAYA AL COSTO (Luis, 10 dic: «los costos son lo que busco meter»; «que se sepa exactamente cuál fue el costo
   histórico, no que se acumule todo a la misma cosecha de diferentes ciclos»).** La raya semanal de 2026 (`excelRayas.js`)
   ya lee, además de los días: lo PAGADO a cada persona (columna «PAGO» → `raya_pago`, con su abono a préstamo y cómo se
@@ -1638,7 +1649,7 @@ una fase hacer completo»).** Tres niveles:
   `bod_conteo` absoluto y a ciegas. **La existencia se CALCULA** (`existenciasDeBodega`), puede quedar en negativo y sin
   entradas ni conteo es «sin contar», nunca cero; vender más de lo que hay o abajo del costo AVISA y no bloquea. Lo
   comprado o pagado a proveedores con efectivo baja `cajaDelDia`. De lo del rancho no se dice margen hasta que exista la
-  cuenta rancho–bodega. Recorrido: `auditoria_pos` (142).
+  cuenta rancho–bodega. Recorrido: `auditoria_pos` (154).
 - **El punto de venta, etapa 5 (14 dic; `src/cuentaBodega.js`, pestaña Resumen).** Son VISTAS de lo ya registrado: **nada
   de la bodega entra a `resultado.js`, al flujo ni al cierre de mes** (hay prueba; juntar bodega y rancho en una cifra es
   decisión pendiente de Luis). `cuentaConElRancho`: + lo ya cobrado de producto del rancho, − toda transferencia de un

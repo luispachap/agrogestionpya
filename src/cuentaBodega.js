@@ -24,6 +24,7 @@ import { sumarDinero, multiplicarDinero } from "./calculos.js";
 import {
   T_RETIRO, T_AJUSTE, ventasDe, cobrosDe, gastosDe, comprasDe, pagosAProveedoresDe, catalogoDeBodega, costosAlSalir,
   existenciasDeBodega,
+  T_SALDO_RANCHO,
 } from "./bodega.js";
 
 export const T_COSTO_RANCHO = "rancho_costo_kilo";
@@ -65,6 +66,7 @@ export function costoDelRanchoEn(costos = [], llave, fecha) {
 const delRanchoEn = (v) => (v.renglones || []).filter(r => r.clase === "rancho").reduce((s, r) => sumarDinero(s, r.importe), 0);
 
 export const CLASES_DE_CUENTA = {
+  inicial: "Saldo con que se empezó (del programa anterior)",
   cobrado: "Cobrado por producto del rancho",
   transferencia: "Transferencias de clientes que cayeron a la cuenta de la familia",
   efectivo: "Efectivo que se llevó al rancho",
@@ -73,6 +75,10 @@ export const CLASES_DE_CUENTA = {
 // Positivo = a favor del rancho (la bodega se lo debe). Negativo = el rancho ya lo tiene.
 export function cuentaConElRancho(eventos = [], { hasta = "" } = {}) {
   const movs = [], pon = (fecha, clase, monto, dice, id) => { if (Math.abs(monto) > 0.004 && enRango(fecha, "", hasta)) movs.push({ id, fecha, clase, monto: centavos(monto), dice }); };
+  // El saldo con que se empezó (Luis, 14 dic: «deja el saldo del programa»): vale el último dicho. Con signo: positivo,
+  // la bodega le debía al rancho; negativo, el rancho ya tenía dinero de la bodega.
+  const inicial = vigentes(eventos).filter(e => e.tipo === T_SALDO_RANCHO).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)) || a.id.localeCompare(b.id)).pop();
+  if (inicial) pon(inicial.datos.corte, "inicial", inicial.datos.saldo, `Saldo al ${inicial.datos.corte}, como lo llevaba el programa anterior`, inicial.id);
   const ventas = ventasDe(eventos).filter(v => !v.cancelada), porId = new Map(ventas.map(v => [v.id, v]));
   for (const v of ventas) {
     const suyo = delRanchoEn(v), deContado = v.formaPago === "efectivo" || v.formaPago === "transferencia";

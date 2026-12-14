@@ -15,7 +15,7 @@ function respaldo() {
   const it = (name, qty, price) => ({ productId: "x", qty, price, total: qty * price, productSnapshot: { name } });
   const mov = (id, saleId, itemName, usos) => ({ id, type: "Venta", saleId, itemName, qty: usos.reduce((t, u) => t + u.qty, 0), lotUsages: usos });
   return { app: "Programa de prueba", exportedAt: "2026-12-20T17:00:00Z", data: {
-    products: [prod("p1", "AJO UNO", "AJOS", 80), prod("p2", "CHILE DOS", "CHILES SECOS", 150), prod("p3", "FRIJOL TRES", "FRIJOL", 20), prod("p4", "Nuevo producto", "General", 0, false), prod("p5", "COSA VIEJA", "General", 5, false)],
+    products: [prod("p6", "BULBO #8", "AJOS", 70), prod("p7", "BULBO # 10", "AJOS", 75), prod("p1", "AJO UNO", "AJOS", 80), prod("p2", "CHILE DOS", "CHILES SECOS", 150), prod("p3", "FRIJOL TRES", "FRIJOL", 20), prod("p4", "Nuevo producto", "General", 0, false), prod("p5", "COSA VIEJA", "General", 5, false)],
     customers: [{ id: "c0", name: "PUBLICO GENERAL", phone: "", active: true }, { id: "c1", name: "Cliente Inventado Uno", phone: "5550000001", active: true }, { id: "c2", name: "Cliente Inventado Dos", phone: "", active: true }, { id: "c3", name: "Cliente Archivado", phone: "", active: true, archivedAt: "2026-08-01T00:00:00Z" }],
     suppliers: [{ id: "s1", name: "BODEGA RANCHO", phone: "", notes: "", active: true }, { id: "s2", name: "RANCHEROS", phone: "", notes: "AJOS", active: true }, { id: "s3", name: "Proveedor Inventado", phone: "", notes: "", active: true }],
     inventoryLots: [lote("l1", "AJO UNO", "BODEGA RANCHO", 100), lote("l2", "AJO UNO", "RANCHEROS", 50), lote("l3", "CHILE DOS", "Proveedor Inventado", 30), lote("l4", "FRIJOL TRES", "RANCHO", 200)],
@@ -55,7 +55,8 @@ test("se_propone_como_rancho_al_que_se_llama_asi_y_rancheros_no_lo_es", () => {
 
 test("un_producto_que_llego_del_rancho_y_de_terceros_se_vuelve_dos_y_los_de_prueba_no_pasan", () => {
   const r = leerRespaldo(respaldo());
-  assert.deepEqual(r.productos.map(p => [p.nombre, p.clase]), [["AJO UNO", "rancho"], ["AJO UNO (comprado)", "terceros"], ["CHILE DOS", "terceros"], ["FRIJOL TRES", "rancho"], ["COSA VIEJA", "terceros"]]);
+  assert.deepEqual(r.productos.map(p => [p.nombre, p.clase]), [["BULBO #8", "terceros"], ["BULBO # 10", "terceros"], ["AJO UNO", "rancho"], ["AJO UNO (comprado)", "terceros"], ["CHILE DOS", "terceros"], ["FRIJOL TRES", "rancho"], ["COSA VIEJA", "terceros"]]);
+  assert.deepEqual(r.productos.slice(0, 2).map(p => [p.grupo, p.variante]), [["BULBO", "#8"], ["BULBO", "#10"]], "el número de calibre sale del nombre: «X #8» es el calibre #8 de X");
   assert.equal(r.productos.find(p => p.nombre === "COSA VIEJA").sinEntradas, true);
   assert.equal(r.productos.some(p => /nuevo producto/i.test(p.nombre)), false);
 });
@@ -96,7 +97,7 @@ test("pasar_los_datos_deja_catalogo_clientes_saldos_e_historico_y_nada_de_eso_es
   const r = leerRespaldo(respaldo()), x = eventosDelRespaldo(r, { ...sello, corte: "2026-12-20" });
   assert.equal(x.ok, true);
   const evs = x.eventos;
-  assert.deepEqual(catalogoDeBodega(evs).map(p => [p.nombre, p.clase]), [["AJO UNO", "rancho"], ["AJO UNO (comprado)", "terceros"], ["CHILE DOS", "terceros"], ["FRIJOL TRES", "rancho"]], "lo inactivo no pasa");
+  assert.deepEqual(catalogoDeBodega(evs).map(p => [p.nombre, p.clase]), [["AJO UNO", "rancho"], ["AJO UNO (comprado)", "terceros"], ["BULBO # 10", "terceros"], ["BULBO #8", "terceros"], ["CHILE DOS", "terceros"], ["FRIJOL TRES", "rancho"]], "lo inactivo no pasa");
   assert.equal(precioEn(evs, catalogoDeBodega(evs)[0].id, "2026-12-20").precio, 80);
   assert.deepEqual(clientesDeBodega(evs).map(c => c.nombre).sort(), ["Cliente Inventado Dos", "Cliente Inventado Uno"], "el archivado sin deuda no pasa");
   assert.deepEqual(proveedoresDeBodega(evs).map(p => p.nombre).sort(), ["Proveedor Inventado", "RANCHEROS"]);
@@ -106,7 +107,13 @@ test("pasar_los_datos_deja_catalogo_clientes_saldos_e_historico_y_nada_de_eso_es
   const res = resultadoDeLaBodega(evs, { desde: "2026-01-01", hasta: "2026-12-31", conCostoDelRancho: true });
   assert.equal(res.terceros.ventas + res.rancho.ventas, 0, "lo de antes no entra al resultado de hoy");
   assert.equal(res.propia, 0);
-  assert.equal(cuentaConElRancho(evs).saldo, 0, "la cuenta con el rancho no se pasa sola");
+  const cta = cuentaConElRancho(evs);
+  assert.equal(cta.saldo, -1500, "la cuenta con el rancho arranca con el saldo del programa: lo que le compró menos lo que le abonó");
+  assert.equal(cta.por.inicial, -1500); assert.equal(cta.movimientos.length, 1);
+  const sinCuenta = eventosDelRespaldo(r, { ...sello, partes: ["catalogo", "clientes", "proveedores", "notas", "saldos", "historico"], corte: "2026-12-20" });
+  assert.equal(cuentaConElRancho(sinCuenta.eventos).saldo, 0, "desmarcada, la cuenta empieza de cero");
+  const ajo = catalogoDeBodega(evs).filter(p => p.grupo === "AJO UNO");
+  assert.deepEqual(ajo.map(p => [p.clase, p.enTicket, p.variante]), [["rancho", "AJO UNO", ""], ["terceros", "AJO UNO", ""]], "los dos dueños del mismo producto se venden como uno");
   assert.ok(existenciasDeBodega(evs, "2026-12-21").every(e => !e.seSabe), "las existencias no se copian: se cuentan");
   assert.equal(historicoDeLaBodega(evs).length, 2);
   assert.doesNotMatch(JSON.stringify(evs), /no-se-lee|ALGUIEN/, "del usuario del programa no se lee nada");

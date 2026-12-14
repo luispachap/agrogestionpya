@@ -308,3 +308,10 @@ de un pedido por teléfono; correr en paralelo y soltar el programa anterior.
 
 Ya construido además (14 dic): el costo de arranque de lo de terceros (el que le tenía el programa) y «En reparto»
 (al regresar el repartidor, un toque entrega y cobra, o deja a crédito si el cliente firmó).
+
+## Decidido por Luis el 14 dic (tarde)
+
+- La cuenta con el rancho arranca con el saldo del programa anterior.
+- Al vender no sale un botón por calibre: sale el producto («Ajo»), en su renglón el calibre (mueve el precio solo) y,
+  cuando hay de los dos, si es de Agroselectos o no; si según las existencias no hay del rancho, se puede marcar igual
+  con su advertencia (puede ser un error de inventario). Construido: `src/gruposBodega.js`.

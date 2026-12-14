@@ -15,12 +15,13 @@
 // después del conteo inicial, su margen no dice «no se sabe» hasta la primera compra. Lo del rancho no lleva costo.
 // Reglas: quién es «el rancho» entre los proveedores del programa lo DICE una persona (se propone el que se llama así,
 // palabra completa: «RANCHEROS» no es «RANCHO»); las existencias NO se copian (se arrancan con conteo físico); la
-// cuenta con el rancho del programa se ENSEÑA y no se pasa (es decisión de la familia con qué saldo empezar); de los
+// cuenta con el rancho arranca con el saldo del programa (Luis, 14 dic: «deja el saldo del programa»): lo que le
+// «compró» menos lo que le «abonó», como `bod_saldo_rancho` (se puede desmarcar para empezar de cero); de los
 // usuarios del programa no se lee nada (traen su contraseña cifrada); nada se pasa dos veces (identificadores fijos, y
 // lo que ya existe con ese nombre se respeta). Los nombres viven en los DATOS, nunca en este código.
 import { nuevoEvento } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
-import { T_PRODUCTO, T_PRECIO, T_CLIENTE, T_PROVEEDOR, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, CLIENTE_GENERAL,
+import { T_PRODUCTO, T_PRECIO, T_CLIENTE, T_PROVEEDOR, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_SALDO_RANCHO, CLIENTE_GENERAL,
   catalogoDeBodega, clientesDeBodega, proveedoresDeBodega, precioEn } from "./bodega.js";
 
 const limpio = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
@@ -32,7 +33,7 @@ const kilos = (n) => Math.round(num(n) * 1000) / 1000;
 const dia = (s) => String(s || "").slice(0, 10);
 const esLista = (x) => Array.isArray(x);
 
-export const PARTES = { catalogo: "Productos y su precio de hoy", clientes: "Clientes", proveedores: "Proveedores", notas: "Lo que deben los clientes", saldos: "Lo que se debe a proveedores", historico: "Lo vendido antes, por mes" };
+export const PARTES = { catalogo: "Productos y su precio de hoy", clientes: "Clientes", proveedores: "Proveedores", notas: "Lo que deben los clientes", saldos: "Lo que se debe a proveedores", cuentaRancho: "La cuenta con el rancho, con el saldo del programa", historico: "Lo vendido antes, por mes" };
 
 export function esRespaldoDelPos(obj) {
   const d = obj && obj.data;
@@ -79,7 +80,10 @@ export function leerRespaldo(obj, { ranchos = null } = {}) {
     const suyos = {};
     for (const clase of clases) {
       const nombre = clases.length === 2 && clase === "terceros" ? `${limpio(p.name)} (comprado)` : limpio(p.name);
-      const x = { ...base, clave: `${pegado(p.name)}${clases.length === 2 ? "-" + clase : ""}`, nombre, clase, kilosEntraron: kilos(e[clase]), sinEntradas: !(e.rancho > 0 || e.terceros > 0), partido: clases.length === 2, costoInicial: clase === "terceros" ? costoDe.get(k) ?? null : null };
+      // Cómo se vende: «AJO #8» es el calibre #8 de AJO; lo demás va con su nombre. Los dos del mismo calibre (del
+      // rancho y comprado) comparten grupo y calibre, y en el ticket los dos dicen el nombre de siempre.
+      const cal = limpio(p.name).match(/^(.*\S)\s+(#\s*\d+\S*)$/), venta = { grupo: cal ? cal[1] : limpio(p.name), variante: cal ? cal[2].replace(/\s+/g, "") : "", enTicket: limpio(p.name) };
+      const x = { ...base, ...venta, clave: `${pegado(p.name)}${clases.length === 2 ? "-" + clase : ""}`, nombre, clase, kilosEntraron: kilos(e[clase]), sinEntradas: !(e.rancho > 0 || e.terceros > 0), partido: clases.length === 2, costoInicial: clase === "terceros" ? costoDe.get(k) ?? null : null };
       productos.push(x); suyos[clase] = x;
     }
     porNombre.set(k, suyos);
@@ -168,7 +172,7 @@ export function eventosDelRespaldo(lectura, { eventos = [], partes = Object.keys
   if (quiere("catalogo")) for (const p of lectura.productos) {
     if (!p.activo) continue;
     let id = cat.get(llave(p.nombre));
-    if (id) cuenta(saltado, "catalogo"); else { id = `bpant-${p.clave}`; cat.set(llave(p.nombre), id); mete("catalogo", `${T_PRODUCTO}-ant-${p.clave}`, T_PRODUCTO, { productoId: id, nombre: p.nombre, categoria: p.categoria, clase: p.clase, activo: true, ...(p.costoInicial ? { costoInicial: p.costoInicial } : {}), origen }); }
+    if (id) cuenta(saltado, "catalogo"); else { id = `bpant-${p.clave}`; cat.set(llave(p.nombre), id); mete("catalogo", `${T_PRODUCTO}-ant-${p.clave}`, T_PRODUCTO, { productoId: id, nombre: p.nombre, categoria: p.categoria, clase: p.clase, activo: true, grupo: p.grupo, ...(p.variante ? { variante: p.variante } : {}), enTicket: p.enTicket, ...(p.costoInicial ? { costoInicial: p.costoInicial } : {}), origen }); }
     idProducto.set(p.clave, id);
     if (p.precio && precioEn(eventos, id, corte).precio == null) mete("precios", `${T_PRECIO}-ant-${p.clave}`, T_PRECIO, { productoId: id, precio: p.precio, fecha: corte, origen });
   }
@@ -192,6 +196,8 @@ export function eventosDelRespaldo(lectura, { eventos = [], partes = Object.keys
   }
   if (quiere("saldos")) for (const s of lectura.saldos)
     mete("saldos", `${T_SALDO_PROVEEDOR}-${s.proveedorClave}-${corte}`, T_SALDO_PROVEEDOR, { proveedorId: idProveedor.get(s.proveedorClave), proveedor: s.proveedor, debe: s.debe, corte, origen });
+  if (quiere("cuentaRancho") && Math.abs(lectura.cuentaRancho.saldo) > 0.004)
+    mete("cuentaRancho", `${T_SALDO_RANCHO}-${corte}`, T_SALDO_RANCHO, { saldo: lectura.cuentaRancho.saldo, leCompro: lectura.cuentaRancho.leCompro, leAbono: lectura.cuentaRancho.leAbono, corte, origen });
   if (quiere("historico")) for (const m of lectura.historico)
     mete("historico", `${T_HISTORICO}-${m.mes}`, T_HISTORICO, { mes: m.mes, ventas: m.ventas, tickets: m.tickets, porForma: m.porForma, gastos: m.gastos, rancho: m.rancho, terceros: m.terceros, sinOrigen: m.sinOrigen, productos: m.productos, origen });
   return { ok: true, eventos: nuevos, hecho, saltado };

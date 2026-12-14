@@ -27,8 +27,8 @@ export const T_COBRO = "bod_cobro", T_ENTREGA = "bod_entrega", T_GASTO = "bod_ga
 // Etapa 3 (14 dic): proveedores, compras a terceros, lo que llega del rancho en consignación y las existencias.
 export const T_PROVEEDOR = "bod_proveedor", T_COMPRA = "bod_compra", T_PAGO_PROVEEDOR = "bod_pago_proveedor", T_ENTRADA = "bod_entrada", T_AJUSTE = "bod_ajuste", T_CONTEO = "bod_conteo";
 // Etapa 7 (14 dic): lo que ya se debía el día que se dejó el programa anterior. Saldos con fecha de corte: no son ventas ni compras.
-export const T_NOTA_ANTERIOR = "bod_nota_anterior", T_SALDO_PROVEEDOR = "bod_saldo_proveedor", T_HISTORICO = "bod_historico";
-export const TIPOS_DE_BODEGA = [T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
+export const T_NOTA_ANTERIOR = "bod_nota_anterior", T_SALDO_PROVEEDOR = "bod_saldo_proveedor", T_HISTORICO = "bod_historico", T_SALDO_RANCHO = "bod_saldo_rancho";
+export const TIPOS_DE_BODEGA = [T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
 export const esDeBodega = (tipo) => String(tipo || "").startsWith("bod_");
 
 export const CLASES = { rancho: "Del rancho (en consignación)", terceros: "De terceros (comprado)" };
@@ -57,6 +57,9 @@ export function catalogoDeBodega(eventos = []) {
     const antes = m.get(e.datos.productoId);
     m.set(e.datos.productoId, { id: e.datos.productoId, nombre: e.datos.nombre, categoria: e.datos.categoria || "", clase: e.datos.clase, activo: e.datos.activo !== false, desde: antes ? antes.desde : e.fecha,
       // El costo con que arranca lo comprado a terceros (viene del programa anterior): vale hasta la primera compra de aquí.
+      // Cómo se VENDE (14 dic): varios artículos se enseñan como uno solo («Ajo») con su calibre, y el mismo calibre
+      // puede ser del rancho o comprado. `enTicket` es el nombre que ve el cliente. Sin `grupo`, el artículo va solo.
+      grupo: e.datos.grupo || "", variante: e.datos.variante || "", enTicket: e.datos.enTicket || "",
       costoInicial: e.datos.costoInicial > 0 ? e.datos.costoInicial : (antes ? antes.costoInicial : null) ?? null, _evento: e.id, cambios: (antes ? antes.cambios : 0) + (antes ? 1 : 0) });
   }
   return [...m.values()].sort((a, b) => sinAcentos(a.categoria).localeCompare(sinAcentos(b.categoria)) || sinAcentos(a.nombre).localeCompare(sinAcentos(b.nombre)));
@@ -64,7 +67,7 @@ export function catalogoDeBodega(eventos = []) {
 export const categoriasDeBodega = (eventos = []) => [...new Set(catalogoDeBodega(eventos).map(p => p.categoria).filter(Boolean))];
 
 // Dar de alta un producto, o cambiarlo (con `productoId`). Dos productos activos no llevan el mismo nombre.
-export function guardarProducto({ eventos = [], productoId = "", nombre, categoria = "", clase, activo = true, quien, cuando, fecha, azar }) {
+export function guardarProducto({ eventos = [], productoId = "", nombre, categoria = "", clase, activo = true, grupo, variante, enTicket, quien, cuando, fecha, azar }) {
   const n = limpio(nombre);
   if (n.length < 2) return { ok: false, dice: "Falta el nombre del producto." };
   if (!CLASES[clase]) return { ok: false, dice: "Falta decir si el producto es del rancho o comprado a terceros." };
@@ -72,8 +75,11 @@ export function guardarProducto({ eventos = [], productoId = "", nombre, categor
   if (productoId && !actual) return { ok: false, dice: "Ese producto ya no está en el catálogo." };
   const otro = cat.find(p => p.id !== productoId && p.activo && sinAcentos(p.nombre) === sinAcentos(n));
   if (otro && activo !== false) return { ok: false, dice: `Ya hay un producto que se llama ${otro.nombre}.` };
-  const datos = { productoId: productoId || idNuevo("bp", cuando, azar), nombre: n, categoria: limpio(categoria), clase, activo: activo !== false };
-  if (actual && actual.nombre === datos.nombre && actual.categoria === datos.categoria && actual.clase === datos.clase && actual.activo === datos.activo) return { ok: false, dice: "No cambió nada." };
+  // Lo que no se dice al cambiar un producto se queda como estaba (activarlo no le quita su grupo ni su calibre).
+  const o = { grupo: limpio(grupo ?? actual?.grupo ?? ""), variante: limpio(variante ?? actual?.variante ?? ""), enTicket: limpio(enTicket ?? actual?.enTicket ?? "") };
+  if (o.variante && !o.grupo) return { ok: false, dice: "Para ponerle calibre o presentación falta decir dentro de qué producto se vende (por ejemplo: Ajo)." };
+  const datos = { productoId: productoId || idNuevo("bp", cuando, azar), nombre: n, categoria: limpio(categoria), clase, activo: activo !== false, ...(o.grupo ? { grupo: o.grupo } : {}), ...(o.variante ? { variante: o.variante } : {}), ...(o.enTicket ? { enTicket: o.enTicket } : {}) };
+  if (actual && actual.nombre === datos.nombre && actual.categoria === datos.categoria && actual.clase === datos.clase && actual.activo === datos.activo && actual.grupo === o.grupo && actual.variante === o.variante && actual.enTicket === o.enTicket) return { ok: false, dice: "No cambió nada." };
   return { ok: true, evento: nuevoEvento({ tipo: T_PRODUCTO, cuando, fecha, quien, azar, datos }) };
 }
 
@@ -177,7 +183,7 @@ export function renglonDe({ producto, kilos, precioDia, diferencia = null, preci
   final = Number.isFinite(final) && final > 0 ? centavos(final) : null;
   const dif = precio != null && precio !== "" && final != null && precioDia > 0 ? { tipo: "$", valor: sumarDinero(final, -precioDia) } : d;
   return {
-    productoId: producto?.id || "", nombre: producto?.nombre || "", clase: producto?.clase || "", categoria: producto?.categoria || "",
+    productoId: producto?.id || "", nombre: producto?.nombre || "", clase: producto?.clase || "", categoria: producto?.categoria || "", ...(producto?.enTicket ? { enTicket: producto.enTicket } : {}),
     kilos: Number.isFinite(k) ? Math.round(k * 1000) / 1000 : NaN, precioDia: precioDia == null ? null : centavos(precioDia), diferencia: dif, precio: final,
     importe: final != null && k > 0 ? multiplicarDinero(final, k) : null,
   };
@@ -275,7 +281,7 @@ export function ticketDe(venta, { negocio = "", direccion = "", leyenda = "", fm
   if (negocio) l.push(negocio);
   if (direccion) l.push(direccion);
   l.push(`Ticket ${venta.folio}`, `${venta.fecha}${hora ? " " + hora : ""}`, `Cliente: ${venta.cliente}`, "");
-  for (const r of venta.renglones || []) { l.push(r.nombre); l.push(`  ${r.kilos} kg x ${fmt(r.precio)} = ${fmt(r.importe)}`); }
+  for (const r of venta.renglones || []) { l.push(r.enTicket || r.nombre); l.push(`  ${r.kilos} kg x ${fmt(r.precio)} = ${fmt(r.importe)}`); }
   l.push("", `TOTAL ${fmt(venta.total)}`, `Pago: ${FORMAS_DE_PAGO[venta.formaPago] || venta.formaPago}`);
   if (venta.pagaCon != null) l.push(`Paga con ${fmt(venta.pagaCon)} · cambio ${fmt(venta.cambio)}`);
   if (venta.entrega === "por_entregar") l.push(`Por entregar${venta.quienLleva ? " · lleva " + venta.quienLleva : ""}`);

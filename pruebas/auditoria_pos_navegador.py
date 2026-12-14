@@ -359,10 +359,10 @@ with sync_playwright() as p:
     _it = lambda n, q, pr: {"productId": "x", "qty": q, "price": pr, "total": q * pr, "productSnapshot": {"name": n}}
     _v = lambda i, fo, f, cl, items, pm, st="Pagado": {"id": i, "folio": fo, "createdAt": f + "T15:00:00Z", "customer": {"name": cl, "phone": ""}, "items": items, "total": sum(x["total"] for x in items), "paymentMethod": pm, "collectionStatus": st}
     _resp = {"app": "Programa de prueba", "exportedAt": "2026-12-15T10:00:00Z", "data": {
-        "products": [{"id": "p1", "name": "AJO VIEJO", "category": "AJOS", "price": 90, "active": True}, {"id": "p2", "name": "CHILE INVENTADO", "category": "CHILES", "price": 150, "active": True}, {"id": "p3", "name": "Nuevo producto", "category": "General", "price": 0, "active": False}],
+        "products": [{"id": "p1", "name": "AJO VIEJO", "category": "AJOS", "price": 90, "active": True}, {"id": "p2", "name": "CHILE INVENTADO", "category": "CHILES", "price": 150, "active": True}, {"id": "p3", "name": "Nuevo producto", "category": "General", "price": 0, "active": False}, {"id": "p4", "name": "BULBO #8", "category": "AJOS", "price": 70, "active": True}, {"id": "p5", "name": "BULBO #10", "category": "AJOS", "price": 75, "active": True}],
         "customers": [{"id": "c1", "name": "CLIENTE DEL PROGRAMA", "phone": "", "active": True}, {"id": "c2", "name": "CLIENTE SIN DEUDA", "phone": "", "active": True}],
         "suppliers": [{"id": "s1", "name": "BODEGA RANCHO", "active": True}, {"id": "s2", "name": "RANCHEROS", "active": True}],
-        "inventoryLots": [_lote("l1", "AJO VIEJO", "BODEGA RANCHO", 100), _lote("l2", "AJO VIEJO", "RANCHEROS", 40), _lote("l3", "CHILE INVENTADO", "RANCHEROS", 10)],
+        "inventoryLots": [_lote("l1", "AJO VIEJO", "BODEGA RANCHO", 100), _lote("l2", "AJO VIEJO", "RANCHEROS", 40), _lote("l3", "CHILE INVENTADO", "RANCHEROS", 10), _lote("l4", "BULBO #8", "BODEGA RANCHO", 30), _lote("l5", "BULBO #8", "RANCHEROS", 30), _lote("l6", "BULBO #10", "RANCHEROS", 30)],
         "sales": [_v("v1", 1, "2026-06-10", "Cliente general", [_it("AJO VIEJO", 10, 90)], "Efectivo"), _v("v2", 2, "2026-07-11", "CLIENTE DEL PROGRAMA", [_it("AJO VIEJO", 20, 88)], "Credito", "Credito")],
         "debtPayments": [{"id": "a1", "targetSaleId": "v2", "amount": 760}],
         "inventoryMovements": [{"id": "m1", "type": "Venta", "saleId": "v1", "itemName": "AJO VIEJO", "lotUsages": [{"lotId": "l1", "qty": 10}]}, {"id": "m2", "type": "Venta", "saleId": "v2", "itemName": "AJO VIEJO", "lotUsages": [{"lotId": "l1", "qty": 15}, {"lotId": "l2", "qty": 5}]}],
@@ -378,8 +378,9 @@ with sync_playwright() as p:
     gr = Ad2.get_by_label("Cuáles son el rancho")
     caso("propone como rancho al que se llama así, y RANCHEROS no", gr.get_by_role("button", name=re.compile("^BODEGA RANCHO")).get_attribute("aria-pressed") == "true" and gr.get_by_role("button", name=re.compile("^RANCHEROS")).get_attribute("aria-pressed") == "false", gr.inner_text())
     tp = plano(Ad2.get_by_label("Pasar los datos del programa anterior").inner_text())
-    caso("avisa que un producto que llegó de los dos lados pasa como dos, y que el que ya existe se respeta", "AJO VIEJO (comprado)" in tp and "1 ya están" in tp, tp[-900:])
-    caso("la cuenta con el rancho del programa se enseña y dice que no se pasa", "Esto NO se pasa" in Ad2.get_by_label("La cuenta con el rancho en el programa anterior").inner_text() and "$6,000" in Ad2.get_by_label("La cuenta con el rancho en el programa anterior").inner_text())
+    caso("avisa que un producto que llegó de los dos lados pasa como dos, y que el que ya existe se respeta", "al vender sale un solo botón por producto" in tp and "1 ya están" in tp, tp[-900:])
+    saldo_antes = M.get_by_label("Saldo con el rancho").inner_text() if M.get_by_label("Saldo con el rancho").count() else ""
+    caso("la cuenta con el rancho del programa se enseña con su saldo, y dice que con ése se empieza", "empieza con ese saldo" in Ad2.get_by_label("La cuenta con el rancho en el programa anterior").inner_text() and "$6,000" in Ad2.get_by_label("La cuenta con el rancho en el programa anterior").inner_text() and "el rancho tiene dinero de la bodega" in Ad2.get_by_label("La cuenta con el rancho en el programa anterior").inner_text() and "$1,000" in Ad2.get_by_label("La cuenta con el rancho en el programa anterior").inner_text())
     Ad2.get_by_role("button", name="Pasar lo marcado").click(); Ad2.wait_for_timeout(900)
     caso("al pasarlo dice qué pasó y que las existencias se cuentan", "Pasado:" in cuerpo(Ad2) and "1 notas por cobrar" in cuerpo(Ad2) and "Contar lo que hay" in cuerpo(Ad2), cuerpo(Ad2)[:500])
     caso("subió", subio(Ad2, 90))
@@ -427,6 +428,33 @@ with sync_playwright() as p:
     caso("en la nube: dos entregas (una en efectivo, una a crédito) y UN solo cobro nuevo", sorted(x.get("quedo", "") for x in en)[-2:] == ["credito", "efectivo"] and len(de_tipo("bod_cobro")) == cobros_antes + 1, [en[-2:], len(de_tipo("bod_cobro")), cobros_antes])
     pestana(Bo3, "Caja"); Bo3.wait_for_timeout(400)
     caso("el efectivo que trajo el repartidor cuenta en la caja del día", "Cobros de notas en efectivo" in cuerpo(Bo3) or "cobros" in cuerpo(Bo3).lower(), cuerpo(Bo3)[:500])
+
+    # ── 21. Se vende por producto: un botón, su calibre y si es de Agroselectos ──
+    sr = [datos(x) for x in de_tipo("bod_saldo_rancho")]
+    caso("en la nube: la cuenta con el rancho arrancó con el saldo del programa", len(sr) == 1 and sr[0]["saldo"] == -1000 and sr[0]["corte"] == "2026-12-15", sr)
+    pestana(Bo3, "Vender"); Bo3.wait_for_timeout(500); pr = Bo3.get_by_label("Productos")
+    caso("al vender sale un botón por producto, no uno por calibre ni por dueño", pr.get_by_role("button", name="Agregar BULBO", exact=True).count() == 1 and "2 calibres" in pr.inner_text() and pr.get_by_role("button", name=re.compile("BULBO #")).count() == 0 and pr.get_by_role("button", name=re.compile("comprado")).count() == 0, pr.inner_text()[:600])
+    toques.clear(); tocar(Bo3, pr.get_by_role("button", name="Agregar BULBO", exact=True), "el producto"); Bo3.wait_for_timeout(250)
+    cal = Bo3.get_by_label("Calibre de BULBO")
+    caso("el renglón trae sus calibres para escoger", cal.count() == 1 and [b.inner_text() for b in cal.get_by_role("button").all()] == ["#8", "#10"], cal.inner_text() if cal.count() else cuerpo(Bo3)[:500])
+    if cal.get_by_role("button", name="#10").get_attribute("aria-pressed") != "true": tocar(Bo3, cal.get_by_role("button", name="#10"), "el calibre")
+    caso("al mover el calibre el precio se mueve solo al suyo", Bo3.get_by_label("Precio de BULBO #10", exact=True).input_value() == "75" and Bo3.get_by_label("BULBO #10 es de Agroselectos").count() == 0, cuerpo(Bo3)[:700])
+    tocar(Bo3, Bo3.get_by_label("Calibre de BULBO").get_by_role("button", name="#8"), "el calibre"); Bo3.wait_for_timeout(250)
+    ag = Bo3.get_by_label("BULBO #8 es de Agroselectos")
+    caso("el calibre que hay del rancho y comprado pregunta si es de Agroselectos; sin mercancía del rancho anotada nace sin marcar", Bo3.get_by_label("Precio de BULBO #8 (comprado)", exact=True).input_value() == "70" and ag.count() == 1 and not ag.is_checked(), cuerpo(Bo3)[:700])
+    tocar(Bo3, ag, "es de Agroselectos"); Bo3.wait_for_timeout(250)
+    caso("se puede marcar aunque no haya anotado, con su advertencia, y el precio sigue siendo el del calibre", Bo3.get_by_label("BULBO #8 es de Agroselectos").is_checked() and "no se ha anotado ni contado" in cuerpo(Bo3) and Bo3.get_by_label("Precio de BULBO #8", exact=True).input_value() == "70", cuerpo(Bo3)[:900])
+    Bo3.get_by_label("Kilos de BULBO #8", exact=True).fill("3"); Bo3.wait_for_timeout(150)
+    tocar(Bo3, Bo3.get_by_role("button", name="Cobrar: Efectivo"), "cobrar"); Bo3.wait_for_timeout(500)
+    tk = Bo3.get_by_label("Ticket").inner_text(); mal = [x for x in toques if not x[1]]
+    caso("el ticket dice el nombre de siempre, sin «comprado» ni de quién es, y ningún toque pidió deslizar", "BULBO #8" in tk and "comprado" not in tk and "$210" in tk and not mal, [tk, toques])
+    caso("subió", subio(Bo3, 60)); ul = max((datos(x) for x in de_tipo("bod_venta")), key=lambda d: d["folio"] if "BULBO" in str(d["renglones"]) else "")
+    caso("en la nube: lo vendido quedó como producto del rancho, con su importe", ul["renglones"][0]["clase"] == "rancho" and ul["renglones"][0]["nombre"] == "BULBO #8" and ul["renglones"][0]["importe"] == 210, ul["renglones"])
+    Bo3.get_by_role("button", name="Otra venta").click(); pestana(Bo3, "Precios del día"); Bo3.wait_for_timeout(400); pd = Bo3.get_by_label("Precios del día")
+    caso("los precios del día van uno por calibre, no uno por dueño", pd.get_by_label("Precio de hoy de BULBO #8", exact=True).count() == 1 and "comprado" not in pd.inner_text(), pd.inner_text()[:700])
+    pd.get_by_label("Precio de hoy de BULBO #8", exact=True).fill("72"); pd.get_by_role("button", name="Guardar 1 precio").click(); Bo3.wait_for_timeout(500)
+    caso("subió", subio(Bo3, 60)); pb = [datos(x) for x in de_tipo("bod_precio") if "BULBO #8" in datos(x).get("nombre", "") and datos(x)["precio"] == 72]
+    caso("y al cambiarlo quedan iguales el de Agroselectos y el comprado", len(pb) == 2, pb)
     Bo.get_by_role("button", name="Salir").click()
     for _ in range(20):
         Bo.wait_for_timeout(500)
