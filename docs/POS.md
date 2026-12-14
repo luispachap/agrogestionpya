@@ -257,3 +257,43 @@ del rancho (resultado, flujo, cierre de mes), y hay prueba.
 - **No construido**: juntar bodega + rancho en una sola cifra de Agroselectos. Antes hay que saber cómo se capturan hoy
   en el rancho las transferencias de clientes de la bodega (si alguien las anota como ingreso, se contarían dos veces).
 - Recorrido: `auditoria_pos` (117). Pruebas: `cuentaBodega.test.js` (12).
+
+## El respaldo del programa anterior y lo que contestó Benito (14 dic)
+
+Llegaron el respaldo («Descargar respaldo»), el Excel auxiliar de diciembre y sus respuestas. **Ninguno va al
+repositorio** (traen clientes, teléfonos, importes y la contraseña cifrada del usuario).
+
+**El respaldo es UN archivo JSON con todo** (`data`): `products`, `customers`, `sales` (con sus renglones, costo y
+utilidad por renglón, forma de pago, estado de cobro, quién entregó), `debtPayments` (abonos, cada uno apunta a su
+nota), `expenses`, `inventoryItems`, `inventoryLots` (cada entrada con su proveedor, fecha y costo), `inventoryMovements`
+(cada venta dice de qué lotes salió: `lotUsages`), `suppliers`, `supplierPurchases`, `supplierPayments`, `cashOpenings`,
+`cashClosures`, `employees`, `payrollEntries`, `users` y `settings`. Se puede leer entero, sin IA. Empieza a mediados de
+mayo de 2026; el inventario se aplica a las ventas desde junio.
+
+Lo que eso permite en la etapa de pasar los datos:
+- Productos, clientes y proveedores: tal cual. Hay productos de prueba («Nuevo producto») e inactivos: no pasan solos.
+- Lo que debe cada cliente: las notas sin pagar, una por una (son pocas). Entran con fecha de corte.
+- Lo que se debe a cada proveedor de terceros: comprado − pagado, con fecha de corte.
+- Existencias: NO se copian del programa; se arrancan con conteo físico (regla de siempre). El programa sirve de comparación.
+- **De quién era lo vendido**: como cada venta dice de qué lote salió y cada lote dice su proveedor, se sabe qué se
+  vendió del rancho y qué de terceros, por producto y por mes. Es la base del histórico por canal.
+- Ventas, abonos, gastos y cierres de antes: al HISTÓRICO; no crean ventas, cobros ni gastos de hoy.
+- La contraseña del usuario (viene cifrada) no se lee ni se pasa.
+
+**Cómo lleva el programa al rancho** (confirma lo supuesto): el rancho es el proveedor «BODEGA RANCHO». Lo que llega
+entra como compra a un precio por kilo (más bajo que el de los rancheros de fuera). Los ABONOS a ese proveedor son: las
+transferencias de clientes (la nota del abono dice de qué cliente), y el efectivo que se manda o se deposita al rancho.
+Por eso su saldo sale «a favor» y revuelto con los proveedores de verdad. En AgroGestión eso es la cuenta con el rancho.
+
+**Lo que contestó Benito:**
+- El efectivo que se manda o se deposita al rancho se anota como abono a «Bodega Rancho». → En la cuenta con el rancho,
+  el efectivo depositado al banco TAMBIÉN es dinero que el rancho ya tiene (falta cambiarlo: hoy va aparte).
+- No ha habido devoluciones de clientes. La merma o pérdida de peso del ajo se ajusta en el inventario.
+- Pedidos por teléfono: se alista, lo lleva uno de los muchachos, se hace el ticket como «pendiente de pago» y al
+  regresar con el efectivo se cambia a pagado; si el cliente firma, queda a crédito. → Hace falta el estado «en reparto»
+  con quién lo lleva, y cobrarlo al regresar de un toque.
+- No hay anticipos de clientes. No hay tope de crédito: los mayoristas se consultan con Miguel caso por caso.
+- No sabe cómo calcula el programa la utilidad.
+- Gastos fijos: luz, internet y mantenimiento de la bodega. Los demás de diario: lonches, viáticos, bolsas, comisiones.
+- «Resumen» casi no lo usa: sólo al hacer inventario físico. Dice que eso es todo lo que usa del programa.
+- El respaldo lo sube a su WhatsApp a diario o cada semana.
