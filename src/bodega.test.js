@@ -296,3 +296,145 @@ test("lo_que_llega_despues_de_cerrar_se_ve_contra_la_foto_y_cerrar_otra_vez_es_o
   const c2 = mete(ev, cerrarCaja({ eventos: ev, contado: 847, ...at(D1, "23:50") }));
   assert.equal(c2.datos.version, 2); assert.equal(cierresGuardados(ev).length, 2); assert.equal(fondoDe(ev, D2).monto, 847);
 });
+
+// ── Etapa 3: proveedores, compras, lo del rancho y las existencias ─────────────────────────────────────────
+import {
+  guardarProveedor, proveedoresDeBodega, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, recibirDelRancho,
+  ajustarExistencia, contarExistencia, existenciasDeBodega, existenciaDe, margenDe, historialDeCompra, movimientosDe,
+} from "./bodega.js";
+
+function bodegaConCompras() {
+  let evs = [], n = 0;
+  const sello = (fecha, hora = "10:00") => ({ eventos: evs, quien: { id: "u1", nombre: "Encargado de prueba" }, cuando: `${fecha}T${hora}:${String(n++ % 60).padStart(2, "0")}.000Z`, fecha, azar: 0.1 + (n % 80) / 100 });
+  const mete = (r) => { assert.ok(r.ok, r.dice); evs = [...evs, r.evento]; return r.evento; };
+  const chile = mete(guardarProducto({ ...sello("2026-12-01"), nombre: "Chile guajillo", categoria: "Chiles", clase: "terceros" })).datos.productoId;
+  const ajo = mete(guardarProducto({ ...sello("2026-12-01"), nombre: "Ajo del 8", categoria: "Ajo", clase: "rancho" })).datos.productoId;
+  mete(ponerPrecio({ ...sello("2026-12-01"), productoId: chile, precio: 120 }));
+  mete(ponerPrecio({ ...sello("2026-12-01"), productoId: ajo, precio: 77 }));
+  const prov = mete(guardarProveedor({ ...sello("2026-12-01"), nombre: "Proveedor de chiles" })).datos.proveedorId;
+  return { get evs() { return evs; }, sello, mete, chile, ajo, prov };
+}
+
+test("lo_del_rancho_no_se_compra_y_lo_de_terceros_no_llega_del_rancho", () => {
+  const b = bodegaConCompras();
+  const c = registrarCompra({ ...b.sello("2026-12-02"), proveedorId: b.prov, pago: "caja", renglones: [{ productoId: b.ajo, kilos: 10, precio: 60 }] });
+  assert.equal(c.ok, false); assert.match(c.dice, /consignación/);
+  const r = recibirDelRancho({ ...b.sello("2026-12-02"), productoId: b.chile, kilos: 10 });
+  assert.equal(r.ok, false); assert.match(r.dice, /terceros/);
+});
+
+test("la_existencia_se_calcula_de_compras_llegadas_ventas_y_ajustes_y_puede_quedar_en_negativo", () => {
+  const b = bodegaConCompras();
+  b.mete(registrarCompra({ ...b.sello("2026-12-02"), proveedorId: b.prov, pago: "transferencia", renglones: [{ productoId: b.chile, kilos: 50, precio: 80 }] }));
+  b.mete(recibirDelRancho({ ...b.sello("2026-12-02"), productoId: b.ajo, kilos: 145, cajas: 10, origen: "viaje del martes" }));
+  b.mete(prepararVenta({ ...b.sello("2026-12-03"), renglones: [{ productoId: b.chile, kilos: 12.5 }, { productoId: b.ajo, kilos: 14.5 }], formaPago: "efectivo" }));
+  b.mete(ajustarExistencia({ ...b.sello("2026-12-03", "11:00"), productoId: b.ajo, kilos: 2, causa: "merma" }));
+  let x = existenciasDeBodega(b.evs, "2026-12-03");
+  assert.equal(x.find(p => p.productoId === b.chile).kilos, 37.5);
+  assert.equal(x.find(p => p.productoId === b.ajo).kilos, 128.5);
+  // Vender más de lo que hay no se bloquea: avisa y queda en negativo, a la vista.
+  const v = prepararVenta({ ...b.sello("2026-12-04"), renglones: [{ productoId: b.chile, kilos: 40 }], formaPago: "efectivo" });
+  assert.ok(v.ok); assert.ok(v.avisos.some(a => /negativo/.test(a)));
+  b.mete(v);
+  x = existenciaDe(b.evs, b.chile, "2026-12-04");
+  assert.equal(x.kilos, -2.5); assert.equal(x.negativo, true);
+});
+
+test("una_venta_cancelada_regresa_los_kilos_y_una_compra_cancelada_los_quita", () => {
+  const b = bodegaConCompras();
+  const compra = b.mete(registrarCompra({ ...b.sello("2026-12-02"), proveedorId: b.prov, pago: "caja", renglones: [{ productoId: b.chile, kilos: 30, precio: 80 }] }));
+  const venta = b.mete(prepararVenta({ ...b.sello("2026-12-03"), renglones: [{ productoId: b.chile, kilos: 10 }], formaPago: "efectivo" }));
+  assert.equal(existenciaDe(b.evs, b.chile).kilos, 20);
+  const c = cancelarVenta(venta, { motivo: "se equivocó de producto", quien: { id: "u1", nombre: "x" }, cuando: "2026-12-03T12:00:00.000Z" });
+  let evs = b.evs.map(e => e.id === venta.id ? c.evento : e);
+  assert.equal(existenciaDe(evs, b.chile).kilos, 30);
+  const c2 = cancelarEvento(compra, { motivo: "no llegó", quien: { id: "u1", nombre: "x" }, cuando: "2026-12-03T12:05:00.000Z" });
+  evs = evs.map(e => e.id === compra.id ? c2.evento : e);
+  assert.equal(existenciaDe(evs, b.chile).kilos, 0);
+  assert.equal(existenciaDe(evs, b.chile).seSabe, false, "sin compra ni conteo, de ese producto no se sabe cuánto hay");
+});
+
+test("el_conteo_es_absoluto_dos_conteos_iguales_no_ajustan_dos_veces_y_dice_cuanto_diferia", () => {
+  const b = bodegaConCompras();
+  b.mete(registrarCompra({ ...b.sello("2026-12-02"), proveedorId: b.prov, pago: "caja", renglones: [{ productoId: b.chile, kilos: 50, precio: 80 }] }));
+  b.mete(prepararVenta({ ...b.sello("2026-12-03"), renglones: [{ productoId: b.chile, kilos: 10 }], formaPago: "efectivo" }));
+  b.mete(contarExistencia({ ...b.sello("2026-12-04", "09:00"), productoId: b.chile, kilos: 38 }));
+  let x = existenciaDe(b.evs, b.chile);
+  assert.equal(x.kilos, 38); assert.equal(x.ultimoConteo.habia, 40); assert.equal(x.ultimoConteo.diferencia, -2);
+  b.mete(contarExistencia({ ...b.sello("2026-12-04", "09:30"), productoId: b.chile, kilos: 38 }));
+  x = existenciaDe(b.evs, b.chile);
+  assert.equal(x.kilos, 38); assert.equal(x.ultimoConteo.diferencia, 0);
+  // Lo vendido después del conteo sigue bajando.
+  b.mete(prepararVenta({ ...b.sello("2026-12-04", "15:00"), renglones: [{ productoId: b.chile, kilos: 8 }], formaPago: "efectivo" }));
+  assert.equal(existenciaDe(b.evs, b.chile).kilos, 30);
+  assert.equal(contarExistencia({ ...b.sello("2026-12-05"), productoId: b.chile, kilos: "" }).ok, false);
+});
+
+test("de_un_producto_sin_entradas_ni_conteo_no_se_dice_cuanto_hay", () => {
+  const b = bodegaConCompras();
+  b.mete(prepararVenta({ ...b.sello("2026-12-03"), renglones: [{ productoId: b.ajo, kilos: 20 }], formaPago: "efectivo" }));
+  const x = existenciaDe(b.evs, b.ajo, "2026-12-03");
+  assert.equal(x.seSabe, false); assert.equal(x.seAcaba, false); assert.equal(x.semanasQueAlcanza, null);
+  // Y una venta de ese producto no avisa de "negativo": no hay con qué saberlo.
+  const v = prepararVenta({ ...b.sello("2026-12-04"), renglones: [{ productoId: b.ajo, kilos: 5 }], formaPago: "efectivo" });
+  assert.ok(!v.avisos.some(a => /negativo/.test(a)));
+});
+
+test("el_costo_de_lo_comprado_es_el_promedio_y_el_margen_solo_se_dice_de_terceros", () => {
+  const b = bodegaConCompras();
+  b.mete(registrarCompra({ ...b.sello("2026-12-02"), proveedorId: b.prov, pago: "caja", renglones: [{ productoId: b.chile, kilos: 10, precio: 80 }] }));
+  b.mete(registrarCompra({ ...b.sello("2026-12-03"), proveedorId: b.prov, pago: "caja", renglones: [{ productoId: b.chile, kilos: 30, precio: 100 }] }));
+  assert.equal(existenciaDe(b.evs, b.chile).costo, 95);
+  const m = margenDe(b.evs, b.chile, "2026-12-03");
+  assert.equal(m.porKilo, 25); assert.equal(m.abajoDelCosto, false);
+  b.mete(recibirDelRancho({ ...b.sello("2026-12-03"), productoId: b.ajo, kilos: 100 }));
+  assert.equal(margenDe(b.evs, b.ajo, "2026-12-03"), null, "de lo del rancho todavía no se sabe el costo");
+  assert.equal(historialDeCompra(b.evs, b.chile).length, 2);
+  // Vender abajo del costo avisa y no bloquea.
+  const v = prepararVenta({ ...b.sello("2026-12-04"), renglones: [{ productoId: b.chile, kilos: 1, precio: 90 }], formaPago: "efectivo" });
+  assert.ok(v.ok); assert.ok(v.avisos.some(a => /abajo del costo/.test(a)));
+});
+
+test("a_un_proveedor_se_le_debe_lo_comprado_a_credito_menos_lo_abonado_y_no_se_le_paga_de_mas", () => {
+  const b = bodegaConCompras();
+  b.mete(registrarCompra({ ...b.sello("2026-12-02"), proveedorId: b.prov, pago: "credito", renglones: [{ productoId: b.chile, kilos: 100, precio: 80 }] }));
+  b.mete(registrarCompra({ ...b.sello("2026-12-03"), proveedorId: b.prov, pago: "caja", renglones: [{ productoId: b.chile, kilos: 10, precio: 80 }] }));
+  assert.equal(saldosDeProveedores(b.evs, "2026-12-05")[0].debe, 8000);
+  assert.equal(pagarAProveedor({ ...b.sello("2026-12-05"), proveedorId: b.prov, monto: 9000, medio: "caja" }).ok, false);
+  const p = b.mete(pagarAProveedor({ ...b.sello("2026-12-05"), proveedorId: b.prov, monto: 3000, medio: "caja" }));
+  assert.equal(p.datos.quedaDebiendo, 5000);
+  assert.equal(saldosDeProveedores(b.evs, "2026-12-05")[0].debe, 5000);
+  b.mete(pagarAProveedor({ ...b.sello("2026-12-06"), proveedorId: b.prov, monto: 5000, medio: "transferencia" }));
+  assert.equal(saldosDeProveedores(b.evs).length, 0);
+  assert.equal(pagarAProveedor({ ...b.sello("2026-12-06"), proveedorId: b.prov, monto: 1, medio: "caja" }).ok, false);
+});
+
+test("lo_comprado_y_lo_pagado_a_proveedores_con_efectivo_baja_lo_esperado_en_la_caja", () => {
+  const b = bodegaConCompras();
+  b.mete(ponerFondo({ ...b.sello("2026-12-02", "08:00"), monto: 5000 }));
+  b.mete(registrarCompra({ ...b.sello("2026-12-02"), proveedorId: b.prov, pago: "caja", renglones: [{ productoId: b.chile, kilos: 10, precio: 80 }] }));
+  b.mete(registrarCompra({ ...b.sello("2026-12-02"), proveedorId: b.prov, pago: "credito", renglones: [{ productoId: b.chile, kilos: 20, precio: 80 }] }));
+  b.mete(registrarCompra({ ...b.sello("2026-12-02"), proveedorId: b.prov, pago: "transferencia", renglones: [{ productoId: b.chile, kilos: 5, precio: 80 }] }));
+  b.mete(pagarAProveedor({ ...b.sello("2026-12-02", "12:00"), proveedorId: b.prov, monto: 600, medio: "caja" }));
+  const c = cajaDelDia(b.evs, "2026-12-02");
+  assert.equal(c.comprasDeCaja, 800); assert.equal(c.pagosDeCaja, 600); assert.equal(c.esperado, 3600);
+});
+
+test("un_ajuste_pide_causa_y_otra_cosa_pide_decir_que_paso_y_hacia_donde", () => {
+  const b = bodegaConCompras();
+  assert.equal(ajustarExistencia({ ...b.sello("2026-12-02"), productoId: b.chile, kilos: 2, causa: "" }).ok, false);
+  assert.equal(ajustarExistencia({ ...b.sello("2026-12-02"), productoId: b.chile, kilos: 2, causa: "otro", nota: "" }).ok, false);
+  assert.equal(ajustarExistencia({ ...b.sello("2026-12-02"), productoId: b.chile, kilos: 2, causa: "otro", nota: "se encontró un costal" }).ok, false);
+  assert.equal(b.mete(ajustarExistencia({ ...b.sello("2026-12-02"), productoId: b.chile, kilos: 2, causa: "otro", sube: true, nota: "se encontró un costal" })).datos.kilos, 2);
+  assert.equal(b.mete(ajustarExistencia({ ...b.sello("2026-12-02"), productoId: b.chile, kilos: 3, causa: "no_se_sabe" })).datos.kilos, -3);
+  assert.equal(b.mete(ajustarExistencia({ ...b.sello("2026-12-02"), productoId: b.chile, kilos: 1, causa: "devolucion_cliente" })).datos.kilos, 1);
+  assert.equal(movimientosDe(b.evs, b.chile).length, 3);
+});
+
+test("se_acaba_segun_lo_que_se_vende_por_semana_no_un_numero_fijo", () => {
+  const b = bodegaConCompras();
+  b.mete(registrarCompra({ ...b.sello("2026-12-01"), proveedorId: b.prov, pago: "caja", renglones: [{ productoId: b.chile, kilos: 100, precio: 80 }] }));
+  for (const d of ["02", "03", "04", "05", "06", "07"]) b.mete(prepararVenta({ ...b.sello(`2026-12-${d}`), renglones: [{ productoId: b.chile, kilos: 15 }], formaPago: "efectivo" }));
+  const x = existenciaDe(b.evs, b.chile, "2026-12-07");
+  assert.equal(x.kilos, 10); assert.equal(x.porSemana, 90); assert.equal(x.seAcaba, true);
+});

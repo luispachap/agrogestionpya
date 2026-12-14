@@ -1612,6 +1612,13 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
 
 **Cuánto se prueba antes de publicar (Luis, 9 dic: «no podría ser una parte nomás de lo que se mueve, y ya al terminar
 una fase hacer completo»).** Tres niveles:
+- **El punto de venta, etapa 3 (14 dic; `bodega.js`, pestañas Compras y Existencias).** Proveedores sólo terceros (**el
+  rancho no es un proveedor**); `bod_compra` es el ÚNICO lugar de una compra (kilos + deuda si fue a crédito; lo del rancho
+  no se compra); `bod_entrada` = lo que llega del rancho en consignación, **sin precio**; `bod_ajuste` siempre con causa;
+  `bod_conteo` absoluto y a ciegas. **La existencia se CALCULA** (`existenciasDeBodega`), puede quedar en negativo y sin
+  entradas ni conteo es «sin contar», nunca cero; vender más de lo que hay o abajo del costo AVISA y no bloquea. Lo
+  comprado o pagado a proveedores con efectivo baja `cajaDelDia`. De lo del rancho no se dice margen hasta que exista la
+  cuenta rancho–bodega. Recorrido: `auditoria_pos` (104).
 - **Parte corta y se publica** (15–20 min): cambio de apariencia o de una sola pantalla que NO toca dinero, permisos,
   entrada, sincronización ni la base. Es: `npm test`, la compilación, el recorrido de lo que se movió y los generales
   `recorrido`, `menu`, `facilidad`, `entrada`, `entrega`, `sinsenal`, `version` y `pantallas`.

@@ -203,3 +203,24 @@ Cada etapa: batería completa antes de publicar. Falta para cerrar el diseño: e
 - **«Rancheros» es un proveedor distinto: NO es el rancho.** Las compras de ajo a «Rancheros» de los videos
   (a $63, $77, $87) son compras a terceros. El rancho en el programa anterior es «Bodega Rancho».
 - La impresora de tickets es la Epson TM-m30III. De la báscula no se sabe marca ni modelo.
+
+## Etapa 3 construida (14 dic): compras, proveedores y existencias
+
+- **Proveedores** (`bod_proveedor`): sólo terceros. El rancho no es un proveedor.
+- **Compras** (`bod_compra`): UN solo lugar. Renglones en kilos con su precio; se paga con efectivo de la caja, por
+  transferencia o a crédito. Mete los kilos a las existencias y, si fue a crédito, la deuda. Lo del rancho no se puede comprar.
+- **Lo que se debe a proveedores** (`saldosDeProveedores`, `bod_pago_proveedor`): lo comprado a crédito menos lo abonado;
+  no deja pagar de más. Lo pagado o comprado con efectivo baja lo esperado en la caja.
+- **Llegó del rancho** (`bod_entrada`): kilos de un producto del rancho, en consignación, SIN precio. Su costo
+  (producción + flete) llega con la cuenta rancho–bodega (etapa siguiente); mientras, de lo del rancho no se dice margen.
+- **Existencias** (`existenciasDeBodega`): se calculan de compras, llegadas, ventas, ajustes y conteos, en el orden en
+  que pasaron. Sin ninguna entrada ni conteo dice "sin contar", no cero. Puede quedar en negativo (se dice; vender no
+  se bloquea). "Se acaba" sale de lo que se vende por semana (últimos 28 días), no de un número fijo.
+- **Conteo** (`bod_conteo`): absoluto y a ciegas (lo anotado se enseña después de guardar). Así se pone el inventario inicial.
+- **Merma o devolución** (`bod_ajuste`): siempre con causa; "no se sabe" es una causa.
+- **Costo promedio y margen** de lo de terceros (`margenDe`); vender abajo del costo avisa y no bloquea.
+- Las funciones 23–27 de la lista del programa anterior (proveedores, inventario en kilos, aviso de que se acaba,
+  entrada por compra con recibo) quedan cubiertas. Recorrido: `auditoria_pos` (104).
+
+Falta: la cuenta rancho–bodega y los resultados por célula y por canal; "Resumen"; la gente de la bodega en Pagos al
+personal; pedir factura; pasar los datos del programa anterior.

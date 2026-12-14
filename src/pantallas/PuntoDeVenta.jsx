@@ -15,6 +15,8 @@ import {
   CLASES, FORMAS_DE_PAGO, POR_COBRAR, CLIENTE_GENERAL, DIFERENCIAS_RAPIDAS,
   cuentasPorCobrar, saldoDeCliente, cobrar, ventasPorEntregar, entregar, registrarGasto, gastosDe, categoriasDeGasto, resumenDeGastos,
   retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO,
+  proveedoresDeBodega, guardarProveedor, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, pagosAProveedoresDe, recibirDelRancho,
+  ajustarExistencia, contarExistencia, existenciasDeBodega, movimientosDe, margenDe, PAGOS_DE_COMPRA, MEDIOS_DE_PAGO_A_PROVEEDOR, CAUSAS_DE_AJUSTE,
 } from "../bodega.js";
 
 // Quién vende y cambia precios: la administración y quien manda en la bodega. Los demás, si la ven, sólo leen.
@@ -46,7 +48,7 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
   const negocio = useMemo(() => negocioDe(eventos), [eventos]);
   const cambia = (t) => { setTab(t); setDice(""); setHecho(""); };
 
-  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"]] : []), ["caja", "Caja"], ["ventas", "Ventas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
+  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"], ["compras", "Compras"]] : []), ["existencias", "Existencias"], ["caja", "Caja"], ["ventas", "Ventas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
   // Cancelar un hecho de la bodega (un cobro, un gasto, un retiro): con su porqué, y se queda a la vista.
   const cancelarHecho = async (evento, que) => {
     const motivo = await pedirTexto(`¿Por qué se cancela ${que}? Queda escrito con tu nombre; no se borra.`); if (!motivo || !motivo.trim()) return;
@@ -64,6 +66,8 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
       {tab === "precios" && <Precios {...{ eventos, hoy, add, sello, setHecho, dice, setDice }} />}
       {tab === "cobrar" && <PorCobrar {...{ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "gastos" && <Gastos {...{ eventos, hoy, add, sello, setHecho, dice, setDice, cancelarHecho }} />}
+      {tab === "compras" && <Compras {...{ eventos, catalogo, hoy, add, sello, setHecho, dice, setDice, cancelarHecho }} />}
+      {tab === "existencias" && <Existencias {...{ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "caja" && <Caja {...{ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "ventas" && <Ventas {...{ eventos, hoy, add, upd, sello, session, puede, negocio }} />}
       {tab === "productos" && <Productos {...{ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, setDice }} />}
@@ -361,6 +365,167 @@ function Gastos({ eventos, hoy, add, sello, setHecho, dice, setDice, cancelarHec
   </>);
 }
 
+// ── Compras a terceros y lo que se les debe ─────────────────────────────────
+const kg = (n) => `${Number(n).toLocaleString("es-MX", { maximumFractionDigits: 3 })} kg`;
+function Compras({ eventos, catalogo, hoy, add, sello, setHecho, dice, setDice, cancelarHecho }) {
+  const VACIA_C = { proveedorId: "", renglones: [], pago: "", comprobante: "", nota: "" };
+  const [f, setF] = useState(VACIA_C), [nuevoProv, setNuevoProv] = useState(null), [pago, setPago] = useState(null);
+  const proveedores = proveedoresDeBodega(eventos).filter(p => p.activo), deTerceros = catalogo.filter(p => p.activo && p.clase === "terceros");
+  const saldos = saldosDeProveedores(eventos, hoy), lista = comprasDe(eventos, { desde: sumarDias(hoy, -29), hasta: hoy }).reverse();
+  const pagos = pagosAProveedoresDe(eventos, { desde: sumarDias(hoy, -29), hasta: hoy }).reverse();
+  const total = f.renglones.reduce((t, r) => sumarDinero(t, (Number(r.kilos) > 0 && Number(r.precio) > 0) ? Math.round(Number(r.kilos) * Number(r.precio) * 100) / 100 : 0), 0);
+  const pon = (i, campo, v) => { setF({ ...f, renglones: f.renglones.map((r, j) => j === i ? { ...r, [campo]: v } : r) }); setDice(""); };
+  const agregar = (p) => { if (f.renglones.some(r => r.productoId === p.id)) return; const ult = comprasDe(eventos).filter(c => !c.cancelada).flatMap(c => c.renglones).filter(r => r.productoId === p.id).pop(); setF({ ...f, renglones: [...f.renglones, { productoId: p.id, nombre: p.nombre, kilos: "", precio: ult ? String(ult.precio) : "" }] }); setDice(""); };
+  const guardarProv = () => {
+    const x = guardarProveedor({ ...sello(), ...nuevoProv });
+    if (!x.ok) { setDice(x.dice); return; }
+    add("eventos", x.evento); setF({ ...f, proveedorId: x.evento.datos.proveedorId }); setNuevoProv(null); setDice("");
+  };
+  const guardar_ = () => {
+    const x = registrarCompra({ ...sello(), ...f });
+    if (!x.ok) { setDice(x.dice); return; }
+    add("eventos", x.evento); setF(VACIA_C); setDice("");
+    setHecho(`Compra anotada: ${kg(x.evento.datos.kilos)} a ${x.evento.datos.proveedor}, ${fmt(x.evento.datos.total)}. Ya entró a las existencias${x.evento.datos.pago === "credito" ? " y se le queda debiendo." : x.evento.datos.pago === "caja" ? " y bajó de lo esperado en la caja." : "."}`);
+  };
+  const pagar = () => {
+    const x = pagarAProveedor({ ...sello(), proveedorId: pago.proveedorId, monto: pago.monto, medio: pago.medio });
+    if (!x.ok) { setDice(x.dice); return; }
+    add("eventos", x.evento); setPago(null); setDice(""); setHecho(`Pago anotado: ${fmt(x.evento.datos.monto)} a ${x.evento.datos.proveedor}. ${x.evento.datos.quedaDebiendo > 0 ? `Se le quedan debiendo ${fmt(x.evento.datos.quedaDebiendo)}.` : "Ya no se le debe nada."}`);
+  };
+  return (<>
+    <div className="card captura" aria-label="Registrar una compra">
+      <div className="card-title">Registrar una compra</div>
+      <div className="text-xs text-muted">Lo que se le compra a terceros. Lo del rancho no se compra: se anota en Existencias, "Llegó del rancho".</div>
+      <div className="text-sm" style={{ marginTop: 8 }}>¿A quién?</div>
+      <div className="pos-chips" role="group" aria-label="Proveedor">
+        {proveedores.map(p => <button key={p.id} className={`btn btn-sm${f.proveedorId === p.id ? " btn-accent" : ""}`} aria-pressed={f.proveedorId === p.id} onClick={() => { setF({ ...f, proveedorId: p.id }); setDice(""); }}>{p.nombre}</button>)}
+        <button className="btn btn-sm" onClick={() => setNuevoProv({ nombre: "", telefono: "" })}>Nuevo proveedor…</button>
+      </div>
+      {nuevoProv && <div style={{ marginTop: 8 }}>
+        <label className="text-sm">Nombre del proveedor<input className="inp" aria-label="Nombre del proveedor" value={nuevoProv.nombre} onChange={e => setNuevoProv({ ...nuevoProv, nombre: e.target.value })} /></label>
+        <label className="text-sm">Teléfono (opcional)<input className="inp" inputMode="tel" aria-label="Teléfono del proveedor" value={nuevoProv.telefono} onChange={e => setNuevoProv({ ...nuevoProv, telefono: e.target.value })} /></label>
+        <div className="flex" style={{ gap: 8, marginTop: 6 }}><button className="btn btn-sm btn-accent" style={{ width: "auto" }} onClick={guardarProv}>Guardar el proveedor</button><button className="btn btn-sm" style={{ width: "auto" }} onClick={() => setNuevoProv(null)}>Ahora no</button></div>
+      </div>}
+      <div className="text-sm" style={{ marginTop: 10 }}>¿Qué se compró?</div>
+      {!deTerceros.length ? <div className="text-sm text-muted">Todavía no hay productos de terceros en el catálogo: dalos de alta en Productos.</div> :
+        <div className="pos-chips" role="group" aria-label="Productos de terceros">{deTerceros.map(p => <button key={p.id} className={`btn btn-sm${f.renglones.some(r => r.productoId === p.id) ? " btn-accent" : ""}`} aria-label={`Comprar ${p.nombre}`} onClick={() => agregar(p)}>{p.nombre}</button>)}</div>}
+      {f.renglones.map((r, i) => <div key={r.productoId} className="pos-renglon" aria-label={`Renglón de compra de ${r.nombre}`}>
+        <div className="flex-b"><b>{r.nombre}</b><button className="btn-ghost" aria-label={`Quitar ${r.nombre} de la compra`} onClick={() => setF({ ...f, renglones: f.renglones.filter((_, j) => j !== i) })}>✕</button></div>
+        <div className="pos-renglon-fila">
+          <label className="text-xs">Kilos<input className="inp" type="number" inputMode="decimal" step="any" aria-label={`Kilos comprados de ${r.nombre}`} value={r.kilos} onChange={e => pon(i, "kilos", e.target.value)} /></label>
+          <label className="text-xs">Precio por kilo<input className="inp" type="number" inputMode="decimal" step="any" aria-label={`Precio de compra de ${r.nombre}`} value={r.precio} onChange={e => pon(i, "precio", e.target.value)} /></label>
+          <div className="pos-importe">{Number(r.kilos) > 0 && Number(r.precio) > 0 ? fmt(Math.round(Number(r.kilos) * Number(r.precio) * 100) / 100) : "—"}</div>
+        </div>
+      </div>)}
+      {f.renglones.length > 0 && <div className="flex-b" style={{ marginTop: 8 }}><span className="text-sm">Total de la compra</span><b aria-label="Total de la compra">{fmt(total)}</b></div>}
+      <div className="text-sm" style={{ marginTop: 10 }}>¿Cómo se pagó?</div>
+      <div className="pos-chips" role="group" aria-label="Cómo se pagó la compra">{Object.entries(PAGOS_DE_COMPRA).map(([k, lb]) => <button key={k} className={`btn btn-sm${f.pago === k ? " btn-accent" : ""}`} aria-pressed={f.pago === k} onClick={() => { setF({ ...f, pago: k }); setDice(""); }}>{lb}</button>)}</div>
+      <div className="flex" style={{ gap: 8, alignItems: "center", marginTop: 8 }}>
+        <label className="btn btn-sm" style={{ width: "auto" }}>{f.comprobante ? "Cambiar la foto" : "Foto del recibo"}<input type="file" accept="image/*" capture="environment" aria-label="Foto del recibo de la compra" style={{ display: "none" }} onChange={async e => { const fl = e.target.files?.[0]; if (fl) setF({ ...f, comprobante: await leerFoto(fl) }); }} /></label>
+      </div>
+      <div className="captura-pie">{dice && !pago && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
+        <button className="btn btn-accent" onClick={guardar_}>Guardar la compra</button></div>
+    </div>
+    <div className="card" aria-label="Lo que se debe a proveedores">
+      <div className="card-title">Lo que se debe a proveedores</div>
+      {!saldos.length ? <div className="text-sm text-muted">No se le debe nada a ningún proveedor.</div> : <>
+        <div className="flex-b"><span className="text-sm">{saldos.length} proveedor{saldos.length === 1 ? "" : "es"}</span><b aria-label="Total que se debe a proveedores">{fmt(saldos.reduce((t, x) => sumarDinero(t, x.debe), 0))}</b></div>
+        <div className="text-xs text-muted">Sólo terceros. Lo del rancho va en su propia cuenta, aparte.</div>
+        {saldos.map(x => <div key={x.proveedorId} className="pos-renglon" aria-label={`Deuda con ${x.proveedor}`}>
+          <div className="flex-b"><span><b>{x.proveedor}</b>{x.dias != null ? <span className="text-xs text-muted"> · desde hace {x.dias} día{x.dias === 1 ? "" : "s"}</span> : null}</span><b>{fmt(x.debe)}</b></div>
+          {pago?.proveedorId === x.proveedorId ? <div>
+            <label className="text-sm">¿Cuánto se le paga?<input className="inp" type="number" inputMode="decimal" step="any" aria-label={`Importe del pago a ${x.proveedor}`} value={pago.monto} onChange={e => { setPago({ ...pago, monto: e.target.value }); setDice(""); }} /></label>
+            {dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
+            <div className="pos-chips">{Object.entries(MEDIOS_DE_PAGO_A_PROVEEDOR).map(([k, lb]) => <button key={k} className={`btn btn-sm${pago.medio === k ? " btn-accent" : ""}`} aria-pressed={pago.medio === k} onClick={() => setPago({ ...pago, medio: k })}>{lb}</button>)}</div>
+            <div className="flex" style={{ gap: 8, marginTop: 8 }}><button className="btn btn-sm btn-accent" style={{ width: "auto" }} onClick={pagar}>Guardar el pago</button><button className="btn btn-sm" style={{ width: "auto" }} onClick={() => { setPago(null); setDice(""); }}>Ahora no</button></div>
+          </div> : <button className="btn btn-sm" style={{ marginTop: 6, width: "auto" }} aria-label={`Pagarle a ${x.proveedor}`} onClick={() => { setPago({ proveedorId: x.proveedorId, monto: String(x.debe), medio: "" }); setDice(""); }}>Pagarle</button>}
+        </div>)}
+      </>}
+    </div>
+    {lista.map(c => <div key={c.id} className="card" aria-label={`Compra a ${c.proveedor} de ${c.fecha}`} style={c.cancelada ? { opacity: 0.6 } : undefined}>
+      <div className="flex-b"><span style={c.cancelada ? { textDecoration: "line-through" } : undefined}><b>{c.proveedor}</b> · {diaConNombre(c.fecha)}</span><b>{fmt(c.total)}</b></div>
+      {c.renglones.map(r => <div key={r.productoId} className="text-sm">{r.nombre}: {kg(r.kilos)} a {fmt(r.precio)}</div>)}
+      <div className="text-xs text-muted">{PAGOS_DE_COMPRA[c.pago]} · {c.quien}{c.cancelada ? ` · CANCELADA: ${c.motivo}` : ""}</div>
+      {c.comprobante && <Foto src={c.comprobante} alt="Recibo de la compra" style={{ maxWidth: 120, borderRadius: 8, marginTop: 6 }} />}
+      {!c.cancelada && <button className="btn btn-sm" style={{ marginTop: 6, width: "auto" }} aria-label={`Cancelar la compra a ${c.proveedor} de ${fmt(c.total)}`} onClick={() => cancelarHecho(c._evento, "esta compra")}>Cancelar</button>}
+    </div>)}
+    {pagos.length > 0 && <div className="card" aria-label="Pagos a proveedores"><div className="card-title">Pagos a proveedores</div>
+      {pagos.map(x => <div key={x.id} className="flex-b text-sm" style={{ padding: "4px 0", ...(x.cancelado ? { opacity: 0.6, textDecoration: "line-through" } : {}) }}>
+        <span>{x.proveedor} · {diaConNombre(x.fecha)} <span className="text-xs text-muted">· {MEDIOS_DE_PAGO_A_PROVEEDOR[x.medio]}{x.cancelado ? ` · CANCELADO: ${x.motivo}` : ""}</span></span>
+        <span>{fmt(x.monto)} {!x.cancelado && <button className="btn-ghost" aria-label={`Cancelar el pago a ${x.proveedor} de ${fmt(x.monto)}`} onClick={() => cancelarHecho(x._evento, "este pago")}>✕</button>}</span></div>)}
+    </div>}
+  </>);
+}
+
+// ── Existencias ─────────────────────────────────────────────────────────────
+function Existencias({ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }) {
+  const [que, setQue] = useState(null), [abierto, setAbierto] = useState("");
+  const hay = useMemo(() => existenciasDeBodega(eventos, hoy).filter(x => x.activo), [eventos, hoy]);
+  const abre = (clase, productoId = "") => { setQue({ clase, productoId, kilos: "", cajas: "", origen: "", causa: "", sube: null, nota: "" }); setDice(""); };
+  const guardar_ = () => {
+    const base = { ...sello(), ...que };
+    const x = que.clase === "llego" ? recibirDelRancho(base) : que.clase === "ajuste" ? ajustarExistencia(base) : contarExistencia(base);
+    if (!x.ok) { setDice(x.dice); return; }
+    add("eventos", x.evento); setDice("");
+    const antes = hay.find(h => h.productoId === que.productoId);
+    setHecho(que.clase === "llego" ? `Anotado: llegaron ${kg(x.evento.datos.kilos)} de ${x.evento.datos.nombre} del rancho.`
+      : que.clase === "ajuste" ? `Ajuste anotado: ${x.evento.datos.kilos > 0 ? "+" : "−"}${kg(Math.abs(x.evento.datos.kilos))} de ${x.evento.datos.nombre}.`
+      : `Conteo anotado: ${kg(x.evento.datos.kilos)} de ${x.evento.datos.nombre}.${antes?.seSabe ? ` Según lo anotado había ${kg(antes.kilos)}: ${Math.abs(x.evento.datos.kilos - antes.kilos) < 0.0005 ? "cuadra." : `diferencia de ${kg(Math.round((x.evento.datos.kilos - antes.kilos) * 1000) / 1000)}.`}` : ""}`);
+    setQue(null);
+  };
+  const opciones = que ? catalogo.filter(p => p.activo && (que.clase !== "llego" || p.clase === "rancho")) : [];
+  const TITULO = { llego: "Llegó del rancho", ajuste: "Merma, devolución o faltante", conteo: "Contar lo que hay" };
+  return (<>
+    {puede && !que && <div className="card" aria-label="Movimientos de existencias"><div className="pos-chips" style={{ marginTop: 0 }}>
+      <button className="btn btn-sm" onClick={() => abre("llego")}>Llegó del rancho</button>
+      <button className="btn btn-sm" onClick={() => abre("conteo")}>Contar lo que hay</button>
+      <button className="btn btn-sm" onClick={() => abre("ajuste")}>Merma o devolución</button>
+    </div><div className="text-xs text-muted" style={{ marginTop: 6 }}>Lo comprado a terceros entra solo al guardar su compra. Para empezar, cuenta lo que hay de cada producto.</div></div>}
+    {que && <div className="card captura" aria-label={TITULO[que.clase]}>
+      <div className="flex-b"><div className="card-title" style={{ marginBottom: 0 }}>{TITULO[que.clase]}</div><button className="btn-ghost" aria-label="Cerrar" onClick={() => { setQue(null); setDice(""); }}>✕</button></div>
+      {que.clase === "conteo" && <div className="text-xs text-muted">Escribe lo que pesaste o contaste. Lo que dice la app se enseña después de guardar, para que el conteo sea tuyo.</div>}
+      {que.clase === "llego" && <div className="text-xs text-muted">Mercancía del rancho, en consignación: sigue siendo del rancho hasta que se vende. No lleva precio.</div>}
+      <div className="pos-chips" role="group" aria-label="Producto">{opciones.map(p => <button key={p.id} className={`btn btn-sm${que.productoId === p.id ? " btn-accent" : ""}`} aria-pressed={que.productoId === p.id} onClick={() => { setQue({ ...que, productoId: p.id }); setDice(""); }}>{p.nombre}</button>)}</div>
+      {!opciones.length && <div className="text-sm text-muted">No hay productos {que.clase === "llego" ? "del rancho " : ""}en el catálogo: dalos de alta en Productos.</div>}
+      <label className="text-sm">{que.clase === "conteo" ? "Kilos contados" : "Kilos"}<input className="inp" type="number" inputMode="decimal" step="any" aria-label={que.clase === "conteo" ? "Kilos contados" : "Kilos"} value={que.kilos} onChange={e => { setQue({ ...que, kilos: e.target.value }); setDice(""); }} /></label>
+      {que.clase === "llego" && <>
+        <label className="text-sm">Cajas (opcional)<input className="inp" type="number" inputMode="numeric" aria-label="Cajas que llegaron" value={que.cajas} onChange={e => setQue({ ...que, cajas: e.target.value })} /></label>
+        <label className="text-sm">De qué viaje o tarima (opcional)<input className="inp" aria-label="De qué viaje o tarima" value={que.origen} onChange={e => setQue({ ...que, origen: e.target.value })} /></label></>}
+      {que.clase === "ajuste" && <>
+        <div className="text-sm" style={{ marginTop: 6 }}>¿Qué pasó?</div>
+        <div className="pos-chips" role="group" aria-label="Causa del ajuste">{Object.entries(CAUSAS_DE_AJUSTE).map(([k, c]) => <button key={k} className={`btn btn-sm${que.causa === k ? " btn-accent" : ""}`} aria-pressed={que.causa === k} onClick={() => { setQue({ ...que, causa: k }); setDice(""); }}>{c.nombre}</button>)}</div>
+        {que.causa === "otro" && <div className="pos-chips"><button className={`btn btn-sm${que.sube === true ? " btn-accent" : ""}`} aria-pressed={que.sube === true} onClick={() => setQue({ ...que, sube: true })}>Sube lo que hay</button><button className={`btn btn-sm${que.sube === false ? " btn-accent" : ""}`} aria-pressed={que.sube === false} onClick={() => setQue({ ...que, sube: false })}>Baja lo que hay</button></div>}
+        <label className="text-sm">Nota{que.causa === "otro" ? "" : " (opcional)"}<input className="inp" aria-label="Nota del ajuste" value={que.nota} onChange={e => setQue({ ...que, nota: e.target.value })} /></label></>}
+      <div className="captura-pie">{dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
+        <button className="btn btn-accent" onClick={guardar_}>Guardar</button></div>
+    </div>}
+    <div className="card" aria-label="Lo que hay en la bodega">
+      <div className="card-title">Lo que hay en la bodega</div>
+      {!hay.length ? <div className="text-sm text-muted">Todavía no hay productos en el catálogo.</div> : hay.map(x => {
+        const m = x.clase === "terceros" ? margenDe(eventos, x.productoId, hoy) : null;
+        return <div key={x.productoId} className="pos-renglon" aria-label={`Existencia de ${x.nombre}`}>
+          <button className="flex-b" style={{ width: "100%", background: "none", border: 0, padding: 0, color: "inherit", textAlign: "left", minHeight: 40 }} aria-expanded={abierto === x.productoId} aria-label={`Ver los movimientos de ${x.nombre}`} onClick={() => setAbierto(abierto === x.productoId ? "" : x.productoId)}>
+            <span><b>{x.nombre}</b> <span className="text-xs text-muted">· {x.clase === "rancho" ? "del rancho" : "de terceros"}</span></span>
+            <b style={x.negativo ? { color: "var(--red)" } : undefined}>{x.seSabe ? kg(x.kilos) : "sin contar"}</b></button>
+          <div className="text-xs text-muted">
+            {!x.seSabe ? "No se ha anotado ninguna entrada ni conteo: no se sabe cuánto hay." : x.negativo ? "En negativo: entró algo que no se anotó, o se vendió de más." : x.seAcaba ? `Se acaba: al ritmo de ${kg(x.porSemana)} por semana alcanza para menos de una semana.` : x.semanasQueAlcanza != null ? `Se venden ${kg(x.porSemana)} por semana: alcanza para unas ${x.semanasQueAlcanza} semanas.` : "Sin ventas en las últimas cuatro semanas."}
+            {x.diasSinVender != null && x.diasSinVender >= 14 ? ` Lleva ${x.diasSinVender} días sin venderse.` : ""}
+            {m ? ` Costó ${fmt(m.costo)} el kilo en promedio; hoy deja ${fmt(m.porKilo)} por kilo${m.abajoDelCosto ? " (ABAJO del costo)" : ""}.` : x.clase === "terceros" && x.costo != null ? ` Costó ${fmt(x.costo)} el kilo en promedio.` : ""}
+            {x.ultimoConteo ? ` Último conteo: ${diaConNombre(x.ultimoConteo.fecha)}, ${kg(x.ultimoConteo.contado)}${Math.abs(x.ultimoConteo.diferencia) > 0.0005 && x.ultimoConteo.habia !== 0 ? ` (había ${kg(x.ultimoConteo.habia)} anotados)` : ""}.` : ""}
+          </div>
+          {abierto === x.productoId && <div style={{ marginTop: 6 }}>
+            {puede && <div className="pos-chips" style={{ marginTop: 0 }}>{x.clase === "rancho" && <button className="btn btn-sm" onClick={() => abre("llego", x.productoId)}>Llegó del rancho</button>}<button className="btn btn-sm" onClick={() => abre("conteo", x.productoId)}>Contar</button><button className="btn btn-sm" onClick={() => abre("ajuste", x.productoId)}>Merma o devolución</button></div>}
+            {movimientosDe(eventos, x.productoId, 15).map(mv => <div key={mv.id + mv.clase} className="flex-b text-xs" style={{ padding: "3px 0", ...(mv.cancelado ? { opacity: 0.55, textDecoration: "line-through" } : {}) }}>
+              <span>{diaConNombre(mv.fecha)} · {mv.dice} · {mv.quien}</span>
+              <span>{mv.clase === "conteo" ? "= " : mv.kilos > 0 ? "+" : "−"}{kg(Math.abs(mv.kilos))}{puede && !mv.cancelado && ["entrada", "ajuste", "conteo"].includes(mv.clase) ? <button className="btn-ghost" aria-label={`Cancelar ${mv.dice} de ${mv.fecha}`} onClick={() => cancelarHecho(mv._evento, "este movimiento")}>✕</button> : null}</span></div>)}
+            {!x.movimientos && <div className="text-xs text-muted">Sin movimientos.</div>}
+          </div>}
+        </div>;
+      })}
+    </div>
+  </>);
+}
+
 // ── La caja del día ─────────────────────────────────────────────────────────
 function Caja({ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }) {
   const k = cajaDelDia(eventos, hoy), tarde = diferenciaContraElCierre(eventos, hoy), cierres = cierresGuardados(eventos);
@@ -383,6 +548,8 @@ function Caja({ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancel
       {fila("Ventas en efectivo", fmt(k.ventasEfectivo))}
       {fila("Cobros de notas en efectivo", fmt(k.cobrosEfectivo))}
       {fila("Gastos pagados con la caja", k.gastosDeCaja ? `−${fmt(k.gastosDeCaja)}` : fmt(0))}
+      {k.comprasDeCaja > 0 && fila("Compras pagadas con la caja", `−${fmt(k.comprasDeCaja)}`)}
+      {k.pagosDeCaja > 0 && fila("Pagos a proveedores con la caja", `−${fmt(k.pagosDeCaja)}`)}
       {fila("Efectivo que salió de la caja", k.retirado ? `−${fmt(k.retirado)}` : fmt(0), "no es gasto")}
       <div className="flex-b" style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--border-soft)" }}><b>Efectivo esperado</b><b className="pos-total" aria-label="Efectivo esperado">{k.esperado == null ? "falta el fondo" : fmt(k.esperado)}</b></div>
       <div className="card-title" style={{ marginTop: 12 }}>Lo que no pasó por la caja</div>

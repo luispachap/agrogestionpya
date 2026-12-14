@@ -2993,7 +2993,7 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
           plegadaDeEntrada={(() => { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades });
             return (!g.empezo && g.pasos.length > 0 && !estaQuitada(menu?.prefs, "empezar")) || (faltaAlgoDeHoy(trabajoDeHoy) && !estaQuitada(menu?.prefs, "hoy")); })()} />}
         <div className="stat-row">
-          <div className="stat-card wide stat-hero" style={{ cursor: "pointer", position: "relative" }} onClick={() => onNav("contabilidad")}>
+          <div className="stat-card wide stat-hero" style={{ cursor: "pointer", position: "relative", padding: "10px 14px" }} onClick={() => onNav("contabilidad")}>
             <div>
               <div className="stat-label" style={{ paddingRight: 140, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Utilidad neta del rancho</div>
               <select className="inp" aria-label="De cuándo es la cifra" value={periodo.id} onClick={e => e.stopPropagation()} onChange={e => escogerPeriodo(e.target.value)} style={{ position: "absolute", top: 6, right: 6, width: "auto", maxWidth: 136, minHeight: 40, padding: "4px 8px", fontSize: 13 }}>

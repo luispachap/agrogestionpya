@@ -24,7 +24,9 @@ import { sumarDinero, multiplicarDinero, sumarDias } from "./calculos.js";
 export const T_PRODUCTO = "bod_producto", T_PRECIO = "bod_precio", T_CLIENTE = "bod_cliente", T_VENTA = "bod_venta", T_NEGOCIO = "bod_negocio";
 // Etapa 2 (13 dic): cobrar lo que quedó debiendo, entregar, los gastos y la caja del día.
 export const T_COBRO = "bod_cobro", T_ENTREGA = "bod_entrega", T_GASTO = "bod_gasto", T_RETIRO = "bod_retiro", T_FONDO = "bod_fondo", T_CIERRE = "bod_cierre";
-export const TIPOS_DE_BODEGA = [T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE];
+// Etapa 3 (14 dic): proveedores, compras a terceros, lo que llega del rancho en consignación y las existencias.
+export const T_PROVEEDOR = "bod_proveedor", T_COMPRA = "bod_compra", T_PAGO_PROVEEDOR = "bod_pago_proveedor", T_ENTRADA = "bod_entrada", T_AJUSTE = "bod_ajuste", T_CONTEO = "bod_conteo";
+export const TIPOS_DE_BODEGA = [T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
 export const esDeBodega = (tipo) => String(tipo || "").startsWith("bod_");
 
 export const CLASES = { rancho: "Del rancho (en consignación)", terceros: "De terceros (comprado)" };
@@ -198,6 +200,15 @@ export function prepararVenta({ eventos = [], renglones = [], clienteId = CLIENT
     if (dia.precio != null && !dia.deHoy) x.precioDe = dia.desde;        // se vendió con el precio que venía de antes
     if (dia.precio != null && x.precio < dia.precio) avisos.push(`${producto.nombre} va ${sumarDinero(dia.precio, -x.precio)} por kilo abajo del precio del día.`);
     hechos.push(x);
+  }
+  // Lo que hay y lo que costó: se AVISA, nunca se bloquea (el producto ya está en la báscula).
+  const hay = existenciasDeBodega(eventos, fecha), pedido = new Map();
+  for (const x of hechos) pedido.set(x.productoId, (pedido.get(x.productoId) || 0) + x.kilos);
+  for (const [id, k] of pedido) {
+    const e = hay.find(y => y.productoId === id); if (!e) continue;
+    if (e.seSabe && k > e.kilos + 0.0005) avisos.push(`De ${e.nombre} hay ${Math.max(e.kilos, 0)} kg anotados y se venden ${Math.round(k * 1000) / 1000}: la existencia queda en negativo.`);
+    const barato = hechos.find(x => x.productoId === id && e.costo != null && x.precio < e.costo);
+    if (barato) avisos.push(`${e.nombre} se vende a ${barato.precio} y costó ${e.costo} en promedio: va abajo del costo.`);
   }
   const total = hechos.reduce((s, x) => sumarDinero(s, x.importe), 0);
   const con = pagaCon === "" || pagaCon == null ? null : numero(pagaCon);
@@ -408,11 +419,16 @@ export function cajaDelDia(eventos = [], fecha) {
   const gastos = gastosDe(eventos, { desde: fecha, hasta: fecha }).filter(g => !g.cancelado);
   const gastosDeCaja = suma(gastos.filter(g => g.origen === "caja" && g.pagado));
   const retiros = deTipo(eventos, T_RETIRO).filter(e => e.fecha === fecha).map(e => ({ id: e.id, quien: e.quien?.nombre || "", ...e.datos }));
-  const entradas = sumarDinero(v.porForma.efectivo, cobrosEfectivo), salidas = sumarDinero(gastosDeCaja, suma(retiros));
+  const compras = comprasDe(eventos, { desde: fecha, hasta: fecha }).filter(c => !c.cancelada);
+  const comprasDeCaja = compras.filter(c => c.pago === "caja").reduce((t, c) => sumarDinero(t, c.total), 0);
+  const pagosAProveedores = pagosAProveedoresDe(eventos, { desde: fecha, hasta: fecha }).filter(x => !x.cancelado);
+  const pagosDeCaja = suma(pagosAProveedores.filter(x => x.medio === "caja"));
+  const entradas = sumarDinero(v.porForma.efectivo, cobrosEfectivo), salidas = sumarDinero(gastosDeCaja, suma(retiros), comprasDeCaja, pagosDeCaja);
   const cierre = cierresDe(eventos).filter(e => e.datos.fecha === fecha).pop() || null;
   return {
     fecha, fondo, ventas: v, ventasEfectivo: v.porForma.efectivo, ventasTransferencia: v.porForma.transferencia, ventasCredito: sumarDinero(v.porForma.credito, v.porForma.pendiente),
     cobrosEfectivo, cobrosTransferencia, cobros, gastos, gastosDeCaja, gastosTotal: suma(gastos), retiros, retirado: suma(retiros),
+    compras, comprasDeCaja, compradoTotal: compras.reduce((t, c) => sumarDinero(t, c.total), 0), pagosAProveedores, pagosDeCaja,
     // Lo que cayó a la cuenta de la familia sin pasar por la caja.
     transferencias: sumarDinero(v.porForma.transferencia, cobrosTransferencia),
     esperado: fondo.monto == null ? null : sumarDinero(fondo.monto, entradas, -salidas), movimiento: sumarDinero(entradas, -salidas),
@@ -432,7 +448,7 @@ export function cerrarCaja({ eventos = [], contado, comentario = "", quien, cuan
   return { ok: true, evento: nuevoEvento({ tipo: T_CIERRE, cuando, fecha, quien, azar, datos: {
     fecha, version, fondo: c.fondo.monto, esperado: c.esperado, contado: centavos(n), diferencia, comentario: limpio(comentario),
     ventasEfectivo: c.ventasEfectivo, ventasTransferencia: c.ventasTransferencia, ventasCredito: c.ventasCredito, cobrosEfectivo: c.cobrosEfectivo, cobrosTransferencia: c.cobrosTransferencia,
-    gastosDeCaja: c.gastosDeCaja, gastosTotal: c.gastosTotal, retirado: c.retirado, tickets: c.ventas.tickets, vendido: c.ventas.total } }) };
+    gastosDeCaja: c.gastosDeCaja, gastosTotal: c.gastosTotal, retirado: c.retirado, comprasDeCaja: c.comprasDeCaja, pagosDeCaja: c.pagosDeCaja, tickets: c.ventas.tickets, vendido: c.ventas.total } }) };
 }
 // Lo que cambió después de cerrar: la cuenta de hoy contra la foto.
 export function diferenciaContraElCierre(eventos = [], fecha) {
@@ -440,4 +456,197 @@ export function diferenciaContraElCierre(eventos = [], fecha) {
   if (!c.cierre || c.esperado == null) return null;
   const d = sumarDinero(c.esperado, -c.cierre.esperado);
   return Math.abs(d) > 0.004 ? { antes: c.cierre.esperado, ahora: c.esperado, diferencia: d } : null;
+}
+
+// ═════════════════════════════════════════════════════════════════
+//  Etapa 3 (14 dic): PROVEEDORES, COMPRAS, LO QUE LLEGA DEL RANCHO Y LAS EXISTENCIAS
+//
+//    bod_proveedor        a quién le compra la bodega. SÓLO terceros: el rancho no es un proveedor (su mercancía está
+//                         en consignación y su cuenta va aparte, en la etapa que sigue).
+//    bod_compra           una compra a un tercero: renglones en kilos con su precio, y cómo se pagó (con efectivo de la
+//                         caja, por transferencia o a crédito). UN solo lugar: mete los kilos y, si fue a crédito, la deuda.
+//    bod_pago_proveedor   un abono a lo que se le debe a un proveedor. No pasa de lo que se debe.
+//    bod_entrada          lo que llega DEL RANCHO, en consignación: kilos de un producto del rancho. No lleva precio:
+//                         no es una compra. Su costo (producción + flete) llega con la cuenta rancho–bodega.
+//    bod_ajuste           una merma, una devolución o un faltante, SIEMPRE con causa ("no se sabe" es una causa).
+//    bod_conteo           lo contado: "a esta hora había TANTO". Es absoluto: dos conteos iguales no ajustan dos veces.
+//  La existencia se CALCULA recorriendo los hechos en el orden en que pasaron; nadie la escribe. Puede quedar en
+//  negativo, y se dice: vender no se bloquea.
+// ═════════════════════════════════════════════════════════════════
+export const PAGOS_DE_COMPRA = { caja: "Con efectivo de la caja", transferencia: "Por transferencia", credito: "A crédito (se le queda debiendo)" };
+export const MEDIOS_DE_PAGO_A_PROVEEDOR = { caja: "Con efectivo de la caja", transferencia: "Por transferencia" };
+// Cada causa dice hacia dónde mueve los kilos. `libre` deja escoger (un ajuste que no es ninguna de las otras).
+export const CAUSAS_DE_AJUSTE = {
+  merma: { nombre: "Merma (se echó a perder, se secó)", signo: -1 },
+  devolucion_cliente: { nombre: "Lo regresó un cliente", signo: 1 },
+  devolucion_proveedor: { nombre: "Se le regresó al proveedor", signo: -1 },
+  regreso_al_rancho: { nombre: "Se regresó al rancho", signo: -1 },
+  no_se_sabe: { nombre: "Falta y no se sabe por qué", signo: -1 },
+  otro: { nombre: "Otra cosa", signo: 0 },
+};
+const kilosDe = (v) => { const k = numero(v); return Number.isFinite(k) ? Math.round(k * 1000) / 1000 : NaN; };
+
+// ── Proveedores ─────────────────────────────────────────────────────────────
+export function proveedoresDeBodega(eventos = []) {
+  const m = new Map();
+  for (const e of deTipo(eventos, T_PROVEEDOR)) m.set(e.datos.proveedorId, { id: e.datos.proveedorId, nombre: e.datos.nombre, telefono: e.datos.telefono || "", nota: e.datos.nota || "", activo: e.datos.activo !== false, _evento: e.id });
+  return [...m.values()].sort((a, b) => sinAcentos(a.nombre).localeCompare(sinAcentos(b.nombre)));
+}
+export function guardarProveedor({ eventos = [], proveedorId = "", nombre, telefono = "", nota = "", activo = true, quien, cuando, fecha, azar }) {
+  const n = limpio(nombre);
+  if (n.length < 2) return { ok: false, dice: "Falta el nombre del proveedor." };
+  const lista = proveedoresDeBodega(eventos), actual = proveedorId ? lista.find(p => p.id === proveedorId) : null;
+  if (proveedorId && !actual) return { ok: false, dice: "Ese proveedor ya no está." };
+  const otro = lista.find(p => p.id !== proveedorId && p.activo && sinAcentos(p.nombre) === sinAcentos(n));
+  if (otro && activo !== false) return { ok: false, dice: `Ya hay un proveedor que se llama ${otro.nombre}.` };
+  const datos = { proveedorId: proveedorId || idNuevo("bv", cuando, azar), nombre: n, telefono: limpio(telefono), nota: limpio(nota), activo: activo !== false };
+  if (actual && actual.nombre === datos.nombre && actual.telefono === datos.telefono && actual.nota === datos.nota && actual.activo === datos.activo) return { ok: false, dice: "No cambió nada." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_PROVEEDOR, cuando, fecha, quien, azar, datos }) };
+}
+
+// ── Compras ─────────────────────────────────────────────────────────────────
+// Lo del rancho no se compra: llega en consignación (recibirDelRancho). Por eso aquí sólo entran productos de terceros.
+export function registrarCompra({ eventos = [], proveedorId, renglones = [], pago, comprobante = "", nota = "", quien, cuando, fecha, azar }) {
+  if (!esFecha(fecha)) return { ok: false, dice: "Falta el día de la compra." };
+  const proveedor = proveedoresDeBodega(eventos).find(p => p.id === proveedorId);
+  if (!proveedor) return { ok: false, dice: "Falta decir a qué proveedor se le compró." };
+  if (!renglones.length) return { ok: false, dice: "Falta agregar lo que se compró." };
+  if (!PAGOS_DE_COMPRA[pago]) return { ok: false, dice: "Falta cómo se pagó la compra." };
+  const cat = catalogoDeBodega(eventos), hechos = [];
+  for (const r of renglones) {
+    const producto = cat.find(p => p.id === r.productoId);
+    if (!producto) return { ok: false, dice: "Uno de los productos ya no está en el catálogo." };
+    if (producto.clase !== "terceros") return { ok: false, dice: `${producto.nombre} es del rancho: no se compra, se recibe en consignación (Existencias → Llegó del rancho).` };
+    const k = kilosDe(r.kilos), precio = numero(r.precio);
+    if (!(k > 0)) return { ok: false, dice: `Faltan los kilos de ${producto.nombre}.` };
+    if (!(precio > 0)) return { ok: false, dice: `Falta a cuánto se compró el kilo de ${producto.nombre}.` };
+    hechos.push({ productoId: producto.id, nombre: producto.nombre, kilos: k, precio: centavos(precio), importe: multiplicarDinero(centavos(precio), k) });
+  }
+  const total = hechos.reduce((t, x) => sumarDinero(t, x.importe), 0);
+  return { ok: true, evento: nuevoEvento({ tipo: T_COMPRA, cuando, fecha, quien, azar, datos: {
+    proveedorId: proveedor.id, proveedor: proveedor.nombre, renglones: hechos, total, kilos: Math.round(hechos.reduce((t, x) => t + x.kilos, 0) * 1000) / 1000, pago, nota: limpio(nota), ...(comprobante ? { comprobante } : {}) } }) };
+}
+export function comprasDe(eventos = [], { desde, hasta } = {}) {
+  return sinRepetir(eventos).filter(e => e.tipo === T_COMPRA && (!desde || e.fecha >= desde) && (!hasta || e.fecha <= hasta)).sort(porCuando)
+    .map(e => ({ id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelada: !estaVigente(e), motivo: e.cancelado?.motivo || "", ...e.datos, _evento: e }));
+}
+export function pagosAProveedoresDe(eventos = [], { desde, hasta } = {}) {
+  return sinRepetir(eventos).filter(e => e.tipo === T_PAGO_PROVEEDOR && (!desde || e.fecha >= desde) && (!hasta || e.fecha <= hasta)).sort(porCuando)
+    .map(e => ({ id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelado: !estaVigente(e), motivo: e.cancelado?.motivo || "", ...e.datos, _evento: e }));
+}
+// Lo que se le debe a cada proveedor: lo comprado a crédito menos lo abonado. Sólo terceros.
+export function saldosDeProveedores(eventos = [], hoy = "") {
+  const m = new Map(), de = (id, nombre) => { if (!m.has(id)) m.set(id, { proveedorId: id, proveedor: nombre, comprado: 0, pagado: 0, debe: 0, compras: 0, desde: "" }); return m.get(id); };
+  for (const c of comprasDe(eventos)) if (!c.cancelada && c.pago === "credito") { const x = de(c.proveedorId, c.proveedor); x.comprado = sumarDinero(x.comprado, c.total); x.compras++; if (!x.desde || c.fecha < x.desde) x.desde = c.fecha; }
+  for (const p of pagosAProveedoresDe(eventos)) if (!p.cancelado) { const x = de(p.proveedorId, p.proveedor); x.pagado = sumarDinero(x.pagado, p.monto); }
+  const nombres = new Map(proveedoresDeBodega(eventos).map(p => [p.id, p.nombre]));
+  return [...m.values()].map(x => ({ ...x, proveedor: nombres.get(x.proveedorId) || x.proveedor, debe: sumarDinero(x.comprado, -x.pagado), dias: hoy && x.desde ? Math.round((new Date(hoy) - new Date(x.desde)) / 864e5) : null }))
+    .filter(x => Math.abs(x.debe) > 0.004).sort((a, b) => b.debe - a.debe);
+}
+export const saldoDeProveedor = (eventos, proveedorId) => saldosDeProveedores(eventos).find(x => x.proveedorId === proveedorId)?.debe || 0;
+export function pagarAProveedor({ eventos = [], proveedorId, monto, medio, nota = "", quien, cuando, fecha, azar }) {
+  const proveedor = proveedoresDeBodega(eventos).find(p => p.id === proveedorId);
+  if (!proveedor) return { ok: false, dice: "Falta decir a qué proveedor." };
+  const m = numero(monto);
+  if (!(m > 0)) return { ok: false, dice: "Falta cuánto se le paga." };
+  if (!MEDIOS_DE_PAGO_A_PROVEEDOR[medio]) return { ok: false, dice: "Falta con qué se le paga." };
+  const debe = saldoDeProveedor(eventos, proveedorId);
+  if (!(debe > 0)) return { ok: false, dice: `A ${proveedor.nombre} no se le debe nada.` };
+  if (m > debe + 0.004) return { ok: false, dice: `Es más de lo que se le debe: son ${debe}.` };
+  return { ok: true, evento: nuevoEvento({ tipo: T_PAGO_PROVEEDOR, cuando, fecha, quien, azar, datos: { proveedorId, proveedor: proveedor.nombre, monto: centavos(m), medio, nota: limpio(nota), quedaDebiendo: sumarDinero(debe, -m) } }) };
+}
+// A cuánto se le ha comprado un producto, compra por compra (el histórico de compra).
+export function historialDeCompra(eventos = [], productoId) {
+  return comprasDe(eventos).filter(c => !c.cancelada).flatMap(c => c.renglones.filter(r => r.productoId === productoId).map(r => ({ fecha: c.fecha, proveedor: c.proveedor, kilos: r.kilos, precio: r.precio }))).reverse();
+}
+
+// ── Lo que llega del rancho, ajustes y conteo ───────────────────────────────
+export function recibirDelRancho({ eventos = [], productoId, kilos, cajas = "", origen = "", nota = "", quien, cuando, fecha, azar }) {
+  const producto = catalogoDeBodega(eventos).find(p => p.id === productoId);
+  if (!producto) return { ok: false, dice: "Falta decir qué producto llegó." };
+  if (producto.clase !== "rancho") return { ok: false, dice: `${producto.nombre} es de terceros: entra con su compra (Compras), no como llegada del rancho.` };
+  const k = kilosDe(kilos);
+  if (!(k > 0)) return { ok: false, dice: "Faltan los kilos que llegaron." };
+  const c = cajas === "" || cajas == null ? null : numero(cajas);
+  return { ok: true, evento: nuevoEvento({ tipo: T_ENTRADA, cuando, fecha, quien, azar, datos: { productoId, nombre: producto.nombre, kilos: k, ...(c > 0 ? { cajas: Math.round(c) } : {}), origen: limpio(origen), nota: limpio(nota) } }) };
+}
+export function ajustarExistencia({ eventos = [], productoId, kilos, causa, sube = null, nota = "", quien, cuando, fecha, azar }) {
+  const producto = catalogoDeBodega(eventos).find(p => p.id === productoId);
+  if (!producto) return { ok: false, dice: "Falta decir de qué producto." };
+  const c = CAUSAS_DE_AJUSTE[causa];
+  if (!c) return { ok: false, dice: "Falta la causa. Si no se sabe, escoge 'Falta y no se sabe por qué'." };
+  const k = kilosDe(kilos);
+  if (!(k > 0)) return { ok: false, dice: "Faltan los kilos." };
+  if (causa === "otro" && limpio(nota).length < 3) return { ok: false, dice: "Falta escribir qué pasó." };
+  if (causa === "otro" && sube == null) return { ok: false, dice: "Falta decir si eso sube o baja lo que hay." };
+  const signo = c.signo || (sube ? 1 : -1);
+  return { ok: true, evento: nuevoEvento({ tipo: T_AJUSTE, cuando, fecha, quien, azar, datos: { productoId, nombre: producto.nombre, kilos: Math.round(signo * k * 1000) / 1000, causa, nota: limpio(nota) } }) };
+}
+export function contarExistencia({ eventos = [], productoId, kilos, nota = "", quien, cuando, fecha, azar }) {
+  const producto = catalogoDeBodega(eventos).find(p => p.id === productoId);
+  if (!producto) return { ok: false, dice: "Falta decir qué producto se contó." };
+  if (String(kilos ?? "").trim() === "") return { ok: false, dice: "Falta lo que se contó (si no hay nada, escribe 0)." };
+  const k = kilosDe(kilos);
+  if (!(k >= 0)) return { ok: false, dice: "Lo contado no puede ser menos que cero." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_CONTEO, cuando, fecha, quien, azar, datos: { productoId, nombre: producto.nombre, kilos: k, nota: limpio(nota) } }) };
+}
+
+// ── Las existencias ─────────────────────────────────────────────────────────
+// Se recorren los hechos de cada producto en el orden en que pasaron. Un conteo pone el número (y deja dicho cuánto
+// difería); lo demás suma o resta. El costo de lo comprado es el promedio de lo que había y lo que entra.
+export function existenciasDeBodega(eventos = [], hoy = "") {
+  const cat = catalogoDeBodega(eventos), m = new Map();
+  const de = (id) => { if (!m.has(id)) m.set(id, { movs: [] }); return m.get(id); };
+  for (const e of vigentes(eventos)) {
+    if (e.tipo === T_VENTA) for (const r of e.datos.renglones || []) de(r.productoId).movs.push({ e, clase: "venta", kilos: -r.kilos });
+    else if (e.tipo === T_COMPRA) for (const r of e.datos.renglones || []) de(r.productoId).movs.push({ e, clase: "compra", kilos: r.kilos, precio: r.precio });
+    else if (e.tipo === T_ENTRADA) de(e.datos.productoId).movs.push({ e, clase: "entrada", kilos: e.datos.kilos });
+    else if (e.tipo === T_AJUSTE) de(e.datos.productoId).movs.push({ e, clase: "ajuste", kilos: e.datos.kilos });
+    else if (e.tipo === T_CONTEO) de(e.datos.productoId).movs.push({ e, clase: "conteo", kilos: e.datos.kilos });
+  }
+  const r3 = (n) => Math.round(n * 1000) / 1000, hace28 = hoy ? sumarDias(hoy, -27) : "";
+  return cat.map(p => {
+    const movs = (m.get(p.id)?.movs || []).sort((a, b) => porCuando(a.e, b.e));
+    let kilos = 0, costo = null, entro = 0, vendido = 0, ajustado = 0, vendido28 = 0, ultimaVenta = "", ultimoConteo = null, primera = "";
+    for (const x of movs) {
+      if (!primera) primera = x.e.fecha;
+      if (x.clase === "conteo") { ultimoConteo = { fecha: x.e.fecha, contado: x.kilos, habia: r3(kilos), diferencia: r3(x.kilos - kilos), quien: x.e.quien?.nombre || "" }; kilos = x.kilos; continue; }
+      if (x.clase === "compra") { const antes = Math.max(kilos, 0); costo = costo == null || antes <= 0 ? x.precio : centavos((antes * costo + x.kilos * x.precio) / (antes + x.kilos)); entro += x.kilos; }
+      else if (x.clase === "entrada") entro += x.kilos;
+      else if (x.clase === "venta") { vendido += -x.kilos; if (hace28 && x.e.fecha >= hace28 && x.e.fecha <= hoy) vendido28 += -x.kilos; if (x.e.fecha > ultimaVenta) ultimaVenta = x.e.fecha; }
+      else ajustado += x.kilos;
+      kilos += x.kilos;
+    }
+    // Lo que se vende por semana sale de los últimos 28 días (o de los que lleve, si lleva menos; mínimo una semana).
+    const dias = hoy && primera ? Math.min(28, Math.max(7, Math.round((new Date(hoy) - new Date(primera)) / 864e5) + 1)) : 28;
+    const porSemana = vendido28 > 0 ? r3(vendido28 / (dias / 7)) : 0;
+    const alcanza = porSemana > 0 ? Math.round((Math.max(kilos, 0) / porSemana) * 10) / 10 : null;
+    // "Sin registro" no es cero: de un producto al que nunca le entró nada ni se contó no se sabe cuánto hay.
+    const seSabe = movs.some(x => x.clase !== "venta");
+    return { productoId: p.id, nombre: p.nombre, categoria: p.categoria, clase: p.clase, activo: p.activo, seSabe, kilos: r3(kilos), negativo: kilos < -0.0005, entro: r3(entro), vendido: r3(vendido), ajustado: r3(ajustado),
+      costo: p.clase === "terceros" ? costo : null, porSemana, semanasQueAlcanza: seSabe ? alcanza : null, seAcaba: seSabe && alcanza != null && alcanza < 1,
+      ultimaVenta, diasSinVender: hoy && ultimaVenta ? Math.round((new Date(hoy) - new Date(ultimaVenta)) / 864e5) : null, ultimoConteo, movimientos: movs.length };
+  });
+}
+export const existenciaDe = (eventos, productoId, hoy = "") => existenciasDeBodega(eventos, hoy).find(x => x.productoId === productoId) || null;
+// Lo último que se movió de un producto, para verlo en su ficha.
+export function movimientosDe(eventos = [], productoId, cuantos = 30) {
+  const l = [];
+  for (const e of sinRepetir(eventos)) {
+    const vivo = estaVigente(e), base = { id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelado: !vivo, _evento: e };
+    if (e.tipo === T_VENTA) for (const r of e.datos.renglones || []) { if (r.productoId === productoId) l.push({ ...base, clase: "venta", kilos: -r.kilos, dice: `Venta ${e.datos.folio} · ${e.datos.cliente}` }); }
+    else if (e.tipo === T_COMPRA) for (const r of e.datos.renglones || []) { if (r.productoId === productoId) l.push({ ...base, clase: "compra", kilos: r.kilos, dice: `Compra a ${e.datos.proveedor} a ${r.precio} el kilo` }); }
+    else if (e.datos?.productoId !== productoId) continue;
+    else if (e.tipo === T_ENTRADA) l.push({ ...base, clase: "entrada", kilos: e.datos.kilos, dice: `Llegó del rancho${e.datos.origen ? ` (${e.datos.origen})` : ""}` });
+    else if (e.tipo === T_AJUSTE) l.push({ ...base, clase: "ajuste", kilos: e.datos.kilos, dice: `${CAUSAS_DE_AJUSTE[e.datos.causa]?.nombre || "Ajuste"}${e.datos.nota ? `: ${e.datos.nota}` : ""}` });
+    else if (e.tipo === T_CONTEO) l.push({ ...base, clase: "conteo", kilos: e.datos.kilos, dice: "Se contó" });
+  }
+  return l.sort((a, b) => porCuando(b._evento, a._evento)).slice(0, cuantos);
+}
+// Cuánto deja un producto de terceros: su precio del día contra lo que costó en promedio. De lo del rancho todavía no
+// se sabe (su costo llega con la cuenta rancho–bodega): no se dice un margen inventado.
+export function margenDe(eventos = [], productoId, fecha) {
+  const x = existenciaDe(eventos, productoId, fecha), dia = precioEn(eventos, productoId, fecha).precio;
+  if (!x || x.clase !== "terceros" || x.costo == null || dia == null) return null;
+  return { costo: x.costo, precio: dia, porKilo: sumarDinero(dia, -x.costo), abajoDelCosto: dia < x.costo };
 }
