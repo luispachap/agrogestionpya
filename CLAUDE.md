@@ -1593,7 +1593,7 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   (quien manda en la bodega decide). Un producto sin precio no vale cero. **La venta es UNA pantalla y el botón de la
   forma de pago es el de cobrar, siempre a la vista (`.pos-cobro`)**: mostrador = 2 toques y los kilos; cliente
   frecuente = 3 (lo mide `auditoria_pos`, 42, y falla si algo pide deslizar). Venta en espera = sólo en el aparato
-  (`LLAVES.esperaBodega`). **El perfil `bodega` (hoja 65; sólo cuenta con correo, se invita en Arranque → Cuentas)**: su inicio ES el punto de
+  (`LLAVES.esperaBodega`). **El perfil `bodega` (hoja 65, instalada el 14 dic con la versión `1ed0cfa`; sólo cuenta con correo, se invita en Arranque → Cuentas)**: su inicio ES el punto de
   venta, sin menú ni mensajes; en la base sólo ve, sube y corrige hechos `bod_*` y NADA del rancho, y los `bod_*` sólo le
   llegan a superadministración, Dirección y bodega (`ve_evento_de_bodega`; ataques en `pruebas/base/bodega.test.mjs`, 6).
   **Etapa 2 (13 dic)**: `bod_cobro` (una transferencia paga varias notas, de la más vieja a la más nueva, en `partes`;
