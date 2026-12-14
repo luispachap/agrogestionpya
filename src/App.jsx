@@ -31,6 +31,7 @@ import { TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas,
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
 import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, revisarContrasenaNueva, AVISO_DE_ENLACE, esCorreo, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, debeCerrarse } from "./acceso.js";
+import { PERFILES_DE_VISTA, puedeVerComo, personasPara, sesionDeVista, textoDeVista } from "./vista.js";
 import { estadoDeIA, leerChatDesde, leerTodo, guardarRegistro, borrarRegistro, leerColeccion, leerConsumo, hayCuentaLigada, leerPreferencias, guardarPreferencias, leerEventosDesde, horaDelServidor, cuandoSelle, misPermisos } from "./dataApi";
 import { desfaseDe, selloDeReloj, estadoDelReloj } from "./reloj.js";
 // Pagos al personal: ausencias, lo que corresponde, lo entregado, lo pendiente y los recibos.
@@ -830,7 +831,10 @@ function AppInner() {
   // normalizeData incluye el cálculo de mano de obra (recorre todas las actividades),
   // así que lo memorizamos: solo se recalcula cuando rawData cambia, no en cada render.
   const data = useMemo(() => normalizeData(rawData), [rawData]);
-  const [session, setSessionRaw] = useState(null);
+  const [sesionReal, setSessionRaw] = useState(null);
+  // Ver la app como otro perfil (sólo superadministrador; `vista.js`). Vive mientras la app está abierta: no se guarda.
+  const [vista, setVista] = useState(null);
+  const session = vista && sesionReal && vista.vista?.de?.id === sesionReal.id ? vista : sesionReal;
   // Restaurar sesión guardada al abrir la app. SEGURIDAD: los roles que ven
   // dinero (admin, finanzas, dueño) solo se restauran si Supabase confirma una
   // cuenta REAL activa — así nadie puede falsificar su rol editando el
@@ -850,6 +854,7 @@ function AppInner() {
   }, []);
   // setSession persiste la sesión; al cerrar (null) la borra.
   const setSession = useCallback((s) => {
+    setVista(null);
     setSessionRaw(s);
     try {
       if (s) localStorage.setItem(LLAVES.sesion, JSON.stringify(s));
@@ -903,6 +908,8 @@ function AppInner() {
 
   // Cerrar sesión: limpia la sesión local y, si era cuenta real, también en Supabase.
   const cerrarSesion = useCallback(async () => {
+    // Viendo la app como otro perfil, «salir» es regresar a la vista propia: la cuenta sigue dentro.
+    if (session && session.vista) { setVista(null); setPageRaw("home"); setNavParam(null); return; }
     // Este aparato deja de recibir los avisos de la cuenta que se va: un teléfono que cambia de manos no hereda avisos.
     // Con límite: sin señal (o sin el trabajador de servicio listo) quitar los avisos no puede impedir salir.
     if (session && session.cuenta) { try { await conLimite(desactivarAvisos(), 4000); } catch { /* sin avisos que quitar */ } }
@@ -1047,7 +1054,8 @@ function AppInner() {
   // tableta del checador se entere de quien llegó directo a campo (y al revés).
   // Lo que la base dijo que puede la cuenta de este aparato. Se guarda para tenerlo sin señal; la que decide es la base.
   const [permisos, setPermisos] = useState(() => { try { return JSON.parse(localStorage.getItem(LLAVES.permisos) || "null"); } catch { return null; } });
-  ponerPermisos(permisos);
+  // Viendo como otro perfil no se ofrece lo sensible: ese perfil no lo tiene por serlo (la base decide con la cuenta real).
+  ponerPermisos(session?.vista ? { rol: session.role, operaciones: [] } : permisos);
   const ponPermisos = useCallback((m) => { setPermisos(prev => (JSON.stringify(prev) === JSON.stringify(m) ? prev : m)); try { if (m) localStorage.setItem(LLAVES.permisos, JSON.stringify(m)); else localStorage.removeItem(LLAVES.permisos); } catch { /* sin espacio: se pregunta otra vez */ } }, []);
   // Cuando la base devuelve un evento ya sellado (al subirlo), el sello entra de una vez: no hay que esperar la siguiente bajada.
   useEffect(() => { cuandoSelle((ev) => setData(prev => { const j = juntarEventos(prev.eventos, [ev]); return j.cambiaron.length ? { ...prev, eventos: j.eventos } : prev; })); return () => cuandoSelle(null); }, [setData]);
@@ -1340,6 +1348,8 @@ function AppInner() {
     if (CLASES_CON_QUIENES.includes(sec)) item = conQuienes(sec, item, { sesion: sesionRef.current, catalogos: catalogosRef.current });
     if (sec === "inventario") item = paraGuardarArticulo(item);
     item = conAutor(sec, item, sesionRef.current);
+    // Capturado viendo la app como otro perfil: queda dicho qué cuenta lo hizo de verdad.
+    if (sesionRef.current?.vista && sec !== "eventos" && sec !== "auditoria" && !item._enVista) item = { ...item, _enVista: { de: sesionRef.current.vista.de, como: sesionRef.current.vista.rol } };
     item = apartarArchivos(sec, item);
     // Cada evento nace diciendo cuánto difería el reloj de este teléfono del servidor (o que no se ha podido cotejar).
     if (sec === "eventos" && !item.reloj) item = { ...item, reloj: selloDeReloj(relojRef.current, Date.now()) };
@@ -1383,7 +1393,7 @@ function AppInner() {
       tabla: sec,
       registroId: registro?.id ?? null,
       accion,
-      quien: session?.nombre || session?.id || "—",
+      quien: session?.vista ? `${session.vista.de.nombre || "—"} (${textoDeVista(session).toLowerCase()})` : (session?.nombre || session?.id || "—"),
       rol: session?.role || null,
       cuando: new Date().toISOString(),
       // Lo que decía el registro, para poder reconstruirlo. Sin la foto, que
@@ -1542,7 +1552,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
 
   // ── El menú de cada quien: qué ancló, qué puso en la barra y qué abre más.
   // Vive en este teléfono, por persona. No es dato del rancho: no sube a la nube.
-  const quienMenu = session?.id || session?.role || null;
+  const quienMenu = session?.vista ? `vista-${session.role}` : (session?.id || session?.role || null);
   const rolMenu = session?.role || "";
   const [menuTodas, setMenuTodas] = useState(() => { try { return JSON.parse(localStorage.getItem(LLAVES.menu) || "{}") || {}; } catch { return {}; } });
   const [menuAbierto, setMenuAbierto] = useState(null);   // null · "ver" · "acomodar"
@@ -1603,7 +1613,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
   // Que el acomodo siga a la persona: al entrar con cuenta se junta lo del
   // teléfono con lo guardado en la nube, y cada cambio de acomodo se sube.
   // Quien entra con PIN no tiene cuenta: su acomodo se queda en el teléfono.
-  const cuentaMenu = session?.cuenta && supabaseListo ? session.id : null;
+  const cuentaMenu = session?.cuenta && !session?.vista && supabaseListo ? session.id : null;
   const menuSubido = useRef(null);      // lo último que se sabe que está en la nube
   useEffect(() => {
     if (!cuentaMenu || !online) return;
@@ -1640,11 +1650,18 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     if (quito("explicar")) estado.explicar = porExplicar(data).length > 0;
     return tarjetasPorVolver(rolMenu, prefsMenu, estado);
   }, [rolMenu, prefsMenu, data]);
+  const verComo = useCallback((rol, persona) => {
+    const r = sesionDeVista(sesionReal, { rol, persona });
+    if (!r.ok) return r;
+    setVista(r.sesion); setMenuAbierto(null); setPageRaw("home"); setNavParam(null); window.scrollTo(0, 0);
+    return r;
+  }, [sesionReal]);
   const ctxMenu = useMemo(() => ({
     rol: rolMenu, prefs: prefsMenu, cambiar: cambiarPrefsMenu, pagina: page, conCuenta: !!(session?.cuenta && supabaseListo), tarjetas: tarjetasMenu,
     ir: (id) => { setMenuAbierto(null); setPage(id); },
     abrir: (acomodar) => setMenuAbierto(acomodar ? "acomodar" : "ver"), cerrar: () => setMenuAbierto(null),
-  }), [rolMenu, prefsMenu, cambiarPrefsMenu, page, session, tarjetasMenu]);
+    verComo: puedeVerComo(session) ? { data, entrar: verComo } : null,
+  }), [rolMenu, prefsMenu, cambiarPrefsMenu, page, session, tarjetasMenu, data, verComo]);
 
   if (!session) return <div className="agro-root"><style>{CSS}</style><AvisoVersionNueva /><LoginScreen data={data} add={add} upd={upd} onLogin={setSession} vinculo={vinculo} eventosListos={eventosListos} cerradaSola={cerradaSola} /></div>;
 
@@ -1714,6 +1731,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     <div className="agro-root">
       <style>{CSS}</style>
       <div className="app">
+        {session.vista && <FranjaDeVista session={session} alVolver={cerrarSesion} />}
         {!pantallaAncha && <BarraDeLaApp session={session} enLinea={online} porSubir={pending.length} noSubieron={(fallidas || []).length} alBuscar={conMenu && !clavado ? () => { setMenuAbierto("buscar"); window.scrollTo(0, 0); } : null} />}
         <AvisoVersionNueva porSubir={pending.length} />
         <DeshacerReciente data={rawData} upd={upd} session={session} anotar={anotarEnBitacora} />
@@ -2026,6 +2044,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           )}
           {/* En tableta acostada y computadora hay lugar: el menú completo se queda a la vista, por grupos. */}
           {conMenu && pantallaAncha && <MenuLateral rol={rolMenu} prefs={prefsMenu} pagina={page} onIr={setPage} />}
+          {conMenu && pantallaAncha && ctxMenu.verComo && <div style={{ padding: "8px 10px" }}><VerComoOtroPerfil {...ctxMenu.verComo} /></div>}
         </nav>}
         {menuAbierto && !clavado && <MenuCtx.Provider value={ctxMenu}><MenuTodo acomodar={menuAbierto === "acomodar"} buscando={menuAbierto === "buscar"} /></MenuCtx.Provider>}
         {/* Un solo acceso: Mensajes. Ahí está la gente y, fijada arriba, la conversación con AgroGestión
@@ -2722,6 +2741,55 @@ function usePantallaAncha() {
   return ancha;
 }
 // El menú completo, fijo a la izquierda, por grupos. Mismas entradas que el menú del teléfono (las familias juntas).
+// La franja que acompaña mientras se ve la app como otro perfil: dice cuál y regresa de un toque.
+function FranjaDeVista({ session, alVolver }) {
+  useEffect(() => {
+    const raiz = document.documentElement;
+    raiz.style.setProperty("--vista-alto", "40px");
+    return () => raiz.style.removeProperty("--vista-alto");
+  }, []);
+  return (
+    <div className="franja-vista" role="status" aria-label="Vista de otro perfil">
+      <span title="Lo que captures aquí es de verdad y queda a nombre de tu cuenta.">{textoDeVista(session)}</span>
+      <button onClick={alVolver}>Volver a mi vista</button>
+    </div>
+  );
+}
+
+// Menú del superadministrador: ver la app como la ve cada perfil, sin crear cuentas de cada uno.
+function VerComoOtroPerfil({ data, entrar }) {
+  const [abierto, setAbierto] = useState(false);
+  const [rol, setRol] = useState(null);
+  const [dice, setDice] = useState("");
+  const perfil = PERFILES_DE_VISTA.find(x => x.rol === rol);
+  const gente = perfil?.catalogo ? personasPara(rol, data) : [];
+  const escoger = (p) => {
+    setDice("");
+    if (p.catalogo) { setRol(p.rol); return; }
+    const r = entrar(p.rol, null); if (r && !r.ok) setDice(r.dice);
+  };
+  if (!abierto) return <button className="btn-outline btn-sm" style={{ width: "100%" }} onClick={() => setAbierto(true)}>Ver la app como otro perfil</button>;
+  return (
+    <div className="ver-como" aria-label="Ver la app como otro perfil">
+      <div style={{ fontWeight: 700, fontSize: 13 }}>Ver la app como…</div>
+      <div className="text-xs text-muted" style={{ marginTop: 2 }}>Son sus pantallas con tu cuenta: lo que captures es de verdad. Regresas con «Volver a mi vista», arriba.</div>
+      <div className="ver-como-ops">
+        {PERFILES_DE_VISTA.map(p => <button key={p.rol} className={`tab-pill${rol === p.rol ? " active" : ""}`} onClick={() => escoger(p)}>{p.nombre}</button>)}
+      </div>
+      {perfil?.catalogo && (gente.length === 0
+        ? <div className="text-xs" style={{ marginTop: 8, color: "var(--gold)" }}>No hay nadie dado de alta como {perfil.nombre.toLowerCase()}.</div>
+        : <div style={{ marginTop: 8 }}>
+            <div className="text-xs text-muted">¿De quién?</div>
+            <select className="form-input" aria-label="De quién se ve la pantalla" defaultValue="" onChange={(e) => { const x = gente.find(g => g.id === e.target.value); if (x) { const r = entrar(rol, x); if (r && !r.ok) setDice(r.dice); } }}>
+              <option value="" disabled>Escoge…</option>
+              {gente.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
+            </select>
+          </div>)}
+      {dice && <div role="alert" className="text-xs" style={{ marginTop: 8, color: "var(--red)" }}>{dice}</div>}
+    </div>
+  );
+}
+
 function MenuLateral({ rol, prefs, pagina, onIr }) {
   const grupos = useMemo(() => menuAgrupado(rol, prefs).filter(g => !g.oculto), [rol, prefs]);
   return (
@@ -2819,6 +2887,7 @@ function MenuTodo({ acomodar: empiezaAcomodando, buscando = false }) {
         )}
         {dice && <div className="mn-ayuda" style={{ color: "var(--gold)" }}>{dice}</div>}
         {!q.trim() && !acomodar && <InstalarLaApp estilo={{ marginBottom: 12 }} />}
+        {!q.trim() && !acomodar && m.verComo && <div style={{ marginBottom: 12 }}><VerComoOtroPerfil {...m.verComo} /></div>}
         {quitadas.length > 0 && <div className="mn-grupo abierto mn-quitadas"><TarjetasQuitadas lista={quitadas} alPoner={ponerEnInicio} /></div>}
 
         {acomodar && !hallados && enInicio.length > 0 && (

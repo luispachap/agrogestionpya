@@ -571,7 +571,8 @@ export const unico = () => `${Date.now()}${Math.random().toString(36).slice(2, 9
 export const COLECCIONES_CON_AUTOR = ["egresos", "ingresos", "cajachica", "creditos", "entradas_inv", "compras", "solicitudes_compra", "ventas", "consignaciones"];
 export function conAutor(sec, item, sesion) {
   if (!COLECCIONES_CON_AUTOR.includes(sec) || !item || item.registradoPor || !sesion?.id) return item;
-  return { ...item, registradoPor: { rol: sesion.role || sesion.rol || "", id: sesion.id, nombre: sesion.nombre || "" } };
+  // Viendo la app como otro perfil, queda dicho qué cuenta lo capturó de verdad.
+  return { ...item, registradoPor: { rol: sesion.role || sesion.rol || "", id: sesion.id, nombre: sesion.nombre || "", ...(sesion.vista ? { porCuenta: sesion.vista.de } : {}) } };
 }
 
 // LOS COBROS DE UN EMBARQUE TAMPOCO SE PISAN. Cada cobro vive dentro de su embarque (`liquidaciones`): si dos teléfonos

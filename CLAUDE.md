@@ -942,6 +942,20 @@ Usuarios reales de la app:
   nombres ni sueldos reales en el código ni en las pruebas** (el repositorio es público; un control automático detuvo
   un guardado por eso). Ataques: `pruebas/base/socios.test.mjs` (6); recorrido: `auditoria_socios` (29). Hoja 64 sin
   instalar hasta que Luis esté presente.
+- **`src/vista.js`: VER LA APP COMO OTRO PERFIL (Luis, 14 dic: «un modo de vista para ver desde mi cuenta la vista de
+  todos los tipos de cuenta… funcional… y regresar por la barra de arriba»).** Menú → «Ver la app como otro perfil»
+  (sólo una cuenta de superadministrador; en computadora, al pie de la columna del menú): Dirección, Finanzas,
+  Encargado, Agronomía, Bodega, y de campo (trabajador, cuadrilla, externo) diciendo DE QUIÉN. Arriba queda una franja
+  («Viendo como …» + «Volver a mi vista», `<FranjaDeVista>`, siempre a la vista; «Salir» también regresa). Es la MISMA
+  cuenta con las pantallas de otro perfil (`sesionDeVista`; `session` = la vista, `sesionReal` = la cuenta): **no toca
+  ningún permiso de la base** — lo que se capture es DE VERDAD, sube con la cuenta que mira y la base lo valida con
+  ESA cuenta, no con el perfil visto (así que la base le deja lo que al perfil de verdad le negaría: la vista enseña las
+  pantallas, no prueba los candados; eso es de `pruebas/base/`). Queda dicho quién fue (`registradoPor.porCuenta`,
+  `quien.porCuenta`, `_enVista`, y la bitácora). Lo sensible no se ofrece en la vista (`ponerPermisos` sin operaciones).
+  No se guarda: recargar regresa; el acomodo del menú de la vista vive aparte (`vista-<rol>`) y no sube. Al teléfono
+  del superadministrador le llegan TODOS los datos: lo que a un perfil se le esconde porque la base no se lo manda
+  (la cuenta de los socios, el costo del producto del rancho a la bodega) aquí sí se ve. Recorrido:
+  `pruebas/vista_navegador.py` (39).
 - Qué hacen otros programas agrícolas y qué se trajo de ellos: `docs/OTROS-PROGRAMAS.md`.
 - **`src/respaldoPos.js` + `PasarDelPos.jsx`: PASAR LOS DATOS DEL PROGRAMA ANTERIOR DE LA BODEGA (Luis, 14 dic: «cambia la
   regla… no estoy en contra de que haya nombres, sólo que no estuvieran en el código»).** Punto de venta → pestaña

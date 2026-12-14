@@ -321,7 +321,12 @@ textarea.inp{min-height:90px;resize:none;}
   .app::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:60;}
 }
 /* Fuera de la consulta: sin barra y en el navegador las dos medidas valen cero, o sea «arriba», como siempre. */
-.top-bar,.fam{top:calc(env(safe-area-inset-top,0px) + var(--barra-alto,0px));transition:top .22s ease;}
+.top-bar,.fam{top:calc(env(safe-area-inset-top,0px) + var(--barra-alto,0px) + var(--vista-alto,0px));transition:top .22s ease;}
+.franja-vista{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--barra-alto,0px));z-index:60;display:flex;align-items:center;gap:10px;min-height:40px;box-sizing:border-box;padding:4px 12px;background:var(--gold);color:#1b1b1b;font-size:12.5px;font-weight:700;transition:top .22s ease;}
+.franja-vista span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.franja-vista button{flex:none;min-height:32px;padding:0 12px;border-radius:8px;border:1px solid rgba(0,0,0,.35);background:rgba(255,255,255,.55);color:#1b1b1b;font-weight:800;font-size:12.5px;cursor:pointer;}
+.ver-como{border:1px dashed var(--border);border-radius:12px;padding:10px 12px;}
+.ver-como-ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
 .instalar-btn{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--border);border-radius:12px;font-size:13px;}
 .instalar-pasos{margin:8px 0 0;padding:10px 12px 10px 30px;border:1px solid var(--border);border-radius:12px;font-size:13px;line-height:1.5;color:var(--text);}
 .instalar-pasos li{margin-bottom:4px;}

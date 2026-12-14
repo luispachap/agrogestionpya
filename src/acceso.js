@@ -165,9 +165,10 @@ export function caminoDeEntrada(texto) {
   if (/^\d+$/.test(t)) return "pin_corto";
   return "otro";
 }
-const sesionDeCampo = (rol, p) => {
+export const sesionDeCampo = (rol, p) => {
   const s = { role: rol, id: p.id, nombre: p.nombre };
   if (rol === "trabajador") { s.sueldo_dia = p.sueldo_dia; s.categoria = p.categoria; }
+  if (rol === "externo") s.sueldo_dia = p.sueldo_dia;
   if (rol === "cuadrilla") { s.miembros = p.miembros; s.flete_dia = p.flete_dia; }
   return s;
 };
