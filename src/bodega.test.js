@@ -438,3 +438,24 @@ test("se_acaba_segun_lo_que_se_vende_por_semana_no_un_numero_fijo", () => {
   const x = existenciaDe(b.evs, b.chile, "2026-12-07");
   assert.equal(x.kilos, 10); assert.equal(x.porSemana, 90); assert.equal(x.seAcaba, true);
 });
+
+// ── En reparto (14 dic) ─────────────────────────────────────────────────────
+import { enReparto, repartidores, regresoDelReparto } from "./bodega.js";
+test("el_pedido_que_sale_queda_en_reparto_y_al_regresar_un_toque_lo_entrega_y_lo_cobra", () => {
+  const ev = []; const ajo = producto(ev, "AJO DE REPARTO", "rancho"); precio(ev, ajo, 80, D1); const c = cliente(ev, "CLIENTE DE REPARTO");
+  const pide = (kilos, formaPago, quienLleva, hora) => { const r = prepararVenta({ eventos: ev, renglones: [{ productoId: ajo, kilos }], clienteId: c, formaPago, entrega: "por_entregar", quienLleva, ...at(D1, hora) }); assert.ok(r.ok, r.dice); ev.push(r.evento); return r.evento.id; };
+  const a = pide(10, "pendiente", "REPARTIDOR UNO", "15:00"), b = pide(5, "pendiente", "REPARTIDOR UNO", "15:10"), ya = pide(2, "efectivo", "REPARTIDOR DOS", "15:20");
+  assert.deepEqual(enReparto(ev, D1).map(v => [v.id, v.falta]), [[a, 800], [b, 400], [ya, 0]]);
+  assert.deepEqual(repartidores(ev), ["REPARTIDOR UNO", "REPARTIDOR DOS"]);
+  assert.equal(regresoDelReparto({ eventos: ev, ventaId: a, como: "", ...at(D1, "17:00") }).ok, false, "si falta cobrar hay que decir cómo quedó");
+  const r1 = regresoDelReparto({ eventos: ev, ventaId: a, como: "efectivo", ...at(D1, "17:00") });
+  assert.equal(r1.ok, true); assert.equal(r1.cobrado, 800); assert.deepEqual(r1.eventos.map(e => e.tipo), ["bod_entrega", "bod_cobro"]); ev.push(...r1.eventos);
+  assert.equal(cajaDelDia(ev, D1).cobrosEfectivo, 800, "el efectivo que trajo ya cuenta en la caja del día");
+  const r2 = regresoDelReparto({ eventos: ev, ventaId: b, como: "credito", ...at(D1, "17:05") });
+  assert.deepEqual(r2.eventos.map(e => e.tipo), ["bod_entrega"]); assert.equal(r2.eventos[0].datos.quedo, "credito"); ev.push(...r2.eventos);
+  assert.equal(saldoDeCliente(ev, c, D1), 400, "lo que firmó sigue por cobrar");
+  const r3 = regresoDelReparto({ eventos: ev, ventaId: ya, como: "", ...at(D1, "17:10") });
+  assert.equal(r3.ok, true); assert.equal(r3.eventos.length, 1); ev.push(...r3.eventos);
+  assert.equal(enReparto(ev, D1).length, 0);
+  assert.equal(regresoDelReparto({ eventos: ev, ventaId: a, como: "efectivo", ...at(D1, "17:20") }).ok, false, "no se cobra dos veces el mismo regreso");
+});

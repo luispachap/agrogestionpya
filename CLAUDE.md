@@ -957,7 +957,12 @@ Usuarios reales de la app:
   mismo. Los nombres de clientes de la bodega SÍ viven en los datos (sólo los ven administración, Dirección y la
   bodega, por la hoja 65); **en el código y en las pruebas, nunca**. El respaldo real no va al repositorio. En la
   cuenta con el rancho, el efectivo depositado al banco cuenta igual que el llevado al rancho (lo dijo la bodega).
-  Recorrido: `auditoria_pos` (134).
+  Lo comprado a terceros arranca con el costo por kilo que le tenía el programa (`costoInicial` del producto; vale
+  hasta la primera compra de aquí, que lo promedia; lo del rancho no lleva). **En reparto** (`enReparto`,
+  `regresoDelReparto`, `repartidores`; lo dijo la bodega): el pedido por teléfono sale «pendiente de pago» y «por
+  entregar» con quién lo lleva (se ofrece de un toque quien ya ha llevado); en Por cobrar, al regresar, UN toque lo
+  entrega y dice cómo quedó: trajo el efectivo o el cliente transfirió (entrega + cobro) o firmó (entrega, queda a
+  crédito). Recorrido: `auditoria_pos` (142).
 - **DE LA RAYA AL COSTO (Luis, 10 dic: «los costos son lo que busco meter»; «que se sepa exactamente cuál fue el costo
   histórico, no que se acumule todo a la misma cosecha de diferentes ciclos»).** La raya semanal de 2026 (`excelRayas.js`)
   ya lee, además de los días: lo PAGADO a cada persona (columna «PAGO» → `raya_pago`, con su abono a préstamo y cómo se
@@ -1633,7 +1638,7 @@ una fase hacer completo»).** Tres niveles:
   `bod_conteo` absoluto y a ciegas. **La existencia se CALCULA** (`existenciasDeBodega`), puede quedar en negativo y sin
   entradas ni conteo es «sin contar», nunca cero; vender más de lo que hay o abajo del costo AVISA y no bloquea. Lo
   comprado o pagado a proveedores con efectivo baja `cajaDelDia`. De lo del rancho no se dice margen hasta que exista la
-  cuenta rancho–bodega. Recorrido: `auditoria_pos` (134).
+  cuenta rancho–bodega. Recorrido: `auditoria_pos` (142).
 - **El punto de venta, etapa 5 (14 dic; `src/cuentaBodega.js`, pestaña Resumen).** Son VISTAS de lo ya registrado: **nada
   de la bodega entra a `resultado.js`, al flujo ni al cierre de mes** (hay prueba; juntar bodega y rancho en una cifra es
   decisión pendiente de Luis). `cuentaConElRancho`: + lo ya cobrado de producto del rancho, − toda transferencia de un

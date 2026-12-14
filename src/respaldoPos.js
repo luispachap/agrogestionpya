@@ -11,6 +11,8 @@
 //   · lo vendido de antes, mes por mes y de quién era (del rancho o de terceros: cada venta dice de qué lote salió y
 //     cada lote su proveedor): al HISTÓRICO (`bod_historico`), sin nombres. No crea ventas, cobros ni gastos.
 //
+// Lo comprado a terceros arranca con el costo por kilo que le tenía el programa (`costoInicial` del producto): así,
+// después del conteo inicial, su margen no dice «no se sabe» hasta la primera compra. Lo del rancho no lleva costo.
 // Reglas: quién es «el rancho» entre los proveedores del programa lo DICE una persona (se propone el que se llama así,
 // palabra completa: «RANCHEROS» no es «RANCHO»); las existencias NO se copian (se arrancan con conteo físico); la
 // cuenta con el rancho del programa se ENSEÑA y no se pasa (es decisión de la familia con qué saldo empezar); de los
@@ -65,7 +67,9 @@ export function leerRespaldo(obj, { ranchos = null } = {}) {
   const entro = new Map();
   for (const l of d.inventoryLots || []) { const k = llave(l.itemName), x = entro.get(k) || { rancho: 0, terceros: 0 }; x[esRancho(l.provider) ? "rancho" : "terceros"] += num(l.qtyInitial); entro.set(k, x); }
 
-  // Productos. Uno con entradas de los dos lados se vuelve dos.
+  // Productos. Uno con entradas de los dos lados se vuelve dos. Lo comprado a terceros arranca con el costo que le
+  // tenía el programa (su último costo por kilo): vale hasta la primera compra de aquí. Lo del rancho no lleva costo.
+  const costoDe = new Map((d.inventoryItems || []).filter(i => num(i.unitCost) > 0).map(i => [llave(i.name), centavos(i.unitCost)]));
   const productos = [], porNombre = new Map();
   for (const p of d.products || []) {
     if (esDePrueba(p)) continue;
@@ -75,7 +79,7 @@ export function leerRespaldo(obj, { ranchos = null } = {}) {
     const suyos = {};
     for (const clase of clases) {
       const nombre = clases.length === 2 && clase === "terceros" ? `${limpio(p.name)} (comprado)` : limpio(p.name);
-      const x = { ...base, clave: `${pegado(p.name)}${clases.length === 2 ? "-" + clase : ""}`, nombre, clase, kilosEntraron: kilos(e[clase]), sinEntradas: !(e.rancho > 0 || e.terceros > 0), partido: clases.length === 2 };
+      const x = { ...base, clave: `${pegado(p.name)}${clases.length === 2 ? "-" + clase : ""}`, nombre, clase, kilosEntraron: kilos(e[clase]), sinEntradas: !(e.rancho > 0 || e.terceros > 0), partido: clases.length === 2, costoInicial: clase === "terceros" ? costoDe.get(k) ?? null : null };
       productos.push(x); suyos[clase] = x;
     }
     porNombre.set(k, suyos);
@@ -164,7 +168,7 @@ export function eventosDelRespaldo(lectura, { eventos = [], partes = Object.keys
   if (quiere("catalogo")) for (const p of lectura.productos) {
     if (!p.activo) continue;
     let id = cat.get(llave(p.nombre));
-    if (id) cuenta(saltado, "catalogo"); else { id = `bpant-${p.clave}`; cat.set(llave(p.nombre), id); mete("catalogo", `${T_PRODUCTO}-ant-${p.clave}`, T_PRODUCTO, { productoId: id, nombre: p.nombre, categoria: p.categoria, clase: p.clase, activo: true, origen }); }
+    if (id) cuenta(saltado, "catalogo"); else { id = `bpant-${p.clave}`; cat.set(llave(p.nombre), id); mete("catalogo", `${T_PRODUCTO}-ant-${p.clave}`, T_PRODUCTO, { productoId: id, nombre: p.nombre, categoria: p.categoria, clase: p.clase, activo: true, ...(p.costoInicial ? { costoInicial: p.costoInicial } : {}), origen }); }
     idProducto.set(p.clave, id);
     if (p.precio && precioEn(eventos, id, corte).precio == null) mete("precios", `${T_PRECIO}-ant-${p.clave}`, T_PRECIO, { productoId: id, precio: p.precio, fecha: corte, origen });
   }

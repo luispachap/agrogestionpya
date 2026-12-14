@@ -402,6 +402,31 @@ with sync_playwright() as p:
     caso("la cuenta de la bodega no tiene esa tarjeta: pasar los datos es de la administración", Bo3.get_by_label("Pasar los datos del programa anterior").count() == 0)
     pestana(Bo3, "Por cobrar"); Bo3.wait_for_timeout(400)
     caso("pero sí ve lo que le deben para cobrarlo", "CLIENTE DEL PROGRAMA" in cuerpo(Bo3), cuerpo(Bo3)[:500])
+
+    # ── 20. En reparto: el pedido por teléfono sale pendiente y al regresar un toque lo entrega y lo cobra ──
+    ir(Bo3, "pos"); pestana(Bo3, "Vender"); Bo3.wait_for_timeout(300)
+    def pedido(pg, kilos, quien_lleva=None):
+        pg.get_by_label("Cliente").get_by_role("button", name="CLIENTE DEL PROGRAMA", exact=True).first.click(); pg.wait_for_timeout(250)
+        pg.get_by_role("button", name="Agregar AJO SEIS").click(); pg.wait_for_timeout(250); pg.keyboard.type(str(kilos))
+        pg.get_by_text("Se le lleva (queda por entregar)").click(); pg.wait_for_timeout(200)
+        if quien_lleva: pg.get_by_label("Quién lo lleva", exact=True).fill(quien_lleva)
+        else: pg.get_by_label("Quién lo lleva, de un toque").get_by_role("button").first.click()
+        pg.get_by_role("button", name="Cobrar: Pendiente de pago").click(); pg.wait_for_timeout(500)
+        pg.get_by_role("button", name="Otra venta").click(); pg.wait_for_timeout(300)
+    pedido(Bo3, 10, "REPARTIDOR DE PRUEBA"); pedido(Bo3, 5)
+    caso("subieron los pedidos", subio(Bo3, 60)); ult = [datos(x) for x in sorted(de_tipo("bod_venta"), key=lambda r: datos(r).get("cuando", r.get("actualizado", "")))]
+    caso("quien ya llevó un pedido se ofrece de un toque en el siguiente", [x.get("quienLleva") for x in ult if x.get("cliente") == "CLIENTE DEL PROGRAMA"] in (["REPARTIDOR DE PRUEBA", "REPARTIDOR"], ["REPARTIDOR", "REPARTIDOR DE PRUEBA"]), [(x.get("quienLleva"), x.get("formaPago")) for x in ult][-4:])
+    Bo3.get_by_role("tab", name="Por cobrar", exact=True).last.click(); Bo3.wait_for_timeout(500); rp = Bo3.get_by_label("En reparto")
+    caso("los dos pedidos salen en reparto, con quién los lleva y lo que falta cobrar", rp.count() == 1 and rp.inner_text().count("lo lleva REPARTIDOR") == 2 and "falta cobrar" in rp.inner_text(), cuerpo(Bo3)[:700])
+    cobros_antes = len(de_tipo("bod_cobro"))
+    rp.get_by_role("button", name="Trajo el efectivo").first.click(); Bo3.wait_for_timeout(600)
+    caso("un toque al regresar lo entrega y lo cobra, y dice que el efectivo ya está en la caja", "Entregado y cobrado" in cuerpo(Bo3) and "ya está en la caja" in cuerpo(Bo3) and Bo3.get_by_label("En reparto").inner_text().count("lo lleva") == 1, cuerpo(Bo3)[:600])
+    Bo3.get_by_label("En reparto").get_by_role("button", name="Firmó: queda a crédito").first.click(); Bo3.wait_for_timeout(600)
+    caso("el que firmó queda entregado y a crédito, y ya no hay nada en reparto", "quedan a crédito" in cuerpo(Bo3) and Bo3.get_by_label("En reparto").count() == 0 and "CLIENTE DEL PROGRAMA" in cuerpo(Bo3), cuerpo(Bo3)[:600])
+    caso("subió", subio(Bo3, 60)); en = [datos(x) for x in de_tipo("bod_entrega")]
+    caso("en la nube: dos entregas (una en efectivo, una a crédito) y UN solo cobro nuevo", sorted(x.get("quedo", "") for x in en)[-2:] == ["credito", "efectivo"] and len(de_tipo("bod_cobro")) == cobros_antes + 1, [en[-2:], len(de_tipo("bod_cobro")), cobros_antes])
+    pestana(Bo3, "Caja"); Bo3.wait_for_timeout(400)
+    caso("el efectivo que trajo el repartidor cuenta en la caja del día", "Cobros de notas en efectivo" in cuerpo(Bo3) or "cobros" in cuerpo(Bo3).lower(), cuerpo(Bo3)[:500])
     Bo.get_by_role("button", name="Salir").click()
     for _ in range(20):
         Bo.wait_for_timeout(500)

@@ -17,7 +17,7 @@ import {
   clientesDeBodega, guardarCliente, leerDiferencia, diferenciaEnPalabras, renglonDe, prepararVenta, cancelarVenta, ventasDe,
   resumenDeVentas, masVendidos, loDeSiempre, ticketDe, negocioDe, guardarNegocio,
   CLASES, FORMAS_DE_PAGO, POR_COBRAR, CLIENTE_GENERAL, DIFERENCIAS_RAPIDAS,
-  cuentasPorCobrar, saldoDeCliente, cobrar, ventasPorEntregar, entregar, registrarGasto, gastosDe, categoriasDeGasto, resumenDeGastos,
+  cuentasPorCobrar, saldoDeCliente, cobrar, ventasPorEntregar, entregar, enReparto, repartidores, regresoDelReparto, REGRESOS, registrarGasto, gastosDe, categoriasDeGasto, resumenDeGastos,
   retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO,
   proveedoresDeBodega, guardarProveedor, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, pagosAProveedoresDe, recibirDelRancho,
   ajustarExistencia, contarExistencia, existenciasDeBodega, movimientosDe, margenDe, PAGOS_DE_COMPRA, MEDIOS_DE_PAGO_A_PROVEEDOR, CAUSAS_DE_AJUSTE,
@@ -95,6 +95,7 @@ function Vender({ eventos, catalogo, clientes, negocio, hoy, add, sello, irA }) 
   const activos = catalogo.filter(p => p.activo);
   const cliente = v.clienteId === CLIENTE_GENERAL.id ? CLIENTE_GENERAL : clientes.find(c => c.id === v.clienteId) || CLIENTE_GENERAL;
   const vendidos = useMemo(() => masVendidos(eventos, hoy), [eventos, hoy]);
+  const llevan = useMemo(() => repartidores(eventos), [eventos]);
   const suyos = useMemo(() => loDeSiempre(eventos, cliente.id, hoy), [eventos, cliente.id, hoy]);
   const orden = useMemo(() => {
     const lugar = (p) => { const i = suyos.indexOf(p.id); return i >= 0 ? i - 1000 : -(vendidos.get(p.id) || 0); };
@@ -190,6 +191,7 @@ function Vender({ eventos, catalogo, clientes, negocio, hoy, add, sello, irA }) 
         </div>; })}
       <label className="pos-lleva text-sm"><input type="checkbox" checked={v.seLleva} onChange={e => pon({ seLleva: e.target.checked })} /> Se le lleva (queda por entregar)</label>
       {v.seLleva && <input className="inp" placeholder="¿Quién lo lleva?" aria-label="Quién lo lleva" value={v.quienLleva} onChange={e => pon({ quienLleva: e.target.value })} />}
+      {v.seLleva && llevan.length > 0 && <div className="pos-chips" role="group" aria-label="Quién lo lleva, de un toque">{llevan.slice(0, 5).map(n => <button key={n} className={`btn btn-sm${v.quienLleva === n ? " btn-accent" : ""}`} aria-pressed={v.quienLleva === n} onClick={() => pon({ quienLleva: n })}>{n}</button>)}</div>}
     </div>}
 
     {v.renglones.length > 0 && <div className="card no-print" aria-label="Antes de cobrar">
@@ -302,8 +304,28 @@ function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice })
   };
   const estado = (c) => `Estado de cuenta de ${c.cliente}\n${c.notas.map(v => `${v.fecha}  ${v.folio}  ${fmt(v.falta)}${v.cobrado ? ` (de ${fmt(v.total)})` : ""}`).join("\n")}\nTOTAL ${fmt(c.debe)}`;
   const mandar = async (c) => { const t = estado(c); try { if (navigator.share) { await navigator.share({ title: `Estado de cuenta de ${c.cliente}`, text: t }); return; } } catch { return; } try { await navigator.clipboard.writeText(t); avisar("El estado de cuenta quedó copiado: pégalo en WhatsApp."); } catch { avisar("Este aparato no dejó copiarlo."); } };
-  if (!cuentas.length) return <div className="card"><div className="text-sm">Nadie debe nada: no hay notas a crédito ni pendientes de pago.</div></div>;
+  const reparto = enReparto(eventos, hoy);
+  const regreso = (v, como) => {
+    const r = regresoDelReparto({ ...sello(), hoy, ventaId: v.id, como });
+    if (!r.ok) { setDice(r.dice); return; }
+    for (const e of r.eventos) add("eventos", e);
+    setDice(""); setHecho(r.cobrado ? `Entregado y cobrado: ${fmt(r.cobrado)} de ${v.cliente} (${como === "efectivo" ? "efectivo, ya está en la caja" : "transferencia"}).` : como === "credito" && v.falta > 0 ? `Entregado. ${v.cliente} firmó: ${fmt(v.falta)} quedan a crédito.` : `Entregado el pedido de ${v.cliente}.`);
+  };
+  const enRepartoCard = reparto.length > 0 && <div className="card" aria-label="En reparto">
+    <div className="card-title">En reparto</div>
+    <div className="text-xs text-muted">Pedidos que salieron y no han regresado. Al volver, un toque dice cómo quedó.</div>
+    {reparto.map(v => <div key={v.id} aria-label={`Pedido ${v.folio}`} style={{ borderTop: "1px solid var(--border)", padding: "8px 0" }}>
+      <div className="flex-b text-sm"><span><b>{v.cliente}</b>{v.quienLleva ? ` · lo lleva ${v.quienLleva}` : ""}</span><b>{fmt(v.total)}</b></div>
+      <div className="text-xs text-muted">{v.folio} · {v.falta > 0.004 ? `falta cobrar ${fmt(v.falta)}` : "ya pagado"}</div>
+      {puede && <div className="pos-chips" style={{ marginTop: 6 }}>{v.falta > 0.004
+        ? Object.entries(REGRESOS).map(([k, lb]) => <button key={k} className="btn btn-sm" style={{ minHeight: 40 }} onClick={() => regreso(v, k)}>{lb}</button>)
+        : <button className="btn btn-sm" style={{ minHeight: 40 }} onClick={() => regreso(v, "")}>Ya se entregó</button>}</div>}
+    </div>)}
+    {dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
+  </div>;
+  if (!cuentas.length) return <>{enRepartoCard}<div className="card"><div className="text-sm">Nadie debe nada: no hay notas a crédito ni pendientes de pago.</div></div></>;
   return (<>
+    {enRepartoCard}
     <div className="card"><div className="flex-b"><span className="text-sm">{cuentas.length} cliente{cuentas.length === 1 ? "" : "s"} deben</span><b aria-label="Total por cobrar">{fmt(total)}</b></div></div>
     {cuentas.map(c => { const abierto = f?.clienteId === c.clienteId, escogido = abierto && !f.todas ? c.notas.filter(v => f.ventaIds.includes(v.id)).reduce((s, v) => sumarDinero(s, v.falta), 0) : c.debe;
       return <div key={c.clienteId} className="card" aria-label={`Cuenta de ${c.cliente}`}>
@@ -518,6 +540,7 @@ function Existencias({ eventos, catalogo, hoy, add, sello, puede, setHecho, dice
           <div className="text-xs text-muted">
             {!x.seSabe ? "No se ha anotado ninguna entrada ni conteo: no se sabe cuánto hay." : x.negativo ? "En negativo: entró algo que no se anotó, o se vendió de más." : x.seAcaba ? `Se acaba: al ritmo de ${kg(x.porSemana)} por semana alcanza para menos de una semana.` : x.semanasQueAlcanza != null ? `Se venden ${kg(x.porSemana)} por semana: alcanza para unas ${x.semanasQueAlcanza} semanas.` : "Sin ventas en las últimas cuatro semanas."}
             {x.diasSinVender != null && x.diasSinVender >= 14 ? ` Lleva ${x.diasSinVender} días sin venderse.` : ""}
+            {x.costoDeArranque ? " (Costo que traía del programa anterior; cambia con la primera compra.)" : ""}
             {m ? ` Costó ${fmt(m.costo)} el kilo en promedio; hoy deja ${fmt(m.porKilo)} por kilo${m.abajoDelCosto ? " (ABAJO del costo)" : ""}.` : x.clase === "terceros" && x.costo != null ? ` Costó ${fmt(x.costo)} el kilo en promedio.` : ""}
             {x.ultimoConteo ? ` Último conteo: ${diaConNombre(x.ultimoConteo.fecha)}, ${kg(x.ultimoConteo.contado)}${Math.abs(x.ultimoConteo.diferencia) > 0.0005 && x.ultimoConteo.habia !== 0 ? ` (había ${kg(x.ultimoConteo.habia)} anotados)` : ""}.` : ""}
           </div>

@@ -55,7 +55,9 @@ export function catalogoDeBodega(eventos = []) {
   const m = new Map();
   for (const e of deTipo(eventos, T_PRODUCTO)) {
     const antes = m.get(e.datos.productoId);
-    m.set(e.datos.productoId, { id: e.datos.productoId, nombre: e.datos.nombre, categoria: e.datos.categoria || "", clase: e.datos.clase, activo: e.datos.activo !== false, desde: antes ? antes.desde : e.fecha, _evento: e.id, cambios: (antes ? antes.cambios : 0) + (antes ? 1 : 0) });
+    m.set(e.datos.productoId, { id: e.datos.productoId, nombre: e.datos.nombre, categoria: e.datos.categoria || "", clase: e.datos.clase, activo: e.datos.activo !== false, desde: antes ? antes.desde : e.fecha,
+      // El costo con que arranca lo comprado a terceros (viene del programa anterior): vale hasta la primera compra de aquí.
+      costoInicial: e.datos.costoInicial > 0 ? e.datos.costoInicial : (antes ? antes.costoInicial : null) ?? null, _evento: e.id, cambios: (antes ? antes.cambios : 0) + (antes ? 1 : 0) });
   }
   return [...m.values()].sort((a, b) => sinAcentos(a.categoria).localeCompare(sinAcentos(b.categoria)) || sinAcentos(a.nombre).localeCompare(sinAcentos(b.nombre)));
 }
@@ -366,6 +368,35 @@ export function entregar({ eventos = [], ventaId, quienLleva = "", quien, cuando
   return { ok: true, evento: nuevoEvento({ id: `bod_entrega-${ventaId}`, tipo: T_ENTREGA, cuando, fecha, quien, azar, datos: { ventaId, folio: v.folio, quienLleva: limpio(quienLleva) || v.quienLleva || "" } }) };
 }
 
+// ── En reparto (lo dijo la bodega, 14 dic) ──────────────────────────────────
+// El pedido por teléfono: se alista, lo lleva uno de los muchachos y el ticket queda pendiente de pago; al regresar
+// trae el efectivo, o el cliente transfirió, o firmó y queda a crédito. Aquí es UN toque: entrega y cobro juntos.
+export const REGRESOS = { efectivo: "Trajo el efectivo", transferencia: "El cliente transfirió", credito: "Firmó: queda a crédito" };
+export function enReparto(eventos = [], hoy = "") {
+  const falta = new Map(ventasPorCobrar(eventos, hoy).map(v => [v.id, v.falta]));
+  return ventasPorEntregar(eventos).map(v => ({ ...v, falta: falta.get(v.id) || 0 })).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)));
+}
+// Quiénes han llevado pedidos, del que más al que menos: para escogerlo de un toque en vez de teclearlo.
+export function repartidores(eventos = []) {
+  const n = new Map();
+  for (const v of ventasDe(eventos)) { const q = limpio(v.quienLleva); if (q && !v.cancelada) n.set(q, (n.get(q) || 0) + 1); }
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([nombre]) => nombre);
+}
+export function regresoDelReparto({ eventos = [], ventaId, como, quienLleva = "", hoy, quien, cuando, fecha, azar }) {
+  const v = enReparto(eventos, hoy || fecha).find(x => x.id === ventaId);
+  if (!v) return { ok: false, dice: "Ese pedido ya no está en reparto." };
+  if (v.falta > 0.004 && !REGRESOS[como]) return { ok: false, dice: "Falta decir cómo quedó el pago: trajo el efectivo, transfirió o firmó." };
+  const e = entregar({ eventos, ventaId, quienLleva, quien, cuando, fecha, azar });
+  if (!e.ok) return e;
+  const hechos = [{ ...e.evento, datos: { ...e.evento.datos, ...(v.falta > 0.004 ? { quedo: como } : {}) } }];
+  if (v.falta > 0.004 && como !== "credito") {
+    const c = cobrar({ eventos, clienteId: v.clienteId, ventaIds: [v.id], monto: v.falta, medio: como, nota: "Al regresar del reparto", hoy: hoy || fecha, quien, cuando, fecha, azar });
+    if (!c.ok) return c;
+    hechos.push(c.evento);
+  }
+  return { ok: true, eventos: hechos, venta: v, cobrado: hechos.length === 2 ? v.falta : 0 };
+}
+
 // ── Gastos ──────────────────────────────────────────────────────────────────
 export function registrarGasto({ categoria, monto, origen = "caja", comentario = "", comprobante = "", pagado = true, quienPuso = "", quien, cuando, fecha, azar }) {
   const c = limpio(categoria);
@@ -623,10 +654,10 @@ function movimientosPorProducto(eventos) {
 // de cada venta o merma (llave `<evento>|<producto>`). Una compra posterior no lo cambia: sale de recorrer los
 // movimientos en su orden. Sin ninguna compra antes, no se sabe (no está en el mapa): no es cero.
 export function costosAlSalir(eventos = []) {
-  const clase = new Map(catalogoDeBodega(eventos).map(p => [p.id, p.clase])), sale = new Map();
+  const cat = catalogoDeBodega(eventos), clase = new Map(cat.map(p => [p.id, p.clase])), arranque = new Map(cat.map(p => [p.id, p.costoInicial])), sale = new Map();
   for (const [id, { movs }] of movimientosPorProducto(eventos)) {
     if (clase.get(id) !== "terceros") continue;
-    let kilos = 0, costo = null;
+    let kilos = 0, costo = arranque.get(id) ?? null;
     for (const x of movs) {
       if (x.clase === "conteo") { kilos = x.kilos; continue; }
       if (x.clase === "compra") { const antes = Math.max(kilos, 0); costo = costo == null || antes <= 0 ? x.precio : centavos((antes * costo + x.kilos * x.precio) / (antes + x.kilos)); }
@@ -641,7 +672,7 @@ export function existenciasDeBodega(eventos = [], hoy = "") {
   const r3 = (n) => Math.round(n * 1000) / 1000, hace28 = hoy ? sumarDias(hoy, -27) : "";
   return cat.map(p => {
     const movs = m.get(p.id)?.movs || [];
-    let kilos = 0, costo = null, entro = 0, vendido = 0, ajustado = 0, vendido28 = 0, ultimaVenta = "", ultimoConteo = null, primera = "";
+    let kilos = 0, costo = p.clase === "terceros" ? p.costoInicial ?? null : null, entro = 0, vendido = 0, ajustado = 0, vendido28 = 0, ultimaVenta = "", ultimoConteo = null, primera = "";
     for (const x of movs) {
       if (!primera) primera = x.e.fecha;
       if (x.clase === "conteo") { ultimoConteo = { fecha: x.e.fecha, contado: x.kilos, habia: r3(kilos), diferencia: r3(x.kilos - kilos), quien: x.e.quien?.nombre || "" }; kilos = x.kilos; continue; }
@@ -658,7 +689,7 @@ export function existenciasDeBodega(eventos = [], hoy = "") {
     // "Sin registro" no es cero: de un producto al que nunca le entró nada ni se contó no se sabe cuánto hay.
     const seSabe = movs.some(x => x.clase !== "venta");
     return { productoId: p.id, nombre: p.nombre, categoria: p.categoria, clase: p.clase, activo: p.activo, seSabe, kilos: r3(kilos), negativo: kilos < -0.0005, entro: r3(entro), vendido: r3(vendido), ajustado: r3(ajustado),
-      costo: p.clase === "terceros" ? costo : null, porSemana, semanasQueAlcanza: seSabe ? alcanza : null, seAcaba: seSabe && alcanza != null && alcanza < 1,
+      costo: p.clase === "terceros" ? costo : null, costoDeArranque: p.clase === "terceros" && costo != null && !movs.some(x => x.clase === "compra"), porSemana, semanasQueAlcanza: seSabe ? alcanza : null, seAcaba: seSabe && alcanza != null && alcanza < 1,
       ultimaVenta, diasSinVender: hoy && ultimaVenta ? Math.round((new Date(hoy) - new Date(ultimaVenta)) / 864e5) : null, ultimoConteo, movimientos: movs.length };
   });
 }

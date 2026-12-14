@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { esRespaldoDelPos, leerRespaldo, eventosDelRespaldo, origenesDe, historicoDeLaBodega } from "./respaldoPos.js";
-import { catalogoDeBodega, clientesDeBodega, proveedoresDeBodega, cuentasPorCobrar, saldosDeProveedores, cobrar, pagarAProveedor, ventasDe, precioEn, existenciasDeBodega, guardarProducto } from "./bodega.js";
+import { catalogoDeBodega, clientesDeBodega, proveedoresDeBodega, cuentasPorCobrar, saldosDeProveedores, cobrar, pagarAProveedor, ventasDe, precioEn, existenciasDeBodega, guardarProducto, contarExistencia, prepararVenta, registrarCompra, existenciaDe } from "./bodega.js";
 import { resultadoDeLaBodega, cuentaConElRancho } from "./cuentaBodega.js";
 
 const quien = { id: "u-prueba", nombre: "Administración de prueba", rol: "admin" };
@@ -36,6 +36,7 @@ function respaldo() {
     supplierPurchases: [{ supplierName: "BODEGA RANCHO", amount: 5000 }, { supplierName: "RANCHEROS", amount: 3000 }, { supplierName: "Proveedor Inventado", amount: 900 }],
     supplierPayments: [{ supplierName: "BODEGA RANCHO", amount: 6000, paymentMethod: "Transferencia" }, { supplierName: "BODEGA RANCHO", amount: 500, paymentMethod: "Efectivo" }, { supplierName: "RANCHEROS", amount: 1000, paymentMethod: "Efectivo" }, { supplierName: "Proveedor Inventado", amount: 1000, paymentMethod: "Efectivo" }],
     expenses: [{ date: "2026-06-15", amount: 300, category: "Otro" }],
+    inventoryItems: [{ id: "i1", name: "AJO UNO", unitCost: 60 }, { id: "i2", name: "CHILE DOS", unitCost: 110 }, { id: "i3", name: "FRIJOL TRES", unitCost: 15 }],
     users: [{ id: "u", name: "ALGUIEN", passwordHash: "no-se-lee", passwordSalt: "no-se-lee" }],
   } };
 }
@@ -141,4 +142,22 @@ test("los_nombres_viven_en_los_datos_y_ningun_modulo_de_dinero_del_rancho_lee_es
   assert.doesNotMatch(codigo, /fetch\(|localStorage/);
   for (const f of ["resultado.js", "cierreMes.js", "pagos.js", "caja.js", "indirectos.js", "socios.js", "cuentaSocios.js", "movimientos.js", "costoRaya.js", "conciliacion.js", "periodos.js"])
     assert.doesNotMatch(fs.readFileSync(new URL("./" + f, import.meta.url), "utf8"), /respaldoPos|bod_historico|bod_nota_anterior|bod_saldo_proveedor/, f);
+});
+
+test("lo_comprado_a_terceros_arranca_con_el_costo_que_tenia_y_la_primera_compra_lo_promedia", () => {
+  const r = leerRespaldo(respaldo()); let evs = eventosDelRespaldo(r, { ...sello, corte: "2026-12-20" }).eventos;
+  const cat = catalogoDeBodega(evs), chile = cat.find(p => p.nombre === "CHILE DOS"), ajoR = cat.find(p => p.nombre === "AJO UNO"), ajoC = cat.find(p => p.nombre === "AJO UNO (comprado)");
+  assert.equal(chile.costoInicial, 110); assert.equal(ajoC.costoInicial, 60); assert.equal(ajoR.costoInicial, null, "lo del rancho no lleva costo de la bodega");
+  const mete = (x) => { assert.ok(x.ok, x.dice); evs = [...evs, x.evento]; return x.evento; };
+  const en = (f, h) => ({ eventos: evs, quien, cuando: `${f}T${h}:00Z`, fecha: f });
+  mete(contarExistencia({ ...en("2026-12-21", "15:00"), productoId: chile.id, kilos: 10 }));
+  assert.deepEqual([existenciaDe(evs, chile.id, "2026-12-21").costo, existenciaDe(evs, chile.id, "2026-12-21").costoDeArranque], [110, true]);
+  mete(prepararVenta({ ...en("2026-12-21", "16:00"), renglones: [{ productoId: chile.id, kilos: 4 }], formaPago: "efectivo" }));
+  const res = resultadoDeLaBodega(evs, { desde: "2026-12-21", hasta: "2026-12-21" });
+  assert.equal(res.terceros.costo, 440); assert.equal(res.terceros.completo, true, "ya no dice «no se sabe» después del conteo inicial");
+  const pv = proveedoresDeBodega(evs).find(p => p.nombre === "RANCHEROS");
+  mete(registrarCompra({ ...en("2026-12-22", "15:00"), proveedorId: pv.id, pago: "caja", renglones: [{ productoId: chile.id, kilos: 6, precio: 130 }] }));
+  assert.deepEqual([existenciaDe(evs, chile.id, "2026-12-22").costo, existenciaDe(evs, chile.id, "2026-12-22").costoDeArranque], [120, false]);
+  const cambiado = guardarProducto({ ...en("2026-12-23", "15:00"), productoId: chile.id, nombre: "CHILE DOS", categoria: "Chiles de prueba", clase: "terceros" });
+  assert.equal(catalogoDeBodega([...evs, cambiado.evento]).find(p => p.id === chile.id).costoInicial, 110, "cambiarle la categoría no le borra el costo de arranque");
 });
