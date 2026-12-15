@@ -315,3 +315,11 @@ Ya construido además (14 dic): el costo de arranque de lo de terceros (el que l
 - Al vender no sale un botón por calibre: sale el producto («Ajo»), en su renglón el calibre (mueve el precio solo) y,
   cuando hay de los dos, si es de Agroselectos o no; si según las existencias no hay del rancho, se puede marcar igual
   con su advertencia (puede ser un error de inventario). Construido: `src/gruposBodega.js`.
+
+## Pedir factura: construido (15 dic)
+
+Pestaña «Facturas» del punto de venta. La bodega escoge al cliente, marca sus tickets y pide la factura; los datos
+fiscales del cliente se piden una vez. A quien factura le llega armada (razón social, RFC, CP, régimen, uso, conceptos,
+total, tickets y nota), la hace donde siempre y aquí anota con qué RFC salió y su folio fiscal. La administración ve lo
+facturado desde aquí en el año por RFC. No timbra ni calcula impuestos. Falta: que le AVISE a quien factura (hoy lo ve
+al abrir la pestaña), ligarla sola contra la descarga del SAT y timbrar desde la app (cuesta por timbre; decide Luis).

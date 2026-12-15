@@ -30,7 +30,10 @@ export const T_PROVEEDOR = "bod_proveedor", T_COMPRA = "bod_compra", T_PAGO_PROV
 export const T_NOTA_ANTERIOR = "bod_nota_anterior", T_SALDO_PROVEEDOR = "bod_saldo_proveedor", T_HISTORICO = "bod_historico", T_SALDO_RANCHO = "bod_saldo_rancho";
 // Lo que cada cliente compraba en el programa anterior (14 dic): sólo sirve para proponer al vender. No es una venta ni entra a ninguna cuenta.
 export const T_CLIENTE_ANTES = "bod_cliente_antes";
-export const TIPOS_DE_BODEGA = [T_CLIENTE_ANTES, T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
+// Pedir factura desde los tickets (15 dic; src/facturasBodega.js): los datos fiscales de un cliente, la solicitud y con qué
+// folio quedó hecha. No timbran nada ni calculan impuestos.
+export const T_FISCALES = "bod_cliente_fiscal", T_FACTURA_PEDIDA = "bod_factura_pedida", T_FACTURA_HECHA = "bod_factura_hecha";
+export const TIPOS_DE_BODEGA = [T_FISCALES, T_FACTURA_PEDIDA, T_FACTURA_HECHA, T_CLIENTE_ANTES, T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
 export const esDeBodega = (tipo) => String(tipo || "").startsWith("bod_");
 
 export const CLASES = { rancho: "Del rancho (en consignación)", terceros: "De terceros (comprado)" };

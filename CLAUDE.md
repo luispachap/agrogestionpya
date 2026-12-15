@@ -972,6 +972,16 @@ Usuarios reales de la app:
   pinta ahí el botón con `createPortal`; la primera vez va resaltado. Su nombre para lectores y recorridos sigue siendo
   «Cómo se hace». Una pantalla sin ese título conserva un renglón con sólo el «?». **El título de una pantalla es un
   `h2` dentro de `.top-bar`**: así encuentra su lugar.
+- **`src/facturasBodega.js` + `FacturasBodega.jsx`: PEDIR FACTURA DESDE LOS TICKETS (Luis, 12 dic; construido el 15).**
+  Punto de venta → «Facturas». Tres hechos: `bod_cliente_fiscal` (RFC, razón social, CP, régimen, uso, correo; se
+  piden UNA vez y vale lo último), `bod_factura_pedida` (la bodega marca tickets de UN cliente: lleva la foto de sus
+  datos fiscales, los tickets y los conceptos como se vendieron — mismo producto y precio, un renglón — y el total) y
+  `bod_factura_hecha` (quien factura dice con qué RFC salió y su folio fiscal; el mismo folio no sirve dos veces). Un
+  ticket no se pide dos veces ni cancelado; cancelar la solicitud (con motivo) deja libres sus tickets; al cliente
+  general se le dictan los datos en la solicitud y no se le guardan. `facturadoPorEmisor` = lo que pasó POR AQUÍ en
+  el año por RFC (no es lo del SAT, y se dice). **No timbra, no calcula impuestos, no mueve dinero y ningún módulo de
+  dinero lo lee** (hay prueba). «Ya la hice» sólo se le ofrece a la administración (lo limita la app: la base no
+  distingue estos hechos entre quienes ven la bodega). RFC y folios reales nunca en código ni pruebas.
 - **A QUIÉN SE LE VENDE (Luis, 14 dic).** `clientesParaVender` (`bodega.js`): por cliente, compras en 90 días (aquí,
   más las del programa anterior mientras su última compra de entonces tenga menos de 90 días), la última y qué suele
   llevar; `frecuente` desde `FRECUENTE_DESDE` (4, PROVISIONAL). Lo de antes es `bod_cliente_antes` (parte «historia»

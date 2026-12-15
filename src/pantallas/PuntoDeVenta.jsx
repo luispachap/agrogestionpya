@@ -11,6 +11,7 @@ import { today, quienDe, Foto } from "../piezas.jsx";
 import { cancelarEvento } from "../eventos.js";
 import { coincide } from "../facilidad.js";
 import PasarDelPos from "./PasarDelPos.jsx";
+import FacturasBodega from "./FacturasBodega.jsx";
 import { gruposDeVenta, grupoDelArticulo, varianteDelArticulo, origenPara, articuloPara, hermanosDe, preciosPorCalibre, nombreDeVenta } from "../gruposBodega.js";
 import { historicoDeLaBodega } from "../respaldoPos.js";
 import {
@@ -55,7 +56,7 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
   const negocio = useMemo(() => negocioDe(eventos), [eventos]);
   const cambia = (t) => { setTab(t); setDice(""); setHecho(""); };
 
-  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"], ["compras", "Compras"]] : []), ["existencias", "Existencias"], ["caja", "Caja"], ["resumen", "Resumen"], ["ventas", "Ventas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
+  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"], ["compras", "Compras"]] : []), ["existencias", "Existencias"], ["caja", "Caja"], ["resumen", "Resumen"], ["ventas", "Ventas"], ["facturas", "Facturas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
   // Cancelar un hecho de la bodega (un cobro, un gasto, un retiro): con su porqué, y se queda a la vista.
   const cancelarHecho = async (evento, que) => {
     const motivo = await pedirTexto(`¿Por qué se cancela ${que}? Queda escrito con tu nombre; no se borra.`); if (!motivo || !motivo.trim()) return;
@@ -78,6 +79,7 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
       {tab === "caja" && <Caja {...{ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "resumen" && <Resumen {...{ eventos, catalogo, hoy, add, sello, session, ingresos: data.ingresos, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "ventas" && <Ventas {...{ eventos, hoy, add, upd, sello, session, puede, negocio }} />}
+      {tab === "facturas" && <FacturasBodega {...{ eventos, clientes, hoy, add, sello, puede, session, titulares: data.titulares, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "productos" && <Productos {...{ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, setDice }} />}
       {tab === "clientes" && <Clientes {...{ eventos, clientes, add, sello, puede, setHecho, dice, setDice }} />}
       {tab === "negocio" && <Negocio {...{ eventos, negocio, add, sello, setHecho, dice, setDice }} />}
