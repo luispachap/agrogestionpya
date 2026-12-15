@@ -1,0 +1,102 @@
+// EL RESUMEN DE LA BODEGA (15 dic, del video del programa anterior: «alertas inteligentes», «calendario inteligente»,
+// «hoy», gráficas y conteo rápido). Todo SALE de lo ya registrado: no guarda nada ni decide nada.
+// Reglas: un pronóstico se dice como pronóstico (con en qué se basa y cuántos días hubo); sin datos suficientes no hay
+// pronóstico. Las alertas dicen el hecho y desde cuándo, no qué hacer. Los umbrales son PROVISIONALES (los dice la bodega).
+import { sumarDinero, sumarDias, diaDeLaSemana } from "./calculos.js";
+import { ventasDe, cuentasPorCobrar, existenciasDeBodega, margenDe, clientesParaVender, catalogoDeBodega, ventasPorCobrar,
+  CLIENTE_GENERAL, T_DIA_ANTES, FRECUENTE_DESDE } from "./bodega.js";
+import { vigentes } from "./eventos.js";
+
+export const UMBRALES = { cobranzaDias: 15, margenBajo: 0.12, semanasPocas: 1, ausenteMinimo: 14, semanasPronostico: 8, minimoParaPronostico: 3 };
+
+const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 864e5);
+
+// Lo vendido cada día: lo de aquí (vivo) y, para los días de antes del cambio, lo del programa anterior. Un día que ya
+// tiene ventas aquí no se suma dos veces con el de antes.
+export function ventasPorDia(eventos = [], { desde = "", hasta = "" } = {}) {
+  const m = new Map();
+  for (const v of ventasDe(eventos, { desde, hasta })) {
+    if (v.cancelada) continue;
+    const x = m.get(v.fecha) || { fecha: v.fecha, ventas: 0, tickets: 0, clientes: new Set(), deAntes: false };
+    x.ventas = sumarDinero(x.ventas, v.total); x.tickets++; if (v.clienteId && v.clienteId !== CLIENTE_GENERAL.id) x.clientes.add(v.clienteId); m.set(v.fecha, x);
+  }
+  for (const e of vigentes(eventos)) {
+    if (e.tipo !== T_DIA_ANTES) continue; const d = e.datos;
+    if ((desde && d.fecha < desde) || (hasta && d.fecha > hasta) || m.has(d.fecha)) continue;
+    m.set(d.fecha, { fecha: d.fecha, ventas: d.ventas, tickets: d.tickets, clientes: new Set(d.clientes || []), deAntes: true });
+  }
+  return [...m.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+// PRONÓSTICO de un día: el promedio de los mismos días de la semana de las últimas semanas con ventas. Con menos de
+// `minimoParaPronostico` días así, no hay pronóstico. Dice el rango (el peor y el mejor) y cuántos días lo sostienen.
+export function pronosticoDe(dias = [], fecha, u = UMBRALES) {
+  const dSem = diaDeLaSemana(fecha), desde = sumarDias(fecha, -7 * u.semanasPronostico);
+  const iguales = dias.filter(x => x.fecha < fecha && x.fecha >= desde && diaDeLaSemana(x.fecha) === dSem && x.ventas > 0);
+  if (iguales.length < u.minimoParaPronostico) return { hay: false, base: iguales.length };
+  const vs = iguales.map(x => x.ventas), prom = Math.round(vs.reduce((s, n) => s + n, 0) / vs.length * 100) / 100;
+  // Quién suele venir ese día: compró en la mitad o más de esos días.
+  const veces = new Map(); for (const x of iguales) for (const c of x.clientes) veces.set(c, (veces.get(c) || 0) + 1);
+  const suelen = [...veces.entries()].filter(([, n]) => n >= Math.ceil(iguales.length / 2)).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ clienteId: id, veces: n }));
+  return { hay: true, base: iguales.length, ventas: prom, minimo: Math.min(...vs), maximo: Math.max(...vs), tickets: Math.round(iguales.reduce((s, x) => s + x.tickets, 0) / iguales.length), suelen };
+}
+
+// EL CALENDARIO del mes: cada día con lo vendido (los que ya pasaron) o su pronóstico (hoy y lo que viene).
+export function calendarioDelMes(eventos = [], mes, hoy) {
+  const desde = `${mes}-01`, ult = sumarDias(sumarDias(`${mes}-01`, 32).slice(0, 7) + "-01", -1);
+  const dias = ventasPorDia(eventos, { desde: sumarDias(desde, -7 * UMBRALES.semanasPronostico - 7), hasta: ult }), por = new Map(dias.map(x => [x.fecha, x]));
+  const out = [];
+  for (let f = desde; f <= ult; f = sumarDias(f, 1)) {
+    const real = por.get(f) || null, p = f >= hoy ? pronosticoDe(dias.filter(x => x.fecha < hoy), f) : null;
+    out.push({ fecha: f, diaSemana: diaDeLaSemana(f), real: real && f <= hoy ? { ventas: real.ventas, tickets: real.tickets, deAntes: real.deAntes } : null, pronostico: p && p.hay ? p : null, sinBase: p && !p.hay ? p.base : null });
+  }
+  return out;
+}
+
+// HOY: lo vendido, cuántos tickets, lo que quedó por cobrar de hoy, qué productos y qué clientes.
+export function elDiaDeHoy(eventos = [], hoy) {
+  const vs = ventasDe(eventos, { desde: hoy, hasta: hoy }).filter(v => !v.cancelada), prod = new Map(), cli = new Map();
+  for (const v of vs) {
+    for (const r of v.renglones || []) { const x = prod.get(r.productoId) || { nombre: r.nombre, kilos: 0, importe: 0 }; x.kilos = Math.round((x.kilos + r.kilos) * 1000) / 1000; x.importe = sumarDinero(x.importe, r.importe); prod.set(r.productoId, x); }
+    const c = cli.get(v.clienteId) || { cliente: v.cliente, tickets: 0, total: 0, formas: new Set() }; c.tickets++; c.total = sumarDinero(c.total, v.total); c.formas.add(v.formaPago); cli.set(v.clienteId, c);
+  }
+  const porCobrar = ventasPorCobrar(eventos, hoy).filter(v => v.fecha === hoy).reduce((s, v) => sumarDinero(s, v.falta), 0);
+  return { ventas: vs.reduce((s, v) => sumarDinero(s, v.total), 0), tickets: vs.length, porCobrar,
+    productos: [...prod.values()].sort((a, b) => b.importe - a.importe), clientes: [...cli.values()].map(c => ({ ...c, formas: [...c.formas] })).sort((a, b) => b.total - a.total) };
+}
+
+// LOS AVISOS: cobranza vieja, margen bajo, lo que se acaba y el cliente frecuente que dejó de venir.
+export function avisosDeBodega(eventos = [], hoy, u = UMBRALES) {
+  const cobranza = cuentasPorCobrar(eventos, hoy).filter(c => c.dias >= u.cobranzaDias).map(c => ({ clienteId: c.clienteId, cliente: c.cliente, debe: c.debe, dias: c.dias, notas: c.notas.length }));
+  const cat = catalogoDeBodega(eventos).filter(p => p.activo), margen = [];
+  for (const p of cat) {
+    const m = margenDe(eventos, p.id, hoy); if (!m) continue;
+    const pct = m.precio > 0 ? m.porKilo / m.precio : 0;
+    if (m.abajoDelCosto || pct < u.margenBajo) margen.push({ productoId: p.id, nombre: p.nombre, precio: m.precio, costo: m.costo, porKilo: m.porKilo, porcentaje: Math.round(pct * 1000) / 10, abajoDelCosto: m.abajoDelCosto });
+  }
+  margen.sort((a, b) => a.porcentaje - b.porcentaje);
+  const seAcaban = existenciasDeBodega(eventos, hoy).filter(x => x.activo !== false && x.seSabe && (x.seAcaba || x.negativo)).map(x => ({ productoId: x.productoId, nombre: x.nombre, kilos: x.kilos, semanas: x.semanasQueAlcanza, negativo: x.negativo }));
+  // Ausente: compraba seguido y ya pasó más del doble de su tiempo de siempre entre compras (y al menos dos semanas).
+  const dias = ventasPorDia(eventos, { desde: sumarDias(hoy, -180), hasta: hoy }), fechas = new Map();
+  for (const d of dias) for (const c of d.clientes) { const l = fechas.get(c) || []; l.push(d.fecha); fechas.set(c, l); }
+  const ausentes = [];
+  for (const c of clientesParaVender(eventos, hoy, 180)) {
+    const f = (fechas.get(c.id) || []).sort(); if (f.length < FRECUENTE_DESDE) continue;
+    const cada = (diasEntre(f[0], f[f.length - 1])) / (f.length - 1), ultima = f[f.length - 1], sin = diasEntre(ultima, hoy);
+    if (sin >= Math.max(u.ausenteMinimo, Math.round(cada * 2))) ausentes.push({ clienteId: c.id, cliente: c.nombre, telefono: c.telefono || "", ultima, sinVenir: sin, cadaCuanto: Math.max(1, Math.round(cada)), compras: f.length });
+  }
+  ausentes.sort((a, b) => b.compras - a.compras);
+  return { cobranza, margen, seAcaban, ausentes, total: cobranza.length + margen.length + seAcaban.length + ausentes.length };
+}
+
+// Para las gráficas del periodo: venta por día, por producto y los mejores clientes (el cliente general aparte).
+export function rankingsDelPeriodo(eventos = [], desde, hasta) {
+  const prod = new Map(), cli = new Map(); let general = 0;
+  for (const v of ventasDe(eventos, { desde, hasta })) {
+    if (v.cancelada) continue;
+    for (const r of v.renglones || []) prod.set(r.nombre, sumarDinero(prod.get(r.nombre) || 0, r.importe));
+    if (!v.clienteId || v.clienteId === CLIENTE_GENERAL.id) general = sumarDinero(general, v.total); else cli.set(v.cliente, sumarDinero(cli.get(v.cliente) || 0, v.total));
+  }
+  const lista = (m) => [...m.entries()].map(([label, valor]) => ({ label, valor })).sort((a, b) => b.valor - a.valor);
+  return { porDia: ventasPorDia(eventos, { desde, hasta }).map(x => ({ label: x.fecha.slice(8) + "/" + x.fecha.slice(5, 7), valor: x.ventas, deAntes: x.deAntes })), porProducto: lista(prod), clientes: lista(cli), general };
+}

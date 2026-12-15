@@ -30,6 +30,7 @@ export const T_PROVEEDOR = "bod_proveedor", T_COMPRA = "bod_compra", T_PAGO_PROV
 export const T_NOTA_ANTERIOR = "bod_nota_anterior", T_SALDO_PROVEEDOR = "bod_saldo_proveedor", T_HISTORICO = "bod_historico", T_SALDO_RANCHO = "bod_saldo_rancho";
 // Lo que cada cliente compraba en el programa anterior (14 dic): sólo sirve para proponer al vender. No es una venta ni entra a ninguna cuenta.
 export const T_CLIENTE_ANTES = "bod_cliente_antes";
+export const T_DIA_ANTES = "bod_dia_antes";
 // Pedir factura desde los tickets (15 dic; src/facturasBodega.js): los datos fiscales de un cliente, la solicitud y con qué
 // folio quedó hecha. No timbran nada ni calculan impuestos.
 // La nómina sencilla de la bodega (15 dic; src/nominaBodega.js): su gente, los adelantos y el pago de cada semana.
@@ -37,7 +38,7 @@ export const T_CLIENTE_ANTES = "bod_cliente_antes";
 export const T_FORMA = "bod_forma_corregida";
 export const T_EMPLEADO = "bod_empleado", T_ADELANTO = "bod_adelanto", T_NOMINA = "bod_nomina";
 export const T_FISCALES = "bod_cliente_fiscal", T_FACTURA_PEDIDA = "bod_factura_pedida", T_FACTURA_HECHA = "bod_factura_hecha";
-export const TIPOS_DE_BODEGA = [T_FORMA, T_EMPLEADO, T_ADELANTO, T_NOMINA, T_FISCALES, T_FACTURA_PEDIDA, T_FACTURA_HECHA, T_CLIENTE_ANTES, T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
+export const TIPOS_DE_BODEGA = [T_DIA_ANTES, T_FORMA, T_EMPLEADO, T_ADELANTO, T_NOMINA, T_FISCALES, T_FACTURA_PEDIDA, T_FACTURA_HECHA, T_CLIENTE_ANTES, T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
 export const esDeBodega = (tipo) => String(tipo || "").startsWith("bod_");
 
 export const CLASES = { rancho: "Del rancho (en consignación)", terceros: "De terceros (comprado)" };

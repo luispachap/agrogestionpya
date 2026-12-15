@@ -208,7 +208,8 @@ test("sin_ventas_aqui_los_botones_se_acomodan_por_lo_vendido_en_los_ultimos_mese
 test("pasar_otra_vez_el_respaldo_agrega_solo_la_historia_que_faltaba", () => {
   const r = leerRespaldo(respaldoConFrecuente()), sinHistoria = eventosDelRespaldo(r, { ...sello, partes: ["catalogo", "clientes", "proveedores", "notas", "saldos", "cuentaRancho", "historico"], corte: "2026-12-20" }).eventos;
   const otra = eventosDelRespaldo(r, { ...sello, eventos: sinHistoria, corte: "2026-12-20" });
-  assert.deepEqual(otra.hecho, { historia: 2 }); assert.ok(otra.eventos.every(e => e.tipo === "bod_cliente_antes"));
+  assert.deepEqual(Object.keys(otra.hecho).sort(), ["dias", "historia"]); assert.equal(otra.hecho.historia, 2);
+  assert.ok(otra.eventos.every(e => ["bod_cliente_antes", "bod_dia_antes"].includes(e.tipo)), "sólo lo que faltaba: la historia y lo de cada día");
   const tercera = eventosDelRespaldo(r, { ...sello, eventos: [...sinHistoria, ...otra.eventos], corte: "2026-12-20" });
   assert.equal(tercera.eventos.length, 0, "y pasarla dos veces no la duplica");
   // Un respaldo MÁS NUEVO pone al día lo que compraba cada quien (vale el más nuevo).
@@ -218,4 +219,20 @@ test("pasar_otra_vez_el_respaldo_agrega_solo_la_historia_que_faltaba", () => {
   assert.equal(mas.hecho.historia, 2);
   const dos = clientesParaVender([...todo, ...mas.eventos], "2026-12-28").find(c => c.nombre === "Cliente Inventado Dos");
   assert.equal(dos.ultima, "2026-12-26"); assert.equal(dos.compras, 8);
+});
+
+test("del_respaldo_sale_lo_vendido_cada_dia_y_quien_vino_sin_el_dia_a_medias_del_respaldo", () => {
+  const r = leerRespaldo(respaldoConFrecuente());
+  const d = r.dias.find(x => x.fecha === "2026-12-12");
+  assert.ok(d, "un día completo pasa"); assert.equal(d.tickets, 1);
+  assert.deepEqual(d.clientes, [r.clientes.find(c => c.nombre === "Cliente Inventado Dos").clave]);
+  assert.ok(r.dias.every(x => !r.hasta || x.fecha < r.hasta), "el día del respaldo puede ir a medias: no pasa");
+  const dia19 = r.dias.find(x => x.fecha === "2026-12-19");
+  if (dia19) assert.equal(dia19.clientes.length, 1, "el público general cuenta en la venta, no como cliente");
+  const x = eventosDelRespaldo(r, { eventos: [], partes: ["clientes", "dias"], corte: "2026-12-20", quien: { id: "u", nombre: "u" }, cuando: "2026-12-20T10:00:00Z", fecha: "2026-12-20" });
+  const ev = x.eventos.filter(e => e.tipo === "bod_dia_antes");
+  assert.equal(ev.length, r.dias.length);
+  assert.ok(ev.every(e => e.datos.clientes.every(c => c.startsWith("bcant-"))), "los clientes van con su identificador de aquí");
+  const otra = eventosDelRespaldo(r, { eventos: x.eventos, partes: ["clientes", "dias"], corte: "2026-12-20", quien: { id: "u", nombre: "u" }, cuando: "2026-12-21T10:00:00Z", fecha: "2026-12-21" });
+  assert.equal(otra.eventos.filter(e => e.tipo === "bod_dia_antes").length, 0, "pasarlo otra vez no repite los días");
 });

@@ -14,6 +14,7 @@ import PasarDelPos from "./PasarDelPos.jsx";
 import FacturasBodega from "./FacturasBodega.jsx";
 import NominaBodega from "./NominaBodega.jsx";
 import PapelDeBodega from "./PapelDeBodega.jsx";
+import ResumenRapido from "./ResumenRapido.jsx";
 import { gruposDeVenta, grupoDelArticulo, varianteDelArticulo, origenPara, articuloPara, hermanosDe, preciosPorCalibre, nombreDeVenta } from "../gruposBodega.js";
 import { historicoDeLaBodega } from "../respaldoPos.js";
 import {
@@ -650,6 +651,7 @@ function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos, setHec
   const debe = cuenta.saldo > 0.004, tiene = cuenta.saldo < -0.004;
   const antes = useMemo(() => historicoDeLaBodega(eventos), [eventos]);
   return (<>
+    <ResumenRapido {...{ eventos, catalogo, hoy, add, sello, puede: vendeEnBodega(session), conCosto, setHecho, setDice }} />
     <div className="card" aria-label="Periodo del resumen">
       <div className="flex-b" style={{ gap: 8 }}>
         <div className="card-title" style={{ margin: 0 }}>Cómo le fue a la bodega</div>

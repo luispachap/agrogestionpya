@@ -55,7 +55,7 @@ export default function PasarDelPos({ eventos, add, sello, hoy, setHecho }) {
 
       <div className="text-sm" style={{ fontWeight: 700, marginTop: 12 }}>Qué se pasa</div>
       <div role="group" aria-label="Qué se pasa">
-        {[["catalogo", r.productos.filter(p => p.activo).length], ["clientes", r.clientes.filter(c => c.activo).length], ["proveedores", r.proveedores.filter(p => p.activo).length], ["notas", r.notas.length], ["saldos", r.saldos.length], ["cuentaRancho", fmt(r.cuentaRancho.saldo)], ["historico", r.historico.length], ["historia", (r.historia || []).length]].map(([p, n]) =>
+        {[["catalogo", r.productos.filter(p => p.activo).length], ["clientes", r.clientes.filter(c => c.activo).length], ["proveedores", r.proveedores.filter(p => p.activo).length], ["notas", r.notas.length], ["saldos", r.saldos.length], ["cuentaRancho", fmt(r.cuentaRancho.saldo)], ["historico", r.historico.length], ["historia", (r.historia || []).length], ["dias", (r.dias || []).length]].map(([p, n]) =>
           <label key={p} className="flex-b text-sm" style={{ padding: "6px 0", gap: 8, minHeight: 40 }}><span><input type="checkbox" checked={partes.includes(p)} onChange={() => cambiaParte(p)} aria-label={PARTES[p]} /> {PARTES[p]}</span><span className="text-xs text-muted">{cuantos(p, n)}</span></label>)}
       </div>
       {r.productos.some(p => p.partido) && <div className="text-xs text-muted" role="note">{r.productos.filter(p => p.partido && p.clase === "rancho").length} productos llegaron del rancho y también de terceros. Por dentro se llevan aparte (lo del rancho y lo comprado no se mezclan), pero al vender sale un solo botón por producto, con su calibre y la casilla «Es de Agroselectos».</div>}

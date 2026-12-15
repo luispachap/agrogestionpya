@@ -1703,6 +1703,18 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   toda función del programa anterior permanece o mejora (lista en `docs/POS.md`). Nombres de clientes reales no van al
   código ni a las pruebas.
 
+- **El Resumen de la bodega como el del programa anterior (15 dic; video del Resumen de Benito)** — `src/resumenBodega.js`
+  (puro) + `ResumenRapido.jsx`: Hoy (vendido, utilidad de lo de terceros, lo del rancho sólo a quien ve su costo, por
+  cobrar de hoy, qué se vendió y a quién), Avisos (cobranza vieja, margen bajo, lo que se acaba, el frecuente que dejó
+  de venir; umbrales `UMBRALES`, PROVISIONALES), Calendario del mes (lo vendido y, desde hoy, el PRONÓSTICO = promedio
+  de los mismos días de la semana de 8 semanas, con su rango, cuántos días lo sostienen y quién suele venir; con menos
+  de 3 días así no hay pronóstico), Gráficas (venta y utilidad por día, por producto, mejores clientes; el cliente
+  general aparte) y Conteo rápido A CIEGAS de todo (cada renglón es un `bod_conteo`; lo que decía el sistema se enseña
+  después). El respaldo trae la parte `dias` (`bod_dia_antes`, uno por día completo, con quién vino): sin ella el
+  calendario y el pronóstico no tienen con qué hasta juntar semanas. Un día con ventas aquí no suma el de antes.
+- **El papel de la bodega lleva el logo** (`PapelDeBodega.jsx`, `src/logo-recibo.png` 1 bit): ticket, recibo de
+  compra (`reciboDeCompra`: existencias antes → después, sin contar la propia compra), recibo de pago y reporte del día.
+
 ## Cómo verificar tu trabajo
 
 **Cuánto se prueba antes de publicar (Luis, 9 dic: «no podría ser una parte nomás de lo que se mueve, y ya al terminar
