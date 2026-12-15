@@ -49,5 +49,6 @@ export function sesionDeVista(real, { rol, persona = null } = {}) {
 export function textoDeVista(sesion) {
   const v = sesion && sesion.vista;
   if (!v) return "";
-  return v.persona ? `Viendo como ${v.perfil}: ${v.persona}` : `Viendo como ${v.perfil}`;
+  const perfil = String(v.perfil || "").replace(/\s*\(.*\)$/, "");   // «Bodega (punto de venta)» no cabe en un teléfono angosto
+  return v.persona ? `Viendo como ${perfil}: ${v.persona}` : `Viendo como ${perfil}`;
 }

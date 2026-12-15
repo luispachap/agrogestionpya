@@ -16,7 +16,7 @@ import { historicoDeLaBodega } from "../respaldoPos.js";
 import {
   catalogoDeBodega, categoriasDeBodega, guardarProducto, preciosDelDia, ponerPrecio, historialDePrecios, precioEn,
   clientesDeBodega, guardarCliente, leerDiferencia, diferenciaEnPalabras, renglonDe, prepararVenta, cancelarVenta, ventasDe,
-  resumenDeVentas, masVendidos, loDeSiempre, ticketDe, negocioDe, guardarNegocio,
+  resumenDeVentas, masVendidos, loDeSiempre, clientesParaVender, ticketDe, negocioDe, guardarNegocio,
   CLASES, FORMAS_DE_PAGO, POR_COBRAR, CLIENTE_GENERAL, DIFERENCIAS_RAPIDAS,
   cuentasPorCobrar, saldoDeCliente, cobrar, ventasPorEntregar, entregar, enReparto, repartidores, regresoDelReparto, REGRESOS, registrarGasto, gastosDe, categoriasDeGasto, resumenDeGastos,
   retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO,
@@ -89,7 +89,7 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
 // ── Vender ──────────────────────────────────────────────────────────────────
 function Vender({ eventos, catalogo, clientes, negocio, hoy, add, sello, irA }) {
   const [v, setV] = useState(VACIA);
-  const [q, setQ] = useState(""), [qc, setQc] = useState(""), [verClientes, setVerClientes] = useState(false);
+  const [q, setQ] = useState(""), [qc, setQc] = useState("");
   const [dice, setDice] = useState(""), [ticket, setTicket] = useState(null);
   const [espera, setEspera] = useState(() => leer(LLAVES.esperaBodega, []));
   const buscar = useRef(null), kilosDe = useRef({});
@@ -106,10 +106,12 @@ function Vender({ eventos, catalogo, clientes, negocio, hoy, add, sello, irA }) 
   const grupos = useMemo(() => { const lugar = new Map(orden.map((p, i) => [p.id, i])); return [...gruposDeVenta(activos)].sort((a, b) => Math.min(...a.ids.map(id => lugar.get(id))) - Math.min(...b.ids.map(id => lugar.get(id)))); }, [activos, orden]);
   const hay = useMemo(() => existenciasDeBodega(eventos, hoy), [eventos, hoy]);
   const aLaVista = q.trim() ? grupos.filter(g => coincide(q, g.nombre, g.categoria, ...g.variantes.map(x => `${g.nombre} ${x.variante}`))) : grupos;
-  const frecuentes = useMemo(() => {
-    const n = new Map(); for (const x of ventasDe(eventos, { desde: sumarDias(hoy, -60), hasta: hoy })) if (!x.cancelada) n.set(x.clienteId, (n.get(x.clienteId) || 0) + 1);
-    return [...clientes].sort((a, b) => (n.get(b.id) || 0) - (n.get(a.id) || 0) || a.nombre.localeCompare(b.nombre));
-  }, [clientes, eventos, hoy]);
+  // A quién se le vende: los que más compran primero (aquí, y lo del programa anterior mientras siga fresco).
+  const paraVender = useMemo(() => clientesParaVender(eventos, hoy), [eventos, hoy]);
+  const deEste = cliente.id === CLIENTE_GENERAL.id ? null : paraVender.find(c => c.id === cliente.id) || null;
+  const conHistoria = paraVender.filter(c => c.veces > 0 || c.compras > 0);
+  const aLaMano = (qc.trim() ? paraVender.filter(c => coincide(qc, c.nombre, c.telefono)).slice(0, 12) : (conHistoria.length ? conHistoria : paraVender).slice(0, 6)).filter(c => c.id !== cliente.id);
+  const esNuevo = qc.trim().length >= 2 && !paraVender.some(c => c.nombre.trim().toLowerCase() === qc.trim().toLowerCase());
 
   const hechos = v.renglones.map(r => { const producto = catalogo.find(p => p.id === r.productoId); const dia = precioEn(eventos, r.productoId, hoy); return { ...r, producto, dia, cuenta: renglonDe({ producto, kilos: r.kilos, precioDia: dia.precio, diferencia: r.diferencia ?? cliente.diferencia, precio: r.precio }) }; });
   const total = hechos.reduce((s, r) => sumarDinero(s, r.cuenta.importe || 0), 0);
@@ -130,7 +132,13 @@ function Vender({ eventos, catalogo, clientes, negocio, hoy, add, sello, irA }) 
   };
   // Cambiar el calibre o el dueño de un renglón cambia el artículo: el precio vuelve a ser el suyo; los kilos se quedan.
   const cambiarArticulo = (i, p) => { if (!p || v.renglones.some((r, j) => j !== i && r.productoId === p.id)) { setDice(p ? `${nombreDeVenta(p)} ya está en la venta: súmale los kilos en su renglón.` : ""); return; } ponRenglon(i, { productoId: p.id, precio: null }); };
-  const escogerCliente = (c) => { pon({ clienteId: c.id, seLleva: !!c.seLeLleva, renglones: v.renglones.map(r => ({ ...r, diferencia: null })) }); setVerClientes(false); setQc(""); };
+  const escogerCliente = (c) => { pon({ clienteId: c.id, seLleva: !!c.seLeLleva, renglones: v.renglones.map(r => ({ ...r, diferencia: null })) }); setQc(""); };
+  // Un cliente que no está: se da de alta con el nombre tecleado y queda escogido (sus datos se completan en Clientes).
+  const altaDeCliente = () => {
+    const r = guardarCliente({ ...sello(), nombre: qc });
+    if (!r.ok) { setDice(r.dice); return; }
+    add("eventos", r.evento); escogerCliente({ id: r.evento.datos.clienteId, seLeLleva: false });
+  };
   const moverDiferencia = (i, paso) => { const r = hechos[i], d = leerDiferencia(r.cuenta.diferencia); ponRenglon(i, { diferencia: { tipo: d.tipo, valor: d.valor + paso }, precio: null }); };
   const cambiarTipo = (i) => { const d = leerDiferencia(hechos[i].cuenta.diferencia); ponRenglon(i, { diferencia: { tipo: d.tipo === "%" ? "$" : "%", valor: 0 }, precio: null }); };
 
@@ -159,14 +167,18 @@ function Vender({ eventos, catalogo, clientes, negocio, hoy, add, sello, irA }) 
       <div className="flex-b"><div><span className="text-xs text-muted">Cliente</span><div><b>{cliente.nombre}</b>{cliente.id !== CLIENTE_GENERAL.id && leerDiferencia(cliente.diferencia).valor !== 0 && <span className="text-xs text-muted"> · {diferenciaEnPalabras(cliente.diferencia)}</span>}</div>
           {cliente.id !== CLIENTE_GENERAL.id && saldoDeCliente(eventos, cliente.id, hoy) > 0 && <div className="text-xs" aria-label="Lo que ya debe" style={{ color: "var(--gold)" }}>Ya debe {fmt(saldoDeCliente(eventos, cliente.id, hoy))}</div>}</div>
         {cliente.id !== CLIENTE_GENERAL.id && <button className="btn btn-sm" onClick={() => escogerCliente(CLIENTE_GENERAL)}>Cliente general</button>}</div>
-      <div className="pos-chips">
-        {frecuentes.slice(0, 5).filter(c => c.id !== cliente.id).map(c => <button key={c.id} className="btn btn-sm" onClick={() => escogerCliente(c)}>{c.nombre}</button>)}
-        {clientes.length > 5 && <button className="btn btn-sm" aria-expanded={verClientes} onClick={() => setVerClientes(!verClientes)}>Otro cliente…</button>}
-      </div>
-      {verClientes && <div style={{ marginTop: 8 }}>
-        <input className="inp" type="search" autoComplete="off" placeholder="Buscar cliente…" aria-label="Buscar cliente" value={qc} onChange={e => setQc(e.target.value)} />
-        <div className="pos-chips">{clientes.filter(c => coincide(qc, c.nombre)).slice(0, 12).map(c => <button key={c.id} className="btn btn-sm" onClick={() => escogerCliente(c)}>{c.nombre}</button>)}</div>
+      {deEste && (deEste.compras > 0 || deEste.suele.length > 0) && <div className="text-xs text-muted" aria-label="Lo que se sabe de este cliente" style={{ marginTop: 4 }}>
+        {deEste.frecuente ? <b style={{ color: "var(--accent)" }}>Cliente frecuente</b> : deEste.veces > 0 ? "Compra de vez en cuando" : "Hace más de tres meses que no compra"}
+        {deEste.veces > 0 && ` · ${deEste.veces} ${deEste.veces === 1 ? "compra" : "compras"} en tres meses`}{deEste.ultima && ` · la última, el ${diaConNombre(deEste.ultima)}`}
+        {deEste.deAntes && deEste.suele.length > 0 && <div>Suele llevar: {deEste.suele.join(", ")} (del programa anterior)</div>}
       </div>}
+      <input className="inp" type="search" autoComplete="off" enterKeyHint="search" placeholder="Buscar cliente o escribir uno nuevo…" aria-label="Buscar cliente" style={{ marginTop: 8 }} value={qc}
+        onChange={e => setQc(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && aLaMano[0]) { e.preventDefault(); escogerCliente(aLaMano[0]); } }} />
+      <div className="pos-chips" role="group" aria-label={qc.trim() ? "Clientes que coinciden" : "Clientes que más compran"}>
+        {aLaMano.map(c => <button key={c.id} className={`btn btn-sm${c.frecuente ? " pos-frecuente" : ""}`} title={c.veces > 0 ? `${c.veces} compras en tres meses` : undefined} onClick={() => escogerCliente(c)}>{c.nombre}</button>)}
+        {esNuevo && <button className="btn btn-sm" onClick={altaDeCliente}>Dar de alta a «{qc.trim()}»</button>}
+      </div>
+      {qc.trim() && !aLaMano.length && !esNuevo && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Ya es el cliente de esta venta.</div>}
     </div>
 
     <div className="card no-print" aria-label="Productos">

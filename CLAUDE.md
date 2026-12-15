@@ -956,6 +956,25 @@ Usuarios reales de la app:
   del superadministrador le llegan TODOS los datos: lo que a un perfil se le esconde porque la base no se lo manda
   (la cuenta de los socios, el costo del producto del rancho a la bodega) aquí sí se ve. Recorrido:
   `pruebas/vista_navegador.py` (39).
+- **LO QUE VA PEGADO ARRIBA, Y EL TELÉFONO ANGOSTO (Luis, 14 dic, con video de su teléfono: «una quinta parte de la
+  pantalla inutilizable… el encabezado tapa los menús»).** `.screen` tiene su propio desborde y NO se desliza (se
+  desliza la ventana): lo que vive DENTRO de `.screen` no se pega a la ventana, y un `top` distinto de cero ahí lo
+  EMPUJA hacia abajo (tapa lo que sigue y deja un hueco arriba). **No le pongas `top` a `.top-bar` ni a nada dentro de
+  `.screen`.** Pegado arriba sólo va lo que está FUERA, en este orden: `<BarraDeLaApp>`, `<FranjaDeVista>` (después de
+  la barra: al revés dejaba su hueco) y, en el teléfono, las pestañas de la familia (`.fam.fija`, sin su letrero; en
+  pantalla ancha siguen dentro de la página). Cambiar de pantalla empieza ARRIBA (`useLayoutEffect` sobre `page`; una
+  pantalla que abre su formulario lo trae a la vista en su propio efecto, que corre después: `.ancla-de-forma`). El
+  Menú dice qué hay DENTRO de cada familia (`x.dentro`, botones a un toque). **Su teléfono mide unos 309 puntos de
+  ancho** (letra del sistema grande), no 390: `instalar_navegador.py` (32) y `vista_navegador.py` (43) ya traen un
+  teléfono instalado de ese ancho que mide dónde cae cada pieza. Una pieza nueva pegada arriba se mide ahí.
+- **A QUIÉN SE LE VENDE (Luis, 14 dic).** `clientesParaVender` (`bodega.js`): por cliente, compras en 90 días (aquí,
+  más las del programa anterior mientras su última compra de entonces tenga menos de 90 días), la última y qué suele
+  llevar; `frecuente` desde `FRECUENTE_DESDE` (4, PROVISIONAL). Lo de antes es `bod_cliente_antes` (parte «historia»
+  del respaldo: veces, última, forma de pago y productos con su último precio; identificador por cliente y fecha del
+  respaldo: uno más nuevo lo pone al día). No es venta ni entra a ninguna cuenta (hay prueba). `loDeSiempre` y
+  `masVendidos` caen a esa historia mientras aquí no haya ventas. En Vender el buscador de clientes está SIEMPRE (ya
+  no hay «Otro cliente…»): arriba los que más compran, teclear filtra, Enter escoge, y un nombre que no está se da de
+  alta ahí. Sólo acomoda e informa: no cambia precios ni condiciones.
 - Qué hacen otros programas agrícolas y qué se trajo de ellos: `docs/OTROS-PROGRAMAS.md`.
 - **`src/respaldoPos.js` + `PasarDelPos.jsx`: PASAR LOS DATOS DEL PROGRAMA ANTERIOR DE LA BODEGA (Luis, 14 dic: «cambia la
   regla… no estoy en contra de que haya nombres, sólo que no estuvieran en el código»).** Punto de venta → pestaña

@@ -39,10 +39,11 @@ def volver(pg): franja(pg).get_by_role("button", name="Volver a mi vista").click
 
 with sync_playwright() as p:
     b = p.chromium.launch(); errs = []
-    def aparato(cuenta):
-        ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
+    def aparato(cuenta, ancho=390, alto=820, instalada=False):
+        ctx = b.new_context(viewport={"width": ancho, "height": alto}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.dialogos = []
+        if instalada: pg.add_init_script("const mm = window.matchMedia.bind(window); window.matchMedia = (q) => /standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q);")
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:300])); pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept()))
         pg.goto(URL); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
@@ -124,6 +125,19 @@ with sync_playwright() as p:
     caso("en computadora la franja sale y regresa", C.locator(".franja-vista").count() == 1)
     if C.locator(".franja-vista").count(): C.locator(".franja-vista button").click(); C.wait_for_timeout(700)
     caso("en computadora, de regreso", C.locator(".franja-vista").count() == 0)
+
+    # ── INSTALADA Y ANGOSTA, como el teléfono de Luis (14 dic): la franja va DEBAJO de la barra, sin hueco arriba, y el
+    #    título de la pantalla debajo de la franja, sin tapar lo que sigue. ──
+    T = aparato(ADM, ancho=309, alto=640, instalada=True)
+    ver_como(T, "Bodega (punto de venta)")
+    c = T.evaluate("""() => { const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; };
+      const t = document.querySelector('.top-bar'), sig = t && t.nextElementSibling, sb = sig && sig.getBoundingClientRect();
+      return { barra: r('.barra-app'), franja: r('.franja-vista'), top: r('.top-bar'), sigue: sb ? Math.round(sb.top) : null, ancho: document.documentElement.scrollWidth, dice: document.querySelector('.franja-vista span')?.textContent }; }""")
+    caso("instalada: la barra arriba, la franja pegada debajo y el título debajo de la franja (sin hueco fantasma)", c["barra"] == [0, 48] and c["franja"] and c["franja"][0] == 48 and c["top"] and c["top"][0] == c["franja"][1], c)
+    caso("el título no tapa lo que sigue, y nada se sale de lo ancho", c["sigue"] is not None and c["sigue"] >= c["top"][1] - 1 and c["ancho"] <= 309, c)
+    caso("en un teléfono angosto la franja dice el perfil completo («Viendo como Bodega»)", c["dice"] == "Viendo como Bodega", c)
+    volver(T)
+    caso("y de regreso la barra sigue arriba", (T.locator(".barra-app").bounding_box() or {}).get("y") == 0 and franja(T).count() == 0)
 
     caso("ninguna pantalla tronó", not errs, errs[:3])
     if os.environ.get("FOTO"):

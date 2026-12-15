@@ -28,7 +28,9 @@ export const T_COBRO = "bod_cobro", T_ENTREGA = "bod_entrega", T_GASTO = "bod_ga
 export const T_PROVEEDOR = "bod_proveedor", T_COMPRA = "bod_compra", T_PAGO_PROVEEDOR = "bod_pago_proveedor", T_ENTRADA = "bod_entrada", T_AJUSTE = "bod_ajuste", T_CONTEO = "bod_conteo";
 // Etapa 7 (14 dic): lo que ya se debía el día que se dejó el programa anterior. Saldos con fecha de corte: no son ventas ni compras.
 export const T_NOTA_ANTERIOR = "bod_nota_anterior", T_SALDO_PROVEEDOR = "bod_saldo_proveedor", T_HISTORICO = "bod_historico", T_SALDO_RANCHO = "bod_saldo_rancho";
-export const TIPOS_DE_BODEGA = [T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
+// Lo que cada cliente compraba en el programa anterior (14 dic): sólo sirve para proponer al vender. No es una venta ni entra a ninguna cuenta.
+export const T_CLIENTE_ANTES = "bod_cliente_antes";
+export const TIPOS_DE_BODEGA = [T_CLIENTE_ANTES, T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
 export const esDeBodega = (tipo) => String(tipo || "").startsWith("bod_");
 
 export const CLASES = { rancho: "Del rancho (en consignación)", terceros: "De terceros (comprado)" };
@@ -265,14 +267,47 @@ export function resumenDeVentas(eventos = [], fecha, hasta = fecha) {
 export function masVendidos(eventos = [], hoy, dias = 30) {
   const desde = sumarDias(hoy, -dias), k = new Map();
   for (const v of ventasDe(eventos, { desde, hasta: hoy })) if (!v.cancelada) for (const r of v.renglones || []) k.set(r.productoId, (k.get(r.productoId) || 0) + r.kilos);
+  if (k.size) return k;
+  // Todavía no se ha vendido nada aquí: el orden sale de los dos últimos meses del programa anterior (por el nombre
+  // del ticket y de quién era). Sólo acomoda los botones; no es una venta ni entra a ninguna cuenta.
+  const meses = new Map(); for (const e of deTipo(eventos, T_HISTORICO)) meses.set(e.datos.mes, e.datos);
+  const ultimos = [...meses.keys()].sort().slice(-2); if (!ultimos.length) return k;
+  const porNombre = new Map(); for (const p of catalogoDeBodega(eventos)) if (p.activo) porNombre.set(`${sinAcentos(p.enTicket || p.nombre)}|${p.clase}`, p.id);
+  for (const m of ultimos) for (const x of meses.get(m).productos || []) { const id = porNombre.get(`${sinAcentos(x.nombre)}|${x.origen}`); if (id) k.set(id, (k.get(id) || 0) + (Number(x.kilos) || 0)); }
   return k;
 }
-// Lo que ese cliente suele llevar: sus productos de los últimos 90 días, del que más al que menos.
+// Lo que ese cliente suele llevar: sus productos de los últimos 90 días, del que más al que menos. Mientras aquí no
+// le hayan vendido lo suficiente, sigue lo que compraba en el programa anterior (por el nombre con que sale en el ticket).
 export function loDeSiempre(eventos = [], clienteId, hoy, dias = 90) {
   if (!clienteId || clienteId === CLIENTE_GENERAL.id) return [];
   const desde = sumarDias(hoy, -dias), k = new Map();
   for (const v of ventasDe(eventos, { desde, hasta: hoy })) if (!v.cancelada && v.clienteId === clienteId) for (const r of v.renglones || []) k.set(r.productoId, (k.get(r.productoId) || 0) + 1);
-  return [...k.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  const suyos = [...k.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  const antes = historiaDeClientes(eventos).get(clienteId);
+  if (antes) { const porNombre = new Map(); for (const p of catalogoDeBodega(eventos)) if (p.activo) { const n = sinAcentos(p.enTicket || p.nombre); porNombre.set(n, [...(porNombre.get(n) || []), p.id]); }
+    for (const x of antes.productos || []) for (const id of porNombre.get(sinAcentos(x.nombre)) || []) if (!suyos.includes(id)) suyos.push(id); }
+  return suyos;
+}
+// Lo que cada cliente compraba antes (del respaldo del programa anterior). Vale lo del respaldo MÁS NUEVO de cada cliente.
+export function historiaDeClientes(eventos = []) {
+  const m = new Map();
+  for (const e of deTipo(eventos, T_CLIENTE_ANTES)) { const ya = m.get(e.datos.clienteId); if (!ya || String(e.datos.hasta || "") >= String(ya.hasta || "")) m.set(e.datos.clienteId, e.datos); }
+  return m;
+}
+// A QUIÉN SE LE VENDE MÁS (Luis, 14 dic: «a este cliente le vendes esto… los más frecuentes, más recientes»). Por
+// cliente: cuántas veces compró en los últimos 90 días (aquí, más lo del programa anterior mientras su última compra
+// de entonces tenga menos de 90 días), cuándo fue la última y qué suele llevar. `frecuente` = FRECUENTE_DESDE compras
+// en 90 días (PROVISIONAL: lo dice la bodega). Sólo informa y acomoda: no cambia precios ni condiciones.
+export const FRECUENTE_DESDE = 4;
+export function clientesParaVender(eventos = [], hoy, dias = 90) {
+  const desde = sumarDias(hoy, -dias), aqui = new Map(), antes = historiaDeClientes(eventos);
+  for (const v of ventasDe(eventos, { hasta: hoy })) { if (v.cancelada || !v.clienteId || v.clienteId === CLIENTE_GENERAL.id) continue;
+    const x = aqui.get(v.clienteId) || { veces: 0, ultima: "", total: 0 }; if (v.fecha >= desde) x.veces++; if (v.fecha > x.ultima) x.ultima = v.fecha; x.total++; aqui.set(v.clienteId, x); }
+  return clientesDeBodega(eventos).filter(c => c.activo).map(c => {
+    const a = aqui.get(c.id) || { veces: 0, ultima: "", total: 0 }, h = antes.get(c.id) || null;
+    const deAntes = h && h.ultima >= desde ? h.ultimos90 || 0 : 0, veces = a.veces + deAntes, ultima = [a.ultima, h?.ultima || ""].sort().pop() || "";
+    return { ...c, veces, ultima, compras: a.total + (h?.tickets || 0), frecuente: veces >= FRECUENTE_DESDE, suele: (h?.productos || []).slice(0, 3).map(x => x.nombre), deAntes: !!h && a.total === 0 };
+  }).sort((x, y) => y.veces - x.veces || y.ultima.localeCompare(x.ultima) || sinAcentos(x.nombre).localeCompare(sinAcentos(y.nombre)));
 }
 
 // El ticket en texto: lo mismo sirve para imprimirlo que para mandarlo. Los importes ya vienen hechos.

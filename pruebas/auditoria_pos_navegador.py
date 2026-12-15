@@ -48,8 +48,8 @@ with sync_playwright() as p:
     nube.reloj = lambda: tic() if reloj["ms"] else datetime.datetime.now(datetime.timezone.utc)
     def hora(pg): reloj["ms"] = max(reloj["ms"] or 0, pg.evaluate("() => Date.now()"))
     manejador = lambda d: d.accept("El cliente ya no lo quiso") if d.type == "prompt" else d.accept()
-    def aparato(cuenta, dia=DIA, hh="09:00"):
-        ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
+    def aparato(cuenta, dia=DIA, hh="09:00", ancho=390, alto=820):
+        ctx = b.new_context(viewport={"width": ancho, "height": alto}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.dialogos = []
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:300])); pg.on("dialog", lambda d: (pg.dialogos.append(d.message), manejador(d))); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), manejador(d)))
@@ -455,6 +455,47 @@ with sync_playwright() as p:
     pd.get_by_label("Precio de hoy de BULBO #8", exact=True).fill("72"); pd.get_by_role("button", name="Guardar 1 precio").click(); Bo3.wait_for_timeout(500)
     caso("subió", subio(Bo3, 60)); pb = [datos(x) for x in de_tipo("bod_precio") if "BULBO #8" in datos(x).get("nombre", "") and datos(x)["precio"] == 72]
     caso("y al cambiarlo quedan iguales el de Agroselectos y el comprado", len(pb) == 2, pb)
+    # ══ 22. A QUIÉN SE LE VENDE (Luis, 14 dic): el buscador de clientes ya está ahí (sin «Otro cliente…»), los que más
+    #        compran van primero, y lo que compraba cada quien en el programa anterior se sabe desde el primer día. ══
+    _resp2 = _json.loads(_json.dumps(_resp)); _resp2["exportedAt"] = "2026-12-15T10:00:00Z"
+    for i, f in enumerate(["2026-11-14", "2026-11-21", "2026-11-28", "2026-12-05", "2026-12-12"]):
+        _resp2["data"]["sales"].append(_v("vf%d" % i, 50 + i, f, "CLIENTE SIN DEUDA", [_it("CHILE INVENTADO", 3, 148 + i)], "Transferencia"))
+    _arch2 = os.path.join(_tmp.mkdtemp(), "respaldo-de-prueba-2.json"); open(_arch2, "w", encoding="utf8").write(_json.dumps(_resp2))
+    ir(Ad2, "pos"); pestana(Ad2, "Ticket"); Ad2.get_by_label("Respaldo del programa anterior").set_input_files(_arch2); Ad2.wait_for_timeout(700)
+    tp = plano(Ad2.get_by_label("Pasar los datos del programa anterior").inner_text())
+    caso("el respaldo trae además qué compraba cada cliente, y lo ofrece pasar", "Qué compraba cada cliente" in tp, tp[-700:])
+    ventas_antes = len(de_tipo("bod_venta"))
+    Ad2.get_by_role("button", name="Pasar lo marcado").click(); Ad2.wait_for_timeout(900)
+    caso("al pasarlo dice de cuántos clientes faltaba (el otro ya estaba: pasar lo mismo no lo repite)", "lo que compraba 1 cliente" in cuerpo(Ad2), cuerpo(Ad2)[:500])
+    caso("subió", subio(Ad2, 90)); ca = [datos(x) for x in de_tipo("bod_cliente_antes")]
+    caso("en la nube queda lo que compraba cada quien (veces, última vez, productos), y no es una venta", len(ca) == 2 and sorted(x["tickets"] for x in ca) == [1, 5] and max(x["ultima"] for x in ca) == "2026-12-12" and len(de_tipo("bod_venta")) == ventas_antes, ca)
+    Bo3.reload(); Bo3.wait_for_timeout(4000); cierra_tutorial(Bo3); ir(Bo3, "pos"); pestana(Bo3, "Vender"); Bo3.wait_for_timeout(500)
+    cl = Bo3.get_by_label("Cliente", exact=True); bq = cl.get_by_label("Buscar cliente")
+    caso("al vender, el buscador de clientes YA está ahí: no hay que tocar «Otro cliente…» para poder teclear", bq.count() == 1 and bq.is_visible() and cl.get_by_role("button", name=re.compile("Otro cliente")).count() == 0, cl.inner_text())
+    mas = cl.get_by_role("group", name="Clientes que más compran").get_by_role("button").all_inner_texts()
+    caso("el que más compró en los últimos tres meses va primero", mas[:1] == ["CLIENTE SIN DEUDA"], mas)
+    toques.clear(); tocar(Bo3, cl.get_by_role("button", name="CLIENTE SIN DEUDA", exact=True), "el cliente frecuente")
+    se = Bo3.get_by_label("Lo que se sabe de este cliente")
+    caso("de un toque queda escogido y dice que es frecuente, cuántas veces compró, cuándo fue la última y qué suele llevar", len(toques) == 1 and se.count() == 1 and all(x in plano(se.inner_text()) for x in ("Cliente frecuente", "5 compras en tres meses", "sábado 12", "Suele llevar: CHILE INVENTADO")), se.inner_text() if se.count() else cl.inner_text())
+    if os.environ.get("FOTOS"): Bo3.set_viewport_size({"width": 309, "height": 640}); Bo3.wait_for_timeout(300); Bo3.screenshot(path=os.environ["FOTOS"] + "/vender.png"); Bo3.set_viewport_size({"width": 390, "height": 820}); Bo3.wait_for_timeout(200)
+    primero = Bo3.get_by_label("Productos").locator(".pos-prod").first.inner_text()
+    caso("y lo que suele llevar sale primero entre los productos", "CHILE INVENTADO" in primero, primero)
+    bq.fill("progra"); Bo3.wait_for_timeout(300)
+    hallados = cl.get_by_role("group", name="Clientes que coinciden").get_by_role("button").all_inner_texts()
+    caso("teclear parte del nombre lo encuentra, sin acentos ni mayúsculas", hallados[:1] == ["CLIENTE DEL PROGRAMA"], hallados)
+    bq.press("Enter"); Bo3.wait_for_timeout(300)
+    caso("y Enter lo escoge (con teclado no hace falta el ratón)", "CLIENTE DEL PROGRAMA" in cl.inner_text().split("Buscar")[0] and bq.input_value() == "", cl.inner_text()[:200])
+    bq.fill("PERSONA NUEVA INVENTADA"); Bo3.wait_for_timeout(300)
+    alta = cl.get_by_role("button", name=re.compile("Dar de alta a .PERSONA NUEVA INVENTADA."))
+    caso("un nombre que no está se da de alta ahí mismo", alta.count() == 1, cl.inner_text())
+    alta.click(); Bo3.wait_for_timeout(500)
+    caso("y queda como el cliente de la venta", "PERSONA NUEVA INVENTADA" in cl.inner_text().split("Buscar")[0], cl.inner_text()[:200])
+    caso("subió", subio(Bo3, 60)); caso("en la nube quedó el cliente nuevo, una vez", [datos(x)["nombre"] for x in de_tipo("bod_cliente")].count("PERSONA NUEVA INVENTADA") == 1)
+    Cw = aparato(BOD, dia="2026-12-15", hh="13:30", ancho=1280, alto=800); ir(Cw, "pos"); Cw.wait_for_timeout(500)
+    cw = Cw.get_by_label("Cliente", exact=True)
+    if os.environ.get("FOTOS"): Cw.screenshot(path=os.environ["FOTOS"] + "/vender-compu.png")
+    caso("en computadora es lo mismo: buscador a la vista y el frecuente primero", cw.get_by_label("Buscar cliente").is_visible() and cw.get_by_role("group", name="Clientes que más compran").get_by_role("button").all_inner_texts()[:1] == ["CLIENTE SIN DEUDA"] and Cw.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), cw.inner_text()[:300])
+
     Bo.get_by_role("button", name="Salir").click()
     for _ in range(20):
         Bo.wait_for_timeout(500)

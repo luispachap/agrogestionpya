@@ -26,7 +26,7 @@ export default function PasarDelPos({ eventos, add, sello, hoy, setHecho }) {
     if (!plan || !plan.ok) { setDice(plan?.dice || "Primero hay que abrir el respaldo."); return; }
     if (!plan.eventos.length) { setDice("Todo eso ya está pasado: no hay nada nuevo que guardar."); return; }
     for (const e of plan.eventos) add("eventos", e);
-    const h = plan.hecho, dijo = [h.catalogo && `${h.catalogo} productos`, h.clientes && `${h.clientes} clientes`, h.proveedores && `${h.proveedores} proveedores`, h.notas && `${h.notas} notas por cobrar`, h.saldos && `${h.saldos} saldos de proveedores`, h.cuentaRancho && "el saldo con el rancho", h.historico && `${h.historico} meses de historia`].filter(Boolean).join(", ");
+    const h = plan.hecho, dijo = [h.catalogo && `${h.catalogo} productos`, h.clientes && `${h.clientes} clientes`, h.proveedores && `${h.proveedores} proveedores`, h.notas && `${h.notas} notas por cobrar`, h.saldos && `${h.saldos} saldos de proveedores`, h.cuentaRancho && "el saldo con el rancho", h.historico && `${h.historico} meses de historia`, h.historia && (h.historia === 1 ? "lo que compraba 1 cliente" : `lo que compraban ${h.historia} clientes`)].filter(Boolean).join(", ");
     setDice(""); setHecho(`Pasado: ${dijo}. Las existencias no se copiaron: se ponen contando lo que hay (Existencias → Contar lo que hay).`);
   };
   const fila = (lb, v) => <div className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{lb}</span><span>{v}</span></div>;
@@ -55,7 +55,7 @@ export default function PasarDelPos({ eventos, add, sello, hoy, setHecho }) {
 
       <div className="text-sm" style={{ fontWeight: 700, marginTop: 12 }}>Qué se pasa</div>
       <div role="group" aria-label="Qué se pasa">
-        {[["catalogo", r.productos.filter(p => p.activo).length], ["clientes", r.clientes.filter(c => c.activo).length], ["proveedores", r.proveedores.filter(p => p.activo).length], ["notas", r.notas.length], ["saldos", r.saldos.length], ["cuentaRancho", fmt(r.cuentaRancho.saldo)], ["historico", r.historico.length]].map(([p, n]) =>
+        {[["catalogo", r.productos.filter(p => p.activo).length], ["clientes", r.clientes.filter(c => c.activo).length], ["proveedores", r.proveedores.filter(p => p.activo).length], ["notas", r.notas.length], ["saldos", r.saldos.length], ["cuentaRancho", fmt(r.cuentaRancho.saldo)], ["historico", r.historico.length], ["historia", (r.historia || []).length]].map(([p, n]) =>
           <label key={p} className="flex-b text-sm" style={{ padding: "6px 0", gap: 8, minHeight: 40 }}><span><input type="checkbox" checked={partes.includes(p)} onChange={() => cambiaParte(p)} aria-label={PARTES[p]} /> {PARTES[p]}</span><span className="text-xs text-muted">{cuantos(p, n)}</span></label>)}
       </div>
       {r.productos.some(p => p.partido) && <div className="text-xs text-muted" role="note">{r.productos.filter(p => p.partido && p.clase === "rancho").length} productos llegaron del rancho y también de terceros. Por dentro se llevan aparte (lo del rancho y lo comprado no se mezclan), pero al vender sale un solo botón por producto, con su calibre y la casilla «Es de Agroselectos».</div>}

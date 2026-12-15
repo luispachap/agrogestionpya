@@ -17,8 +17,8 @@ AVISA = """(respuesta) => { const e = new Event('beforeinstallprompt', { cancela
 BOTON = "button.instalar-btn"
 with sync_playwright() as p:
     b = p.chromium.launch()
-    def telefono(ua, instalada=False):
-        ctx = b.new_context(viewport={"width": 390, "height": 800}, user_agent=ua, timezone_id="America/Mexico_City")
+    def telefono(ua, instalada=False, ancho=390, alto=800):
+        ctx = b.new_context(viewport={"width": ancho, "height": alto}, user_agent=ua, timezone_id="America/Mexico_City")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
         pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
         if instalada: pg.add_init_script("const mm = window.matchMedia.bind(window); window.matchMedia = (q) => /standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q);")
@@ -80,7 +80,39 @@ with sync_playwright() as p:
     caso("al cambiar de pantalla y volver arriba, la barra está a la vista", arriba() == 0)
     Y.evaluate("p => window.__agroIr(p)", "home"); Y.wait_for_timeout(600); Y.evaluate("() => window.scrollTo(0, 0)"); Y.wait_for_timeout(500)
     Y.screenshot(path=os.environ.get("FOTO", "/dev/null")) if os.environ.get("FOTO") else None
-    caso("ninguna pantalla tronó", not (A.errs or I.errs or Y.errs or Z.errs), (A.errs + I.errs + Y.errs + Z.errs)[:2])
+    # ── EL TELÉFONO DE LUIS (14 dic): instalada y ANGOSTA (unos 309 puntos: letra del sistema grande). Lo que vio: un
+    #    hueco arriba, el título tapando lo de abajo y las pestañas de la familia tapadas por el título. Salía de darle
+    #    «top» a piezas que viven dentro de `.screen` (que no se desliza): en vez de pegarlas, las EMPUJABA. ──
+    W = telefono(ANDROID, instalada=True, ancho=309, alto=640); g["sembrar"](W); W.wait_for_timeout(400)
+    g["entrar"](W, "Admin", "7391"); W.wait_for_timeout(900)
+    CAJAS = """() => { const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; };
+      const t = document.querySelector('.top-bar'), sig = t && t.nextElementSibling, sb = sig && sig.getBoundingClientRect();
+      return { y: Math.round(scrollY), barra: r('.barra-app'), fam: r('.fam'), top: r('.top-bar'), sigue: sb ? Math.round(sb.top) : null, ancho: document.documentElement.scrollWidth }; }"""
+    c = W.evaluate(CAJAS)
+    caso("angosta: en el inicio la barra va arriba y el encabezado NO tapa lo que sigue", c["barra"] == [0, 48] and c["top"] and c["sigue"] is not None and c["sigue"] >= c["top"][1] - 1, c)
+    caso("angosta: nada se sale de lo ancho en el inicio", c["ancho"] <= 309, c)
+    W.mouse.move(150, 300); W.mouse.wheel(0, 400); W.wait_for_timeout(500)
+    W.evaluate("p => window.__agroIr(p)", "banco"); W.wait_for_timeout(1200)
+    bt = W.get_by_role("button", name="Ocultar las ayudas")
+    if bt.count(): bt.first.click(); W.wait_for_timeout(250)
+    c = W.evaluate(CAJAS)
+    caso("al abrir otra pantalla se empieza ARRIBA, no a media página", c["y"] == 0, c)
+    if os.environ.get("FOTOS"): W.screenshot(path=os.environ["FOTOS"] + "/familia.png")
+    caso("las pestañas de la familia van pegadas debajo de la barra, sin hueco, y el título va DEBAJO de ellas", c["fam"] and c["fam"][0] == 48 and c["top"] and c["top"][0] >= c["fam"][1], c)
+    caso("angosta: nada se sale de lo ancho en Banco", c["ancho"] <= 309, c)
+    W.mouse.wheel(0, 260); W.wait_for_timeout(600); c = W.evaluate(CAJAS)
+    caso("al deslizar hacia abajo la barra se va y las pestañas se quedan a la vista, hasta arriba", c["y"] > 60 and c["barra"][1] <= 0 and c["fam"] and c["fam"][0] == 0, c)
+    W.mouse.wheel(0, -40); W.wait_for_timeout(600); c = W.evaluate(CAJAS)
+    caso("y al regresar tantito, la barra vuelve y las pestañas quedan debajo de ella (no tapadas)", c["barra"] == [0, 48] and c["fam"][0] == 48, c)
+    W.locator(".fam-p", has_text="Socios").click(); W.wait_for_timeout(900); c = W.evaluate(CAJAS)
+    caso("tocar una pestaña cambia de pantalla y vuelve a empezar arriba", c["y"] == 0 and "on" in (W.locator(".fam-p", has_text="Socios").get_attribute("class") or ""), c)
+    W.locator(".bn-item", has_text="Menú").click(); W.wait_for_timeout(500)
+    dentro = W.get_by_role("group", name="Dentro de Documentos")
+    caso("el Menú dice qué hay DENTRO de cada familia (Documentos: Papeles e Importar), a un toque", dentro.count() == 1 and dentro.get_by_role("button").all_inner_texts() == ["Papeles", "Importar"], dentro.count() and dentro.get_by_role("button").all_inner_texts())
+    if os.environ.get("FOTOS"): dentro.scroll_into_view_if_needed(); W.wait_for_timeout(200); W.screenshot(path=os.environ["FOTOS"] + "/menu.png")
+    dentro.get_by_role("button", name="Importar").click(); W.wait_for_timeout(1200)
+    caso("y ese toque abre Importar con su pestaña marcada", "on" in (W.locator(".fam-p", has_text="Importar").get_attribute("class") or "") and "Importar" in W.locator("body").inner_text())
+    caso("ninguna pantalla tronó", not (A.errs or I.errs or Y.errs or Z.errs or W.errs), (A.errs + I.errs + Y.errs + Z.errs + W.errs)[:2])
 malos = res.count(False)
 print(f"\n{len(res) - malos}/{len(res)} pasan")
 sys.exit(1 if malos else 0)

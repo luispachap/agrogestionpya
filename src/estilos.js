@@ -320,8 +320,20 @@ textarea.inp{min-height:90px;resize:none;}
 @media (display-mode: standalone){
   .app::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:60;}
 }
-/* Fuera de la consulta: sin barra y en el navegador las dos medidas valen cero, o sea «arriba», como siempre. */
-.top-bar,.fam{top:calc(env(safe-area-inset-top,0px) + var(--barra-alto,0px) + var(--vista-alto,0px));transition:top .22s ease;}
+/* LO QUE VA PEGADO ARRIBA (14 dic, tras verlo Luis en su teléfono). .screen tiene su propio desborde y no se
+   desliza: lo que está DENTRO de ella no se pega a la ventana, y un top distinto de cero ahí lo EMPUJA hacia abajo
+   (el título tapaba lo de abajo y quedaba un hueco arriba). Por eso el título de la pantalla (.top-bar) se queda en
+   top:0 y sólo se pegan las piezas que viven fuera de .screen: la barra, la franja de la vista y las pestañas de
+   la familia en el teléfono (.fam.fija), cada una debajo de la anterior. */
+.fam.fija{top:calc(env(safe-area-inset-top,0px) + var(--barra-alto,0px) + var(--vista-alto,0px));transition:top .22s ease;z-index:45;padding:0 4px;background:var(--surface);border-bottom:1px solid var(--border);box-shadow:0 8px 14px -12px rgba(0,0,0,.7);}
+.fam.fija .fam-n{display:none;}
+.fam.fija .fam-tira{gap:0;padding-right:22px;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent);}
+.fam.fija .fam-p{flex:1 0 auto;min-height:46px;padding:11px 13px 10px;font-size:14.5px;text-align:center;color:var(--text);opacity:.7;}
+.fam.fija .fam-p.on{opacity:1;color:var(--accent);}
+.ancla-de-forma{scroll-margin-top:calc(env(safe-area-inset-top,0px) + var(--barra-alto,0px) + var(--vista-alto,0px) + 54px);}
+.mn-dentro{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 10px 52px;}
+.mn-dentro button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-family:'Nunito',sans-serif;font-size:13px;font-weight:700;cursor:pointer;}
+.mn-dentro button.on{border-color:var(--accent);color:var(--accent);}
 .franja-vista{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--barra-alto,0px));z-index:60;display:flex;align-items:center;gap:10px;min-height:40px;box-sizing:border-box;padding:4px 12px;background:var(--gold);color:#1b1b1b;font-size:12.5px;font-weight:700;transition:top .22s ease;}
 .franja-vista span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .franja-vista button{flex:none;min-height:32px;padding:0 12px;border-radius:8px;border:1px solid rgba(0,0,0,.35);background:rgba(255,255,255,.55);color:#1b1b1b;font-weight:800;font-size:12.5px;cursor:pointer;}
@@ -345,7 +357,7 @@ textarea.inp{min-height:90px;resize:none;}
 .mn-cu{font-size:12px;color:var(--muted);font-weight:700;}
 .mn-fl{width:18px;text-align:center;font-size:18px;color:var(--muted);line-height:1;}
 .mn-ic{font-size:20px;color:var(--accent);display:flex;flex-shrink:0;width:24px;justify-content:center;}
-.mn-fila{display:flex;align-items:center;gap:4px;border-top:1px solid var(--border-soft);padding-right:6px;}
+.mn-fila{display:flex;flex-wrap:wrap;align-items:center;gap:4px;border-top:1px solid var(--border-soft);padding-right:6px;}
 .acc-tit + .mn-fila{border-top:none;}
 .mn-fila.aqui{background:rgba(228,178,63,.07);}
 .mn-ir{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:11px 8px 11px 14px;background:transparent;border:none;color:var(--text);font-family:'Nunito',sans-serif;cursor:pointer;text-align:left;}
@@ -498,6 +510,7 @@ textarea.inp{min-height:90px;resize:none;}
 .ai-fab:active{transform:scale(.92);}
 /* EL PUNTO DE VENTA DE LA BODEGA (13 dic): una sola pantalla para vender. */
 .pos-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.pos-frecuente{border-color:var(--accent)!important;}
 .pos-espera{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
 .pos-productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:8px;}
 .pos-prod{display:flex;flex-direction:column;gap:2px;align-items:flex-start;justify-content:center;min-height:58px;padding:8px 10px;border-radius:12px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-family:inherit;font-size:13px;text-align:left;cursor:pointer;}

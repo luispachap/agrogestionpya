@@ -3,7 +3,7 @@ import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcu
 import { conLoRecalculado } from "./integridad.js";
 import { porExplicar } from "./porExplicar.js";
 import { salidasDe, rendimientoPorBascula } from "./salidas.js";
-import { useState, useEffect, useCallback, useRef, useMemo, Component, useContext } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, Component, useContext, useLayoutEffect } from "react";
 // Una operación, múltiples consecuencias: el evento se captura una vez.
 import { sinRepetir, juntarEventos, exigirValidacion, sinValidar } from "./eventos.js";
 import { abrirAlmacenDeEventos, borrarAlmacenDeEventos } from "./almacenEventos.js";
@@ -1101,6 +1101,11 @@ function AppInner() {
   }, [online, data.archivos?.length, consumo]);
 
   const setPage = useCallback(p => { setPageRaw(p); setNavParam(null); }, []);
+  // Cambiar de pantalla empieza ARRIBA: sin esto se abría a media página (donde iba la anterior) y las pestañas de
+  // la familia quedaban fuera de la vista (14 dic).
+  // Va ANTES de pintar (useLayoutEffect): así, si la pantalla que se abre lleva a su formulario (scrollIntoView en su
+  // propio efecto, que corre después), gana ella y no este «arriba».
+  useLayoutEffect(() => { try { window.scrollTo(0, 0); } catch { /* sin ventana */ } }, [page]);
   // Ir a una pantalla diciéndole en qué pestaña abrir (del inicio a «El día → Por cortes», a «Arranque → Qué falta»).
   const irCon = useCallback((p, param) => { setPageRaw(p); setNavParam(param || null); }, []);
   // Sólo al desarrollar: deja que la prueba de recorrido abra cada pantalla.
@@ -1731,8 +1736,10 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     <div className="agro-root">
       <style>{CSS}</style>
       <div className="app">
-        {session.vista && <FranjaDeVista session={session} alVolver={cerrarSesion} />}
         {!pantallaAncha && <BarraDeLaApp session={session} enLinea={online} porSubir={pending.length} noSubieron={(fallidas || []).length} alBuscar={conMenu && !clavado ? () => { setMenuAbierto("buscar"); window.scrollTo(0, 0); } : null} />}
+        {/* La franja va DESPUÉS de la barra: las dos se pegan arriba y la franja lee el alto de la barra. Al revés,
+            la franja dejaba su hueco arriba y tapaba la barra (14 dic, visto en el teléfono de Luis). */}
+        {session.vista && <FranjaDeVista session={session} alVolver={cerrarSesion} />}
         <AvisoVersionNueva porSubir={pending.length} />
         <DeshacerReciente data={rawData} upd={upd} session={session} anotar={anotarEnBitacora} />
         {guardadoFallo && (
@@ -1805,13 +1812,15 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             <span>{avisosLectura.topes.length} tabla(s) llegaron al tope — hay historial que no se bajó</span>
           </div>
         )}
+        {/* En el teléfono las pestañas de la familia viven FUERA de `.screen`: así sí se quedan pegadas bajo la barra. */}
+        {session && !clavado && !pantallaAncha && <PestanasDeFamilia rol={session.role} pagina={page} onIr={setPage} fija />}
         <div className="screen">
           {session && estadoDelReloj(reloj, Date.now()).clase === "mal" && <div className="section-pad" style={{ paddingBottom: 0 }}><div className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{estadoDelReloj(reloj, Date.now()).dice}</div></div></div>}
           {session && page === "home" && <AvisoEntregas data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoCompras data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoSalarioMinimo data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoGastoIA session={session} />}
-          {session && !clavado && <PestanasDeFamilia rol={session.role} pagina={page} onIr={setPage} />}
+          {session && !clavado && pantallaAncha && <PestanasDeFamilia rol={session.role} pagina={page} onIr={setPage} />}
           <MenuCtx.Provider value={ctxMenu}>
           {session && !clavado && page !== "home" && <TutorialDePantalla pantalla={page} data={data} add={add} session={session} />}
           <ErrorBoundary key={`${session.role}-${page}`} onReset={() => { setSession(null); setPage("home"); setNavParam(null); }}>
@@ -2809,13 +2818,13 @@ function MenuLateral({ rol, prefs, pagina, onIr }) {
 }
 
 // Las funciones que conviven en una pantalla: una tira de pestañas arriba. Cada pestaña es la pantalla de siempre.
-function PestanasDeFamilia({ rol, pagina, onIr }) {
+function PestanasDeFamilia({ rol, pagina, onIr, fija = false }) {
   const f = pestanasDe(rol, pagina);
   const tira = useRef(null);
   useEffect(() => { tira.current?.querySelector(".fam-p.on")?.scrollIntoView?.({ block: "nearest", inline: "center" }); }, [pagina]);
   if (!f) return null;
   return (
-    <nav className="fam" aria-label={f.nombre}>
+    <nav className={`fam${fija ? " fija" : ""}`} aria-label={f.nombre}>
       <div className="fam-n"><Ic e={f.icono} /> {f.nombre}</div>
       <div className="fam-tira" ref={tira} role="tablist">
         {f.pestanas.map(p => (
@@ -2859,6 +2868,8 @@ function MenuTodo({ acomodar: empiezaAcomodando, buscando = false }) {
         <button className={`mn-chip${enBarra.includes(x.id) ? " on" : ""}`} onClick={() => tocar(alternarBarra, x.id)}>Barra</button>
       )}
       <button className={`mn-pin${enInicio.includes(x.id) ? " on" : ""}`} title={enInicio.includes(x.id) ? "Quitar del inicio" : "Anclar al inicio"} onClick={() => tocar(alternarInicio, x.id)}><Ic name="star" /></button>
+      {/* Lo que hay DENTRO de una familia, a un toque: nadie tiene que adivinar que «Importar» vive en «Documentos». */}
+      {!acomodar && x.dentro && <div className="mn-dentro" role="group" aria-label={`Dentro de ${x.nombre}`}>{x.dentro.map(d => <button key={d.id} className={m.pagina === d.id ? "on" : ""} onClick={() => m.ir(d.id)}>{d.pestana}</button>)}</div>}
     </div>
   );
 

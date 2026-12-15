@@ -168,3 +168,54 @@ test("lo_comprado_a_terceros_arranca_con_el_costo_que_tenia_y_la_primera_compra_
   const cambiado = guardarProducto({ ...en("2026-12-23", "15:00"), productoId: chile.id, nombre: "CHILE DOS", categoria: "Chiles de prueba", clase: "terceros" });
   assert.equal(catalogoDeBodega([...evs, cambiado.evento]).find(p => p.id === chile.id).costoInicial, 110, "cambiarle la categoría no le borra el costo de arranque");
 });
+
+// ── Lo que compraba cada cliente (14 dic) ───────────────────────────────────
+import { clientesParaVender, loDeSiempre, masVendidos, historiaDeClientes, FRECUENTE_DESDE } from "./bodega.js";
+function respaldoConFrecuente() {
+  const r = respaldo(), it = (name, qty, price) => ({ productId: "x", qty, price, total: qty * price, productSnapshot: { name } });
+  ["2026-11-20", "2026-11-28", "2026-12-05", "2026-12-12", "2026-12-19"].forEach((f, i) => r.data.sales.push({ id: "vf" + i, folio: 100 + i, createdAt: f + "T15:00:00Z", customer: { name: "Cliente Inventado Dos", phone: "" }, items: [it("AJO UNO", 30, 76 + i)], total: 30 * (76 + i), paymentMethod: "Transferencia", collectionStatus: "Pagado" }));
+  r.data.sales.push({ id: "vg", folio: 200, createdAt: "2026-12-19T16:00:00Z", customer: { name: "PUBLICO GENERAL", phone: "" }, items: [it("CHILE DOS", 1, 150)], total: 150, paymentMethod: "Efectivo", collectionStatus: "Pagado" });
+  return r;
+}
+test("del_respaldo_sale_que_compraba_cada_cliente_cuantas_veces_y_a_que_precio_la_ultima_vez", () => {
+  const r = leerRespaldo(respaldoConFrecuente()), dos = r.historia.find(h => h.cliente === "Cliente Inventado Dos");
+  assert.equal(dos.tickets, 7); assert.equal(dos.ultimos90, 5); assert.equal(dos.ultima, "2026-12-19"); assert.equal(dos.primera, "2026-07-02");
+  assert.equal(dos.forma, "transferencia");
+  assert.deepEqual(dos.productos.map(p => [p.nombre, p.veces, p.precio]), [["AJO UNO", 5, 80], ["FRIJOL TRES", 1, 20], ["CHILE DOS", 1, 150]], "el precio es el de la última vez");
+  assert.ok(!r.historia.some(h => /GENERAL/i.test(h.cliente)), "el cliente general no tiene historia");
+});
+test("desde_el_primer_dia_se_sabe_quien_es_frecuente_y_que_suele_llevar_y_con_el_tiempo_lo_de_antes_deja_de_contar", () => {
+  const r = leerRespaldo(respaldoConFrecuente()), evs = eventosDelRespaldo(r, { ...sello, corte: "2026-12-20" }).eventos;
+  assert.equal(historiaDeClientes(evs).size, 2);
+  const lista = clientesParaVender(evs, "2026-12-21");
+  assert.deepEqual(lista.map(c => [c.nombre, c.veces, c.frecuente]), [["Cliente Inventado Dos", 5, true], ["Cliente Inventado Uno", 0, false]], "el que más compra va primero");
+  assert.ok(FRECUENTE_DESDE <= 5);
+  assert.deepEqual(lista[0].suele, ["AJO UNO", "FRIJOL TRES", "CHILE DOS"]); assert.equal(lista[0].ultima, "2026-12-19");
+  const cat = catalogoDeBodega(evs), nombres = loDeSiempre(evs, lista[0].id, "2026-12-21").map(id => cat.find(p => p.id === id).nombre);
+  assert.deepEqual(nombres, ["AJO UNO", "AJO UNO (comprado)", "FRIJOL TRES", "CHILE DOS"], "lo que suele llevar, por el nombre del ticket (los dos dueños del mismo producto)");
+  assert.equal(clientesParaVender(evs, "2027-06-01")[0].veces, 0, "seis meses después lo del programa anterior ya no lo hace frecuente");
+  assert.equal(ventasDe(evs).length, 0, "la historia no es una venta");
+  const res = resultadoDeLaBodega(evs, { desde: "2026-01-01", hasta: "2026-12-31", conCostoDelRancho: true });
+  assert.equal(res.terceros.ventas + res.rancho.ventas, 0, "ni entra al resultado");
+});
+test("sin_ventas_aqui_los_botones_se_acomodan_por_lo_vendido_en_los_ultimos_meses_del_programa_anterior", () => {
+  const r = leerRespaldo(respaldoConFrecuente()), evs = eventosDelRespaldo(r, { ...sello, corte: "2026-12-20" }).eventos, cat = catalogoDeBodega(evs);
+  const k = masVendidos(evs, "2026-12-21"), nombre = (id) => cat.find(p => p.id === id).nombre;
+  assert.deepEqual([...k.entries()].map(([id, kg]) => [nombre(id), kg]).sort((a, b) => b[1] - a[1]), [], "esas ventas no traen de qué lote salieron: sin origen no se le carga a ningún artículo");
+  const viejo = eventosDelRespaldo(leerRespaldo(respaldo()), { ...sello, corte: "2026-12-20" }).eventos, c2 = catalogoDeBodega(viejo);
+  assert.deepEqual([...masVendidos(viejo, "2026-12-21").entries()].map(([id, kg]) => [c2.find(p => p.id === id).nombre, kg]).sort((a, b) => b[1] - a[1]), [["FRIJOL TRES", 50], ["AJO UNO", 25], ["AJO UNO (comprado)", 5], ["CHILE DOS", 3]]);
+});
+test("pasar_otra_vez_el_respaldo_agrega_solo_la_historia_que_faltaba", () => {
+  const r = leerRespaldo(respaldoConFrecuente()), sinHistoria = eventosDelRespaldo(r, { ...sello, partes: ["catalogo", "clientes", "proveedores", "notas", "saldos", "cuentaRancho", "historico"], corte: "2026-12-20" }).eventos;
+  const otra = eventosDelRespaldo(r, { ...sello, eventos: sinHistoria, corte: "2026-12-20" });
+  assert.deepEqual(otra.hecho, { historia: 2 }); assert.ok(otra.eventos.every(e => e.tipo === "bod_cliente_antes"));
+  const tercera = eventosDelRespaldo(r, { ...sello, eventos: [...sinHistoria, ...otra.eventos], corte: "2026-12-20" });
+  assert.equal(tercera.eventos.length, 0, "y pasarla dos veces no la duplica");
+  // Un respaldo MÁS NUEVO pone al día lo que compraba cada quien (vale el más nuevo).
+  const nuevo = respaldoConFrecuente(); nuevo.exportedAt = "2026-12-27T17:00:00Z";
+  nuevo.data.sales.push({ id: "vh", folio: 300, createdAt: "2026-12-26T15:00:00Z", customer: { name: "Cliente Inventado Dos", phone: "" }, items: [{ productId: "x", qty: 5, price: 81, total: 405, productSnapshot: { name: "AJO UNO" } }], total: 405, paymentMethod: "Efectivo", collectionStatus: "Pagado" });
+  const todo = [...sinHistoria, ...otra.eventos], mas = eventosDelRespaldo(leerRespaldo(nuevo), { ...sello, eventos: todo, partes: ["historia"], corte: "2026-12-27" });
+  assert.equal(mas.hecho.historia, 2);
+  const dos = clientesParaVender([...todo, ...mas.eventos], "2026-12-28").find(c => c.nombre === "Cliente Inventado Dos");
+  assert.equal(dos.ultima, "2026-12-26"); assert.equal(dos.compras, 8);
+});

@@ -179,7 +179,7 @@ export function menuAgrupado(rol, prefs) {
       if (!p) { if (!(MISMA_PESTANA[x.id] && g.funciones.some(y => y.id === MISMA_PESTANA[x.id]))) funciones.push(x); continue; }
       if (vistas.has(f)) continue;
       vistas.add(f);
-      funciones.push({ id: p.pestanas[0].id, grupo: f.grupo, icono: f.icono, nombre: f.nombre, sub: f.sub, familia: p.pestanas.map(m => m.id) });
+      funciones.push({ id: p.pestanas[0].id, grupo: f.grupo, icono: f.icono, nombre: f.nombre, sub: f.sub, familia: p.pestanas.map(m => m.id), dentro: p.pestanas.map(m => ({ id: m.id, pestana: m.pestana })) });
     }
     return { ...g, funciones };
   });

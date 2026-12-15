@@ -23,6 +23,10 @@ const NOMBRE_MES = k => {
 function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, onNav, session = {} }) {
   const [tab, setTab] = useState("flujo");
   const [showForm, setShowForm] = useState(null); // "ingreso" | "egreso" | null
+  // Lo que se abre con «+ Movimiento» nace debajo de las pestañas (y de la ayuda, la primera vez): se trae a la vista,
+  // para no tener que deslizar a buscarlo (14 dic; lo midió el recorrido de facilidad).
+  const anclaDelForm = useRef(null);
+  useEffect(() => { if (showForm) anclaDelForm.current?.scrollIntoView?.({ block: "start" }); }, [showForm]);
   const FORM_ING = { fecha: today(), concepto: "", categoria: "venta_cosecha", parcelaId: "", cultivo: "", monto: 0, cantidad: 0, unidad: "ton", cliente: "", metodo: "transferencia", costoVenta: 0, conceptoCostoVenta: "" };
   const FORM_EG = { fecha: today(), concepto: "", categoria: "servicios", parcelaId: "", monto: 0, proveedor: "", metodo: "transferencia", ticket: null };
   const [ingForm, setIngForm] = useState(FORM_ING);
@@ -91,6 +95,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
       </div>
 
       {guardado && !showForm && <div className="section-pad" style={{ paddingBottom: 0 }}><div className="card" role="status" style={{ borderColor: "var(--green)", marginBottom: 0 }}><div className="text-sm">{guardado}</div></div></div>}
+      <div ref={anclaDelForm} className="ancla-de-forma" />
       {showForm === "menu" && (
         <div className="section-pad">
           <div className="option-grid">

@@ -21,7 +21,7 @@
 // lo que ya existe con ese nombre se respeta). Los nombres viven en los DATOS, nunca en este código.
 import { nuevoEvento } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
-import { T_PRODUCTO, T_PRECIO, T_CLIENTE, T_PROVEEDOR, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_SALDO_RANCHO, CLIENTE_GENERAL,
+import { T_PRODUCTO, T_PRECIO, T_CLIENTE, T_PROVEEDOR, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_SALDO_RANCHO, T_CLIENTE_ANTES, CLIENTE_GENERAL,
   catalogoDeBodega, clientesDeBodega, proveedoresDeBodega, precioEn } from "./bodega.js";
 
 const limpio = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
@@ -33,7 +33,7 @@ const kilos = (n) => Math.round(num(n) * 1000) / 1000;
 const dia = (s) => String(s || "").slice(0, 10);
 const esLista = (x) => Array.isArray(x);
 
-export const PARTES = { catalogo: "Productos y su precio de hoy", clientes: "Clientes", proveedores: "Proveedores", notas: "Lo que deben los clientes", saldos: "Lo que se debe a proveedores", cuentaRancho: "La cuenta con el rancho, con el saldo del programa", historico: "Lo vendido antes, por mes" };
+export const PARTES = { catalogo: "Productos y su precio de hoy", clientes: "Clientes", proveedores: "Proveedores", notas: "Lo que deben los clientes", saldos: "Lo que se debe a proveedores", cuentaRancho: "La cuenta con el rancho, con el saldo del programa", historico: "Lo vendido antes, por mes", historia: "Qué compraba cada cliente (para proponerlo al vender)" };
 
 export function esRespaldoDelPos(obj) {
   const d = obj && obj.data;
@@ -113,6 +113,29 @@ export function leerRespaldo(obj, { ranchos = null } = {}) {
   }
   notas.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.folio - b.folio);
 
+  // Qué compraba cada cliente: cuántas veces, cuándo fue la última, qué productos y a qué precio la última vez. Con
+  // eso la pantalla de venta sabe desde el primer día quién es frecuente y qué suele llevar. El cliente general no entra.
+  const deCliente = new Map(), dias90 = hasta ? new Date(new Date(`${hasta}T12:00:00Z`).getTime() - 90 * 86400000).toISOString().slice(0, 10) : "";
+  for (const s of d.sales) {
+    const nombre = limpio(s.customer?.name); if (esGeneral(nombre) || !nombre) continue;
+    const c = clienteDe.get(llave(nombre)); if (!c) continue;
+    const f = dia(s.createdAt), x = deCliente.get(c.clave) || { clienteClave: c.clave, cliente: c.nombre, tickets: 0, ultimos90: 0, total: 0, primera: f, ultima: f, formas: {}, productos: new Map() };
+    x.tickets++; if (f >= dias90) x.ultimos90++; x.total = sumarDinero(x.total, num(s.total));
+    if (f < x.primera) x.primera = f; if (f > x.ultima) x.ultima = f;
+    const m = llave(s.paymentMethod) || "otro"; x.formas[m] = (x.formas[m] || 0) + 1;
+    for (const i of s.items || []) {
+      if (i.isReturn || !(num(i.qty) > 0)) continue;
+      const n = limpio(i.productSnapshot?.name); if (!n) continue;
+      const pr = x.productos.get(llave(n)) || { nombre: n, veces: 0, kilos: 0, precio: null, cuando: "" };
+      pr.veces++; pr.kilos = kilos(pr.kilos + num(i.qty));
+      if (f >= pr.cuando && num(i.price) > 0) { pr.precio = centavos(i.price); pr.cuando = f; }
+      x.productos.set(llave(n), pr);
+    }
+    deCliente.set(c.clave, x);
+  }
+  const FORMA = { efectivo: "efectivo", transferencia: "transferencia", credito: "credito", pendiente: "pendiente" };
+  const historia = [...deCliente.values()].map(x => ({ ...x, forma: FORMA[Object.entries(x.formas).sort((a, b) => b[1] - a[1])[0]?.[0]] || "", formas: undefined, productos: [...x.productos.values()].sort((a, b) => b.veces - a.veces || b.kilos - a.kilos).slice(0, 8) })).sort((a, b) => b.tickets - a.tickets);
+
   // Proveedores: los de terceros con lo que se les debe; los que son el rancho van a la cuenta con el rancho.
   const comprado = new Map(), pagado = new Map(), porMedio = {};
   for (const c of d.supplierPurchases || []) comprado.set(llave(c.supplierName), sumarDinero(comprado.get(llave(c.supplierName)) || 0, num(c.amount)));
@@ -153,7 +176,7 @@ export function leerRespaldo(obj, { ranchos = null } = {}) {
   const suma = (f) => historico.reduce((t, x) => sumarDinero(t, f(x)), 0);
 
   return { ok: true, hasta, desde: historico[0] ? d.sales.map(s => dia(s.createdAt)).sort()[0] : "", origenes: origenes.map(o => ({ ...o, esRancho: sonRancho.has(o.llave) })),
-    productos, clientes, proveedores, notas, saldos, historico, avisos,
+    productos, clientes, proveedores, notas, saldos, historico, historia, avisos,
     cuentaRancho: { leCompro, leAbono, porMedio, saldo: sumarDinero(leCompro, -leAbono) },
     totales: { ventas: suma(x => x.ventas), tickets: historico.reduce((t, x) => t + x.tickets, 0), delRancho: suma(x => x.rancho.importe), deTerceros: suma(x => x.terceros.importe), kilosDelRancho: kilos(historico.reduce((t, x) => t + x.rancho.kilos, 0)), kilosDeTerceros: kilos(historico.reduce((t, x) => t + x.terceros.kilos, 0)), gastos: suma(x => x.gastos), debenClientes: notas.reduce((t, n) => sumarDinero(t, n.debe), 0), seDebeAProveedores: saldos.reduce((t, n) => sumarDinero(t, n.debe), 0) } };
 }
@@ -198,6 +221,12 @@ export function eventosDelRespaldo(lectura, { eventos = [], partes = Object.keys
     mete("saldos", `${T_SALDO_PROVEEDOR}-${s.proveedorClave}-${corte}`, T_SALDO_PROVEEDOR, { proveedorId: idProveedor.get(s.proveedorClave), proveedor: s.proveedor, debe: s.debe, corte, origen });
   if (quiere("cuentaRancho") && Math.abs(lectura.cuentaRancho.saldo) > 0.004)
     mete("cuentaRancho", `${T_SALDO_RANCHO}-${corte}`, T_SALDO_RANCHO, { saldo: lectura.cuentaRancho.saldo, leCompro: lectura.cuentaRancho.leCompro, leAbono: lectura.cuentaRancho.leAbono, corte, origen });
+  // Lo que compraba cada cliente: sólo de quien quedó como cliente aquí (los archivados sin deuda no pasan). El
+  // identificador lleva la fecha del respaldo: pasar uno MÁS NUEVO pone al día la historia; el mismo, no la repite.
+  if (quiere("historia")) for (const h of lectura.historia || []) {
+    const id = idCliente.get(h.clienteClave) || cli.get(llave(h.cliente)); if (!id) continue;
+    mete("historia", `${T_CLIENTE_ANTES}-${h.clienteClave}-${lectura.hasta}`, T_CLIENTE_ANTES, { clienteId: id, tickets: h.tickets, ultimos90: h.ultimos90, total: h.total, primera: h.primera, ultima: h.ultima, forma: h.forma, productos: h.productos, hasta: lectura.hasta, origen });
+  }
   if (quiere("historico")) for (const m of lectura.historico)
     mete("historico", `${T_HISTORICO}-${m.mes}`, T_HISTORICO, { mes: m.mes, ventas: m.ventas, tickets: m.tickets, porForma: m.porForma, gastos: m.gastos, rancho: m.rancho, terceros: m.terceros, sinOrigen: m.sinOrigen, productos: m.productos, origen });
   return { ok: true, eventos: nuevos, hecho, saltado };
