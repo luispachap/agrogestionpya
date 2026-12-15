@@ -12,6 +12,7 @@ import { cancelarEvento } from "../eventos.js";
 import { coincide } from "../facilidad.js";
 import PasarDelPos from "./PasarDelPos.jsx";
 import FacturasBodega from "./FacturasBodega.jsx";
+import NominaBodega from "./NominaBodega.jsx";
 import { gruposDeVenta, grupoDelArticulo, varianteDelArticulo, origenPara, articuloPara, hermanosDe, preciosPorCalibre, nombreDeVenta } from "../gruposBodega.js";
 import { historicoDeLaBodega } from "../respaldoPos.js";
 import {
@@ -23,6 +24,7 @@ import {
   retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO,
   proveedoresDeBodega, guardarProveedor, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, pagosAProveedoresDe, recibirDelRancho,
   ajustarExistencia, contarExistencia, existenciasDeBodega, movimientosDe, margenDe, PAGOS_DE_COMPRA, MEDIOS_DE_PAGO_A_PROVEEDOR, CAUSAS_DE_AJUSTE,
+  corregirFormaDePago, reporteDelDia,
 } from "../bodega.js";
 
 // Quién vende y cambia precios: la administración y quien manda en la bodega. Los demás, si la ven, sólo leen.
@@ -56,7 +58,7 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
   const negocio = useMemo(() => negocioDe(eventos), [eventos]);
   const cambia = (t) => { setTab(t); setDice(""); setHecho(""); };
 
-  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"], ["compras", "Compras"]] : []), ["existencias", "Existencias"], ["caja", "Caja"], ["resumen", "Resumen"], ["ventas", "Ventas"], ["facturas", "Facturas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
+  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"], ["nomina", "Nómina"], ["compras", "Compras"]] : [["nomina", "Nómina"]]), ["existencias", "Existencias"], ["caja", "Caja"], ["resumen", "Resumen"], ["ventas", "Ventas"], ["facturas", "Facturas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
   // Cancelar un hecho de la bodega (un cobro, un gasto, un retiro): con su porqué, y se queda a la vista.
   const cancelarHecho = async (evento, que) => {
     const motivo = await pedirTexto(`¿Por qué se cancela ${que}? Queda escrito con tu nombre; no se borra.`); if (!motivo || !motivo.trim()) return;
@@ -79,6 +81,7 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
       {tab === "caja" && <Caja {...{ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "resumen" && <Resumen {...{ eventos, catalogo, hoy, add, sello, session, ingresos: data.ingresos, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "ventas" && <Ventas {...{ eventos, hoy, add, upd, sello, session, puede, negocio }} />}
+      {tab === "nomina" && <NominaBodega {...{ eventos, negocio, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "facturas" && <FacturasBodega {...{ eventos, clientes, hoy, add, sello, puede, session, titulares: data.titulares, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "productos" && <Productos {...{ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, setDice }} />}
       {tab === "clientes" && <Clientes {...{ eventos, clientes, add, sello, puede, setHecho, dice, setDice }} />}
@@ -290,7 +293,16 @@ function Precios({ eventos, hoy, add, sello, setHecho, dice, setDice }) {
 // ── Ventas del día ──────────────────────────────────────────────────────────
 function Ventas({ eventos, hoy, add, upd, sello, session, puede, negocio }) {
   const [dia, setDia] = useState(hoy), [abierta, setAbierta] = useState(null);
-  const lista = ventasDe(eventos, { desde: dia, hasta: dia }).reverse(), r = resumenDeVentas(eventos, dia);
+  // Buscar en el historial: por cliente (o folio) y entre dos fechas. Lo del día sigue siendo lo que se ve al entrar.
+  const [b, setB] = useState(null), [forma, setForma] = useState(null);
+  const hallados = useMemo(() => (b ? ventasDe(eventos, { desde: b.desde, hasta: b.hasta }).filter(x => !b.q.trim() || coincide(b.q, x.cliente, x.folio)).reverse() : []), [eventos, b]);
+  const totalHallado = hallados.filter(x => !x.cancelada).reduce((t, x) => sumarDinero(t, x.total), 0);
+  const lista = b ? hallados.slice(0, 150) : ventasDe(eventos, { desde: dia, hasta: dia }).reverse(), r = resumenDeVentas(eventos, dia);
+  const corregirForma = async (x, f) => {
+    const motivo = await pedirTexto(`El ticket ${x.folio} pasa de ${FORMAS_DE_PAGO[x.formaPago].toLowerCase()} a ${FORMAS_DE_PAGO[f].toLowerCase()}. ¿Por qué? Queda escrito con tu nombre.`); if (!motivo || !motivo.trim()) return;
+    const c = corregirFormaDePago({ ...sello(), ventaId: x.id, formaPago: f, motivo });
+    if (c.ok) { add("eventos", c.evento); setForma(null); } else avisar(c.dice);
+  };
   const cancelar = async (venta) => {
     const motivo = await pedirTexto(`¿Por qué se cancela el ticket ${venta.folio}? Queda escrito con tu nombre; la venta no se borra.`); if (!motivo || !motivo.trim()) return;
     const x = cancelarVenta(venta._evento, { motivo, quien: quienDe(session), cuando: new Date().toISOString() });
@@ -299,7 +311,16 @@ function Ventas({ eventos, hoy, add, upd, sello, session, puede, negocio }) {
   const porEntregar = new Set(ventasPorEntregar(eventos).map(x => x.id));
   const marcarEntregada = (x) => { const e = entregar({ ...sello(), ventaId: x.id }); if (e.ok) add("eventos", e.evento); else avisar(e.dice); };
   return (<>
-    <div className="card no-print">
+    <div className="card no-print" aria-label="Buscar ventas">
+      {!b ? <button className="acc-link" onClick={() => { setB({ q: "", desde: sumarDias(hoy, -30), hasta: hoy }); setAbierta(null); }}>Buscar ventas de un cliente o de otras fechas</button> : <>
+        <input className="inp" type="search" autoComplete="off" placeholder="Cliente o folio…" aria-label="Buscar por cliente o folio" value={b.q} onChange={e => setB({ ...b, q: e.target.value })} />
+        <div className="flex" style={{ gap: 6 }}><label className="text-xs" style={{ flex: 1 }}>Desde<input className="inp" type="date" aria-label="Ventas desde" max={b.hasta} value={b.desde} onChange={e => setB({ ...b, desde: e.target.value })} /></label>
+          <label className="text-xs" style={{ flex: 1 }}>Hasta<input className="inp" type="date" aria-label="Ventas hasta" max={hoy} value={b.hasta} onChange={e => setB({ ...b, hasta: e.target.value })} /></label></div>
+        <div className="flex-b text-sm" style={{ marginTop: 6 }}><span aria-label="Ventas encontradas">{hallados.length} {hallados.length === 1 ? "venta" : "ventas"}{hallados.length > 150 ? " (se enseñan las 150 más nuevas)" : ""}</span><b>{fmt(totalHallado)}</b></div>
+        <button className="acc-link" onClick={() => setB(null)}>Volver a las ventas del día</button>
+      </>}
+    </div>
+    {!b && <div className="card no-print">
       <div className="flex-b"><button className="btn btn-sm" aria-label="Día anterior" onClick={() => { setDia(sumarDias(dia, -1)); setAbierta(null); }}>‹</button>
         <b>{dia === hoy ? "Hoy, " : ""}{diaConNombre(dia)}</b>
         <button className="btn btn-sm" aria-label="Día siguiente" disabled={dia >= hoy} onClick={() => { setDia(sumarDias(dia, 1)); setAbierta(null); }}>›</button></div>
@@ -309,18 +330,32 @@ function Ventas({ eventos, hoy, add, upd, sello, session, puede, negocio }) {
         <div className="text-xs text-muted" style={{ marginTop: 6 }}>Producto del rancho {fmt(r.porClase.rancho)} · de terceros {fmt(r.porClase.terceros)}{r.canceladas ? ` · ${r.canceladas} cancelada${r.canceladas === 1 ? "" : "s"}` : ""}</div>
         {(r.porCobrar.length > 0 || r.porEntregar.length > 0) && <div className="text-xs" style={{ marginTop: 6 }}>{r.porCobrar.length > 0 && <>Por cobrar: {r.porCobrar.length} ({fmt(r.porCobrar.reduce((s, x) => sumarDinero(s, x.total), 0))}). </>}{r.porEntregar.length > 0 && <>Por entregar: {r.porEntregar.length}.</>}</div>}
       </>}
-    </div>
+    </div>}
     {lista.map(x => <div key={x.id} className="card" aria-label={`Ticket ${x.folio}`} style={x.cancelada ? { opacity: 0.6 } : undefined}>
-      <div className="flex-b no-print"><span style={x.cancelada ? { textDecoration: "line-through" } : undefined}><b>{x.folio}</b> · {horaDe(x.cuando)} · {x.cliente}</span><b>{fmt(x.total)}</b></div>
-      <div className="text-xs text-muted no-print">{FORMAS_DE_PAGO[x.formaPago]}{x.entrega === "por_entregar" ? (porEntregar.has(x.id) ? ` · por entregar${x.quienLleva ? " (" + x.quienLleva + ")" : ""}` : " · ya se entregó") : ""} · {x.quien}{x.cancelada ? ` · CANCELADA: ${x.motivo}` : ""}</div>
+      <div className="flex-b no-print"><span style={x.cancelada ? { textDecoration: "line-through" } : undefined}><b>{x.folio}</b> · {b ? `${diaConNombre(x.fecha)} ` : ""}{horaDe(x.cuando)} · {x.cliente}</span><b>{fmt(x.total)}</b></div>
+      <div className="text-xs text-muted no-print">{FORMAS_DE_PAGO[x.formaPago]}{x.entrega === "por_entregar" ? (porEntregar.has(x.id) ? ` · por entregar${x.quienLleva ? " (" + x.quienLleva + ")" : ""}` : " · ya se entregó") : ""} · {x.quien}{x.cancelada ? ` · CANCELADA: ${x.motivo}` : ""}{x.formaCorregida ? ` · se corrigió (antes ${FORMAS_DE_PAGO[x.formaCorregida.antes].toLowerCase()}): ${x.formaCorregida.motivo}` : ""}</div>
       <div className="pos-chips no-print">
         <button className="btn btn-sm" aria-expanded={abierta === x.id} onClick={() => setAbierta(abierta === x.id ? null : x.id)}>{abierta === x.id ? "Ocultar" : "Ver ticket"}</button>
         {puede && porEntregar.has(x.id) && <button className="btn btn-sm btn-accent" aria-label={`Marcar entregado el ticket ${x.folio}`} onClick={() => marcarEntregada(x)}>Ya se entregó</button>}
+        {puede && !x.cancelada && x.fecha === hoy && <button className="btn btn-sm" aria-label={`Corregir cómo se pagó el ticket ${x.folio}`} aria-expanded={forma === x.id} onClick={() => setForma(forma === x.id ? null : x.id)}>Corregir el pago</button>}
         {puede && !x.cancelada && <button className="btn btn-sm" aria-label={`Cancelar el ticket ${x.folio}`} onClick={() => cancelar(x)}>Cancelar</button>}
       </div>
+      {forma === x.id && <div className="pos-chips no-print" role="group" aria-label="Cómo se pagó de verdad">{Object.entries(FORMAS_DE_PAGO).filter(([f]) => f !== x.formaPago).map(([f, lb]) => <button key={f} className="btn btn-sm" onClick={() => corregirForma(x, f)}>{lb}</button>)}</div>}
       {abierta === x.id && <TicketHecho venta={x} negocio={negocio} titulo={`Ticket ${x.folio}`} />}
     </div>)}
   </>);
+}
+
+// El reporte del día: el mismo de la Caja, en texto, para mandarlo al grupo o imprimirlo.
+function ReporteDelDia({ eventos, hoy }) {
+  const [ver, setVer] = useState(false), negocio = negocioDe(eventos);
+  const texto = ver ? reporteDelDia(eventos, hoy, { negocio: negocio.negocio, dinero: fmt, dia: diaConNombre }).join("\n") : "";
+  const mandar = async () => { try { if (navigator.share) { await navigator.share({ title: "Reporte del día", text: texto }); return; } } catch { return; } try { await navigator.clipboard.writeText(texto); avisar("El reporte quedó copiado: pégalo en el grupo."); } catch { avisar("Este aparato no dejó copiarlo: está completo aquí."); } };
+  return (<div className="card" aria-label="Reporte del día">
+    <div className="flex-b no-print"><div className="card-title" style={{ margin: 0 }}>Reporte del día</div><button className="btn btn-sm" style={{ width: "auto" }} onClick={() => setVer(v => !v)}>{ver ? "Cerrar" : "Verlo"}</button></div>
+    {ver && <><pre className="pos-ticket printable" aria-label="El reporte del día">{texto}</pre>
+      <div className="flex no-print" style={{ gap: 6, marginTop: 8 }}><button className="btn" onClick={mandar}>Mandar</button><button className="btn" onClick={() => window.print()}>Imprimir</button></div></>}
+  </div>);
 }
 
 // ── Por cobrar ──────────────────────────────────────────────────────────────
@@ -379,8 +414,8 @@ function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice })
 // ── Gastos ──────────────────────────────────────────────────────────────────
 function Gastos({ eventos, hoy, add, sello, setHecho, dice, setDice, cancelarHecho }) {
   const VACIO = { categoria: "", libre: false, monto: "", origen: "caja", comentario: "", comprobante: "", pagado: true, quienPuso: "" };
-  const [f, setF] = useState(VACIO), [desde, setDesde] = useState(sumarDias(hoy, -6));
-  const categorias = categoriasDeGasto(eventos), r = resumenDeGastos(eventos, desde, hoy), lista = gastosDe(eventos, { desde, hasta: hoy }).reverse();
+  const [f, setF] = useState(VACIO), [desde, setDesde] = useState(sumarDias(hoy, -6)), [busca, setBusca] = useState("");
+  const categorias = categoriasDeGasto(eventos), r = resumenDeGastos(eventos, desde, hoy), lista = gastosDe(eventos, { desde, hasta: hoy }).reverse().filter(g => !busca.trim() || coincide(busca, g.categoria, g.comentario, g.quienPuso));
   const guardar_ = () => {
     const x = registrarGasto({ ...sello(), ...f });
     if (!x.ok) { setDice(x.dice); return; }
@@ -416,9 +451,10 @@ function Gastos({ eventos, hoy, add, sello, setHecho, dice, setDice, cancelarHec
         {r.porCategoria.map(c => <div key={c.categoria} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{c.categoria} <span className="text-xs text-muted">({c.movimientos})</span></span><span>{fmt(c.total)}</span></div>)}
       </>}
     </div>
+    <input className="inp" type="search" autoComplete="off" placeholder="Buscar en los gastos…" aria-label="Buscar en los gastos" style={{ marginBottom: 8 }} value={busca} onChange={e => setBusca(e.target.value)} />
     {lista.map(g => <div key={g.id} className="card" aria-label={`Gasto ${g.categoria} de ${g.fecha}`} style={g.cancelado ? { opacity: 0.6 } : undefined}>
       <div className="flex-b"><span style={g.cancelado ? { textDecoration: "line-through" } : undefined}><b>{g.categoria}</b> · {diaConNombre(g.fecha)}</span><b>{fmt(g.monto)}</b></div>
-      <div className="text-xs text-muted">{ORIGENES_DE_GASTO[g.origen]}{g.quienPuso ? ` (${g.quienPuso})` : ""}{g.pagado ? "" : " · sin pagar"}{g.comentario ? ` · ${g.comentario}` : ""} · {g.quien}{g.cancelado ? ` · CANCELADO: ${g.motivo}` : ""}</div>
+      <div className="text-xs text-muted">{ORIGENES_DE_GASTO[g.origen]}{g.quienPuso ? ` (${g.quienPuso})` : ""}{g.pagado ? "" : " · sin pagar"}{g.comentario ? ` · ${g.comentario}` : ""} · {g.quien}{g._deNomina ? " · sale de la pestaña Nómina" : ""}{g.cancelado ? ` · CANCELADO: ${g.motivo}` : ""}</div>
       {g.comprobante && <Foto src={g.comprobante} alt="Comprobante del gasto" style={{ maxWidth: 120, borderRadius: 8, marginTop: 6 }} />}
       {!g.cancelado && <button className="btn btn-sm" style={{ marginTop: 6 }} aria-label={`Cancelar el gasto ${g.categoria} de ${fmt(g.monto)}`} onClick={() => cancelarHecho(g._evento, "este gasto")}>Cancelar</button>}
     </div>)}
@@ -743,6 +779,7 @@ function Caja({ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancel
       <label className="text-sm">Comentario del cierre<input className="inp" placeholder="Faltante, sobrante, quién cerró…" aria-label="Comentario del cierre" value={comentario} onChange={e => { setComentario(e.target.value); setDice(""); }} /></label>
       <div className="captura-pie">{dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}<button className="btn btn-accent" onClick={cerrar}>Cerrar el día</button></div>
     </div>}
+    <ReporteDelDia eventos={eventos} hoy={hoy} />
     {cierres.length > 0 && <div className="card" aria-label="Cierres guardados"><div className="card-title">Cierres guardados</div>
       {cierres.slice(0, 14).map(c => <div key={c.id} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{diaConNombre(c.fecha)} {c.fecha.slice(5, 7)}/{c.fecha.slice(0, 4)}{c.version > 1 ? ` v${c.version}` : ""} <span className="text-xs text-muted">{c.quien}{c.comentario ? ` · ${c.comentario}` : ""}</span></span><span>{fmt(c.contado)}{c.diferencia ? <span className="text-xs" style={{ color: "var(--red)" }}> ({fmt(c.diferencia)})</span> : null}</span></div>)}</div>}
   </>);

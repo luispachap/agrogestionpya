@@ -32,8 +32,12 @@ export const T_NOTA_ANTERIOR = "bod_nota_anterior", T_SALDO_PROVEEDOR = "bod_sal
 export const T_CLIENTE_ANTES = "bod_cliente_antes";
 // Pedir factura desde los tickets (15 dic; src/facturasBodega.js): los datos fiscales de un cliente, la solicitud y con qué
 // folio quedó hecha. No timbran nada ni calculan impuestos.
+// La nómina sencilla de la bodega (15 dic; src/nominaBodega.js): su gente, los adelantos y el pago de cada semana.
+// Corregir cómo se pagó una venta ya hecha, el mismo día (lo hacía el programa anterior: «cambiar forma de pago»).
+export const T_FORMA = "bod_forma_corregida";
+export const T_EMPLEADO = "bod_empleado", T_ADELANTO = "bod_adelanto", T_NOMINA = "bod_nomina";
 export const T_FISCALES = "bod_cliente_fiscal", T_FACTURA_PEDIDA = "bod_factura_pedida", T_FACTURA_HECHA = "bod_factura_hecha";
-export const TIPOS_DE_BODEGA = [T_FISCALES, T_FACTURA_PEDIDA, T_FACTURA_HECHA, T_CLIENTE_ANTES, T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
+export const TIPOS_DE_BODEGA = [T_FORMA, T_EMPLEADO, T_ADELANTO, T_NOMINA, T_FISCALES, T_FACTURA_PEDIDA, T_FACTURA_HECHA, T_CLIENTE_ANTES, T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
 export const esDeBodega = (tipo) => String(tipo || "").startsWith("bod_");
 
 export const CLASES = { rancho: "Del rancho (en consignación)", terceros: "De terceros (comprado)" };
@@ -245,9 +249,28 @@ export function cancelarVenta(evento, { motivo, quien, cuando }) {
 }
 
 // Las ventas de un rango de días, con las canceladas marcadas (se enseñan, no cuentan).
+// Si alguien corrigió cómo se pagó (`bod_forma_corregida`, el mismo día), vale la última corrección y la venta dice
+// cómo estaba antes y por qué: todo lo que cuenta por forma de pago (caja, por cobrar, la cuenta con el rancho) lee de aquí.
 export function ventasDe(eventos = [], { desde, hasta } = {}) {
+  const corregidas = new Map(); for (const e of deTipo(eventos, T_FORMA)) corregidas.set(e.datos.ventaId, e);
   return ventasCrudas(eventos).filter(e => (!desde || e.fecha >= desde) && (!hasta || e.fecha <= hasta))
-    .map(e => ({ id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelada: !estaVigente(e), motivo: e.cancelado?.motivo || "", ...e.datos, _evento: e }));
+    .map(e => { const c = corregidas.get(e.id);
+      return { id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelada: !estaVigente(e), motivo: e.cancelado?.motivo || "", ...e.datos,
+        ...(c ? { formaPago: c.datos.formaPago, formaCorregida: { antes: e.datos.formaPago, motivo: c.datos.motivo, quien: c.quien?.nombre || "", cuando: c.cuando } } : {}), _evento: e }; });
+}
+// CORREGIR LA FORMA DE PAGO de una venta: sólo el MISMO día, antes de cerrar la caja y si no tiene cobros (después,
+// lo que no se ha pagado se cobra en «Por cobrar», y lo demás se cancela con su porqué y se vuelve a hacer). Con motivo.
+export function corregirFormaDePago({ eventos = [], ventaId, formaPago, motivo = "", quien, cuando, fecha, azar }) {
+  const v = ventasDe(eventos).find(x => x.id === ventaId);
+  if (!v) return { ok: false, dice: "Esa venta ya no está." };
+  if (v.cancelada) return { ok: false, dice: "Esa venta está cancelada." };
+  if (!FORMAS_DE_PAGO[formaPago]) return { ok: false, dice: "Falta la forma de pago." };
+  if (formaPago === v.formaPago) return { ok: false, dice: "Ya está con esa forma de pago." };
+  if (v.fecha !== fecha) return { ok: false, dice: "La forma de pago sólo se corrige el mismo día. Si no se ha pagado, se cobra en «Por cobrar»; si se capturó mal, se cancela con su porqué y se hace otra vez." };
+  if (deTipo(eventos, T_CIERRE).some(e => e.fecha === fecha)) return { ok: false, dice: "La caja de hoy ya se cerró: corregirla cambiaría lo que se contó." };
+  if (cobrosCrudos(eventos).some(e => estaVigente(e) && (e.datos.partes || []).some(p => p.ventaId === ventaId))) return { ok: false, dice: "Esa venta ya tiene cobros: primero se cancela el cobro." };
+  if (limpio(motivo).length < 3) return { ok: false, dice: "Falta por qué se corrige." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_FORMA, cuando, fecha, quien, azar, datos: { ventaId, folio: v.folio, formaPago, antes: v.formaPago, motivo: limpio(motivo) } }) };
 }
 
 // Lo del día: cuánto se vendió y cómo; lo cancelado no cuenta.
@@ -451,13 +474,23 @@ export function registrarGasto({ categoria, monto, origen = "caja", comentario =
   if (origen === "otro" && limpio(quienPuso).length < 2) return { ok: false, dice: "Falta quién lo puso de su bolsa." };
   return { ok: true, evento: nuevoEvento({ tipo: T_GASTO, cuando, fecha, quien, azar, datos: { categoria: c, monto: centavos(m), origen, comentario: limpio(comentario), pagado: pagado !== false, ...(origen === "otro" ? { quienPuso: limpio(quienPuso) } : {}), ...(comprobante ? { comprobante } : {}) } }) };
 }
+// Los gastos de la bodega. Además de los capturados, aquí SALEN SOLOS lo pagado de nómina y los adelantos a su gente
+// (categoría «Nómina», `_deNomina`): es el mismo hecho visto como gasto, no otro registro, así que la caja, el
+// reporte de gastos y el resultado los cuentan una vez y cancelarlos es cancelar el pago.
+export const CATEGORIA_NOMINA = "Nómina";
 export function gastosDe(eventos = [], { desde, hasta } = {}) {
-  return sinRepetir(eventos).filter(e => e.tipo === T_GASTO && (!desde || e.fecha >= desde) && (!hasta || e.fecha <= hasta)).sort(porCuando)
-    .map(e => ({ id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelado: !estaVigente(e), motivo: e.cancelado?.motivo || "", ...e.datos, _evento: e }));
+  return sinRepetir(eventos).filter(e => (e.tipo === T_GASTO || e.tipo === T_NOMINA || e.tipo === T_ADELANTO) && (!desde || e.fecha >= desde) && (!hasta || e.fecha <= hasta)).sort(porCuando)
+    .map(e => {
+      const comun = { id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelado: !estaVigente(e), motivo: e.cancelado?.motivo || "", _evento: e };
+      if (e.tipo === T_GASTO) return { ...comun, ...e.datos, id: e.id };
+      const adelanto = e.tipo === T_ADELANTO;
+      return { ...comun, categoria: CATEGORIA_NOMINA, monto: adelanto ? e.datos.monto : e.datos.neto, origen: e.datos.origen, pagado: true, _deNomina: adelanto ? "adelanto" : "pago",
+        comentario: adelanto ? `Adelanto a ${e.datos.nombre}${e.datos.comentario ? `: ${e.datos.comentario}` : ""}` : `${e.datos.nombre}, semana del ${e.datos.semana}` };
+    }).filter(g => g.monto > 0 || g._deNomina !== "pago");
 }
 // Las categorías que se ofrecen: primero las que la bodega más usa, luego las de siempre.
 export function categoriasDeGasto(eventos = []) {
-  const n = new Map(); for (const g of gastosDe(eventos)) if (!g.cancelado) n.set(g.categoria, (n.get(g.categoria) || 0) + 1);
+  const n = new Map(); for (const g of gastosDe(eventos)) if (!g.cancelado && !g._deNomina) n.set(g.categoria, (n.get(g.categoria) || 0) + 1);   // la nómina se paga en su pestaña, no como gasto suelto
   const usadas = [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
   return [...usadas, ...CATEGORIAS_DE_GASTO.filter(c => !usadas.some(u => sinAcentos(u) === sinAcentos(c)))];
 }
@@ -517,6 +550,29 @@ export function cajaDelDia(eventos = [], fecha) {
     esperado: fondo.monto == null ? null : sumarDinero(fondo.monto, entradas, -salidas), movimiento: sumarDinero(entradas, -salidas),
     cierre: cierre && { id: cierre.id, quien: cierre.quien?.nombre || "", cuando: cierre.cuando, ...cierre.datos },
   };
+}
+// EL REPORTE DEL DÍA, en texto, para mandarlo al grupo o imprimirlo (el programa anterior sacaba un PDF del día).
+// Es la misma cuenta de la Caja, dicha en renglones: no calcula nada nuevo.
+export function reporteDelDia(eventos = [], fecha, { negocio = "", dinero = (n) => `$${Number(n).toFixed(2)}`, dia = (f) => f } = {}) {
+  const k = cajaDelDia(eventos, fecha), v = k.ventas, l = [];
+  if (negocio) l.push(negocio);
+  l.push(`REPORTE DEL DÍA · ${dia(fecha)}`, "");
+  l.push(`Vendido: ${dinero(v.total)} en ${v.tickets} ${v.tickets === 1 ? "ticket" : "tickets"} (${v.kilos} kg)`);
+  for (const [f, lb] of Object.entries(FORMAS_DE_PAGO)) if (v.porForma[f]) l.push(`  ${lb}: ${dinero(v.porForma[f])}`);
+  l.push(`  Producto del rancho: ${dinero(v.porClase.rancho)} · de terceros: ${dinero(v.porClase.terceros)}`);
+  if (v.canceladas) l.push(`  Canceladas: ${v.canceladas}`);
+  if (k.cobrosEfectivo || k.cobrosTransferencia) l.push("", `Cobrado de notas anteriores: ${dinero(sumarDinero(k.cobrosEfectivo, k.cobrosTransferencia))} (efectivo ${dinero(k.cobrosEfectivo)}, transferencia ${dinero(k.cobrosTransferencia)})`);
+  if (k.gastos.length) { l.push("", `Gastos: ${dinero(k.gastosTotal)} (de la caja ${dinero(k.gastosDeCaja)})`); const c = new Map(); for (const g of k.gastos) c.set(g.categoria, sumarDinero(c.get(g.categoria) || 0, g.monto)); for (const [cat, t] of c) l.push(`  ${cat}: ${dinero(t)}`); }
+  if (k.compras.length) l.push("", `Compras: ${dinero(k.compradoTotal)} (de la caja ${dinero(k.comprasDeCaja)})`);
+  if (k.pagosDeCaja) l.push(`Pagado a proveedores con la caja: ${dinero(k.pagosDeCaja)}`);
+  if (k.retirado) l.push(`Efectivo que salió de la caja: ${dinero(k.retirado)}`);
+  if (k.transferencias) l.push("", `Transferencias que cayeron a la cuenta: ${dinero(k.transferencias)}`);
+  l.push("");
+  if (k.esperado == null) l.push("Caja: falta decir con cuánto empezó.");
+  else if (k.cierre) l.push(`Caja: se esperaban ${dinero(k.cierre.esperado)}, se contaron ${dinero(k.cierre.contado)}${Math.abs(k.cierre.diferencia) > 0.004 ? `, diferencia ${dinero(k.cierre.diferencia)}${k.cierre.comentario ? ` (${k.cierre.comentario})` : ""}` : ", sin diferencia"}. Cerró ${k.cierre.quien}.`);
+  else l.push(`Caja: se esperan ${dinero(k.esperado)} en efectivo (todavía sin cerrar).`);
+  const porCobrar = ventasPorCobrar(eventos, fecha); if (porCobrar.length) l.push(`Por cobrar en total: ${dinero(porCobrar.reduce((t, x) => sumarDinero(t, x.falta), 0))} en ${porCobrar.length} ${porCobrar.length === 1 ? "nota" : "notas"}.`);
+  return l;
 }
 // Cerrar el día: se cuenta el efectivo y queda la foto. Una diferencia pide su comentario. Cerrar otra vez el mismo
 // día es otra versión (la anterior se queda); lo que llegue después se ve comparando contra la cuenta de hoy.

@@ -459,3 +459,40 @@ test("el_pedido_que_sale_queda_en_reparto_y_al_regresar_un_toque_lo_entrega_y_lo
   assert.equal(enReparto(ev, D1).length, 0);
   assert.equal(regresoDelReparto({ eventos: ev, ventaId: a, como: "efectivo", ...at(D1, "17:20") }).ok, false, "no se cobra dos veces el mismo regreso");
 });
+
+// ── Corregir la forma de pago el mismo día (15 dic: lo hacía el programa anterior) ──────────────
+import { corregirFormaDePago } from "./bodega.js";
+test("la_forma_de_pago_de_una_venta_se_corrige_el_mismo_dia_con_motivo_y_la_caja_lo_sigue", () => {
+  const { ev, ajo6 } = base(), mete = (r) => { assert.ok(r.ok, r.dice); ev.push(r.evento); return r.evento; };
+  mete(ponerFondo({ monto: 100, ...at(D1, "14:40") }));
+  const v = mete(vender(ev, { renglones: [{ productoId: ajo6, kilos: 10 }], formaPago: "efectivo" }));
+  assert.equal(cajaDelDia(ev, D1).esperado, 870);
+  assert.match(corregirFormaDePago({ eventos: ev, ventaId: v.id, formaPago: "efectivo", motivo: "x y z", ...at(D1) }).dice, /Ya está/);
+  assert.match(corregirFormaDePago({ eventos: ev, ventaId: v.id, formaPago: "transferencia", ...at(D1) }).dice, /por qué/);
+  assert.match(corregirFormaDePago({ eventos: ev, ventaId: v.id, formaPago: "transferencia", motivo: "pagó con transferencia", ...at(D2) }).dice, /mismo día/);
+  mete(corregirFormaDePago({ eventos: ev, ventaId: v.id, formaPago: "transferencia", motivo: "pagó con transferencia", ...at(D1, "17:00") }));
+  const x = ventasDe(ev)[0];
+  assert.equal(x.formaPago, "transferencia"); assert.equal(x.formaCorregida.antes, "efectivo"); assert.equal(x.formaCorregida.motivo, "pagó con transferencia");
+  assert.equal(cajaDelDia(ev, D1).esperado, 100, "ya no se espera ese efectivo"); assert.equal(resumenDeVentas(ev, D1).porForma.transferencia, 770);
+  // A crédito: aparece por cobrar; ya cobrada, no se corrige; y con la caja cerrada tampoco.
+  mete(corregirFormaDePago({ eventos: ev, ventaId: v.id, formaPago: "credito", motivo: "al final quedó a crédito", ...at(D1, "17:10") }));
+  assert.equal(ventasPorCobrar(ev, D1).length, 1);
+  mete(cobrar({ eventos: ev, clienteId: x.clienteId, monto: 100, medio: "efectivo", hoy: D1, ...at(D1, "17:20") }));
+  assert.match(corregirFormaDePago({ eventos: ev, ventaId: v.id, formaPago: "efectivo", motivo: "otra vez", ...at(D1, "17:30") }).dice, /ya tiene cobros/);
+  const w = mete(vender(ev, { renglones: [{ productoId: ajo6, kilos: 1 }], formaPago: "efectivo", ...at(D1, "17:40") }));
+  mete(cerrarCaja({ eventos: ev, contado: cajaDelDia(ev, D1).esperado, ...at(D1, "23:00") }));
+  assert.match(corregirFormaDePago({ eventos: ev, ventaId: w.id, formaPago: "transferencia", motivo: "tarde", ...at(D1, "23:10") }).dice, /ya se cerró/);
+});
+
+import { reporteDelDia } from "./bodega.js";
+test("el_reporte_del_dia_dice_en_renglones_la_misma_cuenta_de_la_caja", () => {
+  const { ev, ajo6, guajillo } = base(), mete = (r) => { assert.ok(r.ok, r.dice); ev.push(r.evento); return r.evento; };
+  mete(ponerFondo({ monto: 200, ...at(D1, "14:40") }));
+  mete(vender(ev, { renglones: [{ productoId: ajo6, kilos: 10 }], formaPago: "efectivo" })); mete(vender(ev, { renglones: [{ productoId: guajillo, kilos: 2 }], formaPago: "transferencia" }));
+  mete(registrarGasto({ categoria: "Lonches", monto: 150, origen: "caja", ...at(D1, "18:00") }));
+  let t = reporteDelDia(ev, D1, { negocio: "BODEGA DE PRUEBA" }).join("\n");
+  for (const x of ["BODEGA DE PRUEBA", "Vendido: $990.00 en 2 tickets (12 kg)", "Efectivo: $770.00", "Transferencia: $220.00", "Producto del rancho: $770.00 · de terceros: $220.00", "Gastos: $150.00 (de la caja $150.00)", "Lonches: $150.00", "Transferencias que cayeron a la cuenta: $220.00", "se esperan $820.00 en efectivo (todavía sin cerrar)"]) assert.ok(t.includes(x), x + "\n" + t);
+  mete(cerrarCaja({ eventos: ev, contado: 800, comentario: "faltaron veinte", ...at(D1, "23:00") }));
+  t = reporteDelDia(ev, D1).join("\n");
+  assert.ok(t.includes("se esperaban $820.00, se contaron $800.00, diferencia $-20.00 (faltaron veinte). Cerró ENCARGADO DE PRUEBA."), t);
+});

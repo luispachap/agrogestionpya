@@ -982,6 +982,22 @@ Usuarios reales de la app:
   el año por RFC (no es lo del SAT, y se dice). **No timbra, no calcula impuestos, no mueve dinero y ningún módulo de
   dinero lo lee** (hay prueba). «Ya la hice» sólo se le ofrece a la administración (lo limita la app: la base no
   distingue estos hechos entre quienes ven la bodega). RFC y folios reales nunca en código ni pruebas.
+- **`src/nominaBodega.js` + `NominaBodega.jsx`: LA NÓMINA SENCILLA DE LA BODEGA (Luis, 15 dic: «se les paga de la bodega,
+  Benito lo ve… debe ser capaz de hacer todo lo que le permite el POS actual, y mejor»).** Punto de venta → «Nómina».
+  NO es Pagos al personal del rancho (el perfil de bodega no lo ve, y ningún módulo de dinero del rancho lee esto: hay
+  prueba). Hechos: `bod_empleado` (nombre y sueldo por semana; quitarlo es `activo: false`), `bod_adelanto` y
+  `bod_nomina` (el pago de UNA semana —lunes a domingo— a UNA persona: sueldo, extras, bono con motivo, descuento con
+  motivo, adelantos que se le descuentan, lo entregado y de dónde salió). **Lo entregado y los adelantos son gasto de
+  la bodega por CÁLCULO** (`gastosDe` los devuelve con categoría «Nómina» y `_deNomina`): la caja, el reporte de
+  gastos, el resultado y la cuenta con el rancho los cuentan una vez; no se crea otro gasto y «Nómina» no se ofrece
+  como gasto suelto. **Nada se descuenta solo**: lo que debe de adelantos sólo se PROPONE («Todo»). Una semana se paga
+  una vez; corregir = cancelar con su porqué y volver a pagar. El recibo dice que no sustituye un CFDI de nómina.
+  Nombres y sueldos reales nunca en código ni pruebas.
+- **Lo que hacía el programa anterior y faltaba (15 dic)**: `corregirFormaDePago` (`bod_forma_corregida`: sólo el
+  mismo día, sin cobros y con la caja sin cerrar, con motivo; `ventasDe` aplica la última y dice cómo estaba antes),
+  `reporteDelDia` (la cuenta de la Caja en texto, para mandar o imprimir), buscar ventas por cliente o folio entre dos
+  fechas, y buscador en Gastos. **Toda función del programa anterior permanece o mejora**: la lista está en
+  `docs/POS.md`; si falta una, se construye antes de soltar el programa anterior.
 - **A QUIÉN SE LE VENDE (Luis, 14 dic).** `clientesParaVender` (`bodega.js`): por cliente, compras en 90 días (aquí,
   más las del programa anterior mientras su última compra de entonces tenga menos de 90 días), la última y qué suele
   llevar; `frecuente` desde `FRECUENTE_DESDE` (4, PROVISIONAL). Lo de antes es `bod_cliente_antes` (parte «historia»

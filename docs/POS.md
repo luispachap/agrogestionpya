@@ -323,3 +323,16 @@ fiscales del cliente se piden una vez. A quien factura le llega armada (razón s
 total, tickets y nota), la hace donde siempre y aquí anota con qué RFC salió y su folio fiscal. La administración ve lo
 facturado desde aquí en el año por RFC. No timbra ni calcula impuestos. Falta: que le AVISE a quien factura (hoy lo ve
 al abrir la pestaña), ligarla sola contra la descarga del SAT y timbrar desde la app (cuesta por timbre; decide Luis).
+
+## La nómina va DENTRO del punto de venta (Luis, 15 dic; cambia lo dicho el 13)
+
+«Se les paga de la bodega… Benito lo ve… no puede ser que le quite capacidades con esta nueva aplicación.» La gente de
+la bodega NO va a Pagos al personal del rancho: tiene su pestaña «Nómina» en el punto de venta (función 41), con lo
+mismo que el programa anterior y mejor: sueldo guardado por semana, extras, bono y descuento con motivo, adelantos que
+se anotan y sólo se PROPONEN descontar, recibo, cancelar con motivo, y lo pagado sale solo en Gastos y en la Caja.
+
+Construido el mismo día de lo que faltaba de la lista: 15 (historial por cliente y fechas), 16 (cambiar la forma de pago,
+sólo el mismo día y con motivo), 30 (reporte del día, en texto para mandar o imprimir) y 40 (buscador en gastos).
+Sigue faltando de la lista: el logo en el ticket (28), el recibo impreso de una compra (24) y quitar una categoría de
+gasto (38; hoy se agregan escribiéndolas y las que no se usan bajan solas). «Resumen» (33) se hizo sin haber visto el
+del programa anterior.
