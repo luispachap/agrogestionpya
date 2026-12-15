@@ -202,10 +202,12 @@ with sync_playwright() as p:
     caso("y cambia precios sin pedirle permiso a nadie", "$115 por kilo · puesto hoy" in cuerpo(Bo) and subio(Bo), cuerpo(Bo)[:500])
     # ══ 13. Etapa 2 — lo que debe el cliente, cobrar varias notas con una transferencia ══
     pestana(Bo, "Vender"); Bo.get_by_role("button", name="CLIENTE UNO", exact=True).click(); Bo.wait_for_timeout(300)
-    caso("al venderle se ve lo que ya debe", "Ya debe $3,810" in Bo.get_by_label("Lo que ya debe").inner_text(), cuerpo(Bo)[:400])
+    yd = Bo.get_by_label("Lo que ya debe").inner_text()
+    caso("al venderle se ve lo que ya debe, cuántas notas y cuántos días tiene la más vieja", "Ya debe $3,810" in yd and "nota" in yd and ("la más vieja" in yd), yd)
     Bo.get_by_role("button", name="Agregar AJO SEIS").click(); Bo.wait_for_timeout(200); Bo.keyboard.type("5"); Bo.get_by_text("Se le lleva (queda por entregar)").click(); Bo.wait_for_timeout(200)
     Bo.get_by_label("Quién lo lleva").fill("REPARTIDOR"); Bo.get_by_role("button", name="Cobrar: Pendiente de pago").click(); Bo.wait_for_timeout(400)
     pestana(Bo, "Por cobrar"); tx = cuerpo(Bo)
+    caso("con un solo cliente que debe no hay nada que ordenar", Bo.get_by_role("group", name="Orden de la cobranza").count() == 0)
     caso("Por cobrar dice quién debe, cuánto, cuántas notas y desde cuándo", "1 cliente deben" in tx and "$4,200" in Bo.get_by_label("Total por cobrar").inner_text() and "3 notas" in tx and "(hoy)" in tx, tx[:600])
     toques.clear(); tocar(Bo, Bo.get_by_label("Cuenta de CLIENTE UNO").get_by_role("button", name="Cobrar"), "cobrar")
     caso("cobrar propone todo lo que debe, por transferencia", Bo.get_by_label("Importe del cobro").input_value() == "4200")
@@ -617,7 +619,15 @@ with sync_playwright() as p:
     hv = Bo3.get_by_label("Vendido hoy").inner_text()
     vivas_hoy = [datos(x) for x in de_tipo("bod_venta") if x.get("fecha") == "2026-12-15" and x.get("estado", "vigente") == "vigente"]
     caso("Hoy dice lo vendido y cuántos tickets, igual que las ventas del día", f"{len(vivas_hoy)} ticket" in hv, [hv, len(vivas_hoy)])
-    caso("los avisos salen (o dicen que no hay nada)", Bo3.get_by_label("Avisos de la bodega").count() == 1)
+    av = Bo3.get_by_label("Avisos de la bodega")
+    caso("los avisos salen, sin días de corte ni porcentajes inventados", av.count() == 1 and "15 días" not in av.inner_text() and "12%" not in av.inner_text(), av.inner_text()[:300])
+    cob = av.get_by_role("button", name=re.compile("^Lo que deben los clientes"))
+    if cob.count():
+        cob.click(); Bo3.wait_for_timeout(300); lineas = [x for x in av.inner_text().split("\n") if " · " in x and "nota" in x]
+        dias = [0 if "de hoy" in x else int(re.search(r"(\d+) d[ií]as?", x).group(1)) for x in lineas]
+        caso("lo que deben los clientes va de la deuda más vieja a la más nueva", len(dias) >= 1 and dias == sorted(dias, reverse=True), lineas[:6])
+        cob.click(); Bo3.wait_for_timeout(200)
+    else: caso("lo que deben los clientes sale en los avisos", False, av.inner_text()[:300])
     cal = Bo3.get_by_label("Días del mes").get_by_role("gridcell")
     caso("el calendario enseña los 31 días de diciembre", cal.count() == 31, cal.count())
     Bo3.get_by_role("gridcell", name=re.compile(r"^martes 15")).click(); Bo3.wait_for_timeout(300)
@@ -634,6 +644,18 @@ with sync_playwright() as p:
     caso("después de aplicar dice lo contado contra lo que decía el sistema", "12.5 kg" in lc and ("decía" in lc or "cuadra" in lc or "no se había contado" in lc), lc)
     caso("subió", subio(Bo3, 60))
     caso("en la nube quedan dos conteos de los de siempre", len(de_tipo("bod_conteo")) == antes_c + 2, len(de_tipo("bod_conteo")) - antes_c)
+    pestana(Bo3, "Por cobrar"); Bo3.wait_for_timeout(300); og = Bo3.get_by_role("group", name="Orden de la cobranza")
+    if og.count():
+        caso("con varios que deben, Por cobrar va de lo más viejo de entrada y se puede ordenar por lo que más deben", og.get_by_role("button", name="Lo más viejo primero").get_attribute("aria-pressed") == "true")
+        og.get_by_role("button", name="Lo que más deben").click(); Bo3.wait_for_timeout(300)
+        imp = [float(x.replace("$", "").replace(",", "")) for x in Bo3.locator('[aria-label^="Cuenta de "] .flex-b b:last-child').all_inner_texts()]
+        caso("por lo que más deben, del más grande al más chico", imp == sorted(imp, reverse=True) and len(imp) > 1, imp)
+    pestana(Bo3, "Resumen"); Bo3.wait_for_timeout(400)
+    va = Bo3.get_by_label("Valuación del inventario"); va.get_by_role("button", name="Ver").click(); Bo3.wait_for_timeout(500)
+    va.get_by_label("Periodo de la valuación").select_option("anio"); Bo3.wait_for_timeout(400)
+    vt = va.inner_text()
+    caso("la valuación enseña PEPS, UEPS y promedio como el procedimiento analítico, y la cuenta cuadra", all(x in vt for x in ("PEPS", "UEPS", "Promedio", "Inventario inicial", "Disponible", "Inventario final", "Costo de lo vendido", "Utilidad bruta")) and "no cuadra" not in vt, vt[:500])
+    va.get_by_role("button", name="Cerrar").click(); Bo3.wait_for_timeout(200)
     Bo3.get_by_label("Gráficas de la bodega").get_by_role("button", name="Ver").click(); Bo3.wait_for_timeout(500)
     gt = Bo3.get_by_label("Gráficas de la bodega").inner_text()
     caso("las gráficas dicen venta por día y por producto", "VENTA POR DÍA" in gt and "VENTA POR PRODUCTO" in gt, gt[:300])

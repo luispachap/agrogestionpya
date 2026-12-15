@@ -7,7 +7,7 @@ import { ventasDe, cuentasPorCobrar, existenciasDeBodega, margenDe, clientesPara
   CLIENTE_GENERAL, T_DIA_ANTES, FRECUENTE_DESDE } from "./bodega.js";
 import { vigentes } from "./eventos.js";
 
-export const UMBRALES = { cobranzaDias: 15, margenBajo: 0.12, semanasPocas: 1, ausenteMinimo: 14, semanasPronostico: 8, minimoParaPronostico: 3 };
+export const UMBRALES = { ausenteMinimo: 14, semanasPronostico: 8, minimoParaPronostico: 3 };
 
 const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 864e5);
 
@@ -65,14 +65,16 @@ export function elDiaDeHoy(eventos = [], hoy) {
     productos: [...prod.values()].sort((a, b) => b.importe - a.importe), clientes: [...cli.values()].map(c => ({ ...c, formas: [...c.formas] })).sort((a, b) => b.total - a.total) };
 }
 
-// LOS AVISOS: cobranza vieja, margen bajo, lo que se acaba y el cliente frecuente que dejó de venir.
+// LOS AVISOS. Luis, 15 dic: «no hay límites de crédito ni periodos… sólo enseñar cuánto ha sido y cuánto tiempo ha
+// tenido el crédito cada cliente e irlos moviendo dependiendo de eso». Por eso la cobranza es TODO lo que se debe, de la
+// nota más vieja a la más nueva (sin días de corte), y del margen sólo se avisa lo que se vende abajo de su costo.
 export function avisosDeBodega(eventos = [], hoy, u = UMBRALES) {
-  const cobranza = cuentasPorCobrar(eventos, hoy).filter(c => c.dias >= u.cobranzaDias).map(c => ({ clienteId: c.clienteId, cliente: c.cliente, debe: c.debe, dias: c.dias, notas: c.notas.length }));
+  const cobranza = ordenDeCobranza(cuentasPorCobrar(eventos, hoy)).map(c => ({ clienteId: c.clienteId, cliente: c.cliente, debe: c.debe, dias: c.dias, notas: c.notas.length, masVieja: c.masVieja }));
   const cat = catalogoDeBodega(eventos).filter(p => p.activo), margen = [];
   for (const p of cat) {
     const m = margenDe(eventos, p.id, hoy); if (!m) continue;
     const pct = m.precio > 0 ? m.porKilo / m.precio : 0;
-    if (m.abajoDelCosto || pct < u.margenBajo) margen.push({ productoId: p.id, nombre: p.nombre, precio: m.precio, costo: m.costo, porKilo: m.porKilo, porcentaje: Math.round(pct * 1000) / 10, abajoDelCosto: m.abajoDelCosto });
+    if (m.abajoDelCosto) margen.push({ productoId: p.id, nombre: p.nombre, precio: m.precio, costo: m.costo, porKilo: m.porKilo, porcentaje: Math.round(pct * 1000) / 10, abajoDelCosto: m.abajoDelCosto });
   }
   margen.sort((a, b) => a.porcentaje - b.porcentaje);
   const seAcaban = existenciasDeBodega(eventos, hoy).filter(x => x.activo !== false && x.seSabe && (x.seAcaba || x.negativo)).map(x => ({ productoId: x.productoId, nombre: x.nombre, kilos: x.kilos, semanas: x.semanasQueAlcanza, negativo: x.negativo }));
@@ -88,6 +90,9 @@ export function avisosDeBodega(eventos = [], hoy, u = UMBRALES) {
   ausentes.sort((a, b) => b.compras - a.compras);
   return { cobranza, margen, seAcaban, ausentes, total: cobranza.length + margen.length + seAcaban.length + ausentes.length };
 }
+
+// El orden de la cobranza: la deuda más vieja primero; a igual antigüedad, la más grande. (Pedido de Luis.)
+export const ordenDeCobranza = (cuentas = [], por = "antiguedad") => [...cuentas].sort(por === "importe" ? (a, b) => b.debe - a.debe || b.dias - a.dias : (a, b) => b.dias - a.dias || b.debe - a.debe);
 
 // Para las gráficas del periodo: venta por día, por producto y los mejores clientes (el cliente general aparte).
 export function rankingsDelPeriodo(eventos = [], desde, hasta) {

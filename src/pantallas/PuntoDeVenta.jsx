@@ -15,6 +15,7 @@ import FacturasBodega from "./FacturasBodega.jsx";
 import NominaBodega from "./NominaBodega.jsx";
 import PapelDeBodega from "./PapelDeBodega.jsx";
 import ResumenRapido from "./ResumenRapido.jsx";
+import { ordenDeCobranza } from "../resumenBodega.js";
 import { gruposDeVenta, grupoDelArticulo, varianteDelArticulo, origenPara, articuloPara, hermanosDe, preciosPorCalibre, nombreDeVenta } from "../gruposBodega.js";
 import { historicoDeLaBodega } from "../respaldoPos.js";
 import {
@@ -172,7 +173,7 @@ function Vender({ eventos, catalogo, clientes, negocio, hoy, add, sello, irA }) 
 
     <div className="card no-print" aria-label="Cliente">
       <div className="flex-b"><div><span className="text-xs text-muted">Cliente</span><div><b>{cliente.nombre}</b>{cliente.id !== CLIENTE_GENERAL.id && leerDiferencia(cliente.diferencia).valor !== 0 && <span className="text-xs text-muted"> · {diferenciaEnPalabras(cliente.diferencia)}</span>}</div>
-          {cliente.id !== CLIENTE_GENERAL.id && saldoDeCliente(eventos, cliente.id, hoy) > 0 && <div className="text-xs" aria-label="Lo que ya debe" style={{ color: "var(--gold)" }}>Ya debe {fmt(saldoDeCliente(eventos, cliente.id, hoy))}</div>}</div>
+          {cliente.id !== CLIENTE_GENERAL.id && (() => { const c = cuentasPorCobrar(eventos, hoy).find(x => x.clienteId === cliente.id); return c && c.debe > 0 && <div className="text-xs" aria-label="Lo que ya debe" style={{ color: "var(--gold)", fontWeight: 700 }}>Ya debe {fmt(c.debe)} · {c.notas.length} {c.notas.length === 1 ? "nota" : "notas"} · la más vieja {c.dias === 0 ? "es de hoy" : `tiene ${c.dias} ${c.dias === 1 ? "día" : "días"}`}</div>; })()}</div>
         {cliente.id !== CLIENTE_GENERAL.id && <button className="btn btn-sm" onClick={() => escogerCliente(CLIENTE_GENERAL)}>Cliente general</button>}</div>
       {deEste && (deEste.compras > 0 || deEste.suele.length > 0) && <div className="text-xs text-muted" aria-label="Lo que se sabe de este cliente" style={{ marginTop: 4 }}>
         {deEste.frecuente ? <b style={{ color: "var(--accent)" }}>Cliente frecuente</b> : deEste.veces > 0 ? "Compra de vez en cuando" : "Hace más de tres meses que no compra"}
@@ -362,7 +363,8 @@ function ReporteDelDia({ eventos, hoy }) {
 
 // ── Por cobrar ──────────────────────────────────────────────────────────────
 function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice }) {
-  const cuentas = cuentasPorCobrar(eventos, hoy), total = cuentas.reduce((s, c) => sumarDinero(s, c.debe), 0);
+  const [orden, setOrden] = useState("antiguedad");
+  const cuentas = ordenDeCobranza(cuentasPorCobrar(eventos, hoy), orden), total = cuentas.reduce((s, c) => sumarDinero(s, c.debe), 0);
   const [f, setF] = useState(null);
   const guardar_ = () => {
     const r = cobrar({ ...sello(), hoy, clienteId: f.clienteId, ventaIds: f.todas ? null : f.ventaIds, monto: f.monto, medio: f.medio });
@@ -393,7 +395,8 @@ function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice })
   if (!cuentas.length) return <>{enRepartoCard}<div className="card"><div className="text-sm">Nadie debe nada: no hay notas a crédito ni pendientes de pago.</div></div></>;
   return (<>
     {enRepartoCard}
-    <div className="card"><div className="flex-b"><span className="text-sm">{cuentas.length} cliente{cuentas.length === 1 ? "" : "s"} deben</span><b aria-label="Total por cobrar">{fmt(total)}</b></div></div>
+    <div className="card"><div className="flex-b"><span className="text-sm">{cuentas.length} cliente{cuentas.length === 1 ? "" : "s"} deben</span><b aria-label="Total por cobrar">{fmt(total)}</b></div>
+      {cuentas.length > 1 && <div className="tabs-pill" role="group" aria-label="Orden de la cobranza" style={{ marginTop: 8 }}>{[["antiguedad", "Lo más viejo primero"], ["importe", "Lo que más deben"]].map(([k, lb]) => <button key={k} className={`tab-pill${orden === k ? " active" : ""}`} aria-pressed={orden === k} onClick={() => setOrden(k)}>{lb}</button>)}</div>}</div>
     {cuentas.map(c => { const abierto = f?.clienteId === c.clienteId, escogido = abierto && !f.todas ? c.notas.filter(v => f.ventaIds.includes(v.id)).reduce((s, v) => sumarDinero(s, v.falta), 0) : c.debe;
       return <div key={c.clienteId} className="card" aria-label={`Cuenta de ${c.cliente}`}>
         <div className="flex-b"><b>{c.cliente}</b><b>{fmt(c.debe)}</b></div>

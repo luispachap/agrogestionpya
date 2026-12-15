@@ -7,6 +7,8 @@ import { GraficaBarras } from "../piezas.jsx";
 import { elDiaDeHoy, avisosDeBodega, calendarioDelMes, rankingsDelPeriodo, pronosticoDe, ventasPorDia, UMBRALES } from "../resumenBodega.js";
 import { resultadoDeLaBodega } from "../cuentaBodega.js";
 import { contarExistencia, existenciasDeBodega, clientesDeBodega } from "../bodega.js";
+import { valuacionDelInventario, METODOS } from "../valuacionBodega.js";
+import { periodosDelInicio } from "../periodos.js";
 
 const SEMANA = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -46,6 +48,7 @@ export default function ResumenRapido({ eventos, catalogo, hoy, add, sello, pued
     <Avisos avisos={avisos} abierto={abierto} abre={abre} />
     <Calendario {...{ eventos, hoy, mes, setMes, diaSel, setDiaSel }} />
     <Graficas {...{ eventos, hoy, conCosto, abierto, abre }} />
+    <Valuacion {...{ eventos, hoy, abierto, abre }} />
     {puede && <ConteoRapido {...{ eventos, catalogo, hoy, add, sello, setHecho, setDice, abierto, abre }} />}
   </>);
 }
@@ -58,16 +61,17 @@ function Avisos({ avisos: a, abierto, abre }) {
   return (<div className="card" aria-label="Avisos de la bodega">
     <div className="card-title">Avisos</div>
     {a.total === 0 && <div className="text-sm text-muted">Nada que avisar por ahora.</div>}
-    {grupo("cobranza", `Notas sin cobrar de más de ${UMBRALES.cobranzaDias} días`, a.cobranza.length, a.cobranza.map(c =>
-      <div key={c.clienteId} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{c.cliente} · {c.dias} días · {c.notas} {c.notas === 1 ? "nota" : "notas"}</span><b>{fmt(c.debe)}</b></div>))}
-    {grupo("margen", "Productos que dejan poco", a.margen.length, a.margen.map(m =>
-      <div key={m.productoId} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{m.nombre} · a {fmt(m.precio)}, costó {fmt(m.costo)}</span><b style={{ color: m.abajoDelCosto ? "var(--red)" : "var(--gold)" }}>{m.abajoDelCosto ? "abajo del costo" : `${m.porcentaje}%`}</b></div>))}
+    {grupo("cobranza", `Lo que deben los clientes · ${fmt(a.cobranza.reduce((t, c) => t + c.debe, 0))}`, a.cobranza.length, <>
+      <div className="text-xs text-muted" style={{ marginBottom: 4 }}>De la deuda más vieja a la más nueva.</div>
+      {a.cobranza.map(c => <div key={c.clienteId} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{c.cliente} · {c.dias === 0 ? "de hoy" : `${c.dias} ${c.dias === 1 ? "día" : "días"}`} · {c.notas} {c.notas === 1 ? "nota" : "notas"}</span><b>{fmt(c.debe)}</b></div>)}</>)}
+    {grupo("margen", "Se vende abajo de su costo", a.margen.length, a.margen.map(m =>
+      <div key={m.productoId} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{m.nombre} · a {fmt(m.precio)}, costó {fmt(m.costo)} en promedio</span><b style={{ color: "var(--red)" }}>{fmt(m.porKilo)} por kilo</b></div>))}
     {grupo("seacaban", "Se acaba en menos de una semana", a.seAcaban.length, a.seAcaban.map(x =>
       <div key={x.productoId} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{x.nombre}</span><b>{x.negativo ? "en negativo: falta contar o anotar algo" : kg(x.kilos)}</b></div>))}
     {grupo("ausentes", "Clientes frecuentes que dejaron de venir", a.ausentes.length, a.ausentes.map(c =>
       <div key={c.clienteId} className="text-sm" style={{ padding: "3px 0" }}><div className="flex-b"><span>{c.cliente}</span><b>{c.sinVenir} días</b></div>
         <div className="text-xs text-muted">Venía cada {c.cadaCuanto} {c.cadaCuanto === 1 ? "día" : "días"} ({c.compras} compras); la última, el {diaConNombre(c.ultima)}{c.telefono ? ` · ${c.telefono}` : ""}</div></div>))}
-    {a.total > 0 && <div className="text-xs text-muted" style={{ marginTop: 8 }}>Los avisos dicen lo que pasa, no qué hacer. Las medidas ({UMBRALES.cobranzaDias} días, {Math.round(UMBRALES.margenBajo * 100)}% de margen) son provisionales.</div>}
+    {a.total > 0 && <div className="text-xs text-muted" style={{ marginTop: 8 }}>Los avisos dicen lo que pasa, no qué hacer.</div>}
   </div>);
 }
 
@@ -178,6 +182,47 @@ function ConteoRapido({ eventos, catalogo, hoy, add, sello, setHecho, setDice, a
         <input className="inp" type="number" step="0.001" min="0" inputMode="decimal" style={{ width: 110, flex: "none" }} aria-label={`Kilos de ${p.nombre}`} value={vals[p.id] ?? ""} onChange={e => setVals({ ...vals, [p.id]: e.target.value })} />
       </label>)}
       <button className="btn btn-primary" style={{ marginTop: 10 }} onClick={aplicar}>Aplicar conteo</button>
+    </>}
+  </div>);
+}
+
+// VALUACIÓN DEL INVENTARIO de lo comprado a terceros con PEPS, UEPS y promedio, presentada como el procedimiento
+// analítico. La operación usa el promedio; los otros dos son para comparar.
+function Valuacion({ eventos, hoy, abierto, abre }) {
+  const periodos = useMemo(() => periodosDelInicio(hoy).filter(p => p.id !== "todo"), [hoy]);
+  const [pid, setPid] = useState("mes"), [verProd, setVerProd] = useState("");
+  const p = periodos.find(x => x.id === pid) || periodos[0];
+  const v = useMemo(() => abierto === "valuacion" ? valuacionDelInventario(eventos, { desde: p.desde, hasta: p.hasta }) : null, [eventos, p.desde, p.hasta, abierto]);
+  const M = Object.keys(METODOS), col = { peps: "PEPS", ueps: "UEPS", promedio: "Promedio" };
+  const tabla = (x, etiqueta) => <div style={{ overflowX: "auto" }}><table className="pos-val" aria-label={etiqueta}>
+    <thead><tr><th></th>{M.map(k => <th key={k}>{col[k]}</th>)}</tr></thead>
+    <tbody>
+      {[["Inventario inicial", "inventarioInicial"], ["+ Compras", "compras"], ["+ Sobrantes de conteo", "sobrantes"], ["= Disponible", "disponible", true], ["− Inventario final", "inventarioFinal"], ["− Mermas y faltantes", "mermas"], ["= Costo de lo vendido", "costoVentas", true]]
+        .filter(([, c]) => c !== "sobrantes" || M.some(k => x[k].sobrantes)).map(([lb, c, f]) => <tr key={c} className={f ? "fuerte" : ""}><td>{lb}</td>{M.map(k => <td key={k}>{fmt(x[k][c])}</td>)}</tr>)}
+      <tr><td>Ventas</td>{M.map(k => <td key={k}>{fmt(x[k].utilidad + x[k].costoVentas)}</td>)}</tr>
+      <tr className="fuerte"><td>Utilidad bruta</td>{M.map(k => <td key={k}>{fmt(x[k].utilidad)}</td>)}</tr>
+    </tbody></table></div>;
+  return (<div className="card ancha" aria-label="Valuación del inventario">
+    <div className="flex-b" style={{ gap: 8 }}>
+      <div className="card-title" style={{ margin: 0 }}>Valuación del inventario</div>
+      <button className="btn btn-sm" style={{ width: "auto" }} aria-expanded={abierto === "valuacion"} onClick={() => abre("valuacion")}>{abierto === "valuacion" ? "Cerrar" : "Ver"}</button>
+    </div>
+    <div className="text-xs text-muted">Lo comprado a terceros, con PEPS, UEPS y costo promedio. La operación usa el promedio.</div>
+    {abierto === "valuacion" && v && <>
+      <select className="inp" style={{ width: "auto", minHeight: 40, marginTop: 8 }} aria-label="Periodo de la valuación" value={pid} onChange={e => setPid(e.target.value)}>{periodos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+      {!v.productos.length ? <div className="text-sm text-muted" style={{ marginTop: 8 }}>No hay movimientos de lo comprado a terceros en ese periodo.</div> : <>
+        <div style={{ marginTop: 8 }}>{tabla(v.total, "Valuación de todo")}</div>
+        {M.some(k => !v.total[k].cuadra) && <div className="text-xs" role="note" style={{ color: "var(--red)" }}>La cuenta no cuadra en algún producto: avísale a quien lleva el sistema.</div>}
+        {v.total.promedio.sinCosto > 0 && <div className="text-xs" role="note" style={{ color: "var(--gold)", marginTop: 4 }}>{kg(v.total.promedio.sinCosto)} no tienen costo (se contaron sin precio o se vendió más de lo que había): no entran a estas cifras; no valen cero.</div>}
+        <div className="text-xs text-muted" style={{ marginTop: 6 }}>UEPS no lo admite la NIF C-4 ni el ISR: aquí sólo es para comparar. El costo identificado no se puede sacar: al vender no se anota de qué compra salió cada kilo.</div>
+        <div className="text-xs text-muted" style={{ fontWeight: 700, margin: "12px 0 4px" }}>POR PRODUCTO</div>
+        {v.productos.map(x => <div key={x.productoId} style={{ borderTop: "1px solid var(--border)", padding: "6px 0" }}>
+          <button className="btn btn-sm" style={{ width: "100%", display: "flex", justifyContent: "space-between" }} aria-expanded={verProd === x.productoId} onClick={() => setVerProd(verProd === x.productoId ? "" : x.productoId)}>
+            <span>{x.nombre}</span><span className="text-xs">{kg(x.ventasKilos)} vendidos · quedan {kg(x.finalKilos)}</span></button>
+          {verProd === x.productoId && <div style={{ marginTop: 6 }}>{tabla(x.metodos, `Valuación de ${x.nombre}`)}
+            <div className="text-xs text-muted">Kilos: {kg(x.inicialKilos)} al empezar + {kg(x.comprasKilos)} comprados − {kg(x.ventasKilos)} vendidos − {kg(x.mermasKilos)} de mermas y faltantes{x.sobrantesKilos ? ` + ${kg(x.sobrantesKilos)} sobrantes` : ""} = {kg(x.finalKilos)}.</div></div>}
+        </div>)}
+      </>}
     </>}
   </div>);
 }

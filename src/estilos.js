@@ -534,6 +534,7 @@ textarea.inp{min-height:90px;resize:none;}
 @media (min-width:900px){.pos-cobro{bottom:14px;}}
 @media (hover:none){.pos-pagos .btn small{display:none;}}
 .pos-ticket{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.35;white-space:pre-wrap;background:var(--card2);border-radius:10px;padding:10px;margin-top:8px;color:var(--text);}
+.pos-val{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;}.pos-val th,.pos-val td{padding:4px 6px;text-align:right;white-space:nowrap;}.pos-val th:first-child,.pos-val td:first-child{text-align:left;white-space:normal;}.pos-val tr.fuerte td{font-weight:700;border-top:1px solid var(--border);}.pos-val th{color:var(--text-muted);font-size:12px;}
 .pos-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;}
 .pos-tile{background:var(--card2);border-radius:10px;padding:10px;min-width:0;}
 .pos-tile-v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;}

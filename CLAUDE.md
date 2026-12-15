@@ -1712,6 +1712,15 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   general aparte) y Conteo rápido A CIEGAS de todo (cada renglón es un `bod_conteo`; lo que decía el sistema se enseña
   después). El respaldo trae la parte `dias` (`bod_dia_antes`, uno por día completo, con quién vino): sin ella el
   calendario y el pronóstico no tienen con qué hasta juntar semanas. Un día con ventas aquí no suma el de antes.
+- **Crédito sin límites ni plazos (Luis, 15 dic)**: no hay días de corte. La cobranza es TODO lo que se debe, de la
+  nota más vieja a la más nueva (`ordenDeCobranza`; en Por cobrar también «Lo que más deben»), y al venderle a un
+  cliente se dice cuánto debe, cuántas notas y cuántos días tiene la más vieja. Del margen sólo se avisa lo que va
+  abajo del costo: no hay porcentaje de corte.
+- **Valuación del inventario (`src/valuacionBodega.js`, Luis, 15 dic)**: lo de terceros con PEPS, UEPS y promedio,
+  presentado como el procedimiento analítico (inicial + compras + sobrantes = disponible − final − mermas = costo de
+  lo vendido, y se comprueba). El promedio es EL MISMO de la operación (redondeado a centavos en cada compra; hay
+  prueba contra `resultadoDeLaBodega`). UEPS no lo admite la NIF C-4 ni el ISR: sólo comparación. Costo identificado
+  no se puede (la venta no dice de qué compra salió). Lo sin costo no vale cero: se dice aparte.
 - **El papel de la bodega lleva el logo** (`PapelDeBodega.jsx`, `src/logo-recibo.png` 1 bit): ticket, recibo de
   compra (`reciboDeCompra`: existencias antes → después, sin contar la propia compra), recibo de pago y reporte del día.
 

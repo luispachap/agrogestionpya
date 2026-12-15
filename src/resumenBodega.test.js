@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { guardarProducto, ponerPrecio, guardarCliente, prepararVenta, guardarProveedor, registrarCompra, contarExistencia, T_DIA_ANTES } from "./bodega.js";
 import { nuevoEvento, cancelarEvento } from "./eventos.js";
 import { sumarDias } from "./calculos.js";
-import { ventasPorDia, pronosticoDe, calendarioDelMes, elDiaDeHoy, avisosDeBodega, rankingsDelPeriodo } from "./resumenBodega.js";
+import { ventasPorDia, pronosticoDe, calendarioDelMes, elDiaDeHoy, avisosDeBodega, rankingsDelPeriodo, ordenDeCobranza } from "./resumenBodega.js";
 
 const Q = { id: "u1", nombre: "ENCARGADO DE PRUEBA", rol: "bodega" };
 let n = 0;
@@ -78,7 +78,7 @@ test("los_avisos_dicen_la_cobranza_vieja_el_margen_bajo_y_al_cliente_que_dejo_de
   mete(b.ev, registrarCompra({ eventos: b.ev, proveedorId: prov, pago: "caja", renglones: [{ productoId: b.chile, kilos: 100, precio: 95 }], ...at("2026-12-02", "09:00") }));
   const a = avisosDeBodega(b.ev, hoy);
   assert.equal(a.cobranza.length, 1); assert.equal(a.cobranza[0].dias, 25);
-  assert.equal(a.margen[0].nombre, "Chile de prueba"); assert.equal(a.margen[0].porcentaje, 5);
+  assert.equal(a.margen.length, 0, "deja poco (5%) pero no va abajo del costo: no hay umbral, no se avisa");
   assert.equal(a.ausentes.length, 1, "compraba cada semana y lleva 25 días sin venir");
   assert.equal(a.ausentes[0].cadaCuanto, 13, "cinco compras en 50 días");
 });
@@ -89,4 +89,14 @@ test("los_mejores_clientes_no_mezclan_al_cliente_general", () => {
   const r = rankingsDelPeriodo(b.ev, "2026-12-01", "2026-12-31");
   assert.deepEqual(r.clientes, [{ label: "Cliente uno de prueba", valor: 210 }]); assert.equal(r.general, 700);
   assert.equal(r.porProducto[0].valor, 910);
+});
+
+test("la_cobranza_no_tiene_dias_de_corte_y_va_de_la_deuda_mas_vieja_a_la_mas_nueva", () => {
+  const b = base(), hoy = "2026-12-15";
+  const otro = mete(b.ev, guardarCliente({ eventos: b.ev, nombre: "Cliente dos de prueba", ...at("2026-10-01", "08:30") })).datos.clienteId;
+  vende(b, "2026-12-14", 100, { clienteId: otro, formaPago: "credito" });   // debe mucho, de ayer
+  vende(b, "2026-12-01", 1, { clienteId: b.cli, formaPago: "credito" });    // debe poco, de hace dos semanas
+  const a = avisosDeBodega(b.ev, hoy);
+  assert.deepEqual(a.cobranza.map(c => [c.cliente, c.dias]), [["Cliente uno de prueba", 14], ["Cliente dos de prueba", 1]], "aunque sea de ayer, sale");
+  assert.deepEqual(ordenDeCobranza(a.cobranza, "importe").map(c => c.cliente)[0], "Cliente dos de prueba");
 });
