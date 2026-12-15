@@ -98,6 +98,9 @@ with sync_playwright() as p:
     caso("Rendimiento por parcela lee la báscula: kilos netos, por hectárea y por categoría", "PARCELA UNO · Chile" in rb and "10,300 kg" in rb and "3,433 kg/ha" in rb and "Primera 6,000 kg" in rb, rb)
     ir(A, "salidas"); tab(A, "Salidas")
     caso("al recargar sigue igual, con su precio", A.locator(".card", has_text="CLIENTE INVENTADO").count() == 1 and "Pintos 1,000 kg a $5" in A.locator(".card", has_text="CLIENTE INVENTADO").inner_text())
+    # El botón queda al ras de la barra de abajo: se trae al centro antes de tocarlo, como haría una persona (15 dic:
+    # con el encabezado más compacto quedó justo ahí y el toque no le llegaba).
+    A.get_by_role("button", name="Cancelar salida").evaluate("e => e.scrollIntoView({ block: 'center' })"); A.wait_for_timeout(200)
     A.get_by_role("button", name="Cancelar salida").click(); A.wait_for_timeout(800); subio(A)
     caso("cancelar pide motivo y la salida deja de contar", A.locator(".card", has_text="CLIENTE INVENTADO").count() == 0 and any(r.get("estado") == "cancelado" and ((r.get("datos") or {}).get("cancelado") or {}).get("motivo") == "Se capturó dos veces" for r in salidas_nube()))
     caso("ningún registro rechazado por la nube ni identificador ocupado", not nube.ocupados, nube.ocupados[:2])

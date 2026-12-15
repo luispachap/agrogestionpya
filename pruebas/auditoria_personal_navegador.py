@@ -5,6 +5,7 @@ que faltó se pone a mano; el tiempo sin asignar se aclara (no se reparte solo);
 encargado no edita sueldos; otro aparato y recarga ven lo mismo. Datos inventados, nube de imitación.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_personal_navegador.py   (FOTOS=/ruta para capturas)"""
+import re
 import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import datetime, os, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
@@ -129,9 +130,10 @@ with sync_playwright() as p:
     A.locator(".card", has_text="Fuera de parcelas").last.locator(".jor-fila", has_text="BETO").first.click(); A.wait_for_timeout(300)
     A.get_by_role("button", name="Aclarar este tiempo").click()
     A.get_by_label("¿Qué pasó en ese rato?").select_option("espera"); A.get_by_label("Nota de la aclaración").fill("ESPERANDO EL CAMION")
+    A.get_by_role("button", name="Guardar aclaración").evaluate("e => e.scrollIntoView({ block: 'center' })"); A.wait_for_timeout(200)   # al ras de la barra de abajo: se trae al centro
     A.get_by_role("button", name="Guardar aclaración").click(); A.wait_for_timeout(500)
     ac = de(A, "aclaracion"); t = plano(A.locator("body").inner_text())
-    caso("la aclaración queda como hecho aparte, con causa y quién, y el rato de Beto sale como «espera»", len(ac) == 1 and ac[0]["datos"]["causa"] == "espera" and ac[0]["quien"]["nombre"] == "ADMIN DE PRUEBA" and "1 h 15 min" in plano(A.locator(".mo-act", has_text="Espera").first.inner_text()), t[:500])
+    caso("la aclaración queda como hecho aparte, con causa y quién, y el rato de Beto sale como «espera»", len(ac) == 1 and ac[0]["datos"]["causa"] == "espera" and ac[0]["quien"]["nombre"] == "ADMIN DE PRUEBA" and re.search(r"1 h 1[56] min", plano(A.locator(".mo-act", has_text="Espera").first.inner_text())), t[:500])   # el rato va de su entrada a su primera asignación; el reloj del recorrido también corre de verdad, y unos segundos de más lo pasan de 1 h 15 a 1 h 16 (15 dic)
     caso("los minutos entre checar y asignar de Ana y Caro siguen «por aclarar»: no se reparten solos", "Sin asignar, por aclarar" in t, t[:500])
     foto(A, "02-aclarado")
     subio(A)
