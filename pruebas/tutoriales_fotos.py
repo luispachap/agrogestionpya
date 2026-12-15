@@ -19,7 +19,7 @@ P.sembrar_ejemplo(g["S"])
 DE = json.loads(subprocess.check_output(["node", "-e", "Promise.all([import('./src/menu.js'), import('./src/tutoriales.js')]).then(([m, t]) => console.log(JSON.stringify({ de: m.PANTALLAS_DE, pasos: Object.fromEntries(Object.entries(t.TUTORIALES).map(([k, v]) => [k, v.pasos.length])) })))"], cwd=raiz))
 ORDEN = [("admin", "Admin", "7391"), ("encargado", "Encargado", "5501"), ("agronomo", "Agrónomo", "5502"), ("dueno", "Dirección", "7392"), ("finanzas", "Finanzas", "7393"), ("trabajador", "Trabajador", "4821")]
 def rol_de(p): return P.ROL.get(p) or next((r for r, _, _ in ORDEN if p in DE["de"].get(r, [])), None)
-OCULTA = ".card.tutorial,.tutorial-fila,.card.tutorial-opinion,.avisos-app,.sync-bar,.ai-fab{display:none!important}"
+OCULTA = ".card.tutorial,.tutorial-fila,.tutorial-en-titulo,.card.tutorial-opinion,.avisos-app,.sync-bar,.ai-fab{display:none!important}"
 ANCHO, ALTO, ESCALA = 390, 760, 2
 RESALTA = """([r, n]) => { document.getElementById('tut-marco')?.remove(); const d = document.createElement('div'); d.id = 'tut-marco';
   d.style.cssText = `position:fixed;z-index:99999;pointer-events:none;left:${r.x - 5}px;top:${r.y - 5}px;width:${r.width + 10}px;height:${r.height + 10}px;border:3px solid #E4B23F;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.52)`;

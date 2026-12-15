@@ -175,6 +175,11 @@ with sync_playwright() as p:
     avanza(C, 6 / 60); recarga(C); avanza(C, 2 / 60); subio(C); avanza(A, 8 / 60); recarga(A)
     dos = lambda pg: sorted((e["concepto"], e["monto"]) for e in datos(pg)["egresos"] if "TELEFONO INVENTADO" in e["concepto"])
     caso("en la siguiente sincronización el segundo se reubica con un identificador nuevo y sube: NINGUNO se pierde, en los dos teléfonos", dos(A) == dos(C) == [("GASTO DE UN TELEFONO INVENTADO", 111), ("GASTO DEL OTRO TELEFONO INVENTADO", 99999)], [dos(A), dos(C)])
+    # El letrero de «sin subir» se quita en la siguiente pasada de la cola: con la máquina cargada tarda un momento
+    # (15 dic: falló en la batería y pasó tres de tres a solas). Se le espera hasta diez segundos; si sigue, es falla.
+    for _ in range(40):
+        if "sin subir" not in C.locator("body").inner_text(): break
+        C.wait_for_timeout(250)
     mov = next(e for e in datos(C)["egresos"] if e["concepto"] == "GASTO DEL OTRO TELEFONO INVENTADO")
     caso("el reubicado dice de qué identificador venía, conserva su autor y ya no hay nada «sin subir»", mov.get("_reubicadoDe") == gA["id"] and mov["id"] != gA["id"] and (mov.get("registradoPor") or {}).get("nombre") == "ADMIN DE PRUEBA" and "sin subir" not in C.locator("body").inner_text(), [mov["id"], mov.get("_reubicadoDe")])
     caso("y en la nube están los dos, cada uno con su identificador", len([1 for k, v in nube.t["egresos"].items() if "TELEFONO INVENTADO" in str(v)]) == 2)

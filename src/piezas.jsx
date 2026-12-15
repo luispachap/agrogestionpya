@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 // Las piezas que usan dos o más pantallas: botones, avisos, formatos, ayudas. Salieron de App.jsx (etapa 2 de
 // docs/PARTIR-APP.md) TAL CUAL, en el mismo orden, sólo con «export». Lo que aquí vive no depende de ninguna pantalla:
 // por eso una pantalla puede salir a su propio archivo y traer de aquí lo que necesita.
@@ -1145,6 +1146,26 @@ export function TutorialDePantalla({ pantalla, data, add, session }) {
   const m = useContext(MenuCtx);
   const [abierto, setAbierto] = useState(false), [paso, setPaso] = useState(0), [porque, setPorque] = useState(""), [opine, setOpine] = useState(false);
   useEffect(() => { setAbierto(false); setPaso(0); setOpine(false); setPorque(""); }, [pantalla]);
+  // EL «?» VA EN EL TÍTULO DE LA PANTALLA (Luis, 15 dic: «sustituir eso por un signo de interrogación, más integrado»):
+  // antes era un renglón propio entre las pestañas y el título. El título lo pinta cada pantalla, así que aquí sólo se
+  // le pone un lugar a su lado (después del h2) y el botón se pinta ahí; si la pantalla lo vuelve a armar, se repone.
+  // Una pantalla sin título de ésos conserva su renglón, ya sólo con el «?».
+  const [lugar, setLugar] = useState(null);
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof MutationObserver === "undefined") return undefined;
+    let s = null;
+    const pon = () => {
+      const h = document.querySelector(".screen .top-bar h2");
+      if (!h) { if (s) { s.remove(); s = null; setLugar(null); } return; }
+      if (s && s.isConnected && s.previousElementSibling === h) return;
+      if (s) s.remove();
+      s = document.createElement("span"); s.className = "tutorial-en-titulo"; h.after(s); setLugar(s);
+    };
+    pon();
+    const scr = document.querySelector(".screen"), mo = new MutationObserver(pon);
+    if (scr) mo.observe(scr, { childList: true, subtree: true });
+    return () => { mo.disconnect(); if (s) s.remove(); setLugar(null); };
+  }, [pantalla]);
   if (!m || !session || !TUTORIALES[pantalla]) return null;
   const rol = session.role;
   // Sólo de las pantallas que ese perfil puede abrir: pedir una ajena por su nombre no enseña ni su ayuda (la ayuda
@@ -1158,7 +1179,8 @@ export function TutorialDePantalla({ pantalla, data, add, session }) {
   // Ver un tutorial no es acomodar el menú: no le pone hora (si no, ganaría el acomodo de este aparato sobre el del otro).
   const visto = () => { m.cambiar(p => marcarVisto(p, pantalla), false); setAbierto(false); setPaso(0); };
   const opinarYa = (dice) => { const ahora = new Date(); const r = opinar({ pantalla, dice, porque, quien: quienDe(session), cuando: ahora.toISOString(), fecha: fechaLocal(ahora) }); if (r.ok) { add("eventos", r.evento); setOpine(true); } };
-  const boton = <div className="tutorial-fila"><button className={"acc-link tutorial-ayuda" + (ofrecido ? " nueva" : "")} aria-label={abierto ? "Cerrar la ayuda" : "Cómo se hace"} onClick={() => { setAbierto(v => !v); setPaso(0); }}>{abierto ? "Cerrar la ayuda" : ofrecido ? "Primera vez aquí: ver cómo se hace" : "? Cómo se hace"}</button></div>;
+  const elBoton = <button className={"tutorial-ayuda" + (ofrecido ? " nueva" : "") + (abierto ? " abierta" : "")} aria-label={abierto ? "Cerrar la ayuda" : "Cómo se hace"} title={abierto ? "Cerrar la ayuda" : ofrecido ? "Primera vez aquí: ver cómo se hace" : "Cómo se hace"} onClick={() => { setAbierto(v => !v); setPaso(0); }}><span aria-hidden="true">?</span></button>;
+  const boton = lugar ? createPortal(elBoton, lugar) : <div className="tutorial-fila">{elBoton}</div>;
   if (!t) return <>
     {boton}
     {pideOpinion && <div className="card tutorial-opinion" aria-label="¿Ayudó el cambio?">

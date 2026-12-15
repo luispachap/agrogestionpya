@@ -28,7 +28,7 @@ input,select,textarea{font-family:'Nunito',-apple-system,system-ui,sans-serif;}
 .bn-item.active .bn-icon{transform:translateY(-2px);}
 .bn-item .bn-label{font-size:10px;font-weight:700;letter-spacing:.5px;}
 .bn-badge{position:absolute;top:4px;right:calc(50% - 18px);background:var(--red);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:10px;min-width:16px;text-align:center;}
-.top-bar{padding:16px 20px 12px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:40;background:linear-gradient(to bottom,var(--bg) 85%,transparent);}
+.top-bar{padding:10px 20px 10px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:40;background:linear-gradient(to bottom,var(--bg) 85%,transparent);}
 .top-bar h2{font-family:'Plus Jakarta Sans',sans-serif;font-size:21px;font-weight:800;letter-spacing:-.02em;flex:1;}
 .avatar-btn{width:38px;height:38px;border-radius:50%;background:var(--accent);border:none;font-weight:800;font-size:15px;color:#0a1405;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
 .card{background:linear-gradient(180deg,var(--card) 0%,var(--card2) 100%);border:1px solid var(--border);border-radius:20px;padding:20px;margin-bottom:14px;box-shadow:var(--shadow);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s,border-color .2s;}
@@ -810,8 +810,12 @@ html[data-tema="claro"] .clima-chip-helada{color:#1F5F96}
   .section-pad:has(> .card + .card + .card) > .card[role="status"],.section-pad:has(> .card + .card + .card) > .card[role="alert"]{grid-column:1/-1}
 }
 .clima-fila .tarjeta-x{min-height:40px}
-.tutorial-fila{display:flex;justify-content:flex-end;padding:0 16px}
-.tutorial-ayuda{min-height:40px;font-size:13px}
+.tutorial-fila{display:flex;justify-content:flex-end;padding:0 14px}
+.tutorial-en-titulo{display:inline-flex;flex:0 0 auto;}
+/* El «?» de la ayuda: un círculo chico dentro de un botón de 40 (lo que mide un dedo). */
+.tutorial-ayuda{width:40px;height:40px;min-height:40px;padding:0;border:0;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;}
+.tutorial-ayuda span{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--border);color:var(--text-muted);font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;}
+.tutorial-ayuda.abierta span{border-color:var(--accent);color:var(--accent);}
 .avisos-app{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 16px));z-index:1100;display:flex;flex-direction:column;gap:6px;pointer-events:none;background:transparent;min-height:0}
 .aviso-app{display:flex;align-items:flex-start;gap:8px;background:var(--card);color:var(--text);border:1px solid var(--accent);border-left:5px solid var(--accent);border-radius:12px;padding:10px 6px 10px 12px;font-size:14px;line-height:1.35;box-shadow:var(--shadow-lg)}
 .aviso-app span{flex:1 1 auto}
@@ -821,7 +825,7 @@ html[data-tema="claro"] .clima-chip-helada{color:#1F5F96}
 .dialogo-botones{display:flex;gap:8px;margin-top:12px}
 .dialogo-botones .btn{flex:1;min-height:44px}
 .aviso-app button{pointer-events:auto;flex:0 0 auto;min-width:40px;min-height:40px;border:0;background:transparent;color:var(--muted);font-size:16px;cursor:pointer}
-.tutorial-ayuda.nueva{font-weight:700;color:var(--accent);text-decoration:underline}
+.tutorial-ayuda.nueva span{border-color:var(--accent);background:var(--accent);color:#1a1405;box-shadow:0 0 0 4px rgba(226,176,62,.22);}
 .card.tutorial{margin:10px 16px;border:1px solid var(--accent)}
 .card.tutorial-opinion{margin:10px 16px;border:1px solid var(--gold)}
 .tutorial-img{display:block;width:100%;height:auto;max-height:46vh;object-fit:contain;border-radius:10px;margin-top:8px;border:1px solid var(--border);background:#0C1207}

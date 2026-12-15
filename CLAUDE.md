@@ -967,6 +967,11 @@ Usuarios reales de la app:
   Menú dice qué hay DENTRO de cada familia (`x.dentro`, botones a un toque). **Su teléfono mide unos 309 puntos de
   ancho** (letra del sistema grande), no 390: `instalar_navegador.py` (32) y `vista_navegador.py` (43) ya traen un
   teléfono instalado de ese ancho que mide dónde cae cada pieza. Una pieza nueva pegada arriba se mide ahí.
+- **La ayuda es un «?» junto al título (Luis, 15 dic: «más integrado» y «menos espacio»).** `<TutorialDePantalla>` ya no
+  ocupa un renglón: le pone un lugar al lado del `h2` de `.top-bar` (lo repone si la pantalla lo vuelve a armar) y
+  pinta ahí el botón con `createPortal`; la primera vez va resaltado. Su nombre para lectores y recorridos sigue siendo
+  «Cómo se hace». Una pantalla sin ese título conserva un renglón con sólo el «?». **El título de una pantalla es un
+  `h2` dentro de `.top-bar`**: así encuentra su lugar.
 - **A QUIÉN SE LE VENDE (Luis, 14 dic).** `clientesParaVender` (`bodega.js`): por cliente, compras en 90 días (aquí,
   más las del programa anterior mientras su última compra de entonces tenga menos de 90 días), la última y qué suele
   llevar; `frecuente` desde `FRECUENTE_DESDE` (4, PROVISIONAL). Lo de antes es `bod_cliente_antes` (parte «historia»
