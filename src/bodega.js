@@ -669,6 +669,27 @@ export function comprasDe(eventos = [], { desde, hasta } = {}) {
   return sinRepetir(eventos).filter(e => e.tipo === T_COMPRA && (!desde || e.fecha >= desde) && (!hasta || e.fecha <= hasta)).sort(porCuando)
     .map(e => ({ id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelada: !estaVigente(e), motivo: e.cancelado?.motivo || "", ...e.datos, _evento: e }));
 }
+// EL RECIBO DE UNA COMPRA (15 dic; el programa anterior lo imprimía y la bodega lo engrapa a la nota del proveedor):
+// proveedor, lo comprado con kilos, costo y total, y cuánto había de cada cosa ANTES y DESPUÉS de esa entrada. Las
+// existencias salen de recorrer lo anotado hasta ese momento; si antes no se había contado, lo dice.
+export function reciboDeCompra(compra, { eventos = [], negocio = "", direccion = "", dinero = (n) => `$${Number(n).toFixed(2)}`, dia = (f) => f, hora = "" } = {}) {
+  const antes = (eventos || []).filter(e => e.id !== compra.id && String(e.cuando) <= String(compra.cuando)), hay = new Map(existenciasDeBodega(antes).map(x => [x.productoId, x]));
+  const r3 = (n) => Math.round(n * 1000) / 1000, l = [];
+  if (negocio) l.push(negocio);
+  if (direccion) l.push(direccion);
+  l.push("", "RECIBO DE COMPRA / ENTRADA", `Folio: ${String(compra.id).slice(-7).toUpperCase()}`, `${dia(compra.fecha)}${hora ? ` · ${hora}` : ""}`, "");
+  l.push(`Proveedor: ${compra.proveedor}`, `Productos: ${compra.renglones.length}`, `Pago: ${PAGOS_DE_COMPRA[compra.pago] || compra.pago}`, "");
+  for (const r of compra.renglones) l.push(r.nombre, `  ${r.kilos} kg x ${dinero(r.precio)} = ${dinero(r.importe)}`);
+  l.push("", `IMPORTE ${dinero(compra.total)}`, "", "EXISTENCIAS");
+  const yaSumado = new Map();
+  for (const r of compra.renglones) { const h = hay.get(r.productoId), previo = yaSumado.get(r.productoId) || 0;
+    yaSumado.set(r.productoId, previo + r.kilos);
+    l.push(`${r.nombre}:`, h && h.seSabe ? `  ${r3(h.kilos + previo)} kg -> ${r3(h.kilos + previo + r.kilos)} kg` : `  +${r.kilos} kg (falta contar lo que había)`); }
+  if (compra.nota) l.push("", `Nota: ${compra.nota}`);
+  if (compra.cancelada) l.push("", `CANCELADA: ${compra.motivo}`);
+  l.push("", `Registró: ${compra.quien}`, "Recibo interno de inventario.");
+  return l;
+}
 export function pagosAProveedoresDe(eventos = [], { desde, hasta } = {}) {
   return sinRepetir(eventos).filter(e => e.tipo === T_PAGO_PROVEEDOR && (!desde || e.fecha >= desde) && (!hasta || e.fecha <= hasta)).sort(porCuando)
     .map(e => ({ id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelado: !estaVigente(e), motivo: e.cancelado?.motivo || "", ...e.datos, _evento: e }));

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { fmt, diaConNombre, sumarDias } from "../calculos.js";
 import { avisar } from "../avisar.js";
+import PapelDeBodega from "./PapelDeBodega.jsx";
 import { periodoEnPalabras } from "../calculos.js";
 import { ORIGENES_DE_NOMINA, semanaDe, guardarEmpleado, empleadosDeBodega, darAdelanto, adelantosDe, pagarNomina, cuentaDeNomina, nominasDe, nominaDeLaSemana, reciboDeNomina } from "../nominaBodega.js";
 
@@ -51,7 +52,7 @@ export default function NominaBodega({ eventos, negocio, hoy, add, sello, puede,
     </div>
 
     {recibo && <div className="card" aria-label="Recibo de pago">
-      <pre className="pos-ticket printable" aria-label="El recibo">{textoDe(recibo)}</pre>
+      <PapelDeBodega texto={textoDe(recibo)} nombre="El recibo" />
       <div className="flex no-print" style={{ gap: 6, marginTop: 8 }}>
         <button className="btn" onClick={() => window.print()}>Imprimir</button>
         <button className="btn" onClick={async () => { try { await navigator.clipboard.writeText(textoDe(recibo)); avisar("El recibo quedó copiado."); } catch { avisar("Este aparato no dejó copiarlo."); } }}>Copiar</button>

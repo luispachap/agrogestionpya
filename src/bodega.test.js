@@ -496,3 +496,28 @@ test("el_reporte_del_dia_dice_en_renglones_la_misma_cuenta_de_la_caja", () => {
   t = reporteDelDia(ev, D1).join("\n");
   assert.ok(t.includes("se esperaban $820.00, se contaron $800.00, diferencia $-20.00 (faltaron veinte). Cerró ENCARGADO DE PRUEBA."), t);
 });
+
+// ── Recibo de compra (15 dic) ───────────────────────────────────────────────
+import { reciboDeCompra } from "./bodega.js";
+test("el_recibo_de_compra_dice_lo_que_habia_antes_y_despues", () => {
+  const b = bodegaConCompras();
+  b.mete(contarExistencia({ ...b.sello("2026-12-02", "08:00"), productoId: b.chile, kilos: 20 }));
+  b.mete(registrarCompra({ ...b.sello("2026-12-02", "11:00"), proveedorId: b.prov, pago: "credito", nota: "nota 455", renglones: [{ productoId: b.chile, kilos: 50, precio: 80 }] }));
+  b.mete(registrarCompra({ ...b.sello("2026-12-03", "11:00"), proveedorId: b.prov, pago: "caja", renglones: [{ productoId: b.chile, kilos: 10, precio: 80 }] }));
+  const [primera, segunda] = comprasDe(b.evs);
+  const t1 = reciboDeCompra(primera, { eventos: b.evs, negocio: "Bodega de prueba" }).join("\n");
+  assert.match(t1, /RECIBO DE COMPRA \/ ENTRADA/);
+  assert.match(t1, /Proveedor de chiles/);
+  assert.match(t1, /50 kg x \$80\.00 = \$4000\.00/);
+  assert.match(t1, /20 kg -> 70 kg/, "antes 20, después 70: la compra de otro día no cuenta");
+  assert.match(t1, /nota 455/);
+  assert.match(t1, /Recibo interno de inventario/);
+  const t2 = reciboDeCompra(segunda, { eventos: b.evs }).join("\n");
+  assert.match(t2, /70 kg -> 80 kg/);
+});
+test("el_recibo_dice_falta_contar_cuando_no_se_sabia_lo_que_habia", () => {
+  const b = bodegaConCompras();
+  b.mete(registrarCompra({ ...b.sello("2026-12-02"), proveedorId: b.prov, pago: "caja", renglones: [{ productoId: b.chile, kilos: 5, precio: 80 }] }));
+  const t = reciboDeCompra(comprasDe(b.evs)[0], { eventos: b.evs }).join("\n");
+  assert.match(t, /\+5 kg \(falta contar lo que había\)/);
+});

@@ -534,7 +534,10 @@ textarea.inp{min-height:90px;resize:none;}
 @media (min-width:900px){.pos-cobro{bottom:14px;}}
 @media (hover:none){.pos-pagos .btn small{display:none;}}
 .pos-ticket{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.35;white-space:pre-wrap;background:var(--card2);border-radius:10px;padding:10px;margin-top:8px;color:var(--text);}
-@media print{.pos-ticket{background:#fff;color:#000;font-size:11pt;padding:0;width:72mm;}}
+.pos-papel{margin-top:8px;background:var(--card2);border-radius:10px;padding:10px;}
+.pos-papel .pos-ticket{margin-top:0;padding:0;background:none;}
+.pos-logo{display:block;width:150px;max-width:60%;margin:0 auto 8px;background:#fff;border-radius:6px;padding:4px;}
+@media print{.pos-papel{background:#fff;padding:0;width:72mm;border-radius:0;}.pos-ticket{background:#fff;color:#000;font-size:11pt;padding:0;width:72mm;}.pos-logo{width:52mm;max-width:none;padding:0;margin:0 auto 3mm;}}
 .pos-precio-fila{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border-soft);}
 .pos-precio-fila .inp{padding:10px 12px;}
 @media (min-width:900px){.pos-venta{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;align-items:start;}.pos-venta > [aria-label="Venta registrada"],.pos-venta > .pos-espera{grid-column:1 / -1;}.pos-venta > [aria-label="Productos"]{grid-row:span 3;}}

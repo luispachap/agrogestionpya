@@ -13,6 +13,7 @@ import { coincide } from "../facilidad.js";
 import PasarDelPos from "./PasarDelPos.jsx";
 import FacturasBodega from "./FacturasBodega.jsx";
 import NominaBodega from "./NominaBodega.jsx";
+import PapelDeBodega from "./PapelDeBodega.jsx";
 import { gruposDeVenta, grupoDelArticulo, varianteDelArticulo, origenPara, articuloPara, hermanosDe, preciosPorCalibre, nombreDeVenta } from "../gruposBodega.js";
 import { historicoDeLaBodega } from "../respaldoPos.js";
 import {
@@ -24,7 +25,7 @@ import {
   retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO,
   proveedoresDeBodega, guardarProveedor, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, pagosAProveedoresDe, recibirDelRancho,
   ajustarExistencia, contarExistencia, existenciasDeBodega, movimientosDe, margenDe, PAGOS_DE_COMPRA, MEDIOS_DE_PAGO_A_PROVEEDOR, CAUSAS_DE_AJUSTE,
-  corregirFormaDePago, reporteDelDia,
+  corregirFormaDePago, reporteDelDia, reciboDeCompra,
 } from "../bodega.js";
 
 // Quién vende y cambia precios: la administración y quien manda en la bodega. Los demás, si la ven, sólo leen.
@@ -257,7 +258,7 @@ function TicketHecho({ venta, negocio, onOtra, titulo = "Venta registrada" }) {
   return (<div className="card" role="status" aria-label={titulo} style={{ borderColor: "var(--safe)" }}>
     <div className="flex-b no-print"><b>{titulo}</b><b>{fmt(venta.total)}</b></div>
     {(venta.avisos || []).map(a => <div key={a} className="text-xs no-print" style={{ color: "var(--gold)" }}>{a}</div>)}
-    <pre className="pos-ticket printable" aria-label="Ticket">{texto}</pre>
+    <PapelDeBodega texto={texto} nombre="Ticket" />
     <div className="pos-pagos no-print">
       <button className="btn" onClick={() => window.print()}>Imprimir</button>
       <button className="btn" onClick={compartir}>Mandar el ticket</button>
@@ -353,7 +354,7 @@ function ReporteDelDia({ eventos, hoy }) {
   const mandar = async () => { try { if (navigator.share) { await navigator.share({ title: "Reporte del día", text: texto }); return; } } catch { return; } try { await navigator.clipboard.writeText(texto); avisar("El reporte quedó copiado: pégalo en el grupo."); } catch { avisar("Este aparato no dejó copiarlo: está completo aquí."); } };
   return (<div className="card" aria-label="Reporte del día">
     <div className="flex-b no-print"><div className="card-title" style={{ margin: 0 }}>Reporte del día</div><button className="btn btn-sm" style={{ width: "auto" }} onClick={() => setVer(v => !v)}>{ver ? "Cerrar" : "Verlo"}</button></div>
-    {ver && <><pre className="pos-ticket printable" aria-label="El reporte del día">{texto}</pre>
+    {ver && <><PapelDeBodega texto={texto} nombre="El reporte del día" />
       <div className="flex no-print" style={{ gap: 6, marginTop: 8 }}><button className="btn" onClick={mandar}>Mandar</button><button className="btn" onClick={() => window.print()}>Imprimir</button></div></>}
   </div>);
 }
@@ -465,7 +466,8 @@ function Gastos({ eventos, hoy, add, sello, setHecho, dice, setDice, cancelarHec
 const kg = (n) => `${Number(n).toLocaleString("es-MX", { maximumFractionDigits: 3 })} kg`;
 function Compras({ eventos, catalogo, hoy, add, sello, setHecho, dice, setDice, cancelarHecho }) {
   const VACIA_C = { proveedorId: "", renglones: [], pago: "", comprobante: "", nota: "" };
-  const [f, setF] = useState(VACIA_C), [nuevoProv, setNuevoProv] = useState(null), [pago, setPago] = useState(null);
+  const [f, setF] = useState(VACIA_C), [nuevoProv, setNuevoProv] = useState(null), [pago, setPago] = useState(null), [recibo, setRecibo] = useState("");
+  const negocio = negocioDe(eventos), reciboDe = (c) => reciboDeCompra(c, { eventos, negocio: negocio.negocio, direccion: negocio.direccion, dinero: fmt, dia: diaConNombre, hora: horaDe(c.cuando) }).join("\n");
   const proveedores = proveedoresDeBodega(eventos).filter(p => p.activo), deTerceros = catalogo.filter(p => p.activo && p.clase === "terceros");
   const saldos = saldosDeProveedores(eventos, hoy), lista = comprasDe(eventos, { desde: sumarDias(hoy, -29), hasta: hoy }).reverse();
   const pagos = pagosAProveedoresDe(eventos, { desde: sumarDias(hoy, -29), hasta: hoy }).reverse();
@@ -480,7 +482,7 @@ function Compras({ eventos, catalogo, hoy, add, sello, setHecho, dice, setDice, 
   const guardar_ = () => {
     const x = registrarCompra({ ...sello(), ...f });
     if (!x.ok) { setDice(x.dice); return; }
-    add("eventos", x.evento); setF(VACIA_C); setDice("");
+    add("eventos", x.evento); setF(VACIA_C); setDice(""); setRecibo(x.evento.id);
     setHecho(`Compra anotada: ${kg(x.evento.datos.kilos)} a ${x.evento.datos.proveedor}, ${fmt(x.evento.datos.total)}. Ya entró a las existencias${x.evento.datos.pago === "credito" ? " y se le queda debiendo." : x.evento.datos.pago === "caja" ? " y bajó de lo esperado en la caja." : "."}`);
   };
   const pagar = () => {
@@ -542,6 +544,8 @@ function Compras({ eventos, catalogo, hoy, add, sello, setHecho, dice, setDice, 
       <div className="flex-b"><span style={c.cancelada ? { textDecoration: "line-through" } : undefined}><b>{c.proveedor}</b> · {diaConNombre(c.fecha)}</span><b>{fmt(c.total)}</b></div>
       {c.renglones.map(r => <div key={r.productoId} className="text-sm">{r.nombre}: {kg(r.kilos)} a {fmt(r.precio)}</div>)}
       <div className="text-xs text-muted">{PAGOS_DE_COMPRA[c.pago]} · {c.quien}{c.cancelada ? ` · CANCELADA: ${c.motivo}` : ""}</div>
+      <button className="btn btn-sm no-print" style={{ marginTop: 6, width: "auto" }} aria-label={`Recibo de la compra a ${c.proveedor}`} aria-expanded={recibo === c.id} onClick={() => setRecibo(recibo === c.id ? "" : c.id)}>{recibo === c.id ? "Cerrar el recibo" : "Recibo"}</button>
+      {recibo === c.id && <><PapelDeBodega texto={reciboDe(c)} nombre="Recibo de compra" /><button className="btn btn-sm no-print" style={{ marginTop: 6, width: "auto" }} onClick={() => window.print()}>Imprimir</button></>}
       {c.comprobante && <Foto src={c.comprobante} alt="Recibo de la compra" style={{ maxWidth: 120, borderRadius: 8, marginTop: 6 }} />}
       {!c.cancelada && <button className="btn btn-sm" style={{ marginTop: 6, width: "auto" }} aria-label={`Cancelar la compra a ${c.proveedor} de ${fmt(c.total)}`} onClick={() => cancelarHecho(c._evento, "esta compra")}>Cancelar</button>}
     </div>)}
