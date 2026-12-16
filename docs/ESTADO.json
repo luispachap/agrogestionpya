@@ -2143,10 +2143,7 @@
   {
    "que": "La app en app.agroselectos.com",
    "estado": "publicado",
-   "detalle": "Versión `d2eb92e` (15 dic; quita UEPS de la valuación, prueba corta: 1,985 pruebas y recorrido del punto de venta 223/223, sobre `12353c7` con batería completa limpia); 92 de 92 archivos idénticos a lo probado; batería completa limpia; 18/18 en teléfonos imitados y 6/6 sin sesión. Punto de venta: pedir factura desde los tickets (datos fiscales del cliente, la solicitud llega a la administración y se marca hecha con su folio); la gente de la bodega con su nómina, adelantos y recibo; el logo en ticket, reporte del día, recibo de nómina y el nuevo recibo de compra (con la existencia antes y después); Resumen como el del programa anterior (hoy, avisos, calendario con pronóstico, gráficas, conteo rápido a ciegas) y lo vendido cada día del respaldo; crédito sin días de corte, de la deuda más vieja a la más nueva y también al vender; sin porcentaje de margen; valuación del inventario de terceros con PEPS y promedio. Falta pasar el respaldo otra vez para el calendario y los clientes. Sin probar en aparato real ni en la Epson."
-  },
-  {
-   "que": "Hoja 61: enviado, recibido y leído en Mensajes (las palomitas)",
+   "detalle": "Versión `19d92c9` (15 dic; categorías de gasto de la bodega que se quitan y se vuelven a poner, e Igual que la última vez en Gastos; completa las 41 funciones del programa anterior); batería completa limpia; 92 de 92 archivos idénticos a lo probado; 18/18 en teléfonos imitados y 6/6 sin sesión",
    "estado": "instalado",
    "detalle": "Instalada en producción el 8 de diciembre a las 9:05 de la noche, con Luis presente. Las siete huellas de producción iguales a las de la base probada; sin sesión no se lee nada (6 de 6). Por persona y conversación guarda hasta qué mensaje recibió y hasta cuál leyó, sin ningún texto; sólo marca quien participa, y una consulta excepcional no deja marca. «Recibido» es que su app lo bajó: con la app cerrada no se marca. Sin probar con teléfonos de verdad."
   },
