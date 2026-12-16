@@ -4,17 +4,17 @@
 // perpetuo). Con cada método sale el costo de lo vendido, el de las mermas y faltantes, y el valor del inventario al
 // principio y al final del periodo; y se presenta como en el procedimiento analítico: inventario inicial + compras =
 // disponible − inventario final − mermas = costo de lo vendido (y la cuenta se comprueba).
-// La operación sigue usando el PROMEDIO (lo de `costosAlSalir`, redondeado a centavos en cada compra, igual aquí); PEPS y UEPS son para comparar. UEPS no lo admite la
+// La operación sigue usando el PROMEDIO (lo de `costosAlSalir`, redondeado a centavos en cada compra, igual aquí); PEPS es para comparar. UEPS se quitó (Luis, 15 dic: no lo admite la
 // NIF C-4 ni la ley del ISR: aquí sólo es análisis. El costo identificado no se puede: al vender no se anota de qué
 // compra salió cada kilo. Lo del rancho no entra: es consignación y su costo es el de producción.
 import { catalogoDeBodega, T_VENTA, T_COMPRA, T_AJUSTE, T_CONTEO } from "./bodega.js";
 import { vigentes } from "./eventos.js";
 
-export const METODOS = { peps: "PEPS (primeras entradas, primeras salidas)", ueps: "UEPS (últimas entradas, primeras salidas)", promedio: "Costo promedio" };
+export const METODOS = { peps: "PEPS (primeras entradas, primeras salidas)", promedio: "Costo promedio" };
 const c2 = (n) => Math.round(n * 100) / 100, k3 = (n) => Math.round(n * 1000) / 1000;
 const porCuando = (a, b) => String(a.cuando).localeCompare(String(b.cuando)) || String(a.id).localeCompare(String(b.id));
 
-// Un método: capas (kilos, costo). PEPS saca de la primera, UEPS de la última, promedio tiene una sola capa.
+// Un método: capas (kilos, costo). PEPS saca de la primera; promedio tiene una sola capa.
 function almacen(metodo) {
   let capas = [];
   const valor = () => capas.reduce((s, x) => s + (x.costo == null ? 0 : x.kilos * x.costo), 0);
@@ -33,7 +33,7 @@ function almacen(metodo) {
     sale(k) {
       let falta = k, costo = 0, sc = 0;
       while (falta > 1e-9 && capas.length) {
-        const i = metodo === "ueps" ? capas.length - 1 : 0, x = capas[i], t = Math.min(falta, x.kilos);
+        const i = 0, x = capas[i], t = Math.min(falta, x.kilos);
         if (x.costo == null) sc += t; else costo += t * x.costo;
         x.kilos -= t; falta -= t; if (x.kilos <= 1e-9) capas.splice(i, 1);
       }
@@ -56,7 +56,7 @@ export function valuacionDelInventario(eventos = [], { desde = "", hasta = "" } 
   const antes = (f) => desde && f < desde, despues = (f) => hasta && f > hasta;
   const productos = ter.map(p => {
     const lista = movs.get(p.id).sort((a, b) => porCuando(a.e, b.e));
-    const m = { peps: almacen("peps"), ueps: almacen("ueps"), promedio: almacen("promedio") };
+    const m = { peps: almacen("peps"), promedio: almacen("promedio") };
     const r = Object.fromEntries(Object.keys(m).map(k => [k, { inicial: 0, final: 0, costoVentas: 0, mermas: 0, sobrantes: 0, sinCosto: 0 }]));
     const hechos = { inicialKilos: 0, compras: 0, comprasKilos: 0, ventas: 0, ventasKilos: 0, mermasKilos: 0, sobrantesKilos: 0, finalKilos: 0, movimientos: 0 };
     let inicioTomado = !desde, kilosHoy = 0, primero = true;

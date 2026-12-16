@@ -654,7 +654,7 @@ with sync_playwright() as p:
     va = Bo3.get_by_label("Valuación del inventario"); va.get_by_role("button", name="Ver").click(); Bo3.wait_for_timeout(500)
     va.get_by_label("Periodo de la valuación").select_option("anio"); Bo3.wait_for_timeout(400)
     vt = va.inner_text()
-    caso("la valuación enseña PEPS, UEPS y promedio como el procedimiento analítico, y la cuenta cuadra", all(x in vt for x in ("PEPS", "UEPS", "Promedio", "Inventario inicial", "Disponible", "Inventario final", "Costo de lo vendido", "Utilidad bruta")) and "no cuadra" not in vt, vt[:500])
+    caso("la valuación enseña PEPS y promedio (sin UEPS) como el procedimiento analítico, y la cuenta cuadra", "UEPS" not in vt and all(x in vt for x in ("PEPS", "Promedio", "Inventario inicial", "Disponible", "Inventario final", "Costo de lo vendido", "Utilidad bruta")) and "no cuadra" not in vt, vt[:500])
     va.get_by_role("button", name="Cerrar").click(); Bo3.wait_for_timeout(200)
     Bo3.get_by_label("Gráficas de la bodega").get_by_role("button", name="Ver").click(); Bo3.wait_for_timeout(500)
     gt = Bo3.get_by_label("Gráficas de la bodega").inner_text()

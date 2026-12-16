@@ -19,15 +19,15 @@ function base() {
   return { ev, frijol, compra, vende };
 }
 
-test("peps_ueps_y_promedio_dan_el_costo_de_lo_vendido_y_el_inventario_final_del_libro", () => {
+test("peps_y_promedio_dan_el_costo_de_lo_vendido_y_el_inventario_final_del_libro", () => {
   const b = base();
   b.compra("2026-12-01", 10, 10); b.compra("2026-12-02", 10, 20); b.vende("2026-12-03", 12);
   const v = valuacionDelInventario(b.ev, { desde: "2026-12-01", hasta: "2026-12-31" }), x = v.productos[0].metodos;
   assert.equal(v.ventas, 360);
   assert.equal(x.peps.costoVentas, 140); assert.equal(x.peps.inventarioFinal, 160);
-  assert.equal(x.ueps.costoVentas, 220); assert.equal(x.ueps.inventarioFinal, 80);
+  assert.equal(x.ueps, undefined, "UEPS ya no se calcula");
   assert.equal(x.promedio.costoVentas, 180); assert.equal(x.promedio.inventarioFinal, 120);
-  for (const k of ["peps", "ueps", "promedio"]) { assert.equal(x[k].disponible, 300); assert.ok(x[k].cuadra, k); assert.equal(x[k].utilidad, 360 - x[k].costoVentas); }
+  for (const k of ["peps", "promedio"]) { assert.equal(x[k].disponible, 300); assert.ok(x[k].cuadra, k); assert.equal(x[k].utilidad, 360 - x[k].costoVentas); }
 });
 
 test("el_promedio_es_el_mismo_costo_que_usa_la_operacion", () => {
@@ -43,10 +43,9 @@ test("el_inventario_inicial_del_periodo_es_el_final_del_anterior_con_cada_metodo
   b.compra("2026-12-05", 5, 30); b.vende("2026-12-06", 5);
   const nov = valuacionDelInventario(b.ev, { desde: "2026-11-01", hasta: "2026-11-30" }).productos[0].metodos;
   const dic = valuacionDelInventario(b.ev, { desde: "2026-12-01", hasta: "2026-12-31" }).productos[0];
-  for (const k of ["peps", "ueps", "promedio"]) assert.equal(dic.metodos[k].inventarioInicial, nov[k].inventarioFinal, k);
+  for (const k of ["peps", "promedio"]) assert.equal(dic.metodos[k].inventarioInicial, nov[k].inventarioFinal, k);
   assert.equal(dic.inicialKilos, 8); assert.equal(dic.comprasKilos, 5);
   assert.equal(dic.metodos.peps.costoVentas, 100, "PEPS: salen 5 de los de 20");
-  assert.equal(dic.metodos.ueps.costoVentas, 150, "UEPS: salen los 5 de 30");
 });
 
 test("un_faltante_de_conteo_y_una_merma_salen_aparte_del_costo_de_lo_vendido", () => {
@@ -56,8 +55,8 @@ test("un_faltante_de_conteo_y_una_merma_salen_aparte_del_costo_de_lo_vendido", (
   mete(b.ev, ajustarExistencia({ eventos: b.ev, productoId: b.frijol, kilos: 1, causa: "merma", nota: "se mojó", ...at("2026-12-04") }));
   const p = valuacionDelInventario(b.ev, {}).productos[0], x = p.metodos;
   assert.equal(p.mermasKilos, 3); assert.equal(p.finalKilos, 17);
-  assert.equal(x.peps.mermas, 30); assert.equal(x.ueps.mermas, 60);
-  for (const k of ["peps", "ueps", "promedio"]) { assert.equal(x[k].costoVentas, 0); assert.ok(x[k].cuadra, k); }
+  assert.equal(x.peps.mermas, 30);
+  for (const k of ["peps", "promedio"]) { assert.equal(x[k].costoVentas, 0); assert.ok(x[k].cuadra, k); }
 });
 
 test("el_arranque_contado_sin_costo_no_vale_cero_se_dice_sin_costo", () => {
@@ -65,5 +64,5 @@ test("el_arranque_contado_sin_costo_no_vale_cero_se_dice_sin_costo", () => {
   mete(b.ev, contarExistencia({ eventos: b.ev, productoId: b.frijol, kilos: 10, ...at("2026-12-01", "07:00") }));
   b.vende("2026-12-02", 4);
   const x = valuacionDelInventario(b.ev, {}).productos[0].metodos;
-  for (const k of ["peps", "ueps", "promedio"]) { assert.equal(x[k].costoVentas, 0); assert.equal(x[k].sinCosto, 10, k); }
+  for (const k of ["peps", "promedio"]) { assert.equal(x[k].costoVentas, 0); assert.equal(x[k].sinCosto, 10, k); }
 });

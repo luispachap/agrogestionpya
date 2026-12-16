@@ -186,14 +186,14 @@ function ConteoRapido({ eventos, catalogo, hoy, add, sello, setHecho, setDice, a
   </div>);
 }
 
-// VALUACIÓN DEL INVENTARIO de lo comprado a terceros con PEPS, UEPS y promedio, presentada como el procedimiento
+// VALUACIÓN DEL INVENTARIO de lo comprado a terceros con PEPS y promedio, presentada como el procedimiento
 // analítico. La operación usa el promedio; los otros dos son para comparar.
 function Valuacion({ eventos, hoy, abierto, abre }) {
   const periodos = useMemo(() => periodosDelInicio(hoy).filter(p => p.id !== "todo"), [hoy]);
   const [pid, setPid] = useState("mes"), [verProd, setVerProd] = useState("");
   const p = periodos.find(x => x.id === pid) || periodos[0];
   const v = useMemo(() => abierto === "valuacion" ? valuacionDelInventario(eventos, { desde: p.desde, hasta: p.hasta }) : null, [eventos, p.desde, p.hasta, abierto]);
-  const M = Object.keys(METODOS), col = { peps: "PEPS", ueps: "UEPS", promedio: "Promedio" };
+  const M = Object.keys(METODOS), col = { peps: "PEPS", promedio: "Promedio" };
   const tabla = (x, etiqueta) => <div style={{ overflowX: "auto" }}><table className="pos-val" aria-label={etiqueta}>
     <thead><tr><th></th>{M.map(k => <th key={k}>{col[k]}</th>)}</tr></thead>
     <tbody>
@@ -207,14 +207,14 @@ function Valuacion({ eventos, hoy, abierto, abre }) {
       <div className="card-title" style={{ margin: 0 }}>Valuación del inventario</div>
       <button className="btn btn-sm" style={{ width: "auto" }} aria-expanded={abierto === "valuacion"} onClick={() => abre("valuacion")}>{abierto === "valuacion" ? "Cerrar" : "Ver"}</button>
     </div>
-    <div className="text-xs text-muted">Lo comprado a terceros, con PEPS, UEPS y costo promedio. La operación usa el promedio.</div>
+    <div className="text-xs text-muted">Lo comprado a terceros, con PEPS y costo promedio. La operación usa el promedio.</div>
     {abierto === "valuacion" && v && <>
       <select className="inp" style={{ width: "auto", minHeight: 40, marginTop: 8 }} aria-label="Periodo de la valuación" value={pid} onChange={e => setPid(e.target.value)}>{periodos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
       {!v.productos.length ? <div className="text-sm text-muted" style={{ marginTop: 8 }}>No hay movimientos de lo comprado a terceros en ese periodo.</div> : <>
         <div style={{ marginTop: 8 }}>{tabla(v.total, "Valuación de todo")}</div>
         {M.some(k => !v.total[k].cuadra) && <div className="text-xs" role="note" style={{ color: "var(--red)" }}>La cuenta no cuadra en algún producto: avísale a quien lleva el sistema.</div>}
         {v.total.promedio.sinCosto > 0 && <div className="text-xs" role="note" style={{ color: "var(--gold)", marginTop: 4 }}>{kg(v.total.promedio.sinCosto)} no tienen costo (se contaron sin precio o se vendió más de lo que había): no entran a estas cifras; no valen cero.</div>}
-        <div className="text-xs text-muted" style={{ marginTop: 6 }}>UEPS no lo admite la NIF C-4 ni el ISR: aquí sólo es para comparar. El costo identificado no se puede sacar: al vender no se anota de qué compra salió cada kilo.</div>
+        <div className="text-xs text-muted" style={{ marginTop: 6 }}>El costo identificado no se puede sacar: al vender no se anota de qué compra salió cada kilo.</div>
         <div className="text-xs text-muted" style={{ fontWeight: 700, margin: "12px 0 4px" }}>POR PRODUCTO</div>
         {v.productos.map(x => <div key={x.productoId} style={{ borderTop: "1px solid var(--border)", padding: "6px 0" }}>
           <button className="btn btn-sm" style={{ width: "100%", display: "flex", justifyContent: "space-between" }} aria-expanded={verProd === x.productoId} onClick={() => setVerProd(verProd === x.productoId ? "" : x.productoId)}>
