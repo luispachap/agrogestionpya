@@ -238,6 +238,15 @@ with sync_playwright() as p:
     caso("la categoría nueva ya sale como botón para la próxima vez", Bo.get_by_role("button", name="Papelería inventada", exact=True).count() == 1)
     Bo.get_by_role("button", name="Cancelar el gasto Papelería inventada de $90").click(); Bo.wait_for_timeout(600)
     caso("un gasto se cancela con motivo y queda a la vista", "CANCELADO: El cliente ya no lo quiso" in cuerpo(Bo) and "$650" in Bo.get_by_label("Total de gastos").inner_text(), cuerpo(Bo)[-600:])
+    caso("igual que la última vez ofrece el último gasto vivo (no el cancelado)", "Flete, $500" in Bo.get_by_label("Igual que la última vez").inner_text(), Bo.get_by_label("Igual que la última vez").inner_text())
+    Bo.get_by_role("button", name="Acomodar categorías").click(); Bo.wait_for_timeout(300)
+    Bo.get_by_role("button", name="Quitar Lonches").click(); Bo.wait_for_timeout(400)
+    Bo.get_by_role("button", name="Listo").click(); Bo.wait_for_timeout(300)
+    caso("quitar una categoría la saca de los botones y sus gastos siguen", Bo.get_by_role("button", name="Lonches", exact=True).count() == 0 and "Lonches (1)" in plano(Bo.get_by_label("Reporte de gastos").inner_text()) and len(de_tipo("bod_categoria_gasto")) == 1, cuerpo(Bo)[:400])
+    Bo.get_by_role("button", name="Acomodar categorías").click(); Bo.wait_for_timeout(300)
+    Bo.get_by_role("button", name="Volver a poner Lonches").click(); Bo.wait_for_timeout(400)
+    Bo.get_by_role("button", name="Listo").click(); Bo.wait_for_timeout(300)
+    caso("una categoría quitada se vuelve a poner", Bo.get_by_role("button", name="Lonches", exact=True).count() == 1)
 
     # ══ 16. La caja del día y su cierre ══
     pestana(Bo, "Caja"); tx = cuerpo(Bo)

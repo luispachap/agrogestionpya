@@ -521,3 +521,24 @@ test("el_recibo_dice_falta_contar_cuando_no_se_sabia_lo_que_habia", () => {
   const t = reciboDeCompra(comprasDe(b.evs)[0], { eventos: b.evs }).join("\n");
   assert.match(t, /\+5 kg \(falta contar lo que había\)/);
 });
+
+// ── Categorías de gasto (15 dic) ───────────────────────────────────────────
+import { quitarCategoria, categoriasQuitadas, ultimoGasto, registrarGasto as _rg, categoriasDeGasto as _cdg } from "./bodega.js";
+const _s = (i) => ({ quien: { id: "u1", nombre: "Bodega" }, cuando: `2026-12-15T1${i}:00:00.000Z`, fecha: "2026-12-15", azar: "c" + i + "abcd" });
+test("quitar_una_categoria_la_saca_de_los_botones_sin_tocar_sus_gastos_y_se_puede_volver_a_poner", () => {
+  const evs = [_rg({ ..._s(1), categoria: "Lonches", monto: 120 }).evento];
+  assert.ok(_cdg(evs).includes("Lonches"));
+  const q = quitarCategoria({ ..._s(2), eventos: evs, categoria: "lonches", quitada: true });
+  assert.ok(q.ok); evs.push(q.evento);
+  assert.ok(!_cdg(evs).includes("Lonches"), "ya no sale");
+  assert.deepEqual(categoriasQuitadas(evs), ["lonches"]);
+  assert.equal(ultimoGasto(evs).monto, 120, "el gasto sigue");
+  assert.equal(quitarCategoria({ ..._s(3), eventos: evs, categoria: "Lonches", quitada: true }).ok, false, "no se quita dos veces");
+  const v = quitarCategoria({ ..._s(4), eventos: evs, categoria: "Lonches", quitada: false }); evs.push(v.evento);
+  assert.ok(_cdg(evs).includes("Lonches"), "volvió");
+});
+test("igual_que_la_ultima_vez_toma_el_ultimo_gasto_vivo", () => {
+  const a = _rg({ ..._s(1), categoria: "Flete", monto: 300 }).evento, b = _rg({ ..._s(2), categoria: "Luz", monto: 900 }).evento;
+  assert.equal(ultimoGasto([a, b]).categoria, "Luz");
+  assert.equal(ultimoGasto([]), null);
+});

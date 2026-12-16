@@ -333,6 +333,7 @@ se anotan y sólo se PROPONEN descontar, recibo, cancelar con motivo, y lo pagad
 
 Construido el mismo día de lo que faltaba de la lista: 15 (historial por cliente y fechas), 16 (cambiar la forma de pago,
 sólo el mismo día y con motivo), 30 (reporte del día, en texto para mandar o imprimir) y 40 (buscador en gastos).
-Sigue faltando de la lista: el logo en el ticket (28), el recibo impreso de una compra (24) y quitar una categoría de
-gasto (38; hoy se agregan escribiéndolas y las que no se usan bajan solas). «Resumen» (33) se hizo sin haber visto el
+El logo (28) y el recibo de compra (24) se hicieron el 15 dic. Quitar una categoría de gasto (38) también (15 dic): «Acomodar
+categorías» la saca de los botones (`bod_categoria_gasto`, vale lo último; sus gastos siguen igual) y la vuelve a poner;
+y «Igual que la última vez» llena el gasto con el último (sólo llena). Con eso está completa la lista de 41. «Resumen» (33) se hizo sin haber visto el
 del programa anterior.

@@ -996,7 +996,8 @@ Usuarios reales de la app:
 - **Lo que hacía el programa anterior y faltaba (15 dic)**: `corregirFormaDePago` (`bod_forma_corregida`: sólo el
   mismo día, sin cobros y con la caja sin cerrar, con motivo; `ventasDe` aplica la última y dice cómo estaba antes),
   `reporteDelDia` (la cuenta de la Caja en texto, para mandar o imprimir), buscar ventas por cliente o folio entre dos
-  fechas, y buscador en Gastos. **Toda función del programa anterior permanece o mejora**: la lista está en
+  fechas, y buscador en Gastos. Quitar una categoría de gasto de los botones (`bod_categoria_gasto`, `quitarCategoria`, vale lo
+  último; no toca sus gastos) y «Igual que la última vez» (`ultimoGasto`, sólo llena). **Toda función del programa anterior permanece o mejora**: la lista está en
   `docs/POS.md`; si falta una, se construye antes de soltar el programa anterior.
 - **A QUIÉN SE LE VENDE (Luis, 14 dic).** `clientesParaVender` (`bodega.js`): por cliente, compras en 90 días (aquí,
   más las del programa anterior mientras su última compra de entonces tenga menos de 90 días), la última y qué suele

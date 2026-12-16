@@ -36,9 +36,11 @@ export const T_DIA_ANTES = "bod_dia_antes";
 // La nómina sencilla de la bodega (15 dic; src/nominaBodega.js): su gente, los adelantos y el pago de cada semana.
 // Corregir cómo se pagó una venta ya hecha, el mismo día (lo hacía el programa anterior: «cambiar forma de pago»).
 export const T_FORMA = "bod_forma_corregida";
+// Quitar una categoría de gasto de los botones, o volverla a poner (lo hacía el programa anterior). Vale lo último dicho.
+export const T_CATEGORIA = "bod_categoria_gasto";
 export const T_EMPLEADO = "bod_empleado", T_ADELANTO = "bod_adelanto", T_NOMINA = "bod_nomina";
 export const T_FISCALES = "bod_cliente_fiscal", T_FACTURA_PEDIDA = "bod_factura_pedida", T_FACTURA_HECHA = "bod_factura_hecha";
-export const TIPOS_DE_BODEGA = [T_DIA_ANTES, T_FORMA, T_EMPLEADO, T_ADELANTO, T_NOMINA, T_FISCALES, T_FACTURA_PEDIDA, T_FACTURA_HECHA, T_CLIENTE_ANTES, T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
+export const TIPOS_DE_BODEGA = [T_CATEGORIA, T_DIA_ANTES, T_FORMA, T_EMPLEADO, T_ADELANTO, T_NOMINA, T_FISCALES, T_FACTURA_PEDIDA, T_FACTURA_HECHA, T_CLIENTE_ANTES, T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
 export const esDeBodega = (tipo) => String(tipo || "").startsWith("bod_");
 
 export const CLASES = { rancho: "Del rancho (en consignación)", terceros: "De terceros (comprado)" };
@@ -490,10 +492,28 @@ export function gastosDe(eventos = [], { desde, hasta } = {}) {
     }).filter(g => g.monto > 0 || g._deNomina !== "pago");
 }
 // Las categorías que se ofrecen: primero las que la bodega más usa, luego las de siempre.
+// Las categorías que se quitaron de los botones (por nombre sin acentos ni mayúsculas): vale lo último que se dijo.
+export function categoriasQuitadas(eventos = []) {
+  const m = new Map(); for (const e of deTipo(eventos, T_CATEGORIA)) m.set(sinAcentos(e.datos.categoria).toLowerCase(), e.datos);
+  return [...m.values()].filter(d => d.quitada).map(d => d.categoria);
+}
+export function quitarCategoria({ eventos = [], categoria, quitada = true, quien, cuando, fecha, azar }) {
+  const c = limpio(categoria);
+  if (c.length < 2) return { ok: false, dice: "Falta qué categoría." };
+  const ya = categoriasQuitadas(eventos).some(x => sinAcentos(x).toLowerCase() === sinAcentos(c).toLowerCase());
+  if (ya === !!quitada) return { ok: false, dice: quitada ? "Esa categoría ya estaba quitada." : "Esa categoría ya está en los botones." };
+  return { ok: true, evento: nuevoEvento({ tipo: T_CATEGORIA, cuando, fecha, quien, azar, datos: { categoria: c, quitada: !!quitada } }) };
+}
+// El último gasto capturado (no de nómina ni cancelado), para «Igual que la última vez»: sólo llena, se revisa y se guarda.
+export function ultimoGasto(eventos = []) {
+  const g = gastosDe(eventos).filter(x => !x.cancelado && !x._deNomina);
+  return g.length ? g[g.length - 1] : null;
+}
 export function categoriasDeGasto(eventos = []) {
+  const fuera = new Set(categoriasQuitadas(eventos).map(c => sinAcentos(c).toLowerCase())), dentro = (c) => !fuera.has(sinAcentos(c).toLowerCase());
   const n = new Map(); for (const g of gastosDe(eventos)) if (!g.cancelado && !g._deNomina) n.set(g.categoria, (n.get(g.categoria) || 0) + 1);   // la nómina se paga en su pestaña, no como gasto suelto
   const usadas = [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
-  return [...usadas, ...CATEGORIAS_DE_GASTO.filter(c => !usadas.some(u => sinAcentos(u) === sinAcentos(c)))];
+  return [...usadas, ...CATEGORIAS_DE_GASTO.filter(c => !usadas.some(u => sinAcentos(u) === sinAcentos(c)))].filter(dentro);
 }
 export function resumenDeGastos(eventos = [], desde, hasta = desde) {
   const g = gastosDe(eventos, { desde, hasta }).filter(x => !x.cancelado), por = new Map();

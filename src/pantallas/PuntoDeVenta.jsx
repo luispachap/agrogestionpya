@@ -23,7 +23,7 @@ import {
   clientesDeBodega, guardarCliente, leerDiferencia, diferenciaEnPalabras, renglonDe, prepararVenta, cancelarVenta, ventasDe,
   resumenDeVentas, masVendidos, loDeSiempre, clientesParaVender, ticketDe, negocioDe, guardarNegocio,
   CLASES, FORMAS_DE_PAGO, POR_COBRAR, CLIENTE_GENERAL, DIFERENCIAS_RAPIDAS,
-  cuentasPorCobrar, saldoDeCliente, cobrar, ventasPorEntregar, entregar, enReparto, repartidores, regresoDelReparto, REGRESOS, registrarGasto, gastosDe, categoriasDeGasto, resumenDeGastos,
+  cuentasPorCobrar, saldoDeCliente, cobrar, ventasPorEntregar, entregar, enReparto, repartidores, regresoDelReparto, REGRESOS, registrarGasto, ultimoGasto, quitarCategoria, categoriasQuitadas, gastosDe, categoriasDeGasto, resumenDeGastos,
   retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO,
   proveedoresDeBodega, guardarProveedor, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, pagosAProveedoresDe, recibirDelRancho,
   ajustarExistencia, contarExistencia, existenciasDeBodega, movimientosDe, margenDe, PAGOS_DE_COMPRA, MEDIOS_DE_PAGO_A_PROVEEDOR, CAUSAS_DE_AJUSTE,
@@ -419,7 +419,10 @@ function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice })
 // ── Gastos ──────────────────────────────────────────────────────────────────
 function Gastos({ eventos, hoy, add, sello, setHecho, dice, setDice, cancelarHecho }) {
   const VACIO = { categoria: "", libre: false, monto: "", origen: "caja", comentario: "", comprobante: "", pagado: true, quienPuso: "" };
-  const [f, setF] = useState(VACIO), [desde, setDesde] = useState(sumarDias(hoy, -6)), [busca, setBusca] = useState("");
+  const [f, setF] = useState(VACIO), [desde, setDesde] = useState(sumarDias(hoy, -6)), [busca, setBusca] = useState(""), [acomodar, setAcomodar] = useState(false);
+  const ultimo = ultimoGasto(eventos), quitadas = categoriasQuitadas(eventos);
+  const igualQueLaUltima = () => { setF({ ...VACIO, categoria: ultimo.categoria, libre: false, monto: String(ultimo.monto), origen: ultimo.origen || "caja", comentario: ultimo.comentario || "", quienPuso: ultimo.quienPuso || "" }); setDice(""); };
+  const cambiarCategoria = (c, quitada) => { const x = quitarCategoria({ ...sello(), eventos, categoria: c, quitada }); if (!x.ok) { setDice(x.dice); return; } add("eventos", x.evento); if (quitada && f.categoria === c) setF({ ...f, categoria: "" }); setHecho(quitada ? `"${c}" ya no sale en los botones. Sus gastos siguen igual.` : `"${c}" volvió a los botones.`); };
   const categorias = categoriasDeGasto(eventos), r = resumenDeGastos(eventos, desde, hoy), lista = gastosDe(eventos, { desde, hasta: hoy }).reverse().filter(g => !busca.trim() || coincide(busca, g.categoria, g.comentario, g.quienPuso));
   const guardar_ = () => {
     const x = registrarGasto({ ...sello(), ...f });
@@ -428,7 +431,15 @@ function Gastos({ eventos, hoy, add, sello, setHecho, dice, setDice, cancelarHec
   };
   return (<>
     <div className="card captura" aria-label="Registrar un gasto">
-      <div className="card-title">Registrar un gasto</div>
+      <div className="flex-b"><div className="card-title" style={{ marginBottom: 0 }}>Registrar un gasto</div>
+        <button className="btn btn-sm" style={{ width: "auto" }} aria-pressed={acomodar} onClick={() => setAcomodar(!acomodar)}>{acomodar ? "Listo" : "Acomodar categorías"}</button></div>
+      {ultimo && !acomodar && <button className="btn btn-sm" style={{ marginTop: 8 }} aria-label="Igual que la última vez" onClick={igualQueLaUltima}>Igual que la última vez: {ultimo.categoria}, {fmt(ultimo.monto)}</button>}
+      {acomodar && <div role="group" aria-label="Acomodar categorías" style={{ marginTop: 8 }}>
+        <div className="text-xs text-muted">Quitar una categoría sólo la saca de los botones: sus gastos siguen igual y se puede volver a poner.</div>
+        {categorias.map(c => <div key={c} className="flex-b text-sm" style={{ padding: "4px 0" }}><span>{c}</span><button className="btn btn-sm" style={{ width: "auto" }} aria-label={`Quitar ${c}`} onClick={() => cambiarCategoria(c, true)}>Quitar</button></div>)}
+        {quitadas.length > 0 && <div className="text-xs text-muted" style={{ fontWeight: 700, marginTop: 8 }}>QUITADAS</div>}
+        {quitadas.map(c => <div key={c} className="flex-b text-sm" style={{ padding: "4px 0" }}><span className="text-muted">{c}</span><button className="btn btn-sm" style={{ width: "auto" }} aria-label={`Volver a poner ${c}`} onClick={() => cambiarCategoria(c, false)}>Volver a poner</button></div>)}
+      </div>}
       <div className="pos-chips" role="group" aria-label="Categoría del gasto">
         {categorias.slice(0, 9).map(c => <button key={c} className={`btn btn-sm${!f.libre && f.categoria === c ? " btn-accent" : ""}`} aria-pressed={!f.libre && f.categoria === c} onClick={() => { setF({ ...f, categoria: c, libre: false }); setDice(""); }}>{c}</button>)}
         <button className={`btn btn-sm${f.libre ? " btn-accent" : ""}`} aria-pressed={f.libre} onClick={() => setF({ ...f, categoria: "", libre: true })}>Otra…</button>
