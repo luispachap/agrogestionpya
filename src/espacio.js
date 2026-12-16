@@ -52,6 +52,8 @@ export function llavesDe(espacio) {
     periodoInicio: `agro_periodo_inicio_v8:${e}`,
     // El punto de venta de la bodega: cómo se llama este aparato en el folio, y las ventas que dejó en espera.
     aparatoBodega: `agro_bodega_aparato_v8:${e}`, esperaBodega: `agro_bodega_espera_v8:${e}`,
+    // La computadora ligada como caja de la bodega, quién está cobrando y los PIN mal puestos (src/cajeros.js). No suben.
+    cajaBodega: `agro_bodega_caja_v8:${e}`, cobraBodega: `agro_bodega_cobra_v8:${e}`, fallasCaja: `agro_bodega_fallas_v8:${e}`,
     // La corrida de ajo que se está corriendo hoy en este aparato (src/corridaViva.js). No sube.
     corrida: `agro_corrida_viva_v8:${e}`,
     // La configuración de la corrida (cajas por estiba, taras) de este aparato y de este espacio.

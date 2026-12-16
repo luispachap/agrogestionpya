@@ -337,3 +337,10 @@ El logo (28) y el recibo de compra (24) se hicieron el 15 dic. Quitar una catego
 categorías» la saca de los botones (`bod_categoria_gasto`, vale lo último; sus gastos siguen igual) y la vuelve a poner;
 y «Igual que la última vez» llena el gasto con el último (sólo llena). Con eso está completa la lista de 41. «Resumen» (33) se hizo sin haber visto el
 del programa anterior.
+
+## Varias personas en una sola caja (Luis, 16 dic)
+
+Una computadora, una caja, unas cinco personas. Cada quien su PIN (lo pone la misma persona la primera vez); se cambia de
+persona en un toque sin salir de la cuenta; cada ticket a su nombre; el corte de la caja es uno y dice de referencia cuánto
+cobró cada quien. El PIN sólo sirve en la computadora ligada como caja; Benito sí vende desde su teléfono con su cuenta.
+Construido: `src/cajeros.js`, `src/pantallas/QuienCobra.jsx`, recorrido `caja_personas` (19).

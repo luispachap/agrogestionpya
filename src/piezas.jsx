@@ -881,7 +881,8 @@ export function AprobacionExternosBanner({ data, onNav }) {
 export const nombreDeCategoria = (c) => (String(c || "").toLowerCase() === "jornalero" ? "general" : c);
 export const nombreDeModalidad = (m) => ({ jornal: "por día", dia: "por día", tarea: "monto fijo", destajo: "destajo", caja: "por caja", hora: "por hora" }[m || "jornal"] || m);
 export const horaCorta = (iso) => new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
-export const quienDe = (session) => ({ id: session.id, nombre: session.nombre, rol: session.role, ...(session.vista ? { porCuenta: session.vista.de } : {}) });
+import { quienDe } from "./quien.js";
+export { quienDe };
 // Lo que la base dijo que puede la cuenta con la que está conectado este aparato. Sirve para no ofrecer
 // lo que la base va a rechazar; quien decide es la base, al recibir cada operación.
 export let PERMISOS = null;

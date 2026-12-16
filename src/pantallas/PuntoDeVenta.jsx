@@ -13,6 +13,8 @@ import { coincide } from "../facilidad.js";
 import PasarDelPos from "./PasarDelPos.jsx";
 import FacturasBodega from "./FacturasBodega.jsx";
 import NominaBodega from "./NominaBodega.jsx";
+import { QuienCobra, PersonalDeCaja } from "./QuienCobra.jsx";
+import { cajaLigada, sigueCobrando, conCajero, porCajero } from "../cajeros.js";
 import PapelDeBodega from "./PapelDeBodega.jsx";
 import ResumenRapido from "./ResumenRapido.jsx";
 import { ordenDeCobranza } from "../resumenBodega.js";
@@ -50,9 +52,20 @@ const TECLA_DE = Object.fromEntries(Object.entries(TECLAS).map(([k, v]) => [v, k
 const CORTAS = { efectivo: "Efectivo", transferencia: "Transfer.", credito: "Crédito", pendiente: "Pendiente" };
 const VACIA = { clienteId: CLIENTE_GENERAL.id, renglones: [], seLleva: false, quienLleva: "", pagaCon: "" };
 
-export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir }) {
+export default function PuntoDeVenta({ data, add, upd, session: cuenta, onClose, onSalir }) {
   const hoy = today(), eventos = data.eventos || [];
-  const puede = vendeEnBodega(session);
+  const puede = vendeEnBodega(cuenta);
+  // La computadora ligada como caja (sólo la cuenta de la bodega la liga): aquí cobra quien puso su PIN.
+  const [ligada, setLigada] = useState(() => leer(LLAVES.cajaBodega, null));
+  const enCaja = puede && cuenta?.role === "bodega" && !cuenta?.vista && cajaLigada(ligada, cuenta);
+  const [cobra, setCobraRaw] = useState(() => leer(LLAVES.cobraBodega, null));
+  const setCobra = (v) => { setCobraRaw(v); guardar(LLAVES.cobraBodega, v); };
+  const [, setTic] = useState(0);
+  useEffect(() => { if (!enCaja) return; const t = setInterval(() => setTic(x => x + 1), 30000); return () => clearInterval(t); }, [enCaja]);
+  const tocoLaCaja = () => { if (enCaja && cobra?.cajero && Date.now() - (cobra.ultimo || 0) > 20000) setCobra({ ...cobra, ultimo: Date.now() }); };
+  const cobrando = enCaja && sigueCobrando(cobra) ? cobra.cajero : null;
+  const session = cobrando ? conCajero(cuenta, cobrando) : cuenta;
+  const desligar = () => { try { localStorage.removeItem(LLAVES.cajaBodega); localStorage.removeItem(LLAVES.cobraBodega); } catch { /* nada */ } setLigada(null); setCobraRaw(null); onSalir?.(); };
   const [tab, setTab] = useState(puede ? "vender" : "ventas");
   const [dice, setDice] = useState(""), [hecho, setHecho] = useState("");
   const sello = () => ({ eventos, quien: quienDe(session), cuando: new Date().toISOString(), fecha: hoy });
@@ -61,15 +74,19 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
   const negocio = useMemo(() => negocioDe(eventos), [eventos]);
   const cambia = (t) => { setTab(t); setDice(""); setHecho(""); };
 
-  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"], ["nomina", "Nómina"], ["compras", "Compras"]] : [["nomina", "Nómina"]]), ["existencias", "Existencias"], ["caja", "Caja"], ["resumen", "Resumen"], ["ventas", "Ventas"], ["facturas", "Facturas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
+  const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"], ["nomina", "Nómina"], ["compras", "Compras"]] : [["nomina", "Nómina"]]), ["existencias", "Existencias"], ["caja", "Caja"], ...(puede && !enCaja ? [["personal", "Personal de caja"]] : []), ["resumen", "Resumen"], ["ventas", "Ventas"], ["facturas", "Facturas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
   // Cancelar un hecho de la bodega (un cobro, un gasto, un retiro): con su porqué, y se queda a la vista.
   const cancelarHecho = async (evento, que) => {
     const motivo = await pedirTexto(`¿Por qué se cancela ${que}? Queda escrito con tu nombre; no se borra.`); if (!motivo || !motivo.trim()) return;
     const r = cancelarEvento(evento, { motivo: motivo.trim(), quien: quienDe(session), cuando: new Date().toISOString() });
     if (r.ok) { upd("eventos", r.evento); setHecho("Cancelado. Queda a la vista con su porqué."); } else avisar(r.dice);
   };
-  return (<div className="pos">
-    <div className="top-bar no-print">{onClose && <button className="btn-ghost" onClick={onClose} aria-label="Regresar">‹</button>}<h2 style={{ flex: 1 }}>Punto de venta</h2>{onSalir && <button className="btn btn-sm" style={{ width: "auto" }} onClick={onSalir}>Salir</button>}</div>
+  if (enCaja && !cobrando) return (<div className="pos">
+    <div className="top-bar no-print">{onClose && <button className="btn-ghost" onClick={onClose} aria-label="Regresar">‹</button>}<h2 style={{ flex: 1 }}>Punto de venta</h2></div>
+    <div className="section-pad"><QuienCobra {...{ eventos, sello, add, llaveFallas: LLAVES.fallasCaja, onEntra: (c) => setCobra({ cajero: c, desde: Date.now(), ultimo: Date.now() }), onDesligar: desligar }} /></div>
+  </div>);
+  return (<div className="pos" onPointerDown={tocoLaCaja} onKeyDown={tocoLaCaja}>
+    <div className="top-bar no-print">{onClose && <button className="btn-ghost" onClick={onClose} aria-label="Regresar">‹</button>}<h2 style={{ flex: 1 }}>Punto de venta</h2>{cobrando && <button className="btn btn-sm" style={{ width: "auto", minHeight: 40 }} aria-label={`Cobra ${cobrando.nombre}. Cambiar de persona`} onClick={() => setCobra(null)}>Cobra: {cobrando.nombre} · Cambiar</button>}{onSalir && <button className="btn btn-sm" style={{ width: "auto" }} onClick={onSalir}>Salir</button>}</div>
     <div className="section-pad">
       <div className="tabs-pill no-print" role="tablist" aria-label="Partes del punto de venta">
         {pestanas.map(([v, lb]) => <button key={v} role="tab" aria-selected={tab === v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => cambia(v)}>{lb}</button>)}
@@ -82,6 +99,8 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
       {tab === "compras" && <Compras {...{ eventos, catalogo, hoy, add, sello, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "existencias" && <Existencias {...{ eventos, catalogo, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "caja" && <Caja {...{ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
+      {tab === "caja" && <CobradoPorPersona {...{ eventos, hoy }} />}
+      {tab === "personal" && <PersonalDeCaja {...{ eventos, sello, add, puedeLigar: cuenta?.role === "bodega" && !cuenta?.vista, ligada: cajaLigada(ligada, cuenta), llaveCaja: LLAVES.cajaBodega, cuenta, setHecho, dice, setDice }} />}
       {tab === "resumen" && <Resumen {...{ eventos, catalogo, hoy, add, sello, session, ingresos: data.ingresos, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "ventas" && <Ventas {...{ eventos, hoy, add, upd, sello, session, puede, negocio }} />}
       {tab === "nomina" && <NominaBodega {...{ eventos, negocio, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
@@ -91,6 +110,20 @@ export default function PuntoDeVenta({ data, add, upd, session, onClose, onSalir
       {tab === "negocio" && <Negocio {...{ eventos, negocio, add, sello, setHecho, dice, setDice }} />}
       {tab === "negocio" && session?.role === "admin" && <PasarDelPos {...{ eventos, add, sello, hoy, setHecho }} />}
     </div>
+  </div>);
+}
+
+// Lo que cobró cada quien HOY: de referencia (la caja es una sola y se cierra una vez). Sólo sale cuando cobró más de uno.
+function CobradoPorPersona({ eventos, hoy }) {
+  const l = porCajero(eventos, hoy);
+  if (l.length < 2) return null;
+  return (<div className="card" aria-label="Lo que cobró cada quien">
+    <div className="card-title">Lo que cobró cada quien hoy</div>
+    <div className="text-xs text-muted">De referencia: la caja es una sola y se cuenta una vez al cerrar.</div>
+    {l.map(x => <div key={x.id} className="flex-b text-sm" style={{ padding: "4px 0" }}>
+      <span><b>{x.nombre}</b> <span className="text-xs text-muted">· {x.tickets} {x.tickets === 1 ? "ticket" : "tickets"}{x.canceladas ? ` · ${x.canceladas} suyas canceladas` : ""}{x.cancelo ? ` · canceló ${x.cancelo}` : ""}</span></span>
+      <span>{fmt(x.total)} <span className="text-xs text-muted">(efectivo {fmt(x.efectivo)})</span></span>
+    </div>)}
   </div>);
 }
 

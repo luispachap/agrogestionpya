@@ -64,7 +64,7 @@ export function nuevoEvento({ id, tipo, cuando, fecha, capturado, quien, datos, 
   return {
     id: id || idDeEvento(tipo, cuando, azar), tipo, estado: VIGENTE,
     cuando: new Date(cuando).toISOString(), fecha, capturado: new Date(capturado || cuando).toISOString(),
-    quien: { id: quien.id, nombre: quien.nombre || "", rol: quien.rol || "" },
+    quien: { id: quien.id, nombre: quien.nombre || "", rol: quien.rol || "", ...(quien.porCuenta ? { porCuenta: quien.porCuenta } : {}) },
     origen, relacion, datos: datos || {},
   };
 }
@@ -142,7 +142,7 @@ export function cancelarEvento(evento, { motivo, quien, cuando }) {
   if (!estaVigente(evento)) return { ok: false, dice: "Ese registro ya no está vigente." };
   if (!String(motivo || "").trim()) return { ok: false, dice: "Para cancelar hay que decir por qué." };
   if (!quien?.id) return { ok: false, dice: "Falta quién cancela." };
-  return { ok: true, evento: { ...evento, estado: CANCELADO, cancelado: { motivo: String(motivo).trim(), por: { id: quien.id, nombre: quien.nombre || "" }, cuando: new Date(cuando).toISOString() } } };
+  return { ok: true, evento: { ...evento, estado: CANCELADO, cancelado: { motivo: String(motivo).trim(), por: { id: quien.id, nombre: quien.nombre || "", ...(quien.porCuenta ? { porCuenta: quien.porCuenta } : {}) }, cuando: new Date(cuando).toISOString() } } };
 }
 
 // Corregir: nace un evento nuevo que apunta al anterior, y el anterior queda

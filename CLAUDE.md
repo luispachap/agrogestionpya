@@ -1362,6 +1362,18 @@ Usuarios reales de la app:
   sesión (`abreEn`), la pestaña dice «Punto de venta» y se instala como «Punto de venta» (`public/manifest-pos.json`).
   Nunca da ni quita nada. Ojo: es otro origen, así que el teléfono guarda aparte su sesión y su cola: se entra otra vez
   ahí. Recorrido: `pruebas/puerta_pos_navegador.py` (10).
+- **`src/cajeros.js` + `pantallas/QuienCobra.jsx`: QUIÉN COBRA EN LA CAJA DE LA BODEGA (Luis, 16 dic: «una sola máquina,
+  una sola caja, como cinco personas»).** Quien administra la bodega da de alta a su gente desde su teléfono (Punto de
+  venta → «Personal de caja»: `bod_cajero`, baja con motivo `bod_cajero_cambio`, quitar un PIN olvidado
+  `bod_cajero_pin_borrar`). NO son trabajadores del rancho. La computadora de la caja se liga UNA vez con la cuenta de la
+  bodega (`LLAVES.cajaBodega`, vale sólo para ESA cuenta; un administrador no liga); ahí no se vende sin escoger quién
+  cobra y poner su PIN (la primera vez cada quien pone el suyo: `bod_cajero_pin` guarda SÓLO la huella PBKDF2; para
+  cambiarlo pide el de antes; seguidos o repetidos no; cinco mal = cinco minutos). Arriba dice «Cobra: X · Cambiar»; a
+  los 15 min sin tocar vuelve a preguntar. Lo hecho se firma con la persona a cuenta de la cuenta (`quienDe` con
+  `session.cajero` → `quien.porCuenta`, que `nuevoEvento` ya conserva). En la Caja, «Lo que cobró cada quien» (`porCajero`,
+  de referencia: la caja es una). Fuera de la caja el PIN no abre nada; desligar cierra la sesión. Benito sí puede vender
+  desde su teléfono con su cuenta (Luis). Un PIN de caja dice quién cobra en una máquina ya abierta por la cuenta: no es
+  la puerta. Recorrido: `pruebas/caja_personas_navegador.py` (19).
 - **`src/pdf.js`**: leer PDF. **Se carga con `import()` dinámico** — pesa ~365 kB
   y sale en su propio archivo, así que sólo lo baja quien abre un PDF. El
   tractorista que nada más captura diésel nunca lo descarga.
