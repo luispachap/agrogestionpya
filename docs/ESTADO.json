@@ -2143,7 +2143,7 @@
   {
    "que": "La app en app.agroselectos.com",
    "estado": "publicado",
-   "detalle": "Versión `bc52ddb` (16 dic; en la caja de la bodega cobran varias personas, cada quien con su PIN, y cada ticket queda a nombre de quien cobró)",
+    "detalle": "Versión `305081d` (16 dic; perfil de administración del rancho listo en la app, falta instalar su hoja en la base; proponer PIN ya evita los de agrónomos y cuadrillas)",
    "estado": "instalado",
    "detalle": "Instalada en producción el 8 de diciembre a las 9:05 de la noche, con Luis presente. Las siete huellas de producción iguales a las de la base probada; sin sesión no se lee nada (6 de 6). Por persona y conversación guarda hasta qué mensaje recibió y hasta cuál leyó, sin ningún texto; sólo marca quien participa, y una consulta excepcional no deja marca. «Recibido» es que su app lo bajó: con la app cerrada no se marca. Sin probar con teléfonos de verdad."
   },
