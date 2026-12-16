@@ -55,8 +55,12 @@ export async function armarBase({ con24 = true } = {}) {
     await db.query("insert into perfiles (id, nombre, rol) values ($1, $2, $3)",
       [CUENTAS[n], "Prueba " + n, rolViejo[n] || n]);
   if (con24) {
-    for (const h of HOJAS_NUEVAS) await db.exec(leerHoja(h));
-    await db.query("update perfiles set rol = 'superadmin' where id in ($1, $2)", [CUENTAS.luis, CUENTAS.migue]);
+    // Luis y Migue pasan a superadministradores en cuanto existe ese perfil (hoja 24), como pasó en el rancho: la
+    // hoja 66 no se instala sobre cuentas con el perfil viejo `admin`.
+    for (const h of HOJAS_NUEVAS) {
+      await db.exec(leerHoja(h));
+      if (h === "24-permisos-por-rol") await db.query("update perfiles set rol = 'superadmin' where id in ($1, $2)", [CUENTAS.luis, CUENTAS.migue]);
+    }
   }
   await db.exec("grant all on all tables in schema public to anon, authenticated;");
   // Datos sintéticos, uno por tabla sensible.

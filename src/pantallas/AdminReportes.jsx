@@ -166,6 +166,7 @@ function CierreDeMes({ data, add, session }) {
         <div className="text-xs text-muted">Es algo que se registró o se aclaró después. Las cifras del cierre no se cambian solas: o se reabre el mes y se cierra otra vez, o esto queda a la vista como ajuste.</div>
       </div>}
       {avisos.map((a, k) => <div key={k} className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{a}</div>)}
+      {!puede && add && s.estado !== "cerrado" && costo.rancho !== 0 && <div className="text-xs text-muted" style={{ marginTop: 8 }}>El cierre de mes lo firma quien tiene ese permiso (la superadministración, o a quien se le otorgue).</div>}
       {puede && s.estado !== "cerrado" && costo.rancho !== 0 && <>
         {s.estado === "reabierto" && <input className="inp" aria-label="Qué cambió en este cierre de mes" placeholder="Qué cambió respecto al cierre anterior" value={motivo} onChange={e => setMotivo(e.target.value)} style={{ margin: "8px 0" }} />}
         <button className="btn btn-accent" style={{ width: "100%", marginTop: 8 }} onClick={() => hacer(cerrarMes({ ...base(), costo, hoy, motivo, conciliacion: conc }))}>{s.estado === "reabierto" ? `Cerrar otra vez (versión ${s.cierres.length + 1})` : "Cerrar el mes"}</button>

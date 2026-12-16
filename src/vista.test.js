@@ -46,7 +46,8 @@ test("lo_capturado_en_una_vista_dice_que_cuenta_lo_hizo_de_verdad", () => {
 
 test("cada_perfil_que_se_ofrece_tiene_sus_pantallas_o_es_de_campo", () => {
   for (const p of PERFILES_DE_VISTA) assert.ok(p.catalogo || PANTALLAS_DE[p.rol] || p.rol === "bodega", p.rol);
-  assert.ok(!PERFILES_DE_VISTA.some(p => p.rol === "admin" || p.rol === "superadmin"));
+  assert.ok(!PERFILES_DE_VISTA.some(p => p.rol === "superadmin"), "superadministración es la vista propia");
+  assert.ok(PERFILES_DE_VISTA.some(p => p.rol === "admin"), "administración del rancho sí se puede ver (hoja 66)");
 });
 
 test("la_vista_no_se_guarda_ni_toca_la_base", () => {

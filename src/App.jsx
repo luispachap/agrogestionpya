@@ -1064,7 +1064,7 @@ function AppInner() {
   // Lo que la base dijo que puede la cuenta de este aparato. Se guarda para tenerlo sin señal; la que decide es la base.
   const [permisos, setPermisos] = useState(() => { try { return JSON.parse(localStorage.getItem(LLAVES.permisos) || "null"); } catch { return null; } });
   // Viendo como otro perfil no se ofrece lo sensible: ese perfil no lo tiene por serlo (la base decide con la cuenta real).
-  ponerPermisos(session?.vista ? { rol: session.role, operaciones: [] } : permisos);
+  ponerPermisos(session?.vista ? { rol: session.role, operaciones: [], vista: true } : permisos);
   const ponPermisos = useCallback((m) => { setPermisos(prev => (JSON.stringify(prev) === JSON.stringify(m) ? prev : m)); try { if (m) localStorage.setItem(LLAVES.permisos, JSON.stringify(m)); else localStorage.removeItem(LLAVES.permisos); } catch { /* sin espacio: se pregunta otra vez */ } }, []);
   // Cuando la base devuelve un evento ya sellado (al subirlo), el sello entra de una vez: no hay que esperar la siguiente bajada.
   useEffect(() => { cuandoSelle((ev) => setData(prev => { const j = juntarEventos(prev.eventos, [ev]); return j.cambiaron.length ? { ...prev, eventos: j.eventos } : prev; })); return () => cuandoSelle(null); }, [setData]);
@@ -1079,7 +1079,15 @@ function AppInner() {
     try {
       // De paso, el teléfono coteja su hora con la del servidor y guarda la diferencia.
       horaDelServidor().then(h => { if (!h.ok) return; const d = desfaseDe(h); if (d == null) return; const m = { desfase: d, cuando: Date.now() }; relojRef.current = m; setReloj(m); try { localStorage.setItem(LLAVES.reloj, JSON.stringify(m)); } catch { /* sin espacio: se queda en memoria */ } });
-      misPermisos().then(r => { if (r.ok) ponPermisos({ rol: r.rol, operaciones: r.operaciones }); }).catch(() => {});
+      misPermisos().then(r => {
+        if (!r.ok) return;
+        ponPermisos({ rol: r.rol, operaciones: r.operaciones });
+        // Si un superadministrador le cambió el perfil a esta cuenta (hoja 66), la app lo toma sin tener que salir.
+        if (session.cuenta && !session.vista && r.rol && (r.rol === "superadmin") !== !!session.superadmin) {
+          const nueva = sesionDeCuenta({ id: session.id, nombre: session.nombre, rol: r.rol });
+          if (nueva) setSession({ ...session, ...nueva });
+        }
+      }).catch(() => {});
       const a = cajonEventos.almacen.current;
       const desde = a ? await a.meta("marca_nube").catch(() => null) : null;
       const r = await leerEventosDesde(desde || null);

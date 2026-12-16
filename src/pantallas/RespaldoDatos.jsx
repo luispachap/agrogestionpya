@@ -9,7 +9,7 @@ import { Ic } from "../icons.jsx";
 import { vivos } from "../calculos";
 import { conSelloOriginal } from "../filas.js";
 import { loDeAntes, sobreDeRespaldo, revisarRespaldo, soloLoCapturado, LLAVES_ANTERIORES } from "../espacio.js";
-import { INITIAL, today, TABLAS_NUBE } from "../piezas.jsx";
+import { INITIAL, today, TABLAS_NUBE, permisosVivos } from "../piezas.jsx";
 
 /* ════════════ RESPALDO DE DATOS — ADMIN ════════════ */
 /* Exportar e importar toda la información en un archivo, para no perder
@@ -133,8 +133,9 @@ function RespaldoDatos({ data, crudos, setData, pendientes = 0, onClose }) {
             <input id="motivo-restauracion" className="inp" aria-label="Por qué se restaura" placeholder="Ej: se perdieron los registros del 19 de noviembre" value={motivo} onChange={e => setMotivo(e.target.value)} />
             <div className="text-xs text-muted" style={{ marginTop: 4 }}>Restaurar no cambia quién autorizó cada pago o cierre: lo conserva, y deja anotado quién restauró, cuándo y por qué.</div></div>}
           {restauraciones.length > 0 && <div className="text-xs text-muted mb-3 restauraciones-hechas"><b>Restauraciones hechas:</b>{restauraciones.map((r, i) => <div key={i}>{String(r.desde).slice(0, 10)} · «{r.motivo}» · {r.eventos} evento(s) recuperaron su autorización</div>)}</div>}
+          {supabaseListo && permisosVivos() && permisosVivos().rol !== "superadmin" ? <div className="text-sm text-muted">Restaurar un respaldo lo abre un superadministrador (queda anotado quién y por qué).</div> : <>
           <input ref={fileRef} type="file" accept="application/json,.json" onChange={importar} style={{ display: "none" }} />
-          <button className="btn btn-outline" disabled={subiendo} onClick={() => fileRef.current && fileRef.current.click()}><Ic e="📤" /> {subiendo ? "Subiendo a la nube…" : "Elegir archivo de respaldo"}</button>
+          <button className="btn btn-outline" disabled={subiendo} onClick={() => fileRef.current && fileRef.current.click()}><Ic e="📤" /> {subiendo ? "Subiendo a la nube…" : "Elegir archivo de respaldo"}</button></>}
         </div>
 
         {(() => {

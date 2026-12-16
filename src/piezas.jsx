@@ -6,7 +6,7 @@ import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./a
 import { comoSeInstala, hayAvisoDeInstalar, alCambiarInstalacion, pedirInstalacion, estaInstalada, estadoEnLaBarra, PERFIL_EN_LA_BARRA } from "./instalar.js";
 import { unico, idDeCosecha, registrosVivos, revisarCultivo } from "./calculos.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
-import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS } from "./eventos.js";
+import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "./eventos.js";
 import { ajusteVigente, cambiarAjuste, AJUSTES } from "./cuadrillas.js";
 import { recibirCompra, valuar as valuarEntrada, valorDelInventario, resumenDeAjustes as resumenDeAjustesAlm, costoDeConsumos as costoDeConsumosAlm } from "./movimientos.js";
 import { conciliarMaquinaria } from "./vehiculos.js";
@@ -890,7 +890,11 @@ export let PERMISOS = null;
 export const ponerPermisos = (p) => { PERMISOS = p; };
 export const permisosVivos = () => PERMISOS;
 // Las «sólo otorgadas» (mensajería, organización) no valen por ser superadministrador: la cuenta debe tenerlas dadas.
-export const puedeOp = (op) => (!supabaseListo ? undefined : !!PERMISOS && ((PERMISOS.rol === "superadmin" && !SOLO_OTORGADOS.includes(op)) || (PERMISOS.operaciones || []).includes(op)));
+// La administración del rancho (hoja 66) puede lo mismo, menos FUERA_DEL_ADMINISTRADOR (cambiar reglas, cerrar el mes), salvo otorgado.
+// En la vista de otro perfil no se ofrece nada sensible (`vista: true`).
+export const puedeOp = (op) => (!supabaseListo ? undefined : !!PERMISOS && ((PERMISOS.rol === "superadmin" && !SOLO_OTORGADOS.includes(op))
+  || (PERMISOS.rol === "admin" && !PERMISOS.vista && !SOLO_OTORGADOS.includes(op) && !FUERA_DEL_ADMINISTRADOR.includes(op))
+  || (PERMISOS.operaciones || []).includes(op)));
 // ¿Se ofrece el botón? Con base: el permiso de la cuenta. Sin base (un aparato suelto): el perfil con que se entró.
 export const seOfrece = (session, op) => { const p = puedeOp(op); return p === undefined ? session.role === "admin" : p; };
 export const NOMBRE_DE_OPERACION = { org_unidad: "Alta de área o equipo", org_unidad_cambio: "Cambio en un área o equipo", org_unidad_cierre: "Cierre de un área o equipo", org_cargo: "Responsable de una unidad", org_cargo_fin: "Fin de un responsable", org_adscripcion: "Persona en un equipo", org_adscripcion_fin: "Salida de un equipo", org_apoyo: "Apoyo temporal", act_actividad: "Actividad del catálogo", act_equivalencia: "Equivalencia de actividad", act_requisito: "Requisito de una actividad", salario_minimo: "Salario mínimo oficial", bono_personal: "Bono otorgado", pago_bono: "Pago de bono", cierre_semana: "Cierre de la semana", reapertura_semana: "Reapertura de la semana", confirmacion_pagos: "Confirmación de pagos", prestacion_determinada: "Prestación determinada", prestacion_saldo_inicial: "Saldo inicial de prestaciones",

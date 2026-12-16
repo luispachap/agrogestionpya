@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { fmt } from "../calculos";
 import { mandarFallos, leerFallos, fallosDeEsteAparato } from "../fallosRed.js";
 import { resumenDeFallos, CLASES as CLASES_DE_FALLO } from "../fallos.js";
+import { permisosVivos } from "../piezas.jsx";
+import { supabaseListo } from "../supabase";
 
 /* ════════════ LA BITÁCORA ════════════ */
 /* Quién hizo qué y cuándo. En Supabase esta tabla NO tiene política de update
@@ -57,6 +59,8 @@ function FallosDeLaApp() {
 function Bitacora({ data, onClose }) {
   const [filtro, setFiltro] = useState("");
   const [vista, setVista] = useState("bitacora");
+  // Los fallos de la app sólo los lee un superadministrador (hoja 59); a la administración del rancho no se le ofrece una lista que siempre saldría vacía.
+  const veFallos = !supabaseListo || !permisosVivos() || permisosVivos().rol === "superadmin";
   const todo = [...(data.auditoria || [])].sort((a, b) => String(b.cuando || b.fecha || "").localeCompare(String(a.cuando || a.fecha || "")));
   const filtrado = filtro
     ? todo.filter(r => JSON.stringify(r).toLowerCase().includes(filtro.toLowerCase()))
@@ -81,9 +85,9 @@ function Bitacora({ data, onClose }) {
       </div>
       <div className="tabs-pill">
         <button className={`tab-pill${vista === "bitacora" ? " active" : ""}`} onClick={() => setVista("bitacora")}>Movimientos</button>
-        <button className={`tab-pill${vista === "fallos" ? " active" : ""}`} onClick={() => setVista("fallos")}>Fallos de la app</button>
+        {veFallos && <button className={`tab-pill${vista === "fallos" ? " active" : ""}`} onClick={() => setVista("fallos")}>Fallos de la app</button>}
       </div>
-      {vista === "fallos" && <div className="section-pad"><FallosDeLaApp /></div>}
+      {vista === "fallos" && veFallos && <div className="section-pad"><FallosDeLaApp /></div>}
       {vista === "bitacora" && <div className="section-pad">
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
           Quién hizo qué y cuándo. <b>Esta bitácora sólo se agrega</b>: en la base de datos no

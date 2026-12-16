@@ -110,6 +110,8 @@ export const OPERACIONES = {
   // La cuenta de cada socio con el rancho (hoja 64): superadministración y Dirección la ven por serlo; a alguien más se le otorga.
   ver_cuenta_socios: "Ver la cuenta de los socios con el rancho (sueldos, pagos y descuentos de la familia), sin capturar",
 };
+// Lo que NO viene con ser administración del rancho (hoja 66: segregación de funciones; Luis, 16 dic). Se le puede otorgar.
+export const FUERA_DEL_ADMINISTRADOR = ["cambiar_reglas", "cerrar_mes"];
 export const SOLO_OTORGADOS = ["ver_evidencia", "supervisar_conversaciones", "configurar_organizacion", "consultar_banco_y_socios", "ver_cuenta_socios"];
 // Sin servidor (un aparato que no está conectado a ninguna nube, o las pruebas) no hay quién valide:
 // ahí mandan las reglas de la app. Con servidor, se exige el sello. Lo prende la app al arrancar.

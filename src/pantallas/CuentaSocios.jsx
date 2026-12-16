@@ -9,11 +9,11 @@ import { supabaseListo } from "../supabase.js";
 import { today, quienDe, puedeOp, seOfrece, permisosVivos, PorValidar } from "../piezas.jsx";
 import { cuentasDeSocios, ponerSueldo, pagarASocio, descontarASocio, lunesDe, MEDIOS_DE_PAGO_SOCIO, TIPOS_DE_SOCIO } from "../cuentaSocios.js";
 
-// ¿Esta cuenta ve la cuenta de los socios? Lo mismo que pregunta la base: superadministración, Dirección u otorgado.
+// ¿Esta cuenta ve la cuenta de los socios? Lo mismo que pregunta la base: superadministración, administración del rancho (hoja 66), Dirección u otorgado.
 export const veCuentaSocios = (session) => {
   if (!supabaseListo) return session?.role === "admin" || session?.role === "dueno";
   const p = permisosVivos();
-  return !!p && (p.rol === "superadmin" || p.rol === "dueno" || (p.operaciones || []).includes("ver_cuenta_socios"));
+  return !!p && (p.rol === "superadmin" || p.rol === "admin" || p.rol === "dueno" || (p.operaciones || []).includes("ver_cuenta_socios"));
 };
 
 export default function CuentaSocios({ data, add, upd, session, onClose }) {
@@ -54,13 +54,13 @@ export default function CuentaSocios({ data, add, upd, session, onClose }) {
   return (<div>
     <div className="top-bar"><button className="btn-ghost" onClick={onClose} aria-label="Regresar">‹</button><h2>Cuenta de los socios</h2></div>
     <div className="section-pad">
-      {!ve ? <div className="card"><div className="text-sm">La cuenta de los socios la ven la superadministración y Dirección. A alguien más se la da un superadministrador en Arranque → Cuentas («Ver la cuenta de los socios»).</div></div> : <>
+      {!ve ? <div className="card"><div className="text-sm">La cuenta de los socios la ven la administración y Dirección. A alguien más se la da un superadministrador en Arranque → Cuentas («Ver la cuenta de los socios»).</div></div> : <>
       <PorValidar data={data} tipos={TIPOS_DE_SOCIO} />
       <div className="card">
         <div className="text-sm">Lo que cada quien gana por semana se va generando solo cada sábado, se trabaje lo que se trabaje. Aquí se anota lo que se le pagó y, si alguien lo decide, un descuento con su motivo. Lo que se le debe se calcula. Es gasto general del rancho: no se carga a ninguna parcela.</div>
         {cuentas.length > 0 && <div className="flex-b" style={{ marginTop: 8 }}><span className="text-sm">Se les debe en total</span><b aria-label="Total que se les debe">{fmt(totalDebe)}</b></div>}
         {cuentas.length > 0 && <div className="flex-b"><span className="text-xs text-muted">Sueldos generados en {anio} (gasto)</span><span className="text-xs">{fmt(costoAnio)}</span></div>}
-        <div className="text-xs text-muted" style={{ marginTop: 6 }}>La ven la superadministración, Dirección y quien tenga el permiso otorgado; a ningún otro teléfono le llega.</div>
+        <div className="text-xs text-muted" style={{ marginTop: 6 }}>La ven la administración (superadministración y administración del rancho), Dirección y quien tenga el permiso otorgado; a ningún otro teléfono le llega.</div>
       </div>
       {hecho && <div className="card" role="status" style={{ borderColor: "var(--safe)" }}><div className="text-sm">{hecho}</div></div>}
 

@@ -1,7 +1,8 @@
 // La pantalla «ArranqueLimpio» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { useState, useEffect, useCallback } from "react";
-import { OPERACIONES, SOLO_OTORGADOS } from "../eventos.js";
+import { OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "../eventos.js";
+import { preguntar, pedirTexto } from "../avisar.js";
 import { contar as registrarConteo, instanteDe } from "../movimientos.js";
 import { supabase, supabaseListo } from "../supabase";
 import { revisarAlta } from "../acceso.js";
@@ -127,7 +128,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
   const invitar = async () => {
     const correo = inv.correo.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo) || !inv.nombre.trim()) { setMsg({ tipo: "err", txt: "Falta el nombre o el correo no es válido." }); return; }
-    if (inv.rol === "superadmin" && !window.confirm(`Vas a invitar a ${inv.nombre} como SUPERADMINISTRADOR: podrá todo lo que puedes tú. ¿Seguro?`)) return;
+    if (inv.rol === "superadmin" && !(await preguntar(`Vas a invitar a ${inv.nombre} como SUPERADMINISTRADOR: podrá todo lo que puedes tú. ¿Seguro?`))) return;
     const { error } = await supabase.from("invitaciones").insert({ correo, nombre: inv.nombre.trim(), rol: inv.rol, invitado_por: session.id });
     if (error) { setMsg({ tipo: "err", txt: /duplicate/i.test(error.message) ? "Ese correo ya tiene una invitación." : `No se pudo invitar: ${error.message}` }); return; }
     setMsg({ tipo: "ok", txt: `Listo. Dile a ${inv.nombre} que abra la app, toque "Es mi primera vez" y cree su cuenta con ${correo}.` });
@@ -213,7 +214,24 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
     setMsg({ tipo: "ok", txt: `Inicio de operaciones declarado: ${inicio.fecha}.` }); refrescar();
   };
 
-  const ROLES_INVITAR = [["encargado", "Encargado"], ["finanzas", "Finanzas"], ["agronomo", "Agrónomo"], ["bodega", "Bodega (punto de venta)"], ["dueno", "Dirección (sólo ve)"], ["superadmin", "Superadministrador"]];
+  const ROLES_INVITAR = [["encargado", "Encargado"], ["finanzas", "Finanzas"], ["agronomo", "Agrónomo"], ["bodega", "Bodega (punto de venta)"], ["dueno", "Dirección"], ["admin", "Administración del rancho"], ["superadmin", "Superadministrador"]];
+  const NOMBRE_DE_PERFIL = Object.fromEntries(ROLES_INVITAR);
+  // Cambiar el perfil de una cuenta que ya existe (hoja 66: p. ej. pasar a administración del rancho). Sólo otra cuenta,
+  // con su porqué, y queda en la bitácora. La base sólo deja hacerlo a un superadministrador y nunca deja al rancho sin uno.
+  const [perfilNuevo, setPerfilNuevo] = useState({});
+  const cambiarPerfil = async (p) => {
+    const rol = perfilNuevo[p.id];
+    if (!rol || rol === p.rol) return;
+    if (!(await preguntar(`¿Cambiar a ${p.nombre} de ${NOMBRE_DE_PERFIL[p.rol] || p.rol} a ${NOMBRE_DE_PERFIL[rol] || rol}? Cambia lo que puede hacer en la app y en la base.`))) return;
+    const motivo = await pedirTexto("¿Por qué se cambia? (queda en la bitácora)", "");
+    if (motivo == null) return;
+    if (motivo.trim().length < 5) { setMsg({ tipo: "err", txt: "Escribe por qué se cambia el perfil (al menos unas palabras)." }); return; }
+    const { data: hecho, error } = await supabase.from("perfiles").update({ rol }).eq("id", p.id).select("id");
+    if (error || !hecho || hecho.length !== 1) { setMsg({ tipo: "err", txt: `No se pudo cambiar el perfil${error ? ` (${error.message})` : ""}.` }); return; }
+    add("auditoria", { fecha: today(), tabla: "perfiles", registroId: p.id, accion: "cambio_perfil", quien: session.nombre || session.id, rol: session.role, cuando: new Date().toISOString(), antes: { nombre: p.nombre, rol: p.rol }, despues: { rol }, motivo: motivo.trim() });
+    setMsg({ tipo: "ok", txt: `${p.nombre} ahora es ${NOMBRE_DE_PERFIL[rol] || rol}. En su teléfono cambia al volver a abrir la app.` });
+    setPerfilNuevo(v => ({ ...v, [p.id]: undefined })); refrescar();
+  };
   const paso = (hecho, texto, sub) => (
     <div className="list-item" style={{ cursor: "default" }}>
       <div className="li-icon"><Ic e={hecho ? "✅" : "⏳"} /></div>
@@ -246,7 +264,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
             <div className="text-xs text-muted mb-3">La operación empieza limpia: nada se copió de las pruebas anteriores. Lo que hay aquí es lo que ustedes capturen de hoy en adelante.</div>
             {opFalla && <div className="text-sm" style={{ color: "var(--gold)", marginBottom: 8 }}>{opFalla}</div>}
             {paso(!!op?.espacio, "Base conectada y sellada", op?.espacio ? `Espacio ${op.espacio}` : "No se sabe todavía")}
-            {paso(perfiles.filter(p => p.rol === "superadmin").length >= 2, "Dos superadministradores con cuenta propia", esSuper ? `${perfiles.filter(p => p.rol === "superadmin").length} hasta ahora · ${perfiles.length} cuenta(s) en total` : "Sólo lo ve un superadministrador")}
+            {paso(perfiles.filter(p => p.rol === "superadmin").length >= 1 && perfiles.filter(p => ["superadmin", "admin"].includes(p.rol)).length >= 2, "Administración con cuenta propia", esSuper ? `${perfiles.filter(p => p.rol === "superadmin").length} de superadministración · ${perfiles.filter(p => p.rol === "admin").length} de administración del rancho · ${perfiles.length} cuenta(s) en total` : "Sólo lo ve un superadministrador")}
             {paso((data.trabajadores || []).length > 0 && (data.parcelas || []).length > 0, "Catálogos", `${(data.parcelas || []).length} parcela(s) · ${(data.trabajadores || []).length} trabajador(es) · ${articulos.length} artículo(s) de almacén`)}
             {paso(articulos.length > 0 && articulos.every(a => yaContados.has(a.id)), "Inventario inicial por conteo físico", articulos.length ? `${articulos.filter(a => yaContados.has(a.id)).length} de ${articulos.length} artículos contados` : "Primero hay que dar de alta los artículos")}
             {paso(bolsas.length > 0 && bolsas.every(b => b.saldoInicial), "Saldos iniciales", bolsas.length ? `${bolsas.filter(b => b.saldoInicial).length} de ${bolsas.length} cuentas o cajas` : "Primero hay que dar de alta las cuentas en Socios y bolsas")}
@@ -272,9 +290,16 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
             <div className="card">
               <div className="card-title">Cuentas</div>
               <div className="text-xs text-muted mb-2">Cerrar la semana, determinar prestaciones, registrar pagos, decidir cómo se paga un día y cambiar reglas son permisos aparte: se dan cuenta por cuenta. Tener perfil de encargado no da ninguno, y un teléfono ligado a la cuenta de un encargado tampoco los hereda. La base los comprueba cada vez que recibe una de esas operaciones.</div>
-              {perfiles.map(p => <div key={p.id} className="text-sm" style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}><b>{p.nombre}</b> · {p.rol}
-                {p.rol === "superadmin" && <div className="text-xs text-muted">Puede todas las operaciones, menos las dos de mensajería, que se otorgan aparte:</div>}
-                {Object.entries(OPERACIONES).filter(([op]) => p.rol !== "superadmin" || SOLO_OTORGADOS.includes(op)).map(([op, texto]) => { const tiene = permisosOp.find(x => x.usuario === p.id && x.operacion === op && !x.revocado); return (
+              {perfiles.map(p => <div key={p.id} className="text-sm" style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}><b>{p.nombre}</b> · {NOMBRE_DE_PERFIL[p.rol] || p.rol}
+                {p.id !== session.id && <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
+                  <select className="inp" aria-label={`Perfil de ${p.nombre}`} style={{ flex: 1 }} value={perfilNuevo[p.id] || p.rol} onChange={e => setPerfilNuevo(v => ({ ...v, [p.id]: e.target.value }))}>
+                    {ROLES_INVITAR.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </select>
+                  {perfilNuevo[p.id] && perfilNuevo[p.id] !== p.rol && <button className="btn btn-outline" style={{ width: "auto" }} onClick={() => cambiarPerfil(p)}>Cambiar perfil</button>}
+                </div>}
+                {p.rol === "superadmin" && <div className="text-xs text-muted">Puede todas las operaciones, menos las que se otorgan aparte:</div>}
+                {p.rol === "admin" && <div className="text-xs text-muted">Ve y opera todo lo del rancho (pagos, préstamos, cierre de semana, prestaciones). No cambia reglas, no cierra el mes y no administra cuentas ni permisos. Lo de abajo se le puede otorgar:</div>}
+                {Object.entries(OPERACIONES).filter(([op]) => p.rol === "superadmin" ? SOLO_OTORGADOS.includes(op) : p.rol === "admin" ? (SOLO_OTORGADOS.includes(op) || FUERA_DEL_ADMINISTRADOR.includes(op)) : true).map(([op, texto]) => { const tiene = permisosOp.find(x => x.usuario === p.id && x.operacion === op && !x.revocado); return (
                   <label key={op} className="text-xs" style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
                     <input type="checkbox" aria-label={`${p.nombre}: ${texto}`} checked={!!tiene} onChange={async e => { const r = await cambiarPermiso(p.id, op, e.target.checked); if (!r.ok) setMsg({ tipo: "err", txt: `No se pudo cambiar el permiso (${r.mensaje}).` }); refrescar(); }} />
                     <span>{texto}{tiene ? <span className="text-muted"> · desde el {fechaLocal(new Date(tiene.otorgado))}, lo dio {perfiles.find(x => x.id === tiene.otorgado_por)?.nombre || "un administrador"}</span> : null}</span>

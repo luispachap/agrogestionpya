@@ -1374,6 +1374,14 @@ Usuarios reales de la app:
   de referencia: la caja es una). Fuera de la caja el PIN no abre nada; desligar cierra la sesión. Benito sí puede vender
   desde su teléfono con su cuenta (Luis). Un PIN de caja dice quién cobra en una máquina ya abierta por la cuenta: no es
   la puerta. Recorrido: `pruebas/caja_personas_navegador.py` (19).
+- **ADMINISTRACIÓN DEL RANCHO (hoja 66; Luis, 16 dic; `docs/ADMINISTRADOR-DEL-RANCHO.md`).** Segregación de funciones: el
+  perfil `admin` ve y opera todo lo del rancho como el superadministrador, MENOS cambiar reglas y cerrar el mes
+  (`FUERA_DEL_ADMINISTRADOR` en `eventos.js` = `fuera_del_administrador()` en la base; se le pueden otorgar) y menos lo
+  del sistema (cuentas, perfiles, permisos, topes, fallos, inicio, restaurar). En Cuentas se invita así o se le cambia
+  el perfil a otra cuenta (con porqué, a la bitácora); la cuenta lo toma sola. **Una pantalla o función que sea del
+  sistema y no de operar se guarda con `es_superadmin()` en la base y `permisosVivos().rol === "superadmin"` en la app;
+  una operación sensible nueva que NO deba venir con ser administración del rancho se agrega a las dos listas.**
+  Recorrido: `pruebas/administrador_navegador.py` (20); ataques: `pruebas/base/administrador.test.mjs`.
 - **`src/pdf.js`**: leer PDF. **Se carga con `import()` dinámico** — pesa ~365 kB
   y sale en su propio archivo, así que sólo lo baja quien abre un PDF. El
   tractorista que nada más captura diésel nunca lo descarga.

@@ -12,6 +12,8 @@ import { sesionDeCampo } from "./acceso.js";
 
 // Qué perfiles se pueden ver. Los de campo son UNA persona del catálogo: hay que decir cuál.
 export const PERFILES_DE_VISTA = [
+  // Administración del rancho (hoja 66): todo lo del rancho menos cuentas, permisos, reglas y cierre de mes.
+  { rol: "admin", nombre: "Administración del rancho" },
   { rol: "dueno", nombre: "Dirección" },
   { rol: "finanzas", nombre: "Finanzas" },
   { rol: "encargado", nombre: "Encargado" },

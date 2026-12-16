@@ -2,7 +2,7 @@
 // Cada prueba hace lo que haría un atacante: no usa la app, usa la base.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { armarBase, como, verdad, CUENTAS } from "./base.mjs";
+import { leerHoja, armarBase, como, verdad, CUENTAS } from "./base.mjs";
 
 let vieja, db;
 before(async () => { vieja = await armarBase({ con24: false }); db = await armarBase(); });
@@ -115,14 +115,19 @@ test("el_rancho_nunca_se_queda_sin_superadministrador", async () => {
   assert.equal((await como(sola, "luis", "delete from perfiles where id = $1", [CUENTAS.luis])).ok, false);
   assert.equal(await cuenta(sola, "select count(*) n from perfiles where rol = 'superadmin'"), 1);
 });
-test("el_rol_viejo_admin_queda_sin_nada_hasta_que_se_reasigne", async () => {
+test("una_cuenta_con_el_perfil_viejo_admin_detiene_la_primera_instalacion_de_la_hoja_66", async () => {
+  // Antes de la hoja 66, `admin` no tenía nada; con ella es administración del rancho. Quien lo traía de antes no
+  // debe amanecer pudiendo todo: la hoja no se instala hasta que se le cambie el perfil.
   const b = await armarBase();
+  await verdad(b, "drop function fuera_del_administrador()");
   await verdad(b, "insert into auth.users values ('00000000-0000-0000-0000-000000000050', 'viejo@prueba.invalid')");
   await verdad(b, "insert into perfiles (id, nombre, rol) values ('00000000-0000-0000-0000-000000000050', 'Cuenta vieja', 'admin')");
-  CUENTAS.viejo = "00000000-0000-0000-0000-000000000050";
-  assert.equal((await como(b, "viejo", "select * from egresos")).filas.length, 0);
-  assert.ok(negado(await como(b, "viejo", "delete from trabajadores")));
-  delete CUENTAS.viejo;
+  await assert.rejects(() => b.exec(leerHoja("66-administrador-del-rancho")), /perfil viejo/);
+  await verdad(b, "update perfiles set rol = 'encargado' where id = '00000000-0000-0000-0000-000000000050'");
+  await b.exec(leerHoja("66-administrador-del-rancho"));
+  // Ya instalada, volver a correrla no se detiene aunque haya administración del rancho.
+  await verdad(b, "update perfiles set rol = 'admin' where id = '00000000-0000-0000-0000-000000000050'");
+  await b.exec(leerHoja("66-administrador-del-rancho"));
 });
 test("ninguna_tabla_queda_sin_candado", async () => {
   const sin = await verdad(db, `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace

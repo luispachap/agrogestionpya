@@ -14,6 +14,7 @@ def cuenta(n, correo, nombre, rol):
 # Qué tipos de evento son sensibles: se lee del propio código, para que no se desfase.
 _raiz = pathlib.Path(__file__).parent.parent.parent
 SENSIBLES = json.loads(subprocess.run(["node", "-e", "import('./src/eventos.js').then(m => console.log(JSON.stringify(m.OPERACION_DE)))"], cwd=_raiz, capture_output=True, text=True).stdout or "{}")
+FUERA_DEL_ADMINISTRADOR = json.loads(subprocess.run(["node", "-e", "import('./src/eventos.js').then(m => console.log(JSON.stringify(m.FUERA_DEL_ADMINISTRADOR)))"], cwd=_raiz, capture_output=True, text=True).stdout or "[]")
 SOLO_OTORGADOS = json.loads(subprocess.run(["node", "-e", "import('./src/eventos.js').then(m => console.log(JSON.stringify(m.SOLO_OTORGADOS)))"], cwd=_raiz, capture_output=True, text=True).stdout or "[]")
 # Las columnas que de verdad tiene cada tabla, leídas de las hojas SQL. Antes esta nube aceptaba cualquier columna, y el
 # 24 nov ningún mensaje del chat subía a la base real («deQuien» se llama `dequien`) sin que ningún recorrido lo viera.
@@ -41,14 +42,15 @@ PERMISOS = _permisos()
 POR_OTRA_REGLA = {"auditoria", "preferencias", "perfiles", "invitaciones", "operacion", "restauraciones"}
 def puede(c, tabla, accion):
     if not c: return False
-    if c["rol"] == "superadmin" or tabla in POR_OTRA_REGLA: return True
+    # Como la hoja 66: la administración del rancho, en las tablas, igual que la superadministración.
+    if c["rol"] in ("superadmin", "admin") or tabla in POR_OTRA_REGLA: return True
     return bool(PERMISOS.get(c["rol"], {}).get(tabla, {}).get(accion))
 # LA LETRA CHICA (hoja 60), como la aplica el candado `cuidar_campos` de la base: `solo_cambia` = al corregir sólo cambian
 # esos campos (lo demás se queda como estaba, y lo que llega vacío no borra lo que había); `nunca_toca` = campos que ese
 # perfil no pone al dar de alta ni cambia al corregir. Un campo es una columna de la tabla o una llave dentro de `datos`.
 ALTA_ACEPTA_CORREGIR = set(PERMISOS.get("_alta_acepta_corregir") or [])
 def letra(c, tabla):
-    if not c or c["rol"] == "superadmin": return {}
+    if not c or c["rol"] in ("superadmin", "admin"): return {}
     return PERMISOS.get(c["rol"], {}).get(tabla, {}) or {}
 def con_letra_chica(c, tabla, nueva, vieja=None):
     l = letra(c, tabla); solo, nunca = l.get("solo_cambia"), l.get("nunca_toca")
@@ -117,9 +119,9 @@ class Nube:
     def ve_tipo(self, c, tipo):
         de_bodega = str(tipo or "").startswith("bod_")
         if c and c["rol"] == "bodega": return de_bodega
-        return (not de_bodega) or (bool(c) and c["rol"] in ("superadmin", "dueno"))
+        return (not de_bodega) or (bool(c) and c["rol"] in ("superadmin", "admin", "dueno"))
     def ve_socios(self, c):
-        return bool(c) and (c["rol"] in ("superadmin", "dueno") or "ver_cuenta_socios" in self.otorgados.get(c["id"], []))
+        return bool(c) and (c["rol"] in ("superadmin", "admin", "dueno") or "ver_cuenta_socios" in self.otorgados.get(c["id"], []))
     def sellar(self, f, c):
         viejo = self.t.setdefault("eventos", {}).get(f["id"])
         fila = {k: v for k, v in f.items() if k in ("id", "tipo", "fecha", "estado", "datos")}
@@ -135,7 +137,8 @@ class Nube:
         fila["actualizado"] = self.ahora()
         op = SENSIBLES.get(f.get("tipo"))
         if op and not viejo:
-            ok = op in self.otorgados.get(c["id"], []) or (c["rol"] == "superadmin" and op not in SOLO_OTORGADOS)
+            ok = (op in self.otorgados.get(c["id"], []) or (c["rol"] == "superadmin" and op not in SOLO_OTORGADOS)
+                  or (c["rol"] == "admin" and op not in SOLO_OTORGADOS and op not in FUERA_DEL_ADMINISTRADOR))
             dice = None if ok else "sin_permiso"
             # Como la base: un pago, un abono o un préstamo sin importe en `datos.monto` no se autoriza.
             if ok and PIDE_IMPORTE.get(f.get("tipo")):
@@ -227,8 +230,20 @@ class Nube:
             return J([l for l in self.lecturas.values() if c and self.participa(c, l["conversacion"])])
         if ruta.startswith("/rest/v1/rpc/"): return J(None)
         if ruta == "/rest/v1/perfiles":
+            import urllib.parse
+            ficha = lambda x: {"id": x["id"], "nombre": x["nombre"], "rol": x["rol"]}
+            m = re.search(r"[?&]id=eq\.([^&]+)", r.url); quien = urllib.parse.unquote(m.group(1)) if m else None
+            # Como la hoja 24: un superadministrador cambia el perfil de otra cuenta (y nunca deja al rancho sin uno).
+            if r.method == "PATCH":
+                obj = next((x for x in self.cuentas.values() if x["id"] == quien), None)
+                if not c or c["rol"] != "superadmin" or not obj: return J([])
+                nuevo = (cuerpo or {}).get("rol", obj["rol"])
+                if obj["rol"] == "superadmin" and nuevo != "superadmin" and not any(x["rol"] == "superadmin" and x["id"] != obj["id"] for x in self.cuentas.values()):
+                    return J({"code": "P0001", "message": "No se puede quitar al último superadministrador"}, 400)
+                obj["rol"] = nuevo; return J([ficha(obj)])
             objeto = "vnd.pgrst.object" in (r.headers.get("accept") or "")
-            fila = {"id": c["id"], "nombre": c["nombre"], "rol": c["rol"]} if c else None
+            if c and c["rol"] == "superadmin" and not objeto and not quien: return J([ficha(x) for x in self.cuentas.values()])
+            fila = ficha(c) if c else None
             return J(fila if objeto else ([fila] if fila else []))
         # Como la hoja 59: los fallos de la app se anotan con sesión; sólo el superadministrador los lee.
         if ruta == "/rest/v1/fallos":

@@ -1,7 +1,7 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { nuevoEvento, vigentes, exigirValidacion, validacionDe, sinValidar, juntarEventos, cancelarEvento, OPERACION_DE, SOLO_OTORGADOS, OPERACIONES, negado, SIN_PERMISO } from "./eventos.js";
+import { nuevoEvento, vigentes, exigirValidacion, validacionDe, sinValidar, juntarEventos, cancelarEvento, OPERACION_DE, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR, OPERACIONES, negado, SIN_PERMISO } from "./eventos.js";
 import { objetoAFila, filaAObjeto } from "./filas.js";
 import { registrarPago, pagosA, saldoDe } from "./pagos.js";
 import { cerrarSemana, estadoDeSemana } from "./cierres.js";
@@ -12,6 +12,11 @@ const A = { tipo: "trabajador", id: "t-ana", nombre: "Ana" };
 const pago = (azar) => registrarPago({ a: A, desde: "2026-11-16", hasta: "2026-11-22", monto: 500, medio: "efectivo", comprobante: "x", quien: ADMIN, cuando: c, fecha: HOY, azar }).evento;
 afterEach(() => exigirValidacion(false));
 
+test("lo_que_no_viene_con_ser_administracion_del_rancho_es_lo_mismo_en_la_app_y_en_la_base", () => {
+  const sql = readFileSync(new URL("../supabase/66-administrador-del-rancho.sql", import.meta.url), "utf8");
+  const m = sql.match(/select array\[([^\]]+)\]::text\[\]/);
+  assert.deepEqual(m[1].split(",").map(x => x.trim().replace(/'/g, "")), FUERA_DEL_ADMINISTRADOR);
+});
 test("la_lista_de_operaciones_sensibles_de_la_app_es_la_misma_que_la_de_la_base", () => {
   const sql = readFileSync(new URL("../supabase/42-revision-de-bonos.sql", import.meta.url), "utf8");
   const lista = sql.slice(sql.indexOf("insert into operaciones_sensibles"), sql.indexOf("on conflict (tipo)"));
