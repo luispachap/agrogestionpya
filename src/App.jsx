@@ -27,6 +27,7 @@ import { juntarFuentes } from "./indirectos.js";
 import { paraEmpezar } from "./arranque.js";
 import { preguntasDe, cuantasFaltan } from "./preguntas.js";
 // Encontrar las cosas: grupos, lo de cada perfil, lo anclado y lo que más se usa.
+import { puertaDe, abreEn } from "./puerta.js";
 import { TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas, PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
@@ -862,6 +863,14 @@ function AppInner() {
     } catch { /* ignorar */ }
   }, []);
   const [page, setPageRaw] = useState("home");
+  // Abierta por pos.agroselectos.com: quien puede abrir el punto de venta empieza ahí (src/puerta.js).
+  const puerta = useMemo(() => puertaDe(typeof location !== "undefined" ? location.hostname : ""), []);
+  const yaAbrioPuerta = useRef(false);
+  useEffect(() => {
+    if (!puerta) return;
+    document.title = "Punto de venta · Agroselectos";
+    const l = document.querySelector('link[rel="manifest"]'); if (l) l.setAttribute("href", "/manifest-pos.json");
+  }, [puerta]);
   const [navParam, setNavParam] = useState(null);
   const { online, pending, fallidas, queue, justSynced, reintentando, reintentarFallidas, procesarCola, sinCuenta, soltarOcupadas } = useOffline();
   // El cajón de fotos del teléfono se abre antes que nada.
@@ -1101,6 +1110,13 @@ function AppInner() {
   }, [online, data.archivos?.length, consumo]);
 
   const setPage = useCallback(p => { setPageRaw(p); setNavParam(null); }, []);
+  useEffect(() => {
+    if (!session) { yaAbrioPuerta.current = false; return; }
+    if (yaAbrioPuerta.current) return;
+    yaAbrioPuerta.current = true;
+    const p = abreEn(puerta, PANTALLAS_DE[session.role] || []);
+    if (p) setPage(p);
+  }, [session?.id, session?.role, puerta, setPage]);
   // Cambiar de pantalla empieza ARRIBA: sin esto se abría a media página (donde iba la anterior) y las pestañas de
   // la familia quedaban fuera de la vista (14 dic).
   // Va ANTES de pintar (useLayoutEffect): así, si la pantalla que se abre lleva a su formulario (scrollIntoView en su

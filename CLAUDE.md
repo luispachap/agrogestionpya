@@ -1357,6 +1357,11 @@ Usuarios reales de la app:
   piezas — y si el archivo principal ya es otro, AVISA. No recarga sola (borraría lo que se está escribiendo):
   «Actualizar» lo toca la persona. Lo que se sabe vive fuera del componente (`estadoDeVersion`) porque la entrada y la
   app son dos lugares del árbol. Prueba contra la versión compilada: `pruebas/version_navegador.py` (10).
+- **`src/puerta.js`: pos.agroselectos.com (Luis, 15 dic).** Es otra puerta al MISMO sitio, misma base y mismos
+  permisos (dominio del proyecto en Vercel). Abierta por `pos.*`, quien tiene la página `pos` empieza ahí una vez por
+  sesión (`abreEn`), la pestaña dice «Punto de venta» y se instala como «Punto de venta» (`public/manifest-pos.json`).
+  Nunca da ni quita nada. Ojo: es otro origen, así que el teléfono guarda aparte su sesión y su cola: se entra otra vez
+  ahí. Recorrido: `pruebas/puerta_pos_navegador.py` (10).
 - **`src/pdf.js`**: leer PDF. **Se carga con `import()` dinámico** — pesa ~365 kB
   y sale en su propio archivo, así que sólo lo baja quien abre un PDF. El
   tractorista que nada más captura diésel nunca lo descarga.

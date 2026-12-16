@@ -1,0 +1,44 @@
+{
+  "name": "Punto de venta · Agroselectos P&A",
+  "short_name": "Punto de venta",
+  "description": "Punto de venta de la bodega de Agroselectos P&A.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0C1207",
+  "theme_color": "#0C1207",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "share_target": {
+    "action": "/compartir",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "titulo",
+      "text": "texto",
+      "url": "liga",
+      "files": [
+        {
+          "name": "archivos",
+          "accept": [
+            "image/*",
+            "application/pdf",
+            "text/xml",
+            "application/xml",
+            ".xml"
+          ]
+        }
+      ]
+    }
+  },
+  "id": "/pos"
+}

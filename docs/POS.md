@@ -7,7 +7,7 @@ proveedores e inventario; la cuenta rancho ↔ bodega y los resultados; la gente
 factura; «Resumen»; pasar los datos del programa anterior. Sin probar: el ticket en la Epson y la foto del comprobante
 contra el almacén de archivos de verdad. Sustituye al programa de Pepe («P&A AGROSELECTOS POS PRO»), que
 vive en una sola computadora y no se puede modificar sin pagar. Va DENTRO de AgroGestión: misma app, misma
-base. La dirección (probable `pos.agroselectos.com`, otra puerta al mismo sitio) se pone al final.
+base. La dirección `pos.agroselectos.com` ya existe (15 dic): otra puerta al mismo sitio que abre en el punto de venta (`src/puerta.js`).
 
 ## El modelo (no se cambia sin Luis)
 
