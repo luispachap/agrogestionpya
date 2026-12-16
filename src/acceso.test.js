@@ -227,3 +227,13 @@ test("cerrar_sesion_en_un_telefono_no_cierra_la_cuenta_en_el_telefono_ligado_par
   // El único cierre en todos lados es a propósito: al cambiar la contraseña.
   assert.equal((app.match(/scope: "global"/g) || []).length, 1);
 });
+
+test("la_propuesta_de_pin_evita_tambien_el_de_un_agronomo_o_una_cuadrilla", async () => {
+  const { pinesOcupados, revisarAlta } = await import("./acceso.js");
+  const data = { trabajadores: [{ id: "t1", nombre: "A", pin: "5503" }], agronomos: [{ id: "g1", nombre: "B", pin: "5502" }], cuadrillas: [{ id: "c1", nombre: "C", pin: "5504" }], encargados: [{ id: "e1", nombre: "D", pin: "5501" }] };
+  const ocupados = pinesOcupados(data);
+  for (const pin of ["5501", "5502", "5503", "5504"]) {
+    assert.ok(ocupados.includes(pin), pin);
+    assert.equal(revisarAlta({ nombre: "Nuevo", pin, sueldo_dia: 300 }, data).ok, false, pin);
+  }
+});

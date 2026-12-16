@@ -176,6 +176,10 @@ const activos = (lista) => (Array.isArray(lista) ? lista : []).filter(p => p && 
 // Todas las personas que entran con PIN, cada una con su rol. El rol sale de en qué catálogo está, no de lo que diga nadie.
 const conPin = (data) => Object.entries(CATALOGO_POR_ROL).filter(([rol]) => rol !== "externo").flatMap(([rol, cat]) => activos(data?.[cat]).map(p => ({ rol, p })));
 
+// Los PIN que ya tiene alguien, en los MISMOS catálogos que revisa `revisarAlta`: proponer uno nuevo tiene que evitar
+// exactamente los que guardar va a rechazar (proponer el de un agrónomo dejaba a toda la sentada sin guardar).
+export const pinesOcupados = (data) => conPin(data).map(x => x.p.pin).filter(x => x != null && String(x).trim() !== "").map(x => String(x).trim());
+
 /**
  * Antes de dar de alta (o de cambiarle el PIN) a alguien: que tenga nombre y que su PIN sirva.
  * Un PIN repetido deja SIN ENTRAR a los dos que lo comparten, así que no se guarda; sin PIN sí se puede dar de alta

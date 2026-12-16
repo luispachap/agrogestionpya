@@ -5,7 +5,7 @@ import { OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "../eventos
 import { preguntar, pedirTexto } from "../avisar.js";
 import { contar as registrarConteo, instanteDe } from "../movimientos.js";
 import { supabase, supabaseListo } from "../supabase";
-import { revisarAlta } from "../acceso.js";
+import { revisarAlta, pinesOcupados } from "../acceso.js";
 import { permisosDeTodos, cambiarPermiso } from "../dataApi";
 import { Ic } from "../icons.jsx";
 import { fmt, fechaLocal } from "../calculos";
@@ -22,7 +22,7 @@ function QueFaltaParaArrancar({ data, upd }) {
   const [puestos, setPuestos] = useState([]);   // [{ nombre, pin }] de esta sentada, para la hoja
   const sinPin = f.personas.filter(x => x.falta.includes("PIN"));
   const proponer = () => {
-    const ocupados = [...(data.trabajadores || []), ...(data.encargados || []), ...(data.cuadrillas || [])].map(x => x.pin).concat(Object.values(per).map(x => x.pin));
+    const ocupados = pinesOcupados(data).concat(Object.values(per).map(x => x.pin));
     const libres = sinPin.filter(x => !String(per[x.id]?.pin || "").trim()).map(x => x.id);
     const nuevos = proponerPines(libres, ocupados);
     setPer(a => { const b = { ...a }; for (const [id, pin] of Object.entries(nuevos)) b[id] = { ...b[id], pin }; return b; });
