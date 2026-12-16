@@ -1082,8 +1082,10 @@ function AppInner() {
       misPermisos().then(r => {
         if (!r.ok) return;
         ponPermisos({ rol: r.rol, operaciones: r.operaciones });
-        // Si un superadministrador le cambió el perfil a esta cuenta (hoja 66), la app lo toma sin tener que salir.
-        if (session.cuenta && !session.vista && r.rol && (r.rol === "superadmin") !== !!session.superadmin) {
+        // Si un superadministrador le cambió el perfil a esta cuenta entre superadministración y administración del
+        // rancho (hoja 66), la app lo toma sin tener que salir. Otro cambio de perfil se toma al volver a entrar (la base
+        // ya lo aplica desde ahora).
+        if (session.cuenta && !session.vista && (r.rol === "superadmin" || r.rol === "admin") && (r.rol === "superadmin") !== !!session.superadmin) {
           const nueva = sesionDeCuenta({ id: session.id, nombre: session.nombre, rol: r.rol });
           if (nueva) setSession({ ...session, ...nueva });
         }
