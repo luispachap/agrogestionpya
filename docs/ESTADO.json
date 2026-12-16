@@ -2143,7 +2143,7 @@
   {
    "que": "La app en app.agroselectos.com",
    "estado": "publicado",
-   "detalle": "Versión `19d92c9` (15 dic; categorías de gasto de la bodega que se quitan y se vuelven a poner, e Igual que la última vez en Gastos; completa las 41 funciones del programa anterior); batería completa limpia; 92 de 92 archivos idénticos a lo probado; 18/18 en teléfonos imitados y 6/6 sin sesión",
+   "detalle": "Versión `a241423` (16 dic; pos.agroselectos.com abre directo en el punto de venta y se instala como Punto de venta; mismo sitio, mismos datos y permisos)",
    "estado": "instalado",
    "detalle": "Instalada en producción el 8 de diciembre a las 9:05 de la noche, con Luis presente. Las siete huellas de producción iguales a las de la base probada; sin sesión no se lee nada (6 de 6). Por persona y conversación guarda hasta qué mensaje recibió y hasta cuál leyó, sin ningún texto; sólo marca quien participa, y una consulta excepcional no deja marca. «Recibido» es que su app lo bajó: con la app cerrada no se marca. Sin probar con teléfonos de verdad."
   },
