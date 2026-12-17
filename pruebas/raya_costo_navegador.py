@@ -140,7 +140,7 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="La dispersión que no viene en la raya").click(); pg.wait_for_timeout(200)
     pg.locator("#rc-disp").fill("PERSONA RAYA UNO, $1,000.00, 2026-01-12\nNADIE ASI, 500"); pg.get_by_role("button", name="Guardar la dispersión").click(); pg.wait_for_timeout(700)
     desp = datos(pg, "[d.costoRaya.total, d.costoRaya.dispersado]"); t = pg.locator("body").inner_text()
-    caso("la dispersión dicha se suma al costo sólo desde su semana, y dice quién no sale en la raya", antes[1] == 0 and desp[1] == 1000 and desp[0] == antes[0] + 1000 and "No salen en la raya con ese nombre: NADIE ASI" in t and "Dispersión estimada, sumada al costo: $1,000" in t, [antes, desp, plano(t)[:500]])
+    caso("la dispersión dicha se suma al costo sólo desde su semana, y dice quién no sale en la raya", antes[1] == 0 and desp[1] == 1000 and desp[0] == antes[0] + 1000 and "No salen en la raya con ese nombre: NADIE ASI" in t and "Dispersión sumada al costo: $1,000 (estimada)" in t, [antes, desp, plano(t)[:500]])
     pg.get_by_label("Quitar la dispersión de PERSONA RAYA UNO").click(); pg.wait_for_timeout(600)
     caso("quitarla la saca del costo", datos(pg, "d.costoRaya.dispersado") == 0)
     # Reportes: el cierre de mes lo enseña marcado.

@@ -729,7 +729,8 @@ export function bandejaDe(eventos = []) {
   for (const e of v) if (e.tipo === T_DOC.recibido) docs.set(e.id, { id: e.id, ...e.datos, estado: "recibido", fecha: e.fecha, recibido: e.cuando, recibio: e.quien?.nombre || "", intentos: 0, excepciones: [], n: {}, resumen: "" });
   for (const e of v) {
     const d = docs.get(e.datos?.docId); if (!d) continue;
-    if (e.tipo === T_DOC.leido && d.estado !== "incorporado" && d.estado !== "descartado") Object.assign(d, { estado: e.datos.estado, clase: e.datos.clase || d.clase, periodo: e.datos.periodo || null, resumen: e.datos.resumen || "", excepciones: e.datos.excepciones || [], uuid: e.datos.uuid || d.uuid || null,
+    // Una lectura nueva DESPUÉS de descartarlo lo vuelve a abrir (alguien quiso leerlo otra vez); la de antes no.
+    if (e.tipo === T_DOC.leido && d.estado !== "incorporado") Object.assign(d, { estado: e.datos.estado, clase: e.datos.clase || d.clase, periodo: e.datos.periodo || null, resumen: e.datos.resumen || "", excepciones: e.datos.excepciones || [], uuid: e.datos.uuid || d.uuid || null,
       n: e.datos.n || {}, duplicados: e.datos.duplicados || 0, sinLeer: e.datos.sinLeer || 0, total: e.datos.total || 0, intentos: e.datos.intento || d.intentos + 1, error: e.datos.error || "", duplicadoDe: e.datos.duplicadoDe || null, relacionadoCon: e.datos.relacionadoCon || null, leido: e.cuando,
       hojasSinReconocer: e.datos.hojasSinReconocer || 0, sinEntender: !!e.datos.sinEntender, ia: e.datos.ia || d.ia || null, cfdi: e.datos.cfdi || d.cfdi || null, iaMicrousd: (d.iaMicrousd || 0) + (Number(e.datos.ia?.microusd) || 0) });
     else if (e.tipo === T_DOC.incorporado) Object.assign(d, { estado: "incorporado", cuenta: e.datos.cuenta || {}, incorporado: e.cuando, incorporo: e.quien?.nombre || "", registros: e.datos.registros || [], lotes: e.datos.lotes || [], eventoIncorporacion: e.id });

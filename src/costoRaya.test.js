@@ -138,3 +138,22 @@ test("la_dispersion_que_no_viene_en_la_raya_se_suma_desde_su_semana_y_se_dice_es
   evs.push(dice({ ...pegado.ok[0], monto: 0 }, 2).evento);
   assert.equal(dispersionesDeRaya(evs).size, 0, "con cero se quita");
 });
+
+test("lo_dispersado_que_dice_la_lista_de_nomina_manda_sobre_lo_estimado_aunque_sea_cero", async () => {
+  const { decirDispersionDeRaya, dispersionesDeRaya } = await import("./costoRaya.js");
+  const { meterLista, dispersadoDeLaLista, listaDeLectura } = await import("./listaNomina.js");
+  const q = { id: "u", nombre: "Admin", rol: "admin" }, s = (i) => ({ quien: q, cuando: `2026-12-12T10:00:0${i}Z`, fecha: "2026-12-12" });
+  const evs = [decirDispersionDeRaya({ nombre: "PERSONA UNO", monto: 2000, ...s(1) }).evento, decirDispersionDeRaya({ nombre: "OTRA PERSONA", monto: 900, ...s(2) }).evento];
+  const lista = listaDeLectura({ lista_nomina: { periodo: "5 al 10 de enero 2026", notas: [], renglones: [
+    { nombre: "Persona Uno", sueldo: "3500", disperso: "2,395.00", faltas: "0", horas: "0", prestamo: "0", efectivo: "1105", nuevo_prestamo: "", a_mano: "", firmo: "si" },
+    { nombre: "Otra Persona", sueldo: "3500", disperso: "$ -", faltas: "0", horas: "0", prestamo: "0", efectivo: "3500", nuevo_prestamo: "", a_mano: "", firmo: "si" },
+  ] } });
+  evs.push(...meterLista({ lista, ...s(3) }).eventos);
+  const h = [pago(1, 1105), dia(1, "2026-01-06", "A08 SF3 AJO"), pago(2, 3500, "OTRA PERSONA"), dia(2, "2026-01-07", "A08 SF3 AJO")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas, dispersiones: dispersionesDeRaya(evs), dispersadoExacto: dispersadoDeLaLista(evs) });
+  assert.deepEqual(r.actividades.map(a => [a.trabajadorNombre, a.costoTotal, !!a._deRaya.estimado, !!a._deRaya.deLista]), [["PERSONA UNO", 3500, false, true], ["OTRA PERSONA", 3500, false, false]]);
+  assert.deepEqual([r.dispersado, r.dispersadoDeLista], [2395, 2395], "la lista dice cero para la otra persona: no se le suma la estimada");
+  // Fuera de la semana de la lista sigue la estimación.
+  const r2 = costoDeLaRaya({ historico: [{ ...pago(3, 1000), semana: { desde: "2026-01-12", hasta: "2026-01-17" }, fecha: "2026-01-17" }, dia(3, "2026-01-13", "A08 SF3 AJO")], catalogo: cat, ligas, parcelas, dispersiones: dispersionesDeRaya(evs), dispersadoExacto: dispersadoDeLaLista(evs) });
+  assert.deepEqual([r2.actividades[0].costoTotal, r2.actividades[0]._deRaya.estimado], [3000, true]);
+});

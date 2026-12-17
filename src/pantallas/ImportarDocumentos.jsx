@@ -13,6 +13,7 @@ import { fuentesPorDia, cotejar } from "../cotejo.js";
 import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "../cruceSat.js";
 import { fmt } from "../calculos";
 import RayaAlCosto from "./RayaAlCosto.jsx";
+import ListaDeNomina from "./ListaDeNomina.jsx";
 import { renglonesDelHistorico } from "../historicoLotes.js";
 // La raya semanal que trae lo PAGADO (la de 2026): se mete entera. Las de foto o las de 2024 siguen preguntando sus claves.
 const esRayaConPagos = (r) => r?.clase === "raya" && (r.propuestas || []).some(p => p.datos?.clase === "raya_pago");
@@ -537,6 +538,16 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
     setAbierto(null); setTab("costo");
     setAviso([`«${doc.nombre}» metido: ${c.cuenta.historico || 0} renglones de la raya. ${dichoDelAcomodo(a)}`]);
   };
+  // LA LISTA DE NÓMINA FIRMADA se mete de un toque (src/listaNomina.js): la semana, la foto como lista firmada y el
+  // documento como incorporado. Nada de pagos, abonos ni deudas.
+  const meterLaLista = (hacer) => {
+    const s = sello(), r = hacer({ quien: s.quien, cuando: s.cuando, fecha: s.fecha, azar: Math.random });
+    if (!r.ok) return r;
+    for (const e of r.eventos) add("eventos", e);
+    const { doc, resultado } = abierto; olvidarPropuesta(LLAVES.importacion, doc.id); setAbierto(null);
+    setAviso([`Lista de nómina metida (${r.eventos[0].datos.desde} al ${r.eventos[0].datos.hasta}, ${r.eventos[0].datos.renglones.length} personas). Lo dispersado ya cuenta exacto en «De la raya al costo»; los préstamos se ven en Personal → Préstamos.`]);
+    void resultado; return r;
+  };
   const descartar = () => {
     const r = descartarDocumento({ doc: abierto.doc, motivo, ...sello() });
     if (!r.ok) { setDice(r.dice); return; }
@@ -734,6 +745,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
             <div className="acc-row" style={{ marginTop: 6 }}><button onClick={async () => { const f = fecharRaya(abierto.resultado, abierto.dia || "", { historico, claves: catalogo, documento: abierto.doc.nombre }); if (!f.ok) { setDice(f.dice); return; } setDice(""); const antes = abierto.resultado.propuestas; await guardarPropuesta(LLAVES.importacion, abierto.doc.id, f.resultado);
               setAbierto(a => ({ ...a, resultado: f.resultado, marcadas: new Set(f.resultado.propuestas.filter((p, i) => p.accion !== "duplicado" && a.marcadas.has(antes[i].llave)).map(p => p.llave)) })); }}>Poner ese día a los renglones</button></div>
           </div>}
+          {abierto.resultado.clase === "lista_nomina" && abierto.resultado.lista && abierto.doc.estado !== "incorporado" && <ListaDeNomina key={abierto.doc.id} lista={abierto.resultado.lista} doc={abierto.doc} data={data} onMeter={meterLaLista} />}
           {esRayaConPagos(abierto.resultado) && abierto.doc.estado === "propuesto" && <div className="card" style={{ borderColor: "var(--accent)" }}>
             <div className="text-sm"><b>Es una lista de raya: no hace falta contestar nada.</b> «Meter todo» guarda sus {abierto.resultado.propuestas.filter(p => p.accion !== "duplicado").length} renglones y acomoda solo lo que ya se sabe: las claves como las dice la hoja, cada lugar a su parcela, cada persona y los ciclos. Lo que no se pueda, queda dicho en «De la raya al costo».</div>
             <button className="btn-accent" style={{ marginTop: 8 }} onClick={meterRaya}>Meter todo</button>
@@ -757,19 +769,21 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
         </>}
         {abierto.doc.ia && <div className="text-xs" style={{ color: abierto.doc.ia.confiable ? "var(--muted)" : "var(--gold)", marginTop: 8 }}>Leído con IA ({NIVELES_IA[abierto.doc.ia.nivel] || abierto.doc.ia.nivel}{abierto.doc.ia.deMemoria ? ", de memoria: no volvió a costar" : ""}) · este documento lleva {enDolares(abierto.doc.iaMicrousd ?? abierto.doc.ia.microusd)}. {abierto.doc.ia.confiable ? "No encontró nada dudoso; aun así, compáralo contra el papel antes de incorporarlo." : "Hay algo por revisar: lo propuesto llega sin marcar. Compáralo contra el papel y marca sólo lo que esté bien."}</div>}
         {abierto.doc.formato === "imagen" && abierto.doc.original && (abierto.doc.ia || necesitaIA(abierto.doc)) && <Foto src={abierto.doc.original} alt={`Original de ${abierto.doc.nombre}`} style={{ width: "100%", borderRadius: 10, marginTop: 8 }} />}
-        {(() => { const nec = necesitaIA(abierto.doc), ya = abierto.doc.ia; if (!abierto.doc.original || ["incorporado", "descartado"].includes(abierto.doc.estado) || (!nec && !ya)) return null;
+        {(() => { const nec = necesitaIA(abierto.doc), ya = abierto.doc.ia; if (!abierto.doc.original || abierto.doc.estado === "incorporado" || (!nec && !ya)) return null;
+          // Leída antes como nómina suelta (sin sus columnas) o descartada: se puede volver a leer como lista (cuesta otra vez).
+          const otraVez = ya && (ya.clase === "nomina" || abierto.doc.estado === "descartado");
           const tam = { imagenes: abierto.doc.formato === "imagen" ? 1 : abierto.doc.formato === "pdf" && !abierto.doc.sinEntender ? 3 : 0, caracteres: abierto.doc.formato === "imagen" ? 0 : 6000 };
           return (<div className="card" style={{ marginTop: 8 }}>
-            <div className="text-sm">{ya ? "¿No quedó bien? Se puede intentar con el nivel superior, que lee mejor y cuesta unas veinte veces más." : `${nec.porque} Se puede mandar a leer con IA.`}</div>
+            <div className="text-sm">{otraVez ? "Ahora la app ya lee las listas de nómina con todas sus columnas: se puede volver a leer." : ya ? "¿No quedó bien? Se puede intentar con el nivel superior, que lee mejor y cuesta unas veinte veces más." : `${nec.porque} Se puede mandar a leer con IA.`}</div>
             <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>{pe.dice}</div>
             <div className="acc-row">
-              {!ya && <button disabled={leyendoIA || !pe.seSabe || pe.agotado} onClick={() => leerEsteConIA("economico")}>{leyendoIA ? "Leyendo…" : `Leer con IA (hasta ${enDolares(costoMaximo("economico", tam))})`}</button>}
+              {(!ya || otraVez) && <button disabled={leyendoIA || !pe.seSabe || pe.agotado} onClick={() => leerEsteConIA("economico")}>{leyendoIA ? "Leyendo…" : `Leer con IA (hasta ${enDolares(costoMaximo("economico", tam))})`}</button>}
               {ya && ya.nivel !== "superior" && <button disabled={leyendoIA || !pe.seSabe || pe.agotado} onClick={() => leerEsteConIA("superior")}>{leyendoIA ? "Leyendo…" : `Intentar con el nivel superior (hasta ${enDolares(costoMaximo("superior", tam))})`}</button>}
             </div>
           </div>); })()}
         {dice && <div className="text-sm" style={{ color: "var(--red)", margin: "8px 0" }}>{dice}</div>}
         <div className="acc-row" style={{ marginTop: 10 }}>
-          {abierto.resultado && abierto.doc.estado === "propuesto" && !esRayaConPagos(abierto.resultado) && <button onClick={confirmar}>Incorporar lo marcado</button>}
+          {abierto.resultado && abierto.doc.estado === "propuesto" && !esRayaConPagos(abierto.resultado) && abierto.resultado.clase !== "lista_nomina" && <button onClick={confirmar}>Incorporar lo marcado</button>}
           {["error", "recibido", "por_revisar", "necesita_lectura"].includes(abierto.doc.estado) && abierto.doc.original && <button onClick={async () => { const d = abierto.doc; setAbierto(null); await releerVarios([d]); }}>Volver a leer</button>}
         </div>
         {!["incorporado", "descartado"].includes(abierto.doc.estado) && <div style={{ marginTop: 10 }}>

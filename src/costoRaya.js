@@ -156,7 +156,7 @@ export function quienPodriaSer(nombre, trabajadores = []) {
 }
 
 /* ── El cálculo ── */
-export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], desdeLaApp = null, dispersiones = new Map() } = {}) {
+export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], desdeLaApp = null, dispersiones = new Map(), dispersadoExacto = null } = {}) {
   // Para los lugares escritos sin número («CARRETERA»): qué cultivo tenía cada parcela en una fecha. Primero el ciclo del
   // Calendario; si no hay, lo que la propia raya dice de esa parcela por su código con número (CA1, CA2), con un mes de margen.
   const deLaRaya = ciclosDeLaRaya({ historico, catalogo, ligas });
@@ -170,7 +170,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   const pagos = historico.filter(h => h.clase === "raya_pago" && Number(h.monto) > 0);
   const dias = new Map();
   for (const h of historico) if (h.clase === "raya" && h.hoja && h.renglon) { const k = `${h.documento}|${h.hoja}|${h.renglon}`; if (!dias.has(k)) dias.set(k, []); dias.get(k).push(h); }
-  const actividades = [], noContado = []; let total = 0, dispersado = 0;
+  const actividades = [], noContado = []; let total = 0, dispersado = 0, dispersadoDeLista = 0;
   for (const p of pagos) {
     const k = `${p.documento}|${p.hoja}|${p.renglon}`, suyos = (dias.get(k) || []).filter(d => d.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
     const base = { documento: p.documento, hoja: p.hoja, renglon: p.renglon, semana: p.semana || null, nombre: p.contraparte, pagoSemana: Number(p.monto), soloEfectivo: true };
@@ -188,8 +188,11 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     if (/AGUINALDO/.test(texto)) { renglon(p.semana?.hasta || p.fecha, Number(p.monto), { parcelaId: null }, null, "Es el aguinaldo: costo de personal, de ninguna parcela."); continue; }
     if (!cuentan.length) { renglon(p.semana?.hasta || p.fecha, Number(p.monto), { parcelaId: null }, null, suyos.length ? "Todos sus días dicen falta o descanso: lo pagado no se puede poner en ningún día." : "Lo pagado no trae días escritos en ese renglón."); continue; }
     // Lo dispersado de esa semana (estimado) se suma a lo pagado y se reparte igual que el efectivo.
-    const extra = dispersionDe(p, dispersiones), pagado = sumarDinero(p.monto, extra);
-    if (extra > 0) { base.dispersion = extra; base.estimado = true; base.soloEfectivo = false; total = sumarDinero(total, extra); dispersado = sumarDinero(dispersado, extra); }
+    // Si la lista de nómina firmada de esa semana dice cuánto se le dispersó, vale ESO (exacto, aunque sea cero); si no,
+    // la estimación de siempre (src/listaNomina.js).
+    const exacto = typeof dispersadoExacto === "function" ? dispersadoExacto(p) : null;
+    const extra = exacto ?? dispersionDe(p, dispersiones), pagado = sumarDinero(p.monto, extra);
+    if (extra > 0) { base.dispersion = extra; base.estimado = exacto == null; if (exacto != null) base.deLista = true; base.soloEfectivo = false; total = sumarDinero(total, extra); dispersado = sumarDinero(dispersado, extra); if (exacto != null) dispersadoDeLista = sumarDinero(dispersadoDeLista, extra); }
     // Parejo entre sus días; pero si los días dicen cuánto costaron (cuadrilla «17X350», destajo «49X40»), en ESA proporción.
     const importes = cuentan.map(importeDelDia), conImporte = importes.some(x => x.monto > 0);
     const partes = repartirDinero(pagado, conImporte ? importes.map(x => x.monto) : cuentan.map(() => 1));
@@ -202,7 +205,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     });
   }
   const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
-  return { actividades, noContado, total, dispersado, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
+  return { actividades, noContado, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
 }
 export function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""); }
 function destinoDe(d, { catalogo, ligas, existe, nombre, cultivoDeParcela }) {

@@ -260,3 +260,12 @@ test("una_nota_sobre_un_documento_se_guarda_aparte_y_no_cambia_lo_leido", async 
   const b = bandejaDe([r0.evento, n.evento])[0];
   assert.deepEqual([b.nota.texto, b.nota.quien, b.estado], ["El pago que viene aquí es sólo el efectivo", "Admin", "recibido"]);
 });
+
+test("un_documento_descartado_se_vuelve_a_abrir_si_alguien_lo_lee_otra_vez", async () => {
+  const { bandejaDe, T_DOC } = await import("./importacion.js");
+  const ev = (tipo, cuando, datos, id) => ({ id: id || `${tipo}-${cuando}`, tipo, estado: "vigente", cuando, fecha: cuando.slice(0, 10), quien: { id: "u", nombre: "Admin" }, datos });
+  const evs = [ev(T_DOC.recibido, "2026-12-17T06:00:00Z", { huella: "h", nombre: "f.jpg" }, "doc-1"), ev(T_DOC.leido, "2026-12-17T06:01:00Z", { docId: "doc-1", estado: "propuesto" }), ev(T_DOC.descartado, "2026-12-17T06:02:00Z", { docId: "doc-1", motivo: "Se leyó mal" })];
+  assert.equal(bandejaDe(evs)[0].estado, "descartado");
+  evs.push(ev(T_DOC.leido, "2026-12-17T07:00:00Z", { docId: "doc-1", estado: "propuesto" }));
+  assert.equal(bandejaDe(evs)[0].estado, "propuesto");
+});

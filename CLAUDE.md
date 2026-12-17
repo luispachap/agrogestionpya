@@ -1077,6 +1077,19 @@ Usuarios reales de la app:
   «desde»; con cero se quita). `costoDeLaRaya({ dispersiones })` la suma a lo pagado de cada semana desde esa fecha y la
   reparte igual que el efectivo; cada renglón queda `_deRaya.estimado` (se supone igual cada semana, sacada de una lista de
   nómina) y el cierre de mes lo dice. No es un pago ni mueve dinero. **Los nombres e importes reales no van al código.**
+- **`src/listaNomina.js` + `pantallas/ListaDeNomina.jsx`: LA LISTA DE NÓMINA FIRMADA (Luis, 17 dic: «Migue me mandó esto… no
+  me lo leyó bien»; «que aprenda el formato»).** La hoja impresa del sábado (Empleado · Sueldo · Disperso · FAL · HOR · Préstamo ·
+  Efectivo · Nuevo préstamo · Firma) es la clase `lista_nomina` de `interpretar-documento`: la IA copia lo IMPRESO y aparte lo
+  corregido o anotado a mano (`a_mano`), y lo de abajo de la tabla en `notas`. No va por `proponer`: en la ventana del
+  documento sale la TABLA (lo que no cuadra —sueldo − disperso − préstamo ≠ efectivo—, lo negativo y lo escrito a mano va
+  marcado; se corrige ahí) y «Meter esta semana» deja `lista_nomina` (la semana revisada; otra de la misma semana la
+  reemplaza), `lista_firmada` (la foto) y `doc_incorporado`. **No crea pagos, abonos, préstamos ni gastos.** Lo dispersado
+  de la lista cuenta EXACTO en el costo de la raya de esa semana (`dispersadoDeLaLista` → `costoDeLaRaya({ dispersadoExacto })`,
+  manda sobre lo estimado aunque sea cero); préstamos y lo escrito a mano se ENSEÑAN en Personal → Préstamos
+  (`prestamosDeListas`; la foto se puede usar de evidencia en «Lo que ya debían»; la deuda la dice una persona); faltas y
+  horas, de referencia en «De la raya al costo». La respuesta del servidor cambió de forma (`FORMA_DOCUMENTO`): una lectura
+  guardada con la forma anterior no se reusa. Un documento descartado se vuelve a abrir si alguien lo lee otra vez.
+  Recorrido: `pruebas/lista_nomina_navegador.py` (13, IA de mentira, datos inventados).
 - **METER TODO DE UN TOQUE (Luis, 10 dic: «lo de las propuestas se me hace una aberración… mete todo tú»; `src/acomodoRaya.js`).**
   Una raya con lo PAGADO (la de 2026; `esRayaConPagos`) ya no pregunta claves ni enseña casillas: en la ventana del documento
   hay UN botón, «Meter todo», que incorpora todos sus renglones y acomoda lo que la app ya sabe (`acomodoDeLaRaya`): las

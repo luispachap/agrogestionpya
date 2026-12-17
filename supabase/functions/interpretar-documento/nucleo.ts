@@ -41,12 +41,18 @@ Tu trabajo es decir QUÉ ES el documento y copiar sus datos a los campos pedidos
 - "confianza": alta si todo se lee claro; media si hubo algo dudoso pero lo principal está; baja si la imagen está borrosa, cortada o no estás seguro de qué es.
 - Si no es un documento del rancho o no se entiende, clase "otro" o "ilegible", sin renglones.
 
-Clases: ticket (compra de mostrador), factura (factura impresa con datos fiscales), nota (nota o remisión sin impuestos), raya (libreta o lista de raya a mano con CLAVES: una persona por renglón y códigos cortos como A07, Bod, SF4), nomina (pagos al personal SIN claves: lista de raya, nómina), personal (lista de personas con puesto o sueldo, sin pagos), combustible (cargas de diésel o gasolina), actividades (trabajos en parcelas), gastos (relación de varios gastos o compras), proveedores (lista de proveedores), estado_cuenta (del banco), otro, ilegible.
+Clases: ticket (compra de mostrador), factura (factura impresa con datos fiscales), nota (nota o remisión sin impuestos), raya (libreta o lista de raya a mano con CLAVES: una persona por renglón y códigos cortos como A07, Bod, SF4), nomina (pagos al personal SIN claves: lista de raya, nómina), lista_nomina (la lista de nómina impresa con columnas Sueldo, Disperso, Préstamo, Efectivo y Firma), personal (lista de personas con puesto o sueldo, sin pagos), combustible (cargas de diésel o gasolina), actividades (trabajos en parcelas), gastos (relación de varios gastos o compras), proveedores (lista de proveedores), estado_cuenta (del banco), otro, ilegible.
 
 En "renglones" usa sólo los campos que apliquen y deja los demás vacíos:
 - ticket, factura, nota: un renglón por artículo (concepto, cantidad, unidad, importe). El proveedor, la fecha, el folio y el total van arriba.
 - raya: un renglón por persona. "nombre" como viene escrito (aunque sea un apodo). En "claves" copia TODOS los códigos cortos del renglón, TAL CUAL están escritos y en su orden, separados por " | " (ejemplo: "Ao7 | Bod"). NO los traduzcas, NO los corrijas, NO digas qué significan y NO decidas cuál es actividad y cuál es lugar: eso lo hace la app con su catálogo. Si un código no se lee claro, cópialo como lo ves y dilo en "avisos". "cultivo": si el renglón trae escrito un cultivo con PALABRA (casi siempre "Ajo"; también puede ser otro, como chile o frijol), cópialo ahí tal cual y NO lo pongas en "claves". OJO: "Ajo" escrito a mano (A-j-o, a veces parece "2jo" o "9jo") NO es el código "A07" ni ningún código: los códigos de actividad llevan NÚMEROS después de la A (A07, A27) y suelen ir en otra columna, antes del lugar; un mismo renglón puede traer las dos cosas ("A07 | Bod" y además "Ajo"). Nunca conviertas una palabra en un código ni un código en una palabra. Si en esa posición hay algo que no sabes si es "Ajo" u otra cosa, cópialo en "cultivo" como lo ves y dilo en "avisos". "observacion": palabras sueltas del renglón que no son código ni cultivo (por ejemplo "falta"). "importe": los números escritos APARTE, a la derecha del renglón (a veces con otro color, como 200 o 420), van en "importe" del renglón con el que están alineados; son tentativos, la app no los toma como pago. Si no queda claro a qué renglón corresponde un número, NO lo asignes y dilo en "avisos" con el número. Círculos, ceros sueltos, rayas o garabatos no son importes. El día o la fecha escritos arriba de la lista van en "fecha" del documento. No todas las columnas de una raya significan lo mismo en todos los renglones: no las fuerces. En una raya NO reportes como no leídos el emisor, el folio, el subtotal, el total ni la moneda: no aplican. Si de la fecha sólo se lee una parte, déjala vacía y di en "avisos" exactamente lo que sí se lee.
 - nomina: un renglón por persona (nombre, importe = lo que se le pagó, dias, puesto, fecha si la trae).
+- lista_nomina: la LISTA DE NÓMINA impresa del rancho, una tabla con columnas como Empleado, Sueldo, Disperso o Dispersado, FAL, HOR, Préstamo, Efectivo, Nuevo préstamo o Préstamos pedidos, y Firma. Para esta clase "renglones" va VACÍO y todo va en "lista_nomina":
+  · "periodo": el periodo tal como viene escrito arriba ("16 al 21 de noviembre 2026", "7 al 12 de Dic").
+  · un renglón por empleado, en su orden: "nombre" como viene; "sueldo", "disperso", "faltas" (columna FAL), "horas" (columna HOR), "prestamo" (columna Préstamo: lo que se le descuenta) y "efectivo" con lo IMPRESO en su columna ("$ -" es "0"; un importe negativo lleva su signo: "-400.00"); "nuevo_prestamo" = lo escrito en la columna de préstamo nuevo o pedido.
+  · Si a mano TACHARON un número y escribieron otro, en el campo va lo IMPRESO y en "a_mano" escribe qué cambiaron, con la columna: "efectivo: 1,400 tachado, escrito 1,900". Lo que escribieron a mano en el renglón sin tachar nada (Debo 31, 1500 Aguinaldo 3200, una flecha) también va en "a_mano", tal cual.
+  · "firmo": "si" si en su renglón hay firma o rúbrica, "no" si está vacío.
+  · Lo escrito a mano abajo de la tabla va en "notas", tal cual, un texto por renglón. No lo conviertas en renglones.
 - personal: nombre, puesto, importe = sueldo por día si lo trae, fecha = fecha de ingreso si la trae.
 - combustible: fecha, vehiculo, litros, importe.
 - actividades: fecha, concepto = la actividad, parcela, nombre, importe.
@@ -67,16 +73,23 @@ Tu trabajo NO es copiar los datos: es decir qué clase de hoja es, en qué rengl
 Responde solamente con el JSON pedido.`;
 
 const S = { type: "string" };
+export const FORMA_DOCUMENTO = "f2";
 const ESQUEMA_DOCUMENTO = {
   type: "object", additionalProperties: false,
-  required: ["clase", "confianza", "emisor", "fecha", "folio", "subtotal", "total", "moneda", "renglones", "no_se_leyo", "avisos"],
+  required: ["clase", "confianza", "emisor", "fecha", "folio", "subtotal", "total", "moneda", "renglones", "lista_nomina", "no_se_leyo", "avisos"],
   properties: {
-    clase: { type: "string", enum: ["ticket", "factura", "nota", "raya", "nomina", "personal", "combustible", "actividades", "gastos", "proveedores", "estado_cuenta", "otro", "ilegible"] },
+    clase: { type: "string", enum: ["ticket", "factura", "nota", "raya", "nomina", "lista_nomina", "personal", "combustible", "actividades", "gastos", "proveedores", "estado_cuenta", "otro", "ilegible"] },
     confianza: { type: "string", enum: ["alta", "media", "baja"] },
     emisor: S, fecha: S, folio: S, subtotal: S, total: S, moneda: S,
     renglones: { type: "array", items: { type: "object", additionalProperties: false,
       required: ["fecha", "nombre", "concepto", "cantidad", "unidad", "importe", "litros", "vehiculo", "parcela", "dias", "puesto", "claves", "cultivo", "observacion"],
       properties: { fecha: S, nombre: S, concepto: S, cantidad: S, unidad: S, importe: S, litros: S, vehiculo: S, parcela: S, dias: S, puesto: S, claves: S, cultivo: S, observacion: S } } },
+    // Sólo para la lista de nómina impresa (vacío en las demás clases: así no cuesta en un ticket).
+    lista_nomina: { type: "object", additionalProperties: false, required: ["periodo", "renglones", "notas"], properties: {
+      periodo: S, notas: { type: "array", items: S },
+      renglones: { type: "array", items: { type: "object", additionalProperties: false,
+        required: ["nombre", "sueldo", "disperso", "faltas", "horas", "prestamo", "efectivo", "nuevo_prestamo", "a_mano", "firmo"],
+        properties: { nombre: S, sueldo: S, disperso: S, faltas: S, horas: S, prestamo: S, efectivo: S, nuevo_prestamo: S, a_mano: S, firmo: S } } } } },
     no_se_leyo: { type: "array", items: S }, avisos: { type: "array", items: S },
   },
 };
@@ -140,7 +153,9 @@ export async function interpretar(c: Pedido, cuenta: string | null): Promise<Sal
   if (imagenes.some((i) => (i.base64 as string).length > MAX_BASE64_POR_IMAGEN || !/^image\/(jpeg|png|webp)$/.test(i.tipoMedio || ""))) return responder({ error: "imagen_no_valida", dice: "La imagen pesa demasiado o no es JPG, PNG ni WebP. La app debe reducirla antes de mandarla." }, 413);
 
   // ¿Ya se leyó este mismo documento con este nivel (o uno mejor)? Se devuelve eso: no cuesta.
-  const llaveMemoria = `${huella}:${modo}`;
+  // La forma de la respuesta cambió el 17 dic (la lista de nómina trae sus columnas): una lectura guardada con la forma
+  // anterior no sirve para la nueva, así que la llave lleva la versión de la forma.
+  const llaveMemoria = `${huella}:${modo}${modo === "documento" ? `:${FORMA_DOCUMENTO}` : ""}`;
   try {
     const niveles = nivel === "superior" ? "eq.superior" : "in.(economico,superior)";
     const r = await fetch(`${BASE}/rest/v1/uso_ia?select=resultado,modelo,nivel,microusd&funcion=eq.${FUNCION}&huella=eq.${llaveMemoria}&estado=eq.hecha&nivel=${niveles}&resultado=not.is.null&order=cuando.desc&limit=1`, { headers: cabServicio });

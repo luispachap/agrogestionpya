@@ -115,3 +115,17 @@ test("el_costo_maximo_se_dice_antes_de_gastar_y_el_presupuesto_se_dice_en_palabr
   assert.equal(estadoDelPresupuesto({ tope: 4000000, gastado: 4000000 }).agotado, true);
   assert.equal(estadoDelPresupuesto(null).seSabe, false, "si no se pudo consultar, no se manda nada");
 });
+
+test("una_lista_de_nomina_leida_con_ia_no_va_a_proponer_sino_a_su_tabla_para_revisarla", async () => {
+  const { resultadoConIA } = await import("./interpretacion.js");
+  const r = resultadoConIA({ id: "doc-1", nombre: "lista.jpg", huella: "a".repeat(64) }, { ok: true, modo: "documento", uso: { modelo: "claude-haiku-5-5", nivel: "economico", microusd: 900 }, lectura: { clase: "lista_nomina", confianza: "media", renglones: [], no_se_leyo: [], avisos: [], lista_nomina: { periodo: "16 al 21 de noviembre 2026", notas: [], renglones: [
+    { nombre: "Uno Inventado", sueldo: "3500", disperso: "$ -", faltas: "0", horas: "0", prestamo: "0", efectivo: "3500", nuevo_prestamo: "", a_mano: "", firmo: "si" },
+    { nombre: "Dos Inventado", sueldo: "3500", disperso: "$ -", faltas: "0", horas: "0", prestamo: "500", efectivo: "-400", nuevo_prestamo: "", a_mano: "", firmo: "no" },
+  ] } } });
+  assert.equal(r.resultado.clase, "lista_nomina");
+  assert.equal(r.resultado.estado, "propuesto");
+  assert.equal(r.resultado.propuestas.length, 0, "no son gastos ni renglones del histórico");
+  assert.deepEqual([r.resultado.lista.periodo.desde, r.resultado.lista.renglones.length], ["2026-11-16", 2]);
+  assert.match(r.resultado.resumen, /Lista de nómina del 2026-11-16 al 2026-11-21 · 2 personas · 1 para revisar/);
+  assert.equal(r.ia.confiable, false);
+});

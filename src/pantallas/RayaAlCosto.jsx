@@ -6,6 +6,7 @@ import { fmt, unico, sumarDinero, revisarParcela } from "../calculos.js";
 import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcelas } from "../claves.js";
 import { ciclosDeLaRaya, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer, dispersionesDeRaya, decirDispersionDeRaya, leerDispersionesPegadas } from "../costoRaya.js";
 import { siembraNueva } from "../ciclos.js";
+import { listasDeNomina } from "../listaNomina.js";
 import { avisar } from "../avisar.js";
 import { acomodoDeLaRaya, resumenDelAcomodo, dichoDelAcomodo } from "../acomodoRaya.js";
 
@@ -152,7 +153,7 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
       <div className="text-xs text-muted">Lo que se le pagó a cada persona cada semana se reparte entre sus días, y cada día va a donde dice su raya: a la parcela de ese lugar (y así al ciclo que tenía ESE día), a la bodega de su cultivo o a general. Lo que no se puede ubicar no se reparte a ojo: queda sin parcela hasta que digas qué es. <b>La raya trae sólo el efectivo</b>: lo dispersado por transferencia se dice abajo, como estimado; lo que no se diga no viene en la raya.</div>
       <div className="text-sm" style={{ marginTop: 8, display: "grid", gap: 2 }}>
         <div>Pagado en las rayas: <b>{fmt(totalPagado)}</b> ({pagos.length} pagos de {personas.length} personas)</div>
-        {costo?.dispersado > 0 && <div>Dispersión estimada, sumada al costo: <b>{fmt(costo.dispersado)}</b></div>}
+        {costo?.dispersado > 0 && <div>Dispersión sumada al costo: <b>{fmt(costo.dispersado)}</b>{costo.dispersadoDeLista > 0 ? ` (${fmt(costo.dispersadoDeLista)} exacta, de las listas de nómina; ${fmt(sumarDinero(costo.dispersado, -costo.dispersadoDeLista))} estimada)` : " (estimada)"}</div>}
         <div>Ya en una parcela: <b>{fmt(enParcela)}</b></div>
         <div>En la bodega, por cultivo: <b>{fmt(enBodega)}</b> · General: <b>{fmt(general)}</b></div>
         <div style={{ color: costo?.pendiente > 0 ? "var(--gold)" : undefined }}>Sin parcela todavía: <b>{fmt(costo?.pendiente || 0)}</b></div>
@@ -160,6 +161,21 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
       </div>
       <div className="text-xs text-muted" style={{ marginTop: 6 }}>Se ve en Reportes (cierre de mes y resultado por cultivo), marcado como de la raya.</div>
     </div>
+
+    {(() => { const listas = listasDeNomina(data.eventos || []); if (!listas.length) return null;
+      const nombreDe = new Map(trabajadores.map(t => [t.id, t.nombre]));
+      return <div className="card">
+        <button className="btn-ghost" style={{ width: "100%", textAlign: "left" }} aria-expanded={!!ver.listas} onClick={() => setVer(v => ({ ...v, listas: !v.listas }))}><b>Listas de nómina firmadas</b> · {listas.length} semana{listas.length === 1 ? "" : "s"} <span aria-hidden="true">{ver.listas ? "▾" : "▸"}</span></button>
+        <div className="text-xs text-muted">Lo dispersado que dicen estas listas cuenta EXACTO en el costo de esa semana (manda sobre lo estimado). Faltas y horas son de referencia.</div>
+        {ver.listas && listas.slice().reverse().map(l => <div key={l.id} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0", marginTop: 6 }}>
+          <div className="text-sm"><b>{l.desde} al {l.hasta}</b> · {l.renglones.length} personas · disperso {fmt(l.totales?.disperso || 0)} · efectivo {fmt(l.totales?.efectivo || 0)} · faltas {l.renglones.reduce((s, r) => s + (r.faltas || 0), 0)}</div>
+          <div style={{ overflowX: "auto" }}><table className="text-xs" style={{ borderCollapse: "collapse", minWidth: 520, width: "100%", marginTop: 4 }}>
+            <thead><tr>{["Persona", "Disperso", "Efectivo", "Préstamo", "Faltas", "Horas"].map(h => <th key={h} style={{ textAlign: "left", padding: "2px 6px" }}>{h}</th>)}</tr></thead>
+            <tbody>{l.renglones.map((r, i) => <tr key={i}><td style={{ padding: "2px 6px" }}>{nombreDe.get(r.trabajadorId) || r.nombre}{!r.trabajadorId ? " ·?" : ""}</td><td style={{ padding: "2px 6px" }}>{r.disperso == null ? "—" : fmt(r.disperso)}</td><td style={{ padding: "2px 6px" }}>{r.efectivo == null ? "—" : fmt(r.efectivo)}</td><td style={{ padding: "2px 6px" }}>{r.prestamo ? fmt(r.prestamo) : ""}</td><td style={{ padding: "2px 6px" }}>{r.faltas ?? ""}</td><td style={{ padding: "2px 6px" }}>{r.horas ?? ""}</td></tr>)}</tbody>
+          </table></div>
+          <div className="text-xs text-muted">Metida por {l.quien}{l.documento ? ` · de «${l.documento}»` : ""}</div>
+        </div>)}
+      </div>; })()}
 
     <div className="card">
       <button className="btn-ghost" style={{ width: "100%", textAlign: "left" }} aria-expanded={!!ver.disp} onClick={() => setVer(v => ({ ...v, disp: !v.disp }))}><b>La dispersión que no viene en la raya</b>{dispersiones.length ? ` · ${dispersiones.length} dichas` : ""} <span aria-hidden="true">{ver.disp ? "▾" : "▸"}</span></button>

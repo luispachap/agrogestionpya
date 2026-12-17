@@ -7,6 +7,7 @@ import { revisarAlta } from "../acceso.js";
 import { MEDIOS_DE_PAGO, abonar } from "../pagos.js";
 import { solicitarPrestamo, autorizarPrestamo, rechazarPrestamo, entregarPrestamo, saldoInicialDePrestamo, corregirSaldoInicial } from "../prestamos.js";
 import { Ic } from "../icons.jsx";
+import { prestamosDeListas } from "../listaNomina.js";
 import { fmt, estaCancelado } from "../calculos";
 import { today, estiloCancelado, SelloCancelado, BotonCancelar, nombreEjecutorAct, Foto, quienDe, puedeOp, seOfrece, revisaFicha, EditorRegistro } from "../piezas.jsx";
 
@@ -113,6 +114,13 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
                 {(data.trabajadores || []).filter(t => t.activo !== false).map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
               </select>
             </div>
+            {(() => { const x = prestamosDeListas(data.eventos || [], data.trabajadores || []).find(p => p.trabajadorId && p.trabajadorId === antes.trabajadorId); if (!x) return null;
+              return <div className="text-xs" style={{ border: "1px solid var(--border-soft)", borderRadius: 8, padding: 8, marginBottom: 8 }}>
+                <b>Según las listas de nómina firmadas:</b>
+                {x.semanas.map((w, i) => <div key={i}>{w.desde} al {w.hasta}: {w.abono ? `abonó ${fmt(w.abono)}` : "sin abono"}{w.nuevo ? ` · préstamo nuevo ${fmt(w.nuevo)}` : ""}{w.aMano ? ` · a mano: «${w.aMano}»` : ""}</div>)}
+                <div className="text-muted" style={{ marginTop: 4 }}>La app no saca de aquí lo que debe: lo dices tú. La foto de la última lista sirve de evidencia.</div>
+                {x.ultima?.foto && <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => setAntes(f => ({ ...f, evidencia: x.ultima.foto, fechaCorte: x.ultima.hasta, nota: f.nota || `Lista de nómina del ${x.ultima.desde} al ${x.ultima.hasta}` }))}>Usar la foto de esa lista y su fecha</button>}
+              </div>; })()}
             <div className="form-group"><label className="form-label" htmlFor="ant-m">Cuánto debía al corte ($)</label><input id="ant-m" type="number" inputMode="decimal" className="inp" value={antes.monto} onChange={e => setAntes(f => ({ ...f, monto: e.target.value }))} /></div>
             <div className="form-group"><label className="form-label" htmlFor="ant-f">Fecha de corte</label><input id="ant-f" type="date" className="inp" value={antes.fechaCorte} onChange={e => setAntes(f => ({ ...f, fechaCorte: e.target.value }))} /></div>
             <div className="form-group"><label className="form-label" htmlFor="ant-a">Abono acordado por semana ($, si lo hay)</label><input id="ant-a" type="number" inputMode="decimal" className="inp" value={antes.abonoSemanal} onChange={e => setAntes(f => ({ ...f, abonoSemanal: e.target.value }))} /></div>
@@ -124,6 +132,15 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
           </div>
         </div>
       )}
+      {tab === "prestamos" && !antes && !showPrest && seOfrece(session, "autorizar_prestamos") && (() => { const l = prestamosDeListas(data.eventos || [], data.trabajadores || []); if (!l.length) return null;
+        return <div className="section-pad"><div className="card">
+          <div className="card-title">Según las listas de nómina firmadas</div>
+          <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Lo que las listas dicen de préstamos: lo descontado cada semana, los préstamos nuevos y lo escrito a mano. No es deuda en la app hasta que se anota en «Lo que ya debían» o se entrega un préstamo.</div>
+          {l.map((x, i) => <div key={i} className="text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
+            <b>{x.nombre}</b>{!x.trabajadorId ? <span className="text-xs" style={{ color: "var(--gold)" }}> · sin decir quién es</span> : null}
+            <div className="text-xs">{x.semanas.map(w => `${w.desde}: ${w.abono ? `abonó ${fmt(w.abono)}` : "—"}${w.nuevo ? `, nuevo ${fmt(w.nuevo)}` : ""}${w.aMano ? `, «${w.aMano}»` : ""}`).join(" · ")}</div>
+          </div>)}
+        </div></div>; })()}
       {tab === "prestamos" && !antes && antesDice && <div className="section-pad"><div className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{antesDice}</div></div></div>}
 
       {tab === "cuadrillas" && showCuad && (
