@@ -32,7 +32,7 @@ export const FUNCIONES = {
   eldia: f("gente", "🌦", "El día", "Registrar el trabajo de hoy por cortes, el plan y el clima"),
   aldia: f("dinero", "🎯", "¿Alcanza?", "Y qué dejó de aparecer"),
   resumen: f("dinero", "📰", "Resumen", "Cómo va la semana"),
-  "panel-financiero": f("dinero", "💰", "¿Cómo vamos?", "Resumen del dinero"),
+  "panel-financiero": f("dinero", "💰", "¿Cómo vamos?", "La semana, el año y lo que se va a necesitar"),
   chat: f("gente", "💬", "Mensajes", "Con tu gente y con AgroGestión, el asistente del sistema"),
   // Campo
   "registrar-actividad": f("campo", "✏️", "Registrar actividad", "Lo que se hizo en campo"),
