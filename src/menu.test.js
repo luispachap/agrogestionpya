@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { todaLaApp } from "./todaLaApp.js";
 import {
-  GRUPOS, FUNCIONES, PANTALLAS_DE, RETIRADAS, destinoDe, PARTES_DE_COMO_VAMOS, DE_FABRICA, TOPE_BARRA, TOPE_INICIO, menuDe, menuAgrupado, pestanasDe, familiaDe, FAMILIAS, buscarEnMenu, prefsVacias, prefsDe, conPrefs,
+  GRUPOS, FUNCIONES, PANTALLAS_DE, RETIRADAS, destinoDe, PARTES_DE_COMO_VAMOS, REGISTRAR, paraRegistrar, conRegistrar, topeBarra, DE_FABRICA, TOPE_BARRA, TOPE_INICIO, menuDe, menuAgrupado, pestanasDe, familiaDe, FAMILIAS, buscarEnMenu, prefsVacias, prefsDe, conPrefs,
   ancladasDe, enBarraDe, barraDe, ENFOQUES, faltaEnfoque, elegirEnfoque, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, masUsadas,
   TARJETAS, estaQuitada, quitarTarjeta, ponerTarjeta, tarjetasPorVolver, buscarTarjetas,
 } from "./menu.js";
@@ -66,12 +66,13 @@ test("anclar_y_soltar_del_inicio_y_de_la_barra_con_su_tope", () => {
   assert.ok(ancladasDe("admin", p).includes("banco"));
   p = alternarInicio("admin", p, "banco").prefs;
   assert.ok(!ancladasDe("admin", p).includes("banco"));
-  assert.equal(enBarraDe("admin", p).length, TOPE_BARRA);
+  assert.equal(enBarraDe("admin", p).length, topeBarra("admin"));
+  assert.equal(topeBarra("admin"), 2, "con «+ Registrar» en medio caben dos");
   const lleno = alternarBarra("admin", p, "corrida");
   assert.ok(lleno.dice.includes("caben") && !enBarraDe("admin", lleno.prefs).includes("corrida"), "la barra llena avisa y no mete otro");
-  p = alternarBarra("admin", p, "inventario").prefs;
+  p = alternarBarra("admin", p, "nomina").prefs;
   p = alternarBarra("admin", p, "corrida").prefs;
-  assert.deepEqual(enBarraDe("admin", p), ["contabilidad", "nomina", "corrida"]);
+  assert.deepEqual(enBarraDe("admin", p), ["contabilidad", "corrida"]);
 });
 
 test("nadie_ancla_una_pantalla_que_no_es_de_su_perfil_aunque_venga_guardada", () => {
@@ -108,8 +109,8 @@ test("las_preferencias_son_de_cada_persona_en_el_mismo_telefono", () => {
 test("el_contador_y_el_capataz_abren_con_cosas_distintas_aunque_los_dos_puedan_todo", () => {
   const contador = elegirEnfoque(prefsVacias(), "dinero"), capataz = elegirEnfoque(prefsVacias(), "campo");
   assert.ok(faltaEnfoque("admin", prefsVacias()) && !faltaEnfoque("admin", contador) && !faltaEnfoque("agronomo", prefsVacias()));
-  assert.deepEqual(barraDe("admin", contador).map(x => x.id), ["contabilidad", "nomina", "banco"]);
-  assert.deepEqual(barraDe("admin", capataz).map(x => x.id), ["checador", "eldia", "papeles"]);
+  assert.deepEqual(barraDe("admin", contador).map(x => x.id), ["contabilidad", "nomina"]);
+  assert.deepEqual(barraDe("admin", capataz).map(x => x.id), ["checador", "eldia"]);
   assert.equal(menuDe("admin", contador)[0].id, "dinero");
   assert.equal(menuDe("admin", capataz)[0].id, "campo");
   assert.ok(ancladasDe("admin", capataz).includes("registrar-actividad") && !ancladasDe("admin", capataz).includes("contpaqi"));
@@ -292,7 +293,7 @@ test("lo_retirado_no_sale_en_el_menu_ni_en_las_pestanas_ni_en_el_buscador_y_su_d
 test("el_registro_del_dia_se_queda_en_la_tabla_por_cortes", () => {
   assert.equal(destinoDe("admin", "registro-masivo"), "eldia");
   assert.equal(destinoDe("encargado", "reparto"), "eldia");
-  assert.deepEqual(barraDe("encargado", prefsVacias()).map(x => x.id), ["checador", "eldia", "tareas"]);
+  assert.deepEqual(barraDe("encargado", prefsVacias()).map(x => x.id), ["checador", "eldia"]);
 });
 test("quien_tenia_anclada_una_retirada_se_queda_con_su_destino_sin_repetir", () => {
   const p = { ...prefsVacias(), inicio: ["registro-masivo", "reparto", "eldia", "resumen", "proyeccion"], barra: ["operacion", "panel-parcelas"] };
@@ -312,4 +313,16 @@ test("como_vamos_le_ensena_a_cada_perfil_solo_las_partes_que_ya_veia", () => {
   }
   assert.ok(!PARTES_DE_COMO_VAMOS.agronomo.includes("viene"), "el agrónomo no ve el pago estimado del personal");
   for (const rol of Object.keys(PANTALLAS_DE)) if (PANTALLAS_DE[rol].includes("panel-financiero")) assert.ok(PARTES_DE_COMO_VAMOS[rol], `${rol} abre ¿Cómo vamos? sin partes`);
+});
+
+// ── «+ Registrar» (Luis, 17 dic) ──
+test("registrar_ofrece_a_cada_quien_solo_lo_que_puede_abrir_y_cada_cosa_va_a_una_pantalla_que_existe", () => {
+  for (const x of REGISTRAR) assert.ok(FUNCIONES[x.pagina], x.pagina);
+  for (const rol of Object.keys(PANTALLAS_DE)) for (const g of paraRegistrar(rol)) for (const x of g.cosas) {
+    assert.ok(PANTALLAS_DE[rol].includes(x.pagina) && !destinoDe(rol, x.pagina), `${rol}: ${x.pagina}`);
+  }
+  assert.ok(!conRegistrar("trabajador") && !conRegistrar("bodega"), "la gente de campo tiene su propio inicio, la bodega su punto de venta");
+  assert.ok(!paraRegistrar("agronomo").some(g => g.cosas.some(x => x.pagina === "nomina")), "el agrónomo no paga al personal");
+  assert.equal(paraRegistrar("encargado")[0].cosas[0].pagina, "eldia", "lo primero es el trabajo de hoy");
+  for (const rol of Object.keys(PANTALLAS_DE)) assert.ok(enBarraDe(rol, prefsVacias()).length <= topeBarra(rol));
 });

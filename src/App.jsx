@@ -29,7 +29,7 @@ import { paraEmpezar } from "./arranque.js";
 import { preguntasDe, cuantasFaltan } from "./preguntas.js";
 // Encontrar las cosas: grupos, lo de cada perfil, lo anclado y lo que más se usa.
 import { puertaDe, abreEn } from "./puerta.js";
-import { menuPorSecciones, PARTES_DE_COMO_VAMOS, TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas, PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
+import { paraRegistrar, conRegistrar, topeBarra, menuPorSecciones, PARTES_DE_COMO_VAMOS, TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas, PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
 import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, revisarContrasenaNueva, AVISO_DE_ENLACE, esCorreo, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, debeCerrarse } from "./acceso.js";
@@ -1588,6 +1588,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
   const rolMenu = session?.role || "";
   const [menuTodas, setMenuTodas] = useState(() => { try { return JSON.parse(localStorage.getItem(LLAVES.menu) || "{}") || {}; } catch { return {}; } });
   const [menuAbierto, setMenuAbierto] = useState(null);   // null · "ver" · "acomodar"
+  const [registrarAbierto, setRegistrarAbierto] = useState(false);   // la hoja de «+ Registrar»
   const prefsMenu = useMemo(() => prefsDe(menuTodas, quienMenu), [menuTodas, quienMenu]);
   const cambiarPrefsMenu = useCallback((fn, esAcomodo = true) => {
     if (!quienMenu) return;
@@ -2064,14 +2065,20 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
         </div>
         {!clavado && <nav className="bottom-nav">
           {/* Con el menú completo a la vista, los atajos de la barra sobran: se queda Inicio. */}
-          {nav.filter(n => !(conMenu && pantallaAncha) || n.id === "home").map(n => (
+          {nav.filter(n => !(conMenu && pantallaAncha) || n.id === "home").flatMap((n, i) => [
+            // «+ Registrar» va en medio (después del primer acceso): todo lo que se puede registrar, desde cualquier lado.
             <button key={n.id} className={`bn-item${page === n.id ? " active" : ""}`} onClick={() => setPage(n.id)}>
               <span className="bn-icon"><Ic e={n.icon} /></span>
               <span className="bn-label">{n.label}</span>
               {n.id === "home" && isAdmin && pendBadge > 0 && <span className="bn-badge">{pendBadge}</span>}
               {n.id === "mis" && isTrab && tareasPend > 0 && <span className="bn-badge">{tareasPend}</span>}
-            </button>
-          ))}
+            </button>,
+            ...(conRegistrar(rolMenu) && i === (pantallaAncha && conMenu ? 0 : 1) ? [
+              <button key="registrar" className={`bn-item bn-registrar${registrarAbierto ? " active" : ""}`} aria-label="Registrar" onClick={() => setRegistrarAbierto(true)}>
+                <span className="bn-icon bn-mas">+</span>
+                <span className="bn-label">Registrar</span>
+              </button>] : []),
+          ])}
           {conMenu && (
             <button className={`bn-item${menuAbierto ? " active" : ""}`} onClick={() => setMenuAbierto("ver")}>
               <span className="bn-icon"><Ic name="menu" /></span>
@@ -2082,6 +2089,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           {conMenu && pantallaAncha && <MenuLateral rol={rolMenu} prefs={prefsMenu} pagina={page} onIr={setPage} />}
           {conMenu && pantallaAncha && ctxMenu.verComo && <div style={{ padding: "8px 10px" }}><VerComoOtroPerfil {...ctxMenu.verComo} /></div>}
         </nav>}
+        {registrarAbierto && !clavado && <QueRegistrar rol={rolMenu} onCerrar={() => setRegistrarAbierto(false)} onIr={(x) => { setRegistrarAbierto(false); irCon(x.pagina, x.tab ? { tab: x.tab } : null); }} />}
         {menuAbierto && !clavado && <MenuCtx.Provider value={ctxMenu}><MenuTodo acomodar={menuAbierto === "acomodar"} buscando={menuAbierto === "buscar"} /></MenuCtx.Provider>}
         {/* Un solo acceso: Mensajes. Ahí está la gente y, fijada arriba, la conversación con AgroGestión
             (lo que antes era «Dile a la app»). Sólo le sale a quien tiene mensajería. */}
@@ -2826,6 +2834,35 @@ function VerComoOtroPerfil({ data, entrar }) {
   );
 }
 
+// «+ Registrar»: todo lo que esta persona puede registrar, por grupo y dicho como se dice. Cada renglón abre la captura
+// de siempre (menu.js, REGISTRAR).
+function QueRegistrar({ rol, onCerrar, onIr }) {
+  const grupos = paraRegistrar(rol);
+  return (
+    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onCerrar(); }}>
+      <div className="modal-sheet mn-hoja" role="dialog" aria-label="¿Qué quieres registrar?">
+        <div className="flex-b" style={{ marginBottom: 8 }}>
+          <span className="card-title" style={{ marginBottom: 0, fontSize: 18 }}>¿Qué quieres registrar?</span>
+          <button className="acc-link" onClick={onCerrar}>Cerrar</button>
+        </div>
+        {grupos.map(g => (
+          <div key={g.grupo} className="mn-grupo abierto">
+            <div className="mn-st">{g.grupo}</div>
+            {g.cosas.map(x => (
+              <div key={x.pagina + (x.tab || "")} className="mn-fila">
+                <button className="mn-ir" onClick={() => onIr(x)}>
+                  <span className="mn-ic"><Ic e={FUNCIONES[x.pagina]?.icono || "✏️"} /></span>
+                  <span className="mn-tx"><span className="mn-n">{x.que}</span><span className="mn-s">{x.sub}</span></span>
+                </button>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function MenuLateral({ rol, prefs, pagina, onIr }) {
   const grupos = useMemo(() => menuPorSecciones(rol, prefs).filter(g => !g.oculto), [rol, prefs]);
   return (
@@ -2898,7 +2935,7 @@ function MenuTodo({ acomodar: empiezaAcomodando, buscando = false }) {
         <input className="inp" aria-label="Buscar una pantalla" autoFocus={buscando} placeholder="Buscar: nómina, banco, corrida…" value={q} onChange={e => setQ(e.target.value)} style={{ marginBottom: 12 }} />
         {acomodar && (
           <div className="mn-ayuda">
-            La <b>estrella</b> lo pone en tu inicio. <b>Barra</b> lo pone abajo (caben {TOPE_BARRA}, además de Inicio y Menú). <b>Esconder</b> quita de tu vista un grupo que no usas; buscando sigue saliendo. Es sólo tuyo{m.conCuenta ? " y te sigue a cualquier aparato donde entres con tu cuenta" : " y de este teléfono"}.
+            La <b>estrella</b> lo pone en tu inicio. <b>Barra</b> lo pone abajo (caben {topeBarra(m.rol)}, además de Inicio{conRegistrar(m.rol) ? ", Registrar" : ""} y Menú). <b>Esconder</b> quita de tu vista un grupo que no usas; buscando sigue saliendo. Es sólo tuyo{m.conCuenta ? " y te sigue a cualquier aparato donde entres con tu cuenta" : " y de este teléfono"}.
           </div>
         )}
         {acomodar && !hallados && PERFILES_CON_ENFOQUE.includes(m.rol) && (

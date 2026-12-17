@@ -36,7 +36,7 @@ with sync_playwright() as p:
     caso("en computadora el menú completo queda a la izquierda", pg.locator(".lat").count() == 1 and [x.lower() for x in pg.locator(".lat-gn").all_inner_texts()[:2]] == ["campo", "bodega y ajo"], pg.locator(".lat-gn").all_inner_texts())
     caja = pg.locator(".bottom-nav").bounding_box()
     caso("y es una columna, no una barra abajo", caja and caja["x"] < 5 and caja["height"] > 600 and caja["width"] < 300, caja)
-    caso("la barra ya no repite accesos: sólo Inicio y buscar", pg.locator(".bn-label").all_inner_texts() == ["Inicio", "Buscar y acomodar"], pg.locator(".bn-label").all_inner_texts())
+    caso("la barra ya no repite accesos: sólo Inicio, Registrar y buscar", pg.locator(".bn-label").all_inner_texts() == ["Inicio", "Registrar", "Buscar y acomodar"], pg.locator(".bn-label").all_inner_texts())
     caso("el menú de la izquierda trae cada sección con su título y cada pantalla con su renglón", "Almacén" in pg.locator(".lat-st").all_inner_texts() and pg.locator(".lat-f", has_text="Conteo y mermas").count() == 1, pg.locator(".lat-st").all_inner_texts())
     pg.locator(".lat-f", has_text="Conteo y mermas").first.click(); pg.wait_for_timeout(500)
     caso("un toque abre esa pantalla, marcada en el menú y sin pestañas arriba", pg.locator(".fam, .fam-p").count() == 0 and "Conteo y mermas" in " ".join(pg.locator(".lat-f.on").all_inner_texts()), pg.locator(".lat-f.on").all_inner_texts())

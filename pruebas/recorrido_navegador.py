@@ -7,7 +7,7 @@ Uso:  npx vite --port 5173 &   →   python3 pruebas/recorrido_navegador.py
 import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
 import hashlib, json, re, sys, pathlib
 from playwright.sync_api import sync_playwright
-URL = "http://localhost:5173/"
+URL = f"http://localhost:{__import__('os').environ.get('PUERTO', '5173')}/"   # PUERTO: para correrlo junto a la batería
 SRC = (pathlib.Path(__file__).parent.parent / "src" / "App.jsx").read_text(encoding="utf8")
 res = []
 def caso(n, ok, det=""): res.append(ok); print(("PASA  " if ok else "FALLA ") + n + (" — " + det if det else ""))

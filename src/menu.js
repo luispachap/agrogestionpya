@@ -215,7 +215,7 @@ export const DE_FABRICA = {
   agronomo: { barra: ["aplicaciones", "panel-parcelas", "indicaciones"], inicio: ["aplicaciones", "indicaciones", "calendario", "compras-insumos", "solicitudes", "variedades"] },
   bodega: { barra: [], inicio: [] },
   dueno: { barra: ["panel-financiero", "reportes", "panel-parcelas"], inicio: ["panel-financiero", "visitas", "tareas", "solicitudes", "mano-obra", "reportes", "panel-parcelas"] },
-  finanzas: { barra: ["solicitudes", "contabilidad", "nomina"], inicio: ["contabilidad", "mano-obra", "corrida", "nomina", "panel-financiero", "embarque", "terminados"] },
+  finanzas: { barra: ["contabilidad", "nomina", "solicitudes"], inicio: ["contabilidad", "mano-obra", "corrida", "nomina", "panel-financiero", "embarque", "terminados"] },
 };
 
 // A qué se dedica más cada administrador. Los dos superadministradores pueden
@@ -250,6 +250,44 @@ const fabricaDe = (rol, prefs) => {
 export const elegirEnfoque = (prefs, id) => (ENFOQUES.some(e => e.id === id) ? { ...prefs, enfoque: id, barra: null, inicio: null } : prefs);
 
 export const TOPE_BARRA = 3;     // más Inicio y Menú: cinco botones, lo que cabe en un teléfono
+
+// ── «+ REGISTRAR» (Luis, 17 dic: «que no se sabe dónde hacer nada ni qué hacer dónde»). UN botón en medio de la barra
+// de abajo, en toda la app, con TODO lo que esa persona puede registrar, dicho como se dice («Un riego», «Un gasto»).
+// Cada renglón abre la MISMA captura de siempre: no hay otra forma de guardar nada. Sólo sale lo que su perfil puede
+// abrir. Con el botón en medio, a la barra le caben dos accesos además de Inicio y Menú (cinco botones en total).
+export const REGISTRAR = [
+  { grupo: "En el campo", que: "El trabajo de hoy", sub: "Quién trabajó dónde, por cortes", pagina: "eldia", tab: "cortes" },
+  { grupo: "En el campo", que: "Una actividad con insumos o máquina", sub: "Una por una", pagina: "registrar-actividad" },
+  { grupo: "En el campo", que: "Una aplicación", sub: "Fertirriego o tratamiento", pagina: "aplicaciones" },
+  { grupo: "En el campo", que: "Un riego", sub: "Horas de bomba", pagina: "riego" },
+  { grupo: "En el campo", que: "Una revisión de parcela", sub: "Con fotos", pagina: "visitas" },
+  { grupo: "En el campo", que: "Lo que salió por báscula", sub: "Pesadas y categorías", pagina: "salidas" },
+  { grupo: "En el campo", que: "Un problema en el cultivo", sub: "Una incidencia", pagina: "reporte" },
+  { grupo: "Gente", que: "Una tarea para alguien", sub: "Encargos y pendientes", pagina: "tareas" },
+  { grupo: "Gente", que: "Una cuadrilla del día", sub: "Quién vino y cómo cobran", pagina: "cuadrillas-dia" },
+  { grupo: "Gente", que: "Un pago al personal", sub: "La semana de cada quien", pagina: "nomina" },
+  { grupo: "Dinero", que: "Un gasto o un ingreso", sub: "Lo que entra y lo que sale", pagina: "contabilidad" },
+  { grupo: "Dinero", que: "Una salida de caja chica", sub: "Con qué fue", pagina: "caja" },
+  { grupo: "Dinero", que: "Un ticket o una factura", sub: "Con foto o el XML", pagina: "papeles" },
+  { grupo: "Almacén y compras", que: "Pedir una compra", sub: "Lo que hace falta", pagina: "solicitudes" },
+  { grupo: "Almacén y compras", que: "Un insumo que ya se compró", sub: "Entra al almacén", pagina: "compras-insumos" },
+  { grupo: "Almacén y compras", que: "Una entrega del almacén", sub: "Quién se lleva qué", pagina: "entregas" },
+  { grupo: "Bodega y ajo", que: "Una corrida de ajo", sub: "Encajado por calibre", pagina: "corrida" },
+  { grupo: "Bodega y ajo", que: "Una venta en la bodega", sub: "Punto de venta", pagina: "pos" },
+];
+export const PERFILES_CON_REGISTRAR = ["admin", "encargado", "agronomo", "dueno", "finanzas"];
+// Lo que ESTA persona puede registrar, por grupo y en orden.
+export function paraRegistrar(rol) {
+  if (!PERFILES_CON_REGISTRAR.includes(rol)) return [];
+  const ok = new Set(permitidas(rol)); const grupos = [];
+  for (const x of REGISTRAR.filter(x => ok.has(x.pagina))) {
+    const g = grupos.find(g => g.grupo === x.grupo) || (grupos.push({ grupo: x.grupo, cosas: [] }), grupos[grupos.length - 1]);
+    g.cosas.push(x);
+  }
+  return grupos;
+}
+export const conRegistrar = (rol) => paraRegistrar(rol).reduce((n, g) => n + g.cosas.length, 0) >= 2;
+export const topeBarra = (rol) => (conRegistrar(rol) ? 2 : TOPE_BARRA);
 export const TOPE_INICIO = 12;
 
 export const RENOMBRADAS = { dictado: "chat" };
@@ -364,7 +402,7 @@ export function prefsDe(todas, quien) {
 export const conPrefs = (todas, quien, prefs) => (quien ? { ...(todas || {}), [quien]: prefs } : (todas || {}));
 
 export const ancladasDe = (rol, prefs) => limpiar(prefs?.inicio ?? fabricaDe(rol, prefs).inicio, rol, TOPE_INICIO);
-export const enBarraDe = (rol, prefs) => limpiar(prefs?.barra ?? fabricaDe(rol, prefs).barra, rol, TOPE_BARRA);
+export const enBarraDe = (rol, prefs) => limpiar(prefs?.barra ?? fabricaDe(rol, prefs).barra, rol, topeBarra(rol));
 
 // En la barra de abajo el nombre va corto: caben unas diez letras.
 const CORTOS = {
@@ -394,7 +432,7 @@ export function alternarBarra(rol, prefs, id) {
   if (!permitidas(rol).includes(id) || !FUNCIONES[id]) return { prefs, dice: "" };
   const ya = enBarraDe(rol, prefs);
   if (ya.includes(id)) return { prefs: { ...prefs, barra: ya.filter(x => x !== id) }, dice: "" };
-  if (ya.length >= TOPE_BARRA) return { prefs, dice: `En la barra de abajo caben ${TOPE_BARRA}, además de Inicio y Menú. Quita uno para poner otro.` };
+  if (ya.length >= topeBarra(rol)) return { prefs, dice: `En la barra de abajo caben ${topeBarra(rol)}, además de Inicio${conRegistrar(rol) ? ", Registrar" : ""} y Menú. Quita uno para poner otro.` };
   return { prefs: { ...prefs, barra: [...ya, id] }, dice: "" };
 }
 // Subir o bajar un acceso anclado (dir = -1 sube, +1 baja).
