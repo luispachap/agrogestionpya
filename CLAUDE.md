@@ -1140,6 +1140,17 @@ Usuarios reales de la app:
   entrada por familia (`menuAgrupado`; en «Acomodar» sigue saliendo cada pantalla) y arriba de la página sale una tira
   de pestañas con las hermanas que ese perfil puede abrir (`pestanasDe`, `<PestanasDeFamilia>`; con una sola no sale).
   Una pantalla nueva va en `FUNCIONES` y, si tiene hermanas, en su familia (misma familia = mismo grupo; hay prueba).
+- **MENOS PANTALLAS QUE HACEN LO MISMO (Luis, 17 dic: «hay demasiadas pantallas una dentro de otra y muchas hacen
+  exactamente lo mismo»).** `RETIRADAS` (`menu.js`) dice a dónde se fue lo que hacía cada pantalla retirada: Registro de
+  varios y Equipos de trabajo → El día (la tabla por cortes: ES el camino para registrar el día), Asistencia → Pase de
+  lista, Resumen y Semana → ¿Cómo vamos?, Operación → Estado de parcelas, Caja de la bodega → Punto de venta.
+  `destinoDe(rol, id)`: sólo se retira para quien puede abrir el destino (Dirección y Finanzas conservan la Caja de la
+  bodega). Ya no salen en menú, pestañas, buscador, barra ni inicio; lo anclado pasa al destino. **No se borró ningún
+  dato** y su código sigue (los recorridos las abren con `__agroIr`); borrarlo es otra etapa. ¿Cómo vamos? (`ComoVamos`
+  en `App.jsx`) pinta una debajo de otra las partes que cada perfil ya veía (`PARTES_DE_COMO_VAMOS`, con prueba: al
+  agrónomo no le sale el pago estimado del personal); Estado de parcelas lleva arriba lo de Operación (`incrustado`).
+  El cajón viejo `AdminMasFunciones` (nadie llegaba) se borró. **Antes de agregar una pantalla nueva, busca si ya hay una
+  que lo hace.**
 - **Tableta y computadora** (`usePantallaAncha`, 900 px o más): la barra de abajo se vuelve columna izquierda con el
   menú completo (`<MenuLateral>`, sólo existe en pantalla ancha) y las tarjetas se acomodan en columnas (CSS con
   `:has(> .card + .card + .card)`; una tarjeta con tabla o seguida de texto ocupa todo el ancho; `.card.ancha` lo

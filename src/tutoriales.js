@@ -122,7 +122,8 @@ export const TUTORIALES = {
     ],
   },
   eldia: {
-    version: 1, titulo: "El día",
+    version: 2, titulo: "El día",
+    cambios: { 2: "Registro de varios y Equipos de trabajo ya no salen en el menú: el día se registra aquí, en «Por cortes», que hace lo mismo. Lo que se capturó allá sigue contando." },
     pasos: [
       { titulo: "La tabla del día", texto: "En «Por cortes» está la gente en renglones y las partes del día en columnas. Escoge una actividad en una parcela y toca a quién le toca." },
       { titulo: "Entradas y salidas", texto: "Si nadie checó, la tabla puede poner la entrada y la salida por lo que quedó anotado. Lo pide con un porqué." },
@@ -147,7 +148,8 @@ export const TUTORIALES = {
     ],
   },
   "panel-financiero": {
-    version: 1, titulo: "¿Cómo vamos?",
+    version: 2, titulo: "¿Cómo vamos?",
+    cambios: { 2: "Ahora todo está aquí: lo que era Resumen (esta semana) y Semana (lo que se va a necesitar) quedó en esta misma pantalla, una parte debajo de otra." },
     pasos: [
       { titulo: "El resultado del año", texto: "Lo vendido menos lo que costó, con la misma cuenta que Finanzas y el cierre de mes." },
       { titulo: "Contra el año pasado", texto: "Este mes se compara contra el mismo mes del año pasado, no contra el mes anterior: un rancho no vende igual en agosto que en marzo." },
@@ -224,7 +226,8 @@ export const TUTORIALES = {
     ],
   },
   "panel-parcelas": {
-    version: 1, titulo: "Estado de parcelas",
+    version: 2, titulo: "Estado de parcelas",
+    cambios: { 2: "Lo que era Operación está arriba: qué cosecha va en curso, qué se está haciendo y qué va atrasado." },
     pasos: [
       { titulo: "Cada parcela con su temporada", texto: "En qué día del ciclo va, su superficie y su fecha de siembra. La que no tiene siembra lo dice." },
       { titulo: "El avance por etapa", texto: "Sale de las etapas del cultivo y de lo reportado en campo. Lo que ya debió pasar y nadie reportó se marca." },

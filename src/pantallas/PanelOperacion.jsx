@@ -62,16 +62,16 @@ function panelOperacion(data) {
 /* ════════════ PANEL DE OPERACIÓN EN VIVO ════════════ */
 /* Vista de toda la operación del rancho en este momento:
    qué se está haciendo, dónde, cuánto se lleva, y qué está atrasado. */
-function PanelOperacion({ data, onClose, onVerParcela }) {
+function PanelOperacion({ incrustado, data, onClose, onVerParcela }) {
   const op = panelOperacion(data);
 
   return (
     <div>
-      <div className="top-bar">
+      {!incrustado && (<div className="top-bar">
         {onClose && <button className="btn-ghost" onClick={onClose}>‹</button>}
         <h2>Operación</h2>
-      </div>
-      <div className="section-pad">
+      </div>)}
+      <div className={incrustado ? undefined : "section-pad"}>
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
           Refleja lo último reportado en campo. {op.totalSiembrasActivas} siembra(s) activa(s).
         </div>

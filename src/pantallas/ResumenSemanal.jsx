@@ -40,7 +40,7 @@ function GraficaBarrasPar({ items, leyendaA = "A", leyendaB = "B", colorA = "var
     </div>
   );
 }
-function ResumenSemanal({ data, onClose }) {
+function ResumenSemanal({ incrustado, data, onClose }) {
   const hoyStr = today();
   // La semana son SIEMPRE 7 días. Con toISOString() encogía a 6 a partir de
   // las 6 de la tarde, porque esa función devuelve UTC y el rancho va 6 h atrás.
@@ -73,11 +73,11 @@ function ResumenSemanal({ data, onClose }) {
 
   return (
     <div>
-      <div className="top-bar">
+      {!incrustado && (<div className="top-bar">
         <button className="btn-ghost" onClick={onClose}>‹</button>
         <h2>Resumen semanal</h2>
-      </div>
-      <div className="section-pad">
+      </div>)}
+      <div className={incrustado ? undefined : "section-pad"}>
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Del {hace7} al {hoyStr}</div>
 
         <div className="stat-row">

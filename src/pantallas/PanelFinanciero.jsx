@@ -7,7 +7,7 @@ import { costoDe, ingresosDe, today, nombreSiembra, reporteSiembra, ResultadoDel
 
 const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
-function PanelFinanciero({ data, onClose }) {
+function PanelFinanciero({ incrustado, data, onClose }) {
   // El mes y el año se deciden con la hora del rancho (`today`/`mesLocal`), nunca con toISOString().
   const hoy = today(), mesAct = mesLocal(), anioAtras = String(+mesAct.slice(0, 4) - 1);
   const mesAtras = `${anioAtras}${mesAct.slice(4)}`;
@@ -29,11 +29,11 @@ function PanelFinanciero({ data, onClose }) {
 
   return (
     <div>
-      <div className="top-bar">
+      {!incrustado && (<div className="top-bar">
         <button className="btn-ghost" onClick={onClose}>‹</button>
         <h2>¿Cómo vamos?</h2>
-      </div>
-      <div className="section-pad">
+      </div>)}
+      <div className={incrustado ? undefined : "section-pad"}>
         <ResultadoDelAnio data={data} />
 
         <div className="card">

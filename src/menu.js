@@ -115,7 +115,7 @@ export const FUNCIONES = {
 export const PANTALLAS_DE = {
   admin: ["pos", "cuenta-socios", "nutricion", "mapa", "caja-bodega", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
   // Banco, Socios y ¿Alcanza? (saldos de las cuentas) NO son del encargado: decisión de Luis, 22 nov. También lo niega la base (hoja 54).
-  encargado: ["mapa", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "jornadas", "credenciales", "aprobacion-externos", "asistencia", "bitacora", "caja", "chat", "corrida", "cosechas", "salidas", "dron", "eldia", "estibas", "fito", "ganado", "operacion", "papeles", "pase-lista", "personal", "registrar-actividad", "registro-masivo", "solicitudes", "tareas", "entregas", "vales"],
+  encargado: ["mapa", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "jornadas", "credenciales", "aprobacion-externos", "asistencia", "bitacora", "caja", "chat", "corrida", "cosechas", "salidas", "dron", "eldia", "estibas", "fito", "ganado", "operacion", "panel-parcelas", "papeles", "pase-lista", "personal", "registrar-actividad", "registro-masivo", "solicitudes", "tareas", "entregas", "vales"],
   // Luis, 22 nov: sólo un encargado o superior marca la asistencia de otros. El trabajador ya no tiene el pase de lista
   // (sólo el cabo que un administrador nombró para eso, desde su inicio).
   trabajador: ["compras", "mis", "reporte", "solicitudes"],
@@ -128,7 +128,7 @@ export const PANTALLAS_DE = {
   dueno: ["cuenta-socios", "nutricion", "chat", "caja-bodega", "salidas", "mapa", "riego", "visitas", "tareas", "solicitudes", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
   // La bodega (Luis, 13 dic; hoja 65): sólo su punto de venta. No ve nada del rancho.
   bodega: ["pos"],
-  finanzas: ["chat", "caja-bodega", "salidas", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
+  finanzas: ["chat", "caja-bodega", "salidas", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "panel-parcelas", "panel-financiero", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
 };
 
 // ── FAMILIAS: varias funciones que conviven en UNA pantalla, como pestañas (Luis, 28 nov) ──
@@ -163,7 +163,7 @@ export const familiaDe = (id) => FAMILIAS.find(f => f.miembros.some(m => m.id ==
 // Las pestañas que le tocan a un perfil estando en una pantalla. Con menos de dos no hay pestañas.
 export function pestanasDe(rol, id) {
   const f = familiaDe(id); if (!f) return null;
-  const ok = new Set(PANTALLAS_DE[rol] || []);
+  const ok = new Set(permitidas(rol));
   const mias = f.miembros.filter(m => ok.has(m.id) && !(MISMA_PESTANA[m.id] && ok.has(MISMA_PESTANA[m.id])));
   if (mias.length < 2) return null;
   const aqui = mias.some(m => m.id === id) ? id : (MISMA_PESTANA[id] || id);
@@ -188,14 +188,14 @@ export function menuAgrupado(rol, prefs) {
 // Con qué abre cada perfil antes de que la persona acomode nada.
 export const DE_FABRICA = {
   admin: { barra: ["contabilidad", "nomina", "inventario"], inicio: ["arranque", "papeles", "registrar-actividad", "aldia", "corrida", "pase-lista"] },
-  encargado: { barra: ["checador", "reparto", "tareas"], inicio: ["checador", "reparto", "cuadrillas-dia", "jornadas", "registrar-actividad", "registro-masivo", "pase-lista", "entregas", "solicitudes", "corrida"] },
+  encargado: { barra: ["checador", "eldia", "tareas"], inicio: ["eldia", "checador", "cuadrillas-dia", "jornadas", "registrar-actividad", "pase-lista", "entregas", "solicitudes", "corrida"] },
   trabajador: { barra: ["mis", "compras", "reporte"], inicio: [] },
   cuadrilla: { barra: ["mis", "compras", "reporte"], inicio: [] },
   externo: { barra: ["mis", "reporte"], inicio: [] },
-  agronomo: { barra: ["aplicaciones", "panel-parcelas", "indicaciones"], inicio: ["aplicaciones", "indicaciones", "calendario", "compras-insumos", "solicitudes", "variedades", "operacion"] },
+  agronomo: { barra: ["aplicaciones", "panel-parcelas", "indicaciones"], inicio: ["aplicaciones", "indicaciones", "calendario", "compras-insumos", "solicitudes", "variedades"] },
   bodega: { barra: [], inicio: [] },
-  dueno: { barra: ["panel-financiero", "reportes", "panel-parcelas"], inicio: ["panel-financiero", "visitas", "tareas", "solicitudes", "mano-obra", "resumen", "operacion", "reportes", "panel-parcelas"] },
-  finanzas: { barra: ["solicitudes", "contabilidad", "nomina"], inicio: ["contabilidad", "mano-obra", "corrida", "nomina", "proyeccion", "embarque", "terminados"] },
+  dueno: { barra: ["panel-financiero", "reportes", "panel-parcelas"], inicio: ["panel-financiero", "visitas", "tareas", "solicitudes", "mano-obra", "reportes", "panel-parcelas"] },
+  finanzas: { barra: ["solicitudes", "contabilidad", "nomina"], inicio: ["contabilidad", "mano-obra", "corrida", "nomina", "panel-financiero", "embarque", "terminados"] },
 };
 
 // A qué se dedica más cada administrador. Los dos superadministradores pueden
@@ -207,8 +207,8 @@ export const ENFOQUES = [
     inicio: ["arranque", "mano-obra", "papeles", "banco", "contpaqi", "socios", "aldia", "deudas", "nomina", "reportes"],
     orden: ["dinero", "almacen", "gente", "ajo", "campo", "control"] },
   { id: "campo", nombre: "El rancho", sub: "Actividades, gente, comprobantes",
-    barra: ["checador", "reparto", "papeles"],
-    inicio: ["arranque", "checador", "reparto", "cuadrillas-dia", "jornadas", "mano-obra", "registrar-actividad", "pase-lista", "papeles", "entregas", "tareas", "operacion"],
+    barra: ["checador", "eldia", "papeles"],
+    inicio: ["arranque", "eldia", "checador", "cuadrillas-dia", "jornadas", "mano-obra", "registrar-actividad", "pase-lista", "papeles", "entregas", "tareas"],
     orden: ["campo", "gente", "almacen", "ajo", "dinero", "control"] },
   { id: "bodega", nombre: "La bodega", sub: "Corrida, estibas, embarques",
     barra: ["corrida", "embarque", "inventario"],
@@ -233,12 +233,33 @@ export const TOPE_BARRA = 3;     // más Inicio y Menú: cinco botones, lo que c
 export const TOPE_INICIO = 12;
 
 export const RENOMBRADAS = { dictado: "chat" };
-const permitidas = (rol) => PANTALLAS_DE[rol] || [];
+
+// ── RETIRADAS DEL MENÚ (Luis, 17 dic: «hay demasiadas pantallas una dentro de otra y muchas hacen exactamente lo mismo») ──
+// Cada una tiene a dónde se fue lo que hacía. Ya no salen en el menú, en las pestañas, en el buscador, en la barra ni en
+// el inicio: quien la tenía anclada se queda con la de destino. NO se borró ningún dato: lo que se capturó ahí sigue
+// contando. Para registrar el día se queda la tabla por cortes (El día), que ya hacía lo de Registro de varios y lo de
+// Equipos de trabajo. Una pantalla sólo se retira para quien puede abrir su destino (a Dirección, que no tiene el punto
+// de venta, la Caja de la bodega se le queda).
+export const RETIRADAS = {
+  "registro-masivo": "eldia",
+  reparto: "eldia",
+  asistencia: "pase-lista",
+  resumen: "panel-financiero",
+  proyeccion: "panel-financiero",
+  operacion: "panel-parcelas",
+  "caja-bodega": "pos",
+};
+// ¿Cómo vamos? junta lo que eran tres pantallas. A cada perfil le salen SÓLO las partes que ya veía: la semana (lo que
+// era Resumen), el año (lo que era ¿Cómo vamos?) y lo que viene (lo que era Semana: el pago estimado del personal, que
+// al agrónomo no se le enseña). Hay prueba de que esto coincide con lo que cada perfil podía abrir.
+export const PARTES_DE_COMO_VAMOS = { admin: ["semana", "anio", "viene"], dueno: ["semana", "anio"], agronomo: ["anio"], finanzas: ["viene"] };
+export const destinoDe = (rol, id) => { const d = RETIRADAS[id]; return d && (PANTALLAS_DE[rol] || []).includes(d) ? d : null; };
+const permitidas = (rol) => (PANTALLAS_DE[rol] || []).filter(id => !destinoDe(rol, id));
 const limpiar = (lista, rol, tope) => {
   const ok = new Set(permitidas(rol)); const vistos = new Set(); const sale = [];
   // «Dile a la app» ya vive dentro de Mensajes: quien lo tenía anclado conserva el lugar, ahora con Mensajes.
   for (const viejo of Array.isArray(lista) ? lista : []) {
-    const id = RENOMBRADAS[viejo] || viejo;
+    const id = destinoDe(rol, RENOMBRADAS[viejo] || viejo) || RENOMBRADAS[viejo] || viejo;
     if (ok.has(id) && FUNCIONES[id] && !vistos.has(id)) { vistos.add(id); sale.push(id); }
   }
   return sale.slice(0, tope);

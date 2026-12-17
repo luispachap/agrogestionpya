@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { todaLaApp } from "./todaLaApp.js";
 import {
-  GRUPOS, FUNCIONES, PANTALLAS_DE, DE_FABRICA, TOPE_BARRA, TOPE_INICIO, menuDe, menuAgrupado, pestanasDe, familiaDe, FAMILIAS, buscarEnMenu, prefsVacias, prefsDe, conPrefs,
+  GRUPOS, FUNCIONES, PANTALLAS_DE, RETIRADAS, destinoDe, PARTES_DE_COMO_VAMOS, DE_FABRICA, TOPE_BARRA, TOPE_INICIO, menuDe, menuAgrupado, pestanasDe, familiaDe, FAMILIAS, buscarEnMenu, prefsVacias, prefsDe, conPrefs,
   ancladasDe, enBarraDe, barraDe, ENFOQUES, faltaEnfoque, elegirEnfoque, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, masUsadas,
   TARJETAS, estaQuitada, quitarTarjeta, ponerTarjeta, tarjetasPorVolver, buscarTarjetas,
 } from "./menu.js";
@@ -109,14 +109,14 @@ test("el_contador_y_el_capataz_abren_con_cosas_distintas_aunque_los_dos_puedan_t
   const contador = elegirEnfoque(prefsVacias(), "dinero"), capataz = elegirEnfoque(prefsVacias(), "campo");
   assert.ok(faltaEnfoque("admin", prefsVacias()) && !faltaEnfoque("admin", contador) && !faltaEnfoque("agronomo", prefsVacias()));
   assert.deepEqual(barraDe("admin", contador).map(x => x.id), ["contabilidad", "nomina", "banco"]);
-  assert.deepEqual(barraDe("admin", capataz).map(x => x.id), ["checador", "reparto", "papeles"]);
+  assert.deepEqual(barraDe("admin", capataz).map(x => x.id), ["checador", "eldia", "papeles"]);
   assert.equal(menuDe("admin", contador)[0].id, "dinero");
   assert.equal(menuDe("admin", capataz)[0].id, "campo");
   assert.ok(ancladasDe("admin", capataz).includes("registrar-actividad") && !ancladasDe("admin", capataz).includes("contpaqi"));
   // el enfoque no le quita ni le da pantallas a nadie
   const cuenta = (p) => menuDe("admin", p).reduce((n, g) => n + g.funciones.length, 0);
   assert.equal(cuenta(contador), cuenta(capataz));
-  assert.equal(cuenta(contador), PANTALLAS_DE.admin.length);
+  assert.equal(cuenta(contador), PANTALLAS_DE.admin.filter(id => !destinoDe("admin", id)).length);
 });
 
 test("lo_de_cada_enfoque_son_pantallas_del_administrador_y_cabe", () => {
@@ -171,8 +171,8 @@ test("juntar_pantallas_no_le_quita_ninguna_funcion_a_ningun_perfil", () => {
   for (const rol of Object.keys(PANTALLAS_DE)) {
     const alcanza = new Set(menuAgrupado(rol, prefsVacias()).flatMap(g => g.funciones.flatMap(x => x.familia || [x.id])));
     for (const id of PANTALLAS_DE[rol]) {
-      if (id === "asistencia" && PANTALLAS_DE[rol].includes("pase-lista")) continue; // la misma pantalla con dos nombres
-      assert.ok(alcanza.has(id), `${rol} ya no llega a ${id}`);
+      // Una pantalla retirada se alcanza por la que se quedó con lo que hacía.
+      assert.ok(alcanza.has(destinoDe(rol, id) || id), `${rol} ya no llega a ${id}`);
     }
     for (const g of menuAgrupado(rol, prefsVacias())) for (const x of g.funciones) for (const id of x.familia || [x.id]) assert.ok(PANTALLAS_DE[rol].includes(id), `${rol} ve ${id} sin tenerla`);
   }
@@ -276,4 +276,40 @@ test("cada_tarjeta_que_se_puede_quitar_tiene_nombre_icono_y_dueno_y_la_pantalla_
   // El renglón para volver a ponerlas está en «Tus accesos» y en el menú, y los dos leen la misma lista.
   assert.ok((APP.match(/<TarjetasQuitadas /g) || []).length >= 2, "en los dos lados");
   assert.ok(/tarjetas: tarjetasMenu/.test(APP) && /tarjetasPorVolver\(rolMenu, prefsMenu, estado\)/.test(APP), "la lista sale de lo que la persona quitó y de lo que hoy hay");
+});
+
+// ── Lo retirado del menú (Luis, 17 dic: «muchas pantallas hacen exactamente lo mismo») ──
+test("lo_retirado_no_sale_en_el_menu_ni_en_las_pestanas_ni_en_el_buscador_y_su_destino_si", () => {
+  for (const rol of Object.keys(PANTALLAS_DE)) for (const id of PANTALLAS_DE[rol]) {
+    const d = destinoDe(rol, id); if (!d) continue;
+    const ids = menuAgrupado(rol, prefsVacias()).flatMap(g => g.funciones.flatMap(x => x.familia || [x.id]));
+    assert.ok(!ids.includes(id), `${rol} todavía ve ${id}`);
+    assert.ok(ids.includes(d), `${rol} no ve ${d}`);
+    assert.ok(!buscarEnMenu(rol, FUNCIONES[id].nombre).some(x => x.id === id), `${rol} encuentra ${id} buscando`);
+    const p = pestanasDe(rol, d); if (p) assert.ok(!p.pestanas.some(m => m.id === id), `${id} sigue de pestaña`);
+  }
+});
+test("el_registro_del_dia_se_queda_en_la_tabla_por_cortes", () => {
+  assert.equal(destinoDe("admin", "registro-masivo"), "eldia");
+  assert.equal(destinoDe("encargado", "reparto"), "eldia");
+  assert.deepEqual(barraDe("encargado", prefsVacias()).map(x => x.id), ["checador", "eldia", "tareas"]);
+});
+test("quien_tenia_anclada_una_retirada_se_queda_con_su_destino_sin_repetir", () => {
+  const p = { ...prefsVacias(), inicio: ["registro-masivo", "reparto", "eldia", "resumen", "proyeccion"], barra: ["operacion", "panel-parcelas"] };
+  assert.deepEqual(ancladasDe("admin", p), ["eldia", "panel-financiero"]);
+  assert.deepEqual(enBarraDe("admin", p), ["panel-parcelas"]);
+});
+test("la_caja_de_la_bodega_se_le_queda_a_quien_no_tiene_el_punto_de_venta", () => {
+  assert.equal(destinoDe("admin", "caja-bodega"), "pos");
+  assert.equal(destinoDe("dueno", "caja-bodega"), null);
+  assert.ok(menuAgrupado("dueno", prefsVacias()).some(g => g.funciones.some(x => (x.familia || [x.id]).includes("caja-bodega"))));
+});
+test("como_vamos_le_ensena_a_cada_perfil_solo_las_partes_que_ya_veia", () => {
+  for (const [rol, partes] of Object.entries(PARTES_DE_COMO_VAMOS)) {
+    assert.ok(PANTALLAS_DE[rol].includes("panel-financiero"), rol);
+    assert.equal(partes.includes("semana"), PANTALLAS_DE[rol].includes("resumen"), `${rol}: semana`);
+    assert.equal(partes.includes("viene"), PANTALLAS_DE[rol].includes("proyeccion"), `${rol}: lo que viene`);
+  }
+  assert.ok(!PARTES_DE_COMO_VAMOS.agronomo.includes("viene"), "el agrónomo no ve el pago estimado del personal");
+  for (const rol of Object.keys(PANTALLAS_DE)) if (PANTALLAS_DE[rol].includes("panel-financiero")) assert.ok(PARTES_DE_COMO_VAMOS[rol], `${rol} abre ¿Cómo vamos? sin partes`);
 });

@@ -29,7 +29,7 @@ import { paraEmpezar } from "./arranque.js";
 import { preguntasDe, cuantasFaltan } from "./preguntas.js";
 // Encontrar las cosas: grupos, lo de cada perfil, lo anclado y lo que más se usa.
 import { puertaDe, abreEn } from "./puerta.js";
-import { TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas, PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
+import { PARTES_DE_COMO_VAMOS, TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas, PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
 import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, revisarContrasenaNueva, AVISO_DE_ENLACE, esCorreo, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, debeCerrarse } from "./acceso.js";
@@ -141,7 +141,7 @@ const EncargadoTareas = perezosa("EncargadoTareas", () => import("./pantallas/En
 const Reparto = perezosa("Reparto", () => import("./pantallas/Reparto.jsx"), ["reparto"]);
 const GestionVariedades = perezosa("GestionVariedades", () => import("./pantallas/GestionVariedades.jsx"), ["variedades"]);
 const Consignaciones = perezosa("Consignaciones", () => import("./pantallas/Consignaciones.jsx"), ["consignaciones"]);
-const ResumenSemanal = perezosa("ResumenSemanal", () => import("./pantallas/ResumenSemanal.jsx"), ["resumen"]);
+const ResumenSemanal = perezosa("ResumenSemanal", () => import("./pantallas/ResumenSemanal.jsx"), ["resumen", "panel-financiero"]);
 const InventarioTerminado = perezosa("InventarioTerminado", () => import("./pantallas/InventarioTerminado.jsx"), ["terminados"]);
 const GestionDeudas = perezosa("GestionDeudas", () => import("./pantallas/GestionDeudas.jsx"), ["deudas"]);
 const AlDia = perezosa("AlDia", () => import("./pantallas/AlDia.jsx"), ["aldia"]);
@@ -1737,7 +1737,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     { id: "home", icon: "💵", label: "Inicio" },
     { id: "solicitudes", icon: "🛒", label: "Compras" },
     { id: "deudas", icon: "🏦", label: "Deudas" },
-    { id: "proyeccion", icon: "📅", label: "Semana" },
+    { id: "panel-financiero", icon: "📅", label: "¿Cómo vamos?" },
     { id: "contabilidad", icon: "📊", label: "Finanzas" },
   ];
   const navT = [
@@ -1901,7 +1901,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "arranque" && <ArranqueLimpio data={data} add={add} upd={upd} setInv={setInv} session={session} abrirEn={navParam?.tab} onClose={() => setPage("home")} />}
               {page === "organizacion" && <Organizacion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "seguridad" && <PanelSeguridad data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "panel-financiero" && <PanelFinanciero data={data} onClose={() => setPage("home")} />}
+              {page === "panel-financiero" && <ComoVamos data={data} rol={session.role} onClose={() => setPage("home")} />}
               {page === "subir-nube" && <SubirCatalogos data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "solicitudes" && <SolicitudesCompra data={data} add={add} upd={upd} del={del} setInv={setInv} aplicarLote={aplicarLote} session={session} onClose={() => setPage("home")} />}
               {page === "operacion" && <PanelOperacion data={data} onClose={() => setPage("home")} onVerParcela={() => setPage("calendario")} />}
@@ -1918,7 +1918,6 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "mis" && <TrabHistorial data={data} add={add} upd={upd} session={session} onLogout={() => setPage("home")} />}
               {page === "compras" && <TrabCompras data={data} add={add} setInv={setInv} session={session} online={online} onLogout={() => setPage("home")} />}
               {page === "reporte" && <TrabReporte data={data} add={add} session={session} onLogout={() => setPage("home")} />}
-              {page === "mas-funciones" && <AdminMasFunciones onNav={setPage} onClose={() => setPage("home")} />}
               {page === "variedades" && <GestionVariedades data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "reporte-variedades" && <ReporteVariedades data={data} onClose={() => setPage("home")} />}
               {page === "contpaqi" && <ExportarContPAQi data={data} upd={upd} add={add} session={session} onClose={() => setPage("home")} />}
@@ -1966,6 +1965,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "aprobacion-externos" && <AprobacionExternos data={data} upd={upd} session={session} onBack={() => setPage("home")} />}
               {page === "solicitudes" && <SolicitudesCompra data={data} add={add} upd={upd} del={del} setInv={setInv} aplicarLote={aplicarLote} session={session} onClose={() => setPage("home")} />}
               {page === "operacion" && <PanelOperacion data={data} onClose={() => setPage("home")} />}
+              {page === "panel-parcelas" && <PanelParcelas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} onNav={setPage} />}
               {page === "estibas" && <Estibas data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "corrida" && <CorridaAjo data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "pase-lista" && <PaseLista data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
@@ -1996,7 +1996,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {/* El agrónomo también ve los costos (Luis, 9 dic; hoja 63). Sólo para ver. */}
               {page === "cuenta-socios" && <CuentaSocios data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "panel-financiero" && <PanelFinanciero data={data} onClose={() => setPage("home")} />}
+              {page === "panel-financiero" && <ComoVamos data={data} rol={session.role} onClose={() => setPage("home")} />}
               {page === "reportes" && <AdminReportes data={data} soloLectura={true} session={session} />}
               {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
@@ -2029,7 +2029,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "tareas" && <EncargadoTareas data={data} add={add} upd={upd} del={del} session={session} />}
               {page === "solicitudes" && <SolicitudesCompra data={data} add={add} upd={upd} del={del} setInv={setInv} aplicarLote={aplicarLote} session={session} onClose={() => setPage("home")} />}
-              {page === "panel-financiero" && <PanelFinanciero data={data} onClose={() => setPage("home")} />}
+              {page === "panel-financiero" && <ComoVamos data={data} rol={session.role} onClose={() => setPage("home")} />}
               {page === "reportes" && <AdminReportes data={data} soloLectura={true} session={session} />}
               {page === "panel-parcelas" && <PanelParcelas data={data} add={add} del={del} session={session} onClose={() => setPage("home")} />}
               {page === "mapa" && <MapaAgricola data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
@@ -2048,6 +2048,8 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "contabilidad" && <AdminContabilidad data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} setInv={setInv} session={session} />}
               {page === "solicitudes" && <SolicitudesCompra data={data} add={add} upd={upd} del={del} setInv={setInv} aplicarLote={aplicarLote} session={session} onClose={() => setPage("home")} />}
               {page === "operacion" && <PanelOperacion data={data} onClose={() => setPage("home")} />}
+              {page === "panel-financiero" && <ComoVamos data={data} rol={session.role} onClose={() => setPage("home")} />}
+              {page === "panel-parcelas" && <PanelParcelas data={data} add={add} del={del} session={session} onClose={() => setPage("home")} />}
               {page === "contpaqi" && <ExportarContPAQi data={data} upd={upd} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "embarque" && <EmbarqueAjo data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "terminados" && <InventarioTerminado data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
@@ -4863,7 +4865,7 @@ function FinanzasHome({ data, session, onNav, onLogout }) {
           <div className="stat-label">Se necesita esta semana (estimado)</div>
           <div style={{ fontSize: 30, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--gold)" }}>{fmt(proy.total)}</div>
           <div className="text-xs text-muted mt-1">Rayas, abonos a proveedores y pagos próximos</div>
-          <button className="btn btn-outline btn-sm mt-2" onClick={() => onNav("proyeccion")}>Ver el desglose ›</button>
+          <button className="btn btn-outline btn-sm mt-2" onClick={() => onNav("panel-financiero")}>Ver el desglose ›</button>
         </div>
 
         <div className="stat-row">
@@ -4881,18 +4883,43 @@ function FinanzasHome({ data, session, onNav, onLogout }) {
 }
 
 /* ──── Proyección semanal: desglose de lo que se necesita ──── */
-function ProyeccionSemanal({ data, onClose }) {
+// ¿Cómo vamos? en UNA pantalla (Luis, 17 dic: «muchas pantallas hacen exactamente lo mismo»): lo que eran Resumen,
+// ¿Cómo vamos? y Semana, una debajo de otra, con las partes que cada perfil ya veía (PARTES_DE_COMO_VAMOS).
+function ComoVamos({ data, rol, onClose }) {
+  const partes = PARTES_DE_COMO_VAMOS[rol] || ["anio"];
+  const titulo = { semana: "Esta semana", anio: "El año", viene: "Lo que se va a necesitar" };
+  return (
+    <div>
+      <div className="top-bar">
+        <button className="btn-ghost" onClick={onClose}>‹</button>
+        <h2>¿Cómo vamos?</h2>
+      </div>
+      <div className="section-pad">
+        {partes.map(x => (
+          <section key={x} aria-label={titulo[x]}>
+            {partes.length > 1 && <h3 className="parte-titulo">{titulo[x]}</h3>}
+            {x === "semana" && <ResumenSemanal incrustado data={data} />}
+            {x === "anio" && <PanelFinanciero incrustado data={data} />}
+            {x === "viene" && <ProyeccionSemanal incrustado data={data} />}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProyeccionSemanal({ incrustado, data, onClose }) {
   const p = calcProyeccionSemanal(data);
   const trabActivos = p.renglones.filter(r => r.clase === "trabajador");
   const encActivos = p.renglones.filter(r => r.clase === "encargado");
 
   return (
     <div>
-      <div className="top-bar">
+      {!incrustado && (<div className="top-bar">
         <button className="btn-ghost" onClick={onClose}>‹</button>
         <h2>Semana</h2>
-      </div>
-      <div className="section-pad">
+      </div>)}
+      <div className={incrustado ? undefined : "section-pad"}>
         <div className="card" style={{ background: "rgba(245,166,35,.08)", border: "1px solid rgba(245,166,35,.3)" }}>
           <div className="stat-label">Total estimado para la semana</div>
           <div style={{ fontSize: 32, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--gold)" }}>{fmt(p.total)}</div>
@@ -4966,86 +4993,6 @@ function ProyeccionSemanal({ data, onClose }) {
   );
 }
 
-/* ════════════ ADMIN: MÁS FUNCIONES ════════════ */
-/* Menú que agrupa todos los accesos del admin a funciones de otros perfiles,
-   para que su pantalla de inicio no se sature. El admin puede TODO. */
-function AdminMasFunciones({ onNav, onClose }) {
-  const grupos = [
-    {
-      titulo: "Agronomía",
-      items: [
-        { page: "indicaciones", icon: "📋", label: "Indicaciones", sub: "Mandar al personal" },
-        { page: "aplicaciones", icon: "🧪", label: "Aplicaciones", sub: "Fertirriego / tratamientos" },
-        { page: "compras-insumos", icon: "🛒", label: "Comprar insumos", sub: "Pedidos de insumos" },
-        { page: "calendario", icon: "🌱", label: "Calendario", sub: "Siembras y avance por fase" },
-        { page: "variedades", icon: "🧬", label: "Variedades", sub: "Tipos de cada cultivo" },
-        { page: "reporte-variedades", icon: "📊", label: "Comparar variedades", sub: "Costo y rendimiento por variedad" },
-        { page: "rendimiento-parcelas", icon: "🌱", label: "Rendimiento por parcela", sub: "Cajas y calibres desde corridas" },
-      ],
-    },
-    {
-      titulo: "Operación de campo",
-      items: [
-        { page: "tareas", icon: "✅", label: "Tareas", sub: "Asignar y dar seguimiento" },
-        { page: "personal", icon: "👷", label: "Personal", sub: "Gestión de trabajadores" },
-        { page: "pase-lista", icon: "✅", label: "Pase de lista", sub: "Asistencia + capturar faltantes" },
-        { page: "registro-masivo", icon: "📝", label: "Registro de varios", sub: "Varias actividades de una vez" },
-        { page: "embarque", icon: "🚛", label: "Salida de camión", sub: "Embarque de ajo y formato" },
-        { page: "terminados", icon: "🧄", label: "Ajo terminado", sub: "Inventario por calibre" },
-        { page: "corrida", icon: "🏭", label: "Corrida de ajo", sub: "Encajado por calibre + remisión" },
-        { page: "estibas", icon: "🏷️", label: "Estibas y trazabilidad", sub: "Códigos de lote por fase" },
-      ],
-    },
-    {
-      titulo: "Finanzas",
-      items: [
-        { page: "caja", icon: "💵", label: "Caja chica", sub: "Gastos y movimientos" },
-        { page: "deudas", icon: "🏦", label: "Deudas", sub: "Créditos y pagos" },
-        { page: "proyeccion", icon: "📅", label: "Proyección semanal", sub: "Qué se va a necesitar" },
-        { page: "contpaqi", icon: "📑", label: "Exportar a ContPAQi", sub: "Pólizas para tu contabilidad" },
-        { page: "consignaciones", icon: "📋", label: "Consignaciones", sub: "Embarques pendientes de cobro" },
-        { page: "nomina", icon: "🧾", label: "Nómina semanal", sub: "Pago por trabajador y préstamos" },
-        { page: "comercializacion", icon: "📈", label: "Comercialización", sub: "Precio/kg, clientes, pendientes" },
-      ],
-    },
-    {
-      titulo: "Vistas del personal (para revisar)",
-      items: [
-        { page: "mis", icon: "📖", label: "Mis actividades", sub: "Como lo ve un trabajador" },
-        { page: "compras", icon: "🧾", label: "Registrar compra", sub: "Como lo ve un trabajador" },
-        { page: "reporte", icon: "⚠️", label: "Reportar incidencia", sub: "Como lo ve el personal" },
-      ],
-    },
-  ];
-
-  return (
-    <div>
-      <div className="top-bar">
-        {onClose && <button className="btn-ghost" onClick={onClose}>‹</button>}
-        <h2>Más funciones</h2>
-      </div>
-      <div className="section-pad">
-        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
-          Como administrador tienes acceso a todas las funciones de la app, agrupadas aquí.
-        </div>
-        {grupos.map((g, i) => (
-          <div key={i} style={{ marginBottom: 18 }}>
-            <div className="card-title" style={{ paddingLeft: 4 }}>{g.titulo}</div>
-            <div className="option-grid">
-              {g.items.map(it => (
-                <div key={it.page} className="option-card" onClick={() => onNav(it.page)}>
-                  <span className="oc-icon"><Ic e={it.icon} /></span>
-                  <span className="oc-label">{it.label}</span>
-                  <span className="oc-sub">{it.sub}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /* ════════════ CAPA 3: REPORTE COMPARATIVO DE VARIEDADES ════════════ */
 /* Muestra, por cultivo, el costo y rendimiento de cada siembra/variedad,

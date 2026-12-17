@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmtN, estaCritico } from "../calculos";
 import { PANTALLAS_DE } from "../menu.js";
+import PanelOperacion from "./PanelOperacion.jsx";
 import { today, nombreSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal, LoQueFaltaDeLasParcelas } from "../piezas.jsx";
 
 /* ════════════ PANEL DE ESTADO DE PARCELAS — ADMIN ════════════ */
@@ -153,6 +154,12 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav }) {
         <h2>Estado de parcelas</h2>
       </div>
       <div className="section-pad">
+        {/* Lo que era «Operación» vive aquí (Luis, 17 dic: muchas pantallas hacían lo mismo): las dos salen del mismo avance. */}
+        <section aria-label="Ahora en el campo">
+          <h3 className="parte-titulo">Ahora en el campo</h3>
+          <PanelOperacion incrustado data={data} />
+        </section>
+        <h3 className="parte-titulo">Cada parcela</h3>
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Avance de cada parcela según su ciclo. Toca una para ver el detalle por actividad.</div>
         {puedeDecirlo && <LoQueFaltaDeLasParcelas data={data} upd={upd} titulo="Falta decir de estas parcelas" />}
         {parcelasConSiembra.map(({ p, si, pr }) => {

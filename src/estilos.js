@@ -33,6 +33,8 @@ input,select,textarea{font-family:'Nunito',-apple-system,system-ui,sans-serif;}
 .avatar-btn{width:38px;height:38px;border-radius:50%;background:var(--accent);border:none;font-weight:800;font-size:15px;color:#0a1405;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
 .card{background:linear-gradient(180deg,var(--card) 0%,var(--card2) 100%);border:1px solid var(--border);border-radius:20px;padding:20px;margin-bottom:14px;box-shadow:var(--shadow);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s,border-color .2s;}
 .card.ab{border-color:var(--accent);}
+.parte-titulo{font-family:'Plus Jakarta Sans',sans-serif;font-size:17px;font-weight:800;letter-spacing:-.01em;margin:18px 4px 10px;}
+section:first-child > .parte-titulo{margin-top:4px;}
 .card-title{font-family:'Plus Jakarta Sans',sans-serif;font-size:15px;font-weight:700;letter-spacing:-.01em;margin-bottom:14px;}
 .stat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
 .stat-card{background:linear-gradient(180deg,var(--card) 0%,var(--card2) 100%);border:1px solid var(--border);border-radius:16px;padding:16px 14px;box-shadow:var(--shadow);}
