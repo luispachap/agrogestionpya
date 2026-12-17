@@ -1853,7 +1853,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             {isAdmin && <>
               {page === "caja-bodega" && <CajaBodega data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
-              {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
+              {page === "riego" && <Riego parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} pending={pending} online={online} add={add} upd={upd} session={session} />}
@@ -1880,13 +1880,13 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "equipo" && <AdminEquipo data={data} add={add} upd={upd} del={del} session={session} onBack={() => setPage("home")} />}
               {page === "aprobacion-externos" && <AprobacionExternos data={data} upd={upd} session={session} onBack={() => setPage("home")} />}
               {page === "parcelas" && <AdminParcelas data={data} add={add} upd={upd} del={del} onBack={() => setPage("home")} />}
-              {page === "registrar-actividad" && <RegistroActividadAdmin data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
+              {page === "registrar-actividad" && <RegistroActividadAdmin parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "registro-masivo" && <RegistroMasivo data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "cosechas" && <GestionCosechas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
               {page === "ciclos" && <GestionCiclos data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
               {page === "calendario" && <CalendarioCultivos data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
-              {page === "panel-parcelas" && <PanelParcelas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} onNav={setPage} />}
-              {page === "mapa" && <MapaAgricola data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
+              {page === "panel-parcelas" && <PanelParcelas abrir={navParam?.parcelaId} onIrCon={irCon} data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} onNav={setPage} />}
+              {page === "mapa" && <MapaAgricola onIrCon={irCon} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
               {page === "asistencia" && <PaseLista data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "resumen" && <ResumenSemanal data={data} onClose={() => setPage("home")} />}
               {page === "respaldo" && <RespaldoDatos data={data} crudos={rawData} setData={setData} pendientes={pending.length} onClose={() => setPage("home")} />}
@@ -1905,7 +1905,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "operacion" && <PanelOperacion data={data} onClose={() => setPage("home")} onVerParcela={() => setPage("calendario")} />}
               {/* Funciones de gestión heredadas de otros perfiles (el admin puede todo) */}
               {page === "indicaciones" && <AgronomoIndicaciones data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} onClose={() => setPage("home")} />}
-              {page === "aplicaciones" && <GestionAplicaciones data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} dicho={navParam?.dicho || ""} onClose={() => setPage("home")} />}
+              {page === "aplicaciones" && <GestionAplicaciones parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} dicho={navParam?.dicho || ""} onClose={() => setPage("home")} />}
               {page === "compras-insumos" && <AgronomoCompras data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "deudas" && <GestionDeudas data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} session={session} onClose={() => setPage("home")} />}
               {page === "proyeccion" && <ProyeccionSemanal data={data} onClose={() => setPage("home")} />}
@@ -1935,7 +1935,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             </>}
             {isEncargado && <>
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
-              {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
+              {page === "riego" && <Riego parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "home" && <EncargadoHome data={data} session={session} onNav={setPage} onLogout={cerrarSesion} online={online} />}
               {page === "checador" && <Checador data={data} add={add} session={session} onNav={setPage} onIr={irCon} onClose={() => setPage("home")} listo={eventosListos} cerrado={clavado ? cerrado : null} onCerrar={cerrarChecador} onAbrir={abrirChecador} />}
@@ -1954,16 +1954,16 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "fito" && <HojaDeFito data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onIr={irCon} onClose={() => setPage("home")} />}
               {page === "dron" && <RecorridoDron data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "mapa" && <MapaAgricola data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
+              {page === "mapa" && <MapaAgricola onIrCon={irCon} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
               {page === "eldia" && <ElDia data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} fechaInicial={navParam?.fecha} onClose={() => setPage("home")} />}
-              {page === "registrar-actividad" && <RegistroActividadAdmin data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
+              {page === "registrar-actividad" && <RegistroActividadAdmin parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "registro-masivo" && <RegistroMasivo data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "cosechas" && <GestionCosechas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
               {page === "asistencia" && <PaseLista data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "aprobacion-externos" && <AprobacionExternos data={data} upd={upd} session={session} onBack={() => setPage("home")} />}
               {page === "solicitudes" && <SolicitudesCompra data={data} add={add} upd={upd} del={del} setInv={setInv} aplicarLote={aplicarLote} session={session} onClose={() => setPage("home")} />}
               {page === "operacion" && <PanelOperacion data={data} onClose={() => setPage("home")} />}
-              {page === "panel-parcelas" && <PanelParcelas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} onNav={setPage} />}
+              {page === "panel-parcelas" && <PanelParcelas abrir={navParam?.parcelaId} onIrCon={irCon} data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} onNav={setPage} />}
               {page === "estibas" && <Estibas data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "corrida" && <CorridaAjo data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "pase-lista" && <PaseLista data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
@@ -1996,15 +1996,15 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "cuenta-socios" && <CuentaSocios data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "panel-financiero" && <ComoVamos data={data} rol={session.role} onClose={() => setPage("home")} />}
               {page === "reportes" && <AdminReportes data={data} soloLectura={true} session={session} />}
-              {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
+              {page === "riego" && <Riego parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onIr={irCon} onClose={() => setPage("home")} />}
               {page === "home" && <AgronomoHome data={data} session={session} onNav={setPage} onLogout={cerrarSesion} online={online} add={add} upd={upd} />}
-              {page === "aplicaciones" && <GestionAplicaciones data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} dicho={navParam?.dicho || ""} onClose={() => setPage("home")} />}
+              {page === "aplicaciones" && <GestionAplicaciones parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} dicho={navParam?.dicho || ""} onClose={() => setPage("home")} />}
               {page === "calendario" && <CalendarioCultivos data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
-              {page === "panel-parcelas" && <PanelParcelas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} onNav={setPage} />}
-              {page === "mapa" && <MapaAgricola data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
+              {page === "panel-parcelas" && <PanelParcelas abrir={navParam?.parcelaId} onIrCon={irCon} data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} onNav={setPage} />}
+              {page === "mapa" && <MapaAgricola onIrCon={irCon} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
               {page === "indicaciones" && <AgronomoIndicaciones data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "compras-insumos" && <AgronomoCompras data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "reporte" && <TrabReporte data={data} add={add} session={session} onLogout={cerrarSesion} />}
@@ -2016,7 +2016,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             </>}
             {isDueno && <>
               {page === "caja-bodega" && <CajaBodega data={data} add={add} session={session} onClose={() => setPage("home")} />}
-              {page === "riego" && <Riego data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
+              {page === "riego" && <Riego parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onIr={irCon} onClose={() => setPage("home")} />}
@@ -2029,8 +2029,8 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "solicitudes" && <SolicitudesCompra data={data} add={add} upd={upd} del={del} setInv={setInv} aplicarLote={aplicarLote} session={session} onClose={() => setPage("home")} />}
               {page === "panel-financiero" && <ComoVamos data={data} rol={session.role} onClose={() => setPage("home")} />}
               {page === "reportes" && <AdminReportes data={data} soloLectura={true} session={session} />}
-              {page === "panel-parcelas" && <PanelParcelas data={data} add={add} del={del} session={session} onClose={() => setPage("home")} />}
-              {page === "mapa" && <MapaAgricola data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
+              {page === "panel-parcelas" && <PanelParcelas abrir={navParam?.parcelaId} onIrCon={irCon} data={data} add={add} del={del} session={session} onClose={() => setPage("home")} />}
+              {page === "mapa" && <MapaAgricola onIrCon={irCon} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
               {page === "resumen" && <ResumenSemanal data={data} onClose={() => setPage("home")} />}
               {page === "operacion" && <PanelOperacion data={data} onClose={() => setPage("home")} />}
             </>}
@@ -2047,7 +2047,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "solicitudes" && <SolicitudesCompra data={data} add={add} upd={upd} del={del} setInv={setInv} aplicarLote={aplicarLote} session={session} onClose={() => setPage("home")} />}
               {page === "operacion" && <PanelOperacion data={data} onClose={() => setPage("home")} />}
               {page === "panel-financiero" && <ComoVamos data={data} rol={session.role} onClose={() => setPage("home")} />}
-              {page === "panel-parcelas" && <PanelParcelas data={data} add={add} del={del} session={session} onClose={() => setPage("home")} />}
+              {page === "panel-parcelas" && <PanelParcelas abrir={navParam?.parcelaId} onIrCon={irCon} data={data} add={add} del={del} session={session} onClose={() => setPage("home")} />}
               {page === "contpaqi" && <ExportarContPAQi data={data} upd={upd} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "embarque" && <EmbarqueAjo data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "terminados" && <InventarioTerminado data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}

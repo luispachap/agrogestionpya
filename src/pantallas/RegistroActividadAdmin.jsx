@@ -81,7 +81,7 @@ function sugerirSiembra(data, parcelaId, fecha, tipoActividad) {
 /* ════════════ REGISTRO DE ACTIVIDAD — ENCARGADO / ADMIN ════════════ */
 /* Permite a un encargado o administrador registrar actividades a nombre
    de cualquier trabajador o cuadrilla, incluyendo insumos y cosecha. */
-function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
+function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose, parcelaInicial = "" }) {
   const [paso, setPaso] = useState(1);
   const [busca, setBusca] = useState("");
   useEffect(() => { setBusca(""); }, [paso]);
@@ -92,7 +92,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose }) {
     // cuadrilla
     modalidad: "jornal", tarifa: 0, unidades: 0, personas: 1, flete: 0,
   };
-  const [form, setForm] = useState(FORM0);
+  const [form, setForm] = useState(parcelaInicial ? { ...FORM0, parcelaId: parcelaInicial } : FORM0);   // desde la página de una parcela, ya puesta
   const [insTmp, setInsTmp] = useState({ id: "", cantidad: "" });
   const [enviado, setEnviado] = useState(false);
 

@@ -60,7 +60,7 @@ with sync_playwright() as p:
     pg.locator(".mn-hoja .acc-link", has_text="Listo").click(); pg.wait_for_timeout(200)
     caso("un grupo escondido deja de estorbar", "Campo" not in pg.locator(".mn-gn").all_inner_texts() and pg.get_by_text("1 grupo(s) escondido(s)").count() == 1, pg.locator(".mn-gn").all_inner_texts())
     pg.get_by_placeholder("Buscar").fill("fenolog"); pg.wait_for_timeout(200)
-    caso("pero buscando sigue saliendo lo de ese grupo", pg.locator(".mn-hoja .mn-n").all_inner_texts() == ["Ranchos y parcelas"], pg.locator(".mn-hoja .mn-n").all_inner_texts())
+    caso("pero buscando sigue saliendo lo de ese grupo", pg.locator(".mn-hoja .mn-n").all_inner_texts() == ["Alta de ranchos y parcelas"], pg.locator(".mn-hoja .mn-n").all_inner_texts())
     pg.locator(".acc-link", has_text="Cerrar").click(); pg.wait_for_timeout(200)
     # Luis, 17 dic: cada pantalla con su renglón bajo su sección, sin pestañas arriba de la pantalla.
     pg.locator(".bn-item", has_text="Menú").click(); pg.wait_for_timeout(300)

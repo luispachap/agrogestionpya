@@ -9,7 +9,7 @@ import { fichaDePozo, datosDeFicha, pozosDe, pozoDeParcela, nuevoRiego, riegosDe
 
 const HORAS = [2, 4, 6, 8, 12];
 
-function Riego({ data, add, upd, session, onClose }) {
+function Riego({ data, add, upd, session, onClose, parcelaInicial = "" }) {
   const puedeRegar = ["admin", "encargado", "agronomo"].includes(session?.role);
   const puedeFicha = ["admin", "agronomo"].includes(session?.role);
   const [tab, setTab] = useState(puedeRegar ? "regar" : "parcelas");
@@ -20,7 +20,7 @@ function Riego({ data, add, upd, session, onClose }) {
   const ahora = () => { const d = new Date(); return { quien: quienDe(session), cuando: d.toISOString(), fecha: today() }; };
 
   /* Regar */
-  const [rg, setRg] = useState({ parcelaId: "", pozoId: "", horas: "" });
+  const [rg, setRg] = useState({ parcelaId: parcelaInicial || "", pozoId: "", horas: "" });   // desde la página de una parcela, ya puesta
   const [busca, setBusca] = useState("");
   const escoger = (id) => setRg(x => ({ ...x, parcelaId: id, pozoId: pozoDeParcela(pozos, id)?.id || x.pozoId }));
   const guardarRiego = () => {

@@ -345,6 +345,12 @@ textarea.inp{min-height:90px;resize:none;}
 .instalar-pasos{margin:8px 0 0;padding:10px 12px 10px 30px;border:1px solid var(--border);border-radius:12px;font-size:13px;line-height:1.5;color:var(--text);}
 .instalar-pasos li{margin-bottom:4px;}
 .mn-ayuda{font-size:12px;color:var(--muted);line-height:1.45;margin:0 2px 12px;}
+.parcela-acciones{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;}
+.parcela-acciones .btn{min-height:46px;justify-content:center;}
+.parcela-filtros{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
+.parcela-filtros button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-family:'Nunito',sans-serif;font-size:13px;font-weight:700;cursor:pointer;}
+.parcela-filtros button.on{border-color:var(--accent);color:var(--accent);}
+.parcela-renglon{padding:8px 0;border-top:1px solid var(--border-soft);}
 .mn-sec + .mn-sec{border-top:1px solid var(--border-soft);margin-top:2px;}
 .mn-st{font-family:'Plus Jakarta Sans',sans-serif;font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);padding:12px 14px 2px;}
 .lat-st{font-family:'Nunito',sans-serif;font-size:11px;font-weight:800;color:var(--muted);padding:8px 14px 2px;opacity:.85;}

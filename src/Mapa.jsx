@@ -34,7 +34,7 @@ const ha = (n) => `${(Math.round(n * 100) / 100).toLocaleString("es-MX", { maxim
 const esPunto = (x) => x && x.lat !== "" && x.lat != null && x.lng !== "" && x.lng != null && Number.isFinite(Number(x.lat)) && Number.isFinite(Number(x.lng));
 const DIA = (f) => (f ? f.split("-").reverse().join("/") : "—");
 
-export default function MapaAgricola({ data, add, upd, session, onClose, onNav }) {
+export default function MapaAgricola({ data, add, upd, session, onClose, onNav, onIrCon }) {
   const L = typeof window !== "undefined" ? window.L : null;
   const hoy = fechaLocal(), quien = { id: session.id, nombre: session.nombre, rol: session.role };
   const sello = () => ({ quien, cuando: new Date().toISOString(), fecha: hoy });
@@ -454,7 +454,8 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav }
         <div className="mp-fila" style={{ marginTop: 8 }}>
           {ficha.limite && <button className="mp-pildora activa" aria-label="Ver el satélite de esta parcela" onClick={() => { setSat(true); setDice(""); acercar(ficha.limite.anillo, true); }}>Satélite</button>}
           {ficha.limite && <button className="mp-pildora" onClick={() => acercar(ficha.limite.anillo, true)}>Acercar</button>}
-          <button className="mp-pildora" onClick={() => onNav?.("parcelas")}>Abrir en Parcelas</button>
+          {/* La página de la parcela junta todo lo de ella (Luis, 17 dic). */}
+          <button className="mp-pildora" onClick={() => (onIrCon ? onIrCon("panel-parcelas", { parcelaId: sel }) : onNav?.("parcelas"))}>Ver todo de esta parcela</button>
           {puedeEditar && ficha.limite && <button className="mp-pildora" onClick={() => empezar({ tipo: "parcela", id: sel })}>Corregir límite</button>}
           {puedeEditar && ficha.limite && motivo == null && <button className="mp-pildora" onClick={() => setMotivo("")}>Quitar límite</button>}
         </div>

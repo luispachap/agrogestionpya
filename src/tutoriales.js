@@ -218,7 +218,7 @@ export const TUTORIALES = {
     ],
   },
   parcelas: {
-    version: 1, titulo: "Ranchos y parcelas",
+    version: 1, titulo: "Alta de ranchos y parcelas",
     pasos: [
       { titulo: "Ranchos y parcelas", texto: "Primero el rancho, luego sus parcelas con sus hectáreas." },
       { titulo: "El cultivo va en el Calendario", texto: "Qué hay sembrado depende de la fecha: se dice en el Calendario, temporada por temporada." },
@@ -226,8 +226,8 @@ export const TUTORIALES = {
     ],
   },
   "panel-parcelas": {
-    version: 2, titulo: "Estado de parcelas",
-    cambios: { 2: "Lo que era Operación está arriba: qué cosecha va en curso, qué se está haciendo y qué va atrasado." },
+    version: 3, titulo: "Parcelas",
+    cambios: { 2: "Lo que era Operación está arriba: qué cosecha va en curso, qué se está haciendo y qué va atrasado.", 3: "Toca una parcela y ves TODO de ella en una sola página: lo sembrado, lo que se ha hecho, riegos, revisiones, notas y su costo, y registras ahí mismo con la parcela ya puesta." },
     pasos: [
       { titulo: "Cada parcela con su temporada", texto: "En qué día del ciclo va, su superficie y su fecha de siembra. La que no tiene siembra lo dice." },
       { titulo: "El avance por etapa", texto: "Sale de las etapas del cultivo y de lo reportado en campo. Lo que ya debió pasar y nadie reportó se marca." },

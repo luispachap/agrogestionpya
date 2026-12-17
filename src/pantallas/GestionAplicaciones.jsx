@@ -59,8 +59,9 @@ function descargarTexto(texto, a) {
 }
 
 /* ──── Gestión de aplicaciones (fertirriego / tratamientos) ──── */
-function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, dicho = "" }) {
-  const [showForm, setShowForm] = useState(false);
+function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, dicho = "", parcelaInicial = "" }) {
+  // Desde la página de una parcela se llega con la forma abierta y esa parcela puesta.
+  const [showForm, setShowForm] = useState(!!parcelaInicial);
   const [detalle, setDetalle] = useState(null);
   const [filtroParcela, setFiltroParcela] = useState("");
   // El tanque y el agua por hectárea casi nunca cambian: se proponen los de la última aplicación que los dijo.
@@ -69,7 +70,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
   // Quién pudo aplicar o indicar: la gente que la app conoce. Una aplicación puede tener varios aplicadores.
   const genteAp = [...(data.trabajadores || []), ...(data.encargados || []), ...(data.agronomos || []), { id: session.id, nombre: session.nombre }].filter((x, i, l) => x?.id && x.nombre && x.activo !== false && l.findIndex(y => y.id === x.id) === i).map(x => ({ id: x.id, nombre: x.nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const catalogosAp = { trabajadores: data.trabajadores, encargados: data.encargados, agronomos: data.agronomos };
-  const [form, setForm] = useState(F0);
+  const [form, setForm] = useState(parcelaInicial ? { ...F0, parcelaId: parcelaInicial } : F0);
   // Vino de lo que se le dijo al asistente: la forma abre con lo que se alcanzó a entender. Nada se guarda solo.
   const [deLoDicho, setDeLoDicho] = useState(null);
   useEffect(() => {
