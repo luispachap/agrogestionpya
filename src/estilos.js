@@ -353,6 +353,16 @@ textarea.inp{min-height:90px;resize:none;}
 .parcela-renglon{padding:8px 0;border-top:1px solid var(--border-soft);}
 .bn-registrar .bn-mas{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin-top:-6px;border-radius:50%;background:var(--accent);color:var(--bg);font-size:26px;font-weight:800;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.25);}
 .bn-registrar .bn-label{color:var(--accent);font-weight:800;}
+.eldia-hub{display:flex;flex-direction:column;gap:10px;}
+.eldia-ir{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;border-radius:16px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;font-family:'Nunito',sans-serif;}
+.eldia-ir.principal{border-color:var(--accent);}
+.eldia-ic{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:var(--card2);color:var(--accent);flex:0 0 auto;}
+.eldia-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.eldia-n{font-weight:800;font-size:15.5px;}
+.eldia-s{font-size:13px;color:var(--muted);}
+.eldia-fl{font-size:22px;color:var(--muted);}
+.eldia-otras{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.eldia-otras button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-family:'Nunito',sans-serif;font-size:13.5px;font-weight:700;cursor:pointer;}
 .mn-sec + .mn-sec{border-top:1px solid var(--border-soft);margin-top:2px;}
 .mn-st{font-family:'Plus Jakarta Sans',sans-serif;font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);padding:12px 14px 2px;}
 .lat-st{font-family:'Nunito',sans-serif;font-size:11px;font-weight:800;color:var(--muted);padding:8px 14px 2px;opacity:.85;}

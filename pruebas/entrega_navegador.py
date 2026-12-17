@@ -94,7 +94,7 @@ with sync_playwright() as p:
     caso("el encargado entra con su cuenta en otro aparato y le baja lo que el administrador dio de alta", entrar(B, ENC) and (B.wait_for_timeout(2500) or True) and foto(B)["trabajadores"] == 3 and foto(B)["parcelas"] == 2, foto(B))
 
     # ══ 3. Planea el día, hablado ══
-    ir(B, "eldia"); B.locator(".tab-pill", has_text="Reparto").click(); B.wait_for_timeout(300)
+    ir(B, "eldia"); B.get_by_role("button", name="Reparto").first.click(); B.wait_for_timeout(300)
     B.locator("textarea").first.fill("Hoy Ana y Beto van a la Parcela Norte a deshierbar. Caro va a la Parcela Sur a regar."); B.get_by_role("button", name="Ver el reparto").click(); B.wait_for_timeout(500)
     B.get_by_role("button", name="Mandarla").first.dblclick(); B.wait_for_timeout(500)      # un doble toque, como pasa de verdad
     while B.get_by_role("button", name="Mandarla").count(): B.get_by_role("button", name="Mandarla").first.click(); B.wait_for_timeout(400)

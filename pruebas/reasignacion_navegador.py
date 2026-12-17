@@ -61,7 +61,7 @@ with sync_playwright() as p:
 
     # ── 3. 10:00 — se descompone la máquina: se cambia el PLAN de cuatro, con motivo ──
     avanza(pg, 3)
-    ir(pg, "eldia"); pg.locator(".tab-pill", has_text="Reparto").click(); pg.wait_for_timeout(300)
+    ir(pg, "eldia"); pg.get_by_role("button", name="Reparto").first.click(); pg.wait_for_timeout(300)
     for k, w in enumerate(SE_VAN):
         fila = pg.locator(".plan-renglon", has_text=f"{NOMBRES[3 + k].capitalize()}, a deshierbar")
         fila.get_by_role("button", name="Cambiar").click(); pg.wait_for_timeout(150)

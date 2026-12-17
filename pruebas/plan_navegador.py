@@ -45,7 +45,7 @@ with sync_playwright() as p:
     antes = datos(pg)
 
     # ── 1. Planear la víspera ──
-    ir(pg, "eldia"); pg.locator(".tab-pill", has_text="Reparto").click(); pg.wait_for_timeout(300)
+    ir(pg, "eldia"); pg.get_by_role("button", name="Reparto").first.click(); pg.wait_for_timeout(300)
     t = plano(pg.locator(".plan-mandado").inner_text())
     caso("el plan mandado de hoy sale con sus dos personas y avisa que no es asistencia ni pago", "2 tarea(s) para 2 persona(s)" in t and "ANA INVENTADA" in t and "BETO INVENTADO" in t and "CARO" not in t and "no genera pagos ni costos" in t, t)
     pg.locator("textarea").first.fill("Mañana Dani se va a la Parcela Dos a regar."); pg.get_by_role("button", name="Ver el reparto").click(); pg.wait_for_timeout(400)
@@ -71,7 +71,7 @@ with sync_playwright() as p:
     caso("checar con plan sólo deja la marca de entrada: ni actividades, ni pagos, ni gastos", d["ev"].count("marca") == 2 and set(d["ev"]) == {"marca"} and d["act"] == antes["act"] and d["egr"] == antes["egr"] and d["nom"] == antes["nom"], {k: d[k] for k in ("ev", "act", "egr", "nom")})
 
     # ── 3. Cambiar el plan ──
-    ir(pg, "eldia"); pg.locator(".tab-pill", has_text="Reparto").click(); pg.wait_for_timeout(300)
+    ir(pg, "eldia"); pg.get_by_role("button", name="Reparto").first.click(); pg.wait_for_timeout(300)
     fila = pg.locator(".plan-renglon", has_text="Beto, te vas")
     fila.get_by_role("button", name="Quitar").click(); pg.wait_for_timeout(200)
     pg.get_by_role("button", name="Quitar del plan").click(); pg.wait_for_timeout(300)

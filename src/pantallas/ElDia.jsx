@@ -384,13 +384,13 @@ function TablaPorCortes({ data, add, session, fechaInicial = null }) {
 }
 
 const PESTANAS_DE_EL_DIA = ["clima", "reparto", "cortes", "jornada", "insumos"];
-// La pestaña en que cada quien dejó «El día»: al volver abre ahí (quien pinta la tabla a diario no pasa por el clima cada
-// vez). Vive mientras la app está abierta; no es un dato del rancho.
-const ULTIMA_PESTANA = {};
+// El día YA NO TIENE PESTAÑAS (Luis, 17 dic: «son 10 pantallas dentro de cada una… mejor que estén separadas y bien
+// direccionadas»). Abre en una columna de tarjetas, una por cosa (el trabajo de hoy por cortes, el plan, la jornada, el
+// clima, lo que se acaba), cada una con lo que hay que saber; tocarla la abre a toda la pantalla, y «‹» regresa aquí.
+// «+ Registrar → El trabajo de hoy» y los avisos del inicio llegan directo a la que toca (`abrirEn`).
+const NOMBRE_EN_EL_DIA = { cortes: "El trabajo de hoy", reparto: "El plan del día", jornada: "La jornada", clima: "El clima", insumos: "Lo que se acaba" };
 function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial = null }) {
-  const [tab, setTabCrudo] = useState(PESTANAS_DE_EL_DIA.includes(abrirEn) ? abrirEn : (ULTIMA_PESTANA[session.id] || "clima"));
-  const setTab = (x) => { ULTIMA_PESTANA[session.id] = x; setTabCrudo(x); };
-  useEffect(() => { ULTIMA_PESTANA[session.id] = tab; }, []);   // también cuando llegó mandado a una pestaña
+  const [tab, setTab] = useState(PESTANAS_DE_EL_DIA.includes(abrirEn) ? abrirEn : null);
   const [pron, setPron] = useState(null);
   const [bajando, setBajando] = useState(false);
   const [texto, setTexto] = useState("");
@@ -554,18 +554,31 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
   return (
     <div>
       <div className="top-bar">
-        <button className="btn-ghost" onClick={onClose}>‹</button>
-        <h2 style={{ flex: 1 }}>El día</h2>
+        <button className="btn-ghost" aria-label={tab ? "Regresar a El día" : "Regresar"} onClick={tab ? () => setTab(null) : onClose}>‹</button>
+        <h2 style={{ flex: 1 }}>{tab ? NOMBRE_EN_EL_DIA[tab] : "El día"}</h2>
       </div>
 
-      <div className="tabs-row">
-        {[["clima", "Clima"], ["reparto", "Reparto"], ["cortes", "Por cortes"], ["jornada", `Jornada${jornada.cuenta.planeadas && !cierreJ.cerrada ? ` (${jornada.cuenta.sinHacer})` : ""}`], ["insumos", `Insumos${faltantes.yaVanTarde.length ? " ⚠" : ""}`]].map(([v, lb]) => (
-          <button key={v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => setTab(v)}>{lb}</button>
-        ))}
-      </div>
+      {/* Sin pestañas: las cosas del día, una debajo de otra. El nombre de cada tarjeta dice qué es y qué hay. */}
+      {!tab && (
+        <div className="section-pad eldia-hub" style={{ paddingBottom: 0 }}>
+          {[
+            ["cortes", "El trabajo de hoy, por cortes", "Quién trabajó dónde: se pinta por partes del día", "✏️", true],
+            ["reparto", "Reparto: el plan del día", "Lo mandado para hoy y lo propuesto para mañana", "📋"],
+            ["jornada", "Jornada: lo planeado contra lo hecho", jornada.cuenta.planeadas ? (cierreJ.cerrada ? "El día ya se cerró" : `${jornada.cuenta.sinHacer} de ${jornada.cuenta.planeadas} tareas sin evidencia de hecha`) : "No se mandó ninguna tarea para hoy", "⏱"],
+            ["clima", "Clima: el pronóstico y sus alertas", lat == null ? "Falta decir de qué lugar pedirlo" : "Cuatro días, viento, lluvia y helada", "🌦"],
+            ["insumos", "Insumos: lo que se acaba", faltantes.yaVanTarde.length ? `${faltantes.yaVanTarde.length} ya van tarde para pedirse` : "Nada urgente por pedir", "📦"],
+          ].map(([v, titulo, sub, ic, principal]) => (
+            <button key={v} className={`eldia-ir${principal ? " principal" : ""}`} aria-label={titulo} onClick={() => setTab(v)}>
+              <span className="eldia-ic"><Ic e={ic} /></span>
+              <span className="eldia-tx"><span className="eldia-n">{titulo}</span><span className="eldia-s">{sub}</span></span>
+              <span className="eldia-fl">›</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Lo que quedó pendiente de días anteriores, dicho por quien lo trabajó. Sugiere; no reparte ni asigna a nadie. */}
-      {(() => { const pend = sugerenciasDeContinuidad(data.eventos || [], today(), data.parcelas || []); if (!pend.length) return null;
+      {(!tab || tab === "reparto") && (() => { const pend = sugerenciasDeContinuidad(data.eventos || [], today(), data.parcelas || []); if (!pend.length) return null;
         return (<div className="section-pad" style={{ paddingBottom: 0 }}><div className="card" style={{ borderColor: "var(--gold)" }}>
           <div className="card-title">Quedó pendiente ({pend.length})</div>
           {pend.map((x, i) => <div key={i} style={{ borderTop: i ? "1px solid var(--border-soft)" : "none", padding: "6px 0" }}>
@@ -968,6 +981,16 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Dentro de una, las otras quedan a un toque, abajo: no hay que regresar para cambiar. */}
+      {tab && (
+        <div className="section-pad">
+          <div className="eldia-otras" role="group" aria-label="También en El día">
+            <span className="text-xs text-muted">También en El día:</span>
+            {PESTANAS_DE_EL_DIA.filter(v => v !== tab).map(v => <button key={v} onClick={() => { setTab(v); window.scrollTo?.(0, 0); }}>{({ cortes: "Por cortes", reparto: "Reparto", jornada: "Jornada", clima: "Clima", insumos: "Insumos" })[v]}</button>)}
+          </div>
         </div>
       )}
     </div>

@@ -34,7 +34,7 @@ with sync_playwright() as p:
     A = ctx.new_page(); A.on("pageerror", lambda e: errs.append(str(e)))
     A.clock.install(time=f"{HOY}T17:00:00-06:00"); A.goto(URL); A.wait_for_timeout(1500)
     A.get_by_placeholder("Tu correo o tu PIN").fill(ADM["correo"]); A.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); A.get_by_role("button", name="Entrar").click(); A.wait_for_timeout(4000)
-    ir(A, "eldia"); A.locator(".tab-pill", has_text="Reparto").first.click(); A.wait_for_timeout(800)
+    ir(A, "eldia"); A.get_by_role("button", name="Reparto").first.click(); A.wait_for_timeout(800)
     if A.locator('[aria-label="Propuesto para mañana"] summary').count(): A.locator('[aria-label="Propuesto para mañana"] summary').click(); A.wait_for_timeout(200)
     tx = A.locator('[aria-label="Propuesto para mañana"]').inner_text() if A.locator('[aria-label="Propuesto para mañana"]').count() else ""
     caso("sin el plan de Fito, dice qué falta para proponer (no se inventa la frecuencia de riego)", "cada cuántos días se riega Ajo" in tx and "Riego ·" not in tx, tx)
@@ -47,7 +47,7 @@ with sync_playwright() as p:
     A.get_by_label("Riego y plan de Ajo").fill("riego cada 8\n40 Fertilización · segunda"); A.get_by_role("button", name="Guardar", exact=True).click(); A.wait_for_timeout(800)
     caso("el plan del cultivo queda guardado como lo escribió Fito", "Riego cada 8 días" in A.locator('[aria-label="Riego y plan del cultivo"]').inner_text() and "A los 40 días: Fertilización (segunda)" in A.locator('[aria-label="Riego y plan del cultivo"]').inner_text())
 
-    ir(A, "eldia"); A.locator(".tab-pill", has_text="Reparto").first.click(); A.wait_for_timeout(1500)
+    ir(A, "eldia"); A.get_by_role("button", name="Reparto").first.click(); A.wait_for_timeout(1500)
     tx = A.locator('[aria-label="Propuesto para mañana"]').inner_text()
     caso("ya con el plan: propone el riego con su porqué (10 días sin riego, se riega cada 8, no viene lluvia)", "Riego" in tx and "Lleva 10 días sin riego y Ajo se riega cada 8" in tx, tx)
     caso("y lo del plan que no se ha registrado", "Fertilización" in tx and "a los 40 días, Fertilización (segunda)" in tx, tx)
