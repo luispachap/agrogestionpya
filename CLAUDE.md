@@ -1374,7 +1374,7 @@ Usuarios reales de la app:
   de referencia: la caja es una). Fuera de la caja el PIN no abre nada; desligar cierra la sesión. Benito sí puede vender
   desde su teléfono con su cuenta (Luis). Un PIN de caja dice quién cobra en una máquina ya abierta por la cuenta: no es
   la puerta. Recorrido: `pruebas/caja_personas_navegador.py` (19).
-- **ADMINISTRACIÓN DEL RANCHO (hoja 66; Luis, 16 dic; `docs/ADMINISTRADOR-DEL-RANCHO.md`).** Segregación de funciones: el
+- **ADMINISTRACIÓN DEL RANCHO (hoja 66, instalada el 17 dic; Luis, 16 dic; `docs/ADMINISTRADOR-DEL-RANCHO.md`).** Segregación de funciones: el
   perfil `admin` ve y opera todo lo del rancho como el superadministrador, MENOS cambiar reglas y cerrar el mes
   (`FUERA_DEL_ADMINISTRADOR` en `eventos.js` = `fuera_del_administrador()` en la base; se le pueden otorgar) y menos lo
   del sistema (cuentas, perfiles, permisos, topes, fallos, inicio, restaurar). En Cuentas se invita así o se le cambia
