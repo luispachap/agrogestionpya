@@ -60,7 +60,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
           <div className="card" aria-label="La parcela">
             <div className="font-syne font-bold" style={{ fontSize: 17 }}>{pr?.si && String(nombreSiembra(pr.si)).includes(cab.cultivo || "\u0000") ? nombreSiembra(pr.si) : `${cab.cultivo || "Sin cultivo dicho"}${pr?.si ? ` · ${nombreSiembra(pr.si)}` : ""}`}</div>
             <div className="text-xs text-muted" style={{ marginTop: 4 }}>
-              {[cab.rancho, cab.hectareas != null ? `${fmtN(cab.hectareas)} ha` : "sin hectáreas", cab.dias != null ? `día ${cab.dias} desde la siembra (${cab.siembra.fechaSiembra})` : ""].filter(Boolean).join(" · ")}
+              {[cab.rancho, pr ? `Día ${pr.diasTranscurridos} del ciclo` : "", cab.hectareas != null ? `${fmtN(cab.hectareas)} ha` : "sin hectáreas", cab.siembra?.fechaSiembra ? `Sembrado ${cab.siembra.fechaSiembra}` : ""].filter(Boolean).join(" · ")}
             </div>
             {cab.deDonde === "anotado" && <div className="text-xs text-muted" style={{ marginTop: 4 }}>El cultivo es el anotado en la parcela: no hay un ciclo en el Calendario.</div>}
             {cab.deDonde === "nadie" && <div className="text-xs" style={{ marginTop: 6, color: "var(--gold)" }}>Falta decir qué hay sembrado aquí.{puedeCalendario && onNav ? <> <button className="acc-link" style={{ padding: 0 }} onClick={() => onNav("calendario")}>Decirlo en el Calendario</button></> : null}</div>}
@@ -218,7 +218,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
         {/* Lo que era «Operación» vive aquí (Luis, 17 dic: muchas pantallas hacían lo mismo): las dos salen del mismo avance. */}
         <section aria-label="Ahora en el campo">
           <h3 className="parte-titulo">Ahora en el campo</h3>
-          <PanelOperacion incrustado data={data} />
+          <PanelOperacion incrustado data={data} onVerParcela={(sid) => { const si = (data.siembras || []).find(x => x.id === sid); if (si) setDetalle(si.parcelaId); }} />
         </section>
         <h3 className="parte-titulo">Cada parcela</h3>
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Avance de cada parcela según su ciclo. Toca una para ver el detalle por actividad.</div>

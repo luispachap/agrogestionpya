@@ -49,9 +49,9 @@ with sync_playwright() as p:
     caso("sin señal, una pantalla que no se había abierto nunca abre", "Pagos al personal" in A.locator("body").inner_text(), A.locator("body").inner_text()[:200])
     A.reload(timeout=20000); A.wait_for_timeout(2500)
     if A.locator(".login-bg").count(): entra(A, "7391")
-    barra(A, "Inventario").click(); A.wait_for_timeout(1500)
+    barra(A, "Finanzas").click(); A.wait_for_timeout(1500)
     tx = A.locator("body").inner_text()
-    caso("y al volver a abrir la app sin señal también", "todavía no está guardada" not in tx and "Inventario" in tx and len(tx) > 80, tx[:200])
+    caso("y al volver a abrir la app sin señal también", "todavía no está guardada" not in tx and "Flujo de efectivo" in tx and len(tx) > 80, tx[:200])
     # ── 5 · Abrirla por primera vez SIN señal se dice, y abre al volver la señal ──
     N = abre(); entra(N, "7391"); N.ctx.set_offline(True)
     barra(N, "Pagos").click(); N.wait_for_timeout(2500)

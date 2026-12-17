@@ -578,7 +578,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
       )}
 
       {/* Lo que quedó pendiente de días anteriores, dicho por quien lo trabajó. Sugiere; no reparte ni asigna a nadie. */}
-      {(!tab || tab === "reparto") && (() => { const pend = sugerenciasDeContinuidad(data.eventos || [], today(), data.parcelas || []); if (!pend.length) return null;
+      {(!tab || tab === "reparto" || tab === "cortes") && (() => { const pend = sugerenciasDeContinuidad(data.eventos || [], today(), data.parcelas || []); if (!pend.length) return null;
         return (<div className="section-pad" style={{ paddingBottom: 0 }}><div className="card" style={{ borderColor: "var(--gold)" }}>
           <div className="card-title">Quedó pendiente ({pend.length})</div>
           {pend.map((x, i) => <div key={i} style={{ borderTop: i ? "1px solid var(--border-soft)" : "none", padding: "6px 0" }}>
