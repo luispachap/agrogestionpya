@@ -363,6 +363,11 @@ textarea.inp{min-height:90px;resize:none;}
 .eldia-fl{font-size:22px;color:var(--muted);}
 .eldia-otras{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
 .eldia-otras button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-family:'Nunito',sans-serif;font-size:13.5px;font-weight:700;cursor:pointer;}
+.pos-mas{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;padding:8px;}
+.pos-mas button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:52px;padding:8px 12px;border-radius:12px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-family:'Nunito',sans-serif;cursor:pointer;}
+.pos-mas button b{font-size:14.5px;}
+.pos-mas button span{font-size:12px;color:var(--muted);}
+.pos-mas button.on{border-color:var(--accent);}
 .mn-sec + .mn-sec{border-top:1px solid var(--border-soft);margin-top:2px;}
 .mn-st{font-family:'Plus Jakarta Sans',sans-serif;font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);padding:12px 14px 2px;}
 .lat-st{font-family:'Nunito',sans-serif;font-size:11px;font-weight:800;color:var(--muted);padding:8px 14px 2px;opacity:.85;}

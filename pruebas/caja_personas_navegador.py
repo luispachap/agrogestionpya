@@ -43,7 +43,14 @@ with sync_playwright() as p:
             pg.wait_for_timeout(300)
             if pg.locator(".login-bg").count() == 0: break
         pg.wait_for_timeout(2500); cierra_tutorial(pg); return pg
-    def pestana(pg, nombre): pg.get_by_role("tab", name=nombre, exact=True).click(); pg.wait_for_timeout(400); cierra_tutorial(pg)
+    def pestana(pg, nombre):
+        # Arriba sólo Vender, Caja y Ventas; lo demás vive en «Más» (Luis, 17 dic).
+        t = pg.get_by_role("tab", name=nombre, exact=True)
+        if t.count(): t.last.click()
+        else:
+            pg.get_by_role("tab", name=__import__("re").compile(r"▾$")).last.click(); pg.wait_for_timeout(200)
+            pg.get_by_role("group", name="Más del punto de venta").last.get_by_role("button", name=__import__("re").compile("^" + __import__("re").escape(nombre))).first.click()
+        pg.wait_for_timeout(400); cierra_tutorial(pg)
     def vender(pg, kilos="1"):
         pestana(pg, "Vender"); pg.get_by_role("button", name="Agregar AJO SEIS").click(); pg.wait_for_timeout(200); pg.keyboard.type(kilos)
         pg.get_by_role("button", name="Cobrar: Efectivo").click(); pg.wait_for_timeout(500)
@@ -73,7 +80,9 @@ with sync_playwright() as p:
     pestana(C, "Personal de caja"); C.get_by_role("button", name="Esta computadora es la caja").click(); C.wait_for_timeout(3500); cierra_tutorial(C)
     tx = cuerpo(C)
     caso("ya ligada, lo primero es escoger quién cobra", C.get_by_label("Quién cobra").count() == 1 and "CAJERA UNO" in tx and "CAJERO DOS" in tx, tx[:500])
-    caso("en la caja no se puede dar de alta ni quitar a nadie", C.get_by_role("tab", name="Personal de caja").count() == 0)
+    C.get_by_role("tab", name=__import__("re").compile(r"▾$")).last.click(); C.wait_for_timeout(200)
+    caso("en la caja no se puede dar de alta ni quitar a nadie", C.get_by_role("tab", name="Personal de caja").count() == 0 and C.get_by_role("group", name="Más del punto de venta").get_by_role("button", name=__import__("re").compile("^Personal de caja")).count() == 0)
+    C.get_by_role("tab", name=__import__("re").compile(r"▾$")).last.click(); C.wait_for_timeout(200)
 
     # ══ 3. La primera vez cada quien pone su PIN ══
     C.get_by_role("button", name="CAJERA UNO", exact=True).click(); C.wait_for_timeout(200)

@@ -50,6 +50,10 @@ const horaDe = (cuando) => { try { return new Date(cuando).toLocaleTimeString("e
 const TECLAS = { F2: "efectivo", F4: "transferencia", F8: "credito", F9: "pendiente" };
 const TECLA_DE = Object.fromEntries(Object.entries(TECLAS).map(([k, v]) => [v, k]));
 const CORTAS = { efectivo: "Efectivo", transferencia: "Transfer.", credito: "Crédito", pendiente: "Pendiente" };
+// Qué es cada parte del punto de venta, dicho en corto (para «Más»).
+const QUE_ES = { precios: "Los precios de hoy, por calibre", cobrar: "Notas a crédito y repartos por cobrar", gastos: "Lo que sale de la caja", nomina: "El pago de la gente de la bodega",
+  compras: "Lo que se compró a proveedores", existencias: "Lo que hay y el conteo", personal: "Quién cobra en la caja y su PIN", resumen: "Cómo va la bodega",
+  facturas: "Pedir factura de tickets", productos: "El catálogo y cómo se vende", clientes: "Los clientes y sus datos", negocio: "Lo que dice el ticket y pasar datos" };
 const VACIA = { clienteId: CLIENTE_GENERAL.id, renglones: [], seLleva: false, quienLleva: "", pagaCon: "" };
 
 export default function PuntoDeVenta({ data, add, upd, session: cuenta, onClose, onSalir }) {
@@ -72,7 +76,8 @@ export default function PuntoDeVenta({ data, add, upd, session: cuenta, onClose,
   const catalogo = useMemo(() => catalogoDeBodega(eventos), [eventos]);
   const clientes = useMemo(() => clientesDeBodega(eventos).filter(c => c.activo), [eventos]);
   const negocio = useMemo(() => negocioDe(eventos), [eventos]);
-  const cambia = (t) => { setTab(t); setDice(""); setHecho(""); };
+  const cambia = (t) => { setTab(t); setDice(""); setHecho(""); setMasAbierto(false); };
+  const [masAbierto, setMasAbierto] = useState(false);
 
   const pestanas = [...(puede ? [["vender", "Vender"], ["precios", "Precios del día"]] : []), ["cobrar", "Por cobrar"], ...(puede ? [["gastos", "Gastos"], ["nomina", "Nómina"], ["compras", "Compras"]] : [["nomina", "Nómina"]]), ["existencias", "Existencias"], ["caja", "Caja"], ...(puede && !enCaja ? [["personal", "Personal de caja"]] : []), ["resumen", "Resumen"], ["ventas", "Ventas"], ["facturas", "Facturas"], ["productos", "Productos"], ["clientes", "Clientes"], ...(puede ? [["negocio", "Ticket"]] : [])];
   // Cancelar un hecho de la bodega (un cobro, un gasto, un retiro): con su porqué, y se queda a la vista.
@@ -88,9 +93,25 @@ export default function PuntoDeVenta({ data, add, upd, session: cuenta, onClose,
   return (<div className="pos" onPointerDown={tocoLaCaja} onKeyDown={tocoLaCaja}>
     <div className="top-bar no-print">{onClose && <button className="btn-ghost" onClick={onClose} aria-label="Regresar">‹</button>}<h2 style={{ flex: 1 }}>Punto de venta</h2>{cobrando && <button className="btn btn-sm" style={{ width: "auto", minHeight: 40 }} aria-label={`Cobra ${cobrando.nombre}. Cambiar de persona`} onClick={() => setCobra(null)}>Cobra: {cobrando.nombre} · Cambiar</button>}{onSalir && <button className="btn btn-sm" style={{ width: "auto" }} onClick={onSalir}>Salir</button>}</div>
     <div className="section-pad">
-      <div className="tabs-pill no-print" role="tablist" aria-label="Partes del punto de venta">
-        {pestanas.map(([v, lb]) => <button key={v} role="tab" aria-selected={tab === v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => cambia(v)}>{lb}</button>)}
-      </div>
+      {/* Arriba sólo lo de todo el día (Luis, 17 dic: «son 10 pantallas dentro de cada una»): Vender, Caja y Ventas. Lo
+          demás está en «Más», con su nombre y lo que hace; la que se abrió se dice en el botón. */}
+      {(() => {
+        const nombre = Object.fromEntries(pestanas);
+        const arriba = ["vender", "caja", "ventas"].filter(v => nombre[v]);
+        const demas = pestanas.filter(([v]) => !arriba.includes(v));
+        const enMas = !arriba.includes(tab);
+        return (<>
+          <div className="tabs-pill no-print" role="tablist" aria-label="Partes del punto de venta">
+            {arriba.map(v => <button key={v} role="tab" aria-selected={tab === v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => cambia(v)}>{nombre[v]}</button>)}
+            {demas.length > 0 && <button role="tab" aria-selected={enMas} aria-expanded={masAbierto} className={`tab-pill${enMas ? " active" : ""}`} onClick={() => setMasAbierto(x => !x)}>{enMas ? `${nombre[tab]} ▾` : "Más ▾"}</button>}
+          </div>
+          {masAbierto && (
+            <div className="card no-print pos-mas" role="group" aria-label="Más del punto de venta">
+              {demas.map(([v, lb]) => <button key={v} className={tab === v ? "on" : ""} onClick={() => cambia(v)}><b>{lb}</b><span>{QUE_ES[v] || ""}</span></button>)}
+            </div>
+          )}
+        </>);
+      })()}
       {hecho && <div className="card no-print" role="status" style={{ borderColor: "var(--safe)" }}><div className="text-sm">{hecho}</div></div>}
       {tab === "vender" && <Vender {...{ eventos, catalogo, clientes, negocio, hoy, add, sello, irA: cambia }} />}
       {tab === "precios" && <Precios {...{ eventos, hoy, add, sello, setHecho, dice, setDice }} />}

@@ -61,7 +61,14 @@ with sync_playwright() as p:
             if pg.locator(".login-bg").count() == 0: break
         pg.wait_for_timeout(2500); return pg
     def ir(pg, pagina): pg.evaluate("p => window.__agroIr(p)", "home"); pg.wait_for_timeout(250); pg.evaluate("p => window.__agroIr(p)", pagina); pg.wait_for_timeout(900); cierra_tutorial(pg)
-    def pestana(pg, nombre): pg.get_by_role("tab", name=nombre, exact=True).click(); pg.wait_for_timeout(400)
+    def pestana(pg, nombre):
+        # Arriba sólo Vender, Caja y Ventas; lo demás vive en «Más» (Luis, 17 dic).
+        t = pg.get_by_role("tab", name=nombre, exact=True)
+        if t.count(): t.last.click()
+        else:
+            pg.get_by_role("tab", name=__import__("re").compile(r"▾$")).last.click(); pg.wait_for_timeout(200)
+            pg.get_by_role("group", name="Más del punto de venta").last.get_by_role("button", name=__import__("re").compile("^" + __import__("re").escape(nombre))).first.click()
+        pg.wait_for_timeout(400)
     def producto(pg, nombre, categoria, clase, precio):
         pg.get_by_role("button", name="Nuevo producto").click(); pg.wait_for_timeout(250)
         pg.get_by_label("Nombre del producto").fill(nombre); pg.get_by_label("Categoría del producto").fill(categoria)
@@ -401,7 +408,7 @@ with sync_playwright() as p:
     caso("el producto de los dos lados quedó como dos, el de prueba no pasó y el que ya existía no se duplicó", "AJO VIEJO" in nombres_p and "AJO VIEJO (comprado)" in nombres_p and nombres_p.count("CHILE INVENTADO") == 1 and not any("Nuevo producto" in n for n in nombres_p), nombres_p)
     caso("del usuario del programa no viajó nada, y el rancho no quedó como proveedor", "no-se-lee" not in _json.dumps(de_tipo("bod_cliente") + de_tipo("bod_proveedor") + de_tipo("bod_historico")) and not any("RANCHO" == datos(x)["nombre"] or datos(x)["nombre"] == "BODEGA RANCHO" for x in de_tipo("bod_proveedor")), [datos(x)["nombre"] for x in de_tipo("bod_proveedor")])
     caso("no creó ventas ni compras", len(de_tipo("bod_venta")) == len(por_id) and not any((datos(x).get("origen") or {}).get("de") == "programa_anterior" for x in de_tipo("bod_compra")))
-    Ad2.get_by_role("tab", name="Por cobrar", exact=True).last.click(); Ad2.wait_for_timeout(700); tx = plano(cuerpo(Ad2))  # la administración tiene además la pantalla hermana «Por cobrar» en la tira de la familia
+    pestana(Ad2, "Por cobrar"); Ad2.wait_for_timeout(300); tx = plano(cuerpo(Ad2))  # la administración tiene además la pantalla hermana «Por cobrar» en la tira de la familia
     caso("lo que ya debía sale en Por cobrar con su cliente y su importe", "CLIENTE DEL PROGRAMA" in tx and "$1,000" in tx, tx[:900])
     pestana(Ad2, "Compras"); Ad2.wait_for_timeout(400); tx = plano(cuerpo(Ad2))
     caso("y lo que se le debía al proveedor sale en lo que se debe a proveedores", "RANCHEROS" in tx and "$1,800" in tx, tx[:900])
@@ -428,7 +435,7 @@ with sync_playwright() as p:
     pedido(Bo3, 10, "REPARTIDOR DE PRUEBA"); pedido(Bo3, 5)
     caso("subieron los pedidos", subio(Bo3, 60)); ult = [datos(x) for x in sorted(de_tipo("bod_venta"), key=lambda r: datos(r).get("cuando", r.get("actualizado", "")))]
     caso("quien ya llevó un pedido se ofrece de un toque en el siguiente", [x.get("quienLleva") for x in ult if x.get("cliente") == "CLIENTE DEL PROGRAMA"] in (["REPARTIDOR DE PRUEBA", "REPARTIDOR"], ["REPARTIDOR", "REPARTIDOR DE PRUEBA"]), [(x.get("quienLleva"), x.get("formaPago")) for x in ult][-4:])
-    Bo3.get_by_role("tab", name="Por cobrar", exact=True).last.click(); Bo3.wait_for_timeout(500); rp = Bo3.get_by_label("En reparto")
+    pestana(Bo3, "Por cobrar"); Bo3.wait_for_timeout(100); rp = Bo3.get_by_label("En reparto")
     caso("los dos pedidos salen en reparto, con quién los lleva y lo que falta cobrar", rp.count() == 1 and rp.inner_text().count("lo lleva REPARTIDOR") == 2 and "falta cobrar" in rp.inner_text(), cuerpo(Bo3)[:700])
     cobros_antes = len(de_tipo("bod_cobro"))
     rp.get_by_role("button", name="Trajo el efectivo").first.click(); Bo3.wait_for_timeout(600)
