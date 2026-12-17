@@ -218,7 +218,7 @@ export const TUTORIALES = {
     ],
   },
   parcelas: {
-    version: 1, titulo: "Parcelas",
+    version: 1, titulo: "Ranchos y parcelas",
     pasos: [
       { titulo: "Ranchos y parcelas", texto: "Primero el rancho, luego sus parcelas con sus hectáreas." },
       { titulo: "El cultivo va en el Calendario", texto: "Qué hay sembrado depende de la fecha: se dice en el Calendario, temporada por temporada." },
@@ -335,7 +335,7 @@ export const TUTORIALES = {
     ],
   },
   consignaciones: {
-    version: 1, titulo: "Consignaciones",
+    version: 1, titulo: "Por cobrar",
     pasos: [
       { titulo: "Lo que anda en la calle", texto: "Cada embarque que salió sin cobrarse, con su cliente." },
       { titulo: "Cobrar", texto: "Completo o en partes. Cada cobro queda con su fecha, su importe y quién lo registró." },
@@ -343,7 +343,7 @@ export const TUTORIALES = {
     ],
   },
   comercializacion: {
-    version: 1, titulo: "Comercialización",
+    version: 1, titulo: "Clientes y precios",
     pasos: [
       { titulo: "Por cliente", texto: "Kilos, lo cobrado y a cuánto salió el kilo." },
       { titulo: "Lo pendiente", texto: "Lo que cada quien trae sin pagar." },
@@ -360,7 +360,7 @@ export const TUTORIALES = {
     ],
   },
   contabilidad: {
-    version: 1, titulo: "Finanzas",
+    version: 1, titulo: "Ingresos y gastos",
     pasos: [
       { titulo: "Gastos e ingresos", texto: "Importe, concepto, y de qué parcela o si es general. El comprobante se adjunta ahí mismo." },
       { titulo: "No se borra", texto: "Un movimiento equivocado se cancela con su motivo: queda tachado y deja de contar." },
@@ -429,7 +429,7 @@ export const TUTORIALES = {
     ],
   },
   deudas: {
-    version: 1, titulo: "Deudas",
+    version: 1, titulo: "Deudas y créditos",
     pasos: [
       { titulo: "Cada crédito", texto: "Con quién, cuánto y cuándo vence." },
       { titulo: "Abonar", texto: "Cada abono queda con su fecha y quién lo registró. El saldo sale solo." },
@@ -512,7 +512,7 @@ export const TUTORIALES = {
   },
   // ── Gente ──
   equipo: {
-    version: 1, titulo: "Equipo",
+    version: 1, titulo: "Fichas del personal",
     pasos: [
       { titulo: "Dar de alta", texto: "Nombre, sueldo y PIN. El PIN no puede repetirse con el de nadie más." },
       { titulo: "Cambiar un sueldo", texto: "Vale desde el día que se cambia. Lo anterior queda en su historial." },
@@ -520,7 +520,7 @@ export const TUTORIALES = {
     ],
   },
   personal: {
-    version: 1, titulo: "Personal",
+    version: 1, titulo: "Préstamos y actividades",
     pasos: [
       { titulo: "Las actividades de cada quien", texto: "Lo que lleva registrado, por persona." },
       { titulo: "Préstamos", texto: "Se pide, se autoriza y se entrega: son tres pasos. La deuda nace cuando se entrega el dinero." },

@@ -29,7 +29,7 @@ export const FUNCIONES = {
   // (No hay grupo "Hoy": lo de hoy no es lo mismo para el contador que para
   // el capataz. Lo de cada quien es lo que ancló, y sale primero en SU menú.)
   operacion: f("campo", "🎯", "Operación", "Qué pasa ahora en campo"),
-  eldia: f("gente", "🌦", "El día", "Clima, reparto y qué se acaba"),
+  eldia: f("gente", "🌦", "El día", "Registrar el trabajo de hoy por cortes, el plan y el clima"),
   aldia: f("dinero", "🎯", "¿Alcanza?", "Y qué dejó de aparecer"),
   resumen: f("dinero", "📰", "Resumen", "Cómo va la semana"),
   "panel-financiero": f("dinero", "💰", "¿Cómo vamos?", "Resumen del dinero"),
@@ -43,8 +43,8 @@ export const FUNCIONES = {
   tareas: f("campo", "✅", "Tareas", "Encargos y pendientes"),
   reporte: f("campo", "⚠️", "Reportar", "Una incidencia en el cultivo"),
   mapa: f("campo", "🗺️", "Mapa del rancho", "Parcelas, límites y cultivos"),
-  parcelas: f("campo", "🗺️", "Parcelas", "Ranchos y fenología"),
-  "panel-parcelas": f("campo", "🌾", "Estado de parcelas", "Avance de los cultivos"),
+  parcelas: f("campo", "🗺️", "Ranchos y parcelas", "Dar de alta ranchos y parcelas, y su fenología"),
+  "panel-parcelas": f("campo", "🌾", "Estado de parcelas", "Qué se está haciendo, qué va atrasado y el avance de cada cultivo"),
   calendario: f("campo", "🗓️", "Calendario", "Siembras y cultivos"),
   cosechas: f("campo", "🌾", "Cosechas", "Rendimiento"),
   salidas: f("campo", "⚖", "Salida por báscula", "Lo que salió al camión, por categoría"),
@@ -63,19 +63,19 @@ export const FUNCIONES = {
   embarque: f("ajo", "🚛", "Salida de camión", "Embarque y pesada"),
   "caja-bodega": f("ajo", "🧾", "Caja de la bodega", "Los reportes del punto de venta de Aguascalientes"),
   pos: f("ajo", "🛒", "Punto de venta", "Vender en la bodega: precios del día, clientes y tickets"),
-  consignaciones: f("ajo", "📋", "Consignaciones", "Pendientes de cobro"),
-  comercializacion: f("ajo", "📈", "Comercialización", "Precio por kilo y clientes"),
+  consignaciones: f("ajo", "📋", "Por cobrar", "Embarques y consignaciones que falta cobrar"),
+  comercializacion: f("ajo", "📈", "Clientes y precios", "Precio por kilo, clientes y lo pendiente"),
   // Dinero
   "mano-obra": f("dinero", "👷", "Mano de obra", "Quién, dónde, cuánto tiempo y cuánto costó"),
-  contabilidad: f("dinero", "💵", "Finanzas", "Ingresos y egresos"),
-  movimientos: f("dinero", "🗂️", "Movimientos", "Todo lo capturado"),
+  contabilidad: f("dinero", "💵", "Ingresos y gastos", "Capturar lo que entra y lo que sale, y el resultado"),
+  movimientos: f("dinero", "🗂️", "Movimientos", "Buscar en todo lo capturado de dinero"),
   caja: f("dinero", "💵", "Caja chica", "Gastos y movimientos"),
   papeles: f("dinero", "📷", "Papeles", "Foto de ticket o factura"),
   importar: f("dinero", "🗂️", "Importar documentos", "Muchos papeles de un jalón: facturas, hojas, PDF"),
   banco: f("dinero", "🏦", "Banco", "Estado de cuenta"),
   socios: f("dinero", "👥", "Socios", "Quién puso y quién sacó"),
   "cuenta-socios": f("dinero", "💵", "Cuenta de los socios", "Sueldos de la familia, lo pagado y lo que se debe"),
-  deudas: f("dinero", "🏦", "Deudas", "Créditos y pagos"),
+  deudas: f("dinero", "🏦", "Deudas y créditos", "Lo que se debe, a quién y sus pagos"),
   proyeccion: f("dinero", "📅", "Semana", "Qué se va a necesitar"),
   reportes: f("dinero", "📈", "Reportes", "Por cultivo y parcela"),
   ciclos: f("dinero", "📅", "Temporadas", "Resultado global"),
@@ -86,20 +86,20 @@ export const FUNCIONES = {
   vales: f("almacen", "📦", "Conteo y mermas", "Contar a ciegas y ver las mermas"),
   solicitudes: f("almacen", "🛒", "Solicitudes de compra", "Lo que pide el personal"),
   compras: f("almacen", "🧾", "Mis compras", "Lo que compré o pedí"),
-  "compras-insumos": f("almacen", "📦", "Registrar compra", "Insumo ya comprado"),
+  "compras-insumos": f("almacen", "📦", "Registrar compra", "Un insumo que ya se compró"),
   proveedores: f("almacen", "🚛", "Proveedores", "A quién se le compra"),
   // Gente
-  equipo: f("gente", "👷", "Equipo", "Personal y maquinaria"),
-  personal: f("gente", "👷", "Personal", "Actividades y préstamos"),
+  equipo: f("gente", "👷", "Fichas del personal", "Altas, sueldos, PIN y maquinaria"),
+  personal: f("gente", "👷", "Préstamos y actividades", "Préstamos del personal y lo que hizo cada quien"),
   reparto: f("gente", "👥", "Equipos de trabajo", "Quién va a dónde y a qué"),
   "cuadrillas-dia": f("gente", "🚌", "Cuadrillas", "Los grupos eventuales: quién vino y cómo cobran"),
   checador: f("gente", "📲", "Checador", "Entrada y salida con QR o PIN"),
   jornadas: f("gente", "⏱", "Jornadas", "Quién está, horas y correcciones"),
   credenciales: f("gente", "🏷️", "Credenciales", "El QR de cada trabajador"),
-  "pase-lista": f("gente", "✅", "Pase de lista", "Asistencia de la semana"),
+  "pase-lista": f("gente", "✅", "Pase de lista", "Quién vino, de toda la semana"),
   asistencia: f("gente", "✅", "Asistencia", "Quién vino hoy"),
   nomina: f("gente", "🧾", "Pagos al personal", "Nómina de la semana: lo que corresponde, lo pagado, permisos y recibos"),
-  "aprobacion-externos": f("gente", "✅", "Aprobar externos", "Trabajo de gente de fuera"),
+  "aprobacion-externos": f("gente", "✅", "Aprobar externos", "Revisar el trabajo que registró gente de fuera"),
   mis: f("gente", "📋", "Mis días", "Lo que llevo registrado"),
   // Control y respaldo
   arranque: f("control", "🎯", "Arranque", "Cuentas, conteo, saldos, inicio"),
@@ -182,6 +182,26 @@ export function menuAgrupado(rol, prefs) {
       funciones.push({ id: p.pestanas[0].id, grupo: f.grupo, icono: f.icono, nombre: f.nombre, sub: f.sub, familia: p.pestanas.map(m => m.id), dentro: p.pestanas.map(m => ({ id: m.id, pestana: m.pestana })) });
     }
     return { ...g, funciones };
+  });
+}
+
+// ── EL MENÚ POR SECCIONES (Luis, 17 dic: «es mejor que estén separadas y bien direccionadas… aceptando que son
+// subcategorías y no pantallas… cada subcategoría con su pantalla y acceso fácil»). Ya no hay pestañas arriba de las
+// pantallas: en el menú, cada grupo enseña sus secciones (las familias) con un título, y debajo CADA pantalla con su
+// renglón, su nombre y lo que hace. Menú → grupo → pantalla. Lo que no es de ninguna familia (o es la única que ese
+// perfil tiene de la suya) va primero, sin título.
+export function menuPorSecciones(rol, prefs) {
+  return menuDe(rol, prefs).map(g => {
+    const sueltas = [], secciones = [], vistas = new Set();
+    for (const x of g.funciones) {
+      const f = familiaDe(x.id);
+      if (f && vistas.has(f)) continue;
+      const dentro = f ? f.miembros.map(m => g.funciones.find(y => y.id === m.id)).filter(Boolean) : [];
+      if (dentro.length < 2) { sueltas.push(x); continue; }
+      vistas.add(f);
+      secciones.push({ id: f.nombre, titulo: f.nombre, funciones: dentro });
+    }
+    return { ...g, secciones: [...(sueltas.length ? [{ id: "sueltas", titulo: null, funciones: sueltas }] : []), ...secciones] };
   });
 }
 
@@ -348,10 +368,11 @@ export const enBarraDe = (rol, prefs) => limpiar(prefs?.barra ?? fabricaDe(rol, 
 
 // En la barra de abajo el nombre va corto: caben unas diez letras.
 const CORTOS = {
+  contabilidad: "Finanzas", parcelas: "Parcelas", equipo: "Fichas", personal: "Préstamos", deudas: "Deudas",
   "registrar-actividad": "Registrar", "registro-masivo": "Varios", "panel-parcelas": "Parcelas", "rendimiento-parcelas": "Rendimiento",
   "reporte-variedades": "Comparar", solicitudes: "Compras", compras: "Compras", "compras-insumos": "Compra", "aprobacion-externos": "Externos",
   "panel-financiero": "Dinero", "pase-lista": "Lista", credenciales: "Credencial", reparto: "Equipos", entregas: "Entregas", vales: "Conteo", "cuadrillas-dia": "Cuadrillas", "mano-obra": "M. de obra", corrida: "Corrida", terminados: "Terminado", embarque: "Camión",
-  comercializacion: "Ventas", nomina: "Pagos", "subir-nube": "Subir", consignaciones: "Consigna", proveedores: "Proveed.",
+  comercializacion: "Ventas", nomina: "Pagos", "subir-nube": "Subir", consignaciones: "Por cobrar", proveedores: "Proveed.",
   mis: "Mis días", fito: "Fito", caja: "Caja", indicaciones: "Indicar",
 };
 // La barra de abajo: lo que la persona escogió (Inicio y Menú los pone la app).

@@ -150,7 +150,7 @@ with sync_playwright() as p:
     # ══ 6. El encargado: no cambia sueldos; otro aparato y recarga ven lo mismo ══
     B = aparato(ENC, "15:30"); hora(B)
     ir(B, "equipo"); tb = plano(B.locator("body").inner_text())
-    caso("al encargado no se le abre Equipo para cambiar sueldos", B.locator("h2", has_text="Equipo").count() == 0 or B.locator(".list-item button.btn-ghost").count() == 0, tb[:300])
+    caso("al encargado no se le abre Equipo para cambiar sueldos", B.locator("h2", has_text="Fichas del personal").count() == 0 or B.locator(".list-item button.btn-ghost").count() == 0, tb[:300])
     C = aparato(ADM, "15:40"); hora(C)
     ir(C, "jornadas"); C.locator(".jor-fila", has_text="BETO INVENTADO").first.click(); C.wait_for_timeout(300); tc = plano(C.locator("body").inner_text())
     caso("en otro aparato, la jornada de Beto trae la marca cancelada con su motivo", "CANCELADA por" in tc and "CHECO OTRO CON SU PIN" in tc, tc[:600])

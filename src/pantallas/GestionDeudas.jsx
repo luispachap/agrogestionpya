@@ -100,7 +100,7 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
     <div>
       <div className="top-bar">
         <button className="btn-ghost" onClick={onClose}>‹</button>
-        <h2 style={{ flex: 1 }}>Deudas</h2>
+        <h2 style={{ flex: 1 }}>Deudas y créditos</h2>
         <button className="btn btn-accent btn-sm" onClick={() => setShowForm(v => !v)}>{showForm ? "✕" : "+ Crédito"}</button>
       </div>
       <div className="section-pad">

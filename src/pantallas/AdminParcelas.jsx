@@ -81,7 +81,7 @@ function AdminParcelas({ data, add, upd, del, onBack }) {
 
   return (
     <div>
-      <div className="top-bar"><button className="btn-ghost" onClick={onBack}>‹</button><h2>Ranchos & Parcelas</h2></div>
+      <div className="top-bar"><button className="btn-ghost" onClick={onBack}>‹</button><h2>Ranchos y parcelas</h2></div>
       <div className="tabs-pill">
         {["lista", "nueva parcela", "nuevo rancho"].map(t => (
           <button key={t} className={`tab-pill${tab === t ? " active" : ""}`} onClick={() => { setTab(t); setEditId(null); setDiceP(""); }}>{t.charAt(0).toUpperCase() + t.slice(1)}</button>

@@ -29,7 +29,7 @@ import { paraEmpezar } from "./arranque.js";
 import { preguntasDe, cuantasFaltan } from "./preguntas.js";
 // Encontrar las cosas: grupos, lo de cada perfil, lo anclado y lo que más se usa.
 import { puertaDe, abreEn } from "./puerta.js";
-import { PARTES_DE_COMO_VAMOS, TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas, PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
+import { menuPorSecciones, PARTES_DE_COMO_VAMOS, TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas, PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
 import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, revisarContrasenaNueva, AVISO_DE_ENLACE, esCorreo, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, debeCerrarse } from "./acceso.js";
@@ -1840,14 +1840,12 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           </div>
         )}
         {/* En el teléfono las pestañas de la familia viven FUERA de `.screen`: así sí se quedan pegadas bajo la barra. */}
-        {session && !clavado && !pantallaAncha && <PestanasDeFamilia rol={session.role} pagina={page} onIr={setPage} fija />}
         <div className="screen">
           {session && estadoDelReloj(reloj, Date.now()).clase === "mal" && <div className="section-pad" style={{ paddingBottom: 0 }}><div className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{estadoDelReloj(reloj, Date.now()).dice}</div></div></div>}
           {session && page === "home" && <AvisoEntregas data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoCompras data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoSalarioMinimo data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoGastoIA session={session} />}
-          {session && !clavado && pantallaAncha && <PestanasDeFamilia rol={session.role} pagina={page} onIr={setPage} />}
           <MenuCtx.Provider value={ctxMenu}>
           {session && !clavado && page !== "home" && <TutorialDePantalla pantalla={page} data={data} add={add} session={session} />}
           <ErrorBoundary key={`${session.role}-${page}`} onReset={() => { setSession(null); setPage("home"); setNavParam(null); }}>
@@ -2829,38 +2827,25 @@ function VerComoOtroPerfil({ data, entrar }) {
 }
 
 function MenuLateral({ rol, prefs, pagina, onIr }) {
-  const grupos = useMemo(() => menuAgrupado(rol, prefs).filter(g => !g.oculto), [rol, prefs]);
+  const grupos = useMemo(() => menuPorSecciones(rol, prefs).filter(g => !g.oculto), [rol, prefs]);
   return (
     <div className="lat">
       {grupos.map(g => (
         <div key={g.id} className="lat-g">
           <div className="lat-gn">{g.nombre}</div>
-          {g.funciones.map(x => (
-            <button key={x.id} className={`lat-f${pagina === x.id || x.familia?.includes(pagina) ? " on" : ""}`} title={x.sub} onClick={() => onIr(x.id)}>
-              <span className="lat-ic"><Ic e={x.icono} /></span><span className="lat-n">{x.nombre}</span>
-            </button>
+          {g.secciones.map(sec => (
+            <div key={sec.id} className="lat-sec">
+              {sec.titulo && <div className="lat-st">{sec.titulo}</div>}
+              {sec.funciones.map(x => (
+                <button key={x.id} className={`lat-f${pagina === x.id ? " on" : ""}`} title={x.sub} onClick={() => onIr(x.id)}>
+                  <span className="lat-ic"><Ic e={x.icono} /></span><span className="lat-n">{x.nombre}</span>
+                </button>
+              ))}
+            </div>
           ))}
         </div>
       ))}
     </div>
-  );
-}
-
-// Las funciones que conviven en una pantalla: una tira de pestañas arriba. Cada pestaña es la pantalla de siempre.
-function PestanasDeFamilia({ rol, pagina, onIr, fija = false }) {
-  const f = pestanasDe(rol, pagina);
-  const tira = useRef(null);
-  useEffect(() => { tira.current?.querySelector(".fam-p.on")?.scrollIntoView?.({ block: "nearest", inline: "center" }); }, [pagina]);
-  if (!f) return null;
-  return (
-    <nav className={`fam${fija ? " fija" : ""}`} aria-label={f.nombre}>
-      <div className="fam-n"><Ic e={f.icono} /> {f.nombre}</div>
-      <div className="fam-tira" ref={tira} role="tablist">
-        {f.pestanas.map(p => (
-          <button key={p.id} role="tab" aria-selected={p.aqui} className={`fam-p${p.aqui ? " on" : ""}`} onClick={() => { if (!p.aqui) onIr(p.id); }}>{p.pestana}</button>
-        ))}
-      </div>
-    </nav>
   );
 }
 
@@ -2870,7 +2855,7 @@ function MenuTodo({ acomodar: empiezaAcomodando, buscando = false }) {
   const [acomodar, setAcomodar] = useState(!!empiezaAcomodando);
   // Para andar por el menú, las pantallas que van juntas salen como UNA entrada; al acomodar salen todas, para poder
   // anclar o poner en la barra cada una.
-  const grupos = useMemo(() => (acomodar ? menuDe : menuAgrupado)(m.rol, m.prefs), [m.rol, m.prefs, acomodar]);
+  const grupos = useMemo(() => menuPorSecciones(m.rol, m.prefs), [m.rol, m.prefs]);
   const [verEscondidos, setVerEscondidos] = useState(false);
   const escondidos = grupos.filter(g => g.oculto).length;
   const [q, setQ] = useState("");
@@ -2888,7 +2873,7 @@ function MenuTodo({ acomodar: empiezaAcomodando, buscando = false }) {
   const tocar = (alternar, id) => m.cambiar(p => { const r = alternar(m.rol, p, id); setDice(r.dice); return r.prefs; });
 
   const fila = (x) => (
-    <div key={x.id} className={`mn-fila${m.pagina === x.id || x.familia?.includes(m.pagina) ? " aqui" : ""}`}>
+    <div key={x.id} className={`mn-fila${m.pagina === x.id ? " aqui" : ""}`}>
       <button className="mn-ir" onClick={() => m.ir(x.id)}>
         <span className="mn-ic"><Ic e={x.icono} /></span>
         <span className="mn-tx"><span className="mn-n">{x.nombre}</span><span className="mn-s">{x.sub}</span></span>
@@ -2897,8 +2882,6 @@ function MenuTodo({ acomodar: empiezaAcomodando, buscando = false }) {
         <button className={`mn-chip${enBarra.includes(x.id) ? " on" : ""}`} onClick={() => tocar(alternarBarra, x.id)}>Barra</button>
       )}
       <button className={`mn-pin${enInicio.includes(x.id) ? " on" : ""}`} title={enInicio.includes(x.id) ? "Quitar del inicio" : "Anclar al inicio"} onClick={() => tocar(alternarInicio, x.id)}><Ic name="star" /></button>
-      {/* Lo que hay DENTRO de una familia, a un toque: nadie tiene que adivinar que «Importar» vive en «Documentos». */}
-      {!acomodar && x.dentro && <div className="mn-dentro" role="group" aria-label={`Dentro de ${x.nombre}`}>{x.dentro.map(d => <button key={d.id} className={m.pagina === d.id ? "on" : ""} onClick={() => m.ir(d.id)}>{d.pestana}</button>)}</div>}
     </div>
   );
 
@@ -2964,7 +2947,12 @@ function MenuTodo({ acomodar: empiezaAcomodando, buscando = false }) {
                 </button>
                 {acomodar && <button className={`mn-chip${g.oculto ? " on" : ""}`} style={{ marginRight: 10 }} onClick={() => tocar(alternarGrupo, g.id)}>{g.oculto ? "Mostrar" : "Esconder"}</button>}
               </div>
-              {abierto && g.funciones.map(fila)}
+              {abierto && g.secciones.map(sec => (
+                <div key={sec.id} className="mn-sec" role="group" aria-label={sec.titulo || g.nombre}>
+                  {sec.titulo && <div className="mn-st">{sec.titulo}</div>}
+                  {sec.funciones.map(fila)}
+                </div>
+              ))}
             </div>
           );
         })}
@@ -5151,7 +5139,7 @@ function ReporteComercializacion({ data, onClose }) {
     <div>
       <div className="top-bar">
         <button className="btn-ghost" onClick={onClose}>‹</button>
-        <h2>Comercialización</h2>
+        <h2>Clientes y precios</h2>
       </div>
       <div className="section-pad">
         {embs.length === 0 && (

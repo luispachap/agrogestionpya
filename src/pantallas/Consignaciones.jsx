@@ -85,7 +85,7 @@ function Consignaciones({ data, add, upd, session, onClose }) {
     <div>
       <div className="top-bar">
         <button className="btn-ghost" onClick={onClose}>‹</button>
-        <h2>Consignaciones</h2>
+        <h2>Por cobrar</h2>
       </div>
       <div className="section-pad">
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>

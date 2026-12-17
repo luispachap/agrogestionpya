@@ -74,7 +74,7 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
   return (
     <div>
       <div className="top-bar">
-        <h2>Personal</h2>
+        <h2>Préstamos y actividades</h2>
         {tab === "prestamos" && seOfrece(session, "autorizar_prestamos") && <button className="btn btn-outline btn-sm" onClick={() => { setAntes(a => a ? null : FA0); setAntesDice(""); setShowPrest(false); }}>{antes ? "✕" : "Lo que ya debían"}</button>}
         {tab === "prestamos" && <button className="btn btn-accent btn-sm" onClick={() => { setShowPrest(v => !v); setAntes(null); }}>{showPrest ? "✕" : "+ Solicitar"}</button>}
         {tab === "cuadrillas" && <button className="btn btn-accent btn-sm" onClick={() => setShowCuad(v => !v)}>{showCuad ? "✕" : "+ Cuadrilla"}</button>}

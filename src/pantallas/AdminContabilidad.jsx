@@ -85,7 +85,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
   return (
     <div>
       <div className="top-bar">
-        <h2>Finanzas</h2>
+        <h2>Ingresos y gastos</h2>
         <button className="btn btn-accent btn-sm" onClick={() => { setShowForm(showForm ? null : "menu"); setFalta(""); setGuardado(""); }}>{showForm ? "✕" : "+ Movimiento"}</button>
       </div>
       <div className="tabs-pill">

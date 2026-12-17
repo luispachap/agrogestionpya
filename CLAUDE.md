@@ -960,11 +960,9 @@ Usuarios reales de la app:
   pantalla inutilizable… el encabezado tapa los menús»).** `.screen` tiene su propio desborde y NO se desliza (se
   desliza la ventana): lo que vive DENTRO de `.screen` no se pega a la ventana, y un `top` distinto de cero ahí lo
   EMPUJA hacia abajo (tapa lo que sigue y deja un hueco arriba). **No le pongas `top` a `.top-bar` ni a nada dentro de
-  `.screen`.** Pegado arriba sólo va lo que está FUERA, en este orden: `<BarraDeLaApp>`, `<FranjaDeVista>` (después de
-  la barra: al revés dejaba su hueco) y, en el teléfono, las pestañas de la familia (`.fam.fija`, sin su letrero; en
-  pantalla ancha siguen dentro de la página). Cambiar de pantalla empieza ARRIBA (`useLayoutEffect` sobre `page`; una
-  pantalla que abre su formulario lo trae a la vista en su propio efecto, que corre después: `.ancla-de-forma`). El
-  Menú dice qué hay DENTRO de cada familia (`x.dentro`, botones a un toque). **Su teléfono mide unos 309 puntos de
+  `.screen`.** Pegado arriba sólo va lo que está FUERA, en este orden: `<BarraDeLaApp>` y `<FranjaDeVista>` (después de
+  la barra: al revés dejaba su hueco). Las pestañas de la familia ya no existen (17 dic). Cambiar de pantalla empieza ARRIBA (`useLayoutEffect` sobre `page`; una
+  pantalla que abre su formulario lo trae a la vista en su propio efecto, que corre después: `.ancla-de-forma`). **Su teléfono mide unos 309 puntos de
   ancho** (letra del sistema grande), no 390: `instalar_navegador.py` (32) y `vista_navegador.py` (43) ya traen un
   teléfono instalado de ese ancho que mide dónde cae cada pieza. Una pieza nueva pegada arriba se mide ahí.
 - **La ayuda es un «?» junto al título (Luis, 15 dic: «más integrado» y «menos espacio»).** `<TutorialDePantalla>` ya no
@@ -1140,6 +1138,14 @@ Usuarios reales de la app:
   entrada por familia (`menuAgrupado`; en «Acomodar» sigue saliendo cada pantalla) y arriba de la página sale una tira
   de pestañas con las hermanas que ese perfil puede abrir (`pestanasDe`, `<PestanasDeFamilia>`; con una sola no sale).
   Una pantalla nueva va en `FUNCIONES` y, si tiene hermanas, en su familia (misma familia = mismo grupo; hay prueba).
+  **YA NO HAY PESTAÑAS ARRIBA DE LAS PANTALLAS (Luis, 17 dic: «son 10 pantallas dentro de cada una… mejor que estén
+  separadas y bien direccionadas… son subcategorías y no pantallas»).** La familia ahora es una SECCIÓN del menú:
+  `menuPorSecciones` da, por grupo, cada sección con su título y debajo CADA pantalla con su renglón (nombre y lo que
+  hace); Menú → grupo → pantalla. Lo mismo la columna de la computadora (`.lat-st`). `<PestanasDeFamilia>` y los
+  botoncitos de «lo que hay dentro» (`mn-dentro`) se quitaron; `pestanasDe` y `menuAgrupado` quedan sólo para pruebas.
+  Como cada pantalla se ve sola, su nombre tiene que decir qué es: se renombraron las vagas (Ingresos y gastos, Por
+  cobrar, Clientes y precios, Deudas y créditos, Fichas del personal, Préstamos y actividades, Ranchos y parcelas), con
+  el mismo título arriba de la pantalla y en su ayuda.
 - **MENOS PANTALLAS QUE HACEN LO MISMO (Luis, 17 dic: «hay demasiadas pantallas una dentro de otra y muchas hacen
   exactamente lo mismo»).** `RETIRADAS` (`menu.js`) dice a dónde se fue lo que hacía cada pantalla retirada: Registro de
   varios y Equipos de trabajo → El día (la tabla por cortes: ES el camino para registrar el día), Asistencia → Pase de

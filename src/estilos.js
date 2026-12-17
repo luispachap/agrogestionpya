@@ -345,6 +345,9 @@ textarea.inp{min-height:90px;resize:none;}
 .instalar-pasos{margin:8px 0 0;padding:10px 12px 10px 30px;border:1px solid var(--border);border-radius:12px;font-size:13px;line-height:1.5;color:var(--text);}
 .instalar-pasos li{margin-bottom:4px;}
 .mn-ayuda{font-size:12px;color:var(--muted);line-height:1.45;margin:0 2px 12px;}
+.mn-sec + .mn-sec{border-top:1px solid var(--border-soft);margin-top:2px;}
+.mn-st{font-family:'Plus Jakarta Sans',sans-serif;font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);padding:12px 14px 2px;}
+.lat-st{font-family:'Nunito',sans-serif;font-size:11px;font-weight:800;color:var(--muted);padding:8px 14px 2px;opacity:.85;}
 .mn-grupo{border:1px solid var(--border);border-radius:14px;margin-bottom:8px;overflow:hidden;background:var(--card2);}
 .mn-cab{width:100%;display:flex;align-items:center;gap:12px;padding:14px;background:transparent;border:none;color:var(--text);font-family:'Nunito',sans-serif;cursor:pointer;text-align:left;}
 .mn-cab-fila{display:flex;align-items:center;}

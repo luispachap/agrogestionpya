@@ -26,7 +26,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
     <div>
       <div className="top-bar">
         {onBack && <button className="btn-ghost" onClick={onBack}>‹</button>}
-        <h2>Equipo</h2>
+        <h2>Fichas del personal</h2>
         <button className="btn btn-accent btn-sm" onClick={() => setShowAdd(v => !v)}>{showAdd ? "✕" : "+"}</button>
       </div>
       <div className="tabs-pill">

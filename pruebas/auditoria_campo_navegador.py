@@ -255,7 +255,7 @@ with sync_playwright() as p:
     ir(G, "panel-parcelas"); t = cuerpo(G)
     caso("el agrónomo ve el estado de las parcelas", "PARCELA UNO" in t and "Ajo 2027" in t, t[:300])
     ir(G, "parcelas"); ir(B, "calendario")
-    caso("el agrónomo no tiene la pantalla de ranchos y parcelas, ni el encargado el calendario", "Ranchos & Parcelas" not in cuerpo(G) and "Calendario de cultivos" not in cuerpo(B), [cuerpo(G)[:120], cuerpo(B)[:120]])
+    caso("el agrónomo no tiene la pantalla de ranchos y parcelas, ni el encargado el calendario", G.locator("h2", has_text="Ranchos y parcelas").count() == 0 and "Calendario de cultivos" not in cuerpo(B), [cuerpo(G)[:120], cuerpo(B)[:120]])
     N2 = aparato(ADM, "13:00"); hora(N2)
     caso("un aparato recién entrado trae todo: rancho, dos parcelas, dos cultivos, las dos siembras y las dos cosechas", len(datos(N2)["ranchos"]) == 1 and len(datos(N2)["parcelas"]) == 2 and len(datos(N2)["cultivos"]) == 2 and len(datos(N2)["siembras"]) == 2 and kilos(N2, p1)[:2] == (1, 1450) and kilos(N2, p2)[:2] == (1, 1600) and vivos(N2, p2) == 1000, [len(datos(N2)[k]) for k in ("ranchos", "parcelas", "cultivos", "siembras", "cosechas")])
 
