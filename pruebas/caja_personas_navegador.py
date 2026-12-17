@@ -80,9 +80,7 @@ with sync_playwright() as p:
     pestana(C, "Personal de caja"); C.get_by_role("button", name="Esta computadora es la caja").click(); C.wait_for_timeout(3500); cierra_tutorial(C)
     tx = cuerpo(C)
     caso("ya ligada, lo primero es escoger quién cobra", C.get_by_label("Quién cobra").count() == 1 and "CAJERA UNO" in tx and "CAJERO DOS" in tx, tx[:500])
-    C.get_by_role("tab", name=__import__("re").compile(r"▾$")).last.click(); C.wait_for_timeout(200)
-    caso("en la caja no se puede dar de alta ni quitar a nadie", C.get_by_role("tab", name="Personal de caja").count() == 0 and C.get_by_role("group", name="Más del punto de venta").get_by_role("button", name=__import__("re").compile("^Personal de caja")).count() == 0)
-    C.get_by_role("tab", name=__import__("re").compile(r"▾$")).last.click(); C.wait_for_timeout(200)
+    caso("en la caja no se puede dar de alta ni quitar a nadie", C.get_by_role("tab", name="Personal de caja").count() == 0 and C.get_by_role("button", name=__import__("re").compile("^Personal de caja")).count() == 0)
 
     # ══ 3. La primera vez cada quien pone su PIN ══
     C.get_by_role("button", name="CAJERA UNO", exact=True).click(); C.wait_for_timeout(200)

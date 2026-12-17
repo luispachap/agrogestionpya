@@ -164,7 +164,7 @@ with sync_playwright() as p:
     x = abrir(b, "7391", "2026-11-23T18:05:00-06:00"); c0 = cuenta(x)
     decir(x, "¿Cuánto llevo gastado este mes y en qué?"); r = resp(x)
     caso("con gastos capturados dice el total y en qué: lo de la parcela y lo general, con su mes", "$13,200" in r and "San Felipe 4 $9,000" in r and "luz $4,200" in r and "noviembre de 2026" in r, plano(r))
-    bt = x.locator(".msj-burbuja.asistente").last.get_by_role("button", name="Verlo en Finanzas")
+    bt = x.locator(".msj-burbuja.asistente").last.get_by_role("button", name="Verlo en Ingresos y gastos")
     caso("la respuesta trae el botón a la pantalla donde se ve el detalle", bt.count() == 1)
     decir(x, "¿Cuánto llevamos gastado por hectárea en San Felipe 4?"); r = resp(x)
     caso("por hectárea: lo de esa parcela entre sus hectáreas", "San Felipe 4: $9,000 en 3 ha = $3,000 por hectárea" in r, plano(r))

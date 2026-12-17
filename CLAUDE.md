@@ -1146,6 +1146,21 @@ Usuarios reales de la app:
   Como cada pantalla se ve sola, su nombre tiene que decir qué es: se renombraron las vagas (Ingresos y gastos, Por
   cobrar, Clientes y precios, Deudas y créditos, Fichas del personal, Préstamos y actividades, Ranchos y parcelas), con
   el mismo título arriba de la pantalla y en su ayuda.
+  **Lo demás de la navegación (Luis, 17 dic: «haz lo mejor por la navegabilidad, intuitividad y cohesión»; salió de una
+  investigación de otros programas agrícolas y de las guías de Google, Apple y NN/g):**
+  - **La página de cada parcela** (`src/laParcela.js` puro; en `PanelParcelas`, que en el menú se llama «Parcelas»; el
+    catálogo es «Alta de ranchos y parcelas»): junta lo sembrado hoy, lo que se ha hecho (trabajo, aplicaciones, riegos,
+    revisiones y notas, filtrable), el costo del ciclo (sólo a quien ve dinero) y «Registrar en esta parcela», que abre la
+    captura de siempre con la parcela YA puesta (`navParam.parcelaId` → `parcelaInicial` en Aplicaciones, Registrar
+    actividad y Riego). Desde el mapa: «Ver todo de esta parcela». No calcula nada nuevo y no escribe. `parcela` (10).
+  - **«+ Registrar»** en medio de la barra de abajo (`REGISTRAR`, `paraRegistrar` en `menu.js`): todo lo que esa persona
+    puede registrar, dicho como se dice; cada renglón abre la captura de siempre. Con él, a la barra le caben DOS accesos
+    además de Inicio y Menú (`topeBarra`). **Una captura nueva se agrega a `REGISTRAR`.**
+  - **El día sin pestañas**: abre en una columna de tarjetas (el trabajo de hoy por cortes, el plan, la jornada, el
+    clima, lo que se acaba); cada una abre su herramienta a toda la pantalla, «‹» regresa, y las otras quedan abajo a un
+    toque. `abrirEn` sigue llegando directo a una.
+  - **Punto de venta**: arriba sólo Vender, Caja y Ventas; lo demás en «Más ▾», con su nombre y lo que hace (`QUE_ES`).
+  - **Falta**: Pagos al personal todavía tiene siete pestañas.
 - **MENOS PANTALLAS QUE HACEN LO MISMO (Luis, 17 dic: «hay demasiadas pantallas una dentro de otra y muchas hacen
   exactamente lo mismo»).** `RETIRADAS` (`menu.js`) dice a dónde se fue lo que hacía cada pantalla retirada: Registro de
   varios y Equipos de trabajo → El día (la tabla por cortes: ES el camino para registrar el día), Asistencia → Pase de
