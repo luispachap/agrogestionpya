@@ -1165,7 +1165,15 @@ Usuarios reales de la app:
     no está arriba (`.tab-pill.mas` → `.mas-op`).
 - **De la raya se enseña el NOMBRE de la actividad, no su clave** (Luis, 17 dic: al enseñarle el detalle a su papá salían
   «A08»): `nombreDeActividad` (`costoRaya.js`) la lee con lo que una persona ya dijo (`clave_aprendida`) en esa fecha;
-  lo que nadie ha dicho se queda como venía, y la clave original queda en `_deRaya.clave`.
+  lo que nadie ha dicho se queda como venía, y la clave original queda en `_deRaya.clave`. Y con el nombre del catálogo
+  (`nombreDelCatalogo`, `MISMA_ACTIVIDAD` en `actividades.js`, Luis 17 dic «sí, júntalas»): «Deshierbar» es «Deshierbe»,
+  «Regar» es «Riego»…, así que en los reportes cuentan como una.
+- **`src/cicloAgricola.js`: EL AJO POR CICLO (Luis, 17 dic).** Un ciclo del ajo va de AGOSTO a JULIO («Ajo 2025-2026»).
+  Cada trabajo cae por su MOMENTO (`momentoDe`): preparación de semilla (desgranar) → el ciclo que empieza; cosecha y
+  postcosecha (limpiar) → el que se cosechó (de abril en adelante el de ese año, antes el del año pasado); lo demás por su
+  fecha. `MOMENTO_DE` sólo trae lo que dijo Luis y lo obvio; lo demás sale «por decir» y se cuenta por su fecha. Si la raya
+  escribió «AJO POSTCOSECHA», es postcosecha. Finanzas → Resultados → «El ajo por ciclo». **Sólo agrupa: no cambia ningún
+  importe, cierre ni parcela.** Recorrido: `ciclo_ajo` (4).
 - **MENOS PANTALLAS QUE HACEN LO MISMO (Luis, 17 dic: «hay demasiadas pantallas una dentro de otra y muchas hacen
   exactamente lo mismo»).** `RETIRADAS` (`menu.js`) dice a dónde se fue lo que hacía cada pantalla retirada: Registro de
   varios y Equipos de trabajo → El día (la tabla por cortes: ES el camino para registrar el día), Asistencia → Pase de

@@ -76,6 +76,22 @@ export const DE_FABRICA = [
 ];
 // La misma actividad escrita de dos formas tiene la misma clave: sin acentos, sin mayúsculas, sin signos.
 export const claveDe = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9ñ]+/g, " ").trim();
+// LA MISMA ACTIVIDAD DICHA DE DOS FORMAS (Luis, 17 dic: «sí, júntalas»). De la raya llegan verbos («Deshierbar») y la app
+// tiene sustantivos («Deshierbe»): son la misma, y en los reportes cuentan como una. La lista la decidió Luis; lo que no
+// está aquí ni es igual a un nombre del catálogo se queda como venía.
+export const MISMA_ACTIVIDAD = {
+  deshierbar: "Deshierbe", regar: "Riego", sembrar: "Siembra", cosechar: "Cosecha", fertilizar: "Fertilización",
+  subsuelar: "Subsoleo", arrastar: "Rastreo", arrastrar: "Rastreo", empacar: "Empaque", limpiar: "Limpieza",
+  arrodillar: "Arrodilla", correr: "Correr (corredora)", selecccionar: "Seleccionar", alvanileria: "Albañilería",
+  alimenta: "Alimentar", "traer partes de maquinaria": "Traer partes maquinaria", almarsigos: "Almácigos",
+};
+const NOMBRES_DEL_CATALOGO = new Map();
+export function nombreDelCatalogo(nombre) {
+  const k = claveDe(nombre);
+  if (!k) return String(nombre || "");
+  if (!NOMBRES_DEL_CATALOGO.size) for (const a of DE_FABRICA) NOMBRES_DEL_CATALOGO.set(claveDe(a.nombre), a.nombre);
+  return MISMA_ACTIVIDAD[k] || NOMBRES_DEL_CATALOGO.get(k) || String(nombre);
+}
 const idDeFabrica = (nombre) => `act-${claveDe(nombre).replace(/ /g, "-")}`;
 const esFecha = (f) => /^\d{4}-\d{2}-\d{2}$/.test(String(f || "")), texto = (t) => String(t || "").trim();
 const enOrden = (a, b) => String(a.datos.desde || a.fecha).localeCompare(String(b.datos.desde || b.fecha)) || String(a.capturado).localeCompare(String(b.capturado)) || String(a.id).localeCompare(String(b.id));

@@ -23,6 +23,7 @@
 
 import { repartirDinero, sumarDinero } from "./calculos.js";
 import { canonica, normalizarClave, entradaEn } from "./claves.js";
+import { nombreDelCatalogo } from "./actividades.js";
 import { cultivoEn } from "./ciclos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 
@@ -165,7 +166,7 @@ export function nombreDeActividad(escrita, catalogo = new Map(), fecha = null) {
   if (!c) return "";
   let e = entradaEn(catalogo.get(canonica(c, catalogo)), fecha);
   if (e?.significado && e.clase !== "ubicacion" && catalogo.has(normalizarClave(e.significado).clave)) e = entradaEn(catalogo.get(canonica(e.significado, catalogo)), fecha) || e;   // una clave que se dijo que es otra
-  return e?.significado && e.clase !== "ubicacion" && e.clase !== "cultivo" ? enPalabras(e.significado) : c;
+  return e?.significado && e.clase !== "ubicacion" && e.clase !== "cultivo" ? nombreDelCatalogo(enPalabras(e.significado)) : c;   // y con el nombre del catálogo: «Deshierbar» es «Deshierbe»
 }
 
 export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], desdeLaApp = null, dispersiones = new Map(), dispersadoExacto = null } = {}) {

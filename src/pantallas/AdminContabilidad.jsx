@@ -6,6 +6,7 @@ import { quizaRepetidos, marcarDistintos } from "../repetidos.js";
 import { useState, useRef, useEffect } from "react";
 import { estadoDeCompra, posibleDuplicado, esParaAlmacen } from "../compras.js";
 import { resultadoPorCultivo } from "../ciclos.js";
+import { costoDelAjoPorCiclo, MOMENTOS as MOMENTOS_AJO } from "../cicloAgricola.js";
 import { NOMBRE_DE_FLUJO, DESTINOS_DE_INSUMO, insumosPorClasificar, comprasQuizaDobles } from "../resultado.js";
 import { pendientesDeCaja } from "../caja.js";
 import { Ic } from "../icons.jsx";
@@ -364,6 +365,26 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                 </>);
               })()}
             </div>
+            {/* El ajo por su ciclo de agosto a julio (Luis, 17 dic): cosecha y postcosecha van al ciclo que se cosechó;
+                la preparación de semilla, al que empieza. Sólo agrupa lo que ya se cuenta (src/cicloAgricola.js). */}
+            {(() => {
+              const ciclosAjo = costoDelAjoPorCiclo(data.actividadesContables || data.actividades || [], { siembras: data.siembras || [], parcelas: data.parcelas || [] });
+              if (!ciclosAjo.length) return null;
+              return (
+                <div className="card" aria-label="El ajo por ciclo">
+                  <div className="card-title">El ajo por ciclo (agosto a julio)</div>
+                  {ciclosAjo.map(c => (
+                    <div key={c.fin} className="parcela-renglon">
+                      <div className="flex-b"><span className="font-bold">{c.nombre}</span><span className="font-bold">{fmt(c.total)}</span></div>
+                      <div className="text-xs text-muted">{Object.entries(MOMENTOS_AJO).filter(([k]) => c.momentos[k]).map(([k, n]) => `${n} ${fmt(c.momentos[k])}`).join(" · ")}</div>
+                      <div className="text-xs text-muted">Mano de obra {fmt(c.manoDeObra)} · insumos {fmt(c.insumos)} · maquinaria {fmt(c.maquinaria)}{c.enBodega ? ` · en bodega ${fmt(c.enBodega)}` : ""}{c.deRaya ? ` · de la raya ${fmt(c.deRaya)}` : ""}</div>
+                      {c.porDecir.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 2 }}>Por decir si son cosecha, postcosecha o preparación (por ahora van por su fecha): {c.porDecir.slice(0, 6).map(p => `${p.actividad} ${fmt(p.total)}`).join(" · ")}{c.porDecir.length > 6 ? ` y ${c.porDecir.length - 6} más` : ""}</div>}
+                    </div>
+                  ))}
+                  <div className="text-xs text-muted" style={{ marginTop: 8 }}>Cada ciclo va de agosto a julio. La cosecha y la postcosecha (limpiar, por ejemplo) van al ciclo que se cosechó aunque se hagan en agosto; desgranar es preparación de semilla y va al ciclo que empieza. Es otra forma de agrupar lo mismo: no cambia ningún importe.</div>
+                </div>
+              );
+            })()}
           </>
         )}
 

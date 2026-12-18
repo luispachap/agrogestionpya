@@ -163,8 +163,8 @@ test("el_detalle_dice_el_nombre_de_la_actividad_no_su_clave", async () => {
   const { catalogoDeClaves } = await import("./claves.js");
   const ev = (id, datos) => ({ id, tipo: "clave_aprendida", cuando: "2026-12-01T10:00:00Z", fecha: "2026-12-01", datos, _validacion: "autorizado" });
   const cat = catalogoDeClaves([ev("c1", { clase: "actividad", clave: "A08", significado: "DESHIERBAR" }), ev("c2", { clase: "actividad", clave: "GO1", significado: "ARREGLAR MAQUINARIA" }), ev("c3", { clase: "actividad", clave: "MOLINO", significado: "GO1" })]);
-  assert.equal(nombreDeActividad("A08", cat), "Deshierbar");
-  assert.equal(nombreDeActividad("a08", cat), "Deshierbar");
+  assert.equal(nombreDeActividad("A08", cat), "Deshierbe", "de la raya «Deshierbar» y en la app «Deshierbe»: la misma actividad, un solo nombre");
+  assert.equal(nombreDeActividad("a08", cat), "Deshierbe");
   assert.equal(nombreDeActividad("MOLINO", cat), "Arreglar maquinaria", "una clave que se dijo que es otra se lee como esa otra");
   assert.equal(nombreDeActividad("A99", cat), "A99", "lo que nadie ha dicho se queda como venía");
   assert.equal(nombreDeActividad("", cat), "");
