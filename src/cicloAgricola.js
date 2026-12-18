@@ -28,9 +28,15 @@ export const MOMENTO_DE = {
   // son postcosecha: van al ciclo que se cosechó aunque se hagan en agosto o después.
   empaque: "postcosecha", empacar: "postcosecha", "correr corredora": "postcosecha", correr: "postcosecha",
   "hacer coronas": "postcosecha", enchorisar: "postcosecha", enchorizar: "postcosecha", seleccionar: "postcosecha",
-  // Luis, 17 dic: voltear y desvarar son trabajo de campo: van por su fecha.
-  voltear: "cultivo", desvarar: "cultivo",
-  // Por decir (Luis, 17 dic: «unas sí, otras no»): corte, juntar, manojear, arrodillar.
+  // Luis, 18 dic: la selección de SEMILLA se hace antes de la siembra (preparación, al ciclo que empieza); la de los
+  // ajos, después del corte (postcosecha). Son dos actividades: «Seleccionar» y «Seleccionar semilla».
+  "seleccionar semilla": "preparacion", "seleccion de semilla": "preparacion",
+  // Luis, 17 dic: voltear y desvarar son trabajo de campo: van por su fecha. Luis, 18 dic: arrodillar es pasar el
+  // rodillo para desterronar la tierra: campo.
+  voltear: "cultivo", desvarar: "cultivo", arrodilla: "cultivo", arrodillar: "cultivo",
+  // Luis, 17 dic: de corte, juntar, manojear y arrodillar «unas sí [son cosecha], otras no»; el 18 dijo que arrodillar
+  // no y habló de «después del corte»: las otras tres son cosecha.
+  corte: "cosecha", juntar: "cosecha", manojear: "cosecha",
 };
 // Lo que el campo trae y no es del cultivo: no se le pregunta momento a nadie.
 const SIN_MOMENTO = new Set(["supervisar", "albanileria", "reparar", "arreglar maquinaria", "traer partes maquinaria", "alimentar", "acomodar caminos", "flete", "pago de la semana", "trabajo", "vacaciones", "falta justificada", "falta injustificada"]);
@@ -52,6 +58,8 @@ export function momentoDe(a) {
   const escrito = claveDe(a?._deRaya?.cultivoEscrito).replace(/\s+/g, "");
   if (escrito.includes("postcosecha")) return { momento: "postcosecha", por: "la raya lo escribió como postcosecha" };
   const k = claveDe(a?.tipo);
+  // Una selección que la raya anotó con «semilla» (en el cultivo o en la actividad) es la de semilla, no la de ajos.
+  if (k.startsWith("selec") && (escrito.includes("semilla") || k.includes("semilla"))) return { momento: "preparacion", por: "dicho" };
   if (MOMENTO_DE[k]) return { momento: MOMENTO_DE[k], por: "dicho" };
   if (SIN_MOMENTO.has(k)) return { momento: "cultivo", por: "no es del cultivo" };
   return { momento: "cultivo", por: "por_decir" };

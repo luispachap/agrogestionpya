@@ -1173,8 +1173,10 @@ Usuarios reales de la app:
   postcosecha (limpiar) → el que se cosechó (de abril en adelante el de ese año, antes el del año pasado); lo demás por su
   fecha. `MOMENTO_DE` sólo trae lo que dijo Luis y lo obvio; lo demás sale «por decir» y se cuenta por su fecha. Si la raya
   escribió «AJO POSTCOSECHA», es postcosecha. Dicho por Luis (17 dic): empacar, correr en la corredora, hacer coronas,
-  enchorizar y seleccionar = postcosecha; voltear y desvarar = campo. Corte, juntar, manojear y arrodillar: «unas sí, otras
-  no», siguen por decir hasta que diga cuáles. Finanzas → Resultados → «El ajo por ciclo». **Sólo agrupa: no cambia ningún
+  enchorizar y seleccionar = postcosecha; voltear, desvarar y arrodillar (el rodillo que desterrona) = campo; corte,
+  juntar y manojear = cosecha. **Seleccionar ≠ Seleccionar semilla** (Luis, 18 dic): la de semilla es antes de la siembra
+  (preparación, ciclo que empieza; actividad propia en `DICHAS_POR_LUIS`, o «semilla» escrito en la raya); la de ajos es
+  después del corte (postcosecha; también «correr los ajos»). Finanzas → Resultados → «El ajo por ciclo». **Sólo agrupa: no cambia ningún
   importe, cierre ni parcela.** Recorrido: `ciclo_ajo` (4).
 - **MENOS PANTALLAS QUE HACEN LO MISMO (Luis, 17 dic: «hay demasiadas pantallas una dentro de otra y muchas hacen
   exactamente lo mismo»).** `RETIRADAS` (`menu.js`) dice a dónde se fue lo que hacía cada pantalla retirada: Registro de

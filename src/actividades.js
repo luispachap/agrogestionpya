@@ -55,6 +55,12 @@ export const DEL_RANCHO = [
   ...["Desgranar", "Hacer coronas", "Correr (corredora)", "Seleccionar"].map(n => ({ nombre: n, ambito: "bodega" })),
   ...["Albañilería", "Reparar", "Acomodar caminos", "Alimentar", "Supervisar"].map(n => ({ nombre: n, ambito: "general" })),
 ].map(a => ({ ...a, ofrecida: true, delRancho: true }));
+// DICHAS POR LUIS (18 dic): «la selección de semilla se hace antes de la siembra; la selección de ajos, después del
+// corte (también se le dice correr los ajos)». Son dos trabajos distintos y van a ciclos distintos, así que cada uno
+// tiene su nombre: «Seleccionar» sigue siendo la de los ajos cosechados y «Seleccionar semilla» es la de semilla.
+export const DICHAS_POR_LUIS = [
+  { nombre: "Seleccionar semilla", ambito: "bodega", ofrecida: true, delRancho: true, dicha: "Luis, 18 dic" },
+];
 // Lo que las pantallas YA ofrecían (Equipos de trabajo, Cuadrillas, la actividad tecleada), más las del rancho.
 // Subsoleo y Rastreo eran sólo de la captura del tractorista; como el rancho las tiene en su catálogo (Subsuelar,
 // Arrastre), ahora también se ofrecen.
@@ -73,6 +79,7 @@ export const DE_FABRICA = [
   ...["Subsoleo", "Rastreo"].map(n => ({ nombre: n, ambito: "vehiculo", ofrecida: true })),
   ...DE_DRON.map(n => ({ nombre: n, ambito: "campo" })),
   ...DEL_RANCHO,
+  ...DICHAS_POR_LUIS,
 ];
 // La misma actividad escrita de dos formas tiene la misma clave: sin acentos, sin mayúsculas, sin signos.
 export const claveDe = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9ñ]+/g, " ").trim();
