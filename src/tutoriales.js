@@ -104,13 +104,13 @@ export const TUTORIALES = {
     ],
   },
   nomina: {
-    version: 2, compacto: true, titulo: "Pagos al personal", perfiles: ["admin", "finanzas"],
+    version: 3, compacto: true, titulo: "Pagos al personal", perfiles: ["admin", "finanzas"],
     pasos: [
       { titulo: "Lo que toca pagar", texto: "Cada tarjeta dice cuánto toca pagarle a cada quien en la semana, de lo ya registrado. Nadie lo escribe." },
       { titulo: "Pagar", texto: "Registra lo que se le entregó y con qué (transferencia o efectivo). Puede ir en partes." },
       { titulo: "La hoja para firmar", texto: "Sale lista para imprimir, con lo que le queda debiendo de préstamos y lo que falta por entregar." },
     ],
-    cambios: { 2: "En la hoja para firmar ahora salen «Los sobres del efectivo»: cuántos billetes y monedas pedir al banco para armar cada sobre exacto." },
+    cambios: { 3: "Arriba quedan Planta, Cuadrillas y Asistencia. Horas adicionales, Bonos, Prestaciones y Costo sin parcela están en «Más ▾».",  2: "En la hoja para firmar ahora salen «Los sobres del efectivo»: cuántos billetes y monedas pedir al banco para armar cada sobre exacto." },
   },
   // ── Para ver cómo va el rancho ──
   operacion: {

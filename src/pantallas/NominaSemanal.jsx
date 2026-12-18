@@ -21,7 +21,7 @@ import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, fechaLocal, sumarDias, vivos, diaConNombre, diasConNombre, periodoEnPalabras } from "../calculos";
 import { esReferencia } from "../archivos.js";
 import { enlaceDeArchivo } from "../almacenArchivos.js";
-import { LOGO_AGRO, today, quienesChecan, horaCorta, quienDe, puedeOp, seOfrece, PorValidar, ReglasDelRancho, rangoSemanaNomina, Foto } from "../piezas.jsx";
+import { LOGO_AGRO, today, quienesChecan, horaCorta, quienDe, puedeOp, seOfrece, PorValidar, ReglasDelRancho, PestanasConMas, rangoSemanaNomina, Foto } from "../piezas.jsx";
 
 /* ════════════ PAGOS AL PERSONAL: piezas ════════════ */
 // Registrar una entrega de dinero. No genera costo: el costo nació al trabajar.
@@ -1058,9 +1058,10 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null }) {
         <button className="btn-ghost" onClick={onClose}>‹</button>
         <h2>Pagos al personal</h2>
       </div>
-      <div className="tabs-pill">
-        {[["planta", "Planta"], ["cuadrillas", "Cuadrillas y temporales"], ["asistencia", `Asistencia${porResolver ? ` (${porResolver})` : ""}`], ["horas", "Horas adicionales"], ["bonos", "Bonos"], ["prestaciones", "Prestaciones"], ["costo", "Costo sin parcela"]].map(([v, t]) => <button key={v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => setTab(v)}>{t}</button>)}
-      </div>
+      {/* Arriba lo de cada semana; lo demás en «Más» (Luis, 17 dic). */}
+      <PestanasConMas nombre="Pagos al personal" tab={tab} onTab={setTab} arriba={["planta", "cuadrillas", "asistencia"]}
+        todas={[["planta", "Planta"], ["cuadrillas", "Cuadrillas y temporales"], ["asistencia", `Asistencia${porResolver ? ` (${porResolver})` : ""}`], ["horas", "Horas adicionales"], ["bonos", "Bonos"], ["prestaciones", "Prestaciones"], ["costo", "Costo sin parcela"]]}
+        queEs={{ horas: "Las que se registraron y si se reconocen", bonos: "Otorgar y pagar bonos", prestaciones: "Aguinaldo, vacaciones, prima y salarios mínimos", costo: "Lo pagado que no fue a una parcela" }} />
       <div className="section-pad">
         {/* Navegación de semana */}
         <div className="card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px" }}>

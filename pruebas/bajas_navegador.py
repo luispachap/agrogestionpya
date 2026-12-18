@@ -22,7 +22,13 @@ LEER = """() => new Promise((ok) => { const r = indexedDB.open('agro_eventos_v8:
 de = lambda pg, tipo: sorted([e for e in pg.evaluate(LEER) if e["tipo"] == tipo], key=lambda e: e["capturado"])
 guardado = lambda pg, sec: pg.evaluate("s => JSON.parse(localStorage.getItem('agro_v8:local'))[s]", sec)
 def ir(pg, pagina): pg.evaluate("p => window.__agroIr(p)", pagina); pg.wait_for_timeout(400)
-def tab(pg, nombre): pg.locator(".tab-pill", has_text=nombre).first.click(); pg.wait_for_timeout(300)
+def tab(pg, nombre):
+    # Lo que no está arriba vive en «Más ▾» (Luis, 17 dic).
+    t = pg.locator(".tab-pill:not(.mas)", has_text=nombre)
+    if not t.count() and pg.locator(".tab-pill.mas").count():
+        if not pg.locator(".mas-op", has_text=nombre).count(): pg.locator(".tab-pill.mas").first.click(); pg.wait_for_timeout(200)
+        t = pg.locator(".mas-op", has_text=nombre)
+    t.first.click(); pg.wait_for_timeout(300)
 tarjeta = lambda pg, nombre: pg.locator(".card", has_text=nombre).last
 modal = lambda pg: pg.locator(".modal-sheet")
 plano = lambda t: t.replace("\n", " | ")

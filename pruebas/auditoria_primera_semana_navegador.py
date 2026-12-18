@@ -117,7 +117,13 @@ with sync_playwright() as p:
     def pincel(pg, parcela, actividad):
         escoge(pg, pg.get_by_label("Parcela del pincel nuevo"), label=parcela); escoge(pg, pg.get_by_label("Actividad del pincel nuevo"), label=actividad)
         toca(pg, pg.get_by_role("button", name="+ Pincel nuevo"), 250)
-    def tab(pg, nombre): pg.locator(".tab-pill", has_text=nombre).first.click(); pg.wait_for_timeout(450)
+    def tab(pg, nombre):
+        # Lo que no está arriba vive en «Más ▾» (Luis, 17 dic).
+        t = pg.locator(".tab-pill:not(.mas)", has_text=nombre)
+        if not t.count() and pg.locator(".tab-pill.mas").count():
+            if not pg.locator(".mas-op", has_text=nombre).count(): pg.locator(".tab-pill.mas").first.click(); pg.wait_for_timeout(200)
+            t = pg.locator(".mas-op", has_text=nombre)
+        t.first.click(); pg.wait_for_timeout(450)
     tarjeta = lambda pg, nombre: pg.locator(".card", has=pg.locator(".font-bold", has_text=nombre)).last
     hoy_ = lambda pg: pg.get_by_role("region", name="El trabajo de hoy")
     sinreg = lambda pg: pg.get_by_role("region", name="Días sin registrar")

@@ -26,7 +26,13 @@ S["ingresos"] = [{"id": "in1", "fecha": "2026-11-26", "monto": 48000, "concepto"
 S["compras"] = [{"id": "co1", "fecha": "2026-11-24", "trabajadorId": "t1", "tipoTrab": "trabajador", "descripcion": "Hilo rafia y flete", "proveedor": "Ferretería (ejemplo)", "monto": 1500, "estado": "aprobada", "afectaInventario": True, "items": [{"nombre": "Hilo rafia", "cantidad": 10, "insumoId": "i3", "unidad": "rollo"}, {"nombre": "Flete", "cantidad": 1, "insumoId": None}]}]
 S["titulares"] = [{"id": "ti1", "nombre": "Rancho Ejemplo", "rfc": "XAXX010101000"}]
 def ir(pg, pagina): pg.evaluate("p => window.__agroIr(p)", pagina); pg.wait_for_timeout(700)
-def tab(pg, nombre): pg.locator(".tab-pill", has_text=nombre).first.click(); pg.wait_for_timeout(500)
+def tab(pg, nombre):
+    # Lo que no está arriba vive en «Más ▾» (Luis, 17 dic).
+    t = pg.locator(".tab-pill:not(.mas)", has_text=nombre)
+    if not t.count() and pg.locator(".tab-pill.mas").count():
+        if not pg.locator(".mas-op", has_text=nombre).count(): pg.locator(".tab-pill.mas").first.click(); pg.wait_for_timeout(200)
+        t = pg.locator(".mas-op", has_text=nombre)
+    t.first.click(); pg.wait_for_timeout(500)
 def foto(pg, nombre, completa=False): pg.wait_for_timeout(300); pg.screenshot(path=str(sal / f"{nombre}.png"), full_page=completa); print("ok", nombre)
 def intenta(nombre, f):
     try: f()

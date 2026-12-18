@@ -23,7 +23,13 @@ LEER = """() => new Promise((ok) => { const r = indexedDB.open('agro_eventos_v8:
   r.onerror = () => ok([]); })"""
 de = lambda pg, tipo: sorted([e for e in pg.evaluate(LEER) if e["tipo"] == tipo], key=lambda e: e["capturado"])
 def ir(pg, pagina): pg.evaluate("p => window.__agroIr(p)", pagina); pg.wait_for_timeout(500)
-def tab(pg, nombre): pg.locator(".tab-pill", has_text=nombre).first.click(); pg.wait_for_timeout(400)
+def tab(pg, nombre):
+    # Lo que no está arriba vive en «Más ▾» (Luis, 17 dic).
+    t = pg.locator(".tab-pill:not(.mas)", has_text=nombre)
+    if not t.count() and pg.locator(".tab-pill.mas").count():
+        if not pg.locator(".mas-op", has_text=nombre).count(): pg.locator(".tab-pill.mas").first.click(); pg.wait_for_timeout(200)
+        t = pg.locator(".mas-op", has_text=nombre)
+    t.first.click(); pg.wait_for_timeout(400)
 datos = lambda pg, expr: pg.evaluate("() => { const d = window.__agroDatos; return " + expr + "; }")
 
 DIAS = ["LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"]

@@ -23,7 +23,13 @@ ABRIR = """const r = indexedDB.open('agro_eventos_v8:local', 1);
 LEER = "() => new Promise((ok) => { " + ABRIR + " r.onsuccess = () => { const q = r.result.transaction('eventos').objectStore('eventos').getAll(); q.onsuccess = () => { r.result.close(); ok(q.result); }; }; })"
 METER = "(evs) => new Promise((ok) => { " + ABRIR + " r.onsuccess = () => { const tx = r.result.transaction('eventos', 'readwrite'); for (const e of evs) tx.objectStore('eventos').put(e); tx.oncomplete = () => { r.result.close(); ok(true); }; }; })"
 def ir(pg, pagina): pg.evaluate("p => window.__agroIr(p)", pagina); pg.wait_for_timeout(400)
-def tab(pg, nombre): pg.locator(".tab-pill", has_text=nombre).click(); pg.wait_for_timeout(250)
+def tab(pg, nombre):
+    # Lo que no está arriba vive en «Más ▾» (Luis, 17 dic).
+    t = pg.locator(".tab-pill:not(.mas)", has_text=nombre)
+    if not t.count() and pg.locator(".tab-pill.mas").count():
+        if not pg.locator(".mas-op", has_text=nombre).count(): pg.locator(".tab-pill.mas").first.click(); pg.wait_for_timeout(200)
+        t = pg.locator(".mas-op", has_text=nombre)
+    t.first.click(); pg.wait_for_timeout(250)
 def contar(pg, articulo, cuanto, causa, bodega=None):
     ir(pg, "vales"); pg.locator(".tab-pill", has_text="Conteo").click(); pg.wait_for_timeout(200)
     if bodega: pg.get_by_label("Bodega").select_option(bodega)

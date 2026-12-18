@@ -39,7 +39,13 @@ def teclea(pg, pin):
     pg.locator(".chk-teclas button.ok").click(); pg.wait_for_timeout(300)
 def ir(pg, pagina): pg.evaluate("p => window.__agroIr(p)", pagina); pg.wait_for_timeout(400)
 def avanza(pg, horas): pg.clock.fast_forward(int(horas * 3600 * 1000)); pg.wait_for_timeout(300)
-def tab(pg, nombre): pg.locator(".tab-pill", has_text=nombre).click(); pg.wait_for_timeout(250)
+def tab(pg, nombre):
+    # Lo que no está arriba vive en «Más ▾» (Luis, 17 dic).
+    t = pg.locator(".tab-pill:not(.mas)", has_text=nombre)
+    if not t.count() and pg.locator(".tab-pill.mas").count():
+        if not pg.locator(".mas-op", has_text=nombre).count(): pg.locator(".tab-pill.mas").first.click(); pg.wait_for_timeout(200)
+        t = pg.locator(".mas-op", has_text=nombre)
+    t.first.click(); pg.wait_for_timeout(250)
 
 with sync_playwright() as p:
     b = p.chromium.launch()

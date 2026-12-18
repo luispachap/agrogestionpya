@@ -28,7 +28,13 @@ def subio(pg, seg=40):
         if pg.evaluate(COLA) == 0: return True
     return False
 def de(pg, tipo): return [e for e in datos(pg)["eventos"] if e["tipo"] == tipo]
-def tab(pg, nombre): pg.locator(".tab-pill", has_text=nombre).first.click(); pg.wait_for_timeout(350)
+def tab(pg, nombre):
+    # Lo que no está arriba vive en «Más ▾» (Luis, 17 dic).
+    t = pg.locator(".tab-pill:not(.mas)", has_text=nombre)
+    if not t.count() and pg.locator(".tab-pill.mas").count():
+        if not pg.locator(".mas-op", has_text=nombre).count(): pg.locator(".tab-pill.mas").first.click(); pg.wait_for_timeout(200)
+        t = pg.locator(".mas-op", has_text=nombre)
+    t.first.click(); pg.wait_for_timeout(350)
 EXIST = "id => (window.__agroDatos.inventario.find(a => a.id === id) || {}).existencia"
 EGRESOS = "() => (window.__agroDatos.egresos || []).length"
 

@@ -28,7 +28,13 @@ S["asistencia"] = [{"id": "as1", "fecha": "2026-11-24", "trabajadorId": "t-ana",
 PAGO = {"id": "pago_personal-prueba-1", "tipo": "pago_personal", "estado": "vigente", "cuando": "2026-11-24T18:00:00.000Z", "fecha": "2026-11-24", "capturado": "2026-11-24T18:00:00.000Z", "quien": {"id": "admin", "nombre": "ADMIN DE PRUEBA", "rol": "admin"}, "origen": None, "relacion": None,
         "datos": {"a": {"tipo": "trabajador", "id": "t-ana", "nombre": "ANA DE PRUEBA"}, "desde": "2026-10-26", "hasta": "2026-11-01", "monto": 400, "medio": "efectivo", "recibe": "", "nota": ""}}
 def ir(pg, pagina): pg.evaluate("p => window.__agroIr(p)", pagina); pg.wait_for_timeout(500)
-def tab(pg, nombre): pg.locator(".tab-pill", has_text=nombre).first.click(); pg.wait_for_timeout(400)
+def tab(pg, nombre):
+    # Lo que no está arriba vive en «Más ▾» (Luis, 17 dic).
+    t = pg.locator(".tab-pill:not(.mas)", has_text=nombre)
+    if not t.count() and pg.locator(".tab-pill.mas").count():
+        if not pg.locator(".mas-op", has_text=nombre).count(): pg.locator(".tab-pill.mas").first.click(); pg.wait_for_timeout(200)
+        t = pg.locator(".mas-op", has_text=nombre)
+    t.first.click(); pg.wait_for_timeout(400)
 dinero = lambda t: re.findall(r"-?\$[\d,]+(?:\.\d+)?", t)
 
 with sync_playwright() as p:

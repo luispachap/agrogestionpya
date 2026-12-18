@@ -1976,3 +1976,25 @@ export function DialogosDeLaApp() {
     </div>
   </div>;
 }
+
+
+// ── PESTAÑAS CON «MÁS» (Luis, 17 dic: «son 10 pantallas dentro de cada una»). Arriba sólo lo de todos los días (tres a
+// lo mucho); lo demás en «Más ▾», cada cosa con su nombre y lo que hace. La que se abrió desde «Más» se dice en el botón.
+export function PestanasConMas({ todas, arriba, tab, onTab, queEs = {}, nombre = "Partes de esta pantalla" }) {
+  const [abierto, setAbierto] = useState(false);
+  const top = todas.filter(([v]) => arriba.includes(v));
+  const demas = todas.filter(([v]) => !arriba.includes(v));
+  const enMas = demas.some(([v]) => v === tab);
+  const ir = (v) => { setAbierto(false); onTab(v); };
+  return (<>
+    <div className="tabs-pill" role="tablist" aria-label={nombre}>
+      {top.map(([v, t]) => <button key={v} role="tab" aria-selected={tab === v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => ir(v)}>{t}</button>)}
+      {demas.length > 0 && <button role="tab" aria-selected={enMas} aria-expanded={abierto} className={`tab-pill mas${enMas ? " active" : ""}`} onClick={() => setAbierto(x => !x)}>{enMas ? `${demas.find(([v]) => v === tab)[1]} ▾` : "Más ▾"}</button>}
+    </div>
+    {abierto && (
+      <div className="card pos-mas" role="group" aria-label={`Más de ${nombre.toLowerCase()}`}>
+        {demas.map(([v, t]) => <button key={v} className={`mas-op${tab === v ? " on" : ""}`} onClick={() => ir(v)}><b>{t}</b><span>{queEs[v] || ""}</span></button>)}
+      </div>
+    )}
+  </>);
+}

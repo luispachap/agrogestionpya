@@ -31,7 +31,13 @@ CUENTAS = """() => { const c = window.__agroCuentas(); const f = c.flujo, r = c.
   return JSON.parse(JSON.stringify({ entra: f.ingresos, sale: f.egresos, neto: f.neto, por, meses: f.meses, egresos: r.egresos, ingresos: r.ingresos, utilidad: r.utilidad })); }"""
 def de(pg, tipo): return [e for e in datos(pg)["eventos"] if e["tipo"] == tipo]
 def prestamo(pg): return [x for x in datos(pg)["prestamos"]]
-def tab(pg, nombre): pg.locator(".tab-pill", has_text=nombre).first.click(); pg.wait_for_timeout(350)
+def tab(pg, nombre):
+    # Lo que no está arriba vive en «Más ▾» (Luis, 17 dic).
+    t = pg.locator(".tab-pill:not(.mas)", has_text=nombre)
+    if not t.count() and pg.locator(".tab-pill.mas").count():
+        if not pg.locator(".mas-op", has_text=nombre).count(): pg.locator(".tab-pill.mas").first.click(); pg.wait_for_timeout(200)
+        t = pg.locator(".mas-op", has_text=nombre)
+    t.first.click(); pg.wait_for_timeout(350)
 
 with sync_playwright() as p:
     b = p.chromium.launch(); errs = []
