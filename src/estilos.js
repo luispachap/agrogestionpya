@@ -351,6 +351,11 @@ textarea.inp{min-height:90px;resize:none;}
 .parcela-filtros button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-family:'Nunito',sans-serif;font-size:13px;font-weight:700;cursor:pointer;}
 .parcela-filtros button.on{border-color:var(--accent);color:var(--accent);}
 .parcela-renglon{padding:8px 0;border-top:1px solid var(--border-soft);}
+.ciclo-cabeza{display:flex;justify-content:space-between;gap:8px;width:100%;background:none;border:0;padding:4px 0;min-height:40px;color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer;}
+.ciclo-cabeza:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.ciclo-detalle{margin-top:4px;display:flex;flex-direction:column;gap:3px;}
+.ciclo-parcelas{margin-top:4px;padding-left:8px;border-left:2px solid var(--border-soft);display:flex;flex-direction:column;gap:2px;}
+.ciclos-cultivo + .ciclos-cultivo{margin-top:10px;}
 .bn-registrar .bn-mas{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin-top:-6px;border-radius:50%;background:var(--accent);color:var(--bg);font-size:26px;font-weight:800;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.25);}
 .bn-registrar .bn-label{color:var(--accent);font-weight:800;}
 .eldia-hub{display:flex;flex-direction:column;gap:10px;}

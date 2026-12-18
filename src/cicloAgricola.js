@@ -37,6 +37,11 @@ export const MOMENTO_DE = {
   // Luis, 17 dic: de corte, juntar, manojear y arrodillar «unas sí [son cosecha], otras no»; el 18 dijo que arrodillar
   // no y habló de «después del corte»: las otras tres son cosecha.
   corte: "cosecha", juntar: "cosecha", manojear: "cosecha",
+  // Lo obvio (18 dic, al separar todo por ciclo): preparar la tierra es para el cultivo que viene; el trabajo de siempre
+  // en el campo va por su fecha y no se pregunta.
+  barbecho: "preparacion", rastreo: "preparacion", subsoleo: "preparacion", "preparacion de suelo": "preparacion",
+  riego: "cultivo", deshierbe: "cultivo", fertilizacion: "cultivo", "control de plagas": "cultivo", fumigar: "cultivo",
+  siembra: "cultivo", plantar: "cultivo", cultivar: "cultivo",
 };
 // Lo que el campo trae y no es del cultivo: no se le pregunta momento a nadie.
 const SIN_MOMENTO = new Set(["supervisar", "albanileria", "reparar", "arreglar maquinaria", "traer partes maquinaria", "alimentar", "acomodar caminos", "flete", "pago de la semana", "trabajo", "vacaciones", "falta justificada", "falta injustificada"]);

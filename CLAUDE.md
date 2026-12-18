@@ -1178,6 +1178,20 @@ Usuarios reales de la app:
   (preparación, ciclo que empieza; actividad propia en `DICHAS_POR_LUIS`, o «semilla» escrito en la raya); la de ajos es
   después del corte (postcosecha; también «correr los ajos»). Finanzas → Resultados → «El ajo por ciclo». **Sólo agrupa: no cambia ningún
   importe, cierre ni parcela.** Recorrido: `ciclo_ajo` (4).
+- **`src/ciclosDelRancho.js`: TODO SEPARADO POR CICLO (Luis, 18 dic: «pon los ciclos… que salga segregado todo»; en
+  Resultados, cada parcela, Reportes y cierre de mes, y ventas).** Un ciclo = cultivo + temporada. Cada costo e ingreso cae
+  en UNO o en «sin cultivo» (a la vista); `cuadra` = la suma es exacta. Cultivo del renglón: el escrito (raya, bodega,
+  venta) → el ciclo de la parcela ese día (dos a la vez: cosecha/postcosecha al que ya estaba, preparación al que empieza,
+  lo demás se reparte como siempre) → **preparación de tierras**: sin ciclo ese día, al que la parcela empezó después
+  (`PREPARACION_DIAS` 150); cosecha tardía al que acabó (`COLA_DE_COSECHA_DIAS` 90). Temporada: ajo por `cicloDelAjo` con
+  su momento (Luis 18 dic: «desde que se trabajó ahí», no desde el 1 de agosto por parcela); los demás por temporada
+  (`SEPARACION_DIAS` 60 sin trabajo de ese cultivo parte dos). Una venta de ajo va al ciclo cosechado. **No escribe
+  nada ni cambia importes**: agrupa lo directo (actividades, gastos y compras con parcela, ingresos). Una sola tarjeta,
+  `<CiclosDelRancho>` (`piezas.jsx`): Finanzas → Resultados (reemplaza «Resultado por cultivo» y «El ajo por ciclo»),
+  Reportes → «Por ciclo», el cierre de mes («Este mes por ciclo», `mes`), la página de la parcela («Por ciclo»,
+  `parcelaId`), y cada ingreso dice «Ciclo: …» (`cicloDeIngreso`). Lo obvio de `MOMENTO_DE` (18 dic): barbecho,
+  rastreo, subsoleo y preparación de suelo = preparación; riego, deshierbe, fertilizar, plagas, siembra = campo.
+  Recorrido: `ciclo_ajo` (12).
 - **MENOS PANTALLAS QUE HACEN LO MISMO (Luis, 17 dic: «hay demasiadas pantallas una dentro de otra y muchas hacen
   exactamente lo mismo»).** `RETIRADAS` (`menu.js`) dice a dónde se fue lo que hacía cada pantalla retirada: Registro de
   varios y Equipos de trabajo → El día (la tabla por cortes: ES el camino para registrar el día), Asistencia → Pase de

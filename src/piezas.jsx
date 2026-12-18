@@ -18,6 +18,8 @@ import { necesidadDeLaSemana } from "./pagos.js";
 import { costoDelMes } from "./cierreMes.js";
 import { estadoDeCompra, repartoDeCompras, esParaAlmacen, seguimientoDeCompras } from "./compras.js";
 import { parteDe, cosechaPorTemporada } from "./ciclos.js";
+import { ciclosDelRancho, registrosDe, ciclosDeParcela, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO } from "./ciclosDelRancho.js";
+import { catalogoDeClaves } from "./claves.js";
 import { resultadoDelRancho, flujoDeEfectivo } from "./resultado.js";
 import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
@@ -1997,4 +1999,84 @@ export function PestanasConMas({ todas, arriba, tab, onTab, queEs = {}, nombre =
       </div>
     )}
   </>);
+}
+
+// LOS CICLOS DEL RANCHO (Luis, 18 dic: «pon los ciclos… que salga segregado todo»). Una sola tarjeta para Resultados,
+// el cierre de mes (`mes`) y la página de una parcela (`parcelaId`); la cuenta es de src/ciclosDelRancho.js y no escribe.
+export function useCiclosDelRancho(data, { mes = null } = {}) {
+  return useMemo(() => {
+    const catalogo = catalogoDeClaves(data.eventos || []);
+    // Una parcela sin ningún ciclo registrado usa su cultivo anotado para todas sus fechas (como siempre), y se dice.
+    const siembras = (data.siembras || []).filter(s => !s.cancelado), conCiclo = new Set(siembras.map(s => s.parcelaId));
+    const fijas = (data.parcelas || []).filter(p => !conCiclo.has(p.id) && p.cultivo && p.cultivo !== "EN_DESCANSO");
+    const R = ciclosDelRancho(registrosDe(data, { catalogo }), { siembras: [...siembras, ...fijas.map(p => ({ id: `_fijo_${p.id}`, parcelaId: p.id, cultivoNombre: p.cultivo, fechaSiembra: "0000-01-01" }))], mes });
+    return { ...R, fijas };
+  }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresos, data.siembras, data.parcelas, data.eventos, mes]);
+}
+export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "Resultado por ciclo" }) {
+  const R = useCiclosDelRancho(data, { mes });
+  const [abierto, setAbierto] = useState(null);
+  const nombreP = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "una parcela";
+  if (parcelaId) {
+    const suyos = ciclosDeParcela(R, parcelaId);
+    if (!suyos.length) return null;
+    return (
+      <div className="card" aria-label="Por ciclo">
+        <div className="card-title" style={{ marginBottom: 6 }}>Por ciclo</div>
+        {suyos.map(c => (
+          <div key={c.clave} className="parcela-renglon">
+            <div className="flex-b"><span className="text-sm font-bold">{c.nombre}</span><span className="text-sm font-bold">{fmt(c.costo)}</span></div>
+            {c.ingresos ? <div className="text-xs text-muted">Ingresos {fmt(c.ingresos)} · resultado {fmt(c.utilidad)}</div> : null}
+          </div>
+        ))}
+        <div className="text-xs text-muted" style={{ marginTop: 4 }}>Lo que esta parcela llevó en cada ciclo. La preparación de tierras va al ciclo que vino después; la cosecha, al que se cosechó.</div>
+      </div>
+    );
+  }
+  const cultivos = [...new Set(R.ciclos.map(c => c.cultivo))];
+  return (
+    <div className="card ancha" aria-label={titulo}>
+      <div className="card-title">{titulo}</div>
+      {R.ciclos.length === 0 && <div className="text-sm text-muted">{mes ? "Este mes no hay costos ni ingresos de ningún cultivo." : "Todavía no hay costos ni ingresos de ningún cultivo."}</div>}
+      {cultivos.map(cu => (
+        <div key={cu} className="ciclos-cultivo">
+          <div className="parte-titulo">{cu}</div>
+          {R.ciclos.filter(c => c.cultivo === cu).map(c => {
+            const ab = abierto === c.clave;
+            return (
+              <div key={c.clave} className="parcela-renglon ciclo-renglon">
+                <button className="ciclo-cabeza" aria-expanded={ab} onClick={() => setAbierto(ab ? null : c.clave)}>
+                  <span className="font-bold">{c.nombre}</span>
+                  <span className="font-bold">{fmt(c.costo)}</span>
+                </button>
+                <div className="text-xs text-muted">
+                  {c.ingresos ? <>Ingresos {fmt(c.ingresos)} · <b style={{ color: c.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>resultado {fmt(c.utilidad)}</b> · </> : null}
+                  {c.primero === c.ultimo ? c.primero : `del ${c.primero} al ${c.ultimo}`}
+                </div>
+                <div className="text-xs text-muted">{Object.entries(MOMENTOS_CICLO).filter(([k]) => c.momentos[k]).map(([k, n]) => `${n} ${fmt(c.momentos[k])}`).join(" · ")}</div>
+                {ab && <div className="ciclo-detalle">
+                  <div className="text-xs text-muted">{[["Mano de obra", c.manoDeObra], ["Insumos", c.insumos], ["Maquinaria", c.maquinaria], ["Gastos", c.otros]].filter(([, v]) => v).map(([n, v]) => `${n} ${fmt(v)}`).join(" · ")}</div>
+                  {c.preparacionDeTierras ? <div className="text-xs text-muted">De eso, preparación de tierras antes de sembrar: {fmt(c.preparacionDeTierras)}</div> : null}
+                  {c.enBodega || c.sinLugar ? <div className="text-xs text-muted">{[c.enBodega ? `En bodega ${fmt(c.enBodega)}` : "", c.sinLugar ? `Sin parcela dicha ${fmt(c.sinLugar)}` : ""].filter(Boolean).join(" · ")}</div> : null}
+                  {c.deRaya ? <div className="text-xs text-muted">De la raya (sólo el efectivo y lo dispersado dicho): {fmt(c.deRaya)}</div> : null}
+                  {c.parcelas.length > 0 && <div className="ciclo-parcelas">{c.parcelas.map(p => (
+                    <div key={p.parcelaId} className="flex-b text-xs"><span>{nombreP(p.parcelaId)}</span><span>{fmt(p.costo)}{p.ingresos ? ` · ingresos ${fmt(p.ingresos)}` : ""}</span></div>
+                  ))}</div>}
+                  {c.porDecir.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>Por decir si son cosecha, postcosecha o preparación (por ahora van por su fecha): {c.porDecir.slice(0, 8).map(p => `${p.actividad} ${fmt(p.monto)}`).join(" · ")}</div>}
+                </div>}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      {(R.sinCultivo.costo !== 0 || R.sinCultivo.ingresos !== 0) && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}>
+        <b>Sin cultivo: {fmt(R.sinCultivo.costo)}{R.sinCultivo.ingresos ? ` de costos y ${fmt(R.sinCultivo.ingresos)} de ingresos` : ""}.</b>{" "}
+        {[R.sinCultivo.general ? `trabajo general ${fmt(R.sinCultivo.general)}` : "", R.sinCultivo.sinLugar ? `sin parcela ni cultivo escrito ${fmt(R.sinCultivo.sinLugar)}` : "", R.sinCultivo.conParcela ? `en parcelas sin ciclo esas fechas ${fmt(R.sinCultivo.conParcela)}` : "", R.sinCultivo.enBodega ? `en bodega sin cultivo ${fmt(R.sinCultivo.enBodega)}` : ""].filter(Boolean).join(" · ")}. No se reparte entre los ciclos.
+      </div>}
+      {R.fijas.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{R.fijas.length === 1 ? "Una parcela no tiene" : `${R.fijas.length} parcelas no tienen`} ningún ciclo registrado ({R.fijas.slice(0, 6).map(p => p.nombre).join(", ")}): se usa el cultivo anotado en la parcela para todas sus fechas.</div>}
+      <div className="text-xs text-muted" style={{ marginTop: 6 }}>
+        El ajo va de agosto a julio: la cosecha y la postcosecha al ciclo que se cosechó, la semilla y la preparación al que empieza. Los demás cultivos, por temporada, de la preparación de la tierra a la cosecha. Una venta va al ciclo que se cosechó. {R.cuadra ? "Todo suma exacto lo registrado: nada se cuenta dos veces." : "OJO: la suma no cuadra con lo registrado."}{mes ? "" : " Es el costo directo."}
+      </div>
+    </div>
+  );
 }

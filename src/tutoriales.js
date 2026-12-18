@@ -226,8 +226,8 @@ export const TUTORIALES = {
     ],
   },
   "panel-parcelas": {
-    version: 3, titulo: "Parcelas",
-    cambios: { 2: "Lo que era Operación está arriba: qué cosecha va en curso, qué se está haciendo y qué va atrasado.", 3: "Toca una parcela y ves TODO de ella en una sola página: lo sembrado, lo que se ha hecho, riegos, revisiones, notas y su costo, y registras ahí mismo con la parcela ya puesta." },
+    version: 4, titulo: "Parcelas",
+    cambios: { 4: "En la página de cada parcela, lo que llevó en cada ciclo.", 2: "Lo que era Operación está arriba: qué cosecha va en curso, qué se está haciendo y qué va atrasado.", 3: "Toca una parcela y ves TODO de ella en una sola página: lo sembrado, lo que se ha hecho, riegos, revisiones, notas y su costo, y registras ahí mismo con la parcela ya puesta." },
     pasos: [
       { titulo: "Cada parcela con su temporada", texto: "En qué día del ciclo va, su superficie y su fecha de siembra. La que no tiene siembra lo dice." },
       { titulo: "El avance por etapa", texto: "Sale de las etapas del cultivo y de lo reportado en campo. Lo que ya debió pasar y nadie reportó se marca." },
@@ -360,7 +360,8 @@ export const TUTORIALES = {
     ],
   },
   contabilidad: {
-    version: 1, titulo: "Ingresos y gastos",
+    version: 2, titulo: "Ingresos y gastos",
+    cambios: { 2: "En Resultados, todo separado por ciclo: el ajo de agosto a julio (la cosecha y la postcosecha al ciclo que se cosechó, la semilla y la preparación al que empieza) y los demás cultivos por temporada. Cada venta dice de qué ciclo es." },
     pasos: [
       { titulo: "Gastos e ingresos", texto: "Importe, concepto, y de qué parcela o si es general. El comprobante se adjunta ahí mismo." },
       { titulo: "No se borra", texto: "Un movimiento equivocado se cancela con su motivo: queda tachado y deja de contar." },
@@ -445,7 +446,8 @@ export const TUTORIALES = {
     ],
   },
   reportes: {
-    version: 1, titulo: "Reportes",
+    version: 2, titulo: "Reportes",
+    cambios: { 2: "Pestaña nueva, Por ciclo. Y el cierre de mes dice lo de ese mes separado por ciclo." },
     pasos: [
       { titulo: "Por cultivo y por parcela", texto: "El costo de cada temporada, con lo directo y lo que le toca de lo indirecto." },
       { titulo: "El cierre de mes", texto: "Una foto del mes. Lo que cambie después sale como ajuste; la foto no se toca." },

@@ -5,14 +5,13 @@ import { unico } from "../calculos.js";
 import { quizaRepetidos, marcarDistintos } from "../repetidos.js";
 import { useState, useRef, useEffect } from "react";
 import { estadoDeCompra, posibleDuplicado, esParaAlmacen } from "../compras.js";
-import { resultadoPorCultivo } from "../ciclos.js";
-import { costoDelAjoPorCiclo, MOMENTOS as MOMENTOS_AJO } from "../cicloAgricola.js";
 import { NOMBRE_DE_FLUJO, DESTINOS_DE_INSUMO, insumosPorClasificar, comprasQuizaDobles } from "../resultado.js";
 import { pendientesDeCaja } from "../caja.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, saldoCredito, vivos, delRancho } from "../calculos";
 import { rotuloDeParcela } from "../facilidad.js";
-import { resultadoDe, flujoDe, MESES, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras } from "../piezas.jsx";
+import { resultadoDe, flujoDe, MESES, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useCiclosDelRancho } from "../piezas.jsx";
+import { cicloDeIngreso } from "../ciclosDelRancho.js";
 
 // Saldo pendiente de un crédito (monto menos todos los abonos)
 const NOMBRE_MES = k => {
@@ -23,6 +22,7 @@ const NOMBRE_MES = k => {
 /* ════════════ ADMIN — CONTABILIDAD ════════════ */
 function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, onNav, session = {} }) {
   const [tab, setTab] = useState("flujo");
+  const ciclosR = useCiclosDelRancho(data);   // para decir de qué ciclo es cada venta
   const [showForm, setShowForm] = useState(null); // "ingreso" | "egreso" | null
   // Lo que se abre con «+ Movimiento» nace debajo de las pestañas (y de la ayuda, la primera vez): se trae a la vista,
   // para no tener que deslizar a buscarlo (14 dic; lo midió el recorrido de facilidad).
@@ -329,62 +329,8 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                 {r.difiere.map(d => <div key={d.campo} className="text-xs text-muted">{({ costoMO: "Mano de obra", costoMaq: "Máquina", costoInsumos: "Insumos", costoTotal: "Total" })[d.campo]}: la pantalla guardó {fmt(d.guardado)}; con lo capturado da <b>{fmt(d.calculado)}</b> ({d.con})</div>)}
               </div>)}
             </div>}
-            <div className="card">
-              <div className="card-title">Resultado por cultivo</div>
-              {(() => { const g = sumarDinero((data.actividadesContables || data.actividades || []).filter(a => a.esBodega && a.cultivoBodega === "__general__").map(a => (a.costoMO || 0) + (a.costoMaq || 0) + (a.costoInsumos || 0))); return g > 0 ? <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Los trabajos generales de bodega ({fmt(g)}) no se reparten entre los cultivos: son gasto general y salen aparte en el cierre de mes.</div> : null; })()}
-              {(() => {
-                // El cultivo de cada trabajo, gasto e ingreso sale del ciclo que tenía la parcela ESE DÍA (src/ciclos.js),
-                // no de la etiqueta de la parcela. Una parcela sin ningún ciclo registrado usa su cultivo anotado, y se dice.
-                const conCiclo = new Set((data.siembras || []).map(x => x.parcelaId));
-                const fijas = (data.parcelas || []).filter(p => !conCiclo.has(p.id) && p.cultivo);
-                const ciclos = [...(data.siembras || []), ...fijas.map(p => ({ id: `_fijo_${p.id}`, parcelaId: p.id, cultivoNombre: p.cultivo, fechaSiembra: "0000-01-01" }))];
-                const acts = data.actividadesContables || data.actividades || [];
-                const R = resultadoPorCultivo([
-                  ...acts.map(a => ({ tipo: "costo", monto: (a.costoMO || 0) + (a.costoMaq || 0) + (a.costoInsumos || 0), fecha: a.fecha, parcelaId: a.esBodega ? null : a.parcelaId, siembraId: a.siembraId, bodegaDe: a.esBodega && a.cultivoBodega && a.cultivoBodega !== "__general__" ? a.cultivoBodega : null, general: !!a.esBodega && a.cultivoBodega === "__general__" })).filter(x => x.parcelaId || x.bodegaDe),
-                  ...delRancho(data.egresos).filter(e => e.parcelaId).map(e => ({ tipo: "costo", monto: e.monto, fecha: e.fecha, parcelaId: e.parcelaId })),
-                  ...(data.compras || []).filter(c => c.estado === "aprobada" && c.parcelaId).map(c => ({ tipo: "costo", monto: c.monto, fecha: c.fecha, parcelaId: c.parcelaId })),
-                  ...delRancho(data.ingresos).filter(g => g.parcelaId).map(g => ({ tipo: "ingreso", monto: g.monto, fecha: g.fecha, parcelaId: g.parcelaId })),
-                ], ciclos);
-                const nombreP = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "una parcela";
-                return (<>
-                  {R.cultivos.length === 0 && <div className="text-sm text-muted">Todavía no hay costos ni ingresos de parcelas con cultivo.</div>}
-                  {R.cultivos.map(r => (
-                    <div key={r.cultivo} className="list-item">
-                      <div className="li-body">
-                        <div className="li-title">{r.cultivo}</div>
-                        <div className="li-sub">Ingresos {fmt(r.ingresos)} · Costos {fmt(r.costo)}{r.enBodega ? ` (en bodega ${fmt(r.enBodega)})` : ""}</div>
-                      </div>
-                      <div className="li-right">
-                        <div className="li-val" style={{ color: r.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(r.utilidad)}</div>
-                        <div className="li-val-sub">utilidad</div>
-                      </div>
-                    </div>))}
-                  {(R.sinCiclo.costo !== 0 || R.sinCiclo.ingresos !== 0) && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}><b>Sin ciclo: {fmt(R.sinCiclo.costo)} de costos{R.sinCiclo.ingresos ? ` y ${fmt(R.sinCiclo.ingresos)} de ingresos` : ""}</b> que no se le cargaron a ningún cultivo, porque en esas fechas la parcela no tenía ciclo registrado: {R.sinCiclo.parcelas.map(x => `${nombreP(x.parcelaId)} (${x.desde}${x.hasta !== x.desde ? ` a ${x.hasta}` : ""}, ${fmt(x.monto)})`).join("; ")}. Se arregla registrando el ciclo en Temporadas; no se reparte solo.</div>}
-                  {fijas.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{fijas.length === 1 ? "Una parcela no tiene" : `${fijas.length} parcelas no tienen`} ningún ciclo registrado ({fijas.slice(0, 6).map(p => p.nombre).join(", ")}): se usa el cultivo anotado en la parcela para todas sus fechas. Si cambió de cultivo, hay que registrar sus ciclos.</div>}
-                  <div className="text-xs text-muted" style={{ marginTop: 6 }}>El cultivo de cada trabajo sale del ciclo que tenía la parcela ese día. Lo que cae en dos ciclos a la vez se reparte entre ellos; nunca se cuenta dos veces.</div>
-                </>);
-              })()}
-            </div>
-            {/* El ajo por su ciclo de agosto a julio (Luis, 17 dic): cosecha y postcosecha van al ciclo que se cosechó;
-                la preparación de semilla, al que empieza. Sólo agrupa lo que ya se cuenta (src/cicloAgricola.js). */}
-            {(() => {
-              const ciclosAjo = costoDelAjoPorCiclo(data.actividadesContables || data.actividades || [], { siembras: data.siembras || [], parcelas: data.parcelas || [] });
-              if (!ciclosAjo.length) return null;
-              return (
-                <div className="card" aria-label="El ajo por ciclo">
-                  <div className="card-title">El ajo por ciclo (agosto a julio)</div>
-                  {ciclosAjo.map(c => (
-                    <div key={c.fin} className="parcela-renglon">
-                      <div className="flex-b"><span className="font-bold">{c.nombre}</span><span className="font-bold">{fmt(c.total)}</span></div>
-                      <div className="text-xs text-muted">{Object.entries(MOMENTOS_AJO).filter(([k]) => c.momentos[k]).map(([k, n]) => `${n} ${fmt(c.momentos[k])}`).join(" · ")}</div>
-                      <div className="text-xs text-muted">Mano de obra {fmt(c.manoDeObra)} · insumos {fmt(c.insumos)} · maquinaria {fmt(c.maquinaria)}{c.enBodega ? ` · en bodega ${fmt(c.enBodega)}` : ""}{c.deRaya ? ` · de la raya ${fmt(c.deRaya)}` : ""}</div>
-                      {c.porDecir.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 2 }}>Por decir si son cosecha, postcosecha o preparación (por ahora van por su fecha): {c.porDecir.slice(0, 6).map(p => `${p.actividad} ${fmt(p.total)}`).join(" · ")}{c.porDecir.length > 6 ? ` y ${c.porDecir.length - 6} más` : ""}</div>}
-                    </div>
-                  ))}
-                  <div className="text-xs text-muted" style={{ marginTop: 8 }}>Cada ciclo va de agosto a julio. La cosecha y la postcosecha (limpiar, por ejemplo) van al ciclo que se cosechó aunque se hagan en agosto; desgranar es preparación de semilla y va al ciclo que empieza. Es otra forma de agrupar lo mismo: no cambia ningún importe.</div>
-                </div>
-              );
-            })()}
+            {/* Los ciclos (Luis, 18 dic): cada costo e ingreso en su ciclo, de src/ciclosDelRancho.js. */}
+            <CiclosDelRancho data={data} />
           </>
         )}
 
@@ -399,6 +345,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                   <div className="li-body">
                     <div className="li-title" style={estiloCancelado(g)}>{g.concepto}</div>
                     <div className="li-sub" style={estiloCancelado(g)}>{g.fecha} · {g.cliente || "—"}{p ? ` · ${p.nombre}` : ""}</div>
+                    {(() => { const c = cicloDeIngreso(g, { siembras: data.siembras || [], resultado: ciclosR }); return c ? <div className="li-sub" style={estiloCancelado(g)}>Ciclo: {c}</div> : null; })()}
                     {g.cantidad > 0 && <div className="li-sub" style={estiloCancelado(g)}>{fmtN(g.cantidad)} {g.unidad}</div>}
                     <SelloCancelado registro={g} seccion="ingresos" reactivar={reactivar} />
                   </div>

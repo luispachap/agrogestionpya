@@ -9,7 +9,7 @@ import PanelOperacion from "./PanelOperacion.jsx";
 import { loQuePaso, cabezaDeParcela, cuantosPorClase, CLASES } from "../laParcela.js";
 import { AvisoReentrada } from "../piezas.jsx";
 import { fmt } from "../calculos";
-import { today, nombreSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal, LoQueFaltaDeLasParcelas } from "../piezas.jsx";
+import { today, nombreSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal, LoQueFaltaDeLasParcelas, CiclosDelRancho } from "../piezas.jsx";
 
 /* ════════════ PANEL DE ESTADO DE PARCELAS — ADMIN ════════════ */
 /* Vista visual del avance de cada parcela: etapa fenológica, progreso
@@ -90,6 +90,8 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
               <div className="text-xs text-muted" style={{ marginTop: 4 }}>Lo directo de este ciclo, con la misma cuenta que Reportes.</div>
             </div>
           )}
+
+          {veDinero && <CiclosDelRancho data={data} parcelaId={parcela.id} />}
 
           <div className="card" aria-label="Lo que se ha hecho">
             <div className="card-title" style={{ marginBottom: 8 }}>Lo que se ha hecho</div>

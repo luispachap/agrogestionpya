@@ -7,7 +7,7 @@ import { conciliarMes } from "../conciliacion.js";
 import { historialDeParcela } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, sumarDias } from "../calculos";
-import { costoDe, today, nombreSiembra, anioSiembra, siembraActiva, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar } from "../piezas.jsx";
+import { costoDe, today, nombreSiembra, anioSiembra, siembraActiva, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho } from "../piezas.jsx";
 
 // Reporte de una temporada (todas las siembras de un cultivo en un año).
 // Devuelve totales agregados, parcelas únicas, hectáreas, cosecha total, etc.
@@ -179,6 +179,7 @@ function CierreDeMes({ data, add, session }) {
       {s.cierres.length > 1 && <div style={{ marginTop: 8 }}>{s.cierres.slice(0, -1).map(c => <button key={c.id} className="acc-link" style={{ marginRight: 10 }} onClick={() => setVer(ver === c.id ? null : c.id)}>{ver === c.id ? "Ocultar" : "Ver"} la versión {c.version}</button>)}</div>}
       {foto && <div style={{ marginTop: 8, opacity: 0.85 }}><div className="text-xs text-muted">Versión {foto.version} · {foto.quien?.nombre} · {foto.fecha}{foto.datos.motivo ? ` · ${foto.datos.motivo}` : ""}</div>{tabla(foto.datos.renglones, foto.datos)}</div>}
     </div>
+    <CiclosDelRancho data={data} mes={mes} titulo="Este mes por ciclo" />
     <ConciliacionDelPersonal conc={conc} alCerrar={s.estado === "cerrado" ? s.cierre.datos.personal : null} />
   </>);
 }
@@ -429,11 +430,12 @@ function AdminReportes({ data, navParam, setNavParam, add, session }) {
     <div>
       <div className="top-bar"><h2>Reportes</h2></div>
       <div className="tabs-pill">
-        {[["parcelas", "Por parcela"], ["cultivos", "Por cultivo"], ["comparar", "Comparar"], ["mes", "Cierre de mes"]].map(([v, lb]) => (
+        {[["ciclos", "Por ciclo"], ["parcelas", "Por parcela"], ["cultivos", "Por cultivo"], ["comparar", "Comparar"], ["mes", "Cierre de mes"]].map(([v, lb]) => (
           <button key={v} className={`tab-pill${vista === v ? " active" : ""}`} onClick={() => setVista(v)}>{lb}</button>
         ))}
       </div>
       <div className="section-pad">
+        {vista === "ciclos" && <CiclosDelRancho data={data} />}
         {vista === "mes" && <><PorValidar data={data} /><CierreDeMes data={data} add={add} session={session || { role: "dueno" }} /></>}
         {vista === "parcelas" && (
           <>

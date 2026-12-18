@@ -133,7 +133,7 @@ with sync_playwright() as p:
     ir(pg, "contabilidad"); pg.wait_for_timeout(400)
     if pg.locator(".tab-pill", has_text="Resultados").count(): tab(pg, "Resultados")
     t = pg.locator("body").inner_text()
-    caso("el resultado por cultivo de Finanzas dice que sale del ciclo de cada fecha", "Resultado por cultivo" in t and "El cultivo de cada trabajo sale del ciclo que tenía la parcela ese día" in t, plano(t)[-700:])
+    caso("el resultado por ciclo de Finanzas dice cómo se separa cada ciclo", "Resultado por ciclo" in t and "El ajo va de agosto a julio" in t, plano(t)[-700:])
     caso("ninguna pantalla tronó", not g["trono"](pg) and not errs, errs[:2])
     real = os.environ.get("EXCEL_REAL")
     if real:
