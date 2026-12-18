@@ -48,14 +48,36 @@ test("la_preparacion_de_tierras_antes_de_sembrar_es_del_ciclo_que_viene", () => 
   assert.equal(c.momentos.preparacion, 800);
 });
 
-test("los_demas_cultivos_se_parten_por_temporada", () => {
+test("los_demas_cultivos_tienen_una_temporada_al_anio_y_la_cosecha_de_enero_es_de_la_del_anio_pasado", () => {
+  const ch = (id, fecha, tipo, monto) => act(id, fecha, tipo, monto, { _deRaya: { cultivoEscrito: "CHILES" } });
   const data = { actividadesContables: [
-    act("f1", "2026-03-01", "Siembra", 10, { _deRaya: { cultivoEscrito: "FRIJOL" } }),
-    act("f2", "2026-04-10", "Deshierbe", 10, { _deRaya: { cultivoEscrito: "FRIJOL" } }),
-    act("f3", "2026-09-01", "Siembra", 20, { _deRaya: { cultivoEscrito: "FRIJOL" } }),
+    ch("c1", "2025-12-10", "Seleccionar", 100),   // postcosecha de la del año pasado
+    ch("c2", "2026-01-15", "Empaque", 50),        // también
+    ch("c3", "2026-02-10", "Subsoleo", 30),       // preparación de la que viene
+    ch("c4", "2026-04-05", "Plantar", 400),       // empieza Chile 2026
+    ch("c5", "2026-06-01", "Deshierbe", 200),
+    ch("c6", "2026-10-20", "Corte", 300),         // su cosecha
+    ch("c7", "2026-11-05", "Empaque", 60),
+    ch("c8", "2026-12-20", "Rastreo", 40),        // preparación: no hay siembra de 2027 todavía, se queda en la 2026
   ] };
   const R = ciclosDelRancho(registrosDe(data), { siembras: [] });
-  assert.deepEqual(R.ciclos.map(c => [c.nombre, c.costo]), [["Frijol sep 2026", 20], ["Frijol mar–abr 2026", 20]]);
+  assert.deepEqual(R.ciclos.map(c => [c.nombre, c.costo]), [["Chile 2026", 1030], ["Chile 2025", 150]]);
+  const c26 = R.ciclos.find(c => c.nombre === "Chile 2026");
+  assert.equal(c26.momentos.preparacion, 70); assert.equal(c26.momentos.cosecha, 300); assert.equal(c26.momentos.postcosecha, 60);
+  assert.ok(R.cuadra);
+});
+
+test("el_trabajo_en_la_tierra_vacia_despues_de_la_cosecha_es_de_la_temporada_que_viene", () => {
+  const fr = (id, fecha, tipo, monto) => act(id, fecha, tipo, monto, { _deRaya: { cultivoEscrito: "FRIJOL" } });
+  const data = { actividadesContables: [fr("a", "2025-06-01", "Siembra", 10), fr("b", "2025-10-01", "Corte", 20), fr("c", "2026-02-01", "Deshierbe", 5), fr("d", "2026-06-10", "Siembra", 30)] };
+  const R = ciclosDelRancho(registrosDe(data), { siembras: [] });
+  assert.deepEqual(R.ciclos.map(c => [c.nombre, c.costo]), [["Frijol 2026", 35], ["Frijol 2025", 30]]);
+});
+
+test("sin_ninguna_siembra_registrada_se_parte_por_fechas_como_antes", () => {
+  const data = { actividadesContables: [act("f1", "2026-03-01", "Riego", 10, { _deRaya: { cultivoEscrito: "FRIJOL" } }), act("f3", "2026-09-01", "Riego", 20, { _deRaya: { cultivoEscrito: "FRIJOL" } })] };
+  const R = ciclosDelRancho(registrosDe(data), { siembras: [] });
+  assert.deepEqual(R.ciclos.map(c => [c.nombre, c.costo]), [["Frijol sep 2026", 20], ["Frijol mar 2026", 10]]);
 });
 
 test("el_cierre_de_un_mes_cuenta_solo_ese_mes_con_los_mismos_ciclos", () => {
@@ -70,4 +92,16 @@ test("la_parcela_ve_lo_suyo_de_cada_ciclo_y_la_venta_dice_su_ciclo", () => {
   assert.deepEqual(ciclosDeParcela(R, "p1").map(c => [c.nombre, c.costo]), [["Ajo 2025-2026", 1000], [R.ciclos.find(c => c.cultivo === "Maíz amarillo").nombre, 300]]);
   assert.equal(cicloDeIngreso({ id: "v", fecha: "2027-02-01", monto: 5, cultivo: "Ajos" }, { siembras }), "Ajo 2025-2026");
   assert.equal(nombreDelCultivo("PAJ"), "Ajo");
+});
+
+test("acarrear_y_descargar_ajos_son_postcosecha_y_el_hule_en_el_ajo_tambien", () => {
+  const data = { actividadesContables: [
+    act("x1", "2026-05-10", "ACARREA AJOS SF3", 100, { _deRaya: { cultivoEscrito: "AJOS" } }),
+    act("x2", "2026-05-11", "Poner hule", 50, { _deRaya: { cultivoEscrito: "AJOS" } }),
+    act("x3", "2026-04-01", "Poner hule", 70, { _deRaya: { cultivoEscrito: "CHILES" } }),
+    act("x4", "2026-04-05", "Plantar", 10, { _deRaya: { cultivoEscrito: "CHILES" } }),
+  ] };
+  const R = ciclosDelRancho(registrosDe(data), { siembras: [] });
+  assert.equal(R.ciclos.find(c => c.cultivo === "Ajo").momentos.postcosecha, 150);
+  assert.equal(R.ciclos.find(c => c.cultivo === "Chile").momentos.preparacion, 70, "en otro cultivo el hule es el acolchado: preparación");
 });

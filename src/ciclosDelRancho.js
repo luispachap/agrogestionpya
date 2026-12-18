@@ -66,7 +66,7 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
     r.push({ id: a.id, tipo: "costo", monto, fecha: a.fecha, que: { manoDeObra: mo, maquinaria: maq, insumos: ins },
       cultivo: general ? "" : (a.esBodega ? nombreDelCultivo(a.cultivoBodega) : "") || escrito || nombreDelCultivo(a.cultivo),
       parcelaId: a.esBodega ? null : a.parcelaId || null, siembraId: a.siembraId || null, enBodega: !!a.esBodega, general,
-      actividad: a.tipo || "", momento: momentoDe(a), deRaya: !!a._deRaya });
+      actividad: a.tipo || "", momento: momentoDe(a), fuente: { tipo: a.tipo, _deRaya: { cultivoEscrito: a._deRaya?.cultivoEscrito || "" } }, deRaya: !!a._deRaya });
   }
   for (const e of delRancho(data.egresos || [])) if (e.parcelaId) r.push({ id: e.id, tipo: "costo", monto: Number(e.monto) || 0, fecha: e.fecha, que: { otros: Number(e.monto) || 0 }, cultivo: "", parcelaId: e.parcelaId, actividad: e.concepto || "", momento: { momento: "cultivo", por: "gasto" } });
   for (const c of data.compras || []) if (c.estado === "aprobada" && c.parcelaId) r.push({ id: c.id, tipo: "costo", monto: Number(c.monto) || 0, fecha: c.fecha, que: { otros: Number(c.monto) || 0 }, cultivo: "", parcelaId: c.parcelaId, actividad: "Compra", momento: { momento: "cultivo", por: "gasto" } });
@@ -105,24 +105,57 @@ const nombreDeTemporada = (cultivo, desde, hasta) => {
   return a1 === a2 ? `${cultivo} ${m1 === m2 ? m1 : `${m1}–${m2}`} ${a1}` : `${cultivo} ${m1} ${a1}–${m2} ${a2}`;
 };
 
-// Las temporadas de los cultivos que no son ajo, de los renglones que SÍ eran de ese cultivo ese día.
+// LAS TEMPORADAS DE LOS DEMÁS CULTIVOS (Luis, 18 dic: «una sola temporada al año… en los últimos meses son la cosecha y
+// postcosecha, al igual que inicios de año; por eso tienes que distinguir entre actividades de cosecha y de presiembra,
+// siembra y mantenimiento… en todos los cultivos»). Cada cultivo tiene UNA temporada por año, que empieza con su primera
+// siembra o plantación de ese año. Entonces:
+//   · cosecha y postcosecha (y las ventas) → la última temporada que ya había empezado (lo de enero es de la del año
+//     pasado; si no hay ninguna antes, a la del año anterior, con su nombre);
+//   · preparación → la temporada que empieza después;
+//   · lo demás (siembra y mantenimiento) → la temporada en curso; pero si ya se acabó su cosecha y la siguiente todavía
+//     no empieza, es de la siguiente (trabajar la tierra vacía es para lo que viene).
+// Un cultivo sin ninguna siembra ni plantación registrada se parte, como antes, cuando pasan más de 60 días sin trabajo.
+export const ES_SIEMBRA = /^(siembra|sembra|plantar|planta |trasplant)/;
+const esCosechaR = (r) => r.tipo === "ingreso" || esDeCosecha(r.momento);
 function temporadas(renglones) {
   const por = new Map();
-  for (const r of renglones) if (!esAjo(r.cultivo) && r.tipo === "costo" && r.como !== "preparación de tierras") { if (!por.has(r.cultivo)) por.set(r.cultivo, []); por.get(r.cultivo).push(r.fecha); }
+  for (const r of renglones) if (!esAjo(r.cultivo) && r.tipo === "costo") { if (!por.has(r.cultivo)) por.set(r.cultivo, []); por.get(r.cultivo).push(r); }
   const t = new Map();
-  for (const [c, fs] of por) {
-    const f = [...new Set(fs)].sort(), lista = [];
-    let ini = f[0], prev = f[0];
-    for (const x of f.slice(1)) { if (dias(prev, x) > SEPARACION_DIAS) { lista.push({ desde: ini, hasta: prev }); ini = x; } prev = x; }
-    lista.push({ desde: ini, hasta: prev });
-    t.set(c, lista.map(x => ({ ...x, clave: `${c}|${x.desde}`, nombre: nombreDeTemporada(c, x.desde, x.hasta) })));
+  for (const [c, rs] of por) {
+    const inicios = new Map();
+    for (const r of rs) if (ES_SIEMBRA.test(plano(r.actividad))) { const y = r.fecha.slice(0, 4); if (!inicios.has(y) || r.fecha < inicios.get(y)) inicios.set(y, r.fecha); }
+    if (inicios.size) {
+      const lista = [...inicios.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([y, inicio]) => ({ clave: `${c}|${y}`, nombre: `${c} ${y}`, inicio, anio: y, porSiembra: true }));
+      t.set(c, lista);
+    } else {
+      const f = [...new Set(rs.filter(r => r.como !== "preparación de tierras").map(r => r.fecha))].sort(), lista = [];
+      if (!f.length) continue;
+      let ini = f[0], prev = f[0];
+      for (const x of f.slice(1)) { if (dias(prev, x) > SEPARACION_DIAS) { lista.push({ desde: ini, hasta: prev }); ini = x; } prev = x; }
+      lista.push({ desde: ini, hasta: prev });
+      t.set(c, lista.map(x => ({ ...x, inicio: x.desde, clave: `${c}|${x.desde}`, nombre: nombreDeTemporada(c, x.desde, x.hasta) })));
+    }
   }
   return t;
 }
-function temporadaDe(lista = [], r) {
-  const dentro = lista.find(t => r.fecha >= t.desde && r.fecha <= t.hasta); if (dentro) return dentro;
-  if (r.tipo !== "ingreso" && (r.como === "preparación de tierras" || r.momento === "preparacion")) { const viene = lista.find(t => t.desde > r.fecha); if (viene) return viene; }
-  return [...lista].reverse().find(t => t.desde <= r.fecha) || lista[0] || null;
+// La temporada de un renglón. `finCosecha` (de la primera pasada) dice cuándo acabó la cosecha de cada temporada.
+function temporadaDe(lista = [], r, finCosecha = new Map()) {
+  if (!lista.length) return null;
+  if (!lista[0].porSiembra) {   // sin siembras: por fechas, como antes
+    const dentro = lista.find(t => r.fecha >= t.desde && r.fecha <= t.hasta); if (dentro) return dentro;
+    if (!esCosechaR(r) && (r.como === "preparación de tierras" || r.momento === "preparacion")) { const viene = lista.find(t => t.desde > r.fecha); if (viene) return viene; }
+    return [...lista].reverse().find(t => t.desde <= r.fecha) || lista[0];
+  }
+  const antes = [...lista].reverse().find(t => t.inicio <= r.fecha), despues = lista.find(t => t.inicio > r.fecha);
+  if (esCosechaR(r)) {
+    if (antes) return antes;
+    const y = String(Number(lista[0].anio) - 1), c = lista[0].clave.split("|")[0];
+    return { clave: `${c}|${y}`, nombre: `${c} ${y}`, inicio: `${y}-01-01`, anio: y, porSiembra: true, anterior: true };
+  }
+  if (r.momento === "preparacion" || r.como === "preparación de tierras") return despues || antes;
+  if (!antes) return despues;
+  const fin = finCosecha.get(antes.clave);
+  return fin && r.fecha > fin && despues ? despues : antes;
 }
 
 // EL RESULTADO POR CICLO. `mes` («2026-07») sólo cuenta lo de ese mes, con los ciclos de siempre.
@@ -132,10 +165,13 @@ export function ciclosDelRancho(registros = [], { siembras = [], mes = null } = 
     const partes = cultivosDe(x, siembras);
     if (!partes.length) { partidos.push({ ...x, cultivo: "", monto: x.monto, como: "sin cultivo" }); continue; }
     const montos = partes.length === 1 ? [x.monto] : repartirDinero(x.monto, partes.map(p => p.parte));
-    partes.forEach((p, i) => partidos.push({ ...x, porDecir: x.momento?.por === "por_decir", cultivo: p.cultivo, como: p.como, monto: montos[i], momento: p.momento, partes: partes.length,
-      que: partes.length === 1 ? x.que : Object.fromEntries(Object.entries(x.que || {}).map(([k, v]) => [k, repartirDinero(v, partes.map(q => q.parte))[i]])) }));
+    partes.forEach((p, i) => { const mm = p.como === "preparación de tierras" || !x.fuente ? { momento: p.momento, por: x.momento?.por } : momentoDe(x.fuente, p.cultivo);
+      partidos.push({ ...x, porDecir: mm.por === "por_decir", cultivo: p.cultivo, como: p.como, monto: montos[i], momento: mm.momento, partes: partes.length,
+      que: partes.length === 1 ? x.que : Object.fromEntries(Object.entries(x.que || {}).map(([k, v]) => [k, repartirDinero(v, partes.map(q => q.parte))[i]])) }); });
   }
   const temps = temporadas(partidos.filter(r => r.cultivo));
+  const finCosecha = new Map();
+  for (const r of partidos) if (r.cultivo && !esAjo(r.cultivo) && esCosechaR(r)) { const t = temporadaDe(temps.get(r.cultivo), r); if (t && (!finCosecha.has(t.clave) || r.fecha > finCosecha.get(t.clave))) finCosecha.set(t.clave, r.fecha); }
   const ciclos = new Map(), sinCultivo = { costo: 0, ingresos: 0, n: 0, enBodega: 0, general: 0, sinLugar: 0, conParcela: 0 };
   let costo = 0, ingresos = 0;
   for (const r of partidos) {
@@ -144,7 +180,7 @@ export function ciclosDelRancho(registros = [], { siembras = [], mes = null } = 
     if (campo === "costo") costo = sumarDinero(costo, r.monto); else ingresos = sumarDinero(ingresos, r.monto);
     let c = null;
     if (esAjo(r.cultivo)) { const k = cicloDelAjo(r.fecha, r.tipo === "ingreso" ? "postcosecha" : r.momento || "cultivo"); if (k) c = { clave: `Ajo|${k.fin}`, nombre: k.nombre, desde: k.desde, hasta: k.hasta, orden: String(k.fin) }; }
-    else if (r.cultivo) { const t = temporadaDe(temps.get(r.cultivo), r); if (t) c = { clave: t.clave, nombre: t.nombre, desde: t.desde, hasta: t.hasta, orden: t.hasta }; }
+    else if (r.cultivo) { const t = temporadaDe(temps.get(r.cultivo), r, finCosecha); if (t) c = { clave: t.clave, nombre: t.nombre, desde: t.inicio, hasta: t.hasta || "", orden: t.inicio }; }
     if (!c) {
       sinCultivo[campo] = sumarDinero(sinCultivo[campo], r.monto); sinCultivo.n++;
       if (campo === "costo") { const k = r.general ? "general" : r.parcelaId ? "conParcela" : r.enBodega ? "enBodega" : "sinLugar"; sinCultivo[k] = sumarDinero(sinCultivo[k], r.monto); }

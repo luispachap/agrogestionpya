@@ -15,7 +15,9 @@ import { cultivoEn } from "./ciclos.js";
 import { sumarDinero } from "./calculos.js";
 
 export const DESDE_MES = 8;            // el ciclo del ajo empieza en agosto (Luis)
-export const COSECHA_DESDE_MES = 4;    // de abril en adelante, la cosecha es la del ciclo que termina ese año
+// Desde marzo, la cosecha es la del ciclo que termina ese año (Luis, 18 dic: «hay ajos que les dicen precoces… esos salen
+// antes que todos»; en la raya de 2026 el corte y la limpieza empiezan en marzo).
+export const COSECHA_DESDE_MES = 3;
 export const MOMENTOS = { preparacion: "Preparación de semilla", cultivo: "En el campo", cosecha: "Cosecha", postcosecha: "Postcosecha" };
 
 // El momento de cada actividad. Sólo lo que dijo Luis y lo que no admite duda; lo demás se cuenta por su fecha y se
@@ -59,10 +61,29 @@ export function cicloDelAjo(fecha, momento) {
 }
 
 // El momento de un trabajo: lo que dice su nombre; y si la raya escribió el cultivo como «AJO POSTCOSECHA», eso.
-export function momentoDe(a) {
+// Lo que la raya escribe a su modo («ACARREA AJOS SF3», «DESCARGA AJOS BOD»): se reconoce por cómo empieza.
+// Luis, 18 dic: acarrear ajos (juntar las cajas o llevarlas a la bodega) es postcosecha, y descargarlas en la bodega
+// también; arreglar la cintilla (con tubín, y se queda ahí) es mantenimiento; sacarla es cuando ya se saca la cosecha
+// (para pasar las máquinas); tirarla es volver a colocarla para el riego del que viene. Arpillar ajos es empacarlos.
+const POR_COMO_EMPIEZA = [
+  [/^acarre(a|o|ar)? (de (la )?)?(ajo|cosecha|caja|chile|frijol|tomat|t m|maiz|m [ab]|jitomat)/, "postcosecha"],
+  [/^descarga/, "postcosecha"], [/^arpill/, "postcosecha"],
+  [/^arregl\w* cintilla/, "cultivo"], [/^saca\w* cintilla/, "cosecha"], [/^tira\w* cintilla/, "preparacion"],
+];
+// El hule depende del cultivo (Luis, 18 dic): en el ajo sólo se usa para TAPAR lo ya cosechado cuando viene una lluvia
+// (mojado ya fuera de la tierra o en el secado se mancha): postcosecha. En otros cultivos es el acolchado del surco:
+// preparación del que viene.
+const DEL_HULE = /^(poner|sacar|aflojar|quitar) hule/;
+
+export function momentoDe(a, cultivo = "") {
   const escrito = claveDe(a?._deRaya?.cultivoEscrito).replace(/\s+/g, "");
   if (escrito.includes("postcosecha")) return { momento: "postcosecha", por: "la raya lo escribió como postcosecha" };
   const k = claveDe(a?.tipo);
+  if (DEL_HULE.test(k)) {
+    if (/^ajo|^paj/.test(claveDe(cultivo))) return { momento: "postcosecha", por: "dicho" };
+    if (k.startsWith("poner") && cultivo) return { momento: "preparacion", por: "dicho" };
+  }
+  for (const [re, m] of POR_COMO_EMPIEZA) if (re.test(k)) return { momento: m, por: "dicho" };
   // Una selección que la raya anotó con «semilla» (en el cultivo o en la actividad) es la de semilla, no la de ajos.
   if (k.startsWith("selec") && (escrito.includes("semilla") || k.includes("semilla"))) return { momento: "preparacion", por: "dicho" };
   if (MOMENTO_DE[k]) return { momento: MOMENTO_DE[k], por: "dicho" };

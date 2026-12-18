@@ -19,7 +19,7 @@ g["SEMILLA"].update({
     "actividades": [
         {"id": "a1", "fecha": "2026-08-20", "tipo": "Limpieza", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 1000, "costoTotal": 1000},
         {"id": "a2", "fecha": "2026-05-12", "tipo": "Desgranar", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 500, "costoTotal": 500},
-        {"id": "a3", "fecha": "2026-02-01", "tipo": "Acarreo de cosecha", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 100, "costoTotal": 100},
+        {"id": "a3", "fecha": "2026-02-01", "tipo": "Quitar hilo", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 100, "costoTotal": 100},
         {"id": "a4", "fecha": "2026-01-15", "tipo": "Riego", "parcelaId": "p1", "costoMO": 2000, "costoTotal": 2000},
         {"id": "a5", "fecha": "2026-07-15", "tipo": "Riego", "parcelaId": "p1", "costoMO": 700, "costoTotal": 700},
         {"id": "a6", "fecha": "2026-08-25", "tipo": "Barbecho", "parcelaId": "p2", "costoMO": 900, "costoTotal": 900},
@@ -53,7 +53,7 @@ with sync_playwright() as p:
     caso("al abrir un ciclo dice cuánto fue preparación de tierras y de qué parcela", "preparación de tierras antes de sembrar: $900" in t and "Parcela Dos $900" in t, t[:700])
     pg.get_by_role("button", name="Ajo 2025-2026").click(); pg.wait_for_timeout(300)
     t = plano(tarjeta.inner_text())
-    caso("lo que nadie ha dicho que es cosecha o preparación sale por decir", "Por decir" in t and "Acarreo de cosecha" in t, t[:800])
+    caso("lo que nadie ha dicho que es cosecha o preparación sale por decir", "Por decir" in t and "Quitar hilo" in t, t[:800])
     caso("la suma cuadra con lo registrado", "Todo suma exacto lo registrado" in t)
 
     # ── Ventas ──

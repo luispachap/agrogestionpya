@@ -1185,7 +1185,14 @@ Usuarios reales de la app:
   lo demás se reparte como siempre) → **preparación de tierras**: sin ciclo ese día, al que la parcela empezó después
   (`PREPARACION_DIAS` 150); cosecha tardía al que acabó (`COLA_DE_COSECHA_DIAS` 90). Temporada: ajo por `cicloDelAjo` con
   su momento (Luis 18 dic: «desde que se trabajó ahí», no desde el 1 de agosto por parcela); los demás por temporada
-  (`SEPARACION_DIAS` 60 sin trabajo de ese cultivo parte dos). Una venta de ajo va al ciclo cosechado. **No escribe
+  (Luis 18 dic: «una sola temporada al año… distinguir cosecha de presiembra, siembra y mantenimiento en todos los
+  cultivos»): UNA temporada por año que empieza con su primera siembra o plantación (`ES_SIEMBRA`); cosecha, postcosecha
+  y ventas → la que ya había empezado (lo de enero es del año pasado); preparación → la que viene; mantenimiento → la
+  en curso, salvo que su cosecha ya acabó (entonces es de la que viene). Sin ninguna siembra registrada, por fechas
+  (`SEPARACION_DIAS` 60). Una venta de ajo va al ciclo cosechado. La cosecha del ajo empieza en MARZO
+  (`COSECHA_DESDE_MES`, los precoces). `momentoDe(a, cultivo)`: acarrear/descargar/arpillar = postcosecha; arreglar
+  cintilla = mantenimiento, sacarla = cosecha, tirarla = preparación; el hule en el ajo = postcosecha (tapar lo cosechado),
+  en otros cultivos = acolchado (preparación). **No escribe
   nada ni cambia importes**: agrupa lo directo (actividades, gastos y compras con parcela, ingresos). Una sola tarjeta,
   `<CiclosDelRancho>` (`piezas.jsx`): Finanzas → Resultados (reemplaza «Resultado por cultivo» y «El ajo por ciclo»),
   Reportes → «Por ciclo», el cierre de mes («Este mes por ciclo», `mes`), la página de la parcela («Por ciclo»,
