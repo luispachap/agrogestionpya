@@ -169,3 +169,14 @@ test("el_detalle_dice_el_nombre_de_la_actividad_no_su_clave", async () => {
   assert.equal(nombreDeActividad("A99", cat), "A99", "lo que nadie ha dicho se queda como venía");
   assert.equal(nombreDeActividad("", cat), "");
 });
+
+test("una_clave_mal_escrita_se_lee_por_lo_que_esa_persona_hizo_esa_semana", async () => {
+  const { claveDelDia } = await import("./costoRaya.js");
+  const cat = new Map([["A08", { clave: "A08", clase: "actividad", significado: "Deshierbar" }], ["A26", { clave: "A26", clase: "actividad", significado: "Limpiar" }], ["A24", { clave: "A24", clase: "actividad", significado: "Corte" }]]);
+  const semana = (c) => [{ actividad: c }, { actividad: c }];
+  assert.equal(claveDelDia({ actividad: "AA08" }, semana("A08"), cat).clave, "A08", "se les fue una A de más");
+  assert.equal(claveDelDia({ actividad: "A62" }, semana("A26"), cat).clave, "A26", "se fue chueco");
+  assert.equal(claveDelDia({ actividad: "", escrito: { actividad: "24 SF3 AJOS" } }, semana("A24"), cat).clave, "A24", "el número sin la A");
+  assert.equal(claveDelDia({ actividad: "A62" }, semana("A08"), cat).clave, "A62", "si esa semana no lo dice, se queda como venía");
+  assert.match(claveDelDia({ actividad: "AA08" }, semana("A08"), cat).corregida.porque, /otros días de esa semana/);
+});

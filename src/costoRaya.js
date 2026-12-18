@@ -169,6 +169,32 @@ export function nombreDeActividad(escrita, catalogo = new Map(), fecha = null) {
   return e?.significado && e.clase !== "ubicacion" && e.clase !== "cultivo" ? nombreDelCatalogo(enPalabras(e.significado)) : c;   // y con el nombre del catálogo: «Deshierbar» es «Deshierbe»
 }
 
+// UNA CLAVE MAL ESCRITA SE LEE POR LO QUE ESA PERSONA HIZO ESA SEMANA (Luis, 18 dic: «busca y relaciona por lógica, AA08 ha
+// de ser que se les fue una A de más… A62 ha de ser A26 pero se fue chueco… 24 SF3 ha de ser A24… revisa con las demás
+// actividades de la misma semana a ver si coincide»). Sólo para una clave que nadie ha dicho qué es: se prueban las
+// formas en que se suele escribir mal (letra repetida, dos números volteados, el número sin la A) y se acepta UNA sola,
+// y sólo si esa misma persona la escribió en otro día de la misma semana y es una clave conocida. Si no, se queda como
+// venía. Lo escrito no cambia (`_deRaya.clave`) y queda dicho por qué se leyó así (`_deRaya.corregida`).
+export function claveDelDia(d, semana = [], catalogo = new Map()) {
+  const k = normalizarClave(d?.actividad || "").clave;
+  if (k && catalogo.get(canonica(k, catalogo))) return { clave: d.actividad };
+  const candidatas = new Set();
+  if (k) {
+    candidatas.add(k.replace(/^([A-Z])\1+/, "$1"));
+    const m = k.match(/^([A-Z]+)(\d)(\d)$/); if (m) candidatas.add(`${m[1]}${m[3]}${m[2]}`);
+  } else {   // sin clave leída: se busca en lo escrito («AA08 DJ1 AJOS», «24 SF3 AJOS», «INISIA A08 RA4»)
+    for (const t of String(d?.escrito?.actividad || "").toUpperCase().split(/\s+/)) {
+      if (/^\d{1,2}$/.test(t)) candidatas.add(`A${t.padStart(2, "0")}`);
+      else if (/^[A-Z]{1,3}\d{1,2}$/.test(t)) { const x = normalizarClave(t).clave; candidatas.add(x); candidatas.add(x.replace(/^([A-Z])\1+/, "$1")); }
+    }
+  }
+  candidatas.delete(k);
+  const enLaSemana = new Set(semana.filter(x => x !== d).map(x => normalizarClave(x.actividad || "").clave).filter(Boolean));
+  const buenas = [...candidatas].filter(c => enLaSemana.has(c) && catalogo.get(canonica(c, catalogo)));
+  if (buenas.length !== 1) return { clave: d?.actividad || "" };
+  return { clave: buenas[0], corregida: { escrita: d?.actividad || d?.escrito?.actividad || "", leida: buenas[0], porque: `La misma persona escribió ${buenas[0]} otros días de esa semana.` } };
+}
+
 export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], desdeLaApp = null, dispersiones = new Map(), dispersadoExacto = null } = {}) {
   // Para los lugares escritos sin número («CARRETERA»): qué cultivo tenía cada parcela en una fecha. Primero el ciclo del
   // Calendario; si no hay, lo que la propia raya dice de esa parcela por su código con número (CA1, CA2), con un mes de margen.
@@ -190,10 +216,10 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     if (desdeLaApp && (p.semana?.desde || p.fecha) >= desdeLaApp) { noContado.push({ ...base, porque: `Desde el ${desdeLaApp} la mano de obra ya está registrada en la app: esta semana de la raya no se cuenta otra vez.` }); continue; }
     total = sumarDinero(total, p.monto);
     const cuentan = suyos.filter(d => claseDeDia(d) !== "falta");
-    const renglon = (fecha, monto, destino, d, porque) => actividades.push({
-      id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}`, fecha, tipo: d ? (nombreDeActividad(d.actividad, catalogo, fecha) || d.observacion || d.escrito?.actividad || "Trabajo") : "Pago de la semana", horas: null,
+    const renglon = (fecha, monto, destino, d, porque, cd = d ? claveDelDia(d, suyos, catalogo) : null) => actividades.push({
+      id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}`, fecha, tipo: d ? (nombreDeActividad(cd.clave, catalogo, fecha) || d.observacion || d.escrito?.actividad || "Trabajo") : "Pago de la semana", horas: null,
       trabajadorNombre: p.contraparte, insumos: [], costoInsumos: 0, costoMaq: 0, costoMO: monto, costoTotal: monto, ...destino,
-      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", clave: d?.actividad || "", lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}) } });
+      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", clave: d?.actividad || "", ...(cd?.corregida ? { corregida: cd.corregida } : {}), lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}) } });
     // Un renglón cuyos días dicen «PRESTAMO» es dinero prestado, no trabajo: no es costo. Uno que dice «AGUINALDO» es una
     // prestación: costo de personal, pero de ninguna parcela.
     const texto = suyos.map(d => plano(d.observacion || d.escrito?.actividad || "")).join(" ");

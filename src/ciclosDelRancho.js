@@ -115,7 +115,9 @@ const nombreDeTemporada = (cultivo, desde, hasta) => {
 //   · lo demás (siembra y mantenimiento) → la temporada en curso; pero si ya se acabó su cosecha y la siguiente todavía
 //     no empieza, es de la siguiente (trabajar la tierra vacía es para lo que viene).
 // Un cultivo sin ninguna siembra ni plantación registrada se parte, como antes, cuando pasan más de 60 días sin trabajo.
-export const ES_SIEMBRA = /^(siembra|sembra|plantar|planta |trasplant)/;
+// Luis, 18 dic: el chile «dura mucho»: empieza con la hechura de la planta (almácigos, o la que se manda hacer a un
+// invernadero) y luego se planta donde va. Por eso los almácigos también abren la temporada.
+export const ES_SIEMBRA = /^(siembra|sembra|plantar|planta |trasplant|almacig|almarsig|almasig|hechura de planta)/;
 const esCosechaR = (r) => r.tipo === "ingreso" || esDeCosecha(r.momento);
 function temporadas(renglones) {
   const por = new Map();

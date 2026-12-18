@@ -44,6 +44,7 @@ export const MOMENTO_DE = {
   barbecho: "preparacion", rastreo: "preparacion", subsoleo: "preparacion", "preparacion de suelo": "preparacion",
   riego: "cultivo", deshierbe: "cultivo", fertilizacion: "cultivo", "control de plagas": "cultivo", fumigar: "cultivo",
   siembra: "cultivo", plantar: "cultivo", cultivar: "cultivo",
+  almacigos: "preparacion", "hacer almacigos": "preparacion",   // Luis, 18 dic: la hechura de la planta abre el ciclo
 };
 // Lo que el campo trae y no es del cultivo: no se le pregunta momento a nadie.
 const SIN_MOMENTO = new Set(["supervisar", "albanileria", "reparar", "arreglar maquinaria", "traer partes maquinaria", "alimentar", "acomodar caminos", "flete", "pago de la semana", "trabajo", "vacaciones", "falta justificada", "falta injustificada"]);

@@ -105,3 +105,9 @@ test("acarrear_y_descargar_ajos_son_postcosecha_y_el_hule_en_el_ajo_tambien", ()
   assert.equal(R.ciclos.find(c => c.cultivo === "Ajo").momentos.postcosecha, 150);
   assert.equal(R.ciclos.find(c => c.cultivo === "Chile").momentos.preparacion, 70, "en otro cultivo el hule es el acolchado: preparación");
 });
+
+test("los_almacigos_abren_la_temporada_del_chile", () => {
+  const ch = (id, fecha, tipo, monto) => act(id, fecha, tipo, monto, { _deRaya: { cultivoEscrito: "CHILES" } });
+  const R = ciclosDelRancho(registrosDe({ actividadesContables: [ch("a", "2026-01-20", "Empaque", 10), ch("b", "2026-02-10", "Almácigos", 20), ch("c", "2026-04-10", "Plantar", 30)] }), { siembras: [] });
+  assert.deepEqual(R.ciclos.map(c => [c.nombre, c.costo]), [["Chile 2026", 50], ["Chile 2025", 10]]);
+});

@@ -1199,6 +1199,11 @@ Usuarios reales de la app:
   `parcelaId`), y cada ingreso dice «Ciclo: …» (`cicloDeIngreso`). Lo obvio de `MOMENTO_DE` (18 dic): barbecho,
   rastreo, subsoleo y preparación de suelo = preparación; riego, deshierbe, fertilizar, plagas, siembra = campo.
   Recorrido: `ciclo_ajo` (12).
+- **Una clave mal escrita en la raya se lee por la semana de esa persona** (`claveDelDia`, `costoRaya.js`; Luis 18 dic:
+  «AA08 se les fue una A de más, A62 se fue chueco, 24 SF3 es A24… revisa con la misma semana»): sólo para una clave que
+  nadie ha dicho; se prueban letra repetida, dos números volteados y el número sin la A (también dentro de lo escrito), y
+  se acepta UNA sola si esa persona la escribió otro día de esa semana y es conocida. Lo escrito queda en `_deRaya.clave`
+  y el porqué en `_deRaya.corregida`. Los almácigos abren la temporada del chile (`ES_SIEMBRA`).
 - **MENOS PANTALLAS QUE HACEN LO MISMO (Luis, 17 dic: «hay demasiadas pantallas una dentro de otra y muchas hacen
   exactamente lo mismo»).** `RETIRADAS` (`menu.js`) dice a dónde se fue lo que hacía cada pantalla retirada: Registro de
   varios y Equipos de trabajo → El día (la tabla por cortes: ES el camino para registrar el día), Asistencia → Pase de
