@@ -24,6 +24,13 @@ export const MOMENTO_DE = {
   desgranar: "preparacion",                  // Luis, 17 dic: preparación de semilla
   limpieza: "postcosecha", limpiar: "postcosecha", // Luis, 17 dic: limpiar el ajo en agosto es del ciclo anterior
   cosecha: "cosecha", cosechar: "cosecha",
+  // Luis, 17 dic: empacar, correr en la corredora, hacer coronas, enchorizar y seleccionar (clasificar lo cosechado)
+  // son postcosecha: van al ciclo que se cosechó aunque se hagan en agosto o después.
+  empaque: "postcosecha", empacar: "postcosecha", "correr corredora": "postcosecha", correr: "postcosecha",
+  "hacer coronas": "postcosecha", enchorisar: "postcosecha", enchorizar: "postcosecha", seleccionar: "postcosecha",
+  // Luis, 17 dic: voltear y desvarar son trabajo de campo: van por su fecha.
+  voltear: "cultivo", desvarar: "cultivo",
+  // Por decir (Luis, 17 dic: «unas sí, otras no»): corte, juntar, manojear, arrodillar.
 };
 // Lo que el campo trae y no es del cultivo: no se le pregunta momento a nadie.
 const SIN_MOMENTO = new Set(["supervisar", "albanileria", "reparar", "arreglar maquinaria", "traer partes maquinaria", "alimentar", "acomodar caminos", "flete", "pago de la semana", "trabajo", "vacaciones", "falta justificada", "falta injustificada"]);
