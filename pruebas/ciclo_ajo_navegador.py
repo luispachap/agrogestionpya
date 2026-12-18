@@ -9,7 +9,7 @@ exec((aqui / "recorrido_navegador.py").read_text(encoding="utf8").split("with sy
 g["SEMILLA"].update({"actividades": [
     {"id": "a1", "fecha": "2026-08-20", "tipo": "Limpieza", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 1000, "costoTotal": 1000},
     {"id": "a2", "fecha": "2026-05-12", "tipo": "Desgranar", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 500, "costoTotal": 500},
-    {"id": "a3", "fecha": "2026-02-01", "tipo": "Voltear", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 100, "costoTotal": 100},
+    {"id": "a3", "fecha": "2026-02-01", "tipo": "Manojear", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 100, "costoTotal": 100},
 ]})
 res = []
 def caso(n, ok, det=""): res.append(ok); print(("PASA  " if ok else "FALLA ") + n + (" — " + str(det) if det else ""))
@@ -23,9 +23,9 @@ with sync_playwright() as p:
     tarjeta = pg.get_by_label("El ajo por ciclo")
     t = tarjeta.inner_text() if tarjeta.count() else ""
     caso("Finanzas trae el ajo por ciclo", tarjeta.count() == 1, t[:200])
-    caso("limpiar en agosto y voltear en febrero van al ciclo 2025-2026; desgranar en mayo al 2026-2027",
+    caso("limpiar en agosto y manojear en febrero van al ciclo 2025-2026; desgranar en mayo al 2026-2027",
          "Ajo 2026-2027" in t and "Ajo 2025-2026" in t and "$1,100" in t and "$500" in t, t[:400])
-    caso("lo que nadie ha dicho que es cosecha o preparación sale por decir", "Por decir" in t and "Voltear" in t)
+    caso("lo que nadie ha dicho que es cosecha o preparación sale por decir", "Por decir" in t and "Manojear" in t)
     caso("ninguna pantalla tronó", not errs, errs[:2])
     b.close()
 m = res.count(False); print(f"\n{len(res) - m}/{len(res)} pasan"); __import__("sys").exit(1 if m else 0)
