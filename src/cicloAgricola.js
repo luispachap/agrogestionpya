@@ -69,7 +69,7 @@ export function cicloDelAjo(fecha, momento) {
 const POR_COMO_EMPIEZA = [
   [/^acarre(a|o|ar)? (de (la )?)?(ajo|cosecha|caja|chile|frijol|tomat|t m|maiz|m [ab]|jitomat)/, "postcosecha"],
   [/^descarga/, "postcosecha"], [/^arpill/, "postcosecha"],
-  [/^arregl\w* cintilla/, "cultivo"], [/^saca\w* cintilla/, "cosecha"], [/^tira\w* cintilla/, "preparacion"],
+  [/^arregl\w* [cs]intilla/, "cultivo"], [/^(saca|junta)\w* [cs]intilla/, "cosecha"], [/^tira\w* [cs]intilla/, "preparacion"],
 ];
 // El hule depende del cultivo (Luis, 18 dic): en el ajo sólo se usa para TAPAR lo ya cosechado cuando viene una lluvia
 // (mojado ya fuera de la tierra o en el secado se mancha): postcosecha. En otros cultivos es el acolchado del surco:

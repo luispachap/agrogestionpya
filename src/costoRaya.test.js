@@ -180,3 +180,10 @@ test("una_clave_mal_escrita_se_lee_por_lo_que_esa_persona_hizo_esa_semana", asyn
   assert.equal(claveDelDia({ actividad: "A62" }, semana("A08"), cat).clave, "A62", "si esa semana no lo dice, se queda como venía");
   assert.match(claveDelDia({ actividad: "AA08" }, semana("A08"), cat).corregida.porque, /otros días de esa semana/);
 });
+
+test("una_clave_conocida_escrita_dentro_del_renglon_es_la_del_dia", async () => {
+  const { claveDelDia } = await import("./costoRaya.js");
+  const cat = new Map([["A12", { clave: "A12", clase: "actividad", significado: "Juntar" }]]);
+  assert.equal(claveDelDia({ actividad: "", escrito: { actividad: "SF3 A12 SINTILLA AJOS" } }, [], cat).clave, "A12");
+  assert.equal(claveDelDia({ actividad: "A30" }, [], cat).clave, "A30", "una que nadie ha dicho y no coincide con su semana se queda como venía");
+});

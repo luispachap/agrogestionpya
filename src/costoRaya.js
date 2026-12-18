@@ -189,6 +189,9 @@ export function claveDelDia(d, semana = [], catalogo = new Map()) {
     }
   }
   candidatas.delete(k);
+  // Una clave que SÍ se conoce, escrita dentro del renglón («SF3 A12 SINTILLA AJOS»), es la del día: sólo se leyó mal la columna.
+  if (!k) { const exactas = [...candidatas].filter(c => /^[A-Z]\d{2}$/.test(c) && catalogo.get(canonica(c, catalogo))?.clase === "actividad");
+    if (exactas.length === 1) return { clave: exactas[0], corregida: { escrita: d?.escrito?.actividad || "", leida: exactas[0], porque: `La clave ${exactas[0]} venía escrita en el renglón.` } }; }
   const enLaSemana = new Set(semana.filter(x => x !== d).map(x => normalizarClave(x.actividad || "").clave).filter(Boolean));
   const buenas = [...candidatas].filter(c => enLaSemana.has(c) && catalogo.get(canonica(c, catalogo)));
   if (buenas.length !== 1) return { clave: d?.actividad || "" };
