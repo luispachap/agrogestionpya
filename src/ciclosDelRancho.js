@@ -41,6 +41,19 @@ export function nombreDelCultivo(t) {
 }
 const esAjo = (c) => c === "Ajo";
 
+// El cultivo que escribió la raya, como venga: «M/A», «M|A» y «MA» son Maíz amarillo; «17X350 AJO» es Ajo (lo de antes es
+// la cuadrilla); «D AJOS», «DE FRIJOL», «GAN AJOS» traen el cultivo al final. Sólo cuenta lo que el catálogo de claves o
+// la familia del nombre reconocen: lo demás NO es un cultivo (el renglón va por su parcela, o a «sin cultivo»).
+export function cultivoEscrito(texto, catalogo = new Map()) {
+  const t = String(texto || "").toUpperCase().trim(); if (!t) return "";
+  const limpio = t.replace(/\b\d+\s*X\s*\d+\b/g, " ").replace(/\s+/g, " ").trim();
+  const sinRayas = (x) => x.replace(/\s*[|/\\]\s*/g, "");
+  const partes = limpio.split(" ").filter(Boolean);
+  const intentos = [t, limpio, sinRayas(limpio), ...partes.map(sinRayas), ...partes.slice(1).map((_, i) => sinRayas(partes.slice(i + 1).join(" ")))];
+  for (const x of intentos) { if (!x || /^\d+$/.test(x) || x.length < 2) continue; const c = cultivoConCatalogo(x, catalogo); if (c) return nombreDelCultivo(c); }
+  return "";
+}
+
 // Lo que se cuenta, con la forma que este módulo lee. Las mismas fuentes que «Resultado por cultivo».
 export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
   const r = [];
@@ -49,7 +62,7 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
     const mo = Number(a.costoMO) || 0, maq = Number(a.costoMaq) || 0, ins = Number(a.costoInsumos) || 0, monto = sumarDinero(mo, maq, ins);
     if (!monto) continue;
     const general = !!a.esBodega && a.cultivoBodega === "__general__";
-    const escrito = a._deRaya?.cultivoEscrito ? (cultivoConCatalogo(a._deRaya.cultivoEscrito, catalogo) || nombreDelCultivo(a._deRaya.cultivoEscrito)) : "";
+    const escrito = a._deRaya?.cultivoEscrito ? cultivoEscrito(a._deRaya.cultivoEscrito, catalogo) : "";
     r.push({ id: a.id, tipo: "costo", monto, fecha: a.fecha, que: { manoDeObra: mo, maquinaria: maq, insumos: ins },
       cultivo: general ? "" : (a.esBodega ? nombreDelCultivo(a.cultivoBodega) : "") || escrito || nombreDelCultivo(a.cultivo),
       parcelaId: a.esBodega ? null : a.parcelaId || null, siembraId: a.siembraId || null, enBodega: !!a.esBodega, general,
