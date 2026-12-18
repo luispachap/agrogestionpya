@@ -1160,7 +1160,12 @@ Usuarios reales de la app:
     clima, lo que se acaba); cada una abre su herramienta a toda la pantalla, «‹» regresa, y las otras quedan abajo a un
     toque. `abrirEn` sigue llegando directo a una.
   - **Punto de venta**: arriba sólo Vender, Caja y Ventas; lo demás en «Más ▾», con su nombre y lo que hace (`QUE_ES`).
-  - **Falta**: Pagos al personal todavía tiene siete pestañas.
+  - **Pagos al personal**: arriba Planta, Cuadrillas y Asistencia; lo demás en «Más ▾». Pieza común `<PestanasConMas>`
+    (`piezas.jsx`): **una pantalla nueva con más de tres partes la usa**. En los recorridos, `tab()` busca en «Más» lo que
+    no está arriba (`.tab-pill.mas` → `.mas-op`).
+- **De la raya se enseña el NOMBRE de la actividad, no su clave** (Luis, 17 dic: al enseñarle el detalle a su papá salían
+  «A08»): `nombreDeActividad` (`costoRaya.js`) la lee con lo que una persona ya dijo (`clave_aprendida`) en esa fecha;
+  lo que nadie ha dicho se queda como venía, y la clave original queda en `_deRaya.clave`.
 - **MENOS PANTALLAS QUE HACEN LO MISMO (Luis, 17 dic: «hay demasiadas pantallas una dentro de otra y muchas hacen
   exactamente lo mismo»).** `RETIRADAS` (`menu.js`) dice a dónde se fue lo que hacía cada pantalla retirada: Registro de
   varios y Equipos de trabajo → El día (la tabla por cortes: ES el camino para registrar el día), Asistencia → Pase de

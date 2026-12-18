@@ -157,3 +157,15 @@ test("lo_dispersado_que_dice_la_lista_de_nomina_manda_sobre_lo_estimado_aunque_s
   const r2 = costoDeLaRaya({ historico: [{ ...pago(3, 1000), semana: { desde: "2026-01-12", hasta: "2026-01-17" }, fecha: "2026-01-17" }, dia(3, "2026-01-13", "A08 SF3 AJO")], catalogo: cat, ligas, parcelas, dispersiones: dispersionesDeRaya(evs), dispersadoExacto: dispersadoDeLaLista(evs) });
   assert.deepEqual([r2.actividades[0].costoTotal, r2.actividades[0]._deRaya.estimado], [3000, true]);
 });
+
+test("el_detalle_dice_el_nombre_de_la_actividad_no_su_clave", async () => {
+  const { nombreDeActividad } = await import("./costoRaya.js");
+  const { catalogoDeClaves } = await import("./claves.js");
+  const ev = (id, datos) => ({ id, tipo: "clave_aprendida", cuando: "2026-12-01T10:00:00Z", fecha: "2026-12-01", datos, _validacion: "autorizado" });
+  const cat = catalogoDeClaves([ev("c1", { clase: "actividad", clave: "A08", significado: "DESHIERBAR" }), ev("c2", { clase: "actividad", clave: "GO1", significado: "ARREGLAR MAQUINARIA" }), ev("c3", { clase: "actividad", clave: "MOLINO", significado: "GO1" })]);
+  assert.equal(nombreDeActividad("A08", cat), "Deshierbar");
+  assert.equal(nombreDeActividad("a08", cat), "Deshierbar");
+  assert.equal(nombreDeActividad("MOLINO", cat), "Arreglar maquinaria", "una clave que se dijo que es otra se lee como esa otra");
+  assert.equal(nombreDeActividad("A99", cat), "A99", "lo que nadie ha dicho se queda como venía");
+  assert.equal(nombreDeActividad("", cat), "");
+});

@@ -22,7 +22,7 @@
 // ============================================================
 
 import { repartirDinero, sumarDinero } from "./calculos.js";
-import { canonica, normalizarClave } from "./claves.js";
+import { canonica, normalizarClave, entradaEn } from "./claves.js";
 import { cultivoEn } from "./ciclos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 
@@ -156,6 +156,18 @@ export function quienPodriaSer(nombre, trabajadores = []) {
 }
 
 /* ── El cálculo ── */
+// El NOMBRE de la actividad de un día de la raya (Luis, 17 dic: al enseñarle el detalle a su papá salían «A08», «GO1»):
+// la clave se lee con lo que una persona ya dijo que significa (`clave_aprendida`), en ESA fecha. Lo que nadie ha dicho
+// se queda escrito como venía: no se inventa. La clave original no se pierde (`_deRaya.clave`).
+const enPalabras = (t) => { const x = String(t || "").trim(); return x && x === x.toUpperCase() ? x.charAt(0) + x.slice(1).toLowerCase() : x; };
+export function nombreDeActividad(escrita, catalogo = new Map(), fecha = null) {
+  const c = String(escrita ?? "").trim();
+  if (!c) return "";
+  let e = entradaEn(catalogo.get(canonica(c, catalogo)), fecha);
+  if (e?.significado && e.clase !== "ubicacion" && catalogo.has(normalizarClave(e.significado).clave)) e = entradaEn(catalogo.get(canonica(e.significado, catalogo)), fecha) || e;   // una clave que se dijo que es otra
+  return e?.significado && e.clase !== "ubicacion" && e.clase !== "cultivo" ? enPalabras(e.significado) : c;
+}
+
 export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], desdeLaApp = null, dispersiones = new Map(), dispersadoExacto = null } = {}) {
   // Para los lugares escritos sin número («CARRETERA»): qué cultivo tenía cada parcela en una fecha. Primero el ciclo del
   // Calendario; si no hay, lo que la propia raya dice de esa parcela por su código con número (CA1, CA2), con un mes de margen.
@@ -178,9 +190,9 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     total = sumarDinero(total, p.monto);
     const cuentan = suyos.filter(d => claseDeDia(d) !== "falta");
     const renglon = (fecha, monto, destino, d, porque) => actividades.push({
-      id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}`, fecha, tipo: d ? (d.actividad || d.observacion || d.escrito?.actividad || "Trabajo") : "Pago de la semana", horas: null,
+      id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}`, fecha, tipo: d ? (nombreDeActividad(d.actividad, catalogo, fecha) || d.observacion || d.escrito?.actividad || "Trabajo") : "Pago de la semana", horas: null,
       trabajadorNombre: p.contraparte, insumos: [], costoInsumos: 0, costoMaq: 0, costoMO: monto, costoTotal: monto, ...destino,
-      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}) } });
+      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", clave: d?.actividad || "", lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}) } });
     // Un renglón cuyos días dicen «PRESTAMO» es dinero prestado, no trabajo: no es costo. Uno que dice «AGUINALDO» es una
     // prestación: costo de personal, pero de ninguna parcela.
     const texto = suyos.map(d => plano(d.observacion || d.escrito?.actividad || "")).join(" ");
