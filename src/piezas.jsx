@@ -2017,7 +2017,7 @@ export function useCiclosDelRancho(data, { mes = null } = {}) {
 export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "Resultado por ciclo", quien = "", conPdf = true }) {
   const R = useCiclosDelRancho(data, { mes });
   const [abierto, setAbierto] = useState(null);
-  const nombreP = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "una parcela";
+  const nombreP = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "Parcela que ya no está en el catálogo";
   if (parcelaId) {
     const suyos = ciclosDeParcela(R, parcelaId);
     if (!suyos.length) return null;
