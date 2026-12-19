@@ -139,13 +139,19 @@ with sync_playwright() as p:
     # ── Para decidir (19 dic): costo por hectárea, rentabilidad, comparar y presupuesto ──
     pg.locator(".tab-pill", has_text="Para decidir").first.click(); pg.wait_for_timeout(600)
     t = plano(pg.get_by_label("Costo por hectárea").inner_text()) if pg.get_by_label("Costo por hectárea").count() else ""
+    caso("de entrada no salen los ciclos incompletos y se dice cuántos hay", "Ajo 2025-2026" not in t and "Ver también los ciclos incompletos" in t, t[:400])
+    t = plano(pg.get_by_label("Lo que faltó capturar").inner_text()) if pg.get_by_label("Lo que faltó capturar").count() else ""
+    caso("cada ciclo incompleto dice por qué lo es", "Ajo 2025-2026" in t and "Incompleto porque" in t, t[:400])
+    pg.get_by_label("Costo por hectárea").get_by_text("Ver también los ciclos incompletos").click(); pg.wait_for_timeout(300)
+    t = plano(pg.get_by_label("Costo por hectárea").inner_text())
     # Ajo 2025-2026: $3,550 entre las 4 ha de Parcela Uno = $887.50; Ajo 2026-2027: $1,400 entre las 3 ha de Parcela Dos.
-    caso("Para decidir da el costo por hectárea de cada ciclo con las hectáreas de sus parcelas", "Ajo 2025-2026 4 $3,550 $887.50" in t and "Ajo 2026-2027 3 $1,400 $466.67" in t, t[:400])
+    caso("Para decidir da el costo por hectárea de cada ciclo con las hectáreas de sus parcelas", "Ajo 2025-2026 Incompleto 4 $3,550 $887.50" in t and "Ajo 2026-2027 Incompleto 3 $1,400 $466.67" in t, t[:400])
     t = plano(pg.get_by_label("Rentabilidad por parcela").inner_text())
     caso("sin báscula ni ventas con parcela, lo que produjo cada parcela no se inventa", "no se sabe todavía" in t or "Ingresos" in t or "$" in t, t[:300])
     t = plano(pg.get_by_label("Comparar ciclos").inner_text())
     caso("compara un ciclo de ajo contra el anterior, por hectárea", "Ajo 2026-2027 contra Ajo 2025-2026" in t and "por hectárea" in t, t[:300])
     pg.get_by_label("Hectáreas a sembrar").fill("10"); pg.wait_for_timeout(300)
+    pg.get_by_label("Con qué ciclos").get_by_role("button", name="Ajo 2026-2027").click(); pg.wait_for_timeout(300)
     t = plano(pg.get_by_label("Presupuesto de la siguiente temporada").inner_text())
     caso("el presupuesto multiplica el costo por hectárea ya hecho por las hectáreas a sembrar y dice que es una estimación", "$4,666.67" in t and "Estimación" in t, t[:400])
     pg.get_by_label("Costo por hectárea").get_by_role("button", name="PDF").click(); pg.wait_for_timeout(500)

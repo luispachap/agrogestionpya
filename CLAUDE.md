@@ -1676,7 +1676,13 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   `compararCiclos` sólo del mismo cultivo, por hectárea si los dos la tienen (si no, en total y se dice) y con el tramo de
   fechas con registros de cada uno. `parcelasCaras` = 15 % o más arriba del promedio por hectárea de SU ciclo.
   `presupuestoDe` = costo por hectárea por actividad del último ciclo con hectáreas (o el promedio de los que se escojan)
-  × hectáreas; es una ESTIMACIÓN y lo dice. No escribe nada. Con los datos de producción del 19 dic ninguna parcela
+  × hectáreas; es una ESTIMACIÓN y lo dice. No escribe nada. **Cada ciclo dice qué tan capturado está (Luis, 19 dic)**
+  (`completitudDe`): completo · en proceso (capturado desde su inicio) · incompleto, con su porqué (sin preparación,
+  campo que ya iba en el primer mes de registros, o más de `HUECO_DIAS` = 35, PROVISIONAL, sin nada desde que empezó el
+  campo; la preparación de tierras a ratos no es hueco). De entrada Para decidir sólo enseña, compara y presupuesta con
+  los no incompletos (el presupuesto, sólo con completos); «Ver también los incompletos» los trae. **Lo omitido se
+  ESTIMA aparte** (`estimacionDeLoFaltante`): por momento, costo por hectárea del ciclo más reciente del mismo cultivo
+  que tiene ESE momento cerrado × hectáreas del incompleto, menos lo registrado; nunca se suma a lo registrado. Con los datos de producción del 19 dic ninguna parcela
   tiene hectáreas ni hay báscula: sale todo «falta». PDF con `hojaParaDecidir`. Recorrido: `ciclo_ajo` (32).
 - **`src/textoDeRaya.js`: LO ESCRITO A MANO EN LA RAYA (Luis, 18 dic: «aflojar frijol… dice sin cultivo… G01 es reparar…
   incapacidades escritas diferente… aparta chiles es seleccionar los chiles, postcosecha… acomódalo»).** Un día sin clave

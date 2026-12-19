@@ -49,12 +49,13 @@ function cosechaPorCiclo(salidas = [], renglonesDeSalidas = []) {
   return m;
 }
 
-export function analisisDelRancho(renglones = [], { siembras = [], parcelas = [], salidas = [], renglonesDeSalidas = [], nombreParcela = (id) => id } = {}) {
+export function analisisDelRancho(renglones = [], { siembras = [], parcelas = [], salidas = [], renglonesDeSalidas = [], nombreParcela = (id) => id, hoy = null } = {}) {
+  const inicioDeRegistros = renglones.reduce((m, r) => r.tipo !== "ingreso" && r.fecha && (!m || r.fecha < m) ? r.fecha : m, null);
   const ciclos = new Map();
   for (const r of renglones) {
     if (!r.ciclo) continue;
     const c = ciclos.get(r.ciclo.clave) || { clave: r.ciclo.clave, nombre: r.ciclo.nombre, cultivo: r.cultivo, desde: r.ciclo.desde, hasta: r.ciclo.hasta, orden: r.ciclo.orden,
-      costo: 0, ingresos: 0, conceptos: { manoDeObra: 0, insumos: 0, maquinaria: 0, otros: 0 }, jornadas: 0, actividades: new Map(), parcelas: new Map(), sinParcela: 0, primero: r.fecha, ultimo: r.fecha };
+      costo: 0, ingresos: 0, conceptos: { manoDeObra: 0, insumos: 0, maquinaria: 0, otros: 0 }, jornadas: 0, actividades: new Map(), parcelas: new Map(), sinParcela: 0, primero: r.fecha, ultimo: r.fecha, momentos: {}, fechas: new Set() };
     ciclos.set(c.clave, c);
     if (r.fecha < c.primero) c.primero = r.fecha; if (r.fecha > c.ultimo) c.ultimo = r.fecha;
     const p = r.parcelaId ? (c.parcelas.get(r.parcelaId) || { parcelaId: r.parcelaId, costo: 0, ingresos: 0, conceptos: { manoDeObra: 0, insumos: 0, maquinaria: 0, otros: 0 }, actividades: new Map() }) : null;
@@ -64,7 +65,11 @@ export function analisisDelRancho(renglones = [], { siembras = [], parcelas = []
       const q = conceptoDe(r), resto = sumarDinero(r.monto, -sumarDinero(q.manoDeObra, q.insumos, q.maquinaria, q.otros));
       if (resto) q.otros = sumarDinero(q.otros, resto);
       for (const k of Object.keys(q)) { c.conceptos[k] = sumarDinero(c.conceptos[k], q[k]); if (p) p.conceptos[k] = sumarDinero(p.conceptos[k], q[k]); }
+      const mo = r.momento || "cultivo", mm = c.momentos[mo] || (c.momentos[mo] = { costo: 0, desde: r.fecha, hasta: r.fecha, actividades: new Map() });
+      mm.costo = sumarDinero(mm.costo, r.monto); if (r.fecha < mm.desde) mm.desde = r.fecha; if (r.fecha > mm.hasta) mm.hasta = r.fecha;
+      c.fechas.add(r.fecha);
       const a = r.actividad || "(sin actividad dicha)";
+      mm.actividades.set(a, sumarDinero(mm.actividades.get(a) || 0, r.monto));
       c.actividades.set(a, sumarDinero(c.actividades.get(a) || 0, r.monto));
       if (p) { p.costo = sumarDinero(p.costo, r.monto); p.actividades.set(a, sumarDinero(p.actividades.get(a) || 0, r.monto)); } else c.sinParcela = sumarDinero(c.sinParcela, r.monto);
     }
@@ -90,13 +95,16 @@ export function analisisDelRancho(renglones = [], { siembras = [], parcelas = []
       utilidad: sumarDinero((parcelasDe.some(p => p.valorCosecha != null) ? valor : c.ingresos), -c.costo), costoKg: kg ? r2(c.costo / kg) : null,
       actividades: [...c.actividades.entries()].map(([actividad, costo]) => ({ actividad, costo, porHa: ha ? r2(costo / ha) : null, parte: c.costo ? r2(costo / c.costo * 100) : 0 })).sort((a, b) => b.costo - a.costo) };
   });
+  for (const c of lista) Object.assign(c, completitudDe(c, { inicioDeRegistros, hoy }));
   // Por cultivo, sus ciclos del más viejo al más nuevo, y cada uno contra el anterior.
   const porCultivo = new Map();
   for (const c of lista) { const k = nombreDelCultivo(c.cultivo); if (!porCultivo.has(k)) porCultivo.set(k, []); porCultivo.get(k).push(c); }
   const cultivos = [...porCultivo.entries()].map(([cultivo, cs]) => {
     cs.sort((a, b) => String(a.orden).localeCompare(String(b.orden), "es", { numeric: true }));
-    const comparaciones = cs.slice(1).map((c, i) => compararCiclos(cs[i], c));
-    return { cultivo, ciclos: cs, comparaciones, costo: cs.reduce((s, c) => sumarDinero(s, c.costo), 0) };
+    const pares = (lista) => lista.slice(1).map((c, i) => compararCiclos(lista[i], c));
+    // De entrada sólo se comparan ciclos capturados desde su inicio (completos o en proceso); con todos, si se pide.
+    const comparaciones = pares(cs.filter(c => c.estado !== "incompleto")), comparacionesTodas = pares(cs);
+    return { cultivo, ciclos: cs, comparaciones, comparacionesTodas, costo: cs.reduce((s, c) => sumarDinero(s, c.costo), 0) };
   }).sort((a, b) => b.costo - a.costo);
   return { ciclos: lista, cultivos };
 }
@@ -128,7 +136,8 @@ export function parcelasCaras(ciclo, { desde = 1.15 } = {}) {
 // una estimación con lo ya hecho: no sabe de precios nuevos ni de lo que se piense cambiar, y lo dice.
 export function presupuestoDe(cultivo, { cultivos = [], hectareas = 0, ciclos: claves = null } = {}) {
   const c = cultivos.find(x => x.cultivo === cultivo); if (!c) return { ok: false, dice: `No hay ningún ciclo de ${cultivo} con costos.` };
-  const base = (claves ? c.ciclos.filter(x => claves.includes(x.clave)) : c.ciclos.filter(x => x.ha).slice(-1)).filter(x => x.ha);
+  const base = (claves ? c.ciclos.filter(x => claves.includes(x.clave)) : c.ciclos.filter(x => x.ha && x.estado === "completo").slice(-1)).filter(x => x.ha);
+  if (!base.length && !claves && c.ciclos.some(x => x.ha)) return { ok: false, dice: `Todavía no hay un ciclo de ${cultivo} completo y con sus hectáreas: un ciclo a medias daría un presupuesto corto. Se puede escoger uno a mano, sabiendo eso.` };
   if (!base.length) return { ok: false, dice: `Ningún ciclo de ${cultivo} tiene sus hectáreas completas: sin ellas no se puede estimar por hectárea. Faltan: ${[...new Set(c.ciclos.flatMap(x => x.faltanHa))].join(", ") || "las hectáreas"}.` };
   const ha = Number(hectareas) || 0, acts = new Map();
   for (const x of base) for (const a of x.actividades) acts.set(a.actividad, (acts.get(a.actividad) || 0) + a.costo / x.ha / base.length);
@@ -142,3 +151,59 @@ export function presupuestoDe(cultivo, { cultivos = [], hectareas = 0, ciclos: c
 // Para el renglón de una salida por báscula como venta de ese cultivo en esa fecha (así cae en el ciclo cosechado).
 export const renglonDeSalida = (s) => ({ id: `bascula:${s.id}`, tipo: "ingreso", monto: 0, fecha: s.fecha, cultivo: nombreDelCultivo(s.cultivo), parcelaId: s.parcelaId || null, actividad: "Salida por báscula" });
 export { cultivoEn };
+
+// ¿QUÉ TANTO ESTÁ CAPTURADO UN CICLO? (Luis, 19 dic: «poner sólo ciclos completos o en proceso capturados desde el inicio…
+// excluir los presumiblemente incompletos hasta que lo estén»). Lo dicen los momentos que tiene registrados:
+//   · capturado desde el inicio: su preparación está, nada del campo o la cosecha llegó antes (con una semana de margen),
+//     y el campo no empezó en el primer mes de registros de la app (ahí no se sabe si hubo algo antes);
+//   · terminado: su temporada ya pasó, o ya tuvo cosecha y lleva dos meses sin nada;
+//   · sin huecos: desde que empieza el campo, nunca más de HUECO_DIAS seguidos sin un registro.
+// completo = las tres; en proceso = desde el inicio y sin huecos, todavía no termina; incompleto = lo demás, con su porqué.
+export const HUECO_DIAS = 35;       // PROVISIONAL: más de cinco semanas sin nada es un hueco de captura
+export const ORDEN_MOMENTOS = ["preparacion", "cultivo", "cosecha", "postcosecha"];
+const masDias = (f, n) => new Date(Date.parse(f) + n * 864e5).toISOString().slice(0, 10);
+export function completitudDe(c, { inicioDeRegistros = null, hoy = null } = {}) {
+  const m = c.momentos || {}, porque = [];
+  const prep = m.preparacion, despues = ["cultivo", "cosecha", "postcosecha"].map(k => m[k]?.desde).filter(Boolean).sort()[0];
+  let desdeInicio = true;
+  if (!prep) { desdeInicio = false; porque.push("no tiene registrada su preparación"); }
+  else if (despues && masDias(despues, 7) < prep.desde) { desdeInicio = false; porque.push("hay trabajo del campo o de cosecha antes que su preparación"); }
+  if (desdeInicio && inicioDeRegistros && (despues || c.primero) <= masDias(inicioDeRegistros, 30)) { desdeInicio = false; porque.push("el trabajo del campo ya iba cuando empiezan los registros: puede que falte lo de antes"); }
+  // Los huecos se cuentan desde que empieza el campo: la preparación de tierras se hace a ratos, meses antes, y eso no es
+  // un hueco de captura.
+  const fechas = [...(c.fechas || [])].filter(f => !despues || f >= despues).sort(); let hueco = null;
+  for (let i = 1; i < fechas.length; i++) { const d = (Date.parse(fechas[i]) - Date.parse(fechas[i - 1])) / 864e5; if (d > HUECO_DIAS && (!hueco || d > hueco.dias)) hueco = { dias: Math.round(d), desde: fechas[i - 1], hasta: fechas[i] }; }
+  if (hueco) porque.push(`no hay nada del ${hueco.desde} al ${hueco.hasta} (${hueco.dias} días)`);
+  const cosechado = !!(m.cosecha || m.postcosecha);
+  const terminado = !!((c.hasta && hoy && c.hasta < hoy) || (cosechado && hoy && masDias(c.ultimo, 60) < hoy));
+  const estado = desdeInicio && !hueco ? (terminado ? "completo" : "en_proceso") : "incompleto";
+  if (estado === "incompleto" && !porque.length) porque.push("le falta parte de lo registrado");
+  return { estado, porqueIncompleto: estado === "incompleto" ? porque : [], terminado, hueco };
+}
+export const ESTADOS_DE_CICLO = { completo: "Completo", en_proceso: "En proceso, desde el inicio", incompleto: "Incompleto" };
+
+// LO QUE NO SE CAPTURÓ, ESTIMADO (Luis, 19 dic: «del ciclo pasado podrías estimar lo que no fue capturado una vez que sepas
+// las hectáreas… obvio no sería lo más confiable»). Momento por momento: lo que costó por hectárea ese momento en el
+// ciclo más reciente del mismo cultivo que lo tiene COMPLETO (un ciclo completo, o uno en proceso cuyo momento ya pasó
+// porque empezó el siguiente), por las hectáreas de este ciclo; lo omitido es lo que eso pasa de lo registrado (si lo
+// registrado ya es más, no se estima nada). NUNCA se suma a lo registrado: es otra cifra, con su base dicha, y no sabe
+// de sueldos ni precios de otro año. Sin hectáreas o sin un ciclo de referencia, no hay estimación y se dice por qué.
+export function estimacionDeLoFaltante(ciclo, { cultivos = [] } = {}) {
+  if (ciclo.estado !== "incompleto") return { ok: false, dice: "Este ciclo está capturado desde su inicio: no hay nada que estimar." };
+  if (!ciclo.ha) return { ok: false, dice: `Faltan las hectáreas de ${ciclo.faltanHa.join(", ") || "sus parcelas"}: sin ellas no se puede estimar.` };
+  const otros = (cultivos.find(x => x.cultivo === nombreDelCultivo(ciclo.cultivo))?.ciclos || []).filter(x => x.clave !== ciclo.clave && x.ha && x.estado !== "incompleto");
+  const cerrado = (x, k) => x.estado === "completo" || ORDEN_MOMENTOS.slice(ORDEN_MOMENTOS.indexOf(k) + 1).some(j => x.momentos?.[j]);
+  const momentos = ORDEN_MOMENTOS.map(k => {
+    const registrado = ciclo.momentos?.[k]?.costo || 0;
+    const ref = [...otros].reverse().find(x => x.momentos?.[k] && cerrado(x, k));
+    if (!ref) return { momento: k, registrado, base: null, estimado: null, omitido: null, dice: "no hay un ciclo de referencia con este momento completo" };
+    const porHa = ref.momentos[k].costo / ref.ha, estimado = r2(porHa * ciclo.ha), omitido = Math.max(0, r2(estimado - registrado));
+    return { momento: k, registrado, base: ref.nombre, porHa: r2(porHa), estimado, omitido };
+  });
+  const conBase = momentos.filter(x => x.base);
+  if (!conBase.length) return { ok: false, momentos, dice: `Todavía no hay otro ciclo de ${nombreDelCultivo(ciclo.cultivo)} capturado desde su inicio y con hectáreas que sirva de referencia.` };
+  const omitido = sumarDinero(...conBase.map(x => x.omitido));
+  return { ok: true, momentos, omitido, registrado: ciclo.costo, conEstimado: sumarDinero(ciclo.costo, omitido), sinBase: momentos.filter(x => !x.base).map(x => x.momento),
+    dice: `Estimación: lo que costó por hectárea cada momento en ${[...new Set(conBase.map(x => x.base))].join(" y ")}, por las ${ciclo.ha} ha de este ciclo. No sabe de sueldos ni precios de otro año ni de lo que se hizo distinto; no se suma a lo registrado.` };
+}
+

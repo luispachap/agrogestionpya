@@ -44,7 +44,8 @@ test("la_rentabilidad_de_una_parcela_usa_lo_que_vale_su_cosecha_por_bascula", ()
 
 test("comparar_ciclos_dice_que_actividades_movieron_el_costo_por_hectarea", () => {
   const a = armar(), ajo = a.cultivos.find(c => c.cultivo === "Ajo");
-  const comp = ajo.comparaciones[0];
+  assert.equal(ajo.comparaciones.length, 0, "los dos ciclos de prueba son incompletos: de entrada no se comparan");
+  const comp = ajo.comparacionesTodas[0];
   assert.equal(comp.antes, "Ajo 2025-2026"); assert.equal(comp.despues, "Ajo 2026-2027"); assert.ok(comp.porHa);
   assert.equal(comp.totalAntes, 2000); assert.equal(comp.totalDespues, 2400, "12,000 entre las 5 hectáreas de la siembra de ESE ciclo"); assert.equal(comp.pct, 20);
   assert.equal(comp.subieron[0].actividad, "Riego");
@@ -58,7 +59,9 @@ test("una_parcela_es_cara_si_gasta_mas_por_hectarea_que_el_promedio_de_su_ciclo"
 });
 
 test("el_presupuesto_es_el_costo_por_hectarea_ya_hecho_por_las_hectareas_que_se_van_a_sembrar", () => {
-  const a = armar(), p = presupuestoDe("Ajo", { cultivos: a.cultivos, hectareas: 10 });
+  const a = armar();
+  assert.match(presupuestoDe("Ajo", { cultivos: a.cultivos, hectareas: 10 }).dice, /completo/, "con ciclos a medias no sale solo");
+  const p = presupuestoDe("Ajo", { cultivos: a.cultivos, hectareas: 10, ciclos: ["Ajo|2027"] });
   assert.ok(p.ok); assert.deepEqual(p.base, ["Ajo 2026-2027"]); assert.equal(p.porHa, 2400); assert.equal(p.total, 24000);
   assert.match(p.dice, /Estimación/);
   const p2 = presupuestoDe("Ajo", { cultivos: a.cultivos, hectareas: 10, ciclos: ["Ajo|2026", "Ajo|2027"] });
@@ -67,7 +70,47 @@ test("el_presupuesto_es_el_costo_por_hectarea_ya_hecho_por_las_hectareas_que_se_
 });
 
 test("el_total_del_presupuesto_es_la_suma_de_sus_renglones_al_centavo", () => {
-  const cultivos = [{ cultivo: "Ajo", ciclos: [{ clave: "k", nombre: "Ajo X", ha: 3, faltanHa: [], actividades: [{ actividad: "Barbecho", costo: 900 }, { actividad: "Desgranar", costo: 500 }] }] }];
+  const cultivos = [{ cultivo: "Ajo", ciclos: [{ clave: "k", nombre: "Ajo X", ha: 3, estado: "completo", faltanHa: [], actividades: [{ actividad: "Barbecho", costo: 900 }, { actividad: "Desgranar", costo: 500 }] }] }];
   const p = presupuestoDe("Ajo", { cultivos, hectareas: 10 });
   assert.equal(p.total, 4666.67); assert.equal(p.porHa, 466.67);
+});
+
+import { completitudDe, estimacionDeLoFaltante } from "./analisis.js";
+const ciclo = (o) => ({ clave: o.nombre, cultivo: "Ajo", faltanHa: [], costo: Object.values(o.momentos || {}).reduce((s, m) => s + m.costo, 0), ...o });
+const mom = (desde, hasta, costo) => ({ desde, hasta, costo, actividades: new Map() });
+const semanal = (desde, hasta) => { const f = []; for (let t = Date.parse(desde); t <= Date.parse(hasta); t += 7 * 864e5) f.push(new Date(t).toISOString().slice(0, 10)); return new Set(f); };
+
+test("un_ciclo_capturado_desde_su_preparacion_sin_huecos_y_ya_cosechado_es_completo", () => {
+  const c = ciclo({ nombre: "Ajo 2024-2025", primero: "2024-08-05", ultimo: "2025-06-30", hasta: "2025-07-31", fechas: semanal("2024-08-05", "2025-06-30"),
+    momentos: { preparacion: mom("2024-08-05", "2024-10-01", 1000), cultivo: mom("2024-10-02", "2025-03-30", 3000), cosecha: mom("2025-04-01", "2025-05-30", 2000) } });
+  assert.equal(completitudDe(c, { inicioDeRegistros: "2024-01-10", hoy: "2026-12-19" }).estado, "completo");
+  assert.equal(completitudDe({ ...c, hasta: "2027-07-31", ultimo: "2026-09-10" }, { inicioDeRegistros: "2024-01-10", hoy: "2026-12-19" }).estado, "completo", "ya cosechado y dos meses sin nada");
+});
+
+test("sin_preparacion_con_huecos_o_empezando_con_los_registros_es_incompleto_y_dice_por_que", () => {
+  const base = { primero: "2026-01-10", ultimo: "2026-06-30", hasta: "2026-07-31", fechas: semanal("2026-01-10", "2026-06-30") };
+  const sinPrep = completitudDe(ciclo({ nombre: "A", ...base, momentos: { cultivo: mom("2026-01-10", "2026-03-30", 1), cosecha: mom("2026-04-01", "2026-06-30", 1) } }), { inicioDeRegistros: "2025-01-01", hoy: "2026-12-19" });
+  assert.equal(sinPrep.estado, "incompleto"); assert.match(sinPrep.porqueIncompleto.join(), /preparación/);
+  const conHueco = completitudDe(ciclo({ nombre: "B", ...base, fechas: new Set(["2026-01-10", "2026-01-15", "2026-04-04"]), momentos: { preparacion: mom("2026-01-10", "2026-01-10", 1), cultivo: mom("2026-01-15", "2026-04-04", 1) } }), { inicioDeRegistros: "2025-01-01", hoy: "2026-12-19" });
+  assert.equal(conHueco.estado, "incompleto"); assert.match(conHueco.porqueIncompleto.join(), /79 días/);
+  const alInicio = completitudDe(ciclo({ nombre: "C", ...base, momentos: { preparacion: mom("2026-01-10", "2026-02-01", 1), cultivo: mom("2026-02-02", "2026-06-30", 1) } }), { inicioDeRegistros: "2026-01-20", hoy: "2026-12-19" });
+  assert.equal(alInicio.estado, "incompleto"); assert.match(alInicio.porqueIncompleto.join(), /ya iba cuando empiezan los registros/);
+  const enCurso = completitudDe(ciclo({ nombre: "D", primero: "2026-08-03", ultimo: "2026-12-14", hasta: "2027-07-31", fechas: semanal("2026-08-03", "2026-12-14"), momentos: { preparacion: mom("2026-08-03", "2026-10-01", 1), cultivo: mom("2026-10-02", "2026-12-14", 1) } }), { inicioDeRegistros: "2025-01-01", hoy: "2026-12-19" });
+  assert.equal(enCurso.estado, "en_proceso");
+});
+
+test("lo_omitido_se_estima_momento_por_momento_con_el_costo_por_hectarea_de_un_ciclo_que_lo_tiene_completo", () => {
+  const pasado = ciclo({ nombre: "Ajo 2025-2026", estado: "incompleto", ha: 40, momentos: { cultivo: mom("2026-01-10", "2026-03-30", 100000), cosecha: mom("2026-04-01", "2026-06-30", 300000) } });
+  const actual = ciclo({ nombre: "Ajo 2026-2027", estado: "en_proceso", ha: 30, momentos: { preparacion: mom("2026-08-03", "2026-10-01", 90000), cultivo: mom("2026-10-02", "2026-12-14", 120000) } });
+  const cultivos = [{ cultivo: "Ajo", ciclos: [pasado, actual] }];
+  const e = estimacionDeLoFaltante(pasado, { cultivos });
+  assert.ok(e.ok);
+  const prep = e.momentos.find(m => m.momento === "preparacion"), cult = e.momentos.find(m => m.momento === "cultivo"), cos = e.momentos.find(m => m.momento === "cosecha");
+  assert.equal(prep.porHa, 3000); assert.equal(prep.estimado, 120000); assert.equal(prep.omitido, 120000, "40 ha a 3,000 la hectárea, de la preparación del ciclo actual");
+  assert.equal(cult.base, null, "el campo del ciclo actual todavía no termina: no sirve de referencia");
+  assert.equal(cos.base, null);
+  assert.equal(e.omitido, 120000); assert.equal(e.registrado, 400000); assert.equal(e.conEstimado, 520000);
+  assert.match(e.dice, /no se suma a lo registrado/);
+  assert.equal(estimacionDeLoFaltante({ ...pasado, ha: null, faltanHa: ["Rancho 1"] }, { cultivos }).ok, false);
+  assert.equal(estimacionDeLoFaltante(actual, { cultivos }).ok, false, "un ciclo capturado desde su inicio no se estima");
 });
