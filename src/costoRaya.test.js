@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { costoDeLaRaya, cultivoConCatalogo, importeDelDia, trabajoGeneralDe, ciclosDeLaRaya, claseDeDia, cultivoDeRaya, primerDiaDeLaApp, ligarPersonaDeRaya, personasDeRayaLigadas, quienPodriaSer, altaDeQuienYaNoTrabaja } from "./costoRaya.js";
-import { catalogoDeClaves } from "./claves.js";
+import { catalogoDeClaves, aprenderClave } from "./claves.js";
 import { resultadoPorCultivo } from "./ciclos.js";
 import { sumarDinero } from "./calculos.js";
 
@@ -230,4 +230,16 @@ test("un_cultivo_donde_va_el_lugar_es_de_ese_cultivo_y_la_bodega_sin_cultivo_es_
   const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
   assert.equal(r.actividades[0].cultivo, "Ajo"); assert.equal(r.actividades[0].parcelaId, null);
   assert.equal(r.actividades[1].cultivoBodega, "__general__");
+});
+
+test("la_misma_actividad_en_la_misma_parcela_esas_semanas_da_el_cultivo_y_lo_ilegible_sin_vecinos_es_lo_que_mas_se_hizo", () => {
+  const h = [pago(5, 300), dia(5, "2026-01-05", "ECHA TIERRA RA4 CH"), dia(5, "2026-01-06", "ECHA TIERRA RA4 CH"), dia(5, "2026-01-07", "ECHAN TIERRA RA4"),
+    pago(6, 100, "PERSONA DOS"), dia(6, "2026-01-08", "ACTIVIDAD UVICASION"),
+    pago(7, 300, "PERSONA TRES"), dia(7, "2026-01-05", "A16 SF3 AJOS"), dia(7, "2026-01-06", "A16 SF3 AJOS"), dia(7, "2026-01-07", "A08 RA4 AJOS")];
+  const ev = []; for (const [clave, significado] of [["A16", "Riego"], ["A08", "Deshierbe"]]) { const x = aprenderClave({ catalogo: catalogoDeClaves(ev), clave, clase: "actividad", significado, quien: { id: "u", nombre: "Prueba" }, cuando: "2026-01-01T00:00:00Z", fecha: "2026-01-01", azar: clave }); ev.push(x.evento); }
+  const cat2 = catalogoDeClaves(ev);
+  const r = costoDeLaRaya({ historico: h, catalogo: cat2, ligas, parcelas });
+  assert.equal(r.actividades.find(a => a.fecha === "2026-01-07" && a.tipo === "Echar tierra").cultivo, "Chile");
+  const u = r.actividades.find(a => a.trabajadorNombre === "PERSONA DOS");
+  assert.equal(u.tipo, "Riego"); assert.equal(u.parcelaId, "p3"); assert.match(u._deRaya.leidoComo, /lo que más se hizo esa semana/);
 });

@@ -231,7 +231,7 @@ export function claveDelDia(d, semana = [], catalogo = new Map()) {
 // Trae su clave (aunque nadie haya dicho todavía qué es) o el lugar: eso ya es suyo, no se le cambia por el de al lado.
 const conocida = (d) => !!normalizarClave(d.actividad || "").clave || !!lugarDe(d);
 const seEntiende = (d, catalogo) => conocida(d, catalogo) || !!claveDelDia(d, [d], catalogo).clave || !!actividadDeTexto(d.escrito?.actividad || d.observacion || "") || claseDeDia(d) !== "trabajo";
-export function leerConLaSemana(dias = [], catalogo = new Map(), ligas = new Map()) {
+export function leerConLaSemana(dias = [], catalogo = new Map(), ligas = new Map(), comun = null) {
   const salen = [...dias], texto = (d) => String(d.escrito?.actividad || d.observacion || "").trim();
   // Tramos de días seguidos sin clave ni lugar (texto suelto): si alguno no se entiende solo, se lee la frase junta.
   const suelto = (d) => !conocida(d) && claseDeDia(d) === "trabajo" && !!texto(d);
@@ -262,6 +262,8 @@ export function leerConLaSemana(dias = [], catalogo = new Map(), ligas = new Map
     const igual = (a, b) => texto(a).toUpperCase() === texto(b).toUpperCase() || (a.actividad && a.actividad === b.actividad && lugarDe(a) === lugarDe(b));
     const usa = antes && despues ? (igual(antes, despues) ? antes : null) : antes || despues;
     if (usa) salen[i] = { ...usa, fecha: dias[i].fecha, dia: dias[i].dia, _leidoComo: `no se entendía («${texto(dias[i])}»): es lo que esa persona hizo ${antes && despues ? "el día de antes y el de después" : antes ? "el día de antes" : "el día de después"}` };
+    // Sin nada al lado que lo diga («ACTIVIDAD UVICASION»): lo que más se hizo esa semana en el rancho (Luis, 18 dic).
+    else if (comun && !seEntiende(dias[i], catalogo)) salen[i] = { ...comun, fecha: dias[i].fecha, dia: dias[i].dia, _leidoComo: `no se entendía («${texto(dias[i])}»): es lo que más se hizo esa semana en el rancho («${texto(comun)}»)` };
   }
   return salen;
 }
@@ -285,6 +287,17 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   const dias = new Map();
   for (const h of historico) if (h.clase === "raya" && h.hoja && h.renglon) { const k = `${h.documento}|${h.hoja}|${h.renglon}`; if (!dias.has(k)) dias.set(k, []); dias.get(k).push(h); }
   const actividades = [], noContado = []; let total = 0, dispersado = 0, dispersadoDeLista = 0;
+  const comunes = new Map();
+  const masComunDe = (p) => {
+    const k = `${p.documento}|${p.hoja}`; if (comunes.has(k)) return comunes.get(k);
+    const cuenta = new Map();
+    for (const [kk, ds] of dias) if (kk.startsWith(`${k}|`)) for (const d of ds) {
+      if (claseDeDia(d) !== "trabajo" || !normalizarClave(d.actividad || "").clave || !catalogo.get(canonica(normalizarClave(d.actividad).clave, catalogo))) continue;
+      const llave = `${normalizarClave(d.actividad).clave}|${lugarDe(d)}|${d.cultivoEscrito || ""}`, x = cuenta.get(llave) || { n: 0, d }; x.n++; cuenta.set(llave, x);
+    }
+    const top = [...cuenta.values()].sort((a, b) => b.n - a.n)[0]?.d || null;
+    comunes.set(k, top); return top;
+  };
   for (const p of pagos) {
     const k = `${p.documento}|${p.hoja}|${p.renglon}`, suyos = (dias.get(k) || []).filter(d => d.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
     const base = { documento: p.documento, hoja: p.hoja, renglon: p.renglon, semana: p.semana || null, nombre: p.contraparte, pagoSemana: Number(p.monto), soloEfectivo: true };
@@ -310,7 +323,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     // Parejo entre sus días; pero si los días dicen cuánto costaron (cuadrilla «17X350», destajo «49X40»), en ESA proporción.
     const importes = cuentan.map(importeDelDia), conImporte = importes.some(x => x.monto > 0);
     const partes = repartirDinero(pagado, conImporte ? importes.map(x => x.monto) : cuentan.map(() => 1));
-    const leidos = leerConLaSemana(cuentan, catalogo, ligas);
+    const leidos = leerConLaSemana(cuentan, catalogo, ligas, masComunDe(p));
     cuentan.forEach((d0, i) => {
       const d = leidos[i];
       const clase = claseDeDia(d);
@@ -342,7 +355,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   const escritoAhi = new Map();
   for (const a of actividades) if (a.parcelaId && !a.esBodega && (a._deRaya?.cultivoEscrito || (a._deRaya?.delTexto?.cultivo && !a._deRaya.delTexto.cultivoPor))) {
     const c = a._deRaya.cultivoEscrito ? cultivoConCatalogo(a._deRaya.cultivoEscrito, catalogo) || a.cultivo : a._deRaya.delTexto.cultivo;
-    if (!c) continue; if (!escritoAhi.has(a.parcelaId)) escritoAhi.set(a.parcelaId, []); escritoAhi.get(a.parcelaId).push({ fecha: a.fecha, c: nombreDeCultivo(c) });
+    if (!c) continue; if (!escritoAhi.has(a.parcelaId)) escritoAhi.set(a.parcelaId, []); escritoAhi.get(a.parcelaId).push({ fecha: a.fecha, c: nombreDeCultivo(c), tipo: a.tipo });
   }
   const PREPARAR = /voltear|subsoleo|rastreo|barbecho|arrodilla|surcar|preparacion/i;
   for (const a of actividades) {
@@ -352,6 +365,9 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     const unico = (lista) => { const cs = [...new Set(lista.map(x => x.c))]; return cs.length === 1 ? cs[0] : ""; };
     let c = "", por = "";
     if (PREPARAR.test(plano(a.tipo).toLowerCase())) { const prox = ahi.filter(x => x.fecha > a.fecha && lejos(a.fecha, x.fecha) <= 150).sort((x, y) => x.fecha.localeCompare(y.fecha))[0]; if (prox) { c = prox.c; por = `se preparaba la tierra: ${c} es lo que la raya escribió ahí después`; } }
+    // La MISMA actividad en esa parcela esas semanas (Luis, 18 dic: «ECHAN TIERRA NARAN 1» es echarle tierra a los chiles
+    // porque los otros días de echar tierra ahí dicen CH).
+    if (!c) { const u = unico(ahi.filter(x => x.tipo === a.tipo && lejos(x.fecha, a.fecha) <= 21)); if (u) { c = u; por = `«${a.tipo}» en esa parcela esas semanas se escribió de ${u}`; } }
     if (!c) for (const [dias, como] of [[3, "esa semana"], [21, "las semanas de alrededor"]]) { const u = unico(ahi.filter(x => lejos(x.fecha, a.fecha) <= dias)); if (u) { c = u; por = `${u} es lo que la raya escribió en esa parcela ${como}`; break; } }
     if (c) { a.cultivo = c; a._deRaya.delTexto = { ...(a._deRaya.delTexto || {}), cultivo: c, cultivoPor: por }; }
   }

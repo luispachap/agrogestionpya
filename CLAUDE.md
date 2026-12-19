@@ -1705,6 +1705,9 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   Sin siembras en el Calendario, la cosecha y postcosecha de enero a abril ANTES de la primera siembra o plantación de
   ese tramo es de la temporada del año anterior (`primerTrabajo`; así quitar hilo, estacas y hule en enero va a «Jitomate
   2025»). Sacar o aflojar el hule es postcosecha en todos los cultivos; ponerlo, preparación (salvo en el ajo).
+  La MISMA actividad en esa parcela esas semanas (±21 días) da el cultivo si es uno («ECHAN TIERRA NARAN 1» = chile,
+  porque echar tierra ahí se escribió CH). Un día ilegible sin vecinos que lo digan («ACTIVIDAD UVICASION») es lo que
+  más se hizo esa semana en el rancho (Luis, 18 dic; `masComunDe`). «PAJA D FRI» = paja de frijol (no es ajo).
 - **Una venta cobrada en especie o «contra deuda» no es dinero que entra** (`COBROS_SIN_DINERO`): cuenta en el
   resultado y no en el flujo (`ventasSinDinero`).
 - **Banco, Socios y ¿Alcanza? NO son del encargado** (Luis, 22 nov; hoja 54 instalada): fuera de su menú y de sus
