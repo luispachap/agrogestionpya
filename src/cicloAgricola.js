@@ -76,8 +76,7 @@ export function cicloDelAjo(fecha, momento) {
 // Lo que la raya escribe a su modo («ACARREA AJOS SF3», «DESCARGA AJOS BOD»): se reconoce por cómo empieza.
 // Luis, 18 dic: acarrear ajos (juntar las cajas o llevarlas a la bodega) es postcosecha, y descargarlas en la bodega
 // también; arreglar la cintilla (con tubín, y se queda ahí) es mantenimiento; sacarla es cuando ya se saca la cosecha
-// (para pasar las máquinas); tirarla es volver a colocarla para el riego del que viene. Arpillar es empacar en arpillas, y en arpillas sólo van
-// las cebollas (Luis, 19 dic): el día se va a la cebolla en costoRaya.js.
+// (para pasar las máquinas); tirarla es volver a colocarla para el riego del que viene. Arpillar es empacar en arpillas (del cultivo que diga la raya).
 const POR_COMO_EMPIEZA = [
   [/^acarre(a|o|ar)? (de (la )?)?(ajo|cosecha|caja|chile|frijol|tomat|t m|maiz|m [ab]|jitomat)/, "postcosecha"],
   [/^da?escarga/, "postcosecha"], [/^arpill/, "postcosecha"],

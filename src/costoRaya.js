@@ -371,15 +371,12 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     if (!c) for (const [dias, como] of [[3, "esa semana"], [21, "las semanas de alrededor"]]) { const u = unico(ahi.filter(x => lejos(x.fecha, a.fecha) <= dias)); if (u) { c = u; por = `${u} es lo que la raya escribió en esa parcela ${como}`; break; } }
     if (c) { a.cultivo = c; a._deRaya.delTexto = { ...(a._deRaya.delTexto || {}), cultivo: c, cultivoPor: por }; }
   }
-  // ACTIVIDADES QUE SON DE UN SOLO CULTIVO (Luis, 18–19 dic): «siempre el hilo se ocupa para los tomates… quitar hilo es
-  // postcosecha de tomate, igual quitar estacas»; «júntalos donde debe ser» (aunque la raya escriba CHI junto); «en
-  // arpillas sólo van las cebollas, no los ajos». Un día de una de estas actividades es de ese cultivo aunque la raya
-  // escriba otro (lo escrito queda en `escrito` y se dice en `cultivoPor`): el de esa parcela más cercano en fechas
-  // (Calendario o lo que la raya escribió ahí, hasta 4 meses); si no se sabe cuál, el que más se escribe con esa actividad,
-  // y si nunca se escribió, el primero de la lista. En la bodega, a la bodega de ese cultivo.
+  // EL HILO Y LAS ESTACAS SON DE LOS TOMATES (Luis, 18 dic): un día de hilo o estacas SIN cultivo escrito va al tomate
+  // (Jitomate o Tomatillo) de esa parcela más cercano en fechas (Calendario o lo que la raya escribió ahí, hasta 4 meses);
+  // si no se sabe cuál, al que más se escribe con esa actividad. **Lo escrito manda (Luis, 19 dic: «obedece al cultivo que
+  // está registrado… si había chiles, ponlos en los chiles»)**: si la raya escribió el cultivo, se queda con ése.
   const DE_UN_CULTIVO = [
     { re: /hilo|estaca/i, cultivos: ["Jitomate", "Tomatillo"], dicho: "el hilo y las estacas son de los tomates" },
-    { re: /^arpill/i, cultivos: ["Cebolla"], dicho: "en arpillas sólo van las cebollas" },
   ];
   for (const regla of DE_UN_CULTIVO) {
     const suyo = new Set(regla.cultivos), esSuyo = (c) => suyo.has(nombreDeCultivo(c));
@@ -388,8 +385,10 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
       .filter(x => x.d <= 120).sort((a, b) => a.d - b.d)[0]?.c || "";
     const masEscrito = (tipo) => [...(vistos.get(tipo) || new Map())].filter(([c]) => esSuyo(c)).sort((a, b) => b[1] - a[1])[0]?.[0] || regla.cultivos[0];
     for (const a of actividades) {
-      if (!regla.re.test(a.tipo || "") || (a.esBodega && a.cultivoBodega === "__general__" && !/^arpill/i.test(a.tipo || ""))) continue;
-      const actual = a.esBodega ? a.cultivoBodega : (a._deRaya?.cultivoEscrito || a.cultivo);
+      if (!regla.re.test(a.tipo || "") || a.esBodega) continue;
+      const escrito = a._deRaya?.cultivoEscrito || (a._deRaya?.delTexto?.cultivo && !a._deRaya.delTexto.cultivoPor ? a._deRaya.delTexto.cultivo : "");
+      if (escrito) continue;
+      const actual = a.cultivo;
       if (actual && esSuyo(actual)) continue;
       const enParcela = !a.esBodega && a.parcelaId ? delDe(a.parcelaId, a.fecha) : "";
       const c = enParcela || masEscrito(a.tipo);

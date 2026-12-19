@@ -1712,7 +1712,8 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   («ARMA · TRCTOR · 90»); lo ilegible («~~~~») y lo que trae lugar sin actividad toman la actividad del día de antes y el
   de después de esa persona (si coinciden); el lugar que falta, igual (`lugarPor`). Lo escrito no cambia y queda
   `_deRaya.leidoComo`. Dicho por Luis: **el hilo y las estacas son de los TOMATES** (quitarlos es postcosecha del tomate
-  que tuvo esa parcela; lo escrito con otro cultivo manda), «ISN» es «SIN» (falta), GA2 = Moler (`CLAVES_DICHAS`),
+  que tuvo esa parcela; **lo escrito con otro cultivo manda** — Luis, 19 dic: «obedece al cultivo que está registrado»,
+  igual con «ARPILLA AJOS»: es del ajo), «ISN» es «SIN» (falta), GA2 = Moler (`CLAVES_DICHAS`),
   «A JOS» = ajos, la bodega del Naranjo guarda implementos («ARRIMA MANOJEADORA» = mover maquinaria), A23 GEN =
   supervisión general. Un día sin cultivo en una parcela sin ciclo en el Calendario toma el cultivo que la raya escribió
   AHÍ esa semana o las tres de alrededor (si es uno); la preparación de tierra, el que se escribió ahí después. La pastura

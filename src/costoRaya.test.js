@@ -210,18 +210,14 @@ test("el_hilo_y_las_estacas_son_de_los_tomates_aunque_no_lo_digan", () => {
   const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas, siembras: [{ id: "s", parcelaId: "p4", cultivoNombre: "Tomatillo", fechaSiembra: "2025-08-01", fechaCosechaReal: "2025-12-01" }] });
   const [q, sa, pon] = r.actividades;
   assert.equal(q.cultivo, "Tomatillo", "el tomate que tuvo esa parcela"); assert.equal(sa.cultivo, "Tomatillo");
-  assert.equal(pon.cultivo, "Jitomate", "Luis, 19 dic: aunque la raya escriba CHI, el hilo es de los tomates");
-  assert.match(pon._deRaya.delTexto.cultivoPor, /la raya decía Chile/);
+  assert.equal(pon.cultivo, "Chile", "Luis, 19 dic: lo escrito manda; si la raya dice chile, es del chile");
 });
 
-test("en_arpillas_solo_van_las_cebollas_aunque_la_raya_diga_ajos", () => {
-  const h = [pago(5, 200), dia(5, "2026-01-05", "ARPILLA AJOS BOD"), dia(5, "2026-01-06", "ARPILLA AJOS RA4")];
+test("arpillar_es_del_cultivo_que_escribio_la_raya", () => {
+  const h = [pago(5, 200), dia(5, "2026-01-05", "ARPILLA AJOS RA4"), dia(5, "2026-01-06", "ARPILLA AJOS RA4")];
   const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
-  const par = r.actividades[1];
-  assert.equal(par.cultivo, "Cebolla");
-  assert.match(par._deRaya.delTexto.cultivoPor, /sólo van las cebollas.*la raya decía Ajo/);
   const rs = registrosDe({ actividadesContables: r.actividades }, { catalogo: cat });
-  assert.ok(rs.every(x => x.cultivo === "Cebolla"), rs.map(x => x.cultivo).join());
+  assert.ok(rs.every(x => x.cultivo === "Ajo"), rs.map(x => x.cultivo).join());
 });
 
 test("isn_es_sin_volteado_y_no_lleva_parte_de_lo_pagado", () => {
