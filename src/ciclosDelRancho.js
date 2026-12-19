@@ -161,7 +161,9 @@ function temporadaDe(lista = [], r, finCosecha = new Map()) {
 }
 
 // EL RESULTADO POR CICLO. `mes` («2026-07») sólo cuenta lo de ese mes, con los ciclos de siempre.
-export function ciclosDelRancho(registros = [], { siembras = [], mes = null } = {}) {
+// CADA RENGLÓN CON SU CICLO: lo que usa la tarjeta de ciclos y el diseñador de reportes (src/disenador.js). Un renglón que
+// se reparte entre dos cultivos sale en dos partes que suman exacto. `ciclo` = null es «sin cultivo».
+export function renglonesConCiclo(registros = [], { siembras = [] } = {}) {
   const partidos = [];
   for (const x of registros) {
     const partes = cultivosDe(x, siembras);
@@ -174,15 +176,22 @@ export function ciclosDelRancho(registros = [], { siembras = [], mes = null } = 
   const temps = temporadas(partidos.filter(r => r.cultivo));
   const finCosecha = new Map();
   for (const r of partidos) if (r.cultivo && !esAjo(r.cultivo) && esCosechaR(r)) { const t = temporadaDe(temps.get(r.cultivo), r); if (t && (!finCosecha.has(t.clave) || r.fecha > finCosecha.get(t.clave))) finCosecha.set(t.clave, r.fecha); }
-  const ciclos = new Map(), sinCultivo = { costo: 0, ingresos: 0, n: 0, enBodega: 0, general: 0, sinLugar: 0, conParcela: 0 };
-  let costo = 0, ingresos = 0;
-  for (const r of partidos) {
-    if (mes && String(r.fecha).slice(0, 7) !== mes) continue;
-    const campo = r.tipo === "ingreso" ? "ingresos" : "costo";
-    if (campo === "costo") costo = sumarDinero(costo, r.monto); else ingresos = sumarDinero(ingresos, r.monto);
+  return partidos.map(r => {
     let c = null;
     if (esAjo(r.cultivo)) { const k = cicloDelAjo(r.fecha, r.tipo === "ingreso" ? "postcosecha" : r.momento || "cultivo"); if (k) c = { clave: `Ajo|${k.fin}`, nombre: k.nombre, desde: k.desde, hasta: k.hasta, orden: String(k.fin) }; }
     else if (r.cultivo) { const t = temporadaDe(temps.get(r.cultivo), r, finCosecha); if (t) c = { clave: t.clave, nombre: t.nombre, desde: t.inicio, hasta: t.hasta || "", orden: t.inicio }; }
+    return { ...r, ciclo: c };
+  });
+}
+
+export function ciclosDelRancho(registros = [], { siembras = [], mes = null } = {}) {
+  const ciclos = new Map(), sinCultivo = { costo: 0, ingresos: 0, n: 0, enBodega: 0, general: 0, sinLugar: 0, conParcela: 0 };
+  let costo = 0, ingresos = 0;
+  for (const r of renglonesConCiclo(registros, { siembras })) {
+    if (mes && String(r.fecha).slice(0, 7) !== mes) continue;
+    const campo = r.tipo === "ingreso" ? "ingresos" : "costo";
+    if (campo === "costo") costo = sumarDinero(costo, r.monto); else ingresos = sumarDinero(ingresos, r.monto);
+    const c = r.ciclo;
     if (!c) {
       sinCultivo[campo] = sumarDinero(sinCultivo[campo], r.monto); sinCultivo.n++;
       if (campo === "costo") { const k = r.general ? "general" : r.parcelaId ? "conParcela" : r.enBodega ? "enBodega" : "sinLugar"; sinCultivo[k] = sumarDinero(sinCultivo[k], r.monto); }

@@ -7,8 +7,11 @@ import { conciliarMes } from "../conciliacion.js";
 import { historialDeParcela } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, sumarDias } from "../calculos";
-import { costoDe, today, nombreSiembra, anioSiembra, siembraActiva, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, BotonPdf } from "../piezas.jsx";
+import { costoDe, today, nombreSiembra, anioSiembra, siembraActiva, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, useRenglonesConCiclo, BotonPdf, HojaPdf } from "../piezas.jsx";
 import { hojaDelCierre } from "../reportesPdf.js";
+import { armarReporte, hojaDelDiseno, opcionesDe, DIMENSIONES, DETALLES, CONCEPTOS, PERIODOS, periodoDe, DISENO_INICIAL } from "../disenador.js";
+import { MOMENTOS_DEL_CICLO } from "../ciclosDelRancho.js";
+import { LLAVES } from "../supabase.js";
 
 // Reporte de una temporada (todas las siembras de un cultivo en un año).
 // Devuelve totales agregados, parcelas únicas, hectáreas, cosecha total, etc.
@@ -116,6 +119,115 @@ function DosCifras({ c, data, ingreso, superficie, hasta }) {
 }
 
 const NOMBRE_DE_GASTO = { caja_chica: "gastos generales pagados de caja chica",  almacen_uso_general: "insumos de uso general del rancho", almacen_mermas: "mermas y faltantes del almacén", almacen_ajustes: "ajustes de valuación de insumos sin parcela", bonos: "bonos al personal", sueldos_socios: "sueldos de los socios (administración)", maquinaria_diferencia: "maquinaria: diferencia entre cuota y costo real", vehiculos: "vehículos: usos que no fueron para una parcela", compras_personal: "compras hechas por el personal", bodega_general: "trabajos generales de bodega", laboral_bajas: "laborales por bajas (prima de antigüedad e indemnizaciones)", servicios: "servicios", maquinaria: "renta de maquinaria", mano_obra: "mano de obra externa", transporte: "transporte", administrativo: "administrativo", financiero: "financiero", caja_chica: "caja chica", otro: "otros" };
+// EL DISEÑADOR DE REPORTES (Luis, 18 dic: «un diseñador de reportes para determinar la cantidad de detalle… y el periodo…
+// no limitativo, ilustrativo»). Se escoge periodo, qué entra, cómo se agrupa y cuánto detalle; se ve aquí y sale en PDF.
+// La cuenta es de src/disenador.js; aquí sólo se escoge y se pinta. Los diseños guardados viven en este aparato.
+const EJEMPLOS = [
+  { nombre: "Detalle de un cultivo por actividad", d: { periodo: "agricola", agrupar: ["ciclo", "actividad"], detalle: "grupos", incluir: "costos" } },
+  { nombre: "Por actividad, con cada día", d: { periodo: "mes", agrupar: ["actividad"], detalle: "renglones", incluir: "costos" } },
+  { nombre: "Cada parcela por ciclo y concepto", d: { periodo: "anio", agrupar: ["parcela", "ciclo", "concepto"], detalle: "grupos", incluir: "costos" } },
+  { nombre: "Mes por mes de cada ciclo", d: { periodo: "anio", agrupar: ["ciclo", "mes"], detalle: "grupos", incluir: "todo" } },
+  { nombre: "Cosecha y postcosecha por semana", d: { periodo: "tres_meses", agrupar: ["semana", "actividad"], detalle: "grupos", incluir: "costos", momentos: ["cosecha", "postcosecha"] } },
+];
+const leerGuardados = () => { try { return JSON.parse(localStorage.getItem(LLAVES.reportesGuardados) || "[]"); } catch { return []; } };
+function Escoger({ titulo, opciones, valor, onCambio }) {
+  const [abierto, setAbierto] = useState(false);
+  const todos = !valor.length;
+  return (
+    <div className="form-group">
+      <button className="dis-fila" aria-expanded={abierto} onClick={() => setAbierto(x => !x)}>
+        <span className="form-label" style={{ margin: 0 }}>{titulo}</span>
+        <span className="text-xs text-muted">{todos ? "Todos" : valor.length === 1 ? (opciones.find(o => o.clave === valor[0])?.nombre || "1") : `${valor.length} escogidos`} ▾</span>
+      </button>
+      {abierto && <div className="dis-opciones">
+        <button className={`dis-chip${todos ? " on" : ""}`} onClick={() => onCambio([])}>Todos</button>
+        {opciones.map(o => { const on = valor.includes(o.clave);
+          return <button key={o.clave} className={`dis-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => onCambio(on ? valor.filter(x => x !== o.clave) : [...valor, o.clave])}>{o.nombre}</button>; })}
+      </div>}
+    </div>
+  );
+}
+function DisenadorDeReportes({ data, session }) {
+  const renglones = useRenglonesConCiclo(data);
+  const hoy = today();
+  const nombreParcela = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "Parcela que ya no está en el catálogo";
+  const [d, setD] = useState(DISENO_INICIAL);
+  const [guardados, setGuardados] = useState(leerGuardados);
+  const [hoja, setHoja] = useState(null);
+  const [abierto, setAbierto] = useState(null);
+  const pon = (k, v) => setD(x => ({ ...x, [k]: v }));
+  const ops = useMemo(() => opcionesDe(renglones, { nombreParcela }), [renglones, data.parcelas]);
+  const rep = useMemo(() => armarReporte(renglones, d, { hoy, nombreParcela }), [renglones, d, hoy, data.parcelas]);
+  const guardar = () => { const n = (d.titulo || rep.titulo).trim(); const lista = [...guardados.filter(g => g.nombre !== n), { nombre: n, d }]; setGuardados(lista); try { localStorage.setItem(LLAVES.reportesGuardados, JSON.stringify(lista)); } catch { /* sin almacenamiento */ } };
+  const quitar = (n) => { const lista = guardados.filter(g => g.nombre !== n); setGuardados(lista); try { localStorage.setItem(LLAVES.reportesGuardados, JSON.stringify(lista)); } catch { /* */ } };
+  const nivel = (i, v) => { const a = [...d.agrupar]; if (!v) a.splice(i); else a[i] = v; pon("agrupar", a.filter(Boolean).filter((x, j, arr) => arr.indexOf(x) === j)); };
+  const conIng = d.incluir !== "costos" && (rep.total.ingresos || d.incluir === "ingresos");
+  const Cifras = ({ g, fuerte }) => <span className={`text-sm${fuerte ? " font-bold" : ""}`} style={{ whiteSpace: "nowrap" }}>{g.costo || !g.ingresos ? fmt(g.costo) : ""}{conIng && g.ingresos ? <span className="text-xs text-muted">{g.costo ? " · " : ""}ingresos {fmt(g.ingresos)}</span> : null}</span>;
+  const Grupo = ({ g, prof }) => {
+    const k = `${prof}|${g.clave}`, hijos = g.grupos.length || g.renglones.length, ab = abierto?.[k] ?? (prof === 0 || d.detalle === "renglones");
+    return (
+      <div className="dis-grupo" style={{ marginLeft: prof * 10 }}>
+        <button className="ciclo-cabeza" aria-expanded={hijos ? ab : undefined} onClick={() => hijos && setAbierto(x => ({ ...(x || {}), [k]: !ab }))}>
+          <span className={prof === 0 ? "font-bold" : ""}>{hijos ? (ab ? "▾ " : "▸ ") : ""}{g.nombre}</span><Cifras g={g} fuerte={prof === 0} />
+        </button>
+        {d.conceptos && <div className="text-xs text-muted" style={{ marginLeft: 14 }}>{Object.entries(CONCEPTOS).filter(([c]) => g[c]).map(([c, n]) => `${n} ${fmt(g[c])}`).join(" · ")}</div>}
+        {ab && g.grupos.map(h => <Grupo key={h.clave} g={h} prof={prof + 1} />)}
+        {ab && g.renglones.map((r, i) => <div key={i} className="flex-b text-xs" style={{ marginLeft: (prof + 1) * 10 + 4, padding: "2px 0" }}><span className="text-muted">{r.fecha} · {r.tipo === "ingreso" ? "Venta" : r.actividad}</span><span>{fmt(r.monto)}</span></div>)}
+      </div>
+    );
+  };
+  return (<>
+    <div className="card" aria-label="Diseñar un reporte">
+      <div className="card-title">Diseñar un reporte</div>
+      <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Escoge el periodo, qué entra, cómo se agrupa y cuánto detalle. Abajo se ve cómo queda y sale en PDF.</div>
+      <div className="dis-opciones" aria-label="Ejemplos">
+        {EJEMPLOS.map(e => <button key={e.nombre} className="dis-chip" onClick={() => setD({ ...DISENO_INICIAL, ...e.d, titulo: e.nombre })}>{e.nombre}</button>)}
+        {guardados.map(g => <span key={g.nombre} className="dis-chip on" style={{ display: "inline-flex", gap: 6 }}><button className="chip-txt" onClick={() => setD({ ...DISENO_INICIAL, ...g.d })}>★ {g.nombre}</button><button className="chip-x" aria-label={`Quitar ${g.nombre}`} onClick={() => quitar(g.nombre)}>✕</button></span>)}
+      </div>
+      <div className="form-group"><label className="form-label" htmlFor="dis-periodo">Periodo</label>
+        <select id="dis-periodo" className="inp" value={d.periodo} onChange={e => pon("periodo", e.target.value)}>
+          {PERIODOS.map(p => <option key={p} value={p}>{p === "otro" ? "Otras fechas…" : periodoDe(p, hoy).nombre}</option>)}
+        </select></div>
+      {d.periodo === "otro" && <div className="inp-row">
+        <div className="form-group" style={{ flex: 1 }}><label className="form-label" htmlFor="dis-desde">Desde</label><input id="dis-desde" type="date" className="inp" value={d.desde} onChange={e => pon("desde", e.target.value)} /></div>
+        <div className="form-group" style={{ flex: 1 }}><label className="form-label" htmlFor="dis-hasta">Hasta</label><input id="dis-hasta" type="date" className="inp" value={d.hasta} onChange={e => pon("hasta", e.target.value)} /></div>
+      </div>}
+      <div className="form-group"><span className="form-label">Agrupar por</span>
+        {[0, 1, 2].map(i => (i === 0 || d.agrupar[i - 1]) && <select key={i} aria-label={`Agrupar, nivel ${i + 1}`} className="inp" style={{ marginBottom: 6 }} value={d.agrupar[i] || ""} onChange={e => nivel(i, e.target.value)}>
+          <option value="">{i === 0 ? "Sin agrupar (sólo el total)" : "— nada más —"}</option>
+          {Object.entries(DIMENSIONES).filter(([k]) => !d.agrupar.slice(0, i).includes(k)).map(([k, n]) => <option key={k} value={k}>{i === 0 ? n : `y luego por ${n.toLowerCase()}`}</option>)}
+        </select>)}
+      </div>
+      <div className="form-group"><span className="form-label">Cuánto detalle</span>
+        <div className="dis-opciones">{Object.entries(DETALLES).map(([k, n]) => <button key={k} className={`dis-chip${d.detalle === k ? " on" : ""}`} aria-pressed={d.detalle === k} onClick={() => pon("detalle", k)}>{n}</button>)}</div></div>
+      <div className="form-group"><span className="form-label">Qué cuenta</span>
+        <div className="dis-opciones">{[["todo", "Costos e ingresos"], ["costos", "Sólo costos"], ["ingresos", "Sólo ingresos"]].map(([k, n]) => <button key={k} className={`dis-chip${d.incluir === k ? " on" : ""}`} aria-pressed={d.incluir === k} onClick={() => pon("incluir", k)}>{n}</button>)}
+          <button className={`dis-chip${d.conceptos ? " on" : ""}`} aria-pressed={d.conceptos} onClick={() => pon("conceptos", !d.conceptos)}>Columnas por concepto</button></div></div>
+      <Escoger titulo="Cultivos" opciones={ops.cultivos} valor={d.cultivos} onCambio={v => pon("cultivos", v)} />
+      <Escoger titulo="Ciclos" opciones={ops.ciclos} valor={d.ciclos} onCambio={v => pon("ciclos", v)} />
+      <Escoger titulo="Parcelas" opciones={ops.parcelas} valor={d.parcelas} onCambio={v => pon("parcelas", v)} />
+      <Escoger titulo="Actividades" opciones={ops.actividades} valor={d.actividades} onCambio={v => pon("actividades", v)} />
+      <Escoger titulo="Momento del ciclo" opciones={Object.entries(MOMENTOS_DEL_CICLO).map(([clave, nombre]) => ({ clave, nombre }))} valor={d.momentos} onCambio={v => pon("momentos", v)} />
+      <div className="form-group"><label className="form-label" htmlFor="dis-titulo">Título del reporte</label><input id="dis-titulo" className="inp" placeholder={rep.titulo} value={d.titulo} onChange={e => pon("titulo", e.target.value)} /></div>
+    </div>
+    <div className="card ancha" aria-label="Así queda el reporte">
+      <div className="flex-b" style={{ gap: 8, alignItems: "center" }}>
+        <div><div className="card-title" style={{ marginBottom: 0 }}>{rep.titulo}</div><div className="text-xs text-muted">{rep.periodo}{rep.filtros.length ? ` · ${rep.filtros.join(" · ")}` : ""}</div></div>
+        <div style={{ display: "flex", gap: 6, flex: "none" }}>
+          <button className="btn btn-outline btn-sm" onClick={guardar}>☆ Guardar</button>
+          <button className="btn btn-outline btn-sm boton-pdf" onClick={() => setHoja(hojaDelDiseno(rep))}><Ic e="📄" /> PDF</button>
+        </div>
+      </div>
+      {rep.n === 0 ? <div className="text-sm text-muted" style={{ marginTop: 8 }}>No hay nada registrado con eso en ese periodo.</div> : <>
+        {rep.grupos.map(g => <Grupo key={g.clave} g={g} prof={0} />)}
+        <div className="flex-b" style={{ borderTop: "2px solid var(--border)", marginTop: 8, paddingTop: 6 }}><span className="font-bold">Total</span><Cifras g={rep.total} fuerte /></div>
+        <div className="text-xs text-muted" style={{ marginTop: 4 }}>{rep.n} renglones · {rep.cuadra ? "los grupos suman exacto el total" : "OJO: los grupos no suman el total"} · costo directo</div>
+      </>}
+    </div>
+    {hoja && <HojaPdf hoja={hoja} quien={session?.nombre || ""} onCerrar={() => setHoja(null)} />}
+  </>);
+}
+
 // El cierre de mes: la foto de los costos. Lo que cambie después se ve como ajuste posterior; la foto no se toca.
 function CierreDeMes({ data, add, session }) {
   const hoy = today(), mesPasado = sumarDias(`${hoy.slice(0, 7)}-01`, -1).slice(0, 7);
@@ -432,7 +544,7 @@ function AdminReportes({ data, navParam, setNavParam, add, session }) {
     <div>
       <div className="top-bar"><h2>Reportes</h2></div>
       <div className="tabs-pill">
-        {[["cultivos", "Por cultivo y ciclo"], ["parcelas", "Por parcela"], ["comparar", "Comparar"], ["mes", "Cierre de mes"]].map(([v, lb]) => (
+        {[["disenar", "Diseñar un reporte"], ["cultivos", "Por cultivo y ciclo"], ["parcelas", "Por parcela"], ["comparar", "Comparar"], ["mes", "Cierre de mes"]].map(([v, lb]) => (
           <button key={v} className={`tab-pill${vista === v ? " active" : ""}`} onClick={() => setVista(v)}>{lb}</button>
         ))}
       </div>
@@ -484,6 +596,7 @@ function AdminReportes({ data, navParam, setNavParam, add, session }) {
         )}
         {/* Por cultivo y ciclo (Luis, 18 dic): la forma vieja agrupaba por el año en que se registró la siembra y todo el
             ajo salía en «Ajo 2026». Ahora son los ciclos de src/ciclosDelRancho.js, los mismos de Finanzas → Resultados. */}
+        {vista === "disenar" && <DisenadorDeReportes data={data} session={session} />}
         {vista === "cultivos" && <CiclosDelRancho data={data} titulo="Por cultivo y ciclo" quien={session?.nombre || ""} />}
         {vista === "comparar" && (
           <>

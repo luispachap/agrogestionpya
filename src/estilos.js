@@ -390,6 +390,12 @@ textarea.inp{min-height:90px;resize:none;}
   .hoja-tabla th, .hoja-tabla tbody tr:nth-child(even) td, .hoja-tabla tr.subtotal td{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 }
 .boton-pdf{flex:none;}
+.dis-fila{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--border);padding:8px 0;min-height:40px;color:var(--text);cursor:pointer;font:inherit;}
+.dis-opciones{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;}
+.dis-chip{min-height:36px;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:18px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;}
+.dis-chip.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+.chip-txt,.chip-x{background:none;border:0;color:inherit;font:inherit;padding:0;cursor:pointer;}
+.dis-grupo{border-bottom:1px solid var(--border);padding:2px 0;}
 .ciclo-cabeza{display:flex;justify-content:space-between;gap:8px;width:100%;background:none;border:0;padding:4px 0;min-height:40px;color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer;}
 .ciclo-cabeza:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .ciclo-detalle{margin-top:4px;display:flex;flex-direction:column;gap:3px;}

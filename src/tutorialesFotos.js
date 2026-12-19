@@ -56,7 +56,7 @@ export const FOTOS_DE_TUTORIAL = {
   "reparto": ["/tutoriales/reparto-1.jpg?v=862b7828", "/tutoriales/reparto-2.jpg?v=f8e1a51d", null, "/tutoriales/reparto-4.jpg?v=2f115feb"],
   "reporte": ["/tutoriales/reporte-1.jpg?v=9b681a1e", null, "/tutoriales/reporte-3.jpg?v=715d7c74"],
   "reporte-variedades": ["/tutoriales/reporte-variedades-1.jpg?v=d47e64be", null, null],
-  "reportes": ["/tutoriales/reportes-1.jpg?v=c5fef691", "/tutoriales/reportes-2.jpg?v=3ef66a2d", null],
+  "reportes": ["/tutoriales/reportes-1.jpg?v=19f90410", "/tutoriales/reportes-2.jpg?v=1795f650", null, null],
   "respaldo": ["/tutoriales/respaldo-1.jpg?v=211d7be0", "/tutoriales/respaldo-2.jpg?v=c6c936d7", "/tutoriales/respaldo-3.jpg?v=a93b32f8"],
   "resumen": ["/tutoriales/resumen-1.jpg?v=01d41bb9", "/tutoriales/resumen-2.jpg?v=c8a8e4e4", "/tutoriales/resumen-3.jpg?v=1d73e30e"],
   "riego": ["/tutoriales/riego-1.jpg?v=f936b4d1", "/tutoriales/riego-2.jpg?v=ed8e5109", "/tutoriales/riego-3.jpg?v=1d20036b", "/tutoriales/riego-4.jpg?v=8f361224"],

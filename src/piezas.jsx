@@ -18,7 +18,7 @@ import { necesidadDeLaSemana } from "./pagos.js";
 import { costoDelMes } from "./cierreMes.js";
 import { estadoDeCompra, repartoDeCompras, esParaAlmacen, seguimientoDeCompras } from "./compras.js";
 import { parteDe, cosechaPorTemporada } from "./ciclos.js";
-import { ciclosDelRancho, registrosDe, ciclosDeParcela, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO } from "./ciclosDelRancho.js";
+import { ciclosDelRancho, registrosDe, ciclosDeParcela, renglonesConCiclo, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO } from "./ciclosDelRancho.js";
 import { catalogoDeClaves } from "./claves.js";
 import { fmtPdf, hojaDeCiclos } from "./reportesPdf.js";
 import { resultadoDelRancho, flujoDeEfectivo } from "./resultado.js";
@@ -2014,6 +2014,16 @@ export function useCiclosDelRancho(data, { mes = null } = {}) {
     return { ...R, fijas };
   }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresos, data.siembras, data.parcelas, data.eventos, mes]);
 }
+// Cada renglón con su ciclo, con las mismas reglas que la tarjeta de ciclos (para el diseñador de reportes).
+export function useRenglonesConCiclo(data) {
+  return useMemo(() => {
+    const catalogo = catalogoDeClaves(data.eventos || []);
+    const siembras = (data.siembras || []).filter(s => !s.cancelado), conCiclo = new Set(siembras.map(s => s.parcelaId));
+    const fijas = (data.parcelas || []).filter(p => !conCiclo.has(p.id) && p.cultivo && p.cultivo !== "EN_DESCANSO");
+    return renglonesConCiclo(registrosDe(data, { catalogo }), { siembras: [...siembras, ...fijas.map(p => ({ id: `_fijo_${p.id}`, parcelaId: p.id, cultivoNombre: p.cultivo, fechaSiembra: "0000-01-01" }))] });
+  }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresos, data.siembras, data.parcelas, data.eventos]);
+}
+
 export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "Resultado por ciclo", quien = "", conPdf = true }) {
   const R = useCiclosDelRancho(data, { mes });
   const [abierto, setAbierto] = useState(null);

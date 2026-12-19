@@ -1660,6 +1660,13 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   terminar); al terminar el día se borra. Si agregas estado nuevo a la corrida que deba sobrevivir, agrégalo a
   `CAMPOS_DE_CORRIDA_VIVA` y al efecto que la guarda. Recorrido: `pruebas/auditoria_bodega_navegador.py` (46), una
   corrida simulada completa de la parcela al cobro. **Ajustar el ajo terminado pide motivo.**
+- **`src/disenador.js`: EL DISEÑADOR DE REPORTES (Luis, 18 dic)** — Reportes → «Diseñar un reporte». Lee los MISMOS
+  renglones que los ciclos (`renglonesConCiclo` en `ciclosDelRancho.js`, `useRenglonesConCiclo`): no hay otra cuenta.
+  Periodo (`periodoDe`: semana, mes, año, año agrícola agosto–julio, otras fechas), filtros (cultivo, ciclo, parcela,
+  actividad, momento), hasta tres niveles de agrupación, tres de detalle y qué cuenta (costos, ingresos, columnas por
+  concepto). `armarReporte` dice si los grupos suman exacto el total (`cuadra`). Los diseños se guardan en el aparato
+  (`LLAVES.reportesGuardados`) y salen en PDF con `hojaDelDiseno` + `HojaPdf`. «Sin cultivo» va siempre al final.
+  Recorrido: `pruebas/ciclo_ajo_navegador.py` (24).
 - **Una venta cobrada en especie o «contra deuda» no es dinero que entra** (`COBROS_SIN_DINERO`): cuenta en el
   resultado y no en el flujo (`ventasSinDinero`).
 - **Banco, Socios y ¿Alcanza? NO son del encargado** (Luis, 22 nov; hoja 54 instalada): fuera de su menú y de sus

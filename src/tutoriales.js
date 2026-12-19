@@ -446,9 +446,10 @@ export const TUTORIALES = {
     ],
   },
   reportes: {
-    version: 3, titulo: "Reportes",
-    cambios: { 2: "Pestaña nueva, Por ciclo. Y el cierre de mes dice lo de ese mes separado por ciclo.", 3: "Por cultivo ya sale por ciclo (antes juntaba todo el ajo en un año). Y el botón PDF saca el reporte con el formato de Agroselectos: logo, periodo y tablas, para guardarlo o mandarlo." },
+    version: 4, titulo: "Reportes",
+    cambios: { 4: "Pestaña nueva, Diseñar un reporte: escoges el periodo, qué entra (cultivo, ciclo, parcela, actividad), cómo se agrupa y cuánto detalle. Se guarda y sale en PDF.", 2: "Pestaña nueva, Por ciclo. Y el cierre de mes dice lo de ese mes separado por ciclo.", 3: "Por cultivo ya sale por ciclo (antes juntaba todo el ajo en un año). Y el botón PDF saca el reporte con el formato de Agroselectos: logo, periodo y tablas, para guardarlo o mandarlo." },
     pasos: [
+      { titulo: "Diseñar un reporte", texto: "Escoge el periodo, qué entra y cómo se agrupa (por actividad, ciclo, parcela, mes…). Abajo se ve cómo queda; guárdalo o sácalo en PDF." },
       { titulo: "Por cultivo y por parcela", texto: "El costo de cada temporada, con lo directo y lo que le toca de lo indirecto." },
       { titulo: "El cierre de mes", texto: "Una foto del mes. Lo que cambie después sale como ajuste; la foto no se toca." },
       { titulo: "Lo pendiente", texto: "Lo que no se pudo repartir a una parcela queda a la vista con su causa." },
