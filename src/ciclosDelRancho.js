@@ -54,6 +54,34 @@ export function cultivoEscrito(texto, catalogo = new Map()) {
   return "";
 }
 
+// Jornadas = días de una persona. Una cuadrilla dice cuántas personas; con horas, ocho horas son una jornada.
+function jornadasDe(a, mo) {
+  if (!(mo > 0) || a._deRaya?.ausencia || a._deRaya?.sinDias) return 0;
+  const p = Number(a._deRaya?.cuenta?.personas || a.cuadrilla_personas) || 0; if (p > 0) return p;
+  const h = Number(a.horas_trab || a.horas) || 0; if (h > 0 && !a._deRaya) return Math.round((h / 8) * 100) / 100;
+  return 1;
+}
+function insumosDe(lista) {
+  return (lista || []).filter(x => x && (x.nombre || x.articulo)).map(x => ({ nombre: String(x.nombre || x.articulo).trim(), cantidad: Number(x.cantidad ?? x.total) || 0, unidad: x.unidad || "", costo: x.costo == null ? null : Number(x.costo) || 0 }));
+}
+// POR QUÉ un renglón no tiene ciclo, dicho como se entiende (Luis, 18 dic: «revisa lo que pones como que no tiene
+// categoría»). Cada costo sin cultivo cae en UNO de estos apartados; ninguno se reparte entre los ciclos.
+export const APARTADOS = {
+  mantenimiento: "Mantenimiento y reparaciones", ganado: "Ganado y pastura", general: "Trabajo general del rancho",
+  ausencia: "Ausencias pagadas (vacaciones, incapacidad, festivos)", personal: "Pagos al personal sin día escrito (aguinaldo…)",
+  bodega: "En bodega sin cultivo dicho", parcela: "En una parcela sin cultivo dicho esas fechas", sinLugar: "Sin lugar ni cultivo escrito",
+  ventas: "Ventas sin cultivo dicho",
+};
+export function apartadoDe(r) {
+  if (r.tipo === "ingreso") return "ventas";
+  if (r.general) return r.generalQue === "mantenimiento" ? "mantenimiento" : r.generalQue === "ganado" ? "ganado" : "general";
+  if (r.ausencia) return "ausencia";
+  if (r.sinDias) return "personal";
+  if (r.enBodega) return "bodega";
+  if (r.parcelaId) return "parcela";
+  return "sinLugar";
+}
+
 // Lo que se cuenta, con la forma que este módulo lee. Las mismas fuentes que «Resultado por cultivo».
 export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
   const r = [];
@@ -63,12 +91,25 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
     if (!monto) continue;
     const general = !!a.esBodega && a.cultivoBodega === "__general__";
     const escrito = a._deRaya?.cultivoEscrito ? cultivoEscrito(a._deRaya.cultivoEscrito, catalogo) : "";
+    const dr = a._deRaya || null;
     r.push({ id: a.id, tipo: "costo", monto, fecha: a.fecha, que: { manoDeObra: mo, maquinaria: maq, insumos: ins },
       cultivo: general ? "" : (a.esBodega ? nombreDelCultivo(a.cultivoBodega) : "") || escrito || nombreDelCultivo(a.cultivo),
       parcelaId: a.esBodega ? null : a.parcelaId || null, siembraId: a.siembraId || null, enBodega: !!a.esBodega, general,
-      actividad: a.tipo || "", momento: momentoDe(a), fuente: { tipo: a.tipo, _deRaya: { cultivoEscrito: a._deRaya?.cultivoEscrito || "" } }, deRaya: !!a._deRaya });
+      ...(general ? { generalQue: dr?.general?.que || "general", ...(dr?.general?.maquina ? { maquina: dr.general.maquina } : {}) } : {}),
+      ...(dr?.ausencia ? { ausencia: dr.ausencia } : {}), ...(dr?.sinDias ? { sinDias: true } : {}),
+      actividad: a.tipo || "", momento: momentoDe(a), fuente: { tipo: a.tipo, _deRaya: { cultivoEscrito: a._deRaya?.cultivoEscrito || "" } }, deRaya: !!a._deRaya,
+      // Para el reporte completo: quién, cuántas jornadas (días de una persona; una cuadrilla «17X350» son 17) y qué insumos.
+      persona: a.trabajadorNombre || a.trabajador || "", jornadas: jornadasDe(a, mo), insumos: insumosDe(a.insumos),
+      escrito: dr?.escrito || "", porque: dr?.porque || dr?.corregida?.porque || "" });
   }
-  for (const e of delRancho(data.egresos || [])) if (e.parcelaId) r.push({ id: e.id, tipo: "costo", monto: Number(e.monto) || 0, fecha: e.fecha, que: { otros: Number(e.monto) || 0 }, cultivo: "", parcelaId: e.parcelaId, actividad: e.concepto || "", momento: { momento: "cultivo", por: "gasto" } });
+  const aplicaciones = new Map((data.aplicaciones || []).map(x => [x.id, x]));
+  for (const e of delRancho(data.egresos || [])) if (e.parcelaId) {
+    const ap = e.aplicacionId ? aplicaciones.get(e.aplicacionId) : null;
+    r.push({ id: e.id, tipo: "costo", monto: Number(e.monto) || 0, fecha: e.fecha, que: ap ? { insumos: Number(e.monto) || 0 } : { otros: Number(e.monto) || 0 }, cultivo: ap ? nombreDelCultivo(ap.cultivo) : "", parcelaId: e.parcelaId,
+      siembraId: ap?.siembraId || null, actividad: ap ? (ap.tipo ? `Aplicación: ${ap.tipo}` : "Aplicación") : e.concepto || "", momento: { momento: "cultivo", por: "gasto" },
+      insumos: ap ? insumosDe((ap.productos || []).map(p => ({ nombre: p.nombre, cantidad: p.total, unidad: String(p.unidad || "").replace(/\/ha$/, ""), costo: p.costoUnit != null ? (Number(p.costoUnit) || 0) * (Number(p.total) || 0) : null }))) : [],
+      categoria: e.categoria || "" });
+  }
   for (const c of data.compras || []) if (c.estado === "aprobada" && c.parcelaId) r.push({ id: c.id, tipo: "costo", monto: Number(c.monto) || 0, fecha: c.fecha, que: { otros: Number(c.monto) || 0 }, cultivo: "", parcelaId: c.parcelaId, actividad: "Compra", momento: { momento: "cultivo", por: "gasto" } });
   for (const g of delRancho(data.ingresos || [])) if (g.parcelaId || g.cultivo) r.push({ id: g.id, tipo: "ingreso", monto: Number(g.monto) || 0, fecha: g.fecha, cultivo: nombreDelCultivo(g.cultivo), parcelaId: g.parcelaId || null, actividad: g.concepto || "" });
   return r.filter(x => x.monto && x.fecha);
@@ -170,7 +211,8 @@ export function renglonesConCiclo(registros = [], { siembras = [] } = {}) {
     if (!partes.length) { partidos.push({ ...x, cultivo: "", monto: x.monto, como: "sin cultivo" }); continue; }
     const montos = partes.length === 1 ? [x.monto] : repartirDinero(x.monto, partes.map(p => p.parte));
     partes.forEach((p, i) => { const mm = p.como === "preparación de tierras" || !x.fuente ? { momento: p.momento, por: x.momento?.por } : momentoDe(x.fuente, p.cultivo);
-      partidos.push({ ...x, porDecir: mm.por === "por_decir", cultivo: p.cultivo, como: p.como, monto: montos[i], momento: mm.momento, partes: partes.length,
+      const reparte = partes.length > 1 ? { jornadas: Math.round((x.jornadas || 0) * p.parte * 100) / 100, insumos: (x.insumos || []).map(z => ({ ...z, cantidad: Math.round(z.cantidad * p.parte * 1000) / 1000, costo: z.costo == null ? null : Math.round(z.costo * p.parte * 100) / 100 })) } : {};
+      partidos.push({ ...x, ...reparte, porDecir: mm.por === "por_decir", cultivo: p.cultivo, como: p.como, monto: montos[i], momento: mm.momento, partes: partes.length,
       que: partes.length === 1 ? x.que : Object.fromEntries(Object.entries(x.que || {}).map(([k, v]) => [k, repartirDinero(v, partes.map(q => q.parte))[i]])) }); });
   }
   const temps = temporadas(partidos.filter(r => r.cultivo));
@@ -185,7 +227,7 @@ export function renglonesConCiclo(registros = [], { siembras = [] } = {}) {
 }
 
 export function ciclosDelRancho(registros = [], { siembras = [], mes = null } = {}) {
-  const ciclos = new Map(), sinCultivo = { costo: 0, ingresos: 0, n: 0, enBodega: 0, general: 0, sinLugar: 0, conParcela: 0 };
+  const ciclos = new Map(), sinCultivo = { costo: 0, ingresos: 0, n: 0, enBodega: 0, general: 0, sinLugar: 0, conParcela: 0, apartados: {} };
   let costo = 0, ingresos = 0;
   for (const r of renglonesConCiclo(registros, { siembras })) {
     if (mes && String(r.fecha).slice(0, 7) !== mes) continue;
@@ -195,6 +237,7 @@ export function ciclosDelRancho(registros = [], { siembras = [], mes = null } = 
     if (!c) {
       sinCultivo[campo] = sumarDinero(sinCultivo[campo], r.monto); sinCultivo.n++;
       if (campo === "costo") { const k = r.general ? "general" : r.parcelaId ? "conParcela" : r.enBodega ? "enBodega" : "sinLugar"; sinCultivo[k] = sumarDinero(sinCultivo[k], r.monto); }
+      const ap = apartadoDe(r); sinCultivo.apartados[ap] = sumarDinero(sinCultivo.apartados[ap] || 0, r.monto);
       continue;
     }
     if (!ciclos.has(c.clave)) ciclos.set(c.clave, { ...c, cultivo: r.cultivo, costo: 0, ingresos: 0, momentos: Object.fromEntries(Object.keys(MOMENTOS).map(k => [k, 0])),

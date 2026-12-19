@@ -4,7 +4,7 @@
 // se acomoda (subtotales de lo que ya está en la misma tabla). La pinta `<HojaPdf>` (piezas.jsx) y se guarda como PDF
 // desde la ventana de imprimir del teléfono o la computadora.
 import { sumarDinero } from "./calculos.js";
-import { MOMENTOS_DEL_CICLO } from "./ciclosDelRancho.js";
+import { APARTADOS, MOMENTOS_DEL_CICLO } from "./ciclosDelRancho.js";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export const mesEnPalabras = (mes) => { const [a, m] = String(mes || "").split("-"); return m ? `${MESES[Number(m) - 1]} de ${a}` : ""; };
@@ -26,7 +26,7 @@ export function hojaDeCiclos(R0, { nombreParcela = (id) => id, periodo = "Todo l
     for (const c of cs) filas.push([c.nombre, c.primero === c.ultimo ? dia(c.primero) : `${dia(c.primero)} – ${dia(c.ultimo)}`, $(c.costo), $(c.ingresos), $(c.utilidad)]);
     if (cs.length > 1) filas.push({ subtotal: true, celdas: [`Total ${cu}`, "", $(sumarDinero(...cs.map(c => c.costo))), $(sumarDinero(...cs.map(c => c.ingresos))), $(sumarDinero(...cs.map(c => c.utilidad)))] });
   }
-  if (R.sinCultivo.costo || R.sinCultivo.ingresos) filas.push(["Sin cultivo", "", $(R.sinCultivo.costo), $(R.sinCultivo.ingresos), $(sumarDinero(R.sinCultivo.ingresos, -R.sinCultivo.costo))]);
+  if (R.sinCultivo.costo || R.sinCultivo.ingresos) filas.push(["De ningún ciclo (general, ausencias…)", "", $(R.sinCultivo.costo), $(R.sinCultivo.ingresos), $(sumarDinero(R.sinCultivo.ingresos, -R.sinCultivo.costo))]);
   secciones.push({ titulo: "Resumen", tabla: { columnas: [{ t: "Ciclo" }, { t: "Fechas" }, { t: "Costo", num: true }, { t: "Ingresos", num: true }, { t: "Resultado", num: true }], filas,
     total: ["Total", "", $(R.costo), $(R.ingresos), $(R.utilidad)] } });
   // 2. Por momento: preparación, campo, cosecha, postcosecha.
@@ -50,8 +50,8 @@ export function hojaDeCiclos(R0, { nombreParcela = (id) => id, periodo = "Todo l
   }
   // 5. Sin cultivo, desglosado.
   if (R.sinCultivo.costo) {
-    const s = R.sinCultivo, f = [["Trabajo general", $(s.general)], ["Sin parcela ni cultivo escrito", $(s.sinLugar)], ["En parcelas sin ciclo esas fechas", $(s.conParcela)], ["En bodega sin cultivo", $(s.enBodega)]].filter(r => r[1].dinero);
-    secciones.push({ titulo: "Sin cultivo", tabla: { columnas: [{ t: "Qué es" }, { t: "Costo", num: true }], filas: f, total: ["Total", $(s.costo)] }, notas: ["No se reparte entre los ciclos."] });
+    const s = R.sinCultivo, f = Object.entries(s.apartados || {}).filter(([k, v]) => v && k !== "ventas").sort((a, b) => b[1] - a[1]).map(([k, v]) => [APARTADOS[k], $(v)]);
+    secciones.push({ titulo: "Lo que no es de ningún ciclo", tabla: { columnas: [{ t: "Qué es" }, { t: "Costo", num: true }], filas: f, total: ["Total", $(s.costo)] }, notas: ["No se reparte entre los ciclos."] });
   }
   return { titulo, periodo, secciones, notas: [
     "El ajo va de agosto a julio: la cosecha y la postcosecha al ciclo que se cosechó; la semilla y la preparación al que empieza. Los demás cultivos, una temporada por año, de su primera siembra o almácigo; lo de cosecha de principio de año es de la temporada del año anterior. Una venta va al ciclo que se cosechó.",

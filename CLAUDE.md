@@ -1667,6 +1667,21 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   concepto). `armarReporte` dice si los grupos suman exacto el total (`cuadra`). Los diseños se guardan en el aparato
   (`LLAVES.reportesGuardados`) y salen en PDF con `hojaDelDiseno` + `HojaPdf`. «Sin cultivo» va siempre al final.
   Recorrido: `pruebas/ciclo_ajo_navegador.py` (24).
+- **`src/textoDeRaya.js`: LO ESCRITO A MANO EN LA RAYA (Luis, 18 dic: «aflojar frijol… dice sin cultivo… G01 es reparar…
+  incapacidades escritas diferente… aparta chiles es seleccionar los chiles, postcosecha… acomódalo»).** Un día sin clave
+  conocida se lee por su VERBO (`actividadDeTexto`: Aflojar, Echar tierra, Poner/Quitar hilo, Sacar estacas, Seleccionar
+  chiles…; GO1/G01 = Reparar maquinaria con la máquina en `_general.maquina`; tarimas, chofer, inventario, mandados =
+  general; pastura = ganado), las ausencias con UN nombre (`ausenciaDeTexto`), el LUGAR escrito dentro (`lugarEnTexto`:
+  pegado «AJOSDJ3», cortado «NARAN 1» = Naranjo 1) y el CULTIVO escrito dentro (`cultivoEnTexto`: FRI, PINTOS, CH al
+  final, T/M con lo dicho en Claves). En una parcela sin ciclo en el Calendario, el cultivo que la raya escribió AHÍ esas
+  semanas (`cultivoDeParcela`, ahora también con lo escrito a mano; si había dos cultivos, no se escoge). Un número suelto
+  sólo es la clave sin A si va primero («NARAN 1» no es A01). Los momentos de esos verbos están en `MOMENTO_DE`.
+  **Lo que no es de ningún ciclo dice qué es** (`APARTADOS`, `apartadoDe` en `ciclosDelRancho.js`): mantenimiento,
+  ganado, trabajo general, ausencias pagadas, pagos sin día escrito, bodega o parcela sin cultivo dicho, sin lugar. Nunca
+  «sin cultivo» a secas. **El reporte completo** (`EXTRAS` en `disenador.js`): jornadas (día de una persona; la cuadrilla
+  escrita dice cuántas; las ausencias no son jornada), mano de obra por jornada, lo aplicado (producto, cantidad y costo,
+  de las aplicaciones con producto del almacén: `registrosDe` trae `insumos`), quién y cómo venía escrito; dimensión
+  `persona`. Prueba: `textoDeRaya.test.js`; recorrido `ciclo_ajo` (26).
 - **Una venta cobrada en especie o «contra deuda» no es dinero que entra** (`COBROS_SIN_DINERO`): cuenta en el
   resultado y no en el flujo (`ventasSinDinero`).
 - **Banco, Socios y ¿Alcanza? NO son del encargado** (Luis, 22 nov; hoja 54 instalada): fuera de su menú y de sus

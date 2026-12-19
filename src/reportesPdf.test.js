@@ -22,7 +22,7 @@ test("el_pdf_por_ciclo_trae_las_mismas_cifras_que_la_pantalla_sin_sumar_nada_nue
   assert.equal(sumaFilas, R.costo, "los renglones (sin subtotales) suman el total");
   assert.ok(resumen.filas.some(f => !Array.isArray(f) && f.subtotal), "dos ciclos de ajo llevan su subtotal");
   assert.ok(h.secciones.some(s => s.titulo === "Ajo 2025-2026" && s.tabla.filas.some(f => f[0] === "Parcela Uno")));
-  assert.ok(h.secciones.some(s => s.titulo === "Sin cultivo"));
+  assert.ok(h.secciones.some(s => s.titulo === "Lo que no es de ningún ciclo"));
   assert.match(h.notas.join(" "), /suma exacto/);
 });
 

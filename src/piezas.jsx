@@ -18,7 +18,7 @@ import { necesidadDeLaSemana } from "./pagos.js";
 import { costoDelMes } from "./cierreMes.js";
 import { estadoDeCompra, repartoDeCompras, esParaAlmacen, seguimientoDeCompras } from "./compras.js";
 import { parteDe, cosechaPorTemporada } from "./ciclos.js";
-import { ciclosDelRancho, registrosDe, ciclosDeParcela, renglonesConCiclo, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO } from "./ciclosDelRancho.js";
+import { ciclosDelRancho, registrosDe, ciclosDeParcela, renglonesConCiclo, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO, APARTADOS } from "./ciclosDelRancho.js";
 import { catalogoDeClaves } from "./claves.js";
 import { fmtPdf, hojaDeCiclos } from "./reportesPdf.js";
 import { resultadoDelRancho, flujoDeEfectivo } from "./resultado.js";
@@ -2084,8 +2084,8 @@ export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "
         </div>
       ))}
       {(R.sinCultivo.costo !== 0 || R.sinCultivo.ingresos !== 0) && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}>
-        <b>Sin cultivo: {fmt(R.sinCultivo.costo)}{R.sinCultivo.ingresos ? ` de costos y ${fmt(R.sinCultivo.ingresos)} de ingresos` : ""}.</b>{" "}
-        {[R.sinCultivo.general ? `trabajo general ${fmt(R.sinCultivo.general)}` : "", R.sinCultivo.sinLugar ? `sin parcela ni cultivo escrito ${fmt(R.sinCultivo.sinLugar)}` : "", R.sinCultivo.conParcela ? `en parcelas sin ciclo esas fechas ${fmt(R.sinCultivo.conParcela)}` : "", R.sinCultivo.enBodega ? `en bodega sin cultivo ${fmt(R.sinCultivo.enBodega)}` : ""].filter(Boolean).join(" · ")}. No se reparte entre los ciclos.
+        <b>Lo que no es de ningún ciclo: {fmt(R.sinCultivo.costo)}{R.sinCultivo.ingresos ? ` de costos y ${fmt(R.sinCultivo.ingresos)} de ingresos` : ""}.</b>{" "}
+        {Object.entries(R.sinCultivo.apartados || {}).filter(([k, v]) => v && k !== "ventas").sort((a, b) => b[1] - a[1]).map(([k, v]) => `${APARTADOS[k].charAt(0).toLowerCase()}${APARTADOS[k].slice(1)} ${fmt(v)}`).join(" · ")}. No se reparte entre los ciclos.
       </div>}
       {R.fijas.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{R.fijas.length === 1 ? "Una parcela no tiene" : `${R.fijas.length} parcelas no tienen`} ningún ciclo registrado ({R.fijas.slice(0, 6).map(p => p.nombre).join(", ")}): se usa el cultivo anotado en la parcela para todas sus fechas.</div>}
       <div className="text-xs text-muted" style={{ marginTop: 6 }}>

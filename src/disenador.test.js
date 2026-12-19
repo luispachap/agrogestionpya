@@ -55,3 +55,27 @@ test("solo_los_totales_no_trae_grupos_y_los_periodos_dicen_sus_fechas", () => {
   assert.equal(periodoDe("mes_pasado", "2026-03-10").hasta, "2026-02-28");
   assert.equal(opcionesDe(R).actividades[0].nombre, "Riego", "las actividades se ofrecen de la que más pesa a la que menos");
 });
+
+test("el_reporte_completo_trae_jornadas_y_lo_aplicado_con_su_cantidad_y_costo", () => {
+  const data = {
+    actividadesContables: [
+      { id: "r1", fecha: "2026-09-02", tipo: "Riego", parcelaId: "p1", costoMO: 500, trabajadorNombre: "UNO", _deRaya: { escrito: "A16 RA4" } },
+      { id: "r2", fecha: "2026-09-03", tipo: "Deshierbe", parcelaId: "p1", costoMO: 3500, _deRaya: { cuenta: { personas: 10, precio: 350 } } },
+      { id: "r3", fecha: "2026-09-04", tipo: "Vacaciones", costoMO: 400, _deRaya: { ausencia: "Vacaciones" } },
+    ],
+    egresos: [{ id: "e1", fecha: "2026-09-05", categoria: "insumos", monto: 900, parcelaId: "p1", aplicacionId: "ap1", deInventario: true }],
+    aplicaciones: [{ id: "ap1", tipo: "Fumigación", parcelaId: "p1", cultivo: "Ajo", productos: [{ nombre: "Producto A", total: 3, unidad: "l/ha", costoUnit: 300 }] }],
+    siembras: [{ id: "s1", parcelaId: "p1", cultivoNombre: "Ajo", fechaSiembra: "2026-08-20" }],
+  };
+  const rs = renglonesConCiclo(registrosDe(data), { siembras: data.siembras });
+  const rep = armarReporte(rs, { periodo: "todo", agrupar: ["parcela", "actividad"], detalle: "renglones", extras: ["jornadas", "porJornada", "insumos", "quien", "escrito"] }, { hoy: "2026-12-18", nombreParcela: () => "Rancho 4" });
+  assert.equal(rep.total.costo, 5300); assert.ok(rep.cuadra);
+  assert.equal(rep.total.jornadas, 11, "un día de la raya es una jornada, una cuadrilla «10X350» son sus 10 personas, las vacaciones no");
+  assert.equal(rep.total.porJornada, 363.64);
+  assert.deepEqual(rep.total.aplicado, [{ nombre: "Producto A", unidad: "l", cantidad: 3, costo: 900, sinPrecio: 0 }]);
+  const p = rep.grupos.find(g => g.nombre === "Rancho 4");
+  assert.ok(p.grupos.some(g => g.nombre === "Aplicación: Fumigación"));
+  assert.equal(rep.grupos.find(g => g.clave === "~ausencia").nombre, "Ausencias pagadas (vacaciones, incapacidad, festivos)");
+  const h = hojaDelDiseno(rep), texto = JSON.stringify(h);
+  assert.ok(texto.includes("Jornadas") && texto.includes("Producto A") && texto.includes("A16 RA4") && texto.includes("UNO"));
+});

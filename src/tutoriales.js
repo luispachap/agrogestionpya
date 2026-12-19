@@ -446,8 +446,8 @@ export const TUTORIALES = {
     ],
   },
   reportes: {
-    version: 4, titulo: "Reportes",
-    cambios: { 4: "Pestaña nueva, Diseñar un reporte: escoges el periodo, qué entra (cultivo, ciclo, parcela, actividad), cómo se agrupa y cuánto detalle. Se guarda y sale en PDF.", 2: "Pestaña nueva, Por ciclo. Y el cierre de mes dice lo de ese mes separado por ciclo.", 3: "Por cultivo ya sale por ciclo (antes juntaba todo el ajo en un año). Y el botón PDF saca el reporte con el formato de Agroselectos: logo, periodo y tablas, para guardarlo o mandarlo." },
+    version: 5, titulo: "Reportes",
+    cambios: { 5: "El reporte puede ser completo: en Agregar al reporte se escogen las jornadas, la mano de obra por jornada, lo aplicado (producto, cantidad y costo), quién lo hizo y cómo venía escrito. Lo que no es de ningún ciclo ya dice qué es: mantenimiento, ausencias, trabajo general…", 4: "Pestaña nueva, Diseñar un reporte: escoges el periodo, qué entra (cultivo, ciclo, parcela, actividad), cómo se agrupa y cuánto detalle. Se guarda y sale en PDF.", 2: "Pestaña nueva, Por ciclo. Y el cierre de mes dice lo de ese mes separado por ciclo.", 3: "Por cultivo ya sale por ciclo (antes juntaba todo el ajo en un año). Y el botón PDF saca el reporte con el formato de Agroselectos: logo, periodo y tablas, para guardarlo o mandarlo." },
     pasos: [
       { titulo: "Diseñar un reporte", texto: "Escoge el periodo, qué entra y cómo se agrupa (por actividad, ciclo, parcela, mes…). Abajo se ve cómo queda; guárdalo o sácalo en PDF." },
       { titulo: "Por cultivo y por parcela", texto: "El costo de cada temporada, con lo directo y lo que le toca de lo indirecto." },

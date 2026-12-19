@@ -45,9 +45,18 @@ export const MOMENTO_DE = {
   riego: "cultivo", deshierbe: "cultivo", fertilizacion: "cultivo", "control de plagas": "cultivo", fumigar: "cultivo",
   siembra: "cultivo", plantar: "cultivo", cultivar: "cultivo",
   almacigos: "preparacion", "hacer almacigos": "preparacion",   // Luis, 18 dic: la hechura de la planta abre el ciclo
+  // Lo escrito a mano en la raya, leído por su verbo (textoDeRaya.js; Luis, 18 dic: «aflojar frijol»… «aparta chiles es
+  // seleccionar los chiles, postcosecha»). Aflojar es arrancar la mata: cosecha. Poner hilo y estacas, echar tierra y
+  // hacer zanja es el campo; quitarlos es lo último de la temporada (postcosecha); cortar estacas, surcar y traer la
+  // planta es antes de plantar. Llevar a vender o limpiar, acarrear, arpillar y encostalar es lo cosechado.
+  aflojar: "cosecha", "seleccionar chiles": "postcosecha", "echar tierra": "cultivo", "poner hilo": "cultivo", "poner estacas": "cultivo",
+  "hacer zanja": "cultivo", "quitar hilo": "postcosecha", "sacar estacas": "postcosecha", "juntar estacas": "postcosecha", "acomodar estacas": "postcosecha",
+  "cortar estacas": "preparacion", surcar: "preparacion", "traer planta": "preparacion", "sacar semilla": "postcosecha", "sacar semilla de chile": "postcosecha",
+  "llevar a vender o limpiar": "postcosecha", acarrear: "postcosecha", arpillar: "postcosecha", encostalar: "postcosecha",
 };
 // Lo que el campo trae y no es del cultivo: no se le pregunta momento a nadie.
-const SIN_MOMENTO = new Set(["supervisar", "albanileria", "reparar", "arreglar maquinaria", "traer partes maquinaria", "alimentar", "acomodar caminos", "flete", "pago de la semana", "trabajo", "vacaciones", "falta justificada", "falta injustificada"]);
+const SIN_MOMENTO = new Set(["supervisar", "albanileria", "reparar", "arreglar maquinaria", "traer partes maquinaria", "alimentar", "acomodar caminos", "flete", "pago de la semana", "trabajo", "vacaciones", "falta justificada", "falta injustificada",
+  "pago sin dias escritos", "aguinaldo", "incapacidad", "dia festivo", "permiso", "reparar maquinaria", "reparar tarimas", "baterias", "pastura y ganado", "chofer", "inventario", "limpiar el rancho", "mandados", "traer insumos"]);
 
 export const esAjo = (cultivo) => /^p?ajo|^paj$/.test(claveDe(cultivo).replace(/\s+/g, ""));
 

@@ -1,0 +1,126 @@
+// LO ESCRITO A MANO EN LA RAYA, LEÍDO COMO LO LEERÍA ALGUIEN DEL RANCHO (Luis, 18 dic: «hay actividades que dicen aflojar
+// frijol y la parcela donde fue y dice sin cultivo… G01 es reparar… seguido del vehículo… incapacidades escritas diferente…
+// aparta chiles es seleccionar los chiles, postcosecha… revisa lo que pones como que no tiene categoría y acomódalo»).
+//
+// Un día de la raya que NO trae clave conocida trae texto libre: «AFLOJA FRIJOL RA51», «ECHA TIERRA GU1 CH»,
+// «GO1 TRAC ALTO», «INCAPASITADO». De ese texto salen, por separado:
+//   · la ACTIVIDAD con su nombre de siempre (`actividadDeTexto`): el verbo manda («AFLOJA» → Aflojar), y lo que es del
+//     rancho y no de un cultivo (reparar maquinaria, tarimas, chofer, mandados, pastura) se marca como GENERAL;
+//   · las AUSENCIAS pagadas escritas como venga («VACASIONES», «ICAPACITADO», «DIA 1 DEL AÑO») con un solo nombre;
+//   · el LUGAR escrito dentro (`lugarEnTexto`): una ubicación ya dicha en «Claves de las rayas», aunque venga pegada
+//     («AJOSDJ3») o cortada («NARAN 1» = Naranjo 1);
+//   · el CULTIVO escrito dentro (`cultivoEnTexto`): «FRIJOL», «FRI», «PINTOS», «CHI», «T/M» (con lo que ya dice el
+//     catálogo de claves: TM = Tomatillo morado).
+// Sólo LEE: lo escrito no cambia (`_deRaya.escrito`) y cada renglón dice que se leyó del texto. Lo que no se reconoce
+// se queda escrito como venía (no se inventa).
+import { canonica, normalizarClave } from "./claves.js";
+
+const plano = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+
+// Las ausencias pagadas, como se escriban.
+const AUSENCIAS = [
+  [/^(DE )?VA?CA?[CS]I?[OÓ]?NE?S|^VAC\b|^VACACI/, "Vacaciones"],
+  [/^I?N?C?A?PA[CS]ITAD|^INCA|^IN CA|^ICAPA|^INAPA|^INCAP/, "Incapacidad"],
+  [/^D[IÍ]A (PRIMERO|1)\b|^FESTIVO|^DIA FESTIVO/, "Día festivo"],
+  [/^PERMISO/, "Permiso"],
+];
+export function ausenciaDeTexto(texto) {
+  const t = plano(texto);
+  for (const [re, n] of AUSENCIAS) if (re.test(t)) return n;
+  return "";
+}
+
+// Lo que es del rancho y no de un cultivo. «GO1»/«G01» = reparar (lo que sigue es la máquina o la cosa).
+const GENERALES = [
+  [/^G[O0]\s?1\b|^G[O0]1/, "Reparar maquinaria", "mantenimiento"],
+  [/\bTARIMA/, "Reparar tarimas", "mantenimiento"],
+  [/^[VB]ATER[IÍ]A/, "Baterías", "mantenimiento"],
+  [/^(ARREGLA|REPARA)(?! [CS]IN?TILLA)/, "Reparar", "mantenimiento"],
+  [/PASTURA|^ORDE[NÑ]|^ALIMENTA (EL )?GANADO/, "Pastura y ganado", "ganado"],
+  [/^CHOFER/, "Chofer", "general"],
+  [/^INVENTARIO/, "Inventario", "general"],
+  [/^LIMPIA (EL )?RANCHO/, "Limpiar el rancho", "general"],
+  [/\bAL? DOC(TOR)?\b|^MANDADO/, "Mandados", "general"],
+  [/^TRAE (FERT|INSUM|VENENO|ABONO)|^TRAE FERTE/, "Traer insumos", "general"],
+];
+
+// Las actividades por su verbo. Nombre de siempre + momento cuando el verbo lo dice (`cicloAgricola.js` lo lee igual).
+const VERBOS = [
+  [/^AFLOJ/, "Aflojar"],
+  [/^APART/, "Seleccionar"],
+  [/^ECH(A|AN|O)? TIERRA/, "Echar tierra"],
+  [/^QU?[IU]?TA HILO|^QUTA HILO/, "Quitar hilo"],
+  [/^PON[EI]N? HILO/, "Poner hilo"],
+  [/^SAC?A? ESTA?C|^SAC ESTAC/, "Sacar estacas"],
+  [/^JUNTA ESTAC/, "Juntar estacas"],
+  [/^PON[EI]N? ESTAC/, "Poner estacas"],
+  [/^ACOMODA ESTAC/, "Acomodar estacas"],
+  [/^CORTA ESTAC/, "Cortar estacas"],
+  [/^SACA (SEM|SAM)/, "Sacar semilla"],
+  [/^ARPILL/, "Arpillar"],
+  [/^A[C0-9]?[C1]?R+E[AO]|^ACARR/, "Acarrear"],
+  [/^JUNTA/, "Juntar"],
+  [/^ENCOSTAL/, "Encostalar"],
+  [/^LL[AE]V[AEO]R?\b|^VA A DEJAR/, "Llevar a vender o limpiar"],
+  [/^HACE [SZ]ANJA|^[SZ]ANJE/, "Hacer zanja"],
+  [/^SURCA/, "Surcar"],
+  [/^FUE POR PLANTA|^TRAE PLANTA/, "Traer planta"],
+  [/^SACA AGUA/, "Sacar agua"],
+  [/^CARGA/, "Cargar"],
+];
+
+export function actividadDeTexto(texto) {
+  const t = plano(texto); if (!t) return null;
+  const aus = ausenciaDeTexto(t);
+  if (aus) return { nombre: aus, clase: "ausencia" };
+  for (const [re, nombre, que] of GENERALES) if (re.test(t)) {
+    const maquina = nombre === "Reparar maquinaria" ? t.replace(/^G[O0]\s?1\s*/, "").trim() : "";
+    return { nombre, clase: "general", que, ...(maquina ? { maquina: maquina.charAt(0) + maquina.slice(1).toLowerCase().replace(/\bcavina\b/g, "cabina") } : {}) };
+  }
+  for (const [re, nombre] of VERBOS) if (re.test(t)) {
+    if (nombre === "Seleccionar" && cultivoEnTexto(t) === "Chile") return { nombre: "Seleccionar chiles", clase: "trabajo" };
+    if (nombre === "Sacar semilla" && cultivoEnTexto(t) === "Chile") return { nombre: "Sacar semilla de chile", clase: "trabajo" };
+    return { nombre, clase: "trabajo" };
+  }
+  return null;
+}
+
+// El cultivo escrito dentro del texto (cualquier palabra). «CH» sola al final es chile («ECHA TIERRA GU1 CH»).
+const CULTIVO_PALABRA = [[/^(AJ|9J|2J|PAJ)OS?$|^AJOS?/, "Ajo"], [/^CH(I|IL|ILE|ILES|LES)$|^CHILE/, "Chile"], [/^FR?I?J?OL$|^FRI$|^FRJ|^FIJOL$|^PINTOS?$/, "Frijol"],
+  [/^MAIZ$|^MAB$/, "Maíz"], [/^T\/?M$|^TOMATILL/, "Tomatillo"], [/^CEBOLL/, "Cebolla"], [/^JITOMAT|^TOMATES?$/, "Jitomate"]];
+export function cultivoEnTexto(texto, catalogo = new Map()) {
+  const palabras = plano(texto).split(" ").filter(Boolean);
+  for (let i = 0; i < palabras.length; i++) {
+    const w = palabras[i].replace(/[.,;]+$/, "");
+    const e = catalogo.get(normalizarClave(w.replace(/\//g, "\\")).clave) || catalogo.get(normalizarClave(w.replace(/[/\\]/g, "")).clave);
+    if (e?.clase === "cultivo" && e.significado) return e.significado;
+    for (const [re, n] of CULTIVO_PALABRA) if (re.test(w)) return n;
+    if (w === "CH" && i === palabras.length - 1 && i > 0) return "Chile";
+    const pegado = w.match(/^(AJOS?|FRIJOL|CHILES?)([A-Z]{2,3}\d)$/); if (pegado) return cultivoEnTexto(pegado[1], catalogo);
+  }
+  return "";
+}
+
+// El lugar escrito dentro del texto: una ubicación del catálogo (o una ligada a parcela), entera, pegada a la palabra de
+// antes («AJOSDJ3»), o cortada con su número aparte («NARAN 1» → Naranjo 1, «NARANJO 2» → NA2/NJ2).
+export function lugarEnTexto(texto, catalogo = new Map(), ligas = new Map()) {
+  const palabras = plano(texto).split(" ").filter(Boolean);
+  const esLugar = (k) => { if (!k) return ""; const c = canonica(k, catalogo), e = catalogo.get(c); return (e?.clase === "ubicacion" || ligas.has(c)) && c !== "BOD" ? c : ""; };
+  const ubicaciones = [...catalogo.entries()].filter(([k, e]) => e.clase === "ubicacion" && k !== "BOD").map(([k, e]) => ({ k, nombre: plano(e.significado) }));
+  for (let i = 0; i < palabras.length; i++) {
+    const w = palabras[i], sig = palabras[i + 1] || "";
+    if (/^\d+$/.test(w)) continue;
+    const directo = esLugar(normalizarClave(w).clave); if (directo && !(directo.length <= 2)) {
+      if (/^\d$/.test(sig)) { const con = ubicaciones.find(u => u.nombre === `${plano(catalogo.get(directo)?.significado)} ${sig}`); if (con) return con.k; }
+      return directo;
+    }
+    if (/^[A-Z]{4,}\d{1,2}$/.test(w)) for (const n of [2, 3]) { const m = w.match(new RegExp(`([A-Z]{${n}}\\d{1,2})$`)); const p = m && esLugar(m[1]); if (p) return p; }
+    if (w.length >= 3 && /^[A-Z]+$/.test(w)) {   // cortada: NARA, NARAN → la ubicación cuyo nombre empieza así
+      const n = /^\d$/.test(sig) ? sig : "";
+      const cand = ubicaciones.filter(u => u.nombre.split(" ")[0].startsWith(w) && u.nombre.split(" ")[0].length > w.length && (n ? u.nombre.endsWith(` ${n}`) : !/\d$/.test(u.nombre)));
+      const unicas = [...new Set(cand.map(u => canonica(u.k, catalogo)))];
+      if (unicas.length === 1) return unicas[0];
+    }
+  }
+  return "";
+}

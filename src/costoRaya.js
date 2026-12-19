@@ -26,6 +26,7 @@ import { canonica, normalizarClave, entradaEn } from "./claves.js";
 import { nombreDelCatalogo } from "./actividades.js";
 import { cultivoEn } from "./ciclos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
+import { actividadDeTexto, ausenciaDeTexto, cultivoEnTexto, lugarEnTexto } from "./textoDeRaya.js";
 
 const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
 
@@ -52,7 +53,7 @@ export function trabajoGeneralDe(d) {
   const act = plano(d?.actividad || d?.claves?.[0] || ""), texto = plano(d?.escrito?.actividad || d?.observacion || "");
   const maquina = (texto.match(/\bTRAC(?:TOR)?\b\s*(.*)$/) || [])[1];
   const queMaquina = maquina !== undefined ? `Tractor${maquina ? " " + maquina.toLowerCase().replace(/\bcavina\b/, "cabina").replace(/\bsin ca\b/, "sin cabina") : ""}` : "";
-  if (/^G[O0]/.test(act) || /^(ARREGLA|REPARA|BANDA)/.test(texto)) return { que: "mantenimiento", ...(queMaquina ? { maquina: queMaquina } : {}) };
+  if (/^G[O0]/.test(act) || /^(ARREGLA|REPARA|BANDA)(?! [CS]IN?TILLA)/.test(texto)) return { que: "mantenimiento", ...(queMaquina ? { maquina: queMaquina } : {}) };
   if (/^GA/.test(act)) return { que: "ganado" };
   return null;
 }
@@ -169,6 +170,18 @@ export function nombreDeActividad(escrita, catalogo = new Map(), fecha = null) {
   return e?.significado && e.clase !== "ubicacion" && e.clase !== "cultivo" ? nombreDelCatalogo(enPalabras(e.significado)) : c;   // y con el nombre del catálogo: «Deshierbar» es «Deshierbe»
 }
 
+// El nombre del día: la clave que una persona ya dijo; si no hay clave conocida, lo escrito leído por su verbo
+// (`textoDeRaya.js`: «AFLOJA FRIJOL RA51» → Aflojar, «GO1 TRAC ALTO» → Reparar maquinaria, «VACASIONES» → Vacaciones);
+// si tampoco, como venía.
+export function nombreDelDia(d, cd = { clave: d?.actividad || "" }, catalogo = new Map(), fecha = null) {
+  const porClave = cd.clave ? nombreDeActividad(cd.clave, catalogo, fecha) : "";
+  if (porClave && porClave !== String(cd.clave).trim()) return porClave;
+  const texto = d?.escrito?.actividad || d?.observacion || "";
+  const lt = actividadDeTexto(texto) || (cd.clave ? actividadDeTexto(cd.clave) : null);
+  if (lt) return lt.nombre;
+  return porClave || texto || "Trabajo";
+}
+
 // UNA CLAVE MAL ESCRITA SE LEE POR LO QUE ESA PERSONA HIZO ESA SEMANA (Luis, 18 dic: «busca y relaciona por lógica, AA08 ha
 // de ser que se les fue una A de más… A62 ha de ser A26 pero se fue chueco… 24 SF3 ha de ser A24… revisa con las demás
 // actividades de la misma semana a ver si coincide»). Sólo para una clave que nadie ha dicho qué es: se prueban las
@@ -183,10 +196,11 @@ export function claveDelDia(d, semana = [], catalogo = new Map()) {
     candidatas.add(k.replace(/^([A-Z])\1+/, "$1"));
     const m = k.match(/^([A-Z]+)(\d)(\d)$/); if (m) candidatas.add(`${m[1]}${m[3]}${m[2]}`);
   } else {   // sin clave leída: se busca en lo escrito («AA08 DJ1 AJOS», «24 SF3 AJOS», «INISIA A08 RA4»)
-    for (const t of String(d?.escrito?.actividad || "").toUpperCase().split(/\s+/)) {
-      if (/^\d{1,2}$/.test(t)) candidatas.add(`A${t.padStart(2, "0")}`);
+    // Un número suelto sólo es la clave sin su A si va PRIMERO («24 SF3»): «NARAN 1» es Naranjo 1, no A01.
+    String(d?.escrito?.actividad || "").toUpperCase().split(/\s+/).forEach((t, i) => {
+      if (/^\d{1,2}$/.test(t)) { if (i === 0) candidatas.add(`A${t.padStart(2, "0")}`); }
       else if (/^[A-Z]{1,3}\d{1,2}$/.test(t)) { const x = normalizarClave(t).clave; candidatas.add(x); candidatas.add(x.replace(/^([A-Z])\1+/, "$1")); }
-    }
+    });
   }
   candidatas.delete(k);
   // Una clave que SÍ se conoce, escrita dentro del renglón («SF3 A12 SINTILLA AJOS»), es la del día: sólo se leyó mal la columna.
@@ -205,10 +219,14 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   const cultivoDeParcela = (pid, fecha) => {
     const c = cultivoEn(siembras, pid, fecha); if (c.cultivo) return c.cultivo;
     const m = (f, n) => new Date(Date.parse(f) + n * 864e5).toISOString().slice(0, 10);
-    const r = deLaRaya.filter(x => x.parcelaId === pid && m(x.desde, -30) <= fecha && fecha <= m(x.hasta, 30));
-    return r.length === 1 ? r[0].cultivo : "";
+    const cerca = (x) => m(x.desde, -30) <= fecha && fecha <= m(x.hasta, 30);
+    // Primero lo escrito con el lugar exacto; si no, lo escrito con el lugar sin número que la incluye (NARANJO).
+    for (const r of [deLaRaya.filter(x => x.parcelaId === pid && cerca(x)), deLaRaya.filter(x => (x.parcelaIds || []).includes(pid) && cerca(x))]) {
+      const cs = [...new Set(r.map(x => x.cultivo))]; if (cs.length === 1) return cs[0]; if (cs.length > 1) return "";
+    }
+    return "";
   };
-  const ctx = { catalogo, ligas, existe: new Set(parcelas.map(p => p.id)), nombre: new Map(parcelas.map(p => [p.id, p.nombre])), cultivoDeParcela };
+  const ctx = { catalogo, ligas, existe: new Set(parcelas.map(p => p.id)), nombre: new Map(parcelas.map(p => [p.id, p.nombre])), cultivoDeParcela, cultivoEnCalendario: (pid, fecha) => cultivoEn(siembras, pid, fecha).cultivo || "" };
   const pagos = historico.filter(h => h.clase === "raya_pago" && Number(h.monto) > 0);
   const dias = new Map();
   for (const h of historico) if (h.clase === "raya" && h.hoja && h.renglon) { const k = `${h.documento}|${h.hoja}|${h.renglon}`; if (!dias.has(k)) dias.set(k, []); dias.get(k).push(h); }
@@ -220,9 +238,9 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     total = sumarDinero(total, p.monto);
     const cuentan = suyos.filter(d => claseDeDia(d) !== "falta");
     const renglon = (fecha, monto, destino, d, porque, cd = d ? claveDelDia(d, suyos, catalogo) : null) => actividades.push({
-      id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}`, fecha, tipo: d ? (nombreDeActividad(cd.clave, catalogo, fecha) || d.observacion || d.escrito?.actividad || "Trabajo") : "Pago de la semana", horas: null,
+      id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}`, fecha, tipo: d ? nombreDelDia(d, cd, catalogo, fecha) : (porque && /aguinaldo/i.test(porque) ? "Aguinaldo" : "Pago sin días escritos"), horas: null,
       trabajadorNombre: p.contraparte, insumos: [], costoInsumos: 0, costoMaq: 0, costoMO: monto, costoTotal: monto, ...destino,
-      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", clave: d?.actividad || "", ...(cd?.corregida ? { corregida: cd.corregida } : {}), lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}) } });
+      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", clave: d?.actividad || "", ...(cd?.corregida ? { corregida: cd.corregida } : {}), lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}), ...(destino._ausencia ? { ausencia: destino._ausencia } : {}), ...(destino._delTexto ? { delTexto: destino._delTexto } : {}), ...(!d ? { sinDias: true } : {}) } });
     // Un renglón cuyos días dicen «PRESTAMO» es dinero prestado, no trabajo: no es costo. Uno que dice «AGUINALDO» es una
     // prestación: costo de personal, pero de ninguna parcela.
     const texto = suyos.map(d => plano(d.observacion || d.escrito?.actividad || "")).join(" ");
@@ -240,7 +258,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     const partes = repartirDinero(pagado, conImporte ? importes.map(x => x.monto) : cuentan.map(() => 1));
     cuentan.forEach((d, i) => {
       const clase = claseDeDia(d);
-      if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
+      if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null, _ausencia: ausenciaDeTexto(d.observacion || d.escrito?.actividad || "") || (plano(d.actividad) === "VAC" ? "Vacaciones" : "Ausencia pagada") }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
       const x = destinoDe(d, ctx), im = importes[i];
       if (im.partes.length) x.destino._cuenta = im.partes.length === 1 ? { personas: im.partes[0].n, precio: im.partes[0].precio, escrito: im.monto } : { piezas: im.partes, escrito: im.monto };
       renglon(d.fecha, partes[i], x.destino, d, x.porque);
@@ -250,13 +268,30 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   return { actividades, noContado, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
 }
 export function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""); }
-function destinoDe(d, { catalogo, ligas, existe, nombre, cultivoDeParcela }) {
-  const escrito = lugarDe(d), lugar = escrito ? canonica(escrito, catalogo) : "", e = lugar ? catalogo.get(lugar) : null;
+function destinoDe(d, ctx) {
+  const x = destinoSinTexto(d, ctx), texto = d.escrito?.actividad || d.observacion || "";
+  // Lo leído del texto libre (Luis, 18 dic): el cultivo escrito dentro va en el renglón para que no quede «sin cultivo».
+  const cultivoTexto = !d.cultivoEscrito && texto ? cultivoEnTexto(texto, ctx.catalogo) : "";
+  if (cultivoTexto && !x.destino.esBodega) { x.destino.cultivo = cultivoTexto; x.destino._delTexto = { ...(x.destino._delTexto || {}), cultivo: cultivoTexto }; }
+  // En una parcela que ese día no tiene ciclo en el Calendario, el cultivo que la propia raya escribió AHÍ esas fechas
+  // (un mes antes o después): «QUITA HILO NARANJO» en las semanas de «PONE HILO NARA 1 CHI» es del chile.
+  else if (x.destino.parcelaId && !x.destino.cultivo && !d.cultivoEscrito && !ctx.cultivoEnCalendario(x.destino.parcelaId, d.fecha)) {
+    const c = ctx.cultivoDeParcela(x.destino.parcelaId, d.fecha);
+    if (c) { x.destino.cultivo = c; x.destino._delTexto = { ...(x.destino._delTexto || {}), cultivo: c, cultivoPor: "lo que la raya escribió en esa parcela esas semanas" }; }
+  }
+  return x;
+}
+function destinoSinTexto(d, { catalogo, ligas, existe, nombre, cultivoDeParcela }) {
+  const texto = d.escrito?.actividad || d.observacion || "";
+  const deColumna = lugarDe(d), enTexto = !deColumna && texto ? lugarEnTexto(texto, catalogo, ligas) : "";
+  const escrito = deColumna || enTexto, lugar = escrito ? canonica(escrito, catalogo) : "", e = lugar ? catalogo.get(lugar) : null;
   // El cultivo: lo escrito después del lugar; en texto libre («APARTA CHILES BOD»), la palabra que lo nombra.
-  const cultivo = cultivoConCatalogo(d.cultivoEscrito || "", catalogo) || plano(d.escrito?.actividad || d.observacion || "").split(" ").map(cultivoDeRaya).find(Boolean) || "";
-  const gral = trabajoGeneralDe(d);
-  if (!lugar && gral) return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__", _general: gral } };
-  if (!lugar) return { destino: { parcelaId: null }, porque: "El día no dice en qué lugar." };
+  const cultivo = cultivoConCatalogo(d.cultivoEscrito || "", catalogo) || cultivoEnTexto(texto, catalogo) || plano(texto).split(" ").map(cultivoDeRaya).find(Boolean) || "";
+  const lt = !normalizarClave(d.actividad || "").clave || !catalogo.get(canonica(normalizarClave(d.actividad || "").clave, catalogo)) ? actividadDeTexto(texto || d.actividad || "") : null;
+  const gral = trabajoGeneralDe(d) || (lt?.clase === "general" ? { que: lt.que, ...(lt.maquina ? { maquina: lt.maquina } : {}) } : null);
+  if (gral && (!lugar || lt?.clase === "general")) return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__", _general: gral } };
+  if (!lugar) return { destino: { parcelaId: null }, porque: cultivo ? `El día no dice en qué lugar; dice ${cultivo}.` : "El día no dice en qué lugar." };
+  if (enTexto) { const r = destinoSinTexto({ ...d, ubicacion: enTexto }, { catalogo, ligas, existe, nombre, cultivoDeParcela }); r.destino._delTexto = { lugar: enTexto }; return r; }
   if (lugar === "GEN" || e?.clase === "general") return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__" } };
   if (lugar === "BOD" || /BODEGA/.test(plano(e?.significado))) return cultivo ? { destino: { parcelaId: null, esBodega: true, cultivoBodega: cultivo } } : { destino: { parcelaId: null }, porque: `Trabajo en la bodega sin cultivo reconocible («${d.cultivoEscrito || "nada escrito"}»).` };
   const liga = ligas.get(lugar);
@@ -292,7 +327,10 @@ export function ciclosDeLaRaya({ historico = [], catalogo = new Map(), ligas = n
   const m = new Map();
   for (const h of historico) {
     if (h.clase !== "raya" || !h.fecha || claseDeDia(h) !== "trabajo") continue;
-    const escrito = lugarDe(h), lugar = escrito ? canonica(escrito, catalogo) : "", cultivo = cultivoConCatalogo(h.cultivoEscrito || "", catalogo);
+    // También lo escrito a mano: «PONE HILO NARA 1 CHI» dice lugar (Naranjo 1) y cultivo (chile).
+    const texto = h.escrito?.actividad || h.observacion || "";
+    const escrito = lugarDe(h) || (texto ? lugarEnTexto(texto, catalogo, ligas) : ""), lugar = escrito ? canonica(escrito, catalogo) : "";
+    const cultivo = cultivoConCatalogo(h.cultivoEscrito || "", catalogo) || (texto ? nombreDeCultivo(cultivoEnTexto(texto, catalogo)) : "");
     if (!lugar || !cultivo || lugar === "BOD" || lugar === "GEN") continue;
     const k = `${lugar}|${cultivo}`; if (!m.has(k)) m.set(k, []); m.get(k).push(h.fecha);
   }
@@ -300,7 +338,7 @@ export function ciclosDeLaRaya({ historico = [], catalogo = new Map(), ligas = n
   for (const [k, fechas] of m) {
     const [lugar, cultivo] = k.split("|"), f = [...new Set(fechas)].sort(), liga = ligas.get(lugar);
     let ini = f[0], prev = f[0], n = 1;
-    const cierra = (fin) => salen.push({ lugar, cultivo, desde: ini, hasta: fin, dias: n, parcelaId: liga?.tipo === "parcela" ? liga.parcelaId : null });
+    const cierra = (fin) => salen.push({ lugar, cultivo, desde: ini, hasta: fin, dias: n, parcelaId: liga?.tipo === "parcela" ? liga.parcelaId : null, ...(liga?.tipo === "grupo" ? { parcelaIds: liga.parcelaIds || [] } : {}) });
     for (const x of f.slice(1)) { if ((Date.parse(x) - Date.parse(prev)) / 864e5 > separacion) { cierra(prev); ini = x; n = 0; } prev = x; n++; }
     cierra(prev);
   }

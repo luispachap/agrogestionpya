@@ -10,12 +10,15 @@
 // ciclos y del cierre). Aquí sólo se FILTRA y se AGRUPA, en centavos exactos; la suma de los grupos es el total (hay prueba).
 // No escribe nada. El diseño se puede guardar en el aparato para volverlo a sacar (`LLAVES` lo guarda la pantalla).
 import { sumarDinero, sumarDias } from "./calculos.js";
-import { MOMENTOS_DEL_CICLO } from "./ciclosDelRancho.js";
+import { MOMENTOS_DEL_CICLO, APARTADOS, apartadoDe } from "./ciclosDelRancho.js";
 import { mesEnPalabras } from "./reportesPdf.js";
 
 export const DIMENSIONES = {
-  ciclo: "Ciclo", cultivo: "Cultivo", parcela: "Parcela o lugar", actividad: "Actividad", momento: "Momento del ciclo", mes: "Mes", semana: "Semana", concepto: "Concepto",
+  ciclo: "Ciclo", cultivo: "Cultivo", parcela: "Parcela o lugar", actividad: "Actividad", momento: "Momento del ciclo", mes: "Mes", semana: "Semana", concepto: "Concepto", persona: "Persona",
 };
+// Lo que se puede AGREGAR a un reporte (Luis, 18 dic: «tan completo como para decir qué se hizo en cada parcela y cuánto
+// costó cada actividad, qué se aplicó en qué cantidad y cuánto costó… un renglón de jornadas… opcionales»).
+export const EXTRAS = { jornadas: "Jornadas (días de una persona)", porJornada: "Costo por jornada", insumos: "Lo aplicado: producto, cantidad y costo", quien: "Quién lo hizo (en cada renglón)", escrito: "Cómo venía escrito (en cada renglón)" };
 export const DETALLES = { totales: "Sólo los totales", grupos: "Con sus grupos", renglones: "Con cada renglón" };
 export const CONCEPTOS = { manoDeObra: "Mano de obra", insumos: "Insumos", maquinaria: "Maquinaria", otros: "Gastos" };
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -45,13 +48,14 @@ const lunesDe = (f) => sumarDias(f, -((new Date(`${f}T12:00:00`).getDay() + 6) %
 // El valor de un renglón en una dimensión: { clave, nombre, orden }.
 function valorDe(r, dim, { nombreParcela }) {
   switch (dim) {
-    case "ciclo": return r.ciclo ? { clave: r.ciclo.clave, nombre: r.ciclo.nombre, orden: `${r.cultivo}|${r.ciclo.orden}` } : { clave: "~", nombre: "Sin cultivo", orden: "\uffff" };
-    case "cultivo": return r.cultivo ? { clave: r.cultivo, nombre: r.cultivo, orden: r.cultivo } : { clave: "~", nombre: "Sin cultivo", orden: "\uffff" };
+    case "ciclo": return r.ciclo ? { clave: r.ciclo.clave, nombre: r.ciclo.nombre, orden: `${r.cultivo}|${r.ciclo.orden}` } : sinCultivo(r);
+    case "cultivo": return r.cultivo && r.ciclo ? { clave: r.cultivo, nombre: r.cultivo, orden: r.cultivo } : sinCultivo(r);
+    case "persona": { const n = String(r.persona || "").trim(); return n ? { clave: n.toUpperCase(), nombre: n.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()), orden: n.toUpperCase() } : { clave: "~", nombre: r.tipo === "ingreso" ? "Ventas" : "Sin persona dicha", orden: "\uffff" }; }
     case "parcela": {
       if (r.parcelaId) { const n = nombreParcela(r.parcelaId); return { clave: r.parcelaId, nombre: n, orden: n }; }
-      if (r.general) return { clave: "~general", nombre: "Trabajo general", orden: "~1" };
-      if (r.enBodega) return { clave: "~bodega", nombre: "En bodega", orden: "~0" };
-      return { clave: "~", nombre: r.tipo === "ingreso" ? "Ventas sin parcela" : "Sin parcela dicha", orden: "~2" };
+      if (r.enBodega && !r.general) return { clave: "~bodega", nombre: r.cultivo ? `Bodega · ${r.cultivo}` : "En bodega", orden: "\uffff0" };
+      if (r.general || r.ausencia || r.sinDias) { const a = apartadoDe(r); return { clave: `~${a}`, nombre: APARTADOS[a], orden: `\uffff1${a}` }; }
+      return { clave: "~", nombre: r.tipo === "ingreso" ? "Ventas sin parcela" : r.cultivo ? `Sin parcela dicha · ${r.cultivo}` : "Sin parcela dicha", orden: "\uffff2" };
     }
     case "actividad": { const a = r.tipo === "ingreso" ? "Ventas" : (r.actividad || "Sin actividad dicha"); return { clave: a, nombre: a, orden: a }; }
     case "momento": { if (r.tipo === "ingreso") return { clave: "~venta", nombre: "Ventas", orden: "~" }; const k = MOMENTOS_DEL_CICLO[r.momento] ? r.momento : "cultivo"; return { clave: k, nombre: MOMENTOS_DEL_CICLO[k], orden: String(Object.keys(MOMENTOS_DEL_CICLO).indexOf(k)) }; }
@@ -60,6 +64,9 @@ function valorDe(r, dim, { nombreParcela }) {
     default: return { clave: "?", nombre: "?", orden: "?" };
   }
 }
+
+// Lo que no tiene ciclo, por su porqué (mantenimiento, ausencias…): nunca un «sin cultivo» a secas.
+const sinCultivo = (r) => { const a = apartadoDe(r); return { clave: "~", sub: a, nombre: APARTADOS[a], orden: `\uffff${a}`, _clave: `~${a}` }; };
 
 // Un renglón con «concepto» como dimensión se parte en sus conceptos (sus partes ya suman exacto el renglón).
 function porConcepto(r) {
@@ -72,7 +79,7 @@ function porConcepto(r) {
 }
 
 export const DISENO_INICIAL = { periodo: "anio", desde: "", hasta: "", agrupar: ["ciclo", "actividad"], detalle: "grupos", conceptos: false, incluir: "todo",
-  cultivos: [], ciclos: [], parcelas: [], actividades: [], momentos: [], titulo: "" };
+  cultivos: [], ciclos: [], parcelas: [], actividades: [], momentos: [], titulo: "", extras: [] };
 
 // ARMAR EL REPORTE. `renglones` = renglonesConCiclo(...). Devuelve { titulo, periodo, grupos (árbol), total, renglones, cuadra }.
 export function armarReporte(renglones = [], diseno = DISENO_INICIAL, { hoy, nombreParcela = (id) => id } = {}) {
@@ -89,25 +96,36 @@ export function armarReporte(renglones = [], diseno = DISENO_INICIAL, { hoy, nom
   const niveles = (d.agrupar || []).filter(x => DIMENSIONES[x]).slice(0, 3);
   if (niveles.includes("concepto")) rs = rs.flatMap(porConcepto);
   const val = (r, dim) => dim === "concepto" ? r._concepto : valorDe(r, dim, { nombreParcela });
-  const vacio = () => ({ costo: 0, ingresos: 0, n: 0, ...(d.conceptos ? Object.fromEntries(Object.keys(CONCEPTOS).map(k => [k, 0])) : {}) });
-  const sumar = (t, r) => { if (r.tipo === "ingreso") t.ingresos = sumarDinero(t.ingresos, r.monto); else { t.costo = sumarDinero(t.costo, r.monto); if (d.conceptos) for (const k of Object.keys(CONCEPTOS)) if (r.que?.[k]) t[k] = sumarDinero(t[k], r.que[k]); } t.n++; };
+  const ex = new Set(d.extras || []);
+  const vacio = () => ({ costo: 0, ingresos: 0, n: 0, jornadas: 0, manoDeObraJ: 0, _aplicado: new Map(), ...(d.conceptos ? Object.fromEntries(Object.keys(CONCEPTOS).map(k => [k, 0])) : {}) });
+  const sumar = (t, r) => {
+    if (r.tipo === "ingreso") t.ingresos = sumarDinero(t.ingresos, r.monto);
+    else {
+      t.costo = sumarDinero(t.costo, r.monto); if (d.conceptos) for (const k of Object.keys(CONCEPTOS)) if (r.que?.[k]) t[k] = sumarDinero(t[k], r.que[k]);
+      if (r.jornadas) { t.jornadas = Math.round((t.jornadas + r.jornadas) * 100) / 100; t.manoDeObraJ = sumarDinero(t.manoDeObraJ, r.que?.manoDeObra || 0); }
+      for (const z of r.insumos || []) { const k = `${z.nombre.toUpperCase()}|${z.unidad}`, y = t._aplicado.get(k) || { nombre: z.nombre, unidad: z.unidad, cantidad: 0, costo: 0, sinPrecio: 0 };
+        y.cantidad = Math.round((y.cantidad + z.cantidad) * 1000) / 1000; if (z.costo == null) y.sinPrecio++; else y.costo = sumarDinero(y.costo, z.costo); t._aplicado.set(k, y); }
+    }
+    t.n++;
+  };
+  const cerrar = ({ _aplicado, ...t }) => ({ ...t, aplicado: [..._aplicado.values()].sort((a, b) => b.costo - a.costo || a.nombre.localeCompare(b.nombre, "es")), porJornada: t.jornadas ? Math.round((t.manoDeObraJ / t.jornadas) * 100) / 100 : null });
   const armar = (lista, i) => {
     if (i >= niveles.length) return { renglones: d.detalle === "renglones" ? [...lista].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))) : [] };
     const m = new Map();
-    for (const r of lista) { const v = val(r, niveles[i]); if (!m.has(v.clave)) m.set(v.clave, { ...v, dim: niveles[i], lista: [] }); m.get(v.clave).lista.push(r); }
+    for (const r of lista) { const v = val(r, niveles[i]), k = v._clave || v.clave; if (!m.has(k)) m.set(k, { ...v, clave: k, dim: niveles[i], lista: [] }); m.get(k).lista.push(r); }
     const grupos = [...m.values()].sort((a, b) => String(a.orden).localeCompare(String(b.orden), "es", { numeric: true })).map(g => {
-      const t = vacio(); for (const r of g.lista) sumar(t, r);
+      const t0 = vacio(); for (const r of g.lista) sumar(t0, r); const t = cerrar(t0);
       const hijos = armar(g.lista, i + 1);
       return { clave: g.clave, nombre: g.nombre, dim: g.dim, ...t, resultado: sumarDinero(t.ingresos, -t.costo), grupos: hijos.grupos || [], renglones: hijos.renglones || [] };
     });
     return { grupos };
   };
-  const total = vacio(); for (const r of rs) sumar(total, r); total.resultado = sumarDinero(total.ingresos, -total.costo);
+  const t0 = vacio(); for (const r of rs) sumar(t0, r); const total = cerrar(t0); total.resultado = sumarDinero(total.ingresos, -total.costo);
   const arbol = d.detalle === "totales" ? { grupos: [] } : armar(rs, 0);
   const suma = (gs, k) => sumarDinero(...gs.map(g => g[k]));
   const cuadra = !arbol.grupos.length || (suma(arbol.grupos, "costo") === total.costo && suma(arbol.grupos, "ingresos") === total.ingresos);
   const titulo = d.titulo?.trim() || `Reporte por ${niveles.map(n => DIMENSIONES[n].toLowerCase()).join(" y ") || "total"}`;
-  return { titulo, periodo: per.nombre, desde: per.desde, hasta: per.hasta, niveles, detalle: d.detalle, conceptos: d.conceptos, incluir: d.incluir, grupos: arbol.grupos, total, cuadra, n: rs.length, filtros: filtrosEnPalabras(d) };
+  return { titulo, periodo: per.nombre, desde: per.desde, hasta: per.hasta, niveles, detalle: d.detalle, conceptos: d.conceptos, extras: [...ex], incluir: d.incluir, grupos: arbol.grupos, total, cuadra, n: rs.length, filtros: filtrosEnPalabras(d) };
 }
 
 function filtrosEnPalabras(d) {
@@ -135,32 +153,49 @@ export function opcionesDe(renglones = [], { nombreParcela = (id) => id } = {}) 
     actividades: [...actividades.entries()].sort((a, b) => b[1] - a[1]).map(([clave]) => ({ clave, nombre: clave })) };
 }
 
-// LA HOJA DEL PDF del reporte diseñado: una tabla por grupo del primer nivel, con sus subgrupos y, si se pidió, cada renglón.
+// LA HOJA DEL PDF del reporte diseñado: una tabla por grupo del primer nivel, con sus subgrupos y, si se pidió, cada renglón;
+// con jornadas y lo aplicado si se pidieron.
+const numero = (n, dec = 2) => Number(n || 0).toLocaleString("es-MX", { maximumFractionDigits: dec });
+export function columnasDe(rep) {
+  const ex = new Set(rep.extras || []), conIng = rep.incluir !== "costos" && (rep.total.ingresos || rep.incluir === "ingresos");
+  return [...(rep.conceptos ? Object.entries(CONCEPTOS).map(([k, t]) => ({ k, t, num: true })) : []), ...(ex.has("jornadas") ? [{ k: "jornadas", t: "Jornadas", num: true, cuenta: true }] : []),
+    ...(ex.has("porJornada") ? [{ k: "porJornada", t: "Mano de obra por jornada", num: true }] : []), { k: "costo", t: "Costo", num: true }, ...(conIng ? [{ k: "ingresos", t: "Ingresos", num: true }, { k: "resultado", t: "Resultado", num: true }] : [])];
+}
+export function renglonEnPalabras(r, rep) {
+  const ex = new Set(rep.extras || []);
+  return [diaCorto(r.fecha), r.tipo === "ingreso" ? "Venta" : r.actividad, ex.has("quien") && r.persona ? r.persona : "", ex.has("escrito") && r.escrito && r.escrito.toUpperCase() !== String(r.actividad).toUpperCase() ? `escrito: ${r.escrito}` : "",
+    ex.has("insumos") && r.insumos?.length ? r.insumos.map(z => `${z.nombre} ${numero(z.cantidad, 3)} ${z.unidad}`.trim()).join(", ") : ""].filter(Boolean).join(" · ");
+}
 export function hojaDelDiseno(rep) {
-  const $ = (n) => ({ dinero: Number(n) || 0 });
-  const conIng = rep.incluir !== "costos" && (rep.total.ingresos || rep.incluir === "ingresos");
-  const cols = [{ t: "" }, ...(rep.conceptos ? Object.values(CONCEPTOS).map(t => ({ t, num: true })) : []), { t: "Costo", num: true }, ...(conIng ? [{ t: "Ingresos", num: true }, { t: "Resultado", num: true }] : [])];
-  const cifras = (g) => [...(rep.conceptos ? Object.keys(CONCEPTOS).map(k => $(g[k])) : []), $(g.costo), ...(conIng ? [$(g.ingresos), $(g.resultado)] : [])];
+  const $ = (n) => ({ dinero: Number(n) || 0 }), ex = new Set(rep.extras || []);
+  const cols = columnasDe(rep);
+  const celda = (c, g) => c.cuenta ? numero(g[c.k]) : g[c.k] == null ? "—" : $(g[c.k]);
+  const cifras = (g) => cols.map(c => celda(c, g));
+  const deRenglon = (r) => { const ing = r.tipo === "ingreso"; const g = { ...Object.fromEntries(Object.keys(CONCEPTOS).map(k => [k, ing ? 0 : r.que?.[k] || 0])), jornadas: r.jornadas || 0,
+    porJornada: r.jornadas ? Math.round(((r.que?.manoDeObra || 0) / r.jornadas) * 100) / 100 : null, costo: ing ? 0 : r.monto, ingresos: ing ? r.monto : 0, resultado: ing ? r.monto : -r.monto }; return cifras(g); };
   const filasDe = (g, sangria) => {
     const f = [];
     for (const h of g.grupos) {
       f.push(h.grupos.length || h.renglones.length ? { subtotal: true, celdas: [`${"  ".repeat(sangria)}${h.nombre}`, ...cifras(h)] } : [`${"  ".repeat(sangria)}${h.nombre}`, ...cifras(h)]);
       f.push(...filasDe(h, sangria + 1));
     }
-    for (const r of g.renglones) {
-      const desc = [diaCorto(r.fecha), r.tipo === "ingreso" ? "Venta" : r.actividad].filter(Boolean).join(" · ");
-      f.push([`${"  ".repeat(sangria)}${desc}`, ...(rep.conceptos ? Object.keys(CONCEPTOS).map(k => $(r.tipo === "ingreso" ? 0 : r.que?.[k])) : []), $(r.tipo === "ingreso" ? 0 : r.monto), ...(conIng ? [$(r.tipo === "ingreso" ? r.monto : 0), $(r.tipo === "ingreso" ? r.monto : -r.monto)] : [])]);
-    }
+    for (const r of g.renglones) f.push([`${"  ".repeat(sangria)}${renglonEnPalabras(r, rep)}`, ...deRenglon(r)]);
     return f;
   };
-  const secciones = [];
+  const tablaInsumos = (g, titulo) => g.aplicado?.length ? [{ titulo, sub: true, tabla: { columnas: [{ t: "Producto" }, { t: "Cantidad", num: true }, { t: "Unidad" }, { t: "Costo", num: true }],
+    filas: g.aplicado.map(z => [z.nombre, numero(z.cantidad, 3), z.unidad, z.sinPrecio && !z.costo ? "sin precio" : $(z.costo)]), total: ["Total", "", "", $(sumarDinero(...g.aplicado.map(z => z.costo)))] } }] : [];
+  const secciones = [], cab = cols.map(c => ({ t: c.t, num: c.num }));
   if (rep.grupos.length) {
-    secciones.push({ titulo: "Resumen", tabla: { columnas: [{ t: DIMENSIONES[rep.niveles[0]] }, ...cols.slice(1)], filas: rep.grupos.map(g => [g.nombre, ...cifras(g)]), total: ["Total", ...cifras(rep.total)] } });
-    if (rep.niveles.length > 1 || rep.detalle === "renglones") for (const g of rep.grupos) {
-      secciones.push({ titulo: g.nombre, sub: true, tabla: { columnas: [{ t: rep.niveles[1] ? DIMENSIONES[rep.niveles[1]] : "Renglón" }, ...cols.slice(1)], filas: filasDe(g, 0), total: ["Total", ...cifras(g)] } });
+    secciones.push({ titulo: "Resumen", tabla: { columnas: [{ t: DIMENSIONES[rep.niveles[0]] }, ...cab], filas: rep.grupos.map(g => [g.nombre, ...cifras(g)]), total: ["Total", ...cifras(rep.total)] } });
+    if (ex.has("insumos")) secciones.push(...tablaInsumos(rep.total, "Lo aplicado en todo el periodo"));
+    if (rep.niveles.length > 1 || rep.detalle === "renglones" || ex.has("insumos")) for (const g of rep.grupos) {
+      if (rep.niveles.length > 1 || rep.detalle === "renglones") secciones.push({ titulo: g.nombre, sub: true, tabla: { columnas: [{ t: rep.niveles[1] ? DIMENSIONES[rep.niveles[1]] : "Renglón" }, ...cab], filas: filasDe(g, 0), total: ["Total", ...cifras(g)] } });
+      if (ex.has("insumos")) secciones.push(...tablaInsumos(g, `${g.nombre} · lo aplicado`));
     }
-  } else secciones.push({ titulo: "Total", tabla: { columnas: [{ t: "" }, ...cols.slice(1)], filas: [], total: ["Total", ...cifras(rep.total)] } });
-  return { titulo: rep.titulo, periodo: rep.periodo + (rep.filtros.length ? ` · ${rep.filtros.join(" · ")}` : ""), secciones,
-    notas: [`${rep.n} ${rep.n === 1 ? "renglón" : "renglones"} registrados en el periodo. ${rep.cuadra ? "Los grupos suman exacto el total." : "OJO: los grupos no suman el total."}`,
-      "Cada costo está en el ciclo que le toca (el ajo de agosto a julio por momento; los demás cultivos una temporada al año). Es el costo directo."] };
+  } else { secciones.push({ titulo: "Total", tabla: { columnas: [{ t: "" }, ...cab], filas: [], total: ["Total", ...cifras(rep.total)] } }); if (ex.has("insumos")) secciones.push(...tablaInsumos(rep.total, "Lo aplicado")); }
+  const notas = [`${rep.n} ${rep.n === 1 ? "renglón" : "renglones"} registrados en el periodo. ${rep.cuadra ? "Los grupos suman exacto el total." : "OJO: los grupos no suman el total."}`,
+    "Cada costo está en el ciclo que le toca (el ajo de agosto a julio por momento; los demás cultivos una temporada al año). Es el costo directo."];
+  if (ex.has("jornadas") || ex.has("porJornada")) notas.push("Una jornada es el día de una persona: cada día de la raya es una; una cuadrilla escrita «17X350» son 17; lo registrado con horas, ocho horas son una. Las ausencias pagadas no son jornadas.");
+  if (ex.has("insumos")) notas.push("Lo aplicado sale de las aplicaciones y actividades con producto del almacén, con el costo con que salió ese día. «Sin precio» es que el producto no tenía costo: no vale cero.");
+  return { titulo: rep.titulo, periodo: rep.periodo + (rep.filtros.length ? ` · ${rep.filtros.join(" · ")}` : ""), secciones, notas };
 }

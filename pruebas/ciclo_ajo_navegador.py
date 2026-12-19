@@ -19,11 +19,13 @@ g["SEMILLA"].update({
     "actividades": [
         {"id": "a1", "fecha": "2026-08-20", "tipo": "Limpieza", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 1000, "costoTotal": 1000},
         {"id": "a2", "fecha": "2026-05-12", "tipo": "Desgranar", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 500, "costoTotal": 500},
-        {"id": "a3", "fecha": "2026-02-01", "tipo": "Quitar hilo", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 100, "costoTotal": 100},
+        {"id": "a3", "fecha": "2026-02-01", "tipo": "Pintar la cerca", "esBodega": True, "cultivoBodega": "Ajo", "costoMO": 100, "costoTotal": 100},
         {"id": "a4", "fecha": "2026-01-15", "tipo": "Riego", "parcelaId": "p1", "costoMO": 2000, "costoTotal": 2000},
         {"id": "a5", "fecha": "2026-07-15", "tipo": "Riego", "parcelaId": "p1", "costoMO": 700, "costoTotal": 700},
         {"id": "a6", "fecha": "2026-08-25", "tipo": "Barbecho", "parcelaId": "p2", "costoMO": 900, "costoTotal": 900},
     ],
+    "aplicaciones": [{"id": "ap1", "fecha": "2026-01-20", "tipo": "Fumigación", "parcelaId": "p1", "cultivo": "Ajo", "siembraId": "s1", "superficie": 2, "productos": [{"nombre": "PRODUCTO DE EJEMPLO", "dosis": 1.5, "unidad": "l/ha", "total": 3, "costoUnit": 150}]}],
+    "egresos": [{"id": "e1", "fecha": "2026-01-20", "concepto": "Fumigación — Parcela 1", "categoria": "insumos", "monto": 450, "parcelaId": "p1", "aplicacionId": "ap1", "deInventario": True}],
     "ingresos": [{"id": "i1", "fecha": "2026-09-10", "concepto": "Venta de ajo", "monto": 8000, "cultivo": "Ajo", "categoria": "venta_cosecha"}],
 })
 res = []
@@ -42,9 +44,9 @@ with sync_playwright() as p:
     tarjeta = pg.get_by_label("Resultado por ciclo")
     t = plano(tarjeta.inner_text()) if tarjeta.count() else ""
     caso("Finanzas trae el resultado por ciclo, por cultivo", tarjeta.count() == 1 and "Ajo" in t and "Maíz amarillo" in t, t[:200])
-    # Ajo 2025-2026: limpieza de agosto 1,000 + acarreo de febrero 100 + riego de enero en Parcela Uno 2,000 = 3,100; venta 8,000.
+    # Ajo 2025-2026: limpieza de agosto 1,000 + acarreo de febrero 100 + riego de enero en Parcela Uno 2,000 + fumigación de enero 450 = 3,550; venta 8,000.
     caso("limpiar en agosto, acarrear en febrero y regar en enero van al Ajo 2025-2026; su venta de septiembre también",
-         "Ajo 2025-2026 $3,100" in t and "Ingresos $8,000" in t and "resultado $4,900" in t, t[:500])
+         "Ajo 2025-2026 $3,550" in t and "Ingresos $8,000" in t and "resultado $4,450" in t, t[:500])
     # Ajo 2026-2027: desgranar en mayo 500 + barbechar Parcela Dos en agosto (antes de sembrar en octubre) 900 = 1,400.
     caso("desgranar en mayo y barbechar antes de sembrar van al Ajo 2026-2027", "Ajo 2026-2027 $1,400" in t, t[:500])
     caso("el maíz sale por su temporada", "Maíz amarillo jul 2026 $700" in t, t[:600])
@@ -53,7 +55,7 @@ with sync_playwright() as p:
     caso("al abrir un ciclo dice cuánto fue preparación de tierras y de qué parcela", "preparación de tierras antes de sembrar: $900" in t and "Parcela Dos $900" in t, t[:700])
     pg.get_by_role("button", name="Ajo 2025-2026").click(); pg.wait_for_timeout(300)
     t = plano(tarjeta.inner_text())
-    caso("lo que nadie ha dicho que es cosecha o preparación sale por decir", "Por decir" in t and "Quitar hilo" in t, t[:800])
+    caso("lo que nadie ha dicho que es cosecha o preparación sale por decir", "Por decir" in t and "Pintar la cerca" in t, t[:800])
     caso("la suma cuadra con lo registrado", "Todo suma exacto lo registrado" in t)
 
     # ── Ventas ──
@@ -66,7 +68,7 @@ with sync_playwright() as p:
     if pg.get_by_label("Por ciclo").count() == 0 and pg.get_by_text("Parcela Uno").count():
         pg.get_by_text("Parcela Uno").first.click(); pg.wait_for_timeout(800)
     t = plano(pg.get_by_label("Por ciclo").inner_text()) if pg.get_by_label("Por ciclo").count() else plano(pg.locator("body").inner_text())[:500]
-    caso("la página de la parcela dice lo que llevó en cada ciclo", "Ajo 2025-2026 $2,000" in t and "Maíz amarillo jul 2026 $700" in t, t)
+    caso("la página de la parcela dice lo que llevó en cada ciclo", "Ajo 2025-2026 $2,450" in t and "Maíz amarillo jul 2026 $700" in t, t)
 
     # ── Reportes y cierre de mes ──
     pg.evaluate("p => window.__agroIr(p)", "reportes"); pg.wait_for_timeout(1000)
@@ -78,7 +80,7 @@ with sync_playwright() as p:
     hoja = pg.locator(".hoja-pdf")
     th = plano(hoja.inner_text()) if hoja.count() else ""
     caso("el PDF lleva el logo, el nombre de Agroselectos, el título y las tablas", hoja.count() == 1 and pg.locator(".hoja-logo").count() == 1 and "AGROSELECTOS P&A" in th and "Por cultivo y ciclo" in th and pg.locator(".hoja-tabla").count() >= 4, th[:200])
-    caso("el PDF trae las mismas cifras que la pantalla", "$4,500" in th and "$8,000" in th and "Total Ajo" in th, th[:600])
+    caso("el PDF trae las mismas cifras que la pantalla", "$4,950" in th and "$8,000" in th and "Total Ajo" in th, th[:600])
     pg.emulate_media(media="print")
     vis = pg.evaluate("() => [...document.body.children].filter(e => getComputedStyle(e).display !== 'none').map(e => e.className)")
     caso("al imprimir sólo sale la hoja", vis == ["hoja-capa"] and not pg.locator(".hoja-barra").is_visible(), vis)
@@ -103,13 +105,22 @@ with sync_playwright() as p:
     pg.locator(".dis-opciones button.dis-chip", has_text="Todos").first.click(); pg.wait_for_timeout(200)
     pg.get_by_role("button", name="Con cada renglón").click(); pg.wait_for_timeout(300)
     t = plano(vista.inner_text())
-    caso("con cada renglón llega al día", "2026-01-15 · Riego" in t, t[:700])
+    caso("con cada renglón llega al día", "15 ene 2026 · Riego" in t, t[:700])
     pg.get_by_label("Título del reporte").fill("Riegos del año"); pg.get_by_role("button", name="☆ Guardar").click(); pg.wait_for_timeout(300)
     caso("un diseño se guarda para volverlo a sacar", pg.get_by_role("button", name="★ Riegos del año").count() == 1)
     vista.get_by_role("button", name="PDF").click(); pg.wait_for_timeout(500)
     th = plano(pg.locator(".hoja-pdf").inner_text()) if pg.locator(".hoja-pdf").count() else ""
     caso("el reporte diseñado sale en PDF con su título y sus tablas", "Riegos del año" in th and "AGROSELECTOS" in th and pg.locator(".hoja-tabla").count() >= 2, th[:300])
     if salida: pg.emulate_media(media="print"); pg.pdf(path=salida.replace(".pdf", "_disenado.pdf"), format="Letter", print_background=True); pg.emulate_media(media="screen")
+    pg.get_by_role("button", name="‹ Regresar").click(); pg.wait_for_timeout(300)
+    pg.get_by_role("button", name="Reporte completo por parcela").click(); pg.wait_for_timeout(300)
+    pg.get_by_label("Periodo").select_option("todo"); pg.wait_for_timeout(300)
+    t = plano(vista.inner_text())
+    caso("el reporte completo dice jornadas, mano de obra por jornada y lo aplicado con cantidad y costo",
+         "jornadas" in t and "por jornada" in t and "PRODUCTO DE EJEMPLO · 3 l" in t and "$450" in t and "Aplicación: Fumigación" in t, t[:900])
+    vista.get_by_role("button", name="PDF").click(); pg.wait_for_timeout(500)
+    th = plano(pg.locator(".hoja-pdf").inner_text())
+    caso("y en el PDF salen las columnas de jornadas y la tabla de lo aplicado", "Jornadas" in th and "lo aplicado" in th and "PRODUCTO DE EJEMPLO" in th, th[:400])
     pg.get_by_role("button", name="‹ Regresar").click(); pg.wait_for_timeout(300)
     pg.get_by_role("button", name="Cosecha y postcosecha por semana").click(); pg.wait_for_timeout(300)
     caso("los ejemplos dejan listo un reporte de un toque", "Cosecha y postcosecha por semana" in plano(vista.inner_text()))
