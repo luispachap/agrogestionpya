@@ -38,6 +38,9 @@ const GENERALES = [
   [/^(ARREGLA|REPARA)(?! [CS]IN?TILLA)/, "Reparar", "mantenimiento"],
   [/PASTURA|^ORDE[NÑ]|^ALIMENTA (EL )?GANADO/, "Pastura y ganado", "ganado"],
   [/^C?H?O?FE?R+$|^CHOF|^COFER|^CHFER/, "Chofer", "general"],
+  // Mover, arrimar o armar la maquinaria (Luis, 18 dic: en el Naranjo hay una bodega de implementos: «arrimar la
+  // manojeadora» es llevarla ahí). La frase puede venir partida en varios días: «ARMA TRCTOR 90».
+  [/^ARRIMA|^ARMA\b.*\b(TRA?C|TRCTOR|MANOJ|SEMBRAD|RASTRA|ARADO)|MANOJEADORA|SEMBRADORA|\bTR?A?C?TOR\b|\bTRCTOR\b|\bTRAC\b/, "Mover o armar maquinaria", "mantenimiento"],
   [/^(FUE|VA) POR (DI+E+S|GAS|FERT|INSUM|VENENO|ABONO)/, "Traer insumos", "general"],
   [/^QUITA TEJAB|^QUITA TEJAV/, "Trabajo general", "general"],
   [/^INVENTARIO/, "Inventario", "general"],
@@ -48,12 +51,16 @@ const GENERALES = [
 
 // Las actividades por su verbo. Nombre de siempre + momento cuando el verbo lo dice (`cicloAgricola.js` lo lee igual).
 const VERBOS = [
-  [/^AFLOJ/, "Aflojar"],
+  [/^AF[LR]OJ/, "Aflojar"],
+  [/^DA?E?SCARGA/, "Descargar"],
+  [/^TUMBA/, "Tumbar"],
+  [/^MARCA\b/, "Marcar"],
+  [/^REVISA (EL )?POZO/, "Revisar el pozo"],
   [/^APART/, "Seleccionar"],
   [/^ECH(A|AN|O)? TIERRA/, "Echar tierra"],
   [/^QU?[IU]?TA HILO|^QUTA HILO/, "Quitar hilo"],
   [/^PON[EI]N? HILO/, "Poner hilo"],
-  [/^SAC?A? ESTA?C|^SAC ESTAC/, "Sacar estacas"],
+  [/^SAC?A? EST/, "Sacar estacas"],
   [/^JUNTA ESTAC/, "Juntar estacas"],
   [/^PON[EI]N? ESTAC/, "Poner estacas"],
   [/^ACOMODA ESTAC/, "Acomodar estacas"],
@@ -62,11 +69,13 @@ const VERBOS = [
   [/^ARPILL/, "Arpillar"],
   [/^A[C0-9]?[C1]?R+E[AO]|^ACARR/, "Acarrear"],
   [/^JUNTA/, "Juntar"],
+  [/^ACO?M?O?DA/, "Acomodar"],
+  [/^MOLER|^MUELE/, "Moler"],
   [/^ENCOSTAL/, "Encostalar"],
-  [/^LL[AE]V[AEO]R?\b|^VA A DEJAR/, "Llevar a vender o limpiar"],
+  [/^LL[AE][VB][AEO]R?\b|^VA A DEJAR/, "Llevar a vender o limpiar"],
   [/^HACE [SZ]ANJA|^[SZ]ANJE/, "Hacer zanja"],
   [/^SURCA/, "Surcar"],
-  [/^FUE POR PLANTA|^TRAE PLANTA/, "Traer planta"],
+  [/^(FUE|VA) POR PLANTA|^TRAE PLANTA/, "Traer planta"],
   [/^SACA AGUA/, "Sacar agua"],
   [/^CARGA/, "Cargar"],
 ];
@@ -82,6 +91,7 @@ export function actividadDeTexto(texto) {
   for (const [re, nombre] of VERBOS) if (re.test(t)) {
     if (nombre === "Seleccionar" && cultivoEnTexto(t) === "Chile") return { nombre: "Seleccionar chiles", clase: "trabajo" };
     if (nombre === "Sacar semilla" && cultivoEnTexto(t) === "Chile") return { nombre: "Sacar semilla de chile", clase: "trabajo" };
+    if (nombre === "Acomodar" && (cultivoEnTexto(t) || cultivoParecido(t)) === "Ajo") return { nombre: "Acomodar ajo", clase: "trabajo" };
     return { nombre, clase: "trabajo" };
   }
   return null;
@@ -89,7 +99,8 @@ export function actividadDeTexto(texto) {
 
 // El cultivo escrito dentro del texto (cualquier palabra). «CH» sola al final es chile («ECHA TIERRA GU1 CH»).
 const CULTIVO_PALABRA = [[/^(AJ|9J|2J|PAJ)OS?$|^AJOS?/, "Ajo"], [/^CH(I|IL|ILE|ILES|LES)$|^CHILE/, "Chile"], [/^FR?I?J?OL$|^FRI$|^FRIJO$|^FRJ|^FIJOL$|^PINTOS?$/, "Frijol"],
-  [/^MAIZ$|^MAB$/, "Maíz"], [/^T\/?M$|^TOMATILL/, "Tomatillo"], [/^CEBOLL/, "Cebolla"], [/^JITOMAT|^TOMATES?$/, "Jitomate"]];
+  [/^MAIZ$|^MAB$/, "Maíz"], [/^T\/?M$|^TOMATILL/, "Tomatillo"], [/^CEBOLL/, "Cebolla"], [/^JITOMAT|^TOMATES?$/, "Jitomate"],
+  [/^ALMA?R?[CS]IGOS?$/, "Chile"]];   // Luis, 18 dic: los almácigos (la hechura de la planta) abren la temporada del chile
 export function cultivoEnTexto(texto, catalogo = new Map()) {
   const palabras = plano(texto).split(" ").filter(Boolean);
   for (let i = 0; i < palabras.length; i++) {
@@ -116,6 +127,7 @@ export function lugarEnTexto(texto, catalogo = new Map(), ligas = new Map()) {
       if (/^\d$/.test(sig)) { const con = ubicaciones.find(u => u.nombre === `${plano(catalogo.get(directo)?.significado)} ${sig}`); if (con) return con.k; }
       return directo;
     }
+    const conCultivo = w.match(/^([A-Z]{2,3}\d{1,2})[A-Z/\\]+$/); if (conCultivo) { const p = esLugar(conCultivo[1]); if (p) return p; }   // «RA3TM»
     if (/^[A-Z]{4,}\d{1,2}$/.test(w)) for (const n of [2, 3]) { const m = w.match(new RegExp(`([A-Z]{${n}}\\d{1,2})$`)); const p = m && esLugar(m[1]); if (p) return p; }
     if (w.length >= 3 && /^[A-Z]+$/.test(w)) {   // cortada: NARA, NARAN → la ubicación cuyo nombre empieza así
       const n = /^\d$/.test(sig) ? sig : "";
@@ -142,5 +154,8 @@ export function cultivoParecido(texto, catalogo = new Map()) {
     for (const [n, c] of NOMBRES) if (w.length > n.length && w.includes(n)) return c;
     if (w.length >= 5) for (const [n, c] of NOMBRES) if (n.length >= 5 && distancia(w, n) === 1) return c;
   }
+  // Partido en dos: «ACOMODAA JOS» (la A de «ajos» se pegó a la palabra de antes).
+  const ps = plano(texto).split(" ").filter(Boolean);
+  for (let i = 0; i + 1 < ps.length; i++) { const junto = ps[i] + ps[i + 1]; for (const [n, c] of NOMBRES) if (!ps[i].includes(n) && !ps[i + 1].includes(n) && junto.includes(n)) return c; }
   return "";
 }

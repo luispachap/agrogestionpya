@@ -31,7 +31,8 @@ import { actividadDeTexto, ausenciaDeTexto, cultivoEnTexto, cultivoParecido, lug
 const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
 
 // Qué fue cada día escrito.
-const FALTA = /^(FALTA|FALTO|FNJ|FAJ|SIN|SN|DESCANS|NO VINO|NO TRABAJ)/;
+// «ISN» es «SIN» con dos letras volteadas (Luis, 18 dic; en la raya va entre dos «SIN» de la misma persona).
+const FALTA = /^(FALTA|FALTO|FNJ|FAJ|SIN|SN|ISN\b|SNI\b|DESCANS|NO VINO|NO TRABAJ)/;
 const PAGADO_SIN_TRABAJO = /^(VAC|DE VACACION|VACA[CS]ION|INCA|IN CA|ICAPA|PERMISO|DIA (PRIMERO|1)\b|FESTIVO)/;
 export function claseDeDia(r) {
   const act = plano(r.actividad || r.claves?.[0] || ""), texto = plano(r.observacion || r.escrito?.actividad || "");
@@ -63,7 +64,7 @@ const FAMILIAS = [[/^TOMATILL/, "Tomatillo"], [/^(AJ|9J|2J|PAJ)/, "Ajo"], [/^CH[
 // Con lo que ya se dijo en «Claves de las rayas» (MA = Maíz amarillo, TR = Jitomate, CHLES = Chiles…) manda lo dicho; si
 // no, la familia por cómo empieza. El nombre que sale es el del cultivo, no cómo se escribió («Chiles» → Chile).
 export function cultivoConCatalogo(escrito, catalogo = new Map()) {
-  const t = String(escrito || "").trim(), p = t.split(/\s+/);
+  const t = String(escrito || "").replace(/\d+\s*[X×]\s*\d+(\.\d+)?/gi, " ").replace(/\+?\s*FLETE\b/gi, " ").trim(), p = t.split(/\s+/);
   for (const intento of [t, p[0], p.slice(0, 2).join(" ")]) {
     if (!intento) continue;
     const e = catalogo.get(normalizarClave(intento).clave);
@@ -191,6 +192,14 @@ export function nombreDelDia(d, cd = { clave: d?.actividad || "" }, catalogo = n
 export function claveDelDia(d, semana = [], catalogo = new Map()) {
   const k = normalizarClave(d?.actividad || "").clave;
   if (k && catalogo.get(canonica(k, catalogo))) return { clave: d.actividad };
+  // Errores de dedo que no dejan duda (Luis, 18 dic): «A0A19» y «A013» son A19 y A13; «A1O» es A10 (O por cero). Si sale
+  // UNA clave de actividad conocida, ésa es.
+  const arreglar = (x) => [...new Set([x.replace(/^A0A(\d{2})$/, "A$1"), x.replace(/^A0(\d{2})$/, "A$1"), x.replace(/^(A\d)O$/, "$10"), x.replace(/^AO(\d)$/, "A0$1")])].filter(y => y !== x && catalogo.get(canonica(y, catalogo))?.clase === "actividad");
+  const escritaK = k || (String(d?.escrito?.actividad || "").toUpperCase().split(/\s+/)[0] || "");
+  if (escritaK) {
+    const arreglos = arreglar(escritaK);
+    if (arreglos.length === 1) return { clave: arreglos[0], corregida: { escrita: escritaK, leida: arreglos[0], porque: `«${escritaK}» es ${arreglos[0]} mal tecleada.` } };
+  }
   const candidatas = new Set();
   if (k) {
     candidatas.add(k.replace(/^([A-Z])\1+/, "$1"));
@@ -200,16 +209,61 @@ export function claveDelDia(d, semana = [], catalogo = new Map()) {
     String(d?.escrito?.actividad || "").toUpperCase().split(/\s+/).forEach((t, i) => {
       if (/^\d{1,2}$/.test(t)) { if (i === 0) candidatas.add(`A${t.padStart(2, "0")}`); }
       else if (/^[A-Z]{1,3}\d{1,2}$/.test(t)) { const x = normalizarClave(t).clave; candidatas.add(x); candidatas.add(x.replace(/^([A-Z])\1+/, "$1")); }
+      else if (/^[A-Z]\d{2}\.?[A-Z]+$/.test(t)) candidatas.add(t.slice(0, 3));   // «A23GEN», «A23.GEN»: la clave pegada al lugar
     });
   }
   candidatas.delete(k);
   // Una clave que SÍ se conoce, escrita dentro del renglón («SF3 A12 SINTILLA AJOS»), es la del día: sólo se leyó mal la columna.
-  if (!k) { const exactas = [...candidatas].filter(c => /^[A-Z]\d{2}$/.test(c) && catalogo.get(canonica(c, catalogo))?.clase === "actividad");
+  if (!k) { const exactas = [...candidatas].filter(c => /^[A-Z]{1,2}\d{1,2}$/.test(c) && catalogo.get(canonica(c, catalogo))?.clase === "actividad");
     if (exactas.length === 1) return { clave: exactas[0], corregida: { escrita: d?.escrito?.actividad || "", leida: exactas[0], porque: `La clave ${exactas[0]} venía escrita en el renglón.` } }; }
   const enLaSemana = new Set(semana.filter(x => x !== d).map(x => normalizarClave(x.actividad || "").clave).filter(Boolean));
   const buenas = [...candidatas].filter(c => enLaSemana.has(c) && catalogo.get(canonica(c, catalogo)));
   if (buenas.length !== 1) return { clave: d?.actividad || "" };
   return { clave: buenas[0], corregida: { escrita: d?.actividad || d?.escrito?.actividad || "", leida: buenas[0], porque: `La misma persona escribió ${buenas[0]} otros días de esa semana.` } };
+}
+
+// LO QUE UN DÍA NO DICE, LO DICE SU SEMANA (Luis, 18 dic: «casi todas las cosas que no tienen explicación sí la tienen
+// viendo el contexto de la semana… entiende la operación del rancho»). Para un día que no se entiende solo:
+//   1. una frase escrita una palabra por día («ARMA» · «TRCTOR» · «90» = armar el tractor 90) se lee junta;
+//   2. si aun así no se entiende («~~~~», «ACTIVIDAD UVICASION»), es lo que esa persona hizo el día de antes y el de
+//      después, si los dos dicen lo mismo (o sólo hay uno).
+// El día conserva lo escrito (`_deRaya.escrito`) y dice cómo se leyó (`_deRaya.leidoComo`).
+// Trae su clave (aunque nadie haya dicho todavía qué es) o el lugar: eso ya es suyo, no se le cambia por el de al lado.
+const conocida = (d) => !!normalizarClave(d.actividad || "").clave || !!lugarDe(d);
+const seEntiende = (d, catalogo) => conocida(d, catalogo) || !!actividadDeTexto(d.escrito?.actividad || d.observacion || "") || claseDeDia(d) !== "trabajo";
+export function leerConLaSemana(dias = [], catalogo = new Map(), ligas = new Map()) {
+  const salen = [...dias], texto = (d) => String(d.escrito?.actividad || d.observacion || "").trim();
+  // Tramos de días seguidos sin clave ni lugar (texto suelto): si alguno no se entiende solo, se lee la frase junta.
+  const suelto = (d) => !conocida(d) && claseDeDia(d) === "trabajo" && !!texto(d);
+  for (let i = 0; i < dias.length; i++) {
+    if (!suelto(dias[i])) continue;
+    let j = i; while (j + 1 < dias.length && suelto(dias[j + 1])) j++;
+    const tramo = dias.slice(i, j + 1);
+    if (j > i && tramo.some(x => !seEntiende(x, catalogo))) {
+      const frase = tramo.map(texto).join(" "), lt = actividadDeTexto(frase);
+      if (lt) for (let k = i; k <= j; k++) if (!seEntiende(dias[k], catalogo)) salen[k] = { ...dias[k], actividad: null, escrito: { ...(dias[k].escrito || {}), actividad: frase }, observacion: frase, _leidoComo: `se leyó junto con los días de al lado: «${frase}»` };
+    }
+    i = j;
+  }
+  // Trae el lugar pero no la actividad («SF1A AJOS», «RA1 AJO 57 X40»): la actividad es la del día de antes y el de
+  // después (si es la misma); el lugar y el cultivo se quedan los suyos.
+  for (let i = 0; i < dias.length; i++) {
+    const d = dias[i];
+    if (salen[i] !== d || normalizarClave(d.actividad || "").clave || claseDeDia(d) !== "trabajo" || actividadDeTexto(texto(d))) continue;
+    const t = texto(d); if (!lugarDe(d) && !lugarEnTexto(t, catalogo, ligas)) continue;
+    const conClave = (x) => x !== d && normalizarClave(x.actividad || "").clave && claseDeDia(x) === "trabajo";
+    const antes = [...dias.slice(0, i)].reverse().find(conClave), despues = dias.slice(i + 1).find(conClave);
+    const usa = antes && despues ? (normalizarClave(antes.actividad).clave === normalizarClave(despues.actividad).clave ? antes : null) : antes || despues;
+    if (usa) salen[i] = { ...d, actividad: usa.actividad, _leidoComo: `traía el lugar sin la actividad: es ${usa.actividad}, lo que esa persona hizo ${antes && despues ? "el día de antes y el de después" : antes ? "el día de antes" : "el día de después"}` };
+  }
+  for (let i = 0; i < dias.length; i++) {
+    if (salen[i] !== dias[i] || seEntiende(dias[i], catalogo)) continue;
+    const antes = [...dias.slice(0, i)].reverse().find(x => seEntiende(x, catalogo) && claseDeDia(x) === "trabajo"), despues = dias.slice(i + 1).find(x => seEntiende(x, catalogo) && claseDeDia(x) === "trabajo");
+    const igual = (a, b) => texto(a).toUpperCase() === texto(b).toUpperCase() || (a.actividad && a.actividad === b.actividad && lugarDe(a) === lugarDe(b));
+    const usa = antes && despues ? (igual(antes, despues) ? antes : null) : antes || despues;
+    if (usa) salen[i] = { ...usa, fecha: dias[i].fecha, dia: dias[i].dia, _leidoComo: `no se entendía («${texto(dias[i])}»): es lo que esa persona hizo ${antes && despues ? "el día de antes y el de después" : antes ? "el día de antes" : "el día de después"}` };
+  }
+  return salen;
 }
 
 export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], desdeLaApp = null, dispersiones = new Map(), dispersadoExacto = null } = {}) {
@@ -256,12 +310,15 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     // Parejo entre sus días; pero si los días dicen cuánto costaron (cuadrilla «17X350», destajo «49X40»), en ESA proporción.
     const importes = cuentan.map(importeDelDia), conImporte = importes.some(x => x.monto > 0);
     const partes = repartirDinero(pagado, conImporte ? importes.map(x => x.monto) : cuentan.map(() => 1));
-    cuentan.forEach((d, i) => {
+    const leidos = leerConLaSemana(cuentan, catalogo, ligas);
+    cuentan.forEach((d0, i) => {
+      const d = leidos[i];
       const clase = claseDeDia(d);
       if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null, _ausencia: ausenciaDeTexto(d.observacion || d.escrito?.actividad || "") || (plano(d.actividad) === "VAC" ? "Vacaciones" : "Ausencia pagada") }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
       const x = destinoDe(d, { ...ctx, semana: suyos }), im = importes[i];
       if (im.partes.length) x.destino._cuenta = im.partes.length === 1 ? { personas: im.partes[0].n, precio: im.partes[0].precio, escrito: im.monto } : { piezas: im.partes, escrito: im.monto };
       renglon(d.fecha, partes[i], x.destino, d, x.porque);
+      if (d !== d0) { const a = actividades[actividades.length - 1]; a._deRaya.escrito = d0.escrito?.actividad || d0.observacion || ""; a._deRaya.leidoComo = d._leidoComo; }
     });
   }
   // UNA ACTIVIDAD QUE SIEMPRE FUE DE UN CULTIVO (Luis, 18 dic: «acomódalo»): si cada vez que la raya escribió el cultivo de
@@ -275,6 +332,48 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     const m = vistos.get(a.tipo); if (!m || m.size !== 1) continue;
     const [[c, n]] = [...m]; if (n < 3) continue;
     a.cultivo = c; a._deRaya.delTexto = { ...(a._deRaya.delTexto || {}), cultivo: c, cultivoPor: `«${a.tipo}» fue de ${c} las ${n} veces que la raya escribió el cultivo` };
+  }
+  // LO QUE SE TRABAJABA AHÍ ESOS DÍAS (Luis, 18 dic: «viendo el contexto de la semana o de las semanas circundantes»):
+  // un día en una parcela sin ciclo en el Calendario y sin cultivo escrito es del cultivo que la raya escribió en ESA
+  // parcela esa semana (tres días antes o después) o, si no, en las tres semanas de alrededor — siempre que sea UNO.
+  // Si es trabajo de preparar la tierra (voltear, subsolear, rastrear, barbechar, arrodillar), el que se escribió ahí
+  // DESPUÉS (hasta cinco meses): se prepara para lo que viene.
+  const lejos = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
+  const escritoAhi = new Map();
+  for (const a of actividades) if (a.parcelaId && !a.esBodega && (a._deRaya?.cultivoEscrito || (a._deRaya?.delTexto?.cultivo && !a._deRaya.delTexto.cultivoPor))) {
+    const c = a._deRaya.cultivoEscrito ? cultivoConCatalogo(a._deRaya.cultivoEscrito, catalogo) || a.cultivo : a._deRaya.delTexto.cultivo;
+    if (!c) continue; if (!escritoAhi.has(a.parcelaId)) escritoAhi.set(a.parcelaId, []); escritoAhi.get(a.parcelaId).push({ fecha: a.fecha, c: nombreDeCultivo(c) });
+  }
+  const PREPARAR = /voltear|subsoleo|rastreo|barbecho|arrodilla|surcar|preparacion/i;
+  for (const a of actividades) {
+    const escritoSeEntiende = a._deRaya?.cultivoEscrito && (cultivoConCatalogo(a._deRaya.cultivoEscrito, catalogo) || cultivoParecido(a._deRaya.cultivoEscrito, catalogo));
+    if (a.cultivo || a.esBodega || !a.parcelaId || escritoSeEntiende || a._deRaya?.ausencia || ctx.cultivoEnCalendario(a.parcelaId, a.fecha)) continue;
+    const ahi = escritoAhi.get(a.parcelaId) || [];
+    const unico = (lista) => { const cs = [...new Set(lista.map(x => x.c))]; return cs.length === 1 ? cs[0] : ""; };
+    let c = "", por = "";
+    if (PREPARAR.test(plano(a.tipo).toLowerCase())) { const prox = ahi.filter(x => x.fecha > a.fecha && lejos(a.fecha, x.fecha) <= 150).sort((x, y) => x.fecha.localeCompare(y.fecha))[0]; if (prox) { c = prox.c; por = `se preparaba la tierra: ${c} es lo que la raya escribió ahí después`; } }
+    if (!c) for (const [dias, como] of [[3, "esa semana"], [21, "las semanas de alrededor"]]) { const u = unico(ahi.filter(x => lejos(x.fecha, a.fecha) <= dias)); if (u) { c = u; por = `${u} es lo que la raya escribió en esa parcela ${como}`; break; } }
+    if (c) { a.cultivo = c; a._deRaya.delTexto = { ...(a._deRaya.delTexto || {}), cultivo: c, cultivoPor: por }; }
+  }
+  // EL HILO Y LAS ESTACAS SON DE LOS TOMATES (Luis, 18 dic: «siempre el hilo se ocupa para los tomates… esas parcelas
+  // tenían estacas que sostenían hilos que sostenían las plantas de tomate; quitar hilo es postcosecha de tomate, igual
+  // quitar estacas»). Un día de hilo o estacas que no escribió su cultivo (lo escrito manda) es del tomate de esa parcela:
+  // el que tuvo más cerca en fechas (Calendario o lo que la raya escribió ahí, hasta 4 meses); si no se sabe cuál, el
+  // tomate que la raya escribe más con esa actividad.
+  const TOMATES = new Set(["Jitomate", "Tomatillo"]), esTomate = (c) => TOMATES.has(nombreDeCultivo(c));
+  const deHiloOEstacas = (t) => /hilo|estaca/i.test(t || "");
+  const tomateDe = (pid, fecha) => {
+    const c = [...siembras.filter(x => x.parcelaId === pid && esTomate(x.cultivoNombre)).map(x => ({ c: nombreDeCultivo(x.cultivoNombre), d: Math.min(lejos(x.fechaSiembra || fecha, fecha), lejos(x.fechaCosechaReal || x.fechaCosecha || x.fechaSiembra || fecha, fecha)) })),
+      ...deLaRaya.filter(x => (x.parcelaId === pid || (x.parcelaIds || []).includes(pid)) && esTomate(x.cultivo)).map(x => ({ c: nombreDeCultivo(x.cultivo), d: fecha < x.desde ? lejos(fecha, x.desde) : fecha > x.hasta ? lejos(x.hasta, fecha) : 0 }))]
+      .filter(x => x.d <= 120).sort((a, b) => a.d - b.d);
+    return c[0]?.c || "";
+  };
+  const masEscrito = (tipo) => [...(vistos.get(tipo) || new Map())].filter(([c]) => esTomate(c)).sort((a, b) => b[1] - a[1])[0]?.[0] || "Jitomate";
+  for (const a of actividades) {
+    if (!deHiloOEstacas(a.tipo) || a.esBodega || a._deRaya?.cultivoEscrito || (a._deRaya?.delTexto?.cultivo && !a._deRaya.delTexto.cultivoPor)) continue;
+    if (a.cultivo && esTomate(a.cultivo)) continue;
+    const c = (a.parcelaId && tomateDe(a.parcelaId, a.fecha)) || masEscrito(a.tipo);
+    a.cultivo = c; a._deRaya.delTexto = { ...(a._deRaya.delTexto || {}), cultivo: c, cultivoPor: a.parcelaId && tomateDe(a.parcelaId, a.fecha) ? `el hilo y las estacas son de los tomates: ${c} que tuvo esa parcela esas fechas` : `el hilo y las estacas son de los tomates: ${c}, el que más se escribe con «${a.tipo}»` };
   }
   const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
   return { actividades, noContado, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
@@ -299,20 +398,31 @@ function destinoSinTexto(d, ctx) {
   const deColumna = lugarDe(d), enTexto = !deColumna && texto ? lugarEnTexto(texto, catalogo, ligas) : "";
   const escrito = deColumna || enTexto, lugar = escrito ? canonica(escrito, catalogo) : "", e = lugar ? catalogo.get(lugar) : null;
   // El cultivo: lo escrito después del lugar; en texto libre («APARTA CHILES BOD»), la palabra que lo nombra.
-  const cultivo = cultivoConCatalogo(d.cultivoEscrito || "", catalogo) || cultivoEnTexto(texto, catalogo) || plano(texto).split(" ").map(cultivoDeRaya).find(Boolean) || "";
+  const cultivo = cultivoConCatalogo(d.cultivoEscrito || "", catalogo) || nombreDeCultivo(cultivoEnTexto(texto, catalogo) || cultivoParecido(texto, catalogo)) || plano(texto).split(" ").map(cultivoDeRaya).find(Boolean) || "";
   const lt = !normalizarClave(d.actividad || "").clave || !catalogo.get(canonica(normalizarClave(d.actividad || "").clave, catalogo)) ? actividadDeTexto(texto || d.actividad || "") : null;
   const gral = trabajoGeneralDe(d) || (lt?.clase === "general" ? { que: lt.que, ...(lt.maquina ? { maquina: lt.maquina } : {}) } : null);
-  if (gral && (!lugar || lt?.clase === "general")) return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__", _general: gral } };
+  // La pastura con su lugar y su cultivo («ACARREA PASTURA GU2 M/B») es lo que quedó de esa cosecha: va a ese cultivo.
+  const pasturaDeCultivo = lt?.que === "ganado" && lugar && cultivo;
+  if (gral && !pasturaDeCultivo && (!lugar || lt?.clase === "general")) return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__", _general: gral } };
+  // «A23 GEN», «A23GEN», «A23. GEN», «A23 GE»: trabajo general, aunque la columna del lugar venga vacía.
+  if (!lugar && /\bGEN?(ERAL)?\b|\d\.?GEN\b/.test(plano(texto))) return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__", _general: { que: "general" } } };
   // Sin lugar ese día: el de los OTROS días de esa persona esa semana, si todos dicen el mismo (Luis, 18 dic: «relaciona
   // por lógica… con la misma semana»). Si dicen varios, no se escoge.
   if (!lugar && ctx.semana?.length) {
-    const otros = [...new Set(ctx.semana.filter(x => x !== d && claseDeDia(x) === "trabajo").map(x => { const t = x.escrito?.actividad || x.observacion || ""; const l = lugarDe(x) || (t ? lugarEnTexto(t, catalogo, ligas) : ""); return l ? canonica(l, catalogo) : ""; }).filter(l => l && l !== "BOD" && l !== "GEN"))];
-    if (otros.length === 1) { const r = destinoSinTexto({ ...d, ubicacion: otros[0] }, { catalogo, ligas, existe, nombre, cultivoDeParcela }); if (r.destino.parcelaId) { r.destino._delTexto = { lugar: otros[0], lugarPor: "los otros días de esa semana de la misma persona" }; return r; } }
+    // El día con lugar más cercano antes y después; si dicen el mismo (o sólo hay uno), ése.
+    const lugarDeX = (x) => { const t = x.escrito?.actividad || x.observacion || ""; const l = lugarDe(x) || (t ? lugarEnTexto(t, catalogo, ligas) : ""); return l ? canonica(l, catalogo) : ""; };
+    const conLugar = ctx.semana.filter(x => x.fecha !== d.fecha && claseDeDia(x) === "trabajo" && lugarDeX(x) && !["BOD", "GEN"].includes(lugarDeX(x)));
+    const antes = conLugar.filter(x => x.fecha < d.fecha).at(-1), despues = conLugar.find(x => x.fecha > d.fecha);
+    const otros = antes && despues ? (lugarDeX(antes) === lugarDeX(despues) ? [lugarDeX(antes)] : []) : antes ? [lugarDeX(antes)] : despues ? [lugarDeX(despues)] : [];
+    if (otros.length === 1) { const r = destinoSinTexto({ ...d, ubicacion: otros[0] }, { catalogo, ligas, existe, nombre, cultivoDeParcela }); if (r.destino.parcelaId) { r.destino._delTexto = { lugar: otros[0], lugarPor: "el día de antes y el de después de la misma persona" }; return r; } }
   }
   if (!lugar) return { destino: { parcelaId: null }, porque: cultivo ? `El día no dice en qué lugar; dice ${cultivo}.` : "El día no dice en qué lugar." };
   if (enTexto) { const r = destinoSinTexto({ ...d, ubicacion: enTexto }, { catalogo, ligas, existe, nombre, cultivoDeParcela }); r.destino._delTexto = { lugar: enTexto }; return r; }
   if (lugar === "GEN" || e?.clase === "general") return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__" } };
-  if (lugar === "BOD" || /BODEGA/.test(plano(e?.significado))) return cultivo ? { destino: { parcelaId: null, esBodega: true, cultivoBodega: cultivo } } : { destino: { parcelaId: null }, porque: `Trabajo en la bodega sin cultivo reconocible («${d.cultivoEscrito || "nada escrito"}»).` };
+  // En la bodega sin cultivo («A26 BOD D VENENOS»: limpiar la bodega de venenos) es trabajo general de la bodega.
+  if (lugar === "BOD" || /BODEGA/.test(plano(e?.significado))) return cultivo ? { destino: { parcelaId: null, esBodega: true, cultivoBodega: cultivo } } : { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__", _general: { que: "general" } }, porque: `Trabajo en la bodega sin cultivo («${d.cultivoEscrito || "nada escrito"}»): general de la bodega.` };
+  // Un cultivo escrito donde va el lugar («A26 AJ0»): es de ese cultivo, sin parcela.
+  if (e?.clase === "cultivo" || (!e && cultivoConCatalogo(lugar, catalogo))) { const c = nombreDeCultivo(e?.significado || cultivoConCatalogo(lugar, catalogo)); return { destino: { parcelaId: null, cultivo: c, _delTexto: { cultivo: c } } }; }
   const liga = ligas.get(lugar);
   if (!liga) return { destino: { parcelaId: null }, porque: `Falta decir qué parcela es «${lugar}».` };
   if (liga.tipo === "parcela" && existe.has(liga.parcelaId)) return { destino: { parcelaId: liga.parcelaId } };

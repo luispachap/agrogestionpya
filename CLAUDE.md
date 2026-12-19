@@ -1690,6 +1690,18 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   tiene ciclo en el Calendario esas fechas (`cultivoPor`; con dos cultivos, como hilo y estacas en chile y jitomate, no
   se escoge). El diseñador agrupa hasta CUATRO niveles; el ejemplo «Cada cultivo: ciclo, parcela y actividad» y, en el
   PDF, con tres niveles o más una tabla por cada grupo del segundo nivel (el ciclo con sus parcelas y actividades).
+  **Entender la operación con el contexto (Luis, 18 dic: «casi todo lo que no tiene explicación la tiene viendo la semana
+  o las semanas de alrededor»)** — `leerConLaSemana` (costoRaya.js): una frase escrita una palabra por día se lee junta
+  («ARMA · TRCTOR · 90»); lo ilegible («~~~~») y lo que trae lugar sin actividad toman la actividad del día de antes y el
+  de después de esa persona (si coinciden); el lugar que falta, igual (`lugarPor`). Lo escrito no cambia y queda
+  `_deRaya.leidoComo`. Dicho por Luis: **el hilo y las estacas son de los TOMATES** (quitarlos es postcosecha del tomate
+  que tuvo esa parcela; lo escrito con otro cultivo manda), «ISN» es «SIN» (falta), GA2 = Moler (`CLAVES_DICHAS`),
+  «A JOS» = ajos, la bodega del Naranjo guarda implementos («ARRIMA MANOJEADORA» = mover maquinaria), A23 GEN =
+  supervisión general. Un día sin cultivo en una parcela sin ciclo en el Calendario toma el cultivo que la raya escribió
+  AHÍ esa semana o las tres de alrededor (si es uno); la preparación de tierra, el que se escribió ahí después. La pastura
+  con lugar y cultivo es de ese cultivo; la bodega sin cultivo es general; un cultivo escrito donde va el lugar («A26
+  AJ0») es de ese cultivo. Claves con error de dedo (A0A19, A013, A1O) se leen si sale UNA clave conocida. En el
+  diseñador, con tres niveles o más, cada ciclo trae primero TODAS sus actividades juntas (`juntas`) y luego por parcela.
 - **Una venta cobrada en especie o «contra deuda» no es dinero que entra** (`COBROS_SIN_DINERO`): cuenta en el
   resultado y no en el flujo (`ventasSinDinero`).
 - **Banco, Socios y ¿Alcanza? NO son del encargado** (Luis, 22 nov; hoja 54 instalada): fuera de su menú y de sus

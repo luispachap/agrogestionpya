@@ -116,7 +116,7 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Cada cultivo: ciclo, parcela y actividad").click(); pg.wait_for_timeout(300)
     t = plano(vista.inner_text())
     caso("cada cultivo con sus ciclos, en cada ciclo sus parcelas y en cada parcela sus actividades",
-         t.find("Ajo") < t.find("Ajo 2025-2026") < t.find("Parcela Uno") < t.find("Riego") and "Maíz amarillo jul 2026" in t, t[:700])
+         t.find("Ajo") < t.find("Ajo 2025-2026") < t.find("Todas las actividades juntas") < t.find("Parcela Uno") and "Maíz amarillo jul 2026" in t, t[:700])
     pg.get_by_role("button", name="Reporte completo por parcela").click(); pg.wait_for_timeout(300)
     pg.get_by_label("Periodo").select_option("todo"); pg.wait_for_timeout(300)
     t = plano(vista.inner_text())

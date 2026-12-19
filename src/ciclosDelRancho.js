@@ -47,7 +47,7 @@ const esAjo = (c) => c === "Ajo";
 // la familia del nombre reconocen: lo demás NO es un cultivo (el renglón va por su parcela, o a «sin cultivo»).
 export function cultivoEscrito(texto, catalogo = new Map()) {
   const t = String(texto || "").toUpperCase().trim(); if (!t) return "";
-  const limpio = t.replace(/\b\d+\s*X\s*\d+\b/g, " ").replace(/\s+/g, " ").trim();
+  const limpio = t.replace(/\d+\s*X\s*\d+(\.\d+)?/g, " ").replace(/\+?\s*FLETE\b/g, " ").replace(/\s+/g, " ").trim();   // «TM10 X 350+FLETE» es TM
   const sinRayas = (x) => x.replace(/\s*[|/\\]\s*/g, "");
   const partes = limpio.split(" ").filter(Boolean);
   const intentos = [t, limpio, sinRayas(limpio), ...partes.map(sinRayas), ...partes.slice(1).map((_, i) => sinRayas(partes.slice(i + 1).join(" ")))];

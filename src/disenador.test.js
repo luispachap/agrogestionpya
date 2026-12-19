@@ -79,3 +79,17 @@ test("el_reporte_completo_trae_jornadas_y_lo_aplicado_con_su_cantidad_y_costo", 
   const h = hojaDelDiseno(rep), texto = JSON.stringify(h);
   assert.ok(texto.includes("Jornadas") && texto.includes("Producto A") && texto.includes("A16 RA4") && texto.includes("UNO"));
 });
+
+test("en_cada_ciclo_primero_todas_las_actividades_juntas_y_despues_por_parcela", () => {
+  const data = { actividadesContables: [
+    { id: "1", fecha: "2026-01-10", tipo: "Riego", parcelaId: "p1", costoMO: 100 }, { id: "2", fecha: "2026-01-11", tipo: "Riego", parcelaId: "p2", costoMO: 200 },
+    { id: "3", fecha: "2026-01-12", tipo: "Deshierbe", parcelaId: "p2", costoMO: 50 }],
+    siembras: [{ id: "s1", parcelaId: "p1", cultivoNombre: "Ajo", fechaSiembra: "2025-10-01" }, { id: "s2", parcelaId: "p2", cultivoNombre: "Ajo", fechaSiembra: "2025-10-01" }] };
+  const rs = renglonesConCiclo(registrosDe(data), { siembras: data.siembras });
+  const rep = armarReporte(rs, { periodo: "todo", agrupar: ["cultivo", "ciclo", "parcela", "actividad"] }, { hoy: "2026-12-18", nombreParcela: (id) => id === "p1" ? "Uno" : "Dos" });
+  const ciclo = rep.grupos[0].grupos[0];
+  assert.deepEqual(ciclo.juntas.map(x => [x.nombre, x.costo]), [["Deshierbe", 50], ["Riego", 300]], "el riego de las dos parcelas junto");
+  const h = hojaDelDiseno(rep), titulos = h.secciones.map(x => x.titulo);
+  const i = titulos.findIndex(t => /todas las actividades juntas/.test(t)), j = titulos.findIndex(t => /por parcela/.test(t));
+  assert.ok(i > 0 && j > i, titulos.join(" | "));
+});

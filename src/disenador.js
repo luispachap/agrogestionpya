@@ -116,7 +116,12 @@ export function armarReporte(renglones = [], diseno = DISENO_INICIAL, { hoy, nom
     const grupos = [...m.values()].sort((a, b) => String(a.orden).localeCompare(String(b.orden), "es", { numeric: true })).map(g => {
       const t0 = vacio(); for (const r of g.lista) sumar(t0, r); const t = cerrar(t0);
       const hijos = armar(g.lista, i + 1);
-      return { clave: g.clave, nombre: g.nombre, dim: g.dim, ...t, resultado: sumarDinero(t.ingresos, -t.costo), grupos: hijos.grupos || [], renglones: hijos.renglones || [] };
+      // Luis, 18 dic: «una parte con todas las actividades de cada cultivo sin dividirlas en parcela; luego el reporte por
+      // parcela». Con tres niveles o más, cada grupo del segundo nivel (el ciclo) trae también lo del ÚLTIMO nivel junto.
+      const juntas = niveles.length >= 3 && i === niveles.length - 3 ? (() => { const dim = niveles.at(-1), mm = new Map();
+        for (const r of g.lista) { const v = val(r, dim), k = v._clave || v.clave; if (!mm.has(k)) mm.set(k, { ...v, clave: k, t: vacio() }); sumar(mm.get(k).t, r); }
+        return [...mm.values()].sort((a, b) => String(a.orden).localeCompare(String(b.orden), "es", { numeric: true })).map(x => { const tt = cerrar(x.t); return { clave: x.clave, nombre: x.nombre, ...tt, resultado: sumarDinero(tt.ingresos, -tt.costo) }; }); })() : null;
+      return { clave: g.clave, nombre: g.nombre, dim: g.dim, ...(juntas ? { juntas, juntasPor: niveles.at(-1) } : {}), ...t, resultado: sumarDinero(t.ingresos, -t.costo), grupos: hijos.grupos || [], renglones: hijos.renglones || [] };
     });
     return { grupos };
   };
@@ -192,9 +197,11 @@ export function hojaDelDiseno(rep) {
     // actividades); así la tabla no revuelve ciclos, parcelas y actividades en la misma columna.
     if (rep.niveles.length >= 3) for (const g of rep.grupos) {
       secciones.push({ titulo: g.nombre, tabla: { columnas: [{ t: DIMENSIONES[rep.niveles[1]] }, ...cab], filas: g.grupos.map(h => [h.nombre, ...cifras(h)]), total: ["Total", ...cifras(g)] } });
+      if (g.juntas) secciones.push({ titulo: `${g.nombre} · todas las ${g.juntasPor === "actividad" ? "actividades" : DIMENSIONES[g.juntasPor].toLowerCase()} juntas`, sub: true, tabla: { columnas: [{ t: DIMENSIONES[g.juntasPor] }, ...cab], filas: g.juntas.map(x => [x.nombre, ...cifras(x)]), total: ["Total", ...cifras(g)] } });
       for (const h of g.grupos) {
         const t = String(h.nombre).startsWith(g.nombre) ? h.nombre : `${g.nombre} · ${h.nombre}`;
-        secciones.push({ titulo: t, sub: true, tabla: { columnas: [{ t: DIMENSIONES[rep.niveles[2]] }, ...cab], filas: filasDe(h, 0), total: ["Total", ...cifras(h)] } });
+        if (h.juntas) secciones.push({ titulo: `${t} · todas las ${h.juntasPor === "actividad" ? "actividades" : DIMENSIONES[h.juntasPor].toLowerCase()} juntas`, sub: true, tabla: { columnas: [{ t: DIMENSIONES[h.juntasPor] }, ...cab], filas: h.juntas.map(x => [x.nombre, ...cifras(x)]), total: ["Total", ...cifras(h)] } });
+        secciones.push({ titulo: `${t} · por ${DIMENSIONES[rep.niveles[2]].toLowerCase()}`, sub: true, tabla: { columnas: [{ t: DIMENSIONES[rep.niveles[2]] }, ...cab], filas: filasDe(h, 0), total: ["Total", ...cifras(h)] } });
         if (ex.has("insumos")) secciones.push(...tablaInsumos(h, `${t} · lo aplicado`));
       }
     }

@@ -53,10 +53,12 @@ export const MOMENTO_DE = {
   "hacer zanja": "cultivo", "quitar hilo": "postcosecha", "sacar estacas": "postcosecha", "juntar estacas": "postcosecha", "acomodar estacas": "postcosecha",
   "cortar estacas": "preparacion", surcar: "preparacion", "traer planta": "preparacion", "sacar semilla": "postcosecha", "sacar semilla de chile": "postcosecha",
   "llevar a vender o limpiar": "postcosecha", acarrear: "postcosecha", arpillar: "postcosecha", encostalar: "postcosecha",
+  "acomodar ajo": "postcosecha", moler: "postcosecha", "pastura y ganado": "postcosecha",
+  descargar: "postcosecha", tumbar: "cosecha", marcar: "preparacion", "revisar el pozo": "cultivo", cargar: "postcosecha",   // Luis, 18 dic: moler el maíz es después de cosecharlo
 };
 // Lo que el campo trae y no es del cultivo: no se le pregunta momento a nadie.
 const SIN_MOMENTO = new Set(["supervisar", "albanileria", "reparar", "arreglar maquinaria", "traer partes maquinaria", "alimentar", "acomodar caminos", "flete", "pago de la semana", "trabajo", "vacaciones", "falta justificada", "falta injustificada",
-  "pago sin dias escritos", "aguinaldo", "incapacidad", "dia festivo", "permiso", "reparar maquinaria", "reparar tarimas", "baterias", "pastura y ganado", "chofer", "inventario", "limpiar el rancho", "mandados", "traer insumos"]);
+  "pago sin dias escritos", "aguinaldo", "incapacidad", "dia festivo", "permiso", "reparar maquinaria", "reparar tarimas", "baterias", "chofer", "inventario", "limpiar el rancho", "mandados", "traer insumos", "mover o armar maquinaria"]);
 
 export const esAjo = (cultivo) => /^p?ajo|^paj$/.test(claveDe(cultivo).replace(/\s+/g, ""));
 

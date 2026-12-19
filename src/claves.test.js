@@ -25,7 +25,7 @@ test("las_claves_con_a_son_actividades_y_bod_y_sf_son_lugares", () => {
 test("de_arranque_solo_se_sabe_lo_que_luis_dijo_y_ninguna_actividad", () => {
   const c = catalogoDeClaves([]);
   assert.equal(c.get("BOD").significado, "Bodega"); assert.equal(c.get("SF4").significado, "San Felipe 4"); assert.equal(c.get("SF1").significado, "San Felipe 1");
-  assert.equal(listaDeClaves(c).filter(x => x.clase === "actividad").length, 0, "no se inventa el significado de ninguna actividad");
+  assert.deepEqual(listaDeClaves(c).filter(x => x.clase === "actividad").map(x => x.clave), ["GA2"], "no se inventa el significado de ninguna actividad: sólo la que dijo Luis (GA2 = moler)");
 });
 
 test("una_actividad_sin_registrar_no_se_inventa_se_pregunta", () => {

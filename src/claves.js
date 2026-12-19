@@ -81,6 +81,8 @@ export const CLAVES_DICHAS = [
   // El Excel 2024 lo escribía con la palabra completa.
   { clave: "GENERAL", clase: "general", significado: "General", mismaQue: "GEN", denominacionDe: "Excel de rayas 2024" },
   { clave: "AJO", clase: "cultivo", significado: "Ajo" },
+  // Luis, 18 dic: «GA2 es moler» (moler el maíz; con GU2 y MB es moler maíz blanco en Güero 2).
+  { clave: "GA2", clase: "actividad", significado: "Moler" },
 ];
 
 // El catálogo vigente: lo dicho de arranque + lo aprendido (lo más reciente manda; lo anterior se conserva).

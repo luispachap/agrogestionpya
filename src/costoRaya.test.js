@@ -198,8 +198,36 @@ test("un_dia_sin_lugar_toma_el_de_los_otros_dias_de_esa_persona_esa_semana_si_to
 });
 
 test("una_actividad_que_siempre_fue_de_un_cultivo_le_da_su_cultivo_al_dia_que_no_lo_dice", () => {
-  const h = [pago(5, 500), ...["05", "06", "07"].map(d => dia(5, `2026-01-${d}`, "SACA ESTAC SF3 CHIL")), dia(5, "2026-01-09", "SACA ESTAC RA4")];
+  const h = [pago(5, 500), ...["05", "06", "07"].map(d => dia(5, `2026-01-${d}`, "AFLOJA FRIJOL SF3")), dia(5, "2026-01-09", "AFLOJA RA4")];
   const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
   const a = r.actividades.find(x => x.fecha === "2026-01-09");
-  assert.equal(a.cultivo, "Chile"); assert.match(a._deRaya.delTexto.cultivoPor, /3 veces/);
+  assert.equal(a.cultivo, "Frijol"); assert.match(a._deRaya.delTexto.cultivoPor, /3 veces/);
+});
+
+test("el_hilo_y_las_estacas_son_de_los_tomates_aunque_no_lo_digan", () => {
+  const h = [pago(5, 400), dia(5, "2026-01-05", "QUITA HILO RA4"), dia(5, "2026-01-06", "SACA ESTAC RA4"), dia(5, "2026-01-07", "PONE HILO SF3 CHI")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas, siembras: [{ id: "s", parcelaId: "p4", cultivoNombre: "Tomatillo", fechaSiembra: "2025-08-01", fechaCosechaReal: "2025-12-01" }] });
+  const [q, sa, pon] = r.actividades;
+  assert.equal(q.cultivo, "Tomatillo", "el tomate que tuvo esa parcela"); assert.equal(sa.cultivo, "Tomatillo");
+  assert.equal(pon.cultivo, "Chile", "lo escrito manda");
+});
+
+test("isn_es_sin_volteado_y_no_lleva_parte_de_lo_pagado", () => {
+  assert.equal(claseDeDia({ actividad: null, escrito: { actividad: "ISN" }, observacion: "ISN" }), "falta");
+});
+
+test("una_frase_escrita_una_palabra_por_dia_se_lee_junta_y_lo_ilegible_es_lo_del_dia_de_al_lado", () => {
+  const h = [pago(5, 600), dia(5, "2026-01-05", "ARMA"), dia(5, "2026-01-06", "TRCTOR"), dia(5, "2026-01-07", "90"), dia(5, "2026-01-08", "A16 RA4 AJOS"), dia(5, "2026-01-09", "~~~~~~"), dia(5, "2026-01-10", "A16 RA4 AJOS")];
+  const r = costoDeLaRaya({ historico: h, catalogo: catalogoDeClaves([{ tipo: "clave_aprendida", cuando: "2026-01-01T00:00:00Z", datos: { clave: "A16", clase: "actividad", significado: "Riego" } }]), ligas, parcelas });
+  assert.deepEqual(r.actividades.slice(0, 3).map(a => a.tipo), ["Mover o armar maquinaria", "Mover o armar maquinaria", "Mover o armar maquinaria"]);
+  assert.ok(r.actividades.slice(0, 3).every(a => a.cultivoBodega === "__general__"));
+  const x = r.actividades.find(a => a.fecha === "2026-01-09");
+  assert.equal(x.parcelaId, "p4"); assert.equal(x._deRaya.escrito, "~~~~~~"); assert.match(x._deRaya.leidoComo, /antes y el de después/);
+});
+
+test("un_cultivo_donde_va_el_lugar_es_de_ese_cultivo_y_la_bodega_sin_cultivo_es_general", () => {
+  const h = [pago(5, 200), dia(5, "2026-01-05", "A26 AJO 6X40"), dia(5, "2026-01-06", "A26 BOD D VENENOS")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
+  assert.equal(r.actividades[0].cultivo, "Ajo"); assert.equal(r.actividades[0].parcelaId, null);
+  assert.equal(r.actividades[1].cultivoBodega, "__general__");
 });

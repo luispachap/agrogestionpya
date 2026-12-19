@@ -179,6 +179,11 @@ function DisenadorDeReportes({ data, session }) {
         {d.conceptos && <div className="text-xs text-muted" style={{ marginLeft: 14 }}>{Object.entries(CONCEPTOS).filter(([c]) => g[c]).map(([c, n]) => `${n} ${fmt(g[c])}`).join(" · ")}</div>}
         {(ex.has("jornadas") || ex.has("porJornada")) && g.jornadas > 0 && <div className="text-xs text-muted" style={{ marginLeft: 14 }}>{ex.has("jornadas") ? `${g.jornadas.toLocaleString("es-MX")} ${g.jornadas === 1 ? "jornada" : "jornadas"}` : ""}{ex.has("jornadas") && ex.has("porJornada") ? " · " : ""}{ex.has("porJornada") && g.porJornada != null ? `${fmt(g.porJornada)} por jornada` : ""}</div>}
         {ex.has("insumos") && ab && g.aplicado?.length > 0 && <div className="text-xs" style={{ marginLeft: 14 }} aria-label={`Lo aplicado en ${g.nombre}`}>{g.aplicado.map(z => <div key={z.nombre + z.unidad} className="flex-b"><span className="text-muted">{z.nombre} · {z.cantidad.toLocaleString("es-MX")} {z.unidad}</span><span>{z.sinPrecio && !z.costo ? "sin precio" : fmt(z.costo)}</span></div>)}</div>}
+        {ab && g.juntas && <div className="dis-juntas" style={{ marginLeft: (prof + 1) * 10 }} aria-label={`${g.nombre}: todas las actividades juntas`}>
+          <div className="text-xs font-bold" style={{ margin: "4px 0 2px" }}>Todas las {g.juntasPor === "actividad" ? "actividades" : "partes"} juntas</div>
+          {g.juntas.map(x => <div key={x.clave} className="flex-b text-xs" style={{ padding: "1px 0" }}><span className="text-muted">{x.nombre}{ex.has("jornadas") && x.jornadas ? ` · ${x.jornadas.toLocaleString("es-MX")} jorn.` : ""}</span><span>{fmt(x.costo)}</span></div>)}
+          <div className="text-xs font-bold" style={{ margin: "6px 0 2px" }}>Por {DIMENSIONES[d.agrupar[d.agrupar.length - 2]]?.toLowerCase()}</div>
+        </div>}
         {ab && g.grupos.map(h => <Grupo key={h.clave} g={h} prof={prof + 1} />)}
         {ab && g.renglones.map((r, i) => <div key={i} className="flex-b text-xs" style={{ marginLeft: (prof + 1) * 10 + 4, padding: "2px 0", gap: 8 }}><span className="text-muted">{renglonEnPalabras(r, rep)}</span><span style={{ flex: "none" }}>{fmt(r.monto)}</span></div>)}
       </div>
