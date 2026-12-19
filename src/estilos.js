@@ -351,6 +351,45 @@ textarea.inp{min-height:90px;resize:none;}
 .parcela-filtros button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-family:'Nunito',sans-serif;font-size:13px;font-weight:700;cursor:pointer;}
 .parcela-filtros button.on{border-color:var(--accent);color:var(--accent);}
 .parcela-renglon{padding:8px 0;border-top:1px solid var(--border-soft);}
+/* La hoja en PDF (Luis, 18 dic): en pantalla, a todo lo ancho como vista previa; al imprimir, sólo ella, tamaño carta. */
+.hoja-capa{position:fixed;inset:0;z-index:4000;background:#e9ece6;overflow:auto;padding:max(12px,env(safe-area-inset-top)) 10px 24px;}
+.hoja-barra{display:flex;justify-content:space-between;gap:8px;max-width:816px;margin:0 auto 6px;position:sticky;top:0;z-index:1;}
+.hoja-ayuda{max-width:816px;margin:0 auto 10px;font-size:12px;color:#4a5246;}
+.hoja-pdf{max-width:816px;margin:0 auto;background:#fff;color:#1d221c;padding:28px 30px;box-shadow:0 2px 10px rgba(0,0,0,.12);font-size:12px;line-height:1.35;}
+.hoja-enc{display:flex;gap:14px;align-items:center;border-bottom:3px solid #1f3a1e;padding-bottom:10px;margin-bottom:14px;}
+.hoja-logo{width:62px;height:62px;object-fit:contain;flex:none;}
+.hoja-enc-txt{flex:1;min-width:0;}
+.hoja-marca{font-weight:800;letter-spacing:.12em;font-size:11px;color:#1f3a1e;}
+.hoja-titulo{font-size:20px;margin:2px 0;color:#1f3a1e;font-weight:800;}
+.hoja-periodo{font-size:12px;color:#4a5246;}
+.hoja-emitido{font-size:10px;color:#5e665a;text-align:right;flex:none;max-width:34%;}
+.hoja-sec{margin:14px 0;break-inside:avoid-page;}
+.hoja-sec h2{font-size:13px;color:#1f3a1e;margin:0 0 6px;padding-bottom:3px;border-bottom:1px solid #c9d2c4;text-transform:uppercase;letter-spacing:.05em;}
+.hoja-sec.sub h2{text-transform:none;letter-spacing:0;font-size:12.5px;border-bottom-style:dotted;}
+.hoja-tabla{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}
+.hoja-tabla th{background:#1f3a1e;color:#fff;font-weight:700;text-align:left;padding:5px 6px;font-size:10.5px;}
+.hoja-tabla td{padding:4px 6px;border-bottom:1px solid #e3e8df;vertical-align:top;}
+.hoja-tabla tbody tr:nth-child(even) td{background:#f5f7f3;}
+.hoja-tabla .num{text-align:right;white-space:nowrap;}
+.hoja-tabla tr.subtotal td{font-weight:700;background:#eaf0e6;}
+.hoja-tabla tfoot td{font-weight:800;border-top:2px solid #1f3a1e;border-bottom:0;background:#fff;}
+.hoja-nota{font-size:10.5px;color:#4a5246;margin:5px 0 0;}
+.hoja-pie{margin-top:18px;padding-top:8px;border-top:1px solid #c9d2c4;font-size:9.5px;color:#5e665a;}
+.hoja-pie p{margin:3px 0;}
+@media (max-width:600px){.hoja-pdf{padding:16px 12px;font-size:11px;}.hoja-tabla th,.hoja-tabla td{padding:3px 4px;}.hoja-emitido{display:none;}.hoja-titulo{font-size:17px;}}
+@media print{
+  @page{size:letter;margin:12mm;}
+  body.con-hoja > *:not(.hoja-capa){display:none !important;}
+  body.con-hoja .hoja-capa, body.con-hoja .hoja-capa *{visibility:visible !important;}
+  body.con-hoja .hoja-capa{position:static;inset:auto;overflow:visible;background:#fff;padding:0;}
+  body.con-hoja .hoja-barra, body.con-hoja .hoja-ayuda{display:none !important;}
+  body.con-hoja .hoja-pdf{max-width:none;box-shadow:none;padding:0;font-size:10.5px;}
+  body.con-hoja .hoja-emitido{display:block;}
+  .hoja-tabla thead{display:table-header-group;}
+  .hoja-tabla tr{break-inside:avoid;}
+  .hoja-tabla th, .hoja-tabla tbody tr:nth-child(even) td, .hoja-tabla tr.subtotal td{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+}
+.boton-pdf{flex:none;}
 .ciclo-cabeza{display:flex;justify-content:space-between;gap:8px;width:100%;background:none;border:0;padding:4px 0;min-height:40px;color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer;}
 .ciclo-cabeza:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .ciclo-detalle{margin-top:4px;display:flex;flex-direction:column;gap:3px;}

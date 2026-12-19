@@ -70,12 +70,31 @@ with sync_playwright() as p:
 
     # ── Reportes y cierre de mes ──
     pg.evaluate("p => window.__agroIr(p)", "reportes"); pg.wait_for_timeout(1000)
-    pg.locator(".tab-pill", has_text="Por ciclo").first.click(); pg.wait_for_timeout(500)
-    caso("Reportes tiene su pestaña Por ciclo", pg.get_by_label("Resultado por ciclo").count() == 1)
+    pg.locator(".tab-pill", has_text="Por cultivo y ciclo").first.click(); pg.wait_for_timeout(500)
+    t = plano(pg.get_by_label("Por cultivo y ciclo").inner_text()) if pg.get_by_label("Por cultivo y ciclo").count() else ""
+    caso("el reporte por cultivo ya sale por ciclo (no todo el ajo en un año)", "Ajo 2025-2026" in t and "Ajo 2026-2027" in t, t[:300])
+    # ── El PDF ──
+    pg.get_by_label("Por cultivo y ciclo").get_by_role("button", name="PDF").click(); pg.wait_for_timeout(500)
+    hoja = pg.locator(".hoja-pdf")
+    th = plano(hoja.inner_text()) if hoja.count() else ""
+    caso("el PDF lleva el logo, el nombre de Agroselectos, el título y las tablas", hoja.count() == 1 and pg.locator(".hoja-logo").count() == 1 and "AGROSELECTOS P&A" in th and "Por cultivo y ciclo" in th and pg.locator(".hoja-tabla").count() >= 4, th[:200])
+    caso("el PDF trae las mismas cifras que la pantalla", "$4,500" in th and "$8,000" in th and "Total Ajo" in th, th[:600])
+    pg.emulate_media(media="print")
+    vis = pg.evaluate("() => [...document.body.children].filter(e => getComputedStyle(e).display !== 'none').map(e => e.className)")
+    caso("al imprimir sólo sale la hoja", vis == ["hoja-capa"] and not pg.locator(".hoja-barra").is_visible(), vis)
+    import os; salida = os.environ.get("PDF_SALIDA")
+    if salida: pg.pdf(path=salida, format="Letter", print_background=True)
+    pg.emulate_media(media="screen")
+    pg.get_by_role("button", name="‹ Regresar").click(); pg.wait_for_timeout(300)
+    caso("regresar cierra la hoja", pg.locator(".hoja-capa").count() == 0)
     pg.locator(".tab-pill", has_text="Cierre de mes").first.click(); pg.wait_for_timeout(500)
     pg.get_by_label("Mes que se cierra").fill("2026-08"); pg.wait_for_timeout(500)
     t = plano(pg.get_by_label("Este mes por ciclo").inner_text()) if pg.get_by_label("Este mes por ciclo").count() else ""
     caso("el cierre de agosto separa la limpieza (ciclo cosechado) del barbecho (ciclo nuevo)", "Ajo 2025-2026 $1,000" in t and "Ajo 2026-2027 $900" in t, t[:400])
+    pg.locator(".card", has_text="Cierre de mes").first.get_by_role("button", name="PDF").click(); pg.wait_for_timeout(500)
+    th = plano(pg.locator(".hoja-pdf").inner_text()) if pg.locator(".hoja-pdf").count() else ""
+    caso("el cierre de mes también sale en PDF, con el mes en palabras y por ciclo", "agosto de 2026" in th and "costo directo del mes por ciclo" in th.lower() and "Ajo 2026-2027" in th, th[:400])
+    pg.get_by_role("button", name="‹ Regresar").click(); pg.wait_for_timeout(300)
     caso("ninguna pantalla tronó", not errs and not g["trono"](pg), errs[:2])
     b.close()
 m = res.count(False); print(f"\n{len(res) - m}/{len(res)} pasan"); __import__("sys").exit(1 if m else 0)

@@ -446,8 +446,8 @@ export const TUTORIALES = {
     ],
   },
   reportes: {
-    version: 2, titulo: "Reportes",
-    cambios: { 2: "Pestaña nueva, Por ciclo. Y el cierre de mes dice lo de ese mes separado por ciclo." },
+    version: 3, titulo: "Reportes",
+    cambios: { 2: "Pestaña nueva, Por ciclo. Y el cierre de mes dice lo de ese mes separado por ciclo.", 3: "Por cultivo ya sale por ciclo (antes juntaba todo el ajo en un año). Y el botón PDF saca el reporte con el formato de Agroselectos: logo, periodo y tablas, para guardarlo o mandarlo." },
     pasos: [
       { titulo: "Por cultivo y por parcela", texto: "El costo de cada temporada, con lo directo y lo que le toca de lo indirecto." },
       { titulo: "El cierre de mes", texto: "Una foto del mes. Lo que cambie después sale como ajuste; la foto no se toca." },

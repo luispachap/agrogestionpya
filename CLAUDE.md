@@ -1199,6 +1199,16 @@ Usuarios reales de la app:
   `parcelaId`), y cada ingreso dice «Ciclo: …» (`cicloDeIngreso`). Lo obvio de `MOMENTO_DE` (18 dic): barbecho,
   rastreo, subsoleo y preparación de suelo = preparación; riego, deshierbe, fertilizar, plagas, siembra = campo.
   Recorrido: `ciclo_ajo` (12).
+- **`src/reportesPdf.js` + `<HojaPdf>`/`<BotonPdf>` (piezas.jsx): LOS REPORTES EN PDF CON EL FORMATO DE AGROSELECTOS (Luis,
+  18 dic).** El builder puro arma la hoja (`hojaDeCiclos`, `hojaDelCierre`: título, periodo, secciones con tablas; sólo
+  acomoda las cifras de su pantalla, los subtotales son de la misma tabla; hay prueba de que suman igual). `<HojaPdf>`
+  la pinta a toda la pantalla con logo, verde de la marca (#1f3a1e, el de la remisión), quién la sacó y cuándo, y la
+  leyenda de control interno; «Guardar PDF o imprimir» abre la ventana de imprimir del aparato (ahí se escoge «Guardar
+  como PDF»). Al imprimir sólo sale la hoja (`body.con-hoja`), tamaño carta, encabezados de tabla repetidos. Ojo: la regla
+  vieja `@media print { body * {visibility:hidden} }` la dejaba en blanco; la hoja se vuelve visible a propósito. Está
+  en «Por cultivo y ciclo» (Reportes y Finanzas → Resultados) y en el cierre de mes. **Reportes → «Por cultivo» ya es
+  «Por cultivo y ciclo»** (la forma vieja juntaba todo el ajo en «Ajo 2026» por el año en que se registró la siembra);
+  «Comparar» sigue con las siembras. Un reporte nuevo en PDF: su builder en `reportesPdf.js` y un `<BotonPdf>`.
 - **Una clave mal escrita en la raya se lee por la semana de esa persona** (`claveDelDia`, `costoRaya.js`; Luis 18 dic:
   «AA08 se les fue una A de más, A62 se fue chueco, 24 SF3 es A24… revisa con la misma semana»): sólo para una clave que
   nadie ha dicho; se prueban letra repetida, dos números volteados y el número sin la A (también dentro de lo escrito), y

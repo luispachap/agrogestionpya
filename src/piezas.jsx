@@ -20,6 +20,7 @@ import { estadoDeCompra, repartoDeCompras, esParaAlmacen, seguimientoDeCompras }
 import { parteDe, cosechaPorTemporada } from "./ciclos.js";
 import { ciclosDelRancho, registrosDe, ciclosDeParcela, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO } from "./ciclosDelRancho.js";
 import { catalogoDeClaves } from "./claves.js";
+import { fmtPdf, hojaDeCiclos } from "./reportesPdf.js";
 import { resultadoDelRancho, flujoDeEfectivo } from "./resultado.js";
 import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
@@ -2013,7 +2014,7 @@ export function useCiclosDelRancho(data, { mes = null } = {}) {
     return { ...R, fijas };
   }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresos, data.siembras, data.parcelas, data.eventos, mes]);
 }
-export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "Resultado por ciclo" }) {
+export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "Resultado por ciclo", quien = "", conPdf = true }) {
   const R = useCiclosDelRancho(data, { mes });
   const [abierto, setAbierto] = useState(null);
   const nombreP = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "una parcela";
@@ -2036,11 +2037,14 @@ export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "
   const cultivos = [...new Set(R.ciclos.map(c => c.cultivo))];
   return (
     <div className="card ancha" aria-label={titulo}>
-      <div className="card-title">{titulo}</div>
+      <div className="flex-b" style={{ gap: 8, alignItems: "center" }}>
+        <div className="card-title" style={{ marginBottom: 0 }}>{titulo}</div>
+        {conPdf && !mes && R.ciclos.length > 0 && <BotonPdf quien={quien} armar={() => hojaDeCiclos(R, { nombreParcela: nombreP, titulo })} />}
+      </div>
       {R.ciclos.length === 0 && <div className="text-sm text-muted">{mes ? "Este mes no hay costos ni ingresos de ningún cultivo." : "Todavía no hay costos ni ingresos de ningún cultivo."}</div>}
       {cultivos.map(cu => (
         <div key={cu} className="ciclos-cultivo">
-          <div className="parte-titulo">{cu}</div>
+          <div className="flex-b"><div className="parte-titulo">{cu}</div>{R.ciclos.filter(c => c.cultivo === cu).length > 1 && <span className="text-xs text-muted">{fmt(R.ciclos.filter(c => c.cultivo === cu).reduce((a, c) => a + c.costo, 0))}</span>}</div>
           {R.ciclos.filter(c => c.cultivo === cu).map(c => {
             const ab = abierto === c.clave;
             return (
@@ -2079,4 +2083,59 @@ export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "
       </div>
     </div>
   );
+}
+
+// LA HOJA EN PDF CON EL FORMATO DE AGROSELECTOS (Luis, 18 dic). Se arma con src/reportesPdf.js y se pinta aquí, a toda la
+// pantalla; «Guardar PDF» abre la ventana de imprimir del aparato, donde se escoge «Guardar como PDF». Al imprimir sólo
+// sale la hoja (`body.con-hoja`), en tamaño carta. No calcula nada: sólo acomoda.
+export function HojaPdf({ hoja, quien = "", onCerrar }) {
+  useEffect(() => { document.body.classList.add("con-hoja"); return () => document.body.classList.remove("con-hoja"); }, []);
+  const ahora = new Date(), emitido = `${ahora.toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}, ${ahora.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}`;
+  const celda = (v, num) => (v && typeof v === "object" && "dinero" in v) ? (v.dinero ? fmtPdf(v.dinero) : "—") : (v ?? "");
+  const tituloDoc = `${hoja.titulo} — ${hoja.periodo}`.replace(/[^\p{L}\p{N} .,_-]/gu, "");
+  const guardar = () => { const antes = document.title; document.title = `Agroselectos ${tituloDoc}`; window.print(); setTimeout(() => { document.title = antes; }, 1000); };
+  return createPortal(
+    <div className="hoja-capa" role="dialog" aria-label={`${hoja.titulo} en PDF`}>
+      <div className="hoja-barra">
+        <button className="btn btn-outline btn-sm" onClick={onCerrar}>‹ Regresar</button>
+        <button className="btn btn-accent btn-sm" onClick={guardar}><Ic e="🖨️" /> Guardar PDF o imprimir</button>
+      </div>
+      <div className="hoja-ayuda">En la ventana que se abre, escoge «Guardar como PDF» para tenerlo en el teléfono o mandarlo.</div>
+      <article className="hoja-pdf">
+        <header className="hoja-enc">
+          <img src={LOGO_AGROSELECTOS} alt="Agroselectos" className="hoja-logo" />
+          <div className="hoja-enc-txt">
+            <div className="hoja-marca">AGROSELECTOS P&amp;A</div>
+            <h1 className="hoja-titulo">{hoja.titulo}</h1>
+            <div className="hoja-periodo">{hoja.periodo}{hoja.estado ? ` · ${hoja.estado}` : ""}</div>
+          </div>
+          <div className="hoja-emitido">Emitido el {emitido}{quien ? <><br />por {quien}</> : null}</div>
+        </header>
+        {hoja.secciones.map((s, i) => (
+          <section key={i} className={`hoja-sec${s.sub ? " sub" : ""}`}>
+            <h2>{s.titulo}</h2>
+            {s.tabla && <table className="hoja-tabla">
+              <thead><tr>{s.tabla.columnas.map((c, j) => <th key={j} className={c.num ? "num" : ""}>{c.t}</th>)}</tr></thead>
+              <tbody>{s.tabla.filas.map((f, j) => { const sub = !Array.isArray(f) && f.subtotal, cs = Array.isArray(f) ? f : f.celdas;
+                return <tr key={j} className={sub ? "subtotal" : ""}>{cs.map((v, k) => <td key={k} className={s.tabla.columnas[k]?.num ? "num" : ""}>{celda(v)}</td>)}</tr>; })}</tbody>
+              {s.tabla.total && <tfoot><tr>{s.tabla.total.map((v, k) => <td key={k} className={s.tabla.columnas[k]?.num ? "num" : ""}>{celda(v)}</td>)}</tr></tfoot>}
+            </table>}
+            {(s.notas || []).map((n, j) => <p key={j} className="hoja-nota">{n}</p>)}
+          </section>
+        ))}
+        <footer className="hoja-pie">
+          {(hoja.notas || []).map((n, j) => <p key={j}>{n}</p>)}
+          <p>Reporte de control interno de Agroselectos P&amp;A, generado por AgroGestión. No es un estado financiero dictaminado ni sustituye documentos fiscales.</p>
+        </footer>
+      </article>
+    </div>, document.body);
+}
+
+// El botón que abre la hoja. `armar()` devuelve la hoja ya armada (se arma al tocar, no antes).
+export function BotonPdf({ armar, quien, texto = "PDF" }) {
+  const [hoja, setHoja] = useState(null);
+  return <>
+    <button className="btn btn-outline btn-sm boton-pdf" onClick={() => setHoja(armar())}><Ic e="📄" /> {texto}</button>
+    {hoja && <HojaPdf hoja={hoja} quien={quien} onCerrar={() => setHoja(null)} />}
+  </>;
 }

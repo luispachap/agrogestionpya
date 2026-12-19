@@ -7,7 +7,8 @@ import { conciliarMes } from "../conciliacion.js";
 import { historialDeParcela } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, sumarDias } from "../calculos";
-import { costoDe, today, nombreSiembra, anioSiembra, siembraActiva, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho } from "../piezas.jsx";
+import { costoDe, today, nombreSiembra, anioSiembra, siembraActiva, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, BotonPdf } from "../piezas.jsx";
+import { hojaDelCierre } from "../reportesPdf.js";
 
 // Reporte de una temporada (todas las siembras de un cultivo en un año).
 // Devuelve totales agregados, parcelas únicas, hectáreas, cosecha total, etc.
@@ -120,6 +121,7 @@ function CierreDeMes({ data, add, session }) {
   const hoy = today(), mesPasado = sumarDias(`${hoy.slice(0, 7)}-01`, -1).slice(0, 7);
   const [mes, setMes] = useState(mesPasado); const [motivo, setMotivo] = useState(""); const [dice, setDice] = useState(""); const [avisos, setAvisos] = useState([]); const [ver, setVer] = useState(null);
   const costo = useMemo(() => costoDe(data, { mes }), [data, mes]);
+  const ciclosDelMes = useCiclosDelRancho(data, { mes });
   const conc = useMemo(() => conciliarMes({ mes, cuentas: data.prestaciones?.cuentas || [], indirectos: data.indirectos }), [data, mes]);
   const s = estadoDeMes(data.eventos, mes), puede = add && seOfrece(session, "cerrar_mes");
   const aj = ajustesPosteriores(s.estado === "cerrado" ? s.cierre : null, costo);
@@ -151,7 +153,7 @@ function CierreDeMes({ data, add, session }) {
   </>);
   return (<>
     <div className="card" style={s.estado === "cerrado" ? { borderColor: "var(--accent)" } : undefined}>
-      <div className="flex-b"><div className="card-title" style={{ marginBottom: 0 }}>Cierre de mes</div><input type="month" className="inp" aria-label="Mes que se cierra" style={{ width: 150 }} value={mes} max={hoy.slice(0, 7)} onChange={e => { setMes(e.target.value || mesPasado); setDice(""); setAvisos([]); setVer(null); }} /></div>
+      <div className="flex-b" style={{ gap: 8 }}><div className="card-title" style={{ marginBottom: 0 }}>Cierre de mes</div><BotonPdf quien={session?.nombre || ""} armar={() => hojaDelCierre(s.estado === "cerrado" ? { ...costo, ...s.cierre.datos } : costo, ciclosDelMes, { mes, estado: s.estado, nombreGasto: (k) => NOMBRE_DE_GASTO[k] || k })} /><input type="month" className="inp" aria-label="Mes que se cierra" style={{ width: 150 }} value={mes} max={hoy.slice(0, 7)} onChange={e => { setMes(e.target.value || mesPasado); setDice(""); setAvisos([]); setVer(null); }} /></div>
       <div className="text-xs text-muted" style={{ margin: "6px 0 10px" }}>{s.estado === "cerrado" ? `Cerrado · versión ${s.cierre.version} · lo cerró ${s.cierre.quien?.nombre} el ${s.cierre.fecha}${s.cierre.datos.motivo ? ` · ${s.cierre.datos.motivo}` : ""}. Abajo están las cifras de ese día.` : s.estado === "reabierto" ? `Reabierto por ${s.reaperturas[s.reaperturas.length - 1].quien?.nombre}: ${s.reaperturas[s.reaperturas.length - 1].datos.motivo}. La versión ${s.cierre.version} se conserva.` : "Abierto. Estas cifras se calculan de lo registrado y todavía pueden moverse; cerrar guarda cómo quedaron."}</div>
       {costo.rancho === 0 && s.estado !== "cerrado" ? <div className="text-sm text-muted">Ese mes no tiene costos ni gastos registrados.</div> : s.estado === "cerrado" ? tabla(s.cierre.datos.renglones, s.cierre.datos) : tabla(costo.renglones, costo)}
       {(() => { const de = (data.costoRaya?.actividades || []).filter(x => (x.fecha || "").slice(0, 7) === mes); if (!de.length) return null;
@@ -430,12 +432,11 @@ function AdminReportes({ data, navParam, setNavParam, add, session }) {
     <div>
       <div className="top-bar"><h2>Reportes</h2></div>
       <div className="tabs-pill">
-        {[["ciclos", "Por ciclo"], ["parcelas", "Por parcela"], ["cultivos", "Por cultivo"], ["comparar", "Comparar"], ["mes", "Cierre de mes"]].map(([v, lb]) => (
+        {[["cultivos", "Por cultivo y ciclo"], ["parcelas", "Por parcela"], ["comparar", "Comparar"], ["mes", "Cierre de mes"]].map(([v, lb]) => (
           <button key={v} className={`tab-pill${vista === v ? " active" : ""}`} onClick={() => setVista(v)}>{lb}</button>
         ))}
       </div>
       <div className="section-pad">
-        {vista === "ciclos" && <CiclosDelRancho data={data} />}
         {vista === "mes" && <><PorValidar data={data} /><CierreDeMes data={data} add={add} session={session || { role: "dueno" }} /></>}
         {vista === "parcelas" && (
           <>
@@ -481,50 +482,9 @@ function AdminReportes({ data, navParam, setNavParam, add, session }) {
             })}
           </>
         )}
-        {vista === "cultivos" && (
-          <>
-            <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Resultados consolidados por cultivo y año, sumando todas las parcelas donde se sembró. Toca una temporada para ver el detalle completo.</div>
-            {cultivosUnicos.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin siembras registradas</div>}
-            {cultivosUnicos.map(cul => {
-              // Agrupar las siembras de este cultivo por año
-              const aniosDelCultivo = [...new Set((data.siembras || []).filter(s => s.cultivoNombre === cul).map(anioSiembra))]
-                .filter(Boolean).sort((a, b) => b.localeCompare(a));
-              if (aniosDelCultivo.length === 0) return null;
-              const totalCul = aniosDelCultivo.reduce((sum, a) => sum + reporteTemporada(data, cul, a).total, 0);
-              return (
-                <div key={cul} className="card">
-                  <div className="flex-b mb-2">
-                    <div className="font-bold font-syne" style={{ fontSize: 15 }}>{(data.cultivos || []).find(c => c.nombre === cul)?.emoji || "🌱"} {cul}</div>
-                    <span className="text-accent font-bold">{fmt(totalCul)}</span>
-                  </div>
-                  {aniosDelCultivo.map(anio => {
-                    const t = reporteTemporada(data, cul, anio);
-                    return (
-                      <div key={anio} className="list-item" style={{ cursor: "pointer" }}
-                           onClick={() => setNavParam({ tipo: "temporada", valor: { cultivo: cul, anio } })}>
-                        <div className="li-body">
-                          <div className="li-title">{cul} {anio}</div>
-                          <div className="li-sub">
-                            {t.parcelas.length} {t.parcelas.length === 1 ? "parcela" : "parcelas"}
-                            {t.hectareas > 0 ? ` · ${fmtN(t.hectareas)} ha` : ""}
-                            {t.cosechaTotal > 0 ? ` · ${fmtN(t.cosechaTotal)} ${t.cosechaUnidad}` : ""}
-                          </div>
-                          <div className="li-sub" style={{ marginTop: 2 }}>
-                            Ingresos {fmt(t.ingresoTotal)} · Costos {fmt(t.total)}
-                          </div>
-                        </div>
-                        <div className="li-right">
-                          <div className="li-val" style={{ color: t.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(t.utilidad)}</div>
-                          <div className="li-val-sub">utilidad ›</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </>
-        )}
+        {/* Por cultivo y ciclo (Luis, 18 dic): la forma vieja agrupaba por el año en que se registró la siembra y todo el
+            ajo salía en «Ajo 2026». Ahora son los ciclos de src/ciclosDelRancho.js, los mismos de Finanzas → Resultados. */}
+        {vista === "cultivos" && <CiclosDelRancho data={data} titulo="Por cultivo y ciclo" quien={session?.nombre || ""} />}
         {vista === "comparar" && (
           <>
             <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Compara las temporadas (años) de un mismo cultivo — costo, rendimiento y utilidad del ciclo completo.</div>
