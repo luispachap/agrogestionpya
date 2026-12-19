@@ -70,7 +70,7 @@ export function cultivoConCatalogo(escrito, catalogo = new Map()) {
     const e = catalogo.get(normalizarClave(intento).clave);
     if (e?.clase === "cultivo" && e.significado) return nombreDeCultivo(e.significado);
   }
-  return cultivoDeRaya(t);
+  return cultivoDeRaya(t) ? nombreDeCultivo(t) : "";   // «MAIZ AMARILLO» escrito completo es Maíz amarillo, no Maíz a secas
 }
 export function nombreDeCultivo(dicho) {
   const t = plano(dicho);
