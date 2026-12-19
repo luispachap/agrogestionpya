@@ -57,3 +57,7 @@ test("el_costo_del_ajo_se_agrupa_por_su_ciclo_sin_cambiar_ningun_importe", () =>
   assert.deepEqual(r[1].porDecir.map(p => p.actividad), ["Quitar hilo"]);
   assert.ok(esAjo("PAJ") && esAjo("Ajo morado") && !esAjo("Maíz"));
 });
+
+test("acomodar_ajos_en_la_bodega_y_descargarlos_son_postcosecha_aunque_vengan_mal_escritos", () => {
+  for (const t of ["ACOMDA AJO BOD", "Acomodar ajos", "DAESCARGA AJOS BOD", "DESCARGA AJOS BOD"]) assert.equal(momentoDe({ tipo: t }).momento, "postcosecha", t);
+});

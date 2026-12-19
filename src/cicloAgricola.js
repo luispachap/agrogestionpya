@@ -68,7 +68,9 @@ export function cicloDelAjo(fecha, momento) {
 // (para pasar las máquinas); tirarla es volver a colocarla para el riego del que viene. Arpillar ajos es empacarlos.
 const POR_COMO_EMPIEZA = [
   [/^acarre(a|o|ar)? (de (la )?)?(ajo|cosecha|caja|chile|frijol|tomat|t m|maiz|m [ab]|jitomat)/, "postcosecha"],
-  [/^descarga/, "postcosecha"], [/^arpill/, "postcosecha"],
+  [/^da?escarga/, "postcosecha"], [/^arpill/, "postcosecha"],
+  // Luis, 18 dic: acomodar los ajos en la bodega también es postcosecha.
+  [/^aco?mo?da\w* (de )?(los )?(ajo|caja|chile|frijol)/, "postcosecha"],
   [/^arregl\w* [cs]intilla/, "cultivo"], [/^(saca|junta)\w* [cs]intilla/, "cosecha"], [/^tira\w* [cs]intilla/, "preparacion"],
 ];
 // El hule depende del cultivo (Luis, 18 dic): en el ajo sólo se usa para TAPAR lo ya cosechado cuando viene una lluvia
