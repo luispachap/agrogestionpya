@@ -113,6 +113,10 @@ with sync_playwright() as p:
     caso("el reporte diseñado sale en PDF con su título y sus tablas", "Riegos del año" in th and "AGROSELECTOS" in th and pg.locator(".hoja-tabla").count() >= 2, th[:300])
     if salida: pg.emulate_media(media="print"); pg.pdf(path=salida.replace(".pdf", "_disenado.pdf"), format="Letter", print_background=True); pg.emulate_media(media="screen")
     pg.get_by_role("button", name="‹ Regresar").click(); pg.wait_for_timeout(300)
+    pg.get_by_role("button", name="Cada cultivo: ciclo, parcela y actividad").click(); pg.wait_for_timeout(300)
+    t = plano(vista.inner_text())
+    caso("cada cultivo con sus ciclos, en cada ciclo sus parcelas y en cada parcela sus actividades",
+         t.find("Ajo") < t.find("Ajo 2025-2026") < t.find("Parcela Uno") < t.find("Riego") and "Maíz amarillo jul 2026" in t, t[:700])
     pg.get_by_role("button", name="Reporte completo por parcela").click(); pg.wait_for_timeout(300)
     pg.get_by_label("Periodo").select_option("todo"); pg.wait_for_timeout(300)
     t = plano(vista.inner_text())

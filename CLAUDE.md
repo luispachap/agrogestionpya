@@ -1663,7 +1663,7 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
 - **`src/disenador.js`: EL DISEÑADOR DE REPORTES (Luis, 18 dic)** — Reportes → «Diseñar un reporte». Lee los MISMOS
   renglones que los ciclos (`renglonesConCiclo` en `ciclosDelRancho.js`, `useRenglonesConCiclo`): no hay otra cuenta.
   Periodo (`periodoDe`: semana, mes, año, año agrícola agosto–julio, otras fechas), filtros (cultivo, ciclo, parcela,
-  actividad, momento), hasta tres niveles de agrupación, tres de detalle y qué cuenta (costos, ingresos, columnas por
+  actividad, momento), hasta cuatro niveles de agrupación, tres de detalle y qué cuenta (costos, ingresos, columnas por
   concepto). `armarReporte` dice si los grupos suman exacto el total (`cuadra`). Los diseños se guardan en el aparato
   (`LLAVES.reportesGuardados`) y salen en PDF con `hojaDelDiseno` + `HojaPdf`. «Sin cultivo» va siempre al final.
   Recorrido: `pruebas/ciclo_ajo_navegador.py` (24).
@@ -1681,7 +1681,15 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   «sin cultivo» a secas. **El reporte completo** (`EXTRAS` en `disenador.js`): jornadas (día de una persona; la cuadrilla
   escrita dice cuántas; las ausencias no son jornada), mano de obra por jornada, lo aplicado (producto, cantidad y costo,
   de las aplicaciones con producto del almacén: `registrosDe` trae `insumos`), quién y cómo venía escrito; dimensión
-  `persona`. Prueba: `textoDeRaya.test.js`; recorrido `ciclo_ajo` (26).
+  `persona`. Prueba: `textoDeRaya.test.js`; recorrido `ciclo_ajo` (27).
+  Más (Luis, 18 dic: «si no tienen parcela pero sí cultivo, acomódalos a su cultivo… ajos 2026 en San Felipe X gastó
+  tanto en tal actividad y tanto en insumos»): un cultivo mal escrito se lee con UNA letra de diferencia o el nombre
+  completo dentro (`cultivoParecido`: AAJOS, ACHILES, FRUJOL, T(M; lo corto no); un día sin lugar toma el de los otros
+  días de ESA persona esa semana si todos dicen el mismo (`_deRaya.delTexto.lugarPor`); una actividad que, cada vez que la
+  raya escribió el cultivo, fue de UNO solo (tres o más días) le da ese cultivo al día que no lo dice, si la parcela no
+  tiene ciclo en el Calendario esas fechas (`cultivoPor`; con dos cultivos, como hilo y estacas en chile y jitomate, no
+  se escoge). El diseñador agrupa hasta CUATRO niveles; el ejemplo «Cada cultivo: ciclo, parcela y actividad» y, en el
+  PDF, con tres niveles o más una tabla por cada grupo del segundo nivel (el ciclo con sus parcelas y actividades).
 - **Una venta cobrada en especie o «contra deuda» no es dinero que entra** (`COBROS_SIN_DINERO`): cuenta en el
   resultado y no en el flujo (`ventasSinDinero`).
 - **Banco, Socios y ¿Alcanza? NO son del encargado** (Luis, 22 nov; hoja 54 instalada): fuera de su menú y de sus

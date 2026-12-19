@@ -26,7 +26,7 @@ import { canonica, normalizarClave, entradaEn } from "./claves.js";
 import { nombreDelCatalogo } from "./actividades.js";
 import { cultivoEn } from "./ciclos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
-import { actividadDeTexto, ausenciaDeTexto, cultivoEnTexto, lugarEnTexto } from "./textoDeRaya.js";
+import { actividadDeTexto, ausenciaDeTexto, cultivoEnTexto, cultivoParecido, lugarEnTexto } from "./textoDeRaya.js";
 
 const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
 
@@ -259,10 +259,22 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     cuentan.forEach((d, i) => {
       const clase = claseDeDia(d);
       if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null, _ausencia: ausenciaDeTexto(d.observacion || d.escrito?.actividad || "") || (plano(d.actividad) === "VAC" ? "Vacaciones" : "Ausencia pagada") }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
-      const x = destinoDe(d, ctx), im = importes[i];
+      const x = destinoDe(d, { ...ctx, semana: suyos }), im = importes[i];
       if (im.partes.length) x.destino._cuenta = im.partes.length === 1 ? { personas: im.partes[0].n, precio: im.partes[0].precio, escrito: im.monto } : { piezas: im.partes, escrito: im.monto };
       renglon(d.fecha, partes[i], x.destino, d, x.porque);
     });
+  }
+  // UNA ACTIVIDAD QUE SIEMPRE FUE DE UN CULTIVO (Luis, 18 dic: «acomódalo»): si cada vez que la raya escribió el cultivo de
+  // «Sacar estacas» fue chile (tres o más días, ninguno de otro), los días de «Sacar estacas» sin cultivo en una parcela
+  // que esas fechas no tiene ciclo en el Calendario son del chile. Dice en qué se basó; con dos cultivos no se escoge.
+  const vistos = new Map();
+  for (const a of actividades) { const c = a._deRaya?.delTexto?.cultivo && !a._deRaya.delTexto.cultivoPor ? a._deRaya.delTexto.cultivo : a._deRaya?.cultivoEscrito ? cultivoConCatalogo(a._deRaya.cultivoEscrito, catalogo) : "";
+    if (!c || a.esBodega) continue; const m = vistos.get(a.tipo) || new Map(); m.set(c, (m.get(c) || 0) + 1); vistos.set(a.tipo, m); }
+  for (const a of actividades) {
+    if (a.cultivo || a.esBodega || !a.parcelaId || a._deRaya?.cultivoEscrito || a._deRaya?.ausencia || ctx.cultivoEnCalendario(a.parcelaId, a.fecha)) continue;
+    const m = vistos.get(a.tipo); if (!m || m.size !== 1) continue;
+    const [[c, n]] = [...m]; if (n < 3) continue;
+    a.cultivo = c; a._deRaya.delTexto = { ...(a._deRaya.delTexto || {}), cultivo: c, cultivoPor: `«${a.tipo}» fue de ${c} las ${n} veces que la raya escribió el cultivo` };
   }
   const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
   return { actividades, noContado, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
@@ -271,7 +283,7 @@ export function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion ||
 function destinoDe(d, ctx) {
   const x = destinoSinTexto(d, ctx), texto = d.escrito?.actividad || d.observacion || "";
   // Lo leído del texto libre (Luis, 18 dic): el cultivo escrito dentro va en el renglón para que no quede «sin cultivo».
-  const cultivoTexto = !d.cultivoEscrito && texto ? cultivoEnTexto(texto, ctx.catalogo) : "";
+  const cultivoTexto = !d.cultivoEscrito && texto ? nombreDeCultivo(cultivoEnTexto(texto, ctx.catalogo) || cultivoParecido(texto, ctx.catalogo)) : "";
   if (cultivoTexto && !x.destino.esBodega) { x.destino.cultivo = cultivoTexto; x.destino._delTexto = { ...(x.destino._delTexto || {}), cultivo: cultivoTexto }; }
   // En una parcela que ese día no tiene ciclo en el Calendario, el cultivo que la propia raya escribió AHÍ esas fechas
   // (un mes antes o después): «QUITA HILO NARANJO» en las semanas de «PONE HILO NARA 1 CHI» es del chile.
@@ -281,7 +293,8 @@ function destinoDe(d, ctx) {
   }
   return x;
 }
-function destinoSinTexto(d, { catalogo, ligas, existe, nombre, cultivoDeParcela }) {
+function destinoSinTexto(d, ctx) {
+  const { catalogo, ligas, existe, nombre, cultivoDeParcela } = ctx;
   const texto = d.escrito?.actividad || d.observacion || "";
   const deColumna = lugarDe(d), enTexto = !deColumna && texto ? lugarEnTexto(texto, catalogo, ligas) : "";
   const escrito = deColumna || enTexto, lugar = escrito ? canonica(escrito, catalogo) : "", e = lugar ? catalogo.get(lugar) : null;
@@ -290,6 +303,12 @@ function destinoSinTexto(d, { catalogo, ligas, existe, nombre, cultivoDeParcela 
   const lt = !normalizarClave(d.actividad || "").clave || !catalogo.get(canonica(normalizarClave(d.actividad || "").clave, catalogo)) ? actividadDeTexto(texto || d.actividad || "") : null;
   const gral = trabajoGeneralDe(d) || (lt?.clase === "general" ? { que: lt.que, ...(lt.maquina ? { maquina: lt.maquina } : {}) } : null);
   if (gral && (!lugar || lt?.clase === "general")) return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__", _general: gral } };
+  // Sin lugar ese día: el de los OTROS días de esa persona esa semana, si todos dicen el mismo (Luis, 18 dic: «relaciona
+  // por lógica… con la misma semana»). Si dicen varios, no se escoge.
+  if (!lugar && ctx.semana?.length) {
+    const otros = [...new Set(ctx.semana.filter(x => x !== d && claseDeDia(x) === "trabajo").map(x => { const t = x.escrito?.actividad || x.observacion || ""; const l = lugarDe(x) || (t ? lugarEnTexto(t, catalogo, ligas) : ""); return l ? canonica(l, catalogo) : ""; }).filter(l => l && l !== "BOD" && l !== "GEN"))];
+    if (otros.length === 1) { const r = destinoSinTexto({ ...d, ubicacion: otros[0] }, { catalogo, ligas, existe, nombre, cultivoDeParcela }); if (r.destino.parcelaId) { r.destino._delTexto = { lugar: otros[0], lugarPor: "los otros días de esa semana de la misma persona" }; return r; } }
+  }
   if (!lugar) return { destino: { parcelaId: null }, porque: cultivo ? `El día no dice en qué lugar; dice ${cultivo}.` : "El día no dice en qué lugar." };
   if (enTexto) { const r = destinoSinTexto({ ...d, ubicacion: enTexto }, { catalogo, ligas, existe, nombre, cultivoDeParcela }); r.destino._delTexto = { lugar: enTexto }; return r; }
   if (lugar === "GEN" || e?.clase === "general") return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__" } };

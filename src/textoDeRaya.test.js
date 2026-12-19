@@ -59,3 +59,14 @@ test("lo_que_no_es_de_un_ciclo_dice_por_que", () => {
   assert.equal(apartadoDe({ tipo: "costo", sinDias: true }), "personal");
   assert.equal(apartadoDe({ tipo: "costo", parcelaId: "p1" }), "parcela");
 });
+
+import { cultivoParecido } from "./textoDeRaya.js";
+test("un_cultivo_mal_escrito_se_lee_si_la_diferencia_es_una_letra", () => {
+  for (const [t, c] of [["AAJOS", "Ajo"], ["ACHILES", "Chile"], ["FRUJOL", "Frijol"], ["FREIJOL", "Frijol"], ["T(M", "Tomatillo"], ["2TM", "Tomatillo"], ["LLEVA FRIJO A AGUAS", "Frijol"]]) assert.equal(cultivoParecido(t), c, t);
+  for (const t of ["N/B", "AOS", "GE"]) assert.equal(cultivoParecido(t), "", `${t}: lo corto no se adivina`);
+});
+
+test("chofer_escrito_de_cualquier_forma_es_trabajo_general", () => {
+  for (const t of ["CHOFER", "CHOFRR", "COFER", "CHFER"]) assert.equal(actividadDeTexto(t)?.nombre, "Chofer", t);
+  assert.equal(actividadDeTexto("FUE POR DIEESEL")?.nombre, "Traer insumos");
+});

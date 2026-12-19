@@ -3,7 +3,7 @@
 // limitativo, ilustrativo»). La persona escoge:
 //   · el PERIODO (desde · hasta; o uno de los de siempre),
 //   · QUÉ entra (cultivos, ciclos, parcelas, actividades, momentos; vacío = todo),
-//   · CÓMO se agrupa (hasta tres niveles: ciclo, cultivo, parcela, actividad, momento, mes, concepto),
+//   · CÓMO se agrupa (hasta cuatro niveles: ciclo, cultivo, parcela, actividad, momento, mes, concepto),
 //   · CUÁNTO detalle (sólo totales · con sus grupos · con cada renglón),
 //   · y si van columnas por concepto (mano de obra, insumos, maquinaria, gastos).
 // Las cifras son las de siempre: cada renglón con su ciclo sale de `renglonesConCiclo` (la misma cuenta de la tarjeta de
@@ -93,7 +93,7 @@ export function armarReporte(renglones = [], diseno = DISENO_INICIAL, { hoy, nom
     && (!d.actividades.length || d.actividades.includes(r.actividad || ""))
     && (!d.momentos.length || d.momentos.includes(r.momento || "cultivo"));
   let rs = renglones.filter(entra);
-  const niveles = (d.agrupar || []).filter(x => DIMENSIONES[x]).slice(0, 3);
+  const niveles = (d.agrupar || []).filter(x => DIMENSIONES[x]).slice(0, 4);
   if (niveles.includes("concepto")) rs = rs.flatMap(porConcepto);
   const val = (r, dim) => dim === "concepto" ? r._concepto : valorDe(r, dim, { nombreParcela });
   const ex = new Set(d.extras || []);
@@ -176,10 +176,10 @@ export function hojaDelDiseno(rep) {
   const filasDe = (g, sangria) => {
     const f = [];
     for (const h of g.grupos) {
-      f.push(h.grupos.length || h.renglones.length ? { subtotal: true, celdas: [`${"  ".repeat(sangria)}${h.nombre}`, ...cifras(h)] } : [`${"  ".repeat(sangria)}${h.nombre}`, ...cifras(h)]);
+      f.push(h.grupos.length || h.renglones.length ? { subtotal: true, celdas: [`${"\u00a0\u00a0\u00a0".repeat(sangria)}${h.nombre}`, ...cifras(h)] } : [`${"\u00a0\u00a0\u00a0".repeat(sangria)}${h.nombre}`, ...cifras(h)]);
       f.push(...filasDe(h, sangria + 1));
     }
-    for (const r of g.renglones) f.push([`${"  ".repeat(sangria)}${renglonEnPalabras(r, rep)}`, ...deRenglon(r)]);
+    for (const r of g.renglones) f.push([`${"\u00a0\u00a0\u00a0".repeat(sangria)}${renglonEnPalabras(r, rep)}`, ...deRenglon(r)]);
     return f;
   };
   const tablaInsumos = (g, titulo) => g.aplicado?.length ? [{ titulo, sub: true, tabla: { columnas: [{ t: "Producto" }, { t: "Cantidad", num: true }, { t: "Unidad" }, { t: "Costo", num: true }],
@@ -188,7 +188,17 @@ export function hojaDelDiseno(rep) {
   if (rep.grupos.length) {
     secciones.push({ titulo: "Resumen", tabla: { columnas: [{ t: DIMENSIONES[rep.niveles[0]] }, ...cab], filas: rep.grupos.map(g => [g.nombre, ...cifras(g)]), total: ["Total", ...cifras(rep.total)] } });
     if (ex.has("insumos")) secciones.push(...tablaInsumos(rep.total, "Lo aplicado en todo el periodo"));
-    if (rep.niveles.length > 1 || rep.detalle === "renglones" || ex.has("insumos")) for (const g of rep.grupos) {
+    // Con tres niveles o más, una tabla por cada grupo del SEGUNDO nivel («Ajo 2025-2026»: sus parcelas y en cada una sus
+    // actividades); así la tabla no revuelve ciclos, parcelas y actividades en la misma columna.
+    if (rep.niveles.length >= 3) for (const g of rep.grupos) {
+      secciones.push({ titulo: g.nombre, tabla: { columnas: [{ t: DIMENSIONES[rep.niveles[1]] }, ...cab], filas: g.grupos.map(h => [h.nombre, ...cifras(h)]), total: ["Total", ...cifras(g)] } });
+      for (const h of g.grupos) {
+        const t = String(h.nombre).startsWith(g.nombre) ? h.nombre : `${g.nombre} · ${h.nombre}`;
+        secciones.push({ titulo: t, sub: true, tabla: { columnas: [{ t: DIMENSIONES[rep.niveles[2]] }, ...cab], filas: filasDe(h, 0), total: ["Total", ...cifras(h)] } });
+        if (ex.has("insumos")) secciones.push(...tablaInsumos(h, `${t} · lo aplicado`));
+      }
+    }
+    else if (rep.niveles.length > 1 || rep.detalle === "renglones" || ex.has("insumos")) for (const g of rep.grupos) {
       if (rep.niveles.length > 1 || rep.detalle === "renglones") secciones.push({ titulo: g.nombre, sub: true, tabla: { columnas: [{ t: rep.niveles[1] ? DIMENSIONES[rep.niveles[1]] : "Renglón" }, ...cab], filas: filasDe(g, 0), total: ["Total", ...cifras(g)] } });
       if (ex.has("insumos")) secciones.push(...tablaInsumos(g, `${g.nombre} · lo aplicado`));
     }

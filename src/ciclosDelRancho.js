@@ -23,6 +23,7 @@ import { sumarDinero, repartirDinero, delRancho } from "./calculos.js";
 import { siembrasEn, rangoDeSiembra } from "./ciclos.js";
 import { cicloDelAjo, momentoDe, MOMENTOS } from "./cicloAgricola.js";
 import { cultivoConCatalogo, nombreDeCultivo } from "./costoRaya.js";
+import { cultivoParecido } from "./textoDeRaya.js";
 
 export const SEPARACION_DIAS = 60, PREPARACION_DIAS = 150, COLA_DE_COSECHA_DIAS = 90;
 // Cómo se llama cada momento en la tarjeta de ciclos: aquí la preparación es de semilla Y de tierras.
@@ -51,7 +52,8 @@ export function cultivoEscrito(texto, catalogo = new Map()) {
   const partes = limpio.split(" ").filter(Boolean);
   const intentos = [t, limpio, sinRayas(limpio), ...partes.map(sinRayas), ...partes.slice(1).map((_, i) => sinRayas(partes.slice(i + 1).join(" ")))];
   for (const x of intentos) { if (!x || /^\d+$/.test(x) || x.length < 2) continue; const c = cultivoConCatalogo(x, catalogo); if (c) return nombreDelCultivo(c); }
-  return "";
+  const parecido = cultivoParecido(t, catalogo);   // mal escrito: AAJOS, ACHILES, FRUJOL, T(M…
+  return parecido ? nombreDelCultivo(parecido) : "";
 }
 
 // Jornadas = días de una persona. Una cuadrilla dice cuántas personas; con horas, ocho horas son una jornada.

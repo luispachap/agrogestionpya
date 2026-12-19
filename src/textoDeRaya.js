@@ -37,7 +37,9 @@ const GENERALES = [
   [/^[VB]ATER[IÍ]A/, "Baterías", "mantenimiento"],
   [/^(ARREGLA|REPARA)(?! [CS]IN?TILLA)/, "Reparar", "mantenimiento"],
   [/PASTURA|^ORDE[NÑ]|^ALIMENTA (EL )?GANADO/, "Pastura y ganado", "ganado"],
-  [/^CHOFER/, "Chofer", "general"],
+  [/^C?H?O?FE?R+$|^CHOF|^COFER|^CHFER/, "Chofer", "general"],
+  [/^(FUE|VA) POR (DI+E+S|GAS|FERT|INSUM|VENENO|ABONO)/, "Traer insumos", "general"],
+  [/^QUITA TEJAB|^QUITA TEJAV/, "Trabajo general", "general"],
   [/^INVENTARIO/, "Inventario", "general"],
   [/^LIMPIA (EL )?RANCHO/, "Limpiar el rancho", "general"],
   [/\bAL? DOC(TOR)?\b|^MANDADO/, "Mandados", "general"],
@@ -86,7 +88,7 @@ export function actividadDeTexto(texto) {
 }
 
 // El cultivo escrito dentro del texto (cualquier palabra). «CH» sola al final es chile («ECHA TIERRA GU1 CH»).
-const CULTIVO_PALABRA = [[/^(AJ|9J|2J|PAJ)OS?$|^AJOS?/, "Ajo"], [/^CH(I|IL|ILE|ILES|LES)$|^CHILE/, "Chile"], [/^FR?I?J?OL$|^FRI$|^FRJ|^FIJOL$|^PINTOS?$/, "Frijol"],
+const CULTIVO_PALABRA = [[/^(AJ|9J|2J|PAJ)OS?$|^AJOS?/, "Ajo"], [/^CH(I|IL|ILE|ILES|LES)$|^CHILE/, "Chile"], [/^FR?I?J?OL$|^FRI$|^FRIJO$|^FRJ|^FIJOL$|^PINTOS?$/, "Frijol"],
   [/^MAIZ$|^MAB$/, "Maíz"], [/^T\/?M$|^TOMATILL/, "Tomatillo"], [/^CEBOLL/, "Cebolla"], [/^JITOMAT|^TOMATES?$/, "Jitomate"]];
 export function cultivoEnTexto(texto, catalogo = new Map()) {
   const palabras = plano(texto).split(" ").filter(Boolean);
@@ -121,6 +123,24 @@ export function lugarEnTexto(texto, catalogo = new Map(), ligas = new Map()) {
       const unicas = [...new Set(cand.map(u => canonica(u.k, catalogo)))];
       if (unicas.length === 1) return unicas[0];
     }
+  }
+  return "";
+}
+
+// Un cultivo mal escrito (Luis, 18 dic: «revisa lo que pones como que no tiene categoría»): «AAJOS» (letra de más),
+// «ACHILES» (pegado a la A de antes), «FRUJOL»/«FREIJOL» (una letra cambiada o de más), «T(M» y «2TM» (T/M), «DM/A»
+// (de M/A). Sólo palabras de cinco letras o más con UNA diferencia, o el nombre completo dentro: lo corto no se adivina.
+const NOMBRES = [["FRIJOL", "Frijol"], ["CHILES", "Chile"], ["CHILE", "Chile"], ["AJOS", "Ajo"], ["TOMATILLO", "Tomatillo"], ["JITOMATE", "Jitomate"], ["CEBOLLA", "Cebolla"]];
+const distancia = (a, b) => { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]); for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; };
+export function cultivoParecido(texto, catalogo = new Map()) {
+  for (const w0 of plano(texto).split(" ").filter(Boolean)) {
+    const w = w0.replace(/\(/g, "/").replace(/^\d+/, "").replace(/^D(?=[A-Z]\/)/, "");
+    if (!w) continue;
+    const directo = cultivoEnTexto(w, catalogo); if (directo) return directo;
+    const sinDoble = w.replace(/^([A-Z])\1/, "$1"); if (sinDoble !== w) { const c = cultivoEnTexto(sinDoble, catalogo); if (c) return c; }
+    for (const [n, c] of NOMBRES) if (w.length > n.length && w.includes(n)) return c;
+    if (w.length >= 5) for (const [n, c] of NOMBRES) if (n.length >= 5 && distancia(w, n) === 1) return c;
   }
   return "";
 }

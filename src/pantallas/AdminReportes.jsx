@@ -123,6 +123,8 @@ const NOMBRE_DE_GASTO = { caja_chica: "gastos generales pagados de caja chica", 
 // no limitativo, ilustrativo»). Se escoge periodo, qué entra, cómo se agrupa y cuánto detalle; se ve aquí y sale en PDF.
 // La cuenta es de src/disenador.js; aquí sólo se escoge y se pinta. Los diseños guardados viven en este aparato.
 const EJEMPLOS = [
+  // Luis, 18 dic: «acomodar las parcelas por cultivo… ajos 2026 en San Felipe X gastó tanto en tal actividad y tanto en insumos».
+  { nombre: "Cada cultivo: ciclo, parcela y actividad", d: { periodo: "todo", agrupar: ["cultivo", "ciclo", "parcela", "actividad"], detalle: "grupos", incluir: "todo", conceptos: true, extras: ["jornadas", "insumos"] } },
   { nombre: "Reporte completo por parcela", d: { periodo: "agricola", agrupar: ["parcela", "actividad"], detalle: "renglones", incluir: "todo", conceptos: true, extras: ["jornadas", "porJornada", "insumos", "quien", "escrito"] } },
   { nombre: "Detalle de un cultivo por actividad", d: { periodo: "agricola", agrupar: ["ciclo", "actividad"], detalle: "grupos", incluir: "costos" } },
   { nombre: "Por actividad, con cada día", d: { periodo: "mes", agrupar: ["actividad"], detalle: "renglones", incluir: "costos" } },
@@ -168,14 +170,14 @@ function DisenadorDeReportes({ data, session }) {
   const ex = new Set(d.extras || []);
   const Cifras = ({ g, fuerte }) => <span className={`text-sm${fuerte ? " font-bold" : ""}`} style={{ whiteSpace: "nowrap" }}>{g.costo || !g.ingresos ? fmt(g.costo) : ""}{conIng && g.ingresos ? <span className="text-xs text-muted">{g.costo ? " · " : ""}ingresos {fmt(g.ingresos)}</span> : null}</span>;
   const Grupo = ({ g, prof }) => {
-    const k = `${prof}|${g.clave}`, hijos = g.grupos.length || g.renglones.length, ab = abierto?.[k] ?? (prof === 0 || d.detalle === "renglones");
+    const k = `${prof}|${g.clave}`, hijos = g.grupos.length || g.renglones.length, ab = abierto?.[k] ?? true;
     return (
       <div className="dis-grupo" style={{ marginLeft: prof * 10 }}>
         <button className="ciclo-cabeza" aria-expanded={hijos ? ab : undefined} onClick={() => hijos && setAbierto(x => ({ ...(x || {}), [k]: !ab }))}>
           <span className={prof === 0 ? "font-bold" : ""}>{hijos ? (ab ? "▾ " : "▸ ") : ""}{g.nombre}</span><Cifras g={g} fuerte={prof === 0} />
         </button>
         {d.conceptos && <div className="text-xs text-muted" style={{ marginLeft: 14 }}>{Object.entries(CONCEPTOS).filter(([c]) => g[c]).map(([c, n]) => `${n} ${fmt(g[c])}`).join(" · ")}</div>}
-        {(ex.has("jornadas") || ex.has("porJornada")) && g.jornadas > 0 && <div className="text-xs text-muted" style={{ marginLeft: 14 }}>{ex.has("jornadas") ? `${g.jornadas.toLocaleString("es-MX")} jornadas` : ""}{ex.has("jornadas") && ex.has("porJornada") ? " · " : ""}{ex.has("porJornada") && g.porJornada != null ? `${fmt(g.porJornada)} por jornada` : ""}</div>}
+        {(ex.has("jornadas") || ex.has("porJornada")) && g.jornadas > 0 && <div className="text-xs text-muted" style={{ marginLeft: 14 }}>{ex.has("jornadas") ? `${g.jornadas.toLocaleString("es-MX")} ${g.jornadas === 1 ? "jornada" : "jornadas"}` : ""}{ex.has("jornadas") && ex.has("porJornada") ? " · " : ""}{ex.has("porJornada") && g.porJornada != null ? `${fmt(g.porJornada)} por jornada` : ""}</div>}
         {ex.has("insumos") && ab && g.aplicado?.length > 0 && <div className="text-xs" style={{ marginLeft: 14 }} aria-label={`Lo aplicado en ${g.nombre}`}>{g.aplicado.map(z => <div key={z.nombre + z.unidad} className="flex-b"><span className="text-muted">{z.nombre} · {z.cantidad.toLocaleString("es-MX")} {z.unidad}</span><span>{z.sinPrecio && !z.costo ? "sin precio" : fmt(z.costo)}</span></div>)}</div>}
         {ab && g.grupos.map(h => <Grupo key={h.clave} g={h} prof={prof + 1} />)}
         {ab && g.renglones.map((r, i) => <div key={i} className="flex-b text-xs" style={{ marginLeft: (prof + 1) * 10 + 4, padding: "2px 0", gap: 8 }}><span className="text-muted">{renglonEnPalabras(r, rep)}</span><span style={{ flex: "none" }}>{fmt(r.monto)}</span></div>)}
@@ -199,7 +201,7 @@ function DisenadorDeReportes({ data, session }) {
         <div className="form-group" style={{ flex: 1 }}><label className="form-label" htmlFor="dis-hasta">Hasta</label><input id="dis-hasta" type="date" className="inp" value={d.hasta} onChange={e => pon("hasta", e.target.value)} /></div>
       </div>}
       <div className="form-group"><span className="form-label">Agrupar por</span>
-        {[0, 1, 2].map(i => (i === 0 || d.agrupar[i - 1]) && <select key={i} aria-label={`Agrupar, nivel ${i + 1}`} className="inp" style={{ marginBottom: 6 }} value={d.agrupar[i] || ""} onChange={e => nivel(i, e.target.value)}>
+        {[0, 1, 2, 3].map(i => (i === 0 || d.agrupar[i - 1]) && <select key={i} aria-label={`Agrupar, nivel ${i + 1}`} className="inp" style={{ marginBottom: 6 }} value={d.agrupar[i] || ""} onChange={e => nivel(i, e.target.value)}>
           <option value="">{i === 0 ? "Sin agrupar (sólo el total)" : "— nada más —"}</option>
           {Object.entries(DIMENSIONES).filter(([k]) => !d.agrupar.slice(0, i).includes(k)).map(([k, n]) => <option key={k} value={k}>{i === 0 ? n : `y luego por ${n.toLowerCase()}`}</option>)}
         </select>)}
@@ -229,8 +231,8 @@ function DisenadorDeReportes({ data, session }) {
       {rep.n === 0 ? <div className="text-sm text-muted" style={{ marginTop: 8 }}>No hay nada registrado con eso en ese periodo.</div> : <>
         {rep.grupos.map(g => <Grupo key={g.clave} g={g} prof={0} />)}
         <div className="flex-b" style={{ borderTop: "2px solid var(--border)", marginTop: 8, paddingTop: 6 }}><span className="font-bold">Total</span><Cifras g={rep.total} fuerte /></div>
-        {(ex.has("jornadas") || ex.has("porJornada")) && rep.total.jornadas > 0 && <div className="text-xs text-muted" style={{ textAlign: "right" }}>{rep.total.jornadas.toLocaleString("es-MX")} jornadas{rep.total.porJornada != null ? ` · ${fmt(rep.total.porJornada)} de mano de obra por jornada` : ""}</div>}
-        {ex.has("insumos") && rep.total.aplicado.length > 0 && <div className="text-xs text-muted" style={{ textAlign: "right" }}>Lo aplicado: {rep.total.aplicado.length} productos · {fmt(rep.total.aplicado.reduce((a, z) => a + (z.costo || 0), 0))}</div>}
+        {(ex.has("jornadas") || ex.has("porJornada")) && rep.total.jornadas > 0 && <div className="text-xs text-muted" style={{ textAlign: "right" }}>{rep.total.jornadas.toLocaleString("es-MX")} {rep.total.jornadas === 1 ? "jornada" : "jornadas"}{rep.total.porJornada != null ? ` · ${fmt(rep.total.porJornada)} de mano de obra por jornada` : ""}</div>}
+        {ex.has("insumos") && rep.total.aplicado.length > 0 && <div className="text-xs text-muted" style={{ textAlign: "right" }}>Lo aplicado: {rep.total.aplicado.length} {rep.total.aplicado.length === 1 ? "producto" : "productos"} · {fmt(rep.total.aplicado.reduce((a, z) => a + (z.costo || 0), 0))}</div>}
         <div className="text-xs text-muted" style={{ marginTop: 4 }}>{rep.n} renglones · {rep.cuadra ? "los grupos suman exacto el total" : "OJO: los grupos no suman el total"} · costo directo</div>
       </>}
     </div>

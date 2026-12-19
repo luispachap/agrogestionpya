@@ -187,3 +187,19 @@ test("una_clave_conocida_escrita_dentro_del_renglon_es_la_del_dia", async () => 
   assert.equal(claveDelDia({ actividad: "", escrito: { actividad: "SF3 A12 SINTILLA AJOS" } }, [], cat).clave, "A12");
   assert.equal(claveDelDia({ actividad: "A30" }, [], cat).clave, "A30", "una que nadie ha dicho y no coincide con su semana se queda como venía");
 });
+
+test("un_dia_sin_lugar_toma_el_de_los_otros_dias_de_esa_persona_esa_semana_si_todos_dicen_el_mismo", () => {
+  const h = [pago(5, 300), dia(5, "2026-01-05", "A16 RA4 AJOS"), dia(5, "2026-01-06", "A08"), dia(5, "2026-01-07", "A16 RA4 AJOS")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
+  const a = r.actividades.find(x => x.fecha === "2026-01-06");
+  assert.equal(a.parcelaId, "p4"); assert.match(a._deRaya.delTexto.lugarPor, /misma persona/);
+  const h2 = [pago(5, 300), dia(5, "2026-01-05", "A16 RA4 AJOS"), dia(5, "2026-01-06", "A08"), dia(5, "2026-01-07", "A16 SF3 AJOS")];
+  assert.equal(costoDeLaRaya({ historico: h2, catalogo: cat, ligas, parcelas }).actividades.find(x => x.fecha === "2026-01-06").parcelaId, null, "con dos lugares esa semana no se escoge");
+});
+
+test("una_actividad_que_siempre_fue_de_un_cultivo_le_da_su_cultivo_al_dia_que_no_lo_dice", () => {
+  const h = [pago(5, 500), ...["05", "06", "07"].map(d => dia(5, `2026-01-${d}`, "SACA ESTAC SF3 CHIL")), dia(5, "2026-01-09", "SACA ESTAC RA4")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
+  const a = r.actividades.find(x => x.fecha === "2026-01-09");
+  assert.equal(a.cultivo, "Chile"); assert.match(a._deRaya.delTexto.cultivoPor, /3 veces/);
+});
