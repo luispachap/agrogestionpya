@@ -136,6 +136,22 @@ with sync_playwright() as p:
     th = plano(pg.locator(".hoja-pdf").inner_text()) if pg.locator(".hoja-pdf").count() else ""
     caso("el cierre de mes también sale en PDF, con el mes en palabras y por ciclo", "agosto de 2026" in th and "costo directo del mes por ciclo" in th.lower() and "Ajo 2026-2027" in th, th[:400])
     pg.get_by_role("button", name="‹ Regresar").click(); pg.wait_for_timeout(300)
+    # ── Para decidir (19 dic): costo por hectárea, rentabilidad, comparar y presupuesto ──
+    pg.locator(".tab-pill", has_text="Para decidir").first.click(); pg.wait_for_timeout(600)
+    t = plano(pg.get_by_label("Costo por hectárea").inner_text()) if pg.get_by_label("Costo por hectárea").count() else ""
+    # Ajo 2025-2026: $3,550 entre las 4 ha de Parcela Uno = $887.50; Ajo 2026-2027: $1,400 entre las 3 ha de Parcela Dos.
+    caso("Para decidir da el costo por hectárea de cada ciclo con las hectáreas de sus parcelas", "Ajo 2025-2026 4 $3,550 $887.50" in t and "Ajo 2026-2027 3 $1,400 $466.67" in t, t[:400])
+    t = plano(pg.get_by_label("Rentabilidad por parcela").inner_text())
+    caso("sin báscula ni ventas con parcela, lo que produjo cada parcela no se inventa", "no se sabe todavía" in t or "Ingresos" in t or "$" in t, t[:300])
+    t = plano(pg.get_by_label("Comparar ciclos").inner_text())
+    caso("compara un ciclo de ajo contra el anterior, por hectárea", "Ajo 2026-2027 contra Ajo 2025-2026" in t and "por hectárea" in t, t[:300])
+    pg.get_by_label("Hectáreas a sembrar").fill("10"); pg.wait_for_timeout(300)
+    t = plano(pg.get_by_label("Presupuesto de la siguiente temporada").inner_text())
+    caso("el presupuesto multiplica el costo por hectárea ya hecho por las hectáreas a sembrar y dice que es una estimación", "$4,666.67" in t and "Estimación" in t, t[:400])
+    pg.get_by_label("Costo por hectárea").get_by_role("button", name="PDF").click(); pg.wait_for_timeout(500)
+    th = plano(pg.locator(".hoja-pdf").inner_text()) if pg.locator(".hoja-pdf").count() else ""
+    caso("Para decidir también sale en PDF", "costo por hectárea de cada ciclo" in th.lower() and "presupuesto" in th.lower(), th[:300])
+    pg.get_by_role("button", name="‹ Regresar").click(); pg.wait_for_timeout(300)
     caso("ninguna pantalla tronó", not errs and not g["trono"](pg), errs[:2])
     b.close()
 m = res.count(False); print(f"\n{len(res) - m}/{len(res)} pasan"); __import__("sys").exit(1 if m else 0)

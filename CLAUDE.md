@@ -1667,6 +1667,17 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   concepto). `armarReporte` dice si los grupos suman exacto el total (`cuadra`). Los diseños se guardan en el aparato
   (`LLAVES.reportesGuardados`) y salen en PDF con `hojaDelDiseno` + `HojaPdf`. «Sin cultivo» va siempre al final.
   Recorrido: `pruebas/ciclo_ajo_navegador.py` (24).
+- **`src/analisis.js` + Reportes → «Para decidir» (`pantallas/ParaDecidir.jsx`; Luis, 19 dic: costo real por hectárea,
+  rentabilidad por parcela, comparar ciclos, parcelas caras, actividades que disparan el costo y presupuesto).** Lee los
+  MISMOS renglones con ciclo de los reportes (no hay otra cuenta) y la báscula (`salidasDe`, cada salida cae en su ciclo
+  con `renglonDeSalida`). Hectáreas de una parcela en un ciclo: la superficie de SU siembra en el Calendario
+  (`hectareasEnCiclo`), si no las de la parcela; **sin hectáreas no hay costo por hectárea** (ni del ciclo: se dice cuáles
+  faltan, nunca se divide entre las que sí). Lo que vale la cosecha = salidas por báscula; sin ellas «no se sabe».
+  `compararCiclos` sólo del mismo cultivo, por hectárea si los dos la tienen (si no, en total y se dice) y con el tramo de
+  fechas con registros de cada uno. `parcelasCaras` = 15 % o más arriba del promedio por hectárea de SU ciclo.
+  `presupuestoDe` = costo por hectárea por actividad del último ciclo con hectáreas (o el promedio de los que se escojan)
+  × hectáreas; es una ESTIMACIÓN y lo dice. No escribe nada. Con los datos de producción del 19 dic ninguna parcela
+  tiene hectáreas ni hay báscula: sale todo «falta». PDF con `hojaParaDecidir`. Recorrido: `ciclo_ajo` (32).
 - **`src/textoDeRaya.js`: LO ESCRITO A MANO EN LA RAYA (Luis, 18 dic: «aflojar frijol… dice sin cultivo… G01 es reparar…
   incapacidades escritas diferente… aparta chiles es seleccionar los chiles, postcosecha… acomódalo»).** Un día sin clave
   conocida se lee por su VERBO (`actividadDeTexto`: Aflojar, Echar tierra, Poner/Quitar hilo, Sacar estacas, Seleccionar

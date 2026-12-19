@@ -12,6 +12,7 @@ import { hojaDelCierre } from "../reportesPdf.js";
 import { armarReporte, hojaDelDiseno, opcionesDe, DIMENSIONES, DETALLES, CONCEPTOS, EXTRAS, renglonEnPalabras, PERIODOS, periodoDe, DISENO_INICIAL } from "../disenador.js";
 import { MOMENTOS_DEL_CICLO } from "../ciclosDelRancho.js";
 import { LLAVES } from "../supabase.js";
+import ParaDecidir from "./ParaDecidir.jsx";
 
 // Reporte de una temporada (todas las siembras de un cultivo en un año).
 // Devuelve totales agregados, parcelas únicas, hectáreas, cosecha total, etc.
@@ -561,7 +562,7 @@ function AdminReportes({ data, navParam, setNavParam, add, session }) {
     <div>
       <div className="top-bar"><h2>Reportes</h2></div>
       <div className="tabs-pill">
-        {[["disenar", "Diseñar un reporte"], ["cultivos", "Por cultivo y ciclo"], ["parcelas", "Por parcela"], ["comparar", "Comparar"], ["mes", "Cierre de mes"]].map(([v, lb]) => (
+        {[["disenar", "Diseñar un reporte"], ["decidir", "Para decidir"], ["cultivos", "Por cultivo y ciclo"], ["parcelas", "Por parcela"], ["comparar", "Comparar"], ["mes", "Cierre de mes"]].map(([v, lb]) => (
           <button key={v} className={`tab-pill${vista === v ? " active" : ""}`} onClick={() => setVista(v)}>{lb}</button>
         ))}
       </div>
@@ -614,6 +615,7 @@ function AdminReportes({ data, navParam, setNavParam, add, session }) {
         {/* Por cultivo y ciclo (Luis, 18 dic): la forma vieja agrupaba por el año en que se registró la siembra y todo el
             ajo salía en «Ajo 2026». Ahora son los ciclos de src/ciclosDelRancho.js, los mismos de Finanzas → Resultados. */}
         {vista === "disenar" && <DisenadorDeReportes data={data} session={session} />}
+        {vista === "decidir" && <ParaDecidir data={data} session={session} />}
         {vista === "cultivos" && <CiclosDelRancho data={data} titulo="Por cultivo y ciclo" quien={session?.nombre || ""} />}
         {vista === "comparar" && (
           <>
