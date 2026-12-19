@@ -178,7 +178,10 @@ function temporadas(renglones) {
       let ini = f[0], prev = f[0];
       for (const x of f.slice(1)) { if (dias(prev, x) > SEPARACION_DIAS) { lista.push({ desde: ini, hasta: prev }); ini = x; } prev = x; }
       lista.push({ desde: ini, hasta: prev });
-      t.set(c, lista.map(x => ({ ...x, inicio: x.desde, clave: `${c}|${x.desde}`, nombre: nombreDeTemporada(c, x.desde, x.hasta) })));
+      // La primera siembra o plantación de ese tramo: antes de eso, en los primeros meses del año, se está terminando la
+      // temporada ANTERIOR (quitar hilo y estacas en enero es de los tomates del año pasado).
+      const trabajo = rs.filter(r => !esCosechaR(r) && ES_SIEMBRA.test(plano(r.actividad))).map(r => r.fecha).sort();   // la temporada nueva empieza al sembrar o plantar
+      t.set(c, lista.map(x => ({ ...x, inicio: x.desde, clave: `${c}|${x.desde}`, nombre: nombreDeTemporada(c, x.desde, x.hasta), primerTrabajo: trabajo.find(f => f >= x.desde && f <= x.hasta) || null })));
     }
   }
   return t;
@@ -187,7 +190,12 @@ function temporadas(renglones) {
 function temporadaDe(lista = [], r, finCosecha = new Map()) {
   if (!lista.length) return null;
   if (!lista[0].porSiembra) {   // sin siembras: por fechas, como antes
-    const dentro = lista.find(t => r.fecha >= t.desde && r.fecha <= t.hasta); if (dentro) return dentro;
+    const dentro = lista.find(t => r.fecha >= t.desde && r.fecha <= t.hasta);
+    if (dentro && esCosechaR(r) && Number(r.fecha.slice(5, 7)) <= 4 && (!dentro.primerTrabajo || r.fecha < dentro.primerTrabajo)) {
+      const y = String(Number(r.fecha.slice(0, 4)) - 1), c = dentro.clave.split("|")[0];
+      return { clave: `${c}|${y}`, nombre: `${c} ${y}`, inicio: `${y}-01-01`, desde: `${y}-01-01`, hasta: `${y}-12-31`, anterior: true };
+    }
+    if (dentro) return dentro;
     if (!esCosechaR(r) && (r.como === "preparación de tierras" || r.momento === "preparacion")) { const viene = lista.find(t => t.desde > r.fecha); if (viene) return viene; }
     return [...lista].reverse().find(t => t.desde <= r.fecha) || lista[0];
   }

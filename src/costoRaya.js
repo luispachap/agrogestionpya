@@ -60,7 +60,7 @@ export function trabajoGeneralDe(d) {
 }
 
 // El cultivo como se escribió («AJOS», «9JO», «CHLES», «FRJ») → su nombre. Lo que no se reconoce se queda sin cultivo.
-const FAMILIAS = [[/^TOMATILL/, "Tomatillo"], [/^(AJ|9J|2J|PAJ)/, "Ajo"], [/^CH[IL]/, "Chile"], [/^(FR[IJ]|FRJ)/, "Frijol"], [/^CEB|^D ?CEB/, "Cebolla"], [/^ALF/, "Alfalfa"], [/^MA[IÍ][ZS]|^MAB/, "Maíz"], [/^TRIG/, "Trigo"], [/^AVEN/, "Avena"], [/^TOMAT|^JITOM/, "Jitomate"]];
+const FAMILIAS = [[/^TOMATILL/, "Tomatillo"], [/^(AJ|9J|2J)|^PAJ(?!A)/, "Ajo"], [/^CH[IL]/, "Chile"], [/^(FR[IJ]|FRJ)/, "Frijol"], [/^CEB|^D ?CEB/, "Cebolla"], [/^ALF/, "Alfalfa"], [/^MA[IÍ][ZS]|^MAB/, "Maíz"], [/^TRIG/, "Trigo"], [/^AVEN/, "Avena"], [/^TOMAT|^JITOM/, "Jitomate"]];
 // Con lo que ya se dijo en «Claves de las rayas» (MA = Maíz amarillo, TR = Jitomate, CHLES = Chiles…) manda lo dicho; si
 // no, la familia por cómo empieza. El nombre que sale es el del cultivo, no cómo se escribió («Chiles» → Chile).
 export function cultivoConCatalogo(escrito, catalogo = new Map()) {
@@ -230,7 +230,7 @@ export function claveDelDia(d, semana = [], catalogo = new Map()) {
 // El día conserva lo escrito (`_deRaya.escrito`) y dice cómo se leyó (`_deRaya.leidoComo`).
 // Trae su clave (aunque nadie haya dicho todavía qué es) o el lugar: eso ya es suyo, no se le cambia por el de al lado.
 const conocida = (d) => !!normalizarClave(d.actividad || "").clave || !!lugarDe(d);
-const seEntiende = (d, catalogo) => conocida(d, catalogo) || !!actividadDeTexto(d.escrito?.actividad || d.observacion || "") || claseDeDia(d) !== "trabajo";
+const seEntiende = (d, catalogo) => conocida(d, catalogo) || !!claveDelDia(d, [d], catalogo).clave || !!actividadDeTexto(d.escrito?.actividad || d.observacion || "") || claseDeDia(d) !== "trabajo";
 export function leerConLaSemana(dias = [], catalogo = new Map(), ligas = new Map()) {
   const salen = [...dias], texto = (d) => String(d.escrito?.actividad || d.observacion || "").trim();
   // Tramos de días seguidos sin clave ni lugar (texto suelto): si alguno no se entiende solo, se lee la frase junta.
@@ -249,7 +249,7 @@ export function leerConLaSemana(dias = [], catalogo = new Map(), ligas = new Map
   // después (si es la misma); el lugar y el cultivo se quedan los suyos.
   for (let i = 0; i < dias.length; i++) {
     const d = dias[i];
-    if (salen[i] !== d || normalizarClave(d.actividad || "").clave || claseDeDia(d) !== "trabajo" || actividadDeTexto(texto(d))) continue;
+    if (salen[i] !== d || normalizarClave(d.actividad || "").clave || claseDeDia(d) !== "trabajo" || actividadDeTexto(texto(d)) || claveDelDia(d, [d], catalogo).clave) continue;
     const t = texto(d); if (!lugarDe(d) && !lugarEnTexto(t, catalogo, ligas)) continue;
     const conClave = (x) => x !== d && normalizarClave(x.actividad || "").clave && claseDeDia(x) === "trabajo";
     const antes = [...dias.slice(0, i)].reverse().find(conClave), despues = dias.slice(i + 1).find(conClave);

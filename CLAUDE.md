@@ -1702,6 +1702,9 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   con lugar y cultivo es de ese cultivo; la bodega sin cultivo es general; un cultivo escrito donde va el lugar («A26
   AJ0») es de ese cultivo. Claves con error de dedo (A0A19, A013, A1O) se leen si sale UNA clave conocida. En el
   diseñador, con tres niveles o más, cada ciclo trae primero TODAS sus actividades juntas (`juntas`) y luego por parcela.
+  Sin siembras en el Calendario, la cosecha y postcosecha de enero a abril ANTES de la primera siembra o plantación de
+  ese tramo es de la temporada del año anterior (`primerTrabajo`; así quitar hilo, estacas y hule en enero va a «Jitomate
+  2025»). Sacar o aflojar el hule es postcosecha en todos los cultivos; ponerlo, preparación (salvo en el ajo).
 - **Una venta cobrada en especie o «contra deuda» no es dinero que entra** (`COBROS_SIN_DINERO`): cuenta en el
   resultado y no en el flujo (`ventasSinDinero`).
 - **Banco, Socios y ¿Alcanza? NO son del encargado** (Luis, 22 nov; hoja 54 instalada): fuera de su menú y de sus

@@ -96,6 +96,8 @@ export function momentoDe(a, cultivo = "") {
   if (DEL_HULE.test(k)) {
     if (/^ajo|^paj/.test(claveDe(cultivo))) return { momento: "postcosecha", por: "dicho" };
     if (k.startsWith("poner") && cultivo) return { momento: "preparacion", por: "dicho" };
+    // Quitar el acolchado (sacarlo, aflojarlo) es lo último de la temporada: postcosecha (como quitar hilo y estacas).
+    if (!k.startsWith("poner")) return { momento: "postcosecha", por: "dicho" };
   }
   for (const [re, m] of POR_COMO_EMPIEZA) if (re.test(k)) return { momento: m, por: "dicho" };
   // Una selección que la raya anotó con «semilla» (en el cultivo o en la actividad) es la de semilla, no la de ajos.
