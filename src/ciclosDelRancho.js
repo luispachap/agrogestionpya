@@ -95,7 +95,7 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
     const escrito = a._deRaya?.cultivoEscrito ? cultivoEscrito(a._deRaya.cultivoEscrito, catalogo) : "";
     const dr = a._deRaya || null;
     r.push({ id: a.id, tipo: "costo", monto, fecha: a.fecha, que: { manoDeObra: mo, maquinaria: maq, insumos: ins },
-      cultivo: general ? "" : (a.esBodega ? nombreDelCultivo(a.cultivoBodega) : "") || escrito || nombreDelCultivo(a.cultivo),
+      cultivo: general ? "" : (a.esBodega ? nombreDelCultivo(a.cultivoBodega) : "") || (dr?.delTexto?.forzado ? nombreDelCultivo(a.cultivo) : "") || escrito || nombreDelCultivo(a.cultivo),
       parcelaId: a.esBodega ? null : a.parcelaId || null, siembraId: a.siembraId || null, enBodega: !!a.esBodega, general,
       ...(general ? { generalQue: dr?.general?.que || "general", ...(dr?.general?.maquina ? { maquina: dr.general.maquina } : {}) } : {}),
       ...(dr?.ausencia ? { ausencia: dr.ausencia } : {}), ...(dr?.sinDias ? { sinDias: true } : {}),

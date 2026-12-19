@@ -19,7 +19,7 @@ test("aflojar_frijol_en_el_51_dice_actividad_cultivo_y_lugar_aunque_no_traiga_cl
 });
 
 test("go1_es_reparar_y_lo_que_sigue_es_la_maquina", () => {
-  for (const t of ["GO1 TRAC ALTO", "G01 TRACTOR AZUL", "GO1 SUBURBAN"]) { const a = actividadDeTexto(t); assert.equal(a.nombre, "Reparar maquinaria", t); assert.equal(a.clase, "general"); assert.equal(a.que, "mantenimiento"); }
+  for (const t of ["GO1 TRAC ALTO", "G01 TRACTOR AZUL", "GO1 SUBURBAN"]) { const a = actividadDeTexto(t); assert.equal(a.nombre, "Arreglar maquinaria", t); assert.equal(a.clase, "general"); assert.equal(a.que, "mantenimiento"); }
   assert.equal(actividadDeTexto("GO1 TRAC ALTO CON CAVINA").maquina, "Trac alto con cabina");
   assert.equal(actividadDeTexto("ARREGLA CINTILLA")?.clase === "general", false, "arreglar la cintilla es del campo, no mantenimiento");
 });
@@ -31,9 +31,9 @@ test("las_ausencias_escritas_de_cualquier_forma_tienen_un_solo_nombre", () => {
 });
 
 test("aparta_chiles_es_seleccionar_los_chiles_postcosecha", () => {
-  assert.equal(actividadDeTexto("APARTA CHILES").nombre, "Seleccionar chiles");
+  assert.equal(actividadDeTexto("APARTA CHILES").nombre, "Seleccionar", "el nombre no lleva el cultivo: el chile va en su campo");
   assert.equal(cultivoEnTexto("APARTA CHILES"), "Chile");
-  assert.equal(momentoDe({ tipo: "Seleccionar chiles" }).momento, "postcosecha");
+  assert.equal(momentoDe({ tipo: "Seleccionar" }).momento, "postcosecha");
 });
 
 test("el_lugar_se_lee_pegado_cortado_o_con_su_numero_aparte", () => {

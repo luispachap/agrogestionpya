@@ -91,9 +91,15 @@ export const MISMA_ACTIVIDAD = {
   subsuelar: "Subsoleo", arrastar: "Rastreo", arrastrar: "Rastreo", empacar: "Empaque", limpiar: "Limpieza",
   arrodillar: "Arrodilla", correr: "Correr (corredora)", selecccionar: "Seleccionar", alvanileria: "Albañilería",
   alimenta: "Alimentar", "traer partes de maquinaria": "Traer partes maquinaria", almarsigos: "Almácigos",
+  "reparar maquinaria": "Arreglar maquinaria",
 };
+// El nombre de una actividad no lleva el cultivo (Luis, 19 dic: «dicen seleccionar un concepto y otro concepto
+// seleccionar cultivo»): «Seleccionar chiles» es Seleccionar; el cultivo va en su campo.
+const CULTIVO_AL_FINAL = /\s+(de\s+(los\s+|las\s+)?)?(chiles?|ajos?|frijol(es)?|ma[ií]z|tomates?|jitomates?|tomatillos?|cebollas?)$/i;
+export const sinCultivoEnElNombre = (n) => { const t = String(n || "").trim(), x = t.replace(CULTIVO_AL_FINAL, "").trim(); return x || t; };
 const NOMBRES_DEL_CATALOGO = new Map();
 export function nombreDelCatalogo(nombre) {
+  nombre = sinCultivoEnElNombre(nombre);
   const k = claveDe(nombre);
   if (!k) return String(nombre || "");
   if (!NOMBRES_DEL_CATALOGO.size) for (const a of DE_FABRICA) NOMBRES_DEL_CATALOGO.set(claveDe(a.nombre), a.nombre);

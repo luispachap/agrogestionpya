@@ -53,7 +53,7 @@ export const MOMENTO_DE = {
   "hacer zanja": "cultivo", "quitar hilo": "postcosecha", "sacar estacas": "postcosecha", "juntar estacas": "postcosecha", "acomodar estacas": "postcosecha",
   "cortar estacas": "preparacion", surcar: "preparacion", "traer planta": "preparacion", "sacar semilla": "postcosecha", "sacar semilla de chile": "postcosecha",
   "llevar a vender o limpiar": "postcosecha", acarrear: "postcosecha", arpillar: "postcosecha", encostalar: "postcosecha",
-  "acomodar ajo": "postcosecha", moler: "postcosecha", "pastura y ganado": "postcosecha",
+  "acomodar ajo": "postcosecha", acomodar: "postcosecha", moler: "postcosecha", "pastura y ganado": "postcosecha",
   descargar: "postcosecha", tumbar: "cosecha", marcar: "preparacion", "revisar el pozo": "cultivo", cargar: "postcosecha",   // Luis, 18 dic: moler el maíz es después de cosecharlo
 };
 // Lo que el campo trae y no es del cultivo: no se le pregunta momento a nadie.
@@ -76,7 +76,8 @@ export function cicloDelAjo(fecha, momento) {
 // Lo que la raya escribe a su modo («ACARREA AJOS SF3», «DESCARGA AJOS BOD»): se reconoce por cómo empieza.
 // Luis, 18 dic: acarrear ajos (juntar las cajas o llevarlas a la bodega) es postcosecha, y descargarlas en la bodega
 // también; arreglar la cintilla (con tubín, y se queda ahí) es mantenimiento; sacarla es cuando ya se saca la cosecha
-// (para pasar las máquinas); tirarla es volver a colocarla para el riego del que viene. Arpillar ajos es empacarlos.
+// (para pasar las máquinas); tirarla es volver a colocarla para el riego del que viene. Arpillar es empacar en arpillas, y en arpillas sólo van
+// las cebollas (Luis, 19 dic): el día se va a la cebolla en costoRaya.js.
 const POR_COMO_EMPIEZA = [
   [/^acarre(a|o|ar)? (de (la )?)?(ajo|cosecha|caja|chile|frijol|tomat|t m|maiz|m [ab]|jitomat)/, "postcosecha"],
   [/^da?escarga/, "postcosecha"], [/^arpill/, "postcosecha"],

@@ -156,3 +156,12 @@ test("las_actividades_del_rancho_entran_sin_su_codigo_sin_duplicar_y_sin_las_aus
   assert.equal(c.porId.get(c.normalizar("Desgranar").actividadId).ambito, "bodega");
   assert.ok(!c.nombres(["campo", "vehiculo"]).includes("Desgranar") && !c.nombres(["campo"]).includes("Supervisar"));
 });
+
+test("el_nombre_de_una_actividad_no_lleva_el_cultivo_y_reparar_maquinaria_es_arreglar_maquinaria", async () => {
+  const { nombreDelCatalogo } = await import("./actividades.js");
+  assert.equal(nombreDelCatalogo("Seleccionar chiles"), "Seleccionar");
+  assert.equal(nombreDelCatalogo("Sacar semilla de chile"), "Sacar semilla");
+  assert.equal(nombreDelCatalogo("Pastura y ganado"), "Pastura y ganado");
+  assert.equal(nombreDelCatalogo("Reparar maquinaria"), "Arreglar maquinaria");
+  assert.equal(nombreDelCatalogo("Ajos"), "Ajos", "si sólo dice el cultivo no se queda vacío");
+});

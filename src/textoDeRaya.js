@@ -32,7 +32,7 @@ export function ausenciaDeTexto(texto) {
 
 // Lo que es del rancho y no de un cultivo. «GO1»/«G01» = reparar (lo que sigue es la máquina o la cosa).
 const GENERALES = [
-  [/^G[O0]\s?1\b|^G[O0]1/, "Reparar maquinaria", "mantenimiento"],
+  [/^G[O0]\s?1\b|^G[O0]1/, "Arreglar maquinaria", "mantenimiento"],
   [/\bTARIMA/, "Reparar tarimas", "mantenimiento"],
   [/^[VB]ATER[IÍ]A/, "Baterías", "mantenimiento"],
   [/^(ARREGLA|REPARA)(?! [CS]IN?TILLA)/, "Reparar", "mantenimiento"],
@@ -85,13 +85,12 @@ export function actividadDeTexto(texto) {
   const aus = ausenciaDeTexto(t);
   if (aus) return { nombre: aus, clase: "ausencia" };
   for (const [re, nombre, que] of GENERALES) if (re.test(t)) {
-    const maquina = nombre === "Reparar maquinaria" ? t.replace(/^G[O0]\s?1\s*/, "").trim() : "";
+    const maquina = nombre === "Arreglar maquinaria" ? t.replace(/^G[O0]\s?1\s*/, "").trim() : "";
     return { nombre, clase: "general", que, ...(maquina ? { maquina: maquina.charAt(0) + maquina.slice(1).toLowerCase().replace(/\bcavina\b/g, "cabina") } : {}) };
   }
   for (const [re, nombre] of VERBOS) if (re.test(t)) {
-    if (nombre === "Seleccionar" && cultivoEnTexto(t) === "Chile") return { nombre: "Seleccionar chiles", clase: "trabajo" };
-    if (nombre === "Sacar semilla" && cultivoEnTexto(t) === "Chile") return { nombre: "Sacar semilla de chile", clase: "trabajo" };
-    if (nombre === "Acomodar" && (cultivoEnTexto(t) || cultivoParecido(t)) === "Ajo") return { nombre: "Acomodar ajo", clase: "trabajo" };
+    // El nombre de la actividad no lleva el cultivo (Luis, 19 dic: «dicen seleccionar un concepto y otro seleccionar
+    // cultivo»): «APARTA CHILES» es Seleccionar, y el chile va en su campo de cultivo.
     return { nombre, clase: "trabajo" };
   }
   return null;

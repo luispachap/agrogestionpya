@@ -172,7 +172,7 @@ export function nombreDeActividad(escrita, catalogo = new Map(), fecha = null) {
 }
 
 // El nombre del día: la clave que una persona ya dijo; si no hay clave conocida, lo escrito leído por su verbo
-// (`textoDeRaya.js`: «AFLOJA FRIJOL RA51» → Aflojar, «GO1 TRAC ALTO» → Reparar maquinaria, «VACASIONES» → Vacaciones);
+// (`textoDeRaya.js`: «AFLOJA FRIJOL RA51» → Aflojar, «GO1 TRAC ALTO» → Arreglar maquinaria, «VACASIONES» → Vacaciones);
 // si tampoco, como venía.
 export function nombreDelDia(d, cd = { clave: d?.actividad || "" }, catalogo = new Map(), fecha = null) {
   const porClave = cd.clave ? nombreDeActividad(cd.clave, catalogo, fecha) : "";
@@ -371,25 +371,32 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     if (!c) for (const [dias, como] of [[3, "esa semana"], [21, "las semanas de alrededor"]]) { const u = unico(ahi.filter(x => lejos(x.fecha, a.fecha) <= dias)); if (u) { c = u; por = `${u} es lo que la raya escribió en esa parcela ${como}`; break; } }
     if (c) { a.cultivo = c; a._deRaya.delTexto = { ...(a._deRaya.delTexto || {}), cultivo: c, cultivoPor: por }; }
   }
-  // EL HILO Y LAS ESTACAS SON DE LOS TOMATES (Luis, 18 dic: «siempre el hilo se ocupa para los tomates… esas parcelas
-  // tenían estacas que sostenían hilos que sostenían las plantas de tomate; quitar hilo es postcosecha de tomate, igual
-  // quitar estacas»). Un día de hilo o estacas que no escribió su cultivo (lo escrito manda) es del tomate de esa parcela:
-  // el que tuvo más cerca en fechas (Calendario o lo que la raya escribió ahí, hasta 4 meses); si no se sabe cuál, el
-  // tomate que la raya escribe más con esa actividad.
-  const TOMATES = new Set(["Jitomate", "Tomatillo"]), esTomate = (c) => TOMATES.has(nombreDeCultivo(c));
-  const deHiloOEstacas = (t) => /hilo|estaca/i.test(t || "");
-  const tomateDe = (pid, fecha) => {
-    const c = [...siembras.filter(x => x.parcelaId === pid && esTomate(x.cultivoNombre)).map(x => ({ c: nombreDeCultivo(x.cultivoNombre), d: Math.min(lejos(x.fechaSiembra || fecha, fecha), lejos(x.fechaCosechaReal || x.fechaCosecha || x.fechaSiembra || fecha, fecha)) })),
-      ...deLaRaya.filter(x => (x.parcelaId === pid || (x.parcelaIds || []).includes(pid)) && esTomate(x.cultivo)).map(x => ({ c: nombreDeCultivo(x.cultivo), d: fecha < x.desde ? lejos(fecha, x.desde) : fecha > x.hasta ? lejos(x.hasta, fecha) : 0 }))]
-      .filter(x => x.d <= 120).sort((a, b) => a.d - b.d);
-    return c[0]?.c || "";
-  };
-  const masEscrito = (tipo) => [...(vistos.get(tipo) || new Map())].filter(([c]) => esTomate(c)).sort((a, b) => b[1] - a[1])[0]?.[0] || "Jitomate";
-  for (const a of actividades) {
-    if (!deHiloOEstacas(a.tipo) || a.esBodega || a._deRaya?.cultivoEscrito || (a._deRaya?.delTexto?.cultivo && !a._deRaya.delTexto.cultivoPor)) continue;
-    if (a.cultivo && esTomate(a.cultivo)) continue;
-    const c = (a.parcelaId && tomateDe(a.parcelaId, a.fecha)) || masEscrito(a.tipo);
-    a.cultivo = c; a._deRaya.delTexto = { ...(a._deRaya.delTexto || {}), cultivo: c, cultivoPor: a.parcelaId && tomateDe(a.parcelaId, a.fecha) ? `el hilo y las estacas son de los tomates: ${c} que tuvo esa parcela esas fechas` : `el hilo y las estacas son de los tomates: ${c}, el que más se escribe con «${a.tipo}»` };
+  // ACTIVIDADES QUE SON DE UN SOLO CULTIVO (Luis, 18–19 dic): «siempre el hilo se ocupa para los tomates… quitar hilo es
+  // postcosecha de tomate, igual quitar estacas»; «júntalos donde debe ser» (aunque la raya escriba CHI junto); «en
+  // arpillas sólo van las cebollas, no los ajos». Un día de una de estas actividades es de ese cultivo aunque la raya
+  // escriba otro (lo escrito queda en `escrito` y se dice en `cultivoPor`): el de esa parcela más cercano en fechas
+  // (Calendario o lo que la raya escribió ahí, hasta 4 meses); si no se sabe cuál, el que más se escribe con esa actividad,
+  // y si nunca se escribió, el primero de la lista. En la bodega, a la bodega de ese cultivo.
+  const DE_UN_CULTIVO = [
+    { re: /hilo|estaca/i, cultivos: ["Jitomate", "Tomatillo"], dicho: "el hilo y las estacas son de los tomates" },
+    { re: /^arpill/i, cultivos: ["Cebolla"], dicho: "en arpillas sólo van las cebollas" },
+  ];
+  for (const regla of DE_UN_CULTIVO) {
+    const suyo = new Set(regla.cultivos), esSuyo = (c) => suyo.has(nombreDeCultivo(c));
+    const delDe = (pid, fecha) => [...siembras.filter(x => x.parcelaId === pid && esSuyo(x.cultivoNombre)).map(x => ({ c: nombreDeCultivo(x.cultivoNombre), d: Math.min(lejos(x.fechaSiembra || fecha, fecha), lejos(x.fechaCosechaReal || x.fechaCosecha || x.fechaSiembra || fecha, fecha)) })),
+      ...deLaRaya.filter(x => (x.parcelaId === pid || (x.parcelaIds || []).includes(pid)) && esSuyo(x.cultivo)).map(x => ({ c: nombreDeCultivo(x.cultivo), d: fecha < x.desde ? lejos(fecha, x.desde) : fecha > x.hasta ? lejos(x.hasta, fecha) : 0 }))]
+      .filter(x => x.d <= 120).sort((a, b) => a.d - b.d)[0]?.c || "";
+    const masEscrito = (tipo) => [...(vistos.get(tipo) || new Map())].filter(([c]) => esSuyo(c)).sort((a, b) => b[1] - a[1])[0]?.[0] || regla.cultivos[0];
+    for (const a of actividades) {
+      if (!regla.re.test(a.tipo || "") || (a.esBodega && a.cultivoBodega === "__general__" && !/^arpill/i.test(a.tipo || ""))) continue;
+      const actual = a.esBodega ? a.cultivoBodega : (a._deRaya?.cultivoEscrito || a.cultivo);
+      if (actual && esSuyo(actual)) continue;
+      const enParcela = !a.esBodega && a.parcelaId ? delDe(a.parcelaId, a.fecha) : "";
+      const c = enParcela || masEscrito(a.tipo);
+      if (a.esBodega) a.cultivoBodega = c; else a.cultivo = c;
+      a._deRaya.delTexto = { ...(a._deRaya.delTexto || {}), cultivo: c, forzado: true,
+        cultivoPor: `${regla.dicho}: ${c}${enParcela ? " que tuvo esa parcela esas fechas" : `, el que más se escribe con «${a.tipo}»`}${actual ? ` (la raya decía ${nombreDeCultivo(actual) || actual})` : ""}` };
+    }
   }
   const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
   return { actividades, noContado, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
