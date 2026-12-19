@@ -52,7 +52,7 @@ with sync_playwright() as p:
     g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     ir(pg, "importar")
     tab(pg, "Claves de las rayas"); t = pg.locator("body").inner_text()
-    caso("de arranque sólo se sabe lo que dijo Luis: Bodega y San Felipe 1 a 4, y ninguna actividad", "BOD · Bodega" in t and "SF4 · San Felipe 4" in t and "SF1 · San Felipe 1" in t and "Actividades (0)" in t and "Ubicaciones (9)" in t and "R51 · El 51" in t and "es otra forma de escribir RA51 (así venía en Excel de rayas 2024)" in t and "RA51 · Rancho 51 · grupo Ranchos 50s" in t and "SF4 · San Felipe 4 · grupo San Felipe" in t and "AJO · Ajo" in t and "GEN · General (sin rancho específico)" in t and "Trabajo general" in t, plano(t)[:500])
+    caso("de arranque sólo se sabe lo que dijo Luis: Bodega y San Felipe 1 a 4, y de actividades sólo GA2 (moler)", "BOD · Bodega" in t and "SF4 · San Felipe 4" in t and "SF1 · San Felipe 1" in t and "Actividades (1)" in t and "GA2 · Moler" in t and "Ubicaciones (9)" in t and "R51 · El 51" in t and "es otra forma de escribir RA51 (así venía en Excel de rayas 2024)" in t and "RA51 · Rancho 51 · grupo Ranchos 50s" in t and "SF4 · San Felipe 4 · grupo San Felipe" in t and "AJO · Ajo" in t and "GEN · General (sin rancho específico)" in t and "Trabajo general" in t, plano(t)[:500])
     tab(pg, "Bandeja")
     pg.get_by_label("Escoger archivos para importar").set_input_files([str(d / "domingo.jpg")])
     pg.wait_for_function("() => !document.body.innerText.includes('Leyendo ')", timeout=60000); pg.wait_for_timeout(800)
@@ -96,7 +96,7 @@ with sync_playwright() as p:
     pg.locator(".modal-sheet").get_by_label("Cerrar documento").click(); pg.wait_for_timeout(300)
     # ── El catálogo: lo pendiente de lo ya importado, y corregir ──
     tab(pg, "Claves de las rayas"); t = pg.locator("body").inner_text()
-    caso("el catálogo enseña lo aprendido, cuántas veces sale, y lo que sigue pendiente de lo ya importado", "A07 · Limpia de ajo" in t and "sale 2 veces en lo ya importado" in t and "falta decir qué son (4)" in t and "Actividades (1)" in t, plano(t)[:700])
+    caso("el catálogo enseña lo aprendido, cuántas veces sale, y lo que sigue pendiente de lo ya importado", "A07 · Limpia de ajo" in t and "sale 2 veces en lo ya importado" in t and "falta decir qué son (4)" in t and "Actividades (2)" in t, plano(t)[:700])
     pg.get_by_label("Corregir A07").click(); pg.get_by_label("Qué es A07").select_option("ubicacion"); pg.get_by_role("button", name="Guardar corrección").click(); pg.wait_for_timeout(300)
     t = pg.locator("body").inner_text()
     caso("una clave de actividad no se puede volver ubicación", "no se guarda como ubicación" in t and len(de(pg, "clave_aprendida")) == 1, plano(t)[:300])
