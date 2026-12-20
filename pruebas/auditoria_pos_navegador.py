@@ -678,6 +678,34 @@ with sync_playwright() as p:
     if os.environ.get("FOTOS"):
         Bo3.get_by_label("Calendario de ventas").scroll_into_view_if_needed(); Bo3.screenshot(path=os.path.join(os.environ["FOTOS"], "resumen.png"), full_page=True)
 
+    # ── 27. El reporte completo de la bodega (Luis, 19 dic) ──
+    print("\n— 27. Reporte de la bodega —")
+    pestana(Bo3, "Resumen"); Bo3.wait_for_timeout(400)
+    rb = Bo3.get_by_label("Reporte de la bodega")
+    caso("en Resumen está el reporte de la bodega, sin la cuenta con el rancho para la bodega (no ve el costo del rancho)", rb.count() == 1 and "La cuenta con el rancho" not in rb.inner_text(), rb.inner_text()[:300] if rb.count() else cuerpo(Bo3)[:300])
+    rb.get_by_label("Periodo del reporte").select_option("todo"); Bo3.wait_for_timeout(200)
+    rb.get_by_label("Agrupar lo vendido, nivel 1").select_option("cliente"); Bo3.wait_for_timeout(200)
+    rb.get_by_label("Agrupar lo vendido, nivel 2").select_option("producto"); Bo3.wait_for_timeout(200)
+    rb.get_by_role("button", name="Ver el reporte").click(); Bo3.wait_for_timeout(800)
+    hj = Bo3.locator(".hoja-pdf")
+    ht = hj.inner_text() if hj.count() else ""
+    caso("la hoja sale con el formato de Agroselectos y todas sus partes", all(x.upper() in ht.upper() for x in ("Reporte de la bodega", "Todo lo registrado", "Cómo le fue a la bodega", "Lo vendido por cliente, luego producto", "Por forma de pago", "Lo cobrado de notas", "Compras y proveedores", "Gastos", "El efectivo de la caja", "Existencias al cierre")), ht[:600])
+    caso("a la bodega no se le enseña lo que costó producir lo del rancho", "LO QUE COSTÓ PRODUCIRLO" not in ht.upper() and "LA CUENTA CON EL RANCHO" not in ht.upper(), ht[:300])
+    tot = [x for x in hj.locator("section").filter(has_text="Lo vendido por cliente").locator("tfoot td").all_inner_texts()] if hj.count() else []
+    vivas = [datos(x) for x in de_tipo("bod_venta") if x.get("estado", "vigente") == "vigente"]
+    caso("lo vendido del reporte es lo de las ventas vigentes", len(tot) > 3 and tot[2].strip() == str(len(vivas)), [tot, len(vivas)])
+    caso("trae el botón para guardarlo en PDF", Bo3.get_by_role("button", name=re.compile("Guardar PDF")).count() == 1)
+    Bo3.get_by_role("button", name="‹ Regresar").click(); Bo3.wait_for_timeout(300)
+    rb.get_by_role("button", name="Nada").click(); Bo3.wait_for_timeout(200)
+    caso("sin ninguna parte no hay reporte que ver y lo dice", rb.get_by_role("button", name="Ver el reporte").count() == 0 and "Escoge al menos una parte" in rb.inner_text())
+    rb.get_by_role("button", name="Todo").click(); Bo3.wait_for_timeout(200)
+    Ad2.reload(); Ad2.wait_for_timeout(1500); ir(Ad2, "pos"); pestana(Ad2, "Resumen"); Ad2.wait_for_timeout(500)
+    ra = Ad2.get_by_label("Reporte de la bodega")
+    caso("a la administración sí le sale la cuenta con el rancho en el reporte", ra.count() == 1 and "La cuenta con el rancho" in ra.inner_text(), ra.inner_text()[:300] if ra.count() else "")
+    ra.get_by_role("button", name="Ver el reporte").click(); Ad2.wait_for_timeout(800)
+    caso("y en su hoja va la cuenta con el rancho", "LA CUENTA CON EL RANCHO" in (Ad2.locator(".hoja-pdf").inner_text().upper() if Ad2.locator(".hoja-pdf").count() else ""))
+    Ad2.get_by_role("button", name="‹ Regresar").click(); Ad2.wait_for_timeout(300)
+
     Bo.get_by_role("button", name="Salir").click()
     for _ in range(20):
         Bo.wait_for_timeout(500)

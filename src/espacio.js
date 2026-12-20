@@ -52,6 +52,7 @@ export function llavesDe(espacio) {
     periodoInicio: `agro_periodo_inicio_v8:${e}`,
     // Los reportes que esta persona diseñó y guardó en este aparato (src/disenador.js). No suben.
     reportesGuardados: `agro_reportes_v8:${e}`,
+    reporteBodega: `agro_reporte_bodega_v8:${e}`,
     // El punto de venta de la bodega: cómo se llama este aparato en el folio, y las ventas que dejó en espera.
     aparatoBodega: `agro_bodega_aparato_v8:${e}`, esperaBodega: `agro_bodega_espera_v8:${e}`,
     // La computadora ligada como caja de la bodega, quién está cobrando y los PIN mal puestos (src/cajeros.js). No suben.

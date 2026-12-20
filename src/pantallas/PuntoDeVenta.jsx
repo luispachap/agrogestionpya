@@ -17,6 +17,7 @@ import { QuienCobra, PersonalDeCaja } from "./QuienCobra.jsx";
 import { cajaLigada, sigueCobrando, conCajero, porCajero } from "../cajeros.js";
 import PapelDeBodega from "./PapelDeBodega.jsx";
 import ResumenRapido from "./ResumenRapido.jsx";
+import ReporteDeLaBodega from "./ReporteBodega.jsx";
 import { ordenDeCobranza } from "../resumenBodega.js";
 import { gruposDeVenta, grupoDelArticulo, varianteDelArticulo, origenPara, articuloPara, hermanosDe, preciosPorCalibre, nombreDeVenta } from "../gruposBodega.js";
 import { historicoDeLaBodega } from "../respaldoPos.js";
@@ -747,6 +748,8 @@ function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos, setHec
         </>}
       </>}
     </div>
+
+    <ReporteDeLaBodega eventos={eventos} hoy={hoy} conCosto={conCosto} negocio={negocioDe(eventos).negocio || ""} quien={session?.nombre || ""} />
 
     <div className="card" aria-label="Cuenta con el rancho">
       <div className="card-title">La cuenta entre la bodega y el rancho</div>

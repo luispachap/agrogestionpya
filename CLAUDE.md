@@ -1893,6 +1893,15 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   toda función del programa anterior permanece o mejora (lista en `docs/POS.md`). Nombres de clientes reales no van al
   código ni a las pruebas.
 
+- **`src/reporteBodega.js` + `pantallas/ReporteBodega.jsx`: EL REPORTE COMPLETO DE LA BODEGA (Luis, 19 dic: «hacer el reporte de
+  la bodega y poder hacerlo completo»).** Punto de venta → Resumen → «Reporte de la bodega»: periodo (los del inicio, hoy
+  u otras fechas), qué partes lleva (`SECCIONES`: resultado, lo vendido, por cliente, por forma de pago, cobranza y lo que
+  deben, compras y proveedores, gastos, el efectivo de la caja, existencias al cierre, la cuenta con el rancho) y cómo se
+  agrupa lo vendido (`AGRUPAR_VENTAS`, hasta tres niveles; sin agrupar = cada venta; «con cada venta y cada gasto»). Sale
+  en `<HojaPdf>` (`hojaDeLaBodega`). **No hay otra cuenta**: cada parte es la función de su pestaña; los grupos suman
+  exacto (`cuadra`); lo «al cierre» es con lo registrado hasta el último día del periodo. Lo que dejó un grupo sólo si
+  todo tiene costo; el costo del rancho y la cuenta con el rancho sólo a quien `veCostoDelRancho`. Lo escogido se
+  recuerda en el aparato (`LLAVES.reporteBodega`). Prueba: `reporteBodega.test.js`; recorrido `auditoria_pos` (234).
 - **El Resumen de la bodega como el del programa anterior (15 dic; video del Resumen de Benito)** — `src/resumenBodega.js`
   (puro) + `ResumenRapido.jsx`: Hoy (vendido, utilidad de lo de terceros, lo del rancho sólo a quien ve su costo, por
   cobrar de hoy, qué se vendió y a quién), Avisos (cobranza vieja, margen bajo, lo que se acaba, el frecuente que dejó
