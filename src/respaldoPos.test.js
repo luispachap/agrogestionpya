@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { esRespaldoDelPos, leerRespaldo, eventosDelRespaldo, origenesDe, historicoDeLaBodega } from "./respaldoPos.js";
-import { catalogoDeBodega, clientesDeBodega, proveedoresDeBodega, cuentasPorCobrar, saldosDeProveedores, cobrar, pagarAProveedor, ventasDe, precioEn, existenciasDeBodega, guardarProducto, contarExistencia, prepararVenta, registrarCompra, existenciaDe } from "./bodega.js";
+import { avisoDeLoDeAntes, catalogoDeBodega, clientesDeBodega, proveedoresDeBodega, cuentasPorCobrar, saldosDeProveedores, cobrar, pagarAProveedor, ventasDe, precioEn, existenciasDeBodega, guardarProducto, contarExistencia, prepararVenta, registrarCompra, existenciaDe } from "./bodega.js";
 import { resultadoDeLaBodega, cuentaConElRancho } from "./cuentaBodega.js";
 
 const quien = { id: "u-prueba", nombre: "Administración de prueba", rol: "admin" };
@@ -141,7 +141,7 @@ test("pasarlo_dos_veces_o_con_algo_ya_dado_de_alta_no_duplica_nada", () => {
   assert.equal(dos.eventos.length, 0);
   assert.equal(eventosDelRespaldo(r, { ...sello, corte: "" }).ok, false, "sin fecha de corte no se pasa nada");
   const solo = eventosDelRespaldo(r, { ...sello, partes: ["notas"], corte: "2026-12-20" });
-  assert.deepEqual([...new Set(solo.eventos.map(e => e.tipo))].sort(), ["bod_cliente", "bod_nota_anterior"], "pasar sólo lo que deben da de alta a quien debe");
+  assert.deepEqual([...new Set(solo.eventos.map(e => e.tipo))].sort(), ["bod_cliente", "bod_corte_anterior", "bod_nota_anterior"], "pasar sólo lo que deben da de alta a quien debe, con la foto de ese día");
 });
 
 test("los_nombres_viven_en_los_datos_y_ningun_modulo_de_dinero_del_rancho_lee_esto", () => {
@@ -235,4 +235,34 @@ test("del_respaldo_sale_lo_vendido_cada_dia_y_quien_vino_sin_el_dia_a_medias_del
   assert.ok(ev.every(e => e.datos.clientes.every(c => c.startsWith("bcant-"))), "los clientes van con su identificador de aquí");
   const otra = eventosDelRespaldo(r, { eventos: x.eventos, partes: ["clientes", "dias"], corte: "2026-12-20", quien: { id: "u", nombre: "u" }, cuando: "2026-12-21T10:00:00Z", fecha: "2026-12-21" });
   assert.equal(otra.eventos.filter(e => e.tipo === "bod_dia_antes").length, 0, "pasarlo otra vez no repite los días");
+});
+
+// Luis, 20 dic («tiene errores»): lo de antes se pasó tres veces (14, 15 y 19 dic) y cada vez sólo entraba lo nuevo. Una
+// nota que se pagó allá entre un paso y otro seguía debiéndose aquí, una que bajó seguía con lo de antes, el proveedor ya
+// pagado seguía saliendo y el mes a medias se quedaba a medias.
+test("pasar_un_respaldo_mas_nuevo_pone_al_dia_lo_que_se_debe_y_el_mes_que_iba_a_medias", () => {
+  const r1 = leerRespaldo(respaldo());
+  let evs = eventosDelRespaldo(r1, { ...sello, corte: "2026-12-20" }).eventos;
+  assert.equal(historicoDeLaBodega(evs).find(m => m.mes === "2026-07").ventas, 1300);
+  const nuevo = respaldo(); nuevo.exportedAt = "2026-12-23T17:00:00Z";
+  nuevo.data.debtPayments.push({ id: "a2", targetSaleId: "v2", amount: 1000, paymentMethod: "Efectivo" });      // la nota de Uno se pagó allá
+  nuevo.data.debtPayments.push({ id: "a3", targetSaleId: "v4", amount: 50, paymentMethod: "Efectivo" });        // la de Dos bajó
+  nuevo.data.supplierPayments.push({ supplierName: "RANCHEROS", amount: 2000, paymentMethod: "Efectivo" });       // a RANCHEROS ya no se le debe
+  nuevo.data.sales.push({ id: "v7", folio: 7, createdAt: "2026-07-20T15:00:00Z", customer: { name: "Cliente Inventado Dos", phone: "" }, items: [{ productId: "x", qty: 1, price: 150, total: 150, productSnapshot: { name: "CHILE DOS" } }], total: 150, paymentMethod: "Credito", collectionStatus: "Credito" });
+  nuevo.data.inventoryMovements.push({ id: "m7", type: "Venta", saleId: "v7", itemName: "CHILE DOS", qty: 1, lotUsages: [{ lotId: "l3", qty: 1 }] });
+  const r2 = leerRespaldo(nuevo);
+  assert.notEqual(r2.hasta, r1.hasta);
+  const x = eventosDelRespaldo(r2, { ...sello, eventos: evs, corte: "2026-12-23" });
+  assert.ok(x.ok, x.dice); evs = [...evs, ...x.eventos];
+  assert.deepEqual(cuentasPorCobrar(evs, "2026-12-24").map(c => [c.cliente, c.debe, c.notas.length]), [["Cliente Inventado Dos", 250, 2]], "Uno ya no debe; a Dos le bajó una nota y tiene otra nueva");
+  assert.deepEqual(saldosDeProveedores(evs, "2026-12-24"), [], "al proveedor ya pagado allá no se le debe aquí");
+  assert.equal(historicoDeLaBodega(evs).find(m => m.mes === "2026-07").ventas, 1450, "el mes vale lo del respaldo más nuevo (trae la venta que le faltaba)");
+});
+
+test("sin_la_foto_de_cada_paso_la_app_avisa_que_lo_que_deben_puede_estar_de_mas", () => {
+  const r = leerRespaldo(respaldo());
+  const viejo = (corte) => eventosDelRespaldo(r, { ...sello, partes: ["clientes", "notas"], corte }).eventos.filter(e => e.tipo !== "bod_corte_anterior");
+  const evs = [...viejo("2026-12-14"), ...viejo("2026-12-19").map(e => e.tipo === "bod_nota_anterior" ? { ...e, id: e.id + "-otra", datos: { ...e.datos, corte: "2026-12-19" } } : e)];
+  assert.match(avisoDeLoDeAntes(evs)?.dice || "", /2 fechas.*vuelve a pasar el último respaldo/);
+  assert.equal(avisoDeLoDeAntes(eventosDelRespaldo(r, { ...sello, corte: "2026-12-20" }).eventos), null, "con un solo paso no hay nada que avisar");
 });

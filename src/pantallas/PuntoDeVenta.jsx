@@ -26,7 +26,7 @@ import {
   clientesDeBodega, guardarCliente, leerDiferencia, diferenciaEnPalabras, renglonDe, prepararVenta, cancelarVenta, ventasDe,
   resumenDeVentas, masVendidos, loDeSiempre, clientesParaVender, ticketDe, negocioDe, guardarNegocio,
   CLASES, FORMAS_DE_PAGO, POR_COBRAR, CLIENTE_GENERAL, DIFERENCIAS_RAPIDAS,
-  cuentasPorCobrar, saldoDeCliente, cobrar, ventasPorEntregar, entregar, enReparto, repartidores, regresoDelReparto, REGRESOS, registrarGasto, ultimoGasto, quitarCategoria, categoriasQuitadas, gastosDe, categoriasDeGasto, resumenDeGastos,
+  cuentasPorCobrar, avisoDeLoDeAntes, saldoDeCliente, cobrar, ventasPorEntregar, entregar, enReparto, repartidores, regresoDelReparto, REGRESOS, registrarGasto, ultimoGasto, quitarCategoria, categoriasQuitadas, gastosDe, categoriasDeGasto, resumenDeGastos,
   retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO,
   proveedoresDeBodega, guardarProveedor, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, pagosAProveedoresDe, recibirDelRancho,
   ajustarExistencia, contarExistencia, existenciasDeBodega, movimientosDe, margenDe, PAGOS_DE_COMPRA, MEDIOS_DE_PAGO_A_PROVEEDOR, CAUSAS_DE_AJUSTE,
@@ -420,6 +420,7 @@ function ReporteDelDia({ eventos, hoy }) {
 function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice }) {
   const [orden, setOrden] = useState("antiguedad");
   const cuentas = ordenDeCobranza(cuentasPorCobrar(eventos, hoy), orden), total = cuentas.reduce((s, c) => sumarDinero(s, c.debe), 0);
+  const aviso = avisoDeLoDeAntes(eventos)?.dice || "";
   const [f, setF] = useState(null);
   const guardar_ = () => {
     const r = cobrar({ ...sello(), hoy, clienteId: f.clienteId, ventaIds: f.todas ? null : f.ventaIds, monto: f.monto, medio: f.medio });
@@ -450,6 +451,7 @@ function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice })
   if (!cuentas.length) return <>{enRepartoCard}<div className="card"><div className="text-sm">Nadie debe nada: no hay notas a crédito ni pendientes de pago.</div></div></>;
   return (<>
     {enRepartoCard}
+    {aviso && <div className="card" role="note" aria-label="Lo de antes por poner al día" style={{ borderLeft: "4px solid var(--gold)" }}><div className="text-sm">{aviso}</div></div>}
     <div className="card"><div className="flex-b"><span className="text-sm">{cuentas.length} cliente{cuentas.length === 1 ? "" : "s"} deben</span><b aria-label="Total por cobrar">{fmt(total)}</b></div>
       {cuentas.length > 1 && <div className="tabs-pill" role="group" aria-label="Orden de la cobranza" style={{ marginTop: 8 }}>{[["antiguedad", "Lo más viejo primero"], ["importe", "Lo que más deben"]].map(([k, lb]) => <button key={k} className={`tab-pill${orden === k ? " active" : ""}`} aria-pressed={orden === k} onClick={() => setOrden(k)}>{lb}</button>)}</div>}</div>
     {cuentas.map(c => { const abierto = f?.clienteId === c.clienteId, escogido = abierto && !f.todas ? c.notas.filter(v => f.ventaIds.includes(v.id)).reduce((s, v) => sumarDinero(s, v.falta), 0) : c.debe;

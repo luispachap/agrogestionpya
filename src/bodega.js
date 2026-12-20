@@ -28,6 +28,10 @@ export const T_COBRO = "bod_cobro", T_ENTREGA = "bod_entrega", T_GASTO = "bod_ga
 export const T_PROVEEDOR = "bod_proveedor", T_COMPRA = "bod_compra", T_PAGO_PROVEEDOR = "bod_pago_proveedor", T_ENTRADA = "bod_entrada", T_AJUSTE = "bod_ajuste", T_CONTEO = "bod_conteo";
 // Etapa 7 (14 dic): lo que ya se debía el día que se dejó el programa anterior. Saldos con fecha de corte: no son ventas ni compras.
 export const T_NOTA_ANTERIOR = "bod_nota_anterior", T_SALDO_PROVEEDOR = "bod_saldo_proveedor", T_HISTORICO = "bod_historico", T_SALDO_RANCHO = "bod_saldo_rancho";
+// LA FOTO DE CADA PASO DEL PROGRAMA ANTERIOR (Luis, 20 dic: «tiene errores»). Cada vez que se pasa un respaldo queda qué
+// notas debía cada cliente y cuánto, y cuánto se le debía a cada proveedor, ESE día. Una nota de un paso anterior que
+// ya no viene en el último se pagó en el programa anterior; un proveedor que ya no viene, también.
+export const T_CORTE_ANTERIOR = "bod_corte_anterior";
 // Lo que cada cliente compraba en el programa anterior (14 dic): sólo sirve para proponer al vender. No es una venta ni entra a ninguna cuenta.
 export const T_CLIENTE_ANTES = "bod_cliente_antes";
 export const T_DIA_ANTES = "bod_dia_antes";
@@ -40,7 +44,7 @@ export const T_FORMA = "bod_forma_corregida";
 export const T_CATEGORIA = "bod_categoria_gasto";
 export const T_EMPLEADO = "bod_empleado", T_ADELANTO = "bod_adelanto", T_NOMINA = "bod_nomina";
 export const T_FISCALES = "bod_cliente_fiscal", T_FACTURA_PEDIDA = "bod_factura_pedida", T_FACTURA_HECHA = "bod_factura_hecha";
-export const TIPOS_DE_BODEGA = [T_CATEGORIA, T_DIA_ANTES, T_FORMA, T_EMPLEADO, T_ADELANTO, T_NOMINA, T_FISCALES, T_FACTURA_PEDIDA, T_FACTURA_HECHA, T_CLIENTE_ANTES, T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
+export const TIPOS_DE_BODEGA = [T_CATEGORIA, T_DIA_ANTES, T_FORMA, T_EMPLEADO, T_ADELANTO, T_NOMINA, T_FISCALES, T_FACTURA_PEDIDA, T_FACTURA_HECHA, T_CLIENTE_ANTES, T_SALDO_RANCHO, T_NOTA_ANTERIOR, T_CORTE_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_PRODUCTO, T_PRECIO, T_CLIENTE, T_VENTA, T_NEGOCIO, T_COBRO, T_ENTREGA, T_GASTO, T_RETIRO, T_FONDO, T_CIERRE, T_PROVEEDOR, T_COMPRA, T_PAGO_PROVEEDOR, T_ENTRADA, T_AJUSTE, T_CONTEO];
 export const esDeBodega = (tipo) => String(tipo || "").startsWith("bod_");
 
 export const CLASES = { rancho: "Del rancho (en consignación)", terceros: "De terceros (comprado)" };
@@ -384,9 +388,26 @@ function cobradoPorVenta(eventos) {
 // Las ventas a crédito o pendientes con lo que les falta. Una venta en efectivo o transferencia nació cobrada.
 // Una nota que el cliente YA DEBÍA el día del corte (viene del programa anterior). No es una venta de este sistema:
 // no cuenta en las ventas, en las existencias ni en el resultado. Sólo se cobra, igual que cualquier nota.
+// La última foto que trae esa parte (`notas` o `proveedores`).
+export function ultimaFotoDeAntes(eventos = [], parte) {
+  return deTipo(eventos, T_CORTE_ANTERIOR).filter(e => Array.isArray(e.datos[parte])).map(e => e.datos)
+    .sort((a, b) => String(a.corte).localeCompare(String(b.corte))).pop() || null;
+}
+// Lo que se debía de antes vale lo que dijo el ÚLTIMO respaldo: lo que una nota debía ese día (no lo del primero) y,
+// si una nota de un paso anterior ya no venía, se pagó allá y ya no se debe.
 export function notasAnteriores(eventos = []) {
-  return deTipo(eventos, T_NOTA_ANTERIOR).map(e => ({ id: e.id, folio: e.datos.folio, fecha: e.datos.fechaDeLaNota, cuando: e.cuando, clienteId: e.datos.clienteId, cliente: e.datos.cliente,
-    total: e.datos.debe, formaPago: "credito", entrega: "entregado", renglones: [], deAntes: true, corte: e.datos.corte, cancelada: false }));
+  const foto = ultimaFotoDeAntes(eventos, "notas"), en = foto ? new Map(foto.notas.map(n => [n.id, n.debe])) : null;
+  return deTipo(eventos, T_NOTA_ANTERIOR).filter(e => !en || en.has(e.id) || String(e.datos.corte || "") > String(foto.corte))
+    .map(e => ({ id: e.id, folio: e.datos.folio, fecha: e.datos.fechaDeLaNota, cuando: e.cuando, clienteId: e.datos.clienteId, cliente: e.datos.cliente,
+      total: en?.has(e.id) ? en.get(e.id) : e.datos.debe, formaPago: "credito", entrega: "entregado", renglones: [], deAntes: true, corte: foto && en.has(e.id) ? foto.corte : e.datos.corte, cancelada: false }));
+}
+// Si lo de antes se pasó en varias fechas SIN la foto de cada paso (así se pasó antes del 20 dic), la app no sabe qué
+// notas de los primeros ya se pagaron allá: se dice, con el remedio. No se adivina.
+export function avisoDeLoDeAntes(eventos = []) {
+  const cortes = [...new Set(deTipo(eventos, T_NOTA_ANTERIOR).map(e => e.datos.corte).filter(Boolean))].sort();
+  const foto = ultimaFotoDeAntes(eventos, "notas");
+  if (cortes.length < 2 || (foto && foto.corte >= cortes[cortes.length - 1])) return null;
+  return { cortes, dice: `Lo que deben los clientes de antes se pasó en ${cortes.length} fechas y la app no sabe cuáles notas de las primeras ya se pagaron en el programa anterior: puede estar de más. Para ponerlo al día, vuelve a pasar el último respaldo (Punto de venta → Ticket → Pasar los datos del programa anterior).` };
 }
 export function ventasPorCobrar(eventos = [], hoy = "") {
   const cobrado = cobradoPorVenta(eventos);
@@ -715,7 +736,13 @@ export function pagosAProveedoresDe(eventos = [], { desde, hasta } = {}) {
   return sinRepetir(eventos).filter(e => e.tipo === T_PAGO_PROVEEDOR && (!desde || e.fecha >= desde) && (!hasta || e.fecha <= hasta)).sort(porCuando)
     .map(e => ({ id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelado: !estaVigente(e), motivo: e.cancelado?.motivo || "", ...e.datos, _evento: e }));
 }
-const saldosAlCorte = (eventos) => { const m = new Map(); for (const e of deTipo(eventos, T_SALDO_PROVEEDOR)) m.set(e.datos.proveedorId, e); return m; };
+// Lo que se le debía a cada proveedor al pasar del programa anterior: SÓLO lo del último paso. Un proveedor que venía
+// en uno anterior y ya no viene, se le pagó allá (Luis, 20 dic: seguía saliendo uno que ya no se debía).
+const saldosAlCorte = (eventos) => {
+  const l = deTipo(eventos, T_SALDO_PROVEEDOR), foto = ultimaFotoDeAntes(eventos, "proveedores");
+  const ultimo = [foto?.corte || "", ...l.map(e => String(e.datos.corte || ""))].reduce((a, b) => (b > a ? b : a), "");
+  const m = new Map(); for (const e of l) if (String(e.datos.corte || "") === ultimo) m.set(e.datos.proveedorId, e); return m;
+};
 // Lo que se le debe a cada proveedor: lo que ya se le debía al corte + lo comprado a crédito − lo abonado. Sólo terceros.
 export function saldosDeProveedores(eventos = [], hoy = "") {
   const m = new Map(), de = (id, nombre) => { if (!m.has(id)) m.set(id, { proveedorId: id, proveedor: nombre, comprado: 0, pagado: 0, debe: 0, compras: 0, desde: "" }); return m.get(id); };

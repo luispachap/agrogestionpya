@@ -21,7 +21,7 @@
 // lo que ya existe con ese nombre se respeta). Los nombres viven en los DATOS, nunca en este código.
 import { nuevoEvento } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
-import { T_PRODUCTO, T_PRECIO, T_CLIENTE, T_PROVEEDOR, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_SALDO_RANCHO, T_CLIENTE_ANTES, T_DIA_ANTES, CLIENTE_GENERAL,
+import { T_PRODUCTO, T_PRECIO, T_CLIENTE, T_PROVEEDOR, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_SALDO_RANCHO, T_CLIENTE_ANTES, T_DIA_ANTES, T_CORTE_ANTERIOR, CLIENTE_GENERAL,
   catalogoDeBodega, clientesDeBodega, proveedoresDeBodega, precioEn } from "./bodega.js";
 
 const limpio = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
@@ -231,6 +231,14 @@ export function eventosDelRespaldo(lectura, { eventos = [], partes = Object.keys
   }
   if (quiere("saldos")) for (const s of lectura.saldos)
     mete("saldos", `${T_SALDO_PROVEEDOR}-${s.proveedorClave}-${corte}`, T_SALDO_PROVEEDOR, { proveedorId: idProveedor.get(s.proveedorClave), proveedor: s.proveedor, debe: s.debe, corte, origen });
+  // La foto de este paso: qué notas y qué proveedores se debían ESE día y cuánto. Con ella, lo que se pagó en el
+  // programa anterior entre un paso y otro deja de deberse, y una nota que bajó vale lo nuevo.
+  if (quiere("notas") || quiere("saldos")) {
+    const foto = { corte, origen };
+    if (quiere("notas")) foto.notas = lectura.notas.map(n => ({ id: `${T_NOTA_ANTERIOR}-${n.ventaAnterior}`, debe: n.debe }));
+    if (quiere("saldos")) foto.proveedores = lectura.saldos.map(x => ({ proveedorId: idProveedor.get(x.proveedorClave), debe: x.debe }));
+    mete("foto", `${T_CORTE_ANTERIOR}-${corte}-${lectura.hasta || corte}`, T_CORTE_ANTERIOR, foto);
+  }
   if (quiere("cuentaRancho") && Math.abs(lectura.cuentaRancho.saldo) > 0.004)
     mete("cuentaRancho", `${T_SALDO_RANCHO}-${corte}`, T_SALDO_RANCHO, { saldo: lectura.cuentaRancho.saldo, leCompro: lectura.cuentaRancho.leCompro, leAbono: lectura.cuentaRancho.leAbono, corte, origen });
   // Lo que compraba cada cliente: sólo de quien quedó como cliente aquí (los archivados sin deuda no pasan). El
@@ -242,14 +250,18 @@ export function eventosDelRespaldo(lectura, { eventos = [], partes = Object.keys
   if (quiere("dias")) for (const x of lectura.dias || [])
     mete("dias", `${T_DIA_ANTES}-${x.fecha}`, T_DIA_ANTES, { fecha: x.fecha, ventas: x.ventas, tickets: x.tickets, clientes: x.clientes.map(k => idCliente.get(k) || cli.get(llave(lectura.clientes.find(c => c.clave === k)?.nombre || ""))).filter(Boolean), origen });
   if (quiere("historico")) for (const m of lectura.historico)
-    mete("historico", `${T_HISTORICO}-${m.mes}`, T_HISTORICO, { mes: m.mes, ventas: m.ventas, tickets: m.tickets, porForma: m.porForma, gastos: m.gastos, rancho: m.rancho, terceros: m.terceros, sinOrigen: m.sinOrigen, productos: m.productos, origen });
+    // El mes lleva la fecha del respaldo: uno MÁS NUEVO trae el mes completo (el de en medio de mes quedaba a medias).
+    mete("historico", `${T_HISTORICO}-${m.mes}-${lectura.hasta}`, T_HISTORICO, { mes: m.mes, ventas: m.ventas, tickets: m.tickets, porForma: m.porForma, gastos: m.gastos, rancho: m.rancho, terceros: m.terceros, sinOrigen: m.sinOrigen, productos: m.productos, origen });
   return { ok: true, eventos: nuevos, hecho, saltado };
 }
 
 // Lo de antes, ya pasado: mes por mes. Vale lo último dicho de cada mes. No entra a ninguna cuenta de hoy.
 export function historicoDeLaBodega(eventos = []) {
   const m = new Map();
-  for (const e of eventos) if (e.tipo === T_HISTORICO && (e.estado || "vigente") === "vigente") m.set(e.datos.mes, { ...e.datos, _evento: e.id });
+  // Vale lo del respaldo más nuevo de cada mes.
+  const l = eventos.filter(e => e.tipo === T_HISTORICO && (e.estado || "vigente") === "vigente")
+    .sort((a, b) => String(a.datos.origen?.hasta || "").localeCompare(String(b.datos.origen?.hasta || "")) || String(a.cuando || "").localeCompare(String(b.cuando || "")));
+  for (const e of l) m.set(e.datos.mes, { ...e.datos, _evento: e.id });
   return [...m.values()].sort((a, b) => a.mes.localeCompare(b.mes));
 }
 export { CLIENTE_GENERAL };

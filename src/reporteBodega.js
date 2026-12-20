@@ -13,7 +13,7 @@ import { vigentes } from "./eventos.js";
 import {
   T_RETIRO, CLASES, FORMAS_DE_PAGO, DESTINOS_DE_RETIRO, PAGOS_DE_COMPRA, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO,
   ventasDe, cobrosDe, gastosDe, comprasDe, pagosAProveedoresDe, catalogoDeBodega, costosAlSalir, ventasPorCobrar, saldosDeProveedores,
-  existenciasDeBodega, cierresGuardados, clientesDeBodega,
+  existenciasDeBodega, cierresGuardados, clientesDeBodega, avisoDeLoDeAntes, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_SALDO_RANCHO, T_CORTE_ANTERIOR,
 } from "./bodega.js";
 import { ventasPorDia } from "./resumenBodega.js";
 import { historicoDeLaBodega } from "./respaldoPos.js";
@@ -123,6 +123,13 @@ export function reporteDeLaBodega(eventos = [], { desde = "", hasta = "", hoy = 
   const rep = { desde, hasta, corte, periodo: nombrePeriodo || (desde || hasta ? `${desde ? diaCorto(desde) : "el principio"} a ${hasta ? diaCorto(hasta) : "hoy"}` : "Todo lo registrado"),
     negocio, conCostoDelRancho, secciones: [...quiere] };
   const filas = renglonesDeVentas(eventos, { desde, hasta, conCostoDelRancho });
+  // ANTES DEL ÚLTIMO PASO DEL PROGRAMA ANTERIOR NO SE SABE CUÁNTO SE DEBÍA (Luis, 20 dic: «Mes pasado» decía que nadie
+  // debía nada y que con el rancho estaban a mano). Lo que se debía, lo que había y la cuenta con el rancho se pasaron
+  // con fecha de corte; para un cierre anterior a ese corte la app no tiene los saldos y lo dice, no pone cero.
+  const ultimoPaso = vigentes(eventos).filter(e => [T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_SALDO_RANCHO, T_CORTE_ANTERIOR].includes(e.tipo))
+    .map(e => String(e.datos?.corte || "")).reduce((a, b) => (b > a ? b : a), "");
+  rep.antesDelPaso = corte && ultimoPaso && corte < ultimoPaso ? ultimoPaso : "";
+  rep.aviso = avisoDeLoDeAntes(eventos)?.dice || "";
 
   if (quiere.has("resultado")) rep.resultado = resultadoDeLaBodega(eventos, { desde, hasta, conCostoDelRancho });
   if (quiere.has("ventas")) rep.ventas = agruparVentas(filas, d);
@@ -246,6 +253,8 @@ export function hojaDeLaBodega(rep) {
   // Una parte sin nada registrado en la app no va como tabla de rayas: va en una sola línea al final de lo vacío.
   const vacias = [], SA = [], S = { push: (sec) => { if (sec.vacia) vacias.push(sec.vacia); else S0.push(sec); } };
   const sinVentasApp = (rep.ventas?.total.tickets ?? rep.formas?.total.tickets ?? rep.resultado?.tickets ?? 0) === 0;
+  const alCierre = rep.corte ? diaCorto(rep.corte) : "día de hoy";
+  const noSeSabe = (que) => `${que} al ${alCierre}: no se sabe. Lo que se debía se pasó del programa anterior con corte al ${diaCorto(rep.antesDelPaso)}; antes de esa fecha la app no tiene los saldos (no es cero).`;
   const conCosto = rep.conCostoDelRancho;
   if (rep.resultado && rep.resultado.tickets === 0 && rep.resultado.gastos.total === 0 && rep.resultado.mermas.kilos === 0) S.push({ vacia: `${SECCIONES.resultado}: no hay ventas, mermas ni gastos registrados en la app en el periodo.` });
   else if (rep.resultado) {
@@ -285,7 +294,8 @@ export function hojaDeLaBodega(rep) {
     if (!v.cuadra) notasV.push("OJO: los grupos no suman el total.");
     S.push({ titulo, tabla: { columnas: [{ t: v.niveles[0] ? AGRUPAR_VENTAS[v.niveles[0]] : "Venta" }, ...colsV], filas, total: ["Total", ...cifrasV(v.total)] }, notas: notasV });
   }
-  if (rep.clientes && !rep.clientes.filas.length && !rep.clientes.soloDeben.length) S.push({ vacia: `${SECCIONES.clientes}: nadie compró en la app ni debe nada.` });
+  if (rep.clientes && rep.antesDelPaso && !rep.clientes.filas.length) S.push({ vacia: `${SECCIONES.clientes}: nadie compró en la app en el periodo.` });
+  else if (rep.clientes && !rep.clientes.filas.length && !rep.clientes.soloDeben.length) S.push({ vacia: `${SECCIONES.clientes}: nadie compró en la app ni debe nada.` });
   else if (rep.clientes) {
     const c = rep.clientes;
     if (!c.filas.length && rep.cobranza) S.push({ vacia: `${SECCIONES.clientes}: nadie compró en la app en el periodo; lo que deben va en «Lo que deben».` });
@@ -310,9 +320,10 @@ export function hojaDeLaBodega(rep) {
     else S.push({ titulo: "Lo cobrado de notas en el periodo", tabla: { columnas: [{ t: "Cliente" }, { t: "Cobros", num: true }, { t: "Efectivo", num: true }, { t: "Transferencia", num: true }, { t: "Total", num: true }],
       filas: c.porCliente.map(x => [x.cliente, String(x.cobros), $(x.efectivo), $(x.transferencia), $(x.total)]), total: ["Total", String(c.porCliente.reduce((s, x) => s + x.cobros, 0)), $(c.porMedio.efectivo), $(c.porMedio.transferencia), $(c.cobrado)] },
       notas: c.porCliente.length ? [] : ["No se cobró ninguna nota en el periodo."] });
-    S.push({ titulo: `Lo que deben al ${rep.corte ? diaCorto(rep.corte) : "día de hoy"}`, sub: true, tabla: { columnas: [{ t: "Cliente" }, { t: "Notas", num: true }, { t: "La más vieja" }, { t: "Días", num: true }, { t: "Debe", num: true }],
+    if (rep.antesDelPaso) S.push({ vacia: noSeSabe("Lo que deben los clientes") });
+    else S.push({ titulo: `Lo que deben al ${alCierre}`, sub: true, tabla: { columnas: [{ t: "Cliente" }, { t: "Notas", num: true }, { t: "La más vieja" }, { t: "Días", num: true }, { t: "Debe", num: true }],
       filas: c.deben.map(x => [x.cliente, String(x.notas), diaCorto(x.masVieja), String(x.dias), $(x.debe)]), total: ["Total", String(c.notas), "", "", $(c.debenTotal)] },
-      notas: ["Sin límites ni plazos: es todo lo que se debe, de la nota más vieja a la más nueva. Incluye lo que ya se debía al pasar del programa anterior."] });
+      notas: ["Sin límites ni plazos: es todo lo que se debe, de la nota más vieja a la más nueva. Incluye lo que ya se debía al pasar del programa anterior.", ...(rep.aviso ? [rep.aviso] : [])] });
   }
   if (rep.compras) {
     const c = rep.compras;
@@ -322,7 +333,8 @@ export function hojaDeLaBodega(rep) {
       total: ["Total", String(c.n), kg(c.kilos), $(c.porPago.caja), $(c.porPago.transferencia), $(c.porPago.credito), $(c.total)] },
       notas: ["Comprar no es gasto: es mercancía; su costo entra a la cuenta cuando se vende o se merma.", ...(c.pagos ? [`En el periodo se pagaron ${fmtT(c.pagado)} a proveedores en ${c.pagos} ${c.pagos === 1 ? "pago" : "pagos"}.`] : [])] });
     if (c.porProducto.length) S.push({ titulo: "Lo comprado por producto", sub: true, tabla: { columnas: [{ t: "Producto" }, { t: "Kilos", num: true }, { t: "Precio prom.", num: true }, { t: "Total", num: true }], filas: c.porProducto.map(x => [x.producto, kg(x.kilos), x.precio == null ? nada : $(x.precio), $(x.total)]), total: ["Total", kg(c.kilos), "", $(c.total)] } });
-    S.push({ titulo: `Lo que se les debe a proveedores al ${rep.corte ? diaCorto(rep.corte) : "día de hoy"}`, sub: true, tabla: { columnas: [{ t: "Proveedor" }, { t: "Comprado a crédito", num: true }, { t: "Pagado", num: true }, { t: "Se debe", num: true }],
+    if (rep.antesDelPaso) S.push({ vacia: noSeSabe("Lo que se les debe a proveedores") });
+    else S.push({ titulo: `Lo que se les debe a proveedores al ${alCierre}`, sub: true, tabla: { columnas: [{ t: "Proveedor" }, { t: "Comprado a crédito", num: true }, { t: "Pagado", num: true }, { t: "Se debe", num: true }],
       filas: c.seDebe.map(x => [x.proveedor, $(x.comprado), $(x.pagado), $(x.debe)]), total: ["Total", "", "", $(c.seDebeTotal)] }, notas: c.seDebe.length ? [] : ["No se les debe nada."] });
   }
   if (rep.gastos) {
@@ -341,7 +353,8 @@ export function hojaDeLaBodega(rep) {
       k.cierres ? `${k.cierres} ${k.cierres === 1 ? "día cerrado" : "días cerrados"}; ${k.diferencias.length ? `con diferencia: ${k.diferencias.map(x => `${diaCorto(x.fecha)} ${fmtT(x.diferencia)}${x.comentario ? ` (${x.comentario})` : ""}`).join("; ")}. Suma de diferencias ${fmtT(k.diferenciaTotal)}.` : "todos sin diferencia."}` : "Ningún día cerrado en el periodo."];
     S.push({ titulo: SECCIONES.caja, tabla: { columnas: [{ t: "Concepto" }, { t: "Importe", num: true }], filas: f, total: ["Movimiento neto del efectivo", $(k.neto)] }, notas: n });
   }
-  if (rep.existencias) {
+  if (rep.existencias && rep.antesDelPaso) S.push({ vacia: `Existencias al ${alCierre}: no se sabe; la mercancía se empezó a llevar en la app hasta el ${diaCorto(rep.antesDelPaso)}.` });
+  else if (rep.existencias) {
     const e = rep.existencias;
     if (e.sinContar === e.filas.length) S.push({ vacia: `${SECCIONES.existencias}: ninguno de los ${e.filas.length} productos se ha contado ni ha tenido entradas en la app; no se sabe cuánto hay (no es cero). Se arregla con un conteo en Existencias.` });
     else
@@ -366,7 +379,8 @@ export function hojaDeLaBodega(rep) {
     if (a.clientes.length) SA.push({ titulo: "Programa anterior: quién vino más días", sub: true, tabla: { columnas: [{ t: "Cliente" }, { t: "Días que compró", num: true }], filas: a.clientes.map(x => [x.nombre, String(x.dias)]) },
       notas: ["Sin el cliente general. Los primeros 25."] });
   }
-  if (rep.rancho) {
+  if (rep.rancho && rep.antesDelPaso) S.push({ vacia: noSeSabe("La cuenta con el rancho") });
+  else if (rep.rancho) {
     const r = rep.rancho;
     S.push({ titulo: SECCIONES.rancho, tabla: { columnas: [{ t: "En el periodo" }, { t: "Importe", num: true }], filas: Object.entries(CLASES_DE_CUENTA).filter(([k]) => Math.abs(r.enPeriodo[k]) > 0.004).map(([k, lb]) => [lb, $(r.enPeriodo[k])]),
       total: [r.saldo > 0.004 ? `Al cierre la bodega le debe al rancho` : r.saldo < -0.004 ? "Al cierre el rancho tiene de la bodega" : "Al cierre están a mano", $(Math.abs(r.saldo))] },

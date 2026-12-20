@@ -26,7 +26,7 @@ export default function PasarDelPos({ eventos, add, sello, hoy, setHecho }) {
     if (!plan || !plan.ok) { setDice(plan?.dice || "Primero hay que abrir el respaldo."); return; }
     if (!plan.eventos.length) { setDice("Todo eso ya está pasado: no hay nada nuevo que guardar."); return; }
     for (const e of plan.eventos) add("eventos", e);
-    const h = plan.hecho, dijo = [h.catalogo && `${h.catalogo} productos`, h.clientes && `${h.clientes} clientes`, h.proveedores && `${h.proveedores} proveedores`, h.notas && `${h.notas} notas por cobrar`, h.saldos && `${h.saldos} saldos de proveedores`, h.cuentaRancho && "el saldo con el rancho", h.historico && `${h.historico} meses de historia`, h.historia && (h.historia === 1 ? "lo que compraba 1 cliente" : `lo que compraban ${h.historia} clientes`)].filter(Boolean).join(", ");
+    const h = plan.hecho, dijo = [h.catalogo && `${h.catalogo} productos`, h.clientes && `${h.clientes} clientes`, h.proveedores && `${h.proveedores} proveedores`, h.notas && `${h.notas} notas por cobrar`, h.foto && "lo que se debía ese día (lo pagado allá ya no se debe aquí)", h.saldos && `${h.saldos} saldos de proveedores`, h.cuentaRancho && "el saldo con el rancho", h.historico && `${h.historico} meses de historia`, h.historia && (h.historia === 1 ? "lo que compraba 1 cliente" : `lo que compraban ${h.historia} clientes`)].filter(Boolean).join(", ");
     setDice(""); setHecho(`Pasado: ${dijo}. Las existencias no se copiaron: se ponen contando lo que hay (Existencias → Contar lo que hay).`);
   };
   const fila = (lb, v) => <div className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{lb}</span><span>{v}</span></div>;

@@ -150,3 +150,19 @@ test("el_reporte_trae_lo_vendido_en_el_programa_anterior_aparte_y_lo_vacio_en_un
   const dic = hojaDeLaBodega(reporteDeLaBodega(b.evs, { desde: "2026-12-01", hasta: "2026-12-08" }));
   assert.ok(dic.secciones.some(s => s.titulo.startsWith("Lo vendido por producto")) && dic.secciones.some(s => s.titulo === "Gastos"));
 });
+
+// Luis, 20 dic: «Mes pasado» decía que nadie debía nada y que con el rancho estaban a mano, pero lo de antes se pasó el
+// 19 de diciembre: antes de esa fecha la app no tiene los saldos.
+import { T_NOTA_ANTERIOR, T_SALDO_RANCHO } from "./bodega.js";
+test("antes_del_paso_del_programa_anterior_lo_que_se_debia_no_se_sabe_y_no_sale_en_cero", () => {
+  const b = mes();
+  const quien = { id: "u1", nombre: "Administración de prueba" }, ev = (tipo, datos, k) => b.mete({ ok: true, evento: nuevoEvento({ tipo, cuando: `2026-12-09T15:00:0${k}.000Z`, fecha: "2026-12-09", quien, azar: 0.5 + k / 10, datos }) });
+  ev(T_NOTA_ANTERIOR, { clienteId: b.cli, cliente: "Cliente de prueba", folio: "A-1", fechaDeLaNota: "2026-11-20", total: 500, debe: 500, corte: "2026-12-09" }, 1);
+  ev(T_SALDO_RANCHO, { saldo: -100, corte: "2026-12-09" }, 2);
+  const antes = hojaDeLaBodega(reporteDeLaBodega(b.evs, { desde: "2026-11-01", hasta: "2026-11-30" }));
+  const lineas = antes.secciones.find(s => s.titulo === "Sin movimientos en la app en el periodo").notas.join(" | ");
+  for (const q of ["Lo que deben los clientes al 30 nov 2026: no se sabe", "Lo que se les debe a proveedores al 30 nov 2026: no se sabe", "La cuenta con el rancho al 30 nov 2026: no se sabe", "Existencias al 30 nov 2026: no se sabe"]) assert.ok(lineas.includes(q), q);
+  assert.ok(!antes.secciones.some(s => /^Lo que deben al|^La cuenta con el rancho$/.test(s.titulo)));
+  const despues = hojaDeLaBodega(reporteDeLaBodega(b.evs, { desde: "2026-12-01", hasta: "2026-12-09" }));
+  assert.ok(despues.secciones.some(s => s.titulo === "Lo que deben al 9 dic 2026"), "desde el corte sí se sabe");
+});

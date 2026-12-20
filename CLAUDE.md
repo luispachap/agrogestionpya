@@ -1907,6 +1907,16 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   el periodo toma COMPLETOS sus formas de pago, rancho/terceros, gastos y productos (`bod_historico`); es historia y no se
   suma a ninguna cuenta. Sin ventas en la app va PRIMERO. Una parte sin nada en la app no sale como tabla de rayas: va en
   una línea en «Sin movimientos en la app en el periodo». El periodo se dice con mes y año (`periodoEnPalabras`).
+  **Antes del último paso del programa anterior no se sabe lo que se debía (Luis, 20 dic: «tiene errores»)**: si el
+  periodo cierra antes del corte más nuevo de lo pasado (`antesDelPaso`), lo que deben, lo que se debe a proveedores, las
+  existencias y la cuenta con el rancho dicen «no se sabe», nunca cero.
+- **PASAR UN RESPALDO MÁS NUEVO PONE AL DÍA LO DE ANTES (Luis, 20 dic).** Se pasó tres veces (14, 15 y 19 dic) y cada vez
+  sólo entraba lo nuevo: una nota pagada allá entre un paso y otro seguía debiéndose, una que bajó seguía con lo de antes,
+  un proveedor ya pagado seguía saliendo y el mes a medias quedaba a medias. Ahora cada paso deja su FOTO
+  (`bod_corte_anterior`: qué notas y cuánto, y cuánto a cada proveedor, ese día); `notasAnteriores` vale lo de la última
+  foto (lo que no viene se pagó allá) y `saldosAlCorte` sólo el último corte; el mes de `bod_historico` lleva la fecha
+  del respaldo y vale el más nuevo. Lo pasado ANTES de la foto no la trae: `avisoDeLoDeAntes` lo dice en Por cobrar y en
+  el reporte («vuelve a pasar el último respaldo»); no se adivina qué se pagó.
 - **El Resumen de la bodega como el del programa anterior (15 dic; video del Resumen de Benito)** — `src/resumenBodega.js`
   (puro) + `ResumenRapido.jsx`: Hoy (vendido, utilidad de lo de terceros, lo del rancho sólo a quien ve su costo, por
   cobrar de hoy, qué se vendió y a quién), Avisos (cobranza vieja, margen bajo, lo que se acaba, el frecuente que dejó
