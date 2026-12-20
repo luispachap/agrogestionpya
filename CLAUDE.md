@@ -1464,7 +1464,7 @@ Usuarios reales de la app:
   cuenta no entra; el teléfono ligado para la gente sigue sin abrir las pantallas del encargado. Sólo abre pantallas
   sobre lo ya guardado: lo capturado lo valida la base al subir. **Sin internet no se puede ENTRAR con contraseña** (no
   hay con qué comprobarla), y la puerta lo dice (`noHuboConexion`, `SIN_INTERNET_EN_LA_PUERTA`): nunca «contraseña
-  incorrecta». No borres `LLAVES.sesion` de una cuenta al arrancar. Recorrido: `pruebas/sinsenal_cuenta_navegador.py` (16).
+  incorrecta». Al arrancar, `LLAVES.sesion` de una cuenta se conserva sólo si el aparato tiene la sesión de ESA cuenta; cualquier otra se borra (lo prueba `humo`). Recorrido: `pruebas/sinsenal_cuenta_navegador.py` (16).
 - **`src/puerta.js`: pos.agroselectos.com (Luis, 15 dic).** Es otra puerta al MISMO sitio, misma base y mismos
   permisos (dominio del proyecto en Vercel). Abierta por `pos.*`, quien tiene la página `pos` empieza ahí una vez por
   sesión (`abreEn`), la pestaña dice «Punto de venta» y se instala como «Punto de venta» (`public/manifest-pos.json`).

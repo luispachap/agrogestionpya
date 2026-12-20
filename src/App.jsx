@@ -853,7 +853,8 @@ function AppInner() {
       if (s) setSessionRaw(s);
       // La de una cuenta no se cree desde aquí, pero se conserva: sin señal dice con qué perfil entró la última vez
       // (`cuentaRecordada`; sólo vale si el aparato conserva la sesión de ESA cuenta).
-      else if (!(JSON.parse(guardada) || {}).cuenta) localStorage.removeItem(LLAVES.sesion);
+      // Una que no es de la cuenta cuya sesión conserva este aparato (escrita a mano, o de otra cuenta) se borra como siempre.
+      else if (!cuentaRecordada(JSON.parse(guardada), cuentaGuardadaEnElAparato())) localStorage.removeItem(LLAVES.sesion);
     } catch { /* ignorar */ }
   }, []);
   // setSession persiste la sesión; al cerrar (null) la borra.
