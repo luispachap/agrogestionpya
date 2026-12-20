@@ -237,3 +237,29 @@ test("la_propuesta_de_pin_evita_tambien_el_de_un_agronomo_o_una_cuadrilla", asyn
     assert.equal(revisarAlta({ nombre: "Nuevo", pin, sueldo_dia: 300 }, data).ok, false, pin);
   }
 });
+
+// ── Sin señal (Luis, 20 dic: «te obliga a iniciar sesión nuevamente y al no tener internet anuncia contraseña errónea») ──
+import { cuentaRecordada, noHuboConexion } from "./acceso.js";
+test("sin_senal_la_cuenta_que_el_aparato_conserva_entra_con_el_perfil_de_la_ultima_vez", () => {
+  const guardada = { role: "admin", nombre: "Prueba Uno", id: "u1", cuenta: true, superadmin: true };
+  assert.deepEqual(cuentaRecordada(guardada, "u1"), sesionDeCuenta({ id: "u1", nombre: "Prueba Uno", rol: "superadmin" }));
+  assert.equal(cuentaRecordada({ role: "admin", nombre: "x", id: "u1", cuenta: true, superadmin: false }, "u1").superadmin, false);
+  assert.equal(cuentaRecordada({ role: "bodega", nombre: "x", id: "u7", cuenta: true }, "u7").role, "bodega");
+});
+test("sin_senal_no_entra_nadie_que_el_aparato_no_conserve_ni_un_perfil_escrito_a_mano", () => {
+  const guardada = { role: "admin", nombre: "x", id: "u1", cuenta: true, superadmin: true };
+  assert.equal(cuentaRecordada(guardada, null), null);                       // salió, o el servidor rechazó su sesión
+  assert.equal(cuentaRecordada(guardada, "u2"), null);                       // la sesión del aparato es de otra cuenta
+  assert.equal(cuentaRecordada({ ...guardada, cuenta: undefined }, "u1"), null);   // entró con PIN: no es una cuenta
+  assert.equal(cuentaRecordada({ role: "jefe", id: "u1", cuenta: true }, "u1"), null);
+  assert.equal(cuentaRecordada({ role: "trabajador", id: "u1", cuenta: true }, "u1"), null);
+  assert.equal(cuentaRecordada(null, "u1"), null);
+});
+test("no_poder_preguntar_no_es_contrasena_incorrecta", () => {
+  assert.equal(noHuboConexion({ name: "AuthRetryableFetchError", message: "Failed to fetch", status: 0 }), true);
+  assert.equal(noHuboConexion({ name: "AuthRetryableFetchError", message: "x", status: 503 }), true);
+  assert.equal(noHuboConexion(new TypeError("Failed to fetch")), true);
+  assert.equal(noHuboConexion({ name: "AuthApiError", message: "Invalid login credentials", status: 400 }), false);
+  assert.equal(noHuboConexion({ name: "AuthApiError", message: "Invalid login credentials", status: 400 }, false), true);
+  assert.equal(noHuboConexion(null, false), false);
+});

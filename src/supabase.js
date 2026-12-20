@@ -25,6 +25,16 @@ export const supabase = createClient(url || "http://sin-configurar.invalid", ano
 
 export const supabaseListo = !!(url && anonKey);
 
+// De qué cuenta conserva sesión ESTE aparato (aunque ya haya caducado y no haya internet para renovarla). Sólo lee lo
+// que el servicio guardó; no pregunta nada a la red. Al salir, o si el servidor rechaza la sesión, ya no hay nada.
+export function cuentaGuardadaEnElAparato() {
+  try {
+    const llave = supabase.auth.storageKey || `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+    const g = JSON.parse(localStorage.getItem(llave) || "null");
+    return (g && g.refresh_token && g.user && g.user.id) || null;
+  } catch { return null; }
+}
+
 // El ESPACIO: cada proyecto de la nube tiene su propio cajón en el teléfono.
 // La app de este proyecto nunca lee ni sube lo guardado para otro (ni lo de
 // cuando la app estaba a prueba). Ver src/espacio.js.

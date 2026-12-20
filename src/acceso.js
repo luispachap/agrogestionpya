@@ -96,6 +96,26 @@ export function sesionDeCuenta(perfil) {
   };
 }
 
+// ── Sin señal, la cuenta que ya estaba dentro sigue dentro (Luis, 20 dic) ────
+// Al abrir la app sin internet no se le puede preguntar su perfil al servidor; antes eso mandaba a la pantalla de entrada,
+// y ahí la contraseña «no servía» (tampoco se puede comprobar sin internet). Ahora, si ESTE aparato conserva la sesión
+// de esa cuenta (la guarda el servicio; se borra al salir o si el servidor la rechaza), se entra con el perfil que tenía
+// la última vez. Sólo abre pantallas sobre lo que el teléfono ya tenía guardado: lo que se capture lo valida la base al
+// subir, con la cuenta. En cuanto vuelve la señal se le pregunta otra vez al servidor.
+export function cuentaRecordada(guardada, cuentaId) {
+  if (!guardada || typeof guardada !== "object" || guardada.cuenta !== true || !cuentaId || guardada.id !== cuentaId) return null;
+  return sesionDeCuenta({ id: guardada.id, nombre: guardada.nombre, rol: guardada.superadmin ? "superadmin" : guardada.role });
+}
+// ¿La puerta no pudo preguntar (sin internet), o el servidor contestó que no?
+export function noHuboConexion(error, enLinea = true) {
+  if (!error) return false;
+  if (enLinea === false) return true;
+  if (error.name === "AuthRetryableFetchError") return true;
+  if (error.code || error.status || error.statusCode) return false;
+  return error.name === "TypeError" || /failed to fetch|networkerror|network request failed|load failed|fetch failed|timed? ?out/i.test(String(error.message || error));
+}
+export const SIN_INTERNET_EN_LA_PUERTA = "No hay internet: sin señal no se puede comprobar tu contraseña. Tu contraseña no está mal. Cuando regrese la señal, entra otra vez; lo guardado en este aparato sigue aquí.";
+
 // ── Al regresar del correo de confirmación ──────────────────────────────────
 // El enlace del correo trae a la persona de vuelta a la app con una "cola" en
 // la dirección. Aquí se lee esa cola y se dice, en palabras, qué pasó.

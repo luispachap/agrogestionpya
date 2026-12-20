@@ -30,9 +30,9 @@ import { preguntasDe, cuantasFaltan } from "./preguntas.js";
 // Encontrar las cosas: grupos, lo de cada perfil, lo anclado y lo que más se usa.
 import { puertaDe, abreEn } from "./puerta.js";
 import { paraRegistrar, conRegistrar, topeBarra, menuPorSecciones, PARTES_DE_COMO_VAMOS, TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas, PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
-import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR } from "./supabase";
+import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR, cuentaGuardadaEnElAparato } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
-import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, revisarContrasenaNueva, AVISO_DE_ENLACE, esCorreo, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, debeCerrarse } from "./acceso.js";
+import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, revisarContrasenaNueva, AVISO_DE_ENLACE, esCorreo, cuentaRecordada, noHuboConexion, SIN_INTERNET_EN_LA_PUERTA, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, debeCerrarse } from "./acceso.js";
 import { PERFILES_DE_VISTA, puedeVerComo, personasPara, sesionDeVista, textoDeVista } from "./vista.js";
 import { estadoDeIA, leerChatDesde, leerTodo, guardarRegistro, borrarRegistro, leerColeccion, leerConsumo, hayCuentaLigada, leerPreferencias, guardarPreferencias, leerEventosDesde, horaDelServidor, cuandoSelle, misPermisos } from "./dataApi";
 import { desfaseDe, selloDeReloj, estadoDelReloj } from "./reloj.js";
@@ -851,7 +851,9 @@ function AppInner() {
       // si esa persona existe en el catálogo.
       const s = sesionRestaurable(JSON.parse(guardada), normalizeData(lsGet(LLAVES.datos)));
       if (s) setSessionRaw(s);
-      else localStorage.removeItem(LLAVES.sesion);
+      // La de una cuenta no se cree desde aquí, pero se conserva: sin señal dice con qué perfil entró la última vez
+      // (`cuentaRecordada`; sólo vale si el aparato conserva la sesión de ESA cuenta).
+      else if (!(JSON.parse(guardada) || {}).cuenta) localStorage.removeItem(LLAVES.sesion);
     } catch { /* ignorar */ }
   }, []);
   // setSession persiste la sesión; al cerrar (null) la borra.
@@ -895,25 +897,52 @@ function AppInner() {
   }, []);
 
   // Restaurar sesión real de Supabase si hay una guardada (recargas, regresar al día siguiente).
+  // SIN SEÑAL no se le puede preguntar su perfil al servidor: si este aparato conserva la sesión de la cuenta, entra con
+  // el perfil de la última vez (`cuentaRecordada`) y se le vuelve a preguntar al servidor en cuanto hay señal.
+  const sesionRealRef = useRef(null); sesionRealRef.current = sesionReal;
+  const porComprobar = useRef(false);
   useEffect(() => {
     if (!supabaseListo) return;
-    let activo = true;
-    (async () => {
+    let activo = true, ocupado = false, otra = false;
+    const pon = (s) => { if (JSON.stringify(sesionRealRef.current) !== JSON.stringify(s)) setSession(s); };
+    const deMemoria = () => {
+      const s = cuentaRecordada(lsGet(LLAVES.sesion), cuentaGuardadaEnElAparato());
+      porComprobar.current = !!s;
+      if (s && activo && !sesionRealRef.current && abrePantallasSola(lsGet(LLAVES.campo))) setSession(s);
+    };
+    const comprobar = async (alAbrir) => {
+      if (ocupado) { otra = true; return; } ocupado = true;      // volvió la señal a media pregunta: se pregunta otra vez al acabar
       try {
         // Quien viene del correo de «Olvidé mi contraseña» NO entra con ese enlace: primero pone su contraseña nueva.
         if (regresoDelCorreo(DIRECCION_AL_ABRIR).recuperar) return;
         const { data: { session: ses } } = await supabase.auth.getSession();
-        if (!ses || !activo) return;
-        const { data: perfil } = await supabase.from("perfiles")
+        if (!activo) return;
+        if (!ses) {
+          // Caducada y sin internet para renovarla: el aparato la conserva. Si el servidor la rechazó, ya no está.
+          if (cuentaGuardadaEnElAparato()) { if (alAbrir) deMemoria(); return; }
+          if (porComprobar.current) { porComprobar.current = false; if (sesionRealRef.current?.cuenta) setSession(null); }
+          return;
+        }
+        const { data: perfil, error } = await supabase.from("perfiles")
           .select("id, nombre, rol").eq("id", ses.user.id).maybeSingle();
+        if (!activo) return;
+        if (error) { if (alAbrir) deMemoria(); return; }      // no contestó: se queda con lo que el aparato recuerda
+        const era = porComprobar.current; porComprobar.current = false;
         // En un teléfono de campo la cuenta del encargado sirve para SUBIR,
         // no para abrir sus pantallas a quien tome el teléfono.
-        if (sesionDeCuenta(perfil) && activo && abrePantallasSola(lsGet(LLAVES.campo))) {
-          setSession(sesionDeCuenta(perfil));
-        }
-      } catch { /* sin conexión: el usuario puede seguir usando PIN */ }
-    })();
-    return () => { activo = false; };
+        if (sesionDeCuenta(perfil)) { if (abrePantallasSola(lsGet(LLAVES.campo)) && (alAbrir || era)) pon(sesionDeCuenta(perfil)); }
+        else if (era && sesionRealRef.current?.cuenta) setSession(null);   // entró de memoria y el servidor dice que ya no tiene perfil
+      } catch { if (alAbrir) deMemoria(); }
+      finally { ocupado = false; if (otra && activo) { otra = false; comprobar(false); } }
+    };
+    // De entrada, con lo que el aparato recuerda (al instante: con mala señal la pregunta al servidor tarda varios
+    // segundos en darse por vencida, y mientras tanto se veía la pantalla de entrada); luego se le pregunta al servidor.
+    if (!regresoDelCorreo(DIRECCION_AL_ABRIR).recuperar) deMemoria();
+    comprobar(true);
+    const otraVez = () => { if (porComprobar.current && navigator.onLine !== false) comprobar(false); };
+    const t = setInterval(otraVez, 60 * 1000);
+    window.addEventListener("online", otraVez);
+    return () => { activo = false; clearInterval(t); window.removeEventListener("online", otraVez); };
   }, []);
 
   // Cerrar sesión: limpia la sesión local y, si era cuenta real, también en Supabase.
@@ -2288,6 +2317,8 @@ function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosListos = 
         });
         if (errAuth) {
           const sinConfirmar = /confirm/i.test(errAuth.message);
+          // Sin internet no se pudo preguntar: no es que la contraseña esté mal (antes decía «incorrectos»).
+          if (noHuboConexion(errAuth, navigator.onLine)) { setError(SIN_INTERNET_EN_LA_PUERTA); setCargando(false); return; }
           setError(sinConfirmar ? "Falta confirmar tu correo: abre el mensaje que te llegó y toca el enlace." : "Correo o contraseña incorrectos");
           if (sinConfirmar) setReenviarA(busq.trim());
           setCargando(false); return;
@@ -2319,7 +2350,7 @@ function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosListos = 
         setCargando(false);
         return;
       } catch (e) {
-        setError("No se pudo conectar con la nube. Intenta de nuevo o usa tu PIN.");
+        setError(SIN_INTERNET_EN_LA_PUERTA);
         setCargando(false); return;
       }
     }

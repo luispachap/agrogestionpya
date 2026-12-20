@@ -1455,6 +1455,16 @@ Usuarios reales de la app:
   piezas — y si el archivo principal ya es otro, AVISA. No recarga sola (borraría lo que se está escribiendo):
   «Actualizar» lo toca la persona. Lo que se sabe vive fuera del componente (`estadoDeVersion`) porque la entrada y la
   app son dos lugares del árbol. Prueba contra la versión compilada: `pruebas/version_navegador.py` (10).
+- **SIN SEÑAL, LA CUENTA QUE YA ESTABA DENTRO SIGUE DENTRO (Luis, 20 dic: «te obliga a iniciar sesión nuevamente y al no
+  tener internet anuncia contraseña errónea»).** Al abrir, si ESTE aparato conserva la sesión de una cuenta
+  (`cuentaGuardadaEnElAparato`, `supabase.js`: lo que guardó el servicio; se borra al salir o si el servidor la rechaza) y
+  el perfil recordado es de esa misma cuenta (`cuentaRecordada`, `acceso.js`, sobre `LLAVES.sesion`), entra AL INSTANTE
+  con ese perfil y luego se le pregunta al servidor (al abrir, al volver la señal y cada minuto mientras falte): toma el
+  perfil que diga, o sale si la sesión fue rechazada o ya no tiene perfil. Un perfil escrito a mano sin la sesión de esa
+  cuenta no entra; el teléfono ligado para la gente sigue sin abrir las pantallas del encargado. Sólo abre pantallas
+  sobre lo ya guardado: lo capturado lo valida la base al subir. **Sin internet no se puede ENTRAR con contraseña** (no
+  hay con qué comprobarla), y la puerta lo dice (`noHuboConexion`, `SIN_INTERNET_EN_LA_PUERTA`): nunca «contraseña
+  incorrecta». No borres `LLAVES.sesion` de una cuenta al arrancar. Recorrido: `pruebas/sinsenal_cuenta_navegador.py` (16).
 - **`src/puerta.js`: pos.agroselectos.com (Luis, 15 dic).** Es otra puerta al MISMO sitio, misma base y mismos
   permisos (dominio del proyecto en Vercel). Abierta por `pos.*`, quien tiene la página `pos` empieza ahí una vez por
   sesión (`abreEn`), la pestaña dice «Punto de venta» y se instala como «Punto de venta» (`public/manifest-pos.json`).
