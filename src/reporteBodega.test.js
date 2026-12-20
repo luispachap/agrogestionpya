@@ -105,7 +105,7 @@ test("la_hoja_de_la_bodega_trae_las_secciones_escogidas_y_no_ensena_el_costo_del
   const poco = hojaDeLaBodega(reporteDeLaBodega(b.evs, { secciones: ["ventas"], agrupar: ["dia"], detalle: true }));
   assert.equal(poco.secciones.length, 1); assert.match(poco.secciones[0].titulo, /por día/);
   assert.ok(poco.secciones[0].tabla.filas.some(f => Array.isArray(f) && /Cliente de prueba · Ajo del 8/.test(f[0])), "con cada venta debajo de su día");
-  assert.deepEqual(Object.keys(SECCIONES).length, 10);
+  assert.deepEqual(Object.keys(SECCIONES).length, 11);
 });
 
 test("una_merma_y_un_conteo_no_cambian_lo_vendido_y_el_producto_sin_contar_no_vale_cero", () => {
@@ -117,4 +117,36 @@ test("una_merma_y_un_conteo_no_cambian_lo_vendido_y_el_producto_sin_contar_no_va
   assert.ok(rep.existencias.sinContar >= 1);
   b.mete(contarExistencia({ ...b.sello("2026-12-08"), productoId: nuevo, kilos: 0 }));
   assert.equal(reporteDeLaBodega(b.evs, { hasta: "2026-12-08" }).existencias.filas.find(f => f.producto === "Chile de árbol").seSabe, true);
+});
+
+// Luis, 19 dic: el primer reporte de verdad salió con cero ventas y puras rayas: la bodega sigue vendiendo en el programa
+// anterior. Lo de ese programa entra al reporte (aparte, sin sumarse a nada) y lo que no tiene nada va en una línea.
+import { nuevoEvento } from "./eventos.js";
+import { T_DIA_ANTES, T_HISTORICO } from "./bodega.js";
+test("el_reporte_trae_lo_vendido_en_el_programa_anterior_aparte_y_lo_vacio_en_una_linea", () => {
+  const b = mes();
+  const quien = { id: "u1", nombre: "Administración de prueba" }, ev = (tipo, fecha, datos, k) => b.mete({ ok: true, evento: nuevoEvento({ tipo, cuando: `${fecha}T15:00:0${k}.000Z`, fecha, quien, azar: 0.3 + k / 10, datos }) });
+  ev(T_DIA_ANTES, "2026-11-28", { fecha: "2026-11-28", ventas: 1000, tickets: 4, clientes: [b.cli] }, 1);
+  ev(T_DIA_ANTES, "2026-11-30", { fecha: "2026-11-30", ventas: 500.5, tickets: 2, clientes: [b.cli] }, 2);
+  ev(T_DIA_ANTES, "2026-10-15", { fecha: "2026-10-15", ventas: 300, tickets: 1, clientes: [] }, 3);
+  ev(T_HISTORICO, "2026-12-01", { mes: "2026-11", ventas: 1500.5, tickets: 6, gastos: 80, porForma: { efectivo: 1000, transferencia: 500.5 }, rancho: { kilos: 10, importe: 700 }, terceros: { kilos: 5, importe: 800.5 }, sinOrigen: 0,
+    productos: [{ nombre: "Ajo de prueba", origen: "rancho", kilos: 10, importe: 700 }, { nombre: "Chile de prueba", origen: "terceros", kilos: 5, importe: 800.5 }] }, 4);
+  const rep = reporteDeLaBodega(b.evs, { desde: "2026-11-01", hasta: "2026-11-30", nombrePeriodo: "Noviembre" });
+  assert.equal(rep.antes.dias, 2); assert.equal(rep.antes.ventas, 1500.5); assert.equal(rep.antes.tickets, 6);
+  assert.deepEqual(rep.antes.completos, ["2026-11"], "noviembre entra completo: trae su resumen por mes");
+  assert.equal(rep.antes.rancho, 700); assert.equal(rep.antes.productos.length, 2);
+  assert.deepEqual(rep.antes.clientes, [{ nombre: "Cliente de prueba", dias: 2 }]);
+  const parte = reporteDeLaBodega(b.evs, { desde: "2026-11-20", hasta: "2026-12-08" });
+  assert.equal(parte.antes.ventas, 1500.5); assert.deepEqual(parte.antes.completos, [], "un mes tomado a medias no lleva su resumen");
+  const h = hojaDeLaBodega(rep), t = h.secciones.map(s => s.titulo);
+  assert.ok(t.includes("Lo vendido en el programa anterior"));
+  assert.ok(h.secciones.find(s => s.titulo === "Lo vendido en el programa anterior").notas[0].includes("no entra a ninguna cuenta"));
+  // En noviembre no hubo nada en la app: esas partes van en una sola sección de líneas, no como tablas de rayas.
+  const vacio = h.secciones.find(s => s.titulo === "Sin movimientos en la app en el periodo");
+  assert.ok(vacio && vacio.notas.some(n => n.startsWith("Lo vendido:")) && vacio.notas.some(n => n.startsWith("Gastos:")));
+  assert.ok(!t.includes("Gastos") && !t.some(x => x.startsWith("Lo vendido por")));
+  assert.match(h.notas.join(" "), /todavía vende en el programa anterior/);
+  // Con ventas en la app, las partes salen completas como siempre.
+  const dic = hojaDeLaBodega(reporteDeLaBodega(b.evs, { desde: "2026-12-01", hasta: "2026-12-08" }));
+  assert.ok(dic.secciones.some(s => s.titulo.startsWith("Lo vendido por producto")) && dic.secciones.some(s => s.titulo === "Gastos"));
 });

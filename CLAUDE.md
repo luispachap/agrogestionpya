@@ -1901,7 +1901,12 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   en `<HojaPdf>` (`hojaDeLaBodega`). **No hay otra cuenta**: cada parte es la función de su pestaña; los grupos suman
   exacto (`cuadra`); lo «al cierre» es con lo registrado hasta el último día del periodo. Lo que dejó un grupo sólo si
   todo tiene costo; el costo del rancho y la cuenta con el rancho sólo a quien `veCostoDelRancho`. Lo escogido se
-  recuerda en el aparato (`LLAVES.reporteBodega`). Prueba: `reporteBodega.test.js`; recorrido `auditoria_pos` (234).
+  recuerda en el aparato (`LLAVES.reporteBodega`). Prueba: `reporteBodega.test.js`; recorrido `auditoria_pos` (235).
+  **Lo del programa anterior también entra (Luis, 19 dic: el primer reporte real salió en ceros: la bodega sigue vendiendo
+  allá)**: parte `antes` = por día lo vendido, tickets y quién vino (`bod_dia_antes`, vía `ventasPorDia`), y de los meses que
+  el periodo toma COMPLETOS sus formas de pago, rancho/terceros, gastos y productos (`bod_historico`); es historia y no se
+  suma a ninguna cuenta. Sin ventas en la app va PRIMERO. Una parte sin nada en la app no sale como tabla de rayas: va en
+  una línea en «Sin movimientos en la app en el periodo». El periodo se dice con mes y año (`periodoEnPalabras`).
 - **El Resumen de la bodega como el del programa anterior (15 dic; video del Resumen de Benito)** — `src/resumenBodega.js`
   (puro) + `ResumenRapido.jsx`: Hoy (vendido, utilidad de lo de terceros, lo del rancho sólo a quien ve su costo, por
   cobrar de hoy, qué se vendió y a quién), Avisos (cobranza vieja, margen bajo, lo que se acaba, el frecuente que dejó

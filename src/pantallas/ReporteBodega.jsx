@@ -6,7 +6,7 @@ import { periodosDelInicio } from "../periodos.js";
 import { BotonPdf } from "../piezas.jsx";
 import { LLAVES } from "../supabase.js";
 import { reporteDeLaBodega, hojaDeLaBodega, SECCIONES, AGRUPAR_VENTAS, DISENO_DE_FABRICA } from "../reporteBodega.js";
-import { diaConNombre } from "../calculos.js";
+import { periodoEnPalabras } from "../calculos.js";
 
 const LLAVE = () => LLAVES.reporteBodega;
 const leer = () => { try { const v = JSON.parse(localStorage.getItem(LLAVE()) || "null"); return v && typeof v === "object" ? v : null; } catch { return null; } };
@@ -18,8 +18,11 @@ export default function ReporteDeLaBodega({ eventos, hoy, conCosto, negocio = ""
   const setD = (x) => { const n = { ...d, ...x }; setD0(n); guardar(n); };
   const p = periodos.find(x => x.id === d.pid) || periodos[0];
   const desde = d.pid === "otro" ? d.desde || "" : p.desde, hasta = d.pid === "otro" ? d.hasta || "" : p.hasta;
-  const nombre = d.pid === "otro" ? (desde || hasta ? `Del ${desde ? diaConNombre(desde) + " " + desde.slice(0, 4) : "principio"} al ${hasta ? diaConNombre(hasta) + " " + hasta.slice(0, 4) : "día de hoy"}` : "Todo lo registrado")
-    : p.id === "todo" ? "Todo lo registrado" : `${p.nombre}: ${p.desde === p.hasta ? diaConNombre(p.desde) : `del ${diaConNombre(p.desde)} al ${diaConNombre(p.hasta)}`}`;
+  // El periodo en palabras completas, con mes y año («del jueves 1 al sábado 19» no decía de qué mes ni año).
+  const enPalabras = periodoEnPalabras(desde || "", hasta || hoy);
+  const nombre = d.pid === "todo" || (d.pid === "otro" && !desde && !hasta) ? "Todo lo registrado"
+    : d.pid === "otro" ? (desde ? enPalabras.replace(/^\w/, c => c.toUpperCase()) : `Hasta el ${periodoEnPalabras(hasta, hasta).replace(/^el /, "")}`)
+    : `${p.nombre}: ${enPalabras}`;
   const secciones = Object.entries(SECCIONES).filter(([k]) => k !== "rancho" || conCosto);
   const marcadas = (d.secciones || []).filter(s => SECCIONES[s]);
   const agrupar = [...(d.agrupar || [])].slice(0, 3);

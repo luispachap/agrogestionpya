@@ -683,6 +683,8 @@ with sync_playwright() as p:
     pestana(Bo3, "Resumen"); Bo3.wait_for_timeout(400)
     rb = Bo3.get_by_label("Reporte de la bodega")
     caso("en Resumen está el reporte de la bodega, sin la cuenta con el rancho para la bodega (no ve el costo del rancho)", rb.count() == 1 and "La cuenta con el rancho" not in rb.inner_text(), rb.inner_text()[:300] if rb.count() else cuerpo(Bo3)[:300])
+    rb.get_by_label("Periodo del reporte").select_option("mes"); Bo3.wait_for_timeout(200)
+    caso("el periodo se dice con su mes y su año", "Este mes: del martes 1 al" in rb.inner_text() and "de diciembre de 2026" in rb.inner_text(), rb.inner_text()[:300])
     rb.get_by_label("Periodo del reporte").select_option("todo"); Bo3.wait_for_timeout(200)
     rb.get_by_label("Agrupar lo vendido, nivel 1").select_option("cliente"); Bo3.wait_for_timeout(200)
     rb.get_by_label("Agrupar lo vendido, nivel 2").select_option("producto"); Bo3.wait_for_timeout(200)
