@@ -725,7 +725,7 @@ Usuarios reales de la app:
 - **`src/climaInicio.js` + `<ClimaDelInicio>` (piezas.jsx): EL CLIMA EN EL INICIO** de administración, Dirección,
   agronomía y encargado (Luis, 7 dic). El mismo pronóstico de El día (`clima.js`, Open-Meteo), cuatro días y las
   alertas. Se pide del rancho con coordenadas o del centro de un límite del mapa (`dondePedirClima`); sin ninguno NO se
-  pide y se dice qué falta. Se puede quitar del inicio (tarjeta `clima`). Recorrido: `auditoria_clima` (13).
+  pide y se dice qué falta. Se puede quitar del inicio (tarjeta `clima`). Recorrido: `auditoria_clima` (17). Un guardado que ya no trae el día de hoy se vuelve a pedir aunque diga «fresco», y la tarjeta nunca queda sólo con su título.
   **Menos alarmista (Luis, 10 dic)**: el mismo aviso de varios días va en UN renglón («Viento fuerte sáb 12, dom 13 y
   lun 14: ráfagas de hasta 62 km/h»), en el inicio el rojo es sólo para helada segura y granizo, y cada aviso trae ✕
   («Ya lo vi»: se esconde en ese aparato por qué y qué días, `LLAVES.climaVisto`; si cambian los días, vuelve).

@@ -1253,7 +1253,9 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
     if (!donde || tarjeta.quitada) return;
     const mismoLugar = pron && Math.abs((pron.lat ?? 999) - donde.lat) < 0.05 && Math.abs((pron.lon ?? 999) - donde.lon) < 0.05;
     const edad = pron?.guardadoEn ? describirEdad({ guardadoEn: pron.guardadoEn }) : null;
-    if (mismoLugar && edad?.fresco) return;
+    // (21 dic) «Fresco» no basta: el guardado puede venir sellado como recién bajado y empezar hace dos semanas. Si no trae el día de hoy, se pide otro.
+    const hoyEs = fechaLocal(), traeHoy = (pron?.pronostico?.daily?.time || []).includes(hoyEs) || (pron?.pronostico?.hourly?.time || []).some(t => String(t).startsWith(hoyEs));
+    if (mismoLugar && edad?.fresco && traeHoy) return;
     let vivo = true;
     traerPronostico({ lat: donde.lat, lon: donde.lon }).then(r => { if (!vivo) return; if (r.pronostico) setPron({ ...r, lat: donde.lat, lon: donde.lon }); setDice(r.ok ? "" : r.pronostico ? "No se pudo bajar uno nuevo; éste es el que estaba guardado." : r.dice); });
     return () => { vivo = false; };
@@ -1283,10 +1285,11 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
   const edad = pron?.guardadoEn ? describirEdad({ guardadoEn: pron.guardadoEn }) : null;
   const n = (v, suf) => (v === null || v === undefined ? "—" : `${Math.round(v)}${suf}`);
   // Sin pronóstico que enseñar (bajando, sin señal o sin datos): un renglón, no una tarjeta. El inicio tiene que caber.
-  if (!r || !r.ok) return (
+  const sinDias = !!r?.ok && !(r.dias || []).length;
+  if (!r || !r.ok || sinDias) return (
     <div className="clima-fila" ref={tarjeta.ref} aria-label="El clima">
       <div className="flex-b" style={{ gap: 8 }}>
-        <span className="text-sm" style={{ flex: "1 1 auto" }}><Ic e="🌦" /> El clima: {!r ? (dice || "bajando el pronóstico…") : r.dice}</span>
+        <span className="text-sm" style={{ flex: "1 1 auto" }}><Ic e="🌦" /> El clima: {!r ? (dice || "bajando el pronóstico…") : sinDias ? (dice || "el pronóstico guardado ya no trae los días de hoy en adelante; bajando uno nuevo…") : r.dice}</span>
         {tarjeta.boton}
       </div>
     </div>);

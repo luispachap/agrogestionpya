@@ -84,6 +84,13 @@ with sync_playwright() as p:
     caso("se puede quitar del inicio, y dice dónde se vuelve a poner", clima(D).count() == 0 and D.get_by_text("Quité «El clima» de tu inicio").count() == 1)
     D.get_by_role("button", name="Deshacer").click(); D.wait_for_timeout(500)
     caso("y deshacer la regresa", clima(D).count() == 1)
+    # 21 dic (Luis: «el clima ya no jaló»): un pronóstico guardado que empieza hace dos semanas, sellado como recién bajado.
+    import json as _json
+    viejo = pronostico(); viejo["hourly"]["time"] = [x.replace("2026-12-", "2026-11-") for x in viejo["hourly"]["time"]]
+    antes = len(servicio["pedidos"])
+    D.evaluate("([p]) => localStorage.setItem('agro_clima_v1', JSON.stringify({ pronostico: p, guardadoEn: new Date().toISOString(), lat: 23.0, lon: -102.9 }))", [viejo])
+    D.reload(); D.wait_for_timeout(3500)
+    caso("un pronóstico guardado que ya no trae el día de hoy se vuelve a pedir, aunque diga que es de hace un rato", len(servicio["pedidos"]) > antes and "°" in clima(D).inner_text(), (len(servicio["pedidos"]) - antes, clima(D).inner_text()[:200]))
     caso("sin errores de la página", not errs, errs[:3])
     b.close()
 
