@@ -42,8 +42,11 @@ export function categoriasDe(cultivo) {
 }
 
 // Una pesada: bruto (camión cargado) − tara (camión vacío). Si la tara es mayor o igual que el bruto, la pesada no sirve.
+// (Luis, 21 dic) Cuando no hubo báscula de camión —se pesó por bultos y la hoja trae el peso ya NETO— la pesada lleva
+// `neto` y `sinBascula`: vale lo dicho, y se dice que no viene de un ticket.
 export function netoDePesada(p) {
   const b = n(p?.bruto), t = n(p?.tara);
+  if (b === null && t === null && n(p?.neto) > 0) return kg3(n(p.neto));
   if (b === null || t === null || !(b > 0) || !(t >= 0) || t >= b) return null;
   return kg3(b - t);
 }
@@ -57,26 +60,26 @@ export function revisarSalida(d = {}) {
   const pes = Array.isArray(d.pesadas) ? d.pesadas : [];
   if (!pes.length) faltan.push("Falta la pesada: lo que marcó la báscula con el camión cargado y vacío.");
   pes.forEach((p, i) => { if (netoDePesada(p) === null) faltan.push(`La pesada ${i + 1} no cuadra: el camión cargado tiene que pesar más que vacío.`); });
-  pes.forEach((p, i) => { if (!p.ticket) avisos.push(`La pesada ${i + 1} no trae foto del ticket${p.aMano ? " (el papel a mano)" : ""}.`); });
+  pes.forEach((p, i) => { if (p.sinBascula) avisos.push(`La pesada ${i + 1} es el peso ya neto que se dijo (por bultos), no un ticket de báscula.`); else if (!p.ticket) avisos.push(`La pesada ${i + 1} no trae foto del ticket${p.aMano ? " (el papel a mano)" : ""}.`); });
   if (!d.verifico?.id && !texto(d.verifico?.nombre)) avisos.push("No se dijo quién verificó la pesada.");
   const cats = (d.categorias || []).filter(c => texto(c.categoria) && n(c.kg) > 0);
   if (!cats.length) avisos.push("No se dijo cuánto salió de cada categoría: queda todo como «sin clasificar».");
   return { ok: faltan.length === 0, faltan, avisos };
 }
 
-export function nuevaSalida({ datos, quien, cuando, fecha, azar }) {
+export function nuevaSalida({ datos, quien, cuando, fecha, azar, id }) {
   const r = revisarSalida(datos);
   if (!r.ok) return { ok: false, dice: r.faltan[0], ...r };
   const limpio = {
     cultivo: texto(datos.cultivo), parcelaId: datos.parcelaId, siembraId: datos.siembraId || null,
     cliente: texto(datos.cliente), destino: texto(datos.destino), comoSeVende: texto(datos.comoSeVende),
-    pesadas: datos.pesadas.map(p => ({ bruto: n(p.bruto), tara: n(p.tara), ticket: p.ticket || "", folio: texto(p.folio), aMano: !!p.aMano, bascula: texto(p.bascula) })),
+    pesadas: datos.pesadas.map(p => (n(p.bruto) === null && n(p.neto) > 0 ? { neto: n(p.neto), sinBascula: true, ticket: p.ticket || "", folio: texto(p.folio) } : { bruto: n(p.bruto), tara: n(p.tara), ticket: p.ticket || "", folio: texto(p.folio), aMano: !!p.aMano, bascula: texto(p.bascula) })),
     categorias: (datos.categorias || []).filter(c => texto(c.categoria) && n(c.kg) > 0).map(c => ({ categoria: texto(c.categoria), kg: n(c.kg), precioKg: n(c.precioKg) > 0 ? n(c.precioKg) : null, bultos: n(c.bultos) > 0 ? n(c.bultos) : null })),
     pactado: datos.pactado && texto(datos.pactado.categoria) ? { categoria: texto(datos.pactado.categoria), precioKg: n(datos.pactado.precioKg) > 0 ? n(datos.pactado.precioKg) : null } : null,
     verifico: datos.verifico?.id || texto(datos.verifico?.nombre) ? { id: datos.verifico.id || null, nombre: texto(datos.verifico.nombre) } : null,
-    nota: texto(datos.nota),
+    nota: texto(datos.nota), ...(datos.deHoja ? { deHoja: datos.deHoja } : {}),
   };
-  return { ok: true, avisos: r.avisos, evento: nuevoEvento({ tipo: T_SALIDA, cuando, fecha, quien, azar, datos: limpio }) };
+  return { ok: true, avisos: r.avisos, evento: nuevoEvento({ ...(id ? { id } : {}), tipo: T_SALIDA, cuando, fecha, quien, azar, datos: limpio }) };
 }
 
 // Una salida, leída: neto de báscula, lo clasificado, lo que falta o sobra, el importe que ya se sabe y lo pactado
@@ -95,7 +98,7 @@ export function leerSalida(e) {
     otrasKg: kg3(cats.filter(c => sinAcentos(c.categoria) !== sinAcentos(d.pactado.categoria)).reduce((s, c) => s + c.kg, 0)),
   } : null;
   return { id: e.id, fecha: e.fecha, cultivo: d.cultivo, parcelaId: d.parcelaId, cliente: d.cliente, neto, clasificado, sinClasificar, categorias: cats, importe, sinPrecioKg, pactado,
-    verifico: d.verifico, tickets: (d.pesadas || []).filter(p => p.ticket).length, pesadas: (d.pesadas || []).length };
+    verifico: d.verifico, sinBascula: (d.pesadas || []).some(p => p.sinBascula), nota: d.nota || "", tickets: (d.pesadas || []).filter(p => p.ticket).length, pesadas: (d.pesadas || []).length };
 }
 
 export const salidasDe = (eventos = []) => vigentes(eventos).filter(e => e.tipo === T_SALIDA).map(leerSalida).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));

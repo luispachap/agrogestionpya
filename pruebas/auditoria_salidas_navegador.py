@@ -103,6 +103,36 @@ with sync_playwright() as p:
     A.get_by_role("button", name="Cancelar salida").evaluate("e => e.scrollIntoView({ block: 'center' })"); A.wait_for_timeout(200)
     A.get_by_role("button", name="Cancelar salida").click(); A.wait_for_timeout(800); subio(A)
     caso("cancelar pide motivo y la salida deja de contar", A.locator(".card", has_text="CLIENTE INVENTADO").count() == 0 and any(r.get("estado") == "cancelado" and ((r.get("datos") or {}).get("cancelado") or {}).get("motivo") == "Se capturó dos veces" for r in salidas_nube()))
+    # ── De un Excel de envíos (20 dic): cada envío entra como salida con el peso ya neto; no crea ingresos ──
+    import openpyxl, datetime
+    wb = openpyxl.Workbook(); h0 = wb.active; h0.title = "Cosecha total"
+    for f in [[None, None, "Superficie (Has)"], [None, "Parcela uno", 4.5], [None, "Lugar raro", 2]]: h0.append(f)
+    h1 = wb.create_sheet("Cliente")
+    for f in [["Cosecha de chiles 2026"], [None, "Cliente", "COMPRADOR DE EXCEL"], [None, "Envíos", None, None, None, None, None, None, None, "Pagos"],
+              ["Parcela", "Fecha", "Tipo", "Bultos", "Peso", "Precio", "Subtotal", None, None, "Fecha", "Concepto / Tipo", "Monto"],
+              ["Parcela uno", datetime.datetime(2026, 11, 3), "2da", 10, 300, 40, 12000, None, None, datetime.datetime(2026, 10, 30), "Adeudo", 50000],
+              ["Parcela uno", datetime.datetime(2026, 11, 3), "1era", 12, 500, 90, 45000],
+              ["Lugar raro", datetime.datetime(2026, 11, 5), "1era", 5, 200, 90, 18000]]: h1.append(f)
+    XLS = F / "envios.xlsx"; wb.save(XLS)
+    ingresos_antes = len(t.get("ingresos", {})); antes = len(salidas_nube())
+    tab(A, "De un Excel")
+    A.get_by_label("Escoger el Excel de envíos").set_input_files(str(XLS)); A.wait_for_timeout(2500)
+    tx = A.locator("[aria-label='Envíos de un Excel']").inner_text()
+    caso("la hoja de envíos se lee: envíos, kilos, importe y lo que el cliente ha dado", "2 envío(s), 1,000 kg, $75,000" in tx and "ha dado $50,000" in tx and "no se registra aquí" in tx, tx[:500])
+    caso("la parcela que casa con una se propone y la que no, se pide", A.get_by_label("Parcela de Parcela uno").input_value() == "p1" and A.get_by_label("Parcela de Lugar raro").input_value() == "" and "1 envío(s) se quedan fuera" in tx, tx[-400:])
+    caso("el cultivo se propone cuando es uno del catálogo", A.get_by_label("Cultivo de los envíos").input_value() == "Chile")
+    A.get_by_label("Poner 4.5 hectáreas a Parcela uno").check()
+    A.get_by_role("button", name="Meter 1 envío(s)").click(); A.wait_for_timeout(900); subio(A)
+    nuevas = [r for r in salidas_nube() if ev(r).get("cliente") == "COMPRADOR DE EXCEL"]
+    d = ev(nuevas[0]) if nuevas else {}
+    caso("el envío queda como salida con su peso neto dicho, sus categorías y su nota", len(nuevas) == 1 and d.get("pesadas") == [{"neto": 800, "sinBascula": True, "ticket": "", "folio": ""}] and [(c["categoria"], c["kg"], c["precioKg"]) for c in d.get("categorias", [])] == [("Segunda", 300, 40), ("Primera", 500, 90)] and "adelantado" in d.get("nota", "") and nuevas[0].get("fecha") == "2026-11-03", d)
+    caso("no se creó ningún ingreso", len(t.get("ingresos", {})) == ingresos_antes)
+    caso("las hectáreas se ponen sólo porque se marcó", float((t["parcelas"]["p1"].get("datos") or {}).get("hectareas") or t["parcelas"]["p1"].get("hectareas") or 0) == 4.5, t["parcelas"]["p1"])
+    tx = A.locator(".card", has_text="COMPRADOR DE EXCEL").first.inner_text()
+    caso("en la lista dice que es peso dicho, sin báscula, y su importe", "Peso dicho (sin báscula): 800 kg" in tx and "$57,000" in tx and "pesado por bultos" in tx, tx)
+    tab(A, "De un Excel"); A.get_by_label("Escoger el Excel de envíos").set_input_files(str(XLS)); A.wait_for_timeout(2500)
+    tx = A.locator("[aria-label='Envíos de un Excel']").inner_text()
+    caso("subir la misma hoja otra vez no duplica", "1 envío(s) ya estaban" in tx and A.get_by_role("button", name="Meter 0 envío(s)").is_disabled() and len(salidas_nube()) == antes + 1, tx[-300:])
     caso("ningún registro rechazado por la nube ni identificador ocupado", not nube.ocupados, nube.ocupados[:2])
     caso("sin errores de la página", not errs, errs[:3])
     b.close()

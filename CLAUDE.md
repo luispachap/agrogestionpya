@@ -740,6 +740,14 @@ Usuarios reales de la app:
   mano), quién verificó, kilos y precio por categoría, lo pactado. El neto, lo sin clasificar y la estadística se
   CALCULAN. Un precio que se supo después es `corregirEvento` con motivo. Las categorías: `cultivo.categorias` (las
   cambia quien sabe en Variedades) o `CATEGORIAS_SUGERIDAS` (lo que dijo Luis). No crea ingresos. `auditoria_salidas` (19).
+- **`src/hojaDeEnvios.js`: LOS ENVÍOS DE UNA COSECHA, DE UN EXCEL (Luis, 20 dic: «las ventas del chile»).** Salida por báscula →
+  «De un Excel» (sólo administración): una hoja por cliente (Parcela · Fecha · Tipo · Bultos · Peso · Precio) y una de
+  superficies. Cada envío (cliente, parcela, día) entra como `salida_bascula` con el peso ya NETO (`pesadas: [{ neto,
+  sinBascula }]`: se pesó por bultos, no hay ticket; `netoDePesada` lo acepta sólo si no se dio báscula), identificador
+  fijo (`idDeEnvio`: subirla dos veces no duplica) y `deHoja`. La parcela se propone sólo si casa con UNA; el cultivo,
+  si es uno del catálogo. Las hectáreas de la hoja se ponen sólo marcándolas. **Lo que el cliente ha dado (adeudo,
+  préstamos) se ENSEÑA y no se guarda**; marcado, cada salida anota que fue contra lo adelantado. No crea ingresos ni
+  cobros (hay prueba). El archivo real no va al repositorio. `auditoria_salidas` (28).
 - **`src/trazabilidad.js`**: la etiqueta de la estiba lleva QR (`textoDeEstiba`); en Estibas, escanear o escribir el
   código abre el origen con el ciclo y las aplicaciones de ESE ciclo (`origenDe`). `auditoria_qr` (7).
 - **`src/porExplicar.js`** (`<LoQueFaltaExplicar>`, tarjeta `explicar` del inicio del administrador): lo pendiente de

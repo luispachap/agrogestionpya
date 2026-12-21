@@ -1,0 +1,75 @@
+// La hoja de envíos de una cosecha (Luis, 20 dic: «las ventas del chile»). Datos inventados.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { leerHojaDeEnvios, proponerParcelaDeEnvio, salidasDeLaHoja, resumenDeEnvios, fechaDeCelda, categoriaDe, idDeEnvio } from "./hojaDeEnvios.js";
+import { nuevaSalida, leerSalida, salidasDe, rendimientoPorBascula, netoDePesada } from "./salidas.js";
+import * as hoja from "./hojaDeEnvios.js";
+import fs from "node:fs";
+
+const HOJAS = [
+  { nombre: "Cosecha total", filas: [[null, null, "Superficie (Has)", "1eras"], [null, "Parcela Uno", 10, 500], [null, "La Otra", 5, null]] },
+  { nombre: "Cliente A", filas: [["Cosecha de chiles 2026"], [null, "Cliente", "CLIENTE DE PRUEBA"], [null, "Envíos", null, null, null, null, null, null, null, "Pagos"],
+    ["Parcela", "Fecha", "Tipo", "Bultos", "Peso", "Precio", "Subtotal", "Peso unitario", null, "Fecha", "Concepto / Tipo", "Monto", null, -100, null, "Parcela", "Tipo", "Peso total"],
+    ["Parcela Uno", 46325, "2da", 10, 300, 40, 12000, 30, null, 46325, "Adeudo", 50000, null, null, null, "Parcela Uno", "1era", 500],
+    ["Parcela Uno", 46325, "1era", 12, 500, 90, 45000, 41.6, null, "2026-10-31", "Prestamo", 10000],
+    ["La Otra", "2026-11-03", "1era", 5, 200.5, 90, 18045, 40],
+    ["La Otra", "no es fecha", "1era", 5, 100, 90]] },
+  { nombre: "Bodega", filas: [["Cosecha de chiles 2026"], [null, null, "Cliente", "BODEGA DE PRUEBA"], [null, "Parcela", "Fecha", "Tipo", "Bultos", "Peso", "Precio"], [null, "Parcela Uno", "2026-11-05", "1era", 54, 540, null]] },
+];
+const PARCELAS = [{ id: "p1", nombre: "Parcela Uno", hectareas: 10 }, { id: "p2", nombre: "Rancho 1" }, { id: "p3", nombre: "Rancho 10" }, { id: "p4", nombre: "Otra 1" }, { id: "p5", nombre: "Otra 2" }];
+const QUIEN = { id: "u1", nombre: "Admin de prueba" };
+
+test("la_hoja_de_envios_se_lee_por_cliente_parcela_y_dia_con_sus_categorias", () => {
+  const l = leerHojaDeEnvios(HOJAS);
+  assert.equal(l.cultivoEscrito, "chiles");
+  assert.deepEqual(l.envios.map(x => [x.cliente, x.parcela, x.fecha, x.categorias.map(c => [c.categoria, c.kg, c.precioKg, c.bultos])]), [
+    ["CLIENTE DE PRUEBA", "Parcela Uno", "2026-10-30", [["Segunda", 300, 40, 10], ["Primera", 500, 90, 12]]],
+    ["CLIENTE DE PRUEBA", "La Otra", "2026-11-03", [["Primera", 200.5, 90, 5]]],
+    ["BODEGA DE PRUEBA", "Parcela Uno", "2026-11-05", [["Primera", 540, null, 54]]]]);
+  assert.deepEqual(resumenDeEnvios(l.envios), { envios: 3, kg: 1540.5, importe: 12000 + 45000 + 18045, sinPrecioKg: 540 });
+  assert.deepEqual(l.pagos.map(p => [p.concepto, p.monto, p.fecha]), [["Adeudo", 50000, "2026-10-30"], ["Prestamo", 10000, "2026-10-31"]]);
+  assert.deepEqual(l.hectareas, [{ parcela: "Parcela Uno", ha: 10 }, { parcela: "La Otra", ha: 5 }]);
+  assert.equal(l.descartadas.length, 1, "el renglón sin fecha legible no entra, y se dice");
+  assert.equal(leerHojaDeEnvios([{ nombre: "x", filas: [["a", "b"]] }]), null);
+});
+
+test("las_fechas_y_los_tipos_de_la_hoja_se_leen_como_se_escriben_aqui", () => {
+  assert.deepEqual([46325, "2026-10-30 00:00:00", "30/10/2026", new Date(Date.UTC(2026, 9, 30)), "ayer", 12].map(fechaDeCelda), ["2026-10-30", "2026-10-30", "2026-10-30", "2026-10-30", null, null]);
+  assert.deepEqual(["1era", "1eras", "2da", "3era", "Pintos", "Rezaga"].map(categoriaDe), ["Primera", "Primera", "Segunda", "Tercera", "Pintos", "Rezaga"]);
+});
+
+test("la_parcela_de_un_envio_solo_se_propone_si_casa_con_una", () => {
+  assert.equal(proponerParcelaDeEnvio("parcela uno", PARCELAS), "p1");
+  assert.equal(proponerParcelaDeEnvio("R1", PARCELAS), "p2", "R1 es Rancho 1, no Rancho 10");
+  assert.equal(proponerParcelaDeEnvio("Otra", PARCELAS), "", "con dos que podrían ser, no se escoge");
+  assert.equal(proponerParcelaDeEnvio("Lugar que no está", PARCELAS), "");
+});
+
+test("los_envios_entran_como_salidas_con_peso_ya_neto_y_subirlos_dos_veces_no_duplica", () => {
+  const l = leerHojaDeEnvios(HOJAS);
+  const p = salidasDeLaHoja({ lectura: l, parcelaDe: { "PARCELA UNO": "p1" }, cultivo: "Chile de prueba" });
+  assert.equal(p.listas.length, 2); assert.equal(p.sinParcela.length, 1, "el envío cuya parcela nadie ha dicho se queda fuera");
+  const eventos = p.listas.map(x => { const r = nuevaSalida({ id: x.id, datos: x.datos, quien: QUIEN, cuando: `${x.fecha}T18:00:00.000Z`, fecha: x.fecha }); assert.ok(r.ok, r.dice); return r.evento; });
+  assert.equal(eventos[0].id, idDeEnvio(l.envios[0]));
+  const s = salidasDe(eventos).find(x => x.fecha === "2026-10-30");
+  assert.deepEqual([s.neto, s.clasificado, s.sinClasificar, s.importe, s.sinBascula, s.cliente], [800, 800, 0, 57000, true, "CLIENTE DE PRUEBA"]);
+  assert.equal(leerSalida(eventos[1]).importe, null, "sin precio, el importe no se sabe: no es cero");
+  const r = rendimientoPorBascula(salidasDe(eventos), PARCELAS)[0];
+  assert.deepEqual([r.kg, r.kgHa, r.salidas], [1340, 134, 2]);
+  const otra = salidasDeLaHoja({ lectura: l, parcelaDe: { "PARCELA UNO": "p1", "LA OTRA": "p4" }, cultivo: "Chile de prueba", eventos });
+  assert.deepEqual([otra.listas.length, otra.yaEstan.length], [1, 2]);
+});
+
+test("una_pesada_con_peso_neto_dicho_vale_y_una_de_bascula_sigue_igual", () => {
+  assert.equal(netoDePesada({ neto: 1250.5 }), 1250.5);
+  assert.equal(netoDePesada({ bruto: 9000, tara: 4000 }), 5000);
+  assert.equal(netoDePesada({ bruto: 9000, tara: 9500, neto: 100 }), null, "si se dio báscula, manda la báscula");
+  assert.equal(netoDePesada({}), null);
+});
+
+test("la_hoja_de_envios_no_crea_ingresos_cobros_ni_prestamos", () => {
+  const codigo = fs.readFileSync(new URL("./hojaDeEnvios.js", import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
+  assert.ok(!/import /.test(codigo), "no importa nada: sólo lee y propone");
+  assert.ok(!/ingresos|pago_personal|prestamo_|creditos|egresos/.test(codigo));
+  assert.deepEqual(Object.keys(hoja).sort(), ["categoriaDe", "fechaDeCelda", "idDeEnvio", "leerHojaDeEnvios", "proponerParcelaDeEnvio", "resumenDeEnvios", "salidasDeLaHoja"]);
+});

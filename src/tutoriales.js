@@ -23,7 +23,8 @@ export const T_OPINION = "opinion_proceso";
 // `facilidad`): ahí la primera vez sale un renglón resaltado que lo ofrece, y se abre con un toque.
 export const TUTORIALES = {
   salidas: {
-    version: 1, titulo: "Salida por báscula",
+    version: 2, titulo: "Salida por báscula",
+    cambios: { 2: "Los envíos que se llevan en un Excel (una hoja por cliente, con parcela, fecha, tipo, bultos, peso y precio) ya se suben de un jalón en «De un Excel»: entran como salidas con el peso ya neto." },
     pasos: [
       { titulo: "De dónde salió", texto: "Escoge la parcela. El cultivo sale solo, con sus categorías." },
       { titulo: "La báscula", texto: "Pon lo que marcó con el camión cargado y vacío; el neto sale solo. Toma la foto del ticket, aunque sea el papel a mano, y di quién verificó la pesada." },
