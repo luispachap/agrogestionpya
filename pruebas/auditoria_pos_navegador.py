@@ -716,6 +716,41 @@ with sync_playwright() as p:
 
     caso("ningún error en las pantallas", not errs, errs[:3])
     caso("la nube no rechazó nada", not nube.rechazos, nube.rechazos)
+    print("\n— 30. Los libros de Excel de cada mes —")
+    import openpyxl as _xl
+    def _libro(ruta, hasta):
+        wb = _xl.Workbook(); c = wb.active; c.title = "CONCENTRADO"
+        c.append(["BODEGA DE PRUEBA"]); c.append(["VENTAS TOTALES", None, None, " PROVEEDORES", None, None, None, "GASTOS ", None, None, None, " RANCHO", None, None, None, None, "SUELDOS", None, None, "LONCHES"])
+        c.append(["DIA", "TOTAL", None, "DIA", "COMPRA", "ABONO", None, "DIA", "EXTERNOS", "INTERNOS", None, "DIA", "PRESTAMOS A BODEGA", "COMPRA", "ABONO", None, "DIA", "TOTAL", None, "DIA", "TOTAL"])
+        for d in range(1, 32):
+            v = 1000 if d <= hasta else 0
+            c.append([d, v, None, d, 400 if v else 0, 300 if v else 0, None, d, 0, 50 if v else 0, None, d, 0, 0, 250 if v else 0, None, d, 0, None, d, 20 if v else 0])
+        i = wb.create_sheet("INFORME DE VENTAS"); i.append(["REPORTE DE VENTAS MES DE MARZO"]); i.append(["VENTA TOTAL MES", 1000 * hasta])
+        for d in range(1, 32):
+            h = wb.create_sheet(str(d)); h.append(["REPORTE DE VENTAS"]); h.append([None] * 10 + ["Venta del dia:", 1000 if d <= hasta else 0]); h.append([None] * 10 + ["EFECTIVO", 800]); h.append([None] * 10 + ["TRANSFERENCIA", 200])
+        wb.save(ruta)
+    _dx = _tmp.mkdtemp(); _l1 = os.path.join(_dx, "REPORTE_DE_VENTAS_MARZO_26.xlsx"); _libro(_l1, 12)
+    _no = os.path.join(_dx, "otra-cosa.xlsx"); _w = _xl.Workbook(); _w.active.append(["nada"]); _w.save(_no)
+    ir(Ad2, "pos"); pestana(Ad2, "Ticket"); lx = Ad2.get_by_label("Los libros de Excel de cada mes")
+    caso("la administración tiene dónde subir los libros de Excel de la bodega", lx.count() == 1)
+    Ad2.get_by_label("Libros de Excel de la bodega").set_input_files([_l1, _no]); Ad2.wait_for_timeout(2500)
+    tl = plano(lx.inner_text())
+    caso("lee el libro en el aparato y dice qué trae: el mes, hasta qué día llega y lo vendido", all(x in tl for x in ("marzo de 2026", "hasta el día 12", "$12,000", "12 días con venta", "Guardar 1 mes")), tl[:700])
+    caso("y del archivo que no es un libro lo dice, sin guardarlo", "otra-cosa.xlsx" in tl and "no es un libro mensual" in tl, tl[-400:])
+    ventas_antes = len(de_tipo("bod_venta")); gastos_antes = len(de_tipo("bod_gasto"))
+    lx.get_by_role("button", name="Guardar 1 mes").click(); Ad2.wait_for_timeout(900)
+    caso("subió", subio(Ad2, 90)); me = [datos(x) for x in de_tipo("bod_mes_excel")]
+    caso("queda UN hecho del mes con sus días, y no crea ventas ni gastos", len(me) == 1 and me[0]["mes"] == "2026-03" and me[0]["total"]["ventas"] == 12000 and len([d for d in me[0]["dias"] if d.get("ventas")]) == 12 and len(de_tipo("bod_venta")) == ventas_antes and len(de_tipo("bod_gasto")) == gastos_antes, me[:1])
+    caso("y la pantalla dice lo que ya está guardado", "Ya guardados: 1 mes" in plano(lx.inner_text()), lx.inner_text()[-300:])
+    Ad2.get_by_label("Libros de Excel de la bodega").set_input_files([_l1]); Ad2.wait_for_timeout(2000)
+    caso("subir el mismo libro otra vez no lo repite", "Ya está todo guardado" in lx.inner_text() and lx.get_by_role("button", name="Ya está todo guardado").is_disabled(), lx.inner_text()[:500])
+    _libro(_l1, 31); Ad2.get_by_label("Libros de Excel de la bodega").set_input_files([_l1]); Ad2.wait_for_timeout(2000)
+    lx.get_by_role("button", name="Guardar 1 mes").click(); Ad2.wait_for_timeout(900); subio(Ad2, 90)
+    lx.get_by_role("button", name="Ver mes por mes").click(); Ad2.wait_for_timeout(300)
+    caso("el mismo mes ya terminado pone al día al que iba a medias (vale el que llega más lejos)", len(de_tipo("bod_mes_excel")) == 2 and "marzo de 2026" in plano(lx.inner_text()) and "$31,000" in lx.inner_text() and "Ya guardados: 1 mes" in plano(lx.inner_text()), lx.inner_text()[-300:])
+    Bo3.reload(); Bo3.wait_for_timeout(4000); cierra_tutorial(Bo3); ir(Bo3, "pos"); pestana(Bo3, "Ticket")
+    caso("a la bodega no se le ofrece subir libros (es de la administración)", Bo3.get_by_label("Los libros de Excel de cada mes").count() == 0)
+    caso("ningún error de la página al subir los libros", not errs, errs[:3])
     caso("ningún identificador ocupado", not nube.ocupados, nube.ocupados)
     b.close()
 print(f"\n{sum(res)} de {len(res)}")

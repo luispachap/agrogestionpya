@@ -5,6 +5,7 @@
 import { sumarDinero, sumarDias, diaDeLaSemana } from "./calculos.js";
 import { ventasDe, cuentasPorCobrar, existenciasDeBodega, margenDe, clientesParaVender, catalogoDeBodega, ventasPorCobrar,
   CLIENTE_GENERAL, T_DIA_ANTES, FRECUENTE_DESDE } from "./bodega.js";
+import { diasDeExcel } from "./reporteMensualBodega.js";
 import { vigentes } from "./eventos.js";
 
 export const UMBRALES = { ausenteMinimo: 14, semanasPronostico: 8, minimoParaPronostico: 3 };
@@ -25,6 +26,8 @@ export function ventasPorDia(eventos = [], { desde = "", hasta = "" } = {}) {
     if ((desde && d.fecha < desde) || (hasta && d.fecha > hasta) || m.has(d.fecha)) continue;
     m.set(d.fecha, { fecha: d.fecha, ventas: d.ventas, tickets: d.tickets, clientes: new Set(d.clientes || []), deAntes: true });
   }
+  // Y donde no hay ni lo uno ni lo otro, el reporte mensual de Excel de la bodega (sólo trae lo vendido del día).
+  for (const d of diasDeExcel(eventos, { desde, hasta })) if (!m.has(d.fecha)) m.set(d.fecha, { fecha: d.fecha, ventas: d.ventas, tickets: 0, clientes: new Set(), deAntes: true, deExcel: true });
   return [...m.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
@@ -36,9 +39,11 @@ export function pronosticoDe(dias = [], fecha, u = UMBRALES) {
   if (iguales.length < u.minimoParaPronostico) return { hay: false, base: iguales.length };
   const vs = iguales.map(x => x.ventas), prom = Math.round(vs.reduce((s, n) => s + n, 0) / vs.length * 100) / 100;
   // Quién suele venir ese día: compró en la mitad o más de esos días.
-  const veces = new Map(); for (const x of iguales) for (const c of x.clientes) veces.set(c, (veces.get(c) || 0) + 1);
-  const suelen = [...veces.entries()].filter(([, n]) => n >= Math.ceil(iguales.length / 2)).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ clienteId: id, veces: n }));
-  return { hay: true, base: iguales.length, ventas: prom, minimo: Math.min(...vs), maximo: Math.max(...vs), tickets: Math.round(iguales.reduce((s, x) => s + x.tickets, 0) / iguales.length), suelen };
+  // Los días que sólo vienen del libro de Excel traen lo vendido, no los tickets ni quién vino: para eso no cuentan.
+  const conDetalle = iguales.filter(x => !x.deExcel);
+  const veces = new Map(); for (const x of conDetalle) for (const c of x.clientes) veces.set(c, (veces.get(c) || 0) + 1);
+  const suelen = [...veces.entries()].filter(([, n]) => n >= Math.ceil(Math.max(1, conDetalle.length) / 2)).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ clienteId: id, veces: n }));
+  return { hay: true, base: iguales.length, ventas: prom, minimo: Math.min(...vs), maximo: Math.max(...vs), tickets: conDetalle.length ? Math.round(conDetalle.reduce((s, x) => s + x.tickets, 0) / conDetalle.length) : null, suelen };
 }
 
 // EL CALENDARIO del mes: cada día con lo vendido (los que ya pasaron) o su pronóstico (hoy y lo que viene).
@@ -48,7 +53,7 @@ export function calendarioDelMes(eventos = [], mes, hoy) {
   const out = [];
   for (let f = desde; f <= ult; f = sumarDias(f, 1)) {
     const real = por.get(f) || null, p = f >= hoy ? pronosticoDe(dias.filter(x => x.fecha < hoy), f) : null;
-    out.push({ fecha: f, diaSemana: diaDeLaSemana(f), real: real && f <= hoy ? { ventas: real.ventas, tickets: real.tickets, deAntes: real.deAntes } : null, pronostico: p && p.hay ? p : null, sinBase: p && !p.hay ? p.base : null });
+    out.push({ fecha: f, diaSemana: diaDeLaSemana(f), real: real && f <= hoy ? { ventas: real.ventas, tickets: real.tickets, deAntes: real.deAntes, deExcel: !!real.deExcel } : null, pronostico: p && p.hay ? p : null, sinBase: p && !p.hay ? p.base : null });
   }
   return out;
 }

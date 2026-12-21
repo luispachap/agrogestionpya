@@ -1950,6 +1950,18 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   **Antes del último paso del programa anterior no se sabe lo que se debía (Luis, 20 dic: «tiene errores»)**: si el
   periodo cierra antes del corte más nuevo de lo pasado (`antesDelPaso`), lo que deben, lo que se debe a proveedores, las
   existencias y la cuenta con el rancho dicen «no se sabe», nunca cero.
+- **`src/reporteMensualBodega.js` + `pantallas/LibrosDeExcel.jsx`: LOS LIBROS DE EXCEL DE CADA MES (Luis, 21 dic: «me mandó eso también
+  el ing. Benito»; «sí, con todo»).** El libro que la bodega lleva cada mes desde 2025 (una hoja por día, CONCENTRADO, INVENTARIO,
+  PROVEEDORES, INFORME DE VENTAS). Punto de venta → Ticket → «Los libros de Excel de cada mes» (sólo administración): se escogen
+  todos de un jalón, se leen en el aparato y queda UN hecho por mes (`bod_mes_excel`, id por mes y último día con venta; vale el que
+  llega más lejos: `mesesDeExcel`): por día ventas, compras y abonos a proveedores, gastos, sueldos, lonches, lo del rancho y cómo
+  se cobró; por mes productos (kilos; el importe sólo desde febrero de 2026, antes `null`, no cero), proveedores, inventario final e
+  informe. Las columnas se ubican por título y encabezado (el formato cambió en 2025). Lo que no cuadra entre el informe y sus días
+  se DICE (`avisos`), no se corrige. **Es HISTORIA**: no crea ventas, compras, gastos ni deudas y ningún módulo de dinero lo lee (hay
+  prueba). Se ve en dos lados: `ventasPorDia` lo usa SÓLO donde no hay venta de la app ni día del programa anterior (`deExcel`: sin
+  tickets ni clientes; el pronóstico no inventa tickets) y el Reporte de la bodega trae la parte `excel` (`excelDelPeriodo`),
+  aparte de «programa anterior»: son dos registros de las mismas ventas y no se suman. Los archivos reales no van al repositorio.
+  Prueba: `reporteMensualBodega.test.js` (8); recorrido `auditoria_pos` (245).
 - **PASAR UN RESPALDO MÁS NUEVO PONE AL DÍA LO DE ANTES (Luis, 20 dic).** Se pasó tres veces (14, 15 y 19 dic) y cada vez
   sólo entraba lo nuevo: una nota pagada allá entre un paso y otro seguía debiéndose, una que bajó seguía con lo de antes,
   un proveedor ya pagado seguía saliendo y el mes a medias quedaba a medias. Ahora cada paso deja su FOTO

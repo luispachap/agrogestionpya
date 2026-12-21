@@ -11,6 +11,7 @@ import { today, quienDe, Foto } from "../piezas.jsx";
 import { cancelarEvento } from "../eventos.js";
 import { coincide } from "../facilidad.js";
 import PasarDelPos from "./PasarDelPos.jsx";
+import LibrosDeExcel from "./LibrosDeExcel.jsx";
 import FacturasBodega from "./FacturasBodega.jsx";
 import NominaBodega from "./NominaBodega.jsx";
 import { QuienCobra, PersonalDeCaja } from "./QuienCobra.jsx";
@@ -131,6 +132,7 @@ export default function PuntoDeVenta({ data, add, upd, session: cuenta, onClose,
       {tab === "clientes" && <Clientes {...{ eventos, clientes, add, sello, puede, setHecho, dice, setDice }} />}
       {tab === "negocio" && <Negocio {...{ eventos, negocio, add, sello, setHecho, dice, setDice }} />}
       {tab === "negocio" && session?.role === "admin" && <PasarDelPos {...{ eventos, add, sello, hoy, setHecho }} />}
+      {tab === "negocio" && session?.role === "admin" && <LibrosDeExcel {...{ eventos, add, sello, setHecho }} />}
     </div>
   </div>);
 }

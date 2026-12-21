@@ -103,9 +103,10 @@ function Calendario({ eventos, hoy, mes, setMes, diaSel, setDiaSel }) {
     <div className="text-xs text-muted" style={{ marginTop: 6 }}>Verde: lo vendido. Con «~»: pronóstico, el promedio de los mismos días de la semana de las últimas {UMBRALES.semanasPronostico} semanas.</div>
     {sel && <div style={{ marginTop: 10, borderTop: "1px solid var(--border)", paddingTop: 8 }} aria-label="El día escogido">
       <b className="text-sm">{diaConNombre(sel.fecha)}</b>
-      {sel.real && <div className="text-sm">Vendido {fmt(sel.real.ventas)} en {sel.real.tickets} {sel.real.tickets === 1 ? "ticket" : "tickets"}{sel.real.deAntes ? " (del programa anterior)" : ""}.</div>}
+      {sel.real && (sel.real.deExcel ? <div className="text-sm">Vendido {fmt(sel.real.ventas)} (del libro de Excel de ese mes).</div>
+        : <div className="text-sm">Vendido {fmt(sel.real.ventas)} en {sel.real.tickets} {sel.real.tickets === 1 ? "ticket" : "tickets"}{sel.real.deAntes ? " (del programa anterior)" : ""}.</div>)}
       {detalle && (detalle.hay ? <>
-        <div className="text-sm">Pronóstico {fmt(detalle.ventas)}: entre {fmt(detalle.minimo)} y {fmt(detalle.maximo)}, unos {detalle.tickets} tickets.</div>
+        <div className="text-sm">Pronóstico {fmt(detalle.ventas)}: entre {fmt(detalle.minimo)} y {fmt(detalle.maximo)}{detalle.tickets != null ? `, unos ${detalle.tickets} tickets` : ""}.</div>
         <div className="text-xs text-muted">Sale de {detalle.base} {diasDe(sel.fecha)} anteriores. Es un promedio, no una meta.</div>
         {detalle.suelen.length > 0 && <div style={{ marginTop: 6 }}><div className="text-xs text-muted" style={{ fontWeight: 700 }}>SUELEN VENIR ESE DÍA</div>
           {detalle.suelen.slice(0, 12).map(c => <div key={c.clienteId} className="flex-b text-sm" style={{ padding: "2px 0" }}><span>{nombres.get(c.clienteId) || "Cliente que ya no está"}</span>

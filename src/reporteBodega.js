@@ -17,6 +17,7 @@ import {
 } from "./bodega.js";
 import { ventasPorDia } from "./resumenBodega.js";
 import { historicoDeLaBodega } from "./respaldoPos.js";
+import { excelDelPeriodo } from "./reporteMensualBodega.js";
 import { resultadoDeLaBodega, cuentaConElRancho, costosDelRancho, costoDelRanchoEn, llaveDeRancho, CLASES_DE_CUENTA } from "./cuentaBodega.js";
 import { mesEnPalabras } from "./reportesPdf.js";
 
@@ -36,7 +37,7 @@ export const AGRUPAR_VENTAS = {
 export const SECCIONES = {
   resultado: "Cómo le fue a la bodega", ventas: "Lo vendido", clientes: "Por cliente", formas: "Por forma de pago",
   cobranza: "Cobranza y lo que deben", compras: "Compras y proveedores", gastos: "Gastos", caja: "El efectivo de la caja",
-  existencias: "Existencias al cierre", rancho: "La cuenta con el rancho", antes: "Lo vendido en el programa anterior",
+  existencias: "Existencias al cierre", rancho: "La cuenta con el rancho", antes: "Lo vendido en el programa anterior", excel: "Los reportes mensuales de Excel",
 };
 export const DISENO_DE_FABRICA = { agrupar: ["producto"], detalle: false, secciones: Object.keys(SECCIONES) };
 
@@ -214,7 +215,7 @@ export function reporteDeLaBodega(eventos = [], { desde = "", hasta = "", hoy = 
     // programa anterior). Por día: lo vendido, los tickets y quién vino (`bod_dia_antes`; un día con ventas aquí no lo
     // suma). Por mes, sólo de los meses que el periodo toma COMPLETOS: formas de pago, del rancho y de terceros, gastos y
     // productos (`bod_historico`). Es historia: no entra a ninguna cuenta de arriba.
-    const dias = ventasPorDia(eventos, { desde, hasta }).filter(x => x.deAntes);
+    const dias = ventasPorDia(eventos, { desde, hasta }).filter(x => x.deAntes && !x.deExcel);
     const hist = new Map(historicoDeLaBodega(eventos).map(h => [h.mes, h])), nombres = new Map(clientesDeBodega(eventos).map(c => [c.id, c.nombre]));
     const porMes = new Map(), veces = new Map();
     for (const x of dias) { const m = x.fecha.slice(0, 7), y = porMes.get(m) || { mes: m, dias: 0, tickets: 0, ventas: 0 };
@@ -236,6 +237,8 @@ export function reporteDeLaBodega(eventos = [], { desde = "", hasta = "", hoy = 
       productos: [...prod.values()].map(x => ({ ...x, kilos: r3(x.kilos), precio: x.kilos > 0 ? centavos(x.importe / x.kilos) : null })).sort((a, b) => b.importe - a.importe),
       clientes: [...veces.entries()].map(([id, n]) => ({ nombre: nombres.get(id) || "", dias: n })).filter(x => x.nombre).sort((a, b) => b.dias - a.dias || a.nombre.localeCompare(b.nombre, "es")).slice(0, 25) };
   }
+  // LOS REPORTES MENSUALES DE EXCEL (Luis, 21 dic): lo que la bodega llevaba en su libro de cada mes. Historia: aparte.
+  if (quiere.has("excel")) rep.excel = excelDelPeriodo(eventos, { desde, hasta });
   if (quiere.has("rancho")) {
     const c = cuentaConElRancho(hastaCorte, { hasta: corte }), enPeriodo = c.movimientos.filter(m => enRango(m.fecha, desde, hasta));
     rep.rancho = { saldo: c.saldo, porCobrarDelRancho: c.porCobrarDelRancho, aparte: c.aparte,
@@ -379,6 +382,32 @@ export function hojaDeLaBodega(rep) {
     if (a.clientes.length) SA.push({ titulo: "Programa anterior: quién vino más días", sub: true, tabla: { columnas: [{ t: "Cliente" }, { t: "Días que compró", num: true }], filas: a.clientes.map(x => [x.nombre, String(x.dias)]) },
       notas: ["Sin el cliente general. Los primeros 25."] });
   }
+  if (rep.excel && rep.excel.meses.length) {
+    const x = rep.excel, t = x.total, v = (n) => (n == null ? nada : $(n)), mesDe = (y) => `${mesEnPalabras(y.mes)}${y.completo ? "" : " (parte)"}`;
+    SA.push({ titulo: SECCIONES.excel, tabla: { columnas: [{ t: "Mes" }, { t: "Días", num: true }, { t: "Vendido", num: true }, { t: "Compras a prov.", num: true }, { t: "Abonos a prov.", num: true }, { t: "Gastos", num: true }, { t: "Sueldos", num: true }, { t: "Lonches", num: true }],
+      filas: x.meses.map(y => [mesDe(y), String(y.dias), v(y.total.ventas), v(y.total.provCompra), v(y.total.provAbono), v(y.total.gastos), v(y.total.sueldos), v(y.total.lonches)]),
+      total: ["Total", String(x.dias), v(t.ventas), v(t.provCompra), v(t.provAbono), v(t.gastos), v(t.sueldos), v(t.lonches)] },
+      notas: ["Es lo que la bodega anotó en su libro de Excel de cada mes: historia. No entra a ninguna cuenta de esta hoja: ni al resultado, ni a la caja, ni a lo que la bodega y el rancho se deben, y no se suma con lo del programa anterior (son dos registros de las mismas ventas).",
+        "Cada cifra es la suma de los días que caen en el periodo, como vienen en la hoja CONCENTRADO. Un mes que el periodo toma a medias, o que el libro todavía no termina, dice «(parte)».",
+        ...(x.alInicio && x.alCierre ? [`Según el informe de cada libro: el inventario valía ${fmtT(x.alInicio.inventarioInicial)} al empezar ${mesEnPalabras(x.alInicio.mes)} y ${fmtT(x.alCierre.inventarioFinal)} al cerrar ${mesEnPalabras(x.alCierre.mes)}; a proveedores se les debía ${fmtT(x.alInicio.provSaldoInicial)} y ${fmtT(x.alCierre.provSaldoFinal)}${x.alCierre.clientesSaldoFinal != null ? `; los clientes debían ${x.alInicio.clientesSaldoInicial != null ? fmtT(x.alInicio.clientesSaldoInicial) : "(no lo dice)"} y ${fmtT(x.alCierre.clientesSaldoFinal)}` : ""}.`] : []),
+        ...x.meses.flatMap(y => (y.avisos || []).map(a => `${mesEnPalabras(y.mes)}: ${a}`)).slice(0, 12)] });
+    if (t.ranchoPrestamo != null || t.ranchoCompra != null || t.ranchoAbono != null) SA.push({ titulo: "Excel: la cuenta con el rancho, como la llevaba el libro", sub: true,
+      tabla: { columnas: [{ t: "Mes" }, { t: "Préstamos del rancho", num: true }, { t: "Compras al rancho", num: true }, { t: "Abonos al rancho", num: true }],
+        filas: x.meses.map(y => [mesDe(y), v(y.total.ranchoPrestamo), v(y.total.ranchoCompra), v(y.total.ranchoAbono)]), total: ["Total", v(t.ranchoPrestamo), v(t.ranchoCompra), v(t.ranchoAbono)] },
+      notas: ["Con las palabras del libro: lo que «compró» al rancho es el producto del rancho que recibió, y lo que le «abonó», lo que le entregó o cayó a la cuenta de la familia. Los primeros libros de 2025 sólo traen los préstamos."] });
+    if (t.efectivo != null || t.transferencia != null) SA.push({ titulo: "Excel: cómo se cobró", sub: true,
+      tabla: { columnas: [{ t: "Mes" }, { t: "Efectivo", num: true }, { t: "Transferencia", num: true }, { t: "Vendido a crédito", num: true }, { t: "Abonos de clientes", num: true }],
+        filas: x.meses.map(y => [mesDe(y), v(y.total.efectivo), v(y.total.transferencia), v(y.total.creditos), v(y.total.abonos)]), total: ["Total", v(t.efectivo), v(t.transferencia), v(t.creditos), v(t.abonos)] },
+      notas: ["De la hoja de cada día. El efectivo y la transferencia incluyen lo que los clientes abonaron ese día, así que no suman lo vendido."] });
+    if (x.productos.length) SA.push({ titulo: "Excel: lo vendido por producto (meses completos)", sub: true,
+      tabla: { columnas: [{ t: "Producto" }, { t: "Kilos", num: true }, { t: "Vendido", num: true }, { t: "Merma (kg)", num: true }],
+        filas: x.productos.map(p => [p.nombre, kg(p.kilos), p.importe == null ? nada : $(p.importe), p.merma ? kg(p.merma) : nada]), total: ["Total", kg(x.productos.reduce((s, p) => s + p.kilos, 0)), x.productos.some(p => p.importe != null) ? $(x.productos.reduce((s, p) => sumarDinero(s, p.importe || 0), 0)) : nada, kg(x.productos.reduce((s, p) => s + (p.merma || 0), 0))] },
+      notas: [...(x.productos.some(p => p.sinImporte || p.importe == null) ? ["Los libros hasta enero de 2026 traen los kilos de cada producto pero no su importe: donde falta, el importe sólo suma los meses que sí lo dicen."] : [])] });
+    if (x.proveedores.length) SA.push({ titulo: "Excel: proveedores (meses completos)", sub: true,
+      tabla: { columnas: [{ t: "Proveedor" }, { t: "Compras", num: true }, { t: "Abonos", num: true }, { t: "Saldo al cierre", num: true }],
+        filas: x.proveedores.map(p => [p.nombre, $(p.compras), $(p.abonos), p.saldoFinal == null ? nada : $(p.saldoFinal)]), total: ["Total", $(suma(x.proveedores, "compras")), $(suma(x.proveedores, "abonos")), ""] },
+      notas: ["De la hoja PROVEEDORES de cada libro. El saldo es el del último mes completo del periodo en que aparece cada uno."] });
+  } else if (rep.excel) vacias.push(`${SECCIONES.excel}: no hay ningún libro de ese periodo.`);
   if (rep.rancho && rep.antesDelPaso) S.push({ vacia: noSeSabe("La cuenta con el rancho") });
   else if (rep.rancho) {
     const r = rep.rancho;

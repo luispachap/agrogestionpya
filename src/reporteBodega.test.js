@@ -105,7 +105,7 @@ test("la_hoja_de_la_bodega_trae_las_secciones_escogidas_y_no_ensena_el_costo_del
   const poco = hojaDeLaBodega(reporteDeLaBodega(b.evs, { secciones: ["ventas"], agrupar: ["dia"], detalle: true }));
   assert.equal(poco.secciones.length, 1); assert.match(poco.secciones[0].titulo, /por día/);
   assert.ok(poco.secciones[0].tabla.filas.some(f => Array.isArray(f) && /Cliente de prueba · Ajo del 8/.test(f[0])), "con cada venta debajo de su día");
-  assert.deepEqual(Object.keys(SECCIONES).length, 11);
+  assert.deepEqual(Object.keys(SECCIONES).length, 12);
 });
 
 test("una_merma_y_un_conteo_no_cambian_lo_vendido_y_el_producto_sin_contar_no_vale_cero", () => {
