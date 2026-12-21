@@ -139,7 +139,7 @@ with sync_playwright() as p:
     XLS2 = F / "envios2.xlsx"; wb2.save(XLS2)
     ir(A, "importar"); A.wait_for_timeout(600)
     A.locator("input[type=file]").first.set_input_files(str(XLS2)); A.wait_for_timeout(3500)
-    if A.locator("[aria-label='Envíos de una cosecha']").count() == 0: A.get_by_text("envios2.xlsx").first.click(); A.wait_for_timeout(800)
+    caso("al subirla se abre sola su ventana, que dice a dónde va (no hay que buscarla en la lista)", A.locator("[aria-label='Envíos de una cosecha']").count() == 1, A.locator("body").inner_text()[-500:])
     tarjeta = A.locator("[aria-label='Envíos de una cosecha']")
     caso("en Importar documentos la hoja de envíos se reconoce y dice a dónde va", tarjeta.count() == 1 and "1 envío(s), 160 kg, $13,600" in tarjeta.inner_text(), A.locator("body").inner_text()[-600:])
     if tarjeta.count():
@@ -148,6 +148,12 @@ with sync_playwright() as p:
         caso("y de ahí llega a Salida por báscula con los envíos ya leídos", "1 envío(s), 160 kg" in tx and A.get_by_label("Parcela de Parcela uno").input_value() == "p1", tx[:400])
         A.get_by_role("button", name="Meter 1 envío(s)").click(); A.wait_for_timeout(900); subio(A)
         caso("y se guardan como salida", len([r for r in salidas_nube() if ev(r).get("cliente") == "SEGUNDO COMPRADOR"]) == 1)
+    # El mismo archivo subido OTRA VEZ en Importar (quedó sin incorporar): se vuelve a leer, no se rechaza.
+    ir(A, "importar"); A.wait_for_timeout(600); recibidos_antes = len([r for r in t.get("eventos", {}).values() if r.get("tipo") == "doc_recibido"])
+    A.locator("input[type=file]").first.set_input_files(str(XLS2)); A.wait_for_timeout(3500)
+    t2 = A.locator("body").inner_text()
+    caso("subir otra vez el mismo archivo que no se incorporó lo vuelve a leer y abre su ventana, sin recibirlo dos veces",
+         A.locator("[aria-label='Envíos de una cosecha']").count() == 1 and "no se recibieron otra vez" not in t2 and len([r for r in t.get("eventos", {}).values() if r.get("tipo") == "doc_recibido"]) == recibidos_antes, t2[-600:])
     caso("ningún registro rechazado por la nube ni identificador ocupado", not nube.ocupados, nube.ocupados[:2])
     caso("sin errores de la página", not errs, errs[:3])
     b.close()

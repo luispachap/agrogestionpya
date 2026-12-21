@@ -416,13 +416,22 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
     trabajando.current = true; setAviso([]); setDice("");
     // Un ZIP (el del portal de facturas o el paquete de la descarga masiva) se abre aquí y entra archivo por archivo.
     const { archivos, notas: notasDeZip } = await expandirZips(escogidos);
-    const lote = `L${unico()}`, notas = [...notasDeZip]; let repetidos = 0, sinOriginal = 0, recibidos = 0;
+    const lote = `L${unico()}`, notas = [...notasDeZip]; let repetidos = 0, sinOriginal = 0, recibidos = 0, releidos = 0, conEnvios = null;
     const vistos = bandejaDe(datosRef.current.eventos).slice(), huellas = new Set(vistos.map(d => d.huella));
     for (let i = 0; i < archivos.length; i++) {
       const f = archivos[i]; setAvance({ total: archivos.length, hechas: i, actual: f.name }); await cede();
       const a = await abrirArchivo(f);
       if (!a.huella) { notas.push(`${f.name}: ${a.error}`); continue; }
-      if (huellas.has(a.huella)) { repetidos++; continue; }
+      if (huellas.has(a.huella)) {
+        // El mismo archivo otra vez (21 dic: Luis volvió a subir el de los chiles y «ya no lo dejó»). Si ya está
+        // incorporado o leído y esperando revisión, no entra otra vez; si se quedó sin reconocer, con error o
+        // descartado, se VUELVE A LEER con lo que la app sabe hoy: mismo documento, no uno nuevo.
+        const ya = vistos.find(d => d.huella === a.huella);
+        if (!ya || !["descartado", "error", "por_revisar", "recibido"].includes(ya.estado)) { repetidos++; continue; }
+        const { _bytes: _b, ...limpioYa } = a; const otra = await leerYAnotar(ya, limpioYa, vistos); releidos++;
+        if (otra.res?.envios) conEnvios = { ...ya, estado: otra.estado };
+        continue;
+      }
       const conOriginal = almacenListo(); if (!conOriginal) sinOriginal++;
       const r = recibirDocumento({ huella: a.huella, nombre: a.nombre, ruta: a.ruta, formato: a.formato, bytes: a.bytes, lote, original: conOriginal ? originalDe(a) : null, eventos: [], ...sello() });
       if (!r.ok) { notas.push(`${f.name}: ${r.dice}`); continue; }
@@ -431,11 +440,15 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
       const { _bytes, ...limpio } = a;
       const leido = await leerYAnotar(doc, limpio, vistos);
       vistos.push({ ...doc, estado: leido.estado, uuid: limpio.cfdi?.uuid || leido.res?.uuid || null });
+      if (leido.res?.envios) conEnvios = { ...doc, estado: leido.estado };
     }
-    if (repetidos) notas.unshift(`${repetidos} archivo(s) ya se habían recibido antes: no se recibieron otra vez.`);
+    if (repetidos) notas.unshift(`${repetidos} archivo(s) ya se habían recibido antes: no se recibieron otra vez (están en la lista).`);
+    if (releidos) notas.unshift(`${releidos} archivo(s) ya se habían subido y no se habían reconocido: se volvieron a leer.`);
     if (sinOriginal) notas.push(`Este aparato no deja guardar archivos (¿modo privado?): de ${sinOriginal} documento(s) se guardó lo leído, pero no el original.`);
     setAviso(notas); setAvance(null); trabajando.current = false; setFiltro("atender");
-    return { recibidos, repetidos };
+    // Los envíos de una cosecha no se incorporan aquí: se abre su ventana, que dice a dónde van y los lleva.
+    if (conEnvios) await abrir(conEnvios);
+    return { recibidos, repetidos, releidos };
   };
   // Volver a leer uno que se quedó a medias, que tronó, o después de enseñarle una hoja: desde su original guardado.
   const releer = async (d) => {
