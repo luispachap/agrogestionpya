@@ -1259,13 +1259,17 @@ export async function traerPronostico({ lat, lon, dias = 7, segundos = 12, ahora
     const reloj = ctrl ? setTimeout(() => ctrl.abort(), Math.max(1, segundos) * 1000) : null;
     let r;
     try {
-      r = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      r = await fetch(url, { cache: "no-store", ...(ctrl ? { signal: ctrl.signal } : {}) });
     } finally {
       if (reloj) clearTimeout(reloj);
     }
     if (!r.ok) throw new Error(`el servicio contestó ${r.status}`);
     const datos = await r.json();
     if (!datos || (!datos.hourly && !datos.daily)) throw new Error("la respuesta vino sin datos");
+    // (21 dic) Un pronóstico que empieza en un día que ya pasó NO es de hoy, lo entregue quien lo entregue (una copia
+    // guardada por el camino lo hizo pasar por recién bajado durante dos semanas). No se guarda ni se sella como fresco.
+    const primerDia = datos.daily?.time?.[0] || (datos.hourly?.time?.[0] || "").slice(0, 10);
+    if (primerDia && primerDia < sumarDias(fechaLocal(ahora ? new Date(ahora) : new Date()), -1)) throw new Error(`llegó un pronóstico que empieza el ${primerDia}, no hoy`);
 
     const cuando = ahora || new Date().toISOString();
     guardarPronostico(datos, { lat, lon, ahora: cuando });

@@ -11,7 +11,12 @@
 //    del propio código de la app (SVG).
 // ============================================================
 const CACHE_APP = "agrogestion-v3";
-const CACHE_EXT = "agrogestion-ext-v2";
+// v3 (21 dic): la v2 guardaba TODO lo externo para siempre, también el pronóstico del clima (misma dirección cada día):
+// el teléfono enseñaba el del primer día como «recién bajado» y a la semana ya no tenía ningún día de hoy en adelante.
+const CACHE_EXT = "agrogestion-ext-v3";
+// Sólo esto se guarda «caché primero»: archivos que NO cambian (letras, la librería del mapa y sus mosaicos de fondo).
+// Lo demás de fuera son DATOS (clima, satélite, SAT…): van directo a la red, sin pasar por aquí, y nunca se guardan.
+const EXTERNOS_QUE_NO_CAMBIAN = ["fonts.googleapis.com", "fonts.gstatic.com", "unpkg.com", "cdnjs.cloudflare.com", "cdn.jsdelivr.net", "server.arcgisonline.com", "tile.openstreetmap.org"];
 const PRECACHE = ["/", "/index.html", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 // Lo que la app necesita para ARRANCAR (su código y su hoja de estilos) se guarda desde la instalación. Antes sólo se
@@ -90,6 +95,7 @@ self.addEventListener("fetch", (e) => {
   // Externos (fuentes, leaflet): caché primero, luego red
   const esExterno = url.origin !== self.location.origin;
   if (esExterno) {
+    if (!EXTERNOS_QUE_NO_CAMBIAN.some(h => url.hostname === h || url.hostname.endsWith("." + h))) return;
     e.respondWith(
       caches.open(CACHE_EXT).then(async (c) => {
         const hit = await c.match(request);

@@ -42,3 +42,12 @@ test("el_telefono_ofrece_agrogestion_al_compartir_y_el_trabajador_de_servicio_lo
   assert.match(sw, /fd\.getAll\("archivos"\)/);
   assert.match(sw, /fd\.get\("texto"\)/);
 });
+
+test("el_trabajador_de_servicio_no_guarda_datos_de_fuera_como_el_pronostico_del_clima", () => {
+  // 21 dic (Luis: «el clima ya no jaló»): guardaba para siempre todo lo externo; el pronóstico se quedó en el del primer día.
+  const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  const lista = JSON.parse(sw.match(/const EXTERNOS_QUE_NO_CAMBIAN = (\[[^\]]+\])/)[1]);
+  for (const dato of ["open-meteo.com", "planetarycomputer.microsoft.com", "sat.gob.mx", "huggingface.co"]) assert.ok(!lista.some(h => h.endsWith(dato) || dato.endsWith(h)), `${dato} es un dato vivo: no se guarda`);
+  assert.match(sw, /if \(esExterno\) \{\s*if \(!EXTERNOS_QUE_NO_CAMBIAN\.some\([^\n]+\)\) return;/, "lo externo que no está en la lista no se intercepta");
+  assert.ok(!/agrogestion-ext-v2/.test(sw.replace(/\/\/.*$/gm, "")), "el cajón viejo, con el pronóstico congelado, se tira al activar");
+});

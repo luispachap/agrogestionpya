@@ -1650,6 +1650,11 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   intentos (`esFallaDeRed`): sólo un rechazo de la base cuenta para apartar un registro.
 - **Lo de otros aparatos se vuelve a bajar** cada 5 min con la app a la vista y al regresar a ella (`tocaBajar`), no sólo
   al entrar. Los eventos siguen cada 2 min.
+- **El trabajador de servicio sólo guarda de fuera lo que NO cambia** (`EXTERNOS_QUE_NO_CAMBIAN`: letras, la librería del mapa
+  y sus mosaicos). Los DATOS de fuera (clima, satélite, SAT) no se interceptan ni se guardan: hasta el 21 dic guardaba todo
+  lo externo para siempre y el pronóstico se quedó en el del primer día, sellado como «recién bajado». Además
+  `traerPronostico` pide sin caché y no da por bueno uno que empieza en un día que ya pasó. **Un servicio nuevo de datos NO
+  se agrega a esa lista.**
 - **`public/sw.js`**: guarda desde la instalación lo necesario para arrancar (lee las piezas de la portada); `/assets/`
   es caché primero; la portada es red con límite de 4 s; la portada se guarda AL FINAL, después de sus piezas. Si lo
   tocas, corre `sinsenal`.
