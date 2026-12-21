@@ -133,6 +133,21 @@ with sync_playwright() as p:
     tab(A, "De un Excel"); A.get_by_label("Escoger el Excel de envíos").set_input_files(str(XLS)); A.wait_for_timeout(2500)
     tx = A.locator("[aria-label='Envíos de un Excel']").inner_text()
     caso("subir la misma hoja otra vez no duplica", "1 envío(s) ya estaban" in tx and A.get_by_role("button", name="Meter 0 envío(s)").is_disabled() and len(salidas_nube()) == antes + 1, tx[-300:])
+    # 21 dic: Luis la subió en Importar documentos (donde se suben los papeles) y «no la agarró». Ahora ahí se reconoce y se manda.
+    wb2 = openpyxl.Workbook(); g = wb2.active; g.title = "Otro cliente"
+    for f in [["Cosecha de chiles 2026"], [None, "Cliente", "SEGUNDO COMPRADOR"], ["Parcela", "Fecha", "Tipo", "Bultos", "Peso", "Precio"], ["Parcela uno", datetime.datetime(2026, 11, 20), "1era", 4, 160, 85]]: g.append(f)
+    XLS2 = F / "envios2.xlsx"; wb2.save(XLS2)
+    ir(A, "importar"); A.wait_for_timeout(600)
+    A.locator("input[type=file]").first.set_input_files(str(XLS2)); A.wait_for_timeout(3500)
+    if A.locator("[aria-label='Envíos de una cosecha']").count() == 0: A.get_by_text("envios2.xlsx").first.click(); A.wait_for_timeout(800)
+    tarjeta = A.locator("[aria-label='Envíos de una cosecha']")
+    caso("en Importar documentos la hoja de envíos se reconoce y dice a dónde va", tarjeta.count() == 1 and "1 envío(s), 160 kg, $13,600" in tarjeta.inner_text(), A.locator("body").inner_text()[-600:])
+    if tarjeta.count():
+        tarjeta.get_by_role("button", name="Pasarlos a Salida por báscula").click(); A.wait_for_timeout(1200)
+        tx = A.locator("[aria-label='Envíos de un Excel']").inner_text() if A.locator("[aria-label='Envíos de un Excel']").count() else ""
+        caso("y de ahí llega a Salida por báscula con los envíos ya leídos", "1 envío(s), 160 kg" in tx and A.get_by_label("Parcela de Parcela uno").input_value() == "p1", tx[:400])
+        A.get_by_role("button", name="Meter 1 envío(s)").click(); A.wait_for_timeout(900); subio(A)
+        caso("y se guardan como salida", len([r for r in salidas_nube() if ev(r).get("cliente") == "SEGUNDO COMPRADOR"]) == 1)
     caso("ningún registro rechazado por la nube ni identificador ocupado", not nube.ocupados, nube.ocupados[:2])
     caso("sin errores de la página", not errs, errs[:3])
     b.close()

@@ -2480,7 +2480,7 @@
   {
    "nombre": "La salida por báscula, de cualquier cultivo (Cosechas → Báscula)",
    "estado": "PARCIAL",
-   "prueba": "auditoria_salidas (28) · salidas.test (8) · hojaDeEnvios.test (6)",
+   "prueba": "auditoria_salidas (31) · salidas.test (8) · hojaDeEnvios.test (6)",
    "probado": "El cultivo sale de la parcela con sus categorías (chile primera/segunda/tercera/pintos; tomate verde/rojo/canica; ajo por calibre más corona, grano, pata de perro y bombón; los demás primera/segunda/tercera); una pesada al revés no se guarda; el neto se calcula y no se guarda; la foto del ticket (o del papel a mano) va al almacén de archivos; quién verificó; lo clasificado contra la báscula; lo pactado contra lo entregado; el precio que se supo después es una corrección con motivo; por categoría, kilos, porcentaje y precio promedio ponderado (lo que no tiene precio no vale cero); las categorías del cultivo las cambia quien sabe (Variedades) y mandan; Dirección lo ve sin capturar y le sale en «Hoy en el rancho»; cancelar pide motivo; recarga",
    "falta": "Usarlo en una salida de verdad. Que el rendimiento por parcela lea también lo que salió por báscula (hoy sólo lo de Cosechas)"
   },

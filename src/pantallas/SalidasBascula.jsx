@@ -1,7 +1,7 @@
 // LA SALIDA POR BÁSCULA (src/salidas.js). Capturar lo que salió al camión de cualquier cultivo —pesadas con su ticket,
 // quién verificó, cuánto de cada categoría y a qué precio si ya se sabe— y ver la estadística: cuánto salió de cada
 // categoría y su precio promedio. Captura por pasos (`.reg-step`), lo calculado no se guarda.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos.js";
 import { today, quienDe, Foto, BuscarEnLista, siembraEnFecha } from "../piezas.jsx";
@@ -14,7 +14,7 @@ import { abrirArchivo } from "../importador.js";
 const leerFoto = (file) => new Promise((ok) => { const r = new FileReader(); r.onload = (e) => ok(e.target.result); r.readAsDataURL(file); });
 const PESADA0 = { bruto: "", tara: "", ticket: "", folio: "", aMano: false };
 
-function SalidasBascula({ data, add, upd, session, onClose }) {
+function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
   const puedeCapturar = ["admin", "encargado"].includes(session?.role);
   const [tab, setTab] = useState(puedeCapturar ? "nueva" : "numeros");
   const salidas = useMemo(() => salidasDe(data.eventos || []), [data.eventos]);
@@ -75,11 +75,16 @@ function SalidasBascula({ data, add, upd, session, onClose }) {
     const doc = await abrirArchivo(file);
     const l = doc?.hojas ? leerHojaDeEnvios(doc.hojas) : null;
     if (!l) { setHoja(null); setDice(doc?.error || "Ese archivo no trae envíos que se puedan leer: se espera una hoja por cliente con Parcela, Fecha, Tipo, Bultos, Peso y Precio."); return; }
+    ponerHoja(l);
+  };
+  const ponerHoja = (l) => {
     setHoja(l);
     setParcelaDe(Object.fromEntries(l.parcelasEscritas.map(n => [llaveP(n), proponerParcelaDeEnvio(n, data.parcelas || [])])));
     const cs = (data.cultivos || []).filter(c => coincide(l.cultivoEscrito.replace(/s$/i, ""), c.nombre)); setCultivoHoja(cs.length === 1 ? cs[0].nombre : "");
     setHaSi({}); setContraAdelanto(Object.fromEntries([...new Set(l.pagos.map(q => q.cliente))].map(c => [c, true])));
   };
+  // Llega ya leída desde Importar documentos (21 dic: Luis la subió allá, que es donde se suben los papeles).
+  useEffect(() => { if (hojaInicial?.envios?.length && session?.role === "admin") { ponerHoja(hojaInicial); setTab("hoja"); } }, [hojaInicial]); // eslint-disable-line react-hooks/exhaustive-deps
   const propuestaHoja = hoja ? salidasDeLaHoja({ lectura: hoja, parcelaDe, cultivo: cultivoHoja, eventos: data.eventos || [] }) : null;
   const meterHoja = () => {
     if (!cultivoHoja) { setDice("Falta decir de qué cultivo son los envíos."); return; }

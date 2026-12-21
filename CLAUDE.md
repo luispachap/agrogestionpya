@@ -747,7 +747,9 @@ Usuarios reales de la app:
   fijo (`idDeEnvio`: subirla dos veces no duplica) y `deHoja`. La parcela se propone sólo si casa con UNA; el cultivo,
   si es uno del catálogo. Las hectáreas de la hoja se ponen sólo marcándolas. **Lo que el cliente ha dado (adeudo,
   préstamos) se ENSEÑA y no se guarda**; marcado, cada salida anota que fue contra lo adelantado. No crea ingresos ni
-  cobros (hay prueba). El archivo real no va al repositorio. `auditoria_salidas` (28).
+  cobros (hay prueba). El archivo real no va al repositorio. **Subida en Importar documentos también se reconoce** (21 dic: Luis
+  la subió ahí y quedó «desconocido»): `leerYAnotar` la detecta (`res.envios`), la ventana del documento dice qué es y
+  «Pasarlos a Salida por báscula» la lleva ya leída (`irCon("salidas", { hojaDeEnvios })` → `hojaInicial`). `auditoria_salidas` (31).
 - **`src/trazabilidad.js`**: la etiqueta de la estiba lleva QR (`textoDeEstiba`); en Estibas, escanear o escribir el
   código abre el origen con el ciclo y las aplicaciones de ESE ciclo (`origenDe`). `auditoria_qr` (7).
 - **`src/porExplicar.js`** (`<LoQueFaltaExplicar>`, tarjeta `explicar` del inicio del administrador): lo pendiente de

@@ -4,6 +4,7 @@ import { unico, diaConNombre } from "../calculos.js";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase, supabaseListo, LLAVES } from "../supabase";
 import { ESTADOS as ESTADOS_DOC, CLASES as CLASES_DOC, CAMPOS_DE, NOMBRE_DE_CAMPO, esBasura, proponer, refrescar, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, eventoDeAprendizaje, bandejaDe, historicoDe, aprendidosDe, resumenDeBandeja, resumenDelHistorico } from "../importacion.js";
+import { leerHojaDeEnvios, resumenDeEnvios } from "../hojaDeEnvios.js";
 import { abrirArchivo, originalDe, guardarPropuesta, leerPropuesta, olvidarPropuesta, imagenParaIA, paginasParaIA, pedirInterpretacion, leerPresupuestoIA, expandirZips, pedirAlSat } from "../importador.js";
 import { conexionSat, mesPasado, revisarPeriodo, claveDeSolicitud, NOMBRE_DE_TIPO, deBase64 } from "../satDescarga.js";
 import { sinDatosSensibles, NIVELES as NIVELES_IA, necesitaIA, pedidoDeHoja, pedidoDeTexto, resultadoConIA, metricasDeIA, costoMaximo, enDolares, estadoDelPresupuesto, NOMBRE_DE_RESULTADO } from "../interpretacion.js";
@@ -11,7 +12,7 @@ import { entenderHoja, fecharRaya, anotarDocumento } from "../importacion.js";
 import { CLASES_DE_CLAVE, catalogoDeClaves, listaDeClaves, aprenderClave, relacionDeRenglon, decirRelacion, clavesPorPreguntar, usoDeClaves, referenciasDeClaves, sugerenciasDe, parecidasDe, decirFuente, CLASE_REFERENCIA, ligarParcela, ligasDeParcelas, TIPOS_DE_LIGA } from "../claves.js";
 import { fuentesPorDia, cotejar } from "../cotejo.js";
 import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "../cruceSat.js";
-import { fmt } from "../calculos";
+import { fmt, fmtN } from "../calculos";
 import RayaAlCosto from "./RayaAlCosto.jsx";
 import ListaDeNomina from "./ListaDeNomina.jsx";
 import { renglonesDelHistorico } from "../historicoLotes.js";
@@ -362,7 +363,7 @@ function NotaDelDocumento({ doc, guardar }) {
   </div>);
 }
 
-function ImportarDocumentos({ data, add, upd, session, onClose }) {
+function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
   const hoy = today(), quien = quienDe(session);
   const docs = useMemo(() => bandejaDe(data.eventos), [data.eventos]);
   const historico = useMemo(() => historicoDe(data.eventos), [data.eventos]);
@@ -400,6 +401,9 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
   const leerYAnotar = async (doc, abiertoDeArchivo, vistos) => {
     if (abiertoDeArchivo.error) { add("eventos", anotarLectura({ doc, error: abiertoDeArchivo.error, ...sello() })); return { estado: "error", error: abiertoDeArchivo.error }; }
     const res = proponer({ ...doc, ...abiertoDeArchivo, id: doc.id }, contexto({ documentos: vistos || bandejaDe(datosRef.current.eventos) }));
+    // (21 dic) La hoja de envíos de una cosecha (las ventas del chile) no es un papel de aquí: se reconoce y se manda a su pantalla.
+    const envios = abiertoDeArchivo.hojas ? leerHojaDeEnvios(abiertoDeArchivo.hojas) : null;
+    if (envios) { res.envios = envios; res.excepciones = [`Son los envíos de una cosecha (${envios.envios.length}): se meten en Salida por báscula, no aquí.`, ...(res.excepciones || [])]; }
     await guardarPropuesta(LLAVES.importacion, doc.id, res);
     add("eventos", anotarLectura({ doc, resultado: res, ...sello() }));
     return { estado: res.estado, res };
@@ -731,7 +735,12 @@ function ImportarDocumentos({ data, add, upd, session, onClose }) {
         {(abierto.resultado?.excepciones || abierto.doc.excepciones || []).map((x, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginBottom: 6 }}>{x}</div>)}
         {abierto.doc.estado === "propuesto" && !abierto.resultado && <div className="text-sm" style={{ color: "var(--gold)" }}>Las propuestas de este documento se quedaron en el aparato donde se subió. Ábrelo ahí, o vuelve a leerlo aquí.</div>}
         {abierto.resultado && ["propuesto", "por_revisar"].includes(abierto.doc.estado) && <>
-          {(abierto.resultado.hojas || []).filter(h => h.clase === "desconocido").map((h, i) => <div key={i} className="card" style={{ borderColor: "var(--gold)" }}>
+          {abierto.resultado.envios && (() => { const e = abierto.resultado.envios, r = resumenDeEnvios(e.envios); return <div className="card" style={{ borderColor: "var(--accent)" }} aria-label="Envíos de una cosecha">
+            <div className="text-sm"><b>{e.titulo || "Envíos de una cosecha"}</b>: {r.envios} envío(s), {fmtN(r.kg)} kg{r.importe ? `, ${fmt(r.importe)}` : ""}.</div>
+            <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>Entran como salidas de la parcela (lo que salió y a cuánto), no como gastos ni pagos. Allá dices qué parcela es cada una y se guardan.</div>
+            {onIrCon ? <button className="btn btn-accent" onClick={() => { const env = e; setAbierto(null); onIrCon("salidas", { hojaDeEnvios: env }); }}>Pasarlos a Salida por báscula</button> : <div className="text-sm">Súbelo en Salida por báscula → «De un Excel».</div>}
+          </div>; })()}
+          {(abierto.resultado.hojas || []).filter(h => h.clase === "desconocido" && !abierto.resultado.envios).map((h, i) => <div key={i} className="card" style={{ borderColor: "var(--gold)" }}>
             <div className="text-sm"><b>La hoja «{h.nombre}» no se reconoce.</b> Dime qué es y cuáles son sus columnas; queda aprendido para las siguientes que vengan igual.</div>
             {ensena?.hoja.nombre === h.nombre ? <>
               <select className="inp" style={{ marginTop: 6 }} aria-label="Qué es esta hoja" value={ensena.clase} onChange={e => setEnsena(x => ({ ...x, clase: e.target.value, mapa: {} }))}><option value="">¿Qué es?</option>{["gastos", "raya", "nomina", "personal", "combustible", "actividades", "proveedores"].map(k => <option key={k} value={k}>{CLASES_DOC[k]}</option>)}</select>
