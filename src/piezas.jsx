@@ -1302,7 +1302,7 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
       {hoyD && <div className="clima-hoy">
         <CieloDibujo cielo={hoyD.cielo} grande />
         <div className="clima-hoy-t">
-          <div className="clima-hoy-dia">{corto(hoyD)}{hoyD.cielo ? <span> · {hoyD.cielo}</span> : null}</div>
+          <div className="clima-hoy-dia">{corto(hoyD)}{hoyD.cielo ? <span><i aria-hidden="true"> · </i>{hoyD.cielo}</span> : null}</div>
           <div className="clima-temp"><b>{n(hoyD.max, "°")}</b><span>{n(hoyD.min, "°")}</span></div>
           {hoyD.helada && <div className="clima-chip-helada">{hoyD.helada === "helada" ? "helada" : "riesgo de helada"}</div>}
         </div>

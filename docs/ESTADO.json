@@ -2466,7 +2466,7 @@
   {
    "nombre": "El clima en el inicio (administración, Dirección, agronomía, encargado)",
    "estado": "PARCIAL",
-   "prueba": "auditoria_clima (17) · climaInicio.test (6)",
+   "prueba": "auditoria_clima (18) · climaInicio.test (6)",
    "probado": "Sin ubicación no se pide a ciegas y dice qué falta; el administrador toma la ubicación del teléfono y el rancho queda con su origen; se pide de ese lugar en hora de aquí; de entrada hoy y mañana (para no llenar el inicio) y con un toque cuatro días, con mínima, máxima, probabilidad y milímetros de lluvia y viento; la helada va primero como aviso; sin señal enseña el guardado con su edad; Dirección lo ve sin botón para cambiar la ubicación; se quita del inicio y se regresa. Con un pronóstico de imitación: ninguna prueba llama al servicio real",
    "falta": "Verlo con el servicio real en un teléfono. Es Open-Meteo (el mismo de El día), no el SMN ni el INIFAP; cambiar de fuente necesita una función del servidor. Umbrales por cultivo; precio de mercado y costo por kilo junto al clima"
   },

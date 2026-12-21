@@ -890,6 +890,20 @@ html[data-tema="claro"] .num-btn:active{color:#241A04;}
 .clima-barra{display:block;width:70%;height:4px;border-radius:3px;background:var(--border);overflow:hidden}.clima-barra i{display:block;height:100%;border-radius:3px;background:#5AA0DC}
 .clima-chip-helada{display:inline-block;margin-top:3px;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;background:rgba(90,160,220,.2);color:#8CC4F0}
 html[data-tema="claro"] .clima-chip-helada{color:#1F5F96}
+.clima-hoy-dia span i{font-style:normal}
+.clima-dia .clima-chip-helada{border-radius:8px;line-height:1.2;padding:3px 5px;max-width:100%}
+/* Teléfono angosto (el de Luis mide unos 309 puntos, 21 dic): «Hoy» en dos pisos —el cielo y la temperatura arriba, lluvia y
+   viento abajo a todo lo ancho— porque lado a lado se encimaban; y el cielo en su propio renglón, sin el punto colgando. */
+@media (max-width:360px){
+  .clima-hoy{flex-wrap:wrap;gap:10px;padding:10px}
+  .clima-hoy-t{flex:1 1 0}
+  .clima-hoy-dia span{display:block}.clima-hoy-dia span i{display:none}
+  .clima-temp b{font-size:30px}
+  .clima-hoy-d{flex:1 1 100%;flex-direction:row;justify-content:space-between;text-align:left;gap:10px;padding-top:8px;border-top:1px solid var(--border)}
+  .clima-hoy-d div:last-child{text-align:right}
+  .clima-dias{gap:6px}.clima-dia{padding:8px 3px}
+  .clima-alerta{font-size:12.5px;padding:7px 8px}
+}
 .cielo{display:inline-block;width:30px;height:30px;flex:0 0 auto}.cielo.grande{width:54px;height:54px}
 .cielo-sol circle{fill:var(--accent);stroke:none}.cielo-sol line{stroke:var(--accent);stroke-width:2}
 .cielo-nube{stroke:var(--text);stroke-width:2;fill:rgba(160,175,190,.22)}g.cielo-nube line{fill:none}

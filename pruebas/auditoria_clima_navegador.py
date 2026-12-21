@@ -91,6 +91,20 @@ with sync_playwright() as p:
     D.evaluate("([p]) => localStorage.setItem('agro_clima_v1', JSON.stringify({ pronostico: p, guardadoEn: new Date().toISOString(), lat: 23.0, lon: -102.9 }))", [viejo])
     D.reload(); D.wait_for_timeout(3500)
     caso("un pronóstico guardado que ya no trae el día de hoy se vuelve a pedir, aunque diga que es de hace un rato", len(servicio["pedidos"]) > antes and "°" in clima(D).inner_text(), (len(servicio["pedidos"]) - antes, clima(D).inner_text()[:200]))
+    # 21 dic (captura de Luis): en su teléfono, de unos 309 puntos de ancho, «Hoy» se encimaba y la etiqueta de helada no cabía.
+    D.set_viewport_size({"width": 309, "height": 700}); D.wait_for_timeout(600)
+    medida = D.evaluate("""() => {
+      const c = document.querySelector('.card.clima'); if (!c) return { falta: 'tarjeta' };
+      const caja = (e) => e.getBoundingClientRect(), toca = (a, b) => !(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5);
+      const t = c.querySelector('.clima-hoy .clima-temp'), dia = c.querySelector('.clima-hoy-dia'), d = c.querySelector('.clima-hoy-d'), cc = caja(c);
+      const fuera = [...c.querySelectorAll('*')].filter(e => { const r = caja(e); return r.width > 0 && (r.right > cc.right + 1 || r.left < cc.left - 1); }).map(e => e.className).slice(0, 4);
+      const chips = [...c.querySelectorAll('.clima-dia .clima-chip-helada')].map(e => { const r = caja(e), p = caja(e.closest('.clima-dia')); return r.left >= p.left - 0.5 && r.right <= p.right + 0.5; });
+      return { encima: toca(caja(t), caja(d)) || toca(caja(dia), caja(d)), desborda: [...c.querySelectorAll('.clima-hoy-t, .clima-hoy-d, .clima-dia')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className), fuera, chips };
+    }""")
+    caso("en un teléfono angosto «Hoy» no se encima, nada se sale de la tarjeta y la etiqueta de helada cabe en su día", medida.get("encima") is False and not medida["desborda"] and not medida["fuera"] and all(medida["chips"]) and len(medida["chips"]) >= 1, medida)
+    D.screenshot(path="/tmp/clima_309.png", full_page=False, clip=None)
+    D.locator(".card.clima").screenshot(path="/tmp/clima_309.png")
+    D.set_viewport_size({"width": 390, "height": 820}); D.wait_for_timeout(300)
     caso("sin errores de la página", not errs, errs[:3])
     b.close()
 
