@@ -54,6 +54,8 @@ export const MOMENTO_DE = {
   "cortar estacas": "preparacion", surcar: "preparacion", "traer planta": "preparacion", "sacar semilla": "postcosecha", "sacar semilla de chile": "postcosecha",
   "llevar a vender o limpiar": "postcosecha", acarrear: "postcosecha", arpillar: "postcosecha", encostalar: "postcosecha",
   "acomodar ajo": "postcosecha", acomodar: "postcosecha", moler: "postcosecha", "pastura y ganado": "postcosecha",
+  // La bitácora para nómina (20 dic): trillar es cosechar; cribar es limpiar lo cosechado; desbrozar y escardar, el campo.
+  trillar: "cosecha", cribar: "postcosecha", desbrozar: "cultivo", escardar: "cultivo",
   descargar: "postcosecha", tumbar: "cosecha", marcar: "preparacion", "revisar el pozo": "cultivo", cargar: "postcosecha",   // Luis, 18 dic: moler el maíz es después de cosecharlo
 };
 // Lo que el campo trae y no es del cultivo: no se le pregunta momento a nadie.

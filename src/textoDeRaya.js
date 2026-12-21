@@ -36,6 +36,8 @@ const GENERALES = [
   [/\bTARIMA/, "Reparar tarimas", "mantenimiento"],
   [/^[VB]ATER[IÍ]A/, "Baterías", "mantenimiento"],
   [/^(ARREGLA|REPARA)(?! [CS]IN?TILLA)/, "Reparar", "mantenimiento"],
+  [/^FLETE DE CUADRILLA/, "Flete de cuadrilla", "general"], [/^SUPERVISAR CUADRILLA/, "Supervisar cuadrilla", "general"],
+  [/^MECANIC/, "Reparar maquinaria", "mantenimiento"], [/^SUPERVIS/, "Supervisar", "general"],   // la bitácora para nómina (MEC, SUP)
   [/PASTURA|^ORDE[NÑ]|^ALIMENTA (EL )?GANADO/, "Pastura y ganado", "ganado"],
   [/^C?H?O?FE?R+$|^CHOF|^COFER|^CHFER/, "Chofer", "general"],
   // Mover, arrimar o armar la maquinaria (Luis, 18 dic: en el Naranjo hay una bodega de implementos: «arrimar la
@@ -51,6 +53,13 @@ const GENERALES = [
 
 // Las actividades por su verbo. Nombre de siempre + momento cuando el verbo lo dice (`cicloAgricola.js` lo lee igual).
 const VERBOS = [
+  // El hule y la cintilla van antes que «aflojar» y «juntar» a secas (que son de la cosecha).
+  [/^AF[LR]OJA\w* (EL )?HULE/, "Aflojar hule"], [/^SACA\w* (EL )?HULE/, "Sacar hule"], [/^PON[EI]\w* (EL )?HULE/, "Poner hule"],
+  [/^JUNTA\w* (LA )?[CS]INTILLA/, "Juntar cintilla"], [/^[CS]INTILLA\b/, "Cintilla"],
+  [/^CUADRILLA\b/, "Cuadrilla"],
+  [/^DESHIERB/, "Deshierbe"], [/^DESBROZ/, "Desbrozar"], [/^SUBSOLE/, "Subsoleo"], [/^RASTREA/, "Rastreo"], [/^CULTIVAR?\b/, "Cultivar"],
+  [/^TRILLA/, "Trillar"], [/^CRIBA/, "Cribar"], [/^RIEGO\b|^REGAR\b/, "Riego"], [/^VOLTEA/, "Voltear"], [/^FUMIGA/, "Fumigar"], [/^ESCARDA/, "Escardar"],
+  [/^EMPACA/, "Empacar"], [/^LIMPIAR\b/, "Limpiar"],
   [/^AF[LR]OJ/, "Aflojar"],
   [/^DA?E?SCARGA/, "Descargar"],
   [/^TUMBA/, "Tumbar"],

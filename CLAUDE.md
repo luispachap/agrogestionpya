@@ -1063,6 +1063,21 @@ Usuarios reales de la app:
   al revisarlo y, si se lee con IA, viaja como contexto (`pedido.nota`, sin datos sensibles; si cambias `nucleo.ts` se
   vuelve a desplegar `interpretar-documento`). Los colores de la hoja NO se leen (en la raya de 2026 casi todos repiten lo
   escrito).
+- **`src/bitacoraNomina.js`: LA «BITÁCORA DE ACTIVIDADES PARA NÓMINA» (Luis, 20 dic: «Migue me mandó esto de la raya»).** El Excel
+  que el rancho lleva desde el 16 de noviembre de 2026 (la raya de antes acaba el 14): una hoja por semana («Nomina 19Dic26» =
+  el sábado en que se paga), un renglón por persona y TRES CORTES por día (T1, T2, T3) con actividad abreviada y lugar; a la
+  derecha sueldo, dispersión, efectivo, «Final» (el efectivo ya sin faltas), abono a préstamo y lo que debe; abajo, las
+  cuadrillas (unidades × valor por día, con su supervisor y su flete). `leerBitacoraNomina` devuelve lo mismo que
+  `leerRayaSemanal` y entra por el camino de las rayas (histórico → `costoRaya.js`; «Meter todo»). Cortes seguidos iguales
+  son un tramo; cada día pesa lo mismo y se reparte entre sus cortes escritos (`peso`, `corte`; el identificador del renglón
+  de costo lleva el corte). Costo de la semana = «Final» + lo dispersado, que aquí viene ESCRITO (`raya_pago.dispersion`:
+  manda sobre la lista firmada y sobre lo estimado). Las abreviaturas son las que dijo Luis (`ABREVIATURAS`: se vuelven la
+  frase que ya lee `textoDeRaya.js`; lo escrito queda en `escrito.comoVenia`); la que no está se queda como venía y se
+  avisa. Los lugares se pasan a como los escribe la raya (R4 = RA4, 51 = RA51, NAR1 = NARANJO1, WERO2 = GU2, WERO = GU1,
+  C2 = CA2, B1/B2 = BOD, ALL = GEN). Las cuadrillas entran SIN parcela (la hoja no la dice). La semana que todavía no acaba
+  no se lee; una que ya pasó y casi no trae días cuenta lo pagado sin día ni parcela, y se dice. La lista de la derecha
+  (otras personas con importe fijo) y la cuenta de la caja de esa hoja NO se leen: falta que el rancho diga qué son.
+  No crea pagos, préstamos ni actividades. El archivo real no va al repositorio. Prueba: `bitacoraNomina.test.js`.
 - **LA CIFRA DEL INICIO DICE DE CUÁNDO ES (Luis, 12 dic; `src/periodos.js`).** La utilidad del inicio del administrador sumaba
   todo lo registrado sin decirlo (con la raya de un año salió una pérdida de millones sin fecha). Ahora trae un selector:
   esta semana · semana pasada · este mes · mes pasado · 3 meses · este año · año pasado · todo lo registrado, y dice sus
