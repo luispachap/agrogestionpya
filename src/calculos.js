@@ -33,8 +33,10 @@ export const sumarDinero = (...montos) =>
 
 // Multiplica un precio por una cantidad y redondea al centavo.
 // Ej: precio por caja × número de cajas, tarifa de destajo × unidades.
+// El precio NO se redondea antes: 40,000 ml a $0.125 son $5,000, no $5,200 (redondearlo a $0.13 cobraba 4 % de más, y un
+// precio de menos de medio centavo salía en cero). Se redondea una vez, al final. `toPrecision` quita el error del punto flotante.
 export const multiplicarDinero = (monto, cantidad) =>
-  aPesos(Math.round(aCentavos(monto) * (parseFloat(cantidad) || 0)));
+  aPesos(Math.round(Number(((parseFloat(monto) || 0) * (parseFloat(cantidad) || 0) * 100).toPrecision(13))));
 
 // Reparte un monto entre varias partes según sus pesos relativos,
 // y le da el sobrante a la última para que la suma cuadre EXACTA.
@@ -50,15 +52,18 @@ export function repartirDinero(total, pesos) {
     // Sin pesos con que repartir: todo a la primera, para no perder centavos.
     return partes.map((_, i) => (i === 0 ? aPesos(totalCent) : 0));
   }
-  const res = [];
-  let repartido = 0;
-  for (let i = 0; i < partes.length - 1; i++) {
-    const c = Math.round(totalCent * (partes[i] / suma));
-    res.push(aPesos(c));
-    repartido += c;
+  // El sobrante es para la última parte QUE PESA: a quien no le toca nada no le cae un centavo.
+  let ultima = partes.length - 1;
+  while (ultima > 0 && !(partes[ultima] > 0)) ultima--;
+  const cent = partes.map((p, i) => (i === ultima ? 0 : Math.round(totalCent * (p / suma))));
+  cent[ultima] = totalCent - cent.reduce((s, c) => s + c, 0); // el resto, para que cuadre al centavo
+  // Un importe chico entre muchas partes (5 centavos entre 10): redondear cada una hacia arriba dejaba a la última en
+  // NEGATIVO. Entonces se redondea lo acumulado: ninguna parte cambia de signo y la suma sigue exacta.
+  if (cent[ultima] * totalCent < 0) {
+    let va = 0, antes = 0;
+    return partes.map(p => { va += p; const hasta = Math.round(totalCent * (va / suma)), c = hasta - antes; antes = hasta; return aPesos(c); });
   }
-  res.push(aPesos(totalCent - repartido)); // el resto, para que cuadre al centavo
-  return res;
+  return cent.map(aPesos);
 }
 
 // Formato de dinero para pantalla.
@@ -302,7 +307,10 @@ export function totalCosecha(cos) {
 // El sueldo del día se REPARTE en centavos enteros y el sobrante se le da a
 // la última parcela: así lo que se le carga a las parcelas suma exactamente
 // el sueldo que se le pagó, sin centavos perdidos ni inventados.
-export function calcularCostoManoObra(actividades, trabajadores) {
+//
+// Quien cobra POR HORA (`modalidadPago: "hora"`) devenga sólo sus horas (sueldo ÷ jornada × horas), igual que cuando checa:
+// antes, una actividad de 4 horas tecleada a mano le cargaba el día completo.
+export function calcularCostoManoObra(actividades, trabajadores, { horasJornada = 8 } = {}) {
   // Estructura: { "trabajadorId|fecha": [actividad, actividad, ...] }
   const porTrabajadorDia = {};
   (actividades || []).forEach(a => {
@@ -363,9 +371,10 @@ export function calcularCostoManoObra(actividades, trabajadores) {
     }
     const horasTotalesDelDia = acts.reduce((s, a) => s + a.horas, 0);
     if (horasTotalesDelDia <= 0) return;
-    const costoPorHora = sueldoDiario / horasTotalesDelDia;
+    const delDia = enCatalogo?.modalidadPago === "hora" ? multiplicarDinero(sueldoDiario / horasJornada, horasTotalesDelDia) : sueldoDiario;
+    const costoPorHora = delDia / horasTotalesDelDia;
     // El sueldo del día se reparte proporcional a las horas, al centavo.
-    const montos = repartirDinero(sueldoDiario, acts.map(a => a.horas));
+    const montos = repartirDinero(delDia, acts.map(a => a.horas));
     acts.forEach((a, i) => {
       const costo = montos[i];
       costoPorParcela[a.parcelaId] = sumarDinero(costoPorParcela[a.parcelaId] || 0, costo);
@@ -408,6 +417,9 @@ export const periodoEnPalabras = (desde, hasta) => {
   return `del ${ini} al ${fin}`;
 };
 export const diasConNombre = (fechas) => { const l = (fechas || []).map(diaConNombre).filter(Boolean); return l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`; };
+// El calendario con que se repartía su semana en ese renglón del historial (si no lo dice, el de hoy): pasar a alguien de
+// seis a cinco días no cambia lo que ya ganó.
+const conSuCalendario = (t, r) => (Array.isArray(r?.dias) && r.dias.length ? { ...t, diasAsistencia: r.dias } : t);
 const diasDelCalendario = (t) => (Array.isArray(t?.diasAsistencia) && t.diasAsistencia.length ? [...new Set(t.diasAsistencia.map(Number))].sort((a, b) => a - b) : DIAS_DE_SIEMPRE);
 // EL SALARIO DIARIO DE LEY (Luis, 23 nov): «el aguinaldo se calcula en base a salario semanal entre 7, ése es el
 // verdadero salario diario». La semana entre 7 es la base de aguinaldo, vacaciones, prima, finiquito y salario integrado.
@@ -437,14 +449,19 @@ export function conSueldoSemanal(persona) {
 export function sueldoVigente(trabajador, fecha) {
   if (!trabajador) return { sueldo: 0, origen: "sin_dato", estimado: true };
   // Quien cobra por semana: el día vale su parte de la semana (y se dice el promedio y la semana de donde salió).
-  const de = (r, origen, estimado) => { const sem = parseFloat(r.sueldo_semana) || 0;
-    return sem > 0 ? { sueldo: parteDelDia(sem, trabajador, fecha), promedio: promedioDeSemana(sem, trabajador), deLey: diarioDeLey(sem), semana: sem, origen, estimado } : { sueldo: parseFloat(r.sueldo_dia) || 0, origen, estimado }; };
+  const de = (r, origen, estimado) => { const sem = parseFloat(r.sueldo_semana) || 0, con = conSuCalendario(trabajador, r);
+    return sem > 0 ? { sueldo: parteDelDia(sem, con, fecha), promedio: promedioDeSemana(sem, con), deLey: diarioDeLey(sem), semana: sem, origen, estimado } : { sueldo: parseFloat(r.sueldo_dia) || 0, origen, estimado }; };
   const hist = (trabajador.historialSueldo || []).filter(h => h && h.desde).sort((a, b) => (a.desde < b.desde ? -1 : 1));
   if (hist.length > 0 && fecha) {
     let vigente = null;
     for (const h of hist) if (h.desde <= fecha) vigente = h;
     if (vigente) return de(vigente, "historial", false);
     const antes = parseFloat(hist[0].anterior);
+    // Si antes también cobraba por semana, se conserva la SEMANA: de ahí sale su salario diario de ley (÷ 7). Sin esto, una
+    // fecha anterior al primer renglón usaba la parte del día (÷ 6) como base de aguinaldo y vacaciones: 17 % de más. El
+    // renglón del alta no la traía: ahí el sueldo de antes es el mismo, así que su semana también.
+    const semAntes = parseFloat(hist[0].anteriorSemana) || (hist[0].anteriorSemana === undefined && antes === (parseFloat(hist[0].sueldo_dia) || 0) ? parseFloat(hist[0].sueldo_semana) || 0 : 0);
+    if (semAntes > 0) return de({ sueldo_semana: semAntes, dias: hist[0].anteriorDias || hist[0].dias }, "anterior_conocido", true);
     if (antes > 0) return { sueldo: antes, origen: "anterior_conocido", estimado: true };
   }
   return de(trabajador, "catalogo_actual", true);
@@ -455,7 +472,7 @@ export function sueldoVigente(trabajador, fecha) {
 export function sueldoDeAlta(persona, hoy) {
   const s = parseFloat(persona && persona.sueldo_dia) || 0, sem = parseFloat(persona && persona.sueldo_semana) || 0;
   if (!persona || !(s > 0) || (persona.historialSueldo || []).length > 0) return persona;
-  return { ...persona, historialSueldo: [{ desde: hoy, sueldo_dia: s, anterior: s, ...(sem > 0 ? { sueldo_semana: sem } : {}) }] };
+  return { ...persona, historialSueldo: [{ desde: hoy, sueldo_dia: s, anterior: s, ...(sem > 0 ? { sueldo_semana: sem, anteriorSemana: sem, dias: diasDelCalendario(persona) } : {}) }] };
 }
 
 // Al cambiarle el sueldo a alguien se ANOTA el cambio: desde qué día, cuánto,
@@ -468,7 +485,13 @@ export function anotarCambioDeSueldo(antes, despues, hoy) {
   const hist = [...(despues.historialSueldo || antes.historialSueldo || [])];
   // Dos cambios el mismo día (una corrección de dedo) son uno solo.
   const mismoDia = hist.findIndex(h => h.desde === hoy);
-  const renglon = { desde: hoy, sueldo_dia: nuevo, anterior: mismoDia >= 0 ? hist[mismoDia].anterior : viejo, ...(semNuevo > 0 ? { sueldo_semana: semNuevo } : {}) };
+  const renglon = { desde: hoy, sueldo_dia: nuevo, anterior: mismoDia >= 0 ? hist[mismoDia].anterior : viejo,
+    ...(semNuevo > 0 ? { sueldo_semana: semNuevo, dias: diasDelCalendario(despues) } : {}),
+    // Lo que ganaba por semana antes del cambio, y con qué calendario (cero = no cobraba por semana).
+    ...(mismoDia >= 0 ? { ...(hist[mismoDia].anteriorSemana !== undefined ? { anteriorSemana: hist[mismoDia].anteriorSemana } : {}), ...(hist[mismoDia].anteriorDias ? { anteriorDias: hist[mismoDia].anteriorDias } : {}) }
+      : semViejo > 0 ? { anteriorSemana: semViejo, anteriorDias: diasDelCalendario(antes) } : semNuevo > 0 ? { anteriorSemana: 0 } : {}) };
+  // Un renglón de antes que no decía con qué calendario se repartía: era el que tenía hasta hoy.
+  if (semViejo > 0) hist.forEach((h, i) => { if (h.desde < hoy && parseFloat(h.sueldo_semana) > 0 && !h.dias) hist[i] = { ...h, dias: diasDelCalendario(antes) }; });
   if (mismoDia >= 0) hist[mismoDia] = renglon; else hist.push(renglon);
   return { ...despues, historialSueldo: hist };
 }

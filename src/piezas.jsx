@@ -195,7 +195,8 @@ export function reporteParcela(data, parcelaId) {
   const comprasP = (data.compras || []).filter(c => c.estado === "aprobada" && c.parcelaId === parcelaId);
   const costoActs = acts.reduce((s, a) => s + costoActividad(a), 0);
   const costoEgresos = egresosP.reduce((s, e) => s + e.monto, 0);
-  const costoCompras = comprasP.reduce((s, c) => s + c.monto, 0);
+  // La mercancía de una compra no es costo de la parcela hasta que se usa (la misma regla del cierre de mes).
+  const costoCompras = sumarDinero(comprasP.map(c => estadoDeCompra(c, data.almacen?.recibidas || []).gasto || 0));
   const total = costoActs + costoEgresos + costoCompras;
   const mo = acts.reduce((s, a) => s + (a.costoMO || 0), 0);
   const ins = acts.reduce((s, a) => s + (a.costoInsumos || 0), 0);

@@ -125,7 +125,10 @@ export function semanaDe({ trabajador, desde, hasta, hoy, devengado = [], activi
     const acts = actividades.filter(a => !a._deEventos && a.registradoPor?.id === trabajador.id && a.fecha === fecha && (Number(a.costoMO) || 0) > 0);
     const aus = ausencias.find(e => e.datos.trabajadorId === trabajador.id && e.fecha === fecha);
     const base = { fecha, leToca: leToca(trabajador, fecha) };
-    if (dev.length > 0) return { ...base, estado: "trabajo", origen: "checador", monto: sumarDinero(dev.map(d => d.monto)), minutos: dev.reduce((s, d) => s + (d.minutos || 0), 0), provisional: dev.some(d => d.provisional), evs: dev.flatMap(d => d.partes.flatMap(p => p.evs)) };
+    // Un destajo NO es su día: si además hay una actividad tecleada con su día (y no checó), se le deben las dos cosas, y
+    // así las cuenta también el costo. Antes el destajo tapaba al día: se le pagaba de menos y las dos cuentas no cuadraban.
+    const soloDestajo = dev.length > 0 && acts.length > 0 && dev.every(d => (d.partes || []).length > 0 && d.partes.every(p => p.modalidad === "destajo"));
+    if (dev.length > 0) return { ...base, estado: "trabajo", origen: "checador", monto: sumarDinero(dev.map(d => d.monto), soloDestajo ? acts.map(a => a.costoMO) : []), minutos: dev.reduce((s, d) => s + (d.minutos || 0), 0), provisional: dev.some(d => d.provisional), evs: dev.flatMap(d => d.partes.flatMap(p => p.evs)) };
     if (acts.length > 0) return { ...base, estado: "trabajo", origen: "actividad", monto: sumarDinero(acts.map(a => a.costoMO)), minutos: null, evs: [] };
     if (aus) {
       const v = sueldoVigente(trabajador, fecha);

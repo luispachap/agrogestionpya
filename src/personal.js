@@ -20,7 +20,7 @@ import { leToca, porCalendario } from "./pagos.js";
 export const CONCEPTOS_PERSONAL = {
   permiso: "Permiso pagado", descanso: "Descanso pagado", justificada: "Ausencia justificada que se paga",
   espera: "Espera por instrucciones", traslado: "Traslado", mantenimiento: "Mantenimiento o limpieza general",
-  inactividad: "Inactividad confirmada", otra: "Otra causa", encargado: "Día de un encargado sin actividad registrada",
+  vacaciones: "Vacaciones de quien todavía no tiene cuenta de prestaciones", inactividad: "Inactividad confirmada", otra: "Otra causa", encargado: "Día de un encargado sin actividad registrada",
   por_aclarar: "Tiempo por aclarar",
 };
 export const POLITICAS = {
@@ -50,7 +50,11 @@ export function baseDePersonas({ partes = [], actividades = [] }) {
 //   personas     trabajadores y encargados (éstos con `_tipo: "encargado"`)
 //   partes       mano de obra del checador, completa (con y sin parcela)
 //   ausencias    eventos `ausencia` vigentes
-export function pagadoSinActividad({ personas = [], partes = [], actividades = [], ausencias = [], hoy }) {
+//   sinCuenta    de quién NO se puede calcular su cuenta de prestaciones (le falta la fecha de ingreso, o su ficha dice que
+//                no genera). Sus vacaciones no se fueron generando como costo, así que cuentan el día que se pagan: si no,
+//                era dinero que se entregaba y no aparecía en ningún costo.
+export const ultimoDiaDe = (p) => p?.fechaBaja || (p?.activo === false ? p?.fuera?.desde || String(p?._actualizado || "").slice(0, 10) : "") || "";
+export function pagadoSinActividad({ personas = [], partes = [], actividades = [], ausencias = [], hoy, sinCuenta = new Set() }) {
   const items = [], sinSueldo = [];
   const porId = new Map(personas.map(p => [p.id, p]));
   const conTrabajo = new Set(partes.map(p => `${p.trabajadorId}|${p.fecha}`));
@@ -63,7 +67,7 @@ export function pagadoSinActividad({ personas = [], partes = [], actividades = [
   for (const e of ausencias) {
     const k = `${e.datos.trabajadorId}|${e.fecha}`; conAusencia.add(k);
     // Vacaciones: se pagan en su semana, pero su costo ya se fue generando como prestación. Aquí no entran.
-    if (!e.datos.paga || e.datos.clase === "vacaciones" || conTrabajo.has(k)) continue;
+    if (!e.datos.paga || (e.datos.clase === "vacaciones" && !sinCuenta.has(e.datos.trabajadorId)) || conTrabajo.has(k)) continue;
     const p = porId.get(e.datos.trabajadorId); if (!p) continue;
     const v = sueldoVigente(p, e.fecha);
     if (!(v.sueldo > 0)) { sinSueldo.push({ personaId: p.id, nombre: p.nombre, fecha: e.fecha }); continue; }
@@ -79,7 +83,9 @@ export function pagadoSinActividad({ personas = [], partes = [], actividades = [
   for (const e of personas) {
     if (e._tipo !== "encargado" || !(e.calendario || []).length) continue;
     const primero = e.calendario.map(p => p.desde).filter(Boolean).sort()[0];
-    for (let f = primero, n = 0; f && f <= hoy && n < 1500; f = sumarDias(f, 1), n++) {
+    // Hasta su último día: a quien ya no trabaja aquí no se le sigue cargando su día aunque nadie haya apagado su calendario.
+    const ultimo = ultimoDiaDe(e), tope = ultimo && ultimo < hoy ? ultimo : hoy;
+    for (let f = primero; f && f <= tope; f = sumarDias(f, 1)) {
       const k = `${e.id}|${f}`;
       if (!porCalendario(e, f) || !leToca(e, f) || conTrabajo.has(k) || conAusencia.has(k)) continue;
       const v = sueldoVigente(e, f);

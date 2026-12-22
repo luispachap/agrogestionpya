@@ -600,7 +600,7 @@ test("el_sueldo_de_la_semana_entre_seis_suma_exacto_la_semana_y_no_deja_centavos
 
 test("el_sueldo_de_la_semana_queda_en_su_historial_desde_el_alta_y_al_cambiarlo", () => {
   const alta = sueldoDeAlta_s(conSueldoSemanal_s({ id: "t1", sueldo_semana: 3500 }), "2026-11-16");
-  assert.deepEqual(alta.historialSueldo, [{ desde: "2026-11-16", sueldo_dia: 583.33, anterior: 583.33, sueldo_semana: 3500 }]);
+  assert.deepEqual(alta.historialSueldo, [{ desde: "2026-11-16", sueldo_dia: 583.33, anterior: 583.33, sueldo_semana: 3500, anteriorSemana: 3500, dias: [1, 2, 3, 4, 5, 6] }]);
   const sube = anotarCambioDeSueldo_s(alta, conSueldoSemanal_s({ ...alta, sueldo_semana: 3600 }), "2026-12-07");
   assert.equal(sube.historialSueldo.length, 2); assert.equal(sube.historialSueldo[1].sueldo_semana, 3600); assert.equal(sube.historialSueldo[1].sueldo_dia, 600);
   assert.equal(sueldoVigente_s(sube, "2026-11-21").sueldo, 583.35, "noviembre se queda con el sueldo de noviembre");

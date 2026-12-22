@@ -165,7 +165,7 @@ test("el_uso_que_no_fue_de_produccion_no_se_le_carga_a_ninguna_parcela", () => {
   const cuotas = [...cuotasT, { maquinariaId: "m-tractor", fecha: "2026-11-18", parcelaId: "", esBodega: true, cultivoBodega: "__general__", costoMaq: 1000 }, { maquinariaId: "m-tractor", fecha: "2026-11-19", parcelaId: "", esBodega: true, cultivoBodega: "Ajo", costoMaq: 1000 }];
   const [r] = mesT({ cuotas });
   // real 7,000 contra 6,000 aplicados: 1,000 de diferencia. Parcelas 4/6, bodega de ajo 1/6, uso general 1/6.
-  assert.equal(r.diferencia, 1000); assert.equal(r.repartido, 666.67); assert.equal(r.noProduccion, 166.67); assert.equal(r.pendiente, 166.66); assert.ok(r.cuadra);
+  assert.equal(r.diferencia, 1000); assert.equal(r.repartido, 666.67); assert.equal(r.noProduccion, 166.66); assert.equal(r.pendiente, 166.67); assert.ok(r.cuadra);
   assert.equal(r.usoProductivo, 5000); assert.equal(r.usoNoProductivo, 1000);
   const f = fuenteVehiculos([r]);
   assert.equal(f.detalleNoProduccion[0].categoria, "maquinaria_no_productiva"); assert.equal(f.detalleNoProduccion[0].general, true);

@@ -46,7 +46,9 @@ export function costoDelMes({ mes, desde: d0 = "", hasta: h0 = "", parcelas = []
   const pon = (id, monto) => { if (id && monto) dir.set(id, sumarDinero(dir.get(id) || 0, monto)); };
   for (const a of actividades) if (enMes(a.fecha)) pon(a.parcelaId, Number(a.costoTotal) || 0);
   for (const e of egresos) if (enMes(e.fecha)) pon(e.parcelaId, Number(e.monto) || 0);
-  for (const c of compras) if (c.estado === "aprobada" && enMes(c.fecha)) pon(c.parcelaId, Number(c.monto) || 0);
+  // De una compra del personal PARA una parcela, sólo lo que no es mercancía del almacén: la mercancía es inventario y le
+  // llega a la parcela al usarse. Cargarla completa la contaba dos veces (al comprarla y al consumirla).
+  for (const c of compras) if (c.estado === "aprobada" && enMes(c.fecha)) pon(c.parcelaId, estadoDeCompra(c, recibidas).gasto || 0);
   // AJUSTES DE VALUACIÓN: un consumo cuyo costo se supo o cambió después (una compra recibida sin precio, una compra capturada
   // tarde). Van al mes del consumo y a su parcela, como renglón aparte: el consumo original no se toca.
   const ajPorParcela = new Map(); let ajOtros = 0;
@@ -87,9 +89,9 @@ export function costoDelMes({ mes, desde: d0 = "", hasta: h0 = "", parcelas = []
   let comprasAlmacen = 0, comprasPorValuar = 0;
   const gen = (k, m) => { if (!m) return; const x = porCat.get(k) || { categoria: k, monto: 0, n: 0 }; x.monto = sumarDinero(x.monto, m); x.n++; porCat.set(k, x); };
   for (const c of compras) {
-    if (c.estado !== "aprobada" || !enMes(c.fecha) || c.parcelaId) continue;
+    if (c.estado !== "aprobada" || !enMes(c.fecha)) continue;
     const e = estadoDeCompra(c, recibidas);
-    gen("compras_personal", e.gasto || 0); comprasAlmacen = sumarDinero(comprasAlmacen, e.inventario); comprasPorValuar = sumarDinero(comprasPorValuar, e.porValuar);
+    if (!c.parcelaId) gen("compras_personal", e.gasto || 0); comprasAlmacen = sumarDinero(comprasAlmacen, e.inventario); comprasPorValuar = sumarDinero(comprasPorValuar, e.porValuar);
   }
   // Del almacén, lo que no fue a una parcela ni a un vehículo: uso general, mermas y faltantes, y ajustes de valuación sin parcela.
   gen("almacen_uso_general", sumarDinero(consumosGenerales.filter(c => enMes(c.fecha)).map(c => Number(c.costo) || 0)));

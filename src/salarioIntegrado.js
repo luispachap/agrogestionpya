@@ -32,7 +32,7 @@
 //  Una percepción que se deja de dar NO se borra: se le pone `hasta`, para
 //  que un cálculo con fecha anterior siga saliendo igual.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, sueldoVigente } from "./calculos.js";
 
 export const PERIODOS = { dia: { nombre: "por día", dias: 1 }, semana: { nombre: "por semana", dias: 7 }, mes: { nombre: "por mes", dias: 30 }, anio: { nombre: "por año", dias: 365 } };
 export const CLASES_PERCEPCION = { bono: "Bono o gratificación", despensa: "Despensa o ayuda para alimentos", habitacion: "Habitación o ayuda de renta", transporte: "Ayuda de transporte", comision: "Comisión", premio: "Premio de asistencia o puntualidad", especie: "Prestación en especie", otra: "Otra percepción" };
@@ -99,7 +99,10 @@ export function integrar({ cond, diario, n, fecha, persona = null, remuneracione
   if (cond.fijo) {
     const dias = (remuneraciones || []).filter(r => r.fecha <= fecha).slice(-DIAS_VARIABLE);
     if (dias.length) {
-      const prom = sumarDinero(dias.map(d => d.monto)) / dias.length, extra = prom - diario;
+      const prom = sumarDinero(dias.map(d => d.monto)) / dias.length;
+      // Se compara contra lo que se le PAGA por día trabajado, no contra su salario diario de ley: quien cobra por semana gana
+      // semana ÷ 6 cada día y su base es semana ÷ 7. Restar la base hacía pasar esa diferencia por ingreso variable (17 % de más).
+      const v = persona ? sueldoVigente(persona, fecha) : null, extra = prom - (v?.semana ? Math.max(diario, v.promedio) : diario);
       if (extra > 0.005) {
         pon("variable:registrado", "Lo que ganó por encima de su sueldo por día", extra, `promedio de ${centavos(prom)} en sus últimos ${dias.length} días trabajados (${dias[0].fecha} a ${dias[dias.length - 1].fecha}), menos su sueldo por día`);
         if (dias.length < DIAS_VARIABLE) falta.push(`lo variable sale de sólo ${dias.length} día${dias.length === 1 ? "" : "s"} trabajado${dias.length === 1 ? "" : "s"}; la ley pide ${DIAS_VARIABLE}`);

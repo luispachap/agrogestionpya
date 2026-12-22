@@ -41,7 +41,7 @@ import { ausenciasDe, semanaDe, pagosA, saldosDePrestamos, paraGuardarPrestamo, 
 // Lo que se paga y no es una actividad en una parcela, las prestaciones y el cierre de la semana.
 import { baseDePersonas, pagadoSinActividad, fuentePersonal, fuentePrestaciones, fuenteBajas, fuenteBonos, fuenteSocios } from "./personal.js";
 import { renglonesDeSocios } from "./cuentaSocios.js";
-import { T_DETERMINADA, T_PAGO_PRESTACION, cuentaDe as cuentaDePrestaciones, renglonesAlCosto, determinadasRepetidas, T_SALDO_INICIAL, remuneracionesDe } from "./prestaciones.js";
+import { T_DETERMINADA, T_PAGO_PRESTACION, cuentaDe as cuentaDePrestaciones, renglonesAlCosto, determinadasRepetidas, T_SALDO_INICIAL, remuneracionesDe, condicionesDe } from "./prestaciones.js";
 import { dondeEstoy, marcaDesdeSuTelefono, reglasDeGps, puedeChecarConGps } from "./gps.js";
 import { prestamosDe } from "./prestamos.js";
 import { bonosDe, renglonesDeBonos } from "./bonos.js";
@@ -585,7 +585,7 @@ function normalizeData(d) {
   // Calcular el costo de mano de obra en vivo usando la fórmula:
   // sueldoDiario / horasTotalesDelDia × horasEnEstaActividad
   // Sin tocar el campo costoMO original — si la actividad ya lo tenía guardado, se respeta.
-  const { desglosePorParcela: __mo } = calcularCostoManoObra(actsBase, fix.trabajadores || []);
+  const { desglosePorParcela: __mo } = calcularCostoManoObra(actsBase, fix.trabajadores || [], { horasJornada: ajusteVigente(Array.isArray(fix.eventos) ? fix.eventos : [], "horas_jornada").valor });
   // Indexar el desglose por actividadId para enriquecer cada actividad
   const moPorActividad = {};
   Object.values(__mo).forEach(lista => {
@@ -650,11 +650,17 @@ function normalizeData(d) {
   // descansos, esperas, el día de un encargado) y las prestaciones que se van
   // generando. Nacen como costo indirecto, cada uno con su causa y su regla.
   const __hoy = today();
-  const __personas = (fix.trabajadores || []).map(t => ({ ...t, _tipo: "planta" })).concat((fix.encargados || []).map(e => ({ ...e, _tipo: "encargado" })));
+  // Quien ya terminó, con su último día: por su baja registrada, o por «ya no trabaja aquí» en su ficha. Lo que generó hasta
+  // ese día se conserva (antes, marcar a alguien como que ya no trabaja le borraba lo generado, también de los meses pasados).
+  const __bajasYa = bajasDe(fix.eventos.filter(e => e.tipo === T_BAJA));
+  const __conSalida = (p) => { const f = __bajasYa.get(p.id)?.datos.fecha || p.fechaBaja || (p.activo === false ? p.fuera?.desde : ""); return f && f !== p.fechaBaja ? { ...p, fechaBaja: f } : p; };
+  const __personas = (fix.trabajadores || []).map(t => ({ ...t, _tipo: "planta" })).concat((fix.encargados || []).map(e => ({ ...e, _tipo: "encargado" }))).map(__conSalida);
   const __aus = ausenciasDe(fix.eventos);
   const __base = baseDePersonas({ partes: __moEv.partes, actividades: __unaMo.actividades });
   const __regla = {}; ["permiso", "descanso", "justificada", "espera", "traslado", "mantenimiento", "inactividad", "otra", "encargado", "prestaciones"].forEach(k => { __regla[k] = ajusteVigente(fix.eventos, `ind_${k}`).valor; });
-  fix.personalIndirecto = pagadoSinActividad({ personas: __personas, partes: __moEv.partes, actividades: __unaMo.actividades, ausencias: __aus, hoy: __hoy });
+  __regla.vacaciones = __regla.prestaciones;   // las vacaciones de quien no tiene cuenta siguen la regla de las prestaciones
+  fix.personalIndirecto = pagadoSinActividad({ personas: __personas, partes: __moEv.partes, actividades: __unaMo.actividades, ausencias: __aus, hoy: __hoy,
+    sinCuenta: new Set(__personas.filter(p => { const c = condicionesDe(p); return c.sinPrestaciones || c.falta.length > 0; }).map(p => p.id)) });
   // Desde cuándo lleva la cuenta el sistema: el primer día con algo registrado. Lo generado antes es obligación, no costo de un periodo que aquí no se llevó.
   let __inicio = __hoy;
   for (const e of fix.eventos) if (e.fecha && e.fecha < __inicio) __inicio = e.fecha;

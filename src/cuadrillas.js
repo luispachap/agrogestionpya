@@ -375,7 +375,9 @@ export function manoDeObra(eventos, trabajadores, { desde, hasta, hoy, ahora } =
       } else {
         // Vino (checó entrada) pero no se sabe cuánto tiempo: su día se devenga, y
         // NO se le carga a ninguna parcela hasta que alguien cierre su jornada.
-        misPartes.push({ trabajadorId, fecha, parcelaId: null, actividad: null, modalidad: "dia", minutos: null, monto: v.sueldo, evs: unicos(mios.flatMap(evsDe)), estimado: v.estimado === true, provisional: false, sinHoras: true });
+        // Si una persona ya decidió cómo se paga ese día, vale su decisión («las horas trabajadas» no se saben: queda completo).
+        const dec = decisiones.get(k), factor = dec?.datos.pago === "medio" ? 0.5 : dec?.datos.pago === "ninguno" ? 0 : 1;
+        misPartes.push({ trabajadorId, fecha, parcelaId: null, actividad: null, modalidad: "dia", minutos: null, monto: Math.round(v.sueldo * factor * 100) / 100, evs: unicos([...mios.flatMap(evsDe), dec?.id]), estimado: v.estimado === true, provisional: false, sinHoras: true });
       }
       if (dest.length > 0) avisos.push({ clase: "dia_y_destajo", trabajadorId, fecha, dice: "Ese día tiene su pago por día Y un destajo. Si sólo cobra por destajo, hay que decirlo en su ficha." });
     }
@@ -473,6 +475,19 @@ export function unaSolaManoDeObra(actividades, partes) {
     total = sumarDinero(total, era);
     return { ...a, costoMO: 0, costoTotal: (Number(a.costoTotal) || 0) - era, _noCuenta: { monto: era, dice: "Ese día su mano de obra ya salió del checador: lo tecleado aquí no se cuenta otra vez." } };
   });
+  // CHECÓ, NADIE LO ASIGNÓ, Y ALGUIEN TECLEÓ QUÉ HIZO: es el mismo día. Cuánto se le debe lo dicen sus marcas (y la decisión
+  // de cómo se paga, si la hay); la actividad tecleada dice DÓNDE fue. Antes el costo tomaba el día completo aunque se le
+  // fuera a pagar medio, y lo pagado y el costo no eran iguales.
+  const sueltos = new Map(), conLugar = new Set();
+  for (const p of partes || []) { if (p.modalidad === "destajo") continue; const k = `${p.trabajadorId}|${p.fecha}`; if (tieneDestino(p)) conLugar.add(k); else sueltos.set(k, sumarDinero(sueltos.get(k) || 0, p.monto)); }
+  const porDia = new Map();
+  salen.forEach((a, i) => { const k = `${a?.trabajadorId || a?.registradoPor?.id}|${a?.fecha}`; if (!a || a._deEventos || !sueltos.has(k) || conLugar.has(k) || !((Number(a.costoMO) || 0) > 0)) return; if (!porDia.has(k)) porDia.set(k, []); porDia.get(k).push(i); });
+  for (const [k, idx] of porDia) {
+    const debe = sueltos.get(k), eran = idx.map(i => Number(salen[i].costoMO) || 0);
+    if (Math.abs(sumarDinero(eran) - debe) < 0.005) continue;
+    const son = repartirDinero(debe, eran);
+    idx.forEach((i, n) => { const a = salen[i]; salen[i] = { ...a, costoMO: son[n], costoTotal: sumarDinero(Number(a.costoTotal) || 0, -eran[n], son[n]), _moTecleada: eran[n] }; });
+  }
   return { actividades: salen, total, cuantas: dobles.size };
 }
 export function capturasDobles(actividades, partes) {
