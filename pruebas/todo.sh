@@ -9,6 +9,7 @@ echo "── 2/4 · la base armada desde cero y atacada directo"; npm run test:b
 printf "   la función del servidor que pide la lectura con IA (sin red, sin gasto): "; node --test pruebas/funcion_ia.test.mjs 2>&1 | grep -E "^# (pass|fail)" | tr "\n" " "; echo
 printf "   la función que le pide a la IA entender un mensaje (sin red, sin gasto): "; node --test pruebas/funcion_entender.test.mjs 2>&1 | grep -E "^# (pass|fail)" | tr "\n" " "; echo
 printf "   la función que le pide a la IA su opinión del expediente de una parcela (sin red, sin gasto): "; node --test pruebas/funcion_opinion.test.mjs 2>&1 | grep -E "^# (pass|fail)" | tr "\n" " "; echo
+printf "   la función que lee la foto de un papel con IA (sin red, sin gasto): "; node --test pruebas/funcion_papel.test.mjs 2>&1 | grep -E "^# (pass|fail)" | tr "\n" " "; echo
 printf "   la función que pasa al SAT la descarga masiva (sin red, sin e.firma de verdad): "; node --test pruebas/funcion_sat.test.mjs 2>&1 | grep -E "^# (pass|fail)" | tr "\n" " "; echo
 printf "   el respaldo de punta a punta, en local (dos servidores de base de datos de verdad): "; if ls /usr/lib/postgresql/*/bin/initdb >/dev/null 2>&1 && id postgres >/dev/null 2>&1; then sh pruebas/respaldo_local/ensayo.sh > /tmp/agro-ensayo.log 2>&1 && echo "$(grep -c "^PASA" /tmp/agro-ensayo.log) comprobaciones pasan" || { grep "^FALLA" /tmp/agro-ensayo.log; echo "   ^^^ FALLÓ el ensayo local del respaldo"; exit 1; }; else echo "no se corrió (esta máquina no tiene PostgreSQL)"; fi
 echo "── 3/4 · compilación"; npm run build 2>&1 | grep -E "modules|built"
