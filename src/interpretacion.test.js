@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { necesitaIA, pedidoDeHoja, sinDatosSensibles, hojasDeLectura, aprendidoDeLectura, revisarLectura, resultadoConIA, metricasDeIA, costoMaximo, enDolares, estadoDelPresupuesto } from "./interpretacion.js";
+import { necesitaIA, pedidoDeHoja, sinDatosSensibles, hojasDeLectura, aprendidoDeLectura, revisarLectura, resultadoConIA, metricasDeIA, costoMaximo, enDolares, hastaEnDolares, estadoDelPresupuesto } from "./interpretacion.js";
 import { recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, bandejaDe, proponer } from "./importacion.js";
 
 const CTX = { inicio: "2026-11-20", rfcsPropios: [], egresos: [], historico: [], trabajadores: [{ id: "t1", nombre: "Ana López Ruiz" }], encargados: [], proveedores: [], maquinaria: [{ id: "m1", nombre: "Tractor 3" }], parcelas: [], documentos: [], aprendidos: [] };
@@ -109,6 +109,7 @@ test("se_sabe_cuanto_costo_cada_documento_y_cuantos_leyo_bien_la_ia", () => {
 
 test("el_costo_maximo_se_dice_antes_de_gastar_y_el_presupuesto_se_dice_en_palabras", () => {
   assert.equal(costoMaximo("economico", { imagenes: 1 }), 11450); assert.equal(costoMaximo("superior", { imagenes: 1 }), 229000, "el superior aparta veinte veces más");
+  assert.equal(hastaEnDolares(11450), "$0.02", "«hasta» nunca dice menos de lo que puede costar"); assert.equal(hastaEnDolares(229000), "$0.23"); assert.equal(hastaEnDolares(7450), "$0.0075");
   assert.equal(enDolares(7450), "$0.0075"); assert.equal(enDolares(4000000), "$4.00"); assert.equal(enDolares(0), "$0");
   const p = estadoDelPresupuesto({ tope: 4000000, gastado: 1250000, apartado: 50000, lecturas: 310 });
   assert.equal(p.queda, 2700000); assert.equal(p.agotado, false); assert.match(p.dice, /Autorizado \$4\.00 · gastado \$1\.25 en 310 lectura\(s\) · queda \$2\.70/);

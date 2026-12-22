@@ -32,6 +32,8 @@ export const NIVELES = { economico: "Económico", superior: "Superior (más caro
 export const PRECIOS = { economico: { modelo: "claude-haiku-5-5", entrada: 0.10, salida: 0.50, maxSalida: 20000 }, superior: { modelo: "claude-sonnet-5-6", entrada: 2, salida: 10, maxSalida: 20000 } };
 export const costoMaximo = (nivel, { imagenes = 0, caracteres = 0 } = {}) => { const p = PRECIOS[nivel] || PRECIOS.economico; return Math.ceil((2500 + imagenes * 12000 + Math.ceil(caracteres / 2)) * p.entrada + p.maxSalida * p.salida); };
 export const enDolares = (microusd) => { const d = (Number(microusd) || 0) / 1e6; return d === 0 ? "$0" : d < 0.01 ? `$${(Math.ceil(d * 1e4 - 1e-9) / 1e4).toFixed(4)}` : `$${d.toFixed(2)}`; };
+// Para decir «hasta $…»: se redondea hacia ARRIBA, para que nunca se gaste más de lo que se dijo.
+export const hastaEnDolares = (microusd) => { const d = (Number(microusd) || 0) / 1e6; return d < 0.01 ? enDolares(microusd) : `$${(Math.ceil(d * 100 - 1e-9) / 100).toFixed(2)}`; };
 
 /* ════════════ 1 · ¿ESTE DOCUMENTO NECESITA IA? ════════════ */
 // Devuelve null (no la necesita, o no se puede) o { modo, porque }.

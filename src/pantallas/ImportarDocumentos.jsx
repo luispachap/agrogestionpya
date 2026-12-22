@@ -7,7 +7,7 @@ import { ESTADOS as ESTADOS_DOC, CLASES as CLASES_DOC, CAMPOS_DE, NOMBRE_DE_CAMP
 import { leerHojaDeEnvios, resumenDeEnvios } from "../hojaDeEnvios.js";
 import { abrirArchivo, originalDe, guardarPropuesta, leerPropuesta, olvidarPropuesta, imagenParaIA, paginasParaIA, pedirInterpretacion, leerPresupuestoIA, expandirZips, pedirAlSat } from "../importador.js";
 import { conexionSat, mesPasado, revisarPeriodo, claveDeSolicitud, NOMBRE_DE_TIPO, deBase64 } from "../satDescarga.js";
-import { sinDatosSensibles, NIVELES as NIVELES_IA, necesitaIA, pedidoDeHoja, pedidoDeTexto, resultadoConIA, metricasDeIA, costoMaximo, enDolares, estadoDelPresupuesto, NOMBRE_DE_RESULTADO } from "../interpretacion.js";
+import { sinDatosSensibles, NIVELES as NIVELES_IA, necesitaIA, pedidoDeHoja, pedidoDeTexto, resultadoConIA, metricasDeIA, costoMaximo, enDolares, hastaEnDolares, estadoDelPresupuesto, NOMBRE_DE_RESULTADO } from "../interpretacion.js";
 import { entenderHoja, fecharRaya, anotarDocumento } from "../importacion.js";
 import { CLASES_DE_CLAVE, catalogoDeClaves, listaDeClaves, aprenderClave, relacionDeRenglon, decirRelacion, clavesPorPreguntar, usoDeClaves, referenciasDeClaves, sugerenciasDe, parecidasDe, decirFuente, CLASE_REFERENCIA, ligarParcela, ligasDeParcelas, TIPOS_DE_LIGA } from "../claves.js";
 import { fuentesPorDia, cotejar } from "../cotejo.js";
@@ -650,7 +650,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
         </div>
         {candidatos.length > 0 && <div className="card">
           <div className="card-title">Documentos que podrían leerse con IA ({candidatos.length})</div>
-          <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Son los que los lectores gratuitos no pudieron: fotos, escaneos y hojas desordenadas. Leerlos todos con el nivel económico costaría, a lo más, {enDolares(costoDeCandidatos)}. Nada se manda si no lo pides.</div>
+          <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Son los que los lectores gratuitos no pudieron: fotos, escaneos y hojas desordenadas. Leerlos todos con el nivel económico costaría, a lo más, {hastaEnDolares(costoDeCandidatos)}. Nada se manda si no lo pides.</div>
           <div className="acc-row"><button disabled={!!avance || !pe.seSabe || pe.agotado} onClick={() => leerVariosConIA(candidatos)}>Leer con IA los {candidatos.length}</button></div>
         </div>}
         {mi.filas.length > 0 && <div className="card">
@@ -799,8 +799,8 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
             <div className="text-sm">{otraVez ? "Ahora la app ya lee las listas de nómina con todas sus columnas: se puede volver a leer." : ya ? "¿No quedó bien? Se puede intentar con el nivel superior, que lee mejor y cuesta unas veinte veces más." : `${nec.porque} Se puede mandar a leer con IA.`}</div>
             <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>{pe.dice}</div>
             <div className="acc-row">
-              {(!ya || otraVez) && <button disabled={leyendoIA || !pe.seSabe || pe.agotado} onClick={() => leerEsteConIA("economico")}>{leyendoIA ? "Leyendo…" : `Leer con IA (hasta ${enDolares(costoMaximo("economico", tam))})`}</button>}
-              {ya && ya.nivel !== "superior" && <button disabled={leyendoIA || !pe.seSabe || pe.agotado} onClick={() => leerEsteConIA("superior")}>{leyendoIA ? "Leyendo…" : `Intentar con el nivel superior (hasta ${enDolares(costoMaximo("superior", tam))})`}</button>}
+              {(!ya || otraVez) && <button disabled={leyendoIA || !pe.seSabe || pe.agotado} onClick={() => leerEsteConIA("economico")}>{leyendoIA ? "Leyendo…" : `Leer con IA (hasta ${hastaEnDolares(costoMaximo("economico", tam))})`}</button>}
+              {ya && ya.nivel !== "superior" && <button disabled={leyendoIA || !pe.seSabe || pe.agotado} onClick={() => leerEsteConIA("superior")}>{leyendoIA ? "Leyendo…" : `Intentar con el nivel superior (hasta ${hastaEnDolares(costoMaximo("superior", tam))})`}</button>}
             </div>
           </div>); })()}
         {dice && <div className="text-sm" style={{ color: "var(--red)", margin: "8px 0" }}>{dice}</div>}
