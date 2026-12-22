@@ -46,7 +46,7 @@ export function jornadaDe({ fecha, indicaciones = [], eventos = [], incidencias 
   const avances = avancesDe(eventos).filter(a => a.dia === fecha);
   const trabajoDe = (id) => {
     const m = new Map();
-    for (const t of tramos) { if (t.trabajadorId !== id || !(t.parcelaId || t.vehiculoId)) continue; const k = `${t.parcelaId || ""}|${t.vehiculoId || ""}|${t.actividad || ""}`, x = m.get(k) || { parcelaId: t.parcelaId || null, vehiculoId: t.vehiculoId || null, donde: t.parcelaId ? nombreDe(parcelas, t.parcelaId) : t.vehiculo || "un vehículo", actividad: t.actividad || "", minutos: 0, sinSaber: false, corriendo: false };
+    for (const t of tramos) { if (t.trabajadorId !== id || !(t.parcelaId || t.vehiculoId || t.bodega)) continue; const k = `${t.parcelaId || ""}|${t.vehiculoId || ""}|${t.bodega || ""}|${t.actividad || ""}`, x = m.get(k) || { parcelaId: t.parcelaId || null, vehiculoId: t.vehiculoId || null, donde: t.parcelaId ? nombreDe(parcelas, t.parcelaId) : t.bodega ? (t.bodega === "__general__" ? "la bodega" : `la bodega (${t.bodega})`) : t.vehiculo || "un vehículo", actividad: t.actividad || "", minutos: 0, sinSaber: false, corriendo: false };
       if (t.minutos == null) x.sinSaber = true; else x.minutos += t.minutos; if (t.corriendo) x.corriendo = true; m.set(k, x); }
     return [...m.values()];
   };
@@ -88,7 +88,7 @@ export function jornadaDe({ fecha, indicaciones = [], eventos = [], incidencias 
   }
   // Tiempo en el rancho sin asignar a nada: está «por aclarar» en Equipos de trabajo. Aquí sólo se cuenta.
   const porAclarar = new Map();
-  for (const t of tramos) { if (t.parcelaId || t.vehiculoId || t.causa) continue; porAclarar.set(t.trabajadorId, (porAclarar.get(t.trabajadorId) || 0) + (t.minutos || 0)); }
+  for (const t of tramos) { if (t.parcelaId || t.vehiculoId || t.bodega || t.causa) continue; porAclarar.set(t.trabajadorId, (porAclarar.get(t.trabajadorId) || 0) + (t.minutos || 0)); }
   const delDia = (incidencias || []).filter(x => x && !x.cancelado && x.fecha === fecha);
   const n = (e) => tareas.filter(t => t.estado === e).length;
   return {

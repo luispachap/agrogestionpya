@@ -6,6 +6,7 @@ import { CLASES_DE_SALIDA, ORDEN_DE_CLASES, nombreDeClase, claseDeSalida, revisa
 import { Ic } from "../icons.jsx";
 import { fmt, estaCancelado, vivos } from "../calculos";
 import { today, estiloCancelado, SelloCancelado, BotonCancelar, EditorRegistro } from "../piezas.jsx";
+import { enUso } from "../facilidad.js";
 
 /* ════════════ ENCARGADO — CAJA CHICA ════════════ */
 function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
@@ -107,7 +108,7 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
               <div className="form-group"><label className="form-label">¿De qué parcela?</label>
                 <select className="inp" aria-label="De qué parcela" value={form.parcelaId || ""} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value }))}>
                   <option value="">Escoge la parcela…</option>
-                  {(data.parcelas || []).map(p => <option key={p.id} value={p.id}>{p.nombre}{p.cultivo ? ` · ${p.cultivo}` : ""}</option>)}
+                  {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}{p.cultivo ? ` · ${p.cultivo}` : ""}</option>)}
                 </select>
               </div>
             )}
@@ -172,7 +173,7 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
                       <option value="">¿Qué fue?</option>{ORDEN_DE_CLASES.filter(k => k !== "otro").map(k => <option key={k} value={k}>{CLASES_DE_SALIDA[k].nombre}</option>)}
                     </select>
                     {r.clase === "gasto_parcela" && <select className="inp" style={{ marginTop: 4 }} aria-label={`Parcela de ${c.concepto}`} value={r.parcelaId || ""} onChange={ev => setResolver(x => ({ ...x, [c.id]: { ...r, parcelaId: ev.target.value } }))}>
-                      <option value="">Escoge la parcela…</option>{(data.parcelas || []).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                      <option value="">Escoge la parcela…</option>{enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                     </select>}
                     {r.clase && <button className="btn btn-sm" style={{ marginTop: 4 }} onClick={() => clasificar(c)}>Guardar qué fue</button>}
                   </div>;

@@ -7,6 +7,7 @@ import { registrarCuadrilla, registrarTraslado, integrantesConocidos, yaTieneTra
 import { catalogoEn as catalogoDeActividades } from "../actividades.js";
 import { fmt, fmtN } from "../calculos";
 import { today, AvisoReentrada, quienDe } from "../piezas.jsx";
+import { enUso } from "../facilidad.js";
 
 // Las cuadrillas eventuales: quiénes vinieron hoy, a qué parcela, a hacer qué,
 // cómo cobran y cómo llegaron. Una captura por cuadrilla y actividad.
@@ -87,7 +88,7 @@ function CuadrillasDelDia({ data, add, upd, session, onClose }) {
             {form.cuadrillaId === "__otra__" && <input className="inp" aria-label="Nombre de la cuadrilla" placeholder="¿Cómo se le conoce?" value={form.otra} onChange={e => pon({ otra: e.target.value })} style={{ marginBottom: 12 }} />}
             {form.cuadrillaId !== "__ind__" && <div className="form-group"><label className="form-label" htmlFor="cq-resp">Responsable</label><input id="cq-resp" className="inp" placeholder="Quién viene a cargo" value={form.responsable} onChange={e => pon({ responsable: e.target.value })} /></div>}
             <select className="inp" aria-label="Parcela" value={form.parcelaId} onChange={e => pon({ parcelaId: e.target.value })} style={{ marginBottom: 8 }}>
-              <option value="">¿En qué parcela?</option>{(data.parcelas || []).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              <option value="">¿En qué parcela?</option>{enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
             </select>
             {form.parcelaId && <AvisoReentrada data={data} parcelaId={form.parcelaId} />}
             <select className="inp" aria-label="Qué hicieron" value={form.actividad} onChange={e => pon({ actividad: e.target.value })}>

@@ -48,7 +48,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
   const hoy = fechaLocal(), quien = { id: session.id, nombre: session.nombre, rol: session.role };
   const sello = () => ({ quien, cuando: new Date().toISOString(), fecha: hoy });
   const puedeEditar = session.role === "admin", veDinero = ["admin", "dueno", "finanzas"].includes(session.role);
-  const parcelas = data.parcelas || [], ranchos = data.ranchos || [];
+  const parcelas = useMemo(() => (data.parcelas || []).filter(p => p && p.activo !== false), [data.parcelas]), ranchos = data.ranchos || [];
   const limites = useMemo(() => limitesDe(data.eventos || []), [data.eventos]);
   const resumen = useMemo(() => resumenDelMapa(parcelas, limites), [parcelas, limites]);
 

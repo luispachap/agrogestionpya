@@ -9,7 +9,7 @@ import { NOMBRE_DE_FLUJO, DESTINOS_DE_INSUMO, insumosPorClasificar, comprasQuiza
 import { pendientesDeCaja } from "../caja.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, saldoCredito, vivos, delRancho } from "../calculos";
-import { rotuloDeParcela } from "../facilidad.js";
+import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { resultadoDe, flujoDe, MESES, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useCiclosDelRancho } from "../piezas.jsx";
 import { cicloDeIngreso } from "../ciclosDelRancho.js";
 
@@ -123,7 +123,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
             <div className="form-group"><label className="form-label">Parcela de origen (opcional)</label>
               <select className="inp" value={ingForm.parcelaId} onChange={e => setIngForm(f => ({ ...f, parcelaId: e.target.value }))}>
                 <option value="">Sin asignar a parcela</option>
-                {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
+                {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
               </select>
             </div>
             {ingForm.categoria === "venta_cosecha" && dispVenta && dispVenta.total > 0 && (
@@ -188,7 +188,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
             <div className="form-group"><label className="form-label">Parcela / cultivo afectado (opcional)</label>
               <select className="inp" value={egForm.parcelaId} onChange={e => setEgForm(f => ({ ...f, parcelaId: e.target.value }))}>
                 <option value="">Gasto general del rancho</option>
-                {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
+                {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
               </select>
             </div>
             {(data.maquinaria || []).length > 0 && !egForm.parcelaId && (

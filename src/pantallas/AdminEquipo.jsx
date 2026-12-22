@@ -1,6 +1,7 @@
 // La pantalla «AdminEquipo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar, preguntar } from "../avisar.js";
+import { avisar, preguntar, pedirTexto } from "../avisar.js";
+import { dejarDeUsar, volverAUsar } from "../facilidad.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { revisarAlta } from "../acceso.js";
@@ -93,7 +94,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
         {tab === "planta" && (
           <input className="inp" placeholder="Buscar trabajador..." value={busqP} onChange={e => setBusqP(e.target.value)} style={{ marginBottom: 10 }} />
         )}
-        {tab === "planta" && data.trabajadores.filter(t => !busqP.trim() || (t.nombre || "").toLowerCase().includes(busqP.trim().toLowerCase()) || (t.rol || "").toLowerCase().includes(busqP.trim().toLowerCase())).map(t => {
+        {tab === "planta" && data.trabajadores.filter(t => t.activo !== false).filter(t => !busqP.trim() || (t.nombreCompleto || "").toLowerCase().includes(busqP.trim().toLowerCase()) || (t.nombre || "").toLowerCase().includes(busqP.trim().toLowerCase()) || (t.rol || "").toLowerCase().includes(busqP.trim().toLowerCase())).map(t => {
           const acts = (data.actividadesContables || data.actividades).filter(a => a.registradoPor?.id === t.id);
           const mo = acts.reduce((s, a) => s + a.costoMO, 0);
           const bons = data.bonificaciones.filter(b => b.trabajadorId === t.id).reduce((s, b) => s + b.monto, 0);
@@ -104,23 +105,41 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
               <div className="li-icon"><Ic e={ci[t.categoria] || "👤"} /></div>
               <div className="li-body">
                 <div className="li-title">{t.nombre}{t.cabo ? <span style={{ color: "var(--accent)", fontSize: 11, marginLeft: 6 }}>· CABO</span> : null}</div>
+                {(t.nombreCompleto || t.correo) && <div className="li-sub">{[t.nombreCompleto, t.correo].filter(Boolean).join(" · ")}</div>}
                 <div className="li-sub">{nombreDeCategoria(t.categoria)}{t.codigoNomina ? ` · ${t.codigoNomina}` : ""} · {Number(t.sueldo_semana) > 0 ? `${fmt(t.sueldo_semana)}/semana · ` : ""}{Number(t.sueldo_dia) > 0 ? `${fmt(t.sueldo_dia)}/día` : "falta su sueldo"} · {String(t.pin ?? "").trim() ? `PIN ${t.pin}` : "sin PIN"}</div>
                 <div className="li-sub">{acts.length} actividades · Bonif: {fmt(bons)}{prestamoSaldo > 0 ? <span style={{ color: "var(--gold)" }}> · 💸 Debe {fmt(prestamoSaldo)}</span> : null}</div>
               </div>
               <div className="li-right" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
                 <div className="li-val">{fmt(mo + bons)}</div>
                 <div style={{ display: "flex", gap: 6 }}>
-                  <button className="btn-ghost" style={{ padding: 2, fontSize: 13 }} aria-label={`Editar la ficha de ${t.nombre}`} onClick={() => setEditItem({ seccion: "trabajadores", registro: t, titulo: t.nombre, campos: [["nombre", "Nombre", "text"], ["fechaIngreso", "Fecha de ingreso", "date"], ["codigoNomina", "Código nómina", "text"], ["categoria", "Categoría", "select", [{ v: "jornalero", l: "general" }, { v: "tractorista", l: "tractorista" }, { v: "dronero", l: "dronero" }, { v: "maquinista", l: "maquinista" }, { v: "supervisor", l: "supervisor" }, { v: "especialista", l: "especialista" }]], ["sueldo_semana", "Sueldo por semana (si cobra por semana: el de por día sale solo)", "number"], ["sueldo_dia", "Sueldo por día", "number"], ["retencion_pct", "Retención (%, 0 = íntegro)", "number"], ["pin", "PIN de acceso", "text"], ["ranchoId", "Rancho de siempre", "select", [{ v: "", l: "— sin rancho de siempre —" }, ...(data.ranchos || []).map(r => ({ v: r.id, l: r.nombre }))]], ["checaConGps", "¿Checa desde su teléfono, con su ubicación?", "select", [{ v: "", l: "No: checa en el aparato del encargado" }, { v: "si", l: "Sí (un encargado liga su teléfono)" }]]] })}><Ic e="✏️" /></button>
+                  <button className="btn-ghost" style={{ padding: 2, fontSize: 13 }} aria-label={`Editar la ficha de ${t.nombre}`} onClick={() => setEditItem({ seccion: "trabajadores", registro: t, titulo: t.nombre, campos: [["nombre", "Nombre (como se le dice)", "text"], ["nombreCompleto", "Nombre completo (como va en un pagaré o un recibo)", "text"], ["correo", "Correo", "text"], ["fechaIngreso", "Fecha de ingreso", "date"], ["codigoNomina", "Código nómina", "text"], ["categoria", "Categoría", "select", [{ v: "jornalero", l: "general" }, { v: "tractorista", l: "tractorista" }, { v: "dronero", l: "dronero" }, { v: "maquinista", l: "maquinista" }, { v: "supervisor", l: "supervisor" }, { v: "especialista", l: "especialista" }]], ["sueldo_semana", "Sueldo por semana (si cobra por semana: el de por día sale solo)", "number"], ["sueldo_dia", "Sueldo por día", "number"], ["retencion_pct", "Retención (%, 0 = íntegro)", "number"], ["pin", "PIN de acceso", "text"], ["ranchoId", "Rancho de siempre", "select", [{ v: "", l: "— sin rancho de siempre —" }, ...(data.ranchos || []).map(r => ({ v: r.id, l: r.nombre }))]], ["checaConGps", "¿Checa desde su teléfono, con su ubicación?", "select", [{ v: "", l: "No: checa en el aparato del encargado" }, { v: "si", l: "Sí (un encargado liga su teléfono)" }]]] })}><Ic e="✏️" /></button>
                   <button className="btn-ghost" style={{ padding: 2, fontSize: 13, opacity: t.cabo ? 1 : 0.35 }} title="Nombrar cabo (puede pasar lista de sus compañeros)" onClick={() => {
                     if (!t.cabo && !window.confirm(`¿Nombrar cabo a ${t.nombre}? Desde su propio acceso podrá pasar lista y registrar los días de sus compañeros.`)) return;
                     upd("trabajadores", { ...t, cabo: !t.cabo });
                   }}><Ic e="📋" /></button>
+                  <button className="btn-ghost" aria-label={`${t.nombre} ya no trabaja aquí`} title="Ya no trabaja aquí" style={{ padding: 2, fontSize: 13 }} onClick={async () => {
+                    const motivo = await pedirTexto(`¿${t.nombre} ya no trabaja aquí? Deja de salir en las listas (tabla del día, pase de lista, pagos de las semanas que vienen) y ya no entra con su PIN. Lo que ya trabajó y lo que debe sigue contando. Si quieres, di por qué:`, "Ya no trabaja aquí");
+                    if (motivo == null) return;
+                    const r = dejarDeUsar(t, { motivo, quien: session, hoy: today() }); if (r.ok) { upd("trabajadores", r.registro); avisar(`${t.nombre} ya no sale en las listas. Está al final de esta lista, en «Ya no trabajan aquí», por si regresa. Si le toca finiquito, se hace en Pagos al personal → Prestaciones.`); }
+                  }}><Ic e="🚪" /></button>
                   <button className="btn-ghost" aria-label={`Borrar a ${t.nombre}`} style={{ padding: 2, fontSize: 13, color: "var(--red)" }} onClick={() => { if (window.confirm(`¿Borrar a ${t.nombre}?\n\nSus días ya registrados dejarán de contar en los costos y la nómina. Si sólo ya no trabaja aquí, mejor no lo borres.\n\nQueda anotado en la bitácora.`)) del("trabajadores", t.id); }}><Ic e="🗑" /></button>
                 </div>
               </div>
             </div>
           );
         })}
+        {tab === "planta" && data.trabajadores.some(t => t.activo === false) && (
+          <div className="card" aria-label="Personas que ya no trabajan aquí" style={{ marginTop: 10 }}>
+            <div className="card-title">Ya no trabajan aquí ({data.trabajadores.filter(t => t.activo === false).length})</div>
+            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>No salen en las listas ni entran con su PIN. Lo que trabajaron y lo que deben sigue contando.</div>
+            {data.trabajadores.filter(t => t.activo === false).map(t => (
+              <div key={t.id} className="list-item">
+                <div className="li-body"><div className="li-title">{t.nombre}</div><div className="li-sub">{t.fuera?.desde ? `Desde el ${t.fuera.desde}` : ""}{t.fuera?.motivo ? ` · ${t.fuera.motivo}` : ""}{t.fuera?.por ? ` · lo dijo ${t.fuera.por}` : ""}</div></div>
+                <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`${t.nombre} volvió a trabajar aquí`} onClick={() => { const r = volverAUsar(t, { quien: session, hoy: today() }); if (r.ok) upd("trabajadores", r.registro); }}>Volvió</button>
+              </div>
+            ))}
+          </div>
+        )}
         {tab === "externos" && (
           <>
             <div className="text-xs text-muted mb-3" style={{ padding: "4px 0" }}>
@@ -174,7 +193,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
                   </div>}
                 </div>
                 <div style={{ display: "flex", gap: 6 }}>
-                  <button className="btn-ghost" style={{ padding: 4, fontSize: 14 }} onClick={() => setEditItem({ seccion: "encargados", registro: e, titulo: e.nombre, campos: [["nombre", "Nombre", "text"], ["pin", "PIN de acceso", "text"], ["sueldo_dia", "Sueldo por día", "number"], ["fechaIngreso", "Fecha de ingreso", "date"]] })}><Ic e="✏️" /></button>
+                  <button className="btn-ghost" style={{ padding: 4, fontSize: 14 }} onClick={() => setEditItem({ seccion: "encargados", registro: e, titulo: e.nombre, campos: [["nombre", "Nombre (como se le dice)", "text"], ["nombreCompleto", "Nombre completo (como va en un pagaré o un recibo)", "text"], ["correo", "Correo", "text"], ["pin", "PIN de acceso", "text"], ["sueldo_dia", "Sueldo por día", "number"], ["fechaIngreso", "Fecha de ingreso", "date"]] })}><Ic e="✏️" /></button>
                   <button className="btn-ghost" style={{ padding: 4, fontSize: 14, color: "var(--red)" }} onClick={() => del("encargados", e.id)}><Ic e="🗑" /></button>
                 </div>
               </div>

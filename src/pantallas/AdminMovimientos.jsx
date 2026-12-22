@@ -6,6 +6,7 @@ import { costoAFinanzas } from "../almacen.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, vivos } from "../calculos";
 import { nombreEjecutorAct, Foto } from "../piezas.jsx";
+import { enUso } from "../facilidad.js";
 
 /* ════════════ ADMIN — PANEL DE MOVIMIENTOS ════════════ */
 function AdminMovimientos({ data, add, upd, del, setInv }) {
@@ -99,7 +100,7 @@ function AdminMovimientos({ data, add, upd, del, setInv }) {
         <div className="form-group" style={{ marginBottom: 10 }}>
           <select className="inp" value={parcelaFiltro} onChange={e => setParcelaFiltro(e.target.value)}>
             <option value="">Todas las parcelas</option>
-            {data.parcelas.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre}</option>)}
+            {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre}</option>)}
           </select>
         </div>
         <div className="pill-group">

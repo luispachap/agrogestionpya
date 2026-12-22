@@ -7,6 +7,7 @@ import { presenciasDe } from "../checador.js";
 import { catalogoEn as catalogoDeActividades } from "../actividades.js";
 import { Ic } from "../icons.jsx";
 import { today, getSugerencia, rangoSemanaNomina } from "../piezas.jsx";
+import { enUso } from "../facilidad.js";
 
 /* ════════════ PASE DE LISTA SEMANAL ════════════ */
 /* Cuadrícula trabajadores × días: se palomea quién vino, en cualquier momento de
@@ -161,7 +162,7 @@ function PaseLista({ data, add, upd, session, onClose }) {
             <div className="form-group"><label className="form-label">Parcela donde trabajaron</label>
               <select className="inp" value={cap.parcelaId} onChange={e => setCap(c => ({ ...c, parcelaId: e.target.value }))}>
                 <option value="">Elegir…</option>
-                {(data.parcelas || []).map(p => <option key={p.id} value={p.id}>{p.nombre}{p.cultivo ? ` · ${p.cultivo}` : ""}</option>)}
+                {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}{p.cultivo ? ` · ${p.cultivo}` : ""}</option>)}
               </select>
             </div>
             <div className="inp-row">

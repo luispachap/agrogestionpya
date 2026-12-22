@@ -5,7 +5,7 @@ import { unico } from "../calculos.js";
 import { useState, useEffect } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos";
-import { coincide, subDeParcela, ultimaDe } from "../facilidad.js";
+import { coincide, subDeParcela, ultimaDe, enUso } from "../facilidad.js";
 import { today, mesActual, getSugerencia, UNIDADES_COSECHA, registrarCosecha, rangoSiembra, siembraEnFecha, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, Foto, nombreDeCategoria, CUADRILLAS_SOLO_EN_SU_PANTALLA, AVISO_CUADRILLAS } from "../piezas.jsx";
 
 // TODAS las siembras de una parcela cuyo rango cubre una fecha (pueden ser varias
@@ -249,7 +249,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose, parc
             <div className="big-sub">Selecciona dónde se trabajó</div>
             {(() => { const u = ultimaDe(data.actividades, data.parcelas, form.ejecutorId); return <IgualQueLaUltima ultima={u} onUsar={() => { setForm(f => ({ ...f, parcelaId: u.parcelaId, cultivoBodega: "", tipo: u.tipo })); setPaso(3); }} />; })()}
             <BuscarEnLista lista={data.parcelas} valor={busca} onCambio={setBusca} que="la parcela" />
-            {data.parcelas.filter(p => (p.clave || "") !== "BOD" && !(p.nombre || "").toUpperCase().includes("BODEGA") && coincide(busca, p.nombre, subDeParcela(p, data.ranchos))).map(p => {
+            {enUso(data.parcelas).filter(p => (p.clave || "") !== "BOD" && !(p.nombre || "").toUpperCase().includes("BODEGA") && coincide(busca, p.nombre, subDeParcela(p, data.ranchos))).map(p => {
               const sug = getSugerencia(p, mesActual());
               return (
                 <div key={p.id} className={`parcela-card${form.parcelaId === p.id ? " active" : ""}`} onClick={() => { setForm(f => ({ ...f, parcelaId: p.id, cultivoBodega: "" })); setPaso(3); }}>

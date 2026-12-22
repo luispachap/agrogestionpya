@@ -45,7 +45,7 @@ export function celdasDelDia(eventos, { fecha }) {
     if (!esInicio) continue;                     // los fines al acabar un corte son parte de la celda, no la cambian
     for (const id of e.datos.trabajadorIds || []) {
       const k = `${id}|${e.datos.corte}`, ya = celdas.get(k);
-      const valor = e.tipo === TIPO_ASIGNACION ? { parcelaId: e.datos.parcelaId || null, vehiculoId: e.datos.vehiculoId || null, ...(e.datos.vehiculoId ? { vehiculo: e.datos.vehiculo || "", beneficiaId: e.datos.beneficiaId || null } : {}), actividad: e.datos.actividad } : null;
+      const valor = e.tipo === TIPO_ASIGNACION ? { parcelaId: e.datos.parcelaId || null, vehiculoId: e.datos.vehiculoId || null, ...(e.datos.vehiculoId ? { vehiculo: e.datos.vehiculo || "", beneficiaId: e.datos.beneficiaId || null } : {}), ...(e.datos.bodega ? { bodega: e.datos.bodega } : {}), actividad: e.datos.actividad } : null;
       celdas.set(k, { valor, ev: e.id, por: e.quien?.nombre || "", capturado: e.capturado, historial: [...(ya ? [{ valor: ya.valor, por: ya.por, capturado: ya.capturado }, ...ya.historial] : [])] });
     }
   }
@@ -56,7 +56,7 @@ export const valorDe = (celdas, trabajadorId, corteId) => celdas.get(`${trabajad
 // ese día hasta un instante, de cualquier pantalla, si fue una asignación hecha fuera de la tabla.
 const cambiosDelDia = (eventos, fecha) => vigentes(eventos).filter(e => (e.tipo === TIPO_ASIGNACION || e.tipo === TIPO_FIN) && e.fecha === fecha)
   .sort((a, b) => a.cuando.localeCompare(b.cuando) || String(a.capturado || "").localeCompare(String(b.capturado || "")) || a.id.localeCompare(b.id));
-const valorDeAsignacion = (e) => ({ parcelaId: e.datos.parcelaId || null, vehiculoId: e.datos.vehiculoId || null, ...(e.datos.vehiculoId ? { vehiculo: e.datos.vehiculo || "", beneficiaId: e.datos.beneficiaId || null } : {}), actividad: e.datos.actividad, desde: e.cuando, ev: e.id });
+const valorDeAsignacion = (e) => ({ parcelaId: e.datos.parcelaId || null, vehiculoId: e.datos.vehiculoId || null, ...(e.datos.vehiculoId ? { vehiculo: e.datos.vehiculo || "", beneficiaId: e.datos.beneficiaId || null } : {}), ...(e.datos.bodega ? { bodega: e.datos.bodega } : {}), actividad: e.datos.actividad, desde: e.cuando, ev: e.id });
 export function asignadoFuera(eventos, { fecha, trabajadorId, instante, cambios = null }) {
   const l = (cambios || cambiosDelDia(eventos, fecha)).filter(e => e.cuando <= instante && (e.datos.trabajadorIds || []).includes(trabajadorId));
   const u = l[l.length - 1];
@@ -69,17 +69,18 @@ function cambioFueraDentro(cambios, { trabajadorId, desde, hasta }) {
   return u.tipo === TIPO_ASIGNACION ? valorDeAsignacion(u) : { terminado: true, desde: u.cuando, ev: u.id };
 }
 
-// Un pincel: una actividad en una parcela, o manejando un vehículo (y, si se dice, para qué parcela fue).
-export const llaveDePincel = (v) => [v?.parcelaId || "", v?.vehiculoId || "", v?.beneficiaId || "", v?.actividad || ""].join("|");
+// Un pincel: una actividad en una parcela, en la bodega (de un cultivo o general), o manejando un vehículo (y, si se
+// dice, para qué parcela fue). La bodega va en el lugar de la parcela con «b:» para que las llaves de antes no cambien.
+export const llaveDePincel = (v) => [v?.parcelaId || (v?.bodega ? `b:${v.bodega}` : ""), v?.vehiculoId || "", v?.beneficiaId || "", v?.actividad || ""].join("|");
 export const mismoPincel = (a, b) => !!a && !!b && llaveDePincel(a) === llaveDePincel(b);
 
 // Pintar una celda (o varias personas en el mismo corte). Devuelve los eventos a guardar.
-export function pintar({ eventos, trabajadorIds, fecha, corteId, cortes, parcelaId, vehiculoId = null, vehiculo = "", beneficiaId = null, actividad, quien, capturado, azar, semanaCerrada = false }) {
+export function pintar({ eventos, trabajadorIds, fecha, corteId, cortes, parcelaId, vehiculoId = null, vehiculo = "", beneficiaId = null, bodega = "", actividad, quien, capturado, azar, semanaCerrada = false }) {
   if (semanaCerrada) return { ok: false, dice: "Esa semana ya está cerrada. Para pintar hay que reabrirla (con motivo)." };
   const i = (cortes || []).findIndex(c => c.id === corteId);
   if (i < 0) return { ok: false, dice: "Ese corte no existe." };
   const c = cortes[i], sig = cortes[i + 1] || null;
-  const r = asignar({ trabajadorIds, parcelaId: vehiculoId ? null : parcelaId, vehiculoId, vehiculo, beneficiaId: vehiculoId ? beneficiaId : null, actividad, desde: instanteDeCorte(fecha, c.desde), fecha, quien, capturado, azar });
+  const r = asignar({ trabajadorIds, parcelaId: vehiculoId || bodega ? null : parcelaId, vehiculoId: bodega ? null : vehiculoId, vehiculo, beneficiaId: vehiculoId && !bodega ? beneficiaId : null, bodega, actividad, desde: instanteDeCorte(fecha, c.desde), fecha, quien, capturado, azar });
   if (!r.ok) return r;
   const evs = [{ ...r.evento, datos: { ...r.evento.datos, corte: c.id } }];
   // El fin del corte: si el siguiente no empieza ahí mismo, siempre; si empieza ahí, sólo para quien lo tiene vacío.

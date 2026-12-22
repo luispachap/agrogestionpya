@@ -1,6 +1,8 @@
 // La pantalla «AdminParcelas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar, preguntar } from "../avisar.js";
+import { avisar, preguntar, pedirTexto } from "../avisar.js";
+import { dejarDeUsar, volverAUsar } from "../facilidad.js";
+import { fechaLocal } from "../calculos.js";
 import { unico, revisarRancho, revisarParcela, usoDeParcela } from "../calculos.js";
 import { useState, useEffect, useRef } from "react";
 import { DE_FABRICA as ACTIVIDADES_DE_FABRICA } from "../actividades.js";
@@ -42,7 +44,7 @@ const nombreUbicacion = (codigo) => {
 };
 
 /* ════════════ ADMIN PARCELAS (ranchos + parcelas + fotos + ciclo fenológico) ════════════ */
-function AdminParcelas({ data, add, upd, del, onBack }) {
+function AdminParcelas({ data, add, upd, del, onBack, session }) {
   const [mapaSel, setMapaSel] = useState(null); // {lat, lng, titulo, aplicar(la, ln)}
   const [tab, setTab] = useState("lista");
   const [editId, setEditId] = useState(null);
@@ -95,9 +97,9 @@ function AdminParcelas({ data, add, upd, del, onBack }) {
           {data.ranchos.map(r => (
             <div key={r.id} className="card">
               <div className="flex-b mb-3">
-                <div><div className="font-bold font-syne" style={{ fontSize: 16 }}><Ic e="🏡" /> {r.nombre}</div><div className="text-xs text-muted">{Number(r.hectareas) > 0 ? `${fmtN(r.hectareas)} ha` : "faltan sus hectáreas"} · {data.parcelas.filter(p => p.ranchoId === r.id).length} parcelas</div></div>
+                <div><div className="font-bold font-syne" style={{ fontSize: 16 }}><Ic e="🏡" /> {r.nombre}</div><div className="text-xs text-muted">{Number(r.hectareas) > 0 ? `${fmtN(r.hectareas)} ha` : "faltan sus hectáreas"} · {data.parcelas.filter(p => p.ranchoId === r.id && p.activo !== false).length} parcelas</div></div>
               </div>
-              {data.parcelas.filter(p => p.ranchoId === r.id).map(p => {
+              {data.parcelas.filter(p => p.ranchoId === r.id && p.activo !== false).map(p => {
                 const costo = sumarDinero((data.actividadesContables || data.actividades || []).filter(a => a.parcelaId === p.id).map(a => a.costoTotal || 0));
                 return (
                   <div key={p.id} className="list-item" onClick={() => setEditId(p.id)} style={{ cursor: "pointer" }}>
@@ -112,6 +114,18 @@ function AdminParcelas({ data, add, upd, del, onBack }) {
               })}
             </div>
           ))}
+          {data.parcelas.some(p => p.activo === false) && (
+            <div className="card" aria-label="Parcelas que ya no se trabajan">
+              <div className="card-title">Ya no se trabajan ({data.parcelas.filter(p => p.activo === false).length})</div>
+              <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Ya no salen en las listas para escoger. Todo lo que se registró en ellas sigue contando igual.</div>
+              {data.parcelas.filter(p => p.activo === false).map(p => (
+                <div key={p.id} className="list-item">
+                  <div className="li-body"><div className="li-title">{p.nombre}</div><div className="li-sub">{p.fuera?.desde ? `Desde el ${p.fuera.desde}` : ""}{p.fuera?.motivo ? ` · ${p.fuera.motivo}` : ""}{p.fuera?.por ? ` · lo dijo ${p.fuera.por}` : ""}</div></div>
+                  <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Volver a trabajar ${p.nombre}`} onClick={() => { const r = volverAUsar(p, { quien: session, hoy: fechaLocal() }); if (r.ok) upd("parcelas", r.registro); }}>Volver a trabajarla</button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -194,6 +208,12 @@ function AdminParcelas({ data, add, upd, del, onBack }) {
             <button className="btn btn-accent" onClick={() => addFeno(editId)}>+ Agregar al ciclo</button>
           </div>
           <div className="mt-3">
+            <button className="btn btn-outline mb-3" aria-label={`Ya no se trabaja ${editP.nombre}`} onClick={async () => {
+              const motivo = await pedirTexto(`¿Por qué ya no se trabaja ${editP.nombre}? (por ejemplo: ya no nos la rentan). Deja de salir en las listas; lo que ya se registró en ella sigue contando.`, "Ya no nos la rentan");
+              if (motivo == null) return;
+              const r = dejarDeUsar(editP, { motivo, quien: session, hoy: fechaLocal() }); if (!r.ok) { avisar(r.dice); return; }
+              upd("parcelas", r.registro); setEditId(null); avisar(`${editP.nombre} ya no sale en las listas. Está al final de esta pantalla, en «Ya no se trabajan», por si regresa.`);
+            }}>Ya no se trabaja (ya no se renta)</button>
             <button className="btn btn-danger" onClick={async () => { const u = usoDeParcela(data, editId); if (u.usada) { avisar(u.dice); return; } if ((await preguntar("¿Eliminar parcela? No tiene nada registrado."))) { del("parcelas", editId); setEditId(null); } }}><Ic e="🗑" /> Eliminar Parcela</button>
           </div>
         </div>
@@ -288,7 +308,7 @@ function AdminParcelas({ data, add, upd, del, onBack }) {
             {data.ranchos.map(r => (
               <div key={r.id} className="list-item">
                 <div className="li-icon"><Ic e="🏡" /></div>
-                <div className="li-body"><div className="li-title">{r.nombre}</div><div className="li-sub">{Number(r.hectareas) > 0 ? `${fmtN(r.hectareas)} ha` : "faltan sus hectáreas"} · {data.parcelas.filter(p => p.ranchoId === r.id).length} parcelas</div></div>
+                <div className="li-body"><div className="li-title">{r.nombre}</div><div className="li-sub">{Number(r.hectareas) > 0 ? `${fmtN(r.hectareas)} ha` : "faltan sus hectáreas"} · {data.parcelas.filter(p => p.ranchoId === r.id && p.activo !== false).length} parcelas</div></div>
                 <div style={{ display: "flex", gap: 6 }}>
                   <button className="btn-ghost" style={{ padding: 4, fontSize: 14 }} onClick={() => setEditRancho(r)}><Ic e="✏️" /></button>
                   <button className="btn-ghost" style={{ color: "var(--red)", padding: 4 }} onClick={async () => { const n = data.parcelas.filter(p => p.ranchoId === r.id).length; if (n) { avisar(`No se puede eliminar: tiene ${n} parcela${n === 1 ? "" : "s"}. Un rancho con parcelas no se elimina.`); return; } if ((await preguntar("¿Eliminar rancho? No tiene parcelas."))) del("ranchos", r.id); }}><Ic e="🗑" /></button>

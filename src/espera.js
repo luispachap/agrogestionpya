@@ -18,7 +18,7 @@
 import { sumarDinero } from "./calculos.js";
 
 export const MOMENTOS = { al_llegar: "Al llegar, antes de su primera tarea", entre_tareas: "Entre una tarea y la siguiente", al_final: "Después de su última tarea, antes de salir", comida: "En la comida, entre cortes" };
-const asignada = (p) => !!(p.parcelaId || p.vehiculoId);
+const asignada = (p) => !!(p.parcelaId || p.vehiculoId || p.bodega);
 const dentro = (p, h) => p.desde >= h.desde && p.hasta <= h.hasta;
 
 // `mo`: lo que devuelve manoDeObra. `huecos(fecha)`: los ratos entre cortes de ese día [{desde, hasta}] (ISO).

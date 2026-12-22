@@ -5,7 +5,7 @@ import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, formatearTelefonoMX } from "../calculos";
-import { rotuloDeParcela } from "../facilidad.js";
+import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { today, AvisoReentrada, EditorRegistro, nombreDeCategoria } from "../piezas.jsx";
 
 /* ──── Helpers de WhatsApp e indicaciones ──── */
@@ -151,7 +151,7 @@ function AgronomoIndicaciones({ data, add, upd, del, setInv, session, onClose })
             <div className="form-group"><label className="form-label">Parcela</label>
               <select className="inp" value={form.parcelaId} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value }))}>
                 <option value="">Sin parcela específica</option>
-                {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
+                {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
               </select>
               {form.parcelaId && <AvisoReentrada data={data} parcelaId={form.parcelaId} />}
             </div>

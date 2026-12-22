@@ -204,7 +204,9 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
   }
 
   // Vista general: todas las parcelas con su estado
-  const parcelasConSiembra = data.parcelas.map(p => {
+  // Las que ya no se trabajan siguen aquí (su historia no se pierde), al final y dicho.
+  const parcelasConSiembra = [...data.parcelas].sort((a, b) => (a.activo === false) - (b.activo === false)).map(p0 => {
+    const p = p0.activo === false ? { ...p0, nombre: `${p0.nombre} (ya no se trabaja)` } : p0;
     const si = siembraActiva(data, p.id);
     const pr = si ? progresoSiembra(data, si.id) : null;
     return { p, si, pr };

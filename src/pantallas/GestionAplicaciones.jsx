@@ -11,7 +11,7 @@ import { ajusteVigente } from "../cuadrillas.js";
 import { quienesDe, textoDe as textoDeQuienes } from "../ejecucion.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, estaCancelado, marcarCancelado } from "../calculos";
-import { rotuloDeParcela } from "../facilidad.js";
+import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { today, SelloCancelado, siembraEnFecha } from "../piezas.jsx";
 
 /* Genera un reporte de texto de una aplicación y lo comparte o descarga.
@@ -253,7 +253,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
             <div className="form-group"><label className="form-label">Parcela</label>
               <select className="inp" value={form.parcelaId} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value }))}>
                 <option value="">Seleccionar...</option>
-                {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
+                {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
               </select>
             </div>
             <div className="inp-row">
@@ -403,7 +403,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
           <label className="form-label">Filtrar por parcela</label>
           <select className="inp" value={filtroParcela} onChange={e => setFiltroParcela(e.target.value)}>
             <option value="">Todas las parcelas</option>
-            {data.parcelas.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre}</option>)}
+            {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre}</option>)}
           </select>
         </div>
         {filtroParcela && (() => {

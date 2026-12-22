@@ -1,6 +1,7 @@
 // La pantalla «CalendarioCultivos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
+import { enUso } from "../facilidad.js";
 import { useState } from "react";
 import { cosechaPorTemporada, siembraNueva } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
@@ -52,7 +53,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
   const [celdaForm, setCeldaForm] = useState(FC0);
 
   // Las otras parcelas que no tienen ninguna siembra en esa fecha: a ésas se les puede poner lo mismo de un jalón.
-  const parcelasLibresEn = (fecha, menos) => (data.parcelas || []).filter(p => p.id !== menos && !siembraEnFecha(data, p.id, fecha));
+  const parcelasLibresEn = (fecha, menos) => enUso(data.parcelas).filter(p => p.id !== menos && !siembraEnFecha(data, p.id, fecha));
   const crearSiembraEnCelda = () => {
     if (!celda || !celdaForm.cultivoId) { avisar("Elige un cultivo"); return; }
     const cul = (data.cultivos || []).find(c => c.id === celdaForm.cultivoId);
@@ -243,7 +244,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
               </tr>
             </thead>
             <tbody>
-              {data.parcelas.map(p => (
+              {data.parcelas.filter(p => p.activo !== false || (data.siembras || []).some(x => x.parcelaId === p.id)).map(p => (
                 <tr key={p.id}>
                   <td className="cal-parcela">{p.emoji} {p.nombre}</td>
                   {MESES_CORTO.map((m, mi) => {

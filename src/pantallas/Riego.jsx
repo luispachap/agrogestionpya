@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { fmt, fmtN } from "../calculos.js";
 import { corregirEvento } from "../eventos.js";
 import { today, quienDe, BuscarEnLista } from "../piezas.jsx";
-import { rotuloDeParcela, coincide } from "../facilidad.js";
+import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
 import { fichaDePozo, datosDeFicha, pozosDe, pozoDeParcela, nuevoRiego, riegosDe, ultimoRiego, nuevoReciboCFE, recibosDe, cruzarConCFE } from "../riego.js";
 
 const HORAS = [2, 4, 6, 8, 12];
@@ -73,7 +73,7 @@ function Riego({ data, add, upd, session, onClose, parcelaInicial = "" }) {
             <BuscarEnLista lista={data.parcelas || []} valor={busca} onCambio={setBusca} que="parcela" />
             <select className="inp" aria-label="Parcela que se regó" value={rg.parcelaId} onChange={e => escoger(e.target.value)}>
               <option value="">Escoger…</option>
-              {(data.parcelas || []).filter(x => !busca || coincide(busca, rotuloDeParcela(x, data.ranchos)) || x.id === rg.parcelaId).map(x => <option key={x.id} value={x.id}>{rotuloDeParcela(x, data.ranchos)}</option>)}
+              {enUso(data.parcelas).filter(x => !busca || coincide(busca, rotuloDeParcela(x, data.ranchos)) || x.id === rg.parcelaId).map(x => <option key={x.id} value={x.id}>{rotuloDeParcela(x, data.ranchos)}</option>)}
             </select>
           </div>
           <div className="form-group"><label className="form-label">Con qué pozo</label>
@@ -113,7 +113,7 @@ function Riego({ data, add, upd, session, onClose, parcelaInicial = "" }) {
             <div className="card-title">{fp.editando ? "Cambiar ficha" : "Nuevo pozo"}</div>
             <div className="form-group"><label className="form-label">Nombre</label><input className="inp" aria-label="Nombre del pozo" value={fp.nombre} onChange={e => setFp(x => ({ ...x, nombre: e.target.value }))} /></div>
             <div className="form-group"><label className="form-label">Parcelas que riega</label>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{(data.parcelas || []).map(x => <label key={x.id} className="text-sm" style={{ display: "flex", gap: 4, alignItems: "center", border: "1px solid var(--border)", borderRadius: 50, padding: "4px 10px" }}><input type="checkbox" checked={fp.parcelaIds.includes(x.id)} onChange={e => setFp(y => ({ ...y, parcelaIds: e.target.checked ? [...y.parcelaIds, x.id] : y.parcelaIds.filter(z => z !== x.id) }))} />{x.nombre}</label>)}</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{enUso(data.parcelas).map(x => <label key={x.id} className="text-sm" style={{ display: "flex", gap: 4, alignItems: "center", border: "1px solid var(--border)", borderRadius: 50, padding: "4px 10px" }}><input type="checkbox" checked={fp.parcelaIds.includes(x.id)} onChange={e => setFp(y => ({ ...y, parcelaIds: e.target.checked ? [...y.parcelaIds, x.id] : y.parcelaIds.filter(z => z !== x.id) }))} />{x.nombre}</label>)}</div>
             </div>
             <div className="inp-row">
               <div className="form-group" style={{ flex: 1 }}><label className="form-label">Agua (L/s)</label><input type="number" className="inp" aria-label="Litros por segundo" value={fp.lps} onChange={e => setFp(x => ({ ...x, lps: e.target.value }))} /></div>

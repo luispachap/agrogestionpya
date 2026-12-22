@@ -1930,7 +1930,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "inventario" && <AdminInventario data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} />}
               {page === "equipo" && <AdminEquipo data={data} add={add} upd={upd} del={del} session={session} onBack={() => setPage("home")} />}
               {page === "aprobacion-externos" && <AprobacionExternos data={data} upd={upd} session={session} onBack={() => setPage("home")} />}
-              {page === "parcelas" && <AdminParcelas data={data} add={add} upd={upd} del={del} onBack={() => setPage("home")} />}
+              {page === "parcelas" && <AdminParcelas data={data} add={add} upd={upd} del={del} session={session} onBack={() => setPage("home")} />}
               {page === "registrar-actividad" && <RegistroActividadAdmin parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "registro-masivo" && <RegistroMasivo data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "cosechas" && <GestionCosechas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
@@ -3311,7 +3311,7 @@ function TrabReg({ data, add, upd, setInv, session, online, onLogout, onNav }) {
       );
     } else { setGps({ lat: 29.090, lng: -111.043, simulado: true }); setGpsLoading(false); }
   };
-  const parcOrd = gps ? [...data.parcelas].sort((a, b) => distKm(gps.lat, gps.lng, a.lat, a.lng) - distKm(gps.lat, gps.lng, b.lat, b.lng)) : data.parcelas;
+  const parcOrd = (gps ? [...data.parcelas].sort((a, b) => distKm(gps.lat, gps.lng, a.lat, a.lng) - distKm(gps.lat, gps.lng, b.lat, b.lng)) : data.parcelas).filter(p => p && p.activo !== false);
 
   const tiposBase = [
     { label: "Preparación de suelo", icon: "🚜" }, { label: "Siembra", icon: "🌱" }, { label: "Fertilización", icon: "🧪" },
@@ -3842,7 +3842,7 @@ function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout }) {
       );
     } else { setGps({ lat: 29.090, lng: -111.043, simulado: true }); setGpsLoading(false); }
   };
-  const parcOrd = gps ? [...data.parcelas].sort((a, b) => distKm(gps.lat, gps.lng, a.lat, a.lng) - distKm(gps.lat, gps.lng, b.lat, b.lng)) : data.parcelas;
+  const parcOrd = (gps ? [...data.parcelas].sort((a, b) => distKm(gps.lat, gps.lng, a.lat, a.lng) - distKm(gps.lat, gps.lng, b.lat, b.lng)) : data.parcelas).filter(p => p && p.activo !== false);
 
   const yaRegistrado = yaEstaEnCuadrillas(data.eventos, session.id, form.fecha || today());
   const enviar = () => {
@@ -4160,7 +4160,7 @@ function ExternoReg({ data, add, setInv, session, online, onLogout }) {
       );
     } else { setGps({ lat: 29.090, lng: -111.043, simulado: true }); setGpsLoading(false); }
   };
-  const parcOrd = gps ? [...data.parcelas].sort((a, b) => distKm(gps.lat, gps.lng, a.lat || 29.09, a.lng || -111.04) - distKm(gps.lat, gps.lng, b.lat || 29.09, b.lng || -111.04)) : data.parcelas;
+  const parcOrd = (gps ? [...data.parcelas].sort((a, b) => distKm(gps.lat, gps.lng, a.lat || 29.09, a.lng || -111.04) - distKm(gps.lat, gps.lng, b.lat || 29.09, b.lng || -111.04)) : data.parcelas).filter(p => p && p.activo !== false);
 
   const enviar = () => {
     const mo = calcMO();
@@ -4657,7 +4657,7 @@ function EncargadoHome({ data, session, onNav, onLogout, online }) {
 function AgronomoHome({ data, session, onNav, onLogout, online, add, upd }) {
   const apls = (data.aplicaciones || []).filter(a => a.registradoPor === session.id);
   const esteMes = apls.filter(a => a.fecha.slice(0, 7) === today().slice(0, 7));
-  const parcelasActivas = data.parcelas.length;
+  const parcelasActivas = data.parcelas.filter(p => p && p.activo !== false).length;
   const tareasMias = (data.tareas || []).filter(t => t.asignadoPor === session.id && t.estado === "pendiente");
 
   return (

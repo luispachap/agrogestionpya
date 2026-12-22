@@ -32,6 +32,7 @@ import { partirDataUrl, revisarArchivo } from "../archivos.js";
 import { leerCfdi } from "../importacion.js";
 import { contenidoDeArchivo } from "../almacenArchivos.js";
 import { today, atrasInterno, Foto, horaCorta, permisosVivos, costoDe } from "../piezas.jsx";
+import { enUso } from "../facilidad.js";
 
 /* ════════════ EL CHAT DEL RANCHO ════════════ */
 /* Luis: «se me acaba de ocurrir poner un chat en la aplicacion para hacer eso».
@@ -965,7 +966,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
           <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
             <select className="inp" aria-label="Parcela" value={filtro.parcelaId} onChange={e => setFiltro(f => ({ ...f, parcelaId: e.target.value }))}>
               <option value="">Todas las parcelas</option>
-              {(data.parcelas || []).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
             </select>
             <select className="inp" aria-label="Tema" value={filtro.tema} onChange={e => setFiltro(f => ({ ...f, tema: e.target.value }))}>
               <option value="">Todos los temas</option>

@@ -2,14 +2,78 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
+import { pagareDe } from "../pagare.js";
+import { LLAVES } from "../supabase.js";
 import { revisarAlta } from "../acceso.js";
 import { MEDIOS_DE_PAGO, abonar } from "../pagos.js";
 import { solicitarPrestamo, autorizarPrestamo, rechazarPrestamo, entregarPrestamo, saldoInicialDePrestamo, corregirSaldoInicial } from "../prestamos.js";
 import { Ic } from "../icons.jsx";
 import { prestamosDeListas } from "../listaNomina.js";
 import { fmt, estaCancelado } from "../calculos";
-import { today, estiloCancelado, SelloCancelado, BotonCancelar, nombreEjecutorAct, Foto, quienDe, puedeOp, seOfrece, revisaFicha, EditorRegistro } from "../piezas.jsx";
+import { LOGO_AGROSELECTOS, today, estiloCancelado, SelloCancelado, BotonCancelar, nombreEjecutorAct, Foto, quienDe, puedeOp, seOfrece, revisaFicha, EditorRegistro } from "../piezas.jsx";
+
+// EL PAGARÉ DE UN PRÉSTAMO (Migue, 22 dic). Sólo arma el papel para firmar con lo ya registrado (src/pagare.js): no
+// guarda nada del préstamo ni mueve dinero. A la orden de quién y el lugar se recuerdan en este aparato.
+function Pagare({ prestamo, persona, onCerrar }) {
+  const recordado = (() => { try { return JSON.parse(localStorage.getItem(LLAVES.pagare) || "{}") || {}; } catch { return {}; } })();
+  const [f, setF] = useState({ beneficiario: recordado.beneficiario || "", lugar: recordado.lugar || "", vence: "", domicilio: "", importe: "entregado" });
+  const [papel, setPapel] = useState(null), [dice, setDice] = useState("");
+  useEffect(() => { if (!papel) return undefined; document.body.classList.add("con-hoja"); return () => document.body.classList.remove("con-hoja"); }, [papel]);
+  const hacer = () => {
+    const r = pagareDe({ prestamo, persona, ...f, hoy: today() });
+    if (!r.ok) { setDice(r.dice); return; }
+    try { localStorage.setItem(LLAVES.pagare, JSON.stringify({ beneficiario: f.beneficiario.trim(), lugar: f.lugar.trim() })); } catch { /* sin dónde recordarlo: se vuelve a escribir */ }
+    setDice(""); setPapel(r);
+  };
+  const imprimir = () => { const antes = document.title; document.title = `Pagaré ${papel.pagare.suscriptor}`.replace(/[^\p{L}\p{N} .,_-]/gu, ""); window.print(); setTimeout(() => { document.title = antes; }, 1000); };
+  const raya = { borderTop: "1px solid #1d221c", marginTop: 46, paddingTop: 4, textAlign: "center" };
+  if (papel) { const p = papel.pagare; return createPortal(
+    <div className="hoja-capa" role="dialog" aria-label="Pagaré para firmar">
+      <div className="hoja-barra">
+        <button className="btn btn-outline btn-sm" onClick={() => setPapel(null)}>‹ Regresar</button>
+        <button className="btn btn-accent btn-sm" onClick={imprimir}><Ic e="🖨️" /> Guardar PDF o imprimir</button>
+      </div>
+      {papel.avisos.map((a, i) => <div key={i} className="hoja-ayuda" role="status">{a}</div>)}
+      <div className="hoja-ayuda">Revísalo antes de que firme. En la ventana que se abre, escoge «Guardar como PDF» o la impresora.</div>
+      <article className="hoja-pdf" style={{ fontSize: 13, lineHeight: 1.6 }}>
+        <div style={{ border: "2px solid #1f3a1e", padding: "18px 20px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}><img src={LOGO_AGROSELECTOS} alt="" style={{ height: 44 }} /><div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 2, color: "#1f3a1e" }}>PAGARÉ</div></div>
+            <div style={{ textAlign: "right" }}><div>No. {p.numero || "—"}</div><div style={{ fontSize: 16, fontWeight: 700 }}>Bueno por {p.bueno}</div></div>
+          </div>
+          <p style={{ textAlign: "right", margin: "14px 0 10px" }}>En {p.lugar}, a {p.fecha}.</p>
+          <p style={{ textAlign: "justify", margin: "0 0 10px" }} aria-label="Texto del pagaré">{p.texto}</p>
+          <p style={{ margin: "0 0 4px" }}><b>Vencimiento:</b> {p.vence}.</p>
+          <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginTop: 8 }}>
+            <div style={{ flex: "1 1 240px" }}>
+              <div><b>Nombre de quien suscribe:</b> {p.suscriptor}</div>
+              <div><b>Domicilio:</b> {p.domicilio || "______________________________________"}</div>
+            </div>
+            <div style={{ flex: "1 1 200px" }}><div style={raya}>Firma de quien suscribe<br />{p.suscriptor}</div></div>
+          </div>
+        </div>
+        <div style={{ borderTop: "1px dashed #8a9186", margin: "22px 0 10px" }} />
+        <div style={{ fontSize: 11, color: "#4a5246" }}>
+          <b>Control interno (no es parte del pagaré).</b> Préstamo {p.control.prestamo}{p.control.motivo ? ` · ${p.control.motivo}` : ""} · entregado {fmt(p.control.entregado)}{p.control.abonado > 0 ? ` · abonado a hoy ${fmt(p.control.abonado)}` : ""}{p.control.abonoSemanal ? ` · abono acordado ${fmt(p.control.abonoSemanal)} por semana` : ""}. Los abonos se anotan en AgroGestión y bajan lo que se debe; al terminar de pagar, este pagaré se le regresa a quien lo firmó.
+        </div>
+      </article>
+    </div>, document.body); }
+  return (
+    <div className="card" aria-label="Datos del pagaré" style={{ marginTop: 8, borderColor: "var(--accent)" }}>
+      <div className="card-title">Pagaré de {persona?.nombreCompleto || persona?.nombre || "esta persona"}</div>
+      <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Es un papel para que lo firme: no cambia el préstamo ni lo que debe. No lleva intereses.</div>
+      <div className="form-group"><label className="form-label">A la orden de (quien prestó: persona o razón social)</label><input className="inp" aria-label="A la orden de" value={f.beneficiario} onChange={e => setF(x => ({ ...x, beneficiario: e.target.value }))} /></div>
+      <div className="form-group"><label className="form-label">Lugar donde se firma y se paga</label><input className="inp" aria-label="Lugar del pagaré" placeholder="Municipio, Estado" value={f.lugar} onChange={e => setF(x => ({ ...x, lugar: e.target.value }))} /></div>
+      <div className="form-group"><label className="form-label">Por cuánto</label><select className="inp" aria-label="Por cuánto es el pagaré" value={f.importe} onChange={e => setF(x => ({ ...x, importe: e.target.value }))}><option value="entregado">Lo que se le entregó: {fmt(prestamo.monto)}</option><option value="saldo">Lo que falta por pagar hoy: {fmt(Math.max(0, (prestamo.monto || 0) - (prestamo.abonado || 0)))}</option></select></div>
+      <div className="form-group"><label className="form-label">Fecha de vencimiento (si se deja vacía, es «a la vista»)</label><input type="date" className="inp" aria-label="Vencimiento del pagaré" value={f.vence} onChange={e => setF(x => ({ ...x, vence: e.target.value }))} /></div>
+      <div className="form-group"><label className="form-label">Domicilio de quien firma (opcional: si no, queda la raya para escribirlo)</label><input className="inp" aria-label="Domicilio de quien firma" value={f.domicilio} onChange={e => setF(x => ({ ...x, domicilio: e.target.value }))} /></div>
+      {dice && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginBottom: 8 }}>{dice}</div>}
+      <div className="gap-row"><button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={onCerrar}>Cerrar</button><button className="btn btn-accent btn-sm" style={{ flex: 1 }} onClick={hacer}>Ver el pagaré</button></div>
+    </div>
+  );
+}
 
 /* ════════════ ENCARGADO — PERSONAL (actividades, préstamos, cuadrillas) ════════════ */
 function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }) {
@@ -17,6 +81,7 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
   const [showPrest, setShowPrest] = useState(false);
   const [showCuad, setShowCuad] = useState(false);
   const [abono, setAbono] = useState({ id: null, monto: "" });
+  const [pagareDeId, setPagareDeId] = useState(null);
   const [editItem, setEditItem] = useState(null);
   const FP0 = { trabajadorId: "", tipoTrab: "planta", monto: 0, motivo: "" };
   const [prestForm, setPrestForm] = useState(FP0);
@@ -234,6 +299,9 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
                   <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted">Abonado</span><span style={{ color: "var(--safe)" }}>{fmt(pr.abonado || 0)}</span></div>
                   <div className="flex-b text-sm" style={{ marginBottom: 8 }}><span className="font-bold">Saldo pendiente</span><span className="font-bold" style={{ color: saldo > 0 ? "var(--red)" : "var(--safe)" }}>{fmt(saldo)}</span></div>
                   <div className="progress mb-2"><div className="progress-fill green" style={{ width: `${pr.monto ? ((pr.abonado || 0) / pr.monto) * 100 : 0}%` }} /></div>
+                  {Number(pr.monto) > 0 && !estaCancelado(pr) && (pagareDeId === pr.id
+                    ? <Pagare prestamo={pr} persona={trab || (data.encargados || []).find(t => t.id === pr.trabajadorId) || { nombre: pr.nombre || "" }} onCerrar={() => setPagareDeId(null)} />
+                    : <button className="btn btn-outline btn-sm" style={{ width: "100%", marginBottom: 8 }} aria-label={`Pagaré del préstamo de ${trab?.nombre || "esta persona"}`} onClick={() => setPagareDeId(pr.id)}><Ic e="📄" /> Pagaré para firmar</button>)}
                   {pr.estado === "activo" && (
                     abono.id === pr.id ? (
                       <div className="inp-row">

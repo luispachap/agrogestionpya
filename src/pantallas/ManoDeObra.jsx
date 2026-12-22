@@ -9,6 +9,7 @@ import { cortesVigentes, instanteDeCorte as instanteDeCortePara } from "../corte
 import { tiempoEsperando } from "../espera.js";
 import { fmt, fmtN, sumarDinero, fechaLocal } from "../calculos";
 import { today, nombreEjecutorAct, quienesChecan, horaCorta, quienDe, ReglasDelRancho } from "../piezas.jsx";
+import { enUso } from "../facilidad.js";
 
 // Quién trabajó, dónde, cuánto tiempo, haciendo qué y cuánto costó. Todo sale
 // de las marcas del checador y de las asignaciones: aquí no se captura nada.
@@ -38,7 +39,7 @@ function ManoDeObra({ data, add, session, onClose }) {
   const cq = useMemo(() => costoDeCuadrillas(data.eventos, { desde: rango.desde, hasta: rango.hasta, criterioFlete: ajusteVigente(data.eventos, "criterio_flete").valor }), [data.eventos, rango.desde, rango.hasta]);
   const partesCq = cq.partes.map(p => ({ ...p, trabajadorId: `cq|${p.cuadrillaId}|${p.persona || "~flete"}`, minutos: null, deCuadrilla: true }));
   // Para agrupar: el tiempo de un operador va con su vehículo, no en "fuera de parcelas".
-  const todas = [...r.partes.map(p => (p.vehiculoId && !p.parcelaId ? { ...p, parcelaId: `v:${p.vehiculoId}` } : p)), ...partesCq];
+  const todas = [...r.partes.map(p => (p.vehiculoId && !p.parcelaId ? { ...p, parcelaId: `v:${p.vehiculoId}` } : p.bodega && !p.parcelaId ? { ...p, parcelaId: `b:${p.bodega}` } : p)), ...partesCq];
   const consumosAlm = useMemo(() => costoDeConsumos(data.almacen || estadoDelAlmacen(data.eventos), { desde: rango.desde, hasta: rango.hasta }), [data.almacen, data.eventos, rango.desde, rango.hasta]);
   const vehiculos = useMemo(() => costoDeVehiculos({ vehiculos: data.maquinaria || [], partes: r.partes, consumos: consumosAlm.consumos, egresos: data.egresos || [], viajes: cq.propios, desde: rango.desde, hasta: rango.hasta }), [data.maquinaria, data.egresos, r.partes, consumosAlm, cq.propios, rango.desde, rango.hasta]);
   const noContado = data.noContado || { cuadrillas: [], totalCuadrillas: 0, planta: 0, totalPlanta: 0 };
@@ -51,7 +52,7 @@ function ManoDeObra({ data, add, session, onClose }) {
     if (String(id).startsWith("cq|")) { const p = partesCq.find(x => x.trabajadorId === id); return p ? (p.persona ? `${p.persona} · ${p.cuadrilla}` : `Flete externo · ${p.cuadrilla}`) : "Cuadrilla"; }
     return (data.trabajadores || []).find(t => t.id === id)?.nombre || "Sin ficha en este aparato";
   };
-  const parcela = (id) => (!id ? "Fuera de parcelas" : String(id).startsWith("v:") ? `${(data.maquinaria || []).find(m => m.id === String(id).slice(2))?.nombre || "Vehículo"} (operador)` : (data.parcelas || []).find(p => p.id === id)?.nombre || "Parcela que no está en este aparato");
+  const parcela = (id) => (!id ? "Fuera de parcelas" : String(id).startsWith("b:") ? (String(id).slice(2) === "__general__" ? "Bodega (general)" : `Bodega · ${String(id).slice(2)}`) : String(id).startsWith("v:") ? `${(data.maquinaria || []).find(m => m.id === String(id).slice(2))?.nombre || "Vehículo"} (operador)` : (data.parcelas || []).find(p => p.id === id)?.nombre || "Parcela que no está en este aparato");
   const grupos = vista === "parcela" ? agrupar(todas, ["parcelaId"]) : agrupar(todas, ["trabajadorId"]);
   const adicionales = acumular(r.horasAdicionales, "trabajadorId");
   const etiquetas = (g) => <>{g.provisional && <span className="jor-etq">sigue adentro</span>}{g.estimado && <span className="jor-etq">sueldo estimado</span>}</>;
@@ -62,7 +63,7 @@ function ManoDeObra({ data, add, session, onClose }) {
     const base = `${fechaLocal(new Date(e.cuando))} · ${horaCorta(e.cuando)}`;
     const quienFue = `Lo registró ${e.quien?.nombre || "—"}${e.relacion === "corrige" ? " (corrección)" : ""}`;
     if (e.tipo === "marca") return { titulo: `${base} · ${e.datos.sentido}`, linea: `${e.datos.via === "qr" ? "Con credencial" : e.datos.via === "pin" ? "Con PIN" : e.datos.via === "remoto" ? `Directo a ${e.datos.lugar?.nombre || "campo"}` : `A mano: "${e.datos.motivo || ""}"`} · ${quienFue}` };
-    if (e.tipo === "asignacion") return { titulo: `${base} · asignado a ${e.datos.vehiculoId ? (e.datos.vehiculo || "un vehículo") : parcela(e.datos.parcelaId)}`, linea: `${e.datos.actividad}${e.datos.cuadrilla ? ` · ${e.datos.cuadrilla}` : ""} · junto con ${e.datos.trabajadorIds.length - 1} más · ${quienFue}` };
+    if (e.tipo === "asignacion") return { titulo: `${base} · asignado a ${e.datos.bodega ? parcela(`b:${e.datos.bodega}`) : e.datos.vehiculoId ? (e.datos.vehiculo || "un vehículo") : parcela(e.datos.parcelaId)}`, linea: `${e.datos.actividad}${e.datos.cuadrilla ? ` · ${e.datos.cuadrilla}` : ""} · junto con ${e.datos.trabajadorIds.length - 1} más · ${quienFue}` };
     if (e.tipo === "destajo") return { titulo: `${base} · destajo`, linea: `${e.datos.produccion ? "Con lo que hizo cada quien" : `${fmtN(e.datos.cantidad)} ${e.datos.unidad} entre ${e.datos.trabajadorIds.length}${e.datos.parejo ? ", repartido parejo" : ""}`} · a ${fmt(e.datos.tarifa)} por ${e.datos.unidad} · ${quienFue}` };
     if (e.tipo === "cuadrilla_dia") return { titulo: `${e.fecha} · ${e.datos.cuadrilla} en ${parcela(e.datos.parcelaId)}`, linea: `${e.datos.actividad} · ${e.datos.modalidad === "precio" ? e.datos.precio.personas : pagosDe(e).length} persona(s) · ${e.datos.modalidad === "dia" ? "pago por día" : e.datos.modalidad === "precio" ? `precio por el trabajo: ${fmt(e.datos.precio.monto)}` : `destajo a ${fmt(e.datos.destajo.tarifa)} por ${e.datos.destajo.unidad}${e.datos.destajo.parejo ? `, repartido parejo (lo autorizó ${e.datos.destajo.autorizoParejo})` : ""}`}${e.datos.responsable ? ` · responsable: ${e.datos.responsable}` : ""} · ${quienFue}` };
     if (e.tipo === "traslado_cuadrilla") return { titulo: `${e.fecha} · transporte de ${e.datos.cuadrilla}`, linea: `${e.datos.tipo === "flete" ? `Flete externo de ${fmt(e.datos.monto)}` : e.datos.tipo === "propio" ? `Vehículo propio: ${e.datos.vehiculo}` : "Sin transporte"} · ${quienFue}` };
@@ -108,6 +109,7 @@ function ManoDeObra({ data, add, session, onClose }) {
               {r.porCausa.map(c => <div key={c.causa} className="mo-act"><span>{CAUSAS_SIN_ASIGNAR[c.causa]}</span><span className="text-muted">{horasDe(c.minutos)}</span><b>{fmt(c.monto)}</b></div>)}
             </div>
           )}
+          {r.totalABodega > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>En la bodega (no es de una parcela)</span><b>{fmt(r.totalABodega)}</b></div>}
           {r.totalAVehiculos > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>Operando vehículos</span><span className="text-muted">{horasDe(r.porVehiculo.reduce((n, v) => n + v.minutos, 0))}</span><b>{fmt(r.totalAVehiculos)}</b></div>}
           <div className="text-xs text-muted" style={{ marginTop: 8 }}>Las partes suman exacto lo pagado. Tiempo sin asignar no quiere decir tiempo perdido: quiere decir que falta aclararlo. No se reparte entre las parcelas para que cuadre.</div>
         </div>
@@ -271,7 +273,7 @@ function ManoDeObra({ data, add, session, onClose }) {
                   </select></div>
                 {aclara.causa === "trabajo_no_registrado" && <>
                   <select className="inp" aria-label="Parcela donde trabajó" value={aclara.parcelaId} onChange={e => setAclara(a => ({ ...a, parcelaId: e.target.value }))} style={{ marginBottom: 8 }}>
-                    <option value="">¿En qué parcela?</option>{(data.parcelas || []).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                    <option value="">¿En qué parcela?</option>{enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                   </select>
                   <input className="inp" aria-label="Qué hizo" placeholder="¿Haciendo qué?" value={aclara.actividad} onChange={e => setAclara(a => ({ ...a, actividad: e.target.value }))} style={{ marginBottom: 8 }} />
                 </>}

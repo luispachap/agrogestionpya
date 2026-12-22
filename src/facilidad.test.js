@@ -64,3 +64,16 @@ test("lo_recien_capturado_se_deshace_cinco_minutos_solo_por_quien_lo_capturo_y_s
   assert.equal(d.estado, "rechazado"); assert.equal(d.deshecha, true); assert.match(d.motivoRechazo, /a los 1 min/);
   assert.equal(d.parcelaId, "p1");                                                             // no se borra nada
 });
+
+// Lo que ya no se usa (Migue, 22 dic: parcelas que ya no se rentan, gente que ya no está).
+test("lo_que_ya_no_se_usa_sale_de_las_listas_y_no_se_borra_y_puede_regresar", async () => {
+  const { enUso, dejarDeUsar, volverAUsar } = await import("./facilidad.js");
+  const p = { id: "p1", nombre: "PARCELA DE PRUEBA", hectareas: 4 };
+  const r = dejarDeUsar(p, { motivo: " Ya no nos la rentan ", quien: { nombre: "ADMIN" }, hoy: "2026-12-22" });
+  assert.equal(r.ok, true); assert.equal(r.registro.activo, false); assert.equal(r.registro.hectareas, 4, "no pierde nada de lo que decía");
+  assert.deepEqual(r.registro.fuera, { desde: "2026-12-22", motivo: "Ya no nos la rentan", por: "ADMIN" });
+  assert.deepEqual(enUso([p, r.registro, null, { id: "p2", activo: true }]).map(x => x.id), ["p1", "p2"]);
+  const v = volverAUsar(r.registro, { quien: { nombre: "ADMIN" }, hoy: "2027-03-01" });
+  assert.equal(v.registro.activo, true); assert.equal(v.registro.fuera, undefined);
+  assert.equal(v.registro.fueraAntes[0].hasta, "2027-03-01", "queda dicho que estuvo fuera");
+});

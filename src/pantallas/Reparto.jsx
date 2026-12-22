@@ -5,6 +5,7 @@ import { asignar, terminar, anotarTareas, repartoActual } from "../cuadrillas.js
 import { catalogoEn as catalogoDeActividades } from "../actividades.js";
 import { fmt, fmtN } from "../calculos";
 import { today, AvisoReentrada, horaCorta, quienDe } from "../piezas.jsx";
+import { enUso } from "../facilidad.js";
 
 // A dónde va cada quien hoy. Se escoge a la gente que ya checó, se dice parcela
 // y labor, y con UNA captura queda toda la cuadrilla. Cambiar de parcela o de
@@ -80,7 +81,7 @@ function Reparto({ data, add, session, onNav, onClose }) {
               <button key={"c" + x.trabajadorId} className="acc-todo" style={{ marginTop: 8 }} onClick={() => {
                 const res = asignar({ trabajadorIds: [x.trabajadorId], ...x.anterior, desde: ahora, fecha: hoy, quien, capturado: ahora });
                 if (res.ok) add("eventos", res.evento); else setDice(res.dice);
-              }}>{nombre(x.trabajadorId)}: continuar en {x.anterior.vehiculoId ? (x.anterior.vehiculo || "su vehículo") : parcela(x.anterior.parcelaId)?.nombre || "su parcela"} · {x.anterior.actividad}</button>
+              }}>{nombre(x.trabajadorId)}: continuar en {x.anterior.bodega ? "la bodega" : x.anterior.vehiculoId ? (x.anterior.vehiculo || "su vehículo") : parcela(x.anterior.parcelaId)?.nombre || "su parcela"} · {x.anterior.actividad}</button>
             ))}
             <div className="text-xs text-muted" style={{ marginTop: 8 }}>Están en el rancho pero su tiempo no se le carga a ninguna parcela.</div>
           </div>
@@ -88,7 +89,7 @@ function Reparto({ data, add, session, onNav, onClose }) {
         {r.grupos.map(g => (
           <div key={g.clave} className="card">
             <div className="flex-b" style={{ marginBottom: 2 }}>
-              <span className="card-title" style={{ marginBottom: 0 }}>{g.vehiculoId ? (g.vehiculo || "Vehículo") : parcela(g.parcelaId)?.nombre || "Parcela que no está en este aparato"}</span>
+              <span className="card-title" style={{ marginBottom: 0 }}>{g.bodega ? (g.bodega === "__general__" ? "Bodega (general)" : `Bodega · ${g.bodega}`) : g.vehiculoId ? (g.vehiculo || "Vehículo") : parcela(g.parcelaId)?.nombre || "Parcela que no está en este aparato"}</span>
               <span className="text-sm text-muted">{g.vehiculoId ? "en vehículo · " : ""}{g.miembros.length}</span>
             </div>
             <div className="text-sm" style={{ marginBottom: 10 }}>{g.actividad}{g.cuadrilla ? ` · ${g.cuadrilla}` : ""}</div>
@@ -151,14 +152,14 @@ function Reparto({ data, add, session, onNav, onClose }) {
           </div>
           <select className="inp" aria-label="Parcela o vehículo" value={form.parcelaId} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value, actividad: e.target.value.startsWith("v:") && !f.actividad ? "Traslado de personal" : f.actividad }))} style={{ marginBottom: 8 }}>
             <option value="">¿A qué parcela o vehículo?</option>
-            <optgroup label="Parcelas">{(data.parcelas || []).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</optgroup>
+            <optgroup label="Parcelas">{enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</optgroup>
             {(data.maquinaria || []).length > 0 && <optgroup label="Vehículos y maquinaria (operador)">{(data.maquinaria || []).map(m => <option key={m.id} value={`v:${m.id}`}>{m.nombre}</option>)}</optgroup>}
           </select>
           {form.parcelaId && !form.parcelaId.startsWith("v:") && <AvisoReentrada data={data} parcelaId={form.parcelaId} />}
           {form.parcelaId.startsWith("v:") && form.actividad && form.actividad !== "Traslado de personal" && (
             <select className="inp" aria-label="Para qué parcela es" value={form.beneficiaId || ""} onChange={e => setForm(f => ({ ...f, beneficiaId: e.target.value }))} style={{ marginBottom: 8 }}>
               <option value="">¿Para qué parcela es? (si no es para ninguna, déjalo así)</option>
-              {(data.parcelas || []).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
             </select>
           )}
           {form.parcelaId.startsWith("v:") && <div className="text-xs text-muted" style={{ margin: "-2px 0 8px" }}>Su tiempo se le carga al vehículo con lo que ya gana, sólo mientras esté asignado. Al terminar el traslado se le asigna a lo que siga.</div>}

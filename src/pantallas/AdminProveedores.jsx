@@ -5,7 +5,7 @@ import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, sumarDias, saldoCredito, cubetaVencimiento, CUBETAS_VENCIMIENTO, estaCancelado, vivos, esDelProveedor } from "../calculos";
-import { rotuloDeParcela } from "../facilidad.js";
+import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { today, estiloCancelado, SelloCancelado, COLOR_CUBETA, EtiquetaVencimiento, revisaFicha, EditorRegistro } from "../piezas.jsx";
 
 // Banda de antigüedad de lo que debemos: por vencer / 1-30 / 31-60 / 61-90 / +90.
@@ -140,7 +140,7 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, onBack }) 
                 <div className="form-group"><label className="form-label">Parcela de origen (opcional)</label>
                   <select className="inp" value={credForm.parcelaId} onChange={e => setCredForm(f => ({ ...f, parcelaId: e.target.value }))}>
                     <option value="">Sin parcela específica</option>
-                    {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
+                    {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
                   </select>
                 </div>
               </>
@@ -327,7 +327,7 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
                   <div className="form-group"><label className="form-label">Parcela de origen</label>
                     <select className="inp" value={abForm.parcelaId} onChange={e => setAbForm(f => ({ ...f, parcelaId: e.target.value }))}>
                       <option value="">Sin parcela específica</option>
-                      {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
+                      {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
                     </select>
                   </div>
                 </>

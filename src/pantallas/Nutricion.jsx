@@ -6,7 +6,7 @@ import { fmtN, unico, sumarDias } from "../calculos.js";
 import { today, quienDe, siembraEnFecha, Foto } from "../piezas.jsx";
 import { cargarXlsx } from "../excelLoader.js";
 import { pedirTexto } from "../avisar.js";
-import { rotuloDeParcela } from "../facilidad.js";
+import { rotuloDeParcela, enUso } from "../facilidad.js";
 import {
   NUTRIENTES, MICROS, TODOS, nutrientesConAlgo, CATEGORIAS, FUENTES_DE_META, BULTOS, SUGERIDAS, composicionDeProducto, composicionesDe, composicionPara, unidadesAplicadas, metaDeCiclo, metaDe,
   analisisNuevo, analisisDe, sueloPara, balance, ordenDeLaSemana, ordenesDe, totalesDeOrden, listaDeCompra, textoDeCompra, compararCiclos, sugerenciaDe, claveDeProducto, esDeNutricion,
@@ -32,7 +32,7 @@ function Nutricion({ data, add, upd, session, onClose }) {
   const puede = ["admin", "agronomo"].includes(session?.role);
   const [tab, setTab] = useState("llevo");
   const [dice, setDice] = useState(""), [hecho, setHecho] = useState("");
-  const eventos = data.eventos || [], parcelas = data.parcelas || [], inventario = data.inventario || [], aplicaciones = data.aplicaciones || [];
+  const eventos = data.eventos || [], parcelas = enUso(data.parcelas), inventario = data.inventario || [], aplicaciones = data.aplicaciones || [];
   const composiciones = useMemo(() => composicionesDe(eventos), [eventos]);
   const ahora = () => ({ quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
   const guardar = (r, texto) => { if (!r.ok) { setDice(r.dice); setHecho(""); return false; } add("eventos", r.evento); setDice(""); setHecho(texto); return true; };

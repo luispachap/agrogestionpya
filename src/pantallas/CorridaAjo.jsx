@@ -8,6 +8,7 @@ import { leerCorridaViva, guardarCorridaViva, borrarCorridaViva, quitarDeLaCorri
 import { Ic } from "../icons.jsx";
 import { fmtN } from "../calculos";
 import { LOGO_AGRO, today, CALIBRES_CORRIDA, CATEGORIAS_APARTE, labelCalibre, GraficaBarras, entradaTerminado, crearEstiba, rastrearOrigen } from "../piezas.jsx";
+import { enUso } from "../facilidad.js";
 
 // Línea con puntos: series en el tiempo (ritmo por corte, % de bueno por muestreo).
 function GraficaLinea({ puntos, unidad = "", color = "var(--accent)", alto = 110, min: minProp, max: maxProp, formato = (v) => fmtN(v) }) {
@@ -868,7 +869,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
                   <div className="form-group" style={{ flex: 1.4 }}><label className="form-label">Parcela</label>
                     <select className="inp" value={altaRapida.parcelaId} onChange={e => setAltaRapida(a => ({ ...a, parcelaId: e.target.value }))}>
                       <option value="">Sin parcela</option>
-                      {(data.parcelas || []).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                      {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                     </select>
                   </div>
                 </div>

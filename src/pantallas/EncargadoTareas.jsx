@@ -5,6 +5,7 @@ import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { today, AvisoReentrada, nombreDeCategoria, EditorRegistro } from "../piezas.jsx";
+import { enUso } from "../facilidad.js";
 
 /* ════════════ ENCARGADO — TAREAS E INCIDENCIAS ════════════ */
 function EncargadoTareas({ data, add, upd, del, session }) {
@@ -67,7 +68,7 @@ function EncargadoTareas({ data, add, upd, del, session }) {
             <div className="form-group"><label className="form-label">Parcela (opcional)</label>
               <select className="inp" value={form.parcelaId} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value }))}>
                 <option value="">Sin parcela específica</option>
-                {data.parcelas.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre}</option>)}
+                {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.emoji} {p.nombre}</option>)}
               </select>
               {form.parcelaId && <AvisoReentrada data={data} parcelaId={form.parcelaId} />}
             </div>

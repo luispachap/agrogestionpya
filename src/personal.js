@@ -70,7 +70,7 @@ export function pagadoSinActividad({ personas = [], partes = [], actividades = [
     items.push({ personaId: p.id, nombre: p.nombre, fecha: e.fecha, concepto: e.datos.clase, causa: e.datos.causa || "", monto: v.sueldo, estimado: v.estimado === true, evs: [e.id] });
   }
   for (const x of partes) {
-    if (x.parcelaId || x.vehiculoId || !(x.monto > 0)) continue;
+    if (x.parcelaId || x.vehiculoId || x.bodega || !(x.monto > 0)) continue;
     if (conTecleado.has(`${x.trabajadorId}|${x.fecha}`)) continue;
     const p = porId.get(x.trabajadorId);
     items.push({ personaId: x.trabajadorId, nombre: p?.nombre || "", fecha: x.fecha, concepto: x.causa ? DE_CAUSA[x.causa] || "otra" : "por_aclarar", causa: x.nota || (x.sinHoras ? "checó entrada y no se sabe cuánto tiempo estuvo" : ""), monto: x.monto, estimado: !!x.estimado, evs: x.evs || [], minutos: x.minutos ?? null });

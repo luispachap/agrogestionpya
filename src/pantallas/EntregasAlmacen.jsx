@@ -7,6 +7,7 @@ import { entregar, cerrar as cerrarEntrega, seQueda, consumirDirecto, transferir
 import { DE_FABRICA as ACTIVIDADES_DE_FABRICA } from "../actividades.js";
 import { fmt, fmtN, sumarDias } from "../calculos";
 import { today, Foto, horaCorta, quienDe, LectorQR, DibujoQR, ReglasDelRancho, RecepcionDeCompras } from "../piezas.jsx";
+import { enUso } from "../facilidad.js";
 
 // Las cuadrillas se registran en UNA sola pantalla (Cuadrillas). En el registro
 // de actividades del administrador y en el registro masivo ya no se ofrecen: lo
@@ -59,7 +60,7 @@ function EntregasAlmacen({ data, add, upd, session, onNav, onClose }) {
     <select className="inp" aria-label={`${pref}Para qué es`} value={v.destino} onChange={e => cambia({ destino: e.target.value, destinoId: "" })} style={{ marginBottom: 8 }}>
       <option value="">¿Para qué es?</option><option value="parcela">Para una parcela</option><option value="vehiculo">Para un vehículo o maquinaria</option><option value="general">Uso general del rancho</option>
     </select>
-    {v.destino === "parcela" && <select className="inp" aria-label={`${pref}Parcela`} value={v.destinoId} onChange={e => cambia({ destinoId: e.target.value })} style={{ marginBottom: 8 }}><option value="">¿Cuál parcela?</option>{(data.parcelas || []).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>}
+    {v.destino === "parcela" && <select className="inp" aria-label={`${pref}Parcela`} value={v.destinoId} onChange={e => cambia({ destinoId: e.target.value })} style={{ marginBottom: 8 }}><option value="">¿Cuál parcela?</option>{enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>}
     {v.destino === "vehiculo" && <select className="inp" aria-label={`${pref}Vehículo`} value={v.destinoId} onChange={e => cambia({ destinoId: e.target.value })} style={{ marginBottom: 8 }}><option value="">¿Cuál?</option>{(data.maquinaria || []).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>}
     {v.destino === "parcela" && <select className="inp" aria-label={`${pref}Actividad`} value={v.actividad} onChange={e => cambia({ actividad: e.target.value })} style={{ marginBottom: 8 }}><option value="">¿En qué actividad? (opcional)</option>{ACTIVIDADES_DE_CAMPO.map(a => <option key={a} value={a}>{a}</option>)}</select>}
   </>);

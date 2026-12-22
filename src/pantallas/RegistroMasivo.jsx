@@ -5,7 +5,7 @@ import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt } from "../calculos";
-import { coincide, rotuloDeParcela } from "../facilidad.js";
+import { coincide, rotuloDeParcela, enUso } from "../facilidad.js";
 import { today, siembraEnFecha, BuscarEnLista, nombreDeCategoria, CUADRILLAS_SOLO_EN_SU_PANTALLA, AVISO_CUADRILLAS } from "../piezas.jsx";
 
 /* ════════════ REGISTRO MASIVO — ENCARGADO / ADMIN ════════════ */
@@ -203,7 +203,7 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
             <div className="form-group"><label className="form-label">Parcela</label>
               <select className="inp" value={parcelaId} onChange={e => setParcelaId(e.target.value)}>
                 <option value="">Seleccionar...</option>
-                {data.parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
+                {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
               </select>
             </div>
             <label className="form-label">Actividad</label>

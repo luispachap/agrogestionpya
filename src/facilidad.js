@@ -59,3 +59,18 @@ export function deshecha(act, { quien, ahora, capturadaEn }) {
   const min = Math.max(0, Math.round((ahora - capturadaEn) / 60000));
   return { ...act, estado: "rechazado", deshecha: true, motivoRechazo: `La deshizo quien la capturó, ${min < 1 ? "al momento" : `a los ${min} min`} de registrarla`, revisadoPor: quien, revisadoEn: new Date(ahora).toISOString() };
 }
+
+// LO QUE YA NO SE USA NO SE OFRECE, Y NO SE BORRA (Migue, 22 dic: «Carretera 1 y Tulo ya no nos las rentan»; «Gera ya
+// no está»). Una parcela que se dejó de trabajar o una persona que ya no trabaja aquí queda con `activo: false`: sale de
+// las listas para escoger y todo lo que ya se registró con ella sigue contando igual en reportes, costos y pagos.
+export const enUso = (lista) => (Array.isArray(lista) ? lista : []).filter(p => p && p.activo !== false);
+// Para dejar de usarla: sólo marca, con quién y cuándo. Regresarla quita la marca y deja dicho que estuvo fuera.
+export function dejarDeUsar(registro, { motivo = "", quien, hoy }) {
+  if (!registro) return { ok: false, dice: "Falta decir cuál." };
+  return { ok: true, registro: { ...registro, activo: false, fuera: { desde: hoy, motivo: String(motivo || "").trim(), por: quien?.nombre || "" } } };
+}
+export function volverAUsar(registro, { quien, hoy }) {
+  if (!registro) return { ok: false, dice: "Falta decir cuál." };
+  const { fuera, ...resto } = registro;
+  return { ok: true, registro: { ...resto, activo: true, fueraAntes: [...(registro.fueraAntes || []), ...(fuera ? [{ ...fuera, hasta: hoy, regresoPor: quien?.nombre || "" }] : [])] } };
+}

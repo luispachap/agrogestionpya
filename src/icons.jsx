@@ -158,7 +158,7 @@ const EMOJI_MAP = {
   "📊": "dashboard", "🗂": "receipts", "📈": "chartUp", "📉": "chartDown",
   "💵": "cash", "📦": "box", "🧰": "toolbox", "✅": "checkCircle",
   "👷": "hardhat", "🌿": "leaf", "🧪": "flask", "🌾": "wheat", "⚠": "bellAlert",
-  "👔": "crown", "💰": "moneyBag", "🛒": "cart", "🏦": "bank", "🏛": "bank",
+  "🚪": "logout", "👔": "crown", "💰": "moneyBag", "🛒": "cart", "🏦": "bank", "🏛": "bank",
   "🐄": "res", "🐮": "res", "🐂": "res",
   "📅": "calendar", "🗓": "calendarAlt", "✏": "pencilSquare", "📋": "clipboard",
   "🧾": "receipts", "👥": "users", "🗺": "map", "📰": "news", "💾": "save",

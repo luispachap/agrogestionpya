@@ -249,3 +249,29 @@ test("al_que_se_le_puso_solo_la_entrada_a_media_jornada_se_le_puede_poner_la_sal
   const r = mo(evs);
   assert.equal(sumarDinero(r.devengado.map(d => d.monto)), 800, "cada quien su día, una vez");
 });
+
+// LA BODEGA COMO PINCEL (Migue, 22 dic: «en el pincel no sale la bodega»).
+test("pintar_en_la_bodega_carga_ese_rato_al_cultivo_de_bodega_y_no_a_una_parcela_ni_queda_por_aclarar", async () => {
+  const { actividadesDeManoDeObra, BODEGA_GENERAL } = await import("./cuadrillas.js");
+  let evs = checa([], ANA, "07:00"); evs = checa(evs, ANA, "13:00");
+  evs = pinta(evs, [ANA], "c1", "p1", "Riego");
+  const r1 = pintar({ eventos: evs, trabajadorIds: [ANA.id], fecha: D, corteId: "c2", cortes: cortesVigentes(evs), parcelaId: null, bodega: "Ajo", actividad: "Seleccionar", quien: ENC, capturado: cap(), azar: (++n) / 1e6 });
+  assert.ok(r1.ok, r1.dice); evs = [...evs, ...r1.eventos];
+  const r = mo(evs);
+  assert.equal(costoEn(r, "p1"), 200); assert.equal(r.totalABodega, 200); assert.equal(r.totalSinAsignar, 0, "lo de la bodega no queda por aclarar");
+  assert.equal(sumarDinero(r.devengado.map(d => d.monto)), 400, "su día sigue siendo su día");
+  const acts = actividadesDeManoDeObra(r.partes, [ANA]);
+  const b = acts.find(a => a.esBodega);
+  assert.equal(b.cultivoBodega, "Ajo"); assert.equal(b.parcelaId, ""); assert.equal(b.costoMO, 200); assert.equal(b.tipo, "Seleccionar");
+  assert.equal(sumarDinero(acts.map(a => a.costoMO)), 400, "parcela + bodega suman el día, nada dos veces");
+  assert.deepEqual(celdasDelDia(evs, { fecha: D }).get("t-ana|c2").valor, { parcelaId: null, vehiculoId: null, bodega: "Ajo", actividad: "Seleccionar" });
+  assert.notEqual(llaveDePincel({ bodega: "Ajo", actividad: "Seleccionar" }), llaveDePincel({ bodega: BODEGA_GENERAL, actividad: "Seleccionar" }));
+  assert.equal(llaveDePincel({ parcelaId: "p1", actividad: "Riego" }), "p1|||Riego", "las llaves de los pinceles de antes no cambian");
+});
+test("una_asignacion_va_a_la_bodega_a_una_parcela_o_a_un_vehiculo_nunca_a_dos", () => {
+  const base = { trabajadorIds: [ANA.id], actividad: "Limpieza", desde: `${D}T07:00:00-06:00`, fecha: D, quien: ENC };
+  assert.equal(asignar({ ...base, bodega: "Ajo", parcelaId: "p1" }).ok, false);
+  assert.equal(asignar({ ...base, bodega: "Ajo", vehiculoId: "v1" }).ok, false);
+  assert.equal(asignar({ ...base }).ok, false);
+  const r = asignar({ ...base, bodega: "__general__" }); assert.ok(r.ok); assert.equal(r.evento.datos.bodega, "__general__"); assert.equal(r.evento.datos.parcelaId, null);
+});

@@ -123,8 +123,8 @@ export const TUTORIALES = {
     ],
   },
   eldia: {
-    version: 2, titulo: "El día",
-    cambios: { 2: "Registro de varios y Equipos de trabajo ya no salen en el menú: el día se registra aquí, en «Por cortes», que hace lo mismo. Lo que se capturó allá sigue contando." },
+    version: 3, titulo: "El día",
+    cambios: { 3: "En los pinceles ya están la bodega (de un cultivo o general) y las vacaciones. Las vacaciones se ponen tocando el nombre de la persona. Las parcelas que ya no se trabajan y la gente que ya no está no salen.", 2: "Registro de varios y Equipos de trabajo ya no salen en el menú: el día se registra aquí, en «Por cortes», que hace lo mismo. Lo que se capturó allá sigue contando." },
     pasos: [
       { titulo: "La tabla del día", texto: "En «Por cortes» está la gente en renglones y las partes del día en columnas. Escoge una actividad en una parcela y toca a quién le toca." },
       { titulo: "Entradas y salidas", texto: "Si nadie checó, la tabla puede poner la entrada y la salida por lo que quedó anotado. Lo pide con un porqué." },
@@ -220,7 +220,8 @@ export const TUTORIALES = {
     ],
   },
   parcelas: {
-    version: 1, titulo: "Alta de ranchos y parcelas",
+    version: 2, titulo: "Alta de ranchos y parcelas",
+    cambios: { 2: "Una parcela que ya no se trabaja (por ejemplo, ya no la rentan) se marca con «Ya no se trabaja»: deja de salir en las listas y su historia no se pierde. Si regresa, está al final de la lista." },
     pasos: [
       { titulo: "Ranchos y parcelas", texto: "Primero el rancho, luego sus parcelas con sus hectáreas." },
       { titulo: "El cultivo va en el Calendario", texto: "Qué hay sembrado depende de la fecha: se dice en el Calendario, temporada por temporada." },
@@ -517,7 +518,8 @@ export const TUTORIALES = {
   },
   // ── Gente ──
   equipo: {
-    version: 1, titulo: "Fichas del personal",
+    version: 2, titulo: "Fichas del personal",
+    cambios: { 2: "La ficha ya lleva nombre completo y correo. Y quien ya no trabaja aquí se marca con el botón de la puerta: deja de salir en las listas y lo que trabajó y lo que debe sigue contando." },
     pasos: [
       { titulo: "Dar de alta", texto: "Nombre, sueldo y PIN. El PIN no puede repetirse con el de nadie más." },
       { titulo: "Cambiar un sueldo", texto: "Vale desde el día que se cambia. Lo anterior queda en su historial." },
@@ -525,7 +527,8 @@ export const TUTORIALES = {
     ],
   },
   personal: {
-    version: 1, titulo: "Préstamos y actividades",
+    version: 2, titulo: "Préstamos y actividades",
+    cambios: { 2: "Cada préstamo entregado tiene «Pagaré para firmar»: sale con el nombre completo de la ficha y el importe en letra, para guardarlo en PDF o imprimirlo." },
     pasos: [
       { titulo: "Las actividades de cada quien", texto: "Lo que lleva registrado, por persona." },
       { titulo: "Préstamos", texto: "Se pide, se autoriza y se entrega: son tres pasos. La deuda nace cuando se entrega el dinero." },

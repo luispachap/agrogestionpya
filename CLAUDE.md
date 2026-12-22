@@ -992,6 +992,27 @@ Usuarios reales de la app:
   pantalla que abre su formulario lo trae a la vista en su propio efecto, que corre después: `.ancla-de-forma`). **Su teléfono mide unos 309 puntos de
   ancho** (letra del sistema grande), no 390: `instalar_navegador.py` (32) y `vista_navegador.py` (43) ya traen un
   teléfono instalado de ese ancho que mide dónde cae cada pieza. Una pieza nueva pegada arriba se mide ahí.
+- **LO QUE PIDIÓ MIGUE AL EMPEZAR A USARLA (22 dic; recorrido `auditoria_migue`, 28).**
+  - **Lo que ya no se usa no se ofrece y no se borra** (`enUso`, `dejarDeUsar`, `volverAUsar` en `facilidad.js`): una parcela
+    que ya no se trabaja («ya no nos la rentan»; botón en Alta de ranchos y parcelas) o una persona que ya no trabaja aquí
+    (botón de la puerta en Fichas del personal) queda con `activo: false` y `fuera` (desde, motivo, quién). Sale de las
+    listas PARA ESCOGER y todo lo registrado sigue contando; los reportes, el histórico de rayas y «De la raya al costo»
+    siguen viendo todas. **Una lista nueva para escoger parcela usa `enUso(data.parcelas)`.** La baja con finiquito sigue
+    siendo la de Prestaciones (`bajas.js`): esto es sólo «ya no sale».
+  - **La bodega es un destino de la asignación** (`asignar({ bodega })`, `BODEGA_GENERAL`, `tieneDestino` en
+    `cuadrillas.js`): parcela, vehículo o bodega, uno solo. `bodega` = el nombre del cultivo o `__general__`. El rato no
+    queda «por aclarar» y `actividadesDeManoDeObra` lo devuelve como la actividad de bodega de siempre (`esBodega`,
+    `cultivoBodega`, sin parcela), así que el cierre de mes y los ciclos lo cuentan sin otra cuenta. En la tabla por cortes
+    es un pincel («Bodega · Ajo», «Bodega (general)»; llave `b:<cultivo>` en el lugar de la parcela).
+  - **Vacaciones como pincel**: tocar el NOMBRE deja la `ausencia` de clase `vacaciones` de siempre (de ese día, autoriza
+    quien la pone); no se pinta en grupo, no encima de trabajo pintado, y a quien la tiene no se le pinta trabajo.
+    «quitar» la cancela con motivo.
+  - **Ficha**: `nombreCompleto` y `correo` (el `nombre` sigue siendo como se le dice, y es el que casa con la raya).
+  - **`src/pagare.js` + `<Pagare>` (Personal → Préstamos → «Pagaré para firmar»)**: arma el papel con lo registrado y lo
+    que se escribe al imprimir (a la orden de quién y lugar se recuerdan en el aparato, `LLAVES.pagare`; vencimiento
+    vacío = a la vista; por lo entregado o por lo que falta). No guarda nada, no cambia el préstamo, no lleva intereses,
+    y el abono por semana va APARTE como control interno (dentro lo volvería una promesa con condiciones). Nombres
+    reales de a quién se le paga nunca en el código.
 - **BARRIDO DE TODAS LAS PANTALLAS EN EL TELÉFONO ANGOSTO (Luis, 22 dic: «revisa todo buscando errores y glitches… en todas»).** A 309 puntos,
   cada pantalla y cada parte de cada perfil. Lo que salió y no se rompe: **dos fechas lado a lado no caben** (una fecha pide 150 px y, si no
   caben las dos, la segunda baja: regla general en `estilos.js`, no hay que tocar cada pantalla); **el título y sus botones no se salen**

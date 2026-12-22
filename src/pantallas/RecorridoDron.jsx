@@ -42,7 +42,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
   const [revisando, setRevisando] = useState(false);
 
   // Si la parcela ya tiene su límite en el mapa, una foto cae dentro o no cae: ya no se adivina por cercanía.
-  const parcelas = useMemo(() => conPoligonos(data.parcelas || [], limitesDe(data.eventos || [])), [data.parcelas, data.eventos]);
+  const parcelas = useMemo(() => conPoligonos((data.parcelas || []).filter(p => p && p.activo !== false), limitesDe(data.eventos || [])), [data.parcelas, data.eventos]);
   // Cada renglón de `vuelos` guarda las fotos de un vuelo. Se aplanan porque
   // dron.js razona sobre fotos, no sobre renglones.
   const fotos = (data.vuelos || []).flatMap(v => (v.fotos || []).map(f => ({ ...f, vueloId: v.id })));

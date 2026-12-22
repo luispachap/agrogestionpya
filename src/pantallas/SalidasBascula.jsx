@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos.js";
 import { today, quienDe, Foto, BuscarEnLista, siembraEnFecha } from "../piezas.jsx";
-import { rotuloDeParcela, coincide } from "../facilidad.js";
+import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
 import { categoriasDe, netoDePesada, revisarSalida, nuevaSalida, salidasDe, estadisticaPorCategoria } from "../salidas.js";
 import { corregirEvento, cancelarEvento } from "../eventos.js";
 import { leerHojaDeEnvios, proponerParcelaDeEnvio, salidasDeLaHoja, resumenDeEnvios } from "../hojaDeEnvios.js";
@@ -116,7 +116,7 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
             <BuscarEnLista lista={data.parcelas || []} valor={busca} onCambio={setBusca} que="parcela" />
             <select className="inp" aria-label="Parcela" value={f.parcelaId} onChange={e => escogerParcela(e.target.value)}>
               <option value="">Escoger…</option>
-              {(data.parcelas || []).filter(x => !busca || coincide(busca, rotuloDeParcela(x, data.ranchos)) || x.id === f.parcelaId).map(x => <option key={x.id} value={x.id}>{rotuloDeParcela(x, data.ranchos)}</option>)}
+              {enUso(data.parcelas).filter(x => !busca || coincide(busca, rotuloDeParcela(x, data.ranchos)) || x.id === f.parcelaId).map(x => <option key={x.id} value={x.id}>{rotuloDeParcela(x, data.ranchos)}</option>)}
             </select>
           </div>
           <div className="inp-row">
@@ -180,7 +180,7 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
             <div className="card-title" style={{ marginTop: 8 }}>¿Qué parcela es cada una?</div>
             {hoja.parcelasEscritas.map(n => { const k = llaveP(n), h = hoja.hectareas.find(x => llaveP(x.parcela) === k), pa = parcela(parcelaDe[k]); return <div key={k} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
               <div className="inp-row" style={{ alignItems: "center" }}><span className="text-sm" style={{ flex: "1 1 35%" }}><b>{n}</b></span>
-                <select className="inp" style={{ flex: "1 1 60%" }} aria-label={`Parcela de ${n}`} value={parcelaDe[k] || ""} onChange={e => setParcelaDe(x => ({ ...x, [k]: e.target.value }))}><option value="">Falta decir cuál…</option>{(data.parcelas || []).map(x => <option key={x.id} value={x.id}>{rotuloDeParcela(x, data.ranchos)}</option>)}</select></div>
+                <select className="inp" style={{ flex: "1 1 60%" }} aria-label={`Parcela de ${n}`} value={parcelaDe[k] || ""} onChange={e => setParcelaDe(x => ({ ...x, [k]: e.target.value }))}><option value="">Falta decir cuál…</option>{enUso(data.parcelas).map(x => <option key={x.id} value={x.id}>{rotuloDeParcela(x, data.ranchos)}</option>)}</select></div>
               {h && pa && <label className="text-xs" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}><input type="checkbox" aria-label={`Poner ${h.ha} hectáreas a ${n}`} checked={!!haSi[k]} onChange={e => setHaSi(x => ({ ...x, [k]: e.target.checked }))} />La hoja dice {h.ha} ha{parseFloat(pa.hectareas) > 0 ? ` (la app tiene ${pa.hectareas})` : " (la app no tiene hectáreas)"}: ponerlas</label>}
             </div>; })}
             {hoja.pagos.length > 0 && <div style={{ marginTop: 8 }}>

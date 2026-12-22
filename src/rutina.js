@@ -67,7 +67,7 @@ function cultivoDeHoy(parcela, siembras, hoy) {
 // en orden, cada una con su porqué; `toca` dice si ya le toca. Las que no tienen cultivo van aparte, sin pedir nada.
 export function rutaDeRevision({ parcelas = [], siembras = [], eventos = [], hoy, cada = REVISAR_CADA_DIAS } = {}) {
   const visitas = visitasDe(eventos), ultimas = ultimasRevisiones(eventos), sinCultivo = [], lista = [];
-  for (const p of parcelas || []) {
+  for (const p of (parcelas || []).filter(q => q && q.activo !== false)) {
     const cultivo = cultivoDeHoy(p, siembras, hoy);
     if (!cultivo) { sinCultivo.push({ parcelaId: p.id, parcela: p.nombre }); continue; }
     const pedida = visitas.find(v => v.parcelaId === p.id && v.clase !== "rutina" && v.estado === "por_visitar") || null;
