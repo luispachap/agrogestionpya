@@ -91,9 +91,9 @@ function AlDia({ data, onClose }) {
           <div className="card ab">
             <div className="card-title">Qué hay que pagar</div>
             {compromisos.map((c, i) => (
-              <div key={i} className="inp-row" style={{ marginBottom: 6 }}>
-                <input className="inp" placeholder="¿Qué hay que pagar?" aria-label={`Qué hay que pagar ${i + 1}`} value={c.concepto} onChange={e => setCompromisos(cs => cs.map((x, j) => j === i ? { ...x, concepto: e.target.value } : x))} />
-                <input type="number" className="inp" placeholder="$" aria-label={`Cuánto ${i + 1}`} style={{ maxWidth: 120 }} value={c.monto}
+              <div key={i} className="inp-row" style={{ marginBottom: 6, flexWrap: "wrap" }}>
+                <input className="inp" style={{ flex: "1 1 160px" }} placeholder="¿Qué hay que pagar?" aria-label={`Qué hay que pagar ${i + 1}`} value={c.concepto} onChange={e => setCompromisos(cs => cs.map((x, j) => j === i ? { ...x, concepto: e.target.value } : x))} />
+                <input type="number" className="inp" placeholder="$" aria-label={`Cuánto ${i + 1}`} style={{ flex: "1 1 90px", maxWidth: 160 }} value={c.monto}
                        onChange={e => setCompromisos(cs => cs.map((x, j) => j === i ? { ...x, monto: e.target.value } : x))} />
               </div>
             ))}

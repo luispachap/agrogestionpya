@@ -992,6 +992,14 @@ Usuarios reales de la app:
   pantalla que abre su formulario lo trae a la vista en su propio efecto, que corre después: `.ancla-de-forma`). **Su teléfono mide unos 309 puntos de
   ancho** (letra del sistema grande), no 390: `instalar_navegador.py` (32) y `vista_navegador.py` (43) ya traen un
   teléfono instalado de ese ancho que mide dónde cae cada pieza. Una pieza nueva pegada arriba se mide ahí.
+- **BARRIDO DE TODAS LAS PANTALLAS EN EL TELÉFONO ANGOSTO (Luis, 22 dic: «revisa todo buscando errores y glitches… en todas»).** A 309 puntos,
+  cada pantalla y cada parte de cada perfil. Lo que salió y no se rompe: **dos fechas lado a lado no caben** (una fecha pide 150 px y, si no
+  caben las dos, la segunda baja: regla general en `estilos.js`, no hay que tocar cada pantalla); **el título y sus botones no se salen**
+  (`.top-bar` deja bajar lo que no cabe); **un nombre no se corta en una línea con puntos** (`.li-title` toma hasta tres renglones; el pase
+  de lista pone el nombre en su renglón, arriba de los siete días: a 309 quedaba sólo la inicial); `.flex-b` lleva separación; sin hectáreas
+  no hay aviso de «costo por hectárea» (salía «$∞/ha»); **el flotante de Mensajes se guarda al deslizar hacia abajo** y regresa al deslizar
+  hacia arriba (`<FlotanteDeMensajes>`: fijo tapaba importes y botones de la orilla). Lo mide `ancho_navegador.py` (18): ninguna pantalla ni
+  sus partes se deslizan de lado a 309. **Una pantalla nueva se agrega a su lista `PAGINAS`.**
 - **La ayuda es un «?» junto al título (Luis, 15 dic: «más integrado» y «menos espacio»).** `<TutorialDePantalla>` ya no
   ocupa un renglón: le pone un lugar al lado del `h2` de `.top-bar` (lo repone si la pantalla lo vuelve a armar) y
   pinta ahí el botón con `createPortal`; la primera vez va resaltado. Su nombre para lectores y recorridos sigue siendo

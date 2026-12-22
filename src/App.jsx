@@ -223,7 +223,7 @@ function genAlertas(data) {
   (data.actividadesContables || data.actividades).forEach(a => { cp[a.parcelaId] = (cp[a.parcelaId] || 0) + a.costoTotal; });
   Object.entries(cp).forEach(([pid, c]) => {
     const p = data.parcelas.find(x => x.id === pid);
-    if (p && c / p.hectareas > 6000) al.push({ tipo: "blue", titulo: `Costo directo/ha elevado: ${p.nombre}`, desc: `${fmt(c / p.hectareas)}/ha acumulado de costo directo`, sec: "reportes" });
+    if (p && Number(p.hectareas) > 0 && c / p.hectareas > 6000) al.push({ tipo: "blue", titulo: `Costo directo/ha elevado: ${p.nombre}`, desc: `${fmt(c / p.hectareas)}/ha acumulado de costo directo`, sec: "reportes" });
   });
   // Alertas inteligentes por siembra
   const hoyStr = today();
@@ -826,6 +826,26 @@ function AvisoVersionNueva({ porSubir = 0 }) {
 }
 
 function TronarAProposito() { throw new Error("pantalla de prueba que truena"); }
+
+// El botón flotante de Mensajes se guarda al deslizar hacia abajo y regresa al deslizar hacia arriba o al llegar arriba:
+// fijo sobre la pantalla tapaba importes y botones de la orilla derecha, más en un teléfono angosto (22 dic).
+function FlotanteDeMensajes({ pagina, alTocar }) {
+  const [guardado, setGuardado] = useState(false);
+  useEffect(() => {
+    setGuardado(false);
+    let antes = window.scrollY || 0;
+    const alDeslizar = () => {
+      const y = window.scrollY || 0, paso = y - antes;
+      if (y < 12) setGuardado(false);
+      else if (paso > 6 && y > 60) setGuardado(true);
+      else if (paso < -6) setGuardado(false);
+      if (Math.abs(paso) > 6 || y < 12) antes = y;
+    };
+    window.addEventListener("scroll", alDeslizar, { passive: true });
+    return () => window.removeEventListener("scroll", alDeslizar);
+  }, [pagina]);
+  return (<button className={`ai-fab${guardado ? " guardado" : ""}`} title="Mensajes" aria-label="Mensajes" onClick={alTocar}><Ic e="💬" /></button>);
+}
 
 function AppInner() {
   const [rawData, setData, cajonEventos] = useCajon(LLAVES, INITIAL);
@@ -2124,9 +2144,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
         {/* Un solo acceso: Mensajes. Ahí está la gente y, fijada arriba, la conversación con AgroGestión
             (lo que antes era «Dile a la app»). Sólo le sale a quien tiene mensajería. */}
         {ROLES_CON_MENSAJES.includes(session?.role) && page !== "chat" && page !== "checador" && page !== "reparto" && (
-          <button className="ai-fab" title="Mensajes" aria-label="Mensajes" onClick={() => setPage("chat")}>
-            <Ic e="💬" />
-          </button>
+          <FlotanteDeMensajes pagina={page} alTocar={() => setPage("chat")} />
         )}
       </div>
     </div>
@@ -5096,7 +5114,7 @@ function ReporteVariedades({ data, onClose }) {
               <div className="card-title">{cul}</div>
               {reps.map((r, i) => (
                 <div key={i} className="list-item" style={{ flexDirection: "column", alignItems: "stretch", gap: 6, paddingTop: 10, paddingBottom: 10 }}>
-                  <div className="flex-b">
+                  <div className="flex-b" style={{ flexWrap: "wrap", gap: "2px 10px" }}>
                     <span className="font-bold"><Ic e="🧬" /> {r.variedad}</span>
                     <span className="text-sm text-muted">{r.parcela?.nombre || ""}</span>
                   </div>

@@ -191,6 +191,8 @@ function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
             </div>
           );
         })}
+        {tab === "entradas" && data.entradas_inv.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: 24 }}>Todavía no hay entradas registradas.</div>}
+        {tab === "movimientos" && !data.actividades.some(a => (a.insumos || []).length) && <div className="text-muted text-sm" style={{ textAlign: "center", padding: 24 }}>Todavía no hay movimientos de insumos.</div>}
         {tab === "entradas" && data.entradas_inv.map(e => {
           const inv = data.inventario.find(i => i.id === e.insumoId);
           // Un conteo y una salida no tienen importe propio: enseñar "$0" hace

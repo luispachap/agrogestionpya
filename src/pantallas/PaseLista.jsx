@@ -212,8 +212,9 @@ function PaseLista({ data, add, upd, session, onClose }) {
           </div>
           {trabajadores.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: 16 }}>No hay trabajadores registrados.</div>}
           {trabajadores.map(t => (
-            <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "5px 0", borderTop: "1px solid var(--border)" }}>
-              <div style={{ flex: 1, fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: 4 }}>{t.nombre}</div>
+            <div key={t.id} style={{ display: "flex", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", padding: "5px 0", borderTop: "1px solid var(--border)" }}>
+              {/* El nombre va en su renglón, entero: al lado de los siete días no cabía y en un teléfono angosto quedaba sólo la inicial. */}
+              <div style={{ flex: "1 1 100%", fontSize: 13.5, fontWeight: 700, padding: "2px 4px 4px", overflowWrap: "anywhere" }}>{t.nombre}</div>
               {dias.map(f => {
                 const est = estadoCelda(t.id, f);
                 const futuro = f > hoy;

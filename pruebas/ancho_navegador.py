@@ -67,6 +67,40 @@ with sync_playwright() as p:
     pg.evaluate("p => window.__agroIr(p)", "inventario"); pg.wait_for_timeout(500)
     caso("en el teléfono tampoco hay pestañas encima de la pantalla", pg.locator(".fam, .fam-p").count() == 0)
     b.close()
+    # ── Teléfono angosto: el de Luis mide unos 309 puntos (22 dic: fechas lado a lado, títulos con botón y nombres cortados) ──
+    g["SEMILLA"]["ranchos"] = [{"id": "r-a", "nombre": "RANCHO DE PRUEBA", "lat": 22.9, "lng": -102.7}]
+    g["SEMILLA"]["parcelas"] = [{"id": "p-a", "nombre": "PARCELA SIN HECTAREAS", "ranchoId": "r-a", "hectareas": 0, "cultivo": "", "emoji": "🌾"}]
+    g["SEMILLA"]["egresos"] = [{"id": "e-a", "parcelaId": "p-a", "fecha": _lunes, "monto": 9000, "concepto": "gasto de prueba", "categoria": "otros"}]
+    g["SEMILLA"]["trabajadores"][1]["nombre"] = "PERSONA CON UN NOMBRE BIEN LARGO DE PRUEBA"
+    b, pg = abrir(p, 309, 669)
+    caso("teléfono angosto: sin hectáreas no sale un costo por hectárea infinito en el inicio", "∞" not in pg.locator(".screen").inner_text(), pg.locator(".screen").inner_text()[:200])
+    PAGINAS = PAGINAS + ["aplicaciones", "checador", "riego", "mano-obra", "contpaqi", "estibas", "indicaciones", "jornadas", "personal", "salidas", "pase-lista", "aldia", "entregas"]
+    def de_lado(pg):
+        malas = []
+        for pag in PAGINAS:
+            pg.evaluate("p => window.__agroIr(p)", pag); pg.wait_for_timeout(450)
+            if pg.get_by_role("button", name="Ocultar las ayudas").count(): pg.get_by_role("button", name="Ocultar las ayudas").first.click(); pg.wait_for_timeout(200)
+            if g["trono"](pg): malas.append(pag + " (tronó)"); continue
+            n = pg.locator(".screen .tab-pill:not(.mas)").count()
+            for k in [None] + list(range(1, min(n, 7))):
+                if k is not None:
+                    try: pg.locator(".screen .tab-pill:not(.mas)").nth(k).click(timeout=1500); pg.wait_for_timeout(300)
+                    except Exception: break
+                sale = pg.evaluate("() => { const s = document.querySelector('.screen'); return document.documentElement.scrollWidth > innerWidth + 1 || (s && s.scrollWidth > s.clientWidth + 1); }")
+                if sale: malas.append(pag + ("" if k is None else f" (parte {k + 1})"))
+        return malas
+    malas = de_lado(pg)
+    caso("teléfono angosto: ninguna pantalla ni sus partes se salen de lado ni truenan", not malas and not pg.errs, malas or pg.errs[:2])
+    pg.evaluate("p => window.__agroIr(p)", "pase-lista"); pg.wait_for_timeout(500)
+    caso("teléfono angosto: el pase de lista dice el nombre entero, no sólo la inicial", "PERSONA CON UN NOMBRE BIEN LARGO DE PRUEBA" in pg.locator(".screen").inner_text() and pg.evaluate("() => [...document.querySelectorAll('.screen div')].filter(e => e.children.length === 0 && e.innerText.includes('NOMBRE BIEN LARGO')).every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().width > 150)"))
+    pg.evaluate("p => window.__agroIr(p)", "movimientos"); pg.wait_for_timeout(500)
+    fab = pg.locator(".ai-fab")
+    antes = fab.count() == 1 and "guardado" not in (fab.get_attribute("class") or "")
+    pg.evaluate("() => { document.querySelector('.section-pad').style.minHeight = '2400px'; }"); pg.mouse.wheel(0, 500); pg.wait_for_timeout(500)
+    abajo = "guardado" in (fab.get_attribute("class") or "")
+    pg.mouse.wheel(0, -200); pg.wait_for_timeout(500)
+    caso("el flotante de Mensajes se guarda al deslizar hacia abajo y regresa al deslizar hacia arriba", antes and abajo and "guardado" not in (fab.get_attribute("class") or ""), [antes, abajo, fab.get_attribute("class")])
+    b.close()
 malos = res.count(False)
 print(f"\n{len(res) - malos}/{len(res)} pasan")
 sys.exit(1 if malos else 0)

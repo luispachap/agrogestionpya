@@ -30,6 +30,10 @@ input,select,textarea{font-family:'Nunito',-apple-system,system-ui,sans-serif;}
 .bn-badge{position:absolute;top:4px;right:calc(50% - 18px);background:var(--red);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:10px;min-width:16px;text-align:center;}
 .top-bar{padding:10px 20px 10px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:40;background:linear-gradient(to bottom,var(--bg) 85%,transparent);}
 .top-bar h2{font-family:'Plus Jakarta Sans',sans-serif;font-size:21px;font-weight:800;letter-spacing:-.02em;flex:1;}
+/* El título y sus botones no se salen de lo ancho: lo que no cabe baja a un segundo renglón. */
+.top-bar{flex-wrap:wrap;}
+@media(max-width:360px){.top-bar{padding-left:12px;padding-right:12px;gap:6px;}.top-bar h2{font-size:19px;}}
+.top-bar h2{min-width:6.2em;}
 .avatar-btn{width:38px;height:38px;border-radius:50%;background:var(--accent);border:none;font-weight:800;font-size:15px;color:#0a1405;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
 .card{background:linear-gradient(180deg,var(--card) 0%,var(--card2) 100%);border:1px solid var(--border);border-radius:20px;padding:20px;margin-bottom:14px;box-shadow:var(--shadow);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s,border-color .2s;}
 .card.ab{border-color:var(--accent);}
@@ -66,6 +70,15 @@ select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.
 .form-group{margin-bottom:16px;}
 textarea.inp{min-height:90px;resize:none;}
 .inp-row{display:flex;gap:10px;align-items:flex-end;}
+/* Teléfono angosto (22 dic, el de Luis mide 309 puntos): dos fechas lado a lado no caben y empujaban la pantalla de lado.
+   Una fecha pide su ancho; si no caben las dos en el renglón, la segunda baja. Nada más cambia en un teléfono normal. */
+.inp{min-width:0;max-width:100%;}
+.screen input[type="file"]{max-width:100%;}
+.screen input[type="date"].inp{min-width:150px;}
+.screen input[type="month"].inp{min-width:200px;}
+.screen div:has(> input[type="date"]),.screen div:has(> input[type="month"]){min-width:150px;}
+.screen div:has(> input[type="date"] ~ input[type="date"]),.screen div:has(> div > input[type="date"]),.screen div:has(> div > input[type="month"]){flex-wrap:wrap;}
+.screen div:has(> input[type="date"] ~ input[type="date"]){min-width:0;}
 .pill-group{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
 .pill{padding:10px 16px;border-radius:50px;border:1.5px solid var(--border);background:var(--card2);color:var(--muted);font-size:14px;font-weight:700;cursor:pointer;transition:all .15s;font-family:'Nunito',sans-serif;}
 .pill.active{background:rgba(228,178,63,.15);border-color:var(--accent);color:var(--accent);}
@@ -119,7 +132,8 @@ textarea.inp{min-height:90px;resize:none;}
 .li-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;background:rgba(228,178,63,.1);overflow:hidden;}
 .li-icon img{width:100%;height:100%;object-fit:cover;border-radius:12px;}
 .li-body{flex:1;min-width:0;}
-.li-title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* Un nombre no se corta en una línea con puntos (22 dic: «MARIA GUADALU…», «Ajo 2026 …»): toma hasta tres renglones. */
+.li-title{font-size:14px;font-weight:700;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;}
 .li-sub{font-size:12px;color:var(--muted);margin-top:2px;}
 .li-right{text-align:right;flex-shrink:0;}
 .empezar-paso{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 0;border:none;border-top:1px solid var(--border);background:transparent;color:var(--text);font-family:inherit;text-align:left;cursor:pointer;}
@@ -617,6 +631,9 @@ textarea.inp{min-height:90px;resize:none;}
 .success-sub{font-size:15px;color:var(--muted);}
 .ai-fab{position:fixed;bottom:90px;right:20px;width:52px;height:52px;border-radius:50%;background:var(--accent);border:none;box-shadow:0 8px 24px rgba(228,178,63,.35);cursor:pointer;font-size:22px;z-index:60;transition:all .2s;}
 .ai-fab:active{transform:scale(.92);}
+/* Al deslizar hacia abajo se quita para no tapar lo que se lee (importes, botones de la orilla); al deslizar hacia arriba regresa. */
+.ai-fab.guardado{transform:translateY(140px);opacity:0;pointer-events:none;}
+@media(max-width:360px){.ai-fab{width:46px;height:46px;right:12px;font-size:20px;}}
 /* EL PUNTO DE VENTA DE LA BODEGA (13 dic): una sola pantalla para vender. */
 .pos-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
 .pos-frecuente{border-color:var(--accent)!important;}
@@ -709,7 +726,8 @@ textarea.inp{min-height:90px;resize:none;}
 .divider{border:none;border-top:1px solid var(--border);margin:16px 0;}
 .section-pad{padding:0 20px;}
 .gap-row{display:flex;gap:10px;}
-.flex-b{display:flex;align-items:center;justify-content:space-between;}
+.flex-b{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.flex-b>:first-child{min-width:0;}
 .text-accent{color:var(--accent);}
 .text-muted{color:var(--muted);}
 .text-red{color:var(--red);}

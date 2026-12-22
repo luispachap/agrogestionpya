@@ -264,9 +264,9 @@ function Estibas({ data, add, upd, session, onClose }) {
 
         <div className="card" aria-label="Buscar una estiba por su etiqueta">
           {escaneando ? <LectorQR pausado={false} onLeer={abrirCodigo} /> : null}
-          <div className="inp-row" style={{ alignItems: "center", marginTop: escaneando ? 8 : 0 }}>
+          <div className="inp-row" style={{ alignItems: "center", flexWrap: "wrap", marginTop: escaneando ? 8 : 0 }}>
             <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} onClick={() => { setEscaneando(v => !v); setDiceQR(""); }}><Ic e="📷" /> {escaneando ? "Cerrar cámara" : "Escanear etiqueta"}</button>
-            <input className="inp" style={{ flex: 1 }} placeholder="o escribe el código (AS-C-012)" aria-label="Código de la estiba" value={codigoEscrito} onChange={e => setCodigoEscrito(e.target.value)} onKeyDown={e => { if (e.key === "Enter") abrirCodigo(codigoEscrito); }} />
+            <input className="inp" style={{ flex: "1 1 150px" }} placeholder="o escribe el código (AS-C-012)" aria-label="Código de la estiba" value={codigoEscrito} onChange={e => setCodigoEscrito(e.target.value)} onKeyDown={e => { if (e.key === "Enter") abrirCodigo(codigoEscrito); }} />
             <button className="btn btn-accent btn-sm" style={{ flex: "0 0 auto" }} onClick={() => abrirCodigo(codigoEscrito)}>Ver origen</button>
           </div>
           {diceQR && <div className="text-xs" role="alert" style={{ color: "var(--gold)", marginTop: 4 }}>{diceQR}</div>}
