@@ -34,7 +34,7 @@ with sync_playwright() as p:
         caso(f"{nombre}: ninguna pantalla tronó", not errores, "; ".join(errores)[:200])
         if nombre == "teléfono":
             js = "".join(pg.evaluate("async () => { const s = [...document.scripts].map(x => x.src).filter(Boolean); return Promise.all(s.map(u => fetch(u).then(r => r.text()))); }"))
-            caso("el código publicado no trae contraseñas ni la llave de servicio", "service_role" not in js and "APP_PASSWORD" not in js and "sb_secret_" not in js)
+            caso("el código publicado no trae contraseñas ni la llave de servicio", "service_role" not in js and "APP_PASSWORD" not in js and not __import__("re").search(r"sb_secret_[A-Za-z0-9_-]{8,}|sk-ant-[A-Za-z0-9]|eyJhbGciOi[A-Za-z0-9_-]{20,}", js))  # el prefijo solo lo trae la librería de Supabase; una llave completa, nunca
             caso("ni ganchos de prueba", "__agroIr" not in js and "window.__agro=" not in js.replace(" ", ""))
             pg.screenshot(path="/tmp/claude-0/-home-claude/2756350c-51c5-5cbc-a806-f10e6f12e6de/scratchpad/sitio.png")
         ctx.close()
