@@ -98,21 +98,67 @@ test("los_dias_del_libro_llenan_el_calendario_solo_donde_no_hay_nada_mejor", () 
   const p = pronosticoDe(dias, "2026-07-01"); assert.ok(p.hay); assert.equal(p.ventas, 1000); assert.equal(p.tickets, null, "del libro no se saben los tickets: no se inventan");
 });
 
-test("en_el_reporte_de_la_bodega_va_aparte_y_no_entra_a_ninguna_cuenta", () => {
-  const ev = eventosDeLosMeses([leerReporteMensual(libro(), { nombre: "VENTAS_JUNIO_26.xlsx" })], { ...sello, eventos: [] }).eventos;
-  const rep = reporteDeLaBodega(ev, { desde: "2026-06-01", hasta: "2026-06-30", hoy: "2026-12-21" });
-  assert.equal(rep.excel.total.ventas, 30000); assert.deepEqual(rep.excel.completos, ["2026-06"]);
-  assert.equal(rep.resultado.tickets, 0); assert.equal(rep.resultado.ventas ?? 0, 0); assert.equal(rep.antes.dias, 0, "no se cuenta como del programa anterior");
-  const h = hojaDeLaBodega(rep), sec = h.secciones.find(s => s.titulo === "Los reportes mensuales de Excel");
-  assert.ok(sec); assert.equal(sec.tabla.total[2].dinero, 30000); assert.ok(h.secciones.some(s => /Excel: proveedores/.test(s.titulo)));
-  const medio = excelDelPeriodo(ev, { desde: "2026-06-10", hasta: "2026-06-19" });
-  assert.equal(medio.total.ventas, 10000); assert.equal(medio.meses[0].completo, false); assert.deepEqual(medio.productos, [], "por producto sólo de meses completos");
-  assert.equal(reporteDeLaBodega(ev, { desde: "2026-01-01", hasta: "2026-01-31", hoy: "2026-12-21" }).excel.meses.length, 0);
+// Luis, 21 dic: «ya quedó lo de la bodega pero lo separa… quiero que quede homogéneo». El libro, el programa anterior y
+// la app van en UNA serie mes por mes; cada día se cuenta una vez y nada de esto entra a las cuentas de hoy.
+import { historiaDeLaBodega } from "./historiaBodega.js";
+import { SECCIONES, seccionesVigentes } from "./reporteBodega.js";
+import { guardarProducto, ponerPrecio, prepararVenta, registrarGasto, guardarProveedor, registrarCompra } from "./bodega.js";
+test("el_libro_el_programa_y_la_app_van_en_una_sola_serie_y_cada_dia_se_cuenta_una_vez", () => {
+  let ev = eventosDeLosMeses([leerReporteMensual(libro(), { nombre: "VENTAS_JUNIO_26.xlsx" })], { ...sello, eventos: [] }).eventos;
+  const dia = (f, ventas, tickets) => ({ id: `bod_dia_antes-${f}`, tipo: "bod_dia_antes", estado: "vigente", cuando: sello.cuando, fecha: f, quien, datos: { fecha: f, ventas, tickets, clientes: [] } });
+  ev = [...ev, dia("2026-06-05", 1234, 7), dia("2026-06-08", 1000, 3)];
+  // Y el día 10 la bodega ya vendió, compró y gastó en la app.
+  let n = 0; const s = (f) => ({ eventos: ev, quien, cuando: `${f}T15:00:${String(n++).padStart(2, "0")}.000Z`, fecha: f, azar: 0.2 + n / 50 }), mete = (r) => { assert.ok(r.ok, r.dice); ev = [...ev, r.evento]; return r.evento; };
+  const prod = mete(guardarProducto({ ...s("2026-06-10"), nombre: "Producto uno", categoria: "Prueba", clase: "terceros" })).datos.productoId;
+  mete(ponerPrecio({ ...s("2026-06-10"), productoId: prod, precio: 50 }));
+  const prov = mete(guardarProveedor({ ...s("2026-06-10"), nombre: "Proveedor uno" })).datos.proveedorId;
+  mete(registrarCompra({ ...s("2026-06-10"), proveedorId: prov, pago: "caja", renglones: [{ productoId: prod, kilos: 100, precio: 30 }] }));
+  mete(prepararVenta({ ...s("2026-06-10"), formaPago: "efectivo", aparato: "pc", renglones: [{ productoId: prod, kilos: 40 }] }));
+  mete(registrarGasto({ ...s("2026-06-10"), categoria: "Lonches", monto: 35, origen: "caja" }));
+  const h = historiaDeLaBodega(ev, { desde: "2026-06-01", hasta: "2026-06-30", hoy: "2026-12-21" }), jun = h.meses[0];
+  assert.equal(h.meses.length, 1); assert.equal(jun.completo, true); assert.equal(jun.dias, 30);
+  // 27 días del libro a 1,000 + el 5 y el 8 del programa (1,234 y 1,000) + el 10 de la app (40 kg a 50).
+  assert.equal(jun.ventas, 27000 + 1234 + 1000 + 2000);
+  assert.deepEqual([...jun.fuentes].sort(), ["app", "excel", "programa"]);
+  assert.equal(jun.tickets, 7 + 3 + 1); assert.equal(jun.sinTickets, 27, "del libro no se saben los tickets: se dice cuántos días faltan");
+  // Por concepto y por día: el 10 las compras y los lonches son los de la app; los gastos de ese día, que la app no trae, los del libro.
+  assert.equal(jun.compras, 29 * 400 + 3000); assert.equal(jun.lonches, 29 * 20 + 35); assert.equal(jun.gastos, 1500); assert.equal(jun.pagos, 9000);
+  assert.equal(jun.efectivo, 29 * 700 + 2000, "el día de la app, lo cobrado es lo de la app");
+  assert.deepEqual(h.difiere, { dias: 1, programa: 1234, libro: 1000, lista: [{ fecha: "2026-06-05", programa: 1234, libro: 1000 }] }, "el día 5 el programa y el libro no dicen lo mismo: se dice, no se corrige");
+  assert.deepEqual(h.libroOmitido, ["2026-06"], "con ventas en la app ese mes, los productos del libro no se suman encima");
+  assert.equal(h.productos.length, 1); assert.equal(h.productos[0].importe, 2000);
+  assert.equal(h.proveedores.find(p => p.proveedor === "Proveedor uno").compras, 3000, "y los proveedores del libro tampoco, si la app ya tiene compras ese mes");
+  // En la hoja es UNA parte, no una del programa y otra del libro.
+  const rep = reporteDeLaBodega(ev, { desde: "2026-06-01", hasta: "2026-06-30", hoy: "2026-12-21", secciones: ["antes", "excel", "gastos"] });
+  assert.deepEqual(rep.secciones, ["historia", "gastos"], "un diseño guardado con las dos partes de antes trae la de ahora");
+  const hoja = hojaDeLaBodega(rep), t = hoja.secciones.map(x => x.titulo), sec = hoja.secciones.find(x => x.titulo === SECCIONES.historia);
+  assert.ok(sec && !t.some(x => /programa anterior|reportes mensuales de Excel|^Excel:/.test(x)), t.join(" | "));
+  assert.equal(sec.tabla.total[3].dinero, jun.ventas); assert.equal(sec.tabla.filas.length, 1);
+  assert.match(sec.notas.join(" "), /no dicen lo mismo/); assert.match(sec.notas.join(" "), /de la app, del programa anterior y del libro de Excel/);
+  assert.deepEqual(seccionesVigentes(["excel", "antes", "nada"]), ["historia"]);
+});
+
+test("solo_con_los_libros_la_serie_trae_todo_y_lo_que_nadie_dice_no_es_cero", () => {
+  const ev = eventosDeLosMeses([leerReporteMensual(libro({ viejo: true }), { nombre: "VENTAS_JUNIO_26.xlsx" })], { ...sello, eventos: [] }).eventos;
+  const rep = reporteDeLaBodega(ev, { desde: "2026-06-01", hasta: "2026-06-30", hoy: "2026-12-21" }), h = rep.historia;
+  assert.equal(h.total.ventas, 30000); assert.deepEqual(h.completos, ["2026-06"]); assert.equal(h.total.tickets, null, "el libro no dice tickets");
+  assert.equal(rep.resultado.tickets, 0, "es historia: no entra al resultado de la bodega");
+  assert.equal(h.productos[0].importe, null); assert.ok(h.productos[0].sinImporte && h.productos[0].precio == null, "sin importe no hay precio promedio");
+  assert.equal(h.proveedores[0].saldoEnLibro, 4000);
+  const hoja = hojaDeLaBodega(rep), sec = hoja.secciones.find(x => x.titulo === SECCIONES.historia);
+  assert.equal(sec.tabla.total[2], "—"); assert.equal(sec.tabla.total[3].dinero, 30000);
+  assert.equal(hoja.secciones[0].titulo, SECCIONES.historia, "sin ventas en la app, la serie va primero");
+  assert.ok(hoja.secciones.some(x => /Proveedores, de todas las fuentes/.test(x.titulo)));
+  // Un mes tomado a medias: sus días sí, sus productos (que sólo vienen por mes) no.
+  const medio = historiaDeLaBodega(ev, { desde: "2026-06-10", hasta: "2026-06-19", hoy: "2026-12-21" });
+  assert.equal(medio.total.ventas, 10000); assert.equal(medio.meses[0].completo, false); assert.deepEqual(medio.productos, []);
+  assert.equal(historiaDeLaBodega(ev, { desde: "2026-01-01", hasta: "2026-01-31" }).meses.length, 0);
+  assert.equal(excelDelPeriodo(ev, { desde: "2026-06-10", hasta: "2026-06-19" }).total.ventas, 10000);
 });
 
 test("ningun_modulo_de_dinero_del_rancho_ni_de_la_bodega_lee_los_libros_de_excel", () => {
   for (const f of ["resultado.js", "cierreMes.js", "pagos.js", "indirectos.js", "cuentaBodega.js", "bodega.js", "valuacionBodega.js", "nominaBodega.js", "caja.js", "ciclosDelRancho.js"]) {
     const t = fs.readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
-    assert.ok(!/reporteMensualBodega|diasDeExcel|mesesDeExcel|excelDelPeriodo/.test(t), f);
+    assert.ok(!/reporteMensualBodega|diasDeExcel|mesesDeExcel|excelDelPeriodo|historiaBodega/.test(t), f);
   }
 });

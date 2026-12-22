@@ -1962,9 +1962,20 @@ Estado, alcance y veredicto: `docs/ENTREGA-1.0.md`. Guía para operar, respaldo 
   informe. Las columnas se ubican por título y encabezado (el formato cambió en 2025). Lo que no cuadra entre el informe y sus días
   se DICE (`avisos`), no se corrige. **Es HISTORIA**: no crea ventas, compras, gastos ni deudas y ningún módulo de dinero lo lee (hay
   prueba). Se ve en dos lados: `ventasPorDia` lo usa SÓLO donde no hay venta de la app ni día del programa anterior (`deExcel`: sin
-  tickets ni clientes; el pronóstico no inventa tickets) y el Reporte de la bodega trae la parte `excel` (`excelDelPeriodo`),
-  aparte de «programa anterior»: son dos registros de las mismas ventas y no se suman. Los archivos reales no van al repositorio.
+  tickets ni clientes; el pronóstico no inventa tickets) y en el Reporte de la bodega va dentro de «La bodega mes por mes»
+  (`historiaBodega.js`): el libro y el programa anterior son dos registros de las mismas ventas y no se suman. Los archivos reales no van al repositorio.
   Prueba: `reporteMensualBodega.test.js` (8); recorrido `auditoria_pos` (245).
+- **`src/historiaBodega.js`: LA BODEGA MES POR MES, UNA SOLA SERIE (Luis, 21 dic: «lo separa… quiero que quede homogéneo»).** En el
+  Reporte de la bodega ya NO hay una parte del programa anterior y otra de los libros de Excel: hay UNA (`SECCIONES.historia`; un
+  diseño guardado con `antes` o `excel` la trae: `seccionesVigentes`). `historiaDeLaBodega` junta app, programa anterior y libros sin
+  contar nada dos veces: lo VENDIDO de cada día sale de una fuente (la regla de `ventasPorDia`: app > programa > libro); compras,
+  pagos a proveedores, gastos, sueldos, lonches y cómo se cobró, por día y por concepto (la app si ese día lo trae; si no, el libro;
+  si no hay ninguno y el programa trae el resumen del mes completo, ése). Lo que nadie dice es `null` («—»), no cero. Donde el
+  programa y el libro traen el mismo día y no dicen lo mismo se DICE (`difiere`, con sus días); no se corrige. Por producto y por
+  proveedor: la app todo el periodo; el programa y los libros sólo meses completos, cada mes de UNA de las dos (programa si trae su
+  resumen; si no, el libro, y el libro no si ese mes ya hay ventas —o compras— en la app: `libroOmitido`). Sigue siendo historia: no
+  entra al resultado, a la caja ni a la cuenta con el rancho, y ningún módulo de dinero lo lee (hay prueba). **No vuelvas a poner
+  una tabla por fuente.** Recorrido: `auditoria_pos` (249).
 - **PASAR UN RESPALDO MÁS NUEVO PONE AL DÍA LO DE ANTES (Luis, 20 dic).** Se pasó tres veces (14, 15 y 19 dic) y cada vez
   sólo entraba lo nuevo: una nota pagada allá entre un paso y otro seguía debiéndose, una que bajó seguía con lo de antes,
   un proveedor ya pagado seguía saliendo y el mes a medias quedaba a medias. Ahora cada paso deja su FOTO

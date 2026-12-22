@@ -750,6 +750,22 @@ with sync_playwright() as p:
     caso("el mismo mes ya terminado pone al día al que iba a medias (vale el que llega más lejos)", len(de_tipo("bod_mes_excel")) == 2 and "marzo de 2026" in plano(lx.inner_text()) and "$31,000" in lx.inner_text() and "Ya guardados: 1 mes" in plano(lx.inner_text()), lx.inner_text()[-300:])
     Bo3.reload(); Bo3.wait_for_timeout(4000); cierra_tutorial(Bo3); ir(Bo3, "pos"); pestana(Bo3, "Ticket")
     caso("a la bodega no se le ofrece subir libros (es de la administración)", Bo3.get_by_label("Los libros de Excel de cada mes").count() == 0)
+    # Luis, 21 dic: «lo separa… quiero que quede homogéneo». En el reporte, el libro, el programa anterior y la app van en UNA parte.
+    pestana(Ad2, "Resumen"); Ad2.wait_for_timeout(500); ra = Ad2.get_by_label("Reporte de la bodega")
+    tr = ra.inner_text()
+    caso("el reporte ofrece UNA parte «La bodega mes por mes», no una del programa y otra de los libros", "La bodega mes por mes" in tr and "Los reportes mensuales de Excel" not in tr and "programa anterior" not in tr, tr[:500])
+    ra.get_by_label("Periodo del reporte").select_option("todo"); Ad2.wait_for_timeout(200)
+    ra.get_by_role("button", name="Todo").click(); Ad2.wait_for_timeout(200)
+    ra.get_by_role("button", name="Ver el reporte").click(); Ad2.wait_for_timeout(900)
+    hj = Ad2.locator(".hoja-pdf"); sec = hj.locator("section").filter(has_text="La bodega mes por mes").first
+    ts = plano(sec.inner_text()) if sec.count() else ""
+    caso("en la hoja, marzo de 2026 (del libro) sale en la misma tabla que lo de la app y lo del programa anterior", "mar 2026" in ts and "$31,000" in ts and "dic 2026" in ts, ts[:700])
+    th = hj.inner_text().upper() if hj.count() else ""
+    caso("y ya no hay tablas aparte «Excel:» ni «programa anterior»", "EXCEL: CÓMO SE COBRÓ" not in th and "EXCEL: PROVEEDORES" not in th and "LOS REPORTES MENSUALES DE EXCEL" not in th and "LO VENDIDO EN EL PROGRAMA ANTERIOR" not in th, th[:300])
+    ancho = Ad2.evaluate("() => { const t = [...document.querySelectorAll('.hoja-pdf table')]; return t.map(x => [x.scrollWidth, x.parentElement.clientWidth]); }")
+    caso("la tabla mes por mes cabe en la hoja (o se desliza dentro de su marco, no la página)", Ad2.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"), ancho[:4])
+    if os.environ.get("FOTO"): sec.screenshot(path=os.environ["FOTO"])
+    Ad2.get_by_role("button", name="‹ Regresar").click(); Ad2.wait_for_timeout(300)
     caso("ningún error de la página al subir los libros", not errs, errs[:3])
     caso("ningún identificador ocupado", not nube.ocupados, nube.ocupados)
     b.close()

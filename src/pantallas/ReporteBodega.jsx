@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { periodosDelInicio } from "../periodos.js";
 import { BotonPdf } from "../piezas.jsx";
 import { LLAVES } from "../supabase.js";
-import { reporteDeLaBodega, hojaDeLaBodega, SECCIONES, AGRUPAR_VENTAS, DISENO_DE_FABRICA } from "../reporteBodega.js";
+import { reporteDeLaBodega, hojaDeLaBodega, SECCIONES, AGRUPAR_VENTAS, DISENO_DE_FABRICA, seccionesVigentes } from "../reporteBodega.js";
 import { periodoEnPalabras } from "../calculos.js";
 
 const LLAVE = () => LLAVES.reporteBodega;
@@ -24,7 +24,7 @@ export default function ReporteDeLaBodega({ eventos, hoy, conCosto, negocio = ""
     : d.pid === "otro" ? (desde ? enPalabras.replace(/^\w/, c => c.toUpperCase()) : `Hasta el ${periodoEnPalabras(hasta, hasta).replace(/^el /, "")}`)
     : `${p.nombre}: ${enPalabras}`;
   const secciones = Object.entries(SECCIONES).filter(([k]) => k !== "rancho" || conCosto);
-  const marcadas = (d.secciones || []).filter(s => SECCIONES[s]);
+  const marcadas = seccionesVigentes(d.secciones);
   const agrupar = [...(d.agrupar || [])].slice(0, 3);
   const nivel = (i, v) => { const a = [...agrupar]; if (v) a[i] = v; else a.splice(i); setD({ agrupar: a.filter(Boolean) }); };
   const armar = () => hojaDeLaBodega(reporteDeLaBodega(eventos, { desde, hasta, hoy, nombrePeriodo: nombre, conCostoDelRancho: conCosto, negocio, secciones: marcadas, agrupar, detalle: !!d.detalle }));
