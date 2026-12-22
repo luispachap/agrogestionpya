@@ -77,7 +77,7 @@ export function conciliarMes({ mes, cuentas = [], indirectos = null }) {
           const d = dets.find(x => x.datos.periodo === per), deEse = hastaFin.filter(m => m.periodo === per);
           debe = sumarDinero(debe, d ? d.datos.monto : sumarDinero(S(deEse.map(m => m.inicial || 0)), S(deEse.filter(m => m.clase === "generado").map(m => m.costo))), -S(deEse.map(m => m.pago)));
         }
-        if (g === "vacaciones") debe = sumarDinero(debe, -(c.conceptos.vacaciones.disfrutado || 0));
+        if (g === "vacaciones") debe = sumarDinero(debe, -S((c.conceptos.vacaciones.tomadas || []).filter(v => v.fecha <= hasta).map(v => v.monto)));   // sólo las tomadas hasta ese mes
       }
       const porPagar = g === "baja" ? sumarDinero(total, -pagadoAcum) : pasoABaja ? 0 : debe;
       const pagosDespues = ms.filter(m => m.pago !== 0 && m.fecha > hasta), costoAntes = ms.filter(m => m.costo !== 0 && m.fecha < desde);

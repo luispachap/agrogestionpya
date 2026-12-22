@@ -117,8 +117,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   (`clave_parcela`), y así al CICLO que esa parcela tenía ese día (`ciclos.js`); BOD a la bodega del cultivo escrito; GEN
   a general; lo que no se puede ubicar queda «sin parcela» con su porqué y se acomoda solo al ligarlo. Son renglones de
   `actividadesContables` con `_deRaya` y **SIN `trabajadorId`** (es costo; Pagos al personal no lo debe volver a pagar).
-  Sólo es el efectivo: se dice en cada lugar. Desde el primer día con mano de obra propia en la app, la raya ya no se
-  cuenta (`primerDiaDeLaApp`). Importar documentos → «De la raya al costo» (`RayaAlCosto.jsx`): qué parcela es cada lugar
+  Sólo es el efectivo: se dice en cada lugar. Lo que la app ya trae no se cuenta otra vez, **persona por
+  persona y día por día** (`manoDeObraDeLaApp`, 22 dic): antes, con UN día de UNA persona, la raya de todos dejaba de contar
+  desde esa fecha. A quien no está ligado (`persona_de_raya`) y a una cuadrilla no se les puede buscar: si ese día la app trae
+  a alguien ajeno a la raya (o una cuadrilla), esa parte no se cuenta y `noContado` dice por qué. Importar documentos → «De la raya al costo» (`RayaAlCosto.jsx`): qué parcela es cada lugar
   (escribe la clave como ubicación y la liga; propone también lo mal escrito —DEJ3 = DJ3, NA1 = Naranjo 1— y, para un lugar
   sin número —CARRETERA—, «una de varias» (`clave_parcela` tipo `grupo`): cada día va a la que ESE día tenía el cultivo
   escrito (Calendario, o lo que la raya dice con número), y si ninguna, a la primera — Luis, 10 dic; deja dicho por qué

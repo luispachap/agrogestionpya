@@ -1,7 +1,7 @@
 import { registrosDe } from "./ciclosDelRancho.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { costoDeLaRaya, cultivoConCatalogo, importeDelDia, trabajoGeneralDe, ciclosDeLaRaya, claseDeDia, cultivoDeRaya, primerDiaDeLaApp, ligarPersonaDeRaya, personasDeRayaLigadas, quienPodriaSer, altaDeQuienYaNoTrabaja } from "./costoRaya.js";
+import { costoDeLaRaya, cultivoConCatalogo, importeDelDia, trabajoGeneralDe, ciclosDeLaRaya, claseDeDia, cultivoDeRaya, manoDeObraDeLaApp, ligarPersonaDeRaya, personasDeRayaLigadas, quienPodriaSer, altaDeQuienYaNoTrabaja } from "./costoRaya.js";
 import { catalogoDeClaves, aprenderClave } from "./claves.js";
 import { resultadoPorCultivo } from "./ciclos.js";
 import { sumarDinero } from "./calculos.js";
@@ -47,11 +47,37 @@ test("el_costo_de_la_raya_cae_en_el_ciclo_que_la_parcela_tenia_ese_dia_y_no_se_m
   assert.deepEqual([de("Ajo"), de("Chile"), R.sinCiclo.costo], [100, 100, 100]);
 });
 
-test("desde_que_la_app_registra_mano_de_obra_la_raya_ya_no_se_cuenta_otra_vez", () => {
-  const h = [pago(5, 600), dia(5, "2026-01-05", "A16 RA4 AJOS")];
-  assert.equal(primerDiaDeLaApp([{ fecha: "2026-01-12", costoMO: 500 }, { fecha: "2026-01-02", costoMO: 0 }, { fecha: "2026-01-01", costoMO: 9, _deRaya: {} }]), "2026-01-12");
-  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas, desdeLaApp: "2026-01-05" });
-  assert.deepEqual([r.actividades.length, r.noContado.length, r.total], [0, 1, 0]);
+// 22 dic: antes, con que UNA persona tuviera un día en la app, la raya de TODOS dejaba de contar desde esa fecha.
+test("la_raya_y_la_app_no_se_cuentan_dos_veces_pero_solo_se_quita_a_esa_persona_ese_dia", () => {
+  const h = [pago(5, 600), dia(5, "2026-01-05", "A16 RA4 AJOS"), dia(5, "2026-01-06", "A16 RA4 AJOS"), dia(5, "2026-01-07", "A16 RA4 AJOS"), pago(6, 300, "PERSONA DOS"), dia(6, "2026-01-06", "A16 RA4 AJOS")];
+  const personas = new Map([["PERSONA UNO", { trabajadorId: "t1" }], ["PERSONA DOS", { trabajadorId: "t2" }]]);
+  const con = (deLaApp, quienes = personas) => costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas, deLaApp, personas: quienes });
+  const r = con([{ trabajadorId: "t1", fecha: "2026-01-06" }]);
+  assert.equal(r.total, 700); assert.deepEqual(r.noContado.map(x => [x.nombre, x.fecha, x.monto]), [["PERSONA UNO", "2026-01-06", 200]]);
+  assert.equal(sumarDinero(r.actividades.map(a => a.costoTotal)), 700, "y PERSONA DOS, ese mismo día, sigue contando");
+  // Alguien en la app que no está ligado a la raya: a quien sí se sabe quién es no le afecta; a quien no, sí, y se dice.
+  assert.equal(con([{ trabajadorId: "t9", fecha: "2026-01-06" }]).total, 900);
+  const sin = con([{ trabajadorId: "t9", fecha: "2026-01-06" }], new Map([["PERSONA UNO", { trabajadorId: "t1" }]]));
+  assert.equal(sin.total, 600); assert.match(sin.noContado[0].porque, /ligado/);
+  assert.equal(con([]).total, 900);
+});
+test("la_cuadrilla_escrita_en_el_renglon_de_alguien_no_se_quita_porque_el_ya_checo", () => {
+  const h = [pago(5, 6300), dia(5, "2026-01-05", "17X350 RA4 AJOS"), dia(5, "2026-01-06", "1X350 RA4 AJOS")], personas = new Map([["PERSONA UNO", { trabajadorId: "t1" }]]);
+  const con = (deLaApp) => costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas, deLaApp, personas }).total;
+  assert.equal(con([{ trabajadorId: "t1", fecha: "2026-01-05" }]), 6300); assert.equal(con([{ trabajadorId: null, fecha: "2026-01-05" }]), 350);
+});
+test("lo_dispersado_de_un_dia_que_ya_trae_la_app_tambien_sale_de_su_cifra", () => {
+  const h = [{ ...pago(5, 600), dispersion: 300 }, dia(5, "2026-01-05", "A16 RA4 AJOS"), dia(5, "2026-01-06", "A16 RA4 AJOS"), dia(5, "2026-01-07", "A16 RA4 AJOS")];
+  const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas, deLaApp: [{ trabajadorId: "t1", fecha: "2026-01-06" }], personas: new Map([["PERSONA UNO", { trabajadorId: "t1" }]]) });
+  assert.deepEqual([r.total, r.dispersado, r.dispersadoDeLista], [600, 200, 200]);
+});
+test("lo_que_trae_la_app_por_persona_y_dia_no_incluye_lo_de_la_raya_ni_lo_que_no_costo", () => {
+  const l = manoDeObraDeLaApp({ actividades: [{ fecha: "2026-01-12", costoMO: 500, trabajadorId: "a" }, { fecha: "2026-01-02", costoMO: 0, trabajadorId: "b" }, { fecha: "2026-01-01", costoMO: 9, _deRaya: {} }, { fecha: "2026-01-03", costoMO: 9, registradoPor: { tipo: "cuadrilla", id: "c1" } }],
+    partes: [{ trabajadorId: "a", fecha: "2026-01-12", monto: 5 }, { trabajadorId: "d", fecha: "2026-01-04", monto: 5 }], ausencias: [{ fecha: "2026-01-05", datos: { trabajadorId: "e", clase: "permiso", paga: true } }, { fecha: "2026-01-06", datos: { trabajadorId: "e", clase: "falta", paga: false } }] });
+  assert.deepEqual(l.map(x => [x.trabajadorId, x.fecha]), [["a", "2026-01-12"], [null, "2026-01-03"], ["d", "2026-01-04"], ["e", "2026-01-05"]]);
+});
+test("poner_sintilla_escrito_con_ese_no_es_una_falta", () => {
+  assert.equal(claseDeDia({ observacion: "SINTILLA SF3" }), "trabajo"); assert.equal(claseDeDia({ observacion: "SIN TRABAJO" }), "falta"); assert.equal(claseDeDia({ observacion: "SN" }), "falta");
 });
 
 test("que_fue_cada_dia_y_que_cultivo_dice_como_se_escribio", () => {

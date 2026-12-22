@@ -125,3 +125,36 @@ test("en_cientos_de_semanas_al_azar_lo_que_se_le_debe_a_la_gente_es_lo_que_se_ca
     assert.ok(mo.partes.every(p => p.monto >= 0));
   }
 });
+
+// ── Los reportes por ciclo, la conciliación y «Para decidir» ────────────────
+import { registrosDe, ciclosDelRancho, renglonesConCiclo } from "./ciclosDelRancho.js";
+import { conciliarMes } from "./conciliacion.js";
+import { cuentaDe } from "./prestaciones.js";
+import { analisisDelRancho } from "./analisis.js";
+test("en_los_reportes_por_ciclo_la_mercancia_de_una_compra_tampoco_se_cuenta_dos_veces", () => {
+  const compra = { id: "c1", estado: "aprobada", fecha: LUN, parcelaId: "p1", monto: 1000, afectaInventario: true, items: [{ insumoId: "i1", nombre: "Urea", cantidad: 9 }] };
+  const uso = { id: "a1", fecha: LUN, parcelaId: "p1", tipo: "Fertilizar", costoInsumos: 900, costoTotal: 900 };
+  const r = ciclosDelRancho(registrosDe({ compras: [compra], actividades: [uso], almacen: { recibidas: [{ compraId: "c1", i: 0, cantidad: 9, costoUnit: 100, valor: 900 }] } }));
+  assert.equal(r.costo, 1000);
+});
+test("lo_repartido_entre_dos_cultivos_suma_exacto_por_concepto_y_en_total", () => {
+  const siembras = [{ id: "s1", parcelaId: "p1", cultivoNombre: "Chile", fechaSiembra: "2026-05-01", fechaCosechaReal: "2026-08-30" }, { id: "s2", parcelaId: "p1", cultivoNombre: "Frijol", fechaSiembra: "2026-07-01" }];
+  for (const [mo, ins, maq] of [[100.01, 50.01, 0], [0.01, 0.01, 0.01], [333.33, 0.05, 12.07]]) {
+    const l = renglonesConCiclo(registrosDe({ actividades: [{ id: "a", fecha: "2026-08-10", parcelaId: "p1", tipo: "Riego", costoMO: mo, costoInsumos: ins, costoMaq: maq, insumos: [{ nombre: "x", cantidad: 1, costo: ins }] }] }), { siembras });
+    assert.equal(l.length, 2); assert.equal(sumarDinero(l.map(x => x.monto)), sumarDinero(mo, ins, maq));
+    for (const x of l) assert.equal(x.monto, sumarDinero(...Object.values(x.que)));
+    assert.equal(sumarDinero(l.flatMap(x => x.insumos.map(i => i.costo))), ins);
+  }
+});
+test("las_vacaciones_tomadas_en_diciembre_no_bajan_lo_que_se_debia_en_noviembre", () => {
+  const p = semanal(), cuenta = (tomadas) => cuentaDe(p, [], { inicio: "2026-11-01", hoy: "2026-12-31", vacacionesTomadas: tomadas });
+  const debe = (c, mes) => conciliarMes({ mes, cuentas: [c] }).filas.find(f => f.concepto === "vacaciones").porPagar;
+  const sin = cuenta([]), con = cuenta([{ fecha: "2026-12-10", monto: 583.33 }]);
+  assert.equal(debe(con, "2026-11"), debe(sin, "2026-11")); assert.equal(debe(con, "2026-12"), sumarDinero(debe(sin, "2026-12"), -583.33));
+});
+test("los_kilos_de_una_parcela_sin_costos_capturados_tambien_son_del_ciclo", () => {
+  const ciclo = { clave: "Chile|2026", nombre: "Chile 2026", desde: "2026-05-01", hasta: "", orden: "2026" };
+  const a = analisisDelRancho([{ id: "1", tipo: "costo", monto: 100, fecha: "2026-06-01", cultivo: "Chile", parcelaId: "p1", que: { otros: 100 }, ciclo }],
+    { salidas: [{ parcelaId: "p1", neto: 10, importe: 50 }, { parcelaId: "p2", neto: 30, importe: 90 }], renglonesDeSalidas: [{ ciclo }, { ciclo }] });
+  assert.equal(a.ciclos[0].kg, 40); assert.equal(a.ciclos[0].valorCosecha, 140); assert.equal(a.ciclos[0].utilidad, 40);
+});

@@ -20,6 +20,7 @@
 //     Una venta es de la temporada que estaba ese día o, si ya terminó, de la última que empezó antes.
 // Sólo AGRUPA lo que ya se cuenta: no escribe nada, no cambia importes, cierres ni parcelas.
 import { sumarDinero, repartirDinero, delRancho } from "./calculos.js";
+import { estadoDeCompra } from "./compras.js";
 import { siembrasEn, rangoDeSiembra } from "./ciclos.js";
 import { cicloDelAjo, momentoDe, MOMENTOS } from "./cicloAgricola.js";
 import { cultivoConCatalogo, nombreDeCultivo } from "./costoRaya.js";
@@ -112,7 +113,11 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
       insumos: ap ? insumosDe((ap.productos || []).map(p => ({ nombre: p.nombre, cantidad: p.total, unidad: String(p.unidad || "").replace(/\/ha$/, ""), costo: p.costoUnit != null ? (Number(p.costoUnit) || 0) * (Number(p.total) || 0) : null }))) : [],
       categoria: e.categoria || "" });
   }
-  for (const c of data.compras || []) if (c.estado === "aprobada" && c.parcelaId) r.push({ id: c.id, tipo: "costo", monto: Number(c.monto) || 0, fecha: c.fecha, que: { otros: Number(c.monto) || 0 }, cultivo: "", parcelaId: c.parcelaId, actividad: "Compra", momento: { momento: "cultivo", por: "gasto" } });
+  for (const c of data.compras || []) if (c.estado === "aprobada" && c.parcelaId) {
+    // Sólo lo que NO es mercancía del almacén: la mercancía es costo cuando se usa (contarla también al comprarla era doble).
+    const gasto = estadoDeCompra(c, data.almacen?.recibidas || []).gasto || 0;
+    r.push({ id: c.id, tipo: "costo", monto: gasto, fecha: c.fecha, que: { otros: gasto }, cultivo: "", parcelaId: c.parcelaId, actividad: "Compra", momento: { momento: "cultivo", por: "gasto" } });
+  }
   for (const g of delRancho(data.ingresos || [])) if (g.parcelaId || g.cultivo) r.push({ id: g.id, tipo: "ingreso", monto: Number(g.monto) || 0, fecha: g.fecha, cultivo: nombreDelCultivo(g.cultivo), parcelaId: g.parcelaId || null, actividad: g.concepto || "" });
   return r.filter(x => x.monto && x.fecha);
 }
@@ -219,11 +224,14 @@ export function renglonesConCiclo(registros = [], { siembras = [] } = {}) {
   for (const x of registros) {
     const partes = cultivosDe(x, siembras);
     if (!partes.length) { partidos.push({ ...x, cultivo: "", monto: x.monto, como: "sin cultivo" }); continue; }
-    const montos = partes.length === 1 ? [x.monto] : repartirDinero(x.monto, partes.map(p => p.parte));
+    const pesos = partes.map(p => p.parte), que = Object.fromEntries(Object.entries(x.que || {}).map(([k, v]) => [k, partes.length === 1 ? [v] : repartirDinero(v, pesos)]));
+    // Si lo que lo compone suma el total, cada parte es la suma de lo suyo: así el centavo que sobra no deja una parte sin cuadrar.
+    const exacto = partes.length > 1 && x.que && sumarDinero(...Object.values(x.que).map(v => Number(v) || 0)) === x.monto;
+    const montos = partes.length === 1 ? [x.monto] : exacto ? pesos.map((_, i) => sumarDinero(...Object.values(que).map(v => v[i]))) : repartirDinero(x.monto, pesos);
     partes.forEach((p, i) => { const mm = p.como === "preparación de tierras" || !x.fuente ? { momento: p.momento, por: x.momento?.por } : momentoDe(x.fuente, p.cultivo);
-      const reparte = partes.length > 1 ? { jornadas: Math.round((x.jornadas || 0) * p.parte * 100) / 100, insumos: (x.insumos || []).map(z => ({ ...z, cantidad: Math.round(z.cantidad * p.parte * 1000) / 1000, costo: z.costo == null ? null : Math.round(z.costo * p.parte * 100) / 100 })) } : {};
+      const reparte = partes.length > 1 ? { jornadas: Math.round((x.jornadas || 0) * p.parte * 100) / 100, insumos: (x.insumos || []).map(z => ({ ...z, cantidad: Math.round(z.cantidad * p.parte * 1000) / 1000, costo: z.costo == null ? null : repartirDinero(z.costo, pesos)[i] })) } : {};
       partidos.push({ ...x, ...reparte, porDecir: mm.por === "por_decir", cultivo: p.cultivo, como: p.como, monto: montos[i], momento: mm.momento, partes: partes.length,
-      que: partes.length === 1 ? x.que : Object.fromEntries(Object.entries(x.que || {}).map(([k, v]) => [k, repartirDinero(v, partes.map(q => q.parte))[i]])) }); });
+      que: partes.length === 1 ? x.que : Object.fromEntries(Object.entries(que).map(([k, v]) => [k, v[i]])) }); });
   }
   const temps = temporadas(partidos.filter(r => r.cultivo));
   const finCosecha = new Map();

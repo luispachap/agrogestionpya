@@ -76,6 +76,9 @@ export function analisisDelRancho(renglones = [], { siembras = [], parcelas = []
     if (p) c.parcelas.set(r.parcelaId, p);
   }
   const cosecha = cosechaPorCiclo(salidas, renglonesDeSalidas);
+  // Una parcela que ya cosechó pero no tiene ningún costo capturado también es del ciclo: si no, sus kilos no salían.
+  for (const k of cosecha.keys()) { const i = k.lastIndexOf("|"), c = ciclos.get(k.slice(0, i)), pid = k.slice(i + 1);
+    if (c && pid && !c.parcelas.has(pid)) c.parcelas.set(pid, { parcelaId: pid, costo: 0, ingresos: 0, conceptos: { manoDeObra: 0, insumos: 0, maquinaria: 0, otros: 0 }, actividades: new Map() }); }
   const lista = [...ciclos.values()].map(c => {
     const parcelasDe = [...c.parcelas.values()].map(p => {
       const h = hectareasEnCiclo(p.parcelaId, c, { siembras, parcelas }), co = cosecha.get(`${c.clave}|${p.parcelaId}`) || null;

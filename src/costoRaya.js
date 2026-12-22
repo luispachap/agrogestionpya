@@ -14,8 +14,8 @@
 //  · Lo que no se puede ubicar (un lugar que nadie ha dicho qué parcela es, un día sin lugar, un pago sin días) NO se
 //    reparte a ojo: queda «sin parcela», con su porqué. Cuando alguien liga el lugar, el costo se mueve solo (se calcula).
 //  · Sólo es el EFECTIVO: lo dispersado por transferencia no viene en la raya. Cada renglón lo dice.
-//  · Lo que ya está registrado en la app no se cuenta dos veces: desde el primer día con mano de obra registrada en la app,
-//    la raya ya no se cuenta (sale en `noContado`).
+//  · Lo que ya está registrado en la app no se cuenta dos veces, PERSONA POR PERSONA Y DÍA POR DÍA (22 dic): si la app ya
+//    trae la mano de obra de esa persona ese día, esa parte de la raya no se cuenta (sale en `noContado`); los demás sí.
 //
 // Los renglones que salen tienen la forma de una actividad contable (`_deRaya`), SIN `trabajadorId`: son costo, no un
 // día que Pagos al personal deba pagar (ese dinero ya se entregó). No se guardan: se calculan cada vez.
@@ -32,7 +32,7 @@ const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").to
 
 // Qué fue cada día escrito.
 // «ISN» es «SIN» con dos letras volteadas (Luis, 18 dic; en la raya va entre dos «SIN» de la misma persona).
-const FALTA = /^(FALTA|FALTO|FNJ|FAJ|SIN|SN|ISN\b|SNI\b|DESCANS|NO VINO|NO TRABAJ)/;
+const FALTA = /^(FALTA|FALTO|FNJ|FAJ|SIN(?![A-Z]{2})|SN(?![A-Z]{2})|ISN\b|SNI\b|DESCANS|NO VINO|NO TRABAJ)/;
 const PAGADO_SIN_TRABAJO = /^(VAC|DE VACACION|VACA[CS]ION|INCA|IN CA|ICAPA|PERMISO|DIA (PRIMERO|1)\b|FESTIVO)/;
 export function claseDeDia(r) {
   const act = plano(r.actividad || r.claves?.[0] || ""), texto = plano(r.observacion || r.escrito?.actividad || "");
@@ -268,7 +268,7 @@ export function leerConLaSemana(dias = [], catalogo = new Map(), ligas = new Map
   return salen;
 }
 
-export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], desdeLaApp = null, dispersiones = new Map(), dispersadoExacto = null } = {}) {
+export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], deLaApp = [], personas: ligadas = new Map(), dispersiones = new Map(), dispersadoExacto = null } = {}) {
   // Para los lugares escritos sin número («CARRETERA»): qué cultivo tenía cada parcela en una fecha. Primero el ciclo del
   // Calendario; si no hay, lo que la propia raya dice de esa parcela por su código con número (CA1, CA2), con un mes de margen.
   const deLaRaya = ciclosDeLaRaya({ historico, catalogo, ligas });
@@ -287,6 +287,17 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   const dias = new Map();
   for (const h of historico) if (h.clase === "raya" && h.hoja && h.renglon) { const k = `${h.documento}|${h.hoja}|${h.renglon}`; if (!dias.has(k)) dias.set(k, []); dias.get(k).push(h); }
   const actividades = [], noContado = []; let total = 0, dispersado = 0, dispersadoDeLista = 0;
+  // ¿Ese día de esa persona ya lo trae la app? Quien está ligado se busca por persona. A quien nadie ha dicho quién es, y a
+  // una cuadrilla («17X350»), no se le puede buscar: si ese día la app trae a alguien que tampoco es de la raya (o una
+  // cuadrilla), no se cuenta aquí —podría ser el mismo— y se dice.
+  const enLaApp = new Set(deLaApp.map(x => `${x.trabajadorId || ""}|${x.fecha}`)), conocidos = new Set([...ligadas.values()].map(x => x.trabajadorId));
+  const ajenos = new Set(deLaApp.filter(x => x.trabajadorId && !conocidos.has(x.trabajadorId)).map(x => x.fecha));
+  const yaEnLaApp = (nombre, fecha, esCuadrilla) => {
+    if (esCuadrilla) return enLaApp.has(`|${fecha}`) ? "Ese día la app ya trae el trabajo de una cuadrilla." : "";
+    const id = ligadas.get(llaveDeNombre(nombre))?.trabajadorId;
+    if (id) return enLaApp.has(`${id}|${fecha}`) ? "Ese día de esa persona ya está registrado en la app." : "";
+    return ajenos.has(fecha) ? "Ese día la app ya trae a alguien que no está ligado a un nombre de la raya: di quién es esta persona para saber si es la misma." : "";
+  };
   const comunes = new Map();
   const masComunDe = (p) => {
     const k = `${p.documento}|${p.hoja}`; if (comunes.has(k)) return comunes.get(k);
@@ -301,7 +312,6 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   for (const p of pagos) {
     const k = `${p.documento}|${p.hoja}|${p.renglon}`, suyos = (dias.get(k) || []).filter(d => d.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
     const base = { documento: p.documento, hoja: p.hoja, renglon: p.renglon, semana: p.semana || null, nombre: p.contraparte, pagoSemana: Number(p.monto), soloEfectivo: true };
-    if (desdeLaApp && (p.semana?.desde || p.fecha) >= desdeLaApp) { noContado.push({ ...base, porque: `Desde el ${desdeLaApp} la mano de obra ya está registrada en la app: esta semana de la raya no se cuenta otra vez.` }); continue; }
     total = sumarDinero(total, p.monto);
     const cuentan = suyos.filter(d => claseDeDia(d) !== "falta");
     const renglon = (fecha, monto, destino, d, porque, cd = d ? claveDelDia(d, suyos, catalogo) : null) => actividades.push({
@@ -331,6 +341,14 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     const leidos = leerConLaSemana(cuentan, catalogo, ligas, masComunDe(p));
     cuentan.forEach((d0, i) => {
       const d = leidos[i];
+      const ya = partes[i] ? yaEnLaApp(p.contraparte, d.fecha, importes[i].partes.length === 1 && importes[i].partes[0].n > 1 && importes[i].partes[0].precio >= 100) : "";
+      if (ya) {
+        // De lo que no se cuenta, lo que era dispersión también sale de esa cifra.
+        const deDispersion = extra > 0 && pagado ? sumarDinero(extra * partes[i] / pagado) : 0;
+        noContado.push({ ...base, fecha: d.fecha, monto: partes[i], porque: ya });
+        total = sumarDinero(total, -partes[i]); dispersado = sumarDinero(dispersado, -deDispersion); if (exacto != null) dispersadoDeLista = sumarDinero(dispersadoDeLista, -deDispersion);
+        return;
+      }
       const clase = claseDeDia(d);
       if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null, _ausencia: ausenciaDeTexto(d.observacion || d.escrito?.actividad || "") || (plano(d.actividad) === "VAC" ? "Vacaciones" : "Ausencia pagada") }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
       const x = destinoDe(d, { ...ctx, semana: suyos }), im = importes[i];
@@ -469,11 +487,14 @@ function porLugarPendiente(pendientes) {
   return [...m.values()].sort((a, b) => b.monto - a.monto);
 }
 
-// Desde qué día la app ya tiene mano de obra propia (checador, asignaciones, cuadrillas o actividad tecleada): de ahí en
-// adelante la raya no se cuenta.
-export function primerDiaDeLaApp(actividades = []) {
-  const f = actividades.filter(a => !a._deRaya && (Number(a.costoMO) > 0) && a.fecha).map(a => a.fecha).sort();
-  return f[0] || null;
+// Lo que la app ya trae de mano de obra, por persona y día (checador, tabla del día, actividad tecleada, vehículo, una
+// ausencia pagada) y por cuadrilla (sin persona): con eso se sabe qué día de la raya ya está contado.
+export function manoDeObraDeLaApp({ actividades = [], partes = [], ausencias = [] } = {}) {
+  const m = new Map(), pon = (trabajadorId, fecha) => { if (fecha) m.set(`${trabajadorId || ""}|${fecha}`, { trabajadorId: trabajadorId || null, fecha }); };
+  for (const a of actividades) if (a && !a._deRaya && Number(a.costoMO) > 0) pon(a.registradoPor?.tipo === "cuadrilla" ? null : a.trabajadorId || a.registradoPor?.id, a.fecha);
+  for (const p of partes) if (p && Number(p.monto) > 0) pon(p.trabajadorId, p.fecha);
+  for (const e of ausencias) if (e?.datos?.trabajadorId && e.datos.paga === true) pon(e.datos.trabajadorId, e.fecha);
+  return [...m.values()];
 }
 
 /* ── Los ciclos que delata la raya ── Si en RA4 se escribió «AJOS» de diciembre a junio, ahí hubo ajo. Se PROPONE con sus

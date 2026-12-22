@@ -12,7 +12,7 @@ import { NAVE, emitirCredencial, textoDeCredencial, quienEsPorQR, quienEsPorPin,
 // Cuadrillas: a dónde se mandó a cada quien, y la mano de obra que sale de ahí.
 import { manoDeObra, actividadesDeManoDeObra, unaSolaManoDeObra, ajusteVigente } from "./cuadrillas.js";
 import { renglonesDelHistorico } from "./historicoLotes.js";
-import { costoDeLaRaya, primerDiaDeLaApp, dispersionesDeRaya } from "./costoRaya.js";
+import { costoDeLaRaya, manoDeObraDeLaApp, personasDeRayaLigadas, dispersionesDeRaya } from "./costoRaya.js";
 import { dispersadoDeLaLista } from "./listaNomina.js";
 import { catalogoDeClaves, ligasDeParcelas } from "./claves.js";
 import { ultimasActividades } from "./acomodoRaya.js";
@@ -632,10 +632,10 @@ function normalizeData(d) {
   fix.actividadesContables = fix.actividadesContables.concat(actividadesDeAlmacen(__alm.consumos));
   // LA RAYA HISTÓRICA AL COSTO (Luis, 10 dic; src/costoRaya.js): lo PAGADO cada semana en la raya importada se reparte
   // entre los días de esa persona y cada día va a su parcela (y así a su ciclo), a la bodega de su cultivo o a general. Lo
-  // que no se puede ubicar queda sin parcela, a la vista. Sin trabajadorId: es costo, no un día por pagar. Desde el primer
-  // día con mano de obra propia de la app, la raya ya no se cuenta.
+  // que no se puede ubicar queda sin parcela, a la vista. Sin trabajadorId: es costo, no un día por pagar. El día de
+  // una persona que la app ya trae no se cuenta otra vez (persona por persona, no todo el rancho de un jalón).
   const __hist = renglonesDelHistorico(fix.eventos, CLASES_DE_COSTO_RAYA);
-  fix.costoRaya = __hist.length ? costoDeLaRaya({ historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], desdeLaApp: primerDiaDeLaApp(fix.actividadesContables), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos) }) : null;
+  fix.costoRaya = __hist.length ? costoDeLaRaya({ historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: ausenciasDe(fix.eventos) }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos) }) : null;
   if (fix.costoRaya) fix.actividadesContables = fix.actividadesContables.concat(fix.costoRaya.actividades);
   // COSTOS INDIRECTOS. No entran a `actividadesContables` (eso es el costo DIRECTO,
   // que se queda como estaba): viven aparte y los reportes los enseñan encima.

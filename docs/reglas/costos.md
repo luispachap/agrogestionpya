@@ -278,3 +278,10 @@ Reglas que no se rompen ahí:
   lectura de hace más de 30 días dice "de esta máquina no sé sus horas".
 - **No reparte un faltante de tanque entre las máquinas.** Cuadrar repartiendo es
   exactamente la forma en que se esconde un faltante.
+
+**REVISIÓN A FONDO (22 dic).** La mercancía de una compra es costo AL USARSE, también si la compra dice parcela: en el cierre,
+en el reporte de la parcela y en los ciclos sólo cuenta `estadoDeCompra(...).gasto` (antes se contaba al comprar y otra vez al
+usar). Los gastos personales de un vehículo no son costo del rancho. Un renglón repartido entre dos cultivos suma exacto por
+concepto y en total. En la conciliación, las vacaciones tomadas bajan lo que se debe desde el mes en que se tomaron, no antes.
+En «Para decidir», una parcela con salidas por báscula y sin costos capturados también es del ciclo. Las vacaciones de quien no
+tiene cuenta de prestaciones (falta su ingreso) sí son costo ese día.

@@ -158,7 +158,7 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
         <div>Ya en una parcela: <b>{fmt(enParcela)}</b></div>
         <div>En la bodega, por cultivo: <b>{fmt(enBodega)}</b> · General: <b>{fmt(general)}</b></div>
         <div style={{ color: costo?.pendiente > 0 ? "var(--gold)" : undefined }}>Sin parcela todavía: <b>{fmt(costo?.pendiente || 0)}</b></div>
-        {costo?.noContado?.length > 0 && <div className="text-muted">No se cuenta otra vez (ya está registrado en la app): {fmt(sumarDinero(costo.noContado.map(n => n.pagoSemana)))}</div>}
+        {costo?.noContado?.length > 0 && <div className="text-muted">No se cuenta: {fmt(sumarDinero(costo.noContado.map(n => n.monto ?? n.pagoSemana)))} ({[["ya está en la app", n => n.fecha && !/ligado/.test(n.porque)], ["falta decir quién es esa persona", n => n.fecha && /ligado/.test(n.porque)], ["es dinero prestado", n => !n.fecha]].map(([dice, es]) => { const l = costo.noContado.filter(es); return l.length ? `${dice}: ${fmt(sumarDinero(l.map(n => n.monto ?? n.pagoSemana)))}` : ""; }).filter(Boolean).join(" · ")})</div>}
       </div>
       <div className="text-xs text-muted" style={{ marginTop: 6 }}>Se ve en Reportes (cierre de mes y resultado por cultivo), marcado como de la raya.</div>
     </div>

@@ -294,7 +294,7 @@ export function cuentaDe(persona, eventos, { inicio, hoy, reglas, vacacionesToma
       // Lo que la app calcula que se habría generado antes del corte. Es REFERENCIA para comparar contra el saldo inicial; no es saldo ni costo.
       referenciaAntes: sumarDinero(mios.filter(r => r.previo).map(r => r.monto)),
       ajustes: sumarDinero(mios.filter(r => r.ajuste).map(r => r.monto)),
-      determinado: sumarDinero(det.map(d => d.datos.monto)), pagado: sumarDinero(pag.map(p => p.datos.monto)), disfrutado: tomado,
+      determinado: sumarDinero(det.map(d => d.datos.monto)), pagado: sumarDinero(pag.map(p => p.datos.monto)), disfrutado: tomado, ...(c === "vacaciones" ? { tomadas: vacacionesTomadas } : {}),
       pendiente: centavos(debe - tomado),
       alCosto: sumarDinero(mios.filter(r => !r.previo).map(r => r.monto)),
       determinadas: det, pagos: pag, estimado: mios.some(r => r.estimado && !r.previo), porRevisar: porRevisar.filter(r => r.concepto === c && !r.previo),

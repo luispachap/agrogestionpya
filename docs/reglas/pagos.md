@@ -165,3 +165,19 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   integrado (todo pasa por `condicionesDe().baseDe`). Pago y costo siguen ÷ 6: faltar un día deja de pagar semana ÷ 6 =
   1 1/6 días de ley, y eso no es un descuento automático, es no pagar un día que no se registró. La «base de aguinaldo»
   de la ficha sigue mandando sobre la regla.
+
+**REVISIÓN A FONDO DE LAS CUENTAS (22 dic; `src/cuentasQueCuadran.test.js`).** La regla que las amarra: **lo que se le debe a
+la gente es, al centavo, lo que se carga al costo** (400 semanas inventadas al azar en cada corrida). Si tocas pagos,
+cuadrillas o personal y esa prueba falla, una de las dos cuentas quedó mal; no se ajusta la prueba. Lo que se corrigió:
+- `repartirDinero` nunca deja una parte con el signo volteado y el centavo que sobra es de la última parte que PESA algo.
+- `multiplicarDinero` redondea al final, no el precio (el agua a $0.125 el litro).
+- Antes del primer renglón del historial, la semana sigue siendo la semana: la base de ley es entre 7. El historial guarda
+  también la semana y los días que venía (`anteriorSemana`, `anteriorDias`, `dias`): cambiar de seis a cinco días no reescribe
+  lo ya ganado.
+- El salario integrado compara lo ganado contra el pago por día (entre 6), no contra la base de ley: si no, a quien cobra por
+  semana le salía un ingreso variable que no tiene.
+- Quien cobra por hora, por una actividad tecleada cobra SUS horas. Destajo y día tecleado del mismo día cuentan los dos.
+- La decisión de cómo se paga un día vale aunque falte la salida.
+- Checó, nadie lo asignó y alguien tecleó qué hizo: es el mismo día; cuánto, lo dicen sus marcas y la decisión; dónde, lo tecleado.
+- A quien ya no trabaja no se le borra lo que generó: su último día es el de su baja o el de su ficha. El día por calendario
+  de un encargado se acaba ese día.
