@@ -147,7 +147,9 @@ with sync_playwright() as p:
         A.locator(".top-bar .btn-accent").click(); A.wait_for_timeout(250)
         campo(A, "Nombre completo").fill(nombre); campo(A, "Sueldo/día").fill("400"); campo(A, "PIN de acceso").fill(pin); A.get_by_role("button", name="Guardar").click(); A.wait_for_timeout(400)
     subio(A)
-    def abre_cosecha(pg, parcela): ir(pg, "cosechas"); pg.locator(".card", has_text=parcela).first.click(); pg.wait_for_timeout(400)
+    # La tarjeta se trae al centro antes de tocarla: si su mitad queda debajo de la barra de abajo (pasó el 22 dic, al crecer un renglón la
+    # tarjeta de arriba), el toque no cae en ella. Una persona desliza; la prueba también.
+    def abre_cosecha(pg, parcela): ir(pg, "cosechas"); c = pg.locator(".card", has_text=parcela).first; c.evaluate("e => e.scrollIntoView({ block: 'center' })"); pg.wait_for_timeout(150); c.click(); pg.wait_for_timeout(400)
     def registra(pg, parcela, quien, kg, nota=""):
         abre_cosecha(pg, parcela); pg.get_by_role("button", name="+ Registro").click(); pg.wait_for_timeout(300)
         if quien: sel = campo(pg, "Quién cosechó"); sel.select_option(label=next(o for o in sel.locator("option").all_inner_texts() if quien in o))
