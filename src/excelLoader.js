@@ -163,7 +163,7 @@ export async function leerExcel(file) {
   const wb = XLSX.read(buffer, { type: "array" });
   const resultado = {};
 
-  for (const [nombre, def] of Object.entries(HOJAS)) {
+  for (const nombre of Object.keys(HOJAS)) {
     const ws = wb.Sheets[nombre];
     if (!ws) { resultado[nombre] = []; continue; }
     // Leer como array de objetos usando los encabezados de la primera fila
@@ -329,7 +329,6 @@ export function validar(colecciones) {
     if ((lista || []).length) advertencias.push(`${plural}: entran sin PIN. Se lo pones a cada quien en Equipo (no se puede repetir).`);
 
   // Validar coherencia de fenología con cultivos
-  const nombresCultivos = new Set((colecciones.cultivos || []).map(c => c.nombre));
   (colecciones.cultivos || []).forEach(c => {
     if (c.fenologia && c.fenologia.length > 0) {
       // Verificar que las etapas no se traslapen ni tengan inicio mayor que fin
@@ -355,7 +354,7 @@ export function validar(colecciones) {
 
 // movimientos: [{ fecha, tipo: "egreso"|"ingreso"|"costoMO", concepto, monto, cuenta, cultivo, contracuenta }]
 export async function exportarPolizas(movimientos, opciones = {}) {
-  const { nombreEmpresa = "Agroselectos P&A", tipoPoliza = "Diario" } = opciones;
+  const { tipoPoliza = "Diario" } = opciones;
 
   // Agrupar por fecha (una póliza por día)
   const porDia = {};

@@ -21,7 +21,6 @@ function panelOperacion(data) {
     const p = pr.p;
     const nombreParcela = p?.nombre || "—";
     pr.etapas.forEach(e => {
-      const esCosecha = e.etapa.toLowerCase().includes("cosecha") || e.etapa.toLowerCase().includes("corte");
       // En proceso: avance entre 1 y 99
       if (e.avanceReal > 0 && e.avanceReal < 100) {
         if (!enProcesoPorLabor[e.etapa]) enProcesoPorLabor[e.etapa] = [];

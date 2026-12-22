@@ -1,6 +1,6 @@
 // La pantalla «EmbarqueAjo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -73,13 +73,13 @@ function EmbarqueAjo({ data, add, upd, session, onClose }) {
     return Math.max(0, bruto - tara); // neto = bruto - tara del pallet
   };
 
-  const agregarTarima = () => {
+  const agregarTarima = async () => {
     if (!tar.pesoBruto || parseFloat(tar.pesoBruto) <= 0) { avisar("Captura el peso bruto de la tarima"); return; }
     // Aviso suave si se va a cargar más de lo disponible en inventario (no bloquea:
     // el conteo físico manda, pero conviene enterarse de la discrepancia).
     const nCajas = parseFloat(tar.numCajas) || 0;
     if (env.descontarInv && nCajas > dispTarima.cajas) {
-      const seguir = window.confirm(`Vas a cargar ${fmtN(nCajas)} cajas de ${labelCalibre(tar.calibre)}, pero el inventario solo muestra ${fmtN(dispTarima.cajas)} disponibles (ya descontando lo cargado al camión). ¿Continuar de todos modos?`);
+      const seguir = (await preguntar(`Vas a cargar ${fmtN(nCajas)} cajas de ${labelCalibre(tar.calibre)}, pero el inventario solo muestra ${fmtN(dispTarima.cajas)} disponibles (ya descontando lo cargado al camión). ¿Continuar de todos modos?`));
       if (!seguir) return;
     }
     const estSel = tar.estibaId ? (data.estibas || []).find(e => e.id === tar.estibaId) : null;
@@ -329,7 +329,7 @@ function FormatoSalida({ emb, emisor }) {
   const importeDe = t => (parseFloat(t.precio) || 0) * (parseFloat(t.numCajas) || 0);
   const totalImporte = (emb.tarimas || []).reduce((s, t) => s + importeDe(t), 0);
 
-  const Bloque = ({ tipo }) => (
+  const pintarBloque = ({ tipo }) => (
     <div style={{ pageBreakInside: "avoid", marginBottom: 24 }}>
       <div style={{ textAlign: "center", fontWeight: 700, fontSize: 12, color: "#666", letterSpacing: 1 }}>REMISIÓN {tipo}</div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #1f3a1e", paddingBottom: 8, marginBottom: 8 }}>
@@ -398,8 +398,8 @@ function FormatoSalida({ emb, emisor }) {
 
   return (
     <div className="card printable" style={{ background: "#fff", color: "#1a1a1a" }}>
-      <Bloque tipo="ORIGINAL" />
-      <Bloque tipo="COPIA" />
+      {pintarBloque({ tipo: "ORIGINAL" })}
+      {pintarBloque({ tipo: "COPIA" })}
     </div>
   );
 }

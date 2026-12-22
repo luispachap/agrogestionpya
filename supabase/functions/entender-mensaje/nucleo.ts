@@ -11,7 +11,7 @@
 // ============================================================
 const FUNCION = "entender-mensaje", OPERACION = "entender_mensaje";
 // Dólares por millón de unidades de texto. Los mismos de `leer-papel`: si cambian, se cambian en los dos.
-const M = { modelo: "claude-haiku-5-5", entrada: 0.10, salida: 0.50, maxSalida: 500 };
+const M = { modelo: "claude-haiku-5-5", entrada: 0.10, salida: 0.50, maxSalida: 2000 };
 const MAX_FRASE = 1200, MAX_NOMBRES = 60, UNIDADES_FIJAS = 1400;
 
 const BASE = Deno.env.get("SUPABASE_URL") ?? "";
@@ -52,15 +52,19 @@ const ESQUEMA = {
   properties: { es_registro: { type: "boolean" }, frases: { type: "array", items: { type: "string" } }, dudas: { type: "array", items: { type: "string" } } },
 };
 
+// Cuánto piensa el modelo antes de contestar. Lo que piensa gasta de `maxSalida`: por eso lleva lugar de sobra.
+const ESFUERZO = "low";
+// Si lo que rechazó fue el ajuste mismo (y no el esquema), el segundo intento va sin él.
+const sinAjustes = /effort|output_config: /i;
 async function preguntar(llave: string, cuerpo: Record<string, unknown>) {
   const espacio = (Deno.env.get("ANTHROPIC_WORKSPACE_ID") ?? "").trim();
   const cab: Record<string, string> = { "x-api-key": llave, "anthropic-version": "2023-06-01", "content-type": "application/json", ...(espacio ? { "anthropic-workspace-id": espacio } : {}) };
-  let r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, output_config: { format: { type: "json_schema", schema: ESQUEMA } } }) });
+  let r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, output_config: { effort: ESFUERZO, format: { type: "json_schema", schema: ESQUEMA } } }) });
   if (r.status === 400) {
     const t = await r.text();
     if (!/output_config|json_schema|format|schema/i.test(t)) return { ok: false as const, estado: 400, dice: t.slice(0, 300) };
     const sistema = `${cuerpo.system}\n\nEl JSON debe cumplir exactamente este esquema (JSON Schema), sin texto antes ni después:\n${JSON.stringify(ESQUEMA)}`;
-    r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, system: sistema }) });
+    r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, system: sistema, ...(sinAjustes.test(t) ? {} : { output_config: { effort: ESFUERZO } }) }) });
   }
   if (!r.ok) return { ok: false as const, estado: r.status, dice: (await r.text()).slice(0, 300) };
   return { ok: true as const, datos: await r.json() };
@@ -115,7 +119,7 @@ export async function entender(c: Pedido, cuenta: string | null): Promise<Salida
     try { leido = sacarJson(bloque?.text ?? ""); } catch { /* la API contestó y cobró, pero no sirvió */ }
     if (!leido || d.stop_reason === "refusal") {
       await cerrar(entrada, salida, micro, null, false);
-      return responder({ error: "respuesta_ilegible", dice: "La IA contestó algo que no se pudo usar. Tu mensaje queda guardado tal cual.", uso: { modelo: M.modelo, microusd: micro } }, 502);
+      return responder({ error: "respuesta_ilegible", dice: d.stop_reason === "max_tokens" ? "El mensaje es muy largo y la respuesta de la IA salió cortada. Mándalo en partes: tu mensaje queda guardado tal cual." : "La IA contestó algo que no se pudo usar. Tu mensaje queda guardado tal cual.", uso: { modelo: M.modelo, microusd: micro } }, 502);
     }
     const limpias = (v: unknown, n: number) => (Array.isArray(v) ? v : []).map((x) => String(x ?? "").trim().slice(0, 300)).filter(Boolean).slice(0, n);
     const resultado = { esRegistro: leido.es_registro !== false, frases: limpias(leido.frases, 6), dudas: limpias(leido.dudas, 6) };

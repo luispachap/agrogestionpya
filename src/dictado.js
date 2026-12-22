@@ -117,26 +117,3 @@ export async function grabar({ onError }) {
     return null;
   }
 }
-
-/* ════════════ TRANSCRIBIR UN AUDIO GUARDADO ════════════ */
-
-// Para los audios que quedaron sin transcribir: se mandan a la Edge Function
-// cuando hay señal. Esto SÍ cuesta, y por eso es el último recurso.
-export async function transcribirGuardado({ supabase, supabaseListo, audioBase64, tipoMedio }) {
-  if (!supabaseListo) {
-    return { ok: false, dice: "No hay conexión con la nube. El audio sigue guardado; se puede transcribir después." };
-  }
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    return { ok: false, dice: "Transcribir necesita señal. El audio sigue guardado y no se pierde." };
-  }
-  try {
-    const { data, error } = await supabase.functions.invoke("oir-audio", {
-      body: { audioBase64, tipoMedio },
-    });
-    if (error) return { ok: false, dice: `No se pudo transcribir (${error.message}). El audio sigue guardado.` };
-    if (!data || data.error) return { ok: false, dice: data?.dice || "No se pudo transcribir. El audio sigue guardado." };
-    return { ok: true, texto: data.texto };
-  } catch (e) {
-    return { ok: false, dice: `No se pudo transcribir (${e?.message || e}). El audio sigue guardado.` };
-  }
-}

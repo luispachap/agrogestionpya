@@ -9,11 +9,16 @@
 // ============================================================
 const FUNCION = "interpretar-documento";
 // Precios en dólares por millón de unidades de texto (= millonésimas de dólar por unidad).
-// Leídos de la lista oficial de precios el 20 nov 2026. Si cambian, se cambian aquí.
+// Leídos de la lista oficial de precios el 22 dic 2026. Si cambian, se cambian aquí.
+// `maxSalida` lleva lugar para PENSAR: estos modelos piensan antes de contestar y eso gasta del mismo límite; con un
+// límite justo, la respuesta sale cortada. `ESFUERZO`: cuánto piensa (medium: copiar letra a mano pide cuidado).
 const MODELOS: Record<string, { modelo: string; entrada: number; salida: number; maxSalida: number }> = {
-  economico: { modelo: "claude-haiku-5-5", entrada: 0.10, salida: 0.50, maxSalida: 12000 },
-  superior: { modelo: "claude-sonnet-5-5", entrada: 2, salida: 10, maxSalida: 12000 },
+  economico: { modelo: "claude-haiku-5-5", entrada: 0.10, salida: 0.50, maxSalida: 20000 },
+  superior: { modelo: "claude-sonnet-5-6", entrada: 2, salida: 10, maxSalida: 20000 },
 };
+const ESFUERZO = "medium";
+// Si lo que rechazó fue el ajuste mismo (y no el esquema), el segundo intento va sin él.
+const sinAjustes = /effort|output_config: /i;
 // Para apartar: lo MÁS que puede pesar la petición. Generoso a propósito: apartar de más no cuesta, quedarse corto sí.
 const UNIDADES_POR_IMAGEN = 12000, UNIDADES_FIJAS = 2500, MAX_IMAGENES = 4, MAX_TEXTO = 24000, MAX_BASE64_POR_IMAGEN = 1_600_000;
 
@@ -112,14 +117,14 @@ async function preguntar(llave: string, cuerpo: Record<string, unknown>, esquema
   // Su identificador no es un secreto (sin la llave no sirve de nada), pero vive junto a ella, en el servidor.
   const espacio = (Deno.env.get("ANTHROPIC_WORKSPACE_ID") ?? "").trim();
   const cab: Record<string, string> = { "x-api-key": llave, "anthropic-version": "2023-06-01", "content-type": "application/json", ...(espacio ? { "anthropic-workspace-id": espacio } : {}) };
-  let r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, output_config: { format: { type: "json_schema", schema: esquema } } }) });
+  let r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, output_config: { effort: ESFUERZO, format: { type: "json_schema", schema: esquema } } }) });
   let formato = "estructurado", rechazo = "";
   if (r.status === 400) {
     const t = await r.text();
     if (/output_config|json_schema|format|schema/i.test(t)) {
       const sistema = `${cuerpo.system}\n\nEl JSON debe cumplir exactamente este esquema (JSON Schema), sin texto antes ni después:\n${JSON.stringify(esquema)}`;
       formato = "con_palabras"; rechazo = t.slice(0, 300);
-      r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, system: sistema }) });
+      r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, system: sistema, ...(sinAjustes.test(t) ? {} : { output_config: { effort: ESFUERZO } }) }) });
     } else return { ok: false as const, estado: 400, dice: t.slice(0, 300) };
   }
   if (!r.ok) return { ok: false as const, estado: r.status, dice: (await r.text()).slice(0, 300) };

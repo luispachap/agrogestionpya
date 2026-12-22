@@ -50,8 +50,8 @@ test("se_aparta_lo_maximo_antes_se_usa_el_modelo_barato_y_se_anota_lo_que_costo_
   const m = await montar(), r = await m.pedir(PEDIDO);
   assert.equal(r.estado, 200); assert.equal(r.datos.ok, true); assert.equal(r.datos.lectura.total, "348.00");
   const [reservar, cerrar] = m.log.rpc;
-  assert.equal(reservar[0], "reservar"); assert.equal(reservar[1].p_modelo, "claude-haiku-5-5"); assert.equal(reservar[1].p_microusd_max, 7450, "(2,500 + 12,000) × 0.10 + 12,000 × 0.50"); assert.equal(reservar[1].p_cuenta, "cuenta-1");
-  assert.equal(m.log.anthropic[0].cuerpo.model, "claude-haiku-5-5"); assert.equal(m.log.anthropic[0].cuerpo.max_tokens, 12000);
+  assert.equal(reservar[0], "reservar"); assert.equal(reservar[1].p_modelo, "claude-haiku-5-5"); assert.equal(reservar[1].p_microusd_max, 11450, "(2,500 + 12,000) × 0.10 + 20,000 × 0.50"); assert.equal(reservar[1].p_cuenta, "cuenta-1");
+  assert.equal(m.log.anthropic[0].cuerpo.model, "claude-haiku-5-5"); assert.equal(m.log.anthropic[0].cuerpo.max_tokens, 20000); assert.equal(m.log.anthropic[0].cuerpo.output_config.effort, "medium");
   assert.equal(cerrar[0], "cerrar"); assert.equal(cerrar[1].p_microusd, 470, "2,600 × 0.10 + 420 × 0.50"); assert.equal(cerrar[1].p_fallo, false);
   assert.deepEqual(r.datos.uso, { modelo: "claude-haiku-5-5", modeloQueContesto: null, formato: "estructurado", nivel: "economico", entrada: 2600, salida: 420, microusd: 470 });
   assert.ok(!JSON.stringify(r.datos).includes(LLAVE), "la llave nunca viaja de regreso");
@@ -60,7 +60,7 @@ test("se_aparta_lo_maximo_antes_se_usa_el_modelo_barato_y_se_anota_lo_que_costo_
 
 test("el_nivel_superior_solo_si_se_pide_y_aparta_veinte_veces_mas", async () => {
   const m = await montar(), r = await m.pedir({ ...PEDIDO, nivel: "superior" });
-  assert.equal(m.log.anthropic[0].cuerpo.model, "claude-sonnet-5-5"); assert.equal(m.log.rpc[0][1].p_microusd_max, 149000); assert.equal(r.datos.uso.microusd, 2600 * 2 + 420 * 10);
+  assert.equal(m.log.anthropic[0].cuerpo.model, "claude-sonnet-5-6"); assert.equal(m.log.rpc[0][1].p_microusd_max, 229000); assert.equal(r.datos.uso.microusd, 2600 * 2 + 420 * 10);
   const otro = await montar(); await otro.pedir({ ...PEDIDO, nivel: "cualquier-cosa" });
   assert.equal(otro.log.anthropic[0].cuerpo.model, "claude-haiku-5-5", "un nivel desconocido no se vuelve el caro");
 });
@@ -119,6 +119,13 @@ test("si_el_servidor_no_acepta_el_formato_estructurado_se_pide_con_palabras_una_
   const r = await m.pedir(PEDIDO);
   assert.equal(r.datos.ok, true); assert.equal(r.datos.lectura.total, "10"); assert.equal(m.log.anthropic.length, 2);
   assert.ok(m.log.anthropic[0].cuerpo.output_config); assert.equal(m.log.anthropic[1].cuerpo.output_config, undefined); assert.match(m.log.anthropic[1].cuerpo.system, /JSON Schema/);
+});
+
+test("si_lo_que_no_acepta_es_el_esquema_el_segundo_intento_conserva_cuanto_piensa", async () => {
+  const m = await montar({ api: (cuerpo, n) => (n === 1 ? new Response(JSON.stringify({ error: { message: "output_config.format.schema: additionalProperties must be false" } }), { status: 400 })
+    : new Response(JSON.stringify({ content: [{ type: "text", text: '{"clase":"ticket","total":"10"}' }], usage: { input_tokens: 3000, output_tokens: 100 }, stop_reason: "end_turn" }), { status: 200 })) });
+  assert.equal((await m.pedir(PEDIDO)).datos.ok, true);
+  assert.deepEqual(m.log.anthropic[1].cuerpo.output_config, { effort: "medium" });
 });
 
 test("lo_que_no_es_un_documento_valido_se_rechaza_antes_de_apartar", async () => {

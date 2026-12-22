@@ -46,7 +46,7 @@ test("se_aparta_contra_el_tope_del_mes_antes_de_llamar_y_se_anota_lo_real_despue
   assert.equal(r.estado, 200); assert.equal(r.cuerpo.ok, true);
   const [res, cie] = m.log.rpc;
   assert.equal(res[0], "reservar"); assert.equal(res[1].p_operacion, "opinion_agronomica"); assert.equal(res[1].p_funcion, "opinion-agronomica"); assert.equal(res[1].p_cuenta, "cuenta-1"); assert.equal(res[1].p_origen, "pa:2026-12-07");
-  assert.ok(res[1].p_microusd_max >= Math.ceil((1800 + 1700 * 2) * 0.10 + 1500 * 0.50));
+  assert.ok(res[1].p_microusd_max >= Math.ceil((1800 + 1700 * 2) * 0.10 + 6000 * 0.50));
   assert.equal(cie[0], "cerrar"); assert.equal(cie[1].p_microusd, Math.ceil(4000 * 0.10 + 600 * 0.50)); assert.equal(cie[1].p_fallo, false);
   assert.equal(r.cuerpo.uso.microusd, 700);
 });
@@ -68,8 +68,8 @@ test("las_fotos_viajan_como_fotos_a_lo_mas_tres_y_los_numeros_largos_se_tapan", 
   assert.equal(c.filter(x => x.type === "image").length, 3);
   const texto = c.filter(x => x.type === "text").map(x => x.text).join("\n");
   assert.match(texto, /EXPEDIENTE\nPARCELA: Parcela A/); assert.doesNotMatch(texto, /492 123 45 67 89/); assert.match(texto, /\[número\]/);
-  assert.equal(m.log.anthropic[0].cuerpo.model, "claude-haiku-5-5"); assert.equal(m.log.anthropic[0].cuerpo.max_tokens, 1500);
-  const s = await montar(); await s.pedir({ ...PEDIDO, nivel: "superior" }); assert.equal(s.log.anthropic[0].cuerpo.model, "claude-sonnet-5-5");
+  assert.equal(m.log.anthropic[0].cuerpo.model, "claude-haiku-5-5"); assert.equal(m.log.anthropic[0].cuerpo.max_tokens, 6000); assert.equal(m.log.anthropic[0].cuerpo.output_config.effort, "medium");
+  const s = await montar(); await s.pedir({ ...PEDIDO, nivel: "superior" }); assert.equal(s.log.anthropic[0].cuerpo.model, "claude-sonnet-5-6");
   const g = await montar(), r = await g.pedir({ ...PEDIDO, fotos: [{ b64: "A".repeat(1_500_000), tipoMedio: "image/jpeg" }] });
   assert.equal(r.estado, 400); assert.equal(g.log.anthropic.length, 0);
 });

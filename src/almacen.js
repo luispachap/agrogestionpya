@@ -26,7 +26,7 @@
 //  Sus pruebas están en src/almacen.test.js.
 // ============================================================
 
-import { aCentavos, aPesos, sumarDinero, multiplicarDinero, fmt, fechaLocal } from "./calculos.js";
+import { sumarDinero, multiplicarDinero, fmt, fechaLocal } from "./calculos.js";
 
 function num(v) {
   if (v === null || v === undefined || v === "") return null;

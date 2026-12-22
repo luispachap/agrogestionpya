@@ -1,6 +1,6 @@
 // La pantalla «GestionAplicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar, preguntar } from "../avisar.js";
+import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useEffect } from "react";
 import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE, climaDelDia, climaEnPalabras, loDichoDeAplicacion } from "../antesDeAplicar.js";
@@ -214,8 +214,8 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
               en silencio el aviso de reentrada. Se CANCELA con su porqué: queda tachada, el producto regresa al almacén
               (un movimiento) y su costo se cancela con el mismo porqué. */}
           <SelloCancelado registro={a} />
-          {!estaCancelado(a) && <button className="btn btn-danger" onClick={() => {
-            const motivo = window.prompt("¿Por qué se cancela esta aplicación? (por ejemplo: se capturó por error, no se aplicó). El producto regresa al almacén y su costo se cancela.");
+          {!estaCancelado(a) && <button className="btn btn-danger" onClick={async () => {
+            const motivo = (await pedirTexto("¿Por qué se cancela esta aplicación? (por ejemplo: se capturó por error, no se aplicó). El producto regresa al almacén y su costo se cancela."));
             if (motivo == null) return;
             if (!motivo.trim()) { avisar("Hace falta decir por qué se cancela."); return; }
             const quien = session.nombre || "—", cuando = new Date().toISOString();

@@ -130,6 +130,8 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
     avisar(dichoDelAcomodo(a));
   };
 
+  // Va ANTES del regreso de abajo: un gancho después de un `return` truena la pantalla en cuanto llegan las primeras rayas.
+  const dispersiones = useMemo(() => [...dispersionesDeRaya(data.eventos || []).values()].flat(), [data.eventos]);
   if (!pagos.length) return (<div className="card"><div className="card-title">De la raya al costo</div>
     <div className="text-sm text-muted">Todavía no hay rayas importadas con lo que se pagó cada semana. Cuando subas el Excel de rayas y lo incorpores, aquí sale cuánto costó la mano de obra de esas fechas y qué falta decir para que llegue a cada parcela y a su ciclo.</div></div>);
 
@@ -137,7 +139,6 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
   const enParcela = en(a => a.parcelaId), enBodega = en(a => a.esBodega && a.cultivoBodega !== "__general__"), general = en(a => a.esBodega && a.cultivoBodega === "__general__");
   const totalPagado = sumarDinero(pagos.map(p => p.monto || 0));
   // La dispersión que no viene en la raya: se pega de un jalón o se quita una por una.
-  const dispersiones = useMemo(() => [...dispersionesDeRaya(data.eventos || []).values()].flat(), [data.eventos]);
   const guardarDispersiones = () => {
     const { ok, mal } = leerDispersionesPegadas(pegado), nombres = new Set(personas.map(p => p.nombre)), s = sello();
     const noEstan = ok.filter(x => !nombres.has(llaveDeNombre(x.nombre))), si = ok.filter(x => nombres.has(llaveDeNombre(x.nombre)));

@@ -67,7 +67,7 @@ test("lo_mas_que_puede_costar_es_lo_mismo_que_aparta_el_servidor", () => {
   assert.equal(costoMaximo(x, "economico"), esperado(PRECIOS.economico)); assert.equal(costoMaximo(x, "superior"), esperado(PRECIOS.superior));
   assert.equal(enDolares(costoMaximo(x, "economico")), "menos de un centavo de dólar"); assert.match(enDolares(costoMaximo(x, "superior")), /^hasta 0\.0[2-9] dólares$/);
   const servidor = readFileSync(new URL("../supabase/functions/opinion-agronomica/nucleo.ts", import.meta.url), "utf8");
-  for (const n of ["economico: { modelo: \"claude-haiku-5-5\", entrada: 0.10, salida: 0.50, maxSalida: 1500 }", "superior: { modelo: \"claude-sonnet-5-5\", entrada: 2, salida: 10, maxSalida: 1500 }", "UNIDADES_FIJAS = 1800, UNIDADES_POR_FOTO = 1700", "MAX_TEXTO = 7000, MAX_FOTOS = 3"]) assert.ok(servidor.includes(n), n);
+  for (const n of ["economico: { modelo: \"claude-haiku-5-5\", entrada: 0.10, salida: 0.50, maxSalida: 6000 }", "superior: { modelo: \"claude-sonnet-5-6\", entrada: 2, salida: 10, maxSalida: 6000 }", "UNIDADES_FIJAS = 1800, UNIDADES_POR_FOTO = 1700", "MAX_TEXTO = 7000, MAX_FOTOS = 3"]) assert.ok(servidor.includes(n), n);
 });
 
 const RESPUESTA = { resumen: "Puntas amarillas en la orilla norte.", recomendaciones: [

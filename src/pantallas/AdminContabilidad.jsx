@@ -1,6 +1,6 @@
 // La pantalla «AdminContabilidad» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, pedirTexto } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { quizaRepetidos, marcarDistintos } from "../repetidos.js";
 import { useState, useRef, useEffect } from "react";
@@ -8,7 +8,7 @@ import { estadoDeCompra, posibleDuplicado, esParaAlmacen } from "../compras.js";
 import { NOMBRE_DE_FLUJO, DESTINOS_DE_INSUMO, insumosPorClasificar, comprasQuizaDobles } from "../resultado.js";
 import { pendientesDeCaja } from "../caja.js";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDinero, saldoCredito, vivos, delRancho } from "../calculos";
+import { fmt, fmtN, saldoCredito, vivos } from "../calculos";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { resultadoDe, flujoDe, MESES, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useCiclosDelRancho } from "../piezas.jsx";
 import { cicloDeIngreso } from "../ciclosDelRancho.js";
@@ -415,9 +415,9 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                         // (abajo, «Recibir en el almacén»): así no entra dos veces ni entra con un costo inventado.
                         upd("compras", { ...c, estado: "aprobada", revisadoPor: { id: session.id, nombre: session.nombre, rol: session.role }, revisadoEn: new Date().toISOString() });
                       }}>✓ Aprobar</button>
-                      <button className="btn btn-danger btn-sm" style={{ flex: 1 }} onClick={() => {
+                      <button className="btn btn-danger btn-sm" style={{ flex: 1 }} onClick={async () => {
                         // Rechazar el gasto de alguien que ya pagó de su bolsa: se dice por qué (y queda quién y cuándo).
-                        const motivo = window.prompt(`¿Por qué se rechaza la compra «${c.descripcion}» de ${trab}?`);
+                        const motivo = (await pedirTexto(`¿Por qué se rechaza la compra «${c.descripcion}» de ${trab}?`));
                         if (motivo == null) return;
                         if (!motivo.trim()) { avisar("Para rechazar una compra hay que decir por qué."); return; }
                         upd("compras", { ...c, estado: "rechazada", motivoRechazo: motivo.trim(), revisadoPor: { id: session.id, nombre: session.nombre, rol: session.role }, revisadoEn: new Date().toISOString() });

@@ -20,19 +20,9 @@ import PapelDeBodega from "./PapelDeBodega.jsx";
 import ResumenRapido from "./ResumenRapido.jsx";
 import ReporteDeLaBodega from "./ReporteBodega.jsx";
 import { ordenDeCobranza } from "../resumenBodega.js";
-import { gruposDeVenta, grupoDelArticulo, varianteDelArticulo, origenPara, articuloPara, hermanosDe, preciosPorCalibre, nombreDeVenta } from "../gruposBodega.js";
+import { gruposDeVenta, grupoDelArticulo, varianteDelArticulo, origenPara, articuloPara, preciosPorCalibre, nombreDeVenta } from "../gruposBodega.js";
 import { historicoDeLaBodega } from "../respaldoPos.js";
-import {
-  catalogoDeBodega, categoriasDeBodega, guardarProducto, preciosDelDia, ponerPrecio, historialDePrecios, precioEn,
-  clientesDeBodega, guardarCliente, leerDiferencia, diferenciaEnPalabras, renglonDe, prepararVenta, cancelarVenta, ventasDe,
-  resumenDeVentas, masVendidos, loDeSiempre, clientesParaVender, ticketDe, negocioDe, guardarNegocio,
-  CLASES, FORMAS_DE_PAGO, POR_COBRAR, CLIENTE_GENERAL, DIFERENCIAS_RAPIDAS,
-  cuentasPorCobrar, avisoDeLoDeAntes, saldoDeCliente, cobrar, ventasPorEntregar, entregar, enReparto, repartidores, regresoDelReparto, REGRESOS, registrarGasto, ultimoGasto, quitarCategoria, categoriasQuitadas, gastosDe, categoriasDeGasto, resumenDeGastos,
-  retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO,
-  proveedoresDeBodega, guardarProveedor, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, pagosAProveedoresDe, recibirDelRancho,
-  ajustarExistencia, contarExistencia, existenciasDeBodega, movimientosDe, margenDe, PAGOS_DE_COMPRA, MEDIOS_DE_PAGO_A_PROVEEDOR, CAUSAS_DE_AJUSTE,
-  corregirFormaDePago, reporteDelDia, reciboDeCompra,
-} from "../bodega.js";
+import { catalogoDeBodega, categoriasDeBodega, guardarProducto, preciosDelDia, ponerPrecio, historialDePrecios, precioEn, clientesDeBodega, guardarCliente, leerDiferencia, diferenciaEnPalabras, renglonDe, prepararVenta, cancelarVenta, ventasDe, resumenDeVentas, masVendidos, loDeSiempre, clientesParaVender, ticketDe, negocioDe, guardarNegocio, CLASES, FORMAS_DE_PAGO, POR_COBRAR, CLIENTE_GENERAL, DIFERENCIAS_RAPIDAS, cuentasPorCobrar, avisoDeLoDeAntes, cobrar, ventasPorEntregar, entregar, enReparto, repartidores, regresoDelReparto, REGRESOS, registrarGasto, ultimoGasto, quitarCategoria, categoriasQuitadas, gastosDe, categoriasDeGasto, resumenDeGastos, retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO, proveedoresDeBodega, guardarProveedor, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, pagosAProveedoresDe, recibirDelRancho, ajustarExistencia, contarExistencia, existenciasDeBodega, movimientosDe, margenDe, PAGOS_DE_COMPRA, MEDIOS_DE_PAGO_A_PROVEEDOR, CAUSAS_DE_AJUSTE, corregirFormaDePago, reporteDelDia, reciboDeCompra } from "../bodega.js";
 
 // Quién vende y cambia precios: la administración y quien manda en la bodega. Los demás, si la ven, sólo leen.
 export const vendeEnBodega = (session) => ["admin", "bodega"].includes(session?.role);

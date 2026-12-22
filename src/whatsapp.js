@@ -92,7 +92,7 @@ export function recibir({ cuerpo, personas = [], yaRecibidos = [] }) {
 }
 
 // «VINCULAR 482913» (o sólo el código): el mensaje con que alguien liga su teléfono a su cuenta. No es un mensaje de trabajo.
-export function codigoDeVinculo(texto) { const m = String(texto || "").trim().match(/^(?:vincular|ligar|c[oó]digo)?\s*[:\-]?\s*(\d{6})$/i); return m ? m[1] : null; }
+export function codigoDeVinculo(texto) { const m = String(texto || "").trim().match(/^(?:vincular|ligar|c[oó]digo)?\s*[:-]?\s*(\d{6})$/i); return m ? m[1] : null; }
 
 // La regla de las 24 horas: sólo se puede contestar con texto libre si la persona escribió en las últimas 24 h.
 export function ventana(ultimoDeLaPersona, ahora) {

@@ -1,6 +1,6 @@
 // La pantalla «Estibas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmtN, totalCosecha, cerrarTarima } from "../calculos";
@@ -103,7 +103,7 @@ function Estibas({ data, add, upd, session, onClose }) {
   };
 
 
-  const guardar = () => {
+  const guardar = async () => {
     const nCajas = parseFloat(form.cajas) || 0;
     if (fase === "barbecho") {
       if (!form.siembraId) { avisar("Elige la parcela/siembra de origen"); return; }
@@ -114,7 +114,7 @@ function Estibas({ data, add, upd, session, onClose }) {
       // barbecho capturado), pero con aviso claro de que quedará huérfana.
       if (consumoArr.length === 0) {
         if (nCajas <= 0) { avisar("Captura el número de cajas de la estiba"); return; }
-        const seguir = window.confirm(`Esta estiba se registrará SIN estiba de origen: no tendrá trazabilidad hasta parcela (quedará huérfana). ¿Continuar?`);
+        const seguir = (await preguntar(`Esta estiba se registrará SIN estiba de origen: no tendrá trazabilidad hasta parcela (quedará huérfana). ¿Continuar?`));
         if (!seguir) return;
       }
       // Validar que no se tomen más cajas de las disponibles
@@ -136,7 +136,7 @@ function Estibas({ data, add, upd, session, onClose }) {
     const totConsumido = consumoArr.reduce((sm, c) => sm + c.cajas, 0);
     const sinOrigen = fase === "barbecho" ? 0 : Math.max(0, cajasNueva - totConsumido);
     if (sinOrigen > 0 && totConsumido > 0) {
-      const seguir = window.confirm(`De las ${fmtN(cajasNueva)} cajas, ${fmtN(totConsumido)} vienen de estibas con origen y ${fmtN(sinOrigen)} NO tienen origen registrado. La etiqueta y el rastreo lo indicarán. ¿Continuar?`);
+      const seguir = (await preguntar(`De las ${fmtN(cajasNueva)} cajas, ${fmtN(totConsumido)} vienen de estibas con origen y ${fmtN(sinOrigen)} NO tienen origen registrado. La etiqueta y el rastreo lo indicarán. ¿Continuar?`));
       if (!seguir) return;
     }
     const nueva = crearEstiba(data, add, upd, {
@@ -459,12 +459,12 @@ function Estibas({ data, add, upd, session, onClose }) {
                   <button className="btn-ghost text-xs" onClick={() => setVerEtiqueta(e)}>etiqueta</button>
                   <button className="btn-ghost text-xs" onClick={() => setRastreo(e)}>rastrear</button>
                   {(e.fase === "limpia" || e.fase === "relimpia") && (
-                    <button className="btn-ghost text-xs" style={{ color: "var(--gold)" }} onClick={() => {
+                    <button className="btn-ghost text-xs" style={{ color: "var(--gold)" }} onClick={async () => {
                       let motivo = "";
                       if (saldo > 0) {
-                        motivo = window.prompt(`La tarima ${e.codigo} todavía trae ${fmtN(saldo)} cajas. Si la cierras ya no aparece en la corrida y esas cajas salen de circulación. ¿Por qué se cierra?`);
+                        motivo = (await pedirTexto(`La tarima ${e.codigo} todavía trae ${fmtN(saldo)} cajas. Si la cierras ya no aparece en la corrida y esas cajas salen de circulación. ¿Por qué se cierra?`));
                         if (motivo == null) return;
-                      } else if (!window.confirm(`Cerrar la tarima ${e.codigo}. Ya no aparecerá como origen en la corrida. ¿Confirmar?`)) return;
+                      } else if (!(await preguntar(`Cerrar la tarima ${e.codigo}. Ya no aparecerá como origen en la corrida. ¿Confirmar?`))) return;
                       const r = cerrarTarima(e, { saldo, motivo, quien: { id: session.id, nombre: session.nombre, rol: session.role }, cuando: new Date().toISOString() });
                       if (!r.ok) { avisar(r.dice); return; }
                       upd("estibas", r.estiba);

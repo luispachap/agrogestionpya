@@ -23,7 +23,7 @@
 //  Sus pruebas están en src/ganado.test.js.
 // ============================================================
 
-import { sumarDinero, multiplicarDinero, diasEntre, fechaLocal } from "./calculos.js";
+import { sumarDinero, diasEntre, fechaLocal } from "./calculos.js";
 
 // Un número, o null si NO se capturó. `Number(null)` vale 0, y un peso de
 // cero kilos no es lo mismo que un animal sin pesar.

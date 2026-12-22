@@ -136,7 +136,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
     setInv_({ correo: "", nombre: "", rol: "encargado" });
   };
   const cancelarInvitacion = async (correo) => {
-    if (!window.confirm(`¿Cancelar la invitación de ${correo}?`)) return;
+    if (!(await preguntar(`¿Cancelar la invitación de ${correo}?`))) return;
     await supabase.from("invitaciones").update({ cancelada: true }).eq("correo", correo); refrescar();
   };
 
@@ -146,11 +146,11 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
   const yaContados = new Set(conteosIniciales.map(m => m.insumoId));
   const [conteo, setConteo] = useState({ fecha: today(), ubicacion: "", responsable: session.nombre || "" });
   const [contados, setContados] = useState({});
-  const guardarConteo = () => {
+  const guardarConteo = async () => {
     const renglones = articulos.filter(a => contados[a.id] !== undefined && contados[a.id] !== "").map(a => ({ insumoId: a.id, contado: contados[a.id] }));
     const rev = revisarConteoInicial({ ...conteo, renglones });
     if (!rev.ok) { setMsg({ tipo: "err", txt: rev.dice }); return; }
-    if (!window.confirm(`Se va a registrar el conteo físico de ${renglones.length} artículo(s) en "${conteo.ubicacion}", contado por ${conteo.responsable} el ${conteo.fecha}.\n\nLa existencia de cada uno quedará en lo contado. ¿Lo registro?`)) return;
+    if (!(await preguntar(`Se va a registrar el conteo físico de ${renglones.length} artículo(s) en "${conteo.ubicacion}", contado por ${conteo.responsable} el ${conteo.fecha}.\n\nLa existencia de cada uno quedará en lo contado. ¿Lo registro?`))) return;
     for (const r of renglones) {
       const a = articulos.find(x => x.id === r.insumoId);
       const contado = Number(r.contado), antes = Number(a.existencia) || 0, delta = Math.round((contado - antes) * 1000) / 1000;
@@ -176,12 +176,12 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
     fr.onload = () => setSaldo(s => ({ ...s, evidencia: fr.result, evidenciaNombre: f.name }));
     fr.readAsDataURL(f);
   };
-  const guardarSaldo = () => {
+  const guardarSaldo = async () => {
     const rev = revisarSaldoInicial(saldo);
     if (!rev.ok) { setMsg({ tipo: "err", txt: rev.dice }); return; }
     const b = bolsas.find(x => x.id === saldo.bolsaId);
-    if (b.saldoInicial && !window.confirm(`${b.nombre} ya tiene un saldo inicial (${fmt(b.saldoInicial.monto)} al ${b.saldoInicial.fechaCorte}). ¿Lo reemplazo? El anterior queda en la bitácora.`)) return;
-    if (rev.sinEvidencia && !window.confirm(`${rev.dice}\n\n¿Lo guardo así?`)) return;
+    if (b.saldoInicial && !(await preguntar(`${b.nombre} ya tiene un saldo inicial (${fmt(b.saldoInicial.monto)} al ${b.saldoInicial.fechaCorte}). ¿Lo reemplazo? El anterior queda en la bitácora.`))) return;
+    if (rev.sinEvidencia && !(await preguntar(`${rev.dice}\n\n¿Lo guardo así?`))) return;
     upd("bolsas", { ...b, saldoInicial: {
       monto: rev.centavos / 100, fechaCorte: saldo.fechaCorte, responsable: saldo.responsable.trim(),
       evidencia: saldo.evidencia || null, evidenciaNombre: saldo.evidenciaNombre || "", sinEvidencia: rev.sinEvidencia,
@@ -205,8 +205,8 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
   const declarar = async () => {
     if (!inicio.fecha) { setMsg({ tipo: "err", txt: "Falta la fecha." }); return; }
     const aviso = faltantes.length ? `Todavía falta:\n· ${faltantes.join("\n· ")}\n\nPuedes declarar el inicio así; lo que falte se captura después y quedará con su propia fecha.\n\n` : "";
-    if (!window.confirm(`${aviso}Vas a declarar el ${inicio.fecha} como fecha oficial de inicio de operaciones.\n\nSe declara UNA sola vez y ya no se puede cambiar. ¿Continuar?`)) return;
-    if (window.prompt("Para confirmar, escribe la palabra:\n\nINICIO") !== "INICIO") { setMsg({ tipo: "err", txt: "No se declaró (no se escribió INICIO)." }); return; }
+    if (!(await preguntar(`${aviso}Vas a declarar el ${inicio.fecha} como fecha oficial de inicio de operaciones.\n\nSe declara UNA sola vez y ya no se puede cambiar. ¿Continuar?`))) return;
+    if ((await pedirTexto("Para confirmar, escribe la palabra:\n\nINICIO")) !== "INICIO") { setMsg({ tipo: "err", txt: "No se declaró (no se escribió INICIO)." }); return; }
     const { error } = await supabase.rpc("declarar_inicio", { p_fecha: inicio.fecha, p_nota: inicio.nota.trim() || null });
     if (error) { setMsg({ tipo: "err", txt: `No se pudo declarar: ${error.message}` }); return; }
     // Se refleja de una vez en pantalla; la relectura sólo lo confirma.

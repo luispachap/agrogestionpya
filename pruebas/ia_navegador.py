@@ -40,7 +40,7 @@ window.__agroIA = (p) => {
   const micro = p.nivel === 'superior' ? 9000 : (p.modo === 'hoja' ? 60 : 470);
   if (window.__ia.gastado + micro > window.__ia.tope) return { error: 'sin_presupuesto', dice: 'Se llegó al tope autorizado para leer documentos con IA.' };
   window.__ia.gastado += micro; window.__ia.lecturas++;
-  const uso = { modelo: p.nivel === 'superior' ? 'claude-sonnet-5-5' : 'claude-haiku-5-5', nivel: p.nivel, entrada: 2600, salida: 420, microusd: micro };
+  const uso = { modelo: p.nivel === 'superior' ? 'claude-sonnet-5-6' : 'claude-haiku-5-5', nivel: p.nivel, entrada: 2600, salida: 420, microusd: micro };
   if (p.modo === 'hoja') return { ok: true, modo: 'hoja', uso, lectura: { clase: 'gastos', confianza: 'alta', renglon_encabezado: '0', columnas: { fecha: '0', proveedor: '1', importe: '2' }, avisos: [] } };
   if (/borroso/.test(p.nombre)) return { ok: true, modo: 'documento', uso, lectura: p.nivel === 'superior' ? Object.assign({}, TICKET, { folio: 'B-2', total: '99.00', renglones: [] }) : Object.assign({}, TICKET, { folio: 'B-2', total: '', confianza: 'baja', no_se_leyo: ['total'], renglones: [] }) };
   return { ok: true, modo: 'documento', uso, lectura: TICKET };

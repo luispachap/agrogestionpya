@@ -62,7 +62,6 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
   const [audio, setAudio] = useState(null);
   const [oyendo, setOyendo] = useState(false);
   const [mandando, setMandando] = useState(false);
-  const [tab, setTab] = useState("hilo");
   const [noSePudo, setNoSePudo] = useState(null);
   const [convId, setConvId] = useState(null);          // null = la lista de conversaciones
   const [nueva, setNueva] = useState(null);            // { clase, nombre, miembros: {llave: miembro} }
@@ -80,7 +79,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
   const [avisos, setAvisos] = useState({ activo: false, prefs: {}, dice: "", ver: false });
   useEffect(() => { let vivo = true; (async () => { const sus = await suscripcionDeEsteAparato(); const prefs = await misPreferenciasDeAvisos(); if (vivo) setAvisos(a => ({ ...a, activo: !!sus, prefs })); })(); return () => { vivo = false; }; }, []);
   // Si se llegó tocando un aviso, se abre esa conversación (si todavía participo en ella).
-  useEffect(() => { if (abrir?.conversacion) { setConvId(abrir.conversacion); setTab("hilo"); } if (abrir?.texto) setTexto(abrir.texto); }, [abrir?.n]);
+  useEffect(() => { if (abrir?.conversacion) { setConvId(abrir.conversacion); } if (abrir?.texto) setTexto(abrir.texto); }, [abrir?.n]);
   const llaveLeido = `${LLAVES.menu}:mensajes-leidos:${session.id}`;
   const [leido, setLeido] = useState(() => { try { return JSON.parse(localStorage.getItem(llaveLeido) || "{}"); } catch { return {}; } });
   const otorgados = (permisosVivos() && permisosVivos().operaciones) || [];
@@ -258,7 +257,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
     const r = crearConversacion({ clase: nueva.clase, nombre: nueva.nombre, miembros: Object.values(nueva.miembros), quien: yo, cuando: new Date().toISOString(), fecha: today() });
     if (!r.ok) { setNueva(x => ({ ...x, dice: r.dice })); return; }
     if (!(data.eventos || []).some(e => e.id === r.evento.id)) add("eventos", r.evento);
-    setNueva(null); setConvId(r.evento.id); setTab("hilo");
+    setNueva(null); setConvId(r.evento.id);
   };
   const tomarDoc = (e) => {
     const f = e.target.files?.[0]; if (!f) return;
@@ -550,7 +549,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
 
   /* ── Pantalla ── */
 
-  const Propuesta = ({ mensaje, pr }) => {
+  const pintarPropuesta = ({ mensaje, pr }) => {
     const firma = pr.confirmacion;
     const d = pr.destino;
     return (
@@ -619,7 +618,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
 
   // La tarjeta de lo dicho, tal como era en «Dile a la app»: qué entendió, de qué clase es, dónde queda, qué falta
   // y quién lo confirma. Guardar pasa por `firmar`: el mismo permiso, el mismo rastro y la misma evidencia.
-  const PropuestaDicha = ({ mensaje, pr, p }) => {
+  const pintarPropuestaDicha = ({ mensaje, pr, p }) => {
     const firma = pr.confirmacion;
     return (
       <div className="card msj-dicha" style={{ padding: 10, marginTop: 6, opacity: firma?.estado === "rechazado" ? .5 : 1 }}>
@@ -725,7 +724,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
     return createPortal(
       <div className="app msj-pantalla" ref={pantallaRef}>
         <div className="msj-cabeza">
-          <button className="msj-ico msj-atras" aria-label="Volver a las conversaciones" onClick={() => { setConvId(null); setTab("hilo"); }}>‹</button>
+          <button className="msj-ico msj-atras" aria-label="Volver a las conversaciones" onClick={() => { setConvId(null); }}>‹</button>
           <div className={`msj-avatar chico${conAsistente ? " asistente" : esGrupo ? " grupo" : ""}`}>{conAsistente ? <Ic e="✨" /> : esGrupo ? <Ic e="👥" /> : String(conv.titulo || "?").trim().charAt(0).toUpperCase()}</div>
           <button className="msj-cabeza-medio" aria-label="Información de la conversación" onClick={() => setHoja("info")}>
             <h2>{conv.titulo}</h2>
@@ -800,7 +799,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
                               </button>
                               {!abierta && !firma && falta && typeof pr.i === "number" && <div className="msj-pregunta">AgroGestión pregunta: {preguntaDe(pr.falta[0])}</div>}
                               {!abierta && noSePudo?.id === pr.id && <div className="msj-nota chat-nose" style={{ color: "var(--gold)" }}>{noSePudo.dice}</div>}
-                              {abierta && (dicha ? PropuestaDicha({ mensaje: m, pr, p: dicha }) : Propuesta({ mensaje: m, pr }))}
+                              {abierta && (dicha ? pintarPropuestaDicha({ mensaje: m, pr, p: dicha }) : pintarPropuesta({ mensaje: m, pr }))}
                             </React.Fragment>
                           ); })}
                           <div className="msj-pie">
@@ -1031,7 +1030,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
         <div className="section-pad msj-lista" style={{ paddingBottom: 90 }}>
           {!avisos.activo && <button className="msj-pend" style={{ borderRadius: 10, border: "1px solid var(--border)", marginBottom: 6 }} onClick={() => setHoja("avisos")}><span>Activa los avisos para enterarte de los mensajes sin abrir AgroGestión</span><span>›</span></button>}
           {convs.map(c => { const ult = c.ultimo, deHoy = ult?.cuando && fechaLocal(new Date(ult.cuando)) === today(); return (
-            <button key={c.id} className={`msj-fila msj-conv${esConAsistente(c) ? " msj-conv-asistente" : ""}`} onClick={() => { setConvId(c.id); setTab("hilo"); }}>
+            <button key={c.id} className={`msj-fila msj-conv${esConAsistente(c) ? " msj-conv-asistente" : ""}`} onClick={() => { setConvId(c.id); }}>
               <div className={`msj-avatar${esConAsistente(c) ? " asistente" : c.clase === "directa" ? "" : " grupo"}`}>{esConAsistente(c) ? <Ic e="✨" /> : c.clase === "directa" ? String(c.titulo || "?").trim().charAt(0).toUpperCase() : <Ic e="👥" />}</div>
               <div className="msj-fila-medio">
                 <div className="msj-fila-t">{c.titulo}{esConAsistente(c) && <span className="msj-sello">Asistente</span>}</div>

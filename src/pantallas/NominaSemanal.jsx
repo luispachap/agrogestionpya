@@ -868,7 +868,6 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null }) {
   const [avisosPago, setAvisosPago] = useState([]);
   const [verDias, setVerDias] = useState(null);
   const [desc, setDesc] = useState({}); // descuento a préstamo por persona {id: monto}
-  const [aplicados, setAplicados] = useState({}); // {id: monto ya aplicado esta sesión}
   const [verImprimir, setVerImprimir] = useState(false);
   const [conMil, setConMil] = useState(false);
   const [prestar, setPrestar] = useState(null);   // { id, nombre, monto, motivo, semanas, medio, dice }
@@ -964,8 +963,6 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null }) {
     const ab = abonar({ permitido: puedeOp("autorizar_pagos"), prestamos: vivos(data.prestamos).filter(x => x.trabajadorId === r.p.id && x.estado === "activo"), monto: r.descuento, semana: { desde: ini, hasta: fin }, nota: `Pago de la semana ${ini} a ${fin}`, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
     if (!ab.ok) { avisar(ab.dice); return; }
     ab.eventos.forEach(e => add("eventos", e));
-    const abonado = ab.abonado;
-    setAplicados(a => ({ ...a, [r.p.id]: (a[r.p.id] || 0) + abonado }));
     setDesc(d => ({ ...d, [r.p.id]: "" }));
   };
 

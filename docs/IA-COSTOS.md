@@ -14,7 +14,9 @@ Mensajes entre personas, mensajes a AgroGestión, propuestas, preguntas de lo qu
 | `interpretar-documento` | «Lectura con IA» en Importar documentos | Haiku; Sonnet a petición | Dos a la vez: total de 4 USD (hoja 44) Y el mensual (hoja 51) |
 | `entender-mensaje` | En la conversación con AgroGestión, alguien toca «Pedirle a la IA que lo entienda» en un mensaje que las reglas no reconocieron. Regresa un borrador; no registra | Haiku, salida corta (menos de una milésima de dólar por mensaje) | Mensual (hoja 50), operación `entender_mensaje` |
 
-No instaladas (no pueden gastar): `oir-audio`, `revisar-parcela`, `whatsapp-entrada`.
+No instaladas (no pueden gastar): `revisar-parcela`, `whatsapp-entrada`. (`oir-audio` se quitó el 22 dic: la nota de voz se pasa a texto dentro del teléfono. La pantalla del dron ya no ofrece `revisar-parcela`: no está instalada y no pasa por el tope del mes.)
+
+**Modelos (22 dic 2026):** económico = Haiku 5.5; superior = Sonnet 5.6. Los dos PIENSAN antes de contestar y eso gasta del mismo límite de salida (`maxSalida`): con un límite justo la respuesta sale cortada. Por eso cada función dice cuánto piensa (`ESFUERZO`) y lleva lugar de sobra. Lo que se aparta del presupuesto es el máximo; lo que se cobra es lo real.
 `comprobar-ia`: sirvió para las comprobaciones reales del 20 nov. Está **apagada** (contesta «cerrada» y no hace nada
 más), no gasta y nada en el código la llama. Sigue instalada sólo porque no se ha borrado.
 

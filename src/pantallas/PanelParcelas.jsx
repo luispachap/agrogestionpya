@@ -31,10 +31,10 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
   if (detalle) {
     const parcela = (data.parcelas || []).find(p => p.id === detalle);
     if (!parcela) { setDetalle(null); return null; }
-    return LaParcela({ parcela });   // como función, no como componente: si no, al llegar datos se perdería lo que se escribe
+    return pintarParcela({ parcela });   // como función, no como componente: si no, al llegar datos se perdería lo que se escribe
   }
 
-  function LaParcela({ parcela }) {
+  function pintarParcela({ parcela }) {
     const hoy = today();
     const cab = cabezaDeParcela({ parcela, ranchos: data.ranchos || [], siembras: data.siembras || [], hoy });
     const siActiva = siembraActiva(data, parcela.id);

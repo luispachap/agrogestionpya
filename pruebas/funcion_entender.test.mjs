@@ -49,9 +49,10 @@ test("aparta_contra_el_mes_con_su_operacion_usa_el_modelo_barato_y_anota_lo_que_
   assert.equal(r.estado, 200); assert.deepEqual(r.datos.frases, RESPUESTA.frases); assert.equal(r.datos.esRegistro, true);
   const [reservar, cerrar] = m.log.rpc;
   assert.equal(reservar[0], "reservar"); assert.equal(reservar[1].p_funcion, "entender-mensaje"); assert.equal(reservar[1].p_operacion, "entender_mensaje"); assert.equal(reservar[1].p_origen, "m123");
-  assert.equal(reservar[1].p_modelo, "claude-haiku-5-5"); assert.equal(reservar[1].p_cuenta, "cuenta-1"); assert.ok(reservar[1].p_microusd_max > 0 && reservar[1].p_microusd_max < 1000, "menos de una milésima de dólar por mensaje");
+  assert.equal(reservar[1].p_modelo, "claude-haiku-5-5"); assert.equal(reservar[1].p_cuenta, "cuenta-1"); assert.ok(reservar[1].p_microusd_max > 0 && reservar[1].p_microusd_max < 2000, "menos de dos milésimas de dólar por mensaje");
   assert.match(reservar[1].p_huella, /^[0-9a-f]{64}$/);
-  assert.equal(m.log.anthropic[0].cuerpo.model, "claude-haiku-5-5"); assert.equal(m.log.anthropic[0].cuerpo.max_tokens, 500);
+  assert.equal(m.log.anthropic[0].cuerpo.model, "claude-haiku-5-5"); assert.equal(m.log.anthropic[0].cuerpo.max_tokens, 2000);
+  assert.equal(m.log.anthropic[0].cuerpo.output_config.effort, "low", "se dice cuánto piensa: pensar gasta del mismo límite que contestar");
   assert.match(m.log.anthropic[0].cuerpo.messages[0].content, /Parcelas del rancho: El 53, El 51/);
   assert.equal(cerrar[0], "cerrar"); assert.equal(cerrar[1].p_microusd, 110, "900 × 0.10 + 40 × 0.50"); assert.equal(cerrar[1].p_fallo, false);
   assert.ok(!JSON.stringify(r.datos).includes(LLAVE), "la llave nunca viaja de regreso");

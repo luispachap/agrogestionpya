@@ -14,7 +14,6 @@ function GestionCosechas({ data, add, upd, del, session, onClose }) {
 
   // Detalle de la cosecha de una parcela
   if (detalle) {
-    const r = reporteCosechaParcela(data, detalle);
     return <CosechaDetalle data={data} parcelaId={detalle} add={add} upd={upd} session={session} onClose={() => setDetalle(null)} />;
   }
 

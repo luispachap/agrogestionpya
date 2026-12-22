@@ -1,6 +1,6 @@
 // La pantalla «CorridaAjo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { origenDeLaMesa, calidadPorOrigen, tendenciaDeCalidad, unico } from "../calculos.js";
 import { useState, useEffect, useRef } from "react";
 import { LLAVES } from "../supabase";
@@ -131,8 +131,8 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
   // del pool o por alta rápida — no hay captura manual redundante.
   // Quitar algo de la corrida pide el porqué y deja rastro (`quitados`), que viaja en el reporte del día.
   const [quitados, setQuitados] = useState(dv("quitados", []));
-  const quitar = (tipo, lista, poner, id, pregunta) => {
-    const motivo = window.prompt(pregunta);
+  const quitar = async (tipo, lista, poner, id, pregunta) => {
+    const motivo = (await pedirTexto(pregunta));
     if (motivo == null) return;
     const r = quitarDeLaCorrida(lista, id, { tipo, motivo, hora: horaActual, quien: session?.nombre || "" });
     if (!r.ok) { avisar(r.dice); return; }
@@ -315,10 +315,10 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
   const tramoTieneAlgo = calibresNum.some(c => (contadorTramo[c] || 0) > 0 || (rendTramo[c] || 0) > 0);
   // Cerrar la tarima de limpio actual SIN obligar a elegir otra: guarda su
   // rendimiento como tramo y la deja en blanco. Migue decide si sigue o no.
-  const cerrarTarimaActual = () => {
+  const cerrarTarimaActual = async () => {
     if (!estibaOrigen || !tramoTieneAlgo) { setEstibaOrigenId(""); return; }
     const resumen = calibresNum.filter(c => (rendTramo[c] || 0) > 0).map(c => `Cal.${c}: ${fmtN(rendTramo[c])}`).join(" · ") || "sin cajas";
-    if (!window.confirm(`Cerrar la tarima ${estibaOrigen.codigo}.\n\nRindió:\n${resumen}\n\nSe guardará su rendimiento. Las cajas que aún no cierran estiba seguirán contando su origen. ¿Confirmar?`)) return;
+    if (!(await preguntar(`Cerrar la tarima ${estibaOrigen.codigo}.\n\nRindió:\n${resumen}\n\nSe guardará su rendimiento. Las cajas que aún no cierran estiba seguirán contando su origen. ¿Confirmar?`))) return;
     setTramos(t => [...t, {
       estibaId: estibaOrigen.id, codigo: estibaOrigen.codigo,
       porCalibre: { ...rendTramo },
@@ -337,7 +337,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
     // Deducción automática (3ª forma de conteo): SOLO si la tarima quedó físicamente
     // vacía. Si Migue nada más deja de correr de ella (le quedan cajas), se queda en
     // la mesa con su saldo y no se registra nada.
-    const quedoVacia = window.confirm(`¿La tarima ${estibaOrigen.codigo} quedó completamente VACÍA?\n\nAceptar = sí, se vació (la app recalibra la proporción sola).\nCancelar = aún le quedan cajas (sigue en la mesa).`);
+    const quedoVacia = (await preguntar(`¿La tarima ${estibaOrigen.codigo} quedó completamente VACÍA?\n\nSí = se vació (la app recalibra la proporción sola).\nNo = aún le quedan cajas (sigue en la mesa).`));
     if (quedoVacia) {
       const restoMesa = tarimasPool.filter(e => e.id !== estibaOrigen.id).reduce((sm, e) => sm + saldoDe(e), 0);
       const cartonAcumAhora = calibresNum.reduce((sm, c) => sm + (contador[c] || 0), 0) + estibasCerradas.reduce((sm, e) => sm + (e.cajas || 0), 0);
@@ -348,10 +348,10 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
     setEstibaOrigenId(""); // queda en blanco: no obliga a poner otra
   };
 
-  const cambiarTarima = (nuevoId) => {
+  const cambiarTarima = async (nuevoId) => {
     if (estibaOrigen && tramoTieneAlgo) {
       const resumen = calibresNum.filter(c => (rendTramo[c] || 0) > 0).map(c => `Cal.${c}: ${fmtN(rendTramo[c])}`).join(" · ") || "sin cajas";
-      const ok = window.confirm(`Vas a cambiar de tarima.\n\nLa tarima ${estibaOrigen.codigo} rindió:\n${resumen}\n\nSe guardará su rendimiento y las cajas que aún no cierran estiba seguirán contando su origen. ¿Continuar?`);
+      const ok = (await preguntar(`Vas a cambiar de tarima.\n\nLa tarima ${estibaOrigen.codigo} rindió:\n${resumen}\n\nSe guardará su rendimiento y las cajas que aún no cierran estiba seguirán contando su origen. ¿Continuar?`));
       if (!ok) return false;
       // Guardar el tramo cerrado (rendimiento histórico de esta tarima)
       setTramos(t => [...t, {
@@ -440,7 +440,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
   // Abrir el cierre del día: junta las tarimas de limpio que se usaron hoy
   // (la actual + las soltadas en cambios de tarima) para preguntar, una por una,
   // cuántas cajas de LIMPIO quedaron físicamente (o si se vació).
-  const terminarCorridaDia = () => {
+  const terminarCorridaDia = async () => {
     const idsUsadas = new Set();
     if (estibaOrigen) idsUsadas.add(estibaOrigen.id);
     tramos.forEach(t => t.estibaId && idsUsadas.add(t.estibaId));
@@ -451,7 +451,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
     }).filter(Boolean).filter(t => !(t.estado === "consumida" && t.saldoActual <= 0)); // las ya deducidas como vacías no se preguntan de nuevo
     if (tarimas.length === 0) {
       // No se usó ninguna tarima registrada: solo guardar el reporte del día.
-      if (!window.confirm("¿Terminar la corrida del día? El reporte queda registrado.")) return;
+      if (!(await preguntar("¿Terminar la corrida del día? El reporte queda registrado."))) return;
       guardarCorrida({ estado: "terminada" });
       olvidarViva();
       onClose();
@@ -495,7 +495,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
   };
 
   // Confirmar cierre: genera folio de estiba de calibre, registra peso, suma a inventario
-  const confirmarCierre = () => {
+  const confirmarCierre = async () => {
     const cal = cerrando.calibre;
     const cajas = cerrando.cajas;
     const tara = parseFloat(taraCal[cal]) || 0;
@@ -503,7 +503,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
     const neto = Math.max(0, bruto - tara);
     // Aviso si se cierran más cajas que el saldo de la estiba de origen (no bloquea)
     if (estibaOrigen && cajas > saldoDe(estibaOrigen)) {
-      const seguir = window.confirm(`La estiba de origen ${estibaOrigen.codigo} solo tiene ${fmtN(saldoDe(estibaOrigen))} cajas disponibles y vas a cerrar ${fmtN(cajas)}. ¿Continuar? (su saldo quedará en 0)`);
+      const seguir = (await preguntar(`La estiba de origen ${estibaOrigen.codigo} solo tiene ${fmtN(saldoDe(estibaOrigen))} cajas disponibles y vas a cerrar ${fmtN(cajas)}. ¿Continuar? (su saldo quedará en 0)`));
       if (!seguir) return;
     }
     // Reparto de trazabilidad MULTI-TARIMA: las cajas de esta estiba pueden venir

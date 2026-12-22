@@ -3,12 +3,10 @@
 import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useRef, useMemo } from "react";
-import { supabase, supabaseListo } from "../supabase";
 import { limitesDe, conPoligonos } from "../mapa.js";
-import { recorrido, parcelasSinVolar, compararVuelos, prepararRevision, guardarObservacion, resumenDeParcela, TIPOS_OCURRENCIA } from "../dron.js";
+import { recorrido, parcelasSinVolar, compararVuelos, guardarObservacion, resumenDeParcela, TIPOS_OCURRENCIA } from "../dron.js";
 import { leerExif } from "../exif.js";
 import { Ic } from "../icons.jsx";
-import { contenidoDeArchivo } from "../almacenArchivos.js";
 import { today, Foto } from "../piezas.jsx";
 
 /* ════════════ EL RECORRIDO DEL DRON ════════════ */
@@ -39,7 +37,6 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
   const [verParcela, setVerParcela] = useState(null);
   const [nota, setNota] = useState("");
   const [tipoNota, setTipoNota] = useState("");
-  const [revisando, setRevisando] = useState(false);
 
   // Si la parcela ya tiene su límite en el mapa, una foto cae dentro o no cae: ya no se adivina por cercanía.
   const parcelas = useMemo(() => conPoligonos((data.parcelas || []).filter(p => p && p.activo !== false), limitesDe(data.eventos || [])), [data.parcelas, data.eventos]);
@@ -177,52 +174,6 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
     setNota(""); setTipoNota("");
   };
 
-  const revisarConIA = async () => {
-    const ultimo = linea[linea.length - 1];
-    if (!ultimo) return;
-    const par = parcelas.find(p => p.id === verParcela);
-    const prep = prepararRevision({
-      vuelo: ultimo, parcela: par,
-      bitacora: data.bitacora, aplicaciones: data.aplicaciones,
-    });
-    if (!prep.listo) { avisar(prep.dice); return; }
-    if (!supabaseListo) { avisar("La revisión con IA necesita conexión con la nube. Las fotos ya están guardadas y la línea del tiempo funciona sin ella."); return; }
-    setRevisando(true);
-    try {
-      const sinCabecera = (u) => String(u || "").slice(String(u || "").indexOf(",") + 1);
-      const anterior = linea.length >= 2 ? linea[linea.length - 2] : null;
-      const { data: res, error } = await supabase.functions.invoke("revisar-parcela", {
-        body: {
-          fotos: await Promise.all(prep.fotos.map(async f => sinCabecera(await contenidoDeArchivo(f.dataUrl)))),
-          fotosAnteriores: await Promise.all((anterior?.fotos || []).slice(0, 6).map(async f => sinCabecera(await contenidoDeArchivo(f.dataUrl)))),
-          contexto: { ...prep.contexto, fechaVuelo: ultimo.fecha, fechaVueloAnterior: anterior?.fecha || null },
-          dejadasFuera: prep.fotosFuera,
-        },
-      });
-      if (error || !res || res.error) { avisar(res?.dice || error?.message || "No se pudo revisar. Las fotos siguen guardadas."); return; }
-      if (!res.seAlcanzaAVer) { avisar(`La revisión no alcanzó a ver: ${res.resumen}`); return; }
-
-      // Lo que dice la IA entra como OBSERVACIÓN sin confirmar, nunca como dato.
-      const vuelo = (data.vuelos || []).find(v => v.id === ultimo.id) || (data.vuelos || []).filter(v => v.parcelaId === verParcela).slice(-1)[0];
-      const nuevasObs = [];
-      for (const o of (res.observaciones || [])) {
-        const g = guardarObservacion({
-          parcelaId: verParcela, vueloId: ultimo.id, fecha: ultimo.fecha,
-          texto: `${o.donde}: ${o.que}${o.comparadoConAntes ? ` — contra el vuelo anterior: ${o.comparadoConAntes}` : ""}${o.coincideCon ? ` (coincide con: ${o.coincideCon})` : ""} [${o.seguridad}]`,
-          origen: "ia",
-        });
-        if (g.ok) nuevasObs.push(g.observacion);
-      }
-      upd("vuelos", {
-        ...vuelo,
-        observaciones: [...(vuelo.observaciones || []), ...nuevasObs],
-        revision: { ...res, cuando: new Date().toISOString(), fotosMandadas: prep.fotosMandadas, fotosFuera: prep.fotosFuera },
-      });
-      avisar(`${res.resumen}\n\n${(res.aDondeIr || []).length > 0 ? `Conviene ir a ver:\n· ${res.aDondeIr.join("\n· ")}` : "No hace falta ir a ningún lado."}\n\nEsto es una OPINIÓN sobre unas fotos, no una medición. Quedó anotada sin confirmar.`);
-    } catch (err) {
-      avisar(`No se pudo revisar (${err?.message || err}). Las fotos siguen guardadas.`);
-    } finally { setRevisando(false); }
-  };
 
   /* ── Pantalla ── */
 
@@ -360,19 +311,6 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
                   <Foto src={par.despues.dataUrl} alt="" style={{ width: "48%", borderRadius: 4 }} />
                 </div>
               ))}
-            </div>
-          )}
-
-          {/* La revisión con IA. */}
-          {linea.length > 0 && (
-            <div className="card" style={{ padding: 12 }}>
-              <button className="btn btn-outline" disabled={revisando} onClick={revisarConIA}>
-                <Ic e="🔍" /> {revisando ? "revisando…" : "Que la IA revise el último vuelo"}
-              </button>
-              <div className="text-xs text-muted mt-2">
-                Lo que salga de ahí es una <b>opinión sobre unas fotos</b>, no una medición: señala
-                dónde conviene ir a ver a pie. Queda anotada sin confirmar, y nunca mueve nada sola.
-              </div>
             </div>
           )}
 

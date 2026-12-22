@@ -161,7 +161,7 @@ export function misConversaciones({ eventos, mensajes, persona, consultas = [], 
 
 /* ── Hablarle al asistente ── */
 
-const MENCION = /^\s*(@\s*agro(gesti[oó]n)?|oye,?\s+agro(gesti[oó]n)?|agro(gesti[oó]n)?)\s*[,:\-]\s*/i;
+const MENCION = /^\s*(@\s*agro(gesti[oó]n)?|oye,?\s+agro(gesti[oó]n)?|agro(gesti[oó]n)?)\s*[,:-]\s*/i;
 export function paraElAsistente(texto) {
   const t = String(texto || ""), m = t.match(MENCION) || t.match(/^\s*@\s*agro(gesti[oó]n)?\s+/i);
   return m ? { es: true, texto: t.slice(m[0].length).trim() } : { es: false, texto: t.trim() };

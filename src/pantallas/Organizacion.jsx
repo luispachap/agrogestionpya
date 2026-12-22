@@ -1,5 +1,6 @@
 // La pantalla «Organizacion» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { pedirTexto } from "../avisar.js";
 import { useState, useMemo } from "react";
 import { OPERACION_DE, OPERACIONES } from "../eventos.js";
 import { catalogoEn as catalogoDeActividades, porLigar as actividadesPorLigar, guardarActividad, ligarTexto as ligarTextoDeActividad, ponerRequisito, AMBITOS as AMBITOS_DE_ACTIVIDAD, CLASES_DE_REQUISITO } from "../actividades.js";
@@ -45,8 +46,8 @@ function Organizacion({ data, add, upd, session, onClose }) {
     if (f.modo === "sale") return guarda(quitarAdscripcion({ ...c, personaId: f.personaId, hasta: f.hasta, motivo: f.motivo }));
     if (f.modo === "apoyo") return guarda(apoyar({ ...c, persona: P(f.personaId), unidadId: f.unidadId, desde: f.desde, hasta: f.hasta, motivo: f.motivo }));
   };
-  const error = (h) => {
-    const motivo = window.prompt("¿Por qué fue un error? El registro queda tachado en el historial."); if (motivo === null) return;
+  const error = async (h) => {
+    const motivo = (await pedirTexto("¿Por qué fue un error? El registro queda tachado en el historial.")); if (motivo === null) return;
     const ev = eventos.find(e => e.id === h.evento), r = ev ? cancelarHecho(ev, { motivo, quien, cuando: new Date().toISOString(), permitido }) : { ok: false, dice: "No se encontró ese registro." };
     if (!r.ok) { setDice({ ok: false, txt: r.dice }); return; } upd("eventos", r.evento); setDice({ ok: true, txt: "Quedó tachado. Ya no cuenta." });
   };

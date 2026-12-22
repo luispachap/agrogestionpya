@@ -1,6 +1,6 @@
 // La pantalla «ElDia» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar, pedirTexto } from "../avisar.js";
+import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { estaVigente, cancelarEvento } from "../eventos.js";
@@ -174,14 +174,14 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null }) {
     setDice(`Comida aclarada como descanso para ${ids.length}.`);
   };
   // Quien se pintó y no checó: su entrada y salida por lo pintado, con motivo (la marca a mano de siempre).
-  const ponerMarcas = (ids) => {
+  const ponerMarcas = async (ids) => {
     // El porqué que esta persona usó la última vez va escrito de entrada: lo confirma o lo cambia, no lo teclea a diario.
-    const motivo = window.prompt(`¿Por qué se pone a mano la entrada y salida de ${ids.length === 1 ? nombrePersona(ids[0]) : `${ids.length} personas`}? (por ejemplo: «ese rancho no tiene checador»)`, ultimoMotivoDeMarcas(data.eventos, session.id));
+    const motivo = (await pedirTexto(`¿Por qué se pone a mano la entrada y salida de ${ids.length === 1 ? nombrePersona(ids[0]) : `${ids.length} personas`}? (por ejemplo: «ese rancho no tiene checador»)`, ultimoMotivoDeMarcas(data.eventos, session.id)));
     if (motivo == null) return;
     if (!motivo.trim()) { setDice("No se puso nada: hay que decir por qué se pone a mano."); return; }
     // A medio día la salida no se pone sola: si lo pintado de alguien ya acabó y el día no, se pregunta si ya terminaron.
     const dudosos = hayQuePreguntarSiTermino({ celdas: t.celdas, trabajadorIds: ids, fecha, cortes, ahora: new Date().toISOString() });
-    const termino = dudosos.length > 0 && window.confirm(`Todavía no acaba el día. ¿${dudosos.length === 1 ? `${nombrePersona(dudosos[0])} ya terminó` : `Esas ${dudosos.length} personas ya terminaron`} por hoy?\n\nAceptar: se pone también su salida, a la hora en que acabó lo pintado.\nCancelar: sólo la entrada; la salida se pone al final del día, con lo que quede pintado.`);
+    const termino = dudosos.length > 0 && (await preguntar(`Todavía no acaba el día. ¿${dudosos.length === 1 ? `${nombrePersona(dudosos[0])} ya terminó` : `Esas ${dudosos.length} personas ya terminaron`} por hoy?\n\nSí: se pone también su salida, a la hora en que acabó lo pintado.\nNo: sólo la entrada; la salida se pone al final del día, con lo que quede pintado.`));
     const dichos = []; const conMarcas = [];
     for (const id of ids) { const r = marcasPorLoPintado({ eventos: data.eventos, trabajadorId: id, fecha, cortes, quien, capturado: capturado(), motivo, terminoElDia: termino }); if (r.ok) { r.eventos.forEach(e => add("eventos", e)); conMarcas.push(id); } dichos.push(`${nombrePersona(id)}: ${r.dice}`); }
     const puestas = conMarcas.length;
@@ -463,7 +463,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
     );
   };
 
-  useEffect(() => { if (lat != null && lon != null && !pron) bajarClima(); /* eslint-disable-next-line */ }, [lat, lon]);
+  useEffect(() => { if (lat != null && lon != null && !pron) bajarClima(); }, [lat, lon]);
 
   const plan = pron?.pronostico ? planDelDia({ pronostico: pron.pronostico, hoy: today() }) : null;
 

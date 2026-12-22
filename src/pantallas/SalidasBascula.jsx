@@ -1,6 +1,7 @@
 // LA SALIDA POR BÁSCULA (src/salidas.js). Capturar lo que salió al camión de cualquier cultivo —pesadas con su ticket,
 // quién verificó, cuánto de cada categoría y a qué precio si ya se sabe— y ver la estadística: cuánto salió de cada
 // categoría y su precio promedio. Captura por pasos (`.reg-step`), lo calculado no se guarda.
+import { pedirTexto } from "../avisar.js";
 import { useEffect, useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos.js";
@@ -59,8 +60,8 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
     if (!r.ok) { setDice(r.dice); return; }
     upd("eventos", r.anterior); add("eventos", r.nuevo); setPrecioDe(null); setPrecios({});
   };
-  const cancelar = (s) => {
-    const motivo = (window.prompt?.("¿Por qué se cancela esta salida? Queda escrito con tu nombre.") || "").trim();
+  const cancelar = async (s) => {
+    const motivo = ((await pedirTexto("¿Por qué se cancela esta salida? Queda escrito con tu nombre.")) || "").trim();
     const ev = (data.eventos || []).find(e => e.id === s.id);
     const r = cancelarEvento(ev, { motivo, quien: quienDe(session), cuando: new Date().toISOString() });
     if (r.ok) upd("eventos", r.evento); else if (motivo) setDice(r.dice);

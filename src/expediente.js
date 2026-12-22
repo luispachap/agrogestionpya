@@ -25,7 +25,7 @@ export const T_RECOMENDACION = "recomendacion_ia", T_REVISION = "revision_recome
 export const DECISIONES = { aceptada: "Tomada como viene", modificada: "Modificada", ignorada: "Ignorada" };
 export const MAX_FOTOS = 3, DIAS_DE_HISTORIA = 30, MAX_TEXTO = 7000;
 // Los mismos precios de la función del servidor (`opinion-agronomica/nucleo.ts`): si cambian, se cambian en los dos.
-export const PRECIOS = { economico: { entrada: 0.10, salida: 0.50, maxSalida: 1500, dice: "económica" }, superior: { entrada: 2, salida: 10, maxSalida: 1500, dice: "superior" } };
+export const PRECIOS = { economico: { entrada: 0.10, salida: 0.50, maxSalida: 6000, dice: "económica" }, superior: { entrada: 2, salida: 10, maxSalida: 6000, dice: "superior" } };
 export const UNIDADES_FIJAS = 1800, UNIDADES_POR_FOTO = 1700;
 const lunesDe = (f) => sumarDias(f, 1 - diaDeLaSemana(f));
 const r1 = (n) => Math.round(Number(n) * 10) / 10;

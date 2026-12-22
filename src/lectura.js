@@ -50,7 +50,7 @@ export function aNumero(s) {
   let t = String(s).replace(/[$\s]/g, "");
   if (!t) return null;
   const negativo = /^\(.*\)$/.test(t) || t.startsWith("-");
-  t = t.replace(/[()\-]/g, "");
+  t = t.replace(/[()-]/g, "");
   // Formato europeo "1.234,56": la coma es el decimal.
   if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
   else t = t.replace(/,/g, "");
@@ -364,7 +364,7 @@ function dondeEsta(rens, valor, formato) {
 }
 
 function anclaAntesDe(linea, hasta) {
-  const izq = String(linea).slice(0, hasta).trim().replace(/[:$\-]+$/, "").trim();
+  const izq = String(linea).slice(0, hasta).trim().replace(/[:$-]+$/, "").trim();
   if (!izq) return null;
   // El ancla son las últimas palabras antes del número, sin números adentro.
   const palabras = izq.split(/\s+/).filter(w => !/\d/.test(w));

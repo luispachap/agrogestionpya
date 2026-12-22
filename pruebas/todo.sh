@@ -3,6 +3,7 @@
 # Uso: sh pruebas/todo.sh
 set -e
 cd "$(dirname "$0")/.."
+echo "── 0/4 · el revisor de código (lo que compila y truena en la pantalla)"; npm run lint --silent && echo "   sin errores"
 echo "── 1/4 · cálculos, reglas y nombres sin definir"; npm test 2>&1 | grep -E "^# (pass|fail)"
 echo "── 2/4 · la base armada desde cero y atacada directo"; npm run test:base > /tmp/agro-base.log 2>&1 || true; grep -E "^not ok|^# (pass|fail)" /tmp/agro-base.log; grep -q "^# fail 0" /tmp/agro-base.log || { echo "   (el detalle quedó en /tmp/agro-base.log)"; grep -A14 "^not ok" /tmp/agro-base.log | head -40; exit 1; }
 printf "   la función del servidor que pide la lectura con IA (sin red, sin gasto): "; node --test pruebas/funcion_ia.test.mjs 2>&1 | grep -E "^# (pass|fail)" | tr "\n" " "; echo

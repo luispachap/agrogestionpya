@@ -48,9 +48,13 @@
 // Los modelos y su precio (USD por millón de tokens). El económico es el de siempre; el superior sólo cuando un
 // administrador lo pide expresamente. Si los precios cambian, se cambian aquí y en `interpretar-documento/nucleo.ts`.
 const MODELOS: Record<string, { modelo: string; entrada: number; salida: number; maxSalida: number }> = {
-  economico: { modelo: "claude-haiku-5-5", entrada: 0.10, salida: 0.50, maxSalida: 4000 },
-  superior: { modelo: "claude-sonnet-5-5", entrada: 2, salida: 10, maxSalida: 4000 },
+  economico: { modelo: "claude-haiku-5-5", entrada: 0.10, salida: 0.50, maxSalida: 8000 },
+  superior: { modelo: "claude-sonnet-5-6", entrada: 2, salida: 10, maxSalida: 8000 },
 };
+// Estos modelos piensan antes de contestar y eso gasta de `maxSalida`: por eso lleva lugar de sobra.
+const ESFUERZO = "medium";
+// Si lo que rechazó fue el ajuste mismo (y no el esquema), el segundo intento va sin él.
+const sinAjustes = /effort|output_config: /i;
 // Lo más que puede costar una lectura: se APARTA antes de llamar. Una foto no pasa de unos miles de tokens de entrada.
 const ENTRADA_MAXIMA = 8000;
 const microusd = (m: { entrada: number; salida: number }, entrada: number, salida: number) => Math.ceil(entrada * m.entrada + salida * m.salida);
@@ -337,11 +341,12 @@ Deno.serve(async (req: Request) => {
         { type: "text", text: esPlanta ? `Cultivo: ${pistaEmisor || "no se dijo"}. ¿Qué se ve y qué podría ser?` : `Este papel debería ser: ${tipo}. Busca sobre todo: ${queBuscar}.${pista}` },
       ] }],
     };
-    let r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...pedido, output_config: { format: { type: "json_schema", schema: esquema } } }) });
+    let r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...pedido, output_config: { effort: ESFUERZO, format: { type: "json_schema", schema: esquema } } }) });
     // Si el servidor no acepta el formato estructurado, se intenta UNA vez pidiéndolo con palabras (lo rechazado no se cobra).
-    if (r.status === 400 && /output_config|json_schema|format|schema/i.test(await r.clone().text())) {
+    const t = r.status === 400 ? await r.clone().text() : "";
+    if (/output_config|json_schema|format|schema/i.test(t)) {
       const conPalabras = (esPlanta ? INSTRUCCIONES_PLANTA : INSTRUCCIONES) + "\n\nEl JSON debe cumplir exactamente este esquema (JSON Schema), sin texto antes ni después:\n" + JSON.stringify(esquema);
-      r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...pedido, system: conPalabras }) });
+      r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...pedido, system: conPalabras, ...(sinAjustes.test(t) ? {} : { output_config: { effort: ESFUERZO } }) }) });
     }
     if (!r.ok) {
       await cerrar(presupuesto.id, null, null, 0, null, true);
@@ -356,6 +361,7 @@ Deno.serve(async (req: Request) => {
     if (respuesta.stop_reason === "refusal" || !leido) {
       // La llamada se hizo y se cobró, aunque no sirviera: se anota lo que costó, sin guardar respuesta.
       await cerrar(presupuesto.id, entrada, salida, costo, null);
+      if (respuesta.stop_reason === "max_tokens") return responder({ error: "respuesta_cortada", dice: "Este papel trae demasiado para una sola lectura y la respuesta salió cortada. Tómale foto por partes; la foto queda guardada igual." }, 422);
       return responder({ error: "no_se_pudo_leer", dice: "No se pudo leer esta foto. Se puede capturar a mano; la foto queda guardada igual." }, 422);
     }
     await cerrar(presupuesto.id, entrada, salida, costo, leido);

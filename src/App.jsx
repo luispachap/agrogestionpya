@@ -29,7 +29,7 @@ import { paraEmpezar } from "./arranque.js";
 import { preguntasDe, cuantasFaltan } from "./preguntas.js";
 // Encontrar las cosas: grupos, lo de cada perfil, lo anclado y lo que más se usa.
 import { puertaDe, abreEn } from "./puerta.js";
-import { paraRegistrar, conRegistrar, topeBarra, menuPorSecciones, PARTES_DE_COMO_VAMOS, TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas, PANTALLAS_DE, FUNCIONES, menuDe, menuAgrupado, pestanasDe, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, TOPE_BARRA, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
+import { paraRegistrar, conRegistrar, topeBarra, menuPorSecciones, PARTES_DE_COMO_VAMOS, TARJETAS, estaQuitada, ponerTarjeta, tarjetasPorVolver, buscarTarjetas, PANTALLAS_DE, FUNCIONES, buscarEnMenu, prefsDe, conPrefs, ancladasDe, enBarraDe, barraDe, necesitaMenu, alternarInicio, alternarBarra, moverEnInicio, volverALoDeFabrica, anotarUso, PERFILES_CON_ENFOQUE, alternarGrupo, mezclarPrefs, sellarAcomodo, mismoAcomodo } from "./menu.js";
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR, cuentaGuardadaEnElAparato } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
 import { verificarPinDireccion, sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, revisarContrasenaNueva, AVISO_DE_ENLACE, esCorreo, cuentaRecordada, noHuboConexion, SIN_INTERNET_EN_LA_PUERTA, caminoDeEntrada, quienEntraConPin, entrarConCredencial, puertaDeAsistencia, debeCerrarse } from "./acceso.js";
@@ -88,7 +88,7 @@ import { coincide, subDeParcela, ultimaDe, seDeshace, deshecha } from "./facilid
 import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, tocaBajarMensajes, mensajesQueFaltan, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { revisarHorometro, compararConsumo } from "./maquinaria.js";
 import { escucharInstalacion } from "./instalar.js";
-import { InstalarLaApp, BarraDeLaApp, TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, ingresosDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, reporteParcela, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, anioSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, DialogosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
+import { InstalarLaApp, BarraDeLaApp, TePregunta, useTarjetaDelInicio, TarjetasQuitadas, resultadoDe, costoDe, ingresosDe, flujoDe, LOGO_AGROSELECTOS, INITIAL, LOGO_AGRO, today, mesActual, hashPin, lsGet, lsSet, useLS, getSugerencia, UNIDADES_COSECHA, labelCalibre, GraficaBarras, registrarCosecha, nombreEjecutorAct, nombreSiembra, siembraEnFecha, siembraActiva, reporteSiembra, TABLAS_NUBE, quienesChecan, atrasInterno, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, recienCapturadas, Foto, AprobacionExternosBanner, nombreDeCategoria, nombreDeModalidad, horaCorta, quienDe, ponerPermisos, seOfrece, LectorQR, tocaAlChecar, TocaHoy, DibujoQR, seguimientoDe, MenuCtx, AccesosInicio, ClimaDelInicio, LoQueFaltaExplicar, TutorialDePantalla, AvisosDeLaApp, DialogosDeLaApp, Enfoques, ResultadoDelAnio, calcProyeccionSemanal, rangoSemanaNomina } from "./piezas.jsx";
 import { perezosa, precargar, bajarTodas } from "./perezosa.jsx";
 
 // Las pantallas que se bajan hasta que se abren. Cada una vive en src/pantallas/ con lo que sólo ella usa.
@@ -347,78 +347,7 @@ function genAlertas(data) {
 }
 
 
-// Reporte por cultivo: agrupa todas las parcelas del mismo cultivo
-function reporteCultivo(data, cultivo) {
-  const parcelas = data.parcelas.filter(p => p.cultivo === cultivo);
-  const subreportes = parcelas.map(p => reporteParcela(data, p.id));
-  let total = subreportes.reduce((s, r) => s + r.total, 0);
-  let mo = subreportes.reduce((s, r) => s + r.mo, 0);
-  let ins = subreportes.reduce((s, r) => s + r.ins, 0);
-  let maq = subreportes.reduce((s, r) => s + r.maq, 0);
-  const hectareas = parcelas.reduce((s, p) => s + (p.hectareas || 0), 0);
-  const ingresoTotal = subreportes.reduce((s, r) => s + r.ingresoTotal, 0);
-  // Combinar actividades de todas las parcelas
-  const porActividad = {};
-  subreportes.forEach(r => r.porActividad.forEach(g => {
-    if (!porActividad[g.tipo]) porActividad[g.tipo] = { tipo: g.tipo, total: 0, mo: 0, ins: 0, maq: 0, count: 0 };
-    const x = porActividad[g.tipo];
-    x.total += g.total; x.mo += g.mo; x.ins += g.ins; x.maq += g.maq; x.count += g.count;
-  }));
-  const porInsumo = {};
-  subreportes.forEach(r => r.porInsumo.forEach(i => {
-    const key = i.nombre;
-    if (!porInsumo[key]) porInsumo[key] = { nombre: i.nombre, emoji: i.emoji, unidad: i.unidad, cantidad: 0, costo: 0 };
-    porInsumo[key].cantidad += i.cantidad; porInsumo[key].costo += i.costo;
-  }));
 
-  // Actividades de BODEGA ligadas a este cultivo (no tienen parcela, pero son costo del cultivo).
-  const actsBodega = (data.actividadesContables || data.actividades || []).filter(a => a.esBodega && a.cultivoBodega === cultivo);
-  let moBodega = 0, insBodega = 0, maqBodega = 0;
-  actsBodega.forEach(a => {
-    const aMo = a.costoMO || 0, aMaq = a.costoMaq || 0, aIns = a.costoInsumos || 0;
-    moBodega += aMo; maqBodega += aMaq; insBodega += aIns;
-    const t = a.tipo || "Otro";
-    if (!porActividad[t]) porActividad[t] = { tipo: t, total: 0, mo: 0, ins: 0, maq: 0, count: 0, esBodega: true };
-    const x = porActividad[t];
-    x.total += aMo + aMaq + aIns; x.mo += aMo; x.maq += aMaq; x.ins += aIns; x.count += 1;
-    (a.insumos || []).forEach(i => {
-      if (!porInsumo[i.nombre]) porInsumo[i.nombre] = { nombre: i.nombre, emoji: i.emoji, unidad: i.unidad, cantidad: 0, costo: 0 };
-      porInsumo[i.nombre].cantidad += i.cantidad || 0; porInsumo[i.nombre].costo += i.costo || 0;
-    });
-  });
-  const totalBodega = moBodega + insBodega + maqBodega;
-  total += totalBodega; mo += moBodega; ins += insBodega; maq += maqBodega;
-
-  // Los trabajos GENERALES de bodega (no son de ningún cultivo: reparar, construir…) ya NO se reparten entre
-  // los cultivos. Decisión de Luis (19 nov 2026): un gasto general no sube el costo de un cultivo ni de una
-  // parcela sin una política justificada. Se dicen aparte, y en el cierre de mes salen como gasto general.
-  const gastosGeneralesBodega = sumarDinero((data.actividadesContables || data.actividades || [])
-    .filter(a => a.esBodega && a.cultivoBodega === "__general__").map(a => (a.costoMO || 0) + (a.costoMaq || 0) + (a.costoInsumos || 0)));
-  const gastoGeneralRepartido = 0;
-
-  return {
-    cultivo, parcelas, total, mo, ins, maq, hectareas, ingresoTotal,
-    porHa: hectareas ? total / hectareas : 0,
-    utilidad: ingresoTotal - total,
-    costoBodega: totalBodega,
-    gastoGeneralRepartido, gastosGeneralesBodega,
-    porActividad: Object.values(porActividad).sort((a, b) => b.total - a.total),
-    porInsumo: Object.values(porInsumo).sort((a, b) => b.costo - a.costo),
-    subreportes,
-  };
-}
-
-// Agrupa siembras por cultivo + año. Retorna un mapa { "Ajo|2027": [siembra, siembra, ...] }
-function siembrasPorTemporada(siembras) {
-  const out = {};
-  (siembras || []).forEach(s => {
-    const a = anioSiembra(s);
-    const key = `${s.cultivoNombre || "Cultivo"}|${a}`;
-    if (!out[key]) out[key] = { cultivoNombre: s.cultivoNombre, anio: a, siembras: [] };
-    out[key].siembras.push(s);
-  });
-  return out;
-}
 
 function useOffline() {
   const [online, setOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
@@ -798,12 +727,10 @@ function DeshacerReciente({ data, upd, session, anotar }) {
 const estadoDeVersion = { hay: false, ultima: Date.now() };   // recién abierta trae la versión del sitio: la primera pregunta es al rato
 function AvisoVersionNueva({ porSubir = 0 }) {
   const [hay, setHayLocal] = useState(estadoDeVersion.hay);
-  const setHay = (v) => { estadoDeVersion.hay = v; setHayLocal(v); };
   const ultima = { get current() { return estadoDeVersion.ultima; }, set current(v) { estadoDeVersion.ultima = v; } };
   useEffect(() => { const oir = () => setHayLocal(estadoDeVersion.hay); window.addEventListener("agro-version", oir); oir(); return () => window.removeEventListener("agro-version", oir); }, []);
   useEffect(() => {
     if (hay) return;
-    let vivo = true;
     const revisar = async () => {
       if (!tocaRevisarVersion({ ahora: Date.now(), ultima: ultima.current, visible: document.visibilityState !== "hidden", enLinea: navigator.onLine !== false })) return;
       ultima.current = Date.now();
@@ -814,7 +741,7 @@ function AvisoVersionNueva({ porSubir = 0 }) {
     };
     const t = setInterval(revisar, 60 * 1000);
     document.addEventListener("visibilitychange", revisar);
-    return () => { vivo = false; clearInterval(t); document.removeEventListener("visibilitychange", revisar); };
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", revisar); };
   }, [hay]);
   if (!hay) return null;
   return (
@@ -979,18 +906,18 @@ function AppInner() {
       // superadministrador en un teléfono que pasa de mano en mano.
       let ligar = false;
       if (puedeLigarTelefono(session)) {
-        ligar = vinculo?.cuentaId === session.id || window.confirm(
+        ligar = vinculo?.cuentaId === session.id || (await preguntar(
           "¿Este teléfono se queda para que tu gente capture?\n\n" +
-          "ACEPTAR — tu cuenta queda ligada sólo para SUBIR lo que capturen con su PIN. " +
+          "SÍ — tu cuenta queda ligada sólo para SUBIR lo que capturen con su PIN. " +
           "Tus pantallas se cierran: para volver a entrar se pide tu contraseña.\n\n" +
-          "CANCELAR — se cierra todo. Lo que alguien capture aquí se guarda en el teléfono y sube cuando una cuenta vuelva a entrar.");
+          "NO — se cierra todo. Lo que alguien capture aquí se guarda en el teléfono y sube cuando una cuenta vuelva a entrar."));
       }
       if (ligar) {
         // ¿Es el teléfono de UNA persona (checa lo suyo, con su ubicación)? Sólo si hay alguien activado para eso.
         let soloDe = null;
         const conGps = (trabajadoresRef.current || []).filter(puedeChecarConGps);
-        if (conGps.length && window.confirm("¿Este teléfono es de UNA persona, para que cheque lo suyo desde aquí con su ubicación?\n\nACEPTAR — la persona escribe su PIN y el teléfono queda como suyo: sólo ella checa aquí, y se anota dónde está.\n\nCANCELAR — se queda para tu gente, como siempre.")) {
-          const r = quienEsPorPin(window.prompt("Que la persona escriba su PIN:") || "", conGps);
+        if (conGps.length && (await preguntar("¿Este teléfono es de UNA persona, para que cheque lo suyo desde aquí con su ubicación?\n\nSÍ — la persona escribe su PIN y el teléfono queda como suyo: sólo ella checa aquí, y se anota dónde está.\n\nNO — se queda para tu gente, como siempre."))) {
+          const r = quienEsPorPin((await pedirTexto("Que la persona escriba su PIN:")) || "", conGps);
           if (r.ok) soloDe = { id: r.trabajador.id, nombre: r.trabajador.nombre };
           else avisar(`${r.dice} El teléfono se queda para tu gente, como siempre.`);
         }
@@ -1024,7 +951,6 @@ function AppInner() {
 
   // Sincronización inicial: cuando hay sesión real, leer datos de Supabase y refrescar el navegador.
   // Supabase es la fuente de verdad. Si la red falla, se queda con lo que tenga local.
-  const [sincronizando, setSincronizando] = useState(false);
   // Qué NO se pudo leer de la nube en la última bajada, y qué vino recortado.
   // Se guarda para poder decirlo en pantalla: un dato que falta no es un cero,
   // y no haber mirado no es estar limpio.
@@ -1044,7 +970,6 @@ function AppInner() {
     let activo = true;
     ultimaBajada.current = Date.now();
     (async () => {
-      setSincronizando(true);
       try {
         const datosNube = await leerTodo();
         if (!activo) return;
@@ -1102,8 +1027,6 @@ function AppInner() {
           fallas: [{ tabla: "todo", mensaje: e?.message || "no se pudo conectar" }],
           topes: [], cuando: new Date().toISOString(),
         });
-      } finally {
-        if (activo) setSincronizando(false);
       }
     })();
     return () => { activo = false; };
@@ -2304,12 +2227,12 @@ function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosListos = 
     if (trabajador.id !== puerta.soloDe.id) { decir({ tono: "mal", titulo: "No se registró", linea: `Este teléfono es de ${puerta.soloDe.nombre}: aquí sólo checa esa persona.` }); return; }
     if (!navigator.geolocation) { decir({ tono: "mal", titulo: trabajador.nombre, linea: "Este teléfono no da la ubicación. Checa en el aparato de tu encargado." }); return; }
     decir({ tono: "aviso", titulo: trabajador.nombre, linea: "Buscando dónde estás…" });
-    navigator.geolocation.getCurrentPosition((pos) => {
+    navigator.geolocation.getCurrentPosition(async (pos) => {
       const posicion = { lat: pos.coords.latitude, lng: pos.coords.longitude, precision: pos.coords.accuracy };
       const t = (data.trabajadores || []).find(x => x.id === trabajador.id) || trabajador;
       const donde = dondeEstoy({ posicion, ranchos: data.ranchos, ranchoHabitualId: t.ranchoId || null, ...reglasDeGps(eventosRef.current) });
       let motivo = "";
-      if (donde.pideMotivo) { motivo = window.prompt(`${donde.dice}`) || ""; if (!motivo.trim()) { decir({ tono: "mal", titulo: t.nombre, linea: "No se registró: en otro rancho hay que decir a qué viniste." }); return; } }
+      if (donde.pideMotivo) { motivo = (await pedirTexto(`${donde.dice}`)) || ""; if (!motivo.trim()) { decir({ tono: "mal", titulo: t.nombre, linea: "No se registró: en otro rancho hay que decir a qué viniste." }); return; } }
       const r = marcaDesdeSuTelefono({ eventos: eventosRef.current, trabajador: t, soloDe: puerta.soloDe, ahora: ahora.toISOString(), fecha: fechaLocal(ahora), quien: puerta.quien, posicion, donde, motivo, ventanaMin: ajusteVigente(eventosRef.current, "ventana_repetida_min").valor });
       if (!r.ok) { decir({ tono: r.repetida ? "aviso" : "mal", titulo: t.nombre, linea: r.dice }); return; }
       const guardado = add("eventos", r.evento); eventosRef.current = [...eventosRef.current, guardado];
@@ -2738,7 +2661,7 @@ function Credenciales({ data, upd, session, onClose }) {
   const puedeEmitir = session?.role === "admin";
   const emitir = ({ _sec, ...t }) => upd(_sec, emitirCredencial(t, { cuando: new Date().toISOString(), quien: quienDe(session) }));
   const emitirFaltantes = () => sin.forEach(emitir);
-  const otra = (t) => { if (window.confirm(`Se va a emitir OTRA credencial para ${t.nombre}. La que trae ahora deja de servir en cuanto este aparato y el checador sincronicen. ¿Seguro?`)) emitir(t); };
+  const otra = async (t) => { if ((await preguntar(`Se va a emitir OTRA credencial para ${t.nombre}. La que trae ahora deja de servir en cuanto este aparato y el checador sincronicen. ¿Seguro?`))) emitir(t); };
   const elegidos = con.filter(t => sel[t.id]);
   const aImprimir = elegidos.length ? elegidos : con;
   return (
@@ -3131,9 +3054,6 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
   const trabajoDeHoy = useTrabajoDeHoy(data);
   const actsC = data.actividadesContables || data.actividades;
   const cTotal = actsC.reduce((s, a) => s + a.costoTotal, 0);
-  const cMO = actsC.reduce((s, a) => s + a.costoMO, 0);
-  const cIns = actsC.reduce((s, a) => s + a.costoInsumos, 0);
-  const cMaq = actsC.reduce((s, a) => s + a.costoMaq, 0);
   const ultimas = useMemo(() => ultimasActividades(data.actividadesContables || data.actividades, { catalogo: catalogoDeClaves(data.eventos || []) }), [data.actividadesContables, data.actividades, data.eventos]);
   // La misma cuenta que enseña Finanzas (`resultadoDe`): antes cada pantalla sumaba por su lado y no coincidían.
   // De cuándo es la cifra (Luis, 12 dic): un botón por periodo; lo escogido se recuerda en este aparato. «Todo» es lo de siempre.
@@ -3145,7 +3065,6 @@ function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add,
     const ing = ingresosDe(data, periodo.desde, periodo.hasta), cos = costoDe(data, { desde: periodo.desde, hasta: periodo.hasta }).rancho;
     return { totalIngresos: ing, totalEgresos: cos, utilidad: sumarDinero(ing, -cos) };
   }, [data, periodo.id, periodo.desde, periodo.hasta]);
-  const comprasPend = (data.compras || []).filter(c => c.estado === "pendiente").length;
   return (
     <div>
       <div className="top-bar">
@@ -3695,7 +3614,6 @@ function TrabHistorial({ data, add, upd, session, onLogout }) {
   const pendientes = misTareas.filter(t => t.estado === "pendiente");
   // Resumen de días y raya
   const yo = data.trabajadores.find(t => t.id === session.id);
-  const sueldoDia = yo?.sueldo_dia || session.sueldo_dia || 0;
   // LO MISMO QUE VE QUIEN PAGA. Antes aquí salía «pase de lista × sueldo», de toda la vida y sin restar lo ya pagado:
   // el trabajador veía $0 con dos actividades registradas, o un acumulado que nadie le debía. Ahora es la cuenta de
   // Pagos al personal, de esta semana: lo que corresponde, lo entregado y lo que falta.
@@ -5474,7 +5392,7 @@ function PanelSeguridad({ data, add, upd, session, onClose }) {
             Manda una orden para que <b>todos los dispositivos</b> borren su copia local y recarguen desde la nube la próxima vez que abran la app. Úsalo después de una limpieza en el servidor, para no tener que entrar a cada teléfono. No borra nada de la nube.
           </div>
           <button className="btn btn-outline" style={{ width: "100%", borderColor: "var(--gold)", color: "var(--gold)" }} onClick={async () => {
-            if (!window.confirm("Todos los dispositivos borrarán su copia local y recargarán desde la nube al abrir la app. Un aparato con registros sin subir espera a subirlos antes de recargar. ¿Mandar la orden?")) return;
+            if (!(await preguntar("Todos los dispositivos borrarán su copia local y recargarán desde la nube al abrir la app. Un aparato con registros sin subir espera a subirlos antes de recargar. ¿Mandar la orden?"))) return;
             const token = `r${unico()}`;
             const nuevo = { ...(cfg || { id: "seguridad" }), resetToken: token, resetFecha: today(), resetPor: session.id };
             if (cfg) upd("config_seguridad", nuevo); else add("config_seguridad", nuevo);

@@ -273,7 +273,7 @@ function aGrados(gms, ref) {
 // pasar por Date: convertirlo a UTC correría el día seis horas hacia atrás y
 // un vuelo de las 7 de la mañana acabaría archivado el día anterior.
 function aFechaExif(cruda) {
-  const m = String(cruda).match(/^(\d{4})[:\-](\d{2})[:\-](\d{2})/);
+  const m = String(cruda).match(/^(\d{4})[:-](\d{2})[:-](\d{2})/);
   if (!m) return null;
   const [, y, mes, d] = m;
   if (+mes < 1 || +mes > 12 || +d < 1 || +d > 31) return null;

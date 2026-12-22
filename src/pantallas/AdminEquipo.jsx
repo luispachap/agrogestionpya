@@ -41,7 +41,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
               <div key={k} className="form-group"><label className="form-label">{l}</label><input type={t} className="inp" value={encForm[k]} onChange={e => setEncForm(f => ({ ...f, [k]: t === "number" ? (parseFloat(e.target.value) || 0) : e.target.value }))} /></div>
             ))}
             <div className="text-xs text-muted mb-3">El encargado puede asignar tareas, ver actividades del personal, registrar préstamos, manejar caja chica y reportar incidencias. También es personal con sueldo: puede registrar sus propias actividades y recibir bonificaciones.</div>
-            <button className="btn btn-accent" onClick={() => { const r = revisarAlta({ ...encForm, sueldo_dia: encForm.sueldo_dia || encForm.sueldo }, data, { pideSueldo: false }); if (!r.ok) { avisar(r.dice); return; } if (r.aviso && !window.confirm(r.aviso + "\n\n¿Guardar así?")) return; add("encargados", { ...encForm, id: `en${unico()}`, categoria: "encargado", sueldo_dia: encForm.sueldo_dia || 0 }); setEncForm({ nombre: "", pin: "", sueldo_dia: 0 }); setShowAdd(false); }}>Guardar</button>
+            <button className="btn btn-accent" onClick={async () => { const r = revisarAlta({ ...encForm, sueldo_dia: encForm.sueldo_dia || encForm.sueldo }, data, { pideSueldo: false }); if (!r.ok) { avisar(r.dice); return; } if (r.aviso && !(await preguntar(r.aviso + "\n\n¿Guardar así?"))) return; add("encargados", { ...encForm, id: `en${unico()}`, categoria: "encargado", sueldo_dia: encForm.sueldo_dia || 0 }); setEncForm({ nombre: "", pin: "", sueldo_dia: 0 }); setShowAdd(false); }}>Guardar</button>
           </div>
         </div>
       )}
@@ -59,7 +59,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
               </select>
               <div className="text-xs text-muted mt-2">El puesto define la interfaz de registro: tractorista, dronero, etc.</div>
             </div>
-            <button className="btn btn-accent" onClick={() => { const r = revisarAlta(tForm, data); if (!r.ok) { avisar(r.dice); return; } if (r.aviso && !window.confirm(r.aviso + "\n\n¿Guardar así?")) return; add("trabajadores", { ...tForm, nombre: tForm.nombre.trim(), pin: String(tForm.pin || "").trim(), id: `t${unico()}` }); setTForm({ nombre: "", categoria: "jornalero", sueldo_dia: 350, pin: "", codigoNomina: "" }); setShowAdd(false); }}>Guardar</button>
+            <button className="btn btn-accent" onClick={async () => { const r = revisarAlta(tForm, data); if (!r.ok) { avisar(r.dice); return; } if (r.aviso && !(await preguntar(r.aviso + "\n\n¿Guardar así?"))) return; add("trabajadores", { ...tForm, nombre: tForm.nombre.trim(), pin: String(tForm.pin || "").trim(), id: `t${unico()}` }); setTForm({ nombre: "", categoria: "jornalero", sueldo_dia: 350, pin: "", codigoNomina: "" }); setShowAdd(false); }}>Guardar</button>
           </div>
         </div>
       )}
@@ -113,8 +113,8 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
                 <div className="li-val">{fmt(mo + bons)}</div>
                 <div style={{ display: "flex", gap: 6 }}>
                   <button className="btn-ghost" style={{ padding: 2, fontSize: 13 }} aria-label={`Editar la ficha de ${t.nombre}`} onClick={() => setEditItem({ seccion: "trabajadores", registro: t, titulo: t.nombre, campos: [["nombre", "Nombre (como se le dice)", "text"], ["nombreCompleto", "Nombre completo (como va en un pagaré o un recibo)", "text"], ["correo", "Correo", "text"], ["fechaIngreso", "Fecha de ingreso", "date"], ["codigoNomina", "Código nómina", "text"], ["categoria", "Categoría", "select", [{ v: "jornalero", l: "general" }, { v: "tractorista", l: "tractorista" }, { v: "dronero", l: "dronero" }, { v: "maquinista", l: "maquinista" }, { v: "supervisor", l: "supervisor" }, { v: "especialista", l: "especialista" }]], ["sueldo_semana", "Sueldo por semana (si cobra por semana: el de por día sale solo)", "number"], ["sueldo_dia", "Sueldo por día", "number"], ["retencion_pct", "Retención (%, 0 = íntegro)", "number"], ["pin", "PIN de acceso", "text"], ["ranchoId", "Rancho de siempre", "select", [{ v: "", l: "— sin rancho de siempre —" }, ...(data.ranchos || []).map(r => ({ v: r.id, l: r.nombre }))]], ["checaConGps", "¿Checa desde su teléfono, con su ubicación?", "select", [{ v: "", l: "No: checa en el aparato del encargado" }, { v: "si", l: "Sí (un encargado liga su teléfono)" }]]] })}><Ic e="✏️" /></button>
-                  <button className="btn-ghost" style={{ padding: 2, fontSize: 13, opacity: t.cabo ? 1 : 0.35 }} title="Nombrar cabo (puede pasar lista de sus compañeros)" onClick={() => {
-                    if (!t.cabo && !window.confirm(`¿Nombrar cabo a ${t.nombre}? Desde su propio acceso podrá pasar lista y registrar los días de sus compañeros.`)) return;
+                  <button className="btn-ghost" style={{ padding: 2, fontSize: 13, opacity: t.cabo ? 1 : 0.35 }} title="Nombrar cabo (puede pasar lista de sus compañeros)" onClick={async () => {
+                    if (!t.cabo && !(await preguntar(`¿Nombrar cabo a ${t.nombre}? Desde su propio acceso podrá pasar lista y registrar los días de sus compañeros.`))) return;
                     upd("trabajadores", { ...t, cabo: !t.cabo });
                   }}><Ic e="📋" /></button>
                   <button className="btn-ghost" aria-label={`${t.nombre} ya no trabaja aquí`} title="Ya no trabaja aquí" style={{ padding: 2, fontSize: 13 }} onClick={async () => {
@@ -122,7 +122,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
                     if (motivo == null) return;
                     const r = dejarDeUsar(t, { motivo, quien: session, hoy: today() }); if (r.ok) { upd("trabajadores", r.registro); avisar(`${t.nombre} ya no sale en las listas. Está al final de esta lista, en «Ya no trabajan aquí», por si regresa. Si le toca finiquito, se hace en Pagos al personal → Prestaciones.`); }
                   }}><Ic e="🚪" /></button>
-                  <button className="btn-ghost" aria-label={`Borrar a ${t.nombre}`} style={{ padding: 2, fontSize: 13, color: "var(--red)" }} onClick={() => { if (window.confirm(`¿Borrar a ${t.nombre}?\n\nSus días ya registrados dejarán de contar en los costos y la nómina. Si sólo ya no trabaja aquí, mejor no lo borres.\n\nQueda anotado en la bitácora.`)) del("trabajadores", t.id); }}><Ic e="🗑" /></button>
+                  <button className="btn-ghost" aria-label={`Borrar a ${t.nombre}`} style={{ padding: 2, fontSize: 13, color: "var(--red)" }} onClick={async () => { if ((await preguntar(`¿Borrar a ${t.nombre}?\n\nSus días ya registrados dejarán de contar en los costos y la nómina. Si sólo ya no trabaja aquí, mejor no lo borres.\n\nQueda anotado en la bitácora.`))) del("trabajadores", t.id); }}><Ic e="🗑" /></button>
                 </div>
               </div>
             </div>

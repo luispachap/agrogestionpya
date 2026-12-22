@@ -39,7 +39,7 @@
 // ============================================================
 
 import { normalizar, aNumero, aFecha } from "./lectura.js";
-import { fechaLocal, sumarDinero, multiplicarDinero } from "./calculos.js";
+import { fechaLocal, multiplicarDinero } from "./calculos.js";
 
 /* ════════════ NÚMEROS DICHOS CON LA BOCA ════════════ */
 

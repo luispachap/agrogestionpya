@@ -1,6 +1,6 @@
 // La pantalla «EncargadoTareas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -141,7 +141,7 @@ function EncargadoTareas({ data, add, upd, del, session }) {
                   <div className="gap-row mt-2">
                     {t.estado !== "completada" && <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => upd("tareas", { ...t, estado: "completada", completadaPor: { id: session.id, nombre: session.nombre, rol: session.role }, completadaEn: new Date().toISOString() })}>Marcar completada</button>}
                     <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} onClick={() => setEditTarea(t)}><Ic e="✏️" /></button>
-                    <button className="btn btn-danger btn-sm" style={{ flex: "0 0 auto" }} aria-label="Borrar la indicación" onClick={() => { if (window.confirm(`¿Borrar la indicación «${t.titulo}»? ${trab?.nombre || "La persona"} deja de verla.`)) del("tareas", t.id); }}><Ic e="🗑" /></button>
+                    <button className="btn btn-danger btn-sm" style={{ flex: "0 0 auto" }} aria-label="Borrar la indicación" onClick={async () => { if ((await preguntar(`¿Borrar la indicación «${t.titulo}»? ${trab?.nombre || "La persona"} deja de verla.`))) del("tareas", t.id); }}><Ic e="🗑" /></button>
                   </div>
                 </div>
               );

@@ -43,10 +43,7 @@ import { unico } from "./calculos.js";
 // ============================================================
 
 import { supabase, supabaseListo } from "./supabase";
-import {
-  clasificar, identificarEmisor, leerConPatron, aprenderPatron,
-  uuidDeQR, aNumero, aFecha, normalizar, cobertura, evaluarFoto,
-} from "./lectura.js";
+import { clasificar, identificarEmisor, leerConPatron, aprenderPatron, uuidDeQR, aNumero, normalizar, cobertura, evaluarFoto } from "./lectura.js";
 
 /* ════════════ 1 · EL QR, GRATIS Y SIN SEÑAL ════════════ */
 

@@ -9,7 +9,6 @@ import { today, estiloCancelado, SelloCancelado, EtiquetaVencimiento } from "../
 
 /* ──── Gestión de deudas: créditos con proveedores y pagos ──── */
 function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onClose }) {
-  const [tab, setTab] = useState("debemos");
   const [showForm, setShowForm] = useState(false);
   const [detalle, setDetalle] = useState(null);
   const F0 = { concepto: "", proveedorId: "", proveedor: "", monto: "", fecha: today(), vencimiento: "", condiciones: "" };

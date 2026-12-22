@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test \"src/**/*.test.js\"",
-    "test:base": "node --test \"pruebas/base/*.test.mjs\""
+    "test:base": "node --test \"pruebas/base/*.test.mjs\"",
+    "lint": "eslint src herramientas pruebas --quiet"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
@@ -20,12 +21,17 @@
     "qrcode-generator": "^2.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "xlsx": "^0.18.5"
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
+    "@eslint/js": "^9.39.5",
     "@vitejs/plugin-react": "^4.3.1",
     "@xmldom/xmldom": "^0.8.10",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
     "vite": "^5.4.0",
     "xml-crypto": "^6.0.0"
   }

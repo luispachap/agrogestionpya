@@ -26,7 +26,7 @@ import { today, Foto, normalizarNombre, CAT_EMOJI, CAT_LABEL } from "../piezas.j
 const ETIQUETAS_CAMPO = {
   emisor: "Proveedor", rfc: "RFC", fecha: "Fecha", folio: "Folio",
   subtotal: "Subtotal", iva: "IVA", total: "Total", uuid: "Folio fiscal",
-  beneficiario: "A quién se le pagó", claveRastreo: "Clave de rastreo", banco: "Banco", concepto: "Concepto del banco",
+  beneficiario: "A quién se le pagó", claveRastreo: "Clave de rastreo", concepto: "Concepto del banco",
   bancoDestino: "Banco de quien cobró", cuentaDestino: "Cuenta de quien cobró (últimos 4)",
   lectura: "Lectura del horómetro", nombre: "Nombre del producto",
   ingredienteActivo: "Ingrediente activo", reentradaDias: "Días de reentrada",

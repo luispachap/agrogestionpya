@@ -68,7 +68,7 @@ function RespaldoDatos({ data, crudos, setData, pendientes = 0, onClose }) {
         // Antes se ABRE la restauración: es lo que deja que un pago o un cierre perdido conserve a quien lo autorizó.
         setSubiendo(true); let subidos = 0; const fallas = [];
         const abierta = await abrirRestauracion(motivo.trim());
-        if (!abierta.ok && !window.confirm(`No se pudo abrir la restauración (${abierta.dice}).\n\nSi sigues, los pagos, cierres y demás autorizaciones que se hubieran PERDIDO en la base quedarán a nombre de tu cuenta y con la fecha de hoy, no a nombre de quien los autorizó.\n\n¿Subir de todos modos?`)) {
+        if (!abierta.ok && !(await preguntar(`No se pudo abrir la restauración (${abierta.dice}).\n\nSi sigues, los pagos, cierres y demás autorizaciones que se hubieran PERDIDO en la base quedarán a nombre de tu cuenta y con la fecha de hoy, no a nombre de quien los autorizó.\n\n¿Subir de todos modos?`))) {
           setSubiendo(false); setMsg({ tipo: "err", txt: "Restaurado sólo en este aparato. No se subió nada a la nube." }); return;
         }
         for (const c of TABLAS_NUBE) {
@@ -165,10 +165,10 @@ function RespaldoDatos({ data, crudos, setData, pendientes = 0, onClose }) {
           <div className="text-xs text-muted mb-3">
             Borra la copia guardada en <b>este dispositivo</b> y vuelve a leer todo desde la nube. Úsalo cuando este teléfono muestre datos viejos o distintos a los demás (por ejemplo, tras una limpieza en el servidor). <b>No afecta la nube ni a otros dispositivos.</b>
           </div>
-          <button className="btn btn-outline" style={{ width: "100%", borderColor: "var(--gold)", color: "var(--gold)" }} onClick={() => {
+          <button className="btn btn-outline" style={{ width: "100%", borderColor: "var(--gold)", color: "var(--gold)" }} onClick={async () => {
             // Con capturas sin subir NO se hace: aquí es el único lugar donde están.
             if (pendientes > 0) { setMsg({ tipo: "err", txt: `Este aparato tiene ${pendientes} registro(s) que todavía no suben a la nube. Recargar ahora los perdería: espera a tener señal (o descarga antes un respaldo).` }); return; }
-            if (!window.confirm("Se borrará la copia de datos de ESTE dispositivo y se recargará desde la nube. ¿Continuar?")) return;
+            if (!(await preguntar("Se borrará la copia de datos de ESTE dispositivo y se recargará desde la nube. ¿Continuar?"))) return;
             try {
               // Sólo el cajón de ESTE espacio. Lo de antes no se toca.
               [LLAVES.datos, LLAVES.cola, LLAVES.fallidas].forEach(k => localStorage.removeItem(k));

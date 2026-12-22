@@ -11,8 +11,8 @@
 const FUNCION = "opinion-agronomica", OPERACION = "opinion_agronomica";
 // Dólares por millón de unidades. Los mismos de `leer-papel` y de `src/expediente.js` (PRECIOS): si cambian, en los tres.
 const MODELOS: Record<string, { modelo: string; entrada: number; salida: number; maxSalida: number }> = {
-  economico: { modelo: "claude-haiku-5-5", entrada: 0.10, salida: 0.50, maxSalida: 1500 },
-  superior: { modelo: "claude-sonnet-5-5", entrada: 2, salida: 10, maxSalida: 1500 },
+  economico: { modelo: "claude-haiku-5-5", entrada: 0.10, salida: 0.50, maxSalida: 6000 },
+  superior: { modelo: "claude-sonnet-5-6", entrada: 2, salida: 10, maxSalida: 6000 },
 };
 const MAX_TEXTO = 7000, MAX_FOTOS = 3, MAX_FOTO_B64 = 1_400_000, UNIDADES_FIJAS = 1800, UNIDADES_POR_FOTO = 1700;
 
@@ -53,15 +53,19 @@ const ESQUEMA = {
   },
 };
 
+// Cuánto piensa el modelo antes de contestar. Lo que piensa gasta de `maxSalida`: por eso lleva lugar de sobra.
+const ESFUERZO = "medium";
+// Si lo que rechazó fue el ajuste mismo (y no el esquema), el segundo intento va sin él.
+const sinAjustes = /effort|output_config: /i;
 async function preguntar(llave: string, cuerpo: Record<string, unknown>) {
   const espacio = (Deno.env.get("ANTHROPIC_WORKSPACE_ID") ?? "").trim();
   const cab: Record<string, string> = { "x-api-key": llave, "anthropic-version": "2023-06-01", "content-type": "application/json", ...(espacio ? { "anthropic-workspace-id": espacio } : {}) };
-  let r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, output_config: { format: { type: "json_schema", schema: ESQUEMA } } }) });
+  let r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, output_config: { effort: ESFUERZO, format: { type: "json_schema", schema: ESQUEMA } } }) });
   if (r.status === 400) {
     const t = await r.text();
     if (!/output_config|json_schema|format|schema/i.test(t)) return { ok: false as const, estado: 400, dice: t.slice(0, 300) };
     const sistema = `${cuerpo.system}\n\nEl JSON debe cumplir exactamente este esquema (JSON Schema), sin texto antes ni después:\n${JSON.stringify(ESQUEMA)}`;
-    r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, system: sistema }) });
+    r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: cab, body: JSON.stringify({ ...cuerpo, system: sistema, ...(sinAjustes.test(t) ? {} : { output_config: { effort: ESFUERZO } }) }) });
   }
   if (!r.ok) return { ok: false as const, estado: r.status, dice: (await r.text()).slice(0, 300) };
   return { ok: true as const, datos: await r.json() };
@@ -121,7 +125,7 @@ export async function opinar(c: Pedido, cuenta: string | null): Promise<Salida> 
     try { leido = sacarJson(bloque?.text ?? ""); } catch { /* la API contestó y cobró, pero no sirvió */ }
     if (!leido || d.stop_reason === "refusal") {
       await cerrar(entrada, salida, micro, null, false);
-      return responder({ error: "respuesta_ilegible", dice: `La IA contestó algo que no se pudo usar. ${NO}`, uso: { modelo: M.modelo, microusd: micro } }, 502);
+      return responder({ error: "respuesta_ilegible", dice: `${d.stop_reason === "max_tokens" ? "La respuesta de la IA salió cortada." : "La IA contestó algo que no se pudo usar."} ${NO}`, uso: { modelo: M.modelo, microusd: micro } }, 502);
     }
     const limpias = (v: unknown, n: number, largo = 300) => (Array.isArray(v) ? v : []).map((x) => String(x ?? "").trim().slice(0, largo)).filter(Boolean).slice(0, n);
     const recomendaciones = (Array.isArray(leido.recomendaciones) ? leido.recomendaciones : []).slice(0, 5).map((x: Record<string, unknown>) => ({

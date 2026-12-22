@@ -22,7 +22,7 @@ test("lo_mismo_dicho_dos_veces_es_un_aviso_y_no_se_juntan_mas_de_tres", () => {
 test("ninguna_pantalla_abre_una_ventana_del_navegador_para_avisar", () => {
   const archivos = [...readdirSync(new URL("./", import.meta.url)).filter(f => f.endsWith(".jsx")).map(f => `./${f}`),
     ...readdirSync(new URL("./pantallas/", import.meta.url)).filter(f => f.endsWith(".jsx")).map(f => `./pantallas/${f}`)];
-  const con = archivos.filter(f => /(?<![\w.])(alert|confirm|prompt)\(/.test(readFileSync(new URL(f, import.meta.url), "utf8")));
+  const con = archivos.filter(f => /(?<![\w.])(?:window\.)?(alert|confirm|prompt)(?:\?\.)?\(/.test(readFileSync(new URL(f, import.meta.url), "utf8")));
   assert.deepEqual(con, [], "se dice con avisar(), y se pregunta con preguntar() o pedirTexto(), dentro de la app");
 });
 

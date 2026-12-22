@@ -672,7 +672,7 @@ export function reporteSiembra(data, siembraId) {
     // Campos para el reporte de variedades (Capa 3)
     cultivo: si.cultivoNombre, variedad: si.variedadNombre || "(sin variedad)",
     parcela: p, rendimiento, costoRepartido,
-    superficie, rendimientoPorHa: superficie ? cosechaTotal / superficie : 0,
+    rendimientoPorHa: superficie ? cosechaTotal / superficie : 0,
     totalCosechado: cosechaTotal,
   };
 }
