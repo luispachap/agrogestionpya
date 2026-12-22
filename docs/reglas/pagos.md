@@ -1,0 +1,167 @@
+# Reglas: Pagos al personal, préstamos, prestaciones, bajas, salarios y cuenta de los socios
+
+Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una regla nueva del área se escribe aquí.
+
+- **`src/pagos.js`** (en pantalla: «Pagos al personal», la página `nomina`): lo
+  que CORRESPONDE se calcula de lo ya registrado (`semanaDe`: checador,
+  actividad tecleada o ausencia que se paga); lo ENTREGADO son eventos
+  `pago_personal`; lo PENDIENTE es la resta. **Un pago no genera costo.**
+  `ausencia` (permiso/descanso autorizado = se paga; falta = no se paga;
+  justificar después = `corregirEvento`, con historial). Quien no vino y nadie
+  explicó es `sin_registro`: una pregunta, no una falta. `diasAsistencia` es el
+  calendario de cada trabajador (hay quien no viene los sábados), distinto del
+  periodo de pago semanal. **Salir antes NO descuenta nada solo**: sale en
+  `salidasPorRevisar` y una persona decide (`decision_jornada`, que `manoDeObra`
+  aplica al día Y al costo de la parcela). Cuadrillas: una cuenta por
+  responsable (`cuentasDeCuadrillas`); entregarle no marca pagado a cada
+  integrante. Temporales independientes: `cuadrilla_dia` con `independiente`.
+  Recibos (`recibo_personal`): lo emitido es una foto y no se cambia; otro
+  recibo de la misma semana es una versión nueva con su motivo. Llevan la
+  leyenda de que NO sustituyen un CFDI de nómina. Horas adicionales:
+  registradas ≠ reconocidas (`horas_reconocidas`) ≠ pagadas.
+- **`src/personal.js`**: lo que se paga y NO es una actividad en una parcela
+  (permiso, descanso, espera, el día de un encargado). Nace como costo
+  INDIRECTO de personal (fuente `personal` de `juntarFuentes`), con su causa y
+  la regla de su concepto (`ind_*` en `AJUSTES`: repartir por las actividades
+  de esa persona en el mes · pendiente · no es de producción). Sin datos no se
+  reparte; lo «por aclarar» nunca se reparte solo. `repartirPorActividades` es
+  el repartidor común (también de las prestaciones).
+- **`src/prestaciones.js`**: aguinaldo, vacaciones y prima. Lo que se va
+  generando SE CALCULA desde `fechaIngreso` (`provisionDe`); lo determinado y
+  lo pagado son eventos (`prestacion_determinada`, `pago_prestacion`).
+  **Al costo entra lo generado + el ajuste al determinar; pagar nunca es
+  costo.** La ley es el piso (`LEY`, `vacacionesDeLey`); el rancho lo sube con
+  `prest_*` y cada persona con `prestaciones` en su ficha (días, prima, base
+  por prestación). Sin fecha de ingreso o sin salario por día: «no se puede
+  calcular», nunca un cero. Lo generado antes del primer día con registros es
+  `previo`: se enseña y no va al costo. Las vacaciones disfrutadas son una
+  `ausencia` de clase `vacaciones`: se pagan en su semana y NO son costo nuevo.
+- **`src/cierres.js`**: cerrar la semana (`cierre_semana`, foto con versión) y,
+  APARTE, confirmar los pagos (`confirmacion_pagos`). Reabrir pide motivo
+  (`reapertura_semana`); la versión anterior se queda. Cerrar no congela los
+  hechos: lo que llegue después sale en `diferenciasDelCierre`. Cierra quien
+  tiene el permiso `cerrar_semana` (lo comprueba la base).
+- **Encargados**: `calendario: [{desde, hasta, activo}]` = periodos en que su
+  día se paga por calendario (`activarCalendario`/`cerrarCalendario`: lo
+  activa un administrador, persona por persona, con fecha; cerrar no cambia lo
+  anterior). Pueden checar (`quienesChecan`), pero no es obligatorio. Tienen
+  ausencias como cualquiera.
+- **Abonos a préstamos = eventos** (`abono_prestamo`, `abonar`): el saldo se
+  CALCULA (`saldosDePrestamos` en `normalizeData`); `abonado` guardado es sólo
+  el punto de partida y `upd("prestamos")` no escribe lo calculado
+  (`paraGuardarPrestamo`). Dos aparatos sin señal = dos abonos, ninguno se
+  pisa. **Nunca hagas `upd` de un préstamo para sumarle un abono.**
+  **`src/pdfSimple.js`** arma el PDF de texto del recibo (`datos.pdf`).
+- **Saldos iniciales de prestaciones** (`prestacion_saldo_inicial`): lo que ya
+  se debía al corte (`prest_corte`, regla con fecha), con importe, periodo,
+  fundamento, responsable y evidencia. NUNCA va al costo ni a una parcela. Al
+  determinar: ajuste = determinado − saldo inicial − generado después.
+- **Destajo ≠ sin prestaciones.** La base de quien no tiene sueldo fijo es el
+  promedio de sus últimos días trabajados (`promedioDiario`,
+  `prest_dias_promedio`). Sin datos: `porRevisar`, nunca un renglón en cero.
+  `relacionLaboral` (planta/temporada/eventual) va aparte de `modalidadPago`.
+- **`src/prestamos.js`**: un préstamo son CUATRO hechos, cada uno un evento:
+  `prestamo_solicitud` (la pide cualquiera con captura; NO es deuda),
+  `prestamo_autorizacion` / `prestamo_rechazo` (permiso `autorizar_prestamos`),
+  `prestamo_entrega` (permiso `autorizar_pagos`; nunca más de lo autorizado) y
+  los abonos de siempre. **La deuda nace con la entrega, no con la
+  autorización**: `prestamosDe(eventos)` arma el préstamo (`monto` = lo
+  entregado) y `saldosDePrestamos` le resta los abonos. La tabla `prestamos`
+  ya no acepta altas de encargados ni de finanzas (hoja 39); lo que haya ahí
+  de antes se sigue leyendo. Un préstamo `_deEventos` no se edita con `upd`.
+- **`src/bajas.js`**: terminar la relación de trabajo. `CAUSAS_DE_BAJA` dice
+  si la causa da finiquito o liquidación; `proponerBaja` propone concepto por
+  concepto con su cuenta y su fundamento y marca `aplica: si | revisar | no`
+  y `sugerido` (si entra de entrada) — **la app propone, una persona
+  confirma** (`registrarBaja`, con quién autoriza, permiso
+  `determinar_prestaciones`; guarda `bases`: con qué salarios se calculó).
+  **Cada cosa con su salario**: prima de antigüedad = salario por día, ni
+  menos que el mínimo ni más que el doble, con el mínimo DEL DÍA DE LA BAJA;
+  indemnizaciones = salario integrado (`salarioIntegrado`: cuota diaria +
+  parte de aguinaldo y prima vacacional; avisa que falta sumar otras
+  percepciones fijas, por eso siempre «por revisar»). **Los veinte días por
+  año NO entran de entrada en un despido** (sólo cuando el trabajador
+  rescinde, art. 52); en relación por temporada u obra no se propone cifra.
+  Lo ya generado de aguinaldo, vacaciones y prima NO se vuelve a cargar: al
+  costo sólo va la diferencia (`cuentaDe(...).liquidacion`). Prima de
+  antigüedad e indemnizaciones son **gasto laboral general** (fuente `bajas`,
+  regla `ind_bajas`, por defecto `general`): no van a parcelas ni quedan
+  pendientes; salen en los gastos generales del cierre de mes con su persona,
+  causa y evento. `pago_baja` paga y no es costo. La persona queda inactiva
+  por CÁLCULO (`_porBaja`). Lo de sus semanas se paga en Pagos al personal.
+- **`src/salariosMinimos.js`**: el catálogo oficial, año por año, general y
+  Zona Libre de la Frontera Norte (`CATALOGO_OFICIAL`, cada renglón con su
+  publicación en el DOF). `salarioMinimoEn(fecha, zona, eventos)` da el
+  vigente EN ESA FECHA; **si el año no está en el catálogo devuelve
+  `monto: null` — nunca el del año pasado**. Se agrega o corrige con el
+  evento `salario_minimo` (sensible, permiso `cambiar_reglas`, hoja 40), que
+  pide la publicación en el DOF Y su evidencia (liga de un sitio oficial o
+  foto/PDF); lo anterior queda en `anteriores`. `alertaDeSalarioMinimo`
+  avisa al abrir la app (`<AvisoSalarioMinimo>`) si falta el del año en curso
+  o, en diciembre, el del siguiente; nunca propone un importe. La zona del
+  rancho es la regla `zona_salario_minimo` (general). **Cada diciembre hay
+  que capturar el del año siguiente** (pantalla Pagos al personal →
+  Prestaciones → «Salarios mínimos oficiales»). No metas cifras a
+  `CATALOGO_OFICIAL` sin haberlas leído en la publicación oficial.
+  **Anunciado y sin DOF todavía (Luis, 10 dic)**: se puede capturar con el anuncio (fuente sin «DOF») y su liga o foto;
+  queda `porConfirmar` («anunciado, falta el DOF»), vale para las cuentas y apaga el recordatorio; cuando salga se vuelve a
+  capturar con la publicación. El recordatorio de diciembre del inicio es un renglón con «Ahora no» (una semana en ese
+  aparato, `LLAVES.avisoSalarioMinimo`).
+- **`src/salarioIntegrado.js`**: el salario integrado POR PARTES (`integrar`):
+  cuota diaria, parte de aguinaldo y prima vacacional, las percepciones FIJAS
+  de la ficha (`persona.percepciones.lista`, cada una con su periodo: semana
+  ÷7, mes ÷30, y `desde`/`hasta` — una que se deja de dar NO se borra, se le
+  pone `hasta`) y lo VARIABLE (lo que la app registró que ganó por encima de
+  su sueldo en sus últimos 30 días trabajados, y los totales variables de su
+  ficha). Lo que no sabe va en `falta` y deja `completo: false` (es un piso):
+  ficha sin `revisado`, percepción sin valor, total variable viejo, pocos
+  días, o bonificaciones de la pantalla vieja (no traen fecha).
+- **`src/bonos.js`: los bonos viven en Pagos al personal.** `bono_personal`
+  (se otorga: importe, motivo, beneficiario, periodo, quién autoriza,
+  tratamiento de costo, si integra) es el COSTO, el último día del periodo;
+  `pago_bono` paga y no es costo. Los dos son sensibles (`autorizar_pagos`,
+  hoja 41). Un motivo de aguinaldo/vacaciones/finiquito se rechaza: eso es de
+  Prestaciones. El costo va por la fuente `bonos` con el tratamiento de cada
+  bono. Los que `integra` cuentan en el salario integrado. **La pantalla vieja
+  de bonificaciones ya no captura** (la base tampoco lo permite): sus
+  registros se conservan y se enseñan aparte, sin sumarse a nada.
+- **Bonos y salario integrado**: `integra` es `si` | `no` | `revisar` (por
+  defecto `revisar`; la app no lo decide por el nombre del bono). Decidirlo
+  después es `bono_revision` (sensible, hoja 42), con fundamento.
+- **`src/sobres.js`**: los sobres del efectivo en la hoja para firmar (billetes y monedas a pedir). No registra pagos.
+- **`src/cuentaSocios.js` + «Cuenta de los socios» (página `cuenta-socios`, familia Banco y socios): LA CUENTA DE CADA
+  SOCIO CON EL RANCHO (Luis, 10 dic; hoja 64).** El sueldo de un socio (sólo lo que paga el rancho) es fijo por semana
+  desde un lunes (`socio_sueldo`, cambiar_reglas; cambiarlo es otro con otro «desde»; cero = deja de cobrar) y se GENERA
+  cada sábado se trabaje lo que se trabaje; `socio_descuento` (una semana, con motivo, autorizar_pagos) baja lo generado;
+  `socio_pago` (autorizar_pagos) baja la deuda y no es costo. Lo que se debe se CALCULA (`cuentasDeSocios`; los pagos tapan
+  la semana más vieja). Costo = gasto general de administración (fuente `socios`, categoría `sueldos_socios`), nunca a
+  una parcela; el pago va al flujo (`pagos_socios`). Se empezó de cero: lo de antes se acomoda por fuera. El sábado la
+  administración contesta en el inicio si ya se pagó a cada quien (clase `socio` de `preguntas.js`). **QUIÉN LO VE LO
+  DECIDE LA BASE**: superadministración, Dirección y quien tenga otorgado `ver_cuenta_socios` (sólo otorgado); a ningún
+  otro teléfono le llegan los hechos `socio_*` (la regla de `eventos` se cambió sólo para esos tipos). **Nunca pongas
+  nombres ni sueldos reales en el código ni en las pruebas** (el repositorio es público; un control automático detuvo
+  un guardado por eso). Ataques: `pruebas/base/socios.test.mjs` (6); recorrido: `auditoria_socios` (29). Hoja 64 sin
+  instalar hasta que Luis esté presente.
+- **LA HOJA DE PAGOS QUE SE FIRMA (Luis, 22 nov; salió de su lista de nómina en papel).** Pagos al personal → «Hoja para
+  firmar»: le corresponde · abono a préstamo · transferencia · efectivo · préstamo nuevo (con su abono por semana) · le
+  queda debiendo (`deudaAlCierre`: el abono de una semana cuenta en ESA semana) · falta por entregar · firma, con la
+  leyenda de que no sustituye el CFDI. **Nadie escribe lo que se puede calcular.** El pago va en partes, cada una su
+  propio `pago_personal` con su medio (`registrarPagoEnPartes`: lo dispersado y el efectivo). **Prestar en un paso**
+  (`prestarDeUnaVez`, botón «Prestarle», sólo con `autorizar_prestamos` Y `autorizar_pagos`) deja los TRES hechos de
+  siempre a nombre de quien prestó; la entrega se arma sobre la autorización recién hecha (`entregaDe`), porque con
+  servidor todavía no trae sello. «En cuántas semanas» = `abonoSemanal`: `abonoAcordado` lo SUGIERE al pagar («Usarlo»
+  llena el descuento) y **nunca se descuenta solo**. **Lo que ya se debía al arrancar** es `prestamo_saldo_inicial`
+  (Personal → Préstamos → «Lo que ya debían»; sensible, `autorizar_prestamos`, hoja 57): fecha de corte, quién responde,
+  evidencia; uno por persona; se corrige con `corregirSaldoInicial` (motivo) y el préstamo conserva el identificador del
+  primero para que sus abonos sigan contando; NO entra al flujo (el dinero salió antes). Recorrido:
+  `auditoria_hoja_pagos` (39).
+- **EL SUELDO DE LA SEMANA ENTRE 6 (Luis, 22 nov):** «para asignar la totalidad del sueldo semanal entre las
+  actividades». La ficha lleva `sueldo_semana`; `sueldoVigente` da a cada día de su calendario su PARTE (`parteDelDia`,
+  `repartirDinero`: la semana completa suma exacto y el centavo que sobra va al último día), un día fuera de su
+  calendario vale el promedio, y `sueldo_dia` es ese promedio (`conSueldoSemanal` al dar de alta o editar). Quien no
+  tiene `sueldo_semana` sigue igual que siempre.
+  **Las prestaciones van sobre la semana ÷ 7 (Luis, 23 nov: «ése es el verdadero salario diario»)**: `diarioDeLey`
+  (`sueldoVigente().deLey`) es la base de aguinaldo, vacaciones, prima vacacional, prima de antigüedad y salario
+  integrado (todo pasa por `condicionesDe().baseDe`). Pago y costo siguen ÷ 6: faltar un día deja de pagar semana ÷ 6 =
+  1 1/6 días de ley, y eso no es un descuento automático, es no pagar un día que no se registró. La «base de aguinaldo»
+  de la ficha sigue mandando sobre la regla.

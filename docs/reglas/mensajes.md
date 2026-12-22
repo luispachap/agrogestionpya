@@ -1,0 +1,146 @@
+# Reglas: Mensajes, el asistente, avisos, voz e inteligencia artificial
+
+Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una regla nueva del área se escribe aquí.
+
+- **UNA SOLA OPERACIÓN, VARIAS PUERTAS (Luis, 21 nov; visión y plan en
+  `docs/OPERACION-HABLADA.md`).** Planear, checar, trabajar, avisar, registrar y sugerir
+  son partes del mismo AgroGestión; WhatsApp, cuando exista, es otra puerta, no otra base.
+  **`src/operaciones.js` es el camino común de todo lo que entra hablado**: `preparar`
+  (propuestas con su `naturaleza`: hecho · observación · hipótesis · reporte · decisión ·
+  plan · necesidad; lo que falta se PREGUNTA; mismo mensaje o mismo dinero no se repite)
+  y `ejecutar` (revisa el permiso de quien confirma y devuelve QUÉ escribir, con `origen`:
+  mensaje, frase, quién lo dijo, quién lo confirmó). **La IA o las reglas entienden y
+  proponen; nunca escriben.** Sólo lo HECHO se propone como hecho. Lo que aún no tiene su
+  operación conectada (`POR_CONECTAR`: préstamo, pago, aplicación, almacén) se dice y se
+  manda a su pantalla: no se guarda «parecido». Conectado: la conversación con AgroGestión en Mensajes (antes «Dile a la app»). **El chat de adentro ya confirma por aquí** (`confirmarDelChat`: permiso de quien firma, rastro `origen`; si no se puede, no se firma). Una operación nueva que se
+  pueda decir se agrega a `OPERACIONES` y usa la función que su módulo ya tiene.
+- **Lo dicho se guarda con la forma que lee su pantalla**: incidencia = `desc`, `tipo`, `prioridad`, `trabajadorId`;
+  solicitud de compra = `notas`, `items: []`, `creadaPor`. (Se guardaba `descripcion` y el inicio tronaba.)
+- **`src/mensajeria.js`: MENSAJERÍA INSTITUCIONAL (Luis, 21 nov; `docs/MENSAJERIA.md`).** No es otro chat: es la
+  colección `chat` de siempre con `conversacion` (sin ese campo = la general). Conversaciones = eventos
+  (`conversacion`, `conversacion_cambio`; la directa tiene id fijo por par de personas). Miembros por persona o por
+  puesto. `puedeVer`/`puedeEscribir` (dirección lee; la administración ve todo y se dice en `REGLAS`).
+  **Lo que se dicen entre personas se lee con el mismo camino y sólo PROPONE**: `relacionar` decide si un mensaje va
+  con algo que ya se venía hablando — `aclaracion` (misma operación), `seguimiento` (pendiente sobre una
+  observación, sin diagnóstico), `ejecucion` (lo ejecutado de algo programado: dos momentos) — y
+  `propuestasDeLaPlatica` deja fuera la plática (`platica: true`). El asistente sólo contesta a «Agro,»
+  (`paraElAsistente`).
+  **NO ES VIGILANCIA, ES MEMORIA CON ORIGEN (Luis, 21 nov).** Nadie lee una conversación por su puesto, ni el
+  superadministrador. El candado está en la BASE (hoja 46: `conversacion_miembros` se llena sola de los eventos;
+  `ve_conversacion`, `participa_en`). Tres niveles: 1) lo interpretado/registrado, con los permisos de siempre
+  (pestaña «Memoria»: `hallazgosDe`, `antecedentes`, `deDondeSalio` = dicho · interpretado · confirmado ·
+  registrado, que NUNCA se mezclan); 2) evidencia: `ver_evidencia()` con permiso `ver_evidencia`, sólo mensajes
+  `esEvidencia` (`comoEvidencia` al confirmar; `sensible` si es dinero), con bitácora; 3) conversación completa
+  ajena: `consultar_conversacion()` con permiso `supervisar_conversaciones`, motivo, 24 h, sólo lectura, bitácora.
+  Esos dos permisos **no vienen con ser superadministrador** (`SOLO_OTORGADOS`, `tiene_otorgado`). **Los archivos de una
+  conversación van a `c/<conversación>/` del almacén** (`carpetaDe`, `sacarArchivos(…, {carpeta})`, hoja 48: sólo
+  sus participantes los ven, bajan, listan o suben; no dejan ficha en `archivos`).
+  **AVISOS AL TELÉFONO (hoja 47, `docs/AVISOS.md`)**: web push por cuenta. La base avisa a la función `avisar`
+  (`supabase/functions/avisar`, `verify_jwt` apagado: se autentica con el secreto de `avisos_llaves`, tabla que
+  ninguna cuenta lee y donde la función genera sus llaves). El aviso NO lleva texto ni importes; agrupa por
+  conversación (`tag`), no duplica (`avisos_enviados`), lo obligatorio (asignación, autorización) no se silencia.
+  `src/avisos.js` (puro) y `src/avisosRed.js`; `public/sw.js` enseña y abre (`destinoDe`). Si cambias `nucleo.ts`
+  hay que volver a desplegar la función. **Sin probar en un teléfono real.** **Agroselectos = la empresa; AgroGestión = el sistema.** WhatsApp es opcional y futuro. Página `chat` («Mensajes») para admin, encargado, agrónomo, finanzas y dirección (hoja 45).
+- **La conversación abierta es una pantalla de mensajería** (portal `.msj-pantalla` sobre toda la app, 21 nov): encabezado,
+  burbujas del más viejo al más nuevo, barra de escribir fija abajo (adjuntar, cámara, audio; mandar aparece al escribir),
+  abre en lo reciente, se ajusta al teclado con `visualViewport`, raya de «mensajes nuevos», botón para volver al final.
+  Las propuestas van PLEGADAS dentro del mensaje (`.msj-prop-chip`); pendientes, lo de hoy, integrantes, avisos y reglas se
+  abren desde «Opciones». Estado de envío: sólo lo comprobable en el aparato (`por subir`, `no subió`); no hay «leído por el
+  otro». El botón atrás del teléfono lo atiende `atrasInterno`. `Propuesta` se llama como función (como componente perdía el
+  foco al teclear). Lleva la clase `app` para heredar el tema claro. **No tocó permisos ni interpretación.** Prueba:
+  `pruebas/mensajes_movil.py` (Pixel 7; el teclado se imita encogiendo la pantalla).
+- **«Dile a la app» YA NO EXISTE como pantalla: es la conversación con AgroGestión dentro de Mensajes (Luis, 21 nov).**
+  Un solo acceso (el botón flotante y el menú llevan a Mensajes; `RENOMBRADAS` en `menu.js` pasa a Mensajes lo que alguien
+  tenía anclado; la página vieja `dictado` redirige). La conversación es de clase `asistente` (`mensajeria.js`:
+  `idConAsistente`, `abrirConAsistente`, `esConAsistente`, `ROLES_CON_ASISTENTE` = admin, encargado, agrónomo): una por
+  persona, fijada arriba, `virtual` hasta el primer mensaje (ahí nace su evento). **El asistente no es un integrante**: no
+  está en `miembros` ni entra a grupos. Mismo motor que el chat (todo mensaje ahí es `alAsistente`), y las propuestas
+  dichas se enseñan con `PropuestaDicha` (la tarjeta que tenía «Dile a la app», sobre `preparar`) y se guardan con
+  `firmar` → `confirmarDelChat`: mismo permiso, mismo rastro. Lo que no se clasifica se puede «dejar tal cual en la
+  bitácora». **Es privada también en la base (hoja 49)**: su único participante es la cuenta que la abre, no admite
+  cambios de gente y NO se abre por consulta excepcional. Prepara registros y, desde el 9 dic, contesta preguntas (abajo).
+  `traeOtroAsunto` (en `relacionar`): una frase con su propio asunto no se pega como respuesta a la pregunta de otra cosa.
+  Prueba: `pruebas/dicho_navegador.py` (30) recorre todo lo que hacía «Dile a la app» en su lugar nuevo.
+- **IA: HÍBRIDO Y CON TOPE (Luis, 21 nov; `docs/IA-COSTOS.md`).** Ningún mensaje llama a un modelo: entender, proponer,
+  contestar y la memoria son reglas propias. **Una foto en un mensaje NO se lee sola** (`leerPapel({ sinIA: true })` al
+  mandar; la lectura pagada es el botón `leerFotoDe`). `leer-papel` usa Haiku (`MODELOS`; `superior` sólo si lo pide un
+  administrador) y pasa por el tope del MES (hoja 50: `reservar_ia_mes` aparta, `cerrar_ia` cierra, aviso al 70 %,
+  bloqueo al llegar; `limites.ia_mes_tope_microusd`). Cada llamada queda en `uso_ia` con cuenta, modelo, tokens, costo,
+  `operacion` y `origen`. `estado_de_ia()` + `<AvisoGastoIA>`. **Toda función nueva que llame a un modelo pasa por
+  `reservar_ia_mes` y dice su operación; nunca se llama a un modelo al guardar o al mandar algo.**
+- **La conversación continúa** (`aclarar`, `pendienteDe`, `esRespuesta` en `operaciones.js`): lo que falta se
+  contesta en corto y se entiende DENTRO de la propuesta pendiente («20 pesos el kilo» × lo que se dijo que se
+  compró; sin cantidad se pregunta; «tres kilos» no son tres pesos). La frase original no cambia; cada aclaración
+  queda en `aclaraciones` (quién, cuándo, qué se entendió, también la que no se entendió) y viaja en `origen`.
+  `pagadoCon` se anota y NO mueve ninguna caja. Un préstamo dicho es `prestamo_solicitud` (no deuda).
+  **`requiereSesion`**: lo que mueve dinero o toca a una persona no lo confirma quien sólo se identificó por
+  teléfono (`via: "telefono"`), ni siendo administrador.
+- **`src/whatsapp.js` + `supabase/functions/whatsapp-entrada/` + `supabase/pendientes/whatsapp-entrada.sql`: WhatsApp PREPARADO
+  Y APAGADO.** El lector convierte el aviso de Meta en el `mensaje` del camino común (teléfono → persona del
+  catálogo; desconocido o repetido no se atribuye; mismo id no entra dos veces). La función sólo comprueba la firma
+  y guarda tal cual; no entiende, no registra y **no tiene con qué enviar**. **No la despliegues ni instales su
+  hoja sin que Luis autorice cuenta, número y costos.** `pruebas/funcion_whatsapp.test.mjs` la prueba sin red.
+- **ENVIADO · RECIBIDO · LEÍDO en Mensajes (Luis, 8 dic; hoja 61, `src/lecturas.js` puro + `src/lecturasRed.js`).** Por
+  persona y conversación se guarda hasta qué mensaje RECIBIÓ (su app lo bajó) y hasta cuál LEYÓ (abrió la conversación):
+  dos marcas, no un renglón por mensaje, y ningún texto. Se marca con `marcar_lectura()` (sólo un participante; una
+  consulta excepcional NO deja marca; nunca regresa) y las ve quien puede leer la conversación. `estadoDeMensaje` saca
+  las palomitas de cada mensaje mío; en grupo «Leído por 2 de 4» y al tocar, quién; con un puesto completo o en la
+  general no se inventa «de cuántos». No va por la cola de sincronización: si la base no tiene la hoja o no hay señal,
+  no hay palomitas y nada truena (`hayPalomitas`). **«Recibido» es que su app lo bajó**: con la app cerrada no se marca.
+  `pruebas/base/lecturas.test.mjs` (7), `auditoria_mensajes` (24). **Hoja 61 instalada en producción el 8 dic.**
+- **LOS MENSAJES LLEGAN EN SEGUNDOS (8 dic; salió de la llamada con Fito: tardaban minutos).** Aparte de la bajada
+  general de cada 5 min, la app pregunta sólo por el chat (`leerChatDesde`, `tocaBajarMensajes`: cada 5 s con Mensajes
+  abierto, cada 30 s en otra pantalla; nunca escondida ni sin señal) y mete sólo lo que falta (`mensajesQueFaltan`).
+  **La hora de un mensaje la pone el teléfono que lo mandó** (la base sólo sella eventos y bitácora), así que se
+  pregunta desde diez minutos antes de lo último visto (`TRASLAPE_DE_MENSAJES_MS`): no confíes en esa hora como marca
+  exacta. Un mensaje de una conversación que el teléfono no conoce hace bajar también los hechos.
+- **UNA RESPUESTA CORTA AL ASISTENTE** (`respuestaCorta`, `decirDeRespuestaCorta` en `mensajeria.js`; 8 dic, Fito
+  contestó «Sí» y le dijo «No reconocí nada para registrar»): «sí», «no» y «gracias» se entienden contra lo que sigue
+  sin confirmar en esa conversación (`temasAbiertos`). Un «sí» con UNA sola propuesta abierta y completa la guarda igual
+  que tocar «Guardar» (`firmar` → `confirmarDelChat`: mismo permiso y rastro); si falta un dato dice cuál; con dos
+  abiertas no adivina cuál; «no» no descarta solo (descartar pide el porqué). Recorrido: `dicho_navegador` (38).
+- **LA NOTA DE VOZ A TEXTO, EN EL TELÉFONO** (`src/vozLocal.js` + `src/vozTrabajador.js`; Luis, 8 dic: «no lo contrates,
+  haz la otra»). El audio ya grabado se pasa a texto con un modelo que corre dentro del aparato (Whisper base, unos
+  80 MB que se bajan UNA vez de huggingface.co cuando la persona lo pide; el motor va en `/assets/` y sólo lo baja quien
+  lo usa). No hay servicio contratado y el audio no sale del teléfono. Deja un BORRADOR en la caja de texto: se revisa
+  antes de mandar, nunca se manda solo. Corre en un trabajador aparte para no trabar la pantalla. **Ninguna prueba de
+  la batería baja el modelo**; la prueba de verdad es a mano (con red): el 8 dic, en un navegador de escritorio imitando un teléfono, 14 segundos de habla del rancho salieron bien en unos 20 segundos contando la bajada. Sin probar en un teléfono real (ahí será más lento).
+- **Avisos a una hora** (`avisoProgramado` en `avisar/nucleo.ts`): resumen de las 7 pm (sólo si ese día se registró
+  algo) y revisión del lunes; sin cifras, abren el inicio. El reloj de la base es la hoja 62 (`pg_cron`),
+  **instalada el 8 dic** con `avisar` vuelta a desplegar. Sin probar en un teléfono real.
+- **Una aplicación DICHA al asistente** (`loDichoDeAplicacion`): sigue sin registrarse hablando, pero el mensaje
+  ofrece «Abrir Aplicaciones con esto ya puesto» (`onIr("aplicaciones", { dicho })`): parcela (sólo si es una, y
+  «Rancho 10» no es «Rancho 1»), clase y lo dicho como nota. La dosis la pone la persona.
+- **`src/entender.js` + `src/entenderRed.js` + `supabase/functions/entender-mensaje/`: PEDIRLE A LA IA QUE ENTIENDA UN
+  MENSAJE** (Luis, 9 dic). En la conversación con AgroGestión, un mensaje que las reglas no reconocieron ofrece
+  «Pedirle a la IA que lo entienda». **Sólo cuando la persona lo toca** (hay prueba: mandar no la llama). Viajan la
+  frase y los NOMBRES de parcelas, actividades y productos (no personas; los números largos se tapan en el servidor).
+  Lo que contesta regresa como BORRADOR a la caja de texto: la persona lo lee y lo manda, y entonces lo leen las reglas
+  de siempre. Un número que la IA puso y no venía se avisa. Haiku, 500 unidades de salida, tope del MES
+  (`reservar_ia_mes`, operación `entender_mensaje`); la misma frase no se paga dos veces.
+  `pruebas/funcion_entender.test.mjs` (sin red). **Desplegada el 9 dic; sin estrenar con la IA de verdad.**
+- **`src/consultas.js`: PREGUNTARLE AL RANCHO (Luis, 9 dic, tras ver un anuncio: «constrúyelo; si no hay datos
+  suficientes pues se dice»).** En la conversación con AgroGestión una PREGUNTA se contesta con lo ya registrado:
+  lo gastado de un mes y en qué (`costoDe`, la cuenta del cierre), por hectárea por parcela, la última aplicación de
+  una parcela, el último riego, los pendientes y de quién son, lo que se debe y lo por cobrar, lo que salió por
+  báscula de un año contra el anterior, lo de hoy, y la lluvia de este año contra la del pasado (archivo histórico;
+  necesita el rancho ubicado). Reglas: **la cuenta la hace la app con la función de su pantalla** (aquí no se suma
+  dinero por otro lado y ningún modelo calcula ni redacta una cifra: entender es con reglas, sin IA); **lo que no hay
+  se dice** («no hay nada registrado», nunca un cero); **a cada quien sólo lo que ya puede ver** (cada consulta dice de
+  qué `pantallas` sale y se revisa contra `PANTALLAS_DE[rol]`; sin ella contesta `sin_permiso`, sin cifras; a quien no
+  tiene Finanzas lo de hoy va sin dinero); no diagnostica ni ordena (hay prueba); no registra nada (el mensaje queda
+  como plática, `esPregunta`). Sin signo ni acento («cuanto llevo gastado») sólo es pregunta si casa con una consulta
+  Y las reglas de registro no encontraron nada; «cuando acabe el riego, que pasen al 4» es una instrucción. La que no
+  se sabe contestar lo dice y enseña las que sí. La respuesta lleva botón a su pantalla (`consulta.irA`). **Una
+  consulta nueva se agrega a `C` y a `ORDEN`, con sus `pantallas` y su prueba, y usa la función que su pantalla ya
+  tiene.** Las de ganado no están (Luis: «sin meternos tanto a la ganadería»). Recorrido: `dicho_navegador` (65).
+- **LA FACTURA EN LA CONVERSACIÓN (9 dic).** Un XML de CFDI adjunto en Mensajes se abre en el aparato (`leerPapel` con
+  `textoArchivo`, sin IA) y viaja como `m.papel.lectura` (chat.js lo trata igual que la foto leída; `deQue:
+  "archivo"`): sale la propuesta del gasto con total, proveedor, fecha y folio, y al confirmar queda el gasto con
+  `uuid` y `tieneComprobanteFiscal` (`confirmarDelChat`). El mismo folio fiscal ya capturado NO se propone otra vez;
+  nómina, complemento de pago, nota de crédito, venta emitida por un titular, sin timbre o en otra moneda: se dice qué
+  es y no se propone gasto. **De un PDF no se saca el total** (se pide el XML). Recorrido: `dicho_navegador` (75).
+- **LOS MODELOS PIENSAN ANTES DE CONTESTAR (22 dic; `docs/IA-COSTOS.md`).** Haiku 5.5 y Sonnet 5.6 gastan en pensar del
+  MISMO límite que en contestar: con un `maxSalida` justo la respuesta sale cortada. Cada función dice cuánto piensa
+  (`ESFUERZO`) y lleva lugar de sobra; si sale cortada se DICE. El precio y el modelo viven en la función y en su espejo de
+  la app (`PRECIOS` en `interpretacion.js` y `expediente.js`): se cambian juntos, con sus pruebas, y se vuelve a desplegar.
