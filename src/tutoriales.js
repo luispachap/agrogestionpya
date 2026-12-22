@@ -210,12 +210,13 @@ export const TUTORIALES = {
     ],
   },
   mapa: {
-    version: 1, titulo: "Mapa del rancho",
+    version: 2, titulo: "Mapa del rancho",
+    cambios: { 2: "Al tocar una parcela ya sale todo lo suyo: cómo está hoy, lo que se ha hecho y, para quien ve Reportes, sus resultados ciclo por ciclo (lo que costó, por hectárea, en qué se fue, lo que salió y lo que dejó). Y con el botón $ se ve el ciclo completo sobre el mapa, con sus parcelas de la que más gastó a la que menos." },
     pasos: [
       { titulo: "Las parcelas en el mapa", texto: "Cada parcela con su límite. La que no lo tiene dice «sin límite»: nunca se supone." },
-      { titulo: "Poner un límite", texto: "Se traza con el dedo, se camina con el teléfono, o se toca la parcela para que la imagen proponga su orilla. Siempre lo confirma una persona." },
-      { titulo: "La superficie", texto: "Se mide del límite. Las hectáreas anotadas en la parcela no cambian solas: la app ofrece la medida y tú decides." },
-      { titulo: "Tocar una parcela", texto: "Abre su ficha: qué tiene sembrado, cuándo se regó y lo que dice el satélite." },
+      { titulo: "Poner un límite", texto: "Se traza con el dedo, se camina con el teléfono o se toca la parcela para que la imagen proponga su orilla; lo confirma una persona. La superficie se mide del límite y las hectáreas anotadas no cambian solas." },
+      { titulo: "Tocar una parcela", texto: "Abre todo lo suyo: el resumen (qué tiene sembrado, cuándo se revisó y se regó, si no se puede entrar), sus resultados ciclo por ciclo y lo que se ha hecho. Desde ahí también se abre el satélite." },
+      { titulo: "Los resultados sobre el mapa", texto: "Con el botón $ se escoge un ciclo: su costo, lo que salió y sus parcelas en orden; de ahí se pinta el mapa por costo, kilos o resultado por hectárea. Lo que no se sabe va en gris. Lo ve quien ya tiene Reportes o Finanzas." },
     ],
   },
   parcelas: {

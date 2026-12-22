@@ -2018,13 +2018,14 @@ export function useCiclosDelRancho(data, { mes = null } = {}) {
   }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresos, data.siembras, data.parcelas, data.eventos, mes]);
 }
 // Cada renglón con su ciclo, con las mismas reglas que la tarjeta de ciclos (para el diseñador de reportes).
-export function useRenglonesConCiclo(data) {
+export function useRenglonesConCiclo(data, si = true) {
   return useMemo(() => {
+    if (!si) return [];   // quien no va a ver la cuenta no la hace (el mapa de quien no ve resultados)
     const catalogo = catalogoDeClaves(data.eventos || []);
     const siembras = (data.siembras || []).filter(s => !s.cancelado), conCiclo = new Set(siembras.map(s => s.parcelaId));
     const fijas = (data.parcelas || []).filter(p => !conCiclo.has(p.id) && p.cultivo && p.cultivo !== "EN_DESCANSO");
     return renglonesConCiclo(registrosDe(data, { catalogo }), { siembras: [...siembras, ...fijas.map(p => ({ id: `_fijo_${p.id}`, parcelaId: p.id, cultivoNombre: p.cultivo, fechaSiembra: "0000-01-01" }))] });
-  }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresos, data.siembras, data.parcelas, data.eventos]);
+  }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresos, data.siembras, data.parcelas, data.eventos, si]);
 }
 
 export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "Resultado por ciclo", quien = "", conPdf = true }) {

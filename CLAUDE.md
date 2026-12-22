@@ -924,6 +924,20 @@ Usuarios reales de la app:
   (`capasPara`); días van de verde a rojo, dinero y kilos de claro a oscuro (más no es peor); los tonos se reparten por
   posición (`tonos`). No dice qué hacer (hay prueba). **Una capa nueva se agrega a `CAPAS` con sus `pantallas`.**
   Recorrido: `mapa_navegador` (29).
+- **`src/mapaResultados.js` + `src/MapaResultados.jsx`: LOS RESULTADOS Y TODO LO DE CADA PARCELA, EN EL MAPA (Luis, 21 dic: «que
+  salga en el mapa los resultados y la información completa de cada parcela… muy completo»).** La ficha de una parcela tiene tres
+  partes (`vista`): **Resumen** (cómo está hoy —reentrada de `seguridadDeParcela`, días desde la siembra, última revisión y último
+  riego— más lo de siempre), **Resultados** (sólo a quien tiene Finanzas o Reportes: ciclo por ciclo, lo que costó, por hectárea
+  y contra el promedio de su ciclo, kilos de báscula, lo que valió, lo que dejó, costo por kilo, en qué se fue, por etapa, las
+  actividades que más costaron, mes por mes y contra el ciclo anterior de esa parcela) y **Lo que se ha hecho** (`loQuePaso`). El
+  botón **$** abre el CICLO sobre el mapa (`resumenDelCiclo`: totales y sus parcelas de la que más gastó por hectárea a la que
+  menos; tocar una la abre en Resultados) y de ahí se pinta el mapa con las capas de ciclo (`CAPAS` con `deCiclo`:
+  `costo_ciclo`, `resultado`, `kilos_ciclo`; las arma `capaDeResultados`, no `capaDelMapa`). **No hay otra cuenta**: todo sale
+  de `analisisDelRancho` (los renglones con ciclo de Reportes → Para decidir); lo de cada parcela suma lo de su ciclo (hay
+  prueba). Lo que no se sabe se dice y va en gris: sin hectáreas no hay «por hectárea», sin báscula con precio ni ventas no se
+  dice que dejó ni que faltó, y un ciclo capturado a medias lo avisa. Verde = lo que valió pasa del costo; rojo = no alcanzó
+  (es un hecho, no una orden: no dice qué hacer, hay prueba). No escribe nada. `useRenglonesConCiclo(data, si)`: quien no ve
+  resultados no hace la cuenta. Recorrido: `mapa_navegador` (41).
 - **LA FACTURA EN LA CONVERSACIÓN (9 dic).** Un XML de CFDI adjunto en Mensajes se abre en el aparato (`leerPapel` con
   `textoArchivo`, sin IA) y viaja como `m.papel.lectura` (chat.js lo trata igual que la foto leída; `deQue:
   "archivo"`): sale la propuesta del gasto con total, proveedor, fecha y folio, y al confirmar queda el gasto con

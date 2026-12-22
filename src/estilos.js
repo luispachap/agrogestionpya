@@ -488,6 +488,27 @@ textarea.inp{min-height:90px;resize:none;}
 .mp-renglon span{display:flex;flex-direction:column;min-width:0;font-size:14px;}
 .mp-renglon small{font-size:12px;color:var(--muted);}
 .mp-renglon.mp-alto{flex-direction:column;align-items:stretch;}
+.mp-con-texto{font-weight:800;font-family:'Syne',sans-serif;}
+.mp-boton[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#0a1405;}
+.mp-ojo.mp-rojo{border-color:var(--red);}
+.mp-ojo.mp-azul{border-color:var(--border);}
+.mp-liga{background:none;border:none;padding:0;color:var(--accent);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;min-height:24px;}
+.mp-barra-r{padding:6px 0;}
+.mp-barra-t{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;}
+.mp-barra-t span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mp-barra-t b{white-space:nowrap;}
+.mp-barra-t small{color:var(--muted);font-weight:600;}
+.mp-barra-h{height:8px;border-radius:6px;background:var(--card2);border:1px solid var(--border-soft);overflow:hidden;margin-top:3px;}
+.mp-barra-h i{display:block;height:100%;border-radius:6px;background:var(--accent);}
+.mp-meses{display:flex;align-items:flex-end;gap:4px;height:92px;padding-top:6px;overflow-x:auto;}
+.mp-mes{flex:1 0 26px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;}
+.mp-mes i{display:block;width:100%;border-radius:5px 5px 0 0;background:var(--accent);}
+.mp-mes small{font-size:9px;color:var(--muted);white-space:nowrap;}
+.mp-parcela-r,.mp-resumen-r{display:block;width:100%;text-align:left;font-family:inherit;color:var(--text);background:var(--card2);border:1px solid var(--border-soft);border-radius:14px;padding:10px 12px;margin-top:8px;cursor:pointer;}
+.mp-parcela-r small{display:block;margin-top:4px;font-size:12px;color:var(--muted);}
+.mp-resumen-r{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+.mp-resumen-r span{display:flex;flex-direction:column;min-width:0;font-size:14px;}
+.mp-resumen-r small{font-size:12px;color:var(--muted);}
 .mp-leyenda{display:inline-flex;align-items:center;gap:6px;font-size:13px;}
 .mp-leyenda i{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.4);display:inline-block;}
 .mp-esq{width:18px;height:18px;margin:6px;border-radius:50%;background:#fff;border:3px solid #E4B23F;box-shadow:0 1px 6px rgba(0,0,0,.6);}

@@ -28,8 +28,8 @@ g["SEMILLA"].update({
     "parcelas": [{"id": "p1", "nombre": "PARCELA UNO", "ranchoId": "r1", "hectareas": 1, "cultivo": "Ajo", "emoji": "🌾"},
                  {"id": "p2", "nombre": "PARCELA DOS", "ranchoId": "r1", "hectareas": 3, "cultivo": "", "emoji": "🌾", "lat": 22.903, "lng": -102.7}],
     "siembras": [{"id": "s1", "parcelaId": "p1", "cultivoNombre": "Ajo", "variedadNombre": "Morado", "fechaSiembra": "2026-10-01", "superficie": 1}],
-    "actividades": [{"id": "a1", "parcelaId": "p1", "fecha": "2026-10-05", "tipo": "Riego", "costoTotal": 300}, {"id": "a2", "parcelaId": "p1", "fecha": "2026-11-02", "tipo": "Riego", "costoTotal": 320},
-                    {"id": "a3", "parcelaId": "p1", "fecha": "2026-10-20", "tipo": "Fertilización", "costoTotal": 900}, {"id": "a0", "parcelaId": "p1", "fecha": "2026-05-01", "tipo": "Riego", "costoTotal": 999}],
+    "actividades": [{"id": "a1", "parcelaId": "p1", "fecha": "2026-10-05", "tipo": "Riego", "costoTotal": 300, "costoMO": 300}, {"id": "a2", "parcelaId": "p1", "fecha": "2026-11-02", "tipo": "Riego", "costoTotal": 320, "costoMO": 320},
+                    {"id": "a3", "parcelaId": "p1", "fecha": "2026-10-20", "tipo": "Fertilización", "costoTotal": 900, "costoMO": 400, "costoInsumos": 500}, {"id": "a0", "parcelaId": "p1", "fecha": "2026-05-01", "tipo": "Riego", "costoTotal": 999, "costoMO": 999}],
     "egresos": [{"id": "e1", "parcelaId": "p1", "fecha": "2026-10-15", "monto": 1200, "concepto": "gasto de prueba", "categoria": "otros"}],
 })
 def punto(pg, lat, lng):
@@ -112,8 +112,8 @@ with sync_playwright() as p:
         if x.get_by_role("group", name="Qué dice el color").count() == 0: x.get_by_label("Capas del mapa").click(); x.wait_for_timeout(300)
     rotulos = lambda x: plano(" ## ".join(x.locator(".mp-rotulo").all_inner_texts()))
     abrir_capas(pg); grupo = pg.get_by_role("group", name="Qué dice el color")
-    caso("el administrador puede escoger qué dice el color, y de entrada es el cultivo", [b_.inner_text() for b_ in grupo.get_by_role("button").all()] == ["Cultivo", "Días sin revisión", "Días sin riego", "Gastado por hectárea", "Kilos por hectárea"] and "Ajo" in rotulos(pg), rotulos(pg))
-    grupo.get_by_role("button", name="Gastado por hectárea").click(); pg.wait_for_timeout(500); r = rotulos(pg); ley = pg.get_by_label("Leyenda de la capa").inner_text()
+    caso("el administrador puede escoger qué dice el color, y de entrada es el cultivo", [b_.inner_text() for b_ in grupo.get_by_role("button").all()] == ["Cultivo", "Días sin revisión", "Días sin riego", "Gastado por hectárea este año", "Kilos por hectárea este año", "Costo por hectárea del ciclo", "Lo que dejó por hectárea", "Kilos por hectárea del ciclo"] and "Ajo" in rotulos(pg), rotulos(pg))
+    grupo.get_by_role("button", name="Gastado por hectárea este año").click(); pg.wait_for_timeout(500); r = rotulos(pg); ley = pg.get_by_label("Leyenda de la capa").inner_text()
     caso("por lo gastado: la parcela con costo dice sus pesos por hectárea y la que no tiene nada lo dice, sin un cero", "PARCELA UNO" in r and "por hectárea" in r and "$" in r and "sin costo registrado" in r and "$0" not in r, r)
     caso("la leyenda dice de qué año es y que más oscuro no es peor", "Costo completo de 2026" in ley and "no peor" in ley and "Sin costo o sin hectáreas" in ley, plano(ley))
     grupo.get_by_role("button", name="Días sin revisión").click(); pg.wait_for_timeout(500); r = rotulos(pg)
@@ -123,6 +123,28 @@ with sync_playwright() as p:
     pg.get_by_label("Capa activa").click(); pg.wait_for_timeout(300); pg.get_by_role("group", name="Qué dice el color").get_by_role("button", name="Cultivo").click(); pg.wait_for_timeout(400)
     caso("y se regresa al color por cultivo", "Ajo" in rotulos(pg) and pg.get_by_label("Leyenda de la capa").count() == 0, rotulos(pg))
     pg.get_by_label("Capas del mapa").click(); pg.wait_for_timeout(200)
+    # ── LOS RESULTADOS SOBRE EL MAPA (Luis, 21 dic): el ciclo con sus parcelas, y todo lo de cada parcela ──
+    pg.get_by_label("Resultados del ciclo sobre el mapa").click(); pg.wait_for_timeout(500)
+    rc = pg.get_by_label("Resultados del ciclo", exact=True); trc = plano(rc.inner_text()) if rc.count() else plano(pg.locator(".mp-pagina").inner_text())[-600:]
+    caso("el botón de resultados abre el ciclo en curso con lo que costó y sus parcelas", rc.count() == 1 and "Ajo 2026-2027" in pg.get_by_label("De qué ciclo").locator("option:checked").inner_text() and "Costó" in trc and "PARCELA UNO" in trc and "$" in trc, trc[:700])
+    caso("lo que no se sabe se dice: sin báscula ni ventas no hay «dejó»", "No se sabe" in trc and "sin báscula con precio ni ventas" in trc, trc[:500])
+    pg.get_by_role("group", name="Pintar el mapa con").get_by_role("button", name="Costo por hectárea").click(); pg.wait_for_timeout(500); r = rotulos(pg)
+    caso("se pinta el mapa con el costo por hectárea de ESE ciclo, y la parcela sin nada en el ciclo lo dice", "por hectárea" in r and "sin nada en este ciclo" in r, r)
+    pg.get_by_label("Abrir PARCELA UNO").click(); pg.wait_for_timeout(600)
+    fi = pg.get_by_label("Ficha de PARCELA UNO"); tf = plano(fi.inner_text()) if fi.count() else ""
+    caso("tocar una parcela del ciclo abre su ficha en Resultados: lo que costó, por hectárea, en qué se fue y mes por mes", fi.count() == 1 and pg.get_by_label("Resultados de la parcela").count() == 1 and all(x.upper() in tf.upper() for x in ("Costó", "Por hectárea", "En qué se fue", "Las actividades que más costaron", "Riego", "Mes por mes")), tf[:900])
+    caso("y dice lo que falta saber en vez de poner ceros", "Sin salidas" in tf and "No se sabe" in tf and "$0" not in tf, tf[:600])
+    caso("la capa activa dice de qué ciclo es", "Ajo 2026-2027" in pg.get_by_label("Capa activa").inner_text(), pg.get_by_label("Capa activa").inner_text())
+    if os.environ.get("FOTO"):
+        pg.screenshot(path=os.environ["FOTO"]); fi.evaluate("e => e.scrollTo(0, 520)"); pg.wait_for_timeout(200); pg.screenshot(path=os.environ["FOTO"].replace(".png", "b.png")); fi.evaluate("e => e.scrollTo(0, 0)")
+    fi.get_by_role("tab", name="Lo que se ha hecho").click(); pg.wait_for_timeout(300); th = plano(pg.get_by_label("Lista de lo que se ha hecho").inner_text())
+    caso("«Lo que se ha hecho» trae el trabajo de la parcela, lo más nuevo primero", th.index("02/11/2026") < th.index("05/10/2026") and "Fertilización" in th, th[:500])
+    fi.get_by_role("tab", name="Resumen").click(); pg.wait_for_timeout(300); te = plano(pg.get_by_label("Cómo está hoy").inner_text())
+    caso("el resumen dice cómo está hoy: días desde la siembra, y sin revisión ni riego registrados lo dice", "51 días desde la siembra" in te and "Sin revisión registrada" in te and "Sin riego registrado" in te, te)
+    caso("y desde el resumen se llega a los resultados de un toque", fi.get_by_label("Ver los resultados de la parcela").count() == 1)
+    caso("nada se sale de lo ancho del teléfono", pg.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"))
+    pg.get_by_label("Cerrar la ficha").click(); pg.wait_for_timeout(200)
+    pg.get_by_label("Capa activa").click(); pg.wait_for_timeout(300); pg.get_by_role("group", name="Qué dice el color").get_by_role("button", name="Cultivo", exact=True).click(); pg.wait_for_timeout(300); pg.get_by_label("Capas del mapa").click(); pg.wait_for_timeout(200)
     caso("el mapa no creó gastos, actividades ni pagos", pg.evaluate("() => [window.__agroDatos.egresos.length, window.__agroDatos.actividades.length, (window.__agroDatos.eventos || []).filter(e => e.tipo !== 'limite_geo').length]") == [1, 4, 0])
     caso("nada tronó (administrador)", not g["trono"](pg) and not pg.errs, pg.errs[:2])
     # el encargado ve y no traza
@@ -132,6 +154,11 @@ with sync_playwright() as p:
     caso("el encargado ve el mapa pero no traza límites ni ve dinero", "Mapa del rancho" in t and pg2.get_by_role("button", name="Trazar").count() == 0 and "Los traza un administrador" in h and not pg2.errs, plano(h)[:300])
     pg2.get_by_label("Parcelas sin límite").click(); pg2.wait_for_timeout(200); pg2.get_by_label("Capas del mapa").click(); pg2.wait_for_timeout(300)
     nombres = [b_.inner_text() for b_ in pg2.get_by_role("group", name="Qué dice el color").get_by_role("button").all()]
-    caso("al encargado no se le ofrece la capa de dinero", "Cultivo" in nombres and "Días sin riego" in nombres and "Gastado por hectárea" not in nombres, nombres)
+    caso("al encargado no se le ofrece la capa de dinero", "Cultivo" in nombres and "Días sin riego" in nombres and not any("Gastado" in n or "Costo" in n or "dejó" in n for n in nombres), nombres)
+    caso("ni el botón de resultados", pg2.get_by_label("Resultados del ciclo sobre el mapa").count() == 0)
+    pg2.get_by_label("Capas del mapa").click(); pg2.wait_for_timeout(200)
+    pg2.evaluate("() => { window.__agroMapa.eachLayer(l => { if (l instanceof window.L.CircleMarker && l.getTooltip && l.getTooltip() && String(l.getTooltip().getContent()).includes('PARCELA DOS')) l.fire('click', { latlng: l.getLatLng(), originalEvent: new MouseEvent('click') }); }); }"); pg2.wait_for_timeout(600)
+    fe = pg2.locator("[aria-label^='Ficha de']"); tfe = plano(fe.inner_text()) if fe.count() else ""
+    caso("en la ficha el encargado ve cómo está y lo que se ha hecho, sin la pestaña de resultados ni dinero", fe.count() == 1 and fe.get_by_role("tab", name="Resultados").count() == 0 and fe.get_by_role("tab", name="Lo que se ha hecho").count() == 1 and "$" not in tfe, tfe[:500])
     b.close()
 print(f"\n{sum(res)}/{len(res)} pasan"); sys.exit(0 if all(res) else 1)

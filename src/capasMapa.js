@@ -17,10 +17,14 @@ export const CAPAS = {
   cultivo: { nombre: "Cultivo", pantallas: null },
   revision: { nombre: "Días sin revisión", pantallas: ["visitas"] },
   riego: { nombre: "Días sin riego", pantallas: ["riego"] },
-  costo: { nombre: "Gastado por hectárea", pantallas: ["contabilidad", "reportes"] },
-  rendimiento: { nombre: "Kilos por hectárea", pantallas: ["rendimiento-parcelas", "salidas"] },
+  costo: { nombre: "Gastado por hectárea este año", pantallas: ["contabilidad", "reportes"] },
+  rendimiento: { nombre: "Kilos por hectárea este año", pantallas: ["rendimiento-parcelas", "salidas"] },
+  // Las de un CICLO (21 dic): las arma `mapaResultados.js` con la cuenta de «Para decidir»; aquí sólo se dice quién las tiene.
+  costo_ciclo: { nombre: "Costo por hectárea del ciclo", pantallas: ["contabilidad", "reportes"], deCiclo: true },
+  resultado: { nombre: "Lo que dejó por hectárea", pantallas: ["contabilidad", "reportes"], deCiclo: true },
+  kilos_ciclo: { nombre: "Kilos por hectárea del ciclo", pantallas: ["rendimiento-parcelas", "salidas"], deCiclo: true },
 };
-export const capasPara = (pantallasDelRol = []) => Object.entries(CAPAS).filter(([, c]) => !c.pantallas || c.pantallas.some(p => pantallasDelRol.includes(p))).map(([id, c]) => ({ id, nombre: c.nombre }));
+export const capasPara = (pantallasDelRol = []) => Object.entries(CAPAS).filter(([, c]) => !c.pantallas || c.pantallas.some(p => pantallasDelRol.includes(p))).map(([id, c]) => ({ id, nombre: c.nombre, deCiclo: !!c.deCiclo }));
 const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
 const porDias = (dias, cada) => (dias <= cada ? VERDE : dias <= cada * 2 ? AMBAR : ROJO);
 
@@ -37,7 +41,7 @@ export function tonos(valores) {
 // Devuelve, de cada parcela, su color y lo que dice (`porParcela`: Map id → { color, dice, valor }), la leyenda y una
 // nota. `capa` que el perfil no tiene → null (el mapa se queda por cultivo).
 export function capaDelMapa(capa, { parcelas = [], data = {}, hoy, pantallasDelRol = [], costoDe } = {}) {
-  if (!CAPAS[capa] || capa === "cultivo") return null;
+  if (!CAPAS[capa] || capa === "cultivo" || CAPAS[capa].deCiclo) return null;
   if (!capasPara(pantallasDelRol).some(c => c.id === capa)) return null;
   const m = new Map(), eventos = data.eventos || [];
   if (capa === "revision") {

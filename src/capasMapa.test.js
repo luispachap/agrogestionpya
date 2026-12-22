@@ -11,8 +11,8 @@ const ADMIN = ["contabilidad", "reportes", "visitas", "riego", "rendimiento-parc
 const revision = (id, fecha) => { const v = nuevaRutina({ parcelaId: id, quien: Q, cuando: `${fecha}T15:00:00Z`, fecha }).evento; return [v, nuevaMuestra({ visitaId: v.id, punto: 1, fotos: ["archivo:x.jpg"], vio: ["nada"], quien: Q, cuando: `${fecha}T15:05:00Z`, fecha, azar: id }).evento]; };
 
 test("cada_perfil_solo_tiene_las_capas_de_lo_que_ya_puede_ver_y_la_de_dinero_no_es_del_agronomo", () => {
-  assert.deepEqual(capasPara(ADMIN).map(c => c.id), ["cultivo", "revision", "riego", "costo", "rendimiento"]);
-  assert.deepEqual(capasPara(AGR).map(c => c.id), ["cultivo", "revision", "riego", "rendimiento"]);
+  assert.deepEqual(capasPara(ADMIN).map(c => c.id), ["cultivo", "revision", "riego", "costo", "rendimiento", "costo_ciclo", "resultado", "kilos_ciclo"]);
+  assert.deepEqual(capasPara(AGR).map(c => c.id), ["cultivo", "revision", "riego", "rendimiento", "kilos_ciclo"]);
   assert.deepEqual(capasPara(ENC).map(c => c.id), ["cultivo", "riego"]);
   const costoDe = () => ({ renglones: [{ parcelaId: "a", completo: 50000 }] });
   assert.equal(capaDelMapa("costo", { parcelas: P, hoy: HOY, pantallasDelRol: AGR, costoDe }), null);

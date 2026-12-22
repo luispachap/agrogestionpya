@@ -22,9 +22,18 @@ import { buscarEscenas, leerRecorte } from "./lectorSatelite.js";
 import { listaDelRecorrido, siguienteDelRecorrido, resumenDelRecorrido } from "./recorrido.js";
 import { cultivoEn } from "./ciclos.js";
 import PanelSatelite from "./Satelite.jsx";
-import { capaDelMapa, capasPara } from "./capasMapa.js";
+import { capaDelMapa, capasPara, CAPAS } from "./capasMapa.js";
 import { PANTALLAS_DE } from "./menu.js";
-import { costoDe } from "./piezas.jsx";
+import { costoDe, useRenglonesConCiclo } from "./piezas.jsx";
+import { analisisDelRancho, renglonDeSalida } from "./analisis.js";
+import { renglonesConCiclo } from "./ciclosDelRancho.js";
+import { salidasDe } from "./salidas.js";
+import { ciclosParaElMapa, resumenDelCiclo, resultadosDeParcela, capaDeResultados } from "./mapaResultados.js";
+import { loQuePaso, cabezaDeParcela } from "./laParcela.js";
+import { seguridadDeParcela } from "./lectura.js";
+import { ultimasRevisiones } from "./rutina.js";
+import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
+import { ComoEsta, ResultadosDeLaParcela, LoHecho, ElCicloEnElMapa } from "./MapaResultados.jsx";
 
 export const CAPAS_BASE = {
   satelite: { nombre: "Satélite", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", opciones: { maxZoom: 21, maxNativeZoom: 18, attribution: "Imagen: Esri, Maxar, Earthstar Geographics" } },
@@ -48,7 +57,10 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
   const [rancho, setRancho] = useState("");                 // "" = todos
   const [sel, setSel] = useState(null);                     // id de la parcela tocada
   const [edit, setEdit] = useState(null);                   // { de, pts, gps: n, vSel }
-  const [panel, setPanel] = useState(null);                 // "faltan" | "capas" | null
+  const [panel, setPanel] = useState(null);                 // "faltan" | "capas" | "ciclo" | null
+  const [vista, setVista] = useState("resumen");            // qué se ve de la parcela tocada: resumen | resultados | hecho
+  const [cicloK, setCicloK] = useState("");                 // el ciclo que se ve sobre el mapa ("" = el de entrada)
+  const [cicloP, setCicloP] = useState("");                 // el ciclo que se ve en la ficha de la parcela
   const [capa, setCapa] = useState("cultivo");              // qué dice el color de cada parcela (capasMapa.js)
   const [dice, setDice] = useState("");
   const [motivo, setMotivo] = useState(null);               // texto del motivo al quitar un límite
@@ -100,7 +112,32 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
   // QUÉ DICE EL COLOR (capasMapa.js): por cultivo, o por una cifra que ya calcula su pantalla. Lo que no se sabe, gris.
   const pantallasDelRol = PANTALLAS_DE[session?.role] || [];
   const capasQueHay = useMemo(() => capasPara(pantallasDelRol), [session?.role]);   // eslint-disable-line
-  const pintado = useMemo(() => capaDelMapa(capa, { parcelas: visibles, data, hoy, pantallasDelRol, costoDe: (per) => costoDe(data, per) }), [capa, visibles, data, hoy]);   // eslint-disable-line
+  // LOS RESULTADOS SOBRE EL MAPA (Luis, 21 dic): la cuenta de «Para decidir» (`analisisDelRancho`), por ciclo y por
+  // parcela. El dinero sólo a quien ya tiene Finanzas o Reportes; los kilos por ciclo, a quien ya ve el rendimiento.
+  const veResultados = pantallasDelRol.some(p => p === "contabilidad" || p === "reportes");
+  const conAnalisis = veResultados || capasQueHay.some(c => c.deCiclo);
+  const renglones = useRenglonesConCiclo(data, conAnalisis);
+  const analisis = useMemo(() => {
+    if (!conAnalisis) return null;
+    const salidas = salidasDe(data.eventos || []), rsS = renglonesConCiclo(salidas.map(renglonDeSalida), { siembras: data.siembras || [] });
+    return analisisDelRancho(renglones, { siembras: data.siembras || [], parcelas, salidas, renglonesDeSalidas: rsS, nombreParcela: (id) => parcelas.find(p => p.id === id)?.nombre || "Parcela que ya no está en el catálogo", hoy });
+  }, [renglones, data.siembras, parcelas, data.eventos, hoy, conAnalisis]);
+  const ciclosMapa = useMemo(() => ciclosParaElMapa(analisis, hoy), [analisis, hoy]);
+  const cicloSel = useMemo(() => analisis?.ciclos.find(c => c.clave === (cicloK || ciclosMapa.deEntrada)) || null, [analisis, cicloK, ciclosMapa]);
+  const resumenCiclo = useMemo(() => (veResultados ? resumenDelCiclo(cicloSel) : null), [cicloSel, veResultados]);
+  const pintado = useMemo(() => (CAPAS[capa]?.deCiclo
+    ? (capasQueHay.some(c => c.id === capa) ? capaDeResultados(capa, { ciclo: cicloSel, parcelas: visibles }) : null)
+    : capaDelMapa(capa, { parcelas: visibles, data, hoy, pantallasDelRol, costoDe: (per) => costoDe(data, per) })), [capa, visibles, data, hoy, cicloSel]);   // eslint-disable-line
+  // TODO LO DE LA PARCELA TOCADA: cómo está hoy, lo que se ha hecho y (a quien ve dinero) sus resultados ciclo por ciclo.
+  const fichaMas = useMemo(() => {
+    if (!sel) return null; const parcela = parcelas.find(p => p.id === sel); if (!parcela) return null;
+    const eventos = data.eventos || [], rev = ultimasRevisiones(eventos).get(sel) || null, cab = cabezaDeParcela({ parcela, ranchos, siembras: data.siembras || [], hoy });
+    return { linea: loQuePaso({ parcelaId: sel, actividades: data.actividadesContables || data.actividades || [], aplicaciones: data.aplicaciones || [], eventos, parcelas, bitacora: data.bitacora || [] }),
+      estado: { seguridad: seguridadDeParcela({ parcelaId: sel, aplicaciones: data.aplicaciones || [], inventario: data.inventario || [], hoy }),
+        revision: rev ? { fecha: rev.fecha, dias: Math.max(0, Math.round((new Date(hoy + "T12:00:00Z") - new Date(String(rev.fecha).slice(0, 10) + "T12:00:00Z")) / 86400000)) } : null,
+        riego: ultimoRiego(riegosDe(eventos, { pozos: pozosDe(eventos), parcelas }), [parcela], hoy)[0] || null, dias: cab?.dias ?? null, cultivo: cab?.cultivo === "EN_DESCANSO" ? "En descanso" : cab?.cultivo || "" },
+      res: veResultados && analisis ? resultadosDeParcela(analisis, renglones, sel) : null };
+  }, [sel, data, analisis, renglones, hoy, veResultados]);   // eslint-disable-line
 
   /* ── ranchos y parcelas ── */
   useEffect(() => {
@@ -356,6 +393,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
             <div className="mp-titulo">Mapa del rancho</div>
             <div className="mp-sub">{resumen.total === 0 ? "Todavía no hay parcelas dadas de alta" : `${resumen.conLimite} de ${resumen.total} parcelas con límite${resumen.conLimite ? ` · ${ha(resumen.haMedidas)} medidas` : ""}`}</div>
           </div>
+          {veResultados && <button className="mp-boton mp-con-texto" aria-label="Resultados del ciclo sobre el mapa" aria-pressed={panel === "ciclo"} onClick={() => { setSel(null); setSat(false); setPanel(p => (p === "ciclo" ? null : "ciclo")); }}>$</button>}
           <button className="mp-boton" aria-label="Capas del mapa" onClick={() => setPanel(p => (p === "capas" ? null : "capas"))}><Ic name="map" e="🗺" /></button>
         </div>
         {!edit && !imp && !vara && ranchos.length > 0 && <div className="mp-pildoras">
@@ -370,7 +408,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
           <b>{edit.corrige ? "Corrigiendo" : "Trazando"} el límite de {nombreDe(edit.de)}</b>
           <div>{edit.pts.length < 3 ? `Toca cada esquina sobre la imagen, en el orden en que se recorre la orilla. Llevas ${edit.pts.length}.` : revision && !revision.ok ? revision.dice : `${edit.pts.length} esquinas · ${ha(medida.ha)} (${medida.m2.toLocaleString("es-MX")} m²). Arrastra una esquina para afinarla.`}</div>
         </div>}
-        {pintado && !sat && !edit && panel !== "capas" && <button className="mp-aviso mp-capa" style={{ textAlign: "left", fontFamily: "inherit", cursor: "pointer" }} aria-label="Capa activa" onClick={() => setPanel("capas")}><b>Color: {capasQueHay.find(c => c.id === capa)?.nombre}</b> · tocar para ver la leyenda o cambiarla</button>}
+        {pintado && !sat && !edit && panel !== "capas" && <button className="mp-aviso mp-capa" style={{ textAlign: "left", fontFamily: "inherit", cursor: "pointer" }} aria-label="Capa activa" onClick={() => setPanel("capas")}><b>Color: {capasQueHay.find(c => c.id === capa)?.nombre}{CAPAS[capa]?.deCiclo && cicloSel ? ` · ${cicloSel.nombre}` : ""}</b> · tocar para ver la leyenda o cambiarla</button>}
         {sat && capaSat && !edit && <div className="mp-aviso mp-capa" role="status"><b>Encima: Sentinel-2 del {DIA(capaSat.dia)}</b> ({capaSat.vista === "color" ? "color real" : capaSat.vista === "ndvi" ? "vigor" : "humedad"}, para análisis). El fondo es otra imagen, sin fecha.</div>}
         {dice && <div className="mp-dice" role="status" onClick={() => setDice("")}>{dice}</div>}
       </div>
@@ -383,11 +421,21 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
         <button className="mp-boton" aria-label="Ver todo" onClick={() => verRancho(rancho)}>⤢</button>
       </div>}
 
+      {/* los resultados del ciclo sobre el mapa */}
+      {panel === "ciclo" && veResultados && !edit && !imp && !vara && !recorrido && <div className="mp-hoja mp-chica">
+        <div className="mp-cabeza"><div className="mp-nombre">Resultados sobre el mapa</div>
+          <button className="mp-boton mp-plano" aria-label="Cerrar los resultados" onClick={() => setPanel(null)}>✕</button></div>
+        <ElCicloEnElMapa ciclos={ciclosMapa.lista} resumen={resumenCiclo} onCiclo={setCicloK} capas={capasQueHay.filter(c => c.deCiclo)} capa={capa} onCapa={setCapa}
+          conLimite={(id) => !!limiteDe(limites, "parcela", id)} onParcela={(id) => { setPanel(null); setSat(false); setVista("resultados"); setCicloP(cicloSel?.clave || ""); setSel(id); }} />
+      </div>}
+
       {/* capas */}
       {panel === "capas" && <div className="mp-hoja mp-chica">
         {capasQueHay.length > 1 && <>
           <div className="mp-hoja-titulo">Qué dice el color</div>
           <div className="mp-fila" role="group" aria-label="Qué dice el color">{capasQueHay.map(c => <button key={c.id} className={`mp-pildora${capa === c.id ? " activa" : ""}`} aria-pressed={capa === c.id} onClick={() => setCapa(c.id)}>{c.nombre}</button>)}</div>
+          {CAPAS[capa]?.deCiclo && ciclosMapa.lista.length > 0 && <select className="inp" style={{ marginTop: 8 }} aria-label="Ciclo de la capa" value={cicloSel?.clave || ""} onChange={e => setCicloK(e.target.value)}>
+            {ciclosMapa.lista.map(c => <option key={c.clave} value={c.clave}>{c.nombre}{c.enCurso ? " · en curso" : ""}{c.estado === "incompleto" ? " · a medias" : ""}</option>)}</select>}
           {pintado && <div aria-label="Leyenda de la capa" style={{ marginTop: 8 }}>
             <div className="mp-fila">{pintado.leyenda.map(x => <span key={x.texto} className="mp-leyenda"><i style={{ background: x.color }} />{x.texto}</span>)}</div>
             <div className="mp-nota">{pintado.nota} Sólo se pintan las parcelas que tienen su límite en el mapa.</div>
@@ -425,7 +473,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
 
       {ficha && !recorrido && sat && ficha.limite && !edit && !imp && <PanelSatelite L={L} mapa={mapa.current} parcela={ficha.parcela} limite={ficha.limite} desdeDelCiclo={ficha.cultivo.de === "ciclo" ? ficha.desde : null} eventos={data.eventos} hoy={hoy}
         puedeGuardar={puedeEditar} add={add} quien={quien} onCerrar={() => setSat(false)} onCapa={setCapaSat} />}
-      {ficha && !recorrido && !sat && !edit && !imp && <div className="mp-hoja" aria-label={`Ficha de ${ficha.parcela.nombre}`}>
+      {ficha && !recorrido && !sat && !edit && !imp && <div className={`mp-hoja${vista !== "resumen" ? " mp-chica" : ""}`} aria-label={`Ficha de ${ficha.parcela.nombre}`}>
         <div className="mp-cabeza">
           <div style={{ minWidth: 0 }}><div className="mp-nombre">{ficha.parcela.nombre}</div><div className="mp-sub">{ficha.rancho?.nombre || "Sin rancho"}</div></div>
           <button className="mp-boton mp-plano" aria-label="Cerrar la ficha" onClick={() => { setSel(null); setSat(false); setMotivo(null); }}>✕</button>
@@ -438,9 +486,16 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
         <div className="mp-nota">{ficha.cultivo.de === "ciclo" ? `Ciclo vigente desde el ${DIA(ficha.desde)}${ficha.ciclos[0]?.fin && ficha.ciclos[0].fin < "2900" ? `, cosecha prevista ${DIA(ficha.ciclos[0].fin)}` : ""}. Lo de abajo es de este ciclo.`
           : ficha.cultivo.de === "anotado" ? "No tiene un ciclo vigente hoy: el cultivo es el anotado en la parcela. Lo de abajo es todo lo registrado."
             : "No tiene ciclo vigente ni cultivo anotado. Lo de abajo es todo lo registrado."}</div>
+        <div className="mp-pildoras" role="tablist" aria-label="Qué ver de la parcela" style={{ margin: "8px 0" }}>
+          {[["resumen", "Resumen"], ...(veResultados ? [["resultados", "Resultados"]] : []), ["hecho", `Lo hecho${fichaMas?.linea.length ? ` (${fichaMas.linea.length})` : ""}`]].map(([k, lb]) =>
+            <button key={k} role="tab" aria-selected={vista === k} aria-label={k === "hecho" ? "Lo que se ha hecho" : lb} className={`mp-pildora${vista === k ? " activa" : ""}`} onClick={() => setVista(k)}>{lb}</button>)}
+        </div>
+        {(vista === "resumen" || (vista === "resultados" && !veResultados)) && <>
+          <ComoEsta estado={fichaMas?.estado} />
         {ficha.superficie.estado === "difiere" && <div className="mp-ojo">La parcela dice {ficha.superficie.capturada} ha y el límite mide {ha(ficha.superficie.medida)} ({ficha.superficie.pct > 0 ? "+" : ""}{ficha.superficie.pct} %). Los costos por hectárea usan la capturada.
           {puedeEditar && <button className="mp-pildora" style={{ marginTop: 6 }} onClick={usarMedida}>Usar la medida del mapa</button>}</div>}
         {ficha.superficie.estado === "sin_limite" && <div className="mp-ojo">Sin límite en el mapa: no hay superficie medida.{puedeEditar && <button className="mp-pildora activa" style={{ marginTop: 6 }} onClick={() => empezar({ tipo: "parcela", id: sel })}>Trazar su límite</button>}</div>}
+        <div className="mp-hoja-titulo" style={{ marginTop: 12 }}>{ficha.cultivo.de === "ciclo" ? "En este ciclo" : "Todo lo registrado"}</div>
         <div className="mp-datos">
           <Dato t="Actividades" v={ficha.actividades.n} s={ficha.actividades.ultima && `última ${DIA(ficha.actividades.ultima)}`} />
           <Dato t="Riegos" v={ficha.riegos.n} s={ficha.riegos.ultimo && `último ${DIA(ficha.riegos.ultimo)}`} />
@@ -450,6 +505,13 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
           {veDinero && <Dato t="Costo de actividades" v={fmt(ficha.actividades.costo)} />}
           {veDinero && <Dato t="Gastos directos" v={fmt(ficha.gastos.total)} s={ficha.gastos.n ? `${ficha.gastos.n} registro(s)` : ""} />}
         </div>
+          {veResultados && fichaMas?.res?.ciclos[0] && (() => { const c = fichaMas.res.ciclos[0]; return (
+            <button className="mp-resumen-r" aria-label="Ver los resultados de la parcela" onClick={() => { setCicloP(c.clave); setVista("resultados"); }}>
+              <span><b>{c.nombre}</b><small>{c.porHa != null ? `${fmt(Math.round(c.porHa))} por hectárea` : "sin hectáreas no hay por hectárea"}{c.utilidad != null ? ` · ${c.utilidad >= 0 ? "dejó" : "faltaron"} ${fmt(Math.abs(Math.round(c.utilidad)))}` : ""}{fichaMas.res.ciclos.length > 1 ? ` · y ${fichaMas.res.ciclos.length - 1} ciclo${fichaMas.res.ciclos.length === 2 ? "" : "s"} más` : ""}</small></span>
+              <b>{fmt(Math.round(c.costo))} ›</b></button>); })()}
+        </>}
+        {vista === "resultados" && veResultados && <ResultadosDeLaParcela res={fichaMas?.res} cicloK={cicloP} onCiclo={setCicloP} onVerCiclo={(k) => { setCicloK(k); setSel(null); setPanel("ciclo"); }} />}
+        {vista === "hecho" && <LoHecho linea={fichaMas?.linea || []} conDinero={veDinero || veResultados} onVerTodo={() => (onIrCon ? onIrCon("panel-parcelas", { parcelaId: sel }) : onNav?.("parcelas"))} />}
         {ficha.limite && <div className="mp-nota">Límite: {FUENTES_DE_LIMITE[ficha.limite.fuente].toLowerCase()}{ficha.limite.archivo ? ` (${ficha.limite.archivo})` : ""}{ficha.limite.precisionM != null ? `, ±${ficha.limite.precisionM} m` : ""}, por {ficha.limite.quien || "alguien"} el {DIA(ficha.limite.fecha)}{ficha.limite.anteriores.length ? ` · ${ficha.limite.anteriores.length} trazo(s) anterior(es) guardados` : ""}.</div>}
         <div className="mp-fila" style={{ marginTop: 8 }}>
           {ficha.limite && <button className="mp-pildora activa" aria-label="Ver el satélite de esta parcela" onClick={() => { setSat(true); setDice(""); acercar(ficha.limite.anillo, true); }}>Satélite</button>}
