@@ -63,6 +63,8 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
   const [cicloP, setCicloP] = useState("");                 // el ciclo que se ve en la ficha de la parcela
   const [capa, setCapa] = useState("cultivo");              // qué dice el color de cada parcela (capasMapa.js)
   const [dice, setDice] = useState("");
+  // Un aviso de «ya quedó» no se queda para siempre tapando el mapa: se va solo (tocarlo también lo quita).
+  useEffect(() => { if (!dice) return undefined; const t = setTimeout(() => setDice(""), dice.length > 90 ? 15000 : 8000); return () => clearTimeout(t); }, [dice]);
   const [motivo, setMotivo] = useState(null);               // texto del motivo al quitar un límite
   const [imp, setImp] = useState(null);                     // { archivo, figuras: [{..., parcelaId}], avisos, descartadas }
   const [buscando, setBuscando] = useState(false);
@@ -486,8 +488,8 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
         <div className="mp-nota">{ficha.cultivo.de === "ciclo" ? `Ciclo vigente desde el ${DIA(ficha.desde)}${ficha.ciclos[0]?.fin && ficha.ciclos[0].fin < "2900" ? `, cosecha prevista ${DIA(ficha.ciclos[0].fin)}` : ""}. Lo de abajo es de este ciclo.`
           : ficha.cultivo.de === "anotado" ? "No tiene un ciclo vigente hoy: el cultivo es el anotado en la parcela. Lo de abajo es todo lo registrado."
             : "No tiene ciclo vigente ni cultivo anotado. Lo de abajo es todo lo registrado."}</div>
-        <div className="mp-pildoras" role="tablist" aria-label="Qué ver de la parcela" style={{ margin: "8px 0" }}>
-          {[["resumen", "Resumen"], ...(veResultados ? [["resultados", "Resultados"]] : []), ["hecho", `Lo hecho${fichaMas?.linea.length ? ` (${fichaMas.linea.length})` : ""}`]].map(([k, lb]) =>
+        <div className="mp-pildoras mp-vistas" role="tablist" aria-label="Qué ver de la parcela" style={{ margin: "8px 0" }}>
+          {[["resumen", "Resumen"], ...(veResultados ? [["resultados", "Resultados"]] : []), ["hecho", `Hecho${fichaMas?.linea.length ? ` (${fichaMas.linea.length})` : ""}`]].map(([k, lb]) =>
             <button key={k} role="tab" aria-selected={vista === k} aria-label={k === "hecho" ? "Lo que se ha hecho" : lb} className={`mp-pildora${vista === k ? " activa" : ""}`} onClick={() => setVista(k)}>{lb}</button>)}
         </div>
         {(vista === "resumen" || (vista === "resultados" && !veResultados)) && <>

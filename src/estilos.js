@@ -457,7 +457,12 @@ textarea.inp{min-height:90px;resize:none;}
 .mp-arriba>*{pointer-events:auto;}
 .mp-barra{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:18px;background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--border);box-shadow:0 8px 28px rgba(0,0,0,.35);color:var(--text);}
 .mp-titulo{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;line-height:1.1;}
-.mp-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mp-sub{font-size:12px;color:var(--muted);line-height:1.25;}
+/* Teléfono angosto (309 puntos): que quepan el título y cuántas parcelas tienen límite, sin cortarse. */
+@media(max-width:360px){.mp-barra{gap:6px;padding:7px 8px;}.mp-barra .mp-boton{width:38px;height:38px;}.mp-titulo{font-size:15px;}}
+.mp-vistas{overflow:visible;gap:6px;}
+.mp-vistas .mp-pildora{flex:1 1 0;min-width:0;padding:8px 4px;text-align:center;overflow:hidden;text-overflow:ellipsis;}
+.mp-pagina .leaflet-bottom.leaflet-left .leaflet-control-scale{margin-bottom:22px;}
 .mp-boton{width:42px;height:42px;flex-shrink:0;border-radius:14px;border:1px solid var(--border);background:color-mix(in srgb,var(--surface) 90%,transparent);color:var(--text);font-size:19px;display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
 .mp-boton:disabled{opacity:.5;}
 .mp-boton.mp-plano{border:none;background:transparent;backdrop-filter:none;}
@@ -466,6 +471,11 @@ textarea.inp{min-height:90px;resize:none;}
 .mp-pildora{padding:8px 14px;border-radius:50px;border:1px solid var(--border);background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--text);font-size:13px;font-weight:700;font-family:'Nunito',sans-serif;white-space:nowrap;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
 .mp-pildora.activa{background:var(--accent);border-color:var(--accent);color:#0a1405;}
 .mp-pildora:disabled{opacity:.45;}
+/* Dentro de una hoja el fondo ya es liso: sin desenfoque. Con una lista larga (24 parcelas, 48 botones) el teléfono dejaba la hoja en blanco al deslizar. */
+.mp-hoja .mp-pildora{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface);}
+.mp-hoja .mp-pildora.activa{background:var(--accent);}
+.mp-renglon span.mp-fila{flex-direction:row;flex-shrink:0;gap:6px;}
+.mp-renglon .mp-pildora{padding:8px 11px;}
 .mp-aviso,.mp-dice{padding:10px 14px;border-radius:14px;font-size:13px;line-height:1.35;background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid var(--accent);color:var(--text);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
 .mp-dice{border-color:var(--border);cursor:pointer;}
 .mp-flotan{position:absolute;right:10px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:1000;display:flex;flex-direction:column;gap:8px;}

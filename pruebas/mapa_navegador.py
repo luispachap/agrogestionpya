@@ -160,5 +160,14 @@ with sync_playwright() as p:
     pg2.evaluate("() => { window.__agroMapa.eachLayer(l => { if (l instanceof window.L.CircleMarker && l.getTooltip && l.getTooltip() && String(l.getTooltip().getContent()).includes('PARCELA DOS')) l.fire('click', { latlng: l.getLatLng(), originalEvent: new MouseEvent('click') }); }); }"); pg2.wait_for_timeout(600)
     fe = pg2.locator("[aria-label^='Ficha de']"); tfe = plano(fe.inner_text()) if fe.count() else ""
     caso("en la ficha el encargado ve cómo está y lo que se ha hecho, sin la pestaña de resultados ni dinero", fe.count() == 1 and fe.get_by_role("tab", name="Resultados").count() == 0 and fe.get_by_role("tab", name="Lo que se ha hecho").count() == 1 and "$" not in tfe, tfe[:500])
+    # El teléfono de Luis mide unos 309 puntos de ancho, y con 24 parcelas sin límite la lista se le quedó en blanco (22 dic).
+    g["SEMILLA"]["parcelas"] = [{"id": f"q{i}", "nombre": f"PARCELA {i}", "ranchoId": "r1", "emoji": "🌾"} for i in range(1, 25)]
+    pg3 = abrir(b, "7391", 309); ir(pg3, "mapa")
+    m3 = pg3.evaluate("() => { const s = document.querySelector('.mp-sub'), b = document.querySelector('.mp-barra'); return [s.scrollWidth <= s.clientWidth + 1, s.innerText, b.getBoundingClientRect().right <= innerWidth]; }")
+    caso("en un teléfono angosto el encabezado dice entero cuántas parcelas tienen límite", m3[0] and "0 de 24 parcelas con límite" in m3[1] and m3[2], m3)
+    pg3.get_by_label("Parcelas sin límite").click(); pg3.wait_for_timeout(300)
+    r3 = pg3.evaluate("""() => { const h = document.querySelector('.mp-hoja'), f = h.querySelector('.mp-renglon'), bs = [...f.querySelectorAll('button')].map(x => x.getBoundingClientRect()), n = f.querySelector('b').getBoundingClientRect();
+      return { juntos: Math.abs(bs[0].top - bs[1].top) < 2, caben: bs[1].right <= innerWidth && n.right <= bs[0].left, sinDesenfoque: [...h.querySelectorAll('.mp-pildora')].every(x => getComputedStyle(x).backdropFilter === 'none'), cuantos: h.querySelectorAll('.mp-renglon').length, ancho: document.documentElement.scrollWidth <= innerWidth }; }""")
+    caso("la lista de las 24 sin límite cabe: los dos botones en un renglón, sin desenfoque que la deje en blanco al deslizar", r3["juntos"] and r3["caben"] and r3["sinDesenfoque"] and r3["cuantos"] == 24 and r3["ancho"], r3)
     b.close()
 print(f"\n{sum(res)}/{len(res)} pasan"); sys.exit(0 if all(res) else 1)

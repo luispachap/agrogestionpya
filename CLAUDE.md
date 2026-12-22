@@ -937,7 +937,7 @@ Usuarios reales de la app:
   prueba). Lo que no se sabe se dice y va en gris: sin hectáreas no hay «por hectárea», sin báscula con precio ni ventas no se
   dice que dejó ni que faltó, y un ciclo capturado a medias lo avisa. Verde = lo que valió pasa del costo; rojo = no alcanzó
   (es un hecho, no una orden: no dice qué hacer, hay prueba). No escribe nada. `useRenglonesConCiclo(data, si)`: quien no ve
-  resultados no hace la cuenta. Recorrido: `mapa_navegador` (41).
+  resultados no hace la cuenta. Recorrido: `mapa_navegador` (43), que también mide la lista de sin límite y el encabezado en un teléfono de 309 puntos (22 dic: con 24 parcelas la hoja se le quedó en blanco a Luis; dentro de una hoja las píldoras van sin desenfoque).
 - **LA FACTURA EN LA CONVERSACIÓN (9 dic).** Un XML de CFDI adjunto en Mensajes se abre en el aparato (`leerPapel` con
   `textoArchivo`, sin IA) y viaja como `m.papel.lectura` (chat.js lo trata igual que la foto leída; `deQue:
   "archivo"`): sale la propuesta del gasto con total, proveedor, fecha y folio, y al confirmar queda el gasto con
