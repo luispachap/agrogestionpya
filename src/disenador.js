@@ -75,7 +75,9 @@ function porConcepto(r) {
   if (!partes.length) return [{ ...r, _concepto: { clave: "otros", nombre: "Gastos", orden: "3" } }];
   const suma = sumarDinero(...partes.map(x => x.v)), resto = sumarDinero(r.monto, -suma);
   if (resto) partes[partes.length - 1].v = sumarDinero(partes[partes.length - 1].v, resto);
-  return partes.map(x => ({ ...r, monto: x.v, que: { [x.k]: x.v }, _concepto: { clave: x.k, nombre: x.n, orden: String(x.i) } }));
+  // Las jornadas van con la mano de obra y lo aplicado con los insumos, UNA vez: si cada parte los llevara, saldrían dobles.
+  const conJ = partes.some(x => x.k === "manoDeObra") ? "manoDeObra" : partes[0].k, conI = partes.some(x => x.k === "insumos") ? "insumos" : partes[0].k;
+  return partes.map(x => ({ ...r, monto: x.v, que: { [x.k]: x.v }, jornadas: x.k === conJ ? r.jornadas : 0, insumos: x.k === conI ? r.insumos : [], _concepto: { clave: x.k, nombre: x.n, orden: String(x.i) } }));
 }
 
 export const DISENO_INICIAL = { periodo: "anio", desde: "", hasta: "", agrupar: ["ciclo", "actividad"], detalle: "grupos", conceptos: false, incluir: "todo",

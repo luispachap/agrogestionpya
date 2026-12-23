@@ -198,8 +198,8 @@ function Valuacion({ eventos, hoy, abierto, abre }) {
   const tabla = (x, etiqueta) => <div style={{ overflowX: "auto" }}><table className="pos-val" aria-label={etiqueta}>
     <thead><tr><th></th>{M.map(k => <th key={k}>{col[k]}</th>)}</tr></thead>
     <tbody>
-      {[["Inventario inicial", "inventarioInicial"], ["+ Compras", "compras"], ["+ Sobrantes de conteo", "sobrantes"], ["= Disponible", "disponible", true], ["− Inventario final", "inventarioFinal"], ["− Mermas y faltantes", "mermas"], ["= Costo de lo vendido", "costoVentas", true]]
-        .filter(([, c]) => c !== "sobrantes" || M.some(k => x[k].sobrantes)).map(([lb, c, f]) => <tr key={c} className={f ? "fuerte" : ""}><td>{lb}</td>{M.map(k => <td key={k}>{fmt(x[k][c])}</td>)}</tr>)}
+      {[["Inventario inicial", "inventarioInicial"], ["+ Compras", "compras"], ["+ Sobrantes de conteo", "sobrantes"], ["± Redondeo del promedio a centavos", "redondeo"], ["= Disponible", "disponible", true], ["− Inventario final", "inventarioFinal"], ["− Mermas y faltantes", "mermas"], ["= Costo de lo vendido", "costoVentas", true]]
+        .filter(([, c]) => !["sobrantes", "redondeo"].includes(c) || M.some(k => x[k][c])).map(([lb, c, f]) => <tr key={c} className={f ? "fuerte" : ""}><td>{lb}</td>{M.map(k => <td key={k}>{fmt(x[k][c])}</td>)}</tr>)}
       <tr><td>Ventas</td>{M.map(k => <td key={k}>{fmt(x[k].utilidad + x[k].costoVentas)}</td>)}</tr>
       <tr className="fuerte"><td>Utilidad bruta</td>{M.map(k => <td key={k}>{fmt(x[k].utilidad)}</td>)}</tr>
     </tbody></table></div>;

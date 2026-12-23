@@ -20,9 +20,10 @@ import PapelDeBodega from "./PapelDeBodega.jsx";
 import ResumenRapido from "./ResumenRapido.jsx";
 import ReporteDeLaBodega from "./ReporteBodega.jsx";
 import { ordenDeCobranza } from "../resumenBodega.js";
+import { facturaDeVentas } from "../facturasBodega.js";
 import { gruposDeVenta, grupoDelArticulo, varianteDelArticulo, origenPara, articuloPara, preciosPorCalibre, nombreDeVenta } from "../gruposBodega.js";
 import { historicoDeLaBodega } from "../respaldoPos.js";
-import { catalogoDeBodega, categoriasDeBodega, guardarProducto, preciosDelDia, ponerPrecio, historialDePrecios, precioEn, clientesDeBodega, guardarCliente, leerDiferencia, diferenciaEnPalabras, renglonDe, prepararVenta, cancelarVenta, ventasDe, resumenDeVentas, masVendidos, loDeSiempre, clientesParaVender, ticketDe, negocioDe, guardarNegocio, CLASES, FORMAS_DE_PAGO, POR_COBRAR, CLIENTE_GENERAL, DIFERENCIAS_RAPIDAS, cuentasPorCobrar, avisoDeLoDeAntes, cobrar, ventasPorEntregar, entregar, enReparto, repartidores, regresoDelReparto, REGRESOS, registrarGasto, ultimoGasto, quitarCategoria, categoriasQuitadas, gastosDe, categoriasDeGasto, resumenDeGastos, retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO, proveedoresDeBodega, guardarProveedor, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, pagosAProveedoresDe, recibirDelRancho, ajustarExistencia, contarExistencia, existenciasDeBodega, movimientosDe, margenDe, PAGOS_DE_COMPRA, MEDIOS_DE_PAGO_A_PROVEEDOR, CAUSAS_DE_AJUSTE, corregirFormaDePago, reporteDelDia, reciboDeCompra } from "../bodega.js";
+import { catalogoDeBodega, cobrosDe, categoriasDeBodega, guardarProducto, preciosDelDia, ponerPrecio, historialDePrecios, precioEn, clientesDeBodega, guardarCliente, leerDiferencia, diferenciaEnPalabras, renglonDe, prepararVenta, cancelarVenta, ventasDe, resumenDeVentas, masVendidos, loDeSiempre, clientesParaVender, ticketDe, negocioDe, guardarNegocio, CLASES, FORMAS_DE_PAGO, POR_COBRAR, CLIENTE_GENERAL, DIFERENCIAS_RAPIDAS, cuentasPorCobrar, avisoDeLoDeAntes, cobrar, ventasPorEntregar, entregar, enReparto, repartidores, regresoDelReparto, REGRESOS, registrarGasto, ultimoGasto, quitarCategoria, categoriasQuitadas, gastosDe, categoriasDeGasto, resumenDeGastos, retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO, proveedoresDeBodega, guardarProveedor, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, pagosAProveedoresDe, recibirDelRancho, ajustarExistencia, contarExistencia, existenciasDeBodega, movimientosDe, margenDe, PAGOS_DE_COMPRA, MEDIOS_DE_PAGO_A_PROVEEDOR, CAUSAS_DE_AJUSTE, corregirFormaDePago, reporteDelDia, reciboDeCompra } from "../bodega.js";
 
 // Quién vende y cambia precios: la administración y quien manda en la bodega. Los demás, si la ven, sólo leen.
 export const vendeEnBodega = (session) => ["admin", "bodega"].includes(session?.role);
@@ -354,8 +355,10 @@ function Ventas({ eventos, hoy, add, upd, sello, session, puede, negocio }) {
     if (c.ok) { add("eventos", c.evento); setForma(null); } else avisar(c.dice);
   };
   const cancelar = async (venta) => {
-    const motivo = await pedirTexto(`¿Por qué se cancela el ticket ${venta.folio}? Queda escrito con tu nombre; la venta no se borra.`); if (!motivo || !motivo.trim()) return;
-    const x = cancelarVenta(venta._evento, { motivo, quien: quienDe(session), cuando: new Date().toISOString() });
+    const previo = cancelarVenta(venta._evento, { eventos, motivo: "por decir", quien: quienDe(session), cuando: new Date().toISOString() }); if (!previo.ok) { avisar(previo.dice); return; }
+    const factura = facturaDeVentas(eventos).get(venta.id);
+    const motivo = await pedirTexto(`${factura ? `OJO: este ticket ya está en una factura ${factura.estado === "hecha" ? "hecha" : "pedida"}; avísale a quien factura. ` : ""}¿Por qué se cancela el ticket ${venta.folio}? Queda escrito con tu nombre; la venta no se borra.`); if (!motivo || !motivo.trim()) return;
+    const x = cancelarVenta(venta._evento, { eventos, motivo, quien: quienDe(session), cuando: new Date().toISOString() });
     if (x.ok) upd("eventos", x.evento); else avisar(x.dice);
   };
   const porEntregar = new Set(ventasPorEntregar(eventos).map(x => x.id));
@@ -409,7 +412,26 @@ function ReporteDelDia({ eventos, hoy }) {
 }
 
 // ── Por cobrar ──────────────────────────────────────────────────────────────
-function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice }) {
+// LO QUE SE HA COBRADO (22 dic): un cobro mal capturado no tenía dónde cancelarse. Se cancela con su porqué, se queda
+// tachado y lo que tapaba se vuelve a deber.
+function CobrosRecientes({ eventos, hoy, puede, cancelarHecho }) {
+  const [abierto, setAbierto] = useState(false), [todos, setTodos] = useState(false);
+  const lista = useMemo(() => cobrosDe(eventos, { desde: sumarDias(hoy, -60) }).reverse(), [eventos, hoy]);
+  if (!lista.length) return null;
+  return <div className="card" aria-label="Cobros recientes">
+    <button className="acc-link" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>{abierto ? "Ocultar los cobros" : `Ver los cobros de los últimos 60 días (${lista.length})`}</button>
+    {abierto && <>
+      <div className="text-xs text-muted">Si un cobro se anotó mal, se cancela y sus notas se vuelven a deber.</div>
+      {(todos ? lista : lista.slice(0, 15)).map(c => <div key={c.id} style={{ borderTop: "1px solid var(--border)", padding: "6px 0" }}>
+        <div className="flex-b text-sm" style={c.cancelado ? { textDecoration: "line-through", opacity: .6 } : undefined}><span>{c.cliente} · {MEDIOS_DE_COBRO[c.medio]}</span><b>{fmt(c.monto)}</b></div>
+        <div className="flex-b text-xs text-muted" style={{ gap: 8 }}><span>{diaConNombre(c.fecha)} · {(c.partes || []).map(p => p.folio).join(", ")} · {c.quien}{c.cancelado ? ` · Cancelado: ${c.motivo}` : ""}</span>
+          {puede && !c.cancelado && <button className="btn btn-sm" style={{ width: "auto" }} aria-label={`Cancelar el cobro a ${c.cliente} de ${fmt(c.monto)}`} onClick={() => cancelarHecho(c._evento, `el cobro de ${fmt(c.monto)} a ${c.cliente}`)}>Cancelar</button>}</div>
+      </div>)}
+      {!todos && lista.length > 15 && <button className="acc-link" onClick={() => setTodos(true)}>Ver los {lista.length}</button>}
+    </>}
+  </div>;
+}
+function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }) {
   const [orden, setOrden] = useState("antiguedad");
   const cuentas = ordenDeCobranza(cuentasPorCobrar(eventos, hoy), orden), total = cuentas.reduce((s, c) => sumarDinero(s, c.debe), 0);
   const aviso = avisoDeLoDeAntes(eventos)?.dice || "";
@@ -440,7 +462,7 @@ function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice })
     </div>)}
     {dice && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
   </div>;
-  if (!cuentas.length) return <>{enRepartoCard}<div className="card"><div className="text-sm">Nadie debe nada: no hay notas a crédito ni pendientes de pago.</div></div></>;
+  if (!cuentas.length) return <>{enRepartoCard}<div className="card"><div className="text-sm">Nadie debe nada: no hay notas a crédito ni pendientes de pago.</div></div><CobrosRecientes {...{ eventos, hoy, puede, cancelarHecho }} /></>;
   return (<>
     {enRepartoCard}
     {aviso && <div className="card" role="note" aria-label="Lo de antes por poner al día" style={{ borderLeft: "4px solid var(--gold)" }}><div className="text-sm">{aviso}</div></div>}
@@ -462,6 +484,7 @@ function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice })
             <div className="flex" style={{ gap: 6, marginTop: 6 }}><button className="btn btn-sm" onClick={() => { setF(null); setDice(""); }}>No</button><button className="btn btn-accent" onClick={guardar_}>Guardar el cobro</button></div></div>
         </div>}
       </div>; })}
+    <CobrosRecientes {...{ eventos, hoy, puede, cancelarHecho }} />
   </>);
 }
 

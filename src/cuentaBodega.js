@@ -65,6 +65,10 @@ export function costoDelRanchoEn(costos = [], llave, fecha) {
 // Lo que de una venta es producto del rancho.
 const delRanchoEn = (v) => (v.renglones || []).filter(r => r.clase === "rancho").reduce((s, r) => sumarDinero(s, r.importe), 0);
 
+// Lo del rancho que ya se cobró de una venta cuando se lleva pagado `pagado`. Cada abono es la DIFERENCIA contra lo que ya
+// iba: así, al terminar de pagar, la suma de los abonos es exacta lo del rancho (redondear cada abono dejaba centavos).
+const suyoCobrado = (v, pagado) => !(v.total > 0) ? 0 : pagado >= v.total - 0.004 ? delRanchoEn(v) : centavos(pagado * delRanchoEn(v) / v.total);
+
 export const CLASES_DE_CUENTA = {
   inicial: "Saldo con que se empezó (del programa anterior)",
   cobrado: "Cobrado por producto del rancho",
@@ -85,10 +89,11 @@ export function cuentaConElRancho(eventos = [], { hasta = "" } = {}) {
     if (deContado && suyo > 0) pon(v.fecha, "cobrado", suyo, `Venta ${v.folio} · ${v.cliente}`, `${v.id}|c`);
     if (v.formaPago === "transferencia") pon(v.fecha, "transferencia", -v.total, `Venta ${v.folio} · ${v.cliente}`, `${v.id}|t`);
   }
+  const llevan = new Map();
   for (const c of cobrosDe(eventos)) {
     if (c.cancelado) continue;
     let suyo = 0;
-    for (const p of c.partes || []) { const v = porId.get(p.ventaId); if (!v || !(v.total > 0)) continue; suyo = sumarDinero(suyo, centavos(p.monto * delRanchoEn(v) / v.total)); }
+    for (const p of c.partes || []) { const v = porId.get(p.ventaId); if (!v || !(v.total > 0)) continue; const antes = llevan.get(v.id) || 0, ya = sumarDinero(antes, p.monto); llevan.set(v.id, ya); suyo = sumarDinero(suyo, suyoCobrado(v, ya), -suyoCobrado(v, antes)); }
     if (suyo > 0) pon(c.fecha, "cobrado", suyo, `Cobro a ${c.cliente}`, `${c.id}|c`);
     if (c.medio === "transferencia") pon(c.fecha, "transferencia", -c.monto, `Cobro a ${c.cliente}`, `${c.id}|t`);
   }
@@ -118,7 +123,7 @@ export function cuentaConElRancho(eventos = [], { hasta = "" } = {}) {
   for (const v of ventas) {
     if (v.formaPago === "efectivo" || v.formaPago === "transferencia" || !(v.total > 0) || !enRango(v.fecha, "", hasta)) continue;
     const falta = sumarDinero(v.total, -(cobradoA.get(v.id) || 0));
-    if (falta > 0.004) porCobrar = sumarDinero(porCobrar, centavos(falta * delRanchoEn(v) / v.total));
+    if (falta > 0.004) porCobrar = sumarDinero(porCobrar, delRanchoEn(v), -suyoCobrado(v, sumarDinero(v.total, -falta)));
   }
   return { saldo, por, movimientos: movs, porCobrarDelRancho: porCobrar, aparte };
 }
@@ -187,7 +192,7 @@ export function porCanal({ eventos = [], ingresos = [], desde = "", hasta = "" }
     const suyo = delRanchoEn(v); if (!(suyo > 0)) continue;
     importe = sumarDinero(importe, suyo); kilos += (v.renglones || []).filter(r => r.clase === "rancho").reduce((s, r) => s + r.kilos, 0);
     if (v.formaPago === "efectivo" || v.formaPago === "transferencia") esperas.push(0);
-    else { const falta = sumarDinero(v.total, -(cobrado.get(v.id) || 0)); if (falta > 0.004) porCobrar = sumarDinero(porCobrar, centavos(falta * suyo / v.total)); else esperas.push(Math.max(0, dias(v.fecha, ultimoCobro.get(v.id) || v.fecha))); }
+    else { const falta = sumarDinero(v.total, -(cobrado.get(v.id) || 0)); if (falta > 0.004) porCobrar = sumarDinero(porCobrar, suyo, -suyoCobrado(v, sumarDinero(v.total, -falta))); else esperas.push(Math.max(0, dias(v.fecha, ultimoCobro.get(v.id) || v.fecha))); }
   }
   const delRancho = ingresos.filter(i => i.fecha && enRango(i.fecha, desde, hasta));
   const cantidad = delRancho.reduce((s, i) => s + (Number(i.cantidad) > 0 ? Number(i.cantidad) : 0), 0);

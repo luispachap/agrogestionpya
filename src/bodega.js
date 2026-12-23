@@ -248,9 +248,13 @@ export function prepararVenta({ eventos = [], renglones = [], clienteId = CLIENT
 }
 
 // Una venta no se borra: se cancela con motivo (y queda a la vista, tachada).
-export function cancelarVenta(evento, { motivo, quien, cuando }) {
+// Con abonos no se cancela: ese dinero ya entró y se quedaría sin dueño (ni es de la nota ni se le debe). Primero se
+// cancela el cobro, y ahí se dice qué pasó con el dinero.
+export function cancelarVenta(evento, { eventos = [], motivo, quien, cuando }) {
   if (!evento || evento.tipo !== T_VENTA) return { ok: false, dice: "Eso no es una venta." };
   if (!estaVigente(evento)) return { ok: false, dice: "Esa venta ya estaba cancelada." };
+  const abonado = cobradoPorVenta(eventos).get(evento.id) || 0;
+  if (abonado > 0.004) return { ok: false, dice: `De ese ticket ya se cobraron $${abonado}: primero cancela ese cobro (en Por cobrar, «Ver los cobros») y luego la venta.` };
   if (limpio(motivo).length < 3) return { ok: false, dice: "Falta por qué se cancela." };
   return cancelarEvento(evento, { motivo: limpio(motivo), quien, cuando });
 }

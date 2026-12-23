@@ -241,3 +241,12 @@ subir el ritmo. Las muestras de antes, sin origen, no se le pegan a ninguno.
 tendencia ("la calidad bajó de 95% a 88%, ibas a ritmo alto") pero **nunca ordena**
 "sube el ritmo". Su criterio de experto ve cosas que la app no. Si la app manda y
 se equivoca, pierde la confianza de todos.
+
+**REVISIÓN A FONDO DE LAS CUENTAS (22 dic; `src/cuentasDeLaBodega.test.js`: semanas inventadas al azar donde la caja, los
+kilos, el crédito, la valuación y la cuenta con el rancho cuadran entre sí).** Lo que se corrigió:
+- Un cobro mal capturado ya se puede cancelar: Por cobrar → «Ver los cobros» (antes la app mandaba a cancelarlo y no había dónde).
+- Una venta con abonos no se cancela hasta cancelar su cobro: si no, ese dinero se quedaba sin dueño. Si el ticket ya está en
+  una factura, se avisa.
+- Lo del rancho en cada abono es la diferencia contra lo que ya iba: al terminar de pagar suma exacto (antes, centavos de más o menos).
+- Valuación: lo vendido antes de anotar la compra ya no se queda además en el inventario final; y el redondeo del promedio a
+  centavos sale en su renglón (antes decía «no cuadra» sin que nada estuviera mal).
