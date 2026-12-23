@@ -32,10 +32,10 @@ SEMILLA = {
 def sembrar(pg):
     # Se espera a que la app haya abierto DE VERDAD antes de sembrar: con un tiempo fijo, en una máquina lenta la app podía
     # escribir su cajón vacío encima de lo sembrado (22 dic: falló una vez en la batería y nunca al repetirlo).
-    pg.goto(URL); pg.locator(".login-sheet input").first.wait_for(timeout=60000); pg.wait_for_timeout(1200)
+    pg.goto(URL); pg.locator("#root > *").first.wait_for(state="attached", timeout=60000); pg.wait_for_timeout(1200)
     pg.evaluate("""s => { const d = JSON.parse(localStorage.getItem('agro_v8:local') || '{}');
         localStorage.clear(); localStorage.setItem('agro_v8:local', JSON.stringify({ ...d, ...JSON.parse(s) })); }""", json.dumps(SEMILLA))
-    pg.reload(); pg.locator(".login-sheet input").first.wait_for(timeout=60000); pg.wait_for_timeout(1200)
+    pg.reload(); pg.locator("#root > *").first.wait_for(state="attached", timeout=60000); pg.wait_for_timeout(1200)
 def entrar(pg, tarjeta, clave):
     # Ya no se escoge perfil: se escribe el PIN (o el correo) y la app sabe quién es. `tarjeta` sólo dice qué se espera.
     if tarjeta == "Externo": pg.get_by_role("button", name="Soy externo y no tengo PIN").click()
