@@ -119,7 +119,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
     «quitar» la cancela con motivo.
   - **Ficha**: `nombreCompleto` y `correo` (el `nombre` sigue siendo como se le dice, y es el que casa con la raya).
   - **`src/pagare.js` + `<Pagare>` (Personal → Préstamos → «Pagaré para firmar»)**: arma el papel con lo registrado y lo
-    que se escribe al imprimir (a la orden de quién y lugar se recuerdan en el aparato, `LLAVES.pagare`; vencimiento
+    que se escribe al imprimir (`inicioDelPagare`, Migue 23 dic: a la orden de quién empieza en el primer titular de Socios o el último titular usado,
+    con los demás y la sociedad escrita a mano como botones; el lugar, siempre en `LUGAR_HABITUAL`; vencimiento
     vacío = a la vista; por lo entregado o por lo que falta). No guarda nada, no cambia el préstamo, no lleva intereses,
     y el abono por semana va APARTE como control interno (dentro lo volvería una promesa con condiciones). Nombres
     reales de a quién se le paga nunca en el código.

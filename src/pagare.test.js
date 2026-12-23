@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pagareDe, fechaEnPalabras } from "./pagare.js";
+import { pagareDe, fechaEnPalabras, inicioDelPagare, LUGAR_HABITUAL } from "./pagare.js";
 
 const prestamo = { id: "pr1766400000000ab12cd", monto: 5000, abonado: 1500, autorizacion: { abonoSemanal: 500 } };
 const persona = { id: "t1", nombre: "Chuy", nombreCompleto: "Jesús Inventado Prueba" };
@@ -38,3 +38,14 @@ test("el_abono_por_semana_va_aparte_y_no_dentro_del_texto_del_pagare", () => {
   assert.doesNotMatch(r.pagare.texto, /semana|abono/i);
 });
 test("la_fecha_en_palabras_no_inventa", () => { assert.equal(fechaEnPalabras("no"), ""); assert.equal(fechaEnPalabras("2027-01-05"), "5 de enero de 2027"); });
+test("el_pagare_empieza_con_el_primer_titular_y_el_lugar_de_siempre_y_la_sociedad_escrita_queda_de_opcion", () => {
+  const titulares = [{ id: "t1797488542062b", nombre: "Hijo Inventado" }, { id: "t1797488502743a", nombre: "Papá Inventado" }];
+  const a = inicioDelPagare({ titulares });
+  assert.equal(a.beneficiario, "Papá Inventado"); assert.equal(a.lugar, LUGAR_HABITUAL);
+  const b = inicioDelPagare({ titulares, recordado: { beneficiario: "Sociedad Inventada SPR", lugar: "Otro lado" } });
+  assert.deepEqual(b.opciones, ["Papá Inventado", "Hijo Inventado", "Sociedad Inventada SPR"]);
+  assert.equal(b.beneficiario, "Papá Inventado", "un nombre escrito una vez no se vuelve el de siempre"); assert.equal(b.lugar, LUGAR_HABITUAL);
+  const c = inicioDelPagare({ titulares, recordado: { beneficiario: "Hijo Inventado", escritos: b.escritos } });
+  assert.equal(c.beneficiario, "Hijo Inventado"); assert.ok(c.opciones.includes("Sociedad Inventada SPR"), "la sociedad no se pierde al usar otro");
+  assert.equal(inicioDelPagare({}).beneficiario, "", "sin titulares no se inventa a nadie");
+});

@@ -18,6 +18,17 @@ const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "
 export const fechaEnPalabras = (f) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(f || "")); return m ? `${Number(m[3])} de ${MESES[Number(m[2]) - 1]} de ${m[1]}` : ""; };
 
 // `importe`: "entregado" (lo que se le dio) o "saldo" (lo que falta hoy). `vence` vacío = a la vista.
+// CON QUÉ EMPIEZA EL PAPEL (Migue, 23 dic: «que el lugar y a quién se le debe se pongan en automático, y si se quiere
+// cambiar se cambie»). Los nombres salen de los titulares de Socios, en el orden en que se registraron (el primero es el
+// de siempre), más lo que se haya escrito a mano en este aparato (p. ej. la sociedad). El último titular usado se repite;
+// un nombre escrito a mano queda de opción, pero no se vuelve el de siempre. El lugar empieza siempre en el habitual.
+export const LUGAR_HABITUAL = "Palmira, Fresnillo, Zacatecas";
+export function inicioDelPagare({ titulares = [], recordado = {} } = {}) {
+  const alta = (t) => Number(/\d{13}/.exec(t.id || "")?.[0] || 0);
+  const nombres = [...titulares].filter(t => t && !t.cancelado && limpio(t.nombre)).sort((a, b) => alta(a) - alta(b)).map(t => limpio(t.nombre));
+  const usado = limpio(recordado.beneficiario), escritos = [...new Set([usado, ...(recordado.escritos || []).map(limpio)])].filter(n => n && !nombres.includes(n)).slice(0, 3);
+  return { opciones: [...new Set([...nombres, ...escritos])], escritos, beneficiario: nombres.includes(usado) ? usado : nombres[0] || usado, lugar: LUGAR_HABITUAL };
+}
 export function pagareDe({ prestamo, persona, beneficiario, lugar, vence = "", domicilio = "", importe = "entregado", hoy } = {}) {
   if (!prestamo) return { ok: false, dice: "Falta decir de qué préstamo." };
   const monto = importe === "saldo" ? Math.max(0, Math.round(((Number(prestamo.monto) || 0) - (Number(prestamo.abonado) || 0)) * 100) / 100) : Number(prestamo.monto) || 0;

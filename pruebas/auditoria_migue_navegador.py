@@ -22,6 +22,7 @@ H = [{"desde": "2026-01-01", "sueldo_dia": 400, "anterior": 400}]
 t["trabajadores"] = {i: {"id": i, "nombre": n, "pin": pin, "datos": {"categoria": "jornalero", "sueldo_dia": 400, "historialSueldo": H, **E}, "actualizado": V} for i, n, pin in (("t-ana", "ANA INVENTADA", "4101"), ("t-beto", "BETO INVENTADO", "4102"), ("t-caro", "CARO INVENTADA", "4103"))}
 # Lo que ya se había hecho en la parcela rentada y por quien ya no está: tiene que seguir contando.
 t["actividades"] = {"a1": {"id": "a1", "parcela_id": "p2", "fecha": "2026-11-10", "tipo": "Deshierbe", "datos": {"registradoPor": {"tipo": "planta", "id": "t-beto"}, "horas_trab": 8, "insumos": [], "costoMO": 400, "costoMaq": 0, "costoInsumos": 0, "costoTotal": 400, **E}, "actualizado": V}}
+t["titulares"] = {i: {"id": i, "nombre": n, "datos": E, "actualizado": V} for i, n in (("t1763000000001aaa", "PAPÁ INVENTADO"), ("t1763000000002bbb", "HIJO INVENTADO"))}
 t["prestamos"] = {"pr1763000000000ab12cd": {"id": "pr1763000000000ab12cd", "trabajador_id": "t-ana", "monto": 3000, "abonado": 500, "estado": "activo", "fecha": "2026-11-05", "datos": {"motivo": "Préstamo de prueba", **E}, "actualizado": V}}
 ir = lambda pg, p: (pg.evaluate("p => window.__agroIr(p)", "home"), pg.wait_for_timeout(250), pg.evaluate("p => window.__agroIr(p)", p), pg.wait_for_timeout(700))
 cuerpo = lambda pg: plano(pg.locator("body").inner_text())
@@ -120,7 +121,11 @@ with sync_playwright() as p:
     # ══ 4 · El pagaré ══
     ir(A, "personal"); A.get_by_role("button", name=re.compile("Préstamos", re.I)).first.click(); A.wait_for_timeout(500)
     A.get_by_label("Pagaré del préstamo de ANA INVENTADA").click(); A.wait_for_timeout(300)
-    A.get_by_role("button", name="Ver el pagaré").click(); A.wait_for_timeout(300)
+    caso("el pagaré ya trae a la orden de quién (el primer titular de Socios) y el lugar de siempre", A.get_by_label("A la orden de").input_value() == "PAPÁ INVENTADO" and A.get_by_label("Lugar del pagaré").input_value() == "Palmira, Fresnillo, Zacatecas", [A.get_by_label("A la orden de").input_value(), A.get_by_label("Lugar del pagaré").input_value()])
+    A.get_by_role("button", name="HIJO INVENTADO").click()
+    caso("con un toque se cambia a otro titular", A.get_by_label("A la orden de").input_value() == "HIJO INVENTADO")
+    if FOTOS: A.get_by_label("Datos del pagaré").screenshot(path=f"{FOTOS}/pagare-datos.png")
+    A.get_by_label("A la orden de").fill(""); A.get_by_role("button", name="Ver el pagaré").click(); A.wait_for_timeout(300)
     caso("el pagaré no se hace sin decir a la orden de quién", "a la orden de quién" in cuerpo(A) and A.get_by_label("Pagaré para firmar").count() == 0, cuerpo(A)[-300:])
     A.get_by_label("A la orden de").fill("RANCHO DE PRUEBA"); A.get_by_label("Lugar del pagaré").fill("Pueblo Inventado, Zacatecas")
     A.get_by_role("button", name="Ver el pagaré").click(); A.wait_for_timeout(500)
@@ -134,7 +139,7 @@ with sync_playwright() as p:
     caso("hacer el pagaré no cambia el préstamo ni crea ningún registro", pr.get("monto") == 3000 and pr.get("abonado") == 500 and A.evaluate(COLA) == 0, [pr, A.evaluate(COLA)])
     A.reload(); A.wait_for_timeout(3500); ir(A, "personal"); A.get_by_role("button", name=re.compile("Préstamos", re.I)).first.click(); A.wait_for_timeout(400)
     A.get_by_label("Pagaré del préstamo de ANA INVENTADA").click(); A.wait_for_timeout(300)
-    caso("a la orden de quién y el lugar se recuerdan en el aparato para el siguiente", A.get_by_label("A la orden de").input_value() == "RANCHO DE PRUEBA" and A.get_by_label("Lugar del pagaré").input_value() == "Pueblo Inventado, Zacatecas")
+    caso("el siguiente empieza otra vez con el de siempre, y lo escrito a mano (la sociedad) queda de botón", A.get_by_label("A la orden de").input_value() == "PAPÁ INVENTADO" and A.get_by_role("button", name="RANCHO DE PRUEBA").count() == 1 and A.get_by_label("Lugar del pagaré").input_value() == "Palmira, Fresnillo, Zacatecas")
     # ══ 5 · Regresa la parcela; y todo subió ══
     ir(A, "parcelas"); A.get_by_label("Volver a trabajar PARCELA RENTADA").click(); A.wait_for_timeout(500)
     p2 = [x for x in datos(A)["parcelas"] if x["id"] == "p2"][0]
