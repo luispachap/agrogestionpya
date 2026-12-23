@@ -25,7 +25,7 @@
 // ════════════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, reglasDe, negado } from "./eventos.js";
 import { jornadasDe } from "./checador.js";
-import { sueldoVigente, repartirDinero, multiplicarDinero, sumarDinero, diaDeLaSemana } from "./calculos.js";
+import { sueldoVigente, repartirDinero, multiplicarDinero, sumarDinero, diaDeLaSemana, diaConNombre } from "./calculos.js";
 
 export const TIPO_ASIGNACION = "asignacion";
 export const TIPO_FIN = "fin_asignacion";
@@ -96,12 +96,32 @@ export const AJUSTES = {
   // Checar desde el teléfono propio (src/gps.js). PROVISIONALES: falta probarlo en campo y validarlo con Miguel.
   gps_radio_m: { defecto: 300, minimo: 50, maximo: 5000, nombre: "Checar desde el teléfono · qué tan cerca del rancho (metros) cuenta como «en el rancho» (provisional)" },
   gps_precision_m: { defecto: 100, minimo: 10, maximo: 1000, nombre: "Checar desde el teléfono · con qué precisión del GPS (metros) la marca se acepta sin revisar (provisional)" },
-  cortes_dia: { defecto: "tres", opciones: { tres: "Tres cortes: 7–10, 10–13 y 14–17", dos: "Dos cortes: 7–12 y 13–17", cuatro: "Cuatro cortes: 7–9:30, 9:30–12, 13–15 y 15–17" }, nombre: "Tabla por cortes · cuántos cortes tiene el día (provisional: falta validarlo con Miguel)" },
+  cortes_dia: { defecto: "tres", opciones: { tres: "Tres cortes: 7–10, 10–13 y 14–17", dos: "Dos cortes: 7–12 y 13–17", cuatro: "Cuatro cortes: 7–9:30, 9:30–12, 13–15 y 15–17" }, nombre: "Tabla por cortes · el horario del día (se cambia en la misma tabla)" },
 };
 export function ajusteVigente(eventos, clave) {
   const def = AJUSTES[clave];
   const ultimo = vigentes(eventos).filter(e => e.tipo === TIPO_AJUSTE && e.datos.clave === clave).sort((a, b) => a.cuando.localeCompare(b.cuando)).pop();
   return ultimo ? { valor: ultimo.datos.valor, evento: ultimo.id, por: ultimo.quien?.nombre || "", desde: ultimo.cuando } : { valor: def?.defecto, evento: null, por: "", desde: null };
+}
+// El horario escrito a mano: «07:00-10:00,11:00-15:00,16:00-18:30». Devuelve los cortes, o por qué no se puede.
+export function leerHorario(valor) {
+  const l = String(valor || "").split(",").map(x => x.split("-")), hora = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!l.length || l.some(p => p.length !== 2 || !hora.test(p[0]) || !hora.test(p[1]))) return { ok: false, dice: "A cada corte le falta su hora de inicio y de fin." };
+  if (l.length > 6) return { ok: false, dice: "Son demasiados cortes: máximo seis." };
+  if (l.some(([a, b]) => a >= b)) return { ok: false, dice: "Un corte termina antes de empezar: revisa las horas." };
+  if (l.some(([a], i) => i > 0 && a < l[i - 1][1])) return { ok: false, dice: "Dos cortes se enciman: cada uno empieza cuando acaba el de antes, o después." };
+  return { ok: true, cortes: l.map(([desde, hasta], i) => ({ id: `c${i + 1}`, desde, hasta })) };
+}
+// EL HORARIO DEL DÍA, DESDE UN DÍA (Migue, 22 dic: «la jornada ahorita es de 7 a 10, 11 a 15 y 16 a 18:30»). Cambia por
+// temporada: por eso se escribe y empieza a contar desde una fecha. Los días ya pintados se quedan con sus horas: moverlas
+// dejaría celdas de las 14:00 a media mañana del horario nuevo.
+export function cambiarHorario({ eventos = [], permitido, valor, desde, quien, cuando, fecha, azar }) {
+  { const no = negado(quien, permitido, "El horario sólo lo cambia un administrador."); if (no) return { ok: false, dice: no }; }
+  const h = leerHorario(valor); if (!h.ok) return h;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(desde || "")) return { ok: false, dice: "Falta desde qué día." };
+  const pintado = vigentes(eventos).filter(e => (e.tipo === TIPO_ASIGNACION || e.tipo === TIPO_FIN) && e.datos?.corte && e.fecha >= desde).map(e => e.fecha).sort().pop();
+  if (pintado) return { ok: false, pintado, dice: `El ${diaConNombre(pintado)} ya está pintado con las horas de antes: escoge un día después de ése.` };
+  return { ok: true, evento: nuevoEvento({ tipo: TIPO_AJUSTE, cuando, fecha, quien, azar, datos: { clave: "cortes_dia", valor: String(valor), desde } }) };
 }
 export function cambiarAjuste({ permitido, clave, valor, quien, cuando, fecha, azar }) {
   const def = AJUSTES[clave]; const v = def?.opciones || def?.tipo === "fecha" ? String(valor) : Number(valor);

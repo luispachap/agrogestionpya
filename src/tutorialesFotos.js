@@ -24,7 +24,6 @@ export const FOTOS_DE_TUTORIAL = {
   "cuadrillas-dia": ["/tutoriales/cuadrillas-dia-1.jpg?v=ddfaccf8", "/tutoriales/cuadrillas-dia-2.jpg?v=34c8e224", "/tutoriales/cuadrillas-dia-3.jpg?v=d040251e"],
   "deudas": ["/tutoriales/deudas-1.jpg?v=c8f7fd14", "/tutoriales/deudas-2.jpg?v=b6e1b040", "/tutoriales/deudas-3.jpg?v=11b60369"],
   "dron": ["/tutoriales/dron-1.jpg?v=358f8709", null, "/tutoriales/dron-3.jpg?v=26c1b5fe"],
-  "eldia": ["/tutoriales/eldia-1.jpg?v=b84d72c9", "/tutoriales/eldia-2.jpg?v=29405da7", "/tutoriales/eldia-3.jpg?v=d32e2ea2", null],
   "embarque": ["/tutoriales/embarque-1.jpg?v=8f3b0e99", "/tutoriales/embarque-2.jpg?v=3e237aae", null],
   "entregas": ["/tutoriales/entregas-1.jpg?v=db523578", "/tutoriales/entregas-2.jpg?v=e08b7a40", "/tutoriales/entregas-3.jpg?v=d1ace567", "/tutoriales/entregas-4.jpg?v=b40ad478"],
   "equipo": ["/tutoriales/equipo-1.jpg?v=635ed766", "/tutoriales/equipo-2.jpg?v=436622ee", "/tutoriales/equipo-3.jpg?v=013f4e83"],

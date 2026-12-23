@@ -210,8 +210,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   asignación de siempre** (`asignar` con `datos.corte`): el costo sale de `manoDeObra`, sin otra cuenta. Una celda termina
   al acabar su corte si el siguiente no empieza ahí o está vacío (así lo no pintado queda «por aclarar» y no se le carga a
   la parcela de antes); la celda vale lo último que se pintó (`capturado`), repintar deja historial, borrar es un fin con
-  `borra` (no se borra nada), lo que todavía no pasa no se pinta, con la semana cerrada no se pinta. Los cortes son la
-  regla `cortes_dia` (tres · dos · cuatro), **PROVISIONAL hasta validarla con Miguel**. El modo «plan» (a qué va cada
+  `borra` (no se borra nada), lo que todavía no pasa no se pinta, con la semana cerrada no se pinta. **El horario lo escribe un
+  administrador al pie de la tabla y vale DESDE un día** (`cambiarHorario`, `horarioDe`; Migue, 22 dic: 7–10, 11–15 y 16–18:30;
+  cambia por temporada): siempre se pide con la fecha (`cortesVigentes(eventos, fecha)`), un día ya pintado conserva sus horas,
+  y el de fábrica es 7–10, 10–13 y 14–17. Con dos descansos, un toque aclara los dos. El modo «plan» (a qué va cada
   quien) NO está construido: el plan sigue siendo las `indicaciones`.
   **Sucesora de «Registro de varios» y del reparto (Luis, 23 nov: «que no se pierda nada»)**: pincel de vehículo
   (`vehiculoId` + `beneficiaId`, `llaveDePincel`); agregar a mano a quien no checó (`tablaDelDia({ incluir })`) y ponerle

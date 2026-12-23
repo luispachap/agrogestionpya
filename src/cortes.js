@@ -11,12 +11,12 @@
 //   · Repintar NO borra: la celda vale lo último que se pintó, y lo anterior queda en su historial con quién lo pintó.
 //   · Una celda termina al acabar su corte si el corte siguiente no empieza ahí mismo, o si ese siguiente está vacío:
 //     así el rato sin pintar no se le carga a la parcela de antes.
-//   · Los cortes son una regla del rancho (`cortes_dia`), PROVISIONAL hasta validarlos con Miguel.
+//   · Los cortes son el horario del rancho (`cortes_dia`): se escribe en la misma tabla y vale DESDE un día (22 dic).
 //   · Con la semana cerrada no se pinta (se reabre con motivo).
 // ═════════════════════════════════════════════════════════════════════════════
 import { vigentes } from "./eventos.js";
 import { sumarDias } from "./calculos.js";
-import { asignar, terminar, ajusteVigente, TIPO_ASIGNACION, TIPO_FIN } from "./cuadrillas.js";
+import { asignar, terminar, leerHorario, TIPO_AJUSTE, TIPO_ASIGNACION, TIPO_FIN } from "./cuadrillas.js";
 import { jornadasDe, marcasDe, marcaQueFalto } from "./checador.js";
 import { vigentesDelPlan } from "./asignaciones.js";
 
@@ -27,10 +27,15 @@ export const JUEGOS_DE_CORTES = {
 };
 const corta = (h) => h.replace(/^0/, "").replace(/:00$/, "");
 export const nombreDeCorte = (c) => `${corta(c.desde)}–${corta(c.hasta)}`;
-export function cortesVigentes(eventos) {
-  const juego = ajusteVigente(eventos, "cortes_dia").valor || "tres";
-  return (JUEGOS_DE_CORTES[juego] || JUEGOS_DE_CORTES.tres).map(c => ({ ...c, nombre: nombreDeCorte(c) }));
+// El horario que vale ese día: lo último que se dijo, de lo que ya empezó a contar para entonces.
+export function horarioDe(eventos, fecha = "9999-12-31") {
+  const u = vigentes(eventos).filter(e => e.tipo === TIPO_AJUSTE && e.datos?.clave === "cortes_dia" && (e.datos.desde || "") <= fecha)
+    .sort((a, b) => a.cuando.localeCompare(b.cuando) || a.id.localeCompare(b.id)).pop() || null;
+  const escrito = u && !JUEGOS_DE_CORTES[u.datos.valor] ? leerHorario(u.datos.valor) : null;
+  const l = escrito?.ok ? escrito.cortes : JUEGOS_DE_CORTES[u?.datos.valor] || JUEGOS_DE_CORTES.tres;
+  return { cortes: l.map(c => ({ ...c, nombre: nombreDeCorte(c) })), desde: u?.datos.desde || "", por: u?.quien?.nombre || "", deFabrica: !u };
 }
+export const cortesVigentes = (eventos, fecha) => horarioDe(eventos, fecha).cortes;
 // La hora de un corte en un día, como marca de tiempo (Zacatecas: UTC−6 todo el año).
 export const instanteDeCorte = (fecha, hhmm) => new Date(`${fecha}T${hhmm}:00-06:00`).toISOString();
 

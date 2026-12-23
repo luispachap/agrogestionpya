@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { marcar } from "./checador.js";
-import { manoDeObra, cambiarAjuste, asignar } from "./cuadrillas.js";
-import { sumarDinero } from "./calculos.js";
+import { manoDeObra, cambiarAjuste, cambiarHorario, asignar } from "./cuadrillas.js";
+import { sumarDinero, sumarDias } from "./calculos.js";
 import { cortesVigentes, pintar, borrarCelda, tablaDelDia, celdasDelDia, valorDe, instanteDeCorte, seFueAntes, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, llaveDePincel, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, hayQuePreguntarSiTermino } from "./cortes.js";
 import { experienciaObservada, catalogoEn } from "./actividades.js";
 
@@ -274,4 +274,32 @@ test("una_asignacion_va_a_la_bodega_a_una_parcela_o_a_un_vehiculo_nunca_a_dos", 
   assert.equal(asignar({ ...base, bodega: "Ajo", vehiculoId: "v1" }).ok, false);
   assert.equal(asignar({ ...base }).ok, false);
   const r = asignar({ ...base, bodega: "__general__" }); assert.ok(r.ok); assert.equal(r.evento.datos.bodega, "__general__"); assert.equal(r.evento.datos.parcelaId, null);
+});
+
+// ─── EL HORARIO SE ESCRIBE Y VALE DESDE UN DÍA (Migue, 22 dic: «de 7 a 10, 11 a 15 y 16 a 18:30») ───
+const ADM = { id: "u1", nombre: "ADMIN", rol: "admin" }, HOR = "07:00-10:00,11:00-15:00,16:00-18:30";
+const horario = (eventos, valor, desde, x = 0.5) => cambiarHorario({ eventos, permitido: true, valor, desde, quien: ADM, cuando: `${desde}T06:00:00-06:00`, fecha: desde, azar: x });
+test("el_horario_de_migue_vale_desde_su_dia_y_los_dias_de_antes_se_quedan_como_estaban", () => {
+  const r = horario([], HOR, "2026-12-23"); assert.ok(r.ok, r.dice);
+  assert.deepEqual(cortesVigentes([r.evento], "2026-12-23").map(c => c.nombre), ["7–10", "11–15", "16–18:30"]);
+  assert.deepEqual(cortesVigentes([r.evento], "2026-12-22").map(c => c.nombre), ["7–10", "10–13", "14–17"]);
+  // En enero cambia otra vez: diciembre se queda con el suyo.
+  const e = horario([r.evento], "08:00-13:00,14:00-17:00", "2027-01-04", 0.6), dos = [r.evento, e.evento];
+  assert.equal(cortesVigentes(dos, "2026-12-31").length, 3); assert.equal(cortesVigentes(dos, "2027-01-04").length, 2); assert.equal(cortesVigentes(dos).length, 2);
+});
+test("un_dia_ya_pintado_no_cambia_de_horas_y_un_horario_mal_escrito_no_entra", () => {
+  const evs = pinta([], [ANA], "c1", "p1", "Riego"), no = horario(evs, HOR, D);
+  assert.equal(no.ok, false); assert.match(no.dice, /ya está pintado/);
+  assert.ok(horario(evs, HOR, sumarDias(D, 1)).ok);
+  for (const malo of ["", "07:00-", "10:00-07:00", "07:00-11:00,10:00-15:00", "07:00-25:00"]) assert.equal(horario([], malo, D).ok, false, malo);
+  assert.equal(cambiarHorario({ eventos: [], permitido: false, valor: HOR, desde: D, quien: ENC, cuando: `${D}T06:00:00-06:00`, fecha: D }).ok, false);
+});
+test("con_el_horario_nuevo_el_dia_completo_llega_a_sus_actividades_y_se_reparte_por_horas", () => {
+  const h = horario([], HOR, D).evento, cortes = cortesVigentes([h], D); let evs = [h];
+  for (const [c, p] of [["c1", "p1"], ["c2", "p2"], ["c3", "p2"]]) evs.push(...pintar({ eventos: evs, trabajadorIds: ["t-ana"], fecha: D, corteId: c, cortes, parcelaId: p, actividad: "Riego", quien: ENC, capturado: cap(), azar: az() }).eventos);
+  const m = marcasPorLoPintado({ eventos: evs, trabajadorId: "t-ana", fecha: D, cortes, quien: ENC, capturado: `${sumarDias(D, 1)}T15:00:00.000Z`, motivo: "sin checador", azar: az() });
+  assert.ok(m.ok, m.dice); assert.match(m.dice, /07:00 y salida 18:30/); evs.push(...m.eventos);
+  const r = mo(evs), d = r.devengado.find(x => x.trabajadorId === "t-ana");
+  assert.equal(d.monto, 400, "su día es su día, con cualquier horario"); assert.equal(r.porAclarar.minutos, 120, "los dos descansos quedan por aclarar hasta que alguien lo diga");
+  assert.equal(sumarDinero(costoEn(r, "p1"), costoEn(r, "p2"), r.totalSinAsignar), 400);
 });

@@ -134,8 +134,7 @@ function ManoDeObra({ data, add, session, onClose }) {
         </div>
         {(() => {
           // EL TIEMPO ESPERANDO TAREA (Luis, 23 nov): cuánto se podría ahorrar con un plan hecho de víspera. Sólo informa.
-          const cortesDia = cortesVigentes(data.eventos);
-          const huecos = (f) => cortesDia.slice(1).map((c, j) => ({ desde: instanteDeCortePara(f, cortesDia[j].hasta), hasta: instanteDeCortePara(f, c.desde) })).filter(h => h.desde < h.hasta);
+          const huecos = (f) => { const cortesDia = cortesVigentes(data.eventos, f); return cortesDia.slice(1).map((c, j) => ({ desde: instanteDeCortePara(f, cortesDia[j].hasta), hasta: instanteDeCortePara(f, c.desde) })).filter(h => h.desde < h.hasta); };
           const e = tiempoEsperando(r, { huecos }); const veces = (n) => `${n} ${n === 1 ? "vez" : "veces"}`;
           if (!e.renglones.length) return null;
           return (

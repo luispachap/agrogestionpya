@@ -68,7 +68,7 @@ export function elTrabajoDeHoy({ eventos = [], personas = [], actividades = [], 
   // antes de empezar a usar la app no son atrasos, y aquí sólo sale lo que alguien sí empezó a registrar.)
   const antes = []; for (let k = 7; k >= 1; k--) antes.push(sumarDias(hoy, -k));
   const ids = gente.map(p => p.id), sinSalida = (f) => conSoloLaEntradaPuesta(eventos, { fecha: f, trabajadorIds: ids }).length;
-  const cortes = cortesVigentes(todos), finDeHoy = cortes.length ? instanteDeCorte(hoy, cortes[cortes.length - 1].hasta) : null;
+  const cortes = cortesVigentes(todos, hoy), finDeHoy = cortes.length ? instanteDeCorte(hoy, cortes[cortes.length - 1].hasta) : null;
   const yaAcaboHoy = !!ahora && !!finDeHoy && new Date(ahora).toISOString() >= finDeHoy;
   // LA SEMANA PASADA. El sábado que nadie registró (se pagó de memoria y se olvidó) ya no salía en ningún lado al
   // empezar otra semana: ese día se quedaba sin costo y sin pago registrado. Se recuerda toda esta semana, sólo si esa

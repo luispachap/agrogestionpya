@@ -5,9 +5,9 @@ import { unico } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { estaVigente, cancelarEvento } from "../eventos.js";
 import { registrarAusencia, ausenciasDe, CLASES_AUSENCIA } from "../pagos.js";
-import { anotarTareas, aclararTiempo, BODEGA_GENERAL } from "../cuadrillas.js";
+import { anotarTareas, aclararTiempo, cambiarHorario, BODEGA_GENERAL } from "../cuadrillas.js";
 import { estadoDeSemana } from "../cierres.js";
-import { cortesVigentes, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, diaParaCopiar, hayQuePreguntarSiTermino } from "../cortes.js";
+import { horarioDe, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, diaParaCopiar, hayQuePreguntarSiTermino } from "../cortes.js";
 import { traerPronostico, planDelDia } from "../clima.js";
 import { planDelDia as planMandadoDe, quitarAsignacion, cambiarAsignacion } from "../asignaciones.js";
 import { experienciaObservada, catalogoEn as catalogoDeActividades } from "../actividades.js";
@@ -19,8 +19,8 @@ import { riegosDe, pozosDe } from "../riego.js";
 import { sugerenciasDeContinuidad, registrarAvance, UNIDADES_DE_AVANCE } from "../avances.js";
 import { comoPuedeOir, dictar, grabar } from "../dictado.js";
 import { Ic, fechaLarga } from "../icons.jsx";
-import { fmt, sumarDias, diaConNombre } from "../calculos";
-import { today, siembraEnFecha, AvisoReentrada, horaCorta, ReglasDelRancho } from "../piezas.jsx";
+import { fmt, sumarDias, diaConNombre, fechaLocal } from "../calculos";
+import { today, siembraEnFecha, AvisoReentrada, horaCorta, seOfrece, puedeOp, quienDe } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
 
 /* ════════════ EL DÍA ════════════ */
@@ -40,9 +40,39 @@ import { enUso } from "../facilidad.js";
 
    La lógica pura vive en src/clima.js, src/plan.js y src/prediccion.js. */
 
+// EL HORARIO DEL DÍA (22 dic): los cortes se escriben con sus horas y valen desde un día. Lo que queda entre dos cortes es
+// el descanso. Lo ya pintado se queda como estaba.
+function HorarioDelDia({ data, add, session, hoy }) {
+  const [abierto, setAbierto] = useState(false), [dice, setDice] = useState(""), [malo, setMalo] = useState(false);
+  const ultimo = horarioDe(data.eventos), pintado = useMemo(() => (data.eventos || []).filter(e => estaVigente(e) && e.datos?.corte && (e.tipo === "asignacion" || e.tipo === "fin_asignacion") && e.fecha >= hoy).map(e => e.fecha).sort().pop(), [data.eventos, hoy]);
+  const [filas, setFilas] = useState(null), [desde, setDesde] = useState("");
+  if (!seOfrece(session, "cambiar_reglas")) return null;
+  const l = filas || ultimo.cortes.map(c => ({ desde: c.desde, hasta: c.hasta })), dia = desde || (pintado ? sumarDias(pintado, 1) : hoy);
+  const pon = (i, k, v) => setFilas(l.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const guardar = () => {
+    const ahora = new Date(), r = cambiarHorario({ eventos: data.eventos, permitido: puedeOp("cambiar_reglas"), valor: l.map(x => `${x.desde}-${x.hasta}`).join(","), desde: dia, quien: quienDe(session), cuando: ahora.toISOString(), fecha: fechaLocal(ahora) });
+    setMalo(!r.ok); if (!r.ok) { setDice(r.dice); return; }
+    add("eventos", r.evento); setFilas(null); setDesde(""); setAbierto(false); setDice(`Horario guardado: vale desde el ${diaConNombre(dia)}.`);
+  };
+  return <div className="card" aria-label="Horario del día">
+    <div className="flex-b"><div className="card-title" style={{ marginBottom: 0 }}>Horario</div><button className="btn btn-outline btn-sm" style={{ width: "auto" }} onClick={() => { setAbierto(!abierto); setDice(""); }}>{abierto ? "Cerrar" : "Cambiar el horario"}</button></div>
+    <div className="text-sm" style={{ marginTop: 4 }}>{ultimo.cortes.map(c => c.nombre).join(", ")}{ultimo.desde ? ` · desde el ${diaConNombre(ultimo.desde)}, lo puso ${ultimo.por}` : ""}</div>
+    {abierto && <div style={{ marginTop: 8 }}>
+      {l.map((x, i) => <div key={i} style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 6 }}>
+        <input className="inp" type="time" aria-label={`Corte ${i + 1}, empieza`} value={x.desde} onChange={e => pon(i, "desde", e.target.value)} style={{ flex: 1, minWidth: 0, padding: "10px 4px", fontSize: 14, textAlign: "center" }} /><span>a</span>
+        <input className="inp" type="time" aria-label={`Corte ${i + 1}, termina`} value={x.hasta} onChange={e => pon(i, "hasta", e.target.value)} style={{ flex: 1, minWidth: 0, padding: "10px 4px", fontSize: 14, textAlign: "center" }} />
+        {l.length > 1 && <button className="btn-ghost" aria-label={`Quitar el corte ${i + 1}`} onClick={() => setFilas(l.filter((_, j) => j !== i))}>✕</button>}</div>)}
+      {l.length < 6 && <button className="btn btn-outline btn-sm" onClick={() => setFilas([...l, { desde: l[l.length - 1].hasta, hasta: "" }])}>+ Otro corte</button>}
+      <div className="form-group" style={{ marginTop: 8 }}><label className="form-label" htmlFor="horario-desde">¿Desde qué día vale?</label><input id="horario-desde" className="inp" type="date" value={dia} onChange={e => setDesde(e.target.value)} /></div>
+      <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Lo que queda entre dos cortes es el descanso. Los días ya pintados se quedan con sus horas. El sábado se pinta sólo hasta donde trabajaron.</div>
+      <button className="btn btn-accent" onClick={guardar}>Guardar el horario</button>
+    </div>}
+    {dice && <div role="status" className="text-sm" style={{ color: malo ? "var(--red)" : "var(--green)", marginTop: 6 }}>{dice}</div>}
+  </div>;
+}
 // LA TABLA POR CORTES (src/cortes.js): gente en renglones, cortes del día en columnas; se escoge un pincel (actividad
 // en una parcela, o manejando un vehículo) y se pinta. Cada celda es una asignación de siempre: el costo sale del motor
-// de mano de obra. Cortes PROVISIONALES (regla «cortes_dia») hasta validarlos con Miguel.
+// de mano de obra. El horario (regla «cortes_dia») se escribe abajo de la tabla y vale desde un día.
 // Luis (23 nov): «el pintar es un digno sucesor de Registro de varios y del reparto; pásale sus funciones, que no se
 // pierda nada». Aquí también: vehículo y para qué parcela, el plan de cada quien y «pintar como el plan», lo que quedó
 // pendiente de otros días, quién lo ha hecho antes (sólo informa), destajo (también de externos), avance, la comida como
@@ -62,7 +92,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null }) {
   const [hoja, setHoja] = useState(null);                  // { clase: "destajo" | "avance", pincel, ... }
   const [agregados, setAgregadosCrudo] = useState(() => ({ ...(AGREGADOS_A_MANO[session.id] || {}) }));   // { fecha: [ids] }: gente agregada a mano a un día para pintarla
   const setAgregados = (f) => setAgregadosCrudo(a => { const b = f(a); AGREGADOS_A_MANO[session.id] = b; return b; });
-  const cortes = cortesVigentes(data.eventos);
+  const horario = horarioDe(data.eventos, fecha), cortes = horario.cortes;
   const personas = [...(data.trabajadores || []), ...(data.encargados || [])].filter(p => p.activo !== false && !p._porBaja);
   const ahora = new Date().toISOString();
   // QUIEN NO VINO PORQUE ESTÁ DE VACACIONES (Migue, 22 dic): se pinta con su pincel, persona por persona. Es la ausencia
@@ -165,6 +195,17 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null }) {
   const huecos = cortes.slice(1).map((c, j) => ({ antes: cortes[j], despues: c })).filter(h => h.antes.hasta < h.despues.desde);
   const rotuloDeHueco = (h) => `${h.antes.hasta.replace(/^0/, "").replace(/:00$/, "")}–${h.despues.desde.replace(/^0/, "").replace(/:00$/, "")}`;
   const comidaAclarada = (id, h) => { const desde = instanteDeCortePara(fecha, h.antes.hasta); return (data.eventos || []).some(e => e.tipo === "aclaracion" && estaVigente(e) && e.fecha === fecha && e.datos?.trabajadorId === id && e.datos.desde === desde); };
+  // Con más de un descanso en el día (10–11 y 15–16), un solo toque los aclara todos.
+  const descansos = () => {
+    let n = 0; const quienes = new Set();
+    for (const h of huecos) for (const f of t.filas) {
+      const id = f.persona.id; if (!f.checo || !valorDeCelda(t.celdas, id, h.antes.id) || !valorDeCelda(t.celdas, id, h.despues.id) || comidaAclarada(id, h)) continue;
+      const r = aclararTiempo({ trabajadorId: id, fecha, desde: instanteDeCortePara(fecha, h.antes.hasta), hasta: instanteDeCortePara(fecha, h.despues.desde), causa: "descanso_autorizado", nota: "Descanso entre cortes (tabla por cortes)", quien, cuando: capturado() });
+      if (!r.ok) { setDice(r.dice); return; } add("eventos", r.evento); n++; quienes.add(id);
+    }
+    setDice(n ? `Descansos aclarados para ${quienes.size} persona${quienes.size === 1 ? "" : "s"}.` : "Nadie que haya checado tiene trabajo pintado antes y después de esos ratos (o ya están aclarados).");
+  };
+  const ratos = huecos.map(rotuloDeHueco).join(" y ");
   const comida = (h) => {
     const desde = instanteDeCortePara(fecha, h.antes.hasta), hasta = instanteDeCortePara(fecha, h.despues.desde);
     const ya = (id) => comidaAclarada(id, h);
@@ -190,7 +231,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null }) {
     // quien se quedaba por aclarar todos los días (un décimo del día de cada persona, recorrido del 5 dic). Aquí sólo se
     // AVISA, al poner las marcas: decir que fue descanso lo sigue tocando una persona.
     const hueco = huecos.find(h => conMarcas.some(id => valorDeCelda(t.celdas, id, h.antes.id) && valorDeCelda(t.celdas, id, h.despues.id) && !comidaAclarada(id, h)));
-    const pista = hueco ? ` La hora de la comida (${rotuloDeHueco(hueco)}) queda por aclarar: si fue descanso, toca «La comida (${rotuloDeHueco(hueco)}) fue descanso».` : "";
+    const pista = hueco && huecos.length > 1 ? ` Los ratos ${ratos} quedan por aclarar: si fueron descanso, toca «${ratos} fueron descanso».` : hueco ? ` La hora de la comida (${rotuloDeHueco(hueco)}) queda por aclarar: si fue descanso, toca «La comida (${rotuloDeHueco(hueco)}) fue descanso».` : "";
     // Con mucha gente, un renglón por persona no se lee: se dice cuántas y lo que les pasó a todas igual.
     const iguales = new Set(dichos.map(d => d.slice(d.indexOf(": ") + 2)));
     if (ids.length > 3 && iguales.size === 1) { setDice(`${puestas === ids.length ? `A las ${ids.length} personas` : `A ${puestas} de ${ids.length}`}: ${[...iguales][0]}${pista}`); return; }
@@ -242,7 +283,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null }) {
         <div className="flex-b" style={{ marginBottom: 6 }}><div className="card-title" style={{ marginBottom: 0 }}>Tabla por cortes</div>
           <input type="date" className="inp" aria-label="Día de la tabla" style={{ width: 150 }} value={fecha} max={hoy} onChange={e => setFecha(e.target.value)} /></div>
         <div className="text-xs text-muted">Escoge un pincel y toca las celdas. Tocar un corte pinta a todos los de la tabla; tocar un nombre pinta su día. Pintar no es pagar: cada quien cobra su día y los cortes sólo lo reparten entre parcelas. Lo asignado en Equipos de trabajo se ve punteado y la tabla no lo pisa. Las cuadrillas que llegan con su responsable se registran en «Cuadrillas».</div>
-        <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>Cortes provisionales ({cortes.map(c => c.nombre).join(", ")}): falta validarlos con Miguel.</div>
+        <div className="text-xs text-muted" style={{ marginTop: 4 }}>Horario de ese día: {cortes.map(c => c.nombre).join(", ")}{horario.deFabrica ? " (el que trae la app)" : ""}. {seOfrece(session, "cambiar_reglas") ? "Se cambia abajo de la tabla." : "Lo cambia un administrador."}</div>
         {semanaCerrada && <div className="text-xs" style={{ color: "var(--red)", marginTop: 4 }}>Esa semana está cerrada: para pintar hay que reabrirla (con motivo).</div>}
       </div>
       {pendientes.length > 0 && <div className="card">
@@ -331,7 +372,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null }) {
           {cortes.slice(1).map((c, j) => <button key={c.id} className="btn btn-outline btn-sm" onClick={() => repetirAnterior(j + 1)}>Repetir en {c.nombre} lo de {cortes[j].nombre}</button>)}
           {(origenDeCopia || fecha === hoy) && <button className="btn btn-outline btn-sm" onClick={copiarAyer}>{origenDeCopia && !origenDeCopia.ayer ? `Copiar lo del ${diaConNombre(origenDeCopia.fecha)}` : "Copiar lo de ayer"}</button>}
           {sinSalida.length > 1 && <button className="btn btn-outline btn-sm" onClick={() => ponerMarcas(sinSalida)}>Ponerles su salida a los {sinSalida.length} (por lo pintado)</button>}
-          {huecos.map(h => <button key={h.antes.id} className="btn btn-outline btn-sm" onClick={() => comida(h)}>La comida ({rotuloDeHueco(h)}) fue descanso</button>)}
+          {huecos.length > 1 ? <button className="btn btn-outline btn-sm" onClick={descansos}>{ratos} fueron descanso</button> : huecos.map(h => <button key={h.antes.id} className="btn btn-outline btn-sm" onClick={() => comida(h)}>La comida ({rotuloDeHueco(h)}) fue descanso</button>)}
         </div>}
       </div>
       {t.avisos.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
@@ -341,7 +382,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null }) {
         {t.avisos.map((a, i) => <div key={i} className="text-xs" style={{ padding: "3px 0" }}>{a.dice}
           {a.clase === "pintado_sin_checar" && <button className="acc-link" style={{ marginLeft: 6 }} onClick={() => ponerMarcas([a.persona.id])}>Ponerle entrada y salida por lo pintado</button>}</div>)}
       </div>}
-      <ReglasDelRancho data={data} add={add} session={session} claves={["cortes_dia"]} />
+      <HorarioDelDia data={data} add={add} session={session} hoy={hoy} />
 
       {hoja?.clase === "destajo" && (
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setHoja(null); }}>

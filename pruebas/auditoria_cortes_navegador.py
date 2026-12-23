@@ -52,7 +52,7 @@ with sync_playwright() as p:
     B = aparato(ENC)
     ir(B, "checador"); teclea(B, "4101"); teclea(B, "4102")
     ir(B, "eldia"); B.get_by_role("button", name="Por cortes").click(); B.wait_for_timeout(500); t = cuerpo(B)
-    caso("la tabla enseña a los que vinieron (Ana y Beto) con los tres cortes provisionales, y dice que faltan validar con Miguel", "ANA INVENTADA" in t and "BETO INVENTADO" in t and all(c in t for c in ("7–10", "10–13", "14–17")) and "falta validarlos con Miguel" in t, t[:900])
+    caso("la tabla enseña a los que vinieron (Ana y Beto) con los tres cortes, y dice que es el horario que trae la app", "ANA INVENTADA" in t and "BETO INVENTADO" in t and all(c in t for c in ("7–10", "10–13", "14–17")) and "el que trae la app" in t, t[:900])
     B.get_by_label("Pintar a todos en 7–10").click(); B.wait_for_timeout(300)
     caso("sin pincel no se pinta nada y lo dice", "Primero escoge un pincel" in cuerpo(B) and not [e for e in datos(B)["eventos"] if e["tipo"] == "asignacion"])
     def pincel(parcela, actividad):
