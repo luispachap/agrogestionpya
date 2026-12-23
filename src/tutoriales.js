@@ -120,7 +120,7 @@ export const TUTORIALES = {
       { titulo: "Pagar", texto: "Registra lo que se le entregó y con qué (transferencia o efectivo). Puede ir en partes." },
       { titulo: "La hoja para firmar", texto: "Sale lista para imprimir, con lo que le queda debiendo de préstamos y lo que falta por entregar." },
     ],
-    cambios: { 4: "Un día que no se trabajó, sea festivo o no, se les paga a todos con un toque en «Asistencia». Si alguien sí vino en un festivo de ley, ahí mismo dices si se le paga su día y además el doble.", 3: "Arriba quedan Planta, Cuadrillas y Asistencia. Horas adicionales, Bonos, Prestaciones y Costo sin parcela están en «Más ▾».",  2: "En la hoja para firmar ahora salen «Los sobres del efectivo»: cuántos billetes y monedas pedir al banco para armar cada sobre exacto." },
+    cambios: { 4: "Un día que no se trabajó, sea festivo o no, se les paga a todos con un toque en «Asistencia». Si alguien sí vino en un festivo de ley, ahí mismo dices si se le paga su día y además el doble. Y el aguinaldo de todos sale en una sola hoja, en «Más ▾» → Prestaciones.", 3: "Arriba quedan Planta, Cuadrillas y Asistencia. Horas adicionales, Bonos, Prestaciones y Costo sin parcela están en «Más ▾».",  2: "En la hoja para firmar ahora salen «Los sobres del efectivo»: cuántos billetes y monedas pedir al banco para armar cada sobre exacto." },
   },
   // ── Para ver cómo va el rancho ──
   operacion: {

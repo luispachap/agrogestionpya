@@ -388,6 +388,8 @@ textarea.inp{min-height:90px;resize:none;}
 .hoja-tabla .num{text-align:right;white-space:nowrap;}
 .hoja-tabla tr.subtotal td{font-weight:700;background:#eaf0e6;}
 .hoja-tabla tfoot td{font-weight:800;border-top:2px solid #1f3a1e;border-bottom:0;background:#fff;}
+.hoja-tabla.para-firmar tbody td{height:34px;vertical-align:middle;background:#fff !important;border-bottom:1px solid #9aa895;}
+.hoja-tabla.para-firmar th:last-child{width:36%;}
 .hoja-nota{font-size:10.5px;color:#4a5246;margin:5px 0 0;}
 .hoja-pie{margin-top:18px;padding-top:8px;border-top:1px solid #c9d2c4;font-size:9.5px;color:#5e665a;}
 .hoja-pie p{margin:3px 0;}

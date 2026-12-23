@@ -165,8 +165,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   el inventario en cero: no los vuelvas a poner. Otra base = `herramientas/respaldo-a-otro-espacio.mjs`.
 - **LA COPIA SE RECUERDA (23 dic; `src/copia.js`).** Mientras el respaldo automático no esté puesto, la única copia fuera de la
   nube es el archivo que alguien baja en Respaldo, y nada lo recordaba. Cada descarga deja el hecho `copia_descargada` (quién,
-  cuándo, cuántos registros); el inicio de la administración lo recuerda en un renglón (`<AvisoCopia>`, con «Ahora no» por una
-  semana en ese aparato) cuando ya pasó una semana Y hay algo nuevo; al arrancar, hasta que lo capturado lleve una semana.
+  cuándo, cuántos registros); el inicio de la administración lo recuerda en un renglón (`<Recordatorios>`, con «Ahora no» por una
+  semana en ese aparato; uno a la vez) cuando ya pasó una semana Y hay algo nuevo; al arrancar, hasta que lo capturado lleve una semana.
   No baja nada solo y no dice que la copia esté bien guardada. Recorrido: `administrador`.
 - **Producción = lo probado**: `node pruebas/base/paridad.mjs --consulta` da las huellas de la base de pruebas y la
   consulta de sólo lectura para producción. Deben coincidir las siete. Después de instalar una hoja, vuelve a compararlas.

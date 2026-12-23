@@ -4,6 +4,7 @@ import { avisar, pedirTexto } from "../avisar.js";
 import { festivoEn, festivosEntre } from "../festivos.js";
 import { ANTES as FESTIVO_ANTES } from "../diaFestivo.js";
 import { DiaFestivo, NoSeTrabajo, comoEstaEn } from "../partes/festivo.jsx";
+import { AguinaldoDeTodos } from "../partes/aguinaldo.jsx";
 import { unico } from "../calculos.js";
 import { paraElBanco } from "../sobres.js";
 import { useState, useEffect, useMemo } from "react";
@@ -205,7 +206,7 @@ function SalariosMinimos({ data, add, session }) {
     </div>);
 }
 
-function PanelPrestaciones({ data, add, upd, session }) {
+function PanelPrestaciones({ data, add, upd, session, abrir = null }) {
   const quien = quienDe(session), hoy = today();
   const puedeDet = seOfrece(session, "determinar_prestaciones"), puedePagar = seOfrece(session, "autorizar_pagos"), admin = session.role === "admin";
   const pr = data.prestaciones || { cuentas: [], reglas: {}, inicio: hoy, repetidas: [], remuneraciones: new Map() };
@@ -283,6 +284,7 @@ function PanelPrestaciones({ data, add, upd, session }) {
     <div className="card" style={pr.corteDeclarado ? undefined : { borderColor: "var(--gold)" }}><div className="text-sm">{pr.corteDeclarado ? `Fecha de corte: ${pr.inicio}. De ese día en adelante el costo de las prestaciones es de AgroGestión; lo anterior es saldo inicial.` : `Todavía no se ha declarado la fecha de corte. Mientras tanto se toma el primer día con registros (${pr.inicio}). Se declara abajo, en las reglas.`}</div></div>
     {avisos.map((a, k) => <div key={k} className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{a}</div></div>)}
     {pr.repetidas.length > 0 && <div className="card" style={{ borderColor: "var(--red)" }}><div className="text-sm">Hay {pr.repetidas.length} registro(s) repetidos para el mismo periodo (se capturaron en dos aparatos). Cuenta el más reciente; hay que cancelar el otro.</div></div>}
+    <AguinaldoDeTodos data={data} add={add} session={session} abierto={abrir === "aguinaldo"} />
     {pr.cuentas.length === 0 && <div className="card"><div className="text-sm text-muted">Todavía no hay personal dado de alta.</div></div>}
     {pr.cuentas.map(c => { const lista = Object.keys(N).map(k => [k, c.conceptos[k]]).filter(([k, x]) => k !== "otra" || x.saldoInicial !== 0 || x.pagado !== 0); const porRev = c.porRevisar.filter(r => !r.previo); return (
       <div key={c.personaId} className="card" style={{ padding: 14 }}>
@@ -866,9 +868,10 @@ function ListaFirmada({ data, add, session, desde, hasta }) {
   );
 }
 
-function NominaSemanal({ data, add, upd, session, onClose, onIr = null }) {
+// `irA`: con qué pestaña abrir ({ tab, abrir }), cuando se llega desde un aviso del inicio.
+function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = null }) {
   const [offset, setOffset] = useState(0);
-  const [tab, setTab] = useState("planta");
+  const [tab, setTab] = useState(irA?.tab || "planta");
   const [pagoA, setPagoA] = useState(null);       // renglón al que se le registra un pago
   const [recibo, setRecibo] = useState(null);     // lo que se le pasa a <ReciboInterno>
   const [avisosPago, setAvisosPago] = useState([]);
@@ -1090,7 +1093,7 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null }) {
         {tab === "cuadrillas" && <PagosCuadrillas data={data} add={add} session={session} ini={ini} fin={fin} abrirRecibo={setRecibo} />}
         {tab === "asistencia" && <PanelAsistencia data={data} add={add} upd={upd} session={session} ini={ini} fin={fin} semanas={todos.filter(r => r.p.activo !== false)} mo={moSemana} cerrada={estadoDeSemana(data.eventos, ini, fin).estado === "cerrada"} nadie={nadie} sinMarcas={sinMarcas} abrirTabla={abrirTabla} festivos={festivos} />}
         {tab === "bonos" && <PanelBonos data={data} add={add} session={session} />}
-        {tab === "prestaciones" && <PanelPrestaciones data={data} add={add} upd={upd} session={session} />}
+        {tab === "prestaciones" && <PanelPrestaciones data={data} add={add} upd={upd} session={session} abrir={irA?.abrir} />}
         {tab === "costo" && <PanelCostoPersonal data={data} add={add} session={session} />}
         {tab === "horas" && <PanelHoras data={data} add={add} session={session} ini={ini} fin={fin} />}
         {tab === "planta" && <>

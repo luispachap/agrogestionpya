@@ -22,6 +22,8 @@ import { estadoDeIA } from "../dataApi";
 import { alertaDeSalarioMinimo } from "../salariosMinimos.js";
 import { estadoDeLaCopia } from "../copia.js";
 import { FestivosDelInicio } from "./festivo.jsx";
+import { aguinaldoEn } from "./aguinaldo.jsx";
+import { registradosPorDia } from "../pagos.js";
 import { festivoEn } from "../festivos.js";
 
 // El aviso de lo entregado que nadie ha cerrado. Le sale al que lo trae y al
@@ -538,37 +540,44 @@ export function AvisoGastoIA({ session }) {
     </div>);
 }
 
-// Un recordatorio que no urge: un renglón, y «Ahora no» lo esconde una semana en ESTE aparato (Luis, 10 dic: estaba todo el
-// tiempo). No es lo primero que debe leer quien abre la app.
-function RenglonDeRecordatorio({ llave, etiqueta, onIr, children }) {
-  const [hasta, setHasta] = useState(() => { try { return Number(localStorage.getItem(llave)) || 0; } catch { return 0; } });
-  if (hasta > Date.now()) return null;
+// LOS RECORDATORIOS QUE NO URGEN, UNO A LA VEZ (23 dic): un renglón, y «Ahora no» lo esconde una semana en ESTE aparato (Luis,
+// 10 dic: estaba todo el tiempo). Juntos tapaban el inicio; sale el primero de la lista, y el que sigue, la próxima vez que se
+// abra. Van de lo que tiene fecha de ley a lo que puede esperar.
+const escondidoHasta = (llave) => { try { return Number(localStorage.getItem(llave)) || 0; } catch { return 0; } };
+export function Recordatorios({ data, session, onNav, onIr }) {
+  const [callado, setCallado] = useState(false);
+  const hoy = today(), mes = hoy.slice(5, 7), esAdmin = session?.role === "admin", llevaAguinaldo = !!session && (mes === "12" || mes === "01") && seOfrece(session, "determinar_prestaciones");
+  // El aguinaldo que aquí no está registrado, o que ya se dijo y falta pagar. Sólo si el rancho ya lleva aquí su trabajo (algo
+  // registrado en las dos semanas de antes): el primer día no se empieza por esto.
+  const ag = useMemo(() => (llevaAguinaldo && registradosPorDia({ personas: data.trabajadores || [], eventos: data.eventos || [], actividades: data.actividades || [], asistencia: data.asistencia || [], desde: sumarDias(hoy, -14), hasta: hoy }).por.size > 0 ? aguinaldoEn(data, hoy) : null), [data, hoy, llevaAguinaldo]);
+  const sm = !!session && seOfrece(session, "cambiar_reglas") ? alertaDeSalarioMinimo(hoy, ajusteVigente(data.eventos, "zona_salario_minimo").valor, data.eventos) : null;
+  // Bajar la copia de lo capturado: mientras no haya respaldo automático, es la única copia fuera de la nube.
+  const copia = useMemo(() => (esAdmin ? estadoDeLaCopia(data, { hoy }) : null), [data, hoy, esAdmin]);
+  const r = callado ? null : [
+    ag && (ag.sinDecir.length > 0 || ag.porPagar.length > 0) && { llave: LLAVES.avisoAguinaldo, etiqueta: "Recordatorio del aguinaldo", ir: () => onIr("nomina", { tab: "prestaciones", abrir: "aguinaldo" }), boton: "Abrir la hoja ›",
+      texto: ag.sinDecir.length ? `Aguinaldo de ${ag.anio}: falta registrar el de ${ag.sinDecir.length} persona${ag.sinDecir.length === 1 ? "" : "s"}${ag.propuestoSinDecir > 0 ? ` (${fmt(ag.propuestoSinDecir)})` : ""}.` : `Aguinaldo de ${ag.anio}: faltan por pagar ${fmt(ag.falta)}.` },
+    sm && sm.nivel !== "urgente" && { llave: LLAVES.avisoSalarioMinimo, etiqueta: "Recordatorio del salario mínimo", ir: () => onNav("nomina"), boton: "Capturar ›", texto: `Falta el salario mínimo de ${sm.anio} (rige el 1 de enero).` },
+    copia?.toca && { llave: LLAVES.avisoCopia, etiqueta: "Recordatorio de la copia", ir: () => onNav("respaldo"), boton: "Bajar una copia ›", texto: copia.dice },
+  ].find(x => x && escondidoHasta(x.llave) <= Date.now());
+  if (!r) return null;
   return (
     <div className="section-pad" style={{ paddingBottom: 0 }}>
-      <div className="card text-xs" role="note" aria-label={etiqueta} style={{ borderColor: "var(--gold)", padding: "8px 12px", marginBottom: 8, display: "flex", gap: 8, alignItems: "center" }}>
-        <span style={{ flex: 1, cursor: "pointer" }} onClick={onIr}>{children}</span>
-        <button className="btn-ghost" style={{ minHeight: 40, padding: "0 10px" }} onClick={() => { const h = Date.now() + 7 * 864e5; try { localStorage.setItem(llave, String(h)); } catch { /* sin almacenamiento: se esconde sólo ahora */ } setHasta(h); }}>Ahora no</button>
+      <div className="card text-xs" role="note" aria-label={r.etiqueta} style={{ borderColor: "var(--gold)", padding: "8px 12px", marginBottom: 8, display: "flex", gap: 8, alignItems: "center" }}>
+        <span style={{ flex: 1, cursor: "pointer" }} onClick={r.ir}>{r.texto} <b>{r.boton}</b></span>
+        <button className="btn-ghost" style={{ minHeight: 40, padding: "0 6px", fontSize: 13, flex: "0 0 auto" }} onClick={() => { try { localStorage.setItem(r.llave, String(Date.now() + 7 * 864e5)); } catch { /* sin almacenamiento: se esconde sólo ahora */ } setCallado(true); }}>Ahora no</button>
       </div>
     </div>);
 }
 
-// Bajar la copia de lo capturado (23 dic): mientras no haya respaldo automático, es la única copia fuera de la nube.
-export function AvisoCopia({ data, session, onNav }) {
-  const c = useMemo(() => (session?.role === "admin" ? estadoDeLaCopia(data, { hoy: today() }) : null), [data, session?.role]);
-  if (!c?.toca) return null;
-  return <RenglonDeRecordatorio llave={LLAVES.avisoCopia} etiqueta="Recordatorio de la copia" onIr={() => onNav("respaldo")}>{c.dice} <b>Bajar una copia ›</b></RenglonDeRecordatorio>;
-}
-
+// Cuando falta el salario mínimo del año EN CURSO sí va completo y en rojo. (El del año que viene va en los recordatorios.)
 export function AvisoSalarioMinimo({ data, session, onNav }) {
   if (!seOfrece(session, "cambiar_reglas")) return null;
   const a = alertaDeSalarioMinimo(today(), ajusteVigente(data.eventos, "zona_salario_minimo").valor, data.eventos);
-  if (!a) return null;
-  // El recordatorio de diciembre (el del año que viene) todavía no urge. Cuando falta el del año en curso sí va completo y en rojo.
-  if (a.nivel !== "urgente") return <RenglonDeRecordatorio llave={LLAVES.avisoSalarioMinimo} etiqueta="Recordatorio del salario mínimo" onIr={() => onNav("nomina")}>Falta el salario mínimo de {a.anio} (rige el 1 de enero). <b>Capturar ›</b></RenglonDeRecordatorio>;
+  if (a?.nivel !== "urgente") return null;
   return (
     <div className="section-pad" style={{ paddingBottom: 0 }}>
-      <div className="card" style={{ borderColor: a.nivel === "urgente" ? "var(--red)" : "var(--gold)", cursor: "pointer" }} onClick={() => onNav("nomina")}>
-        <div className="text-sm"><b>{a.nivel === "urgente" ? "Falta un dato oficial" : "Hay que actualizar un dato oficial"}</b></div>
+      <div className="card" style={{ borderColor: "var(--red)", cursor: "pointer" }} onClick={() => onNav("nomina")}>
+        <div className="text-sm"><b>Falta un dato oficial</b></div>
         <div className="text-xs text-muted" style={{ marginTop: 4 }}>{a.dice} Está en Pagos al personal → Prestaciones → Salarios mínimos oficiales.</div>
       </div>
     </div>);

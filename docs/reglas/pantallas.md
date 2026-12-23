@@ -192,6 +192,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   `menu_navegador.py`; con la tarjeta abierta se pasó). Al preguntar qué hay sembrado se enseñan los cuatro cultivos más
   usados (por lo ya dicho, no por suposición) y «Otro cultivo…» abre los demás. Recorrido:
   `pruebas/auditoria_preguntas_navegador.py` (80): tres teléfonos, de la factura a la parcela.
+- **LOS RECORDATORIOS QUE NO URGEN, UNO A LA VEZ (23 dic; `<Recordatorios>` en `partes/inicios.jsx`).** Un renglón arriba del
+  inicio: aguinaldo (diciembre y enero), salario mínimo del año que viene, copia de lo capturado, en ese orden. «Ahora no» lo
+  esconde una semana en ese aparato, y el siguiente sale hasta la próxima vez que se abre. Uno nuevo se agrega a esa lista, no
+  como otra tarjeta: con dos juntos el inicio ya no cabía en dos pantallas (`auditoria_primera_semana` lo mide).
 - **LAS TARJETAS DEL INICIO SE QUITAN Y SE VUELVEN A ENCONTRAR (Luis, 5 dic: «una forma de quitar las tarjetas esas… o de
   encontrarlas una vez que las quitas»).** `TARJETAS` (`menu.js`): «Para empezar» y «AgroGestión te pregunta» traen su ✕
   (`useTarjetaDelInicio`, `piezas.jsx`). **Quitar no apaga ni borra nada**: es parte del ACOMODO de cada quien

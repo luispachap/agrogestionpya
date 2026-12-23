@@ -2615,6 +2615,13 @@
    "prueba": "auditoria_festivo · cortes.test · cuentasQueCuadran.test",
    "probado": "Con el permiso de cambiar reglas y desde un día: el descanso entero entre dos cortes deja de quedar por aclarar y el día completo se reparte entre lo que sí se hizo; un rato vacío dentro de un corte se sigue preguntando; se puede volver a preguntar cada día.",
    "falta": "Que Miguel lo toque en la semana de verdad."
+  },
+  {
+   "nombre": "El aguinaldo de todos en una hoja (Pagos al personal → Prestaciones)",
+   "estado": "PARCIAL",
+   "prueba": "auditoria_aguinaldo · aguinaldo.test (10)",
+   "probado": "Con personas inventadas: el inicio dice que no está registrado; la hoja propone el de cada quien con su cuenta (quien entró a medio año, su parte); a quien no tiene fecha de ingreso no se le inventa; se corrige un importe; lista para firmar; dejarlo dicho; pagarlo en dos tandas (transferencia con su día y efectivo); la cuenta de cada persona cuadra y el inicio deja de recordarlo.",
+   "falta": "Usarla con el aguinaldo de verdad de 2026."
   }
  ]
 }

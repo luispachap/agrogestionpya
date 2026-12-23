@@ -60,7 +60,7 @@ import { normalizeData } from "./normalizar.js";
 import { usePantallaAncha, FranjaDeVista, MenuLateral, VerComoOtroPerfil, QueRegistrar, MenuTodo } from "./partes/menu.jsx";
 import { AvisoVersionNueva, DeshacerReciente, ErrorBoundary, FlotanteDeMensajes } from "./partes/avisosDeLaApp.jsx";
 import { LoginScreen } from "./partes/entrada.jsx";
-import { AvisoEntregas, AvisoCompras, AvisoSalarioMinimo, AvisoCopia, AvisoGastoIA, AdminHome, EncargadoHome, AgronomoHome, DuenoHome, FinanzasHome } from "./partes/inicios.jsx";
+import { AvisoEntregas, AvisoCompras, AvisoSalarioMinimo, Recordatorios, AvisoGastoIA, AdminHome, EncargadoHome, AgronomoHome, DuenoHome, FinanzasHome } from "./partes/inicios.jsx";
 import { AprobacionExternos, Checador, Credenciales } from "./partes/checar.jsx";
 import { ResumenSemanal, ComoVamos, ProyeccionSemanal } from "./partes/comoVamos.jsx";
 import { TrabHistorial, TrabCompras, TrabReporte, TrabReg, CuadrillaReg, CuadHistorial, ExternoReg, ExternoHistorial } from "./partes/campo.jsx";
@@ -1343,7 +1343,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           {session && page === "home" && <AvisoEntregas data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoCompras data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoSalarioMinimo data={data} session={session} onNav={setPage} />}
-          {session && page === "home" && <AvisoCopia data={data} session={session} onNav={setPage} />}
+          {session && page === "home" && <Recordatorios data={data} session={session} onNav={setPage} onIr={irCon} />}
           {session && page === "home" && <AvisoGastoIA session={session} />}
           <MenuCtx.Provider value={ctxMenu}>
           {session && !clavado && page !== "home" && <TutorialDePantalla pantalla={page} data={data} add={add} session={session} />}
@@ -1424,7 +1424,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "consignaciones" && <Consignaciones data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "corrida" && <CorridaAjo data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "estibas" && <Estibas data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "nomina" && <NominaSemanal data={data} add={add} upd={upd} session={session} onIr={irCon} onClose={() => setPage("home")} />}
+              {page === "nomina" && <NominaSemanal data={data} add={add} upd={upd} session={session} onIr={irCon} irA={navParam} onClose={() => setPage("home")} />}
               {page === "pase-lista" && <PaseLista data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "comercializacion" && <ReporteComercializacion data={data} onClose={() => setPage("home")} />}
               {page === "rendimiento-parcelas" && <RendimientoParcelas data={data} onClose={() => setPage("home")} />}

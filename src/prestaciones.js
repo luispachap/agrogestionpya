@@ -248,11 +248,13 @@ export function determinar({ permitido, eventos, persona, concepto, periodo, cor
 }
 
 // Se paga contra algo que ya se dijo cuánto es: una prestación determinada o un saldo inicial.
-export function pagarPrestacion({ permitido, eventos, persona, concepto, periodo, monto, medio, comprobante = null, nota = "", quien, cuando, fecha, azar }) {
+// `determinada`: la que se acaba de decir en ese mismo toque (con servidor todavía no trae el sello de la base y no saldría
+// de los eventos). `capturado`: cuándo se registra, si se pagó otro día.
+export function pagarPrestacion({ permitido, eventos, persona, concepto, periodo, monto, medio, comprobante = null, nota = "", determinada = null, quien, cuando, capturado, fecha, azar }) {
   const m = Number(monto);
   { const no = negado(quien, permitido, "Un pago lo registra un administrador."); if (no) return { ok: false, dice: no }; }
   const de = (l) => l.find(d => d.datos.concepto === concepto && d.datos.periodo === String(periodo));
-  const det = de(determinadasDe(eventos, persona?.id)), ini = de(saldosInicialesDe(eventos, persona?.id).filter(x => x.datos.monto != null));
+  const det = determinada || de(determinadasDe(eventos, persona?.id)), ini = de(saldosInicialesDe(eventos, persona?.id).filter(x => x.datos.monto != null));
   if (!det && !ini) return { ok: false, dice: "Primero se dice cuánto es (se determina, o se captura como saldo inicial); después se paga." };
   if (!(m > 0)) return { ok: false, dice: "Falta cuánto se entregó." };
   if (!limpio(medio)) return { ok: false, dice: "Falta por qué medio se pagó." };
@@ -261,7 +263,7 @@ export function pagarPrestacion({ permitido, eventos, persona, concepto, periodo
   const avisos = [];
   if (sumarDinero(ya, m) > debe + 0.004) avisos.push(`Con este pago van ${sumarDinero(ya, m)} entregados y lo que se debía son ${debe}. Se registra igual; revisa que no sea un pago doble.`);
   if (!comprobante) avisos.push("Quedó sin comprobante.");
-  return { ok: true, avisos, evento: nuevoEvento({ tipo: T_PAGO_PRESTACION, cuando, fecha, quien, azar, origen: (det || ini).id, relacion: "paga", datos: { personaId: persona.id, nombre: limpio(persona.nombre), concepto, periodo: String(periodo), monto: centavos(m), medio, ...(comprobante ? { comprobante } : {}), nota: limpio(nota) } }) };
+  return { ok: true, avisos, evento: nuevoEvento({ tipo: T_PAGO_PRESTACION, cuando, capturado, fecha, quien, azar, origen: (det || ini).id, relacion: "paga", datos: { personaId: persona.id, nombre: limpio(persona.nombre), concepto, periodo: String(periodo), monto: centavos(m), medio, ...(comprobante ? { comprobante } : {}), nota: limpio(nota) } }) };
 }
 
 // ── La cuenta de una persona ───────────────────────────────────────────────

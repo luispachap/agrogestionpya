@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { alcanzaPara, rutinasDelRancho, contraElAnoPasado } from "../vigilancia.js";
 import { delRancho } from "../calculos";
-import { normalizarNombre } from "../piezas.jsx";
+import { normalizarNombre, today } from "../piezas.jsx";
+import { aguinaldoEn } from "../partes/aguinaldo.jsx";
 
 /* ════════════ QUE EL DUEÑO SE ENTERE A TIEMPO ════════════ */
 /* Tres cosas que salen de para qué existe este sistema: control interno en un
@@ -14,10 +15,12 @@ import { normalizarNombre } from "../piezas.jsx";
 
 function AlDia({ data, onClose }) {
   const [tab, setTab] = useState("alcanza");
-  const [compromisos, setCompromisos] = useState([
+  // El aguinaldo que alguien ya dijo cuánto es y todavía no se paga entra solo: es dinero que se debe. Se puede quitar o cambiar.
+  const [compromisos, setCompromisos] = useState(() => { const ag = aguinaldoEn(data, today()); return [
     { concepto: "Raya de la semana", monto: "" },
     { concepto: "Luz de los pozos", monto: "" },
-  ]);
+    ...(ag?.falta > 0 ? [{ concepto: `Aguinaldo de ${ag.anio} (falta pagar)`, monto: String(ag.falta) }] : []),
+  ]; });
 
   // Las bolsas con su saldo: de los estados de cuenta confiables sale el
   // saldo del banco, con SU FECHA DE CORTE — de ahí, y sólo de ahí.

@@ -2071,7 +2071,7 @@ export function HojaPdf({ hoja, quien = "", onCerrar }) {
         {hoja.secciones.map((s, i) => (
           <section key={i} className={`hoja-sec${s.sub ? " sub" : ""}`}>
             <h2>{s.titulo}</h2>
-            {s.tabla && <table className="hoja-tabla">
+            {s.tabla && <table className={`hoja-tabla${s.tabla.firma ? " para-firmar" : ""}`}>
               <thead><tr>{s.tabla.columnas.map((c, j) => <th key={j} className={c.num ? "num" : ""}>{c.t}</th>)}</tr></thead>
               <tbody>{s.tabla.filas.map((f, j) => { const sub = !Array.isArray(f) && f.subtotal, cs = Array.isArray(f) ? f : f.celdas;
                 return <tr key={j} className={sub ? "subtotal" : ""}>{cs.map((v, k) => <td key={k} className={s.tabla.columnas[k]?.num ? "num" : ""}>{celda(v)}</td>)}</tr>; })}</tbody>

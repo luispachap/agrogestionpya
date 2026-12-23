@@ -146,6 +146,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - LA HOJA DE PAGOS QUE SE FIRMA .
 - EL SUELDO DE LA SEMANA ENTRE 6 :
 - EL DÍA FESTIVO, DE UN TOQUE (`src/festivos.js`, `src/diaFestivo.js`): se pregunta, no se decide solo
+- EL AGUINALDO DE TODOS, EN UNA HOJA (`src/aguinaldo.js`)
 
 ### Costo directo y completo, resultado, ciclos, reportes, maquinaria, caja, banco y varios RFC → `docs/reglas/costos.md`
 - `src/socios.js` varios RFC, una sola empresa. El eje del sistema.…

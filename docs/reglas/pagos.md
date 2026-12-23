@@ -204,3 +204,14 @@ doble». Recorrido: `auditoria_festivo` (44: la semana de Navidad completa).
 **Salario mínimo 2027**: cotejado con el texto del Diario Oficial (21 dic 2026): general $348.12, frontera $462.91. El recordatorio
 del año que sigue sale solo desde diciembre. El profesional de «trabajador del campo» es $393.56: no está en el catálogo (el tope de
 la prima de antigüedad usa el general; cuál aplica es pregunta para Luis y su papá).
+
+**EL AGUINALDO DE TODOS, EN UNA HOJA (23 dic; `src/aguinaldo.js`, `src/partes/aguinaldo.jsx`).** Determinar y pagar ya se podía, de
+una persona a la vez: para veintidós eran como doscientos toques. De noviembre a febrero sale arriba en Pagos → Prestaciones (y en
+diciembre y enero lo recuerda el inicio, en un renglón con «Ahora no», mientras falte decirlo o pagarlo). **No es otra cuenta**:
+propone con `proponer` (días que le tocan × semana ÷ 7, contados hasta el 31 de diciembre) y cada quien queda con su
+`prestacion_determinada` y su `pago_prestacion`, validados uno por uno. Tres toques distintos: «sólo dejar dicho cuánto es»; «ya se
+les pagó» (con el día en que se pagó, el medio y la foto de la lista; se desmarca a quien fue por otro medio); y la lista para
+firmar. A quien no tiene fecha de ingreso no se le inventa cifra: se dice y se puede escribir. Poner menos de lo que le toca se
+avisa. Lo recién dicho que la base todavía no valida ya no se ofrece otra vez (`sinValidar`): si no, un segundo toque lo duplicaba.
+Pagado otro día: `fecha` es el día del pago y `capturado` cuándo se registró. Lo dicho y sin pagar entra solo en ¿Alcanza?. Importes
+antes de retenciones: no sustituye el CFDI. Recorrido: `auditoria_aguinaldo`.
