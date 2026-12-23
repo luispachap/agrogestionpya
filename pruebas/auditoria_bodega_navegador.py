@@ -42,7 +42,7 @@ with sync_playwright() as p:
         pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept("Motivo de prueba") if d.type == "prompt" else d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept("Motivo de prueba") if d.type == "prompt" else d.accept()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -123,7 +123,7 @@ with sync_playwright() as p:
     ir(A, "estibas"); ir(A, "corrida"); t = plano(A.locator("body").inner_text())
     A.conserva = {"cerradas": "Estibas cerradas en esta corrida (2)" in t, "contador": "10 cajas" in t.split("Tablero de calibres")[-1][:600], "conteo": "Último conteo real: 10" in t, "tarima": "corriendo" in t.lower()}
     caso("SALIR Y VOLVER A MEDIA CORRIDA: se conservan las estibas cerradas, las cajas contadas sin cerrar, el conteo físico y la tarima en la mesa", all(A.conserva.values()), A.conserva)
-    subio(A); A.reload(); A.wait_for_timeout(3500); ir(A, "corrida"); t = plano(A.locator("body").inner_text())
+    subio(A); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "corrida"); t = plano(A.locator("body").inner_text())
     caso("RECARGAR A MEDIA CORRIDA: también se retoma igual, y lo dice", "Se retomó la corrida de hoy" in t and "Estibas cerradas en esta corrida (2)" in t and "10 cajas" in t.split("Tablero de calibres")[-1][:600] and "corriendo" in t.lower(), t[:300])
     if not A.conserva["tarima"]:
         A.get_by_role("button", name="Elegir tarimas").first.click(); A.wait_for_timeout(300); A.locator(".tarima-chip", has_text=limpio[0]["codigo"]).first.click(); A.wait_for_timeout(200)
@@ -192,7 +192,7 @@ with sync_playwright() as p:
     caso("Comercialización enseña la venta con su cliente y el precio por kilo ($50)", "CLIENTE INVENTADO" in t and "$50" in t, t[:600])
 
     # ── 7 · Que siga ahí: recargar, otro teléfono, otros perfiles ──
-    subio(A); A.reload(); A.wait_for_timeout(3500)
+    subio(A); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500)
     caso("al recargar: 6 estibas, 3 lotes, 1 embarque cobrado, 1 venta; nada repetido", [len(D(A, c)) for c in ["estibas", "terminados", "embarques", "ingresos"]] == [6, 3, 1, 1] and D(A, "embarques")[0]["estadoCobro"] == "cobrado", [len(D(A, c)) for c in ["estibas", "terminados", "embarques", "ingresos"]])
     caso("y en la nube lo mismo, una sola vez", [len(nube.t.get(c, {})) for c in ["estibas", "terminados", "embarques", "ingresos"]] == [6, 3, 1, 1], {k: len(v) for k, v in nube.t.items() if v})
     G = telefono(ENC); ir(G, "estibas"); G.locator(".tab-pill", has_text="Calibre").click(); G.wait_for_timeout(400); t = plano(G.locator("body").inner_text())

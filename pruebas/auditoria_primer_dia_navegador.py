@@ -69,7 +69,7 @@ with sync_playwright() as p:
             else: d.accept()
         pg.on("dialog", dialogo); _preguntas.conectar(pg, dialogo)
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(("alert", m, ""))); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{dia}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
+        pg.clock.install(time=f"{dia}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)

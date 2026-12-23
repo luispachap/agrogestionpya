@@ -51,7 +51,7 @@ with sync_playwright() as p:
             else: d.accept()
         pg.on("dialog", dialogo); _preguntas.conectar(pg, dialogo)
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -160,7 +160,7 @@ with sync_playwright() as p:
          and not [a for a in D(A, "inventario") if "corona" in (a.get("nombre") or "").lower()], [(m.get("cajas"), m.get("registradoPor")) for m in co[0]["movimientos"]] if co else co)
 
     # ── 6 · Recargar a media corrida conserva lo quitado ──
-    subio(A); A.reload(); A.wait_for_timeout(3500); ir(A, "corrida"); t = plano(A.locator("body").inner_text())
+    subio(A); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "corrida"); t = plano(A.locator("body").inner_text())
     q = A.locator("[aria-label='Quitado de la corrida']")
     caso("RECARGAR: se retoma la corrida con la tarima de hoy en la mesa y lo quitado con su porqué", "Se retomó la corrida de hoy" in t and q.count() == 1 and "SE TOMÓ DOS VECES" in q.inner_text() and nueva[0]["codigo"] in t, t[:300])
 
@@ -228,7 +228,7 @@ with sync_playwright() as p:
     ir(A, "corrida"); A.get_by_role("button", name="Categorías aparte").click(); A.wait_for_timeout(300); aparte(A, "Corona", 2)
     nube.caida = False
     caso("vuelve la señal: los dos teléfonos suben todo", subio(A) and subio(B), [A.evaluate(COLA), B.evaluate(COLA)])
-    A.reload(); A.wait_for_timeout(3500); B.reload(); B.wait_for_timeout(3500); subio(A); subio(B); A.reload(); A.wait_for_timeout(3500); B.reload(); B.wait_for_timeout(3500)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3500); subio(A); subio(B); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3500)
     nube8 = [v for v in nube.t.get("terminados", {}).values() if str((v.get("datos") or {}).get("calibre")) == "8"]
     caso("en la nube hay UN lote del 8 con los TRES movimientos (la entrada de la corrida, la del otro teléfono y la salida)", len(nube8) == 1 and len((nube8[0].get("datos") or {}).get("movimientos") or []) == 3, [(v["id"], len((v.get("datos") or {}).get("movimientos") or [])) for v in nube8])
     caso("y los dos teléfonos dicen lo mismo: 20 + 5 − 30 = −5 cajas del 8, por explicar", [x.get("cajas") for x in lote8(A)] == [-5] and [x.get("cajas") for x in lote8(B)] == [-5], [[x.get("cajas") for x in lote8(A)], [x.get("cajas") for x in lote8(B)]])
@@ -270,7 +270,7 @@ with sync_playwright() as p:
     caso("VARIOS CLIENTES: Comercialización enseña a CLIENTE DOS y a CLIENTE TRES con lo suyo", "CLIENTE DOS" in t and "CLIENTE TRES" in t, t[:900])
 
     # ── 11 · Que quede bien ──
-    subio(A); A.reload(); A.wait_for_timeout(3500)
+    subio(A); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500)
     caso("al recargar: tres ventas, tres embarques, un lote por calibre", len(D(A, "ingresos")) == 3 and len(D(A, "embarques")) == 3 and len(lote8(A)) == 1, [len(D(A, "ingresos")), len(D(A, "embarques")), len(lote8(A))])
     caso("nada quedó sin subir ni rechazado por la base", subio(A) and subio(B) and not nube.ocupados, nube.ocupados[:4])
     caso("ninguna pantalla tronó", not errs, errs[:2])

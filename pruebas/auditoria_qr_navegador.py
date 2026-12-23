@@ -27,7 +27,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
     A = ctx.new_page(); A.on("pageerror", lambda e: errs.append(str(e)))
-    A.clock.install(time=f"{HOY}T09:00:00-06:00"); A.goto(URL); A.wait_for_timeout(1500)
+    A.clock.install(time=f"{HOY}T09:00:00-06:00"); A.goto(URL); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(1500)
     A.get_by_placeholder("Tu correo o tu PIN").fill(ADM["correo"]); A.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); A.get_by_role("button", name="Entrar").click()
     A.wait_for_timeout(4000)
     ir(A, "estibas")

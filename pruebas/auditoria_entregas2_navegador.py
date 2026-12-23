@@ -51,7 +51,7 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept("MOTIVO INVENTADO") if d.type == "prompt" else d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept("MOTIVO INVENTADO") if d.type == "prompt" else d.accept()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
+        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -109,7 +109,7 @@ with sync_playwright() as p:
     subio(A)
 
     # ══ 4. Traslados entre bodegas desde dos teléfonos sin señal ══
-    B.reload(); B.wait_for_timeout(3500); A.reload(); A.wait_for_timeout(3500)
+    B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3500); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500)
     nube.caida = True
     def mover(pg, cuanto, a):
         ir(pg, "entregas"); tab(pg, "Qué hay")
@@ -118,7 +118,7 @@ with sync_playwright() as p:
     mover(A, 10, "BODEGA DOS INVENTADA"); mover(B, 5, "BODEGA DOS INVENTADA")
     nube.caida = False
     caso("vuelve la señal y suben los dos traslados", subio(A) and subio(B), [A.evaluate(COLA), B.evaluate(COLA)])
-    A.reload(); A.wait_for_timeout(3500); B.reload(); B.wait_for_timeout(3500)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3500)
     tr = lambda pg: len(de(pg, "alm_transferencia"))
     caso("los DOS traslados quedan en los dos teléfonos (ninguno pisa al otro)", tr(A) == 2 and tr(B) == 2, [tr(A), tr(B)])
     ir(A, "entregas"); tab(A, "Qué hay"); ta = A.locator(".card", has_text="UREA INVENTADA").first.inner_text()
@@ -127,7 +127,7 @@ with sync_playwright() as p:
     caso("mover no es gasto: de los 26 bultos, 11 en el almacén y 15 en la bodega dos (y 1 con Ana), igual en los dos teléfonos", "11 bulto" in ta and "BODEGA DOS INVENTADA | 15 bulto" in plano(ta) and pr(ta) == pr(tb) and A.evaluate(EGRESOS) == 0 and A.evaluate(EXIST, "i-urea") == 11, [plano(ta), plano(tb)])
 
     # ══ 5. Una herramienta que no regresa: el plazo ══
-    avanza(B, 24 * 8); B.reload(); B.wait_for_timeout(3500); hora(B)
+    avanza(B, 24 * 8); B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3500); hora(B)
     ir(B, "entregas"); tab(B, "Por cerrar"); tx = cuerpo(B)
     caso("a los ocho días la pala que sigue con Ana sale para cerrar, diciendo desde cuándo", "PALA INVENTADA" in tx and ("8 día" in tx or "día(s)" in tx), tx[:800])
 

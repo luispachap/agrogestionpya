@@ -76,7 +76,7 @@ with sync_playwright() as p:
     caso("cerrada: sin barra, sin menú, sin regresar y sin 'ver el día'", pg.locator(".bottom-nav").count() == 0 and pg.locator(".btn-ghost").count() == 0 and pg.get_by_role("button", name="Ver el día").count() == 0)
     pg.evaluate("() => window.__agroIr('contabilidad')"); pg.wait_for_timeout(500)
     caso("aunque se intente ir a otra pantalla, regresa al checador", pg.get_by_text("Acerca tu credencial").count() == 1 or pg.locator(".chk-aviso").count() == 1)
-    pg.reload(); pg.wait_for_timeout(1500)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
     if pg.locator(".login-bg").count(): g["entrar"](pg, "Encargado", "5501"); pg.wait_for_timeout(500)
     caso("apagar y prender no la abre", pg.locator(".bottom-nav").count() == 0 and pg.locator(".chk-teclas").count() == 1)
     pg.get_by_role("button", name="Abrir").click(); pg.get_by_label("Clave del checador").fill("1111"); pg.get_by_role("button", name="Abrir", exact=True).last.click(); pg.wait_for_timeout(300)

@@ -45,7 +45,7 @@ with sync_playwright() as p:
         pg = ctx.new_page(); pg.dialogos = []
         if instalada: pg.add_init_script("const mm = window.matchMedia.bind(window); window.matchMedia = (q) => /standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q);")
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:300])); pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept()))
-        pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -106,7 +106,7 @@ with sync_playwright() as p:
     caso("la nube no rechazó nada", not nube.rechazos, nube.rechazos)
 
     # ── recargar regresa a la vista propia ──
-    A.reload(); A.wait_for_timeout(4000); cierra_tutorial(A)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(4000); cierra_tutorial(A)
     caso("recargar regresa a la vista propia (la vista no se guarda)", franja(A).count() == 0 and A.locator(".login-bg").count() == 0 and A.get_by_role("button", name="Menú").count() >= 1, cuerpo(A)[:200])
 
     # ── quien no es superadministrador no lo tiene ──
@@ -117,7 +117,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 1280, "height": 800}, timezone_id="America/Mexico_City", service_workers="block")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
     C = ctx.new_page(); C.on("pageerror", lambda e: errs.append(str(e))); _preguntas.conectar(C, lambda d: d.accept())
-    C.goto(URL); C.wait_for_timeout(1500); C.get_by_placeholder("Tu correo o tu PIN").fill(ADM["correo"]); C.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); C.get_by_role("button", name="Entrar").click(); C.wait_for_timeout(4500); cierra_tutorial(C)
+    C.goto(URL); C.wait_for_selector("#root > *", state="attached"); C.wait_for_timeout(1500); C.get_by_placeholder("Tu correo o tu PIN").fill(ADM["correo"]); C.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); C.get_by_role("button", name="Entrar").click(); C.wait_for_timeout(4500); cierra_tutorial(C)
     bt = C.get_by_role("button", name="Ver la app como otro perfil")
     caso("en computadora está en la columna del menú", bt.count() >= 1)
     if bt.count():

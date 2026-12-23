@@ -81,7 +81,7 @@ with sync_playwright() as p:
     evA, evB = A.evaluate(LEER), B.evaluate(LEER)
     A.evaluate(METER, evB); B.evaluate(METER, list(reversed(evA))); B.evaluate(METER, evA)
     for pg in (A, B):
-        pg.reload(); pg.wait_for_timeout(1200)
+        pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
         if pg.locator(".login-bg").count() > 0: g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     hayA, hayB = que_hay(A), que_hay(B)
     caso("los dos aparatos quedan diciendo exactamente lo mismo", hayA == hayB, json.dumps([hayA, hayB], ensure_ascii=False)[:300] if hayA != hayB else "")

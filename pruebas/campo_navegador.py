@@ -60,9 +60,9 @@ with sync_playwright() as p:
     pg = ctx.new_page(); errores = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
     pg.on("dialog", lambda d: d.accept()); _preguntas.conectar(pg, lambda d: d.accept())
-    pg.goto(URL); pg.wait_for_timeout(1200)
+    pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
     pg.evaluate("s => { localStorage.clear(); localStorage.setItem('agro_v8:localhost', s); }", json.dumps(SEMILLA))
-    pg.reload(); pg.wait_for_timeout(1200)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
 
     # ── 1 · sin cuenta ligada ──
     caso("el trabajador entra con su PIN", entrar_trabajador(pg))
@@ -81,7 +81,7 @@ with sync_playwright() as p:
     pg.evaluate("""([ses, cuenta]) => { localStorage.setItem('sb-localhost-auth-token', JSON.stringify(ses));
         localStorage.setItem('agro_campo_v8:localhost', JSON.stringify({ cuentaId: cuenta, nombre: 'ENCARGADO DE PRUEBA', desde: new Date().toISOString() }));
         localStorage.removeItem('agro_sesion_v8:localhost'); }""", [SESION, CUENTA])
-    pg.reload(); pg.wait_for_timeout(2500)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(2500)
     caso("con el teléfono ligado, la cuenta del encargado NO abre sus pantallas sola", pg.locator(".login-bg").count() == 1)
 
     # ── 3 · ahora sí sube ──

@@ -46,7 +46,7 @@ with sync_playwright() as p:
         pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept(pg.respuesta) if d.type == "prompt" else d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept(pg.respuesta) if d.type == "prompt" else d.accept()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -71,7 +71,7 @@ with sync_playwright() as p:
     ir(A, "registrar-actividad"); A.get_by_text("ANA INVENTADA").first.click(); A.wait_for_timeout(400); A.get_by_text("PARCELA DOS").first.click(); A.wait_for_timeout(400)
     A.get_by_text("Cosecha", exact=True).first.click(); A.wait_for_timeout(250); campo(A, "Cantidad").fill("3000")
     A.get_by_role("button", name="Continuar →").click(); A.wait_for_timeout(500); A.get_by_role("button", name="✓ Registrar actividad").click(); A.wait_for_timeout(3300)
-    subio(A); G.reload(); G.wait_for_timeout(3500); ir(G, "operacion"); tx = cuerpo(G)
+    subio(A); G.reload(); G.wait_for_selector("#root > *", state="attached"); G.wait_for_timeout(3500); ir(G, "operacion"); tx = cuerpo(G)
     caso("con la cosecha anotada, Operación dice cuánto lleva recolectado (3,000 kg)", "3,000 kg recolectado" in tx, tx[:700])
 
     # ══ 3. Estado de parcelas: avance por etapa y semáforos ══
@@ -125,7 +125,7 @@ with sync_playwright() as p:
     G.locator("select.inp").first.select_option("p2")
     campo(G, "Vincular a insumo del inventario").select_option("i-sin"); G.wait_for_timeout(200); campo(G, "Dosis").fill("1"); G.get_by_role("button", name="+ Agregar a la lista").click(); G.wait_for_timeout(300)
     G.locator(".ap-quienes label", has_text="ANA INVENTADA").locator("input").check(); G.get_by_role("button", name="Guardar aplicación").click(); G.wait_for_timeout(900)
-    subio(G); A.reload(); A.wait_for_timeout(3500); ir(A, "home"); tx = cuerpo(A)
+    subio(G); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "home"); tx = cuerpo(A)
     caso("REENTRADA: el tablero dice en rojo NO ENTRAR a la parcela dos (2 días)", "No entrar a PARCELA DOS" in tx, tx[:1500])
     caso("CARENCIA: y aparte, en ámbar, NO CORTAR en la parcela dos (10 días)", "No cortar en PARCELA DOS" in tx, tx[:1500])
     ir(A, "inventario"); A.wait_for_timeout(300); fol = A.locator(".list-item", has_text="FOLIAR SIN ETIQUETA").first.inner_text()

@@ -47,14 +47,14 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept(pg.respuesta) if d.type == "prompt" else d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept(pg.respuesta) if d.type == "prompt" else d.accept()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
+        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
             if pg.locator(".login-bg").count() == 0: break
         pg.wait_for_timeout(2500); return pg
     def avanza(pg, horas): pg.clock.fast_forward(int(horas * 3600 * 1000)); pg.wait_for_timeout(400); hora(pg)
-    def recarga(pg): hora(pg); pg.reload(); pg.wait_for_timeout(3500)
+    def recarga(pg): hora(pg); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(3500)
     def al_dia(pg): avanza(pg, 6 / 60); recarga(pg)
 
     # ══ 1. Un rancho vacío: rancho y parcelas ══

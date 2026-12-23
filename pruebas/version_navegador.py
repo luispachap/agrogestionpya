@@ -20,8 +20,8 @@ with sync_playwright() as p:
         ctx.route("**/*", ruta)
         pg = ctx.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.preguntas = preguntas
         pg.clock.install()
-        pg.goto(URL); pg.wait_for_timeout(800)
-        pg.evaluate("s => localStorage.setItem('agro_v8:local', s)", json.dumps(SEMILLA)); pg.reload(); pg.wait_for_timeout(800)
+        pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(800)
+        pg.evaluate("s => localStorage.setItem('agro_v8:local', s)", json.dumps(SEMILLA)); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(800)
         pg.locator(".login-sheet input").first.fill("4101"); pg.get_by_role("button", name="Entrar").click(); pg.wait_for_timeout(800)
         return pg
     real = {}

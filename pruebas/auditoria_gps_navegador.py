@@ -52,7 +52,7 @@ with sync_playwright() as p:
             else: d.accept()
         pg.on("dialog", dialogo); _preguntas.conectar(pg, dialogo)
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
+        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -109,7 +109,7 @@ with sync_playwright() as p:
     T.context.set_offline(False)
     caso("vuelve la señal y suben las tres marcas", subio(T) and len([v for v in nube.t.get("eventos", {}).values() if v.get("tipo") == "marca"]) == 3, [T.evaluate(COLA), len(nube.t.get("eventos", {}))])
     # ══ 7. El administrador lo ve en Jornadas, distinguido ══
-    A.reload(); A.wait_for_timeout(3500); ir(A, "jornadas"); A.get_by_text("ANA INVENTADA").first.click(); A.wait_for_timeout(500); t = cuerpo(A); foto(A, "gps-03-jornadas")
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "jornadas"); A.get_by_text("ANA INVENTADA").first.click(); A.wait_for_timeout(500); t = cuerpo(A); foto(A, "gps-03-jornadas")
     caso("JORNADAS distingue lo checado desde su teléfono: a cuánto del rancho, en otro rancho con su porqué, y lo por revisar", "Desde su teléfono · a" in t and "RANCHO UNO" in t and "en RANCHO DOS (no es el suyo) · A AYUDAR CON EL RIEGO" in t and "por revisar" in t and "su teléfono" in t, t[:1200])
     # ══ 8. El teléfono del encargado, compartido, sigue como siempre ══
     S = aparato(ENC, "08:00"); S.confirmar = [True, False]; salir(S)

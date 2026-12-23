@@ -15,7 +15,7 @@ with sync_playwright() as p:
         ctx = b.new_context(**{k: v for k, v in p.devices[nombre].items() if k != "default_browser_type"})
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.goto(URL); pg.wait_for_timeout(3500)                         # UNA visita con señal
+        pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(3500)                         # UNA visita con señal
         guardado = pg.evaluate("async () => { const o = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) o.push(new URL(r.url).pathname); return o; }")
         caso(f"{nombre}: con una sola visita ya quedó guardado lo que la app necesita para arrancar", "/index.html" in guardado and any(x.startswith("/assets/index-") and x.endswith(".js") for x in guardado), guardado)
         pg.evaluate("s => localStorage.setItem('agro_v8:local', s)", json.dumps(SEMILLA))

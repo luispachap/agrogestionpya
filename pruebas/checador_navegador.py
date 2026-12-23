@@ -92,7 +92,7 @@ with sync_playwright() as p:
     pg.evaluate("() => window.__agroIr('pase-lista')"); pg.wait_for_timeout(500)
     caso("el pase de lista no guardó una asistencia paralela", len(datos(pg).get("asistencia", [])) == 0)
     caso("los eventos no engordan el cajón del teléfono: viven aparte", datos(pg).get("eventos") == [] and len(eventos(pg)) >= 4, len(eventos(pg)))
-    pg.reload(); pg.wait_for_timeout(1500)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
     if pg.locator(".login-bg").count(): g["entrar"](pg, "Encargado", "5501"); pg.wait_for_timeout(500)
     pg.evaluate("() => window.__agroIr('jornadas')"); pg.wait_for_timeout(600)
     caso("y siguen ahí después de cerrar y volver a abrir", pg.get_by_text("Adentro (3)").count() == 1, pg.locator(".card-title").all_inner_texts())

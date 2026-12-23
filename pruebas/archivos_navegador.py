@@ -32,9 +32,9 @@ with sync_playwright() as p:
     pg = ctx.new_page(); errores = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
     pg.on("dialog", lambda d: d.dismiss()); _preguntas.conectar(pg, lambda d: d.dismiss())
-    pg.goto(URL); pg.wait_for_timeout(1200)
+    pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
     pg.evaluate("s => { localStorage.clear(); localStorage.setItem('agro_v8:local', s); }", json.dumps(SEMILLA))
-    pg.reload(); pg.wait_for_timeout(1200)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
     pg.locator(".login-sheet input").first.fill("7391")
     pg.get_by_role("button", name="Entrar").click(); pg.wait_for_timeout(1500)
 
@@ -63,7 +63,7 @@ with sync_playwright() as p:
     subir(2)
     caso("una foto distinta sí es otro archivo", len(pg.evaluate(LEE)["archivos"]) == 2)
 
-    pg.reload(); pg.wait_for_timeout(1500)   # cerrar y abrir
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)   # cerrar y abrir
     pg.locator(".login-sheet input").first.fill("7391")
     pg.get_by_role("button", name="Entrar").click(); pg.wait_for_timeout(1500)
     pg.evaluate("() => window.__agroIr('papeles')"); pg.wait_for_timeout(500)

@@ -22,7 +22,7 @@ LEER = """() => new Promise((ok) => { const r = indexedDB.open('agro_eventos_v8:
   r.onerror = () => ok([]); })"""
 marcas = lambda pg: [e for e in pg.evaluate(LEER) if e["tipo"] == "marca"]
 sesion = lambda pg: pg.evaluate("() => JSON.parse(localStorage.getItem('agro_sesion_v8:local') || 'null')")
-def salir(pg): pg.evaluate("() => { localStorage.removeItem('agro_sesion_v8:local'); }"); pg.reload(); pg.wait_for_timeout(1200)
+def salir(pg): pg.evaluate("() => { localStorage.removeItem('agro_sesion_v8:local'); }"); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
 def intenta(pg, texto):
     pg.locator("#entrada-campo").fill(texto); pg.get_by_role("button", name="Entrar →").click(); pg.wait_for_timeout(900)
 

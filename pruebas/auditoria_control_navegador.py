@@ -51,7 +51,7 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda dd: (pg.dialogos.append(dd.message), dd.accept())); _preguntas.conectar(pg, lambda dd: (pg.dialogos.append(dd.message), dd.accept()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         if pin: pg.get_by_placeholder("Tu correo o tu PIN").fill(pin)
         else: pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1")
         pg.get_by_role("button", name="Entrar").click()
@@ -71,7 +71,7 @@ with sync_playwright() as p:
     caso("el mismo PIN a dos perfiles no se guarda (con un PIN repetido no entraría ninguno)", "mismo PIN a dos perfiles" in tx and not (datos(A).get("config_seguridad") or []), tx[:400])
     campos.nth(2).fill("")
     # un PIN de seis dígitos que ya usa alguien del personal
-    t["trabajadores"]["t-ana"]["pin"] = "410141"; t["trabajadores"]["t-ana"]["actualizado"] = "2026-11-20T00:00:00Z"; A.reload(); A.wait_for_timeout(3500); ir(A, "seguridad"); campos = A.get_by_placeholder("Nuevo PIN (6 a 10 dígitos)")
+    t["trabajadores"]["t-ana"]["pin"] = "410141"; t["trabajadores"]["t-ana"]["actualizado"] = "2026-11-20T00:00:00Z"; A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "seguridad"); campos = A.get_by_placeholder("Nuevo PIN (6 a 10 dígitos)")
     poner(1, "410141"); guardar(); tx = cuerpo(A)
     caso("un PIN que ya usa alguien del personal no se guarda", "ya lo usa alguien del personal" in tx and not (datos(A).get("config_seguridad") or []), tx[:400])
     poner(1, "246810"); guardar(); tx = cuerpo(A); foto(A, "01-seguridad")
@@ -105,11 +105,11 @@ with sync_playwright() as p:
     caso("sin poder subir, el gasto queda en el teléfono esperando", B.evaluate(COLA) > 0 and any(e["concepto"] == "GASTO CAPTURADO SIN SEÑAL" for e in datos(B)["egresos"]))
     ir(A, "seguridad"); A.get_by_role("button", name="Mandar orden de recarga a todos").click(); A.wait_for_timeout(600)
     caso("la orden de recarga sale (y avisa que un aparato con registros sin subir espera)", any("espera a subirlos" in x for x in A.dialogos[-1:]) and subio(A), A.dialogos[-1:])
-    B.reload(); B.wait_for_timeout(5000)
+    B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(5000)
     caso("el teléfono recibe la orden y NO borra el gasto que no ha subido", B.evaluate(COLA) > 0 and any(e["concepto"] == "GASTO CAPTURADO SIN SEÑAL" for e in datos(B)["egresos"]), B.evaluate(COLA))
     B.context.unroute(N.NUBE + "/**"); B.context.route(N.NUBE + "/**", nube)
     caso("al poder subir, el gasto sube", subio(B, 60) and any((r.get("datos") or {}).get("concepto") == "GASTO CAPTURADO SIN SEÑAL" for r in nube.t.get("egresos", {}).values()))
-    B.reload(); B.wait_for_timeout(5000)
+    B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(5000)
     caso("y ya con todo arriba, la recarga trae lo de la nube: el gasto sigue ahí, una sola vez", [e["concepto"] for e in datos(B)["egresos"]].count("GASTO CAPTURADO SIN SEÑAL") == 1, [e["concepto"] for e in datos(B)["egresos"]])
     B.context.close()
 

@@ -86,7 +86,7 @@ with sync_playwright() as p:
     ctx.route(NUBE + "/**", nube)
     pg = ctx.new_page(); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); _preguntas.conectar(pg, lambda d: d.accept())
-    pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("() => localStorage.clear()"); pg.reload(); pg.wait_for_timeout(1200)
+    pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(800); pg.evaluate("() => localStorage.clear()"); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
     entrar(pg)
     pg.evaluate("p => window.__agroIr(p)", "nomina"); pg.wait_for_timeout(800)
     a = tarjeta(pg, "ANA DE PRUEBA").inner_text()
@@ -116,7 +116,7 @@ with sync_playwright() as p:
     caso("la base rechaza el pago y la app lo dice, con el porqué", no.count() == 1 and "$100" in no.inner_text() and "(encargado) no tiene permiso para: registrar pagos" in no.inner_text() and "no tiene ningún efecto" in no.inner_text(), plano(no.inner_text())[:300] if no.count() else plano(pg.locator("body").inner_text())[:300])
     caso("el pago rechazado no cuenta: siguen $200 entregados", "$200" in a and "$300" not in a, plano(a)[:260])
     caso("y en la base quedó guardado como constancia, con quién lo subió", any(e.get("validacion") == "rechazado" and e.get("validado_rol") == "encargado" for e in nube_["eventos"].values()))
-    pg.reload(); pg.wait_for_timeout(5000)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(5000)
     pg.evaluate("p => window.__agroIr(p)", "nomina"); pg.wait_for_timeout(800)
     a = tarjeta(pg, "ANA DE PRUEBA").inner_text()
     caso("en cuanto el aparato se entera de que su cuenta no tiene el permiso, deja de ofrecer «Registrar pago»", "Registrar pago" not in a and "$200" in a, plano(a)[:260])
@@ -125,7 +125,7 @@ with sync_playwright() as p:
 
     # ══ Con el permiso específico, sí ══
     nube_["permisos"] = {"rol": "encargado", "operaciones": ["cerrar_semana"]}
-    pg.reload(); pg.wait_for_timeout(5000)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(5000)
     pg.evaluate("p => window.__agroIr(p)", "nomina"); pg.wait_for_timeout(800)
     ci = pg.locator(".card", has_text=re.compile("Semana abierta"))
     a = tarjeta(pg, "ANA DE PRUEBA").inner_text()

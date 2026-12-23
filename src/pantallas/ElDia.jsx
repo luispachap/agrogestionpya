@@ -1,6 +1,5 @@
 // La pantalla «ElDia» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { esReparacion } from "../vehiculos.js";
 import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -312,7 +311,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
           </select>
           <select className="inp" aria-label="Actividad del pincel nuevo" value={nuevo.actividad} onChange={e => setNuevo(n => ({ ...n, actividad: e.target.value }))}><option value="">Actividad…</option>{[...new Set([...actividades, ...(esVehiculo ? ["Reparar la máquina", "Traslado de personal"] : [])])].map(a => <option key={a} value={a}>{a}</option>)}</select>
         </div>
-        {esVehiculo && nuevo.actividad !== "Traslado de personal" && !esReparacion(nuevo.actividad) && <select className="inp" aria-label="Para qué parcela es" style={{ marginTop: 6 }} value={nuevo.beneficiaId} onChange={e => setNuevo(n => ({ ...n, beneficiaId: e.target.value }))}>
+        {esVehiculo && nuevo.actividad !== "Traslado de personal" && nuevo.actividad !== "Reparar la máquina" && <select className="inp" aria-label="Para qué parcela es" style={{ marginTop: 6 }} value={nuevo.beneficiaId} onChange={e => setNuevo(n => ({ ...n, beneficiaId: e.target.value }))}>
           <option value="">¿Para qué parcela es? (si no es para ninguna, déjalo así)</option>
           {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
         </select>}
@@ -322,7 +321,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
         <button className="btn btn-outline btn-sm" style={{ width: "100%", marginTop: 6 }} onClick={() => {
           if (!nuevo.donde || !nuevo.actividad) { setDice("Para el pincel nuevo escoge la parcela (o la bodega, o el vehículo) y la actividad."); return; }
           const m = esVehiculo ? maquina(nuevo.donde.slice(2)) : null;
-          agregarPincel(esBodega ? { parcelaId: null, bodega: nuevo.donde.slice(2), actividad: nuevo.actividad } : m ? { parcelaId: null, vehiculoId: m.id, vehiculo: m.nombre, beneficiaId: nuevo.actividad !== "Traslado de personal" && !esReparacion(nuevo.actividad) ? nuevo.beneficiaId || null : null, actividad: nuevo.actividad } : { parcelaId: nuevo.donde, actividad: nuevo.actividad });
+          agregarPincel(esBodega ? { parcelaId: null, bodega: nuevo.donde.slice(2), actividad: nuevo.actividad } : m ? { parcelaId: null, vehiculoId: m.id, vehiculo: m.nombre, beneficiaId: nuevo.actividad !== "Traslado de personal" && nuevo.actividad !== "Reparar la máquina" ? nuevo.beneficiaId || null : null, actividad: nuevo.actividad } : { parcelaId: nuevo.donde, actividad: nuevo.actividad });
           setNuevo({ donde: "", beneficiaId: "", actividad: "" }); setDice("");
         }}>+ Pincel nuevo</button>
         {pz && <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--border)" }}>

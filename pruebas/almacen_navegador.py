@@ -207,7 +207,7 @@ with sync_playwright() as p:
 
     # ══ El insumo anotado en una actividad sale de lo que el trabajador trae: una sola fuente ══
     salir = "() => { for (const k of Object.keys(localStorage)) if (k.startsWith('agro_sesion')) localStorage.removeItem(k); sessionStorage.clear(); }"
-    pg.evaluate(salir); pg.reload(); pg.wait_for_timeout(1200)
+    pg.evaluate(salir); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
     entroT = g["entrar"](pg, "Trabajador", "4821"); pg.wait_for_timeout(400)
     caso("Ana entra y la app le recuerda lo que trae del almacén", entroT and "Traes del almacén" in pg.locator("body").inner_text() and "1 bulto de UREA DE PRUEBA" in pg.locator("body").inner_text())
     pg.locator(".parcela-card").first.click(); pg.wait_for_timeout(300)
@@ -221,7 +221,7 @@ with sync_playwright() as p:
     caso("el insumo de su actividad queda como movimiento a su nombre, sin costo propio (el costo va en la actividad)", len(ca) == 1 and ca[0]["datos"]["usadoPor"]["id"] == "t-ana" and ca[0]["datos"]["cantidad"] == 1 and "costoUnit" not in ca[0]["datos"] and ca[0]["datos"]["destino"]["tipo"] == "parcela", json.dumps(ca[0]["datos"]) if ca else "")
     acts = json.loads(pg.evaluate("() => localStorage.getItem('agro_v8:local')"))
     caso("la actividad lleva su costo de insumo ($868) y el catálogo sigue sin sobrescribirse", [a for a in acts["actividades"] if a.get("registradoPor", {}).get("id") == "t-ana"][-1]["costoInsumos"] == 868 and catalogo(pg)["i-urea"]["existencia"] == 50)
-    pg.evaluate(salir); pg.reload(); pg.wait_for_timeout(1200); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
+    pg.evaluate(salir); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     ir(pg, "entregas"); tab(pg, "Qué hay")
     t = pg.locator(".card", has_text="UREA DE PRUEBA").inner_text()
     caso("ese bulto salió de lo que ELLA traía: el almacén sigue en 23 y ya no trae nada", "23 bulto" in t and "Lo trae ANA" not in t, t[:140].replace("\n", " | "))
@@ -232,7 +232,7 @@ with sync_playwright() as p:
 
     # ══ La cuadrilla con su PIN ya no puede duplicar ══
     pg.evaluate("() => { for (const k of Object.keys(localStorage)) if (k.startsWith('agro_sesion')) localStorage.removeItem(k); sessionStorage.clear(); }")
-    pg.reload(); pg.wait_for_timeout(1200)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
     entro = g["entrar"](pg, "Cuadrilla", "5504"); pg.wait_for_timeout(400)
     caso("la cuadrilla entra con su PIN y ve que su día ya está registrado", entro and pg.get_by_text("Su trabajo de ese día ya está registrado por el encargado").count() == 1)
     antes = len(json.loads(pg.evaluate("() => localStorage.getItem('agro_v8:local')"))["actividades"])

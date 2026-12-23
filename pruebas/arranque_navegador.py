@@ -52,7 +52,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errores.append(str(e))); pg.on("dialog", lambda d: d.dismiss()); _preguntas.conectar(pg, lambda d: d.dismiss())
     pg.goto("http://localhost:5174/"); pg.wait_for_timeout(800)
     pg.evaluate("([v, ses]) => { localStorage.clear(); for (const k in v) localStorage.setItem(k, v[k]); localStorage.setItem('sb-localhost-auth-token', JSON.stringify(ses)); }", [VIEJO, SESION])
-    pg.reload(); pg.wait_for_timeout(8000)   # tiempo de sobra para bajar, mezclar y vaciar cualquier cola
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(8000)   # tiempo de sobra para bajar, mezclar y vaciar cualquier cola
     caso("la cuenta entra a la versión nueva", pg.locator(".login-bg").count() == 0)
     nuevo = pg.evaluate("() => JSON.parse(localStorage.getItem('agro_v8:localhost') || '{}')")
     caso("la operación nueva abre vacía: ni parcelas, ni gente, ni gastos de antes",
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     pg.goto("http://localhost:5173/"); pg.wait_for_timeout(800)
     pg.evaluate("([v, s]) => { localStorage.clear(); for (const k in v) localStorage.setItem(k, v[k]); localStorage.setItem('agro_v8:local', s); }",
                 [VIEJO, json.dumps({"config_seguridad": [{"id": "seg", "pin_admin": h("7391")}]})])
-    pg.reload(); pg.wait_for_timeout(1200)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
     pg.locator(".login-sheet input").first.fill("7391")
     pg.get_by_role("button", name="Entrar").click(); pg.wait_for_timeout(1500)
     pg.evaluate("() => window.__agroIr('respaldo')"); pg.wait_for_timeout(600)

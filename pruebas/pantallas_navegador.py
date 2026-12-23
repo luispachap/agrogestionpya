@@ -21,8 +21,8 @@ with sync_playwright() as p:
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
         pg = ctx.new_page(); pg.ctx = ctx; pg.errs = []; pg.pedidas = []
         pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("request", lambda r: pg.pedidas.append(r.url.split("/")[-1]) if "/assets/" in r.url else None)
-        pg.goto(URL); pg.wait_for_timeout(2500)
-        pg.evaluate("s => localStorage.setItem('agro_v8:local', s)", json.dumps(SEMILLA)); pg.reload(); pg.wait_for_timeout(2000)
+        pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(2500)
+        pg.evaluate("s => localStorage.setItem('agro_v8:local', s)", json.dumps(SEMILLA)); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(2000)
         return pg
     def entra(pg, clave):
         pg.locator(".login-sheet input").first.fill(clave); pg.get_by_role("button", name="Entrar").click(); pg.wait_for_timeout(900)
@@ -65,7 +65,7 @@ with sync_playwright() as p:
     N.evaluate("""async () => { const c = await caches.open((await caches.keys()).find(k => k.startsWith('agrogestion-v')));
         await c.put('/assets/index-VersionVieja.js', new Response('//', { headers: { 'content-type': 'text/javascript' } }));
         await c.put('/assets/NominaSemanal-Vieja.js', new Response('//', { headers: { 'content-type': 'text/javascript' } })); }""")
-    N.reload(); N.wait_for_timeout(3500)
+    N.reload(); N.wait_for_selector("#root > *", state="attached"); N.wait_for_timeout(3500)
     g = N.evaluate(guardadas)
     caso("lo de la versión anterior se quita y lo de ésta se queda", "/assets/NominaSemanal-Vieja.js" not in g and "/assets/index-VersionVieja.js" not in g and any(x.startswith("/assets/NominaSemanal-") for x in g) and any(x.startswith("/assets/index-") for x in g), [x for x in g if "Nomina" in x or "index-" in x])
     malos = [e for e in T.errs + A.errs + N.errs if "ERR_INTERNET_DISCONNECTED" not in e and "Failed to fetch" not in e]

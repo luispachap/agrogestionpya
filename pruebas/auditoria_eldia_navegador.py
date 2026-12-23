@@ -41,7 +41,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block", device_scale_factor=2 if FOTOS else 1)
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda d: d.accept()); _preguntas.conectar(pg, lambda d: d.accept())
-        pg.clock.install(time=f"{HOY}T18:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T18:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta_["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -74,7 +74,7 @@ with sync_playwright() as p:
     A.get_by_label("Motivo para reabrir").fill("FALTÓ ANOTAR UN AVANCE"); A.get_by_role("button", name="Reabrir", exact=True).click(); A.wait_for_timeout(500); tx = plano(A.locator(".jornada").inner_text())
     caso("reabierta: dice quién y por qué, y la foto anterior se conserva", "Reabierta por ADMIN DE PRUEBA: «FALTÓ ANOTAR UN AVANCE». Ya tuvo 1 cierre(s)" in tx and cuenta(A)["ev"].count("cierre_jornada") == 1, tx[:900])
     caso("subió", subio(A))
-    C.reload(); C.wait_for_timeout(4000); ir(C, "eldia"); C.get_by_role("button", name="Jornada").click(); C.wait_for_timeout(500); tx = plano(C.locator(".jornada").inner_text())
+    C.reload(); C.wait_for_selector("#root > *", state="attached"); C.wait_for_timeout(4000); ir(C, "eldia"); C.get_by_role("button", name="Jornada").click(); C.wait_for_timeout(500); tx = plano(C.locator(".jornada").inner_text())
     caso("el encargado, al recargar, ve la jornada reabierta por el administrador", "Reabierta por ADMIN DE PRUEBA" in tx, tx[:700])
     caso("ninguna pantalla tronó", not errs, errs[:3])
     caso("la nube no rechazó ningún registro por identificador ocupado", not nube.ocupados, nube.ocupados[:3])

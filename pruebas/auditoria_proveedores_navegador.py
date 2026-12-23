@@ -40,7 +40,7 @@ with sync_playwright() as p:
         pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept(pg.contesta) if d.type == "prompt" else d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept(pg.contesta) if d.type == "prompt" else d.accept()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -100,7 +100,7 @@ with sync_playwright() as p:
     caso("la pantalla Bitácora las enseña", "Abono de $2,000" in t and "Se capturó dos veces" in t, t[:500])
 
     # ── Que siga ahí: recargar ──
-    A.reload(); A.wait_for_timeout(3500); cr2 = A.evaluate(CRED)[0]
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); cr2 = A.evaluate(CRED)[0]
     caso("al recargar: el mismo crédito, los tres abonos (dos cancelados) y el mismo saldo", len(cr2["abonos"]) == 3 and sum(1 for a in cr2["abonos"] if a.get("cancelado")) == 2, cr2["abonos"])
 
     # ── Deudas (finanzas, otro teléfono): la misma deuda, y abonar desde ahí ──
@@ -114,7 +114,7 @@ with sync_playwright() as p:
     caso("y en Deudas tampoco se puede borrar un abono: sólo cancelarlo", G.get_by_label("Cancelar el abono de $500").count() == 1 and "🗑" not in G.locator("body").inner_text())
 
     # ── Dos aparatos, uno sin señal: ¿se pisan los abonos? ──
-    A.reload(); A.wait_for_timeout(3500)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500)
     n0 = len([a for a in enNube("creditos")[0]["abonos"]])
     A.context.set_offline(True)
     ir(A, "proveedores"); A.locator(".card", has_text="FERTILIZANTE A CREDITO").first.click(); A.wait_for_timeout(400); abonar(A, 111)
@@ -140,7 +140,7 @@ with sync_playwright() as p:
     caso("y aunque pida esas pantallas por su nombre, no se le abren", abiertas == [], abiertas)
     D = telefono(DIR, "iPhone 13"); D.evaluate("p => window.__agroIr(p)", "proveedores"); D.wait_for_timeout(600)
     caso("dirección (iPhone imitado) no tiene cómo registrar créditos ni abonos", D.get_by_role("button", name="Registrar crédito").count() == 0 and D.get_by_role("button", name="+ Registrar abono").count() == 0)
-    A.wait_for_timeout(500); G.reload(); G.wait_for_timeout(3500); A.reload(); A.wait_for_timeout(3500)
+    A.wait_for_timeout(500); G.reload(); G.wait_for_selector("#root > *", state="attached"); G.wait_for_timeout(3500); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500)
     mA = sorted(a["monto"] for a in A.evaluate(CRED)[0]["abonos"]); mG = sorted(a["monto"] for a in G.evaluate(CRED)[0]["abonos"])
     caso("y los dos teléfonos acaban viendo los mismos abonos, con el mismo saldo", mA == mG and 111 in mA and 222 in mA, [mA, mG])
     caso("la base no rechazó ningún registro por identificador ocupado", not nube.ocupados, nube.ocupados[:4])

@@ -50,7 +50,7 @@ with sync_playwright() as p:
         pg = ctx.new_page(); pg.dialogos = []
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:300])); pg.on("dialog", lambda d: (pg.dialogos.append(d.message), manejador(d))); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), manejador(d)))
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{dia}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
+        pg.clock.install(time=f"{dia}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -85,7 +85,7 @@ with sync_playwright() as p:
     caso("todo subió y la base lo autorizó (sueldos y descuento sellados)", subio(A) and all(r.get("validacion") == "autorizado" for r in de_tipo("socio_sueldo") + de_tipo("socio_descuento")) and len(de_tipo("socio_sueldo")) == 3, [r.get("validacion") for r in de_tipo("socio_sueldo")])
 
     # ══ 2. Sábado: la app pregunta en el inicio ══
-    A.clock.fast_forward(5 * 24 * 3600 * 1000 + 3 * 3600 * 1000); A.wait_for_timeout(400); hora(A); A.reload(); A.wait_for_timeout(3500)
+    A.clock.fast_forward(5 * 24 * 3600 * 1000 + 3 * 3600 * 1000); A.wait_for_timeout(400); hora(A); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500)
     A.evaluate("p => window.__agroIr(p)", "home"); A.wait_for_timeout(900)
     pleg = A.locator("button.preg-plegada")
     if pleg.count(): pleg.first.click(); A.wait_for_timeout(300)
@@ -139,11 +139,11 @@ with sync_playwright() as p:
 
     # ══ 6. Con el permiso otorgado, el agrónomo la ve y no registra ══
     nube.otorgados.setdefault(AGR["id"], []).append("ver_cuenta_socios")
-    G.evaluate("() => localStorage.removeItem('agro_eventos_marca')"); G.reload(); G.wait_for_timeout(5000)
+    G.evaluate("() => localStorage.removeItem('agro_eventos_marca')"); G.reload(); G.wait_for_selector("#root > *", state="attached"); G.wait_for_timeout(5000)
     ir(G, "cuenta-socios")
     for _ in range(20):
         if "Se le debe" in cuerpo(G): break
-        G.wait_for_timeout(1000); G.reload(); G.wait_for_timeout(3500); ir(G, "cuenta-socios")
+        G.wait_for_timeout(1000); G.reload(); G.wait_for_selector("#root > *", state="attached"); G.wait_for_timeout(3500); ir(G, "cuenta-socios")
     tx = cuerpo(G)
     caso("con el permiso, el agrónomo ve la cuenta", "Se le debe $750" in tx, tx)
     caso("y no puede registrar nada", G.get_by_role("button", name="Registrar un pago").count() == 0 and G.get_by_role("button", name="Descontar").count() == 0)

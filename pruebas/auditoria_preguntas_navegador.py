@@ -74,7 +74,7 @@ with sync_playwright() as p:
         pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.dismiss() if d.type == "confirm" and not pg.acepta else d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.dismiss() if d.type == "confirm" and not pg.acepta else d.accept()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
+        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -88,7 +88,7 @@ with sync_playwright() as p:
         ahora = max(x.evaluate("() => Date.now()") for x in todos); mio = pg.evaluate("() => Date.now()")
         if ahora + 60000 > mio: pg.clock.fast_forward(int(ahora + 60000 - mio)); pg.wait_for_timeout(300)
         hora(pg)
-    def refresca(pg): turno(pg); pg.reload(); pg.wait_for_timeout(4000); hora(pg)
+    def refresca(pg): turno(pg); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(4000); hora(pg)
 
     # ══════════ 1 · EL AGRÓNOMO: LA APP LE PREGUNTA LO QUE ÉL SABE ══════════
     F = aparato(AGR, "08:00"); t = texto(F); foto(F, "01-agronomo-pregunta")

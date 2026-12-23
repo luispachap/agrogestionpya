@@ -49,7 +49,7 @@ with sync_playwright() as p:
     caso("cerrar guarda la foto: parcela por parcela, directo, indirecto y completo", len(ev) == 1 and ev[0]["datos"]["mes"] == "2026-11" and ev[0]["datos"]["completo"] == 1400 and ev[0]["datos"]["generales"]["total"] == 1100 and ev[0]["datos"]["rancho"] == 2500 and len(ev[0]["datos"]["renglones"]) == 2 and "Cerrado · versión 1" in t, plano(t)[:200])
     # Después del cierre aparece un gasto de noviembre que nadie había capturado.
     pg.evaluate("""() => { const k = 'agro_v8:local', d = JSON.parse(localStorage.getItem(k)); d.egresos.push({ id: 'e2', parcelaId: 'p1', fecha: '2026-11-28', monto: 250, concepto: 'FACTURA QUE LLEGO TARDE' }); localStorage.setItem(k, JSON.stringify(d)); }""")
-    pg.reload(); pg.wait_for_timeout(800); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(800); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     c = abrir(pg); t = c.inner_text()
     caso("lo capturado después no cambia las cifras del cierre: sale como ajuste posterior", "Ajustes posteriores al cierre: $250" in t and "al cerrar eran $1,000, hoy son $1,250" in t and "$1,400" in t and de(pg, "cierre_mes")[0]["datos"]["completo"] == 1400, plano(t)[:400])
     c.get_by_role("button", name="Reabrir el mes").click(); pg.wait_for_timeout(300)

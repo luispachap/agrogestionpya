@@ -66,7 +66,7 @@ with sync_playwright() as p:
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda d: d.accept("MOTIVO INVENTADO") if d.type == "prompt" else d.accept()); _preguntas.conectar(pg, lambda d: d.accept("MOTIVO INVENTADO") if d.type == "prompt" else d.accept())
         pg.clock.install(time=f"{HOY}T18:30:00-06:00")      # a las seis y media de la tarde: con toISOString() ya sería «mañana»
-        pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -162,7 +162,7 @@ with sync_playwright() as p:
     caso("las cuentas quedan guardadas para la próxima vez", (datos_cfg := A.evaluate("() => (window.__agroDatos.config_contpaqi || [])[0] || {}")).get("cuentaManoObra") == "6000000100", datos_cfg)
 
     # ── 9 · Recargar no cambia nada ──
-    A.reload(); A.wait_for_timeout(3500); ir(A, "panel-financiero"); tx = cuerpo(A)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "panel-financiero"); tx = cuerpo(A)
     caso("después de recargar: las mismas cifras", "+$950" in tx and "Costos y gastos: $4,050" in tx and "$2,350 más" in tx, tx[:700])
     caso("ninguna pantalla tronó", not errs, errs[:3])
     caso("la nube no rechazó ningún registro por identificador ocupado", not nube.ocupados, nube.ocupados[:3])

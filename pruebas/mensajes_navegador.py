@@ -21,7 +21,7 @@ g["SEMILLA"].update({"ranchos": [{"id": "r1", "nombre": "RANCHO INVENTADO"}], "p
 datos = lambda pg: pg.evaluate("() => { const d = window.__agroDatos; return { chat: d.chat, egr: d.egresos, bit: d.bitacora || [], conv: (d.eventos || []).filter(e => e.tipo === 'conversacion').map(e => e.datos) }; }")
 def entrar_como(pg, pin):
     pg.evaluate("() => { for (const k of Object.keys(localStorage)) if (/sesion/i.test(k)) localStorage.removeItem(k); }")
-    pg.reload(); pg.wait_for_timeout(1200); g["entrar"](pg, "", pin); pg.wait_for_timeout(500)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200); g["entrar"](pg, "", pin); pg.wait_for_timeout(500)
     pg.evaluate("p => window.__agroIr(p)", "chat"); pg.wait_for_timeout(500)
 def manda(pg, texto):
     pg.locator("textarea").first.fill(texto); pg.get_by_role("button", name="Mandar").click(); pg.wait_for_timeout(600)

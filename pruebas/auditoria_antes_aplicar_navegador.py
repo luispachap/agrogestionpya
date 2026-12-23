@@ -34,7 +34,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube); ctx.route("https://api.open-meteo.com/**", meteo)
     G = ctx.new_page(); G.on("pageerror", lambda e: errs.append(str(e))); G.on("dialog", lambda d: d.accept()); _preguntas.conectar(G, lambda d: d.accept())
-    G.clock.install(time=f"{HOY}T07:30:00-06:00"); G.goto(URL); G.wait_for_timeout(1500)
+    G.clock.install(time=f"{HOY}T07:30:00-06:00"); G.goto(URL); G.wait_for_selector("#root > *", state="attached"); G.wait_for_timeout(1500)
     G.get_by_placeholder("Tu correo o tu PIN").fill(AGR["correo"]); G.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); G.get_by_role("button", name="Entrar").click()
     for _ in range(30):
         G.wait_for_timeout(300)

@@ -104,7 +104,7 @@ with sync_playwright() as p:
     pg.get_by_label("Terminar el recorrido").click(); pg.wait_for_timeout(300)
     caso("terminar regresa el mapa de siempre", pg.locator("[aria-label='Recorrido de parcelas']").count() == 0 and pg.get_by_label("Recorrer las parcelas una por una").count() == 1)
     # al recargar se retoma con lo que ya está (nada propio guardado)
-    pg.reload(); pg.wait_for_timeout(1500)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
     if pg.get_by_label("Varita: tocar una parcela en la imagen").count() == 0 and "mapa" not in pg.url: g["g"]["entrar"](pg, "", "7391"); pg.wait_for_timeout(400)
     ir(pg, "mapa"); pg.get_by_label("Recorrer las parcelas una por una").click(); pg.wait_for_timeout(500); t = hojaR(pg)
     caso("al recargar se retoma donde quedó: la completa ya no se visita", "PARCELA UNO" in t and "1 de 2 completas" in t, plano(t)[:300])

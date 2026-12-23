@@ -12,7 +12,7 @@ with sync_playwright() as p:
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     pg = ctx.new_page(); errores = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
-    pg.goto(URL); pg.wait_for_timeout(1500)
+    pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
     caso("la app abre y muestra el acceso", pg.locator(".login-bg").count() > 0)
     # C-1: PIN de fábrica de cada rol de dirección
     for rol, pin in (("Admin", "1234"), ("Dirección", "0000"), ("Finanzas", "4444")):
@@ -24,11 +24,11 @@ with sync_playwright() as p:
         sigue_fuera = pg.locator(".login-bg").count() > 0
         caso(f"C-1 · PIN de fábrica de {rol} ya no entra", sigue_fuera, (pg.locator(".alert-desc").first.text_content() or "")[:70] if sigue_fuera else "ENTRÓ COMO " + rol.upper())
         if not sigue_fuera:  # versión vulnerable: limpiar para poder seguir probando
-            pg.evaluate("() => localStorage.removeItem('agro_sesion_v8:local')"); pg.reload(); pg.wait_for_timeout(1200)
+            pg.evaluate("() => localStorage.removeItem('agro_sesion_v8:local')"); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
     # C-3: sesión falsificada escrita a mano en el teléfono
     for falsa in ({"role": "admin", "id": "admin", "nombre": "X", "cuenta": True}, {"role": "encargado", "id": "inventado", "nombre": "X"}, {"role": "finanzas", "id": "finanzas", "cuenta": True}):
         pg.evaluate("s => localStorage.setItem('agro_sesion_v8:local', s)", json.dumps(falsa))
-        pg.reload(); pg.wait_for_timeout(1200)
+        pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
         fuera = pg.locator(".login-bg").count() > 0
         borrada = pg.evaluate("() => localStorage.getItem('agro_sesion_v8:local')") is None
         caso(f"C-3 · sesión falsa de {falsa['role']} es rechazada y borrada", fuera and borrada)

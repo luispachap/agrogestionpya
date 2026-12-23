@@ -67,7 +67,7 @@ with sync_playwright() as p:
     pg.on("dialog", lambda d: (dialogos.append(d.message), d.accept("INICIO") if d.type == "prompt" else d.accept())); _preguntas.conectar(pg, lambda d: (dialogos.append(d.message), d.accept("INICIO") if d.type == "prompt" else d.accept()))
     # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
     pg.expose_function("avisoDeLaApp", lambda m: dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-    pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("() => localStorage.clear()"); pg.reload(); pg.wait_for_timeout(1200)
+    pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(800); pg.evaluate("() => localStorage.clear()"); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
 
     # ── 0 · volver del correo de confirmación ──
     pg.goto("about:blank")   # el enlace del correo abre la app desde cero, no dentro de la misma página
@@ -80,7 +80,7 @@ with sync_playwright() as p:
     pg.goto("about:blank")
     pg.goto(URL + f"#access_token={FICHA}&expires_in=36000&refresh_token=r&token_type=bearer&type=signup"); pg.wait_for_timeout(3000)
     caso("al volver con el correo confirmado, la app lo dice y pide entrar", pg.get_by_text("Correo confirmado. Ahora entra").count() > 0 and pg.locator(".login-bg").count() == 1)
-    pg.evaluate("() => localStorage.clear()"); pg.goto(URL); pg.wait_for_timeout(1200)
+    pg.evaluate("() => localStorage.clear()"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
 
     # ── 0b · olvidé mi contraseña ──
     caso("sin escribir un correo no se ofrece «Olvidé mi contraseña» (el PIN se le pide al encargado)", pg.get_by_role("button", name="Olvidé mi contraseña").count() == 0)
@@ -105,10 +105,10 @@ with sync_playwright() as p:
     caso("la contraseña nueva se guarda, se cierra la sesión en todos los aparatos y se pide entrar con ella",
          ca.get("password") == "contrasena-larga-1" and any("global" in s for s in estado.get("salidas", [])) and pg.get_by_text("Contraseña cambiada").count() > 0
          and pg.locator(".login-bg").count() == 1 and pg.get_by_placeholder("Tu correo o tu PIN").input_value() == "uno@prueba.invalid")
-    pg.reload(); pg.wait_for_timeout(2000)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(2000)
     caso("al recargar sigue en la entrada: el enlace no dejó una sesión abierta", pg.locator(".login-bg").count() == 1)
     estado["perfil"] = None
-    pg.evaluate("() => localStorage.clear()"); pg.goto(URL); pg.wait_for_timeout(1200)
+    pg.evaluate("() => localStorage.clear()"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
 
     # ── 1 · crear la cuenta ──
     pg.get_by_text("Es mi primera vez: crear mi cuenta").click()
@@ -201,7 +201,7 @@ with sync_playwright() as p:
     ctx2.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     ctx2.route(NUBE + "/**", nube)
     pg2 = ctx2.new_page(); pg2.on("pageerror", lambda e: errores.append(str(e))); pg2.on("dialog", lambda d: d.accept()); _preguntas.conectar(pg2, lambda d: d.accept())
-    pg2.goto(URL); pg2.wait_for_timeout(1200)
+    pg2.goto(URL); pg2.wait_for_selector("#root > *", state="attached"); pg2.wait_for_timeout(1200)
     pg2.get_by_placeholder("Tu correo o tu PIN").fill("uno@prueba.invalid")
     pg2.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1")
     pg2.get_by_role("button", name="Entrar").click()

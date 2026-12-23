@@ -43,7 +43,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube); ctx.route("https://archive-api.open-meteo.com/**", historico)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.clock.install(time=f"{HOY}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -163,7 +163,7 @@ with sync_playwright() as p:
     cl.get_by_role("button", name="Ver cómo estuvo el clima en esas fechas").click(); F.wait_for_timeout(1200)
     caso("sin el rancho ubicado no se pide el clima de entonces a ciegas, y dice qué falta", not pedidos_hist and "falta ubicar el rancho" in cl.inner_text(), cl.inner_text()[:300])
     r1 = t["ranchos"]["r1"]; r1["datos"] = {**(r1.get("datos") or {}), "lat": 23.0, "lng": -102.9}; r1["actualizado"] = "2026-12-08T18:00:00Z"
-    F.reload(); F.wait_for_timeout(3500); ir(F, "nutricion"); tab(F, "Mi bitácora")
+    F.reload(); F.wait_for_selector("#root > *", state="attached"); F.wait_for_timeout(3500); ir(F, "nutricion"); tab(F, "Mi bitácora")
     tarjeta = F.locator('[aria-label^="Bitácora de PARCELA UNO"]').first; cl = tarjeta.locator('[aria-label="Clima de ese ciclo"]')
     cl.get_by_role("button", name="Ver cómo estuvo el clima en esas fechas").click(); F.wait_for_timeout(1500); tc = cl.inner_text()
     caso("ya ubicado, trae el clima de esas fechas de ese lugar y lo resume: lluvia, heladas, y dice que es una estimación", len(pedidos_hist) == 1 and pedidos_hist[0]["latitude"] == ["23"] and pedidos_hist[0]["start_date"] == ["2024-09-18"] and "15 mm de lluvia en 1 día" in tc and "1 día con helada" in tc and "no una estación del rancho" in tc, [pedidos_hist[:1], tc[:400]])
@@ -221,7 +221,7 @@ with sync_playwright() as p:
     caso("en el teléfono del administrador sale lo mismo", fila(A, "PARCELA UNO", "N")[4] == "212.5", fila(A, "PARCELA UNO", "N"))
     D = aparato(DUE); ir(D, "nutricion"); cierra_tutorial(D)
     caso("Dirección lo ve y no captura", fila(D, "PARCELA UNO", "N")[4] == "212.5" and D.get_by_role("button", name="Cambiar la meta").count() == 0 and (tab(D, "Productos") or True) and D.get_by_role("button", name="+ Producto").count() == 0)
-    F.reload(); F.wait_for_timeout(3500); ir(F, "nutricion")
+    F.reload(); F.wait_for_selector("#root > *", state="attached"); F.wait_for_timeout(3500); ir(F, "nutricion")
     caso("al recargar, igual", fila(F, "PARCELA UNO", "N")[4] == "212.5")
     caso("la nube no rechazó nada", not nube.rechazos, nube.rechazos[:3])
     caso("ningún identificador ocupado", not nube.ocupados, nube.ocupados[:2])

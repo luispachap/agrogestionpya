@@ -34,7 +34,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block", device_scale_factor=2 if FOTOS else 1)
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda d: d.accept("no aplica")); _preguntas.conectar(pg, lambda d: d.accept("no aplica"))
-        pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta_["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -67,7 +67,7 @@ with sync_playwright() as p:
         C.wait_for_timeout(500)
         if C.locator(".msj-burbuja", has_text="20 pesos el kilo").count(): llego = True; break
     caso("lo que escribió el administrador le llega al encargado en segundos, sin recargar ni salir de la conversación", llego, plano(C.locator("body").inner_text())[-400:])
-    C.reload(); C.wait_for_timeout(4500)
+    C.reload(); C.wait_for_selector("#root > *", state="attached"); C.wait_for_timeout(4500)
     caso("el encargado, al recargar, ve el gasto confirmado, una sola vez", [x["monto"] for x in datos(C)["egr"]] == [60], [x.get("monto") for x in datos(C)["egr"]])
     ir(C, "chat"); C.locator(".msj-conv", has_text="COMPRAS INVENTADAS").click(); C.wait_for_timeout(2500)
     et = pal(C, "Ok, gracias").get_attribute("aria-label") if pal(C, "Ok, gracias").count() else ""
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     caso("y al tocarlo dice quién lo leyó", "Lo leyó: ADMIN DE PRUEBA" in quien and "puesto completo" in quien, quien)
     caso("lo que dijo el otro no lleva palomitas (sólo las mías)", C.locator(".msj-burbuja", has_text="20 pesos el kilo").last.locator(".msj-palomitas").count() == 0)
     caso("las marcas no guardan ningún texto: sólo hasta qué hora recibió y leyó cada quien", all(set(l) == {"conversacion", "miembro", "nombre", "recibido", "leido"} for l in nube.lecturas.values()) and len(nube.lecturas) >= 2, list(nube.lecturas.values())[:2])
-    A.reload(); A.wait_for_timeout(4500)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(4500)
     r_ = A.evaluate("() => JSON.parse(JSON.stringify(window.__agroCuentas().resultado))")
     caso("recargar el teléfono del administrador tampoco lo duplica", len(datos(A)["egr"]) == 1, [(x.get("monto"), x.get("categoria"), x.get("destinoInsumo")) for x in datos(A)["egr"]])
     caso("y el gasto cuenta una vez en Finanzas (o queda por clasificar si es de insumos)", r_["egresos"] + r_["porClasificar"]["monto"] == 60, (r_["egresos"], r_["porClasificar"]))

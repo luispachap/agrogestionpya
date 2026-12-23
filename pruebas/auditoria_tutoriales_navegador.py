@@ -27,7 +27,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); _preguntas.conectar(pg, lambda d: d.accept())
-        pg.clock.install(time=f"{HOY}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -44,7 +44,7 @@ with sync_playwright() as p:
     caso("se recorre paso por paso; uno de ellos explica «Antes de aplicar»", "4 de 4" in tx and "Quién aplicó" in tx, tx)
     tut(G).get_by_role("button", name="Ya entendí").click(); G.wait_for_timeout(2500)
     caso("«Ya entendí» lo quita", tut(G).count() == 0)
-    G.reload(); G.wait_for_timeout(3500); ir(G, "aplicaciones")
+    G.reload(); G.wait_for_selector("#root > *", state="attached"); G.wait_for_timeout(3500); ir(G, "aplicaciones")
     caso("al recargar ya no sale", tut(G).count() == 0)
     prefsG = (t.get("preferencias", {}).get(AGR["id"]) or {}).get("datos", {})
     caso("lo visto subió al renglón de preferencias de ESTA persona, aunque nunca acomodó su menú", prefsG.get("vistos", {}).get("aplicaciones") == 2, prefsG)

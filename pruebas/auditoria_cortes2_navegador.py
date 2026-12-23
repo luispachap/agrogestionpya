@@ -51,7 +51,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block", device_scale_factor=2 if FOTOS else 1)
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", dialogo); _preguntas.conectar(pg, dialogo)
-        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
+        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -166,7 +166,7 @@ with sync_playwright() as p:
     B.get_by_label(re.compile("ANA INVENTADA, 14–17")).click(); B.wait_for_timeout(500)
     caso("SIN SEÑAL se pinta igual (se borra la tarde de Ana) y queda guardado en el teléfono", "sin pintar" in celda(B, "ANA INVENTADA", "14–17") and B.evaluate(COLA) > 0, [celda(B, "ANA INVENTADA", "14–17"), B.evaluate(COLA)])
     B.context.set_offline(False)
-    ok = subio(B); A.reload(); A.wait_for_timeout(3500); tabla(A)
+    ok = subio(B); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); tabla(A)
     caso("al volver la señal sube sola y el administrador lo ve", ok and "sin pintar" in celda(A, "ANA INVENTADA", "14–17"), celda(A, "ANA INVENTADA", "14–17"))
     # ══ EL HORARIO SE CAMBIA DESDE LA APP Y VALE DESDE UN DÍA (Migue, 22 dic: 7 a 10, 11 a 15 y 16 a 18:30) ══
     MANANA = (datetime.date.fromisoformat(HOY) + datetime.timedelta(days=1)).isoformat()

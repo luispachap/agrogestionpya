@@ -54,14 +54,14 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept(pg.respuesta) if d.type == "prompt" else d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept(pg.respuesta) if d.type == "prompt" else d.accept())); pg.respuesta = "Se capturó mal"
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
+        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
             if pg.locator(".login-bg").count() == 0: break
         pg.wait_for_timeout(2500); return pg
     def avanza(pg, horas): pg.clock.fast_forward(int(horas * 3600 * 1000)); pg.wait_for_timeout(400); hora(pg)
-    def recarga(pg): hora(pg); pg.reload(); pg.wait_for_timeout(3500)
+    def recarga(pg): hora(pg); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(3500)
     def teclea(pg, pin):
         for d in pin: pg.locator(".chk-teclas button", has_text=d).first.click()
         pg.locator(".chk-teclas button.ok").click(); pg.wait_for_timeout(350)
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     modal(A).get_by_role("button", name="Guardar decisión").click(); A.wait_for_timeout(300)
     caso("la decisión pide decir qué pasó y por qué", len(de(A, "decision_jornada")) == 0 and modal(A).get_by_text("Falta decir qué pasó").count() == 1)
     modal(A).locator(".btn-ghost, button", has_text="Cancelar").first.click() if modal(A).locator("button", has_text="Cancelar").count() else A.keyboard.press("Escape"); A.wait_for_timeout(300)
-    if modal(A).count(): A.reload(); A.wait_for_timeout(3000)
+    if modal(A).count(): A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3000)
     nube.caida = True
     decide(A, "medio", "SE FUE SIN AVISAR INVENTADO"); avanza(C, 0.2); decide(C, "completo", "TENIA PERMISO INVENTADO")
     caso("sin señal, cada teléfono ve su decisión por validar: todavía no cuenta (sigue en $400)", all(pg.evaluate(CUENTAS)["egresos"] == 400 for pg in (A, C)), [A.evaluate(CUENTAS)["egresos"], C.evaluate(CUENTAS)["egresos"]])

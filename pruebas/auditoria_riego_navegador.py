@@ -25,7 +25,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.clock.install(time=f"{HOY}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -65,7 +65,7 @@ with sync_playwright() as p:
 
     B = aparato(ENC); ir(B, "riego"); cierra_tutorial(B)
     caso("el encargado anota riegos pero no cambia fichas ni captura recibos", B.locator(".tab-pill", has_text="Regar").count() == 1 and (tab(B, "Pozos") or True) and B.get_by_role("button", name="+ Pozo").count() == 0)
-    A.reload(); A.wait_for_timeout(3500); ir(A, "riego"); tab(A, "Por parcela")
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "riego"); tab(A, "Por parcela")
     caso("al recargar, igual", "hoy" in A.locator('[aria-label="Riego por parcela"]').inner_text())
     caso("ningún identificador ocupado", not nube.ocupados, nube.ocupados[:2])
     caso("sin errores de la página", not errs, errs[:3])

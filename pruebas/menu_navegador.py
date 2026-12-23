@@ -42,7 +42,7 @@ with sync_playwright() as p:
     pg.locator(".acc-link", has_text="Cerrar").click(); pg.wait_for_timeout(300)
     caso("lo anclado aparece en el inicio", "Banco" in pg.locator(".acc-n").all_inner_texts())
     caso("lo escogido aparece en la barra", pg.locator(".bn-label").all_inner_texts() == ["Inicio", "Pagos", "Registrar", "Banco", "Menú"], pg.locator(".bn-label").all_inner_texts())
-    pg.reload(); pg.wait_for_timeout(1200)
+    pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1200)
     if pg.locator(".login-bg").count(): g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     caso("el acomodo sigue ahí después de recargar", "Banco" in pg.locator(".acc-n").all_inner_texts() and "Banco" in pg.locator(".bn-label").all_inner_texts())
     caso("no se escribió ninguna llave fuera del cajón del espacio", pg.evaluate("Object.keys(localStorage).every(k => k.endsWith(':local'))"), pg.evaluate("Object.keys(localStorage)"))

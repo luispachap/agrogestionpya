@@ -35,7 +35,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block", device_scale_factor=2 if FOTOS else 1)
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda d: d.accept()); _preguntas.conectar(pg, lambda d: d.accept())
-        pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta_["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -46,14 +46,14 @@ with sync_playwright() as p:
     # ── 1 · Sin el permiso otorgado: ni el superadministrador ──
     ofrece = A.get_by_role("button", name="Crear la estructura provisional").count()
     if ofrece: A.get_by_role("button", name="Crear la estructura provisional").click(); A.wait_for_timeout(500)
-    subio(A); A.reload(); A.wait_for_timeout(4000); ir(A, "organizacion"); tx = org(A)
+    subio(A); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(4000); ir(A, "organizacion"); tx = org(A)
     rech = [r for r in nube.t.get("eventos", {}).values() if str(r.get("tipo", "")).startswith("org_")]
     caso("sin el permiso otorgado, ni el superadministrador la captura: la pantalla no lo ofrece (y si llegara, la base lo rechaza)", (ofrece == 0 and not rech) or (rech and all(r.get("validacion") == "rechazado" for r in rech)), (ofrece, [(r.get("tipo"), r.get("validacion")) for r in rech][:4]))
     caso("y en el mapa no aparece nada (lo rechazado se guarda, pero no cuenta)", A.locator(".org-unidad").count() == 0, tx[:600])
     # ── 2 · Con el permiso otorgado ──
     nube.otorgados[ADM["id"]] = ["configurar_organizacion"]
-    A.reload(); A.wait_for_timeout(4000); ir(A, "organizacion")
-    A.get_by_role("button", name="Crear la estructura provisional").click(); A.wait_for_timeout(600); subio(A); A.reload(); A.wait_for_timeout(4000); ir(A, "organizacion"); tx = org(A); foto(A, "01-estructura")
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(4000); ir(A, "organizacion")
+    A.get_by_role("button", name="Crear la estructura provisional").click(); A.wait_for_timeout(600); subio(A); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(4000); ir(A, "organizacion"); tx = org(A); foto(A, "01-estructura")
     caso("con el permiso: nacen las cuatro unidades de arranque, por validar y sin personas", A.locator(".org-unidad").count() == 4 and "0 persona(s)" in tx, tx[:900])
     unidad(A, "Riegos").locator("b").first.click(); A.wait_for_timeout(200)
     A.get_by_role("button", name="Nombrar responsable").click(); A.get_by_label("Persona").select_option("ag1"); A.get_by_role("button", name="Guardar").click(); A.wait_for_timeout(400)

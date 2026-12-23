@@ -63,7 +63,7 @@ with sync_playwright() as p:
         pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept(pg.respuesta) if d.type == "prompt" else d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept(pg.respuesta) if d.type == "prompt" else d.accept()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     ir(A, "reportes"); A.locator(".tab-pill", has_text="Cierre de mes").click(); A.wait_for_timeout(400); A.get_by_label("Mes que se cierra").fill("2026-11"); A.wait_for_timeout(300)
     A.get_by_role("button", name="Cerrar el mes").click(); A.wait_for_timeout(900); ta = cuerpo(A)
     caso("con señal, este teléfono también cierra noviembre: versión 1, quién y cuándo", "Cerrado · versión 1 · lo cerró ADMIN DE PRUEBA" in ta, ta[:700])
-    subio(A); subio(B); A.reload(); A.wait_for_timeout(3500); B.reload(); B.wait_for_timeout(3500)
+    subio(A); subio(B); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3500)
     caso("al juntarse quedan los DOS cierres (cada uno con lo que vio), ninguno se pierde", A.evaluate(ESTADO_MES, "2026-11")["cierres"] == 2 and B.evaluate(ESTADO_MES, "2026-11")["cierres"] == 2, [A.evaluate(ESTADO_MES, "2026-11"), B.evaluate(ESTADO_MES, "2026-11")])
     ir(A, "reportes"); A.locator(".tab-pill", has_text="Cierre de mes").click(); A.wait_for_timeout(400); A.get_by_label("Mes que se cierra").fill("2026-11"); A.wait_for_timeout(300); ta = cuerpo(A)
     caso("y la pantalla lo dice: versión 2, con la versión 1 a la vista", "versión 2" in ta and "la versión 1" in ta, ta[:800])
@@ -108,13 +108,13 @@ with sync_playwright() as p:
     ir(B, "registrar-actividad"); B.get_by_text("BETO INVENTADO").first.click(); B.wait_for_timeout(400); B.get_by_text("PARCELA DOS").first.click(); B.wait_for_timeout(400)
     B.get_by_text("Riego", exact=True).first.click(); campo(B, "Fecha").fill("2026-11-25"); B.get_by_role("button", name="Continuar →").click(); B.wait_for_timeout(500)
     B.get_by_role("button", name="✓ Registrar actividad").click(); B.wait_for_timeout(3300); subio(B)
-    A.reload(); A.wait_for_timeout(3500); ir(A, "reportes"); A.locator(".tab-pill", has_text="Cierre de mes").click(); A.wait_for_timeout(400); A.get_by_label("Mes que se cierra").fill("2026-11"); A.wait_for_timeout(300)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "reportes"); A.locator(".tab-pill", has_text="Cierre de mes").click(); A.wait_for_timeout(400); A.get_by_label("Mes que se cierra").fill("2026-11"); A.wait_for_timeout(300)
     caso("el reabierto ya cuenta lo nuevo: la parcela dos en noviembre pasa a $1,450", renglon(A, {"mes": "2026-11"}, "p2").get("directo") == 1450, renglon(A, {"mes": "2026-11"}, "p2"))
     A.get_by_role("button", name=re.compile("Cerrar otra vez")).click(); A.wait_for_timeout(500)
     caso("el cierre nuevo pide qué cambió", A.evaluate(ESTADO_MES, "2026-11")["cierres"] == 2, cuerpo(A)[:500])
     A.get_by_label("Qué cambió en este cierre de mes").fill("SE AGREGÓ EL RIEGO DEL 25"); A.get_by_role("button", name=re.compile("Cerrar otra vez")).click(); A.wait_for_timeout(800); ta = cuerpo(A)
     caso("y queda la versión 3 con su porqué; las anteriores no se tocan", A.evaluate(ESTADO_MES, "2026-11")["cierres"] == 3 and "versión 3" in ta and "SE AGREGÓ EL RIEGO DEL 25" in ta, ta[:800])
-    subio(A); B.reload(); B.wait_for_timeout(3500); ir(B, "reportes"); B.locator(".tab-pill", has_text="Cierre de mes").click(); B.wait_for_timeout(400); B.get_by_label("Mes que se cierra").fill("2026-11"); B.wait_for_timeout(300)
+    subio(A); B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3500); ir(B, "reportes"); B.locator(".tab-pill", has_text="Cierre de mes").click(); B.wait_for_timeout(400); B.get_by_label("Mes que se cierra").fill("2026-11"); B.wait_for_timeout(300)
     caso("el otro teléfono ve lo mismo: versión 3", "versión 3" in cuerpo(B), cuerpo(B)[:600])
 
     # ══ 4. Una temporada desde su pantalla ══
@@ -140,7 +140,7 @@ with sync_playwright() as p:
     A.respuesta = "FALTA LA COSECHA DE DICIEMBRE"; A.get_by_role("button", name="Reabrir temporada").click(); A.wait_for_timeout(500)
     ci = [c for c in datos(A)["ciclos"] if c.get("nombre") == "AJO 2027"][0]; tx = cuerpo(A)
     caso("REABRIR con su porqué: vuelve a estar en curso (sin la fecha de fin que le puso el cierre) y el historial lo dice", ci["estado"] == "activo" and not ci.get("fechaFin") and [h["que"] for h in ci.get("historial") or []] == ["cerrada", "reabierta"] and "FALTA LA COSECHA DE DICIEMBRE" in tx, [ci, tx[:600]])
-    subio(A); B.reload(); B.wait_for_timeout(3500)
+    subio(A); B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3500)
     caso("el otro teléfono ve la temporada reabierta con su historial", any(c.get("nombre") == "AJO 2027" and c.get("estado") == "activo" and len(c.get("historial") or []) == 2 for c in datos(B)["ciclos"]), [c.get("nombre") for c in datos(B)["ciclos"]])
 
     caso("nada quedó sin subir ni rechazado por la base", subio(A) and subio(B) and not nube.ocupados and not nube.rechazos, [nube.ocupados[:3], nube.rechazos[:3]])

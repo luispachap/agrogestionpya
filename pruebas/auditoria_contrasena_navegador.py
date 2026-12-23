@@ -35,14 +35,14 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.dismiss()); _preguntas.conectar(pg, lambda d: d.dismiss())
-        pg.goto(URL); pg.wait_for_timeout(1500); return pg
+        pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500); return pg
     A, B = telefono(), telefono()
     caso("la cuenta entra en dos teléfonos", entrar(A, VIEJA) and entrar(B, VIEJA))
 
     # ── 1 · salir de un teléfono no saca a la cuenta del otro ──
     salir(A)
     caso("el primer teléfono salió, y sin esperar", not dentro(A) and salir.tardo < 3, salir.tardo)
-    B.reload(); B.wait_for_timeout(3000)
+    B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3000)
     caso("y el otro teléfono sigue dentro (salir cierra sólo ese aparato; antes cerraba la cuenta en todos)", dentro(B) and not ADM.get("cerrada"))
 
     # ── 2 · pedir el enlace ──
@@ -70,9 +70,9 @@ with sync_playwright() as p:
     A.get_by_placeholder("Repite la contraseña").fill(NUEVA); A.get_by_role("button", name="Guardar mi contraseña nueva").click(); A.wait_for_timeout(1800)
     caso("la contraseña nueva queda guardada y la app pide entrar con ella", ADM.get("clave") == NUEVA and not dentro(A) and A.get_by_text("Contraseña cambiada").count() > 0 and A.get_by_placeholder("Tu correo o tu PIN").input_value() == ADM["correo"])
     caso("la cuenta se cerró en todos los aparatos", ADM.get("cerrada") is True)
-    B.reload(); B.wait_for_timeout(3000)
+    B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3000)
     caso("el otro teléfono, al volver a abrir, pide entrar", not dentro(B))
-    A.reload(); A.wait_for_timeout(2500)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(2500)
     caso("recargar no deja entrar con el enlace ya usado", not dentro(A))
 
     # ── 4 · la misma cuenta, con la contraseña nueva ──

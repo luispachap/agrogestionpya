@@ -24,7 +24,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("dialog", lambda d: d.accept()); _preguntas.conectar(pg, lambda d: d.accept())
-        pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T10:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         if cuenta_:
             pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta_["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
             for _ in range(30):
@@ -69,7 +69,7 @@ with sync_playwright() as p:
     C2.evaluate("""() => { const k = 'agro_cola_v8:localhost'; const c = JSON.parse(localStorage.getItem(k) || '[]');
         c.push({ id: 'op-prueba-1', sec: 'titulares', operacion: 'add', intentos: 0, payload: { id: 'ti1763500000000ab12cd3', nombre: 'TITULAR INVENTADO', rfc: 'XAXX010101000', _espacio: 'localhost' } });
         localStorage.setItem(k, JSON.stringify(c)); }""")
-    C2.reload(); C2.wait_for_timeout(3500)
+    C2.reload(); C2.wait_for_selector("#root > *", state="attached"); C2.wait_for_timeout(3500)
     for _ in range(7): C2.clock.fast_forward(31000); C2.wait_for_timeout(700)
     mandar(C2)
     base = [f for f in nube.fallos if f["clase"] == "base"]

@@ -46,7 +46,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": ancho, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", dialogo); _preguntas.conectar(pg, dialogo)
-        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
+        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -137,7 +137,7 @@ with sync_playwright() as p:
     A.get_by_role("button", name="‹ Regresar").click(); A.wait_for_timeout(300)
     pr = [x for x in datos(A)["prestamos"] if x["id"].startswith("pr1763")][0]
     caso("hacer el pagaré no cambia el préstamo ni crea ningún registro", pr.get("monto") == 3000 and pr.get("abonado") == 500 and A.evaluate(COLA) == 0, [pr, A.evaluate(COLA)])
-    A.reload(); A.wait_for_timeout(3500); ir(A, "personal"); A.get_by_role("button", name=re.compile("Préstamos", re.I)).first.click(); A.wait_for_timeout(400)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "personal"); A.get_by_role("button", name=re.compile("Préstamos", re.I)).first.click(); A.wait_for_timeout(400)
     A.get_by_label("Pagaré del préstamo de ANA INVENTADA").click(); A.wait_for_timeout(300)
     caso("el siguiente empieza otra vez con el de siempre, y lo escrito a mano (la sociedad) queda de botón", A.get_by_label("A la orden de").input_value() == "PAPÁ INVENTADO" and A.get_by_role("button", name="RANCHO DE PRUEBA").count() == 1 and A.get_by_label("Lugar del pagaré").input_value() == "Palmira, Fresnillo, Zacatecas")
     # ══ 5 · Regresa la parcela; y todo subió ══

@@ -37,7 +37,7 @@ with sync_playwright() as p:
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.on("dialog", lambda d: d.accept("Lo olvidó") if d.type == "prompt" else d.accept()); _preguntas.conectar(pg, lambda d: d.accept("Lo olvidó") if d.type == "prompt" else d.accept())
-        pg.clock.install(time=f"{DIA}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{DIA}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(BOD["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -115,11 +115,11 @@ with sync_playwright() as p:
     # ══ 6. Quince minutos sin tocar: vuelve a preguntar ══
     C.clock.fast_forward("16:00"); C.wait_for_timeout(32000)
     caso("tras 15 minutos sin usar la caja vuelve a preguntar quién cobra", C.get_by_label("Quién cobra").count() == 1, cuerpo(C)[:300])
-    C.reload(); C.wait_for_timeout(3500)
+    C.reload(); C.wait_for_selector("#root > *", state="attached"); C.wait_for_timeout(3500)
     caso("al recargar sigue siendo la caja y pregunta quién cobra", C.get_by_label("Quién cobra").count() == 1)
 
     # ══ 7. Quitarle el PIN a quien lo olvidó (desde el teléfono) ══
-    T.wait_for_timeout(500); T.reload(); T.wait_for_timeout(3500); cierra_tutorial(T); pestana(T, "Personal de caja")
+    T.wait_for_timeout(500); T.reload(); T.wait_for_selector("#root > *", state="attached"); T.wait_for_timeout(3500); cierra_tutorial(T); pestana(T, "Personal de caja")
     fila = T.locator("div.flex-b", has_text="CAJERO DOS")
     fila.get_by_role("button", name="Quitar PIN").click(); T.wait_for_timeout(500)
     caso("desde el teléfono se le quita el PIN a quien lo olvidó, con su porqué", "pone su PIN al entrar" in fila.inner_text() and subio(T) and len(de_tipo("bod_cajero_pin_borrar")) == 1, fila.inner_text())

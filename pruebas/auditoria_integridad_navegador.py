@@ -51,7 +51,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.clock.install(time=f"{HOY}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T09:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(ADM["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     caso("y en el rancho sin errores esa tarjeta no aparece", B.locator(".card", has_text="Importes que se volvieron a calcular").count() == 0)
 
     # Recargar no cambia nada (no se escribió nada que dependa de la cuenta).
-    M.reload(); M.wait_for_timeout(3500)
+    M.reload(); M.wait_for_selector("#root > *", state="attached"); M.wait_for_timeout(3500)
     caso("al recargar, igual: la cuenta se rehace cada vez que se lee", por_parcela(M) == por_parcela(B) and mal.t["actividades"] == guardado_antes)
     caso("sin errores de la página", not errs, errs[:3])
     b.close()

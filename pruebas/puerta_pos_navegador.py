@@ -35,7 +35,7 @@ with sync_playwright() as p:
     caso("al instalarla desde pos.* se llama Punto de venta", manifiesto(A) == "/manifest-pos.json", manifiesto(A))
     A.evaluate("p => window.__agroIr(p)", "home"); A.wait_for_timeout(800)
     caso("puede salir del punto de venta a su inicio y no la regresa sola", not es_pos(A))
-    A.reload(); A.wait_for_timeout(3000)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3000)
     caso("al recargar con la sesión abierta empieza otra vez en el punto de venta", es_pos(A))
 
     E = aparato(ENC, "pos.localhost")

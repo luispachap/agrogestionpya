@@ -74,7 +74,7 @@ with sync_playwright() as p:
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
     ctx.add_init_script(SAT)
     A = ctx.new_page(); A.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400]))
-    A.clock.install(time=f"{HOY}T11:00:00-06:00"); A.goto(URL); A.wait_for_timeout(1500)
+    A.clock.install(time=f"{HOY}T11:00:00-06:00"); A.goto(URL); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(1500)
     A.get_by_placeholder("Tu correo o tu PIN").fill(ADM["correo"]); A.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); A.get_by_role("button", name="Entrar").click()
     for _ in range(30):
         A.wait_for_timeout(300)
@@ -150,7 +150,7 @@ with sync_playwright() as p:
     # Otro teléfono de la misma cuenta ve el mismo cruce.
     ctx2 = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
     ctx2.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx2.route(N.NUBE + "/**", nube)
-    B = ctx2.new_page(); B.on("pageerror", lambda e: errs.append(str(e))); B.clock.install(time=f"{HOY}T11:10:00-06:00"); B.goto(URL); B.wait_for_timeout(1500)
+    B = ctx2.new_page(); B.on("pageerror", lambda e: errs.append(str(e))); B.clock.install(time=f"{HOY}T11:10:00-06:00"); B.goto(URL); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(1500)
     B.get_by_placeholder("Tu correo o tu PIN").fill(ADM["correo"]); B.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); B.get_by_role("button", name="Entrar").click()
     for _ in range(30):
         B.wait_for_timeout(300)
@@ -160,7 +160,7 @@ with sync_playwright() as p:
     caso("en otro teléfono el mismo mes sale igual: dos facturas con su gasto y nada por revisar", "con su gasto: 2" in tx and "Nada por revisar en este mes" in tx, tx[:900])
     ctx2.close()
     # Recargar: la e.firma se olvidó; la lista de lo pedido sigue.
-    A.reload(); A.wait_for_timeout(3000); ir(A, "importar"); A.locator(".tab-pill", has_text="Del SAT").click(); A.wait_for_timeout(600)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3000); ir(A, "importar"); A.locator(".tab-pill", has_text="Del SAT").click(); A.wait_for_timeout(600)
     tx = plano(A.locator("body").inner_text())
     caso("al recargar la e.firma ya no está abierta (hay que volver a escogerla)", A.get_by_label("Certificado de la e.firma (.cer)").count() == 1 and "e.firma abierta" not in tx, tx[:300])
     caso("y lo pedido sigue en la lista, sin nada de la e.firma", "Bajada a la bandeja" in tx and "Recibidas · 2026-11-01 a 2026-11-30" in tx, tx[-400:])

@@ -34,7 +34,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept("Se capturó dos veces") if d.type == "prompt" else d.accept()); _preguntas.conectar(pg, lambda d: d.accept("Se capturó dos veces") if d.type == "prompt" else d.accept())
-        pg.clock.install(time=f"{HOY}T16:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T16:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     caso("Dirección ve las salidas y los números, sin capturar", D.locator(".tab-pill", has_text="Nueva salida").count() == 0 and D.locator('[aria-label="Por categoría"]').inner_text().count("Chile: 10,300 kg") == 1)
     tab(D, "Salidas")
     caso("y no tiene con qué cancelar ni poner precio", D.get_by_role("button", name="Cancelar salida").count() == 0 and D.get_by_role("button", name="Poner precio").count() == 0)
-    A.reload(); A.wait_for_timeout(3500); ir(A, "rendimiento-parcelas")
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "rendimiento-parcelas")
     rb = A.locator('[aria-label="Lo que salió por báscula"]').inner_text() if A.locator('[aria-label="Lo que salió por báscula"]').count() else ""
     caso("Rendimiento por parcela lee la báscula: kilos netos, por hectárea y por categoría", "PARCELA UNO · Chile" in rb and "10,300 kg" in rb and "3,433 kg/ha" in rb and "Primera 6,000 kg" in rb, rb)
     ir(A, "salidas"); tab(A, "Salidas")

@@ -44,7 +44,7 @@ with sync_playwright() as p:
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
         pg.on("request", lambda r: almacen.append(r.url) if "/storage/" in r.url and r.method in ("POST", "PUT") else None)
-        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         if cuenta:
             pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
             for _ in range(30):
@@ -100,11 +100,11 @@ with sync_playwright() as p:
     B.wait_for_timeout(3000); ir(B, "compras")
     campo(B, "Descripción de la compra").fill("REFACCION INVENTADA"); campo(B, "Monto total pagado").fill("420"); B.get_by_role("button", name="Continuar →").click(); B.wait_for_timeout(300)
     B.get_by_role("button", name="Continuar →").click(); B.wait_for_timeout(300); B.get_by_role("button", name="✓ Enviar compra").click(); B.wait_for_timeout(1000); subio(B)
-    A.reload(); A.wait_for_timeout(3500); ir(A, "contabilidad"); A.locator(".tab-pill", has_text="Compras").click(); A.wait_for_timeout(400)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "contabilidad"); A.locator(".tab-pill", has_text="Compras").click(); A.wait_for_timeout(400)
     A.locator(".card", has_text="REFACCION INVENTADA").get_by_role("button", name="✓ Aprobar").click(); A.wait_for_timeout(500)
     c = next(x for x in datos(A)["compras"] if x["descripcion"] == "REFACCION INVENTADA")
     caso("APROBAR deja quién y cuándo, y la compra cuenta como gasto una vez ($420)", c["estado"] == "aprobada" and (c.get("revisadoPor") or {}).get("nombre") == "ADMIN DE PRUEBA" and A.evaluate("() => window.__agroCuentas().resultado.egresos") == 420, [c, A.evaluate("() => window.__agroCuentas().resultado.egresos")])
-    subio(A); B.wait_for_timeout(500); B.reload(); B.wait_for_timeout(3500)
+    subio(A); B.wait_for_timeout(500); B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3500)
     ir(B, "compras"); t = cuerpo(B)
     caso("Ana ve sus compras con lo que se decidió de cada una", "REFACCION INVENTADA" in t and "GUANTES Y CINTA INVENTADOS" in t, t[:700])
 

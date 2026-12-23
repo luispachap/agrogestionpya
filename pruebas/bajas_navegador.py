@@ -33,7 +33,7 @@ tarjeta = lambda pg, nombre: pg.locator(".card", has_text=nombre).last
 modal = lambda pg: pg.locator(".modal-sheet")
 plano = lambda t: t.replace("\n", " | ")
 def salir(pg):
-    pg.evaluate("() => { const k = Object.keys(localStorage).find(x => x.startsWith('agro_sesion')); if (k) localStorage.removeItem(k); }"); pg.reload(); pg.wait_for_timeout(800)
+    pg.evaluate("() => { const k = Object.keys(localStorage).find(x => x.startsWith('agro_sesion')); if (k) localStorage.removeItem(k); }"); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(800)
 
 with sync_playwright() as p:
     b = p.chromium.launch()

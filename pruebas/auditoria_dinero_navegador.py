@@ -38,7 +38,7 @@ with sync_playwright() as p:
         pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept(pg.contesta) if d.type == "prompt" else d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept(pg.contesta) if d.type == "prompt" else d.accept()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -141,7 +141,7 @@ with sync_playwright() as p:
     c2 = c5
 
     # ── Que siga ahí: recargar, otro aparato, otros perfiles ──
-    subio(A); A.reload(); A.wait_for_timeout(3500); c3 = A.evaluate(CUENTAS)
+    subio(A); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); c3 = A.evaluate(CUENTAS)
     caso("al recargar, las mismas cifras", c3 == c2, [c3, c2])
     F = telefono(FIN, "Galaxy S9+"); cF = F.evaluate(CUENTAS); ir(F, "contabilidad"); t = plano(F.locator("body").inner_text())
     caso("finanzas, en otro teléfono, ve exactamente lo mismo", cF == c2 and "DINERO QUE ENTRÓ | $10,000" in t, [cF, t[:200]])

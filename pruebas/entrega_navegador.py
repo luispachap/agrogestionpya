@@ -53,7 +53,7 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); pg.on("dialog", lambda d: (pg.dialogos.append(d.message), d.accept())); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), d.accept()))
         # Lo que la app avisa en la pantalla (antes, una ventana del navegador) se junta con lo demás.
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{HOY}T{hora}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T{hora}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         return pg
     # La hora de la nube sigue a la del aparato que se está usando (los aparatos traen el reloj de la prueba, no el de hoy).
     reloj = {"ms": None}
@@ -133,7 +133,7 @@ with sync_playwright() as p:
     caso("lo del encargado subió a la nube con SU cuenta", subio(B) and nube.cuantos().get("incidencias") == 1 and all(r == "encargado" for t, i, r in nube.subidas if t in ("incidencias", "indicaciones")), nube.cuantos())
 
     # ══ 7. El administrador compra un insumo y registra una aplicación ══
-    A.clock.fast_forward(int(4.5 * 3600 * 1000)); A.wait_for_timeout(500); hora(A); A.reload(); A.wait_for_timeout(2500)
+    A.clock.fast_forward(int(4.5 * 3600 * 1000)); A.wait_for_timeout(500); hora(A); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(2500)
     if A.locator(".login-bg").count(): entrar(A, ADM); A.wait_for_timeout(2500)
     A.wait_for_timeout(1500)
     f = foto(A); caso("al administrador le llega lo que hizo el encargado: plan, marcas, asignaciones e incidencia", f["indicaciones"] == 3 and f["incidencias"] == 1 and f["porTipo"].get("marca") == 3 and f["porTipo"].get("asignacion") == 3, f)
@@ -179,7 +179,7 @@ with sync_playwright() as p:
     fB = foto(B)
 
     # ══ 9. Consultas: lo que el día dejó en costos y en pagos ══
-    A.clock.fast_forward(int(4.5 * 3600 * 1000)); A.wait_for_timeout(300); hora(A); A.reload(); A.wait_for_timeout(3500)
+    A.clock.fast_forward(int(4.5 * 3600 * 1000)); A.wait_for_timeout(300); hora(A); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500)
     fA = foto(A); rA = A.evaluate(RES); mo = {x["clave"]: x["monto"] for x in rA["produccion"]}
     caso("al administrador le llega el día completo, igual que lo dejó el encargado", {k: v for k, v in fA.items() if k != "encargados"} == {k: v for k, v in fB.items() if k != "encargados"}, [fA["porTipo"], fB["porTipo"]])
     caso("la mano de obra del día son tres días de $350: $1,050, ni un peso más", round(mo["mo"] + mo["personal"], 2) == 1050 and fA["costoContable"] == fB["costoContable"], [mo, fA["costoContable"], fB["costoContable"]])
@@ -210,7 +210,7 @@ with sync_playwright() as p:
     caso("al cerrar sesión se vuelve a pedir la entrada", A.locator(".login-bg").count() == 1, A.dialogos[-1:])
     entrar(A, ADM); A.wait_for_timeout(3500); f2 = foto(A); r2 = A.evaluate(RES)
     caso("al volver a entrar todo sigue igual: mismos registros, mismos costos", f2 == fA and r2 == rA, [k for k in fA if fA[k] != f2.get(k)])
-    A.reload(); A.wait_for_timeout(3500); f3 = foto(A)
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); f3 = foto(A)
     caso("al recargar la página, también", f3 == fA, [k for k in fA if fA[k] != f3.get(k)])
     C = aparato("19:40"); entrar(C, ADM); C.wait_for_timeout(4500); f4 = foto(C); r4 = C.evaluate(RES)
     ir(C, "nomina"); C.wait_for_timeout(600); t = plano(C.locator(".card", has_text="ANA INVENTADA").last.inner_text())
@@ -243,7 +243,7 @@ with sync_playwright() as p:
     vacia = N.Nube([ADM, ADM2]); ctxV = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
     ctxV.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctxV.route(N.NUBE + "/**", vacia)
     V = ctxV.new_page(); V.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:400])); V.on("dialog", lambda d: d.accept()); _preguntas.conectar(V, lambda d: d.accept())
-    V.goto(URL); V.wait_for_timeout(1500); entrar(V, ADM2); V.wait_for_timeout(2500)
+    V.goto(URL); V.wait_for_selector("#root > *", state="attached"); V.wait_for_timeout(1500); entrar(V, ADM2); V.wait_for_timeout(2500)
     malas = recorre(V, PANTALLAS["admin"])
     caso("y también con el rancho vacío, como está hoy producción", not malas, malas[:4])
     caso("abrir las pantallas no escribió nada en la nube", not vacia.cuantos() or set(vacia.cuantos()) <= {"preferencias"}, vacia.cuantos())
@@ -272,7 +272,7 @@ with sync_playwright() as p:
     caso("el sello original no se guardó dentro de ningún evento", not [e for e in vacia.t["eventos"].values() if "_selloOriginal" in (e.get("datos") or {})])
     ctxW = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
     ctxW.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctxW.route(N.NUBE + "/**", vacia)
-    W = ctxW.new_page(); W.on("pageerror", lambda e: errs.append(str(e))); W.goto(URL); W.wait_for_timeout(1500); entrar(W, ADM); W.wait_for_timeout(4500)
+    W = ctxW.new_page(); W.on("pageerror", lambda e: errs.append(str(e))); W.goto(URL); W.wait_for_selector("#root > *", state="attached"); W.wait_for_timeout(1500); entrar(W, ADM); W.wait_for_timeout(4500)
     fW = foto(W); rW = W.evaluate(RES)
     caso("otro aparato que entra a esa nube recuperada ve exactamente la misma operación", fW == fA and rW == rA, [(k, fA[k], fW.get(k)) for k in fA if fA[k] != fW.get(k)])
     # Alguien corrigió un sueldo en la nube DESPUÉS del respaldo: restaurar no lo regresa al valor viejo.

@@ -41,7 +41,7 @@ with sync_playwright() as p:
         ctx = ctx or b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block", geolocation={"latitude": 23.0, "longitude": -102.9}, permissions=["geolocation"])
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube); ctx.route("https://api.open-meteo.com/**", meteo)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.clock.install(time=f"{HOY}T07:00:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500)
+        pg.clock.install(time=f"{HOY}T07:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -68,7 +68,7 @@ with sync_playwright() as p:
 
     # Sin señal: se enseña el guardado con su edad.
     n0 = len(servicio["pedidos"]); servicio["falla"] = True
-    A.clock.fast_forward(4 * 3600 * 1000); A.reload(); A.wait_for_timeout(4000)
+    A.clock.fast_forward(4 * 3600 * 1000); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(4000)
     t = clima(A).inner_text()
     caso("sin poder bajar uno nuevo, enseña el que estaba guardado y dice de hace cuánto", len(servicio["pedidos"]) > n0 and "estaba guardado" in t and "hace 4 hora" in t and "HELADA" in t, t[-300:])
     servicio["falla"] = False
@@ -89,7 +89,7 @@ with sync_playwright() as p:
     viejo = pronostico(); viejo["hourly"]["time"] = [x.replace("2026-12-", "2026-11-") for x in viejo["hourly"]["time"]]
     antes = len(servicio["pedidos"])
     D.evaluate("([p]) => localStorage.setItem('agro_clima_v1', JSON.stringify({ pronostico: p, guardadoEn: new Date().toISOString(), lat: 23.0, lon: -102.9 }))", [viejo])
-    D.reload(); D.wait_for_timeout(3500)
+    D.reload(); D.wait_for_selector("#root > *", state="attached"); D.wait_for_timeout(3500)
     caso("un pronóstico guardado que ya no trae el día de hoy se vuelve a pedir, aunque diga que es de hace un rato", len(servicio["pedidos"]) > antes and "°" in clima(D).inner_text(), (len(servicio["pedidos"]) - antes, clima(D).inner_text()[:200]))
     # 21 dic (captura de Luis): en su teléfono, de unos 309 puntos de ancho, «Hoy» se encimaba y la etiqueta de helada no cabía.
     D.set_viewport_size({"width": 309, "height": 700}); D.wait_for_timeout(600)

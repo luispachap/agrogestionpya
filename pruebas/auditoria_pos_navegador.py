@@ -54,7 +54,7 @@ with sync_playwright() as p:
         pg = ctx.new_page(); pg.dialogos = []
         pg.on("pageerror", lambda e: errs.append(str(e) + " @ " + (e.stack or "")[:300])); pg.on("dialog", lambda d: (pg.dialogos.append(d.message), manejador(d))); _preguntas.conectar(pg, lambda d: (pg.dialogos.append(d.message), manejador(d)))
         pg.expose_function("avisoDeLaApp", lambda m: pg.dialogos.append(m)); pg.add_init_script("addEventListener('agro:aviso', e => window.avisoDeLaApp && window.avisoDeLaApp(e.detail))")
-        pg.clock.install(time=f"{dia}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_timeout(1500); hora(pg)
+        pg.clock.install(time=f"{dia}T{hh}:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500); hora(pg)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
             pg.wait_for_timeout(300)
@@ -146,7 +146,7 @@ with sync_playwright() as p:
     A.get_by_role("button", name="Agregar CHILE INVENTADO").click(); A.wait_for_timeout(200); A.keyboard.type("2")
     A.get_by_role("button", name="Dejar en espera y atender a otro").click(); A.wait_for_timeout(300)
     caso("la venta a medias queda en espera y la pantalla queda limpia para el siguiente", A.get_by_label("Ventas en espera").count() == 1 and A.get_by_label("Lo que lleva").count() == 0, cuerpo(A)[:400])
-    A.reload(); A.wait_for_timeout(3500); ir(A, "pos")
+    A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500); ir(A, "pos")
     caso("y sigue en espera después de recargar", A.get_by_label("Ventas en espera").count() == 1, cuerpo(A)[:400])
     A.get_by_label("Ventas en espera").get_by_role("button").first.click(); A.wait_for_timeout(300)
     caso("al retomarla regresa con su producto y sus kilos", A.get_by_label("Kilos de CHILE INVENTADO").input_value() == "2", cuerpo(A)[:500])
@@ -487,7 +487,7 @@ with sync_playwright() as p:
     caso("al pasarlo dice de cuántos clientes faltaba (el otro ya estaba: pasar lo mismo no lo repite)", "lo que compraba 1 cliente" in cuerpo(Ad2), cuerpo(Ad2)[:500])
     caso("subió", subio(Ad2, 90)); ca = [datos(x) for x in de_tipo("bod_cliente_antes")]
     caso("en la nube queda lo que compraba cada quien (veces, última vez, productos), y no es una venta", len(ca) == 2 and sorted(x["tickets"] for x in ca) == [1, 5] and max(x["ultima"] for x in ca) == "2026-12-12" and len(de_tipo("bod_venta")) == ventas_antes, ca)
-    Bo3.reload(); Bo3.wait_for_timeout(4000); cierra_tutorial(Bo3); ir(Bo3, "pos"); pestana(Bo3, "Vender"); Bo3.wait_for_timeout(500)
+    Bo3.reload(); Bo3.wait_for_selector("#root > *", state="attached"); Bo3.wait_for_timeout(4000); cierra_tutorial(Bo3); ir(Bo3, "pos"); pestana(Bo3, "Vender"); Bo3.wait_for_timeout(500)
     cl = Bo3.get_by_label("Cliente", exact=True); bq = cl.get_by_label("Buscar cliente")
     caso("al vender, el buscador de clientes YA está ahí: no hay que tocar «Otro cliente…» para poder teclear", bq.count() == 1 and bq.is_visible() and cl.get_by_role("button", name=re.compile("Otro cliente")).count() == 0, cl.inner_text())
     mas = cl.get_by_role("group", name="Clientes que más compran").get_by_role("button").all_inner_texts()
@@ -537,7 +537,7 @@ with sync_playwright() as p:
     tf = Bo3.get_by_label("Factura de CLIENTE INVENTADO SA DE CV")
     caso("queda en «Facturas por hacer», y la bodega no puede decir que ya se hizo", tf.count() == 1 and "Por hacer" in tf.inner_text() and tf.get_by_role("button", name="Ya la hice").count() == 0, tf.inner_text() if tf.count() else cuerpo(Bo3)[:300])
     caso("esos tickets ya no se ofrecen otra vez", not any(x.startswith(quien_f.rsplit(" · ", 1)[0] + " · ") for x in pf.get_by_role("group", name="Clientes con tickets sin facturar").get_by_role("button").all_inner_texts()))
-    Ad2.reload(); Ad2.wait_for_timeout(4000); cierra_tutorial(Ad2); ir(Ad2, "pos"); pestana(Ad2, "Facturas"); Ad2.wait_for_timeout(400)
+    Ad2.reload(); Ad2.wait_for_selector("#root > *", state="attached"); Ad2.wait_for_timeout(4000); cierra_tutorial(Ad2); ir(Ad2, "pos"); pestana(Ad2, "Facturas"); Ad2.wait_for_timeout(400)
     ta = Ad2.get_by_label("Factura de CLIENTE INVENTADO SA DE CV")
     ta.get_by_role("button", name="Verla completa").click(); Ad2.wait_for_timeout(200)
     completa = ta.get_by_label("La solicitud completa").inner_text()
@@ -553,7 +553,7 @@ with sync_playwright() as p:
     caso("queda anotada con el RFC que facturó, su folio y el total de la solicitud", len(fh) == 1 and fh[0]["emisor"]["rfc"] == "PEAI900101AB1" and fh[0]["folio"] == "11111111-2222-3333-4444-555555555555" and fh[0]["total"] == fp[0]["total"], fh)
     caso("y la administración ve lo facturado desde aquí en el año, por RFC", "PEAI900101AB1" in Ad2.get_by_label("Facturado desde aquí este año").inner_text())
     caso("pedir y hacer la factura no creó ventas ni cobros", len(de_tipo("bod_venta")) == ventas_antes + 0 and True)
-    Bo3.reload(); Bo3.wait_for_timeout(4000); cierra_tutorial(Bo3); ir(Bo3, "pos"); pestana(Bo3, "Facturas"); Bo3.wait_for_timeout(400)
+    Bo3.reload(); Bo3.wait_for_selector("#root > *", state="attached"); Bo3.wait_for_timeout(4000); cierra_tutorial(Bo3); ir(Bo3, "pos"); pestana(Bo3, "Facturas"); Bo3.wait_for_timeout(400)
     caso("la bodega ve que ya está hecha, con su folio", "Hecha" in Bo3.get_by_label("Factura de CLIENTE INVENTADO SA DE CV").inner_text() and "11111111-2222-3333-4444-555555555555" in Bo3.get_by_label("Factura de CLIENTE INVENTADO SA DE CV").inner_text())
 
     # ══ 24. LA NÓMINA DE LA BODEGA (Luis, 15 dic: «se les paga de la bodega, Benito lo ve»): su gente, un adelanto, el
@@ -589,7 +589,7 @@ with sync_playwright() as p:
     caso("en Gastos salen solos el adelanto y el pago, como Nómina", "Adelanto a ANA INVENTADA: PARA LA LUZ" in tg and "ANA INVENTADA, semana del 2026-12-14" in tg and "sale de la pestaña Nómina" in tg, tg[:900])
     pestana(Bo3, "Caja"); Bo3.wait_for_timeout(400)
     caso("y la Caja de hoy cuenta esos $2,500 de efectivo entre lo que salió", "2,500" in cuerpo(Bo3) or "$2,5" in cuerpo(Bo3), plano(cuerpo(Bo3))[:700])
-    Ad2.reload(); Ad2.wait_for_timeout(4000); cierra_tutorial(Ad2); ir(Ad2, "pos"); pestana(Ad2, "Nómina"); Ad2.wait_for_timeout(400)
+    Ad2.reload(); Ad2.wait_for_selector("#root > *", state="attached"); Ad2.wait_for_timeout(4000); cierra_tutorial(Ad2); ir(Ad2, "pos"); pestana(Ad2, "Nómina"); Ad2.wait_for_timeout(400)
     caso("la administración lo ve igual desde su aparato", "Pagado: $2,000" in Ad2.get_by_label("Nómina de ANA INVENTADA").inner_text())
     pestana(Bo3, "Nómina"); Bo3.wait_for_timeout(300)
     Bo3.get_by_label("Nómina de ANA INVENTADA").get_by_role("button", name="Cancelar el pago").click(); Bo3.wait_for_timeout(700)
@@ -701,7 +701,7 @@ with sync_playwright() as p:
     rb.get_by_role("button", name="Nada").click(); Bo3.wait_for_timeout(200)
     caso("sin ninguna parte no hay reporte que ver y lo dice", rb.get_by_role("button", name="Ver el reporte").count() == 0 and "Escoge al menos una parte" in rb.inner_text())
     rb.get_by_role("button", name="Todo").click(); Bo3.wait_for_timeout(200)
-    Ad2.reload(); Ad2.wait_for_timeout(1500); ir(Ad2, "pos"); pestana(Ad2, "Resumen"); Ad2.wait_for_timeout(500)
+    Ad2.reload(); Ad2.wait_for_selector("#root > *", state="attached"); Ad2.wait_for_timeout(1500); ir(Ad2, "pos"); pestana(Ad2, "Resumen"); Ad2.wait_for_timeout(500)
     ra = Ad2.get_by_label("Reporte de la bodega")
     caso("a la administración sí le sale la cuenta con el rancho en el reporte", ra.count() == 1 and "La cuenta con el rancho" in ra.inner_text(), ra.inner_text()[:300] if ra.count() else "")
     ra.get_by_role("button", name="Ver el reporte").click(); Ad2.wait_for_timeout(800)
@@ -757,7 +757,7 @@ with sync_playwright() as p:
     lx.get_by_role("button", name="Guardar 1 mes").click(); Ad2.wait_for_timeout(900); subio(Ad2, 90)
     lx.get_by_role("button", name="Ver mes por mes").click(); Ad2.wait_for_timeout(300)
     caso("el mismo mes ya terminado pone al día al que iba a medias (vale el que llega más lejos)", len(de_tipo("bod_mes_excel")) == 2 and "marzo de 2026" in plano(lx.inner_text()) and "$31,000" in lx.inner_text() and "Ya guardados: 1 mes" in plano(lx.inner_text()), lx.inner_text()[-300:])
-    Bo3.reload(); Bo3.wait_for_timeout(4000); cierra_tutorial(Bo3); ir(Bo3, "pos"); pestana(Bo3, "Ticket")
+    Bo3.reload(); Bo3.wait_for_selector("#root > *", state="attached"); Bo3.wait_for_timeout(4000); cierra_tutorial(Bo3); ir(Bo3, "pos"); pestana(Bo3, "Ticket")
     caso("a la bodega no se le ofrece subir libros (es de la administración)", Bo3.get_by_label("Los libros de Excel de cada mes").count() == 0)
     # Luis, 21 dic: «lo separa… quiero que quede homogéneo». En el reporte, el libro, el programa anterior y la app van en UNA parte.
     pestana(Ad2, "Resumen"); Ad2.wait_for_timeout(500); ra = Ad2.get_by_label("Reporte de la bodega")
