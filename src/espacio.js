@@ -46,6 +46,8 @@ export function llavesDe(espacio) {
     menu: `agro_menu_v8:${e}`,
     // Hasta cuándo se escondió en este aparato el recordatorio del salario mínimo del año que viene («Ahora no»). No sube.
     avisoSalarioMinimo: `agro_aviso_sm_v8:${e}`,
+    // Hasta cuándo se escondió en este aparato el recordatorio de bajar la copia de lo capturado («Ahora no»). No sube.
+    avisoCopia: `agro_aviso_copia_v8:${e}`,
     // Los avisos del clima que esta persona ya descartó en este aparato («Ya lo vi»). No sube.
     climaVisto: `agro_clima_visto_v8:${e}`,
     // De qué periodo quiere ver esta persona la cifra del inicio (este mes, este año, todo…). No sube.

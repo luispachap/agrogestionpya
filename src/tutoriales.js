@@ -114,13 +114,13 @@ export const TUTORIALES = {
     ],
   },
   nomina: {
-    version: 3, compacto: true, titulo: "Pagos al personal", perfiles: ["admin", "finanzas"],
+    version: 4, compacto: true, titulo: "Pagos al personal", perfiles: ["admin", "finanzas"],
     pasos: [
       { titulo: "Lo que toca pagar", texto: "Cada tarjeta dice cuánto toca pagarle a cada quien en la semana, de lo ya registrado. Nadie lo escribe." },
       { titulo: "Pagar", texto: "Registra lo que se le entregó y con qué (transferencia o efectivo). Puede ir en partes." },
       { titulo: "La hoja para firmar", texto: "Sale lista para imprimir, con lo que le queda debiendo de préstamos y lo que falta por entregar." },
     ],
-    cambios: { 3: "Arriba quedan Planta, Cuadrillas y Asistencia. Horas adicionales, Bonos, Prestaciones y Costo sin parcela están en «Más ▾».",  2: "En la hoja para firmar ahora salen «Los sobres del efectivo»: cuántos billetes y monedas pedir al banco para armar cada sobre exacto." },
+    cambios: { 4: "Un día que no se trabajó, sea festivo o no, se les paga a todos con un toque en «Asistencia». Si alguien sí vino en un festivo de ley, ahí mismo dices si se le paga su día y además el doble.", 3: "Arriba quedan Planta, Cuadrillas y Asistencia. Horas adicionales, Bonos, Prestaciones y Costo sin parcela están en «Más ▾».",  2: "En la hoja para firmar ahora salen «Los sobres del efectivo»: cuántos billetes y monedas pedir al banco para armar cada sobre exacto." },
   },
   // ── Para ver cómo va el rancho ──
   operacion: {
@@ -132,8 +132,8 @@ export const TUTORIALES = {
     ],
   },
   eldia: {
-    version: 3, titulo: "El día",
-    cambios: { 3: "En los pinceles ya están la bodega (de un cultivo o general) y las vacaciones. Las vacaciones se ponen tocando el nombre de la persona. Las parcelas que ya no se trabajan y la gente que ya no está no salen.", 2: "Registro de varios y Equipos de trabajo ya no salen en el menú: el día se registra aquí, en «Por cortes», que hace lo mismo. Lo que se capturó allá sigue contando." },
+    version: 4, titulo: "El día",
+    cambios: { 4: "La hora de la comida se dice una sola vez: al poner entradas y salidas en «Por cortes», toca «siempre es descanso». Y si un día no se trabajó, «No se trabajó: pagarles su día» lo deja listo para todos.", 3: "En los pinceles ya están la bodega (de un cultivo o general) y las vacaciones. Las vacaciones se ponen tocando el nombre de la persona. Las parcelas que ya no se trabajan y la gente que ya no está no salen.", 2: "Registro de varios y Equipos de trabajo ya no salen en el menú: el día se registra aquí, en «Por cortes», que hace lo mismo. Lo que se capturó allá sigue contando." },
     pasos: [
       { titulo: "La tabla del día", texto: "En «Por cortes» está la gente en renglones y las partes del día en columnas. Escoge una actividad en una parcela y toca a quién le toca." },
       { titulo: "Entradas y salidas", texto: "Si nadie checó, la tabla puede poner la entrada y la salida por lo que quedó anotado. Lo pide con un porqué." },

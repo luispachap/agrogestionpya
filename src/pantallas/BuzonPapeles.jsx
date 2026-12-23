@@ -10,6 +10,7 @@ import { tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables,
 import { lecturaYaHecha, sha256Hex, partirDataUrl } from "../archivos.js";
 import { revisarHorometro } from "../maquinaria.js";
 import { claseDeInsumo } from "../resultado.js";
+import { gastoDeMaquina } from "../equipos.js";
 import { today, Foto, normalizarNombre, CAT_EMOJI, CAT_LABEL } from "../piezas.jsx";
 
 /* ════════════ EL BUZÓN DE PAPELES ════════════ */
@@ -54,6 +55,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
   // Lo que va a entrar al almacén, esperando que una persona lo confirme
   // renglón por renglón. No se carga nada solo.
   const [alAlmacen, setAlAlmacen] = useState(null);
+  const [paraMaquina, setParaMaquina] = useState(null);   // { egresoId, dice }: el gasto que se acaba de registrar, por si fue de una máquina
   // El papel que se está revisando OTRA VEZ (ya estaba en el buzón): al guardar se corrige ese mismo renglón, no se crea otro.
   const [editando, setEditando] = useState(null);
   // LO QUE LLEGÓ COMPARTIDO DESDE WHATSAPP: los papeles en fila (se revisan uno por uno) y lo que decía el mensaje, que
@@ -285,12 +287,15 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
       // Y lo que se compró, ¿entró al almacén? Se PROPONE el enganche de cada
       // renglón; nada se carga solo. Dos fertilizantes parecidos no son el
       // mismo saco, y un costo mal enganchado se arrastra todo el año.
+      // Con máquinas dadas de alta, se ofrece decir de una vez si fue para una (el balero, el aceite): va a su cuenta.
+      if ((data.maquinaria || []).length > 0) setParaMaquina({ egresoId: eg.id, dice: `${b.proveedor ? `${b.proveedor}, ` : ""}${fmt(b.monto)}` });
       if (rs.sirven.length > 0) {
         setAlAlmacen({ lecturaId: lec.id, egresoId: eg.id, fecha: b.fecha, proveedor: b.proveedor, filas: filasParaAlmacen(lec) });
         setTab("nuevo");
         return;
       }
       avisar(`Listo: quedó el egreso de ${fmt(b.monto)}. El papel ya no se puede aplicar otra vez.`);
+      if ((data.maquinaria || []).length > 0) setTab("nuevo");
       return;
     }
 
@@ -395,7 +400,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
     const cola = avisos.length ? `\n\nOjo:\n${avisos.join("\n")}` : "";
     const parte = !todo && cargados > 0 ? "\n\nNo todo lo del papel entró al almacén: el gasto queda «por clasificar» en Finanzas → Resultados, para decir qué fue lo demás." : "";
     avisar(`Listo: ${cargados} renglón(es) entraron al almacén.${cola}${parte}`);
-    setAlAlmacen(null);
+    setAlAlmacen(null); if (cargados > 0) setParaMaquina(null);
   };
 
   const limpiar = () => {
@@ -442,6 +447,19 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
             <div className="card" role="status" style={{ marginBottom: 10, padding: 12 }}>
               <div className="font-bold text-sm">Llegó compartido{deWhatsApp.total > 1 ? `: ${deWhatsApp.total - enFila} de ${deWhatsApp.total}` : ""}</div>
               <div className="text-xs text-muted">Revísalo y confírmalo; nada se registra solo.{enFila ? ` Al terminar sigue el próximo (${enFila} en fila).` : ""}{deWhatsApp.noSirven ? ` ${deWhatsApp.noSirven} de lo compartido no es un papel (audio, video…) y no se tomó.` : ""}</div>
+            </div>
+          )}
+          {paraMaquina && (
+            <div className="card ab" role="region" aria-label="¿Fue para una máquina?" style={{ marginBottom: 10 }}>
+              <div className="card-title">¿Fue para una máquina o vehículo?</div>
+              <div className="text-xs text-muted" style={{ marginBottom: 8 }}>El gasto ya quedó ({paraMaquina.dice}). Si fue una refacción, un aceite o el taller, di de cuál: se le carga a su cuenta y no entra al almacén.</div>
+              <select className="inp" aria-label="De qué máquina fue el gasto" value="" onChange={e => {
+                const m = (data.maquinaria || []).find(x => x.id === e.target.value), eg = (data.egresos || []).find(x => x.id === paraMaquina.egresoId); if (!m) return;
+                const g = gastoDeMaquina(eg, m); avisar(g.dice); if (!g.ok) return;
+                upd("egresos", { ...g.egreso, clasificadoPor: session.nombre, clasificadoEn: new Date().toISOString(), clasificadoAl: "decir de qué máquina fue, desde el buzón de papeles" });
+                setParaMaquina(null); setAlAlmacen(null);
+              }}><option value="">¿De cuál?</option>{(data.maquinaria || []).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>
+              <button className="btn btn-outline btn-sm" style={{ marginTop: 8, width: "auto" }} onClick={() => setParaMaquina(null)}>No fue para una máquina</button>
             </div>
           )}
           {alAlmacen && (

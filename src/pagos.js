@@ -26,6 +26,7 @@
 // ════════════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, corregirEvento, rastroDe, negado } from "./eventos.js";
 import { sumarDinero, sueldoVigente, sumarDias, fmt, DIAS_DE_SIEMPRE, diaDeLaSemana } from "./calculos.js";
+import { festivoEn } from "./festivos.js";
 export { DIAS_DE_SIEMPRE, diaDeLaSemana };
 
 export const T_AUSENCIA = "ausencia", T_PAGO = "pago_personal", T_RECIBO = "recibo_personal", T_HORAS = "horas_reconocidas";
@@ -38,6 +39,9 @@ export const CLASES_AUSENCIA = {
   falta: { nombre: "Falta sin justificar", paga: false, pideAutoriza: false },
   // Se pagan en su semana, pero su costo NO nace ese día: se fue generando como prestación.
   vacaciones: { nombre: "Vacaciones", paga: true, pideAutoriza: true, sinCausa: true },
+  // Descanso obligatorio de ley (art. 74): se paga su día y no hace falta que nadie lo autorice. Se pone para todos de un
+  // toque (`diaFestivo.js`). A quien sí trabajó no se le pone: su día se decide aparte.
+  festivo: { nombre: "Día festivo", paga: true, pideAutoriza: false, sinCausa: true },
 };
 export const SITUACIONES_SALIDA = { terminada: "Terminó su jornada", autorizada: "Salida autorizada", justificada: "Causa justificada", abandono: "Abandonó el trabajo", otra: "Otra situación" };
 export const MEDIOS_DE_PAGO = { efectivo: "Efectivo", transferencia: "Transferencia", cheque: "Cheque", otro: "Otro" };
@@ -89,14 +93,14 @@ export function registrarAusencia({ trabajadorId, desde, hasta, clase, paga, cau
   const c = CLASES_AUSENCIA[clase];
   if (!PUEDE.includes(quien?.rol)) return { ok: false, dice: "Una ausencia la registra un encargado o un administrador." };
   if (!trabajadorId) return { ok: false, dice: "Falta decir de quién." };
-  if (!c) return { ok: false, dice: "Falta decir qué fue: permiso, descanso, ausencia justificada o falta." };
+  if (!c) return { ok: false, dice: "Falta decir qué fue: permiso, descanso, festivo, ausencia justificada o falta." };
   if (!desde || (hasta && hasta < desde)) return { ok: false, dice: "Faltan las fechas." };
   if (c.pideAutoriza && !limpio(autorizo)) return { ok: false, dice: "Falta decir quién lo autorizó." };
   if (clase !== "falta" && !c.sinCausa && !limpio(causa)) return { ok: false, dice: "Falta la causa." };
   if (clase === "justificada" && typeof paga !== "boolean") return { ok: false, dice: "Falta decidir si esos días se pagan." };
   const sePaga = c.paga == null ? paga : c.paga; let k = 0;
   return { ok: true, eventos: diasEntre(desde, hasta || desde).map(fecha => nuevoEvento({ tipo: T_AUSENCIA, cuando: `${fecha}T12:00:00-06:00`, fecha, capturado: capturado || cuando, quien, azar: azar != null ? azar + (k++) / 1e9 : undefined,
-    datos: { trabajadorId, clase, paga: sePaga, causa: limpio(causa), autorizo: limpio(autorizo) } })) };
+    datos: { trabajadorId, clase, paga: sePaga, causa: limpio(causa) || (clase === "festivo" ? festivoEn(fecha)?.nombre || "" : ""), autorizo: limpio(autorizo) } })) };
 }
 // Una falta que después se justifica: nace un registro nuevo que apunta al
 // anterior. El anterior queda "corregido", con lo que decía.
@@ -128,7 +132,7 @@ export function semanaDe({ trabajador, desde, hasta, hoy, devengado = [], activi
     // Un destajo NO es su día: si además hay una actividad tecleada con su día (y no checó), se le deben las dos cosas, y
     // así las cuenta también el costo. Antes el destajo tapaba al día: se le pagaba de menos y las dos cuentas no cuadraban.
     const soloDestajo = dev.length > 0 && acts.length > 0 && dev.every(d => (d.partes || []).length > 0 && d.partes.every(p => p.modalidad === "destajo"));
-    if (dev.length > 0) return { ...base, estado: "trabajo", origen: "checador", monto: sumarDinero(dev.map(d => d.monto), soloDestajo ? acts.map(a => a.costoMO) : []), minutos: dev.reduce((s, d) => s + (d.minutos || 0), 0), provisional: dev.some(d => d.provisional), evs: dev.flatMap(d => d.partes.flatMap(p => p.evs)) };
+    if (dev.length > 0) return { ...base, estado: "trabajo", origen: "checador", ...(dev.some(d => d.festivo) ? { festivo: true } : {}), monto: sumarDinero(dev.map(d => d.monto), soloDestajo ? acts.map(a => a.costoMO) : []), minutos: dev.reduce((s, d) => s + (d.minutos || 0), 0), provisional: dev.some(d => d.provisional), evs: dev.flatMap(d => d.partes.flatMap(p => p.evs)) };
     if (acts.length > 0) return { ...base, estado: "trabajo", origen: "actividad", monto: sumarDinero(acts.map(a => a.costoMO)), minutos: null, evs: [] };
     if (aus) {
       const v = sueldoVigente(trabajador, fecha);

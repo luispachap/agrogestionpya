@@ -26,6 +26,33 @@ const limpio = (t) => String(t || "").trim().replace(/\s+/g, " ");
 const esDia = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f || "");
 const diasDe = (a, b) => Math.round((new Date(`${b}T12:00:00Z`) - new Date(`${a}T12:00:00Z`)) / 86400000);
 
+// UN GASTO QUE FUE PARA UNA MÁQUINA (23 dic): el balero que llegó como factura en Papeles, como compra «sin decir qué fue»
+// en el inicio o en Finanzas. Queda en la cuenta de ESA máquina, igual que si se hubiera capturado así desde el principio:
+// el diésel como combustible, lo demás como refacciones. Ya no es de una parcela ni entra al almacén.
+export function gastoDeMaquina(egreso, maquina) {
+  if (!egreso) return { ok: false, dice: "Falta decir cuál gasto." };
+  if (!maquina?.id) return { ok: false, dice: "Falta decir de qué máquina o vehículo." };
+  if (egreso.entradaInvId || egreso.solicitudId || egreso.destinoInsumo === "inventario") return { ok: false, dice: "Eso ya entró al almacén: se le carga a la máquina cuando se le entregue (Entregas del almacén)." };
+  const { destinoInsumo: _d, ...resto } = egreso, combustible = esCombustible(egreso.categoria, `${egreso.concepto || ""}`);
+  return { ok: true, egreso: { ...resto, vehiculoId: maquina.id, parcelaId: null, categoria: combustible ? "combustible" : "refacciones" }, dice: `${egreso.concepto || "Ese gasto"} quedó en la cuenta de ${maquina.nombre}${combustible ? " como combustible" : " como refacciones"}.` };
+}
+
+// LO DICHO DE UNA MÁQUINA en una frase cualquiera («se descompuso el tractor azul», «compré un balero para la sembradora»).
+// Se busca por el nombre con que está dada de alta. Con todas sus palabras, es ésa (la de nombre más largo, si dos caben);
+// con la primera («el tractor») y sin otra que empate, también. Si puede ser más de una, no se adivina: null, y lo dicho se
+// guarda como siempre.
+const SIN_PESO = new Set(["de", "del", "la", "el", "los", "las", "con", "sin", "y", "para", "no", "num", "numero"]);
+const llano = (t) => nombreLlano(t).toLowerCase(), palabras = (t) => llano(t).split(/[^a-z0-9]+/).filter(Boolean);
+export function maquinaNombrada(frase, maquinaria = []) {
+  const dichas = new Set(palabras(frase)); if (!dichas.size) return null;
+  const l = (maquinaria || []).filter(m => m?.nombre).map(m => { const p = palabras(m.nombre).filter(x => !SIN_PESO.has(x)), si = p.filter(x => dichas.has(x)); return { m, n: si.length, todas: p.length > 0 && si.length === p.length, primera: dichas.has(p[0]) }; });
+  const mejor = (c) => { const x = l.filter(c).sort((a, b) => b.n - a.n); return x.length && (x.length === 1 || x[0].n > x[1].n) ? x[0].m : null; };
+  return l.some(x => x.todas) ? mejor(x => x.todas) : mejor(x => x.primera);
+}
+export const seDescompuso = (frase) => /descompus|no prende|no arranca|no jala|se poncho|se rompio|se quebro|se atasco|\bfallo\b|\bfalla\b|\btrono\b/.test(llano(frase));
+// Parada: no se puede usar. Una ponchada o una falla sin decir que se paró se anota, pero no cuenta días parada.
+const quedoParada = (frase) => /descompus|no prende|no arranca|no jala|se quebro|\btrono\b|\bparad[ao]\b/.test(llano(frase));
+
 // ── La descompostura y su arreglo ───────────────────────────────────────────
 export function descomposturasDe(eventos = [], maquinaId = null) {
   const v = vigentes(eventos), fin = new Map();
@@ -34,13 +61,14 @@ export function descomposturasDe(eventos = [], maquinaId = null) {
     .map(e => { const f = fin.get(e.id) || null; return { id: e.id, evento: e, maquinaId: e.datos.maquinaId, falla: e.datos.falla, parada: e.datos.parada !== false, desde: e.fecha, hasta: f?.fecha || null, queSeHizo: f?.datos.queSeHizo || "", fin: f, quien: e.quien?.nombre || "" }; })
     .sort((a, b) => b.desde.localeCompare(a.desde) || b.id.localeCompare(a.id));
 }
-export function descomponer({ eventos = [], maquina, falla, parada = true, fecha, hoy, quien, cuando, azar }) {
+export const descomponerPorLoDicho = ({ frase, ...resto }) => descomponer({ ...resto, falla: frase, parada: quedoParada(frase) });
+export function descomponer({ id = null, eventos = [], maquina, falla, parada = true, fecha, hoy, quien, cuando, azar }) {
   if (!maquina?.id) return { ok: false, dice: "Falta decir qué máquina." };
   if (!limpio(falla)) return { ok: false, dice: "Falta decir qué le pasó." };
   if (!esDia(fecha) || fecha > hoy) return { ok: false, dice: "El día en que se descompuso no puede ser después de hoy." };
   const abierta = descomposturasDe(eventos, maquina.id).find(d => !d.hasta && d.parada === !!parada);
   if (abierta) return { ok: false, dice: `«${maquina.nombre}» ya está ${abierta.parada ? "descompuesta" : "con una falla"} desde el ${diaConNombre(abierta.desde)} (${abierta.falla}). Si ya quedó, dilo primero.` };
-  return { ok: true, evento: nuevoEvento({ tipo: T_DESCOMPOSTURA, cuando, fecha, quien, azar, datos: { maquinaId: maquina.id, maquina: maquina.nombre, falla: limpio(falla), parada: !!parada } }) };
+  return { ok: true, evento: nuevoEvento({ ...(id ? { id } : {}), tipo: T_DESCOMPOSTURA, cuando, fecha, quien, azar, datos: { maquinaId: maquina.id, maquina: maquina.nombre, falla: limpio(falla), parada: !!parada } }) };
 }
 export function repararMaquina({ descompostura: d, fecha, queSeHizo = "", hoy, quien, cuando, azar }) {
   if (!d?.id) return { ok: false, dice: "Falta decir cuál descompostura." };

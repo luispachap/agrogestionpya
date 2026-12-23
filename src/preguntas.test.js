@@ -193,6 +193,18 @@ test("una_compra_por_clasificar_se_pregunta_con_lo_que_trae_el_papel_y_queda_cla
   assert.equal(contestar(l[0], { destino: "inventario" }, { data: d, quien: MIGUE, hoy: HOY }).ok, false);
 });
 
+test("una_compra_que_fue_para_una_maquina_se_contesta_de_un_toque_y_cae_en_su_cuenta", async () => {
+  const { cuentasDeMaquinas } = await import("./equipos.js");
+  const sin = preguntasDe(rancho(), { rol: "admin", hoy: HOY }).find(x => x.clase === "destino");
+  assert.ok(!sin.opciones.some(o => o.v === "maquina"), "sin máquinas dadas de alta no se ofrece");
+  const d = { ...rancho(), maquinaria: [{ id: "m1", nombre: "Tractor azul" }] }, p = preguntasDe(d, { rol: "admin", hoy: HOY }).find(x => x.clase === "destino");
+  assert.deepEqual(p.maquinas, [{ id: "m1", nombre: "Tractor azul" }]); assert.ok(p.opciones.some(o => o.v === "maquina"));
+  assert.equal(contestar(p, { destino: "maquina" }, { data: d, quien: MIGUE, hoy: HOY }).ok, false, "falta decir cuál");
+  const r = contestar(p, { destino: "maquina", maquinaId: "m1" }, { data: d, quien: MIGUE, hoy: HOY, ahora: "2026-12-05T18:00:00.000Z" }), e = r.escribir[0].registro;
+  assert.ok(r.ok, r.dice); assert.deepEqual([e.categoria, e.vehiculoId, e.parcelaId, e.monto, e.clasificadoPor], ["refacciones", "m1", null, 18800, "MIGUE DE PRUEBA"]);
+  assert.equal(cuentasDeMaquinas({ maquinaria: d.maquinaria, egresos: [e], eventos: [], desde: "2026-01-01", hasta: "2026-12-31", hoy: HOY })[0].reparacion, 18800, "y ya cuenta en lo que se le ha gastado en reparaciones");
+});
+
 test("los_meses_que_se_ofrecen_cruzan_el_cambio_de_ano", () => {
   assert.deepEqual(mesesHacia("2027-02-10", 4), ["2027-02", "2027-01", "2026-12", "2026-11"]);
   assert.deepEqual(mesesHacia("", 4), []);

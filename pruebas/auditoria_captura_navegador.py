@@ -34,7 +34,7 @@ def subio(pg, seg=40):
 def foto(pg, nombre):
     if FOTOS: pathlib.Path(FOTOS).mkdir(parents=True, exist_ok=True); pg.screenshot(path=f"{FOTOS}/{nombre}.png")
 CUENTAS = """() => { const c = window.__agroCuentas(); const r = c.resultado; return JSON.parse(JSON.stringify({ sale: c.flujo.egresos, egresos: r.egresos })); }"""
-tarjeta = lambda pg, nombre: pg.locator(".card", has_text=nombre).first
+tarjeta = lambda pg, nombre: pg.locator(".card:not([aria-label^='Día festivo'])", has_text=nombre).first      # el lunes 16 de noviembre es festivo: su tarjeta también trae los nombres
 costo_de = lambda pg, pid: sum(a.get("costoTotal") or 0 for a in datos(pg).get("actividadesContables", []) if a.get("parcelaId") == pid)
 
 with sync_playwright() as p:

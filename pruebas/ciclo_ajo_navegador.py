@@ -10,7 +10,7 @@ g = {"__file__": str(aqui / "recorrido_navegador.py")}
 exec((aqui / "recorrido_navegador.py").read_text(encoding="utf8").split("with sync_playwright()")[0], g)
 g["SEMILLA"].update({
     "ranchos": [{"id": "r1", "nombre": "Rancho de prueba"}],
-    "parcelas": [{"id": "p1", "nombre": "Parcela Uno", "ranchoId": "r1", "hectareas": 4}, {"id": "p2", "nombre": "Parcela Dos", "ranchoId": "r1", "hectareas": 3}],
+    "parcelas": [{"id": "p1", "nombre": "Parcela Uno", "ranchoId": "r1", "hectareas": 4}, {"id": "p2", "nombre": "Parcela Dos", "ranchoId": "r1", "activo": False}],
     "siembras": [
         {"id": "s1", "parcelaId": "p1", "cultivoNombre": "Ajo", "fechaSiembra": "2025-10-01", "fechaCosechaReal": "2026-05-31", "estado": "cosechada"},
         {"id": "s2", "parcelaId": "p1", "cultivoNombre": "Maíz amarillo", "fechaSiembra": "2026-06-10", "fechaCosechaReal": "2026-10-30", "estado": "cosechada"},
@@ -144,6 +144,12 @@ with sync_playwright() as p:
     caso("cada ciclo incompleto dice por qué lo es", "Ajo 2025-2026" in t and "Incompleto porque" in t, t[:400])
     pg.get_by_label("Costo por hectárea").get_by_text("Ver también los ciclos incompletos").click(); pg.wait_for_timeout(300)
     t = plano(pg.get_by_label("Costo por hectárea").inner_text())
+    # Las hectáreas que faltan se ponen ahí mismo, también las de una parcela que ya no se trabaja (en Parcelas ésa no se abre).
+    caso("sin las hectáreas de una parcela no se inventa el costo por hectárea: dice cuál falta y la deja poner ahí", "Ajo 2026-2027 Incompleto faltan $1,400 —" in t and "Faltan: Parcela Dos. Ponlas aquí:" in t and pg.get_by_label("Hectáreas de Parcela Dos", exact=True).count() == 1, t[:900])
+    if __import__("os").environ.get("FOTOS"): (pg.get_by_label("Poner las hectáreas que faltan").evaluate("e => e.scrollIntoView({block: 'center'})"), pg.wait_for_timeout(300), pg.screenshot(path=__import__("os").environ["FOTOS"] + "/para-decidir-faltan.png"))
+    pg.get_by_label("Hectáreas de Parcela Dos", exact=True).fill("3"); pg.get_by_label("Guardar las hectáreas de Parcela Dos").click(); pg.wait_for_timeout(500)
+    t = plano(pg.get_by_label("Costo por hectárea").inner_text())
+    caso("al ponerlas, el costo por hectárea sale en el momento y ya no pide nada", "Ponlas aquí" not in t and pg.get_by_label("Hectáreas de Parcela Dos", exact=True).count() == 0, t[:600])
     # Ajo 2025-2026: $3,550 entre las 4 ha de Parcela Uno = $887.50; Ajo 2026-2027: $1,400 entre las 3 ha de Parcela Dos.
     caso("Para decidir da el costo por hectárea de cada ciclo con las hectáreas de sus parcelas", "Ajo 2025-2026 Incompleto 4 $3,550 $887.50" in t and "Ajo 2026-2027 Incompleto 3 $1,400 $466.67" in t, t[:400])
     t = plano(pg.get_by_label("Rentabilidad por parcela").inner_text())

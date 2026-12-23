@@ -60,7 +60,7 @@ import { normalizeData } from "./normalizar.js";
 import { usePantallaAncha, FranjaDeVista, MenuLateral, VerComoOtroPerfil, QueRegistrar, MenuTodo } from "./partes/menu.jsx";
 import { AvisoVersionNueva, DeshacerReciente, ErrorBoundary, FlotanteDeMensajes } from "./partes/avisosDeLaApp.jsx";
 import { LoginScreen } from "./partes/entrada.jsx";
-import { AvisoEntregas, AvisoCompras, AvisoSalarioMinimo, AvisoGastoIA, AdminHome, EncargadoHome, AgronomoHome, DuenoHome, FinanzasHome } from "./partes/inicios.jsx";
+import { AvisoEntregas, AvisoCompras, AvisoSalarioMinimo, AvisoCopia, AvisoGastoIA, AdminHome, EncargadoHome, AgronomoHome, DuenoHome, FinanzasHome } from "./partes/inicios.jsx";
 import { AprobacionExternos, Checador, Credenciales } from "./partes/checar.jsx";
 import { ResumenSemanal, ComoVamos, ProyeccionSemanal } from "./partes/comoVamos.jsx";
 import { TrabHistorial, TrabCompras, TrabReporte, TrabReg, CuadrillaReg, CuadHistorial, ExternoReg, ExternoHistorial } from "./partes/campo.jsx";
@@ -1343,6 +1343,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           {session && page === "home" && <AvisoEntregas data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoCompras data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoSalarioMinimo data={data} session={session} onNav={setPage} />}
+          {session && page === "home" && <AvisoCopia data={data} session={session} onNav={setPage} />}
           {session && page === "home" && <AvisoGastoIA session={session} />}
           <MenuCtx.Provider value={ctxMenu}>
           {session && !clavado && page !== "home" && <TutorialDePantalla pantalla={page} data={data} add={add} session={session} />}
@@ -1357,7 +1358,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} hojaInicial={navParam?.hojaDeEnvios} onClose={() => setPage("home")} />}
               {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} pending={pending} online={online} add={add} upd={upd} session={session} />}
               {page === "movimientos" && <AdminMovimientos data={data} add={add} upd={upd} del={del} setInv={setInv} />}
-              {page === "reportes" && <AdminReportes data={data} navParam={navParam} setNavParam={setNavParam} add={add} session={session} />}
+              {page === "reportes" && <AdminReportes data={data} navParam={navParam} setNavParam={setNavParam} add={add} upd={upd} session={session} />}
               {page === "contabilidad" && <AdminContabilidad data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} setInv={setInv} onNav={setPage} session={session} />}
               {page === "importar" && <ImportarDocumentos data={data} add={add} upd={upd} session={session} onIrCon={irCon} onClose={() => setPage("home")} />}
               {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} compartido={compartido} onClose={() => setPage("home")} />}
@@ -1388,7 +1389,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "mapa" && <MapaAgricola onIrCon={irCon} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
               {page === "asistencia" && <PaseLista data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "resumen" && <ResumenSemanal data={data} onClose={() => setPage("home")} />}
-              {page === "respaldo" && <RespaldoDatos data={data} crudos={rawData} setData={setData} pendientes={pending.length} onClose={() => setPage("home")} />}
+              {page === "respaldo" && <RespaldoDatos data={data} crudos={rawData} setData={setData} add={add} session={session} pendientes={pending.length} onClose={() => setPage("home")} />}
               {page === "checador" && <Checador data={data} add={add} session={session} onNav={setPage} onIr={irCon} onClose={() => setPage("home")} listo={eventosListos} cerrado={clavado ? cerrado : null} onCerrar={cerrarChecador} onAbrir={abrirChecador} />}
               {page === "credenciales" && <Credenciales data={data} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "reparto" && <Reparto data={data} add={add} session={session} onNav={setPage} onClose={() => setPage("home")} />}
@@ -1495,7 +1496,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {/* El agrónomo también ve los costos (Luis, 9 dic; hoja 63). Sólo para ver. */}
               {page === "cuenta-socios" && <CuentaSocios data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "panel-financiero" && <ComoVamos data={data} rol={session.role} onClose={() => setPage("home")} />}
-              {page === "reportes" && <AdminReportes data={data} soloLectura={true} session={session} />}
+              {page === "reportes" && <AdminReportes data={data} upd={upd} soloLectura={true} session={session} />}
               {page === "riego" && <Riego parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} hojaInicial={navParam?.hojaDeEnvios} onClose={() => setPage("home")} />}

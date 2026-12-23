@@ -1,0 +1,102 @@
+// ════════════════════════════════════════════════════════════════════════
+//  EL DÍA QUE NO SE TRABAJÓ PARA NADIE (Luis y Migue, 23 dic 2026)
+//
+//  Dos casos: un festivo de ley (festivos.js) o un día que en el rancho no se trabajó (llovió, la fiesta del pueblo). Antes
+//  se decía persona por persona: 22 veces «descanso autorizado». Aquí se dice UNA vez y queda en cada quien que no tenga
+//  NADA registrado ese día, con la misma ausencia pagada de siempre (`registrarAusencia`): se paga en su semana y su costo
+//  sigue la regla de los festivos o de los descansos. No es otra cuenta.
+//
+//  Lo que no se hace solo:
+//   · poner el descanso: se propone, y lo toca una persona (se puede dejar puesto desde antes);
+//   · pagar el doble a quien sí trabajó en un festivo de ley (LFT, art. 75): se dice cuánto es, y lo decide quien autoriza
+//     cómo se paga un día (`decidirJornada`, con nombre y motivo). Su costo se va a la parcela donde trabajó.
+//  Un festivo no gasta un día de vacaciones (art. 76: se cuentan en días laborables): si alguien tiene vacaciones puestas
+//  ese día, se dice y se cambia con historial.
+// ════════════════════════════════════════════════════════════════════════
+import { festivoEn, festivosEntre } from "./festivos.js";
+import { registradosPorDia, ausenciasDe, registrarAusencia, leToca } from "./pagos.js";
+import { decidirJornada, decisionesDeJornada, TIPO_ASIGNACION } from "./cuadrillas.js";
+import { TIPO_MARCA } from "./checador.js";
+import { corregirEvento, cancelarEvento, vigentes } from "./eventos.js";
+import { sueldoVigente, sumarDinero, sumarDias, diaConNombre } from "./calculos.js";
+
+// Cómo está ese día: a quién le falta (le tocaba venir y no tiene nada), a quién ya se le puso, quién tiene vacaciones y
+// quién sí trabajó (con lo que se le pagaría si se le da el doble, y si alguien ya lo decidió).
+export function comoEstaElDia({ fecha, personas = [], eventos = [], actividades = [], asistencia = [] }) {
+  const { gente, por } = registradosPorDia({ personas, eventos, actividades, asistencia, desde: fecha, hasta: fecha });
+  const algo = por.get(fecha) || new Set(), aus = ausenciasDe(eventos, { desde: fecha, hasta: fecha }), conAus = new Set(aus.map(e => e.datos.trabajadorId)), dec = decisionesDeJornada(eventos);
+  const deLaGente = new Set(gente.map(p => p.id));
+  // Cómo se paga un día se decide sobre su JORNADA (que checó o que se le pintó el día). A quien sólo se le tecleó una
+  // actividad en otra pantalla, o hizo un destajo, esa decisión no le movería el pago: se le da como bono, y se dice.
+  const conJornada = new Set(vigentes(eventos).filter(e => e.fecha === fecha && (e.tipo === TIPO_MARCA || e.tipo === TIPO_ASIGNACION)).flatMap(e => [e.datos?.trabajadorId, ...(e.datos?.trabajadorIds || [])]));
+  return {
+    fecha, festivo: festivoEn(fecha),
+    faltan: gente.filter(p => !algo.has(p.id) && leToca(p, fecha) && (!p.fechaIngreso || p.fechaIngreso <= fecha)),
+    puestos: aus.filter(e => e.datos.clase === "festivo" && deLaGente.has(e.datos.trabajadorId)),
+    vacaciones: aus.filter(e => e.datos.clase === "vacaciones" && deLaGente.has(e.datos.trabajadorId)),
+    trabajaron: gente.filter(p => algo.has(p.id) && !conAus.has(p.id)).map(p => {
+      const sueldo = sueldoVigente(p, fecha).sueldo, porDia = (p.modalidadPago || "dia") === "dia" && conJornada.has(p.id);
+      return { persona: p, porDia, sueldo, doble: porDia ? sumarDinero(sueldo, sueldo) : null, decidido: dec.get(`${p.id}|${fecha}`)?.datos.pago || null };
+    }),
+  };
+}
+
+// Poner ese día como descansado y pagado a quien no tiene nada registrado. `causa`: por qué no se trabajó (en un festivo de
+// ley ya se sabe). Un registro por persona: si alguien sí vino, se le quita sólo a él.
+export function ponerDiaSinTrabajo({ dia, causa = "", quien, cuando, azar, semanaCerrada = false }) {
+  const { fecha, festivo, faltan } = dia || {};
+  if (!fecha) return { ok: false, dice: "Falta de qué día se trata." };
+  if (semanaCerrada) return { ok: false, dice: "Esa semana ya está cerrada. Para cambiarla hay que reabrirla (con motivo)." };
+  if (!faltan?.length) return { ok: false, dice: "Ese día no hay a quién ponérselo: todos tienen algo registrado." };
+  const eventos = []; let k = 0;
+  for (const p of faltan) {
+    const r = registrarAusencia({ trabajadorId: p.id, desde: fecha, clase: festivo ? "festivo" : "descanso", causa: causa || festivo?.nombre || "", autorizo: quien?.nombre || "", quien, cuando, capturado: cuando, azar: azar != null ? azar + (k++) / 1e7 : undefined });
+    if (!r.ok) return r;
+    eventos.push(...r.eventos);
+  }
+  return { ok: true, eventos, dice: `Listo: el ${diaConNombre(fecha)} queda como ${festivo ? `festivo (${festivo.nombre})` : "descanso pagado"} para ${eventos.length === 1 ? "una persona" : `${eventos.length} personas`}. Se les paga su día y no se le carga a ninguna parcela.` };
+}
+// Siempre sí se trabajó: se quita a todos, con motivo. Queda cancelado, no borrado.
+export function quitarDiaSinTrabajo({ dia, motivo, quien, cuando, semanaCerrada = false }) {
+  if (semanaCerrada) return { ok: false, dice: "Esa semana ya está cerrada. Para cambiarla hay que reabrirla (con motivo)." };
+  if (!dia?.puestos?.length) return { ok: false, dice: "Ese día no está puesto como festivo a nadie." };
+  const cambios = [];
+  for (const e of dia.puestos) { const r = cancelarEvento(e, { motivo, quien, cuando }); if (!r.ok) return r; cambios.push(r.evento); }
+  return { ok: true, cambios };
+}
+// A quien tenía vacaciones ese día: el festivo no le gasta una. Se corrige con historial (la vacación queda «corregida»).
+export function vacacionesPorFestivo({ dia, quien, cuando, azar, semanaCerrada = false }) {
+  if (!dia?.festivo) return { ok: false, dice: "Ese día no es de descanso obligatorio." };
+  if (semanaCerrada) return { ok: false, dice: "Esa semana ya está cerrada. Para cambiarla hay que reabrirla (con motivo)." };
+  if (!dia.vacaciones.length) return { ok: false, dice: "Ese día nadie tiene vacaciones puestas." };
+  const pares = []; let k = 0;
+  for (const e of dia.vacaciones) {
+    const r = corregirEvento(e, { datos: { clase: "festivo", paga: true, causa: dia.festivo.nombre } }, { motivo: `Es festivo de ley (${dia.festivo.nombre}): no gasta un día de vacaciones`, quien, cuando, azar: azar != null ? azar + (k++) / 1e7 : undefined });
+    if (!r.ok) return r;
+    pares.push({ anterior: r.anterior, nuevo: r.nuevo });
+  }
+  return { ok: true, pares };
+}
+// Quién trabajó en un festivo de ley: se decide UNA vez para los que faltan. `pago`: "festivo" (su día y además el doble,
+// lo que pide la ley) o "completo" (como un día cualquiera; ahí se pide el porqué).
+export function decidirFestivoTrabajado({ dia, pago, motivo = "", permitido, quien, cuando, azar, semanaCerrada = false }) {
+  if (!dia?.festivo) return { ok: false, dice: "Ese día no es de descanso obligatorio." };
+  const faltan = dia.trabajaron.filter(t => t.porDia && !t.decidido); if (!faltan.length) return { ok: false, dice: "Ya está decidido para todos los que trabajaron ese día." };
+  const eventos = []; let k = 0;
+  for (const t of faltan) {
+    const r = decidirJornada({ permitido, trabajadorId: t.persona.id, fecha: dia.fecha, situacion: "festivo", pago, motivo: String(motivo).trim() || (pago === "festivo" ? `Trabajó en ${dia.festivo.nombre}, descanso de ley (LFT, art. 75)` : ""), quien, cuando, azar: azar != null ? azar + (k++) / 1e7 : undefined, semanaCerrada });
+    if (!r.ok) return r;
+    eventos.push(r.evento);
+  }
+  return { ok: true, eventos, deMas: pago === "festivo" ? sumarDinero(faltan.map(t => t.doble)) : 0 };
+}
+
+// Qué festivos se enseñan hoy: los de los próximos días (se puede dejar puesto) y los que acaban de pasar, mientras algo
+// falte por decir. De un festivo en que nadie de los que faltan tiene por qué venir (un domingo) no se pregunta nada, ni de
+// uno en que el rancho todavía no llevaba aquí su trabajo (nada registrado en las dos semanas de antes).
+export const ANTES = 3, DESPUES = 7;
+export function festivosPorDecir({ hoy, antes = ANTES, despues = DESPUES, ...resto }) {
+  return festivosEntre(sumarDias(hoy, -despues), sumarDias(hoy, antes)).filter(f => registradosPorDia({ ...resto, desde: sumarDias(f.fecha, -14), hasta: f.fecha }).por.size > 0)
+    .map(f => comoEstaElDia({ fecha: f.fecha, ...resto })).filter(faltaDecir);
+}
+export const faltaDecir = (d) => !!d && (d.faltan.length > 0 || (!!d.festivo && (d.vacaciones.length > 0 || d.trabajaron.some(t => t.porDia && !t.decidido))));

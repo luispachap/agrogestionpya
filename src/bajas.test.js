@@ -107,8 +107,9 @@ test("la_prima_de_antiguedad_usa_el_salario_minimo_oficial_del_dia_de_la_baja_y_
   const en = (fecha) => de(proponerBaja({ persona: RICA, causa: "despido_justificado", fecha, cuenta: cuenta(RICA), minimo: salarioMinimoEn(fecha, "general", []) }), "prima_antiguedad");
   assert.match(en("2026-11-19").explica, /× 630\.08 \(el tope de dos salarios mínimos; el salario mínimo general vigente el 2026-11-19 es 315\.04 \(.*CONASAMI.*\)\)/);
   assert.match(en("2025-11-19").explica, /× 557\.6 \(el tope/, "una baja con fecha de 2025 usa el mínimo de 2025, no el de hoy");
-  const falta = en("2027-01-15");
-  assert.equal(falta.monto, null); assert.equal(falta.aplica, "revisar"); assert.match(falta.explica, /Falta capturar el salario mínimo oficial de 2027/);
+  assert.match(en("2027-01-15").explica, /× 696\.24 \(el tope/, "y desde el 1 de enero de 2027, el de 2027 ($348.12)");
+  const falta = en("2028-01-15");
+  assert.equal(falta.monto, null); assert.equal(falta.aplica, "revisar"); assert.match(falta.explica, /Falta capturar el salario mínimo oficial de 2028/);
 });
 
 test("los_veinte_dias_si_se_proponen_cuando_el_trabajador_rescinde_y_no_se_calculan_si_la_relacion_es_por_tiempo_determinado", () => {

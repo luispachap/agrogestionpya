@@ -5,7 +5,9 @@ import { unico } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { estaVigente, cancelarEvento } from "../eventos.js";
 import { registrarAusencia, ausenciasDe, CLASES_AUSENCIA } from "../pagos.js";
-import { anotarTareas, aclararTiempo, cambiarHorario, BODEGA_GENERAL } from "../cuadrillas.js";
+import { anotarTareas, aclararTiempo, cambiarHorario, cambiarDescansos, descansosDe, BODEGA_GENERAL } from "../cuadrillas.js";
+import { festivoEn } from "../festivos.js";
+import { DiaFestivo, NoSeTrabajo, comoEstaEn } from "../partes/festivo.jsx";
 import { estadoDeSemana } from "../cierres.js";
 import { horarioDe, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, diaParaCopiar, hayQuePreguntarSiTermino } from "../cortes.js";
 import { traerPronostico, planDelDia } from "../clima.js";
@@ -126,7 +128,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
     if (pincel == null) { setDice("Primero escoge un pincel (arriba)."); return false; }
     if (pincel === "vacaciones") { setDice("Las vacaciones se ponen persona por persona: toca su nombre."); return false; }
     // A quien está de vacaciones (o con otra ausencia dicha) ese día no se le pinta trabajo: en grupo se salta; solo, se dice.
-    if (pincel !== "borrar") { const conAus = idsTodos.filter(id => ausDelDia.has(id)); if (conAus.length && !enGrupo) { setDice(`${nombrePersona(conAus[0])} tiene ${nombreDeAusencia(ausDelDia.get(conAus[0])).toLowerCase()} ese día. Si sí vino, quítasela primero (en su renglón).`); return false; } idsTodos = idsTodos.filter(id => !ausDelDia.has(id)); }
+    if (pincel !== "borrar") { const conAus = idsTodos.filter(id => ausDelDia.has(id)); if (conAus.length && !enGrupo) { setDice(`${nombrePersona(conAus[0])} tiene ${nombreDeAusencia(ausDelDia.get(conAus[0])).toLowerCase()} ese día. Si sí vino, toca «quitar» en su renglón y ya se puede pintar.`); return false; } idsTodos = idsTodos.filter(id => !ausDelDia.has(id)); }
     const c = cortes.find(x => x.id === corteId), ini = c ? instanteDeCortePara(fecha, c.desde) : null;
     const ids = enGrupo && ini ? idsTodos.filter(id => !seFueAntes(data.eventos, { trabajadorId: id, fecha, instante: ini })) : idsTodos;
     // Nunca callado: si no se pintó a nadie, se dice por qué.
@@ -154,7 +156,8 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
     const motivo = await pedirTexto(`¿Por qué se le quita a ${nombrePersona(id)} lo de ${nombreDeAusencia(ev).toLowerCase()} de ese día? Queda escrito con tu nombre.`, "Sí vino a trabajar");
     if (motivo == null || !motivo.trim()) return;
     const r = cancelarEvento(ev, { motivo: motivo.trim(), quien, cuando: new Date().toISOString() });
-    if (r?.ok) { upd("eventos", r.evento); setDice(""); } else if (r?.dice) setDice(r.dice);
+    // Se queda en la tabla, listo para pintarle en qué anduvo (si se quitó porque sí vino).
+    if (r?.ok) { upd("eventos", r.evento); setAgregados(x => ({ ...x, [fecha]: [...new Set([...(x[fecha] || []), id])] })); setDice(""); } else if (r?.dice) setDice(r.dice);
   };
   const presentes = t.filas.filter(f => f.checo || f.deLista).map(f => f.persona.id);
   // A quiénes pinta un toque en grupo: a todos los de la tabla (checaron, están en lista, se agregaron a mano o ya están pintados).
@@ -195,7 +198,9 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
   // como descanso autorizado (lo dice una persona; si no, queda «por aclarar» como siempre).
   const huecos = cortes.slice(1).map((c, j) => ({ antes: cortes[j], despues: c })).filter(h => h.antes.hasta < h.despues.desde);
   const rotuloDeHueco = (h) => `${h.antes.hasta.replace(/^0/, "").replace(/:00$/, "")}–${h.despues.desde.replace(/^0/, "").replace(/:00$/, "")}`;
-  const comidaAclarada = (id, h) => { const desde = instanteDeCortePara(fecha, h.antes.hasta); return (data.eventos || []).some(e => e.tipo === "aclaracion" && estaVigente(e) && e.fecha === fecha && e.datos?.trabajadorId === id && e.datos.desde === desde); };
+  // Si el rancho ya dijo que esos ratos siempre son descanso (`descanso_cortes`), no hay nada que aclarar cada día.
+  const descanso = descansosDe(data.eventos || [], fecha), siempreDescanso = descanso.como !== "preguntar";
+  const comidaAclarada = (id, h) => { if (siempreDescanso) return true; const desde = instanteDeCortePara(fecha, h.antes.hasta); return (data.eventos || []).some(e => e.tipo === "aclaracion" && estaVigente(e) && e.fecha === fecha && e.datos?.trabajadorId === id && e.datos.desde === desde); };
   // Con más de un descanso en el día (10–11 y 15–16), un solo toque los aclara todos.
   const descansos = () => {
     let n = 0; const quienes = new Set();
@@ -207,6 +212,16 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
     setDice(n ? `Descansos aclarados para ${quienes.size} persona${quienes.size === 1 ? "" : "s"}.` : "Nadie que haya checado tiene trabajo pintado antes y después de esos ratos (o ya están aclarados).");
   };
   const ratos = huecos.map(rotuloDeHueco).join(" y ");
+  // DICHO UNA VEZ (23 dic): con 7–10, 11–15 y 16–18:30 son dos horas al día por persona que se quedaban por aclarar si nadie
+  // tocaba el botón de cada día. Vale desde el lunes de la semana que se ve (si no está cerrada); lo de antes no se mueve.
+  const decirDescansos = async (valor) => {
+    const desde = semanaCerrada ? hoy : lunes, deSiempre = valor !== "preguntar";
+    const va = await preguntar(deSiempre ? `¿${ratos} ${huecos.length > 1 ? "son" : "es"} descanso todos los días?\n\nSí: desde el ${diaConNombre(desde)} ya no se pregunta. Se paga igual que siempre, y lo que se paga en ese rato va con lo que hizo cada quien ese día.\nSi un día alguien sí trabajó en su descanso, se dice en Mano de obra.` : `¿Volver a preguntar cada día por ${ratos}?\n\nSí: desde el ${diaConNombre(fecha)} ese rato vuelve a quedar por aclarar hasta que alguien diga que fue descanso.`);
+    if (!va) return;
+    const r = cambiarDescansos({ permitido: puedeOp("cambiar_reglas"), valor, desde: deSiempre ? desde : fecha, quien: quienDe(session), cuando: new Date().toISOString(), fecha: hoy });
+    if (!r.ok) { setDice(r.dice); return; }
+    add("eventos", r.evento); setDice(deSiempre ? `Listo: ${ratos} ${huecos.length > 1 ? "cuentan" : "cuenta"} como descanso desde el ${diaConNombre(desde)}.` : "Listo: se vuelve a preguntar cada día.");
+  };
   const comida = (h) => {
     const desde = instanteDeCortePara(fecha, h.antes.hasta), hasta = instanteDeCortePara(fecha, h.despues.desde);
     const ya = (id) => comidaAclarada(id, h);
@@ -218,7 +233,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
   // Quien se pintó y no checó: su entrada y salida por lo pintado, con motivo (la marca a mano de siempre).
   const ponerMarcas = async (ids) => {
     // El porqué que esta persona usó la última vez va escrito de entrada: lo confirma o lo cambia, no lo teclea a diario.
-    const motivo = (await pedirTexto(`¿Por qué se pone a mano la entrada y salida de ${ids.length === 1 ? nombrePersona(ids[0]) : `${ids.length} personas`}? (por ejemplo: «ese rancho no tiene checador»)`, ultimoMotivoDeMarcas(data.eventos, session.id)));
+    const motivo = (await pedirTexto(`¿Por qué se pone a mano la entrada y salida de ${ids.length === 1 ? nombrePersona(ids[0]) : `${ids.length} personas`}? (por ejemplo: «ese rancho no tiene checador»)`, ultimoMotivoDeMarcas(data.eventos, session.id) || "Todavía no se checa en el rancho"));
     if (motivo == null) return;
     if (!motivo.trim()) { setDice("No se puso nada: hay que decir por qué se pone a mano."); return; }
     // A medio día la salida no se pone sola: si lo pintado de alguien ya acabó y el día no, se pregunta si ya terminaron.
@@ -288,6 +303,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
         <div className="text-xs text-muted" style={{ marginTop: 4 }}>Horario de ese día: {cortes.map(c => c.nombre).join(", ")}{horario.deFabrica ? " (el que trae la app)" : ""}. {seOfrece(session, "cambiar_reglas") ? "Se cambia aquí abajo." : "Lo cambia un administrador."}</div>
         {semanaCerrada && <div className="text-xs" style={{ color: "var(--red)", marginTop: 4 }}>Esa semana está cerrada: para pintar hay que reabrirla (con motivo).</div>}
       </div>
+      {festivoEn(fecha) && <DiaFestivo dia={comoEstaEn(data, fecha)} data={data} add={add} upd={upd} session={session} siempre />}
       <HorarioDelDia data={data} add={add} session={session} hoy={hoy} abrir={abrirHorario} />
       {pendientes.length > 0 && <div className="card">
         <div className="card-title">Lo que quedó pendiente, como pincel</div>
@@ -342,7 +358,8 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
           {faltan.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
         </select>}
         {faltan.length > 1 && <button className="btn btn-outline btn-sm" style={{ width: "100%", marginBottom: 6 }} aria-label="Poner a todos en la tabla" onClick={ponerATodos}>{t.filas.length ? `Poner a los ${faltan.length} que faltan` : `Poner a toda la gente (${faltan.length})`}</button>}
-        {t.filas.length === 0 ? <div className="text-sm text-muted">Ese día todavía no checó nadie ni se pasó lista. Si en el rancho todavía no se checa, pon a toda la gente con un toque, quita a quien no vino y pinta en qué anduvo cada quien.</div> : (
+        {t.filas.length === 0 ? <div className="text-sm text-muted">Ese día todavía no checó nadie ni se pasó lista. Si en el rancho todavía no se checa, pon a toda la gente con un toque, quita a quien no vino y pinta en qué anduvo cada quien.
+          {!festivoEn(fecha) && !semanaCerrada && <div style={{ marginTop: 8 }}>Si ese día no se trabajó: <NoSeTrabajo fecha={fecha} data={data} add={add} session={session} className="btn btn-outline btn-sm" style={{ width: "auto" }} texto="No se trabajó: pagarles su día" /></div>}</div> : (
           <table className="tabla-cortes" style={{ width: "100%", borderCollapse: "separate", borderSpacing: 3, fontSize: 12 }}>
             <thead><tr><th style={{ textAlign: "left" }}>Persona</th>{cortes.map(c => <th key={c.id}><button className="btn-ghost text-xs" aria-label={`Pintar a todos en ${c.nombre}`} onClick={() => aplicar(delGrupo, c.id, sel, true)}>{c.nombre}</button></th>)}</tr></thead>
             <tbody>
@@ -375,8 +392,10 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
           {cortes.slice(1).map((c, j) => <button key={c.id} className="btn btn-outline btn-sm" onClick={() => repetirAnterior(j + 1)}>Repetir en {c.nombre} lo de {cortes[j].nombre}</button>)}
           {(origenDeCopia || fecha === hoy) && <button className="btn btn-outline btn-sm" onClick={copiarAyer}>{origenDeCopia && !origenDeCopia.ayer ? `Copiar lo del ${diaConNombre(origenDeCopia.fecha)}` : "Copiar lo de ayer"}</button>}
           {sinSalida.length > 1 && <button className="btn btn-outline btn-sm" onClick={() => ponerMarcas(sinSalida)}>Ponerles su salida a los {sinSalida.length} (por lo pintado)</button>}
-          {huecos.length > 1 ? <button className="btn btn-outline btn-sm" onClick={descansos}>{ratos} fueron descanso</button> : huecos.map(h => <button key={h.antes.id} className="btn btn-outline btn-sm" onClick={() => comida(h)}>La comida ({rotuloDeHueco(h)}) fue descanso</button>)}
+          {!siempreDescanso && (huecos.length > 1 ? <button className="btn btn-outline btn-sm" onClick={descansos}>{ratos} fueron descanso</button> : huecos.map(h => <button key={h.antes.id} className="btn btn-outline btn-sm" onClick={() => comida(h)}>La comida ({rotuloDeHueco(h)}) fue descanso</button>))}
+          {!siempreDescanso && huecos.length > 0 && seOfrece(session, "cambiar_reglas") && <button className="btn btn-outline btn-sm" onClick={() => decirDescansos("con_el_dia")}>{ratos}: siempre es descanso</button>}
         </div>}
+        {t.filas.length > 0 && siempreDescanso && huecos.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }} aria-label="Los descansos del día">{ratos} {huecos.length > 1 ? "cuentan" : "cuenta"} como descanso todos los días: no hay que decirlo. {seOfrece(session, "cambiar_reglas") && <button className="acc-link text-xs" style={{ padding: 0 }} onClick={() => decirDescansos("preguntar")}>Volver a preguntarlo cada día</button>}</div>}
       </div>
       {t.avisos.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
         <div className="card-title">Para revisar</div>

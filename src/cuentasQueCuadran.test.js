@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { repartirDinero, multiplicarDinero, sumarDinero, sueldoVigente, sueldoDeAlta, conSueldoSemanal, anotarCambioDeSueldo, calcularCostoManoObra, sumarDias } from "./calculos.js";
 import { condicionesDe, provisionDe } from "./prestaciones.js";
 import { integrar } from "./salarioIntegrado.js";
-import { manoDeObra, asignar, terminar, anotarTareas, decidirJornada, BODEGA_GENERAL } from "./cuadrillas.js";
+import { manoDeObra, asignar, terminar, anotarTareas, decidirJornada, cambiarHorario, cambiarDescansos, BODEGA_GENERAL } from "./cuadrillas.js";
+import { cortesVigentes, pintar, marcasPorLoPintado } from "./cortes.js";
 import { semanaDe, registrarAusencia, ausenciasDe } from "./pagos.js";
 import { pagadoSinActividad } from "./personal.js";
 import { costoDelMes } from "./cierreMes.js";
@@ -92,15 +93,26 @@ test("lo_personal_de_un_vehiculo_no_es_costo_del_rancho", () => {
 // ── Cientos de semanas al azar ──────────────────────────────────────────────
 const semilla = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 test("en_cientos_de_semanas_al_azar_lo_que_se_le_debe_a_la_gente_es_lo_que_se_carga_al_costo", () => {
+  const vistos = { festivo: 0, conElDia: 0, aparte: 0 };   // que de verdad se hayan probado, no sólo que no truene
+  const LUNES = [LUN, "2026-12-21"];   // la segunda semana trae Navidad: ahí se puede decidir «su día y además el doble»
   for (let s = 1; s <= 400; s++) {
-    const R = semilla(s), de = (...l) => l[Math.floor(R() * l.length)], si = (p) => R() < p;
+    const LUN = LUNES[s % 2], R = semilla(s), de = (...l) => l[Math.floor(R() * l.length)], si = (p) => R() < p;
     const gente = Array.from({ length: 1 + Math.floor(R() * 5) }, (_, i) => { const id = `t${i}`; return de(
       () => sueldoDeAlta(conSueldoSemanal({ id, nombre: id, sueldo_semana: 2000 + Math.floor(R() * 300000) / 100, diasAsistencia: de(undefined, [1, 2, 3, 4, 5]) }), "2026-12-01"),
       () => ({ id, nombre: id, sueldo_dia: 300 + Math.floor(R() * 40000) / 100 }), () => ({ id, nombre: id, sueldo_dia: 480, modalidadPago: "hora" }), () => ({ id, nombre: id, modalidadPago: "destajo" }))(); });
     const evs = [], acts = [], FIN = sumarDias(LUN, 6), hoy = sumarDias(FIN, 1);
+    // A veces el horario es el de Migue (dos descansos) y el rancho dijo una vez qué se hace con ellos.
+    if (si(0.6)) evs.push(cambiarHorario({ valor: "07:00-10:00,11:00-15:00,16:00-18:30", desde: LUN, quien: admin, cuando: a_(LUN, "06:00"), fecha: LUN, azar: azar() }).evento);
+    if (si(0.6)) evs.push(cambiarDescansos({ valor: de("con_el_dia", "con_el_dia", "aparte", "preguntar"), desde: de(LUN, sumarDias(LUN, 2)), quien: admin, cuando: a_(LUN, "06:01"), fecha: LUN, azar: azar() }).evento);
     for (const t of gente) for (let f = LUN; f <= FIN; f = sumarDias(f, 1)) {
-      const caso = R();
-      if (caso < 0.6) {
+      const caso = R(), decidible = ["medio", "horas", "ninguno", "completo", ...(f === "2026-12-25" ? ["festivo", "festivo", "festivo"] : [])];
+      if (si(0.35)) {
+        // Pintado en la tabla por cortes, con su entrada y salida por lo pintado.
+        const cortes = cortesVigentes(evs, f), sello = () => a_(hoy, `0${7 + (k % 3)}:00`);
+        for (const c of cortes) if (si(0.85)) { const r = pintar({ eventos: evs, trabajadorIds: [t.id], fecha: f, corteId: c.id, cortes, ...de({ parcelaId: "p1" }, { parcelaId: "p2" }, { bodega: "Ajo" }), actividad: "Riego", quien: admin, capturado: sello(), azar: azar() }); assert.ok(r.ok, r.dice); evs.push(...r.eventos); }
+        const m = marcasPorLoPintado({ eventos: evs, trabajadorId: t.id, fecha: f, cortes, quien: admin, capturado: a_(hoy, "12:00"), motivo: "x", azar: azar() }); if (m.ok) evs.push(...m.eventos);
+        if (si(0.3)) evs.push(decidirJornada({ trabajadorId: t.id, fecha: f, situacion: "otra", pago: de(...decidible), motivo: "x", quien: admin, cuando: a_(hoy, "13:00"), azar: azar() }).evento);
+      } else if (caso < 0.6) {
         evs.push(marca(t.id, f, de("07:00", "07:13", "08:40"), "entrada"));
         if (si(0.9)) evs.push(marca(t.id, f, de("17:00", "15:07", "13:31"), "salida"));
         for (const h of ["07:00", "10:05", "12:20"]) if (si(0.6)) {
@@ -108,7 +120,7 @@ test("en_cientos_de_semanas_al_azar_lo_que_se_le_debe_a_la_gente_es_lo_que_se_ca
           const r = d ? asignar({ trabajadorIds: [t.id], ...d, actividad: de("Riego", "Deshierbe"), desde: a_(f, h), fecha: f, quien: admin, azar: azar() }) : terminar({ trabajadorIds: [t.id], desde: a_(f, h), fecha: f, quien: admin, azar: azar() });
           assert.ok(r.ok, r.dice); evs.push(r.evento);
         }
-        if (si(0.15)) evs.push(decidirJornada({ trabajadorId: t.id, fecha: f, situacion: "otra", pago: de("medio", "horas", "ninguno", "completo"), motivo: "x", quien: admin, cuando: a_(hoy, "09:00"), azar: azar() }).evento);
+        if (si(0.15)) evs.push(decidirJornada({ trabajadorId: t.id, fecha: f, situacion: "otra", pago: de(...decidible), motivo: "x", quien: admin, cuando: a_(hoy, "09:00"), azar: azar() }).evento);
         // A veces además alguien tecleó su actividad: es el MISMO día, no otro.
         if (si(0.15) && t.modalidadPago !== "destajo") acts.push({ id: `a${acts.length}`, fecha: f, parcelaId: "p2", horas: de(4, 8), costoMO: 0, costoTotal: 0, registradoPor: { tipo: "planta", id: t.id } });
       } else if (caso < 0.8 && t.modalidadPago !== "destajo") for (const p of si(0.4) ? ["p1", "p2"] : ["p1"]) acts.push({ id: `a${acts.length}`, fecha: f, parcelaId: p, horas: de(3, 4, 7.5, 8), costoMO: 0, costoTotal: 0, registradoPor: { tipo: "planta", id: t.id } });
@@ -121,7 +133,9 @@ test("en_cientos_de_semanas_al_azar_lo_que_se_le_debe_a_la_gente_es_lo_que_se_ca
     const costo = sumarDinero(contables.map(a => a.costoMO), mo.totalAVehiculos, d.personalIndirecto.items.map(i => i.monto));
     assert.equal(costo, debe, `semana al azar ${s}: al costo ${costo}, a la gente ${debe}`);
     assert.ok(mo.partes.every(p => p.monto >= 0));
+    vistos.festivo += mo.devengado.filter(d => d.festivo).length; vistos.conElDia += mo.tramos.filter(t => t.conElDia).length; vistos.aparte += mo.tramos.filter(t => t.causa === "descanso_autorizado" && !t.conElDia).length;
   }
+  assert.ok(vistos.festivo > 20 && vistos.conElDia > 50 && vistos.aparte > 20, JSON.stringify(vistos));
 });
 
 // ── Los reportes por ciclo, la conciliación y «Para decidir» ────────────────

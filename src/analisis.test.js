@@ -58,6 +58,23 @@ test("una_parcela_es_cara_si_gasta_mas_por_hectarea_que_el_promedio_de_su_ciclo"
   assert.deepEqual(parcelasCaras(c).map(p => p.nombre), ["Dos"]);
 });
 
+test("un_dia_suelto_en_otra_parcela_no_le_suma_sus_hectareas_al_ciclo", () => {
+  // Como salió con las rayas de verdad (23 dic): un día de «ajo» en una parcela que no tuvo ajo metía sus 10 hectáreas al
+  // promedio, y el costo por hectárea (y el presupuesto) salían a la mitad.
+  const ns = (id) => ({ p1: "Uno", p2: "Dos", p8: "Suelta", p9: "Sin hectáreas" })[id], parcelas = [{ id: "p1", hectareas: 4 }, { id: "p2", hectareas: 2 }, { id: "p8", hectareas: 10 }, { id: "p9" }];
+  const sinSup = siembras.map(s => ({ ...s, superficie: 0 }));
+  const d2 = { actividadesContables: [...data.actividadesContables, act("7", "2026-01-15", "Riego", "p8", 600), act("8", "2026-01-16", "Riego", "p9", 500)] };
+  const conCultivo = [...sinSup, { id: "s8", parcelaId: "p8", cultivoNombre: "Ajo", fechaSiembra: "2025-12-01" }, { id: "s9", parcelaId: "p9", cultivoNombre: "Ajo", fechaSiembra: "2025-12-01" }];
+  const arma = (siembras, salidas = []) => analisisDelRancho(renglonesConCiclo(registrosDe(d2), { siembras }), { siembras, parcelas, nombreParcela: ns, salidas, renglonesDeSalidas: renglonesConCiclo(salidas.map(renglonDeSalida), { siembras }) }).ciclos.find(x => x.nombre === "Ajo 2025-2026");
+  const c = arma(conCultivo);
+  assert.deepEqual(c.sueltas.sort(), ["Sin hectáreas", "Suelta"]); assert.deepEqual(c.faltanHa, [], "a la que sólo tuvo un día no se le piden sus hectáreas");
+  assert.equal(c.ha, 6); assert.equal(c.costo, 13100, "su costo sí es del ciclo"); assert.equal(c.porHa, 2183.33); assert.equal(c.promedioParcelas, 2000);
+  assert.equal(c.parcelas.find(p => p.nombre === "Suelta").vsPromedio, null); assert.equal(c.parcelas.find(p => p.nombre === "Uno").vsPromedio, 1);
+  // Si en el Calendario dice cuántas hectáreas se le sembraron, o si de ahí salió cosecha, cuenta aunque se le haya gastado poco.
+  assert.equal(arma(conCultivo.map(s => s.id === "s8" ? { ...s, superficie: 10 } : s)).ha, 16);
+  assert.equal(arma(conCultivo, [{ id: "b", fecha: "2026-05-10", cultivo: "Ajo", parcelaId: "p8", neto: 5000, importe: 100, sinPrecioKg: 0 }]).ha, 16);
+});
+
 test("el_presupuesto_es_el_costo_por_hectarea_ya_hecho_por_las_hectareas_que_se_van_a_sembrar", () => {
   const a = armar();
   assert.match(presupuestoDe("Ajo", { cultivos: a.cultivos, hectareas: 10 }).dice, /completo/, "con ciclos a medias no sale solo");

@@ -14,6 +14,11 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   operación conectada (`POR_CONECTAR`: préstamo, pago, aplicación, almacén) se dice y se
   manda a su pantalla: no se guarda «parecido». Conectado: la conversación con AgroGestión en Mensajes (antes «Dile a la app»). **El chat de adentro ya confirma por aquí** (`confirmarDelChat`: permiso de quien firma, rastro `origen`; si no se puede, no se firma). Una operación nueva que se
   pueda decir se agrega a `OPERACIONES` y usa la función que su módulo ya tiene.
+- **Lo dicho de una MÁQUINA dada de alta va a su cuenta (23 dic; `maquinaDeLoDicho` en `operaciones.js`, `maquinaNombrada` en
+  `equipos.js`)**: «se descompuso el tractor azul» queda como descompostura de esa máquina (sólo si lo confirma administración
+  o un encargado; de los demás sigue siendo un aviso) y «compré un balero para la sembradora en 350» queda en su cuenta como
+  refacción. La tarjeta lo dice ANTES de guardar. Si el nombre puede ser de dos máquinas («el tractor»), no se adivina: queda
+  como siempre. El identificador sale de la propuesta: confirmado en dos teléfonos es una sola descompostura.
 - **Lo dicho se guarda con la forma que lee su pantalla**: incidencia = `desc`, `tipo`, `prioridad`, `trabajadorId`;
   solicitud de compra = `notas`, `items: []`, `creadaPor`. (Se guardaba `descripcion` y el inicio tronaba.)
 - **`src/mensajeria.js`: MENSAJERÍA INSTITUCIONAL (Luis, 21 nov; `docs/MENSAJERIA.md`).** No es otro chat: es la

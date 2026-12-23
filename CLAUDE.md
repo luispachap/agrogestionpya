@@ -73,6 +73,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - El trabajador de servicio sólo guarda de fuera lo que NO cambia
 - `public/sw.js` guarda desde la instalación lo necesario para arrancar (lee …
 - Respaldo
+- LA COPIA SE RECUERDA (`src/copia.js`)
 - Producción = lo probado
 - Ya no hay aviso de «PINs de fábrica»: no existen. No lo regreses.
 - Restaurar no reescribe la historia .
@@ -122,6 +123,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - Dos decisiones distintas del mismo día no se aplican calladas
 - `src/cortes.js`: LA TABLA POR CORTES
 - `src/espera.js`: EL TIEMPO ESPERANDO TAREA
+- El descanso entre cortes se dice UNA vez («siempre es descanso», regla `descanso_cortes`)
 - `src/gps.js`: CHECAR DESDE EL TELÉFONO PROPIO .
 
 ### Pagos al personal, préstamos, prestaciones, bajas, salarios y cuenta de los socios → `docs/reglas/pagos.md`
@@ -143,6 +145,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/cuentaSocios.js` + «Cuenta de los socios» (página `cuenta-socios`, familia Banco y socios): LA CUENTA DE CADA SOCIO C…
 - LA HOJA DE PAGOS QUE SE FIRMA .
 - EL SUELDO DE LA SEMANA ENTRE 6 :
+- EL DÍA FESTIVO, DE UN TOQUE (`src/festivos.js`, `src/diaFestivo.js`): se pregunta, no se decide solo
 
 ### Costo directo y completo, resultado, ciclos, reportes, maquinaria, caja, banco y varios RFC → `docs/reglas/costos.md`
 - `src/socios.js` varios RFC, una sola empresa. El eje del sistema.…
@@ -169,6 +172,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - Un abono a un crédito no se borra
 - `src/disenador.js`: EL DISEÑADOR DE REPORTES
 - `src/analisis.js` + Reportes → «Para decidir» (`pantallas/ParaDecidir.jsx`; Luis, 19 dic: costo real por hectárea, rentabi…
+- UN TRABAJO SUELTO NO TRAE SUS HECTÁREAS (`PARTE_SUELTA`)
 - Una venta cobrada en especie o «contra deuda» no es dinero que entra
 - Recorridos de auditoría: `auditoria_pagos` (40), `auditoria_almacen` (45), `auditoria_se
 - INTEGRIDAD HISTÓRICA DE LOS COSTOS .
@@ -214,6 +218,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 ### Mensajes, el asistente, avisos, voz e inteligencia artificial → `docs/reglas/mensajes.md`
 - UNA SOLA OPERACIÓN, VARIAS PUERTAS .
 - Lo dicho se guarda con la forma que lee su pantalla
+- Lo dicho de una máquina dada de alta va a su cuenta
 - `src/mensajeria.js`: MENSAJERÍA INSTITUCIONAL .
 - La conversación abierta es una pantalla de mensajería
 - «Dile a la app» YA NO EXISTE como pantalla: es la conversación con AgroGestión dentro de Mensajes .

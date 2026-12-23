@@ -195,7 +195,7 @@ export function normalizeData(d) {
   const __personas = (fix.trabajadores || []).map(t => ({ ...t, _tipo: "planta" })).concat((fix.encargados || []).map(e => ({ ...e, _tipo: "encargado" }))).map(__conSalida);
   const __aus = ausenciasDe(fix.eventos);
   const __base = baseDePersonas({ partes: __moEv.partes, actividades: __unaMo.actividades });
-  const __regla = {}; ["permiso", "descanso", "justificada", "espera", "traslado", "mantenimiento", "inactividad", "otra", "encargado", "prestaciones"].forEach(k => { __regla[k] = ajusteVigente(fix.eventos, `ind_${k}`).valor; });
+  const __regla = {}; ["permiso", "descanso", "festivo", "justificada", "espera", "traslado", "mantenimiento", "inactividad", "otra", "encargado", "prestaciones"].forEach(k => { __regla[k] = ajusteVigente(fix.eventos, `ind_${k}`).valor; });
   __regla.vacaciones = __regla.prestaciones;   // las vacaciones de quien no tiene cuenta siguen la regla de las prestaciones
   fix.personalIndirecto = pagadoSinActividad({ personas: __personas, partes: __moEv.partes, actividades: __unaMo.actividades, ausencias: __aus, hoy: __hoy,
     sinCuenta: new Set(__personas.filter(p => { const c = condicionesDe(p); return c.sinPrestaciones || c.falta.length > 0; }).map(p => p.id)) });

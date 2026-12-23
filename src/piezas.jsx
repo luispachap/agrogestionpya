@@ -1828,9 +1828,14 @@ export function TePregunta({ data, add, upd, session, onIr, plegadaDeEntrada = f
           <button className="btn btn-accent" style={{ width: "auto", padding: "0 18px", alignSelf: "stretch", minHeight: 46 }}>Guardar</button>
         </form>}
 
-        {p.forma === "destino" && !r.enParcela && <div className="preg-opciones preg-columna">
-          {p.opciones.map(o => <button key={o.v} className="preg-op" onClick={() => (o.v === "produccion" ? setR({ enParcela: true }) : guardar({ destino: o.v }))}>{o.l}</button>)}
+        {p.forma === "destino" && !r.enParcela && !r.enMaquina && <div className="preg-opciones preg-columna">
+          {p.opciones.map(o => <button key={o.v} className="preg-op" onClick={() => (o.v === "produccion" ? setR({ enParcela: true }) : o.v === "maquina" ? setR({ enMaquina: true }) : guardar({ destino: o.v }))}>{o.l}</button>)}
         </div>}
+        {p.forma === "destino" && r.enMaquina && <>
+          <div className="text-xs text-muted" style={{ marginBottom: 6 }}>¿Para cuál fue?</div>
+          <div className="preg-opciones">{p.maquinas.map(x => <button key={x.id} className="preg-op" onClick={() => guardar({ destino: "maquina", maquinaId: x.id })}>{x.nombre}</button>)}</div>
+          <button className="acc-link" style={{ padding: "8px 0 0" }} onClick={() => setR({})}>‹ Fue otra cosa</button>
+        </>}
         {p.forma === "destino" && r.enParcela && <>
           <div className="text-xs text-muted" style={{ marginBottom: 6 }}>¿En qué parcela se usó?</div>
           <BuscarEnLista lista={p.parcelas} valor={busca} onCambio={setBusca} que="parcela" />

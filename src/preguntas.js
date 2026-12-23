@@ -25,6 +25,7 @@ import { siembraNueva } from "./ciclos.js";
 import { fmt, estaCancelado, vivos, periodoEnPalabras, sumarDias } from "./calculos.js";
 import { proponerConciliacion } from "./banco.js";
 import { semanasPorPagar, pagarASocio, T_SUELDO_SOCIO } from "./cuentaSocios.js";
+import { gastoDeMaquina } from "./equipos.js";
 
 const MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export const mesEnPalabras = (m) => (/^\d{4}-\d{2}$/.test(m || "") ? `${MES[Number(m.slice(5)) - 1]} de ${m.slice(0, 4)}` : "");
@@ -112,13 +113,15 @@ export function preguntasDe(data = {}, { rol, hoy } = {}) {
     por.ingreso.push({ id: `ingreso:${x.sec}:${x.id}`, clase: "ingreso", sobre: { sec: x.sec, id: x.id, nombre: x.nombre }, forma: "fecha", texto: `¿Desde cuándo trabaja ${x.nombre} en el rancho?`, ayuda: "Su fecha de ingreso. Sin ella no se le pueden calcular aguinaldo ni vacaciones." });
 
   // ── Dinero por clasificar: una compra de insumos de la que nadie ha dicho qué fue (casi siempre, una factura subida) ──
-  const lecturaDe = new Map((data.lecturas || []).map(l => [l.id, l]));
+  const lecturaDe = new Map((data.lecturas || []).map(l => [l.id, l])), maquinas = (data.maquinaria || []).filter(vivo);
   for (const e of (data.egresos || []).filter(x => x && !estaCancelado(x) && x.personal !== true && claseDeInsumo(x) === "por_clasificar").sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))) {
     const rs = e.origenLectura ? renglonesAplicables(lecturaDe.get(e.origenLectura)).sirven : [];
     por.destino.push({ id: `destino:${e.id}`, clase: "destino", sobre: { sec: "egresos", id: e.id, nombre: e.concepto || "Compra" }, forma: "destino",
       texto: `${e.concepto || "Una compra"} por ${fmt(e.monto)}${diaEnPalabras(e.fecha, hoy) ? `, del ${diaEnPalabras(e.fecha, hoy)}` : ""}: ¿qué pasó con eso?`,
       detalle: rs.slice(0, 4).map(r => `${r.cantidad} ${r.unidad || ""} ${r.concepto}`.replace(/\s+/g, " ").trim()).concat(rs.length > 4 ? [`…y ${rs.length - 4} renglón(es) más`] : []),
-      opciones: Object.entries(DESTINOS_DE_INSUMO).map(([v, l]) => ({ v, l })),
+      // Si hay máquinas dadas de alta, también pudo ser una refacción o un aceite para una de ellas (Luis y Migue, 23 dic).
+      opciones: [...Object.entries(DESTINOS_DE_INSUMO).slice(0, 2), ...(maquinas.length ? [["maquina", "Fue para una máquina o vehículo"]] : []), ...Object.entries(DESTINOS_DE_INSUMO).slice(2)].map(([v, l]) => ({ v, l })),
+      maquinas: maquinas.map(m => ({ id: m.id, nombre: m.nombre })),
       parcelas: parcelas.map(p => ({ id: p.id, nombre: p.nombre })) });
   }
 
@@ -253,6 +256,10 @@ export function contestar(pregunta, respuesta = {}, { data = {}, quien, hoy, aho
 
   if (pregunta.clase === "destino") {
     if (claseDeInsumo(reg) !== "por_clasificar") return no("Ese gasto ya lo clasificó alguien.");
+    if (respuesta.destino === "maquina") {
+      const g = gastoDeMaquina(reg, (data.maquinaria || []).find(m => m.id === respuesta.maquinaId)); if (!g.ok) return no(g.dice);
+      return { ok: true, escribir: [{ accion: "upd", sec: "egresos", registro: { ...g.egreso, clasificadoPor: quien?.nombre || "", clasificadoEn: ahora || "", clasificadoAl: "contestar la pregunta del inicio" } }], dice: `Anotado: ${g.dice}` };
+    }
     if (!DESTINOS_DE_INSUMO[respuesta.destino]) return no("Falta decir qué pasó con esa compra.");
     const parcela = respuesta.destino === "produccion" ? de("parcelas", respuesta.parcelaId) : null;
     if (respuesta.destino === "produccion" && !parcela) return no("Si se usó directo, falta decir en qué parcela.");

@@ -18,7 +18,8 @@
 //     cuando falta el del año en curso o, en diciembre, el del siguiente. Corregir un año es
 //     otro evento para la misma fecha: gana el más reciente y queda el anterior.
 //
-//  `verificado` dice contra qué se cotejó cada renglón de fábrica (19 nov 2026):
+//  `verificado` dice contra qué se cotejó cada renglón de fábrica (19 nov 2026; el de 2027, el 23 de diciembre de 2026 en
+//  sidof.segob.gob.mx/notas/docFuente/5808309):
 //    "texto"   se leyó el importe en el texto de la resolución oficial (DOF)
 //    "tabla"   la publicación en el DOF está confirmada; el importe se cotejó
 //              con una reproducción de la tabla de CONASAMI, no con el texto
@@ -37,6 +38,7 @@ export const CATALOGO_OFICIAL = [
   { desde: "2024-01-01", general: 248.93, frontera: 374.89, fuente: `${R}, DOF 12/12/2023`, verificado: "tabla" },
   { desde: "2025-01-01", general: 278.80, frontera: 419.88, fuente: `${R}, DOF 19/12/2024`, verificado: "texto" },
   { desde: "2026-01-01", general: 315.04, frontera: 440.87, fuente: `${R}, DOF de diciembre de 2025`, verificado: "texto" },
+  { desde: "2027-01-01", general: 348.12, frontera: 462.91, fuente: `${R}, DOF 21/12/2026`, verificado: "texto" },
 ];
 const limpio = (s) => String(s || "").trim();
 const esFecha = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f || "");

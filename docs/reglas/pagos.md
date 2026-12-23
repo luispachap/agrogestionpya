@@ -183,3 +183,24 @@ cuadrillas o personal y esa prueba falla, una de las dos cuentas quedó mal; no 
 - Checó, nadie lo asignó y alguien tecleó qué hizo: es el mismo día; cuánto, lo dicen sus marcas y la decisión; dónde, lo tecleado.
 - A quien ya no trabaja no se le borra lo que generó: su último día es el de su baja o el de su ficha. El día por calendario
   de un encargado se acaba ese día.
+
+**EL DÍA FESTIVO, DE UN TOQUE (23 dic; `src/festivos.js`, `src/diaFestivo.js`, `src/partes/festivo.jsx`).** El calendario sale de
+la ley (LFT art. 74: `festivosDe(año)`, con los lunes que se recorren, el 1 de octubre de cada seis años y la elección federal
+ordinaria), nadie lo captura. **La app no decide ni paga sola: pregunta.** La tarjeta sale en el inicio de administración, en El
+día y en Pagos → Asistencia desde tres días antes y hasta siete después (`festivosPorDecir`; sólo si el rancho ha registrado algo
+en los 14 días anteriores), y en su día siempre. Tres cosas distintas:
+- **No se trabajó** → «Pagarles su día» (`ponerDiaSinTrabajo`): una `ausencia` de clase `festivo` por persona de planta que ese
+  día le tocaba venir y de la que no hay nada. Se le paga su día (semana ÷ 6, como cualquier otro) y es costo de personal
+  (`ind_festivo`, de fábrica repartido entre sus actividades del mes, como el descanso). Se deshace con motivo.
+- **Sí vino** → su día sigue siendo su día hasta que alguien diga cómo se paga: «Su día y además el doble» (LFT art. 75;
+  `decision_jornada` con pago `festivo`, factor 3, y va entero a lo que hizo) o «Sólo su día». Mientras no se diga, sale en
+  «Decisiones sobre cómo se paga un día» y en la tarjeta. Ese pago sólo existe en un festivo de ley.
+- **Estaba de vacaciones** → ese día no se le cuenta de sus vacaciones (LFT art. 76: son días laborables):
+  `vacacionesPorFestivo` lo cambia a festivo, con historial, y su saldo sube.
+Un día que NO es festivo de ley y no se trabajó (24 de diciembre, un aguacero) usa el mismo toque y queda como `descanso` con su
+causa. Un festivo de ley no sale en «Días sin registrar» ni como atrasado, y en él no hay «salida por revisar». La hoja para
+firmar dice los días en palabras («2 + 1 descanso», «6 vacaciones») y el recibo, «Día festivo trabajado: su día y además el
+doble». Recorrido: `auditoria_festivo` (44: la semana de Navidad completa).
+**Salario mínimo 2027**: cotejado con el texto del Diario Oficial (21 dic 2026): general $348.12, frontera $462.91. El recordatorio
+del año que sigue sale solo desde diciembre. El profesional de «trabajador del campo» es $393.56: no está en el catálogo (el tope de
+la prima de antigüedad usa el general; cuál aplica es pregunta para Luis y su papá).

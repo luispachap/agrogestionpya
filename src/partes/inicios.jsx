@@ -20,6 +20,9 @@ import { saludoHora, fechaLarga, ThemeBtn, Ic } from "../icons.jsx";
 import { salidasDe } from "../salidas.js";
 import { estadoDeIA } from "../dataApi";
 import { alertaDeSalarioMinimo } from "../salariosMinimos.js";
+import { estadoDeLaCopia } from "../copia.js";
+import { FestivosDelInicio } from "./festivo.jsx";
+import { festivoEn } from "../festivos.js";
 
 // El aviso de lo entregado que nadie ha cerrado. Le sale al que lo trae y al
 // encargado desde el primer plazo, y al administrador cuando pasa el segundo.
@@ -106,15 +109,17 @@ function ElTrabajoDeHoy({ t, onIr }) {
   // AYER siempre a la mano (Migue, 22 dic: «para cargar lo de ayer, ¿cómo le hago?»): aunque ya tenga algo registrado.
   const ayer = sumarDias(hoy, -1), yaSale = [...t.atrasados, ...t.atrasadosDeAntes, ...t.sinMarcasAntes.map(x => x.fecha), ...t.sinSalidaAntes.map(x => x.fecha)].includes(ayer);
   const nadaHoy = t.hoySinNada || t.conAlgoHoy === 0;
+  // Un festivo de ley que nadie registró tiene su propia tarjeta (se descansó, o a quién se le paga): no es un día atrasado.
+  const atrasados = t.atrasados.filter(f => !festivoEn(f));
   return (
     <div className="card" role="region" aria-label="El trabajo de hoy" ref={tarjeta.ref} style={nadaHoy ? { borderColor: "var(--accent)" } : undefined}>
       <div className="tarjeta-cab" style={{ marginBottom: 2 }}><div className="tarjeta-cab-tx"><div className="card-title" style={{ margin: 0 }}>El trabajo de hoy</div></div>{tarjeta.boton}</div>
       <div className="text-sm" style={{ marginBottom: 8 }}>{nadaHoy ? "Hoy todavía no hay nada registrado." : `Hoy hay registro de ${t.conAlgoHoy} de ${t.gente} personas.`}{t.sinMarcasHoy > 0 ? ` A ${t.sinMarcasHoy === 1 ? "una" : t.sinMarcasHoy} le${t.sinMarcasHoy === 1 ? "" : "s"} falta su entrada y su salida: sin eso su día no cuenta.` : ""}{t.sinSalidaHoy > 0 ? ` A ${t.sinSalidaHoy === 1 ? "una" : t.sinSalidaHoy} le${t.sinSalidaHoy === 1 ? "" : "s"} falta su salida: sin ella, mañana su costo de hoy ya no llega a la parcela.` : ""}</div>
       <button className={`btn ${nadaHoy || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 ? "btn-accent" : "btn-outline"}`} style={{ width: "100%" }} onClick={() => abrir(hoy)}>{nadaHoy ? "Registrar el trabajo de hoy" : "Abrir la tabla de hoy"}</button>
       {!yaSale && <button className="btn btn-outline" style={{ width: "100%", marginTop: 6 }} onClick={() => abrir(ayer)}>Abrir la tabla de ayer ({diaConNombre(ayer)})</button>}
-      {t.atrasados.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días de esta semana sin registrar">
-        <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Esta semana nadie tiene nada registrado {t.atrasados.length === 1 ? "este día" : "estos días"}. Si se trabajó, se registra igual que hoy:</div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{t.atrasados.map(f => <button key={f} className="btn btn-outline btn-sm" aria-label={`Registrar el ${diaConNombre(f)}`} onClick={() => abrir(f)}>{diaConNombre(f)}</button>)}</div>
+      {atrasados.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días de esta semana sin registrar">
+        <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Esta semana nadie tiene nada registrado {atrasados.length === 1 ? "este día" : "estos días"}. Si se trabajó, se registra igual que hoy; si no se trabajó, en esa misma tabla se dice por qué:</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{atrasados.map(f => <button key={f} className="btn btn-outline btn-sm" aria-label={`Registrar el ${diaConNombre(f)}`} onClick={() => abrir(f)}>{diaConNombre(f)}</button>)}</div>
       </div>}
       {t.atrasadosDeAntes.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días de la semana pasada sin registrar">
         <div className="text-xs text-muted" style={{ marginBottom: 6 }}>La semana pasada nadie tiene nada registrado {t.atrasadosDeAntes.length === 1 ? "este día" : "estos días"}. Si se trabajó, todavía se puede registrar:</div>
@@ -176,6 +181,7 @@ export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, onlin
         ))}
         {alertas.length > 2 && <button className="acc-link" style={{ padding: "4px 0 10px", minHeight: 40 }} aria-expanded={verAvisos} onClick={() => setVerAvisos(v => !v)}>{verAvisos ? "Ver sólo los dos primeros avisos" : `Ver ${alertas.length - 2} aviso${alertas.length - 2 === 1 ? "" : "s"} más`}</button>}
         <ParaEmpezar data={data} onIr={onIr || onNav} />
+        {add && upd && session && <FestivosDelInicio data={data} add={add} upd={upd} session={session} />}
         <ElTrabajoDeHoy t={trabajoDeHoy} onIr={onIr || onNav} />
         {/* Mientras «Para empezar» esté a la vista, o falte algo del trabajo de hoy, las preguntas abren plegadas en un renglón: lo primero es lo de hoy. */}
         {add && upd && session && <TePregunta data={data} add={add} upd={upd} session={session} onIr={onIr}
@@ -185,7 +191,7 @@ export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, onlin
           <div className="stat-card wide stat-hero" style={{ cursor: "pointer", position: "relative", padding: "10px 14px" }} onClick={() => onNav("contabilidad")}>
             <div>
               <div className="stat-label" style={{ paddingRight: 140, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Utilidad neta del rancho</div>
-              <select className="inp" aria-label="De cuándo es la cifra" value={periodo.id} onClick={e => e.stopPropagation()} onChange={e => escogerPeriodo(e.target.value)} style={{ position: "absolute", top: 6, right: 6, width: "auto", maxWidth: 136, minHeight: 40, padding: "4px 8px", fontSize: 13 }}>
+              <select className="inp" aria-label="De cuándo es la cifra" value={periodo.id} onClick={e => e.stopPropagation()} onChange={e => escogerPeriodo(e.target.value)} style={{ position: "absolute", top: 6, right: 6, width: "auto", maxWidth: 146, minHeight: 40, padding: "4px 24px 4px 8px", backgroundPosition: "right 8px center", textOverflow: "ellipsis", fontSize: 13 }}>
                 {periodosDelInicio(fechaLocal()).map(p => <option key={p.id} value={p.id}>{p.id === "todo" ? "Todo lo registrado" : p.nombre}</option>)}
               </select>
             </div>
@@ -532,24 +538,33 @@ export function AvisoGastoIA({ session }) {
     </div>);
 }
 
+// Un recordatorio que no urge: un renglón, y «Ahora no» lo esconde una semana en ESTE aparato (Luis, 10 dic: estaba todo el
+// tiempo). No es lo primero que debe leer quien abre la app.
+function RenglonDeRecordatorio({ llave, etiqueta, onIr, children }) {
+  const [hasta, setHasta] = useState(() => { try { return Number(localStorage.getItem(llave)) || 0; } catch { return 0; } });
+  if (hasta > Date.now()) return null;
+  return (
+    <div className="section-pad" style={{ paddingBottom: 0 }}>
+      <div className="card text-xs" role="note" aria-label={etiqueta} style={{ borderColor: "var(--gold)", padding: "8px 12px", marginBottom: 8, display: "flex", gap: 8, alignItems: "center" }}>
+        <span style={{ flex: 1, cursor: "pointer" }} onClick={onIr}>{children}</span>
+        <button className="btn-ghost" style={{ minHeight: 40, padding: "0 10px" }} onClick={() => { const h = Date.now() + 7 * 864e5; try { localStorage.setItem(llave, String(h)); } catch { /* sin almacenamiento: se esconde sólo ahora */ } setHasta(h); }}>Ahora no</button>
+      </div>
+    </div>);
+}
+
+// Bajar la copia de lo capturado (23 dic): mientras no haya respaldo automático, es la única copia fuera de la nube.
+export function AvisoCopia({ data, session, onNav }) {
+  const c = useMemo(() => (session?.role === "admin" ? estadoDeLaCopia(data, { hoy: today() }) : null), [data, session?.role]);
+  if (!c?.toca) return null;
+  return <RenglonDeRecordatorio llave={LLAVES.avisoCopia} etiqueta="Recordatorio de la copia" onIr={() => onNav("respaldo")}>{c.dice} <b>Bajar una copia ›</b></RenglonDeRecordatorio>;
+}
+
 export function AvisoSalarioMinimo({ data, session, onNav }) {
-  const [escondidoHasta, setEscondidoHasta] = useState(() => { try { return Number(localStorage.getItem(LLAVES.avisoSalarioMinimo)) || 0; } catch { return 0; } });
   if (!seOfrece(session, "cambiar_reglas")) return null;
   const a = alertaDeSalarioMinimo(today(), ajusteVigente(data.eventos, "zona_salario_minimo").valor, data.eventos);
   if (!a) return null;
-  // El recordatorio de diciembre (el del año que viene) va en un renglón: todavía no urge y no debe ser lo primero que
-  // lea quien abre la app. Cuando falta el del año en curso sí va completo y en rojo.
-  // «Ahora no» lo esconde una semana en ESTE aparato (Luis, 10 dic: estaba todo el tiempo y todavía no salía en el DOF).
-  if (a.nivel !== "urgente") {
-    if (escondidoHasta > Date.now()) return null;
-    return (
-    <div className="section-pad" style={{ paddingBottom: 0 }}>
-      <div className="card text-xs" role="note" aria-label="Recordatorio del salario mínimo" style={{ borderColor: "var(--gold)", padding: "8px 12px", marginBottom: 8, display: "flex", gap: 8, alignItems: "center" }}>
-        <span style={{ flex: 1, cursor: "pointer" }} onClick={() => onNav("nomina")}>Falta el salario mínimo de {a.anio} (rige el 1 de enero). <b>Capturar ›</b></span>
-        <button className="btn-ghost" style={{ minHeight: 40, padding: "0 10px" }} onClick={() => { const h = Date.now() + 7 * 864e5; try { localStorage.setItem(LLAVES.avisoSalarioMinimo, String(h)); } catch { /* sin almacenamiento: se esconde sólo ahora */ } setEscondidoHasta(h); }}>Ahora no</button>
-      </div>
-    </div>);
-  }
+  // El recordatorio de diciembre (el del año que viene) todavía no urge. Cuando falta el del año en curso sí va completo y en rojo.
+  if (a.nivel !== "urgente") return <RenglonDeRecordatorio llave={LLAVES.avisoSalarioMinimo} etiqueta="Recordatorio del salario mínimo" onIr={() => onNav("nomina")}>Falta el salario mínimo de {a.anio} (rige el 1 de enero). <b>Capturar ›</b></RenglonDeRecordatorio>;
   return (
     <div className="section-pad" style={{ paddingBottom: 0 }}>
       <div className="card" style={{ borderColor: a.nivel === "urgente" ? "var(--red)" : "var(--gold)", cursor: "pointer" }} onClick={() => onNav("nomina")}>

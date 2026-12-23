@@ -16,28 +16,13 @@
 // ═════════════════════════════════════════════════════════════════════════════
 import { vigentes } from "./eventos.js";
 import { sumarDias } from "./calculos.js";
-import { asignar, terminar, leerHorario, TIPO_AJUSTE, TIPO_ASIGNACION, TIPO_FIN } from "./cuadrillas.js";
+import { asignar, terminar, horarioDe, instanteDeCorte, TIPO_ASIGNACION, TIPO_FIN } from "./cuadrillas.js";
 import { jornadasDe, marcasDe, marcaQueFalto } from "./checador.js";
 import { vigentesDelPlan } from "./asignaciones.js";
 
-export const JUEGOS_DE_CORTES = {
-  tres: [{ id: "c1", desde: "07:00", hasta: "10:00" }, { id: "c2", desde: "10:00", hasta: "13:00" }, { id: "c3", desde: "14:00", hasta: "17:00" }],
-  dos: [{ id: "c1", desde: "07:00", hasta: "12:00" }, { id: "c2", desde: "13:00", hasta: "17:00" }],
-  cuatro: [{ id: "c1", desde: "07:00", hasta: "09:30" }, { id: "c2", desde: "09:30", hasta: "12:00" }, { id: "c3", desde: "13:00", hasta: "15:00" }, { id: "c4", desde: "15:00", hasta: "17:00" }],
-};
-const corta = (h) => h.replace(/^0/, "").replace(/:00$/, "");
-export const nombreDeCorte = (c) => `${corta(c.desde)}–${corta(c.hasta)}`;
-// El horario que vale ese día: lo último que se dijo, de lo que ya empezó a contar para entonces.
-export function horarioDe(eventos, fecha = "9999-12-31") {
-  const u = vigentes(eventos).filter(e => e.tipo === TIPO_AJUSTE && e.datos?.clave === "cortes_dia" && (e.datos.desde || "") <= fecha)
-    .sort((a, b) => a.cuando.localeCompare(b.cuando) || a.id.localeCompare(b.id)).pop() || null;
-  const escrito = u && !JUEGOS_DE_CORTES[u.datos.valor] ? leerHorario(u.datos.valor) : null;
-  const l = escrito?.ok ? escrito.cortes : JUEGOS_DE_CORTES[u?.datos.valor] || JUEGOS_DE_CORTES.tres;
-  return { cortes: l.map(c => ({ ...c, nombre: nombreDeCorte(c) })), desde: u?.datos.desde || "", por: u?.quien?.nombre || "", deFabrica: !u };
-}
+// El horario del día y sus descansos son reglas del rancho: viven en cuadrillas.js, que también los necesita para el costo.
+export { JUEGOS_DE_CORTES, nombreDeCorte, horarioDe, instanteDeCorte } from "./cuadrillas.js";
 export const cortesVigentes = (eventos, fecha) => horarioDe(eventos, fecha).cortes;
-// La hora de un corte en un día, como marca de tiempo (Zacatecas: UTC−6 todo el año).
-export const instanteDeCorte = (fecha, hhmm) => new Date(`${fecha}T${hhmm}:00-06:00`).toISOString();
 
 const deLaTabla = (e, fecha) => e.fecha === fecha && e.datos?.corte && (e.tipo === TIPO_ASIGNACION || e.tipo === TIPO_FIN);
 const ordenCaptura = (a, b) => String(a.capturado || "").localeCompare(String(b.capturado || "")) || a.id.localeCompare(b.id);
@@ -154,9 +139,11 @@ export function conSoloLaEntradaPuesta(eventos, { fecha, trabajadorIds = [] }) {
   return trabajadorIds.filter(id => { const m = por.get(id) || []; return m.length === 1 && m[0].datos.sentido === "entrada" && m[0].datos.via === "correccion"; });
 }
 // El último porqué que ESTA persona escribió al poner marcas a mano («todavía no hay checador»): se le propone la
-// siguiente vez para que no lo teclee todos los días. Sólo se propone: lo confirma o lo cambia quien pone la marca.
+// siguiente vez para que no lo teclee todos los días. Sólo se propone: lo confirma o lo cambia quien pone la marca. Lo que
+// no es un porqué («Prueba», «x», un punto) no se vuelve a proponer: así se quedaba escrito en las marcas de cada día.
+const NO_ES_PORQUE = /^(pruebas?|test|x+|[.\-_ ]+|n\/?a|asdf\w*)$/i;
 export function ultimoMotivoDeMarcas(eventos, quienId) {
-  const l = vigentes(eventos).filter(e => e.tipo === "marca" && e.datos?.via === "correccion" && e.quien?.id === quienId && String(e.datos.motivo || "").trim())
+  const l = vigentes(eventos).filter(e => e.tipo === "marca" && e.datos?.via === "correccion" && e.quien?.id === quienId && String(e.datos.motivo || "").trim() && !NO_ES_PORQUE.test(String(e.datos.motivo).trim()))
     .sort((a, b) => String(a.capturado || "").localeCompare(String(b.capturado || "")) || a.id.localeCompare(b.id));
   return l.length ? String(l[l.length - 1].datos.motivo).trim() : "";
 }

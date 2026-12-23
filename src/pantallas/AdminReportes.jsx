@@ -343,7 +343,7 @@ function ConciliacionDelPersonal({ conc, alCerrar }) {
     </div>);
 }
 
-function AdminReportes({ data, navParam, setNavParam, add, session }) {
+function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
   // navParam: null | {tipo:"siembra", valor:siembraId}
   const [vista, setVista] = useState("parcelas");
 
@@ -615,7 +615,7 @@ function AdminReportes({ data, navParam, setNavParam, add, session }) {
         {/* Por cultivo y ciclo (Luis, 18 dic): la forma vieja agrupaba por el año en que se registró la siembra y todo el
             ajo salía en «Ajo 2026». Ahora son los ciclos de src/ciclosDelRancho.js, los mismos de Finanzas → Resultados. */}
         {vista === "disenar" && <DisenadorDeReportes data={data} session={session} />}
-        {vista === "decidir" && <ParaDecidir data={data} session={session} />}
+        {vista === "decidir" && <ParaDecidir data={data} upd={upd} session={session} />}
         {vista === "cultivos" && <CiclosDelRancho data={data} titulo="Por cultivo y ciclo" quien={session?.nombre || ""} />}
         {vista === "comparar" && (
           <>

@@ -351,3 +351,34 @@ test("finanzas_no_firma_en_el_chat_lo_que_la_base_no_le_deja_guardar", () => {
     assert.equal(r.ok, false, texto); assert.equal(r.sinPermiso, true, texto);
   }
 });
+
+// ─── LO QUE SE DICE DE UNA MÁQUINA VA A SU CUENTA (Luis y Migue, 23 dic) ───
+import { maquinaNombrada, cuentasDeMaquinas, descomposturasDe } from "./equipos.js";
+const a_las_siete = { cuando: "2026-11-21T19:00:00.000Z", fecha: "2026-11-21" };
+const maquinaria = [{ id: "m1", nombre: "Tractor azul" }, { id: "m2", nombre: "Tractor alto con cabina" }, { id: "m3", nombre: "Camioneta Ram" }, { id: "m4", nombre: "Sembradora" }];
+test("se_reconoce_de_que_maquina_se_habla_y_si_puede_ser_mas_de_una_no_se_adivina", () => {
+  const cual = (t) => maquinaNombrada(t, maquinaria)?.id || null;
+  assert.equal(cual("Se descompuso el tractor azul, tira aceite"), "m1"); assert.equal(cual("el tractor alto no prende"), "m2"); assert.equal(cual("compré un balero para la sembradora en 350 pesos"), "m4"); assert.equal(cual("a la camioneta se le ponchó una llanta"), "m3");
+  assert.equal(cual("se descompuso el tractor"), null, "hay dos tractores: no se adivina"); assert.equal(maquinaNombrada("se descompuso el tractor", maquinaria.slice(1))?.id, "m2", "con uno solo, es ése");
+  assert.equal(cual("se rompió la manguera azul"), null, "que sea azul no lo hace el tractor"); assert.equal(maquinaNombrada("se descompuso el tractor", []), null);
+});
+test("decir_que_se_descompuso_una_maquina_la_deja_descompuesta_y_no_como_un_aviso_suelto", () => {
+  const { mensaje, plan } = dicho("Se descompuso el tractor azul."), p = plan.propuestas[0], de = { maquinaria, rol: "encargado" };
+  assert.equal(p.tipo, "incidencia"); assert.equal(decirPropuesta(p, de), "Descompostura de Tractor azul"); assert.equal(decirPropuesta(p), "Incidencia", "sin saber de qué máquina, como siempre");
+  const r = ejecutar(p, { mensaje, quien: capataz, parcelas, maquinaria, ...a_las_siete }), e = r.escrituras[0].registro;
+  assert.ok(r.ok, r.dice); assert.deepEqual(r.escrituras.map(x => [x.coleccion, x.registro.tipo]), [["eventos", "descompostura"]]); assert.equal(e.datos.maquinaId, "m1"); assert.equal(e.datos.parada, true); assert.equal(e.datos.origen.mensaje, mensaje.id);
+  assert.equal(descomposturasDe([e], "m1").length, 1);
+  assert.equal(ejecutar(p, { mensaje, quien: capataz, parcelas, maquinaria, eventos: [e], ...a_las_siete }).ok, false, "si ya estaba descompuesta, se dice y no se anota otra");
+  const otro = ejecutar(p, { mensaje, quien: capataz, parcelas, maquinaria, ...a_las_siete }); assert.equal(otro.escrituras[0].registro.id, e.id, "confirmada en dos teléfonos es la misma");
+  assert.equal(ejecutar(p, { mensaje, quien: { id: "d1", nombre: "Dirección", rol: "dueno" }, parcelas, maquinaria, ...a_las_siete }).escrituras[0].coleccion, "incidencias", "de quien no lleva el rancho, sigue siendo un aviso");
+  assert.equal(dicho("A la camioneta se le ponchó una llanta, fue un problema.").plan.propuestas.length, 1);
+});
+test("la_refaccion_dicha_al_asistente_queda_en_la_cuenta_de_su_maquina_una_sola_vez", () => {
+  const { mensaje, plan } = dicho("Compré un balero para el tractor azul en 350 pesos."), p = plan.propuestas[0];
+  assert.equal(p.tipo, "gasto"); assert.match(decirPropuesta(p, { maquinaria, rol: "admin" }), /Gasto de \$350.* · para Tractor azul/);
+  const e = ejecutar(p, { mensaje, quien: admin, parcelas, maquinaria, ...a_las_siete }).escrituras[0];
+  assert.deepEqual([e.coleccion, e.registro.vehiculoId, e.registro.categoria, e.registro.monto], ["egresos", "m1", "refacciones", 350]);
+  assert.equal(cuentasDeMaquinas({ maquinaria, egresos: [{ ...e.registro, id: "x" }], eventos: [], desde: "2026-01-01", hasta: "2026-12-31" }).find(m => m.id === "m1").reparacion, 350);
+  const d = dicho("Compré 100 litros de diésel para el tractor azul, fueron 2600 pesos."); assert.equal(ejecutar(d.plan.propuestas[0], { mensaje: d.mensaje, quien: admin, parcelas, maquinaria, ...a_las_siete }).escrituras[0].registro.categoria, "combustible");
+  assert.equal(ejecutar(p, { mensaje, quien: admin, parcelas, ...a_las_siete }).escrituras[0].registro.vehiculoId, undefined, "sin máquinas dadas de alta, como siempre");
+});

@@ -9,12 +9,13 @@ import { Ic } from "../icons.jsx";
 import { vivos } from "../calculos";
 import { conSelloOriginal } from "../filas.js";
 import { loDeAntes, sobreDeRespaldo, revisarRespaldo, soloLoCapturado, LLAVES_ANTERIORES } from "../espacio.js";
-import { INITIAL, today, TABLAS_NUBE, permisosVivos } from "../piezas.jsx";
+import { INITIAL, today, TABLAS_NUBE, permisosVivos, quienDe } from "../piezas.jsx";
+import { registrarCopia, estadoDeLaCopia } from "../copia.js";
 
 /* ════════════ RESPALDO DE DATOS — ADMIN ════════════ */
 /* Exportar e importar toda la información en un archivo, para no perder
    datos y poder pasarlos entre dispositivos antes de tener base de datos. */
-function RespaldoDatos({ data, crudos, setData, pendientes = 0, onClose }) {
+function RespaldoDatos({ data, crudos, setData, add, session, pendientes = 0, onClose }) {
   const [msg, setMsg] = useState(null);
   const fileRef = useRef(null);
   const [subiendo, setSubiendo] = useState(false);
@@ -28,7 +29,8 @@ function RespaldoDatos({ data, crudos, setData, pendientes = 0, onClose }) {
     try {
       // El directorio de cuentas de hoy va en el respaldo: así se sabe de quién era cada autorización aunque cambien las cuentas.
       let cuentas = null; try { const d = await directorioDeCuentas(); cuentas = Array.isArray(d) ? d : (d && d.cuentas) || null; } catch { cuentas = null; }
-      const contenido = JSON.stringify(sobreDeRespaldo(soloLoCapturado(crudos || data, COLECCIONES), ESPACIO, new Date().toISOString(), cuentas));
+      const lo = soloLoCapturado(crudos || data, COLECCIONES), registros = Object.values(lo).reduce((s, l) => s + (Array.isArray(l) ? l.length : 0), 0);
+      const contenido = JSON.stringify(sobreDeRespaldo(lo, ESPACIO, new Date().toISOString(), cuentas));
       const blob = new Blob([contenido], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -38,6 +40,8 @@ function RespaldoDatos({ data, crudos, setData, pendientes = 0, onClose }) {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+      // Que se bajó queda anotado: con eso el inicio sabe cuándo recordar la siguiente (src/copia.js).
+      if (add && session) { const r = registrarCopia({ registros, porSubir: pendientes, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() }); if (r.ok) add("eventos", r.evento); }
       setMsg({ tipo: "ok", txt: pendientes > 0 ? `Respaldo descargado. Ojo: este aparato tiene ${pendientes} registro(s) que todavía no suben a la nube; van dentro del respaldo.` : "Respaldo descargado. Guárdalo fuera del teléfono (correo, computadora o memoria)." });
     } catch (e) {
       setMsg({ tipo: "err", txt: "No se pudo exportar: " + e.message });
@@ -87,6 +91,7 @@ function RespaldoDatos({ data, crudos, setData, pendientes = 0, onClose }) {
     reader.readAsText(file);
   };
 
+  const copia = estadoDeLaCopia(data, { hoy: today() });
   // Conteo rápido de lo que hay
   const resumen = [
     ["Parcelas", (data.parcelas || []).length],
@@ -122,6 +127,7 @@ function RespaldoDatos({ data, crudos, setData, pendientes = 0, onClose }) {
         <div className="card">
           <div className="card-title">Guardar una copia</div>
           <div className="text-xs text-muted mb-3">Descarga toda la información en un archivo. Útil para no perder nada y para pasar los datos a otro teléfono o computadora.</div>
+          <div className="text-xs mb-3" role="status" aria-label="Última copia">{copia.dice}</div>
           <button className="btn btn-accent" onClick={exportar}><Ic e="📥" /> Descargar respaldo</button>
         </div>
 

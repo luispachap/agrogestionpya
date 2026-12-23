@@ -55,8 +55,9 @@ export function ResultadosDeLaParcela({ res, cicloK, onCiclo, onVerCiclo }) {
       <Cifra t={c.utilidad != null && c.utilidad < 0 ? "Faltó" : "Dejó"} v={c.utilidad != null ? dinero(Math.abs(c.utilidad)) : "No se sabe"} tono={c.utilidad == null ? null : c.utilidad >= 0 ? "safe" : "danger"} s={c.utilidadHa != null ? `${dinero(Math.abs(c.utilidadHa))} por hectárea` : c.utilidad != null ? "" : "falta lo que valió la cosecha"} />
       <Cifra t="Costo por kilo" v={c.costoKg != null ? fmt(c.costoKg) : "No se sabe"} s={c.costoKg != null ? "costo entre los kilos de báscula" : "sin kilos de báscula"} />
     </div>
-    {vs != null && c.otrasParcelas > 0 && <div className="mp-nota">{vs === 0 ? "Igual que" : `${Math.abs(vs)} % ${vs > 0 ? "arriba" : "abajo"} de`} el promedio por hectárea de su ciclo ({dinero(c.promedioHa)}). Lleva {c.parte} % del costo de {c.nombre}.
+    {vs != null && c.otrasParcelas > 0 && <div className="mp-nota">{vs === 0 ? "Igual que" : `${Math.abs(vs)} % ${vs > 0 ? "arriba" : "abajo"} de`} el promedio por hectárea de las parcelas de su ciclo ({dinero(c.promedioHa)}). Lleva {c.parte} % del costo de {c.nombre}.
       {onVerCiclo && <> <button className="mp-liga" onClick={() => onVerCiclo(c.clave)}>Ver todo el ciclo</button></>}</div>}
+    {c.suelta && <div className="mp-nota" aria-label="Trabajos sueltos">Aquí sólo hubo trabajos sueltos de este cultivo: su costo está en el ciclo, pero sus hectáreas no cuentan en el promedio por hectárea.</div>}
     {a && <div className="mp-nota" aria-label="Contra el ciclo anterior">Contra {a.nombre}: {a.porHa ? "por hectárea" : "en total (falta saber las hectáreas de alguno)"} pasó de {dinero(a.antes)} a {dinero(a.ahora)}{a.pct != null ? ` (${a.cambio > 0 ? "+" : ""}${Math.round(a.pct)} %)` : ""}.{a.parejo ? "" : " Uno de los dos está capturado a medias: no es una comparación pareja."}</div>}
     {c.conceptos.length > 0 && <><div className="mp-hoja-titulo" style={{ marginTop: 12 }}>En qué se fue</div><Barras nombre="En qué se fue" filas={c.conceptos} total /></>}
     {c.momentos.length > 1 && <><div className="mp-hoja-titulo" style={{ marginTop: 12 }}>Por etapa</div><Barras nombre="Por etapa" filas={c.momentos} total /></>}
@@ -104,9 +105,10 @@ export function ElCicloEnElMapa({ ciclos, resumen, onCiclo, onParcela, capas, ca
         <div className="mp-barra-t"><span>{p.nombre}{conLimite(p.parcelaId) ? "" : " · sin límite en el mapa"}</span>
           <b>{p.porHa != null ? `${dinero(p.porHa)}/ha` : dinero(p.costo)}</b></div>
         <div className="mp-barra-h"><i style={{ width: `${Math.max(2, Math.round(largo * 100))}%` }} /></div>
-        <small>{dinero(p.costo)}{p.ha ? ` · ${ha(p.ha)}` : " · sin hectáreas"}{p.kg ? ` · ${fmtN(Math.round(p.kg))} kg` : ""}{p.utilidad != null ? ` · ${p.utilidad >= 0 ? "dejó" : "faltaron"} ${dinero(Math.abs(p.utilidad))}` : ""}</small>
+        <small>{p.suelta ? "Trabajos sueltos · " : ""}{dinero(p.costo)}{p.ha ? ` · ${ha(p.ha)}` : " · sin hectáreas"}{p.kg ? ` · ${fmtN(Math.round(p.kg))} kg` : ""}{p.utilidad != null ? ` · ${p.utilidad >= 0 ? "dejó" : "faltaron"} ${dinero(Math.abs(p.utilidad))}` : ""}</small>
       </button>); })}</div>
     {r.sinParcela > 0 && <div className="mp-nota">Además, {dinero(r.sinParcela)} de este ciclo no tienen parcela dicha (bodega, o trabajo sin lugar): cuentan en el ciclo y no en ninguna parcela.</div>}
+    {r.sueltas.length > 0 && <div className="mp-nota">Las hectáreas de {r.sueltas.join(", ")} no entran en el promedio: ahí sólo hubo trabajos sueltos de este cultivo (menos de la décima parte por hectárea que en la que más se gastó). Su costo sí está en el ciclo.</div>}
     {!r.cuadra && <div className="mp-ojo" role="alert">OJO: las parcelas no suman el total del ciclo.</div>}
     <div className="mp-nota">Costo directo, la misma cuenta de Reportes → Para decidir. Lo que valió la cosecha sale de las salidas por báscula con precio; si no hay, de las ventas registradas.</div>
   </div>);

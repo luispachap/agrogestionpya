@@ -37,7 +37,7 @@ def tab(pg, nombre):
         if not pg.locator(".mas-op", has_text=nombre).count(): pg.locator(".tab-pill.mas").first.click(); pg.wait_for_timeout(200)
         t = pg.locator(".mas-op", has_text=nombre)
     t.first.click(); pg.wait_for_timeout(350)
-tarjeta = lambda pg, nombre: pg.locator(".card", has_text=nombre).first
+tarjeta = lambda pg, nombre: pg.locator(".card:not([aria-label^='Día festivo'])", has_text=nombre).first      # el lunes 16 de noviembre es festivo: su tarjeta también trae los nombres
 modal = lambda pg: pg.locator(".modal-sheet")
 ci = lambda pg: pg.locator(".card", has_text=re.compile("Semana abierta|Cálculo cerrado|Semana reabierta")).first
 

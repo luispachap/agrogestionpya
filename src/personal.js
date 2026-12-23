@@ -18,7 +18,7 @@ import { sumarDinero, repartirDinero, sueldoVigente, sumarDias } from "./calculo
 import { leToca, porCalendario } from "./pagos.js";
 
 export const CONCEPTOS_PERSONAL = {
-  permiso: "Permiso pagado", descanso: "Descanso pagado", justificada: "Ausencia justificada que se paga",
+  permiso: "Permiso pagado", descanso: "Descanso pagado", festivo: "Día festivo que se descansó", justificada: "Ausencia justificada que se paga",
   espera: "Espera por instrucciones", traslado: "Traslado", mantenimiento: "Mantenimiento o limpieza general",
   vacaciones: "Vacaciones de quien todavía no tiene cuenta de prestaciones", inactividad: "Inactividad confirmada", otra: "Otra causa", encargado: "Día de un encargado sin actividad registrada",
   por_aclarar: "Tiempo por aclarar",

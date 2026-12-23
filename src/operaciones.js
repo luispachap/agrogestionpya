@@ -28,6 +28,7 @@ import { quienLoDijo } from "./capturasChat.js";
 import { registrarAvance, unidadDe, actividadDicha, decirUnidad } from "./avances.js";
 import { entenderLoDicho, numerosDichos, aQuienesSeRefiere, deQueParcela } from "./voz.js";
 import { solicitarPrestamo } from "./prestamos.js";
+import { maquinaNombrada, seDescompuso, descomponerPorLoDicho, gastoDeMaquina } from "./equipos.js";
 
 export const NATURALEZAS = {
   hecho: "Algo que se hizo", observacion: "Algo que se vio", hipotesis: "Una sospecha (no confirmada)", reporte: "Un aviso", decision: "Una decisión", plan: "Algo por hacer", necesidad: "Algo que hace falta",
@@ -126,9 +127,20 @@ function resumir(props) {
   const n = (f) => props.filter(f).length;
   return { total: props.length, listas: n(p => p.lista && p.permiso.puede), porCompletar: n(p => p.falta.length > 0 && !p.yaHecha), deOtroPermiso: n(p => p.lista && !p.permiso.puede), yaHechas: n(p => p.yaHecha), repetidas: n(p => !!p.mismoDineroQue) };
 }
+// SI LO DICHO ES DE UNA MÁQUINA DADA DE ALTA (Luis y Migue, 23 dic), va a su cuenta: el balero queda como refacción de esa
+// máquina, y «se descompuso el tractor azul» queda como descompostura (con sus días parada) y no como un aviso suelto.
+// Se dice ANTES de guardarlo. Una descompostura sólo la anota quien lleva el rancho: de los demás sigue siendo incidencia.
+export function maquinaDeLoDicho(p, { maquinaria = [], rol = "" } = {}) {
+  if (!["gasto", "incidencia"].includes(p?.tipo) || !maquinaria.length) return null;
+  if (p.tipo === "incidencia" && !(seDescompuso(p.frase) && ["admin", "encargado"].includes(rol))) return null;
+  return maquinaNombrada(p.frase, maquinaria);
+}
+export const dondeQueda = (p, de = {}) => { const m = maquinaDeLoDicho(p, de); return !m ? OPERACIONES[p.tipo]?.a || "" : p.tipo === "gasto" ? `Egresos, en la cuenta de ${m.nombre}` : "Maquinaria y vehículos"; };
 // Cómo se enseña una propuesta en una línea.
-export function decirPropuesta(p) {
-  const d = p.datos;
+export function decirPropuesta(p, de = {}) {
+  const d = p.datos, maquina = maquinaDeLoDicho(p, de);
+  if (maquina && p.tipo === "incidencia") return `Descompostura de ${maquina.nombre}`;
+  if (maquina) return `${decirPropuesta(p)} · para ${maquina.nombre}`;
   if (p.tipo === "avance") return `${d.cantidad ? `${d.cantidad.valor} ${d.unidad ? decirUnidad(d.unidad, d.cantidad.valor) : d.cantidad.unidad}` : "Avance"}${d.actividad ? ` de ${d.actividad}` : ""}${d.parcelaNombre ? ` en ${d.parcelaNombre}` : ""}${d.personasN ? ` · ${d.personasN} persona(s)` : ""}${d.pendiente ? " · quedó pendiente" : ""}`;
   if (p.tipo === "prestamo") return `Solicitud de préstamo${d.monto != null ? ` de $${d.monto.toLocaleString("es-MX")}` : ""}${d.personas.length === 1 ? ` para ${d.personas[0].nombre}` : ""}`;
   if (p.tipo === "gasto") return `Gasto${d.monto != null ? ` de $${d.monto.toLocaleString("es-MX")}` : ""}${d.precioUnitario != null && d.cantidad?.valor ? ` (${d.cantidad.valor.toLocaleString("es-MX")} ${d.cantidad.unidad || ""} × ${pesos(d.precioUnitario)})`.replace(/\s+×/, " ×") : ""}${d.pagadoCon ? ` · ${FORMAS_DE_PAGO.find(f => f.clave === d.pagadoCon)?.nombre || d.pagadoCon}` : ""}`;
@@ -140,7 +152,7 @@ export function decirPropuesta(p) {
 
 // 4 y 5 · Confirmar una propuesta: revisa permiso y faltantes, y devuelve QUÉ se escribe (no escribe: eso lo hace la pantalla).
 //   quien { id, nombre, rol } = quien confirma (no necesariamente quien lo dijo).  evidencia { audio, foto } va pegada al registro.
-export function ejecutar(propuesta, { mensaje, quien, cuando, fecha, parcelas = [], evidencia = {} }) {
+export function ejecutar(propuesta, { mensaje, quien, cuando, fecha, parcelas = [], maquinaria = [], eventos = [], evidencia = {} }) {
   const p = propuesta, op = OPERACIONES[p.tipo];
   if (!op) return { ok: false, dice: "Eso todavía no se registra por aquí." };
   if (p.yaHecha) return { ok: false, dice: "Esto ya se registró de este mismo mensaje." };
@@ -166,9 +178,21 @@ export function ejecutar(propuesta, { mensaje, quien, cuando, fecha, parcelas = 
     r.evento.datos.origenDicho = origen; r.evento.datos.dichoComoYaEntregado = /\b(le preste|le prestamos|se le presto|le adelante|le adelantamos)\b/.test(plano(p.frase));
     return una("eventos", r.evento);
   }
-  if (p.tipo === "gasto") return una("egresos", { ...comun, concepto: p.frase.slice(0, 90), monto: d.monto, categoria: "insumos", proveedor: d.proveedor || "", ...(d.pagadoCon ? { pagadoCon: d.pagadoCon } : {}),
-    // Cómo salió el total, si fue precio × cantidad: así se puede revisar la cuenta.
-    ...(d.precioUnitario != null && d.cantidad?.valor ? { precioUnitario: d.precioUnitario, cantidad: d.cantidad.valor, unidad: d.cantidad.unidad || "" } : {}) });
+  const maquina = maquinaDeLoDicho(p, { maquinaria, rol: quien.rol });
+  if (p.tipo === "gasto") {
+    const gasto = { ...comun, concepto: p.frase.slice(0, 90), monto: d.monto, categoria: "insumos", proveedor: d.proveedor || "", ...(d.pagadoCon ? { pagadoCon: d.pagadoCon } : {}),
+      // Cómo salió el total, si fue precio × cantidad: así se puede revisar la cuenta.
+      ...(d.precioUnitario != null && d.cantidad?.valor ? { precioUnitario: d.precioUnitario, cantidad: d.cantidad.valor, unidad: d.cantidad.unidad || "" } : {}) };
+    if (!maquina) return una("egresos", gasto);
+    const g = gastoDeMaquina(gasto, maquina); return { ...una("egresos", g.egreso), dice: `Gasto: quedó en la cuenta de ${maquina.nombre}${g.egreso.categoria === "combustible" ? " como combustible" : " como refacciones"}.` };
+  }
+  if (p.tipo === "incidencia" && maquina) {
+    // Identificador fijo por propuesta, como el avance: confirmada en dos teléfonos es una sola descompostura.
+    const r = descomponerPorLoDicho({ id: `ev-descompostura-${p.id}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 120), eventos, maquina, frase: p.frase, fecha: comun.fecha, hoy: comun.fecha > fecha ? comun.fecha : fecha, quien, cuando });
+    if (!r.ok) return r;
+    r.evento.datos.origen = origen;
+    return { ok: true, escrituras: [{ coleccion: "eventos", registro: r.evento }], dice: `Descompostura: quedó en Maquinaria y vehículos (${maquina.nombre}). Cuando quede, ahí mismo se dice.` };
+  }
   if (p.tipo === "actividad") return { ok: true, dice: `Trabajo de ${d.personas.length} persona(s): quedó en Actividades.`, escrituras: d.personas.map(per => ({ coleccion: "actividades", registro: { ...comun, parcelaId: d.parcelaId, tipo: "Trabajo de campo", horas: d.horas, trabajadorId: per.id, nota: p.frase } })) };
   // Con la MISMA forma que usan sus pantallas (si no, la pantalla no lo enseña o truena al leerlo).
   // De lo que hace falta se guarda lo dicho en las notas; los productos no se inventan.
@@ -188,7 +212,7 @@ export function ejecutar(propuesta, { mensaje, quien, cuando, fecha, parcelas = 
    · La hoja de fertirriego y el papel fotografiado conservan lo que ya se leyó de ellos, pero
      con el mismo permiso y el mismo rastro.
    No escribe nada: devuelve las escrituras. Si no se puede, dice por qué y NO se debe firmar. */
-export function confirmarDelChat({ mensaje, propuesta, quien, hoy, cuando, parcelas = [] }) {
+export function confirmarDelChat({ mensaje, propuesta, quien, hoy, cuando, parcelas = [], maquinaria = [], eventos = [] }) {
   const pr = propuesta || {};
   if (!mensaje?.id) return { ok: false, dice: "Falta el mensaje de donde salió esto." };
   if (!quien?.id || !quien?.rol) return { ok: false, dice: "Falta quién lo está confirmando." };
@@ -213,7 +237,7 @@ export function confirmarDelChat({ mensaje, propuesta, quien, hoy, cuando, parce
       p.datos.parcelaNombre = parcelas.find(x => x.id === pr.parcelaId)?.nombre || "";
     }
     // Pasó cuando se dijo, no cuando alguien lo firmó.
-    const r = ejecutar(p, { mensaje: msj, quien, cuando: msj.cuando || cuando, fecha: g?.fecha || hoy, parcelas, evidencia });
+    const r = ejecutar(p, { mensaje: msj, quien, cuando: msj.cuando || cuando, fecha: g?.fecha || hoy, parcelas, maquinaria, eventos, evidencia });
     return { ...r, camino: "comun", tipo: p.tipo, aviso: p.aviso || "" };
   }
 

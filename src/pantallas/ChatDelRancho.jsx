@@ -18,7 +18,7 @@ import { estadoDelAparato, CLASES_DE_AVISO } from "../avisos.js";
 import { activarAvisos, desactivarAvisos, avisoDePrueba, misPreferenciasDeAvisos, guardarPreferenciasDeAvisos, quitarAvisosDe, suscripcionDeEsteAparato } from "../avisosRed.js";
 import { abrirConAsistente, esConAsistente, misConversaciones, mensajesDe, crearConversacion, puedeEscribir as puedeEscribirEn, relacionar as relacionarMensaje, conRelacion, paraElAsistente, respuestaDelAsistente, respuestaCorta, decirDeRespuestaCorta, temasAbiertos, propuestasDeLaPlatica, esPlatica, REGLAS as REGLAS_DE_MENSAJES, ASISTENTE, GENERAL as CONV_GENERAL, ROLES_CON_MENSAJES, ROLES_QUE_ABREN, NOMBRE_DE_GRUPO, nombreDeMiembro, hallazgosDe, antecedentes, temasDe, deDondeSalio, comoEvidencia, pedirConsulta, conversacionesDe as todasLasConversaciones, PERMISO_EVIDENCIA, PERMISO_SUPERVISION } from "../mensajeria.js";
 import { clasificarMensaje, aQuienLeToca, marcarConfirmacion, tipoDeMensaje, estadoParaLaTabla, hiloDeMensajes, pendientesDeConfirmar, resumenDelDia } from "../chat.js";
-import { preparar as prepararOperaciones, confirmarDelChat, aclarar as aclararPropuesta, preguntaDe, decirPropuesta, NATURALEZAS, OPERACIONES as OPERACIONES_DICHAS } from "../operaciones.js";
+import { preparar as prepararOperaciones, confirmarDelChat, aclarar as aclararPropuesta, preguntaDe, decirPropuesta, dondeQueda, NATURALEZAS, OPERACIONES as OPERACIONES_DICHAS } from "../operaciones.js";
 import { comoPuedeOir, dictar, grabar } from "../dictado.js";
 import { puedePasarATexto, pasarATexto, decirAvance, MODELO_DE_VOZ } from "../vozLocal.js";
 import { Ic } from "../icons.jsx";
@@ -409,7 +409,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
           if (plan?.preguntas?.length) guardado = { ok: false, dice: `falta un dato. ${plan.preguntas[0]}` };
           else if (plan && !plan.permiso.puede) guardado = { ok: false, dice: plan.permiso.dice };
           else {
-            const hecho = confirmarDelChat({ mensaje: original, propuesta, quien: { id: session.id, nombre: session.nombre, rol: session.role }, hoy: today(), cuando: new Date().toISOString(), parcelas: data.parcelas || [] });
+            const hecho = confirmarDelChat({ mensaje: original, propuesta, quien: { id: session.id, nombre: session.nombre, rol: session.role }, hoy: today(), cuando: new Date().toISOString(), parcelas: data.parcelas || [], maquinaria: data.maquinaria || [], eventos: data.eventos || [] });
             if (hecho.ok) await firmar(original, propuesta, "confirmado");
             guardado = { ok: hecho.ok, dice: hecho.dice };
           }
@@ -526,7 +526,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
     // cada registro lleva de qué mensaje salió. Si no se puede, NO se firma.
     let hecho = null;
     if (estado !== "rechazado") {
-      hecho = confirmarDelChat({ mensaje, propuesta, quien: { id: session.id, nombre: session.nombre, rol: session.role }, hoy: today(), cuando: new Date().toISOString(), parcelas: data.parcelas || [] });
+      hecho = confirmarDelChat({ mensaje, propuesta, quien: { id: session.id, nombre: session.nombre, rol: session.role }, hoy: today(), cuando: new Date().toISOString(), parcelas: data.parcelas || [], maquinaria: data.maquinaria || [], eventos: data.eventos || [] });
       if (!hecho.ok) { setNoSePudo({ id: propuesta.id, dice: hecho.dice + (hecho.falta ? " Mándalo otra vez con ese dato, o di que no y regístralo en su pantalla." : "") + (hecho.sinPermiso && conAsistente ? " Esta conversación sólo la ves tú: mándalo en una conversación donde esté esa persona para que le llegue." : "") }); return; }
     }
     const r = marcarConfirmacion(propuesta, {
@@ -618,17 +618,18 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
 
   // La tarjeta de lo dicho, tal como era en «Dile a la app»: qué entendió, de qué clase es, dónde queda, qué falta
   // y quién lo confirma. Guardar pasa por `firmar`: el mismo permiso, el mismo rastro y la misma evidencia.
+  const DE_MAQUINAS = { maquinaria: data.maquinaria || [], rol: session.role };
   const pintarPropuestaDicha = ({ mensaje, pr, p }) => {
     const firma = pr.confirmacion;
     return (
       <div className="card msj-dicha" style={{ padding: 10, marginTop: 6, opacity: firma?.estado === "rechazado" ? .5 : 1 }}>
         <div className="flex-b">
-          <div className="font-bold text-sm"><Ic e={ICONO_DICHO[p.tipo] || "📝"} /> {decirPropuesta(p)}</div>
+          <div className="font-bold text-sm"><Ic e={ICONO_DICHO[p.tipo] || "📝"} /> {decirPropuesta(p, DE_MAQUINAS)}</div>
           {firma && <span className={`badge${firma.estado === "rechazado" ? "" : " badge-green"}`}>{firma.estado === "rechazado" ? "descartado" : "guardado"}</span>}
         </div>
         <div className="text-xs text-muted" style={{ margin: "4px 0", fontStyle: "italic" }}>«{p.frase}»</div>
         {pr.delGrupo && <div className="text-xs text-muted chat-sobre">{decirDelGrupo(pr.delGrupo)}</div>}
-        <div className="text-xs text-muted">{NATURALEZAS[p.naturaleza]} · queda en {OPERACIONES_DICHAS[p.tipo]?.a}</div>
+        <div className="text-xs text-muted">{NATURALEZAS[p.naturaleza]} · queda en {dondeQueda(p, DE_MAQUINAS)}</div>
         {p.datos.personas.length > 0 && <div className="text-xs">Gente: {p.datos.personas.map(x => x.nombre).join(", ")}</div>}
         {p.datos.parcelaNombre && <div className="text-xs">Parcela: {p.datos.parcelaNombre}</div>}
         {p.datos.horas != null && <div className="text-xs">Horas: {p.datos.horas}</div>}
@@ -659,8 +660,8 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
         {noSePudo?.id === pr.id && <div className="text-xs chat-nose" style={{ marginTop: 6, color: "var(--gold)" }}>{noSePudo.dice}</div>}
         {!firma && (
           <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-            {p.lista && p.permiso.puede && <button className="btn btn-accent btn-sm" style={{ flex: 1 }} aria-label={`Guardar ${decirPropuesta(p)}`} onClick={() => firmar(mensaje, pr, "confirmado")}>Sí, guardar{p.tipo === "nota" ? " en la bitácora" : ""}</button>}
-            <button className="btn btn-outline btn-sm" aria-label={`Descartar ${decirPropuesta(p)}`} onClick={() => firmar(mensaje, pr, "rechazado")}>Descartar</button>
+            {p.lista && p.permiso.puede && <button className="btn btn-accent btn-sm" style={{ flex: 1 }} aria-label={`Guardar ${decirPropuesta(p, DE_MAQUINAS)}`} onClick={() => firmar(mensaje, pr, "confirmado")}>Sí, guardar{p.tipo === "nota" ? " en la bitácora" : ""}</button>}
+            <button className="btn btn-outline btn-sm" aria-label={`Descartar ${decirPropuesta(p, DE_MAQUINAS)}`} onClick={() => firmar(mensaje, pr, "rechazado")}>Descartar</button>
           </div>
         )}
         {firma && <div className="text-xs text-muted" style={{ marginTop: 4 }}>{firma.estado === "rechazado" ? "Descartó" : "Confirmó"} {firma.quien}{firma.motivo ? ` — ${firma.motivo}` : ""}{pr.quedoEn ? ` · ${pr.quedoEn}` : ""}</div>}

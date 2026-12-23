@@ -59,6 +59,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   cuenta. Las señales (`maq_pct_revisar` 50 %, `maq_veces_revisar` 4: PROVISIONALES) dicen «conviene revisar» con su cuenta y lo
   que falta; nunca «cámbiala», y sin días de trabajo registrados no se dice que trabajó poco. El encargado anota
   descomposturas y no ve importes; Dirección ve y no captura. Caja chica: clase `gasto_maquina`. `auditoria_maquinas`.
+  **La refacción se dice donde entra (23 dic)**: en Papeles, al terminar («¿Fue para una máquina o vehículo?»); en la pregunta
+  del inicio y en Finanzas → «Insumos por clasificar» («Fue para una máquina o vehículo»); y hablada al asistente. Todas usan
+  `gastoDeMaquina` (refacciones, o combustible si el concepto lo dice): el mismo gasto cambia de dueño, nunca se crea otro.
+  Sólo se ofrece si hay máquinas dadas de alta.
 - **`src/escenario.test.js`**: un mes completo de punta a punta (compra,
   recepción, consumo, valuación, máquina, bono, pagos). Si cambias cómo se
   cuenta algo, esta prueba dice en qué apartado se movió.
@@ -189,6 +193,16 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   ESTIMA aparte** (`estimacionDeLoFaltante`): por momento, costo por hectárea del ciclo más reciente del mismo cultivo
   que tiene ESE momento cerrado × hectáreas del incompleto, menos lo registrado; nunca se suma a lo registrado. Con los datos de producción del 19 dic ninguna parcela
   tiene hectáreas ni hay báscula: sale todo «falta». PDF con `hojaParaDecidir`. Recorrido: `ciclo_ajo` (32).
+  **UN TRABAJO SUELTO NO TRAE SUS HECTÁREAS (23 dic).** Una parcela donde se fue un día (la raya la escribió de otro cultivo, o
+  ahí se empezó una labor) metía sus hectáreas enteras a la división: con los datos reales un ciclo salía a la tercera parte de
+  lo que cuesta, y el presupuesto del año que entra se hacía con eso. Regla (`PARTE_SUELTA` = 1/10, PROVISIONAL): en un
+  ciclo, la parcela con menos de la décima parte del costo por hectárea de la que más lleva, sin cosecha ni ventas y sin siembra
+  en el Calendario, es `suelta`: **su costo cuenta y sus hectáreas no**, y se dice cuáles son (pantalla, mapa y PDF). En cuanto
+  se le ponga siembra en el Calendario deja de serlo. El promedio con que se compara cada parcela es el de las que sí cuentan.
+  **Las hectáreas que faltan se ponen ahí mismo** (`PonerHectareas`, con `contestar` de `preguntas.js`; administración y agrónomo):
+  una parcela que ya no se trabaja no se abre en Parcelas ni la pregunta el inicio, y sus ciclos de antes las necesitan.
+  **El aviso «Costo directo/ha elevado» se quitó**: comparaba con $6,000 fijos para cualquier cultivo y cualquier mes, y le
+  salía a todas. Lo caro se dice contra las demás parcelas del mismo ciclo (`parcelasCaras`).
 - **Una venta cobrada en especie o «contra deuda» no es dinero que entra** (`COBROS_SIN_DINERO`): cuenta en el
   resultado y no en el flujo (`ventasSinDinero`).
 - Recorridos de auditoría: `auditoria_pagos` (40), `auditoria_almacen` (45), `auditoria_semana` (26),

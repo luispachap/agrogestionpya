@@ -85,7 +85,7 @@ with sync_playwright() as p:
     t = sm.inner_text()
     caso("el catálogo trae el salario mínimo general vigente hoy con su publicación oficial; al rancho le toca el general", "Vigente hoy" in t and "$315.04" in t and "CONASAMI, DOF" in t and "General (resto del país)" in t and "frontera norte $440.87" in t, plano(t)[:300])
     sm.get_by_role("button", name="Agregar o corregir un año").click()
-    caso("propone capturar el año que sigue", pg.get_by_label("Rige desde").input_value() == "2027-01-01")
+    caso("propone capturar el año que sigue", pg.get_by_label("Rige desde").input_value() == "2028-01-01")
     pg.get_by_label("Salario mínimo general por día ($)").fill("350"); pg.get_by_label("Zona Libre de la Frontera Norte por día ($)").fill("470")
     sm.get_by_role("button", name="Guardar en el catálogo").click(); pg.wait_for_timeout(200)
     caso("no se guarda un salario mínimo sin decir de qué publicación oficial sale", "publicación oficial" in sm.inner_text() and len(de(pg, "salario_minimo")) == 0)
@@ -95,7 +95,7 @@ with sync_playwright() as p:
     caso("ni con una liga que no es de un sitio oficial", "sitio oficial" in sm.inner_text() and len(de(pg, "salario_minimo")) == 0)
     pg.get_by_label("Liga a la publicación en el Diario Oficial").fill("https://www.dof.gob.mx/nota_detalle.php?codigo=1"); sm.get_by_role("button", name="Guardar en el catálogo").click(); pg.wait_for_timeout(400)
     t = pg.locator(".card", has_text="Salarios mínimos oficiales").inner_text()
-    caso("el año nuevo queda en el catálogo con quién lo capturó, y el de hoy sigue siendo el de 2026", len(de(pg, "salario_minimo")) == 1 and "Desde el 2027-01-01" in t and "lo capturó" in t and "$350" in t and t.index("Vigente hoy") < t.index("$315.04") < t.index("Desde el 2027-01-01"), plano(t)[:420])
+    caso("el año nuevo queda en el catálogo con quién lo capturó, y el de hoy sigue siendo el de 2026", len(de(pg, "salario_minimo")) == 1 and "Desde el 2028-01-01" in t and "lo capturó" in t and "$350" in t and t.index("Vigente hoy") < t.index("$315.04") < t.index("Desde el 2028-01-01") < t.index("Desde el 2027-01-01") and "$348.12" in t, plano(t)[:420])
     # ── Las percepciones de Beto cuentan para su salario integrado ──
     tarjeta(pg, "BETO DE PRUEBA").get_by_role("button", name="Condiciones").click(); pg.wait_for_timeout(200)
     modal(pg).get_by_role("button", name="Agregar una percepción").click()

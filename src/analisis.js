@@ -10,6 +10,8 @@
 //   · las HECTÁREAS de una parcela en un ciclo son la superficie de su siembra en el Calendario; si no, las de la
 //     parcela; si no hay, «sin hectáreas» — y el costo por hectárea de ese ciclo NO se calcula con las que sí (sería un
 //     número falso): se dice cuáles faltan;
+//   · una parcela con TRABAJOS SUELTOS de ese cultivo (`PARTE_SUELTA`) no se sembró de él: su costo sí es del ciclo, sus
+//     hectáreas no entran al promedio, y se dice cuáles son;
 //   · el VALOR de la cosecha es lo que dicen las salidas por báscula (kilos × precio por categoría); lo vendido sin
 //     precio no vale cero, se dice; las ventas registradas son otra cifra y se enseñan aparte;
 //   · comparar y presupuestar sólo con ciclos del mismo cultivo; el presupuesto es una ESTIMACIÓN (el costo por hectárea
@@ -19,6 +21,12 @@ import { cultivoEn } from "./ciclos.js";
 import { nombreDelCultivo } from "./ciclosDelRancho.js";
 
 const r2 = (n) => Math.round(n * 100) / 100;
+// TRABAJOS SUELTOS (23 dic, al ver los datos de verdad). En la raya cae de repente un día de «tomatillo» en una parcela que
+// no tuvo tomatillo: una clave equivocada, o una rastra antes de decidir qué se sembraba. Contando las hectáreas de esas
+// parcelas, el tomatillo 2026 salía a la mitad de lo que costó por hectárea, y el presupuesto de la siguiente temporada
+// también. Suelta = lleva menos de la décima parte por hectárea que la que más llevó en ese ciclo (o de su costo, si no
+// tiene hectáreas), no tiene cosecha ni ventas, y nadie dijo en el Calendario cuántas hectáreas se le sembraron.
+export const PARTE_SUELTA = 0.1;
 const conceptoDe = (r) => ({ manoDeObra: Number(r.que?.manoDeObra) || 0, insumos: Number(r.que?.insumos) || 0, maquinaria: Number(r.que?.maquinaria) || 0, otros: Number(r.que?.otros) || 0 });
 export const CONCEPTOS_DE_COSTO = { manoDeObra: "Mano de obra", insumos: "Insumos (fertilizantes y agroquímicos)", maquinaria: "Maquinaria y combustible", otros: "Otros gastos" };
 
@@ -83,16 +91,20 @@ export function analisisDelRancho(renglones = [], { siembras = [], parcelas = []
     const parcelasDe = [...c.parcelas.values()].map(p => {
       const h = hectareasEnCiclo(p.parcelaId, c, { siembras, parcelas }), co = cosecha.get(`${c.clave}|${p.parcelaId}`) || null;
       const valor = co?.valor || 0, utilidad = sumarDinero(valor || p.ingresos, -p.costo);
-      return { parcelaId: p.parcelaId, nombre: nombreParcela(p.parcelaId), costo: p.costo, ingresos: p.ingresos, conceptos: p.conceptos, ha: h.ha, haDe: h.de,
+      return { parcelaId: p.parcelaId, nombre: nombreParcela(p.parcelaId), costo: p.costo, ingresos: p.ingresos, conceptos: p.conceptos, ha: h.ha, haDe: h.de, sembrada: h.de === "la siembra del Calendario" || !!co || !!p.ingresos,
         porHa: h.ha ? r2(p.costo / h.ha) : null, kg: co?.kg || 0, kgHa: h.ha && co?.kg ? Math.round(co.kg / h.ha) : null, valorCosecha: co ? valor : null, sinPrecioKg: co?.sinPrecioKg || 0,
         utilidad: co || p.ingresos ? utilidad : null, utilidadHa: (co || p.ingresos) && h.ha ? r2(utilidad / h.ha) : null,
         actividades: [...p.actividades.entries()].map(([actividad, costo]) => ({ actividad, costo, porHa: h.ha ? r2(costo / h.ha) : null })).sort((a, b) => b.costo - a.costo) };
     }).sort((a, b) => (b.porHa ?? -1) - (a.porHa ?? -1) || b.costo - a.costo);
-    const faltanHa = parcelasDe.filter(p => !p.ha).map(p => p.nombre);
-    const ha = parcelasDe.length && !faltanHa.length ? r2(parcelasDe.reduce((s, p) => s + p.ha, 0)) : null;
+    const topeHa = Math.max(0, ...parcelasDe.map(p => p.porHa || 0)), topeCosto = Math.max(0, ...parcelasDe.map(p => p.costo));
+    for (const p of parcelasDe) p.suelta = !p.sembrada && (p.ha ? p.porHa < topeHa * PARTE_SUELTA : p.costo < topeCosto * PARTE_SUELTA);
+    const cuentan = parcelasDe.filter(p => !p.suelta), faltanHa = cuentan.filter(p => !p.ha).map(p => p.nombre);
+    const ha = cuentan.length && !faltanHa.length ? r2(cuentan.reduce((s, p) => s + p.ha, 0)) : null;
     const kg = parcelasDe.reduce((s, p) => s + p.kg, 0), valor = parcelasDe.reduce((s, p) => sumarDinero(s, p.valorCosecha || 0), 0);
-    const promedioHa = ha ? r2(c.costo / ha) : null;
-    return { ...c, parcelas: parcelasDe.map(p => ({ ...p, vsPromedio: promedioHa && p.porHa ? r2(p.porHa / promedioHa) : null })), ha, faltanHa, porHa: promedioHa,
+    // Por hectárea del ciclo: TODO su costo (también lo que no tiene parcela y los trabajos sueltos) entre las hectáreas
+    // sembradas. Para decir que una parcela es cara se compara contra las otras parcelas, no contra eso.
+    const promedioHa = ha ? r2(c.costo / ha) : null, entreParcelas = ha ? r2(sumarDinero(cuentan.map(p => p.costo)) / ha) : null;
+    return { ...c, parcelas: parcelasDe.map(p => ({ ...p, vsPromedio: entreParcelas && p.porHa && !p.suelta ? r2(p.porHa / entreParcelas) : null })), ha, faltanHa, sinHa: cuentan.filter(p => !p.ha).map(p => ({ id: p.parcelaId, nombre: p.nombre })), porHa: promedioHa, promedioParcelas: entreParcelas, sueltas: parcelasDe.filter(p => p.suelta).map(p => p.nombre),
       conceptosHa: ha ? Object.fromEntries(Object.entries(c.conceptos).map(([k, v]) => [k, r2(v / ha)])) : null,
       kg, kgHa: ha && kg ? Math.round(kg / ha) : null, valorCosecha: parcelasDe.some(p => p.valorCosecha != null) ? valor : null,
       utilidad: sumarDinero((parcelasDe.some(p => p.valorCosecha != null) ? valor : c.ingresos), -c.costo), costoKg: kg ? r2(c.costo / kg) : null,
@@ -129,7 +141,7 @@ export function compararCiclos(antes, despues) {
 }
 
 // LAS PARCELAS CARAS: dentro de UN ciclo (mismo cultivo, misma temporada), las que gastaron más por hectárea que el
-// promedio del ciclo. Sin hectáreas no se puede decir que una sea cara: se dice cuáles faltan.
+// promedio de sus parcelas (sin las de trabajos sueltos). Sin hectáreas no se puede decir que una sea cara: se dice cuáles faltan.
 export function parcelasCaras(ciclo, { desde = 1.15 } = {}) {
   return ciclo.parcelas.filter(p => p.vsPromedio && p.vsPromedio >= desde).map(p => ({ ...p, porQue: p.actividades.slice(0, 3).map(a => `${a.actividad} ${a.porHa != null ? `${a.porHa}/ha` : a.costo}`).join(", ") }));
 }

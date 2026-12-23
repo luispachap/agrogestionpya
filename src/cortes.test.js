@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { marcar } from "./checador.js";
-import { manoDeObra, cambiarAjuste, cambiarHorario, asignar } from "./cuadrillas.js";
+import { manoDeObra, cambiarAjuste, cambiarHorario, cambiarDescansos, descansosDe, aclararTiempo, asignar } from "./cuadrillas.js";
 import { sumarDinero, sumarDias } from "./calculos.js";
 import { cortesVigentes, pintar, borrarCelda, tablaDelDia, celdasDelDia, valorDe, instanteDeCorte, seFueAntes, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, llaveDePincel, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, hayQuePreguntarSiTermino } from "./cortes.js";
 import { experienciaObservada, catalogoEn } from "./actividades.js";
@@ -243,6 +243,8 @@ test("al_que_se_le_puso_solo_la_entrada_a_media_jornada_se_le_puede_poner_la_sal
   assert.deepEqual(conSoloLaEntradaPuesta(evs, { fecha: D, trabajadorIds: ["t-ana", "t-beto"] }), ["t-ana", "t-beto"]);
   assert.equal(ultimoMotivoDeMarcas(evs, "enc1"), "todavía no hay checador");
   assert.equal(ultimoMotivoDeMarcas(evs, "otra-persona"), "", "el porqué de otra persona no se le propone a nadie más");
+  const conPrueba = [...evs, ...evs.filter(e => e.tipo === "marca").map(e => ({ ...e, id: `${e.id}x`, capturado: `${D}T23:59:59.000Z`, datos: { ...e.datos, motivo: "Prueba" } }))];
+  assert.equal(ultimoMotivoDeMarcas(conPrueba, "enc1"), "todavía no hay checador", "«Prueba» no es un porqué: no se le vuelve a proponer");
   // Al final del día, la salida de los dos.
   for (const t of [ANA, BETO]) { const r = marcasPorLoPintado({ eventos: evs, trabajadorId: t.id, fecha: D, cortes, quien: ENC, capturado: cap(), motivo: "todavía no hay checador", azar: (++n) / 1e6 }); assert.ok(r.ok, r.dice); evs = [...evs, ...r.eventos]; }
   assert.deepEqual(conSoloLaEntradaPuesta(evs, { fecha: D, trabajadorIds: ["t-ana", "t-beto"] }), []);
@@ -309,4 +311,46 @@ test("a_quien_se_puso_por_error_y_se_borro_se_le_puede_quitar_de_la_tabla", () =
   evs.push(...borrarCelda({ trabajadorIds: ["t-ana"], fecha: D, corteId: "c1", cortes: cortesVigentes(evs, D), quien: ENC, capturado: cap(), azar: az() }).eventos);
   assert.equal(T({ recienBorrados: ["t-ana"] })[0].borrado, true, "mientras se corrige sigue a la vista"); assert.equal(T().length, 0, "ya quitada, no sale");
   assert.equal(mo(evs).devengado.filter(x => x.trabajadorId === "t-ana").length, 0, "y no se le paga nada");
+});
+
+// ─── LOS DESCANSOS ENTRE CORTES, DICHOS UNA VEZ (23 dic) ───
+// El día de Ana con el horario de Migue: dos descansos (10–11 y 15–16) y nueve horas y media de trabajo.
+const diaDeAna = (celdas = [["c1", "p1"], ["c2", "p2"], ["c3", "p2"]]) => {
+  const evs = [horario([], HOR, D).evento], cortes = cortesVigentes(evs, D);
+  for (const [c, p] of celdas) evs.push(...pintar({ eventos: evs, trabajadorIds: ["t-ana"], fecha: D, corteId: c, cortes, parcelaId: p, actividad: "Riego", quien: ENC, capturado: cap(), azar: az() }).eventos);
+  evs.push(...marcasPorLoPintado({ eventos: evs, trabajadorId: "t-ana", fecha: D, cortes, quien: ENC, capturado: `${sumarDias(D, 1)}T15:00:00.000Z`, motivo: "sin checador", azar: az() }).eventos);
+  return evs;
+};
+const dicho = (valor, desde = D, hora = "20:00") => cambiarDescansos({ permitido: true, valor, desde, quien: ADM, cuando: `${D}T${hora}:00-06:00`, fecha: D, azar: az() }).evento;
+test("dicho_una_vez_el_descanso_cuenta_solo_y_todo_su_dia_llega_a_lo_que_hizo", () => {
+  const evs = diaDeAna(), antes = mo(evs), r = mo([...evs, dicho("con_el_dia")]);
+  assert.equal(antes.porAclarar.minutos, 120, "sin la regla, se sigue preguntando"); assert.equal(antes.porAclarar.monto, 69.56, "dos ratos de 34.78");
+  assert.equal(r.porAclarar.minutos, 0); assert.equal(r.totalSinAsignar, 0);
+  assert.equal(costoEn(r, "p1"), 126.32); assert.equal(costoEn(r, "p2"), 273.68, "tres horas contra seis y media: los 400 completos");
+  assert.equal(r.devengado[0].monto, 400, "y a ella se le paga lo mismo"); assert.equal(r.devengado[0].minutos, 690, "estuvo once horas y media");
+});
+test("o_el_descanso_pagado_va_aparte_si_asi_se_quiere", () => {
+  const r = mo([...diaDeAna(), dicho("aparte")]);
+  assert.equal(r.porAclarar.minutos, 0); assert.deepEqual(r.porCausa.map(c => [c.causa, c.minutos, c.monto]), [["descanso_autorizado", 120, 69.56]]);
+  assert.equal(sumarDinero(costoEn(r, "p1"), costoEn(r, "p2"), 69.56), 400);
+});
+test("la_regla_del_descanso_vale_desde_su_dia_y_no_toca_a_quien_no_volvio_ni_lo_que_alguien_aclaro", () => {
+  const evs = diaDeAna();
+  assert.equal(mo([...evs, dicho("con_el_dia", sumarDias(D, 1))]).porAclarar.minutos, 120, "los días de antes se quedan como estaban");
+  const sinTarde = diaDeAna([["c1", "p1"], ["c3", "p2"]]);   // de 11 a 15 nadie dijo qué hizo: eso no es un descanso
+  assert.equal(mo([...sinTarde, dicho("con_el_dia")]).porAclarar.minutos, 360);
+  const h = descansosDe([...evs], D).ratos[0], ac = aclararTiempo({ trabajadorId: "t-ana", fecha: D, desde: h.desde, hasta: h.hasta, causa: "trabajo_no_registrado", parcelaId: "p1", actividad: "Riego", quien: ENC, cuando: cap(), azar: az() }).evento;
+  const r = mo([...evs, dicho("con_el_dia"), ac]); assert.ok(costoEn(r, "p1") > 126.32, "si ese rato sí trabajó y alguien lo dijo, manda lo dicho");
+  const vuelta = mo([...evs, dicho("con_el_dia"), dicho("preguntar", D, "21:00")]); assert.equal(vuelta.porAclarar.minutos, 120, "y se puede volver a preguntar");
+});
+test("mientras_corre_el_descanso_tampoco_sale_como_tiempo_por_aclarar", () => {
+  const evs = [horario([], HOR, D).evento, dicho("con_el_dia")], cortes = cortesVigentes(evs, D);
+  evs.push(...checa([], ANA, "07:00"), ...pintar({ eventos: evs, trabajadorIds: ["t-ana"], fecha: D, corteId: "c1", cortes, parcelaId: "p1", actividad: "Riego", quien: ENC, capturado: cap(), azar: az() }).eventos);
+  const a = (h) => manoDeObra(evs, [ANA], { desde: D, hasta: D, hoy: D, ahora: `${D}T${h}:00-06:00` });
+  assert.equal(a("10:30").porAclarar.minutos, 0); assert.equal(costoEn(a("10:30"), "p1"), 400); assert.equal(a("11:20").porAclarar.minutos, 80, "si a las once no está en nada, ya es una pregunta");
+});
+test("cambiar_la_regla_en_la_lista_de_reglas_cuenta_desde_hoy", () => {
+  const e = cambiarAjuste({ permitido: true, clave: "descanso_cortes", valor: "aparte", quien: ADM, cuando: `${D}T20:00:00-06:00`, fecha: D, azar: az() }).evento;
+  assert.equal(e.datos.desde, D); assert.equal(descansosDe([e], sumarDias(D, -1)).como, "preguntar"); assert.equal(descansosDe([e], D).como, "aparte");
+  assert.equal(cambiarDescansos({ permitido: false, valor: "aparte", desde: D, quien: ENC, cuando: cap(), fecha: D }).ok, false);
 });

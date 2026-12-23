@@ -26,6 +26,7 @@
 import { nuevoEvento, vigentes, reglasDe, negado } from "./eventos.js";
 import { jornadasDe } from "./checador.js";
 import { sueldoVigente, repartirDinero, multiplicarDinero, sumarDinero, diaDeLaSemana, diaConNombre } from "./calculos.js";
+import { festivoEn } from "./festivos.js";
 
 export const TIPO_ASIGNACION = "asignacion";
 export const TIPO_FIN = "fin_asignacion";
@@ -66,6 +67,7 @@ export const AJUSTES = {
   tolerancia_salida_min: { defecto: 30, minimo: 0, maximo: 240, nombre: "Minutos antes de su horario que alguien puede salir sin que se pida revisar el caso" },
   ind_permiso: { defecto: "actividades", opciones: POLITICA_PERSONAL, nombre: "Costo de personal · Permisos pagados: qué se hace con ese importe" },
   ind_descanso: { defecto: "actividades", opciones: POLITICA_PERSONAL, nombre: "Costo de personal · Descansos pagados: qué se hace con ese importe" },
+  ind_festivo: { defecto: "actividades", opciones: POLITICA_PERSONAL, nombre: "Costo de personal · Días festivos que se descansaron: qué se hace con ese importe" },
   ind_justificada: { defecto: "actividades", opciones: POLITICA_PERSONAL, nombre: "Costo de personal · Ausencias justificadas que se pagan: qué se hace con ese importe" },
   ind_espera: { defecto: "actividades", opciones: POLITICA_PERSONAL, nombre: "Costo de personal · Esperas por instrucciones: qué se hace con ese importe" },
   ind_traslado: { defecto: "actividades", opciones: POLITICA_PERSONAL, nombre: "Costo de personal · Traslados del personal: qué se hace con ese importe" },
@@ -100,6 +102,9 @@ export const AJUSTES = {
   gps_radio_m: { defecto: 300, minimo: 50, maximo: 5000, nombre: "Checar desde el teléfono · qué tan cerca del rancho (metros) cuenta como «en el rancho» (provisional)" },
   gps_precision_m: { defecto: 100, minimo: 10, maximo: 1000, nombre: "Checar desde el teléfono · con qué precisión del GPS (metros) la marca se acepta sin revisar (provisional)" },
   cortes_dia: { defecto: "tres", opciones: { tres: "Tres cortes: 7–10, 10–13 y 14–17", dos: "Dos cortes: 7–12 y 13–17", cuatro: "Cuatro cortes: 7–9:30, 9:30–12, 13–15 y 15–17" }, nombre: "Tabla por cortes · el horario del día (se cambia en la misma tabla)" },
+  // LOS RATOS ENTRE UN CORTE Y OTRO (Migue, 22 dic: 7–10, 11–15 y 16–18:30, dos horas de descanso al día). De fábrica se
+  // pregunta cada día, como siempre. Dicho una vez, cuentan solos desde el día que se diga (`cambiarDescansos`).
+  descanso_cortes: { defecto: "preguntar", desdeUnDia: true, opciones: { preguntar: "Preguntarlo cada día (quedan por aclarar)", con_el_dia: "Siempre son descanso, y lo que se paga en ese rato va con lo que hizo cada quien ese día", aparte: "Siempre son descanso, y lo que se paga en ese rato va aparte (descanso pagado)" }, nombre: "Tabla por cortes · los ratos entre un corte y otro" },
 };
 export function ajusteVigente(eventos, clave) {
   const def = AJUSTES[clave];
@@ -114,6 +119,40 @@ export function leerHorario(valor) {
   if (l.some(([a, b]) => a >= b)) return { ok: false, dice: "Un corte termina antes de empezar: revisa las horas." };
   if (l.some(([a], i) => i > 0 && a < l[i - 1][1])) return { ok: false, dice: "Dos cortes se enciman: cada uno empieza cuando acaba el de antes, o después." };
   return { ok: true, cortes: l.map(([desde, hasta], i) => ({ id: `c${i + 1}`, desde, hasta })) };
+}
+export const JUEGOS_DE_CORTES = {
+  tres: [{ id: "c1", desde: "07:00", hasta: "10:00" }, { id: "c2", desde: "10:00", hasta: "13:00" }, { id: "c3", desde: "14:00", hasta: "17:00" }],
+  dos: [{ id: "c1", desde: "07:00", hasta: "12:00" }, { id: "c2", desde: "13:00", hasta: "17:00" }],
+  cuatro: [{ id: "c1", desde: "07:00", hasta: "09:30" }, { id: "c2", desde: "09:30", hasta: "12:00" }, { id: "c3", desde: "13:00", hasta: "15:00" }, { id: "c4", desde: "15:00", hasta: "17:00" }],
+};
+const corta = (h) => h.replace(/^0/, "").replace(/:00$/, "");
+export const nombreDeCorte = (c) => `${corta(c.desde)}–${corta(c.hasta)}`;
+// La hora de un corte en un día, como marca de tiempo (Zacatecas: UTC−6 todo el año).
+export const instanteDeCorte = (fecha, hhmm) => new Date(`${fecha}T${hhmm}:00-06:00`).toISOString();
+// Una regla que vale DESDE un día: lo último que se dijo, de lo que ya empezó a contar para entonces.
+const dichosDe = (eventos, clave) => vigentes(eventos).filter(e => e.tipo === TIPO_AJUSTE && e.datos?.clave === clave).sort((a, b) => a.cuando.localeCompare(b.cuando) || a.id.localeCompare(b.id));
+const dichoPara = (dichos, fecha) => dichos.filter(e => (e.datos.desde || "") <= fecha).pop() || null;
+// El horario que vale ese día.
+const horarioCon = (dichos, fecha) => {
+  const u = dichoPara(dichos, fecha), escrito = u && !JUEGOS_DE_CORTES[u.datos.valor] ? leerHorario(u.datos.valor) : null;
+  const l = escrito?.ok ? escrito.cortes : JUEGOS_DE_CORTES[u?.datos.valor] || JUEGOS_DE_CORTES.tres;
+  return { cortes: l.map(c => ({ ...c, nombre: nombreDeCorte(c) })), desde: u?.datos.desde || "", por: u?.quien?.nombre || "", deFabrica: !u };
+};
+export const horarioDe = (eventos, fecha = "9999-12-31") => horarioCon(dichosDe(eventos, "cortes_dia"), fecha);
+// LOS DESCANSOS DE ESE DÍA: los ratos entre dos cortes que no se tocan, y qué dijo el rancho de ellos. `como`: "preguntar"
+// (de fábrica), "con_el_dia" (su pago se va con lo que hizo cada quien ese día) o "aparte" (descanso pagado).
+const descansosCon = (horarios, reglas, fecha) => {
+  const u = dichoPara(reglas, fecha), l = horarioCon(horarios, fecha).cortes;
+  return { como: u?.datos.valor || "preguntar", desde: u?.datos.desde || "", por: u?.quien?.nombre || "", ev: u?.id || null,
+    ratos: l.slice(1).map((c, i) => ({ antes: l[i], despues: c })).filter(h => h.antes.hasta < h.despues.desde).map(h => ({ ...h, desde: instanteDeCorte(fecha, h.antes.hasta), hasta: instanteDeCorte(fecha, h.despues.desde) })) };
+};
+export const descansosDe = (eventos, fecha) => descansosCon(dichosDe(eventos, "cortes_dia"), dichosDe(eventos, "descanso_cortes"), fecha);
+// Decirlo una vez. Vale DESDE un día: lo de antes se queda como estaba. Lo que alguien aclare de un rato manda sobre la regla.
+export function cambiarDescansos({ permitido, valor, desde, quien, cuando, fecha, azar }) {
+  { const no = negado(quien, permitido, "Esa regla sólo la cambia un administrador."); if (no) return { ok: false, dice: no }; }
+  if (!AJUSTES.descanso_cortes.opciones[valor]) return { ok: false, dice: "Esa opción no existe." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(desde || "")) return { ok: false, dice: "Falta desde qué día." };
+  return { ok: true, evento: nuevoEvento({ tipo: TIPO_AJUSTE, cuando, fecha, quien, azar, datos: { clave: "descanso_cortes", valor, desde } }) };
 }
 // EL HORARIO DEL DÍA, DESDE UN DÍA (Migue, 22 dic: «la jornada ahorita es de 7 a 10, 11 a 15 y 16 a 18:30»). Cambia por
 // temporada: por eso se escribe y empieza a contar desde una fecha. Los días ya pintados se quedan con sus horas: moverlas
@@ -131,7 +170,8 @@ export function cambiarAjuste({ permitido, clave, valor, quien, cuando, fecha, a
   if (!def) return { ok: false, dice: "Esa regla no existe." };
   { const no = negado(quien, permitido, "Las reglas del rancho sólo las cambia un administrador."); if (no) return { ok: false, dice: no }; }
   if (def.tipo === "fecha") return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(v + "T12:00:00Z").getTime()) ? { ok: true, evento: nuevoEvento({ tipo: TIPO_AJUSTE, cuando, fecha, quien, azar, datos: { clave, valor: v } }) } : { ok: false, dice: "Falta la fecha." };
-  if (def.opciones) return def.opciones[v] ? { ok: true, evento: nuevoEvento({ tipo: TIPO_AJUSTE, cuando, fecha, quien, azar, datos: { clave, valor: v } }) } : { ok: false, dice: "Esa opción no existe." };
+  // Una regla que vale desde un día, cambiada en la lista de reglas, cuenta desde hoy: no reescribe lo que ya pasó.
+  if (def.opciones) return def.opciones[v] ? { ok: true, evento: nuevoEvento({ tipo: TIPO_AJUSTE, cuando, fecha, quien, azar, datos: { clave, valor: v, ...(def.desdeUnDia ? { desde: fecha } : {}) } }) } : { ok: false, dice: "Esa opción no existe." };
   if (!Number.isFinite(v) || v < def.minimo || v > def.maximo) return { ok: false, dice: `Tiene que ser un número entre ${def.minimo} y ${def.maximo}.` };
   return { ok: true, evento: nuevoEvento({ tipo: TIPO_AJUSTE, cuando, fecha, quien, azar, datos: { clave, valor: v } }) };
 }
@@ -280,10 +320,20 @@ export function tramosDeTrabajo(eventos, { desde, hasta, hoy, ahora } = {}) {
   }
   // Las aclaraciones: a cada rato sin asignar se le pone su causa (la más reciente que lo cubra).
   const aclaraciones = vigentes(eventos).filter(e => e.tipo === TIPO_ACLARACION).sort((a, b) => a.capturado.localeCompare(b.capturado));
+  // Y si nadie aclaró ese rato, la regla del rancho para los descansos entre cortes (si la hay). Sólo el descanso COMPLETO,
+  // de un corte al siguiente: así es sólo de quien tiene trabajo antes y después. A quien no volvió, su rato se pregunta.
+  const horarios = dichosDe(eventos, "cortes_dia"), reglas = dichosDe(eventos, "descanso_cortes"), porDia = new Map();
+  const reglaDe = (fecha) => { if (!porDia.has(fecha)) porDia.set(fecha, descansosCon(horarios, reglas, fecha)); return porDia.get(fecha); };
+  const porRegla = (t) => {
+    if (!reglas.length) return false;
+    const r = reglaDe(t.fecha); if (r.como === "preguntar" || !r.ratos.some(h => h.desde === t.desde && (h.hasta === t.hasta || (t.corriendo && t.hasta < h.hasta)))) return false;
+    t.causa = "descanso_autorizado"; t.nota = "Descanso entre cortes, por regla del rancho"; t.evAclaracion = r.ev; t.conElDia = r.como === "con_el_dia";
+    return true;
+  };
   for (const t of tramos) {
     if (tieneDestino(t) || !t.hasta) continue;
     const a = aclaraciones.filter(x => x.datos.trabajadorId === t.trabajadorId && x.fecha === t.fecha && x.datos.desde < t.hasta && x.datos.hasta > t.desde).pop();
-    if (!a) { t.causa = null; continue; }
+    if (!a) { if (!porRegla(t)) t.causa = null; continue; }
     t.causa = a.datos.causa; t.nota = a.datos.nota; t.evAclaracion = a.id;
     if (a.datos.causa === "trabajo_no_registrado") { t.parcelaId = a.datos.parcelaId; t.actividad = a.datos.actividad; t.aclarado = true; }
   }
@@ -304,7 +354,10 @@ export function tramosDeTrabajo(eventos, { desde, hasta, hoy, ahora } = {}) {
 // automática: mientras nadie decida, el día se paga completo y el caso queda
 // "por revisar". La decisión la toma una persona, con nombre y motivo.
 export const TIPO_DECISION = "decision_jornada";
-export const PAGO_DE_JORNADA = { completo: "Se paga el día completo", medio: "Se paga medio día", horas: "Se pagan las horas trabajadas", ninguno: "No se paga ese día" };
+export const PAGO_DE_JORNADA = { completo: "Se paga el día completo", medio: "Se paga medio día", horas: "Se pagan las horas trabajadas", ninguno: "No se paga ese día", festivo: "Trabajó en día festivo: su día y además el doble" };
+// Cuántos de sus días se le pagan. En un festivo de ley, a quien trabaja se le paga su día y además el doble (LFT, art. 75).
+const CUANTOS_DIAS = { completo: 1, medio: 0.5, ninguno: 0, festivo: 3 };
+const vecesSuDia = (dec) => (dec ? CUANTOS_DIAS[dec.datos.pago] ?? 1 : 1);
 // Con la semana ya cerrada no se decide (ni se cancela una decisión) por encima del cierre: se reabre, con motivo y con
 // su permiso, y se vuelve a cerrar. Lo que aun así llegue después (otro teléfono sin señal) sale como diferencia.
 export const SEMANA_CERRADA = "Esa semana ya está cerrada. Para cambiar cómo se paga ese día hay que reabrirla (con motivo) y volver a cerrarla: así el cambio queda con quién lo autorizó.";
@@ -314,6 +367,7 @@ export function decidirJornada({ permitido, trabajadorId, fecha, situacion, pago
   if (!trabajadorId || !fecha) return { ok: false, dice: "Falta decir de quién y de qué día." };
   if (!situacion) return { ok: false, dice: "Falta decir qué pasó." };
   if (!PAGO_DE_JORNADA[pago]) return { ok: false, dice: "Falta decidir cómo se paga ese día." };
+  if (pago === "festivo" && !festivoEn(fecha)) return { ok: false, dice: "Ese día no es de descanso obligatorio. Si se le quiere dar algo más, se registra como bono." };
   if (!String(motivo || "").trim()) return { ok: false, dice: "Falta el porqué de la decisión: queda escrito con tu nombre." };
   if (semanaCerrada) return { ok: false, dice: SEMANA_CERRADA };
   return { ok: true, evento: nuevoEvento({ tipo: TIPO_DECISION, cuando: `${fecha}T12:00:00-06:00`, fecha, capturado: cuando, quien, azar, datos: { trabajadorId, situacion, pago, motivo: String(motivo).trim() } }) };
@@ -373,7 +427,9 @@ export function manoDeObra(eventos, trabajadores, { desde, hasta, hoy, ahora } =
     const t = porId.get(trabajadorId); const mios = dias.get(k) || []; const dest = destajoPorDia.get(k) || [];
     const modalidad = t?.modalidadPago || "dia";
     const v = sueldoVigente(t, fecha);
-    const sabidos = mios.filter(x => x.minutos != null && x.minutos > 0);
+    const sabidos = mios.filter(x => x.minutos != null && x.minutos > 0), dec = decisiones.get(k) || null;
+    // El descanso que la regla manda «con lo que hizo ese día» no pesa en el reparto: su dinero se va con lo demás.
+    const pesos = sabidos.map(x => (x.conElDia ? 0 : x.minutos)); if (!pesos.some(n => n > 0)) sabidos.forEach((x, i) => { pesos[i] = x.minutos; });
     const provisional = mios.some(x => x.corriendo);
     const misPartes = [...dest];
     const evsDe = (x) => [x.evEntrada, x.evSalida, x.evAsignacion, x.evAclaracion, x.evDecision].filter(Boolean);
@@ -384,29 +440,30 @@ export function manoDeObra(eventos, trabajadores, { desde, hasta, hoy, ahora } =
       else if (modalidad === "hora") {
         // El total se calcula una vez (no minuto por minuto, que arrastra centavos) y se reparte.
         const total = Math.round((v.sueldo * 100 / horasJornada) * (sabidos.reduce((n, x) => n + x.minutos, 0) / 60)) / 100;
-        const montos = repartirDinero(total, sabidos.map(x => x.minutos));
+        const montos = repartirDinero(total, pesos);
         sabidos.forEach((x, i) => misPartes.push({ trabajadorId, fecha, parcelaId: x.parcelaId, actividad: x.actividad, modalidad: "hora", minutos: x.minutos, monto: montos[i], evs: evsDe(x), estimado: v.estimado === true, provisional: x.corriendo, ...extra(x) }));
       } else if (sabidos.length > 0) {
         // Pago por día: completo, salvo que una persona haya decidido otra cosa para ESE día.
-        const min = sabidos.reduce((n, x) => n + x.minutos, 0); const dec = decisiones.get(k);
-        const factor = !dec ? 1 : dec.datos.pago === "medio" ? 0.5 : dec.datos.pago === "ninguno" ? 0 : dec.datos.pago === "horas" ? Math.min(1, min / (horasJornada * 60)) : 1;
-        if (!dec && !provisional && min < horasDelDia(fecha) * 60 - tolerancia) salidasPorRevisar.push({ trabajadorId, nombre: t.nombre, fecha, minutos: min, faltaron: Math.round(horasDelDia(fecha) * 60 - min), sueldo: v.sueldo });
+        const min = sabidos.reduce((n, x) => n + x.minutos, 0);
+        const factor = dec?.datos.pago === "horas" ? Math.min(1, min / (horasJornada * 60)) : vecesSuDia(dec);
+        // (En un festivo de ley su día se paga aunque no hubiera venido: no hay nada que revisar por haberse ido antes.)
+        if (!dec && !provisional && !festivoEn(fecha) && min < horasDelDia(fecha) * 60 - tolerancia) salidasPorRevisar.push({ trabajadorId, nombre: t.nombre, fecha, minutos: min, faltaron: Math.round(horasDelDia(fecha) * 60 - min), sueldo: v.sueldo });
         const sueldoDelDia = Math.round(v.sueldo * factor * 100) / 100;
-        const montos = repartirDinero(sueldoDelDia, sabidos.map(x => x.minutos));
+        const montos = repartirDinero(sueldoDelDia, pesos);
         if (dec) sabidos.forEach(x => { x.evDecision = dec.id; });
         sabidos.forEach((x, i) => misPartes.push({ trabajadorId, fecha, parcelaId: x.parcelaId, actividad: x.actividad, modalidad: "dia", minutos: x.minutos, monto: montos[i], evs: evsDe(x), estimado: v.estimado === true, provisional, ...extra(x) }));
       } else {
         // Vino (checó entrada) pero no se sabe cuánto tiempo: su día se devenga, y
         // NO se le carga a ninguna parcela hasta que alguien cierre su jornada.
         // Si una persona ya decidió cómo se paga ese día, vale su decisión («las horas trabajadas» no se saben: queda completo).
-        const dec = decisiones.get(k), factor = dec?.datos.pago === "medio" ? 0.5 : dec?.datos.pago === "ninguno" ? 0 : 1;
+        const factor = vecesSuDia(dec);
         misPartes.push({ trabajadorId, fecha, parcelaId: null, actividad: null, modalidad: "dia", minutos: null, monto: Math.round(v.sueldo * factor * 100) / 100, evs: unicos([...mios.flatMap(evsDe), dec?.id]), estimado: v.estimado === true, provisional: false, sinHoras: true });
       }
       if (dest.length > 0) avisos.push({ clase: "dia_y_destajo", trabajadorId, fecha, dice: "Ese día tiene su pago por día Y un destajo. Si sólo cobra por destajo, hay que decirlo en su ficha." });
     }
     if (misPartes.length === 0) continue;
     partes.push(...misPartes);
-    devengado.push({ trabajadorId, nombre: t?.nombre || "(no está en el catálogo)", fecha, modalidad, monto: sumarDinero(misPartes.map(p => p.monto)),
+    devengado.push({ trabajadorId, nombre: t?.nombre || "(no está en el catálogo)", fecha, modalidad, ...(dec?.datos.pago === "festivo" && modalidad === "dia" ? { festivo: true } : {}), monto: sumarDinero(misPartes.map(p => p.monto)),
       minutos: sabidos.reduce((s, x) => s + x.minutos, 0), origenSueldo: v.origen, estimado: misPartes.some(p => p.estimado), provisional, partes: misPartes });
   }
   const asignado = partes.filter(tieneDestino); const suelto = partes.filter(p => !tieneDestino(p));

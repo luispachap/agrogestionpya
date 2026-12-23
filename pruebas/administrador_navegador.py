@@ -91,6 +91,16 @@ with sync_playwright() as p:
     ir(A, "respaldo"); tx = cuerpo(A)
     caso("restaurar un respaldo no se le ofrece y se dice por qué", "lo abre un superadministrador" in tx and A.get_by_role("button", name="Elegir archivo de respaldo").count() == 0, tx[:900])
     caso("sí puede descargar el respaldo", A.get_by_role("button", name="Descargar respaldo").count() == 1)
+    # ── La copia se recuerda, y bajarla queda anotada (23 dic) ──
+    caso("dice que todavía no hay ninguna copia", "Todavía no se ha guardado ninguna copia" in A.get_by_label("Última copia").inner_text(), A.get_by_label("Última copia").inner_text())
+    A.evaluate("p => window.__agroIr(p)", "home"); A.wait_for_timeout(600); nota = A.get_by_label("Recordatorio de la copia")
+    caso("con una semana de cosas capturadas, el inicio recuerda bajar la copia en un renglón, con «Ahora no»", nota.count() == 1 and nota.bounding_box()["height"] < 90 and nota.get_by_role("button", name="Ahora no").count() == 1, cuerpo(A)[:500])
+    if nota.count(): nota.get_by_text("Bajar una copia").click(); A.wait_for_timeout(900); cierra_tutorial(A)
+    with A.expect_download() as dl: A.get_by_role("button", name="Descargar respaldo").click()
+    A.wait_for_timeout(500)
+    caso("al bajarla queda anotado quién y cuándo, y la pantalla lo dice", dl.value.suggested_filename.startswith("respaldo-agroselectos-") and subio(A) and len(de_tipo("copia_descargada")) == 1 and "es de hoy" in A.get_by_label("Última copia").inner_text() and "ADMIN RANCHO DE PRUEBA" in A.get_by_label("Última copia").inner_text(), [de_tipo("copia_descargada")[:1], A.get_by_label("Última copia").inner_text()])
+    A.evaluate("p => window.__agroIr(p)", "home"); A.wait_for_timeout(600)
+    caso("y el inicio deja de recordarla", A.get_by_label("Recordatorio de la copia").count() == 0)
 
     # ══ 3. El superadministrador sí cierra el mes ══
     ir(S, "reportes"); S.locator(".tab-pill", has_text="Cierre de mes").click(); S.wait_for_timeout(400); S.get_by_label("Mes que se cierra").fill("2026-11"); S.wait_for_timeout(400)

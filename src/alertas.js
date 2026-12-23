@@ -22,12 +22,10 @@ export function genAlertas(data) {
   if (comprasPend.length) al.push({ tipo: "gold", titulo: `${comprasPend.length} compra(s) por aprobar`, desc: String(comprasPend[0].descripcion || "").slice(0, 60), sec: "contabilidad" });
   const externosPend = (data.actividades || []).filter(a => a.estado === "pendiente_aprobacion");
   if (externosPend.length) al.push({ tipo: "gold", titulo: `${externosPend.length} registro(s) de externos por aprobar`, desc: "Revisa y aprueba antes de que cuenten en contabilidad", sec: "aprobacion-externos" });
-  const cp = {};
-  (data.actividadesContables || data.actividades).forEach(a => { cp[a.parcelaId] = (cp[a.parcelaId] || 0) + a.costoTotal; });
-  Object.entries(cp).forEach(([pid, c]) => {
-    const p = data.parcelas.find(x => x.id === pid);
-    if (p && Number(p.hectareas) > 0 && c / p.hectareas > 6000) al.push({ tipo: "blue", titulo: `Costo directo/ha elevado: ${p.nombre}`, desc: `${fmt(c / p.hectareas)}/ha acumulado de costo directo`, sec: "reportes" });
-  });
+  // (Aquí había un aviso de «costo por hectárea elevado» con un tope fijo de $6,000, sin decir de qué cultivo ni de qué
+  // ciclo: con las rayas ya subidas y las hectáreas puestas, 16 parcelas salían «elevadas» el mismo día (23 dic). El ajo
+  // cuesta treinta mil y es lo normal. Qué parcela se sale de lo que gastaron las demás de SU cultivo y SU ciclo lo dice
+  // Reportes → Para decidir (`parcelasCaras`); como aviso, un ciclo a medio camino siempre acusaría a la que se sembró primero.)
   // Alertas inteligentes por siembra
   const hoyStr = today();
   (data.siembras || []).filter(s => s.estado === "activa").forEach(s => {

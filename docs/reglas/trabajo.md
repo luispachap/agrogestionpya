@@ -165,8 +165,14 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
     los días posteriores al primero registrado de esa semana.
   - **La hora de la comida se AVISA al poner las marcas** (`ponerMarcas` en `ElDia.jsx`: `pista`): entre dos cortes que
     no se tocan queda un rato sin pintar, «por aclarar» (un décimo del día de cada quien no llega a ninguna parcela) hasta
-    que alguien toca «La comida (13–14) fue descanso». Sólo avisa; decirlo sigue siendo un toque de una persona. Si debe
-    ser regla del rancho es decisión pendiente (va con los cortes, con Miguel): **no lo aclares solo**.
+    que alguien toca «La comida (13–14) fue descanso». Decirlo es de una persona: **no lo aclares solo**. **Se puede decir
+    UNA vez (23 dic): «13–14: siempre es descanso»** (`cambiarDescansos` → regla `descanso_cortes`: `preguntar` de fábrica ·
+    `con_el_dia` · `aparte`), con el permiso `cambiar_reglas` y desde un día: el lunes de la semana que se está viendo, o hoy
+    si ya está cerrada; lo de antes no se mueve. Con `con_el_dia` el día completo se reparte entre lo que sí se hizo (el
+    descanso pesa $0, como pidió Luis el 22 nov); con `aparte` el rato es costo de personal. **Sólo vale para el descanso
+    ENTERO entre dos cortes, sin destino y sin aclaración propia** (`tramosDeTrabajo`, `t.conElDia`): un rato vacío dentro de
+    un corte, o la mitad del descanso, sigue «por aclarar». Lo que alguien aclaró a mano manda sobre la regla. «Volver a
+    preguntarlo cada día» la quita desde ese día.
   - En un papel que se firma la semana va en palabras: `periodoEnPalabras` («del lunes 7 al domingo 13 de diciembre de
     2026»), en la hoja para firmar y en la ventana del pago. El navegador de semanas de Pagos sigue con la fecha corta.
   - En el recorrido, el reloj de la nube de imitación avanza ANTES que el del teléfono (`avanza`): si no, la app mide
@@ -175,7 +181,11 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
     antes… ese día se paga»; el domingo es raro y va incluido en el salario, sin prima aparte).** Reglas `horas_sabado` y
     `horas_domingo` (6, PROVISIONALES): desde cuántas horas la salida NO se pone a revisar. Sólo eso: el pago sigue siendo
     su día completo, y no cambian las horas adicionales ni el pago por hora (`horasDelDia` en `manoDeObra`).
-  - **Pendiente, y es decisión del rancho**: un día que no se trabajó para nadie (festivo).
+  - **Un día que no se trabajó para nadie (23 dic)**: «No se trabajó: pagarles su día», en la tabla vacía de ese día y en
+    Pagos → Asistencia («El jueves 24 no se trabajó»). Sirve para un festivo y para un día que dio el patrón. Las cuentas y
+    el pago doble de quien sí vino están en `docs/reglas/pagos.md`, «El día festivo».
+  - **El motivo de poner las marcas a mano** propone el último que sirvió, nunca uno de prueba (`ultimoMotivoDeMarcas` ignora
+    «Prueba», «x» y los de una letra); de entrada, «Todavía no se checa en el rancho».
   - **PAGAR A TODOS Y LA LISTA FIRMADA (Luis, 7 dic: «la mayoría en parte con dispersión por transferencia, pero todos
     tienen efectivo»; «la lista de raya firmada sí sirve como comprobante… los recibos de nómina no los firman, firman la
     lista»).** Pagos al personal → «Pagar a todos» (`propuestaDePagos`, `registrarPagosDeTodos` en `pagos.js`,

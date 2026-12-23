@@ -7,6 +7,7 @@ import { useState, useRef, useEffect } from "react";
 import { estadoDeCompra, posibleDuplicado, esParaAlmacen } from "../compras.js";
 import { NOMBRE_DE_FLUJO, DESTINOS_DE_INSUMO, insumosPorClasificar, comprasQuizaDobles } from "../resultado.js";
 import { pendientesDeCaja } from "../caja.js";
+import { gastoDeMaquina } from "../equipos.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, saldoCredito, vivos } from "../calculos";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
@@ -300,8 +301,11 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
               <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>Estos gastos dicen «insumos» y nadie ha dicho qué pasó con ellos. No se supone que entraron al almacén: mientras tanto no cuentan como gasto ni como inventario (en el flujo sí, porque el dinero ya salió). Di qué fue cada uno.</div>
               {insumosPorClasificar(data.egresos).slice(0, 30).map(e => <div key={e.id} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
                 <div className="text-sm">{e.concepto || "Gasto de insumos"} · <b>{fmt(e.monto)}</b><div className="text-xs text-muted">{e.fecha}{e.proveedor ? ` · ${e.proveedor}` : ""}{e.registradoPor?.nombre ? ` · lo capturó ${e.registradoPor.nombre}` : ""}</div></div>
-                <select className="inp" aria-label={`Qué fue ${e.concepto || "este gasto"}`} value="" onChange={ev => ev.target.value && upd("egresos", { ...e, destinoInsumo: ev.target.value, clasificadoPor: { id: session.id, nombre: session.nombre || "", fecha: today() } })}>
+                <select className="inp" aria-label={`Qué fue ${e.concepto || "este gasto"}`} value="" onChange={ev => { const v = ev.target.value; if (!v) return; const clasificadoPor = { id: session.id, nombre: session.nombre || "", fecha: today() };
+                  if (v.startsWith("m:")) { const g = gastoDeMaquina(e, (data.maquinaria || []).find(m => m.id === v.slice(2))); avisar(g.dice); if (g.ok) upd("egresos", { ...g.egreso, clasificadoPor }); return; }
+                  upd("egresos", { ...e, destinoInsumo: v, clasificadoPor }); }}>
                   <option value="">¿Qué pasó con esto?</option>{Object.entries(DESTINOS_DE_INSUMO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  {(data.maquinaria || []).length > 0 && <optgroup label="Fue para una máquina o vehículo">{(data.maquinaria || []).map(m => <option key={m.id} value={`m:${m.id}`}>{m.nombre}</option>)}</optgroup>}
                 </select>
               </div>)}
               <div className="text-xs text-muted" style={{ marginTop: 6 }}>Si entró al almacén, además hay que darle entrada ahí (con su cantidad) para que la existencia y el costo promedio lo sepan. Si fue para una parcela o un vehículo en particular, corrígelo en el gasto.</div>

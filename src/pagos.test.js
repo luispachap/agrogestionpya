@@ -57,6 +57,7 @@ test("quien_tiene_permiso_de_no_venir_los_sabados_no_aparece_con_falta_el_sabado
 // ── Salidas anticipadas: no hay descuento automático ──
 const ENT = (t, fecha, hora) => marcar({ eventos: [], trabajador: t, via: "pin", ahora: c(fecha, hora), fecha, quien: ENC, azar: az() });
 test("salir_antes_no_descuenta_nada_solo_queda_por_revisar_y_la_decision_la_toma_una_persona", () => {
+  const L = "2026-11-17";   // martes: el lunes 16 de noviembre es festivo de ley y ahí no se revisa una salida
   let evs = [];
   const m1 = marcar({ eventos: evs, trabajador: ANA, via: "pin", ahora: c(L, "07:00"), fecha: L, quien: ENC, azar: az() }); evs = [...evs, m1.evento];
   evs = [...evs, asignar({ trabajadorIds: ["t-ana"], parcelaId: "p7", actividad: "Riego", desde: c(L, "07:00"), fecha: L, quien: ENC, azar: az() }).evento];
@@ -290,7 +291,8 @@ test("la_hoja_de_la_semana_dice_lo_que_debia_al_cierre_y_lo_que_se_le_presto_esa
 });
 
 test("el_sabado_salir_a_las_tres_es_dia_completo_y_no_se_pone_a_revisar_y_entre_semana_si", () => {
-  // Luis, 7 dic: el sábado se trabaja hasta las 3 más o menos y se paga ese día. S = sábado 21, L = lunes 16.
+  // Luis, 7 dic: el sábado se trabaja hasta las 3 más o menos y se paga ese día. S = sábado 21, L = martes 17 (el lunes 16 es festivo de ley).
+  const L = "2026-11-17";
   const dia = (fecha, sale) => {
     let evs = [];
     const m1 = marcar({ eventos: evs, trabajador: ANA, via: "pin", ahora: c(fecha, "08:00"), fecha, quien: ENC, azar: az() }); evs = [...evs, m1.evento];

@@ -37,7 +37,7 @@ def gente(pg, lista):
         if i > 0: pg.get_by_role("button", name="Agregar persona").click()
         pg.get_by_label(f"Nombre {i + 1}").fill(nombre)
         if valor is not None: pg.locator(".dj-fila").nth(i).locator("input[type=number]").fill(str(valor))
-tarjeta = lambda pg, nombre: pg.locator(".card", has_text=nombre).first
+tarjeta = lambda pg, nombre: pg.locator(".card:not([aria-label^='Día festivo'])", has_text=nombre).first      # el lunes 16 de noviembre es festivo: su tarjeta también trae los nombres
 modal = lambda pg: pg.locator(".modal-sheet")
 
 with sync_playwright() as p:
@@ -91,7 +91,7 @@ with sync_playwright() as p:
     pg.get_by_label("Qué fue").select_option("falta"); modal(pg).get_by_role("button", name="Guardar").click(); pg.wait_for_timeout(400)
     tab(pg, "Planta")
     beto = tarjeta(pg, "BETO DE PRUEBA").inner_text()
-    caso("el permiso autorizado se paga y la falta no: a Beto le corresponden $400", "$400" in beto and "1 de permiso, descanso o vacaciones" in beto and "1 sin pago" in beto, beto[:160].replace("\n", " | "))
+    caso("el permiso autorizado se paga y la falta no: a Beto le corresponden $400", "$400" in beto and "1 de permiso ·" in beto and "1 sin pago" in beto, beto[:160].replace("\n", " | "))
     tab(pg, "Asistencia")
     pg.locator(".card", has_text="Ausencias de la semana").get_by_role("button", name="Justificar").click()
     pg.get_by_label("Justificación").fill("TRAJO RECETA DE PRUEBA"); pg.get_by_label("Quién la aceptó").fill("MIGUE DE PRUEBA"); pg.get_by_label("Se paga el día").select_option("si")
