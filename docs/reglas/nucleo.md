@@ -2,13 +2,16 @@
 
 Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una regla nueva del área se escribe aquí.
 
-- **YA NO ES UN SOLO ARCHIVO (1 dic; `docs/PARTIR-APP.md`).** `src/App.jsx` (~5,000 líneas) es el NÚCLEO: la entrada,
-  `AppInner` (datos, sincronización, sesión, qué pantalla se pinta), los inicios de cada perfil y las capturas de la
-  gente de campo (lo que tiene que abrir siempre). Lo demás:
+- **YA NO ES UN SOLO ARCHIVO (1 dic; `docs/PARTIR-APP.md`).** `src/App.jsx` (~1,600 líneas) es el NÚCLEO:
+  `AppInner` (datos, sincronización, sesión, qué pantalla se pinta) y el registro de pantallas. Lo demás:
+  - **`src/partes/*.jsx`** (22 dic): lo que tiene que abrir SIEMPRE y va en el arranque: `entrada`, `inicios`, `menu`, `campo`
+    (trabajador, cuadrilla, externo), `checar`, `comoVamos`, `avisosDeLaApp`. Nada de ahí importa de `App.jsx`.
+  - **`src/normalizar.js`** (`normalizeData`): junta lo capturado con lo calculado. Sin pantallas: se prueba directo
+    (`cuentasQueCuadran.test.js`). **`src/alertas.js`** (`genAlertas`) y **`src/inicial.js`** (`INITIAL`, `today`, `quienesChecan`).
   - **`src/piezas.jsx`**: lo que usan dos o más pantallas (botones de cancelar, `Foto`, avisos, `INITIAL`,
     `TABLAS_NUBE`, `puedeOp`, estibas, siembras…). No depende de ninguna pantalla. Los permisos de la sesión se cambian
     con `ponerPermisos` y se leen con `permisosVivos` (una variable no se reasigna desde otro archivo).
-  - **`src/pantallas/<Pantalla>.jsx`** (53): cada pantalla pesada con lo que SÓLO ella usa, `export default`.
+  - **`src/pantallas/<Pantalla>.jsx`** (58): cada pantalla pesada con lo que SÓLO ella usa, `export default`.
     **Se bajan hasta que se abren** (`src/perezosa.jsx`: `perezosa(nombre, () => import(…), [páginas])` en `App.jsx`).
     A los 4 s de entrar con señal se bajan solas las que ESE perfil puede abrir (`precargar(PANTALLAS_DE[rol])`) y
     quedan guardadas (el trabajador de servicio guarda `/assets/`); abrir una por primera vez sin señal lo dice
@@ -240,3 +243,10 @@ teléfonos son pruebas. La operación arranca SIN registros de antes
 - **Los datos de prueba no tocan producción**, y una vista previa nunca lleva
   las llaves del proyecto de producción.
 - `respaldos/` no se sube al repositorio: trae nombres de personas.
+
+**Vite 8 (22 dic).** Se subió por un aviso de seguridad. Tres cosas que no se quitan de `vite.config.js` ni de `pruebas/todo.sh`:
+`build.target` fijo en Chrome 87 / Safari 14 (por omisión Vite 8 ya sólo compila para navegadores recientes y un teléfono viejo
+del rancho dejaría de abrir la app); `--bypass-lock` y `CACHE_VITE` en la batería (dos servidores a la vez). La app arranca con
+varios archivos en vez de uno: el trabajador de servicio guarda todos los que nombra la portada. React se quedó en 18 (el 19
+pesa más y no quita ningún aviso) y `pdfjs-dist` en 4 (el 6 pide navegadores más nuevos). `overrides` de `sharp` y `tar`: los trae
+la librería de voz, la app no los usa en el navegador, pero sus versiones viejas tenían avisos.

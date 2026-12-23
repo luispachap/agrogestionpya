@@ -1,0 +1,145 @@
+// LOS AVISOS DEL INICIO que salen de los datos (existencias, créditos por vencer, préstamos…). Salió de App.jsx el 22 dic, tal cual.
+import { fmt, fmtN, sumarDinero, saldoCredito, diasParaVencer, vivos, nivelDeExistencia } from "./calculos";
+import { ventanasDeSeguridad } from "./lectura.js";
+import { today, nombreSiembra, siembraActiva, reporteSiembra } from "./piezas.jsx";
+
+export function genAlertas(data) {
+  const al = [];
+  data.inventario.forEach(i => {
+    const nivel = nivelDeExistencia(i);
+    if (nivel === "negativo") al.push({ tipo: "red", titulo: `Existencia en negativo: ${i.nombre}`, desc: `${fmtN(i.existencia)} ${i.unidad}: salió más de lo que entró (falta explicar)`, sec: "inventario" });
+    else if (nivel === "critico") al.push({ tipo: "red", titulo: `Stock crítico: ${i.nombre}`, desc: `${fmtN(i.existencia)} ${i.unidad} (mín: ${fmtN(i.minimo)})`, sec: "inventario" });
+    else if (nivel === "bajo") al.push({ tipo: "gold", titulo: `Stock bajo: ${i.nombre}`, desc: `${fmtN(i.existencia)} ${i.unidad}`, sec: "inventario" });
+  });
+  const pend = data.incidencias.filter(i => i.estado === "pendiente");
+  if (pend.length) al.push({ tipo: "gold", titulo: `${pend.length} incidencia(s) pendiente(s)`, desc: String(pend[0].desc || pend[0].descripcion || "").slice(0, 60), sec: "equipo" });
+  const comprasPend = (data.compras || []).filter(c => c.estado === "pendiente");
+  if (comprasPend.length) al.push({ tipo: "gold", titulo: `${comprasPend.length} compra(s) por aprobar`, desc: String(comprasPend[0].descripcion || "").slice(0, 60), sec: "contabilidad" });
+  const externosPend = (data.actividades || []).filter(a => a.estado === "pendiente_aprobacion");
+  if (externosPend.length) al.push({ tipo: "gold", titulo: `${externosPend.length} registro(s) de externos por aprobar`, desc: "Revisa y aprueba antes de que cuenten en contabilidad", sec: "aprobacion-externos" });
+  const cp = {};
+  (data.actividadesContables || data.actividades).forEach(a => { cp[a.parcelaId] = (cp[a.parcelaId] || 0) + a.costoTotal; });
+  Object.entries(cp).forEach(([pid, c]) => {
+    const p = data.parcelas.find(x => x.id === pid);
+    if (p && Number(p.hectareas) > 0 && c / p.hectareas > 6000) al.push({ tipo: "blue", titulo: `Costo directo/ha elevado: ${p.nombre}`, desc: `${fmt(c / p.hectareas)}/ha acumulado de costo directo`, sec: "reportes" });
+  });
+  // Alertas inteligentes por siembra
+  const hoyStr = today();
+  (data.siembras || []).filter(s => s.estado === "activa").forEach(s => {
+    const p = data.parcelas.find(x => x.id === s.parcelaId);
+    if (!p) return;
+    // Presupuesto excedido o cerca
+    if (s.presupuesto > 0) {
+      const r = reporteSiembra(data, s.id);
+      if (r && r.avancePresupuesto > 100) al.push({ tipo: "red", titulo: `Presupuesto excedido: ${nombreSiembra(s)}`, desc: `Gastado ${fmt(r.total)} de ${fmt(s.presupuesto)}`, sec: "calendario" });
+      else if (r && r.avancePresupuesto > 85) al.push({ tipo: "gold", titulo: `Presupuesto casi agotado: ${nombreSiembra(s)}`, desc: `${Math.round(r.avancePresupuesto)}% usado`, sec: "calendario" });
+    }
+    // Parcela sin actividad en 20+ días
+    const actsP = (data.actividades || []).filter(a => a.parcelaId === s.parcelaId);
+    if (actsP.length > 0) {
+      const ultimaFecha = actsP.map(a => a.fecha).sort().pop();
+      const dias = Math.floor((new Date(hoyStr) - new Date(ultimaFecha)) / 86400000);
+      if (dias > 20) al.push({ tipo: "gold", titulo: `Sin actividad reciente: ${p.nombre}`, desc: `${dias} días desde la última actividad`, sec: "calendario" });
+    }
+    // Cosecha estimada próxima (dentro de 14 días) sin registrar
+    if (s.fechaCosechaEstimada) {
+      const diasCosecha = Math.floor((new Date(s.fechaCosechaEstimada) - new Date(hoyStr)) / 86400000);
+      if (diasCosecha >= 0 && diasCosecha <= 14) al.push({ tipo: "blue", titulo: `Cosecha próxima: ${nombreSiembra(s)}`, desc: `Estimada en ${diasCosecha} día(s)`, sec: "calendario" });
+    }
+  });
+  // Créditos próximos a vencer (con cosecha comprometida cuya siembra ya se cosechó)
+  vivos(data.creditos).filter(c => c.estado === "activo").forEach(cr => {
+    const { saldo } = saldoCredito(cr);
+    if (saldo > 0 && cr.formaPago === "cosecha" && cr.parcelaId) {
+      const sa = siembraActiva(data, cr.parcelaId);
+      if (sa && sa.fechaCosechaReal) al.push({ tipo: "gold", titulo: "Crédito por pagar con cosecha", desc: `Saldo ${fmt(saldo)} — la cosecha ya se realizó`, sec: "proveedores" });
+    }
+  });
+  // Créditos por su FECHA DE VENCIMIENTO. El fertilizante a 90 días de marzo
+  // se descubría vencido cuando el proveedor cortaba el crédito a media
+  // aplicación; ahora avisa 15 días antes y sigue avisando después.
+  {
+    const conSaldo = vivos(data.creditos).filter(c => c.estado === "activo" && saldoCredito(c).saldo > 0);
+    const vencidos = conSaldo.filter(c => (diasParaVencer(c, hoyStr) ?? 1) < 0);
+    const porVencer = conSaldo.filter(c => { const d = diasParaVencer(c, hoyStr); return d !== null && d >= 0 && d <= 15; });
+    const sinFecha = conSaldo.filter(c => diasParaVencer(c, hoyStr) === null);
+    if (vencidos.length > 0) {
+      const masViejo = vencidos.reduce((a, b) => (diasParaVencer(a, hoyStr) <= diasParaVencer(b, hoyStr) ? a : b));
+      al.push({
+        tipo: "red", titulo: `${vencidos.length} crédito(s) vencidos`,
+        desc: `${fmt(sumarDinero(vencidos.map(c => saldoCredito(c).saldo)))} — el más viejo lleva ${-diasParaVencer(masViejo, hoyStr)} días`,
+        sec: "proveedores",
+      });
+    }
+    if (porVencer.length > 0) {
+      al.push({
+        tipo: "gold", titulo: `${porVencer.length} crédito(s) vencen en 15 días o menos`,
+        desc: `${fmt(sumarDinero(porVencer.map(c => saldoCredito(c).saldo)))} por pagar`,
+        sec: "proveedores",
+      });
+    }
+    // Esto NO es una alarma de dinero: es que falta un dato. Se dice aparte
+    // para no confundir "no sé cuándo vence" con "está al corriente".
+    if (sinFecha.length > 0) {
+      al.push({
+        tipo: "blue", titulo: `${sinFecha.length} crédito(s) sin fecha de vencimiento`,
+        desc: `${fmt(sumarDinero(sinFecha.map(c => saldoCredito(c).saldo)))} de saldo del que no se sabe cuándo vence`,
+        sec: "proveedores",
+      });
+    }
+  }
+  // REENTRADA Y CARENCIA. Esto es seguridad de personas, no un dato más:
+  // entrar a una parcela recién aplicada hace daño, y vender ajo antes de que
+  // pase la carencia le llega al cliente. Va en rojo y hasta arriba.
+  {
+    const v = ventanasDeSeguridad({ aplicaciones: data.aplicaciones, inventario: data.inventario, hoy: hoyStr });
+    const nombreP = id => (data.parcelas || []).find(p => p.id === id)?.nombre || "una parcela";
+    for (const f of v.noEntrar) {
+      al.push({ tipo: "red", seguridad: true, titulo: `No entrar a ${nombreP(f.parcelaId)}`, desc: f.entrada.dice, sec: "parcelas" });
+    }
+    for (const f of v.noCortar) {
+      al.push({ tipo: "gold", seguridad: true, titulo: `No cortar en ${nombreP(f.parcelaId)}`, desc: f.corte.dice, sec: "parcelas" });
+    }
+    // Lo que NO se sabe va aparte: no es una alarma de peligro, es una alarma
+    // de dato faltante. Confundirlas enseña a ignorar las dos.
+    if (v.sinDato.length > 0) {
+      const productos = [...new Set(v.sinDato.map(f => f.producto))];
+      al.push({
+        tipo: "blue",
+        titulo: `${productos.length} producto(s) sin reentrada ni carencia capturadas`,
+        desc: `${productos.join(", ")}. No se sabe cuándo se puede entrar ni cortar — que NO es lo mismo que decir que ya se puede. Está en la etiqueta del envase.`,
+        sec: "inventario",
+      });
+    }
+  }
+  // (Aquí había un aviso rojo de «PINs de fábrica activos». Ya no existe ningún PIN de fábrica —sin PIN propio no se
+  // entra por PIN, se entra con cuenta—, así que el aviso era una falsa alarma y las falsas alarmas enseñan a ignorarlas.)
+  // Asistencias sin actividad (vino pero su costo no está aplicado), últimos 14 días
+  const hace14 = (() => { const d = new Date(hoyStr + "T12:00:00"); d.setDate(d.getDate() - 14); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+  const actKeys = new Set();
+  (data.actividades || []).forEach(a => { if (a.registradoPor?.id && a.fecha) actKeys.add(`${a.registradoPor.id}|${a.fecha}`); });
+  const sinAct = (data.asistencia || []).filter(a =>
+    a.presente && a.fecha >= hace14 && a.fecha <= hoyStr && !actKeys.has(`${a.trabajadorId}|${a.fecha}`)).length;
+  if (sinAct > 0) {
+    al.push({
+      tipo: "gold",
+      titulo: `${sinAct} día${sinAct > 1 ? "s" : ""} de trabajadores sin registrar`,
+      desc: "Vinieron, pero esos días no entran a su raya · captúralos en Pase de lista",
+      sec: "pase-lista",
+    });
+  }
+  // Dinero en la calle: embarques a cliente pendientes de cobro
+  const pendCobro = (data.embarques || []).filter(e => e.tipo === "cliente" && e.estadoCobro === "pendiente");
+  if (pendCobro.length > 0) {
+    const kg = pendCobro.reduce((sm, e) => sm + (e.totalNeto || 0), 0);
+    const masViejo = pendCobro.map(e => e.fecha).filter(Boolean).sort()[0];
+    const dias = masViejo ? Math.floor((new Date(hoyStr) - new Date(masViejo)) / 86400000) : 0;
+    al.push({
+      tipo: dias > 30 ? "red" : "gold",
+      titulo: `${pendCobro.length} embarque${pendCobro.length > 1 ? "s" : ""} sin cobrar`,
+      desc: `${fmtN(kg)} kg en consignación${dias > 0 ? ` · el más antiguo lleva ${dias} días` : ""}`,
+      sec: "consignaciones",
+    });
+  }
+  return al;
+}

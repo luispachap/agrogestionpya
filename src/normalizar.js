@@ -1,0 +1,237 @@
+// LO GUARDADO, LISTO PARA USARSE: junta lo que se capturó con lo que se CALCULA (mano de obra, almacén, raya, prestaciones, indirectos…).
+// Salió de App.jsx el 22 dic, tal cual. No escribe nada: se calcula cada vez que cambian los datos.
+import { conLoRecalculado } from "./integridad.js";
+import { sinValidar } from "./eventos.js";
+import { manoDeObra, actividadesDeManoDeObra, unaSolaManoDeObra, ajusteVigente } from "./cuadrillas.js";
+import { renglonesDelHistorico } from "./historicoLotes.js";
+import { costoDeLaRaya, manoDeObraDeLaApp, personasDeRayaLigadas, dispersionesDeRaya } from "./costoRaya.js";
+import { dispersadoDeLaLista } from "./listaNomina.js";
+import { catalogoDeClaves, ligasDeParcelas } from "./claves.js";
+import { costoDeCuadrillas, actividadesDeCuadrillas, unaSolaFuente } from "./eventuales.js";
+import { ajustesDeValuacion, estadoDelAlmacen, actividadesDeAlmacen, salidasParaPrediccion, conExistenciaReal } from "./movimientos.js";
+import { vehiculosPorMes, fuenteVehiculos, consumosConAjustes } from "./vehiculos.js";
+import { juntarFuentes } from "./indirectos.js";
+import { ausenciasDe, saldosDePrestamos, T_ABONO } from "./pagos.js";
+import { baseDePersonas, pagadoSinActividad, fuentePersonal, fuentePrestaciones, fuenteBajas, fuenteBonos, fuenteSocios } from "./personal.js";
+import { renglonesDeSocios } from "./cuentaSocios.js";
+import {
+  T_DETERMINADA, T_PAGO_PRESTACION, cuentaDe as cuentaDePrestaciones, renglonesAlCosto, determinadasRepetidas, T_SALDO_INICIAL, remuneracionesDe,
+  condicionesDe
+} from "./prestaciones.js";
+import { prestamosDe } from "./prestamos.js";
+import { bonosDe, renglonesDeBonos } from "./bonos.js";
+import { T_BAJA, T_PAGO_BAJA, bajasDe, pagosDeBaja, renglonesDeBajas } from "./bajas.js";
+import { fechaLocal, vivos, calcularCostoManoObra, sueldoVigente, juntarLotes } from "./calculos.js";
+import { INITIAL, today, quienesChecan } from "./inicial.js";
+
+const CLASES_DE_COSTO_RAYA = new Set(["raya", "raya_pago"]);
+
+/* ════════════ APP ROOT ════════════ */
+// Normaliza los datos guardados: garantiza que todas las colecciones existan
+// como arreglos y siembra las del perfil Encargado la primera vez.
+export function normalizeData(d) {
+  const fix = { ...(d && typeof d === "object" ? d : {}) };
+  Object.keys(INITIAL).forEach(k => {
+    if (!Array.isArray(fix[k])) fix[k] = [];
+  });
+  if (!fix._seed_encargado) {
+    ["encargados", "tareas", "prestamos", "cajachica"].forEach(k => {
+      if (!Array.isArray(fix[k]) || fix[k].length === 0) fix[k] = INITIAL[k];
+    });
+    fix._seed_encargado = true;
+  }
+  if (!fix._seed_proveedores) {
+    ["proveedores", "creditos"].forEach(k => {
+      if (!Array.isArray(fix[k]) || fix[k].length === 0) fix[k] = INITIAL[k];
+    });
+    fix._seed_proveedores = true;
+  }
+  if (!fix._seed_ciclos) {
+    if (!Array.isArray(fix.ciclos) || fix.ciclos.length === 0) fix.ciclos = INITIAL.ciclos;
+    fix._seed_ciclos = true;
+  }
+  if (!fix._seed_cultivos) {
+    if (!Array.isArray(fix.cultivos) || fix.cultivos.length === 0) fix.cultivos = INITIAL.cultivos;
+    fix._seed_cultivos = true;
+  }
+  if (!fix._seed_siembras) {
+    // Si no hay siembras, crear una "siembra histórica" por cada parcela
+    // para no perder las actividades y costos ya registrados.
+    if (!Array.isArray(fix.siembras) || fix.siembras.length === 0) {
+      const semb = [];
+      (fix.parcelas || []).forEach(p => {
+        const acts = (fix.actividades || []).filter(a => a.parcelaId === p.id);
+        if (acts.length === 0) return; // No crear siembra si no hay actividades registradas
+        const fechas = acts.map(a => a.fecha).filter(Boolean).sort();
+        const cul = (fix.cultivos || []).find(c => c.nombre === p.cultivo);
+        const fSiembra = fechas[0] || "2024-01-01";
+        const fCosecha = fechas[fechas.length - 1] || today();
+        semb.push({
+          id: `si_hist_${p.id}`, parcelaId: p.id, cultivoId: cul?.id || "",
+          cultivoNombre: p.cultivo || "Cultivo", fechaSiembra: fSiembra,
+          fechaCosechaEstimada: fCosecha, fechaCosechaReal: "", estado: "activa",
+          presupuesto: 0, notas: "Ciclo histórico (creado automáticamente al actualizar la app)",
+        });
+      });
+      fix.siembras = semb;
+    }
+    fix._seed_siembras = true;
+  }
+  if (!fix._seed_agronomos) {
+    if (!Array.isArray(fix.agronomos) || fix.agronomos.length === 0) fix.agronomos = INITIAL.agronomos;
+    fix._seed_agronomos = true;
+  }
+  if (!fix._seed_trabajadores_reales) {
+    if (!Array.isArray(fix.trabajadores) || fix.trabajadores.length === 0) fix.trabajadores = INITIAL.trabajadores;
+    fix._seed_trabajadores_reales = true;
+  }
+  if (!fix._seed_parcelas_reales) {
+    if (!Array.isArray(fix.ranchos) || fix.ranchos.length === 0) fix.ranchos = INITIAL.ranchos;
+    if (!Array.isArray(fix.parcelas) || fix.parcelas.length === 0) fix.parcelas = INITIAL.parcelas;
+    fix._seed_parcelas_reales = true;
+  }
+  // Blindaje de arreglos anidados que los componentes recorren con .map
+  (fix.parcelas || []).forEach(p => {
+    if (!Array.isArray(p.cicloFenologico)) p.cicloFenologico = [];
+    if (p.ubicacionId === undefined) p.ubicacionId = "";
+  });
+  (fix.cultivos || []).forEach(c => { if (!Array.isArray(c.fenologia)) c.fenologia = []; });
+  (fix.cosechas || []).forEach(c => {
+    if (!Array.isArray(c.registros)) c.registros = [];
+    if (!Array.isArray(c.ajustes)) c.ajustes = [];
+    if (!Array.isArray(c.usosSemilla)) c.usosSemilla = [];
+  });
+  (fix.creditos || []).forEach(c => { if (!Array.isArray(c.abonos)) c.abonos = []; });
+  (fix.actividades || []).forEach(a => { if (!Array.isArray(a.insumos)) a.insumos = []; });
+  (fix.compras || []).forEach(c => { if (!Array.isArray(c.items)) c.items = []; });
+  (fix.aplicaciones || []).forEach(a => { if (!Array.isArray(a.productos)) a.productos = []; });
+  if (!Array.isArray(fix.envios_bodega)) fix.envios_bodega = [];
+  if (!Array.isArray(fix.embarques)) fix.embarques = [];
+  if (!Array.isArray(fix.terminados)) fix.terminados = [];
+  fix.terminados = juntarLotes(fix.terminados);
+  if (!Array.isArray(fix.corridas)) fix.corridas = [];
+  if (!Array.isArray(fix.estibas)) fix.estibas = [];
+  if (!Array.isArray(fix.externos)) fix.externos = [];
+  // Vista contable: solo actividades aprobadas o sin estado (planta/cuadrilla legacy)
+  // Lo dicho manda sobre lo calculado (src/integridad.js): si una pantalla guardó mal un importe, aquí se rehace
+  // con lo que se dijo; lo guardado se queda como evidencia y lo que no cuadraba sale en `calculosQueNoCuadran`.
+  const __rehecho = conLoRecalculado((fix.actividades || []).filter(a => !a.estado || a.estado === "aprobado"));
+  fix.calculosQueNoCuadran = __rehecho.noCuadran;
+  const actsBase = __rehecho.actividades;
+  // Calcular el costo de mano de obra en vivo usando la fórmula:
+  // sueldoDiario / horasTotalesDelDia × horasEnEstaActividad
+  // Sin tocar el campo costoMO original — si la actividad ya lo tenía guardado, se respeta.
+  const { desglosePorParcela: __mo } = calcularCostoManoObra(actsBase, fix.trabajadores || [], { horasJornada: ajusteVigente(Array.isArray(fix.eventos) ? fix.eventos : [], "horas_jornada").valor });
+  // Indexar el desglose por actividadId para enriquecer cada actividad
+  const moPorActividad = {};
+  Object.values(__mo).forEach(lista => {
+    lista.forEach(d => {
+      if (d.actividadId) moPorActividad[d.actividadId] = (moPorActividad[d.actividadId] || 0) + d.costo;
+    });
+  });
+  fix.actividadesContables = actsBase.map(a => {
+    const moCalculado = moPorActividad[a.id];
+    if (moCalculado !== undefined) {
+      // Cálculo en vivo siempre tiene prioridad sobre cualquier costoMO guardado.
+      // Recalcula costoTotal restando el costoMO viejo y sumando el nuevo.
+      const moViejo = a.costoMO || 0;
+      const totalAjustado = (a.costoTotal || 0) - moViejo + moCalculado;
+      return { ...a, costoMO: moCalculado, costoTotal: totalAjustado };
+    }
+    return a;
+  });
+  // La mano de obra que sale de los EVENTOS (checador + cuadrillas) entra a los
+  // mismos reportes de siempre, sin que nadie la teclee como actividad. No se
+  // guarda: se calcula cada vez. Lo que no tiene parcela NO entra aquí.
+  if (!Array.isArray(fix.eventos)) fix.eventos = [];
+  const __moEv = manoDeObra(fix.eventos, quienesChecan(fix), { hoy: fechaLocal(), ahora: new Date().toISOString() });
+  fix.manoDeObraEventos = __moEv;
+  // UNA SOLA FUENTE. Mientras existan las capturas de antes (la cuadrilla con su
+  // PIN, la actividad tecleada a mano), el dinero de un día sale de un solo
+  // lado: si ese día ya está en los eventos, lo tecleado NO cuenta su mano de
+  // obra. No es un aviso, es la cuenta — y sale igual aunque las dos capturas
+  // se hayan hecho sin señal en aparatos distintos.
+  const __unaCq = unaSolaFuente(fix.actividadesContables, fix.eventos);
+  const __unaMo = unaSolaManoDeObra(__unaCq.actividades, __moEv.partes);
+  fix.noContado = { cuadrillas: __unaCq.sustituidas, totalCuadrillas: __unaCq.total, planta: __unaMo.cuantas, totalPlanta: __unaMo.total };
+  fix.actividadesContables = __unaMo.actividades.concat(actividadesDeManoDeObra(__moEv.partes, fix.trabajadores || []));
+  // Y lo de las cuadrillas eventuales: lo que cobró cada persona y el flete externo ya repartido.
+  const __cq = costoDeCuadrillas(fix.eventos, { criterioFlete: ajusteVigente(fix.eventos, "criterio_flete").valor });
+  fix.actividadesContables = fix.actividadesContables.concat(actividadesDeCuadrillas(__cq.partes));
+  // El almacén: lo que movieron los eventos se le suma a la existencia al
+  // enseñarla (no se guarda dos veces), y el costo nace en el CONSUMO, no al sacar.
+  // La existencia se CALCULA de los movimientos; el número del catálogo es sólo el punto de partida.
+  const __alm = estadoDelAlmacen(fix.eventos, fix.inventario);
+  fix.almacen = __alm;
+  fix.inventario = conExistenciaReal(fix.inventario, __alm);
+  fix.salidasInv = (fix.entradas_inv || []).concat(salidasParaPrediccion(__alm));
+  fix.actividadesContables = fix.actividadesContables.concat(actividadesDeAlmacen(__alm.consumos));
+  // LA RAYA HISTÓRICA AL COSTO (Luis, 10 dic; src/costoRaya.js): lo PAGADO cada semana en la raya importada se reparte
+  // entre los días de esa persona y cada día va a su parcela (y así a su ciclo), a la bodega de su cultivo o a general. Lo
+  // que no se puede ubicar queda sin parcela, a la vista. Sin trabajadorId: es costo, no un día por pagar. El día de
+  // una persona que la app ya trae no se cuenta otra vez (persona por persona, no todo el rancho de un jalón).
+  const __hist = renglonesDelHistorico(fix.eventos, CLASES_DE_COSTO_RAYA);
+  fix.costoRaya = __hist.length ? costoDeLaRaya({ historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: ausenciasDe(fix.eventos) }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos) }) : null;
+  if (fix.costoRaya) fix.actividadesContables = fix.actividadesContables.concat(fix.costoRaya.actividades);
+  // COSTOS INDIRECTOS. No entran a `actividadesContables` (eso es el costo DIRECTO,
+  // que se queda como estaba): viven aparte y los reportes los enseñan encima.
+  // Hoy la única fuente son los vehículos; una fuente nueva se agrega a esta lista.
+  // Los ajustes de valuación se sacan ANTES: los de un vehículo se quedan en la cuenta de ese vehículo.
+  fix.ajustesValuacion = ajustesDeValuacion(__alm);
+  fix.repartosVehiculos = vehiculosPorMes({ vehiculos: fix.maquinaria || [], partes: __moEv.partes, consumos: consumosConAjustes(__alm.consumos.filter(c => !c.enActividad), fix.ajustesValuacion.lista), egresos: fix.egresos || [], viajes: __cq.propios,
+    trabajo: __cq.partes.filter(p => p.clase === "pago").map(p => ({ fecha: p.fecha, cuadrillaId: p.cuadrillaId, parcelaId: p.parcelaId, personas: p.personas || 1 })),
+    cuotas: vivos(fix.actividades || []).filter(a => a.maquinariaId), hoy: today(),
+    criterioTraslado: ajusteVigente(fix.eventos, "criterio_traslado").valor, criterioVehiculo: ajusteVigente(fix.eventos, "criterio_vehiculo").valor, tratamientoDiferencia: ajusteVigente(fix.eventos, "maq_diferencia").valor });
+  // PERSONAL: lo que se paga y no es una actividad en una parcela (permisos,
+  // descansos, esperas, el día de un encargado) y las prestaciones que se van
+  // generando. Nacen como costo indirecto, cada uno con su causa y su regla.
+  const __hoy = today();
+  // Quien ya terminó, con su último día: por su baja registrada, o por «ya no trabaja aquí» en su ficha. Lo que generó hasta
+  // ese día se conserva (antes, marcar a alguien como que ya no trabaja le borraba lo generado, también de los meses pasados).
+  const __bajasYa = bajasDe(fix.eventos.filter(e => e.tipo === T_BAJA));
+  const __conSalida = (p) => { const f = __bajasYa.get(p.id)?.datos.fecha || p.fechaBaja || (p.activo === false ? p.fuera?.desde : ""); return f && f !== p.fechaBaja ? { ...p, fechaBaja: f } : p; };
+  const __personas = (fix.trabajadores || []).map(t => ({ ...t, _tipo: "planta" })).concat((fix.encargados || []).map(e => ({ ...e, _tipo: "encargado" }))).map(__conSalida);
+  const __aus = ausenciasDe(fix.eventos);
+  const __base = baseDePersonas({ partes: __moEv.partes, actividades: __unaMo.actividades });
+  const __regla = {}; ["permiso", "descanso", "justificada", "espera", "traslado", "mantenimiento", "inactividad", "otra", "encargado", "prestaciones"].forEach(k => { __regla[k] = ajusteVigente(fix.eventos, `ind_${k}`).valor; });
+  __regla.vacaciones = __regla.prestaciones;   // las vacaciones de quien no tiene cuenta siguen la regla de las prestaciones
+  fix.personalIndirecto = pagadoSinActividad({ personas: __personas, partes: __moEv.partes, actividades: __unaMo.actividades, ausencias: __aus, hoy: __hoy,
+    sinCuenta: new Set(__personas.filter(p => { const c = condicionesDe(p); return c.sinPrestaciones || c.falta.length > 0; }).map(p => p.id)) });
+  // Desde cuándo lleva la cuenta el sistema: el primer día con algo registrado. Lo generado antes es obligación, no costo de un periodo que aquí no se llevó.
+  let __inicio = __hoy;
+  for (const e of fix.eventos) if (e.fecha && e.fecha < __inicio) __inicio = e.fecha;
+  for (const a of fix.actividades || []) if (a.fecha && a.fecha < __inicio) __inicio = a.fecha;
+  // La fecha de corte la declara un administrador; lo anterior a ella se captura como saldo inicial. Mientras no se declare, vale el primer día con registros.
+  const __corte = ajusteVigente(fix.eventos, "prest_corte");
+  if (__corte.valor) __inicio = __corte.valor;
+  const __evPrest = fix.eventos.filter(e => e.tipo === T_DETERMINADA || e.tipo === T_PAGO_PRESTACION || e.tipo === T_SALDO_INICIAL);
+  // Bajas: cuando ya terminó la relación de trabajo. Deja de generar ese día, y de lo ya generado sólo va al costo la diferencia.
+  const __evBaja = fix.eventos.filter(e => e.tipo === T_BAJA || e.tipo === T_PAGO_BAJA), __bajas = bajasDe(__evBaja);
+  const __reglasPrest = { aguinaldoDias: ajusteVigente(fix.eventos, "prest_aguinaldo_dias").valor, primaPct: ajusteVigente(fix.eventos, "prest_prima_pct").valor, vacExtra: ajusteVigente(fix.eventos, "prest_vac_extra").valor, diasPromedio: ajusteVigente(fix.eventos, "prest_dias_promedio").valor, zonaSM: ajusteVigente(fix.eventos, "zona_salario_minimo").valor };
+  // Lo que ganó cada quien por día trabajado: de ahí sale la base de quien no tiene un sueldo fijo por día.
+  const __rem = remuneracionesDe({ devengado: __moEv.devengado, actividades: __unaMo.actividades });
+  const __vac = __aus.filter(e => e.datos.clase === "vacaciones");
+  fix.prestaciones = { inicio: __inicio, corteDeclarado: !!__corte.valor, reglas: __reglasPrest, repetidas: determinadasRepetidas(__evPrest), remuneraciones: __rem,
+    cuentas: __personas.filter(p => p.activo !== false || p.fechaBaja || __bajas.has(p.id)).map(p => ({ ...cuentaDePrestaciones(p, __evPrest, { inicio: __inicio, hoy: __hoy, reglas: __reglasPrest, remuneraciones: __rem.get(p.id) || [],
+      baja: __bajas.get(p.id) || null, pagosBaja: __bajas.has(p.id) ? pagosDeBaja(__evBaja, __bajas.get(p.id).id) : [],
+      vacacionesTomadas: __vac.filter(e => e.datos.trabajadorId === p.id).map(e => ({ fecha: e.fecha, monto: sueldoVigente(p, e.fecha).sueldo })) }), tipo: p._tipo })) };
+  fix.indirectos = juntarFuentes([fuenteVehiculos(fix.repartosVehiculos),
+    fuentePersonal({ items: fix.personalIndirecto.items, base: __base, politica: (c) => __regla[c] || "pendiente" }),
+    fuentePrestaciones({ renglones: renglonesAlCosto(fix.prestaciones.cuentas), base: __base, politica: __regla.prestaciones }),
+    fuenteBajas({ renglones: renglonesDeBajas(__evBaja), base: __base, politica: ajusteVigente(fix.eventos, "ind_bajas").valor }),
+    // Bonos e incentivos: cada uno con el tratamiento de costo que se le dio al otorgarlo.
+    fuenteBonos({ renglones: renglonesDeBonos(fix.eventos), base: __base }),
+    // Los sueldos de los socios: gasto general de administración (Luis, 10 dic). Sólo llegan a quien la base deja verlos.
+    fuenteSocios({ renglones: renglonesDeSocios(fix.eventos, __hoy), base: __base })]);
+  fix.bonos = bonosDe(fix.eventos);
+  // Quien ya tiene una baja registrada deja de salir como activo. No se escribe en su ficha: sale del evento.
+  const __conBaja = (l) => (l || []).map(t => (__bajas.has(t.id) ? { ...t, activo: false, fechaBaja: __bajas.get(t.id).datos.fecha, _porBaja: true, _activoBase: t.activo, _fechaBajaBase: t.fechaBaja } : t));
+  fix.trabajadores = __conBaja(fix.trabajadores); fix.encargados = __conBaja(fix.encargados);
+  // Los préstamos: los que nacen de sus eventos (solicitud → autorización → entrega) más los que ya estaban, con su saldo
+  // CALCULADO de sus abonos. Lo que se debe es lo ENTREGADO menos lo abonado; nadie escribe ese saldo.
+  fix.prestamos = saldosDePrestamos((fix.prestamos || []).filter(p => !p._deEventos).concat(prestamosDe(fix.eventos.filter(e => e.tipo.startsWith("prestamo_")))), fix.eventos.filter(e => e.tipo === T_ABONO));
+  // Lo sensible que todavía no cuenta: por validar (no ha llegado a la base) y lo que la base no autorizó.
+  fix.sinValidar = sinValidar(fix.eventos);
+  // Lo que cambió después por una compra capturada tarde: aparte, sin tocar el costo original.
+  return fix;
+}   // [{ id, sesionId, cuando }]

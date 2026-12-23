@@ -344,7 +344,7 @@ una fase hacer completo»).** Tres niveles:
   regresa el sitio a la versión anterior (el alias de Vercel al despliegue de antes; no toca los datos).
 En la duda de en cuál cae un cambio, es de los de batería completa.
 
-Después de **cada** cambio en `App.jsx`, en este orden:
+Después de **cada** cambio en la app, en este orden:
 
 0. `npm run lint` — el revisor de código: cero errores (un gancho después de un `return`, una llave repetida, un aviso del
    navegador, algo que nadie usa). Compila feliz y truena en la pantalla: así estaba «De la raya al costo» (22 dic).
@@ -353,7 +353,7 @@ Después de **cada** cambio en `App.jsx`, en este orden:
    en español y en la lengua del rancho (`la_remision_nunca_imprime_100_centavos`,
    no `test_17`): dentro de seis meses ese nombre es lo único que va a explicar
    por qué la prueba existía.
-2. `npm run build` — debe decir "✓ built" y transformar **unos 490 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
+2. `npm run build` — debe decir "✓ built" y transformar **unos 420 módulos** (los de `node-forge` salen en su archivo `forge-*.js`); los
    archivos `pdf-*.js` y `xlsx-*.js` y cada pantalla de `src/pantallas/` deben salir APARTE del principal.
 3. Revisa que no haya declaraciones duplicadas a nivel superior ni fragmentos JSX
    desbalanceados.

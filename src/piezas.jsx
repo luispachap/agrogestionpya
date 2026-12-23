@@ -1,3 +1,5 @@
+import { INITIAL, today, quienesChecan } from "./inicial.js";
+export { INITIAL, today, quienesChecan };
 import { createPortal } from "react-dom";
 // Las piezas que usan dos o más pantallas: botones, avisos, formatos, ayudas. Salieron de App.jsx (etapa 2 de
 // docs/PARTIR-APP.md) TAL CUAL, en el mismo orden, sólo con «export». Lo que aquí vive no depende de ninguna pantalla:
@@ -69,69 +71,6 @@ export const LOGO_AGROSELECTOS = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
 /* ════════════ DATOS INICIALES ════════════ */
 export const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
-export const INITIAL = {
-  // NADA de fábrica. La operación arranca limpia: ranchos, parcelas y todo
-  // catálogo entran por la revisión de catálogos, aprobados uno por uno.
-  // (Las parcelas que antes venían escritas aquí están en
-  // herramientas/catalogo-del-codigo.json, como una fuente más a revisar.)
-  ranchos: [],
-  parcelas: [],
-  cultivos: [],
-  siembras: [],
-  // Los trabajadores NO van en el código: nombre, sueldo y PIN son datos personales
-  // y este archivo acaba público en el navegador. Se cargan desde la base.
-  trabajadores: [],
-  cuadrillas: [],
-  externos: [],
-  maquinaria: [],
-  inventario: [],
-  actividades: [],
-  bonificaciones: [],
-  incidencias: [],
-  entradas_inv: [],
-  cosechas: [],
-  ingresos: [],
-  egresos: [],
-  compras: [],
-  solicitudes_compra: [],
-  bitacora: [],
-  avances_fase: [],
-  encargados: [],
-  tareas: [],
-  prestamos: [],
-  cajachica: [],
-  proveedores: [],
-  creditos: [],
-  ciclos: [],
-  asistencia: [],
-  agronomos: [],
-  aplicaciones: [],
-  envios_bodega: [],
-  embarques: [],
-  terminados: [],
-  corridas: [],
-  estibas: [],
-  config_contpaqi: [],
-  config_emisor: [],
-  config_seguridad: [],
-  control_corrida: [],
-  archivos: [],          // la ficha de cada foto o PDF (el archivo vive aparte)
-  lecturas: [],          // el buzon de papeles: cada foto con lo que se leyo
-  patrones_lectura: [],  // lo aprendido de cada proveedor (donde estaba cada dato)
-  estados_cuenta: [],    // lo que dice el banco, con su validacion aritmetica
-  titulares: [],         // cada persona o RFC de la familia
-  bolsas: [],            // cuentas, tarjetas y efectivos, cada uno con su dueno
-  aportaciones: [],      // cuando un socio mete o saca dinero del rancho
-  animales: [],          // el padron del ganado, con su baja y su motivo
-  pesajes: [],           // la bascula
-  tratamientos: [],      // la jeringa y el TIEMPO DE RETIRO
-  potreros: [],          // donde estan y cuantos aguanta cada pedazo
-  auditoria: [],         // quien hizo que. SOLO se agrega: no se edita ni se borra
-  indicaciones: [],      // lo que Fito y Gera mandan hacer, y quien lo confirmo
-  chat: [],              // el chat del rancho: fotos, audios y texto, ya clasificados
-  vuelos: [],            // el recorrido del dron: fotos fechadas y ubicadas por parcela
-  eventos: [],           // UNA operación, múltiples consecuencias: lo que pasó, una sola vez (src/eventos.js)
-};
 
 /* ════════════ UTILIDADES ════════════ */
 /* fmt, fmtN, numeroALetras, las fechas y el costo de mano de obra se mudaron a
@@ -144,7 +83,6 @@ export const LOGO_AGRO = LOGO_AGROSELECTOS;
 // El día de HOY en la hora del rancho, formato YYYY-MM-DD.
 // NUNCA uses toISOString() para sacar un día: devuelve UTC y Zacatecas va seis
 // horas atrás, así que después de las 6 de la tarde daría el día siguiente.
-export const today = () => fechaLocal();
 export const mesActual = () => new Date().getMonth() + 1;
 
 // Hash SHA-256 de un PIN (con sal fija). Los PINs de admin/dueño/finanzas se
@@ -797,7 +735,6 @@ export const TABLAS_NUBE = [
 ];
 
 // Quiénes pueden checar: los trabajadores y, si quieren, los encargados (para ellos no es obligatorio).
-export const quienesChecan = (d) => (d.trabajadores || []).concat(d.encargados || []);
 
 // Una pantalla puede atender el botón «atrás» del teléfono antes de que la app regrese al inicio.
 export const atrasInterno = { fn: null };

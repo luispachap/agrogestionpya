@@ -708,6 +708,15 @@ with sync_playwright() as p:
     caso("y en su hoja va la cuenta con el rancho", "LA CUENTA CON EL RANCHO" in (Ad2.locator(".hoja-pdf").inner_text().upper() if Ad2.locator(".hoja-pdf").count() else ""))
     Ad2.get_by_role("button", name="‹ Regresar").click(); Ad2.wait_for_timeout(300)
 
+    # Un cobro mal capturado se puede cancelar, y lo que tapaba se vuelve a deber (22 dic: no había dónde).
+    pestana(Bo3, "Por cobrar"); Bo3.wait_for_timeout(300)
+    _debia = Bo3.get_by_label("Total por cobrar").inner_text(); cr = Bo3.get_by_label("Cobros recientes")
+    cr.get_by_role("button", name=__import__("re").compile("^Ver los cobros")).click(); Bo3.wait_for_timeout(300)
+    _bot = cr.locator('[aria-label^="Cancelar el cobro a"]').first; _cual = _bot.get_attribute("aria-label"); _bot.click(); Bo3.wait_for_timeout(700)
+    _n = lambda t: round(float(t.replace("$", "").replace(",", "")) * 100)
+    caso("cancelar un cobro lo deja tachado con su porqué y su importe se vuelve a deber", "Cancelado: El cliente ya no lo quiso" in cr.inner_text() and _n(Bo3.get_by_label("Total por cobrar").inner_text()) - _n(_debia) == _n(_cual.split(" de ")[-1]), [_debia, _cual, Bo3.get_by_label("Total por cobrar").inner_text()])
+    caso("subió", subio(Bo3, 60))
+
     Bo.get_by_role("button", name="Salir").click()
     for _ in range(20):
         Bo.wait_for_timeout(500)

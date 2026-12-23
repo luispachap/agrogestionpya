@@ -1,0 +1,556 @@
+// EL INICIO DE CADA PERFIL, con sus tarjetas (docs/reglas/pantallas.md).
+import { ajusteVigente } from "../cuadrillas.js";
+import { porCerrar, avisosPara } from "../movimientos.js";
+import { fmtN, fmt, sumarDinero, fechaLocal, vivos, saldoCredito } from "../calculos";
+import {
+  today, quienDe, seguimientoDe, useTarjetaDelInicio, resultadoDe, costoDe, ingresosDe, LOGO_AGROSELECTOS, MenuCtx, TePregunta, LoQueFaltaExplicar,
+  ClimaDelInicio, AccesosInicio, Foto, AprobacionExternosBanner, nombreEjecutorAct, nombreSiembra, reporteSiembra, ResultadoDelAnio,
+  calcProyeccionSemanal, seOfrece
+} from "../piezas.jsx";
+import { paraEmpezar } from "../arranque.js";
+import { useMemo, useState, useContext, useEffect } from "react";
+import { elTrabajoDeHoy, hoyEnElRancho } from "../hoy.js";
+import { diaConNombre, ordenarAvisos } from "../calculos.js";
+import { catalogoDeClaves } from "../claves.js";
+import { ultimasActividades } from "../acomodoRaya.js";
+import { periodosDelInicio, periodoDe, PERIODO_DE_FABRICA } from "../periodos.js";
+import { estaQuitada } from "../menu.js";
+import { LLAVES } from "../supabase";
+import { saludoHora, fechaLarga, ThemeBtn, Ic } from "../icons.jsx";
+import { salidasDe } from "../salidas.js";
+import { estadoDeIA } from "../dataApi";
+import { alertaDeSalarioMinimo } from "../salariosMinimos.js";
+
+// El aviso de lo entregado que nadie ha cerrado. Le sale al que lo trae y al
+// encargado desde el primer plazo, y al administrador cuando pasa el segundo.
+// (Es un aviso dentro de la app, al abrirla: no manda mensajes al teléfono.)
+export function AvisoEntregas({ data, session, onNav }) {
+  const quien = quienDe(session);
+  const estado = data.almacen;
+  if (!estado || estado.lotes.length === 0) return null;
+  const hoy = today();
+  const plazos = { aviso_h: Number(ajusteVigente(data.eventos, "alm_aviso_h").valor), escala_h: Number(ajusteVigente(data.eventos, "alm_escala_h").valor), aviso_largo_d: Number(ajusteVigente(data.eventos, "alm_aviso_largo_d").valor), escala_largo_d: Number(ajusteVigente(data.eventos, "alm_escala_largo_d").valor) };
+  const a = avisosPara(porCerrar(estado, { hoy, ahora: new Date().toISOString(), plazos }), quien);
+  const deOtros = a.lista.filter(l => l.recibe.id !== quien.id);
+  if (a.mios.length === 0 && deOtros.length === 0) return null;
+  const puedeAbrir = quien.rol === "admin" || quien.rol === "encargado";
+  return (
+    <div className="section-pad" style={{ paddingBottom: 0 }}>
+      {a.mios.length > 0 && (
+        <div className="card" style={{ borderColor: a.mios.some(l => l.nivel === "aviso" || l.nivel === "escalado") ? "var(--gold)" : undefined }}>
+          <div className="card-title" style={{ marginBottom: 4 }}>Traes del almacén</div>
+          {a.mios.map(l => <div key={l.id} className="text-sm">{fmtN(l.saldo)} {l.unidad} de {l.articulo} <span className="text-muted">· {l.dias === 0 ? "desde hoy" : `desde hace ${l.dias} día(s)`}{l.nivel === "aviso" || l.nivel === "escalado" ? " · hay que decirle al encargado qué pasó con esto" : ""}</span></div>)}
+        </div>
+      )}
+      {deOtros.length > 0 && (
+        <div className="card" style={{ borderColor: a.nivel === "escalado" ? "var(--red)" : "var(--gold)" }} onClick={() => puedeAbrir && onNav("entregas")}>
+          <div className="text-sm"><b>{deOtros.length} entrega(s) del almacén {a.nivel === "escalado" ? "llevan demasiado sin cerrarse" : "pasaron su plazo sin cerrarse"}.</b> {deOtros.slice(0, 3).map(l => `${l.recibe.nombre}: ${fmtN(l.saldo)} ${l.unidad} de ${l.articulo}`).join(" · ")}{deOtros.length > 3 ? "…" : ""}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+// Aviso al abrir la app: al encargado desde el primer plazo, al administrador cuando pasa el segundo. No manda mensajes.
+export function AvisoCompras({ data, session, onNav }) {
+  if (!["admin", "encargado"].includes(session.role)) return null;
+  const sg = seguimientoDe(data), mias = session.role === "admin" ? sg.escaladas.concat(sg.diferencias.filter(d => d.nivel !== "escala")) : sg.porAvisar;
+  if (mias.length === 0) return null;
+  const cuantas = (k) => mias.filter(x => x.clase === k).length;
+  const partes = [cuantas("no_recibida") && `${cuantas("no_recibida")} sin recibir`, cuantas("sin_precio") && `${cuantas("sin_precio")} sin precio`, cuantas("diferencia") && `${cuantas("diferencia")} con diferencias`].filter(Boolean);
+  return (<div className="section-pad" style={{ paddingBottom: 0 }}><div className="card" style={{ borderColor: sg.escaladas.length ? "var(--red)" : "var(--gold)" }} onClick={() => onNav("entregas")}>
+    <div className="text-sm"><b>Compras para el almacén a medias: {partes.join(" · ")}.</b> La más vieja lleva {Math.max(...mias.map(x => x.dias))} día(s). {mias.slice(0, 2).map(x => `${x.articulo || x.descripcion}${x.responsable ? ` (${x.responsable})` : ""}`).join(" · ")}{mias.length > 2 ? "…" : ""}</div>
+  </div></div>);
+}
+
+// PARA EMPEZAR: mientras el rancho no tenga ningún día de trabajo registrado, el inicio dice por dónde se empieza
+// (`paraEmpezar`, arranque.js). Lo primero es lo de hoy; desaparece solo con el primer día registrado.
+function ParaEmpezar({ data, onIr }) {
+  const tarjeta = useTarjetaDelInicio("empezar");   // se puede quitar del inicio (✕) y volver a poner
+  const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades });
+  if (g.empezo || !g.pasos.length) return null;
+  if (tarjeta.quitada) return tarjeta.aviso;
+  return (
+    <div className="card" role="region" aria-label="Para empezar" style={{ borderColor: "var(--accent)" }} ref={tarjeta.ref}>
+      <div className="tarjeta-cab" style={{ marginBottom: 2 }}><div className="tarjeta-cab-tx"><div className="card-title" style={{ margin: 0 }}>Para empezar</div></div>{tarjeta.boton}</div>
+      <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Todavía no hay ningún día de trabajo registrado. Lo primero es lo de hoy; lo demás se puede ir llenando después.</div>
+      {g.pasos.map((p, i) => (
+        <button key={p.id} className="empezar-paso" onClick={() => onIr(p.pagina, p.tab ? { tab: p.tab } : null)}>
+          <span className="li-icon" style={{ width: 32, height: 32, borderRadius: "50%", fontSize: 14, fontWeight: 800 }}>{i + 1}</span>
+          <span className="li-body"><span className="li-title" style={{ display: "block", whiteSpace: "normal" }}>{p.titulo}</span><span className="li-sub" style={{ display: "block" }}>{p.dice}</span></span>
+          <span aria-hidden="true" style={{ color: "var(--muted)", fontSize: 18 }}>›</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// EL TRABAJO DE HOY (inicio del administrador). «Para empezar» se apaga al registrar el primer día, y después en el inicio
+// no quedaba nada que dijera dónde se registra el siguiente (recorrido de la primera semana, 5 dic). Aquí: un toque a la
+// tabla de hoy, y lo que esta semana se quedó sin registrar o sin entrada y salida. Sólo dice y lleva: no registra nada.
+// Lo de hoy para quien lleva el rancho: sólo cuando ya hubo un primer día (antes manda «Para empezar») y hay gente.
+function useTrabajoDeHoy(data) {
+  const hoy = today();
+  const empezo = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }).empezo;
+  const t = useMemo(() => (empezo ? elTrabajoDeHoy({ eventos: data.eventos, personas: data.trabajadores, actividades: data.actividades, asistencia: data.asistencia, hoy, ahora: new Date().toISOString() }) : null),
+    [empezo, data.eventos, data.trabajadores, data.actividades, data.asistencia, hoy]);
+  return t && t.gente > 0 ? t : null;
+}
+// Si la tarjeta tiene algo que pedir (hoy sin registrar, días atrasados o gente sin entrada ni salida).
+const faltaAlgoDeHoy = (t) => !!t && (t.hoySinNada || t.conAlgoHoy === 0 || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 || t.atrasados.length > 0 || t.atrasadosDeAntes.length > 0 || t.sinMarcasAntes.length > 0 || t.sinSalidaAntes.length > 0);
+function ElTrabajoDeHoy({ t, onIr }) {
+  const tarjeta = useTarjetaDelInicio("hoy");
+  const hoy = today();
+  if (!t) return null;
+  if (tarjeta.quitada) return tarjeta.aviso;
+  const abrir = (fecha) => onIr("eldia", { tab: "cortes", fecha });
+  const nadaHoy = t.hoySinNada || t.conAlgoHoy === 0;
+  return (
+    <div className="card" role="region" aria-label="El trabajo de hoy" ref={tarjeta.ref} style={nadaHoy ? { borderColor: "var(--accent)" } : undefined}>
+      <div className="tarjeta-cab" style={{ marginBottom: 2 }}><div className="tarjeta-cab-tx"><div className="card-title" style={{ margin: 0 }}>El trabajo de hoy</div></div>{tarjeta.boton}</div>
+      <div className="text-sm" style={{ marginBottom: 8 }}>{nadaHoy ? "Hoy todavía no hay nada registrado." : `Hoy hay registro de ${t.conAlgoHoy} de ${t.gente} personas.`}{t.sinMarcasHoy > 0 ? ` A ${t.sinMarcasHoy === 1 ? "una" : t.sinMarcasHoy} le${t.sinMarcasHoy === 1 ? "" : "s"} falta su entrada y su salida: sin eso su día no cuenta.` : ""}{t.sinSalidaHoy > 0 ? ` A ${t.sinSalidaHoy === 1 ? "una" : t.sinSalidaHoy} le${t.sinSalidaHoy === 1 ? "" : "s"} falta su salida: sin ella, mañana su costo de hoy ya no llega a la parcela.` : ""}</div>
+      <button className={`btn ${nadaHoy || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 ? "btn-accent" : "btn-outline"}`} style={{ width: "100%" }} onClick={() => abrir(hoy)}>{nadaHoy ? "Registrar el trabajo de hoy" : "Abrir la tabla de hoy"}</button>
+      {t.atrasados.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días de esta semana sin registrar">
+        <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Esta semana nadie tiene nada registrado {t.atrasados.length === 1 ? "este día" : "estos días"}. Si se trabajó, se registra igual que hoy:</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{t.atrasados.map(f => <button key={f} className="btn btn-outline btn-sm" aria-label={`Registrar el ${diaConNombre(f)}`} onClick={() => abrir(f)}>{diaConNombre(f)}</button>)}</div>
+      </div>}
+      {t.atrasadosDeAntes.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días de la semana pasada sin registrar">
+        <div className="text-xs text-muted" style={{ marginBottom: 6 }}>La semana pasada nadie tiene nada registrado {t.atrasadosDeAntes.length === 1 ? "este día" : "estos días"}. Si se trabajó, todavía se puede registrar:</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{t.atrasadosDeAntes.map(f => <button key={f} className="btn btn-outline btn-sm" aria-label={`Registrar el ${diaConNombre(f)} de la semana pasada`} onClick={() => abrir(f)}>{diaConNombre(f)}</button>)}</div>
+      </div>}
+      {t.sinMarcasAntes.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días con gente pintada y sin entrada ni salida">
+        {t.sinMarcasAntes.map(x => <div key={x.fecha} className="flex-b" style={{ gap: 8, marginTop: 4 }}><span className="text-xs">El {diaConNombre(x.fecha)}: {x.cuantos === 1 ? "1 persona pintada" : `${x.cuantos} personas pintadas`} sin entrada ni salida. Ese día todavía no {x.cuantos === 1 ? "le" : "les"} cuenta.</span>
+          <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Abrir la tabla del ${diaConNombre(x.fecha)}`} onClick={() => abrir(x.fecha)}>Abrir</button></div>)}
+      </div>}
+      {t.sinSalidaAntes.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días con gente a la que le falta su salida">
+        {t.sinSalidaAntes.map(x => <div key={x.fecha} className="flex-b" style={{ gap: 8, marginTop: 4 }}><span className="text-xs">El {diaConNombre(x.fecha)}: a {x.cuantos === 1 ? "1 persona le" : `${x.cuantos} personas les`} falta su salida. Su día sí cuenta para el pago; sin la salida, su costo no llega a la parcela.</span>
+          <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Abrir la tabla del ${diaConNombre(x.fecha)} para poner las salidas`} onClick={() => abrir(x.fecha)}>Abrir</button></div>)}
+      </div>}
+      <button className="acc-link" style={{ marginTop: 10, padding: 0 }} onClick={() => onIr("nomina")}>Pagos de la semana ›</button>
+    </div>
+  );
+}
+
+export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add, upd, session }) {
+  const menu = useContext(MenuCtx);
+  const [verAvisos, setVerAvisos] = useState(false);
+  const trabajoDeHoy = useTrabajoDeHoy(data);
+  const actsC = data.actividadesContables || data.actividades;
+  const cTotal = actsC.reduce((s, a) => s + a.costoTotal, 0);
+  const ultimas = useMemo(() => ultimasActividades(data.actividadesContables || data.actividades, { catalogo: catalogoDeClaves(data.eventos || []) }), [data.actividadesContables, data.actividades, data.eventos]);
+  // La misma cuenta que enseña Finanzas (`resultadoDe`): antes cada pantalla sumaba por su lado y no coincidían.
+  // De cuándo es la cifra (Luis, 12 dic): un botón por periodo; lo escogido se recuerda en este aparato. «Todo» es lo de siempre.
+  const [periodoId, setPeriodoId] = useState(() => { try { return localStorage.getItem(LLAVES.periodoInicio) || PERIODO_DE_FABRICA; } catch { return PERIODO_DE_FABRICA; } });
+  const periodo = periodoDe(periodoId, fechaLocal());
+  const escogerPeriodo = (id) => { setPeriodoId(id); try { localStorage.setItem(LLAVES.periodoInicio, id); } catch { /* sin almacenamiento: sólo ahora */ } };
+  const { totalIngresos, totalEgresos, utilidad } = useMemo(() => {
+    if (periodo.id === "todo") { const r = resultadoDe(data); return { totalIngresos: r.ingresos, totalEgresos: r.egresos, utilidad: r.utilidad }; }
+    const ing = ingresosDe(data, periodo.desde, periodo.hasta), cos = costoDe(data, { desde: periodo.desde, hasta: periodo.hasta }).rancho;
+    return { totalIngresos: ing, totalEgresos: cos, utilidad: sumarDinero(ing, -cos) };
+  }, [data, periodo.id, periodo.desde, periodo.hasta]);
+  return (
+    <div>
+      <div className="top-bar">
+        <img src={LOGO_AGROSELECTOS} alt="" style={{ width: 38, height: 38, flexShrink: 0 }} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="tb-fecha">{fechaLarga()}</div>
+          <h2>{saludoHora()}</h2>
+        </div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <ThemeBtn />
+          <button className="btn btn-outline btn-sm" onClick={onLogout}>Salir</button>
+        </div>
+      </div>
+      <div className="section-pad">
+        {/* Los avisos más graves primero; de entrada sólo dos, y los demás a un toque (antes se perdían: un crédito
+            vencido quedaba escondido detrás de un aviso del almacén). */}
+        {ordenarAvisos(alertas).slice(0, verAvisos ? undefined : 2).map((a, i) => (
+          <div key={i} className={`alert alert-${a.tipo}`} onClick={() => onNav(a.sec)} style={{ cursor: "pointer" }}>
+            <span className="alert-icon"><Ic e={a.tipo === "red" ? "🚨" : a.tipo === "gold" ? "⚠️" : "ℹ️"} /></span>
+            <div className="alert-body"><div className="alert-title">{a.titulo}</div><div className="alert-desc">{a.desc}</div></div>
+            <span style={{ color: "var(--muted)", fontSize: 18 }}>›</span>
+          </div>
+        ))}
+        {alertas.length > 2 && <button className="acc-link" style={{ padding: "4px 0 10px", minHeight: 40 }} aria-expanded={verAvisos} onClick={() => setVerAvisos(v => !v)}>{verAvisos ? "Ver sólo los dos primeros avisos" : `Ver ${alertas.length - 2} aviso${alertas.length - 2 === 1 ? "" : "s"} más`}</button>}
+        <ParaEmpezar data={data} onIr={onIr || onNav} />
+        <ElTrabajoDeHoy t={trabajoDeHoy} onIr={onIr || onNav} />
+        {/* Mientras «Para empezar» esté a la vista, o falte algo del trabajo de hoy, las preguntas abren plegadas en un renglón: lo primero es lo de hoy. */}
+        {add && upd && session && <TePregunta data={data} add={add} upd={upd} session={session} onIr={onIr}
+          plegadaDeEntrada={(() => { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades });
+            return (!g.empezo && g.pasos.length > 0 && !estaQuitada(menu?.prefs, "empezar")) || (faltaAlgoDeHoy(trabajoDeHoy) && !estaQuitada(menu?.prefs, "hoy")); })()} />}
+        <div className="stat-row">
+          <div className="stat-card wide stat-hero" style={{ cursor: "pointer", position: "relative", padding: "10px 14px" }} onClick={() => onNav("contabilidad")}>
+            <div>
+              <div className="stat-label" style={{ paddingRight: 140, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Utilidad neta del rancho</div>
+              <select className="inp" aria-label="De cuándo es la cifra" value={periodo.id} onClick={e => e.stopPropagation()} onChange={e => escogerPeriodo(e.target.value)} style={{ position: "absolute", top: 6, right: 6, width: "auto", maxWidth: 136, minHeight: 40, padding: "4px 8px", fontSize: 13 }}>
+                {periodosDelInicio(fechaLocal()).map(p => <option key={p.id} value={p.id}>{p.id === "todo" ? "Todo lo registrado" : p.nombre}</option>)}
+              </select>
+            </div>
+            <div className="stat-val" style={{ fontSize: 28, color: utilidad >= 0 ? "var(--money)" : "var(--red)" }}>{fmt(utilidad)}</div>
+            <div className="stat-sub">Ingresos {fmt(totalIngresos)} · Egresos {fmt(totalEgresos)}{periodo.desde ? ` · del ${periodo.desde.slice(8)}/${periodo.desde.slice(5, 7)} al ${periodo.hasta.slice(8)}/${periodo.hasta.slice(5, 7)}${periodo.desde.slice(0, 4) !== fechaLocal().slice(0, 4) ? ` de ${periodo.desde.slice(0, 4)}` : ""}` : ""}</div>
+          </div>
+        </div>
+        <div className="stat-row">
+          <div className="stat-card"><div className="stat-label">Costo directo de campo</div><div className="stat-val" style={{ fontSize: 18 }}>{fmt(cTotal)}</div><div className="stat-sub">{actsC.length} actividades</div></div>
+          <div className="stat-card"><div className="stat-label">Conexión</div><div className="stat-val" style={{ fontSize: 15, color: online ? "var(--safe)" : "var(--red)" }}>{online ? <><span className="dot-live" /> Online</> : <><span className="dot-live off" /> Offline</>}</div>{pending.length > 0 && <div className="stat-sub">{pending.length} por sync</div>}</div>
+        </div>
+        <LoQueFaltaExplicar data={data} onIr={onIr || onNav} />
+        <ClimaDelInicio data={data} upd={upd} puedeUbicar />
+        <AccesosInicio />
+        <div className="card">
+          <div className="flex-b mb-2"><span className="card-title" style={{ marginBottom: 0 }}>Últimas actividades</span><button className="btn-ghost btn-sm" onClick={() => onNav("movimientos")}>Ver todo ›</button></div>
+          {ultimas.map(a => {
+            const p = data.parcelas.find(x => x.id === a.parcelaId);
+            return (
+              <div key={a.id} className="list-item">
+                <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
+                <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{p?.nombre || (a.esBodega ? (a.cultivoBodega === "__general__" ? "General" : `Bodega${a.cultivoBodega ? ` · ${a.cultivoBodega}` : ""}`) : "Sin parcela")} · {diaConNombre(a.fecha)}{a.deRaya ? ` · de la raya${a.personas ? `, ${a.personas} ${a.personas === 1 ? "persona" : "personas"}` : ""}` : ""}</div></div>
+                <div className="li-right"><div className="li-val">{fmt(a.costoTotal)}</div></div>
+              </div>
+            );
+          })}
+        </div>
+        {data.incidencias.filter(i => i.estado === "pendiente").length > 0 && (
+          <div className="card" style={{ cursor: "pointer" }} onClick={() => onNav("equipo")}>
+            <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Incidencias pendientes</span><span className="badge badge-red">{data.incidencias.filter(i => i.estado === "pendiente").length}</span></div>
+          </div>
+        )}
+        <AprobacionExternosBanner data={data} onNav={onNav} />
+      </div>
+    </div>
+  );
+}
+
+/* ════════════ ENCARGADO — INICIO ════════════ */
+export function EncargadoHome({ data, session, onNav, onLogout, online }) {
+  const tareasActivas = (data.tareas || []).filter(t => t.estado === "pendiente").length;
+  const prestamosActivos = vivos(data.prestamos).filter(p => p.estado === "activo");
+  const saldoPrestamos = prestamosActivos.reduce((s, p) => s + (p.monto - (p.abonado || 0)), 0);
+  const caja = vivos(data.cajachica).reduce((s, c) => s + (c.tipo === "entrada" ? c.monto : -c.monto), 0);
+  const misGastos = vivos(data.cajachica).filter(c => c.tipo === "salida").reduce((s, c) => s + c.monto, 0);
+  // Resumen del día
+  const hoy = today();
+  const tareasHoy = (data.tareas || []).filter(t => t.estado === "pendiente");
+  const tareasUrgentes = tareasHoy.filter(t => t.prioridad === "alta");
+  const asistenciaHoy = (data.asistencia || []).filter(a => a.fecha === hoy);
+  const presentesHoy = asistenciaHoy.filter(a => a.presente).length;
+  const actividadesHoy = (data.actividades || []).filter(a => a.fecha === hoy).length;
+
+  return (
+    <div>
+      <div className="top-bar">
+        <img src={LOGO_AGROSELECTOS} alt="" style={{ width: 34, height: 34, borderRadius: 8, flexShrink: 0 }} />
+        <h2 style={{ flex: 1 }}>Encargado</h2>
+        <button className="btn btn-outline btn-sm" onClick={onLogout}>Salir</button>
+      </div>
+      <div className="section-pad">
+        <div className="card" style={{ background: "rgba(228,178,63,.06)", border: "1px solid rgba(228,178,63,.2)" }}>
+          <div className="font-syne font-bold" style={{ fontSize: 17 }}>Hola, {session.nombre.split(" ")[0]}</div>
+          <div className="text-sm text-muted mt-2">Panel del encargado de campo</div>
+        </div>
+
+        {/* Resumen del día */}
+        <div className="card">
+          <div className="card-title">Tu día de hoy</div>
+          <div className="stat-row" style={{ marginBottom: 10 }}>
+            <div className="stat-card"><div className="stat-label">Presentes hoy</div><div className="stat-val" style={{ fontSize: 20 }}>{presentesHoy}</div></div>
+            <div className="stat-card"><div className="stat-label">Registros hoy</div><div className="stat-val" style={{ fontSize: 20 }}>{actividadesHoy}</div></div>
+          </div>
+          {tareasUrgentes.length > 0 && (
+            <div className="alert alert-red" style={{ marginBottom: 8 }}>
+              <span className="alert-icon"><Ic e="🚨" /></span>
+              <div className="alert-body"><div className="alert-title">{tareasUrgentes.length} tarea(s) urgente(s)</div><div className="alert-desc">{tareasUrgentes[0].titulo}</div></div>
+            </div>
+          )}
+          {asistenciaHoy.length === 0 && (
+            <div className="alert alert-gold" style={{ marginBottom: 0 }}>
+              <span className="alert-icon"><Ic e="📅" /></span>
+              <div className="alert-body"><div className="alert-desc">Aún no has pasado lista hoy</div></div>
+            </div>
+          )}
+          {asistenciaHoy.length > 0 && tareasUrgentes.length === 0 && (
+            <div className="text-sm text-muted">{tareasActivas} tarea(s) pendiente(s) en total</div>
+          )}
+        </div>
+
+        <div className="stat-row">
+          <div className="stat-card wide" style={{ cursor: "pointer" }} onClick={() => onNav("caja")}>
+            <div className="stat-label">Caja chica disponible</div>
+            <div className="stat-val" style={{ fontSize: 26, color: caja >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(caja)}</div>
+            <div className="stat-sub">Gastos registrados: {fmt(misGastos)}</div>
+          </div>
+        </div>
+        <div className="stat-row">
+          <div className="stat-card"><div className="stat-label">Tareas activas</div><div className="stat-val" style={{ fontSize: 20 }}>{tareasActivas}</div></div>
+          <div className="stat-card"><div className="stat-label">Préstamos por cobrar</div><div className="stat-val" style={{ fontSize: 16, color: "var(--gold)" }}>{fmt(saldoPrestamos)}</div></div>
+        </div>
+        <ClimaDelInicio data={data} />
+        <AccesosInicio />
+        <div className="card">
+          <div className="card-title">Actividad reciente del equipo</div>
+          {[...(data.actividades || [])].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 4).map(a => {
+            const p = data.parcelas.find(x => x.id === a.parcelaId);
+            const quien = nombreEjecutorAct(data, a.registradoPor)?.split(" ")[0];
+            return (
+              <div key={a.id} className="list-item">
+                <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
+                <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{p?.nombre} · {quien || "—"} · {a.fecha}</div></div>
+              </div>
+            );
+          })}
+          {(data.actividades || []).length === 0 && <div className="text-muted text-sm">Sin actividades aún</div>}
+        </div>
+        <AprobacionExternosBanner data={data} onNav={onNav} />
+      </div>
+    </div>
+  );
+}
+
+/* ════════════ PERFIL AGRÓNOMO ════════════ */
+export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd }) {
+  const apls = (data.aplicaciones || []).filter(a => a.registradoPor === session.id);
+  const esteMes = apls.filter(a => a.fecha.slice(0, 7) === today().slice(0, 7));
+  const parcelasActivas = data.parcelas.filter(p => p && p.activo !== false).length;
+  const tareasMias = (data.tareas || []).filter(t => t.asignadoPor === session.id && t.estado === "pendiente");
+
+  return (
+    <div>
+      <div className="top-bar">
+        <img src={LOGO_AGROSELECTOS} alt="" style={{ width: 34, height: 34, borderRadius: 8, flexShrink: 0 }} />
+        <h2 style={{ flex: 1 }}>Hola, {session.nombre.split(" ")[0]}</h2>
+        <button className="btn btn-outline btn-sm" onClick={onLogout}>Salir</button>
+      </div>
+      <div className="section-pad">
+        {/* Lo que el sistema no sabe y él sí (qué hay sembrado, cuánto mide, la etiqueta): se le pregunta aquí, una a la vez. */}
+        {add && upd && <TePregunta data={data} add={add} upd={upd} session={session} />}
+        <div className="stat-row">
+          <div className="stat-card"><div className="stat-label">Aplicaciones del mes</div><div className="stat-val">{esteMes.length}</div></div>
+          <div className="stat-card"><div className="stat-label">Parcelas en campo</div><div className="stat-val">{parcelasActivas}</div></div>
+        </div>
+
+        <ClimaDelInicio data={data} upd={upd} />
+        <AccesosInicio />
+
+        <div className="card">
+          <div className="card-title">Últimas aplicaciones</div>
+          {apls.length === 0 && <div className="text-muted text-sm">Aún no has registrado aplicaciones</div>}
+          {[...apls].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5).map(a => {
+            const p = data.parcelas.find(x => x.id === a.parcelaId);
+            return (
+              <div key={a.id} className="list-item">
+                <div className="li-icon"><Ic e="🧪" /></div>
+                <div className="li-body"><div className="li-title">{a.tipo} · {p?.nombre || "—"}</div><div className="li-sub">{a.fecha} · {(a.productos || []).length} producto(s)</div></div>
+              </div>
+            );
+          })}
+        </div>
+
+        {tareasMias.length > 0 && (
+          <div className="card">
+            <div className="card-title">Indicaciones que diste ({tareasMias.length})</div>
+            {tareasMias.slice(0, 4).map(t => (
+              <div key={t.id} className="list-item">
+                <div className="li-icon"><Ic e="📋" /></div>
+                <div className="li-body"><div className="li-title">{t.titulo}</div><div className="li-sub">{t.fecha}</div></div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ════════════ PERFIL DIRECCIÓN / DUEÑO (solo lectura) ════════════ */
+// HOY EN EL RANCHO, de un vistazo (Dirección). Sólo junta lo ya registrado hoy; lo que no hay se dice, no se pone en cero.
+function HoyEnElRancho({ data }) {
+  const h = hoyEnElRancho({ eventos: data.eventos, trabajadores: data.trabajadores, encargados: data.encargados, actividades: data.actividadesContables || data.actividades, parcelas: data.parcelas, egresos: data.egresos, ingresos: data.ingresos, incidencias: data.incidencias, aplicaciones: data.aplicaciones, hoy: today(), ahora: new Date().toISOString() });
+  const renglon = (titulo, dice, sub) => (<div className="hoy-fila"><div className="hoy-t">{titulo}</div><div className="hoy-d">{dice}{sub && <div className="text-xs text-muted">{sub}</div>}</div></div>);
+  const g = h.gente;
+  return (
+    <div className="card ancha" aria-label="Hoy en el rancho">
+      <div className="card-title">Hoy en el rancho</div>
+      <div className="text-xs text-muted mb-3">{fechaLarga(new Date())} · lo que se ha registrado hasta ahora. Lo que no aparece aquí no es que no pasó: es que nadie lo ha registrado.</div>
+      {renglon("Gente", g.checaron ? `${g.checaron} checaron entrada · ${g.adentro} siguen adentro` : "Nadie ha checado entrada hoy",
+        [g.sinChecarConActividad ? `${g.sinChecarConActividad} con trabajo registrado sin checar` : "", g.porRevisar ? `${g.porRevisar} con marcas por revisar` : "", g.sinRegistro ? `${g.sinRegistro} sin registro de entrada (no se sabe si vinieron)` : ""].filter(Boolean).join(" · "))}
+      {renglon("Trabajo", h.trabajos.length ? `${h.trabajos.length} ${h.trabajos.length === 1 ? "frente" : "frentes"} de trabajo` : "No hay trabajo registrado hoy",
+        h.trabajos.slice(0, 6).map(t => `${t.actividad} en ${t.parcela}${t.personas ? ` (${t.personas})` : ""}`).join(" · ") + (h.trabajos.length > 6 ? ` · y ${h.trabajos.length - 6} más` : ""))}
+      {renglon("Gastos capturados", h.gastos.cuantos ? `${fmt(h.gastos.total)} en ${h.gastos.cuantos}` : "Ninguno capturado hoy", h.gastos.lista.slice(0, 3).map(x => `${x.concepto || "sin concepto"} ${fmt(x.monto)}`).join(" · "))}
+      {renglon("Ventas e ingresos", h.ventas.cuantos ? `${fmt(h.ventas.total)} en ${h.ventas.cuantos}` : "Ninguno capturado hoy", h.ventas.lista.slice(0, 3).map(x => `${x.concepto || "sin concepto"} ${fmt(x.monto)}`).join(" · "))}
+      {(() => { const sal = salidasDe(data.eventos || []).filter(x => x.fecha === today()); return sal.length > 0 && renglon("Salió por báscula", `${fmtN(sal.reduce((k, x) => k + (x.neto || 0), 0))} kg en ${sal.length} ${sal.length === 1 ? "salida" : "salidas"}`, sal.map(x => `${x.cultivo}${x.cliente ? ` a ${x.cliente}` : ""}${x.categorias.length ? `: ${x.categorias.map(c => c.categoria).join(", ")}` : ""}`).join(" · ")); })()}
+      {h.aplicaciones.length > 0 && renglon("Aplicaciones", `${h.aplicaciones.length} hoy`, h.aplicaciones.map(a => `${a.parcela}${a.productos.length ? `: ${a.productos.join(", ")}` : ""}`).join(" · "))}
+      {renglon("Incidencias", h.incidencias.pendientes.length ? `${h.incidencias.pendientes.length} sin atender` : "Ninguna sin atender", h.incidencias.pendientes.slice(0, 3).map(i => `${i.dice}${i.quien ? ` (${i.quien})` : ""}`).join(" · "))}
+    </div>
+  );
+}
+
+export function DuenoHome({ data, session, onNav, onLogout }) {
+  const siembrasActivas = (data.siembras || []).filter(s => s.estado === "activa").length;
+  const cultivosActivos = (data.siembras || []).filter(s => s.estado === "activa");
+  const enviosBodega = (data.envios_bodega || []).reduce((s, e) => s + (e.costoTotal || 0), 0);
+  // Comercialización: lo que hay en bodega y lo que está en la calle por cobrar
+  const cajasBodega = (data.terminados || []).reduce((s, t) => s + (t.cajas || 0), 0);
+  const kgBodega = (data.terminados || []).reduce((s, t) => s + (t.kg || 0), 0);
+  const embPend = (data.embarques || []).filter(e => e.tipo === "cliente" && e.estadoCobro === "pendiente");
+  const kgPendientes = embPend.reduce((s, e) => s + (e.totalNeto || 0), 0);
+  const cobradoParcial = embPend.reduce((s, e) => s + (e.montoCobrado || 0), 0);
+
+  return (
+    <div>
+      <div className="top-bar">
+        <img src={LOGO_AGROSELECTOS} alt="" style={{ width: 34, height: 34, borderRadius: 8, flexShrink: 0 }} />
+        <h2 style={{ flex: 1 }}>Dirección</h2>
+        <button className="btn btn-outline btn-sm" onClick={onLogout}>Salir</button>
+      </div>
+      <div className="section-pad">
+        <div className="card" style={{ background: "rgba(228,178,63,.06)", border: "1px solid rgba(228,178,63,.2)" }}>
+          <div className="font-syne font-bold" style={{ fontSize: 17 }}>Hola, {session.nombre}</div>
+          <div className="text-sm text-muted mt-2">Vista de dirección — solo lectura. Aquí ves los resultados de todo Agroselectos para tomar decisiones.</div>
+        </div>
+
+        <HoyEnElRancho data={data} />
+
+        <ResultadoDelAnio data={data} />
+
+        <div className="stat-row">
+          <div className="stat-card"><div className="stat-label">Cultivos activos</div><div className="stat-val" style={{ fontSize: 22 }}>{siembrasActivas}</div></div>
+          <div className="stat-card"><div className="stat-label">Enviado a bodega</div><div className="stat-val" style={{ fontSize: 16 }}>{fmt(enviosBodega)}</div></div>
+        </div>
+
+        {(cajasBodega > 0 || embPend.length > 0) && (
+          <div className="card">
+            <div className="card-title">Comercialización</div>
+            <div className="flex-b" style={{ marginBottom: 6 }}>
+              <span className="text-sm text-muted">Ajo terminado en bodega</span>
+              <span className="font-bold">{fmtN(cajasBodega)} cajas{kgBodega > 0 ? ` · ${fmtN(kgBodega)} kg` : ""}</span>
+            </div>
+            <div className="flex-b" style={{ marginBottom: 6 }}>
+              <span className="text-sm text-muted">Embarques por cobrar</span>
+              <span className="font-bold" style={{ color: embPend.length > 0 ? "var(--gold)" : "var(--text)" }}>{embPend.length} · {fmtN(kgPendientes)} kg</span>
+            </div>
+            {cobradoParcial > 0 && (
+              <div className="flex-b">
+                <span className="text-sm text-muted">Cobrado en parciales (de pendientes)</span>
+                <span className="font-bold">{fmt(cobradoParcial)}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        <ClimaDelInicio data={data} />
+        <AccesosInicio />
+
+        <div className="card">
+          <div className="card-title">Cultivos en curso</div>
+          {cultivosActivos.length === 0 && <div className="text-muted text-sm">Sin cultivos activos</div>}
+          {cultivosActivos.map(s => {
+            const p = data.parcelas.find(x => x.id === s.parcelaId);
+            const rep = reporteSiembra(data, s.id) || { total: 0 };
+            return (
+              <div key={s.id} className="list-item">
+                <div className="li-icon"><Ic e={p?.emoji || "🌱"} /></div>
+                <div className="li-body"><div className="li-title">{nombreSiembra(s)}</div><div className="li-sub">{p?.nombre} · costo directo del ciclo {fmt(rep.total)}</div></div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="text-xs text-muted" style={{ textAlign: "center", padding: "8px 0" }}>
+          Este perfil es de solo lectura: puedes ver todo, pero no modificar. Para cambios, usa el perfil de administrador.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ════════════ PERFIL FINANZAS ════════════ */
+/* Para quien administra el dinero del rancho: deudas, pagos,
+   y la proyección de cuánto se necesita la próxima semana. */
+export function FinanzasHome({ data, session, onNav, onLogout }) {
+  const deudaCreditos = vivos(data.creditos).reduce((s, cr) => s + saldoCredito(cr).saldo, 0);
+  const prestamosPorCobrar = vivos(data.prestamos).filter(p => p.estado === "activo")
+    .reduce((s, p) => s + ((p.monto || 0) - (p.abonado || 0)), 0);
+  const caja = vivos(data.cajachica).reduce((s, c) => s + (c.tipo === "entrada" ? c.monto : -c.monto), 0);
+  // Proyección rápida de la semana
+  const proy = calcProyeccionSemanal(data);
+
+  return (
+    <div>
+      <div className="top-bar">
+        <img src={LOGO_AGROSELECTOS} alt="" style={{ width: 34, height: 34, borderRadius: 8, flexShrink: 0 }} />
+        <h2 style={{ flex: 1 }}>Finanzas</h2>
+        <button className="btn btn-outline btn-sm" onClick={onLogout}>Salir</button>
+      </div>
+      <div className="section-pad">
+        <div className="card" style={{ background: "rgba(228,178,63,.06)", border: "1px solid rgba(228,178,63,.2)" }}>
+          <div className="font-syne font-bold" style={{ fontSize: 17 }}>Hola, {session.nombre}</div>
+          <div className="text-sm text-muted mt-2">Control del dinero del rancho: deudas, pagos y lo que viene.</div>
+        </div>
+
+        {/* Lo que se necesita esta semana */}
+        <div className="card" style={{ background: "rgba(245,166,35,.08)", border: "1px solid rgba(245,166,35,.3)" }}>
+          <div className="stat-label">Se necesita esta semana (estimado)</div>
+          <div style={{ fontSize: 30, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--gold)" }}>{fmt(proy.total)}</div>
+          <div className="text-xs text-muted mt-1">Rayas, abonos a proveedores y pagos próximos</div>
+          <button className="btn btn-outline btn-sm mt-2" onClick={() => onNav("panel-financiero")}>Ver el desglose ›</button>
+        </div>
+
+        <div className="stat-row">
+          <div className="stat-card"><div className="stat-label">Debemos (créditos)</div><div className="stat-val" style={{ fontSize: 16, color: "var(--red)" }}>{fmt(deudaCreditos)}</div></div>
+          <div className="stat-card"><div className="stat-label">Nos deben (préstamos)</div><div className="stat-val" style={{ fontSize: 16, color: "var(--gold)" }}>{fmt(prestamosPorCobrar)}</div></div>
+        </div>
+        <div className="stat-row">
+          <div className="stat-card wide"><div className="stat-label">Caja chica disponible</div><div className="stat-val" style={{ fontSize: 22, color: caja >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(caja)}</div></div>
+        </div>
+
+        <AccesosInicio />
+      </div>
+    </div>
+  );
+}
+
+// Prestaciones: saldo inicial, lo generado después del corte, ajustes, pagos y lo pendiente, por persona.
+// Al abrir la app: falta el salario mínimo del año en curso, o ya es diciembre y falta el del que viene.
+// Sólo le sale a quien puede capturarlo. No propone importe.
+// El gasto en IA del mes: avisa a quien administra desde el 70 % del límite, y dice cuando ya quedó bloqueado.
+// Si no se pudo saber, no dice nada (no se inventa un «todo bien»).
+export function AvisoGastoIA({ session }) {
+  const [e, setE] = useState(null);
+  const administra = ["admin", "finanzas"].includes(session?.role) && !!session?.cuenta;
+  useEffect(() => { if (!administra) return; let vivo = true; estadoDeIA().then(x => { if (vivo) setE(x); }); return () => { vivo = false; }; }, [administra]);
+  if (!administra || !e || e.estado === "bien") return null;
+  const usd = (m) => `$${(Number(m || 0) / 1e6).toFixed(2)} USD`;
+  return (
+    <div className="section-pad" style={{ paddingBottom: 0 }}>
+      <div className="card aviso-ia" style={{ borderColor: e.estado === "bloqueado" ? "var(--red)" : "var(--gold)" }}>
+        <div className="text-sm"><b>{e.estado === "bloqueado" ? "Se llegó al límite de gasto en IA de este mes" : `El gasto en IA de este mes va en ${e.pct} % de su límite`}</b></div>
+        <div className="text-xs text-muted" style={{ marginTop: 4 }}>Van {usd(e.gastado_microusd)} de {usd(e.tope_microusd)} en {e.llamadas} lectura(s). {e.estado === "bloqueado" ? "Ya no se hacen lecturas pagadas hasta el mes que entra, o hasta que un superadministrador suba el límite." : "Al llegar al límite las lecturas pagadas se detienen solas."} Los mensajes normales y el asistente no gastan.</div>
+      </div>
+    </div>);
+}
+
+export function AvisoSalarioMinimo({ data, session, onNav }) {
+  const [escondidoHasta, setEscondidoHasta] = useState(() => { try { return Number(localStorage.getItem(LLAVES.avisoSalarioMinimo)) || 0; } catch { return 0; } });
+  if (!seOfrece(session, "cambiar_reglas")) return null;
+  const a = alertaDeSalarioMinimo(today(), ajusteVigente(data.eventos, "zona_salario_minimo").valor, data.eventos);
+  if (!a) return null;
+  // El recordatorio de diciembre (el del año que viene) va en un renglón: todavía no urge y no debe ser lo primero que
+  // lea quien abre la app. Cuando falta el del año en curso sí va completo y en rojo.
+  // «Ahora no» lo esconde una semana en ESTE aparato (Luis, 10 dic: estaba todo el tiempo y todavía no salía en el DOF).
+  if (a.nivel !== "urgente") {
+    if (escondidoHasta > Date.now()) return null;
+    return (
+    <div className="section-pad" style={{ paddingBottom: 0 }}>
+      <div className="card text-xs" role="note" aria-label="Recordatorio del salario mínimo" style={{ borderColor: "var(--gold)", padding: "8px 12px", marginBottom: 8, display: "flex", gap: 8, alignItems: "center" }}>
+        <span style={{ flex: 1, cursor: "pointer" }} onClick={() => onNav("nomina")}>Falta el salario mínimo de {a.anio} (rige el 1 de enero). <b>Capturar ›</b></span>
+        <button className="btn-ghost" style={{ minHeight: 40, padding: "0 10px" }} onClick={() => { const h = Date.now() + 7 * 864e5; try { localStorage.setItem(LLAVES.avisoSalarioMinimo, String(h)); } catch { /* sin almacenamiento: se esconde sólo ahora */ } setEscondidoHasta(h); }}>Ahora no</button>
+      </div>
+    </div>);
+  }
+  return (
+    <div className="section-pad" style={{ paddingBottom: 0 }}>
+      <div className="card" style={{ borderColor: a.nivel === "urgente" ? "var(--red)" : "var(--gold)", cursor: "pointer" }} onClick={() => onNav("nomina")}>
+        <div className="text-sm"><b>{a.nivel === "urgente" ? "Falta un dato oficial" : "Hay que actualizar un dato oficial"}</b></div>
+        <div className="text-xs text-muted" style={{ marginTop: 4 }}>{a.dice} Está en Pagos al personal → Prestaciones → Salarios mínimos oficiales.</div>
+      </div>
+    </div>);
+}

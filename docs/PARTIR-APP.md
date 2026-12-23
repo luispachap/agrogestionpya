@@ -9,7 +9,8 @@ pantalla no arriesgue a las demás. Se hace **por etapas, una por batería compl
 | 1 | Los estilos → `src/estilos.js` (sin cambiar una sola regla) | 660 renglones menos en el archivo principal | Hecha (29 nov) |
 | 2 | Lo que usan dos o más pantallas → `src/piezas.jsx` (90 piezas, tal cual) | Es el paso que permite sacar pantallas | Hecha (1 dic) |
 | 3 y 4 | 53 pantallas, cada una a `src/pantallas/` con lo que sólo ella usa (incluye corrida de ajo y bodega), cargadas hasta que se abren | El archivo principal bajó de 2.5 MB a 1.2 MB; a cada perfil se le bajan solas sólo las suyas | Hecha (1 dic) |
-| 5 | Lo que queda en `App.jsx` (~5,000 renglones): los inicios de cada perfil, las capturas de campo, y sacar de `AppInner` la sincronización | Archivo principal más chico todavía; no es urgente | Pendiente |
+| 5 | Los inicios, las capturas de campo, la entrada, el menú, el checador → `src/partes/`; `normalizeData` → `src/normalizar.js`; cinco pantallas más a `src/pantallas/` | `App.jsx` de 5,400 a 1,600 renglones; la cuenta que junta todo se prueba sin abrir la app | Hecha (22 dic) |
+| 6 | Sacar de `AppInner` (1,300 renglones) la sincronización y la sesión | Es lo más delicado: ahí vive lo que sube y baja los datos. Sólo con una razón | Pendiente, no urge |
 
 Cómo se hizo (para repetirlo): se lee el archivo con un analizador, se saca qué declaración usa a cuál, y se mueve cada
 una con su texto exacto. Una pieza es lo que alcanzan dos o más pantallas (o la app y una pantalla); lo que sólo alcanza

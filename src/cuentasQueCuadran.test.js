@@ -5,12 +5,13 @@ import assert from "node:assert/strict";
 import { repartirDinero, multiplicarDinero, sumarDinero, sueldoVigente, sueldoDeAlta, conSueldoSemanal, anotarCambioDeSueldo, calcularCostoManoObra, sumarDias } from "./calculos.js";
 import { condicionesDe, provisionDe } from "./prestaciones.js";
 import { integrar } from "./salarioIntegrado.js";
-import { manoDeObra, unaSolaManoDeObra, actividadesDeManoDeObra, asignar, terminar, anotarTareas, decidirJornada, BODEGA_GENERAL } from "./cuadrillas.js";
+import { manoDeObra, asignar, terminar, anotarTareas, decidirJornada, BODEGA_GENERAL } from "./cuadrillas.js";
 import { semanaDe, registrarAusencia, ausenciasDe } from "./pagos.js";
 import { pagadoSinActividad } from "./personal.js";
 import { costoDelMes } from "./cierreMes.js";
 import { costoDeVehiculos } from "./vehiculos.js";
 import { nuevoEvento } from "./eventos.js";
+import { normalizeData } from "./normalizar.js";
 
 const LUN = "2026-12-07", admin = { rol: "admin", id: "adm", nombre: "Admin" };
 const a_ = (f, h) => new Date(`${f}T${h}:00-06:00`).toISOString();
@@ -96,7 +97,7 @@ test("en_cientos_de_semanas_al_azar_lo_que_se_le_debe_a_la_gente_es_lo_que_se_ca
     const gente = Array.from({ length: 1 + Math.floor(R() * 5) }, (_, i) => { const id = `t${i}`; return de(
       () => sueldoDeAlta(conSueldoSemanal({ id, nombre: id, sueldo_semana: 2000 + Math.floor(R() * 300000) / 100, diasAsistencia: de(undefined, [1, 2, 3, 4, 5]) }), "2026-12-01"),
       () => ({ id, nombre: id, sueldo_dia: 300 + Math.floor(R() * 40000) / 100 }), () => ({ id, nombre: id, sueldo_dia: 480, modalidadPago: "hora" }), () => ({ id, nombre: id, modalidadPago: "destajo" }))(); });
-    const evs = [], acts = [], FIN = sumarDias(LUN, 6), hoy = sumarDias(FIN, 1), ahora = a_(hoy, "12:00");
+    const evs = [], acts = [], FIN = sumarDias(LUN, 6), hoy = sumarDias(FIN, 1);
     for (const t of gente) for (let f = LUN; f <= FIN; f = sumarDias(f, 1)) {
       const caso = R();
       if (caso < 0.6) {
@@ -114,13 +115,10 @@ test("en_cientos_de_semanas_al_azar_lo_que_se_le_debe_a_la_gente_es_lo_que_se_ca
       else if (caso < 0.9) evs.push(...registrarAusencia({ trabajadorId: t.id, desde: f, clase: de("permiso", "falta", "vacaciones"), causa: "x", autorizo: "Admin", quien: admin, cuando: a_(f, "08:00"), azar: azar() }).eventos);
       if (si(0.15)) evs.push(anotarTareas({ produccion: [{ trabajadorId: t.id, cantidad: 1 + Math.floor(R() * 90) }], parcelaId: "p1", actividad: "Corte", unidad: "caja", tarifa: de(3.25, 12.5, 0.375), cuando: a_(f, "16:00"), fecha: f, quien: admin, azar: azar() }).evento);
     }
-    // Lo mismo que hace la app al juntar las cuentas (`normalizeData`).
-    const mo = manoDeObra(evs, gente, { hoy, ahora }), { desglosePorParcela } = calcularCostoManoObra(acts, gente), porAct = {};
-    Object.values(desglosePorParcela).flat().forEach(d => { porAct[d.actividadId] = sumarDinero(porAct[d.actividadId] || 0, d.costo); });
-    const una = unaSolaManoDeObra(acts.map(a => ({ ...a, costoMO: porAct[a.id] || 0, costoTotal: porAct[a.id] || 0 })), mo.partes), contables = una.actividades.concat(actividadesDeManoDeObra(mo.partes, gente)), aus = ausenciasDe(evs);
+    // Con la MISMA función que usa la app para juntar todas las cuentas.
+    const d = normalizeData({ trabajadores: gente, actividades: acts, eventos: evs }), mo = d.manoDeObraEventos, contables = d.actividadesContables, aus = ausenciasDe(evs);
     const debe = sumarDinero(gente.map(t => semanaDe({ trabajador: t, desde: LUN, hasta: FIN, hoy, devengado: mo.devengado, actividades: contables, ausencias: aus }).corresponde));
-    const sinAct = pagadoSinActividad({ personas: gente, partes: mo.partes, actividades: una.actividades, ausencias: aus, hoy, sinCuenta: new Set(gente.map(t => t.id)) });
-    const costo = sumarDinero(contables.map(a => a.costoMO), mo.totalAVehiculos, sinAct.items.map(i => i.monto));
+    const costo = sumarDinero(contables.map(a => a.costoMO), mo.totalAVehiculos, d.personalIndirecto.items.map(i => i.monto));
     assert.equal(costo, debe, `semana al azar ${s}: al costo ${costo}, a la gente ${debe}`);
     assert.ok(mo.partes.every(p => p.monto >= 0));
   }
