@@ -974,8 +974,10 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null }) {
     const th = (t, izq) => <th style={{ textAlign: izq ? "left" : "right", padding: "5px 5px", border: "1px solid #ccc", fontSize: 10.5, lineHeight: 1.2 }}>{t}</th>;
     const td = (v, extra = {}) => <td style={{ textAlign: "right", padding: "7px 5px", border: "1px solid #ccc", whiteSpace: "nowrap", ...extra }}>{v}</td>;
     const dinero = (n) => (n ? fmt(n) : "—");
+    // Quien ya no trabaja aquí sólo sale si esta semana hay algo que entregarle o descontarle (Migue, 23 dic).
+    const deLaHoja = renglones.filter(r => (r.p.activo !== false && !r.p._porBaja) || r.mo > 0 || r.pagos.length > 0 || r.yaDescontado > 0 || r.prestado.length > 0);
     const conRet = renglones.some(r => r.retencion > 0), conFalta = renglones.some(r => Math.abs(r.saldo.pendiente) > 0.004);
-    const T = (f) => sumarDinero(renglones.map(f));
+    const T = (f) => sumarDinero(deLaHoja.map(f));
     const nuevoDe = (r) => r.prestado.length ? r.prestado.map(x => `${fmt(x.monto)}${x.medio !== "efectivo" ? ` (${(MEDIOS_DE_PAGO[x.medio] || x.medio).toLowerCase()})` : ""}${x.abonoSemanal ? ` · ${fmt(x.abonoSemanal)}/sem` : ""}`).join(" + ") : "—";
     const sinPagar = renglones.filter(r => r.saldo.entregado === 0 && r.saldo.neto > 0).length;
     return (
@@ -997,7 +999,7 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null }) {
                 </tr>
               </thead>
               <tbody>
-                {renglones.map(r => (
+                {deLaHoja.map(r => (
                   <tr key={r.p.id}>
                     <td style={{ padding: "7px 5px", border: "1px solid #ccc" }}>{r.p.nombre}{r.p._tipo === "encargado" ? " (enc.)" : ""}</td>
                     {td(r.dias)}{td(dinero(r.mo))}{conRet && td(r.retencion > 0 ? `− ${fmt(r.retencion)}` : "—")}

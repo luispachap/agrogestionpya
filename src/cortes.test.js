@@ -228,7 +228,7 @@ test("en_un_rancho_donde_nadie_checa_tocar_el_corte_pinta_a_los_que_se_agregaron
   const b = borrarCelda({ trabajadorIds: ["t-ana"], fecha: D, corteId: "c1", cortes: cortesVigentes(evs), quien: ENC, capturado: cap(), azar: (++n) / 1e6 });
   evs = [...evs, ...b.eventos];
   const t = tabla(evs, []);
-  assert.equal(t.filas.length, 1, "sigue en la tabla, con su historial");
+  assert.equal(t.filas.length, 0, "sin nada pintado sale de la tabla (Migue, 23 dic); su historial queda en los registros");
   assert.deepEqual(paraPintarEnGrupo(t), []);
   // Quien checó cuenta como siempre.
   assert.deepEqual(paraPintarEnGrupo(tabla(checa([], BETO, "07:00"), [])), ["t-beto"]);
@@ -302,4 +302,11 @@ test("con_el_horario_nuevo_el_dia_completo_llega_a_sus_actividades_y_se_reparte_
   const r = mo(evs), d = r.devengado.find(x => x.trabajadorId === "t-ana");
   assert.equal(d.monto, 400, "su día es su día, con cualquier horario"); assert.equal(r.porAclarar.minutos, 120, "los dos descansos quedan por aclarar hasta que alguien lo diga");
   assert.equal(sumarDinero(costoEn(r, "p1"), costoEn(r, "p2"), r.totalSinAsignar), 400);
+});
+test("a_quien_se_puso_por_error_y_se_borro_se_le_puede_quitar_de_la_tabla", () => {
+  const evs = pinta([], [ANA], "c1", "p1", "Riego"), T = (x = {}) => tablaDelDia({ eventos: evs, personas: [ANA], fecha: D, cortes: cortesVigentes(evs, D), hoy: D, ...x }).filas;
+  assert.equal(T().length, 1);
+  evs.push(...borrarCelda({ trabajadorIds: ["t-ana"], fecha: D, corteId: "c1", cortes: cortesVigentes(evs, D), quien: ENC, capturado: cap(), azar: az() }).eventos);
+  assert.equal(T({ recienBorrados: ["t-ana"] })[0].borrado, true, "mientras se corrige sigue a la vista"); assert.equal(T().length, 0, "ya quitada, no sale");
+  assert.equal(mo(evs).devengado.filter(x => x.trabajadorId === "t-ana").length, 0, "y no se le paga nada");
 });

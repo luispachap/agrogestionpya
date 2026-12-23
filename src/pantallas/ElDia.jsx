@@ -92,13 +92,14 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
   const [hoja, setHoja] = useState(null);                  // { clase: "destajo" | "avance", pincel, ... }
   const [agregados, setAgregadosCrudo] = useState(() => ({ ...(AGREGADOS_A_MANO[session.id] || {}) }));   // { fecha: [ids] }: gente agregada a mano a un día para pintarla
   const setAgregados = (f) => setAgregadosCrudo(a => { const b = f(a); AGREGADOS_A_MANO[session.id] = b; return b; });
+  const [borradosAhora, setBorradosAhora] = useState({});   // { fecha: [ids] }: a quién se le acaba de borrar algo (sigue a la vista hasta «quitar»)
   const horario = horarioDe(data.eventos, fecha), cortes = horario.cortes;
   const personas = [...(data.trabajadores || []), ...(data.encargados || [])].filter(p => p.activo !== false && !p._porBaja);
   const ahora = new Date().toISOString();
   // QUIEN NO VINO PORQUE ESTÁ DE VACACIONES (Migue, 22 dic): se pinta con su pincel, persona por persona. Es la ausencia
   // de siempre (Pagos al personal → Asistencia): se paga en su semana y no es costo de ninguna parcela.
   const ausDelDia = new Map(ausenciasDe(data.eventos || [], { desde: fecha, hasta: fecha }).map(e => [e.datos.trabajadorId, e]));
-  const t = tablaDelDia({ eventos: data.eventos, personas, asistencia: data.asistencia, fecha, cortes, hoy, ahora, incluir: [...(agregados[fecha] || []), ...ausDelDia.keys()] });
+  const t = tablaDelDia({ eventos: data.eventos, personas, asistencia: data.asistencia, fecha, cortes, hoy, ahora, incluir: [...(agregados[fecha] || []), ...ausDelDia.keys()], recienBorrados: borradosAhora[fecha] || [] });
   const nombreParcela = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "—";
   const faltan = personas.filter(p => !t.filas.some(f => f.persona.id === p.id)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
   const nombrePersona = (id) => personas.find(p => p.id === id)?.nombre || (data.trabajadores || []).find(p => p.id === id)?.nombre || "—";
@@ -136,7 +137,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
     if (pincel !== "borrar" && !pz) { setDice("Ese pincel ya no está: escógelo otra vez."); return false; }
     const r = pincel === "borrar" ? borrarCelda(base) : pintarCorte({ ...base, eventos: data.eventos, parcelaId: pz.parcelaId, vehiculoId: pz.vehiculoId || null, vehiculo: pz.vehiculo || "", beneficiaId: pz.beneficiaId || null, bodega: pz.bodega || "", actividad: pz.actividad });
     if (!r.ok) { setDice(r.dice); return false; }
-    r.eventos.forEach(e => add("eventos", e)); setDice(""); return true;
+    r.eventos.forEach(e => add("eventos", e)); setDice(""); if (pincel === "borrar") setBorradosAhora(a => ({ ...a, [fecha]: [...new Set([...(a[fecha] || []), ...ids])] })); return true;
   };
   const nombreDeAusencia = (e) => CLASES_AUSENCIA[e?.datos?.clase]?.nombre || "Ausencia";
   const ponerVacaciones = (id) => {
@@ -159,7 +160,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
   // A quiénes pinta un toque en grupo: a todos los de la tabla (checaron, están en lista, se agregaron a mano o ya están pintados).
   const delGrupo = paraPintarEnGrupo(t).filter(id => !ausDelDia.has(id));
   const ponerATodos = () => setAgregados(a => ({ ...a, [fecha]: [...new Set([...(a[fecha] || []), ...faltan.map(p => p.id)])] }));
-  const quitarDeLaTabla = (id) => setAgregados(a => ({ ...a, [fecha]: (a[fecha] || []).filter(x => x !== id) }));
+  const quitarDeLaTabla = (id) => { const sin = (a) => ({ ...a, [fecha]: (a[fecha] || []).filter(x => x !== id) }); setAgregados(sin); setBorradosAhora(sin); };
   const repetirAnterior = (i) => {
     const c0 = cortes[i - 1], c1 = cortes[i]; const celdas = t.celdas;
     const grupos = new Map();
@@ -351,7 +352,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
                   <tr key={f.persona.id}>
                     <td><button className="btn-ghost text-xs" style={{ textAlign: "left", padding: 0 }} aria-label={`Pintar el día de ${f.persona.nombre}`} onClick={() => { if (sel === "vacaciones") { ponerVacaciones(f.persona.id); return; } for (const c of cortes) { if (aplicar([f.persona.id], c.id) === false && ausDelDia.has(f.persona.id)) break; } }}>{f.persona.nombre}</button>
                       {!f.checo && <div className="text-xs" style={{ color: f.pintadoSinChecar ? "var(--gold)" : "var(--muted)" }}>{f.deLista ? "en lista, no checó" : "no checó"}
-                        {f.agregado && !f.deLista && !f.fila.some(x => x.celda?.valor) && <button className="acc-link text-xs" style={{ marginLeft: 6, padding: "0 4px" }} aria-label={`Quitar a ${f.persona.nombre} de la tabla de este día`} onClick={() => quitarDeLaTabla(f.persona.id)}>quitar</button>}</div>}
+                        {(f.agregado || f.borrado) && !f.deLista && !f.fila.some(x => x.celda?.valor) && <button className="acc-link text-xs" style={{ marginLeft: 6, padding: "0 4px" }} aria-label={`Quitar a ${f.persona.nombre} de la tabla de este día`} onClick={() => quitarDeLaTabla(f.persona.id)}>quitar</button>}</div>}
                       {faltaSalida(f.persona.id) && <button className="acc-link text-xs" style={{ padding: 0 }} onClick={() => ponerMarcas([f.persona.id])}>Ponerle su salida por lo pintado</button>}
                       {plan.length > 0 && <div className="text-xs text-muted" aria-label={`Plan de ${f.persona.nombre}`}>Plan: {plan.map(i => `${capital(i.que) || "tarea"}${i.parcelaId ? ` en ${nombreParcela(i.parcelaId)}` : ""}${i.hora ? ` (${i.hora})` : ""}`).join("; ")}</div>}</td>
                     {ausDelDia.has(f.persona.id) && !f.fila.some(x => x.celda?.valor) ? <td colSpan={cortes.length}><div aria-label={`${f.persona.nombre}: ${nombreDeAusencia(ausDelDia.get(f.persona.id))}`} style={{ minHeight: 44, borderRadius: 8, border: "1px solid var(--border)", background: "var(--card2)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 12 }}><b>{nombreDeAusencia(ausDelDia.get(f.persona.id))}</b><button className="acc-link text-xs" aria-label={`Quitarle a ${f.persona.nombre} lo de ${nombreDeAusencia(ausDelDia.get(f.persona.id)).toLowerCase()}`} onClick={() => quitarAusencia(f.persona.id)}>quitar</button></div></td> : f.fila.map(({ corte, celda, fuera, despues }) => {

@@ -17,6 +17,8 @@ plano = lambda t: t.replace("\n", " | ")
 ADM = N.cuenta(1, "admin@prueba.invalid", "ADMIN DE PRUEBA", "superadmin"); ENC = N.cuenta(2, "encargado@prueba.invalid", "ENCARGADO DE PRUEBA", "encargado")
 nube = N.Nube([ADM, ENC]); E = {"_espacio": "localhost"}
 nube.t["ranchos"] = {"r1": {"id": "r1", "nombre": "RANCHO INVENTADO", "datos": E, "actualizado": "2026-11-01T00:00:00Z"}}
+# Quien ya no trabaja aquí (Migue, 23 dic): uno de las rayas de antes, sin fecha de salida, y otro que se fue esta semana.
+nube.t["trabajadores"] = {i: {"id": i, "nombre": n, "datos": {"categoria": "jornalero", "sueldo_dia": 0, "activo": False, **m, **E}, "actualizado": "2026-11-01T00:00:00Z"} for i, n, m in (("t-viejo", "VIEJO DE LA RAYA", {}), ("t-sefue", "SE FUE ESTA SEMANA", {"fuera": {"desde": HOY, "motivo": "Ya no trabaja aquí", "por": "ADMIN"}}))}
 nube.t["parcelas"] = {"p1": {"id": "p1", "nombre": "PARCELA UNO", "rancho_id": "r1", "datos": {"hectareas": 2, "cultivo": "Ajo", "emoji": "🌾", **E}, "actualizado": "2026-11-01T00:00:00Z"}}
 ir = lambda pg, p: (pg.evaluate("p => window.__agroIr(p)", "home"), pg.wait_for_timeout(250), pg.evaluate("p => window.__agroIr(p)", p), pg.wait_for_timeout(600))
 campo = lambda pg, etiqueta: pg.locator(".form-group", has=pg.locator("label", has_text=etiqueta)).locator("input, select, textarea").first
@@ -168,6 +170,7 @@ with sync_playwright() as p:
     fila = lambda nombre: plano(A.locator(".printable tr", has_text=nombre).first.inner_text())
     fa, fb = fila("ANA INVENTADA"), fila("BETO INVENTADO")
     caso("encabezados como la lista en papel: corresponde, abono, transferencia, efectivo, préstamo nuevo, le queda debiendo, firma", all(x in h for x in ("Le corresponde", "Abono a préstamo", "Transferencia", "Efectivo", "Préstamo nuevo", "Le queda debiendo", "Firma")), h[:300])
+    caso("los que ya no trabajan aquí no salen en la hoja", "VIEJO DE LA RAYA" not in h and "SE FUE ESTA SEMANA" not in h and len([x for x in datos(A)["trabajadores"] if x.get("activo") is False]) == 2, h[:900])
     caso("Ana: $583.33, − $300, $200 transferencia, $83.33 efectivo, sin préstamo nuevo, le quedan $1,700", all(x in fa for x in ("$583.33", "− $300", "$200", "$83.33", "$1,700")), fa)
     caso("Beto: $583.33 en efectivo, préstamo nuevo $1,500 a $750 por semana, le quedan $1,500", all(x in fb for x in ("$583.33", "$1,500 · $750/sem")) and fb.count("$1,500") >= 2, fb)
     fc = fila("CARLOS INVENTADO")

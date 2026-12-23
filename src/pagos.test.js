@@ -304,3 +304,10 @@ test("el_sabado_salir_a_las_tres_es_dia_completo_y_no_se_pone_a_revisar_y_entre_
   assert.equal(lun.salidasPorRevisar.length, 1, "entre semana la misma salida sí se revisa");
   assert.equal(dia(S, "12:00").salidasPorRevisar.length, 1, "el sábado a mediodía (cuatro horas) sí se revisa");
 });
+test("de_quien_ya_no_trabaja_aqui_no_se_pregunta_por_que_no_vino", () => {
+  assert.ok(semana(ANA).sinRegistro.length > 0, "de quien sí trabaja, se pregunta");
+  assert.equal(semana({ ...ANA, activo: false }).sinRegistro.length, 0, "los de las rayas de antes, sin fecha de salida");
+  assert.equal(semana({ ...ANA, activo: false, fuera: { desde: D } }).sinRegistro.length, 0, "se fue esta semana y no trabajó ningún día");
+  const t = { ...ANA, activo: false, fuera: { desde: "2026-11-18" } }, s = semana(t, { devengado: [dev(t, L, 400, 480)] });
+  assert.equal(s.corresponde, 400, "lo que trabajó antes de irse se le debe"); assert.ok(s.sinRegistro.every(f => f < "2026-11-18"));
+});

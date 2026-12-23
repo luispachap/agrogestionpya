@@ -145,6 +145,12 @@ export function semanaDe({ trabajador, desde, hasta, hoy, devengado = [], activi
     if (lista) return { ...base, estado: "sin_registro", paseLista: true, monto: 0 };
     return { ...base, estado: base.leToca ? "sin_registro" : "no_le_toca", monto: 0 };
   });
+  // DE QUIEN YA NO TRABAJA AQUÍ NO SE PREGUNTA POR QUÉ NO VINO (Migue, 23 dic: la hoja para firmar traía a los dados de
+  // baja). Sólo si esa semana sí trabajó o tuvo una ausencia, y sólo por los días de antes de irse.
+  if (trabajador.activo === false || trabajador._porBaja) {
+    const hasta_ = trabajador.fechaBaja || trabajador.fuera?.desde || "", estuvo = dias.some(d => ["trabajo", "calendario", "ausencia_pagada", "ausencia_sin_pago"].includes(d.estado));
+    for (const d of dias) if (d.estado === "sin_registro" && !d.paseLista && !(estuvo && hasta_ && d.fecha < hasta_)) d.estado = "no_le_toca";
+  }
   return { trabajadorId: trabajador.id, dias, corresponde: sumarDinero(dias.map(d => d.monto)), trabajados: dias.filter(d => d.estado === "trabajo").length,
     pagadosSinTrabajar: dias.filter(d => d.estado === "ausencia_pagada").length, porCalendario: dias.filter(d => d.estado === "calendario").length, sinPago: dias.filter(d => d.estado === "ausencia_sin_pago").length,
     sinRegistro: dias.filter(d => d.estado === "sin_registro").map(d => d.fecha), presentesSinDetalle: dias.filter(d => d.paseLista).map(d => d.fecha), provisional: dias.some(d => d.provisional) };

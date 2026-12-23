@@ -198,6 +198,16 @@ with sync_playwright() as p:
     n0 = len(evs(A, "aclaracion")); A.get_by_role("button", name="10–11 y 15–16 fueron descanso", exact=True).click(); A.wait_for_timeout(600)
     caso("un solo toque aclara los dos descansos: 9.5 de sus 11.5 horas a la parcela ($330.44) y los descansos quedan aparte, como la comida", len(evs(A, "aclaracion")) == n0 + 2 and abs(costo_de(A, "p2", MANANA) - 330.44) < 0.02, [len(evs(A, "aclaracion")) - n0, costo_de(A, "p2", MANANA)])
     foto(A, "04-horario-nuevo")
+    # ══ LO PUSE POR ERROR (Migue, 23 dic): borrarlo y quitarlo ══
+    nom = [n for n in A.get_by_label("Agregar a alguien a este día").locator("option").all_inner_texts() if "INVENTAD" in n]
+    if nom:
+        quien, limpio = nom[0], nom[0].split(" ·")[0]; A.get_by_label("Agregar a alguien a este día").select_option(label=quien); A.wait_for_timeout(300)
+        pincel(A, "PARCELA DOS", "Riego"); A.get_by_label(f"Pintar el día de {limpio}").click(); A.wait_for_timeout(400)
+        A.get_by_role("button", name="Borrar", exact=True).first.click(); A.get_by_label(f"Pintar el día de {limpio}").click(); A.wait_for_timeout(400)
+        q = A.get_by_label(f"Quitar a {limpio} de la tabla de este día"); hay = q.count(); q.first.click() if hay else None; A.wait_for_timeout(300)
+        caso("a quien se puso por error, se le borra y con «quitar» sale de la tabla", hay == 1 and A.get_by_label(f"Pintar el día de {limpio}").count() == 0, [hay, limpio])
+        ir(A, "home"); tabla(A); caso("y no vuelve a salir al entrar otra vez", A.get_by_label(f"Pintar el día de {limpio}").count() == 0)
+    else: caso("hay a quién agregar por error", False, A.get_by_label("Agregar a alguien a este día").locator("option").all_inner_texts())
     caso("nada quedó sin subir ni rechazado por la base", subio(A) and subio(B) and not nube.ocupados, nube.ocupados[:3])
     caso("ninguna pantalla tronó", not errs, errs[:2])
     b.close()

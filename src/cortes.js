@@ -113,12 +113,14 @@ export function borrarCelda({ trabajadorIds, fecha, corteId, cortes, quien, capt
 
 // La tabla: quién vino (checó o se le pasó lista) y quién ya está pintado; y los avisos.
 // `incluir`: gente que alguien agregó a mano a ese día (un día de antes, o un rancho sin checador), para poder pintarla.
-export function tablaDelDia({ eventos, personas = [], asistencia = [], fecha, cortes, hoy, ahora, incluir = [] }) {
+export function tablaDelDia({ eventos, personas = [], asistencia = [], fecha, cortes, hoy, ahora, incluir = [], recienBorrados = [] }) {
   const celdas = celdasDelDia(eventos, { fecha });
   const checaron = new Set(jornadasDe(eventos, { fecha, hoy, ahora }).map(j => j.trabajadorId));
   const deLista = new Set((asistencia || []).filter(a => a && a.fecha === fecha && a.presente).map(a => a.trabajadorId));
-  const pintados = new Set([...celdas.keys()].map(k => k.split("|")[0]));
-  const ids = new Set([...checaron, ...deLista, ...pintados, ...(incluir || [])]);
+  // Quien sólo tiene celdas BORRADAS no está en el día (Migue, 23 dic: lo puso por error, lo borró, tocó «quitar» y ahí
+  // seguía). Se le ve mientras se corrige (`recienBorrados`), con su «quitar»; al quitarlo o volver a entrar, ya no.
+  const pintados = new Set([...celdas].filter(([, c]) => c.valor).map(([k]) => k.split("|")[0])), borrados = new Set(recienBorrados);
+  const ids = new Set([...checaron, ...deLista, ...pintados, ...borrados, ...(incluir || [])]);
   const cambios = cambiosDelDia(eventos, fecha), ya = ahora ? new Date(ahora).toISOString() : null;
   const filas = (personas || []).filter(p => ids.has(p.id)).map(p => {
     const fila = (cortes || []).map(c => {
@@ -129,7 +131,7 @@ export function tablaDelDia({ eventos, personas = [], asistencia = [], fecha, co
       return { corte: c, celda, fuera, despues };
     });
     const algo = fila.some(x => x.celda?.valor), porFuera = fila.some(x => x.fuera);
-    return { persona: p, checo: checaron.has(p.id), deLista: deLista.has(p.id), agregado: (incluir || []).includes(p.id), fila,
+    return { persona: p, checo: checaron.has(p.id), deLista: deLista.has(p.id), agregado: (incluir || []).includes(p.id), borrado: borrados.has(p.id) && !fila.some(x => x.celda?.valor), fila,
       pintadoSinChecar: algo && !checaron.has(p.id), sinPintar: checaron.has(p.id) && !algo && !porFuera, porFuera };
   }).sort((a, b) => String(a.persona.nombre).localeCompare(String(b.persona.nombre)));
   return { filas, celdas,

@@ -145,7 +145,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
 - **LA HOJA DE PAGOS QUE SE FIRMA (Luis, 22 nov; salió de su lista de nómina en papel).** Pagos al personal → «Hoja para
   firmar»: le corresponde · abono a préstamo · transferencia · efectivo · préstamo nuevo (con su abono por semana) · le
   queda debiendo (`deudaAlCierre`: el abono de una semana cuenta en ESA semana) · falta por entregar · firma, con la
-  leyenda de que no sustituye el CFDI. **Nadie escribe lo que se puede calcular.** El pago va en partes, cada una su
+  leyenda de que no sustituye el CFDI. **Quien ya no trabaja aquí no sale
+  (Migue, 23 dic), salvo que esa semana haya algo que entregarle o descontarle; tampoco se le pregunta por qué no vino
+  (`semanaDe`).** **Nadie escribe lo que se puede calcular.** El pago va en partes, cada una su
   propio `pago_personal` con su medio (`registrarPagoEnPartes`: lo dispersado y el efectivo). **Prestar en un paso**
   (`prestarDeUnaVez`, botón «Prestarle», sólo con `autorizar_prestamos` Y `autorizar_pagos`) deja los TRES hechos de
   siempre a nombre de quien prestó; la entrega se arma sobre la autorización recién hecha (`entregaDe`), porque con
