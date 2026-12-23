@@ -73,7 +73,7 @@ const DE_DRON = ["Aplicación agroquímicos", "Fumigación herbicida", "Fertiliz
 // `esBodega`). Por eso sólo «Empaque» es propia de bodega.
 export const DE_FABRICA = [
   ...["Preparación de suelo", "Siembra", "Fertilización", "Riego", "Control de plagas", "Deshierbe", "Cosecha", "Limpieza"].map(n => ({ nombre: n, ambito: "campo", ofrecida: true })),
-  ...["Traslado de personal", "Acarreo de cosecha", "Acarreo de insumos", "Mantenimiento del vehículo"].map(n => ({ nombre: n, ambito: "vehiculo", ofrecida: true })),
+  ...["Traslado de personal", "Acarreo de cosecha", "Acarreo de insumos", "Mantenimiento del vehículo", "Reparar la máquina"].map(n => ({ nombre: n, ambito: "vehiculo", ofrecida: true })),
   ...["Empaque"].map(n => ({ nombre: n, ambito: "bodega" })),
   ...["Transporte", "Transporte interno", "Fertilización mecanizada", "Surcado", "Mantenimiento tractor"].map(n => ({ nombre: n, ambito: "vehiculo" })),
   ...["Subsoleo", "Rastreo"].map(n => ({ nombre: n, ambito: "vehiculo", ofrecida: true })),

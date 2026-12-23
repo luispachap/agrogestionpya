@@ -23,6 +23,8 @@ def sembrar_ejemplo(S):
                       {"id": "cc2", "fecha": "2026-11-25", "tipo": "salida", "monto": 350, "concepto": "Refacción de la bomba (ejemplo)", "clase": "gasto_general"}]
     S["creditos"] = [{"id": "cr1", "concepto": "Fertilizante a crédito (ejemplo)", "proveedor": "Agroinsumos (ejemplo)", "monto": 24000, "fecha": "2026-11-01", "vence": "2027-01-15", "estado": "activo", "abonos": [{"id": "ab1", "fecha": "2026-11-20", "monto": 8000, "tipo": "dinero"}]}]
     S["proveedores"] = [{"id": "pv1", "nombre": "Agroinsumos (ejemplo)", "telefono": "", "giro": "Fertilizantes"}, {"id": "pv2", "nombre": "Ferretería (ejemplo)", "telefono": "", "giro": "Refacciones"}]
+    S["maquinaria"] = [{"id": "mqe1", "nombre": "Tractor azul (ejemplo)", "tipo": "tractor", "emoji": "🚜", "costo_hora": 0, "valor_reposicion": 90000}, {"id": "mqe2", "nombre": "Camioneta (ejemplo)", "tipo": "vehiculo", "emoji": "🚛", "costo_hora": 0}]
+    S["egresos"] = (S.get("egresos") or []) + [{"id": "egm1", "fecha": "2026-11-12", "concepto": "Reparación de la bomba (ejemplo)", "categoria": "refacciones", "monto": 48000, "metodo": "efectivo", "vehiculoId": "mqe1"}]
     S["aplicaciones"] = (S.get("aplicaciones") or []) + [
         {"id": "apej1", "parcelaId": "p1", "siembraId": "s1", "fecha": "2026-10-20", "tipo": "Fertirriego", "superficie": 4, "productos": [{"nombre": "Fosfonitrato", "dosis": 25, "unidad": "kg/ha", "total": 100}, {"nombre": "Nitrato de calcio", "dosis": 20, "unidad": "kg/ha", "total": 80}]},
         {"id": "apej2", "parcelaId": "p1", "siembraId": "s1", "fecha": "2026-11-06", "tipo": "Fertirriego", "superficie": 4, "productos": [{"nombre": "Fosfonitrato", "dosis": 25, "unidad": "kg/ha", "total": 100}, {"nombre": "Sulfato de magnesio", "dosis": 20, "unidad": "kg/ha", "total": 80}]}]
@@ -69,6 +71,7 @@ PASOS = {
     "panel-parcelas": [P("tarjeta:La Loma"), P("titulo:Avance por fase", CLIC("texto:La Loma")), None],
     "calendario": [P("css:.modal-sheet", CLIC("css:.screen table td >> nth=3")), None, P("css:.screen table")],
     "cosechas": [P("tarjeta:La Loma"), P("boton:Ajustar", CLIC("texto:La Loma")), P("css:[aria-label='Costo por temporada']", CLIC("texto:La Loma"))],
+    "maquinas": [P("css:[aria-label='Máquina Tractor azul (ejemplo)']"), P("css:[aria-label='Captura de maquinaria']", CLIC("css:[aria-label='Se descompuso Camioneta (ejemplo)']")), P("css:[aria-label='Captura de maquinaria']", CLIC("css:[aria-label='Anotar refacción o taller de Camioneta (ejemplo)']")), P("css:[aria-label='Máquina Tractor azul (ejemplo)'] [role=note]")],
     "salidas": [P("campo:Parcela"), P("campo:Pesada 1: cargado"), P("css:[aria-label$=': kilos'] >> nth=0", ("elige", "campo:Parcela", 1)), P("css:[aria-label='Por categoría']", TAB("Por categoría"))],
     "riego": [P("tarjeta:Pozo 1", TAB("Pozos")), P("campo:Horas de bomba"), P("css:[aria-label='Riego por parcela']", TAB("Por parcela")), P("titulo:Recibo de CFE", TAB("Recibo de CFE"))],
     "visitas": [None, None, None, None],

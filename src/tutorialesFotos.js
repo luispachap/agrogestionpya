@@ -36,6 +36,7 @@ export const FOTOS_DE_TUTORIAL = {
   "inventario": ["/tutoriales/inventario-1.jpg?v=22cf0487", "/tutoriales/inventario-2.jpg?v=6f902832", null, "/tutoriales/inventario-4.jpg?v=a155950f"],
   "jornadas": ["/tutoriales/jornadas-1.jpg?v=35ca2ccb", "/tutoriales/jornadas-2.jpg?v=ee3f3647", null],
   "mano-obra": ["/tutoriales/mano-obra-1.jpg?v=7dfcdaac", "/tutoriales/mano-obra-2.jpg?v=9cfb6a68", null],
+  "maquinas": ["/tutoriales/maquinas-1.jpg?v=22abd7ca", "/tutoriales/maquinas-2.jpg?v=dab288a4", "/tutoriales/maquinas-3.jpg?v=de369896", "/tutoriales/maquinas-4.jpg?v=8f43e28a"],
   "mis": ["/tutoriales/mis-1.jpg?v=38ab3f23", null, "/tutoriales/mis-3.jpg?v=677dc6e5"],
   "movimientos": ["/tutoriales/movimientos-1.jpg?v=99ddf168", null, null],
   "nomina": ["/tutoriales/nomina-1.jpg?v=78a6e302", "/tutoriales/nomina-2.jpg?v=e2674e56", "/tutoriales/nomina-3.jpg?v=c06dbd61"],

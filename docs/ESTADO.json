@@ -2142,8 +2142,6 @@
  "publicado": [
   {
    "que": "La app en app.agroselectos.com",
-   "estado": "publicado",
-    "detalle": "Versión `aeffb25` (23 dic; el horario de la tabla por cortes se escribe y vale desde un día, «Ayer» a la mano desde el inicio, la tabla y «+ Registrar», y el pagaré ya trae el lugar y a la orden de quién. Batería 89 completa: 113 pruebas de navegador; el pagaré, con la parte corta. Antes, `bc89390`: 22 dic; cuentas de la bodega y diseñador revisadas a fondo: 6 errores corregidos y un cobro ya se puede cancelar; Vite 8, cero avisos de seguridad; `App.jsx` partido de 5,400 a 1,600 renglones. Batería 88: las 113 pruebas de navegador, en dos partes porque la máquina se reinició a la mitad. Antes, `b1ce65c`: 22 dic; revisión a fondo de las cuentas de pagos, costos y almacén: 18 errores corregidos, cada uno con su prueba, y semanas inventadas al azar donde lo que se le debe a la gente es igual a lo que va al costo; la raya y la app se comparan por persona y día. Batería 86 completa. Antes, `2af93c1`: 22 dic; revisión completa: «De la raya al costo» ya no puede tronar al llegar las primeras rayas; todo aviso y pregunta va dentro de la app; la IA usa Sonnet 5.6 y lleva lugar para pensar y dice si salió cortada; librería de Excel corregida; revisor de código en la batería. Antes, `72d0e50`: 21 dic; el clima ya no se queda en el pronóstico del primer día; los envíos de una cosecha se suben de un Excel como salidas con peso ya neto; la bitácora de actividades para nómina del rancho ya se lee y llega al costo; sin internet la cuenta que ya estaba dentro sigue dentro y la puerta ya no dice contraseña incorrecta; lo pagado en el programa anterior entre un paso y otro ya no se debe y el reporte de la bodega dice no se sabe antes del corte; en la raya lo escrito manda sobre el cultivo; reportes en PDF con el formato de Agroselectos, diseñador de reportes con jornadas, insumos y quién; la raya leída con el contexto de la semana; Para decidir: costo por hectárea, rentabilidad, comparar ciclos y presupuesto, con ciclos completos, en proceso o incompletos y lo omitido estimado aparte)",
    "estado": "instalado",
    "detalle": "Instalada en producción el 8 de diciembre a las 9:05 de la noche, con Luis presente. Las siete huellas de producción iguales a las de la base probada; sin sesión no se lee nada (6 de 6). Por persona y conversación guarda hasta qué mensaje recibió y hasta cuál leyó, sin ningún texto; sólo marca quien participa, y una consulta excepcional no deja marca. «Recibido» es que su app lo bajó: con la app cerrada no se marca. Sin probar con teléfonos de verdad."
   },
@@ -2285,7 +2283,7 @@
   "Lo que se quita del inicio viaja con el acomodo de la persona: un aparato que siga abierto con una versión anterior, si ahí cambia su acomodo, puede regresar una tarjeta quitada (se quita otra vez con la ✕).",
   "Quedan unas 170 ventanas del navegador (avisos de «falta tal dato» o «guardado») en pantallas viejas. En el gasto, el ingreso y la compra de insumo ya se dicen en la pantalla; las demás se cambian al tocar cada pantalla.",
   "Pedirle a la IA que entienda un mensaje (conversación con AgroGestión): publicado y con la función `entender-mensaje` desplegada, pero todavía sin recorrido de auditoría propio (sus casos están en `dicho`, 47, y en `funcion_entender.test`, 6 sin red) y sin estrenar con la IA de verdad. Falta: un caso en `auditoria_mensajes` con cuentas y la primera llamada real.",
-    "Recorrido de rutina, recomendaciones de la IA, capas del mapa, factura en la conversación y preguntas al asistente (9 dic): publicados con sus recorridos (`auditoria_visitas` 40, `mapa` 29, `dicho` 75) y la batería completa, pero ninguna llamada real a la IA todavía y nada probado en teléfono ni en campo. Cada cuánto se revisa cada cultivo (7 días) es provisional hasta que lo diga Fito. Aceptar una recomendación no crea la tarea ni la aplicación."
+  "Recorrido de rutina, recomendaciones de la IA, capas del mapa, factura en la conversación y preguntas al asistente (9 dic): publicados con sus recorridos (`auditoria_visitas` 40, `mapa` 29, `dicho` 75) y la batería completa, pero ninguna llamada real a la IA todavía y nada probado en teléfono ni en campo. Cada cuánto se revisa cada cultivo (7 días) es provisional hasta que lo diga Fito. Aceptar una recomendación no crea la tarea ni la aplicación."
  ],
  "de_luis": [
   "Pasarme el Excel de dispersión que sale de CONTPAQi Nóminas (uno de una semana): con él, «Pagar a todos» llena solo las transferencias. Y subir un estado de cuenta de BanBajío para ver cómo sale la dispersión (un cargo por el total) y las transferencias a otros bancos (una por persona).",
@@ -2546,6 +2544,13 @@
    "prueba": "auditoria_caja_bodega (8) · reporteCaja.test (6)",
    "probado": "Con PDF de imitación (cifras de un reporte real de mayo, clientes inventados): se leen los totales en el teléfono; la tarjeta de crédito que no coincide con el detalle se dice con su diferencia ($1,232); lo por cobrar que no sigue del día anterior se dice; un día que cuadra lo dice; no guarda nombres ni teléfonos; el mismo día no entra dos veces; Dirección lo ve sin subir. El reporte real del 18 de mayo se leyó completo (diferencia de $500 entre la tarjeta y el detalle)",
    "falta": "Subir los reportes de diciembre (los manda Benito)"
+  },
+  {
+   "nombre": "Maquinaria y vehículos: cada máquina con su centro de costo (Almacén → Maquinaria y vehículos)",
+   "estado": "PARCIAL",
+   "prueba": "auditoria_maquinas (23) · equipos.test (8)",
+   "probado": "Con datos inventados: alta desde lo escrito en la raya, descompostura y arreglo con sus días parada, refacción directa y de caja chica una sola vez, mano de obra de reparación desde El día, señales con su cuenta, PDF, y que el encargado no vea importes.",
+   "falta": "Usarla con las máquinas de verdad: falta que Migue y Luis digan cuánto cuesta reponer cada una y desde qué porcentaje les conviene revisarla."
   }
  ]
 }

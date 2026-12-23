@@ -74,7 +74,7 @@ with sync_playwright() as p:
     g["SEMILLA"]["trabajadores"][1]["nombre"] = "PERSONA CON UN NOMBRE BIEN LARGO DE PRUEBA"
     b, pg = abrir(p, 309, 669)
     caso("teléfono angosto: sin hectáreas no sale un costo por hectárea infinito en el inicio", "∞" not in pg.locator(".screen").inner_text(), pg.locator(".screen").inner_text()[:200])
-    PAGINAS = PAGINAS + ["aplicaciones", "checador", "riego", "mano-obra", "contpaqi", "estibas", "indicaciones", "jornadas", "personal", "salidas", "pase-lista", "aldia", "entregas"]
+    PAGINAS = PAGINAS + ["aplicaciones", "checador", "riego", "mano-obra", "contpaqi", "estibas", "indicaciones", "jornadas", "personal", "salidas", "pase-lista", "aldia", "entregas", "maquinas"]
     def de_lado(pg):
         malas = []
         for pag in PAGINAS:

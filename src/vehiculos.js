@@ -15,6 +15,9 @@ import { sumarDinero, delRancho } from "./calculos.js";
 
 // ¿Es combustible? Por su categoría o por cómo se llama. Sirve para saber si al costo real de una máquina le falta lo principal.
 export const esCombustible = (categoria, nombre) => categoria === "combustible" || /di[eé]sel|gasolina|combustible|magna|premium/i.test(String(nombre || ""));
+// ¿Ese rato fue de ARREGLARLA y no de usarla? (23 dic) Lo separa src/equipos.js en la cuenta de la máquina. El
+// reparto a parcelas NO cambia: un rato sin parcela no es de producción y no se le carga a ninguna.
+export const esReparacion = (actividad) => /repar|arregl|mec[aá]nic|mantenim|compon|refacci/i.test(String(actividad || ""));
 // Los ajustes de valuación de lo que se le cargó a un vehículo se quedan en ESE vehículo: el consumo original no se
 // toca, pero la cuenta de la máquina usa lo que de verdad costaba (y de ahí sigue su reparto). No es un gasto general del almacén.
 export function consumosConAjustes(consumos = [], ajustes = []) {
@@ -27,7 +30,7 @@ export function costoDeVehiculos({ vehiculos = [], partes = [], consumos = [], e
   const m = new Map();
   const de = (id, alias) => { if (!m.has(id)) m.set(id, { vehiculoId: id, nombre: nombre.get(id) || alias || "Vehículo que no está en este aparato", operador: 0, minutos: 0, almacen: 0, gastos: 0, renglones: [], viajes: [], sinCosto: 0, hayCombustible: false }); return m.get(id); };
   for (const p of partes) if (p.vehiculoId && enRango(p.fecha)) { const v = de(p.vehiculoId, p.vehiculo); v.operador = sumarDinero(v.operador, p.monto); v.minutos += p.minutos || 0; v.renglones.push({ clase: "operador", fecha: p.fecha, quien: p.trabajadorId, que: p.actividad, minutos: p.minutos, monto: p.monto, beneficiaId: p.beneficiaId || null, evs: p.evs }); }
-  for (const c of consumos) if (c.destino?.tipo === "vehiculo" && c.destino.id && enRango(c.fecha)) { const v = de(c.destino.id, c.destino.nombre); if (esCombustible(c.categoria, c.articulo)) v.hayCombustible = true; if (c.costo == null) v.sinCosto += 1; else v.almacen = sumarDinero(v.almacen, c.costo); v.renglones.push({ clase: "almacen", fecha: c.fecha, capturado: c.capturado || null, que: `${c.cantidad} ${c.unidad} de ${c.articulo}`, monto: c.costo, evs: c.evs }); }
+  for (const c of consumos) if (c.destino?.tipo === "vehiculo" && c.destino.id && enRango(c.fecha)) { const v = de(c.destino.id, c.destino.nombre); if (esCombustible(c.categoria, c.articulo)) v.hayCombustible = true; if (c.costo == null) v.sinCosto += 1; else v.almacen = sumarDinero(v.almacen, c.costo); v.renglones.push({ clase: "almacen", fecha: c.fecha, capturado: c.capturado || null, que: `${c.cantidad} ${c.unidad} de ${c.articulo}`, combustible: esCombustible(c.categoria, c.articulo), monto: c.costo, evs: c.evs }); }
   for (const g of delRancho(egresos)) if (g.vehiculoId && enRango(g.fecha)) { const v = de(g.vehiculoId); if (esCombustible(g.categoria, g.concepto)) v.hayCombustible = true; v.gastos = sumarDinero(v.gastos, g.monto); v.renglones.push({ clase: "gasto", fecha: g.fecha, capturado: g._actualizado || null, que: g.concepto || "Gasto", monto: Number(g.monto) || 0, egresoId: g.id }); }
   for (const t of viajes) if (t.vehiculoId && enRango(t.fecha)) de(t.vehiculoId, t.vehiculo).viajes.push(t);
   // Un vehículo con depreciación capturada cuesta aunque ese periodo no tenga ningún papel.

@@ -788,7 +788,7 @@ export function usoDeParcela(data, parcelaId) {
 // proveedor salía como dos y su deuda no se juntaba. Ahora una deuda nueva apunta a la ficha (`proveedorId`); si se
 // escribe un nombre que ya existe (sin importar acentos ni mayúsculas) se usa esa ficha; y las deudas de antes, que
 // sólo traen el texto, se leen como de la ficha que se llama igual. Nada se reescribe.
-const nombreLlano = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+export const nombreLlano = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
 export const fichaDeProveedor = (nombre, proveedores = []) => (nombreLlano(nombre) ? (proveedores || []).find(p => nombreLlano(p.nombre) === nombreLlano(nombre)) || null : null);
 export function esDelProveedor(credito, proveedor) {
   if (!credito || !proveedor) return false;

@@ -12,7 +12,7 @@ import { enUso } from "../facilidad.js";
 function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
   const [showForm, setShowForm] = useState(false);
   const [editItem, setEditItem] = useState(null);
-  const FORM0 = { tipo: "salida", clase: "", concepto: "", monto: 0, fecha: today(), parcelaId: "", eventoId: "" };
+  const FORM0 = { tipo: "salida", clase: "", concepto: "", monto: 0, fecha: today(), parcelaId: "", vehiculoId: "", eventoId: "" };
   const [form, setForm] = useState(FORM0);
   const [aviso, setAviso] = useState("");
   const [resolver, setResolver] = useState({});      // lo que se está escogiendo para una salida pendiente: { [id]: { clase, parcelaId } }
@@ -39,7 +39,7 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
     }
     const falta = revisarSalida({ ...form, monto });
     if (falta) { setAviso(falta); return; }
-    const mov = { id: ccId, tipo: "salida", clase: form.clase, concepto: form.concepto, monto, fecha: form.fecha, registradoPor: session.id, ...(form.clase === "gasto_parcela" ? { parcelaId: form.parcelaId } : {}) };
+    const mov = { id: ccId, tipo: "salida", clase: form.clase, concepto: form.concepto, monto, fecha: form.fecha, registradoPor: session.id, ...(form.clase === "gasto_parcela" ? { parcelaId: form.parcelaId } : {}), ...(form.clase === "gasto_maquina" ? { vehiculoId: form.vehiculoId } : {}) };
     if (form.eventoId && CLASES_DE_SALIDA[form.clase].liga) {
       const no = revisarLiga(mov, form.eventoId, ctx);
       if (no) { setAviso(no); return; }
@@ -55,10 +55,10 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
   // Decir después qué fue una salida que quedó por clasificar. El importe, la fecha y el concepto no cambian.
   const clasificar = (c) => {
     const r = resolver[c.id] || {};
-    const falta = revisarSalida({ clase: r.clase, concepto: c.concepto, monto: c.monto, parcelaId: r.parcelaId });
+    const falta = revisarSalida({ clase: r.clase, concepto: c.concepto, monto: c.monto, parcelaId: r.parcelaId, vehiculoId: r.vehiculoId });
     if (falta) { setAviso(falta); return; }
     const { parcelaId: _antes, ...resto } = c;
-    const nuevo = { ...resto, clase: r.clase, ...(r.clase === "gasto_parcela" ? { parcelaId: r.parcelaId } : {}), clasificadoPor: { id: session.id, nombre: session.nombre || "", fecha: today() } };
+    const nuevo = { ...resto, clase: r.clase, ...(r.clase === "gasto_parcela" ? { parcelaId: r.parcelaId } : {}), ...(r.clase === "gasto_maquina" ? { vehiculoId: r.vehiculoId } : {}), clasificadoPor: { id: session.id, nombre: session.nombre || "", fecha: today() } };
     const eg = egresoDeCaja(nuevo, quien);
     if (eg && (data.egresos || []).some(e => e.id === eg.id)) { setAviso("El gasto de esta salida ya existe y está cancelado. Reactívalo en Movimientos en vez de crear otro."); return; }
     upd("cajachica", nuevo);
@@ -97,7 +97,7 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
             {form.tipo === "entrada" && <div className="text-xs text-muted" style={{ marginBottom: 8 }}>El fondo que entra a la caja (o su reposición) no es un ingreso ni un gasto: es dinero del rancho que cambió de lugar. El gasto se cuenta cuando se usa.</div>}
             {form.tipo === "salida" && (
               <div className="form-group"><label className="form-label">¿Qué fue esta salida?</label>
-                <select className="inp" aria-label="Qué fue esta salida" value={form.clase} onChange={e => setForm(f => ({ ...f, clase: e.target.value, parcelaId: "", eventoId: "" }))}>
+                <select className="inp" aria-label="Qué fue esta salida" value={form.clase} onChange={e => setForm(f => ({ ...f, clase: e.target.value, parcelaId: "", vehiculoId: "", eventoId: "" }))}>
                   <option value="">Escoge una…</option>
                   {ORDEN_DE_CLASES.map(c => <option key={c} value={c}>{CLASES_DE_SALIDA[c].nombre}</option>)}
                 </select>
@@ -109,6 +109,14 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
                 <select className="inp" aria-label="De qué parcela" value={form.parcelaId || ""} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value }))}>
                   <option value="">Escoge la parcela…</option>
                   {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}{p.cultivo ? ` · ${p.cultivo}` : ""}</option>)}
+                </select>
+              </div>
+            )}
+            {form.tipo === "salida" && form.clase === "gasto_maquina" && (
+              <div className="form-group"><label className="form-label">¿De cuál máquina o vehículo?</label>
+                <select className="inp" aria-label="De qué máquina" value={form.vehiculoId || ""} onChange={e => setForm(f => ({ ...f, vehiculoId: e.target.value }))}>
+                  <option value="">{(data.maquinaria || []).length ? "Escoge la máquina…" : "No hay máquinas dadas de alta (Maquinaria y vehículos)"}</option>
+                  {(data.maquinaria || []).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
                 </select>
               </div>
             )}
@@ -152,7 +160,7 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
               <div className="li-icon" style={{ background: c.tipo === "entrada" ? "rgba(132,192,1,.12)" : "rgba(224,82,82,.1)" }}><Ic e={c.tipo === "entrada" ? "⬇️" : "⬆️"} /></div>
               <div className="li-body">
                 <div className="li-title" style={estiloCancelado(c)}>{c.concepto}</div>
-                <div className="li-sub" style={estiloCancelado(c)}>{c.fecha}{c.tipo === "salida" ? ` · ${nombreDeClase(claseDeSalida(c))}${c.parcelaId && nombreDeParcela(c.parcelaId) ? " · " + nombreDeParcela(c.parcelaId) : ""}` : " · Fondo recibido"}</div>
+                <div className="li-sub" style={estiloCancelado(c)}>{c.fecha}{c.tipo === "salida" ? ` · ${nombreDeClase(claseDeSalida(c))}${c.parcelaId && nombreDeParcela(c.parcelaId) ? " · " + nombreDeParcela(c.parcelaId) : ""}${c.vehiculoId ? ` · ${(data.maquinaria || []).find(m => m.id === c.vehiculoId)?.nombre || "máquina"}` : ""}` : " · Fondo recibido"}</div>
                 {(() => {
                   // Lo que falta decir de esta salida se resuelve aquí mismo, sin tocar su importe ni su fecha.
                   const e = !estaCancelado(c) && estadoDeSalida(c, ctx);
@@ -172,6 +180,7 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
                     <select className="inp" aria-label={`Qué fue ${c.concepto}`} value={r.clase || ""} onChange={ev => setResolver(x => ({ ...x, [c.id]: { clase: ev.target.value, parcelaId: "" } }))}>
                       <option value="">¿Qué fue?</option>{ORDEN_DE_CLASES.filter(k => k !== "otro").map(k => <option key={k} value={k}>{CLASES_DE_SALIDA[k].nombre}</option>)}
                     </select>
+                    {r.clase === "gasto_maquina" && <select className="inp" style={{ marginTop: 4 }} aria-label={`Máquina de ${c.concepto}`} value={r.vehiculoId || ""} onChange={ev => setResolver(x => ({ ...x, [c.id]: { ...r, vehiculoId: ev.target.value } }))}><option value="">Escoge la máquina…</option>{(data.maquinaria || []).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>}
                     {r.clase === "gasto_parcela" && <select className="inp" style={{ marginTop: 4 }} aria-label={`Parcela de ${c.concepto}`} value={r.parcelaId || ""} onChange={ev => setResolver(x => ({ ...x, [c.id]: { ...r, parcelaId: ev.target.value } }))}>
                       <option value="">Escoge la parcela…</option>{enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                     </select>}

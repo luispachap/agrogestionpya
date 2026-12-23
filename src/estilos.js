@@ -368,6 +368,7 @@ textarea.inp{min-height:90px;resize:none;}
 /* La hoja en PDF (Luis, 18 dic): en pantalla, a todo lo ancho como vista previa; al imprimir, sólo ella, tamaño carta. */
 .hoja-capa{position:fixed;inset:0;z-index:4000;background:#e9ece6;overflow:auto;padding:max(12px,env(safe-area-inset-top)) 10px 24px;}
 .hoja-barra{display:flex;justify-content:space-between;gap:8px;max-width:816px;margin:0 auto 6px;position:sticky;top:0;z-index:1;}
+.hoja-barra .btn-outline{background:#fff;color:#1d221c;border-color:#8a9186;}
 .hoja-ayuda{max-width:816px;margin:0 auto 10px;font-size:12px;color:#4a5246;}
 .hoja-pdf{max-width:816px;margin:0 auto;background:#fff;color:#1d221c;padding:28px 30px;box-shadow:0 2px 10px rgba(0,0,0,.12);font-size:12px;line-height:1.35;}
 .hoja-enc{display:flex;gap:14px;align-items:center;border-bottom:3px solid #1f3a1e;padding-bottom:10px;margin-bottom:14px;}

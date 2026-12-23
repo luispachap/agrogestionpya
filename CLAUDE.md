@@ -153,6 +153,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/conciliacion.js` `conciliarMes`, en Reportes → Cierre de mes): por persona y …
 - `src/resultado.js`: RESULTADO, INVENTARIO y FLUJO son tres cifras.
 - Maquinaria: cuota APLICADA contra costo REAL, nunca sumados
+- `src/equipos.js`: CADA MÁQUINA, SU CENTRO DE COSTO .
 - `src/escenario.test.js` un mes completo de punta a punta (compra, recepción, consumo…
 - Lo que no tiene parcela también entra al cierre de mes
 - Gastos generales en el cierre de mes

@@ -22,6 +22,15 @@ export const T_OPINION = "opinion_proceso";
 // `compacto`: en las capturas por pasos el cuadro abierto empujaba el botón de seguir fuera de la pantalla (lo midió
 // `facilidad`): ahí la primera vez sale un renglón resaltado que lo ofrece, y se abre con un toque.
 export const TUTORIALES = {
+  maquinas: {
+    version: 1, titulo: "Maquinaria y vehículos",
+    pasos: [
+      { titulo: "Cada máquina con su cuenta", texto: "Lo que se le ha ido en reparaciones, las veces que se arregló, los días que estuvo parada y los que trabajó. Con «Ver todo» sale en qué se fue." },
+      { titulo: "Se descompuso", texto: "Di cuál, qué le pasó y si puede trabajar así. Cuando la arreglen, toca el botón de que quedó: de ahí salen los días parada." },
+      { titulo: "Su refacción y su mano de obra", texto: "La refacción que se compra se anota aquí o en la caja chica; la que sale del almacén, en Entregas, con la máquina. Quien la arregló se pinta en El día con esa máquina." },
+      { titulo: "Para decidir", texto: "Dile cuánto costaría reponerla. La app avisa cuándo conviene revisarla, con su cuenta; la decisión es de ustedes." },
+    ],
+  },
   salidas: {
     version: 2, titulo: "Salida por báscula",
     cambios: { 2: "Los envíos que se llevan en un Excel (una hoja por cliente, con parcela, fecha, tipo, bultos, peso y precio) ya se suben de un jalón en «De un Excel»: entran como salidas con el peso ya neto." },

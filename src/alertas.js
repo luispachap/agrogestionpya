@@ -1,5 +1,6 @@
 // LOS AVISOS DEL INICIO que salen de los datos (existencias, créditos por vencer, préstamos…). Salió de App.jsx el 22 dic, tal cual.
 import { fmt, fmtN, sumarDinero, saldoCredito, diasParaVencer, vivos, nivelDeExistencia } from "./calculos";
+import { descomposturasDe } from "./equipos.js";
 import { ventanasDeSeguridad } from "./lectura.js";
 import { today, nombreSiembra, siembraActiva, reporteSiembra } from "./piezas.jsx";
 
@@ -10,6 +11,10 @@ export function genAlertas(data) {
     if (nivel === "negativo") al.push({ tipo: "red", titulo: `Existencia en negativo: ${i.nombre}`, desc: `${fmtN(i.existencia)} ${i.unidad}: salió más de lo que entró (falta explicar)`, sec: "inventario" });
     else if (nivel === "critico") al.push({ tipo: "red", titulo: `Stock crítico: ${i.nombre}`, desc: `${fmtN(i.existencia)} ${i.unidad} (mín: ${fmtN(i.minimo)})`, sec: "inventario" });
     else if (nivel === "bajo") al.push({ tipo: "gold", titulo: `Stock bajo: ${i.nombre}`, desc: `${fmtN(i.existencia)} ${i.unidad}`, sec: "inventario" });
+  });
+  descomposturasDe(data.eventos || []).filter(d => !d.hasta && d.parada).forEach(d => {
+    const m = (data.maquinaria || []).find(x => x.id === d.maquinaId), dias = Math.max(0, Math.round((new Date(today()) - new Date(d.desde)) / 86400000));
+    if (m) al.push({ tipo: "gold", titulo: `Descompuesta: ${m.nombre}`, desc: `${d.falla} · ${dias === 0 ? "desde hoy" : `lleva ${dias} día${dias === 1 ? "" : "s"}`}`, sec: "maquinas" });
   });
   const pend = data.incidencias.filter(i => i.estado === "pendiente");
   if (pend.length) al.push({ tipo: "gold", titulo: `${pend.length} incidencia(s) pendiente(s)`, desc: String(pend[0].desc || pend[0].descripcion || "").slice(0, 60), sec: "equipo" });

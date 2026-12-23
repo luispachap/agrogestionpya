@@ -17,7 +17,7 @@ test("de_fabrica_solo_estan_las_actividades_que_las_pantallas_ya_ofrecian_y_las_
   const delRanchoEn = (ambito) => DEL_RANCHO.filter(a => a.ambito === ambito).map(a => a.nombre);
   const orden = (l) => [...l].sort((a, b) => a.localeCompare(b, "es"));
   assert.deepEqual(c.nombres(["campo"]), orden([...deSiempre, ...delRanchoEn("campo")]));
-  assert.deepEqual(c.nombres(["vehiculo"]), orden(["Acarreo de cosecha", "Acarreo de insumos", "Mantenimiento del vehículo", "Traslado de personal", "Subsoleo", "Rastreo", ...delRanchoEn("vehiculo")]));
+  assert.deepEqual(c.nombres(["vehiculo"]), orden(["Acarreo de cosecha", "Acarreo de insumos", "Mantenimiento del vehículo", "Reparar la máquina", "Traslado de personal", "Subsoleo", "Rastreo", ...delRanchoEn("vehiculo")]));
   assert.equal(c.actividades.length, DE_FABRICA.length); assert.ok(c.actividades.every(a => a.deFabrica && a.requisitos.length === 0), "ninguna nace con requisitos: la app no decide qué pide cada una");
   // Todo lo que CUALQUIER captura ya ofrecía está en el catálogo con su mismo nombre: nada queda «por ligar» de fábrica
   // y nada nació duplicado (incluye el trabajo de bodega, que usa la captura del administrador).

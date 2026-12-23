@@ -27,13 +27,14 @@ import { vigentes } from "./eventos.js";
 export const CLASES_DE_SALIDA = {
   gasto_parcela: { nombre: "Gasto de una parcela", ayuda: "Entra al costo de esa parcela.", egreso: true, pideParcela: true },
   gasto_general: { nombre: "Gasto general del rancho", ayuda: "Sale en Resultados como gasto general. No se le inventa una parcela.", egreso: true },
+  gasto_maquina: { nombre: "Refacción, taller o diésel de una máquina", ayuda: "Entra a la cuenta de esa máquina o vehículo.", egreso: true, pideMaquina: true },
   inventario: { nombre: "Compra para el almacén", ayuda: "No es gasto todavía: se cuenta cuando se use. La mercancía se recibe en Almacén.", egreso: true },
   prestamo: { nombre: "Préstamo a un trabajador", ayuda: "No es gasto. El préstamo se pide, se autoriza y se entrega en Préstamos; aquí sólo se anota que el dinero salió de esta caja.", liga: ["prestamo_entrega"] },
   pago_personal: { nombre: "Anticipo o pago a un trabajador", ayuda: "No es gasto: el costo nació el día que trabajó. El pago se registra en Pagos al personal; aquí sólo se anota que salió de esta caja.", liga: ["pago_personal", "pago_prestacion", "pago_bono", "pago_baja"] },
   traspaso: { nombre: "Traspaso de fondos", ayuda: "Dinero que regresa a administración o pasa a otra caja. No es gasto ni salida de dinero del rancho." },
   otro: { nombre: "Otra cosa, o todavía no sé", ayuda: "Queda por clasificar: sale en el flujo de efectivo y no entra a Resultados hasta que alguien diga qué fue." },
 };
-export const ORDEN_DE_CLASES = ["gasto_parcela", "gasto_general", "inventario", "prestamo", "pago_personal", "traspaso", "otro"];
+export const ORDEN_DE_CLASES = ["gasto_parcela", "gasto_maquina", "gasto_general", "inventario", "prestamo", "pago_personal", "traspaso", "otro"];
 export const nombreDeClase = (c) => CLASES_DE_SALIDA[c]?.nombre || "Por clasificar";
 
 // Qué fue una salida. Las de antes no dicen clase: con parcela eran gasto de esa parcela; sin parcela, nadie dijo qué fueron.
@@ -44,11 +45,12 @@ export function claseDeSalida(mov) {
 }
 
 // Lo que hay que revisar antes de guardar. Devuelve el texto de lo que falta, o "".
-export function revisarSalida({ clase, concepto, monto, parcelaId }) {
+export function revisarSalida({ clase, concepto, monto, parcelaId, vehiculoId }) {
   if (!String(concepto || "").trim()) return "Falta el concepto.";
   if (!(Number(monto) > 0)) return "Falta el monto.";
   if (!CLASES_DE_SALIDA[clase]) return "Falta decir qué fue esta salida.";
   if (CLASES_DE_SALIDA[clase].pideParcela && !parcelaId) return "Falta decir de qué parcela fue el gasto. Si no fue de ninguna, es un gasto general.";
+  if (CLASES_DE_SALIDA[clase].pideMaquina && !vehiculoId) return "Falta decir de qué máquina o vehículo fue.";
   return "";
 }
 
@@ -59,6 +61,7 @@ export function egresoDeCaja(mov, quien = null) {
   if (!clase || !CLASES_DE_SALIDA[clase].egreso) return null;
   const base = { id: "eg-" + mov.id, fecha: mov.fecha, concepto: "Caja chica: " + mov.concepto, monto: Number(mov.monto) || 0, cajachicaId: mov.id, ...(quien ? { registradoPor: quien } : {}) };
   if (clase === "gasto_parcela") return mov.parcelaId ? { ...base, categoria: "caja_chica", parcelaId: mov.parcelaId } : null;
+  if (clase === "gasto_maquina") return mov.vehiculoId ? { ...base, categoria: "refacciones", vehiculoId: mov.vehiculoId } : null;
   if (clase === "gasto_general") return { ...base, categoria: "caja_chica" };
   return { ...base, categoria: "insumos", destinoInsumo: "inventario" };
 }

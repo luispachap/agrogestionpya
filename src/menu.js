@@ -88,6 +88,7 @@ export const FUNCIONES = {
   compras: f("almacen", "🧾", "Mis compras", "Lo que compré o pedí"),
   "compras-insumos": f("almacen", "📦", "Registrar compra", "Un insumo que ya se compró"),
   proveedores: f("almacen", "🚛", "Proveedores", "A quién se le compra"),
+  maquinas: f("almacen", "🚜", "Maquinaria y vehículos", "Qué cuesta cada una, qué se le arregla y cuánto está parada"),
   // Gente
   equipo: f("gente", "👷", "Fichas del personal", "Altas, sueldos, PIN y maquinaria"),
   personal: f("gente", "👷", "Préstamos y actividades", "Préstamos del personal y lo que hizo cada quien"),
@@ -113,9 +114,9 @@ export const FUNCIONES = {
 // Qué puede abrir cada perfil. Tiene que coincidir con lo que App.jsx sabe
 // pintarle a ese perfil: una prueba lo compara contra el propio App.jsx.
 export const PANTALLAS_DE = {
-  admin: ["pos", "cuenta-socios", "nutricion", "mapa", "caja-bodega", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
+  admin: ["pos", "maquinas", "cuenta-socios", "nutricion", "mapa", "caja-bodega", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "mano-obra", "jornadas", "credenciales", "aldia", "aplicaciones", "aprobacion-externos", "arranque", "organizacion", "asistencia", "banco", "bitacora", "caja", "calendario", "chat", "ciclos", "comercializacion", "compras", "compras-insumos", "consignaciones", "contabilidad", "contpaqi", "corrida", "cosechas", "salidas", "deudas", "dron", "eldia", "embarque", "equipo", "estibas", "fito", "ganado", "importar", "indicaciones", "inventario", "mis", "movimientos", "nomina", "operacion", "panel-financiero", "panel-parcelas", "papeles", "parcelas", "pase-lista", "personal", "proveedores", "proyeccion", "registrar-actividad", "registro-masivo", "rendimiento-parcelas", "reporte", "reporte-variedades", "reportes", "respaldo", "resumen", "seguridad", "socios", "solicitudes", "subir-nube", "tareas", "terminados", "entregas", "vales", "variedades"],
   // Banco, Socios y ¿Alcanza? (saldos de las cuentas) NO son del encargado: decisión de Luis, 22 nov. También lo niega la base (hoja 54).
-  encargado: ["mapa", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "jornadas", "credenciales", "aprobacion-externos", "asistencia", "bitacora", "caja", "chat", "corrida", "cosechas", "salidas", "dron", "eldia", "estibas", "fito", "ganado", "operacion", "panel-parcelas", "papeles", "pase-lista", "personal", "registrar-actividad", "registro-masivo", "solicitudes", "tareas", "entregas", "vales"],
+  encargado: ["mapa", "maquinas", "riego", "visitas", "checador", "reparto", "cuadrillas-dia", "jornadas", "credenciales", "aprobacion-externos", "asistencia", "bitacora", "caja", "chat", "corrida", "cosechas", "salidas", "dron", "eldia", "estibas", "fito", "ganado", "operacion", "panel-parcelas", "papeles", "pase-lista", "personal", "registrar-actividad", "registro-masivo", "solicitudes", "tareas", "entregas", "vales"],
   // Luis, 22 nov: sólo un encargado o superior marca la asistencia de otros. El trabajador ya no tiene el pase de lista
   // (sólo el cabo que un administrador nombró para eso, desde su inicio).
   trabajador: ["compras", "mis", "reporte", "solicitudes"],
@@ -125,7 +126,7 @@ export const PANTALLAS_DE = {
   // El agrónomo también ve los costos (Luis, 9 dic; hoja 63): el panel de dinero y los reportes, sólo para ver.
   agronomo: ["cuenta-socios", "nutricion", "chat", "salidas", "mapa", "riego", "visitas", "aplicaciones", "calendario", "compras-insumos", "indicaciones", "operacion", "panel-parcelas", "rendimiento-parcelas", "reporte", "reporte-variedades", "solicitudes", "panel-financiero", "reportes", "variedades"],
   // Dirección también participa (Luis, 9 dic; hoja 63): manda tareas, hace recorridos y pide compras. No captura dinero.
-  dueno: ["cuenta-socios", "nutricion", "chat", "caja-bodega", "salidas", "mapa", "riego", "visitas", "tareas", "solicitudes", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
+  dueno: ["cuenta-socios", "maquinas", "nutricion", "chat", "caja-bodega", "salidas", "mapa", "riego", "visitas", "tareas", "solicitudes", "mano-obra", "operacion", "panel-financiero", "panel-parcelas", "reportes", "resumen"],
   // La bodega (Luis, 13 dic; hoja 65): sólo su punto de venta. No ve nada del rancho.
   bodega: ["pos"],
   finanzas: ["chat", "caja-bodega", "salidas", "jornadas", "mano-obra", "comercializacion", "consignaciones", "contabilidad", "contpaqi", "corrida", "deudas", "embarque", "estibas", "nomina", "operacion", "panel-parcelas", "panel-financiero", "pase-lista", "proyeccion", "rendimiento-parcelas", "solicitudes", "terminados"],
@@ -262,6 +263,7 @@ export const REGISTRAR = [
   { grupo: "En el campo", que: "Una aplicación", sub: "Fertirriego o tratamiento", pagina: "aplicaciones" },
   { grupo: "En el campo", que: "Un riego", sub: "Horas de bomba", pagina: "riego" },
   { grupo: "En el campo", que: "Una revisión de parcela", sub: "Con fotos", pagina: "visitas" },
+  { grupo: "En el campo", que: "Se descompuso una máquina", sub: "Tractor, camioneta, trilladora…", pagina: "maquinas", tab: "descompuso" },
   { grupo: "En el campo", que: "Lo que salió por báscula", sub: "Pesadas y categorías", pagina: "salidas" },
   { grupo: "En el campo", que: "Un problema en el cultivo", sub: "Una incidencia", pagina: "reporte" },
   { grupo: "Gente", que: "Una tarea para alguien", sub: "Encargos y pendientes", pagina: "tareas" },

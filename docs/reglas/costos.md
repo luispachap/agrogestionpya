@@ -50,6 +50,15 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   parcelas, en la proporción de la cuota) · `general`. Sin ningún costo real
   capturado ese mes no hay diferencia (`sinReal`): no se supone cero.
   `conciliarMaquinaria(repartos, mes)` es lo que enseña el cierre de mes.
+- **`src/equipos.js` + `pantallas/Maquinas.jsx` («Maquinaria y vehículos», página `maquinas`, grupo Almacén): CADA MÁQUINA, SU
+  CENTRO DE COSTO (Luis y Migue, 23 dic).** Es una VISTA de lo registrado: no crea costo ni cambia el reparto a parcelas.
+  Reparación = refacciones y aceites del almacén + gastos con `vehiculoId` + el rato de quien la arregló (`esReparacion`: «Reparar
+  la máquina» en El día) + los días de la raya («GO1 TRAC ALTO»; `maquinaDeTexto` junta las maneras de escribirlo, y
+  `maquina_de_raya` dice cuál es: ya estaban en gasto general, aquí sólo se dice de quién fueron). Aparte: combustible, operador,
+  seguro/placas y renta. `descompostura` y `maquina_reparada` (eventos) dan los días parada; una falla que no la para no
+  cuenta. Las señales (`maq_pct_revisar` 50 %, `maq_veces_revisar` 4: PROVISIONALES) dicen «conviene revisar» con su cuenta y lo
+  que falta; nunca «cámbiala», y sin días de trabajo registrados no se dice que trabajó poco. El encargado anota
+  descomposturas y no ve importes; Dirección ve y no captura. Caja chica: clase `gasto_maquina`. `auditoria_maquinas`.
 - **`src/escenario.test.js`**: un mes completo de punta a punta (compra,
   recepción, consumo, valuación, máquina, bono, pagos). Si cambias cómo se
   cuenta algo, esta prueba dice en qué apartado se movió.

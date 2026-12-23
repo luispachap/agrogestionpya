@@ -86,6 +86,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
                 {["tractor", "vehiculo", "implemento", "dron"].map(t => <option key={t}>{t}</option>)}
               </select>
             </div>
+            <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Su costo, sus refacciones y sus descomposturas se llevan en Menú → Almacén → Maquinaria y vehículos.</div>
             <button className="btn btn-accent" onClick={() => { const r = revisarMaquina(maqForm, data.maquinaria); if (!r.ok) { avisar(r.dice); return; } add("maquinaria", { ...maqForm, nombre: r.nombre, id: `m${unico()}` }); setMaqForm({ nombre: "", tipo: "tractor", costo_hora: 400, emoji: "🚜", cap_tanque: 0 }); setShowAdd(false); }}>Guardar</button>
           </div>
         </div>

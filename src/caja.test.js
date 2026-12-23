@@ -16,9 +16,15 @@ const cuentas = ({ cajachica, egresos, eventos = [] }) => ({
 });
 const linea = (r, clave) => r.lineas.find(l => l.clave === clave).monto;
 
-test("las_siete_clases_que_pidio_luis_existen_y_cada_una_dice_que_pasa", () => {
-  assert.deepEqual(ORDEN_DE_CLASES, ["gasto_parcela", "gasto_general", "inventario", "prestamo", "pago_personal", "traspaso", "otro"]);
+test("las_clases_que_pidio_luis_y_la_de_una_maquina_existen_y_cada_una_dice_que_pasa", () => {
+  assert.deepEqual(ORDEN_DE_CLASES, ["gasto_parcela", "gasto_maquina", "gasto_general", "inventario", "prestamo", "pago_personal", "traspaso", "otro"]);
   for (const c of ORDEN_DE_CLASES) assert.ok(CLASES_DE_SALIDA[c].nombre && CLASES_DE_SALIDA[c].ayuda, c);
+});
+
+test("la_refaccion_pagada_de_caja_chica_va_a_su_maquina_una_sola_vez", () => {
+  assert.match(revisarSalida({ clase: "gasto_maquina", concepto: "Balero", monto: 200 }), /de qué máquina/);
+  const m = sal("a", 200, { clase: "gasto_maquina", vehiculoId: "m1" }), eg = egresoDeCaja(m); assert.equal(eg.vehiculoId, "m1"); assert.equal(eg.categoria, "refacciones"); assert.equal(eg.parcelaId, undefined);
+  assert.equal(estadoDeSalida(m, { egresos: [eg] }).via, "gasto", "la caja no la vuelve a sumar");
 });
 
 test("un_gasto_general_de_caja_sale_en_resultados_sin_inventarle_parcela", () => {

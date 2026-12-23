@@ -178,6 +178,8 @@ export function normalizeData(d) {
   // Hoy la única fuente son los vehículos; una fuente nueva se agrega a esta lista.
   // Los ajustes de valuación se sacan ANTES: los de un vehículo se quedan en la cuenta de ese vehículo.
   fix.ajustesValuacion = ajustesDeValuacion(__alm);
+  // Lo que la pantalla de Maquinaria junta por máquina (src/equipos.js): son los mismos renglones, no otra cuenta.
+  fix.paraMaquinas = { partes: __moEv.partes, consumos: consumosConAjustes(__alm.consumos.filter(c => !c.enActividad), fix.ajustesValuacion.lista), viajes: __cq.propios };
   fix.repartosVehiculos = vehiculosPorMes({ vehiculos: fix.maquinaria || [], partes: __moEv.partes, consumos: consumosConAjustes(__alm.consumos.filter(c => !c.enActividad), fix.ajustesValuacion.lista), egresos: fix.egresos || [], viajes: __cq.propios,
     trabajo: __cq.partes.filter(p => p.clase === "pago").map(p => ({ fecha: p.fecha, cuadrillaId: p.cuadrillaId, parcelaId: p.parcelaId, personas: p.personas || 1 })),
     cuotas: vivos(fix.actividades || []).filter(a => a.maquinariaId), hoy: today(),
