@@ -84,7 +84,7 @@ export function QueRegistrar({ rol, onCerrar, onIr }) {
           <div key={g.grupo} className="mn-grupo abierto">
             <div className="mn-st">{g.grupo}</div>
             {g.cosas.map(x => (
-              <div key={x.pagina + (x.tab || "")} className="mn-fila">
+              <div key={x.que} className="mn-fila">
                 <button className="mn-ir" onClick={() => onIr(x)}>
                   <span className="mn-ic"><Ic e={FUNCIONES[x.pagina]?.icono || "✏️"} /></span>
                   <span className="mn-tx"><span className="mn-n">{x.que}</span><span className="mn-s">{x.sub}</span></span>

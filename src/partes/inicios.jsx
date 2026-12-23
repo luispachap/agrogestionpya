@@ -10,7 +10,7 @@ import {
 import { paraEmpezar } from "../arranque.js";
 import { useMemo, useState, useContext, useEffect } from "react";
 import { elTrabajoDeHoy, hoyEnElRancho } from "../hoy.js";
-import { diaConNombre, ordenarAvisos } from "../calculos.js";
+import { diaConNombre, ordenarAvisos, sumarDias } from "../calculos.js";
 import { catalogoDeClaves } from "../claves.js";
 import { ultimasActividades } from "../acomodoRaya.js";
 import { periodosDelInicio, periodoDe, PERIODO_DE_FABRICA } from "../periodos.js";
@@ -103,12 +103,15 @@ function ElTrabajoDeHoy({ t, onIr }) {
   if (!t) return null;
   if (tarjeta.quitada) return tarjeta.aviso;
   const abrir = (fecha) => onIr("eldia", { tab: "cortes", fecha });
+  // AYER siempre a la mano (Migue, 22 dic: «para cargar lo de ayer, ¿cómo le hago?»): aunque ya tenga algo registrado.
+  const ayer = sumarDias(hoy, -1), yaSale = [...t.atrasados, ...t.atrasadosDeAntes, ...t.sinMarcasAntes.map(x => x.fecha), ...t.sinSalidaAntes.map(x => x.fecha)].includes(ayer);
   const nadaHoy = t.hoySinNada || t.conAlgoHoy === 0;
   return (
     <div className="card" role="region" aria-label="El trabajo de hoy" ref={tarjeta.ref} style={nadaHoy ? { borderColor: "var(--accent)" } : undefined}>
       <div className="tarjeta-cab" style={{ marginBottom: 2 }}><div className="tarjeta-cab-tx"><div className="card-title" style={{ margin: 0 }}>El trabajo de hoy</div></div>{tarjeta.boton}</div>
       <div className="text-sm" style={{ marginBottom: 8 }}>{nadaHoy ? "Hoy todavía no hay nada registrado." : `Hoy hay registro de ${t.conAlgoHoy} de ${t.gente} personas.`}{t.sinMarcasHoy > 0 ? ` A ${t.sinMarcasHoy === 1 ? "una" : t.sinMarcasHoy} le${t.sinMarcasHoy === 1 ? "" : "s"} falta su entrada y su salida: sin eso su día no cuenta.` : ""}{t.sinSalidaHoy > 0 ? ` A ${t.sinSalidaHoy === 1 ? "una" : t.sinSalidaHoy} le${t.sinSalidaHoy === 1 ? "" : "s"} falta su salida: sin ella, mañana su costo de hoy ya no llega a la parcela.` : ""}</div>
       <button className={`btn ${nadaHoy || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 ? "btn-accent" : "btn-outline"}`} style={{ width: "100%" }} onClick={() => abrir(hoy)}>{nadaHoy ? "Registrar el trabajo de hoy" : "Abrir la tabla de hoy"}</button>
+      {!yaSale && <button className="btn btn-outline" style={{ width: "100%", marginTop: 6 }} onClick={() => abrir(ayer)}>Abrir la tabla de ayer ({diaConNombre(ayer)})</button>}
       {t.atrasados.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días de esta semana sin registrar">
         <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Esta semana nadie tiene nada registrado {t.atrasados.length === 1 ? "este día" : "estos días"}. Si se trabajó, se registra igual que hoy:</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{t.atrasados.map(f => <button key={f} className="btn btn-outline btn-sm" aria-label={`Registrar el ${diaConNombre(f)}`} onClick={() => abrir(f)}>{diaConNombre(f)}</button>)}</div>
@@ -126,6 +129,7 @@ function ElTrabajoDeHoy({ t, onIr }) {
           <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Abrir la tabla del ${diaConNombre(x.fecha)} para poner las salidas`} onClick={() => abrir(x.fecha)}>Abrir</button></div>)}
       </div>}
       <button className="acc-link" style={{ marginTop: 10, padding: 0 }} onClick={() => onIr("nomina")}>Pagos de la semana ›</button>
+      <button className="acc-link" style={{ marginTop: 10, marginLeft: 16, padding: 0 }} onClick={() => onIr("eldia", { tab: "cortes", fecha: hoy, horario: true })}>Cambiar el horario ›</button>
     </div>
   );
 }

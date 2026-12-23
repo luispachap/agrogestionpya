@@ -43,7 +43,7 @@ import { conQuienes, CLASES as CLASES_CON_QUIENES } from "./ejecucion.js";
 import { Ic, aplicarTemaGuardado } from "./icons.jsx";
 // Cálculos puros (dinero, fechas, cancelación). Viven aparte para poder
 // probarlos sin abrir la app: ver src/calculos.test.js y "npm test".
-import { fmt, saldoCredito, estaCancelado, marcarCancelado, anotarCambioDeSueldo, sellarSueldoDelDia, sueldoDeAlta, conSueldoSemanal } from "./calculos";
+import { fmt, fechaLocal, sumarDias, saldoCredito, estaCancelado, marcarCancelado, anotarCambioDeSueldo, sellarSueldoDelDia, sueldoDeAlta, conSueldoSemanal } from "./calculos";
 // Las fotos y los PDF viven fuera de los registros (teléfono + almacén privado).
 import { sacarArchivos, estadoDeConsumo, sha256Hex } from "./archivos.js";
 import { abrirAlmacen, almacenListo, guardarEnTelefono, subirArchivosPendientes, archivosSinSubir } from "./almacenArchivos.js";
@@ -630,7 +630,7 @@ function AppInner() {
   // propio efecto, que corre después), gana ella y no este «arriba».
   useLayoutEffect(() => { try { window.scrollTo(0, 0); } catch { /* sin ventana */ } }, [page]);
   // Ir a una pantalla diciéndole en qué pestaña abrir (del inicio a «El día → Por cortes», a «Arranque → Qué falta»).
-  const irCon = useCallback((p, param) => { setPageRaw(p); setNavParam(param || null); }, []);
+  const irCon = useCallback((p, param) => { setPageRaw(p); setNavParam(param ? { ...param, vez: Date.now() } : null); }, []);
   // Sólo al desarrollar: deja que la prueba de recorrido abra cada pantalla.
   // Vite quita este bloque entero de la versión que se publica.
   useEffect(() => { if (import.meta.env.DEV) window.__agroIr = setPage; }, [setPage]);
@@ -1371,7 +1371,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "fito" && <HojaDeFito data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onIr={irCon} onClose={() => setPage("home")} />}
               {page === "dron" && <RecorridoDron data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "eldia" && <ElDia data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} fechaInicial={navParam?.fecha} onClose={() => setPage("home")} />}
+              {page === "eldia" && <ElDia key={navParam?.vez || 0} data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} fechaInicial={navParam?.fecha} abrirHorario={!!navParam?.horario} onClose={() => setPage("home")} />}
               {page === "proveedores" && <AdminProveedores data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} onBack={() => setPage("contabilidad")} />}
               {page === "inventario" && <AdminInventario data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} />}
               {page === "equipo" && <AdminEquipo data={data} add={add} upd={upd} del={del} session={session} onBack={() => setPage("home")} />}
@@ -1452,7 +1452,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onIr={irCon} onClose={() => setPage("home")} />}
               {page === "dron" && <RecorridoDron data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "mapa" && <MapaAgricola onIrCon={irCon} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} onNav={setPage} />}
-              {page === "eldia" && <ElDia data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} fechaInicial={navParam?.fecha} onClose={() => setPage("home")} />}
+              {page === "eldia" && <ElDia key={navParam?.vez || 0} data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} fechaInicial={navParam?.fecha} abrirHorario={!!navParam?.horario} onClose={() => setPage("home")} />}
               {page === "registrar-actividad" && <RegistroActividadAdmin parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "registro-masivo" && <RegistroMasivo data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "cosechas" && <GestionCosechas data={data} add={add} upd={upd} del={del} session={session} onClose={() => setPage("home")} />}
@@ -1585,7 +1585,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           {conMenu && pantallaAncha && <MenuLateral rol={rolMenu} prefs={prefsMenu} pagina={page} onIr={setPage} />}
           {conMenu && pantallaAncha && ctxMenu.verComo && <div style={{ padding: "8px 10px" }}><VerComoOtroPerfil {...ctxMenu.verComo} /></div>}
         </nav>}
-        {registrarAbierto && !clavado && <QueRegistrar rol={rolMenu} onCerrar={() => setRegistrarAbierto(false)} onIr={(x) => { setRegistrarAbierto(false); irCon(x.pagina, x.tab ? { tab: x.tab } : null); }} />}
+        {registrarAbierto && !clavado && <QueRegistrar rol={rolMenu} onCerrar={() => setRegistrarAbierto(false)} onIr={(x) => { setRegistrarAbierto(false); irCon(x.pagina, x.tab ? { tab: x.tab, ...(x.ayer ? { fecha: sumarDias(fechaLocal(), -1) } : {}) } : null); }} />}
         {menuAbierto && !clavado && <MenuCtx.Provider value={ctxMenu}><MenuTodo acomodar={menuAbierto === "acomodar"} buscando={menuAbierto === "buscar"} /></MenuCtx.Provider>}
         {/* Un solo acceso: Mensajes. Ahí está la gente y, fijada arriba, la conversación con AgroGestión
             (lo que antes era «Dile a la app»). Sólo le sale a quien tiene mensajería. */}

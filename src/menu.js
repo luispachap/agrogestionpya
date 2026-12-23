@@ -257,6 +257,7 @@ export const TOPE_BARRA = 3;     // más Inicio y Menú: cinco botones, lo que c
 // abrir. Con el botón en medio, a la barra le caben dos accesos además de Inicio y Menú (cinco botones en total).
 export const REGISTRAR = [
   { grupo: "En el campo", que: "El trabajo de hoy", sub: "Quién trabajó dónde, por cortes", pagina: "eldia", tab: "cortes" },
+  { grupo: "En el campo", que: "El trabajo de ayer", sub: "La misma tabla, con el día de ayer", pagina: "eldia", tab: "cortes", ayer: true },
   { grupo: "En el campo", que: "Una actividad con insumos o máquina", sub: "Una por una", pagina: "registrar-actividad" },
   { grupo: "En el campo", que: "Una aplicación", sub: "Fertirriego o tratamiento", pagina: "aplicaciones" },
   { grupo: "En el campo", que: "Un riego", sub: "Horas de bomba", pagina: "riego" },

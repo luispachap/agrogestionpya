@@ -42,8 +42,8 @@ import { enUso } from "../facilidad.js";
 
 // EL HORARIO DEL DÍA (22 dic): los cortes se escriben con sus horas y valen desde un día. Lo que queda entre dos cortes es
 // el descanso. Lo ya pintado se queda como estaba.
-function HorarioDelDia({ data, add, session, hoy }) {
-  const [abierto, setAbierto] = useState(false), [dice, setDice] = useState(""), [malo, setMalo] = useState(false);
+function HorarioDelDia({ data, add, session, hoy, abrir = false }) {
+  const [abierto, setAbierto] = useState(abrir), [dice, setDice] = useState(""), [malo, setMalo] = useState(false);
   const ultimo = horarioDe(data.eventos), pintado = useMemo(() => (data.eventos || []).filter(e => estaVigente(e) && e.datos?.corte && (e.tipo === "asignacion" || e.tipo === "fin_asignacion") && e.fecha >= hoy).map(e => e.fecha).sort().pop(), [data.eventos, hoy]);
   const [filas, setFilas] = useState(null), [desde, setDesde] = useState("");
   if (!seOfrece(session, "cambiar_reglas")) return null;
@@ -72,7 +72,7 @@ function HorarioDelDia({ data, add, session, hoy }) {
 }
 // LA TABLA POR CORTES (src/cortes.js): gente en renglones, cortes del día en columnas; se escoge un pincel (actividad
 // en una parcela, o manejando un vehículo) y se pinta. Cada celda es una asignación de siempre: el costo sale del motor
-// de mano de obra. El horario (regla «cortes_dia») se escribe abajo de la tabla y vale desde un día.
+// de mano de obra. El horario (regla «cortes_dia») se escribe arriba de los pinceles y vale desde un día.
 // Luis (23 nov): «el pintar es un digno sucesor de Registro de varios y del reparto; pásale sus funciones, que no se
 // pierda nada». Aquí también: vehículo y para qué parcela, el plan de cada quien y «pintar como el plan», lo que quedó
 // pendiente de otros días, quién lo ha hecho antes (sólo informa), destajo (también de externos), avance, la comida como
@@ -82,7 +82,7 @@ const capital = (t) => { const s = String(t || "").trim(); return s ? s[0].toUpp
 // A quién agregó cada quien a mano a la tabla de un día. Vive aquí (no en la pantalla) para que no se pierda al ir a otra
 // pantalla y volver: no es un dato del rancho, no se guarda ni sube; lo pintado sí.
 const AGREGADOS_A_MANO = {};
-function TablaPorCortes({ data, add, upd, session, fechaInicial = null }) {
+function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHorario = false }) {
   const hoy = today();
   const [fecha, setFecha] = useState(/^\d{4}-\d{2}-\d{2}$/.test(fechaInicial || "") && fechaInicial <= hoy ? fechaInicial : hoy);
   const [pinceles, setPinceles] = useState([]);           // [{ parcelaId, vehiculoId, vehiculo, beneficiaId, actividad }]
@@ -282,10 +282,12 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null }) {
       <div className="card">
         <div className="flex-b" style={{ marginBottom: 6 }}><div className="card-title" style={{ marginBottom: 0 }}>Tabla por cortes</div>
           <input type="date" className="inp" aria-label="Día de la tabla" style={{ width: 150 }} value={fecha} max={hoy} onChange={e => setFecha(e.target.value)} /></div>
+        <div role="group" aria-label="Ir a un día" style={{ display: "flex", gap: 6, marginBottom: 8 }}>{[["Hoy", hoy], ["Ayer", sumarDias(hoy, -1)]].map(([n, f]) => <button key={n} className={`btn btn-sm ${fecha === f ? "btn-accent" : "btn-outline"}`} style={{ width: "auto" }} aria-pressed={fecha === f} onClick={() => setFecha(f)}>{n}</button>)}</div>
         <div className="text-xs text-muted">Escoge un pincel y toca las celdas. Tocar un corte pinta a todos los de la tabla; tocar un nombre pinta su día. Pintar no es pagar: cada quien cobra su día y los cortes sólo lo reparten entre parcelas. Lo asignado en Equipos de trabajo se ve punteado y la tabla no lo pisa. Las cuadrillas que llegan con su responsable se registran en «Cuadrillas».</div>
-        <div className="text-xs text-muted" style={{ marginTop: 4 }}>Horario de ese día: {cortes.map(c => c.nombre).join(", ")}{horario.deFabrica ? " (el que trae la app)" : ""}. {seOfrece(session, "cambiar_reglas") ? "Se cambia abajo de la tabla." : "Lo cambia un administrador."}</div>
+        <div className="text-xs text-muted" style={{ marginTop: 4 }}>Horario de ese día: {cortes.map(c => c.nombre).join(", ")}{horario.deFabrica ? " (el que trae la app)" : ""}. {seOfrece(session, "cambiar_reglas") ? "Se cambia aquí abajo." : "Lo cambia un administrador."}</div>
         {semanaCerrada && <div className="text-xs" style={{ color: "var(--red)", marginTop: 4 }}>Esa semana está cerrada: para pintar hay que reabrirla (con motivo).</div>}
       </div>
+      <HorarioDelDia data={data} add={add} session={session} hoy={hoy} abrir={abrirHorario} />
       {pendientes.length > 0 && <div className="card">
         <div className="card-title">Lo que quedó pendiente, como pincel</div>
         <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Lo de arriba («Quedó pendiente»), listo para pintar. Decide quien reparte el día.</div>
@@ -382,7 +384,6 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null }) {
         {t.avisos.map((a, i) => <div key={i} className="text-xs" style={{ padding: "3px 0" }}>{a.dice}
           {a.clase === "pintado_sin_checar" && <button className="acc-link" style={{ marginLeft: 6 }} onClick={() => ponerMarcas([a.persona.id])}>Ponerle entrada y salida por lo pintado</button>}</div>)}
       </div>}
-      <HorarioDelDia data={data} add={add} session={session} hoy={hoy} />
 
       {hoja?.clase === "destajo" && (
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setHoja(null); }}>
@@ -460,7 +461,7 @@ const PESTANAS_DE_EL_DIA = ["clima", "reparto", "cortes", "jornada", "insumos"];
 // clima, lo que se acaba), cada una con lo que hay que saber; tocarla la abre a toda la pantalla, y «‹» regresa aquí.
 // «+ Registrar → El trabajo de hoy» y los avisos del inicio llegan directo a la que toca (`abrirEn`).
 const NOMBRE_EN_EL_DIA = { cortes: "El trabajo de hoy", reparto: "El plan del día", jornada: "La jornada", clima: "El clima", insumos: "Lo que se acaba" };
-function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial = null }) {
+function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial = null, abrirHorario = false }) {
   const [tab, setTab] = useState(PESTANAS_DE_EL_DIA.includes(abrirEn) ? abrirEn : null);
   const [pron, setPron] = useState(null);
   const [bajando, setBajando] = useState(false);
@@ -675,7 +676,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
         </div></div>;
       })()}
 
-      {tab === "cortes" && <TablaPorCortes data={data} add={add} upd={upd} session={session} fechaInicial={fechaInicial} />}
+      {tab === "cortes" && <TablaPorCortes data={data} add={add} upd={upd} session={session} fechaInicial={fechaInicial} abrirHorario={abrirHorario} />}
 
       {/* ══ CLIMA ══ */}
       {tab === "clima" && (

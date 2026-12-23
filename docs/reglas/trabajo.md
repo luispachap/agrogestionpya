@@ -213,7 +213,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   `borra` (no se borra nada), lo que todavía no pasa no se pinta, con la semana cerrada no se pinta. **El horario lo escribe un
   administrador al pie de la tabla y vale DESDE un día** (`cambiarHorario`, `horarioDe`; Migue, 22 dic: 7–10, 11–15 y 16–18:30;
   cambia por temporada): siempre se pide con la fecha (`cortesVigentes(eventos, fecha)`), un día ya pintado conserva sus horas,
-  y el de fábrica es 7–10, 10–13 y 14–17. Con dos descansos, un toque aclara los dos. El modo «plan» (a qué va cada
+  y el de fábrica es 7–10, 10–13 y 14–17. Con dos descansos, un toque aclara los dos. **AYER y el horario están a la mano** (Luis, 22 dic): «Ayer» en la
+  tabla, en la tarjeta del inicio y en «+ Registrar»; «Cambiar el horario» también desde esa tarjeta. El modo «plan» (a qué va cada
   quien) NO está construido: el plan sigue siendo las `indicaciones`.
   **Sucesora de «Registro de varios» y del reparto (Luis, 23 nov: «que no se pierda nada»)**: pincel de vehículo
   (`vehiculoId` + `beneficiaId`, `llaveDePincel`); agregar a mano a quien no checó (`tablaDelDia({ incluir })`) y ponerle

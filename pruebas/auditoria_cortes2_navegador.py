@@ -171,7 +171,17 @@ with sync_playwright() as p:
     # ══ EL HORARIO SE CAMBIA DESDE LA APP Y VALE DESDE UN DÍA (Migue, 22 dic: 7 a 10, 11 a 15 y 16 a 18:30) ══
     MANANA = (datetime.date.fromisoformat(HOY) + datetime.timedelta(days=1)).isoformat()
     caso("el encargado ve el horario y no lo cambia (es del administrador)", B.get_by_role("button", name="Cambiar el horario").count() == 0 and "Lo cambia un administrador" in cuerpo(B))
-    A.get_by_role("button", name="Cambiar el horario").click(); A.wait_for_timeout(300)
+    # ══ AYER Y EL HORARIO, A LA MANO (Luis, 22 dic) ══
+    val = lambda pg: pg.get_by_label("Día de la tabla").input_value()
+    ir(A, "home"); A.wait_for_timeout(500)
+    A.get_by_role("button", name=re.compile("Abrir la tabla (de ayer|del .*18)")).first.click(); A.wait_for_timeout(500)
+    caso("del inicio se abre la tabla de ayer con un toque, aunque ayer ya tenga algo", val(A) == AYER, val(A))
+    A.get_by_role("group", name="Ir a un día").get_by_role("button", name="Hoy").click(); A.wait_for_timeout(300)
+    caso("en la tabla se brinca entre ayer y hoy", val(A) == HOY, val(A))
+    A.get_by_role("button", name="Registrar", exact=True).last.click(); A.wait_for_timeout(300); A.get_by_role("button", name=re.compile("El trabajo de ayer")).click(); A.wait_for_timeout(500)
+    caso("«+ Registrar» trae el trabajo de ayer y lo abre aunque ya se esté en la tabla de hoy", val(A) == AYER, val(A))
+    ir(A, "home"); A.wait_for_timeout(500); foto(A, "05-inicio"); A.get_by_role("button", name=re.compile("Cambiar el horario")).click(); A.wait_for_timeout(500)
+    caso("«Cambiar el horario» del inicio lo abre listo para escribir", A.get_by_label("Corte 1, empieza").count() == 1 and val(A) == HOY)
     for et, v in (("Corte 2, empieza", "11:00"), ("Corte 2, termina", "15:00"), ("Corte 3, empieza", "16:00"), ("Corte 3, termina", "18:30")): A.get_by_label(et).fill(v)
     caso("propone empezar mañana, porque hoy ya está pintado", A.locator("#horario-desde").input_value() == MANANA, A.locator("#horario-desde").input_value())
     A.locator("#horario-desde").fill(HOY); A.get_by_role("button", name="Guardar el horario").click(); A.wait_for_timeout(300)

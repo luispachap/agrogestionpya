@@ -53,7 +53,7 @@ PREPARA = [
 PASOS = {
     # ── Para ver cómo va el rancho ──
     "operacion": [P("titulo:En proceso ahora"), P("titulo:Atrasado o pendiente"), None],
-    "eldia": [P("titulo:Tabla por cortes", TAB("Por cortes")), P("boton:Poner a todos en la tabla", TAB("Por cortes")), P("titulo:Cierre de la jornada", TAB("Jornada")), None],
+    "eldia": [P("titulo:Tabla por cortes", CLIC("boton:El trabajo de hoy, por cortes")), P("boton:Poner a todos en la tabla", CLIC("boton:El trabajo de hoy, por cortes")), P("titulo:Cierre de la jornada", CLIC("boton:Jornada: lo planeado")), None],
     "aldia": [P("primera:0"), P("titulo:De dónde salió cada saldo"), P("tab:Dejó de aparecer", TAB("Dejó de aparecer"))],
     "resumen": [P("titulo:Trabajo realizado esta semana"), P("titulo:Ventas e ingresos de la semana"), P("fila:Este resumen cubre")],
     "panel-financiero": [P("primera:0"), P("titulo:Este mes contra el mismo mes del año pasado"), P("titulo:Invertido en cultivos sin cosechar")],
