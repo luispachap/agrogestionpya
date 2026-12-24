@@ -3,9 +3,9 @@
 // anota un gasto, y lo que el cliente ha dado según su hoja de envíos.
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, sumarDias, sumarDinero, vivos, fichaDeProveedor, nombreDelProveedor, periodoCorto, fechaCorta } from "../calculos";
+import { volvioPorUnAbono, fmt, sumarDias, sumarDinero, vivos, fichaDeProveedor, nombreDelProveedor, periodoCorto, fechaCorta } from "../calculos";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
-import { deudaNueva, gastoFiado, gastoDeEsaDeuda, deudaDeEseGasto, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, recibioDinero, conSuNombre, fiadosSinDeuda, QUE_DIERON, COMO_SE_PAGA, PARA_QUE_FUE } from "../deudas.js";
+import { deudaNueva, compraFiada, gastoDeEsaDeuda, deudasQueYaEstaban, fichasBorradas, libre, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, recibioDinero, conSuNombre, fiadosSinDeuda, QUE_DIERON, COMO_SE_PAGA, PARA_QUE_FUE } from "../deudas.js";
 import { today } from "../piezas.jsx";
 
 // Guardar lo que una función pura armó: cada renglón por la misma puerta que las demás capturas.
@@ -47,29 +47,35 @@ export function EsElMismo({ pregunta, mismo, otro, valor, onCambio }) {
   </div>;
 }
 const comoEsa = (d, quien) => `En Deudas ya hay ${fmt(d.monto)} con ${quien || d.proveedor || "ese proveedor"}: ${d.concepto || "sin concepto"}, del ${fechaCorta(d.fecha)}.`, comoEse = (e) => `Ya hay un gasto de ${fmt(e.monto)} del ${fechaCorta(e.fecha)}: ${e.concepto || "sin concepto"}.`;
-const deudaYaEstaba = (gasto, data, proveedores = data.proveedores || []) => (gasto.metodo === "credito" ? deudaDeEseGasto(gasto, data.creditos || [], proveedores) : null);
-
 // Debajo de «¿cómo se pagó?» de un gasto, cuando se quedó a deber. `gastos`: lo que se está capturando (uno, o uno por producto); si
-// alguno ya tiene su deuda en Deudas se pregunta si es la misma, y `yaEstaba` guarda lo contestado de cada una.
+// la compra, o alguno de sus productos, ya tiene su deuda en Deudas se pregunta si es la misma, y `yaEstaba` guarda lo contestado.
+const conNumero = (gastos) => gastos.map((g, i) => ({ ...g, id: g.id || `g${i}` }));
 export const OpcionFiado = ({ session }) => (puedeFiado(session) ? <option value="credito">Fiado (se queda a deber)</option> : null);
 export function SiEsFiado({ metodo, vencimiento, desde, onVencimiento, falta, data = null, gastos = [], yaEstaba = {}, onYaEstaba }) {
   if (metodo !== "credito") return null;
-  const iguales = data ? [...new Map(gastos.map(g => deudaYaEstaba({ ...g, metodo }, data)).filter(Boolean).map(d => [d.id, d])).values()] : [];
+  const ya = data ? deudasQueYaEstaban(conNumero(gastos), data.creditos || [], data.proveedores || []) : { delTotal: null, deCada: {} }, iguales = ya.delTotal ? [ya.delTotal] : Object.values(ya.deCada), parte = !ya.delTotal && gastos.length > 1;
   return <div className="card" style={{ background: "var(--card2)", padding: 10 }} aria-label="Se queda a deber">
     <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Queda como gasto ese día y como deuda con ese proveedor. El dinero sale cuando se le abone, en Deudas.</div>
     {falta && <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 6 }}>Falta escribir el proveedor: es a quién se le debe.</div>}
-    {iguales.map(d => <EsElMismo key={d.id} pregunta={`${comoEsa(d)} ¿Es esta misma compra?`} mismo="Es la misma" otro="Es otra" valor={yaEstaba?.[d.id]} onCambio={v => onYaEstaba({ ...yaEstaba, [d.id]: v })} />)}
+    {iguales.map(d => <EsElMismo key={d.id} pregunta={`${comoEsa(d)} ${parte ? "¿Es uno de estos productos?" : "¿Es esta misma compra?"}`} mismo="Es la misma" otro="Es otra" valor={yaEstaba?.[d.id]} onCambio={v => onYaEstaba({ ...yaEstaba, [d.id]: v })} />)}
     <Vencimiento valor={vencimiento} desde={desde} onCambio={onVencimiento} />
   </div>;
 }
 
 // Guardar un gasto que quizá se quedó a deber (Finanzas, Registrar compra, la compra de una solicitud, Maquinaria): si es fiado
 // nacen juntos el gasto y su deuda. Devuelve lo que se guarda, o por qué no se puede.
-export function opsDelGasto(egreso, { vencimiento = "", yaEstaba = {}, data, session, proveedores = data.proveedores || [] }) {
+export function opsDelGasto(egreso, opts) {
   if (egreso.metodo !== "credito") return { ok: true, ops: [{ tipo: "add", sec: "egresos", item: egreso }], dice: "" };
-  const ya = deudaYaEstaba(egreso, data, proveedores), dijo = ya ? yaEstaba?.[ya.id] : "otro"; if (!dijo) return { ok: false, dice: `${comoEsa(ya)} Di si es esta misma compra.` };
-  const r = gastoFiado(egreso, { proveedores, creditos: data.creditos || [], quien: quienDeuda(session), hoy: today(), vencimiento, conFicha: conFicha(session), deudaYaCapturada: dijo === "mismo" ? ya : null });
-  return r.ok ? { ...r, dice: dijo === "mismo" ? ", ligado a la deuda que ya estaba" : `, y como deuda con ${r.credito.proveedor}` } : r;
+  return opsDeLaCompra([egreso], opts);
+}
+// Lo mismo con varios productos: un gasto por producto y una deuda por el total (src/deudas.js).
+export function opsDeLaCompra(egresos, { vencimiento = "", yaEstaba = {}, concepto = "", data, session }) {
+  if (egresos[0]?.metodo !== "credito") return { ok: true, ops: egresos.map(item => ({ tipo: "add", sec: "egresos", item })), dice: "" };
+  const proveedores = data.proveedores || [], creditos = data.creditos || [], ya = deudasQueYaEstaban(conNumero(egresos), creditos, proveedores), son = ya.delTotal ? [ya.delTotal] : Object.values(ya.deCada), falta = son.find(d => !yaEstaba?.[d.id]), mismo = (d) => (d && yaEstaba?.[d.id] === "mismo" ? d : null);
+  if (falta) return { ok: false, dice: `${comoEsa(falta)} Di si es ${ya.delTotal ? "esta misma compra" : "uno de estos productos"}.` };
+  const deCada = Object.fromEntries(Object.entries(ya.deCada).filter(([, d]) => mismo(d))), suDeuda = mismo(ya.delTotal), ligadas = suDeuda ? 1 : Object.keys(deCada).length;
+  const r = compraFiada(egresos, { suDeuda, deCada, concepto, proveedores, creditos, quien: quienDeuda(session), hoy: today(), vencimiento, conFicha: conFicha(session), borradas: fichasBorradas(data.auditoria) });
+  return r.ok ? { ...r, dice: suDeuda || (ligadas && !r.credito) ? ", ligado a la deuda que ya estaba" : `, y como deuda con ${r.credito.proveedor}` } : r;
 }
 
 // LA FORMA DE UNA DEUDA. `inicial`: lo que ya se sabe (lo que adelantó un cliente). Guarda y contesta qué quedó.
@@ -78,16 +84,16 @@ export function FormaDeDeuda({ data, add, upd, session, inicial = {}, onHecho })
   const pon = (k) => (e) => { setDice(""); const v = e?.target ? e.target.value : e; setF(x => ({ ...x, [k]: v })); };
   const ya = f.proveedorId ? null : fichaDeProveedor(f.proveedor, data.proveedores), parcelas = enUso(data.parcelas), maquinas = enUso(data.maquinaria || []), monto = Number(f.monto) || 0;
   // Los gastos que pueden ser ése: del mismo importe si ya se escribió, lo más reciente primero, y que no tengan ya su deuda.
-  const gastos = f.paraQue === "capturado" ? vivos(data.egresos || []).filter(e => !e.creditoId && (!monto || Math.abs((Number(e.monto) || 0) - monto) < 0.005)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 40) : [];
+  const gastos = f.paraQue === "capturado" ? vivos(data.egresos || []).filter(e => libre(e, data.creditos || []) && (!monto || Math.abs((Number(e.monto) || 0) - monto) < 0.005)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 40) : [];
   // ¿Ya estaba? La misma deuda, o su otra mitad: el gasto que alguien anotó como pagado, o un ingreso por lo que dieron en dinero.
   const [dijo, setDijo] = useState({}), creditos = data.creditos || [], suNombre = (data.proveedores || []).find(p => p.id === f.proveedorId)?.nombre || f.proveedor, quien = conSuNombre(creditos, data.proveedores || []), cerca = (x) => Math.abs((Number(x.monto) || 0) - monto) < 0.005 && !!x.fecha && !!f.fecha && Math.abs(Date.parse(x.fecha) - Date.parse(f.fecha)) <= 3 * 864e5;
   const igual = monto > 0 && quien(suNombre) ? vivos(creditos).find(c => cerca(c) && quien(nombreDelProveedor(c, data.proveedores)) === quien(suNombre)) : null;
-  const suGasto = !igual && monto > 0 && f.recibido === "cosas" && f.paraQue !== "capturado" ? gastoDeEsaDeuda({ monto, fecha: f.fecha, proveedor: suNombre }, data.egresos || []) : null;
+  const suGasto = !igual && monto > 0 && f.recibido === "cosas" && f.paraQue !== "capturado" ? gastoDeEsaDeuda({ monto, fecha: f.fecha, proveedor: suNombre }, data.egresos || [], creditos) : null;
   const suIngreso = monto > 0 && f.recibido === "dinero" ? vivos(data.ingresos || []).find(g => !g.salidaId && cerca(g)) : null;
   const guardar = () => {
     if (igual && !dijo[igual.id]) { setDice(`${comoEsa(igual, suNombre)} Si es otra, dilo arriba.`); return; } if (suGasto && !dijo[suGasto.id]) { setDice(`${comoEse(suGasto)} Di si es esto mismo.`); return; }
     const esEse = suGasto && dijo[suGasto.id] === "mismo", x = esEse ? { ...f, paraQue: "capturado", egresoId: suGasto.id } : f;
-    const r = deudaNueva(x, { proveedores: data.proveedores || [], creditos, egresos: data.egresos || [], quien: quienDeuda(session), hoy: today(), conFicha: conFicha(session) });
+    const r = deudaNueva(x, { proveedores: data.proveedores || [], creditos, egresos: data.egresos || [], quien: quienDeuda(session), hoy: today(), conFicha: conFicha(session), borradas: fichasBorradas(data.auditoria) });
     if (!r.ok) { setDice(r.dice); return; }
     aplicarOps({ add, upd }, r.ops);
     onHecho(`Quedó la deuda de ${fmt(r.credito.monto)} con ${r.credito.proveedor}. ${f.recibido === "dinero" ? `Ese dinero ya cuenta como entrado el ${fechaCorta(r.credito.fecha)}.` : x.paraQue === "capturado" ? "Su gasto ya estaba: ahora se sabe que se debe, y el dinero sale cuando se abone." : f.paraQue || f.gastoParcelaId ? "Quedó también como gasto; el dinero sale cuando se abone." : "Su gasto quedó por clasificar: cuenta en los costos cuando se diga para qué fue."}`);
@@ -142,9 +148,11 @@ export function FormaDeDeuda({ data, add, upd, session, inicial = {}, onHecho })
 
 // En el detalle de una deuda: qué dieron, y el gasto que nació con ella.
 export function QueDieron({ cr, data }) {
-  const suyos = vivos(data.egresos || []).filter(e => e.creditoId === cr.id), entro = recibioDinero(cr);
-  if (!entro && !suyos.length && !cr.recibido) return null;
-  return <div className="text-xs text-muted" style={{ marginTop: 4 }}>{entro ? `Lo dieron en dinero: cuenta como entrado el ${fechaCorta(cr.fecha)}.` : suyos.length ? `Es algo fiado: está como gasto (${suyos.map(e => e.concepto || "Gasto").join(", ")}) y el dinero sale con cada abono.` : "Es algo fiado y no tiene su gasto capturado."}</div>;
+  const suyos = vivos(data.egresos || []).filter(e => e.creditoId === cr.id), entro = recibioDinero(cr), volvio = volvioPorUnAbono(cr);
+  // Alguien la canceló y en otro teléfono, que no lo sabía, se le pagó: el pago no se esconde, y una persona dice qué fue (calculos.js).
+  const aviso = volvio && <div className="text-xs" role="note" style={{ marginTop: 4, color: "var(--gold)", overflowWrap: "anywhere" }}>{volvio.por && volvio.por !== "—" ? `${volvio.por} la había cancelado` : "Se había cancelado"}{volvio.motivo ? ` ("${volvio.motivo}")` : ""} y después se le anotó un abono: volvió a contar. Si de veras no se debe, cancela primero el abono y luego la deuda.</div>;
+  if (!entro && !suyos.length && !cr.recibido) return aviso || null;
+  return <><div className="text-xs text-muted" style={{ marginTop: 4 }}>{entro ? `Lo dieron en dinero: cuenta como entrado el ${fechaCorta(cr.fecha)}.` : suyos.length ? `Es algo fiado: está como gasto (${suyos.map(e => e.concepto || "Gasto").join(", ")}) y el dinero sale con cada abono.` : "Es algo fiado y no tiene su gasto capturado."}</div>{aviso}</>;
 }
 
 /* ════════════ DE SU HOJA DE ENVÍOS: LO QUE EL CLIENTE HA DADO ════════════ */
@@ -154,7 +162,7 @@ export function LoQueHaDado({ data, add, upd, session, pagos, ventas, cultivo, e
   const [dicho, setDicho] = useState({}), [hecho, setHecho] = useState(""), [dice, setDice] = useState("");
   // A lo que dio en cosas se le busca si su gasto ya estaba capturado (un gasto, un renglón) y se pregunta si es el mismo.
   const usados = new Set(), filas = deudasDeLaHoja({ pagos, creditos: data.creditos || [], proveedores: data.proveedores || [] }).map(x => {
-    const y = { ...x, recibido: dicho[x.id]?.recibido ?? x.recibido, dia: dicho[x.id]?.fecha ?? x.fecha }, g = y.estado === "nueva" && y.recibido === "cosas" && y.dia ? gastoDeEsaDeuda({ monto: y.monto, fecha: y.dia, proveedor: y.cliente }, (data.egresos || []).filter(e => !usados.has(e.id))) : null;
+    const y = { ...x, recibido: dicho[x.id]?.recibido ?? x.recibido, dia: dicho[x.id]?.fecha ?? x.fecha }, g = y.estado === "nueva" && y.recibido === "cosas" && y.dia ? gastoDeEsaDeuda({ monto: y.monto, fecha: y.dia, proveedor: y.cliente }, (data.egresos || []).filter(e => !usados.has(e.id)), data.creditos || []) : null;
     if (g) usados.add(g.id); return { ...y, suGasto: g, dijo: g ? dicho[x.id]?.[`gasto:${g.id}`] || "" : "otro" };
   });
   const pon = (id, k, v) => { setDice(""); setDicho(d => ({ ...d, [id]: { ...d[id], [k]: v } })); };
@@ -162,7 +170,7 @@ export function LoQueHaDado({ data, add, upd, session, pagos, ventas, cultivo, e
   const guardar = () => {
     let proveedores = data.proveedores || []; const ops = [], creditos = [...(data.creditos || [])];
     for (const x of nuevas) {
-      const r = deudaNueva({ id: x.id, concepto: x.concepto, proveedor: x.cliente, monto: x.monto, fecha: x.dia, recibido: x.recibido, formaPago: "cosecha", cosechaComprometida: cultivo || "", condiciones: "Se le paga con cosecha", ...(x.dijo === "mismo" ? { paraQue: "capturado", egresoId: x.suGasto.id } : { paraQue: "produccion", cultivo }), extra: { deHoja: { fecha: x.fecha, concepto: x.concepto } } }, { proveedores, creditos, egresos: data.egresos || [], quien: quienDeuda(session), hoy: today(), conFicha: conFicha(session) });
+      const r = deudaNueva({ id: x.id, concepto: x.concepto, proveedor: x.cliente, monto: x.monto, fecha: x.dia, recibido: x.recibido, formaPago: "cosecha", cosechaComprometida: cultivo || "", condiciones: "Se le paga con cosecha", ...(x.dijo === "mismo" ? { paraQue: "capturado", egresoId: x.suGasto.id } : { paraQue: "produccion", cultivo }), extra: { deHoja: { fecha: x.fecha, concepto: x.concepto } } }, { proveedores, creditos, egresos: data.egresos || [], quien: quienDeuda(session), hoy: today(), conFicha: conFicha(session), borradas: fichasBorradas(data.auditoria) });
       if (!r.ok) { setDice(`${x.concepto} de ${fmt(x.monto)}: ${r.dice}`); return; }
       ops.push(...r.ops); creditos.push(r.credito); for (const o of r.ops) if (o.sec === "proveedores") proveedores = [...proveedores, o.item];
     }

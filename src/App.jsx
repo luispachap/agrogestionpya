@@ -20,7 +20,8 @@ import { sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, cue
 import { puedeMeterPaquetes, CUENTAS_CON_PAQUETES, PAGINA_DE_PAQUETES } from "./acceso.js";
 import { puedeVerComo, sesionDeVista, textoDeVista } from "./vista.js";
 import { leerChatDesde, leerTodo, guardarRegistro, borrarRegistro, leerConsumo, hayCuentaLigada, leerPreferencias, guardarPreferencias, leerEventosDesde, horaDelServidor, cuandoSelle, misPermisos } from "./dataApi";
-import { desfaseDe, selloDeReloj, estadoDelReloj } from "./reloj.js";
+import { desfaseDe, selloDeReloj, estadoDelReloj, horaDeVerdad } from "./reloj.js";
+import { conSusCampos } from "./campos.js";
 // Pagos al personal: ausencias, lo que corresponde, lo entregado, lo pendiente y los recibos.
 import { paraGuardarPrestamo } from "./pagos.js";
 import { puedeChecarConGps } from "./gps.js";
@@ -194,7 +195,7 @@ function useCajon(llaves, init) {
 function useOffline() {
   const [online, setOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
   // Cola de operaciones pendientes de enviar a Supabase. Cada item:
-  //   { id, operacion: "add"|"upd"|"del"|"rescate", sec, payload, queuedAt, intentos }
+  //   { id, operacion: "add"|"upd"|"del"|"rescate"|"unir", sec, payload, queuedAt, intentos }
   const [pending, setPending] = useLS(LLAVES.cola, []);
   // Operaciones que fallaron muchas veces. NO se borran: se apartan aquí para
   // no atascar la cola, pero quedan disponibles para reintentar manualmente.
@@ -253,7 +254,8 @@ function useOffline() {
     for (const op of actuales) {
       try {
         if (op.operacion === "del") await borrarRegistro(op.sec, op.payload);
-        else await guardarRegistro(op.sec, op.payload, { rescate: op.operacion === "rescate" });
+        // Sale tarde: si mientras alguien dijo algo más nuevo de ese registro, no se le encima lo de aquí (`rescate`, subir.js).
+        else await guardarRegistro(op.sec, op.payload, { rescate: true });
         exitosas.add(op.id);
       } catch (e) {
         // Sin respuesta (mala señal) no es un rechazo: no gasta intentos y se reintenta sola más tarde.
@@ -492,7 +494,7 @@ function AppInner() {
   const [avisosLectura, setAvisosLectura] = useState({ fallas: [], topes: [], cuando: null });
   // Lo de los demás aparatos se vuelve a bajar solo cada cierto rato y al regresar a la app (`tocaBajar`), no sólo al entrar.
   const [ronda, setRonda] = useState(0);
-  const ultimaBajada = useRef(0);
+  const ultimaBajada = useRef(0), bajarYa = useCallback(() => setRonda(n => n + 1), []);
   useEffect(() => {
     if (!supabaseListo || !session) return;
     const revisar = () => { if (tocaBajar({ ahora: Date.now(), ultima: ultimaBajada.current, visible: document.visibilityState !== "hidden", enLinea: navigator.onLine !== false })) setRonda(n => n + 1); };
@@ -545,9 +547,9 @@ function AppInner() {
         // Lo que se UNIÓ y la nube no tenía completo (abonos de un crédito capturados en este aparato) se vuelve a subir.
         const porSubir = new Map();
         const movidos = new Set();
-        setData(prev => { const m = mezclarConNube(prev, datosNube); for (const x of m.porSubir || []) porSubir.set(x.tabla + "/" + x.registro.id, x); for (const r of m.reubicados || []) movidos.add(r.tabla + "/" + r.de); return m.datos; });
+        setData(prev => { const m = mezclarConNube(prev, datosNube, { pendiente: (sec, id) => subirRef.current.hayEnCola(sec, id) || libretaRef.current.tiene(sec, id) }); for (const x of m.porSubir || []) porSubir.set(x.tabla + "/" + x.registro.id, x); for (const r of m.reubicados || []) movidos.add(r.tabla + "/" + r.de); return m.datos; });
         // Lo que la base había rechazado por identificador ocupado ya se reubicó con uno nuevo: deja de estar «sin subir».
-        setTimeout(() => { for (const x of porSubir.values()) replicarRef.current?.("upd", x.tabla, x.registro); if (movidos.size) soltarOcupadas(movidos); }, 50);
+        setTimeout(() => { for (const x of porSubir.values()) if (!x.union || !noPuedeUnir.current.has(x.tabla)) replicarRef.current?.(x.union ? "unir" : "upd", x.tabla, x.registro); if (movidos.size) soltarOcupadas(movidos); }, 50);
         bajarEventosRef.current?.().then(r => {
           if (activo && r && !r.ok) setAvisosLectura(a => ({ ...(a || {}), fallas: [...((a && a.fallas) || []), { tabla: "eventos", mensaje: r.mensaje || "no se pudo leer" }], topes: (a && a.topes) || [], cuando: new Date().toISOString() }));
         });
@@ -774,27 +776,37 @@ function AppInner() {
   const replicarRef = useRef(null), subirRef = useRef({}), filaRef = useRef(null), libretaRef = useRef(null);
   subirRef.current = { online, queue, hayEnCola };
   if (!libretaRef.current) libretaRef.current = libretaDeCamino({ leer: () => JSON.parse(localStorage.getItem(LLAVES.camino) || "[]"), escribir: (l) => (l.length ? localStorage.setItem(LLAVES.camino, JSON.stringify(l)) : localStorage.removeItem(LLAVES.camino)) });
+  // "unir": lo que se juntó al bajar y a la nube le faltaba. No es de esta persona: si su cuenta no puede corregir esa tabla, o no hay
+  // señal, no se forma en la cola ni se le dice que "no subió"; lo pone al día quien sí puede, o la siguiente bajada.
+  const noPuedeUnir = useRef(new Set());
   if (!filaRef.current) filaRef.current = enFila({ libreta: libretaRef.current,
-    mandar: (operacion, sec, x) => (operacion === "del" ? borrarRegistro(sec, x) : guardarRegistro(sec, x, { nuevo: operacion === "add", rescate: operacion === "rescate" })),
+    mandar: (operacion, sec, x) => operacion === "unir" ? guardarRegistro(sec, x).catch((e) => { if (!esFallaDeRed(e)) noPuedeUnir.current.add(sec); }) : (operacion === "del" ? borrarRegistro(sec, x) : guardarRegistro(sec, x, { nuevo: operacion === "add", rescate: operacion === "rescate" })),
     encolar: (...lo) => subirRef.current.queue(...lo), hayEnCola: (sec, id) => subirRef.current.hayEnCola(sec, id), enLinea: () => subirRef.current.online,
     alFallar: (e, operacion, sec) => console.warn(`Replicar falló (${operacion} ${sec}), encolando:`, e?.message),
   });
   const replicarANube = useCallback((operacion, sec, payload) => { if (supabaseListo && TABLAS_NUBE.includes(sec)) filaRef.current(operacion, sec, payload); }, []);
-  // Lo que se quedó en camino la vez pasada: ya con la cuenta y con señal, se manda con lo que el teléfono tiene de cada registro.
-  const rescatado = useRef(false);
+  // Lo que se quedó en camino la vez pasada: ya con la cuenta y con señal, se manda con lo que el teléfono tiene de cada registro. Si la
+  // sesión estaba vencida y no hay señal para renovarla, se vuelve a intentar; mientras, la barra lo cuenta como "por subir".
+  const [porRescatar, setPorRescatar] = useState(() => libretaRef.current.deAntes().length);
+  // Y lo que acaba de salir pero lleva rato sin respuesta (mala señal) también: la barra decía «Al día» y todavía no estaba en la nube.
+  const [tardan, setTardan] = useState(0);
+  useEffect(() => { const c = setInterval(() => setTardan(libretaRef.current.cuantos(5000)), 3000); return () => clearInterval(c); }, []);
   useEffect(() => {
-    if (rescatado.current || !supabaseListo || !session || !online || !eventosListos) return;
-    const t = setTimeout(async () => {
-      if (rescatado.current || !(await hayCuentaLigada())) return;
-      rescatado.current = true;
-      const indices = {}, el = (sec, id) => (indices[sec] ||= new Map((Array.isArray(crudoRef.current?.[sec]) ? crudoRef.current[sec] : []).map(x => [String(x?.id), x]))).get(id);
+    if (!porRescatar || !supabaseListo || !session || !online || !eventosListos) return;
+    let vivo = true;
+    const intenta = async () => {
+      if (!(await hayCuentaLigada()) || !vivo) return; vivo = false;
+      const indices = {}, el = (sec, id) => (indices[sec] ||= new Map((Array.isArray(crudoRef.current?.[sec]) ? crudoRef.current[sec] : []).map(x => [String(x?.id), x]))).get(id), van = [];
       for (const { op, sec, id } of libretaRef.current.deAntes()) {
         const x = op === "del" ? id : el(sec, id);
-        if (x && TABLAS_NUBE.includes(sec)) replicarANube(op === "del" ? "del" : "rescate", sec, x); else libretaRef.current.llego(sec, id);
+        if (x && TABLAS_NUBE.includes(sec)) van.push(filaRef.current(op === "del" ? "del" : "rescate", sec, x)); else libretaRef.current.llego(sec, id);
       }
-    }, 2000);
-    return () => clearTimeout(t);
-  }, [session, online, eventosListos, replicarANube]);
+      // Y ya que contestó la nube, se baja otra vez: si alguien lo corrigió mientras, aquí se ve lo suyo.
+      Promise.allSettled(van).then(() => { setPorRescatar(0); setRonda(n => n + 1); });
+    };
+    const t = setTimeout(intenta, 2000), cada = setInterval(() => { if (vivo) intenta(); }, CADA_CUANTO_REINTENTAR_MS);
+    return () => { vivo = false; clearTimeout(t); clearInterval(cada); };
+  }, [porRescatar, session, online, eventosListos]);
 
   // Marca de tiempo de cuándo la PERSONA tocó el registro en este aparato.
   // Sin esto, lo capturado sin señal perdía siempre contra la nube al volver
@@ -805,7 +817,10 @@ function AppInner() {
   // base rechaza lo que llegue sin ella (hoja SQL 31): así nada guardado para
   // otro proyecto, ni de cuando la app estaba a prueba, entra a la operación.
   replicarRef.current = replicarANube;
-  const marcarTocado = (item) => marcarEspacio({ ...item, _actualizado: new Date().toISOString() }, ESPACIO);
+  // `_tocado` sí se sube: es con lo que otro teléfono sabe quién lo dijo al último, aunque uno haya subido tarde. Con la hora del
+  // servidor si éste anda mal. Los hechos y los mensajes no lo llevan: tienen su propia hora y no se corrigen encima.
+  const SIN_TOCADO = ["eventos", "auditoria", "chat"], horaDeTocar = () => horaDeVerdad(relojRef.current, Date.now());
+  const marcarTocado = (item, sec) => marcarEspacio({ ...item, _actualizado: new Date().toISOString(), ...(SIN_TOCADO.includes(sec) ? {} : { _tocado: horaDeTocar() }) }, ESPACIO);
 
   // La marca de nacimiento de lo que se acaba de crear en ESTE rato. Una pantalla que crea un registro y lo corrige en
   // el mismo instante (cerrar una estiba y ponerle su peso) lo corregía antes de que el guardado trajera su marca: la
@@ -834,7 +849,7 @@ function AppInner() {
       if (visto && dif === 0 && costoN > 0 && costoN !== (Number(visto.costo_unit) || 0) && fijarCostoRef.current) fijarCostoRef.current(visto, costoN);
       item = paraGuardarArticulo(item, inventarioRef.current.find(a => a.id === item.id));
     }
-    const it = marcarTocado(conservarNacimiento(apartarArchivosRef.current ? apartarArchivosRef.current(sec, item) : item, guardadoDe(sec, item.id)));
+    const antes = guardadoDe(sec, item.id), it = marcarTocado(conSusCampos(sec, antes, conservarNacimiento(apartarArchivosRef.current ? apartarArchivosRef.current(sec, item) : item, antes), horaDeTocar()), sec);
     setData(d => {
       const col = Array.isArray(d[sec]) ? d[sec] : [];
       return { ...d, [sec]: col.some(x => x.id === it.id) ? col.map(x => x.id === it.id ? it : x) : [...col, it] };
@@ -874,7 +889,7 @@ function AppInner() {
     if (carpeta) { r.archivos.forEach(a => guardarEnTelefono(a)); return r.registro; }
     const fichas = r.archivos.map(a => {
       guardarEnTelefono(a);
-      return marcarTocado({ id: a.id, ruta: a.ruta, tipo: a.tipo, bytes: a.bytes, de: sec, cuando: new Date().toISOString() });
+      return marcarTocado({ id: a.id, ruta: a.ruta, tipo: a.tipo, bytes: a.bytes, de: sec, cuando: new Date().toISOString() }, "archivos");
     });
     setData(d => {
       const ya = new Set((d.archivos || []).map(x => x.id));
@@ -899,7 +914,7 @@ function AppInner() {
     item = apartarArchivos(sec, item);
     // Cada evento nace diciendo cuánto difería el reloj de este teléfono del servidor (o que no se ha podido cotejar).
     if (sec === "eventos" && !item.reloj) item = { ...item, reloj: selloDeReloj(relojRef.current, Date.now()) };
-    const ni = marcarTocado(conNacimiento({ ...item, id: item.id || `${sec[0]}${unico()}${Math.floor(Math.random() * 1000)}` }));
+    const ni = marcarTocado(conNacimiento({ ...item, id: item.id || `${sec[0]}${unico()}${Math.floor(Math.random() * 1000)}` }), sec);
     if (ni._nace) marcasRef.current.set(`${sec}|${ni.id}`, ni._nace);
     // Un artículo recién dado de alta puede recibir su entrada EN EL MISMO INSTANTE (alta + entrada desde un papel). `setInv`
     // busca el artículo en lo que ya se pintó, y el recién creado todavía no estaba: la entrada no se registraba y la
@@ -1042,9 +1057,9 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
       if (o.tipo === "add") {
         const ni = { ...o.item, id: o.item.id || `${o.sec[0]}${unico()}${Math.floor(Math.random() * 100000)}` };
         const conMarca = conNacimiento(ni); if (conMarca._nace) marcasRef.current.set(`${o.sec}|${conMarca.id}`, conMarca._nace);
-        return { ...o, item: marcarTocado(conAutor(o.sec, conMarca, sesionRef.current)) };
+        return { ...o, item: marcarTocado(conAutor(o.sec, conMarca, sesionRef.current), o.sec) };
       }
-      return { ...o, item: marcarTocado(conservarNacimiento(o.item, guardadoDe(o.sec, o.item.id))) };
+      const antes = guardadoDe(o.sec, o.item.id); return { ...o, item: marcarTocado(conSusCampos(o.sec, antes, conservarNacimiento(o.item, antes), horaDeTocar()), o.sec) };
     });
     // Un solo setData que aplica todo
     setData(d => {
@@ -1285,7 +1300,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     <div className="agro-root">
       <style>{CSS}</style>
       <div className="app">
-        {!pantallaAncha && <BarraDeLaApp session={session} enLinea={online} porSubir={pending.length} noSubieron={(fallidas || []).length} alBuscar={conMenu && !clavado ? () => { setMenuAbierto("buscar"); window.scrollTo(0, 0); } : null} />}
+        {!pantallaAncha && <BarraDeLaApp session={session} enLinea={online} porSubir={pending.length + Math.max(porRescatar, tardan)} noSubieron={(fallidas || []).length} alBuscar={conMenu && !clavado ? () => { setMenuAbierto("buscar"); window.scrollTo(0, 0); } : null} />}
         {/* La franja va DESPUÉS de la barra: las dos se pegan arriba y la franja lee el alto de la barra. Al revés,
             la franja dejaba su hueco arriba y tapaba la barra (14 dic, visto en el teléfono de Luis). */}
         {session.vista && <FranjaDeVista session={session} alVolver={cerrarSesion} />}
@@ -1373,7 +1388,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           {session && !clavado && page !== "home" && <TutorialDePantalla pantalla={page} data={data} add={add} session={session} />}
           <ErrorBoundary key={`${session.role}-${page}`} onReset={() => { setSession(null); setPage("home"); setNavParam(null); }}>
             {import.meta.env.DEV && page === "__tronar" && <TronarAProposito />}
-            {conPaquetes && page === PAGINA_DE_PAQUETES && <LoDeClaude data={data} crudos={rawData} add={add} upd={upd} del={del} anotar={anotarEnBitacora} session={session} onClose={() => setPage("home")} />}
+            {conPaquetes && page === PAGINA_DE_PAQUETES && <LoDeClaude data={data} crudos={rawData} add={add} upd={upd} del={del} anotar={anotarEnBitacora} bajar={bajarYa} session={session} onClose={() => setPage("home")} />}
             {isAdmin && <>
               {page === "caja-bodega" && <CajaBodega data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}

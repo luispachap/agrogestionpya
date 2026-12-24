@@ -36,8 +36,8 @@
 //  Sus pruebas están en src/socios.test.js.
 // ============================================================
 
-import { aCentavos, sumarDinero, fmt } from "./calculos.js";
-import { esFiado } from "./deudas.js";
+import { aCentavos, sumarDinero, fmt, vivos } from "./calculos.js";
+import { esFiado, recibioDinero } from "./deudas.js";
 
 /* ════════════ TITULARES Y BOLSAS ════════════ */
 
@@ -152,7 +152,10 @@ export function libroDelRancho({ ingresos, egresos }) {
 // La regla: si un GASTO DEL RANCHO salió de una bolsa de Migue, el rancho le
 // debe a Migue. Si un INGRESO DEL RANCHO entró a una bolsa de Rodolfo,
 // Rodolfo tiene dinero del rancho en su bolsa.
-export function cuentaCorriente({ ingresos, egresos, bolsas, titulares, aportaciones }) {
+//
+// Los abonos en dinero de una deuda, y lo que alguien dio en dinero, también salieron de alguna bolsa o entraron a una: si no se sabe de
+// cuál, la cuenta no está completa y se dice (24 dic).
+export function cuentaCorriente({ ingresos, egresos, bolsas, titulares, aportaciones, creditos = [] }) {
   const duenoDe = new Map((bolsas || []).map(b => [b.id, b.titularId]));
   const saldo = new Map((titulares || []).map(t => [t.id, {
     titularId: t.id, nombre: t.nombre,
@@ -181,6 +184,8 @@ export function cuentaCorriente({ ingresos, egresos, bolsas, titulares, aportaci
     else s.recibioEnSuBolsa = sumarDinero(s.recibioEnSuBolsa, i.monto || 0);
     s.movimientos++;
   }
+  const deDeuda = (x, campo) => { const m = Number(x.monto) || 0; if (!(m > 0)) return; const s = tocar(x.bolsaId); if (!x.bolsaId) s.sinBolsa = sumarDinero(s.sinBolsa, m); else s[campo] = sumarDinero(s[campo], m); s.movimientos++; };
+  for (const c of vivos(creditos)) { if (recibioDinero(c)) deDeuda(c, "recibioEnSuBolsa"); for (const a of vivos(c.abonos || [])) if ((a.tipo || "dinero") === "dinero") deDeuda(a, "pusoDeSuBolsa"); }
   // Aportaciones y retiros que la persona hizo a propósito (meter o sacar
   // dinero del rancho), capturados aparte.
   for (const a of aportaciones || []) {

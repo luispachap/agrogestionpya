@@ -11,7 +11,7 @@ import { leerPaquete, revisarPaquete, meterPaquete, deshacerPaquete, paquetesMet
 import { today, quienDe, puedeOp, resultadoDe, flujoDe } from "../piezas.jsx";
 
 const n = (x, uno, varios) => `${x} ${x === 1 ? uno : varios}`;
-const COMO = { lista: ["Va a entrar", "var(--safe)"], ya: ["Ya está", "var(--muted)"], parecida: ["Se parece a algo que ya está", "var(--gold)"], mal: ["No se puede", "var(--red)"] };
+const COMO = { lista: ["Va a entrar", "var(--safe)"], ya: ["Ya está", "var(--muted)"], parecida: ["Se parece a algo que ya está", "var(--gold)"], mal: ["No se puede", "var(--red)"], espera: ["Bajando", "var(--gold)"] };
 // Las cuentas de un año, para enseñar cómo quedan antes de aprobar.
 function cuentasDelAnio(d, a) {
   const p = { desde: `${a}-01-01`, hasta: `${a}-12-31` }, r = resultadoDe(d, p), f = flujoDe(d, p);
@@ -32,12 +32,14 @@ function ComoQuedan({ data, crudos, ops }) {
   </div>; })}</>;
 }
 
-function LoDeClaude({ data, crudos, add, upd, del, anotar, session, onClose }) {
+function LoDeClaude({ data, crudos, add, upd, del, anotar, bajar, session, onClose }) {
   const [texto, setTexto] = useState(""), [sin, setSin] = useState(() => new Set()), [con, setCon] = useState(() => new Map()), [dice, setDice] = useState(""), [hecho, setHecho] = useState(null), [abierto, setAbierto] = useState(null);
   const ocupado = useRef(false), quien = useMemo(() => quienDe(session), [session]);
   const paquete = useMemo(() => (texto.trim() ? leerPaquete(texto) : null), [texto]);
   const ctx = (d) => ({ data: d, quien, hoy: today(), cuando: new Date().toISOString(), permitido: puedeOp, sin, con });
   const rev = useMemo(() => (paquete?.ok ? revisarPaquete(paquete, { data, quien, hoy: today(), cuando: new Date().toISOString(), permitido: puedeOp, sin, con }) : null), [paquete, data, quien, sin, con]);
+  // Entró desde otro aparato y éste no lo acaba de bajar: se baja ya, sin esperar los cinco minutos.
+  const falta = !!rev?.esperan; useEffect(() => { if (falta) bajar?.(); }, [falta, bajar]);
   const metidos = useMemo(() => paquetesMetidos(data.eventos || []), [data.eventos]);
   // Lo que se acaba de meter se comprueba contra lo que la app YA tiene, no contra lo que se quiso guardar.
   const quedo = useMemo(() => (hecho ? revisarPaquete(hecho.paquete, { data, quien, hoy: today(), cuando: new Date().toISOString(), permitido: puedeOp }).renglones.filter(r => hecho.renglones.has(r.n) && r.estado === "ya").length : 0), [hecho, data, quien]);
@@ -83,12 +85,12 @@ function LoDeClaude({ data, crudos, add, upd, del, anotar, session, onClose }) {
 
         {rev && <>
           <div className="card" aria-label="El paquete"><div className="flex-b" style={{ alignItems: "flex-start", gap: 10 }}><div style={{ minWidth: 0 }}><div className="card-title" style={{ marginBottom: 2 }}>{paquete.titulo}</div>
-            <div className="text-sm text-muted">{[rev.listos && n(rev.listos, "renglón va a entrar", "renglones van a entrar"), rev.ya && n(rev.ya, "ya estaba", "ya estaban"), rev.parecidos && n(rev.parecidos, "se parece a algo que ya está", "se parecen a algo que ya está"), rev.malos && n(rev.malos, "no se puede", "no se pueden")].filter(Boolean).join(" · ")}</div></div>
+            <div className="text-sm text-muted">{[rev.listos && n(rev.listos, "renglón va a entrar", "renglones van a entrar"), rev.ya && n(rev.ya, "ya estaba", "ya estaban"), rev.parecidos && n(rev.parecidos, "se parece a algo que ya está", "se parecen a algo que ya está"), rev.esperan && n(rev.esperan, "está bajando de la nube", "están bajando de la nube"), rev.malos && n(rev.malos, "no se puede", "no se pueden")].filter(Boolean).join(" · ")}</div></div>
             <button className="acc-link" style={{ flex: "0 0 auto" }} onClick={() => poner("")}>Quitar</button></div>
             {paquete.aviso && <div className="text-sm" role="alert" style={{ color: "var(--gold)", marginTop: 6 }}>{paquete.aviso}</div>}</div>
           <div className="card" aria-label="Qué va a quedar">{rev.renglones.map((r, i) => { const [t, color] = COMO[r.estado], elige = r.estado === "lista", id = `cl-${r.n}`;
             return <div key={r.n} style={{ display: "flex", gap: 10, padding: "10px 0", borderTop: i ? "1px solid var(--border-soft)" : 0 }} data-estado={r.estado}>
-              {elige ? <input id={id} type="checkbox" checked={r.entra} onChange={() => alternar(r.n)} aria-label={`Meter el renglón ${r.n}`} style={{ width: 22, height: 22, flex: "0 0 auto", marginTop: 2, accentColor: "var(--accent)" }} /> : <span aria-hidden="true" style={{ width: 22, flex: "0 0 auto", textAlign: "center", color, fontWeight: 700 }}>{{ ya: "✓", parecida: "?", mal: "✕" }[r.estado]}</span>}
+              {elige ? <input id={id} type="checkbox" checked={r.entra} onChange={() => alternar(r.n)} aria-label={`Meter el renglón ${r.n}`} style={{ width: 22, height: 22, flex: "0 0 auto", marginTop: 2, accentColor: "var(--accent)" }} /> : <span aria-hidden="true" style={{ width: 22, flex: "0 0 auto", textAlign: "center", color, fontWeight: 700 }}>{{ ya: "✓", parecida: "?", mal: "✕", espera: "…" }[r.estado]}</span>}
               <div style={{ minWidth: 0, flex: 1 }}>
                 <label htmlFor={elige ? id : undefined} style={{ display: "block", opacity: elige && !r.entra ? 0.6 : 1 }}>
                   <div className="text-xs" style={{ color, fontWeight: 700 }}>{r.n}. {r.nombre} · {t}</div>

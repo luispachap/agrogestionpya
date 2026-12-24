@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { desfaseDe, selloDeReloj, estadoDelReloj } from "./reloj.js";
+import { desfaseDe, selloDeReloj, estadoDelReloj, horaDeVerdad } from "./reloj.js";
 
 const T0 = Date.parse("2026-11-19T16:00:00.000Z");
 test("el_desfase_es_la_hora_del_servidor_menos_la_del_telefono_a_media_pregunta", () => {
@@ -20,4 +20,11 @@ test("a_la_persona_solo_se_le_avisa_cuando_la_hora_esta_de_verdad_mal", () => {
   assert.equal(mal.clase, "mal"); assert.match(mal.dice, /atrasada 3 horas/);
   assert.match(estadoDelReloj({ desfase: -20 * 60000, cuando: T0 }, T0).dice, /adelantada 20 minutos/);
   assert.equal(estadoDelReloj(null, T0).clase, "sin_medir");
+});
+
+test("cuando_se_toco_algo_se_dice_con_la_hora_del_servidor_si_el_telefono_anda_mal", () => {
+  const ahora = Date.parse("2026-12-24T20:00:00.000Z");
+  assert.equal(horaDeVerdad({ desfase: -3600000, cuando: ahora - 1000 }, ahora), "2026-12-24T19:00:00.000Z", "adelantado una hora");
+  assert.equal(horaDeVerdad({ desfase: 40000, cuando: ahora - 1000 }, ahora), "2026-12-24T20:00:00.000Z", "por menos de dos minutos no se corrige nada");
+  for (const m of [null, { desfase: null }, { desfase: -3600000, cuando: ahora - 8 * 86400000 }]) assert.equal(horaDeVerdad(m, ahora), "2026-12-24T20:00:00.000Z", "sin medida buena, la del teléfono");
 });

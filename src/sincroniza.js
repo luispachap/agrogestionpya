@@ -10,9 +10,11 @@
 //     subir y lo borrado revivía.
 //   · Si la nube trae una tabla VACÍA, lo local no se toca (precaución).
 //   · Un crédito no se escoge: se UNE (los abonos de los dos lados), y si a la nube le faltaba algo se vuelve a subir.
-//   · Lo de dinero que alguien canceló sigue cancelado aunque otro lo haya corregido después sin saberlo (`unirCancelado`).
+//   · Lo de dinero que alguien canceló sigue cancelado aunque otro lo haya corregido después sin saberlo (`unirCancelado`), y si dos
+//     personas le cambiaron datos distintos quedan los dos (`unirCampos`, campos.js).
 // ════════════════════════════════════════════════════════════════════════
-import { ganaAlSincronizar, UNIONES_DE_REGISTROS } from "./calculos.js";
+import { ganaAlSincronizar, UNIONES_DE_REGISTROS, volvioPorUnAbono, estaCancelado } from "./calculos.js";
+import { reactivado, POR_LA_OTRA } from "./deudas.js";
 
 // Tablas donde dos versiones del mismo registro no se escogen: se UNEN, porque cada una puede traer algo que la otra
 // no (los abonos de un crédito capturados en dos aparatos). `falta(a, b)` dice si a `a` le falta algo de `b`.
@@ -28,7 +30,17 @@ const sonDistintos = (a, b) => !!(a && b && a._nace && b._nace && a._nace !== b.
 // auditoria_identidad con la máquina cargada).
 const huellaCorta = (t) => { let h = 2166136261; for (const c of String(t)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36).padStart(7, "0").slice(-7); };
 const otroIdentificador = (id, registro) => `${id}r${huellaCorta(`${id}|${registro?._nace || ""}`)}`;
-export function mezclarConNube(local, nube, { nuevoId = otroIdentificador } = {}) {
+// La deuda que volvió a contar porque le llegó un abono (`unirDeuda`) trae de regreso su gasto, si se había ido con ella.
+function traerSuGasto(next, porSubir) {
+  const vueltas = new Map((Array.isArray(next.creditos) ? next.creditos : []).map(c => [c.id, volvioPorUnAbono(c)]).filter(([, h]) => h)); if (!vueltas.size || !Array.isArray(next.egresos)) return;
+  next.egresos = next.egresos.map(e => {
+    const h = estaCancelado(e) && String(e.motivoCancelacion || "").startsWith(POR_LA_OTRA.creditos) && vueltas.get(e.creditoId); if (!h) return e;
+    const r = reactivado(e, { quien: h.reactivadoPor, cuando: h.reactivadoEn }); porSubir.push({ tabla: "egresos", registro: r, union: true }); return r;
+  });
+}
+// `pendiente(tabla, id)`: lo que este teléfono guardó y todavía no sube (en la cola o en camino). Vale lo de aquí: ya va para allá, y lo
+// que se ve no se regresa a lo de antes mientras llega. De una deuda sí se toma el abono de otro.
+export function mezclarConNube(local, nube, { nuevoId = otroIdentificador, pendiente = () => false } = {}) {
   const next = { ...(local || {}) };
   let quitados = 0;
   const porSubir = [], reubicados = [];
@@ -51,18 +63,20 @@ export function mezclarConNube(local, nube, { nuevoId = otroIdentificador } = {}
         continue;
       }
       const u = UNIONES[tabla];
+      if (rl && pendiente(tabla, rn.id)) { if (u) porId[rn.id] = u.unir(rl, rn); continue; }
       if (rl && u) {
         const gana = ganaAlSincronizar(rl, rn);
         const unido = u.unir(gana, gana === rl ? rn : rl);
         porId[rn.id] = unido;
         // Si a la nube le falta algo que este aparato sí tiene, hay que volver a subir el registro ya unido.
-        if (u.falta(rn, unido)) porSubir.push({ tabla, registro: unido });
+        if (u.falta(rn, unido)) porSubir.push({ tabla, registro: unido, union: true });
         continue;
       }
       porId[rn.id] = rl ? ganaAlSincronizar(rl, rn) : rn;
     }
     next[tabla] = Object.values(porId);
   }
+  traerSuGasto(next, porSubir);
   return { datos: next, quitados, porSubir, reubicados };
 }
 

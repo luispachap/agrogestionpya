@@ -123,6 +123,17 @@ test("lo_cancelado_no_revive_porque_otro_telefono_lo_toco_sin_saberlo", () => {
   const otraVez = marcarCancelado({ ...vivo, _actualizado: "2026-12-24T14:00:00Z" }, { motivo: "Ahora sí", quien: "Luis", cuando: "2026-12-24T14:00:00.000Z" }); assert.equal(mezclarConNube({ egresos: [{ ...vivo, _actualizado: "2026-12-24T15:00:00Z" }] }, { egresos: [otraVez] }).datos.egresos[0].motivoCancelacion, "Ahora sí");
 });
 
+// 24 dic: se corrigió dos veces seguidas con mala señal; la primera salió tarde y en la nube parecía más nueva que la segunda, que seguía en
+// camino: la bajada regresaba lo de antes en la pantalla, y si se cerraba la app ahí se quedaba.
+test("lo_que_este_telefono_todavia_no_sube_no_se_lo_pisa_lo_que_baja", () => {
+  const v = { id: "v1", nota: "la segunda", _actualizado: "2026-12-24T20:00:03.000Z" }, deLaNube = { id: "v1", nota: "la primera", _actualizado: "2026-12-24T20:00:04.000+00:00" }, pendiente = (sec, id) => sec === "vehiculos" && id === "v1";
+  assert.equal(mezclarConNube({ vehiculos: [v] }, { vehiculos: [deLaNube] }, { pendiente }).datos.vehiculos[0].nota, "la segunda"); assert.equal(mezclarConNube({ vehiculos: [v] }, { vehiculos: [deLaNube] }).datos.vehiculos[0].nota, "la primera", "lo que no está pendiente, como siempre");
+  assert.equal(mezclarConNube({ vehiculos: [v] }, { vehiculos: [{ ...deLaNube, _borrado: "2026-12-24T20:00:05Z" }] }, { pendiente }).datos.vehiculos.length, 0, "lo borrado, borrado");
+  // Una deuda pendiente sí se entera del abono de otro, y no se manda dos veces: ya va subiendo.
+  const cr = { id: "cr1", monto: 5000, abonos: [], _actualizado: "2026-12-24T20:00:03.000Z" }, m = mezclarConNube({ creditos: [cr] }, { creditos: [{ ...cr, monto: 9000, abonos: [{ id: "ab1", monto: 100, fecha: "2026-12-24" }], _actualizado: "2026-12-24T20:00:04.000+00:00" }] }, { pendiente: () => true });
+  assert.deepEqual([m.datos.creditos[0].monto, m.datos.creditos[0].abonos.length, m.porSubir], [5000, 1, []]);
+});
+
 test("los_mensajes_se_preguntan_cada_5_segundos_en_mensajes_y_cada_30_fuera_y_nunca_escondida_o_sin_señal", () => {
   assert.equal(tocaBajarMensajes({ ahora: 10000, ultima: 0, enMensajes: true }), true);
   assert.equal(tocaBajarMensajes({ ahora: 10000, ultima: 6000, enMensajes: true }), false);

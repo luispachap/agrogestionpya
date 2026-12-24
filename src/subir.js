@@ -97,14 +97,18 @@ export async function altaUnaVez(cliente, tabla, fila, obj) {
 // Devuelve el renglón que quedó en la base cuando la base lo regresa (los eventos, para traer su sello), o null.
 // `nuevo`: acaba de nacer en este teléfono y es su primer intento. Con su marca de nacimiento nadie más pudo haberlo tocado: no hay que
 // leer antes lo que tiene la nube.
-// `rescate`: iba en camino cuando se cerró la app y no se supo si llegó (src/camino.js). Casi siempre sí había llegado: si la nube ya lo
-// tiene igual o más nuevo, o alguien lo borró, no se le encima lo de aquí. Un crédito se une, y manda lo más nuevo de los dos.
-const horaDe = (r) => Date.parse(r?._actualizado || "") || 0;
+// `rescate`: no sale en el momento en que se guardó, sino después: de la cola, o porque iba en camino cuando se cerró la app y no se supo
+// si llegó (src/camino.js). A lo mejor ya había llegado, o alguien lo corrigió mientras: si la nube lo tiene igual o más nuevo, o alguien
+// lo borró, no se le encima lo de aquí. Un crédito se une, y manda lo más nuevo de los dos.
+// Más nuevo es lo que la persona TOCÓ después (`_tocado`), no lo que salió después: con mala señal la primera corrección salía tarde y
+// parecía más nueva que la segunda. Lo guardado por una versión de antes no lo trae: ahí cuenta cuándo salió.
+const tocadoEn = (r) => Date.parse(r?._tocado || r?._actualizado || "") || 0;
 async function rescatar(cliente, tabla, obj, id) {
   const ya = await cliente.leer(tabla, id);
   if (ya.error) throw ya.error;
   if (!ya.data) return subirEncima(cliente, tabla, obj);
-  const nube = filaAObjeto(ya.data), u = UNIONES_DE_REGISTROS[tabla], manda = horaDe(nube) >= horaDe(obj);
+  const nube = filaAObjeto(ya.data), u = UNIONES_DE_REGISTROS[tabla], manda = tocadoEn(nube) >= tocadoEn(obj);
+  if (!mismoRegistro(nube, obj)) throw errorOcupado(tabla, id);
   if (nube._borrado) return null;
   if (!u) return manda ? null : subirEncima(cliente, tabla, obj);
   const unido = manda ? u.unir(nube, obj) : u.unir(obj, nube);

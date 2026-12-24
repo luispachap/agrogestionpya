@@ -16,6 +16,7 @@
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
+import { mismoCultivo, elMasPreciso } from "./cultivos.js";
 
 export const T_TRABAJO_RAYA = "trabajo_de_raya";
 export const DONDE_FUE = { parcela: "En una parcela", cultivo: "De un cultivo, sin saber en qué parcela", bodega: "En la bodega", general: "General del rancho" };
@@ -36,8 +37,8 @@ export function trabajoDichoDe(dichos = [], nombre, fecha, sinDias = false) {
 }
 // A dónde lo manda, con la forma que usa el costo de la raya. El cultivo que la hoja sí escribió se respeta.
 export function destinoDicho(x, escrito = "") {
-  const c = escrito || x.cultivo;
-  if (x.donde === "parcela" && escrito && x.cultivo && llave(escrito) !== llave(x.cultivo)) return { parcelaId: null, cultivo: escrito };   // la hoja dice otro cultivo: ese día no fue ahí
+  const es = mismoCultivo(escrito, x.cultivo), c = es ? elMasPreciso(x.cultivo, escrito) : escrito || x.cultivo;
+  if (x.donde === "parcela" && escrito && x.cultivo && !es) return { parcelaId: null, cultivo: escrito };   // la hoja dice otro cultivo: ese día no fue ahí
   if (x.donde === "general" && escrito) return { parcelaId: null, cultivo: escrito };   // «general» es para lo que no dice nada: el día que trae su cultivo se queda con él
   if (x.donde === "parcela") return { parcelaId: x.parcelaId, ...(c ? { cultivo: c } : {}) }; if (x.donde === "cultivo") return { parcelaId: null, cultivo: c };
   return { parcelaId: null, esBodega: true, cultivoBodega: (x.donde === "bodega" && c) || "__general__", ...(x.donde === "general" || !c ? { _general: { que: "general" } } : {}) };

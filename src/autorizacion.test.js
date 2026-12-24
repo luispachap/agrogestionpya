@@ -1,7 +1,7 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { nuevoEvento, vigentes, exigirValidacion, validacionDe, sinValidar, juntarEventos, cancelarEvento, OPERACION_DE, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR, OPERACIONES, negado, SIN_PERMISO } from "./eventos.js";
+import { nuevoEvento, vigentes, exigirValidacion, validacionDe, sinValidar, juntarEventos, cancelarEvento, corregirEvento, OPERACION_DE, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR, OPERACIONES, negado, SIN_PERMISO } from "./eventos.js";
 import { objetoAFila, filaAObjeto } from "./filas.js";
 import { registrarPago, pagosA, saldoDe } from "./pagos.js";
 import { cerrarSemana, estadoDeSemana } from "./cierres.js";
@@ -97,4 +97,12 @@ test("en_la_app_el_permiso_de_la_cuenta_manda_sobre_el_perfil_con_que_se_entro",
   assert.equal(negado(ADMIN, false, "x"), SIN_PERMISO, "entró como administrador, pero la cuenta del aparato no tiene el permiso");
   assert.equal(negado({ rol: "encargado" }, true, "x"), null, "un encargado al que se le asignó ese permiso");
   assert.equal(registrarPago({ permitido: false, a: A, desde: "2026-11-16", hasta: "2026-11-22", monto: 1, medio: "efectivo", quien: ADMIN, cuando: c, fecha: HOY }).ok, false);
+});
+
+// 24 dic: al escoger la última corrección de un hecho, una que la base no autorizó no puede quitar de las cuentas la que sí.
+test("una_correccion_que_la_base_no_autorizo_no_tapa_a_la_que_si_vale", () => {
+  exigirValidacion(true);
+  const ok = (e) => ({ ...e, _validacion: "autorizado" }), p = ok(pago(0.11)), T = (h) => `2026-11-19T${h}:00-06:00`, corrige = (monto, h, azar) => corregirEvento(p, { datos: { monto } }, { motivo: "Era otra cantidad", quien: ADMIN, cuando: T(h), azar });
+  const buena = corrige(400, "13:00", 0.21), mala = corrige(9000, "14:00", 0.31); for (const v of ["rechazado", undefined]) assert.deepEqual(vigentes([buena.anterior, ok(buena.nuevo), { ...mala.nuevo, _validacion: v }]).map(e => e.datos.monto), [400]);
+  assert.deepEqual(vigentes([p, { ...mala.nuevo, _validacion: "rechazado" }]).map(e => e.datos.monto), [500], "y si no autorizó ninguna, vale la de siempre");
 });

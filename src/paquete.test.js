@@ -209,6 +209,15 @@ test("cancelar_un_hecho_del_historial_se_puede_y_al_deshacer_se_dice_que_no_regr
 test("el_mismo_paquete_metido_en_dos_aparatos_sin_senal_es_lo_mismo_y_no_se_duplica", () => {
   const t = paq(CHILE[0], CHILE[2], G({ pago: "fiado", proveedor: "Gasolinera Inventada" })), ids = (m) => m.ops.filter(o => o.item.tipo !== "paquete_metido").map(o => `${o.sec}|${o.item.id}`); assert.deepEqual(ids(mete(crudo(), t)), ids(mete(crudo(), t, { cuando: "2026-12-24T19:00:00.000Z" })), "los mismos identificadores, también las fichas");
 });
+// Los hechos le llegan a la computadora cada dos minutos y las tablas cada cinco: en ese rato el paquete «ya había entrado» y su deuda no
+// estaba, así que nacía otra con otro identificador, y al juntarse se debía el doble.
+test("el_mismo_paquete_pegado_en_otro_aparato_que_no_acaba_de_bajar_no_entra_dos_veces", () => {
+  const t = paq(D1, G({ pago: "fiado", proveedor: "Gasolinera Inventada" }), { op: "nota", texto: "Se revisó", fecha: HOY }), tel = mete(crudo(), t), pc = { ...crudo(), eventos: tel.datos.eventos }, r = revisarPaquete(leerPaquete(t), ctx(pc, { cuando: "2026-12-24T18:01:00.000Z" }));
+  assert.deepEqual(r.renglones.map(x => x.estado), ["espera", "espera", "espera"]); assert.deepEqual([r.entran, r.esperan], [0, 3]); assert.match(r.renglones[0].porque, /otro aparato/); assert.equal(meterPaquete(leerPaquete(t), ctx(pc, { cuando: "2026-12-24T18:01:00.000Z" })).ok, false);
+  assert.deepEqual(mira(tel.datos, t).map(x => x.estado), ["ya", "ya", "ya"], "en cuanto baja, ya está");
+  // El dinero nunca se borra: si no está, es que no ha bajado, pasen las horas que pasen. Una nota sí se puede borrar: horas después, entra otra vez.
+  assert.deepEqual(revisarPaquete(leerPaquete(t), ctx(pc, { cuando: "2026-12-24T23:00:00.000Z" })).renglones.map(x => x.estado), ["espera", "espera", "lista"]);
+});
 test("dos_renglones_iguales_del_paquete_son_dos_cosas", () => {
   const t = paq(G(), G()), m = mete(crudo(), t); assert.deepEqual([m.metidos, m.datos.egresos.length], [2, 3]); assert.deepEqual(mira(m.datos, t).map(x => x.estado), ["ya", "ya"]);
 });

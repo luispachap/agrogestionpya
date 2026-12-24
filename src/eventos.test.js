@@ -73,6 +73,20 @@ test("si_dos_telefonos_corrigen_lo_mismo_sin_verse_vale_la_ultima_correccion_y_n
   const cuelga = (azar) => nuevoEvento({ tipo: "y", cuando: "2026-11-11T18:00:00Z", fecha: "2026-11-11", quien: { id: "u" }, origen: e.id, relacion: "cuelga", azar, datos: {} }); assert.equal(vigentes([e, cuelga(0.5), cuelga(0.6)]).length, 3, "lo que cuelga de un hecho sin corregirlo no se quita");
 });
 
+// La revisión del 24 dic: comparar sólo las que corrigen al MISMO hecho no alcanzaba. En cuanto una de las dos se volvía a corregir, o se
+// cancelaba, la otra reaparecía y se contaba otra vez.
+test("de_un_hecho_corregido_en_dos_telefonos_vale_lo_ultimo_que_alguien_dijo_de_el_aunque_se_haya_corregido_varias_veces", () => {
+  const T = (h) => `2026-12-01T${h}:00.000Z`, u = { id: "u" }, e = nuevoEvento({ tipo: "x", cuando: T("08:00"), fecha: "2026-12-01", quien: u, datos: { monto: 1 }, azar: 0.1 }), corrige = (de, monto, h, azar) => corregirEvento(de, { datos: { monto } }, { motivo: "Se supo", quien: u, cuando: T(h), azar }), cancela = (de, h) => cancelarEvento(de, { motivo: "Se regresó", quien: u, cuando: T(h) }).evento;
+  const valen = (...l) => [l, [...l].reverse()].map(x => vigentes(x).map(y => y.datos.monto).join()), m1 = corrige(e, 2, "18:00", 0.2), l1 = corrige(e, 3, "19:00", 0.3), l2 = corrige(l1.nuevo, 4, "20:00", 0.4), m2 = corrige(m1.nuevo, 5, "18:05", 0.5);
+  assert.deepEqual(valen(m1.anterior, m1.nuevo, l2.anterior, l2.nuevo), ["4", "4"], "Luis corrige la suya otra vez: la de Migue no reaparece");
+  assert.deepEqual(valen(m1.anterior, m2.anterior, m2.nuevo, l1.nuevo), ["3", "3"], "Migue corrigió dos veces y Luis una, después: vale la de Luis");
+  assert.deepEqual(valen(m1.anterior, m1.nuevo, cancela(l1.nuevo, "20:00")), ["", ""], "la que valía se canceló: no reaparece la otra");
+  assert.deepEqual(valen(m1.anterior, l1.nuevo, cancela(m1.nuevo, "20:00")), ["", ""], "lo último que alguien dijo fue que se canceló");
+  assert.deepEqual(valen(m1.anterior, l1.nuevo, cancela(m1.nuevo, "18:30")), ["3", "3"], "lo canceló y después el otro dijo cuánto fue");
+  assert.deepEqual(valen(cancela(e, "20:00"), l1.nuevo), ["", ""], "se canceló el de siempre después de corregirlo en otro teléfono"); assert.deepEqual(valen(cancela(e, "18:00"), l1.nuevo), ["3", "3"]);
+  assert.deepEqual(valen(l1.anterior, l2.anterior, l2.nuevo), ["4", "4"]); assert.deepEqual(valen(l2.nuevo), ["4", "4"], "aunque aquí no estén los de antes");
+});
+
 test("lo_que_cuelga_de_un_evento_sin_corregirlo_se_encuentra", () => {
   const retiro = ev({ kilos: 10 });
   const devol = ev({ kilos: 3 }, { origen: retiro.id, relacion: "devuelve", cuando: "2026-11-19T18:00:00Z" });

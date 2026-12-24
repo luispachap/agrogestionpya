@@ -1,10 +1,10 @@
 // La pantalla «AdminProveedores» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar } from "../avisar.js";
+import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, fechaCorta, sumarDinero, saldoCredito, cubetaVencimiento, CUBETAS_VENCIMIENTO, estaCancelado, vivos, esDelProveedor } from "../calculos";
+import { fmt, fmtN, fechaCorta, sumarDinero, saldoCredito, cubetaVencimiento, CUBETAS_VENCIMIENTO, estaCancelado, vivos, esDelProveedor, nombreDelProveedor } from "../calculos";
 import { loQueSeDebe, corregirConEl, conSuEstado } from "../deudas.js";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { today, estiloCancelado, SelloCancelado, COLOR_CUBETA, EtiquetaVencimiento, revisaFicha, EditorRegistro } from "../piezas.jsx";
@@ -48,6 +48,12 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, session, o
     if (!provForm.nombre) { avisar("Falta el nombre"); return; }
     add("proveedores", { ...provForm, id: `pv${unico()}` });
     setProvForm(FP0); setShowProv(false);
+  };
+  // Quitar una ficha del Directorio. La que tiene deudas no: se quedarían sin saber de quién son.
+  const borrarProv = async (p) => {
+    const suyas = vivos(data.creditos || []).filter(c => esDelProveedor(c, p)).length;
+    if (suyas) { avisar(`${p.nombre} no se puede quitar: tiene ${suyas} ${suyas === 1 ? "deuda" : "deudas"} a su nombre. Si el nombre está mal, corrígelo con el lápiz.`); return; }
+    if (await preguntar(`¿Quitar a ${p.nombre} del directorio?`)) del("proveedores", p.id);
   };
   // Detalle de un crédito con sus abonos
   if (detalle) {
@@ -122,13 +128,12 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, session, o
             <BandaVencimientos porVencimiento={porVencimiento} />
             {creditos.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin créditos registrados. Usa "+" para agregar uno.</div>}
             {[...creditos].sort((a, b) => b.fecha.localeCompare(a.fecha)).map(cr => {
-              const prov = proveedores.find(p => esDelProveedor(cr, p));
               const { abonado, saldo } = saldoCredito(cr);
               return (
                 <div key={cr.id} className="card" style={{ padding: 14, cursor: "pointer" }} onClick={() => setDetalle(cr.id)}>
                   <div className="flex-b mb-2">
                     <div style={{ flex: 1 }}>
-                      <div className="font-bold text-sm" style={estiloCancelado(cr)}>{prov?.nombre || "—"}</div>
+                      <div className="font-bold text-sm" style={estiloCancelado(cr)}>{nombreDelProveedor(cr, proveedores) || "—"}</div>
                       <div className="text-xs text-muted" style={estiloCancelado(cr)}>{cr.concepto} · {fechaCorta(cr.fecha)}</div>
                       <EtiquetaVencimiento credito={cr} saldo={saldo} />
                       <SelloCancelado registro={cr} seccion="creditos" reactivar={reactivar} />
@@ -164,7 +169,7 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, session, o
                     <div className="li-val" style={{ color: deuda > 0 ? "var(--gold)" : "var(--muted)" }}>{fmt(deuda)}</div>
                     <div style={{ display: "flex", gap: 6 }}>
                       <button className="btn-ghost" style={{ padding: 2, fontSize: 13 }} onClick={() => setEditItem({ seccion: "proveedores", registro: p, titulo: p.nombre, campos: [["nombre", "Nombre / Razón social", "text"], ["tipo", "Tipo", "select", [{ v: "proveedor", l: "Proveedor" }, { v: "acreedor", l: "Acreedor" }]], ["contacto", "Contacto", "text"], ["telefono", "Teléfono", "text"], ["notas", "Notas", "textarea"]] })}><Ic e="✏️" /></button>
-                      <button className="btn-ghost" style={{ padding: 2, fontSize: 13, color: "var(--red)" }} onClick={() => del("proveedores", p.id)}><Ic e="🗑" /></button>
+                      <button className="btn-ghost" aria-label={`Quitar a ${p.nombre} del directorio`} style={{ padding: 2, fontSize: 13, color: "var(--red)" }} onClick={() => borrarProv(p)}><Ic e="🗑" /></button>
                     </div>
                   </div>
                 </div>
@@ -189,7 +194,7 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
   const [editCred, setEditCred] = useState(false);
   const FA0 = { tipo: "dinero", monto: 0, fecha: today(), nota: "", cultivo: "", cantidad: 0, unidad: "ton", parcelaId: cr.parcelaId || "" };
   const [abForm, setAbForm] = useState(FA0);
-  const prov = (data.proveedores || []).find(p => p.id === cr.proveedorId);
+  const suNombre = nombreDelProveedor(cr, data.proveedores);
   const { abonado, saldo } = saldoCredito(cr);
 
   const registrarAbono = () => {
@@ -209,10 +214,10 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
       const p = data.parcelas.find(x => x.id === abForm.parcelaId);
       add("ingresos", {
         id: `ing${unico()}`, fecha: abForm.fecha,
-        concepto: `Pago en especie a ${prov?.nombre || "acreedor"} — ${abForm.cultivo || "cosecha"}`,
+        concepto: `Pago en especie a ${suNombre || "acreedor"} — ${abForm.cultivo || "cosecha"}`,
         categoria: "venta_cosecha", parcelaId: abForm.parcelaId || "", cultivo: p?.cultivo || abForm.cultivo,
         monto, cantidad: parseFloat(abForm.cantidad) || 0, unidad: abForm.unidad,
-        cliente: prov?.nombre || "Acreedor", metodo: "especie", origenCredito: cr.id, abonoId,
+        cliente: suNombre || "Acreedor", metodo: "especie", origenCredito: cr.id, abonoId,
       });
     }
     setAbForm(FA0); setShowAbono(false);
@@ -232,7 +237,7 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
       <div className="section-pad">
         <div className="card">
           <div className="flex-b mb-2">
-            <div className="font-syne font-bold" style={{ fontSize: 16 }}>{prov?.nombre || "—"}</div>
+            <div className="font-syne font-bold" style={{ fontSize: 16 }}>{suNombre || "—"}</div>
             <span className={`badge badge-${estaCancelado(cr) ? "red" : cr.estado === "pagado" ? "green" : "gold"}`}>{estaCancelado(cr) ? "Cancelado" : cr.estado === "pagado" ? "✓ Pagado" : "Activo"}</span>
           </div>
           <div className="text-sm text-muted mb-3" style={estiloCancelado(cr)}>{cr.concepto}</div>

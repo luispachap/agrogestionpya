@@ -8,7 +8,7 @@ import { revisarArticulo } from "../almacen.js";
 import { Ic } from "../icons.jsx";
 import { fmt, formatearTelefonoMX } from "../calculos";
 import { today, quienDe } from "../piezas.jsx";
-import { opsDelGasto, OpcionFiado, SiEsFiado, puedeFiado } from "../partes/deudas.jsx";
+import { opsDeLaCompra, OpcionFiado, SiEsFiado, puedeFiado } from "../partes/deudas.jsx";
 
 // Arma el mensaje de WhatsApp para COTIZAR una solicitud de compra.
 // Si se pasa un proveedor con teléfono, va directo a él; si no, abre WhatsApp genérico.
@@ -367,9 +367,7 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
     // lo que entraba no subía la existencia y el costo de lo ya consumido cambiaba hacia atrás.)
     // Los identificadores salen de la solicitud y del renglón: registrar la misma compra desde dos teléfonos es el
     // mismo gasto, la misma entrada y el mismo movimiento, no dos.
-    const ops = [];
-    let proveedores = data.proveedores || [], falla = "";
-    const movimientos = [];
+    const ops = [], gastos = [], movimientos = [];
     const ahora = new Date().toISOString(), quien = quienDe(session);
     lineas.forEach((l, idx) => {
       const cant = parseFloat(l.cantidad) || 0;
@@ -390,15 +388,11 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
       if (ev) movimientos.push({ ...ev, id: `alm_entrada-solicitud-${solicitud.id}-${idx}`, capturado: ahora });
 
       if (costo > 0) {
-        // Si se quedó a deber, cada producto lleva su deuda (src/deudas.js): el dinero sale al abonarle.
-        const g = opsDelGasto({
+        gastos.push({
           id: `eg-sol-${solicitud.id}-${idx}`, fecha, concepto: `Compra: ${nombreInsumo}`, categoria: "insumos", destinoInsumo: "inventario",
           monto: costo, proveedor, solicitudId: solicitud.id, ...(metodo ? { metodo } : {}),
           registradoPor: { rol: session.role, id: session.id, nombre: session.nombre || "" },
-        }, { vencimiento, yaEstaba, data, session, proveedores });
-        if (!g.ok) { falla ||= g.dice; return; }
-        for (const o of g.ops) if (o.sec === "proveedores") proveedores = [...proveedores, o.item];
-        ops.push(...g.ops);
+        });
       }
       ops.push({ tipo: "add", sec: "entradas_inv", item: {
         id: `ei-sol-${solicitud.id}-${idx}`, fecha, insumoId, cantidad: cant, costo_total: costo, proveedor, factura: "",
@@ -409,8 +403,11 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
       }});
     });
 
-    // Nada se guarda a medias: si a lo fiado le falta algo se dice, y no entra ni al almacén ni a finanzas.
-    if (falla) { setGuardando(false); avisar(falla); return; }
+    // Un gasto por producto. Si se quedó a deber, una deuda por el total (src/deudas.js): el dinero sale al abonarle. Nada se guarda a
+    // medias: si a lo fiado le falta algo se dice, y no entra ni al almacén ni a finanzas.
+    const g = gastos.length ? opsDeLaCompra(gastos, { vencimiento, yaEstaba, data, session, concepto: gastos.map(x => x.concepto.replace(/^Compra: /, "")).join(", ") }) : { ok: true, ops: [] };
+    if (!g.ok) { setGuardando(false); avisar(g.dice); return; }
+    ops.push(...g.ops);
 
     // Marcar la solicitud como comprada (misma operación en lote)
     ops.push({ tipo: "upd", sec: "solicitudes_compra", item: {

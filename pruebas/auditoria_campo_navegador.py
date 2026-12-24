@@ -203,7 +203,7 @@ with sync_playwright() as p:
     ir(A, "cosechas"); t = cuerpo(A); foto(A, "06-cosechas")
     caso("la lista de cosechas enseña cada parcela con lo suyo y la que no tiene", "1,400 kg" in t and "1,600 kg" in t and "Nada anotado" in t, t[:500])
     ir(A, "reporte-variedades"); t = cuerpo(A); foto(A, "07-comparar-variedades")
-    caso("Comparar variedades enseña la variedad sembrada con su parcela y su rendimiento", "GARRA INVENTADA" in t and "PARCELA UNO" in t and "Rendimiento: 1,400 kg" in t and "1,450" not in t and "Costo directo: $2,800" in t, t[:600])
+    caso("Comparar variedades enseña la variedad sembrada con su parcela y su rendimiento", "GARRA INVENTADA" in t and "PARCELA UNO" in t and "Rendimiento: 1,400 kg" in t and "1,450" not in t and "Costo directo: $2,950" in t, t[:600])   # el riego ($2,800) y el flete del envío a la bodega ($150), que también es suyo (24 dic)
 
     # un registro de cosecha no se borra: se cancela con motivo, y no revive al sincronizar
     abre_cosecha(A, "PARCELA DOS"); n0 = len(A.dialogos); A.respuesta = "  "

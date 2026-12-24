@@ -155,3 +155,18 @@ test("al_rescatar_no_revive_lo_que_alguien_borro", async () => {
   const b = base(); enLaBase(b, "vehiculos", "v1", { nota: "x" }, "2026-12-24T19:00:00.000+00:00", { borrado: "2026-12-24T20:30:00.000+00:00" });
   await subirRegistro(b.cliente, "vehiculos", { id: "v1", nota: "x", _actualizado: "2026-12-24T20:00:00.000Z" }, { rescate: true }); assert.deepEqual(b.pasos, ["leer vehiculos"]);
 });
+test("al_rescatar_no_se_da_por_subido_lo_que_choca_con_OTRO_registro_del_mismo_identificador", async () => {
+  // La base lo había rechazado y esa respuesta fue la que se perdió: es otro registro, no una versión más nueva del mío.
+  const b = base(); enLaBase(b, "vehiculos", "v1", { nota: "el de otro", _nace: "n-otro" }, "2026-12-24T21:00:00.000+00:00");
+  await assert.rejects(subirRegistro(b.cliente, "vehiculos", { id: "v1", nota: "el mío", _nace: "n-mio", _actualizado: "2026-12-24T20:00:00.000Z" }, { rescate: true }), (e) => e.code === "23505");
+  assert.equal(b.fila("vehiculos", "v1").datos.nota, "el de otro");
+});
+test("para_saber_cual_es_mas_nuevo_cuenta_cuando_lo_toco_la_persona_y_no_cuando_salio", async () => {
+  // Con mala señal, la primera corrección ($4,500) salió tarde: en la nube trae una hora posterior a la segunda ($450), que se quedó en camino.
+  const b = base(), T = (h) => `2026-12-24T${h}Z`; enLaBase(b, "vehiculos", "v1", { nota: "4500", _tocado: T("20:00:00.000") }, "2026-12-24T20:00:04.000+00:00");
+  await subirRegistro(b.cliente, "vehiculos", { id: "v1", nota: "450", _tocado: T("20:00:03.000"), _actualizado: T("20:00:03.000") }, { rescate: true }); assert.equal(b.fila("vehiculos", "v1").datos.nota, "450");
+  // Lo que sale de la cola con lo de antes no se le encima a lo que alguien dijo después, aunque salga al último.
+  await subirRegistro(b.cliente, "vehiculos", { id: "v1", nota: "4500", _tocado: T("20:00:00.000"), _actualizado: T("20:00:00.000") }, { rescate: true }); assert.equal(b.fila("vehiculos", "v1").datos.nota, "450");
+  enLaBase(b, "egresos", "e1", { monto: 4500, _tocado: T("20:00:00.000"), _campos: { monto: T("20:00:00.000") } }, "2026-12-24T20:00:04.000+00:00");
+  await subirRegistro(b.cliente, "egresos", { id: "e1", monto: 450, _tocado: T("20:00:03.000"), _actualizado: T("20:00:03.000"), _campos: { monto: T("20:00:03.000") } }, { rescate: true }); const f = b.fila("egresos", "e1"); assert.equal(Number(f.monto ?? f.datos.monto), 450);
+});

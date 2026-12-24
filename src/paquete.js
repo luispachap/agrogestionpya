@@ -124,17 +124,26 @@ function porNombre(lista, dicho, { que, una, otroNombre = () => "", enUso = () =
 // `paquete`: lo de `leerPaquete`. `sin`: renglones que se despalomearon. `con`: lo que Luis dijo de los que se parecen a algo ya
 // capturado: "otro" (entra) o "mismo" (se liga con lo que ya estaba). Cada renglón se revisa sobre lo que dejaron los anteriores (las
 // deudas y luego lo que se les baja).
+// LO QUE YA ENTRÓ DESDE OTRO APARATO Y ÉSTE NO ACABA DE BAJAR: el hecho llega antes que los registros. Si se deja entrar, nace otra vez con
+// otro identificador y al juntarse cuenta doble. El dinero no se borra nunca: si no está aquí, no ha bajado. Lo demás (una nota, una
+// siembra) alguien pudo borrarlo a propósito: se espera sólo un rato.
+const NUNCA_SE_BORRA = new Set(["creditos", "egresos", "ingresos"]), UN_RATO_MS = 15 * 60000;
+function loQueFaltaBajar(previos, data, cuando) {
+  const falta = new Set(), tiene = {}, estan = (sec) => (tiene[sec] ||= new Set((Array.isArray(data[sec]) ? data[sec] : []).map(y => y.id)));
+  for (const e of previos) for (const h of e.datos.hechos || []) if (h.como === "nuevo" && !estan(h.sec).has(h.id) && (NUNCA_SE_BORRA.has(h.sec) || Math.abs(Date.parse(cuando) - Date.parse(e.capturado || e.cuando)) < UN_RATO_MS)) falta.add(`${h.sec}|${h.id}`);
+  return falta;
+}
 const CON_SU_DIA = new Set(["deuda", "abono", "gasto", "ingreso", "caja de la raya"]);
 export function revisarPaquete(paquete, { data, quien, hoy, cuando, permitido = () => undefined, sin = new Set(), con = new Set() }) {
-  const previos = (data.eventos || []).filter(e => e?.tipo === T_PAQUETE), usados = new Set(previos.flatMap(e => (e.datos.hechos || []).map(h => `${h.sec}|${h.id}`))), veces = new Map(), puestos = new Set();
+  const previos = (data.eventos || []).filter(e => e?.tipo === T_PAQUETE), usados = new Set(previos.flatMap(e => (e.datos.hechos || []).map(h => `${h.sec}|${h.id}`))), veces = new Map(), puestos = new Set(), faltaBajar = loQueFaltaBajar(previos.filter(estaVigente), data, cuando);
   const autor = { rol: quien.rol || "", id: quien.id, nombre: quien.nombre || "" }, dijoDe = (num) => (con instanceof Map ? con.get(num) : con.has(num) ? "otro" : undefined); let w = data; const ops = [];
   const renglones = paquete.renglones.map(r => {
     const base = { n: r.n, op: r.op, nombre: r.nombre, avisos: [], ops: [], porque: "" }; if (r.mal) return { ...base, estado: "mal", dice: r.crudo, porque: r.mal };
     // El identificador sale de lo que dice el renglón: pegarlo otra vez es lo mismo. Dos renglones iguales son dos.
     const k0 = huellaDe(`${r.op}|${Object.entries(r.campos).map(([k, v]) => `${k}=${typeof v === "number" ? v : llano(v)}`).sort().join("|")}`, 12), n = (veces.get(k0) || 0) + 1; veces.set(k0, n);
-    const huella = `pq-${k0}${n > 1 ? `-${n}` : ""}`, marca = { dePaquete: { id: paquete.id, renglon: r.n } }, hay = (sec, id) => (Array.isArray(w[sec]) ? w[sec] : []).find(y => y.id === id); let tachado = null;
+    const huella = `pq-${k0}${n > 1 ? `-${n}` : ""}`, marca = { dePaquete: { id: paquete.id, renglon: r.n } }, hay = (sec, id) => (Array.isArray(w[sec]) ? w[sec] : []).find(y => y.id === id); let tachado = null, espera = false;
     // Lo que nació de este mismo renglón: si está vivo (o alguien lo corrigió), ya está. Si alguien lo canceló, se anota para decirlo.
-    const busca = (sec, pre, { aunqueViva = false, h = huella } = {}) => { for (let v = 1, muerta = null; ; v++) { const id = `${pre}-${h}${v > 1 ? `-v${v}` : ""}`, y = hay(sec, id); if (y && (vive(sec, y) || y.corregidoPor)) { if (!aunqueViva) return { id, ya: y }; muerta = null; } else if (y) muerta = y; if (!y && !usados.has(`${sec}|${id}`)) { if (muerta) tachado = muerta; return { id }; } } };
+    const busca = (sec, pre, { aunqueViva = false, h = huella } = {}) => { for (let v = 1, muerta = null; ; v++) { const id = `${pre}-${h}${v > 1 ? `-v${v}` : ""}`, y = hay(sec, id); if (y && (vive(sec, y) || y.corregidoPor)) { if (!aunqueViva) return { id, ya: y }; muerta = null; } else if (y) muerta = y; if (!y && faltaBajar.has(`${sec}|${id}`)) { espera = true; return { id }; } if (!y && !usados.has(`${sec}|${id}`)) { if (muerta) tachado = muerta; return { id }; } } };
     // Cada renglón, un instante después que el anterior: si dos hablan de lo mismo vale el de abajo, en cualquier teléfono.
     const x = { w, quien, hoy, cuando: new Date(Date.parse(cuando) + r.n).toISOString(), autor, marca, huella, // La ficha de un proveedor nuevo sale de su nombre: el mismo paquete en dos aparatos sin señal deja una.
       deNombre: (sec, pre, nombre) => { const antes = tachado, { id } = busca(sec, pre, { aunqueViva: true, h: `pq-${huellaDe(llano(nombre), 12)}` }); tachado = antes; return id; }, propio: (sec, pre) => busca(sec, pre), libre: (sec, pre) => busca(sec, pre, { aunqueViva: true }).id, yaSeTacho: (y) => { tachado = y; }, permitido: (tipo) => permitido(OPERACION_DE[tipo]), esDeEste: (id) => puestos.has(id),
@@ -145,6 +154,7 @@ export function revisarPaquete(paquete, { data, quien, hoy, cuando, permitido = 
     const h = OPERACIONES_DE_PAQUETE[r.op].hacer(r.campos, x), t = !h.no && !h.ya && tachado ? comoSeTacho(tachado) : null, avisos = [...(h.avisos || [])]; let parecida = h.parecida || "", revive = false;
     // Lo que él mismo deshizo sí vuelve a entrar (se dice). Lo que alguien canceló no revive callado.
     if (t?.motivo.includes(SE_DESHIZO)) avisos.unshift(`Ya había entrado y se deshizo: ${punto(t.motivo.slice(t.motivo.indexOf(SE_DESHIZO)).replace(/^Se deshizo "[^"]*": /, ""))}`); else if (t) { revive = true; parecida = `Ya había entrado y ${t.quien} lo canceló: ${punto(t.motivo || "no dijo por qué")}${parecida ? ` ${parecida}` : ""}`; }
+    if (espera && !h.no) return { ...base, estado: "espera", dice: h.dice || r.crudo, porque: "Ya entró desde otro aparato y éste todavía no lo termina de bajar. Espera un momento: en cuanto baje va a decir que ya está." };
     const estado = h.no ? "mal" : h.ya ? "ya" : parecida ? "parecida" : "lista", dijo = estado === "parecida" ? dijoDe(r.n) : undefined, mismo = dijo === "mismo" && !!h.mismo, s = { ...base, estado, dice: h.dice || r.crudo, porque: h.no || parecida, avisos, ops: (mismo ? h.mismo.ops : h.ops) || [] };
     if (estado === "parecida") s.opciones = { otro: revive ? "Sí va: que entre otra vez" : h.otro || "Es otro: que entre", ...(h.mismo ? { mismo: h.mismo.dice } : {}) };
     s.dijo = dijo; s.entra = (estado === "lista" && !sin.has(r.n)) || (estado === "parecida" && (dijo === "otro" || mismo));
@@ -153,7 +163,7 @@ export function revisarPaquete(paquete, { data, quien, hoy, cuando, permitido = 
     return s;
   });
   const cuantos = (e) => renglones.filter(y => y.estado === e).length;
-  return { renglones, ops, entran: renglones.filter(y => y.entra).length, listos: cuantos("lista"), ya: cuantos("ya"), parecidos: cuantos("parecida"), malos: cuantos("mal") };
+  return { renglones, ops, entran: renglones.filter(y => y.entra).length, listos: cuantos("lista"), ya: cuantos("ya"), parecidos: cuantos("parecida"), malos: cuantos("mal"), esperan: cuantos("espera") };
 }
 // De qué años son las cuentas que mueve: un gasto del 20 de diciembre metido en enero mueve el año pasado, no éste.
 export const aniosQueToca = (ops, hoy) => { const a = [...new Set(ops.map(o => String(o.dia || "").slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort(); return a.length ? a : [String(hoy).slice(0, 4)]; };

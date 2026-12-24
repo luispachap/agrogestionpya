@@ -24,6 +24,10 @@ export function selloDeReloj(medida, ahoraMs) {
   if (ahoraMs - medida.cuando > MEDIDA_VIEJA_MS) return { desfase: null, vieja: true };
   return { desfase: medida.desfase };
 }
+// Cuándo tocó algo la persona, para saber quién lo dijo al último entre dos teléfonos: con la hora del servidor si éste anda mal.
+export function horaDeVerdad(medida, ahoraMs) {
+  const { desfase } = selloDeReloj(medida, ahoraMs); return new Date(ahoraMs + (Math.abs(desfase || 0) >= RELOJ_BIEN_MS ? desfase : 0)).toISOString();
+}
 export function estadoDelReloj(medida, ahoraMs) {
   if (!medida || typeof medida.desfase !== "number") return { clase: "sin_medir", dice: "" };
   const d = medida.desfase, min = Math.round(Math.abs(d) / 60000);

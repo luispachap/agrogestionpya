@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { espacioDe, llavesDe } from "./espacio.js";
+import { conTope } from "./limiteDeRed.js";
 
 // Sólo estas dos variables, y las dos son públicas por diseño.
 // TODA variable VITE_* se copia tal cual al JavaScript que baja cualquier
@@ -21,6 +22,7 @@ if (!url || !anonKey) {
 // createClient("") lanza un error, así que se le da una dirección que no existe.
 export const supabase = createClient(url || "http://sin-configurar.invalid", anonKey || "sin-configurar", {
   auth: { persistSession: true, autoRefreshToken: true },
+  global: { fetch: conTope((...a) => fetch(...a)) },   // una subida que nunca contesta se corta (src/limiteDeRed.js)
 });
 
 export const supabaseListo = !!(url && anonKey);

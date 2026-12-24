@@ -26,6 +26,7 @@ import { repartirDinero, sumarDinero } from "./calculos.js";
 import { canonica, normalizarClave, entradaEn } from "./claves.js";
 import { nombreDelCatalogo } from "./actividades.js";
 import { cultivoEn } from "./ciclos.js";
+import { nombreDeCultivo, cultivoDeRaya } from "./cultivos.js";
 import { momentoDe, esAjo } from "./cicloAgricola.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { destinoDicho, SIN_ACTIVIDAD } from "./trabajoDeRaya.js";
@@ -62,8 +63,6 @@ export function trabajoGeneralDe(d) {
   return null;
 }
 
-// El cultivo como se escribió («AJOS», «9JO», «CHLES», «FRJ») → su nombre. Lo que no se reconoce se queda sin cultivo.
-const FAMILIAS = [[/^TOMATILL/, "Tomatillo"], [/^(AJ|9J|2J)|^PAJ(?!A)/, "Ajo"], [/^CH[IL]/, "Chile"], [/^(FR[IJ]|FRJ)/, "Frijol"], [/^CEB|^D ?CEB/, "Cebolla"], [/^ALF/, "Alfalfa"], [/^MA[IÍ][ZS]|^MAB/, "Maíz"], [/^TRIG/, "Trigo"], [/^AVEN/, "Avena"], [/^TOMAT|^JITOM/, "Jitomate"]];
 // Con lo que ya se dijo en «Claves de las rayas» (MA = Maíz amarillo, TR = Jitomate, CHLES = Chiles…) manda lo dicho; si
 // no, la familia por cómo empieza. El nombre que sale es el del cultivo, no cómo se escribió («Chiles» → Chile).
 export function cultivoConCatalogo(escrito, catalogo = new Map()) {
@@ -75,17 +74,7 @@ export function cultivoConCatalogo(escrito, catalogo = new Map()) {
   }
   return cultivoDeRaya(t) ? nombreDeCultivo(t) : "";   // «MAIZ AMARILLO» escrito completo es Maíz amarillo, no Maíz a secas
 }
-export function nombreDeCultivo(dicho) {
-  const t = plano(dicho);
-  if (/^MAIZ AMARILL/.test(t)) return "Maíz amarillo";
-  if (/^MAIZ BLANC/.test(t)) return "Maíz blanco";
-  return cultivoDeRaya(t) || String(dicho).trim();
-}
-export function cultivoDeRaya(escrito) {
-  const t = plano(escrito).replace(/^\d+\s+/, "");
-  for (const [re, nombre] of FAMILIAS) if (re.test(t)) return nombre;
-  return "";
-}
+export { nombreDeCultivo, cultivoDeRaya };
 
 /* ── Las personas de la raya ── Un nombre escrito («BENITO TORRES») todavía no es una persona de la app. Una persona dice
    quién es (`persona_de_raya`): alguien del catálogo, o se da de alta como alguien que ya no trabaja. No cambia el costo

@@ -8,7 +8,8 @@ import { catalogoDeClaves } from "./claves.js";
 import { normalizeData } from "./normalizar.js";
 import { nuevoEvento, cancelarEvento } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
-import { decirTrabajoDeRaya, trabajosDichos, trabajoDichoDe, porDecirTrabajo, loMasHechoEsaSemana, T_TRABAJO_RAYA } from "./trabajoDeRaya.js";
+import { decirTrabajoDeRaya, trabajosDichos, trabajoDichoDe, porDecirTrabajo, loMasHechoEsaSemana, destinoDicho, T_TRABAJO_RAYA } from "./trabajoDeRaya.js";
+import { mismoCultivo } from "./cultivos.js";
 
 const D = "bitacora inventada.xlsx", SEM = { desde: "2026-11-16", hasta: "2026-11-21" }, QUIEN = { id: "u1", nombre: "Luis de Prueba", rol: "admin" }, AHORA = "2026-12-24T18:00:00.000Z", HOY = "2026-12-24";
 const dia = (renglon, fecha, escrito, contraparte = "x", mas = {}) => { const p = escrito.split(" "), act = /^A\d\d$/.test(p[0]) ? p[0] : null; return { clase: "raya", documento: D, hoja: "N", renglon, fecha, contraparte, semana: SEM, actividad: act, claves: act ? [act, p[1]].filter(Boolean) : [], escrito: { actividad: escrito, ubicacion: act ? p[1] || "" : "" }, cultivoEscrito: act ? p.slice(2).join(" ") : "", observacion: act ? "" : escrito, ...mas }; };
@@ -72,6 +73,12 @@ test("si_el_dia_trae_escrito_otro_cultivo_no_se_le_pone_la_parcela_que_se_dijo_p
   // «Anduvo en Don José 1, en el tomatillo»: el día que la hoja dice AJO no fue ahí.
   const raya = [pago(5, 1000, "PERSONA UNO"), dia(5, "2026-11-16", "A08", "PERSONA UNO", { cultivoEscrito: "AJO" }), dia(5, "2026-11-17", "DESHIERBA", "PERSONA UNO")], c = (mas) => { const t = trabajosDichos([di({ nombre: "PERSONA UNO", actividad: "", ...mas }).evento]); return de(costoDeLaRaya({ historico: raya, catalogo: catalogoDeClaves([]), ligas: LIGAS, parcelas: PARCELAS, trabajoDicho: (n, f, sinDias) => trabajoDichoDe(t, n, f, sinDias) }), "PERSONA UNO").map(x => x.slice(2, 4)); };
   assert.deepEqual(c({ cultivo: "Tomatillo" }), [[null, "Ajo"], ["p1", "Tomatillo"]]); assert.deepEqual(c({ cultivo: "" })[0], ["p1", "Ajo"], "si sólo se dijo la parcela, sí es ahí");
+});
+// La raya escribe «CHILES» y el catálogo de la app dice Chile mirasol: es el mismo. Se tomaba por otro cultivo y ese día se quedaba sin parcela.
+test("chiles_en_la_hoja_y_chile_mirasol_en_el_catalogo_son_el_mismo_cultivo", () => {
+  const x = { donde: "parcela", parcelaId: "p1", cultivo: "Chile mirasol" }; for (const escrito of ["Chile", "CHILES", "Chile mirasol"]) assert.deepEqual(destinoDicho(x, escrito), { parcelaId: "p1", cultivo: "Chile mirasol" }, escrito);
+  assert.deepEqual(destinoDicho({ ...x, cultivo: "Chile" }, "Chile mirasol"), { parcelaId: "p1", cultivo: "Chile mirasol" }, "vale el más preciso, lo haya dicho quien lo haya dicho"); assert.deepEqual(destinoDicho({ donde: "cultivo", cultivo: "Chile mirasol" }, "Chile"), { parcelaId: null, cultivo: "Chile mirasol" });
+  for (const otro of ["Ajo", "Chile ancho", "Tomatillo"]) assert.deepEqual(destinoDicho(x, otro), { parcelaId: null, cultivo: otro }, `${otro} sí es otro`); assert.equal(mismoCultivo("Jitomate", "Tomatillo"), false); assert.equal(mismoCultivo("Maíz", "Maíz amarillo"), true); assert.equal(mismoCultivo("", "Ajo"), false);
 });
 test("dos_cosas_dichas_en_el_mismo_instante_dan_lo_mismo_en_todos_los_telefonos", () => {
   const a = di().evento, b = di({ donde: "cultivo", parcelaId: "", cultivo: "Ajo", desde: "2026-11-17" }).evento; assert.equal(a.cuando, b.cuando); assert.deepEqual(de(costo([a, b]), "Cuadrilla Las de prueba"), de(costo([b, a]), "Cuadrilla Las de prueba"));

@@ -60,3 +60,18 @@ test("un_disco_lleno_o_una_nota_rota_no_truenan_la_app", async () => {
   l.sale("add", "egresos", "eg1"); await espera(5); l.llego("egresos", "eg1"); await espera(400);
   assert.deepEqual(libretaDeCamino({ leer: () => ["esto no es", 7, null, "va|egresos|eg|raro"] }).deAntes(), [{ op: "va", sec: "egresos", id: "eg|raro" }]);
 });
+
+test("se_puede_preguntar_si_un_registro_va_en_camino", async () => {
+  let suelta; const t = telefono(); t.disco.nota = JSON.stringify(["va|egresos|eg0"]); const l = t.abrir(), subir = enFila({ mandar: () => new Promise(r => { suelta = r; }), encolar: () => {}, libreta: l });
+  const va = subir("add", "egresos", { id: "eg1" }); assert.deepEqual([l.tiene("egresos", "eg0"), l.tiene("egresos", "eg1"), l.tiene("ingresos", "eg1")], [true, true, false]); suelta(); await va; assert.equal(l.tiene("egresos", "eg1"), false);
+});
+
+test("lo_que_se_junto_al_bajar_no_se_anota_ni_se_forma_en_la_cola", async () => {
+  const cola = [], t = telefono(), red = { hay: true }, subir = enFila({ mandar: () => new Promise(() => {}), encolar: (op, sec, x) => cola.push(x.id), enLinea: () => red.hay, libreta: t.abrir() });
+  subir("unir", "egresos", { id: "eg1" }); red.hay = false; await subir("unir", "egresos", { id: "eg2" }); await espera(5); assert.deepEqual([cola, t.disco.nota], [[], null]);
+});
+
+test("la_barra_sabe_cuantos_llevan_rato_sin_que_la_nube_conteste", async () => {
+  const t = telefono(); t.disco.nota = JSON.stringify(["va|egresos|eg0"]); const l = t.abrir(), subir = enFila({ mandar: (op, sec, x) => (x.id === "eg1" ? new Promise(() => {}) : espera(1)), encolar: () => {}, libreta: l });
+  assert.equal(l.cuantos(50), 1, "lo de la vez pasada ya lleva rato"); subir("add", "egresos", { id: "eg1" }); await subir("add", "egresos", { id: "eg2" }); assert.equal(l.cuantos(50), 1, "lo que acaba de salir no"); await espera(60); assert.equal(l.cuantos(50), 2);
+});

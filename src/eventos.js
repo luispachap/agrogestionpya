@@ -137,14 +137,23 @@ export function sinValidar(eventos) {
 // Los vigentes, ya sin repetidos: quien pregunte por aquí nunca cuenta dos veces
 // el mismo evento, aunque la lista venga de juntar dos aparatos.
 // Y nunca uno sensible que la base no haya autorizado.
-// Y si dos aparatos sin señal corrigieron el MISMO hecho, vale la última corrección: cada una nace como un hecho nuevo, y las dos
-// contaban (24 dic: el precio de una salida puesto en dos teléfonos vendía el doble).
-export const vigentes = (eventos) => soloLaUltimaCorreccion(sinRepetir(eventos).filter(e => estaVigente(e) && cuenta(e)));
-const masNueva = (a, b) => String(a.capturado || a.cuando).localeCompare(String(b.capturado || b.cuando)) || String(a.id).localeCompare(String(b.id));
-function soloLaUltimaCorreccion(lista) {
-  let vale = null, otras = null;
-  for (const e of lista) if (e.relacion === "corrige" && e.origen) { vale ||= new Map(); const ya = vale.get(e.origen); if (!ya) { vale.set(e.origen, e); continue; } otras ||= new Set(); if (masNueva(e, ya) > 0) { otras.add(ya.id); vale.set(e.origen, e); } else otras.add(e.id); }
-  return otras ? lista.filter(e => !otras.has(e.id)) : lista;
+// Y si dos aparatos sin señal corrigieron el MISMO hecho, vale lo último que alguien dijo de él: cada corrección nace como un hecho nuevo,
+// y las dos contaban (24 dic: el precio de una salida puesto en dos teléfonos vendía el doble). Se busca desde el hecho del que salieron,
+// siguiendo la cadena: si sólo se comparan las que corrigen al mismo renglón, en cuanto una se vuelve a corregir, o se cancela, la otra
+// reaparece. Si lo último que se dijo fue que se canceló, no vale ninguna.
+export function vigentes(eventos) {
+  const por = porSuId(eventos), lista = [], hojas = [];
+  for (const e of por.values()) { if (!cuenta(e)) continue; if (estaVigente(e)) lista.push(e); if (e.relacion === "corrige" && e.origen && e.estado !== CORREGIDO) hojas.push(e); }
+  return hojas.length ? conLaUltimaPalabra(lista, hojas, por) : lista;
+}
+const loDijo = (e) => String(e.cancelado?.cuando || e.capturado || e.cuando), masNueva = (a, b) => loDijo(a).localeCompare(loDijo(b)) || String(a.id).localeCompare(String(b.id));
+function conLaUltimaPalabra(lista, hojas, por) {
+  const raizDe = (e) => { let x = e; for (let n = 0; x.relacion === "corrige" && x.origen && n < 100; n++) { const a = por.get(x.origen); if (!a) return x.origen; x = a; } return x.id; };
+  const raices = new Map(hojas.map(e => [e.id, raizDe(e)])), vale = new Map();
+  for (const e of hojas) { const r = raices.get(e.id), ya = vale.get(r); if (!ya || masNueva(e, ya) > 0) vale.set(r, e); }
+  // El de siempre, cancelado en un teléfono y corregido en otro.
+  for (const [r, e] of vale) { const o = por.get(r); if (o?.estado === CANCELADO && masNueva(o, e) > 0) vale.set(r, o); }
+  const fuera = new Set(hojas.filter(e => vale.get(raices.get(e.id)) !== e).map(e => e.id)); return fuera.size ? lista.filter(e => !fuera.has(e.id)) : lista;
 }
 
 // Cancelar: el evento se queda, tachado, y deja de producir efectos.
@@ -171,15 +180,16 @@ export function corregirEvento(evento, cambios, { motivo, quien, cuando, azar })
 
 // Si por una mezcla entre aparatos llega dos veces el mismo evento, es UNO.
 // Gana el que ya no está vigente (una cancelación no se "des-hace" con una copia vieja).
-export function sinRepetir(eventos) {
+function porSuId(eventos) {
   const porId = new Map();
   for (const e of eventos || []) {
     if (!e?.id) continue;
     const ya = porId.get(e.id);
     if (!ya || (estaVigente(ya) && !estaVigente(e))) porId.set(e.id, e);
   }
-  return [...porId.values()];
+  return porId;
 }
+export const sinRepetir = (eventos) => [...porSuId(eventos).values()];
 
 // Juntar lo de este aparato con lo que llegó de la nube. Un evento no cambia lo
 // que dice, así que no hay "cuál versión gana": sólo importa si alguno de los
@@ -211,8 +221,7 @@ export const tiposConRegla = () => [...REGLAS.keys()];
 // Todos los efectos vigentes. Cada uno: { id, ev, clase, fecha, … }.
 export function efectosDe(eventos, contexto = {}) {
   const salen = [];
-  for (const e of sinRepetir(eventos)) {
-    if (!estaVigente(e)) continue;
+  for (const e of vigentes(eventos)) {
     const regla = REGLAS.get(e.tipo);
     if (!regla) continue;
     const conteo = {};

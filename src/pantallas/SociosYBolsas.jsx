@@ -30,13 +30,13 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
   const egresos = vivos(data.egresos);
 
   const libro = libroDelRancho({ ingresos, egresos });
-  const cc = cuentaCorriente({ ingresos, egresos, bolsas, titulares, aportaciones: data.aportaciones });
+  const cc = cuentaCorriente({ ingresos, egresos, bolsas, titulares, aportaciones: data.aportaciones, creditos: data.creditos || [] });
   const comprobantes = comprobantesPorTitular({ egresos, titulares });
   const historial = [...ingresos, ...egresos];
   const pendientes = [...ingresos, ...egresos].filter(m => destinoDe(m) === "sin decidir" && !esTraspaso(m));
 
   // Lo que movió dinero y no trae bolsa: se dice cuánto es, para que esta cuenta no parezca completa (23 dic).
-  const sinBolsa = useMemo(() => { const l = dineroDe(data).movs.filter(m => !["ingresos", "egresos"].includes(m.ref?.sec)), S = (f) => sumarDinero(l.filter(f).map(m => m.monto)); return { nomina: S(m => m.lado === "sale" && m.grupo === "nomina"), otros: S(m => m.lado === "sale" && m.grupo !== "nomina"), entro: S(m => m.lado === "entra") }; }, [data]);
+  const sinBolsa = useMemo(() => { const l = dineroDe(data).movs.filter(m => !["ingresos", "egresos", "creditos"].includes(m.ref?.sec)), S = (f) => sumarDinero(l.filter(f).map(m => m.monto)); return { nomina: S(m => m.lado === "sale" && m.grupo === "nomina"), otros: S(m => m.lado === "sale" && m.grupo !== "nomina"), entro: S(m => m.lado === "entra") }; }, [data]);
 
   const nombreBolsa = (id) => bolsas.find(b => b.id === id)?.nombre || "sin bolsa";
 

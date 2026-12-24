@@ -8,6 +8,7 @@ import { nombreEjecutorAct, Foto, dineroDe, today, BotonCancelar, SelloCancelado
 import { enUso } from "../facilidad.js";
 import { FILTROS, listaDeMovimientos, filtrarMovimientos, totalesDe } from "../listaDeMovimientos.js";
 import { catalogoDeClaves } from "../claves.js";
+import { corregirConEl } from "../deudas.js";
 
 /* ════════════ ADMIN — PANEL DE MOVIMIENTOS ════════════ */
 // La lista la arma src/listaDeMovimientos.js con la lista única del dinero (23 dic): lo que suma «entró» y «salió» es exacto
@@ -122,6 +123,8 @@ function MovimientoDetalle({ data, mov, upd, del, cancelar, reactivar, onClose }
       limpio.costoTotal = costoMO + costoMaq + costoInsumos;
     }
     upd(tipoSec, limpio);
+    // Lo fiado y su deuda, o el gasto y su movimiento de caja chica, son el mismo hecho: cambia en los dos.
+    for (const x of corregirConEl(tipoSec, mov.reg, limpio, data)) upd(x.sec, x.item);
     setEdit(false);
     onClose();
   };

@@ -262,3 +262,11 @@ test("el_gasto_sin_factura_se_registra_como_tal_y_se_dice_cuanto_es", () => {
   assert.ok(r.dice.includes("no son deducibles") || r.dice.includes("No son deducibles"));
   assert.ok(r.dice.includes("cambia decisiones"));
 });
+
+// 24 dic: lo fiado ya no cuenta como puesto por nadie el día de la compra (está bien), pero al abonarlo salió dinero de la bolsa de alguien y
+// la cuenta decía «cada uno con su bolsa».
+test("los_abonos_de_una_deuda_salieron_de_alguna_bolsa_y_si_no_se_sabe_de_cual_se_dice", () => {
+  const titulares = [{ id: "tM", nombre: "Migue de Prueba" }], bolsas = [{ id: "bM", titularId: "tM" }], egresos = [{ id: "e1", fecha: "2026-11-05", monto: 5000, destino: "rancho", metodo: "credito", creditoId: "cr1" }], cr = (abonos, mas = {}) => ({ id: "cr1", monto: 5000, recibido: "cosas", egresoId: "e1", abonos, ...mas }), cc = (creditos) => cuentaCorriente({ ingresos: [], egresos, bolsas, titulares, aportaciones: [], creditos });
+  const c = cc([cr([{ id: "a", tipo: "dinero", monto: 5000 }])]); assert.deepEqual([c.sinAsignar, c.completa], [5000, false]); assert.match(c.sobreQue, /sin decir de qué bolsa/); assert.deepEqual([cc([cr([])]).completa, cc([cr([{ id: "a", tipo: "cosecha", monto: 5000 }])]).completa, cc([cr([{ id: "a", tipo: "dinero", monto: 5000 }], { cancelado: true })]).completa], [true, true, true], "sin abonos, con cosecha o cancelada no salió dinero");
+  assert.equal(cc([cr([{ id: "a", tipo: "dinero", monto: 5000, bolsaId: "bM" }])]).filas[0].pusoDeSuBolsa, 5000); assert.equal(cc([{ id: "cr2", monto: 100000, recibido: "dinero", abonos: [] }]).sinAsignar, 100000, "lo que dieron en dinero también entró a alguna");
+});

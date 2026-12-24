@@ -12,6 +12,7 @@
 //  Las pruebas están en src/calculos.test.js y se corren con
 //  "npm test" (usa el corredor que ya trae node, sin instalar nada).
 // ============================================================
+import { unirCampos, leFaltanCampos } from "./campos.js";
 
 /* ════════════ DINERO ════════════ */
 
@@ -685,13 +686,34 @@ export function juntarLotes(lotes = []) {
   return [...por.values()].map(conExistenciaDeLote);
 }
 // LO CANCELADO NO REVIVE PORQUE OTRO TELÉFONO NO SE HABÍA ENTERADO (24 dic). Si alguien cancela un gasto y otro, que todavía lo veía vivo,
-// le corrige algo después, su versión es la más nueva y el gasto volvía a contar sin que nadie lo dijera. El que lo corrigió sin saberlo no
-// trae esa cancelación en su historial; el que lo reactivó a propósito sí (`reactivado`, deudas.js), y ése queda vivo.
-export const noSeEntero = (x, tachado) => !!x && estaCancelado(tachado) && !estaCancelado(x) && !(x.historialCancelacion || []).some(h => h.en === tachado.canceladoEn);
-export const unirCancelado = (gana, otro) => (!gana || !otro ? gana || otro : noSeEntero(gana, otro) ? { ...gana, cancelado: true, motivoCancelacion: otro.motivoCancelacion, canceladoPor: otro.canceladoPor, canceladoEn: otro.canceladoEn } : gana);
-const DE_DINERO = { unir: unirCancelado, falta: noSeEntero };
+// le corrige algo después, su versión es la más nueva y el gasto volvía a contar sin que nadie lo dijera. Y al revés: lo que alguien
+// reactivó a propósito no se vuelve a tachar porque la cancelación llegue tarde, o la mande otra vez quien no supo que sí había llegado.
+// Cada cancelación se distingue por su hora (`canceladoEn`). La que alguien reactivó queda en el historial (`reactivado`, deudas.js): ésa
+// ya no cuenta, en ningún teléfono. Está cancelado si alguna de las dos versiones trae una que nadie ha reactivado.
+const unirHistoria = (a = [], b = []) => { const ya = new Set((a || []).map(h => h.en)), faltan = (b || []).filter(h => !ya.has(h.en)); return faltan.length ? [...(a || []), ...faltan] : a || []; };
+const laQueVale = (gana, otro, historia) => { const ya = new Set(historia.map(h => h.en)); return [gana, otro].find(x => estaCancelado(x) && !ya.has(x.canceladoEn)); };
+export function unirCancelado(gana, otro) {
+  if (!gana || !otro) return gana || otro;
+  const historia = unirHistoria(gana.historialCancelacion, otro.historialCancelacion), c = laQueVale(gana, otro, historia), conHistoria = historia.length > (gana.historialCancelacion || []).length ? { historialCancelacion: historia } : {};
+  if (c === gana || (!c && !estaCancelado(gana))) return conHistoria.historialCancelacion ? { ...gana, ...conHistoria } : gana;
+  return c ? { ...gana, ...conHistoria, cancelado: true, motivoCancelacion: c.motivoCancelacion, canceladoPor: c.canceladoPor, canceladoEn: c.canceladoEn } : { ...gana, ...conHistoria, cancelado: false };
+}
+// ¿A `a` le falta enterarse de algo de `b`? (`b` es la unión de las dos)
+const leFaltaEnterarse = (a, b) => estaCancelado(a) !== estaCancelado(b) || (b?.historialCancelacion || []).length > (a?.historialCancelacion || []).length || leFaltanCampos(a, b);
+const DE_DINERO = { unir: (gana, otro) => (!gana || !otro ? gana || otro : unirCancelado(unirCampos(gana, otro), otro)), falta: leFaltaEnterarse };
+// UN PAGO DE VERDAD NO DESAPARECE porque otro canceló la deuda sin saber que se había pagado: si llega un abono vivo que la cancelación no
+// traía, la deuda vuelve a contar y queda dicho por qué (`porAbono`), para que una persona lo vea. Si quien la canceló ya lo veía, sabía lo
+// que hacía (la app se lo avisa antes): sigue cancelada.
+function unirDeuda(gana, otro) {
+  if (!gana || !otro) return gana || otro;
+  const u = unirCancelado(unirCredito(unirCampos(gana, otro), otro), otro); if (!estaCancelado(u)) return u;
+  const c = [gana, otro].find(x => estaCancelado(x) && x.canceladoEn === u.canceladoEn) || gana, vio = new Set((c.abonos || []).map(a => a.id)), nuevos = u.abonos.filter(a => !estaCancelado(a) && !vio.has(a.id)); if (!nuevos.length) return u;
+  return { ...u, cancelado: false, historialCancelacion: [...(u.historialCancelacion || []), { motivo: u.motivoCancelacion, por: u.canceladoPor, en: u.canceladoEn, reactivadoPor: "un abono que llegó después", reactivadoEn: u.canceladoEn, porAbono: nuevos.map(a => a.id) }] };
+}
+// ¿Volvió a contar porque le llegó un abono, y nadie ha dicho nada desde entonces? La cancelación que tenía, o nada.
+export const volvioPorUnAbono = (cr) => { const h = (cr?.historialCancelacion || []).at(-1); return cr && !estaCancelado(cr) && h?.porAbono && (cr.abonos || []).some(a => h.porAbono.includes(a.id) && !estaCancelado(a)) ? h : null; };
 export const UNIONES_DE_REGISTROS = { ingresos: DE_DINERO, egresos: DE_DINERO, prestamos: DE_DINERO, cajachica: DE_DINERO, aplicaciones: DE_DINERO,
-  creditos: { unir: (gana, otro) => unirCancelado(unirCredito(gana, otro), otro), falta: (a, b) => leFaltanAbonos(a, b) || noSeEntero(a, b) }, embarques: { unir: unirEmbarque, falta: leFaltanCobros }, cosechas: { unir: unirCosecha, falta: leFaltaCosecha }, terminados: { unir: unirLote, falta: leFaltanMovimientos } };
+  creditos: { unir: unirDeuda, falta: (a, b) => leFaltanAbonos(a, b) || leFaltaEnterarse(a, b) }, embarques: { unir: unirEmbarque, falta: leFaltanCobros }, cosechas: { unir: unirCosecha, falta: leFaltaCosecha }, terminados: { unir: unirLote, falta: leFaltanMovimientos } };
 
 // CERRAR UNA TARIMA QUE TODAVÍA TRAE CAJAS. Antes bastaba un «¿Confirmar?» y esas cajas salían de circulación sin que
 // quedara por qué ni quién. Ahora, si trae cajas, hay que decir el porqué; cerrarla queda con quién y cuándo.
