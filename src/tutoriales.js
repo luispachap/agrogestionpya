@@ -401,12 +401,13 @@ export const TUTORIALES = {
     ],
   },
   importar: {
-    version: 2,
-    cambios: { 2: "La bitácora de nómina se puede subir otra vez cada semana: no cuenta doble. Ya trae también la caja de cada semana y el aguinaldo; si la subiste antes, toca «Meter lo que falta»." }, titulo: "Importar documentos",
+    version: 3,
+    cambios: { 2: "La bitácora de nómina se puede subir otra vez cada semana: no cuenta doble. Ya trae también la caja de cada semana y el aguinaldo; si la subiste antes, toca «Meter lo que falta».",
+      3: "Las facturas se meten todas juntas en \"Facturas\": dices una vez para qué fue lo de cada proveedor y cuentan como gasto en su fecha, sean de antes o de después del arranque." }, titulo: "Importar documentos",
     pasos: [
-      { titulo: "Muchos de un jalón", texto: "Facturas en XML, hojas de Excel, PDF. Se abren en tu aparato." },
-      { titulo: "Propone, no registra", texto: "De cada documento dice qué es y qué registraría. Nada entra sin tu confirmación." },
-      { titulo: "Lo de antes", texto: "La raya sí cuenta: su trabajo es costo y su pago sale en el flujo. Lo demás de antes del inicio va al histórico, sólo para consultar." },
+      { titulo: "Muchos de un jalón", texto: "Facturas en XML (sueltas o en un ZIP), hojas de Excel, PDF. Se abren en tu aparato." },
+      { titulo: "Propone, no registra", texto: "De cada documento dice qué es y qué registraría. Nada entra sin tu confirmación. Las facturas se meten juntas, por proveedor, en \"Facturas\"." },
+      { titulo: "Lo de antes", texto: "La raya y las facturas que metes sí cuentan, cada una en su fecha. Lo demás de antes del inicio va al histórico, sólo para consultar." },
       { titulo: "No duplica", texto: "El mismo archivo, la misma factura o la misma semana de raya no entran dos veces. Si una semana cambió, vale la última." },
     ],
   },

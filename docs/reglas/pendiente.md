@@ -83,7 +83,7 @@ y un gasto duplicado se descubre tarde y mal.
   ligó; el importe no cambia y tiene que seguir cuadrando al centavo) o dice que un gasto **no tiene factura**
   (`sinFacturaDicho`: no deducible, sigue contando igual). Ligar por folio es seguro; por importe al centavo, ±7 días y el
   nombre, sólo se PROPONE con el criterio en palabras, y si cuadran varios ninguno va marcado. No se cruza: lo anterior
-  al inicio (histórico), los recibos de nómina (nunca contra los pagos al personal), notas de crédito y complementos de
+  al inicio (histórico; menos la factura que ya es gasto, que se dice con cuál: 24 dic), los recibos de nómina (nunca contra los pagos al personal), notas de crédito y complementos de
   pago (referencia), lo que viene en otra moneda y lo que es entre RFC que no son titulares. Lo personal, lo cancelado y
   lo que nace de usar el almacén no es «gasto sin factura». Para cruzar, la bandeja guarda un RESUMEN del CFDI en el
   evento de «leído» (`resumenCfdi`: sin conceptos y, en una nómina, sin el nombre de la persona); un XML leído antes del

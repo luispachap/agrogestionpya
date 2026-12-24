@@ -25,7 +25,7 @@ import { sumarDinero, vivos, delRancho, estaCancelado, marcarCancelado, saldoCre
 import { normalizar } from "./lectura.js";
 import { confirmarIncorporacion, descartarDocumento, gastoDeFactura, categoriaDe, corto, T_DOC } from "./importacion.js";
 import { facturasDeLaBandeja, candidatosPara, nombreDelGasto, ligarFactura, DIAS_DE_HOLGURA } from "./cruceSat.js";
-import { gastoFiado, abonarDeuda, motivoPorLaOtra, PARA_QUE_FUE } from "./deudas.js";
+import { gastoFiado, abonarDeuda, recibioDinero, motivoPorLaOtra, PARA_QUE_FUE } from "./deudas.js";
 import { gastoDeMaquina } from "./equipos.js";
 import { claseDeInsumo, esConsumoDeAlmacen } from "./resultado.js";
 import { gastosDeOtrasPantallas } from "./dineroMovido.js";
@@ -50,6 +50,7 @@ export function menuDeDestinos({ parcelas = [], ranchos = [], cultivos = [], maq
   const grupos = [["cultivo", (cultivos || []).map(c => [`cultivo:${c.nombre}`, c.nombre])], ["parcela", enUso(parcelas).map(p => [`parcela:${p.id}`, rotuloDeParcela(p, ranchos)])], ["maquina", enUso(maquinaria).map(m => [`maquina:${m.id}`, m.nombre])]];
   return { sueltas: ["general", "almacen"].map(k => [k, PARA_QUE[k]]), grupos: grupos.filter(([, l]) => l.length).map(([que, opciones]) => ({ que, nombre: PARA_QUE[que], opciones })) };
 }
+const valoresDe = (data) => { const m = menuDeDestinos(data); return new Set([...m.sueltas, ...m.grupos.flatMap(g => g.opciones)].map(o => o[0])); };
 // Cómo se dice un destino, también el de algo que ya no está en el menú (una parcela que se dejó de rentar).
 export function nombreDeDestino(valor, { parcelas = [], maquinaria = [] } = {}) {
   const [que, cual] = partir(valor), de = (l, sin) => (l || []).find(x => x.id === cual)?.nombre || sin;
@@ -83,7 +84,7 @@ const clavesDe = (rfc, nombre) => [rfc ? `rfc:${FOLIO(rfc)}` : "", corto(nombre)
 // COMO LA VEZ PASADA: lo último que se dijo de cada proveedor, en un gasto suyo que siga contando. «Lo último» es cuándo se dijo, no la
 // fecha de la factura. No se propone una parcela o una máquina que ya no se usa.
 function loUltimoDicho(egresos, { parcelas, cultivos, maquinaria }) {
-  const hay = new Set(["general", "almacen", ...menuDeDestinos({ parcelas, cultivos, maquinaria }).grupos.flatMap(g => g.opciones.map(o => o[0]))]), m = new Map();
+  const hay = valoresDe({ parcelas, cultivos, maquinaria }), m = new Map();
   for (const e of delRancho(egresos)) {
     const claves = clavesDe(e.rfcEmisor, e.proveedor); if (!claves.length || esConsumoDeAlmacen(e)) continue;
     const valor = destinoDeGasto(e); if (!hay.has(valor)) continue;
@@ -102,20 +103,21 @@ function pagosPorFactura(facturas) {
   return m;
 }
 // De esos pagos, los que a esa deuda todavía no se le han anotado. El que alguien ya abonó a mano (mismo importe, siete días) es el
-// mismo; el que canceló no se vuelve a meter; y el que no cabe en lo que se debe se dice, no se anota.
+// mismo; el que canceló no se vuelve a meter; el que no cabe en lo que se debe se dice, no se anota; y si ya se debe cero no hay qué decir.
 function pagosQueFaltan(credito, pagos) {
   const ya = new Set((credito.abonos || []).map(a => a.id)), aMano = vivos(credito.abonos || []).filter(a => !a.deComprobante), usados = new Set(), faltan = [], noCaben = []; let saldo = saldoCredito(credito).saldo;
   for (const p of pagos) {
     if (ya.has(p.id)) continue;
     const mismo = aMano.find(a => !usados.has(a.id) && cent(a.monto) === cent(p.monto) && Math.abs(diasEntre(a.fecha, p.fecha) ?? 99) <= DIAS_DE_HOLGURA); if (mismo) { usados.add(mismo.id); continue; }
-    if (p.monto > saldo + 0.004) { noCaben.push(p); continue; }
+    if (p.monto > saldo + 0.004) { if (saldo > 0) noCaben.push(p); continue; }
     saldo = sumarDinero(saldo, -p.monto); faltan.push(p);
   }
   return { faltan, noCaben };
 }
-// LO QUE SE PARECE A ALGO QUE YA CUENTA. Un gasto capturado sin folio (se liga a él) o dinero que cuenta por otro lado. Cada uno tapa UNA
-// factura, la más cercana en fecha. Va de entrada como «es la misma» sólo si no hay duda: un gasto, una factura y el nombre coincide.
-function marcarParecidas(facturas, { egresos, cajaRaya, cajachica, compras, entradas_inv }) {
+// LO QUE SE PARECE A ALGO QUE YA CUENTA. Un gasto capturado sin folio (se liga a él), una deuda que se quedó sin su gasto (la factura es ese
+// gasto y la deuda es la misma) o dinero que cuenta por otro lado. Cada uno tapa UNA factura, la más cercana en fecha. Va de entrada como «es
+// la misma» sólo si no hay duda: un gasto, una factura y el nombre coincide.
+function marcarParecidas(facturas, { egresos, creditos, cajaRaya, cajachica, compras, entradas_inv }) {
   const libres = porImporte(vivos(egresos).filter(e => !e.uuid && !esConsumoDeAlmacen(e)), e => e.monto), pares = [], veces = new Map(), tomados = new Set();
   for (const f of facturas) {
     f.candidatos = candidatosPara(f, libres.get(cent(f.total)) || [], { nombreDe: nombreDelGasto, importeDe: (e) => e.monto });
@@ -127,15 +129,18 @@ function marcarParecidas(facturas, { egresos, cajaRaya, cajachica, compras, entr
     f.parecida = { de: "gasto", id: e.id, fecha: e.fecha, que: e.concepto || e.proveedor || "un gasto", criterio: c.criterio, sinDestino: !destinoDeGasto(e), seguro: !!c.nombre && f.candidatos.length === 1 && veces.get(e.id) === 1 };
   }
   const raya = porImporte(gastosDeOtrasPantallas({ cajaRaya, egresos, cajachica }).cuentan.filter(g => g.de === "caja_raya"), g => g.monto), delPersonal = porImporte(compras, c => c.monto), entradas = porImporte(entradas_inv.filter(e => costoAFinanzas(e) > 0), costoAFinanzas);
+  const conGasto = new Set(vivos(egresos).map(e => e.creditoId).filter(Boolean)), sinGasto = porImporte(vivos(creditos).filter(c => !c.uuid && !recibioDinero(c) && !conGasto.has(c.id)), c => c.monto);
   for (const f of facturas) {
     if (f.parecida) continue; const k = cent(f.total);
+    const c = candidatosPara(f, sinGasto.get(k) || [], { nombreDe: nombreDelGasto, importeDe: (y) => y.monto }).find(y => !tomados.has(y.registro.id))?.registro;
+    if (c) { tomados.add(c.id); f.parecida = { de: "deuda", id: c.id, fecha: c.fecha, que: c.concepto || c.proveedor || "una deuda", seguro: false }; continue; }
     const otros = [...(raya.get(k) || []).filter(g => Math.abs(diasEntre(g.fecha, f.fecha) ?? 99) <= DIAS_DE_HOLGURA).map(g => ({ de: "caja_raya", id: g.id, fecha: g.fecha, que: g.concepto })),
       ...posibleDuplicado({ fecha: f.fecha, monto: f.total }, { compras: delPersonal.get(k) || [], entradas_inv: entradas.get(k) || [] }).map(x => ({ de: /^compra/.test(x.donde) ? "compra" : "entrada", id: x.id, fecha: x.fecha, que: x.que }))];
     const x = otros.filter(o => !tomados.has(o.id)).sort((a, b) => Math.abs(diasEntre(a.fecha, f.fecha)) - Math.abs(diasEntre(b.fecha, f.fecha)) || String(a.id).localeCompare(String(b.id)))[0];
     if (x) { tomados.add(x.id); f.parecida = { ...x, seguro: false }; }
   }
 }
-export const DONDE_YA_CUENTA = { caja_raya: "la caja de la raya", compra: "una compra del personal", entrada: "una entrada al almacén", gasto: "un gasto ya capturado" };
+export const DONDE_YA_CUENTA = { caja_raya: "la caja de la raya", compra: "una compra del personal", entrada: "una entrada al almacén", gasto: "un gasto ya capturado", deuda: "una deuda ya capturada" };
 
 // Qué vende: los conceptos que más se repiten en sus facturas (el resumen guarda los tres primeros de cada una, cortados a 120 letras).
 function queVende(facturas) {
@@ -144,6 +149,9 @@ function queVende(facturas) {
     for (const c of l) { const k = normalizar(c), x = m.get(k) || { c, n: 0 }; x.n++; m.set(k, x); } }
   return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 3).map(x => x.c);
 }
+
+// Un archivo que se leyó antes de que la app supiera sacarle esto: sin su resumen, o un comprobante de pago sin sus pagos.
+export const leFaltaLectura = (d) => d.formato === "xml" && !["descartado", "error"].includes(d.estado) && ((!d.cfdi && !!d.uuid) || (d.cfdi?.tipo === "pago" && !d.cfdi.pagos));
 
 //   documentos   bandejaDe(eventos): de cada factura leída queda ahí su resumen, así que sirve en cualquier teléfono
 //   lo demás     las listas de la app, tal cual (`{ ...data, documentos }`)
@@ -168,7 +176,7 @@ export function facturasPorMeter({ documentos = [], egresos = [], creditos = [],
     else if (mio.has(f.emisor.rfc)) { if (!mala) suma(fuera.entreTitulares, total); }
     else (mala ? descartadas : salen).push(x);
   }
-  marcarParecidas(salen, { egresos, cajaRaya, cajachica, compras, entradas_inv });
+  marcarParecidas(salen, { egresos, creditos, cajaRaya, cajachica, compras, entradas_inv });
 
   const juntas = (l, pre = "") => {
     const m = new Map(); for (const f of l) junta(m, pre + (clavesDe(f.emisor.rfc, f.emisor.nombre)[0] || "n:?"), f);
@@ -188,15 +196,15 @@ export function facturasPorMeter({ documentos = [], egresos = [], creditos = [],
     const c = e.creditoId && viva.get(e.creditoId); if (!c) continue;               // se capturó como pagada: ese dinero ya salió
     const q = pagosQueFaltan(c, l), con = (p) => ({ ...p, creditoId: c.id, nombre: e.proveedor || p.nombre, concepto: e.concepto || "" }); pagos.porAnotar.push(...q.faltan.map(con)); pagos.noCaben.push(...q.noCaben.map(con));
   }
-  // Los archivos que se leyeron antes de que la app supiera sacarles esto (sin su resumen, o un comprobante de pago sin sus pagos).
-  const porReleer = documentos.filter(d => d.formato === "xml" && !["descartado", "error"].includes(d.estado) && ((!d.cfdi && d.uuid) || (d.cfdi?.tipo === "pago" && !d.cfdi.pagos)));
+  const porReleer = documentos.filter(leFaltaLectura);
   return { proveedores: suyas, aparte, n: suyas.reduce((t, g) => t + g.n, 0), monto: S(suyas.map(g => g.monto)), nAparte: aparte.reduce((t, g) => t + g.n, 0), montoAparte: S(aparte.map(g => g.monto)), fuera, descartadas: juntas(descartadas), pagos, porReleer, sinTitulares: !propios.length, docsDe };
 }
 
 /* ════════════ 3 · LO QUE SE HA CONTESTADO ════════════ */
 //   dicho   { [clave del proveedor]: { destino, pagadas, mismas }, [folio de una factura]: { destino, pagada, es } }
 // Lo de la factura manda sobre lo de su proveedor, y eso sobre lo propuesto. Devuelve qué se va a hacer con ella, o qué falta decir.
-//   hace    gasto · fiado · ligar (al gasto `con`) · descartar · ya_contada           falta   destino · pago · parecida · despues
+//   hace    gasto · fiado (en la deuda `con`, si ya la hay) · ligar (al gasto `con`) · descartar · ya_contada
+//   falta   destino · pago · parecida · despues
 export function loDicho(f, grupo, dicho = {}) {
   const g = dicho[grupo.clave] || {}, x = dicho[f.uuid] || {}, propone = !x.destino && !g.destino && grupo.propuesto?.valor, destino = x.destino || g.destino || propone || "", dice = { destino, propuesta: !!propone };
   if (destino === "despues") return { falta: "despues" };
@@ -204,6 +212,7 @@ export function loDicho(f, grupo, dicho = {}) {
   const p = f.parecida, es = x.es || (p ? (g.mismas === true ? "misma" : g.mismas === false ? "otra" : p.seguro ? "misma" : "") : "otra");
   if (!es) return { falta: "parecida", ...dice };
   if (es !== "otra") {
+    if (es === "misma" && p.de === "deuda") return destino ? { hace: "fiado", con: p.id, ...dice } : { falta: "destino" };
     if (es === "misma" && p.de !== "gasto") return { hace: "ya_contada", ...dice };
     if (es === "misma" && p.sinDestino && !destino) return { falta: "destino" };     // ese gasto tampoco dice para qué fue
     return { hace: "ligar", con: es === "misma" ? p.id : es, ...dice };
@@ -227,6 +236,17 @@ export function revisarDicho(lista, dicho = {}) {
   return { ...t, hacer: t.nuevas + t.ligar + t.descartar + t.yaContadas, grupos };
 }
 
+// Lo contestado que todavía hace falta: de lo que sigue por meter (`hechas`: los folios que se acaban de meter) y con destinos que siguen
+// existiendo. La pantalla lo guarda en el aparato para que no se pierda a media lista; lo ya metido no contesta por las que lleguen después.
+export function dichoQueSigue(dicho, lista, { hechas = new Set(), ...data } = {}) {
+  const hay = valoresDe(data).add("ajena").add("despues"), r = {};
+  for (const g of [...lista.proveedores, ...lista.aparte]) {
+    const quedan = g.facturas.filter(f => !hechas.has(f.uuid)); if (!quedan.length) continue;
+    for (const k of [g.clave, ...quedan.map(f => f.uuid)]) { const { destino, ...mas } = dicho?.[k] || {}, x = { ...(hay.has(destino) ? { destino } : {}), ...mas }; if (Object.keys(x).length) r[k] = x; }
+  }
+  return r;
+}
+
 /* ════════════ 4 · METERLAS ════════════ */
 // El sobre de lo que se guarda: identificadores que salen del folio (o del documento) y no pisan a uno cancelado, y los documentos cerrados.
 function sobre({ egresos = [], creditos = [], eventos = [], quien, hoy, cuando, azar }) {
@@ -246,12 +266,13 @@ function conSusPagos(credito, pagos, { quien }) {
   return { credito: c, hechos, noCaben };
 }
 export function meterFacturas(lista, dicho, { egresos = [], creditos = [], proveedores = [], maquinaria = [], eventos = [], quien, hoy, cuando, azar, conFicha = true }) {
-  const b = sobre({ egresos, creditos, eventos, quien, hoy, cuando, azar }), por = new Map(egresos.map(e => [e.id, e])), ligados = new Set(), comprobantes = new Map(), ops = [], noEntraron = [], r = { metidas: 0, monto: 0, ligadas: 0, fiadas: 0, descartadas: 0, yaContadas: 0, abonos: { n: 0, monto: 0 } }; let fichas = proveedores;
+  const b = sobre({ egresos, creditos, eventos, quien, hoy, cuando, azar }), por = new Map(egresos.map(e => [e.id, e])), ligados = new Set(), comprobantes = new Map(), hechas = new Set(), ops = [], noEntraron = [], r = { metidas: 0, monto: 0, ligadas: 0, fiadas: 0, descartadas: 0, yaContadas: 0, abonos: { n: 0, monto: 0 } }; let fichas = proveedores;
   const loDijo = { clasificadoPor: { id: quien?.id || "", nombre: quien?.nombre || "", fecha: hoy } };
   for (const g of [...lista.proveedores, ...lista.aparte]) for (const f of g.facturas) {
     const d = loDicho(f, g, dicho); if (!d.hace) continue;
     const no = (dice) => noEntraron.push({ uuid: f.uuid, nombre: g.nombre, fecha: f.fecha, total: f.total, dice }), suDoc = f.docs.find(x => x.id === f.docId) || { id: f.docId, nombre: "" }, copias = f.docs.filter(x => x.id !== f.docId && abierto(x)), u = bajo(f.uuid);
     if (d.hace === "descartar" || d.hace === "ya_contada") {
+      hechas.add(f.uuid);
       const motivo = d.hace === "descartar" ? MOTIVO_AJENA : `Ya está contada en ${DONDE_YA_CUENTA[f.parecida.de]}: ${f.parecida.que || "sin concepto"}, ${fechaCorta(f.parecida.fecha)}`;
       for (const x of f.docs) if (x.estado !== "descartado") b.descarta(x, motivo); r[d.hace === "descartar" ? "descartadas" : "yaContadas"]++; continue;
     }
@@ -259,7 +280,7 @@ export function meterFacturas(lista, dicho, { egresos = [], creditos = [], prove
       const e = por.get(d.con); if (ligados.has(d.con)) { no("Ese gasto ya se ligó a otra factura."); continue; }
       const x = ligarFactura(f, e, { quien, fecha: hoy, criterio: f.candidatos.find(c => c.registro.id === d.con)?.criterio || "" }); if (!x.ok) { no(x.dice); continue; }
       const con = !destinoDeGasto(e) && d.destino ? conDestino({ ...e, ...x.cambio }, d.destino, { maquinaria }) : null;   // el que nadie había dicho para qué fue toma lo que se contestó
-      ligados.add(d.con); ops.push({ tipo: "upd", sec: "egresos", item: con?.ok ? { ...con.egreso, ...loDijo } : { ...e, ...x.cambio } }); r.ligadas++;
+      ligados.add(d.con); hechas.add(f.uuid); ops.push({ tipo: "upd", sec: "egresos", item: con?.ok ? { ...con.egreso, ...loDijo } : { ...e, ...x.cambio } }); r.ligadas++;
       for (const doc of [suDoc, ...copias]) b.cierra(doc, [{ sec: "egresos", id: d.con }]); continue;
     }
     if (f.fecha > hoy) { no("Su fecha todavía no ha llegado."); continue; }
@@ -267,9 +288,9 @@ export function meterFacturas(lista, dicho, { egresos = [], creditos = [], prove
     const id = b.nace(`eg-cfdi-${u}`), c = confirmarIncorporacion({ doc: { ...suDoc, estado: "" }, resultado: { propuestas: [{ destino: "egresos", accion: "agregar", llave: `uuid:${f.uuid}`, datos: { ...gastoDeFactura(f.resumen), monto: f.total, proveedor: g.nombre } }] }, ...b.sello, nuevoId: () => id });
     let egreso = { ...conDestino(c.registros[0].item, d.destino, { maquinaria }).egreso, ...loDijo };
     if (d.hace === "fiado") {
-      let credito, tipo = "add";
+      let credito, tipo = "add"; const deuda = f.deuda || (d.con && creditos.find(x => x.id === d.con));
       // La deuda que se quedó viva porque ya tenía abonos (se canceló sólo su gasto): es ésa, no otra.
-      if (f.deuda) { tipo = "upd"; egreso = { ...egreso, metodo: "credito", creditoId: f.deuda.id }; credito = { ...f.deuda, egresoId: id }; }
+      if (deuda) { tipo = "upd"; egreso = { ...egreso, metodo: "credito", creditoId: deuda.id }; credito = { ...deuda, egresoId: id, uuid: f.uuid }; }
       else {
         const q = gastoFiado(egreso, { proveedores: fichas, quien, hoy, conFicha, condiciones: `Factura ${f.folio || f.uuid.slice(0, 8)}, a crédito`, nuevoId: (p) => (p === "cr" ? b.nace(`cr-cfdi-${u}`) : `pv-cfdi-${bajo(f.emisor.rfc || corto(g.nombre)).replace(/[^a-z0-9]+/g, "-")}`), extra: { uuid: f.uuid, ...(f.folio ? { folio: f.folio } : {}) } });
         if (!q.ok) { no(q.dice); continue; }
@@ -280,11 +301,11 @@ export function meterFacturas(lista, dicho, { egresos = [], creditos = [], prove
       for (const x of p.hechos) { r.abonos.n++; r.abonos.monto = sumarDinero(r.abonos.monto, x.monto); junta(comprobantes, x.comprobante, credito.id); }
     }
     ops.push({ tipo: "add", sec: "egresos", item: egreso }); b.cierraCon(suDoc, c.eventos[0]); for (const x of copias) b.cierra(x, [{ sec: "egresos", id }]);
-    r.metidas++; r.monto = sumarDinero(r.monto, f.total);
+    hechas.add(f.uuid); r.metidas++; r.monto = sumarDinero(r.monto, f.total);
   }
   cerrarComprobantes(lista, comprobantes, b);
   const algo = r.metidas + r.ligadas + r.descartadas + r.yaContadas > 0;
-  return { ok: algo, dice: algo ? "" : noEntraron[0]?.dice || "No hay nada que meter: falta decir para qué fueron.", ops, eventos: b.eventos, ...r, noEntraron };
+  return { ok: algo, dice: algo ? "" : noEntraron[0]?.dice || "No hay nada que meter: falta decir para qué fueron.", ops, eventos: b.eventos, ...r, hechas, noEntraron };
 }
 // El comprobante de pago ya hizo lo suyo: sale de la bandeja, con las deudas que abonó.
 const cerrarComprobantes = (lista, comprobantes, b) => { for (const [u, ids] of comprobantes) for (const x of lista.docsDe.get(u) || []) if (abierto(x)) b.cierra(x, [...new Set(ids)].map(id => ({ sec: "creditos", id }))); };
@@ -324,6 +345,8 @@ export function facturasMetidas({ egresos = [], entradas_inv = [] } = {}) {
     return { clave, rfc: gastos[0].rfcEmisor || "", nombre: gastos.find(e => e.proveedor)?.proveedor || "Proveedor sin nombre", n: gastos.length, monto: S(gastos.map(e => e.monto)), valor: destinos.length === 1 ? destinos[0].valor : "", destinos, fijas: gastos.filter(e => atado(e, conEntrada)).length, gastos };
   }).sort((a, b) => b.monto - a.monto || a.nombre.localeCompare(b.nombre, "es"));
 }
+// Del histórico, lo que sigue siendo sólo consulta: la factura que ya es gasto se ve en Finanzas, no ahí.
+export function historicoSinMetidas(historico = [], egresos = []) { const ya = new Set(vivos(egresos).map(e => FOLIO(e.uuid)).filter(Boolean)); return historico.filter(h => !h.uuid || !ya.has(FOLIO(h.uuid))); }
 const nota = (fijas) => (fijas ? ` ${fijas} no se ${fijas === 1 ? "cambió: ya tiene" : "cambiaron: ya tienen"} su entrada en el almacén o ${fijas === 1 ? "nació" : "nacieron"} en otra pantalla.` : "");
 export function cambiarDestino(gastos, valor, { maquinaria = [], entradas_inv = [], quien, hoy }) {
   const conEntrada = conSuEntrada(entradas_inv), ops = []; let fijas = 0;

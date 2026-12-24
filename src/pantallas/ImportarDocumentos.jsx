@@ -14,6 +14,8 @@ import { fuentesPorDia, cotejar } from "../cotejo.js";
 import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "../cruceSat.js";
 import { fmt, fmtN, mesEnPalabras, fechaCorta } from "../calculos";
 import { aguinaldoPorRegistrar } from "../partes/aguinaldo.jsx";
+import { Facturas, FacturasPorMeter } from "../partes/facturas.jsx";
+import { facturasPorMeter, dichoQueSigue, leFaltaLectura, historicoSinMetidas } from "../facturasDeUnJalon.js";
 import RayaAlCosto from "./RayaAlCosto.jsx";
 import ListaDeNomina from "./ListaDeNomina.jsx";
 import { renglonesDelHistorico, archivosPorCompletar, CLASE_HISTORICA, cuentaEnElRancho } from "../historicoLotes.js";
@@ -245,7 +247,7 @@ function DescargaSat({ hoy, recibir, ocupado, irABandeja }) {
 // en cruceSat.js; aquí sólo se enseñan y lo único que se guarda es lo que una persona dice: «es este gasto» o «no tiene factura».
 const Renglon = ({ children }) => <div style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}>{children}</div>;
 const corto = (uuid) => String(uuid || "").slice(0, 8);
-function CruceConLoCapturado({ data, upd, session, docs, inicio, irABandeja }) {
+function CruceConLoCapturado({ data, upd, session, docs, inicio, irAFacturas }) {
   const rfcsPropios = (data.titulares || []).map(t => t.rfc).filter(Boolean);
   const meses = useMemo(() => mesesConMovimiento({ documentos: docs, egresos: data.egresos, ingresos: data.ingresos }), [docs, data.egresos, data.ingresos]);
   const [mes, setMes] = useState(null);
@@ -302,8 +304,8 @@ function CruceConLoCapturado({ data, upd, session, docs, inicio, irABandeja }) {
       {posibles("recibidas", r.recibidas.posibles, "este gasto")}
       {r.recibidas.sinGasto.map(s => <Renglon key={s.factura.uuid}>
         <div className="text-sm"><b>{deFactura(s.factura)}</b></div>
-        <div className="text-xs text-muted">Factura {corto(s.factura.uuid)}…{s.factura.concepto ? ` · ${s.factura.concepto}` : ""} · {s.porIncorporar ? "no hay ningún gasto capturado que cuadre; está en la bandeja por confirmar" : "no hay ningún gasto capturado que cuadre"}</div>
-        {s.porIncorporar && <button className="btn-ghost" style={{ marginTop: 4 }} onClick={irABandeja}>Confirmarla en la bandeja</button>}
+        <div className="text-xs text-muted">Factura {corto(s.factura.uuid)}…{s.factura.concepto ? ` · ${s.factura.concepto}` : ""} · {s.porIncorporar ? "no hay ningún gasto capturado que cuadre; está por meter" : "no hay ningún gasto capturado que cuadre"}</div>
+        {s.porIncorporar && <button className="btn-ghost" style={{ marginTop: 4 }} onClick={irAFacturas}>Meterla en Facturas</button>}
       </Renglon>)}
       {r.recibidas.sinGasto.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Sin gasto capturado: {fmt(t.sinGastoMonto)}. Puede ser algo que nadie capturó, algo personal o algo que no es del rancho: si es así, descártala en la bandeja con su porqué.</div>}
     </div>}
@@ -362,7 +364,8 @@ function NotaDelDocumento({ doc, guardar }) {
   </div>);
 }
 
-function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn = "" }) {
+const CONTESTADO = "facturas-contestado";   // lo contestado en «Facturas» que todavía no se mete, en este aparato
+function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon, abrirEn = "" }) {
   const hoy = today(), quien = quienDe(session);
   const docs = useMemo(() => bandejaDe(data.eventos), [data.eventos]);
   const historico = useMemo(() => historicoDe(data.eventos), [data.eventos]);
@@ -385,6 +388,14 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
   const [avance, setAvance] = useState(null);          // { total, hechas, actual }
   const [aviso, setAviso] = useState([]);
   const porAguinaldo = useMemo(() => aguinaldoPorRegistrar(data), [data]);   // lo que trae la hoja y nadie ha registrado
+  // Las facturas por meter, juntas por proveedor (facturasDeUnJalon.js). Mientras se lee un montón no se recalcula con cada archivo.
+  const { egresos, creditos, proveedores, titulares, cajaRaya, cajachica, compras, entradas_inv, parcelas, cultivos, maquinaria } = data, leyendo = !!avance;
+  const facturas = useMemo(() => (leyendo ? null : facturasPorMeter({ documentos: docs, egresos, creditos, proveedores, titulares, cajaRaya, cajachica, compras, entradas_inv, parcelas, cultivos, maquinaria })), [leyendo, docs, egresos, creditos, proveedores, titulares, cajaRaya, cajachica, compras, entradas_inv, parcelas, cultivos, maquinaria]);
+  const [dichoFacturas, setDichoFacturas] = useState(null);      // null: todavía no se busca lo que quedó contestado en este aparato
+  const contestar = useCallback((f) => setDichoFacturas(d => f(d || {})), []), irAFacturas = () => { setAbierto(null); setTab("facturas"); window.scrollTo(0, 0); };
+  useEffect(() => { let vivo = true; leerPropuesta(LLAVES.importacion, CONTESTADO).then(x => { if (vivo) setDichoFacturas(y => y || x || {}); }); return () => { vivo = false; }; }, []);
+  useEffect(() => { if (dichoFacturas) guardarPropuesta(LLAVES.importacion, CONTESTADO, dichoFacturas); }, [dichoFacturas]);
+  const contestado = useMemo(() => (facturas ? dichoQueSigue(dichoFacturas, facturas, { parcelas, cultivos, maquinaria }) : {}), [dichoFacturas, facturas, parcelas, cultivos, maquinaria]);
   const [abierto, setAbierto] = useState(null);        // { doc, resultado, marcadas:Set, falta }
   const [ensena, setEnsena] = useState(null);          // { hoja, clase, mapa } — decir qué es una hoja
   const [motivo, setMotivo] = useState("");
@@ -430,7 +441,8 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
         const ya = vistos.find(d => d.huella === a.huella);
         // Ya estaba metido, pero la app ahora le lee algo más (la caja y el aguinaldo de la bitácora): entra lo que faltaba.
         if (ya?.estado === "incorporado" && archivosPorCompletar(datosRef.current.eventos).some(x => x.docId === ya.id)) { const { _bytes: _b2, ...limpioIn } = a; notas.push(completarCon(ya, limpioIn)); continue; }
-        if (!ya || !["descartado", "error", "por_revisar", "recibido"].includes(ya.estado)) { repetidos++; continue; }
+        // O se leyó antes de que la app supiera sacarle todo (los pagos de un comprobante de pago): se lee otra vez, sin meterlo de nuevo.
+        if (!ya || !(["descartado", "error", "por_revisar", "recibido"].includes(ya.estado) || leFaltaLectura(ya))) { repetidos++; continue; }
         const { _bytes: _b, ...limpioYa } = a; const otra = await leerYAnotar(ya, limpioYa, vistos); releidos++;
         if (otra.res?.envios) conEnvios = { ...ya, estado: otra.estado };
         continue;
@@ -446,7 +458,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
       if (leido.res?.envios) conEnvios = { ...doc, estado: leido.estado };
     }
     if (repetidos) notas.unshift(`${repetidos} archivo(s) ya se habían recibido antes: no se recibieron otra vez (están en la lista).`);
-    if (releidos) notas.unshift(`${releidos} archivo(s) ya se habían subido y no se habían reconocido: se volvieron a leer.`);
+    if (releidos) notas.unshift(`${releidos} archivo(s) ya se habían subido y no se habían leído completos: se volvieron a leer.`);
     if (sinOriginal) notas.push(`Este aparato no deja guardar archivos (¿modo privado?): de ${sinOriginal} documento(s) se guardó lo leído, pero no el original.`);
     setAviso(notas); setAvance(null); trabajando.current = false; setFiltro("atender");
     // Los envíos de una cosecha no se incorporan aquí: se abre su ventana, que dice a dónde van y los lleva.
@@ -607,12 +619,12 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
   const lista = docs.filter(d => !FILTROS[filtro] || FILTROS[filtro].includes(d.estado));
   const colorDe = (e) => ({ propuesto: "var(--accent)", incorporado: "var(--safe)", por_revisar: "var(--gold)", necesita_lectura: "var(--gold)", error: "var(--red)" })[e] || "var(--muted)";
   const pendientesDeLeer = docs.filter(d => d.estado === "recibido"), conError = docs.filter(d => d.estado === "error");
-  const rh = resumenDelHistorico(historico), mesesH = [...new Set(rh.map(x => x.mes))].sort().reverse();
+  const rh = resumenDelHistorico(historicoSinMetidas(historico, egresos)), mesesH = [...new Set(rh.map(x => x.mes))].sort().reverse();
   const soltar = (ev) => { ev.preventDefault(); if (ev.dataTransfer?.files?.length) recibir(ev.dataTransfer.files); };
   return (
     <div className="section-pad">
       <div className="flex-b mb-3"><div className="font-syne font-bold" style={{ fontSize: 18 }}>Importar documentos</div>{onClose && <button className="btn-ghost" onClick={onClose}>Cerrar</button>}</div>
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10 }}>{[["bandeja", `Bandeja${res.porAtender ? ` (${res.porAtender})` : ""}`], ...(session.role === "admin" ? [["sat", "Del SAT"], ["cruce", "Cruce con lo capturado"]] : []), ["ia", "Lectura con IA"], ["claves", "Claves de las rayas"], ["costo", "De la raya al costo"], ["historico", "Histórico"], ["como", "Qué lee y qué no"]].map(([k, t]) => <button key={k} className={`tab-pill${tab === k ? " active" : ""}`} onClick={() => setTab(k)}>{t}</button>)}</div>
+      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10 }}>{[["bandeja", `Bandeja${res.porAtender ? ` (${res.porAtender})` : ""}`], ["facturas", `Facturas${facturas?.n ? ` (${facturas.n})` : ""}`], ...(session.role === "admin" ? [["sat", "Del SAT"], ["cruce", "Cruce con lo capturado"]] : []), ["ia", "Lectura con IA"], ["claves", "Claves de las rayas"], ["costo", "De la raya al costo"], ["historico", "Histórico"], ["como", "Qué lee y qué no"]].map(([k, t]) => <button key={k} className={`tab-pill${tab === k ? " active" : ""}`} onClick={() => setTab(k)}>{t}</button>)}</div>
 
       {tab === "bandeja" && <>
         <div className="card" onDragOver={e => e.preventDefault()} onDrop={soltar} style={{ borderStyle: "dashed" }}>
@@ -623,8 +635,8 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
           <div className="acc-row"><button disabled={!!avance} onClick={() => archivosRef.current?.click()}>Escoger archivos</button><button disabled={!!avance} onClick={() => carpetaRef.current?.click()}>Escoger una carpeta</button></div>
           {avance && <div style={{ marginTop: 10 }}><div className="text-sm">Leyendo {avance.hechas + 1} de {avance.total}: {avance.actual}</div><div className="progress"><div className="progress-fill green" style={{ width: `${Math.round(avance.hechas / avance.total * 100)}%` }} /></div><div className="text-xs text-muted" style={{ marginTop: 4 }}>Si se cierra la app a la mitad, lo ya recibido no se pierde: al volver se sigue con lo que falte.</div></div>}
           {!ini.sabido && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}>Falta señal para saber la fecha de inicio de operaciones. Sin ella no se puede separar lo histórico de lo de hoy.</div>}
-          {ini.sabido && !ini.inicio && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}>Todavía no se declara la fecha de inicio de operaciones (se declara en Arranque). Mientras tanto, TODO lo que se importe entra como histórico: sirve para consultar y comparar, y no crea gastos, pagos ni existencias.</div>}
-          {ini.sabido && ini.inicio && <div className="text-xs text-muted" style={{ marginTop: 8 }}>La operación arrancó el {ini.inicio}. Lo anterior a esa fecha entra como histórico (no crea nada de hoy); lo posterior se propone como gasto por confirmar.</div>}
+          {ini.sabido && !ini.inicio && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}>Las facturas se meten en "Facturas": cuentan como gasto en su fecha, sean de cuando sean. Lo demás, mientras no se declare la fecha de inicio de operaciones (en Arranque), entra como histórico; de ahí sólo cuenta la raya.</div>}
+          {ini.sabido && ini.inicio && <div className="text-xs text-muted" style={{ marginTop: 8 }}>La operación arrancó el {ini.inicio}. Las facturas se meten en "Facturas": cuentan como gasto en su fecha, sean de antes o de después. De lo demás, lo anterior entra como histórico (sólo cuenta la raya) y lo posterior se propone como gasto por confirmar.</div>}
           {aviso.map((a, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginTop: 6 }}>{a}</div>)}
           {candidatos.length > 0 && !avance && <div className="text-xs text-muted" style={{ marginTop: 8 }}>{candidatos.length} documento(s) no se pudieron leer gratis (fotos, escaneos u hojas desordenadas). Se pueden leer con IA, uno por uno o todos, en la pestaña «Lectura con IA».</div>}
           {(pendientesDeLeer.length > 0 || conError.length > 0) && !avance && <div className="acc-row" style={{ marginTop: 8 }}>
@@ -632,6 +644,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
             {conError.length > 0 && <button onClick={() => releerVarios(conError)}>Reintentar los {conError.length} que fallaron</button>}
           </div>}
         </div>
+        <FacturasPorMeter lista={facturas} onIr={irAFacturas} />
         {porCompletar.map(x => { const d = docs.find(y => y.id === x.docId); return d && <div key={x.docId} className="card" style={{ borderColor: "var(--accent)" }} aria-label={`Falta meter de ${d.nombre}`}>
           <div className="text-sm"><b>A «{d.nombre}» la app ya le lee más cosas:</b> la caja de cada semana (lo que entró, lo que se pagó de ahí y lo que se prestó) y el aguinaldo que se dio. Entra sólo eso; lo que ya estaba no se repite.</div>
           <button className="btn btn-accent" style={{ width: "100%", marginTop: 8 }} disabled={!!avance} onClick={() => completar(d)}>Meter lo que falta</button>
@@ -651,8 +664,10 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
         </div>
       </>}
 
+      {tab === "facturas" && (facturas ? <Facturas data={data} docs={docs} lista={facturas} dicho={contestado} setDicho={contestar} add={add} upd={upd} anotar={anotar} session={session} ocupado={!!avance} onReleer={releerVarios} onCerrar={(id) => olvidarPropuesta(LLAVES.importacion, id)} />
+        : <div className="card"><div className="text-sm" role="status">Leyendo {avance.hechas + 1} de {avance.total}: {avance.actual}</div></div>)}
       {tab === "sat" && session.role === "admin" && <DescargaSat hoy={hoy} recibir={recibir} ocupado={!!avance} irABandeja={() => { setTab("bandeja"); setFiltro("atender"); }} />}
-      {tab === "cruce" && session.role === "admin" && <CruceConLoCapturado data={data} upd={upd} session={session} docs={docs} inicio={ini.inicio} irABandeja={() => { setTab("bandeja"); setFiltro("atender"); }} />}
+      {tab === "cruce" && session.role === "admin" && <CruceConLoCapturado data={data} upd={upd} session={session} docs={docs} inicio={ini.inicio} irAFacturas={irAFacturas} />}
       {tab === "ia" && <>
         <div className="card" style={{ borderColor: pe.agotado ? "var(--red)" : undefined }}>
           <div className="card-title">Presupuesto de la lectura con IA</div>
@@ -763,7 +778,8 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
         <div className="text-sm" style={{ marginBottom: 8 }}><b>Con IA, sólo si tú lo pides:</b> fotos, tickets, escaneos y hojas desordenadas que los lectores gratuitos no pudieron. Cada lectura cuesta (fracciones de centavo de dólar con el nivel económico) y sale de un presupuesto con tope; el documento viaja al servidor de la IA para leerse. Lo que lea entra por el mismo camino: propuesta, comparación contra el original y tu confirmación.</div>
         <div className="text-sm" style={{ marginBottom: 8 }}><b>No adivina:</b> un renglón sin fecha o sin importe legible no se inventa: se dice cuál es. De una factura en PDF no saca el total (por eso pide su XML). Una hoja que no reconoce te pregunta qué es y cuáles son sus columnas, y lo aprende para la siguiente.</div>
         <div className="text-sm" style={{ marginBottom: 8 }}><b>No duplica:</b> el mismo archivo no se recibe dos veces; la misma factura (mismo folio fiscal) tampoco, aunque llegue como XML y como PDF; y un renglón igual a algo ya registrado no se propone otra vez.</div>
-        <div className="text-sm"><b>Nunca crea solo:</b> pagos al personal, préstamos, deudas, existencias del almacén ni actividades. Lo anterior al arranque entra al histórico; de lo posterior sólo propone gastos, y personas y proveedores para el catálogo, y espera tu sí.</div>
+        <div className="text-sm" style={{ marginBottom: 8 }}><b>Las facturas se meten juntas</b> en "Facturas": por proveedor dices para qué fueron y cada una entra como gasto en su fecha, sea de antes o de después del arranque. La que es a crédito queda también en Deudas, con los pagos que digan sus comprobantes.</div>
+        <div className="text-sm"><b>Nunca crea solo:</b> pagos al personal, préstamos, existencias del almacén ni actividades. De lo demás, lo anterior al arranque entra al histórico; de lo posterior sólo propone gastos, y personas y proveedores para el catálogo, y espera tu sí.</div>
       </div>}
 
       {abierto && <div className="modal-overlay" onClick={() => setAbierto(null)}><div className="modal-sheet" onClick={e => e.stopPropagation()}>
@@ -773,6 +789,9 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
         <NotaDelDocumento doc={docs.find(x => x.id === abierto.doc.id) || abierto.doc} guardar={(texto) => { const r = anotarDocumento({ doc: abierto.doc, texto, ...sello() }); if (r.ok) add("eventos", r.evento); return r; }} />
         {(abierto.resultado?.excepciones || abierto.doc.excepciones || []).map((x, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginBottom: 6 }}>{x}</div>)}
         {abierto.doc.estado === "propuesto" && !abierto.resultado && <div className="text-sm" style={{ color: "var(--gold)" }}>Las propuestas de este documento se quedaron en el aparato donde se subió. Ábrelo ahí, o vuelve a leerlo aquí.</div>}
+        {facturas?.proveedores.some(g => g.facturas.some(f => f.docs.some(d => d.id === abierto.doc.id))) && <div className="card" style={{ borderColor: "var(--accent)" }}>
+          <div className="text-sm">Esta factura está por meter. En "Facturas" se dice para qué fue, junto con las demás de ese proveedor, y cuenta como gasto en su fecha.</div>
+          <button className="btn btn-accent" style={{ width: "100%", marginTop: 8 }} onClick={irAFacturas}>Ir a Facturas</button></div>}
         {abierto.resultado && ["propuesto", "por_revisar"].includes(abierto.doc.estado) && <>
           {abierto.resultado.envios && (() => { const e = abierto.resultado.envios, r = resumenDeEnvios(e.envios); return <div className="card" style={{ borderColor: "var(--accent)" }} aria-label="Envíos de una cosecha">
             <div className="text-sm"><b>{e.titulo || "Envíos de una cosecha"}</b>: {r.envios} envío(s), {fmtN(r.kg)} kg{r.importe ? `, ${fmt(r.importe)}` : ""}.</div>

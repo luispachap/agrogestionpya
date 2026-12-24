@@ -13,7 +13,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   no duplica (huella del archivo, folio fiscal, y renglón por fecha+importe+
   contraparte); **lo anterior al inicio de operaciones va al HISTÓRICO**
   (`historico_lote`) y no crea gastos, pagos, deudas ni existencias — y sin
-  fecha de inicio declarada, TODO es histórico; **nunca crea pagos al personal
+  fecha de inicio declarada, TODO es histórico (las FACTURAS se meten aparte, en
+  su fecha: ver «Las facturas de un jalón»); **nunca crea pagos al personal
   ni actividades**; de lo posterior sólo propone gastos y altas de catálogo.
   La bandeja son eventos (`doc_recibido`, `doc_leido`, `doc_incorporado`,
   `doc_descartado`, `hoja_aprendida`); las propuestas sin confirmar viven sólo
@@ -335,3 +336,30 @@ se rompe y el estado no entra. La aritmética atrapa lo que el ojo no.
   preguntar. **Lo que la persona dice vale como escrito**: manda sobre «el hilo y las estacas son de los tomates». Y lo escrito en la hoja no
   se pierde: «general» no le quita su cultivo a un día que lo trae, y un día que dice otro cultivo no se va a la parcela que se dijo.
   Recorrido: `auditoria_donde_trabajaron`.
+- **LAS FACTURAS DE UN JALÓN (`src/facturasDeUnJalon.js`, `partes/facturas.jsx`; 24 dic).** Importar documentos → «Facturas», y una tarjeta en
+  la bandeja. **Por qué:** quien sube el ZIP con los XML del año tenía que abrir y confirmar cada uno (300 facturas, 600 toques) y, sin fecha de
+  inicio declarada, todas se iban al histórico, que es sólo consulta: el costo del año traía pura nómina y ni un gasto de fertilizante, diésel o
+  luz. Ahora salen POR PROVEEDOR, de más dinero a menos; un menú dice para qué fue lo suyo (una parcela, un cultivo, el almacén, uso general, una
+  máquina, no es del rancho) y con un botón entran todas. **Qué no se rompe:**
+  - Cada una entra EN SU FECHA, sea de antes o de después del inicio; también la que ya se había mandado al histórico (documento incorporado sin
+    gasto: ahí no cuenta) y la de un gasto que alguien canceló.
+  - **No se adivina.** Lo que no se contesta se queda pendiente. «Como la vez pasada» (lo último que se dijo de ese proveedor en un gasto que
+    cuenta, por RFC o por nombre) es PROPUESTA, se ve que lo es y vale hasta tocar Meter. Lo que está a nombre de un RFC que no es de los
+    titulares va aparte y sin proponer. Lo contestado a medias se guarda en el aparato (`dichoQueSigue`).
+  - **A crédito (PPD) el dinero no ha salido:** gasto y deuda juntos (`gastoFiado`). Del comprobante de pago (CFDI tipo P: `pagosDelComprobante`,
+    `Pago` → `DoctoRelacionado`) salen los abonos (`abonarDeuda`), en su fecha; el que llega después de su factura sale en «pagos por anotar». El que
+    ya se abonó a mano (mismo importe, siete días) no se repite, y el que no cabe en lo que se debe se dice. Sin comprobante se pregunta si ya se pagó.
+  - **Nada dos veces.** Una por folio fiscal, venga en los archivos que venga. Todo identificador sale del folio (`eg-cfdi-…`, `cr-cfdi-…`,
+    `ab-cfdi-<comprobante>-<renglón>`): dos teléfonos sin señal la meten una vez; sólo después de cancelar una nace la `-v2`. Si parece un gasto ya
+    capturado sin folio (mismo importe, siete días) se LIGA a ése (`candidatosPara`, `ligarFactura`); va marcado de entrada sólo si es uno, el
+    nombre coincide y no cuadra con otra factura. Si parece algo que ya cuenta por otro lado (la caja de la raya, una compra del personal, una
+    entrada al almacén) se avisa y no entra hasta que alguien diga si es lo mismo.
+  - No entran, y se dice cuántas y por cuánto: notas de crédito, otra moneda, lo que emitió el rancho, recibos de nómina y lo que un titular le
+    factura a otro (es dinero que cambia de bolsa).
+  - **Corregir:** «Ya metidas» cambia de destino todos los gastos con factura de un proveedor a la vez, sin tocar importe ni fecha (`cambiarDestino`);
+    el que ya tiene su entrada en el almacén o nació en otra pantalla se corrige allá. «No es del rancho» cancela su gasto (y su deuda, si los abonos
+    salieron sólo de sus comprobantes) y descarta la factura con ese motivo; se puede regresar.
+  - No hay otra forma de guardar: el gasto lo arma `confirmarIncorporacion` con `gastoDeFactura`, igual que al confirmar una por una. La lista se
+    arma de un paso con índices (`Map`), no renglón por renglón: hay prueba con 400 facturas y 3,000 gastos.
+  Un XML leído antes del 24 dic no trae los pagos de su comprobante: se dice y se vuelve a leer de un toque (`leFaltaLectura`), sin reabrir lo ya
+  metido. Pruebas: `facturasDeUnJalon.test.js` (34) y el recorrido `auditoria_facturas`.

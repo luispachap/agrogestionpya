@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { leerCfdi, proponer, recibirDocumento, anotarLectura, confirmarIncorporacion, bandejaDe, historicoDe } from "./importacion.js";
-import { facturasPorMeter, revisarDicho, loDicho, meterFacturas, dichoDeLoMetido, facturasMetidas, cambiarDestino, noSonDelRancho, regresarDescartadas, anotarPagos, conDestino, destinoDeGasto, menuDeDestinos, MOTIVO_AJENA } from "./facturasDeUnJalon.js";
+import { facturasPorMeter, revisarDicho, loDicho, meterFacturas, dichoDeLoMetido, facturasMetidas, cambiarDestino, noSonDelRancho, regresarDescartadas, anotarPagos, conDestino, destinoDeGasto, menuDeDestinos, dichoQueSigue, leFaltaLectura, historicoSinMetidas, MOTIVO_AJENA } from "./facturasDeUnJalon.js";
 import { normalizeData } from "./normalizar.js";
 import { resultadoDe, costoDe, flujoDe, dineroDe } from "./cuentas.js";
 import { registrosDe } from "./ciclosDelRancho.js";
@@ -155,6 +155,7 @@ test("un_pago_que_ya_se_abono_a_mano_o_que_no_cabe_en_la_deuda_no_se_anota_otra_
   const credito = (abonos, monto = 1000) => ({ id: "cr1", concepto: "Urea", proveedor: "Fertilizantes", monto, fecha: "2026-03-10", abonos, estado: "activo", recibido: "cosas", formaPago: "dinero", egresoId: "e1" }), egreso = { id: "e1", fecha: "2026-03-10", monto: 1000, uuid: U(1), metodo: "credito", creditoId: "cr1", concepto: "Urea", categoria: "otro" };
   const con = (abonos, monto) => lista(subir(rancho({ egresos: [egreso], creditos: [credito(abonos, monto)] }), { n: 50, pagos: [{ fecha: "2026-05-01", de: [[U(1), 600]] }] })).pagos;
   assert.equal(con([]).porAnotar.length, 1); assert.equal(con([{ id: "a", fecha: "2026-05-04", monto: 600 }]).porAnotar.length, 0, "mismo importe, a tres días: es el mismo"); assert.equal(con([{ id: "a", fecha: "2026-07-04", monto: 600 }]).porAnotar.length, 0, "y éste ya no cabe: se deben 400"); assert.equal(con([{ id: "a", fecha: "2026-07-04", monto: 600 }]).noCaben.length, 1); assert.equal(con([{ id: "a", fecha: "2026-07-04", monto: 300 }]).porAnotar.length, 1);
+  assert.deepEqual([con([{ id: "a", fecha: "2026-07-04", monto: 1000 }]).porAnotar.length, con([{ id: "a", fecha: "2026-07-04", monto: 1000 }]).noCaben.length], [0, 0], "ya se debe cero: el comprobante sólo lo confirma, no hay qué revisar");
   // De un gasto que se capturó como pagado, su comprobante no vuelve a sacar el dinero.
   const pagado = lista(subir(rancho({ egresos: [{ ...egreso, metodo: "transferencia", creditoId: undefined }] }), { n: 50, pagos: [{ fecha: "2026-05-01", de: [[U(1), 600]] }] })).pagos; assert.deepEqual([pagado.porAnotar.length, pagado.sinFactura.n], [0, 0]);
 });
@@ -196,6 +197,17 @@ test("un_gasto_capturado_tapa_una_sola_factura_aunque_haya_varias_iguales", () =
   const r = meter(d, { [clave(FERTI)]: { destino: "general", mismas: true } }); assert.deepEqual([r.metidas, r.ligadas, gastos(d).length], [2, 1, 3]);
   // Y si por error se le dice a dos facturas el mismo gasto, la segunda no entra y se dice.
   const x = subir(rancho({ egresos: [{ id: "e1", fecha: "2026-03-11", monto: 1000, concepto: "Fertilizantes", categoria: "servicios" }] }), { n: 1 }, { n: 2, fecha: "2026-03-11" }), rr = meter(x, { [clave(FERTI)]: { destino: "general" }, [U(1)]: { es: "e1" }, [U(2)]: { es: "e1" } }); assert.deepEqual([rr.ligadas, rr.noEntraron.length], [1, 1]); assert.match(rr.noEntraron[0].dice, /ya se ligó a otra/);
+});
+
+test("una_deuda_capturada_a_mano_que_se_quedo_sin_su_gasto_no_se_hace_dos_veces", () => {
+  // La anotaron en Deudas y su gasto se canceló (para meterlo con su factura), pero ya tenía un abono: se quedó viva. La factura es ese gasto.
+  const con = (mas) => subir(rancho({ creditos: [{ id: "cr-mano", concepto: "Urea fiada", proveedor: "Fertilizantes Inventados", monto: 1000, fecha: "2026-03-08", abonos: [{ id: "a1", fecha: "2026-04-01", monto: 400 }], estado: "activo", recibido: "cosas", formaPago: "dinero", egresoId: "ya-no-cuenta", ...mas }] }), { n: 1 });
+  const d = con(), f = lista(d).proveedores[0].facturas[0]; assert.deepEqual([f.parecida.de, f.parecida.id, f.parecida.fecha, f.parecida.que], ["deuda", "cr-mano", "2026-03-08", "Urea fiada"]); assert.equal(meter(d, todo).ok, false, "aunque diga de contado, pregunta: si ya se debe, ese dinero no ha salido");
+  assert.deepEqual(revisarDicho(lista(d), { [clave(FERTI)]: { mismas: true } }).faltaDestino, 1, "es la misma deuda, pero falta decir para qué fue el gasto");
+  const r = meter(d, { [clave(FERTI)]: { destino: "cultivo:Ajo", mismas: true } }); assert.deepEqual([r.metidas, r.fiadas, gastos(d).length, deudas(d).length], [1, 1, 1, 1]); const [e] = gastos(d), [c] = deudas(d);
+  assert.deepEqual([c.id, c.egresoId, c.uuid, c.abonos.length, e.creditoId, e.metodo, saldoCredito(c).saldo], ["cr-mano", e.id, U(1), 1, "cr-mano", "credito", 600]); const x = cuentas(d); assert.deepEqual([x.costo, x.sale, x.debe], [1000, 400, 600]);
+  const o = con(); meter(o, { [clave(FERTI)]: { destino: "general", mismas: false } }); assert.deepEqual([gastos(o)[0].metodo, deudas(o).length], ["transferencia", 1], "si es otra, entra como dice la factura y la deuda se queda como estaba");
+  assert.equal(lista(con({ recibido: "dinero" })).proveedores[0].facturas[0].parecida, null, "un préstamo de dinero no es una compra"); assert.equal(lista(con({ fecha: "2026-01-08" })).proveedores[0].facturas[0].parecida, null);
 });
 
 test("lo_que_parece_pagado_de_la_caja_de_la_raya_se_avisa_y_no_entra_hasta_que_se_diga", () => {
@@ -302,4 +314,28 @@ test("lo_dicho_de_una_factura_manda_sobre_lo_de_su_proveedor", () => {
   const f = { uuid: U(1), credito: false, pagos: [], parecida: null, total: 10 }, g = { clave: "g", propuesto: { valor: "general" }, facturas: [f] };
   assert.deepEqual([loDicho(f, g, {}).destino, loDicho(f, g, { g: { destino: "almacen" } }).destino, loDicho(f, g, { g: { destino: "almacen" }, [U(1)]: { destino: "cultivo:Ajo" } }).destino], ["general", "almacen", "cultivo:Ajo"]);
   assert.equal(loDicho(f, { ...g, propuesto: null }, {}).falta, "destino"); assert.equal(loDicho(f, g, { g: { destino: "despues" } }).falta, "despues"); assert.equal(claseDeInsumo({ categoria: "insumos", destinoInsumo: "general" }), "general");
+});
+
+/* ════════════ LO CONTESTADO A MEDIAS ════════════ */
+test("lo_contestado_que_no_se_metio_no_se_pierde_y_lo_ya_metido_no_contesta_por_las_que_lleguen_despues", () => {
+  const d = subir(rancho(), { n: 1 }, { n: 2, total: 50 }, { n: 3, de: GASO }, { n: 4, de: LUZ, metodo: "PPD" }), l = lista(d), dicho = { [clave(FERTI)]: { destino: "cultivo:Ajo" }, [U(2)]: { destino: "despues" }, [clave(GASO)]: { destino: "general" }, [clave(LUZ)]: { destino: "general" } };
+  const r = meterFacturas(l, dicho, { ...d, quien: QUIEN, hoy: HOY, cuando: CUANDO, azar: az() }); assert.equal(r.metidas, 2); assert.deepEqual([...r.hechas].sort(), [U(1), U(3)]);
+  // Quedan: la que se dejó para después (con lo que se dijo de su proveedor) y la que espera que digan si ya se pagó. De la gasolinera, nada.
+  assert.deepEqual(dichoQueSigue(dicho, l, { ...d, hechas: r.hechas }), { [clave(FERTI)]: { destino: "cultivo:Ajo" }, [U(2)]: { destino: "despues" }, [clave(LUZ)]: { destino: "general" } });
+  // Al volver a abrir: lo que ya no está por meter y lo que apunta a algo que ya no existe no se toma. Lo demás de esa respuesta, sí.
+  guarda(d, r); const viejo = { ...dicho, [clave(LUZ)]: { destino: "parcela:se-borro", pagadas: true }, "rfc:NADIE": { destino: "general" } };
+  assert.deepEqual(dichoQueSigue(viejo, lista(d), d), { [clave(FERTI)]: { destino: "cultivo:Ajo" }, [U(2)]: { destino: "despues" }, [clave(LUZ)]: { pagadas: true } }); assert.deepEqual(dichoQueSigue(null, lista(d), d), {});
+});
+
+test("a_un_archivo_que_ya_se_leyo_completo_no_se_le_pide_leerlo_otra_vez", () => {
+  const doc = (mas) => ({ formato: "xml", estado: "incorporado", uuid: U(1), cfdi: { uuid: U(1), tipo: "ingreso" }, ...mas });
+  assert.equal(leFaltaLectura(doc()), false); assert.equal(leFaltaLectura(doc({ cfdi: null })), true); assert.equal(leFaltaLectura(doc({ cfdi: { tipo: "pago" } })), true, "un comprobante de pago leído cuando la app no sabía sacarle sus pagos"); assert.equal(leFaltaLectura(doc({ cfdi: { tipo: "pago", pagos: [] } })), false);
+  assert.equal(leFaltaLectura(doc({ cfdi: null, estado: "descartado" })), false); assert.equal(leFaltaLectura(doc({ cfdi: null, formato: "pdf" })), false);
+});
+
+test("en_el_historico_ya_no_sale_como_solo_consulta_la_factura_que_ya_es_gasto", () => {
+  const d = subir(rancho(), { n: 1, alHistorico: true }, { n: 2, alHistorico: true, total: 50, de: GASO }); assert.equal(historicoSinMetidas(historicoDe(d.eventos), d.egresos).length, 2); meter(d, { [clave(FERTI)]: { destino: "general" } });
+  assert.deepEqual(historicoSinMetidas(historicoDe(d.eventos), d.egresos).map(h => h.uuid), [U(2)]); assert.equal(historicoDe(d.eventos).length, 2, "lo que trajo el archivo no se toca");
+  d.egresos = d.egresos.map(e => marcarCancelado(e, { motivo: "me equivoqué", quien: "X", cuando: CUANDO })); assert.equal(historicoSinMetidas(historicoDe(d.eventos), d.egresos).length, 2, "si se cancela el gasto, vuelve");
+  assert.equal(historicoSinMetidas([{ clase: "raya", monto: 1 }], d.egresos).length, 1, "lo que no es factura no se toca");
 });
