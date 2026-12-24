@@ -101,7 +101,7 @@ export const OPERACIONES_DE_PAQUETE = {
       const { id, ya } = x.propio("egresos", "eg"); if (ya) return { dice, ya: true }; if (c.fecha > x.hoy) return { no: "Ese día todavía no ha llegado." };
       if (uuid && vivos(x.w.egresos || []).some(e => folioFiscal(e.uuid) === uuid)) return { dice: `${dice} Esa factura ya estaba capturada.`, ya: true };
       const egreso = { id, fecha: c.fecha, concepto: c.concepto, categoria: c.categoria, monto: c.monto, proveedor: c.proveedor || "", metodo: c.pago || "", parcelaId: parcela.x?.id || null, vehiculoId: maquina.x?.id || null, ...(c.categoria === "insumos" && c.destino ? { destinoInsumo: c.destino } : {}), ...(cultivo.x ? { cultivo: cultivo.x.nombre } : {}), ...(uuid ? { uuid, tieneComprobanteFiscal: true } : {}), registradoPor: x.autor, ...x.marca };
-      const avisos = c.categoria === "insumos" && !c.destino && !parcela.x && !maquina.x ? ["No dice a dónde fue: queda por clasificar y no cuenta en los costos hasta que se diga."] : [];
+      const avisos = c.categoria === "insumos" && !c.destino && !parcela.x && !maquina.x && !cultivo.x ? ["No dice a dónde fue: queda por clasificar y no cuenta en los costos hasta que se diga."] : [];
       const repe = posibleDuplicado({ id, fecha: c.fecha, monto: c.monto }, x.w).filter(d => !x.esDeEste(d.id)), parecida = repe.length ? comoEse(repe[0]) : "";
       if (!fiado) return { dice, ops: [{ tipo: "add", sec: "egresos", item: egreso }], parecida, avisos };
       const r = gastoFiado(egreso, { proveedores: x.w.proveedores || [], quien: x.quien, hoy: x.hoy, vencimiento: c.vence || "", extra: x.marca, nuevoId: (p) => (p === "cr" ? `cr-${id}` : x.deNombre("proveedores", p, c.proveedor)) });

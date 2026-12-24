@@ -22,6 +22,7 @@
 import { recordar } from "./recordar.js";
 import { sumarDinero, repartirDinero, delRancho } from "./calculos.js";
 import { estadoDeCompra } from "./compras.js";
+import { yaEsCosto } from "./resultado.js";
 import { siembrasEn, rangoDeSiembra } from "./ciclos.js";
 import { naceDeLaRaya } from "./siembras.js";
 import { cicloDelAjo, momentoDe, MOMENTOS } from "./cicloAgricola.js";
@@ -108,9 +109,11 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
       escrito: dr?.escrito || "", porque: dr?.porque || dr?.corregida?.porque || "" });
   }
   const aplicaciones = new Map((data.aplicaciones || []).map(x => [x.id, x]));
-  for (const e of delRancho(data.egresos || [])) if (e.parcelaId) {
+  // Un gasto capturado que dice su parcela o su cultivo (24 dic: los costales del chile contaban en Resultados y el ciclo del chile no
+  // los tenía). Lo que entró al almacén cuenta cuando se usa, y lo de una máquina va en la cuenta de esa máquina.
+  for (const e of delRancho(data.egresosContables || data.egresos || [])) if ((e.parcelaId || e.cultivo) && yaEsCosto(e)) {
     const ap = e.aplicacionId ? aplicaciones.get(e.aplicacionId) : null;
-    r.push({ id: e.id, tipo: "costo", monto: Number(e.monto) || 0, fecha: e.fecha, que: ap ? { insumos: Number(e.monto) || 0 } : { otros: Number(e.monto) || 0 }, cultivo: ap ? nombreDelCultivo(ap.cultivo) : "", parcelaId: e.parcelaId,
+    r.push({ id: e.id, tipo: "costo", monto: Number(e.monto) || 0, fecha: e.fecha, que: ap || e.categoria === "insumos" ? { insumos: Number(e.monto) || 0 } : { otros: Number(e.monto) || 0 }, cultivo: nombreDelCultivo(ap ? ap.cultivo : e.cultivo), parcelaId: e.parcelaId || null,
       siembraId: ap?.siembraId || null, actividad: ap ? (ap.tipo ? `Aplicación: ${ap.tipo}` : "Aplicación") : e.concepto || "", momento: { momento: "cultivo", por: "gasto" },
       insumos: ap ? insumosDe((ap.productos || []).map(p => ({ nombre: p.nombre, cantidad: p.total, unidad: String(p.unidad || "").replace(/\/ha$/, ""), costo: p.costoUnit != null ? (Number(p.costoUnit) || 0) * (Number(p.total) || 0) : null }))) : [],
       categoria: e.categoria || "" });

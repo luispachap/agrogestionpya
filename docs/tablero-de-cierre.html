@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 176 defectos encontrados, 176 corregidos, 12 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 179 defectos encontrados, 179 corregidos, 15 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>176</b><span>defectos encontrados al usarlos: 176 corregidos y vueltos a probar (12 sin publicar), 0 abiertos</span></div>
+      <div><b>179</b><span>defectos encontrados al usarlos: 179 corregidos y vueltos a probar (15 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -368,6 +368,9 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">174</td><td>Todas las pantallas</td><td>Un botón que no se podía tocar («Meter 0 envío(s)») se veía igual que uno que sí<div class="nota">Se ve apagado</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">175</td><td>De la raya al costo</td><td>Un día de la raya que sí traía escrito su cultivo pero no el lugar («DESHIERBE AJO») contaba en el rancho y no le llegaba a ningún cultivo<div class="nota">Va a su cultivo y a su ciclo, sin parcela. El total del rancho no cambia: se comprobó con una copia de lectura de lo real</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">176</td><td>De la raya al costo</td><td>Lo pagado a una cuadrilla, o a quien no trae sus días escritos, no tenía dónde decirse: contaba en el rancho y se quedaba sin cultivo<div class="nota">Tarjeta «¿Dónde trabajaron?»; lo reclama «Lo que falta explicar» del inicio con su monto</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">177</td><td>Finanzas</td><td>Un gasto que decía de qué cultivo era y no su parcela contaba en Resultados y no estaba en ningún ciclo<div class="nota">Salió al ensayar con lo real lo que dio en costales el cliente del chile. Ahora es costo de su ciclo, sin parcela; las listas de gastos dicen el cultivo</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">178</td><td>Finanzas</td><td>El flete de un envío a la bodega contaba en Resultados y en el cierre, y no en el ciclo ni en la ficha de su parcela<div class="nota">No había ninguno en producción. Una prueba nueva exige que los ciclos traigan todo el costo directo de cada hecho</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">179</td><td>Reportes</td><td>Un gasto que entró al almacén y además decía una parcela se le cargaba a la parcela en el cierre de mes, y otra vez al usarse<div class="nota">Una sola regla (yaEsCosto) para Resultados, cierre, ciclos y fichas</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 

@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (176: 176 corregidos, 12 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (179: 179 corregidos, 15 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -285,6 +285,9 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 174 | Todas las pantallas | Un botón que no se podía tocar («Meter 0 envío(s)») se veía igual que uno que sí | P3 | Corregido **sin publicar**: Se ve apagado |
 | 175 | De la raya al costo | Un día de la raya que sí traía escrito su cultivo pero no el lugar («DESHIERBE AJO») contaba en el rancho y no le llegaba a ningún cultivo | P2 | Corregido **sin publicar**: Va a su cultivo y a su ciclo, sin parcela. El total del rancho no cambia: se comprobó con una copia de lectura de lo real |
 | 176 | De la raya al costo | Lo pagado a una cuadrilla, o a quien no trae sus días escritos, no tenía dónde decirse: contaba en el rancho y se quedaba sin cultivo | P2 | Corregido **sin publicar**: Tarjeta «¿Dónde trabajaron?»; lo reclama «Lo que falta explicar» del inicio con su monto |
+| 177 | Finanzas | Un gasto que decía de qué cultivo era y no su parcela contaba en Resultados y no estaba en ningún ciclo | P1 | Corregido **sin publicar**: Salió al ensayar con lo real lo que dio en costales el cliente del chile. Ahora es costo de su ciclo, sin parcela; las listas de gastos dicen el cultivo |
+| 178 | Finanzas | El flete de un envío a la bodega contaba en Resultados y en el cierre, y no en el ciclo ni en la ficha de su parcela | P2 | Corregido **sin publicar**: No había ninguno en producción. Una prueba nueva exige que los ciclos traigan todo el costo directo de cada hecho |
+| 179 | Reportes | Un gasto que entró al almacén y además decía una parcela se le cargaba a la parcela en el cierre de mes, y otra vez al usarse | P2 | Corregido **sin publicar**: Una sola regla (yaEsCosto) para Resultados, cierre, ciclos y fichas |
 
 ## Lo que no se pudo ejecutar y por qué
 

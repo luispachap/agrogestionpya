@@ -92,7 +92,7 @@ export function cuentasDe(renglones = []) {
 
 // LO DE TODO EL RANCHO, armado una vez por cada juego de datos. Una parcela sin ningún ciclo registrado usa su cultivo anotado
 // (nunca «En descanso», que no es un cultivo) para todas sus fechas, como siempre; `fijas` dice cuáles.
-export const porCiclo = recordarUltimo((d) => [d.actividadesContables, d.actividades, d.egresos, d.compras, d.almacen, d.aplicaciones, d.ingresosContables, d.ingresos, d.siembras, d.parcelas, d.eventos], (data) => {
+export const porCiclo = recordarUltimo((d) => [d.actividadesContables, d.actividades, d.egresosContables, d.egresos, d.compras, d.almacen, d.aplicaciones, d.ingresosContables, d.ingresos, d.siembras, d.parcelas, d.eventos], (data) => {
   const siembras = (data.siembras || []).filter(cuentaLaSiembra), conCiclo = new Set(siembras.map(s => s.parcelaId)), catalogo = catalogoDeClaves(data.eventos || []);
   const fijas = (data.parcelas || []).filter(p => !conCiclo.has(p.id) && p.cultivo && p.cultivo !== EN_DESCANSO);
   const salidas = salidasDe(data.eventos || []);

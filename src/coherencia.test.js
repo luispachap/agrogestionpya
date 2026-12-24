@@ -21,6 +21,7 @@ import { ventasPorBascula, quizaYaContado, ingresosQuizaDobles, NOMBRE_DE_FLUJO 
 import { entregasPorBajar, bajarDeLasDeudas, deudaNueva, deudasDeLaHoja } from "./deudas.js";
 import { desgloseDeManoDeObra } from "./resultado.js";
 import { faltaLaBodega } from "./bodegaYRancho.js";
+import { fichaDeParcela } from "./mapa.js";
 import { loQueHayQuePagar } from "./vigilancia.js";
 import { candidatosDelBanco, proponerConciliacion } from "./banco.js";
 import { movimientosContables } from "./polizas.js";
@@ -54,6 +55,13 @@ function medir(d) {
   assert.equal(ingresosDe(d, ...TODO), r.ingresos, "¿Cómo vamos? y Resultados dicen el mismo ingreso");
   assert.equal(S(r.lineasIngreso.map(l => l.monto)), r.ingresos, "las líneas de ingreso suman el total");
   assert.equal(S(registrosDe(d).filter(x => x.tipo === "ingreso").map(x => x.monto)), r.ingresos, "los ciclos suman todo lo vendido");
+  // Los ciclos traen TODO el costo directo que se sabe de quién es: el trabajo, lo de una parcela y lo de un cultivo (24 dic: lo que
+  // decía su cultivo y no su parcela contaba en Resultados y no estaba en ningún ciclo).
+  const L = (...ks) => S(ks.map(q => r.lineas.find(l => l.clave === q)?.monto || 0)), sinDueno = S(gastadoDe(d).filter(e => !e.cancelado && !e.parcelaId && !e.cultivo && e.destinoInsumo === "produccion").map(e => e.monto));
+  assert.equal(S(registrosDe(d).filter(x => x.tipo === "costo").map(x => x.monto)), sumarDinero(L("mo", "insumos", "maq_cuota", "gastos_parcela", "insumos_directos"), -sinDueno), "los ciclos traen todo el costo directo");
+  // …y la ficha de la parcela (Reportes) y la del mapa dicen lo que el cierre le carga a esa parcela.
+  const deCierre = costoDe(d, { desde: TODO[0], hasta: TODO[1] }).renglones.find(x => x.parcelaId === "p1")?.directo || 0, m1 = fichaDeParcela({ ...d, siembras: [] }, "p1", "2026-12-31");
+  assert.equal(sumarDinero(m1.actividades.costo, m1.gastos.total), deCierre, "la ficha del mapa y el cierre dicen lo mismo de una parcela");
   assert.deepEqual([t.entro, t.salio], [f.ingresos, f.egresos], "Movimientos suma exacto el flujo");
   const meses = [...new Set([...f.meses.map(m => m.mes), "2025-12", ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`)])], por = (m) => ({ desde: `${m}-01`, hasta: `${m}-31` });
   assert.equal(S(meses.map(m => resultadoDe(d, por(m)).utilidad)), r.utilidad, "la suma de los meses es la utilidad total");
@@ -75,8 +83,12 @@ const HECHOS = [
   ["un ingreso cancelado", { ingresos: [{ id: "g1", fecha: D, monto: 700, cancelado: true }] }, da(0, 0, 0, 0)],
   ["un gasto general", { egresos: [{ id: "e1", fecha: D, monto: 900, categoria: "servicios" }] }, da(0, 900, 0, 900)],
   ["un gasto de una parcela", { egresos: [{ id: "e1", fecha: D, monto: 800, categoria: "refacciones", parcelaId: "p1" }] }, da(0, 800, 0, 800)],
+  ["algo que se usó en un cultivo sin saber en qué parcela", { egresos: [{ id: "e1", fecha: D, monto: 14000, categoria: "insumos", destinoInsumo: "produccion", cultivo: "Chile" }] }, da(0, 14000, 0, 14000)],
+  ["el flete de un cultivo", { egresos: [{ id: "e1", fecha: D, monto: 300, categoria: "transporte", cultivo: "Chile" }] }, da(0, 300, 0, 300)],
+  ["algo que se usó en producción y nadie dijo en qué", { egresos: [{ id: "e1", fecha: D, monto: 70, categoria: "insumos", destinoInsumo: "produccion" }] }, da(0, 70, 0, 70)],
   ["el taller de una máquina", { egresos: [{ id: "e1", fecha: D, monto: 200, categoria: "refacciones", vehiculoId: "m1" }] }, da(0, 200, 0, 200)],
   ["un insumo que entró al almacén", { egresos: [{ id: "e1", fecha: D, monto: 500, categoria: "insumos", destinoInsumo: "inventario" }] }, da(0, 0, 0, 500)],
+  ["algo que entró al almacén aunque el gasto diga una parcela", { egresos: [{ id: "e1", fecha: D, monto: 500, categoria: "insumos", destinoInsumo: "inventario", parcelaId: "p1" }] }, da(0, 0, 0, 500)],
   ["un insumo que nadie ha dicho qué fue", { egresos: [{ id: "e1", fecha: D, monto: 300, categoria: "insumos" }] }, da(0, 0, 0, 300)],
   ["lo aplicado que ya estaba en el almacén", { egresos: [{ id: "e1", fecha: D, monto: 600, categoria: "insumos", parcelaId: "p1", aplicacionId: "ap1" }] }, da(0, 600, 0, 0)],
   ["una compra del personal que no es mercancía", { compras: [{ id: "c1", fecha: D, monto: 150, estado: "aprobada", descripcion: "Flete" }] }, da(0, 150, 0, 150)],
@@ -141,7 +153,12 @@ test("todos_los_hechos_juntos_suman_lo_que_mueve_cada_uno_por_su_lado", () => {
   const junto = {}; let i = 0; const debe = da(0, 0, 0, 0);
   const sueltos = HECHOS.filter(([q]) => /venta cobrada$|gasto general|taller|entrada al almacén|un crédito en dinero|tabla de antes|cuadrilla|semana a una persona|baja|abono aparte|flete|prestó a la bodega/.test(q));
   for (const [, datos, d] of sueltos) { i++; for (const [s, l] of Object.entries(datos)) (junto[s] ||= []).push(...l.map(x => (s === "eventos" ? x : { ...x, id: `${x.id}-${i}` }))); for (const x of Object.keys(debe)) debe[x] = sumarDinero(debe[x], d[x]); }
-  assert.equal(sueltos.length, 12); assert.deepEqual(mueve(junto), debe);
+  assert.equal(sueltos.length, 13); assert.deepEqual(mueve(junto), debe);
+});
+
+test("lo_que_se_compro_para_un_cultivo_dice_cual_en_movimientos_aunque_se_haya_quedado_a_deber", () => {
+  const e = { fecha: D, monto: 300, categoria: "insumos", destinoInsumo: "produccion", cultivo: "Chile", proveedor: "Cliente inventado" }, d = armar({ egresos: [{ ...e, id: "e1", concepto: "Costales" }, { ...e, id: "e2", concepto: "Costales fiados", metodo: "credito", creditoId: "cr1" }], creditos: [{ id: "cr1", proveedorId: "pr1", concepto: "Costales fiados", fecha: D, monto: 300, recibido: "cosas", formaPago: "cosecha", egresoId: "e2", abonos: [] }] });
+  assert.deepEqual(listaDeMovimientos({ dinero: dineroDe(d).movs, data: d }).filter(f => f.tipo === "egreso").map(f => `${f.titulo}: ${f.sub}`).sort(), ["Costales fiados: Cliente inventado · Chile", "Costales: Cliente inventado · Chile"]);
 });
 
 test("la_semana_que_la_app_ya_pago_no_sale_otra_vez_por_la_raya_importada", () => {

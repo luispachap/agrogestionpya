@@ -68,6 +68,18 @@ test("una_siembra_cancelada_no_se_lleva_nada_y_cuentas_separa_gasto_de_mano_de_o
   assert.equal(reporteSiembra(data, "no-existe"), null); assert.equal(renglonesPorSiembra([], []).size, 0); assert.equal(cuentasDe([]).total, 0);
 });
 
+test("un_gasto_que_dice_su_cultivo_y_no_su_parcela_tambien_llega_a_su_ciclo", () => {
+  // Los costales que dio el cliente del chile: contaban en Resultados y el ciclo del chile no los tenía (24 dic).
+  const gasto = (id, monto, mas = {}) => ({ id, fecha: "2026-10-30", concepto: "COSTALES", monto, categoria: "insumos", cultivo: "Chile mirasol", ...mas }), suyos = (egresos) => {
+    const data = { parcelas, siembras: [siembra("c", "Chile mirasol", "2026-03-01", "")], eventos: [], actividadesContables: [act("a", "2026-10-01", "Corte", 100, { cultivo: "Chile mirasol" })], egresos }, C = ciclosDe(data);
+    assert.equal(C.cuadra, true); return { ...C.ciclos.find(x => /Chile/.test(x.cultivo)), de: C.costo };
+  };
+  const c = suyos([gasto("g1", 14000, { destinoInsumo: "produccion" }), gasto("g2", 300, { categoria: "transporte", concepto: "FLETE" })]);
+  assert.deepEqual([c.nombre, c.costo, c.insumos, c.otros, c.sinLugar, c.de], ["Chile 2026", 14400, 14000, 300, 14300, 14400]);
+  // Lo que entró al almacén cuenta cuando se use; lo de una máquina va en su cuenta; y lo que nadie ha dicho qué fue, todavía no.
+  assert.equal(suyos([gasto("g3", 500, { destinoInsumo: "inventario" }), gasto("g4", 70, { categoria: "refacciones", vehiculoId: "m1" }), gasto("g5", 9, { destinoInsumo: "inventario", parcelaId: "p1" })]).costo, 100);
+});
+
 test("lo_cosechado_de_la_semana_tambien_mira_la_bascula_y_no_suma_cajas_con_kilos", () => {
   const sal = (id, fecha, kg) => nuevaSalida({ id, fecha, cuando: `${fecha}T18:00:00Z`, quien: { id: "u1", nombre: "ADMIN DE PRUEBA" }, azar: 0.1, datos: { parcelaId: "p1", cultivo: "Chile", cliente: "CLIENTE DE PRUEBA", pesadas: [{ bruto: kg + 1000, tara: 1000 }] } }).evento;
   const data = { eventos: [sal("s1", "2026-11-10", 5000), sal("s2", "2026-11-12", 4000), sal("s3", "2026-10-01", 900)], cosechas: [] };

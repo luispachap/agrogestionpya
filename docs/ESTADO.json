@@ -2430,6 +2430,33 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Tarjeta «¿Dónde trabajaron?»; lo reclama «Lo que falta explicar» del inicio con su monto"
+  },
+  {
+   "n": 177,
+   "modulo": "Finanzas",
+   "que": "Un gasto que decía de qué cultivo era y no su parcela contaba en Resultados y no estaba en ningún ciclo",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Salió al ensayar con lo real lo que dio en costales el cliente del chile. Ahora es costo de su ciclo, sin parcela; las listas de gastos dicen el cultivo"
+  },
+  {
+   "n": 178,
+   "modulo": "Finanzas",
+   "que": "El flete de un envío a la bodega contaba en Resultados y en el cierre, y no en el ciclo ni en la ficha de su parcela",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "No había ninguno en producción. Una prueba nueva exige que los ciclos traigan todo el costo directo de cada hecho"
+  },
+  {
+   "n": 179,
+   "modulo": "Reportes",
+   "que": "Un gasto que entró al almacén y además decía una parcela se le cargaba a la parcela en el cierre de mes, y otra vez al usarse",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola regla (yaEsCosto) para Resultados, cierre, ciclos y fichas"
   }
  ],
  "no_se_pudo": [

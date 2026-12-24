@@ -340,7 +340,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                   <div className="flex-b">
                     <div style={{ flex: 1 }}>
                       <div className="font-bold text-sm" style={estiloCancelado(e)}>{e.concepto}</div>
-                      <div className="text-xs text-muted" style={{ marginTop: 2, ...estiloCancelado(e) }}>{e.fecha} · {e.proveedor || "—"} · {p ? p.nombre : "General"}</div>
+                      <div className="text-xs text-muted" style={{ marginTop: 2, ...estiloCancelado(e) }}>{e.fecha} · {e.proveedor || "—"} · {p ? p.nombre : (data.maquinaria || []).find(m => m.id === e.vehiculoId)?.nombre || e.cultivo || "General"}</div>
                       <SelloCancelado registro={e} seccion="egresos" reactivar={reactivar} />
                     </div>
                     <div style={{ textAlign: "right" }}>

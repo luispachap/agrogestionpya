@@ -63,7 +63,7 @@ test("un_prestamo_entregado_es_dinero_que_salio_y_solo_el_abono_aparte_es_dinero
 
 test("un_gasto_de_insumos_puede_ser_cuatro_cosas_y_si_nadie_lo_dijo_no_es_ni_gasto_ni_inventario", () => {
   const eg = (id, mas) => ({ id, fecha: "2026-11-10", monto: 1000, categoria: "insumos", ...mas });
-  assert.equal(claseDeInsumo(eg("a", {})), "por_clasificar"); assert.equal(claseDeInsumo(eg("a", { parcelaId: "p1" })), "produccion"); assert.equal(claseDeInsumo(eg("a", { vehiculoId: "m1" })), "vehiculo");
+  assert.equal(claseDeInsumo(eg("a", {})), "por_clasificar"); assert.equal(claseDeInsumo(eg("a", { parcelaId: "p1" })), "produccion"); assert.equal(claseDeInsumo(eg("a", { cultivo: "Chile" })), "produccion"); assert.equal(claseDeInsumo(eg("a", { vehiculoId: "m1" })), "vehiculo");
   assert.equal(claseDeInsumo(eg("a", { solicitudId: "s1" })), "inventario", "nació junto con su entrada al almacén"); assert.equal(claseDeInsumo({ categoria: "servicios" }), null);
   const egresos = [eg("a", {}), eg("b", { destinoInsumo: "inventario" }), eg("c", { destinoInsumo: "general" }), eg("d", { destinoInsumo: "produccion" }), eg("e", { destinoInsumo: "otro" })];
   const r = resultadoDelRancho({ egresos });

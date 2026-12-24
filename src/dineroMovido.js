@@ -80,7 +80,7 @@ export const deDondeEs = (g) => g?._de || "captura";
 // chica por el mismo importe, a tres días o menos— no se cuenta otra vez.
 export function gastosDeOtrasPantallas({ cajaRaya = null, envios = [], egresos = [], cajachica = [] } = {}) {
   const lista = [...(cajaRaya?.gastos || []).map(g => ({ id: `caja-raya:${g.llave}`, de: "caja_raya", fecha: g.fecha, monto: g.monto, concepto: g.concepto, parcelaId: null, categoria: "caja_raya" })),
-    ...vivos(envios).filter(e => n(e.transporte) > 0).map(e => ({ id: `envio:${e.id}`, de: "envio", fecha: e.fecha, monto: n(e.transporte), concepto: `Flete del envío a la bodega: ${n(e.cantidad)} ${e.unidad || ""} de ${e.cultivo || "cosecha"}`, parcelaId: e.parcelaId || null, categoria: "transporte" }))];
+    ...vivos(envios).filter(e => n(e.transporte) > 0).map(e => ({ id: `envio:${e.id}`, de: "envio", fecha: e.fecha, monto: n(e.transporte), concepto: `Flete del envío a la bodega: ${n(e.cantidad)} ${e.unidad || ""} de ${e.cultivo || "cosecha"}`, parcelaId: e.parcelaId || null, cultivo: e.cultivo || "", categoria: "transporte" }))];
   if (!lista.length) return { cuentan: [], capturados: [] };
   const ya = [...vivos(egresos), ...vivos(cajachica).filter(c => c.tipo === "salida")], usados = new Set(), cuentan = [], capturados = [];
   for (const g of lista) {

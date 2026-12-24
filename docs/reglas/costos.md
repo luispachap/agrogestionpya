@@ -326,6 +326,12 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   para enseñarlo, corregirlo o cruzarlo. Las cuentas leen `vendidoDe`, `gastadoDe`, `dineroDe` (`src/cuentas.js`).
   `src/coherencia.test.js` recorre cada hecho (qué vende, cuesta, entra y sale), comprueba que Resultados, el cierre, los ciclos,
   Movimientos y la suma de los meses den lo mismo, y **no deja nacer un tipo de evento ni una tabla sin decir si mueve dinero**.
+- **UN GASTO ES DE UNA PARCELA, DE UN CULTIVO, DE UNA MÁQUINA O GENERAL, y todos preguntan igual (24 dic).** `yaEsCosto` (`resultado.js`) dice
+  si un gasto capturado ya cuenta (no: lo que entró al almacén, lo que nadie ha dicho qué fue, lo de una máquina) y lo leen Resultados, el
+  cierre, los ciclos, la ficha de la parcela y la del mapa. Uno que dice su **cultivo** y no su parcela (los costales del chile) es costo
+  de producción y llega a SU CICLO, «sin parcela dicha»: antes contaba en Resultados y no estaba en ningún ciclo. El flete de un envío a
+  la bodega (`egresosContables`) tampoco llegaba al ciclo de su parcela. `coherencia.test.js` lo exige de cada hecho: los ciclos traen todo
+  el costo directo.
 - **Pagar no es costo y deber no es flujo.** La nómina de la raya es costo el día que se trabajó y dinero el día que se pagó; el abono
   que se le quita a alguien de su paga no «entra»: salió menos. Una venta contra lo que el cliente ya había adelantado es ingreso y
   no flujo; lo que adelantó es una deuda (Deudas) y se baja con lo entregado (`entregasPorBajar`, `bajarDeLasDeudas`).

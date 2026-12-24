@@ -26,6 +26,7 @@ import { porCiclo, ciclosDe, reporteSiembra, nombreDeSiembra } from "./porCiclo.
 import { catalogoDeClaves } from "./claves.js";
 import { fmtPdf, hojaDeCiclos } from "./reportesPdf.js";
 import { ajustesPorDestino, almacenEnDinero, vendidoDe, gastadoDe, resultadoDe, costoDe, ingresosDe, empiezanLosRegistros, dineroDe, flujoDe } from "./cuentas.js";
+import { yaEsCosto } from "./resultado.js";
 import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
 import { fmt, fmtN, fechaCorta, sumarDinero, periodoCorto, fechaLocal, sumarDias, saldoCredito, diasParaVencer, cubetaVencimiento, estaCancelado, vivos, delRancho, totalCosecha, idDeLote, conExistenciaDeLote } from "./calculos";
@@ -114,7 +115,7 @@ export function costoActividad(a) { return a.costoTotal || 0; }
 export function reporteParcela(data, parcelaId) {
   const p = data.parcelas.find(x => x.id === parcelaId);
   const acts = (data.actividadesContables || data.actividades).filter(a => a.parcelaId === parcelaId);
-  const egresosP = delRancho(data.egresos).filter(e => e.parcelaId === parcelaId);
+  const egresosP = delRancho(gastadoDe(data)).filter(e => e.parcelaId === parcelaId && yaEsCosto(e));
   const comprasP = (data.compras || []).filter(c => c.estado === "aprobada" && c.parcelaId === parcelaId);
   const costoActs = acts.reduce((s, a) => s + costoActividad(a), 0);
   const costoEgresos = egresosP.reduce((s, e) => s + e.monto, 0);
@@ -1827,7 +1828,7 @@ export function PestanasConMas({ todas, arriba, tab, onTab, queEs = {}, nombre =
 
 // LOS CICLOS DEL RANCHO (Luis, 18 dic: «pon los ciclos… que salga segregado todo»). Una sola tarjeta para Resultados,
 // el cierre de mes (`mes`) y la página de una parcela (`parcelaId`); la cuenta es de src/ciclosDelRancho.js y no escribe.
-const DE_LOS_CICLOS = (d) => [d.actividadesContables, d.actividades, d.egresos, d.compras, d.almacen, d.aplicaciones, d.ingresosContables, d.ingresos, d.siembras, d.parcelas, d.eventos];
+const DE_LOS_CICLOS = (d) => [d.actividadesContables, d.actividades, d.egresosContables, d.egresos, d.compras, d.almacen, d.aplicaciones, d.ingresosContables, d.ingresos, d.siembras, d.parcelas, d.eventos];
 export function useCiclosDelRancho(data, { mes = null } = {}) {
   return useMemo(() => ciclosDe(data, { mes }), [...DE_LOS_CICLOS(data), mes]);   // eslint-disable-line
 }

@@ -14,7 +14,7 @@ import { nuevoEvento, vigentes, negado } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
 import { indirectoDe } from "./indirectos.js";
 import { estadoDeCompra } from "./compras.js";
-import { claseDeInsumo } from "./resultado.js";
+import { claseDeInsumo, yaEsCosto } from "./resultado.js";
 import { momentoDe } from "./movimientos.js";
 // El orden entre un cierre y su reapertura sale de la hora CORREGIDA de cada teléfono (`momentoDe`: con su desfase contra
 // el servidor), no del reloj de cada uno: con dos teléfonos con la hora distinta, una reapertura hecha DESPUÉS de un
@@ -45,7 +45,7 @@ export function costoDelMes({ mes, desde: d0 = "", hasta: h0 = "", parcelas = []
   const dir = new Map();
   const pon = (id, monto) => { if (id && monto) dir.set(id, sumarDinero(dir.get(id) || 0, monto)); };
   for (const a of actividades) if (enMes(a.fecha)) pon(a.parcelaId, Number(a.costoTotal) || 0);
-  for (const e of egresos) if (enMes(e.fecha)) pon(e.parcelaId, Number(e.monto) || 0);
+  for (const e of egresos) if (enMes(e.fecha) && yaEsCosto(e)) pon(e.parcelaId, Number(e.monto) || 0);
   // De una compra del personal PARA una parcela, sólo lo que no es mercancía del almacén: la mercancía es inventario y le
   // llega a la parcela al usarse. Cargarla completa la contaba dos veces (al comprarla y al consumirla).
   for (const c of compras) if (c.estado === "aprobada" && enMes(c.fecha)) pon(c.parcelaId, estadoDeCompra(c, recibidas).gasto || 0);
@@ -70,8 +70,10 @@ export function costoDelMes({ mes, desde: d0 = "", hasta: h0 = "", parcelas = []
   const porCat = new Map();
   // Un gasto de «insumos» sin parcela puede ser inventario, producción directa, uso general u otra cosa; y si nadie lo ha dicho, está por clasificar.
   const claseDe = (e) => claseDeInsumo(e);
-  const insumosDirectos = sueltos.filter(e => claseDe(e) === "produccion"), insumosSinClase = sueltos.filter(e => claseDe(e) === "por_clasificar");
-  for (const e of sueltos.filter(e => !["inventario", "produccion", "por_clasificar"].includes(claseDe(e))).map(e => (claseDe(e) === "general" ? { ...e, categoria: "insumos_general" } : claseDe(e) === "otro" ? { ...e, categoria: "otro" } : e))) { const k = e.categoria || "otro"; const x = porCat.get(k) || { categoria: k, monto: 0, n: 0 }; x.monto = sumarDinero(x.monto, Number(e.monto) || 0); x.n++; porCat.set(k, x); }
+  // Lo que dice de qué cultivo es, aunque no diga parcela (el flete del chile), es costo directo y no gasto general.
+  const esDirecto = (e) => claseDe(e) === "produccion" || (!!e.cultivo && !["inventario", "por_clasificar"].includes(claseDe(e)));
+  const insumosDirectos = sueltos.filter(esDirecto), insumosSinClase = sueltos.filter(e => claseDe(e) === "por_clasificar");
+  for (const e of sueltos.filter(e => !esDirecto(e) && !["inventario", "por_clasificar"].includes(claseDe(e))).map(e => (claseDe(e) === "general" ? { ...e, categoria: "insumos_general" } : claseDe(e) === "otro" ? { ...e, categoria: "otro" } : e))) { const k = e.categoria || "otro"; const x = porCat.get(k) || { categoria: k, monto: 0, n: 0 }; x.monto = sumarDinero(x.monto, Number(e.monto) || 0); x.n++; porCat.set(k, x); }
   // ACTIVIDADES SIN PARCELA. Antes no entraban al cierre (sólo se sumaba lo que traía parcela) y el total del rancho
   // salía corto. El trabajo de BODEGA de un cultivo es costo directo de producción de ese cultivo (no de una parcela);
   // el trabajo GENERAL de bodega es gasto general; y lo demás sin parcela queda a la vista, sin repartir.
@@ -105,7 +107,7 @@ export function costoDelMes({ mes, desde: d0 = "", hasta: h0 = "", parcelas = []
   const todoFuera = (indirectos?.noProduccion || []).flatMap(x => x.detalle || []).filter(p => enMes(p.fecha));
   for (const p of todoFuera.filter(p => p.general)) { const k = p.categoria || "laboral"; const x = porCat.get(k) || { categoria: k, monto: 0, n: 0 }; x.monto = sumarDinero(x.monto, p.monto); x.n++; porCat.set(k, x); }
   const generales = { porCategoria: [...porCat.values()].sort((a, b) => b.monto - a.monto), total: sumarDinero([...porCat.values()].map(x => x.monto)) };
-  const paraAlmacen = sumarDinero(comprasAlmacen, sueltos.filter(e => claseDe(e) === "inventario").map(e => Number(e.monto) || 0).reduce((a, b) => sumarDinero(a, b), 0));
+  const paraAlmacen = sumarDinero(comprasAlmacen, egresos.filter(e => enMes(e.fecha) && !e.vehiculoId && claseDe(e) === "inventario").map(e => Number(e.monto) || 0).reduce((a, b) => sumarDinero(a, b), 0));
   const pend = (indirectos?.pendientes || []).filter(p => enMes(p.fecha));
   const fuera = todoFuera.filter(p => !p.general);
   const k = { mes, ...(d0 || h0 ? { desde, hasta } : {}), renglones, directo: sumarDinero(renglones.map(r => r.directo)), indirecto: sumarDinero(renglones.map(r => r.indirecto)), completo: sumarDinero(renglones.map(r => r.completo)),
