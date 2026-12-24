@@ -46,11 +46,12 @@ export const SIN_ACTIVIDAD = new Set(["Cuadrilla", "Pago sin días escritos", "T
 /* ════════════ LO QUE FALTA POR DECIR ════════════ */
 // Por quién y semana, de más dinero a menos. Lo pagado sin trabajar (vacaciones, incapacidad, festivo, aguinaldo) no se pregunta;
 // lo que ya va a un cultivo aunque no diga parcela, tampoco. Los que cobraron sin días escritos la misma semana van juntos.
-export function porDecirTrabajo(actividades = []) {
-  const m = new Map(), aparte = new Map();
+// Con `de` es sólo lo de esa persona o cuadrilla (aunque no traiga sus días); con `desde` y `hasta`, sólo lo de esos días.
+export function porDecirTrabajo(actividades = [], { de = "", desde = "", hasta = "" } = {}) {
+  const m = new Map(), aparte = new Map(), solo = deQuien(de);
   for (const a of actividades) {
     const r = a._deRaya; if (!r?.sinLugar || a.parcelaId || r.dicho) continue;
-    const quien = deQuien(a.trabajadorNombre), semana = r.semana?.hasta || a.fecha;
+    const quien = deQuien(a.trabajadorNombre), semana = r.semana?.hasta || a.fecha; if ((solo && quien !== solo) || (desde && a.fecha < desde) || (hasta && a.fecha > hasta)) continue;
     if (esAparte(a.trabajadorNombre)) { const k = `${quien}|${semana}`; aparte.set(k, sumarDinero(aparte.get(k) || 0, a.costoTotal)); continue; }
     if (a.esBodega || a.cultivo) continue;
     const k = r.sinDias ? `|${semana}` : `${quien}|${semana}`; if (!m.has(k)) m.set(k, { clave: k, quien, nombre: r.sinDias ? "" : limpio(a.trabajadorNombre), semana: r.semana || { desde: a.fecha, hasta: a.fecha }, desde: a.fecha, hasta: a.fecha, dias: 0, monto: 0, escrito: [], personas: [], actividad: "", porque: r.porque || "" });

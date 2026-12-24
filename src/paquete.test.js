@@ -130,6 +130,15 @@ test("donde_trabajo_lo_que_la_raya_no_dice_solo_llena_lo_que_falta_y_dice_cuanto
   const m = mete(crudo(), paq({ op: "trabajo de la raya", de: "Cuadrilla Inventada", del: "2026-11-09", al: "2026-11-14", actividad: "Juntar", parcela: "San Felipe 4" })), a = ver(m.datos).actividadesContables.find(x => x.trabajadorNombre === "Cuadrilla Inventada"); assert.deepEqual([a.tipo, a.parcelaId, a.costoTotal], ["Juntar", "p1", 700]);
 });
 
+test("si_se_dice_de_una_sola_persona_dice_lo_suyo_y_no_lo_de_todos_los_que_no_traen_sus_dias", () => {
+  const sinDias = (contraparte, renglon, monto) => ({ ...HOJA, clase: "raya_pago", renglon, fecha: "2026-11-14", llave: `p:${renglon}`, contraparte, monto, abono: 0 }), c = crudo();
+  c.eventos.push(ev("historico_lote", "2026-11-21", { docId: "d2", documento: "otra raya inventada.xlsx", renglones: [sinDias("MARIA INVENTADA", 61, 1000), sinDias("JOSE INVENTADO", 62, 1500)].map(x => ({ ...x, documento: "otra raya inventada.xlsx" })) }));
+  const T = (de) => mira(c, paq({ op: "trabajo de la raya", de, del: "2026-11-09", al: "2026-11-14", actividad: "Juntar", cultivo: "Tomatillo" }))[0];
+  assert.match(T("María Inventada").dice, /\$1,000 que la hoja no dice/); assert.match(T("los que no traen sus días").dice, /\$2,500 que la hoja no dice/);
+  const de = (d, n) => ver(d).actividadesContables.find(x => x.trabajadorNombre === n), m = mete(c, paq({ op: "trabajo de la raya", de: "María Inventada", del: "2026-11-09", al: "2026-11-14", actividad: "Juntar", cultivo: "Tomatillo" })).datos;
+  assert.deepEqual([de(m, "MARIA INVENTADA").cultivo, de(m, "JOSE INVENTADO").cultivo || ""], ["Tomatillo", ""], "y a los demás no los mueve");
+});
+
 test("lo_que_dieron_en_cosas_dice_para_que_fue_y_lo_que_no_se_sabe_no_se_cuenta_callado", () => {
   const cosas = (mas) => ({ op: "deuda", de: "Cliente Inventado", dio: "cosas", concepto: "Costales", monto: 1500, fecha: "2026-10-30", ...mas }), una = (r) => mira(crudo(), paq(r))[0];
   assert.equal(una(cosas()).estado, "mal", "sin decir para qué fue, los costos del año no lo verían"); assert.match(una(cosas()).porque, /para qué fue/);
