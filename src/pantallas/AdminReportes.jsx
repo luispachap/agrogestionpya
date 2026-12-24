@@ -7,7 +7,7 @@ import { conciliarMes } from "../conciliacion.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, sumarDias, periodoCorto, fechaCorta } from "../calculos";
 import { estadoDeSiembra } from "../siembras.js";
-import { porCiclo, cuentasDe, analisisDe, directoYAjustes } from "../porCiclo.js";
+import { porCiclo, cuentasDe, analisisDe, directoYAjustes, porUnidad } from "../porCiclo.js";
 import { costoDe, today, nombreDeSiembra, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, useRenglonesConCiclo, BotonPdf, HojaPdf } from "../piezas.jsx";
 import { hojaDelCierre } from "../reportesPdf.js";
 import { armarReporte, hojaDelDiseno, opcionesDe, DIMENSIONES, DETALLES, CONCEPTOS, EXTRAS, renglonEnPalabras, PERIODOS, periodoDe, DISENO_INICIAL } from "../disenador.js";
@@ -25,7 +25,7 @@ function reporteTemporada(data, c) {
   const presupuesto = sumarDinero(reps.map(r => Number(r.presupuesto) || 0)), repDe = (id) => reps.filter(r => r.si.parcelaId === id);
   return { ...q, c, siembras, hectareas, faltanHa: c.faltanHa, parcelas: c.parcelas.filter(p => !p.suelta), presupuesto, avancePresupuesto: presupuesto > 0 ? (q.total / presupuesto) * 100 : 0,
     completo: costoCompleto({ ...directoYAjustes(q), indirecto: { renglones: reps.flatMap(r => r.completo?.renglones || []), total: sumarDinero(reps.map(r => r.completo?.indirecto || 0)) } }),
-    utilidad: sumarDinero(q.ingresoTotal, -q.total), porHa: hectareas ? q.total / hectareas : 0, cosechaTotal, cosechaUnidad, rendimientoHa: hectareas ? cosechaTotal / hectareas : 0, costoPorUnidad: cosechaTotal > 0 ? q.total / cosechaTotal : 0,
+    utilidad: sumarDinero(q.ingresoTotal, -q.total), porHa: hectareas ? q.total / hectareas : 0, cosechaTotal, cosechaUnidad, rendimientoHa: hectareas ? cosechaTotal / hectareas : 0, costoPorUnidad: porUnidad(q.total, cosechaTotal, registrada.reduce((n, r) => n + r.semilla, 0)),
     porParcela: c.parcelas.map(p => ({ id: p.parcelaId, nombre: p.nombre, ha: p.ha, costo: p.costo, ingresos: p.ingresos, utilidad: sumarDinero(p.ingresos, -p.costo), siembra: repDe(p.parcelaId)[0]?.si.id || null, suelta: p.suelta, cosecha: repDe(p.parcelaId).reduce((n, r) => n + r.cosechaTotal, 0), cosechaUnidad: repDe(p.parcelaId)[0]?.cosechaUnidad || "" })).sort((a, b) => b.costo - a.costo) };
 }
 const haDicha = (t) => (t.hectareas ? `${fmtN(t.hectareas)} ha` : t.faltanHa?.length ? `faltan las hectáreas de ${t.faltanHa.join(", ")}` : "sin hectáreas dichas");

@@ -102,9 +102,10 @@ export function gastosDeOtrasPantallas({ cajaRaya = null, envios = [], egresos =
   }
   return { cuentan, capturados };
 }
-export function egresosContables({ egresos = [], cajaRaya = null, envios = [], cajachica = [] } = {}) {
+// `semilla` (semillaPropia.js): lo que costó la semilla que se apartó, en negativo. Es costo que pasó al almacén; no es dinero.
+export function egresosContables({ egresos = [], cajaRaya = null, envios = [], cajachica = [], semilla = [] } = {}) {
   const { cuentan } = gastosDeOtrasPantallas({ cajaRaya, envios, egresos, cajachica });
-  return cuentan.length ? egresos.concat(cuentan.map(({ de, ...g }) => ({ ...g, _de: de, proveedor: "", metodo: "efectivo" }))) : egresos;
+  return cuentan.length || semilla.length ? egresos.concat(cuentan.map(({ de, ...g }) => ({ ...g, _de: de, proveedor: "", metodo: "efectivo" })), semilla) : egresos;
 }
 
 /* ════════════ 3 · EL DINERO QUE CAMBIÓ DE MANO ════════════ */

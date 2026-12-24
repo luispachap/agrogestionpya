@@ -31,6 +31,7 @@ import { decirQueEntro } from "./cajaRaya.js";
 import { sumarDinero } from "./calculos.js";
 import { hojaDeAguinaldo } from "./aguinaldo.js";
 import { entrada, movimientoDeSiempre, valuar } from "./movimientos.js";
+import { apartarSemilla, quitarSemilla } from "./semillaPropia.js";
 import { renglonesAlCosto } from "./prestaciones.js";
 import { aguinaldoEnLaHoja, registrarDeLaHoja } from "./aguinaldoDeHoja.js";
 
@@ -61,7 +62,7 @@ function medir(d) {
   // Los ciclos traen TODO el costo directo: el trabajo, lo de una parcela, lo de un cultivo (24 dic: lo que decía su cultivo y no su
   // parcela contaba en Resultados y no estaba en ningún ciclo) y, en su apartado, lo que se usó en producción sin decir en qué.
   const L = (...ks) => S(ks.map(q => r.lineas.find(l => l.clave === q)?.monto || 0));
-  assert.equal(S(registrosDe(d).filter(x => x.tipo === "costo").map(x => x.monto)), sumarDinero(L("mo", "insumos", "maq_cuota", "gastos_parcela", "insumos_directos", "ajustes_insumos")), "los ciclos traen todo el costo directo");
+  assert.equal(S(registrosDe(d).filter(x => x.tipo === "costo").map(x => x.monto)), sumarDinero(L("mo", "insumos", "maq_cuota", "gastos_parcela", "insumos_directos", "ajustes_insumos", "semilla_apartada")), "los ciclos traen todo el costo directo");
   // …y la ficha de la parcela (Reportes) y la del mapa dicen lo que el cierre le carga a esa parcela.
   const deCierre = costoDe(d, { desde: TODO[0], hasta: TODO[1] }).renglones.find(x => x.parcelaId === "p1")?.directo || 0, m1 = fichaDeParcela({ ...d, siembras: [] }, "p1", "2026-12-31");
   assert.equal(sumarDinero(m1.actividades.costo, m1.gastos.total), deCierre, "la ficha del mapa y el cierre dicen lo mismo de una parcela");
@@ -519,6 +520,25 @@ test("lo_que_se_uso_antes_de_saber_su_precio_le_cuesta_a_su_ciclo_cuando_se_sabe
   assert.equal(ciclo(antes), 500); medir(d); assert.equal(ciclo(d), 500 + 6 * 600, "seis bultos a $600"); assert.equal(r.total, 4100); assert.equal(r.ins, 3600);
   assert.equal(r.completo.completo, 4100, "ni el completo lo suma otra vez"); assert.equal(r.completo.ajustes, 3600); assert.equal(r.completo.directo, 500, "y se sigue viendo qué parte se supo después");
   assert.equal(costoDe(d, { desde: "2026-11-01", hasta: "2026-11-30" }).directo, 4100, "igual que el cierre"); for (const f of [fichaDeParcela(d, "p1", D), fichaDeParcela(d, "p1", D, new Map(), porCiclo(d).porSiembra)]) assert.equal(f.actividades.costo + f.gastos.total, 4100, "y que la ficha del mapa");
+});
+// 24 dic: la semilla propia costaba dos veces: todo el ciclo que la dio, y otra vez en la siembra donde se usó. Apartarla es pasarla al almacén.
+test("la_semilla_propia_cuesta_una_sola_vez_sale_del_ciclo_que_la_dio_y_entra_al_que_la_usa", () => {
+  const cruda = { parcelas: [...BASE.parcelas, { id: "p2", nombre: "Naranjo 2", hectareas: 2 }], siembras: [{ id: "s1", parcelaId: "p1", cultivoNombre: "Ajo", fechaSiembra: "2025-11-01", fechaCosechaReal: "2026-11-05", estado: "finalizada" }, { id: "s2", parcelaId: "p2", cultivoNombre: "Ajo", fechaSiembra: "2026-11-20", estado: "activa" }],
+    cosechas: [{ id: "cos-p1", parcelaId: "p1", unidad: "kg", cultivo: "Ajo", registros: [{ id: "r1", fecha: "2026-11-05", cantidad: 1000 }], ajustes: [], usosSemilla: [] }], actividades: [{ id: "b1", fecha: "2026-03-10", parcelaId: "p1", tipo: "Deshierbe", registradoPor: { tipo: "externo", id: "x" }, costoMO: 10000, costoMaq: 0, costoInsumos: 0, costoTotal: 10000 }] };   // más los 400 del riego de noviembre (BASE), que ya es del ajo que sigue
+  const antes = armar(cruda), con = { quien: ADM, cuando: a("2026-11-07"), hoy: "2026-11-07", azar: az }, x = apartarSemilla({ cosecha: cruda.cosechas[0], cuanto: 200, costoUnit: 10, cultivo: "Ajo", siembraId: "s1" }, antes, con); assert.ok(x.ok, x.dice);
+  const mete = (d, ops) => ops.reduce((q, { tipo, sec, item }) => ({ ...q, [sec]: tipo === "add" ? [...(q[sec] || (sec === "inventario" ? BASE.inventario : [])), item] : q[sec].map(y => (y.id === item.id ? item : y)) }), d), apartada = mete(cruda, x.ops), d = armar(apartada), r0 = resultadoDe(antes), r = resultadoDe(d);
+  medir(antes); medir(d); assert.equal(r0.egresos, 10400); assert.equal(r.egresos, 8400, "lo apartado ya no es costo: está en el almacén"); assert.equal(sumarDinero(r.inventario.valor, -r0.inventario.valor), 2000);
+  assert.equal(r.lineas.find(l => l.clave === "semilla_apartada").monto, -2000, "y se dice con su nombre"); assert.equal(flujoDe(d).neto, flujoDe(antes).neto, "no se movió dinero");
+  const s1 = reporteSiembra(d, "s1"); assert.equal(s1.total, 8000); assert.equal(s1.costoPorUnidad, 10, "cada kilo costó lo mismo antes y después de apartar"); assert.equal(s1.rendimientoHa, 200, "y rindió lo que rindió");
+  // En las pólizas, con una cuenta de almacén puesta: lo apartado pasa del costo al almacén. Sin ella no va, igual que lo que se usa.
+  const pol = (cfg) => movimientosContables({ gastado: gastadoDe(d), siembras: d.siembras, parcelas: d.parcelas }, cfg).movimientos.filter(m => /emilla/.test(m.concepto)), CTAS = { cuentaEgresos: "600", contraEgresos: "102" };
+  assert.deepEqual(pol({ ...CTAS, cuentaCompras: "115" }).map(m => [m.monto, m.cuenta, m.contracuenta, m.cultivo]), [[2000, "115", "600", "Ajo"]]); assert.equal(pol(CTAS).length, 0);
+  // Se siembran 150 kg en la otra parcela: ahora sí cuestan, ahí.
+  const semilla = d.inventario.find(i => i.cat === "semilla"), usada = armar(mete(apartada, [{ tipo: "add", sec: "eventos", item: movimientoDeSiempre({ articulo: semilla, delta: -150, movimiento: { parcelaId: "p2" }, quien: ADM, cuando: a("2026-11-21"), fecha: "2026-11-21", azar: az() }) }, { tipo: "add", sec: "actividades", item: { id: "b2", fecha: "2026-11-21", parcelaId: "p2", tipo: "Plantar", registradoPor: { tipo: "externo", id: "x" }, costoMO: 0, costoMaq: 0, costoInsumos: 1500, costoTotal: 1500, insumos: [{ id: semilla.id, nombre: semilla.nombre, cantidad: 150, unidad: "kg", costo: 1500 }] } }]));
+  medir(usada); assert.equal(resultadoDe(usada).egresos, 9900, "10,400 que costó, menos los 500 que siguen guardados"); assert.equal(reporteSiembra(usada, "s2").total, 1500); assert.equal(resultadoDe(usada).inventario.valor, r0.inventario.valor + 500);
+  // Y si se quita el apartado, todo vuelve a como estaba.
+  const q = quitarSemilla(apartada.cosechas[0], apartada.cosechas[0].usosSemilla[0].id, d, { quien: "Administración", por: ADM, cuando: a("2026-11-08"), motivo: "no era para semilla" }); assert.ok(q.ok, q.dice);
+  const vuelta = armar(mete(apartada, q.ops)); medir(vuelta); assert.equal(resultadoDe(vuelta).egresos, 10400); assert.equal(resultadoDe(vuelta).inventario.valor, r0.inventario.valor); assert.equal(reporteSiembra(vuelta, "s1").total, 10000);
 });
 test("un_trabajo_rechazado_o_por_aprobar_se_ve_en_movimientos_y_no_suma", () => {
   const x = (id, monto, estado) => ({ id, fecha: D, parcelaId: "p1", tipo: "Deshierbe", registradoPor: { tipo: "externo", id: "x9" }, modalidadPago: "jornal", costoMO: monto, costoTotal: monto, estado });

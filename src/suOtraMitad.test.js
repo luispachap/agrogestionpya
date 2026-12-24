@@ -2,8 +2,9 @@
 // almacén lo que nunca llegó, sin decirlo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dondeSeCancela, loQueSeQuedaEnElAlmacen, conLoSuyo, corregirEntrada, quitarEntrada, actividadCorregida, cancelarConLoSuyo, reactivarConLoSuyo } from "./suOtraMitad.js";
+import { dondeSeCancela, loQueSeQuedaEnElAlmacen, conLoSuyo, corregirEntrada, quitarEntrada, actividadCorregida, cancelarConLoSuyo, reactivarConLoSuyo, cancelarSalida, loQueTieneLaSalida } from "./suOtraMitad.js";
 import { entrada, estadoDelAlmacen, conExistenciaReal } from "./movimientos.js";
+import { nuevaSalida } from "./salidas.js";
 
 test("el_gasto_que_dejo_una_aplicacion_se_cancela_en_la_aplicacion_que_regresa_el_producto", () => {
   const data = { aplicaciones: [{ id: "ap1", fecha: "2026-12-01", parcelaId: "p1" }, { id: "ap2", fecha: "2026-12-02", cancelado: true }], parcelas: [{ id: "p1", nombre: "San Felipe 4" }] };
@@ -71,4 +72,18 @@ test("al_cancelar_un_gasto_se_avisa_lo_que_no_se_mueve_solo", () => {
   const e = { id: "e1", monto: 1200, creditoId: "k" }, w = { egresos: [e], creditos: [{ id: "k", monto: 1200, abonos: [{ id: "a", monto: 200 }] }], entradas_inv: [{ id: "m1", egresoId: "e1", nombre: "Urea", cantidad: 4, unidad: "bulto" }] };
   const a = cancelarConLoSuyo("egresos", e, w, Q).avisos; assert.equal(a.length, 2); assert.match(a[0], /sigue contando 4 bulto de Urea/); assert.match(a[1], /su deuda ya tiene abonos: la deuda se queda/);
   assert.match(cancelarConLoSuyo("egresos", { id: "e3", indicacionId: "i", deInventario: true, monto: 5 }, {}, Q).avisos[0], /producto no regresa solo/);
+});
+
+// 24 dic: al cancelar una salida por báscula, lo que se le había bajado a la deuda del cliente se quedaba bajado (Deudas sólo decía después que «de más»).
+test("cancelar_una_salida_regresa_lo_que_bajo_de_la_deuda_y_dice_lo_que_ya_se_habia_cobrado", () => {
+  const salida = nuevaSalida({ datos: { cultivo: "Chile", parcelaId: "p1", cliente: "Cliente inventado", pesadas: [{ bruto: 3000, tara: 1000, ticket: "x" }], categorias: [{ categoria: "Primera", kg: 1000, precioKg: 90 }] }, quien: YO, cuando: CUANDO, fecha: HOY, id: "sal-2" }).evento;
+  // La salida se corrigió una vez (se le puso precio): lo bajado lleva el identificador de antes.
+  const s = { id: "sal-2", antes: ["sal-1"], cliente: "Cliente inventado" }, data = { eventos: [salida], ingresos: [{ id: "g1", salidaId: "sal-2", monto: 5000 }, { id: "g2", salidaId: "sal-2", monto: 100, cancelado: true }, { id: "g3", monto: 7 }],
+    creditos: [{ id: "c1", proveedor: "Cliente inventado", concepto: "Adelanto", monto: 50000, estado: "pagado", abonos: [{ id: "ab-sal-1", salidaId: "sal-1", monto: 50000 }] }, { id: "c2", proveedor: "Cliente inventado", concepto: "Préstamo", monto: 60000, estado: "activo", abonos: [{ id: "ab-sal-1-2", salidaId: "sal-1", monto: 40000 }, { id: "otro", monto: 1000 }] }] };
+  assert.equal(loQueTieneLaSalida(s, data), "Ya se le habían bajado $90,000 a lo que se le debe a Cliente inventado: se le regresan. Ya se cobraron $5,000: ese dinero se queda registrado; si se regresó, cancélalo en Finanzas.");
+  const r = cancelarSalida(s, data, { motivo: "no salió el camión", quien: YO, cuando: CUANDO }); assert.ok(r.ok, r.dice);
+  const de = (sec, id) => r.ops.find(o => o.sec === sec && o.item.id === id)?.item; assert.equal(de("eventos", "sal-2").estado, "cancelado");
+  assert.deepEqual([de("creditos", "c1").estado, de("creditos", "c2").estado], ["activo", "activo"]); assert.equal(de("creditos", "c1").abonos[0].cancelado, true); assert.match(de("creditos", "c1").abonos[0].motivoCancelacion, /Se canceló su salida por báscula: no salió el camión/); assert.deepEqual(de("creditos", "c2").abonos.map(a => !!a.cancelado), [true, false], "el abono en dinero no se toca");
+  assert.equal(r.bitacora.length, 2); assert.equal(r.ops.length, 3, "y el cobro no se cancela solo");
+  assert.equal(cancelarSalida(s, data, { motivo: "", quien: YO, cuando: CUANDO }).ok, false); assert.equal(loQueTieneLaSalida({ id: "otra", antes: [] }, data), "");
 });

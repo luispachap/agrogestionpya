@@ -49,7 +49,10 @@ export function movimientosContables({ vendido = [], gastado = [], actividades =
   const pon = (m) => { if (Number(m.monto) > 0) salen.push({ cultivo: "", referencia: "", ...m }); }, noVa = (que, monto) => { const x = fuera.get(que) || { que, monto: 0, n: 0 }; x.monto = sumarDinero(x.monto, monto); x.n++; fuera.set(que, x); };
 
   // Lo aplicado con producto del almacén no es otro gasto pagado: su compra ya va. Lo comprado para el almacén, a su cuenta.
-  for (const e of delRancho(gastado)) { if (!enRango(e.fecha)) continue; const compra = claseDeInsumo(e) === "inventario", consumo = esConsumoDeAlmacen(e);
+  for (const e of delRancho(gastado)) { if (!enRango(e.fecha)) continue;
+    // La semilla que se apartó de la cosecha pasa del costo al almacén, al revés de un insumo que se usa; y igual que él, sólo si el almacén tiene su cuenta.
+    if (e._de === "semilla") { if (cfg.cuentaCompras) for (const x of porCultivo(e, -e.monto)) pon({ fecha: e.fecha, tipo: "consumo", concepto: e.concepto, monto: x.monto, cuenta: cfg.cuentaCompras, contracuenta: cfg.cuentaEgresos || "", cultivo: x.cultivo }); continue; }
+    const compra = claseDeInsumo(e) === "inventario", consumo = esConsumoDeAlmacen(e);
     for (const x of porCultivo(e, e.monto)) pon({ fecha: e.fecha, tipo: compra ? "compra" : "egreso", concepto: e.concepto || "Egreso", monto: x.monto, cuenta: compra ? cuenta("cuentaCompras") : cfg.cuentaEgresos || "", contracuenta: consumo ? cuenta("cuentaCompras") : (esFiado.has(e.id) && debe) || cfg.contraEgresos || "", cultivo: x.cultivo, referencia: e.proveedor || "" }); }
   for (const g of delRancho(vendido)) { if (!enRango(g.fecha)) continue; if (g._de === "bodega") { noVa("lo que tomó la bodega del rancho", g.monto); continue; }
     // Lo que se le entregó a quien ya había adelantado (o se pagó en especie) es venta y no es dinero que entró: le baja a lo que se debe.
@@ -82,4 +85,4 @@ export function movimientosContables({ vendido = [], gastado = [], actividades =
   const por = {}; for (const m of salen) { const x = (por[m.tipo] ||= { n: 0, monto: 0 }); x.n++; x.monto = sumarDinero(x.monto, m.monto); }
   return { movimientos: salen.sort((a, b) => a.fecha.localeCompare(b.fecha)), por, fuera: [...fuera.values()] };
 }
-export const NOMBRE_DE_POLIZA = { ingreso: "ventas e ingresos", egreso: "gastos", compra: "compras", consumo: "insumos usados del almacén", costoMO: "mano de obra", pago: "pagos al personal", prestamo: "préstamos al personal y sus abonos", credito: "créditos y sus abonos" };
+export const NOMBRE_DE_POLIZA = { ingreso: "ventas e ingresos", egreso: "gastos", compra: "compras", consumo: "insumos usados del almacén y semilla apartada", costoMO: "mano de obra", pago: "pagos al personal", prestamo: "préstamos al personal y sus abonos", credito: "créditos y sus abonos" };

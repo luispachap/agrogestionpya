@@ -9,7 +9,9 @@ import { cultivoDeLaCosecha } from "../ciclos.js";
 import { today, quienDe, Foto, BuscarEnLista, siembraEnFecha } from "../piezas.jsx";
 import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
 import { categoriasDe, netoDePesada, revisarSalida, nuevaSalida, salidasDe, estadisticaPorCategoria } from "../salidas.js";
-import { corregirEvento, cancelarEvento, vigentes } from "../eventos.js";
+import { corregirEvento, vigentes } from "../eventos.js";
+import { cancelarSalida, loQueTieneLaSalida } from "../suOtraMitad.js";
+import { aplicarOps } from "../partes/deudas.jsx";
 import { ventasPorBascula } from "../dineroMovido.js";
 import { CobroDeSalida } from "../partes/cobros.jsx";
 import { LoQueHaDado } from "../partes/deudas.jsx";
@@ -19,7 +21,7 @@ import { abrirArchivo } from "../importador.js";
 const leerFoto = (file) => new Promise((ok) => { const r = new FileReader(); r.onload = (e) => ok(e.target.result); r.readAsDataURL(file); });
 const PESADA0 = { bruto: "", tara: "", ticket: "", folio: "", aMano: false };
 
-function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
+function SalidasBascula({ data, add, upd, anotar, session, onClose, hojaInicial }) {
   const puedeCapturar = ["admin", "encargado"].includes(session?.role);
   const [tab, setTab] = useState(puedeCapturar ? "nueva" : "numeros");
   const salidas = useMemo(() => salidasDe(data.eventos || []), [data.eventos]);
@@ -63,11 +65,12 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
     if (!r.ok) { setDice(r.dice); return; }
     upd("eventos", r.anterior); add("eventos", r.nuevo); setPrecioDe(null); setPrecios({});
   };
+  // Con lo suyo (src/suOtraMitad.js): lo que se le había bajado a la deuda del cliente se le regresa; lo ya cobrado se dice y no se toca.
   const cancelar = async (s) => {
-    const motivo = ((await pedirTexto("¿Por qué se cancela esta salida? Queda escrito con tu nombre.")) || "").trim();
-    const ev = (data.eventos || []).find(e => e.id === s.id);
-    const r = cancelarEvento(ev, { motivo, quien: quienDe(session), cuando: new Date().toISOString() });
-    if (r.ok) upd("eventos", r.evento); else if (motivo) setDice(r.dice);
+    const suyo = loQueTieneLaSalida(s, data), motivo = ((await pedirTexto(`${suyo ? `${suyo} ` : ""}¿Por qué se cancela esta salida? Queda escrito con tu nombre.`)) || "").trim();
+    const r = cancelarSalida(s, data, { motivo, quien: quienDe(session), cuando: new Date().toISOString() });
+    if (!r.ok) { if (motivo) setDice(r.dice); return; }
+    aplicarOps({ add, upd }, r.ops); for (const b of r.bitacora) anotar?.(b.accion, b.sec, b.registro, { motivo: b.motivo });
   };
 
   /* ── De un Excel de envíos (hojaDeEnvios.js): se propone, una persona dice las parcelas y el cultivo, y entra ── */

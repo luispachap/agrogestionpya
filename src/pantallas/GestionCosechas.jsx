@@ -114,7 +114,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
 
   // Aparta parte de la cosecha como semilla: sale de lo disponible y entra al almacén, a su costo. Es un solo hecho (src/semillaPropia.js).
   const guardarSemilla = () => {
-    const a = apartarSemilla({ cosecha: cos, cuanto: parseFloat(semForm.cantidad) || 0, costoUnit: r.costoPorUnidad || 0, disponible: r.disponible, nota: semForm.nota, cultivo: cultivoDeLaCosecha(data, parcelaId, today()) }, data, { quien: quienDe(session), cuando: new Date().toISOString(), hoy: today() });
+    const a = apartarSemilla({ cosecha: cos, cuanto: parseFloat(semForm.cantidad) || 0, costoUnit: r.costoPorUnidad || 0, disponible: r.disponible, nota: semForm.nota, cultivo: cultivoDeLaCosecha(data, parcelaId, today()), siembraId: r.temporadaVigente?.id || "" }, data, { quien: quienDe(session), cuando: new Date().toISOString(), hoy: today() });
     if (!a.ok) { avisar(a.dice); return; }
     aplicarOps({ add, upd }, a.ops); setSemForm(FSEM0); setShowSemilla(false);
   };
@@ -219,7 +219,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
         {showSemilla && (
           <div className="card ab">
             <div className="card-title">Apartar cosecha como semilla</div>
-            <div className="text-xs text-muted mb-3">Guarda parte de esta cosecha para sembrar el próximo ciclo. Se descuenta del disponible y se registra como insumo tipo semilla en el inventario, con su costo de producción.</div>
+            <div className="text-xs text-muted mb-3">Guarda parte de esta cosecha para sembrar el próximo ciclo. Se descuenta del disponible y entra al almacén como semilla, a lo que costó producirla: ese costo sale de esta cosecha y lo carga la siembra donde se use.</div>
             <div className="alert alert-blue mb-3"><span className="alert-icon"><Ic e="🌾" /></span><div className="alert-body"><div className="alert-desc">Disponible: {fmtN(r.disponible)} {r.unidad} · Costo: {fmt(r.costoPorUnidad)}/{r.unidad}</div></div></div>
             <div className="form-group"><label className="form-label">Cantidad para semilla ({r.unidad})</label><input type="number" className="inp" placeholder="0" value={semForm.cantidad} onChange={e => setSemForm(f => ({ ...f, cantidad: e.target.value }))} /></div>
             <div className="form-group"><label className="form-label">Nota (opcional)</label><input className="inp" placeholder="Ej: Para siembra de Ajo 2026" value={semForm.nota} onChange={e => setSemForm(f => ({ ...f, nota: e.target.value }))} /></div>

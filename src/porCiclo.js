@@ -16,7 +16,7 @@
 //
 //  Sólo agrupa lo que ya se cuenta: no escribe nada ni cambia importes.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, repartirDinero, registrosVivos, fmtN, EN_DESCANSO } from "./calculos.js";
+import { sumarDinero, repartirDinero, registrosVivos, cuantaSemilla, fmtN, EN_DESCANSO } from "./calculos.js";
 import { recordarUltimo } from "./recordar.js";
 import { registrosDe, renglonesConCiclo, ciclosDelRancho, nombreDelCultivo } from "./ciclosDelRancho.js";
 import { rangoDeSiembra, partesDe, parteDe } from "./ciclos.js";
@@ -118,6 +118,7 @@ export function analisisDe(data, { hoy, sinNombre = "Parcela que ya no está en 
     enLaTierra: new Set(P.siembras.filter(s => s.estado === "activa" && P.cicloDe.has(s.id)).map(s => `${P.cicloDe.get(s.id).clave}|${s.parcelaId}`)) });
 }
 
+export const porUnidad = (costo, cosechado, semilla = 0) => (cosechado - semilla > 0 ? costo / (cosechado - semilla) : 0);
 // EL REPORTE DE UNA SIEMBRA del Calendario: lo que costó, lo que se vendió y lo que rindió.
 export function reporteSiembra(data, siembraId) {
   const si = (data.siembras || []).find(s => s.id === siembraId); if (!si) return null;
@@ -140,13 +141,15 @@ export function reporteSiembra(data, siembraId) {
   }
   const porBascula = !cosechaTotal && q.kg > 0; if (porBascula) { cosechaUnidad = "kg"; mas("kg", q.kg); }
   const superficie = parseFloat(si.superficie) || (p ? p.hectareas : 0) || 0;
+  // Lo apartado como semilla ya no carga su costo aquí: el costo por kilo es de lo que queda (y sale igual que antes de apartarla).
+  const semilla = porBascula ? 0 : cosechas.reduce((t, c) => t + cuantaSemilla(c, u => (u.siembraId ? u.siembraId === si.id : enRango(u.fecha))), 0);
   return {
     si, p, parcela: p, ciclo: P.cicloDe.get(si.id) || null, total: q.total, mo: q.mo, ins: q.ins, maq: q.maq, gastos: q.gastos, costoRepartido: q.repartido, superficie,
     completo: costoCompleto({ ...directoYAjustes(q),
       indirecto: indirectoDe(data.indirectos, { parcelaIds: [si.parcelaId], desde: suyo.ini, hasta: suyo.fin, fraccion: (x) => leToca(x.fecha) }) }),
     ingresoTotal: q.ingresoTotal, utilidad: sumarDinero(q.ingresoTotal, -q.total), porHa: superficie ? q.total / superficie : 0,
     porActividad: q.porActividad, porInsumo: q.porInsumo, trabajos: q.costos.filter(r => !r.ajuste).length,
-    cosechaTotal, cosechaUnidad, rendimiento, porBascula, costoPorUnidad: cosechaTotal > 0 ? q.total / cosechaTotal : 0, rendimientoHa: superficie ? cosechaTotal / superficie : 0,
+    cosechaTotal, cosechaUnidad, rendimiento, porBascula, semilla, costoPorUnidad: porUnidad(q.total, cosechaTotal, semilla), rendimientoHa: superficie ? cosechaTotal / superficie : 0,
     presupuesto: si.presupuesto || 0, avancePresupuesto: si.presupuesto > 0 ? (q.total / si.presupuesto) * 100 : 0,
     cultivo: si.cultivoNombre, variedad: si.variedadNombre || "(sin variedad)",
   };
@@ -163,7 +166,7 @@ export function reportesPorVariedad(data, siembras = []) {
     x.siembras += 1; x.total = sumarDinero(x.total, r.total); x.costoRepartido = sumarDinero(x.costoRepartido, r.costoRepartido); x.ingresoTotal = sumarDinero(x.ingresoTotal, r.ingresoTotal); x.utilidad = sumarDinero(x.ingresoTotal, -x.total);
     x.trabajos += r.trabajos; x.superficie = Math.max(x.superficie, r.superficie); x.cosechaTotal += r.cosechaTotal; x.porBascula = x.porBascula || r.porBascula; if (r.cosechaTotal) x.cosechaUnidad = r.cosechaUnidad;
     for (const [u, n] of Object.entries(r.rendimiento)) x.rendimiento[u] = (x.rendimiento[u] || 0) + n;
-    x.porHa = x.superficie ? x.total / x.superficie : 0; x.rendimientoHa = x.superficie ? x.cosechaTotal / x.superficie : 0; x.costoPorUnidad = x.cosechaTotal > 0 ? x.total / x.cosechaTotal : 0;
+    x.porHa = x.superficie ? x.total / x.superficie : 0; x.rendimientoHa = x.superficie ? x.cosechaTotal / x.superficie : 0; x.semilla += r.semilla; x.costoPorUnidad = porUnidad(x.total, x.cosechaTotal, x.semilla);
   }
   return [...m.values()];
 }

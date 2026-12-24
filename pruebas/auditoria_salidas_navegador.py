@@ -21,6 +21,7 @@ ir = lambda pg, p: (pg.evaluate("p => window.__agroIr(p)", "home"), pg.wait_for_
 tab = lambda pg, n: (pg.locator(".tab-pill", has_text=n).first.click(), pg.wait_for_timeout(400))
 salidas_nube = lambda: [r for r in t.get("eventos", {}).values() if r.get("tipo") == "salida_bascula"]
 ev = lambda r: (r.get("datos") or {}).get("datos") or {}          # en la nube, el evento va entero en la columna datos
+PREGUNTAS = []          # lo que la app va preguntando
 COLA = "() => JSON.parse(localStorage.getItem('agro_cola_v8:localhost') || '[]').length"
 def subio(pg):
     for _ in range(60):
@@ -33,7 +34,7 @@ with sync_playwright() as p:
     def aparato(cuenta):
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block")
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
-        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept("Se capturó dos veces") if d.type == "prompt" else d.accept()); _preguntas.conectar(pg, lambda d: d.accept("Se capturó dos veces") if d.type == "prompt" else d.accept())
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept("Se capturó dos veces") if d.type == "prompt" else d.accept()); _preguntas.conectar(pg, lambda d: (PREGUNTAS.append(d.message), d.accept("Se capturó dos veces") if d.type == "prompt" else d.accept()))
         pg.clock.install(time=f"{HOY}T16:00:00-06:00"); pg.goto(URL); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(1500)
         pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); pg.get_by_role("button", name="Entrar").click()
         for _ in range(30):
@@ -165,6 +166,12 @@ with sync_playwright() as p:
     t2 = A.locator("body").inner_text()
     caso("subir otra vez el mismo archivo que no se incorporó lo vuelve a leer y abre su ventana, sin recibirlo dos veces",
          A.locator("[aria-label='Envíos de una cosecha']").count() == 1 and "no se recibieron otra vez" not in t2 and len([r for r in t.get("eventos", {}).values() if r.get("tipo") == "doc_recibido"]) == recibidos_antes, t2[-600:])
+    # 24 dic: cancelar una salida que ya se le había bajado a la deuda del cliente se la regresa (antes se quedaba bajada).
+    ir(A, "salidas"); tab(A, "Salidas"); tarjeta = A.locator(".card", has_text="COMPRADOR DE EXCEL").first; PREGUNTAS.clear()
+    tarjeta.get_by_role("button", name="Cancelar salida").evaluate("e => e.scrollIntoView({ block: 'center' })"); A.wait_for_timeout(200); tarjeta.get_by_role("button", name="Cancelar salida").click(); A.wait_for_timeout(1000); subio(A)
+    d = deudas(); vivo = [a["monto"] for c in d.values() for a in c.get("abonos", []) if not a.get("cancelado")]
+    caso("antes de cancelar una salida se dice lo que ya se le había bajado al cliente", any("Ya se le habían bajado $57,000 a lo que se le debe a COMPRADOR DE EXCEL" in q for q in PREGUNTAS), PREGUNTAS[-3:])
+    caso("y al cancelarla la deuda vuelve a deberse, con el abono tachado y su porqué", vivo == [] and all(c["estado"] == "activo" for c in d.values()) and all("Se canceló su salida por báscula" in a.get("motivoCancelacion", "") for c in d.values() for a in c.get("abonos", [])), [vivo, {k: c["estado"] for k, c in d.items()}])
     caso("ningún registro rechazado por la nube ni identificador ocupado", not nube.ocupados, nube.ocupados[:2])
     caso("sin errores de la página", not errs, errs[:3])
     b.close()

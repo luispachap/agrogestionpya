@@ -21,7 +21,7 @@
 //    parcela; el general de bodega y lo que no tiene parcela van aparte.
 //    Nada de eso se reparte para que «cuadre».
 // ============================================================
-import { sumarDias, unico, totalCosecha, delRancho, EN_DESCANSO } from "./calculos.js";
+import { sumarDias, unico, totalCosecha, cuantaSemilla, delRancho, EN_DESCANSO } from "./calculos.js";
 
 const LEJOS = "2999-12-31";
 export function rangoDeSiembra(s) { return { ini: s.fechaSiembra || "0000-01-01", fin: s.fechaCosechaReal || s.fechaCosechaEstimada || LEJOS }; }
@@ -66,9 +66,9 @@ export function cosechaPorTemporada({ cosecha, siembras = [], parcelaId, costoEn
     const dentro = (f) => !!f && f >= ini && f <= fin;
     const cantidad = vivos.filter(r => (r.siembraId ? r.siembraId === s.id : dentro(r.fecha))).reduce((a, r) => a + (parseFloat(r.cantidad) || 0), 0)
       + ajustes.filter(a => dentro(a.fecha)).reduce((x, a) => x + (parseFloat(a.delta) || 0), 0);
-    const costo = costoEntre(ini, hasta, s) || 0;
+    const costo = costoEntre(ini, hasta, s) || 0, queda = cantidad - cuantaSemilla(cosecha, u => (u.siembraId ? u.siembraId === s.id : dentro(u.fecha)));   // lo apartado como semilla ya no carga su costo
     return { id: s.id, cultivo: s.cultivoNombre || "", variedad: s.variedadNombre || "", desde: ini, hasta: s.fechaCosechaReal || s.fechaCosechaEstimada || "", cerrada: !!s.fechaCosechaReal,
-      costo, cantidad, costoPorUnidad: cantidad > 0 ? Math.round(costo / cantidad * 100) / 100 : null };
+      costo, cantidad, costoPorUnidad: queda > 0 ? Math.round(costo / queda * 100) / 100 : null };
   }).sort((a, b) => b.desde.localeCompare(a.desde));
 }
 
@@ -83,7 +83,7 @@ export function inventarioDeCosecha({ cosecha, parcelaId, hectareas = 0, ingreso
   const vendido = r3(suma(delRancho(ingresos).filter(g => g.parcelaId === parcelaId && (g.categoria === "venta_cosecha" || g.cosechaCantidad)).map(g => g.cosechaCantidad)) + porBascula);
   const usadoSemilla = suma((cosecha?.usosSemilla || []).filter(u => u && !u.cancelado).map(u => u.cantidad)), enviadoBodega = suma(envios.filter(e => e.parcelaId === parcelaId).map(e => e.cantidad)), queda = r3(total - vendido - usadoSemilla - enviadoBodega);
   const vigente = temporadas.find(t => t.cantidad > 0) || null, cuanto = vigente ? vigente.cantidad : total;
-  return { total, unidad, porHa: hectareas > 0 ? cuanto / hectareas : 0, costoPorUnidad: vigente ? vigente.costoPorUnidad : total > 0 ? costoTotal / total : 0, temporadaVigente: vigente,
+  return { total, unidad, porHa: hectareas > 0 ? cuanto / hectareas : 0, costoPorUnidad: vigente ? vigente.costoPorUnidad : total > cuantaSemilla(cosecha) ? costoTotal / (total - cuantaSemilla(cosecha)) : 0, temporadaVigente: vigente,
     vendido, porBascula, kgSinConvertir: porKilo ? 0 : kg, usadoSemilla, enviadoBodega, disponible: Math.max(0, queda), porAnotar: Math.max(0, r3(-queda)) };
 }
 

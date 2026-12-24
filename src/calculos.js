@@ -290,6 +290,11 @@ export function totalCosecha(cos) {
   return regs + ajus;
 }
 
+// La semilla que se apartó, sigue en pie y dice a cuánto se valuó: ya no carga su costo en la cosecha que la dio (src/semillaPropia.js). El costo por kilo
+// se saca de lo que queda. La de antes no dice a cuánto: de ésa no se sabe cuánto pasar y no se inventa. `deEsta(uso)`: cuáles cuentan.
+export const semillaEnPie = (cos) => (cos?.usosSemilla || []).filter(u => u && !u.cancelado && parseFloat(u.cantidad) > 0 && parseFloat(u.costoUnit) > 0);
+export const cuantaSemilla = (cos, deEsta = () => true) => Math.round(semillaEnPie(cos).filter(deEsta).reduce((t, u) => t + parseFloat(u.cantidad), 0) * 1000) / 1000;
+
 /* ──── Costo de mano de obra ──── */
 // Distribuye el sueldo diario de cada trabajador entre las parcelas donde
 // trabajó ese día, en proporción a las horas. Retorna un mapa parcelaId -> costo total.

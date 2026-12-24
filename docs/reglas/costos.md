@@ -395,7 +395,12 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   `ajustesDeParcela`; al enseñar el costo completo se separa (`directoYAjustes`) para decir qué parte se supo después. No cuenta como otro trabajo.
 - **LA SEMILLA QUE SE APARTA DE LA COSECHA ES UN SOLO HECHO (`src/semillaPropia.js`, 24 dic).** Sale de lo disponible y entra al almacén a lo que costó
   producirla; el apartado dice cuál es su movimiento. Quitarlo lo saca de los dos lados (antes los kilos quedaban en los dos), no lo borra, y si ya se
-  usó no deja. PENDIENTE: su costo todavía no sale del ciclo que la dio (está en `docs/ESTADO.json`, `pendientes_menores`).
+  usó no deja. **Y CUESTA UNA SOLA VEZ**: su valor sale del ciclo que la dio el día que se aparta (`semillaApartada`: un renglón en negativo dentro de
+  `egresosContables`, `_de: "semilla"`, que no es dinero) y lo carga la siembra donde se usa. En Resultados va con su nombre; en las pólizas pasa del
+  costo al almacén, si el almacén tiene su cuenta. El costo por kilo se saca de lo que queda (`cuantaSemilla`): sale igual antes y después de apartar;
+  el rendimiento sigue siendo de todo lo cosechado. Un apartado que no dice a cuánto se valuó (de antes) no pasa nada: no se inventa.
+- **CANCELAR UNA SALIDA POR BÁSCULA REGRESA LO QUE BAJÓ DE LA DEUDA (`cancelarSalida`, `suOtraMitad.js`; 24 dic).** Es la misma entrega. Lo ya cobrado
+  es otro hecho (el dinero sí llegó): se dice antes de cancelar y no se toca. Quien no ve las deudas cancela sólo la salida, y Deudas dice «de más».
 - **LO QUE ES EL MISMO HECHO SE CORRIGE Y SE CANCELA EN TODAS SUS PANTALLAS (`src/suOtraMitad.js`; 24 dic).** App.jsx sólo pregunta el motivo: lo
   que se guarda, se anota en la bitácora y se avisa lo dicen `cancelarConLoSuyo` y `reactivarConLoSuyo` (sin pantalla, con sus pruebas).
   - Van juntos, desde cualquiera de los dos: lo fiado y su deuda; la venta de un pago con cosecha y su abono; el cobro de un embarque, su

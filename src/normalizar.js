@@ -25,6 +25,7 @@ import { bonosDe, renglonesDeBonos } from "./bonos.js";
 import { cajaDeLaRaya, loDichoDeLaCaja } from "./cajaRaya.js";
 import { dineroConLaBodega } from "./bodegaYRancho.js";
 import { ingresosContables, egresosContables } from "./dineroMovido.js";
+import { semillaApartada } from "./semillaPropia.js";
 import { siembrasAlDia, siembrasQueFaltan } from "./siembras.js";
 import { salidasDe } from "./salidas.js";
 import { T_BAJA, T_PAGO_BAJA, bajasDe, pagosDeBaja, renglonesDeBajas } from "./bajas.js";
@@ -198,7 +199,7 @@ export function normalizeData(d) {
   fix.inicioDeCostos = fix.actividadesContables.reduce((m, a) => (Number(a?.costoMO) > 0 && a.fecha && (!m || a.fecha < m) ? a.fecha : m), "") || (fix.egresos || []).reduce((m, e) => (e?.fecha && (!m || e.fecha < m) ? e.fecha : m), "");
   fix.conLaBodega = dineroConLaBodega(fix.eventos, { desde: fix.inicioDeCostos });
   fix.ingresosContables = ingresosContables({ ingresos: fix.ingresos || [], salidas: salidasDe(fix.eventos), bodega: fix.conLaBodega, cajaRaya: fix.cajaRaya });
-  fix.egresosContables = egresosContables({ egresos: fix.egresos || [], cajaRaya: fix.cajaRaya, envios: fix.envios_bodega || [], cajachica: fix.cajachica || [] });
+  fix.egresosContables = egresosContables({ egresos: fix.egresos || [], cajaRaya: fix.cajaRaya, envios: fix.envios_bodega || [], cajachica: fix.cajachica || [], semilla: semillaApartada(fix.cosechas) });
   // COSTOS INDIRECTOS. No entran a `actividadesContables` (eso es el costo DIRECTO,
   // que se queda como estaba): viven aparte y los reportes los enseñan encima.
   // Hoy la única fuente son los vehículos; una fuente nueva se agrega a esta lista.

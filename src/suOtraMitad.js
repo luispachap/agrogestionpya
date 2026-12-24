@@ -9,6 +9,7 @@
 import { vivos, estaCancelado, marcarCancelado, fechaCorta, fmt, fmtN, sumarDinero } from "./calculos.js";
 import { corregirEvento, cancelarEvento, estaVigente } from "./eventos.js";
 import { T, instanteDe } from "./movimientos.js";
+import { idsDeSalida } from "./salidas.js";
 import { corregirConEl, cambiosConEl, cambiosConElAbono, abonoEnBitacora, conSuEstado, motivoPorLaOtra, reactivado } from "./deudas.js";
 
 export function dondeSeCancela(sec, registro, { aplicaciones = [], parcelas = [], cajachica = [] } = {}) {
@@ -100,4 +101,18 @@ export function reactivarConLoSuyo(sec, r, data, { quien, cuando } = {}) {
   for (const x of cambiosConEl(sec, r, data, { ...firma, reactivar: true })) { ops.push({ tipo: "upd", sec: x.sec, item: x.item }); if (x.accion) bitacora.push({ accion: x.accion, sec: x.sec, registro: x.bitacora || x.antes, motivo: x.antes.motivoCancelacion || r.motivoCancelacion }); }
   if (sec === "cajachica") for (const e of (data.egresos || []).filter(x => x.cajachicaId === r.id && estaCancelado(x) && String(x.motivoCancelacion || "").startsWith(POR_LA_CAJA))) { ops.push({ tipo: "upd", sec: "egresos", item: reactivado(e, firma) }); bitacora.push({ accion: "reactivo", sec: "egresos", registro: e, motivo: e.motivoCancelacion }); }
   return { ops, bitacora };
+}
+
+// UNA SALIDA POR BÁSCULA QUE SE CANCELA. Lo que se le había bajado a la deuda del cliente es la misma entrega: se le regresa. Lo cobrado es otro hecho (el dinero
+// sí llegó): no se cancela solo, se dice. La salida corregida conserva sus identificadores de antes, y lo bajado puede traer cualquiera de ellos.
+const loSuyoDe = (salida, { creditos = [], ingresos = [] }) => { const ids = new Set(idsDeSalida(salida)), suyo = (x) => x.salidaId && ids.has(x.salidaId); return { deudas: vivos(creditos).filter(c => vivos(c.abonos || []).some(suyo)), cobros: vivos(ingresos).filter(suyo), suyo }; };
+export function loQueTieneLaSalida(salida, data) {
+  const { deudas, cobros, suyo } = loSuyoDe(salida, data), bajado = sumarDinero(deudas.flatMap(c => vivos(c.abonos).filter(suyo).map(a => a.monto))), cobrado = sumarDinero(cobros.map(g => g.monto));
+  return [bajado > 0 ? `Ya se le habían bajado ${fmt(bajado)} a lo que se le debe a ${salida.cliente || "ese cliente"}: se le regresan.` : "", cobrado > 0 ? `Ya se cobraron ${fmt(cobrado)}: ese dinero se queda registrado; si se regresó, cancélalo en Finanzas.` : ""].filter(Boolean).join(" ");
+}
+export function cancelarSalida(salida, data, { motivo, quien, cuando }) {
+  const e = (data.eventos || []).find(x => x.id === salida.id), r = e ? cancelarEvento(e, { motivo, quien, cuando }) : { ok: false, dice: "Esa salida ya no está." }; if (!r.ok) return r;
+  const { deudas, suyo } = loSuyoDe(salida, data), firma = { motivo: `Se canceló su salida por báscula: ${String(motivo).trim()}`, quien: quien?.nombre || "", cuando }, bitacora = [];
+  const ops = deudas.map(c => ({ tipo: "upd", sec: "creditos", item: conSuEstado({ ...c, abonos: c.abonos.map(a => { if (estaCancelado(a) || !suyo(a)) return a; bitacora.push({ accion: "cancelo", sec: "creditos", registro: abonoEnBitacora(c, a), motivo: firma.motivo }); return marcarCancelado(a, firma); }) }) }));
+  return { ok: true, dice: "", ops: [{ tipo: "upd", sec: "eventos", item: r.evento }, ...ops], bitacora };
 }

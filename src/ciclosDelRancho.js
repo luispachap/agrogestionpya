@@ -117,7 +117,7 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
   for (const e of delRancho(data.egresosContables || data.egresos || [])) if (yaEsCosto(e) && (e.parcelaId || e.cultivo || claseDeInsumo(e) === "produccion")) {
     const ap = e.aplicacionId ? aplicaciones.get(e.aplicacionId) : null;
     r.push({ id: e.id, tipo: "costo", monto: Number(e.monto) || 0, fecha: e.fecha, que: ap || e.categoria === "insumos" ? { insumos: Number(e.monto) || 0 } : { otros: Number(e.monto) || 0 }, cultivo: nombreDelCultivo(ap ? ap.cultivo : e.cultivo), parcelaId: e.parcelaId || null,
-      siembraId: ap?.siembraId || null, actividad: ap ? (ap.tipo ? `Aplicación: ${ap.tipo}` : "Aplicación") : e.concepto || "", momento: { momento: "cultivo", por: "gasto" },
+      siembraId: ap?.siembraId || (e._de === "semilla" && e.siembraId) || null, actividad: ap ? (ap.tipo ? `Aplicación: ${ap.tipo}` : "Aplicación") : e.concepto || "", momento: { momento: e._de === "semilla" ? "cosecha" : "cultivo", por: "gasto" },
       insumos: ap ? insumosDe((ap.productos || []).map(p => ({ nombre: p.nombre, cantidad: p.total, unidad: String(p.unidad || "").replace(/\/ha$/, ""), costo: p.costoUnit != null ? (Number(p.costoUnit) || 0) * (Number(p.total) || 0) : null }))) : [],
       categoria: e.categoria || "", ...(e.parcelaId || e.cultivo ? {} : { compraDirecta: true }) });
   }

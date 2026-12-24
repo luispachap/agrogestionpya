@@ -2,15 +2,20 @@
 // costó producirla. Se guarda junto (el apartado dice cuál es su movimiento) y se quita junto: antes, al quitarlo, los kilos regresaban a la cosecha y el
 // almacén los seguía contando. Quitar no borra: queda cancelado, con quién y por qué, para que la copia vieja de otro teléfono no lo reviva.
 //
-// LO QUE FALTA (docs/ESTADO.json, pendientes_menores): su costo todavía no sale del ciclo que la dio, y lo carga también la siembra donde se use.
-import { unico, fmtN } from "./calculos.js";
+// Y CUESTA UNA SOLA VEZ (`semillaApartada`). Producirla ya costó en el ciclo que la dio; al apartarla ese costo pasa al almacén y sale de ese ciclo, y cuando se
+// siembra lo carga la siembra donde se usó. Antes lo cargaban los dos: el rancho había gastado una vez y la app sumaba dos.
+import { unico, fmtN, multiplicarDinero, semillaEnPie } from "./calculos.js";
 import { entrada } from "./movimientos.js";
 import { cancelarEvento, estaVigente } from "./eventos.js";
 
 const num = (v) => Number(v) || 0;
 export const nombreDeSemilla = (cultivo) => `Semilla de ${cultivo || "cosecha"}`;
+// Un renglón de costo en negativo por cada apartado, el día que se apartó: con la forma de un gasto, para que Resultados, el cierre, los ciclos y la ficha de
+// la parcela lo resten sin saber de semillas. No es dinero: el flujo no lo lee.
+export const semillaApartada = (cosechas = []) => (cosechas || []).flatMap(c => semillaEnPie(c).filter(u => u.fecha).map(u => ({ id: `semilla-${u.id}`, _de: "semilla", fecha: u.fecha, parcelaId: c.parcelaId, siembraId: u.siembraId || null, cultivo: u.siembraId ? "" : u.cultivo || "",
+  concepto: "Semilla que se apartó para sembrar", categoria: "semilla", monto: -multiplicarDinero(num(u.costoUnit), num(u.cantidad)) })));
 // `cuanto` y `costoUnit` en la unidad de la cosecha. `disponible`: lo que queda sin vender ni enviar (si se sabe, no deja apartar más).
-export function apartarSemilla({ cosecha, cuanto, costoUnit = 0, disponible = null, nota = "", cultivo = "" }, { inventario = [] } = {}, { quien, cuando, hoy, azar } = {}) {
+export function apartarSemilla({ cosecha, cuanto, costoUnit = 0, disponible = null, nota = "", cultivo = "", siembraId = "" }, { inventario = [] } = {}, { quien, cuando, hoy, azar } = {}) {
   const q = num(cuanto), unidad = cosecha?.unidad || "kg"; if (!cosecha) return { ok: false, dice: "No hay cosecha registrada." };
   if (!(q > 0)) return { ok: false, dice: "Falta decir cuánta cosecha se aparta como semilla." };
   if (disponible !== null && q > num(disponible)) return { ok: false, dice: `Sólo hay ${fmtN(disponible)} ${unidad} disponibles.` };
@@ -19,7 +24,7 @@ export function apartarSemilla({ cosecha, cuanto, costoUnit = 0, disponible = nu
   if (!ya) ops.push({ tipo: "add", sec: "inventario", item: articulo });
   const e = entrada({ articulo, cantidad: q, costoUnit: num(costoUnit) || null, concepto: "Semilla apartada de la cosecha", quien, cuando, fecha: hoy, azar: azar?.() }); if (!e.ok) return e;
   ops.push({ tipo: "add", sec: "eventos", item: e.evento });
-  const uso = { id: `us${unico()}`, fecha: hoy, cantidad: q, nota: String(nota || "").trim() || "Apartado para siembra", insumoId: articulo.id, _evento: e.evento.id, ...(num(costoUnit) > 0 ? { costoUnit: num(costoUnit) } : {}) };
+  const uso = { id: `us${unico()}`, fecha: hoy, cantidad: q, nota: String(nota || "").trim() || "Apartado para siembra", insumoId: articulo.id, _evento: e.evento.id, cultivo: cultivo || cosecha.cultivo || "", ...(siembraId ? { siembraId } : {}), ...(num(costoUnit) > 0 ? { costoUnit: num(costoUnit) } : {}) };
   ops.push({ tipo: "upd", sec: "cosechas", item: { ...cosecha, usosSemilla: [...(cosecha.usosSemilla || []), uso] } });
   return { ok: true, dice: "", ops };
 }
