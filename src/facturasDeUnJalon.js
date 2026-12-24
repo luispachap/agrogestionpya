@@ -222,7 +222,16 @@ export function facturasPorMeter({ documentos = [], egresos = [], creditos = [],
     const q = pagosQueFaltan(c, l), con = (p) => ({ ...p, creditoId: c.id, nombre: e.proveedor || p.nombre, concepto: e.concepto || "" }); pagos.porAnotar.push(...q.faltan.map(con)); pagos.noCaben.push(...q.noCaben.map(con));
   }
   const pendientes = new Set(salen.map(f => f.uuid)), porReleer = documentos.filter(d => leFaltaLectura(d) && (d.cfdi?.tipo !== "ingreso" || pendientes.has(FOLIO(d.cfdi.uuid))));
-  return { proveedores: suyas, aparte, n: suyas.reduce((t, g) => t + g.n, 0), monto: S(suyas.map(g => g.monto)), nAparte: aparte.reduce((t, g) => t + g.n, 0), montoAparte: S(aparte.map(g => g.monto)), fuera, descartadas: juntas(descartadas), pagos, porReleer, sinBajar, sinTitulares: !propios.length, docsDe };
+  return { proveedores: suyas, aparte, n: suyas.reduce((t, g) => t + g.n, 0), monto: S(suyas.map(g => g.monto)), nAparte: aparte.reduce((t, g) => t + g.n, 0), montoAparte: S(aparte.map(g => g.monto)), fuera, descartadas: juntas(descartadas), pagos, porReleer, sinBajar, sinTitulares: !propios.length, docsDe, pendientes };
+}
+// LO QUE DICE LA BANDEJA de cada factura: de quién es, de cuándo, por cuánto y dónde se mete. Su resumen decía «1 renglón(es) al histórico» mientras arriba
+// se pedía meterla. "" = que diga lo de siempre (lo que no es factura, la ya metida, la descartada).
+export function queDiceLaBandeja(doc, lista) {
+  const c = doc?.cfdi; if (!c || !lista || ["error", "descartado", "incorporado", "duplicado"].includes(doc.estado)) return "";
+  const de = c.emisor?.nombre || c.emisor?.rfc || "Proveedor sin nombre", dia = c.fecha ? ` · ${fechaCorta(c.fecha)}` : "";
+  if (lista.pendientes.has(FOLIO(c.uuid))) return `${de}${dia} · ${fmt(c.total)} · se mete en "Facturas"`;
+  if (doc.clase === "cfdi_pago") return `Comprobante de pago de ${de}${dia} · va con la factura que pagó`;
+  return c.tipo === "egreso" && doc.clase === "cfdi_gasto" ? `Nota de crédito de ${de}${dia} · ${fmt(c.total)} · no baja el gasto sola` : "";
 }
 
 /* ════════════ 3 · LO QUE SE HA CONTESTADO ════════════ */

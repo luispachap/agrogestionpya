@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { leerCfdi, proponer, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, bandejaDe, historicoDe } from "./importacion.js";
-import { facturasPorMeter, revisarDicho, loDicho, meterFacturas, dichoDeLoMetido, facturasMetidas, cambiarDestino, quitarDeLasCuentas, regresarDescartadas, anotarPagos, conDestino, destinoDeGasto, menuDeDestinos, dichoQueSigue, leFaltaLectura, historicoSinMetidas, MOTIVO_AJENA } from "./facturasDeUnJalon.js";
+import { facturasPorMeter, revisarDicho, loDicho, meterFacturas, dichoDeLoMetido, facturasMetidas, cambiarDestino, quitarDeLasCuentas, regresarDescartadas, anotarPagos, conDestino, destinoDeGasto, menuDeDestinos, dichoQueSigue, leFaltaLectura, queDiceLaBandeja, historicoSinMetidas, MOTIVO_AJENA } from "./facturasDeUnJalon.js";
 import { normalizeData } from "./normalizar.js";
 import { resultadoDe, costoDe, flujoDe, dineroDe } from "./cuentas.js";
 import { registrosDe } from "./ciclosDelRancho.js";
@@ -421,6 +421,17 @@ test("a_un_archivo_que_ya_se_leyo_completo_no_se_le_pide_leerlo_otra_vez", () =>
   assert.equal(leFaltaLectura(doc({ cfdi: null, estado: "descartado" })), false); assert.equal(leFaltaLectura(doc({ cfdi: null, formato: "pdf" })), false);
 });
 
+// 24 dic, al ver la pantalla: arriba decía "10 facturas por meter" y abajo, en cada una, "1 renglón(es) al histórico". Y a la nota de crédito le decía factura.
+test("en_la_bandeja_cada_factura_dice_de_quien_es_por_cuanto_y_donde_se_mete_y_no_que_va_al_historico", () => {
+  const d = rancho(); subir(d, { n: 1, fecha: "2026-02-03", total: 12000 }, { n: 2, tipo: "E", fecha: "2026-03-20", total: 500 }, { n: 3, pagos: [{ fecha: "2026-04-10", de: [[U(1), 12000]] }], fecha: "2026-04-10" }, { n: 4, de: GASO, a: AJENO, fecha: "2026-05-02", total: 800.5 });
+  const lista = () => { const documentos = bandejaDe(d.eventos); return { documentos, l: facturasPorMeter({ ...d, documentos }) }; }, dice = (n) => { const { documentos, l } = lista(); return queDiceLaBandeja(documentos.find(x => x.nombre === `${n}.xml`), l); };
+  assert.equal(dice(1), 'FERTILIZANTES INVENTADOS SA DE CV · 3 feb 2026 · $12,000 · se mete en "Facturas"');
+  assert.equal(dice(2), "Nota de crédito de FERTILIZANTES INVENTADOS SA DE CV · 20 mar 2026 · $500 · no baja el gasto sola");
+  assert.equal(dice(3), "Comprobante de pago de FERTILIZANTES INVENTADOS SA DE CV · 10 abr 2026 · va con la factura que pagó");
+  assert.equal(dice(4), 'GASOLINERA DE PRUEBA SA DE CV · 2 may 2026 · $800.50 · se mete en "Facturas"', "también la que está a nombre de otro: ahí se dice si fue del rancho");
+  const { l } = lista(); assert.equal(queDiceLaBandeja({ nombre: "hoja.xlsx", estado: "propuesto", resumen: "Lista de raya" }, l), "", "lo que no es factura dice lo de siempre");
+  const primera = bandejaDe(d.eventos).find(x => x.nombre === "1.xml"); assert.equal(queDiceLaBandeja({ ...primera, estado: "incorporado" }, l), "", "la ya metida, también"); assert.equal(queDiceLaBandeja(primera, null), "", "mientras se lee un montón todavía no hay lista");
+});
 test("en_el_historico_ya_no_sale_como_solo_consulta_la_factura_que_ya_es_gasto", () => {
   const d = subir(rancho(), { n: 1, alHistorico: true }, { n: 2, alHistorico: true, total: 50, de: GASO }); assert.equal(historicoSinMetidas(historicoDe(d.eventos), d.egresos).length, 2); meter(d, { [clave(FERTI)]: { destino: "general" } });
   assert.deepEqual(historicoSinMetidas(historicoDe(d.eventos), d.egresos).map(h => h.uuid), [U(2)]); assert.equal(historicoDe(d.eventos).length, 2, "lo que trajo el archivo no se toca");

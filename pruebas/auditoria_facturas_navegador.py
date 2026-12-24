@@ -37,7 +37,7 @@ def rancho(t):
     t["parcelas"] = {i: {"id": i, "nombre": n, "rancho_id": "r1", "datos": {"hectareas": 5, **E}, "actualizado": V} for i, n in [("p1", "PARCELA DEL POZO"), ("p2", "PARCELA DOS")]}
     t["cultivos"] = {i: {"id": i, "nombre": n, "datos": {"duracionDias": 120, **E}, "actualizado": V} for i, n in [("c1", "Ajo"), ("c2", "Frijol")]}
     t["maquinaria"] = {"m1": {"id": "m1", "nombre": "TRACTOR DE PRUEBA", "datos": {"tipo": "tractor", **E}, "actualizado": V}}
-gasto = lambda i, fecha, monto, concepto, categoria, **mas: {"id": i, "fecha": fecha, "monto": monto, "concepto": concepto, "categoria": categoria, "datos": {**mas, **E}, "actualizado": V}
+gasto = lambda i, fecha, monto, concepto, categoria, **mas: {"id": i, "fecha": fecha, "datos": {"monto": monto, "concepto": concepto, "categoria": categoria, **mas, **E}, "actualizado": V}   # como en la base: sólo la fecha tiene su columna
 rancho(t); t["egresos"] = {x["id"]: x for x in [gasto("g-balero", "2026-03-16", 1350, "Balero para la sembradora", "refacciones", proveedor="Ferreteria El Clavo", metodo="efectivo"), gasto("g-diesel", "2026-01-15", 800, "Diesel", "combustible", proveedor="Gasolinera de Prueba", metodo="efectivo", vehiculoId="m1")]}
 COLA = "() => JSON.parse(localStorage.getItem('agro_cola_v8:localhost') || '[]').length"
 CUENTAS = """() => { const c = window.__agroCuentas(), d = window.__agroDatos, vivo = (x) => !x.cancelado, p = (n) => Math.round(n * 100) / 100;
@@ -90,6 +90,7 @@ with sync_playwright() as p:
     caso("sin facturas, la pestaña lo dice y no ofrece nada", (pest().click(), pg.wait_for_timeout(400), "No hay facturas por meter" in texto() and meter.count() == 0)[2], texto()[:600])
     subir([zip_de("facturas del año.zip", ANIO)]); caja = pg.get_by_label("Facturas por meter"); tx = caja.inner_text() if caja.count() else texto()
     caso("la bandeja dice cuántas hay por meter, por cuánto y de cuántos proveedores", "10 facturas por meter · $36,421.50 · 4 proveedores" in tx.replace("\n", " "), tx); foto("01-bandeja")
+    tb = texto(); caso("y cada una dice de quién es, por cuánto y dónde se mete; la nota de crédito, que es eso", 'FERTILIZANTES INVENTADOS SA DE CV · 3 feb 2026 · $12,000 · se mete en "Facturas"' in tb and "Nota de crédito de FERTILIZANTES INVENTADOS SA DE CV · 20 mar 2026 · $500 · no baja el gasto sola" in tb and "renglón(es) al histórico" not in tb, tx[-1500:])
     caso("subirlas no mueve ninguna cuenta", pg.evaluate(CUENTAS) == antes, pg.evaluate(CUENTAS))
     pg.get_by_label("Abrir 9.xml").click(); pg.wait_for_timeout(500); tx = pg.locator(".modal-sheet").inner_text(); caso("al abrir una, dice que se mete con las demás de su proveedor y lleva ahí", 'Esta factura está por meter. En "Facturas" se dice para qué fue' in tx, tx[:500])
     pg.locator(".modal-sheet").get_by_role("button", name="Ir a Facturas").click(); pg.wait_for_timeout(600)

@@ -15,7 +15,7 @@ import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "
 import { fmt, fmtN, mesEnPalabras, fechaCorta } from "../calculos";
 import { aguinaldoPorRegistrar } from "../partes/aguinaldo.jsx";
 import { Facturas, FacturasPorMeter } from "../partes/facturas.jsx";
-import { facturasPorMeter, dichoQueSigue, leFaltaLectura, historicoSinMetidas } from "../facturasDeUnJalon.js";
+import { facturasPorMeter, dichoQueSigue, leFaltaLectura, historicoSinMetidas, queDiceLaBandeja } from "../facturasDeUnJalon.js";
 import RayaAlCosto from "./RayaAlCosto.jsx";
 import ListaDeNomina from "./ListaDeNomina.jsx";
 import { renglonesDelHistorico, archivosPorCompletar, CLASE_HISTORICA, cuentaEnElRancho } from "../historicoLotes.js";
@@ -204,7 +204,7 @@ function DescargaSat({ hoy, recibir, ocupado, irABandeja }) {
   return (<>
     <div className="card captura">
       <div className="card-title">Bajar las facturas del SAT</div>
-      <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Con la e.firma (FIEL) del RFC: el SAT entrega los XML del periodo y entran a la bandeja como cualquier factura. Lo de antes del arranque va al histórico, lo repetido no entra dos veces y nada se registra sin que lo confirmes.</div>
+      <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Con la e.firma (FIEL) del RFC: el SAT entrega los XML del periodo, entran a la bandeja como cualquier factura y se meten en "Facturas". Lo repetido no entra dos veces y nada se registra sin que lo confirmes.</div>
       {!publica && <>
         <div className="text-xs" style={{ marginBottom: 8, padding: "6px 8px", border: "1px dashed var(--border-soft)", borderRadius: 8 }}>La e.firma se abre en este aparato y <b>no se guarda en ningún lado</b>: ni en la base, ni en el servidor, ni en el teléfono. Al salir de esta pantalla se olvida.</div>
         <label className="text-xs text-muted">Certificado (.cer)</label>
@@ -662,7 +662,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
           {lista.length === 0 && <div className="text-sm text-muted" style={{ padding: "12px 0" }}>Nada aquí.</div>}
           {lista.slice(0, 200).map(d => <div key={d.id} role="button" tabIndex={0} aria-label={`Abrir ${d.nombre}`} onClick={() => abrir(d)} onKeyDown={e => e.key === "Enter" && abrir(d)} style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0", cursor: "pointer" }}>
             <div className="flex-b"><b className="text-sm" style={{ wordBreak: "break-word" }}>{d.nombre}</b><span className="text-xs" style={{ color: colorDe(d.estado), whiteSpace: "nowrap", marginLeft: 8 }}>{ESTADOS_DOC[d.estado].split(":")[0]}</span></div>
-            <div className="text-xs text-muted">{d.ruta ? `${d.ruta} · ` : ""}{d.estado === "error" ? d.error : d.resumen || ESTADOS_DOC[d.estado]}</div>
+            <div className="text-xs text-muted">{d.ruta ? `${d.ruta} · ` : ""}{d.estado === "error" ? d.error : queDiceLaBandeja(d, facturas) || d.resumen || ESTADOS_DOC[d.estado]}</div>
           </div>)}
           {lista.length > 200 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Se enseñan los 200 más recientes de {lista.length}.</div>}
         </div>
@@ -789,7 +789,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
       {abierto && <div className="modal-overlay" onClick={() => setAbierto(null)}><div className="modal-sheet" onClick={e => e.stopPropagation()}>
         <div className="flex-b mb-3"><div className="font-syne font-bold" style={{ fontSize: 16, wordBreak: "break-word" }}>{abierto.doc.nombre}</div><button className="btn-ghost" aria-label="Cerrar documento" onClick={() => setAbierto(null)} style={{ fontSize: 20 }}>✕</button></div>
         <div className="text-sm" style={{ color: colorDe(abierto.doc.estado) }}>{ESTADOS_DOC[abierto.doc.estado]}</div>
-        <div className="text-xs text-muted" style={{ marginBottom: 8 }}>{abierto.doc.resumen || abierto.doc.error}{abierto.doc.recibio ? ` · lo subió ${abierto.doc.recibio} el ${abierto.doc.fecha}` : ""}{abierto.doc.incorporo ? ` · lo incorporó ${abierto.doc.incorporo}` : ""}{abierto.doc.motivo ? ` · ${abierto.doc.motivo}` : ""}</div>
+        <div className="text-xs text-muted" style={{ marginBottom: 8 }}>{queDiceLaBandeja(abierto.doc, facturas) || abierto.doc.resumen || abierto.doc.error}{abierto.doc.recibio ? ` · lo subió ${abierto.doc.recibio} el ${abierto.doc.fecha}` : ""}{abierto.doc.incorporo ? ` · lo incorporó ${abierto.doc.incorporo}` : ""}{abierto.doc.motivo ? ` · ${abierto.doc.motivo}` : ""}</div>
         <NotaDelDocumento doc={docs.find(x => x.id === abierto.doc.id) || abierto.doc} guardar={(texto) => { const r = anotarDocumento({ doc: abierto.doc, texto, ...sello() }); if (r.ok) add("eventos", r.evento); return r; }} />
         {(abierto.resultado?.excepciones || abierto.doc.excepciones || []).map((x, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginBottom: 6 }}>{x}</div>)}
         {abierto.doc.estado === "propuesto" && !abierto.resultado && <div className="text-sm" style={{ color: "var(--gold)" }}>Las propuestas de este documento se quedaron en el aparato donde se subió. Ábrelo ahí, o vuelve a leerlo aquí.</div>}
