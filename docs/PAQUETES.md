@@ -68,6 +68,8 @@ FIN | renglones: 2 | suma: 100900.50
 
 - **Va a entrar.** Con su palomita puesta; Luis puede quitarla.
 - **Ya está.** Ese renglón ya entró (aunque alguien lo haya corregido después), o la app ya lo tiene igual.
+- **Bajando.** Ese paquete ya se metió desde otro aparato y éste todavía no termina de bajarlo: no se deja meter otra vez; en un momento dice
+  "ya está".
 - **Se parece a algo que ya está.** No entra solo. Luis escoge: no meterlo, **es el mismo** (se liga con lo que ya estaba y no cuenta dos
   veces: al gasto se le pone su deuda, a la salida por báscula su cobro) o **es otro**. También sale así lo que ya había entrado y alguien
   canceló: dice quién y por qué.

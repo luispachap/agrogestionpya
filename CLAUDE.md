@@ -70,6 +70,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - EL CONTRATO APP–BASE .
 - La cola reintenta sola
 - LO DE UN MISMO REGISTRO SUBE EN ORDEN (`src/enFila.js`), Y LO QUE VA EN CAMINO QUEDA ANOTADO (`src/camino.js`)
+- VALE LO ÚLTIMO QUE ALGUIEN TOCÓ (`_tocado`), Y LO DE DINERO SE JUNTA CAMPO POR CAMPO (`src/campos.js`); UN GUARDADO NO ESPERA SIN FIN (`src/limiteDeRed.js`)
 - Lo de otros aparatos se vuelve a bajar
 - El trabajador de servicio sólo guarda de fuera lo que NO cambia
 - `public/sw.js` guarda desde la instalación lo necesario para arrancar (lee …
@@ -152,6 +153,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - EL DÍA FESTIVO, DE UN TOQUE (`src/festivos.js`, `src/diaFestivo.js`): se pregunta, no se decide solo
 - EL AGUINALDO DE TODOS, EN UNA HOJA (`src/aguinaldo.js`); COMO LO DIO EL RANCHO (`src/aguinaldoDeHoja.js`)
 - `src/porPersona.js`: lo que trabajó cada persona, de donde esté registrado
+- LA SEMANA QUE YA SE PAGÓ CON LA RAYA DE EXCEL (`pagadoConLaRaya`): no se vuelve a pedir ni a pagar
 
 ### Costo directo y completo, resultado, ciclos, reportes, maquinaria, caja, banco y varios RFC → `docs/reglas/costos.md`
 - `src/socios.js` varios RFC, una sola empresa. El eje del sistema.…
@@ -188,6 +190,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - El horómetro y el diésel ya se capturaban
 - LA COHERENCIA: CADA HECHO CUENTA EN TODOS LADOS Y UNA SOLA VEZ (`src/dineroMovido.js`, `src/cuentas.js`, `src/coherencia.test.js`)
 - LO QUE SE DEBE Y LO FIADO (`src/deudas.js`): qué dieron no es cómo se paga; lo fiado no sale del flujo dos veces
+- LO QUE FALTA COBRAR (`loQueFaltaCobrar`), LAS CIFRAS DEL INICIO (`cifrasDelInicio`) Y LOS MISMOS DÍAS DEL AÑO PASADO (`mismosDias`): una sola cuenta
 - UN SOLO MOTOR POR CICLO: `src/porCiclo.js`
 - `src/bodegaYRancho.js`: lo que la bodega le tomó, le entregó y le debe al rancho
 
@@ -223,6 +226,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/textoDeRaya.js`: LO ESCRITO A MANO EN LA RAYA .
 - «Sueldo» a secas no es sueldo por día
 - SUBIR OTRA VEZ LA BITÁCORA NO DUPLICA SEMANAS; QUÉ DEL HISTÓRICO CUENTA (`src/historicoLotes.js`)
+- LA MISMA SEMANA EN LA RAYA Y EN LA BITÁCORA CUENTA UNA VEZ; UN LUGAR CON NÚMERO SE LEE CON SU NÚMERO (Naranjo 2)
 - `src/quienEsEnLaRaya.js`: ¿QUIÉN ES CADA PERSONA DE LA RAYA?
 - `src/trabajoDeRaya.js`: ¿DÓNDE TRABAJARON? — una cuadrilla o quien cobró sin sus días escritos
 - LOS CICLOS DE LA RAYA LLEGAN AL CALENDARIO SIN PARTIRSE NI ESCOGERSE (`cultivoDelCiclo`, `juntarTramos`)

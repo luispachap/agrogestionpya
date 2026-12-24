@@ -159,15 +159,30 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   Se anota QUÉ registro va en camino, no lo que dice (`LLAVES.camino`), y se borra cuando la nube contesta o cuando pasa a la cola. Al
   volver a abrir, con cuenta y señal, lo que siga anotado se manda con lo que el teléfono tenga de ese registro (operación `rescate`): casi
   siempre sí había llegado, así que **si la nube lo tiene igual o más nuevo, o alguien lo borró, no se le encima nada** (`subir.js`). Lo que
-  borra la copia del teléfono (la recarga ordenada, "Recargar este dispositivo") espera también a que no haya nada en camino. Recorrido:
-  `auditoria_camino` (13).
+  borra la copia del teléfono (la recarga ordenada, "Recargar este dispositivo") espera también a que no haya nada en camino. La banda de
+  arriba cuenta lo que lleva más de cinco segundos en camino. Recorrido: `auditoria_camino` (13). **Falta** (no es nuevo): con la app abierta
+  en DOS pestañas del mismo aparato, la segunda no sabe lo que la primera tiene sin subir.
+- **VALE LO ÚLTIMO QUE ALGUIEN TOCÓ, NO LO ÚLTIMO QUE LLEGÓ (24 dic; segunda revisión).** Cuatro reglas que van juntas; ninguna sola alcanza:
+  · **`_tocado`** dice cuándo lo tocó una PERSONA (`marcarTocado` en `App`; con la hora del servidor si la del teléfono anda más de dos minutos
+  mal, `horaDeVerdad`). `_actualizado` cambia con cualquier vuelta a la nube; para saber cuál es más nuevo se compara `_tocado`.
+  · **La cola y el rescate nunca encima lo viejo a lo nuevo**: suben con `{ rescate: true }`, que primero lee lo que hay. Una corrección hecha
+  sin señal el martes llegaba el jueves y le ganaba a la del miércoles.
+  · **Lo que este teléfono tiene pendiente no lo pisa la bajada** (`mezclarConNube(…, { pendiente })`): lo que está en la cola o en camino gana
+  hasta que suba.
+  · **Lo guardado no espera para siempre** (`src/limiteDeRed.js`): a los 40 segundos (más según el tamaño) se corta y pasa a la cola. Con una
+  raya de señal un guardado se quedaba «en camino» y todo lo de ese registro formado detrás. Sólo para guardar y borrar: bajar puede tardar.
+- **DOS PERSONAS CORRIGEN EL MISMO REGISTRO DE DINERO: SE JUNTA CAMPO POR CAMPO (`src/campos.js`, 24 dic).** En ingresos, egresos, préstamos, caja
+  chica, créditos y aplicaciones, cada campo lleva la hora en que cambió (`_campos`): uno corrige el monto y otro el concepto, y quedan los
+  dos. Antes ganaba entero el último y se perdía lo del otro sin decirlo. Un campo que se debe mover con otro se agrega en `campos.js`.
 - **LO CANCELADO NO REVIVE PORQUE OTRO TELÉFONO NO SE HABÍA ENTERADO (`unirCancelado`, `UNIONES_DE_REGISTROS` en `calculos.js`; 24 dic).**
   Ganaba la versión más nueva: si alguien cancelaba un gasto y otro, que lo veía vivo, le corregía algo después, volvía a contar. Ingresos,
   egresos, préstamos, caja chica, créditos y aplicaciones se UNEN al subir (se lee antes lo de la nube) y al bajar: sigue cancelado, con lo
   que el otro le puso. Quien lo reactiva a propósito lo deja dicho en `historialCancelacion` (`reactivado`, `deudas.js`): **es la única
   manera de reactivar**; un `cancelado: false` sin eso se vuelve a tachar.
-- **SI DOS TELÉFONOS CORRIGEN EL MISMO HECHO, VALE LA ÚLTIMA CORRECCIÓN (`vigentes`, `eventos.js`; 24 dic).** Cada corrección nace como un
-  hecho nuevo y las dos contaban: el precio de una salida puesto en dos teléfonos sin señal vendía el doble.
+- **SI DOS TELÉFONOS CORRIGEN EL MISMO HECHO, VALE LA ÚLTIMA PALABRA (`vigentes`, `eventos.js`; 24 dic).** Cada corrección nace como un
+  hecho nuevo y las dos contaban: el precio de una salida puesto en dos teléfonos sin señal vendía el doble. Se junta por la RAÍZ de la
+  cadena (el hecho original), no por el último eslabón: corregir dos veces en uno y una en el otro también deja uno solo; si la última
+  palabra fue cancelarlo, queda cancelado; y una corrección que la base no autorizó no esconde a la buena.
 - **Lo de otros aparatos se vuelve a bajar** cada 5 min con la app a la vista y al regresar a ella (`tocaBajar`), no sólo
   al entrar. Los eventos siguen cada 2 min.
 - **El trabajador de servicio sólo guarda de fuera lo que NO cambia** (`EXTERNOS_QUE_NO_CAMBIAN`: letras, la librería del mapa

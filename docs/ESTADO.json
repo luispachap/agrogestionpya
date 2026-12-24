@@ -2538,6 +2538,249 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Estaba desde siempre; se demostró en el navegador. Lo que va en camino queda anotado (src/camino.js) y al volver a abrir se manda otra vez, una sola vez, sin encimarse a lo que otro corrigió. En lo capturado esta semana no se ve señal de que haya pasado"
+  },
+  {
+   "n": 189,
+   "modulo": "Sincronización",
+   "que": "Corregir dos veces lo mismo con mala señal y cerrar la app podía dejar en la nube la primera corrección y no la última",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se demostró con teléfonos simulados. Cada registro lleva cuándo lo tocó una persona (`_tocado`) y lo pendiente se anota; después, ninguna perdida"
+  },
+  {
+   "n": 190,
+   "modulo": "Sincronización",
+   "que": "Una corrección hecha sin señal, al subir días después, se le encimaba a otra más nueva hecha en otro teléfono",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La cola primero lee lo que hay: nunca pone lo viejo encima de lo nuevo"
+  },
+  {
+   "n": 191,
+   "modulo": "Sincronización",
+   "que": "Si dos personas corregían cosas distintas del mismo gasto, préstamo o deuda, se perdía lo de una sin decirlo",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo de dinero se junta campo por campo (`src/campos.js`)"
+  },
+  {
+   "n": 192,
+   "modulo": "Sincronización",
+   "que": "Con una raya de señal, un guardado podía quedarse esperando sin fin, y todo lo de ese registro formado detrás",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "A los 40 segundos se corta y pasa a la cola (`src/limiteDeRed.js`)"
+  },
+  {
+   "n": 193,
+   "modulo": "Sincronización",
+   "que": "Un hecho corregido varias veces en dos teléfonos podía contar dos veces, y una corrección no autorizada podía esconder a la buena",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Vale la última palabra sobre el hecho original (`vigentes`)"
+  },
+  {
+   "n": 194,
+   "modulo": "Deudas y créditos",
+   "que": "Una compra fiada de varios productos dejaba una deuda por cada uno y no reconocía la que ya estaba capturada por el total: se debía dos veces",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Un gasto por producto y una deuda por el total (`compraFiada`); si ya estaba, se liga. Corregir o cancelar un producto le mueve a la deuda lo suyo"
+  },
+  {
+   "n": 195,
+   "modulo": "Deudas y créditos",
+   "que": "Cancelar una deuda sin saber que otra persona acababa de abonarle escondía ese abono: dinero que sí salió",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La deuda vuelve a contar y queda dicho por qué (`unirDeuda`)"
+  },
+  {
+   "n": 196,
+   "modulo": "Deudas y créditos",
+   "que": "Reactivar una deuda no traía de vuelta su gasto, ni al revés, según desde dónde se hiciera",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se traen los dos, desde cualquiera"
+  },
+  {
+   "n": 197,
+   "modulo": "Proveedores",
+   "que": "Se podía borrar la ficha de un proveedor al que se le debe, y sus deudas se quedaban sin nombre",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "No deja, y pregunta; las que ya quedaron así se dicen"
+  },
+  {
+   "n": 198,
+   "modulo": "Caja chica",
+   "que": "Corregir un gasto que salió de la caja chica no corregía el movimiento de la caja, ni al revés",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Son el mismo hecho: cambia en los dos"
+  },
+  {
+   "n": 199,
+   "modulo": "Cuenta de los socios",
+   "que": "Lo abonado a una deuda no decía que le faltaba su bolsa",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Sale con lo que no trae de qué cuenta salió"
+  },
+  {
+   "n": 200,
+   "modulo": "De la raya al costo",
+   "que": "Lo que se decía de una cuadrilla en «Chiles» se iba a un ciclo distinto que el de «Chile mirasol»",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se reconocen como el mismo cultivo (`mismoCultivo`)"
+  },
+  {
+   "n": 201,
+   "modulo": "De la raya al costo",
+   "que": "La raya decía NARANJO 2 y la app le quitaba el número: el tomatillo y el frijol de Naranjo 2 se le cargaban a Naranjo 1",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Pasaba con lo real. Se vuelve a leer de lo que ya había entrado, sin subir nada otra vez; el total del rancho no cambia"
+  },
+  {
+   "n": 202,
+   "modulo": "Pagos al personal",
+   "que": "Una semana ya pagada con la raya de Excel salía completa por pagar en Pagos al personal, en ¿Alcanza? y en el inicio de Finanzas, aunque el flujo ya decía que ese dinero salió",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola cuenta (`pagadoConLaRaya`). La semana sale con lo que le tocó y se le entregó a cada quien"
+  },
+  {
+   "n": 203,
+   "modulo": "Inicio",
+   "que": "El costo directo de campo era de toda la vida y con la bodega, junto a una utilidad del periodo escogido",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Todo del mismo periodo, y de campo sólo las parcelas"
+  },
+  {
+   "n": 204,
+   "modulo": "¿Alcanza?",
+   "que": "Lo que va del mes se comparaba contra el mes entero del año pasado: a principios de mes todo salía «abajo»",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Los mismos días, igual que ¿Cómo vamos?"
+  },
+  {
+   "n": 205,
+   "modulo": "Salida por báscula, Finanzas y Cosechas",
+   "que": "Lo vendido o cosechado en una parcela que ya descansa se guardaba como del cultivo «En descanso», y no llegaba a su ciclo",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es del último cultivo que tuvo ahí; no había ninguna venta guardada así"
+  },
+  {
+   "n": 206,
+   "modulo": "Exportar contabilidad",
+   "que": "El centro de costos salía de la etiqueta de la parcela y no del cultivo del trabajo, y el aguinaldo pagado dejaba en negativo los sueldos por pagar",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El mismo cultivo que los ciclos, y una cuenta para las prestaciones. Falta: provisionar lo que se genera"
+  },
+  {
+   "n": 207,
+   "modulo": "Movimientos",
+   "que": "«Eliminar movimiento» en un trabajo no borraba nada y, si era de cosecha, cancelaba las cosechas anotadas a mano",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Quita ese y cancela sólo la cosecha que nació de él"
+  },
+  {
+   "n": 208,
+   "modulo": "Clientes y precios",
+   "que": "El precio por kilo dividía entre todos los kilos, también los que no traen precio",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Sólo entre los que lo traen, y dice cuántos no"
+  },
+  {
+   "n": 209,
+   "modulo": "Importar documentos",
+   "que": "La misma semana metida por la raya y por la bitácora para nómina costaba y se pagaba dos veces",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "No había pasado con lo real. Vale la bitácora; de la raya sigue contando sólo lo que la bitácora no trae"
+  },
+  {
+   "n": 210,
+   "modulo": "De la raya al costo",
+   "que": "El aguinaldo que viene como un renglón de la raya costaba completo ese día y además ya se había ido cargando",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "No cuesta otra vez a quien tiene cuenta de prestaciones, y su cuenta lo da por pagado"
+  },
+  {
+   "n": 211,
+   "modulo": "Diseñador de reportes",
+   "que": "Los tres cortes de un día en la bitácora contaban como tres jornadas",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Son una; el costo no cambia"
+  },
+  {
+   "n": 212,
+   "modulo": "Por cobrar",
+   "que": "Lo que falta cobrar de la báscula sólo lo decían dos pantallas: los avisos, Dirección y el asistente contestaban que no había nada",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola cuenta (`loQueFaltaCobrar`), con lo que se entregó de más"
+  },
+  {
+   "n": 213,
+   "modulo": "Salida por báscula",
+   "que": "Volver a subir la hoja de envíos con un precio o un peso corregido decía «ya estaban» y dejaba lo de antes",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Enseña qué cambió y se pone de un toque"
+  },
+  {
+   "n": 214,
+   "modulo": "La bodega",
+   "que": "Volver a subir el libro de un mes con algo corregido decía «ya está»",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Vale el corregido, y la versión vieja no lo regresa"
+  },
+  {
+   "n": 215,
+   "modulo": "Cierre de mes",
+   "que": "Decía que lo pagado en la raya era «en efectivo» también cuando traía lo transferido, y sus gastos generales no eran los de Resultados sin decir por qué",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo dice bien, y dice dónde va el trabajo general"
   }
  ],
  "no_se_pudo": [
@@ -2706,7 +2949,9 @@
   "Lo que se quita del inicio viaja con el acomodo de la persona: un aparato que siga abierto con una versión anterior, si ahí cambia su acomodo, puede regresar una tarjeta quitada (se quita otra vez con la ✕).",
   "Quedan unas 170 ventanas del navegador (avisos de «falta tal dato» o «guardado») en pantallas viejas. En el gasto, el ingreso y la compra de insumo ya se dicen en la pantalla; las demás se cambian al tocar cada pantalla.",
   "Pedirle a la IA que entienda un mensaje (conversación con AgroGestión): publicado y con la función `entender-mensaje` desplegada, pero todavía sin recorrido de auditoría propio (sus casos están en `dicho`, 47, y en `funcion_entender.test`, 6 sin red) y sin estrenar con la IA de verdad. Falta: un caso en `auditoria_mensajes` con cuentas y la primera llamada real.",
-  "Recorrido de rutina, recomendaciones de la IA, capas del mapa, factura en la conversación y preguntas al asistente (9 dic): publicados con sus recorridos (`auditoria_visitas` 40, `mapa` 29, `dicho` 75) y la batería completa, pero ninguna llamada real a la IA todavía y nada probado en teléfono ni en campo. Cada cuánto se revisa cada cultivo (7 días) es provisional hasta que lo diga Fito. Aceptar una recomendación no crea la tarea ni la aplicación."
+  "Recorrido de rutina, recomendaciones de la IA, capas del mapa, factura en la conversación y preguntas al asistente (9 dic): publicados con sus recorridos (`auditoria_visitas` 40, `mapa` 29, `dicho` 75) y la batería completa, pero ninguna llamada real a la IA todavía y nada probado en teléfono ni en campo. Cada cuánto se revisa cada cultivo (7 días) es provisional hasta que lo diga Fito. Aceptar una recomendación no crea la tarea ni la aplicación.",
+  "Con la app abierta en dos pestañas del mismo aparato, la segunda no sabe lo que la primera tiene sin subir (no es nuevo). Y el mismo abono de un paquete metido sin señal en dos teléfonos con deudas distintas queda en las dos.",
+  "Coherencia, lo que falta (importa cuando ya haya gastos, almacén y máquinas capturados): cancelar un embarque, una compra, una aplicación o una salida por báscula no se lleva a su otra mitad; la semilla propia cuesta dos veces; dos cultivos a la vez en una parcela se reparten parejo y no por superficie; el insumo cuyo precio se supo después; el costo por hora de una máquina al fin de mes; el rendimiento de Cosechas y del asistente va por año y no por ciclo; las prestaciones que se generan no van como provisión en las pólizas."
  ],
  "de_luis": [
   "Pasarme el Excel de dispersión que sale de CONTPAQi Nóminas (uno de una semana): con él, «Pagar a todos» llena solo las transferencias. Y subir un estado de cuenta de BanBajío para ver cómo sale la dispersión (un cargo por el total) y las transferencias a otros bancos (una por persona).",

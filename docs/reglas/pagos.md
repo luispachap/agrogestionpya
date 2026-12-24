@@ -238,3 +238,19 @@ aviso «sin actividad reciente» de cada parcela. En las listas para capturar s�
 nombre también sale quien ya no, dicho así.
 Mientras no se registre lo que trae la hoja, lo dicen el inicio, Pagos al personal, Importar documentos y Finanzas → Resultados
 (`aguinaldoPorRegistrar`): cuánto trae, cuánto ya salió en el flujo (sin lo descontado ni lo pendiente) y a dónde se registra.
+
+**LA SEMANA QUE YA SE PAGÓ CON LA RAYA DE EXCEL (24 dic; `pagadoConLaRaya` en `src/dineroMovido.js`).** El sábado se paga con la hoja y se sube: el flujo
+decía que ese dinero salió, y Pagos al personal, ¿Alcanza? y el inicio de Finanzas seguían pidiendo la semana completa. Es una sola
+cuenta, la misma lista que el flujo (`entregasDeLaRaya`), y no se resta dos veces lo que además se registró en la app:
+- **Pagos al personal** enseña esa semana con lo que le tocó a cada quien: los días que sólo están en la raya (`toco`, uno por uno en `trabajos`)
+  más los que registró la app; y lo que se le entregó, en efectivo y por transferencia, «en la raya de Excel». El abono que traía la raya va como
+  descuento. Los días que trae la raya no salen «sin registrar».
+- **De quien falta decir quién es** se dice cuánto fue, con el botón para decirlo. A una cuadrilla no se le puede buscar: se dice cuánto se pagó y
+  no se le resta a nadie.
+- **«Pagar a todos» no propone a quien ya viene pagado.** Si a alguien se le da algo ADEMÁS (la diferencia), su pago lleva `ademas` y cuentan los dos;
+  sin esa marca, el pago de la app y el renglón de la raya son el mismo dinero.
+- **Una raya a caballo entre dos semanas es de una sola**: la de su día de en medio.
+- **¿Alcanza? y el inicio de Finanzas leen la misma lista** (`loDeEstaSemana`): lo que falta de la raya (sin contar cuadrillas, que tampoco están en el
+  estimado), el aguinaldo dicho y sin pagar, y las deudas que se vencen. El inicio decía «abonos a proveedores» y no los sumaba.
+- **El aguinaldo como un renglón de la raya («PAGO DE AGUINALDO»)** no es costo otra vez para quien lo fue generando (`aguinaldoGenerado`): su cuenta lo da
+  por pagado. El de quien no tiene cuenta, o el de un año que la app no llevó (en enero se paga el del año pasado), sí es costo ese día.

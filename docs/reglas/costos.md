@@ -352,6 +352,12 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   debía dos veces. Antes de guardar se busca (`gastoDeEsaDeuda`, `deudaDeEseGasto`: la misma cantidad, a tres días o menos) y se PREGUNTA si
   es el mismo (`EsElMismo`); si lo es se ligan y no nace otra. Vale en Deudas, la hoja del cliente, Finanzas, Registrar compra, Solicitudes,
   Maquinaria y los paquetes. Lo que salió de la caja chica no es candidato: ese dinero ya salió.
+- **UNA COMPRA FIADA ES UNA DEUDA, AUNQUE SEAN VARIOS PRODUCTOS (`compraFiada`, 24 dic).** Un gasto por producto y UNA deuda por el total; al
+  corregir un producto la deuda cambia en la diferencia, y cancelar uno le baja lo suyo. Lo mismo con un gasto que salió de la caja chica:
+  corregir uno corrige el otro (`corregirConEl`). Una ficha de proveedor con deudas no se borra (`fichasBorradas` dice cuáles quedaron
+  sin su ficha), y la cuenta de cada socio dice cuando lo abonado no trae de qué bolsa salió.
+- **CANCELAR Y REACTIVAR SE JUNTAN IGUAL DE LOS DOS LADOS.** Reactivar desde el gasto o desde la deuda trae a los dos. Si alguien canceló una
+  deuda sin saber que otro acababa de abonarle, vuelve a contar (`unirDeuda`, `porAbono`): ese dinero sí salió.
 - **NADA SE GUARDA A MEDIAS.** Registrar compra y Solicitudes arman primero el gasto y su deuda, y hasta que están bien mueven el almacén:
   una compra fiada con el vencimiento mal puesto subía la existencia y no dejaba ni gasto ni deuda.
 - **Lo que se debe se suma en UN lugar** (`loQueSeDebe`): lo que se le entregó de más a uno (`deMas`) no le resta a lo que se le debe a otro,
@@ -367,6 +373,24 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   siendo suyo (`idsDeSalida`). Contaba la venta dos veces, o la ofrecía completa otra vez.
 - **La nómina se dice con su nombre** en Resultados (`desgloseDeManoDeObra`): en efectivo, por transferencia, estimada, registrada en
   la app y tecleada; suma exacto su línea.
+- **LO QUE FALTA COBRAR, UNA SOLA CUENTA (`loQueFaltaCobrar`, 24 dic).** Lo que salió por báscula con precio y no se ha pagado, lo que se le
+  entregó de más a quien había adelantado, y los embarques (en kilos: su precio se pacta después). Lo leen Por cobrar, los avisos,
+  Dirección y el asistente, que contestaba «no hay ningún embarque pendiente» con el chile sin pagar.
+- **EL PRECIO POR KILO sale sólo de los kilos que traen precio** (`kgConPrecio`, en `ventasPorBascula`); liquidada por un total, de todos.
+- **LO QUE SE VENDE DE UNA PARCELA ES DEL CULTIVO QUE TUVO, NUNCA DE «EN DESCANSO» (`cultivoDeLaCosecha`, `ciclos.js`; 24 dic).** El del
+  Calendario ese día; si ya terminó, el último de ahí (90 días); si no, el anotado; si no se sabe, vacío y los ciclos lo deducen. Vale
+  para la báscula, un ingreso, un pago en especie, la cosecha y un envío. Nada toma ya `parcela.cultivo` al guardar.
+- **LAS CIFRAS DEL INICIO SON TODAS DEL MISMO PERIODO (`cifrasDelInicio`, 24 dic).** El costo directo de campo era de toda la vida y con la
+  bodega, junto a una utilidad del año.
+- **EL MES EN CURSO SE COMPARA CONTRA LOS MISMOS DÍAS (`mismosDias`, `vigilancia.js`; 24 dic).** ¿Alcanza? lo comparaba contra el mes entero del
+  año pasado: a principios de mes todo salía «abajo».
+- **LAS PÓLIZAS LLEVAN EL MISMO CULTIVO QUE LOS CICLOS** (`nombreDelCultivo`; lo que dice el registro manda sobre la etiqueta de la parcela) y
+  **lo que se paga de nómina sin su costo arriba no va contra sueldos por pagar** (24 dic): el aguinaldo, las vacaciones y los finiquitos a
+  su cuenta (`cuentaPrestaciones`; vacía, a mano de obra), los bonos y lo de los socios a mano de obra. Falta: las prestaciones que se
+  generan no van como provisión.
+- **EL TRABAJO GENERAL** va en los gastos generales del cierre y dentro de la nómina en Resultados: el total es el mismo, y el cierre lo dice.
+- **«ELIMINAR MOVIMIENTO»** quita el registro que enseña (`quitarMovimiento`: por `mov.reg`, que es lo que trae la lista) y cancela SÓLO la cosecha
+  que nació de ese trabajo. Buscaba por un identificador que no existía: no borraba nada y cancelaba las cosechas anotadas a mano.
 - **Lo que puede ser el mismo dinero dos veces se DICE** (`ingresosQuizaDobles`, `gastosDeOtrasPantallas`): no se quita solo. La
   excepción es un préstamo o abono de la caja de la raya que también está en Préstamos (mismo importe, siete días): cuenta una vez y
   queda en `noContado` con su porqué.

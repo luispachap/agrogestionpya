@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (188: 188 corregidos, 24 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (215: 215 corregidos, 51 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -297,6 +297,33 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 186 | Proveedores | Corregir cuánto fue una deuda no corregía su gasto, y cancelar una deuda con abonos quitaba de las cuentas dinero que sí salió sin decirlo | P2 | Corregido **sin publicar**: Se corrige en los dos; antes de cancelar dice cuánto está abonado |
 | 187 | Registrar compra | Si a una compra le faltaba algo para guardarse, el almacén ya había subido y no quedaban ni el gasto ni la deuda | P2 | Corregido **sin publicar**: Primero se arma y se revisa todo; hasta entonces se guarda. Igual en Solicitudes de compra |
 | 188 | Sincronización | Si la app se cerraba antes de que la nube contestara (mala señal), lo que se acababa de guardar se quedaba sólo en ese teléfono: ahí se veía bien, en los demás no existía, y nada lo decía | P1 | Corregido **sin publicar**: Estaba desde siempre; se demostró en el navegador. Lo que va en camino queda anotado (src/camino.js) y al volver a abrir se manda otra vez, una sola vez, sin encimarse a lo que otro corrigió. En lo capturado esta semana no se ve señal de que haya pasado |
+| 189 | Sincronización | Corregir dos veces lo mismo con mala señal y cerrar la app podía dejar en la nube la primera corrección y no la última | P1 | Corregido **sin publicar**: Se demostró con teléfonos simulados. Cada registro lleva cuándo lo tocó una persona (`_tocado`) y lo pendiente se anota; después, ninguna perdida |
+| 190 | Sincronización | Una corrección hecha sin señal, al subir días después, se le encimaba a otra más nueva hecha en otro teléfono | P1 | Corregido **sin publicar**: La cola primero lee lo que hay: nunca pone lo viejo encima de lo nuevo |
+| 191 | Sincronización | Si dos personas corregían cosas distintas del mismo gasto, préstamo o deuda, se perdía lo de una sin decirlo | P1 | Corregido **sin publicar**: Lo de dinero se junta campo por campo (`src/campos.js`) |
+| 192 | Sincronización | Con una raya de señal, un guardado podía quedarse esperando sin fin, y todo lo de ese registro formado detrás | P2 | Corregido **sin publicar**: A los 40 segundos se corta y pasa a la cola (`src/limiteDeRed.js`) |
+| 193 | Sincronización | Un hecho corregido varias veces en dos teléfonos podía contar dos veces, y una corrección no autorizada podía esconder a la buena | P2 | Corregido **sin publicar**: Vale la última palabra sobre el hecho original (`vigentes`) |
+| 194 | Deudas y créditos | Una compra fiada de varios productos dejaba una deuda por cada uno y no reconocía la que ya estaba capturada por el total: se debía dos veces | P1 | Corregido **sin publicar**: Un gasto por producto y una deuda por el total (`compraFiada`); si ya estaba, se liga. Corregir o cancelar un producto le mueve a la deuda lo suyo |
+| 195 | Deudas y créditos | Cancelar una deuda sin saber que otra persona acababa de abonarle escondía ese abono: dinero que sí salió | P1 | Corregido **sin publicar**: La deuda vuelve a contar y queda dicho por qué (`unirDeuda`) |
+| 196 | Deudas y créditos | Reactivar una deuda no traía de vuelta su gasto, ni al revés, según desde dónde se hiciera | P2 | Corregido **sin publicar**: Se traen los dos, desde cualquiera |
+| 197 | Proveedores | Se podía borrar la ficha de un proveedor al que se le debe, y sus deudas se quedaban sin nombre | P2 | Corregido **sin publicar**: No deja, y pregunta; las que ya quedaron así se dicen |
+| 198 | Caja chica | Corregir un gasto que salió de la caja chica no corregía el movimiento de la caja, ni al revés | P2 | Corregido **sin publicar**: Son el mismo hecho: cambia en los dos |
+| 199 | Cuenta de los socios | Lo abonado a una deuda no decía que le faltaba su bolsa | P3 | Corregido **sin publicar**: Sale con lo que no trae de qué cuenta salió |
+| 200 | De la raya al costo | Lo que se decía de una cuadrilla en «Chiles» se iba a un ciclo distinto que el de «Chile mirasol» | P2 | Corregido **sin publicar**: Se reconocen como el mismo cultivo (`mismoCultivo`) |
+| 201 | De la raya al costo | La raya decía NARANJO 2 y la app le quitaba el número: el tomatillo y el frijol de Naranjo 2 se le cargaban a Naranjo 1 | P1 | Corregido **sin publicar**: Pasaba con lo real. Se vuelve a leer de lo que ya había entrado, sin subir nada otra vez; el total del rancho no cambia |
+| 202 | Pagos al personal | Una semana ya pagada con la raya de Excel salía completa por pagar en Pagos al personal, en ¿Alcanza? y en el inicio de Finanzas, aunque el flujo ya decía que ese dinero salió | P1 | Corregido **sin publicar**: Una sola cuenta (`pagadoConLaRaya`). La semana sale con lo que le tocó y se le entregó a cada quien |
+| 203 | Inicio | El costo directo de campo era de toda la vida y con la bodega, junto a una utilidad del periodo escogido | P2 | Corregido **sin publicar**: Todo del mismo periodo, y de campo sólo las parcelas |
+| 204 | ¿Alcanza? | Lo que va del mes se comparaba contra el mes entero del año pasado: a principios de mes todo salía «abajo» | P2 | Corregido **sin publicar**: Los mismos días, igual que ¿Cómo vamos? |
+| 205 | Salida por báscula, Finanzas y Cosechas | Lo vendido o cosechado en una parcela que ya descansa se guardaba como del cultivo «En descanso», y no llegaba a su ciclo | P2 | Corregido **sin publicar**: Es del último cultivo que tuvo ahí; no había ninguna venta guardada así |
+| 206 | Exportar contabilidad | El centro de costos salía de la etiqueta de la parcela y no del cultivo del trabajo, y el aguinaldo pagado dejaba en negativo los sueldos por pagar | P2 | Corregido **sin publicar**: El mismo cultivo que los ciclos, y una cuenta para las prestaciones. Falta: provisionar lo que se genera |
+| 207 | Movimientos | «Eliminar movimiento» en un trabajo no borraba nada y, si era de cosecha, cancelaba las cosechas anotadas a mano | P1 | Corregido **sin publicar**: Quita ese y cancela sólo la cosecha que nació de él |
+| 208 | Clientes y precios | El precio por kilo dividía entre todos los kilos, también los que no traen precio | P3 | Corregido **sin publicar**: Sólo entre los que lo traen, y dice cuántos no |
+| 209 | Importar documentos | La misma semana metida por la raya y por la bitácora para nómina costaba y se pagaba dos veces | P1 | Corregido **sin publicar**: No había pasado con lo real. Vale la bitácora; de la raya sigue contando sólo lo que la bitácora no trae |
+| 210 | De la raya al costo | El aguinaldo que viene como un renglón de la raya costaba completo ese día y además ya se había ido cargando | P2 | Corregido **sin publicar**: No cuesta otra vez a quien tiene cuenta de prestaciones, y su cuenta lo da por pagado |
+| 211 | Diseñador de reportes | Los tres cortes de un día en la bitácora contaban como tres jornadas | P3 | Corregido **sin publicar**: Son una; el costo no cambia |
+| 212 | Por cobrar | Lo que falta cobrar de la báscula sólo lo decían dos pantallas: los avisos, Dirección y el asistente contestaban que no había nada | P2 | Corregido **sin publicar**: Una sola cuenta (`loQueFaltaCobrar`), con lo que se entregó de más |
+| 213 | Salida por báscula | Volver a subir la hoja de envíos con un precio o un peso corregido decía «ya estaban» y dejaba lo de antes | P2 | Corregido **sin publicar**: Enseña qué cambió y se pone de un toque |
+| 214 | La bodega | Volver a subir el libro de un mes con algo corregido decía «ya está» | P3 | Corregido **sin publicar**: Vale el corregido, y la versión vieja no lo regresa |
+| 215 | Cierre de mes | Decía que lo pagado en la raya era «en efectivo» también cuando traía lo transferido, y sus gastos generales no eran los de Resultados sin decir por qué | P3 | Corregido **sin publicar**: Lo dice bien, y dice dónde va el trabajo general |
 
 ## Lo que no se pudo ejecutar y por qué
 
@@ -485,6 +512,8 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 - Quedan unas 170 ventanas del navegador (avisos de «falta tal dato» o «guardado») en pantallas viejas. En el gasto, el ingreso y la compra de insumo ya se dicen en la pantalla; las demás se cambian al tocar cada pantalla.
 - Pedirle a la IA que entienda un mensaje (conversación con AgroGestión): publicado y con la función `entender-mensaje` desplegada, pero todavía sin recorrido de auditoría propio (sus casos están en `dicho`, 47, y en `funcion_entender.test`, 6 sin red) y sin estrenar con la IA de verdad. Falta: un caso en `auditoria_mensajes` con cuentas y la primera llamada real.
 - Recorrido de rutina, recomendaciones de la IA, capas del mapa, factura en la conversación y preguntas al asistente (9 dic): publicados con sus recorridos (`auditoria_visitas` 40, `mapa` 29, `dicho` 75) y la batería completa, pero ninguna llamada real a la IA todavía y nada probado en teléfono ni en campo. Cada cuánto se revisa cada cultivo (7 días) es provisional hasta que lo diga Fito. Aceptar una recomendación no crea la tarea ni la aplicación.
+- Con la app abierta en dos pestañas del mismo aparato, la segunda no sabe lo que la primera tiene sin subir (no es nuevo). Y el mismo abono de un paquete metido sin señal en dos teléfonos con deudas distintas queda en las dos.
+- Coherencia, lo que falta (importa cuando ya haya gastos, almacén y máquinas capturados): cancelar un embarque, una compra, una aplicación o una salida por báscula no se lleva a su otra mitad; la semilla propia cuesta dos veces; dos cultivos a la vez en una parcela se reparten parejo y no por superficie; el insumo cuyo precio se supo después; el costo por hora de una máquina al fin de mes; el rendimiento de Cosechas y del asistente va por año y no por ciclo; las prestaciones que se generan no van como provisión en las pólizas.
 
 ## Riesgos que quedan aunque todo pase
 

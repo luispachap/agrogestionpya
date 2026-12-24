@@ -123,11 +123,12 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   el ing. Benito»; «sí, con todo»).** El libro que la bodega lleva cada mes desde 2025 (una hoja por día, CONCENTRADO, INVENTARIO,
   PROVEEDORES, INFORME DE VENTAS). Punto de venta → Ticket → «Los libros de Excel de cada mes» (sólo administración): se escogen
   todos de un jalón, se leen en el aparato y queda UN hecho por mes (`bod_mes_excel`, id por mes y último día con venta; vale el que
-  llega más lejos: `mesesDeExcel`): por día ventas, compras y abonos a proveedores, gastos, sueldos, lonches, lo del rancho y cómo
+  llega más lejos: `mesesDeExcel`; y si llega igual de lejos y dice otra cosa es el mismo libro corregido y vale ése, sin que la versión
+  vieja lo regrese si alguien la vuelve a subir —24 dic—): por día ventas, compras y abonos a proveedores, gastos, sueldos, lonches, lo del rancho y cómo
   se cobró; por mes productos (kilos; el importe sólo desde febrero de 2026, antes `null`, no cero), proveedores, inventario final e
   informe. Las columnas se ubican por título y encabezado (el formato cambió en 2025). Lo que no cuadra entre el informe y sus días
-  se DICE (`avisos`), no se corrige. **Es HISTORIA**: no crea ventas, compras, gastos ni deudas y ningún módulo de dinero lo lee (hay
-  prueba). Se ve en dos lados: `ventasPorDia` lo usa SÓLO donde no hay venta de la app ni día del programa anterior (`deExcel`: sin
+  se DICE (`avisos`), no se corrige. **Es HISTORIA de la bodega**: no crea ventas, compras, gastos ni deudas suyas (hay prueba); lo que
+  dice que le tomó al rancho y le entregó sí cuenta en Finanzas (`bodegaYRancho.js`, desde el 23 dic). Se ve en dos lados: `ventasPorDia` lo usa SÓLO donde no hay venta de la app ni día del programa anterior (`deExcel`: sin
   tickets ni clientes; el pronóstico no inventa tickets) y en el Reporte de la bodega va dentro de «La bodega mes por mes»
   (`historiaBodega.js`): el libro y el programa anterior son dos registros de las mismas ventas y no se suman. Los archivos reales no van al repositorio.
   Prueba: `reporteMensualBodega.test.js` (8); recorrido `auditoria_pos` (245).

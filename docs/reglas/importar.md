@@ -149,6 +149,18 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   a quién le falta); con eso se registra en Pagos al personal «como viene en la hoja» (`src/aguinaldoDeHoja.js`), sin volver a
   calcularlo. No crea pagos ni préstamos por su cuenta. El archivo real no va al repositorio. Pruebas: `bitacoraNomina`, `cajaRaya` y
   `aguinaldoDeHoja` (.test.js).
+- **LA MISMA SEMANA EN LOS DOS PAPELES CUENTA UNA VEZ (24 dic).** La raya de cada semana y la bitácora para nómina son dos papeles del mismo
+  pago: con los dos metidos, esa semana costaba y se pagaba dos veces. Vale la **bitácora** (trae además lo transferido y los cortes): al
+  meterla, de la raya dejan de contar los días y lo pagado (`reemplaza` con `clases`) y sigue contando lo que la bitácora no trae, como
+  su caja; y si la bitácora ya estaba, de la raya entra sólo eso. Se dice cuánta gente y cuánto traía cada una: si no son lo mismo, se ve.
+  Son la misma semana cuando el día de en medio de una cae dentro de la otra (`mismaSemana`).
+- **LOS CORTES DE UN DÍA SON UNA JORNADA (24 dic).** Cada corte de la bitácora es su parte del día (`_deRaya.peso`): quien vino seis días salía con
+  diecisiete jornadas. En el diseñador se suman enteras y se redondean al final.
+- **UN LUGAR CON NÚMERO SE LEE CON SU NÚMERO (24 dic).** «NARANJO 2», «NARAN 2», «NARANJO2», «CARRETERA 2». Hasta el 24 dic se quitaba el número y
+  lo de Naranjo 2 (tomatillo y después frijol) se le cargaba a Naranjo 1. Lo que ya había entrado se vuelve a leer de la celda completa que se
+  guardó (`lugarDe`, `costoRaya.js`): no hay que subir nada otra vez. «NARANJO 10X350» no trae número: son diez personas a 350.
+- **DOS NOMBRES DEL MISMO CULTIVO (`mismoCultivo`, `src/cultivos.js`; 24 dic).** «Chiles» y «Chile mirasol» son el mismo: uno dice la familia y el
+  otro cuál. Comparados letra por letra, lo que una persona decía de una cuadrilla se iba a otro ciclo. «Chile ancho» y «Chile mirasol», no.
 - **SUBIR OTRA VEZ LA BITÁCORA NO DUPLICA SEMANAS (23 dic).** El Excel crece cada semana y se vuelve a subir. Una semana igual no se
   propone; una que cambió REEMPLAZA a la de antes (`reemplaza` en `doc_incorporado`: la anterior se guarda y no cuenta); y si el
   archivo se metió con un lector viejo, la app ofrece «Meter lo que falta» (`archivosPorCompletar`, `LECTOR`): entra sólo lo que no

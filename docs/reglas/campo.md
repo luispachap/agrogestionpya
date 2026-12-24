@@ -75,7 +75,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   emparejan primero por su cantidad, para que un renglón nuevo en medio no recorra a los demás), y en el mismo toque les baja lo ya
   entregado. Si lo que dio en cosas ya estaba capturado como gasto, pregunta si es el mismo. Leer la hoja, sola, no crea ingresos, cobros ni deudas (hay prueba): eso lo aprueba una persona. **Al subirla otra vez
   se acuerda** (`loQueYaSeDijoDeLaHoja`): qué parcela se dijo que era cada nombre y de qué cultivo son; un envío que ya está no
-  vuelve a pedir su parcela. El archivo real no va al repositorio. **Subida en Importar documentos también se reconoce** (21 dic: Luis
+  vuelve a pedir su parcela. **Si la hoja ahora dice otra cosa de un envío que ya está** (el precio que faltaba, un peso corregido), no se
+  queda callada con lo de antes (24 dic): `cambian` enseña antes → ahora y «Ponerlos como dice la hoja» corrige esa salida; el precio que
+  se puso en la app y la hoja no trae no se pierde, y el peso de un ticket de báscula no lo cambia una hoja. El archivo real no va al repositorio. **Subida en Importar documentos también se reconoce** (21 dic: Luis
   la subió ahí y quedó «desconocido»): `leerYAnotar` la detecta (`res.envios`), la ventana del documento dice qué es y
   «Pasarlos a Salida por báscula» la lleva ya leída (`irCon("salidas", { hojaDeEnvios })` → `hojaInicial`); al subirla esa ventana se
   abre sola. **Subir OTRA VEZ en Importar un archivo que no se reconoció** (sin reconocer, con error o descartado) ya no dice
