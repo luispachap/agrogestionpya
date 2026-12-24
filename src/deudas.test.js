@@ -1,7 +1,7 @@
 // LO QUE SE DEBE (src/deudas.js): de qué nace una deuda, qué le toca a cada cuenta y cómo se le baja lo entregado. Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { recibioDinero, esFiado, fiadosConDeuda, fiadosSinDeuda, deudaNueva, gastoFiado, abonarDeuda, loQueVaConEl, cambiosConEl, gastoDeEsaDeuda, deudaDeEseGasto, queDioSegun, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, leFaltaVencimiento, corregirConEl, loQueSeDebe, compraFiada, fichasBorradas, reactivado } from "./deudas.js";
+import { recibioDinero, esFiado, fiadosConDeuda, fiadosSinDeuda, deudaNueva, gastoFiado, abonarDeuda, loQueVaConEl, cambiosConEl, gastoDeEsaDeuda, cambiosConElAbono, opsDeAbono, deudaDeEseGasto, queDioSegun, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, leFaltaVencimiento, corregirConEl, loQueSeDebe, compraFiada, fichasBorradas, reactivado } from "./deudas.js";
 import { saldoCredito, marcarCancelado, sumarDinero } from "./calculos.js";
 
 const QUIEN = { id: "u1", nombre: "Administración", rol: "admin" }, HOY = "2026-12-24";
@@ -245,4 +245,46 @@ test("corregir_un_movimiento_de_la_caja_chica_corrige_el_gasto_que_dejo_y_al_rev
   const m = { id: "cc1", tipo: "salida", monto: 1000, fecha: "2026-12-20", concepto: "Refrescos" }, e = { id: "eg-cc1", cajachicaId: "cc1", monto: 1000, fecha: "2026-12-20" }, w = { cajachica: [m], egresos: [e], creditos: [] }, sale = (l) => l.map(x => [x.sec, x.item.id, x.item.monto, x.item.fecha]);
   assert.deepEqual(sale(corregirConEl("egresos", e, { ...e, monto: 100 }, w)), [["cajachica", "cc1", 100, "2026-12-20"]]); assert.deepEqual(sale(corregirConEl("cajachica", m, { ...m, monto: 100, fecha: "2026-12-21" }, w)), [["egresos", "eg-cc1", 100, "2026-12-21"]]);
   assert.deepEqual(corregirConEl("egresos", e, { ...e, concepto: "x" }, w), []);
+});
+
+// 24 dic: un pago en especie deja una venta y un abono. Cancelar el abono se llevaba la venta; cancelar la venta dejaba la deuda bajada.
+test("la_venta_de_un_pago_en_especie_y_su_abono_se_cancelan_y_regresan_juntos_desde_cualquiera", () => {
+  const c = { id: "k", monto: 1000, fecha: "2026-10-01", estado: "pagado", abonos: [{ id: "a1", tipo: "especie", monto: 1000, fecha: "2026-11-01" }] }, g = { id: "g", origenCredito: "k", abonoId: "a1", monto: 1000, fecha: "2026-11-01", metodo: "especie" }, q = { quien: "Luis", cuando: "2026-12-24T18:00:00Z" };
+  const [x] = cambiosConEl("ingresos", g, { creditos: [c] }, { motivo: "no se entregó", ...q }); assert.deepEqual([x.sec, x.item.estado, saldoCredito(x.item).saldo, x.item.abonos[0].cancelado, x.item.abonos[0].motivoCancelacion, x.accion], ["creditos", "activo", 1000, true, "Se canceló su venta: no se entregó", "cancelo"]);
+  const [y] = cambiosConEl("ingresos", g, { creditos: [x.item] }, { reactivar: true, ...q }); assert.deepEqual([y.item.estado, saldoCredito(y.item).saldo], ["pagado", 0]);
+  // El abono que alguien canceló por su lado no regresa porque regrese la venta; y una venta cualquiera no mueve ninguna deuda.
+  assert.deepEqual(cambiosConEl("ingresos", g, { creditos: [{ ...c, abonos: [marcarCancelado(c.abonos[0], { motivo: "otro", ...q })] }] }, { reactivar: true, ...q }), []); assert.deepEqual(cambiosConEl("ingresos", { id: "v", monto: 5 }, { creditos: [c] }, { motivo: "x", ...q }), []);
+});
+// 24 dic: el cobro de un embarque, la venta que dejó y el abono que bajó la deuda son un solo hecho. Se cancelaba la venta en Finanzas y
+// Por cobrar seguía diciendo «cobrado».
+test("el_cobro_de_un_embarque_su_venta_y_su_abono_se_cancelan_y_regresan_juntos", () => {
+  const e = { id: "e", folio: "E-1", estadoCobro: "cobrado", montoCobrado: 900, liquidaciones: [{ id: "l1", monto: 300, ingresoId: "g1" }, { id: "l2", monto: 600, ingresoId: "g2" }] }, q = { quien: "Luis", cuando: "2026-12-24T18:00:00Z" };
+  const c = { id: "k", monto: 1000, estado: "activo", abonos: [{ id: "a1", tipo: "cosecha", monto: 600, liquidacionId: "l2" }] }, g = { id: "g2", embarqueId: "e", liquidacionId: "l2", monto: 600, metodo: "contra deuda" };
+  const s = cambiosConEl("ingresos", g, { creditos: [c], embarques: [e] }, { motivo: "se capturó mal", ...q }), de = (x, sec) => x.find(y => y.sec === sec).item;
+  assert.deepEqual([de(s, "embarques").estadoCobro, de(s, "embarques").montoCobrado, saldoCredito(de(s, "creditos")).saldo], ["pendiente", 300, 1000]);
+  const r = cambiosConEl("ingresos", g, { creditos: [de(s, "creditos")], embarques: [de(s, "embarques")] }, { reactivar: true, ...q }); assert.deepEqual([de(r, "embarques").estadoCobro, de(r, "embarques").montoCobrado, saldoCredito(de(r, "creditos")).saldo], ["cobrado", 900, 400]);
+  // Desde el abono, en Deudas: se van la venta y el cobro.
+  const d = cambiosConElAbono(c, c.abonos[0], { ingresos: [g, { id: "g1", embarqueId: "e", liquidacionId: "l1", monto: 300 }], embarques: [e] }, { motivo: "no era de esa deuda", ...q });
+  assert.deepEqual([d.length, de(d, "ingresos").id, de(d, "ingresos").motivoCancelacion, de(d, "embarques").montoCobrado], [2, "g2", "Se canceló el abono: no era de esa deuda", 300]);
+  // Y al reactivar esa venta regresa el abono que se había ido con ella, aunque quien se canceló primero fuera él.
+  const v = cambiosConEl("ingresos", de(d, "ingresos"), { creditos: [{ ...c, abonos: [marcarCancelado(c.abonos[0], { motivo: "no era de esa deuda", ...q })] }], embarques: [de(d, "embarques")] }, { reactivar: true, ...q }); assert.equal(saldoCredito(de(v, "creditos")).saldo, 400);
+});
+test("corregir_cuanto_fue_una_venta_corrige_el_abono_y_el_cobro_del_embarque_que_son_lo_mismo", () => {
+  const c = { id: "k", monto: 1000, estado: "activo", abonos: [{ id: "a1", tipo: "cosecha", monto: 600, fecha: "2026-11-01", liquidacionId: "l2" }, { id: "a2", tipo: "especie", monto: 100, fecha: "2026-11-02" }] };
+  const e = { id: "e", estadoCobro: "cobrado", montoCobrado: 900, liquidaciones: [{ id: "l1", monto: 300 }, { id: "l2", monto: 600, fecha: "2026-11-01" }] }, w = { creditos: [c], embarques: [e] };
+  const g = { id: "g2", liquidacionId: "l2", monto: 600, fecha: "2026-11-01" }, s = corregirConEl("ingresos", g, { ...g, monto: 900, fecha: "2026-11-03" }, w), de = (sec) => s.find(y => y.sec === sec).item;
+  assert.deepEqual([de("creditos").abonos[0].monto, de("creditos").abonos[0].fecha, de("creditos").estado, de("embarques").montoCobrado, de("embarques").liquidaciones[1].fecha, de("embarques").estadoCobro], [900, "2026-11-03", "pagado", 1200, "2026-11-03", "cobrado"]);
+  const v = { id: "g", origenCredito: "k", abonoId: "a2", monto: 100, fecha: "2026-11-02" }; assert.equal(corregirConEl("ingresos", v, { ...v, monto: 150 }, w)[0].item.abonos[1].monto, 150);
+  assert.deepEqual(corregirConEl("ingresos", v, { ...v, concepto: "otra cosa" }, w), []); assert.deepEqual(corregirConEl("ingresos", { id: "z", monto: 1 }, { id: "z", monto: 2 }, w), []);
+});
+
+// 24 dic: en Deudas el abono no preguntaba con qué se pagó. A una deuda que se paga con cosecha se le anotaba lo entregado y salía como dinero.
+test("un_abono_con_cosecha_deja_su_venta_y_no_es_dinero_que_sale_se_capture_donde_se_capture", () => {
+  const c = { id: "k", concepto: "Adelanto", monto: 1000, fecha: "2026-10-01", estado: "activo", abonos: [] }, quien = { id: "u", nombre: "Luis", rol: "admin" }, de = (x, sec) => x.ops.find(o => o.sec === sec)?.item;
+  const con = opsDeAbono(c, { tipo: "especie", monto: 600, fecha: "2026-11-05", cultivo: "Chile", cantidad: 100, unidad: "kg", parcelaId: "p1", nota: "" }, { quien, cliente: "Cliente inventado" });
+  assert.deepEqual([de(con, "creditos").abonos[0].tipo, saldoCredito(de(con, "creditos")).saldo, de(con, "ingresos").metodo, de(con, "ingresos").cultivo, de(con, "ingresos").cantidad, de(con, "ingresos").unidad], ["especie", 400, "especie", "Chile", 100, "kg"]);
+  assert.deepEqual([de(con, "ingresos").origenCredito, de(con, "ingresos").abonoId], ["k", de(con, "creditos").abonos[0].id], "la venta y el abono se conocen");
+  const dinero = opsDeAbono(c, { tipo: "dinero", monto: 1000, fecha: "2026-11-05" }, { quien }); assert.deepEqual([dinero.ops.length, de(dinero, "creditos").estado, de(dinero, "creditos").abonos[0].cultivo], [1, "pagado", undefined]);
+  assert.match(opsDeAbono(c, { tipo: "especie", monto: 5, fecha: "2026-11-05" }, { quien }).dice, /qué se entregó/); assert.match(opsDeAbono(c, { tipo: "dinero", monto: 0, fecha: "2026-11-05" }, { quien }).dice, /cuánto/);
+  assert.match(opsDeAbono(c, { tipo: "", monto: 5, fecha: "2026-11-05" }, { quien }).dice, /en dinero o con cosecha/);
 });

@@ -100,3 +100,13 @@ test("de_que_ciclo_fue_lo_ultimo_que_se_trabajo_en_cada_parcela", () => {
   const data = { parcelas, siembras: [], eventos: [], actividadesContables: [act("a", "2026-05-01", "Siembra", 10, { cultivo: "Chile" }), act("b", "2026-11-05", "Cosechar", 10, { cultivo: "Chile" }), act("c", "2026-02-01", "Riego", 10, { cultivo: "Frijol", parcelaId: "p2" })], ingresosContables: [{ id: "v", fecha: "2026-12-20", monto: 9, cultivo: "Frijol", parcelaId: "p1" }] };
   const m = ultimoCicloPorParcela(data); assert.deepEqual([m.get("p1").cultivo, m.get("p1").hasta, m.get("p2").hasta], ["Chile", "2026-11-05", "2026-02-01"], "una venta no es trabajar la parcela"); assert.ok(m.get("p1").nombre.startsWith("Chile"));
 });
+
+// 24 dic: el costo completo de la siembra no traía lo indirecto de los días en que se preparó la tierra, y su costo directo sí.
+test("el_costo_completo_trae_lo_indirecto_de_la_preparacion_y_de_la_cola_y_no_lo_cobra_dos_veces", () => {
+  const ind = (fecha, monto) => ({ parcelaId: "p1", fecha, monto, fuente: "bonos", nombreFuente: "Bonos", base: "" });
+  const data = { parcelas, eventos: [], siembras: [siembra("m", "Maíz", "2026-03-01", "2026-08-20"), siembra("a", "Ajo", "2026-10-05", "", { estado: "activa" })],
+    actividadesContables: [act("s", "2026-03-01", "Siembra", 10, { cultivo: "Maíz" }), act("t", "2026-09-05", "Trilla", 20, { cultivo: "Maíz" }), act("p", "2026-09-01", "Rastra", 30, { cultivo: "Ajo" }), act("r", "2026-10-06", "Riego", 40, { cultivo: "Ajo" })],
+    indirectos: { partes: [ind("2026-08-01", 100), ind("2026-09-03", 8), ind("2026-09-20", 200), ind("2026-10-10", 400), ind("2026-02-01", 1000)] } };
+  const m = reporteSiembra(data, "m").completo, a = reporteSiembra(data, "a").completo;
+  assert.deepEqual([m.indirecto, a.indirecto], [104, 604], "el 3 de septiembre se levantaba el maíz y se preparaba el ajo: va a medias; lo de febrero no es de ninguna");
+});

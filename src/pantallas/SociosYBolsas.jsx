@@ -4,6 +4,7 @@ import { avisar } from "../avisar.js";
 import { useMemo, useState } from "react";
 import { destinoDe, esTraspaso, libroDelRancho, cuentaCorriente, proponerDestino, comprobantesPorTitular, TIPOS_BOLSA } from "../socios.js";
 import { fmt, sumarDinero, vivos } from "../calculos";
+import { esConsumoDeAlmacen } from "../resultado.js";
 import { dineroDe } from "../piezas.jsx";
 
 /* ════════════ VARIOS RFC, UNA SOLA EMPRESA ════════════ */
@@ -27,7 +28,8 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
   const titulares = data.titulares || [];
   const bolsas = data.bolsas || [];
   const ingresos = vivos(data.ingresos);
-  const egresos = vivos(data.egresos);
+  // Lo aplicado con producto del almacén no es dinero: ya se había pagado al comprarlo, y aquí salía que el socio lo ponía otra vez (24 dic).
+  const egresos = vivos(data.egresos).filter(e => !esConsumoDeAlmacen(e));
 
   const libro = libroDelRancho({ ingresos, egresos });
   const cc = cuentaCorriente({ ingresos, egresos, bolsas, titulares, aportaciones: data.aportaciones, creditos: data.creditos || [] });
@@ -68,7 +70,7 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
             <div className="stat-card wide">
               <div className="stat-label">Ingresos menos gastos capturados</div>
               <div className="stat-val" style={{ fontSize: 26, color: libro.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(libro.utilidad)}</div>
-              <div className="stat-sub">Ingresos {fmt(libro.ingresos)} · Egresos {fmt(libro.egresos)} · sólo movimientos de dinero capturados; no es la utilidad del rancho (ésa, con mano de obra y almacén, está en Finanzas → Resultados)</div>
+              <div className="stat-sub">Ingresos {fmt(libro.ingresos)} · Egresos {fmt(libro.egresos)} · sólo los ingresos y gastos capturados, también lo que se quedó a deber; no es la utilidad del rancho (ésa, con mano de obra y almacén, está en Finanzas → Resultados)</div>
             </div>
           </div>
           {/* El total NUNCA va solo. Esta frase va pegada a él. */}

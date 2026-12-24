@@ -3,7 +3,7 @@
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { gastosDeLaMismaCompra, ligarEntradaAGasto } from "../resultado.js";
-import { costoAFinanzas, revisarArticulo } from "../almacen.js";
+import { esRegreso, costoAFinanzas, revisarArticulo } from "../almacen.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, nivelDeExistencia } from "../calculos";
 import { today, reporteCosechaParcela, EditorRegistro, CAT_EMOJI, CAT_LABEL } from "../piezas.jsx";
@@ -98,8 +98,8 @@ function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
             ))}
             <button className="btn btn-accent" onClick={() => {
               if (!ent.insumoId || !ent.cantidad) return;
-              setInv(ent.insumoId, parseFloat(ent.cantidad) || 0, null, { fecha: ent.fecha, concepto: `Entrada${ent.proveedor ? ` de ${ent.proveedor}` : ""}`, costoUnit: (parseFloat(ent.costo_total) || 0) > 0 ? (parseFloat(ent.costo_total) || 0) / (parseFloat(ent.cantidad) || 1) : null });
-              const nuevaEnt = { ...ent, id: `ei${unico()}`, cantidad: parseFloat(ent.cantidad) || 0, costo_total: parseFloat(ent.costo_total) || 0 };
+              const _evento = setInv(ent.insumoId, parseFloat(ent.cantidad) || 0, null, { fecha: ent.fecha, concepto: `Entrada${ent.proveedor ? ` de ${ent.proveedor}` : ""}`, costoUnit: (parseFloat(ent.costo_total) || 0) > 0 ? (parseFloat(ent.costo_total) || 0) / (parseFloat(ent.cantidad) || 1) : null });
+              const nuevaEnt = { ...ent, id: `ei${unico()}`, cantidad: parseFloat(ent.cantidad) || 0, costo_total: parseFloat(ent.costo_total) || 0, ...(_evento ? { _evento } : {}) };
               add("entradas_inv", nuevaEnt);
               // Si ya hay un gasto por ese mismo importe en esos días, se enseña la lista de entradas: ahí se pregunta si es la misma compra.
               if (gastosDeLaMismaCompra(nuevaEnt, { egresos: data.egresos || [], entradas_inv: data.entradas_inv || [] }).length) setTab("entradas");
@@ -111,7 +111,7 @@ function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
       <div className="section-pad">
         {tab === "cosechas" && (
           <>
-            <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Producto cosechado en bodega. Al vender una cosecha desde Finanzas, se descuenta de aquí.</div>
+            <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Producto cosechado. Lo que se vende en Finanzas y lo que sale por báscula se descuenta de aquí.</div>
             {data.parcelas.map(p => {
               const rc = reporteCosechaParcela(data, p.id);
               if (rc.total <= 0) return null;
@@ -217,7 +217,7 @@ function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
                 <div className="li-val">{conDinero ? fmt(importe) : "—"}</div>
                 {!conDinero && (
                   <div className="text-xs text-muted">
-                    {e.esConteo ? "no es dinero" : e.yaEsEgreso ? "ya en egresos" : "ya se pagó al comprar"}
+                    {e.esConteo ? "no es dinero" : esRegreso(e) ? "regresó: ya estaba pagado" : e.yaEsEgreso ? "ya en egresos" : "ya se pagó al comprar"}
                   </div>
                 )}
               </div>

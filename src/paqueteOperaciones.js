@@ -16,6 +16,7 @@
 import { fmt, fechaCorta, sumarDinero, vivos, estaCancelado, marcarCancelado, saldoCredito, revisarMaquina, nombreDelProveedor, diasEntre } from "./calculos.js";
 import { CATEGORIAS_DE_INGRESO, CATEGORIAS_DE_EGRESO } from "./categoriasDeDinero.js";
 import { deudaNueva, gastoFiado, abonarDeuda, entregasPorBajar, bajarDeLasDeudas, cambiosConEl, gastoDeEsaDeuda, deudaDeEseGasto, recibioDinero, conSuNombre, PARA_QUE_FUE } from "./deudas.js";
+import { dondeSeCancela } from "./suOtraMitad.js";
 import { ventasPorBascula, quizaYaContado } from "./dineroMovido.js";
 import { salidasDe } from "./salidas.js";
 import { posibleDuplicado } from "./compras.js";
@@ -254,6 +255,8 @@ export const OPERACIONES_DE_PAQUETE = {
       const conAbonos = (d) => !!d && !estaCancelado(d) && vivos(d.abonos || []).length > 0; if (c.que === "creditos" && conAbonos(r)) return { no: "Esa deuda ya tiene abonos, y es dinero que sí salió: primero se cancelan sus abonos en Deudas." };
       if (c.que === "egresos" && r.creditoId && conAbonos((x.w.creditos || []).find(d => d.id === r.creditoId))) return { no: "Ese gasto se quedó a deber y su deuda ya tiene abonos: primero se cancelan esos abonos en Deudas." };
       const firma = { motivo: c.motivo, quien: x.quien.nombre || "—", cuando: x.cuando };
+      if (c.que === "ingresos" && cambiosConEl(c.que, r, x.w, firma).length) return { no: "Ese ingreso también bajó una deuda, o es el cobro de un embarque: cancélalo en Finanzas, en Ingresos, y ahí se cancelan juntos." };
+      const alla = dondeSeCancela(c.que, r, x.w); if (alla) return { no: alla };
       return { dice, ops: [{ tipo: "upd", sec: c.que, item: marcarCancelado(r, firma) }, ...cambiosConEl(c.que, r, x.w, firma).map(y => ({ tipo: "upd", sec: y.sec, item: y.item }))] };
     },
   },

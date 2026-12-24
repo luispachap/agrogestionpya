@@ -375,7 +375,7 @@ export function DuenoHome({ data, session, onNav, onLogout }) {
   // Lo que la bodega le tomó al rancho en el año (sus ventas de producto del rancho); decía «Enviado a bodega $0» con tres millones y
   // medio vendidos allá (23 dic): sólo leía el flete de los envíos. Si la bodega no se lleva en la app, se queda el envío.
   const anio = today().slice(0, 4), tomoLaBodega = data.conLaBodega?.hay ? sumarDinero(data.conLaBodega.vendido.filter(x => x.fecha.startsWith(anio)).map(x => x.monto)) : 0;
-  const enviosBodega = (data.envios_bodega || []).reduce((s, e) => s + (e.costoTotal || 0), 0);
+  const enviosBodega = sumarDinero(vivos(data.envios_bodega).filter(e => String(e.fecha || "").startsWith(anio)).map(e => Number(e.costoTotal) || 0));
   // Comercialización: lo que hay en bodega y lo que está en la calle por cobrar
   const cajasBodega = (data.terminados || []).reduce((s, t) => s + (t.cajas || 0), 0);
   const kgBodega = (data.terminados || []).reduce((s, t) => s + (t.kg || 0), 0);
@@ -402,7 +402,7 @@ export function DuenoHome({ data, session, onNav, onLogout }) {
         <div className="stat-row">
           <div className="stat-card"><div className="stat-label">Siembras en la tierra</div><div className="stat-val" style={{ fontSize: 22 }}>{siembrasActivas}</div></div>
           {tomoLaBodega > 0 ? <div className="stat-card" style={{ cursor: "pointer" }} onClick={() => onNav("caja-bodega")}><div className="stat-label">La bodega tomó del rancho en {anio}</div><div className="stat-val" style={{ fontSize: 16 }}>{fmt(tomoLaBodega)}</div></div>
-            : <div className="stat-card"><div className="stat-label">Gastado en envíos a bodega</div><div className="stat-val" style={{ fontSize: 16 }}>{fmt(enviosBodega)}</div></div>}
+            : <div className="stat-card"><div className="stat-label">Enviado a la bodega en {anio}, a su costo</div><div className="stat-val" style={{ fontSize: 16 }}>{fmt(enviosBodega)}</div></div>}
         </div>
 
         {(cajasBodega > 0 || embPend.length > 0 || porCobrar.total > 0) && (

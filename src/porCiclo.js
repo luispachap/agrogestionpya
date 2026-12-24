@@ -23,6 +23,7 @@ import { rangoDeSiembra, partesDe, parteDe } from "./ciclos.js";
 import { anioSiembra, nombreSiembra } from "./siembras.js";
 import { catalogoDeClaves } from "./claves.js";
 import { salidasDe } from "./salidas.js";
+import { ventasPorBascula } from "./dineroMovido.js";
 import { analisisDelRancho, renglonDeSalida } from "./analisis.js";
 import { indirectoDe, costoCompleto } from "./indirectos.js";
 
@@ -108,7 +109,9 @@ export const nombreDeSiembra = (data, s) => (s && porCiclo(data).cicloDe.get(s.i
 export const ciclosDe = (data, { mes = null } = {}) => { const P = porCiclo(data); return { ...ciclosDelRancho([], { renglones: P.renglones, mes }), fijas: P.fijas }; };
 export function analisisDe(data, { hoy, sinNombre = "Parcela que ya no está en el catálogo" } = {}) {
   const P = porCiclo(data), nombre = new Map((data.parcelas || []).map(p => [p.id, p.nombre]));
-  return analisisDelRancho(P.renglones, { siembras: P.siembras, parcelas: data.parcelas || [], salidas: P.salidas, renglonesDeSalidas: P.renglonesDeSalidas, nombreParcela: (id) => nombre.get(id) || sinNombre, hoy,
+  // Lo que valió cada salida es lo que cuenta en Finanzas: si el cliente la liquidó por otro total, ése (24 dic).
+  const salidas = ventasPorBascula(P.salidas, data.ingresos || []).map(v => (v.liquidada ? { ...v.salida, importe: v.venta, sinPrecioKg: 0 } : v.salida));
+  return analisisDelRancho(P.renglones, { siembras: P.siembras, parcelas: data.parcelas || [], salidas, renglonesDeSalidas: P.renglonesDeSalidas, nombreParcela: (id) => nombre.get(id) || sinNombre, hoy,
     enLaTierra: new Set(P.siembras.filter(s => s.estado === "activa" && P.cicloDe.has(s.id)).map(s => `${P.cicloDe.get(s.id).clave}|${s.parcelaId}`)) });
 }
 
@@ -117,6 +120,11 @@ export function reporteSiembra(data, siembraId) {
   const si = (data.siembras || []).find(s => s.id === siembraId); if (!si) return null;
   const P = porCiclo(data), q = cuentasDe(P.porSiembra.get(si.id) || []), p = (data.parcelas || []).find(x => x.id === si.parcelaId);
   const { ini, fin } = rangoDeSiembra(si), enRango = (f) => !!f && f >= ini && f <= fin;
+  // Lo indirecto de un día es de la siembra que estaba ese día; y si no había ninguna, de la que se preparaba o se levantaba (24 dic: el
+  // costo directo traía la preparación y el completo no traía lo indirecto de esos días). Si eran dos, a medias.
+  const tramo = (s) => { const x = rangoDeSiembra(s), f = (P.porSiembra.get(s.id) || []).filter(r => r.tipo === "costo").map(r => r.fecha).sort(); return { ini: f[0] < x.ini ? f[0] : x.ini, fin: f.at(-1) > x.fin ? f.at(-1) : x.fin }; };
+  const tramos = P.siembras.filter(s => s.parcelaId === si.parcelaId).map(s => ({ id: s.id, ...tramo(s) })), suyo = tramos.find(t => t.id === si.id) || { ini, fin };
+  const leToca = (fecha) => { if (partesDe({ parcelaId: si.parcelaId, fecha }, data.siembras || []).length) return parteDe({ parcelaId: si.parcelaId, fecha }, si.id, data.siembras || []); const l = tramos.filter(t => fecha >= t.ini && fecha <= t.fin); return l.some(t => t.id === si.id) ? 1 / l.length : 0; };
   // Lo cosechado: lo registrado a esta siembra; si nada dice de cuál es, lo de sus fechas. Si no se registró cosecha pero ya salió
   // por la báscula, esos kilos (son otra medida de lo mismo: nunca se suman las dos).
   const cosechas = (data.cosechas || []).filter(c => c.parcelaId === si.parcelaId), ligadas = cosechas.some(c => registrosVivos(c).some(r => r.siembraId === si.id));
@@ -133,7 +141,7 @@ export function reporteSiembra(data, siembraId) {
     si, p, parcela: p, ciclo: P.cicloDe.get(si.id) || null, total: q.total, mo: q.mo, ins: q.ins, maq: q.maq, gastos: q.gastos, costoRepartido: q.repartido, superficie,
     completo: costoCompleto({ directo: q.total,
       ajustes: (data.ajustesValuacion?.lista || []).filter(a => a.destino?.tipo === "parcela" && a.destino.id === si.parcelaId && enRango(a.fecha)),
-      indirecto: indirectoDe(data.indirectos, { parcelaIds: [si.parcelaId], desde: ini, hasta: fin, fraccion: (x) => parteDe({ parcelaId: si.parcelaId, fecha: x.fecha }, si.id, data.siembras || []) }) }),
+      indirecto: indirectoDe(data.indirectos, { parcelaIds: [si.parcelaId], desde: suyo.ini, hasta: suyo.fin, fraccion: (x) => leToca(x.fecha) }) }),
     ingresoTotal: q.ingresoTotal, utilidad: sumarDinero(q.ingresoTotal, -q.total), porHa: superficie ? q.total / superficie : 0,
     porActividad: q.porActividad, porInsumo: q.porInsumo, trabajos: q.costos.length,
     cosechaTotal, cosechaUnidad, rendimiento, porBascula, costoPorUnidad: cosechaTotal > 0 ? q.total / cosechaTotal : 0, rendimientoHa: superficie ? cosechaTotal / superficie : 0,

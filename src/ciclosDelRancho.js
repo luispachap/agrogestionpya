@@ -22,7 +22,7 @@
 import { recordar } from "./recordar.js";
 import { EN_DESCANSO, sumarDinero, repartirDinero, delRancho } from "./calculos.js";
 import { estadoDeCompra } from "./compras.js";
-import { yaEsCosto } from "./resultado.js";
+import { yaEsCosto, claseDeInsumo } from "./resultado.js";
 import { siembrasEn, rangoDeSiembra, COLA_DE_COSECHA_DIAS } from "./ciclos.js";
 import { naceDeLaRaya } from "./siembras.js";
 import { cicloDelAjo, momentoDe, MOMENTOS } from "./cicloAgricola.js";
@@ -77,13 +77,14 @@ export const APARTADOS = {
   mantenimiento: "Mantenimiento y reparaciones", ganado: "Ganado y pastura", general: "Trabajo general del rancho",
   ausencia: "Ausencias pagadas (vacaciones, incapacidad, festivos)", personal: "Pagos al personal sin día escrito (aguinaldo…)",
   bodega: "En bodega sin cultivo dicho", parcela: "En una parcela sin cultivo dicho esas fechas", sinLugar: "Sin lugar ni cultivo escrito",
-  ventas: "Ventas e ingresos sin cultivo dicho",
+  compras: "Insumos comprados para producción que no dicen para qué cultivo", ventas: "Ventas e ingresos sin cultivo dicho",
 };
 export function apartadoDe(r) {
   if (r.tipo === "ingreso") return "ventas";
   if (r.general) return r.generalQue === "mantenimiento" ? "mantenimiento" : r.generalQue === "ganado" ? "ganado" : "general";
   if (r.ausencia) return "ausencia";
   if (r.sinDias) return "personal";
+  if (r.compraDirecta) return "compras";
   if (r.enBodega) return "bodega";
   if (r.parcelaId) return "parcela";
   return "sinLugar";
@@ -111,13 +112,14 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
   }
   const aplicaciones = new Map((data.aplicaciones || []).map(x => [x.id, x]));
   // Un gasto capturado que dice su parcela o su cultivo (24 dic: los costales del chile contaban en Resultados y el ciclo del chile no
-  // los tenía). Lo que entró al almacén cuenta cuando se usa, y lo de una máquina va en la cuenta de esa máquina.
-  for (const e of delRancho(data.egresosContables || data.egresos || [])) if ((e.parcelaId || e.cultivo) && yaEsCosto(e)) {
+  // los tenía). Lo que entró al almacén cuenta cuando se usa, y lo de una máquina va en la cuenta de esa máquina. Un insumo que se usó
+  // directo en producción sin decir en qué también entra, en su apartado: es costo de producción y los ciclos no decían que les faltaba.
+  for (const e of delRancho(data.egresosContables || data.egresos || [])) if (yaEsCosto(e) && (e.parcelaId || e.cultivo || claseDeInsumo(e) === "produccion")) {
     const ap = e.aplicacionId ? aplicaciones.get(e.aplicacionId) : null;
     r.push({ id: e.id, tipo: "costo", monto: Number(e.monto) || 0, fecha: e.fecha, que: ap || e.categoria === "insumos" ? { insumos: Number(e.monto) || 0 } : { otros: Number(e.monto) || 0 }, cultivo: nombreDelCultivo(ap ? ap.cultivo : e.cultivo), parcelaId: e.parcelaId || null,
       siembraId: ap?.siembraId || null, actividad: ap ? (ap.tipo ? `Aplicación: ${ap.tipo}` : "Aplicación") : e.concepto || "", momento: { momento: "cultivo", por: "gasto" },
       insumos: ap ? insumosDe((ap.productos || []).map(p => ({ nombre: p.nombre, cantidad: p.total, unidad: String(p.unidad || "").replace(/\/ha$/, ""), costo: p.costoUnit != null ? (Number(p.costoUnit) || 0) * (Number(p.total) || 0) : null }))) : [],
-      categoria: e.categoria || "" });
+      categoria: e.categoria || "", ...(e.parcelaId || e.cultivo ? {} : { compraDirecta: true }) });
   }
   for (const c of data.compras || []) if (c.estado === "aprobada" && c.parcelaId) {
     // Sólo lo que NO es mercancía del almacén: la mercancía es costo cuando se usa (contarla también al comprarla era doble).

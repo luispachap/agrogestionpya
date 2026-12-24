@@ -8,7 +8,7 @@ import { revisarAlta } from "../acceso.js";
 import { trabajoPorPersona, nombresSinDueno } from "../porPersona.js";
 import { calendarioActivo, activarCalendario, cerrarCalendario } from "../pagos.js";
 import { Ic } from "../icons.jsx";
-import { fmt, vivos, promedioDeSemana, periodoCorto } from "../calculos";
+import { fmt, sumarDinero, vivos, promedioDeSemana, periodoCorto } from "../calculos";
 import { today, nombreDeCategoria, quienDe, ReglasDelRancho, revisaFicha, EditorRegistro } from "../piezas.jsx";
 
 /* ════════════ ADMIN EQUIPO ════════════ */
@@ -142,16 +142,17 @@ function AdminEquipo({ data, add, upd, del, onBack, onNav, session = { role: "ad
             )}
             {(data.externos || []).map(ext => {
               const acts = (data.actividades || []).filter(a => a.registradoPor?.tipo === "externo" && a.registradoPor?.id === ext.id);
-              const total = acts.reduce((s, a) => s + (a.costoMO || 0), 0);
+              // Suma lo que cuenta en Resultados: lo que nadie ha aprobado y lo rechazado se dice aparte (24 dic).
+              const por = (estado) => acts.filter(a => a.estado === estado).length, sinAprobar = por("pendiente_aprobacion"), rechazados = por("rechazado"), total = sumarDinero(acts.filter(a => !["pendiente_aprobacion", "rechazado"].includes(a.estado)).map(a => a.costoMO || 0));
               return (
                 <div key={ext.id} className="list-item">
                   <div className="li-icon"><Ic e="🧑‍🌾" /></div>
                   <div className="li-body">
                     <div className="li-title">{ext.nombre}</div>
-                    <div className="li-sub">Desde: {ext.fecha_registro} · {acts.length} registro{acts.length === 1 ? "" : "s"} · {ext.sueldo_dia ? `${fmt(ext.sueldo_dia)}/día acordado con él` : "sin pago propio: se le sugiere la base del rancho"}</div>
+                    <div className="li-sub">Desde: {ext.fecha_registro} · {acts.length} registro{acts.length === 1 ? "" : "s"}{sinAprobar ? ` (${sinAprobar} por aprobar)` : ""}{rechazados ? ` (${rechazados} rechazado${rechazados === 1 ? "" : "s"})` : ""} · {ext.sueldo_dia ? `${fmt(ext.sueldo_dia)}/día acordado con él` : "sin pago propio: se le sugiere la base del rancho"}</div>
                   </div>
                   <div className="li-right" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
-                    <div className="li-val">${total.toLocaleString("es-MX")}</div>
+                    <div className="li-val">{fmt(total)}</div>
                     <div style={{ display: "flex", gap: 6 }}>
                       <button className="btn-ghost" style={{ padding: 2, fontSize: 13 }} onClick={() => setEditItem({ seccion: "externos", registro: ext, titulo: ext.nombre, campos: [["nombre", "Nombre", "text"], ["sueldo_dia", "Tarifa por día", "number"]] })}><Ic e="✏️" /></button>
                       <button className="btn-ghost" style={{ padding: 2, fontSize: 13, color: "var(--red)" }} onClick={async () => { if ((await preguntar("¿Eliminar externo?"))) del("externos", ext.id); }}><Ic e="🗑" /></button>

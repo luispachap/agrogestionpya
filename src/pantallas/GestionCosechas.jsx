@@ -49,7 +49,7 @@ function GestionCosechas({ data, add, upd, del, session, onClose }) {
                 </div>
                 <div style={{ textAlign: "right" }}>
                   <div className="text-accent font-syne font-bold" style={{ fontSize: 16 }}>{r.total > 0 ? `${fmtN(r.total)} ${r.unidad}` : porBascula.length ? `${fmtN(porBascula.reduce((s, b) => s + b.kg, 0))} kg` : <span className="text-xs text-muted" style={{ fontWeight: 400 }}>Nada anotado</span>}</div>
-                  {r.total > 0 && <div className="text-xs text-muted">{fmtN(Math.round(r.porHa))} {r.unidad}/ha</div>}
+                  {r.total > 0 && <div className="text-xs text-muted">{fmtN(Math.round(r.porHa))} {r.unidad}/ha{r.temporadas.filter(t => t.cantidad > 0).length > 1 ? " la última temporada" : ""}</div>}
                 </div>
               </div>
               {porBascula.map(b => <div key={`${b.cultivo}${b.anio}`} className="text-xs text-muted" aria-label={`Por báscula de ${p.nombre}`}>Por báscula: {b.cultivo} {b.anio}, {fmtN(b.kg)} kg en {b.salidas} salida{b.salidas === 1 ? "" : "s"}{b.kgHa ? ` · ${fmtN(b.kgHa)} kg/ha` : ""}</div>)}
@@ -171,7 +171,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
           </div>
         </div>
         <div className="stat-row">
-          <div className="stat-card"><div className="stat-label">Rendimiento/ha</div><div className="stat-val" style={{ fontSize: 16 }}>{fmtN(Math.round(r.porHa))} {r.unidad}</div></div>
+          <div className="stat-card"><div className="stat-label">Rendimiento/ha{r.temporadaVigente ? ", esta temporada" : ""}</div><div className="stat-val" style={{ fontSize: 16 }}>{fmtN(Math.round(r.porHa))} {r.unidad}</div></div>
           <div className="stat-card"><div className="stat-label">Costo directo por {r.unidad}{r.temporadaVigente ? ", esta temporada" : ""}</div><div className="stat-val" style={{ fontSize: 16, color: "var(--accent)" }}>{fmt(r.costoPorUnidad)}</div></div>
         </div>
         <div className="stat-row">
@@ -182,7 +182,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
           </div>
           {r.temporadas.length > 0 && <div className="card" aria-label="Costo por temporada" style={{ gridColumn: "1 / -1", flex: "1 1 100%", margin: 0 }}>
             <div className="card-title">Por temporada</div>
-            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>El costo de la parcela entre la siembra y la cosecha de cada temporada, entre lo cosechado en esas fechas.</div>
+            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Lo que costó cada temporada, con la preparación de la tierra, entre lo que se cosechó en ella. Es el mismo costo que en su reporte.</div>
             {r.temporadas.map(t => <div key={t.id} className="flex-b text-sm" style={{ padding: "4px 0", borderTop: "1px solid var(--border-soft)" }}>
               <span>{t.cultivo}{t.variedad ? ` ${t.variedad}` : ""} · {t.desde}{t.hasta ? ` a ${t.hasta}` : " (en curso)"}</span>
               <span className="text-muted">{t.cantidad > 0 ? `${fmtN(t.cantidad)} ${r.unidad} · ${fmt(t.costoPorUnidad)}/${r.unidad}` : `${fmt(t.costo)} sin cosecha todavía`}</span>
@@ -193,10 +193,11 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
           <div className="card" style={{ background: "rgba(132,192,1,.05)", border: "1px solid rgba(132,192,1,.2)" }}>
             <div className="card-title">Inventario de producto cosechado</div>
             <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted">Cosechado</span><span className="font-bold">{fmtN(r.total)} {r.unidad}</span></div>
-            <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted">Vendido</span><span style={{ color: "var(--safe)" }}>{fmtN(r.vendido)} {r.unidad}</span></div>
+            <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted">Vendido o entregado</span><span style={{ color: "var(--safe)" }}>{fmtN(r.vendido)} {r.unidad}</span></div>
             <div className="flex-b text-sm" style={{ marginBottom: 8 }}><span className="font-bold">Disponible para venta</span><span className="font-bold" style={{ color: r.disponible > 0 ? "var(--accent)" : "var(--muted)" }}>{fmtN(r.disponible)} {r.unidad}</span></div>
             <div className="progress"><div className="progress-fill green" style={{ width: `${r.total ? (r.vendido / r.total) * 100 : 0}%` }} /></div>
-            <div className="text-xs text-muted mt-2">Las ventas de cosecha registradas en Finanzas con esta parcela descuentan del disponible.</div>
+            {r.porAnotar > 0 && <div className="text-xs mt-2" style={{ color: "var(--gold)" }}>Salieron {fmtN(r.porAnotar)} {r.unidad} más de lo que se ha anotado como cosechado: falta anotar cosecha.</div>}
+            <div className="text-xs text-muted mt-2">Del disponible se descuenta lo que se vendió en Finanzas con esta parcela y lo que salió por báscula{r.kgSinConvertir > 0 ? `. Por báscula salieron ${fmtN(r.kgSinConvertir)} kg, que no se pueden restar de ${r.unidad}` : r.porBascula > 0 ? ` (${fmtN(r.porBascula)} ${r.unidad})` : ""}.</div>
           </div>
         )}
 

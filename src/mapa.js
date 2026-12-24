@@ -194,22 +194,25 @@ export function sugerirParcela(nombreDeFigura, parcelas = []) {
 const esRiego = (a) => /rieg|regar/i.test(a.tipo || "");
 const esFertilizacion = (a) => /fertili|abon/i.test(a.tipo || "");
 const ultimo = (lista) => lista.map(x => x.fecha || "").filter(Boolean).sort().pop() || null;
-export function fichaDeParcela(data, parcelaId, hoy, limites = new Map()) {
+// `porSiembra` (porCiclo.js): lo que cuenta en el ciclo de cada siembra. Con él, «en este ciclo» suma lo mismo que sus resultados: trae la
+// preparación de la tierra y no trae lo que ahí se trabajó de otro cultivo (24 dic). Sin él, por fechas.
+export function fichaDeParcela(data, parcelaId, hoy, limites = new Map(), porSiembra = null) {
   const parcela = (data.parcelas || []).find(p => p.id === parcelaId); if (!parcela) return null;
   const rancho = (data.ranchos || []).find(r => r.id === parcela.ranchoId) || null;
   const ciclos = siembrasEn(data.siembras || [], parcelaId, hoy).map(s => ({ id: s.id, cultivo: s.cultivoNombre || "", variedad: s.variedadNombre || "", superficie: parseFloat(s.superficie) || null, ...rangoDeSiembra(s) }));
   // Desde cuándo se cuenta: el inicio del ciclo vigente más antiguo; sin ciclo, todo lo registrado.
   const desde = ciclos.length ? ciclos.map(c => c.ini).sort()[0] : null, enRango = (x) => !desde || (x.fecha || "") >= desde;
-  const acts = (data.actividadesContables || data.actividades || []).filter(a => a.parcelaId === parcelaId && enRango(a));
+  const suyos = porSiembra && ciclos.length ? ciclos.flatMap(c => porSiembra.get(c.id) || []).filter(r => r.tipo === "costo") : null, deEl = suyos && new Set(suyos.map(r => r.id));
+  const acts = (data.actividadesContables || data.actividades || []).filter(a => a.parcelaId === parcelaId && (suyos && Number(a.costoTotal) ? deEl.has(a.id) : enRango(a))), deActs = new Set(acts.map(a => a.id));
   const apls = (data.aplicaciones || []).filter(a => a.parcelaId === parcelaId && enRango(a));
-  const gastos = delRancho(data.egresosContables || data.egresos || []).filter(e => e.parcelaId === parcelaId && yaEsCosto(e) && enRango(e));
+  const gastos = suyos ? suyos.filter(r => !deActs.has(r.id)) : delRancho(data.egresosContables || data.egresos || []).filter(e => e.parcelaId === parcelaId && yaEsCosto(e) && enRango(e));
   const riegos = acts.filter(esRiego), fert = acts.filter(esFertilizacion);
   const suma = (l, k) => Math.round(l.reduce((s, x) => s + (Number(x[k]) || 0), 0) * 100) / 100;
   const limite = limiteDe(limites, "parcela", parcelaId);
   return { parcela, rancho, limite, superficie: compararSuperficie(parcela, limite),
     cultivo: ciclos.length ? { de: "ciclo", nombres: [...new Set(ciclos.map(c => c.cultivo).filter(Boolean))] } : parcela.cultivo ? { de: "anotado", nombres: [parcela.cultivo] } : { de: "nada", nombres: [] },
     ciclos, desde,
-    actividades: { n: acts.length, ultima: ultimo(acts), costo: suma(acts, "costoTotal") },
+    actividades: { n: acts.length, ultima: ultimo(acts), costo: suyos ? suma(suyos.filter(r => deActs.has(r.id)), "monto") : suma(acts, "costoTotal") },
     riegos: { n: riegos.length, ultimo: ultimo(riegos) }, fertilizaciones: { n: fert.length, ultima: ultimo(fert) },
     aplicaciones: { n: apls.length, ultima: ultimo(apls) }, gastos: { n: gastos.length, total: suma(gastos, "monto") },
     cosechas: (data.cosechas || []).filter(c => c.parcelaId === parcelaId).reduce((n, c) => n + (c.registros || []).filter(enRango).length, 0) };

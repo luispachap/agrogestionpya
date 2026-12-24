@@ -30,16 +30,16 @@ export default function AgronomoCompras({ data, add, upd, del, setInv, session, 
     const nombreInsumo = nuevo ? compraForm.nuevoNombre : inv.nombre, unidad = nuevo ? compraForm.unidad : inv.unidad || "";
     // Primero se arma el gasto (y su deuda) y se revisa. Hasta que está bien se mueve el almacén: antes la existencia subía y, si a la
     // compra fiada le faltaba algo, no quedaba ni el gasto ni la deuda (24 dic).
-    const gasto = opsDelGasto({
-      id: `eg${unico()}`, fecha: compraForm.fecha, concepto: `Compra de insumo: ${nombreInsumo}`,
+    const egresoId = `eg${unico()}`, gasto = opsDelGasto({
+      id: egresoId, fecha: compraForm.fecha, concepto: `Compra de insumo: ${nombreInsumo}`,
       categoria: "insumos", destinoInsumo: "inventario", monto: costo, proveedor: compraForm.proveedor, ...(compraForm.metodo ? { metodo: compraForm.metodo } : {}),
       registradoPor: { rol: session.role, id: session.id, nombre: session.nombre },   // quien de verdad la registró (decía siempre «agrónomo»)
     }, { vencimiento: compraForm.vencimiento, yaEstaba: compraForm.yaEstaba, data, session });
     if (!gasto.ok) { setFalta(gasto.dice); return; }
-    let insumoId = compraForm.insumoId;
+    let insumoId = compraForm.insumoId, _evento = null;
     if (nuevo) insumoId = add("inventario", { nombre: compraForm.nuevoNombre, cat: compraForm.cat, unidad: compraForm.unidad, existencia: cant, costo_unit: costo / cant, minimo: 0, emoji: "🧪" }).id;
     // La compra entra como movimiento, con su cantidad y su precio. El promedio se calcula de ahí.
-    else setInv(inv.id, cant, null, { fecha: compraForm.fecha || today(), concepto: "Compra", costoUnit: cant > 0 ? costo / cant : null });
+    else _evento = setInv(inv.id, cant, null, { fecha: compraForm.fecha || today(), concepto: "Compra", costoUnit: cant > 0 ? costo / cant : null });
     aplicarOps({ add, upd }, gasto.ops);
     // Registro de entrada de inventario.
     // `yaEsEgreso` es lo que evita que la compra cuente DOS veces: aqui arriba
@@ -47,7 +47,7 @@ export default function AgronomoCompras({ data, add, upd, del, setInv, session, 
     // los dos renglones. Cada saco costaba el doble en el reporte.
     add("entradas_inv", {
       fecha: compraForm.fecha, insumoId, cantidad: cant, costo_total: costo,
-      proveedor: compraForm.proveedor, factura: "", yaEsEgreso: true,
+      proveedor: compraForm.proveedor, factura: "", yaEsEgreso: true, egresoId, nombre: nombreInsumo, unidad, ...(_evento ? { _evento } : {}),
     });
     setCompraForm(VACIA);
     setFalta(""); setListo(`Compra registrada: ${fmtN(cant)} ${unidad} de ${nombreInsumo} por ${fmt(costo)}. Entró al inventario${gasto.dice}; su costo contará cuando se use.`);

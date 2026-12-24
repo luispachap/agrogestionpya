@@ -2,14 +2,12 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
-import { cultivoDeLaCosecha } from "../ciclos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, fechaCorta, sumarDinero, saldoCredito, cubetaVencimiento, CUBETAS_VENCIMIENTO, estaCancelado, vivos, esDelProveedor, nombreDelProveedor } from "../calculos";
 import { loQueSeDebe, corregirConEl, conSuEstado } from "../deudas.js";
-import { rotuloDeParcela, enUso } from "../facilidad.js";
-import { today, estiloCancelado, SelloCancelado, COLOR_CUBETA, EtiquetaVencimiento, revisaFicha, EditorRegistro } from "../piezas.jsx";
-import { FormaDeDeuda, QueDieron } from "../partes/deudas.jsx";
+import { estiloCancelado, SelloCancelado, COLOR_CUBETA, EtiquetaVencimiento, revisaFicha, EditorRegistro } from "../piezas.jsx";
+import { FormaDeAbono, FormaDeDeuda, QueDieron } from "../partes/deudas.jsx";
 
 // Banda de antigüedad de lo que debemos: por vencer / 1-30 / 31-60 / 61-90 / +90.
 function BandaVencimientos({ porVencimiento }) {
@@ -60,7 +58,7 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, session, o
   if (detalle) {
     const cr = (data.creditos || []).find(c => c.id === detalle);
     if (!cr) { setDetalle(null); return null; }
-    return <CreditoDetalle data={data} cr={cr} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} onClose={() => setDetalle(null)} />;
+    return <CreditoDetalle data={data} cr={cr} add={add} upd={upd} session={session} cancelar={cancelar} reactivar={reactivar} onClose={() => setDetalle(null)} />;
   }
 
   const proveedores = data.proveedores || [];
@@ -190,38 +188,11 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, session, o
 }
 
 /* ──── Detalle de un crédito: abonos en dinero y en especie ──── */
-function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose }) {
+function CreditoDetalle({ data, cr, add, upd, session, cancelar, reactivar, onClose }) {
   const [showAbono, setShowAbono] = useState(false);
   const [editCred, setEditCred] = useState(false);
-  const FA0 = { tipo: "dinero", monto: 0, fecha: today(), nota: "", cultivo: "", cantidad: 0, unidad: "ton", parcelaId: cr.parcelaId || "" };
-  const [abForm, setAbForm] = useState(FA0);
   const suNombre = nombreDelProveedor(cr, data.proveedores);
   const { abonado, saldo } = saldoCredito(cr);
-
-  const registrarAbono = () => {
-    const monto = parseFloat(abForm.monto) || 0;
-    if (monto <= 0) { avisar("El monto debe ser mayor a cero"); return; }
-    const abonoId = `ab${unico()}`;
-    const nuevoAbono = {
-      id: abonoId, fecha: abForm.fecha, tipo: abForm.tipo, monto,
-      nota: abForm.nota,
-      ...(abForm.tipo === "especie" ? { cultivo: abForm.cultivo, cantidad: parseFloat(abForm.cantidad) || 0, unidad: abForm.unidad, parcelaId: abForm.parcelaId } : {}),
-    };
-    const nuevosAbonos = [...(cr.abonos || []), nuevoAbono];
-    upd("creditos", { ...cr, abonos: nuevosAbonos, estado: saldoCredito({ ...cr, abonos: nuevosAbonos }).saldo <= 0 ? "pagado" : "activo" });
-
-    // Un pago en especie cuenta como una venta: genera un ingreso registrado
-    if (abForm.tipo === "especie") {
-      add("ingresos", {
-        id: `ing${unico()}`, fecha: abForm.fecha,
-        concepto: `Pago en especie a ${suNombre || "acreedor"} — ${abForm.cultivo || "cosecha"}`,
-        categoria: "venta_cosecha", parcelaId: abForm.parcelaId || "", cultivo: abForm.cultivo || cultivoDeLaCosecha(data, abForm.parcelaId, abForm.fecha),
-        monto, cantidad: parseFloat(abForm.cantidad) || 0, unidad: abForm.unidad,
-        cliente: suNombre || "Acreedor", metodo: "especie", origenCredito: cr.id, abonoId,
-      });
-    }
-    setAbForm(FA0); setShowAbono(false);
-  };
 
   // Lo fiado y su gasto son el mismo hecho: si se corrige cuánto fue, o qué día, cambia en los dos (src/deudas.js).
   const corregir = (sec, item) => { upd(sec, Number(item.monto) === Number(cr.monto) ? item : conSuEstado(item)); for (const x of corregirConEl(sec, cr, item, data)) upd(x.sec, x.item); };
@@ -254,41 +225,7 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
 
         {cr.estado !== "pagado" && (
           showAbono ? (
-            <div className="card ab">
-              <div className="card-title">Registrar abono</div>
-              <div className="form-group"><label className="form-label">Tipo de pago</label>
-                <div className="option-grid" style={{ marginBottom: 0 }}>
-                  {[["dinero", "💵", "En dinero", "Efectivo o transferencia"], ["especie", "🌾", "En especie", "Pago con cosecha"]].map(([v, ic, lb, sb]) => (
-                    <div key={v} className={`option-card${abForm.tipo === v ? " active" : ""}`} onClick={() => setAbForm(f => ({ ...f, tipo: v }))}>
-                      <span className="oc-icon"><Ic e={ic} /></span><span className="oc-label">{lb}</span><span className="oc-sub">{sb}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              {abForm.tipo === "especie" && (
-                <>
-                  <div className="alert alert-blue mb-3"><span className="alert-icon"><Ic e="ℹ️" /></span><div className="alert-body"><div className="alert-desc">El pago en especie se registra también como una venta de cosecha en los ingresos del rancho.</div></div></div>
-                  <div className="form-group"><label className="form-label">Cultivo entregado</label><input className="inp" placeholder="Ej: Maíz" value={abForm.cultivo} onChange={e => setAbForm(f => ({ ...f, cultivo: e.target.value }))} /></div>
-                  <div className="inp-row">
-                    <div className="form-group" style={{ flex: 1 }}><label className="form-label">Cantidad</label><input type="number" className="inp" value={abForm.cantidad || ""} onChange={e => setAbForm(f => ({ ...f, cantidad: e.target.value }))} /></div>
-                    <div className="form-group" style={{ flex: "0 0 90px" }}><label className="form-label">Unidad</label><input className="inp" value={abForm.unidad} onChange={e => setAbForm(f => ({ ...f, unidad: e.target.value }))} /></div>
-                  </div>
-                  <div className="form-group"><label className="form-label">Parcela de origen</label>
-                    <select className="inp" value={abForm.parcelaId} onChange={e => setAbForm(f => ({ ...f, parcelaId: e.target.value }))}>
-                      <option value="">Sin parcela específica</option>
-                      {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
-                    </select>
-                  </div>
-                </>
-              )}
-              <div className="form-group"><label className="form-label">Valor del abono ($)</label><input type="number" className="inp" value={abForm.monto || ""} onChange={e => setAbForm(f => ({ ...f, monto: e.target.value }))} /></div>
-              <div className="form-group"><label className="form-label">Fecha</label><input type="date" className="inp" value={abForm.fecha} onChange={e => setAbForm(f => ({ ...f, fecha: e.target.value }))} /></div>
-              <div className="form-group"><label className="form-label">Nota (opcional)</label><input className="inp" value={abForm.nota} onChange={e => setAbForm(f => ({ ...f, nota: e.target.value }))} /></div>
-              <div className="gap-row">
-                <button className="btn btn-outline" onClick={() => { setAbForm(FA0); setShowAbono(false); }}>Cancelar</button>
-                <button className="btn btn-accent" onClick={registrarAbono}>Registrar abono</button>
-              </div>
-            </div>
+            <FormaDeAbono cr={cr} data={data} add={add} upd={upd} session={session} onCancelar={() => setShowAbono(false)} onHecho={() => setShowAbono(false)} />
           ) : (
             <button className="btn btn-accent mb-3" onClick={() => setShowAbono(true)}>+ Registrar abono</button>
           )

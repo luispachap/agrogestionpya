@@ -58,3 +58,17 @@ test("lo_vendido_de_una_parcela_que_ya_descansa_es_del_ultimo_cultivo_que_tuvo_n
   // Con dos a la vez, lo que se vende es del que ya estaba: el otro apenas empieza.
   assert.equal(cultivoDeLaCosecha({ parcelas: [], siembras: [{ id: "1", parcelaId: "p1", cultivoNombre: "Alfalfa", fechaSiembra: "2026-09-01" }, { id: "2", parcelaId: "p1", cultivoNombre: "Frijol", fechaSiembra: "2026-06-01", fechaCosechaReal: "2026-10-10" }] }, "p1", "2026-10-01"), "Frijol");
 });
+
+import { inventarioDeCosecha } from "./ciclos.js";
+// 24 dic: el chile ya había salido por la báscula y Cosechas decía «vendido 0, disponible 5,000»; y dos temporadas se sumaban para el rendimiento.
+test("lo_que_salio_por_bascula_ya_no_esta_disponible_y_el_rendimiento_es_de_la_ultima_temporada", () => {
+  const cosecha = { unidad: "kg", registros: [{ id: "r1", fecha: "2025-11-01", cantidad: 4000 }, { id: "r2", fecha: "2026-11-01", cantidad: 5000 }], usosSemilla: [{ cantidad: 100 }] };
+  const base = { cosecha, parcelaId: "p1", hectareas: 2, temporadas: [{ id: "b", cantidad: 5000, costoPorUnidad: 2 }, { id: "a", cantidad: 4000, costoPorUnidad: 1 }], costoTotal: 9000,
+    ingresos: [{ id: "g", parcelaId: "p1", categoria: "venta_cosecha", cosechaCantidad: 300, monto: 5 }, { id: "x", parcelaId: "p1", categoria: "venta_cosecha", cosechaCantidad: 999, monto: 5, cancelado: true }, { id: "y", parcelaId: "p2", categoria: "venta_cosecha", cosechaCantidad: 50, monto: 5 }],
+    salidas: [{ id: "s1", parcelaId: "p1", neto: 2000 }, { id: "s2", parcelaId: "p2", neto: 700 }, { id: "s3", parcelaId: "p1", neto: null }], envios: [{ parcelaId: "p1", cantidad: 600 }] };
+  const r = inventarioDeCosecha(base); assert.deepEqual([r.total, r.vendido, r.porBascula, r.usadoSemilla, r.enviadoBodega, r.disponible, r.porHa, r.costoPorUnidad], [9000, 2300, 2000, 100, 600, 6000, 2500, 2]);
+  const ton = inventarioDeCosecha({ ...base, cosecha: { ...cosecha, unidad: "ton", registros: [{ id: "r", fecha: "2026-11-01", cantidad: 5 }], usosSemilla: [] }, ingresos: [], envios: [] }); assert.deepEqual([ton.vendido, ton.disponible, ton.porAnotar], [2, 3, 0]);
+  // Salió más de lo que se anotó: no hay «menos tantos disponibles», falta anotar cosecha.
+  const mas = inventarioDeCosecha({ ...base, cosecha: { unidad: "kg", registros: [{ id: "r", fecha: "2026-11-01", cantidad: 1500 }] }, ingresos: [], envios: [] }); assert.deepEqual([mas.disponible, mas.porAnotar], [0, 500]);
+  const cajas = inventarioDeCosecha({ ...base, cosecha: { unidad: "cajas", registros: [{ id: "r", fecha: "2026-11-01", cantidad: 10 }] }, ingresos: [], envios: [] }); assert.deepEqual([cajas.vendido, cajas.porBascula, cajas.kgSinConvertir], [0, 0, 2000], "kilos y cajas no se restan");
+});

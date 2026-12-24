@@ -34,7 +34,7 @@ import { T_PERSONA_RAYA } from "./costoRaya.js";
 import { T_SALDO_INICIAL } from "./prestamos.js";
 import { T_TRABAJO_RAYA } from "./trabajoDeRaya.js";
 import { AJUSTES, TIPO_AJUSTE } from "./cuadrillas.js";
-import { cambiosConEl, reactivado } from "./deudas.js";
+import { cambiosConEl, motivoPorLaOtra, reactivado } from "./deudas.js";
 import { OPERACIONES_DE_PAQUETE } from "./paqueteOperaciones.js";
 
 export const T_PAQUETE = "paquete_metido", VERSION_DE_PAQUETE = 1;
@@ -271,7 +271,7 @@ export function deshacerPaquete(evento, { data, quien, cuando, motivo }) {
       if (estaCancelado(x) || (h.sec === "egresos" && seQuedan.has(x.creditoId))) continue;
       if (seQuedan.has(x.id)) { queda(`ya tiene abonos de después: se queda${x.egresoId ? ", con su gasto" : ""}.`); continue; }
       if (h.sec === "egresos" && x.entradaInvId) { queda("ya está ligado a su entrada al almacén: se queda, porque esa entrada cuenta por él."); continue; }
-      tacha(h.sec, x); for (const y of cambiosConEl(h.sec, x, w, firma)) if (!son(y.sec, y.antes)) { pon({ tipo: "upd", sec: y.sec, item: y.item }); if (y.accion) bitacora.push({ accion: y.accion, sec: y.sec, registro: y.antes, motivo: y.item.motivoCancelacion }); }
+      tacha(h.sec, x); for (const y of cambiosConEl(h.sec, x, w, firma)) if (!son(y.sec, y.antes)) { pon({ tipo: "upd", sec: y.sec, item: y.item }); if (y.accion) bitacora.push({ accion: y.accion, sec: y.sec, registro: y.bitacora || y.antes, motivo: y.item.motivoCancelacion || motivoPorLaOtra(h.sec, por) }); }
       continue;
     }
     // Una ficha, una siembra, una máquina o una nota: si alguien ya la usó o la completó, se queda.

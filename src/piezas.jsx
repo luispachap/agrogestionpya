@@ -20,7 +20,7 @@ import { supabaseListo, LLAVES } from "./supabase";
 import { revisarAlta } from "./acceso.js";
 import { necesidadDeLaSemana } from "./pagos.js";
 import { estadoDeCompra, esParaAlmacen, seguimientoDeCompras } from "./compras.js";
-import { parteDe, cosechaPorTemporada, cultivoDeLaCosecha } from "./ciclos.js";
+import { parteDe, cosechaPorTemporada, inventarioDeCosecha, cultivoDeLaCosecha } from "./ciclos.js";
 import { ciclosDeParcela, cultivosDichos, nombreDelCultivo, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO, APARTADOS } from "./ciclosDelRancho.js";
 import { porCiclo, ciclosDe, reporteSiembra, nombreDeSiembra } from "./porCiclo.js";
 import { catalogoDeClaves } from "./claves.js";
@@ -29,7 +29,7 @@ import { ajustesPorDestino, almacenEnDinero, vendidoDe, gastadoDe, resultadoDe, 
 import { yaEsCosto } from "./resultado.js";
 import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
-import { fmt, fmtN, fechaCorta, sumarDinero, periodoCorto, fechaLocal, sumarDias, diasParaVencer, cubetaVencimiento, estaCancelado, delRancho, totalCosecha, idDeLote, conExistenciaDeLote } from "./calculos";
+import { fmt, fmtN, fechaCorta, sumarDinero, periodoCorto, fechaLocal, sumarDias, diasParaVencer, cubetaVencimiento, estaCancelado, delRancho, idDeLote, conExistenciaDeLote } from "./calculos";
 import { loQueSeDebe } from "./deudas.js";
 import { pagadoConLaRaya } from "./dineroMovido.js";
 import { seguridadDeParcela } from "./lectura.js";
@@ -274,26 +274,13 @@ export function GraficaBarras({ datos, unidad = "", color = "var(--accent)", max
 export function reporteCosechaParcela(data, parcelaId) {
   const p = data.parcelas.find(x => x.id === parcelaId);
   const cos = (data.cosechas || []).find(c => c.parcelaId === parcelaId);
-  const total = totalCosecha(cos);
-  const unidad = cos?.unidad || "kg";
-  const porHa = p && p.hectareas ? total / p.hectareas : 0;
   // Costo por unidad cosechada: el de la TEMPORADA más reciente con cosecha (defecto 39). Sin siembras registradas, el de
-  // toda la parcela, como antes (y la pantalla lo dice).
+  // toda la parcela, como antes (y la pantalla lo dice). Lo vendido, con lo que salió por báscula (src/ciclos.js).
   const rep = reporteParcela(data, parcelaId);
   const temporadas = cosechaPorTemporada({ cosecha: cos, siembras: data.siembras || [], parcelaId, hoy: today(),
-    costoEntre: (desde, hasta) => ((costoDe(data, { desde, hasta }).renglones || []).find(x => x.parcelaId === parcelaId) || {}).directo || 0 });
-  const vigente = temporadas.find(t => t.cantidad > 0);
-  const costoPorUnidad = vigente ? vigente.costoPorUnidad : total > 0 ? rep.total / total : 0;
-  // Producto vendido y disponible: ventas vinculadas a esta parcela
-  const ventas = delRancho(data.ingresos).filter(g => g.parcelaId === parcelaId && (g.categoria === "venta_cosecha" || g.cosechaCantidad));
-  const vendido = ventas.reduce((s, g) => s + (parseFloat(g.cosechaCantidad) || 0), 0);
-  // Cantidad apartada como semilla para otros ciclos
-  const usadoSemilla = (cos?.usosSemilla || []).reduce((s, u) => s + (parseFloat(u.cantidad) || 0), 0);
-  // Cantidad enviada a la bodega de Aguascalientes
-  const enviadoBodega = (data.envios_bodega || []).filter(e => e.parcelaId === parcelaId)
-    .reduce((s, e) => s + (parseFloat(e.cantidad) || 0), 0);
-  const disponible = total - vendido - usadoSemilla - enviadoBodega;
-  return { p, cos, total, unidad, porHa, costoTotal: rep.total, costoPorUnidad, temporadas, temporadaVigente: vigente || null, ingresoTotal: rep.ingresoTotal, vendido, usadoSemilla, enviadoBodega, disponible };
+    costoEntre: (_desde, _hasta, s) => reporteSiembra(data, s.id)?.total || 0 });
+  const inv = inventarioDeCosecha({ cosecha: cos, parcelaId, hectareas: p?.hectareas, ingresos: data.ingresos, salidas: porCiclo(data).salidas, envios: data.envios_bodega || [], temporadas, costoTotal: rep.total });
+  return { p, cos, ...inv, costoTotal: rep.total, temporadas, ingresoTotal: rep.ingresoTotal };
 }
 
 // Registra una cosecha en la parcela a partir de una actividad de tipo Cosecha.
@@ -441,6 +428,7 @@ export function nombreEjecutorAct(data, registradoPor) {
   if (!registradoPor) return "—";
   if (registradoPor.tipo === "cuadrilla") return (data.cuadrillas || []).find(c => c.id === registradoPor.id)?.nombre || "Cuadrilla";
   if (registradoPor.tipo === "encargado") return (data.encargados || []).find(e => e.id === registradoPor.id)?.nombre || "Encargado";
+  if (registradoPor.tipo === "externo") return (data.externos || []).find(e => e.id === registradoPor.id)?.nombre || registradoPor.nombre || "Externo";
   return (data.trabajadores || []).find(t => t.id === registradoPor.id)?.nombre || "Trabajador";
 }
 

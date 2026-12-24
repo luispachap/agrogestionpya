@@ -4,23 +4,15 @@ import { avisar } from "../avisar.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fechaCorta, saldoCredito, estaCancelado, fichaDeProveedor, nombreDelProveedor } from "../calculos";
-import { today, estiloCancelado, SelloCancelado, EtiquetaVencimiento } from "../piezas.jsx";
+import { estiloCancelado, SelloCancelado, EtiquetaVencimiento } from "../piezas.jsx";
 import { useVentasPorBascula } from "../partes/cobros.jsx";
-import { abonarDeuda } from "../deudas.js";
-import { EntregasContraAdelanto, FiadoSinDeuda, FormaDeDeuda, QueDieron, quienDeuda } from "../partes/deudas.jsx";
+import { EntregasContraAdelanto, FiadoSinDeuda, FormaDeAbono, FormaDeDeuda, QueDieron } from "../partes/deudas.jsx";
 
 /* ──── Gestión de deudas: créditos con proveedores y pagos ──── */
 function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onClose }) {
   const [forma, setForma] = useState(null), [hecho, setHecho] = useState("");   // la forma de una deuda nueva, con lo que ya se sepa
   const [detalle, setDetalle] = useState(null);
-  const [abono, setAbono] = useState({ id: null, monto: "" });
   const ventas = useVentasPorBascula(data);
-
-  const aplicarAbono = cr => {
-    const r = abonarDeuda(cr, { monto: abono.monto, fecha: today(), quien: quienDeuda(session) });
-    if (!r.ok) { avisar("Indica el monto del abono"); return; }
-    upd("creditos", r.credito); setAbono({ id: null, monto: "" });
-  };
 
   const creditos = [...(data.creditos || [])].sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
 
@@ -51,21 +43,15 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
             <SelloCancelado registro={cr} seccion="creditos" reactivar={reactivar} />
           </div>
           {cr.estado === "activo" && (
-            <div className="card ab">
-              <div className="card-title">Registrar abono</div>
-              <div className="inp-row">
-                <input type="number" className="inp" placeholder="Monto del abono" value={abono.id === cr.id ? abono.monto : ""} onChange={e => setAbono({ id: cr.id, monto: e.target.value })} />
-                <button className="btn btn-accent btn-sm" style={{ flex: "0 0 auto" }} onClick={() => aplicarAbono(cr)}>✓ Abonar</button>
-              </div>
-            </div>
+            <FormaDeAbono key={cr.id} cr={cr} data={data} add={add} upd={upd} session={session} boton="✓ Abonar" />
           )}
           <div className="card">
             <div className="card-title">Historial de abonos</div>
             {(cr.abonos || []).length === 0 && <div className="text-muted text-sm">Sin abonos todavía</div>}
             {(cr.abonos || []).map(ab => (
               <div key={ab.id} className="list-item">
-                <div className="li-icon"><Ic e={ab.tipo === "cosecha" ? "🌾" : "💵"} /></div>
-                <div className="li-body"><div className="li-title" style={estiloCancelado(ab)}>{fmt(ab.monto)}</div><div className="li-sub" style={estiloCancelado(ab)}>{fechaCorta(ab.fecha)}{ab.nota ? ` · ${ab.nota}` : ab.tipo === "cosecha" ? " · en cosecha" : ""}</div>
+                <div className="li-icon"><Ic e={["cosecha", "especie"].includes(ab.tipo) ? "🌾" : "💵"} /></div>
+                <div className="li-body"><div className="li-title" style={estiloCancelado(ab)}>{fmt(ab.monto)}</div><div className="li-sub" style={estiloCancelado(ab)}>{fechaCorta(ab.fecha)}{ab.tipo === "especie" ? ` · con cosecha${ab.cultivo ? `: ${ab.cultivo}` : ""}` : ""}{ab.nota ? ` · ${ab.nota}` : ab.tipo === "cosecha" ? " · en cosecha" : ""}</div>
                   {estaCancelado(ab) && <div className="text-xs" style={{ color: "var(--red)" }}>Cancelado por {ab.canceladoPor}: {ab.motivoCancelacion}</div>}</div>
                 {!estaCancelado(ab) && <button className="btn-ghost" aria-label={`Cancelar el abono de ${fmt(ab.monto)}`} style={{ padding: 2, fontSize: 13, color: "var(--red)" }}
                   onClick={() => cancelar("creditos", cr.id, `el abono de ${fmt(ab.monto)}`, { abonoId: ab.id })}><Ic e="❌" /></button>}

@@ -19,6 +19,8 @@ const ICONO = { nomina: "💵", gastos: "📉", ingresos: "📈", compras: "🧾
 const SECCION = { ingresos: "ingreso", egresos: "egreso", compras: "compra", entradas_inv: "entrada" };
 
 const NO_ES_TRABAJO = "costo del trabajo: el dinero sale al pagarlo";
+// Lo que alguien tecleó y las cuentas no toman: se ve, dice por qué, y no suma (24 dic).
+const noCuentaPor = (a) => ({ noCuenta: true, ...(a.estado === "rechazado" ? { cancelado: true, noEs: "se rechazó: no cuenta" } : { noEs: a.estado === "pendiente_aprobacion" ? "por aprobar: todavía no cuenta" : "no cuenta: ese día ya está contado por otro lado" }) });
 // Un renglón de varias personas dice cuántas y se abre; si es una sola, dice quién y ya.
 const conQuienes = (personas, antes = "") => { const l = [...personas].sort((a, b) => b.monto - a.monto), junto = (x) => [antes, x].filter(Boolean).join(" · ");
   return l.length === 1 ? { sub: junto([l[0].quien, l[0].nota].filter(Boolean).join(" · ")) } : { personas: l, sub: junto(`${l.length} personas`) }; };
@@ -51,7 +53,7 @@ export function listaDeMovimientos({ dinero = [], data = {}, nombreParcela = () 
   // EL TRABAJO. Lo que alguien tecleó, uno por uno: se abre y se corrige. Lo demás (El día, las cuadrillas y la raya), junto
   // por día, lugar y actividad, igual que «Últimas actividades» del inicio; al tocarlo dice quiénes.
   const contable = new Map((data.actividadesContables || []).map(a => [a.id, a])), aMano = new Set((data.actividades || []).map(a => a.id)), delAlmacen = (a) => String(a.id).startsWith("alm:");
-  for (const a of data.actividades || []) { const c = contable.get(a.id) || a; suelto({ key: `actividades:${a.id}`, tipo: "actividad", reg: c, grupo: "trabajo", icono: "🌿", fecha: a.fecha, monto: Number(c.costoTotal) || 0, titulo: a.tipo || "Actividad", sub: [lugarDeActividad(a, nombreParcela), ejecutor(a.registradoPor)].filter(Boolean).join(" · "), parcelaId: a.parcelaId || null, noEs: NO_ES_TRABAJO }); }
+  for (const a of data.actividades || []) { const c = contable.get(a.id) || a; suelto({ key: `actividades:${a.id}`, tipo: "actividad", reg: c, grupo: "trabajo", icono: "🌿", fecha: a.fecha, monto: Number(c.costoTotal) || 0, titulo: a.tipo || "Actividad", sub: [lugarDeActividad(a, nombreParcela), ejecutor(a.registradoPor)].filter(Boolean).join(" · "), parcelaId: a.parcelaId || null, noEs: NO_ES_TRABAJO, ...(contable.has(a.id) ? {} : noCuentaPor(a)) }); }
   const demas = (data.actividadesContables || []).filter(a => !aMano.has(a.id) && Number(a.costoTotal) > 0);
   for (const a of demas) if (delAlmacen(a)) suelto({ key: `eventos:${a.id}`, grupo: "almacen", icono: "📦", fecha: a.fecha, monto: Number(a.costoTotal) || 0, titulo: a.tipo || "Uso del almacén", sub: nombreParcela(a.parcelaId), parcelaId: a.parcelaId || null, noEs: "se usó del almacén: el dinero salió al comprarlo" });
   for (const g of trabajoPorDia(demas.filter(a => !delAlmacen(a)), { catalogo, quien: (a) => ejecutor(a.registradoPor) })) suelto({ key: `trabajo:${g.id}`, grupo: "trabajo", icono: "🌿", fecha: g.fecha, monto: g.costoTotal, titulo: g.tipo, ...conQuienes(g.personas, lugarDeActividad(g, nombreParcela)), parcelaId: g.parcelaId, noEs: NO_ES_TRABAJO });
@@ -71,7 +73,7 @@ export function filtrarMovimientos(filas = [], { grupo = "todos", desde = "", ha
   }
   return sale;
 }
-export const totalesDe = (filas = []) => { const S = (l) => sumarDinero(l.map(f => f.monto)); return { entro: S(filas.filter(f => f.lado === "entra")), salio: S(filas.filter(f => f.lado === "sale")), sinMover: S(filas.filter(f => !f.lado && !f.cancelado && ["trabajo", "almacen"].includes(f.grupo))) }; };
+export const totalesDe = (filas = []) => { const S = (l) => sumarDinero(l.map(f => f.monto)); return { entro: S(filas.filter(f => f.lado === "entra")), salio: S(filas.filter(f => f.lado === "sale")), sinMover: S(filas.filter(f => !f.lado && !f.cancelado && !f.noCuenta && ["trabajo", "almacen"].includes(f.grupo))) }; };
 
 // ELIMINAR UN MOVIMIENTO QUE NO ES DINERO (un trabajo, una compra sin pagar, una entrada al almacén). El renglón de la lista trae su registro en
 // `reg`: por ahí se busca. Antes se buscaba por `mov.id`, que esta lista no trae: no borraba nada y, si era de cosecha, cancelaba las

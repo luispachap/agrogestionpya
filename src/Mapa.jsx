@@ -25,7 +25,7 @@ import PanelSatelite from "./Satelite.jsx";
 import { capaDelMapa, capasPara, CAPAS } from "./capasMapa.js";
 import { PANTALLAS_DE } from "./menu.js";
 import { costoDe, useRenglonesConCiclo } from "./piezas.jsx";
-import { analisisDe } from "./porCiclo.js";
+import { analisisDe, porCiclo } from "./porCiclo.js";
 import { ciclosParaElMapa, resumenDelCiclo, resultadosDeParcela, capaDeResultados } from "./mapaResultados.js";
 import { loQuePaso, cabezaDeParcela } from "./laParcela.js";
 import { seguridadDeParcela } from "./lectura.js";
@@ -81,7 +81,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
   const archivoRef = useRef(null);
 
   const visibles = useMemo(() => parcelas.filter(p => !rancho || p.ranchoId === rancho), [parcelas, rancho]);
-  const ficha = useMemo(() => (sel ? fichaDeParcela(data, sel, hoy, limites) : null), [data, sel, hoy, limites]);
+  const ficha = useMemo(() => (sel ? fichaDeParcela(data, sel, hoy, limites, porCiclo(data).porSiembra) : null), [data, sel, hoy, limites]);
 
   /* ── el mapa: se crea una vez ── */
   useEffect(() => {

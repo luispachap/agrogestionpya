@@ -240,8 +240,11 @@ export function loQueFaltaContar({ insumos, conteos, hoy, cadaDias = 90 }) {
 //
 // Por eso el importe que va a finanzas se decide aquí, en un solo lugar, y no
 // en cada `reduce` de cada pantalla.
+// Lo que regresa al almacén porque se canceló lo que lo había usado: ya se había comprado, no se compra otra vez (24 dic: cancelar una
+// aplicación «sacaba» del flujo lo que valía su producto). Las de antes no traen la marca y se conocen por lo que dicen.
+export const esRegreso = (e) => !!e?.regreso || /^Regresa: se canceló/.test(e?.concepto || "");
 export function costoAFinanzas(entrada) {
-  if (!entrada) return 0;
+  if (!entrada || esRegreso(entrada)) return 0;
   // Un conteo es un dato de bodega, no un movimiento de dinero.
   if (entrada.esConteo) return 0;
   // La compra que ya escribió su propio egreso no se cuenta otra vez.
@@ -262,7 +265,7 @@ export function costoAFinanzas(entrada) {
 // que sale corto.
 export function loQueEntroCuesta(entradas) {
   const lista = Array.isArray(entradas) ? entradas : [];
-  const cuentan = lista.filter(e => e && !e.esConteo && !e.yaEsEgreso && (num(e.costo_total) ?? 0) >= 0);
+  const cuentan = lista.filter(e => e && !e.esConteo && !e.yaEsEgreso && !esRegreso(e) && (num(e.costo_total) ?? 0) >= 0);
   const sinCosto = cuentan.filter(e => num(e.costo_total) === null);
   return {
     total: sumarDinero(lista.map(costoAFinanzas)),

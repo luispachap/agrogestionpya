@@ -169,13 +169,13 @@ export function saldoCredito(cr) {
 // DOS APARATOS ABONANDO AL MISMO CRÉDITO. Los abonos viven dentro del crédito, así que el que subía al último pisaba
 // el abono del otro: dinero pagado que desaparecía del registro. Dos versiones del mismo crédito se UNEN: se conservan
 // los abonos de las dos (por su id), y si en alguna un abono está cancelado, queda cancelado (cancelar no se deshace
-// por llegar tarde). Los demás datos del crédito son los de la versión que gana.
+// por llegar tarde), salvo que alguien ya lo haya puesto otra vez (`unirCancelado`). Los demás datos son los de la versión que gana.
 export function unirAbonos(a = [], b = []) {
   const porId = new Map();
   for (const ab of [...(a || []), ...(b || [])]) {
     if (!ab || ab.id == null) continue;
     const ya = porId.get(ab.id);
-    if (!ya || (estaCancelado(ab) && !estaCancelado(ya))) porId.set(ab.id, ab);
+    porId.set(ab.id, ya ? unirCancelado(ya, ab) : ab);
   }
   return [...porId.values()].sort((x, y) => String(x.fecha || "").localeCompare(String(y.fecha || "")) || String(x.id).localeCompare(String(y.id)));
 }
@@ -186,13 +186,9 @@ export function unirCredito(gana, otro) {
   const unido = { ...gana, abonos };
   return { ...unido, estado: saldoCredito(unido).saldo <= 0 ? "pagado" : "activo" };
 }
-// ¿A `a` le falta algo que `b` sí tiene? (un abono, o saber que uno se canceló)
-export function leFaltanAbonos(a, b) {
-  const de = (cr) => new Map((cr?.abonos || []).map(x => [x.id, estaCancelado(x)]));
-  const ma = de(a), mb = de(b);
-  for (const [id, cancelado] of mb) if (!ma.has(id) || (cancelado && !ma.get(id))) return true;
-  return false;
-}
+// ¿A `a` le falta algo que `b` sí tiene? (un abono, o saber que uno se canceló o que alguien lo puso otra vez)
+const noSeEntero = (a = [], b = []) => { const suyos = new Map((a || []).map(x => [x.id, x])), veces = (x) => (x.historialCancelacion || []).length; return (b || []).some(x => { const s = suyos.get(x.id); return !s || (estaCancelado(x) && !estaCancelado(s)) || veces(x) > veces(s); }); };
+export const leFaltanAbonos = (a, b) => noSeEntero(a?.abonos, b?.abonos);
 
 // Días que faltan para que venza (negativo = ya venció). null si no hay fecha.
 export const diasParaVencer = (credito, hoy = fechaLocal()) =>
@@ -618,15 +614,16 @@ export function unirEmbarque(gana, otro) {
   if (!gana) return otro;
   if (!otro) return gana;
   const porId = new Map();
-  for (const l of [...(otro.liquidaciones || []), ...(gana.liquidaciones || [])]) if (l && l.id != null) porId.set(l.id, l);
+  for (const l of [...(gana.liquidaciones || []), ...(otro.liquidaciones || [])]) if (l && l.id != null) porId.set(l.id, porId.has(l.id) ? unirCancelado(porId.get(l.id), l) : l);
   const liquidaciones = [...porId.values()].sort((x, y) => String(x.fecha || "").localeCompare(String(y.fecha || "")) || String(x.id).localeCompare(String(y.id)));
   if (!liquidaciones.length) return gana;
-  const cobrado = gana.estadoCobro === "cobrado" || otro.estadoCobro === "cobrado";
-  return { ...gana, liquidaciones, montoCobrado: sumarDinero(liquidaciones.map(l => Number(l.monto) || 0)), estadoCobro: cobrado ? "cobrado" : (gana.estadoCobro || otro.estadoCobro) };
+  // «Cobrado» lo dijo alguien con los cobros que veía: si uno de ésos se canceló después (deudas.js), ya no vale lo que dice esa copia.
+  const cobrado = [gana, otro].some(x => x.estadoCobro === "cobrado" && (x.liquidaciones || []).every(l => estaCancelado(l) || !estaCancelado(porId.get(l.id))));
+  return { ...gana, liquidaciones, montoCobrado: sumarDinero(vivos(liquidaciones).map(l => Number(l.monto) || 0)), estadoCobro: cobrado ? "cobrado" : [gana, otro].map(x => x.estadoCobro).find(x => x && x !== "cobrado") || "pendiente" };
 }
 export function leFaltanCobros(a, b) {
-  const ids = new Set((a?.liquidaciones || []).map(l => l.id));
-  return (b?.liquidaciones || []).some(l => !ids.has(l.id)) || (b?.estadoCobro === "cobrado" && a?.estadoCobro !== "cobrado");
+  const yaCobrado = (x) => x?.estadoCobro === "cobrado";
+  return noSeEntero(a?.liquidaciones, b?.liquidaciones) || (yaCobrado(b) && !yaCobrado(a));
 }
 // Las colecciones cuyos registros llevan una lista que crece desde varios teléfonos: se unen, nunca se escoge uno.
 // LA COSECHA DE UNA PARCELA TAMPOCO SE PISA. Lo cosechado se anota dentro del registro de cosecha de la parcela

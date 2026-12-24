@@ -324,7 +324,7 @@ export function meterFacturas(lista, dicho, { egresos = [], creditos = [], prove
     if (f.fecha > hoy) { no("Su fecha todavía no ha llegado."); continue; }
     const pre = conDestino({ concepto: f.concepto, _importado: {} }, d.destino, { maquinaria }); if (!pre.ok) { no(pre.dice); continue; }
     const id = b.nace(`eg-cfdi-${u}`), c = confirmarIncorporacion({ doc: { ...suDoc, estado: "" }, resultado: { propuestas: [{ destino: "egresos", accion: "agregar", llave: `uuid:${f.uuid}`, datos: { ...gastoDeFactura(f.resumen), monto: f.total, proveedor: g.nombre } }] }, ...b.sello, nuevoId: () => id });
-    let egreso = { ...conDestino(c.registros[0].item, d.destino, { maquinaria }).egreso, ...loDijo, ...(f.distintas.length ? { distintoDe: f.distintas } : {}) };   // ya se dijo que no es lo de la caja de la raya
+    let egreso = { ...conDestino(c.registros[0].item, d.destino, { maquinaria }).egreso, destino: "rancho", ...loDijo, ...(f.distintas.length ? { distintoDe: f.distintas } : {}) };   // ya se dijo que no es lo de la caja de la raya
     if (d.hace === "fiado") {
       // La deuda que ya estaba (la que alguien anotó, o la que se quedó viva porque ya tenía abonos cuando se canceló su gasto): es ésa, no otra.
       const deuda = f.deuda || (d.con && creditos.find(x => x.id === d.con)), q = gastoFiado(egreso, { proveedores: fichas, creditos, quien, hoy, conFicha, condiciones: `Factura ${f.folio || f.uuid.slice(0, 8)}, a crédito`, deudaYaCapturada: deuda ? { ...deuda, egresoId: null } : null });

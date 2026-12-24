@@ -21,7 +21,7 @@
 //    parcela; el general de bodega y lo que no tiene parcela van aparte.
 //    Nada de eso se reparte para que «cuadre».
 // ============================================================
-import { sumarDias, unico, EN_DESCANSO } from "./calculos.js";
+import { sumarDias, unico, totalCosecha, delRancho, EN_DESCANSO } from "./calculos.js";
 
 const LEJOS = "2999-12-31";
 export function rangoDeSiembra(s) { return { ini: s.fechaSiembra || "0000-01-01", fin: s.fechaCosechaReal || s.fechaCosechaEstimada || LEJOS }; }
@@ -57,7 +57,8 @@ export function parteDe(registro, siembraId, siembras) { return partesDe(registr
 // LA COSECHA POR TEMPORADA (defecto 39). La cosecha de una parcela es un solo registro para siempre; el costo por kilo,
 // en cambio, es de UNA temporada: lo que costó la parcela entre su siembra y su cosecha, entre lo cosechado en esas
 // fechas (o lo ligado a esa siembra) más los ajustes de esas fechas. La pantalla de Cosechas juntaba todas las temporadas.
-//   costoEntre(desde, hasta) → el costo de ESA parcela en esas fechas (lo pone quien llama: el cierre de mes).
+//   costoEntre(desde, hasta, siembra) → lo que costó esa temporada (lo pone quien llama: el reporte de esa siembra, para que Cosechas y
+//   Variedades digan el mismo costo por kilo; 24 dic: uno iba por fechas y el otro por ciclo).
 export function cosechaPorTemporada({ cosecha, siembras = [], parcelaId, costoEntre, hoy }) {
   const vivos = (cosecha?.registros || []).filter(r => r && !r.cancelado), ajustes = cosecha?.ajustes || [];
   return (siembras || []).filter(s => s.parcelaId === parcelaId && s.estado !== "cancelada" && s.fechaSiembra).map(s => {
@@ -65,10 +66,25 @@ export function cosechaPorTemporada({ cosecha, siembras = [], parcelaId, costoEn
     const dentro = (f) => !!f && f >= ini && f <= fin;
     const cantidad = vivos.filter(r => (r.siembraId ? r.siembraId === s.id : dentro(r.fecha))).reduce((a, r) => a + (parseFloat(r.cantidad) || 0), 0)
       + ajustes.filter(a => dentro(a.fecha)).reduce((x, a) => x + (parseFloat(a.delta) || 0), 0);
-    const costo = costoEntre(ini, hasta) || 0;
+    const costo = costoEntre(ini, hasta, s) || 0;
     return { id: s.id, cultivo: s.cultivoNombre || "", variedad: s.variedadNombre || "", desde: ini, hasta: s.fechaCosechaReal || s.fechaCosechaEstimada || "", cerrada: !!s.fechaCosechaReal,
       costo, cantidad, costoPorUnidad: cantidad > 0 ? Math.round(costo / cantidad * 100) / 100 : null };
   }).sort((a, b) => b.desde.localeCompare(a.desde));
+}
+
+// LO COSECHADO DE UNA PARCELA Y LO QUE TODAVÍA HAY (24 dic). Lo que salió por la báscula ya no está: Cosechas decía «vendido 0» con el chile
+// ya entregado. Se resta sólo si se puede convertir (kilos o toneladas); si lo cosechado se anota en cajas, se dice cuántos kilos salieron.
+// Si salió más de lo anotado no hay «menos tantos»: falta anotar cosecha (`porAnotar`). El rendimiento y el costo por unidad son de la
+// última temporada con cosecha: sumar dos temporadas entre las mismas hectáreas daba el doble.
+export function inventarioDeCosecha({ cosecha, parcelaId, hectareas = 0, ingresos = [], salidas = [], envios = [], temporadas = [], costoTotal = 0 }) {
+  const num = (v) => parseFloat(v) || 0, r3 = (x) => Math.round(x * 1000) / 1000, suma = (l) => r3(l.reduce((a, b) => a + num(b), 0));
+  const total = totalCosecha(cosecha), unidad = cosecha?.unidad || "kg", porKilo = /^(kg|kilos?|kilogramos?)$/i.test(unidad) ? 1 : /^t(on(eladas?|s)?)?$/i.test(unidad) ? 0.001 : 0;
+  const kg = suma(salidas.filter(s => s.parcelaId === parcelaId).map(s => s.neto)), porBascula = r3(kg * porKilo);
+  const vendido = r3(suma(delRancho(ingresos).filter(g => g.parcelaId === parcelaId && (g.categoria === "venta_cosecha" || g.cosechaCantidad)).map(g => g.cosechaCantidad)) + porBascula);
+  const usadoSemilla = suma((cosecha?.usosSemilla || []).map(u => u.cantidad)), enviadoBodega = suma(envios.filter(e => e.parcelaId === parcelaId).map(e => e.cantidad)), queda = r3(total - vendido - usadoSemilla - enviadoBodega);
+  const vigente = temporadas.find(t => t.cantidad > 0) || null, cuanto = vigente ? vigente.cantidad : total;
+  return { total, unidad, porHa: hectareas > 0 ? cuanto / hectareas : 0, costoPorUnidad: vigente ? vigente.costoPorUnidad : total > 0 ? costoTotal / total : 0, temporadaVigente: vigente,
+    vendido, porBascula, kgSinConvertir: porKilo ? 0 : kg, usadoSemilla, enviadoBodega, disponible: Math.max(0, queda), porAnotar: Math.max(0, r3(-queda)) };
 }
 
 // UNA SIEMBRA NUEVA, con la forma de siempre. La arman el Calendario y la respuesta a «¿qué hay sembrado?» (preguntas.js):

@@ -72,6 +72,7 @@ test("el_gasto_que_queda_es_el_mismo_que_dejaria_confirmarla_una_por_una", () =>
   const d = subir(rancho(), { n: 1, folio: "77", forma: "01" }), e = (meter(d, todo), gastos(d)[0]);
   assert.deepEqual([e.concepto, e.proveedor, e.monto, e.uuid, e.rfcEmisor, e.aNombreDe, e.tieneComprobanteFiscal, e.metodo, e.folio], ["UREA 46%", FERTI.nombre, 1000, U(1), FERTI.rfc, RANCHO, true, "efectivo", "A-77"]);
   assert.deepEqual([e._importado.documento, e._importado.por, e.registradoPor.nombre, e.clasificadoPor], ["1.xml", "Administración", "Administración", { id: "u1", nombre: "Administración", fecha: HOY }]);
+  assert.equal(e.destino, "rancho", "ya se dijo que es del rancho: en Socios y bolsas no se vuelve a preguntar factura por factura");
 });
 
 /* ════════════ PARA QUÉ FUE ════════════ */

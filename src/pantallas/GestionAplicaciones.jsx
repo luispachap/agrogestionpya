@@ -226,7 +226,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
             conInsumo.forEach(pr => {
               // El costo con que salió; de una aplicación de antes con un solo producto, el del gasto que cargó. Si no se sabe, entra sin precio (por valuar), no al de hoy.
               const cu = pr.costoUnit ?? (conInsumo.length === 1 && eg[0] ? (Number(eg[0].monto) || 0) / pr.total : null);
-              setInv(pr.insumoId, pr.total, { concepto: `Regresa: se canceló la aplicación del ${a.fecha}`, ...(cu > 0 ? { costoUnit: cu } : {}), fecha: today() });
+              setInv(pr.insumoId, pr.total, { concepto: `Regresa: se canceló la aplicación del ${a.fecha}`, regreso: true, ...(cu > 0 ? { costoUnit: cu } : {}), fecha: today() });
             });
             setDetalle(null);
           }}><Ic e="⚠️" /> Cancelar aplicación</button>}

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { volvioPorUnAbono, fmt, sumarDias, sumarDinero, vivos, fichaDeProveedor, nombreDelProveedor, periodoCorto, fechaCorta } from "../calculos";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
-import { deudaNueva, compraFiada, gastoDeEsaDeuda, deudasQueYaEstaban, fichasBorradas, libre, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, recibioDinero, conSuNombre, fiadosSinDeuda, QUE_DIERON, COMO_SE_PAGA, PARA_QUE_FUE } from "../deudas.js";
+import { deudaNueva, opsDeAbono, compraFiada, gastoDeEsaDeuda, deudasQueYaEstaban, fichasBorradas, libre, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, recibioDinero, conSuNombre, fiadosSinDeuda, QUE_DIERON, COMO_SE_PAGA, PARA_QUE_FUE } from "../deudas.js";
+import { cultivoDeLaCosecha } from "../ciclos.js";
 import { today } from "../piezas.jsx";
 
 // Guardar lo que una función pura armó: cada renglón por la misma puerta que las demás capturas.
@@ -239,4 +240,44 @@ export function EntregasContraAdelanto({ data, upd, session, ventas, onCapturar,
       {e.deMas > 0 && <div className="text-sm" style={{ marginTop: 4, color: "var(--gold)" }}>A {e.cliente || "un cliente"} se le bajaron {fmt(e.deMas)} de más: una entrega que ya se le había bajado ahora vale menos o se canceló. Cancela ese abono en su deuda; si todavía hay que bajarle algo, aquí se ofrece.</div>}
     </div>;
   });
+}
+
+// REGISTRAR UN ABONO, igual en Deudas que en Proveedores (24 dic). Se dice con qué se pagó: en Deudas no se preguntaba y a lo que se paga con
+// cosecha le salía dinero que nadie pagó. Lo que salió por báscula no va aquí: se baja solo con «Bajárselo a su deuda».
+export function FormaDeAbono({ cr, data, add, upd, session, boton = "Registrar abono", onCancelar = null, onHecho = null }) {
+  const VACIA = { tipo: cr.formaPago === "cosecha" ? "especie" : "dinero", monto: "", fecha: today(), nota: "", cultivo: cr.cosechaComprometida || "", cantidad: "", unidad: "kg", parcelaId: cr.parcelaId || "" };
+  const [f, setF] = useState(VACIA), [falta, setFalta] = useState(""), pon = (k) => (e) => { setFalta(""); setF(x => ({ ...x, [k]: e.target.value })); }, especie = f.tipo === "especie";
+  const registrar = () => {
+    const r = opsDeAbono(cr, f, { quien: quienDeuda(session), cliente: nombreDelProveedor(cr, data.proveedores), cultivoDe: (id, dia) => cultivoDeLaCosecha(data, id, dia) }); if (!r.ok) { setFalta(r.dice); return; }
+    aplicarOps({ add, upd }, r.ops); setF(VACIA); setFalta(""); onHecho?.();
+  };
+  return (
+    <div className="card ab">
+      <div className="card-title">Registrar abono</div>
+      <div className="form-group"><label className="form-label">¿Con qué se le pagó?</label>
+        <Opciones que="Con qué se le pagó" valor={f.tipo} onCambio={v => { setFalta(""); setF(x => ({ ...x, tipo: v })); }} opciones={[["dinero", "💵", { nombre: "En dinero", dice: "Sale del flujo ese día" }], ["especie", "🌾", { nombre: "Con cosecha", dice: "En especie: cuenta como venta" }]]} /></div>
+      {especie && <>
+        <div className="text-xs text-muted" style={{ marginBottom: 10 }}>No sale dinero: queda como venta de cosecha. Si lo que se le entregó se registró en Salida por báscula, no lo pongas aquí: en Deudas se ofrece bajárselo.</div>
+        <div className="form-group"><label className="form-label">Cultivo entregado</label><input className="inp" placeholder="Ej: Chile" value={f.cultivo} onChange={pon("cultivo")} /></div>
+        <div className="inp-row">
+          <div className="form-group" style={{ flex: 1 }}><label className="form-label">Cantidad</label><input type="number" className="inp" value={f.cantidad} onChange={pon("cantidad")} /></div>
+          <div className="form-group" style={{ flex: "0 0 90px" }}><label className="form-label">Unidad</label><input className="inp" value={f.unidad} onChange={pon("unidad")} /></div>
+        </div>
+        <div className="form-group"><label className="form-label">Parcela de origen</label>
+          <select className="inp" value={f.parcelaId} onChange={pon("parcelaId")}>
+            <option value="">Sin parcela específica</option>
+            {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
+          </select>
+        </div>
+      </>}
+      <div className="form-group"><label className="form-label">Valor del abono ($)</label><input type="number" className="inp" placeholder="Monto del abono" value={f.monto} onChange={pon("monto")} /></div>
+      <div className="form-group"><label className="form-label">Fecha</label><input type="date" className="inp" value={f.fecha} onChange={pon("fecha")} /></div>
+      <div className="form-group"><label className="form-label">Nota (opcional)</label><input className="inp" value={f.nota} onChange={pon("nota")} /></div>
+      {falta && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginBottom: 8 }}>{falta}</div>}
+      <div className="gap-row">
+        {onCancelar && <button className="btn btn-outline" onClick={onCancelar}>Cancelar</button>}
+        <button className="btn btn-accent" onClick={registrar}>{boton}</button>
+      </div>
+    </div>
+  );
 }

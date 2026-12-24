@@ -4,7 +4,7 @@ import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, saldoCredito, vivos } from "../calculos";
+import { fmt, fmtN, saldoCredito, sumarDinero, vivos } from "../calculos";
 import { today, labelCalibre } from "../piezas.jsx";
 import { PorCobrarDeBascula } from "../partes/cobros.jsx";
 
@@ -27,7 +27,7 @@ function liquidarEmbarque(data, add, upd, { embarque, monto, fecha, forma, credi
   };
   // 1) Registrar la liquidación dentro del embarque. Si es pago PARCIAL,
   //    el embarque sigue pendiente (el cliente debe el resto); si no, queda cobrado.
-  const totalLiquidado = (embarque.liquidaciones || []).reduce((s, l) => s + (l.monto || 0), 0) + m;
+  const totalLiquidado = sumarDinero(vivos(embarque.liquidaciones).map(l => Number(l.monto) || 0), m);
   upd("embarques", {
     ...embarque,
     liquidaciones: [...(embarque.liquidaciones || []), liq],
@@ -122,9 +122,9 @@ function Consignaciones({ data, add, upd, session, onClose }) {
             <div className="text-xs text-muted mt-1">
               {(emb.porCalibre || []).map(c => `${labelCalibre(c.calibre)}: ${fmtN(c.neto)} kg`).join(" · ")}
             </div>
-            {(emb.liquidaciones || []).length > 0 && (
+            {vivos(emb.liquidaciones).length > 0 && (
               <div className="text-xs mt-1" style={{ color: "var(--gold)" }}>
-                💵 Lleva cobrado {fmt(emb.montoCobrado || 0)} en {(emb.liquidaciones || []).length} pago(s) parciales
+                💵 Lleva cobrado {fmt(emb.montoCobrado || 0)} en {vivos(emb.liquidaciones).length} pago(s) parciales
               </div>
             )}
             {liquidando === emb.id ? (

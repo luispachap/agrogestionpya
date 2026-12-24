@@ -45,8 +45,8 @@ import { conQuienes, CLASES as CLASES_CON_QUIENES } from "./ejecucion.js";
 import { Ic, aplicarTemaGuardado } from "./icons.jsx";
 // Cálculos puros (dinero, fechas, cancelación). Viven aparte para poder
 // probarlos sin abrir la app: ver src/calculos.test.js y "npm test".
-import { fmt, sumarDinero, fechaLocal, sumarDias, saldoCredito, estaCancelado, marcarCancelado, anotarCambioDeSueldo, sellarSueldoDelDia, sueldoDeAlta, conSueldoSemanal } from "./calculos";
-import { cambiosConEl, motivoPorLaOtra, reactivado } from "./deudas.js";
+import { fmt, sumarDinero, fechaLocal, sumarDias, estaCancelado, anotarCambioDeSueldo, sellarSueldoDelDia, sueldoDeAlta, conSueldoSemanal } from "./calculos";
+import { dondeSeCancela, cancelarConLoSuyo, reactivarConLoSuyo } from "./suOtraMitad.js";
 import { enFila } from "./enFila.js";
 import { libretaDeCamino } from "./camino.js";
 // Las fotos y los PDF viven fuera de los registros (teléfono + almacén privado).
@@ -983,6 +983,8 @@ function AppInner() {
     const col = Array.isArray(data[sec]) ? data[sec] : [];
     const registro = col.find(x => x.id === id);
     if (!registro) return false;
+    // Lo que se cancela en otra pantalla, porque allá se va completo (src/suOtraMitad.js).
+    const alla = dondeSeCancela(sec, registro, data); if (alla) { avisar(alla); return false; }
     // Un abono a un crédito vive dentro del crédito. Tampoco se borra: se cancela con su motivo y se queda a la vista.
     const abono = parte?.abonoId ? (registro.abonos || []).find(a => a.id === parte.abonoId) : null;
     if (parte?.abonoId && (!abono || estaCancelado(abono))) return false;
@@ -1000,33 +1002,11 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
       avisar("Hace falta el motivo. Sin él, dentro de seis meses nadie va a saber por qué se canceló.");
       return false;
     }
-    if (abono) {
-      const quien = session?.nombre || session?.id || "—";
-      const abonos = registro.abonos.map(a => a.id === abono.id ? marcarCancelado(a, { motivo, quien }) : a);
-      upd(sec, { ...registro, abonos, estado: saldoCredito({ ...registro, abonos }).saldo <= 0 ? "pagado" : "activo" });
-      anotarEnBitacora("cancelo", sec, { id: registro.id, concepto: `Abono de ${fmt(abono.monto)} al crédito «${registro.concepto || registro.id}»`, monto: abono.monto, fecha: abono.fecha, abonoId: abono.id }, { motivo });
-      // Si el abono fue en especie dejó además una venta: se cancela con él.
-      for (const g of (data.ingresos || []).filter(x => x.origenCredito === registro.id && x.abonoId === abono.id && !estaCancelado(x))) {
-        upd("ingresos", marcarCancelado(g, { motivo: `Se canceló el abono en especie: ${motivo}`, quien }));
-        anotarEnBitacora("cancelo", "ingresos", g, { motivo: `Se canceló el abono en especie: ${motivo}` });
-      }
-      return true;
-    }
-    upd(sec, marcarCancelado(registro, {
-      motivo,
-      quien: session?.nombre || session?.id || "—",
-    }));
-    anotarEnBitacora("cancelo", sec, registro, { motivo });
-    // Lo fiado y su deuda son el mismo hecho: se cancelan juntos (src/deudas.js), y lo que ya estaba por su lado se suelta y queda
-    // como estaba. Si la deuda ya tiene abonos se queda, y se dice.
-    for (const x of cambiosConEl(sec, registro, data, { motivo, quien: session?.nombre || session?.id || "—" })) { upd(x.sec, x.item); if (x.accion) anotarEnBitacora(x.accion, x.sec, x.antes, { motivo: motivoPorLaOtra(sec, motivo) }); }
-    if (sec === "egresos" && registro.creditoId && (data.creditos || []).some(c => c.id === registro.creditoId && !estaCancelado(c) && (c.abonos || []).some(a => !estaCancelado(a)))) avisar("Ese gasto era fiado y su deuda ya tiene abonos: la deuda se queda. Revísala en Deudas.");
-    // Un gasto de caja chica hecho para una parcela dejó además un gasto ligado: si se cancela el de la caja, el ligado
-    // también (si no, el costo de la parcela se quedaba con un gasto que ya no existe).
-    if (sec === "cajachica") for (const e of (data.egresos || []).filter(x => x.cajachicaId === id && !estaCancelado(x))) {
-      upd("egresos", marcarCancelado(e, { motivo: `Se canceló su movimiento de caja chica: ${motivo}`, quien: session?.nombre || session?.id || "—" }));
-      anotarEnBitacora("cancelo", "egresos", e, { motivo: `Se canceló su movimiento de caja chica: ${motivo}` });
-    }
+    // Con lo que es el mismo hecho y vive en otra pantalla: su deuda, su venta, el cobro de su embarque, su caja chica (src/suOtraMitad.js).
+    const r = cancelarConLoSuyo(sec, registro, data, { motivo, quien: session?.nombre || session?.id || "—", abonoId: abono?.id }); if (!r) return false;
+    for (const o of r.ops) upd(o.sec, o.item);
+    for (const b of r.bitacora) anotarEnBitacora(b.accion, b.sec, b.registro, { motivo: b.motivo });
+    if (r.avisos.length) avisar(r.avisos.join("\n\n"));
     return true;
   }, [data, upd, session]);
 
@@ -1036,16 +1016,10 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     const r = col.find(x => x.id === id);
     if (!r) return;
     if (!(await preguntar("¿Reactivar este movimiento? Vuelve a contar en los totales."))) return;
-    const firma = { quien: session?.nombre || session?.id || "—" };
-    upd(sec, reactivado(r, firma));   // con el rastro de que estuvo cancelado y por qué
-    anotarEnBitacora("reactivo", sec, r, { motivoOriginal: r.motivoCancelacion });
-    // Y lo que se había cancelado (o soltado) junto con él: el gasto fiado de esa deuda, o la deuda de ese gasto.
-    for (const x of cambiosConEl(sec, r, data, { ...firma, reactivar: true })) { upd(x.sec, x.item); if (x.accion) anotarEnBitacora(x.accion, x.sec, x.antes, { motivoOriginal: x.antes.motivoCancelacion }); }
-    // Y su gasto ligado, si se había cancelado junto con él.
-    if (sec === "cajachica") for (const e of (data.egresos || []).filter(x => x.cajachicaId === id && estaCancelado(x) && String(x.motivoCancelacion || "").startsWith("Se canceló su movimiento de caja chica"))) {
-      upd("egresos", reactivado(e, firma));
-      anotarEnBitacora("reactivo", "egresos", e, { motivoOriginal: e.motivoCancelacion });
-    }
+    // Con el rastro de que estuvo cancelado y por qué, y con lo que se había cancelado (o soltado) junto con él.
+    const v = reactivarConLoSuyo(sec, r, data, { quien: session?.nombre || session?.id || "—" });
+    for (const o of v.ops) upd(o.sec, o.item);
+    for (const b of v.bitacora) anotarEnBitacora(b.accion, b.sec, b.registro, { motivoOriginal: b.motivo });
   }, [data, upd, session, anotarEnBitacora]);
 
   // Aplica VARIAS operaciones en una sola actualización de datos (un solo re-render).
@@ -1102,11 +1076,12 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
       id: fijo ? `mov-${fijo}` : `mov${unico()}_${id}`, insumoId: id, nombre: item.nombre, unidad: item.unidad, cantidad: delta, fecha,
       concepto: movimiento.concepto || (delta < 0 ? "Salida" : "Entrada"), parcelaId: movimiento.parcelaId || "", actividadId: movimiento.actividadId || "", indicacionId: movimiento.indicacionId || "",
       costo_unit: item.costo_unit || 0, costo_total: (item.costo_unit || 0) * delta, registradoPor: movimiento.registradoPor || null, _evento: (fijo ? `alm_entrada-${fijo}` : ev?.id) || null,
-      ...(movimiento.esVale ? { esVale: true } : {}), ...(movimiento.destino ? { destino: movimiento.destino } : {}),
+      ...(movimiento.esVale ? { esVale: true } : {}), ...(movimiento.regreso ? { regreso: true } : {}), ...(movimiento.destino ? { destino: movimiento.destino } : {}),
       // La entrada que nace de un gasto YA registrado (los renglones de una factura): el dinero salió con ese gasto, y
       // contar además la entrada lo sacaba dos veces del flujo y duplicaba «lo comprado para el almacén».
       ...(movimiento.egresoId ? { yaEsEgreso: true, egresoId: movimiento.egresoId } : {}),
     });
+    return (fijo ? `alm_entrada-${fijo}` : ev?.id) || null;   // para que quien guarda el dinero de esa entrada diga cuál es su movimiento
   }, [add, session]);
   moverInvRef.current = setInv;
   fijarCostoRef.current = (articulo, costoUnit) => { const r = fijarCosto({ articulo, costoUnit, motivo: "Corregido en la ficha del artículo", quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() }); if (r.ok) add("eventos", r.evento); };
@@ -1397,7 +1372,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} hojaInicial={navParam?.hojaDeEnvios} onClose={() => setPage("home")} />}
               {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} pending={pending} online={online} add={add} upd={upd} session={session} />}
-              {page === "movimientos" && <AdminMovimientos data={data} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} />}
+              {page === "movimientos" && <AdminMovimientos data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} session={session} />}
               {page === "reportes" && <AdminReportes data={data} navParam={navParam} setNavParam={setNavParam} add={add} upd={upd} session={session} />}
               {page === "contabilidad" && <AdminContabilidad data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} setInv={setInv} onNav={setPage} onIr={irCon} session={session} />}
               {page === "importar" && <ImportarDocumentos key={navParam?.vez || 0} abrirEn={navParam?.tab} data={data} add={add} upd={upd} anotar={anotarEnBitacora} session={session} onIrCon={irCon} onClose={() => setPage("home")} />}

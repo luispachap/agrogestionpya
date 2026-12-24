@@ -399,7 +399,8 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
         concepto: "Compra desde solicitud",
         // Arriba ya se escribio el egreso con este importe. Sin esta marca, la
         // compra se cuenta dos veces en todos los totales.
-        yaEsEgreso: costo > 0,
+        yaEsEgreso: costo > 0, ...(costo > 0 ? { egresoId: `eg-sol-${solicitud.id}-${idx}` } : {}),
+        nombre: nombreInsumo, unidad: articulo.unidad || "", ...(ev ? { _evento: `alm_entrada-solicitud-${solicitud.id}-${idx}` } : {}),
       }});
     });
 

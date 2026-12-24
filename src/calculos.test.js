@@ -464,7 +464,7 @@ test("un_gasto_tecleado_en_finanzas_queda_con_quien_lo_capturo_y_no_se_le_cambia
   assert.equal(conAutor("egresos", { id: "e1" }, null).registradoPor, undefined, "sin sesión no se inventa un autor");
 });
 
-import { unirEmbarque, leFaltanCobros } from "./calculos.js";
+import { unirEmbarque, leFaltanCobros, unirCredito, leFaltanAbonos } from "./calculos.js";
 test("dos_telefonos_cobrando_parte_del_mismo_embarque_no_se_pisan", () => {
   const base = { id: "emb1", folio: "E-1", estadoCobro: "pendiente", liquidaciones: [], montoCobrado: 0 };
   const a = { ...base, liquidaciones: [{ id: "liqA", fecha: "2026-11-19", monto: 3000 }], montoCobrado: 3000 };
@@ -722,4 +722,16 @@ test("los_avisos_del_inicio_ponen_primero_no_entrar_y_luego_lo_rojo_y_un_credito
     { tipo: "gold", seguridad: true, titulo: "No cortar en P2" }, { tipo: "red", seguridad: true, titulo: "No entrar a P1" }, { tipo: "red", titulo: "Stock crítico: diésel" }];
   assert.deepEqual(ordenarAvisos(av).map(a => a.titulo), ["No entrar a P1", "No cortar en P2", "2 crédito(s) vencidos", "Stock crítico: diésel", "Stock bajo: urea", "Sin fecha"]);
   assert.deepEqual(ordenarAvisos([]), []);
+});
+
+// 24 dic: un cobro o un abono que se canceló, o que se puso otra vez, no lo deshace un teléfono que traía la copia de antes.
+test("lo_ultimo_que_se_dijo_de_un_cobro_o_de_un_abono_vale_aunque_llegue_una_copia_vieja", () => {
+  const x = (cancelado, historia) => ({ id: "l1", fecha: "2026-11-19", monto: 3000, ...(cancelado ? { cancelado: true, canceladoEn: "2026-12-01T10:00:00Z" } : {}), ...(historia ? { cancelado: false, historialCancelacion: [{ en: "2026-12-01T10:00:00Z" }] } : {}) });
+  const emb = (l, estadoCobro) => ({ id: "e", estadoCobro, liquidaciones: [l], montoCobrado: l.cancelado ? 0 : 3000 }), cr = (l) => ({ id: "k", monto: 3000, abonos: [l] });
+  const vieja = emb(x(), "cobrado"), cancelada = emb(x(true), "pendiente"), otraVez = emb(x(false, true), "cobrado");
+  for (const u of [unirEmbarque(vieja, cancelada), unirEmbarque(cancelada, vieja)]) assert.deepEqual([u.estadoCobro, u.montoCobrado, u.liquidaciones[0].cancelado], ["pendiente", 0, true]);
+  for (const u of [unirEmbarque(cancelada, otraVez), unirEmbarque(otraVez, cancelada)]) assert.deepEqual([u.estadoCobro, u.montoCobrado], ["cobrado", 3000]);
+  assert.equal(leFaltanCobros(vieja, unirEmbarque(vieja, cancelada)), true); assert.equal(leFaltanCobros(cancelada, unirEmbarque(vieja, cancelada)), false); assert.equal(leFaltanCobros(cancelada, unirEmbarque(otraVez, cancelada)), true);
+  for (const u of [unirCredito(cr(x(true)), cr(x(false, true))), unirCredito(cr(x(false, true)), cr(x(true)))]) assert.equal(saldoCredito(u).saldo, 0, "se había reactivado");
+  assert.equal(saldoCredito(unirCredito(cr(x()), cr(x(true)))).saldo, 3000); assert.equal(leFaltanAbonos(cr(x(true)), unirCredito(cr(x(true)), cr(x(false, true)))), true);
 });

@@ -69,7 +69,8 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
       ...ingForm, id: `ing${unico()}`,
       monto: montoBruto - costoVenta, // monto neto: lo que de verdad entra
       montoBruto, costoVenta, conceptoCostoVenta: ingForm.conceptoCostoVenta || "",
-      cantidad: cant, cultivo: ingForm.cultivo || cultivoDeLaCosecha(data, ingForm.parcelaId, ingForm.fecha),
+      cantidad: cant, unidad: dispVenta?.total > 0 ? dispVenta.unidad : ingForm.unidad,   // la que se enseña: decía «kg» y se guardaba «ton» (24 dic)
+      cultivo: ingForm.cultivo || cultivoDeLaCosecha(data, ingForm.parcelaId, ingForm.fecha),
       // Si la venta es de cosecha y tiene parcela, vincular la cantidad al inventario de cosecha
       cosechaCantidad: (ingForm.categoria === "venta_cosecha" && ingForm.parcelaId) ? cant : 0,
     });
