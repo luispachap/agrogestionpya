@@ -46,8 +46,9 @@ export function facturasDeLaBandeja(documentos = [], rfcsPropios = []) {
 }
 
 // Los registros a los que podría corresponder una factura sin folio ligado: mismo importe al centavo, cerca en fecha y,
-// si se puede, con el nombre. Devuelve los candidatos con su criterio en palabras.
-function candidatosPara(f, registros, { nombreDe, importeDe }) {
+// si se puede, con el nombre. Devuelve los candidatos con su criterio en palabras. (También «Facturas»: src/facturasDeUnJalon.js.)
+export const nombreDelGasto = (e) => [e.proveedor, e.concepto].filter(Boolean).join(" ");
+export function candidatosPara(f, registros, { nombreDe, importeDe }) {
   const r = [];
   for (const x of registros) {
     if (x.uuid) continue;
@@ -71,7 +72,7 @@ export function cruceDelMes({ documentos = [], egresos = [], ingresos = [], rfcs
   const porUuid = (lista) => { const m = new Map(); for (const x of lista) if (x.uuid) m.set(String(x.uuid).toUpperCase(), x); return m; };
   const gastoDe = porUuid(gastosVivos), ventaDe = porUuid(ventasVivas);
   const libresGasto = gastosVivos.filter(e => !e.uuid && !esConsumoDeAlmacen(e)), libresVenta = ventasVivas.filter(i => !i.uuid);
-  const nombreGasto = (e) => [e.proveedor, e.concepto].filter(Boolean).join(" "), nombreVenta = (i) => [i.cliente, i.concepto].filter(Boolean).join(" ");
+  const nombreVenta = (i) => [i.cliente, i.concepto].filter(Boolean).join(" ");
   const importeVenta = (i) => i.montoBruto ?? i.monto;
 
   const r = { mes, recibidas: { ligadas: [], posibles: [], sinGasto: [], descartadas: [] }, emitidas: { ligadas: [], posibles: [], sinVenta: [], descartadas: [] },
@@ -80,7 +81,8 @@ export function cruceDelMes({ documentos = [], egresos = [], ingresos = [], rfcs
 
   for (const f of facturas) {
     if (f.direccion === "nomina") { r.nomina++; continue; }
-    if (situar(f.fecha, inicio) !== "operacion") { r.historicas++; continue; }
+    // Lo de antes del inicio no se cruza… salvo la que ya es gasto (o venta): ésa cuenta, y se dice con cuál (24 dic, «Facturas»).
+    if (situar(f.fecha, inicio) !== "operacion" && !(f.tipo === "ingreso" && (f.direccion === "emitida" ? ventaDe : gastoDe).has(f.uuid))) { r.historicas++; continue; }
     if (f.direccion === "ajena") { r.ajenas.push(f); continue; }
     if (f.tipo !== "ingreso") { r.referencia.push(f); continue; }      // nota de crédito, complemento de pago, traslado…
     if (f.moneda && f.moneda !== "MXN") { r.enOtraMoneda.push(f); continue; }
@@ -88,7 +90,7 @@ export function cruceDelMes({ documentos = [], egresos = [], ingresos = [], rfcs
     const ligado = (f.direccion === "emitida" ? ventaDe : gastoDe).get(f.uuid);
     if (ligado) { lado.ligadas.push({ factura: f, registro: ligado }); continue; }
     if (f.doc.estado === "descartado") { lado.descartadas.push({ factura: f, motivo: f.doc.motivo }); continue; }
-    const c = f.direccion === "emitida" ? candidatosPara(f, libresVenta, { nombreDe: nombreVenta, importeDe: importeVenta }) : candidatosPara(f, libresGasto, { nombreDe: nombreGasto, importeDe: (e) => e.monto });
+    const c = f.direccion === "emitida" ? candidatosPara(f, libresVenta, { nombreDe: nombreVenta, importeDe: importeVenta }) : candidatosPara(f, libresGasto, { nombreDe: nombreDelGasto, importeDe: (e) => e.monto });
     if (c.length) { lado.posibles.push({ factura: f, candidatos: c }); for (const x of c) propuestoA.set(x.registro.id, [...(propuestoA.get(x.registro.id) || []), f.uuid]); }
     else (f.direccion === "emitida" ? lado.sinVenta : lado.sinGasto).push({ factura: f, porIncorporar: f.doc.estado === "propuesto" });
   }

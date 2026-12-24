@@ -33,3 +33,9 @@ test("tambien_ingresos_entradas_al_almacen_y_aplicaciones", () => {
   assert.deepEqual(g.map(x => [x.clase, x.registros.map(r => r.id)]).sort(), [["aplicacion", ["ap-a", "ap-b"]], ["entrada", ["e-a", "e-b"]], ["ingreso", ["i-a", "i-b"]]]);
   assert.equal(g.find(x => x.clase === "entrada").dice, "10 de Urea"); assert.equal(g.find(x => x.clase === "aplicacion").dice, "Urea en La Presa");
 });
+test("dos_gastos_cada_uno_con_su_factura_son_dos_gastos_y_no_uno_capturado_dos_veces", () => {
+  // Dos cargas iguales el mismo día, con folios fiscales distintos: no hay nada que preguntar (metiendo las facturas del año salen por decenas).
+  assert.deepEqual(quizaRepetidos({ egresos: [eg("a", { uuid: "F-1" }), eg("b", { uuid: "F-2" })] }), []);
+  assert.equal(quizaRepetidos({ egresos: [eg("a", { uuid: "F-1" }), eg("b")] }).length, 1, "el que no tiene factura sí puede ser el mismo");
+  assert.equal(quizaRepetidos({ egresos: [eg("a", { uuid: "F-1" }), eg("b", { uuid: "f-1" })] }).length, 1, "y dos con el mismo folio, también");
+});

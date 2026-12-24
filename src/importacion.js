@@ -97,6 +97,18 @@ const desescapar = (s) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").repl
 const etiquetas = (xml, nombre) => { const re = new RegExp(`<(?:[A-Za-z0-9]+:)?${nombre}(\\s[^>]*)?/?>`, "g"), r = []; let m; while ((m = re.exec(xml))) r.push(atributos(m[1] || "")); return r; };
 export const enmascarar = (rfc) => { const t = String(rfc || "").trim().toUpperCase(); return t.length < 8 ? "" : `${t.slice(0, 4)}…${t.slice(-3)}`; };
 const TIPO_CFDI = { I: "ingreso", E: "egreso", T: "traslado", N: "nomina", P: "pago" };
+// EL COMPROBANTE DE PAGO (complemento de pago, CFDI tipo P): qué día se pagó y cuánto de cuál factura. Un comprobante puede traer varios
+// pagos, y cada pago varias facturas: sale un renglón por factura, con la fecha de SU pago. De aquí nacen los abonos a lo que se
+// compró a crédito (src/facturasDeUnJalon.js). La versión 1.0 podía callar lo pagado si era una sola factura: es el importe del pago.
+export function pagosDelComprobante(xml) {
+  const t = String(xml || ""), abre = /<(?:[A-Za-z0-9]+:)?Pago(\s[^>]*)?>/g, sale = []; let m;
+  while ((m = abre.exec(t))) {
+    if ((m[1] || "").endsWith("/")) continue;                  // un pago que no dice de qué factura es
+    const p = atributos(m[1] || ""), resto = t.slice(abre.lastIndex), fin = resto.search(/<\/(?:[A-Za-z0-9]+:)?Pago\s*>/), doctos = etiquetas(fin < 0 ? resto : resto.slice(0, fin), "DoctoRelacionado");
+    for (const d of doctos) if (d.iddocumento) sale.push({ uuid: d.iddocumento.toUpperCase(), fecha: (p.fechapago || "").slice(0, 10) || null, monto: aNumero(d.imppagado) ?? (doctos.length === 1 ? aNumero(p.monto) : null), moneda: d.monedadr || p.monedap || "MXN", parcialidad: aNumero(d.numparcialidad) });
+  }
+  return sale;
+}
 
 export function leerCfdi(xml) {
   const t = String(xml || "");
@@ -109,6 +121,7 @@ export function leerCfdi(xml) {
   if (!r.uuid) r.avisos.push("No trae folio fiscal (timbre): puede ser una prefactura. No se toma como comprobante.");
   if (total == null) r.avisos.push("No se pudo leer el total.");
   if (r.moneda && r.moneda !== "MXN" && r.moneda !== "XXX") r.avisos.push(`Está en ${r.moneda}, no en pesos: el importe no se convierte solo.`);
+  if (tipo === "pago") r.pagos = pagosDelComprobante(t);
   const nom = etiquetas(t, "Nomina")[0];
   if (nom || tipo === "nomina") {
     r.tipo = "nomina";
@@ -127,7 +140,14 @@ export function resumenCfdi(c, clase = null) {
   return { uuid: String(c.uuid).toUpperCase(), tipo: c.tipo || "otro", clase: clase || null, fecha: c.fecha || null, serie: c.serie || "", folio: c.folio || "", total: c.total ?? null, subtotal: c.subtotal ?? null,
     moneda: c.moneda || "MXN", metodoPago: c.metodoPago || "", formaPago: c.formaPago || "",
     emisor: { rfc: rfc(c.emisor), nombre: nom(c.emisor) }, receptor: { rfc: rfc(c.receptor), nombre: c.tipo === "nomina" ? "" : nom(c.receptor) },
-    concepto: (c.conceptos || []).map(x => x.concepto).filter(Boolean).slice(0, 3).join(" · ").slice(0, 120) };
+    concepto: (c.conceptos || []).map(x => x.concepto).filter(Boolean).slice(0, 3).join(" · ").slice(0, 120), ...(c.tipo === "pago" ? { pagos: c.pagos || [] } : {}) };
+}
+// EL GASTO QUE LE TOCA A UNA FACTURA RECIBIDA. Lo arman igual la bandeja (una por una) y «Facturas» (de un jalón, con el resumen que se
+// guardó al leerla: el detalle de renglones sólo está en el aparato donde se subió).
+export function gastoDeFactura(c) {
+  const todos = (c.conceptos || []).map(x => x.concepto).filter(Boolean), concepto = todos.length ? todos.slice(0, 3).join(" · ").slice(0, 120) : c.concepto || "", folio = [c.serie, c.folio].filter(Boolean).join("-");
+  return { fecha: c.fecha, concepto: concepto || `Factura de ${c.emisor.nombre}`, proveedor: c.emisor.nombre, monto: c.total, categoria: categoriaDe(todos.length ? todos.join(" ") : concepto), uuid: c.uuid, rfcEmisor: c.emisor.rfc, aNombreDe: c.receptor.rfc, tieneComprobanteFiscal: true,
+    metodo: c.formaPago === "01" ? "efectivo" : c.formaPago === "02" ? "cheque" : "transferencia", ...(folio ? { folio } : {}), ...(todos.length ? { renglones: c.conceptos.slice(0, 40) } : {}) };
 }
 
 /* ════════════ 3 · LAS HOJAS: QUÉ COLUMNA ES QUÉ ════════════ */
@@ -348,7 +368,7 @@ export function situar(fecha, inicio) {
 
 /* ════════════ 7 · LLAVES PARA NO DUPLICAR ════════════ */
 const pesos = (m) => (Math.round((Number(m) || 0) * 100) / 100).toFixed(2);
-const corto = (s) => normalizar(s).replace(/[^A-Z0-9 ]/g, "").replace(/\b(SA|DE|CV|S|A|C|V|RL|SPR|LA|EL|LOS|LAS|Y)\b/g, "").replace(/\s+/g, " ").trim().slice(0, 24);
+export const corto = (s) => normalizar(s).replace(/[^A-Z0-9 ]/g, "").replace(/\b(SA|DE|CV|S|A|C|V|RL|SPR|LA|EL|LOS|LAS|Y)\b/g, "").replace(/\s+/g, " ").trim().slice(0, 24);
 export function llaveDe(r) {
   if (r.uuid) return `uuid:${String(r.uuid).toUpperCase()}`;
   if (r.clase === "personal") return `persona:${corto(r.nombre)}`;
@@ -416,8 +436,7 @@ export function proponer(doc, contexto = {}) {
     if (!c.uuid || c.total == null) { /* sin folio fiscal o sin total no se propone nada: ya quedó dicho en los avisos */ }
     else if (clase === "cfdi_gasto") {
       if (c.tipo === "egreso") excepciones.push("Es una NOTA DE CRÉDITO (devuelve o descuenta): no es un gasto nuevo. Queda como referencia.");
-      if (lugar === "operacion" && c.tipo !== "egreso" && c.moneda === "MXN") propone({ destino: "egresos", accion: "agregar", llave: `uuid:${c.uuid}`,
-        datos: { fecha: c.fecha, concepto: conceptoCorto || `Factura de ${c.emisor.nombre}`, proveedor: c.emisor.nombre, monto: c.total, categoria: categoriaDe(c.conceptos.map(x => x.concepto).join(" ")), uuid: c.uuid, rfcEmisor: c.emisor.rfc, aNombreDe: c.receptor.rfc, tieneComprobanteFiscal: true, metodo: c.formaPago === "01" ? "efectivo" : "transferencia", renglones: c.conceptos.slice(0, 40) } });
+      if (lugar === "operacion" && c.tipo !== "egreso" && c.moneda === "MXN") propone({ destino: "egresos", accion: "agregar", llave: `uuid:${c.uuid}`, datos: gastoDeFactura(c) });
       else propone({ ...comoHistorico({ fecha: c.fecha, monto: c.tipo === "egreso" ? -c.total : c.total }, "gasto", { contraparte: c.emisor.nombre, concepto: conceptoCorto, uuid: c.uuid, moneda: c.moneda }), llave: `uuid:${c.uuid}` });
     } else if (clase === "cfdi_ingreso") {
       propone({ ...comoHistorico({ fecha: c.fecha, monto: c.total }, "venta", { contraparte: c.receptor.nombre, concepto: conceptoCorto, uuid: c.uuid, moneda: c.moneda }), llave: `uuid:${c.uuid}` });
@@ -815,8 +834,10 @@ export function bandejaDe(eventos = []) {
   for (const e of v) if (e.tipo === T_DOC.recibido) docs.set(e.id, { id: e.id, ...e.datos, estado: "recibido", fecha: e.fecha, recibido: e.cuando, recibio: e.quien?.nombre || "", intentos: 0, excepciones: [], n: {}, resumen: "" });
   for (const e of v) {
     const d = docs.get(e.datos?.docId); if (!d) continue;
+    // Uno ya metido no se reabre: si hoy se le lee algo que antes no (los pagos de un comprobante de pago), sólo toma eso.
+    if (e.tipo === T_DOC.leido && d.estado === "incorporado") { if (e.datos.cfdi) d.cfdi = e.datos.cfdi; }
     // Una lectura nueva DESPUÉS de descartarlo lo vuelve a abrir (alguien quiso leerlo otra vez); la de antes no.
-    if (e.tipo === T_DOC.leido && d.estado !== "incorporado") Object.assign(d, { estado: e.datos.estado, clase: e.datos.clase || d.clase, periodo: e.datos.periodo || null, resumen: e.datos.resumen || "", excepciones: e.datos.excepciones || [], uuid: e.datos.uuid || d.uuid || null,
+    else if (e.tipo === T_DOC.leido) Object.assign(d, { estado: e.datos.estado, clase: e.datos.clase || d.clase, periodo: e.datos.periodo || null, resumen: e.datos.resumen || "", excepciones: e.datos.excepciones || [], uuid: e.datos.uuid || d.uuid || null,
       n: e.datos.n || {}, duplicados: e.datos.duplicados || 0, sinLeer: e.datos.sinLeer || 0, total: e.datos.total || 0, intentos: e.datos.intento || d.intentos + 1, error: e.datos.error || "", duplicadoDe: e.datos.duplicadoDe || null, relacionadoCon: e.datos.relacionadoCon || null, leido: e.cuando,
       hojasSinReconocer: e.datos.hojasSinReconocer || 0, sinEntender: !!e.datos.sinEntender, ia: e.datos.ia || d.ia || null, cfdi: e.datos.cfdi || d.cfdi || null, iaMicrousd: (d.iaMicrousd || 0) + (Number(e.datos.ia?.microusd) || 0) });
     else if (e.tipo === T_DOC.incorporado) { const cuenta = { ...(d.cuenta || {}) }; for (const [k, n] of Object.entries(e.datos.cuenta || {})) cuenta[k] = (cuenta[k] || 0) + n;   // (puede traer dos: el segundo, lo que se le leyó después)

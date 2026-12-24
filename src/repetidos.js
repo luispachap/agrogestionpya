@@ -15,7 +15,10 @@ const quienDe = (r) => r?.registradoPor?.nombre || r?.quienes?.capturo?.nombre |
 const pesos = (v) => (Math.round((Number(v) || 0) * 100) / 100).toFixed(2);
 
 // Lo que la app crea sola a partir de otro registro no es una captura: su identidad ya viene de ese registro.
-const esDerivado = (e) => !!(e.cajachicaId || e.solicitudId || e.aplicacionId || e.indicacionId || e.compraId || e.entradaInvId || e.embarqueId);
+export const esDerivado = (e) => !!(e.cajachicaId || e.solicitudId || e.aplicacionId || e.indicacionId || e.compraId || e.entradaInvId || e.embarqueId);
+
+// Cada uno con su factura, y facturas distintas: son hechos distintos y no hay qué preguntar (24 dic, al meter las del año de un jalón).
+const cadaUnoConSuFactura = (lista) => new Set(lista.map(r => String(r.uuid || "").toUpperCase()).filter(Boolean)).size === lista.length;
 
 const CLASES = {
   gasto: { coleccion: "egresos", nombre: "Gasto", donde: "Finanzas → Egresos", sirve: (e) => !esDerivado(e) && Number(e.monto) > 0,
@@ -38,7 +41,7 @@ export function quizaRepetidos(data = {}) {
     const por = new Map();
     for (const r of vivos(data[c.coleccion] || [])) { if (!r || !r.fecha || !c.sirve(r)) continue; const k = c.llave(r); if (!por.has(k)) por.set(k, []); por.get(k).push(r); }
     for (const [k, lista] of por) {
-      if (lista.length < 2) continue;
+      if (lista.length < 2 || cadaUnoConSuFactura(lista)) continue;
       const ids = lista.map(r => r.id).sort();
       if (lista.every(r => (r.distintoDe || []).length && ids.every(id => id === r.id || r.distintoDe.includes(id)))) continue;
       grupos.push({ clase, nombre: c.nombre, coleccion: c.coleccion, donde: c.donde, llave: `${clase}|${k}`, fecha: lista[0].fecha, dice: c.dice(lista[0], ctx), importe: c.importe(lista[0]),

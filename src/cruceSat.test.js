@@ -132,3 +132,9 @@ test("el_xml_leido_deja_en_la_bandeja_lo_justo_para_cruzarlo_sin_los_datos_de_la
 test("los_meses_que_se_ofrecen_son_los_que_tienen_facturas_o_gastos", () => {
   assert.deepEqual(mesesConMovimiento({ documentos: [cfdi({ uuid: U(1), fecha: "2026-11-30", total: 1 })], egresos: [{ id: "e", fecha: "2026-12-01", monto: 1 }] }), ["2026-12", "2026-11"]);
 });
+
+test("una_factura_de_antes_del_inicio_que_ya_es_gasto_sale_ligada_y_no_como_historica", () => {
+  // Con «Facturas» (facturasDeUnJalon.js) entran como gasto las de antes del inicio. La que ya cuenta, se dice que tiene su gasto.
+  const documentos = [cfdi({ uuid: U(61), fecha: "2026-10-05", total: 100 }), cfdi({ uuid: U(62), fecha: "2026-10-06", total: 200 })], egresos = [{ id: "eg1", fecha: "2026-10-05", monto: 100, uuid: U(61) }];
+  const r = cruceDelMes({ ...base, mes: "2026-10", documentos, egresos }); assert.deepEqual([r.recibidas.ligadas.length, r.historicas, r.recibidas.sinGasto.length], [1, 1, 0]);
+});

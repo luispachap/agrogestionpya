@@ -1,0 +1,305 @@
+// LAS FACTURAS DE UN JALÓN (src/facturasDeUnJalon.js): se juntan por proveedor, se dice una vez para qué fue lo suyo y entran todas, cada
+// una en su fecha y una sola vez. Todo es inventado: nombres, RFC, folios y cantidades.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { leerCfdi, proponer, recibirDocumento, anotarLectura, confirmarIncorporacion, bandejaDe, historicoDe } from "./importacion.js";
+import { facturasPorMeter, revisarDicho, loDicho, meterFacturas, dichoDeLoMetido, facturasMetidas, cambiarDestino, noSonDelRancho, regresarDescartadas, anotarPagos, conDestino, destinoDeGasto, menuDeDestinos, MOTIVO_AJENA } from "./facturasDeUnJalon.js";
+import { normalizeData } from "./normalizar.js";
+import { resultadoDe, costoDe, flujoDe, dineroDe } from "./cuentas.js";
+import { registrosDe } from "./ciclosDelRancho.js";
+import { listaDeMovimientos, totalesDe } from "./listaDeMovimientos.js";
+import { saldoCredito, marcarCancelado, sumarDinero, vivos } from "./calculos.js";
+import { yaEsCosto, claseDeInsumo } from "./resultado.js";
+
+const QUIEN = { id: "u1", nombre: "Administración", rol: "admin" }, HOY = "2026-12-24", CUANDO = "2026-12-24T18:00:00.000Z";
+const RANCHO = "RAIN010101AB1", OTRO_TITULAR = "RAIN020202CD2", AJENO = "XEXX010101000";
+const FERTI = { rfc: "FIN010101AA1", nombre: "FERTILIZANTES INVENTADOS SA DE CV" }, GASO = { rfc: "GPR010101BB2", nombre: "GASOLINERA DE PRUEBA SA DE CV" }, LUZ = { rfc: "LPR010101CC3", nombre: "LUZ DE PRUEBA" }, FERRE = { rfc: "FEP010101DD4", nombre: "FERRETERIA EL CLAVO DE PRUEBA" };
+const U = (n) => `AAAAAAAA-0000-4000-8000-${String(n).padStart(12, "0")}`;
+let k = 0; const az = () => (++k) / 1e6;
+
+// Un XML como los del portal. `pagos`: [{ fecha, de: [[folio, importe], …] }] lo vuelve un comprobante de pago.
+const xml = ({ n, fecha = "2026-03-10", total = 1000, tipo = "I", metodo = "PUE", forma = "03", moneda = "MXN", de = FERTI, a = RANCHO, vende = ["UREA 46%"], folio = "", pagos = null }) => `<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0"${folio ? ` Serie="A" Folio="${folio}"` : ""} Fecha="${fecha}T10:00:00" SubTotal="${pagos ? 0 : total}" Moneda="${pagos ? "XXX" : moneda}" Total="${pagos ? 0 : total}" TipoDeComprobante="${pagos ? "P" : tipo}"${pagos ? "" : ` MetodoPago="${metodo}" FormaPago="${metodo === "PPD" ? "99" : forma}"`}>
+<cfdi:Emisor Rfc="${de.rfc}" Nombre="${de.nombre}"/><cfdi:Receptor Rfc="${a}" Nombre="RANCHO DE PRUEBA"/>
+<cfdi:Conceptos>${vende.map(v => `<cfdi:Concepto Cantidad="1" Unidad="PZA" Descripcion="${v}" ValorUnitario="1" Importe="1"/>`).join("")}</cfdi:Conceptos>
+<cfdi:Complemento>${pagos ? `<pago20:Pagos Version="2.0">${pagos.map(p => `<pago20:Pago FechaPago="${p.fecha}T12:00:00" FormaDePagoP="03" MonedaP="MXN" Monto="${p.de.reduce((s, x) => s + x[1], 0)}">${p.de.map(([u, m]) => `<pago20:DoctoRelacionado IdDocumento="${u}" MonedaDR="MXN" NumParcialidad="1" ImpSaldoAnt="${m}" ImpPagado="${m}" ImpSaldoInsoluto="0"/>`).join("")}</pago20:Pago>`).join("")}</pago20:Pagos>` : ""}<tfd:TimbreFiscalDigital UUID="${U(n)}"/></cfdi:Complemento></cfdi:Comprobante>`;
+
+// Un rancho chico. `con` agrega lo que ya estaba; `eventos` se van juntando como en la app.
+const BASE = { titulares: [{ id: "ti1", nombre: "TITULAR UNO", rfc: RANCHO }, { id: "ti2", nombre: "TITULAR DOS", rfc: OTRO_TITULAR }], ranchos: [{ id: "r1", nombre: "RANCHO INVENTADO" }],
+  parcelas: [{ id: "p1", nombre: "PARCELA UNO", ranchoId: "r1", hectareas: 5 }, { id: "p9", nombre: "LA QUE YA NO SE RENTA", ranchoId: "r1", activo: false }], cultivos: [{ id: "c1", nombre: "Ajo" }, { id: "c2", nombre: "Chile mirasol" }], maquinaria: [{ id: "m1", nombre: "TRACTOR DE PRUEBA" }],
+  egresos: [], creditos: [], proveedores: [], entradas_inv: [], compras: [], cajachica: [], eventos: [] };
+const rancho = (con = {}) => structuredClone({ ...BASE, ...con });
+// Subir archivos: se reciben, se leen con las reglas de siempre (`proponer`) y queda lo leído en la bandeja. Sin fecha de inicio, como hoy.
+function subir(d, ...hechos) {
+  for (const h of hechos) {
+    const cfdi = leerCfdi(xml(h)), nombre = h.archivo || `${h.n}.xml`, s = { quien: QUIEN, cuando: `2026-12-20T10:00:${String(k % 60).padStart(2, "0")}Z`, fecha: "2026-12-20" };
+    const r = recibirDocumento({ huella: `${nombre}-${h.n}`.padEnd(40, "0"), nombre, formato: "xml", eventos: d.eventos, ...s, azar: az() }); assert.ok(r.ok, r.dice); d.eventos.push(r.evento);
+    const doc = bandejaDe(d.eventos).find(x => x.id === r.evento.id), res = proponer({ ...doc, cfdi }, { inicio: h.inicio || null, rfcsPropios: d.titulares.map(t => t.rfc), egresos: d.egresos, historico: historicoDe(d.eventos), documentos: bandejaDe(d.eventos) });
+    d.eventos.push(anotarLectura({ doc, resultado: res, ...s, azar: az() }));
+    if (h.alHistorico) d.eventos.push(...confirmarIncorporacion({ doc, resultado: res, ...s, azar: az() }).eventos);
+  }
+  return d;
+}
+const lista = (d) => facturasPorMeter({ ...d, documentos: bandejaDe(d.eventos) });
+const guarda = (d, r) => { for (const o of [...(r.ops || []), ...(r.eventos || []).map(item => ({ tipo: "add", sec: "eventos", item }))]) { const l = d[o.sec] || []; d[o.sec] = l.some(x => x.id === o.item.id) ? l.map(x => (x.id === o.item.id ? o.item : x)) : [...l, o.item]; } return d; };
+const meter = (d, dicho, mas = {}) => { const l = lista(d), r = meterFacturas(l, dicho, { ...d, quien: QUIEN, hoy: HOY, cuando: CUANDO, azar: az(), ...mas }); if (r.ok) guarda(d, r); return r; };
+const de = (l, p) => l.proveedores.find(g => g.rfc === p.rfc), clave = (p) => `rfc:${p.rfc}`;
+const gastos = (d) => vivos(d.egresos), deudas = (d) => vivos(d.creditos);
+const todo = { [clave(FERTI)]: { destino: "cultivo:Ajo" }, [clave(GASO)]: { destino: "general" }, [clave(LUZ)]: { destino: "parcela:p1" }, [clave(FERRE)]: { destino: "maquina:m1" } };
+
+/* ════════════ JUNTARLAS ════════════ */
+test("las_facturas_se_juntan_por_proveedor_de_mas_dinero_a_menos_y_dicen_que_vende_cada_quien", () => {
+  const d = subir(rancho(), { n: 1, total: 500, vende: ["UREA 46%", "FLETE"] }, { n: 2, total: 700.5, fecha: "2026-05-02", vende: ["UREA 46%"] }, { n: 3, total: 9000, de: GASO, vende: ["DIESEL"] }, { n: 4, total: 100, de: { ...FERTI, nombre: "Fertilizantes Inventados, S.A. de C.V." }, vende: ["urea 46%", "SULFATO"] });
+  const l = lista(d); assert.deepEqual(l.proveedores.map(g => [g.rfc, g.n, g.monto]), [[GASO.rfc, 1, 9000], [FERTI.rfc, 3, 1300.5]]);
+  assert.deepEqual([l.n, l.monto], [4, 10300.5]); assert.equal(de(l, FERTI).vende[0], "UREA 46%", "lo que más se repite va primero"); assert.deepEqual([de(l, FERTI).desde, de(l, FERTI).hasta], ["2026-03-10", "2026-05-02"]);
+  assert.deepEqual(de(l, FERTI).facturas.map(f => f.fecha), ["2026-05-02", "2026-03-10", "2026-03-10"], "la más nueva primero");
+});
+
+test("una_factura_de_antes_del_inicio_o_que_ya_se_habia_ido_al_historico_entra_en_su_fecha_como_gasto", () => {
+  // Sin fecha de inicio, todo se propone al histórico; con fecha, lo de antes. En los tres casos aquí se ofrece y entra en SU fecha.
+  const d = subir(rancho(), { n: 1, fecha: "2025-02-03" }, { n: 2, fecha: "2026-04-05", alHistorico: true }, { n: 3, fecha: "2026-11-30", inicio: "2026-11-20" });
+  assert.equal(bandejaDe(d.eventos).find(x => x.nombre === "2.xml").estado, "incorporado"); assert.equal(historicoDe(d.eventos).length, 1); assert.equal(gastos(d).length, 0, "en el histórico no cuenta");
+  const g = lista(d).proveedores[0]; assert.equal(g.n, 3); assert.deepEqual(g.facturas.map(f => f.historico), [false, true, false]); assert.equal(g.delHistorico, 1);
+  const r = meter(d, todo); assert.equal(r.ok, true, r.dice); assert.deepEqual(gastos(d).map(e => [e.fecha, e.monto, e.uuid]).sort(), [["2025-02-03", 1000, U(1)], ["2026-04-05", 1000, U(2)], ["2026-11-30", 1000, U(3)]]);
+  const docs = bandejaDe(d.eventos); assert.ok(docs.every(x => x.estado === "incorporado")); for (const x of docs) assert.ok(x.registros.some(y => y.sec === "egresos" && gastos(d).some(e => e.id === y.id && e.uuid === x.cfdi.uuid)), "cada documento sabe cuál es su gasto");
+  assert.deepEqual([lista(d).n, lista(d).proveedores], [0, []]);
+});
+
+test("el_gasto_que_queda_es_el_mismo_que_dejaria_confirmarla_una_por_una", () => {
+  const d = subir(rancho(), { n: 1, folio: "77", forma: "01" }), e = (meter(d, todo), gastos(d)[0]);
+  assert.deepEqual([e.concepto, e.proveedor, e.monto, e.uuid, e.rfcEmisor, e.aNombreDe, e.tieneComprobanteFiscal, e.metodo, e.folio], ["UREA 46%", FERTI.nombre, 1000, U(1), FERTI.rfc, RANCHO, true, "efectivo", "A-77"]);
+  assert.deepEqual([e._importado.documento, e._importado.por, e.registradoPor.nombre, e.clasificadoPor], ["1.xml", "Administración", "Administración", { id: "u1", nombre: "Administración", fecha: HOY }]);
+});
+
+/* ════════════ PARA QUÉ FUE ════════════ */
+test("con_una_respuesta_quedan_todas_las_del_proveedor_y_lo_que_no_se_contesta_se_queda_pendiente", () => {
+  const d = subir(rancho(), { n: 1 }, { n: 2, total: 200 }, { n: 3, de: GASO, vende: ["DIESEL"], total: 50 }), l = lista(d), dicho = { [clave(FERTI)]: { destino: "cultivo:Ajo" } };
+  const v = revisarDicho(l, dicho); assert.deepEqual([v.nuevas, v.monto, v.faltan, v.montoQueFalta], [2, 1200, 1, 50]);
+  const r = meter(d, dicho); assert.deepEqual([r.metidas, r.monto], [2, 1200]); assert.deepEqual(gastos(d).map(e => [e.categoria, e.destinoInsumo, e.cultivo, e.parcelaId]), [["insumos", "produccion", "Ajo", null], ["insumos", "produccion", "Ajo", null]]);
+  assert.deepEqual(lista(d).proveedores.map(g => [g.rfc, g.n]), [[GASO.rfc, 1]], "la que nadie contestó sigue ahí"); assert.equal(bandejaDe(d.eventos).find(x => x.nombre === "3.xml").estado, "propuesto");
+  assert.equal(meter(d, {}).ok, false, "sin contestar nada no se mete nada");
+});
+
+test("cada_respuesta_carga_el_gasto_a_donde_le_toca", () => {
+  const e = (concepto, valor, mas = {}) => { const r = conDestino({ id: "e", concepto, proveedor: "", _importado: {}, uuid: "x", ...mas }, valor, BASE); assert.equal(r.ok, true, r.dice); const x = r.egreso; return [x.categoria, x.destinoInsumo, x.parcelaId, x.cultivo, x.vehiculoId, yaEsCosto(x)]; };
+  assert.deepEqual(e("UREA 46%", "parcela:p1"), ["insumos", "produccion", "p1", undefined, null, true]); assert.deepEqual(e("UREA 46%", "cultivo:Chile mirasol"), ["insumos", "produccion", null, "Chile mirasol", null, true]);
+  assert.deepEqual(e("UREA 46%", "almacen"), ["insumos", "inventario", null, undefined, null, false], "lo que entró al almacén no es costo hasta que se usa"); assert.deepEqual(e("UREA 46%", "general"), ["insumos", "general", null, undefined, null, true]);
+  assert.deepEqual(e("SUMINISTRO DE ENERGIA ELECTRICA", "general"), ["servicios", undefined, null, undefined, null, true]); assert.deepEqual(e("FLETE DE COMPOSTA", "cultivo:Ajo"), ["transporte", undefined, null, "Ajo", null, true], "un flete sigue siendo flete");
+  assert.deepEqual(e("COSA RARA", "general"), ["otro", undefined, null, undefined, null, true]); assert.deepEqual(e("COSA RARA", "parcela:p1"), ["insumos", "produccion", "p1", undefined, null, true], "lo que se usó en el cultivo es insumo, igual que en Deudas");
+  assert.deepEqual(e("BALERO", "maquina:m1"), ["refacciones", undefined, null, undefined, "m1", false], "va en la cuenta de esa máquina"); assert.deepEqual(e("DIESEL", "maquina:m1")[0], "combustible");
+  assert.deepEqual(e("SERVICIO", "general", { proveedor: "AUTOTRANSPORTES Y FLETES DE PRUEBA" })[0], "transporte", "si el concepto no dice qué es, lo dice el nombre");
+  assert.equal(conDestino({ id: "e", concepto: "x" }, "maquina:zz", BASE).ok, false); assert.equal(conDestino({ id: "e", concepto: "x" }, "cualquiera", BASE).ok, false);
+  // De ida y vuelta: el destino se lee del gasto tal como quedó, y se puede volver a cambiar sin que se quede nada de lo de antes.
+  for (const valor of ["parcela:p1", "cultivo:Ajo", "almacen", "general", "maquina:m1"]) { const uno = conDestino({ id: "e", concepto: "BALERO", _importado: {}, uuid: "x" }, valor, BASE).egreso; assert.equal(destinoDeGasto(uno), valor); for (const otro of ["general", "almacen", "maquina:m1", "cultivo:Chile mirasol", "parcela:p1"]) { const b = conDestino(uno, otro, BASE); assert.equal(b.ok, true, b.dice); assert.equal(destinoDeGasto(b.egreso), otro, `${valor} → ${otro}`); } }
+  assert.equal(destinoDeGasto({ categoria: "insumos" }), "", "el que nadie ha dicho qué fue no tiene destino");
+});
+
+test("una_factura_distinta_a_las_demas_de_su_proveedor_se_dice_aparte_o_se_deja_para_despues", () => {
+  const d = subir(rancho(), { n: 1 }, { n: 2, total: 200 }, { n: 3, total: 30 }), dicho = { [clave(FERTI)]: { destino: "cultivo:Ajo" }, [U(2)]: { destino: "almacen" }, [U(3)]: { destino: "despues" } };
+  const r = meter(d, dicho); assert.deepEqual([r.metidas, r.monto], [2, 1200]); assert.deepEqual(gastos(d).map(e => [e.uuid, destinoDeGasto(e)]).sort(), [[U(1), "cultivo:Ajo"], [U(2), "almacen"]]);
+  assert.deepEqual(lista(d).proveedores[0].facturas.map(f => f.uuid), [U(3)]);
+});
+
+test("como_la_vez_pasada_se_propone_lo_ultimo_que_se_dijo_de_ese_proveedor", () => {
+  const e = (id, fecha, mas) => ({ id, fecha, monto: 1, concepto: "x", categoria: "insumos", rfcEmisor: FERTI.rfc, uuid: `U-${id}`, ...mas });
+  const con = (egresos, mas = {}) => de(lista(subir(rancho({ egresos, ...mas }), { n: 1 }, { n: 2, de: GASO, vende: ["DIESEL"] })), FERTI).propuesto?.valor;
+  assert.equal(con([]), undefined, "la primera vez no hay de dónde");
+  assert.equal(con([e("a", "2026-01-01", { destinoInsumo: "general" }), e("b", "2026-02-01", { parcelaId: "p1" })]), "parcela:p1"); assert.equal(con([e("a", "2026-01-01", { destinoInsumo: "general", clasificadoPor: { fecha: "2026-12-01" } }), e("b", "2026-02-01", { parcelaId: "p1", clasificadoPor: { fecha: "2026-11-01" } })]), "general", "la última vez es cuando se dijo, no la fecha de la factura");
+  assert.equal(con([e("a", "2026-01-01", { destinoInsumo: "general" }), e("b", "2026-02-01", {})]), "general", "lo que nadie ha dicho qué fue no propone nada"); assert.equal(con([e("a", "2026-01-01", { parcelaId: "p9" })]), undefined, "una parcela que ya no se trabaja no se propone"); assert.equal(con([e("a", "2026-01-01", { parcelaId: "p1", cancelado: true })]), undefined);
+  assert.equal(con([{ id: "a", fecha: "2026-01-01", monto: 9, concepto: "Fertilizante", categoria: "servicios", proveedor: "Fertilizantes Inventados" }]), "general", "también lo que alguien capturó a mano con su nombre");
+  // Se mete con sólo tocar «Meter», y se sabe cuántas van así. Escoger «después» le quita la propuesta.
+  const d = subir(rancho({ egresos: [e("a", "2026-01-01", { cultivo: "Ajo", destinoInsumo: "produccion" })] }), { n: 1 }, { n: 2, de: GASO, vende: ["DIESEL"] }), l = lista(d), v = revisarDicho(l, {}); assert.deepEqual([v.nuevas, v.propuestas, v.faltan], [1, 1, 1]); assert.equal(de(l, FERTI).propuesto.fecha, "2026-01-01");
+  assert.equal(revisarDicho(l, { [clave(FERTI)]: { destino: "despues" } }).nuevas, 0); assert.equal(revisarDicho(l, { [clave(FERTI)]: { destino: "general" } }).propuestas, 0, "si la persona escoge, ya no es propuesta"); meter(d, {}); assert.equal(destinoDeGasto(gastos(d).find(x => x.uuid === U(1))), "cultivo:Ajo");
+});
+
+test("el_menu_trae_lo_que_el_rancho_usa_hoy_y_no_las_parcelas_que_ya_no_se_trabajan", () => {
+  const m = menuDeDestinos(BASE); assert.deepEqual(m.sueltas.map(x => x[0]), ["general", "almacen"]); assert.deepEqual(m.grupos.map(g => [g.que, g.opciones.map(o => o[0])]), [["cultivo", ["cultivo:Ajo", "cultivo:Chile mirasol"]], ["parcela", ["parcela:p1"]], ["maquina", ["maquina:m1"]]]);
+  assert.deepEqual(menuDeDestinos({}).grupos, [], "sin catálogos no salen grupos vacíos");
+});
+
+/* ════════════ A CRÉDITO ════════════ */
+test("una_factura_a_credito_no_sale_del_flujo_hasta_que_se_paga", () => {
+  const d = subir(rancho(), { n: 1, metodo: "PPD", total: 10000, fecha: "2026-03-10", folio: "9" }, { n: 50, pagos: [{ fecha: "2026-06-15", de: [[U(1), 10000]] }], fecha: "2026-06-16" });
+  const l = lista(d), f = l.proveedores[0].facturas[0]; assert.equal(l.n, 1, "el comprobante de pago no es una factura por meter"); assert.equal(f.credito, true); assert.deepEqual(f.pagos.map(p => [p.fecha, p.monto]), [["2026-06-15", 10000]]);
+  const r = meter(d, todo); assert.deepEqual([r.fiadas, r.abonos.n, r.abonos.monto], [1, 1, 10000]); const [e] = gastos(d), [c] = deudas(d);
+  assert.deepEqual([e.metodo, e.creditoId, c.egresoId, c.monto, c.fecha, c.estado, c.recibido, c.uuid], ["credito", c.id, e.id, 10000, "2026-03-10", "pagado", "cosas", U(1)]); assert.match(c.condiciones, /Factura A-9/);
+  assert.deepEqual(c.abonos.map(a => [a.fecha, a.monto, a.tipo]), [["2026-06-15", 10000, "dinero"]]);
+  const x = flujoDe(normalizeData(structuredClone(d))); assert.deepEqual(x.meses.map(m => [m.mes, m.egresos]), [["2026-06", 10000]], "el dinero sale el día que se pagó, no el de la factura"); assert.equal(resultadoDe(normalizeData(structuredClone(d)), { desde: "2026-03-01", hasta: "2026-03-31" }).egresos, 10000, "y es costo el día de la factura");
+  assert.deepEqual(d.proveedores.map(p => [p.nombre, p.rfc]), [[FERTI.nombre, FERTI.rfc]], "queda la ficha del proveedor, con su RFC"); assert.equal(bandejaDe(d.eventos).find(b => b.nombre === "50.xml").estado, "incorporado", "y el comprobante de pago sale de la bandeja");
+});
+
+test("lo_que_se_pago_en_partes_se_abona_en_sus_fechas_y_se_sabe_cuanto_falta", () => {
+  const d = subir(rancho(), { n: 1, metodo: "PPD", total: 10000 }, { n: 2, metodo: "PPD", total: 500, fecha: "2026-03-11" }, { n: 50, pagos: [{ fecha: "2026-04-01", de: [[U(1), 4000], [U(2), 500]] }] }, { n: 51, pagos: [{ fecha: "2026-05-01", de: [[U(1), 2500.5]] }] });
+  const r = meter(d, todo); assert.deepEqual([r.metidas, r.fiadas, r.abonos.n, r.abonos.monto], [2, 2, 3, 7000.5]); const c = deudas(d).find(x => x.uuid === U(1)); assert.deepEqual([saldoCredito(c).saldo, c.estado], [3499.5, "activo"]);
+  assert.deepEqual(c.abonos.map(a => [a.fecha, a.monto]), [["2026-04-01", 4000], ["2026-05-01", 2500.5]]); assert.equal(d.proveedores.length, 1, "una sola ficha aunque sean varias facturas"); const ids = deudas(d).flatMap(x => x.abonos.map(a => a.id)); assert.equal(new Set(ids).size, 3);
+});
+
+test("a_credito_sin_comprobante_de_pago_se_pregunta_si_ya_se_pago_y_no_se_adivina", () => {
+  const arma = () => subir(rancho(), { n: 1, metodo: "PPD", total: 800 }, { n: 2, metodo: "PPD", total: 90 }, { n: 3, total: 10 }), d = arma(), l = lista(d), g = l.proveedores[0]; assert.deepEqual([g.sinPago.n, g.sinPago.monto], [2, 890]);
+  const con = (mas, x = {}) => revisarDicho(l, { [clave(FERTI)]: { destino: "general", ...mas }, ...x }); assert.deepEqual([con({}).nuevas, con({}).faltaPago], [1, 2], "la de contado sí entra; las otras esperan la respuesta"); assert.deepEqual([con({ pagadas: true }).nuevas, con({ pagadas: false }).nuevas], [3, 3]);
+  const si = arma(); meter(si, { [clave(FERTI)]: { destino: "general", pagadas: true } }); assert.deepEqual([gastos(si).length, deudas(si).length, gastos(si).some(e => e.metodo === "credito")], [3, 0, false]); assert.equal(flujoDe(normalizeData(si)).egresos, 900, "sí: el dinero salió en su fecha");
+  const no = arma(); meter(no, { [clave(FERTI)]: { destino: "general", pagadas: false } }); assert.deepEqual([gastos(no).length, deudas(no).length, sumarDinero(deudas(no).map(c => saldoCredito(c).saldo))], [3, 2, 890]); assert.equal(flujoDe(normalizeData(no)).egresos, 10, "no: se deben");
+  const una = arma(); meter(una, { [clave(FERTI)]: { destino: "general", pagadas: true }, [U(1)]: { pagada: false } }); assert.deepEqual(deudas(una).map(c => c.uuid), [U(1)], "y una sola se puede decir distinta");
+});
+
+test("los_pagos_que_llegan_despues_se_anotan_una_sola_vez_en_su_deuda", () => {
+  const d = subir(rancho(), { n: 1, metodo: "PPD", total: 1000 }); meter(d, { [clave(FERTI)]: { destino: "general", pagadas: false } }); assert.equal(lista(d).pagos.porAnotar.length, 0);
+  subir(d, { n: 50, pagos: [{ fecha: "2026-05-01", de: [[U(1), 600], [U(99), 70]] }] }); const l = lista(d); assert.deepEqual([l.n, l.pagos.porAnotar.map(p => [p.monto, p.fecha, p.nombre]), l.pagos.sinFactura.n, l.pagos.sinFactura.monto], [0, [[600, "2026-05-01", FERTI.nombre]], 1, 70], "del que no está su factura se dice cuánto es");
+  const r = anotarPagos(l, { ...d, quien: QUIEN, hoy: HOY, cuando: CUANDO, azar: az() }); assert.deepEqual([r.ok, r.n, r.monto], [true, 1, 600]); guarda(d, r); assert.equal(saldoCredito(deudas(d)[0]).saldo, 400); assert.equal(bandejaDe(d.eventos).find(b => b.nombre === "50.xml").estado, "incorporado");
+  assert.equal(lista(d).pagos.porAnotar.length, 0); assert.equal(anotarPagos(lista(d), { ...d, quien: QUIEN, hoy: HOY, cuando: CUANDO }).ok, false, "otra vez no hay nada que anotar");
+  // El que alguien canceló a mano no se vuelve a meter solo.
+  d.creditos = d.creditos.map(c => ({ ...c, abonos: c.abonos.map(a => marcarCancelado(a, { motivo: "no era", quien: "X" })) })); assert.equal(lista(d).pagos.porAnotar.length, 0);
+});
+
+test("un_pago_que_ya_se_abono_a_mano_o_que_no_cabe_en_la_deuda_no_se_anota_otra_vez", () => {
+  const credito = (abonos, monto = 1000) => ({ id: "cr1", concepto: "Urea", proveedor: "Fertilizantes", monto, fecha: "2026-03-10", abonos, estado: "activo", recibido: "cosas", formaPago: "dinero", egresoId: "e1" }), egreso = { id: "e1", fecha: "2026-03-10", monto: 1000, uuid: U(1), metodo: "credito", creditoId: "cr1", concepto: "Urea", categoria: "otro" };
+  const con = (abonos, monto) => lista(subir(rancho({ egresos: [egreso], creditos: [credito(abonos, monto)] }), { n: 50, pagos: [{ fecha: "2026-05-01", de: [[U(1), 600]] }] })).pagos;
+  assert.equal(con([]).porAnotar.length, 1); assert.equal(con([{ id: "a", fecha: "2026-05-04", monto: 600 }]).porAnotar.length, 0, "mismo importe, a tres días: es el mismo"); assert.equal(con([{ id: "a", fecha: "2026-07-04", monto: 600 }]).porAnotar.length, 0, "y éste ya no cabe: se deben 400"); assert.equal(con([{ id: "a", fecha: "2026-07-04", monto: 600 }]).noCaben.length, 1); assert.equal(con([{ id: "a", fecha: "2026-07-04", monto: 300 }]).porAnotar.length, 1);
+  // De un gasto que se capturó como pagado, su comprobante no vuelve a sacar el dinero.
+  const pagado = lista(subir(rancho({ egresos: [{ ...egreso, metodo: "transferencia", creditoId: undefined }] }), { n: 50, pagos: [{ fecha: "2026-05-01", de: [[U(1), 600]] }] })).pagos; assert.deepEqual([pagado.porAnotar.length, pagado.sinFactura.n], [0, 0]);
+});
+
+/* ════════════ NADA DOS VECES ════════════ */
+test("la_misma_factura_no_entra_dos_veces_aunque_venga_en_dos_archivos_o_ya_este_en_un_gasto", () => {
+  const d = subir(rancho({ egresos: [{ id: "e9", fecha: "2026-03-01", monto: 70, concepto: "x", categoria: "otro", uuid: U(7).toLowerCase() }] }), { n: 1 }, { n: 1, archivo: "la misma otra vez.xml" }, { n: 7, total: 70 });
+  assert.equal(lista(d).n, 1, "una por folio fiscal, y la que ya está en un gasto no sale"); const r = meter(d, todo); assert.equal(r.metidas, 1); assert.equal(gastos(d).filter(e => String(e.uuid).toUpperCase() === U(1)).length, 1);
+  assert.ok(bandejaDe(d.eventos).filter(x => x.cfdi.uuid === U(1)).every(x => x.estado === "incorporado"), "los dos archivos salen de la bandeja");
+  // Dos teléfonos sin señal: el mismo identificador, así que al juntarse queda una.
+  const a = subir(rancho(), { n: 1, metodo: "PPD" }, { n: 50, pagos: [{ fecha: "2026-04-01", de: [[U(1), 1000]] }] }), r1 = meterFacturas(lista(a), todo, { ...a, quien: QUIEN, hoy: HOY, cuando: CUANDO, azar: 0.1 }), r2 = meterFacturas(lista(a), todo, { ...a, quien: { ...QUIEN, id: "u2" }, hoy: HOY, cuando: "2026-12-24T19:00:00.000Z", azar: 0.9 }), ids = (r) => [...r.ops.map(o => o.item.id), ...r.eventos.map(e => e.id)];
+  assert.deepEqual(ids(r1), ids(r2)); assert.equal(new Set(ids(r1)).size, ids(r1).length);
+});
+
+test("la_que_ya_estaba_capturada_sin_folio_se_liga_a_ese_gasto_y_no_se_crea_otro", () => {
+  const aMano = { id: "e1", fecha: "2026-03-12", monto: 1000, concepto: "Fertilizantes para el ajo", categoria: "insumos", destinoInsumo: "produccion", cultivo: "Ajo" }, d = subir(rancho({ egresos: [aMano] }), { n: 1 }, { n: 2, total: 40 }), l = lista(d), f = l.proveedores[0].facturas.find(x => x.uuid === U(1));
+  assert.deepEqual([f.parecida.de, f.parecida.id, f.parecida.seguro], ["gasto", "e1", true]); assert.match(f.parecida.criterio, /mismo importe al centavo · 2 días de diferencia · el nombre coincide/);
+  const v = revisarDicho(l, {}); assert.deepEqual([v.nuevas, v.ligar], [0, 1], "de entrada se propone ligarla, sin pedir para qué fue: el gasto ya lo dice");
+  const r = meter(d, {}); assert.deepEqual([r.metidas, r.ligadas], [0, 1]); assert.equal(gastos(d).length, 1); const [e] = gastos(d); assert.deepEqual({ ...e, uuid: 0, rfcEmisor: 0, aNombreDe: 0, tieneComprobanteFiscal: 0, ligadoAlSat: 0 }, { ...aMano, uuid: 0, rfcEmisor: 0, aNombreDe: 0, tieneComprobanteFiscal: 0, ligadoAlSat: 0 }, "sólo se le anota su factura"); assert.equal(e.uuid, U(1));
+  assert.equal(bandejaDe(d.eventos).find(x => x.nombre === "1.xml").estado, "incorporado"); assert.deepEqual(lista(d).proveedores[0].facturas.map(x => x.uuid), [U(2)]);
+  // Si la persona dice que es otra compra, entra aparte.
+  const o = subir(rancho({ egresos: [aMano] }), { n: 1 }); meter(o, { [clave(FERTI)]: { destino: "general", mismas: false } }); assert.deepEqual([gastos(o).length, gastos(o).find(x => x.id === "e1").uuid], [2, undefined]);
+  // Uno que nadie había dicho qué fue toma la respuesta de su proveedor: si no, seguiría sin contar en los costos.
+  const s = subir(rancho({ egresos: [{ id: "e1", fecha: "2026-03-12", monto: 1000, concepto: "Fertilizantes", categoria: "insumos" }] }), { n: 1 }); meter(s, { [clave(FERTI)]: { destino: "cultivo:Ajo" } }); assert.deepEqual([gastos(s).length, destinoDeGasto(gastos(s)[0]), gastos(s)[0].monto], [1, "cultivo:Ajo", 1000]);
+});
+
+test("si_cuadra_con_varios_gastos_o_el_nombre_no_coincide_la_app_pregunta_y_no_escoge", () => {
+  const g = (id, fecha, concepto) => ({ id, fecha, monto: 1000, concepto, categoria: "servicios" }), dos = subir(rancho({ egresos: [g("e1", "2026-03-09", "Fertilizantes"), g("e2", "2026-03-12", "Fertilizantes")] }), { n: 1 }), l = lista(dos), f = l.proveedores[0].facturas[0];
+  assert.deepEqual([f.candidatos.length, f.parecida.id, f.parecida.seguro], [2, "e1", false]); const v = revisarDicho(l, { [clave(FERTI)]: { destino: "general" } }); assert.deepEqual([v.nuevas, v.ligar, v.faltaParecida], [0, 0, 1], "aunque ya se dijo para qué fue, falta decir si es la misma");
+  meter(dos, { [clave(FERTI)]: { destino: "general" }, [U(1)]: { es: "e2" } }); assert.deepEqual(gastos(dos).map(e => [e.id, e.uuid]), [["e1", undefined], ["e2", U(1)]], "se liga al que la persona escogió");
+  const otro = subir(rancho({ egresos: [g("e1", "2026-03-09", "Luz del pozo")] }), { n: 1 }); assert.deepEqual([lista(otro).proveedores[0].facturas[0].parecida.seguro, revisarDicho(lista(otro), {}).faltaParecida], [false, 1]); meter(otro, { [clave(FERTI)]: { mismas: true } }); assert.deepEqual([gastos(otro).length, gastos(otro)[0].uuid], [1, U(1)]);
+  // A más de siete días, o por un centavo de diferencia, es otra compra.
+  for (const e of [g("e1", "2026-03-18", "Fertilizantes"), { ...g("e1", "2026-03-10", "Fertilizantes"), monto: 1000.01 }]) assert.equal(lista(subir(rancho({ egresos: [e] }), { n: 1 })).proveedores[0].facturas[0].parecida, null);
+});
+
+test("un_gasto_capturado_tapa_una_sola_factura_aunque_haya_varias_iguales", () => {
+  const d = subir(rancho({ egresos: [{ id: "e1", fecha: "2026-03-11", monto: 1000, concepto: "Fertilizantes", categoria: "servicios" }] }), { n: 1, fecha: "2026-03-07" }, { n: 2, fecha: "2026-03-11" }, { n: 3, fecha: "2026-03-13" }), fs = lista(d).proveedores[0].facturas;
+  assert.deepEqual(fs.map(f => [f.uuid, f.parecida?.id]).sort(), [[U(1), undefined], [U(2), "e1"], [U(3), undefined]], "la más cercana en fecha"); assert.equal(fs.find(f => f.uuid === U(2)).parecida.seguro, false, "cuadra con tres: se pregunta");
+  const r = meter(d, { [clave(FERTI)]: { destino: "general", mismas: true } }); assert.deepEqual([r.metidas, r.ligadas, gastos(d).length], [2, 1, 3]);
+  // Y si por error se le dice a dos facturas el mismo gasto, la segunda no entra y se dice.
+  const x = subir(rancho({ egresos: [{ id: "e1", fecha: "2026-03-11", monto: 1000, concepto: "Fertilizantes", categoria: "servicios" }] }), { n: 1 }, { n: 2, fecha: "2026-03-11" }), rr = meter(x, { [clave(FERTI)]: { destino: "general" }, [U(1)]: { es: "e1" }, [U(2)]: { es: "e1" } }); assert.deepEqual([rr.ligadas, rr.noEntraron.length], [1, 1]); assert.match(rr.noEntraron[0].dice, /ya se ligó a otra/);
+});
+
+test("lo_que_parece_pagado_de_la_caja_de_la_raya_se_avisa_y_no_entra_hasta_que_se_diga", () => {
+  const cajaRaya = { gastos: [{ llave: "c1", fecha: "2026-03-14", monto: 485, concepto: "DE GAS PARA MONTACARGAS" }, { llave: "c2", fecha: "2026-03-30", monto: 1000, concepto: "OTRA COSA" }] }, arma = () => subir(rancho({ cajaRaya }), { n: 1, total: 485 }, { n: 2, total: 1000 }), d = arma(), l = lista(d), f = l.proveedores[0].facturas.find(x => x.uuid === U(1));
+  assert.deepEqual([f.parecida.de, f.parecida.que, f.parecida.fecha], ["caja_raya", "DE GAS PARA MONTACARGAS", "2026-03-14"]); assert.equal(l.proveedores[0].facturas.find(x => x.uuid === U(2)).parecida, null, "a veinte días es otra");
+  const dicho = { [clave(FERTI)]: { destino: "general" } }; assert.deepEqual([revisarDicho(l, dicho).nuevas, revisarDicho(l, dicho).faltaParecida], [1, 1]);
+  const r = meter(d, { ...dicho, [U(1)]: { es: "misma" } }); assert.deepEqual([r.metidas, r.yaContadas, gastos(d).length], [1, 1, 1]); const doc = bandejaDe(d.eventos).find(x => x.nombre === "1.xml"); assert.equal(doc.estado, "descartado"); assert.match(doc.motivo, /Ya está contada en la caja de la raya: DE GAS PARA MONTACARGAS/);
+  const o = arma(); meter(o, { [clave(FERTI)]: { destino: "general", mismas: false } }); assert.equal(gastos(o).length, 2, "si es otra compra, entra");
+  // Lo mismo una compra que capturó alguien del rancho, o una entrada al almacén con su costo: ese dinero ya cuenta por su lado.
+  const c = lista(subir(rancho({ compras: [{ id: "k1", fecha: "2026-03-11", monto: 1000, estado: "aprobada", descripcion: "Alambre" }], entradas_inv: [{ id: "n1", fecha: "2026-03-10", costo_total: 40, concepto: "Clavo", cantidad: 1 }, { id: "n2", fecha: "2026-03-10", costo_total: 30, yaEsEgreso: true, egresoId: "z" }] }), { n: 1 }, { n: 2, total: 40 }, { n: 3, total: 30 })).proveedores[0].facturas;
+  assert.deepEqual(c.map(x => [x.uuid, x.parecida?.de]).sort(), [[U(1), "compra"], [U(2), "entrada"], [U(3), undefined]]);
+});
+
+test("si_se_cancela_el_gasto_la_factura_vuelve_a_salir_y_su_deuda_no_se_paga_dos_veces", () => {
+  const d = subir(rancho(), { n: 1, metodo: "PPD", total: 1000 }, { n: 50, pagos: [{ fecha: "2026-05-01", de: [[U(1), 600]] }] }, { n: 2 }); meter(d, todo);
+  // En Finanzas alguien cancela los dos gastos: la deuda con abonos se queda viva (`loQueVaConEl`), la otra factura ni tenía.
+  d.egresos = d.egresos.map(e => marcarCancelado(e, { motivo: "me equivoqué", quien: "X" })); const l = lista(d); assert.equal(l.n, 2); assert.deepEqual(l.proveedores[0].facturas.map(f => [f.uuid, f.cancelado, f.historico]), [[U(1), "me equivoqué", false], [U(2), "me equivoqué", false]]);
+  meter(d, todo); assert.equal(d.egresos.length, 4, "lo cancelado se queda, tachado, y nace otro"); assert.equal(gastos(d).length, 2); assert.equal(deudas(d).length, 1, "la misma deuda"); assert.equal(deudas(d)[0].egresoId, gastos(d).find(e => e.uuid === U(1)).id); assert.equal(flujoDe(normalizeData(structuredClone(d))).egresos, 1600, "600 del abono y 1,000 de la de contado");
+});
+
+/* ════════════ LO QUE NO ENTRA ════════════ */
+test("lo_que_no_es_del_rancho_se_descarta_con_su_motivo_y_se_puede_regresar", () => {
+  const d = subir(rancho(), { n: 1, de: FERRE }, { n: 2, de: FERRE, total: 5, alHistorico: true }, { n: 3 }), r = meter(d, { [clave(FERRE)]: { destino: "ajena" } }); assert.deepEqual([r.metidas, r.descartadas, gastos(d).length], [0, 2, 0]);
+  const docs = () => bandejaDe(d.eventos).filter(x => x.cfdi.emisor.rfc === FERRE.rfc); assert.deepEqual(docs().map(x => [x.estado, x.motivo]), [["descartado", MOTIVO_AJENA], ["descartado", MOTIVO_AJENA]]); const l = lista(d); assert.deepEqual(l.proveedores.map(g => g.rfc), [FERTI.rfc]); assert.deepEqual(l.descartadas.map(g => [g.nombre, g.n, g.monto]), [[FERRE.nombre, 2, 1005]]);
+  const v = regresarDescartadas(l.descartadas[0].facturas, { ...d, quien: QUIEN, cuando: CUANDO }); guarda(d, v); assert.equal(lista(d).n, 3); assert.equal(meter(d, { [clave(FERRE)]: { destino: "ajena" } }).descartadas, 2, "y se puede volver a decir"); assert.equal(lista(d).n, 1);
+});
+
+test("a_nombre_de_otro_rfc_va_aparte_y_sin_proponer", () => {
+  const ya = { id: "e", fecha: "2026-01-01", monto: 1, concepto: "x", categoria: "servicios", rfcEmisor: FERTI.rfc, uuid: "u" }, d = subir(rancho({ egresos: [ya] }), { n: 1 }, { n: 2, a: AJENO, total: 300 }), l = lista(d);
+  assert.deepEqual([l.n, l.proveedores[0].n, l.aparte.map(g => [g.nombre, g.n, g.monto, g.propuesto, g.aNombreDe])], [1, 1, [[FERTI.nombre, 1, 300, null, ["RANCHO DE PRUEBA"]]]]); assert.equal(revisarDicho(l, {}).nuevas, 1, "la propuesta es sólo para las suyas");
+  meter(d, { [l.aparte[0].clave]: { destino: "general" } }); assert.deepEqual(gastos(d).map(e => e.aNombreDe).filter(Boolean).sort(), [RANCHO, AJENO].sort(), "si alguien dice que sí es del rancho, entra y dice a nombre de quién está");
+});
+
+test("lo_que_un_titular_le_factura_a_otro_no_es_un_gasto_del_rancho", () => {
+  const d = subir(rancho(), { n: 1, de: { rfc: OTRO_TITULAR, nombre: "TITULAR DOS" }, total: 4000 }), l = lista(d); assert.equal(l.n, 0); assert.deepEqual([l.fuera.entreTitulares.n, l.fuera.entreTitulares.monto], [1, 4000]);
+});
+
+test("las_notas_de_credito_los_dolares_lo_que_emitio_el_rancho_y_la_nomina_no_entran_y_se_dice_cuantas", () => {
+  const d = subir(rancho(), { n: 1, tipo: "E", total: 100 }, { n: 2, moneda: "USD", total: 50 }, { n: 3, de: { rfc: RANCHO, nombre: "TITULAR UNO" }, a: AJENO, total: 9000 }, { n: 4, tipo: "N", de: { rfc: RANCHO, nombre: "TITULAR UNO" }, a: "PEIN900101AB1", total: 2000 }, { n: 5, tipo: "T", total: 0 }, { n: 6, total: 0 }), l = lista(d), f = l.fuera;
+  assert.equal(l.n, 0); assert.deepEqual([f.notas.n, f.notas.monto, f.otraMoneda.n, f.otraMoneda.por, f.emitidas.n, f.emitidas.monto, f.nomina.n, f.nomina.monto, f.otros.n], [1, 100, 1, { USD: 50 }, 1, 9000, 1, 2000, 2]);
+});
+
+test("sin_saber_los_rfc_del_rancho_se_dice_y_todas_se_toman_como_recibidas", () => { const d = subir(rancho({ titulares: [] }), { n: 1 }), l = lista(d); assert.deepEqual([l.sinTitulares, l.n], [true, 1]); });
+
+test("lo_que_se_leyo_con_una_version_anterior_se_ofrece_leer_otra_vez", () => {
+  const d = subir(rancho(), { n: 1 }, { n: 50, pagos: [{ fecha: "2026-05-01", de: [[U(1), 1000]] }] }); d.eventos = d.eventos.map(e => { if (e.tipo !== "doc_leido") return e; const { pagos: _p, ...cfdi } = e.datos.cfdi; return { ...e, datos: { ...e.datos, cfdi: e.datos.cfdi.uuid === U(1) ? undefined : cfdi } }; });
+  const l = lista(d); assert.deepEqual(l.porReleer.map(x => x.nombre).sort(), ["1.xml", "50.xml"]); assert.equal(l.n, 0);
+});
+
+/* ════════════ LAS CUENTAS ════════════ */
+// Lo que dice cada cuenta de la app con esos datos, y que todas digan lo mismo.
+function cuentas(d) {
+  const x = normalizeData(structuredClone(d)), r = resultadoDe(x), f = flujoDe(x), t = totalesDe(listaDeMovimientos({ dinero: dineroDe(x).movs, data: x }));
+  assert.equal(costoDe(x, { desde: "2000-01-01", hasta: "2100-01-01" }).rancho, r.egresos, "el cierre y Resultados dicen el mismo costo"); assert.equal(t.salio, f.egresos, "Movimientos suma el flujo"); const ids = dineroDe(x).movs.map(m => m.id); assert.equal(new Set(ids).size, ids.length, "nada sale dos veces");
+  const ciclos = {}; for (const c of registrosDe(x)) if (c.tipo === "costo") ciclos[c.cultivo || c.parcelaId || "?"] = sumarDinero(ciclos[c.cultivo || c.parcelaId || "?"] || 0, c.monto);
+  return { costo: r.egresos, sale: f.egresos, almacen: r.inventario.comprado, porClasificar: r.porClasificar.n, debe: sumarDinero(deudas(x).map(c => saldoCredito(c).saldo)), ciclos, maquina: r.lineas.find(l => l.clave === "vehiculos").monto, meses: Object.fromEntries(f.meses.map(m => [m.mes, m.egresos])) };
+}
+test("meter_un_lote_mueve_resultados_flujo_ciclos_y_deudas_lo_que_deben_y_meterlo_otra_vez_no_mueve_nada", () => {
+  const LOTE = [{ n: 1, total: 1000.1, fecha: "2026-01-10" }, { n: 2, total: 5000, fecha: "2026-02-10", metodo: "PPD" }, { n: 3, total: 700, fecha: "2026-02-11", metodo: "PPD" }, { n: 4, total: 300.05, fecha: "2026-03-01", de: GASO, vende: ["DIESEL"] }, { n: 5, total: 2000, fecha: "2025-12-15", de: LUZ, vende: ["ENERGIA ELECTRICA"] }, { n: 6, total: 450, fecha: "2026-04-01", de: FERRE, vende: ["BALERO"] }, { n: 7, total: 80, fecha: "2026-04-02", vende: ["DAP"] },
+    { n: 1, archivo: "repetida.xml", total: 1000.1, fecha: "2026-01-10" }, { n: 8, total: 999, a: AJENO }, { n: 9, total: 111, tipo: "E" }, { n: 10, total: 60, fecha: "2026-05-05", de: GASO, vende: ["DIESEL"] }, { n: 50, pagos: [{ fecha: "2026-06-20", de: [[U(2), 5000]] }] }];
+  const d = subir(rancho({ egresos: [{ id: "e0", fecha: "2026-05-06", monto: 60, concepto: "Gasolinera", categoria: "insumos", destinoInsumo: "general" }] }), ...LOTE), antes = cuentas(d); assert.deepEqual([antes.costo, antes.sale], [60, 60]);
+  const dicho = { ...todo, [clave(FERTI)]: { destino: "cultivo:Ajo", pagadas: false }, [U(7)]: { destino: "almacen" } }, r = meter(d, dicho); assert.deepEqual([r.metidas, r.ligadas, r.fiadas, r.abonos.n, r.noEntraron], [7, 1, 2, 1, []]);
+  const luego = cuentas(d);
+  assert.deepEqual(luego, { costo: sumarDinero(60, 1000.1, 5000, 700, 300.05, 2000, 450), sale: sumarDinero(60, 1000.1, 5000, 300.05, 2000, 450, 80), almacen: 80, porClasificar: 0, debe: 700, ciclos: { Ajo: 6700.1, p1: 2000 }, maquina: 450, meses: { "2025-12": 2000, "2026-01": 1000.1, "2026-03": 300.05, "2026-04": 530, "2026-05": 60, "2026-06": 5000 } });
+  // Otra vez: no hay nada que meter, ni aunque se suban los mismos archivos con otro nombre.
+  assert.equal(meter(d, dicho).ok, false); subir(d, ...LOTE.map(x => ({ ...x, archivo: `otra vez ${x.n} ${x.archivo || ""}.xml` }))); const r2 = meter(d, dicho); assert.equal(r2.metidas || 0, 0); assert.equal(anotarPagos(lista(d), { ...d, quien: QUIEN, hoy: HOY, cuando: CUANDO }).ok, false); assert.deepEqual(cuentas(d), luego);
+  assert.match(dichoDeLoMetido(r), /7 facturas por \$9,530\.15/); assert.match(dichoDeLoMetido(r), /1 ya estaba capturada/); assert.match(dichoDeLoMetido(r), /2 a crédito/);
+});
+
+/* ════════════ CORREGIR LO YA METIDO ════════════ */
+test("cambiar_de_destino_lo_ya_metido_no_toca_importe_ni_fecha", () => {
+  const d = subir(rancho(), { n: 1, metodo: "PPD", total: 1000 }, { n: 2, total: 200, fecha: "2026-07-01" }, { n: 3, de: GASO, total: 9999, vende: ["DIESEL"] }), antes = (meter(d, { ...todo, [clave(FERTI)]: { destino: "almacen", pagadas: false } }), cuentas(d));
+  const ya = () => facturasMetidas(d), g = ya().find(x => x.rfc === FERTI.rfc); assert.deepEqual(ya().map(x => [x.rfc, x.n, x.monto, x.valor]), [[GASO.rfc, 1, 9999, "general"], [FERTI.rfc, 2, 1200, "almacen"]]);
+  const foto = () => gastos(d).filter(e => e.rfcEmisor === FERTI.rfc).map(e => [e.id, e.monto, e.fecha, e.uuid, e.metodo, e.creditoId]).sort(), era = foto(), r = cambiarDestino(g.gastos, "cultivo:Chile mirasol", { ...d, quien: QUIEN, hoy: HOY }); assert.deepEqual([r.ok, r.n, r.ops.every(o => o.tipo === "upd" && o.sec === "egresos")], [true, 2, true]); guarda(d, r);
+  assert.deepEqual(foto(), era); const c = cuentas(d); assert.deepEqual([c.costo, c.sale, c.debe, c.almacen], [sumarDinero(antes.costo, 1200), antes.sale, antes.debe, 0], "ya es costo; el dinero y lo que se debe, igual"); assert.equal(c.ciclos.Chile, 1200, "los ciclos juntan todo el chile");
+  assert.equal(cambiarDestino(ya().find(x => x.rfc === FERTI.rfc).gastos, "cultivo:Chile mirasol", { ...d, quien: QUIEN, hoy: HOY }).n, 0, "decir lo mismo no escribe nada"); assert.equal(de(lista(subir(d, { n: 9 })), FERTI).propuesto.valor, "cultivo:Chile mirasol", "y la siguiente se propone como quedó");
+  // Uno distinto entre varios: se dice que hay de varios, y no se escoge ninguno.
+  guarda(d, cambiarDestino([gastos(d).find(e => e.uuid === U(2))], "general", { ...d, quien: QUIEN, hoy: HOY })); const m = ya().find(x => x.rfc === FERTI.rfc); assert.equal(m.valor, ""); assert.deepEqual(m.destinos.map(x => [x.valor, x.n, x.monto]), [["cultivo:Chile mirasol", 1, 1000], ["general", 1, 200]]);
+});
+
+test("lo_que_ya_tiene_su_entrada_en_el_almacen_o_nacio_en_otra_pantalla_no_se_cambia_desde_aqui", () => {
+  const e = (id, mas) => ({ id, fecha: "2026-03-01", monto: 10, concepto: "Urea", categoria: "insumos", destinoInsumo: "inventario", rfcEmisor: FERTI.rfc, proveedor: FERTI.nombre, uuid: `U-${id}`, ...mas }), d = rancho({ egresos: [e("a"), e("b"), e("c", { entradaInvId: "n2" }), e("k", { cajachicaId: "x" })], entradas_inv: [{ id: "n1", egresoId: "b", yaEsEgreso: true }] });
+  const [g] = facturasMetidas(d); assert.deepEqual([g.n, g.fijas], [4, 3]); const r = cambiarDestino(g.gastos, "general", { ...d, quien: QUIEN, hoy: HOY }); assert.deepEqual([r.n, r.ops.map(o => o.item.id), r.fijas], [1, ["a"], 3]); assert.match(r.dice, /3 no se cambiaron/);
+});
+
+test("ya_metidas_que_no_son_del_rancho_se_cancelan_con_su_deuda_y_su_factura_se_descarta", () => {
+  const d = subir(rancho(), { n: 1, metodo: "PPD", total: 1000, de: FERRE }, { n: 50, de: FERRE, pagos: [{ fecha: "2026-05-01", de: [[U(1), 600]] }] }, { n: 2, de: FERRE, total: 50 }, { n: 3 }); meter(d, { [clave(FERRE)]: { destino: "general" }, [clave(FERTI)]: { destino: "general" } }); assert.equal(cuentas(d).sale, 1650);
+  const g = facturasMetidas(d).find(x => x.rfc === FERRE.rfc), r = noSonDelRancho(g.gastos, { ...d, documentos: bandejaDe(d.eventos), quien: QUIEN, hoy: HOY, cuando: "2026-12-24T20:00:00.000Z", azar: az() }); assert.equal(r.ok, true, r.dice); guarda(d, r);
+  assert.equal(d.egresos.length, 3, "nada se borra"); assert.ok(d.egresos.filter(e => e.rfcEmisor === FERRE.rfc).every(e => e.cancelado && e.motivoCancelacion === MOTIVO_AJENA && e.canceladoPor === "Administración")); assert.equal(deudas(d).length, 0); const c = cuentas(d); assert.deepEqual([c.costo, c.sale, c.debe], [1000, 1000, 0]);
+  assert.deepEqual(r.bitacora.map(b => [b.sec, b.motivo]).sort(), [["creditos", `Se canceló su gasto: ${MOTIVO_AJENA}`], ["egresos", MOTIVO_AJENA], ["egresos", MOTIVO_AJENA]]); assert.equal(lista(d).n, 0, "y no se vuelve a ofrecer"); assert.deepEqual(lista(d).pagos.porAnotar, []);
+  // Si alguien abonó a mano a esa deuda, ahí hay dinero que otra persona anotó: se queda y se dice.
+  const m = subir(rancho(), { n: 1, metodo: "PPD", total: 1000 }); meter(m, { [clave(FERTI)]: { destino: "general", pagadas: false } }); m.creditos = m.creditos.map(x => ({ ...x, abonos: [{ id: "ab-a-mano", fecha: "2026-05-01", monto: 10 }] })); const rm = noSonDelRancho(facturasMetidas(m)[0].gastos, { ...m, documentos: bandejaDe(m.eventos), quien: QUIEN, hoy: HOY, cuando: CUANDO }); assert.equal(rm.quedan.length, 1); guarda(m, rm); assert.deepEqual([gastos(m).length, deudas(m).length], [0, 1]);
+});
+
+/* ════════════ QUE NO SE TRABE ════════════ */
+test("con_cuatrocientas_facturas_y_tres_mil_gastos_la_lista_se_arma_de_un_paso_y_no_renglon_por_renglon", () => {
+  const documentos = Array.from({ length: 400 }, (_, i) => ({ id: `doc-${i}`, nombre: `${i}.xml`, formato: "xml", estado: "propuesto", cfdi: { uuid: U(i), tipo: "ingreso", clase: "cfdi_gasto", fecha: `2026-${String(1 + (i % 12)).padStart(2, "0")}-10`, total: 100 + (i % 50), moneda: "MXN", metodoPago: i % 5 ? "PUE" : "PPD", formaPago: "03", emisor: { rfc: `PRV0101${String(i % 60).padStart(2, "0")}AA1`, nombre: `PROVEEDOR ${i % 60}` }, receptor: { rfc: RANCHO, nombre: "R" }, concepto: `COSA ${i % 7} · FLETE` } }));
+  let vistos = 0; const egresos = Array.from({ length: 3000 }, (_, i) => { const e = { id: `e${i}`, fecha: "2026-06-01", concepto: `Gasto ${i}`, categoria: "otro", proveedor: `PROVEEDOR ${i % 200}` }; Object.defineProperty(e, "monto", { enumerable: true, get() { vistos++; return 5000 + i; } }); return e; });
+  const l = facturasPorMeter({ ...rancho(), egresos, documentos }); assert.equal(l.n, 400); assert.ok(vistos < 3000 * 8, `se leyeron ${vistos} importes: es por lista, no por factura (serían más de un millón)`);
+  const t0 = performance.now(); for (let i = 0; i < 20; i++) revisarDicho(l, { [l.proveedores[0].clave]: { destino: "general" } }); assert.ok(performance.now() - t0 < 1500, "contestar un menú no vuelve a buscar nada");
+});
+
+test("lo_dicho_de_una_factura_manda_sobre_lo_de_su_proveedor", () => {
+  const f = { uuid: U(1), credito: false, pagos: [], parecida: null, total: 10 }, g = { clave: "g", propuesto: { valor: "general" }, facturas: [f] };
+  assert.deepEqual([loDicho(f, g, {}).destino, loDicho(f, g, { g: { destino: "almacen" } }).destino, loDicho(f, g, { g: { destino: "almacen" }, [U(1)]: { destino: "cultivo:Ajo" } }).destino], ["general", "almacen", "cultivo:Ajo"]);
+  assert.equal(loDicho(f, { ...g, propuesto: null }, {}).falta, "destino"); assert.equal(loDicho(f, g, { g: { destino: "despues" } }).falta, "despues"); assert.equal(claseDeInsumo({ categoria: "insumos", destinoInsumo: "general" }), "general");
+});

@@ -269,3 +269,51 @@ test("un_documento_descartado_se_vuelve_a_abrir_si_alguien_lo_lee_otra_vez", asy
   evs.push(ev(T_DOC.leido, "2026-12-17T07:00:00Z", { docId: "doc-1", estado: "propuesto" }));
   assert.equal(bandejaDe(evs)[0].estado, "propuesto");
 });
+
+/* ════════════ EL COMPROBANTE DE PAGO DE UNA FACTURA A CRÉDITO (24 dic) ════════════ */
+import { resumenCfdi, gastoDeFactura } from "./importacion.js";
+const FA = "aaaaaaaa-1111-4000-8000-000000000001", FB = "AAAAAAAA-1111-4000-8000-000000000002", FC = "AAAAAAAA-1111-4000-8000-000000000003";
+const pagoXml = (dentro, mas = "") => `<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:pago20="http://www.sat.gob.mx/Pagos20" Version="4.0" Fecha="2026-04-02T09:00:00" SubTotal="0" Moneda="XXX" Total="0" TipoDeComprobante="P"${mas}>
+  <cfdi:Emisor Rfc="FIN010101AA1" Nombre="FERTILIZANTES INVENTADOS"/><cfdi:Receptor Rfc="XAXX010101000" Nombre="RANCHO DE PRUEBA"/>
+  <cfdi:Conceptos><cfdi:Concepto ClaveProdServ="84111506" Cantidad="1" Descripcion="Pago" ValorUnitario="0" Importe="0"/></cfdi:Conceptos>
+  <cfdi:Complemento><pago20:Pagos Version="2.0"><pago20:Totales MontoTotalPagos="9000.00"/>${dentro}</pago20:Pagos><tfd:TimbreFiscalDigital UUID="BBBBBBBB-1111-4000-8000-000000000009"/></cfdi:Complemento></cfdi:Comprobante>`;
+
+test("un_comprobante_de_pago_dice_que_dia_se_pago_y_cuanto_de_cual_factura", () => {
+  // Dos pagos en el mismo comprobante: uno a dos facturas y otro a una. Cada importe es de SU factura y lleva la fecha de SU pago.
+  const c = leerCfdi(pagoXml(`<pago20:Pago FechaPago="2026-03-15T12:00:00" FormaDePagoP="03" MonedaP="MXN" Monto="7000.00">
+      <pago20:DoctoRelacionado IdDocumento="${FA}" MonedaDR="MXN" NumParcialidad="1" ImpSaldoAnt="10000.00" ImpPagado="4000.00" ImpSaldoInsoluto="6000.00"><pago20:ImpuestosDR/></pago20:DoctoRelacionado>
+      <pago20:DoctoRelacionado IdDocumento="${FB}" MonedaDR="MXN" NumParcialidad="1" ImpSaldoAnt="3000.00" ImpPagado="3000.00" ImpSaldoInsoluto="0"/><pago20:ImpuestosP/></pago20:Pago>
+    <pago20:Pago FechaPago="2026-04-01T12:00:00" FormaDePagoP="03" MonedaP="MXN" Monto="2000.00"><pago20:DoctoRelacionado IdDocumento="${FC}" MonedaDR="MXN" NumParcialidad="2" ImpSaldoAnt="2000" ImpPagado="2,000.00" ImpSaldoInsoluto="0"/></pago20:Pago>`));
+  assert.equal(c.tipo, "pago"); assert.equal(c.pagos.length, 3);
+  assert.deepEqual(c.pagos.map(p => [p.uuid, p.fecha, p.monto, p.moneda, p.parcialidad]), [[FA.toUpperCase(), "2026-03-15", 4000, "MXN", 1], [FB, "2026-03-15", 3000, "MXN", 1], [FC, "2026-04-01", 2000, "MXN", 2]]);
+  // …y eso es lo que se guarda en la bandeja, para que cualquier teléfono lo sepa sin volver a abrir el archivo.
+  assert.deepEqual(resumenCfdi(c).pagos, c.pagos);
+  assert.equal("pagos" in resumenCfdi(leerCfdi(XML())), false, "una factura normal no lo trae");
+});
+
+test("de_un_comprobante_de_pago_lo_que_no_dice_no_se_inventa", () => {
+  // La versión anterior (1.0) deja callar lo pagado si es una sola factura: es el importe del pago.
+  const uno = leerCfdi(pagoXml(`<pago10:Pago FechaPago="2026-03-15T12:00:00" MonedaP="MXN" Monto="500.50"><pago10:DoctoRelacionado IdDocumento="${FA}" MonedaDR="MXN" MetodoDePagoDR="PPD"/></pago10:Pago>`));
+  assert.deepEqual(uno.pagos.map(p => [p.uuid, p.monto]), [[FA.toUpperCase(), 500.5]]);
+  const dos = leerCfdi(pagoXml(`<pago10:Pago FechaPago="2026-03-15T12:00:00" MonedaP="MXN" Monto="500.50"><pago10:DoctoRelacionado IdDocumento="${FA}" MonedaDR="MXN"/><pago10:DoctoRelacionado IdDocumento="${FB}" MonedaDR="MXN" ImpPagado="100"/></pago10:Pago>`));
+  assert.deepEqual(dos.pagos.map(p => [p.uuid, p.monto]), [[FA.toUpperCase(), null], [FB, 100]], "con dos facturas no se sabe cuánto fue de cada una: se queda sin importe");
+  assert.deepEqual(leerCfdi(pagoXml("")).pagos, [], "sin pagos adentro: se leyó y no trae ninguno"); assert.deepEqual(resumenCfdi(leerCfdi(pagoXml(""))).pagos, []);
+});
+
+test("un_documento_ya_metido_toma_lo_que_despues_se_le_sabe_leer_sin_volver_a_abrirse", () => {
+  // Un comprobante de pago que se mandó al histórico antes de que la app supiera leerle sus pagos: se vuelve a leer y no se reabre.
+  const r = recibirDocumento({ huella: "e".repeat(64), nombre: "pago.xml", formato: "xml", eventos: [], ...en("2026-11-30") }), cfdi = resumenCfdi(leerCfdi(pagoXml(`<pago20:Pago FechaPago="2026-03-15T12:00:00" Monto="10"><pago20:DoctoRelacionado IdDocumento="${FA}" ImpPagado="10"/></pago20:Pago>`))), { pagos: _p, ...viejo } = cfdi;
+  const leido = (cfdi_, d) => anotarLectura({ doc: { id: r.evento.id }, resultado: { estado: "propuesto", clase: "cfdi_pago", propuestas: [], cfdi: cfdi_ }, ...en(d) });
+  const evs = [r.evento, leido(viejo, "2026-12-01")], c = confirmarIncorporacion({ doc: bandejaDe(evs)[0], resultado: { propuestas: [{ destino: "historico", accion: "agregar", llave: "x", datos: { clase: "otro" } }] }, ...en("2026-12-02") });
+  evs.push(...c.eventos); assert.equal(bandejaDe(evs)[0].estado, "incorporado"); assert.equal(bandejaDe(evs)[0].cfdi.pagos, undefined);
+  evs.push(leido(cfdi, "2026-12-24")); const d = bandejaDe(evs)[0];
+  assert.equal(d.estado, "incorporado", "sigue metido"); assert.equal(d.cfdi.pagos.length, 1, "y ya se sabe qué pagó"); assert.equal(d.incorporado.slice(0, 10), "2026-12-02");
+});
+
+test("el_gasto_de_una_factura_se_arma_igual_con_el_xml_completo_que_con_su_resumen", () => {
+  const c = leerCfdi(XML()), { renglones, ...delXml } = gastoDeFactura(c), delResumen = gastoDeFactura(resumenCfdi(c));
+  assert.deepEqual(delResumen, delXml); assert.equal(renglones.length, 1);
+  assert.deepEqual([delXml.fecha, delXml.monto, delXml.categoria, delXml.uuid, delXml.metodo, delXml.rfcEmisor, delXml.aNombreDe, delXml.folio], ["2026-11-25", 1160, "insumos", c.uuid, "transferencia", "AGR010101AAA", "XAXX010101000", "A-1234"]);
+  assert.deepEqual(proponer(doc({ formato: "xml", cfdi: c }), CTX).propuestas[0].datos, { ...delXml, renglones }, "es el mismo que propone la bandeja");
+  assert.deepEqual(["01", "02", "03", "04", "28", "99"].map(f => gastoDeFactura({ ...c, formaPago: f }).metodo), ["efectivo", "cheque", "transferencia", "transferencia", "transferencia", "transferencia"]);
+});
