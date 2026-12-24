@@ -68,7 +68,7 @@ export function FormaDeDeuda({ data, add, upd, session, inicial = {}, onHecho })
     const r = deudaNueva(f, { proveedores: data.proveedores || [], egresos: data.egresos || [], quien: quienDeuda(session), hoy: today(), conFicha: conFicha(session) });
     if (!r.ok) { setDice(r.dice); return; }
     aplicarOps({ add, upd }, r.ops);
-    onHecho(`Quedó la deuda de ${fmt(r.credito.monto)} con ${r.credito.proveedor}. ${f.recibido === "dinero" ? `Ese dinero ya cuenta como entrado el ${fechaCorta(r.credito.fecha)}.` : f.paraQue === "capturado" ? "Su gasto ya estaba: ahora se sabe que se debe, y el dinero sale cuando se abone." : "Quedó también como gasto; el dinero sale cuando se abone."}`);
+    onHecho(`Quedó la deuda de ${fmt(r.credito.monto)} con ${r.credito.proveedor}. ${f.recibido === "dinero" ? `Ese dinero ya cuenta como entrado el ${fechaCorta(r.credito.fecha)}.` : f.paraQue === "capturado" ? "Su gasto ya estaba: ahora se sabe que se debe, y el dinero sale cuando se abone." : f.paraQue || f.gastoParcelaId ? "Quedó también como gasto; el dinero sale cuando se abone." : "Su gasto quedó por clasificar: cuenta en los costos cuando se diga para qué fue."}`);
   };
   return (
     <div className="card ab" aria-label="Nueva deuda">

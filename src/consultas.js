@@ -16,6 +16,7 @@
 import { dineroQueSeMovio, datosDelDinero } from "./dineroMovido.js";
 import { fmt, fmtN, sumarDias, diaConNombre, diaDeLaSemana, estaCancelado, sumarDinero, saldoCredito } from "./calculos.js";
 import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
+import { leFaltaVencimiento } from "./deudas.js";
 import { salidasDe, rendimientoPorBascula } from "./salidas.js";
 import { hoyEnElRancho, decirDeLaGente } from "./hoy.js";
 import { resumenDelPeriodo, ATRASO_DIAS } from "./climaHistorico.js";
@@ -161,12 +162,12 @@ C.cuentas = {
     if (rolPuede("deudas")) {
       const vivos = (data.creditos || []).filter(c => c && !estaCancelado(c)).map(c => ({ ...c, saldo: saldoCredito(c).saldo })).filter(c => c.saldo > 0);
       const mesQueViene = sumarDias(finDeMes(hoy.slice(0, 7)), 1).slice(0, 7);
-      const vencidas = vivos.filter(c => c.vencimiento && c.vencimiento < hoy), prox = vivos.filter(c => c.vencimiento && c.vencimiento.slice(0, 7) === mesQueViene), esteMes = vivos.filter(c => c.vencimiento && c.vencimiento >= hoy && c.vencimiento.slice(0, 7) === hoy.slice(0, 7)), sinFecha = vivos.filter(c => !c.vencimiento);
+      const vencidas = vivos.filter(c => c.vencimiento && c.vencimiento < hoy), prox = vivos.filter(c => c.vencimiento && c.vencimiento.slice(0, 7) === mesQueViene), esteMes = vivos.filter(c => c.vencimiento && c.vencimiento >= hoy && c.vencimiento.slice(0, 7) === hoy.slice(0, 7)), conCosecha = vivos.filter(c => !c.vencimiento && !leFaltaVencimiento(c)), sinFecha = vivos.filter(leFaltaVencimiento);
       const S = (l) => fmt(sumarDinero(l.map(c => c.saldo))), quienes = (l) => l.slice().sort((a, b) => b.saldo - a.saldo).slice(0, 3).map(c => `${c.proveedor || c.concepto || "sin nombre"} ${fmt(c.saldo)}`).join(", ");
       if (!vivos.length) lineas.push("Por pagar: no hay ninguna deuda con saldo registrada.");
       else lineas.push(`Por pagar: ${S(vivos)} en ${vivos.length} deuda${vivos.length === 1 ? "" : "s"}.`,
         ...(vencidas.length ? [`· Ya vencidas: ${S(vencidas)} (${quienes(vencidas)})`] : []), ...(esteMes.length ? [`· Vencen en lo que queda de ${mesEnPalabras(hoy.slice(0, 7))}: ${S(esteMes)} (${quienes(esteMes)})`] : []),
-        `· Vencen en ${mesEnPalabras(mesQueViene)}: ${prox.length ? `${S(prox)} (${quienes(prox)})` : "ninguna con esa fecha"}`, ...(sinFecha.length ? [`· Sin fecha de vencimiento: ${S(sinFecha)} en ${sinFecha.length}`] : []));
+        `· Vencen en ${mesEnPalabras(mesQueViene)}: ${prox.length ? `${S(prox)} (${quienes(prox)})` : "ninguna con esa fecha"}`, ...(conCosecha.length ? [`· Se pagan con cosecha: ${S(conCosecha)} (${quienes(conCosecha)})`] : []), ...(sinFecha.length ? [`· Sin fecha de vencimiento: ${S(sinFecha)} en ${sinFecha.length}`] : []));
     }
     if (rolPuede("consignaciones")) {
       const pend = (data.embarques || []).filter(e => e && !estaCancelado(e) && e.estadoCobro === "pendiente");

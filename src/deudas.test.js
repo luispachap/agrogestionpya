@@ -1,7 +1,7 @@
 // LO QUE SE DEBE (src/deudas.js): de qué nace una deuda, qué le toca a cada cuenta y cómo se le baja lo entregado. Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { recibioDinero, esFiado, fiadosConDeuda, fiadosSinDeuda, deudaNueva, gastoFiado, abonarDeuda, loQueVaConEl, queDioSegun, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas } from "./deudas.js";
+import { recibioDinero, esFiado, fiadosConDeuda, fiadosSinDeuda, deudaNueva, gastoFiado, abonarDeuda, loQueVaConEl, queDioSegun, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, leFaltaVencimiento } from "./deudas.js";
 import { saldoCredito, marcarCancelado, sumarDinero } from "./calculos.js";
 
 const QUIEN = { id: "u1", nombre: "Administración", rol: "admin" }, HOY = "2026-12-24";
@@ -136,4 +136,8 @@ test("si_se_cancela_una_entrega_que_ya_se_le_habia_bajado_a_su_deuda_se_dice", (
 });
 test("sin_ninguna_deuda_capturada_se_dice_y_no_hay_nada_que_bajar", () => {
   const [e] = entregasPorBajar({ ventas: [venta("s1", "2026-11-10", 500), { ...venta("s3", "2026-11-11", 90), contraAdelanto: false }] }); assert.deepEqual([e.cliente, e.total, e.creditos, e.saldo], ["Cliente inventado", 500, [], null]); assert.deepEqual(bajarDeLasDeudas(e), []);
+});
+test("lo_que_se_paga_con_cosecha_no_se_reclama_como_deuda_sin_fecha_de_vencimiento", () => {
+  assert.equal(leFaltaVencimiento(cr("a", "2026-10-30", 1000, { formaPago: "cosecha" })), false, "se va bajando con cada entrega: no tiene una fecha que le falte");
+  assert.equal(leFaltaVencimiento(cr("b", "2026-10-30", 400, { formaPago: "dinero" })), true); assert.equal(leFaltaVencimiento(cr("c", "2026-10-30", 400, { vencimiento: "2027-01-01" })), false); assert.equal(leFaltaVencimiento(null), false);
 });

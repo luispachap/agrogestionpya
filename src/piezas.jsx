@@ -28,7 +28,7 @@ import { fmtPdf, hojaDeCiclos } from "./reportesPdf.js";
 import { ajustesPorDestino, almacenEnDinero, vendidoDe, gastadoDe, resultadoDe, costoDe, ingresosDe, empiezanLosRegistros, dineroDe, flujoDe } from "./cuentas.js";
 import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
-import { fmt, fmtN, sumarDinero, periodoCorto, fechaLocal, sumarDias, saldoCredito, diasParaVencer, cubetaVencimiento, estaCancelado, vivos, delRancho, totalCosecha, idDeLote, conExistenciaDeLote } from "./calculos";
+import { fmt, fmtN, fechaCorta, sumarDinero, periodoCorto, fechaLocal, sumarDias, saldoCredito, diasParaVencer, cubetaVencimiento, estaCancelado, vivos, delRancho, totalCosecha, idDeLote, conExistenciaDeLote } from "./calculos";
 import { seguridadDeParcela } from "./lectura.js";
 import { esReferencia } from "./archivos.js";
 import { enlaceDeArchivo } from "./almacenArchivos.js";
@@ -233,14 +233,14 @@ export function EtiquetaVencimiento({ credito, saldo }) {
   const dias = diasParaVencer(credito);
   const cubeta = cubetaVencimiento(credito);
   const texto = dias === null
-    ? "Sin fecha de vencimiento — no se pactó o no se capturó"
-    : dias > 1 ? `Vence en ${dias} días (${credito.vencimiento})`
-    : dias === 1 ? `Vence mañana (${credito.vencimiento})`
-    : dias === 0 ? `Vence HOY (${credito.vencimiento})`
-    : `Vencido hace ${-dias} días (${credito.vencimiento})`;
+    ? (credito.formaPago === "cosecha" ? "Se le paga con cosecha" : "Sin fecha de vencimiento")
+    : dias > 1 ? `Vence en ${dias} días (${fechaCorta(credito.vencimiento)})`
+    : dias === 1 ? `Vence mañana (${fechaCorta(credito.vencimiento)})`
+    : dias === 0 ? `Vence HOY (${fechaCorta(credito.vencimiento)})`
+    : `Vencido hace ${-dias} días (${fechaCorta(credito.vencimiento)})`;
   return (
     <div className="text-xs" style={{ color: COLOR_CUBETA[cubeta], fontWeight: 600, marginTop: 2 }}>
-      <Ic e="📅" /> {texto}
+      <Ic e={dias === null && credito.formaPago === "cosecha" ? "🌾" : "📅"} /> {texto}
     </div>
   );
 }

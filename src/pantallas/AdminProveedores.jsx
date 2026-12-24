@@ -4,7 +4,7 @@ import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDinero, saldoCredito, cubetaVencimiento, CUBETAS_VENCIMIENTO, estaCancelado, vivos, esDelProveedor } from "../calculos";
+import { fmt, fmtN, fechaCorta, sumarDinero, saldoCredito, cubetaVencimiento, CUBETAS_VENCIMIENTO, estaCancelado, vivos, esDelProveedor } from "../calculos";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { today, estiloCancelado, SelloCancelado, COLOR_CUBETA, EtiquetaVencimiento, revisaFicha, EditorRegistro } from "../piezas.jsx";
 import { FormaDeDeuda, QueDieron } from "../partes/deudas.jsx";
@@ -129,7 +129,7 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, session, o
                   <div className="flex-b mb-2">
                     <div style={{ flex: 1 }}>
                       <div className="font-bold text-sm" style={estiloCancelado(cr)}>{prov?.nombre || "—"}</div>
-                      <div className="text-xs text-muted" style={estiloCancelado(cr)}>{cr.concepto} · {cr.fecha}</div>
+                      <div className="text-xs text-muted" style={estiloCancelado(cr)}>{cr.concepto} · {fechaCorta(cr.fecha)}</div>
                       <EtiquetaVencimiento credito={cr} saldo={saldo} />
                       <SelloCancelado registro={cr} seccion="creditos" reactivar={reactivar} />
                     </div>
@@ -295,7 +295,7 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
               <div className="li-icon" style={{ background: ab.tipo === "especie" ? "rgba(74,159,212,.12)" : "rgba(132,192,1,.12)" }}><Ic e={ab.tipo === "especie" ? "🌾" : "💵"} /></div>
               <div className="li-body">
                 <div className="li-title" style={estiloCancelado(ab)}>{ab.tipo === "especie" ? `Pago en especie${ab.cultivo ? ": " + ab.cultivo : ""}` : ab.tipo === "cosecha" ? "Abono con cosecha" : "Abono en dinero"}</div>
-                <div className="li-sub" style={estiloCancelado(ab)}>{ab.fecha}{ab.tipo === "especie" && ab.cantidad ? ` · ${fmtN(ab.cantidad)} ${ab.unidad}` : ""}{ab.nota ? ` · ${ab.nota}` : ""}</div>
+                <div className="li-sub" style={estiloCancelado(ab)}>{fechaCorta(ab.fecha)}{ab.tipo === "especie" && ab.cantidad ? ` · ${fmtN(ab.cantidad)} ${ab.unidad}` : ""}{ab.nota ? ` · ${ab.nota}` : ""}</div>
                 {estaCancelado(ab) && <div className="text-xs" style={{ color: "var(--red)" }}>Cancelado por {ab.canceladoPor}: {ab.motivoCancelacion}</div>}
               </div>
               <div className="li-right">

@@ -258,7 +258,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
             </div>
             {insumosPorClasificar(data.egresos).length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
               <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Insumos por clasificar</span><b>{fmt(resultado.porClasificar.monto)}</b></div>
-              <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>Estos gastos dicen «insumos» y nadie ha dicho qué pasó con ellos. No se supone que entraron al almacén: mientras tanto no cuentan como gasto ni como inventario (en el flujo sí, porque el dinero ya salió). Di qué fue cada uno.</div>
+              <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>Estos gastos dicen «insumos» y nadie ha dicho qué pasó con ellos. No se supone que entraron al almacén: mientras tanto no cuentan como gasto ni como inventario (en el flujo sí, si el dinero ya salió). Di qué fue cada uno.</div>
               {insumosPorClasificar(data.egresos).slice(0, 30).map(e => <div key={e.id} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
                 <div className="text-sm">{e.concepto || "Gasto de insumos"} · <b>{fmt(e.monto)}</b><div className="text-xs text-muted">{e.fecha}{e.proveedor ? ` · ${e.proveedor}` : ""}{e.registradoPor?.nombre ? ` · lo capturó ${e.registradoPor.nombre}` : ""}</div></div>
                 <select className="inp" aria-label={`Qué fue ${e.concepto || "este gasto"}`} value="" onChange={ev => { const v = ev.target.value; if (!v) return; const clasificadoPor = { id: session.id, nombre: session.nombre || "", fecha: today() };

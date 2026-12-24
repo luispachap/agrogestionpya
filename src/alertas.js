@@ -2,6 +2,7 @@
 import { diaDeCadaQuien, diasSinDecir } from "./diaDeCadaQuien.js";
 import { fmt, fmtN, sumarDinero, saldoCredito, diasParaVencer, vivos, nivelDeExistencia } from "./calculos";
 import { descomposturasDe } from "./equipos.js";
+import { leFaltaVencimiento } from "./deudas.js";
 import { ultimoDiaPorParcela } from "./porPersona.js";
 import { ventanasDeSeguridad } from "./lectura.js";
 import { today, nombreDeSiembra, siembraActiva, reporteSiembra } from "./piezas.jsx";
@@ -68,7 +69,7 @@ export function genAlertas(data) {
     const conSaldo = vivos(data.creditos).filter(c => c.estado === "activo" && saldoCredito(c).saldo > 0);
     const vencidos = conSaldo.filter(c => (diasParaVencer(c, hoyStr) ?? 1) < 0);
     const porVencer = conSaldo.filter(c => { const d = diasParaVencer(c, hoyStr); return d !== null && d >= 0 && d <= 15; });
-    const sinFecha = conSaldo.filter(c => diasParaVencer(c, hoyStr) === null);
+    const sinFecha = conSaldo.filter(leFaltaVencimiento);
     if (vencidos.length > 0) {
       const masViejo = vencidos.reduce((a, b) => (diasParaVencer(a, hoyStr) <= diasParaVencer(b, hoyStr) ? a : b));
       al.push({

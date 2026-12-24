@@ -40,16 +40,19 @@ const deLista = (lista) => Object.fromEntries(lista.flatMap(([v, l]) => [[v, v],
 const COMO_PAGO = { efectivo: "efectivo", transferencia: "transferencia", cheque: "cheque" };
 
 // Lo que alguien ya había capturado parecido, en palabras.
+// Lo que dieron en cosas, ¿cómo cuenta? De eso depende si los costos lo ven: se dice siempre, y sin saberlo no entra.
+const comoCuenta = (para, maquina, parcela) => ({ produccion: `cuenta como costo${parcela ? ` de ${parcela.nombre}` : " de producción"}`, almacen: "entró al almacén y cuenta cuando se use", maquina: `va en la cuenta de ${maquina?.nombre || "esa máquina"}`, general: "cuenta como gasto general" })[para];
 const comoEse = (d) => `Ya hay ${d.donde} por esa cantidad${d.fecha ? ` el ${fechaCorta(d.fecha)}` : ""}${d.que ? `: ${d.que}` : ""}.`;
 
 export const OPERACIONES_DE_PAQUETE = {
   "deuda": {
     nombre: "Deuda", campos: { de: texto(1), dio: uno(["dinero", "cosas"], 1), concepto: texto(1), monto: dinero(1), fecha: fecha(1), se_paga: uno(["dinero", "cosecha"]), cosecha: texto(), vence: fecha(), condiciones: texto(), para: uno(Object.keys(PARA_QUE_FUE).filter(k => k !== "capturado")), parcela: texto(), maquina: texto(), cultivo: texto() },
     hacer(c, x) {
-      const dice = `Se le deben ${fmt(c.monto)} a ${c.de}: ${c.concepto}, del ${fechaCorta(c.fecha)}. ${c.dio === "dinero" ? "Dio dinero: cuenta como entrado ese día." : "Dio cosas: queda también como gasto, y no es dinero que entró."}${c.se_paga === "cosecha" ? " Se le paga con cosecha." : ""}${c.vence ? ` Vence el ${fechaCorta(c.vence)}.` : ""}`;
-      const { id, ya } = x.propio("creditos", "cr"); if (ya) return { dice, ya: true };
       const parcela = x.parcela(c.parcela), maquina = x.maquina(c.maquina), cultivo = x.cultivo(c.cultivo), no = parcela.no || maquina.no || cultivo.no; if (no) return { no };
-      const r = deudaNueva({ id, concepto: c.concepto, proveedor: c.de, monto: c.monto, fecha: c.fecha, recibido: c.dio, formaPago: c.se_paga || "dinero", cosechaComprometida: c.cosecha || "", vencimiento: c.vence || "", condiciones: c.condiciones || (c.se_paga === "cosecha" ? "Se le paga con cosecha" : ""), paraQue: c.para || (maquina.x ? "maquina" : ""), gastoParcelaId: parcela.x?.id || "", vehiculoId: maquina.x?.id || "", cultivo: cultivo.x?.nombre || "", extra: x.marca }, { proveedores: x.w.proveedores || [], egresos: x.w.egresos || [], quien: x.quien, hoy: x.hoy, nuevoId: (p) => x.deNombre("proveedores", p, c.de) });
+      const para = c.para || (maquina.x ? "maquina" : parcela.x ? "produccion" : ""); if (c.dio === "cosas" && !para) return { no: `Falta decir para qué fue lo que dio (para: ${Object.keys(PARA_QUE_FUE).filter(k => k !== "capturado").join(", ")}): sin eso no contaría en los costos.` };
+      const dice = `Se le deben ${fmt(c.monto)} a ${c.de}: ${c.concepto}, del ${fechaCorta(c.fecha)}. ${c.dio === "dinero" ? "Dio dinero: cuenta como entrado ese día." : `Dio cosas: no es dinero que entró; ${comoCuenta(para, maquina.x, parcela.x)}.`}${c.se_paga === "cosecha" ? " Se le paga con cosecha." : ""}${c.vence ? ` Vence el ${fechaCorta(c.vence)}.` : ""}`;
+      const { id, ya } = x.propio("creditos", "cr"); if (ya) return { dice, ya: true };
+      const r = deudaNueva({ id, concepto: c.concepto, proveedor: c.de, monto: c.monto, fecha: c.fecha, recibido: c.dio, formaPago: c.se_paga || "dinero", cosechaComprometida: c.cosecha || "", vencimiento: c.vence || "", condiciones: c.condiciones || (c.se_paga === "cosecha" ? "Se le paga con cosecha" : ""), paraQue: para, gastoParcelaId: parcela.x?.id || "", vehiculoId: maquina.x?.id || "", cultivo: cultivo.x?.nombre || "", extra: x.marca }, { proveedores: x.w.proveedores || [], egresos: x.w.egresos || [], quien: x.quien, hoy: x.hoy, nuevoId: (p) => x.deNombre("proveedores", p, c.de) });
       if (!r.ok) return { no: r.dice };
       const otra = vivos(x.w.creditos || []).find(y => mismaPersona(nombreDelProveedor(y, x.w.proveedores), c.de) && igual(y.monto, c.monto) && cerca(y.fecha, c.fecha, 3) && y.dePaquete?.id !== x.marca.dePaquete.id);
       return { dice, ops: r.ops, parecida: otra ? `En Deudas ya hay ${fmt(otra.monto)} con ${c.de}: ${otra.concepto}, del ${fechaCorta(otra.fecha)}.` : "" };
@@ -87,10 +90,11 @@ export const OPERACIONES_DE_PAQUETE = {
       const dice = `Gasto de ${fmt(c.monto)}: ${c.concepto}${para}, del ${fechaCorta(c.fecha)}${c.proveedor ? `, con ${c.proveedor}` : ""}.${fiado ? ` No salió dinero: se queda a deber${c.vence ? ` y vence el ${fechaCorta(c.vence)}` : ""}.` : ""}`;
       const { id, ya } = x.propio("egresos", "eg"); if (ya) return { dice, ya: true }; if (c.fecha > x.hoy) return { no: "Ese día todavía no ha llegado." };
       const egreso = { id, fecha: c.fecha, concepto: c.concepto, categoria: c.categoria, monto: c.monto, proveedor: c.proveedor || "", metodo: c.pago || "", parcelaId: parcela.x?.id || null, vehiculoId: maquina.x?.id || null, ...(c.categoria === "insumos" && c.destino ? { destinoInsumo: c.destino } : {}), ...(cultivo.x ? { cultivo: cultivo.x.nombre } : {}), registradoPor: x.autor, ...x.marca };
+      const avisos = c.categoria === "insumos" && !c.destino && !parcela.x && !maquina.x ? ["No dice a dónde fue: queda por clasificar y no cuenta en los costos hasta que se diga."] : [];
       const repe = posibleDuplicado({ id, fecha: c.fecha, monto: c.monto }, x.w).filter(d => !x.esDeEste(d.id)), parecida = repe.length ? comoEse(repe[0]) : "";
-      if (!fiado) return { dice, ops: [{ tipo: "add", sec: "egresos", item: egreso }], parecida };
+      if (!fiado) return { dice, ops: [{ tipo: "add", sec: "egresos", item: egreso }], parecida, avisos };
       const r = gastoFiado(egreso, { proveedores: x.w.proveedores || [], quien: x.quien, hoy: x.hoy, vencimiento: c.vence || "", extra: x.marca, nuevoId: (p) => (p === "cr" ? `cr-${id}` : x.deNombre("proveedores", p, c.proveedor)) });
-      return r.ok ? { dice, ops: r.ops, parecida } : { no: r.dice };
+      return r.ok ? { dice, ops: r.ops, parecida, avisos } : { no: r.dice };
     },
   },
   "ingreso": {

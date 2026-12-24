@@ -41,6 +41,8 @@ export const PARA_QUE_FUE = {
 // ¿Ese día entró dinero? Lo de antes de preguntar «qué dieron» se lee por la pantalla de donde salió: la de Proveedores deja
 // `cosechaComprometida` (aunque sea vacía), y ahí `formaPago` siempre fue cómo se iba a pagar.
 export const recibioDinero = (cr) => !!cr && (cr.recibido ? cr.recibido === "dinero" : cr.formaPago === "dinero" && cr.cosechaComprometida === undefined);
+// ¿Le falta su fecha de vencimiento? La que se paga con cosecha no tiene una: se va bajando con cada entrega.
+export const leFaltaVencimiento = (cr) => !!cr && !cr.vencimiento && cr.formaPago !== "cosecha";
 // ¿Ese gasto se quedó a deber? (también el dicho al asistente: «se compró fiado»).
 export const esFiado = (e) => !!e && (e.metodo === "credito" || e.pagadoCon === "credito");
 // Los gastos que NO son dinero que salió: los fiados que tienen su deuda viva (ahí saldrá, al abonar). Uno fiado sin deuda se

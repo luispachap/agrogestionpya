@@ -280,4 +280,6 @@ test("esa_pantalla_no_sale_en_el_menu_ni_en_el_buscador_de_nadie_y_solo_se_pinta
   for (const rol of Object.keys(PANTALLAS_DE)) assert.deepEqual(buscarEnMenu(rol, "claude"), [], rol);
   const app = todaLaApp(), pinta = app.match(/.*<LoDeClaude\b.*/g) || []; assert.equal(pinta.length, 1, "se pinta en un solo lugar"); assert.match(pinta[0], /\{conPaquetes && page === PAGINA_DE_PAQUETES && <LoDeClaude/);
   assert.match(app, /const conPaquetes = useMemo\(\(\) => puedeMeterPaquetes\(session/);
+  // La cuenta de prueba de los recorridos existe nada más al desarrollar: en la versión que se publica sólo vale la suya.
+  assert.match(app, /const CUENTAS_DE_PAQUETES = import\.meta\.env\.DEV \? \[\.\.\.CUENTAS_CON_PAQUETES, "[0-9a-f]{64}"\] : CUENTAS_CON_PAQUETES;/); assert.equal(CUENTAS_CON_PAQUETES.includes(huellaDeCuenta("00000000-0000-0000-0000-000000000001")), false);
 });

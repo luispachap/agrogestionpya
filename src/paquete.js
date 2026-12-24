@@ -17,12 +17,18 @@
 //     lado se dice, y sólo entra si Luis dice que es otro.
 //   · Cada registro dice de qué paquete salió (`dePaquete`) y quién lo metió. Un hecho (`paquete_metido`) lleva la lista de
 //     todo lo que entró, y con ella se deshace completo: el dinero se cancela con su motivo, nunca se borra, y lo que alguien
-//     ya cambió después se respeta y se dice.
+//     ya cambió después se respeta y se dice. Ese hecho NO lleva cantidades ni nombres: la base se lo entrega a cualquiera que
+//     lea el historial, y hay quien no puede ver las deudas. Lo que entró se dice con los registros mismos (`loQueMetio`).
 //  Sólo lo ve la cuenta de Luis (`puedeMeterPaquetes`, src/acceso.js). Lo que mete queda a su nombre, como todo lo demás.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
-import { fmt, sumarDinero, vivos, estaCancelado, marcarCancelado, saldoCredito, fechaCorta } from "./calculos.js";
+import { fmt, sumarDinero, vivos, estaCancelado, marcarCancelado, saldoCredito, fechaCorta, nombreDelProveedor } from "./calculos.js";
 import { sha256Hex } from "./archivos.js";
 import { nuevoEvento, vigentes, estaVigente, cancelarEvento, OPERACION_DE } from "./eventos.js";
+import { nombreDeHecho } from "./nombresDeHechos.js";
+import { T_CAJA_RAYA_DICHA, QUE_ENTRO } from "./cajaRaya.js";
+import { T_PERSONA_RAYA } from "./costoRaya.js";
+import { T_SALDO_INICIAL } from "./prestamos.js";
+import { AJUSTES, TIPO_AJUSTE } from "./cuadrillas.js";
 import { OPERACIONES_DE_PAQUETE } from "./paqueteOperaciones.js";
 
 export const T_PAQUETE = "paquete_metido", VERSION_DE_PAQUETE = 1;
@@ -131,13 +137,42 @@ function hechoDe(o, w, n) {
 }
 export function meterPaquete(paquete, ctx) {
   const r = revisarPaquete(paquete, ctx), entran = r.renglones.filter(y => y.entra); if (!entran.length) return { ok: false, dice: "No hay nada que meter.", renglones: r.renglones };
-  const hechos = [], montos = new Map(paquete.renglones.map(y => [y.n, y.monto]));
+  const hechos = [];
   for (const y of entran) { let w = y.antes; for (const o of y.ops) { hechos.push(hechoDe(o, w, y.n)); w = aplicarA(w, [o]); } }
-  const evento = nuevoEvento({ tipo: T_PAQUETE, cuando: ctx.cuando, fecha: ctx.hoy, quien: ctx.quien, azar: ctx.azar, datos: { paquete: paquete.id, titulo: paquete.titulo, renglones: entran.length, de: paquete.renglones.length, suma: sumarDinero(entran.map(y => montos.get(y.n) || 0)), dice: entran.map(y => ({ renglon: y.n, que: y.nombre, dice: y.dice })), hechos } });
+  const evento = nuevoEvento({ tipo: T_PAQUETE, cuando: ctx.cuando, fecha: ctx.hoy, quien: ctx.quien, azar: ctx.azar, datos: { paquete: paquete.id, titulo: paquete.titulo, renglones: entran.length, de: paquete.renglones.length, hechos } });
   return { ok: true, metidos: entran.length, evento, ops: [...r.ops, { tipo: "add", sec: "eventos", item: evento }], renglones: r.renglones };
 }
 export const paquetesMetidos = (eventos = []) => vigentes(eventos).filter(e => e.tipo === T_PAQUETE).sort((a, b) => String(b.cuando).localeCompare(String(a.cuando)))
-  .map(e => ({ evento: e, id: e.datos.paquete, titulo: e.datos.titulo, renglones: e.datos.renglones, suma: e.datos.suma || 0, dice: e.datos.dice || [], quien: e.quien?.nombre || "", fecha: e.fecha, cuando: e.cuando }));
+  .map(e => ({ evento: e, id: e.datos.paquete, titulo: e.datos.titulo, renglones: e.datos.renglones, quien: e.quien?.nombre || "", fecha: e.fecha, cuando: e.cuando }));
+
+/* ════════════ QUÉ METIÓ, DICHO CON LOS REGISTROS ════════════ */
+const conSuDia = (que, x) => `${que}: ${x.concepto || "sin concepto"}, ${fmt(x.monto)}, del ${fechaCorta(x.fecha)}`, deLaParcela = (id, w) => (w.parcelas || []).find(p => p.id === id)?.nombre || "una parcela", deLaPersona = (id, w) => (w.trabajadores || []).find(t => t.id === id)?.nombre || "alguien";
+const DICE_DE_HECHO = {
+  [T_CAJA_RAYA_DICHA]: (d) => `Caja de la raya: "${d.escrito}", ${fmt(d.monto)}: ${(QUE_ENTRO[d.que] || d.que).toLowerCase()}${d.cultivo ? ` (${d.cultivo})` : ""}`,
+  [T_PERSONA_RAYA]: (d, w) => `En la raya, ${d.nombre} es ${deLaPersona(d.trabajadorId, w)}`,
+  [T_SALDO_INICIAL]: (d) => `Lo que ${d.nombre} ya debía: ${fmt(d.monto)}, al ${fechaCorta(d.fechaCorte)}`,
+  [TIPO_AJUSTE]: (d) => `Regla: ${AJUSTES[d.clave]?.nombre || d.clave}: ${AJUSTES[d.clave]?.opciones?.[d.valor] || d.valor}`,
+};
+const DICE_DE_REGISTRO = {
+  creditos: (x, w) => conSuDia(`Deuda con ${nombreDelProveedor(x, w.proveedores) || "alguien"}`, x), egresos: (x) => conSuDia("Gasto", x), ingresos: (x) => conSuDia("Ingreso", x), proveedores: (x) => `Ficha de ${x.nombre}`, trabajadores: (x) => `Ficha de ${x.nombre}`,
+  maquinaria: (x) => `Máquina: ${x.nombre}`, siembras: (x, w) => `Siembra: ${x.cultivoNombre} en ${deLaParcela(x.parcelaId, w)}, desde el ${fechaCorta(x.fechaSiembra)}`, bitacora: (x) => `Nota: ${x.texto}`, eventos: (x, w) => DICE_DE_HECHO[x.tipo]?.(x.datos || {}, w) || nombreDeHecho(x.tipo),
+};
+const DICE_DE_CAMBIO = { parcelas: (x, h) => `${x.nombre} mide ${h.puso.hectareas} hectáreas`, trabajadores: (x, h) => `${x.nombre} trabaja aquí desde el ${fechaCorta(h.puso.fechaIngreso)}` };
+const enElDato = (h, w) => (Array.isArray(w[h.sec]) ? w[h.sec] : []).find(x => x.id === h.id);
+// Renglón por renglón, con lo que la app tiene HOY: si alguien ya canceló algo, se ve; lo que esta cuenta no puede ver, no sale.
+export function loQueMetio(evento, w) {
+  const por = new Map(); for (const h of evento?.datos?.hechos || []) { if (!por.has(h.renglon)) por.set(h.renglon, []); por.get(h.renglon).push(h); }
+  return [...por].sort((a, b) => a[0] - b[0]).map(([renglon, hechos]) => {
+    const son = hechos.map(h => ({ h, x: enElDato(h, w) })).filter(y => y.x), deudas = new Set(son.filter(y => y.h.sec === "creditos" && y.h.como === "nuevo").map(y => y.h.id)), suyo = (y) => y.h.sec === "egresos" && deudas.has(y.x.creditoId);
+    const bajados = son.filter(y => y.h.como === "abonos"), otros = son.filter(y => y.h.como !== "abonos" && !suyo(y)), dicen = otros.filter(y => y.h.sec !== "proveedores").length ? otros.filter(y => y.h.sec !== "proveedores") : otros;
+    if (bajados.length) { const suyos = new Set(bajados.flatMap(y => y.h.abonos)), abonos = bajados.flatMap(y => y.x.abonos || []).filter(a => suyos.has(a.id)), buenos = vivos(abonos); return { renglon, dice: `A ${nombreDelProveedor(bajados[0].x, w.proveedores) || "alguien"} se le bajaron ${fmt(sumarDinero(abonos.map(a => a.monto || 0)))} de su deuda`, cancelado: !buenos.length }; }
+    if (!dicen.length) return { renglon, dice: "Eso ya no está en la app", cancelado: true };
+    const cambia = (y) => (y.h.como === "cambio" && DICE_DE_CAMBIO[y.h.sec] ? DICE_DE_CAMBIO[y.h.sec](y.x, y.h) : `${y.h.como === "cancelado" ? "Se canceló: " : ""}${DICE_DE_REGISTRO[y.h.sec]?.(y.x, w) || "Un registro"}`);
+    return { renglon, dice: `${dicen.map(cambia).join("; ")}${son.some(suyo) ? " (y su gasto)" : ""}`, cancelado: dicen.every(y => y.h.como !== "cancelado" && !vive(y.h.sec, y.x)) };
+  });
+}
+// Lo que pasó, para pegárselo de vuelta a Claude.
+export const contarleAClaude = (p, w) => `Metido en AgroGestión el ${fechaCorta(p.fecha)}: "${p.titulo}" (${p.id}), ${p.renglones} de ${p.evento.datos.de}.\n${loQueMetio(p.evento, w).map(d => `${d.renglon}. ${d.dice}${d.cancelado ? " (ya está cancelado)" : ""}`).join("\n")}`;
 
 /* ════════════ DESHACERLO COMPLETO ════════════ */
 // ¿Alguien ya usó algo que nació del paquete? Entonces no se quita: sus cuentas se quedarían sin nombre.
@@ -165,5 +200,3 @@ export function deshacerPaquete(evento, { data, quien, cuando, motivo }) {
   const c = cancelarEvento(evento, { motivo: m, quien, cuando }); if (!c.ok) return c; ops.push({ tipo: "upd", sec: "eventos", item: c.evento });
   return { ok: true, ops, quedan, bitacora };
 }
-// Lo que pasó, para pegárselo de vuelta a Claude.
-export const contarleAClaude = (p) => `Metido en AgroGestión el ${fechaCorta(p.fecha)}: "${p.titulo}" (${p.id}), ${p.renglones} de ${p.evento.datos.de}, ${fmt(p.suma)}.\n${p.dice.map(d => `${d.renglon}. ${d.dice}`).join("\n")}`;

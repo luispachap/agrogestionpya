@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { pedirTexto } from "../avisar.js";
 import { fmt, fechaCorta, saldoCredito, sumarDinero, vivos } from "../calculos.js";
 import { normalizeData } from "../normalizar.js";
-import { leerPaquete, revisarPaquete, meterPaquete, deshacerPaquete, paquetesMetidos, contarleAClaude, aplicarA } from "../paquete.js";
+import { leerPaquete, revisarPaquete, meterPaquete, deshacerPaquete, paquetesMetidos, loQueMetio, contarleAClaude, aplicarA } from "../paquete.js";
 import { today, quienDe, puedeOp, resultadoDe, flujoDe } from "../piezas.jsx";
 
 const n = (x, uno, varios) => `${x} ${x === 1 ? uno : varios}`;
@@ -57,7 +57,7 @@ function LoDeClaude({ data, crudos, add, upd, del, anotar, session, onClose }) {
     for (const b of r.bitacora) anotar("cancelo", b.sec, b.registro, { motivo: b.motivo });
     setHecho(null); setDice(`Se deshizo "${p.titulo}".${r.quedan.length ? ` Esto se quedó: ${r.quedan.join(" ")}` : ""}`); window.scrollTo(0, 0);
   };
-  const copiar = async (p) => { try { await navigator.clipboard.writeText(contarleAClaude(p)); setDice("Copiado: pégaselo a Claude en el chat."); } catch { setDice("El teléfono no dejó copiar."); } };
+  const copiar = async (p) => { try { await navigator.clipboard.writeText(contarleAClaude(p, data)); setDice("Copiado: pégaselo a Claude en el chat."); } catch { setDice("El teléfono no dejó copiar."); } };
 
   return (
     <div>
@@ -85,7 +85,7 @@ function LoDeClaude({ data, crudos, add, upd, del, anotar, session, onClose }) {
             {paquete.aviso && <div className="text-sm" role="alert" style={{ color: "var(--gold)", marginTop: 6 }}>{paquete.aviso}</div>}</div>
           <div className="card" aria-label="Qué va a quedar">{rev.renglones.map((r, i) => { const [t, color] = COMO[r.estado], elige = r.estado === "lista" || r.estado === "parecida", id = `cl-${r.n}`;
             return <div key={r.n} style={{ display: "flex", gap: 10, padding: "10px 0", borderTop: i ? "1px solid var(--border-soft)" : 0, opacity: elige && !r.entra ? 0.6 : 1 }} data-estado={r.estado}>
-              {elige ? <input id={id} type="checkbox" checked={r.entra} onChange={() => alternar(r)} aria-label={`Meter el renglón ${r.n}`} style={{ width: 22, height: 22, flex: "0 0 auto", marginTop: 2 }} /> : <span aria-hidden="true" style={{ width: 22, flex: "0 0 auto", textAlign: "center", color, fontWeight: 700 }}>{r.estado === "ya" ? "✓" : "✕"}</span>}
+              {elige ? <input id={id} type="checkbox" checked={r.entra} onChange={() => alternar(r)} aria-label={`Meter el renglón ${r.n}`} style={{ width: 22, height: 22, flex: "0 0 auto", marginTop: 2, accentColor: "var(--accent)" }} /> : <span aria-hidden="true" style={{ width: 22, flex: "0 0 auto", textAlign: "center", color, fontWeight: 700 }}>{r.estado === "ya" ? "✓" : "✕"}</span>}
               <label htmlFor={elige ? id : undefined} style={{ minWidth: 0, flex: 1 }}>
                 <div className="text-xs" style={{ color, fontWeight: 700 }}>{r.n}. {r.nombre} · {t}</div>
                 <div className="text-sm" style={{ overflowWrap: "anywhere" }}>{r.dice}</div>
@@ -98,8 +98,8 @@ function LoDeClaude({ data, crudos, add, upd, del, anotar, session, onClose }) {
 
         {metidos.length > 0 && <div className="card" style={{ marginTop: 14 }} aria-label="Lo que ya metiste"><div className="card-title">Lo que ya metiste</div>
           {metidos.map((p, i) => { const ve = abierto === p.evento.id; return <div key={p.evento.id} style={{ borderTop: i ? "1px solid var(--border-soft)" : 0, padding: "8px 0" }}>
-            <button className="acc-link" aria-expanded={ve} style={{ padding: 0, textAlign: "left", width: "100%", color: "inherit" }} onClick={() => setAbierto(ve ? null : p.evento.id)}><div className="text-sm"><b>{p.titulo}</b></div><div className="text-xs text-muted">{fechaCorta(p.fecha)} · {n(p.renglones, "cosa", "cosas")}{p.suma ? ` · ${fmt(p.suma)}` : ""} · {ve ? "cerrar" : "ver"}</div></button>
-            {ve && <div style={{ marginTop: 6 }}>{p.dice.map(d => <div key={d.renglon} className="text-xs text-muted" style={{ padding: "3px 0", overflowWrap: "anywhere" }}>{d.renglon}. {d.dice}</div>)}
+            <button className="acc-link" aria-expanded={ve} style={{ padding: 0, textAlign: "left", width: "100%", color: "inherit" }} onClick={() => setAbierto(ve ? null : p.evento.id)}><div className="text-sm"><b>{p.titulo}</b></div><div className="text-xs text-muted">{fechaCorta(p.fecha)} · {n(p.renglones, "cosa", "cosas")} · {ve ? "cerrar" : "ver"}</div></button>
+            {ve && <div style={{ marginTop: 6 }}>{loQueMetio(p.evento, data).map(d => <div key={d.renglon} className="text-xs text-muted" style={{ padding: "3px 0", overflowWrap: "anywhere", textDecoration: d.cancelado ? "line-through" : "none" }}>{d.renglon}. {d.dice}{d.cancelado ? " (ya está cancelado)" : ""}</div>)}
               <div className="gap-row" style={{ marginTop: 8 }}><button className="btn btn-outline btn-sm" onClick={() => copiar(p)}>Copiar para Claude</button><button className="btn btn-danger btn-sm" onClick={() => deshacer(p)}>Deshacer todo</button></div></div>}
           </div>; })}</div>}
       </div>

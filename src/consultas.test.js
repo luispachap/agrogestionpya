@@ -119,6 +119,8 @@ test("lo_que_se_debe_sale_del_saldo_de_cada_credito_y_lo_por_cobrar_va_en_kilos_
     embarques: [{ id: "em1", estadoCobro: "pendiente", totalNeto: 12500 }, { id: "em2", estadoCobro: "cobrado", totalNeto: 9000 }],
   });
   assert.match(r.texto, /Por pagar: \$25,000 en 2 deudas/);
+  const conChile = pregunta("Dime las cuentas por cobrar y por pagar del próximo mes", { creditos: [{ id: "c4", proveedor: "Cliente", monto: 700, fecha: "2026-10-01", formaPago: "cosecha", abonos: [] }, { id: "c5", proveedor: "Otro", monto: 90, fecha: "2026-10-01", formaPago: "dinero", abonos: [] }] }).texto;
+  assert.match(conChile, /Se pagan con cosecha: \$700 \(Cliente \$700\)/); assert.match(conChile, /Sin fecha de vencimiento: \$90 en 1/, "lo que se paga con cosecha no es una deuda a la que le falte la fecha");
   assert.match(r.texto, /Ya vencidas: \$5,000 \(Proveedor B \$5,000\)/);
   assert.match(r.texto, /Vencen en enero de 2027: \$20,000 \(Proveedor A \$20,000\)/);
   assert.match(r.texto, /Por cobrar: 1 embarque pendiente, 12,500 kg\./);

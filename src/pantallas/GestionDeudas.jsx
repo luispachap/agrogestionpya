@@ -3,7 +3,7 @@
 import { avisar } from "../avisar.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, saldoCredito, estaCancelado, fichaDeProveedor, nombreDelProveedor } from "../calculos";
+import { fmt, fechaCorta, saldoCredito, estaCancelado, fichaDeProveedor, nombreDelProveedor } from "../calculos";
 import { today, estiloCancelado, SelloCancelado, EtiquetaVencimiento } from "../piezas.jsx";
 import { useVentasPorBascula } from "../partes/cobros.jsx";
 import { abonarDeuda } from "../deudas.js";
@@ -44,7 +44,7 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
             <div className="confirm-row"><span className="cr-label">Monto original</span><span className="cr-val">{fmt(cr.monto)}</span></div>
             <div className="confirm-row"><span className="cr-label">Abonado</span><span className="cr-val">{fmt(sc.abonado)}</span></div>
             <div className="confirm-row"><span className="cr-label">Saldo</span><span className="cr-val" style={{ color: "var(--red)" }}>{fmt(sc.saldo)}</span></div>
-            <div className="confirm-row"><span className="cr-label">Vencimiento</span><span className="cr-val">{cr.vencimiento || "no se capturó"}</span></div>
+            <div className="confirm-row"><span className="cr-label">Vencimiento</span><span className="cr-val">{cr.vencimiento ? fechaCorta(cr.vencimiento) : cr.formaPago === "cosecha" ? "se paga con cosecha" : "no se capturó"}</span></div>
             {cr.condiciones && <div className="confirm-row"><span className="cr-label">Condiciones</span><span className="cr-val">{cr.condiciones}</span></div>}
             <QueDieron cr={cr} data={data} />
             <EtiquetaVencimiento credito={cr} saldo={sc.saldo} />
@@ -64,8 +64,8 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
             {(cr.abonos || []).length === 0 && <div className="text-muted text-sm">Sin abonos todavía</div>}
             {(cr.abonos || []).map(ab => (
               <div key={ab.id} className="list-item">
-                <div className="li-icon"><Ic e="💵" /></div>
-                <div className="li-body"><div className="li-title" style={estiloCancelado(ab)}>{fmt(ab.monto)}</div><div className="li-sub" style={estiloCancelado(ab)}>{ab.fecha}</div>
+                <div className="li-icon"><Ic e={ab.tipo === "cosecha" ? "🌾" : "💵"} /></div>
+                <div className="li-body"><div className="li-title" style={estiloCancelado(ab)}>{fmt(ab.monto)}</div><div className="li-sub" style={estiloCancelado(ab)}>{fechaCorta(ab.fecha)}{ab.nota ? ` · ${ab.nota}` : ab.tipo === "cosecha" ? " · en cosecha" : ""}</div>
                   {estaCancelado(ab) && <div className="text-xs" style={{ color: "var(--red)" }}>Cancelado por {ab.canceladoPor}: {ab.motivoCancelacion}</div>}</div>
                 {!estaCancelado(ab) && <button className="btn-ghost" aria-label={`Cancelar el abono de ${fmt(ab.monto)}`} style={{ padding: 2, fontSize: 13, color: "var(--red)" }}
                   onClick={() => cancelar("creditos", cr.id, `el abono de ${fmt(ab.monto)}`, { abonoId: ab.id })}><Ic e="❌" /></button>}
@@ -102,7 +102,7 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
                 <div className="font-bold" style={estiloCancelado(cr)}>{cr.concepto}</div>
                 <span className={`badge badge-${estaCancelado(cr) ? "red" : cr.estado === "pagado" ? "green" : "gold"}`}>{estaCancelado(cr) ? "cancelado" : cr.estado}</span>
               </div>
-              <div className="text-sm text-muted" style={estiloCancelado(cr)}>{nombreDelProveedor(cr, data.proveedores) || "—"} · {cr.fecha}</div>
+              <div className="text-sm text-muted" style={estiloCancelado(cr)}>{nombreDelProveedor(cr, data.proveedores) || "—"} · {fechaCorta(cr.fecha)}</div>
               <EtiquetaVencimiento credito={cr} saldo={sc.saldo} />
               <SelloCancelado registro={cr} seccion="creditos" reactivar={reactivar} />
               <div className="flex-b mt-2">
