@@ -253,6 +253,13 @@ with sync_playwright() as p:
     with C.expect_download() as dl: C.get_by_role("button", name="Descargar respaldo").click()
     ruta = dl.value.path(); resp = json.loads(open(ruta, encoding="utf8").read())
     caso("el respaldo trae lo capturado (y nada de cuentas ya hechas, que se vuelven a calcular)", len(resp["eventos"]) == fA["eventos"] and len(resp["trabajadores"]) == 3 and len(resp["egresos"]) == 2 and not [k for k in resp if k in ("actividadesContables", "almacen", "indirectos", "salidasInv")] and resp["inventario"][0]["existencia"] == 20, sorted(resp)[:12])
+    # Que se bajó se anota DESPUÉS de hacer el archivo (23 dic): es lo único que hay en la nube y no trae la copia.
+    for _ in range(40):
+        copias = [i for i, e in nube.t["eventos"].items() if e["tipo"] == "copia_descargada"]
+        if copias: break
+        C.wait_for_timeout(500)
+    caso("bajar el respaldo queda anotado, y es lo único que el archivo no trae", len(copias) == 1 and {i for i in nube.t["eventos"]} - {e["id"] for e in resp["eventos"]} == set(copias), [copias, len(resp["eventos"]), len(nube.t["eventos"])])
+    for i in copias: nube.t["eventos"].pop(i)
     caso("la pantalla de respaldo ya no ofrece borrar datos ni poner el inventario en cero", C.get_by_text("Borrar TODO").count() == 0 and C.get_by_text("Poner inventario en cero").count() == 0 and C.get_by_text("Reiniciar datos").count() == 0)
     ir(V, "respaldo"); V.locator('input[type="file"]').set_input_files(ruta); V.wait_for_timeout(600)
     caso("restaurar pide decir por qué, y sin eso no hace nada", "escribe por qué se restaura" in V.locator(".alert").first.inner_text() and not propias_(vacia.cuantos()), V.locator(".alert").first.inner_text()[:120])
@@ -284,6 +291,7 @@ with sync_playwright() as p:
     ctxV.close()
 
     # ══ 11. Teléfono compartido: quien entra con PIN no se queda «adentro» para el siguiente ══
+    fC = foto(C)      # lo de siempre más el registro de que en este aparato se bajó la copia
     C.evaluate("p => window.__agroIr(p)", "home"); C.wait_for_timeout(300); C.get_by_role("button", name="Salir").first.click()
     for _ in range(20):
         C.wait_for_timeout(400)
@@ -294,7 +302,7 @@ with sync_playwright() as p:
     caso("a los cuatro minutos sin tocarlo sigue abierta", C.locator(".login-bg").count() == 0)
     C.clock.fast_forward(2 * 60 * 1000); C.wait_for_timeout(600)
     caso("a los cinco minutos sin uso la sesión se cierra sola y lo dice", C.locator(".login-bg").count() == 1 and C.locator(".login-cerrada-sola").count() == 1, plano(C.locator("body").inner_text())[:200])
-    caso("y lo guardado en el aparato sigue igual", foto(C)["trabajadores"] == 3 and foto(C)["eventos"] == f4["eventos"])
+    caso("y lo guardado en el aparato sigue igual", fC["eventos"] == f4["eventos"] + 1 and foto(C) == fC, [f4["eventos"], fC["eventos"], foto(C)["eventos"]])
     caso("ninguna pantalla tronó en todo el recorrido", not errs, errs[:2])
     print("   lo que quedó en la nube:", nube.cuantos())
     b.close()
