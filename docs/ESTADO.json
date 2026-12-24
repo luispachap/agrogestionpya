@@ -2781,6 +2781,213 @@
    "estado": "corregido",
    "publicado": true,
    "nota": "Lo dice bien, y dice dónde va el trabajo general"
+  },
+  {
+   "n": 216,
+   "modulo": "Deudas y Proveedores",
+   "que": "Cancelar en Finanzas la venta de un pago con cosecha dejaba la deuda bajada",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se cancelan y regresan juntos, desde cualquiera"
+  },
+  {
+   "n": 217,
+   "modulo": "Por cobrar",
+   "que": "Cancelar en Finanzas el cobro de un embarque lo dejaba «cobrado»; si fue contra una deuda, la dejaba bajada",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El cobro, su venta y su abono son un solo hecho"
+  },
+  {
+   "n": 218,
+   "modulo": "Aplicaciones",
+   "que": "Cancelar en Finanzas el gasto de una aplicación quitaba el costo y no regresaba el producto",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Manda a Aplicaciones, que hace las dos cosas"
+  },
+  {
+   "n": 219,
+   "modulo": "Almacén",
+   "que": "El producto que regresaba al cancelar una aplicación salía en el flujo como si se hubiera comprado otra vez",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo que regresa ya estaba pagado"
+  },
+  {
+   "n": 220,
+   "modulo": "Movimientos",
+   "que": "Corregir o eliminar una entrada al almacén sólo cambiaba el dinero: la existencia y el promedio seguían igual",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se corrige o se quita también su movimiento; si no se sabe cuál es, se dice"
+  },
+  {
+   "n": 221,
+   "modulo": "Movimientos",
+   "que": "Corregirle la nota a un trabajo le volvía a poner precio a su máquina con la cuota de hoy",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo que no se corrigió se queda como se costeó ese día"
+  },
+  {
+   "n": 222,
+   "modulo": "Finanzas",
+   "que": "La venta de una cosecha se guardaba en toneladas aunque la pantalla decía kilos, y corregir cuánto se vendió no movía lo disponible",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se guarda la unidad que se enseña, y la cantidad cambia en los dos"
+  },
+  {
+   "n": 223,
+   "modulo": "Deudas",
+   "que": "No preguntaba con qué se pagó: un abono a lo que se paga con cosecha salía del flujo como dinero",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La misma forma en Deudas y en Proveedores; con cosecha deja su venta"
+  },
+  {
+   "n": 224,
+   "modulo": "Para decidir y mapa",
+   "que": "Una salida que el cliente liquidó por menos seguía valiendo lo de antes",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Vale lo que pagó, igual que en Finanzas"
+  },
+  {
+   "n": 225,
+   "modulo": "Cosechas",
+   "que": "Decía «vendido 0» con el producto ya salido por báscula, sumaba dos temporadas para el rendimiento y daba otro costo por kilo que el reporte de la siembra",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Descuenta la báscula; el rendimiento y el costo, de la última temporada"
+  },
+  {
+   "n": 226,
+   "modulo": "Finanzas",
+   "que": "Lo comprado para producción sin decir para qué cultivo contaba en Resultados y los ciclos no lo tenían ni lo decían",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Sale en su apartado de lo que no es de ningún ciclo"
+  },
+  {
+   "n": 227,
+   "modulo": "Mapa",
+   "que": "La ficha de una parcela decía «en este ciclo» con lo de sus fechas y no con lo de su ciclo; el costo completo de la siembra no traía lo indirecto de los días en que se preparó",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Las dos suman lo del ciclo"
+  },
+  {
+   "n": 228,
+   "modulo": "Movimientos y Equipo",
+   "que": "El trabajo rechazado o por aprobar sumaba, y en Resultados no",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se ve, dice por qué y no suma"
+  },
+  {
+   "n": 229,
+   "modulo": "Finanzas",
+   "que": "La diferencia de una máquina y el bono del mes se apuntaban al día último: «este año» no los traía y «todo» sí",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo del mes en curso cuenta a hoy"
+  },
+  {
+   "n": 230,
+   "modulo": "Ciclos",
+   "que": "Lo que toca a dos cultivos en la misma parcela se partía a la mitad, y al capturarlo y en las pólizas por superficie",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Por superficie en todos lados"
+  },
+  {
+   "n": 231,
+   "modulo": "Finanzas",
+   "que": "Una compra del personal que dice su parcela era gasto general en Resultados y costo directo en el cierre",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Costo de esa parcela en las dos"
+  },
+  {
+   "n": 232,
+   "modulo": "Socios y bolsas",
+   "que": "Lo aplicado con producto del almacén salía como dinero que el socio había puesto",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "No es dinero: ya se había pagado al comprarlo"
+  },
+  {
+   "n": 233,
+   "modulo": "¿Cómo vamos?",
+   "que": "Un movimiento cancelado de hace un año hacía que se comparara contra cero",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo cancelado no dice desde cuándo hay registros"
+  },
+  {
+   "n": 234,
+   "modulo": "Sincronización",
+   "que": "Una tabla con más de mil renglones se bajaba cortada, sin decirlo",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se baja completa, por partes, y si algo falta se dice"
+  },
+  {
+   "n": 235,
+   "modulo": "Cosechas",
+   "que": "Quitar un apartado de semilla regresaba los kilos a la cosecha y el almacén los seguía contando",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es un solo hecho: se quita de los dos lados, queda quién y por qué, y si ya se usó no deja"
+  },
+  {
+   "n": 236,
+   "modulo": "Ciclos y reportes",
+   "que": "Lo que se usó antes de saber su precio le costaba cero a su ciclo para siempre; Resultados y el cierre sí lo traían",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Al saberse el precio, su diferencia es costo de la parcela y del ciclo donde se usó, una sola vez, y se ve cuánto se supo después"
+  },
+  {
+   "n": 237,
+   "modulo": "Movimientos",
+   "que": "Al quitar una entrada al almacén no se decía que su gasto seguía contando",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se dice cuál es y dónde se cancela"
+  },
+  {
+   "n": 238,
+   "modulo": "Finanzas",
+   "que": "Un gasto o un ingreso sin fecha se guardaba y no salía en ningún mes",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "No se guarda sin fecha, y se dice por qué"
   }
  ],
  "no_se_pudo": [
@@ -2951,7 +3158,7 @@
   "Pedirle a la IA que entienda un mensaje (conversación con AgroGestión): publicado y con la función `entender-mensaje` desplegada, pero todavía sin recorrido de auditoría propio (sus casos están en `dicho`, 47, y en `funcion_entender.test`, 6 sin red) y sin estrenar con la IA de verdad. Falta: un caso en `auditoria_mensajes` con cuentas y la primera llamada real.",
   "Recorrido de rutina, recomendaciones de la IA, capas del mapa, factura en la conversación y preguntas al asistente (9 dic): publicados con sus recorridos (`auditoria_visitas` 40, `mapa` 29, `dicho` 75) y la batería completa, pero ninguna llamada real a la IA todavía y nada probado en teléfono ni en campo. Cada cuánto se revisa cada cultivo (7 días) es provisional hasta que lo diga Fito. Aceptar una recomendación no crea la tarea ni la aplicación.",
   "Con la app abierta en dos pestañas del mismo aparato, la segunda no sabe lo que la primera tiene sin subir (no es nuevo). Y el mismo abono de un paquete metido sin señal en dos teléfonos con deudas distintas queda en las dos.",
-  "Coherencia, lo que falta (importa cuando ya haya gastos, almacén y máquinas capturados): cancelar un embarque, una compra, una aplicación o una salida por báscula no se lleva a su otra mitad; la semilla propia cuesta dos veces; dos cultivos a la vez en una parcela se reparten parejo y no por superficie; el insumo cuyo precio se supo después; el costo por hora de una máquina al fin de mes; el rendimiento de Cosechas y del asistente va por año y no por ciclo; las prestaciones que se generan no van como provisión en las pólizas."
+  "Coherencia, lo que falta: el costo de la semilla propia no sale todavía del ciclo que la dio y lo carga también la siembra donde se use. Importa en la primera cosecha de 2027: al apartarla, su valor se resta del costo de ese ciclo (en Resultados, los ciclos, el cierre y las pólizas), y para el costo por kilo los kilos apartados no cuentan entre los que se venden. Las prestaciones que se generan no van como provisión en las pólizas. Lo prestado o descontado que viene escrito en la raya no mueve el saldo de Préstamos. Cancelar una salida por báscula ya cobrada no avisa antes."
  ],
  "de_luis": [
   "Pasarme el Excel de dispersión que sale de CONTPAQi Nóminas (uno de una semana): con él, «Pagar a todos» llena solo las transferencias. Y subir un estado de cuenta de BanBajío para ver cómo sale la dispersión (un cargo por el total) y las transferencias a otros bancos (una por persona).",
@@ -3262,6 +3469,13 @@
    "prueba": "auditoria_donde_trabajaron (20) · trabajoDeRaya.test (10) · paquete.test",
    "probado": "Con datos inventados: una cuadrilla y quien cobró sin sus días escritos; se propone lo que más se hizo esa semana y nunca se escoge solo; al decirlo, su costo, el de su flete y el de quien la supervisó se van a esa parcela y a su ciclo; el total del rancho no cambia; quitarlo lo regresa a como venía; también entra con un paquete.",
    "falta": "Que Luis o Migue digan qué hicieron las cuadrillas de noviembre y la semana del 23 al 28."
+  },
+  {
+   "nombre": "Las facturas de un jalón (Importar documentos → Facturas)",
+   "estado": "PARCIAL",
+   "prueba": "auditoria_facturas (63) · facturasDeUnJalon.test (47)",
+   "probado": "Con datos inventados: el ZIP del año se junta por proveedor, se dice una vez para qué fue lo de cada uno y cada factura entra como gasto en su fecha; la que es a crédito queda en Deudas con los pagos que digan sus comprobantes; la que ya estaba capturada se pregunta y sólo se liga; la que cambia a otra la cancela; notas de crédito, dólares, otro RFC y emitidas no entran solas; lo que se dijo mal se corrige por proveedor; 400 facturas de 60 proveedores sin trabarse.",
+   "falta": "Meter las facturas de verdad de 2026, y que Luis diga si su costo va con IVA o sin IVA (hoy cuenta el total)."
   }
  ]
 }
