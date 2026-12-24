@@ -241,7 +241,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   BASE lo es. Todo registro con identificador hecho al momento nace con una marca (`_nace`, `conNacimiento`; `upd` y
   `aplicarLote` la conservan con `conservarNacimiento`); el candado `a_cuidar_identidad` (todas las tablas con `datos`,
   también `eventos`) rechaza con `identificador_ocupado` cualquier registro que llegue a un identificador ocupado con
-  otra marca o sin ella. La cola lo aparta de inmediato y lo dice; al bajar, `mezclarConNube` REUBICA el registro de
+  otra marca o sin ella. (Desde el 24 dic lo que sale de la cola LEE antes: el teléfono ve que ya es de otro y ni lo manda;
+  la base sigue siendo la que protege.) La cola lo aparta de inmediato y lo dice; al bajar, `mezclarConNube` REUBICA el registro de
   este teléfono con otro identificador (`_reubicadoDe`) y lo sube: ninguno se pierde. Los identificadores de nombre
   propio NO llevan marca (son «el mismo hecho» a propósito). **Si una pantalla vuelve a armar un registro existente,
   que pase por `upd`**, o pierde la marca y la base lo rechaza.

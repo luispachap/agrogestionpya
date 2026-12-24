@@ -55,9 +55,11 @@ with sync_playwright() as p:
         if pin: pg.get_by_placeholder("Tu correo o tu PIN").fill(pin)
         else: pg.get_by_placeholder("Tu correo o tu PIN").fill(cuenta["correo"]); pg.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1")
         pg.get_by_role("button", name="Entrar").click()
-        for _ in range(30):
+        # Con la máquina cargada, entrar puede tardar más que un rato fijo: se espera a que ya esté DENTRO, con sus datos (24 dic: el segundo teléfono se
+        # leyó antes de haber entrado, y tronó la prueba, no la app).
+        for _ in range(150):
             pg.wait_for_timeout(300)
-            if pg.locator(".login-bg").count() == 0: break
+            if pg.locator(".login-bg").count() == 0 and pg.evaluate("() => !!window.__agroDatos"): break
         pg.wait_for_timeout(2500); return pg
     A = aparato(ADM)
 

@@ -172,7 +172,10 @@ with sync_playwright() as p:
     C.clock.resume(); C.wait_for_timeout(300); avanza(C, 2 / 60); subio(C, 20); C.wait_for_timeout(1500)
     n = nube.t["egresos"][gA["id"]]; dn = n.get("datos") or {}
     caso("en la nube queda el PRIMERO, intacto: $111, no los $99,999 del segundo", float(n.get("monto") or dn.get("monto") or 0) == 111 and (n.get("concepto") or dn.get("concepto")) == "GASTO DE UN TELEFONO INVENTADO", [n.get("monto"), n.get("concepto"), dn.get("_nace")])
-    caso("la base RECHAZÓ el segundo (no lo perdió en silencio ni lo encimó)", len(nube.ocupados) >= 1 and nube.ocupados[0][0] == "egresos", nube.ocupados)
+    # Desde el 24 dic, lo que sale tarde (de la cola) primero LEE lo que tiene la nube: el teléfono ve que ese identificador ya es de otro y ni lo manda, así
+    # que la base ya no tiene que rechazarlo. (Que la base también lo rechace si alguien lo manda derecho lo prueba pruebas/base/identidad.test.mjs.)
+    apartado = C.evaluate("() => JSON.parse(localStorage.getItem('agro_fallidas_v8:localhost') || '[]').map(o => [o.sec, !!o.ocupado, (o.payload || {}).concepto])")
+    caso("el segundo NO se encimó ni se perdió en silencio: quedó apartado como identificador ocupado", apartado == [["egresos", True, "GASTO DEL OTRO TELEFONO INVENTADO"]] and len([1 for v in nube.t["egresos"].values() if "TELEFONO INVENTADO" in str(v)]) == 1, [apartado, nube.ocupados])
     t = plano(C.locator("body").inner_text())
     caso("el segundo teléfono lo dice: un registro sin subir", "sin subir" in t, t[:300])
     C.locator(".sync-bar", has_text="sin subir").first.click(); C.wait_for_timeout(500)

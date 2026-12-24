@@ -171,7 +171,7 @@ with sync_playwright() as p:
     decir(x, "¿Cuándo aplicamos en San Felipe 4 y con qué?"); r = resp(x)
     caso("la última aplicación de la parcela: cuándo, hace cuánto y con qué", "En San Felipe 4, la última aplicación registrada fue el miércoles 18 de noviembre (hace 5 días): Fertilización con Urea 50 kg/ha" in r, plano(r))
     decir(x, "Dime las cuentas por cobrar y por pagar del próximo mes"); r = resp(x)
-    caso("lo que se debe sale del saldo de cada deuda, con lo que vence el mes que viene; lo por cobrar sin inventar pesos", "Por pagar: $30,000 en 1 deuda" in r and "Vencen en diciembre de 2026: $30,000 (PROVEEDOR INVENTADO $30,000)" in r and "Por cobrar: no hay ningún embarque pendiente" in r, plano(r))
+    caso("lo que se debe sale del saldo de cada deuda, con lo que vence el mes que viene; lo por cobrar sin inventar pesos", "Por pagar: $30,000 en 1 deuda" in r and "Vencen en diciembre de 2026: $30,000 (PROVEEDOR INVENTADO $30,000)" in r and "Por cobrar: nada pendiente, ni de la báscula ni de embarques" in r, plano(r))
     decir(x, "cuanto llevo gastado este mes"); r = resp(x)
     caso("sin signos ni acentos también se entiende como pregunta", "$13,200" in r, plano(r))
     # Que conteste en voz alta (con la voz del teléfono). Se espía lo que la app le pide decir a la voz.
