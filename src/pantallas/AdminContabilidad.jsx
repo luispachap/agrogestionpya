@@ -62,6 +62,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
 
   const guardarIngreso = () => {
     if (!ingForm.concepto || !ingForm.monto) { setFalta("Falta el concepto o el monto."); return; }
+    if (!ingForm.fecha) { setFalta("Falta la fecha: sin ella no sale en ningún mes."); return; }
     const cant = parseFloat(ingForm.cantidad) || 0;
     const costoVenta = parseFloat(ingForm.costoVenta) || 0;
     const montoBruto = parseFloat(ingForm.monto) || 0;
@@ -79,6 +80,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
   };
   const guardarEgreso = () => {
     if (!egForm.concepto || !egForm.monto) { setFalta("Falta el concepto o el monto."); return; }
+    if (!egForm.fecha) { setFalta("Falta la fecha: sin ella no sale en ningún mes."); return; }
     const { vencimiento, yaEstaba, ...suyo } = egForm, r = opsDelGasto({ ...suyo, id: `eg${unico()}`, monto: parseFloat(egForm.monto) || 0, parcelaId: egForm.parcelaId || null, vehiculoId: egForm.parcelaId ? null : egForm.vehiculoId || null }, { vencimiento, yaEstaba, data, session });
     if (!r.ok) { setFalta(r.dice); return; }
     aplicarOps({ add, upd }, r.ops);

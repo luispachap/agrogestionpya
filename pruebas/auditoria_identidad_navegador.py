@@ -170,6 +170,11 @@ with sync_playwright() as p:
     nube.caida = False
     A.clock.resume(); A.wait_for_timeout(300); avanza(A, 2 / 60); subio(A)
     C.clock.resume(); C.wait_for_timeout(300); avanza(C, 2 / 60); subio(C, 20); C.wait_for_timeout(1500)
+    # Con la máquina cargada el segundo intento de subir de C llega después de esos veinte segundos (24 dic: la lista de rechazos salió vacía y, tres renglones
+    # abajo, el aviso ya decía que el identificador estaba ocupado). Se espera a que la base lo rechace, no un tiempo fijo.
+    for _ in range(60):
+        if nube.ocupados: break
+        C.wait_for_timeout(500)
     n = nube.t["egresos"][gA["id"]]; dn = n.get("datos") or {}
     caso("en la nube queda el PRIMERO, intacto: $111, no los $99,999 del segundo", float(n.get("monto") or dn.get("monto") or 0) == 111 and (n.get("concepto") or dn.get("concepto")) == "GASTO DE UN TELEFONO INVENTADO", [n.get("monto"), n.get("concepto"), dn.get("_nace")])
     # Desde el 24 dic, lo que sale tarde (de la cola) primero LEE lo que tiene la nube: el teléfono ve que ese identificador ya es de otro y ni lo manda, así

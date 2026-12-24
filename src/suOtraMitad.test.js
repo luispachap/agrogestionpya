@@ -37,6 +37,7 @@ test("corregir_una_entrada_en_movimientos_corrige_la_existencia_y_el_promedio_de
 test("la_entrada_de_antes_que_no_dice_cual_es_su_movimiento_se_encuentra_solo_si_no_hay_duda", () => {
   const a = ei(), uno = quitarEntrada(a, { eventos: [mov(1), mov(2, 9)], entradas_inv: [a] }, { quien: YO, cuando: CUANDO }); assert.deepEqual([uno.ops.length, uno.ops[0].item.id, uno.ops[0].item.estado, uno.dice], [1, "ev1", "cancelado", ""]);
   const dos = quitarEntrada(a, { eventos: [mov(1), mov(2)], entradas_inv: [a, ei({ id: "m2" })] }, { quien: YO, cuando: CUANDO }); assert.deepEqual(dos.ops, []); assert.match(dos.dice, /El almacén no se mueve solo/);
+  assert.match(quitarEntrada({ ...a, egresoId: "e1" }, { eventos: [mov(1)], entradas_inv: [a], egresos: [{ id: "e1", monto: 1200, concepto: "Compra de Urea" }] }, { quien: YO, cuando: CUANDO }).dice, /Su gasto \(Compra de Urea, \$1,200\) sigue en Finanzas/);
   assert.deepEqual(quitarEntrada({ ...a, esConteo: true }, { eventos: [mov(1)], entradas_inv: [a] }, { quien: YO, cuando: CUANDO }), { ops: [], dice: "" }, "un conteo no trae mercancía");
 });
 test("la_entrada_y_el_gasto_con_que_se_pago_dicen_el_mismo_importe_aunque_se_corrija_uno", () => {

@@ -6,7 +6,7 @@
 //   · `loQueSeQuedaEnElAlmacen`: cancelar un gasto no dice si la mercancía llegó. No se mueve el almacén solo: se avisa.
 //   · `corregirEntrada` y `quitarEntrada`: la entrada al almacén guarda el dinero y su movimiento guarda la existencia y el promedio.
 //     En Movimientos se corregía sólo el dinero: decía que entraron 40 y el almacén seguía contando 4.
-import { vivos, estaCancelado, marcarCancelado, fechaCorta, fmtN, sumarDinero } from "./calculos.js";
+import { vivos, estaCancelado, marcarCancelado, fechaCorta, fmt, fmtN, sumarDinero } from "./calculos.js";
 import { corregirEvento, cancelarEvento, estaVigente } from "./eventos.js";
 import { T, instanteDe } from "./movimientos.js";
 import { corregirConEl, cambiosConEl, cambiosConElAbono, abonoEnBitacora, conSuEstado, motivoPorLaOtra, reactivado } from "./deudas.js";
@@ -60,7 +60,8 @@ export function corregirEntrada(antes, despues, data, { quien, cuando, hoy }) {
 export function quitarEntrada(entrada, data, { quien, cuando }) {
   if (entrada.esConteo || !(num(entrada.cantidad) > 0)) return { ops: [], dice: "" };
   const m = suMovimiento(entrada, data), r = m && cancelarEvento(m, { motivo: "Se quitó su entrada en Movimientos", quien, cuando });
-  return r?.ok ? { ops: [{ tipo: "upd", sec: "eventos", item: r.evento }], dice: "" } : { ops: [], dice: loQueSeQuedaEnElAlmacen("entradas_inv", entrada, data) };
+  const g = entrada.egresoId && vivos(data.egresos || []).find(x => x.id === entrada.egresoId), suGasto = g ? `Su gasto (${g.concepto || "sin concepto"}, ${fmt(g.monto)}) sigue en Finanzas: si esa compra no existió, cancélalo ahí.` : "";
+  return { ops: r?.ok ? [{ tipo: "upd", sec: "eventos", item: r.evento }] : [], dice: [r?.ok ? "" : loQueSeQuedaEnElAlmacen("entradas_inv", entrada, data), suGasto].filter(Boolean).join(" ") };
 }
 
 // CORREGIR UN TRABAJO NO LE VUELVE A PONER PRECIO. Lo que no se corrigió se queda como se costeó ese día; si cambian las horas, con la cuota y
