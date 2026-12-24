@@ -353,6 +353,12 @@ test("a_quien_no_le_llega_lo_de_la_bodega_se_le_dice_que_su_resultado_va_sin_eso
   assert.deepEqual(["finanzas", "agronomo", "encargado", "dueno", "admin", undefined].map(r => faltaLaBodega(sin, r)), [true, true, true, false, false, false]); assert.equal(faltaLaBodega(con, "finanzas"), false, "si le llega, no se dice");
 });
 
+test("un_gasto_igual_a_uno_de_la_caja_de_la_raya_es_el_mismo_salvo_que_alguien_diga_que_son_dos", () => {
+  // Con el mismo importe a tres días o menos se da por el mismo y cuenta una vez. Pero si alguien contestó «es otra» (Facturas), son dos.
+  const raya = lote([caja("DE GAS PARA MONTACARGAS", 485)]), gasto = { id: "eg1", fecha: SEM.hasta, monto: 485, concepto: "Gas", categoria: "otro" }, sinEso = medir(armar()), con = (mas) => { const x = medir(armar({ eventos: [raya], egresos: [{ ...gasto, ...mas }] })); return [x.cuesta - sinEso.cuesta, x.sale - sinEso.sale]; };
+  assert.deepEqual(con({}), [485, 485]); assert.deepEqual(con({ distintoDe: ["caja-raya:c:DE GAS PARA MONTACARGAS"] }), [970, 970]); assert.deepEqual(con({ distintoDe: ["caja-raya:otra"] }), [485, 485], "de otra cosa no");
+});
+
 test("un_prestamo_o_un_abono_de_la_caja_de_la_raya_que_tambien_se_capturo_en_prestamos_sale_una_sola_vez", () => {
   const presto = (fecha, monto) => [ev("prestamo_solicitud", fecha, { trabajadorId: "t1", monto }), ev("prestamo_entrega", fecha, { solicitudId: "s", trabajadorId: "t1", monto, medio: "efectivo" })], enCaja = lote([caja("PRESTAMO A PERSONA UNO", 800)]);
   assert.deepEqual(mueve({ eventos: [enCaja] }), da(0, 0, 0, 800)); assert.deepEqual(mueve({ eventos: [enCaja, ...presto("2026-11-12", 800)] }), da(0, 0, 0, 800), "el mismo importe, la misma semana: es el mismo"); assert.deepEqual(mueve({ eventos: [enCaja, ...presto("2026-12-05", 800)] }), da(0, 0, 0, 1600), "tres semanas después es otro");

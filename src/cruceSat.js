@@ -28,11 +28,14 @@ const palabras = (t) => new Set(normalizar(t).replace(/[^A-Z0-9 ]/g, " ").split(
 // ¿El nombre de la factura y el del registro hablan de lo mismo? Basta una palabra que diga algo (no «S.A. de C.V.»).
 function mismoNombre(a, b) { const A = palabras(a), B = palabras(b); for (const p of A) if (B.has(p)) return p; return null; }
 
-// Las facturas de la bandeja (una por folio fiscal: el XML y su PDF son la misma), con su dirección.
+// Las facturas de la bandeja (una por folio fiscal: el XML y su PDF son la misma), con su dirección. Si una se descartó, la copia que llega
+// después (el ZIP del año, bajado otra vez) no la revive: lo que ya se dijo de ella vale. Se regresa en «Facturas».
 export function facturasDeLaBandeja(documentos = [], rfcsPropios = []) {
-  const propios = new Set(rfcsPropios.map(r => String(r).toUpperCase()).filter(Boolean)), m = new Map();
+  const propios = new Set(rfcsPropios.map(r => String(r).toUpperCase()).filter(Boolean)), m = new Map(), fuera = new Map();
+  for (const d of documentos) if (d.estado === "descartado" && d.descartado && d.cfdi?.uuid && !(fuera.get(d.cfdi.uuid) > d.descartado)) fuera.set(d.cfdi.uuid, d.descartado);
   for (const d of documentos) {
     const c = d.cfdi; if (!c?.uuid || d.estado === "error") continue;
+    if (d.estado !== "descartado" && d.recibido > fuera.get(c.uuid)) continue;
     const ya = m.get(c.uuid); if (ya && !(ya.doc.estado === "descartado" && d.estado !== "descartado")) continue;
     let direccion;
     if (c.tipo === "nomina") direccion = "nomina";

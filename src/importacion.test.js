@@ -317,3 +317,14 @@ test("el_gasto_de_una_factura_se_arma_igual_con_el_xml_completo_que_con_su_resum
   assert.deepEqual(proponer(doc({ formato: "xml", cfdi: c }), CTX).propuestas[0].datos, { ...delXml, renglones }, "es el mismo que propone la bandeja");
   assert.deepEqual(["01", "02", "03", "04", "28", "99"].map(f => gastoDeFactura({ ...c, formaPago: f }).metodo), ["efectivo", "cheque", "transferencia", "transferencia", "transferencia", "transferencia"]);
 });
+
+test("de_una_factura_se_lee_una_sola_vez_su_iva_lo_retenido_y_a_cual_cambia", () => {
+  // Los impuestos vienen dos veces: en cada concepto y en el total. Lo que cuenta es el total. Y «04» es la clave del SAT de una factura que
+  // cambia a otra que salió mal; las demás relaciones (un anticipo, una devolución) no la cambian.
+  const imp = (deTotal) => `<cfdi:Impuestos${deTotal ? ' TotalImpuestosRetenidos="106.67" TotalImpuestosTrasladados="240.00"' : ""}><cfdi:Retenciones><cfdi:Retencion Impuesto="002" Importe="106.67"/></cfdi:Retenciones><cfdi:Traslados><cfdi:Traslado Base="1000" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="160.00"/><cfdi:Traslado Base="1000" Impuesto="003" TipoFactor="Tasa" TasaOCuota="0.080000" Importe="80.00"/><cfdi:Traslado Base="5" Impuesto="002" TipoFactor="Exento"/></cfdi:Traslados></cfdi:Impuestos>`;
+  const con = (rel) => leerCfdi(XML().replace("<cfdi:Emisor", `${rel}<cfdi:Emisor`).replace("</cfdi:Conceptos>", `<cfdi:Concepto Cantidad="1" Descripcion="FLETE" Importe="1">${imp(false)}</cfdi:Concepto></cfdi:Conceptos>${imp(true)}`)), rel = (tipo, ...f) => `<cfdi:CfdiRelacionados TipoRelacion="${tipo}">${f.map(u => `<cfdi:CfdiRelacionado UUID="${u}"/>`).join("")}</cfdi:CfdiRelacionados>`;
+  const c = con(rel("04", FA) + rel("07", FB)); assert.deepEqual([c.iva, c.ieps, c.retenido, c.sustituye], [160, 80, 106.67, [FA.toUpperCase()]]);
+  const r = resumenCfdi(c); assert.deepEqual([r.iva, r.ieps, r.retenido, r.sustituye], [160, 80, 106.67, [FA.toUpperCase()]]); assert.deepEqual([gastoDeFactura(r).iva, gastoDeFactura(r).retenido, gastoDeFactura(r).monto], [160, 106.67, 1160], "el gasto es el total de la factura");
+  const sin = resumenCfdi(leerCfdi(XML())); assert.equal(sin.iva, 0, "se leyó y no trae: no es lo mismo que no haberlo leído"); assert.equal("sustituye" in sin || "retenido" in sin, false); assert.equal("iva" in gastoDeFactura(sin), false);
+  assert.equal("iva" in resumenCfdi(leerCfdi(pagoXml(""))), false, "un comprobante de pago no lleva impuestos propios");
+});

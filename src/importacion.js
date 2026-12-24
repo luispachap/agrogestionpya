@@ -95,19 +95,22 @@ export const esBasura = (nombre) => /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini|~
 const atributos = (etiqueta) => { const o = {}; const re = /([A-Za-z_:][\w:.-]*)\s*=\s*"([^"]*)"/g; let m; while ((m = re.exec(etiqueta))) o[m[1].toLowerCase()] = desescapar(m[2]); return o; };
 const desescapar = (s) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16))).replace(/&amp;/g, "&");
 const etiquetas = (xml, nombre) => { const re = new RegExp(`<(?:[A-Za-z0-9]+:)?${nombre}(\\s[^>]*)?/?>`, "g"), r = []; let m; while ((m = re.exec(xml))) r.push(atributos(m[1] || "")); return r; };
+// Cada bloque con ese nombre: sus atributos (`de`) y lo que trae adentro. Los que se cierran solos no traen nada.
+const bloques = (xml, nombre) => { const re = new RegExp(`<(?:[A-Za-z0-9]+:)?${nombre}(\\s[^>]*)?>`, "g"), cierra = new RegExp(`</(?:[A-Za-z0-9]+:)?${nombre}\\s*>`), r = []; let m; while ((m = re.exec(xml))) { if ((m[1] || "").endsWith("/")) continue; const resto = xml.slice(re.lastIndex), fin = resto.search(cierra); r.push({ de: atributos(m[1] || ""), dentro: fin < 0 ? resto : resto.slice(0, fin) }); } return r; };
 export const enmascarar = (rfc) => { const t = String(rfc || "").trim().toUpperCase(); return t.length < 8 ? "" : `${t.slice(0, 4)}…${t.slice(-3)}`; };
 const TIPO_CFDI = { I: "ingreso", E: "egreso", T: "traslado", N: "nomina", P: "pago" };
 // EL COMPROBANTE DE PAGO (complemento de pago, CFDI tipo P): qué día se pagó y cuánto de cuál factura. Un comprobante puede traer varios
 // pagos, y cada pago varias facturas: sale un renglón por factura, con la fecha de SU pago. De aquí nacen los abonos a lo que se
 // compró a crédito (src/facturasDeUnJalon.js). La versión 1.0 podía callar lo pagado si era una sola factura: es el importe del pago.
 export function pagosDelComprobante(xml) {
-  const t = String(xml || ""), abre = /<(?:[A-Za-z0-9]+:)?Pago(\s[^>]*)?>/g, sale = []; let m;
-  while ((m = abre.exec(t))) {
-    if ((m[1] || "").endsWith("/")) continue;                  // un pago que no dice de qué factura es
-    const p = atributos(m[1] || ""), resto = t.slice(abre.lastIndex), fin = resto.search(/<\/(?:[A-Za-z0-9]+:)?Pago\s*>/), doctos = etiquetas(fin < 0 ? resto : resto.slice(0, fin), "DoctoRelacionado");
-    for (const d of doctos) if (d.iddocumento) sale.push({ uuid: d.iddocumento.toUpperCase(), fecha: (p.fechapago || "").slice(0, 10) || null, monto: aNumero(d.imppagado) ?? (doctos.length === 1 ? aNumero(p.monto) : null), moneda: d.monedadr || p.monedap || "MXN", parcialidad: aNumero(d.numparcialidad) });
-  }
-  return sale;
+  return bloques(String(xml || ""), "Pago").flatMap(({ de: p, dentro }) => { const doctos = etiquetas(dentro, "DoctoRelacionado");
+    return doctos.filter(d => d.iddocumento).map(d => ({ uuid: d.iddocumento.toUpperCase(), fecha: (p.fechapago || "").slice(0, 10) || null, monto: aNumero(d.imppagado) ?? (doctos.length === 1 ? aNumero(p.monto) : null), moneda: d.monedadr || p.monedap || "MXN", parcialidad: aNumero(d.numparcialidad) })); });
+}
+// LOS IMPUESTOS DE UNA FACTURA vienen dos veces: en cada concepto y en el total. Se lee el total (lo que va después de los conceptos).
+// «002» es IVA y «003» IEPS. Lo retenido es lo que el rancho no le da al proveedor: ya viene restado en el total de la factura.
+function impuestosDe(xml) {
+  const tras = xml.slice(Math.max(0, xml.search(/<\/(?:[A-Za-z0-9]+:)?Conceptos\s*>/))).split(/<(?:[A-Za-z0-9]+:)?Complemento[\s>]/)[0], suma = (l) => sumarDinero(l.map(x => aNumero(x.importe) || 0)), t = etiquetas(tras, "Traslado");
+  return { iva: suma(t.filter(x => x.impuesto === "002")), ieps: suma(t.filter(x => x.impuesto === "003")), retenido: suma(etiquetas(tras, "Retencion")) };
 }
 
 export function leerCfdi(xml) {
@@ -121,7 +124,9 @@ export function leerCfdi(xml) {
   if (!r.uuid) r.avisos.push("No trae folio fiscal (timbre): puede ser una prefactura. No se toma como comprobante.");
   if (total == null) r.avisos.push("No se pudo leer el total.");
   if (r.moneda && r.moneda !== "MXN" && r.moneda !== "XXX") r.avisos.push(`Está en ${r.moneda}, no en pesos: el importe no se convierte solo.`);
-  if (tipo === "pago") r.pagos = pagosDelComprobante(t);
+  if (tipo === "pago") r.pagos = pagosDelComprobante(t); else Object.assign(r, impuestosDe(t));
+  // La que se hizo para cambiar otra que salió mal trae escrito cuál (relación «04»): la otra ya no vale.
+  r.sustituye = bloques(t, "CfdiRelacionados").filter(b => b.de.tiporelacion === "04").flatMap(b => etiquetas(b.dentro, "CfdiRelacionado").map(x => (x.uuid || "").toUpperCase())).filter(Boolean);
   const nom = etiquetas(t, "Nomina")[0];
   if (nom || tipo === "nomina") {
     r.tipo = "nomina";
@@ -140,14 +145,15 @@ export function resumenCfdi(c, clase = null) {
   return { uuid: String(c.uuid).toUpperCase(), tipo: c.tipo || "otro", clase: clase || null, fecha: c.fecha || null, serie: c.serie || "", folio: c.folio || "", total: c.total ?? null, subtotal: c.subtotal ?? null,
     moneda: c.moneda || "MXN", metodoPago: c.metodoPago || "", formaPago: c.formaPago || "",
     emisor: { rfc: rfc(c.emisor), nombre: nom(c.emisor) }, receptor: { rfc: rfc(c.receptor), nombre: c.tipo === "nomina" ? "" : nom(c.receptor) },
-    concepto: (c.conceptos || []).map(x => x.concepto).filter(Boolean).slice(0, 3).join(" · ").slice(0, 120), ...(c.tipo === "pago" ? { pagos: c.pagos || [] } : {}) };
+    concepto: (c.conceptos || []).map(x => x.concepto).filter(Boolean).slice(0, 3).join(" · ").slice(0, 120), ...(c.tipo === "pago" ? { pagos: c.pagos || [] } : c.tipo === "nomina" ? {} : { iva: c.iva || 0, ...(c.ieps ? { ieps: c.ieps } : {}), ...(c.retenido ? { retenido: c.retenido } : {}), ...(c.sustituye?.length ? { sustituye: c.sustituye } : {}) }) };
 }
 // EL GASTO QUE LE TOCA A UNA FACTURA RECIBIDA. Lo arman igual la bandeja (una por una) y «Facturas» (de un jalón, con el resumen que se
-// guardó al leerla: el detalle de renglones sólo está en el aparato donde se subió).
+// guardó al leerla: el detalle de renglones sólo está en el aparato donde se subió). EL IMPORTE ES EL TOTAL DE LA FACTURA, lo que se le paga
+// al proveedor: con su IVA y ya sin lo retenido (eso se le paga al SAT, y cuenta cuando se le paga). Cuánto fue de cada cosa queda anotado.
 export function gastoDeFactura(c) {
   const todos = (c.conceptos || []).map(x => x.concepto).filter(Boolean), concepto = todos.length ? todos.slice(0, 3).join(" · ").slice(0, 120) : c.concepto || "", folio = [c.serie, c.folio].filter(Boolean).join("-");
   return { fecha: c.fecha, concepto: concepto || `Factura de ${c.emisor.nombre}`, proveedor: c.emisor.nombre, monto: c.total, categoria: categoriaDe(todos.length ? todos.join(" ") : concepto), uuid: c.uuid, rfcEmisor: c.emisor.rfc, aNombreDe: c.receptor.rfc, tieneComprobanteFiscal: true,
-    metodo: c.formaPago === "01" ? "efectivo" : c.formaPago === "02" ? "cheque" : "transferencia", ...(folio ? { folio } : {}), ...(todos.length ? { renglones: c.conceptos.slice(0, 40) } : {}) };
+    metodo: c.formaPago === "01" ? "efectivo" : c.formaPago === "02" ? "cheque" : "transferencia", ...(folio ? { folio } : {}), ...(c.iva ? { iva: c.iva } : {}), ...(c.ieps ? { ieps: c.ieps } : {}), ...(c.retenido ? { retenido: c.retenido } : {}), ...(todos.length ? { renglones: c.conceptos.slice(0, 40) } : {}) };
 }
 
 /* ════════════ 3 · LAS HOJAS: QUÉ COLUMNA ES QUÉ ════════════ */
@@ -368,7 +374,9 @@ export function situar(fecha, inicio) {
 
 /* ════════════ 7 · LLAVES PARA NO DUPLICAR ════════════ */
 const pesos = (m) => (Math.round((Number(m) || 0) * 100) / 100).toFixed(2);
-export const corto = (s) => normalizar(s).replace(/[^A-Z0-9 ]/g, "").replace(/\b(SA|DE|CV|S|A|C|V|RL|SPR|LA|EL|LOS|LAS|Y)\b/g, "").replace(/\s+/g, " ").trim().slice(0, 24);
+// El nombre de una empresa sin lo que no la distingue (S.A. de C.V., «de», «la»); y `corto`, sus primeras letras, para las llaves.
+export const sinRazonSocial = (s) => normalizar(s).replace(/[^A-Z0-9 ]/g, "").replace(/\b(SA|DE|CV|S|A|C|V|RL|SPR|LA|EL|LOS|LAS|Y)\b/g, "").replace(/\s+/g, " ").trim();
+const corto = (s) => sinRazonSocial(s).slice(0, 24);
 export function llaveDe(r) {
   if (r.uuid) return `uuid:${String(r.uuid).toUpperCase()}`;
   if (r.clase === "personal") return `persona:${corto(r.nombre)}`;
@@ -842,7 +850,7 @@ export function bandejaDe(eventos = []) {
       hojasSinReconocer: e.datos.hojasSinReconocer || 0, sinEntender: !!e.datos.sinEntender, ia: e.datos.ia || d.ia || null, cfdi: e.datos.cfdi || d.cfdi || null, iaMicrousd: (d.iaMicrousd || 0) + (Number(e.datos.ia?.microusd) || 0) });
     else if (e.tipo === T_DOC.incorporado) { const cuenta = { ...(d.cuenta || {}) }; for (const [k, n] of Object.entries(e.datos.cuenta || {})) cuenta[k] = (cuenta[k] || 0) + n;   // (puede traer dos: el segundo, lo que se le leyó después)
       Object.assign(d, { estado: "incorporado", cuenta, incorporado: d.incorporado || e.cuando, incorporo: d.incorporo || e.quien?.nombre || "", registros: [...(d.registros || []), ...(e.datos.registros || [])], lotes: [...(d.lotes || []), ...(e.datos.lotes || [])], eventoIncorporacion: e.id, lector: Math.max(d.lector || 1, Number(e.datos.lector) || 1) }); }
-    else if (e.tipo === T_DOC.descartado) Object.assign(d, { estado: "descartado", motivo: e.datos.motivo, descarto: e.quien?.nombre || "" });
+    else if (e.tipo === T_DOC.descartado) Object.assign(d, { estado: "descartado", motivo: e.datos.motivo, descartado: e.cuando, descarto: e.quien?.nombre || "" });
     // La nota de quien lo subió («el pago que viene aquí es sólo el efectivo»): vale la última; las de antes se quedan.
     else if (e.tipo === T_DOC.nota) Object.assign(d, { nota: { texto: e.datos.texto, quien: e.quien?.nombre || "", fecha: e.fecha }, notas: [...(d.notas || []), { texto: e.datos.texto, quien: e.quien?.nombre || "", fecha: e.fecha }] });
   }

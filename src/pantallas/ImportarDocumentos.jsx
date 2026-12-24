@@ -389,8 +389,8 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
   const [aviso, setAviso] = useState([]);
   const porAguinaldo = useMemo(() => aguinaldoPorRegistrar(data), [data]);   // lo que trae la hoja y nadie ha registrado
   // Las facturas por meter, juntas por proveedor (facturasDeUnJalon.js). Mientras se lee un montón no se recalcula con cada archivo.
-  const { egresos, creditos, proveedores, titulares, cajaRaya, cajachica, compras, entradas_inv, parcelas, cultivos, maquinaria } = data, leyendo = !!avance;
-  const facturas = useMemo(() => (leyendo ? null : facturasPorMeter({ documentos: docs, egresos, creditos, proveedores, titulares, cajaRaya, cajachica, compras, entradas_inv, parcelas, cultivos, maquinaria })), [leyendo, docs, egresos, creditos, proveedores, titulares, cajaRaya, cajachica, compras, entradas_inv, parcelas, cultivos, maquinaria]);
+  const { egresos, creditos, proveedores, titulares, cajaRaya, cajachica, envios_bodega, compras, entradas_inv, parcelas, cultivos, maquinaria } = data, leyendo = !!avance;
+  const facturas = useMemo(() => (leyendo ? null : facturasPorMeter({ documentos: docs, egresos, creditos, proveedores, titulares, cajaRaya, cajachica, envios_bodega, compras, entradas_inv, parcelas, cultivos, maquinaria })), [leyendo, docs, egresos, creditos, proveedores, titulares, cajaRaya, cajachica, envios_bodega, compras, entradas_inv, parcelas, cultivos, maquinaria]);
   const [dichoFacturas, setDichoFacturas] = useState(null);      // null: todavía no se busca lo que quedó contestado en este aparato
   const contestar = useCallback((f) => setDichoFacturas(d => f(d || {})), []), irAFacturas = () => { setAbierto(null); setTab("facturas"); window.scrollTo(0, 0); };
   useEffect(() => { let vivo = true; leerPropuesta(LLAVES.importacion, CONTESTADO).then(x => { if (vivo) setDichoFacturas(y => y || x || {}); }); return () => { vivo = false; }; }, []);
@@ -430,6 +430,8 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
     const { archivos, notas: notasDeZip } = await expandirZips(escogidos);
     const lote = `L${unico()}`, notas = [...notasDeZip]; let repetidos = 0, sinOriginal = 0, recibidos = 0, releidos = 0, conEnvios = null;
     const vistos = bandejaDe(datosRef.current.eventos).slice(), huellas = new Set(vistos.map(d => d.huella));
+    // De una factura que ya se dijo que no cuenta no se vuelve a preguntar por subir otra vez el ZIP del año (se regresa en «Facturas»).
+    const yaDicho = new Set((facturas?.descartadas || []).flatMap(g => g.facturas.flatMap(f => f.docs.map(d => d.id))));
     for (let i = 0; i < archivos.length; i++) {
       const f = archivos[i]; setAvance({ total: archivos.length, hechas: i, actual: f.name }); await cede();
       const a = await abrirArchivo(f);
@@ -442,7 +444,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
         // Ya estaba metido, pero la app ahora le lee algo más (la caja y el aguinaldo de la bitácora): entra lo que faltaba.
         if (ya?.estado === "incorporado" && archivosPorCompletar(datosRef.current.eventos).some(x => x.docId === ya.id)) { const { _bytes: _b2, ...limpioIn } = a; notas.push(completarCon(ya, limpioIn)); continue; }
         // O se leyó antes de que la app supiera sacarle todo (los pagos de un comprobante de pago): se lee otra vez, sin meterlo de nuevo.
-        if (!ya || !(["descartado", "error", "por_revisar", "recibido"].includes(ya.estado) || leFaltaLectura(ya))) { repetidos++; continue; }
+        if (!ya || yaDicho.has(ya.id) || !(["descartado", "error", "por_revisar", "recibido"].includes(ya.estado) || leFaltaLectura(ya))) { repetidos++; continue; }
         const { _bytes: _b, ...limpioYa } = a; const otra = await leerYAnotar(ya, limpioYa, vistos); releidos++;
         if (otra.res?.envios) conEnvios = { ...ya, estado: otra.estado };
         continue;

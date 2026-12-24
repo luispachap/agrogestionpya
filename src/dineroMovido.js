@@ -89,14 +89,15 @@ export const deDondeEs = (g) => g?._de || "captura";
 /* ════════════ 2 · LOS GASTOS ════════════ */
 // Gastos que se anotan en otra pantalla y ninguna cuenta leía: lo chico que se pagó de la caja de la raya (src/cajaRaya.js) y el
 // flete de un envío a la bodega (Cosechas → Enviar a bodega). Si alguien ya lo había capturado —un gasto o una salida de caja
-// chica por el mismo importe, a tres días o menos— no se cuenta otra vez.
+// chica por el mismo importe, a tres días o menos— no se cuenta otra vez, salvo que alguien haya dicho que son dos cosas distintas
+// (`distintoDe`: lo contestó en «Facturas»). Lo dicho manda sobre lo calculado.
 export function gastosDeOtrasPantallas({ cajaRaya = null, envios = [], egresos = [], cajachica = [] } = {}) {
   const lista = [...(cajaRaya?.gastos || []).map(g => ({ id: `caja-raya:${g.llave}`, de: "caja_raya", fecha: g.fecha, monto: g.monto, concepto: g.concepto, parcelaId: null, categoria: "caja_raya" })),
     ...vivos(envios).filter(e => n(e.transporte) > 0).map(e => ({ id: `envio:${e.id}`, de: "envio", fecha: e.fecha, monto: n(e.transporte), concepto: `Flete del envío a la bodega: ${n(e.cantidad)} ${e.unidad || ""} de ${e.cultivo || "cosecha"}`, parcelaId: e.parcelaId || null, cultivo: e.cultivo || "", categoria: "transporte" }))];
   if (!lista.length) return { cuentan: [], capturados: [] };
   const ya = [...vivos(egresos), ...vivos(cajachica).filter(c => c.tipo === "salida")], usados = new Set(), cuentan = [], capturados = [];
   for (const g of lista) {
-    const mismo = ya.find(e => !usados.has(e.id) && igual(e.monto, g.monto) && cerca(e.fecha, g.fecha, 3));
+    const mismo = ya.find(e => !usados.has(e.id) && igual(e.monto, g.monto) && cerca(e.fecha, g.fecha, 3) && !(e.distintoDe || []).includes(g.id));
     if (mismo) { usados.add(mismo.id); capturados.push(g); } else cuentan.push(g);
   }
   return { cuentan, capturados };
