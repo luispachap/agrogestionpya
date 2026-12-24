@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (179: 179 corregidos, 15 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (187: 187 corregidos, 23 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -288,6 +288,14 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 177 | Finanzas | Un gasto que decía de qué cultivo era y no su parcela contaba en Resultados y no estaba en ningún ciclo | P1 | Corregido **sin publicar**: Salió al ensayar con lo real lo que dio en costales el cliente del chile. Ahora es costo de su ciclo, sin parcela; las listas de gastos dicen el cultivo |
 | 178 | Finanzas | El flete de un envío a la bodega contaba en Resultados y en el cierre, y no en el ciclo ni en la ficha de su parcela | P2 | Corregido **sin publicar**: No había ninguno en producción. Una prueba nueva exige que los ciclos traigan todo el costo directo de cada hecho |
 | 179 | Reportes | Un gasto que entró al almacén y además decía una parcela se le cargaba a la parcela en el cierre de mes, y otra vez al usarse | P2 | Corregido **sin publicar**: Una sola regla (yaEsCosto) para Resultados, cierre, ciclos y fichas |
+| 180 | Sincronización | Dos guardados seguidos del mismo registro subían al mismo tiempo: con mala señal el primero podía llegar al último y en la nube quedaba lo viejo (lo cancelado revivía en los demás teléfonos) | P1 | Corregido **sin publicar**: Lo de un mismo registro sube en orden (src/enFila.js). Se reprodujo en el navegador con el código de antes y con el de ahora |
+| 181 | Sincronización | Un gasto, ingreso, préstamo o movimiento de caja cancelado volvía a contar si otro teléfono, que no se había enterado, le corregía algo después | P1 | Corregido **sin publicar**: Al subir y al bajar se unen las dos versiones: sigue cancelado con su motivo, y sólo vuelve si alguien lo reactiva a propósito |
+| 182 | Sincronización | Si dos teléfonos sin señal corregían el mismo hecho contaban las dos correcciones: el precio de una salida puesto en dos teléfonos vendía el doble | P1 | Corregido **sin publicar**: Vale la última corrección (vigentes, eventos.js); lo cobrado con la otra sigue siendo de esa salida |
+| 183 | Proveedores | El directorio sumaba deudas canceladas, y a la deuda total se le restaba lo que se le entregó de más a otro | P2 | Corregido **sin publicar**: Una sola cuenta de lo que se debe (loQueSeDebe) para Proveedores, Finanzas, el inicio y la proyección de la semana |
+| 184 | ¿Alcanza? | Pedía dinero para el sábado por una deuda que se paga con cosecha | P2 | Corregido **sin publicar**: Lo que se paga con cosecha se va bajando con cada entrega |
+| 185 | Exportar contabilidad | Lo que se le entregó a quien ya había adelantado salía cargado al banco, como si hubiera entrado dinero, y lo que se le debe no bajaba | P2 | Corregido **sin publicar**: Va contra la cuenta de lo que se debe; si esa cuenta no está dicha, se dice y no se inventa |
+| 186 | Proveedores | Corregir cuánto fue una deuda no corregía su gasto, y cancelar una deuda con abonos quitaba de las cuentas dinero que sí salió sin decirlo | P2 | Corregido **sin publicar**: Se corrige en los dos; antes de cancelar dice cuánto está abonado |
+| 187 | Registrar compra | Si a una compra le faltaba algo para guardarse, el almacén ya había subido y no quedaban ni el gasto ni la deuda | P2 | Corregido **sin publicar**: Primero se arma y se revisa todo; hasta entonces se guarda. Igual en Solicitudes de compra |
 
 ## Lo que no se pudo ejecutar y por qué
 

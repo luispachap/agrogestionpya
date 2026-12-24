@@ -166,7 +166,7 @@ test("una_factura_no_entra_dos_veces_aunque_ya_se_haya_capturado_por_otro_lado_y
 test("lo_que_dieron_en_cosas_dice_para_que_fue_y_lo_que_no_se_sabe_no_se_cuenta_callado", () => {
   const cosas = (mas) => ({ op: "deuda", de: "Cliente Inventado", dio: "cosas", concepto: "Costales", monto: 1500, fecha: "2026-10-30", ...mas }), una = (r) => mira(crudo(), paq(r))[0];
   assert.equal(una(cosas()).estado, "mal", "sin decir para qué fue, los costos del año no lo verían"); assert.match(una(cosas()).porque, /para qué fue/);
-  assert.match(una(cosas({ para: "almacen" })).dice, /cuando se use/); assert.match(una(cosas({ para: "general" })).dice, /gasto general/); assert.match(una(cosas({ maquina: "Tractor azul" })).dice, /cuenta de Tractor azul/); assert.match(una(cosas({ parcela: "San Felipe 4" })).dice, /costo de San Felipe 4/);
+  assert.match(una(cosas({ para: "almacen" })).dice, /cuando se use/); assert.match(una(cosas({ para: "general" })).dice, /gasto general/); assert.match(una(cosas({ maquina: "Tractor azul" })).dice, /cuenta de Tractor azul/); assert.match(una(cosas({ parcela: "San Felipe 4" })).dice, /costo de San Felipe 4/); assert.match(una(cosas({ para: "produccion", cultivo: "Chile mirasol" })).dice, /costo de Chile mirasol/); assert.match(una(cosas({ para: "produccion" })).dice, /costo de producción/);
   const g = una(G({ categoria: "insumos" })); assert.equal(g.estado, "lista"); assert.match(g.avisos[0], /no cuenta en los costos hasta que se diga/);
   for (const mas of [{ destino: "produccion" }, { parcela: "San Felipe 4" }, { maquina: "Tractor azul" }]) assert.deepEqual(una(G({ categoria: "insumos", ...mas })).avisos, []);
 });

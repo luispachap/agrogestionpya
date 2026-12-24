@@ -32,12 +32,14 @@ FIN | renglones: 2 | suma: 100900.50
 
 - Primer renglón: `AGROGESTION 1`, un nombre corto del paquete (`paquete:`) y su título.
 - Luego, un renglón por cosa: la operación y sus datos, separados con `|`. Fechas `AAAA-MM-DD` (o `DD/MM/AAAA`). Montos sin
-  signo de pesos (se entiende con él y con comas).
+  signo de pesos (se entiende con él y con comas de miles: `1,250.50`). Una coma que no separa miles (`3,5`) no se adivina: ese
+  renglón no entra.
 - Último renglón: `FIN`, **cuántos renglones son** y **cuánto suman todos los `monto:`**, con dos decimales. Con eso la app sabe
   si se copió a medias; si no cuadra, no mete nada.
 - `huella:` en el FIN es opcional: la pone la herramienta de abajo. Sin ella el paquete entra igual; con una equivocada, avisa.
 - Se puede copiar el mensaje entero: la app toma de `AGROGESTION` a `FIN`.
 - Un renglón que empieza con `#` es un comentario.
+- Un paquete por mensaje. Si vienen dos, la app toma el primero y dice cuál sigue.
 
 ## Qué se puede meter
 
@@ -61,6 +63,20 @@ FIN | renglones: 2 | suma: 100900.50
 | `cancelar` | `que`\* (gasto, ingreso, deuda, registro), `id`\*, `monto`, `motivo`\* | Cancela UN registro, con su motivo. El `monto` tiene que ser el suyo: es la prueba de que es ése. No se borra. |
 | `nota` | `texto`\*, `fecha`, `parcela` | Una nota en la bitácora de campo. |
 | `regla` | `regla`\* (su clave en `AJUSTES`, `src/cuadrillas.js`), `vale`\* | Cambia una regla del rancho. |
+
+## Lo que la app contesta de cada renglón
+
+- **Va a entrar.** Con su palomita puesta; Luis puede quitarla.
+- **Ya está.** Ese renglón ya entró (aunque alguien lo haya corregido después), o la app ya lo tiene igual.
+- **Se parece a algo que ya está.** No entra solo. Luis escoge: no meterlo, **es el mismo** (se liga con lo que ya estaba y no cuenta dos
+  veces: al gasto se le pone su deuda, a la salida por báscula su cobro) o **es otro**. También sale así lo que ya había entrado y alguien
+  canceló: dice quién y por qué.
+- **No se puede.** Con su porqué. Pasa cuando algo se contradice (`para: general` con una parcela, `vence` sin `pago: fiado`, `destino` en
+  un gasto que no es de insumos), cuando es de un día que no ha llegado, o cuando se quiere cancelar algo que ya tiene abonos.
+
+Lo que se compró fiado va en **un** renglón: la `deuda` de cosas ya deja su gasto, y el `gasto` fiado ya deja su deuda. Si el paquete trae
+los dos, avisa que costaría dos veces. Si hay que corregir un paquete ya metido, se deshace y se mete el bueno, o se da otro con sólo lo que
+falta.
 
 ## Hacerlo con la herramienta (desde el repositorio)
 
@@ -86,7 +102,9 @@ union all select 'ranchos', to_jsonb(t) from ranchos t union all select 'cultivo
 union all select 'siembras', to_jsonb(t) from siembras t union all select 'maquinaria', to_jsonb(t) from maquinaria t
 union all select 'proveedores', to_jsonb(t) from proveedores t union all select 'creditos', to_jsonb(t) from creditos t
 union all select 'egresos', to_jsonb(t) from egresos t union all select 'ingresos', to_jsonb(t) from ingresos t
-union all select 'encargados', to_jsonb(t) from encargados t union all select 'bitacora', to_jsonb(t) from bitacora t;
+union all select 'encargados', to_jsonb(t) from encargados t union all select 'bitacora', to_jsonb(t) from bitacora t
+union all select 'cajachica', to_jsonb(t) from cajachica t union all select 'compras', to_jsonb(t) from compras t
+union all select 'entradas_inv', to_jsonb(t) from entradas_inv t;
 ```
 
 ## Cómo está armado
@@ -99,6 +117,7 @@ union all select 'encargados', to_jsonb(t) from encargados t union all select 'b
 - **No da permisos nuevos.** Lo que mete lo valida la base como cualquier captura suya y queda a su nombre en la bitácora. Que la
   pantalla sea sólo suya no esconde lo que se metió: una deuda metida así se ve en Deudas como las demás.
 - Cada registro lleva `dePaquete` (de cuál paquete y de qué renglón). El hecho `paquete_metido` lleva la lista de identificadores
-  para poder deshacerlo, **sin cantidades ni nombres**: la base se lo entrega a cualquiera que lea el historial.
+  para poder deshacerlo, **sin cantidades ni nombres**: la base se lo entrega a cualquiera que lea el historial. El identificador de algo
+  que no hizo el paquete puede traer un nombre escrito: va en clave (`#…`), y con ella se encuentra.
 - **Una operación nueva**: se agrega en `OPERACIONES_DE_PAQUETE` con su `hacer`, su caso en `COSAS` (`src/paquete.test.js`: se mete
   una vez, se dice antes, se deshace completo) y su renglón en la tabla de arriba (una prueba compara la tabla con el código).

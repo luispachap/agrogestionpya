@@ -71,8 +71,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   préstamos, costales) se enseña; marcado, cada salida anota que fue contra lo adelantado. **De un toque queda en Deudas
   (`LoQueHaDado`, 24 dic; Luis: «sigue» a que sus pagos entraran solos): «Guardar en Deudas lo que dio (N)»** hace una deuda por
   renglón —propone si dio dinero o cosas (`queDioSegun`) y se puede cambiar—, con identificador fijo por cliente, día y concepto
-  (`deudasDeLaHoja`: subir la hoja otra vez no la repite, y si la cantidad cambió se dice), y en el mismo toque les baja lo ya
-  entregado. Leer la hoja, sola, no crea ingresos, cobros ni deudas (hay prueba): eso lo aprueba una persona. **Al subirla otra vez
+  (`deudasDeLaHoja`: subir la hoja otra vez no la repite, y si la cantidad cambió se dice; dos del mismo día con el mismo concepto se
+  emparejan primero por su cantidad, para que un renglón nuevo en medio no recorra a los demás), y en el mismo toque les baja lo ya
+  entregado. Si lo que dio en cosas ya estaba capturado como gasto, pregunta si es el mismo. Leer la hoja, sola, no crea ingresos, cobros ni deudas (hay prueba): eso lo aprueba una persona. **Al subirla otra vez
   se acuerda** (`loQueYaSeDijoDeLaHoja`): qué parcela se dijo que era cada nombre y de qué cultivo son; un envío que ya está no
   vuelve a pedir su parcela. El archivo real no va al repositorio. **Subida en Importar documentos también se reconoce** (21 dic: Luis
   la subió ahí y quedó «desconocido»): `leerYAnotar` la detecta (`res.envios`), la ventana del documento dice qué es y

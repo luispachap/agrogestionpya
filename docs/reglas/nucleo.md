@@ -150,6 +150,17 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   perfil, Luis decide qué se le da.
 - **La cola reintenta sola** cada 30 s mientras haya algo (`CADA_CUANTO_REINTENTAR_MS`), y una falla de RED no gasta
   intentos (`esFallaDeRed`): sólo un rechazo de la base cuenta para apartar un registro.
+- **LO DE UN MISMO REGISTRO SUBE EN ORDEN (`src/enFila.js`, 24 dic).** Cada guardado salía a la nube en cuanto se hacía: si una pantalla
+  guardaba dos veces seguidas el mismo registro iban los dos al mismo tiempo, y con mala señal el primero podía llegar al último (la deuda
+  cancelada revivía en los demás teléfonos). Lo de un registro va uno tras otro; lo de otros no se espera; y si el anterior se fue a la
+  cola, el siguiente se forma detrás. Todo lo que sube pasa por ahí: nadie llama a `guardarRegistro` por su lado.
+- **LO CANCELADO NO REVIVE PORQUE OTRO TELÉFONO NO SE HABÍA ENTERADO (`unirCancelado`, `UNIONES_DE_REGISTROS` en `calculos.js`; 24 dic).**
+  Ganaba la versión más nueva: si alguien cancelaba un gasto y otro, que lo veía vivo, le corregía algo después, volvía a contar. Ingresos,
+  egresos, préstamos, caja chica, créditos y aplicaciones se UNEN al subir (se lee antes lo de la nube) y al bajar: sigue cancelado, con lo
+  que el otro le puso. Quien lo reactiva a propósito lo deja dicho en `historialCancelacion` (`reactivado`, `deudas.js`): **es la única
+  manera de reactivar**; un `cancelado: false` sin eso se vuelve a tachar.
+- **SI DOS TELÉFONOS CORRIGEN EL MISMO HECHO, VALE LA ÚLTIMA CORRECCIÓN (`vigentes`, `eventos.js`; 24 dic).** Cada corrección nace como un
+  hecho nuevo y las dos contaban: el precio de una salida puesto en dos teléfonos sin señal vendía el doble.
 - **Lo de otros aparatos se vuelve a bajar** cada 5 min con la app a la vista y al regresar a ella (`tocaBajar`), no sólo
   al entrar. Los eventos siguen cada 2 min.
 - **El trabajador de servicio sólo guarda de fuera lo que NO cambia** (`EXTERNOS_QUE_NO_CAMBIAN`: letras, la librería del mapa

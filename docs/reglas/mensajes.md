@@ -155,4 +155,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   lo que dice el renglón (pegarlo dos veces, o en dos teléfonos sin señal, es uno); lo que alguien ya capturó por su lado se dice y no
   entra solo; todo se dice ANTES con sus palabras y con las cuentas de antes y después; el hecho `paquete_metido` no lleva cantidades
   ni nombres (le llega a cualquiera que lea el historial): lo que se metió se dice con los registros (`loQueMetio`). Deshacerlo
-  cancela el dinero con su motivo, respeta lo que alguien cambió después y lo dice.
+  cancela el dinero con su motivo, respeta lo que alguien cambió después y lo dice. **Lo que enseñó la revisión del 24 dic:** cada registro
+  se guarda UNA vez, al meter y al deshacer (`juntarOps`); lo que alguien canceló no revive por pegar el texto otra vez (dice quién y por
+  qué); si la otra mitad ya estaba (el gasto de esa deuda, la salida por cobrar de ese pago) se pregunta si es el mismo y se LIGA
+  (`mismo`); del cambio a una ficha el hecho guarda sólo ese dato, nunca lo que gana ni su PIN, y un identificador que trae un nombre
+  escrito va en clave (`refDe`); no se deshace en un teléfono que no ha bajado todo; cancelar y reactivar salen en la bitácora.

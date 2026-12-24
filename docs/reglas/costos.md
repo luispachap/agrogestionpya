@@ -344,8 +344,22 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   hasta que se abona. Antes salía dos veces (al comprar y al abonar) porque no había cómo decirlo; ahora se dice en Finanzas,
   Registrar compra, Solicitudes y Maquinaria (`OpcionFiado`). Uno fiado SIN deuda viva se queda en el flujo (si no, desaparecería de
   las dos partes) y Deudas lo enseña para que se diga a quién se le debe (`FiadoSinDeuda`). Cancelar o reactivar el gasto se lleva a
-  su deuda, y al revés (`loQueVaConEl`). Quien no puede dar de alta proveedores (Finanzas, agrónomo) guarda la deuda con el nombre
+  su deuda, y al revés (`cambiosConEl`: la que nació con ella se cancela con ella; la que existía por su lado NO, se suelta y queda como
+  estaba. Con `metodoAntes` o `recibidoAntes` se sabe cuál es). Corregir cuánto fue, o qué día, cambia las dos (`corregirConEl`). Cancelar
+  una deuda con abonos avisa cuánto dinero dejaría de contar. Quien no puede dar de alta proveedores (Finanzas, agrónomo) guarda la deuda con el nombre
   escrito, sin ficha (`conFicha`).
+- **LA OTRA MITAD PUDO HABERSE CAPTURADO YA (24 dic).** Alguien anota el gasto como pagado y otro captura su deuda, o al revés: costaba o se
+  debía dos veces. Antes de guardar se busca (`gastoDeEsaDeuda`, `deudaDeEseGasto`: la misma cantidad, a tres días o menos) y se PREGUNTA si
+  es el mismo (`EsElMismo`); si lo es se ligan y no nace otra. Vale en Deudas, la hoja del cliente, Finanzas, Registrar compra, Solicitudes,
+  Maquinaria y los paquetes. Lo que salió de la caja chica no es candidato: ese dinero ya salió.
+- **NADA SE GUARDA A MEDIAS.** Registrar compra y Solicitudes arman primero el gasto y su deuda, y hasta que están bien mueven el almacén:
+  una compra fiada con el vencimiento mal puesto subía la existencia y no dejaba ni gasto ni deuda.
+- **Lo que se debe se suma en UN lugar** (`loQueSeDebe`): lo que se le entregó de más a uno (`deMas`) no le resta a lo que se le debe a otro,
+  y lo cancelado no cuenta. Lo que se paga con cosecha no se pide como dinero en ¿Alcanza?, y en las pólizas esa venta va contra lo que se
+  debe, no contra el banco.
+- **El nombre de antes de una ficha y el de hoy son la misma persona** (`conSuNombre`): le completan el nombre en Proveedores y la báscula, o la
+  hoja del cliente, siguen con el de siempre. Los identificadores de la deuda y de la ficha salen del gasto y del nombre: la misma compra
+  confirmada en dos teléfonos sin señal deja una.
 - **Lo entregado se le baja a TODO lo que se le debe a ese cliente**, de lo más viejo a lo más nuevo (una entrega se puede partir en
   dos); lo de más queda a la vista en la última. Una deuda que se paga con cosecha no tiene fecha de vencimiento que le falte
   (`leFaltaVencimiento`): no se reclama en los avisos.

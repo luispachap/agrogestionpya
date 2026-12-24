@@ -2457,6 +2457,78 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Una sola regla (yaEsCosto) para Resultados, cierre, ciclos y fichas"
+  },
+  {
+   "n": 180,
+   "modulo": "Sincronización",
+   "que": "Dos guardados seguidos del mismo registro subían al mismo tiempo: con mala señal el primero podía llegar al último y en la nube quedaba lo viejo (lo cancelado revivía en los demás teléfonos)",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo de un mismo registro sube en orden (src/enFila.js). Se reprodujo en el navegador con el código de antes y con el de ahora"
+  },
+  {
+   "n": 181,
+   "modulo": "Sincronización",
+   "que": "Un gasto, ingreso, préstamo o movimiento de caja cancelado volvía a contar si otro teléfono, que no se había enterado, le corregía algo después",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Al subir y al bajar se unen las dos versiones: sigue cancelado con su motivo, y sólo vuelve si alguien lo reactiva a propósito"
+  },
+  {
+   "n": 182,
+   "modulo": "Sincronización",
+   "que": "Si dos teléfonos sin señal corregían el mismo hecho contaban las dos correcciones: el precio de una salida puesto en dos teléfonos vendía el doble",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Vale la última corrección (vigentes, eventos.js); lo cobrado con la otra sigue siendo de esa salida"
+  },
+  {
+   "n": 183,
+   "modulo": "Proveedores",
+   "que": "El directorio sumaba deudas canceladas, y a la deuda total se le restaba lo que se le entregó de más a otro",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola cuenta de lo que se debe (loQueSeDebe) para Proveedores, Finanzas, el inicio y la proyección de la semana"
+  },
+  {
+   "n": 184,
+   "modulo": "¿Alcanza?",
+   "que": "Pedía dinero para el sábado por una deuda que se paga con cosecha",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo que se paga con cosecha se va bajando con cada entrega"
+  },
+  {
+   "n": 185,
+   "modulo": "Exportar contabilidad",
+   "que": "Lo que se le entregó a quien ya había adelantado salía cargado al banco, como si hubiera entrado dinero, y lo que se le debe no bajaba",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Va contra la cuenta de lo que se debe; si esa cuenta no está dicha, se dice y no se inventa"
+  },
+  {
+   "n": 186,
+   "modulo": "Proveedores",
+   "que": "Corregir cuánto fue una deuda no corregía su gasto, y cancelar una deuda con abonos quitaba de las cuentas dinero que sí salió sin decirlo",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se corrige en los dos; antes de cancelar dice cuánto está abonado"
+  },
+  {
+   "n": 187,
+   "modulo": "Registrar compra",
+   "que": "Si a una compra le faltaba algo para guardarse, el almacén ya había subido y no quedaban ni el gasto ni la deuda",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Primero se arma y se revisa todo; hasta entonces se guarda. Igual en Solicitudes de compra"
   }
  ],
  "no_se_pudo": [

@@ -320,4 +320,6 @@ se rompe y el estado no entra. La aritmética atrapa lo que el ojo no.
   escrita se queda); lo de una cuadrilla se lleva a su supervisor y su flete; sin nombre son los que no traen sus días; vale lo último
   y se puede quitar. Se PROPONE lo que más se hizo esa semana, con cuántos días; nunca se escoge solo. Sale en «Lo que falta explicar» del
   inicio y se puede meter con un paquete (`trabajo de la raya`). Si la hoja escribió el cultivo y no el lugar, va a ese cultivo sin
-  preguntar. Recorrido: `auditoria_donde_trabajaron`.
+  preguntar. **Lo que la persona dice vale como escrito**: manda sobre «el hilo y las estacas son de los tomates». Y lo escrito en la hoja no
+  se pierde: «general» no le quita su cultivo a un día que lo trae, y un día que dice otro cultivo no se va a la parcela que se dijo.
+  Recorrido: `auditoria_donde_trabajaron`.
