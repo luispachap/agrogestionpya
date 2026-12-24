@@ -1,7 +1,8 @@
 // La hoja de envíos de una cosecha (Luis, 20 dic: «las ventas del chile»). Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leerHojaDeEnvios, proponerParcelaDeEnvio, salidasDeLaHoja, resumenDeEnvios, fechaDeCelda, categoriaDe, idDeEnvio } from "./hojaDeEnvios.js";
+import { leerHojaDeEnvios, proponerParcelaDeEnvio, salidasDeLaHoja, resumenDeEnvios, fechaDeCelda, categoriaDe, idDeEnvio, loQueYaSeDijoDeLaHoja } from "./hojaDeEnvios.js";
+import { corregirEvento, vigentes } from "./eventos.js";
 import { nuevaSalida, leerSalida, salidasDe, rendimientoPorBascula, netoDePesada } from "./salidas.js";
 import * as hoja from "./hojaDeEnvios.js";
 import fs from "node:fs";
@@ -71,5 +72,16 @@ test("la_hoja_de_envios_no_crea_ingresos_cobros_ni_prestamos", () => {
   const codigo = fs.readFileSync(new URL("./hojaDeEnvios.js", import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
   assert.ok(!/import /.test(codigo), "no importa nada: sólo lee y propone");
   assert.ok(!/ingresos|pago_personal|prestamo_|creditos|egresos/.test(codigo));
-  assert.deepEqual(Object.keys(hoja).sort(), ["categoriaDe", "fechaDeCelda", "idDeEnvio", "leerHojaDeEnvios", "proponerParcelaDeEnvio", "resumenDeEnvios", "salidasDeLaHoja"]);
+  assert.deepEqual(Object.keys(hoja).sort(), ["categoriaDe", "fechaDeCelda", "idDeEnvio", "leerHojaDeEnvios", "loQueYaSeDijoDeLaHoja", "proponerParcelaDeEnvio", "resumenDeEnvios", "salidasDeLaHoja"]);
+});
+// 24 dic: Luis subió la hoja, dijo cuál parcela es «San Gabino», y al subirla otra vez (para guardar las deudas) se lo volvía a preguntar.
+test("subir_la_hoja_otra_vez_se_acuerda_de_que_parcela_era_cada_nombre_y_de_su_cultivo", () => {
+  const l = leerHojaDeEnvios(HOJAS), { listas } = salidasDeLaHoja({ lectura: l, parcelaDe: { "PARCELA UNO": "p1", "LA OTRA": "p5" }, cultivo: "Chile mirasol", eventos: [] });
+  const eventos = listas.map(x => nuevaSalida({ id: x.id, datos: x.datos, quien: QUIEN, cuando: `${x.fecha}T18:00:00.000Z`, fecha: x.fecha }).evento); assert.equal(eventos.length, 3);
+  assert.deepEqual(loQueYaSeDijoDeLaHoja(l, eventos), { parcelaDe: { "PARCELA UNO": "p1", "LA OTRA": "p5" }, cultivo: "Chile mirasol" });
+  const otra = salidasDeLaHoja({ lectura: l, parcelaDe: {}, cultivo: "", eventos }); assert.deepEqual([otra.listas.length, otra.yaEstan.length, otra.sinParcela.length], [0, 3, 0], "un envío que ya está no pide su parcela");
+  const c = corregirEvento(eventos[1], { datos: { parcelaId: "p4" } }, { motivo: "Era la otra", quien: QUIEN, cuando: "2026-11-20T18:00:00.000Z" }); assert.equal(c.ok, true, c.dice);
+  assert.equal(loQueYaSeDijoDeLaHoja(l, vigentes([eventos[0], c.anterior, c.nuevo, eventos[2]])).parcelaDe["LA OTRA"], "p4", "si alguien la corrigió, vale la corregida");
+  const revuelta = eventos.map((e, i) => (i ? e : { ...e, datos: { ...e.datos, cultivo: "Tomatillo" } })); assert.equal(loQueYaSeDijoDeLaHoja(l, revuelta).cultivo, "", "si están de dos cultivos, no se adivina");
+  assert.deepEqual(loQueYaSeDijoDeLaHoja(l, []), { parcelaDe: {}, cultivo: "" });
 });

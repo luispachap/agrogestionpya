@@ -149,3 +149,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   MISMO límite que en contestar: con un `maxSalida` justo la respuesta sale cortada. Cada función dice cuánto piensa
   (`ESFUERZO`) y lleva lugar de sobra; si sale cortada se DICE. El precio y el modelo viven en la función y en su espejo de
   la app (`PRECIOS` en `interpretacion.js` y `expediente.js`): se cambian juntos, con sus pruebas, y se vuelve a desplegar.
+- **LO QUE CLAUDE LE DA A LUIS (`src/paquete.js`, `src/paqueteOperaciones.js`, `pantallas/LoDeClaude.jsx`; 24 dic; `docs/PAQUETES.md`).**
+  Otra puerta de la MISMA operación: un texto que se pega y que sólo PROPONE. Lista cerrada de operaciones, cada una con la función
+  de su pantalla. Reglas que no se rompen: el último renglón cuenta y suma (copiado a medias no mete nada); el identificador sale de
+  lo que dice el renglón (pegarlo dos veces, o en dos teléfonos sin señal, es uno); lo que alguien ya capturó por su lado se dice y no
+  entra solo; todo se dice ANTES con sus palabras y con las cuentas de antes y después; el hecho `paquete_metido` no lleva cantidades
+  ni nombres (le llega a cualquiera que lea el historial): lo que se metió se dice con los registros (`loQueMetio`). Deshacerlo
+  cancela el dinero con su motivo, respeta lo que alguien cambió después y lo dice.

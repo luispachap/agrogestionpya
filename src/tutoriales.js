@@ -32,8 +32,8 @@ export const TUTORIALES = {
     ],
   },
   salidas: {
-    version: 2, titulo: "Salida por báscula",
-    cambios: { 2: "Los envíos que se llevan en un Excel (una hoja por cliente, con parcela, fecha, tipo, bultos, peso y precio) ya se suben de un jalón en «De un Excel»: entran como salidas con el peso ya neto." },
+    version: 3, titulo: "Salida por báscula",
+    cambios: { 3: "Del Excel de envíos, lo que el cliente ha dado (adeudo, préstamos, costales) queda en Deudas de un toque, y se le baja lo que ya se le entregó. Y al subirlo otra vez se acuerda de qué parcela es cada nombre.", 2: "Los envíos que se llevan en un Excel (una hoja por cliente, con parcela, fecha, tipo, bultos, peso y precio) ya se suben de un jalón en «De un Excel»: entran como salidas con el peso ya neto." },
     pasos: [
       { titulo: "De dónde salió", texto: "Escoge la parcela. El cultivo sale solo, con sus categorías." },
       { titulo: "La báscula", texto: "Pon lo que marcó con el camión cargado y vacío; el neto sale solo. Toma la foto del ticket, aunque sea el papel a mano, y di quién verificó la pesada." },
@@ -374,10 +374,10 @@ export const TUTORIALES = {
     ],
   },
   contabilidad: {
-    version: 3, titulo: "Ingresos y gastos",
-    cambios: { 3: "La nómina, lo vendido por báscula y lo que la bodega toma del rancho ya cuentan aquí: en Resultados, en el flujo de efectivo y en cada ciclo. La nómina sale con su nombre: en efectivo, por transferencia y la estimada.", 2: "En Resultados, todo separado por ciclo: el ajo de agosto a julio (la cosecha y la postcosecha al ciclo que se cosechó, la semilla y la preparación al que empieza) y los demás cultivos por temporada. Cada venta dice de qué ciclo es." },
+    version: 4, titulo: "Ingresos y gastos",
+    cambios: { 4: "Un gasto que se quedó a deber se captura con método «Fiado»: cuenta como costo ese día, queda su deuda, y el dinero sale hasta que se abona.", 3: "La nómina, lo vendido por báscula y lo que la bodega toma del rancho ya cuentan aquí: en Resultados, en el flujo de efectivo y en cada ciclo. La nómina sale con su nombre: en efectivo, por transferencia y la estimada.", 2: "En Resultados, todo separado por ciclo: el ajo de agosto a julio (la cosecha y la postcosecha al ciclo que se cosechó, la semilla y la preparación al que empieza) y los demás cultivos por temporada. Cada venta dice de qué ciclo es." },
     pasos: [
-      { titulo: "Gastos e ingresos", texto: "Importe, concepto, y de qué parcela o si es general. El comprobante se adjunta ahí mismo." },
+      { titulo: "Gastos e ingresos", texto: "Importe, concepto, y de qué parcela o si es general. Si se quedó a deber, el método es «Fiado». El comprobante se adjunta ahí mismo." },
       { titulo: "No se borra", texto: "Un movimiento equivocado se cancela con su motivo: queda tachado y deja de contar." },
       { titulo: "Tres cifras distintas", texto: "Resultado es lo que costó y lo que se vendió. Flujo es el dinero el día que se movió: ahí la nómina sale el día que se pagó. Inventario es lo comprado que todavía no se usa." },
       { titulo: "Por clasificar", texto: "Una compra de insumos sin decir para qué fue no es gasto ni inventario hasta que alguien lo diga." },
@@ -445,11 +445,12 @@ export const TUTORIALES = {
     ],
   },
   deudas: {
-    version: 1, titulo: "Deudas y créditos",
+    version: 2, titulo: "Deudas y créditos",
+    cambios: { 2: "Cada deuda dice qué dieron, dinero o cosas, y si se paga con dinero o con cosecha. Lo que se compra fiado queda como gasto y como deuda, y el dinero sale hasta que se abona." },
     pasos: [
-      { titulo: "Cada crédito", texto: "Con quién, cuánto y cuándo vence." },
+      { titulo: "Cada deuda", texto: "A quién se le debe, cuánto y cuándo vence. Al capturarla se dice qué dieron: si fue dinero, cuenta como entrado ese día; si fueron cosas, queda también como gasto." },
       { titulo: "Abonar", texto: "Cada abono queda con su fecha y quién lo registró. El saldo sale solo." },
-      { titulo: "Si adelantó dinero", texto: "Lo que un cliente dio por adelantado es una deuda, y se baja sola con lo que se le entrega por báscula. Un abono equivocado se cancela con su motivo." },
+      { titulo: "Si adelantó dinero", texto: "Lo que un cliente dio por adelantado es una deuda. Lo que se le entrega por báscula se le baja de un toque, de la más vieja a la más nueva. Un abono equivocado se cancela con su motivo." },
     ],
   },
   proyeccion: {
@@ -515,7 +516,7 @@ export const TUTORIALES = {
   "compras-insumos": {
     version: 1, compacto: true, titulo: "Registrar compra",
     pasos: [
-      { titulo: "Un insumo ya comprado", texto: "Escoge el producto o dalo de alta, con cantidad y precio." },
+      { titulo: "Un insumo ya comprado", texto: "Escoge el producto o dalo de alta, con cantidad y precio. Si se quedó a deber, la administración escoge «Fiado»." },
       { titulo: "Entra al almacén", texto: "No es gasto todavía: su costo llega a la parcela cuando se usa." },
       { titulo: "Si ya estaba capturado", texto: "Si ese mismo importe ya está por otro lado en esos días, la app avisa. No bloquea." },
     ],

@@ -328,7 +328,23 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   Movimientos y la suma de los meses den lo mismo, y **no deja nacer un tipo de evento ni una tabla sin decir si mueve dinero**.
 - **Pagar no es costo y deber no es flujo.** La nómina de la raya es costo el día que se trabajó y dinero el día que se pagó; el abono
   que se le quita a alguien de su paga no «entra»: salió menos. Una venta contra lo que el cliente ya había adelantado es ingreso y
-  no flujo; lo que adelantó es una deuda (Deudas) y se baja con lo entregado (`entregasPorBajar`, `bajarDeLaDeuda`).
+  no flujo; lo que adelantó es una deuda (Deudas) y se baja con lo entregado (`entregasPorBajar`, `bajarDeLasDeudas`).
+- **LO QUE SE DEBE (`src/deudas.js` + `src/partes/deudas.jsx`; 24 dic).** Una deuda dice DOS cosas distintas que antes eran una:
+  **qué dieron** (`recibido`: `dinero` o `cosas`) y **cómo se va a pagar** (`formaPago`: `dinero` o `cosecha`). Proveedores
+  guardaba «se paga con dinero» y el flujo lo leía como dinero que ENTRÓ. `recibioDinero(cr)` es la única que contesta (lo de
+  antes, sin `recibido`, se lee por la pantalla de donde salió). Si dieron dinero, entra ese día. Si dieron cosas, nace también su
+  gasto y NO entra nada. La forma es UNA (`FormaDeDeuda`) para Deudas y Proveedores.
+- **FIADO.** Un gasto `metodo: "credito"` con su deuda (`creditoId` ↔ `egresoId`): es costo el día que se compró y dinero que sale
+  hasta que se abona. Antes salía dos veces (al comprar y al abonar) porque no había cómo decirlo; ahora se dice en Finanzas,
+  Registrar compra, Solicitudes y Maquinaria (`OpcionFiado`). Uno fiado SIN deuda viva se queda en el flujo (si no, desaparecería de
+  las dos partes) y Deudas lo enseña para que se diga a quién se le debe (`FiadoSinDeuda`). Cancelar o reactivar el gasto se lleva a
+  su deuda, y al revés (`loQueVaConEl`). Quien no puede dar de alta proveedores (Finanzas, agrónomo) guarda la deuda con el nombre
+  escrito, sin ficha (`conFicha`).
+- **Lo entregado se le baja a TODO lo que se le debe a ese cliente**, de lo más viejo a lo más nuevo (una entrega se puede partir en
+  dos); lo de más queda a la vista en la última. Una deuda que se paga con cosecha no tiene fecha de vencimiento que le falte
+  (`leFaltaVencimiento`): no se reclama en los avisos.
+- **Corregir una salida por báscula le cambia el identificador** (`corregirEvento`): lo ya cobrado o ya bajado con el de antes sigue
+  siendo suyo (`idsDeSalida`). Contaba la venta dos veces, o la ofrecía completa otra vez.
 - **La nómina se dice con su nombre** en Resultados (`desgloseDeManoDeObra`): en efectivo, por transferencia, estimada, registrada en
   la app y tecleada; suma exacto su línea.
 - **Lo que puede ser el mismo dinero dos veces se DICE** (`ingresosQuizaDobles`, `gastosDeOtrasPantallas`): no se quita solo. La

@@ -3,6 +3,7 @@
 // guardar, y que deshacerlo deje las cuentas exactamente como estaban.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { normalizeData } from "./normalizar.js";
 import { nuevoEvento } from "./eventos.js";
 import { nuevaSalida } from "./salidas.js";
@@ -170,4 +171,14 @@ test("lo_que_se_le_cuenta_a_claude_sale_de_los_registros_y_dice_lo_que_ya_se_can
 test("el_hecho_que_guarda_que_se_metio_no_lleva_cantidades_ni_nombres_porque_le_llega_a_quien_no_ve_las_deudas", () => {
   const m = mete(crudo(), paq(...CHILE, { op: "entregado", a: "Cliente Inventado" }, COSAS[8][1], G())), t = JSON.stringify(m.evento); assert.ok(m.evento.datos.hechos.length > 5);
   for (const x of ["60000", "60,000", "50000", "90000", "Cliente Inventado", "Adeudo", "Costales", "Juan", "3000", "Diésel"]) assert.ok(!t.includes(x), x);
+});
+/* ════════════ LA GUÍA ════════════ */
+test("la_guia_de_los_paquetes_dice_todas_las_operaciones_con_sus_datos_y_su_ejemplo_se_puede_pegar", () => {
+  const guia = readFileSync(new URL("../docs/PAQUETES.md", import.meta.url), "utf8"), filas = new Map([...guia.matchAll(/^\| `([^`]+)` \| (.+?) \| (.+) \|$/gm)].map(m => [m[1], m[2]]));
+  assert.deepEqual([...filas.keys()].sort(), Object.keys(OPERACIONES_DE_PAQUETE).sort(), "ni falta una operación ni sobra otra");
+  for (const [op, o] of Object.entries(OPERACIONES_DE_PAQUETE)) {
+    const datos = new Map([...filas.get(op).matchAll(/`([^`]+)`(\\\*)?/g)].map(m => [m[1], !!m[2]]).filter(([k]) => o.campos[k.replace(/ /g, "_")]));
+    assert.deepEqual([...datos.keys()].sort(), Object.keys(o.campos).map(k => k.replace(/_/g, " ")).sort(), op); for (const [k, si] of datos) assert.equal(si, o.campos[k.replace(/ /g, "_")].si, `${op}: «${k}» ${si ? "no" : "sí"} es obligatorio`);
+  }
+  const ejemplo = guia.match(/```\n(AGROGESTION[\s\S]+?)```/)[1], l = leerPaquete(ejemplo); assert.equal(l.ok, true, l.dice); assert.deepEqual(l.renglones.map(r => r.mal), ["", ""]); assert.equal(l.aviso, "", "sin huella no avisa de nada");
 });

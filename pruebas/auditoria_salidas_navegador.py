@@ -111,14 +111,14 @@ with sync_playwright() as p:
     for f in [["Cosecha de chiles 2026"], [None, "Cliente", "COMPRADOR DE EXCEL"], [None, "Envíos", None, None, None, None, None, None, None, "Pagos"],
               ["Parcela", "Fecha", "Tipo", "Bultos", "Peso", "Precio", "Subtotal", None, None, "Fecha", "Concepto / Tipo", "Monto"],
               ["Parcela uno", datetime.datetime(2026, 11, 3), "2da", 10, 300, 40, 12000, None, None, datetime.datetime(2026, 10, 30), "Adeudo", 50000],
-              ["Parcela uno", datetime.datetime(2026, 11, 3), "1era", 12, 500, 90, 45000],
+              ["Parcela uno", datetime.datetime(2026, 11, 3), "1era", 12, 500, 90, 45000, None, None, datetime.datetime(2026, 11, 2), "Costales", 4000],
               ["Lugar raro", datetime.datetime(2026, 11, 5), "1era", 5, 200, 90, 18000]]: h1.append(f)
     XLS = F / "envios.xlsx"; wb.save(XLS)
     ingresos_antes = len(t.get("ingresos", {})); antes = len(salidas_nube())
     tab(A, "De un Excel")
     A.get_by_label("Escoger el Excel de envíos").set_input_files(str(XLS)); A.wait_for_timeout(2500)
     tx = A.locator("[aria-label='Envíos de un Excel']").inner_text()
-    caso("la hoja de envíos se lee: envíos, kilos, importe y lo que el cliente ha dado", "2 envío(s), 1,000 kg, $75,000" in tx and "ha dado $50,000" in tx and "no se registra aquí" in tx, tx[:500])
+    caso("la hoja de envíos se lee: envíos, kilos, importe y lo que el cliente ha dado", "2 envío(s), 1,000 kg, $75,000" in tx and "ha dado $54,000" in tx and "Guardar en Deudas lo que dio (2)" in tx, tx[-900:])
     caso("la parcela que casa con una se propone y la que no, se pide", A.get_by_label("Parcela de Parcela uno").input_value() == "p1" and A.get_by_label("Parcela de Lugar raro").input_value() == "" and "1 envío(s) se quedan fuera" in tx, tx[-400:])
     caso("el cultivo se propone cuando es uno del catálogo", A.get_by_label("Cultivo de los envíos").input_value() == "Chile")
     A.get_by_label("Poner 4.5 hectáreas a Parcela uno").check()
@@ -132,7 +132,18 @@ with sync_playwright() as p:
     caso("en la lista dice que es peso dicho, sin báscula, y su importe", "Peso dicho (sin báscula): 800 kg" in tx and "$57,000" in tx and "pesado por bultos" in tx, tx)
     tab(A, "De un Excel"); A.get_by_label("Escoger el Excel de envíos").set_input_files(str(XLS)); A.wait_for_timeout(2500)
     tx = A.locator("[aria-label='Envíos de un Excel']").inner_text()
+    caso("y se acuerda de qué parcela y de qué cultivo se dijo que eran", A.get_by_label("Parcela de Parcela uno").input_value() == "p1" and A.get_by_label("Cultivo de los envíos").input_value() == "Chile")
     caso("subir la misma hoja otra vez no duplica", "1 envío(s) ya estaban" in tx and A.get_by_role("button", name="Meter 0 envío(s)").is_disabled() and len(salidas_nube()) == antes + 1, tx[-300:])
+    # 24 dic: lo que el cliente ha dado queda en Deudas de un toque, y se le baja lo que ya se le entregó.
+    junto = lambda r: {**r, **(r.get("datos") or {})}; deudas = lambda: {x["concepto"]: x for x in map(junto, t.get("creditos", {}).values())}; gastos = lambda: [junto(r) for r in t.get("egresos", {}).values()]
+    caja = A.locator("[aria-label='Lo que el cliente ha dado']"); tx = caja.inner_text()
+    caso("de lo que ha dado propone qué fue dinero y qué fueron cosas, y dice cómo cuenta", A.get_by_label("Qué dio: Adeudo $50,000").input_value() == "dinero" and A.get_by_label("Qué dio: Costales $4,000").input_value() == "cosas" and "No es dinero que entró" in tx and "Si el dinero entró antes" in tx and not deudas(), tx)
+    A.get_by_label("Qué día: Adeudo $50,000").fill("2026-10-15"); caja.get_by_role("button", name="Guardar en Deudas lo que dio (2)").click(); A.wait_for_timeout(900); subio(A); d = deudas(); bajo = sum(a["monto"] for c in d.values() for a in c.get("abonos", []))
+    caso("de un toque quedan en Deudas, el dinero el día que él dijo, y se les baja lo entregado: de la más vieja a la más nueva", len(d) == 2 and d["Adeudo"]["recibido"] == "dinero" and d["Adeudo"]["fecha"] == "2026-10-15" and d["Adeudo"]["formaPago"] == "cosecha" and d["Costales"]["recibido"] == "cosas" and bajo == 57000 and d["Adeudo"]["estado"] == "pagado" and "se les bajaron $57,000" in A.locator("body").inner_text(), [d, bajo])
+    caso("los costales quedan también como gasto, y no como dinero que salió ni que entró", [(g["concepto"], float(g["monto"]), g.get("metodo"), g.get("destinoInsumo"), g.get("cultivo")) for g in gastos()] == [("Costales", 4000.0, "credito", "produccion", "Chile")], gastos())
+    f = A.evaluate("() => { const f = window.__agroCuentas().flujo; return JSON.parse(JSON.stringify({ i: f.ingresos, e: f.egresos })) }"); caso("en el flujo entró el adelanto y nada más: la entrega no es dinero otra vez", f["i"] == 50000 and f["e"] == 0, f)
+    tab(A, "De un Excel"); A.get_by_label("Escoger el Excel de envíos").set_input_files(str(XLS)); A.wait_for_timeout(2500); tx = A.locator("[aria-label='Lo que el cliente ha dado']").inner_text()
+    caso("subir la hoja otra vez no repite las deudas", tx.count("Ya está en Deudas") == 2 and "Guardar en Deudas" not in tx and len(deudas()) == 2, tx)
     # 21 dic: Luis la subió en Importar documentos (donde se suben los papeles) y «no la agarró». Ahora ahí se reconoce y se manda.
     wb2 = openpyxl.Workbook(); g = wb2.active; g.title = "Otro cliente"
     for f in [["Cosecha de chiles 2026"], [None, "Cliente", "SEGUNDO COMPRADOR"], ["Parcela", "Fecha", "Tipo", "Bultos", "Peso", "Precio"], ["Parcela uno", datetime.datetime(2026, 11, 20), "1era", 4, 160, 85]]: g.append(f)

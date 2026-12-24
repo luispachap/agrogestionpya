@@ -106,7 +106,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   `src/dataApi.js` (lectura/escritura por tabla).
 - **Excel**: `src/excelLoader.js` (plantillas, importación, pólizas CONTPAQi).
 - **Estilos**: un único template string `const CSS` en `src/estilos.js`. No hay
-  Tailwind ni CSS externo.
+  Tailwind ni CSS externo. Un botón que no se puede tocar se VE apagado (`.btn:disabled`, 24 dic: «Meter 0 envío(s)» salía dorado).
 - **Iconos**: SVG dibujados **dentro del propio código**, en `src/icons.jsx`. El
   mapa `ICONS` guarda el trazo y `EMOJI_MAP` traduce emoji → nombre; el componente
   `<Ic e="🏭"/>` sigue siendo la forma de usarlos. No hay fuente que descargar, así

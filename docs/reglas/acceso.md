@@ -119,3 +119,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   pantallas, y la base le niega `estados_cuenta`, `titulares`, `bolsas` y `aportaciones`. No se los regreses.
 - **Tampoco son de Finanzas por serlo (hoja 55, instalada)**: la base sólo deja CONSULTAR esas cuatro tablas a una
   cuenta de Finanzas con el permiso `consultar_banco_y_socios` otorgado (sólo otorgado, se da en Arranque → Cuentas).
+- **«LO DE CLAUDE» ES DE UNA SOLA CUENTA (Luis, 24 dic: «pero sólo para mí, ¿eh? Nadie más puede verlo»).** `puedeMeterPaquetes`
+  (`acceso.js`): la cuenta de Luis, por la HUELLA de su cuenta (`CUENTAS_CON_PAQUETES`), superadministrador, y nunca viendo la app como
+  otro perfil. No es un permiso ni un perfil: otro superadministrador no la ve. No está en `FUNCIONES` ni en `PANTALLAS_DE` (saldría en el
+  menú de Migue, que también es administración): se pinta aparte en `App.jsx` y su botón va en `MenuTodo` y en la columna de la
+  computadora. La cuenta de prueba de los recorridos vale sólo al desarrollar (`import.meta.env.DEV`): no viaja en la versión publicada.
+  No da permisos nuevos y no esconde lo que se mete. Qué es y cómo se usa: `docs/PAQUETES.md`.

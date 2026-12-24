@@ -32,3 +32,8 @@ test("los_otros_nombres_de_un_color_valen_en_el_tema_oscuro_y_en_el_claro", () =
     assert.ok(new RegExp(`${m[2]}:[^v]`).test(oscuro) && new RegExp(`${m[2]}:[^v]`).test(claro), `${m[2]} no tiene valor propio en los dos temas`);
   }
 });
+// 24 dic: «Meter 0 envío(s)» y «No hay nada que meter» se veían dorados, como si se pudieran tocar. Más de setenta botones se apagan solos.
+test("un_boton_que_no_se_puede_tocar_se_ve_apagado", () => {
+  const regla = fuente["src/estilos.js"].match(/([^}\n]*\.btn-accent[^{}]*:disabled[^{}]*)\{([^}]*)\}/); assert.ok(regla, "falta la regla de los botones apagados");
+  for (const c of [".btn", ".btn-accent", ".btn-outline", ".btn-danger"]) assert.ok(regla[1].split(",").some(x => x.trim() === `${c}:disabled`), c); assert.match(regla[2], /opacity:\.\d+/); assert.match(regla[2], /box-shadow:none/);
+});

@@ -8,11 +8,11 @@ import { fmt, fmtN } from "../calculos.js";
 import { today, quienDe, Foto, BuscarEnLista, siembraEnFecha } from "../piezas.jsx";
 import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
 import { categoriasDe, netoDePesada, revisarSalida, nuevaSalida, salidasDe, estadisticaPorCategoria } from "../salidas.js";
-import { corregirEvento, cancelarEvento } from "../eventos.js";
+import { corregirEvento, cancelarEvento, vigentes } from "../eventos.js";
 import { ventasPorBascula } from "../dineroMovido.js";
 import { CobroDeSalida } from "../partes/cobros.jsx";
 import { LoQueHaDado } from "../partes/deudas.jsx";
-import { leerHojaDeEnvios, proponerParcelaDeEnvio, salidasDeLaHoja, resumenDeEnvios } from "../hojaDeEnvios.js";
+import { leerHojaDeEnvios, proponerParcelaDeEnvio, salidasDeLaHoja, resumenDeEnvios, loQueYaSeDijoDeLaHoja } from "../hojaDeEnvios.js";
 import { abrirArchivo } from "../importador.js";
 
 const leerFoto = (file) => new Promise((ok) => { const r = new FileReader(); r.onload = (e) => ok(e.target.result); r.readAsDataURL(file); });
@@ -82,9 +82,9 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
     ponerHoja(l);
   };
   const ponerHoja = (l) => {
-    setHoja(l);
-    setParcelaDe(Object.fromEntries(l.parcelasEscritas.map(n => [llaveP(n), proponerParcelaDeEnvio(n, data.parcelas || [])])));
-    const cs = (data.cultivos || []).filter(c => coincide(l.cultivoEscrito.replace(/s$/i, ""), c.nombre)); setCultivoHoja(cs.length === 1 ? cs[0].nombre : "");
+    setHoja(l); const dicho = loQueYaSeDijoDeLaHoja(l, vigentes(data.eventos || [])), esta = (id) => (data.parcelas || []).some(p => p.id === id);
+    setParcelaDe(Object.fromEntries(l.parcelasEscritas.map(n => [llaveP(n), esta(dicho.parcelaDe[llaveP(n)]) ? dicho.parcelaDe[llaveP(n)] : proponerParcelaDeEnvio(n, data.parcelas || [])])));
+    const cs = (data.cultivos || []).filter(c => coincide(l.cultivoEscrito.replace(/s$/i, ""), c.nombre)); setCultivoHoja((data.cultivos || []).some(c => c.nombre === dicho.cultivo) ? dicho.cultivo : cs.length === 1 ? cs[0].nombre : "");
     setHaSi({}); setContraAdelanto(Object.fromEntries([...new Set(l.pagos.map(q => q.cliente))].map(c => [c, true])));
   };
   // Llega ya leída desde Importar documentos (21 dic: Luis la subió allá, que es donde se suben los papeles).
@@ -191,7 +191,7 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
             {hoja.parcelasEscritas.map(n => { const k = llaveP(n), h = hoja.hectareas.find(x => llaveP(x.parcela) === k), pa = parcela(parcelaDe[k]); return <div key={k} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
               <div className="inp-row" style={{ alignItems: "center" }}><span className="text-sm" style={{ flex: "1 1 35%" }}><b>{n}</b></span>
                 <select className="inp" style={{ flex: "1 1 60%" }} aria-label={`Parcela de ${n}`} value={parcelaDe[k] || ""} onChange={e => setParcelaDe(x => ({ ...x, [k]: e.target.value }))}><option value="">Falta decir cuál…</option>{enUso(data.parcelas).map(x => <option key={x.id} value={x.id}>{rotuloDeParcela(x, data.ranchos)}</option>)}</select></div>
-              {h && pa && <label className="text-xs" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}><input type="checkbox" aria-label={`Poner ${h.ha} hectáreas a ${n}`} checked={!!haSi[k]} onChange={e => setHaSi(x => ({ ...x, [k]: e.target.checked }))} />La hoja dice {h.ha} ha{parseFloat(pa.hectareas) > 0 ? ` (la app tiene ${pa.hectareas})` : " (la app no tiene hectáreas)"}: ponerlas</label>}
+              {h && pa && Math.abs((parseFloat(pa.hectareas) || 0) - h.ha) > 0.0005 && <label className="text-xs" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}><input type="checkbox" aria-label={`Poner ${h.ha} hectáreas a ${n}`} checked={!!haSi[k]} onChange={e => setHaSi(x => ({ ...x, [k]: e.target.checked }))} />La hoja dice {h.ha} ha{parseFloat(pa.hectareas) > 0 ? ` (la app tiene ${pa.hectareas})` : " (la app no tiene hectáreas)"}: ponerlas</label>}
             </div>; })}
             {hoja.pagos.length > 0 && <div style={{ marginTop: 8 }}>
               <LoQueHaDado data={data} add={add} upd={upd} session={session} pagos={hoja.pagos} ventas={ventas} cultivo={cultivoHoja} enviado={(c) => resumenDeEnvios(hoja.envios.filter(x => x.cliente === c)).importe} />

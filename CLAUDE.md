@@ -103,6 +103,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - Teléfono compartido
 - Banco, Socios y ¿Alcanza? NO son del encargado
 - Tampoco son de Finanzas por serlo
+- «LO DE CLAUDE» ES DE UNA SOLA CUENTA (`puedeMeterPaquetes`): ni otro superadministrador, ni viendo la app como otro perfil
 
 ### El día: checar, asignar, cuadrillas, cortes, jornada, organización → `docs/reglas/trabajo.md`
 - `src/checador.js` credenciales con QR, marcas de entrada y salida, y la jornad…
@@ -185,6 +186,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - El estado de cuenta del banco se valida solo
 - El horómetro y el diésel ya se capturaban
 - LA COHERENCIA: CADA HECHO CUENTA EN TODOS LADOS Y UNA SOLA VEZ (`src/dineroMovido.js`, `src/cuentas.js`, `src/coherencia.test.js`)
+- LO QUE SE DEBE Y LO FIADO (`src/deudas.js`): qué dieron no es cómo se paga; lo fiado no sale del flujo dos veces
 - UN SOLO MOTOR POR CICLO: `src/porCiclo.js`
 - `src/bodegaYRancho.js`: lo que la bodega le tomó, le entregó y le debe al rancho
 
@@ -244,6 +246,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/entender.js` + `src/entenderRed.js` + `supabase/functions/entender-mensaje/`: PEDIRLE A LA IA QUE ENTIENDA UN MENSAJE
 - `src/consultas.js`: PREGUNTARLE AL RANCHO .
 - LA FACTURA EN LA CONVERSACIÓN .
+- LO QUE CLAUDE LE DA A LUIS PARA METER (`src/paquete.js`; `docs/PAQUETES.md` dice cómo se hace uno)
 
 ### Mapa, satélite, visitas, riego, nutrición, aplicaciones, clima, salidas y ganado → `docs/reglas/campo.md`
 - `src/ganado.js` el padrón, la báscula, la jeringa y los potreros.…

@@ -615,9 +615,9 @@
    "n": 38,
    "nombre": "Deudas",
    "estado": "APROBADO",
-   "prueba": "auditoria_proveedores 27 · base 4",
-   "probado": "Mismo crédito y saldo que Proveedores; abonar; el abono sale en el flujo; cancelar abono; el encargado no entra",
-   "falta": "Que una deuda nueva queda en la ficha del proveedor (defecto 14): probado en cálculo, no en un recorrido"
+   "prueba": "auditoria_proveedores 34 · base 4",
+   "probado": "Mismo crédito y saldo que Proveedores; abonar; el abono sale en el flujo; cancelar abono; el encargado no entra; qué dieron (dinero o cosas) y cómo se paga; la ficha del proveedor nuevo; lo fiado; bajarle lo entregado a varias deudas",
+   "falta": "—"
   },
   {
    "n": 39,
@@ -699,7 +699,7 @@
    "n": 49,
    "nombre": "Proveedores",
    "estado": "APROBADO",
-   "prueba": "auditoria_proveedores 27 · base 4",
+   "prueba": "auditoria_proveedores 34 · base 4",
    "probado": "Directorio, crédito con vencimiento, abonos en dinero y en especie, cancelar abono (no borrar) con bitácora, recarga, dos teléfonos con uno sin señal, perfiles",
    "falta": "—"
   },
@@ -2322,6 +2322,96 @@
    "estado": "corregido",
    "publicado": true,
    "nota": "Se sabe de ella por todo lo registrado; la descompuesta y la que ya no tienen no se echan de menos"
+  },
+  {
+   "n": 165,
+   "modulo": "Proveedores",
+   "que": "Una deuda capturada en Proveedores como \"se paga con dinero\" contaba como dinero que ENTRÓ ese día, aunque hubiera sido fertilizante",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Qué dieron (dinero o cosas) y cómo se paga (dinero o cosecha) son dos preguntas; una sola forma para Deudas y Proveedores (src/deudas.js)"
+  },
+  {
+   "n": 166,
+   "modulo": "Finanzas",
+   "que": "Lo que se compró fiado salía dos veces del flujo de efectivo: el día de la compra y otra vez con cada abono. No había cómo decir que era fiado",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se dice «Fiado» en Finanzas, Registrar compra, Solicitudes y Maquinaria: es gasto ese día y el dinero sale al abonar"
+  },
+  {
+   "n": 167,
+   "modulo": "Deudas",
+   "que": "Lo que se le entregaba a un cliente sólo se le bajaba de su deuda más vieja; lo demás se quedaba sin bajar",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se le baja a todo lo que se le debe, de lo más viejo a lo más nuevo; lo de más queda a la vista"
+  },
+  {
+   "n": 168,
+   "modulo": "Salida por báscula",
+   "que": "Ponerle el precio (corregir) a una salida que ya tenía su cobro o que ya se había bajado de una deuda contaba la venta otra vez, o la volvía a ofrecer completa",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La salida corregida se acuerda de sus identificadores de antes (idsDeSalida)"
+  },
+  {
+   "n": 169,
+   "modulo": "Deudas",
+   "que": "Finanzas capturaba una deuda con un proveedor nuevo y la base le rechazaba la ficha: se quedaba «sin subir»",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Quien no puede dar de alta proveedores guarda la deuda con el nombre escrito"
+  },
+  {
+   "n": 170,
+   "modulo": "Parcelas",
+   "que": "Una nota dictada al asistente salía en blanco en la ficha de su parcela",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se lee con el nombre con que se guardó (textoDeNota)"
+  },
+  {
+   "n": 171,
+   "modulo": "Finanzas",
+   "que": "Lo que se dijo que fue venta en la caja de la raya salía en el flujo como «ingresos capturados»",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Tiene su nombre: ventas que entraron a la caja de la raya"
+  },
+  {
+   "n": 172,
+   "modulo": "Inicio",
+   "que": "Una deuda que se paga con cosecha se reclamaba como «sin fecha de vencimiento»",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se va bajando con cada entrega: no tiene una fecha que le falte"
+  },
+  {
+   "n": 173,
+   "modulo": "Salida por báscula",
+   "que": "Al subir otra vez el Excel de envíos preguntaba de nuevo qué parcela era cada nombre y de qué cultivo, aunque ya se había dicho",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se acuerda de lo que se dijo (loQueYaSeDijoDeLaHoja); un envío que ya está no vuelve a pedir su parcela"
+  },
+  {
+   "n": 174,
+   "modulo": "Todas las pantallas",
+   "que": "Un botón que no se podía tocar («Meter 0 envío(s)») se veía igual que uno que sí",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se ve apagado"
   }
  ],
  "no_se_pudo": [
@@ -2780,6 +2870,20 @@
    "prueba": "auditoria_aguinaldo · aguinaldo.test (10)",
    "probado": "Con personas inventadas: el inicio dice que no está registrado; la hoja propone el de cada quien con su cuenta (quien entró a medio año, su parte); a quien no tiene fecha de ingreso no se le inventa; se corrige un importe; lista para firmar; dejarlo dicho; pagarlo en dos tandas (transferencia con su día y efectivo); la cuenta de cada persona cuadra y el inicio deja de recordarlo.",
    "falta": "Usarla con el aguinaldo de verdad de 2026."
+  },
+  {
+   "nombre": "Lo que Claude le da a Luis para meter (Menú → Meter lo de Claude)",
+   "estado": "PARCIAL",
+   "prueba": "auditoria_paquete (39) · paquete.test (36) · acceso.test",
+   "probado": "Con datos inventados: sólo sale con la cuenta de Luis (ni otro superadministrador, ni el administrador, ni viendo la app como otro perfil); un texto copiado a medias no mete nada; dice renglón por renglón qué va a quedar y cómo quedan las cuentas; se despalomea lo que no; pegarlo otra vez, o en dos teléfonos sin señal, no repite; lo que se parece a algo ya capturado no entra solo; se deshace completo con su motivo; el hecho que lo guarda no lleva cantidades ni nombres. Quince cosas que se pueden meter, cada una con la función de su pantalla. Ensayado con una copia de lectura de lo real: las cuentas regresan al centavo al deshacer.",
+   "falta": "Que Luis meta el primero desde su teléfono."
+  },
+  {
+   "nombre": "Lo que se debe y lo fiado (Deudas, Proveedores y donde se captura un gasto)",
+   "estado": "PARCIAL",
+   "prueba": "auditoria_proveedores (34) · auditoria_salidas (39) · deudas.test · coherencia.test",
+   "probado": "Con datos inventados: deuda en dinero, en cosas, de una máquina y de un gasto que ya estaba capturado; fiado desde Finanzas, compra, solicitud y maquinaria; cancelar el gasto se lleva a su deuda y al revés; del Excel de envíos, lo que el cliente ha dado queda en Deudas de un toque y se le baja lo entregado; el flujo, Resultados y las pólizas cuadran.",
+   "falta": "Capturar la primera deuda de verdad: hoy no hay ninguna en producción."
   }
  ]
 }

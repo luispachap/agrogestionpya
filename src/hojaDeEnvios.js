@@ -11,8 +11,8 @@
 //    Identificador fijo por cliente, parcela y día: subir la hoja dos veces no duplica.
 //  · La superficie de cada parcela se PROPONE; ponerla lo decide una persona.
 //  QUÉ NO
-//  · No crea ingresos, cobros, deudas ni préstamos. Lo que el cliente ha dado (la columna «Pagos») se ENSEÑA y no se
-//    guarda: es dinero, y vive en sus pantallas.
+//  · Leerla no crea ingresos, cobros, deudas ni préstamos. Lo que el cliente ha dado (la columna «Pagos») se enseña, y
+//    guardarlo en Deudas lo aprueba una persona (`deudasDeLaHoja` en src/deudas.js, `LoQueHaDado` en partes/deudas.jsx).
 //  · Qué parcela de la app es cada nombre escrito lo dice una persona (se propone sólo cuando casa con UNA).
 // ============================================================
 const texto = (v) => (v === null || v === undefined ? "" : String(v)).replace(/\s+/g, " ").trim();
@@ -83,13 +83,24 @@ export const idDeEnvio = (x) => `salida_bascula-hoja-${llave(x.cliente)}-${llave
 export function salidasDeLaHoja({ lectura, parcelaDe = {}, cultivo = "", eventos = [], nota = "" }) {
   const hay = new Set(eventos.map(e => e.id)), listas = [], yaEstan = [], sinParcela = [];
   for (const x of lectura?.envios || []) {
+    const id = idDeEnvio(x); if (hay.has(id)) { yaEstan.push(x); continue; }   // ya está: no hay que volver a decir su parcela
     const parcelaId = parcelaDe[plano(x.parcela)] || "";
     if (!parcelaId) { sinParcela.push(x); continue; }
-    const id = idDeEnvio(x); if (hay.has(id)) { yaEstan.push(x); continue; }
     const neto = kg3(x.categorias.reduce((s, c) => s + c.kg, 0));
     listas.push({ id, fecha: x.fecha, datos: { cultivo, parcelaId, cliente: x.cliente, pesadas: [{ neto }], categorias: x.categorias, nota, deHoja: { hoja: x.hoja, parcelaEscrita: x.parcela } } });
   }
   return { listas, yaEstan, sinParcela };
+}
+// Al volver a subirla: qué parcela se dijo que era cada nombre (vale la última, también si después se corrigió la salida) y de
+// qué cultivo son los envíos de ESTA hoja que ya están. Lo que una persona ya dijo no se pregunta otra vez.
+//   vigentes   los hechos vigentes (`vigentes(data.eventos)`): lo cancelado y lo corregido no opina
+export function loQueYaSeDijoDeLaHoja(lectura, vigentes = []) {
+  const ids = new Set((lectura?.envios || []).map(idDeEnvio)), parcelaDe = {}, cultivos = new Set();
+  for (const e of vigentes.filter(x => x.tipo === "salida_bascula" && x.datos?.deHoja?.parcelaEscrita).sort((a, b) => String(a.capturado || a.cuando).localeCompare(String(b.capturado || b.cuando)))) {
+    const { parcelaId, cultivo, cliente, deHoja } = e.datos; if (parcelaId) parcelaDe[plano(deHoja.parcelaEscrita)] = parcelaId;
+    if (cultivo && ids.has(idDeEnvio({ cliente, parcela: deHoja.parcelaEscrita, fecha: e.fecha }))) cultivos.add(cultivo);
+  }
+  return { parcelaDe, cultivo: cultivos.size === 1 ? [...cultivos][0] : "" };
 }
 export const resumenDeEnvios = (envios = []) => ({ envios: envios.length, kg: kg3(envios.reduce((s, x) => s + x.categorias.reduce((a, c) => a + c.kg, 0), 0)),
   importe: Math.round(envios.reduce((s, x) => s + x.categorias.reduce((a, c) => a + (c.precioKg ? Math.round(c.kg * c.precioKg * 100) : 0), 0), 0)) / 100,

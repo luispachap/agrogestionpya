@@ -39,6 +39,11 @@ const uno = (opciones, si) => ({ t: "uno", si: !!si, opciones: Array.isArray(opc
 const deLista = (lista) => Object.fromEntries(lista.flatMap(([v, l]) => [[v, v], [llano(v.replace(/_/g, " ")), v], [llano(l), v], [llano(l.split(/[(/]/)[0]), v]]));
 const COMO_PAGO = { efectivo: "efectivo", transferencia: "transferencia", cheque: "cheque" };
 
+// La raya del año son miles de renglones y un paquete puede traer veinte nombres: se recorre una vez por lista, no una por nombre.
+const HECHO = new WeakMap(), SIN = [];
+const unaVez = (lista, clave, hacer) => { if (!HECHO.has(lista)) HECHO.set(lista, {}); return (HECHO.get(lista)[clave] ??= hacer(lista)); };
+const renglonesPorNombre = (l) => { const m = new Map(); for (const a of l) if (a._deRaya) { const k = llaveDeNombre(a.trabajadorNombre); if (!m.has(k)) m.set(k, []); m.get(k).push(a); } return m; };
+
 // Lo que alguien ya había capturado parecido, en palabras.
 // Lo que dieron en cosas, ¿cómo cuenta? De eso depende si los costos lo ven: se dice siempre, y sin saberlo no entra.
 const comoCuenta = (para, maquina, parcela) => ({ produccion: `cuenta como costo${parcela ? ` de ${parcela.nombre}` : " de producción"}`, almacen: "entró al almacén y cuenta cuando se use", maquina: `va en la cuenta de ${maquina?.nombre || "esa máquina"}`, general: "cuenta como gasto general" })[para];
@@ -123,7 +128,7 @@ export const OPERACIONES_DE_PAQUETE = {
   "nombre de la raya": {
     nombre: "Quién es un nombre de la raya", campos: { nombre: texto(1), es: texto(1) },
     hacer(c, x) {
-      const k = llaveDeNombre(c.nombre), deRaya = (x.w.actividadesContables || []).filter(a => a._deRaya && llaveDeNombre(a.trabajadorNombre) === k), dias = deRaya.map(a => a.fecha).sort(), semanas = new Set(deRaya.map(a => a._deRaya.semana?.hasta || a.fecha)).size, yaDicho = personasDeRayaLigadas(x.w.eventos || []), hoy = yaDicho.get(k), deQuien = (id) => (x.w.trabajadores || []).find(t => t.id === id)?.nombre || "alguien";
+      const k = llaveDeNombre(c.nombre), raya = x.w.actividadesContables || SIN, deRaya = unaVez(raya, "nombres", renglonesPorNombre).get(k) || [], dias = deRaya.map(a => a.fecha).sort(), semanas = new Set(deRaya.map(a => a._deRaya.semana?.hasta || a.fecha)).size, yaDicho = personasDeRayaLigadas(x.w.eventos || []), hoy = yaDicho.get(k), deQuien = (id) => (x.w.trabajadores || []).find(t => t.id === id)?.nombre || "alguien";
       const seFue = /^ya no (trabaja|esta)/.test(llano(c.es)), q = seFue ? null : x.persona(c.es); if (q?.no) return { no: q.no };
       if (!semanas && !hoy) return { no: `En las rayas no sale nadie que se llame "${c.nombre}".` };
       const dice = seFue ? `${k} se da de alta como alguien que ya no trabaja aquí, con su historial (${semanas} ${semanas === 1 ? "semana" : "semanas"}).` : `En la raya, ${k} es ${q.x.nombre}.`;
@@ -131,7 +136,7 @@ export const OPERACIONES_DE_PAQUETE = {
       const id = x.libre("eventos", T_PERSONA_RAYA), ops = []; let trabajadorId = q?.x.id, gente = x.w.trabajadores || [];
       if (seFue) { const t = { ...altaDeQuienYaNoTrabaja({ nombre: c.nombre, desde: dias[0], hasta: dias[dias.length - 1], id: x.libre("trabajadores", "tr") }), ...x.marca }; ops.push({ tipo: "add", sec: "trabajadores", item: t }); gente = [...gente, t]; trabajadorId = t.id; }
       const r = ligarPersonaDeRaya({ nombre: c.nombre, trabajadorId, trabajadores: gente, quien: x.quien, cuando: x.cuando, fecha: x.hoy }); if (!r.ok) return { no: r.dice };
-      const junto = new Map([...yaDicho, [k, { trabajadorId }]]), encima = nombresEncimados({ historial: semanasPorNombre(x.w.actividadesContables || []), ligadas: junto }).filter(y => y.nombres.includes(k));
+      const junto = new Map([...yaDicho, [k, { trabajadorId }]]), encima = nombresEncimados({ historial: unaVez(raya, "semanas", semanasPorNombre), ligadas: junto }).filter(y => y.nombres.includes(k));
       return { dice, ops: [...ops, x.evento(r.evento, id)], avisos: [...(hoy ? [`Hoy está dicho que es ${deQuien(hoy.trabajadorId)}; vale lo último que se diga.`] : []), ...encima.map(y => `Ojo: ${deQuien(trabajadorId)} también es ${y.nombres.find(m => m !== k)}, y los dos cobran las mismas semanas: uno de los dos no es.`)] };
     },
   },

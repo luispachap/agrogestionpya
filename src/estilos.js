@@ -53,6 +53,7 @@ section:first-child > .parte-titulo{margin-top:4px;}
 .btn-accent:active{transform:scale(.97);}
 .btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text);}
 .btn-danger{background:rgba(224,82,82,.12);border:1px solid rgba(224,82,82,.3);color:var(--red);}
+.btn:disabled,.btn-accent:disabled,.btn-outline:disabled,.btn-danger:disabled{opacity:.42;cursor:default;box-shadow:none;filter:none;transform:none;}
 .btn-sm{padding:8px 16px;font-size:13px;border-radius:10px;width:auto;}
 .btn-num{padding:8px 10px;font-size:15px;font-weight:700;border-radius:8px;border:1.5px solid var(--border);background:var(--card-2,rgba(255,255,255,.04));color:var(--text);cursor:pointer;}
 .btn-num:active{background:var(--accent);color:#fff;}
