@@ -2988,6 +2988,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "No se guarda sin fecha, y se dice por qué"
+  },
+  {
+   "n": 239,
+   "modulo": "Cosechas y ciclos",
+   "que": "La semilla propia costaba dos veces: en el ciclo que la dio y otra vez en la siembra donde se usó",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Al apartarla, su valor pasa del costo de ese ciclo al almacén (Resultados, los ciclos, el cierre y las pólizas); el costo por kilo sale igual antes y después"
+  },
+  {
+   "n": 240,
+   "modulo": "Salida por báscula",
+   "que": "Cancelar una salida dejaba bajada la deuda del cliente, y no decía antes que ya se había cobrado",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se le regresa a la deuda, con el abono tachado y su porqué; lo cobrado se dice y no se toca"
   }
  ],
  "no_se_pudo": [
@@ -3158,7 +3176,7 @@
   "Pedirle a la IA que entienda un mensaje (conversación con AgroGestión): publicado y con la función `entender-mensaje` desplegada, pero todavía sin recorrido de auditoría propio (sus casos están en `dicho`, 47, y en `funcion_entender.test`, 6 sin red) y sin estrenar con la IA de verdad. Falta: un caso en `auditoria_mensajes` con cuentas y la primera llamada real.",
   "Recorrido de rutina, recomendaciones de la IA, capas del mapa, factura en la conversación y preguntas al asistente (9 dic): publicados con sus recorridos (`auditoria_visitas` 40, `mapa` 29, `dicho` 75) y la batería completa, pero ninguna llamada real a la IA todavía y nada probado en teléfono ni en campo. Cada cuánto se revisa cada cultivo (7 días) es provisional hasta que lo diga Fito. Aceptar una recomendación no crea la tarea ni la aplicación.",
   "Con la app abierta en dos pestañas del mismo aparato, la segunda no sabe lo que la primera tiene sin subir (no es nuevo). Y el mismo abono de un paquete metido sin señal en dos teléfonos con deudas distintas queda en las dos.",
-  "Coherencia, lo que falta: el costo de la semilla propia no sale todavía del ciclo que la dio y lo carga también la siembra donde se use. Importa en la primera cosecha de 2027: al apartarla, su valor se resta del costo de ese ciclo (en Resultados, los ciclos, el cierre y las pólizas), y para el costo por kilo los kilos apartados no cuentan entre los que se venden. Las prestaciones que se generan no van como provisión en las pólizas. Lo prestado o descontado que viene escrito en la raya no mueve el saldo de Préstamos. Cancelar una salida por báscula ya cobrada no avisa antes."
+  "Coherencia, lo que se dejó así a propósito: las prestaciones que se generan cuentan como costo en Resultados, y en las pólizas van cuando se pagan; lo prestado o descontado que viene escrito en la raya no mueve el saldo de Préstamos (ahí se pone lo que se debía al arrancar)."
  ],
  "de_luis": [
   "Pasarme el Excel de dispersión que sale de CONTPAQi Nóminas (uno de una semana): con él, «Pagar a todos» llena solo las transferencias. Y subir un estado de cuenta de BanBajío para ver cómo sale la dispersión (un cargo por el total) y las transferencias a otros bancos (una por persona).",

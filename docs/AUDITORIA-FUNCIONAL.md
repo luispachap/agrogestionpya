@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (238: 238 corregidos, 23 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (240: 240 corregidos, 25 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -347,6 +347,8 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 236 | Ciclos y reportes | Lo que se usó antes de saber su precio le costaba cero a su ciclo para siempre; Resultados y el cierre sí lo traían | P2 | Corregido **sin publicar**: Al saberse el precio, su diferencia es costo de la parcela y del ciclo donde se usó, una sola vez, y se ve cuánto se supo después |
 | 237 | Movimientos | Al quitar una entrada al almacén no se decía que su gasto seguía contando | P3 | Corregido **sin publicar**: Se dice cuál es y dónde se cancela |
 | 238 | Finanzas | Un gasto o un ingreso sin fecha se guardaba y no salía en ningún mes | P2 | Corregido **sin publicar**: No se guarda sin fecha, y se dice por qué |
+| 239 | Cosechas y ciclos | La semilla propia costaba dos veces: en el ciclo que la dio y otra vez en la siembra donde se usó | P2 | Corregido **sin publicar**: Al apartarla, su valor pasa del costo de ese ciclo al almacén (Resultados, los ciclos, el cierre y las pólizas); el costo por kilo sale igual antes y después |
+| 240 | Salida por báscula | Cancelar una salida dejaba bajada la deuda del cliente, y no decía antes que ya se había cobrado | P2 | Corregido **sin publicar**: Se le regresa a la deuda, con el abono tachado y su porqué; lo cobrado se dice y no se toca |
 
 ## Lo que no se pudo ejecutar y por qué
 
@@ -537,7 +539,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 - Pedirle a la IA que entienda un mensaje (conversación con AgroGestión): publicado y con la función `entender-mensaje` desplegada, pero todavía sin recorrido de auditoría propio (sus casos están en `dicho`, 47, y en `funcion_entender.test`, 6 sin red) y sin estrenar con la IA de verdad. Falta: un caso en `auditoria_mensajes` con cuentas y la primera llamada real.
 - Recorrido de rutina, recomendaciones de la IA, capas del mapa, factura en la conversación y preguntas al asistente (9 dic): publicados con sus recorridos (`auditoria_visitas` 40, `mapa` 29, `dicho` 75) y la batería completa, pero ninguna llamada real a la IA todavía y nada probado en teléfono ni en campo. Cada cuánto se revisa cada cultivo (7 días) es provisional hasta que lo diga Fito. Aceptar una recomendación no crea la tarea ni la aplicación.
 - Con la app abierta en dos pestañas del mismo aparato, la segunda no sabe lo que la primera tiene sin subir (no es nuevo). Y el mismo abono de un paquete metido sin señal en dos teléfonos con deudas distintas queda en las dos.
-- Coherencia, lo que falta: el costo de la semilla propia no sale todavía del ciclo que la dio y lo carga también la siembra donde se use. Importa en la primera cosecha de 2027: al apartarla, su valor se resta del costo de ese ciclo (en Resultados, los ciclos, el cierre y las pólizas), y para el costo por kilo los kilos apartados no cuentan entre los que se venden. Las prestaciones que se generan no van como provisión en las pólizas. Lo prestado o descontado que viene escrito en la raya no mueve el saldo de Préstamos. Cancelar una salida por báscula ya cobrada no avisa antes.
+- Coherencia, lo que se dejó así a propósito: las prestaciones que se generan cuentan como costo en Resultados, y en las pólizas van cuando se pagan; lo prestado o descontado que viene escrito en la raya no mueve el saldo de Préstamos (ahí se pone lo que se debía al arrancar).
 
 ## Riesgos que quedan aunque todo pase
 
