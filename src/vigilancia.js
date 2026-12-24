@@ -28,7 +28,7 @@
 //  Sus pruebas están en src/vigilancia.test.js.
 // ============================================================
 
-import { sumarDinero, fechaLocal, diasEntre, mesLocal, fmt, saldoCredito, estaCancelado, fechaCorta } from "./calculos.js";
+import { sumarDinero, fechaLocal, diasEntre, mesLocal, fmt, saldoCredito, estaCancelado, fechaCorta, mesEnPalabras } from "./calculos.js";
 import { vigentes } from "./eventos.js";
 
 function num(v) {
@@ -207,6 +207,7 @@ export function rutinasDelRancho({ data, hoy }) {
 // costó tanto: es que no se sabe. `desdeCuando` es el primer día con registros; si cae después del día 10 de ese
 // mes (o más adelante), no hay con qué comparar.
 export const seComparaCon = (mes, desdeCuando) => !!desdeCuando && desdeCuando <= `${mes}-10`;
+const mesDicho = (m, mayuscula = true) => { const t = mesEnPalabras(m) || String(m); return mayuscula ? t[0].toUpperCase() + t.slice(1) : t; };
 export function contraElAnoPasado({ movimientos, mes, campoMonto = "monto", desdeCuando = null }) {
   const mesRef = mes || mesLocal();
   const [y, m] = mesRef.split("-");
@@ -224,7 +225,7 @@ export function contraElAnoPasado({ movimientos, mes, campoMonto = "monto", desd
       ahora: suma(ahora), antes: null, diferencia: null, porciento: null,
       hayConQueComparar: false,
       // Nada de comparar contra el mes pasado: en un rancho eso no dice nada.
-      dice: `${mesRef}: ${fmt(suma(ahora))}. No hay datos de ${mesAnterior} para comparar. Comparar contra el mes pasado no serviría: en un rancho el trabajo va por temporada, no por calendario.`,
+      dice: `${mesDicho(mesRef)}: ${fmt(suma(ahora))}. No hay datos de ${mesDicho(mesAnterior, false)} para comparar. Comparar contra el mes pasado no serviría: en un rancho el trabajo va por temporada, no por calendario.`,
     };
   }
 
@@ -237,7 +238,7 @@ export function contraElAnoPasado({ movimientos, mes, campoMonto = "monto", desd
     hayConQueComparar: true,
     movimientosAhora: ahora.length, movimientosAntes: antes.length,
     dice: dif === 0
-      ? `${mesRef}: ${fmt(a)}, igual que en ${mesAnterior}.`
-      : `${mesRef}: ${fmt(a)} contra ${fmt(b)} del mismo mes del año pasado — ${dif > 0 ? "arriba" : "abajo"} ${fmt(Math.abs(dif))}${pct !== null ? ` (${Math.abs(pct)}%)` : ""}.`,
+      ? `${mesDicho(mesRef)}: ${fmt(a)}, igual que en ${mesDicho(mesAnterior, false)}.`
+      : `${mesDicho(mesRef)}: ${fmt(a)} contra ${fmt(b)} del mismo mes del año pasado — ${dif > 0 ? "arriba" : "abajo"} ${fmt(Math.abs(dif))}${pct !== null ? ` (${Math.abs(pct)}%)` : ""}.`,
   };
 }

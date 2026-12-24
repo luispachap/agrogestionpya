@@ -38,7 +38,7 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
 
   // Lista de personas disponibles: trabajadores de planta + encargados
   const personas = [
-    ...data.trabajadores.map(t => ({ id: t.id, tipo: "planta", nombre: t.nombre, sub: `${nombreDeCategoria(t.categoria)} · ${fmt(t.sueldo_dia)}/día`, sueldo: t.sueldo_dia })),
+    ...enUso(data.trabajadores).map(t => ({ id: t.id, tipo: "planta", nombre: t.nombre, sub: `${nombreDeCategoria(t.categoria)} · ${fmt(t.sueldo_dia)}/día`, sueldo: t.sueldo_dia })),
     ...(data.encargados || []).map(e => ({ id: e.id, tipo: "encargado", nombre: e.nombre, sub: `Encargado · ${fmt(e.sueldo_dia || 0)}/día`, sueldo: e.sueldo_dia || 0 })),
   ];
 

@@ -1,7 +1,7 @@
 // Las siembras que salieron de la raya y cómo se llama cada ciclo (src/siembras.js; Luis, 23 dic). Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { siembrasAlDia, siembraDeRaya, siembrasQueFaltan, mismoCiclo, nombreSiembra, anioSiembra, estadoDeSiembra, sigueEnLaTierra } from "./siembras.js";
+import { siembrasAlDia, siembraDeRaya, siembrasQueFaltan, mismoCiclo, nombreSiembra, anioSiembra, estadoDeSiembra, sigueEnLaTierra, juntarTramos, cabeEnOtro, naceDeLaRaya } from "./siembras.js";
 import { ciclosDeLaRaya } from "./costoRaya.js";
 import { normalizeData } from "./normalizar.js";
 import { ciclosDelRancho, registrosDe } from "./ciclosDelRancho.js";
@@ -91,4 +91,21 @@ test("lo_que_se_le_trabaja_despues_al_ajo_sin_escribir_el_cultivo_es_del_ajo_y_n
   const R = ciclosDelRancho(registrosDe(d), { siembras: d.siembras });
   assert.equal(R.ciclos.find(c => c.nombre === "Ajo 2026-2027")?.costo, 1200, JSON.stringify(R.ciclos.map(c => [c.nombre, c.costo])));
   assert.equal(R.ciclos.find(c => c.cultivo === "Frijol")?.costo, 90);
+});
+
+test("el_chile_que_se_corta_en_octubre_es_el_mismo_que_se_sembro_y_no_otra_siembra", () => {
+  const C = (cultivo, desde, hasta, dias, siembra, cosecho, parcelaId = "p1") => ({ lugar: "L1", cultivo, desde, hasta, dias, siembra, cosecho, parcelaId });
+  const chile = C("Chile", "2026-01-23", "2026-08-07", 65, true, false), corte = C("Chile", "2026-10-09", "2026-11-07", 8, false, true);
+  assert.deepEqual(juntarTramos([corte, chile]).map(c => [c.desde, c.hasta, c.dias, c.cosecho]), [["2026-01-23", "2026-11-07", 73, true]]); assert.equal(chile.hasta, "2026-08-07", "no toca lo que recibe");
+  assert.equal(juntarTramos([chile, { ...corte, siembra: true }]).length, 2, "si se volvió a sembrar, es otra");
+  assert.equal(juntarTramos([C("Chile", "2026-01-24", "2026-01-31", 6, false, true), C("Chile", "2026-04-06", "2026-05-08", 5, false, true)]).length, 2, "la cola de la cosecha anterior no se junta con lo de este año");
+  assert.equal(juntarTramos([chile, C("Frijol", "2026-08-20", "2026-09-30", 20, true, true), corte]).length, 3, "en medio hubo otro cultivo");
+  assert.equal(juntarTramos([C("Ajo", "2026-01-01", "2026-05-20", 40, false, false), C("Ajo", "2026-07-08", "2026-08-01", 9, false, true)]).length, 2, "el ajo va por su temporada");
+  const ajo = C("Ajo", "2026-03-17", "2026-04-10", 2, true, false); assert.equal(cabeEnOtro(ajo, [chile, ajo]), chile, "dos días de ajo escritos en medio del chile"); assert.equal(cabeEnOtro(ajo, [{ ...chile, parcelaId: "p2" }, ajo]), null); assert.equal(cabeEnOtro(chile, [chile, ajo]), null);
+});
+
+test("el_chile_a_secas_de_la_raya_y_el_chile_mirasol_del_calendario_son_el_mismo_ciclo", () => {
+  const c = { cultivo: "Chile", desde: "2026-01-23", hasta: "2026-11-07" }, s = { cultivoNombre: "Chile mirasol", fechaSiembra: "2026-01-23", fechaCosechaReal: "2026-11-07" };
+  assert.equal(mismoCiclo(s, c), true); assert.equal(mismoCiclo({ ...s, cultivoNombre: "Frijol" }, c), false); assert.equal(mismoCiclo({ ...s, cultivoNombre: "Chilean" }, c), false);
+  assert.equal(naceDeLaRaya({ fechaSiembra: "2026-01-23", deLaRaya: { desde: "2026-01-23" } }), true); assert.equal(naceDeLaRaya({ fechaSiembra: "2026-01-20", deLaRaya: { desde: "2026-01-23" } }), false, "si la corrigieron ya es la de siembra"); assert.equal(naceDeLaRaya(s), false);
 });

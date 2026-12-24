@@ -3,6 +3,13 @@
 import { vigentes } from "./eventos.js";
 
 export const T_HISTORICO = "historico_lote";
+// Qué de lo que trajeron los documentos CUENTA en el rancho (costos, resultado y flujo): lo de la raya y su caja. Lo demás del
+// histórico es sólo consulta. Una sola lista: la usa la cuenta (normalizar.js) y la pantalla que lo dice (Importar → Histórico), que
+// decía «no está en los costos ni en el flujo» de todo, también de la raya (23 dic).
+export const CLASES_DE_COSTO_RAYA = new Set(["raya", "raya_pago", "prestamo_raya", "raya_aguinaldo"]), CLASES_DE_CAJA_RAYA = new Set(["caja_raya"]);
+export const cuentaEnElRancho = (clase) => CLASES_DE_COSTO_RAYA.has(clase) || CLASES_DE_CAJA_RAYA.has(clase);
+export const CLASE_HISTORICA = { raya: "Rayas (quién hizo qué y dónde)", raya_pago: "Lo que se pagó en la raya", caja_raya: "La caja de la raya (lo que entró y lo que salió)", prestamo_raya: "Préstamos anotados en la raya", raya_aguinaldo: "Aguinaldo anotado en la raya",
+  gasto: "Compras y gastos", referencia_clave: "Claves de un Excel anterior (referencia)", nomina: "Pagos al personal", combustible: "Combustible", actividad: "Actividades", venta: "Ventas", otro: "Otros comprobantes" };
 export function renglonesDelHistorico(eventos = [], clases = null) {
   // Una semana de raya que volvió a entrar en otro archivo, con algo distinto: vale la última; la de antes se guarda y no cuenta.
   const salen = [], vivos = vigentes(eventos), fuera = new Set();

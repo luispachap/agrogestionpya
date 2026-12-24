@@ -6,19 +6,22 @@ import { fmt, unico, sumarDinero, revisarParcela, periodoCorto } from "../calcul
 import { today } from "../inicial.js";
 import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcelas } from "../claves.js";
 import { ciclosDeLaRaya, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer, dispersionesDeRaya, decirDispersionDeRaya, leerDispersionesPegadas } from "../costoRaya.js";
-import { siembraDeRaya, mismoCiclo, nombreSiembra, sigueEnLaTierra } from "../siembras.js";
+import { siembraDeRaya, mismoCiclo, nombreSiembra, sigueEnLaTierra, juntarTramos, cabeEnOtro } from "../siembras.js";
 import { listasDeNomina } from "../listaNomina.js";
+import { semanasPorNombre, porLoQueCobra, nombresEncimados } from "../quienEsEnLaRaya.js";
+import { esCuadrilla } from "../porPersona.js";
 import { avisar } from "../avisar.js";
-import { acomodoDeLaRaya, resumenDelAcomodo, dichoDelAcomodo } from "../acomodoRaya.js";
+import { acomodoDeLaRaya, resumenDelAcomodo, dichoDelAcomodo, cultivoDelCiclo, cultivosPosibles } from "../acomodoRaya.js";
+import { salidasDe } from "../salidas.js";
 
 const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
+export default function RayaAlCosto({ data, add, sello, historico, datosRef, abrePersonas = false }) {
   const costo = data.costoRaya, parcelas = data.parcelas || [], ranchos = data.ranchos || [], trabajadores = data.trabajadores || [];
   const catalogo = useMemo(() => catalogoDeClaves(data.eventos), [data.eventos]);
   const ligas = useMemo(() => ligasDeParcelas(data.eventos), [data.eventos]);
   const pagos = useMemo(() => historico.filter(h => h.clase === "raya_pago"), [historico]);
-  const [ver, setVer] = useState({ lugares: true, ciclos: false, personas: false });
+  const [ver, setVer] = useState({ lugares: !abrePersonas, ciclos: false, personas: !!abrePersonas }), [buscaDicha, setBuscaDicha] = useState("");
 
   // Cada lugar que sale en la raya: cuánto se le pagó ahí, y si ya se sabe qué parcela es.
   const lugares = useMemo(() => {
@@ -83,12 +86,13 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
     avisar(`Listo: lo de «${clave}» ya cae en ${p.nombre}.`);
   };
 
-  const ciclos = useMemo(() => ciclosDeLaRaya({ historico, catalogo, ligas }), [historico, catalogo, ligas]);
-  // El cultivo del catálogo: igual de nombre, o el ÚNICO que empieza así («Chile» con «Chile de árbol» y «Chile mirasol» no se escoge).
-  const cultivoDe = (nombre) => { const cs = data.cultivos || [], n = plano(nombre); const igual = cs.find(c => plano(c.nombre) === n); if (igual) return igual; const empiezan = cs.filter(c => plano(c.nombre).startsWith(n)); return empiezan.length === 1 ? empiezan[0] : null; };
+  const ciclos = useMemo(() => juntarTramos(ciclosDeLaRaya({ historico, catalogo, ligas })).sort((a, b) => a.lugar.localeCompare(b.lugar, "es", { numeric: true }) || a.desde.localeCompare(b.desde)), [historico, catalogo, ligas]);
+  // El cultivo del catálogo (acomodoRaya.js): igual de nombre, el ÚNICO que empieza así, o el que salió por la báscula de esa parcela.
+  // Con «Chile» a secas y dos chiles en el catálogo no se escoge: se pregunta cuál.
+  const salidas = useMemo(() => salidasDe(data.eventos || []), [data.eventos]), cultivoDe = (c) => cultivoDelCiclo(c, { cultivos: data.cultivos || [], salidas });
   const yaHayCiclo = (c) => (data.siembras || []).some(s => !s.cancelado && s.estado !== "cancelada" && s.parcelaId === c.parcelaId && mismoCiclo(s, c));
-  const darDeAlta = (c) => {
-    const cu = cultivoDe(c.cultivo);
+  const darDeAlta = (c, dicho = null) => {
+    const cu = dicho || cultivoDe(c);
     if (!cu) return avisar(`No sé cuál cultivo del catálogo es «${c.cultivo}» (no hay, o hay varios que empiezan así): dalo de alta en el Calendario escogiéndolo tú.`);
     const nueva = siembraDeRaya(c, cu, { quien: sello().quien, hoy: today() });
     add("siembras", nueva);
@@ -102,8 +106,30 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
       x.semanas++; x.total = sumarDinero(x.total, p.monto || 0); const d = p.semana?.desde || p.fecha, h = p.semana?.hasta || p.fecha; if (d < x.desde) x.desde = d; if (h > x.hasta) x.hasta = h; m.set(k, x); }
     return [...m.values()].sort((a, b) => b.total - a.total);
   }, [pagos]);
-  const porLigar = personas.filter(p => !ligadas.has(p.nombre));
+  const porLigar = personas.filter(p => !ligadas.has(p.nombre) && !esCuadrilla(p.escrito));   // una cuadrilla no es una persona
+  // Quién podría ser por lo que cobra y cuándo, y los nombres que ya se dijeron de alguien y no pueden ser la misma persona.
+  const historial = useMemo(() => semanasPorNombre(data.actividadesContables || []), [data.actividadesContables]);
+  const encimados = useMemo(() => nombresEncimados({ historial, ligadas }), [historial, ligadas]);
+  const nombreDe = (id) => trabajadores.find(t => t.id === id)?.nombre || "?";
   const [quienEs, setQuienEs] = useState({});
+  // Un renglón para decir quién es un nombre. `hoy` = la persona que ya está dicha (para corregirla).
+  const renglonDePersona = (p, hoy) => {
+    const pr = quienPodriaSer(p.escrito, trabajadores), pago = porLoQueCobra(p.nombre, { historial, trabajadores, ligadas }), parecen = pr.length ? pr : pago.ids;
+    const valor = quienEs[p.nombre] ?? (hoy || (parecen.length === 1 ? parecen[0] : ""));
+    return (<div key={p.nombre} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
+      <div className="text-sm"><b>{p.escrito}</b> · {p.semanas} semanas · {fmt(p.total)} · {periodoCorto(p.desde, p.hasta)}</div>
+      {!hoy && pago.ids.length > 0 && pago.ids.length <= 4 && <div className="text-xs" style={{ color: "var(--gold)" }}>Cobraba {fmt(pago.cobra)} a la semana, como {pago.ids.map(nombreDe).join(", ").replace(/, ([^,]*)$/, " y $1")}{pago.ids.length === 1 ? "" : " (uno de ellos)"}, y sus semanas no se enciman.</div>}
+      {!hoy && pago.estorban.filter(e => pr.includes(e.id)).map(e => <div key={e.id} className="text-xs" style={{ color: "var(--gold)" }}>Cobraba lo mismo que {nombreDe(e.id)} ({fmt(pago.cobra)} a la semana), pero {e.nombres.join(" y ")} está dicho como {nombreDe(e.id)} y sale en las mismas semanas con otro pago: uno de los dos no es. Abajo se corrige.</div>)}
+      <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+        <select className="inp" aria-label={`Quién es ${p.escrito}`} value={valor} onChange={e => setQuienEs(x => ({ ...x, [p.nombre]: e.target.value }))}>
+          <option value="">Escoge…</option>
+          {trabajadores.map(t => <option key={t.id} value={t.id}>{t.nombre}{t.activo === false ? " (ya no trabaja)" : ""}{parecen.includes(t.id) ? " (parece)" : ""}</option>)}
+          <option value="__alta__">Darla de alta: ya no trabaja aquí</option>
+        </select>
+        <button className="btn-accent" aria-label={`Guardar quién es ${p.escrito}`} disabled={!valor || valor === hoy} onClick={() => decirPersona(p, valor)}>Es</button>
+      </div>
+    </div>);
+  };
   const decirPersona = (p, valor) => {
     if (!valor) return;
     const s = sello();
@@ -161,7 +187,7 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
         <div style={{ color: costo?.pendiente > 0 ? "var(--gold)" : undefined }}>Sin parcela todavía: <b>{fmt(costo?.pendiente || 0)}</b></div>
         {costo?.noContado?.length > 0 && <div className="text-muted">No se cuenta: {fmt(sumarDinero(costo.noContado.map(n => n.monto ?? n.pagoSemana)))} ({[["ya está en la app", n => n.fecha && !/ligado/.test(n.porque)], ["falta decir quién es esa persona", n => n.fecha && /ligado/.test(n.porque)], ["es dinero prestado", n => !n.fecha]].map(([dice, es]) => { const l = costo.noContado.filter(es); return l.length ? `${dice}: ${fmt(sumarDinero(l.map(n => n.monto ?? n.pagoSemana)))}` : ""; }).filter(Boolean).join(" · ")})</div>}
       </div>
-      <div className="text-xs text-muted" style={{ marginTop: 6 }}>Se ve en Reportes (cierre de mes y resultado por cultivo), marcado como de la raya.</div>
+      <div className="text-xs text-muted" style={{ marginTop: 6 }}>Se ve en Finanzas (resultados y flujo de efectivo), en Reportes y en cada ciclo, marcado como de la raya.</div>
     </div>
 
     {(() => { const listas = listasDeNomina(data.eventos || []); if (!listas.length) return null;
@@ -229,7 +255,9 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
           return (<div key={i} className="text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
             <b>{c.cultivo}</b> en {c.lugar}{c.parcelaId ? ` (${parcelas.find(p => p.id === c.parcelaId)?.nombre || "?"})` : ""} · {periodoCorto(c.desde, c.hasta)} · {c.dias} {c.dias === 1 ? "día escrito" : "días escritos"}{sigueEnLaTierra(c, { hoy: today() }) ? <b style={{ color: "var(--safe)" }}> · sigue en la tierra</b> : null}
             <div style={{ marginTop: 4 }}>{ya ? <span className="text-xs text-muted">Ya hay un ciclo de {c.cultivo} en esas fechas.</span>
-              : c.parcelaId ? <button className="btn-ghost" aria-label={`Dar de alta ${c.cultivo} en ${c.lugar} del ${c.desde}`} onClick={() => darDeAlta(c)}>Darlo de alta en el Calendario</button>
+              : cabeEnOtro(c, ciclos) ? <span className="text-xs text-muted">Ahí había {cabeEnOtro(c, ciclos).cultivo.toLowerCase()} en esas fechas: no es otra siembra.</span>
+              : c.parcelaId && !cultivoDe(c) && cultivosPosibles(c.cultivo, data.cultivos).length > 1 ? <span className="text-xs">¿Cuál era? {cultivosPosibles(c.cultivo, data.cultivos).map(x => <button key={x.id} className="btn btn-outline btn-sm" style={{ width: "auto", margin: "4px 6px 0 0" }} aria-label={`Era ${x.nombre} en ${c.lugar} del ${c.desde}`} onClick={() => darDeAlta(c, x)}>{x.nombre}</button>)}</span>
+              : c.parcelaId ? <button className="btn-ghost" aria-label={`Dar de alta ${c.cultivo} en ${c.lugar} del ${c.desde}`} onClick={() => darDeAlta(c)}>Darlo de alta en el Calendario{cultivoDe(c) && plano(cultivoDe(c).nombre) !== plano(c.cultivo) ? ` como ${cultivoDe(c).nombre}` : ""}</button>
               : <span className="text-xs" style={{ color: "var(--gold)" }}>Primero di qué parcela es {c.lugar}.</span>}</div>
           </div>); })}
       </>}
@@ -238,21 +266,24 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
     <div className="card">
       <button className="btn-ghost" style={{ width: "100%", textAlign: "left" }} aria-expanded={ver.personas} onClick={() => setVer(v => ({ ...v, personas: !v.personas }))}><b>¿Quién es cada persona de la raya?</b> {porLigar.length ? `(${porLigar.length} por decir)` : "(todas dichas)"}</button>
       {ver.personas && <>
-        <div className="text-xs text-muted" style={{ marginTop: 4 }}>No cambia el costo (ése va por lugar y fecha): deja el historial de cada quien ligado a su ficha. Quien ya no trabaja aquí se da de alta como baja, sin PIN ni sueldo, y no entra a pagos ni al checador. Si un nombre viene escrito de dos formas, escoge la misma persona en las dos.</div>
-        {porLigar.slice(0, 60).map(p => { const pr = quienPodriaSer(p.escrito, trabajadores), valor = quienEs[p.nombre] ?? (pr.length === 1 ? pr[0] : "");
-          return (<div key={p.nombre} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
-            <div className="text-sm"><b>{p.escrito}</b> · {p.semanas} semanas · {fmt(p.total)} · {p.desde} a {p.hasta}</div>
-            <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-              <select className="inp" aria-label={`Quién es ${p.escrito}`} value={valor} onChange={e => setQuienEs(x => ({ ...x, [p.nombre]: e.target.value }))}>
-                <option value="">Escoge…</option>
-                {trabajadores.map(t => <option key={t.id} value={t.id}>{t.nombre}{t.activo === false ? " (ya no trabaja)" : ""}{pr.includes(t.id) ? " (parece)" : ""}</option>)}
-                <option value="__alta__">Darla de alta: ya no trabaja aquí</option>
-              </select>
-              <button className="btn-accent" aria-label={`Guardar quién es ${p.escrito}`} disabled={!valor} onClick={() => decirPersona(p, valor)}>Es</button>
-            </div>
-          </div>); })}
+        <div className="text-xs text-muted" style={{ marginTop: 4 }}>No cambia el costo (ése va por lugar y fecha): deja el historial de cada quien ligado a su ficha, con los días que ha trabajado y lo que ha ganado. Quien ya no trabaja aquí se da de alta como baja, sin PIN ni sueldo, y no entra a pagos ni al checador. Si un nombre viene escrito de dos formas, escoge la misma persona en las dos.</div>
+        {encimados.length > 0 && <div style={{ border: "1px solid var(--gold)", borderRadius: 10, padding: 10, marginTop: 8 }} aria-label="Nombres que no pueden ser la misma persona">
+          <div className="text-sm font-bold">Estos nombres no pueden ser la misma persona</div>
+          <div className="text-xs text-muted">Están dichos como alguien y los dos salen en las mismas semanas. Di quién es el que no es (o dalo de alta como alguien que ya no trabaja aquí).</div>
+          {encimados.slice(0, 12).map(x => <div key={x.nombres.join("|")} style={{ marginTop: 8 }}>
+            <div className="text-sm">Dichos como <b>{nombreDe(x.trabajadorId)}</b>, juntos en {x.semanas} {x.semanas === 1 ? "semana" : "semanas"}:</div>
+            {x.nombres.map(n => { const p = personas.find(q => q.nombre === n); return p ? renglonDePersona(p, x.trabajadorId) : null; })}
+          </div>)}
+        </div>}
+        {porLigar.slice(0, 60).map(p => renglonDePersona(p, ""))}
         {porLigar.length > 60 && <div className="text-xs text-muted">Y {porLigar.length - 60} más: aparecen al ir contestando.</div>}
-        {personas.length - porLigar.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{personas.length - porLigar.length} ya ligadas.</div>}
+        {personas.filter(p => ligadas.has(p.nombre)).length > 0 && <>
+          <button className="btn-ghost text-sm" style={{ marginTop: 6, padding: "8px 0" }} aria-expanded={!!ver.yaDichas} onClick={() => setVer(v => ({ ...v, yaDichas: !v.yaDichas }))}>{personas.filter(p => ligadas.has(p.nombre)).length} ya dichas {ver.yaDichas ? "▾" : "▸"}</button>
+          {ver.yaDichas && <>
+            <input className="inp" placeholder="Buscar un nombre de la raya…" aria-label="Buscar un nombre ya dicho" value={buscaDicha} onChange={e => setBuscaDicha(e.target.value)} />
+            {personas.filter(p => ligadas.has(p.nombre) && (!buscaDicha.trim() || `${p.nombre} ${nombreDe(ligadas.get(p.nombre).trabajadorId)}`.toUpperCase().includes(buscaDicha.trim().toUpperCase()))).slice(0, 20).map(p => <div key={p.nombre}>{renglonDePersona(p, ligadas.get(p.nombre).trabajadorId)}</div>)}
+          </>}
+        </>}
       </>}
     </div>
   </>);

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { estaVigente, cambioPermitido } from "../eventos.js";
 import { marcaQueFalto, cancelarMarca, cambiarHoraDeMarca, voltearMarca, resumenDelDia as resumenDeAsistencia, horasYMinutos } from "../checador.js";
 import { textoDeMarcaGps } from "../gps.js";
+import { diaDeCadaQuien } from "../diaDeCadaQuien.js";
 import { fechaLarga } from "../icons.jsx";
 import { today, horaCorta, quienDe, ReglasDelRancho } from "../piezas.jsx";
 
@@ -18,6 +19,13 @@ function Jornadas({ data, add, upd, session, onNav, onClose }) {
   const trabajadores = data.trabajadores || [];
   const nombre = (id) => trabajadores.find(t => t.id === id)?.nombre || "Trabajador que no está en este aparato";
   const r = resumenDeAsistencia(data.eventos, trabajadores, { fecha, hoy, ahora: new Date().toISOString() });
+  // De quien no checó, lo que ya está registrado de su día en otra pantalla.
+  const D = diaDeCadaQuien({ asistencia: data.asistencia, actividades: data.actividades, partes: data.manoDeObraEventos?.partes, eventos: data.eventos || [], dias: [fecha] });
+  const parcelaDe = (v) => (v.parcelaId ? (data.parcelas || []).find(p => p.id === v.parcelaId)?.nombre || "" : v.bodega ? "bodega" : v.vehiculo || "");
+  const loQueSeSabe = (id) => { const e = D.estado(id, fecha);
+    if (e === "dicho") return D.nombreDeClase(id, fecha);
+    if (e === "en-tabla") return `En la tabla del día: ${[...new Set(D.enLaTabla(id, fecha).map(v => [v.actividad, parcelaDe(v)].filter(Boolean).join(", ")))].join("; ")}. Le falta su entrada y su salida.`;
+    return e === "ok" ? "Su trabajo de ese día está capturado a mano." : e === "sin-actividad" ? "Está palomeado; falta decir en qué trabajó." : e === "falta" ? "Se marcó que no vino." : ""; };
   const todasLasMarcas = (tid) => (data.eventos || []).filter(e => e.tipo === "marca" && e.fecha === fecha && e.datos?.trabajadorId === tid).sort((a, b) => a.cuando.localeCompare(b.cuando));
   const aIso = (hhmm) => new Date(`${fecha}T${hhmm}:00`).toISOString();
 
@@ -131,7 +139,7 @@ function Jornadas({ data, add, upd, session, onNav, onClose }) {
         <input type="date" className="inp" value={fecha} max={hoy} onChange={e => setFecha(e.target.value || hoy)} aria-label="Día" style={{ marginBottom: 12 }} />
         <div className="stat-row chk-tres">
           <div className="stat-card"><div className="stat-label">{fecha === hoy ? "Adentro" : "Sin cerrar"}</div><div className="stat-val">{fecha === hoy ? r.adentro.length : r.porRevisar.length}</div></div>
-          <div className="stat-card"><div className="stat-label">Vinieron</div><div className="stat-val">{r.jornadas.length}</div></div>
+          <div className="stat-card"><div className="stat-label">Checaron</div><div className="stat-val">{r.jornadas.length}</div></div>
           <div className="stat-card"><div className="stat-label">Sin marca</div><div className="stat-val">{r.sinLlegar.length}</div></div>
         </div>
         {r.porRevisar.length > 0 && <div className="card"><div className="card-title" style={{ color: "var(--gold)" }}>Por revisar ({r.porRevisar.length})</div>{r.porRevisar.map(j => fila(j, lineaDe(j), "ambar"))}</div>}
@@ -139,9 +147,9 @@ function Jornadas({ data, add, upd, session, onNav, onClose }) {
         {r.salieron.length > 0 && <div className="card"><div className="card-title">Ya salieron ({r.salieron.length})</div>{r.salieron.map(j => fila(j, lineaDe(j), "gris"))}</div>}
         {r.sinLlegar.length > 0 && (
           <div className="card"><div className="card-title">Sin marca este día ({r.sinLlegar.length})</div>
-            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>No quiere decir que faltaron: quiere decir que no checaron.</div>
+            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>No quiere decir que faltaron: quiere decir que no checaron. Si se sabe algo de su día por otro lado, aquí se dice.</div>
             {r.sinLlegar.map(t => (
-              <button key={t.id} className="jor-fila" onClick={() => { setAbierto(t.id); setForm(null); }}><span className="jor-punto vacio" /><span className="mn-tx" style={{ flex: 1 }}><span className="mn-n">{t.nombre}</span></span><span className="mn-fl">›</span></button>
+              <button key={t.id} className="jor-fila" onClick={() => { setAbierto(t.id); setForm(null); }}><span className="jor-punto vacio" /><span className="mn-tx" style={{ flex: 1 }}><span className="mn-n">{t.nombre}</span>{loQueSeSabe(t.id) && <span className="mn-s">{loQueSeSabe(t.id)}</span>}</span><span className="mn-fl">›</span></button>
             ))}
           </div>
         )}

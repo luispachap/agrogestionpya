@@ -532,7 +532,7 @@ export const TUTORIALES = {
     pasos: [
       { titulo: "Dar de alta", texto: "Nombre, sueldo y PIN. El PIN no puede repetirse con el de nadie más." },
       { titulo: "Cambiar un sueldo", texto: "Vale desde el día que se cambia. Lo anterior queda en su historial." },
-      { titulo: "La maquinaria", texto: "Cada máquina con su nombre. De ahí salen su diésel, sus horas y su costo." },
+      { titulo: "La maquinaria", texto: "Tiene su propia pantalla, Maquinaria y vehículos: ahí está lo que ha costado cada una." },
     ],
   },
   personal: {

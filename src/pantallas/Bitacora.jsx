@@ -1,6 +1,7 @@
 // La pantalla «Bitacora» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { loCanceladoOCorregido } from "../loCorregido.js";
 import { fmt } from "../calculos";
 import { mandarFallos, leerFallos, fallosDeEsteAparato } from "../fallosRed.js";
 import { resumenDeFallos, CLASES as CLASES_DE_FALLO } from "../fallos.js";
@@ -20,7 +21,10 @@ const QUE_PASO = {
   reactivo: { verbo: "reactivó", color: "var(--gold)" },
   borro: { verbo: "borró", color: "var(--red)" },
   cambio: { verbo: "cambió", color: "var(--muted)" },
+  corrigio: { verbo: "corrigió", color: "var(--gold)" },
 };
+// Las tablas de adentro, con el nombre que se usa en el rancho.
+const DONDE = { egresos: "los gastos", ingresos: "los ingresos", prestamos: "los préstamos", cajachica: "la caja chica", creditos: "las deudas", actividades: "las actividades", trabajadores: "las fichas del personal", parcelas: "las parcelas", siembras: "el Calendario", ciclos: "las temporadas", inventario: "el almacén", maquinaria: "la maquinaria", proveedores: "los proveedores", compras: "las compras", tareas: "las tareas", cosechas: "las cosechas", embarques: "los embarques", aplicaciones: "las aplicaciones", eventos: "los registros" };
 
 // Los fallos de la app, para quien administra: qué falló, cuántas veces, en qué pantalla y en qué versión.
 // No trae lo que se capturó: sólo el error. Sirve para saber que algo anda mal y para corregirlo.
@@ -56,17 +60,21 @@ function FallosDeLaApp() {
   );
 }
 
-function Bitacora({ data, onClose }) {
+// A la hora del rancho: se guarda en UTC y aquí se leía tal cual (seis horas adelantada).
+const cuandoFue = (s) => { if (!s) return ""; if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const d = new Date(s); return Number.isNaN(d.getTime()) ? String(s) : d.toLocaleString("es-MX", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); };
+function Bitacora({ data, session, onClose }) {
   const [filtro, setFiltro] = useState("");
   const [vista, setVista] = useState("bitacora");
   // Los fallos de la app sólo los lee un superadministrador (hoja 59); a la administración del rancho no se le ofrece una lista que siempre saldría vacía.
   const veFallos = !supabaseListo || !permisosVivos() || permisosVivos().rol === "superadmin";
-  const todo = [...(data.auditoria || [])].sort((a, b) => String(b.cuando || b.fecha || "").localeCompare(String(a.cuando || a.fecha || "")));
+  const todo = useMemo(() => { const n = new Map([...(data.trabajadores || []), ...(data.encargados || []), ...(data.externos || [])].map(t => [t.id, t.nombre]));
+    return loCanceladoOCorregido({ auditoria: data.auditoria, eventos: data.eventos, conDinero: session?.role !== "encargado", nombreDe: (id) => n.get(id) || "" }); }, [data.auditoria, data.eventos, data.trabajadores, data.encargados, data.externos, session?.role]);
   const filtrado = filtro
     ? todo.filter(r => JSON.stringify(r).toLowerCase().includes(filtro.toLowerCase()))
     : todo;
 
   const resumen = (r) => {
+    if (r._de === "evento") return [r.que, r.monto != null ? fmt(r.monto) : ""].filter(Boolean).join(" · ");
     const a = r.antes || {};
     const partes = [];
     if (a.concepto) partes.push(a.concepto);
@@ -99,7 +107,7 @@ function Bitacora({ data, onClose }) {
         {todo.length === 0 && (
           <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>
             Todavía no hay nada anotado. Aquí van a aparecer las cancelaciones, las
-            reactivaciones y los borrados.
+            correcciones, las reactivaciones y los borrados.
           </div>
         )}
         {filtrado.slice(0, 100).map(r => {
@@ -108,11 +116,11 @@ function Bitacora({ data, onClose }) {
             <div key={r.id} className="list-item">
               <div className="li-body">
                 <div className="li-title">
-                  <span style={{ color: q.color }}>{r.quien} {q.verbo}</span> en {r.tabla}
+                  <span style={{ color: q.color }}>{r.quien} {q.verbo}</span>{r.tabla ? ` en ${DONDE[r.tabla] || r.tabla}` : ""}
                 </div>
                 <div className="li-sub">{resumen(r)}</div>
                 {r.motivo && <div className="li-sub" style={{ color: "var(--red)" }}>Motivo: {r.motivo}</div>}
-                <div className="li-sub">{(r.cuando || "").slice(0, 10)} {(r.cuando || "").slice(11, 16)}{r.rol ? ` · ${r.rol}` : ""}</div>
+                <div className="li-sub">{cuandoFue(r.cuando || r.fecha)}{r.rol ? ` · ${r.rol}` : ""}</div>
               </div>
             </div>
           );

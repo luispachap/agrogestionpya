@@ -119,7 +119,7 @@ function GestionCiclos({ data, add, upd, del, session, onClose }) {
             <button className="btn btn-accent" onClick={guardar}>Crear temporada</button>
           </div>
         )}
-        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Agrupa costos, cosecha y ventas por temporada. Toca un ciclo para ver su resultado.</div>
+        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Una temporada junta TODO el rancho entre dos fechas que tú pongas. Lo de cada cultivo (Ajo 2026-2027, Chile 2026…) ya sale solo, sin dar de alta nada, en Finanzas y en Reportes.</div>
         {ciclos.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin temporadas. Usa "+" para crear una.</div>}
         {ciclos.map(c => {
           const r = resumenCiclo(data, c);

@@ -235,7 +235,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
           <div className="font-syne font-bold" style={{ fontSize: 18 }}>{anio}</div>
           <button className="btn btn-outline btn-sm" style={{ width: "auto", padding: "8px 14px" }} onClick={() => setAnio(a => a + 1)}>›</button>
         </div>
-        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Toca una celda para asignar un cultivo a esa parcela en ese mes. La temporada se nombra automáticamente con el año de cosecha.</div>
+        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Toca una celda para asignar un cultivo a esa parcela en ese mes. El ciclo se nombra solo: el ajo por los años que abarca (Ajo 2026-2027) y lo demás por el año en que se siembra (Chile 2026).</div>
 
         {/* Tabla de planeación */}
         <div style={{ overflowX: "auto", borderRadius: 12, border: "1px solid var(--border)" }}>

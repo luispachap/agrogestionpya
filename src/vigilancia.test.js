@@ -200,7 +200,7 @@ test("sin_datos_del_ano_pasado_NO_se_compara_contra_el_mes_pasado", () => {
   const r = contraElAnoPasado({ movimientos: [{ fecha: "2026-08-05", monto: 40000 }], mes: "2026-08" });
   assert.equal(r.hayConQueComparar, false);
   assert.equal(r.antes, null);
-  assert.ok(r.dice.includes("No hay datos de 2025-08"));
+  assert.ok(r.dice.includes("No hay datos de agosto de 2025") && r.dice.startsWith("Agosto de 2026:"), "el mes dicho, no «2026-08» (23 dic)");
   assert.ok(r.dice.includes("por temporada, no por calendario"));
 });
 

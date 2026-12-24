@@ -3,6 +3,7 @@ import { pedirTexto, preguntar } from "../avisar.js";
 import { useState, useEffect, useRef } from "react";
 import { ajusteVigente } from "../cuadrillas.js";
 import { fmt, fechaLocal } from "../calculos";
+import { ranchosEnUso } from "../facilidad.js";
 import { nombreDeModalidad, today, quienesChecan, horaCorta, quienDe, tocaAlChecar, LectorQR, TocaHoy, LOGO_AGRO, nombreDeCategoria, DibujoQR } from "../piezas.jsx";
 import { Ic } from "../icons.jsx";
 import { NAVE, quienEsPorQR, quienEsPorPin, marcar, resumenDelDia as resumenDeAsistencia, emitirCredencial, textoDeCredencial } from "../checador.js";
@@ -157,7 +158,7 @@ export function Checador({ data, add, session, onNav, onIr, onClose, listo = tru
           <span className="text-sm text-muted">Estás registrando en</span>
           <select className="inp" value={lugarId} disabled={!!cerrado} onChange={e => setLugarId(e.target.value)} aria-label="Dónde se registra">
             <option value="nave">La nave</option>
-            {(data.ranchos || []).map(x => <option key={x.id} value={x.id}>Llegó directo a: {x.nombre}</option>)}
+            {ranchosEnUso(data.ranchos, data.parcelas).map(x => <option key={x.id} value={x.id}>Llegó directo a: {x.nombre}</option>)}
           </select>
         </div>
         {lugar.tipo !== "nave" && <div className="text-xs" style={{ color: "var(--gold)", margin: "-4px 2px 10px" }}>Llegada directa a campo: queda registrado que la autorizó {session.nombre}.</div>}

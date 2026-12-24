@@ -3,11 +3,14 @@
 import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
-import { presenciasDe } from "../checador.js";
 import { catalogoEn as catalogoDeActividades } from "../actividades.js";
 import { Ic } from "../icons.jsx";
 import { today, getSugerencia, rangoSemanaNomina } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
+import { CLASES_AUSENCIA } from "../pagos.js";
+import { diaDeCadaQuien, diasSinDecir } from "../diaDeCadaQuien.js";
+
+const LETRA = { vacaciones: "V", permiso: "P", descanso: "D", justificada: "J", falta: "F", festivo: "★" };
 
 /* ════════════ PASE DE LISTA SEMANAL ════════════ */
 /* Cuadrícula trabajadores × días: se palomea quién vino, en cualquier momento de
@@ -28,40 +31,22 @@ function PaseLista({ data, add, upd, session, onClose }) {
 
   const trabajadores = (data.trabajadores || []).filter(t => t.activo !== false);
 
-  // Índices rápidos: asistencia por persona|fecha y actividades por persona|fecha
-  const asisIdx = {};
-  (data.asistencia || []).forEach(a => { asisIdx[`${a.trabajadorId}|${a.fecha}`] = a; });
-  // Quien checó entrada ya está presente: no se vuelve a capturar aquí. Sale del
-  // mismo evento del checador; si hay que corregirlo, se corrige allá (Jornadas).
-  presenciasDe(data.eventos).forEach((eventoId, k) => {
-    if (!asisIdx[k]) { const [trabajadorId, fecha] = k.split("|"); asisIdx[k] = { trabajadorId, fecha, presente: true, delChecador: eventoId }; }
-  });
-  const actIdx = new Set();
-  (data.actividades || []).forEach(a => { if (a.registradoPor?.id && a.fecha) actIdx.add(`${a.registradoPor.id}|${a.fecha}`); });
-  // Quien fue mandado a una parcela con su cuadrilla ya tiene su trabajo del día: no hay que teclearlo.
-  (data.manoDeObraEventos?.partes || []).forEach(p => { if (p.parcelaId) actIdx.add(`${p.trabajadorId}|${p.fecha}`); });
-
-  const estadoCelda = (tid, f) => {
-    const a = asisIdx[`${tid}|${f}`];
-    if (!a || !a.presente) return a && a.presente === false ? "falta" : "vacio";
-    return actIdx.has(`${tid}|${f}`) ? "ok" : "sin-actividad";
-  };
+  // Qué se sabe del día de cada quien, de donde esté registrado (src/diaDeCadaQuien.js).
+  const D = diaDeCadaQuien({ asistencia: data.asistencia, actividades: data.actividades, partes: data.manoDeObraEventos?.partes, eventos: data.eventos || [], dias: dias.filter(f => f <= hoy) });
 
   const togglePresente = (tid, f) => {
     if (f > hoy) return; // no se pasa lista al futuro
-    const ya = asisIdx[`${tid}|${f}`];
-    if (ya?.delChecador) { avisar("Esa asistencia viene del checador (checó su entrada). Si está mal, se corrige en Jornadas, con su motivo."); return; }
+    const ya = D.palomeado(tid, f), est = D.estado(tid, f);
+    if (est === "dicho") { avisar(`De ese día ya está dicho: ${D.nombreDeClase(tid, f) || "una ausencia"}. Se cambia en Pagos al personal → Asistencia.`); return; }
+    if (est === "en-tabla" && !ya) { avisar("Ese día ya está en la tabla (El día → Por cortes). Sólo falta su entrada y su salida: se ponen ahí mismo."); return; }
+    if (!ya && D.checo(tid, f)) { avisar("Esa asistencia viene del checador (checó su entrada). Si está mal, se corrige en Jornadas, con su motivo."); return; }
     if (ya) upd("asistencia", { ...ya, presente: !ya.presente });
     else add("asistencia", { id: `as${unico()}${Math.floor(Math.random() * 999)}`, fecha: f, trabajadorId: tid, presente: true, registradoPor: session.id });
   };
 
-  // Inconsistencias de la semana: vino pero sin actividad (= costo no aplicado)
-  const faltantes = [];
-  trabajadores.forEach(t => {
-    dias.forEach(f => {
-      if (f <= hoy && estadoCelda(t.id, f) === "sin-actividad") faltantes.push({ t, fecha: f });
-    });
-  });
+  const hayDe = (est) => trabajadores.some(t => dias.some(f => f <= hoy && D.estado(t.id, f) === est));
+  // Vino (palomeado) y nadie ha dicho en qué trabajó: ese día no entra a su raya ni a ningún costo.
+  const faltantes = diasSinDecir(D, trabajadores, dias.filter(f => f <= hoy));
 
   // ── Captura masiva de faltantes ──
   const [capturar, setCapturar] = useState(false);
@@ -134,6 +119,9 @@ function PaseLista({ data, add, upd, session, onClose }) {
 
         <div className="text-xs text-muted mb-2" style={{ paddingLeft: 4 }}>
           Toca el día para palomear. <span style={{ color: "var(--safe)" }}>● vino y tiene actividad</span> · <span style={{ color: "var(--gold)" }}><Ic e="⚠️" /> vino pero su día no está registrado (no entra a su raya)</span>
+          {hayDe("en-tabla") && <> · <b>…</b> está en la tabla del día y le falta su entrada y su salida</>}
+          {hayDe("por-decir") && <> · <b>?</b> checó y no se ha dicho en qué trabajó (se dice en la tabla del día)</>}
+          {D.clases.map(c => <span key={c}> · <b>{LETRA[c] || "A"}</b> {(CLASES_AUSENCIA[c]?.nombre || "ausencia").toLowerCase()}</span>)}
         </div>
 
         {hecho > 0 && (
@@ -217,16 +205,15 @@ function PaseLista({ data, add, upd, session, onClose }) {
               {/* El nombre va en su renglón, entero: al lado de los siete días no cabía y en un teléfono angosto quedaba sólo la inicial. */}
               <div style={{ flex: "1 1 100%", fontSize: 13.5, fontWeight: 700, padding: "2px 4px 4px", overflowWrap: "anywhere" }}>{t.nombre}</div>
               {dias.map(f => {
-                const est = estadoCelda(t.id, f);
-                const futuro = f > hoy;
+                const futuro = f > hoy, est = futuro ? "vacio" : D.estado(t.id, f);
                 return (
                   <button key={f} onClick={() => togglePresente(t.id, f)} disabled={futuro}
                     style={{
                       width: 30, height: 30, margin: "0 2px", borderRadius: 8, border: "1.5px solid var(--border)",
-                      background: est === "ok" ? "var(--safe)" : est === "sin-actividad" ? "rgba(245,166,35,.25)" : "transparent",
+                      background: est === "ok" ? "var(--safe)" : ["sin-actividad", "por-decir", "en-tabla"].includes(est) ? "rgba(245,166,35,.25)" : est === "dicho" ? "var(--card2)" : "transparent",
                       color: est === "ok" ? "#fff" : "var(--text)", fontSize: 13, opacity: futuro ? 0.25 : 1, cursor: futuro ? "default" : "pointer",
                     }}>
-                    {est === "ok" ? "✓" : est === "sin-actividad" ? "⚠️" : est === "falta" ? "✕" : ""}
+                    {est === "ok" ? "✓" : est === "sin-actividad" ? "⚠️" : est === "falta" ? "✕" : est === "dicho" ? LETRA[D.clase(t.id, f)] || "A" : est === "en-tabla" ? "…" : est === "por-decir" ? "?" : ""}
                   </button>
                 );
               })}

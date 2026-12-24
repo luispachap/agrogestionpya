@@ -199,7 +199,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose, parc
           <>
             <div className="big-question">¿Quién realizó el trabajo?</div>
             <div className="big-sub">Registra la actividad a nombre de un trabajador, encargado o cuadrilla</div>
-            <BuscarEnLista lista={data.trabajadores} valor={busca} onCambio={setBusca} que="a la persona" />
+            <BuscarEnLista lista={enUso(data.trabajadores)} valor={busca} onCambio={setBusca} que="a la persona" />
             {session.role === "encargado" && (data.encargados || []).find(e => e.id === session.id) && coincide(busca, session.nombre) && (
               <>
                 <div className="card-title mb-2">Yo mismo</div>
@@ -211,11 +211,12 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose, parc
               </>
             )}
             <div className="card-title mb-2 mt-3">Trabajadores de planta</div>
-            {data.trabajadores.filter(t => coincide(busca, t.nombre)).map(t => (
+            {/* A quien ya no trabaja (los de las rayas de antes) no se le ofrece; al buscarlo por su nombre sí sale, dicho. */}
+            {data.trabajadores.filter(t => coincide(busca, t.nombre) && (t.activo !== false || busca.trim())).map(t => (
               <div key={t.id} className={`parcela-card${form.ejecutorTipo === "planta" && form.ejecutorId === t.id ? " active" : ""}`}
                 onClick={() => { setForm(f => ({ ...f, ejecutorTipo: "planta", ejecutorId: t.id })); setPaso(2); }}>
                 <div className="parcela-thumb-ph"><Ic e="👷" /></div>
-                <div className="parcela-body"><div className="pc-name">{t.nombre}</div><div className="pc-sub">{nombreDeCategoria(t.categoria)} · {fmt(t.sueldo_dia)}/día</div></div>
+                <div className="parcela-body"><div className="pc-name">{t.nombre}</div><div className="pc-sub">{nombreDeCategoria(t.categoria)}{t.activo === false ? " · ya no trabaja" : ` · ${fmt(t.sueldo_dia)}/día`}</div></div>
               </div>
             ))}
             {(data.encargados || []).length > 0 && (

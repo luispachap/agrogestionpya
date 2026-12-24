@@ -23,6 +23,7 @@ import { recordar } from "./recordar.js";
 import { sumarDinero, repartirDinero, delRancho } from "./calculos.js";
 import { estadoDeCompra } from "./compras.js";
 import { siembrasEn, rangoDeSiembra } from "./ciclos.js";
+import { naceDeLaRaya } from "./siembras.js";
 import { cicloDelAjo, momentoDe, MOMENTOS } from "./cicloAgricola.js";
 import { cultivoConCatalogo, nombreDeCultivo } from "./costoRaya.js";
 import { cultivoParecido } from "./textoDeRaya.js";
@@ -186,7 +187,7 @@ const esCosechaR = (r) => r.tipo === "ingreso" || esDeCosecha(r.momento);
 // UNA SIEMBRA DICHA EN EL CALENDARIO TAMBIÉN ABRE LA TEMPORADA (23 dic): la alfalfa se había dicho sembrada en abril y su ciclo se
 // llamaba «Alfalfa dic 2026», por el primer día que alguien la trabajó. Las que salieron de la raya traen el primer día de trabajo,
 // no el de siembra: ésas no cuentan, salvo que alguien les haya corregido la fecha.
-const siembraDicha = (s) => !!s && s.estado !== "cancelada" && /^\d{4}-\d{2}-\d{2}$/.test(s.fechaSiembra || "") && !(s.deLaRaya && s.fechaSiembra === s.deLaRaya.desde);
+const siembraDicha = (s) => !!s && s.estado !== "cancelada" && /^\d{4}-\d{2}-\d{2}$/.test(s.fechaSiembra || "") && !naceDeLaRaya(s);
 function temporadas(renglones, siembras = []) {
   const por = new Map();
   for (const r of renglones) if (!esAjo(r.cultivo) && r.tipo === "costo") { if (!por.has(r.cultivo)) por.set(r.cultivo, []); por.get(r.cultivo).push(r); }

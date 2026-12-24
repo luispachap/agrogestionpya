@@ -161,7 +161,7 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
             <div className="form-group"><label className="form-label">Trabajador</label>
               <select className="inp" value={prestForm.trabajadorId} onChange={e => setPrestForm(f => ({ ...f, trabajadorId: e.target.value }))}>
                 <option value="">Seleccionar...</option>
-                {data.trabajadores.map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+                {data.trabajadores.filter(t => t.activo !== false).map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
               </select>
             </div>
             <div className="form-group"><label className="form-label">Monto del préstamo</label><input type="number" className="inp" value={prestForm.monto || ""} onChange={e => setPrestForm(f => ({ ...f, monto: e.target.value }))} /></div>

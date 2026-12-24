@@ -9,6 +9,7 @@ import { revisarAlta, pinesOcupados } from "../acceso.js";
 import { permisosDeTodos, cambiarPermiso } from "../dataApi";
 import { Ic } from "../icons.jsx";
 import { fmt, fechaLocal } from "../calculos";
+import { enUso } from "../facilidad.js";
 import { revisarConteoInicial, revisarSaldoInicial, queFalta, proponerPines } from "../arranque.js";
 import { today, quienDe, LoQueFaltaDeLasParcelas } from "../piezas.jsx";
 
@@ -265,7 +266,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
             {opFalla && <div className="text-sm" style={{ color: "var(--gold)", marginBottom: 8 }}>{opFalla}</div>}
             {paso(!!op?.espacio, "Base conectada y sellada", op?.espacio ? `Espacio ${op.espacio}` : "No se sabe todavía")}
             {paso(perfiles.filter(p => p.rol === "superadmin").length >= 1 && perfiles.filter(p => ["superadmin", "admin"].includes(p.rol)).length >= 2, "Administración con cuenta propia", esSuper ? `${perfiles.filter(p => p.rol === "superadmin").length} de superadministración · ${perfiles.filter(p => p.rol === "admin").length} de administración del rancho · ${perfiles.length} cuenta(s) en total` : "Sólo lo ve un superadministrador")}
-            {paso((data.trabajadores || []).length > 0 && (data.parcelas || []).length > 0, "Catálogos", `${(data.parcelas || []).length} parcela(s) · ${(data.trabajadores || []).length} trabajador(es) · ${articulos.length} artículo(s) de almacén`)}
+            {paso((data.trabajadores || []).length > 0 && (data.parcelas || []).length > 0, "Catálogos", `${enUso(data.parcelas).length} parcela(s) · ${enUso(data.trabajadores).filter(t => !t._porBaja).length} trabajador(es) · ${articulos.length} artículo(s) de almacén`)}
             {paso(articulos.length > 0 && articulos.every(a => yaContados.has(a.id)), "Inventario inicial por conteo físico", articulos.length ? `${articulos.filter(a => yaContados.has(a.id)).length} de ${articulos.length} artículos contados` : "Primero hay que dar de alta los artículos")}
             {paso(bolsas.length > 0 && bolsas.every(b => b.saldoInicial), "Saldos iniciales", bolsas.length ? `${bolsas.filter(b => b.saldoInicial).length} de ${bolsas.length} cuentas o cajas` : "Primero hay que dar de alta las cuentas en Socios y bolsas")}
             {paso(!!op?.inicio_operaciones, "Fecha oficial de inicio", op?.inicio_operaciones ? `Desde el ${op.inicio_operaciones}${op.nota ? ` — ${op.nota}` : ""}` : "Sin declarar")}

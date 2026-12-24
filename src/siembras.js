@@ -59,6 +59,9 @@ export function siembraDeRaya(c, cultivo, { hoy = fechaLocal(), quien = null, id
   return sigue ? { ...s, fechaCosechaEstimada: sigue, deLaRaya } : { ...s, fechaCosechaReal: c.hasta, estado: "cosechada", deLaRaya };
 }
 
+// Su fecha es el primer día que se trabajó, no el día en que se sembró (si alguien la corrige, ya es la de siembra).
+export const naceDeLaRaya = (s) => !!s?.deLaRaya && s.deLaRaya.desde === s.fechaSiembra;
+
 // La que dejó «Meter todo» y nadie ha tocado: cosechada justo el último día escrito.
 const sinTocar = (s) => !!s.deLaRaya && s.estado === "cosechada" && s.fechaSiembra === s.deLaRaya.desde && s.fechaCosechaReal === s.deLaRaya.hasta;
 export function siembrasAlDia(siembras = [], { hoy = fechaLocal() } = {}) {
@@ -78,11 +81,28 @@ export function siembrasAlDia(siembras = [], { hoy = fechaLocal() } = {}) {
 export function siembrasQueFaltan(ciclos = [], siembras = [], { hoy = fechaLocal() } = {}) {
   return ciclos.filter(c => c.parcelaId && sigueEnLaTierra(c, { hoy }) && !siembras.some(s => s.parcelaId === c.parcelaId && s.estado !== "cancelada" && mismoCiclo(s, c)));
 }
+// EL MISMO CULTIVO, PARTIDO (23 dic). La raya deja de escribir el chile en agosto y lo vuelve a escribir en octubre, cuando se corta:
+// son las mismas matas, no otra siembra. Se juntan si lo de después es cosecha y no se sembró nada, si lo primero no era la cola de
+// una cosecha anterior, y si en medio no hubo otro cultivo en esa parcela.
+export function juntarTramos(ciclos = [], { hueco = 120 } = {}) {
+  const salen = [], igual = (x, c) => x.parcelaId === c.parcelaId && plano(x.cultivo) === plano(c.cultivo);
+  for (const c of [...ciclos].sort((a, b) => a.desde.localeCompare(b.desde))) {
+    const previo = c.parcelaId && c.cosecho && !c.siembra && !esAjo(c.cultivo) ? salen.filter(x => igual(x, c)).at(-1) : null;
+    const seguido = previo && (previo.siembra || !previo.cosecho) && dias(previo.hasta, c.desde) <= hueco && !ciclos.some(x => x.parcelaId === c.parcelaId && !igual(x, c) && x.dias >= 3 && x.desde > previo.hasta && x.desde < c.desde);
+    if (seguido) Object.assign(previo, { hasta: c.hasta > previo.hasta ? c.hasta : previo.hasta, dias: previo.dias + c.dias, cosecho: true }); else salen.push({ ...c });
+  }
+  return salen;
+}
+// Dos días de «AJO» escritos en medio del chile no son otra siembra en esa parcela: el cultivo es el que ya tenía.
+export const cabeEnOtro = (c, ciclos = []) => ciclos.find(x => x !== c && x.parcelaId === c.parcelaId && plano(x.cultivo) !== plano(c.cultivo) && x.desde <= c.desde && x.hasta >= c.hasta && c.dias <= 5 && x.dias >= c.dias * 3) || null;
+
 // ¿Esa siembra es ese ciclo de la raya? El ajo, por su ciclo; lo demás, por el cultivo y las fechas que se enciman.
 const plano = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 export function mismoCiclo(s, c, cultivoId = null) {
   const ajo = esAjo(c.cultivo);
   if (ajo !== esAjo(s.cultivoNombre || "")) return false;
   if (ajo) return cicloDeAjoDe(s.fechaSiembra, finDicho(s))?.fin === cicloDeAjoDe(c.desde, c.hasta)?.fin;
-  return (cultivoId ? s.cultivoId === cultivoId : plano(s.cultivoNombre) === plano(c.cultivo)) && s.fechaSiembra <= c.hasta && (finDicho(s) || "9999") >= c.desde;
+  // La raya escribe «Chile» a secas; el Calendario dice cuál («Chile mirasol»): es el mismo ciclo.
+  const a = plano(s.cultivoNombre), b = plano(c.cultivo);
+  return (cultivoId ? s.cultivoId === cultivoId : a === b || (!!b && a.startsWith(`${b} `))) && s.fechaSiembra <= c.hasta && (finDicho(s) || "9999") >= c.desde;
 }

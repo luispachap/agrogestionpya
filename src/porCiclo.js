@@ -142,6 +142,22 @@ export function reporteSiembra(data, siembraId) {
   };
 }
 
+// Las siembras del mismo ciclo, en la misma parcela y de la misma variedad, en un solo renglón: la raya dejó el frijol de una parcela en
+// dos tramos (lo que se trabajó y, dos meses después, la desgranada) y el reporte de variedades lo enseñaba dos veces (23 dic).
+export function reportesPorVariedad(data, siembras = []) {
+  const m = new Map();
+  for (const s of siembras) {
+    const r = reporteSiembra(data, s.id); if (!r) continue;
+    const k = `${r.ciclo?.clave || s.id}|${s.parcelaId}|${r.variedad}`, x = m.get(k);
+    if (!x) { m.set(k, { ...r, rendimiento: { ...r.rendimiento }, siembras: 1 }); continue; }
+    x.siembras += 1; x.total = sumarDinero(x.total, r.total); x.costoRepartido = sumarDinero(x.costoRepartido, r.costoRepartido); x.ingresoTotal = sumarDinero(x.ingresoTotal, r.ingresoTotal); x.utilidad = sumarDinero(x.ingresoTotal, -x.total);
+    x.trabajos += r.trabajos; x.superficie = Math.max(x.superficie, r.superficie); x.cosechaTotal += r.cosechaTotal; x.porBascula = x.porBascula || r.porBascula; if (r.cosechaTotal) x.cosechaUnidad = r.cosechaUnidad;
+    for (const [u, n] of Object.entries(r.rendimiento)) x.rendimiento[u] = (x.rendimiento[u] || 0) + n;
+    x.porHa = x.superficie ? x.total / x.superficie : 0; x.rendimientoHa = x.superficie ? x.cosechaTotal / x.superficie : 0; x.costoPorUnidad = x.cosechaTotal > 0 ? x.total / x.cosechaTotal : 0;
+  }
+  return [...m.values()];
+}
+
 // LO COSECHADO ENTRE DOS FECHAS (la semana, una temporada): lo anotado en Cosechas, cada cosa en su unidad, y los kilos que pesó la
 // báscula. Son dos medidas de lo mismo y nunca se suman. (23 dic: decía «Cosechado 0» en la semana en que salieron los camiones de
 // chile: sólo leía lo anotado a mano, y sumaba cajas con kilos.)

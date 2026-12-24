@@ -1,10 +1,12 @@
 import { fmt, fmtN } from "../calculos";
-import { reporteSiembra } from "../piezas.jsx";
+import { nombreDeSiembra } from "../piezas.jsx";
+import { reportesPorVariedad } from "../porCiclo.js";
 import { Ic } from "../icons.jsx";
 
 /* ════════════ CAPA 3: REPORTE COMPARATIVO DE VARIEDADES ════════════ */
 /* Muestra, por cultivo, el costo y rendimiento de cada siembra/variedad,
-   para poder compararlas. Usa reporteSiembra (que liga por siembraId). */
+   para poder compararlas. Es la misma cuenta de cada ciclo (src/porCiclo.js). Cada renglón dice DE QUÉ CICLO es: la
+   misma parcela sale una vez por ciclo, y sin decirlo parecía repetida (23 dic). El rendimiento cuenta también lo pesado en la báscula. */
 export default function ReporteVariedades({ data, onClose }) {
   const siembras = (data.siembras || []).filter(s => s.estado !== "cancelada");
   // Agrupar siembras por cultivo
@@ -17,7 +19,7 @@ export default function ReporteVariedades({ data, onClose }) {
 
   const fmtRend = (rend) => {
     const e = Object.entries(rend || {});
-    if (e.length === 0) return "—";
+    if (e.length === 0) return "sin cosecha anotada";
     return e.map(([u, v]) => `${fmtN(v)} ${u}`).join(", ");
   };
 
@@ -29,7 +31,7 @@ export default function ReporteVariedades({ data, onClose }) {
       </div>
       <div className="section-pad">
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
-          Compara el costo y el rendimiento de cada variedad. Los datos salen de las actividades y cosechas ligadas a cada siembra.
+          Compara lo que costó y lo que rindió cada variedad. Cada renglón es una siembra del Calendario, con lo de su ciclo: lo trabajado, lo aplicado, y lo cosechado (anotado o pesado en la báscula).
         </div>
 
         {cultivos.length === 0 && (
@@ -39,7 +41,7 @@ export default function ReporteVariedades({ data, onClose }) {
         )}
 
         {cultivos.map(cul => {
-          const reps = porCultivo[cul].map(s => reporteSiembra(data, s.id)).filter(Boolean);
+          const reps = reportesPorVariedad(data, porCultivo[cul]);
           // Ordenar por costo/ha para ver cuál variedad cuesta más por hectárea
           reps.sort((a, b) => b.porHa - a.porHa);
           return (
@@ -48,16 +50,16 @@ export default function ReporteVariedades({ data, onClose }) {
               {reps.map((r, i) => (
                 <div key={i} className="list-item" style={{ flexDirection: "column", alignItems: "stretch", gap: 6, paddingTop: 10, paddingBottom: 10 }}>
                   <div className="flex-b" style={{ flexWrap: "wrap", gap: "2px 10px" }}>
-                    <span className="font-bold"><Ic e="🧬" /> {r.variedad}</span>
-                    <span className="text-sm text-muted">{r.parcela?.nombre || ""}</span>
+                    <span className="font-bold">{r.si.variedadNombre ? <><Ic e="🧬" /> {r.si.variedadNombre} · </> : null}{nombreDeSiembra(data, r.si)}</span>
+                    <span className="text-sm text-muted">{[r.parcela?.nombre, r.superficie > 0 ? `${fmtN(r.superficie)} ha` : "", r.si.variedadNombre ? "" : "sin variedad anotada"].filter(Boolean).join(" · ")}</span>
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 12, fontSize: 13 }}>
                     <span>Costo directo: <b>{fmt(r.total)}</b></span>
                     {r.costoRepartido > 0 && <span className="text-muted">(incluye {fmt(r.costoRepartido)} repartido)</span>}
-                    <span>Rendimiento: <b>{fmtRend(r.rendimiento)}</b></span>
+                    <span>Rendimiento: <b>{fmtRend(r.rendimiento)}</b>{r.porBascula ? " (por báscula)" : ""}</span>
                     {r.superficie > 0 && <span>Costo/ha: <b>{fmt(r.porHa)}</b></span>}
-                    {r.rendimientoPorHa > 0 && <span>Rend/ha: <b>{fmtN(r.rendimientoPorHa)}</b></span>}
-                    {r.totalCosechado > 0 && r.total > 0 && <span>Costo/unidad: <b>{fmt(r.total / r.totalCosechado)}</b></span>}
+                    {r.rendimientoHa > 0 && <span>Por hectárea: <b>{fmtN(Math.round(r.rendimientoHa))} {r.cosechaUnidad}</b></span>}
+                    {r.costoPorUnidad > 0 && <span>Costo por {r.cosechaUnidad}: <b>{fmt(r.costoPorUnidad)}</b></span>}
                     {r.ingresoTotal > 0 && <span>Utilidad: <b style={{ color: r.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(r.utilidad)}</b></span>}
                   </div>
                   {r.trabajos === 0 && <div className="text-xs text-muted">Todavía sin costos registrados</div>}

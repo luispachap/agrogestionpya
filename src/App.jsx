@@ -1360,7 +1360,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "movimientos" && <AdminMovimientos data={data} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} />}
               {page === "reportes" && <AdminReportes data={data} navParam={navParam} setNavParam={setNavParam} add={add} upd={upd} session={session} />}
               {page === "contabilidad" && <AdminContabilidad data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} setInv={setInv} onNav={setPage} session={session} />}
-              {page === "importar" && <ImportarDocumentos data={data} add={add} upd={upd} session={session} onIrCon={irCon} onClose={() => setPage("home")} />}
+              {page === "importar" && <ImportarDocumentos key={navParam?.vez || 0} abrirEn={navParam?.tab} data={data} add={add} upd={upd} session={session} onIrCon={irCon} onClose={() => setPage("home")} />}
               {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} compartido={compartido} onClose={() => setPage("home")} />}
               {page === "banco" && <EstadoDeCuenta data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "socios" && <SociosYBolsas data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
@@ -1368,7 +1368,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "cuenta-socios" && <CuentaSocios data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "aldia" && <AlDia data={data} onClose={() => setPage("home")} />}
               {page === "ganado" && <Ganado data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "bitacora" && <Bitacora data={data} onClose={() => setPage("home")} />}
+              {page === "bitacora" && <Bitacora data={data} session={session} onClose={() => setPage("home")} />}
               {page === "vales" && <AlmacenVales data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "entregas" && <EntregasAlmacen data={data} add={add} upd={upd} session={session} onNav={setPage} onClose={() => setPage("home")} />}
               {page === "fito" && <HojaDeFito data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
@@ -1377,7 +1377,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "eldia" && <ElDia key={navParam?.vez || 0} data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} fechaInicial={navParam?.fecha} abrirHorario={!!navParam?.horario} onClose={() => setPage("home")} />}
               {page === "proveedores" && <AdminProveedores data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} onBack={() => setPage("contabilidad")} />}
               {page === "inventario" && <AdminInventario data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} />}
-              {page === "equipo" && <AdminEquipo data={data} add={add} upd={upd} del={del} session={session} onBack={() => setPage("home")} />}
+              {page === "equipo" && <AdminEquipo data={data} add={add} upd={upd} del={del} session={session} onNav={irCon} onBack={() => setPage("home")} />}
               {page === "aprobacion-externos" && <AprobacionExternos data={data} upd={upd} session={session} onBack={() => setPage("home")} />}
               {page === "parcelas" && <AdminParcelas data={data} add={add} upd={upd} del={del} session={session} onBack={() => setPage("home")} />}
               {page === "registrar-actividad" && <RegistroActividadAdmin parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
@@ -1449,7 +1449,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "caja" && <EncargadoCaja data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} session={session} />}
               {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} compartido={compartido} onClose={() => setPage("home")} />}
               {page === "ganado" && <Ganado data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "bitacora" && <Bitacora data={data} onClose={() => setPage("home")} />}
+              {page === "bitacora" && <Bitacora data={data} session={session} onClose={() => setPage("home")} />}
               {page === "vales" && <AlmacenVales data={data} add={add} upd={upd} setInv={setInv} session={session} onClose={() => setPage("home")} />}
               {page === "entregas" && <EntregasAlmacen data={data} add={add} upd={upd} session={session} onNav={setPage} onClose={() => setPage("home")} />}
               {page === "fito" && <HojaDeFito data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}

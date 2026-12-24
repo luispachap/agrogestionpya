@@ -3,11 +3,11 @@
 // Las cifras salen tal cual de la cuenta de su pantalla (`ciclosDelRancho`, `costoDe`); aquí no se suma nada nuevo, sólo
 // se acomoda (subtotales de lo que ya está en la misma tabla). La pinta `<HojaPdf>` (piezas.jsx) y se guarda como PDF
 // desde la ventana de imprimir del teléfono o la computadora.
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, mesEnPalabras } from "./calculos.js";
 import { APARTADOS, MOMENTOS_DEL_CICLO } from "./ciclosDelRancho.js";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-export const mesEnPalabras = (mes) => { const [a, m] = String(mes || "").split("-"); return m ? `${MESES[Number(m) - 1]} de ${a}` : ""; };
+export { mesEnPalabras };
 const dia = (f) => { const [a, m, d] = String(f || "").split("-"); return d ? `${Number(d)} ${MESES[Number(m) - 1].slice(0, 3)} ${a}` : ""; };
 const $ = (n) => ({ dinero: Number(n) || 0 });
 const MOM = Object.keys(MOMENTOS_DEL_CICLO);

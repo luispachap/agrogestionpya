@@ -10,7 +10,8 @@
 import { sumarDinero } from "./calculos.js";
 import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcelas, referenciasDeClaves } from "./claves.js";
 import { ciclosDeLaRaya, lugarDe, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer } from "./costoRaya.js";
-import { siembraDeRaya, mismoCiclo } from "./siembras.js";
+import { siembraDeRaya, mismoCiclo, juntarTramos, cabeEnOtro } from "./siembras.js";
+import { salidasDe } from "./salidas.js";
 
 const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const partes = (t) => { const x = plano(t); return { letras: x.replace(/\d+/g, ""), num: (x.match(/\d+/) || [""])[0] }; };
@@ -79,6 +80,17 @@ export function cultivoDelCatalogo(nombre, cultivos = []) {
   const empiezan = cultivos.filter(c => plano(c.nombre).startsWith(n)); return empiezan.length === 1 ? empiezan[0] : null;
 }
 
+// «Chile» a secas, con dos chiles en el catálogo: no se escoge por la persona... salvo que ya esté dicho en otro lado: lo que salió por
+// la báscula de ESA parcela ese año dice cuál era (23 dic: el chile, lo más grande del año, estaba en Finanzas y no en el Calendario,
+// ni en Parcelas, ni en el reporte de variedades). `opciones` son los que podrían ser, para que la persona diga cuál.
+export const cultivosPosibles = (nombre, cultivos = []) => { const n = plano(nombre); return n ? cultivos.filter(c => plano(c.nombre).startsWith(n)) : []; };
+export function cultivoDelCiclo(c, { cultivos = [], salidas = [] } = {}) {
+  const directo = cultivoDelCatalogo(c.cultivo, cultivos); if (directo) return directo;
+  const pueden = cultivosPosibles(c.cultivo, cultivos), anio = String(c.hasta || c.desde || "").slice(0, 4);
+  const salieron = pueden.filter(x => salidas.some(s => s.parcelaId && s.parcelaId === c.parcelaId && String(s.fecha || "").slice(0, 4) === anio && plano(s.cultivo) === plano(x.nombre)));
+  return salieron.length === 1 ? salieron[0] : null;
+}
+
 // TODO lo que se hará, sin guardar nada: para enseñarlo antes y para hacerlo.
 export function acomodoDeLaRaya({ historico = [], eventos = [], parcelas = [], ranchos = [], trabajadores = [], cultivos = [], siembras = [], quien, cuando = new Date().toISOString(), fecha, unico }) {
   const nuevos = [], altas = [], ciclosNuevos = [], noSe = { lugares: [], ciclos: [], personas: [] };
@@ -128,10 +140,11 @@ export function acomodoDeLaRaya({ historico = [], eventos = [], parcelas = [], r
     const z = ligarPersonaDeRaya({ nombre: p.escrito, trabajadorId: id, trabajadores: lista, ...s() }); if (z.ok) pon(z.evento);
   }
   // 4) Los ciclos, ya con los lugares dichos.
-  const ligas = ligasDeParcelas(evs);
-  for (const c of ciclosDeLaRaya({ historico, catalogo: cat(), ligas })) {
-    if (!c.parcelaId) continue;
-    const cu = cultivoDelCatalogo(c.cultivo, cultivos);
+  const ligas = ligasDeParcelas(evs), salidas = salidasDe(evs);
+  const deLaRaya = juntarTramos(ciclosDeLaRaya({ historico, catalogo: cat(), ligas }));
+  for (const c of deLaRaya) {
+    if (!c.parcelaId || cabeEnOtro(c, deLaRaya)) continue;
+    const cu = cultivoDelCiclo(c, { cultivos, salidas });
     if (!cu) { noSe.ciclos.push(`${c.cultivo} en ${c.lugar}`); continue; }
     if ([...siembras, ...ciclosNuevos].some(x => !x.cancelado && x.estado !== "cancelada" && x.parcelaId === c.parcelaId && mismoCiclo(x, c, cu.id))) continue;
     ciclosNuevos.push(siembraDeRaya(c, cu, { quien, hoy: fecha }));

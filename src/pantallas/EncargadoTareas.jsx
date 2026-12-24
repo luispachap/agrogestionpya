@@ -58,7 +58,7 @@ function EncargadoTareas({ data, add, upd, del, session }) {
               <select className="inp" value={form.asignadoA} onChange={e => setForm(f => ({ ...f, asignadoA: e.target.value }))}>
                 <option value="">Seleccionar...</option>
                 <optgroup label="Trabajadores de planta">
-                  {data.trabajadores.map(t => <option key={t.id} value={t.id}>{t.nombre} ({nombreDeCategoria(t.categoria)})</option>)}
+                  {enUso(data.trabajadores).map(t => <option key={t.id} value={t.id}>{t.nombre} ({nombreDeCategoria(t.categoria)})</option>)}
                 </optgroup>
                 <optgroup label="Cuadrillas">
                   {data.cuadrillas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}

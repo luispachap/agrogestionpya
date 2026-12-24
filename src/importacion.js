@@ -685,7 +685,10 @@ export const porProcesar = (documentos = [], { maxIntentos = 3 } = {}) => docume
 // Resumen del histórico, por mes y clase: para consultar y comparar, sin mezclarlo con la operación.
 export function resumenDelHistorico(historico = []) {
   const m = new Map();
-  for (const h of historico) { const k = `${h.mes || "sin fecha"}|${h.clase}`; const x = m.get(k) || { mes: h.mes || "sin fecha", clase: h.clase, monto: 0, n: 0 }; x.monto = sumarDinero(x.monto, Number(h.monto) || 0); x.n++; m.set(k, x); }
+  for (const h of historico) { const k = `${h.mes || "sin fecha"}|${h.clase}`; const x = m.get(k) || { mes: h.mes || "sin fecha", clase: h.clase, monto: 0, n: 0 }; x.monto = sumarDinero(x.monto, Number(h.monto) || 0); x.n++;
+    // La caja de la raya no tiene «un monto»: entró tanto y salió tanto.
+    if (h.lado) { const l = h.lado === "entrada" ? "entro" : "salio"; x[l] = sumarDinero(x[l] || 0, Number(h.importe) || 0); }
+    m.set(k, x); }
   return [...m.values()].sort((a, b) => a.mes.localeCompare(b.mes) || a.clase.localeCompare(b.clase));
 }
 

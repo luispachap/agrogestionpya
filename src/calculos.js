@@ -419,6 +419,8 @@ export const periodoEnPalabras = (desde, hasta) => {
   return `del ${ini} al ${fin}`;
 };
 // Y corta, para el renglón de una lista: «19 dic 2026», «del 14 al 19 dic 2026», «del 30 nov al 5 dic 2026».
+// "agosto de 2026": un mes dicho, no como se guarda ("2026-08").
+export const mesEnPalabras = (m) => { const x = /^(\d{4})-(\d{2})/.exec(String(m || "")); return x && NOMBRE_DEL_MES[Number(x[2])] ? `${NOMBRE_DEL_MES[Number(x[2])]} de ${x[1]}` : ""; };
 export const fechaCorta = (f) => (/^\d{4}-\d{2}-\d{2}$/.test(String(f || "")) ? `${Number(f.slice(8))} ${NOMBRE_DEL_MES[Number(f.slice(5, 7))].slice(0, 3)} ${f.slice(0, 4)}` : "");
 export const periodoCorto = (desde, hasta) => {
   const a = fechaCorta(desde), b = fechaCorta(hasta || desde); if (!a || !b) return a || b;

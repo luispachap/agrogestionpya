@@ -12,10 +12,10 @@ import { entenderHoja, fecharRaya, anotarDocumento } from "../importacion.js";
 import { CLASES_DE_CLAVE, catalogoDeClaves, listaDeClaves, aprenderClave, relacionDeRenglon, decirRelacion, clavesPorPreguntar, usoDeClaves, referenciasDeClaves, sugerenciasDe, parecidasDe, decirFuente, CLASE_REFERENCIA, ligarParcela, ligasDeParcelas, TIPOS_DE_LIGA } from "../claves.js";
 import { fuentesPorDia, cotejar } from "../cotejo.js";
 import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "../cruceSat.js";
-import { fmt, fmtN } from "../calculos";
+import { fmt, fmtN, mesEnPalabras } from "../calculos";
 import RayaAlCosto from "./RayaAlCosto.jsx";
 import ListaDeNomina from "./ListaDeNomina.jsx";
-import { renglonesDelHistorico, archivosPorCompletar } from "../historicoLotes.js";
+import { renglonesDelHistorico, archivosPorCompletar, CLASE_HISTORICA, cuentaEnElRancho } from "../historicoLotes.js";
 // La raya semanal que trae lo PAGADO (la de 2026): se mete entera. Las de foto o las de 2024 siguen preguntando sus claves.
 const esRayaConPagos = (r) => r?.clase === "raya" && (r.propuestas || []).some(p => p.datos?.clase === "raya_pago");
 import { acomodoDeLaRaya, dichoDelAcomodo } from "../acomodoRaya.js";
@@ -47,7 +47,6 @@ function useInicioDeOperaciones() {
   return v;
 }
 const NOMBRE_DE_DESTINO = { egresos: "Gasto por registrar", historico: "Al histórico (no crea nada de hoy)", trabajadores: "Persona para el catálogo", proveedores: "Proveedor para el catálogo" };
-const CLASE_HISTORICA = { gasto: "Compras y gastos", referencia_clave: "Claves de un Excel anterior (referencia)", raya: "Rayas (quién hizo qué y dónde)", nomina: "Pagos al personal", combustible: "Combustible", actividad: "Actividades", venta: "Ventas", otro: "Otros comprobantes" };
 // Una clave de una raya que todavía no se sabe qué significa. La app pregunta; no propone significado.
 // Lo que un documento anterior decía de una clave. Es una pista con su procedencia: la persona decide si la usa.
 const COMO_CLASE = { actividad: "una actividad", ubicacion: "una ubicación", cultivo: "un cultivo", general: "trabajo general" };
@@ -245,7 +244,6 @@ function DescargaSat({ hoy, recibir, ocupado, irABandeja }) {
 // en cruceSat.js; aquí sólo se enseñan y lo único que se guarda es lo que una persona dice: «es este gasto» o «no tiene factura».
 const Renglon = ({ children }) => <div style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}>{children}</div>;
 const corto = (uuid) => String(uuid || "").slice(0, 8);
-const mesEnPalabras = (m) => { const [a, n] = String(m).split("-"); return `${["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][Number(n) - 1] || n} de ${a}`; };
 function CruceConLoCapturado({ data, upd, session, docs, inicio, irABandeja }) {
   const rfcsPropios = (data.titulares || []).map(t => t.rfc).filter(Boolean);
   const meses = useMemo(() => mesesConMovimiento({ documentos: docs, egresos: data.egresos, ingresos: data.ingresos }), [docs, data.egresos, data.ingresos]);
@@ -363,7 +361,7 @@ function NotaDelDocumento({ doc, guardar }) {
   </div>);
 }
 
-function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
+function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn = "" }) {
   const hoy = today(), quien = quienDe(session);
   const docs = useMemo(() => bandejaDe(data.eventos), [data.eventos]);
   const historico = useMemo(() => historicoDe(data.eventos), [data.eventos]);
@@ -381,7 +379,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
   const referencias = useMemo(() => referenciasDeClaves(historico), [historico]);
   const pistasDe = (clave, refs = referencias) => { const s = sugerenciasDe(clave, refs, catalogo); return s.length ? s : parecidasDe(clave, refs); };
   const ini = useInicioDeOperaciones();
-  const [tab, setTab] = useState("bandeja");
+  const [tab, setTab] = useState(abrirEn === "personas" ? "costo" : "bandeja");
   const [filtro, setFiltro] = useState("atender");
   const [avance, setAvance] = useState(null);          // { total, hechas, actual }
   const [aviso, setAviso] = useState([]);
@@ -734,7 +732,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
               {de.map(c => <ClaveGuardada key={c.clave} c={c} usos={usos.get(c.clave) || 0} onGuardar={guardarClave} />)}</div>); })}
         </>); })()}
 
-      {tab === "costo" && <RayaAlCosto data={data} add={add} sello={sello} historico={historico} datosRef={datosRef} />}
+      {tab === "costo" && <RayaAlCosto data={data} add={add} sello={sello} historico={historico} datosRef={datosRef} abrePersonas={abrirEn === "personas"} />}
       {tab === "historico" && diasConVarias.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
         <div className="card-title">Días que llegaron por más de un papel ({diasConVarias.length})</div>
         <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Son dos testigos del mismo día, no el doble de trabajo: el día cuenta una sola vez y los dos papeles se conservan. Aquí se comparan; la app no corrige a ninguno ni junta personas por su cuenta.</div>
@@ -751,11 +749,11 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
       </div>}
       {tab === "historico" && <div className="card">
         <div className="card-title">Histórico importado</div>
-        <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Lo de antes del arranque (y lo que quedó sólo como referencia). Sirve para consultar y comparar. NO está en los costos, ni en el resultado, ni en el flujo, ni en el almacén, ni le debe nada a nadie.</div>
+        <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Lo que trajeron tus documentos, tal cual venía. <b>Lo de la raya SÍ cuenta</b>: el trabajo de cada quien es costo, lo que se pagó sale en el flujo y lo de su caja (ventas chicas, comida, gastos) en los ingresos y los gastos. Lo demás es sólo para consultar y comparar: no está en los costos, ni en el resultado, ni en el flujo, ni en el almacén, ni le debe nada a nadie.</div>
         {historico.length === 0 && <div className="text-sm text-muted">Todavía no hay nada en el histórico.</div>}
         {mesesH.slice(0, 60).map(m => <div key={m} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
-          <div className="text-sm font-bold">{m}</div>
-          {rh.filter(x => x.mes === m).map(x => <div key={x.clase} className="flex-b text-sm"><span className="text-muted">{CLASE_HISTORICA[x.clase] || x.clase} · {x.n} renglón(es)</span><span>{x.monto ? fmt(x.monto) : "—"}</span></div>)}
+          <div className="text-sm font-bold">{mesEnPalabras(m) || "Sin fecha"}</div>
+          {rh.filter(x => x.mes === m).map(x => <div key={x.clase} className="flex-b text-sm" style={{ gap: 10 }}><span className="text-muted">{CLASE_HISTORICA[x.clase] || "Otros renglones"} · {x.n} {x.n === 1 ? "renglón" : "renglones"}{cuentaEnElRancho(x.clase) ? "" : " · sólo consulta"}</span><span style={{ textAlign: "right", whiteSpace: "nowrap" }}>{x.monto ? fmt(x.monto) : x.entro || x.salio ? <>entró {fmt(x.entro || 0)}<br />salió {fmt(x.salio || 0)}</> : ""}</span></div>)}
         </div>)}
       </div>}
 

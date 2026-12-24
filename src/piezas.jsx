@@ -1,3 +1,4 @@
+import { NOMBRE_DE_HECHO, nombreDeHecho } from "./nombresDeHechos.js";
 import { INITIAL, today, quienesChecan } from "./inicial.js";
 export { INITIAL, today, quienesChecan };
 import { createPortal } from "react-dom";
@@ -713,14 +714,13 @@ export const puedeOp = (op) => (!supabaseListo ? undefined : !!PERMISOS && ((PER
   || (PERMISOS.operaciones || []).includes(op)));
 // ¿Se ofrece el botón? Con base: el permiso de la cuenta. Sin base (un aparato suelto): el perfil con que se entró.
 export const seOfrece = (session, op) => { const p = puedeOp(op); return p === undefined ? session.role === "admin" : p; };
-export const NOMBRE_DE_OPERACION = { org_unidad: "Alta de área o equipo", org_unidad_cambio: "Cambio en un área o equipo", org_unidad_cierre: "Cierre de un área o equipo", org_cargo: "Responsable de una unidad", org_cargo_fin: "Fin de un responsable", org_adscripcion: "Persona en un equipo", org_adscripcion_fin: "Salida de un equipo", org_apoyo: "Apoyo temporal", act_actividad: "Actividad del catálogo", act_equivalencia: "Equivalencia de actividad", act_requisito: "Requisito de una actividad", salario_minimo: "Salario mínimo oficial", bono_personal: "Bono otorgado", pago_bono: "Pago de bono", cierre_semana: "Cierre de la semana", reapertura_semana: "Reapertura de la semana", confirmacion_pagos: "Confirmación de pagos", prestacion_determinada: "Prestación determinada", prestacion_saldo_inicial: "Saldo inicial de prestaciones",
-  cierre_mes: "Cierre de mes", reapertura_mes: "Reapertura de mes", prestamo_autorizacion: "Autorización de un préstamo", prestamo_rechazo: "Rechazo de un préstamo", prestamo_entrega: "Entrega de un préstamo", baja_personal: "Baja de personal", pago_baja: "Pago de un finiquito o liquidación", pago_personal: "Pago", pago_prestacion: "Pago de una prestación", abono_prestamo: "Abono a un préstamo", recibo_personal: "Recibo", decision_jornada: "Decisión sobre cómo se paga un día", horas_reconocidas: "Horas reconocidas", ajuste: "Cambio de una regla" };
+export { NOMBRE_DE_HECHO as NOMBRE_DE_OPERACION };
 // Lo capturado que todavía no cuenta: lo que no ha llegado a la base, y lo que la base no autorizó.
 export function PorValidar({ data, tipos, nota }) {
   const todo = data.sinValidar || { pendientes: [], rechazados: [] }, es = (e) => !tipos || tipos.includes(e.tipo);
   const s = { pendientes: todo.pendientes.filter(es), rechazados: todo.rechazados.filter(es) };
   if (s.pendientes.length === 0 && s.rechazados.length === 0) return null;
-  const que = (e) => `${NOMBRE_DE_OPERACION[e.tipo] || e.tipo} del ${e.fecha}${e.datos?.monto != null ? ` · ${fmt(e.datos.monto)}` : ""}${e.datos?.a?.nombre || e.datos?.nombre ? ` · ${e.datos?.a?.nombre || e.datos?.nombre}` : ""} · lo capturó ${e.quien?.nombre || "alguien"}`;
+  const que = (e) => `${nombreDeHecho(e.tipo)} del ${e.fecha}${e.datos?.monto != null ? ` · ${fmt(e.datos.monto)}` : ""}${e.datos?.a?.nombre || e.datos?.nombre ? ` · ${e.datos?.a?.nombre || e.datos?.nombre}` : ""} · lo capturó ${e.quien?.nombre || "alguien"}`;
   const recientes = [...s.rechazados].sort((a, b) => b.capturado.localeCompare(a.capturado)).slice(0, 20);
   return (<>
     {s.pendientes.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>

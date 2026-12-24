@@ -1,7 +1,7 @@
 // TODO POR SU CICLO CON UNA SOLA CUENTA (23 dic): el reporte de una siembra, Finanzas, Reportes y ¿Cómo vamos? dicen lo mismo.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { porCiclo, ciclosDe, analisisDe, reporteSiembra, cicloDeCadaSiembra, renglonesPorSiembra, cuentasDe, cosechadoEntre } from "./porCiclo.js";
+import { porCiclo, ciclosDe, analisisDe, reporteSiembra, cicloDeCadaSiembra, renglonesPorSiembra, cuentasDe, cosechadoEntre, reportesPorVariedad } from "./porCiclo.js";
 import { recordarUltimo } from "./recordar.js";
 import { ciclosDeParcela } from "./ciclosDelRancho.js";
 import { nuevaSalida } from "./salidas.js";
@@ -75,4 +75,11 @@ test("lo_cosechado_de_la_semana_tambien_mira_la_bascula_y_no_suma_cajas_con_kilo
   const con = { ...data, cosechas: [{ id: "c1", parcelaId: "p1", unidad: "cajas", registros: [{ id: "r1", fecha: "2026-11-11", cantidad: 30 }, { id: "r2", fecha: "2026-11-11", cantidad: 99, cancelado: { motivo: "mal" } }] }, { id: "c2", parcelaId: "p1", unidad: "kg", registros: [{ id: "r3", fecha: "2026-11-11", cantidad: 200 }] }] };
   const c = cosechadoEntre(con, "2026-11-09", "2026-11-15"); assert.equal(c.dice, "30 cajas · 200 kg"); assert.equal(c.de, "Por báscula salieron 9,000 kg");
   assert.deepEqual([cosechadoEntre(data, "2026-12-01", "2026-12-07").hay, cosechadoEntre(data, "2026-12-01", "2026-12-07").dice], [false, "Nada anotado"]);
+});
+
+test("la_misma_parcela_con_el_cultivo_en_dos_tramos_sale_una_sola_vez_en_variedades", () => {
+  const data = { parcelas, siembras: [siembra("t1", "Frijol", "2026-06-18", "2026-09-18"), siembra("t2", "Frijol", "2026-11-19", "2026-12-01"), siembra("m", "Maíz", "2026-01-10", "2026-05-01")], eventos: [], cosechas: [{ id: "c", parcelaId: "p1", unidad: "costales", registros: [{ id: "r", fecha: "2026-11-25", cantidad: 40, siembraId: "t2" }], ajustes: [] }],
+    actividadesContables: [act("a", "2026-07-10", "Siembra", 100, { cultivo: "Frijol" }), act("b", "2026-11-25", "Desgranar", 60, { cultivo: "Frijol" }), act("c", "2026-02-10", "Riego", 7, { cultivo: "Maíz" })] };
+  const l = reportesPorVariedad(data, data.siembras), f = l.find(r => r.cultivo === "Frijol"), c = ciclosDe(data).ciclos.find(x => x.cultivo === "Frijol");
+  assert.equal(l.length, 2); assert.deepEqual([f.siembras, f.total, c.costo, f.porHa, f.rendimiento, f.costoPorUnidad], [2, 160, 160, 80, { costales: 40 }, 4], "lo mismo que dice su ciclo en Finanzas");
 });

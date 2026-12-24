@@ -22,13 +22,13 @@ import { queFalta } from "./arranque.js";
 import { claseDeInsumo, DESTINOS_DE_INSUMO } from "./resultado.js";
 import { renglonesAplicables } from "./lectura.js";
 import { siembraNueva } from "./ciclos.js";
-import { fmt, estaCancelado, vivos, periodoEnPalabras, sumarDias, EN_DESCANSO } from "./calculos.js";
+import { fmt, estaCancelado, vivos, periodoEnPalabras, sumarDias, EN_DESCANSO, mesEnPalabras } from "./calculos.js";
 import { proponerConciliacion } from "./banco.js";
 import { semanasPorPagar, pagarASocio, T_SUELDO_SOCIO } from "./cuentaSocios.js";
 import { gastoDeMaquina } from "./equipos.js";
 
 const MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-export const mesEnPalabras = (m) => (/^\d{4}-\d{2}$/.test(m || "") ? `${MES[Number(m.slice(5)) - 1]} de ${m.slice(0, 4)}` : "");
+export { mesEnPalabras };
 // «3 de diciembre» (y el año sólo si no es el de hoy): una fecha dicha como se dice, no como se guarda.
 export const diaEnPalabras = (f, hoy = "") => (/^\d{4}-\d{2}-\d{2}$/.test(f || "") ? `${Number(f.slice(8))} de ${MES[Number(f.slice(5, 7)) - 1]}${f.slice(0, 4) !== String(hoy).slice(0, 4) ? ` de ${f.slice(0, 4)}` : ""}` : "");
 // Lo que queda anotado en una parcela de la que se dijo «no hay nada sembrado» (vive en `calculos.js`: lo usan también las cuentas).

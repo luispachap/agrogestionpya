@@ -1,7 +1,8 @@
 // La pantalla «RespaldoDatos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { preguntar } from "../avisar.js";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
+import { estaVigente } from "../eventos.js";
 import { borrarAlmacenDeEventos } from "../almacenEventos.js";
 import { supabaseListo, ESPACIO, LLAVES } from "../supabase";
 import { abrirRestauracion, leerRestauraciones, directorioDeCuentas, subirColeccion } from "../dataApi";
@@ -93,13 +94,18 @@ function RespaldoDatos({ data, crudos, setData, add, session, pendientes = 0, on
 
   const copia = estadoDeLaCopia(data, { hoy: today() });
   // Conteo rápido de lo que hay
-  const resumen = [
-    ["Parcelas", (data.parcelas || []).length],
-    ["Actividades", (data.actividades || []).length],
-    ["Trabajadores", (data.trabajadores || []).length],
-    ["Siembras", (data.siembras || []).length],
-    ["Movimientos de dinero", vivos(data.ingresos).length + vivos(data.egresos).length],
-  ];
+  // Lo que de veras trae: decía «Actividades 0» y «Movimientos de dinero 0» con un año de raya y toda la bodega adentro (sólo contaba
+  // las tablas de antes; lo de hoy vive en los registros).
+  const resumen = useMemo(() => {
+    const ev = (data.eventos || []).filter(estaVigente), n = (f) => ev.filter(f).length, renglones = ev.filter(e => e.tipo === "historico_lote").reduce((s, e) => s + (e.datos?.renglones || []).length, 0);
+    return [
+      ["Parcelas", (data.parcelas || []).length], ["Personas (con las que ya no están)", (data.trabajadores || []).length], ["Siembras", (data.siembras || []).length],
+      ["Entradas, salidas y trabajos del día", n(e => ["marca", "asignacion", "ausencia", "destajo", "cuadrilla_dia"].includes(e.tipo)) + (data.actividades || []).length],
+      ["Renglones de las rayas y otros documentos", renglones], ["Salidas por báscula", n(e => e.tipo === "salida_bascula")], ["Registros de la bodega", n(e => /^bod_/.test(e.tipo))],
+      ["Ingresos, gastos, préstamos y caja chica", vivos(data.ingresos).length + vivos(data.egresos).length + vivos(data.prestamos).length + vivos(data.cajachica).length],
+      ["Todo lo registrado", ev.length + Object.keys(data).filter(k => k !== "eventos" && Array.isArray(INITIAL[k]) && Array.isArray(data[k])).reduce((s, k) => s + data[k].length, 0)],
+    ].filter(([, c]) => c > 0);
+  }, [data]);
 
   return (
     <div>

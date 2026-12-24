@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coincide, subDeParcela, pideBuscador, ultimaDe, seDeshace, deshecha, DESHACER_MS } from "./facilidad.js";
+import { coincide, subDeParcela, pideBuscador, ultimaDe, seDeshace, deshecha, DESHACER_MS, ranchosEnUso } from "./facilidad.js";
 
 test("buscar_no_pide_acentos_ni_orden_ni_la_palabra_completa", () => {
   assert.ok(coincide("san fel 2", "San Felipe 2"));
@@ -76,4 +76,9 @@ test("lo_que_ya_no_se_usa_sale_de_las_listas_y_no_se_borra_y_puede_regresar", as
   const v = volverAUsar(r.registro, { quien: { nombre: "ADMIN" }, hoy: "2027-03-01" });
   assert.equal(v.registro.activo, true); assert.equal(v.registro.fuera, undefined);
   assert.equal(v.registro.fueraAntes[0].hasta, "2027-03-01", "queda dicho que estuvo fuera");
+});
+
+test("un_rancho_del_que_ya_no_se_trabaja_ninguna_parcela_no_se_ofrece_al_checar", () => {
+  const ranchos = [{ id: "r1" }, { id: "r2" }, { id: "nuevo" }, { id: "r3", activo: false }], parcelas = [{ id: "a", ranchoId: "r1" }, { id: "b", ranchoId: "r1", activo: false }, { id: "c", ranchoId: "r2", activo: false }, { id: "d", ranchoId: "r3" }];
+  assert.deepEqual(ranchosEnUso(ranchos, parcelas).map(r => r.id), ["r1", "nuevo"], "el que todavía no tiene parcelas sí se ofrece"); assert.deepEqual(ranchosEnUso(undefined, undefined), []);
 });

@@ -3,32 +3,34 @@
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { dejarDeUsar, volverAUsar } from "../facilidad.js";
 import { unico } from "../calculos.js";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { revisarAlta } from "../acceso.js";
+import { trabajoPorPersona, nombresSinDueno } from "../porPersona.js";
 import { calendarioActivo, activarCalendario, cerrarCalendario } from "../pagos.js";
 import { Ic } from "../icons.jsx";
-import { fmt, vivos, promedioDeSemana, revisarMaquina } from "../calculos";
+import { fmt, vivos, promedioDeSemana, periodoCorto } from "../calculos";
 import { today, nombreDeCategoria, quienDe, ReglasDelRancho, revisaFicha, EditorRegistro } from "../piezas.jsx";
 
 /* ════════════ ADMIN EQUIPO ════════════ */
-function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", id: "admin", nombre: "Administrador" } }) {
+function AdminEquipo({ data, add, upd, del, onBack, onNav, session = { role: "admin", id: "admin", nombre: "Administrador" } }) {
   const [busqP, setBusqP] = useState(""); // buscador de trabajadores
   const [tab, setTab] = useState("planta");
   const [showAdd, setShowAdd] = useState(false);
   const [editItem, setEditItem] = useState(null); // {seccion, registro, campos, titulo}
   const [tForm, setTForm] = useState({ nombre: "", categoria: "jornalero", sueldo_dia: 350, pin: "", codigoNomina: "" });
   const [cqForm, setCqForm] = useState({ nombre: "", responsable: "", miembros: 1, flete_dia: 0, pin: "" });
-  const [maqForm, setMaqForm] = useState({ nombre: "", tipo: "tractor", costo_hora: 400, emoji: "🚜", cap_tanque: 0 });
   const [bonForm, setBonForm] = useState({ trabajadorId: "", monto: 0, anio: new Date().getFullYear(), concepto: "Bono" });
   const [encForm, setEncForm] = useState({ nombre: "", pin: "", sueldo_dia: 0 });
   const [cal, setCal] = useState(null); const [calDice, setCalDice] = useState("");   // activar o quitar el pago por calendario de UN encargado
+  const anio = today().slice(0, 4), trabajo = useMemo(() => trabajoPorPersona({ actividades: data.actividadesContables || data.actividades || [], eventos: data.eventos || [], desde: `${anio}-01-01`, hasta: `${anio}-12-31` }), [data.actividadesContables, data.actividades, data.eventos, anio]);
+  const sinDueno = useMemo(() => nombresSinDueno({ actividades: data.actividadesContables || [], eventos: data.eventos || [] }), [data.actividadesContables, data.eventos]);
   const cats = ["jornalero", "tractorista", "dronero", "maquinista", "supervisor", "especialista"];
   return (
     <div>
       <div className="top-bar">
         {onBack && <button className="btn-ghost" onClick={onBack}>‹</button>}
         <h2>Fichas del personal</h2>
-        <button className="btn btn-accent btn-sm" onClick={() => setShowAdd(v => !v)}>{showAdd ? "✕" : "+"}</button>
+        {tab !== "maquinaria" && <button className="btn btn-accent btn-sm" onClick={() => setShowAdd(v => !v)}>{showAdd ? "✕" : "+"}</button>}
       </div>
       <div className="tabs-pill">
         {["planta", "externos", "encargados", "cuadrillas", "maquinaria", "incid."].map(t => <button key={t} className={`tab-pill${tab === t ? " active" : ""}`} onClick={() => setTab(t)}>{t.charAt(0).toUpperCase() + t.slice(1)}</button>)}
@@ -74,30 +76,16 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
           </div>
         </div>
       )}
-      {showAdd && tab === "maquinaria" && (
-        <div className="section-pad">
-          <div className="card ab">
-            <div className="card-title">Nueva máquina</div>
-            {[["Nombre", "text", "nombre"], ["Costo/hora", "number", "costo_hora"], ["Capacidad tanque (L)", "number", "cap_tanque"]].map(([l, t, k]) => (
-              <div key={k} className="form-group"><label className="form-label">{l}</label><input type={t} className="inp" value={maqForm[k]} onChange={e => setMaqForm(f => ({ ...f, [k]: t === "number" ? parseFloat(e.target.value) || 0 : e.target.value }))} /></div>
-            ))}
-            <div className="form-group"><label className="form-label">Tipo</label>
-              <select className="inp" value={maqForm.tipo} onChange={e => setMaqForm(f => ({ ...f, tipo: e.target.value, emoji: { tractor: "🚜", vehiculo: "🚛", implemento: "⚙️", dron: "🚁" }[e.target.value] }))}>
-                {["tractor", "vehiculo", "implemento", "dron"].map(t => <option key={t}>{t}</option>)}
-              </select>
-            </div>
-            <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Su costo, sus refacciones y sus descomposturas se llevan en Menú → Almacén → Maquinaria y vehículos.</div>
-            <button className="btn btn-accent" onClick={() => { const r = revisarMaquina(maqForm, data.maquinaria); if (!r.ok) { avisar(r.dice); return; } add("maquinaria", { ...maqForm, nombre: r.nombre, id: `m${unico()}` }); setMaqForm({ nombre: "", tipo: "tractor", costo_hora: 400, emoji: "🚜", cap_tanque: 0 }); setShowAdd(false); }}>Guardar</button>
-          </div>
-        </div>
-      )}
       <div className="section-pad">
         {tab === "planta" && (
           <input className="inp" placeholder="Buscar trabajador..." value={busqP} onChange={e => setBusqP(e.target.value)} style={{ marginBottom: 10 }} />
         )}
+        {tab === "planta" && sinDueno.length > 0 && onNav && <div className="card" aria-label="Nombres de las rayas sin decir de quién son" style={{ borderColor: "var(--gold)" }}>
+          <div className="text-sm"><b>En las rayas hay {sinDueno.length} {sinDueno.length === 1 ? "nombre" : "nombres"} sin decir de quién {sinDueno.length === 1 ? "es" : "son"}.</b> Los días de esos nombres no salen en la ficha de nadie.</div>
+          <button className="btn btn-outline btn-sm" style={{ marginTop: 8 }} onClick={() => onNav("importar", { tab: "personas" })}>Decir quiénes son</button>
+        </div>}
         {tab === "planta" && data.trabajadores.filter(t => t.activo !== false).filter(t => !busqP.trim() || (t.nombreCompleto || "").toLowerCase().includes(busqP.trim().toLowerCase()) || (t.nombre || "").toLowerCase().includes(busqP.trim().toLowerCase()) || (t.rol || "").toLowerCase().includes(busqP.trim().toLowerCase())).map(t => {
-          const acts = (data.actividadesContables || data.actividades).filter(a => a.registradoPor?.id === t.id);
-          const mo = acts.reduce((s, a) => s + a.costoMO, 0);
+          const suyo = trabajo.get(t.id) || { dias: 0, monto: 0 };
           const bons = data.bonificaciones.filter(b => b.trabajadorId === t.id).reduce((s, b) => s + b.monto, 0);
           const prestamoSaldo = vivos(data.prestamos).filter(p => p.trabajadorId === t.id && p.estado === "activo").reduce((s, p) => s + Math.max(0, (p.monto || 0) - (p.abonado || 0)), 0);
           const ci = { tractorista: "🚜", dronero: "🚁", jornalero: "👷", maquinista: "⚙️", supervisor: "🎯", especialista: "🔬" };
@@ -108,10 +96,10 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
                 <div className="li-title">{t.nombre}{t.cabo ? <span style={{ color: "var(--accent)", fontSize: 11, marginLeft: 6 }}>· CABO</span> : null}</div>
                 {(t.nombreCompleto || t.correo) && <div className="li-sub">{[t.nombreCompleto, t.correo].filter(Boolean).join(" · ")}</div>}
                 <div className="li-sub">{nombreDeCategoria(t.categoria)}{t.codigoNomina ? ` · ${t.codigoNomina}` : ""} · {Number(t.sueldo_semana) > 0 ? `${fmt(t.sueldo_semana)}/semana · ` : ""}{Number(t.sueldo_dia) > 0 ? `${fmt(t.sueldo_dia)}/día` : "falta su sueldo"} · {String(t.pin ?? "").trim() ? `PIN ${t.pin}` : "sin PIN"}</div>
-                <div className="li-sub">{acts.length} actividades · Bonif: {fmt(bons)}{prestamoSaldo > 0 ? <span style={{ color: "var(--gold)" }}> · 💸 Debe {fmt(prestamoSaldo)}</span> : null}</div>
+                <div className="li-sub">{suyo.dias ? `${suyo.dias} ${suyo.dias === 1 ? "día registrado" : "días registrados"} ${periodoCorto(suyo.primero, suyo.ultimo)}` : `sin días registrados en ${anio}`}{bons > 0 ? ` · bonos anotados ${fmt(bons)}` : ""}{prestamoSaldo > 0 ? <span style={{ color: "var(--gold)" }}> · 💸 Debe {fmt(prestamoSaldo)}</span> : null}</div>
               </div>
               <div className="li-right" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
-                <div className="li-val">{fmt(mo + bons)}</div>
+                <div className="li-val" title={`Lo que ganó en ${anio}`}>{fmt(suyo.monto)}</div>
                 <div style={{ display: "flex", gap: 6 }}>
                   <button className="btn-ghost" style={{ padding: 2, fontSize: 13 }} aria-label={`Editar la ficha de ${t.nombre}`} onClick={() => setEditItem({ seccion: "trabajadores", registro: t, titulo: t.nombre, campos: [["nombre", "Nombre (como se le dice)", "text"], ["nombreCompleto", "Nombre completo (como va en un pagaré o un recibo)", "text"], ["correo", "Correo", "text"], ["fechaIngreso", "Fecha de ingreso", "date"], ["codigoNomina", "Código nómina", "text"], ["categoria", "Categoría", "select", [{ v: "jornalero", l: "general" }, { v: "tractorista", l: "tractorista" }, { v: "dronero", l: "dronero" }, { v: "maquinista", l: "maquinista" }, { v: "supervisor", l: "supervisor" }, { v: "especialista", l: "especialista" }]], ["sueldo_semana", "Sueldo por semana (si cobra por semana: el de por día sale solo)", "number"], ["sueldo_dia", "Sueldo por día", "number"], ["retencion_pct", "Retención (%, 0 = íntegro)", "number"], ["pin", "PIN de acceso", "text"], ["ranchoId", "Rancho de siempre", "select", [{ v: "", l: "— sin rancho de siempre —" }, ...(data.ranchos || []).map(r => ({ v: r.id, l: r.nombre }))]], ["checaConGps", "¿Checa desde su teléfono, con su ubicación?", "select", [{ v: "", l: "No: checa en el aparato del encargado" }, { v: "si", l: "Sí (un encargado liga su teléfono)" }]]] })}><Ic e="✏️" /></button>
                   <button className="btn-ghost" style={{ padding: 2, fontSize: 13, opacity: t.cabo ? 1 : 0.35 }} title="Nombrar cabo (puede pasar lista de sus compañeros)" onClick={async () => {
@@ -217,23 +205,14 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
             </div>
           );
         })}
-        {tab === "maquinaria" && data.maquinaria.map(m => {
-          const acts = data.actividades.filter(a => a.maquinariaId === m.id);
-          const horas = acts.reduce((s, a) => s + a.horas_maq, 0);
-          return (
-            <div key={m.id} className="list-item">
-              <div className="li-icon"><Ic e={m.emoji} /></div>
-              <div className="li-body"><div className="li-title">{m.nombre}</div><div className="li-sub">{m.tipo} · {fmt(m.costo_hora)}/hr · {horas}h acum.</div></div>
-              <div className="li-right" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
-                <div className="li-val">{fmt(horas * m.costo_hora)}</div>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <button className="btn-ghost" style={{ padding: 2, fontSize: 13 }} onClick={() => setEditItem({ seccion: "maquinaria", registro: m, titulo: m.nombre, campos: [["nombre", "Nombre", "text"], ["emoji", "Emoji", "text"], ["tipo", "Tipo", "text"], ["costo_hora", "Costo por hora", "number"], ["cap_tanque", "Capacidad de tanque", "number"], ["depreciacion_mes", "Depreciación al mes ($)", "number"], ["sin_depreciacion", "Si no lleva depreciación, dilo aquí", "select", [{ v: "", l: "Sí se deprecia (o falta capturarla)" }, { v: "si", l: "No se deprecia: ya terminó, es rentada o prestada" }]]] })}><Ic e="✏️" /></button>
-                  <button className="btn-ghost" style={{ padding: 2, fontSize: 13, color: "var(--red)" }} onClick={() => del("maquinaria", m.id)}><Ic e="🗑" /></button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
+        {/* Las máquinas tienen su pantalla (22 dic). Aquí quedaba otra lista con otra cuenta (horas por su tarifa) que no decía sus refacciones ni sus reparaciones. */}
+        {tab === "maquinaria" && (
+          <div className="card">
+            <div className="card-title">{data.maquinaria.length ? `${data.maquinaria.length} ${data.maquinaria.length === 1 ? "máquina" : "máquinas"}` : "Las máquinas"}</div>
+            <div className="text-sm text-muted" style={{ marginBottom: 10 }}>Tienen su propia pantalla, con lo que ha costado cada una: refacciones, diésel, taller y la mano de obra de sus reparaciones.</div>
+            <button className="btn btn-accent" onClick={() => onNav?.("maquinas")}>Abrir Maquinaria y vehículos</button>
+          </div>
+        )}
         {tab === "bonific." && (
           <>
             <div className="card ab mb-3">
@@ -244,7 +223,7 @@ function AdminEquipo({ data, add, upd, del, onBack, session = { role: "admin", i
                 <select className="inp" value={bonForm.trabajadorId} onChange={e => setBonForm(f => ({ ...f, trabajadorId: e.target.value }))}>
                   <option value="">Seleccionar...</option>
                   <optgroup label="Trabajadores de planta">
-                    {data.trabajadores.map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+                    {data.trabajadores.filter(t => t.activo !== false).map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
                   </optgroup>
                   {(data.encargados || []).length > 0 && (
                     <optgroup label="Encargados">

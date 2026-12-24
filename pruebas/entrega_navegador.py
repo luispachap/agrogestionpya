@@ -197,7 +197,7 @@ with sync_playwright() as p:
     caso("pagar no cambió ningún costo: el resultado es el mismo que antes de pagar", rP == rA, [rP["egresos"], rA["egresos"]])
     subio(A); fA = foto(A); rA = rP
     ir(A, "jornadas"); t = plano(A.locator("body").inner_text())
-    caso("Jornadas enseña a los tres con sus ocho horas", "VINIERON | 3" in t and t.count("en el rancho") == 3, t[:300])
+    caso("Jornadas enseña a los tres con sus ocho horas", "CHECARON | 3" in t and t.count("en el rancho") == 3, t[:300])
     ir(A, "aplicaciones"); t = plano(A.locator("body").inner_text())
     caso("la aplicación se puede consultar, con su parcela", "PARCELA NORTE" in t and "Sin aplicadores identificados" not in t, t[:300])
 

@@ -1,4 +1,5 @@
 // LOS AVISOS DEL INICIO que salen de los datos (existencias, créditos por vencer, préstamos…). Salió de App.jsx el 22 dic, tal cual.
+import { diaDeCadaQuien, diasSinDecir } from "./diaDeCadaQuien.js";
 import { fmt, fmtN, sumarDinero, saldoCredito, diasParaVencer, vivos, nivelDeExistencia } from "./calculos";
 import { descomposturasDe } from "./equipos.js";
 import { ventanasDeSeguridad } from "./lectura.js";
@@ -119,10 +120,9 @@ export function genAlertas(data) {
   // entra por PIN, se entra con cuenta—, así que el aviso era una falsa alarma y las falsas alarmas enseñan a ignorarlas.)
   // Asistencias sin actividad (vino pero su costo no está aplicado), últimos 14 días
   const hace14 = (() => { const d = new Date(hoyStr + "T12:00:00"); d.setDate(d.getDate() - 14); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
-  const actKeys = new Set();
-  (data.actividades || []).forEach(a => { if (a.registradoPor?.id && a.fecha) actKeys.add(`${a.registradoPor.id}|${a.fecha}`); });
-  const sinAct = (data.asistencia || []).filter(a =>
-    a.presente && a.fecha >= hace14 && a.fecha <= hoyStr && !actKeys.has(`${a.trabajadorId}|${a.fecha}`)).length;
+  // Con la misma cuenta del Pase de lista (src/diaDeCadaQuien.js): también vale lo que está en la tabla del día.
+  const palomeados = (data.asistencia || []).filter(a => a?.presente && a.fecha >= hace14 && a.fecha <= hoyStr), diasP = [...new Set(palomeados.map(a => a.fecha))];
+  const sinAct = palomeados.length ? diasSinDecir(diaDeCadaQuien({ asistencia: palomeados, actividades: data.actividades, partes: data.manoDeObraEventos?.partes, eventos: data.eventos || [], dias: diasP }), [...new Set(palomeados.map(a => a.trabajadorId))].map(id => ({ id })), diasP).length : 0;
   if (sinAct > 0) {
     al.push({
       tipo: "gold",

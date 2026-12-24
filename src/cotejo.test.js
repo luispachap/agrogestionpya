@@ -108,7 +108,7 @@ test("del_historico_de_las_rayas_solo_lo_pagado_llega_al_costo_y_por_un_solo_cam
   // El histórico de la importación lo leen la importación, el cotejo y las claves. Desde el 10 dic (Luis: «los costos son
   // lo que busco meter») lo PAGADO de la raya llega al costo, y SÓLO por costoRaya.js (que reparte lo pagado por día, lugar
   // y fecha, y así por ciclo). Ningún otro módulo de dinero lo lee, y el importe tentativo de un renglón nunca es costo.
-  const permitidos = new Set(["importacion.js", "importador.js", "cotejo.js", "claves.js", "excelRayas.js", "interpretacion.js", "costoRaya.js", "historicoLotes.js"]);
+  const permitidos = new Set(["importacion.js", "importador.js", "cotejo.js", "claves.js", "excelRayas.js", "interpretacion.js", "costoRaya.js", "historicoLotes.js", "nombresDeHechos.js"]);   // el último sólo dice cómo se llama en pantalla
   const costo = readFileSync(new URL("costoRaya.js", import.meta.url), "utf8");
   assert.ok(!/importeTentativo/.test(costo), "un importe tentativo (sin confirmar) no es costo");
   assert.ok(!/historicoDe\(|historico_lote/.test(costo), "costoRaya no baja el histórico por su lado: se lo dan");

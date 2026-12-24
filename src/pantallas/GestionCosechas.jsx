@@ -5,6 +5,7 @@ import { unico, idDeCosecha, cancelarRegistroDeCosecha } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos";
+import { enUso } from "../facilidad.js";
 import { today, reporteCosechaParcela, registrarCosecha, nombreEjecutorAct, Foto, siembraActiva } from "../piezas.jsx";
 import { salidasDe, rendimientoPorBascula } from "../salidas.js";
 
@@ -18,10 +19,12 @@ function GestionCosechas({ data, add, upd, del, session, onClose }) {
     return <CosechaDetalle data={data} parcelaId={detalle} add={add} upd={upd} session={session} onClose={() => setDetalle(null)} />;
   }
 
-  const parcelas = data.parcelas;
+  // Las que ya no se trabajan salen al final y sólo si tienen algo anotado (23 dic: salían revueltas, como si siguieran).
+  const bascula = rendimientoPorBascula(salidasDe(data.eventos || []), data.parcelas || []);
+  const todas = data.parcelas || [], conAlgo = (p) => reporteCosechaParcela(data, p.id).total > 0 || bascula.some(b => b.parcelaId === p.id);
+  const parcelas = [...enUso(todas), ...todas.filter(p => p.activo === false && conAlgo(p))];
   // Lo que salió por báscula también es cosecha de esa parcela (23 dic: aquí decía «Sin cosecha» con el chile ya vendido). No se
   // suma con lo registrado aquí: es otra medida de lo mismo.
-  const bascula = rendimientoPorBascula(salidasDe(data.eventos || []), parcelas || []);
   return (
     <div>
       <div className="top-bar">
@@ -40,11 +43,11 @@ function GestionCosechas({ data, add, upd, del, session, onClose }) {
                   {p.foto ? <Foto src={p.foto} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: "cover" }} /> : <span style={{ fontSize: 26 }}><Ic e={p.emoji} /></span>}
                   <div>
                     <div className="font-bold">{p.nombre}</div>
-                    <div className="text-xs text-muted">{[cultivo, p.hectareas ? `${fmtN(p.hectareas)} ha` : ""].filter(Boolean).join(" · ")}</div>
+                    <div className="text-xs text-muted">{[cultivo, p.hectareas ? `${fmtN(p.hectareas)} ha` : "", p.activo === false ? "ya no se trabaja" : ""].filter(Boolean).join(" · ")}</div>
                   </div>
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <div className="text-accent font-syne font-bold" style={{ fontSize: 16 }}>{r.total > 0 ? `${fmtN(r.total)} ${r.unidad}` : porBascula.length ? `${fmtN(porBascula.reduce((s, b) => s + b.kg, 0))} kg` : "Sin cosecha"}</div>
+                  <div className="text-accent font-syne font-bold" style={{ fontSize: 16 }}>{r.total > 0 ? `${fmtN(r.total)} ${r.unidad}` : porBascula.length ? `${fmtN(porBascula.reduce((s, b) => s + b.kg, 0))} kg` : <span className="text-xs text-muted" style={{ fontWeight: 400 }}>Nada anotado</span>}</div>
                   {r.total > 0 && <div className="text-xs text-muted">{fmtN(Math.round(r.porHa))} {r.unidad}/ha</div>}
                 </div>
               </div>
@@ -241,7 +244,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
               <select className="inp" value={regForm.ejecutorTipo === "planta" ? `t:${regForm.ejecutorId}` : `c:${regForm.ejecutorId}`}
                 onChange={e => { const [tp, id] = e.target.value.split(":"); setRegForm(f => ({ ...f, ejecutorTipo: tp === "t" ? "planta" : "cuadrilla", ejecutorId: id })); }}>
                 <option value="t:">Seleccionar...</option>
-                {data.trabajadores.map(t => <option key={t.id} value={`t:${t.id}`}>{t.nombre}</option>)}
+                {data.trabajadores.filter(t => t.activo !== false).map(t => <option key={t.id} value={`t:${t.id}`}>{t.nombre}</option>)}
                 {data.cuadrillas.map(c => <option key={c.id} value={`c:${c.id}`}>{c.nombre}</option>)}
               </select>
             </div>

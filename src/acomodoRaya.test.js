@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { propuestaDeLugar, cultivoDelCatalogo, acomodoDeLaRaya } from "./acomodoRaya.js";
+import { propuestaDeLugar, cultivoDelCatalogo, acomodoDeLaRaya, cultivoDelCiclo, cultivosPosibles } from "./acomodoRaya.js";
 
 // Nombres inventados; la forma es la del rancho (parcelas «Rancho 4», «El 53», «Don José 3», «Carretera 1/2»).
 const parcelas = [["p4", "Rancho 4"], ["p53", "El 53"], ["pd3", "Don José 3"], ["pc1", "Carretera 1"], ["pc2", "Carretera 2"], ["pn1", "Naranjo 1"]].map(([id, nombre]) => ({ id, nombre, ranchoId: "r" }));
@@ -29,4 +29,13 @@ test("lo_de_la_raya_sale_en_las_ultimas_actividades_un_renglon_por_dia_lugar_y_a
   const raya = (p, monto, tipo = "A16") => ({ id: `raya:${p}:${monto}`, fecha: "2026-11-14", parcelaId: "p4", tipo, costoTotal: monto, _deRaya: { cuenta: p === "c" ? { personas: 10 } : undefined } });
   const u = ultimasActividades([raya("a", 350), raya("b", 350), raya("c", 3500), { id: "x", fecha: "2026-10-01", parcelaId: "p1", tipo: "Riego", costoTotal: 100 }], { catalogo: new Map([["A16", { significado: "REGAR" }]]) });
   assert.deepEqual(u.map(x => [x.fecha, x.tipo, x.costoTotal, x.personas, x.deRaya]), [["2026-11-14", "Regar", 4200, 12, true], ["2026-10-01", "Riego", 100, 0, false]]);
+});
+
+test("el_chile_a_secas_de_la_raya_es_el_que_salio_por_la_bascula_de_esa_parcela_y_si_no_se_pregunta", () => {
+  const cultivos = [{ id: "m", nombre: "Chile mirasol" }, { id: "a", nombre: "Chile de árbol" }, { id: "f", nombre: "Frijol" }], c = { cultivo: "Chile", parcelaId: "p4", lugar: "RA4", desde: "2026-01-23", hasta: "2026-11-07" };
+  const sale = (parcelaId, cultivo, fecha = "2026-12-02") => ({ parcelaId, cultivo, fecha });
+  assert.equal(cultivoDelCiclo(c, { cultivos, salidas: [sale("p4", "Chile mirasol")] })?.id, "m"); assert.equal(cultivoDelCiclo(c, { cultivos, salidas: [] }), null, "no se escoge");
+  assert.equal(cultivoDelCiclo(c, { cultivos, salidas: [sale("p53", "Chile mirasol"), sale("p4", "Chile mirasol", "2025-11-01")] }), null, "lo de otra parcela o de otro año no lo dice");
+  assert.equal(cultivoDelCiclo(c, { cultivos, salidas: [sale("p4", "Chile mirasol"), sale("p4", "Chile de árbol")] }), null, "salieron los dos: se pregunta");
+  assert.equal(cultivoDelCiclo({ ...c, cultivo: "Frijol" }, { cultivos })?.id, "f"); assert.deepEqual(cultivosPosibles("Chile", cultivos).map(x => x.id), ["m", "a"]); assert.deepEqual(cultivosPosibles("", cultivos), []);
 });
