@@ -263,3 +263,21 @@ test("no_poder_preguntar_no_es_contrasena_incorrecta", () => {
   assert.equal(noHuboConexion({ name: "AuthApiError", message: "Invalid login credentials", status: 400 }, false), true);
   assert.equal(noHuboConexion(null, false), false);
 });
+
+/* ════════════ LO QUE CLAUDE LE DA A LUIS: SÓLO CON SU CUENTA (Luis, 24 dic: «pero sólo para mí, ¿eh? Nadie más puede verlo») ════════════ */
+import { puedeMeterPaquetes, huellaDeCuenta, CUENTAS_CON_PAQUETES, PAGINA_DE_PAQUETES } from "./acceso.js";
+import { FUNCIONES, PANTALLAS_DE, FAMILIAS, buscarEnMenu } from "./menu.js";
+import { sesionDeVista } from "./vista.js";
+test("lo_que_claude_le_da_a_luis_solo_lo_abre_su_cuenta_ni_siquiera_otro_superadministrador", () => {
+  const de = (id, rol = "superadmin") => sesionDeCuenta({ id, nombre: "Alguien", rol }), suya = [huellaDeCuenta("cuenta-suya")];
+  assert.equal(puedeMeterPaquetes(de("cuenta-suya"), suya), true);
+  for (const otra of [de("cuenta-de-otro"), de("cuenta-suya", "admin"), de("cuenta-suya", "dueno"), { ...de("cuenta-suya"), cuenta: false }, { role: "admin", id: "cuenta-suya" }, null, undefined, {}]) assert.equal(puedeMeterPaquetes(otra, suya), false);
+  assert.equal(puedeMeterPaquetes(sesionDeVista(de("cuenta-suya"), { rol: "admin" }).sesion, suya), false, "viendo la app como otro perfil tampoco sale: ese perfil no la tiene");
+  assert.equal(CUENTAS_CON_PAQUETES.length, 1); assert.match(CUENTAS_CON_PAQUETES[0], /^[0-9a-f]{64}$/, "en el código sólo va la huella de su cuenta: ni su identificador ni su nombre");
+});
+test("esa_pantalla_no_sale_en_el_menu_ni_en_el_buscador_de_nadie_y_solo_se_pinta_si_es_su_cuenta", () => {
+  assert.equal(FUNCIONES[PAGINA_DE_PAQUETES], undefined); assert.ok(Object.values(PANTALLAS_DE).every(l => !l.includes(PAGINA_DE_PAQUETES)) && FAMILIAS.every(f => f.miembros.every(m => m.id !== PAGINA_DE_PAQUETES)));
+  for (const rol of Object.keys(PANTALLAS_DE)) assert.deepEqual(buscarEnMenu(rol, "claude"), [], rol);
+  const app = todaLaApp(), pinta = app.match(/.*<LoDeClaude\b.*/g) || []; assert.equal(pinta.length, 1, "se pinta en un solo lugar"); assert.match(pinta[0], /\{conPaquetes && page === PAGINA_DE_PAQUETES && <LoDeClaude/);
+  assert.match(app, /const conPaquetes = useMemo\(\(\) => puedeMeterPaquetes\(session/);
+});

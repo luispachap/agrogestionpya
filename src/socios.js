@@ -37,6 +37,7 @@
 // ============================================================
 
 import { aCentavos, sumarDinero, fmt } from "./calculos.js";
+import { esFiado } from "./deudas.js";
 
 /* ════════════ TITULARES Y BOLSAS ════════════ */
 
@@ -167,6 +168,7 @@ export function cuentaCorriente({ ingresos, egresos, bolsas, titulares, aportaci
 
   for (const e of egresos || []) {
     if (esTraspaso(e) || destinoDe(e) !== "rancho") continue;
+    if (esFiado(e) && e.creditoId && !e.bolsaId) continue;   // se quedó a deber: todavía no lo puso nadie
     const s = tocar(e.bolsaId);
     if (!e.bolsaId) s.sinBolsa = sumarDinero(s.sinBolsa, e.monto || 0);
     else s.pusoDeSuBolsa = sumarDinero(s.pusoDeSuBolsa, e.monto || 0);

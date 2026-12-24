@@ -104,7 +104,14 @@ export function leerSalida(e) {
     contraAdelanto: !!d.contraAdelanto, verifico: d.verifico, sinBascula: (d.pesadas || []).some(p => p.sinBascula), nota: d.nota || "", tickets: (d.pesadas || []).filter(p => p.ticket).length, pesadas: (d.pesadas || []).length };
 }
 
-export const salidasDe = (eventos = []) => vigentes(eventos).filter(e => e.tipo === T_SALIDA).map(leerSalida).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+// Corregirle algo (ponerle el precio que faltaba) la hace nacer de nuevo con otro identificador. `antes` = los que tuvo, del más
+// reciente al primero: sus cobros y lo que se le bajó a una deuda siguen siendo suyos (24 dic: se contaban como otra venta).
+export function salidasDe(eventos = []) {
+  const suyas = eventos.filter(e => e?.tipo === T_SALIDA), por = new Map(suyas.map(e => [e.id, e]));
+  const antesDe = (e) => { const l = []; for (let x = e; x?.relacion === "corrige" && x.origen && !l.includes(x.origen); x = por.get(x.origen)) l.push(x.origen); return l; };
+  return vigentes(suyas).map(e => ({ ...leerSalida(e), antes: antesDe(e) })).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+}
+export const idsDeSalida = (s) => [s.id, ...(s.antes || [])];
 
 // «Salieron tantas toneladas de primera y tantas de segunda, y el precio promedio de cada una fue tal.» El promedio es
 // PONDERADO por kilos y sólo con lo que tiene precio; lo que no lo tiene se dice aparte (no vale cero).

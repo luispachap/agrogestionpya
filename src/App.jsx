@@ -17,6 +17,7 @@ import { conRegistrar, TARJETAS, estaQuitada, tarjetasPorVolver, PANTALLAS_DE, F
 import { supabase, supabaseListo, ESPACIO, LLAVES, DIRECCION_AL_ABRIR, cuentaGuardadaEnElAparato } from "./supabase";
 // Quién entra y qué sesión guardada se puede creer (puro y probado).
 import { sesionRestaurable, planDeRecarga, sesionDeCuenta, regresoDelCorreo, cuentaRecordada, debeCerrarse } from "./acceso.js";
+import { puedeMeterPaquetes, CUENTAS_CON_PAQUETES, PAGINA_DE_PAQUETES } from "./acceso.js";
 import { puedeVerComo, sesionDeVista, textoDeVista } from "./vista.js";
 import { leerChatDesde, leerTodo, guardarRegistro, borrarRegistro, leerConsumo, hayCuentaLigada, leerPreferencias, guardarPreferencias, leerEventosDesde, horaDelServidor, cuandoSelle, misPermisos } from "./dataApi";
 import { desfaseDe, selloDeReloj, estadoDelReloj } from "./reloj.js";
@@ -44,6 +45,7 @@ import { Ic, aplicarTemaGuardado } from "./icons.jsx";
 // Cálculos puros (dinero, fechas, cancelación). Viven aparte para poder
 // probarlos sin abrir la app: ver src/calculos.test.js y "npm test".
 import { fmt, fechaLocal, sumarDias, saldoCredito, estaCancelado, marcarCancelado, anotarCambioDeSueldo, sellarSueldoDelDia, sueldoDeAlta, conSueldoSemanal } from "./calculos";
+import { loQueVaConEl, motivoPorLaOtra } from "./deudas.js";
 // Las fotos y los PDF viven fuera de los registros (teléfono + almacén privado).
 import { sacarArchivos, estadoDeConsumo, sha256Hex } from "./archivos.js";
 import { abrirAlmacen, almacenListo, guardarEnTelefono, subirArchivosPendientes, archivosSinSubir } from "./almacenArchivos.js";
@@ -129,6 +131,10 @@ const ReporteVariedades = perezosa("ReporteVariedades", () => import("./pantalla
 const ReporteComercializacion = perezosa("ReporteComercializacion", () => import("./pantallas/ReporteComercializacion.jsx"), ["comercializacion"]);
 const RendimientoParcelas = perezosa("RendimientoParcelas", () => import("./pantallas/RendimientoParcelas.jsx"), ["rendimiento-parcelas"]);
 const PanelSeguridad = perezosa("PanelSeguridad", () => import("./pantallas/PanelSeguridad.jsx"), ["seguridad"]);
+// Lo que Claude le da a Luis para meter: sólo la abre su cuenta (`puedeMeterPaquetes`). La cuenta de prueba de los recorridos
+// existe nada más al desarrollar: la versión que se publica no la trae.
+const LoDeClaude = perezosa("LoDeClaude", () => import("./pantallas/LoDeClaude.jsx"), [PAGINA_DE_PAQUETES]);
+const CUENTAS_DE_PAQUETES = import.meta.env.DEV ? [...CUENTAS_CON_PAQUETES, "7af3e925b2e2bcd1ffc40b8c2e30b22df190a4f5a322a77dde68c70e833f101e"] : CUENTAS_CON_PAQUETES;
 const AgronomoCompras = perezosa("AgronomoCompras", () => import("./pantallas/AgronomoCompras.jsx"), ["compras-insumos"]);
 
 // Aplicar el tema guardado (oscuro/claro) antes del primer render.
@@ -981,6 +987,9 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
       quien: session?.nombre || session?.id || "—",
     }));
     anotarEnBitacora("cancelo", sec, registro, { motivo });
+    // Lo fiado y su deuda son el mismo hecho: se cancelan juntos (src/deudas.js). Si la deuda ya tiene abonos se queda, y se dice.
+    for (const x of loQueVaConEl(sec, registro, data)) { const suyo = motivoPorLaOtra(sec, motivo); upd(x.sec, marcarCancelado(x.registro, { motivo: suyo, quien: session?.nombre || session?.id || "—" })); anotarEnBitacora("cancelo", x.sec, x.registro, { motivo: suyo }); }
+    if (sec === "egresos" && registro.creditoId && (data.creditos || []).some(c => c.id === registro.creditoId && !estaCancelado(c) && (c.abonos || []).some(a => !estaCancelado(a)))) avisar("Ese gasto era fiado y su deuda ya tiene abonos: la deuda se queda. Revísala en Deudas.");
     // Un gasto de caja chica hecho para una parcela dejó además un gasto ligado: si se cancela el de la caja, el ligado
     // también (si no, el costo de la parcela se quedaba con un gasto que ya no existe).
     if (sec === "cajachica") for (const e of (data.egresos || []).filter(x => x.cajachicaId === id && !estaCancelado(x))) {
@@ -1005,6 +1014,8 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
       }],
     });
     anotarEnBitacora("reactivo", sec, r, { motivoOriginal: r.motivoCancelacion });
+    // Y lo que se había cancelado junto con él: el gasto fiado de esa deuda, o la deuda de ese gasto.
+    for (const x of loQueVaConEl(sec, r, data, { reactivar: true })) { const y = x.registro; upd(x.sec, { ...y, cancelado: false, historialCancelacion: [...(y.historialCancelacion || []), { motivo: y.motivoCancelacion, por: y.canceladoPor, en: y.canceladoEn, reactivadoPor: session?.nombre || session?.id || "—", reactivadoEn: new Date().toISOString() }] }); anotarEnBitacora("reactivo", x.sec, y, { motivoOriginal: y.motivoCancelacion }); }
     // Y su gasto ligado, si se había cancelado junto con él.
     if (sec === "cajachica") for (const e of (data.egresos || []).filter(x => x.cajachicaId === id && estaCancelado(x) && String(x.motivoCancelacion || "").startsWith("Se canceló su movimiento de caja chica"))) {
       upd("egresos", { ...e, cancelado: false, historialCancelacion: [...(e.historialCancelacion || []), { motivo: e.motivoCancelacion, por: e.canceladoPor, en: e.canceladoEn, reactivadoPor: session?.nombre || session?.id || "—", reactivadoEn: new Date().toISOString() }] });
@@ -1127,7 +1138,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
   // guardadas cuando el teléfono se quede sin internet. Las que su perfil no abre no se bajan en este teléfono.
   useEffect(() => {
     if (!session?.role || !online) return;
-    const t = setTimeout(() => { precargar(PANTALLAS_DE[session.role] || []); }, 4000);
+    const t = setTimeout(() => { precargar([...(PANTALLAS_DE[session.role] || []), ...(puedeMeterPaquetes(session, CUENTAS_DE_PAQUETES) ? [PAGINA_DE_PAQUETES] : [])]); }, 4000);
     return () => clearTimeout(t);
   }, [session?.role, online]);
   useEffect(() => {
@@ -1186,12 +1197,15 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     setVista(r.sesion); setMenuAbierto(null); setPageRaw("home"); setNavParam(null); window.scrollTo(0, 0);
     return r;
   }, [sesionReal]);
+  const conPaquetes = useMemo(() => puedeMeterPaquetes(session, CUENTAS_DE_PAQUETES), [session]);
+  useEffect(() => { if (session && page === PAGINA_DE_PAQUETES && !conPaquetes) setPage("home"); }, [session, page, conPaquetes, setPage]);
   const ctxMenu = useMemo(() => ({
     rol: rolMenu, prefs: prefsMenu, cambiar: cambiarPrefsMenu, pagina: page, conCuenta: !!(session?.cuenta && supabaseListo), tarjetas: tarjetasMenu,
     ir: (id) => { setMenuAbierto(null); setPage(id); },
     abrir: (acomodar) => setMenuAbierto(acomodar ? "acomodar" : "ver"), cerrar: () => setMenuAbierto(null),
     verComo: puedeVerComo(session) ? { data, entrar: verComo } : null,
-  }), [rolMenu, prefsMenu, cambiarPrefsMenu, page, session, tarjetasMenu, data, verComo]);
+    loDeClaude: conPaquetes ? () => { setMenuAbierto(null); setPage(PAGINA_DE_PAQUETES); } : null,
+  }), [rolMenu, prefsMenu, cambiarPrefsMenu, page, session, tarjetasMenu, data, verComo, conPaquetes, setPage]);
 
   if (!session) return <div className="agro-root"><style>{CSS}</style><AvisoVersionNueva /><LoginScreen data={data} add={add} upd={upd} onLogin={setSession} vinculo={vinculo} eventosListos={eventosListos} cerradaSola={cerradaSola} /></div>;
 
@@ -1349,6 +1363,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           {session && !clavado && page !== "home" && <TutorialDePantalla pantalla={page} data={data} add={add} session={session} />}
           <ErrorBoundary key={`${session.role}-${page}`} onReset={() => { setSession(null); setPage("home"); setNavParam(null); }}>
             {import.meta.env.DEV && page === "__tronar" && <TronarAProposito />}
+            {conPaquetes && page === PAGINA_DE_PAQUETES && <LoDeClaude data={data} crudos={rawData} add={add} upd={upd} del={del} anotar={anotarEnBitacora} session={session} onClose={() => setPage("home")} />}
             {isAdmin && <>
               {page === "caja-bodega" && <CajaBodega data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
@@ -1375,7 +1390,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onIr={irCon} onClose={() => setPage("home")} />}
               {page === "dron" && <RecorridoDron data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "eldia" && <ElDia key={navParam?.vez || 0} data={data} add={add} upd={upd} session={session} abrirEn={navParam?.tab} fechaInicial={navParam?.fecha} abrirHorario={!!navParam?.horario} onClose={() => setPage("home")} />}
-              {page === "proveedores" && <AdminProveedores data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} onBack={() => setPage("contabilidad")} />}
+              {page === "proveedores" && <AdminProveedores data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} session={session} onBack={() => setPage("contabilidad")} />}
               {page === "inventario" && <AdminInventario data={data} add={add} upd={upd} del={del} setInv={setInv} session={session} />}
               {page === "equipo" && <AdminEquipo data={data} add={add} upd={upd} del={del} session={session} onNav={irCon} onBack={() => setPage("home")} />}
               {page === "aprobacion-externos" && <AprobacionExternos data={data} upd={upd} session={session} onBack={() => setPage("home")} />}
@@ -1588,6 +1603,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           )}
           {/* En tableta acostada y computadora hay lugar: el menú completo se queda a la vista, por grupos. */}
           {conMenu && pantallaAncha && <MenuLateral rol={rolMenu} prefs={prefsMenu} pagina={page} onIr={setPage} />}
+          {conMenu && pantallaAncha && ctxMenu.loDeClaude && <div style={{ padding: "8px 10px 0" }}><button className="btn-outline btn-sm" style={{ width: "100%" }} onClick={ctxMenu.loDeClaude}>Meter lo de Claude</button></div>}
           {conMenu && pantallaAncha && ctxMenu.verComo && <div style={{ padding: "8px 10px" }}><VerComoOtroPerfil {...ctxMenu.verComo} /></div>}
         </nav>}
         {registrarAbierto && !clavado && <QueRegistrar rol={rolMenu} onCerrar={() => setRegistrarAbierto(false)} onIr={(x) => { setRegistrarAbierto(false); irCon(x.pagina, x.tab ? { tab: x.tab, ...(x.ayer ? { fecha: sumarDias(fechaLocal(), -1) } : {}) } : null); }} />}

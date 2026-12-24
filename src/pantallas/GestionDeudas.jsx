@@ -1,44 +1,25 @@
 // La pantalla «GestionDeudas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, sumarDias, saldoCredito, estaCancelado, fichaDeProveedor, nombreDelProveedor } from "../calculos";
+import { fmt, saldoCredito, estaCancelado, fichaDeProveedor, nombreDelProveedor } from "../calculos";
 import { today, estiloCancelado, SelloCancelado, EtiquetaVencimiento } from "../piezas.jsx";
-import { EntregasContraAdelanto } from "../partes/cobros.jsx";
+import { useVentasPorBascula } from "../partes/cobros.jsx";
+import { abonarDeuda } from "../deudas.js";
+import { EntregasContraAdelanto, FiadoSinDeuda, FormaDeDeuda, QueDieron, quienDeuda } from "../partes/deudas.jsx";
 
 /* ──── Gestión de deudas: créditos con proveedores y pagos ──── */
 function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onClose }) {
-  const [showForm, setShowForm] = useState(false);
+  const [forma, setForma] = useState(null), [hecho, setHecho] = useState("");   // la forma de una deuda nueva, con lo que ya se sepa
   const [detalle, setDetalle] = useState(null);
-  const F0 = { concepto: "", proveedorId: "", proveedor: "", monto: "", fecha: today(), vencimiento: "", condiciones: "", enDinero: false };
-  const [form, setForm] = useState(F0);
   const [abono, setAbono] = useState({ id: null, monto: "" });
-
-  const crearCredito = () => {
-    if (!form.concepto || !form.monto) { avisar("Falta concepto o monto"); return; }
-    if (!form.fecha) { avisar("Falta qué día fue."); return; }
-    // El proveedor es la ficha de Proveedores. Un nombre nuevo crea su ficha (sin datos inventados); uno que ya existe usa esa.
-    let ficha = (data.proveedores || []).find(p => p.id === form.proveedorId) || fichaDeProveedor(form.proveedor, data.proveedores);
-    if (!ficha && String(form.proveedor || "").trim()) { ficha = { id: `pv${unico()}`, nombre: String(form.proveedor).trim().replace(/\s+/g, " ") }; add("proveedores", ficha); }
-    add("creditos", {
-      id: `cr${unico()}`, concepto: form.concepto, proveedorId: ficha?.id || "", proveedor: ficha?.nombre || "",
-      monto: parseFloat(form.monto) || 0, fecha: form.fecha, estado: "activo", abonos: [],
-      vencimiento: form.vencimiento || "", condiciones: form.condiciones || "",
-      ...(form.enDinero ? { formaPago: "dinero" } : {}),   // lo dieron en dinero: ese día entró (el flujo lo cuenta)
-      registradoPor: { rol: session.role, id: session.id, nombre: session.nombre },
-    });
-    setForm(F0); setShowForm(false);
-  };
+  const ventas = useVentasPorBascula(data);
 
   const aplicarAbono = cr => {
-    const m = parseFloat(abono.monto) || 0;
-    if (m <= 0) { avisar("Indica el monto del abono"); return; }
-    const nuevoAbono = { id: `ab${unico()}`, fecha: today(), tipo: "dinero", monto: m, registradoPor: { rol: session.role, id: session.id, nombre: session.nombre } };
-    const nuevosAbonos = [...(cr.abonos || []), nuevoAbono];
-    upd("creditos", { ...cr, abonos: nuevosAbonos, estado: saldoCredito({ ...cr, abonos: nuevosAbonos }).saldo <= 0 ? "pagado" : "activo" });
-    setAbono({ id: null, monto: "" });
+    const r = abonarDeuda(cr, { monto: abono.monto, fecha: today(), quien: quienDeuda(session) });
+    if (!r.ok) { avisar("Indica el monto del abono"); return; }
+    upd("creditos", r.credito); setAbono({ id: null, monto: "" });
   };
 
   const creditos = [...(data.creditos || [])].sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
@@ -65,6 +46,7 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
             <div className="confirm-row"><span className="cr-label">Saldo</span><span className="cr-val" style={{ color: "var(--red)" }}>{fmt(sc.saldo)}</span></div>
             <div className="confirm-row"><span className="cr-label">Vencimiento</span><span className="cr-val">{cr.vencimiento || "no se capturó"}</span></div>
             {cr.condiciones && <div className="confirm-row"><span className="cr-label">Condiciones</span><span className="cr-val">{cr.condiciones}</span></div>}
+            <QueDieron cr={cr} data={data} />
             <EtiquetaVencimiento credito={cr} saldo={sc.saldo} />
             <SelloCancelado registro={cr} seccion="creditos" reactivar={reactivar} />
           </div>
@@ -103,43 +85,14 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
       <div className="top-bar">
         <button className="btn-ghost" onClick={onClose}>‹</button>
         <h2 style={{ flex: 1 }}>Deudas y créditos</h2>
-        <button className="btn btn-accent btn-sm" onClick={() => setShowForm(v => !v)}>{showForm ? "✕" : "+ Crédito"}</button>
+        <button className="btn btn-accent btn-sm" aria-label={forma ? "Cerrar" : "Nueva deuda"} onClick={() => { setHecho(""); setForma(forma ? null : {}); }}>{forma ? "✕" : "+ Deuda"}</button>
       </div>
       <div className="section-pad">
-        {showForm && (
-          <div className="card ab">
-            <div className="card-title">Nuevo crédito con proveedor</div>
-            <div className="form-group"><label className="form-label">Concepto</label><input className="inp" placeholder="Ej: Compra de fertilizante a crédito" value={form.concepto} onChange={e => setForm(f => ({ ...f, concepto: e.target.value }))} /></div>
-            <div className="form-group"><label className="form-label" htmlFor="deu-prov">Proveedor</label>
-              <select id="deu-prov" className="inp" value={form.proveedorId} onChange={e => setForm(f => ({ ...f, proveedorId: e.target.value, proveedor: "" }))}>
-                <option value="">Otro (escribir el nombre)</option>
-                {(data.proveedores || []).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-              </select>
-              {!form.proveedorId && <input className="inp" aria-label="Nombre del proveedor" placeholder="Nombre del proveedor" style={{ marginTop: 6 }} value={form.proveedor} onChange={e => setForm(f => ({ ...f, proveedor: e.target.value }))} />}
-              {!form.proveedorId && fichaDeProveedor(form.proveedor, data.proveedores) && <div className="text-xs text-muted">Ya está en Proveedores: se usa esa ficha.</div>}
-            </div>
-            <div className="form-group"><label className="form-label">Monto ($)</label><input type="number" className="inp" value={form.monto} onChange={e => setForm(f => ({ ...f, monto: e.target.value }))} /></div>
-            <div className="form-group"><label className="form-label">Fecha</label><input type="date" className="inp" value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} /></div>
-            {/* Sin vencimiento, el saldo es un número, no una deuda: nadie se
-                entera de que venció hasta que el proveedor corta el crédito. */}
-            <div className="form-group">
-              <label className="form-label">¿Cuándo se pactó pagar? (vencimiento)</label>
-              <div className="inp-row">
-                <input type="date" className="inp" value={form.vencimiento} onChange={e => setForm(f => ({ ...f, vencimiento: e.target.value }))} />
-                {[30, 60, 90].map(d => (
-                  <button key={d} type="button" className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }}
-                          onClick={() => setForm(f => ({ ...f, vencimiento: sumarDias(f.fecha || today(), d) }))}>{d} d</button>
-                ))}
-              </div>
-              <div className="text-xs text-muted mt-2">Si no se pactó plazo, déjalo en blanco: aparecerá como "sin fecha de vencimiento".</div>
-            </div>
-            <label className="text-sm" style={{ display: "flex", gap: 6, alignItems: "center", minHeight: 40 }}><input type="checkbox" checked={form.enDinero} onChange={e => setForm(f => ({ ...f, enDinero: e.target.checked }))} /> Lo dieron en dinero (un préstamo o un adelanto): ese día entró al rancho</label>
-            <div className="form-group"><label className="form-label">Condiciones (opcional)</label><input className="inp" placeholder="Ej: 3 pagos, contra entrega de cosecha" value={form.condiciones} onChange={e => setForm(f => ({ ...f, condiciones: e.target.value }))} /></div>
-            <button className="btn btn-accent" onClick={crearCredito}>Guardar crédito</button>
-          </div>
-        )}
-        {!showForm && <EntregasContraAdelanto data={data} upd={upd} session={session} onCapturar={(e) => { const ficha = fichaDeProveedor(e.cliente, data.proveedores); setForm({ ...F0, concepto: `Adelanto de ${e.cliente || "un cliente"} por su cosecha`, proveedorId: ficha?.id || "", proveedor: ficha ? "" : e.cliente, fecha: "", condiciones: "Se le paga con cosecha", enDinero: true }); setShowForm(true); }} />}
-        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Créditos con proveedores. Toca uno para registrar abonos o ver su saldo.</div>
+        {hecho && !forma && <div className="card" role="status" style={{ borderColor: "var(--green)" }}><div className="text-sm">{hecho}</div></div>}
+        {forma && <FormaDeDeuda data={data} add={add} upd={upd} session={session} inicial={forma} onHecho={(t) => { setHecho(t); setForma(null); window.scrollTo(0, 0); }} />}
+        {!forma && <FiadoSinDeuda data={data} onCapturar={(x) => { setHecho(""); setForma(x); }} />}
+        {!forma && <EntregasContraAdelanto data={data} upd={upd} session={session} ventas={ventas} avisar={avisar} onCapturar={(e) => { const ficha = fichaDeProveedor(e.cliente, data.proveedores); setHecho(""); setForma({ concepto: `Adelanto de ${e.cliente || "un cliente"} por su cosecha`, proveedorId: ficha?.id || "", proveedor: ficha ? "" : e.cliente, fecha: "", condiciones: "Se le paga con cosecha", recibido: "dinero", formaPago: "cosecha" }); }} />}
+        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Lo que se debe: préstamos, adelantos y lo que se compró fiado. Toca una para registrar abonos o ver su saldo.</div>
         {creditos.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin créditos registrados</div>}
         {creditos.map(cr => {
           const sc = saldoCredito(cr);

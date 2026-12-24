@@ -4,9 +4,10 @@ import { avisar } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDinero, sumarDias, saldoCredito, cubetaVencimiento, CUBETAS_VENCIMIENTO, estaCancelado, vivos, esDelProveedor } from "../calculos";
+import { fmt, fmtN, sumarDinero, saldoCredito, cubetaVencimiento, CUBETAS_VENCIMIENTO, estaCancelado, vivos, esDelProveedor } from "../calculos";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { today, estiloCancelado, SelloCancelado, COLOR_CUBETA, EtiquetaVencimiento, revisaFicha, EditorRegistro } from "../piezas.jsx";
+import { FormaDeDeuda, QueDieron } from "../partes/deudas.jsx";
 
 // Banda de antigüedad de lo que debemos: por vencer / 1-30 / 31-60 / 61-90 / +90.
 function BandaVencimientos({ porVencimiento }) {
@@ -32,7 +33,7 @@ function BandaVencimientos({ porVencimiento }) {
 }
 
 /* ════════════ ADMIN — PROVEEDORES Y ACREEDORES ════════════ */
-function AdminProveedores({ data, add, upd, del, cancelar, reactivar, onBack }) {
+function AdminProveedores({ data, add, upd, del, cancelar, reactivar, session, onBack }) {
   const [tab, setTab] = useState("creditos");
   const [showProv, setShowProv] = useState(false);
   const [showCred, setShowCred] = useState(false);
@@ -40,20 +41,13 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, onBack }) 
   const [editItem, setEditItem] = useState(null);
   const FP0 = { nombre: "", tipo: "proveedor", contacto: "", telefono: "", notas: "" };
   const [provForm, setProvForm] = useState(FP0);
-  const FC0 = { proveedorId: "", concepto: "", monto: 0, formaPago: "dinero", cosechaComprometida: "", parcelaId: "", fecha: today(), vencimiento: "", condiciones: "" };
-  const [credForm, setCredForm] = useState(FC0);
+  const [hecho, setHecho] = useState("");
 
   const guardarProv = () => {
     if (!provForm.nombre) { avisar("Falta el nombre"); return; }
     add("proveedores", { ...provForm, id: `pv${unico()}` });
     setProvForm(FP0); setShowProv(false);
   };
-  const guardarCred = () => {
-    if (!credForm.proveedorId || !credForm.monto) { avisar("Falta proveedor o monto"); return; }
-    add("creditos", { ...credForm, id: `cr${unico()}`, monto: parseFloat(credForm.monto) || 0, abonos: [], estado: "activo" });
-    setCredForm(FC0); setShowCred(false);
-  };
-
   // Detalle de un crédito con sus abonos
   if (detalle) {
     const cr = (data.creditos || []).find(c => c.id === detalle);
@@ -112,65 +106,12 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, onBack }) 
         </div>
       )}
 
-      {tab === "creditos" && showCred && (
-        <div className="section-pad">
-          <div className="card ab">
-            <div className="card-title">Registrar crédito / préstamo recibido</div>
-            <div className="form-group"><label className="form-label">Proveedor / Acreedor</label>
-              <select className="inp" value={credForm.proveedorId} onChange={e => setCredForm(f => ({ ...f, proveedorId: e.target.value }))}>
-                <option value="">Seleccionar...</option>
-                {proveedores.map(p => <option key={p.id} value={p.id}>{p.tipo === "acreedor" ? "" : ""} {p.nombre}</option>)}
-              </select>
-              {proveedores.length === 0 && <div className="text-xs text-muted mt-2">Primero registra un proveedor en la pestaña Directorio.</div>}
-            </div>
-            <div className="form-group"><label className="form-label">Concepto</label><input className="inp" placeholder="Ej: Crédito de avío, compra a crédito..." value={credForm.concepto} onChange={e => setCredForm(f => ({ ...f, concepto: e.target.value }))} /></div>
-            <div className="form-group"><label className="form-label">Monto del crédito ($)</label><input type="number" className="inp" value={credForm.monto || ""} onChange={e => setCredForm(f => ({ ...f, monto: e.target.value }))} /></div>
-            <div className="form-group"><label className="form-label">¿Cómo se pactó pagar?</label>
-              <div className="option-grid" style={{ marginBottom: 0 }}>
-                {[["dinero", "💵", "Con dinero", "Pago en efectivo"], ["cosecha", "🌾", "Con cosecha", "Pago en especie"]].map(([v, ic, lb, sb]) => (
-                  <div key={v} className={`option-card${credForm.formaPago === v ? " active" : ""}`} onClick={() => setCredForm(f => ({ ...f, formaPago: v }))}>
-                    <span className="oc-icon"><Ic e={ic} /></span><span className="oc-label">{lb}</span><span className="oc-sub">{sb}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            {credForm.formaPago === "cosecha" && (
-              <>
-                <div className="form-group"><label className="form-label">Cosecha comprometida</label><input className="inp" placeholder="Ej: Maíz, 20 toneladas" value={credForm.cosechaComprometida} onChange={e => setCredForm(f => ({ ...f, cosechaComprometida: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">Parcela de origen (opcional)</label>
-                  <select className="inp" value={credForm.parcelaId} onChange={e => setCredForm(f => ({ ...f, parcelaId: e.target.value }))}>
-                    <option value="">Sin parcela específica</option>
-                    {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}
-                  </select>
-                </div>
-              </>
-            )}
-            <div className="form-group"><label className="form-label">Fecha</label><input type="date" className="inp" value={credForm.fecha} onChange={e => setCredForm(f => ({ ...f, fecha: e.target.value }))} /></div>
-            {/* Sin fecha de vencimiento un saldo no es una deuda, es un número: el
-                fertilizante a 90 días de marzo se descubre vencido cuando el
-                proveedor corta el crédito a media aplicación. Se puede dejar en
-                blanco —a veces de verdad no se pactó— y entonces la pantalla lo
-                dice con esas palabras en vez de pintarlo de vigente. */}
-            <div className="form-group">
-              <label className="form-label">¿Cuándo se pactó pagar? (vencimiento)</label>
-              <div className="inp-row">
-                <input type="date" className="inp" value={credForm.vencimiento || ""} onChange={e => setCredForm(f => ({ ...f, vencimiento: e.target.value }))} />
-                {[30, 60, 90].map(d => (
-                  <button key={d} type="button" className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }}
-                          onClick={() => setCredForm(f => ({ ...f, vencimiento: sumarDias(f.fecha || today(), d) }))}>{d} d</button>
-                ))}
-              </div>
-              <div className="text-xs text-muted mt-2">Si no se pactó plazo, déjalo en blanco: va a aparecer como "sin fecha de vencimiento".</div>
-            </div>
-            <div className="form-group"><label className="form-label">Condiciones (opcional)</label><input className="inp" placeholder="Ej: 3 pagos, interés 2% mensual, contra entrega de cosecha" value={credForm.condiciones || ""} onChange={e => setCredForm(f => ({ ...f, condiciones: e.target.value }))} /></div>
-            <button className="btn btn-accent" onClick={guardarCred}>Registrar crédito</button>
-          </div>
-        </div>
-      )}
+      {tab === "creditos" && showCred && <div className="section-pad"><FormaDeDeuda data={data} add={add} upd={upd} session={session} onHecho={(t) => { setHecho(t); setShowCred(false); window.scrollTo(0, 0); }} /></div>}
 
       <div className="section-pad">
         {tab === "creditos" && (
           <>
+            {hecho && !showCred && <div className="card" role="status" style={{ borderColor: "var(--green)" }}><div className="text-sm">{hecho}</div></div>}
             <div className="stat-row">
               <div className="stat-card wide">
                 <div className="stat-label">Deuda total pendiente</div>
@@ -192,7 +133,7 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, onBack }) 
                       <EtiquetaVencimiento credito={cr} saldo={saldo} />
                       <SelloCancelado registro={cr} seccion="creditos" reactivar={reactivar} />
                     </div>
-                    <span className={`badge badge-${cr.formaPago === "cosecha" ? "blue" : "gold"}`}>{cr.formaPago === "cosecha" ? "Cosecha" : "Dinero"}</span>
+                    <span className={`badge badge-${cr.formaPago === "cosecha" ? "blue" : "gold"}`}>{cr.formaPago === "cosecha" ? "Se paga con cosecha" : "Se paga con dinero"}</span>
                   </div>
                   <div className="flex-b text-sm" style={{ marginBottom: 3 }}><span className="text-muted">Monto del crédito</span><span>{fmt(cr.monto)}</span></div>
                   <div className="flex-b text-sm" style={{ marginBottom: 3 }}><span className="text-muted">Abonado</span><span style={{ color: "var(--safe)" }}>{fmt(abonado)}</span></div>
@@ -295,6 +236,7 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
           <div className="text-sm text-muted mb-3" style={estiloCancelado(cr)}>{cr.concepto}</div>
           <EtiquetaVencimiento credito={cr} saldo={saldo} />
           {cr.condiciones && <div className="text-xs text-muted mb-2">Condiciones: {cr.condiciones}</div>}
+          <QueDieron cr={cr} data={data} />
           <SelloCancelado registro={cr} seccion="creditos" reactivar={reactivar} />
           <div className="flex-b text-sm" style={{ marginBottom: 3 }}><span className="text-muted">Monto del crédito</span><span className="font-bold">{fmt(cr.monto)}</span></div>
           <div className="flex-b text-sm" style={{ marginBottom: 3 }}><span className="text-muted">Total abonado</span><span style={{ color: "var(--safe)" }}>{fmt(abonado)}</span></div>

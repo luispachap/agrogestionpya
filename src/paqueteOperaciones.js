@@ -1,0 +1,209 @@
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  LO QUE SE PUEDE METER DE UN PAQUETE (src/paquete.js; Luis, 24 dic: «ponerle algo en la aplicación para que yo pueda
+//  meterle lo que tú me des»). La lista es CERRADA: lo que no está aquí no se puede meter, y la app lo dice.
+//
+//  Cada operación usa la función que su pantalla YA usa (una deuda se arma igual aquí que en Deudas): no hay otra manera de
+//  guardar nada. `hacer(c, x)` no escribe: contesta
+//    dice       en palabras, lo que va a quedar (se enseña ANTES de aprobar)
+//    ops        lo que se guarda, en orden: { tipo: "add" | "upd", sec, item }
+//    ya         ya está metido (o la app ya lo tiene igual)
+//    parecida   alguien ya capturó algo así: no entra solo, Luis dice si es otro
+//    no         por qué no se puede
+//    avisos     lo que conviene saber y no lo impide
+//  `c` son sus datos ya leídos (montos y fechas de verdad); `x`, el contexto que arma `revisarPaquete`.
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+import { fmt, fechaCorta, sumarDinero, vivos, estaCancelado, marcarCancelado, saldoCredito, revisarMaquina, nombreDelProveedor, diasEntre } from "./calculos.js";
+import { CATEGORIAS_DE_INGRESO, CATEGORIAS_DE_EGRESO } from "./categoriasDeDinero.js";
+import { deudaNueva, gastoFiado, abonarDeuda, entregasPorBajar, bajarDeLasDeudas, loQueVaConEl, motivoPorLaOtra, mismaPersona, PARA_QUE_FUE } from "./deudas.js";
+import { ventasPorBascula, quizaYaContado } from "./dineroMovido.js";
+import { salidasDe } from "./salidas.js";
+import { posibleDuplicado } from "./compras.js";
+import { DESTINOS_DE_INSUMO } from "./resultado.js";
+import { decirQueEntro, loDichoDeLaCaja, QUE_ENTRO, T_CAJA_RAYA_DICHA } from "./cajaRaya.js";
+import { llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, T_PERSONA_RAYA } from "./costoRaya.js";
+import { semanasPorNombre, nombresEncimados } from "./quienEsEnLaRaya.js";
+import { saldoInicialDePrestamo, T_SALDO_INICIAL } from "./prestamos.js";
+import { siembraNueva, siembrasEn } from "./ciclos.js";
+import { TIPOS_DE_MAQUINA, EMOJI_DE_MAQUINA } from "./equipos.js";
+import { AJUSTES, TIPO_AJUSTE, ajusteVigente, cambiarAjuste } from "./cuadrillas.js";
+import { cancelarEvento, estaVigente } from "./eventos.js";
+import { nombreDeHecho } from "./nombresDeHechos.js";
+
+const llano = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const igual = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.005;
+const cerca = (a, b, dias) => !!a && !!b && Math.abs(diasEntre(a, b)) <= dias;
+// Las clases de dato. `si` = obligatorio. En `uno`, lo que se escribe → el valor de adentro.
+const texto = (si) => ({ t: "texto", si: !!si }), dinero = (si) => ({ t: "dinero", si: !!si }), numero = (si) => ({ t: "numero", si: !!si }), fecha = (si) => ({ t: "fecha", si: !!si });
+const uno = (opciones, si) => ({ t: "uno", si: !!si, opciones: Array.isArray(opciones) ? Object.fromEntries(opciones.map(o => [o, o])) : opciones });
+// Una categoría se puede escribir por su nombre corto («transporte»), por el de adentro o como sale en la pantalla.
+const deLista = (lista) => Object.fromEntries(lista.flatMap(([v, l]) => [[v, v], [llano(v.replace(/_/g, " ")), v], [llano(l), v], [llano(l.split(/[(/]/)[0]), v]]));
+const COMO_PAGO = { efectivo: "efectivo", transferencia: "transferencia", cheque: "cheque" };
+
+// Lo que alguien ya había capturado parecido, en palabras.
+const comoEse = (d) => `Ya hay ${d.donde} por esa cantidad${d.fecha ? ` el ${fechaCorta(d.fecha)}` : ""}${d.que ? `: ${d.que}` : ""}.`;
+
+export const OPERACIONES_DE_PAQUETE = {
+  "deuda": {
+    nombre: "Deuda", campos: { de: texto(1), dio: uno(["dinero", "cosas"], 1), concepto: texto(1), monto: dinero(1), fecha: fecha(1), se_paga: uno(["dinero", "cosecha"]), cosecha: texto(), vence: fecha(), condiciones: texto(), para: uno(Object.keys(PARA_QUE_FUE).filter(k => k !== "capturado")), parcela: texto(), maquina: texto(), cultivo: texto() },
+    hacer(c, x) {
+      const dice = `Se le deben ${fmt(c.monto)} a ${c.de}: ${c.concepto}, del ${fechaCorta(c.fecha)}. ${c.dio === "dinero" ? "Dio dinero: cuenta como entrado ese día." : "Dio cosas: queda también como gasto, y no es dinero que entró."}${c.se_paga === "cosecha" ? " Se le paga con cosecha." : ""}${c.vence ? ` Vence el ${fechaCorta(c.vence)}.` : ""}`;
+      const { id, ya } = x.propio("creditos", "cr"); if (ya) return { dice, ya: true };
+      const parcela = x.parcela(c.parcela), maquina = x.maquina(c.maquina), cultivo = x.cultivo(c.cultivo), no = parcela.no || maquina.no || cultivo.no; if (no) return { no };
+      const r = deudaNueva({ id, concepto: c.concepto, proveedor: c.de, monto: c.monto, fecha: c.fecha, recibido: c.dio, formaPago: c.se_paga || "dinero", cosechaComprometida: c.cosecha || "", vencimiento: c.vence || "", condiciones: c.condiciones || (c.se_paga === "cosecha" ? "Se le paga con cosecha" : ""), paraQue: c.para || (maquina.x ? "maquina" : ""), gastoParcelaId: parcela.x?.id || "", vehiculoId: maquina.x?.id || "", cultivo: cultivo.x?.nombre || "", extra: x.marca }, { proveedores: x.w.proveedores || [], egresos: x.w.egresos || [], quien: x.quien, hoy: x.hoy, nuevoId: (p) => x.deNombre("proveedores", p, c.de) });
+      if (!r.ok) return { no: r.dice };
+      const otra = vivos(x.w.creditos || []).find(y => mismaPersona(nombreDelProveedor(y, x.w.proveedores), c.de) && igual(y.monto, c.monto) && cerca(y.fecha, c.fecha, 3) && y.dePaquete?.id !== x.marca.dePaquete.id);
+      return { dice, ops: r.ops, parecida: otra ? `En Deudas ya hay ${fmt(otra.monto)} con ${c.de}: ${otra.concepto}, del ${fechaCorta(otra.fecha)}.` : "" };
+    },
+  },
+  "entregado": {
+    nombre: "Bajarle lo entregado", campos: { a: texto(1), monto: dinero() },
+    hacer(c, x) {
+      const e = entregasPorBajar({ ventas: ventasPorBascula(salidasDe(x.w.eventos || []), x.w.ingresos || []), creditos: x.w.creditos || [], proveedores: x.w.proveedores || [] }).find(y => mismaPersona(y.cliente, c.a) && y.salidas.length);
+      if (!e) return vivos(x.w.creditos || []).some(y => mismaPersona(nombreDelProveedor(y, x.w.proveedores), c.a) && vivos(y.abonos || []).some(a => a.salidaId)) ? { dice: `A ${c.a} ya se le bajó de su deuda todo lo que se le ha entregado.`, ya: true } : { no: `No hay entregas por báscula a ${c.a} que falte bajarle.` };
+      if (!e.creditos.length) return { no: `${c.a} no tiene ninguna deuda capturada a la que bajárselo.` };
+      if (c.monto && !igual(c.monto, e.total)) return { no: `A ${c.a} hay ${fmt(e.total)} por bajarle y el paquete dice ${fmt(c.monto)}: algo cambió desde que lo armé.` };
+      const queda = sumarDinero(e.saldo, -e.total);
+      return { dice: `A ${c.a} se le bajan ${fmt(e.total)} de ${e.cultivos.join(" y ").toLowerCase() || "cosecha"} que ya se le entregó (${e.salidas.length} ${e.salidas.length === 1 ? "salida" : "salidas"}). ${queda >= 0 ? `Se le quedan debiendo ${fmt(queda)}.` : `Se le habrán entregado ${fmt(-queda)} de más: falta cobrárselo.`}`, ops: bajarDeLasDeudas(e, { quien: x.quien }).map(item => ({ tipo: "upd", sec: "creditos", item })) };
+    },
+  },
+  "abono": {
+    nombre: "Abono a una deuda", campos: { a: texto(1), monto: dinero(1), fecha: fecha(1), de: texto(), nota: texto() },
+    hacer(c, x) {
+      const suyas = vivos(x.w.creditos || []).filter(y => mismaPersona(nombreDelProveedor(y, x.w.proveedores), c.a) && (!c.de || llano(y.concepto) === llano(c.de))), id = `ab-${x.huella}`;
+      const dice = `Se le abonaron ${fmt(c.monto)} a ${c.a} el ${fechaCorta(c.fecha)}. Es dinero que salió ese día.`; if (suyas.some(y => vivos(y.abonos || []).some(a => a.id === id || a.id.startsWith(`${id}-v`)))) return { dice, ya: true };
+      const d = suyas.filter(y => saldoCredito(y).saldo > 0).sort((p, q) => String(p.fecha).localeCompare(String(q.fecha)))[0]; if (!d) return { no: `${c.a} no tiene ninguna deuda${c.de ? ` que diga "${c.de}"` : ""} por pagar.` };
+      const { saldo } = saldoCredito(d); if (c.monto > saldo + 0.004) return { no: `De "${d.concepto}" se le deben ${fmt(saldo)} a ${c.a} y el abono es de ${fmt(c.monto)}.` };
+      const v = (d.abonos || []).filter(a => a.id === id || a.id.startsWith(`${id}-v`)).length, r = abonarDeuda(d, { id: v ? `${id}-v${v + 1}` : id, monto: c.monto, fecha: c.fecha, nota: c.nota, quien: x.quien, extra: x.marca }); if (!r.ok) return { no: r.dice };
+      const otro = vivos(d.abonos || []).find(a => igual(a.monto, c.monto) && cerca(a.fecha, c.fecha, 3));
+      return { dice: `${dice} Deuda: ${d.concepto}; quedan ${fmt(sumarDinero(saldo, -c.monto))}.`, ops: [{ tipo: "upd", sec: "creditos", item: r.credito }], parecida: otro ? `Ya hay un abono de ${fmt(otro.monto)} del ${fechaCorta(otro.fecha)}.` : "" };
+    },
+  },
+  "gasto": {
+    nombre: "Gasto", campos: { concepto: texto(1), monto: dinero(1), fecha: fecha(1), categoria: uno(deLista(CATEGORIAS_DE_EGRESO), 1), proveedor: texto(), pago: uno({ ...COMO_PAGO, fiado: "credito" }), vence: fecha(), parcela: texto(), maquina: texto(), cultivo: texto(), destino: uno(Object.keys(DESTINOS_DE_INSUMO)) },
+    hacer(c, x) {
+      const parcela = x.parcela(c.parcela), maquina = x.maquina(c.maquina), cultivo = x.cultivo(c.cultivo), no = parcela.no || maquina.no || cultivo.no; if (no) return { no };
+      if (parcela.x && maquina.x) return { no: "Un gasto va a una parcela o a una máquina, no a las dos." };
+      const fiado = c.pago === "credito", para = maquina.x ? ` para ${maquina.x.nombre}` : parcela.x ? ` para ${parcela.x.nombre}` : "";
+      const dice = `Gasto de ${fmt(c.monto)}: ${c.concepto}${para}, del ${fechaCorta(c.fecha)}${c.proveedor ? `, con ${c.proveedor}` : ""}.${fiado ? ` No salió dinero: se queda a deber${c.vence ? ` y vence el ${fechaCorta(c.vence)}` : ""}.` : ""}`;
+      const { id, ya } = x.propio("egresos", "eg"); if (ya) return { dice, ya: true }; if (c.fecha > x.hoy) return { no: "Ese día todavía no ha llegado." };
+      const egreso = { id, fecha: c.fecha, concepto: c.concepto, categoria: c.categoria, monto: c.monto, proveedor: c.proveedor || "", metodo: c.pago || "", parcelaId: parcela.x?.id || null, vehiculoId: maquina.x?.id || null, ...(c.categoria === "insumos" && c.destino ? { destinoInsumo: c.destino } : {}), ...(cultivo.x ? { cultivo: cultivo.x.nombre } : {}), registradoPor: x.autor, ...x.marca };
+      const repe = posibleDuplicado({ id, fecha: c.fecha, monto: c.monto }, x.w).filter(d => !x.esDeEste(d.id)), parecida = repe.length ? comoEse(repe[0]) : "";
+      if (!fiado) return { dice, ops: [{ tipo: "add", sec: "egresos", item: egreso }], parecida };
+      const r = gastoFiado(egreso, { proveedores: x.w.proveedores || [], quien: x.quien, hoy: x.hoy, vencimiento: c.vence || "", extra: x.marca, nuevoId: (p) => (p === "cr" ? `cr-${id}` : x.deNombre("proveedores", p, c.proveedor)) });
+      return r.ok ? { dice, ops: r.ops, parecida } : { no: r.dice };
+    },
+  },
+  "ingreso": {
+    nombre: "Ingreso", campos: { concepto: texto(1), monto: dinero(1), fecha: fecha(1), categoria: uno(deLista(CATEGORIAS_DE_INGRESO), 1), cliente: texto(), pago: uno(COMO_PAGO), parcela: texto(), cultivo: texto(), cantidad: numero(), unidad: texto() },
+    hacer(c, x) {
+      const parcela = x.parcela(c.parcela), cultivo = x.cultivo(c.cultivo), no = parcela.no || cultivo.no; if (no) return { no };
+      const dice = `Entraron ${fmt(c.monto)}: ${c.concepto}, el ${fechaCorta(c.fecha)}${c.cliente ? `, de ${c.cliente}` : ""}.`, { id, ya } = x.propio("ingresos", "ing"); if (ya) return { dice, ya: true }; if (c.fecha > x.hoy) return { no: "Ese día todavía no ha llegado." };
+      const g = { id, fecha: c.fecha, concepto: c.concepto, categoria: c.categoria, parcelaId: parcela.x?.id || "", cultivo: cultivo.x?.nombre || parcela.x?.cultivo || "", monto: c.monto, montoBruto: c.monto, costoVenta: 0, conceptoCostoVenta: "", cantidad: c.cantidad || 0, unidad: c.unidad || "", cliente: c.cliente || "", metodo: c.pago || "", cosechaCantidad: c.categoria === "venta_cosecha" && parcela.x ? c.cantidad || 0 : 0, registradoPor: x.autor, ...x.marca };
+      const otro = vivos(x.w.ingresos || []).find(y => !x.esDeEste(y.id) && igual(y.monto, c.monto) && cerca(y.fecha, c.fecha, 3)), doble = quizaYaContado(g, { salidas: salidasDe(x.w.eventos || []), bodega: x.w.conLaBodega, ingresos: x.w.ingresos || [] })[0];
+      return { dice, ops: [{ tipo: "add", sec: "ingresos", item: g }], parecida: otro ? comoEse({ donde: "un ingreso", fecha: otro.fecha, que: otro.concepto }) : doble ? `Es la misma cantidad que ${doble.dice}: puede ser el mismo dinero.` : "" };
+    },
+  },
+  "caja de la raya": {
+    nombre: "Dinero de la caja de la raya", campos: { dice: texto(1), monto: dinero(1), fecha: fecha(1), fue: uno(Object.keys(QUE_ENTRO), 1), cultivo: texto() },
+    hacer(c, x) {
+      const cultivo = x.cultivo(c.cultivo); if (cultivo.no) return { no: cultivo.no };
+      const caja = x.w.cajaRaya || {}, dichas = loDichoDeLaCaja(x.w.eventos || []), es = (y) => llano(y.concepto ?? y.escrito) === llano(c.dice) && igual(y.monto, c.monto);
+      const r = [...(caja.otras || []), ...(caja.porDecir || [])].find(y => es(y) && !y.sinLado && y.fecha === c.fecha), dicha = r ? dichas.get(r.llave) : [...dichas.values()].find(es);
+      const fue = c.fue === "venta" ? `fue una venta${cultivo.x ? ` de ${cultivo.x.nombre}` : ""}` : c.fue === "fondo" ? "era dinero del rancho o de la familia, no un ingreso" : "era de un préstamo, no un ingreso";
+      const dice = `"${r?.concepto || c.dice}" por ${fmt(c.monto)}, de la raya del ${fechaCorta(c.fecha)}: ${fue}.`; if (dicha && dicha.que === c.fue && llano(dicha.cultivo) === llano(cultivo.x?.nombre)) return { dice, ya: true };
+      if (!r) return { no: `En las rayas no hay un renglón que diga "${c.dice}" por ${fmt(c.monto)} el ${fechaCorta(c.fecha)}.` };
+      const id = x.libre("eventos", T_CAJA_RAYA_DICHA), e = decirQueEntro({ renglon: r, que: c.fue, cultivo: cultivo.x?.nombre || "", quien: x.quien, cuando: x.cuando, fecha: x.hoy }); if (!e.ok) return { no: e.dice };
+      return { dice, ops: [x.evento(e.evento, id)], avisos: dicha ? [`Hoy está dicho que fue otra cosa (${QUE_ENTRO[dicha.que]}); vale lo último que se diga.`] : [] };
+    },
+  },
+  "nombre de la raya": {
+    nombre: "Quién es un nombre de la raya", campos: { nombre: texto(1), es: texto(1) },
+    hacer(c, x) {
+      const k = llaveDeNombre(c.nombre), deRaya = (x.w.actividadesContables || []).filter(a => a._deRaya && llaveDeNombre(a.trabajadorNombre) === k), dias = deRaya.map(a => a.fecha).sort(), semanas = new Set(deRaya.map(a => a._deRaya.semana?.hasta || a.fecha)).size, yaDicho = personasDeRayaLigadas(x.w.eventos || []), hoy = yaDicho.get(k), deQuien = (id) => (x.w.trabajadores || []).find(t => t.id === id)?.nombre || "alguien";
+      const seFue = /^ya no (trabaja|esta)/.test(llano(c.es)), q = seFue ? null : x.persona(c.es); if (q?.no) return { no: q.no };
+      if (!semanas && !hoy) return { no: `En las rayas no sale nadie que se llame "${c.nombre}".` };
+      const dice = seFue ? `${k} se da de alta como alguien que ya no trabaja aquí, con su historial (${semanas} ${semanas === 1 ? "semana" : "semanas"}).` : `En la raya, ${k} es ${q.x.nombre}.`;
+      if (hoy && (seFue ? (x.w.trabajadores || []).find(t => t.id === hoy.trabajadorId)?.deRaya : hoy.trabajadorId === q.x.id)) return { dice, ya: true };
+      const id = x.libre("eventos", T_PERSONA_RAYA), ops = []; let trabajadorId = q?.x.id, gente = x.w.trabajadores || [];
+      if (seFue) { const t = { ...altaDeQuienYaNoTrabaja({ nombre: c.nombre, desde: dias[0], hasta: dias[dias.length - 1], id: x.libre("trabajadores", "tr") }), ...x.marca }; ops.push({ tipo: "add", sec: "trabajadores", item: t }); gente = [...gente, t]; trabajadorId = t.id; }
+      const r = ligarPersonaDeRaya({ nombre: c.nombre, trabajadorId, trabajadores: gente, quien: x.quien, cuando: x.cuando, fecha: x.hoy }); if (!r.ok) return { no: r.dice };
+      const junto = new Map([...yaDicho, [k, { trabajadorId }]]), encima = nombresEncimados({ historial: semanasPorNombre(x.w.actividadesContables || []), ligadas: junto }).filter(y => y.nombres.includes(k));
+      return { dice, ops: [...ops, x.evento(r.evento, id)], avisos: [...(hoy ? [`Hoy está dicho que es ${deQuien(hoy.trabajadorId)}; vale lo último que se diga.`] : []), ...encima.map(y => `Ojo: ${deQuien(trabajadorId)} también es ${y.nombres.find(m => m !== k)}, y los dos cobran las mismas semanas: uno de los dos no es.`)] };
+    },
+  },
+  "lo que debia": {
+    nombre: "Lo que un trabajador ya debía", campos: { persona: texto(1), monto: dinero(1), al: fecha(1), responde: texto(1), abono: dinero(), nota: texto() },
+    hacer(c, x) {
+      const q = x.persona(c.persona); if (q.no) return { no: q.no };
+      const dice = `${q.x.nombre} ya debía ${fmt(c.monto)} al ${fechaCorta(c.al)}${c.abono ? `, con abonos de ${fmt(c.abono)} por semana` : ""}. Responde por esa cifra: ${c.responde}.`, { id, ya } = x.propio("eventos", T_SALDO_INICIAL); if (ya) return { dice, ya: true };
+      const r = saldoInicialDePrestamo({ permitido: x.permitido(T_SALDO_INICIAL), eventos: x.w.eventos || [], trabajador: q.x, monto: c.monto, fechaCorte: c.al, responsable: c.responde, abonoSemanal: c.abono ?? null, nota: c.nota || "", quien: x.quien, cuando: x.cuando, fecha: x.hoy });
+      return r.ok ? { dice, ops: [x.evento(r.evento, id)] } : { no: r.dice };
+    },
+  },
+  "siembra": {
+    nombre: "Siembra", campos: { parcela: texto(1), cultivo: texto(1), fecha: fecha(1), hectareas: numero(), cosecha: fecha(), notas: texto() },
+    hacer(c, x) {
+      const p = x.parcela(c.parcela), cu = x.cultivo(c.cultivo); if (p.no || cu.no) return { no: p.no || cu.no };
+      const dice = `${cu.x.nombre} en ${p.x.nombre}, sembrado el ${fechaCorta(c.fecha)}${c.hectareas ? `, ${c.hectareas} hectáreas` : ""}${c.cosecha ? `; se acabó de cosechar el ${fechaCorta(c.cosecha)}` : ""}.`, { id, ya } = x.propio("siembras", "si"); if (ya) return { dice, ya: true };
+      if (c.cosecha && c.cosecha < c.fecha) return { no: "La cosecha no puede ser antes de la siembra." }; if (c.fecha > x.hoy) return { no: "Ese día todavía no ha llegado: lo que se va a sembrar se planea en el Calendario." };
+      const s = { ...siembraNueva({ id, parcelaId: p.x.id, cultivo: cu.x, fechaSiembra: c.fecha, superficie: c.hectareas || 0, notas: c.notas || "", quien: x.quien }), ...(c.cosecha ? { fechaCosechaReal: c.cosecha, estado: "cosechada" } : {}), ...x.marca };
+      const suyas = (x.w.siembras || []).filter(y => y.parcelaId === p.x.id && !y.cancelado && y.estado !== "cancelada"), otra = suyas.find(y => llano(y.cultivoNombre) === llano(cu.x.nombre) && cerca(y.fechaSiembra, c.fecha, 60)), encima = siembrasEn(suyas, p.x.id, c.fecha).filter(y => y !== otra);
+      return { dice, ops: [{ tipo: "add", sec: "siembras", item: s }], parecida: otra ? `En el Calendario ya hay ${otra.cultivoNombre} en ${p.x.nombre} desde el ${fechaCorta(otra.fechaSiembra)}.` : "", avisos: encima.map(y => `Ese día la parcela todavía tenía ${y.cultivoNombre} (desde el ${fechaCorta(y.fechaSiembra)}): quedarían los dos.`) };
+    },
+  },
+  "hectareas": {
+    nombre: "Hectáreas de una parcela", campos: { parcela: texto(1), hectareas: numero(1) },
+    hacer(c, x) {
+      const p = x.parcela(c.parcela); if (p.no) return { no: p.no }; if (!(c.hectareas > 0)) return { no: "Las hectáreas son un número mayor que cero." };
+      const hoy = Number(p.x.hectareas) || 0, dice = `${p.x.nombre} mide ${c.hectareas} hectáreas${hoy && !igual(hoy, c.hectareas) ? ` (hoy la app tiene ${hoy})` : ""}.`;
+      return igual(hoy, c.hectareas) ? { dice, ya: true } : { dice, ops: [{ tipo: "upd", sec: "parcelas", item: { ...p.x, hectareas: Math.round(c.hectareas * 1000) / 1000, superficieAntes: p.x.hectareas ?? null } }] };
+    },
+  },
+  "maquina": {
+    nombre: "Máquina o vehículo", campos: { nombre: texto(1), tipo: uno(Object.keys(TIPOS_DE_MAQUINA), 1), por_hora: numero(), valor: dinero(), compra: dinero(), ano: numero(), depreciacion: dinero(), datos: texto() },
+    hacer(c, x) {
+      const dice = `${c.nombre}: ${TIPOS_DE_MAQUINA[c.tipo].toLowerCase()}${c.valor ? `, reponerla cuesta ${fmt(c.valor)}` : ""}${c.por_hora ? `, se le cargan ${fmt(c.por_hora)} por hora a la parcela` : ""}.`, { id, ya } = x.propio("maquinaria", "m"); if (ya) return { dice, ya: true };
+      if (x.maquina(c.nombre).x) return { dice: `${dice} Ya está dada de alta: lo demás se corrige en Maquinaria y vehículos.`, ya: true };
+      const r = revisarMaquina({ nombre: c.nombre, costo_hora: c.por_hora || 0 }, x.w.maquinaria || []); if (!r.ok) return { no: r.dice };
+      return { dice, ops: [{ tipo: "add", sec: "maquinaria", item: { id, cap_tanque: 0, nombre: r.nombre, tipo: c.tipo, emoji: EMOJI_DE_MAQUINA[c.tipo] || "🔧", valor_reposicion: c.valor || null, valor_compra: c.compra || null, ano_compra: c.ano || null, depreciacion_mes: c.depreciacion || 0, costo_hora: c.por_hora || 0, datosFisicos: c.datos || "", ...x.marca } }] };
+    },
+  },
+  "entro a trabajar": {
+    nombre: "Fecha de ingreso de una persona", campos: { persona: texto(1), fecha: fecha(1) },
+    hacer(c, x) {
+      const q = x.persona(c.persona); if (q.no) return { no: q.no }; if (c.fecha > x.hoy) return { no: "Ese día todavía no ha llegado." };
+      const hoy = q.x.fechaIngreso || "", dice = `${q.x.nombre} trabaja aquí desde el ${fechaCorta(c.fecha)}${hoy && hoy !== c.fecha ? ` (hoy su ficha dice ${fechaCorta(hoy)})` : ""}. De eso salen su aguinaldo y sus vacaciones.`;
+      return hoy === c.fecha ? { dice, ya: true } : { dice, ops: [{ tipo: "upd", sec: "trabajadores", item: { ...q.x, fechaIngreso: c.fecha } }] };
+    },
+  },
+  "cancelar": {
+    nombre: "Cancelar", campos: { que: uno({ gasto: "egresos", ingreso: "ingresos", deuda: "creditos", registro: "eventos" }, 1), id: texto(1), monto: dinero(), motivo: texto(1) },
+    hacer(c, x) {
+      const r = (x.w[c.que] || []).find(y => y.id === c.id), que = { egresos: "gasto", ingresos: "ingreso", creditos: "deuda", eventos: "registro" }[c.que]; if (!r) return { no: `No hay un ${que} con ese identificador.`.replace("un deuda", "una deuda") };
+      const monto = Number(c.que === "eventos" ? r.datos?.monto : r.monto) || 0, nombre = c.que === "eventos" ? nombreDeHecho(r.tipo) : r.concepto || "", el = que === "deuda" ? "la deuda" : `el ${que}`;
+      const dice = `Se cancela ${el}${monto ? ` de ${fmt(monto)}` : ""} del ${fechaCorta(r.fecha)}: ${nombre}. Motivo: ${c.motivo}. No se borra: queda tachado.`;
+      if (monto && !igual(monto, c.monto)) return { no: `${el.charAt(0).toUpperCase()}${el.slice(1)} es de ${fmt(monto)} y el paquete dice ${fmt(c.monto || 0)}: no se cancela sin estar seguros de que es ése.` };
+      if (c.que === "eventos") { if (!estaVigente(r)) return { dice, ya: true }; const k = cancelarEvento(r, { motivo: c.motivo, quien: x.quien, cuando: x.cuando }); return k.ok ? { dice, ops: [{ tipo: "upd", sec: "eventos", item: k.evento }] } : { no: k.dice }; }
+      if (estaCancelado(r)) return { dice, ya: true };
+      const deQuien = { quien: x.quien.nombre || "—", cuando: x.cuando };
+      return { dice, ops: [{ tipo: "upd", sec: c.que, item: marcarCancelado(r, { motivo: c.motivo, ...deQuien }) }, ...loQueVaConEl(c.que, r, x.w).map(y => ({ tipo: "upd", sec: y.sec, item: marcarCancelado(y.registro, { motivo: motivoPorLaOtra(c.que, c.motivo), ...deQuien }) }))] };
+    },
+  },
+  "nota": {
+    nombre: "Nota", campos: { texto: texto(1), fecha: fecha(), parcela: texto() },
+    hacer(c, x) {
+      const p = x.parcela(c.parcela); if (p.no) return { no: p.no };
+      const dice = `Nota en la bitácora${p.x ? ` de ${p.x.nombre}` : ""}: ${c.texto}`, { id, ya } = x.propio("bitacora", "b"); if (ya) return { dice, ya: true };
+      return { dice, ops: [{ tipo: "add", sec: "bitacora", item: { id, fecha: c.fecha || x.hoy, tipo: "observacion", texto: c.texto, parcelaId: p.x?.id || "", cultivoNombre: p.x?.cultivo || "", creadaEn: Date.parse(x.cuando), creadaPor: { id: x.quien.id, nombre: x.quien.nombre || "", rol: x.quien.rol }, registradoPor: x.autor, ...x.marca } }] };
+    },
+  },
+  "regla": {
+    nombre: "Regla del rancho", campos: { regla: texto(1), vale: texto(1) },
+    hacer(c, x) {
+      const def = AJUSTES[c.regla]; if (!def) return { no: `No hay una regla que se llame "${c.regla}".` };
+      const hoy = ajusteVigente(x.w.eventos || [], c.regla).valor, comoSeDice = (v) => def.opciones?.[v] || String(v ?? "sin decir"), dice = `${def.nombre}: ${comoSeDice(c.vale)}${String(hoy) !== c.vale ? ` (hoy: ${comoSeDice(hoy)})` : ""}.`; if (String(hoy) === c.vale) return { dice, ya: true };
+      const r = cambiarAjuste({ permitido: x.permitido(TIPO_AJUSTE), clave: c.regla, valor: c.vale, quien: x.quien, cuando: x.cuando, fecha: x.hoy }); if (!r.ok) return { no: r.dice };
+      return { dice, ops: [x.evento(r.evento, x.libre("eventos", TIPO_AJUSTE))] };
+    },
+  },
+};

@@ -11,6 +11,7 @@
 // ============================================================
 
 import { leerCredencial } from "./checador.js";
+import { sha256Hex } from "./archivos.js";
 
 export const ROLES_DIRECCION = ["admin", "dueno", "finanzas"];
 
@@ -268,3 +269,12 @@ export function puertaDeAsistencia(vinculo) {
   // `soloDe`: el teléfono propio de UNA persona (src/gps.js): ahí sólo ella checa, con su ubicación.
   return { ok: true, quien: { id: vinculo.cuentaId, nombre: vinculo.nombre || "Encargado", rol: "encargado" }, soloDe: vinculo.soloDe || null };
 }
+
+// ── Lo que Claude le da a Luis para meter (Luis, 24 dic: «pero sólo para mí, ¿eh? Nadie más puede verlo») ────
+// Una sola cuenta abre esa pantalla (src/pantallas/LoDeClaude.jsx). No es un perfil ni un permiso: otro superadministrador
+// tampoco la ve, y viendo la app como otro perfil no sale. Aquí va la HUELLA de la cuenta, no quién es. No da permisos nuevos:
+// lo que mete lo valida la base como cualquier captura suya, y queda a su nombre.
+export const PAGINA_DE_PAQUETES = "lo-de-claude";
+export const huellaDeCuenta = (id) => sha256Hex(new TextEncoder().encode(`agrogestion:lo-de-claude:${id}`));
+export const CUENTAS_CON_PAQUETES = ["47f3bef810ec72f5fe74d588acdaa8999b60746d8faf3d9987040a18e50cec7e"];
+export const puedeMeterPaquetes = (sesion, cuentas = CUENTAS_CON_PAQUETES) => !!(sesion?.cuenta && sesion.superadmin && !sesion.vista && sesion.id) && cuentas.includes(huellaDeCuenta(sesion.id));

@@ -59,13 +59,18 @@ with sync_playwright() as p:
     # ── Crédito recibido ──
     f0 = A.evaluate(FLUJO)
     A.locator(".tab-pill", has_text="Créditos").click(); A.wait_for_timeout(300); A.locator(".top-bar button", has_text="+").click(); A.wait_for_timeout(300)
-    A.get_by_role("button", name="Registrar crédito").click(); A.wait_for_timeout(300)
-    caso("un crédito sin proveedor ni monto no se guarda", len(A.evaluate(CRED)) == 0)
-    campo(A, "Proveedor / Acreedor").select_option(pv[0]["id"]); campo(A, "Concepto").fill("FERTILIZANTE A CREDITO"); campo(A, "Monto del crédito").fill("10000")
-    A.get_by_role("button", name="90 d").click(); A.get_by_role("button", name="Registrar crédito").click(); A.wait_for_timeout(600)
-    cr = A.evaluate(CRED); t = plano(A.locator("body").inner_text()); f1 = A.evaluate(FLUJO)
-    caso("el crédito de $10,000 queda con vencimiento a 90 días y la deuda total dice $10,000", len(cr) == 1 and cr[0]["monto"] == 10000 and cr[0].get("vencimiento") and "DEUDA TOTAL PENDIENTE | $10,000" in t.upper(), t[:300])
-    caso("recibir un crédito pagadero en dinero entra al flujo como dinero recibido (+$10,000), no como venta", f1["detalle"].get("creditos") == 10000 and f1["detalle"].get("ventas") is None, f1)
+    A.get_by_role("button", name="Guardar la deuda").click(); A.wait_for_timeout(300)
+    caso("una deuda vacía no se guarda y la app dice qué le falta", len(A.evaluate(CRED)) == 0 and "Falta de qué es la deuda" in A.locator("body").inner_text(), plano(A.locator("body").inner_text())[-300:])
+    # Lo FIADO (24 dic): se debe y es gasto; el dinero no entró ni salió. Antes un fertilizante a crédito salía como dinero que entraba.
+    A.locator("#deu-prov").select_option(pv[0]["id"]); A.get_by_role("button", name="Algo fiado").click(); A.locator("#deu-para").select_option("almacen"); A.locator("#deu-conc").fill("FERTILIZANTE A CREDITO"); A.locator("#deu-monto").fill("10000")
+    A.get_by_role("button", name="90 d").click(); A.get_by_role("button", name="Guardar la deuda").click(); A.wait_for_timeout(600)
+    cr = A.evaluate(CRED); t = plano(A.locator("body").inner_text()); f1 = A.evaluate(FLUJO); eg = A.evaluate("() => window.__agroDatos.egresos || []")
+    caso("la deuda de $10,000 queda con vencimiento a 90 días y la deuda total dice $10,000", len(cr) == 1 and cr[0]["monto"] == 10000 and cr[0].get("vencimiento") and "DEUDA TOTAL PENDIENTE | $10,000" in t.upper(), t[:300])
+    caso("lo fiado deja su gasto ligado, y no es dinero que entró ni que salió", len(eg) == 1 and eg[0]["creditoId"] == cr[0]["id"] and cr[0]["egresoId"] == eg[0]["id"] and eg[0]["destinoInsumo"] == "inventario" and f1["ingresos"] == 0 and f1["egresos"] == 0, [eg, f1])
+    A.locator(".top-bar button", has_text="+").click(); A.wait_for_timeout(300)
+    A.get_by_label("Nombre del proveedor").fill("CLIENTE INVENTADO"); A.get_by_role("button", name="Dinero").first.click(); A.locator("#deu-conc").fill("ADELANTO DE COSECHA"); A.locator("#deu-monto").fill("4000"); A.get_by_role("button", name="Con cosecha").click(); A.get_by_role("button", name="Guardar la deuda").click(); A.wait_for_timeout(600)
+    f1 = A.evaluate(FLUJO); cr = A.evaluate(CRED)
+    caso("lo que dieron en dinero sí entra al flujo ese día (+$4,000), y no es venta ni deja gasto", f1["detalle"].get("creditos") == 4000 and f1["ingresos"] == 4000 and f1["detalle"].get("ventas") is None and len(A.evaluate("() => window.__agroDatos.egresos")) == 1 and cr[1]["formaPago"] == "cosecha", [f1, cr[1]])
 
     # ── Abonos ──
     A.locator(".card", has_text="FERTILIZANTE A CREDITO").first.click(); A.wait_for_timeout(400)
@@ -81,7 +86,7 @@ with sync_playwright() as p:
     caso("dos abonos en dinero ($3,000 y $2,000): el saldo baja a $5,000 y el flujo dice que salieron $5,000", len(cr["abonos"]) == 2 and "$5,000" in t and f2["detalle"].get("abonos_creditos") == 5000, [t[:300], f2])
     abonar(A, 1000, especie=True)
     cr = A.evaluate(CRED)[0]; f3 = A.evaluate(FLUJO); ing = A.evaluate("() => window.__agroDatos.ingresos || []")
-    caso("un abono en especie de $1,000 baja la deuda a $4,000, deja una venta de $1,000 y NO es dinero que sale ni que entra", len(cr["abonos"]) == 3 and len(ing) == 1 and ing[0]["monto"] == 1000 and ing[0].get("abonoId") and f3["detalle"].get("abonos_creditos") == 5000 and f3["ingresos"] == 10000, [ing[:1], f3])
+    caso("un abono en especie de $1,000 baja la deuda a $4,000, deja una venta de $1,000 y NO es dinero que sale ni que entra", len(cr["abonos"]) == 3 and len(ing) == 1 and ing[0]["monto"] == 1000 and ing[0].get("abonoId") and f3["detalle"].get("abonos_creditos") == 5000 and f3["ingresos"] == 4000, [ing[:1], f3])
 
     # ── Un abono no se borra: se cancela con motivo ──
     A.pg_antes = len(A.dialogos)
@@ -113,21 +118,37 @@ with sync_playwright() as p:
     caso("un abono capturado en Deudas ($500) también sale en el flujo de efectivo (antes no salía)", fG["detalle"].get("abonos_creditos") == 3500, fG)
     caso("y en Deudas tampoco se puede borrar un abono: sólo cancelarlo", G.get_by_label("Cancelar el abono de $500").count() == 1 and "🗑" not in G.locator("body").inner_text())
 
+    # ── Un gasto que se quedó a deber, capturado en Finanzas: nace con su deuda, y se cancelan juntos ──
+    ir(G, "contabilidad"); G.get_by_role("button", name="+ Movimiento").click(); G.wait_for_timeout(300); G.locator(".option-card", has_text="Registrar Egreso").click(); G.wait_for_timeout(300)
+    campo(G, "Concepto").fill("BALERO FIADO"); campo(G, "Monto ($)").fill("480"); G.locator("select", has=G.locator("option", has_text="Fiado")).select_option("credito"); G.wait_for_timeout(200)
+    G.get_by_role("button", name="Guardar Egreso").click(); G.wait_for_timeout(300)
+    caso("fiado sin decir a quién no se guarda", "Falta a quién se le debe" in G.locator("body").inner_text() and len(G.evaluate(CRED)) == 2, plano(G.locator("body").inner_text())[-400:])
+    campo(G, "Proveedor").fill("REFACCIONARIA INVENTADA"); G.get_by_role("button", name="Guardar Egreso").click(); G.wait_for_timeout(700); arriba = subio(G)
+    e = [x for x in G.evaluate("() => window.__agroDatos.egresos") if x["concepto"] == "BALERO FIADO"]; c = [x for x in G.evaluate(CRED) if x["concepto"] == "BALERO FIADO"]; fG = G.evaluate(FLUJO)
+    caso("el gasto fiado queda con su deuda, y no sale del flujo", len(e) == 1 and len(c) == 1 and e[0]["creditoId"] == c[0]["id"] and c[0]["monto"] == 480 and fG["egresos"] == 3500 and "como deuda con REFACCIONARIA INVENTADA" in G.locator("body").inner_text(), [e, c, fG])
+    caso("finanzas lo sube todo: no deja una ficha de proveedor que la base no le acepta", arriba and not [x for x in enNube("proveedores") if "REFACCIONARIA" in x.get("nombre", "")] and any(x["concepto"] == "BALERO FIADO" for x in enNube("creditos")), [arriba, enNube("proveedores")])
+    ir(G, "deudas"); G.locator(".card", has_text="BALERO FIADO").first.click(); G.wait_for_timeout(400); t = plano(G.locator("body").inner_text())
+    caso("la deuda dice que es algo fiado y que ya está como gasto", "Es algo fiado: está como gasto (BALERO FIADO)" in t, t[:500])
+    G.get_by_role("button", name="Cancelar crédito").click(); G.wait_for_timeout(700); e = [x for x in G.evaluate("() => window.__agroDatos.egresos") if x["concepto"] == "BALERO FIADO"][0]
+    caso("al cancelar la deuda se cancela también su gasto, y dice por qué", e.get("cancelado") and e.get("motivoCancelacion", "").startswith("Se canceló su deuda"), e)
+    subio(G); ir(G, "deudas"); G.locator(".card", has_text="FERTILIZANTE A CREDITO").first.click(); G.wait_for_timeout(400)
+
     # ── Dos aparatos, uno sin señal: ¿se pisan los abonos? ──
     A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500)
-    n0 = len([a for a in enNube("creditos")[0]["abonos"]])
+    laDe = lambda: [x for x in enNube("creditos") if x["concepto"] == "FERTILIZANTE A CREDITO"][0]
+    n0 = len(laDe()["abonos"])
     A.context.set_offline(True)
     ir(A, "proveedores"); A.locator(".card", has_text="FERTILIZANTE A CREDITO").first.click(); A.wait_for_timeout(400); abonar(A, 111)
     G.get_by_placeholder("Monto del abono").fill("222"); G.get_by_role("button", name="✓ Abonar").click(); G.wait_for_timeout(600); subio(G)
     A.context.set_offline(False); A.wait_for_timeout(1000); subio(A); A.wait_for_timeout(1500)
-    montos = sorted(a["monto"] for a in enNube("creditos")[0]["abonos"])
+    montos = sorted(a["monto"] for a in laDe()["abonos"])
     caso("DOS APARATOS — un abono capturado sin señal ($111) y otro al mismo tiempo en otro teléfono ($222) quedan LOS DOS en la nube", 111 in montos and 222 in montos and len(montos) == n0 + 2, montos)
 
     # ── Perfiles ──
     H = telefono(ENC); H.evaluate("p => window.__agroIr(p)", "deudas"); H.wait_for_timeout(600)
     caso("al encargado no se le abre Deudas ni Proveedores (que la base no le da los créditos se prueba aparte, contra la base)", "FERTILIZANTE A CREDITO" not in H.locator("body").inner_text())
     H.evaluate("p => window.__agroIr(p)", "proveedores"); H.wait_for_timeout(600)
-    caso("ni pidiendo Proveedores por su nombre", "Registrar crédito" not in H.locator("body").inner_text() and "DEUDA TOTAL" not in H.locator("body").inner_text().upper())
+    caso("ni pidiendo Proveedores por su nombre", "+ Deuda" not in H.locator("body").inner_text() and "DEUDA TOTAL" not in H.locator("body").inner_text().upper())
     # Banco, Socios y ¿Alcanza? no son del encargado (decisión de Luis, 22 nov). En la base se prueba aparte (hoja 54).
     H.evaluate("p => window.__agroIr(p)", "home"); H.wait_for_timeout(300); inicio = H.locator(".section-pad, .app").first.inner_text()
     H.locator(".bn-item", has_text="Menú").click(); H.wait_for_timeout(400); menu = plano(H.locator("body").inner_text())
@@ -139,9 +160,9 @@ with sync_playwright() as p:
         if any(x in t for x in ["Estado de cuenta", "Subir estado", "Quién puso", "Titular", "NO SÉ TU SALDO", "alcanza"]) : abiertas.append(pag)
     caso("y aunque pida esas pantallas por su nombre, no se le abren", abiertas == [], abiertas)
     D = telefono(DIR, "iPhone 13"); D.evaluate("p => window.__agroIr(p)", "proveedores"); D.wait_for_timeout(600)
-    caso("dirección (iPhone imitado) no tiene cómo registrar créditos ni abonos", D.get_by_role("button", name="Registrar crédito").count() == 0 and D.get_by_role("button", name="+ Registrar abono").count() == 0)
+    caso("dirección (iPhone imitado) no tiene cómo registrar créditos ni abonos", D.get_by_role("button", name="Guardar la deuda").count() == 0 and D.get_by_role("button", name="+ Registrar abono").count() == 0)
     A.wait_for_timeout(500); G.reload(); G.wait_for_selector("#root > *", state="attached"); G.wait_for_timeout(3500); A.reload(); A.wait_for_selector("#root > *", state="attached"); A.wait_for_timeout(3500)
-    mA = sorted(a["monto"] for a in A.evaluate(CRED)[0]["abonos"]); mG = sorted(a["monto"] for a in G.evaluate(CRED)[0]["abonos"])
+    deEsa = lambda pg: sorted(a["monto"] for a in [x for x in pg.evaluate(CRED) if x["concepto"] == "FERTILIZANTE A CREDITO"][0]["abonos"]); mA, mG = deEsa(A), deEsa(G)
     caso("y los dos teléfonos acaban viendo los mismos abonos, con el mismo saldo", mA == mG and 111 in mA and 222 in mA, [mA, mG])
     caso("la base no rechazó ningún registro por identificador ocupado", not nube.ocupados, nube.ocupados[:4])
     caso("ninguna pantalla tronó", not errs, errs[:2])

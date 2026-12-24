@@ -1,0 +1,157 @@
+// LO QUE CLAUDE LE DA A LUIS PARA METER EN LA APP (src/paquete.js, src/paqueteOperaciones.js). Datos inventados.
+// Lo que se cuida: que un texto copiado a medias no meta nada, que pegarlo dos veces no repita, que se diga todo antes de
+// guardar, y que deshacerlo deje las cuentas exactamente como estaban.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { normalizeData } from "./normalizar.js";
+import { nuevoEvento } from "./eventos.js";
+import { nuevaSalida } from "./salidas.js";
+import { resultadoDe, flujoDe } from "./cuentas.js";
+import { sumarDinero, saldoCredito, vivos } from "./calculos.js";
+import { leerPaquete, escribirPaquete, revisarPaquete, meterPaquete, deshacerPaquete, paquetesMetidos, contarleAClaude, aplicarA } from "./paquete.js";
+import { OPERACIONES_DE_PAQUETE } from "./paqueteOperaciones.js";
+
+const LUIS = { id: "u1", nombre: "Luis de Prueba", rol: "admin" }, HOY = "2026-12-24", AHORA = "2026-12-24T18:00:00.000Z";
+const paq = (...renglones) => escribirPaquete({ id: "prueba", titulo: "Una prueba", renglones });
+const G = (mas = {}) => ({ op: "gasto", concepto: "Diésel", monto: 500, fecha: "2026-12-01", categoria: "otro", ...mas });
+
+/* ════════════ EL TEXTO ════════════ */
+test("un_paquete_se_lee_aunque_se_copie_con_lo_que_lo_rodea", () => {
+  const t = paq(G(), G({ concepto: "Grúa", monto: 1200.5 })); assert.match(t, /^AGROGESTION 1 \| paquete: prueba \| titulo: Una prueba\n/); assert.match(t, /\nFIN \| renglones: 2 \| suma: 1700\.50 \| huella: [0-9a-f]{8}$/);
+  const l = leerPaquete(`Aquí está, Luis:\r\n\r\n\`\`\`\r\n${t.replace(/\n/g, "\r\n").replace(/ \| /g, "\u00a0| ")}\r\n\`\`\`\r\nMe dices si quedó.`); assert.equal(l.ok, true, l.dice);
+  assert.deepEqual([l.id, l.titulo, l.suma, l.aviso], ["prueba", "Una prueba", 1700.5, ""]); assert.deepEqual(l.renglones.map(r => [r.n, r.op, r.campos.concepto, r.campos.monto]), [[1, "gasto", "Diésel", 500], [2, "gasto", "Grúa", 1200.5]]);
+  assert.match(leerPaquete("hola").dice, /no trae un paquete/); assert.match(leerPaquete("").dice, /Pega/);
+});
+
+test("si_se_copio_a_medias_no_se_mete_nada_y_dice_que_falta", () => {
+  const t = paq(G(), G({ concepto: "Grúa", monto: 1200 }), G({ concepto: "Llanta", monto: 800 })), lineas = t.split("\n");
+  assert.match(leerPaquete(lineas.slice(0, 3).join("\n")).dice, /no llegó hasta el final/); assert.match(leerPaquete([lineas[0], lineas[1], lineas[3], lineas[4]].join("\n")).dice, /trae 2 renglones y son 3/);
+  assert.match(leerPaquete(t.replace("monto: 1200", "monto: 120")).dice, /suma \$1,420 y debe sumar \$2,500/); assert.match(leerPaquete(t.replace("AGROGESTION 1", "AGROGESTION 9")).dice, /versión más nueva/);
+});
+
+test("si_alguien_le_cambio_algo_al_texto_se_avisa_antes_de_meterlo", () => {
+  const l = leerPaquete(paq(G()).replace("Diésel", "Diésel del tractor")); assert.equal(l.ok, true); assert.match(l.aviso, /no es exactamente el que te di/);
+});
+
+test("lo_que_la_app_no_conoce_se_dice_en_su_renglon_y_no_se_tira_callado", () => {
+  const mal = (r) => leerPaquete(paq(r)).renglones[0].mal;
+  assert.match(mal({ op: "pagarle a todos", monto: 5 }), /no sabe hacer/); assert.match(mal(G({ kilometraje: "20" })), /no conoce "kilometraje"/); assert.match(mal(G({ concepto: "" })), /Falta "concepto"/);
+  assert.match(mal(G({ fecha: "2026-13-40" })), /"fecha" no es una fecha/); assert.match(mal(G({ monto: "mucho" })), /"monto" no es una cantidad/); assert.match(mal(G({ categoria: "zapatos" })), /"categoria" tiene que ser/);
+  const l = leerPaquete(paq(G()).replace("| monto: 500", "| monto: 500 | monto: 500").replace("suma: 500.00", "suma: 500.00")); assert.match(l.renglones[0].mal, /dos veces "monto"/);
+  assert.equal(leerPaquete(paq(G({ monto: "$1,250.50", fecha: "01/12/2026" }))).renglones[0].campos.fecha, "2026-12-01", "y se entiende como se escribe aquí"); assert.equal(leerPaquete(paq(G({ monto: "$1,250.50" }))).suma, 1250.5);
+});
+
+test("cada_operacion_dice_su_nombre_y_sus_campos_y_ninguna_pide_un_dato_que_no_lee", () => {
+  for (const [k, o] of Object.entries(OPERACIONES_DE_PAQUETE)) { assert.ok(o.nombre && typeof o.hacer === "function" && Object.keys(o.campos).length, k); assert.equal(k, k.toLowerCase()); const f = String(o.hacer); for (const c of Object.keys(o.campos)) assert.ok(f.includes(`c.${c}`) || f.includes("...c"), `${k}: el campo ${c} no se usa`); }
+});
+
+/* ════════════ UN RANCHO CHICO DONDE METERLOS ════════════ */
+let k = 0; const ev = (tipo, fecha, datos) => nuevoEvento({ tipo, cuando: `${fecha}T18:00:00.000Z`, fecha, quien: LUIS, azar: (++k) / 1e6, datos });
+const HOJA = { documento: "raya inventada.xlsx", hoja: "SEMANA 46", semana: { desde: "2026-11-09", hasta: "2026-11-14" } };
+const RAYA = ev("historico_lote", "2026-11-20", { docId: "d1", documento: HOJA.documento, renglones: [
+  { ...HOJA, clase: "caja_raya", renglon: 50, fecha: "2026-11-14", llave: "c:1", lado: "entrada", importe: 6200, concepto: "DE TOMATILLOS", monto: null },
+  { ...HOJA, clase: "raya", renglon: 5, fecha: "2026-11-09", dia: "LUNES", llave: "r:5", actividad: "A16", ubicacion: "SF4", claves: ["A16", "SF4"], escrito: { actividad: "A16", ubicacion: "SF4" }, contraparte: "PEDRO INVENTADO", nombre: "PEDRO INVENTADO", monto: null, observacion: "" },
+  { ...HOJA, clase: "raya_pago", renglon: 5, fecha: "2026-11-14", llave: "p:5", contraparte: "PEDRO INVENTADO", monto: 2000, abono: 0 } ] });
+const SALIO = nuevaSalida({ datos: { cultivo: "Chile mirasol", parcelaId: "p1", cliente: "Cliente Inventado", contraAdelanto: true, pesadas: [{ neto: 1000 }], categorias: [{ categoria: "Primera", kg: 1000, precioKg: 90 }] }, quien: LUIS, cuando: "2026-11-10T18:00:00.000Z", fecha: "2026-11-10", id: "salida_bascula-hoja-x" }).evento;
+const RANCHO = { ranchos: [{ id: "r1", nombre: "Rancho Uno" }, { id: "r2", nombre: "Rancho Dos" }], parcelas: [{ id: "p1", nombre: "San Felipe 4", ranchoId: "r1", hectareas: 5, cultivo: "Ajo" }, { id: "p2", nombre: "Naranjo", ranchoId: "r1" }, { id: "p3", nombre: "Naranjo", ranchoId: "r2" }],
+  trabajadores: [{ id: "t1", nombre: "Pedro", sueldo_dia: 400, activo: true, modalidadPago: "destajo", sinPrestaciones: true }, { id: "t2", nombre: "Juan Uno", sueldo_dia: 400, activo: true }], cultivos: [{ id: "c1", nombre: "Chile mirasol", duracionDias: 150 }, { id: "c2", nombre: "Tomatillo", duracionDias: 90 }],
+  maquinaria: [{ id: "m1", nombre: "Tractor azul" }], proveedores: [{ id: "pv1", nombre: "Refaccionaria Inventada" }], eventos: [RAYA, SALIO], egresos: [{ id: "eg9", fecha: "2026-11-01", concepto: "Prueba", monto: 4800, categoria: "otro", metodo: "efectivo" }] };
+const crudo = () => structuredClone(RANCHO), ver = (c) => normalizeData(structuredClone(c));
+const cuentas = (c) => { const d = ver(c), r = resultadoDe(d), f = flujoDe(d); return { vende: r.ingresos, cuesta: r.egresos, entra: f.ingresos, sale: f.egresos, debe: sumarDinero(vivos(d.creditos).map(x => saldoCredito(x).saldo)) }; };
+const ctx = (c, mas = {}) => ({ data: ver(c), quien: LUIS, hoy: HOY, cuando: AHORA, permitido: () => true, ...mas });
+// Meterlo de verdad: revisar, aplicar lo que quedó listo, y devolver los datos como quedarían.
+const mete = (c, texto, mas = {}) => { const p = leerPaquete(texto); assert.equal(p.ok, true, p.dice); const r = meterPaquete(p, ctx(c, mas)); return { ...r, datos: r.ok ? aplicarA(c, r.ops) : c }; };
+const mira = (c, texto, mas) => revisarPaquete(leerPaquete(texto), ctx(c, mas)).renglones;
+
+/* ════════════ CADA COSA QUE SE PUEDE METER ════════════ */
+// [ qué es, su renglón, lo que mueve (vende, cuesta, entra, sale, debe), lo que dice antes de guardar ]
+const COSAS = [
+  ["una deuda en dinero", { op: "deuda", de: "Cliente Inventado", dio: "dinero", concepto: "Adeudo", monto: 100000, fecha: "2026-10-30", se_paga: "cosecha" }, [0, 0, 100000, 0, 100000], /Se le deben \$100,000 a Cliente Inventado: Adeudo.*Dio dinero/],
+  ["algo que dieron fiado", { op: "deuda", de: "Cliente Inventado", dio: "cosas", concepto: "Costales", monto: 1500, fecha: "2026-10-30", se_paga: "cosecha", para: "produccion", cultivo: "Chile mirasol" }, [0, 1500, 0, 0, 1500], /Costales.*queda también como gasto/],
+  ["un gasto", { op: "gasto", concepto: "Diésel", monto: 500, fecha: "2026-12-01", categoria: "otro", pago: "efectivo" }, [0, 500, 0, 500, 0], /Gasto de \$500: Diésel/],
+  ["un gasto fiado de una máquina", { op: "gasto", concepto: "Balero", monto: 480, fecha: "2026-12-01", categoria: "refacciones", maquina: "tractor AZUL", proveedor: "refaccionaria inventada", pago: "fiado", vence: "2027-01-01" }, [0, 480, 0, 0, 480], /Balero.*Tractor azul.*se queda a deber/],
+  ["un ingreso", { op: "ingreso", concepto: "Venta de tomatillo", monto: 9000, fecha: "2026-12-02", categoria: "venta de cosecha", cultivo: "tomatillo", cliente: "Bodeguero" }, [9000, 0, 9000, 0, 0], /Entraron \$9,000: Venta de tomatillo/],
+  ["qué fue un dinero de la caja de la raya", { op: "caja de la raya", dice: "De tomatillos", monto: 6200, fecha: "2026-11-14", fue: "venta", cultivo: "Tomatillo" }, [6200, 0, 0, 0, 0], /"DE TOMATILLOS" por \$6,200.*fue una venta de Tomatillo/],
+  ["quién es un nombre de la raya", { op: "nombre de la raya", nombre: "Pedro Inventado", es: "Pedro" }, null, /PEDRO INVENTADO es Pedro/],
+  ["alguien de la raya que ya no trabaja", { op: "nombre de la raya", nombre: "Pedro Inventado", es: "ya no trabaja aquí" }, null, /se da de alta como alguien que ya no trabaja/],
+  ["lo que un trabajador ya debía", { op: "lo que debia", persona: "Juan Uno", monto: 3000, al: "2026-11-01", responde: "Luis" }, [0, 0, 0, 0, 0], /Juan Uno ya debía \$3,000/],
+  ["una siembra", { op: "siembra", parcela: "san felipe 4", cultivo: "Tomatillo", fecha: "2026-11-07", hectareas: 2 }, [0, 0, 0, 0, 0], /Tomatillo en San Felipe 4.*7 nov 2026/],
+  ["las hectáreas de una parcela", { op: "hectareas", parcela: "Naranjo — Rancho Dos", hectareas: 3.5 }, [0, 0, 0, 0, 0], /Naranjo.*3\.5 hectáreas/],
+  ["una máquina", { op: "maquina", nombre: "Trilladora vieja", tipo: "cosechadora", valor: 250000, por_hora: 0 }, [0, 0, 0, 0, 0], /Trilladora vieja/],
+  ["cuándo entró alguien a trabajar", { op: "entro a trabajar", persona: "Pedro", fecha: "2020-01-15" }, null, /Pedro trabaja aquí desde el 15 ene 2020/],
+  ["cancelar una prueba", { op: "cancelar", que: "gasto", id: "eg9", monto: 4800, motivo: "Era de prueba" }, [0, -4800, 0, -4800, 0], /Se cancela el gasto de \$4,800 del 1 nov 2026: Prueba/],
+  ["una nota", { op: "nota", texto: "Se revisó la cuenta del chile", parcela: "San Felipe 4" }, [0, 0, 0, 0, 0], /Nota en la bitácora/],
+  ["una regla del rancho", { op: "regla", regla: "descanso_cortes", vale: "aparte" }, null, /Siempre son descanso/],
+];
+for (const [que, renglon, mueve, dice] of COSAS) test(`se_mete_una_vez_se_dice_antes_y_se_deshace_completo: ${que}`, () => {
+  const antes = crudo(), t = paq(renglon), a = cuentas(antes), [r] = mira(antes, t); assert.equal(r.estado, "lista", r.dice); assert.match(r.dice, dice);
+  const m = mete(antes, t); assert.equal(m.ok, true, m.dice); const b = cuentas(m.datos); if (mueve) assert.deepEqual(Object.keys(b).map(x => sumarDinero(b[x], -a[x])), mueve);
+  assert.deepEqual(mira(m.datos, t).map(x => x.estado), ["ya"], "pegarlo otra vez no lo repite"); assert.equal(mete(m.datos, t).ok, false, "y no hay nada que meter");
+  const [h] = paquetesMetidos(ver(m.datos).eventos); assert.deepEqual([h.id, h.titulo, h.renglones, h.quien], ["prueba", "Una prueba", 1, "Luis de Prueba"]);
+  const u = deshacerPaquete(h.evento, { ...ctx(m.datos), motivo: "Me equivoqué" }); assert.equal(u.ok, true, u.dice); assert.deepEqual(u.quedan, []); const c = aplicarA(m.datos, u.ops); assert.deepEqual(cuentas(c), a, "las cuentas quedan como estaban");
+  assert.equal(paquetesMetidos(ver(c).eventos).length, 0); const [otra] = mira(c, t); assert.equal(otra.estado, "lista", "y se puede volver a meter"); const d = mete(c, t); assert.equal(d.ok, true, d.dice); assert.deepEqual(cuentas(d.datos), b);
+});
+
+test("todo_lo_que_se_mete_dice_de_que_paquete_salio_y_quien_lo_metio", () => {
+  const m = mete(crudo(), paq(G(), COSAS[0][1])), nuevos = m.ops.filter(o => o.tipo === "add" && o.sec !== "proveedores");
+  for (const o of nuevos) { const x = o.sec === "eventos" ? o.item.datos : o.item; if (o.item.tipo !== "paquete_metido") assert.deepEqual([x.dePaquete.id, typeof x.dePaquete.renglon], ["prueba", "number"]); assert.equal((o.item.quien || o.item.registradoPor).nombre, "Luis de Prueba"); }
+  const e = m.ops.find(o => o.item?.tipo === "paquete_metido").item; assert.deepEqual([e.datos.titulo, e.datos.renglones, e.datos.suma, e.datos.hechos.length], ["Una prueba", 2, 100500, nuevos.length], "queda un hecho con todo lo que se metió (también la ficha del cliente)");
+});
+
+/* ════════════ LO QUE NO SE METE SOLO ════════════ */
+test("lo_que_ya_alguien_capturo_por_su_lado_se_dice_y_solo_entra_si_luis_dice_que_es_otro", () => {
+  const c = crudo(); c.egresos.push({ id: "egX", fecha: "2026-12-02", concepto: "Combustible", monto: 500, categoria: "otro", metodo: "efectivo" });
+  const t = paq(G(), G({ concepto: "Grúa", monto: 900 })), r = mira(c, t); assert.deepEqual(r.map(x => x.estado), ["parecida", "lista"]); assert.match(r[0].porque, /Combustible/);
+  const m = mete(c, t); assert.deepEqual([m.metidos, m.datos.egresos.length], [1, 3], "sólo entra el que no se parece"); const s = mete(c, t, { con: new Set([1]) }); assert.equal(s.datos.egresos.length, 4, "si dice que es otro, entra");
+  const sin = mete(c, t, { sin: new Set([2]) }); assert.equal(sin.ok, false, "y el que se despalomea no entra"); assert.match(sin.dice, /nada/i);
+});
+
+test("un_renglon_que_no_se_puede_no_detiene_a_los_demas_y_dice_por_que", () => {
+  const r = mira(crudo(), paq({ op: "siembra", parcela: "Naranjo", cultivo: "Tomatillo", fecha: "2026-11-07" }, { op: "siembra", parcela: "Las Palmas", cultivo: "Tomatillo", fecha: "2026-11-07" }, { op: "siembra", parcela: "San Felipe 4", cultivo: "Aguacate", fecha: "2026-11-07" }, { op: "cancelar", que: "gasto", id: "eg9", monto: 48, motivo: "x" }, { op: "caja de la raya", dice: "DE NADA", monto: 1, fecha: "2026-11-14", fue: "venta" }, { op: "entregado", a: "Cliente Inventado" }, G()));
+  assert.deepEqual(r.map(x => x.estado), ["mal", "mal", "mal", "mal", "mal", "mal", "lista"]); assert.match(r[0].porque, /Hay 2 parcelas.*Rancho Uno.*Rancho Dos/); assert.match(r[1].porque, /No hay una parcela/); assert.match(r[2].porque, /No hay un cultivo/); assert.match(r[3].porque, /es de \$4,800 y el paquete dice \$48/); assert.match(r[4].porque, /no hay un renglón/i); assert.match(r[5].porque, /no tiene ninguna deuda/i);
+});
+
+test("lo_sensible_no_se_mete_sin_el_permiso_de_la_cuenta", () => {
+  const r = mira(crudo(), paq(COSAS[8][1], COSAS[15][1]), { permitido: () => false }); assert.deepEqual(r.map(x => x.estado), ["mal", "mal"]); for (const x of r) assert.match(x.porque, /permiso/i);
+});
+
+/* ════════════ UN PAQUETE COMPLETO ════════════ */
+const CHILE = [["dinero", "Adeudo", 60000, "2026-10-30"], ["dinero", "Préstamo", 50000, "2026-10-31"], ["cosas", "Costales", 1500, "2026-10-30"]].map(([dio, concepto, monto, fecha]) => ({ op: "deuda", de: "Cliente Inventado", dio, concepto, monto, fecha, se_paga: "cosecha", ...(dio === "cosas" ? { para: "produccion" } : {}) }));
+test("las_deudas_del_cliente_y_lo_que_ya_se_le_entrego_entran_en_un_solo_paquete", () => {
+  const t = paq(...CHILE, { op: "entregado", a: "Cliente Inventado", monto: 90000 }), antes = crudo(), a = cuentas(antes), r = mira(antes, t); assert.deepEqual(r.map(x => x.estado), ["lista", "lista", "lista", "lista"], r.map(x => x.porque).join()); assert.match(r[3].dice, /se le bajan \$90,000.*Se le quedan debiendo \$21,500/);
+  const m = mete(antes, t), b = cuentas(m.datos); assert.deepEqual(Object.keys(b).map(x => sumarDinero(b[x], -a[x])), [0, 1500, 110000, 0, 21500]);
+  assert.deepEqual([m.datos.proveedores.length, m.datos.creditos.length], [2, 3], "una sola ficha para el cliente"); assert.deepEqual(m.datos.creditos.map(c => saldoCredito(c).saldo).sort((x, y) => x - y), [0, 0, 21500], "lo entregado paga primero lo del 30 de octubre, y lo que falta queda en el préstamo");
+  assert.deepEqual(mira(m.datos, t).map(x => x.estado), ["ya", "ya", "ya", "ya"]);
+  const u = deshacerPaquete(paquetesMetidos(ver(m.datos).eventos)[0].evento, { ...ctx(m.datos), motivo: "No era así" }), c = aplicarA(m.datos, u.ops); assert.deepEqual(cuentas(c), a); assert.equal(c.creditos.every(x => x.cancelado && /No era así/.test(x.motivoCancelacion)), true, "el dinero no se borra: se cancela con su motivo");
+  const otra = mete(c, t); assert.equal(otra.ok, true, otra.dice); assert.deepEqual(cuentas(otra.datos), b, "y se puede meter de nuevo");
+});
+test("si_se_deja_fuera_un_renglon_los_que_dependen_de_el_se_vuelven_a_calcular", () => {
+  const t = paq(...CHILE, { op: "entregado", a: "Cliente Inventado" }), r = mira(crudo(), t, { sin: new Set([2]) }); assert.match(r[3].dice, /28,500 de más/); const cruza = paq(...CHILE, { op: "entregado", a: "Cliente Inventado", monto: 70000 }); assert.match(mira(crudo(), cruza)[3].porque, /hay \$90,000 por bajarle y el paquete dice \$70,000/);
+});
+test("al_deshacer_se_respeta_lo_que_alguien_ya_hizo_despues", () => {
+  const m = mete(crudo(), paq(CHILE[0], { op: "hectareas", parcela: "San Felipe 4", hectareas: 7 }, { op: "maquina", nombre: "Bomba nueva", tipo: "bomba" })), d = m.datos;
+  const cr = d.creditos[0]; d.creditos[0] = { ...cr, abonos: [{ id: "abX", fecha: HOY, tipo: "dinero", monto: 100 }] }; d.parcelas[0] = { ...d.parcelas[0], hectareas: 9 }; const mq = d.maquinaria.find(x => x.nombre === "Bomba nueva"); d.egresos.push({ id: "egZ", fecha: HOY, monto: 5, concepto: "Empaque", vehiculoId: mq.id, categoria: "refacciones" });
+  const u = deshacerPaquete(paquetesMetidos(ver(d).eventos)[0].evento, { ...ctx(d), motivo: "x" }), c = aplicarA(d, u.ops); assert.deepEqual([c.creditos[0].cancelado, c.parcelas[0].hectareas, c.maquinaria.length], [undefined, 9, 2]); assert.equal(u.quedan.length, 3); assert.match(u.quedan.join(" "), /ya tiene algo registrado.*alguien la cambió.*ya tiene abonos/s);
+});
+
+test("un_abono_del_paquete_baja_la_deuda_mas_vieja_y_no_puede_ser_mas_de_lo_que_se_debe", () => {
+  const c = crudo(); c.creditos = [{ id: "cr2", concepto: "Fertilizante", proveedorId: "pv1", monto: 9000, fecha: "2026-11-05", recibido: "cosas", abonos: [], estado: "activo" }, { id: "cr1", concepto: "Semilla", proveedorId: "pv1", monto: 1000, fecha: "2026-10-05", recibido: "cosas", abonos: [{ id: "x", monto: 300, fecha: "2026-11-01" }], estado: "activo" }];
+  const A = (mas) => paq({ op: "abono", a: "refaccionaria INVENTADA", monto: 700, fecha: "2026-12-10", ...mas }), a = cuentas(c), [r] = mira(c, A()); assert.match(r.dice, /Deuda: Semilla; quedan \$0/); assert.match(mira(c, A({ monto: 701 }))[0].porque, /se le deben \$700/); assert.match(mira(c, A({ de: "Fertilizante", monto: 5000 }))[0].dice, /quedan \$4,000/);
+  assert.deepEqual([mira(c, A({ monto: 300, fecha: "2026-11-02" }))[0].estado, mira(c, A({ a: "Nadie" }))[0].estado], ["parecida", "mal"]);
+  const m = mete(c, A()), d = m.datos.creditos.find(x => x.id === "cr1"); assert.deepEqual([d.estado, d.abonos.length, sumarDinero(cuentas(m.datos).sale, -a.sale)], ["pagado", 2, 700]); assert.deepEqual(mira(m.datos, A()).map(x => x.estado), ["ya"]);
+  const u = deshacerPaquete(paquetesMetidos(ver(m.datos).eventos)[0].evento, { ...ctx(m.datos), motivo: "no fue" }), v = aplicarA(m.datos, u.ops); assert.deepEqual(cuentas(v), a); assert.equal(v.creditos.find(x => x.id === "cr1").abonos.length, 2, "el abono queda tachado, no se borra"); assert.deepEqual(cuentas(mete(v, A()).datos), cuentas(m.datos));
+});
+test("cancelar_un_hecho_del_historial_se_puede_y_al_deshacer_se_dice_que_no_regresa_solo", () => {
+  const t = paq({ op: "cancelar", que: "registro", id: SALIO.id, motivo: "Se capturó de prueba" }), m = mete(crudo(), t); assert.equal(m.ok, true, m.dice); assert.equal(sumarDinero(cuentas(m.datos).vende, -cuentas(crudo()).vende), -90000); assert.deepEqual(mira(m.datos, t).map(x => x.estado), ["ya"]);
+  const u = deshacerPaquete(paquetesMetidos(ver(m.datos).eventos)[0].evento, { ...ctx(m.datos), motivo: "x" }); assert.match(u.quedan.join(), /no regresa solo/);
+  assert.match(deshacerPaquete(u.ops.at(-1).item, { ...ctx(m.datos), motivo: "x" }).dice, /ya se había deshecho/); assert.match(deshacerPaquete(m.evento, ctx(m.datos)).dice, /por qué/);
+});
+test("el_mismo_paquete_metido_en_dos_aparatos_sin_senal_es_lo_mismo_y_no_se_duplica", () => {
+  const t = paq(CHILE[0], CHILE[2], G({ pago: "fiado", proveedor: "Gasolinera Inventada" })), ids = (m) => m.ops.filter(o => o.item.tipo !== "paquete_metido").map(o => `${o.sec}|${o.item.id}`); assert.deepEqual(ids(mete(crudo(), t)), ids(mete(crudo(), t, { cuando: "2026-12-24T19:00:00.000Z" })), "los mismos identificadores, también las fichas");
+});
+test("dos_renglones_iguales_del_paquete_son_dos_cosas", () => {
+  const t = paq(G(), G()), m = mete(crudo(), t); assert.deepEqual([m.metidos, m.datos.egresos.length], [2, 3]); assert.deepEqual(mira(m.datos, t).map(x => x.estado), ["ya", "ya"]);
+});
+test("lo_que_se_le_cuenta_a_claude_dice_renglon_por_renglon_lo_que_quedo", () => {
+  const m = mete(crudo(), paq(G(), COSAS[3][1])), t = contarleAClaude(paquetesMetidos(ver(m.datos).eventos)[0]); assert.match(t, /^Metido en AgroGestión el 24 dic 2026: "Una prueba" \(prueba\), 2 de 2, \$980\.\n1\. Gasto de \$500: Diésel.*\n2\. Gasto de \$480: Balero/);
+});

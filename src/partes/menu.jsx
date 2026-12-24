@@ -182,6 +182,7 @@ export function MenuTodo({ acomodar: empiezaAcomodando, buscando = false }) {
         )}
         {dice && <div className="mn-ayuda" style={{ color: "var(--gold)" }}>{dice}</div>}
         {!q.trim() && !acomodar && <InstalarLaApp estilo={{ marginBottom: 12 }} />}
+        {!q.trim() && !acomodar && m.loDeClaude && <button className="btn-outline btn-sm" style={{ width: "100%", marginBottom: 12 }} onClick={m.loDeClaude}>Meter lo de Claude</button>}
         {!q.trim() && !acomodar && m.verComo && <div style={{ marginBottom: 12 }}><VerComoOtroPerfil {...m.verComo} /></div>}
         {quitadas.length > 0 && <div className="mn-grupo abierto mn-quitadas"><TarjetasQuitadas lista={quitadas} alPoner={ponerEnInicio} /></div>}
 

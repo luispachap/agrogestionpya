@@ -12,9 +12,11 @@
 //    costoMO    la mano de obra, el día que se trabajó, por cultivo            cargo costo · abono sueldos por pagar
 //    pago       lo que se le pagó a la gente                                   cargo sueldos por pagar · abono banco/caja
 //    prestamo   lo que se le prestó a alguien; su abono va al revés            cargo deudores · abono banco/caja
+//    credito    lo que dieron prestado, y lo que se abona a una deuda          cargo banco · abono proveedores, y al revés
 //
 //  Un pago de la raya va junto por semana y por medio, no persona por persona. Lo que no va se DICE con su importe
-//  (`fuera`): lo que tomó la bodega (pasa de una mano a otra dentro del negocio) y los créditos.
+//  (`fuera`): lo que tomó la bodega (pasa de una mano a otra dentro del negocio) y, si nadie ha dicho en qué cuenta se lleva lo que
+//  se le debe a proveedores y acreedores, los créditos. Con esa cuenta dicha, lo fiado va contra ella (24 dic; src/deudas.js).
 //  Una cuenta que nadie escribió usa la que le toca de las otras (`CUENTAS`, «si la dejas vacía»); no se inventa ninguna.
 // ════════════════════════════════════════════════════════════════════════
 import { sumarDinero, delRancho, repartirDinero } from "./calculos.js";
@@ -25,10 +27,11 @@ export const CUENTAS_NUEVAS = [
   { cuenta: "cuentaPagos", contra: "contraPagos", tCuenta: "Pagos al personal (cargo: sueldos por pagar)", tContra: "Contracuenta de los pagos (abono: banco/caja)", sinCuenta: "contraManoObra", sinContra: "contraEgresos", ayuda: "Si las dejas vacías se usan la contracuenta de mano de obra y la de egresos." },
   { cuenta: "cuentaPrestamos", contra: null, tCuenta: "Préstamos al personal (cargo: deudores)", ayuda: "Lo que se presta sale de la misma cuenta que los pagos; el abono va al revés." },
   { cuenta: "cuentaCompras", contra: null, tCuenta: "Compras para el almacén (cargo: inventario)", sinCuenta: "cuentaEgresos", ayuda: "Si la dejas vacía van a la cuenta de gastos, como hasta ahora." },
+  { cuenta: "cuentaCreditos", contra: null, tCuenta: "Lo que se debe a proveedores y acreedores", ayuda: "Lo comprado fiado, los préstamos que dieron y sus abonos. Si la dejas vacía, los créditos no van en las pólizas y lo fiado sale contra la contracuenta de egresos." },
 ];
 
-export function movimientosContables({ vendido = [], gastado = [], actividades = [], dinero = [], parcelas = [], siembras = [] } = {}, cfg = {}, { desde = "", hasta = "" } = {}) {
-  const enRango = (f) => !!f && (!desde || f >= desde) && (!hasta || f <= hasta), salen = [], fuera = new Map();
+export function movimientosContables({ vendido = [], gastado = [], actividades = [], dinero = [], fiados = [], parcelas = [], siembras = [] } = {}, cfg = {}, { desde = "", hasta = "" } = {}) {
+  const enRango = (f) => !!f && (!desde || f >= desde) && (!hasta || f <= hasta), salen = [], fuera = new Map(), esFiado = new Set(fiados.map(x => x.id)), debe = cfg.cuentaCreditos || "";
   const cuenta = (k) => cfg[k] || cfg[CUENTAS_NUEVAS.find(c => c.cuenta === k)?.sinCuenta] || "", banco = cfg.contraPagos || cfg.contraEgresos || "";
   // El centro de costos es el cultivo del ciclo que tenía la parcela ESE DÍA (src/ciclos.js), no la etiqueta de la parcela. Si
   // ese día tenía dos ciclos, el importe se parte entre los dos (en centavos, la suma exacta).
@@ -42,7 +45,7 @@ export function movimientosContables({ vendido = [], gastado = [], actividades =
 
   // Lo aplicado con producto del almacén no es otro gasto pagado: su compra ya va. Lo comprado para el almacén, a su cuenta.
   for (const e of delRancho(gastado)) { if (!enRango(e.fecha)) continue; const compra = claseDeInsumo(e) === "inventario", consumo = esConsumoDeAlmacen(e);
-    for (const x of porCultivo(e, e.monto)) pon({ fecha: e.fecha, tipo: compra ? "compra" : "egreso", concepto: e.concepto || "Egreso", monto: x.monto, cuenta: compra ? cuenta("cuentaCompras") : cfg.cuentaEgresos || "", contracuenta: consumo ? cuenta("cuentaCompras") : cfg.contraEgresos || "", cultivo: x.cultivo, referencia: e.proveedor || "" }); }
+    for (const x of porCultivo(e, e.monto)) pon({ fecha: e.fecha, tipo: compra ? "compra" : "egreso", concepto: e.concepto || "Egreso", monto: x.monto, cuenta: compra ? cuenta("cuentaCompras") : cfg.cuentaEgresos || "", contracuenta: consumo ? cuenta("cuentaCompras") : (esFiado.has(e.id) && debe) || cfg.contraEgresos || "", cultivo: x.cultivo, referencia: e.proveedor || "" }); }
   for (const g of delRancho(vendido)) { if (!enRango(g.fecha)) continue; if (g._de === "bodega") { noVa("lo que tomó la bodega del rancho", g.monto); continue; }
     for (const x of porCultivo(g, g.monto)) pon({ fecha: g.fecha, tipo: "ingreso", concepto: g.concepto || "Ingreso", monto: x.monto, cuenta: cfg.cuentaIngresos || "", contracuenta: cfg.contraIngresos || "", cultivo: x.cultivo, referencia: g.cliente || "" }); }
   for (const a of actividades) { const mo = Number(a.costoMO) || 0; if (!enRango(a.fecha) || mo <= 0) continue;
@@ -55,7 +58,8 @@ export function movimientosContables({ vendido = [], gastado = [], actividades =
   for (const m of dinero) {
     if (!enRango(m.fecha)) continue;
     if (m.clase === "compras" || (m.clase === "almacen" && m.ref?.sec === "entradas_inv")) { for (const x of porCultivo(m, m.monto)) pon({ fecha: m.fecha, tipo: "compra", concepto: m.concepto, monto: x.monto, cuenta: cuenta("cuentaCompras"), contracuenta: cfg.contraEgresos || "", cultivo: x.cultivo, referencia: m.quien || "" }); continue; }
-    if (m.grupo === "creditos") { noVa("créditos y sus abonos", m.monto); continue; }
+    if (m.grupo === "creditos" && !debe) { noVa("créditos y sus abonos", m.monto); continue; }
+    if (m.grupo === "creditos") { const entra = m.lado === "entra"; pon({ fecha: m.fecha, tipo: "credito", concepto: m.concepto, monto: m.monto, cuenta: entra ? banco : debe, contracuenta: entra ? debe : banco, referencia: m.quien || "" }); continue; }
     if (m.clase === "caja_raya_entro") { noVa("dinero que entró a la caja de la raya sin decir de qué", m.monto); continue; }
     if (m.grupo !== "nomina" && m.grupo !== "prestamos") continue;
     const tipo = m.grupo === "nomina" ? "pago" : "prestamo", alReves = tipo === "prestamo" && m.lado === "entra";
@@ -67,4 +71,4 @@ export function movimientosContables({ vendido = [], gastado = [], actividades =
   const por = {}; for (const m of salen) { const x = (por[m.tipo] ||= { n: 0, monto: 0 }); x.n++; x.monto = sumarDinero(x.monto, m.monto); }
   return { movimientos: salen.sort((a, b) => a.fecha.localeCompare(b.fecha)), por, fuera: [...fuera.values()] };
 }
-export const NOMBRE_DE_POLIZA = { ingreso: "ventas e ingresos", egreso: "gastos", compra: "compras", consumo: "insumos usados del almacén", costoMO: "mano de obra", pago: "pagos al personal", prestamo: "préstamos al personal y sus abonos" };
+export const NOMBRE_DE_POLIZA = { ingreso: "ventas e ingresos", egreso: "gastos", compra: "compras", consumo: "insumos usados del almacén", costoMO: "mano de obra", pago: "pagos al personal", prestamo: "préstamos al personal y sus abonos", credito: "créditos y sus abonos" };

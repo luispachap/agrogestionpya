@@ -9,7 +9,7 @@ import { cultivoDelCatalogo } from "../acomodoRaya.js";
 import { siembraDeRaya, naceDeLaRaya } from "../siembras.js";
 import { PANTALLAS_DE } from "../menu.js";
 import PanelOperacion from "./PanelOperacion.jsx";
-import { loQuePaso, cabezaDeParcela, cuantosPorClase, CLASES } from "../laParcela.js";
+import { loQuePaso, cabezaDeParcela, cuantosPorClase, textoDeNota, CLASES } from "../laParcela.js";
 import { AvisoReentrada } from "../piezas.jsx";
 import { fmt } from "../calculos";
 import { today, nombreSiembra, nombreDeSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal, LoQueFaltaDeLasParcelas, CiclosDelRancho } from "../piezas.jsx";
@@ -392,9 +392,9 @@ function BitacoraParcela({ data, add, del, parcelaId, session, onClose, embedded
               <span className="text-sm font-bold">{ti.emoji} {ti.label}</span>
               <span className="text-xs text-muted">{n.fecha}</span>
             </div>
-            <div className="text-sm" style={{ lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{n.texto}</div>
+            <div className="text-sm" style={{ lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{textoDeNota(n)}</div>
             <div className="flex-b" style={{ marginTop: 8 }}>
-              <span className="text-xs text-muted">{n.creadaPor?.nombre || "—"}{n.cultivoNombre ? ` · ${n.cultivoNombre}` : ""}</span>
+              <span className="text-xs text-muted">{n.creadaPor?.nombre || n.registradoPor?.nombre || "—"}{n.cultivoNombre ? ` · ${n.cultivoNombre}` : ""}</span>
               {puedeEscribir && (n.creadaPor?.id === session.id || session.role === "admin") && (
                 <button className="btn-ghost text-xs" style={{ color: "var(--red)" }} onClick={async () => { if ((await preguntar("¿Borrar esta nota?"))) del("bitacora", n.id); }}>borrar</button>
               )}

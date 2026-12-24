@@ -11,6 +11,7 @@ import { categoriasDe, netoDePesada, revisarSalida, nuevaSalida, salidasDe, esta
 import { corregirEvento, cancelarEvento } from "../eventos.js";
 import { ventasPorBascula } from "../dineroMovido.js";
 import { CobroDeSalida } from "../partes/cobros.jsx";
+import { LoQueHaDado } from "../partes/deudas.jsx";
 import { leerHojaDeEnvios, proponerParcelaDeEnvio, salidasDeLaHoja, resumenDeEnvios } from "../hojaDeEnvios.js";
 import { abrirArchivo } from "../importador.js";
 
@@ -104,7 +105,7 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
 
   /* ── El cobro de una salida: un ingreso ligado. Es dinero que entra; la venta ya contó el día que salió ── */
   const puedeCobrar = ["admin", "finanzas"].includes(session?.role);
-  const cuentaDe = useMemo(() => new Map(ventasPorBascula(salidas, data.ingresos || []).map(x => [x.salida.id, x])), [salidas, data.ingresos]);
+  const ventas = useMemo(() => ventasPorBascula(salidas, data.ingresos || []), [salidas, data.ingresos]), cuentaDe = useMemo(() => new Map(ventas.map(x => [x.salida.id, x])), [ventas]);
   const [cobroDe, setCobroDe] = useState(null);
 
   const est = estadisticaPorCategoria(salidas, { cultivo: cultivoVer || cultivosConSalida[0] || null });
@@ -193,12 +194,8 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
               {h && pa && <label className="text-xs" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}><input type="checkbox" aria-label={`Poner ${h.ha} hectáreas a ${n}`} checked={!!haSi[k]} onChange={e => setHaSi(x => ({ ...x, [k]: e.target.checked }))} />La hoja dice {h.ha} ha{parseFloat(pa.hectareas) > 0 ? ` (la app tiene ${pa.hectareas})` : " (la app no tiene hectáreas)"}: ponerlas</label>}
             </div>; })}
             {hoja.pagos.length > 0 && <div style={{ marginTop: 8 }}>
-              <div className="card-title">Lo que el cliente ha dado (no se registra aquí)</div>
-              {[...new Set(hoja.pagos.map(q => q.cliente))].map(c => { const suyos = hoja.pagos.filter(q => q.cliente === c), dado = suyos.reduce((a, q) => a + q.monto, 0), enviado = resumenDeEnvios(hoja.envios.filter(x => x.cliente === c)).importe; return <div key={c}>
-                <div className="text-sm">{c}: ha dado <b>{fmt(dado)}</b> ({suyos.map(q => `${q.concepto} ${fmt(q.monto)}`).join(" · ")}) y se le ha enviado {fmt(enviado)}.</div>
-                <label className="text-xs" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}><input type="checkbox" aria-label={`Envíos de ${c} contra lo adelantado`} checked={!!contraAdelanto[c]} onChange={e => setContraAdelanto(x => ({ ...x, [c]: e.target.checked }))} />Sus envíos son contra lo que ya había adelantado (se anota en cada salida)</label>
-              </div>; })}
-              <div className="text-xs text-muted" style={{ marginTop: 4 }}>Es dinero: los préstamos y adeudos se llevan en sus pantallas. Aquí sólo se enseña.</div>
+              <LoQueHaDado data={data} add={add} upd={upd} session={session} pagos={hoja.pagos} ventas={ventas} cultivo={cultivoHoja} enviado={(c) => resumenDeEnvios(hoja.envios.filter(x => x.cliente === c)).importe} />
+              {propuestaHoja.listas.length > 0 && [...new Set(hoja.pagos.map(q => q.cliente))].map(c => <label key={c} className="text-xs" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}><input type="checkbox" aria-label={`Envíos de ${c} contra lo adelantado`} checked={!!contraAdelanto[c]} onChange={e => setContraAdelanto(x => ({ ...x, [c]: e.target.checked }))} />Los envíos a {c} son contra lo que ya había dado (se anota en cada salida, y se le bajan a su deuda)</label>)}
             </div>}
             {propuestaHoja.yaEstan.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{propuestaHoja.yaEstan.length} envío(s) ya estaban: no se repiten.</div>}
             {propuestaHoja.sinParcela.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{propuestaHoja.sinParcela.length} envío(s) se quedan fuera hasta decir su parcela.</div>}

@@ -8,6 +8,7 @@ import { revisarArticulo } from "../almacen.js";
 import { Ic } from "../icons.jsx";
 import { fmt, formatearTelefonoMX } from "../calculos";
 import { today, quienDe } from "../piezas.jsx";
+import { opsDelGasto, OpcionFiado, SiEsFiado, puedeFiado } from "../partes/deudas.jsx";
 
 // Arma el mensaje de WhatsApp para COTIZAR una solicitud de compra.
 // Si se pasa un proveedor con teléfono, va directo a él; si no, abre WhatsApp genérico.
@@ -342,6 +343,7 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
   const [proveedor, setProveedor] = useState("");
   const [fecha, setFecha] = useState(today());
   const [guardando, setGuardando] = useState(false);
+  const [metodo, setMetodo] = useState(""), [vencimiento, setVencimiento] = useState("");
 
   const setLinea = (idLinea, campo, valor) => setLineas(ls => ls.map(l => l.idLinea === idLinea ? { ...l, [campo]: valor } : l));
 
@@ -355,6 +357,7 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
       if (l.insumoId === "__nuevo__" && !l.nombreNuevo.trim()) { avisar("Escribe el nombre del insumo nuevo."); return; }
       if (l.insumoId === "__nuevo__") { const rv = revisarArticulo({ nombre: l.nombreNuevo, unidad: l.unidad }, data.inventario); if (!rv.ok) { avisar(rv.dice); return; } }
     }
+    if (metodo === "credito" && !proveedor.trim()) { avisar("Falta el proveedor: es a quién se le debe."); return; }
     if (guardando) return;
     setGuardando(true);
 
@@ -365,6 +368,7 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
     // Los identificadores salen de la solicitud y del renglón: registrar la misma compra desde dos teléfonos es el
     // mismo gasto, la misma entrada y el mismo movimiento, no dos.
     const ops = [];
+    let proveedores = data.proveedores || [];
     const movimientos = [];
     const ahora = new Date().toISOString(), quien = quienDe(session);
     lineas.forEach((l, idx) => {
@@ -386,11 +390,14 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
       if (ev) movimientos.push({ ...ev, id: `alm_entrada-solicitud-${solicitud.id}-${idx}`, capturado: ahora });
 
       if (costo > 0) {
-        ops.push({ tipo: "add", sec: "egresos", item: {
+        // Si se quedó a deber, cada producto lleva su deuda (src/deudas.js): el dinero sale al abonarle.
+        const g = opsDelGasto({
           id: `eg-sol-${solicitud.id}-${idx}`, fecha, concepto: `Compra: ${nombreInsumo}`, categoria: "insumos", destinoInsumo: "inventario",
-          monto: costo, proveedor, solicitudId: solicitud.id,
+          monto: costo, proveedor, solicitudId: solicitud.id, ...(metodo ? { metodo } : {}),
           registradoPor: { rol: session.role, id: session.id, nombre: session.nombre || "" },
-        }});
+        }, { vencimiento, data, session, proveedores });
+        for (const o of g.ops) if (o.sec === "proveedores") proveedores = [...proveedores, o.item];
+        ops.push(...g.ops);
       }
       ops.push({ tipo: "add", sec: "entradas_inv", item: {
         id: `ei-sol-${solicitud.id}-${idx}`, fecha, insumoId, cantidad: cant, costo_total: costo, proveedor, factura: "",
@@ -411,7 +418,7 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
     aplicarLote(ops);
     movimientos.forEach(ev => add("eventos", ev));
 
-    avisar("Compra registrada: los productos entraron al inventario y el gasto quedó en finanzas.");
+    avisar(metodo === "credito" ? `Compra registrada: los productos entraron al inventario, y lo que se debe a ${proveedor.trim()} quedó en Deudas.` : "Compra registrada: los productos entraron al inventario y el gasto quedó en finanzas.");
     onHecho && onHecho();
   };
 
@@ -458,6 +465,8 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
           <div className="form-group" style={{ flex: 1 }}><label className="form-label">Proveedor</label><input className="inp" value={proveedor} onChange={e => setProveedor(e.target.value)} /></div>
           <div className="form-group" style={{ flex: 1 }}><label className="form-label">Fecha</label><input type="date" className="inp" value={fecha} onChange={e => setFecha(e.target.value)} max={today()} /></div>
         </div>
+        {puedeFiado(session) && <div className="form-group"><label className="form-label" htmlFor="sc-met">¿Cómo se pagó?</label><select id="sc-met" className="inp" value={metodo} onChange={e => setMetodo(e.target.value)}><option value="">Ya se pagó</option>{OpcionFiado({ session })}</select></div>}
+        <SiEsFiado metodo={metodo} vencimiento={vencimiento} desde={fecha} falta={!proveedor.trim()} onVencimiento={setVencimiento} />
 
         <div className="card" style={{ background: "var(--surface2)", padding: "10px 14px" }}>
           <div className="flex-b"><span className="font-bold">Total de la compra</span><span className="font-bold text-accent">{fmt(totalCompra)}</span></div>

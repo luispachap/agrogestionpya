@@ -864,7 +864,7 @@ export function prepararRevision({ vuelo, parcela, bitacora, aplicaciones, tope 
       ? `Lo que se le ha aplicado hasta ese día: ${contexto.aplicaciones.map(a => `${a.fecha} ${a.que}`).join("; ")}.`
       : "Aplicaciones registradas: NINGUNA. Eso quiere decir que no hay registro, NO que no se haya aplicado nada.",
     bit.length > 0
-      ? `Lo que dice la bitácora: ${contexto.bitacora.map(b => `${b.fecha} ${b.texto}`).join("; ")}.`
+      ? `Lo que dice la bitácora: ${contexto.bitacora.map(b => `${b.fecha} ${b.texto || b.nota || ""}`).join("; ")}.`
       : "Bitácora de ocurrencias: SIN ANOTACIONES para esta parcela.",
     // Se le dice al modelo lo que quedó fuera, con la misma franqueza con que
     // se le dice a la persona: si no, razona como si el expediente estuviera

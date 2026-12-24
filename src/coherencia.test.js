@@ -11,13 +11,14 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { normalizeData } from "./normalizar.js";
 import { INITIAL } from "./inicial.js";
-import { nuevoEvento } from "./eventos.js";
+import { nuevoEvento, corregirEvento } from "./eventos.js";
 import { resultadoDe, costoDe, ingresosDe, flujoDe, dineroDe, vendidoDe, gastadoDe } from "./cuentas.js";
 import { listaDeMovimientos, totalesDe, filtrarMovimientos } from "./listaDeMovimientos.js";
 import { registrosDe } from "./ciclosDelRancho.js";
 import { registrarCuadrilla } from "./eventuales.js";
 import { nuevaSalida, salidasDe } from "./salidas.js";
-import { ventasPorBascula, entregasPorBajar, bajarDeLaDeuda, quizaYaContado, ingresosQuizaDobles } from "./dineroMovido.js";
+import { ventasPorBascula, quizaYaContado, ingresosQuizaDobles, NOMBRE_DE_FLUJO } from "./dineroMovido.js";
+import { entregasPorBajar, bajarDeLasDeudas, deudaNueva, deudasDeLaHoja } from "./deudas.js";
 import { desgloseDeManoDeObra } from "./resultado.js";
 import { faltaLaBodega } from "./bodegaYRancho.js";
 import { loQueHayQuePagar } from "./vigilancia.js";
@@ -82,6 +83,12 @@ const HECHOS = [
   ["una compra que falta aprobar", { compras: [{ id: "c1", fecha: D, monto: 150, estado: "pendiente", descripcion: "Guantes" }] }, da(0, 0, 0, 0)],
   ["una entrada al almacén con su costo", { entradas_inv: [{ id: "n1", fecha: D, insumoId: "i1", cantidad: 4, costo_total: 1200 }] }, da(0, 0, 0, 1200)],
   ["un crédito en dinero y un abono", { creditos: [{ id: "cr1", proveedorId: "pr1", fecha: D, monto: 50000, formaPago: "dinero", abonos: [{ id: "ab1", fecha: "2026-12-01", monto: 4000 }] }] }, da(0, 0, 50000, 4000)],
+  // LO FIADO (24 dic): se debe y es gasto; el dinero sale cuando se abona, no el día que se compró.
+  ["una deuda capturada en Proveedores que se va a PAGAR con dinero", { creditos: [{ id: "cr1", proveedorId: "pr1", fecha: D, monto: 50000, formaPago: "dinero", cosechaComprometida: "", abonos: [] }] }, da(0, 0, 0, 0)],
+  ["algo fiado con su deuda y un abono", { creditos: [{ id: "cr1", proveedorId: "pr1", fecha: D, monto: 5000, recibido: "cosas", formaPago: "dinero", egresoId: "e1", abonos: [{ id: "ab1", fecha: "2026-12-01", monto: 4000 }] }], egresos: [{ id: "e1", fecha: D, monto: 5000, categoria: "otro", metodo: "credito", creditoId: "cr1" }] }, da(0, 5000, 0, 4000)],
+  ["algo fiado que se paga con cosecha", { creditos: [{ id: "cr1", proveedorId: "pr1", fecha: D, monto: 5000, recibido: "cosas", formaPago: "cosecha", egresoId: "e1", abonos: [{ id: "ab1", fecha: "2026-12-01", monto: 5000, tipo: "cosecha" }] }], egresos: [{ id: "e1", fecha: D, monto: 5000, categoria: "otro", metodo: "credito", creditoId: "cr1" }] }, da(0, 5000, 0, 0)],
+  ["algo fiado que entró al almacén", { creditos: [{ id: "cr1", proveedorId: "pr1", fecha: D, monto: 5000, recibido: "cosas", formaPago: "dinero", egresoId: "e1", abonos: [] }], egresos: [{ id: "e1", fecha: D, monto: 5000, categoria: "insumos", destinoInsumo: "inventario", metodo: "credito", creditoId: "cr1" }] }, da(0, 0, 0, 0)],
+  ["un gasto que se dijo fiado y no tiene deuda capturada", { egresos: [{ id: "e1", fecha: D, monto: 900, categoria: "otro", pagadoCon: "credito" }] }, da(0, 900, 0, 900)],
   ["un préstamo de la tabla de antes", { prestamos: [{ id: "pt1", trabajadorId: "t1", fecha: D, monto: 1000, estado: "activo" }] }, da(0, 0, 0, 1000)],
   ["el fondo de la caja chica", { cajachica: [{ id: "k1", fecha: D, tipo: "entrada", monto: 2000 }] }, da(0, 0, 0, 0)],
   ["una salida de caja con su gasto", { cajachica: [{ id: "k1", fecha: D, tipo: "salida", monto: 100, clase: "gasto_general", concepto: "x" }], egresos: [{ id: "eg-k1", fecha: D, monto: 100, categoria: "caja_chica", cajachicaId: "k1" }] }, da(0, 100, 0, 100)],
@@ -132,7 +139,7 @@ for (const [que, datos, debe] of HECHOS) test(`cada_hecho_mueve_lo_suyo_y_una_so
 test("todos_los_hechos_juntos_suman_lo_que_mueve_cada_uno_por_su_lado", () => {
   // Con otro identificador cada uno (y otro renglón y otra persona en la raya) para que convivan.
   const junto = {}; let i = 0; const debe = da(0, 0, 0, 0);
-  const sueltos = HECHOS.filter(([q]) => /venta cobrada$|gasto general|taller|entrada al almacén|crédito|tabla de antes|cuadrilla|semana a una persona|baja|abono aparte|flete|prestó a la bodega/.test(q));
+  const sueltos = HECHOS.filter(([q]) => /venta cobrada$|gasto general|taller|entrada al almacén|un crédito en dinero|tabla de antes|cuadrilla|semana a una persona|baja|abono aparte|flete|prestó a la bodega/.test(q));
   for (const [, datos, d] of sueltos) { i++; for (const [s, l] of Object.entries(datos)) (junto[s] ||= []).push(...l.map(x => (s === "eventos" ? x : { ...x, id: `${x.id}-${i}` }))); for (const x of Object.keys(debe)) debe[x] = sumarDinero(debe[x], d[x]); }
   assert.equal(sueltos.length, 12); assert.deepEqual(mueve(junto), debe);
 });
@@ -161,6 +168,7 @@ test("decir_que_fue_una_venta_lo_que_entro_a_la_raya_lo_vuelve_ingreso_y_decir_q
   const l = lote([caja("DE TOMATILLOS", 620, "entrada")]), renglon = armar({ eventos: [l] }).cajaRaya.porDecir[0];
   const dicho = (que, cultivo) => decirQueEntro({ renglon, que, cultivo, quien: ADM, cuando: a("2026-12-01"), fecha: "2026-12-01", azar: az() }).evento;
   assert.deepEqual(mueve({ eventos: [l, dicho("venta", "Tomatillo")] }), da(620, 0, 620, 0));
+  const f = flujoDe(armar({ eventos: [l, dicho("venta", "Tomatillo")] })); assert.deepEqual([f.detalle.ventas_caja_raya, f.detalle.ventas], [620, undefined], "con su nombre, no como si alguien la hubiera capturado"); assert.match(NOMBRE_DE_FLUJO.ventas_caja_raya, /caja de la raya/);
   assert.deepEqual(mueve({ eventos: [l, dicho("fondo")] }), da(0, 0, 0, 0));
   assert.equal(armar({ eventos: [l, dicho("prestamo")] }).cajaRaya.porDecir.length, 0);
 });
@@ -202,6 +210,7 @@ const MUEVEN_DINERO = new Set(["pago_personal", "pago_prestacion", "pago_baja", 
 const NO_MUEVEN = {
   "se cobra o se paga en otro hecho, o sólo autoriza": ["prestamo_solicitud", "prestamo_autorizacion", "prestamo_rechazo", "prestamo_saldo_inicial", "prestacion_determinada", "prestacion_saldo_inicial", "baja_personal", "bono_revision", "recibo_personal", "recibo_cfe", "confirmacion_pagos", "lista_firmada", "cierre_semana", "reapertura_semana", "cierre_mes", "reapertura_mes", "salario_minimo", "horas_reconocidas"],
   "es de la bodega y no del rancho (lo del rancho entra por bodegaYRancho.js)": ["bod_adelanto", "bod_ajuste", "bod_cajero", "bod_cajero_cambio", "bod_cajero_pin", "bod_cajero_pin_borrar", "bod_categoria_gasto", "bod_cierre", "bod_cliente", "bod_cliente_antes", "bod_cobro", "bod_compra", "bod_conteo", "bod_corte_anterior", "bod_dia_antes", "bod_empleado", "bod_entrada", "bod_entrega", "bod_factura_hecha", "bod_factura_pedida", "bod_fondo", "bod_forma_corregida", "bod_gasto", "bod_cliente_fiscal", "bod_historico", "bod_negocio", "bod_nomina", "bod_nota_anterior", "bod_pago_proveedor", "bod_precio", "bod_producto", "bod_proveedor", "bod_retiro", "bod_saldo_proveedor", "bod_saldo_rancho", "rancho_costo_kilo"],
+  "sólo lleva la lista de lo que se metió de un jalón: cada cosa cuenta en su propio registro": ["paquete_metido"],
   "no trae dinero": ["act_actividad", "act_equivalencia", "act_requisito", "ausencia", "avance_trabajo", "cierre_jornada", "reapertura_jornada", "clave_aprendida", "clave_parcela", "conversacion", "conversacion_cambio", "copia_descargada", "corte_bodega", "descompostura", "maquina_reparada", "maquina_de_raya", "diagnostico_campo", "hipotesis_ia", "lectura_satelital", "limite_geo", "muestra_campo", "nutri_analisis", "nutri_bitacora", "nutri_bitacora_retiro", "nutri_composicion", "nutri_meta", "nutri_orden", "opinion_proceso", "org_adscripcion", "org_adscripcion_fin", "org_apoyo", "org_cargo", "org_cargo_fin", "org_unidad", "org_unidad_cambio", "org_unidad_cierre", "parcela_ficha", "persona_de_raya", "pozo_ficha", "recomendacion_ia", "revision_recomendacion", "riego", "visita_campo"],
 };
 test("un_tipo_de_evento_nuevo_no_se_queda_sin_decir_si_mueve_dinero", () => {
@@ -225,15 +234,50 @@ test("ninguna_pantalla_vuelve_a_sumar_por_su_lado_lo_capturado_como_si_fuera_tod
 });
 
 test("lo_entregado_contra_un_adelanto_se_le_baja_a_su_deuda_una_sola_vez_y_no_mueve_dinero_otra_vez", () => {
-  const eventos = [salida({ contraAdelanto: true })], credito = { id: "cr1", concepto: "Adelanto", proveedor: "Cliente Inventado", fecha: "2026-09-01", monto: 100000, formaPago: "dinero", abonos: [], estado: "activo" };
+  const eventos = [salida({ contraAdelanto: true })], credito = { id: "cr1", concepto: "Adelanto", proveedor: "Cliente Inventado", fecha: "2026-09-01", monto: 100000, recibido: "dinero", formaPago: "cosecha", abonos: [], estado: "activo" };
   const sin = armar({ eventos }), ventas = (d) => ventasPorBascula(salidasDe(d.eventos), d.ingresos);
-  const [e] = entregasPorBajar({ ventas: ventas(sin) }); assert.deepEqual([e.cliente, e.total, e.salidas.length, e.credito], ["Cliente inventado", 90000, 1, null], "sin la deuda capturada, se dice");
-  const con = armar({ eventos, creditos: [credito] }), [f] = entregasPorBajar({ ventas: ventas(con), creditos: con.creditos }); assert.deepEqual([f.credito.id, f.saldo], ["cr1", 100000]);
+  const [e] = entregasPorBajar({ ventas: ventas(sin) }); assert.deepEqual([e.cliente, e.total, e.salidas.length, e.creditos], ["Cliente inventado", 90000, 1, []], "sin la deuda capturada, se dice");
+  const con = armar({ eventos, creditos: [credito] }), [f] = entregasPorBajar({ ventas: ventas(con), creditos: con.creditos }); assert.deepEqual([f.creditos.map(c => c.id), f.saldo], [["cr1"], 100000]);
   assert.deepEqual(mueve({ eventos, creditos: [credito] }), da(90000, 0, 100000, 0), "el adelanto entró el día que lo dieron; la cosecha es venta el día que salió");
-  const bajado = bajarDeLaDeuda(f.credito, f, { quien: ADM }); assert.deepEqual([bajado.abonos.length, bajado.abonos[0].tipo, bajado.abonos[0].monto, bajado.estado], [1, "cosecha", 90000, "activo"]);
-  assert.deepEqual(bajarDeLaDeuda(bajado, f).abonos.length, 1, "tocarlo dos veces no lo baja dos veces");
-  assert.deepEqual(entregasPorBajar({ ventas: ventas(con), creditos: [bajado] }), [], "ya no se ofrece"); assert.deepEqual(mueve({ eventos, creditos: [bajado] }), da(90000, 0, 100000, 0), "pagar con cosecha no saca dinero");
-  assert.equal(bajarDeLaDeuda({ ...credito, monto: 80000 }, f).estado, "pagado", "se le entregó más de lo que dio");
+  const bajado = bajarDeLasDeudas(f, { quien: ADM }); assert.deepEqual([bajado.length, bajado[0].abonos.length, bajado[0].abonos[0].tipo, bajado[0].abonos[0].monto, bajado[0].estado], [1, 1, "cosecha", 90000, "activo"]);
+  assert.deepEqual(entregasPorBajar({ ventas: ventas(con), creditos: bajado }), [], "ya no se ofrece"); assert.deepEqual(mueve({ eventos, creditos: bajado }), da(90000, 0, 100000, 0), "pagar con cosecha no saca dinero");
+});
+
+test("corregirle_el_precio_a_una_entrega_ya_cobrada_o_ya_bajada_de_una_deuda_no_la_vuelve_a_contar", () => {
+  // Al ponerle precio, la salida nace de nuevo (corrige a la anterior) con otro identificador: su cobro y su abono seguían
+  // apuntando a la de antes, así que la venta se contaba dos veces y la entrega se ofrecía bajar completa otra vez.
+  const s = salida(), otra = (e, precioKg) => { const r = corregirEvento(e, { datos: { categorias: [{ categoria: "Primera", kg: 1000, precioKg }] } }, { motivo: "Se supo el precio", quien: ADM, cuando: a("2026-11-20"), azar: az() }); return [r.anterior, r.nuevo]; };
+  const cobro = { id: "g1", fecha: "2026-11-15", monto: 90000, metodo: "transferencia", salidaId: "sal-1" }, [x1, x2] = otra(s, 95);
+  assert.deepEqual(mueve({ eventos: [x1, x2], ingresos: [cobro] }), da(95000, 0, 90000, 0), "vendió 95,000 y ha cobrado 90,000");
+  const [v] = ventasPorBascula(salidasDe([x1, x2]), [cobro]); assert.deepEqual([v.cobrado, v.falta, v.salida.antes], [90000, 5000, ["sal-1"]]);
+  const c = salida({ contraAdelanto: true }), credito = { id: "cr1", proveedor: "Cliente Inventado", concepto: "Adelanto", fecha: "2026-09-01", monto: 200000, recibido: "dinero", formaPago: "cosecha", abonos: [], estado: "activo" }, por = (eventos, creditos) => entregasPorBajar({ ventas: ventasPorBascula(salidasDe(eventos)), creditos });
+  const [ya] = bajarDeLasDeudas(por([c], [credito])[0]), [y1, y2] = otra(c, 95), [falta] = por([y1, y2], [ya]); assert.deepEqual([falta.total, falta.salidas.length], [5000, 1], "sólo la diferencia");
+  const [listo] = bajarDeLasDeudas(falta), [z1, z2] = otra(y2, 95); assert.deepEqual(listo.abonos.map(x => [x.id, x.monto]), [["ab-sal-1", 90000], ["ab-sal-1-2", 5000]]); assert.deepEqual(por([y1, z1, z2], [listo]), [], "corregida dos veces, y ya no falta nada");
+});
+
+test("lo_que_dio_el_cliente_segun_su_hoja_deja_su_deuda_su_dinero_y_su_gasto_y_nada_cuenta_dos_veces", () => {
+  // Un adeudo de 100,000, un préstamo de 20,000 y 1,500 en costales; se le entregaron 90,000 de chile.
+  const pagos = [["2026-10-30", "Adeudo", 100000], ["2026-10-30", "Costales", 1500], ["2026-11-06", "Prestamo", 20000]].map(([fecha, concepto, monto]) => ({ cliente: "Cliente inventado", fecha, concepto, monto }));
+  const d = { eventos: [salida({ contraAdelanto: true })], creditos: [], egresos: [], proveedores: [...BASE.proveedores] }, mete = (ops) => { for (const o of ops) d[o.sec] = o.tipo === "add" ? [...d[o.sec], o.item] : d[o.sec].map(x => (x.id === o.item.id ? o.item : x)); };
+  for (const f of deudasDeLaHoja({ pagos })) { const r = deudaNueva({ ...f, proveedor: f.cliente, formaPago: "cosecha", paraQue: "produccion", cultivo: "Chile" }, { proveedores: d.proveedores, quien: ADM, hoy: "2026-12-24" }); assert.equal(r.ok, true, r.dice); mete(r.ops); }
+  assert.deepEqual([d.proveedores.length, d.creditos.length, d.egresos.length], [2, 3, 1], "una ficha para el cliente, tres deudas y el gasto de los costales");
+  assert.deepEqual(mueve(d), da(90000, 1500, 120000, 0));
+  const n = armar(d), [e] = entregasPorBajar({ ventas: ventasPorBascula(salidasDe(n.eventos), n.ingresos), creditos: n.creditos, proveedores: n.proveedores }); assert.deepEqual([e.total, e.saldo], [90000, 121500]);
+  mete(bajarDeLasDeudas(e, { quien: ADM }).map(item => ({ tipo: "upd", sec: "creditos", item }))); assert.deepEqual(mueve(d), da(90000, 1500, 120000, 0), "bajárselo no mueve ninguna cuenta: sólo dice cuánto queda");
+  assert.equal(sumarDinero(d.creditos.map(c => c.monto - (c.abonos || []).reduce((s, a) => s + a.monto, 0))), 31500);
+});
+
+test("lo_fiado_sale_en_movimientos_con_su_porque_y_no_suma_a_lo_que_salio", () => {
+  const d = armar({ creditos: [{ id: "cr1", proveedorId: "pr1", fecha: D, monto: 5000, recibido: "cosas", formaPago: "dinero", egresoId: "e1", abonos: [] }], egresos: [{ id: "e1", fecha: D, monto: 5000, concepto: "Fertilizante", categoria: "otro", metodo: "credito", creditoId: "cr1" }] });
+  const l = listaDeMovimientos({ dinero: dineroDe(d).movs, data: d }), f = l.find(x => x.reg?.id === "e1"); assert.deepEqual([f.lado, totalesDe(l).salio], [null, 0]); assert.match(f.noEs, /fiado/); assert.equal(flujoDe(d).fiado, 5000, "el flujo dice cuánto se compró fiado en ese periodo");
+});
+
+test("en_las_polizas_lo_fiado_va_contra_la_cuenta_de_proveedores_y_se_salda_al_abonar_si_esa_cuenta_esta_dicha", () => {
+  const d = armar({ creditos: [{ id: "cr1", proveedorId: "pr1", concepto: "Fertilizante", fecha: D, monto: 5000, recibido: "cosas", formaPago: "dinero", egresoId: "e1", abonos: [{ id: "ab1", fecha: "2026-11-20", monto: 2000 }, { id: "ab2", fecha: "2026-11-21", monto: 700, tipo: "cosecha" }] }, { id: "cr2", proveedorId: "pr1", concepto: "Adelanto", fecha: D, monto: 9000, recibido: "dinero", formaPago: "cosecha", abonos: [] }], egresos: [{ id: "e1", fecha: D, monto: 5000, concepto: "Fertilizante", categoria: "otro", metodo: "credito", creditoId: "cr1" }] });
+  const saca = (cfg) => movimientosContables({ vendido: vendidoDe(d), gastado: gastadoDe(d), actividades: [], dinero: dineroDe(d).movs, fiados: dineroDe(d).fiados, parcelas: d.parcelas, siembras: d.siembras }, { cuentaEgresos: "GASTO", contraEgresos: "BANCO", ...cfg }, { desde: "2026-11-01", hasta: "2026-11-30" });
+  const con = saca({ cuentaCreditos: "PROV" }), saldo = (c) => sumarDinero(con.movimientos.filter(m => m.contracuenta === c).map(m => m.monto)) - sumarDinero(con.movimientos.filter(m => m.cuenta === c).map(m => m.monto));
+  assert.deepEqual(con.movimientos.map(m => [m.tipo, m.cuenta, m.contracuenta, m.monto]), [["egreso", "GASTO", "PROV", 5000], ["credito", "BANCO", "PROV", 9000], ["credito", "PROV", "BANCO", 2000]]); assert.equal(saldo("PROV"), 12000, "lo que se debe: 5,000 + 9,000 − 2,000"); assert.deepEqual(con.fuera, []);
+  const sin = saca({}); assert.deepEqual(sin.movimientos.map(m => [m.cuenta, m.contracuenta, m.monto]), [["GASTO", "BANCO", 5000]], "sin esa cuenta va como hasta ahora"); assert.deepEqual(sin.fuera.map(x => [x.que, x.monto]), [["créditos y sus abonos", 11000]]);
 });
 
 test("lo_que_hay_que_pagar_en_la_semana_sale_solo_y_lo_ya_pagado_no_se_pide_otra_vez", () => {

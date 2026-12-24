@@ -139,6 +139,14 @@ test("el_dinero_sin_bolsa_NO_se_reparte_entre_los_socios_se_dice", () => {
   for (const f of cc.filas) assert.equal(f.neto, 0);
 });
 
+test("lo_que_se_compro_fiado_todavia_no_salio_de_ninguna_bolsa_y_no_deja_la_cuenta_incompleta", () => {
+  const cc = cuentaCorriente({
+    ingresos: [], bolsas: [], titulares: [{ id: "t1", nombre: "Socio" }],
+    egresos: [{ id: "e1", monto: 5000, destino: "rancho", metodo: "credito", creditoId: "cr1" }, { id: "e2", monto: 700, destino: "rancho", metodo: "credito" }],
+  });
+  assert.equal(cc.sinAsignar, 700, "el que se dijo fiado y no tiene su deuda sigue preguntando de dónde salió");
+});
+
 test("las_aportaciones_y_retiros_a_proposito_cuentan_en_el_saldo", () => {
   const cc = cuentaCorriente({
     titulares: TITULARES, bolsas: BOLSAS, egresos: [], ingresos: [],

@@ -19,14 +19,17 @@
 //   · Lo que se le prestó a alguien salió y no es gasto; lo que abona entró y no es ingreso. El abono que se le quitó de
 //     su pago no entró: se le entregó de menos.
 //   · Un pago de la raya de una semana que la app ya pagó (a esa persona) no sale dos veces.
+//   · Lo fiado es gasto el día que se compró y no es dinero que salió: sale al abonarle a su deuda (src/deudas.js).
 //   · Nada de esto se guarda: se calcula de lo registrado. Los renglones armados aquí llevan `_de` y no se editan.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
-import { sumarDinero, vivos, delRancho, periodoCorto, fmt, saldoCredito, nombreDelProveedor } from "./calculos.js";
+import { sumarDinero, vivos, delRancho, periodoCorto, fmt } from "./calculos.js";
 import { costoAFinanzas } from "./almacen.js";
 import { vigentes } from "./eventos.js";
 import { salidasDeCajaAlFlujo } from "./caja.js";
 import { esConsumoDeAlmacen, esCompraDeAlmacen, COBROS_SIN_DINERO } from "./resultado.js";
 import { MEDIO_DESCUENTO } from "./prestaciones.js";
+import { recibioDinero, fiadosConDeuda } from "./deudas.js";
+import { idsDeSalida } from "./salidas.js";
 
 const n = (x) => Number(x) || 0;
 const cerca = (a, b, dias) => !!a && !!b && Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) <= dias * 864e5;
@@ -41,7 +44,7 @@ export function ventasPorBascula(salidas = [], ingresos = []) {
   const cobros = new Map();
   for (const g of vivos(ingresos)) if (g.salidaId) { if (!cobros.has(g.salidaId)) cobros.set(g.salidaId, []); cobros.get(g.salidaId).push(g); }
   return salidas.map(s => {
-    const suyos = cobros.get(s.id) || [], cobrado = sumarDinero(suyos.map(g => n(g.monto))), liquidada = suyos.some(g => g.liquidaSalida);
+    const suyos = idsDeSalida(s).flatMap(id => cobros.get(id) || []), cobrado = sumarDinero(suyos.map(g => n(g.monto))), liquidada = suyos.some(g => g.liquidaSalida);
     const venta = liquidada ? cobrado : s.importe;
     const contraAdelanto = !!s.contraAdelanto || PARA_ADELANTO.test(s.nota || "");
     return { salida: s, venta: venta > 0 ? venta : null, cobrado, liquidada, contraAdelanto, falta: contraAdelanto || liquidada || !(venta > 0) ? 0 : Math.max(0, sumarDinero(venta, -cobrado)), cobros: suyos };
@@ -60,7 +63,7 @@ export function quizaYaContado(g, { salidas = [], bodega = null, ingresos = [] }
 export const ingresosQuizaDobles = ({ ingresos = [], salidas = [], bodega = null } = {}) => delRancho(ingresos).map(g => ({ ingreso: g, con: quizaYaContado(g, { salidas, bodega, ingresos }) })).filter(x => x.con.length);
 
 export function ingresosContables({ ingresos = [], salidas = [], bodega = null, cajaRaya = null } = {}) {
-  const bascula = ventasPorBascula(salidas, ingresos), conVenta = new Set(bascula.filter(x => x.venta != null).map(x => x.salida.id));
+  const bascula = ventasPorBascula(salidas, ingresos), conVenta = new Set(bascula.filter(x => x.venta != null).flatMap(x => idsDeSalida(x.salida)));
   const sale = (ingresos || []).filter(g => !(g?.salidaId && conVenta.has(g.salidaId)));
   for (const { salida: s, venta, contraAdelanto } of bascula) if (venta != null) sale.push({ id: `bascula:${s.id}`, _de: "bascula", fecha: s.fecha, concepto: `Venta por báscula: ${s.cultivo || "cosecha"}`, categoria: "venta_cosecha",
     cultivo: s.cultivo || "", parcelaId: s.parcelaId || "", monto: venta, cantidad: n(s.neto), unidad: "kg", cliente: s.cliente || "", metodo: contraAdelanto ? "contra deuda" : "por cobrar", salidaRef: s.id });
@@ -72,30 +75,6 @@ export const NOMBRE_DE_INGRESO = { captura: "Ventas y otros ingresos capturados"
 export const deDondeEs = (g) => g?._de || "captura";
 
 /* ════════════ 2 · LOS GASTOS ════════════ */
-// LO QUE SE LE ENTREGÓ A UN CLIENTE CONTRA LO QUE YA HABÍA ADELANTADO y no se ha bajado de ninguna deuda (23 dic). El adelanto
-// es dinero que entró y que se le debe (un crédito, en Deudas) y cada entrega lo va pagando con cosecha. La báscula sabía que
-// se entregó y Deudas no: la venta contaba, pero nadie podía decir si ya se le pagó todo o si todavía se le debe.
-const llano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-export function entregasPorBajar({ ventas = [], creditos = [], proveedores = [] } = {}) {
-  const buenos = vivos(creditos), ligadas = new Set(buenos.flatMap(c => vivos(c.abonos || []).map(a => a.salidaId)).filter(Boolean)), por = new Map();
-  for (const v of ventas) {
-    if (!v.contraAdelanto || !(v.venta > 0) || ligadas.has(v.salida.id)) continue;
-    const k = llano(v.salida.cliente), x = por.get(k) || { cliente: String(v.salida.cliente || "").trim(), total: 0, salidas: [], cultivos: [] };
-    x.total = sumarDinero(x.total, v.venta); x.salidas.push({ id: v.salida.id, fecha: v.salida.fecha, monto: v.venta, cultivo: v.salida.cultivo || "", kg: n(v.salida.neto) });
-    if (v.salida.cultivo && !x.cultivos.includes(v.salida.cultivo)) x.cultivos.push(v.salida.cultivo); por.set(k, x);
-  }
-  return [...por.entries()].map(([k, x]) => { x.salidas.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
-    const credito = k ? buenos.filter(c => c.estado !== "pagado" && llano(nombreDelProveedor(c, proveedores)) === k).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))[0] || null : null;
-    return { ...x, credito, saldo: credito ? saldoCredito(credito).saldo : null }; });
-}
-// Bajarle a su deuda esas entregas: un abono «con cosecha» por salida. El identificador sale de la salida: si dos teléfonos lo
-// hacen sin señal, queda uno.
-export function bajarDeLaDeuda(credito, entrega, { quien = null } = {}) {
-  const ya = new Set((credito.abonos || []).map(a => a.id)), abonos = [...(credito.abonos || []), ...entrega.salidas.filter(s => !ya.has(`ab-${s.id}`)).map(s => ({ id: `ab-${s.id}`, fecha: s.fecha, tipo: "cosecha", monto: s.monto, salidaId: s.id,
-    nota: `Entregado por báscula: ${s.cultivo || "cosecha"}${s.kg ? `, ${s.kg} kg` : ""}`, ...(quien ? { registradoPor: quien } : {}) }))];
-  return { ...credito, abonos, estado: saldoCredito({ ...credito, abonos }).saldo <= 0 ? "pagado" : "activo" };
-}
-
 // Gastos que se anotan en otra pantalla y ninguna cuenta leía: lo chico que se pagó de la caja de la raya (src/cajaRaya.js) y el
 // flete de un envío a la bodega (Cosechas → Enviar a bodega). Si alguien ya lo había capturado —un gasto o una salida de caja
 // chica por el mismo importe, a tres días o menos— no se cuenta otra vez.
@@ -119,6 +98,7 @@ export function egresosContables({ egresos = [], cajaRaya = null, envios = [], c
 // Cada clase: cómo se llama y con cuáles se junta.
 export const CLASES_DE_DINERO = {
   ventas: { nombre: "ingresos capturados", grupo: "ingresos" },
+  ventas_caja_raya: { nombre: "ventas que entraron a la caja de la raya", grupo: "ingresos" },
   de_la_bodega: { nombre: "lo que entregó la bodega", grupo: "bodega" },
   creditos: { nombre: "créditos recibidos", grupo: "creditos" },
   abonos_prestamos: { nombre: "abonos de préstamos al personal", grupo: "prestamos" },
@@ -188,13 +168,16 @@ export function dineroQueSeMovio({ ingresos = [], egresos = [], compras = [], en
     if (COBROS_SIN_DINERO.includes(g.metodo)) { sinDinero = sumarDinero(sinDinero, n(g.monto)); continue; }
     pon("entra", "ventas", g.fecha, g.monto, { id: g.id, ref: { sec: "ingresos", id: g.id }, concepto: g.concepto || "Ingreso", quien: g.cliente || "", medio: g.metodo || "", parcelaId: g.parcelaId || null, uuid: g.uuid });
   }
-  for (const e of delRancho(egresos)) if (!esConsumoDeAlmacen(e)) pon("sale", esCompraDeAlmacen(e) ? "almacen" : "gastos", e.fecha, e.monto, { id: e.id, ref: { sec: "egresos", id: e.id }, concepto: e.concepto || "Gasto", quien: e.proveedor || "", medio: e.metodo || (e.cajachicaId ? "efectivo" : ""), parcelaId: e.parcelaId || null, uuid: e.uuid });
+  // Lo que se compró fiado no salió ese día: sale con cada abono a su deuda (abajo). Se junta aparte para decir cuánto fue.
+  const conDeuda = fiadosConDeuda(egresos, creditos), fiados = [];
+  for (const e of delRancho(egresos)) if (conDeuda.has(e.id)) fiados.push({ id: e.id, fecha: e.fecha || hoy || "", monto: n(e.monto), concepto: e.concepto || "Gasto", quien: e.proveedor || "" });
+    else if (!esConsumoDeAlmacen(e)) pon("sale", esCompraDeAlmacen(e) ? "almacen" : "gastos", e.fecha, e.monto, { id: e.id, ref: { sec: "egresos", id: e.id }, concepto: e.concepto || "Gasto", quien: e.proveedor || "", medio: e.metodo || (e.cajachicaId ? "efectivo" : ""), parcelaId: e.parcelaId || null, uuid: e.uuid });
   // La compra del personal sale completa el día que se hizo. Lo que de ella entra al almacén NO sale otra vez.
   for (const c of compras) if (c.estado === "aprobada") pon("sale", "compras", c.fecha, c.monto, { id: c.id, ref: { sec: "compras", id: c.id }, concepto: c.descripcion || "Compra del personal", quien: nombreDe(c.trabajadorId) || c.proveedor || "", parcelaId: c.parcelaId || null });
   for (const e of entradas_inv) pon("sale", "almacen", e.fecha, costoAFinanzas(e), { id: e.id, ref: { sec: "entradas_inv", id: e.id }, concepto: `Entrada al almacén: ${e.nombre || nombreDe(e.insumoId) || "insumo"}`, quien: e.proveedor || "", parcelaId: e.parcelaId || null });
   for (const cr of vivos(creditos)) {
     const deQuien = nombreDe(cr.proveedorId) || cr.acreedor || cr.proveedor || "";
-    if (cr.formaPago === "dinero") pon("entra", "creditos", cr.fecha, cr.monto, { id: cr.id, ref: { sec: "creditos", id: cr.id }, concepto: cr.concepto || "Crédito recibido", quien: deQuien });
+    if (recibioDinero(cr)) pon("entra", "creditos", cr.fecha, cr.monto, { id: cr.id, ref: { sec: "creditos", id: cr.id }, concepto: cr.concepto || "Crédito recibido", quien: deQuien });
     // Un abono sin tipo es de dinero. El que se pagó en especie o con cosecha no es dinero que sale. Y el cancelado no cuenta.
     for (const ab of vivos(cr.abonos || [])) if ((ab.tipo || "dinero") === "dinero") pon("sale", "abonos_creditos", ab.fecha, ab.monto, { id: ab.id || `${cr.id}:${ab.fecha}`, ref: { sec: "creditos", id: cr.id }, concepto: ab.nota || "Abono a un crédito", quien: deQuien });
   }
@@ -235,11 +218,11 @@ export function dineroQueSeMovio({ ingresos = [], egresos = [], compras = [], en
   const yaPrestado = enPrestamos("prestamo_entrega"), yaAbonado = enPrestamos("abono_prestamo");
   for (const g of cajaRaya?.prestado || []) if (!yaPrestado(g)) pon("sale", "prestamos_entregados", g.fecha, g.monto, deCaja(g));
   for (const g of cajaRaya?.abonos || []) if (!yaAbonado(g)) pon("entra", "abonos_prestamos", g.fecha, g.monto, deCaja(g));
-  for (const g of cajaRaya?.otras || []) pon("entra", g.dicho === "venta" ? "ventas" : "caja_raya_entro", g.fecha, g.monto, deCaja(g));
+  for (const g of cajaRaya?.otras || []) pon("entra", g.dicho === "venta" ? "ventas_caja_raya" : "caja_raya_entro", g.fecha, g.monto, deCaja(g));
   // LA BODEGA: lo que le entregó al rancho y lo que el rancho le prestó.
   for (const b of bodega?.entrego || []) pon("entra", "de_la_bodega", b.fecha, b.monto, { id: b.id, ref: { bodega: b.id }, concepto: b.de === "app" ? b.dice || "Dinero de la bodega" : "La bodega le abonó al rancho (de su libro)", quien: "Bodega", medio: b.porTransferencia >= b.monto - 0.004 ? "transferencia" : b.porTransferencia > 0 ? "" : "efectivo", enBanco: n(b.porTransferencia) });
   for (const b of bodega?.presto || []) pon("sale", "a_la_bodega", b.fecha, b.monto, { id: b.id, ref: { bodega: b.id }, concepto: b.de === "app" ? b.dice || "Pagado a nombre de la bodega" : "El rancho le prestó a la bodega (de su libro)", quien: "Bodega" });
-  return { movs: movs.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.id).localeCompare(String(b.id))), ventasSinDinero: sinDinero, noContado };
+  return { movs: movs.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.id).localeCompare(String(b.id))), ventasSinDinero: sinDinero, fiados, noContado };
 }
 
 // De los datos ya normalizados de la app, lo que esta lista necesita (y cómo se llama cada quien).
@@ -251,7 +234,7 @@ export function datosDelDinero(data = {}, hoy = "") {
 
 // Lo que entró y salió de dinero, mes por mes. Es `dineroQueSeMovio` sumado: Finanzas, Movimientos y el banco dicen lo mismo.
 export function flujoDeEfectivo(datos = {}, { desde = "", hasta = "" } = {}) {
-  const { movs, ventasSinDinero, noContado } = dineroQueSeMovio(datos), meses = new Map();
+  const { movs, ventasSinDinero, fiados, noContado } = dineroQueSeMovio(datos), meses = new Map(), dentro = (f) => (!desde || f >= desde) && (!hasta || f <= hasta);
   for (const m of movs) {
     const k = String(m.fecha || "").slice(0, 7); if (!k || (desde && m.fecha < desde) || (hasta && m.fecha > hasta)) continue;
     if (!meses.has(k)) meses.set(k, { mes: k, ingresos: 0, egresos: 0, detalle: {}, lados: {} });
@@ -261,5 +244,5 @@ export function flujoDeEfectivo(datos = {}, { desde = "", hasta = "" } = {}) {
   const lista = [...meses.values()].sort((a, b) => a.mes.localeCompare(b.mes)), S = (k) => sumarDinero(lista.map(m => m[k]));
   let acumulado = 0; const detalle = {}, lados = {};
   for (const m of lista) { m.neto = sumarDinero(m.ingresos, -m.egresos); acumulado = sumarDinero(acumulado, m.neto); m.acumulado = acumulado; for (const [k, v] of Object.entries(m.detalle)) { detalle[k] = sumarDinero(detalle[k] || 0, v); lados[k] = m.lados[k]; } }
-  return { meses: lista, ingresos: S("ingresos"), egresos: S("egresos"), neto: acumulado, detalle, lados, ventasSinDinero, noContado };
+  return { meses: lista, ingresos: S("ingresos"), egresos: S("egresos"), neto: acumulado, detalle, lados, ventasSinDinero, fiado: sumarDinero(fiados.filter(x => dentro(x.fecha)).map(x => x.monto)), noContado };
 }

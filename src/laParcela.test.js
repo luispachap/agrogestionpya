@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loQuePaso, cabezaDeParcela, cuantosPorClase } from "./laParcela.js";
+import { loQuePaso, cabezaDeParcela, cuantosPorClase, textoDeNota } from "./laParcela.js";
 
 const P = { id: "pa1763500000000ab12cd3", nombre: "PARCELA INVENTADA", ranchoId: "ra1", hectareas: "4.5" };
 const evt = (id, tipo, fecha, datos) => ({ id, tipo, fecha, cuando: fecha + "T10:00:00Z", datos, _validacion: "autorizado" });
@@ -46,4 +46,10 @@ test("una_revision_de_rutina_sale_con_lo_que_se_vio", () => {
   const mue = evt("mu1", "muestra_campo", "2026-12-15", { visitaId: "vi1", punto: 1, vio: ["plaga"] });
   const linea = loQuePaso({ parcelaId: P.id, parcelas: [P], eventos: [vis, mue] });
   assert.equal(linea.length, 1); assert.equal(linea[0].clase, "revision"); assert.match(linea[0].detalle, /agrónomo/);
+});
+
+test("una_nota_dicha_al_asistente_se_lee_en_la_parcela_y_no_sale_en_blanco", () => {
+  // El asistente la guarda en `nota`; la que se escribe en la parcela, en `texto`.
+  const l = loQuePaso({ parcelaId: "p1", bitacora: [{ id: "b1", parcelaId: "p1", fecha: "2026-12-01", nota: "Se vio plaga en la orilla" }, { id: "b2", parcelaId: "p1", fecha: "2026-12-02", texto: "Se regó de más" }] });
+  assert.deepEqual(l.map(x => x.detalle), ["Se regó de más", "Se vio plaga en la orilla"]); assert.equal(textoDeNota(null), "");
 });

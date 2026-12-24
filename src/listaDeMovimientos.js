@@ -10,6 +10,7 @@
 import { sumarDinero, estaCancelado, delRancho, fechaCorta } from "./calculos.js";
 import { esConsumoDeAlmacen, COBROS_SIN_DINERO } from "./resultado.js";
 import { costoAFinanzas } from "./almacen.js";
+import { fiadosConDeuda } from "./deudas.js";
 import { GRUPOS_DE_DINERO, CLASES_DE_DINERO } from "./dineroMovido.js";
 import { trabajoPorDia, lugarDeActividad } from "./acomodoRaya.js";
 
@@ -41,8 +42,9 @@ export function listaDeMovimientos({ dinero = [], data = {}, nombreParcela = () 
   const enCuenta = new Set([...delRancho(data.ingresos || []), ...delRancho(data.egresos || [])].map(x => x.id));
   for (const g of data.ingresos || []) if (!ya.has(g.id)) suelto({ key: `ingresos:${g.id}`, tipo: "ingreso", reg: g, grupo: "ingresos", icono: "📈", fecha: g.fecha, monto: Number(g.monto) || 0, titulo: g.concepto || "Ingreso", sub: g.cliente || "", parcelaId: g.parcelaId || null, cancelado: estaCancelado(g),
     noEs: estaCancelado(g) ? "cancelado: no cuenta" : !enCuenta.has(g.id) ? "personal o traspaso: no es del rancho" : COBROS_SIN_DINERO.includes(g.metodo) ? "se cobró sin dinero: es venta, no entró dinero" : "sin importe" });
+  const fiados = fiadosConDeuda(data.egresos || [], data.creditos || []);
   for (const e of data.egresos || []) if (!ya.has(e.id)) suelto({ key: `egresos:${e.id}`, tipo: "egreso", reg: e, grupo: esConsumoDeAlmacen(e) ? "almacen" : "gastos", icono: esConsumoDeAlmacen(e) ? "📦" : "📉", fecha: e.fecha, monto: Number(e.monto) || 0, titulo: e.concepto || "Gasto", sub: [e.proveedor, nombreParcela(e.parcelaId)].filter(Boolean).join(" · "), parcelaId: e.parcelaId || null, cancelado: estaCancelado(e),
-    noEs: estaCancelado(e) ? "cancelado: no cuenta" : !enCuenta.has(e.id) ? "personal o traspaso: no es del rancho" : esConsumoDeAlmacen(e) ? "producto que ya estaba en el almacén: es costo, el dinero salió al comprarlo" : "sin importe" });
+    noEs: estaCancelado(e) ? "cancelado: no cuenta" : !enCuenta.has(e.id) ? "personal o traspaso: no es del rancho" : fiados.has(e.id) ? "se compró fiado: es gasto, y el dinero sale al abonarle a su deuda" : esConsumoDeAlmacen(e) ? "producto que ya estaba en el almacén: es costo, el dinero salió al comprarlo" : "sin importe" });
   for (const c of data.compras || []) if (!ya.has(c.id)) suelto({ key: `compras:${c.id}`, tipo: "compra", reg: c, grupo: "compras", icono: "🧾", fecha: c.fecha, monto: Number(c.monto) || 0, titulo: c.descripcion || "Compra", sub: nombreParcela(c.parcelaId), parcelaId: c.parcelaId || null, noEs: c.estado === "aprobada" ? "sin importe" : c.estado === "rechazada" ? "rechazada: no cuenta" : "falta aprobarla: todavía no cuenta" });
   for (const e of data.entradas_inv || []) if (!ya.has(e.id)) { const inv = (data.inventario || []).find(i => i.id === e.insumoId), nombre = inv?.nombre || e.nombre || "insumo";
     suelto({ key: `entradas_inv:${e.id}`, tipo: "entrada", reg: e, grupo: "almacen", icono: e.esConteo ? "📋" : "📦", fecha: e.fecha, monto: costoAFinanzas(e), titulo: e.esConteo ? `Conteo: ${nombre}` : `${(Number(e.cantidad) || 0) < 0 ? "Salida" : "Entrada"}: ${nombre}`, sub: [e.proveedor || e.concepto || "", `${Number(e.cantidad) || 0} ${inv?.unidad || e.unidad || ""}`.trim()].filter(Boolean).join(" · "), parcelaId: e.parcelaId || null, noEs: e.esConteo ? "es un conteo, no dinero" : e.yaEsEgreso ? "es la misma compra que su gasto" : "no movió dinero" }); }

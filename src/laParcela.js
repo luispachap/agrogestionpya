@@ -21,6 +21,8 @@ const vivo = (x) => x && !x.cancelado && !x._cancelado && x.estado !== "cancelad
 const n = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
 
 // Lo que pasó en la parcela, lo más nuevo primero. Un día de trabajo de varias personas es UN renglón (como en el inicio).
+// Una nota escrita en la parcela lleva `texto`; la dicha al asistente, `nota`: salía en blanco (24 dic).
+export const textoDeNota = (b) => b?.texto || b?.nota || "";
 export function loQuePaso({ parcelaId, actividades = [], aplicaciones = [], eventos = [], parcelas = [], bitacora = [], catalogo } = {}) {
   const sale = [];
   const acts = actividades.filter(a => a.parcelaId === parcelaId);
@@ -45,7 +47,7 @@ export function loQuePaso({ parcelaId, actividades = [], aplicaciones = [], even
       detalle: v.diagnostico ? `Diagnóstico: ${v.diagnostico.dice}` : raro ? "Se vio algo: falta que lo vea el agrónomo" : "Sin novedad", costo: null });
   }
   for (const b of bitacora.filter(b => b.parcelaId === parcelaId && vivo(b))) {
-    sale.push({ id: `not:${b.id}`, clase: "nota", fecha: b.fecha, que: TIPO_DE_NOTA[b.tipo] ? `Nota · ${TIPO_DE_NOTA[b.tipo]}` : "Nota", detalle: b.texto || "", costo: null });
+    sale.push({ id: `not:${b.id}`, clase: "nota", fecha: b.fecha, que: TIPO_DE_NOTA[b.tipo] ? `Nota · ${TIPO_DE_NOTA[b.tipo]}` : "Nota", detalle: textoDeNota(b), costo: null });
   }
   return sale.filter(x => x.fecha).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || a.id.localeCompare(b.id));
 }

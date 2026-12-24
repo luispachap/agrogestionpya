@@ -8,7 +8,8 @@ import { fmt, fmtN, sumarDinero, periodoEnPalabras, fechaCorta } from "../calcul
 import { LLAVES } from "../supabase";
 import { avisar } from "../avisar.js";
 import { periodosDelInicio, periodoDe, PERIODO_DE_FABRICA } from "../periodos.js";
-import { CLASES_DE_DINERO, GRUPOS_DE_DINERO, ventasPorBascula, entregasPorBajar } from "../dineroMovido.js";
+import { CLASES_DE_DINERO, GRUPOS_DE_DINERO, ventasPorBascula } from "../dineroMovido.js";
+import { entregasPorBajar } from "../deudas.js";
 import { decirQueEntro, QUE_ENTRO } from "../cajaRaya.js";
 import { salidasDe } from "../salidas.js";
 import { today, MESES, vendidoDe } from "../piezas.jsx";
@@ -41,7 +42,7 @@ export function PeriodoDeDinero({ periodo, escoger }) {
 function ventasSinDinero(data, periodo) {
   const dentro = (f) => (!periodo.desde || f >= periodo.desde) && (!periodo.hasta || f <= periodo.hasta);
   const v = ventasPorBascula(salidasDe(data.eventos || []), data.ingresos || []).filter(x => x.venta != null && dentro(x.salida.fecha));
-  return { adelanto: sumarDinero(v.filter(x => x.contraAdelanto).map(x => x.venta)), porCobrar: sumarDinero(v.map(x => x.falta)), sinDeuda: entregasPorBajar({ ventas: v, creditos: data.creditos || [], proveedores: data.proveedores || [] }).some(e => !e.credito) };
+  return { adelanto: sumarDinero(v.filter(x => x.contraAdelanto).map(x => x.venta)), porCobrar: sumarDinero(v.map(x => x.falta)), sinDeuda: entregasPorBajar({ ventas: v, creditos: data.creditos || [], proveedores: data.proveedores || [] }).some(e => e.salidas.length && !e.creditos.length) };
 }
 // Lo que la bodega dice de antes de que la app tuviera lo del rancho, y a quién no le llega lo de la bodega.
 export function NotaDeLaBodega({ data, session, que }) {
@@ -86,6 +87,7 @@ export function FlujoDelRancho({ data, flujo, periodo, utilidad, session }) {
       {sin.adelanto > 0 && <Nota>{fmt(sin.adelanto)} de ventas por báscula no trajeron dinero: se entregaron contra lo que el cliente ya había adelantado. Son ingreso (están en Resultados), no flujo.{sin.sinDeuda ? " Cuándo dio ese dinero no está capturado: se anota en Deudas y entonces el flujo lo trae el día que entró." : ""}</Nota>}
       {sin.porCobrar > 0 && <Nota ojo>Falta cobrar {fmt(sin.porCobrar)} de ventas por báscula. El cobro se registra en Salida por báscula.</Nota>}
       {flujo.ventasSinDinero > 0 && <Nota>Hay {fmt(flujo.ventasSinDinero)} de ventas cobradas en especie o a cuenta de una deuda: no son dinero que entró, por eso no están aquí (sí en Resultados).</Nota>}
+      {flujo.fiado > 0 && <Nota>Además se compró fiado {fmt(flujo.fiado)}: es gasto (o está en el almacén) y se debe. El dinero sale cuando se le abona, en Deudas.</Nota>}
       <NotaDeLaBodega data={data} session={session} que="flujo" />
     </div>}
     <div className="card">
