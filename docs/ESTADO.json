@@ -2893,7 +2893,7 @@
    "nombre": "Lo que Claude le da a Luis para meter (Menú → Meter lo de Claude)",
    "estado": "PARCIAL",
    "prueba": "auditoria_paquete (39) · paquete.test (36) · acceso.test",
-   "probado": "Con datos inventados: sólo sale con la cuenta de Luis (ni otro superadministrador, ni el administrador, ni viendo la app como otro perfil); un texto copiado a medias no mete nada; dice renglón por renglón qué va a quedar y cómo quedan las cuentas; se despalomea lo que no; pegarlo otra vez, o en dos teléfonos sin señal, no repite; lo que se parece a algo ya capturado no entra solo; se deshace completo con su motivo; el hecho que lo guarda no lleva cantidades ni nombres. Dieciséis cosas que se pueden meter, cada una con la función de su pantalla. Ensayado con una copia de lectura de lo real: las cuentas regresan al centavo al deshacer.",
+   "probado": "Con datos inventados: sólo sale con la cuenta de Luis (ni otro superadministrador, ni el administrador, ni viendo la app como otro perfil); un texto copiado a medias no mete nada; dice renglón por renglón qué va a quedar y cómo quedan las cuentas; se despalomea lo que no; pegarlo otra vez, o en dos teléfonos sin señal, no repite; lo que se parece a algo ya capturado no entra solo; se deshace completo con su motivo; el hecho que lo guarda no lleva cantidades ni nombres. Dieciséis cosas que se pueden meter, cada una con la función de su pantalla. Una factura con su folio fiscal no entra dos veces, aunque se haya subido en XML. Ensayado con una copia de lectura de lo real: las cuentas regresan al centavo al deshacer.",
    "falta": "Que Luis meta el primero desde su teléfono."
   },
   {

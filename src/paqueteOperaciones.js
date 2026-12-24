@@ -40,6 +40,8 @@ const uno = (opciones, si) => ({ t: "uno", si: !!si, opciones: Array.isArray(opc
 // Una categoría se puede escribir por su nombre corto («transporte»), por el de adentro o como sale en la pantalla.
 const deLista = (lista) => Object.fromEntries(lista.flatMap(([v, l]) => [[v, v], [llano(v.replace(/_/g, " ")), v], [llano(l), v], [llano(l.split(/[(/]/)[0]), v]]));
 const COMO_PAGO = { efectivo: "efectivo", transferencia: "transferencia", cheque: "cheque" };
+// El folio fiscal de una factura: con él, la misma no entra dos veces aunque se suba en XML o se escriba con otro nombre.
+const folioFiscal = (v) => { const t = String(v || "").trim().toUpperCase(); return /^[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}$/.test(t) ? t : ""; }, NO_ES_FOLIO = (v) => `"${v}" no es un folio fiscal (el de 36 letras y números de la factura).`;
 
 // La raya del año son miles de renglones y un paquete puede traer veinte nombres: se recorre una vez por lista, no una por nombre.
 const HECHO = new WeakMap(), SIN = [];
@@ -77,11 +79,12 @@ export const OPERACIONES_DE_PAQUETE = {
     },
   },
   "abono": {
-    nombre: "Abono a una deuda", campos: { a: texto(1), monto: dinero(1), fecha: fecha(1), de: texto(), nota: texto() },
+    nombre: "Abono a una deuda", campos: { a: texto(1), monto: dinero(1), fecha: fecha(1), de: texto(), factura: texto(), nota: texto() },
     hacer(c, x) {
-      const suyas = vivos(x.w.creditos || []).filter(y => mismaPersona(nombreDelProveedor(y, x.w.proveedores), c.a) && (!c.de || llano(y.concepto) === llano(c.de))), id = `ab-${x.huella}`;
+      const f = folioFiscal(c.factura); if (c.factura && !f) return { no: NO_ES_FOLIO(c.factura) }; const deEsa = new Set(f ? (x.w.egresos || []).filter(e => folioFiscal(e.uuid) === f).map(e => e.id) : []);
+      const suyas = vivos(x.w.creditos || []).filter(y => mismaPersona(nombreDelProveedor(y, x.w.proveedores), c.a) && (!c.de || llano(y.concepto) === llano(c.de)) && (!f || deEsa.has(y.egresoId))), id = `ab-${x.huella}`;
       const dice = `Se le abonaron ${fmt(c.monto)} a ${c.a} el ${fechaCorta(c.fecha)}. Es dinero que salió ese día.`; if (suyas.some(y => vivos(y.abonos || []).some(a => a.id === id || a.id.startsWith(`${id}-v`)))) return { dice, ya: true };
-      const d = suyas.filter(y => saldoCredito(y).saldo > 0).sort((p, q) => String(p.fecha).localeCompare(String(q.fecha)))[0]; if (!d) return { no: `${c.a} no tiene ninguna deuda${c.de ? ` que diga "${c.de}"` : ""} por pagar.` };
+      const d = suyas.filter(y => saldoCredito(y).saldo > 0).sort((p, q) => String(p.fecha).localeCompare(String(q.fecha)))[0]; if (!d) return { no: `${c.a} no tiene ninguna deuda${c.de ? ` que diga "${c.de}"` : ""}${f ? " de esa factura" : ""} por pagar.` };
       const { saldo } = saldoCredito(d); if (c.monto > saldo + 0.004) return { no: `De "${d.concepto}" se le deben ${fmt(saldo)} a ${c.a} y el abono es de ${fmt(c.monto)}.` };
       const v = (d.abonos || []).filter(a => a.id === id || a.id.startsWith(`${id}-v`)).length, r = abonarDeuda(d, { id: v ? `${id}-v${v + 1}` : id, monto: c.monto, fecha: c.fecha, nota: c.nota, quien: x.quien, extra: x.marca }); if (!r.ok) return { no: r.dice };
       const otro = vivos(d.abonos || []).find(a => igual(a.monto, c.monto) && cerca(a.fecha, c.fecha, 3));
@@ -89,14 +92,15 @@ export const OPERACIONES_DE_PAQUETE = {
     },
   },
   "gasto": {
-    nombre: "Gasto", campos: { concepto: texto(1), monto: dinero(1), fecha: fecha(1), categoria: uno(deLista(CATEGORIAS_DE_EGRESO), 1), proveedor: texto(), pago: uno({ ...COMO_PAGO, fiado: "credito" }), vence: fecha(), parcela: texto(), maquina: texto(), cultivo: texto(), destino: uno(Object.keys(DESTINOS_DE_INSUMO)) },
+    nombre: "Gasto", campos: { concepto: texto(1), monto: dinero(1), fecha: fecha(1), categoria: uno(deLista(CATEGORIAS_DE_EGRESO), 1), proveedor: texto(), pago: uno({ ...COMO_PAGO, fiado: "credito" }), vence: fecha(), parcela: texto(), maquina: texto(), cultivo: texto(), destino: uno(Object.keys(DESTINOS_DE_INSUMO)), factura: texto() },
     hacer(c, x) {
       const parcela = x.parcela(c.parcela), maquina = x.maquina(c.maquina), cultivo = x.cultivo(c.cultivo), no = parcela.no || maquina.no || cultivo.no; if (no) return { no };
-      if (parcela.x && maquina.x) return { no: "Un gasto va a una parcela o a una máquina, no a las dos." };
+      if (parcela.x && maquina.x) return { no: "Un gasto va a una parcela o a una máquina, no a las dos." }; const uuid = folioFiscal(c.factura); if (c.factura && !uuid) return { no: NO_ES_FOLIO(c.factura) };
       const fiado = c.pago === "credito", para = maquina.x ? ` para ${maquina.x.nombre}` : parcela.x ? ` para ${parcela.x.nombre}` : "";
       const dice = `Gasto de ${fmt(c.monto)}: ${c.concepto}${para}, del ${fechaCorta(c.fecha)}${c.proveedor ? `, con ${c.proveedor}` : ""}.${fiado ? ` No salió dinero: se queda a deber${c.vence ? ` y vence el ${fechaCorta(c.vence)}` : ""}.` : ""}`;
       const { id, ya } = x.propio("egresos", "eg"); if (ya) return { dice, ya: true }; if (c.fecha > x.hoy) return { no: "Ese día todavía no ha llegado." };
-      const egreso = { id, fecha: c.fecha, concepto: c.concepto, categoria: c.categoria, monto: c.monto, proveedor: c.proveedor || "", metodo: c.pago || "", parcelaId: parcela.x?.id || null, vehiculoId: maquina.x?.id || null, ...(c.categoria === "insumos" && c.destino ? { destinoInsumo: c.destino } : {}), ...(cultivo.x ? { cultivo: cultivo.x.nombre } : {}), registradoPor: x.autor, ...x.marca };
+      if (uuid && vivos(x.w.egresos || []).some(e => folioFiscal(e.uuid) === uuid)) return { dice: `${dice} Esa factura ya estaba capturada.`, ya: true };
+      const egreso = { id, fecha: c.fecha, concepto: c.concepto, categoria: c.categoria, monto: c.monto, proveedor: c.proveedor || "", metodo: c.pago || "", parcelaId: parcela.x?.id || null, vehiculoId: maquina.x?.id || null, ...(c.categoria === "insumos" && c.destino ? { destinoInsumo: c.destino } : {}), ...(cultivo.x ? { cultivo: cultivo.x.nombre } : {}), ...(uuid ? { uuid, tieneComprobanteFiscal: true } : {}), registradoPor: x.autor, ...x.marca };
       const avisos = c.categoria === "insumos" && !c.destino && !parcela.x && !maquina.x ? ["No dice a dónde fue: queda por clasificar y no cuenta en los costos hasta que se diga."] : [];
       const repe = posibleDuplicado({ id, fecha: c.fecha, monto: c.monto }, x.w).filter(d => !x.esDeEste(d.id)), parecida = repe.length ? comoEse(repe[0]) : "";
       if (!fiado) return { dice, ops: [{ tipo: "add", sec: "egresos", item: egreso }], parecida, avisos };

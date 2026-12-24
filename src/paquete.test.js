@@ -139,6 +139,17 @@ test("si_se_dice_de_una_sola_persona_dice_lo_suyo_y_no_lo_de_todos_los_que_no_tr
   assert.deepEqual([de(m, "MARIA INVENTADA").cultivo, de(m, "JOSE INVENTADO").cultivo || ""], ["Tomatillo", ""], "y a los demás no los mueve");
 });
 
+test("una_factura_no_entra_dos_veces_aunque_ya_se_haya_capturado_por_otro_lado_y_su_abono_va_a_ella", () => {
+  const F1 = "6f9619ff-8b86-d011-b42d-00c04fc964ff", F2 = "AAAAAAAA-0000-4000-8000-000000000002", conFactura = (mas) => G({ proveedor: "Fertilizantes Inventados", concepto: "Urea", monto: 9000, categoria: "insumos", destino: "produccion", ...mas });
+  assert.match(mira(crudo(), paq(conFactura({ factura: "123" })))[0].porque, /folio fiscal/);
+  const c = crudo(); c.egresos.push({ id: "eg-xml", fecha: "2026-10-02", concepto: "UREA 46", monto: 9000, categoria: "insumos", uuid: F1.toUpperCase(), proveedor: "FERTILIZANTES INVENTADOS SA DE CV" });
+  assert.equal(mira(c, paq(conFactura({ factura: F1 })))[0].estado, "ya", "la subieron en XML, otro día y con otro nombre");
+  const m = mete(crudo(), paq(conFactura({ factura: F1 }), conFactura({ factura: F2, pago: "fiado", monto: 4000 }), conFactura({ concepto: "Sulfato", factura: "bbbbbbbb-0000-4000-8000-000000000003", pago: "fiado", monto: 4000 }))), e = m.datos.egresos.filter(x => x.uuid);
+  assert.deepEqual(e.map(x => [x.uuid, x.tieneComprobanteFiscal]), [[F1.toUpperCase(), true], [F2, true], ["BBBBBBBB-0000-4000-8000-000000000003", true]]);
+  const r = mete(m.datos, paq({ op: "abono", a: "Fertilizantes Inventados", monto: 4000, fecha: "2026-12-10", factura: "BBBBBBBB-0000-4000-8000-000000000003" })); assert.deepEqual(r.datos.creditos.map(x => [x.concepto, vivos(x.abonos).length]), [["Urea", 0], ["Sulfato", 1]]);
+  assert.match(mira(m.datos, paq({ op: "abono", a: "Fertilizantes Inventados", monto: 4000, fecha: "2026-12-10", factura: F1 }))[0].porque, /no tiene ninguna deuda/i, "la que se pagó de contado no se debe");
+});
+
 test("lo_que_dieron_en_cosas_dice_para_que_fue_y_lo_que_no_se_sabe_no_se_cuenta_callado", () => {
   const cosas = (mas) => ({ op: "deuda", de: "Cliente Inventado", dio: "cosas", concepto: "Costales", monto: 1500, fecha: "2026-10-30", ...mas }), una = (r) => mira(crudo(), paq(r))[0];
   assert.equal(una(cosas()).estado, "mal", "sin decir para qué fue, los costos del año no lo verían"); assert.match(una(cosas()).porque, /para qué fue/);
