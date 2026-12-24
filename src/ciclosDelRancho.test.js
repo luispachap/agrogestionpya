@@ -147,3 +147,10 @@ test("una_siembra_dicha_en_el_calendario_abre_la_temporada_y_la_que_puso_la_raya
   assert.deepEqual(nombres([{ ...s, deLaRaya: { desde: "2026-04-01", hasta: "2026-12-21" } }]), ["Alfalfa feb 2026", "Alfalfa dic 2026"], "su fecha es de trabajo, no de siembra");
   assert.deepEqual(nombres([{ ...s, deLaRaya: { desde: "2026-02-10", hasta: "2026-12-21" } }]), ["Alfalfa 2026"], "si alguien le corrigió la fecha, ya está dicha");
 });
+
+test("lo_vendido_de_un_cultivo_sin_costos_registrados_tambien_es_de_su_ciclo_y_no_de_nadie", () => {
+  const v = (id, fecha, monto, cultivo = "Chile") => ({ id, tipo: "ingreso", fecha, monto, cultivo, parcelaId: "p1", que: {} }), c = (id, fecha, monto, cultivo) => ({ id, tipo: "costo", fecha, monto, cultivo, parcelaId: "p1", actividad: "Riego", que: { manoDeObra: monto } });
+  const r = ciclosDelRancho([v("a", "2026-12-10", 90), v("b", "2026-02-10", 7), c("d", "2026-06-01", 40, "Frijol"), v("e", "2026-12-01", 5, "Frijol"), v("f", "2026-12-01", 3, "")]);
+  assert.deepEqual(r.ciclos.map(x => [x.nombre, x.costo, x.ingresos]), [["Chile 2026", 0, 90], ["Chile 2025", 0, 7], [r.ciclos.find(x => x.cultivo === "Frijol").nombre, 40, 5]], "lo de febrero es de la cosecha del año pasado");
+  assert.deepEqual([r.sinCultivo.ingresos, r.ingresos, r.cuadra], [3, 105, true], "lo que de veras no dice de qué es se queda aparte");
+});

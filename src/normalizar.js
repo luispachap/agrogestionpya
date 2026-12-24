@@ -15,7 +15,7 @@ import { ausenciasDe, saldosDePrestamos, T_ABONO } from "./pagos.js";
 import { baseDePersonas, pagadoSinActividad, fuentePersonal, fuentePrestaciones, fuenteBajas, fuenteBonos, fuenteSocios } from "./personal.js";
 import { renglonesDeSocios } from "./cuentaSocios.js";
 import {
-  T_DETERMINADA, T_PAGO_PRESTACION, cuentaDe as cuentaDePrestaciones, renglonesAlCosto, determinadasRepetidas, T_SALDO_INICIAL, remuneracionesDe,
+  T_DETERMINADA, T_PAGO_PRESTACION, cuentaDe as cuentaDePrestaciones, corteDePrestaciones, renglonesAlCosto, determinadasRepetidas, T_SALDO_INICIAL, remuneracionesDe,
   condicionesDe
 } from "./prestaciones.js";
 import { prestamosDe } from "./prestamos.js";
@@ -178,7 +178,10 @@ export function normalizeData(d) {
   // se le trabaje es suyo aunque la hoja no escriba el cultivo.
   fix.siembras = siembrasAlDia(fix.siembras || [], { hoy: today() });
   const __hist = renglonesDelHistorico(fix.eventos, CLASES_DE_COSTO_RAYA);
-  fix.costoRaya = __hist.length ? costoDeLaRaya({ historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: ausenciasDe(fix.eventos) }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos) }) : null;
+  // Las vacaciones de quien tiene cuenta de prestaciones se cargan al costo conforme las genera: su día en la raya no es costo otra vez.
+  const __corteP = corteDePrestaciones({ eventos: fix.eventos, actividades: fix.actividades, declarado: ajusteVigente(fix.eventos, "prest_corte").valor, hoy: today() });
+  const __conCuenta = new Set([...(fix.trabajadores || []), ...(fix.encargados || [])].filter(p => { const c = condicionesDe(p); return !c.sinPrestaciones && !c.falta.length; }).map(p => p.id));
+  fix.costoRaya = __hist.length ? costoDeLaRaya({ yaGenerada: (id, fecha) => __conCuenta.has(id) && fecha >= __corteP.inicio, historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: ausenciasDe(fix.eventos) }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos) }) : null;
   if (fix.costoRaya) fix.actividadesContables = fix.actividadesContables.concat(fix.costoRaya.actividades);
   // Lo que la raya dice que está sembrado y nadie ha dado de alta: Parcelas lo ofrece de un toque.
   fix.siembrasPorDar = fix.costoRaya ? siembrasQueFaltan(fix.costoRaya.ciclos, fix.siembras, { hoy: today() }) : [];
@@ -218,13 +221,8 @@ export function normalizeData(d) {
   __regla.vacaciones = __regla.prestaciones;   // las vacaciones de quien no tiene cuenta siguen la regla de las prestaciones
   fix.personalIndirecto = pagadoSinActividad({ personas: __personas, partes: __moEv.partes, actividades: __unaMo.actividades, ausencias: __aus, hoy: __hoy,
     sinCuenta: new Set(__personas.filter(p => { const c = condicionesDe(p); return c.sinPrestaciones || c.falta.length > 0; }).map(p => p.id)) });
-  // Desde cuándo lleva la cuenta el sistema: el primer día con algo registrado. Lo generado antes es obligación, no costo de un periodo que aquí no se llevó.
-  let __inicio = __hoy;
-  for (const e of fix.eventos) if (e.fecha && e.fecha < __inicio) __inicio = e.fecha;
-  for (const a of fix.actividades || []) if (a.fecha && a.fecha < __inicio) __inicio = a.fecha;
-  // La fecha de corte la declara un administrador; lo anterior a ella se captura como saldo inicial. Mientras no se declare, vale el primer día con registros.
-  const __corte = ajusteVigente(fix.eventos, "prest_corte");
-  if (__corte.valor) __inicio = __corte.valor;
+  // Desde cuándo lleva la cuenta el sistema (`corteDePrestaciones`). Lo generado antes es obligación, no costo de un periodo que aquí no se llevó.
+  const __corte = corteDePrestaciones({ eventos: fix.eventos, actividades: fix.actividades, declarado: ajusteVigente(fix.eventos, "prest_corte").valor, inicioDeCostos: fix.inicioDeCostos, hoy: __hoy });
   const __evPrest = fix.eventos.filter(e => e.tipo === T_DETERMINADA || e.tipo === T_PAGO_PRESTACION || e.tipo === T_SALDO_INICIAL);
   // Bajas: cuando ya terminó la relación de trabajo. Deja de generar ese día, y de lo ya generado sólo va al costo la diferencia.
   const __evBaja = fix.eventos.filter(e => e.tipo === T_BAJA || e.tipo === T_PAGO_BAJA), __bajas = bajasDe(__evBaja);
@@ -232,10 +230,11 @@ export function normalizeData(d) {
   // Lo que ganó cada quien por día trabajado: de ahí sale la base de quien no tiene un sueldo fijo por día.
   const __rem = remuneracionesDe({ devengado: __moEv.devengado, actividades: __unaMo.actividades });
   const __vac = __aus.filter(e => e.datos.clase === "vacaciones");
-  fix.prestaciones = { inicio: __inicio, corteDeclarado: !!__corte.valor, reglas: __reglasPrest, repetidas: determinadasRepetidas(__evPrest), remuneraciones: __rem,
-    cuentas: __personas.filter(p => p.activo !== false || p.fechaBaja || __bajas.has(p.id)).map(p => ({ ...cuentaDePrestaciones(p, __evPrest, { inicio: __inicio, hoy: __hoy, reglas: __reglasPrest, remuneraciones: __rem.get(p.id) || [],
+  fix.prestaciones = { inicio: __corte.inicio, inicioAguinaldo: __corte.aguinaldo, corteDeclarado: __corte.declarado, reglas: __reglasPrest, repetidas: determinadasRepetidas(__evPrest), remuneraciones: __rem,
+    cuentas: __personas.filter(p => p.activo !== false || p.fechaBaja || __bajas.has(p.id)).map(p => ({ ...cuentaDePrestaciones(p, __evPrest, { inicio: __corte.inicio, inicioAguinaldo: __corte.aguinaldo, hoy: __hoy, reglas: __reglasPrest, remuneraciones: __rem.get(p.id) || [],
       baja: __bajas.get(p.id) || null, pagosBaja: __bajas.has(p.id) ? pagosDeBaja(__evBaja, __bajas.get(p.id).id) : [],
-      vacacionesTomadas: __vac.filter(e => e.datos.trabajadorId === p.id).map(e => ({ fecha: e.fecha, monto: sueldoVigente(p, e.fecha).sueldo })) }), tipo: p._tipo })) };
+      vacacionesTomadas: __vac.filter(e => e.datos.trabajadorId === p.id).map(e => ({ fecha: e.fecha, monto: sueldoVigente(p, e.fecha).sueldo }))
+        .concat((fix.costoRaya?.vacaciones || []).filter(v => v.trabajadorId === p.id).map(v => ({ fecha: v.fecha, monto: v.monto, deLaRaya: true }))) }), tipo: p._tipo })) };
   fix.indirectos = juntarFuentes([fuenteVehiculos(fix.repartosVehiculos),
     fuentePersonal({ items: fix.personalIndirecto.items, base: __base, politica: (c) => __regla[c] || "pendiente" }),
     fuentePrestaciones({ renglones: renglonesAlCosto(fix.prestaciones.cuentas), base: __base, politica: __regla.prestaciones }),

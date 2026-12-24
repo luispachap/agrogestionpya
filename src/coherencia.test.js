@@ -25,6 +25,9 @@ import { candidatosDelBanco, proponerConciliacion } from "./banco.js";
 import { movimientosContables } from "./polizas.js";
 import { decirQueEntro } from "./cajaRaya.js";
 import { sumarDinero } from "./calculos.js";
+import { hojaDeAguinaldo } from "./aguinaldo.js";
+import { renglonesAlCosto } from "./prestaciones.js";
+import { aguinaldoEnLaHoja, registrarDeLaHoja } from "./aguinaldoDeHoja.js";
 
 const ADM = { id: "u1", nombre: "Administración", rol: "admin" }, D = "2026-11-10";
 let k = 0; const az = () => (++k) / 1e6, a = (d, h = "12:00") => `${d}T${h}:00-06:00`;
@@ -51,7 +54,7 @@ function medir(d) {
   assert.equal(S(r.lineasIngreso.map(l => l.monto)), r.ingresos, "las líneas de ingreso suman el total");
   assert.equal(S(registrosDe(d).filter(x => x.tipo === "ingreso").map(x => x.monto)), r.ingresos, "los ciclos suman todo lo vendido");
   assert.deepEqual([t.entro, t.salio], [f.ingresos, f.egresos], "Movimientos suma exacto el flujo");
-  const meses = [...new Set([...f.meses.map(m => m.mes), "2026-11", "2026-12"])], por = (m) => ({ desde: `${m}-01`, hasta: `${m}-31` });
+  const meses = [...new Set([...f.meses.map(m => m.mes), "2025-12", ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`)])], por = (m) => ({ desde: `${m}-01`, hasta: `${m}-31` });
   assert.equal(S(meses.map(m => resultadoDe(d, por(m)).utilidad)), r.utilidad, "la suma de los meses es la utilidad total");
   assert.equal(S(meses.map(m => flujoDe(d, por(m)).neto)), f.neto, "la suma de los meses es el flujo total");
   const mo = r.lineas.find(l => l.clave === "mo"); assert.equal(S(mo.desglose.map(x => x.monto)), mo.monto, "la nómina desglosada suma su línea");
@@ -265,4 +268,35 @@ test("un_prestamo_o_un_abono_de_la_caja_de_la_raya_que_tambien_se_capturo_en_pre
   assert.deepEqual(mueve({ eventos: [enCaja] }), da(0, 0, 0, 800)); assert.deepEqual(mueve({ eventos: [enCaja, ...presto("2026-11-12", 800)] }), da(0, 0, 0, 800), "el mismo importe, la misma semana: es el mismo"); assert.deepEqual(mueve({ eventos: [enCaja, ...presto("2026-12-05", 800)] }), da(0, 0, 0, 1600), "tres semanas después es otro");
   const abono = (monto) => ev("abono_prestamo", "2026-11-13", { prestamoId: "s", trabajadorId: "t1", monto }), entro = lote([caja("PAGO DE PRESTAMO", 500, "entrada")]);
   assert.deepEqual(mueve({ eventos: [entro, abono(500)] }), da(0, 0, 500, 0)); assert.deepEqual(mueve({ eventos: [entro, abono(300)] }), da(0, 0, 800, 0), "de otro importe, son dos");
+});
+
+test("las_vacaciones_que_dice_la_raya_de_quien_tiene_cuenta_no_son_costo_otra_vez_y_quedan_como_tomadas", () => {
+  // Su cuenta de prestaciones ya fue cargando al costo las vacaciones que generó; la raya las volvía a cargar el día que las tomó.
+  const t1 = { ...BASE.trabajadores[0], modalidadPago: "fijo", fechaIngreso: "2024-01-15", sinPrestaciones: undefined }, liga = ev("persona_de_raya", "2026-11-01", { nombre: "PERSONA UNO", llave: "PERSONA UNO", trabajadorId: "t1" });
+  const raya = lote([diaRaya(5, "2026-11-09", "A16 SF4"), diaRaya(5, "2026-11-10", "VACACIONES", "VAC"), pagoRaya(5, 1000)]);
+  const sin = armar({ trabajadores: [t1], eventos: [liga] }), con = armar({ trabajadores: [t1], eventos: [liga, raya] }), suelta = armar({ trabajadores: [t1], eventos: [raya] });
+  const costo = (d) => medir(d).cuesta, cuenta = (d) => d.prestaciones.cuentas.find(c => c.personaId === "t1");
+  assert.equal(sumarDinero(costo(con), -costo(sin)), 500, "sólo el día que trabajó"); assert.equal(sumarDinero(flujoDe(con).egresos, -flujoDe(sin).egresos), 1000, "el dinero de la semana salió completo");
+  assert.match(con.costoRaya.noContado[0].porque, /Son sus vacaciones: su costo ya se fue cargando/); assert.deepEqual(con.costoRaya.vacaciones, [{ trabajadorId: "t1", fecha: "2026-11-10", monto: 500 }]);
+  assert.deepEqual([cuenta(con).dias.tomados, cuenta(con).dias.deLaRaya, cuenta(sin).dias.tomados], [1, 1, 0]); assert.equal(sumarDinero(cuenta(sin).conceptos.vacaciones.pendiente, -cuenta(con).conceptos.vacaciones.pendiente), 500, "y ya no se le deben");
+  assert.equal(sumarDinero(costo(suelta), -costo(armar({ trabajadores: [t1] }))), 1000, "mientras nadie diga quién es, se cuenta todo a la vista");
+  const falta = ev("ausencia", "2026-11-10", { trabajadorId: "t1", clase: "vacaciones", paga: true }), dos = armar({ trabajadores: [t1], eventos: [liga, raya, falta] });
+  assert.equal(cuenta(dos).dias.tomados, 1, "el mismo día dicho en la app y en la raya es uno solo");
+});
+
+test("al_registrar_el_aguinaldo_de_la_hoja_el_costo_queda_en_lo_que_de_verdad_se_dio_y_el_dinero_no_sale_dos_veces", () => {
+  const SEMDIC = { documento: "bit.xlsx", hoja: "Nomina 19Dic26", semana: { desde: "2026-12-14", hasta: "2026-12-19" } }, HOY = "2026-12-23";
+  const personas = [{ id: "t1", nombre: "Persona Uno", sueldo_dia: 400, activo: true, fechaIngreso: "2020-01-15" }, { id: "t2", nombre: "Persona Dos", sueldo_dia: 400, activo: true }];   // de la segunda nadie sabe desde cuándo
+  const ag = (n, contraparte, aguinaldo, mas = {}) => ({ ...SEMDIC, clase: "raya_aguinaldo", renglon: n, fecha: "2026-12-19", llave: `ag:${n}`, contraparte, aguinaldo, adeudos: 0, transferencia: 0, monto: null, ...mas });
+  const hoja = ev("historico_lote", "2026-12-20", { docId: "d2", documento: "bit.xlsx", renglones: [ag(7, "Persona Uno", 9000, { adeudos: 2000 }), ag(8, "Persona Dos", 4000)] });
+  const enero = [{ ...BASE.actividades[0], id: "a1", fecha: "2025-12-30" }];   // la app tiene la nómina de todo 2026
+  const antes = armar({ trabajadores: personas, actividades: enero, eventos: [hoja] }), sinHoja = armar({ trabajadores: personas, actividades: enero });
+  const h = hojaDeAguinaldo({ anio: 2026, corte: "2026-12-31", personas, dicho: aguinaldoEnLaHoja(antes.eventos, 2026, { personas }), cuentas: antes.prestaciones.cuentas, eventos: antes.eventos, reglas: antes.prestaciones.reglas, remuneraciones: antes.prestaciones.remuneraciones });
+  const r = registrarDeLaHoja({ h, dicho: h.dicho, permitidoDeterminar: () => true, permitidoPagar: () => true, eventos: antes.eventos, autorizo: "Administración", quien: ADM, cuando: a(HOY), hoy: HOY, azar: 0.5 }); assert.equal(r.ok, true, r.dice);
+  const luego = armar({ trabajadores: personas, actividades: enero, eventos: [hoja, ...r.eventos] }), m0 = medir(sinHoja), m1 = medir(antes), m2 = medir(luego);
+  assert.equal(sumarDinero(m1.sale, -m0.sale), 11000, "sale lo que se entregó: 13,000 menos los 2,000 que debía"); assert.equal(m2.sale, m1.sale, "y registrarlo no lo saca otra vez");
+  assert.equal(m1.cuesta, m0.cuesta, "mientras no se registre, el costo es lo que la app lleva generado");
+  const generado = S(renglonesAlCosto(antes.prestaciones.cuentas).filter(x => x.concepto === "aguinaldo").map(x => x.monto));
+  assert.equal(sumarDinero(m2.cuesta, -m0.cuesta), sumarDinero(13000, -generado), "registrado, el aguinaldo del año cuesta exacto lo que se dio, también el de quien no tiene fecha de ingreso");
+  assert.equal(S(luego.prestaciones.cuentas.map(c => c.conceptos.aguinaldo.alCosto)), 13000); assert.equal(S(luego.prestaciones.cuentas.map(c => c.conceptos.aguinaldo.pendiente)), 0);
 });

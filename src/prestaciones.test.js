@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { vacacionesDeLey, aniosCumplidos, aniversario, condicionesDe, periodosDe, provisionDe, proponer, determinar, determinadasDe, pagarPrestacion, cuentaDe, renglonesAlCosto, LEY, capturarSaldoInicial, saldosInicialesDe, remuneracionesDe, promedioDiario } from "./prestaciones.js";
+import { vacacionesDeLey, aniosCumplidos, aniversario, condicionesDe, periodosDe, provisionDe, proponer, determinar, determinadasDe, pagarPrestacion, cuentaDe, renglonesAlCosto, LEY, capturarSaldoInicial, saldosInicialesDe, remuneracionesDe, promedioDiario, corteDePrestaciones } from "./prestaciones.js";
 import { corregirEvento } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
 
@@ -241,4 +241,35 @@ test("el_aguinaldo_y_las_vacaciones_de_quien_cobra_por_semana_salen_de_la_semana
   assert.equal(condicionesDe({ ...semanal, prestaciones: { baseAguinaldo: 520 } }).baseDe("aguinaldo", "2026-11-19").monto, 520);
   // Quien cobra por día (sin sueldo de la semana) sigue con su sueldo por día.
   assert.equal(condicionesDe(ANA).baseDe("aguinaldo", "2026-11-19").monto, 365);
+});
+
+// ── 23 dic: el aguinaldo del año en los resultados del año ──
+const dicho = (persona, monto, fecha = "2026-12-19") => determinar({ eventos: [], persona, concepto: "aguinaldo", periodo: "2026", corte: "2026-12-31", monto, autorizo: "Luis", quien: ADMIN, cuando: c(fecha), fecha, azar: az() }).evento;
+test("el_aguinaldo_se_lleva_desde_que_la_app_tiene_la_nomina_y_el_ano_trae_el_suyo_completo", () => {
+  // La raya de todo 2026 estaba adentro y el aguinaldo sólo contaba desde el primer registro de la app, en octubre.
+  const k = corteDePrestaciones({ eventos: [{ fecha: "2026-10-30" }], actividades: [{ fecha: "2026-11-02" }], inicioDeCostos: "2025-12-29", hoy: "2026-12-23" });
+  assert.deepEqual(k, { inicio: "2026-10-30", aguinaldo: "2026-01-01", declarado: false }, "la nómina empieza el 29 de diciembre: el de 2025 ya se había pagado");
+  assert.equal(corteDePrestaciones({ inicioDeCostos: "2026-06-15", eventos: [{ fecha: "2026-10-30" }], hoy: "2026-12-23" }).aguinaldo, "2026-06-15"); assert.equal(corteDePrestaciones({ inicioDeCostos: "", eventos: [{ fecha: "2026-10-30" }], hoy: "2026-12-23" }).aguinaldo, "2026-10-30");
+  assert.deepEqual(corteDePrestaciones({ declarado: "2026-07-01", inicioDeCostos: "2025-12-29", eventos: [], hoy: "2026-12-23" }), { inicio: "2026-07-01", aguinaldo: "2026-07-01", declarado: true }, "lo que diga un administrador manda");
+  const de = (eventos) => cuentaDe(ANA, eventos, { inicio: k.inicio, inicioAguinaldo: k.aguinaldo, hoy: "2026-12-23" }).conceptos, sin = de([]), con = de([dicho(ANA, 9000)]);
+  assert.equal(sin.aguinaldo.referenciaAntes, 0); assert.ok(sin.aguinaldo.generado > 5300 && sin.aguinaldo.generado < 5475, "15 días de 365 por casi todo el año: " + sin.aguinaldo.generado); assert.ok(sin.vacaciones.referenciaAntes > 0, "las vacaciones siguen desde el primer registro");
+  assert.equal(con.aguinaldo.alCosto, 9000, "lo generado más el ajuste es exacto lo que se le dio"); assert.equal(con.aguinaldo.pendiente, 9000);
+});
+
+test("a_quien_no_se_le_puede_calcular_pero_se_le_dio_aguinaldo_su_costo_entra_completo", () => {
+  const sinIngreso = { id: "x", nombre: "Sin fecha", sueldo_dia: 300 }, noGenera = { ...ANA, id: "y", prestaciones: { sin: true, sinPorque: "Las lleva otra empresa" } };
+  for (const p of [sinIngreso, noGenera]) {
+    const e = dicho(p, 4000), x = cuentaDe(p, [e], { inicio: INICIO, hoy: "2026-12-23" });
+    assert.deepEqual([x.conceptos.aguinaldo.alCosto, x.conceptos.aguinaldo.generado, x.conceptos.aguinaldo.pendiente], [4000, 0, 4000], p.nombre); assert.equal(renglonesAlCosto([x]).length, 1); assert.equal(renglonesAlCosto([x])[0].fecha, "2026-12-19");
+    assert.equal(cuentaDe(p, [e], { inicio: INICIO, hoy: "2026-12-18" }).conceptos.aguinaldo.alCosto, 0, "antes de decirlo, no");
+  }
+});
+
+test("quien_empieza_con_la_app_a_fines_de_diciembre_no_sale_debiendo_dias_de_un_aguinaldo_ya_pagado_y_lo_que_diga_si_cuenta", () => {
+  const k = corteDePrestaciones({ eventos: [{ fecha: "2026-12-21" }], inicioDeCostos: "2026-12-21", hoy: "2026-12-23" });
+  assert.deepEqual([k.inicio, k.aguinaldo], ["2026-12-21", "2027-01-01"]);
+  const de = (eventos, hoy = "2026-12-23") => cuentaDe(ANA, eventos, { inicio: k.inicio, inicioAguinaldo: k.aguinaldo, hoy }).conceptos.aguinaldo;
+  assert.deepEqual([de([]).alCosto, de([]).pendiente], [0, 0], "tres días de diciembre no son una deuda"); assert.ok(de([], "2027-01-31").generado > 400, "desde enero ya se genera el de 2027");
+  const con = de([dicho(ANA, 9000, "2026-12-22")]); assert.equal(con.pendiente, 9000); assert.ok(con.alCosto > 3500 && con.alCosto < 3700, "de lo que se dio, al costo sólo lo que pasa de lo que ya traía generado: " + con.alCosto);
+  assert.equal(cuentaDe(ANA, [dicho(ANA, 9000, "2026-12-22")], { inicio: "2027-01-01", inicioAguinaldo: "2027-01-01", hoy: "2027-01-10" }).conceptos.aguinaldo.ajustes, 0, "con la fecha de corte declarada después, lo de antes no es costo de aquí");
 });

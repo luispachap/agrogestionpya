@@ -17,7 +17,7 @@ import { salidasDe } from "../salidas.js";
 import { usePeriodoDeDinero, PeriodoDeDinero, FlujoDelRancho, EstadoDeResultados, LoQueEntroALaRaya, LoQueCuentaSinCapturar } from "../partes/dinero.jsx";
 
 /* ════════════ ADMIN — CONTABILIDAD ════════════ */
-function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, onNav, session = {} }) {
+function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, onNav, onIr, session = {} }) {
   const [tab, setTab] = useState("flujo");
   // De qué ciclo es cada venta: lo mismo que dice la tarjeta de ciclos.
   const conCiclo = useRenglonesConCiclo(data), cicloDeVenta = useMemo(() => new Map(conCiclo.filter(r => r.tipo === "ingreso" && r.ciclo).map(r => [r.id, r.ciclo.nombre])), [conCiclo]);
@@ -242,7 +242,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
 
         {tab === "resultados" && (
           <>
-            <EstadoDeResultados data={data} r={resultado} periodo={periodo} session={session} />
+            <EstadoDeResultados data={data} r={resultado} periodo={periodo} session={session} onIr={onIr} />
             <LoQueEntroALaRaya data={data} add={add} session={session} />
             <div className="card">
               <div className="card-title">Inventario del almacén</div>

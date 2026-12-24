@@ -177,25 +177,51 @@ export function capturarSaldoInicial({ permitido, eventos, persona, concepto, pe
   return { ok: true, avisos, evento: nuevoEvento({ tipo: T_SALDO_INICIAL, cuando, fecha, quien, azar, datos: { personaId: persona.id, nombre: limpio(persona.nombre), concepto, periodo: limpio(periodo), monto: m == null ? null : centavos(m), dias: d, corte, fundamento: limpio(fundamento), responsable: limpio(responsable), ...(evidencia ? { evidencia } : {}) } }) };
 }
 
+// DESDE CUÁNDO LLEVA LA APP EL COSTO DE LAS PRESTACIONES. La fecha de corte la declara un administrador y vale para todas. Mientras no se
+// declare: vacaciones y prima, desde el primer día con algo registrado en la app (`inicio`). El AGUINALDO, desde que la app tiene la
+// nómina del rancho (`aguinaldo`; 23 dic): se paga completo al final del año, y con la raya de todo 2026 adentro el año traía el
+// sueldo de enero a octubre y no su aguinaldo. Si la nómina empieza cuando el de ese año ya se pagó (del 20 de diciembre en
+// adelante), se lleva desde el primero de enero.
+export function corteDePrestaciones({ eventos = [], actividades = [], declarado = null, inicioDeCostos = "", hoy }) {
+  if (declarado) return { inicio: declarado, aguinaldo: declarado, declarado: true };
+  let inicio = hoy; for (const x of [...(eventos || []), ...(actividades || [])]) if (x?.fecha && x.fecha < inicio) inicio = x.fecha;
+  const desde = inicioDeCostos && inicioDeCostos < inicio ? inicioDeCostos : inicio, y = desde.slice(0, 4);
+  return { inicio, aguinaldo: desde >= `${y}-12-20` ? `${Number(y) + 1}-01-01` : desde, declarado: false };
+}
+// El periodo del que habla una determinación («2026», «s3»), aunque sea de antes del corte.
+const periodoDicho = (ingreso, concepto, periodo, hasta) => (!/^(s\d+|\d{4})$/.test(String(periodo)) || (concepto === "aguinaldo") !== /^\d{4}$/.test(String(periodo)) ? null
+  : periodosDe(ingreso, concepto, concepto === "aguinaldo" ? `${periodo}-01-01` : aniversario(ingreso, +String(periodo).slice(1) - 1), hasta).find(x => x.periodo === String(periodo)) || null);
+
 // La provisión de una persona, mes por mes y concepto por concepto.
-//   inicio   la fecha de corte: desde cuándo el costo es de este sistema. Lo
+//   inicio   la fecha de corte: desde cuándo el costo es de este sistema (`inicioAguinaldo`, si el aguinaldo va desde antes). Lo
 //            generado ANTES sale marcado `previo`: es sólo una referencia de
 //            cálculo (lo que vale es el saldo inicial capturado) y no va al costo.
 //   hoy      hasta dónde se genera.
 // Devuelve renglones { personaId, concepto, periodo, mes, fecha, monto, previo, ajuste, explica }
 // y `porRevisar`: lo que NO se pudo calcular (sin importe, con su porqué).
-export function provisionDe(persona, eventos, { inicio, hoy, reglas, remuneraciones = [], baja = null } = {}) {
+export function provisionDe(persona, eventos, { inicio: corte, inicioAguinaldo = null, hoy, reglas, remuneraciones = [], baja = null } = {}) {
   const cond = condicionesDe(persona, reglas, remuneraciones);
-  if (cond.sinPrestaciones) return { renglones: [], porRevisar: [], cond, porque: `En su ficha dice que no genera prestaciones aquí${cond.sinPorque ? `: ${cond.sinPorque}` : " (y no dice por qué: hay que revisarlo)"}.` };
-  if (cond.falta.length) return { renglones: [], porRevisar: [], cond, porque: `Pendiente de revisión: falta ${cond.falta.join(" y ")}. Mientras tanto no se calcula nada; eso no quiere decir que sea cero.` };
+  // Si no se le puede calcular (falta su fecha de ingreso) o su ficha dice que no genera, y aun así ALGUIEN DIJO cuánto se le da, eso sí es
+  // costo, entero: la app no había generado nada (23 dic: el dinero salía en el flujo y no estaba en ningún estado financiero).
+  const desdeElCorte = (d) => d.fecha <= hoy && (!corte || d.fecha >= corte);
+  const loDicho = () => determinadasDe(eventos, persona.id).filter(d => CONCEPTOS_PRESTACION[d.datos.concepto] && desdeElCorte(d)).map(d => {
+    const ini = saldosInicialesDe(eventos, persona.id).find(x => x.datos.concepto === d.datos.concepto && x.datos.periodo === d.datos.periodo && x.datos.monto != null), antes = ini ? ini.datos.monto : 0;
+    return { personaId: persona.id, nombre: persona.nombre, concepto: d.datos.concepto, periodo: d.datos.periodo, mes: d.fecha.slice(0, 7), fecha: d.fecha, monto: centavos(d.datos.monto - antes), dias: 0, estimado: false, previo: false, ajuste: true, ev: d.id,
+      explica: `Se determinó en ${d.datos.monto}${ini ? `; ya había ${antes} de saldo inicial` : ""}. La app no le había generado nada antes: entra completo` }; }).filter(r => r.monto !== 0);
+  if (cond.sinPrestaciones) return { renglones: loDicho(), porRevisar: [], cond, porque: `En su ficha dice que no genera prestaciones aquí${cond.sinPorque ? `: ${cond.sinPorque}` : " (y no dice por qué: hay que revisarlo)"}.` };
+  if (cond.falta.length) return { renglones: loDicho(), porRevisar: [], cond, porque: `Pendiente de revisión: falta ${cond.falta.join(" y ")}. Mientras tanto no se calcula nada; eso no quiere decir que sea cero.` };
   // Con una baja registrada, deja de generar el último día de trabajo.
   const ultimo = baja?.datos?.fecha || persona.fechaBaja;
   const hasta = ultimo && ultimo < hoy ? ultimo : hoy;
   const dets = determinadasDe(eventos, persona.id), iniciales = saldosInicialesDe(eventos, persona.id);
   const renglones = [], porRevisar = [];
   for (const concepto of Object.keys(CONCEPTOS_PRESTACION)) {
+    const inicio = concepto === "aguinaldo" && inicioAguinaldo ? inicioAguinaldo : corte;
     // Del aguinaldo, sólo los años que el sistema lleva. De vacaciones y prima, desde el año de servicio que corría al corte.
-    for (const p of periodosDe(cond.ingreso, concepto, mayor(inicio || hoy, cond.ingreso), hasta)) {
+    const periodos = periodosDe(cond.ingreso, concepto, mayor(inicio || hoy, cond.ingreso), hasta);
+    // Lo que se dijo ya con la app de un periodo de antes: al costo sólo va la diferencia (contra su saldo inicial o lo que calcula la app).
+    for (const d of dets) if (d.datos.concepto === concepto && desdeElCorte(d) && !periodos.some(p => p.periodo === d.datos.periodo)) { const p = periodoDicho(cond.ingreso, concepto, d.datos.periodo, hasta); if (p) periodos.unshift(p); }
+    for (const p of periodos) {
       const det = dets.find(d => d.datos.concepto === concepto && d.datos.periodo === p.periodo);
       const ini = iniciales.find(d => d.datos.concepto === concepto && d.datos.periodo === p.periodo && d.datos.monto != null);
       const tope = menor(det ? menor(det.datos.corte, p.fin) : p.fin, hasta);
@@ -225,7 +251,7 @@ export function proponer(persona, concepto, periodo, corte, reglas, remuneracion
   const cond = condicionesDe(persona, reglas, remuneraciones);
   if (cond.falta.length) return { ok: false, dice: `Falta ${cond.falta.join(" y ")}.` };
   if (!/^(s\d+|\d{4})$/.test(String(periodo))) return { ok: false, dice: "Para ese periodo la app no tiene cómo proponer una cifra." };
-  const p = periodosDe(cond.ingreso, concepto, concepto === "aguinaldo" ? `${periodo}-01-01` : aniversario(cond.ingreso, +String(periodo).slice(1) - 1), corte).find(x => x.periodo === String(periodo));
+  const p = periodoDicho(cond.ingreso, concepto, periodo, corte);
   if (!p || corte < p.ini) return { ok: false, dice: "Esa persona no trabajó en ese periodo." };
   const hasta = menor(corte, p.fin), dias = diasDeAaB(p.ini, hasta), enElAnio = concepto === "aguinaldo" ? diasDeAaB(`${periodo}-01-01`, `${periodo}-12-31`) : diasDeAaB(p.ini, p.fin);
   const base = cond.baseDe(concepto === "aguinaldo" ? "aguinaldo" : "vacaciones", hasta);
@@ -275,11 +301,11 @@ export function pagarPrestacion({ permitido, eventos, persona, concepto, periodo
 //   ajustes        las diferencias al determinar (también van al costo)
 //   pagado         lo entregado
 //   pendiente      lo que se le debe hoy = por periodo, lo determinado (o saldo inicial + generado) menos lo pagado
-// `vacacionesTomadas`: [{ fecha, monto }] — los días de vacaciones ya disfrutados.
+// `vacacionesTomadas`: [{ fecha, monto, deLaRaya }] — los días de vacaciones ya disfrutados: los de la app y los que dice la raya.
 // `baja` (evento `baja_personal`) y `pagosBaja`: si la relación ya terminó. Entonces lo pendiente de aguinaldo,
 // vacaciones y prima pasa a la baja: al costo sólo va la diferencia contra lo ya generado (nunca dos veces).
-export function cuentaDe(persona, eventos, { inicio, hoy, reglas, vacacionesTomadas = [], remuneraciones = [], baja = null, pagosBaja = [] } = {}) {
-  const { renglones, porRevisar, cond, porque } = provisionDe(persona, eventos, { inicio, hoy, reglas, remuneraciones, baja });
+export function cuentaDe(persona, eventos, { inicio, inicioAguinaldo = null, hoy, reglas, vacacionesTomadas = [], remuneraciones = [], baja = null, pagosBaja = [] } = {}) {
+  const { renglones, porRevisar, cond, porque } = provisionDe(persona, eventos, { inicio, inicioAguinaldo, hoy, reglas, remuneraciones, baja });
   const dets = determinadasDe(eventos, persona.id), pagos = pagosDePrestacion(eventos, persona.id), iniciales = saldosInicialesDe(eventos, persona.id);
   const conceptos = {};
   for (const c of Object.keys(CONCEPTOS_DE_SALDO)) {
@@ -326,7 +352,7 @@ export function cuentaDe(persona, eventos, { inicio, hoy, reglas, vacacionesToma
     const deSaldo = conceptos.vacaciones.iniciales.filter(x => x.datos.dias != null), ficha = persona.prestaciones?.vacacionesPendientes;
     const traia = deSaldo.length ? deSaldo.reduce((s, x) => s + x.datos.dias, 0) : ficha === "" || ficha == null ? null : Number(ficha);
     const n = aniosCumplidos(cond.ingreso, hoy) + 1;
-    dias = { ganados, tomados: vacacionesTomadas.length, traia, pendientes: traia == null ? null : traia + ganados - vacacionesTomadas.length, pendientesDesdeElSistema: ganados - vacacionesTomadas.length,
+    dias = { ganados, tomados: vacacionesTomadas.length, deLaRaya: vacacionesTomadas.filter(v => v.deLaRaya).length, traia, pendientes: traia == null ? null : traia + ganados - vacacionesTomadas.length, pendientesDesdeElSistema: ganados - vacacionesTomadas.length,
       anioEnCurso: n, delAnioEnCurso: cond.vacDias(n), cumple: aniversario(cond.ingreso, n) };
   }
   return { personaId: persona.id, nombre: persona.nombre, cond, porque, conceptos, dias, renglones, porRevisar, liquidacion,

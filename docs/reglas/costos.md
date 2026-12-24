@@ -306,7 +306,8 @@ en el reporte de la parcela y en los ciclos sólo cuenta `estadoDeCompra(...).ga
 usar). Los gastos personales de un vehículo no son costo del rancho. Un renglón repartido entre dos cultivos suma exacto por
 concepto y en total. En la conciliación, las vacaciones tomadas bajan lo que se debe desde el mes en que se tomaron, no antes.
 En «Para decidir», una parcela con salidas por báscula y sin costos capturados también es del ciclo. Las vacaciones de quien no
-tiene cuenta de prestaciones (falta su ingreso) sí son costo ese día.
+tiene cuenta de prestaciones (falta su ingreso) sí son costo ese día. Las que dice la RAYA siguen la misma regla (23 dic,
+`costoRaya.vacaciones`): de quien tiene cuenta no son costo otra vez y quedan como tomadas; de quien no, sí.
 
 **Diseñador de reportes (22 dic).** Al agrupar por concepto, las jornadas van sólo con la mano de obra y lo aplicado sólo con los
 insumos: antes salían dobles (o triples) si el renglón tenía varios conceptos.

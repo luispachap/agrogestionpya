@@ -270,7 +270,7 @@ export function leerConLaSemana(dias = [], catalogo = new Map(), ligas = new Map
   return salen;
 }
 
-export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], deLaApp = [], personas: ligadas = new Map(), dispersiones = new Map(), dispersadoExacto = null } = {}) {
+export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], deLaApp = [], personas: ligadas = new Map(), dispersiones = new Map(), dispersadoExacto = null, yaGenerada = null } = {}) {
   // Para los lugares escritos sin número («CARRETERA»): qué cultivo tenía cada parcela en una fecha. Primero el ciclo del
   // Calendario; si no hay, lo que la propia raya dice de esa parcela por su código con número (CA1, CA2), con un mes de margen.
   const deLaRaya = ciclosDeLaRaya({ historico, catalogo, ligas });
@@ -288,7 +288,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   const pagos = historico.filter(h => h.clase === "raya_pago" && (Number(h.monto) > 0 || Number(h.dispersion) > 0));
   const dias = new Map();
   for (const h of historico) if (h.clase === "raya" && h.hoja && h.renglon) { const k = `${h.documento}|${h.hoja}|${h.renglon}`; if (!dias.has(k)) dias.set(k, []); dias.get(k).push(h); }
-  const actividades = [], noContado = []; let total = 0, dispersado = 0, dispersadoDeLista = 0;
+  const actividades = [], noContado = [], vacaciones = []; let total = 0, dispersado = 0, dispersadoDeLista = 0;
   // LO QUE SE LE ENTREGÓ A CADA QUIEN (23 dic, para el flujo de efectivo; src/dineroMovido.js). El costo de arriba deja
   // fuera los días que la app ya trae; el DINERO de la raya, no: ese sábado se pagó completo.
   const entregas = [], entrega = (p, clase, extra = 0, mas = {}) => { const ab = Number(p.abono) || 0;
@@ -362,7 +362,11 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     const leidos = leerConLaSemana(cuentan, catalogo, ligas, masComunDe(p));
     cuentan.forEach((d0, i) => {
       const d = leidos[i];
-      const ya = partes[i] ? yaEnLaApp(p.contraparte, d.fecha, importes[i].partes.length === 1 && importes[i].partes[0].n > 1 && importes[i].partes[0].precio >= 100) : "";
+      const clase = claseDeDia(d), ausencia = clase === "pagado_sin_trabajo" ? ausenciaDeTexto(d.observacion || d.escrito?.actividad || "") || (plano(d.actividad) === "VAC" ? "Vacaciones" : "Ausencia pagada") : "";
+      let ya = partes[i] ? yaEnLaApp(p.contraparte, d.fecha, importes[i].partes.length === 1 && importes[i].partes[0].n > 1 && importes[i].partes[0].precio >= 100) : "";
+      const suyo = ligadas.get(llaveDeNombre(p.contraparte))?.trabajadorId;
+      // Vacaciones de quien tiene cuenta de prestaciones: su costo ya se cargó conforme las generó, y ese día queda como tomado en su cuenta.
+      if (partes[i] && !ya && ausencia === "Vacaciones" && yaGenerada?.(suyo, d.fecha)) { ya = "Son sus vacaciones: su costo ya se fue cargando conforme las generó (Pagos al personal, Prestaciones)."; vacaciones.push({ trabajadorId: suyo, fecha: d.fecha, monto: partes[i] }); }
       if (ya) {
         // De lo que no se cuenta, lo que era dispersión también sale de esa cifra.
         const deDispersion = extra > 0 && pagado ? sumarDinero(extra * partes[i] / pagado) : 0;
@@ -370,8 +374,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
         total = sumarDinero(total, -partes[i]); dispersado = sumarDinero(dispersado, -deDispersion); if (exacto != null) dispersadoDeLista = sumarDinero(dispersadoDeLista, -deDispersion);
         return;
       }
-      const clase = claseDeDia(d);
-      if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null, _ausencia: ausenciaDeTexto(d.observacion || d.escrito?.actividad || "") || (plano(d.actividad) === "VAC" ? "Vacaciones" : "Ausencia pagada") }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
+      if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null, _ausencia: ausencia }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
       const x = destinoDe(d, { ...ctx, semana: suyos }), im = importes[i];
       if (im.partes.length) x.destino._cuenta = im.partes.length === 1 ? { personas: im.partes[0].n, precio: im.partes[0].precio, escrito: im.monto } : { piezas: im.partes, escrito: im.monto };
       renglon(d.fecha, partes[i], x.destino, d, x.porque);
@@ -442,7 +445,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     }
   }
   const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
-  return { actividades, noContado, entregas, ciclos: deLaRaya, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
+  return { actividades, noContado, vacaciones, entregas, ciclos: deLaRaya, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
 }
 export function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""); }
 function destinoDe(d, ctx) {

@@ -1359,7 +1359,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} pending={pending} online={online} add={add} upd={upd} session={session} />}
               {page === "movimientos" && <AdminMovimientos data={data} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} />}
               {page === "reportes" && <AdminReportes data={data} navParam={navParam} setNavParam={setNavParam} add={add} upd={upd} session={session} />}
-              {page === "contabilidad" && <AdminContabilidad data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} setInv={setInv} onNav={setPage} session={session} />}
+              {page === "contabilidad" && <AdminContabilidad data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} setInv={setInv} onNav={setPage} onIr={irCon} session={session} />}
               {page === "importar" && <ImportarDocumentos key={navParam?.vez || 0} abrirEn={navParam?.tab} data={data} add={add} upd={upd} session={session} onIrCon={irCon} onClose={() => setPage("home")} />}
               {page === "papeles" && <BuzonPapeles data={data} add={add} upd={upd} setInv={setInv} session={session} almacenDe={navParam?.almacenDe} compartido={compartido} onClose={() => setPage("home")} />}
               {page === "banco" && <EstadoDeCuenta data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}

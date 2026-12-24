@@ -5,7 +5,7 @@ import { festivoEn, festivosEntre } from "../festivos.js";
 import { ANTES as FESTIVO_ANTES } from "../diaFestivo.js";
 import { DiaFestivo, NoSeTrabajo, comoEstaEn } from "../partes/festivo.jsx";
 import { AguinaldoDeTodos } from "../partes/aguinaldo.jsx";
-import { unico } from "../calculos.js";
+import { unico, fechaCorta } from "../calculos.js";
 import { paraElBanco } from "../sobres.js";
 import { useState, useEffect, useMemo } from "react";
 import { cambioPermitido, cancelarEvento, vigentes } from "../eventos.js";
@@ -259,7 +259,7 @@ function PanelPrestaciones({ data, add, upd, session, abrir = null, onIr }) {
       prestaciones: { ...(persona.prestaciones || {}), aguinaldoDias: num(f.aguinaldoDias), primaPct: num(f.primaPct), vacacionesDias: num(f.vacacionesDias), baseAguinaldo: num(f.baseAguinaldo), baseVacaciones: num(f.baseVacaciones), sin: f.sin || undefined, sinPorque: f.sin ? f.sinPorque.trim() : undefined } });
     setCond(null);
   };
-  const periodos = (d) => (d?.persona?.fechaIngreso && d.concepto && CONCEPTOS_PRESTACION[d.concepto] ? periodosDePrestacion(d.persona.fechaIngreso, d.concepto, pr.inicio < d.persona.fechaIngreso ? d.persona.fechaIngreso : pr.inicio, hoy) : []);
+  const periodos = (d) => (d?.persona?.fechaIngreso && d.concepto && CONCEPTOS_PRESTACION[d.concepto] ? periodosDePrestacion(d.persona.fechaIngreso, d.concepto, [d.concepto === "aguinaldo" ? pr.inicioAguinaldo || pr.inicio : pr.inicio, d.persona.fechaIngreso].sort().pop(), hoy) : []);
   const propuesta = det && det.concepto && det.periodo && det.corte ? proponerPrestacion(det.persona, det.concepto, det.periodo, det.corte, pr.reglas, remDe(det.persona.id)) : null;
   const guardarDet = () => {
     const r = determinarPrestacion({ permitido: puedeOp("determinar_prestaciones"), eventos: data.eventos, persona: det.persona, concepto: det.concepto, periodo: det.periodo, corte: det.corte, monto: det.monto, dias: propuesta?.ok ? propuesta.dias : null, base: propuesta?.ok ? propuesta.base : null,
@@ -281,7 +281,7 @@ function PanelPrestaciones({ data, add, upd, session, abrir = null, onIr }) {
   const N = CONCEPTOS_DE_SALDO;
   return (<>
     <div className="text-xs text-muted mb-2" style={{ paddingLeft: 4 }}>Aguinaldo, vacaciones y prima vacacional se van generando día con día; nadie los captura. Lo que cada quien ya traía antes de la fecha de corte se captura como saldo inicial (con su fundamento y su evidencia) y no se carga a las parcelas de hoy. Determinar o pagar después no vuelve a cargar nada al costo. La ley es el mínimo; cada persona puede tener mejores condiciones. Es control interno: no sustituye la revisión de quien lleve las obligaciones con el personal.</div>
-    <div className="card" style={pr.corteDeclarado ? undefined : { borderColor: "var(--gold)" }}><div className="text-sm">{pr.corteDeclarado ? `Fecha de corte: ${pr.inicio}. De ese día en adelante el costo de las prestaciones es de AgroGestión; lo anterior es saldo inicial.` : `Todavía no se ha declarado la fecha de corte. Mientras tanto se toma el primer día con registros (${pr.inicio}). Se declara abajo, en las reglas.`}</div></div>
+    <div className="card" style={pr.corteDeclarado ? undefined : { borderColor: "var(--gold)" }}><div className="text-sm">{pr.corteDeclarado ? `Fecha de corte: ${pr.inicio}. De ese día en adelante el costo de las prestaciones es de AgroGestión; lo anterior es saldo inicial.` : `Todavía no se ha declarado la fecha de corte. Mientras tanto, las vacaciones y su prima se llevan desde el primer día con registros (${fechaCorta(pr.inicio)})${pr.inicioAguinaldo !== pr.inicio ? `, y el aguinaldo desde que la app tiene la nómina (${fechaCorta(pr.inicioAguinaldo)}), porque se paga completo al final del año` : " y el aguinaldo también"}. Se declara abajo, en las reglas.`}</div></div>
     {avisos.map((a, k) => <div key={k} className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{a}</div></div>)}
     {pr.repetidas.length > 0 && <div className="card" style={{ borderColor: "var(--red)" }}><div className="text-sm">Hay {pr.repetidas.length} registro(s) repetidos para el mismo periodo (se capturaron en dos aparatos). Cuenta el más reciente; hay que cancelar el otro.</div></div>}
     <AguinaldoDeTodos data={data} add={add} session={session} abierto={abrir === "aguinaldo"} onNav={onIr} />
@@ -309,7 +309,7 @@ function PanelPrestaciones({ data, add, upd, session, abrir = null, onIr }) {
             {x.iniciales.map(d => <div key={d.id} className="mo-act"><span className="text-xs">Saldo inicial · {nombreDePeriodo(d.datos.periodo)}: {d.datos.monto != null ? fmt(d.datos.monto) : ""}{d.datos.dias != null ? ` ${d.datos.dias} día(s)` : ""} al {d.datos.corte} · responde {d.datos.responsable}{d.datos.evidencia ? "" : " · sin evidencia"}<div className="text-muted">{d.datos.fundamento}</div></span><span />{puedePagar && d.datos.monto > 0 && !x.determinadas.some(z => z.datos.periodo === d.datos.periodo) && <button className="acc-link" onClick={() => { setPago({ persona: fichaDe(c).persona, d, monto: "", medio: "efectivo", nota: "" }); setDice(""); }}>Pagar</button>}</div>)}
             {x.determinadas.map(d => <div key={d.id} className="mo-act"><span className="text-xs">{nombreDePeriodo(d.datos.periodo)}: {fmt(d.datos.monto)} al {d.datos.corte} · autorizó {d.datos.autorizo}</span><span />{puedePagar && <button className="acc-link" onClick={() => { setPago({ persona: fichaDe(c).persona, d, monto: "", medio: "efectivo", nota: "" }); setDice(""); }}>Pagar</button>}</div>)}
           </div>))}
-        {c.dias && <div className="text-xs text-muted" style={{ marginTop: 8 }}>Vacaciones: corre su año {c.dias.anioEnCurso} de servicio; al cumplirlo ({c.dias.cumple}) son {c.dias.delAnioEnCurso} días. Ha tomado {c.dias.tomados}. {c.dias.pendientes == null ? "No se sabe cuántos días traía pendientes de antes: se capturan como saldo inicial de vacaciones." : `Le quedan ${c.dias.pendientes} día(s) por disfrutar.`}</div>}
+        {c.dias && <div className="text-xs text-muted" style={{ marginTop: 8 }}>Vacaciones: corre su año {c.dias.anioEnCurso} de servicio; al cumplirlo ({c.dias.cumple}) son {c.dias.delAnioEnCurso} días. Ha tomado {c.dias.tomados}{c.dias.deLaRaya > 0 ? ` (${c.dias.deLaRaya === c.dias.tomados ? "lo dice" : `${c.dias.deLaRaya} lo${c.dias.deLaRaya === 1 ? "" : "s"} dice`} la raya)` : ""}. {c.dias.pendientes == null ? "No se sabe cuántos días traía pendientes de antes: se capturan como saldo inicial de vacaciones." : `Le quedan ${c.dias.pendientes} día(s) por disfrutar.`}</div>}
         {abre === c.personaId && c.renglones.filter(r => !r.previo).map((r, k) => <div key={k} className="text-xs text-muted">{r.mes} · {N[r.concepto]}{r.ajuste ? " (ajuste)" : ""}: {fmt(r.monto)} — {r.explica}{r.revisar ? ` · por revisar: ${r.revisar}` : ""}</div>)}
         <div className="jor-acc">
           {!c.porque && <button onClick={() => setAbre(abre === c.personaId ? null : c.personaId)}>{abre === c.personaId ? "Ocultar la cuenta" : "Ver mes por mes"}</button>}

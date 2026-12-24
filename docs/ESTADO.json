@@ -179,6 +179,11 @@
   {
    "que": "Reportes y temporadas contra Finanzas, cierre de mes en dos teléfonos",
    "con": "pruebas/auditoria_reportes_navegador.py",
+   "resultado": "26 de 26"
+  },
+  {
+   "que": "La coherencia: un rancho inventado con la nómina en su bitácora de Excel, báscula, bodega y aguinaldo; Finanzas, Movimientos, ¿Cómo vamos?, cierre, ciclos, Mano de obra, fichas y el inicio de cada perfil dicen lo mismo",
+   "con": "pruebas/auditoria_coherencia_navegador.py",
    "resultado": "25 de 25"
   },
   {
@@ -2263,6 +2268,51 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Una sola lista de qué cuenta y qué es consulta (src/historicoLotes.js)"
+  },
+  {
+   "n": 159,
+   "modulo": "Pagos al personal",
+   "que": "El aguinaldo de enero a octubre no estaba en el costo del año, aunque su nómina sí",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se lleva desde que la app tiene la nómina (corteDePrestaciones): registrado, el del año cuesta exacto lo que se dio"
+  },
+  {
+   "n": 160,
+   "modulo": "Pagos al personal",
+   "que": "Registrar el aguinaldo de alguien sin fecha de ingreso sacaba el dinero en el flujo y no llegaba a ningún estado financiero",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo que alguien dijo entra completo al costo; sin decir nada, sigue sin inventarse"
+  },
+  {
+   "n": 161,
+   "modulo": "Finanzas",
+   "que": "Las vacaciones escritas en la raya de quien tiene cuenta de prestaciones contaban dos veces como costo, y en su cuenta seguían pendientes",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Su día queda como tomado; el dinero de la semana no cambia"
+  },
+  {
+   "n": 162,
+   "modulo": "Finanzas",
+   "que": "Resultados no decía que la hoja de la semana trae un aguinaldo sin registrar",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Dice cuánto trae, cuánto ya salió en el flujo y lleva a registrarlo; Importar documentos también"
+  },
+  {
+   "n": 163,
+   "modulo": "Reportes",
+   "que": "Lo vendido de un cultivo sin costos registrados salía sin ciclo",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es de su cultivo y su año (ciclosDelRancho.js)"
   }
  ],
  "no_se_pudo": [

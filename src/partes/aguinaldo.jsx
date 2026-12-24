@@ -18,6 +18,10 @@ export const aguinaldoEn = (data, hoy, corte) => {
   return hojaDeAguinaldo({ anio, ...(corte ? { corte } : {}), personas, dicho: aguinaldoEnLaHoja(data.eventos || [], anio, { personas }), cuentas: pr.cuentas, eventos: data.eventos || [], reglas: pr.reglas, remuneraciones: pr.remuneraciones });
 };
 
+// Lo que la hoja de la semana dice que se dio y nadie ha registrado. `salio`: lo que de verdad se entregó (sin lo descontado de lo que
+// debían ni lo que la hoja deja pendiente); eso ya está en el flujo. Lo dicen Finanzas → Resultados e Importar documentos (23 dic).
+export const aguinaldoPorRegistrar = (data, hoy = today()) => { const h = aguinaldoEn(data, hoy), p = h?.porRegistrar; return p?.filas.length ? { cuantas: p.filas.length, total: p.total, salio: sumarDinero(p.filas.filter(x => !x.d.pendiente).map(x => x.d.neto)), fecha: h.dicho.fecha, anio: h.anio } : null; };
+
 export function AguinaldoDeTodos({ data, add, session, abierto = false, onNav }) {
   const hoy = today(), puedeDecir = seOfrece(session, "determinar_prestaciones"), puedePagar = seOfrece(session, "autorizar_pagos");
   const [ver, setVer] = useState(abierto), [corte, setCorte] = useState(""), [montos, setMontos] = useState({}), [corregir, setCorregir] = useState(false);

@@ -13,7 +13,7 @@
 //  Coordenadas: siempre [latitud, longitud] en grados (WGS84), con 7 decimales.
 // ============================================================
 import { nuevoEvento, vigentes } from "./eventos.js";
-import { vivos } from "./calculos.js";
+import { delRancho } from "./calculos.js";
 import { siembrasEn, rangoDeSiembra } from "./ciclos.js";
 
 export const T_LIMITE = "limite_geo";
@@ -201,7 +201,7 @@ export function fichaDeParcela(data, parcelaId, hoy, limites = new Map()) {
   const desde = ciclos.length ? ciclos.map(c => c.ini).sort()[0] : null, enRango = (x) => !desde || (x.fecha || "") >= desde;
   const acts = (data.actividadesContables || data.actividades || []).filter(a => a.parcelaId === parcelaId && enRango(a));
   const apls = (data.aplicaciones || []).filter(a => a.parcelaId === parcelaId && enRango(a));
-  const gastos = vivos(data.egresos || []).filter(e => e.parcelaId === parcelaId && enRango(e));
+  const gastos = delRancho(data.egresos || []).filter(e => e.parcelaId === parcelaId && enRango(e));
   const riegos = acts.filter(esRiego), fert = acts.filter(esFertilizacion);
   const suma = (l, k) => Math.round(l.reduce((s, x) => s + (Number(x[k]) || 0), 0) * 100) / 100;
   const limite = limiteDe(limites, "parcela", parcelaId);

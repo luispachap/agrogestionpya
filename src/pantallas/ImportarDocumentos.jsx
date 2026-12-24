@@ -12,7 +12,8 @@ import { entenderHoja, fecharRaya, anotarDocumento } from "../importacion.js";
 import { CLASES_DE_CLAVE, catalogoDeClaves, listaDeClaves, aprenderClave, relacionDeRenglon, decirRelacion, clavesPorPreguntar, usoDeClaves, referenciasDeClaves, sugerenciasDe, parecidasDe, decirFuente, CLASE_REFERENCIA, ligarParcela, ligasDeParcelas, TIPOS_DE_LIGA } from "../claves.js";
 import { fuentesPorDia, cotejar } from "../cotejo.js";
 import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "../cruceSat.js";
-import { fmt, fmtN, mesEnPalabras } from "../calculos";
+import { fmt, fmtN, mesEnPalabras, fechaCorta } from "../calculos";
+import { aguinaldoPorRegistrar } from "../partes/aguinaldo.jsx";
 import RayaAlCosto from "./RayaAlCosto.jsx";
 import ListaDeNomina from "./ListaDeNomina.jsx";
 import { renglonesDelHistorico, archivosPorCompletar, CLASE_HISTORICA, cuentaEnElRancho } from "../historicoLotes.js";
@@ -383,7 +384,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
   const [filtro, setFiltro] = useState("atender");
   const [avance, setAvance] = useState(null);          // { total, hechas, actual }
   const [aviso, setAviso] = useState([]);
-  const [conAguinaldo, setConAguinaldo] = useState(0);   // de cuántas personas trajo el aguinaldo lo último que se metió
+  const porAguinaldo = useMemo(() => aguinaldoPorRegistrar(data), [data]);   // lo que trae la hoja y nadie ha registrado
   const [abierto, setAbierto] = useState(null);        // { doc, resultado, marcadas:Set, falta }
   const [ensena, setEnsena] = useState(null);          // { hoja, clase, mapa } — decir qué es una hoja
   const [motivo, setMotivo] = useState("");
@@ -460,7 +461,6 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
     if (!k.ok) return `${d.nombre}: ${k.dice}`;
     for (const e of k.eventos) add("eventos", e);
     const de = (clase) => r.propuestas.filter(p => p.accion !== "duplicado" && p.datos.clase === clase).length, caja = de("caja_raya"), ag = de("raya_aguinaldo");
-    if (ag) setConAguinaldo(ag);
     return caja || ag ? `De «${d.nombre}» entró lo que faltaba: ${[caja ? `${caja} movimientos de la caja de la semana` : "", ag ? `el aguinaldo de ${ag} personas` : ""].filter(Boolean).join(" y ")}.` : `«${d.nombre}» ya estaba completo: no faltaba nada.`;
   };
   const completar = async (d) => {
@@ -636,7 +636,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
           <div className="text-sm"><b>A «{d.nombre}» la app ya le lee más cosas:</b> la caja de cada semana (lo que entró, lo que se pagó de ahí y lo que se prestó) y el aguinaldo que se dio. Entra sólo eso; lo que ya estaba no se repite.</div>
           <button className="btn btn-accent" style={{ width: "100%", marginTop: 8 }} disabled={!!avance} onClick={() => completar(d)}>Meter lo que falta</button>
         </div>; })}
-        {conAguinaldo > 0 && <div className="card" style={{ borderColor: "var(--accent)" }}><div className="text-sm">El archivo trae el aguinaldo de {conAguinaldo} personas: falta dejarlo registrado.</div>
+        {porAguinaldo && <div className="card" style={{ borderColor: "var(--accent)" }}><div className="text-sm">La hoja del {fechaCorta(porAguinaldo.fecha)} trae el aguinaldo de {porAguinaldo.cuantas} {porAguinaldo.cuantas === 1 ? "persona" : "personas"} ({fmt(porAguinaldo.total)}): falta dejarlo registrado.</div>
           <button className="btn btn-accent" style={{ width: "100%", marginTop: 8 }} onClick={() => onIrCon?.("nomina", { tab: "prestaciones", abrir: "aguinaldo" })}>Ir a registrar el aguinaldo</button></div>}
         <div className="card">
           <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Bandeja</span><span className="text-xs text-muted">{res.total} documento(s)</span></div>

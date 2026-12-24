@@ -211,6 +211,12 @@ function temporadas(renglones, siembras = []) {
       t.set(c, lista.map(x => ({ ...x, inicio: x.desde, clave: `${c}|${x.desde}`, nombre: nombreDeTemporada(c, x.desde, x.hasta), primerTrabajo: trabajo.find(f => f >= x.desde && f <= x.hasta) || null })));
     }
   }
+  // LO VENDIDO DE UN CULTIVO QUE NO TIENE NI UN COSTO REGISTRADO también es de su ciclo: la salida dice qué se vendió (23 dic: caía en
+  // «sin cultivo dicho: nadie escribió de qué era»). De enero a abril es lo que quedó del año pasado, como en los demás.
+  for (const r of renglones) if (!esAjo(r.cultivo) && r.tipo === "ingreso" && !por.has(r.cultivo) && r.fecha) {
+    const y = String(Number(r.fecha.slice(0, 4)) - (Number(r.fecha.slice(5, 7)) <= 4 ? 1 : 0)), l = t.get(r.cultivo) || [];
+    if (!l.some(x => x.anio === y)) t.set(r.cultivo, [...l, { clave: `${r.cultivo}|${y}`, nombre: `${r.cultivo} ${y}`, inicio: `${y}-05-01`, anio: y, porSiembra: true }].sort((a, b) => a.anio.localeCompare(b.anio)));
+  }
   return t;
 }
 // La temporada de un renglón. `finCosecha` (de la primera pasada) dice cuándo acabó la cosecha de cada temporada.

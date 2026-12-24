@@ -2,7 +2,8 @@
 // nómina por su nombre, el estado de resultados con de dónde sale cada cosa, y lo que entró a la caja de la raya sin decir
 // qué fue. Aquí sólo se enseña y se contesta: ninguna cuenta se hace en la pantalla.
 import { faltaLaBodega, DICE_SIN_LA_BODEGA } from "../bodegaYRancho.js";
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import { aguinaldoPorRegistrar } from "./aguinaldo.jsx";
 import { fmt, fmtN, sumarDinero, periodoEnPalabras, fechaCorta } from "../calculos";
 import { LLAVES } from "../supabase";
 import { avisar } from "../avisar.js";
@@ -107,7 +108,8 @@ export function FlujoDelRancho({ data, flujo, periodo, utilidad, session }) {
 }
 
 /* ════════════ ESTADO DE RESULTADOS ════════════ */
-export function EstadoDeResultados({ data, r, periodo, session }) {
+export function EstadoDeResultados({ data, r, periodo, session, onIr }) {
+  const deLaHoja = useMemo(() => aguinaldoPorRegistrar(data), [data]), ag = deLaHoja && (!periodo?.desde || (deLaHoja.fecha >= periodo.desde && deLaHoja.fecha <= (periodo.hasta || "9999"))) ? deLaHoja : null;   // sólo si ese periodo lo trae
   const linea = (l) => <div key={l.clave} style={{ padding: "4px 0" }}><div className="flex-b" style={{ gap: 10, alignItems: "flex-start" }}><span className="text-sm text-muted" style={{ minWidth: 0 }}>{l.nombre}{l.nota ? <div className="text-xs">{l.nota}</div> : null}</span><span className="text-sm" style={{ flex: "0 0 auto" }}>{fmt(l.monto)}</span></div>
     {(l.desglose || []).length > 0 && (l.desglose.length > 1 || l.desglose[0].clave !== "tecleada") && l.desglose.map(d => <Fila key={d.clave} chico t={d.nombre} v={d.monto} />)}</div>;
   // Lo que un rancho siempre gasta y en este periodo nadie capturó: la utilidad de verdad es menor. No se inventa cuánto.
@@ -131,6 +133,7 @@ export function EstadoDeResultados({ data, r, periodo, session }) {
         <span className="font-bold font-syne" style={{ fontSize: 18, color: r.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(r.utilidad)}</span>
       </div>
       {faltan.length > 0 && <Nota ojo>Ojo: en este periodo nadie ha capturado {faltan.join("; ")}. Con ellos la utilidad sería menor.</Nota>}
+      {ag && <Nota ojo>El aguinaldo de {ag.cuantas} {ag.cuantas === 1 ? "persona" : "personas"} que trae la hoja del {fechaCorta(ag.fecha)} ({fmt(ag.total)}) todavía no está registrado. {ag.salio > 0 ? `En el flujo ya salieron ${fmt(ag.salio)}. ` : ""}Aquí va lo que la app calcula que se generó; al registrarlo queda lo que de verdad se dio{onIr ? <>. <button className="acc-link" style={{ padding: 0 }} onClick={() => onIr("nomina", { tab: "prestaciones", abrir: "aguinaldo" })}>Registrarlo ›</button></> : ". Se registra en Pagos al personal."}</Nota>}
       <NotaDeLaBodega data={data} session={session} que="resultado" />
     </div>
   );

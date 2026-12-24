@@ -33,9 +33,22 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   costo.** La ley es el piso (`LEY`, `vacacionesDeLey`); el rancho lo sube con
   `prest_*` y cada persona con `prestaciones` en su ficha (días, prima, base
   por prestación). Sin fecha de ingreso o sin salario por día: «no se puede
-  calcular», nunca un cero. Lo generado antes del primer día con registros es
-  `previo`: se enseña y no va al costo. Las vacaciones disfrutadas son una
-  `ausencia` de clase `vacaciones`: se pagan en su semana y NO son costo nuevo.
+  calcular», nunca un cero. Lo generado antes del corte es `previo`: se enseña
+  y no va al costo. Las vacaciones disfrutadas son una `ausencia` de clase
+  `vacaciones` (o el día que dice la raya de alguien ya reconocido): se pagan
+  en su semana y NO son costo nuevo.
+  **Desde cuándo (23 dic; `corteDePrestaciones`, el único que lo decide).** La
+  fecha de corte declarada vale para todo. Sin declararla: vacaciones y prima,
+  desde el primer día con registros; el AGUINALDO, desde que la app tiene la
+  nómina (`inicioDeCostos`), porque se paga completo al final: con la raya de
+  todo 2026 adentro, el año traía el sueldo de enero a octubre y no su
+  aguinaldo. Si eso cae del 20 de diciembre en adelante, desde enero (el de ese
+  año ya se había pagado y saldría como deuda).
+  **Lo que alguien dijo siempre llega al costo**: a quien no se le puede
+  calcular (sin fecha de ingreso, o su ficha dice que no genera), lo
+  determinado entra completo; de un periodo de antes del corte, sólo la
+  diferencia. Antes el dinero salía en el flujo y no estaba en ningún estado
+  financiero.
 - **`src/cierres.js`**: cerrar la semana (`cierre_semana`, foto con versión) y,
   APARTE, confirmar los pagos (`confirmacion_pagos`). Reabrir pide motivo
   (`reapertura_semana`); la versión anterior se queda. Cerrar no congela los
@@ -223,3 +236,5 @@ préstamo), y a quién le falta. No se propone el de ley encima. `src/porPersona
 registrado (la app por su ficha; la raya por su nombre cuando ya se dijo quién es): lo leen su ficha, «Mis días» del trabajador y el
 aviso «sin actividad reciente» de cada parcela. En las listas para capturar sólo se ofrece a quien sigue trabajando; al buscar por
 nombre también sale quien ya no, dicho así.
+Mientras no se registre lo que trae la hoja, lo dicen el inicio, Pagos al personal, Importar documentos y Finanzas → Resultados
+(`aguinaldoPorRegistrar`): cuánto trae, cuánto ya salió en el flujo (sin lo descontado ni lo pendiente) y a dónde se registra.

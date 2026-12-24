@@ -49,7 +49,8 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Corrida de ajo de la parcela al cobro: revoltura, cambio de tarima, calidad por origen y ritmo, categorías al ajo terminado, dos teléfonos sobre el mismo lote | `pruebas/auditoria_corrida_navegador.py` | 52 de 52 |
 | Captura: trabajo de bodega, cosecha, quién lo ordenó, tractor y externos en una captura, tareas | `pruebas/auditoria_captura2_navegador.py` | 22 de 22 |
 | Campo: calendario, aplicaciones canceladas, siembras, semilla propia, temporadas | `pruebas/auditoria_ciclo_navegador.py` | 30 de 30 |
-| Reportes y temporadas contra Finanzas, cierre de mes en dos teléfonos | `pruebas/auditoria_reportes_navegador.py` | 25 de 25 |
+| Reportes y temporadas contra Finanzas, cierre de mes en dos teléfonos | `pruebas/auditoria_reportes_navegador.py` | 26 de 26 |
+| La coherencia: un rancho inventado con la nómina en su bitácora de Excel, báscula, bodega y aguinaldo; Finanzas, Movimientos, ¿Cómo vamos?, cierre, ciclos, Mano de obra, fichas y el inicio de cada perfil dicen lo mismo | `pruebas/auditoria_coherencia_navegador.py` | 25 de 25 |
 | Entregas del almacén: herramientas, «sigue en uso», bajas, traslados en dos teléfonos | `pruebas/auditoria_entregas2_navegador.py` | 17 de 17 |
 | Mis compras con PIN, foto del ticket, sin señal y doble toque | `pruebas/auditoria_compras_navegador.py` | 16 de 16 |
 | Papeles: PDF con texto y patrón aprendido | `pruebas/auditoria_papeles2_navegador.py` | 14 de 14 |
@@ -104,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (158: 158 corregidos, 11 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (163: 163 corregidos, 16 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -266,6 +267,11 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 156 | Calendario | El chile, lo más grande del año, estaba en Finanzas y no en el Calendario, ni en Parcelas, ni en Variedades | P2 | Corregido **sin publicar**: La báscula dice cuál chile era; sus dos tramos son una siembra; si no se sabe, se pregunta cuál |
 | 157 | Mano de obra | El total traía la raya y el desglose decía que no había nada | P2 | Corregido **sin publicar**: Por parcela y por persona también con la raya; la bodega aparte |
 | 158 | Importar documentos | El Histórico decía que nada de lo importado contaba en los costos ni en el flujo, también de la raya | P2 | Corregido **sin publicar**: Una sola lista de qué cuenta y qué es consulta (src/historicoLotes.js) |
+| 159 | Pagos al personal | El aguinaldo de enero a octubre no estaba en el costo del año, aunque su nómina sí | P1 | Corregido **sin publicar**: Se lleva desde que la app tiene la nómina (corteDePrestaciones): registrado, el del año cuesta exacto lo que se dio |
+| 160 | Pagos al personal | Registrar el aguinaldo de alguien sin fecha de ingreso sacaba el dinero en el flujo y no llegaba a ningún estado financiero | P1 | Corregido **sin publicar**: Lo que alguien dijo entra completo al costo; sin decir nada, sigue sin inventarse |
+| 161 | Finanzas | Las vacaciones escritas en la raya de quien tiene cuenta de prestaciones contaban dos veces como costo, y en su cuenta seguían pendientes | P2 | Corregido **sin publicar**: Su día queda como tomado; el dinero de la semana no cambia |
+| 162 | Finanzas | Resultados no decía que la hoja de la semana trae un aguinaldo sin registrar | P3 | Corregido **sin publicar**: Dice cuánto trae, cuánto ya salió en el flujo y lleva a registrarlo; Importar documentos también |
+| 163 | Reportes | Lo vendido de un cultivo sin costos registrados salía sin ciclo | P3 | Corregido **sin publicar**: Es de su cultivo y su año (ciclosDelRancho.js) |
 
 ## Lo que no se pudo ejecutar y por qué
 

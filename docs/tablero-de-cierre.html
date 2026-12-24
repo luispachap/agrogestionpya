@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 158 defectos encontrados, 158 corregidos, 11 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 163 defectos encontrados, 163 corregidos, 16 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>158</b><span>defectos encontrados al usarlos: 158 corregidos y vueltos a probar (11 sin publicar), 0 abiertos</span></div>
+      <div><b>163</b><span>defectos encontrados al usarlos: 163 corregidos y vueltos a probar (16 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -130,7 +130,8 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td>Corrida de ajo de la parcela al cobro: revoltura, cambio de tarima, calidad por origen y ritmo, categorías al ajo terminado, dos teléfonos sobre el mismo lote</td><td><code>pruebas/auditoria_corrida_navegador.py</code></td><td class="n">52 de 52</td></tr>
       <tr><td>Captura: trabajo de bodega, cosecha, quién lo ordenó, tractor y externos en una captura, tareas</td><td><code>pruebas/auditoria_captura2_navegador.py</code></td><td class="n">22 de 22</td></tr>
       <tr><td>Campo: calendario, aplicaciones canceladas, siembras, semilla propia, temporadas</td><td><code>pruebas/auditoria_ciclo_navegador.py</code></td><td class="n">30 de 30</td></tr>
-      <tr><td>Reportes y temporadas contra Finanzas, cierre de mes en dos teléfonos</td><td><code>pruebas/auditoria_reportes_navegador.py</code></td><td class="n">25 de 25</td></tr>
+      <tr><td>Reportes y temporadas contra Finanzas, cierre de mes en dos teléfonos</td><td><code>pruebas/auditoria_reportes_navegador.py</code></td><td class="n">26 de 26</td></tr>
+      <tr><td>La coherencia: un rancho inventado con la nómina en su bitácora de Excel, báscula, bodega y aguinaldo; Finanzas, Movimientos, ¿Cómo vamos?, cierre, ciclos, Mano de obra, fichas y el inicio de cada perfil dicen lo mismo</td><td><code>pruebas/auditoria_coherencia_navegador.py</code></td><td class="n">25 de 25</td></tr>
       <tr><td>Entregas del almacén: herramientas, «sigue en uso», bajas, traslados en dos teléfonos</td><td><code>pruebas/auditoria_entregas2_navegador.py</code></td><td class="n">17 de 17</td></tr>
       <tr><td>Mis compras con PIN, foto del ticket, sin señal y doble toque</td><td><code>pruebas/auditoria_compras_navegador.py</code></td><td class="n">16 de 16</td></tr>
       <tr><td>Papeles: PDF con texto y patrón aprendido</td><td><code>pruebas/auditoria_papeles2_navegador.py</code></td><td class="n">14 de 14</td></tr>
@@ -349,6 +350,11 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">156</td><td>Calendario</td><td>El chile, lo más grande del año, estaba en Finanzas y no en el Calendario, ni en Parcelas, ni en Variedades<div class="nota">La báscula dice cuál chile era; sus dos tramos son una siembra; si no se sabe, se pregunta cuál</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">157</td><td>Mano de obra</td><td>El total traía la raya y el desglose decía que no había nada<div class="nota">Por parcela y por persona también con la raya; la bodega aparte</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">158</td><td>Importar documentos</td><td>El Histórico decía que nada de lo importado contaba en los costos ni en el flujo, también de la raya<div class="nota">Una sola lista de qué cuenta y qué es consulta (src/historicoLotes.js)</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">159</td><td>Pagos al personal</td><td>El aguinaldo de enero a octubre no estaba en el costo del año, aunque su nómina sí<div class="nota">Se lleva desde que la app tiene la nómina (corteDePrestaciones): registrado, el del año cuesta exacto lo que se dio</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">160</td><td>Pagos al personal</td><td>Registrar el aguinaldo de alguien sin fecha de ingreso sacaba el dinero en el flujo y no llegaba a ningún estado financiero<div class="nota">Lo que alguien dijo entra completo al costo; sin decir nada, sigue sin inventarse</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">161</td><td>Finanzas</td><td>Las vacaciones escritas en la raya de quien tiene cuenta de prestaciones contaban dos veces como costo, y en su cuenta seguían pendientes<div class="nota">Su día queda como tomado; el dinero de la semana no cambia</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">162</td><td>Finanzas</td><td>Resultados no decía que la hoja de la semana trae un aguinaldo sin registrar<div class="nota">Dice cuánto trae, cuánto ya salió en el flujo y lleva a registrarlo; Importar documentos también</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">163</td><td>Reportes</td><td>Lo vendido de un cultivo sin costos registrados salía sin ciclo<div class="nota">Es de su cultivo y su año (ciclosDelRancho.js)</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 
