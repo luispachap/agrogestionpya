@@ -37,7 +37,7 @@
 //      ni cuentas; el RFC de una persona se guarda enmascarado.
 // ════════════════════════════════════════════════════════════════════════
 import { normalizar, aNumero, aFecha } from "./lectura.js";
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, sumarDias, fmt } from "./calculos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { catalogoDeClaves, normalizarClave, formaDe, partirClaves, relacionDeRenglon, clavesPorPreguntar, CLASE_REFERENCIA, canonica } from "./claves.js";
 import { leerCatalogos, leerRayaSemanal, periodoDelLibro } from "./excelRayas.js";
@@ -568,6 +568,19 @@ export function proponer(doc, contexto = {}) {
     // LA MISMA SEMANA YA ENTRÓ EN OTRO ARCHIVO (la bitácora se vuelve a subir cada sábado con una hoja más). Igual, no entra otra
     // vez; si ahora trae algo más, entra sólo eso; si trae algo distinto, vale ésta y la de antes deja de contar.
     if (sem?.junto && sem.semana) {
+      // La misma semana, metida por el OTRO papel (la raya de cada semana y la bitácora para nómina son dos papeles del mismo pago): contaba
+      // dos veces, en el costo y en el flujo (24 dic). Vale la bitácora, que además trae lo que se transfirió; y se dice cuánto traía cada una.
+      const otroPapel = semanasYa.filter(y => y.bitacora !== !!sem.bitacora && mismaSemana(y, sem.semana) && y.filas.some(f => f.clase === CLASE_PAGO_RAYA)), deElla = propuestas.slice(desdeAqui), traen = (l) => { const p = l.filter(x => x.clase === CLASE_PAGO_RAYA); return `${p.length} persona(s) por ${fmt(sumarDinero(p.map(x => N0(x.monto) + N0(x.dispersion))))}`; };
+      if (otroPapel.length) {
+        // Se cuenta una vez cada cosa que traen las dos (los días y lo pagado, y la caja si las dos la traen); lo que sólo trae una, de ésa.
+        const clasesDe = (l) => new Set(l.map(x => x.clase).filter(c => CLASES_DE_SEMANA.has(c))), deLaOtra = otroPapel.flatMap(y => y.filas), deCual = otroPapel.at(-1).documento, dicen = traen(deLaOtra), dice = traen(deElla.map(p => p.datos));
+        for (const p of deElla) if (p.datos.fecha) empalmes.delete(p.datos.fecha);
+        if (sem.bitacora) { reemplaza.push(...otroPapel.map(v => ({ docId: v.docId, hoja: v.hoja, documento: v.documento, semana: sem.semana.hasta, clases: [...clasesDe(deElla.map(p => p.datos))] })));
+          excepciones.push(`«${texto(h.nombre)}»: la raya de esa semana ya estaba metida, de «${deCual}», con ${dicen}; la bitácora trae ${dice}. Es el mismo pago: al meter la bitácora vale la bitácora, y la raya se guarda y deja de contar.`); }
+        else { const ya = clasesDe(deLaOtra), entran = deElla.filter(p => CLASES_DE_SEMANA.has(p.datos.clase) && !ya.has(p.datos.clase)), deClase = (k) => entran.filter(p => p.datos.clase === k).length; for (const p of deElla) if (ya.has(p.datos.clase)) { p.accion = "duplicado"; p.nota = `Esa semana ya está metida con la bitácora para nómina, de «${deCual}».`; }
+          excepciones.length = dichoAntes; deLaRaya = { ...cuentaAntes, caja: cuentaAntes.caja + deClase(CLASE_CAJA_RAYA), aguinaldo: cuentaAntes.aguinaldo + deClase(CLASE_AGUINALDO_RAYA), prestamos: cuentaAntes.prestamos + deClase(CLASE_PRESTAMO_RAYA) };
+          excepciones.push(`«${texto(h.nombre)}» (${dice}): esa semana ya está metida con la bitácora para nómina, de «${deCual}», con ${dicen}. Es el mismo pago: lo pagado y los días no entran otra vez.`); }
+      }
       const deEsta = propuestas.slice(desdeAqui), r = compararSemana(semanasYa.filter(y => y.hasta === sem.semana.hasta && y.bitacora === !!sem.bitacora), deEsta), suHoja = texto(h.nombre), deCual = r?.documento || doc.nombre;
       for (const p of r?.yaEstan || []) { p.accion = "duplicado"; p.nota = `Esa semana ya está metida, de «${deCual}».`; }
       if (r) for (const p of deEsta) if (p.datos.fecha) empalmes.delete(p.datos.fecha);
@@ -705,8 +718,8 @@ function semanasMetidas(historico = [], docId = "") {
   for (const h of historico) {
     if (!h.hoja || !CLASES_DE_SEMANA.has(h.clase)) continue;
     const de = h.docId || h.documento || ""; if (de === docId) continue;
-    const k = `${de}|${h.hoja}`; if (!m.has(k)) m.set(k, { docId: h.docId || "", documento: h.documento || "otro archivo", hoja: h.hoja, hasta: "", bitacora: false, filas: [] });
-    const x = m.get(k); x.filas.push(h); if (h.semana?.hasta) x.hasta = h.semana.hasta; if (h.clase === CLASE_PAGO_RAYA && h.dispersion != null) x.bitacora = true;
+    const k = `${de}|${h.hoja}`; if (!m.has(k)) m.set(k, { docId: h.docId || "", documento: h.documento || "otro archivo", hoja: h.hoja, desde: "", hasta: "", bitacora: false, filas: [] });
+    const x = m.get(k); x.filas.push(h); if (h.semana?.hasta) { x.hasta = h.semana.hasta; x.desde = h.semana.desde || h.semana.hasta; } if (h.clase === CLASE_PAGO_RAYA && h.dispersion != null) x.bitacora = true;
   }
   return [...m.values()].filter(x => x.hasta);
 }
@@ -716,6 +729,11 @@ const loQueDice = (d) => JSON.stringify([d.clase, corto(d.contraparte || ""), ..
   : d.clase === CLASE_PAGO_RAYA ? [N0(d.monto), N0(d.dispersion), N0(d.abono), d.estado || ""] : d.clase === CLASE_CAJA_RAYA ? [d.lado || "", corto(d.concepto || ""), N0(d.importe)]
   : d.clase === CLASE_PRESTAMO_RAYA ? [N0(d.deudaAnterior), N0(d.abonos), N0(d.prestamo), N0(d.saldo), !!d.enLaRaya] : [N0(d.aguinaldo), N0(d.adeudos), N0(d.transferencia), !!d.pendiente])]);
 // `viejas`: las hojas de esa semana que ya están; `nuevas`: lo que se propone de la hoja de hoy.
+// ¿Son la misma semana? La raya cierra en viernes o sábado y la bitácora en sábado: lo son si el día de en medio de una cae dentro de la otra.
+function mismaSemana(a, b) {
+  const medio = (x) => sumarDias(x.desde, Math.floor((Date.parse(x.hasta) - Date.parse(x.desde)) / 1728e5)), dentro = (d, x) => x.desde <= d && d <= x.hasta;
+  return !!(a.desde && a.hasta && b.desde && b.hasta) && dentro(medio(a), b) && dentro(medio(b), a);
+}
 function compararSemana(viejas, nuevas) {
   const filas = viejas.flatMap(v => v.filas); if (!filas.length) return null;
   const quedan = new Map(); for (const f of filas) { const k = loQueDice(f); quedan.set(k, (quedan.get(k) || 0) + 1); }

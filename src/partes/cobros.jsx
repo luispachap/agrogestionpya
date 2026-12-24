@@ -3,7 +3,7 @@
 // partes/deudas.jsx.
 import { useMemo, useState } from "react";
 import { fmt, fmtN, unico, fechaCorta } from "../calculos";
-import { ventasPorBascula } from "../dineroMovido.js";
+import { ventasPorBascula, loQueFaltaCobrar } from "../dineroMovido.js";
 import { salidasDe } from "../salidas.js";
 import { today } from "../piezas.jsx";
 
@@ -37,9 +37,13 @@ export function CobroDeSalida({ x, add, onHecho, onCancelar }) {
 // Por cobrar → lo que salió por báscula con precio y no se ha pagado.
 export function PorCobrarDeBascula({ data, add }) {
   const ventas = useVentasPorBascula(data), l = ventas.filter(x => x.falta > 0), [abierto, setAbierto] = useState(""), [hecho, setHecho] = useState("");
-  if (!l.length && !hecho) return null;
-  return (
-    <section aria-label="Por cobrar de la báscula">
+  const { deMas } = useMemo(() => loQueFaltaCobrar(data), [data]);
+  if (!l.length && !hecho && !deMas.length) return null;
+  return (<>
+    {deMas.length > 0 && <section aria-label="Lo que se entregó de más"><h3 className="parte-titulo">Se les entregó de más</h3>
+      {deMas.map((x, i) => <div key={i} className="card"><div className="flex-b"><div className="font-bold" style={{ minWidth: 0 }}>{x.quien}</div><div className="font-bold" style={{ color: "var(--gold)" }}>{fmt(x.monto)}</div></div>
+        <div className="text-xs text-muted" style={{ marginTop: 3 }}>Ya se le pagó con cosecha todo lo que había dado y esto quedó de más: falta cobrárselo. Está en Deudas y créditos.</div></div>)}</section>}
+    {(l.length > 0 || hecho) && <section aria-label="Por cobrar de la báscula">
       <h3 className="parte-titulo">Lo que salió por báscula</h3>
       {hecho && <div className="text-sm mb-2" role="status" style={{ color: "var(--safe)" }}>{hecho}</div>}
       {l.map(x => <div key={x.salida.id} className="card">
@@ -48,6 +52,6 @@ export function PorCobrarDeBascula({ data, add }) {
         {abierto === x.salida.id ? <CobroDeSalida x={x} add={add} onHecho={(t) => { setHecho(t); setAbierto(""); }} onCancelar={() => setAbierto("")} />
           : <button className="btn btn-outline btn-sm" style={{ marginTop: 8 }} onClick={() => { setHecho(""); setAbierto(x.salida.id); }}>Registrar el cobro</button>}
       </div>)}
-    </section>
-  );
+    </section>}
+  </>);
 }

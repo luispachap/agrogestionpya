@@ -70,7 +70,7 @@ test("una_pesada_con_peso_neto_dicho_vale_y_una_de_bascula_sigue_igual", () => {
 
 test("la_hoja_de_envios_no_crea_ingresos_cobros_ni_prestamos", () => {
   const codigo = fs.readFileSync(new URL("./hojaDeEnvios.js", import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
-  assert.ok(!/import /.test(codigo), "no importa nada: sólo lee y propone");
+  assert.deepEqual([...codigo.matchAll(/import \{([^}]*)\} from "([^"]+)"/g)].map(m => m[2]), ["./salidas.js", "./calculos.js"], "sólo lee las salidas que ya hay y hace cuentas: propone, no guarda"); assert.ok(!/nuevoEvento|nuevaSalida|corregirEvento|cancelarEvento/.test(codigo));
   assert.ok(!/ingresos|pago_personal|prestamo_|creditos|egresos/.test(codigo));
   assert.deepEqual(Object.keys(hoja).sort(), ["categoriaDe", "fechaDeCelda", "idDeEnvio", "leerHojaDeEnvios", "loQueYaSeDijoDeLaHoja", "proponerParcelaDeEnvio", "resumenDeEnvios", "salidasDeLaHoja"]);
 });
@@ -84,4 +84,19 @@ test("subir_la_hoja_otra_vez_se_acuerda_de_que_parcela_era_cada_nombre_y_de_su_c
   assert.equal(loQueYaSeDijoDeLaHoja(l, vigentes([eventos[0], c.anterior, c.nuevo, eventos[2]])).parcelaDe["LA OTRA"], "p4", "si alguien la corrigió, vale la corregida");
   const revuelta = eventos.map((e, i) => (i ? e : { ...e, datos: { ...e.datos, cultivo: "Tomatillo" } })); assert.equal(loQueYaSeDijoDeLaHoja(l, revuelta).cultivo, "", "si están de dos cultivos, no se adivina");
   assert.deepEqual(loQueYaSeDijoDeLaHoja(l, []), { parcelaDe: {}, cultivo: "" });
+});
+
+// 24 dic: la hoja se vuelve a subir con el precio que faltaba o un peso corregido, y la app decía «ya estaban» y se quedaba con lo de antes.
+test("al_volver_a_subir_la_hoja_se_ofrece_poner_lo_que_cambio_y_lo_que_ya_sabe_la_app_no_se_pierde", () => {
+  const envio = (categorias, mas = {}) => ({ hoja: "CLIENTE", cliente: "Cliente Uno", parcela: "Parcela Uno", fecha: "2026-11-05", categorias, ...mas }), de = (envios, eventos) => salidasDeLaHoja({ lectura: { envios }, parcelaDe: { "PARCELA UNO": "p1" }, cultivo: "Chile", eventos });
+  const mete = (x) => nuevaSalida({ id: x.id, datos: x.datos, quien: QUIEN, cuando: `${x.fecha}T18:00:00.000Z`, fecha: x.fecha }).evento, sinPrecio = [{ categoria: "Primera", kg: 500, precioKg: 60 }, { categoria: "Rezaga", kg: 40 }], conPrecio = [{ categoria: "Primera", kg: 500, precioKg: 60 }, { categoria: "Rezaga", kg: 40, precioKg: 20 }];
+  const e0 = mete(de([envio(sinPrecio)], []).listas[0]); assert.deepEqual([de([envio(sinPrecio)], [e0]).yaEstan.length, de([envio(sinPrecio)], [e0]).cambian.length], [1, 0]);
+  const r = de([envio(conPrecio)], [e0]); assert.deepEqual([r.yaEstan.length, r.listas.length, r.cambian.length], [0, 0, 1]); assert.deepEqual([r.cambian[0].salida.importe, r.cambian[0].importe, r.cambian[0].dice], [30000, 30800, ["Rezaga: sin precio → $20"]]);
+  // Se corrige la salida: conserva su parcela, su cliente y sus cobros; y ya no se vuelve a ofrecer.
+  const c = corregirEvento(e0, { datos: r.cambian[0].datos }, { motivo: "Lo dice la hoja", quien: QUIEN, cuando: "2026-12-24T18:00:00.000Z", azar: 0.4 }), evs = [c.anterior, c.nuevo], s = salidasDe(evs); assert.deepEqual([s.length, s[0].importe, s[0].parcelaId, s[0].neto, s[0].antes.includes(e0.id)], [1, 30800, "p1", 540, true]); assert.equal(de([envio(conPrecio)], evs).cambian.length, 0);
+  // Subir la versión vieja no le quita el precio que ya se supo; un peso distinto sí se ofrece, con su neto.
+  assert.deepEqual([de([envio(sinPrecio)], evs).cambian.length, de([envio(sinPrecio)], evs).yaEstan.length], [0, 1]); const p = de([envio([{ categoria: "Primera", kg: 520, precioKg: 60 }, { categoria: "Rezaga", kg: 40 }])], evs).cambian[0]; assert.deepEqual([p.datos.pesadas, p.datos.categorias.map(q => q.precioKg), p.dice], [[{ neto: 560, sinBascula: true }], [60, 20], ["Primera: 500 → 520 kg"]]);
+  // Si a esa salida ya le pusieron su ticket de báscula, el peso de la báscula no se toca. Y una cancelada no se vuelve a ofrecer.
+  const t = { ...e0, datos: { ...e0.datos, pesadas: [{ bruto: 1540, tara: 1000, ticket: "x" }] } }; assert.equal(de([envio([{ categoria: "Primera", kg: 520, precioKg: 60 }, { categoria: "Rezaga", kg: 40 }])], [t]).cambian[0].datos.pesadas, undefined);
+  assert.deepEqual([de([envio(conPrecio)], [{ ...e0, estado: "cancelado" }]).cambian.length, de([envio(conPrecio)], [{ ...e0, estado: "cancelado" }]).listas.length], [0, 0]);
 });

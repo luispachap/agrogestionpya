@@ -90,6 +90,13 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
   // Llega ya leída desde Importar documentos (21 dic: Luis la subió allá, que es donde se suben los papeles).
   useEffect(() => { if (hojaInicial?.envios?.length && session?.role === "admin") { ponerHoja(hojaInicial); setTab("hoja"); } }, [hojaInicial]); // eslint-disable-line react-hooks/exhaustive-deps
   const propuestaHoja = hoja ? salidasDeLaHoja({ lectura: hoja, parcelaDe, cultivo: cultivoHoja, eventos: data.eventos || [] }) : null;
+  // Lo que la hoja ahora dice distinto de un envío que ya estaba: se corrige esa salida (la de antes se guarda), no se mete otra.
+  const ponerLoDeLaHoja = () => {
+    let n = 0; for (const c of propuestaHoja.cambian) { const ev = (data.eventos || []).find(e => e.id === c.salida.id); if (!ev) continue;
+      const r = corregirEvento(ev, { datos: c.datos }, { motivo: "Lo dice la hoja de envíos que se volvió a subir", quien: quienDe(session), cuando: new Date().toISOString() }); if (!r.ok) { setDice(r.dice); return; }
+      upd("eventos", r.anterior); add("eventos", r.nuevo); n++; }
+    setDice(""); setHecho(`Quedaron como dice la hoja ${n} envío(s).`);
+  };
   const meterHoja = () => {
     if (!cultivoHoja) { setDice("Falta decir de qué cultivo son los envíos."); return; }
     let n = 0;
@@ -117,7 +124,7 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
         {[...(puedeCapturar ? [["nueva", "Nueva salida"]] : []), ["lista", "Salidas"], ["numeros", "Por categoría"], ...(esAdmin ? [["hoja", "De un Excel"]] : [])].map(([v, lb]) => <button key={v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => setTab(v)}>{lb}</button>)}
       </div>
       <div className="section-pad">
-        {hecho && (tab === "nueva" || tab === "lista") && <div className="card" role="status" style={{ borderColor: "var(--green)" }}><div className="text-sm">{hecho}</div></div>}
+        {hecho && <div className="card" role="status" style={{ borderColor: "var(--green)" }}><div className="text-sm">{hecho}</div></div>}
 
         {tab === "nueva" && puedeCapturar && <div className="card captura">
           <div className="card-title">¿De dónde salió?</div>
@@ -198,6 +205,13 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
               {propuestaHoja.listas.length > 0 && [...new Set(hoja.pagos.map(q => q.cliente))].map(c => <label key={c} className="text-xs" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}><input type="checkbox" aria-label={`Envíos de ${c} contra lo adelantado`} checked={!!contraAdelanto[c]} onChange={e => setContraAdelanto(x => ({ ...x, [c]: e.target.checked }))} />Los envíos a {c} son contra lo que ya había dado (se anota en cada salida, y se le bajan a su deuda)</label>)}
             </div>}
             {propuestaHoja.yaEstan.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{propuestaHoja.yaEstan.length} envío(s) ya estaban: no se repiten.</div>}
+            {propuestaHoja.cambian.length > 0 && <div className="card" aria-label="Lo que cambió en la hoja" style={{ marginTop: 8, borderColor: "var(--gold)" }}>
+              <div className="text-sm font-bold">{propuestaHoja.cambian.length === 1 ? "Un envío que ya estaba dice" : `${propuestaHoja.cambian.length} envíos que ya estaban dicen`} otra cosa en esta hoja</div>
+              {propuestaHoja.cambian.map(c => <div key={c.salida.id} className="text-sm" style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}><div className="flex-b" style={{ gap: 8 }}><span style={{ minWidth: 0 }}>{c.envio.parcela} · {c.salida.fecha}</span><b>{c.salida.importe != null ? fmt(c.salida.importe) : "sin precio"} → {c.importe != null ? fmt(c.importe) : "sin precio"}</b></div>
+                {c.dice.map((d, i) => <div key={i} className="text-xs text-muted">{d}</div>)}</div>)}
+              <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={ponerLoDeLaHoja}>Ponerlos como dice la hoja</button>
+              <div className="text-xs text-muted" style={{ marginTop: 4 }}>Queda guardado cómo estaban. Lo ya cobrado y lo que se le bajó a una deuda sigue siendo de ese envío.</div>
+            </div>}
             {propuestaHoja.sinParcela.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{propuestaHoja.sinParcela.length} envío(s) se quedan fuera hasta decir su parcela.</div>}
             {hoja.descartadas.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{hoja.descartadas.length} renglón(es) no se pudieron leer y no entran.</div>}
             {dice && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginTop: 6 }}>{dice}</div>}

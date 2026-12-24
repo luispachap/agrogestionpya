@@ -13,7 +13,7 @@
 //   · Una pregunta que no se sabe contestar lo dice y enseña cuáles sí; no se guarda como registro.
 // Puro: recibe los datos y devuelve texto. La lluvia es la única que pide algo a internet (el archivo histórico), y lo
 // hace quien llama; aquí sólo se arma la respuesta.
-import { dineroQueSeMovio, datosDelDinero } from "./dineroMovido.js";
+import { dineroQueSeMovio, datosDelDinero, loQueFaltaCobrar } from "./dineroMovido.js";
 import { fmt, fmtN, sumarDias, diaConNombre, diaDeLaSemana, estaCancelado, sumarDinero, saldoCredito } from "./calculos.js";
 import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
 import { leFaltaVencimiento } from "./deudas.js";
@@ -170,11 +170,14 @@ C.cuentas = {
         `· Vencen en ${mesEnPalabras(mesQueViene)}: ${prox.length ? `${S(prox)} (${quienes(prox)})` : "ninguna con esa fecha"}`, ...(conCosecha.length ? [`· Se pagan con cosecha: ${S(conCosecha)} (${quienes(conCosecha)})`] : []), ...(sinFecha.length ? [`· Sin fecha de vencimiento: ${S(sinFecha)} en ${sinFecha.length}`] : []));
     }
     if (rolPuede("consignaciones")) {
-      const pend = (data.embarques || []).filter(e => e && !estaCancelado(e) && e.estadoCobro === "pendiente");
-      if (!pend.length) lineas.push("Por cobrar: no hay ningún embarque pendiente de cobro.");
-      else lineas.push(`Por cobrar: ${pend.length} embarque${pend.length === 1 ? "" : "s"} pendiente${pend.length === 1 ? "" : "s"}, ${fmtN(Math.round(pend.reduce((s, e) => s + (Number(e.totalNeto) || 0), 0)))} kg.${pend.some(e => e.montoCobrado > 0) ? ` Llevan cobrado ${fmt(sumarDinero(pend.map(e => e.montoCobrado || 0)))}.` : ""} El importe no se sabe hasta que se pacta el precio de cada uno.`);
+      const q = loQueFaltaCobrar(data), pend = q.embarques, hay = q.bascula.length || q.deMas.length;
+      if (!hay && !pend.length) lineas.push("Por cobrar: nada pendiente, ni de la báscula ni de embarques.");
+      else {
+        if (hay) lineas.push(`Por cobrar: ${fmt(q.total)}.`, ...q.bascula.slice(0, 5).map(x => `· ${x.quien} ${fmt(x.monto)}, de ${x.salidas} ${x.salidas === 1 ? "salida" : "salidas"} por báscula`), ...q.deMas.map(x => `· Se le entregó de más a ${x.quien}: ${fmt(x.monto)}`));
+        if (pend.length) lineas.push(`${hay ? "· " : "Por cobrar: "}${pend.length} embarque${pend.length === 1 ? "" : "s"} pendiente${pend.length === 1 ? "" : "s"}, ${fmtN(Math.round(q.kgEmbarques))} kg.${pend.some(e => e.montoCobrado > 0) ? ` Llevan cobrado ${fmt(sumarDinero(pend.map(e => e.montoCobrado || 0)))}.` : ""} El importe no se sabe hasta que se pacta el precio de cada uno.`);
+      }
     }
-    return { texto: lineas.join("\n"), sinDatos: lineas.every(l => /no hay ning/.test(l)) };
+    return { texto: lineas.join("\n"), sinDatos: lineas.every(l => /no hay ning|nada pendiente/.test(l)) };
   },
 };
 

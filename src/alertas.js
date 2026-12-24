@@ -1,8 +1,9 @@
 // LOS AVISOS DEL INICIO que salen de los datos (existencias, créditos por vencer, préstamos…). Salió de App.jsx el 22 dic, tal cual.
 import { diaDeCadaQuien, diasSinDecir } from "./diaDeCadaQuien.js";
-import { fmt, fmtN, sumarDinero, saldoCredito, diasParaVencer, vivos, nivelDeExistencia } from "./calculos";
+import { fmt, fmtN, sumarDinero, saldoCredito, diasParaVencer, diasEntre, vivos, nivelDeExistencia } from "./calculos";
 import { descomposturasDe } from "./equipos.js";
 import { leFaltaVencimiento } from "./deudas.js";
+import { loQueFaltaCobrar } from "./dineroMovido.js";
 import { ultimoDiaPorParcela } from "./porPersona.js";
 import { ventanasDeSeguridad } from "./lectura.js";
 import { today, nombreDeSiembra, siembraActiva, reporteSiembra } from "./piezas.jsx";
@@ -134,8 +135,12 @@ export function genAlertas(data) {
       sec: "pase-lista",
     });
   }
-  // Dinero en la calle: embarques a cliente pendientes de cobro
-  const pendCobro = (data.embarques || []).filter(e => e.tipo === "cliente" && e.estadoCobro === "pendiente");
+  // Dinero en la calle: lo que salió por báscula y no se ha pagado, lo entregado de más, y los embarques pendientes de cobro
+  const porCobrar = loQueFaltaCobrar(data), pendCobro = porCobrar.embarques;
+  if (porCobrar.total > 0) {
+    const dias = porCobrar.desde ? diasEntre(porCobrar.desde, hoyStr) : 0, quienes = [...porCobrar.bascula, ...porCobrar.deMas].map(x => `${x.quien} ${fmt(x.monto)}`);
+    al.push({ tipo: dias > 30 ? "red" : "gold", titulo: `Falta cobrar ${fmt(porCobrar.total)}`, desc: `${quienes.slice(0, 2).join(" · ")}${quienes.length > 2 ? ` y ${quienes.length - 2} más` : ""}${dias > 0 ? ` · lo más antiguo lleva ${dias} días` : ""}`, sec: "consignaciones" });
+  }
   if (pendCobro.length > 0) {
     const kg = pendCobro.reduce((sm, e) => sm + (e.totalNeto || 0), 0);
     const masViejo = pendCobro.map(e => e.fecha).filter(Boolean).sort()[0];

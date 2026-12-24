@@ -4,6 +4,7 @@ import { porCerrar, avisosPara } from "../movimientos.js";
 import { fmtN, fmt, sumarDinero, fechaLocal, vivos } from "../calculos";
 import { loQueSeDebe } from "../deudas.js";
 import { cifrasDelInicio } from "../cuentas.js";
+import { loQueFaltaCobrar } from "../dineroMovido.js";
 import {
   today, quienDe, seguimientoDe, useTarjetaDelInicio, LOGO_AGROSELECTOS, MenuCtx, TePregunta, LoQueFaltaExplicar,
   ClimaDelInicio, AccesosInicio, Foto, AprobacionExternosBanner, nombreDeSiembra, reporteSiembra, ResultadoDelAnio,
@@ -378,8 +379,7 @@ export function DuenoHome({ data, session, onNav, onLogout }) {
   // Comercialización: lo que hay en bodega y lo que está en la calle por cobrar
   const cajasBodega = (data.terminados || []).reduce((s, t) => s + (t.cajas || 0), 0);
   const kgBodega = (data.terminados || []).reduce((s, t) => s + (t.kg || 0), 0);
-  const embPend = (data.embarques || []).filter(e => e.tipo === "cliente" && e.estadoCobro === "pendiente");
-  const kgPendientes = embPend.reduce((s, e) => s + (e.totalNeto || 0), 0);
+  const porCobrar = useMemo(() => loQueFaltaCobrar(data), [data]), embPend = porCobrar.embarques, kgPendientes = porCobrar.kgEmbarques;
   const cobradoParcial = embPend.reduce((s, e) => s + (e.montoCobrado || 0), 0);
 
   return (
@@ -405,9 +405,11 @@ export function DuenoHome({ data, session, onNav, onLogout }) {
             : <div className="stat-card"><div className="stat-label">Gastado en envíos a bodega</div><div className="stat-val" style={{ fontSize: 16 }}>{fmt(enviosBodega)}</div></div>}
         </div>
 
-        {(cajasBodega > 0 || embPend.length > 0) && (
+        {(cajasBodega > 0 || embPend.length > 0 || porCobrar.total > 0) && (
           <div className="card">
             <div className="card-title">Comercialización</div>
+            {porCobrar.total > 0 && <div style={{ marginBottom: 6 }}><div className="flex-b"><span className="text-sm text-muted">Falta cobrar</span><span className="font-bold" style={{ color: "var(--gold)" }}>{fmt(porCobrar.total)}</span></div>
+              <div className="text-xs text-muted">{[...porCobrar.bascula.map(x => `${x.quien} ${fmt(x.monto)}`), ...porCobrar.deMas.map(x => `${x.quien} ${fmt(x.monto)} que se le entregó de más`)].slice(0, 3).join(" · ")}</div></div>}
             <div className="flex-b" style={{ marginBottom: 6 }}>
               <span className="text-sm text-muted">Ajo terminado en bodega</span>
               <span className="font-bold">{fmtN(cajasBodega)} cajas{kgBodega > 0 ? ` · ${fmtN(kgBodega)} kg` : ""}</span>

@@ -1,7 +1,8 @@
 // LO GUARDADO, LISTO PARA USARSE: junta lo que se capturó con lo que se CALCULA (mano de obra, almacén, raya, prestaciones, indirectos…).
 // Salió de App.jsx el 22 dic, tal cual. No escribe nada: se calcula cada vez que cambian los datos.
 import { conLoRecalculado } from "./integridad.js";
-import { sinValidar } from "./eventos.js";
+import { sinValidar, vigentes } from "./eventos.js";
+import { anioDelAguinaldo } from "./aguinaldo.js";
 import { manoDeObra, actividadesDeManoDeObra, unaSolaManoDeObra, ajusteVigente } from "./cuadrillas.js";
 import { renglonesDelHistorico, CLASES_DE_COSTO_RAYA, CLASES_DE_CAJA_RAYA } from "./historicoLotes.js";
 import { costoDeLaRaya, manoDeObraDeLaApp, personasDeRayaLigadas, dispersionesDeRaya } from "./costoRaya.js";
@@ -182,7 +183,9 @@ export function normalizeData(d) {
   // Las vacaciones de quien tiene cuenta de prestaciones se cargan al costo conforme las genera: su día en la raya no es costo otra vez.
   const __corteP = corteDePrestaciones({ eventos: fix.eventos, actividades: fix.actividades, declarado: ajusteVigente(fix.eventos, "prest_corte").valor, hoy: today() });
   const __conCuenta = new Set([...(fix.trabajadores || []), ...(fix.encargados || [])].filter(p => { const c = condicionesDe(p); return !c.sinPrestaciones && !c.falta.length; }).map(p => p.id));
-  fix.costoRaya = __hist.length ? costoDeLaRaya({ yaGenerada: (id, fecha) => __conCuenta.has(id) && fecha >= __corteP.inicio, historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: ausenciasDe(fix.eventos) }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos), trabajoDicho: ((t) => (nombre, fecha, sinDias) => trabajoDichoDe(t, nombre, fecha, sinDias))(trabajosDichos(fix.eventos)) }) : null;
+  // Y su aguinaldo, si viene como un renglón de la raya, desde que la app lleva la cuenta de ese año (en enero se paga el del año pasado).
+  const __aguDesde = corteDePrestaciones({ eventos: fix.eventos, actividades: fix.actividades, declarado: ajusteVigente(fix.eventos, "prest_corte").valor, hoy: today(), inicioDeCostos: __hist.reduce((m, h) => { const f = h.clase === "raya_pago" ? h.semana?.desde || h.fecha : ""; return f && (!m || f < m) ? f : m; }, "") }).aguinaldo;
+  fix.costoRaya = __hist.length ? costoDeLaRaya({ yaGenerada: (id, fecha) => __conCuenta.has(id) && fecha >= __corteP.inicio, aguinaldoGenerado: (id, fecha) => { const a = anioDelAguinaldo(fecha); return !!a && __conCuenta.has(id) && `${a}-12-31` >= __aguDesde; }, historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: ausenciasDe(fix.eventos) }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos), trabajoDicho: ((t) => (nombre, fecha, sinDias) => trabajoDichoDe(t, nombre, fecha, sinDias))(trabajosDichos(fix.eventos)) }) : null;
   if (fix.costoRaya) fix.actividadesContables = fix.actividadesContables.concat(fix.costoRaya.actividades);
   // Lo que la raya dice que está sembrado y nadie ha dado de alta: Parcelas lo ofrece de un toque.
   fix.siembrasPorDar = fix.costoRaya ? siembrasQueFaltan(fix.costoRaya.ciclos, fix.siembras, { hoy: today() }) : [];
@@ -225,6 +228,9 @@ export function normalizeData(d) {
   // Desde cuándo lleva la cuenta el sistema (`corteDePrestaciones`). Lo generado antes es obligación, no costo de un periodo que aquí no se llevó.
   const __corte = corteDePrestaciones({ eventos: fix.eventos, actividades: fix.actividades, declarado: ajusteVigente(fix.eventos, "prest_corte").valor, inicioDeCostos: fix.inicioDeCostos, hoy: __hoy });
   const __evPrest = fix.eventos.filter(e => e.tipo === T_DETERMINADA || e.tipo === T_PAGO_PRESTACION || e.tipo === T_SALDO_INICIAL);
+  // El aguinaldo que se pagó en la raya cuenta como pagado en su cuenta, si nadie lo registró además en Prestaciones (el mismo, a dos meses o menos).
+  for (const g of fix.costoRaya?.aguinaldos || []) if (!vigentes(__evPrest).some(e => e.tipo === T_PAGO_PRESTACION && e.datos.concepto === "aguinaldo" && e.datos.personaId === g.trabajadorId && Math.abs(Date.parse(e.fecha) - Date.parse(g.fecha)) <= 60 * 864e5))
+    __evPrest.push({ id: g.id, tipo: T_PAGO_PRESTACION, estado: "vigente", cuando: `${g.fecha}T18:00:00.000Z`, fecha: g.fecha, datos: { personaId: g.trabajadorId, concepto: "aguinaldo", periodo: String(anioDelAguinaldo(g.fecha)), monto: g.monto, medio: "efectivo", deLaRaya: true } });
   // Bajas: cuando ya terminó la relación de trabajo. Deja de generar ese día, y de lo ya generado sólo va al costo la diferencia.
   const __evBaja = fix.eventos.filter(e => e.tipo === T_BAJA || e.tipo === T_PAGO_BAJA), __bajas = bajasDe(__evBaja);
   const __reglasPrest = { aguinaldoDias: ajusteVigente(fix.eventos, "prest_aguinaldo_dias").valor, primaPct: ajusteVigente(fix.eventos, "prest_prima_pct").valor, vacExtra: ajusteVigente(fix.eventos, "prest_vac_extra").valor, diasPromedio: ajusteVigente(fix.eventos, "prest_dias_promedio").valor, zonaSM: ajusteVigente(fix.eventos, "zona_salario_minimo").valor };

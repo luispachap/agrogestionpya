@@ -181,17 +181,22 @@ export function mesesDeExcel(eventos = []) {
     if (!a || (d.hasta || "") > (a.hasta || "") || ((d.hasta || "") === (a.hasta || "") && (e.capturado || e.cuando || "") > (a._cuando || ""))) por.set(d.mes, { ...d, id: e.id, _cuando: e.capturado || e.cuando || "" }); }
   return [...por.values()].sort((a, b) => a.mes.localeCompare(b.mes));
 }
-// De varias lecturas, qué se guarda: una por mes (la que llega más lejos), sin lo que ya está igual o más completo.
+// Lo que dice un libro, en una huella corta: para saber si es el mismo que ya está, letra por letra.
+const huellaDeLibro = (d) => { const { id, _cuando, avisos, reemplaza, ok, productosSuman, ...x } = d || {}; void id; void _cuando; void avisos; void reemplaza; void ok; void productosSuman;
+  const orden = (v) => (Array.isArray(v) ? v.map(orden) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, orden(v[k])])) : v); let h = 0x811c9dc5; for (const c of JSON.stringify(orden(x))) h = Math.imul(h ^ c.codePointAt(0), 0x01000193) >>> 0; return h.toString(36); };
+// De varias lecturas, qué se guarda: una por mes (la que llega más lejos), sin lo que ya está igual o más completo. Un mes que llega igual de lejos
+// y dice OTRA COSA es el mismo libro corregido: vale ése, y la versión de antes, si alguien la vuelve a subir, no lo regresa (24 dic).
 export function eventosDeLosMeses(lecturas = [], { eventos = [], quien = null, cuando = "", fecha = "" } = {}) {
   const ya = new Map(mesesDeExcel(eventos).map(m => [m.mes, m])), mejor = new Map(), repetidos = [], malos = [];
   for (const l of lecturas) { if (!l || !l.ok) { if (l) malos.push(l); continue; } const a = mejor.get(l.mes); if (a) repetidos.push(l.mes); if (!a || l.hasta > a.hasta) mejor.set(l.mes, l); }
-  const nuevos = [], yaEstan = [];
+  const nuevos = [], yaEstan = [], corregidos = [], vistas = new Set(eventos.filter(e => e?.tipo === T_MES_EXCEL).map(e => `${e.datos?.mes}|${huellaDeLibro(e.datos)}`));
   for (const l of [...mejor.values()].sort((a, b) => a.mes.localeCompare(b.mes))) {
-    const a = ya.get(l.mes); if (a && (a.hasta || "") >= l.hasta) { yaEstan.push(l.mes); continue; }
+    const a = ya.get(l.mes), corrige = !!a && (a.hasta || "") === l.hasta && !vistas.has(`${l.mes}|${huellaDeLibro(l)}`); if (a && (a.hasta || "") >= l.hasta && !corrige) { yaEstan.push(l.mes); continue; }
     const { ok, avisos, productosSuman, ...datos } = l; void ok; void productosSuman;
-    nuevos.push(nuevoEvento({ id: idDeMesExcel(l.mes, l.hasta), tipo: T_MES_EXCEL, cuando, fecha, quien, datos: { ...datos, avisos, ...(a ? { reemplaza: a.id } : {}) } }));
+    if (corrige) corregidos.push(l.mes);
+    nuevos.push(nuevoEvento({ id: `${idDeMesExcel(l.mes, l.hasta)}${corrige ? `-${huellaDeLibro(l)}` : ""}`, tipo: T_MES_EXCEL, cuando, fecha, quien, datos: { ...datos, avisos, ...(a ? { reemplaza: a.id } : {}) } }));
   }
-  return { eventos: nuevos, yaEstan, repetidos: [...new Set(repetidos)], malos };
+  return { eventos: nuevos, yaEstan, corregidos, repetidos: [...new Set(repetidos)], malos };
 }
 
 // ── LO QUE SE ENSEÑA ────────────────────────────────────────────────────────────────────────────────────────────

@@ -11,12 +11,14 @@ export const cuentaEnElRancho = (clase) => CLASES_DE_COSTO_RAYA.has(clase) || CL
 export const CLASE_HISTORICA = { raya: "Rayas (quién hizo qué y dónde)", raya_pago: "Lo que se pagó en la raya", caja_raya: "La caja de la raya (lo que entró y lo que salió)", prestamo_raya: "Préstamos anotados en la raya", raya_aguinaldo: "Aguinaldo anotado en la raya",
   gasto: "Compras y gastos", referencia_clave: "Claves de un Excel anterior (referencia)", nomina: "Pagos al personal", combustible: "Combustible", actividad: "Actividades", venta: "Ventas", otro: "Otros comprobantes" };
 export function renglonesDelHistorico(eventos = [], clases = null) {
-  // Una semana de raya que volvió a entrar en otro archivo, con algo distinto: vale la última; la de antes se guarda y no cuenta.
-  const salen = [], vivos = vigentes(eventos), fuera = new Set();
-  for (const e of vivos) if (e.tipo === "doc_incorporado") for (const x of e.datos?.reemplaza || []) fuera.add(`${x.docId}|${x.hoja}`);
+  // Una semana de raya que volvió a entrar en otro archivo, con algo distinto: vale la última; la de antes se guarda y no cuenta. Con `clases`, de la
+  // de antes sólo deja de contar eso (la bitácora vale por la raya en los días y lo pagado; la caja que sólo trae la raya sigue contando).
+  const salen = [], vivos = vigentes(eventos), fuera = new Map();
+  for (const e of vivos) if (e.tipo === "doc_incorporado") for (const x of e.datos?.reemplaza || []) { const k = `${x.docId}|${x.hoja}`, ya = fuera.get(k); fuera.set(k, ya === true || !x.clases ? true : new Set([...(ya || []), ...x.clases])); }
+  const noCuenta = (docId, r) => { const f = r.hoja && fuera.size ? fuera.get(`${docId}|${r.hoja}`) : null; return f === true || !!f?.has(r.clase); };
   for (const e of vivos) {
     if (e.tipo !== T_HISTORICO) continue;
-    (e.datos.renglones || []).forEach((r, i) => { if ((!clases || clases.has(r.clase)) && !(r.hoja && fuera.size && fuera.has(`${e.datos.docId}|${r.hoja}`))) salen.push({ ...r, id: `${e.id}:${i}`, docId: e.datos.docId, documento: e.datos.documento, lote: e.id }); });
+    (e.datos.renglones || []).forEach((r, i) => { if ((!clases || clases.has(r.clase)) && !noCuenta(e.datos.docId, r)) salen.push({ ...r, id: `${e.id}:${i}`, docId: e.datos.docId, documento: e.datos.documento, lote: e.id }); });
   }
   return salen;
 }

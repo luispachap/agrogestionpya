@@ -15,6 +15,8 @@
 //    guardarlo en Deudas lo aprueba una persona (`deudasDeLaHoja` en src/deudas.js, `LoQueHaDado` en partes/deudas.jsx).
 //  · Qué parcela de la app es cada nombre escrito lo dice una persona (se propone sólo cuando casa con UNA).
 // ============================================================
+import { salidasDe, idsDeSalida } from "./salidas.js";
+import { fmt, fmtN, multiplicarDinero, sumarDinero } from "./calculos.js";
 const texto = (v) => (v === null || v === undefined ? "" : String(v)).replace(/\s+/g, " ").trim();
 const plano = (v) => texto(v).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
 const numero = (v) => { if (typeof v === "number") return Number.isFinite(v) ? v : null; const t = texto(v).replace(/[$,\s]/g, ""); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
@@ -78,18 +80,33 @@ export function proponerParcelaDeEnvio(escrito, parcelas = []) {
 }
 
 export const idDeEnvio = (x) => `salida_bascula-hoja-${llave(x.cliente)}-${llave(x.parcela)}-${x.fecha}`;
+// Lo que la hoja dice distinto de la salida como está hoy: un precio que faltaba, un peso, una categoría de más o de menos. Lo que la app ya
+// sabe y la hoja no trae (el precio que se puso aquí) no se pierde, y eso solo no es un cambio.
+function loQueCambio(x, s) {
+  const son = (l) => { const m = new Map(); for (const c of l || []) { const k = plano(c.categoria), y = m.get(k) || { ...c, kg: 0 }; m.set(k, { ...y, kg: kg3(y.kg + (Number(c.kg) || 0)), precioKg: Number(c.precioKg) > 0 ? Number(c.precioKg) : y.precioKg || null }); } return m; };
+  const hoja = son(x.categorias), hoy = son(s.categorias), dice = [], precio = (p) => (p ? fmt(p) : "sin precio");
+  for (const [k, h] of hoja) { const a = hoy.get(k); if (!a) { dice.push(`${h.categoria}: ${fmtN(h.kg)} kg que no estaban`); continue; }
+    if (Math.abs(a.kg - h.kg) > 0.0005) dice.push(`${h.categoria}: ${fmtN(a.kg)} → ${fmtN(h.kg)} kg`);
+    if (h.precioKg && h.precioKg !== a.precioKg) dice.push(`${h.categoria}: ${precio(a.precioKg)} → ${precio(h.precioKg)}`); }
+  for (const [k, a] of hoy) if (!hoja.has(k)) dice.push(`${a.categoria}: ${fmtN(a.kg)} kg que la hoja ya no trae`);
+  if (!dice.length) return null;
+  const categorias = [...hoja].map(([k, h]) => ({ ...(hoy.get(k) || { bultos: null }), ...h, precioKg: h.precioKg || hoy.get(k)?.precioKg || null })), conPrecio = categorias.filter(c => c.precioKg);
+  // El peso de un ticket de báscula no lo cambia una hoja: sólo el que salió de la hoja.
+  return { dice, importe: conPrecio.length ? sumarDinero(conPrecio.map(c => multiplicarDinero(c.precioKg, c.kg))) : null, datos: { categorias, ...(s.sinBascula ? { pesadas: [{ neto: kg3(categorias.reduce((t, c) => t + c.kg, 0)), sinBascula: true }] } : {}) } };
+}
 // Los envíos listos para guardarse como salidas. `parcelaDe` = { [nombre escrito en mayúsculas]: parcelaId }. Lo que ya
-// está (mismo cliente, parcela y día) no se repite; el envío cuya parcela nadie ha dicho se queda fuera, y se dice.
+// está (mismo cliente, parcela y día) no se repite; el envío cuya parcela nadie ha dicho se queda fuera, y se dice. Si ya está y la hoja ahora
+// dice otra cosa, va en `cambian` ({ envio, salida, dice, importe, datos }): una persona decide si se pone (24 dic: decía «ya estaban» y ya).
 export function salidasDeLaHoja({ lectura, parcelaDe = {}, cultivo = "", eventos = [], nota = "" }) {
-  const hay = new Set(eventos.map(e => e.id)), listas = [], yaEstan = [], sinParcela = [];
+  const hay = new Set(eventos.map(e => e.id)), hoy = new Map(salidasDe(eventos).flatMap(s => idsDeSalida(s).map(i => [i, s]))), listas = [], yaEstan = [], sinParcela = [], cambian = [];
   for (const x of lectura?.envios || []) {
-    const id = idDeEnvio(x); if (hay.has(id)) { yaEstan.push(x); continue; }   // ya está: no hay que volver a decir su parcela
+    const id = idDeEnvio(x); if (hay.has(id)) { const s = hoy.get(id), c = s ? loQueCambio(x, s) : null; if (c) cambian.push({ envio: x, salida: s, ...c }); else yaEstan.push(x); continue; }   // ya está: no hay que volver a decir su parcela
     const parcelaId = parcelaDe[plano(x.parcela)] || "";
     if (!parcelaId) { sinParcela.push(x); continue; }
     const neto = kg3(x.categorias.reduce((s, c) => s + c.kg, 0));
     listas.push({ id, fecha: x.fecha, datos: { cultivo, parcelaId, cliente: x.cliente, pesadas: [{ neto }], categorias: x.categorias, nota, deHoja: { hoja: x.hoja, parcelaEscrita: x.parcela } } });
   }
-  return { listas, yaEstan, sinParcela };
+  return { listas, yaEstan, sinParcela, cambian };
 }
 // Al volver a subirla: qué parcela se dijo que era cada nombre (vale la última, también si después se corrigió la salida) y de
 // qué cultivo son los envíos de ESTA hoja que ya están. Lo que una persona ya dijo no se pregunta otra vez.

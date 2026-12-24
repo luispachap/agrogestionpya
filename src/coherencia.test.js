@@ -17,7 +17,8 @@ import { listaDeMovimientos, totalesDe, filtrarMovimientos, quitarMovimiento } f
 import { registrosDe } from "./ciclosDelRancho.js";
 import { registrarCuadrilla } from "./eventuales.js";
 import { nuevaSalida, salidasDe } from "./salidas.js";
-import { ventasPorBascula, quizaYaContado, ingresosQuizaDobles, pagadoConLaRaya, NOMBRE_DE_FLUJO } from "./dineroMovido.js";
+import { ventasPorBascula, quizaYaContado, ingresosQuizaDobles, pagadoConLaRaya, loQueFaltaCobrar, NOMBRE_DE_FLUJO } from "./dineroMovido.js";
+import { contestar } from "./consultas.js";
 import { entregasPorBajar, bajarDeLasDeudas, deudaNueva, deudasDeLaHoja } from "./deudas.js";
 import { desgloseDeManoDeObra } from "./resultado.js";
 import { faltaLaBodega } from "./bodegaYRancho.js";
@@ -444,4 +445,27 @@ test("el_precio_por_kilo_se_saca_solo_de_los_kilos_que_traen_precio", () => {
   assert.deepEqual([v(s([{ categoria: "Primera", kg: 1000, precioKg: 90 }, { categoria: "Rezaga", kg: 400 }])).kgConPrecio, v(s([{ categoria: "Primera", kg: 1000 }])).kgConPrecio], [1000, 0]);
   // Liquidada por un total: ese dinero es de todos los kilos que salieron.
   const l = s([{ categoria: "Primera", kg: 1000 }, { categoria: "Rezaga", kg: 400 }]); assert.equal(v(l, [{ id: "g", salidaId: l[0].id, monto: 70000, liquidaSalida: true, fecha: D }]).kgConPrecio, 2000);
+});
+
+// 24 dic: «PAGO DE AGUINALDO» como un renglón de la raya costaba completo el día que se pagó, y además ya se había ido cargando conforme se generó.
+test("el_aguinaldo_que_viene_como_un_renglon_de_la_raya_no_cuesta_dos_veces_y_su_cuenta_lo_da_por_pagado", () => {
+  const S52 = { desde: "2026-12-14", hasta: "2026-12-19" }, S1 = { desde: "2026-01-05", hasta: "2026-01-10" }, liga = ev("persona_de_raya", "2026-11-20", { nombre: "PERSONA UNO", escrito: "PERSONA UNO", trabajadorId: "t1" });
+  const agui = (semana, monto) => lote([{ ...diaRaya(9, semana.desde, "PAGO DE AGUINALDO", null), hoja: `S ${semana.hasta}`, semana, observacion: "PAGO DE AGUINALDO" }, { ...pagoRaya(9, monto, { semana, fecha: semana.hasta }), hoja: `S ${semana.hasta}` }]);
+  const conCuenta = (evs) => normalizeData(structuredClone({ ...BASE, trabajadores: [{ id: "t1", nombre: "Persona Uno", sueldo_dia: 400, activo: true, fechaIngreso: "2024-01-01", modalidadPago: "dia" }], actividades: [{ ...BASE.actividades[0], fecha: "2026-01-02" }], eventos: evs }));
+  const costo = (d) => S(d.actividadesContables.filter(a => a.tipo === "Aguinaldo").map(a => a.costoMO)), cuenta = (d) => d.prestaciones.cuentas.find(c => c.personaId === "t1").conceptos.aguinaldo;
+  const sin = conCuenta([liga]), con = conCuenta([liga, agui(S52, 5000)]); assert.ok(cuenta(sin).generado > 0);
+  assert.deepEqual([costo(con), cuenta(con).pagado - cuenta(sin).pagado, con.costoRaya.total], [0, 5000, 0]); assert.equal(flujoDe(con, S52).detalle.pagos_prestaciones, 5000, "el dinero sí salió, una vez"); assert.match(con.costoRaya.noContado[0].porque, /aguinaldo/);
+  // Registrado además en Prestaciones: es el mismo pago.
+  const los2 = conCuenta([liga, agui(S52, 5000), ev("pago_prestacion", "2026-12-18", { personaId: "t1", concepto: "aguinaldo", monto: 5000, medio: "efectivo" })]); assert.equal(cuenta(los2).pagado - cuenta(sin).pagado, 5000); assert.equal(flujoDe(los2, { desde: "2026-12-14", hasta: "2026-12-20" }).detalle.pagos_prestaciones, 5000);
+  // El de quien no tiene cuenta, o el de un año que la app no llevó (se paga en enero), sí es costo ese día.
+  assert.equal(costo(armar({ eventos: [liga, agui(S52, 5000)] })), 5000);
+  assert.equal(costo(conCuenta([liga, agui(S1, 5000)])), 5000, "en enero se paga el del año pasado");
+});
+
+// 24 dic: lo que falta cobrar del chile sólo lo decían Salida por báscula y Por cobrar; el asistente contestaba «no hay ningún embarque pendiente de cobro».
+test("lo_que_falta_cobrar_es_lo_de_la_bascula_lo_entregado_de_mas_y_los_embarques_y_el_asistente_lo_dice", () => {
+  const d = armar({ eventos: [salida(), { ...salida({ cliente: "Otro cliente" }), id: "sal-2" }], ingresos: [{ id: "c", fecha: D, monto: 30000, salidaId: "sal-2", concepto: "Cobro" }],
+    creditos: [{ id: "k", proveedor: "Cliente adelantado", concepto: "Préstamo", monto: 1000, fecha: "2026-10-01", formaPago: "cosecha", abonos: [{ id: "a", tipo: "cosecha", monto: 1500, fecha: D }], estado: "pagado" }], embarques: [{ id: "e", tipo: "cliente", estadoCobro: "pendiente", totalNeto: 800, fecha: "2026-11-01" }, { id: "x", tipo: "cliente", estadoCobro: "pendiente", totalNeto: 5, fecha: D, cancelado: true }] });
+  const q = loQueFaltaCobrar(d); assert.deepEqual([q.bascula.map(x => [x.quien, x.monto]), q.deMas.map(x => [x.quien, x.monto]), q.total, q.embarques.length, q.kgEmbarques], [[["Cliente inventado", 90000], ["Otro cliente", 60000]], [["Cliente adelantado", 500]], 150500, 1, 800]);
+  const dice = (x) => contestar({ consulta: "cuentas", frase: "x" }, { data: x, hoy: "2026-12-24", pantallasDelRol: ["deudas", "consignaciones"] }).texto; assert.match(dice(d), /Por cobrar: \$150,500[^]*Cliente inventado \$90,000[^]*Se le entregó de más a Cliente adelantado: \$500[^]*1 embarque/); assert.match(dice(armar()), /Por cobrar: nada/);
 });

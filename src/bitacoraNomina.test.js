@@ -173,3 +173,33 @@ test("a_un_archivo_ya_metido_le_entra_solo_lo_que_la_app_ahora_le_lee", () => {
   const b = bandejaDe([{ id: "doc-a", tipo: "doc_recibido", estado: "vigente", cuando: "2026-12-20T17:00:00.000Z", fecha: "2026-12-20", datos: { nombre: "Bitacora.xlsx" } }, ...evs])[0]; assert.equal(b.lotes.length, 2); assert.equal(b.lector, 2);
   assert.ok(confirmarIncorporacion({ doc: metido, resultado: leer("a", hojas, historicoDe(evs)), complemento: true, quien: Q, cuando: "2026-12-24T18:00:00Z", fecha: "2026-12-24", azar: 0.3 }).cuenta.historico === undefined, "otra vez ya no le falta nada");
 });
+
+// 24 dic: la raya de cada semana y la bitácora para nómina son dos papeles del MISMO pago. Con los dos metidos, esa semana costaba y se pagaba dos veces.
+test("la_misma_semana_en_la_raya_y_en_la_bitacora_cuenta_una_vez_y_vale_la_bitacora", () => {
+  const raya = (n, semana = [7, "AL", 12, "DE", "DICIEMBRE", 2026]) => ({ nombre: "SEMANA 50", filas: [["", "SEMANA", "DEL", ...semana], ["", "", "", "LUNES", "", "MARTES", "", "MIERCOLES", "", "JUEVES", "", "VIERNES", "", "SABADO"], ["", "", "", ...[0, 1, 2, 3, 4, 5].flatMap(() => ["Actividad Ubicacion", ""])], ["Número", "NOMBRE", "", "Producto", "", "Producto", "", "Producto", "", "producto", "", "Producto", "", "producto", "", "PAGO", "FIRMA"],
+    ...["UNO", "DOS", "TRES"].slice(0, n).map((q, i) => [i + 1, `PERSONA ${q}`, "", ...[0, 1, 2, 3, 4, 5].flatMap(() => ["A16 RA4 AJOS", ""]), 3000])] });
+  const bitacora = { nombre: "Nomina 12Dic26", filas: hoja([persona("UNO", { final: 3600 }), persona("DOS", { final: 3600 })]) }, total = (evs) => costoDeLaRaya({ historico: historicoDe(evs) }).total;
+  const entra = (evs, huella, h) => { const r = leer(huella, [h], historicoDe(evs)), k = confirmarIncorporacion({ doc: { id: `doc-${huella}`, nombre: `${huella}.xlsx`, estado: "propuesto" }, resultado: r, quien: Q, cuando: `2026-12-2${evs.length}T18:00:00Z`, fecha: "2026-12-20", azar: 0.1 + evs.length / 100 }); if (k.ok) evs.push(...k.eventos); return { r, k }; };
+  // La raya primero: al meter la bitácora, vale la bitácora (trae además lo que se transfirió) y se dice lo que traía cada una.
+  const a = []; assert.ok(entra(a, "a", raya(3)).k.ok); assert.equal(total(a), 9000);
+  const b = entra(a, "b", bitacora); assert.deepEqual(b.r.reemplaza.map(x => x.hoja), ["SEMANA 50"]); assert.ok(b.r.excepciones.some(e => /la raya de esa semana.*3 persona.*9,000.*2 persona.*7,200/i.test(e)), b.r.excepciones.join("\n")); assert.equal(total(a), 7200);
+  // Lo que la bitácora no trae (la caja de esa semana) se sigue contando de la raya; lo que las dos traen, una vez.
+  const conSuCaja = raya(3); conSuCaja.filas.push([], ["", "INGRESOS", "", "", "", "GASTOS"], ["", 50000, "LO DEJO EL PATRON PARA RAYAS", "", "", 9000, "DE RAYAS"], ["", 123, "COMIENZA LA SEMANA", "", "", 350, "GAS PARA", "MONTACARGAS"]);
+  const cajas = (evs) => historicoDe(evs).filter(x => x.clase === "caja_raya" && x.lado === "salida" && !x.esLaRaya).map(x => x.importe), f = []; entra(f, "f", conSuCaja); assert.deepEqual(cajas(f), [350]); entra(f, "b", bitacora); assert.deepEqual([total(f), cajas(f)], [7200, [350]]);
+  const g = []; entra(g, "f", conSuCaja); entra(g, "h", { nombre: "Nomina 12Dic26", filas: conCaja(hoja([persona("UNO"), persona("DOS")]), { entro: [], gastos: [["Gas", 350]], presto: [] }) }); assert.deepEqual([total(g), cajas(g)], [7200, [350]]);
+  const i = []; entra(i, "c", bitacora); entra(i, "f", conSuCaja); assert.deepEqual([total(i), cajas(i)], [7200, [350]], "y al revés, entra sólo su caja");
+  // La bitácora primero: la raya de esa semana ya no entra.
+  const c = []; entra(c, "c", bitacora); const d = entra(c, "d", raya(3)); assert.equal(d.k.ok, false); assert.ok(d.r.propuestas.filter(p => p.destino === "historico").every(p => p.accion === "duplicado")); assert.equal(total(c), 7200);
+  // Otra semana sí entra.
+  entra(c, "e", { ...raya(1, [14, "AL", 19, "DE", "DICIEMBRE", 2026]), nombre: "SEMANA 51" }); assert.equal(total(c), 10200);
+});
+
+// 24 dic: la bitácora trae hasta tres cortes por día y cada corte contaba como una jornada: una persona que vino seis días salía con diecisiete.
+import { registrosDe } from "./ciclosDelRancho.js";
+import { armarReporte } from "./disenador.js";
+test("tres_cortes_del_mismo_dia_son_una_jornada_no_tres", () => {
+  const dias = [[["DESH", "R4"], ["RIEG", "R4"], ["DESH", "SF3"]], todo("DESH", "R4"), todo("DESH", "R4"), todo("DESH", "R4"), todo("DESH", "R4"), [["DESH", "R4"], ["RIEG", "R4"]]];
+  const h = meter(leer("a", [{ nombre: "Nomina 12Dic26", filas: hoja([persona("UNO", { dias }), persona("DOS")]) }]), "doc-a"), r = costoDeLaRaya({ historico: h }), l = registrosDe({ actividadesContables: r.actividades });
+  assert.ok(r.actividades.length > 12, "los cortes distintos siguen siendo renglones aparte"); assert.equal(Math.round(l.reduce((k, x) => k + x.jornadas, 0) * 100) / 100, 12);
+  const rep = armarReporte(l, { periodo: "todo", agrupar: ["actividad"], detalle: "grupos", extras: ["jornadas"] }, { hoy: "2026-12-28" }); assert.equal(rep.total.jornadas, 12, "y el reporte no pierde centésimas al redondear cada corte");
+});

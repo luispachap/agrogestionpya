@@ -25,7 +25,7 @@ export default function LibrosDeExcel({ eventos, add, sello, setHecho }) {
   const guardar = () => {
     if (!plan || !plan.eventos.length) return;
     for (const e of plan.eventos) add("eventos", e);
-    setHecho(`Guardados ${plan.eventos.length} ${plan.eventos.length === 1 ? "mes" : "meses"} de los libros de Excel. Quedan como historia: se ven en el calendario del Resumen y en el Reporte de la bodega, y no entran a ninguna cuenta de hoy.`);
+    setHecho(`Guardados ${plan.eventos.length} ${plan.eventos.length === 1 ? "mes" : "meses"} de los libros de Excel. Se ven en el calendario del Resumen y en el Reporte de la bodega; lo que la bodega le tomó al rancho y lo que le entregó también cuenta en Finanzas.`);
     setLecturas([]);
   };
   const mejor = new Map(); for (const l of lecturas) if (l.ok && (!mejor.has(l.mes) || l.hasta > mejor.get(l.mes).hasta)) mejor.set(l.mes, l);
@@ -39,7 +39,7 @@ export default function LibrosDeExcel({ eventos, add, sello, setHecho }) {
     {leyendo && <div className="text-sm" role="status" style={{ marginTop: 6 }}>{leyendo}</div>}
     {plan && <div aria-label="Lo que traen los libros" style={{ marginTop: 8 }}>
       {unicas.map(l => <div key={l.mes} style={{ padding: "5px 0", borderBottom: "1px solid var(--border)" }}>
-        <div className="flex-b text-sm"><span><b>{mesEnPalabras(l.mes)}</b>{l.completo ? "" : ` · hasta el día ${Number(l.hasta.slice(8))}`}{plan.yaEstan.includes(l.mes) ? " · ya está" : ""}</span><span>{fmt(l.total.ventas || 0)}</span></div>
+        <div className="flex-b text-sm"><span><b>{mesEnPalabras(l.mes)}</b>{l.completo ? "" : ` · hasta el día ${Number(l.hasta.slice(8))}`}{plan.yaEstan.includes(l.mes) ? " · ya está" : plan.corregidos.includes(l.mes) ? " · ya estaba y aquí dice otra cosa: vale éste" : ""}</span><span>{fmt(l.total.ventas || 0)}</span></div>
         <div className="text-xs text-muted">{l.dias.filter(d => d.ventas > 0).length} días con venta · compras a proveedores {fmt(l.total.provCompra || 0)} · gastos {fmt(l.total.gastos || 0)} · sueldos {fmt(l.total.sueldos || 0)}</div>
         {l.avisos.map((a, i) => <div key={i} className="text-xs" role="note" style={{ color: "var(--gold)" }}>{a}</div>)}
       </div>)}

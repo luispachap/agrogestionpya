@@ -260,7 +260,7 @@ export function leerConLaSemana(dias = [], catalogo = new Map(), ligas = new Map
   return salen;
 }
 
-export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], deLaApp = [], personas: ligadas = new Map(), dispersiones = new Map(), dispersadoExacto = null, yaGenerada = null, trabajoDicho = null } = {}) {
+export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], deLaApp = [], personas: ligadas = new Map(), dispersiones = new Map(), dispersadoExacto = null, yaGenerada = null, aguinaldoGenerado = null, trabajoDicho = null } = {}) {
   // Para los lugares escritos sin número («CARRETERA»): qué cultivo tenía cada parcela en una fecha. Primero el ciclo del
   // Calendario; si no hay, lo que la propia raya dice de esa parcela por su código con número (CA1, CA2), con un mes de margen.
   const deLaRaya = ciclosDeLaRaya({ historico, catalogo, ligas });
@@ -278,7 +278,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   const pagos = historico.filter(h => h.clase === "raya_pago" && (Number(h.monto) > 0 || Number(h.dispersion) > 0));
   const dias = new Map();
   for (const h of historico) if (h.clase === "raya" && h.hoja && h.renglon) { const k = `${h.documento}|${h.hoja}|${h.renglon}`; if (!dias.has(k)) dias.set(k, []); dias.get(k).push(h); }
-  const actividades = [], noContado = [], vacaciones = []; let total = 0, dispersado = 0, dispersadoDeLista = 0;
+  const actividades = [], noContado = [], vacaciones = [], aguinaldos = []; let total = 0, dispersado = 0, dispersadoDeLista = 0;
   // LO QUE SE LE ENTREGÓ A CADA QUIEN (23 dic, para el flujo de efectivo; src/dineroMovido.js). El costo de arriba deja
   // fuera los días que la app ya trae; el DINERO de la raya, no: ese sábado se pagó completo.
   const entregas = [], entrega = (p, clase, extra = 0, mas = {}) => { const ab = Number(p.abono) || 0;
@@ -331,11 +331,15 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
       actividades.push({
       id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}${d?.corte ? `:${d.corte}` : ""}`, fecha, tipo, horas: null,
       trabajadorNombre: p.contraparte, insumos: [], costoInsumos: 0, costoMaq: 0, costoMO: monto, costoTotal: monto, ...destino,
-      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", clave: d?.actividad || "", ...(cd?.corregida ? { corregida: cd.corregida } : {}), lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}), ...(destino._ausencia ? { ausencia: destino._ausencia } : {}), ...(destino._delTexto ? { delTexto: destino._delTexto } : {}), ...(!d ? { sinDias: true } : {}), ...(calla ? { sinLugar: true } : {}), ...(dicho ? { dicho: { id: dicho.id, quien: dicho.quien, cuando: dicho.cuando, ...(dicho.cultivo ? { conCultivo: true } : {}) } } : {}) } }); };
+      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", clave: d?.actividad || "", ...(Number(d?.peso) > 0 && Number(d.peso) < 1 ? { peso: Number(d.peso) } : {}), ...(cd?.corregida ? { corregida: cd.corregida } : {}), lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}), ...(destino._ausencia ? { ausencia: destino._ausencia } : {}), ...(destino._delTexto ? { delTexto: destino._delTexto } : {}), ...(!d ? { sinDias: true } : {}), ...(calla ? { sinLugar: true } : {}), ...(dicho ? { dicho: { id: dicho.id, quien: dicho.quien, cuando: dicho.cuando, ...(dicho.cultivo ? { conCultivo: true } : {}) } } : {}) } }); };
     // Un renglón cuyos días dicen «PRESTAMO» es dinero prestado, no trabajo: no es costo. Uno que dice «AGUINALDO» es una
     // prestación: costo de personal, pero de ninguna parcela.
     const texto = suyos.map(d => plano(d.observacion || d.escrito?.actividad || "")).join(" ");
     if (!suyos.some(d => d.actividad) && /P[RT]*E?STAMO/.test(texto)) { entrega(p, "prestamo"); noContado.push({ ...base, porque: "Sus días dicen «préstamo»: es dinero prestado, no trabajo. No es costo (queda en el histórico)." }); total = sumarDinero(total, -p.monto); continue; }
+    // El de quien tiene cuenta de prestaciones ya se fue cargando al costo conforme lo generó: ese día sólo se paga (24 dic: costaba dos veces).
+    if (/AGUINALDO/.test(texto) && aguinaldoGenerado?.(ligadas.get(llaveDeNombre(p.contraparte))?.trabajadorId, p.semana?.hasta || p.fecha)) {
+      entrega(p, "aguinaldo"); aguinaldos.push({ trabajadorId: ligadas.get(llaveDeNombre(p.contraparte)).trabajadorId, fecha: p.semana?.hasta || p.fecha, monto: Number(p.monto), id: `raya-pago:${p.documento}:${p.hoja}:${p.renglon}` });
+      noContado.push({ ...base, monto: Number(p.monto), porque: "Es su aguinaldo: su costo ya se fue cargando conforme lo generó (Pagos al personal, Prestaciones)." }); total = sumarDinero(total, -p.monto); continue; }
     if (/AGUINALDO/.test(texto)) { entrega(p, "aguinaldo"); renglon(p.semana?.hasta || p.fecha, Number(p.monto), { parcelaId: null }, null, "Es el aguinaldo: costo de personal, de ninguna parcela."); continue; }
     if (!cuentan.length) {
       // Sin días donde ponerlo, lo dispersado que viene escrito en el mismo renglón (la bitácora para nómina) cuenta igual.
@@ -440,7 +444,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     }
   }
   const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
-  return { actividades, noContado, vacaciones, entregas, ciclos: deLaRaya, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
+  return { actividades, noContado, vacaciones, aguinaldos, entregas, ciclos: deLaRaya, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
 }
 // Hasta el 24 dic la raya se leía sin el número de NARANJO y CARRETERA, y lo de Naranjo 2 se le cargaba a Naranjo 1. La celda completa quedó
 // guardada: de ahí se vuelve a leer el número (NARANJO 10X350 no lo trae: son diez personas a 350; NARANJO 2TM sí, aunque

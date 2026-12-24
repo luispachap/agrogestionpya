@@ -60,10 +60,11 @@ export function cultivoEscrito(texto, catalogo = new Map()) {
   return parecido ? nombreDelCultivo(parecido) : "";
 }
 
-// Jornadas = días de una persona. Una cuadrilla dice cuántas personas; con horas, ocho horas son una jornada.
+// Jornadas = días de una persona. Una cuadrilla dice cuántas personas; con horas, ocho horas son una jornada. Un corte de la bitácora es
+// su parte del día (`peso`): los tres de un día son una jornada, no tres (24 dic).
 function jornadasDe(a, mo) {
   if (!(mo > 0) || a._deRaya?.ausencia || a._deRaya?.sinDias) return 0;
-  const p = Number(a._deRaya?.cuenta?.personas || a.cuadrilla_personas) || 0; if (p > 0) return p;
+  const parte = Number(a._deRaya?.peso) || 1, p = Number(a._deRaya?.cuenta?.personas || a.cuadrilla_personas) || 0; if (p > 0 || parte < 1) return Math.round((p || 1) * parte * 10000) / 10000;
   const h = Number(a.horas_trab || a.horas) || 0; if (h > 0 && !a._deRaya) return Math.round((h / 8) * 100) / 100;
   return 1;
 }

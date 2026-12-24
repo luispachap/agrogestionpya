@@ -104,13 +104,14 @@ export function armarReporte(renglones = [], diseno = DISENO_INICIAL, { hoy, nom
     if (r.tipo === "ingreso") t.ingresos = sumarDinero(t.ingresos, r.monto);
     else {
       t.costo = sumarDinero(t.costo, r.monto); if (d.conceptos) for (const k of Object.keys(CONCEPTOS)) if (r.que?.[k]) t[k] = sumarDinero(t[k], r.que[k]);
-      if (r.jornadas) { t.jornadas = Math.round((t.jornadas + r.jornadas) * 100) / 100; t.manoDeObraJ = sumarDinero(t.manoDeObraJ, r.que?.manoDeObra || 0); }
+      if (r.jornadas) { t.jornadas = Math.round((t.jornadas + r.jornadas) * 1e6) / 1e6; t.manoDeObraJ = sumarDinero(t.manoDeObraJ, r.que?.manoDeObra || 0); }
       for (const z of r.insumos || []) { const k = `${z.nombre.toUpperCase()}|${z.unidad}`, y = t._aplicado.get(k) || { nombre: z.nombre, unidad: z.unidad, cantidad: 0, costo: 0, sinPrecio: 0 };
         y.cantidad = Math.round((y.cantidad + z.cantidad) * 1000) / 1000; if (z.costo == null) y.sinPrecio++; else y.costo = sumarDinero(y.costo, z.costo); t._aplicado.set(k, y); }
     }
     t.n++;
   };
-  const cerrar = ({ _aplicado, ...t }) => ({ ...t, aplicado: [..._aplicado.values()].sort((a, b) => b.costo - a.costo || a.nombre.localeCompare(b.nombre, "es")), porJornada: t.jornadas ? Math.round((t.manoDeObraJ / t.jornadas) * 100) / 100 : null });
+  // (Se suman enteras y se redondean al final: un corte es un tercio de jornada, y redondeando cada uno tres sumaban 0.99.)
+  const cerrar = ({ _aplicado, ...t }) => ({ ...t, jornadas: Math.round(t.jornadas * 100) / 100, aplicado: [..._aplicado.values()].sort((a, b) => b.costo - a.costo || a.nombre.localeCompare(b.nombre, "es")), porJornada: t.jornadas ? Math.round((t.manoDeObraJ / t.jornadas) * 100) / 100 : null });
   const armar = (lista, i) => {
     if (i >= niveles.length) return { renglones: d.detalle === "renglones" ? [...lista].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))) : [] };
     const m = new Map();
@@ -178,7 +179,7 @@ export function hojaDelDiseno(rep) {
   const cols = columnasDe(rep);
   const celda = (c, g) => c.cuenta ? numero(g[c.k]) : g[c.k] == null ? "—" : $(g[c.k]);
   const cifras = (g) => cols.map(c => celda(c, g));
-  const deRenglon = (r) => { const ing = r.tipo === "ingreso"; const g = { ...Object.fromEntries(Object.keys(CONCEPTOS).map(k => [k, ing ? 0 : r.que?.[k] || 0])), jornadas: r.jornadas || 0,
+  const deRenglon = (r) => { const ing = r.tipo === "ingreso"; const g = { ...Object.fromEntries(Object.keys(CONCEPTOS).map(k => [k, ing ? 0 : r.que?.[k] || 0])), jornadas: Math.round((r.jornadas || 0) * 100) / 100,
     porJornada: r.jornadas ? Math.round(((r.que?.manoDeObra || 0) / r.jornadas) * 100) / 100 : null, costo: ing ? 0 : r.monto, ingresos: ing ? r.monto : 0, resultado: ing ? r.monto : -r.monto }; return cifras(g); };
   const filasDe = (g, sangria) => {
     const f = [];
@@ -214,7 +215,7 @@ export function hojaDelDiseno(rep) {
   } else { secciones.push({ titulo: "Total", tabla: { columnas: [{ t: "" }, ...cab], filas: [], total: ["Total", ...cifras(rep.total)] } }); if (ex.has("insumos")) secciones.push(...tablaInsumos(rep.total, "Lo aplicado")); }
   const notas = [`${rep.n} ${rep.n === 1 ? "renglón" : "renglones"} registrados en el periodo. ${rep.cuadra ? "Los grupos suman exacto el total." : "OJO: los grupos no suman el total."}`,
     "Cada costo está en el ciclo que le toca (el ajo de agosto a julio por momento; los demás cultivos una temporada al año). Es el costo directo."];
-  if (ex.has("jornadas") || ex.has("porJornada")) notas.push("Una jornada es el día de una persona: cada día de la raya es una; una cuadrilla escrita «17X350» son 17; lo registrado con horas, ocho horas son una. Las ausencias pagadas no son jornadas.");
+  if (ex.has("jornadas") || ex.has("porJornada")) notas.push("Una jornada es el día de una persona: cada día de la raya es una; los cortes de un mismo día suman una; una cuadrilla escrita «17X350» son 17; lo registrado con horas, ocho horas son una. Las ausencias pagadas no son jornadas.");
   if (ex.has("insumos")) notas.push("Lo aplicado sale de las aplicaciones y actividades con producto del almacén, con el costo con que salió ese día. «Sin precio» es que el producto no tenía costo: no vale cero.");
   return { titulo: rep.titulo, periodo: rep.periodo + (rep.filtros.length ? ` · ${rep.filtros.join(" · ")}` : ""), secciones, notas };
 }

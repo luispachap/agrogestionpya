@@ -22,14 +22,14 @@
 //   · Lo fiado es gasto el día que se compró y no es dinero que salió: sale al abonarle a su deuda (src/deudas.js).
 //   · Nada de esto se guarda: se calcula de lo registrado. Los renglones armados aquí llevan `_de` y no se editan.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
-import { sumarDinero, sumarDias, vivos, delRancho, periodoCorto, fmt } from "./calculos.js";
+import { sumarDinero, sumarDias, vivos, delRancho, periodoCorto, fmt, saldoCredito, nombreDelProveedor } from "./calculos.js";
 import { costoAFinanzas } from "./almacen.js";
 import { vigentes } from "./eventos.js";
 import { salidasDeCajaAlFlujo } from "./caja.js";
 import { esConsumoDeAlmacen, esCompraDeAlmacen, COBROS_SIN_DINERO } from "./resultado.js";
 import { MEDIO_DESCUENTO } from "./prestaciones.js";
 import { recibioDinero, fiadosConDeuda } from "./deudas.js";
-import { idsDeSalida } from "./salidas.js";
+import { idsDeSalida, salidasDe } from "./salidas.js";
 
 const n = (x) => Number(x) || 0;
 const cerca = (a, b, dias) => !!a && !!b && Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) <= dias * 864e5;
@@ -51,6 +51,16 @@ export function ventasPorBascula(salidas = [], ingresos = []) {
     const kgConPrecio = !(venta > 0) ? 0 : liquidada ? n(s.neto) : (s.categorias || []).reduce((k, c) => k + (n(c.precioKg) > 0 ? n(c.kg) : 0), 0) || n(s.neto);
     return { salida: s, kgConPrecio, venta: venta > 0 ? venta : null, cobrado, liquidada, contraAdelanto, falta: contraAdelanto || liquidada || !(venta > 0) ? 0 : Math.max(0, sumarDinero(venta, -cobrado)), cobros: suyos };
   });
+}
+
+// LO QUE FALTA COBRAR, igual para Por cobrar, los avisos, Dirección y el asistente (24 dic: el asistente decía «no hay nada pendiente» con el
+// chile sin pagar). `bascula` lo que salió con precio y no se ha pagado; `deMas` lo que se le entregó de más a quien había adelantado; los
+// embarques van aparte, en kilos: su precio se pacta después.
+export function loQueFaltaCobrar({ eventos = [], ingresos = [], creditos = [], embarques = [], proveedores = [] } = {}) {
+  const por = new Map(); for (const v of ventasPorBascula(salidasDe(eventos), ingresos)) if (v.falta > 0) { const k = v.salida.cliente || "Sin cliente", x = por.get(k) || { quien: k, monto: 0, salidas: 0, desde: v.salida.fecha }; x.monto = sumarDinero(x.monto, v.falta); x.salidas++; if (v.salida.fecha < x.desde) x.desde = v.salida.fecha; por.set(k, x); }
+  const bascula = [...por.values()].sort((a, b) => b.monto - a.monto), deMas = vivos(creditos).map(c => ({ quien: nombreDelProveedor(c, proveedores) || c.proveedor || c.concepto || "Sin nombre", monto: -saldoCredito(c).saldo })).filter(x => x.monto > 0);
+  const calle = vivos(embarques).filter(e => (!e.tipo || e.tipo === "cliente") && e.estadoCobro === "pendiente");
+  return { bascula, deMas, total: sumarDinero([...bascula, ...deMas].map(x => x.monto)), embarques: calle, kgEmbarques: calle.reduce((k, e) => k + n(e.totalNeto), 0), desde: bascula.map(x => x.desde).sort()[0] || "" };
 }
 
 // ¿ESE INGRESO YA ESTÁ CONTADO POR OTRO LADO? Un ingreso capturado a mano por el mismo importe que una salida por báscula (a

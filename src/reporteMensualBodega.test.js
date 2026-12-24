@@ -164,3 +164,12 @@ test("ningun_modulo_de_dinero_del_rancho_ni_de_la_bodega_lee_los_libros_de_excel
     assert.ok(!/reporteMensualBodega|diasDeExcel|mesesDeExcel|excelDelPeriodo|historiaBodega/.test(t), f);
   }
 });
+
+// 24 dic: el libro de un mes ya metido, vuelto a subir con una venta corregida, decía «ya está» y se quedaba la cifra de antes.
+test("el_libro_de_un_mes_corregido_vale_y_la_version_vieja_no_lo_regresa", () => {
+  const l = leerReporteMensual(libro(), { nombre: "VENTAS_JUNIO_26.xlsx" }), otro = structuredClone(l); otro.dias[3].ventas += 500; otro.total.ventas += 500;
+  const a = eventosDeLosMeses([l], { ...sello, eventos: [] }).eventos, b = eventosDeLosMeses([otro], { ...sello, cuando: "2026-12-24T18:00:00.000Z", eventos: a }); assert.equal(b.eventos.length, 1); assert.notEqual(b.eventos[0].id, a[0].id); assert.deepEqual(b.corregidos, ["2026-06"]);
+  const todos = [...a, ...b.eventos]; assert.equal(mesesDeExcel(todos).length, 1); assert.equal(mesesDeExcel(todos)[0].total.ventas, l.total.ventas + 500);
+  for (const x of [l, otro]) { const r = eventosDeLosMeses([x], { ...sello, eventos: todos }); assert.deepEqual([r.eventos.length, r.yaEstan], [0, ["2026-06"]]); }
+  assert.equal(eventosDeLosMeses([otro], { ...sello, eventos: a }).eventos[0].id, b.eventos[0].id, "en dos teléfonos es el mismo");
+});
