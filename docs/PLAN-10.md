@@ -122,6 +122,5 @@ espera una decisión de Luis está al final y **no se construye**.
 | ~~La hora de la comida~~ | Resuelto (23 dic): el que lleva el rancho lo dice UNA vez, «siempre es descanso», desde el día que se quiera |
 | El sábado | ¿Día completo o hasta mediodía? |
 | ~~Un día que nadie trabajó (festivo)~~ | Resuelto (23 dic): la app pregunta, y con un toque se les paga su día; a quien sí vino, su día y además el doble |
-| El tope de la prima de antigüedad | ¿El salario mínimo general, o el profesional del trabajador del campo? (la app usa el general) |
 | Modo «plan» de la tabla, cortes, reasignar equipo | Se valida con Miguel |
 | Permisos de Finanzas, llave de IA, WhatsApp, respaldo automático | Autorización de Luis |

@@ -202,8 +202,9 @@ causa. Un festivo de ley no sale en «Días sin registrar» ni como atrasado, y 
 firmar dice los días en palabras («2 + 1 descanso», «6 vacaciones») y el recibo, «Día festivo trabajado: su día y además el
 doble». Recorrido: `auditoria_festivo` (44: la semana de Navidad completa).
 **Salario mínimo 2027**: cotejado con el texto del Diario Oficial (21 dic 2026): general $348.12, frontera $462.91. El recordatorio
-del año que sigue sale solo desde diciembre. El profesional de «trabajador del campo» es $393.56: no está en el catálogo (el tope de
-la prima de antigüedad usa el general; cuál aplica es pregunta para Luis y su papá).
+del año que sigue sale solo desde diciembre. El profesional de «trabajador del campo» es $393.56: no está en el catálogo. El tope de
+la prima de antigüedad usa el doble del general; con los sueldos de hoy nadie llega a ese tope, así que no cambia nada. Si un día
+alguien lo pasa, hay que decidir si le toca el profesional.
 
 **EL AGUINALDO DE TODOS, EN UNA HOJA (23 dic; `src/aguinaldo.js`, `src/partes/aguinaldo.jsx`).** Determinar y pagar ya se podía, de
 una persona a la vez: para veintidós eran como doscientos toques. De noviembre a febrero sale arriba en Pagos → Prestaciones (y en
