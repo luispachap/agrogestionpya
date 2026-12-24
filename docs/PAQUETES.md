@@ -75,8 +75,18 @@ node herramientas/paquete.mjs /otra/carpeta/lo-que-va.json                      
 node herramientas/paquete.mjs /otra/carpeta/lo-que-va.json /otra/carpeta/copia.json   # y qué va a decir la app, renglón por renglón
 ```
 
-`copia.json` son las tablas tal como salen de la base, sólo con lecturas: `{ "parcelas": [filas], "trabajadores": [filas],
-"eventos": [filas], … }`. Con ella se revisa el paquete contra lo que la app ya tiene ANTES de dárselo a Luis.
+`copia.json` son las tablas de la base, **sólo con lecturas**, y siempre se revisa el paquete contra una copia fresca ANTES de dárselo
+a Luis. Se sacan con dos consultas y se guarda el resultado a un archivo tal como llega (la herramienta lo entiende así):
+
+```sql
+select 'eventos' as tabla, to_jsonb(t) - 'sello_firma' as r from eventos t;
+select 'parcelas' as tabla, to_jsonb(t) as r from parcelas t union all select 'trabajadores', to_jsonb(t) from trabajadores t
+union all select 'ranchos', to_jsonb(t) from ranchos t union all select 'cultivos', to_jsonb(t) from cultivos t
+union all select 'siembras', to_jsonb(t) from siembras t union all select 'maquinaria', to_jsonb(t) from maquinaria t
+union all select 'proveedores', to_jsonb(t) from proveedores t union all select 'creditos', to_jsonb(t) from creditos t
+union all select 'egresos', to_jsonb(t) from egresos t union all select 'ingresos', to_jsonb(t) from ingresos t
+union all select 'encargados', to_jsonb(t) from encargados t union all select 'bitacora', to_jsonb(t) from bitacora t;
+```
 
 ## Cómo está armado
 

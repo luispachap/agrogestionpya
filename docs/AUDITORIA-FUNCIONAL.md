@@ -432,12 +432,11 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 - Revisar las 6 horas del sábado y del domingo (Mano de obra → reglas): desde ahí es día completo y la salida no se pone a revisar. Y la prima dominical: hoy la app no la calcula porque va incluida en el salario; si un día hay inspección, conviene que el contrato lo diga.
 - Estrenar la descarga masiva: Importar documentos → Del SAT, con la e.firma (.cer, .key y contraseña) del RFC que quieras bajar; empieza con noviembre, recibidas. La e.firma no se guarda en ningún lado. Si el SAT contesta con un error, la pantalla dice cuál: mándamelo tal cual.
 - Probar «Olvidé mi contraseña» con tu propio correo en app.agroselectos.com (pide el enlace, tócalo, pon una contraseña nueva) y decirme si el mensaje llegó y en qué idioma. Si el límite de pocos correos por hora estorba, decidir si se pone un correo propio para mandarlos.
-- Avisarle a Fito que ya tiene el Calendario y que la app le va a preguntar en su inicio qué hay sembrado, las hectáreas y la etiqueta de los productos; y a Migue, que le va a preguntar por las compras que subas y por la fecha de ingreso de cada quien.
+- Migue: la app le va a preguntar en su inicio por las compras que subas (si llegaron a la bodega o no).
 - Tu puerta: sube las facturas (el XML) en Papeles → «Confirmar y aplicar». Si no sabes si eso llegó a la bodega, di «ahora no»: la app se lo pregunta a Migue en su inicio y él le da entrada al almacén. Sube también los estados de cuenta (Banco): cada movimiento que nadie ha explicado le sale a la administración como pregunta en su inicio.
 - Decidir quién será encargado con cuenta: sin encargado nadie puede dejar un teléfono ligado para que la gente cheque. Mientras, el aparato de Migue puede hacer de checador con «Dejar cerrada» (queda sólo el checador, con clave para abrirlo).
-- Del personal que se subió de la lista de nómina (23 personas) faltan el PIN (al 3 de diciembre lo tiene una) y la fecha de ingreso (ninguna). El PIN se pone en Arranque → «Qué falta» (la app lo propone y saca la hoja). La fecha de ingreso ya se le pregunta a la administración en su inicio, persona por persona; ojo: en cuanto se pone, la app empieza a contar lo que esa persona va generando de aguinaldo y vacaciones como costo.
-- La invitación con perfil de Dirección está abierta desde el 24 de noviembre y nadie la ha usado: se entra con «Es mi primera vez: crear mi cuenta» y ese mismo correo. (Migue ya tiene su cuenta de superadministrador desde el 3 de diciembre.)
-- Hay 11 ranchos (contando la nave) y 22 parcelas, sin hectáreas, sin cultivo y sin ninguna siembra. Ya no hay que llenarlo en una pantalla: a Fito la app se lo pregunta en su inicio (decir qué hay sembrado en las 22 son cuatro toques) y a Migue también le sale, por si lo sabe.
+- Del personal (22 personas, todas con sueldo y fecha de ingreso) falta el PIN: al 24 de diciembre lo tiene una. Se pone en Arranque → «Qué falta» (la app lo propone y saca la hoja). Sin PIN ni credencial nadie puede checar por su cuenta.
+- La invitación con perfil de Dirección está abierta desde el 24 de noviembre y nadie la ha usado: se entra con «Es mi primera vez: crear mi cuenta» y ese mismo correo.
 - Crear el repositorio privado de respaldos y sus tres secretos. Mientras, bajar la copia en Respaldo: el inicio ya la recuerda cada semana.
 - Hacer la prueba de campo con la familia.
 - Otorgarse el permiso para configurar la organización (Arranque → Cuentas), si la va a usar.
@@ -451,6 +450,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 - Antes de invitar a alguien con perfil de Finanzas: decidir qué puede capturar. Hoy la base casi no le deja crear nada (ni pagos, préstamos, cierres ni caja chica); la app ya no le ofrece lo que la base le negaría.
 - Las hectáreas de la parcela que falta: en Reportes → Para decidir dice cuál es y ahí mismo se escriben; con ella salen por hectárea el ajo 2025-2026 y el frijol. Y revisar un día de mayo de 2026 en que veinte personas echaron tierra y quedó escrito como tomatillo en una parcela que ese año fue de otra cosa.
 - Decir si la prima vacacional (25 %) de quien anda de vacaciones ya se les da y cuándo: la app la lleva persona por persona, pero se registra de una en una. Si se paga junto con las vacaciones, puede salir en una hoja como la del aguinaldo.
+- Meter desde tu teléfono el primer paquete (Menú → «Meter lo de Claude») y decir si algo se ve raro en iPhone o Android: pegar lo copiado depende del teléfono y sólo se ha probado en el navegador imitado.
 
 ## Pendientes menores que pueden esperar
 
@@ -481,4 +481,4 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 - El teléfono ligado guarda lo que ve la cuenta del encargado: por eso nunca se liga la de un administrador.
 - El PIN no es identidad: lo que mueve dinero se hace con cuenta, y la base lo exige.
 - La base gratuita se pausa si pasan varios días sin uso. Se reactiva sin perder nada.
-- Producción todavía no opera (corte: 5 de diciembre, 9:30 de la mañana): tiene 23 personas con su sueldo por semana (una con PIN, ninguna con fecha de ingreso), 11 ranchos y 22 parcelas (sin hectáreas ni cultivo), ninguna siembra, ningún gasto, ingreso ni actividad, y la fecha de inicio sin declarar. Desde el 5 de diciembre la app ya se lo PREGUNTA a Fito y a Migue en su inicio; nadie de la familia lo ha usado todavía.
+- Producción opera a medias (corte: 24 de diciembre, mediodía): la nómina de 2025 y 2026 entró por las rayas, la bodega por su programa anterior y sus libros, el chile por su Excel, y la tabla del día se llena desde la semana del 21 de diciembre. Hay 22 personas con sueldo y fecha de ingreso (una con PIN) y 22 parcelas en uso con hectáreas y siembras. Todavía no hay ningún gasto, compra ni deuda capturados: al resultado de 2026 le faltan los insumos, el diésel y los servicios que no pasaron por la raya.
