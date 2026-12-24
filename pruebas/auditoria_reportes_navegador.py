@@ -4,7 +4,7 @@ teléfonos (uno sin señal), reabrirlo con su porqué, lo que llega tarde y el c
 cerrada y reabierta desde su pantalla. El mismo rancho inventado de auditoria_numeros, ya en diciembre.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_reportes_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas; from ciclos import abrir_siembra
 import json, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -76,12 +76,15 @@ with sync_playwright() as p:
     caso("Por parcela: cada ciclo con su costo directo — Ajo actual de la uno $2,700, el de la temporada pasada $1,300, el de la dos $1,050", "$2,700" in tx and "$1,300" in tx and "$1,050" in tx, tx[:1200])
     r1 = renglon(A, {"desde": "2026-09-01", "hasta": HOY}, "p1"); r2 = renglon(A, {"desde": "2026-10-01", "hasta": HOY}, "p2")
     caso("y Finanzas, para las mismas fechas, dice lo mismo: parcela uno $2,700 desde su siembra, parcela dos $1,050", r1.get("directo") == 2700 and r2.get("directo") == 1050, [r1, r2])
-    A.locator(".list-item", has_text="actual").first.click(); A.wait_for_timeout(500); tx = cuerpo(A)
-    caso("el reporte del ciclo: $2,700 de costo, $5,000 de ingreso, utilidad $2,300, y 500 kg cosechados a $5.40 el kilo", "$2,700" in tx and "$5,000" in tx and "$2,300" in tx and "500" in tx and "$5.40" in tx, tx[:1500])
+    # La venta de noviembre es del ajo que ya se cosechó (el recién sembrado sigue en la tierra): va al ciclo anterior.
+    uno = plano(A.get_by_label("Ciclos de PARCELA UNO", exact=True).inner_text())
+    caso("lo vendido en noviembre es del ajo de la temporada pasada: $5,000 contra $1,300 de costo", "vendido $5,000" in uno and "resultado $3,700" in uno, uno)
+    abrir_siembra(A, "PARCELA UNO", "Ajo 2026-2027"); tx = cuerpo(A)
+    caso("el reporte del ciclo: $2,700 de costo, todavía sin ventas, y 500 kg cosechados a $5.40 el kilo", "$2,700" in tx and "INGRESOS | $0" in tx and "500" in tx and "$5.40" in tx, tx[:1500])
     caso("RENDIMIENTO del ciclo: 500 kg en 2 ha = 250 kg por hectárea", re.search(r"Rendimiento/ha \| 250 kg", tx), tx[tx.find("Cosecha y rendimiento"):][:300])
     A.locator(".top-bar .btn-ghost").first.click(); A.wait_for_timeout(300)
     A.locator(".tab-pill", has_text="Por cultivo").click(); A.wait_for_timeout(400); tx = cuerpo(A)
-    caso("Por cultivo: el ajo suma los tres ciclos ($2,700 + $1,300 + $1,050 = $5,050)", "$5,050" in tx, tx[:900])
+    caso("Por cultivo y ciclo: el ajo de esta temporada suma sus dos parcelas ($2,700 + $1,050 = $3,750) y el de la pasada va aparte ($1,300)", "$3,750" in tx and "$1,300" in tx, tx[:900])
 
     # ══ 2. Cerrar noviembre en dos teléfonos, uno sin señal ══
     B = aparato(MIG, "10:05")

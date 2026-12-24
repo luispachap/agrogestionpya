@@ -86,8 +86,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   no de `parcela.cultivo`. Un ciclo terminado sigue contando en sus fechas;
   dos ciclos a la vez reparten (por superficie o parejo) con suma exacta, nunca
   se carga entero a los dos; lo que cae fuera de todo ciclo queda `sinCiclo`,
-  a la vista, y no se reparte. Finanzas → «Resultado por cultivo»
-  (`resultadoPorCultivo`) y el reporte por ciclo salen de ahí. **No vuelvas a
+  a la vista, y no se reparte. Lo de cada ciclo sale de `src/porCiclo.js` (abajo: UN SOLO MOTOR POR CICLO). **No vuelvas a
   agrupar costos por `parcela.cultivo`**: es el error del Excel (una ubicación
   = un cultivo para siempre). Una parcela sin ningún ciclo usa su cultivo
   anotado, y la pantalla lo dice.
@@ -311,3 +310,33 @@ tiene cuenta de prestaciones (falta su ingreso) sí son costo ese día.
 
 **Diseñador de reportes (22 dic).** Al agrupar por concepto, las jornadas van sólo con la mano de obra y lo aplicado sólo con los
 insumos: antes salían dobles (o triples) si el renglón tenía varios conceptos.
+
+**LA COHERENCIA: CADA HECHO CUENTA EN TODOS LADOS Y UNA SOLA VEZ (Luis, 23 dic: «nada de lo que se ha movido de nóminas aparece en el
+flujo de efectivo, ni en los estados financieros… checa ese tipo de errores en toda la aplicación, errores de coherencia o de
+relación»).** La causa de casi todos: lo de hoy vive en `eventos` (raya, tabla del día, báscula, bodega) y varias pantallas seguían
+sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `asistencia`).
+- **`src/dineroMovido.js` es la ÚNICA lista de dinero.** Tres partes: `ingresosContables` (lo vendido: capturado + báscula + lo que la
+  bodega tomó del rancho + lo que se dijo que fue venta en la caja de la raya), `egresosContables` (lo gastado) y
+  `dineroQueSeMovio` (lo que entró y salió, con su clase: `CLASES_DE_DINERO`). `data.ingresos`/`data.egresos` son lo CAPTURADO: sólo
+  para enseñarlo, corregirlo o cruzarlo. Las cuentas leen `vendidoDe`, `gastadoDe`, `dineroDe` (`src/cuentas.js`).
+  `src/coherencia.test.js` recorre cada hecho (qué vende, cuesta, entra y sale), comprueba que Resultados, el cierre, los ciclos,
+  Movimientos y la suma de los meses den lo mismo, y **no deja nacer un tipo de evento ni una tabla sin decir si mueve dinero**.
+- **Pagar no es costo y deber no es flujo.** La nómina de la raya es costo el día que se trabajó y dinero el día que se pagó; el abono
+  que se le quita a alguien de su paga no «entra»: salió menos. Una venta contra lo que el cliente ya había adelantado es ingreso y
+  no flujo; lo que adelantó es una deuda (Deudas) y se baja con lo entregado (`entregasPorBajar`, `bajarDeLaDeuda`).
+- **La nómina se dice con su nombre** en Resultados (`desgloseDeManoDeObra`): en efectivo, por transferencia, estimada, registrada en
+  la app y tecleada; suma exacto su línea.
+- **Lo que puede ser el mismo dinero dos veces se DICE** (`ingresosQuizaDobles`, `gastosDeOtrasPantallas`): no se quita solo. La
+  excepción es un préstamo o abono de la caja de la raya que también está en Préstamos (mismo importe, siete días): cuenta una vez y
+  queda en `noContado` con su porqué.
+- **`src/bodegaYRancho.js`**: lo que la bodega le tomó, le entregó y le debe al rancho. Cuenta DESDE que la app tiene la nómina del
+  rancho (`inicioDeCostos`); lo de antes se dice y no infla la utilidad. A quien la base no le manda lo de la bodega (finanzas,
+  agrónomo, encargado: hoja 65) se le dice que su resultado va sin eso (`faltaLaBodega`), también en ¿Cómo vamos?.
+
+**UN SOLO MOTOR POR CICLO: `src/porCiclo.js` (23 dic).** Finanzas, Reportes, ¿Cómo vamos?, el mapa, Variedades y cada siembra leen de
+ahí (`ciclosDe`, `analisisDe`, `reporteSiembra`, `reportesPorVariedad`, `cosechadoEntre`, `ultimoCicloPorParcela`): el reporte de una
+siembra trae exactamente lo que su ciclo dice en Finanzas. Reglas: el ajo se nombra por los años que abarca (Ajo 2026-2027) y lo
+demás por el año en que se siembra; la siembra que alguien DIJO en el Calendario abre la temporada de ese cultivo en esa parcela, la
+que nació de la raya no (`naceDeLaRaya`: su fecha es el primer día que se trabajó, no el de siembra; por eso tampoco se dice «día 133»
+de ella); una venta de ajo de agosto a abril es del que ya se cosechó. Lo que pesó la báscula y lo anotado en Cosechas son dos
+medidas de lo mismo: nunca se suman.

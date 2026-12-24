@@ -256,3 +256,12 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   `porRevisar`. Radio y precisión: reglas `gps_radio_m` (300) y `gps_precision_m` (100), **provisionales**. Jornadas lo
   distingue (`textoDeMarcaGps`). Sin activar a nadie, nada cambia. **Sin probar con un GPS de verdad** (prueba de campo);
   se puede falsear con aplicaciones: desanima el mal uso, no lo impide.
+
+**EL MISMO DÍA EN TODAS LAS PANTALLAS (23 dic).** A la misma hora el inicio de la administración decía «hay registro de 18 de 22», el de
+Dirección «nadie ha checado» y el del encargado «Presentes hoy 0». Ahora hay dos cuentas y nadie suma por su lado:
+- `src/hoy.js` (`hoyEnElRancho`, `elTrabajoDeHoy`, `loUltimoDelCampo`): cuánta gente tiene algo registrado, quién está en la tabla sin su
+  entrada y su salida, quién de vacaciones o con permiso, y en qué se trabaja. Lo leen todos los inicios, Parcelas y el asistente.
+- `src/diaDeCadaQuien.js`: qué pasó con cada persona cada día (trabajó y está dicho, está en la tabla, palomeado sin decir en qué,
+  vacaciones, falta…). Lo leen Pase de lista, Jornadas, los avisos y «Mis días». Quien trabajó en la bodega ya tiene su día dicho.
+Lo pintado por error y borrado no cuenta como registro. En Jornadas «Checaron» son los que checaron; de los demás se dice lo que se sabe.
+El Checador no ofrece ranchos de los que ya no se trabaja ninguna parcela (`ranchosEnUso`) ni la nave dos veces (`esLaNave`).

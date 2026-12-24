@@ -241,7 +241,7 @@ export const TUTORIALES = {
     version: 4, titulo: "Parcelas",
     cambios: { 4: "En la página de cada parcela, lo que llevó en cada ciclo.", 2: "Lo que era Operación está arriba: qué cosecha va en curso, qué se está haciendo y qué va atrasado.", 3: "Toca una parcela y ves TODO de ella en una sola página: lo sembrado, lo que se ha hecho, riegos, revisiones, notas y su costo, y registras ahí mismo con la parcela ya puesta." },
     pasos: [
-      { titulo: "Cada parcela con su temporada", texto: "En qué día del ciclo va, su superficie y su fecha de siembra. La que no tiene siembra lo dice." },
+      { titulo: "Cada parcela con su ciclo", texto: "Qué tiene sembrado y en qué se trabaja. De la que ya se cosechó se dice de qué ciclo fue lo último." },
       { titulo: "El avance por etapa", texto: "Sale de las etapas del cultivo y de lo reportado en campo. Lo que ya debió pasar y nadie reportó se marca." },
       { titulo: "Llenar lo que falta", texto: "Las hectáreas y el cultivo que falten se pueden poner aquí mismo." },
     ],
@@ -251,13 +251,13 @@ export const TUTORIALES = {
     pasos: [
       { titulo: "Una siembra", texto: "Toca la parcela y el mes: cultivo, variedad, superficie y de dónde salió la semilla." },
       { titulo: "La cosecha estimada", texto: "Sale sola, de lo que dura el cultivo. Cuando se cosecha de verdad, se pone la fecha real." },
-      { titulo: "Para qué sirve", texto: "De aquí sale a qué cultivo y a qué temporada se carga cada gasto de la parcela." },
+      { titulo: "Para qué sirve", texto: "De aquí sale a qué cultivo y a qué ciclo se carga cada gasto de la parcela. Lo que ya venía en la raya se da de alta desde Importar documentos." },
     ],
   },
   cosechas: {
     version: 1, titulo: "Cosechas",
     pasos: [
-      { titulo: "Anotar lo cosechado", texto: "Parcela, cantidad y quién. El rendimiento por hectárea sale solo." },
+      { titulo: "Anotar lo cosechado", texto: "Parcela, cantidad y quién. El rendimiento por hectárea sale solo. Lo que salió por la báscula se ve aparte: es otra medida de lo mismo." },
       { titulo: "Corregir", texto: "Un registro no se borra: se ajusta o se cancela con su porqué." },
       { titulo: "El costo por kilo", texto: "Es el de la temporada: lo gastado entre su siembra y su cosecha, entre lo cosechado." },
     ],
@@ -281,7 +281,7 @@ export const TUTORIALES = {
   "reporte-variedades": {
     version: 1, titulo: "Comparar variedades",
     pasos: [
-      { titulo: "Lado a lado", texto: "Cada variedad con su rendimiento, su costo y su costo por hectárea." },
+      { titulo: "Lado a lado", texto: "Cada siembra con su ciclo, su costo, su costo por hectárea y lo que rindió, anotado o pesado en la báscula." },
       { titulo: "De dónde sale", texto: "De las siembras del Calendario, las cosechas y los gastos de cada temporada." },
       { titulo: "Para comparar parejo", texto: "Sirve cuando las dos tienen su cosecha anotada. Con una sola temporada es un dato, no una tendencia." },
     ],
@@ -339,10 +339,11 @@ export const TUTORIALES = {
     ],
   },
   "caja-bodega": {
-    version: 1, titulo: "Caja de la bodega",
+    version: 2,
+    cambios: { 2: "Aquí mismo está la bodega completa: lo vendido, lo comprado, lo que tomó del rancho y mes por mes, desde el primer libro." }, titulo: "Caja de la bodega",
     pasos: [
-      { titulo: "Subir el reporte", texto: "El PDF del reporte de caja que manda el punto de venta de la bodega." },
-      { titulo: "Se revisa solo", texto: "La app comprueba que las cifras del reporte cuadren entre sí y contra el día anterior." },
+      { titulo: "Cómo va la bodega", texto: "Lo vendido, lo comprado y lo que tomó del rancho en el periodo que escojas, y abajo mes por mes diciendo de dónde salió cada dato." },
+      { titulo: "Los reportes de caja", texto: "La administración puede subir el PDF que manda el punto de venta: la app comprueba que sus cifras cuadren entre sí y contra el día anterior." },
       { titulo: "Si no cuadra", texto: "Quiere decir que el reporte no coincide consigo mismo, no que falte dinero. No crea ventas ni cobros aquí." },
     ],
   },
@@ -364,29 +365,30 @@ export const TUTORIALES = {
   },
   // ── Dinero ──
   "mano-obra": {
-    version: 1, titulo: "Mano de obra",
+    version: 2,
+    cambios: { 2: "Ya trae también la raya: lo ganado, por parcela y por persona, aunque ese día no se haya checado." }, titulo: "Mano de obra",
     pasos: [
-      { titulo: "Quién, dónde y cuánto", texto: "Sale de las entradas y salidas y de a qué se asignó a cada quien. Nadie lo teclea." },
+      { titulo: "Quién, dónde y cuánto", texto: "Sale de las entradas y salidas, de a qué se asignó a cada quien y de las rayas. Nadie lo teclea." },
       { titulo: "Por aclarar", texto: "El tiempo en el rancho sin asignación no se le carga a ninguna parcela: queda aparte hasta que alguien diga qué fue." },
       { titulo: "Esperando tarea", texto: "Cuánto tiempo pasó entre llegar y que le dijeran a qué iba. Es lo que ahorra un plan hecho de víspera." },
     ],
   },
   contabilidad: {
-    version: 2, titulo: "Ingresos y gastos",
-    cambios: { 2: "En Resultados, todo separado por ciclo: el ajo de agosto a julio (la cosecha y la postcosecha al ciclo que se cosechó, la semilla y la preparación al que empieza) y los demás cultivos por temporada. Cada venta dice de qué ciclo es." },
+    version: 3, titulo: "Ingresos y gastos",
+    cambios: { 3: "La nómina, lo vendido por báscula y lo que la bodega toma del rancho ya cuentan aquí: en Resultados, en el flujo de efectivo y en cada ciclo. La nómina sale con su nombre: en efectivo, por transferencia y la estimada.", 2: "En Resultados, todo separado por ciclo: el ajo de agosto a julio (la cosecha y la postcosecha al ciclo que se cosechó, la semilla y la preparación al que empieza) y los demás cultivos por temporada. Cada venta dice de qué ciclo es." },
     pasos: [
       { titulo: "Gastos e ingresos", texto: "Importe, concepto, y de qué parcela o si es general. El comprobante se adjunta ahí mismo." },
       { titulo: "No se borra", texto: "Un movimiento equivocado se cancela con su motivo: queda tachado y deja de contar." },
-      { titulo: "Tres cifras distintas", texto: "Resultado es lo que costó y lo que se vendió. Flujo es el dinero el día que se movió. Inventario es lo comprado que todavía no se usa." },
+      { titulo: "Tres cifras distintas", texto: "Resultado es lo que costó y lo que se vendió. Flujo es el dinero el día que se movió: ahí la nómina sale el día que se pagó. Inventario es lo comprado que todavía no se usa." },
       { titulo: "Por clasificar", texto: "Una compra de insumos sin decir para qué fue no es gasto ni inventario hasta que alguien lo diga." },
     ],
   },
   movimientos: {
     version: 1, titulo: "Movimientos",
     pasos: [
-      { titulo: "Todo lo capturado", texto: "En una sola lista, con filtros por fecha y por clase." },
+      { titulo: "Todo lo que se movió", texto: "Gastos, ventas, nómina, préstamos, la báscula y el trabajo de cada día, en una sola lista, con filtros por fecha, por clase y por persona." },
       { titulo: "Lo cancelado", texto: "Sigue a la vista, tachado, con quién y por qué. No cuenta en los totales." },
-      { titulo: "No es el resultado", texto: "Las sumas de la lista son de lo que está en la lista. El resultado del rancho está en Finanzas." },
+      { titulo: "No es la utilidad", texto: "Las sumas son el dinero que entró y salió, igual que en el flujo de Finanzas. La utilidad está en Resultados." },
     ],
   },
   papeles: {
@@ -399,12 +401,13 @@ export const TUTORIALES = {
     ],
   },
   importar: {
-    version: 1, titulo: "Importar documentos",
+    version: 2,
+    cambios: { 2: "La bitácora de nómina se puede subir otra vez cada semana: no cuenta doble. Ya trae también la caja de cada semana y el aguinaldo; si la subiste antes, toca «Meter lo que falta»." }, titulo: "Importar documentos",
     pasos: [
       { titulo: "Muchos de un jalón", texto: "Facturas en XML, hojas de Excel, PDF. Se abren en tu aparato." },
       { titulo: "Propone, no registra", texto: "De cada documento dice qué es y qué registraría. Nada entra sin tu confirmación." },
-      { titulo: "Lo de antes", texto: "Lo anterior al inicio de operaciones va al histórico: no crea gastos, pagos ni existencias." },
-      { titulo: "No duplica", texto: "El mismo archivo o la misma factura no entran dos veces." },
+      { titulo: "Lo de antes", texto: "La raya sí cuenta: su trabajo es costo y su pago sale en el flujo. Lo demás de antes del inicio va al histórico, sólo para consultar." },
+      { titulo: "No duplica", texto: "El mismo archivo, la misma factura o la misma semana de raya no entran dos veces. Si una semana cambió, vale la última." },
     ],
   },
   banco: {
@@ -446,7 +449,7 @@ export const TUTORIALES = {
     pasos: [
       { titulo: "Cada crédito", texto: "Con quién, cuánto y cuándo vence." },
       { titulo: "Abonar", texto: "Cada abono queda con su fecha y quién lo registró. El saldo sale solo." },
-      { titulo: "Un abono no se borra", texto: "Se cancela con su motivo." },
+      { titulo: "Si adelantó dinero", texto: "Lo que un cliente dio por adelantado es una deuda, y se baja sola con lo que se le entrega por báscula. Un abono equivocado se cancela con su motivo." },
     ],
   },
   proyeccion: {
@@ -470,7 +473,7 @@ export const TUTORIALES = {
   ciclos: {
     version: 1, titulo: "Temporadas",
     pasos: [
-      { titulo: "Una temporada", texto: "Con sus fechas de inicio y de fin. Lo gastado y lo vendido en esas fechas es su resultado." },
+      { titulo: "Una temporada", texto: "Todo el rancho entre dos fechas que tú pones. Lo de cada cultivo (Ajo 2026-2027) sale solo en Finanzas y en Reportes." },
       { titulo: "Cerrar", texto: "Queda quién la cerró y cuándo." },
       { titulo: "Reabrir", texto: "Pide el porqué, y queda en su historial." },
     ],
@@ -480,7 +483,7 @@ export const TUTORIALES = {
     pasos: [
       { titulo: "Las cuentas", texto: "Una vez se dice a qué cuenta va cada clase de movimiento." },
       { titulo: "El periodo", texto: "Escoge las fechas y baja el Excel de pólizas." },
-      { titulo: "Lo que lleva", texto: "Gastos, ventas y mano de obra. Lo personal y lo cancelado no van." },
+      { titulo: "Lo que lleva", texto: "Gastos, ventas, mano de obra, pagos al personal, préstamos y compras para el almacén. Lo personal y lo cancelado no van." },
     ],
   },
   // ── Almacén y compras ──
@@ -527,8 +530,8 @@ export const TUTORIALES = {
   },
   // ── Gente ──
   equipo: {
-    version: 2, titulo: "Fichas del personal",
-    cambios: { 2: "La ficha ya lleva nombre completo y correo. Y quien ya no trabaja aquí se marca con el botón de la puerta: deja de salir en las listas y lo que trabajó y lo que debe sigue contando." },
+    version: 3, titulo: "Fichas del personal",
+    cambios: { 3: "La ficha de cada quien ya dice cuántos días lleva registrados, contando los de las rayas. Si hay nombres de la raya sin decir de quién son, ahí mismo te lleva a decirlo.", 2: "La ficha ya lleva nombre completo y correo. Y quien ya no trabaja aquí se marca con el botón de la puerta: deja de salir en las listas y lo que trabajó y lo que debe sigue contando." },
     pasos: [
       { titulo: "Dar de alta", texto: "Nombre, sueldo y PIN. El PIN no puede repetirse con el de nadie más." },
       { titulo: "Cambiar un sueldo", texto: "Vale desde el día que se cambia. Lo anterior queda en su historial." },
@@ -572,7 +575,7 @@ export const TUTORIALES = {
   jornadas: {
     version: 1, titulo: "Jornadas",
     pasos: [
-      { titulo: "Quién está", texto: "Las entradas y salidas de cada quien, con sus horas." },
+      { titulo: "Quién checó", texto: "Las entradas y salidas de cada quien, con sus horas. De quien no checó se dice lo que se sabe: si está en la tabla del día, de vacaciones o sin registro." },
       { titulo: "Corregir", texto: "Una marca equivocada se cancela con su motivo. La que faltó se pone a mano y queda marcada como tal." },
       { titulo: "Entrar no es trabajar en una parcela", texto: "En qué trabajó se dice en El día o en Equipos de trabajo." },
     ],
@@ -588,7 +591,7 @@ export const TUTORIALES = {
   "pase-lista": {
     version: 1, titulo: "Pase de lista",
     pasos: [
-      { titulo: "Quién vino", texto: "Un toque por persona y por día." },
+      { titulo: "Quién vino", texto: "Un toque por persona y por día. Si ya está en la tabla del día, de vacaciones o con permiso, el cuadro lo dice con su letra." },
       { titulo: "No es el pago", texto: "Marcar que vino no genera pago ni costo: falta decir en qué trabajó." },
       { titulo: "Lo que falta", texto: "La pantalla avisa de los días marcados sin actividad, y desde ahí se captura." },
     ],
@@ -596,7 +599,7 @@ export const TUTORIALES = {
   asistencia: {
     version: 1, titulo: "Asistencia",
     pasos: [
-      { titulo: "Quién vino", texto: "Un toque por persona y por día." },
+      { titulo: "Quién vino", texto: "Un toque por persona y por día. Si ya está en la tabla del día, de vacaciones o con permiso, el cuadro lo dice con su letra." },
       { titulo: "No es el pago", texto: "Marcar que vino no genera pago ni costo: falta decir en qué trabajó." },
       { titulo: "Lo que falta", texto: "La pantalla avisa de los días marcados sin actividad, y desde ahí se captura." },
     ],
@@ -613,7 +616,7 @@ export const TUTORIALES = {
     version: 1, titulo: "Mis días",
     pasos: [
       { titulo: "Tu semana", texto: "Lo que te corresponde, lo que ya te entregaron y lo que falta. Es la misma cuenta que ve quien paga." },
-      { titulo: "Lo que llevas registrado", texto: "Tus actividades, día por día." },
+      { titulo: "Lo que llevas registrado", texto: "En qué trabajaste, día por día, lo hayas anotado tú o tu encargado." },
       { titulo: "Tus encargos", texto: "Lo que te mandaron hacer. Márcalo cuando termines." },
     ],
   },
@@ -638,7 +641,7 @@ export const TUTORIALES = {
   bitacora: {
     version: 1, titulo: "Bitácora",
     pasos: [
-      { titulo: "Quién hizo qué", texto: "Cada cancelación y cada cambio delicado, con quién, cuándo y por qué." },
+      { titulo: "Quién hizo qué", texto: "Cada cancelación y cada corrección, también las de entradas, pagos y vacaciones, con quién, cuándo y por qué." },
       { titulo: "No se edita", texto: "Nadie la puede cambiar ni borrar, tampoco un administrador." },
       { titulo: "Los fallos de la app", texto: "Si una pantalla truena en cualquier teléfono, queda anotado aquí para corregirlo." },
     ],
@@ -654,7 +657,7 @@ export const TUTORIALES = {
   respaldo: {
     version: 1, titulo: "Respaldo",
     pasos: [
-      { titulo: "Guardar copia", texto: "Baja un archivo con todo lo capturado. Guárdalo fuera del teléfono." },
+      { titulo: "Guardar copia", texto: "Baja un archivo con todo lo registrado: la gente, las rayas, la bodega y el dinero. Guárdalo fuera del teléfono." },
       { titulo: "Restaurar", texto: "Pide un motivo, reemplaza lo de este aparato y vuelve a subir lo que falte. No duplica." },
       { titulo: "Lo que no trae", texto: "Lo capturado después de la copia." },
     ],

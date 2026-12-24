@@ -16,6 +16,8 @@ def sembrar_ejemplo(S):
                      {"id": "cul_chile", "nombre": "Chile", "emoji": "🌶️", "duracionDias": 150, "unidadCosecha": "kg", "fenologia": [], "variedades": [{"id": "v3", "nombre": "Mirasol (ejemplo)"}]}]
     S["siembras"] = [{"id": "s1", "parcelaId": "p1", "cultivoId": "cul_ajo", "cultivoNombre": "Ajo", "variedadNombre": "Morado (ejemplo)", "fechaSiembra": "2026-09-20", "fechaCosechaEstimada": "2027-05-18", "superficie": 4, "estado": "activa"},
                      {"id": "s2", "parcelaId": "p2", "cultivoId": "cul_ajo", "cultivoNombre": "Ajo", "variedadNombre": "Perla (ejemplo)", "fechaSiembra": "2026-10-05", "fechaCosechaEstimada": "2027-06-02", "superficie": 3, "estado": "activa"}]
+    # Un día palomeado del que nadie ha dicho en qué trabajó: Pase de lista ofrece capturarlo.
+    S["asistencia"] = (S.get("asistencia") or []) + [{"id": "as-ej1", "trabajadorId": "t2", "fecha": "2026-11-26", "presente": True}]
     S["incidencias"] = [{"id": "inc1", "fecha": "2026-11-26", "desc": "La bomba del pozo tira aceite (ejemplo)", "tipo": "maquinaria", "prioridad": "alta", "estado": "pendiente", "trabajadorId": "t1"}]
     S["tareas"] = [{"id": "ta1", "asignadoA": "t1", "titulo": "Limpiar el canal de La Loma (ejemplo)", "fecha": "2026-11-27", "prioridad": "media", "estado": "pendiente"}]
     S["ciclos"] = [{"id": "ci1", "nombre": "Ajo 2026-2027 (ejemplo)", "fechaInicio": "2026-09-01", "fechaFin": "", "estado": "activo"}]
@@ -57,7 +59,7 @@ PASOS = {
     "operacion": [P("titulo:En proceso ahora"), P("titulo:Atrasado o pendiente"), None],
     "eldia": [P("titulo:Tabla por cortes", CLIC("boton:El trabajo de hoy, por cortes")), P("boton:Poner a todos en la tabla", CLIC("boton:El trabajo de hoy, por cortes")), P("titulo:Cierre de la jornada", CLIC("boton:Jornada: lo planeado")), None],
     "aldia": [P("primera:0"), P("titulo:De dónde salió cada saldo"), P("tab:Dejó de aparecer", TAB("Dejó de aparecer"))],
-    "resumen": [P("titulo:Trabajo realizado esta semana"), P("titulo:Ventas e ingresos de la semana"), P("fila:Este resumen cubre")],
+    "resumen": [P("titulo:Trabajo realizado esta semana"), P("titulo:Ventas e ingresos de la semana"), P("primera:0")],
     "panel-financiero": [P("primera:0"), P("titulo:Este mes contra el mismo mes del año pasado"), P("titulo:Invertido en cultivos sin cosechar")],
     "chat": [P("fila:General del rancho"), P("fila:Dile lo que pasó"), None, None],
     # ── Campo ──
@@ -68,14 +70,14 @@ PASOS = {
     "tareas": [P("css:.top-bar .btn-accent"), P("tarjeta:Limpiar el canal"), P("tab:Incidencias y necesidades")],
     "mapa": [None, None, None, None],
     "parcelas": [P("tab:Nuevo rancho", TAB("Nuevo rancho")), P("fila:La Loma"), P("titulo:Nueva Parcela", TAB("Nueva parcela"), alto=300)],
-    "panel-parcelas": [P("tarjeta:La Loma"), P("titulo:Avance por fase", CLIC("texto:La Loma")), None],
+    "panel-parcelas": [P("tarjeta:La Loma"), P("titulo:Avance por fase", CLIC("tarjeta:La Loma")), None],
     "calendario": [P("css:.modal-sheet", CLIC("css:.screen table td >> nth=3")), None, P("css:.screen table")],
     "cosechas": [P("tarjeta:La Loma"), P("boton:Ajustar", CLIC("texto:La Loma")), P("css:[aria-label='Costo por temporada']", CLIC("texto:La Loma"))],
     "maquinas": [P("css:[aria-label='Máquina Tractor azul (ejemplo)']"), P("css:[aria-label='Captura de maquinaria']", CLIC("css:[aria-label='Se descompuso Camioneta (ejemplo)']")), P("css:[aria-label='Captura de maquinaria']", CLIC("css:[aria-label='Anotar refacción o taller de Camioneta (ejemplo)']")), P("css:[aria-label='Máquina Tractor azul (ejemplo)'] [role=note]")],
     "salidas": [P("campo:Parcela"), P("campo:Pesada 1: cargado"), P("css:[aria-label$=': kilos'] >> nth=0", ("elige", "campo:Parcela", 1)), P("css:[aria-label='Por categoría']", TAB("Por categoría"))],
     "riego": [P("tarjeta:Pozo 1", TAB("Pozos")), P("campo:Horas de bomba"), P("css:[aria-label='Riego por parcela']", TAB("Por parcela")), P("titulo:Recibo de CFE", TAB("Recibo de CFE"))],
     "visitas": [None, None, None, None],
-    "nutricion": [P("css:[aria-label^='Nutrición de']"), P("css:[aria-label^='Producto ']", TAB("Productos")), P("css:[aria-label^='Orden del']", TAB("Orden de la semana")), P("titulo:Análisis de suelo o de agua", TAB("Análisis"), CLIC("boton:+ Análisis"))],
+    "nutricion": [P("css:[aria-label^='Nutrición de']"), P("css:[aria-label^='Producto ']", TAB("Productos")), P("css:[aria-label^='Orden del']", TAB("Orden de la semana")), P("titulo:Análisis de suelo, de agua o de hoja", TAB("Análisis"), CLIC("boton:+ Análisis"))],
     "rendimiento-parcelas": [P("css:[aria-label='Lo que salió por báscula']"), P("fila:kg/ha"), None],
     "variedades": [P("tarjeta:Ajo"), P("fila:Morado (ejemplo)"), None],
     "reporte-variedades": [P("primera:0"), None, None],
@@ -87,7 +89,7 @@ PASOS = {
     "estibas": [P("boton:+ Nueva estiba de barbecho"), P("fila:AS-B-"), P("css:[aria-label='Buscar una estiba por su etiqueta']")],
     "terminados": [P("fila:Cal."), None, P("boton:+ Registrar entrada")],
     "embarque": [P("titulo:Tipo de salida"), P("titulo:Pesar tarima"), None],
-    "caja-bodega": [P("texto:Subir reporte"), None, None],
+    "caja-bodega": [None, P("primera:0"), None],
     "consignaciones": [P("primera:0"), None, None],
     "comercializacion": [None, None, None],
     # ── Dinero ──
@@ -101,8 +103,8 @@ PASOS = {
     "socios": [P("boton:+ Titular", TAB("Titulares y bolsas")), P("boton:Es del rancho", TAB("Por marcar")), P("titulo:Quién ha puesto y quién ha sacado")],
     "deudas": [P("tarjeta:Fertilizante a crédito"), P("titulo:Registrar abono", CLIC("texto:Fertilizante a crédito")), P("titulo:Historial de abonos", CLIC("texto:Fertilizante a crédito"))],
     "proyeccion": [P("titulo:Rayas de trabajadores"), P("titulo:No se puede estimar"), None],
-    "reportes": [P("tab:Por cultivo", TAB("Por cultivo")), P("titulo:Cierre de mes", TAB("Cierre de mes")), None],
-    "ciclos": [P("tarjeta:Ajo 2026-2027"), P("boton:Cerrar", CLIC("texto:Ajo 2026-2027")), None],
+    "reportes": [P("tab:Diseñar un reporte", TAB("Diseñar un reporte")), P("tab:Por cultivo", TAB("Por cultivo")), P("titulo:Cierre de mes", TAB("Cierre de mes")), None],
+    "ciclos": [P("tarjeta:Ajo 2026-2027"), P("boton:Cerrar", CLIC("tarjeta:Ajo 2026-2027")), None],
     "contpaqi": [P("titulo:1. Cuentas de tu catálogo"), P("titulo:2. Periodo a exportar"), P("boton:Generar Excel de pólizas")],
     # ── Almacén y compras ──
     "inventario": [P("fila:Urea"), P("titulo:Nuevo Insumo", CLIC("css:.top-bar .btn-accent >> nth=-1"), alto=300), None, P("fila:INGREDIENTE ACTIVO", CLIC("css:.top-bar .btn-accent >> nth=-1"))],

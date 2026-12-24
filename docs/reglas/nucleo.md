@@ -255,3 +255,8 @@ del rancho dejaría de abrir la app); `--bypass-lock` y `CACHE_VITE` en la bater
 varios archivos en vez de uno: el trabajador de servicio guarda todos los que nombra la portada. React se quedó en 18 (el 19
 pesa más y no quita ningún aviso) y `pdfjs-dist` en 4 (el 6 pide navegadores más nuevos). `overrides` de `sharp` y `tar`: los trae
 la librería de voz, la app no los usa en el navegador, pero sus versiones viejas tenían avisos.
+
+**LO CANCELADO Y LO CORREGIDO SALEN EN LA BITÁCORA (23 dic).** La pantalla sólo leía la tabla `auditoria`; lo que se cancela o corrige en un
+evento lleva su porqué en el mismo evento y no salía en ningún lado. `src/loCorregido.js` los junta (a quien no lleva los pagos no se le
+enseña el dinero), a la hora del rancho. `src/nombresDeHechos.js` dice cómo se llama cada tipo de evento en pantalla: **uno nuevo se agrega
+ahí** (hay prueba); nunca se enseña su nombre de adentro («raya_pago»). El Respaldo cuenta lo que de veras trae, no sólo las tablas de antes.

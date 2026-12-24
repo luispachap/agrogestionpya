@@ -134,7 +134,7 @@ with sync_playwright() as p:
     campo(m, "Cultivo").select_option("cul_avena"); campo(m, "Presupuesto del ciclo").fill("50000"); m.get_by_role("button", name="Asignar cultivo").click(); A.wait_for_timeout(500)
     caso("la siembra de avena de la administración sube con su presupuesto", subio(A) and any(dat(s).get("presupuesto") == 50000 for s in nube.t["siembras"].values()), [dat(s).get("presupuesto") for s in nube.t["siembras"].values()][-2:])
     refresca(F); ir(F, "calendario"); t = cuerpo(F); foto(F, "03-agronomo-calendario")
-    caso("el agrónomo ya tiene el Calendario, con las siembras que registró", "Calendario de cultivos" in t and "ALAMOS 2" in t and "Ajo 2027" in t, t[:300])
+    caso("el agrónomo ya tiene el Calendario, con las siembras que registró", "Calendario de cultivos" in t and "ALAMOS 2" in t and "Ajo 2026-2027" in t, t[:300])
     F.locator("tr", has_text="CERRITO 1").locator("td.cal-celda").nth(4).click(); F.wait_for_timeout(400); tm = plano(F.locator(".modal-sheet").inner_text())
     caso("al asignar un cultivo NO se le enseña ni se le pide el presupuesto", "Asignar cultivo" in tm and "resupuesto" not in tm, tm[:400])
     F.locator(".modal-sheet .btn-ghost").first.click(); F.wait_for_timeout(200)

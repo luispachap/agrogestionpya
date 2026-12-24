@@ -235,3 +235,7 @@ librerías, funcionan sin conexión. Están en: finanzas (ingresos vs gastos, co
 por cultivo), corrida (cartón/min por corte), calidad (% de bueno, defectos) y
 rendimiento por parcela (kg y kg/ha). Aparecen solas cuando hay 2+ datos y se
 ocultan si no hay — nunca gráficas vacías.
+
+**LOS INICIOS DICEN LO MISMO (23 dic).** La tarjeta «El trabajo de hoy» y «Últimas actividades» son las mismas para la administración y el
+encargado (a él sin los accesos a pagos ni al horario). El agrónomo y Dirección ven cuántas siembras hay en la tierra; Dirección, además, lo
+que la bodega tomó del rancho en el año. Una pantalla de un perfil al que no le llega un dato lo DICE; no enseña un cero.

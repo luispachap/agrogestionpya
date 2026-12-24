@@ -49,7 +49,7 @@ with sync_playwright() as p:
          "Ajo 2025-2026 $3,550" in t and "Ingresos $8,000" in t and "resultado $4,450" in t, t[:500])
     # Ajo 2026-2027: desgranar en mayo 500 + barbechar Parcela Dos en agosto (antes de sembrar en octubre) 900 = 1,400.
     caso("desgranar en mayo y barbechar antes de sembrar van al Ajo 2026-2027", "Ajo 2026-2027 $1,400" in t, t[:500])
-    caso("el maíz sale por su temporada", "Maíz amarillo jul 2026 $700" in t, t[:600])
+    caso("el maíz sale por su temporada", "Maíz amarillo 2026 $700" in t, t[:600])
     pg.get_by_role("button", name="Ajo 2026-2027").click(); pg.wait_for_timeout(300)
     t = plano(tarjeta.inner_text())
     caso("al abrir un ciclo dice cuánto fue preparación de tierras y de qué parcela", "preparación de tierras antes de sembrar: $900" in t and "Parcela Dos $900" in t, t[:700])
@@ -68,7 +68,7 @@ with sync_playwright() as p:
     if pg.get_by_label("Por ciclo").count() == 0 and pg.get_by_text("Parcela Uno").count():
         pg.get_by_text("Parcela Uno").first.click(); pg.wait_for_timeout(800)
     t = plano(pg.get_by_label("Por ciclo").inner_text()) if pg.get_by_label("Por ciclo").count() else plano(pg.locator("body").inner_text())[:500]
-    caso("la página de la parcela dice lo que llevó en cada ciclo", "Ajo 2025-2026 $2,450" in t and "Maíz amarillo jul 2026 $700" in t, t)
+    caso("la página de la parcela dice lo que llevó en cada ciclo", "Ajo 2025-2026 $2,450" in t and "Maíz amarillo 2026 $700" in t, t)
 
     # ── Reportes y cierre de mes ──
     pg.evaluate("p => window.__agroIr(p)", "reportes"); pg.wait_for_timeout(1000)
@@ -97,7 +97,7 @@ with sync_playwright() as p:
     caso("el diseñador agrupa por actividad y suma exacto", "Riego" in t and "$2,700" in t and "Limpieza" in t and "los grupos suman exacto" in t, t[:500])
     pg.get_by_label("Agrupar, nivel 2").select_option("ciclo"); pg.wait_for_timeout(300)
     t = plano(vista.inner_text())
-    caso("y luego por ciclo: el riego de enero y el de julio en su ciclo", "Ajo 2025-2026" in t and "Maíz amarillo jul 2026" in t, t[:600])
+    caso("y luego por ciclo: el riego de enero y el de julio en su ciclo", "Ajo 2025-2026" in t and "Maíz amarillo 2026" in t, t[:600])
     pg.locator("button.dis-fila", has_text="Cultivos").click(); pg.wait_for_timeout(200)
     pg.locator(".dis-opciones button.dis-chip", has_text="Maíz amarillo").first.click(); pg.wait_for_timeout(300)
     t = plano(vista.inner_text())
@@ -116,7 +116,7 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Cada cultivo: ciclo, parcela y actividad").click(); pg.wait_for_timeout(300)
     t = plano(vista.inner_text())
     caso("cada cultivo con sus ciclos, en cada ciclo sus parcelas y en cada parcela sus actividades",
-         t.find("Ajo") < t.find("Ajo 2025-2026") < t.find("Todas las actividades juntas") < t.find("Parcela Uno") and "Maíz amarillo jul 2026" in t, t[:700])
+         t.find("Ajo") < t.find("Ajo 2025-2026") < t.find("Todas las actividades juntas") < t.find("Parcela Uno") and "Maíz amarillo 2026" in t, t[:700])
     pg.get_by_role("button", name="Reporte completo por parcela").click(); pg.wait_for_timeout(300)
     pg.get_by_label("Periodo").select_option("todo"); pg.wait_for_timeout(300)
     t = plano(vista.inner_text())

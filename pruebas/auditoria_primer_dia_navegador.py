@@ -226,7 +226,7 @@ with sync_playwright() as p:
     # ══════════ 6 · EL AGRÓNOMO, EN SU TELÉFONO ══════════
     F = aparato(AGR, JUEVES, "08:00")
     ir(F, "panel-parcelas"); t = cuerpo(F)
-    caso("el agrónomo ve las 21 parcelas con su siembra de ajo que registró el administrador", t.count("Ajo 2027") >= 21, t[:500])
+    caso("el agrónomo ve las 21 parcelas con su siembra de ajo que registró el administrador", t.count("Ajo 2026-2027") >= 21, t[:500])
     # Desde la hoja 60 (5 dic) el Calendario también es del agrónomo: en la parcela sin siembra lo llevan ahí, que ya puede abrirlo.
     caso("y en la que no tiene siembra lo llevan al Calendario, que el agrónomo ya puede abrir (a nadie se le manda a una pantalla que no tiene)", F.get_by_role("button", name="Decirlo en el Calendario").count() == 1 and "lo registra un administrador en el Calendario" not in t, t[-500:])
     F.get_by_role("button", name="Decirlo en el Calendario").click(); F.wait_for_timeout(600)

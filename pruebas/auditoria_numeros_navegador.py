@@ -98,11 +98,11 @@ with sync_playwright() as p:
     caso("este mes contra el MISMO mes del año pasado: $3,650 contra $1,300, $2,350 más", "noviembre de 2026 | $3,650" in tx and "noviembre de 2025 | $1,300" in tx and "$2,350 más que en noviembre de 2025 (181 %)" in tx, tx[:1300])
     caso("ya no compara contra el mes anterior", "mes pasado" not in tx and "octubre" not in tx, tx[:1300])
     caso("presupuesto: el ciclo de la parcela uno lleva $2,700 de $2,000 (lo de la temporada pasada no cuenta)", "Presupuesto $2,000 · gastado $2,700" in tx and "+$700" in tx, tx[1000:2200])
-    caso("invertido en cultivos sin cosechar: $2,700 + $1,050 = $3,750", "Total comprometido | $3,750" in tx, tx[1200:2600])
+    caso("invertido en cultivos sin cosechar: $2,700 + $1,050 = $3,750", "Ajo 2026-2027 | $3,750 | PARCELA UNO | $2,700 | PARCELA DOS | $1,050" in tx, tx[1200:2600])
 
     # ── 4 · Resumen semanal: siete días ──
     ir(A, "resumen"); A.wait_for_timeout(400); tx = cuerpo(A); foto(A, "04-resumen-semanal")
-    caso("Resumen semanal: del 13 al 19 (siete días, también a las seis y media de la tarde)", "Del 2026-11-13 al 2026-11-19" in tx, tx[:300])
+    caso("Resumen semanal: del 13 al 19 (siete días, también a las seis y media de la tarde)", "del 13 al 19 nov 2026" in tx.lower(), tx[:300])
     caso("y la semana costó $400: el insumo sin clasificar no entra", "Costos y gastos $400" in tx and "-$400" in tx, tx[:500])
 
     caso("Resumen: lo que requiere atención, contado como en sus pantallas (1 compra, 1 incidencia, 1 insumo bajo, 1 tarea)", all(x in tx for x in ("Compras por aprobar | 1", "Incidencias pendientes | 1", "Insumos con stock bajo | 1", "Tareas sin completar | 1")), tx[:1200])
@@ -140,7 +140,7 @@ with sync_playwright() as p:
 
     # ── 7b · Semana: lo que se va a necesitar para pagar ──
     ir(A, "proyeccion"); tx = cuerpo(A); foto(A, "08-semana")
-    caso("Semana: la semana de pago en curso, cada quien por los días que le toca venir ($400 × 6), total $4,800", "Pago al personal de la semana del 2026-11-16 al 2026-11-22" in tx and "$400/día × 6 día(s)" in tx and "$4,800" in tx, tx[:900])
+    caso("Semana: la semana de pago en curso, cada quien por los días que le toca venir ($400 × 6), total $4,800", "Pago al personal de la semana del 16 al 22 nov 2026" in tx and "$400/día × 6 día(s)" in tx and "$4,800" in tx, tx[:900])
     caso("dice que es una estimación y que lo que corresponde sale de lo registrado", "estimación para planear el dinero" in tx and "Pagos al personal" in tx, tx[:900])
 
     # ── 8 · ContPAQi: las pólizas cuadran y el centro de costos es el cultivo del ciclo de ese día ──

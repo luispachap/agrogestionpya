@@ -250,3 +250,9 @@ kilos, el crédito, la valuación y la cuenta con el rancho cuadran entre sí).*
 - Lo del rancho en cada abono es la diferencia contra lo que ya iba: al terminar de pagar suma exacto (antes, centavos de más o menos).
 - Valuación: lo vendido antes de anotar la compra ya no se queda además en el inventario final; y el redondeo del promedio a
   centavos sale en su renglón (antes decía «no cuadra» sin que nada estuviera mal).
+
+**LA BODEGA EN UNA SOLA SERIE, TAMBIÉN EN LA PANTALLA (23 dic).** El Resumen del punto de venta y lo que ve Dirección en «Caja de la bodega»
+salen de `src/historiaBodega.js`: cada día se cuenta una vez (de la app si ahí se vendió; si no, del programa anterior; si no, del libro
+de Excel), y `pantallas/BodegaMesPorMes.jsx` lo enseña mes por mes diciendo de dónde salió. Antes el calendario traía ventas y abajo decía
+«no hay nada registrado en ese periodo». El día del último respaldo cuenta aunque venga a medias (`diaDelRespaldo`). «Por dónde se vende
+lo del rancho» trae las mismas cifras que Finanzas → Resultados y no suma los dos canales.

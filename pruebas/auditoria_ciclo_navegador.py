@@ -75,7 +75,7 @@ with sync_playwright() as p:
     caso("con la cosecha anotada, Operación dice cuánto lleva recolectado (3,000 kg)", "3,000 kg recolectado" in tx, tx[:700])
 
     # ══ 3. Estado de parcelas: avance por etapa y semáforos ══
-    ir(G, "panel-parcelas"); G.locator(".card", has_text="PARCELA DOS").first.click(); G.wait_for_timeout(500); tx = cuerpo(G)
+    ir(G, "panel-parcelas"); G.locator(".card", has_text="PARCELA DOS").filter(has_text="Ver todo de esta parcela").first.click(); G.wait_for_timeout(500); tx = cuerpo(G)
     caso("ESTADO DE PARCELAS: día 140 del ciclo y las tres etapas escritas en la app, cada una con su semáforo", "Día 140 del ciclo" in tx and all(e in tx for e in ("SIEMBRA", "DESARROLLO", "COSECHA")) and "Realizado:" in tx and "Esperado:" in tx, tx[:1500])
     caso("las etapas que ya debieron pasar y nadie reportó salen con atraso (siembra y desarrollo esperadas al 100 %)", tx.count("Esperado: 100%") >= 2, tx[:1500])
     G.get_by_role("button", name="+ Reportar avance de esta fase").first.click(); G.wait_for_timeout(300)

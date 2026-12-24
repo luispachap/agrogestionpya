@@ -87,6 +87,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - La marca sólo la lleva el identificador HECHO AL MOMENTO, entero
 - Lo recién creado conserva su marca aunque se corrija en el mismo instante
 - Arranque limpio: lo de antes no entra
+- LO CANCELADO Y LO CORREGIDO SALEN EN LA BITÁCORA (`src/loCorregido.js`, `src/nombresDeHechos.js`)
 
 ### Quién entra, con qué, y qué puede cada perfil → `docs/reglas/acceso.md`
 - LO SENSIBLE LO AUTORIZA LA BASE .
@@ -125,6 +126,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/espera.js`: EL TIEMPO ESPERANDO TAREA
 - El descanso entre cortes se dice UNA vez («siempre es descanso», regla `descanso_cortes`)
 - `src/gps.js`: CHECAR DESDE EL TELÉFONO PROPIO .
+- EL MISMO DÍA EN TODAS LAS PANTALLAS (`src/hoy.js`, `src/diaDeCadaQuien.js`)
 
 ### Pagos al personal, préstamos, prestaciones, bajas, salarios y cuenta de los socios → `docs/reglas/pagos.md`
 - `src/pagos.js` en pantalla: «Pagos al personal», la página `nomina`): lo qu…
@@ -146,7 +148,8 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - LA HOJA DE PAGOS QUE SE FIRMA .
 - EL SUELDO DE LA SEMANA ENTRE 6 :
 - EL DÍA FESTIVO, DE UN TOQUE (`src/festivos.js`, `src/diaFestivo.js`): se pregunta, no se decide solo
-- EL AGUINALDO DE TODOS, EN UNA HOJA (`src/aguinaldo.js`)
+- EL AGUINALDO DE TODOS, EN UNA HOJA (`src/aguinaldo.js`); COMO LO DIO EL RANCHO (`src/aguinaldoDeHoja.js`)
+- `src/porPersona.js`: lo que trabajó cada persona, de donde esté registrado
 
 ### Costo directo y completo, resultado, ciclos, reportes, maquinaria, caja, banco y varios RFC → `docs/reglas/costos.md`
 - `src/socios.js` varios RFC, una sola empresa. El eje del sistema.…
@@ -181,6 +184,9 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - Varios RFC, una sola empresa — el eje
 - El estado de cuenta del banco se valida solo
 - El horómetro y el diésel ya se capturaban
+- LA COHERENCIA: CADA HECHO CUENTA EN TODOS LADOS Y UNA SOLA VEZ (`src/dineroMovido.js`, `src/cuentas.js`, `src/coherencia.test.js`)
+- UN SOLO MOTOR POR CICLO: `src/porCiclo.js`
+- `src/bodegaYRancho.js`: lo que la bodega le tomó, le entregó y le debe al rancho
 
 ### Almacén, compras y costo promedio → `docs/reglas/almacen.md`
 - `src/almacen.js` vales de salida, mermas con causa y conteo a ciegas.…
@@ -213,6 +219,9 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/lectorPapeles.js` la cascada de verdad (toca cámara, códigos y red). Ver más a…
 - `src/textoDeRaya.js`: LO ESCRITO A MANO EN LA RAYA .
 - «Sueldo» a secas no es sueldo por día
+- SUBIR OTRA VEZ LA BITÁCORA NO DUPLICA SEMANAS; QUÉ DEL HISTÓRICO CUENTA (`src/historicoLotes.js`)
+- `src/quienEsEnLaRaya.js`: ¿QUIÉN ES CADA PERSONA DE LA RAYA?
+- LOS CICLOS DE LA RAYA LLEGAN AL CALENDARIO SIN PARTIRSE NI ESCOGERSE (`cultivoDelCiclo`, `juntarTramos`)
 - Leer papeles: de gratis a caro
 - Un papel entra por donde sea, y siempre se valida igual
 

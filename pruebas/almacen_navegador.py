@@ -3,7 +3,7 @@
  2 · El operador del camión: su rato de traslado se le carga al vehículo, con lo que ya gana.
  3 · El almacén: entregar no es gastar; el costo nace al decir cuánto se usó.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/almacen_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas; from ciclos import abrir_siembra
 import json, pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -189,10 +189,14 @@ with sync_playwright() as p:
     rv = pg.locator(".card", has_text="A qué benefició cada vehículo").inner_text()
     caso("ese costo del camión aparece repartido a la parcela donde trabajó la cuadrilla, como costo indirecto", "Repartido a parcelas" in rv and "$1,570" in rv and "PARCELA UNO" in rv, rv[:220].replace("\n", " | "))
     # ══ Los reportes de siempre: costo directo y costo completo ══
-    ir(pg, "reportes"); pg.locator(".list-item", has_text="AJO DE PRUEBA 2027").first.click(); pg.wait_for_timeout(400)
+    ir(pg, "reportes")
+    # Los $1,800 de la cuadrilla son de «Cosecha» y es noviembre: el ajo que se cosechó es el de la temporada anterior, no el recién sembrado.
+    uno = pg.get_by_label("Ciclos de PARCELA UNO", exact=True).inner_text()
+    caso("lo que se cosechó en noviembre es del ajo anterior, no del que se acaba de sembrar", "2025-2026" in uno and "$1,800" in uno, uno[:300].replace("\n", " | "))
+    abrir_siembra(pg, "PARCELA UNO", "2026-2027")
     cuerpo = pg.locator("body").inner_text()
     dc = pg.locator(".card", has_text="Costo directo y costo completo")
-    caso("el reporte de la temporada pone el costo completo como cifra principal y conserva el directo", cuerpo.count("$8,878") >= 2 and "$7,308" in pg.locator(".stat-card.wide").first.inner_text() and dc.count() == 1 and "Costo directo" in dc.inner_text() and "Indirecto: Vehículos y maquinaria" in dc.inner_text() and "$1,570" in dc.inner_text(), dc.inner_text()[:260].replace("\n", " | ") if dc.count() else cuerpo[:200])
+    caso("el reporte de la temporada pone el costo completo como cifra principal y conserva el directo", cuerpo.count("$7,078") >= 2 and "$5,508" in pg.locator(".stat-card.wide").first.inner_text() and dc.count() == 1 and "Costo directo" in dc.inner_text() and "Indirecto: Vehículos y maquinaria" in dc.inner_text() and "$1,570" in dc.inner_text(), dc.inner_text()[:260].replace("\n", " | ") if dc.count() else cuerpo[:200])
     import re
     num = lambda t: float(re.sub(r"[^0-9.]", "", t))
     filas = {f.locator("span").first.inner_text().split("\n")[0]: num(f.locator("b").last.inner_text()) for f in dc.locator(".mo-act").all()}

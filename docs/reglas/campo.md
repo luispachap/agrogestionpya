@@ -201,3 +201,8 @@ jeringa y los potreros. Dos reglas mandan ahí:
   con el padrón, la diferencia se queda con su nombre. Un animal que falta es
   una pregunta, no un número que se corrige. Y cada baja lleva su motivo: la
   mortandad también se anota.
+
+**LO QUE SE SABE DE CADA PARCELA (23 dic).** «Ahora en el campo» dice en qué se trabaja hoy o lo último que se trabajó (no sólo las fases con
+avance reportado). Sin fases dadas de alta en el cultivo no se dice «0 % · A tiempo». De una parcela sin siembra activa se dice de qué
+ciclo fue lo último, y no «falta decir qué hay sembrado» como si no se supiera nada. Lo cosechado de una semana o temporada mira también la
+báscula (`cosechadoEntre`) y no suma cajas con kilos.

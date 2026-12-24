@@ -158,7 +158,7 @@ with sync_playwright() as p:
     tab(A, "Dejó de aparecer"); tx = cuerpo(A)
     caso("dejó de aparecer: la captura de gastos lleva 11 días (cada 7), y lo que nunca se ha capturado va aparte", "La captura de gastos" in tx and "11" in tx and "Nunca se ha capturado" in tx and "La asistencia (pase de lista o checador)" in tx, tx[:900])
     tab(A, "Contra el año pasado"); tx = cuerpo(A)
-    caso("contra el año pasado: noviembre contra noviembre; sin datos de 2025 no compara contra octubre", "2026-11: $2,500" in tx and "No hay datos de 2025-11 para comparar" in tx and "Gastos capturados" in tx, tx[:900])
+    caso("contra el año pasado: noviembre contra noviembre; sin datos de 2025 no compara contra octubre", "Noviembre de 2026: $2,500" in tx and "No hay datos de noviembre de 2025 para comparar" in tx and "Costos y gastos" in tx, tx[:900])
 
     # ── 7 · Sube, recarga y otro teléfono ──
     caso("todo subió a la nube", subio(A))

@@ -75,7 +75,7 @@ with sync_playwright() as p:
     hoy = D.get_by_label("Hoy en el rancho").inner_text()
     caso("Dirección ve hoy: el trabajo registrado con su parcela", "Riego en SAN INVENTADO 2 (1)" in hoy, hoy)
     caso("el gasto de hoy con su importe y la aplicación de hoy", "$1,200" in hoy and "DIESEL INVENTADO" in hoy and "PRODUCTO INVENTADO" in hoy, hoy)
-    caso("de quien no checó no dice «no vino»: dice que no hay registro", "Nadie ha checado entrada hoy" in hoy and "no vino" not in hoy.lower() and "falt" not in hoy.lower(), hoy)
+    caso("de quien no checó no dice «no vino»: dice que no hay registro", "Nadie ha checado entrada" in hoy and "Hay registro de " in hoy and "no vino" not in hoy.lower() and "falt" not in hoy.lower(), hoy)
     D.screenshot(path=os.environ.get("FOTO", "/tmp/arrancar") + "-hoy.png")
     caso("ninguna pantalla tronó", not (A.errs or D.errs), (A.errs + D.errs)[:2])
 malos = res.count(False)

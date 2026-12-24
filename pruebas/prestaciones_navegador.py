@@ -1,6 +1,6 @@
 """Prestaciones, costo de personal sin parcela, encargados y cierre de la semana, en navegador real.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/prestaciones_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas; from ciclos import abrir_siembra
 import json, pathlib, sys, re
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     per.get_by_role("button", name="Ver de dónde sale cada importe").click(); pg.wait_for_timeout(200)
     t = per.inner_text()
     caso("cada importe dice de quién es, qué fue, su causa, y por qué no se repartió el que no", "BETO DE PRUEBA · Permiso pagado del 2026-11-18 (CITA DE PRUEBA)" in t and "PARCELA UNO" in t and "ENCARGADO DE PRUEBA · Descanso pagado" in t and "no tiene actividades en parcelas en 2026-11" in t, plano(t)[-300:])
-    ir(pg, "reportes"); pg.locator(".list-item", has_text="AJO DE PRUEBA 2027").first.click(); pg.wait_for_timeout(400)
+    ir(pg, "reportes"); abrir_siembra(pg, "PARCELA UNO", "2026-2027")
     dc = pg.locator(".card", has_text="Costo directo y costo completo")
     num = lambda x: float(re.sub(r"[^0-9.]", "", x))
     filas = {f.locator("span").first.inner_text().split("\n")[0]: num(f.locator("b").last.inner_text()) for f in dc.locator(".mo-act").all()} if dc.count() else {}
@@ -210,7 +210,7 @@ with sync_playwright() as p:
     prs.get_by_role("button", name="Ver de dónde sale cada importe").click(); pg.wait_for_timeout(200)
     caso("el saldo inicial no aparece en el costo de ninguna parcela", "$2,700" not in prs.inner_text() and "2,700" not in pg.locator(".card", has_text="Días y ratos pagados sin actividad en parcela").inner_text())
     caso("las prestaciones se reparten a la parcela donde trabajó cada quien, con el ajuste identificado", "Repartido a parcelas" in prs.inner_text() and "PARCELA UNO" in prs.inner_text() and "ajuste al determinar" in prs.inner_text() and "÷ 365" in prs.inner_text(), plano(prs.inner_text())[:300])
-    ir(pg, "reportes"); pg.locator(".list-item", has_text="AJO DE PRUEBA 2027").first.click(); pg.wait_for_timeout(400)
+    ir(pg, "reportes"); abrir_siembra(pg, "PARCELA UNO", "2026-2027")
     dc = pg.locator(".card", has_text="Costo directo y costo completo")
     filas = {f.locator("span").first.inner_text().split("\n")[0]: num(f.locator("b").last.inner_text()) for f in dc.locator(".mo-act").all()} if dc.count() else {}
     caso("el reporte sigue con el mismo costo directo ($765) y ahora suma las prestaciones al completo", filas.get("Costo directo") == 765 and "Indirecto: Prestaciones" in dc.inner_text(), json.dumps(filas, ensure_ascii=False))

@@ -53,7 +53,7 @@ with sync_playwright() as p:
     res_t = pg.locator(".card", has_text="Estado de resultados").first.inner_text()
     # ingresos 10,000 − (mano de obra 400 + 300 + 150) − compra del personal 300 − luz 900 = 7,950
     caso("la utilidad del inicio es la misma que la de Finanzas", "$7,950" in heroe and "$7,950" in res_t, plano(heroe) + " /// " + plano(res_t)[:400])
-    caso("el estado de resultados desglosa de dónde sale cada costo", "Mano de obra en parcelas y bodega" in res_t and "$850" in res_t and "Compras del personal que no son mercancía" in res_t and "Gastos generales capturados" in res_t and "Costos de producción" in res_t and "Gastos generales" in res_t)
+    caso("el estado de resultados desglosa de dónde sale cada costo", "Nómina y mano de obra en parcelas y bodega" in res_t and "$850" in res_t and "Compras del personal que no son mercancía" in res_t and "Gastos generales capturados" in res_t and "Costos de producción" in res_t and "Gastos generales" in res_t)
     cul = pg.get_by_label("Resultado por ciclo").inner_text()
     caso("el trabajo general de bodega no se le reparte a ningún cultivo: se dice aparte", "trabajo general del rancho $150" in cul and "No se reparte entre los ciclos" in cul, plano(cul)[:300])
     costo_ajo = pg.evaluate("() => { const d = window.__agroDatos; return (d.actividadesContables || d.actividades).filter(a => a.parcelaId === 'p1' || (a.esBodega && a.cultivoBodega === 'Ajo')).reduce((s, a) => s + a.costoTotal, 0); }")
@@ -62,7 +62,7 @@ with sync_playwright() as p:
     # ── 2 · El flujo cuenta el dinero el día que se movió ──
     tab(pg, "Flujo de efectivo")
     fl = pg.locator(".card", has_text="Estado de flujo de efectivo por mes").first.inner_text()
-    caso("el trabajo de octubre no sale como dinero en octubre: se pagó en noviembre", "Octubre" not in fl and "octubre" not in fl and "pagos al personal $400" in fl, plano(fl)[:400])
+    caso("el trabajo de octubre no sale como dinero en octubre: se pagó en noviembre", "Octubre" not in fl and "octubre" not in fl and "nómina (Pagos al personal) $400" in fl, plano(fl)[:400])
     arriba = pg.locator(".section-pad").last.inner_text()
     caso("el flujo dice que es dinero y no utilidad, y no usa la misma cifra", "dinero que salió" in arriba.lower() and "$1,600" in arriba and "no utilidad" in arriba and "$8,400" in arriba, plano(arriba)[:300])
 

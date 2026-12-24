@@ -143,9 +143,28 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   frase que ya lee `textoDeRaya.js`; lo escrito queda en `escrito.comoVenia`); la que no está se queda como venía y se
   avisa. Los lugares se pasan a como los escribe la raya (R4 = RA4, 51 = RA51, NAR1 = NARANJO1, WERO2 = GU2, WERO = GU1,
   C2 = CA2, B1/B2 = BOD, ALL = GEN). Las cuadrillas entran SIN parcela (la hoja no la dice). La semana que todavía no acaba
-  no se lee; una que ya pasó y casi no trae días cuenta lo pagado sin día ni parcela, y se dice. La lista de la derecha
-  (otras personas con importe fijo) y la cuenta de la caja de esa hoja NO se leen: falta que el rancho diga qué son.
-  No crea pagos, préstamos ni actividades. El archivo real no va al repositorio. Prueba: `bitacoraNomina.test.js`.
+  no se lee; una que ya pasó y casi no trae días cuenta lo pagado sin día ni parcela, y se dice. **La caja de cada semana y la tabla
+  del aguinaldo SÍ se leen (23 dic):** la caja entra como `caja_raya` (`src/cajaRaya.js`: qué fue gasto, abono, préstamo o dinero que
+  entró sin decir de qué) y el aguinaldo como `raya_aguinaldo` (lo que se le dio a cada quien, lo que se le descontó de lo que debía y
+  a quién le falta); con eso se registra en Pagos al personal «como viene en la hoja» (`src/aguinaldoDeHoja.js`), sin volver a
+  calcularlo. No crea pagos ni préstamos por su cuenta. El archivo real no va al repositorio. Pruebas: `bitacoraNomina`, `cajaRaya` y
+  `aguinaldoDeHoja` (.test.js).
+- **SUBIR OTRA VEZ LA BITÁCORA NO DUPLICA SEMANAS (23 dic).** El Excel crece cada semana y se vuelve a subir. Una semana igual no se
+  propone; una que cambió REEMPLAZA a la de antes (`reemplaza` en `doc_incorporado`: la anterior se guarda y no cuenta); y si el
+  archivo se metió con un lector viejo, la app ofrece «Meter lo que falta» (`archivosPorCompletar`, `LECTOR`): entra sólo lo que no
+  se sabía leer. Si le enseñas a leer algo más, sube `LECTOR`.
+- **QUÉ DEL HISTÓRICO CUENTA: una sola lista (`src/historicoLotes.js`).** `CLASES_DE_COSTO_RAYA` y `CLASES_DE_CAJA_RAYA` son lo que lee la
+  cuenta (`normalizar.js`), y `cuentaEnElRancho` lo que dice la pantalla. Importar → Histórico decía de todo que «no está en los costos
+  ni en el flujo», también de la raya. Cada clase nueva lleva su nombre en `CLASE_HISTORICA` (hay prueba).
+- **¿QUIÉN ES CADA PERSONA DE LA RAYA? (`src/quienEsEnLaRaya.js`, 23 dic).** Un nombre sin decir de quién es no sale en la ficha de nadie.
+  Junto a cada uno se dice lo que ayuda: cuánto cobraba por semana y qué trabajadores ganan eso sin que sus semanas se encimen
+  (`porLoQueCobra`), y qué nombres ligados a la misma persona salen en la MISMA semana (`nombresEncimados`: no pueden ser el mismo).
+  Nunca se liga solo. Lo pagado a uno por su grupo (`esPagoDeGrupo`: `_cuenta`, o más de `TOPE_DE_UN_DIA` en un día) y los renglones
+  «Cuadrilla…» no son de una persona.
+- **LOS CICLOS DE LA RAYA LLEGAN AL CALENDARIO SIN PARTIRSE NI ESCOGERSE (23 dic).** «Chile» a secas, con dos chiles en el catálogo, es el
+  que salió por la báscula de ESA parcela ESE año (`cultivoDelCiclo`); si no salió ninguno, la pantalla pregunta cuál. El mismo
+  cultivo en dos tramos (la raya calla en agosto y vuelve en octubre, cuando se corta) es una siembra (`juntarTramos`), y dos días de
+  otro cultivo en medio no son otra (`cabeEnOtro`).
 - **LA DISPERSIÓN QUE NO VIENE EN LA RAYA (Luis, 12 dic: «sí, mételas»).** La raya trae sólo el efectivo. En «De la raya al
   costo» se dice (pegando una lista: nombre como en la raya, importe por semana, desde) a quién se le dispersa además por
   transferencia: evento `dispersion_de_raya` (`decirDispersionDeRaya`, `dispersionesDeRaya`; vale lo último por persona y

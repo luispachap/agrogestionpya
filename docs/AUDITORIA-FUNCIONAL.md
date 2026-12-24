@@ -104,7 +104,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (147: 147 corregidos, 0 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (158: 158 corregidos, 11 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -255,6 +255,17 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 145 | El día (tabla por cortes) | El motivo para poner las marcas proponía el último que se escribió, aunque fuera uno de prueba («x», «Prueba»), y así se firmaba el día de todos | P3 | Corregido y publicado: Los de prueba se ignoran; de entrada dice «Todavía no se checa en el rancho» |
 | 146 | Para decidir | A una parcela que ya no se trabaja no había dónde ponerle sus hectáreas sin volver a trabajarla, y sin ellas no salía el costo por hectárea de sus ciclos de antes | P2 | Corregido y publicado: Se escriben en la misma tarjeta que dice cuál falta |
 | 147 | Respaldo | Nada recordaba bajar la copia ni decía cuándo se bajó la última | P2 | Corregido y publicado: Cada descarga queda anotada y el inicio la recuerda a la semana si hay algo nuevo |
+| 148 | Finanzas | La nómina de la raya no salía en el flujo de efectivo y en Resultados venía revuelta sin su nombre | P1 | Corregido **sin publicar**: Una sola lista de dinero (src/dineroMovido.js): la raya en efectivo, por transferencia y la estimada, los abonos y los préstamos. coherencia.test.js recorre cada hecho |
+| 149 | Finanzas | Lo vendido por báscula, lo que la bodega tomó del rancho y lo chico pagado de la caja de la raya no contaban en Resultados, en el flujo ni en los ciclos | P1 | Corregido **sin publicar**: Cuentan en todos lados y una sola vez; lo entregado contra un adelanto es ingreso y no flujo |
+| 150 | Reportes | Finanzas, Reportes, ¿Cómo vamos?, el mapa y el reporte de cada siembra sumaban un ciclo cada quien por su lado y con otro nombre | P1 | Corregido **sin publicar**: Un solo motor por ciclo (src/porCiclo.js): el reporte de una siembra trae lo mismo que su ciclo en Finanzas |
+| 151 | Importar documentos | Subir otra vez la bitácora de nómina contaba dos veces las semanas, y no se leían la caja de cada semana ni la tabla del aguinaldo | P1 | Corregido **sin publicar**: La semana que cambió reemplaza a la de antes; «Meter lo que falta» completa las que entraron con el lector viejo; el aguinaldo se registra como viene en la hoja |
+| 152 | Inicio | A la misma hora cada perfil decía otra cosa del mismo día: 18 de 22, «nadie ha checado» o «Presentes hoy 0» | P2 | Corregido **sin publicar**: La misma cuenta para todos (src/hoy.js y src/diaDeCadaQuien.js), también en Pase de lista, Jornadas y los avisos |
+| 153 | Punto de venta | El calendario de la bodega traía ventas y el resumen decía «no hay nada registrado»; lo de antes salía aparte | P2 | Corregido **sin publicar**: Una sola serie en pantalla, mes por mes y diciendo de dónde salió cada uno; Dirección ve lo mismo |
+| 154 | Trabajadores y equipo | La ficha de gente con el año entero en las rayas decía «0 actividades · $0», y nadie decía qué nombres de la raya faltaba ligar | P2 | Corregido **sin publicar**: src/porPersona.js junta lo de la app y lo de la raya; ¿Quién es cada persona? dice cuánto cobraba y a quién se parece, sin ligar solo |
+| 155 | Bitácora | La pantalla decía «todavía no hay nada anotado» con registros cancelados y corregidos | P2 | Corregido **sin publicar**: Junta lo que se cancela o corrige en los registros, a la hora del rancho y con su nombre en palabras |
+| 156 | Calendario | El chile, lo más grande del año, estaba en Finanzas y no en el Calendario, ni en Parcelas, ni en Variedades | P2 | Corregido **sin publicar**: La báscula dice cuál chile era; sus dos tramos son una siembra; si no se sabe, se pregunta cuál |
+| 157 | Mano de obra | El total traía la raya y el desglose decía que no había nada | P2 | Corregido **sin publicar**: Por parcela y por persona también con la raya; la bodega aparte |
+| 158 | Importar documentos | El Histórico decía que nada de lo importado contaba en los costos ni en el flujo, también de la raya | P2 | Corregido **sin publicar**: Una sola lista de qué cuenta y qué es consulta (src/historicoLotes.js) |
 
 ## Lo que no se pudo ejecutar y por qué
 

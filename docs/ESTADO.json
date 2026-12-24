@@ -2164,6 +2164,105 @@
    "estado": "corregido",
    "publicado": true,
    "nota": "Cada descarga queda anotada y el inicio la recuerda a la semana si hay algo nuevo"
+  },
+  {
+   "n": 148,
+   "modulo": "Finanzas",
+   "que": "La nómina de la raya no salía en el flujo de efectivo y en Resultados venía revuelta sin su nombre",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola lista de dinero (src/dineroMovido.js): la raya en efectivo, por transferencia y la estimada, los abonos y los préstamos. coherencia.test.js recorre cada hecho"
+  },
+  {
+   "n": 149,
+   "modulo": "Finanzas",
+   "que": "Lo vendido por báscula, lo que la bodega tomó del rancho y lo chico pagado de la caja de la raya no contaban en Resultados, en el flujo ni en los ciclos",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cuentan en todos lados y una sola vez; lo entregado contra un adelanto es ingreso y no flujo"
+  },
+  {
+   "n": 150,
+   "modulo": "Reportes",
+   "que": "Finanzas, Reportes, ¿Cómo vamos?, el mapa y el reporte de cada siembra sumaban un ciclo cada quien por su lado y con otro nombre",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Un solo motor por ciclo (src/porCiclo.js): el reporte de una siembra trae lo mismo que su ciclo en Finanzas"
+  },
+  {
+   "n": 151,
+   "modulo": "Importar documentos",
+   "que": "Subir otra vez la bitácora de nómina contaba dos veces las semanas, y no se leían la caja de cada semana ni la tabla del aguinaldo",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La semana que cambió reemplaza a la de antes; «Meter lo que falta» completa las que entraron con el lector viejo; el aguinaldo se registra como viene en la hoja"
+  },
+  {
+   "n": 152,
+   "modulo": "Inicio",
+   "que": "A la misma hora cada perfil decía otra cosa del mismo día: 18 de 22, «nadie ha checado» o «Presentes hoy 0»",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La misma cuenta para todos (src/hoy.js y src/diaDeCadaQuien.js), también en Pase de lista, Jornadas y los avisos"
+  },
+  {
+   "n": 153,
+   "modulo": "Punto de venta",
+   "que": "El calendario de la bodega traía ventas y el resumen decía «no hay nada registrado»; lo de antes salía aparte",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola serie en pantalla, mes por mes y diciendo de dónde salió cada uno; Dirección ve lo mismo"
+  },
+  {
+   "n": 154,
+   "modulo": "Trabajadores y equipo",
+   "que": "La ficha de gente con el año entero en las rayas decía «0 actividades · $0», y nadie decía qué nombres de la raya faltaba ligar",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "src/porPersona.js junta lo de la app y lo de la raya; ¿Quién es cada persona? dice cuánto cobraba y a quién se parece, sin ligar solo"
+  },
+  {
+   "n": 155,
+   "modulo": "Bitácora",
+   "que": "La pantalla decía «todavía no hay nada anotado» con registros cancelados y corregidos",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Junta lo que se cancela o corrige en los registros, a la hora del rancho y con su nombre en palabras"
+  },
+  {
+   "n": 156,
+   "modulo": "Calendario",
+   "que": "El chile, lo más grande del año, estaba en Finanzas y no en el Calendario, ni en Parcelas, ni en Variedades",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La báscula dice cuál chile era; sus dos tramos son una siembra; si no se sabe, se pregunta cuál"
+  },
+  {
+   "n": 157,
+   "modulo": "Mano de obra",
+   "que": "El total traía la raya y el desglose decía que no había nada",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Por parcela y por persona también con la raya; la bodega aparte"
+  },
+  {
+   "n": 158,
+   "modulo": "Importar documentos",
+   "que": "El Histórico decía que nada de lo importado contaba en los costos ni en el flujo, también de la raya",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola lista de qué cuenta y qué es consulta (src/historicoLotes.js)"
   }
  ],
  "no_se_pudo": [
