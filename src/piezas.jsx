@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./avisar.js";
 import { comoSeInstala, hayAvisoDeInstalar, alCambiarInstalacion, pedirInstalacion, estaInstalada, estadoEnLaBarra, PERFIL_EN_LA_BARRA } from "./instalar.js";
 import { unico, idDeCosecha, registrosVivos, revisarCultivo } from "./calculos.js";
+import { nombreSiembra, anioSiembra } from "./siembras.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "./eventos.js";
 import { ajusteVigente, cambiarAjuste, AJUSTES } from "./cuadrillas.js";
@@ -438,21 +439,8 @@ export function nombreEjecutorAct(data, registradoPor) {
   return (data.trabajadores || []).find(t => t.id === registradoPor.id)?.nombre || "Trabajador";
 }
 
-// Nombre corto de una siembra: "Ajo 2025" (cultivo + año de cosecha)
-export function nombreSiembra(si) {
-  if (!si) return "—";
-  const fechaRef = si.fechaCosechaReal || si.fechaCosechaEstimada || si.fechaSiembra;
-  const anio = fechaRef ? fechaRef.slice(0, 4) : "";
-  return `${si.cultivoNombre || "Cultivo"} ${anio}`;
-}
-
-// Año "temporada" de una siembra: usa la fecha de cosecha (estimada o real),
-// si no hay, usa la fecha de siembra.
-export function anioSiembra(si) {
-  if (!si) return "";
-  const fechaRef = si.fechaCosechaReal || si.fechaCosechaEstimada || si.fechaSiembra || "";
-  return fechaRef.slice(0, 4);
-}
+// El nombre y la temporada de una siembra: src/siembras.js (el ajo, por su ciclo: «Ajo 2026-2027», como en Resultados).
+export { nombreSiembra, anioSiembra };
 
 // Rango de fechas que cubre una siembra (de siembra a cosecha)
 export function rangoSiembra(si) {

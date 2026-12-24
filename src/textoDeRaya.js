@@ -13,9 +13,10 @@
 //     catálogo de claves: TM = Tomatillo morado).
 // Sólo LEE: lo escrito no cambia (`_deRaya.escrito`) y cada renglón dice que se leyó del texto. Lo que no se reconoce
 // se queda escrito como venía (no se inventa).
+import { recordar } from "./recordar.js";
 import { canonica, normalizarClave } from "./claves.js";
 
-const plano = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+const plano = recordar((v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim());
 
 // Las ausencias pagadas, como se escriban.
 const AUSENCIAS = [

@@ -10,7 +10,7 @@
 import { sumarDinero } from "./calculos.js";
 import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcelas, referenciasDeClaves } from "./claves.js";
 import { ciclosDeLaRaya, lugarDe, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer } from "./costoRaya.js";
-import { siembraNueva } from "./ciclos.js";
+import { siembraDeRaya, mismoCiclo } from "./siembras.js";
 
 const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const partes = (t) => { const x = plano(t); return { letras: x.replace(/\d+/g, ""), num: (x.match(/\d+/) || [""])[0] }; };
@@ -133,9 +133,8 @@ export function acomodoDeLaRaya({ historico = [], eventos = [], parcelas = [], r
     if (!c.parcelaId) continue;
     const cu = cultivoDelCatalogo(c.cultivo, cultivos);
     if (!cu) { noSe.ciclos.push(`${c.cultivo} en ${c.lugar}`); continue; }
-    const ya = [...siembras, ...ciclosNuevos].some(x => !x.cancelado && x.parcelaId === c.parcelaId && x.cultivoId === cu.id && x.fechaSiembra <= c.hasta && (x.fechaCosechaReal || x.fechaCosechaEstimada || "9999") >= c.desde);
-    if (ya) continue;
-    ciclosNuevos.push({ ...siembraNueva({ parcelaId: c.parcelaId, cultivo: cu, fechaSiembra: c.desde, notas: `De la raya: se trabajó ${c.cultivo} en ${c.lugar} del ${c.desde} al ${c.hasta} (${c.dias} días escritos). Las fechas son de trabajo, no de siembra ni de cosecha: corrígelas si las sabes.`, quien }), fechaCosechaReal: c.hasta, estado: "cosechada", deLaRaya: { lugar: c.lugar, desde: c.desde, hasta: c.hasta } });
+    if ([...siembras, ...ciclosNuevos].some(x => !x.cancelado && x.estado !== "cancelada" && x.parcelaId === c.parcelaId && mismoCiclo(x, c, cu.id))) continue;
+    ciclosNuevos.push(siembraDeRaya(c, cu, { quien, hoy: fecha }));
   }
   return { eventos: nuevos, trabajadores: altas, siembras: ciclosNuevos, cuenta: { claves, lugares, personas: ligadasA, altas: altas.length, ciclos: ciclosNuevos.length }, noSe };
 }

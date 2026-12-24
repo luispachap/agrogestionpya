@@ -19,6 +19,7 @@
 //     postcosecha). Dos temporadas del mismo cultivo se separan cuando pasan más de 60 días sin trabajo de él.
 //     Una venta es de la temporada que estaba ese día o, si ya terminó, de la última que empezó antes.
 // Sólo AGRUPA lo que ya se cuenta: no escribe nada, no cambia importes, cierres ni parcelas.
+import { recordar } from "./recordar.js";
 import { sumarDinero, repartirDinero, delRancho } from "./calculos.js";
 import { estadoDeCompra } from "./compras.js";
 import { siembrasEn, rangoDeSiembra } from "./ciclos.js";
@@ -32,7 +33,7 @@ export const MOMENTOS_DEL_CICLO = { preparacion: "Preparación (semilla y tierra
 export { MOMENTOS };
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const dias = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
-const plano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const plano = recordar((t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim());
 const esDeCosecha = (m) => m === "cosecha" || m === "postcosecha";
 
 // El nombre de un cultivo, el mismo se escriba como se escriba («AJOS», «Ajo morado», «PAJ» son Ajo).

@@ -14,7 +14,7 @@ function siembrasActivasEnFecha(data, parcelaId, fecha) {
   const f = fecha || today();
   return (data.siembras || []).filter(s => {
     if (s.parcelaId !== parcelaId) return false;
-    if (s.estado === "finalizada" || s.estado === "cancelada") return false;
+    if (s.estado === "cancelada") return false;   // un ciclo ya cosechado sigue contando en sus fechas (src/ciclos.js)
     const { ini, fin } = rangoSiembra(s);
     return f >= ini && f <= fin;
   });

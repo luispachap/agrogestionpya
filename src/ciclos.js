@@ -21,7 +21,7 @@
 //    parcela; el general de bodega y lo que no tiene parcela van aparte.
 //    Nada de eso se reparte para que «cuadre».
 // ============================================================
-import { sumarDinero, repartirDinero, sumarDias, unico } from "./calculos.js";
+import { sumarDias, unico } from "./calculos.js";
 
 const LEJOS = "2999-12-31";
 export function rangoDeSiembra(s) { return { ini: s.fechaSiembra || "0000-01-01", fin: s.fechaCosechaReal || s.fechaCosechaEstimada || LEJOS }; }
@@ -55,39 +55,6 @@ export function historialDeParcela(siembras = [], parcelaId) {
     else if (b.ini > a.fin && a.fin !== LEJOS) huecos.push({ desde: a.fin, hasta: b.ini });
   }
   return { ciclos, traslapes, huecos };
-}
-
-// El resultado por cultivo, por FECHA. `registros`: [{ tipo: "costo"|"ingreso", monto, fecha, parcelaId, siembraId?, bodegaDe?, general?, que? }]
-// Devuelve cada cultivo con lo suyo, y aparte lo que no es de ningún cultivo. Todo suma exacto lo que entró.
-export function resultadoPorCultivo(registros = [], siembras = []) {
-  const por = new Map(), nuevo = (cultivo) => ({ cultivo, costo: 0, enParcelas: 0, enBodega: 0, ingresos: 0, parcelas: new Set(), ciclos: new Set(), n: 0 });
-  const de = (c) => { if (!por.has(c)) por.set(c, nuevo(c)); return por.get(c); };
-  const sinCiclo = { costo: 0, ingresos: 0, n: 0, parcelas: new Map() }, general = { costo: 0, n: 0 }, sinParcela = { costo: 0, ingresos: 0, n: 0 };
-  let costo = 0, ingresos = 0;
-  for (const r of registros) {
-    const m = Number(r.monto) || 0; if (!m) continue;
-    const esIngreso = r.tipo === "ingreso"; if (esIngreso) ingresos = sumarDinero([ingresos, m]); else costo = sumarDinero([costo, m]);
-    const suma = (x, campo) => { x[campo] = sumarDinero([x[campo], m]); };
-    if (r.general) { suma(general, "costo"); general.n++; continue; }
-    if (r.bodegaDe) { const x = de(r.bodegaDe); suma(x, esIngreso ? "ingresos" : "costo"); if (!esIngreso) suma(x, "enBodega"); x.n++; continue; }
-    if (!r.parcelaId) { suma(sinParcela, esIngreso ? "ingresos" : "costo"); sinParcela.n++; continue; }
-    const partes = partesDe(r, siembras);
-    if (partes.length === 0) {
-      suma(sinCiclo, esIngreso ? "ingresos" : "costo"); sinCiclo.n++;
-      const p = sinCiclo.parcelas.get(r.parcelaId) || { parcelaId: r.parcelaId, monto: 0, n: 0, desde: r.fecha || "", hasta: r.fecha || "" };
-      p.monto = sumarDinero([p.monto, m]); p.n++; if (r.fecha && (!p.desde || r.fecha < p.desde)) p.desde = r.fecha; if (r.fecha && r.fecha > p.hasta) p.hasta = r.fecha; sinCiclo.parcelas.set(r.parcelaId, p);
-      continue;
-    }
-    // Varias a la vez: se reparte en centavos enteros y el sobrante va a la última parte, para que la suma sea exacta.
-    const montos = partes.length === 1 ? [m] : repartirDinero(m, partes.map(p => p.parte));
-    partes.forEach((p, i) => { const x = de(p.siembra.cultivoNombre || "(sin nombre)"), v = montos[i];
-      x[esIngreso ? "ingresos" : "costo"] = sumarDinero([x[esIngreso ? "ingresos" : "costo"], v]); if (!esIngreso) x.enParcelas = sumarDinero([x.enParcelas, v]);
-      x.parcelas.add(r.parcelaId); x.ciclos.add(p.siembra.id); x.n++; });
-  }
-  const cultivos = [...por.values()].map(x => ({ ...x, parcelas: [...x.parcelas], ciclos: [...x.ciclos], utilidad: sumarDinero([x.ingresos, -x.costo]) })).sort((a, b) => b.costo - a.costo || a.cultivo.localeCompare(b.cultivo));
-  const repartido = sumarDinero(cultivos.map(x => x.costo));
-  return { cultivos, sinCiclo: { ...sinCiclo, parcelas: [...sinCiclo.parcelas.values()] }, general, sinParcela, costo, ingresos,
-    cuadra: sumarDinero([repartido, sinCiclo.costo, general.costo, sinParcela.costo]) === costo };
 }
 
 // LA COSECHA POR TEMPORADA (defecto 39). La cosecha de una parcela es un solo registro para siempre; el costo por kilo,

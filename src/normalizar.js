@@ -23,6 +23,7 @@ import { bonosDe, renglonesDeBonos } from "./bonos.js";
 import { cajaDeLaRaya, loDichoDeLaCaja } from "./cajaRaya.js";
 import { dineroConLaBodega } from "./bodegaYRancho.js";
 import { ingresosContables, egresosContables } from "./dineroMovido.js";
+import { siembrasAlDia, siembrasQueFaltan } from "./siembras.js";
 import { salidasDe } from "./salidas.js";
 import { T_BAJA, T_PAGO_BAJA, bajasDe, pagosDeBaja, renglonesDeBajas } from "./bajas.js";
 import { fechaLocal, vivos, calcularCostoManoObra, sueldoVigente, juntarLotes } from "./calculos.js";
@@ -174,9 +175,14 @@ export function normalizeData(d) {
   // entre los días de esa persona y cada día va a su parcela (y así a su ciclo), a la bodega de su cultivo o a general. Lo
   // que no se puede ubicar queda sin parcela, a la vista. Sin trabajadorId: es costo, no un día por pagar. El día de
   // una persona que la app ya trae no se cuenta otra vez (persona por persona, no todo el rancho de un jalón).
+  // Primero, cómo va cada siembra que salió de la raya (src/siembras.js): el ajo recién sembrado sigue en la tierra, y lo que
+  // se le trabaje es suyo aunque la hoja no escriba el cultivo.
+  fix.siembras = siembrasAlDia(fix.siembras || [], { hoy: today() });
   const __hist = renglonesDelHistorico(fix.eventos, CLASES_DE_COSTO_RAYA);
   fix.costoRaya = __hist.length ? costoDeLaRaya({ historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: ausenciasDe(fix.eventos) }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos) }) : null;
   if (fix.costoRaya) fix.actividadesContables = fix.actividadesContables.concat(fix.costoRaya.actividades);
+  // Lo que la raya dice que está sembrado y nadie ha dado de alta: Parcelas lo ofrece de un toque.
+  fix.siembrasPorDar = fix.costoRaya ? siembrasQueFaltan(fix.costoRaya.ciclos, fix.siembras, { hoy: today() }) : [];
   // LO QUE SE VENDIÓ Y LO QUE SE GASTÓ, UNA SOLA LISTA (Luis, 23 dic; src/dineroMovido.js). `ingresos` y `egresos` son lo
   // CAPTURADO (lo que se enseña para corregir o cancelar); estas dos son lo que CUENTA: además, las ventas por báscula, lo que
   // la bodega tomó del rancho y lo chico que se pagó de la caja de la raya. Toda cuenta de resultado lee éstas.

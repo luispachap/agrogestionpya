@@ -21,14 +21,16 @@
 // día que Pagos al personal deba pagar (ese dinero ya se entregó). No se guardan: se calculan cada vez.
 // ============================================================
 
+import { recordar } from "./recordar.js";
 import { repartirDinero, sumarDinero } from "./calculos.js";
 import { canonica, normalizarClave, entradaEn } from "./claves.js";
 import { nombreDelCatalogo } from "./actividades.js";
 import { cultivoEn } from "./ciclos.js";
+import { momentoDe, esAjo } from "./cicloAgricola.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { actividadDeTexto, ausenciaDeTexto, cultivoEnTexto, cultivoParecido, lugarEnTexto } from "./textoDeRaya.js";
 
-const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+const plano = recordar((v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim());
 
 // Qué fue cada día escrito.
 // «ISN» es «SIN» con dos letras volteadas (Luis, 18 dic; en la raya va entre dos «SIN» de la misma persona).
@@ -434,7 +436,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     }
   }
   const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
-  return { actividades, noContado, entregas, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
+  return { actividades, noContado, entregas, ciclos: deLaRaya, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
 }
 export function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""); }
 function destinoDe(d, ctx) {
@@ -514,7 +516,11 @@ export function manoDeObraDeLaApp({ actividades = [], partes = [], ausencias = [
    fechas (primer y último día escrito; dos tramos si pasaron más de 45 días sin nada) y una persona lo da de alta en el
    Calendario. No se inventa la siembra ni la cosecha: son los días en que se trabajó ese cultivo ahí. */
 export function ciclosDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), separacion = 45 } = {}) {
-  const m = new Map();
+  const m = new Map(), dias = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
+  // Qué fue ese trabajo: sembrar o cosechar. Se guarda por lo escrito: son miles de renglones y pocas frases distintas.
+  const leidas = new Map(), leer = (h, texto, cultivo) => { const k = `${h.actividad || ""}|${texto}|${cultivo}`; let x = leidas.get(k);
+    if (!x) { const act = nombreDelDia(h, undefined, catalogo, h.fecha); x = { siembra: ES_SEMBRAR.test(llano(act)), cosecha: ["cosecha", "postcosecha"].includes(momentoDe({ tipo: act }, cultivo).momento) }; leidas.set(k, x); }
+    return x; };
   for (const h of historico) {
     if (h.clase !== "raya" || !h.fecha || claseDeDia(h) !== "trabajo") continue;
     // También lo escrito a mano: «PONE HILO NARA 1 CHI» dice lugar (Naranjo 1) y cultivo (chile).
@@ -522,15 +528,31 @@ export function ciclosDeLaRaya({ historico = [], catalogo = new Map(), ligas = n
     const escrito = lugarDe(h) || (texto ? lugarEnTexto(texto, catalogo, ligas) : ""), lugar = escrito ? canonica(escrito, catalogo) : "";
     const cultivo = cultivoConCatalogo(h.cultivoEscrito || "", catalogo) || (texto ? nombreDeCultivo(cultivoEnTexto(texto, catalogo)) : "");
     if (!lugar || !cultivo || lugar === "BOD" || lugar === "GEN") continue;
-    const k = `${lugar}|${cultivo}`; if (!m.has(k)) m.set(k, []); m.get(k).push(h.fecha);
+    const k = `${lugar}|${cultivo}`; if (!m.has(k)) m.set(k, new Map());
+    // Si se sembró o se cosechó: de ahí sale si ese cultivo sigue en la tierra (src/siembras.js).
+    const l = leer(h, texto, cultivo), x = m.get(k).get(h.fecha);
+    m.get(k).set(h.fecha, { siembra: !!x?.siembra || l.siembra, cosecha: !!x?.cosecha || l.cosecha });
   }
   const salen = [];
-  for (const [k, fechas] of m) {
-    const [lugar, cultivo] = k.split("|"), f = [...new Set(fechas)].sort(), liga = ligas.get(lugar);
-    let ini = f[0], prev = f[0], n = 1;
-    const cierra = (fin) => salen.push({ lugar, cultivo, desde: ini, hasta: fin, dias: n, parcelaId: liga?.tipo === "parcela" ? liga.parcelaId : null, ...(liga?.tipo === "grupo" ? { parcelaIds: liga.parcelaIds || [] } : {}) });
-    for (const x of f.slice(1)) { if ((Date.parse(x) - Date.parse(prev)) / 864e5 > separacion) { cierra(prev); ini = x; n = 0; } prev = x; n++; }
-    cierra(prev);
+  for (const [k, porDia] of m) {
+    const [lugar, cultivo] = k.split("|"), liga = ligas.get(lugar), tramos = []; let t = [];
+    for (const f of [...porDia.keys()].sort()) { if (t.length && dias(t[t.length - 1], f) > separacion) { tramos.push(t); t = []; } t.push(f); }
+    tramos.push(t);
+    for (const f of tramos.flatMap(x => (esAjo(cultivo) ? partirPorCicloDeAjo(x) : [x]))) salen.push({ lugar, cultivo, desde: f[0], hasta: f[f.length - 1], dias: f.length, siembra: f.some(x => porDia.get(x).siembra), cosecho: f.some(x => porDia.get(x).cosecha),
+      parcelaId: liga?.tipo === "parcela" ? liga.parcelaId : null, ...(liga?.tipo === "grupo" ? { parcelaIds: liga.parcelaIds || [] } : {}) });
   }
-  return salen.filter(c => c.dias >= 3).sort((a, b) => a.lugar.localeCompare(b.lugar, "es", { numeric: true }) || a.desde.localeCompare(b.desde));
+  // Uno o dos días sueltos no son un ciclo (alguien que pasó por ahí), salvo que lo que se hizo fue sembrar.
+  return salen.filter(c => c.dias >= 3 || c.siembra).sort((a, b) => a.lugar.localeCompare(b.lugar, "es", { numeric: true }) || a.desde.localeCompare(b.desde));
+}
+const ES_SEMBRAR = /^(siembra|sembra|plantar|trasplant)/, llano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+// Una parcela con ajo todo el año (se cosecha en junio y en julio ya se prepara para el otro) son DOS ciclos: se parte en el
+// hueco más grande entre la cosecha y la siembra. Juntos daban un solo ajo de doce meses y el nuevo no existía.
+function partirPorCicloDeAjo(f) {
+  for (let y = Number(f[0].slice(0, 4)); y <= Number(f[f.length - 1].slice(0, 4)); y++) {
+    if (!(f[0] < `${y}-05-01` && f[f.length - 1] > `${y}-08-31`)) continue;
+    let corte = 0, hueco = 0;
+    for (let i = 1; i < f.length; i++) { const d = (Date.parse(f[i]) - Date.parse(f[i - 1])) / 864e5; if (f[i] >= `${y}-05-01` && f[i - 1] <= `${y}-09-15` && d > hueco) { hueco = d; corte = i; } }
+    if (corte) return [f.slice(0, corte), ...partirPorCicloDeAjo(f.slice(corte))];
+  }
+  return [f];
 }

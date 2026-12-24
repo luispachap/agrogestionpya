@@ -5,6 +5,7 @@ import { enUso } from "../facilidad.js";
 import { useState } from "react";
 import { cosechaPorTemporada, siembraNueva } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
+import { estadoDeSiembra } from "../siembras.js";
 import { fmtN, sumarDias, totalCosecha, usoDeSiembra } from "../calculos";
 import { today, nombreSiembra, rangoSiembra, etapaActual, progresoSiembra, siembraEnFecha, EditorRegistro, ReportarAvanceModal } from "../piezas.jsx";
 
@@ -106,9 +107,10 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
           <div className="card">
             <div className="flex-b mb-2">
               <div className="font-syne font-bold" style={{ fontSize: 16 }}>{cultivo?.emoji} {si.cultivoNombre}</div>
-              <span className={`badge badge-${si.estado === "activa" ? "green" : si.estado === "planeada" ? "blue" : "gray"}`}>{si.estado}</span>
+              <span className={`badge badge-${si.estado === "activa" ? "green" : si.estado === "planeada" ? "blue" : "gray"}`}>{estadoDeSiembra(si)}</span>
             </div>
             <div className="text-sm text-muted mb-2">{data.parcelas.find(p => p.id === si.parcelaId)?.nombre}</div>
+            {si._segunRaya && <div className="text-xs mb-2" style={{ color: "var(--gold)" }} aria-label="De dónde salió esta siembra">{si.estado === "activa" ? "Lo dice la raya: se ha trabajado aquí y su ciclo no ha terminado, así que sigue en la tierra." : "Lo dice la raya."} Las fechas son de trabajo, no de siembra ni de cosecha. Si no es así, corrígelo aquí y vale lo que tú digas.</div>}
             <div className="confirm-row"><span className="cr-label">Siembra</span><span className="cr-val">{si.fechaSiembra}</span></div>
             <div className="confirm-row"><span className="cr-label">Cosecha estimada</span><span className="cr-val">{si.fechaCosechaEstimada || "—"}</span></div>
             {si.fechaCosechaReal && <div className="confirm-row"><span className="cr-label">Cosecha real</span><span className="cr-val">{si.fechaCosechaReal}</span></div>}
@@ -185,8 +187,9 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
               upd("siembras", { ...si, estado: "finalizada", fechaCosechaReal: f }); setDetalleSiembra(null);
             }}><Ic e="🌾" /> Marcar como cosechada</button>
           )}
-          {si.estado === "finalizada" && (
-            <button className="btn btn-outline" onClick={() => upd("siembras", { ...si, estado: "activa" })}>Reactivar siembra</button>
+          {/* «finalizada» la pone este botón y «cosechada» la raya: es lo mismo dicho de dos modos, y las dos se pueden reactivar. */}
+          {["finalizada", "cosechada"].includes(si.estado) && (
+            <button className="btn btn-outline" onClick={() => upd("siembras", { ...si, estado: "activa", ...(si.estado === "cosechada" ? { fechaCosechaReal: "" } : {}) })}>Reactivar siembra</button>
           )}
           <button className="btn btn-outline mt-2" onClick={() => setEditSiembra(si)}><Ic e="✏️" /> Editar datos de la siembra</button>
           {(esAdmin || esMia(si))
@@ -195,7 +198,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
         </div>
         {editSiembra && (
           <EditorRegistro
-            seccion="siembras" registro={editSiembra} titulo={nombreSiembra(editSiembra)} upd={upd}
+            seccion="siembras" registro={editSiembra.estado === "cosechada" ? { ...editSiembra, estado: "finalizada" } : editSiembra} titulo={nombreSiembra(editSiembra)} upd={upd}
             campos={[
               ["cultivoNombre", "Nombre del cultivo", "text"],
               ["fechaSiembra", "Fecha de siembra", "date"],
@@ -204,7 +207,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
               ...(esAdmin ? [["presupuesto", "Presupuesto del ciclo", "number"]] : []),
               // La superficie reparte el costo cuando dos temporadas comparten la parcela: tiene que poderse corregir.
               ["superficie", "Superficie (ha)", "number"],
-              ["estado", "Estado", "select", [{ v: "activa", l: "Activa" }, { v: "finalizada", l: "Finalizada" }, { v: "planeada", l: "Planeada" }]],
+              ["estado", "Estado", "select", [{ v: "activa", l: "En la tierra" }, { v: "finalizada", l: "Cosechada" }, { v: "planeada", l: "Planeada" }]],
               ["notas", "Notas", "textarea"],
             ]}
             onClose={() => setEditSiembra(null)}
@@ -331,7 +334,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
                       const fs = `${anio}-${String(celda.mes + 1).padStart(2, "0")}-01`;
                       const fc = cosechaEstimada(fs, celdaForm.cultivoId);
                       const cul = (data.cultivos || []).find(c => c.id === celdaForm.cultivoId);
-                      return `Se nombrará "${cul?.nombre} ${fc ? fc.slice(0, 4) : ""}" · cosecha estimada ${fc}`;
+                      return `Se nombrará "${nombreSiembra({ cultivoNombre: cul?.nombre, fechaSiembra: fs, fechaCosechaEstimada: fc })}" · cosecha estimada ${fc}`;
                     })()}
                   </div>
                 </div>

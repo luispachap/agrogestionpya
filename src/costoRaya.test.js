@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { costoDeLaRaya, cultivoConCatalogo, importeDelDia, trabajoGeneralDe, ciclosDeLaRaya, claseDeDia, cultivoDeRaya, manoDeObraDeLaApp, ligarPersonaDeRaya, personasDeRayaLigadas, quienPodriaSer, altaDeQuienYaNoTrabaja } from "./costoRaya.js";
 import { catalogoDeClaves, aprenderClave } from "./claves.js";
-import { resultadoPorCultivo } from "./ciclos.js";
+import { cultivoEn } from "./ciclos.js";
 import { sumarDinero } from "./calculos.js";
 
 // Nombres e importes inventados.
@@ -42,9 +42,8 @@ test("el_costo_de_la_raya_cae_en_el_ciclo_que_la_parcela_tenia_ese_dia_y_no_se_m
   const h = [pago(5, 300), dia(5, "2026-03-02", "A16 RA4 AJOS"), dia(5, "2026-07-06", "A16 RA4 CHILES"), dia(5, "2026-06-25", "A16 RA4 NADA")];
   const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
   const siembras = [{ id: "s1", parcelaId: "p4", cultivoNombre: "Ajo", fechaSiembra: "2025-10-01", fechaCosechaReal: "2026-06-15" }, { id: "s2", parcelaId: "p4", cultivoNombre: "Chile", fechaSiembra: "2026-07-01" }];
-  const R = resultadoPorCultivo(r.actividades.map(a => ({ tipo: "costo", monto: a.costoTotal, fecha: a.fecha, parcelaId: a.parcelaId })), siembras);
-  const de = (c) => R.cultivos.find(x => x.cultivo === c)?.costo || 0;
-  assert.deepEqual([de("Ajo"), de("Chile"), R.sinCiclo.costo], [100, 100, 100]);
+  const de = (c) => r.actividades.filter(a => (cultivoEn(siembras, a.parcelaId, a.fecha).cultivo || "sin ciclo") === c).reduce((t, a) => t + a.costoTotal, 0);
+  assert.deepEqual([de("Ajo"), de("Chile"), de("sin ciclo")], [100, 100, 100]);
 });
 
 // 22 dic: antes, con que UNA persona tuviera un día en la app, la raya de TODOS dejaba de contar desde esa fecha.

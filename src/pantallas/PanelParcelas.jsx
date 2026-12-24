@@ -3,7 +3,9 @@
 import { avisar, preguntar } from "../avisar.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmtN, estaCritico } from "../calculos";
+import { fmtN, estaCritico, periodoCorto } from "../calculos";
+import { cultivoDelCatalogo } from "../acomodoRaya.js";
+import { siembraDeRaya } from "../siembras.js";
 import { PANTALLAS_DE } from "../menu.js";
 import PanelOperacion from "./PanelOperacion.jsx";
 import { loQuePaso, cabezaDeParcela, cuantosPorClase, CLASES } from "../laParcela.js";
@@ -203,6 +205,10 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
     );
   }
 
+  // Lo que la raya trae sembrado y nadie ha dado de alta (`data.siembrasPorDar`, src/siembras.js): se ofrece; lo confirma una persona.
+  const deLaRaya = (id) => (data.siembrasPorDar || []).find(c => c.parcelaId === id && cultivoDelCatalogo(c.cultivo, data.cultivos || []));
+  const darDeAlta = (p, c) => { const s = siembraDeRaya(c, cultivoDelCatalogo(c.cultivo, data.cultivos || []), { hoy: today(), quien: { id: session.id, nombre: session.nombre || "", rol: session.role } }); add("siembras", s); avisar(`${nombreSiembra(s)} en ${p.nombre}: dada de alta. Si las fechas no son ésas, se corrigen en el Calendario.`); };
+
   // Vista general: todas las parcelas con su estado
   // Las que ya no se trabajan siguen aquí (su historia no se pierde), al final y dicho.
   const parcelasConSiembra = [...data.parcelas].sort((a, b) => (a.activo === false) - (b.activo === false)).map(p0 => {
@@ -235,6 +241,10 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
                 <span className="badge badge-gray">Sin siembra activa</span>
               </div>
               {/* A quien no tiene el Calendario (el agrónomo, Dirección) no se le manda a una pantalla que no puede abrir. */}
+              {puedeDecirlo && add && deLaRaya(p.id) ? <div className="text-xs mt-2" aria-label={`Lo que dice la raya de ${p.nombre}`} style={{ color: "var(--gold)" }}>
+                La raya dice que aquí hay {deLaRaya(p.id).cultivo}: {deLaRaya(p.id).siembra ? "se sembró y " : ""}se trabajó {periodoCorto(deLaRaya(p.id).desde, deLaRaya(p.id).hasta)}.
+                <button className="btn btn-outline btn-sm" style={{ display: "block", marginTop: 6 }} onClick={() => darDeAlta(p, deLaRaya(p.id))}>Sí, dar de alta la siembra</button>
+              </div> : null}
               <div className="text-xs text-muted mt-2">{puedeCalendario && onNav ? <>Falta decir qué hay sembrado aquí. <button className="acc-link" style={{ padding: 0 }} onClick={() => onNav("calendario")}>Decirlo en el Calendario</button></> : "Falta decir qué hay sembrado aquí: lo registra un administrador en el Calendario."}</div>
             </div>
           );
@@ -305,7 +315,7 @@ function BitacoraParcela({ data, add, del, parcelaId, session, onClose, embedded
 
   const guardar = () => {
     if (!form.texto.trim()) { avisar("Escribe la nota."); return; }
-    const siembra = (data.siembras || []).find(s => s.parcelaId === parcelaId && s.estado !== "cosechada");
+    const siembra = siembraActiva(data, parcelaId);   // la que sigue en la tierra o la que cubre hoy (antes tomaba cualquiera que no fuera «cosechada»)
     add("bitacora", {
       parcelaId,
       tipo: form.tipo,

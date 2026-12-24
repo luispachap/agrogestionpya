@@ -6,7 +6,8 @@ import { cerrarMes, reabrirMes, estadoDeMes, ajustesPosteriores } from "../cierr
 import { conciliarMes } from "../conciliacion.js";
 import { historialDeParcela } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDinero, sumarDias } from "../calculos";
+import { fmt, fmtN, sumarDinero, sumarDias, periodoCorto } from "../calculos";
+import { estadoDeSiembra } from "../siembras.js";
 import { costoDe, today, nombreSiembra, anioSiembra, siembraActiva, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, useRenglonesConCiclo, BotonPdf, HojaPdf } from "../piezas.jsx";
 import { hojaDelCierre } from "../reportesPdf.js";
 import { armarReporte, hojaDelDiseno, opcionesDe, DIMENSIONES, DETALLES, CONCEPTOS, EXTRAS, renglonEnPalabras, PERIODOS, periodoDe, DISENO_INICIAL } from "../disenador.js";
@@ -588,8 +589,8 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
                   </div>
                   {(() => { const h = historialDeParcela(data.siembras || [], p.id), otros = h.traslapes.filter(t => t.otroCultivo);
                     return (h.huecos.length || otros.length) ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 6 }}>
-                      {h.huecos.map(x => `Del ${x.desde} al ${x.hasta} no tuvo ciclo: lo que se trabaje o gaste en esas fechas no se le carga a ningún cultivo.`).join(" ")}
-                      {otros.map(t => ` Del ${t.desde} al ${t.hasta} tuvo dos cultivos a la vez: lo que no se marque de cuál es se reparte entre los dos.`).join("")}</div> : null; })()}
+                      {h.huecos.length > 0 && `Sin ciclo ${h.huecos.map(x => periodoCorto(x.desde, x.hasta)).join("; ")}: lo que se trabaje o gaste en esas fechas no se le carga a ningún cultivo.`}
+                      {otros.length > 0 && ` Dos cultivos a la vez ${otros.map(t => periodoCorto(t.desde, t.hasta)).join("; ")}: lo que no se marque de cuál es se reparte entre los dos.`}</div> : null; })()}
                   {semb.map(s => {
                     const r = reporteSiembra(data, s.id);
                     const esActiva = s.id === activa?.id;
@@ -598,7 +599,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
                         <div className="li-icon"><Ic e={(data.cultivos || []).find(c => c.id === s.cultivoId)?.emoji || "🌱"} /></div>
                         <div className="li-body">
                           <div className="li-title">{nombreSiembra(s)} {esActiva && <span className="badge badge-green" style={{ marginLeft: 4 }}>actual</span>}</div>
-                          <div className="li-sub">Costo directo {fmt(r.total)} · {s.estado}</div>
+                          <div className="li-sub">Costo directo {fmt(r.total)} · {estadoDeSiembra(s)}</div>
                         </div>
                         <div className="li-right">
                           <div className="li-val" style={{ color: r.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(r.utilidad)}</div>

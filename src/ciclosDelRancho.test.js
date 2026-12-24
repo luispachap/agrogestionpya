@@ -111,3 +111,9 @@ test("los_almacigos_abren_la_temporada_del_chile", () => {
   const R = ciclosDelRancho(registrosDe({ actividadesContables: [ch("a", "2026-01-20", "Empaque", 10), ch("b", "2026-02-10", "Almácigos", 20), ch("c", "2026-04-10", "Plantar", 30)] }), { siembras: [] });
   assert.deepEqual(R.ciclos.map(c => [c.nombre, c.costo]), [["Chile 2026", 50], ["Chile 2025", 10]]);
 });
+
+test("tres_cultivos_a_la_vez_en_una_parcela_reparten_un_costo_en_centavos_exactos", () => {
+  const siembras = ["Avena", "Frijol", "Maíz"].map((c, i) => ({ id: `m${i}`, parcelaId: "p5", cultivoNombre: c, fechaSiembra: "2025-01-01", fechaCosechaEstimada: "2025-12-31" }));
+  const R = ciclosDelRancho(registrosDe({ actividades: [{ id: "x", fecha: "2025-02-01", parcelaId: "p5", tipo: "Riego", costoMO: 100 }] }), { siembras });
+  assert.deepEqual(R.ciclos.map(c => c.costo).sort(), [33.33, 33.33, 33.34]); assert.equal(R.cuadra, true); assert.equal(R.costo, 100);
+});

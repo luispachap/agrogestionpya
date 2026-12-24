@@ -2,10 +2,11 @@
 // rayas importadas llegue a su parcela y a su ciclo: qué parcela es cada lugar, qué ciclos hubo y quién es cada persona.
 // La cuenta la hace src/costoRaya.js (en normalizeData); aquí sólo se enseña y se contesta.
 import { useMemo, useState } from "react";
-import { fmt, unico, sumarDinero, revisarParcela } from "../calculos.js";
+import { fmt, unico, sumarDinero, revisarParcela, periodoCorto } from "../calculos.js";
+import { today } from "../inicial.js";
 import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcelas } from "../claves.js";
 import { ciclosDeLaRaya, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer, dispersionesDeRaya, decirDispersionDeRaya, leerDispersionesPegadas } from "../costoRaya.js";
-import { siembraNueva } from "../ciclos.js";
+import { siembraDeRaya, mismoCiclo, nombreSiembra, sigueEnLaTierra } from "../siembras.js";
 import { listasDeNomina } from "../listaNomina.js";
 import { avisar } from "../avisar.js";
 import { acomodoDeLaRaya, resumenDelAcomodo, dichoDelAcomodo } from "../acomodoRaya.js";
@@ -85,14 +86,14 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
   const ciclos = useMemo(() => ciclosDeLaRaya({ historico, catalogo, ligas }), [historico, catalogo, ligas]);
   // El cultivo del catálogo: igual de nombre, o el ÚNICO que empieza así («Chile» con «Chile de árbol» y «Chile mirasol» no se escoge).
   const cultivoDe = (nombre) => { const cs = data.cultivos || [], n = plano(nombre); const igual = cs.find(c => plano(c.nombre) === n); if (igual) return igual; const empiezan = cs.filter(c => plano(c.nombre).startsWith(n)); return empiezan.length === 1 ? empiezan[0] : null; };
-  const yaHayCiclo = (c) => (data.siembras || []).some(s => !s.cancelado && s.parcelaId === c.parcelaId && plano(s.cultivoNombre) === plano(c.cultivo) && s.fechaSiembra <= c.hasta && (s.fechaCosechaReal || s.fechaCosechaEstimada || "9999") >= c.desde);
+  const yaHayCiclo = (c) => (data.siembras || []).some(s => !s.cancelado && s.estado !== "cancelada" && s.parcelaId === c.parcelaId && mismoCiclo(s, c));
   const darDeAlta = (c) => {
     const cu = cultivoDe(c.cultivo);
     if (!cu) return avisar(`No sé cuál cultivo del catálogo es «${c.cultivo}» (no hay, o hay varios que empiezan así): dalo de alta en el Calendario escogiéndolo tú.`);
-    add("siembras", { ...siembraDeRaya(c, cu) });
-    avisar(`Ciclo de ${cu.nombre} en ${parcelas.find(p => p.id === c.parcelaId)?.nombre || c.lugar} dado de alta del ${c.desde} al ${c.hasta}.`);
+    const nueva = siembraDeRaya(c, cu, { quien: sello().quien, hoy: today() });
+    add("siembras", nueva);
+    avisar(`${nombreSiembra(nueva)} en ${parcelas.find(p => p.id === c.parcelaId)?.nombre || c.lugar}: dado de alta ${periodoCorto(c.desde, c.hasta)}${nueva.estado === "activa" ? ", y sigue en la tierra" : ""}.`);
   };
-  const siembraDeRaya = (c, cu) => ({ ...siembraNueva({ parcelaId: c.parcelaId, cultivo: cu, fechaSiembra: c.desde, notas: `Propuesto por la raya: se trabajó ${c.cultivo} en ${c.lugar} del ${c.desde} al ${c.hasta} (${c.dias} días escritos). Las fechas son de trabajo, no de siembra ni de cosecha: corrígelas si las sabes.`, quien: sello().quien }), fechaCosechaReal: c.hasta, estado: "cosechada", deLaRaya: { lugar: c.lugar, desde: c.desde, hasta: c.hasta } });
 
   const ligadas = useMemo(() => personasDeRayaLigadas(data.eventos), [data.eventos]);
   const personas = useMemo(() => {
@@ -226,7 +227,7 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef }) {
         <div className="text-xs text-muted" style={{ marginTop: 4 }}>Si en un lugar se escribió el mismo cultivo durante semanas, ahí hubo ese cultivo. Son los días en que se TRABAJÓ, no la siembra ni la cosecha: al darlo de alta, corrige las fechas si las sabes. Sin ciclo, el costo de esas fechas queda «sin ciclo» en su parcela.</div>
         {ciclos.map((c, i) => { const ya = c.parcelaId && yaHayCiclo(c);
           return (<div key={i} className="text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
-            <b>{c.cultivo}</b> en {c.lugar}{c.parcelaId ? ` (${parcelas.find(p => p.id === c.parcelaId)?.nombre || "?"})` : ""} · del {c.desde} al {c.hasta} · {c.dias} días escritos
+            <b>{c.cultivo}</b> en {c.lugar}{c.parcelaId ? ` (${parcelas.find(p => p.id === c.parcelaId)?.nombre || "?"})` : ""} · {periodoCorto(c.desde, c.hasta)} · {c.dias} {c.dias === 1 ? "día escrito" : "días escritos"}{sigueEnLaTierra(c, { hoy: today() }) ? <b style={{ color: "var(--safe)" }}> · sigue en la tierra</b> : null}
             <div style={{ marginTop: 4 }}>{ya ? <span className="text-xs text-muted">Ya hay un ciclo de {c.cultivo} en esas fechas.</span>
               : c.parcelaId ? <button className="btn-ghost" aria-label={`Dar de alta ${c.cultivo} en ${c.lugar} del ${c.desde}`} onClick={() => darDeAlta(c)}>Darlo de alta en el Calendario</button>
               : <span className="text-xs" style={{ color: "var(--gold)" }}>Primero di qué parcela es {c.lugar}.</span>}</div>

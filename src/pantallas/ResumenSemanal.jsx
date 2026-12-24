@@ -2,10 +2,9 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { registrosVivos } from "../calculos.js";
 import { useMemo } from "react";
-import { resultadoPorCultivo } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDinero, sumarDias, delRancho, estaCritico } from "../calculos";
-import { costoDe, ingresosDe, vendidoDe, gastadoDe, dineroDe, today, costoActividad, GraficaBarras } from "../piezas.jsx";
+import { fmt, fmtN, sumarDinero, sumarDias, delRancho, estaCritico, periodoCorto } from "../calculos";
+import { costoDe, ingresosDe, vendidoDe, gastadoDe, dineroDe, today, GraficaBarras, useCiclosDelRancho } from "../piezas.jsx";
 
 // Barras dobles por categoría (ej. ingresos vs egresos por mes).
 function GraficaBarrasPar({ items, leyendaA = "A", leyendaB = "B", colorA = "var(--safe)", colorB = "var(--red)", formato = fmt }) {
@@ -41,6 +40,7 @@ function GraficaBarrasPar({ items, leyendaA = "A", leyendaB = "B", colorA = "var
   );
 }
 function ResumenSemanal({ incrustado, data, onClose }) {
+  const R = useCiclosDelRancho(data);
   const hoyStr = today();
   // La semana son SIEMPRE 7 días. Con toISOString() encogía a 6 a partir de
   // las 6 de la tarde, porque esa función devuelve UTC y el rancho va 6 h atrás.
@@ -81,7 +81,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
         <h2>Resumen semanal</h2>
       </div>)}
       <div className={incrustado ? undefined : "section-pad"}>
-        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Del {hace7} al {hoyStr}</div>
+        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>{periodoCorto(hace7, hoyStr).replace(/^d/, "D")}</div>
 
         <div className="stat-row">
           <div className="stat-card wide">
@@ -147,19 +147,16 @@ function ResumenSemanal({ incrustado, data, onClose }) {
           );
         })()}
 
-        {/* Costo por cultivo: dónde se está yendo el dinero de trabajo */}
+        {/* Costo por cultivo: la MISMA cuenta que «Resultado por ciclo» de Finanzas (src/ciclosDelRancho.js). Aquí había otra, que
+            sólo miraba el ciclo de la parcela: el chile salía en una sexta parte y «fuera de un ciclo» era un tercio (23 dic). */}
         {(() => {
-          // El cultivo de cada trabajo es el del ciclo que tenía la parcela ESE DÍA (src/ciclos.js), como en Finanzas. Antes
-          // sólo contaba las actividades ligadas a mano a una siembra y casi todo salía «sin cultivo ligado».
-          const R = resultadoPorCultivo((data.actividadesContables || data.actividades || []).map(a => ({ tipo: "costo", monto: costoActividad(a), fecha: a.fecha, parcelaId: a.esBodega ? null : a.parcelaId, siembraId: a.siembraId,
-            bodegaDe: a.esBodega && a.cultivoBodega && a.cultivoBodega !== "__general__" ? a.cultivoBodega : null, general: !!(a.esBodega && a.cultivoBodega === "__general__") })), data.siembras || []);
-          const datos = [...R.cultivos.map(c => ({ label: c.cultivo, valor: Math.round(c.costo) })), { label: "Fuera de un ciclo", valor: Math.round(sumarDinero(R.sinCiclo.costo, R.sinParcela.costo)) }, { label: "Bodega general", valor: Math.round(R.general.costo) }]
-            .filter(d => d.valor > 0).sort((a, b) => b.valor - a.valor);
-          if (!datos.some(d => d.valor > 0) || datos.length < 2) return null;
+          const por = new Map(); for (const c of R.ciclos) por.set(c.cultivo, sumarDinero(por.get(c.cultivo) || 0, c.costo));
+          const datos = [...por].map(([label, valor]) => ({ label, valor })).concat({ label: "Sin cultivo dicho", valor: R.sinCultivo.costo }).filter(d => d.valor > 0).sort((a, b) => b.valor - a.valor);
+          if (datos.length < 2) return null;
           return (
-            <div className="card">
-              <div className="card-title">Costo de trabajo por cultivo</div>
-              <div className="text-xs text-muted mb-2">Todo lo gastado en actividades, agrupado por cultivo (histórico completo).</div>
+            <div className="card" aria-label="Costo por cultivo">
+              <div className="card-title">Costo por cultivo</div>
+              <div className="text-xs text-muted mb-2">Todo lo registrado, igual que en Finanzas → Resultados. «Sin cultivo dicho» es lo general del rancho, las ausencias pagadas y lo que nadie ha dicho de qué cultivo es.</div>
               <GraficaBarras datos={datos} formato={fmt} />
             </div>
           );

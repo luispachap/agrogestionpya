@@ -23,15 +23,18 @@
 //    duda para que lo vea una persona, no se le asigna un papel.
 // ============================================================
 
+import { recordar } from "./recordar.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 
 export const T_CLAVE = "clave_aprendida";
 export const CLASES_DE_CLAVE = { actividad: "Actividad (qué se hizo)", ubicacion: "Ubicación (dónde)", general: "General (trabajo sin rancho específico)", cultivo: "Cultivo (en qué)", nota: "Una anotación, no una clave", ignorar: "No significa nada: ignorarla" };
 
-const sinAcentos = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+const sinAcentos = recordar((s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, ""));
 
 // De como viene escrita a como se guarda. A mano, «A07» sale «Ao7», «A O7» o «A7»: es la MISMA clave. El original no se pierde.
-export function normalizarClave(texto) {
+// Se recuerda por texto; lo que devuelve no se cambia (congelado).
+export const normalizarClave = recordar((texto) => Object.freeze(leerClave(texto)));
+function leerClave(texto) {
   const original = String(texto ?? "").replace(/\s+/g, " ").trim();
   let c = sinAcentos(original).toUpperCase().replace(/[\s.\-_/]+/g, "");
   // Clave de actividad: A + uno o dos dígitos, y al menos uno tiene que ser un dígito de verdad (una «o» chica escrita

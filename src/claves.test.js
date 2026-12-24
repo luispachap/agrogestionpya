@@ -154,3 +154,7 @@ test("rancho_51_y_san_felipe_son_ubicaciones_independientes_con_su_grupo", () =>
   r = aprenderClave({ catalogo: catalogoDeClaves(ev), clave: "RA52", clase: "ubicacion", significado: "Rancho 52", grupo: "Ranchos 50s", ...sello() }); ev.push(r.evento);
   assert.equal(catalogoDeClaves(ev).get("RA52").grupo, "Ranchos 50s");
 });
+test("una_clave_ya_leida_se_recuerda_y_nadie_la_puede_cambiar_por_accidente", () => {
+  const a = normalizarClave("Ao7"); assert.equal(a.clave, "A07"); assert.equal(normalizarClave("Ao7"), a, "es la misma, no se vuelve a leer");
+  assert.throws(() => { a.clave = "OTRA"; }); assert.equal(normalizarClave("Ao7").clave, "A07"); assert.equal(normalizarClave(null).clave, ""); assert.deepEqual(["A16", "sf 4"].map(normalizarClave).map(x => x.clave), ["A16", "SF4"]);
+});
