@@ -6,6 +6,7 @@ import { manoDeObra, actividadesDeManoDeObra, unaSolaManoDeObra, ajusteVigente }
 import { renglonesDelHistorico, CLASES_DE_COSTO_RAYA, CLASES_DE_CAJA_RAYA } from "./historicoLotes.js";
 import { costoDeLaRaya, manoDeObraDeLaApp, personasDeRayaLigadas, dispersionesDeRaya } from "./costoRaya.js";
 import { dispersadoDeLaLista } from "./listaNomina.js";
+import { trabajosDichos, trabajoDichoDe } from "./trabajoDeRaya.js";
 import { catalogoDeClaves, ligasDeParcelas } from "./claves.js";
 import { costoDeCuadrillas, actividadesDeCuadrillas, unaSolaFuente } from "./eventuales.js";
 import { ajustesDeValuacion, estadoDelAlmacen, actividadesDeAlmacen, salidasParaPrediccion, conExistenciaReal } from "./movimientos.js";
@@ -181,7 +182,7 @@ export function normalizeData(d) {
   // Las vacaciones de quien tiene cuenta de prestaciones se cargan al costo conforme las genera: su día en la raya no es costo otra vez.
   const __corteP = corteDePrestaciones({ eventos: fix.eventos, actividades: fix.actividades, declarado: ajusteVigente(fix.eventos, "prest_corte").valor, hoy: today() });
   const __conCuenta = new Set([...(fix.trabajadores || []), ...(fix.encargados || [])].filter(p => { const c = condicionesDe(p); return !c.sinPrestaciones && !c.falta.length; }).map(p => p.id));
-  fix.costoRaya = __hist.length ? costoDeLaRaya({ yaGenerada: (id, fecha) => __conCuenta.has(id) && fecha >= __corteP.inicio, historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: ausenciasDe(fix.eventos) }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos) }) : null;
+  fix.costoRaya = __hist.length ? costoDeLaRaya({ yaGenerada: (id, fecha) => __conCuenta.has(id) && fecha >= __corteP.inicio, historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: ausenciasDe(fix.eventos) }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos), trabajoDicho: ((t) => (nombre, fecha, sinDias) => trabajoDichoDe(t, nombre, fecha, sinDias))(trabajosDichos(fix.eventos)) }) : null;
   if (fix.costoRaya) fix.actividadesContables = fix.actividadesContables.concat(fix.costoRaya.actividades);
   // Lo que la raya dice que está sembrado y nadie ha dado de alta: Parcelas lo ofrece de un toque.
   fix.siembrasPorDar = fix.costoRaya ? siembrasQueFaltan(fix.costoRaya.ciclos, fix.siembras, { hoy: today() }) : [];

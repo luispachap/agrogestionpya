@@ -28,6 +28,7 @@ import { nombreDelCatalogo } from "./actividades.js";
 import { cultivoEn } from "./ciclos.js";
 import { momentoDe, esAjo } from "./cicloAgricola.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
+import { destinoDicho, SIN_ACTIVIDAD } from "./trabajoDeRaya.js";
 import { actividadDeTexto, ausenciaDeTexto, cultivoEnTexto, cultivoParecido, lugarEnTexto } from "./textoDeRaya.js";
 
 const plano = recordar((v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim());
@@ -270,7 +271,7 @@ export function leerConLaSemana(dias = [], catalogo = new Map(), ligas = new Map
   return salen;
 }
 
-export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], deLaApp = [], personas: ligadas = new Map(), dispersiones = new Map(), dispersadoExacto = null, yaGenerada = null } = {}) {
+export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], deLaApp = [], personas: ligadas = new Map(), dispersiones = new Map(), dispersadoExacto = null, yaGenerada = null, trabajoDicho = null } = {}) {
   // Para los lugares escritos sin número («CARRETERA»): qué cultivo tenía cada parcela en una fecha. Primero el ciclo del
   // Calendario; si no hay, lo que la propia raya dice de esa parcela por su código con número (CA1, CA2), con un mes de margen.
   const deLaRaya = ciclosDeLaRaya({ historico, catalogo, ligas });
@@ -333,10 +334,15 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     const base = { documento: p.documento, hoja: p.hoja, renglon: p.renglon, semana: p.semana || null, nombre: p.contraparte, pagoSemana: Number(p.monto), soloEfectivo: true };
     total = sumarDinero(total, p.monto);
     const cuentan = suyos.filter(d => claseDeDia(d) !== "falta");
-    const renglon = (fecha, monto, destino, d, porque, cd = d ? claveDelDia(d, suyos, catalogo) : null) => actividades.push({
-      id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}${d?.corte ? `:${d.corte}` : ""}`, fecha, tipo: d ? nombreDelDia(d, cd, catalogo, fecha) : (porque && /aguinaldo/i.test(porque) ? "Aguinaldo" : "Pago sin días escritos"), horas: null,
+    const renglon = (fecha, monto, destino0, d, porque0, cd = d ? claveDelDia(d, suyos, catalogo) : null) => { let destino = destino0, porque = porque0, tipo = d ? nombreDelDia(d, cd, catalogo, fecha) : (porque0 && /aguinaldo/i.test(porque0) ? "Aguinaldo" : "Pago sin días escritos");
+      // Lo que la hoja no dice y una persona ya dijo (trabajoDeRaya.js): una cuadrilla, quien cobró sin días escritos, un día sin lugar.
+      const calla = tipo !== "Aguinaldo" && (!d || !!destino._sinLugar || (/·/.test(p.contraparte || "") && !destino.parcelaId && !destino._ausencia)), dicho = calla ? trabajoDicho?.(p.contraparte, fecha, !d) || null : null;
+      if (destino._sinLugar) { destino = { ...destino }; delete destino._sinLugar; }
+      if (dicho) { destino = { ...destino, _general: undefined, esBodega: undefined, cultivoBodega: undefined, ...destinoDicho(dicho, destino.cultivo || "") }; porque = undefined; if (SIN_ACTIVIDAD.has(tipo) && dicho.actividad) tipo = dicho.actividad; }
+      actividades.push({
+      id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}${d?.corte ? `:${d.corte}` : ""}`, fecha, tipo, horas: null,
       trabajadorNombre: p.contraparte, insumos: [], costoInsumos: 0, costoMaq: 0, costoMO: monto, costoTotal: monto, ...destino,
-      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", clave: d?.actividad || "", ...(cd?.corregida ? { corregida: cd.corregida } : {}), lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}), ...(destino._ausencia ? { ausencia: destino._ausencia } : {}), ...(destino._delTexto ? { delTexto: destino._delTexto } : {}), ...(!d ? { sinDias: true } : {}) } });
+      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", clave: d?.actividad || "", ...(cd?.corregida ? { corregida: cd.corregida } : {}), lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}), ...(destino._ausencia ? { ausencia: destino._ausencia } : {}), ...(destino._delTexto ? { delTexto: destino._delTexto } : {}), ...(!d ? { sinDias: true } : {}), ...(calla ? { sinLugar: true } : {}), ...(dicho ? { dicho: { id: dicho.id, quien: dicho.quien, cuando: dicho.cuando } } : {}) } }); };
     // Un renglón cuyos días dicen «PRESTAMO» es dinero prestado, no trabajo: no es costo. Uno que dice «AGUINALDO» es una
     // prestación: costo de personal, pero de ninguna parcela.
     const texto = suyos.map(d => plano(d.observacion || d.escrito?.actividad || "")).join(" ");
@@ -485,7 +491,7 @@ function destinoSinTexto(d, ctx) {
     const otros = antes && despues ? (lugarDeX(antes) === lugarDeX(despues) ? [lugarDeX(antes)] : []) : antes ? [lugarDeX(antes)] : despues ? [lugarDeX(despues)] : [];
     if (otros.length === 1) { const r = destinoSinTexto({ ...d, ubicacion: otros[0] }, { catalogo, ligas, existe, nombre, cultivoDeParcela }); if (r.destino.parcelaId) { r.destino._delTexto = { lugar: otros[0], lugarPor: "el día de antes y el de después de la misma persona" }; return r; } }
   }
-  if (!lugar) return { destino: { parcelaId: null }, porque: cultivo ? `El día no dice en qué lugar; dice ${cultivo}.` : "El día no dice en qué lugar." };
+  if (!lugar) return { destino: { parcelaId: null, _sinLugar: true, ...(cultivo ? { cultivo } : {}) }, porque: cultivo ? `El día no dice en qué lugar; dice ${cultivo}.` : "El día no dice en qué lugar." };
   if (enTexto) { const r = destinoSinTexto({ ...d, ubicacion: enTexto }, { catalogo, ligas, existe, nombre, cultivoDeParcela }); r.destino._delTexto = { lugar: enTexto }; return r; }
   if (lugar === "GEN" || e?.clase === "general") return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__" } };
   // En la bodega sin cultivo («A26 BOD D VENENOS»: limpiar la bodega de venenos) es trabajo general de la bodega.

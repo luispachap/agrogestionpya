@@ -13,15 +13,16 @@ import { esCuadrilla } from "../porPersona.js";
 import { avisar } from "../avisar.js";
 import { acomodoDeLaRaya, resumenDelAcomodo, dichoDelAcomodo, cultivoDelCiclo, cultivosPosibles } from "../acomodoRaya.js";
 import { salidasDe } from "../salidas.js";
+import { DondeTrabajaron } from "../partes/dondeTrabajaron.jsx";
 
 const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-export default function RayaAlCosto({ data, add, sello, historico, datosRef, abrePersonas = false }) {
+export default function RayaAlCosto({ data, add, upd, sello, historico, datosRef, abrePersonas = false, abreTrabajo = false }) {
   const costo = data.costoRaya, parcelas = data.parcelas || [], ranchos = data.ranchos || [], trabajadores = data.trabajadores || [];
   const catalogo = useMemo(() => catalogoDeClaves(data.eventos), [data.eventos]);
   const ligas = useMemo(() => ligasDeParcelas(data.eventos), [data.eventos]);
   const pagos = useMemo(() => historico.filter(h => h.clase === "raya_pago"), [historico]);
-  const [ver, setVer] = useState({ lugares: !abrePersonas, ciclos: false, personas: !!abrePersonas }), [buscaDicha, setBuscaDicha] = useState("");
+  const [ver, setVer] = useState({ lugares: !abrePersonas && !abreTrabajo, ciclos: false, personas: !!abrePersonas }), [buscaDicha, setBuscaDicha] = useState("");
 
   // Cada lugar que sale en la raya: cuánto se le pagó ahí, y si ya se sabe qué parcela es.
   const lugares = useMemo(() => {
@@ -190,6 +191,8 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef, abr
       <div className="text-xs text-muted" style={{ marginTop: 6 }}>Se ve en Finanzas (resultados y flujo de efectivo), en Reportes y en cada ciclo, marcado como de la raya.</div>
     </div>
 
+    <DondeTrabajaron data={data} add={add} upd={upd} sello={sello} abierta={abreTrabajo} />
+
     {(() => { const listas = listasDeNomina(data.eventos || []); if (!listas.length) return null;
       const nombreDe = new Map(trabajadores.map(t => [t.id, t.nombre]));
       return <div className="card">
@@ -243,7 +246,7 @@ export default function RayaAlCosto({ data, add, sello, historico, datosRef, abr
             </div>}
             {valor === "nueva" && !l.parcelaId && <ParcelaNueva clave={l.clave} data={data} add={add} alGuardar={(id) => { setEleccion(x => ({ ...x, [l.clave]: id })); }} />}
           </div>); })}
-        {(costo?.porLugar || []).filter(x => !lugares.some(l => l.clave === x.lugar)).map(x => (<div key={x.lugar} className="text-xs text-muted" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>{x.lugar === "(sin lugar)" ? "Días sin lugar escrito" : x.lugar}: {x.dias} días · {fmt(x.monto)} — {x.porque}</div>))}
+        {(costo?.porLugar || []).filter(x => !lugares.some(l => l.clave === x.lugar)).map(x => (<div key={x.lugar} className="text-xs text-muted" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>{x.lugar === "(sin lugar)" ? "Días sin lugar escrito" : x.lugar}: {x.dias} días · {fmt(x.monto)} — {x.lugar === "(sin lugar)" ? "lo que fue trabajo se dice arriba, en «¿Dónde trabajaron?»; lo demás son vacaciones, incapacidades o el aguinaldo" : x.porque}</div>))}
       </>}
     </div>
 

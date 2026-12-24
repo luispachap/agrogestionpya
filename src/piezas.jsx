@@ -1046,7 +1046,7 @@ export function LoQueFaltaExplicar({ data, onIr }) {
     <div className="card" ref={tarjeta.ref} aria-label="Lo que falta explicar">
       <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}><Ic e="🔍" /> Lo que falta explicar</span>{tarjeta.boton}</div>
       <div className="text-xs text-muted" style={{ margin: "4px 0 6px" }}>Falta información, no necesariamente dinero. Toca para ir a donde se resuelve.</div>
-      {lista.map(x => <button key={x.id} className="acc-link" style={{ display: "flex", justifyContent: "space-between", width: "100%", padding: "6px 0", borderTop: "1px solid var(--border)", textAlign: "left", gap: 8, minHeight: 40 }} onClick={() => onIr?.(x.donde)}>
+      {lista.map(x => <button key={x.id} className="acc-link" style={{ display: "flex", justifyContent: "space-between", width: "100%", padding: "6px 0", borderTop: "1px solid var(--border)", textAlign: "left", gap: 8, minHeight: 40 }} onClick={() => onIr?.(x.donde, x.param)}>
         <span className="text-sm">{x.que}<div className="text-xs text-muted">{x.dondeDice}</div></span>
         <span className="text-sm" style={{ flex: "0 0 auto", textAlign: "right" }}>{x.cuantas ? <b>{x.cuantas}</b> : x.horas ? <b>{x.horas} h</b> : null}{x.monto ? <div className="text-xs text-muted">{fmt(x.monto)}</div> : null}</span>
       </button>)}

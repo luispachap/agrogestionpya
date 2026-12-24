@@ -312,3 +312,12 @@ se rompe y el estado no entra. La aritmética atrapa lo que el ojo no.
 - Lo que decide si un PDF es legible **no es cuántos renglones trae** sino si se
   encuentran las columnas: un estado de un mes flojo trae cinco movimientos y es
   perfectamente bueno.
+- **¿DÓNDE TRABAJARON? (`src/trabajoDeRaya.js`, `partes/dondeTrabajaron.jsx`; Luis, 24 dic: «¿qué es lo que dice cuadrilla?»).** Lo pagado
+  en la raya que la hoja no dice qué se hizo ni en dónde: una cuadrilla («CUADRILLA 9X350»: cuántos y a cuánto; «158X35»: piezas), quien
+  cobró sin sus días escritos, un día sin lugar. Contaba en el costo del rancho y no llegaba a ningún cultivo. Una persona lo dice
+  (`trabajo_de_raya`: de quién, de qué día a qué día, qué hicieron y dónde) y `costoDeLaRaya` lo acomoda; **no cambia un peso**. Reglas:
+  sólo llena lo que la hoja NO dice (un lugar escrito que falta ligar se contesta en «¿Qué parcela es cada lugar?», y la actividad
+  escrita se queda); lo de una cuadrilla se lleva a su supervisor y su flete; sin nombre son los que no traen sus días; vale lo último
+  y se puede quitar. Se PROPONE lo que más se hizo esa semana, con cuántos días; nunca se escoge solo. Sale en «Lo que falta explicar» del
+  inicio y se puede meter con un paquete (`trabajo de la raya`). Si la hoja escribió el cultivo y no el lugar, va a ese cultivo sin
+  preguntar. Recorrido: `auditoria_donde_trabajaron`.

@@ -22,6 +22,8 @@ import { DESTINOS_DE_INSUMO } from "./resultado.js";
 import { decirQueEntro, loDichoDeLaCaja, QUE_ENTRO, T_CAJA_RAYA_DICHA } from "./cajaRaya.js";
 import { llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, T_PERSONA_RAYA } from "./costoRaya.js";
 import { semanasPorNombre, nombresEncimados } from "./quienEsEnLaRaya.js";
+import { decirTrabajoDeRaya, trabajosDichos, porDecirTrabajo, T_TRABAJO_RAYA } from "./trabajoDeRaya.js";
+import { catalogoEn } from "./actividades.js";
 import { saldoInicialDePrestamo, T_SALDO_INICIAL } from "./prestamos.js";
 import { siembraNueva, siembrasEn } from "./ciclos.js";
 import { TIPOS_DE_MAQUINA, EMOJI_DE_MAQUINA } from "./equipos.js";
@@ -138,6 +140,21 @@ export const OPERACIONES_DE_PAQUETE = {
       const r = ligarPersonaDeRaya({ nombre: c.nombre, trabajadorId, trabajadores: gente, quien: x.quien, cuando: x.cuando, fecha: x.hoy }); if (!r.ok) return { no: r.dice };
       const junto = new Map([...yaDicho, [k, { trabajadorId }]]), encima = nombresEncimados({ historial: unaVez(raya, "semanas", semanasPorNombre), ligadas: junto }).filter(y => y.nombres.includes(k));
       return { dice, ops: [...ops, x.evento(r.evento, id)], avisos: [...(hoy ? [`Hoy está dicho que es ${deQuien(hoy.trabajadorId)}; vale lo último que se diga.`] : []), ...encima.map(y => `Ojo: ${deQuien(trabajadorId)} también es ${y.nombres.find(m => m !== k)}, y los dos cobran las mismas semanas: uno de los dos no es.`)] };
+    },
+  },
+  "trabajo de la raya": {
+    nombre: "Dónde trabajó lo que la raya no dice", campos: { de: texto(1), del: fecha(1), al: fecha(1), actividad: texto(), parcela: texto(), cultivo: texto(), donde: uno(["bodega", "general"]) },
+    hacer(c, x) {
+      const parcela = x.parcela(c.parcela), cultivo = x.cultivo(c.cultivo), no = parcela.no || cultivo.no; if (no) return { no };
+      const todos = /^(los|quienes) (que )?no traen/.test(llano(c.de)), donde = parcela.x ? "parcela" : c.donde || (cultivo.x ? "cultivo" : ""); if (!donde) return { no: "Falta decir dónde fue: su parcela, su cultivo, o si fue en la bodega o general." };
+      const t = { nombre: todos ? "" : c.de, desde: c.del, hasta: c.al, actividad: c.actividad || "", donde, parcelaId: parcela.x?.id || "", cultivo: cultivo.x?.nombre || "" }, r = decirTrabajoDeRaya({ ...t, quien: x.quien, cuando: x.cuando, fecha: x.hoy }); if (!r.ok) return { no: r.dice };
+      const que = [c.actividad, donde === "parcela" ? `en ${parcela.x.nombre}${cultivo.x ? ` (${cultivo.x.nombre})` : ""}` : donde === "cultivo" ? `de ${cultivo.x.nombre}, sin saber en qué parcela` : donde === "bodega" ? `en la bodega${cultivo.x ? ` (${cultivo.x.nombre})` : ""}` : "general del rancho"].filter(Boolean).join(" "), cuando = `del ${fechaCorta(c.del)} al ${fechaCorta(c.al)}`;
+      const d = r.evento.datos, ya = trabajosDichos(x.w.eventos || []).find(y => ["nombre", "desde", "hasta", "actividad", "donde", "parcelaId", "cultivo"].every(k => (y[k] || "") === (d[k] || ""))); if (ya) return { dice: `${c.de}, ${cuando}: ${que}.`, ya: true };
+      // Lo que se va a mover: sólo lo que hoy no dice dónde fue, con su flete y su supervisor.
+      const suyos = porDecirTrabajo((x.w.costoRaya?.actividades || []).filter(a => a.fecha >= c.del && a.fecha <= c.al)).filter(g => (todos ? !g.nombre : llano(g.nombre) === llano(c.de)) || (!todos && !g.nombre && g.personas.some(p => llano(p) === llano(c.de)))), monto = sumarDinero(suyos.map(g => sumarDinero(g.monto, g.aparte)));
+      if (!suyos.length) return { no: `En las rayas no hay nada de "${c.de}" ${cuando} que no diga dónde fue.` };
+      const conocida = !c.actividad || catalogoEn(x.w.eventos || [], x.hoy).normalizar(c.actividad).actividadId;
+      return { dice: `${c.de}, ${cuando}: ${fmt(monto)} que la hoja no dice dónde fue. ${que.charAt(0).toUpperCase()}${que.slice(1)}.`, ops: [x.evento(r.evento, x.libre("eventos", T_TRABAJO_RAYA))], avisos: conocida ? [] : [`"${c.actividad}" no está en el catálogo de actividades: queda escrito así.`] };
     },
   },
   "lo que debia": {

@@ -2412,6 +2412,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Se ve apagado"
+  },
+  {
+   "n": 175,
+   "modulo": "De la raya al costo",
+   "que": "Un día de la raya que sí traía escrito su cultivo pero no el lugar («DESHIERBE AJO») contaba en el rancho y no le llegaba a ningún cultivo",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Va a su cultivo y a su ciclo, sin parcela. El total del rancho no cambia: se comprobó con una copia de lectura de lo real"
+  },
+  {
+   "n": 176,
+   "modulo": "De la raya al costo",
+   "que": "Lo pagado a una cuadrilla, o a quien no trae sus días escritos, no tenía dónde decirse: contaba en el rancho y se quedaba sin cultivo",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Tarjeta «¿Dónde trabajaron?»; lo reclama «Lo que falta explicar» del inicio con su monto"
   }
  ],
  "no_se_pudo": [
@@ -2875,7 +2893,7 @@
    "nombre": "Lo que Claude le da a Luis para meter (Menú → Meter lo de Claude)",
    "estado": "PARCIAL",
    "prueba": "auditoria_paquete (39) · paquete.test (36) · acceso.test",
-   "probado": "Con datos inventados: sólo sale con la cuenta de Luis (ni otro superadministrador, ni el administrador, ni viendo la app como otro perfil); un texto copiado a medias no mete nada; dice renglón por renglón qué va a quedar y cómo quedan las cuentas; se despalomea lo que no; pegarlo otra vez, o en dos teléfonos sin señal, no repite; lo que se parece a algo ya capturado no entra solo; se deshace completo con su motivo; el hecho que lo guarda no lleva cantidades ni nombres. Quince cosas que se pueden meter, cada una con la función de su pantalla. Ensayado con una copia de lectura de lo real: las cuentas regresan al centavo al deshacer.",
+   "probado": "Con datos inventados: sólo sale con la cuenta de Luis (ni otro superadministrador, ni el administrador, ni viendo la app como otro perfil); un texto copiado a medias no mete nada; dice renglón por renglón qué va a quedar y cómo quedan las cuentas; se despalomea lo que no; pegarlo otra vez, o en dos teléfonos sin señal, no repite; lo que se parece a algo ya capturado no entra solo; se deshace completo con su motivo; el hecho que lo guarda no lleva cantidades ni nombres. Dieciséis cosas que se pueden meter, cada una con la función de su pantalla. Ensayado con una copia de lectura de lo real: las cuentas regresan al centavo al deshacer.",
    "falta": "Que Luis meta el primero desde su teléfono."
   },
   {
@@ -2884,6 +2902,13 @@
    "prueba": "auditoria_proveedores (34) · auditoria_salidas (39) · deudas.test · coherencia.test",
    "probado": "Con datos inventados: deuda en dinero, en cosas, de una máquina y de un gasto que ya estaba capturado; fiado desde Finanzas, compra, solicitud y maquinaria; cancelar el gasto se lleva a su deuda y al revés; del Excel de envíos, lo que el cliente ha dado queda en Deudas de un toque y se le baja lo entregado; el flujo, Resultados y las pólizas cuadran.",
    "falta": "Capturar la primera deuda de verdad: hoy no hay ninguna en producción."
+  },
+  {
+   "nombre": "¿Dónde trabajaron? (Importar documentos → De la raya al costo)",
+   "estado": "PARCIAL",
+   "prueba": "auditoria_donde_trabajaron (20) · trabajoDeRaya.test (10) · paquete.test",
+   "probado": "Con datos inventados: una cuadrilla y quien cobró sin sus días escritos; se propone lo que más se hizo esa semana y nunca se escoge solo; al decirlo, su costo, el de su flete y el de quien la supervisó se van a esa parcela y a su ciclo; el total del rancho no cambia; quitarlo lo regresa a como venía; también entra con un paquete.",
+   "falta": "Que Luis o Migue digan qué hicieron las cuadrillas de noviembre y la semana del 23 al 28."
   }
  ]
 }

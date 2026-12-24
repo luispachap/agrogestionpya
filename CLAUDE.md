@@ -223,6 +223,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - «Sueldo» a secas no es sueldo por día
 - SUBIR OTRA VEZ LA BITÁCORA NO DUPLICA SEMANAS; QUÉ DEL HISTÓRICO CUENTA (`src/historicoLotes.js`)
 - `src/quienEsEnLaRaya.js`: ¿QUIÉN ES CADA PERSONA DE LA RAYA?
+- `src/trabajoDeRaya.js`: ¿DÓNDE TRABAJARON? — una cuadrilla o quien cobró sin sus días escritos
 - LOS CICLOS DE LA RAYA LLEGAN AL CALENDARIO SIN PARTIRSE NI ESCOGERSE (`cultivoDelCiclo`, `juntarTramos`)
 - Leer papeles: de gratis a caro
 - Un papel entra por donde sea, y siempre se valida igual

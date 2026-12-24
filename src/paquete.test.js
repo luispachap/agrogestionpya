@@ -30,6 +30,12 @@ test("si_se_copio_a_medias_no_se_mete_nada_y_dice_que_falta", () => {
   assert.match(leerPaquete(t.replace("monto: 1200", "monto: 120")).dice, /suma \$1,420 y debe sumar \$2,500/); assert.match(leerPaquete(t.replace("AGROGESTION 1", "AGROGESTION 9")).dice, /versión más nueva/);
 });
 
+test("si_al_copiarlo_se_pegaron_los_renglones_en_uno_solo_se_entiende_igual", () => {
+  const t = paq(G(), { op: "caja de la raya", dice: "De tomatillos", monto: 6200, fecha: "2026-11-14", fue: "venta", cultivo: "Tomatillo" }, { op: "deuda", de: "Fulano", dio: "dinero", concepto: "Lo de la deuda", monto: 1200.5, fecha: "2026-12-01" }), junto = `Aquí está: ${t.replace(/\n/g, " ")} Me dices.`;
+  const l = leerPaquete(junto); assert.equal(l.ok, true, l.dice); assert.deepEqual([l.titulo, l.aviso, l.renglones.map(r => [r.op, r.mal])], ["Una prueba", "", [["gasto", ""], ["caja de la raya", ""], ["deuda", ""]]]); assert.equal(l.renglones[2].campos.concepto, "Lo de la deuda", "una palabra de un concepto no parte el renglón");
+  assert.equal(leerPaquete(junto.replace(/caja de la raya.*?Tomatillo /, "")).ok, false, "y si falta un pedazo, sigue sin meter nada"); assert.equal(leerPaquete(junto.slice(0, junto.indexOf("FIN"))).ok, false);
+});
+
 test("si_alguien_le_cambio_algo_al_texto_se_avisa_antes_de_meterlo", () => {
   const l = leerPaquete(paq(G()).replace("Diésel", "Diésel del tractor")); assert.equal(l.ok, true); assert.match(l.aviso, /no es exactamente el que te di/);
 });
@@ -52,7 +58,9 @@ const HOJA = { documento: "raya inventada.xlsx", hoja: "SEMANA 46", semana: { de
 const RAYA = ev("historico_lote", "2026-11-20", { docId: "d1", documento: HOJA.documento, renglones: [
   { ...HOJA, clase: "caja_raya", renglon: 50, fecha: "2026-11-14", llave: "c:1", lado: "entrada", importe: 6200, concepto: "DE TOMATILLOS", monto: null },
   { ...HOJA, clase: "raya", renglon: 5, fecha: "2026-11-09", dia: "LUNES", llave: "r:5", actividad: "A16", ubicacion: "SF4", claves: ["A16", "SF4"], escrito: { actividad: "A16", ubicacion: "SF4" }, contraparte: "PEDRO INVENTADO", nombre: "PEDRO INVENTADO", monto: null, observacion: "" },
-  { ...HOJA, clase: "raya_pago", renglon: 5, fecha: "2026-11-14", llave: "p:5", contraparte: "PEDRO INVENTADO", monto: 2000, abono: 0 } ] });
+  { ...HOJA, clase: "raya_pago", renglon: 5, fecha: "2026-11-14", llave: "p:5", contraparte: "PEDRO INVENTADO", monto: 2000, abono: 0 },
+  { ...HOJA, clase: "raya", renglon: 40, fecha: "2026-11-10", llave: "r:40", actividad: null, claves: [], escrito: { actividad: "CUADRILLA 2X350", ubicacion: "" }, observacion: "CUADRILLA 2X350", contraparte: "Cuadrilla Inventada", nombre: "Cuadrilla Inventada", monto: null },
+  { ...HOJA, clase: "raya_pago", renglon: 40, fecha: "2026-11-14", llave: "p:40", contraparte: "Cuadrilla Inventada", monto: 700, abono: 0 } ] });
 const SALIO = nuevaSalida({ datos: { cultivo: "Chile mirasol", parcelaId: "p1", cliente: "Cliente Inventado", contraAdelanto: true, pesadas: [{ neto: 1000 }], categorias: [{ categoria: "Primera", kg: 1000, precioKg: 90 }] }, quien: LUIS, cuando: "2026-11-10T18:00:00.000Z", fecha: "2026-11-10", id: "salida_bascula-hoja-x" }).evento;
 const RANCHO = { ranchos: [{ id: "r1", nombre: "Rancho Uno" }, { id: "r2", nombre: "Rancho Dos" }], parcelas: [{ id: "p1", nombre: "San Felipe 4", ranchoId: "r1", hectareas: 5, cultivo: "Ajo" }, { id: "p2", nombre: "Naranjo", ranchoId: "r1" }, { id: "p3", nombre: "Naranjo", ranchoId: "r2" }],
   trabajadores: [{ id: "t1", nombre: "Pedro", sueldo_dia: 400, activo: true, modalidadPago: "destajo", sinPrestaciones: true }, { id: "t2", nombre: "Juan Uno", sueldo_dia: 400, activo: true }], cultivos: [{ id: "c1", nombre: "Chile mirasol", duracionDias: 150 }, { id: "c2", nombre: "Tomatillo", duracionDias: 90 }],
@@ -75,6 +83,7 @@ const COSAS = [
   ["qué fue un dinero de la caja de la raya", { op: "caja de la raya", dice: "De tomatillos", monto: 6200, fecha: "2026-11-14", fue: "venta", cultivo: "Tomatillo" }, [6200, 0, 0, 0, 0], /"DE TOMATILLOS" por \$6,200.*fue una venta de Tomatillo/],
   ["quién es un nombre de la raya", { op: "nombre de la raya", nombre: "Pedro Inventado", es: "Pedro" }, null, /PEDRO INVENTADO es Pedro/],
   ["alguien de la raya que ya no trabaja", { op: "nombre de la raya", nombre: "Pedro Inventado", es: "ya no trabaja aquí" }, null, /se da de alta como alguien que ya no trabaja/],
+  ["dónde anduvo una cuadrilla", { op: "trabajo de la raya", de: "Cuadrilla Inventada", del: "2026-11-09", al: "2026-11-14", actividad: "Juntar", parcela: "San Felipe 4", cultivo: "Chile mirasol" }, [0, 0, 0, 0, 0], /Cuadrilla Inventada.*\$700.*Juntar en San Felipe 4 \(Chile mirasol\)/],
   ["lo que un trabajador ya debía", { op: "lo que debia", persona: "Juan Uno", monto: 3000, al: "2026-11-01", responde: "Luis" }, [0, 0, 0, 0, 0], /Juan Uno ya debía \$3,000/],
   ["una siembra", { op: "siembra", parcela: "san felipe 4", cultivo: "Tomatillo", fecha: "2026-11-07", hectareas: 2 }, [0, 0, 0, 0, 0], /Tomatillo en San Felipe 4.*7 nov 2026/],
   ["las hectáreas de una parcela", { op: "hectareas", parcela: "Naranjo — Rancho Dos", hectareas: 3.5 }, [0, 0, 0, 0, 0], /Naranjo.*3\.5 hectáreas/],
@@ -84,6 +93,7 @@ const COSAS = [
   ["una nota", { op: "nota", texto: "Se revisó la cuenta del chile", parcela: "San Felipe 4" }, [0, 0, 0, 0, 0], /Nota en la bitácora/],
   ["una regla del rancho", { op: "regla", regla: "descanso_cortes", vale: "aparte" }, null, /Siempre son descanso/],
 ];
+const cosa = (que) => COSAS.find(x => x[0] === que)[1];
 for (const [que, renglon, mueve, dice] of COSAS) test(`se_mete_una_vez_se_dice_antes_y_se_deshace_completo: ${que}`, () => {
   const antes = crudo(), t = paq(renglon), a = cuentas(antes), [r] = mira(antes, t); assert.equal(r.estado, "lista", r.dice); assert.match(r.dice, dice);
   const m = mete(antes, t); assert.equal(m.ok, true, m.dice); const b = cuentas(m.datos); if (mueve) assert.deepEqual(Object.keys(b).map(x => sumarDinero(b[x], -a[x])), mueve);
@@ -113,6 +123,13 @@ test("un_renglon_que_no_se_puede_no_detiene_a_los_demas_y_dice_por_que", () => {
   assert.deepEqual(r.map(x => x.estado), ["mal", "mal", "mal", "mal", "mal", "mal", "lista"]); assert.match(r[0].porque, /Hay 2 parcelas.*Rancho Uno.*Rancho Dos/); assert.match(r[1].porque, /No hay una parcela/); assert.match(r[2].porque, /No hay un cultivo/); assert.match(r[3].porque, /es de \$4,800 y el paquete dice \$48/); assert.match(r[4].porque, /no hay un renglón/i); assert.match(r[5].porque, /no tiene ninguna deuda/i);
 });
 
+test("donde_trabajo_lo_que_la_raya_no_dice_solo_llena_lo_que_falta_y_dice_cuanto_es", () => {
+  const T = (mas) => mira(crudo(), paq({ op: "trabajo de la raya", de: "Cuadrilla Inventada", del: "2026-11-09", al: "2026-11-14", actividad: "Juntar", ...mas }))[0];
+  assert.match(T({}).porque, /dónde fue/); assert.match(T({ donde: "bodega", cultivo: "Tomatillo" }).dice, /Juntar en la bodega \(Tomatillo\)/); assert.match(T({ cultivo: "Tomatillo" }).dice, /Juntar de Tomatillo, sin saber en qué parcela/); assert.match(T({ donde: "general" }).dice, /general del rancho/);
+  assert.match(T({ de: "Pedro Inventado", cultivo: "Tomatillo" }).porque, /no hay nada/i, "sus días sí dicen dónde fueron"); assert.match(T({ del: "2026-01-01", al: "2026-01-06", cultivo: "Tomatillo" }).porque, /no hay nada/i); assert.match(T({ actividad: "Zarandear", cultivo: "Tomatillo" }).avisos[0], /"Zarandear" no está en el catálogo/);
+  const m = mete(crudo(), paq({ op: "trabajo de la raya", de: "Cuadrilla Inventada", del: "2026-11-09", al: "2026-11-14", actividad: "Juntar", parcela: "San Felipe 4" })), a = ver(m.datos).actividadesContables.find(x => x.trabajadorNombre === "Cuadrilla Inventada"); assert.deepEqual([a.tipo, a.parcelaId, a.costoTotal], ["Juntar", "p1", 700]);
+});
+
 test("lo_que_dieron_en_cosas_dice_para_que_fue_y_lo_que_no_se_sabe_no_se_cuenta_callado", () => {
   const cosas = (mas) => ({ op: "deuda", de: "Cliente Inventado", dio: "cosas", concepto: "Costales", monto: 1500, fecha: "2026-10-30", ...mas }), una = (r) => mira(crudo(), paq(r))[0];
   assert.equal(una(cosas()).estado, "mal", "sin decir para qué fue, los costos del año no lo verían"); assert.match(una(cosas()).porque, /para qué fue/);
@@ -122,7 +139,7 @@ test("lo_que_dieron_en_cosas_dice_para_que_fue_y_lo_que_no_se_sabe_no_se_cuenta_
 });
 
 test("lo_sensible_no_se_mete_sin_el_permiso_de_la_cuenta", () => {
-  const r = mira(crudo(), paq(COSAS[8][1], COSAS[15][1]), { permitido: () => false }); assert.deepEqual(r.map(x => x.estado), ["mal", "mal"]); for (const x of r) assert.match(x.porque, /permiso/i);
+  const r = mira(crudo(), paq(cosa("lo que un trabajador ya debía"), cosa("una regla del rancho")), { permitido: () => false }); assert.deepEqual(r.map(x => x.estado), ["mal", "mal"]); for (const x of r) assert.match(x.porque, /permiso/i);
 });
 
 /* ════════════ UN PAQUETE COMPLETO ════════════ */
@@ -169,7 +186,7 @@ test("lo_que_se_le_cuenta_a_claude_sale_de_los_registros_y_dice_lo_que_ya_se_can
   assert.match(loQueMetio(p.evento, ver({ ...d, egresos: [], creditos: [], proveedores: [] }))[0].dice, /ya no está/);
 });
 test("el_hecho_que_guarda_que_se_metio_no_lleva_cantidades_ni_nombres_porque_le_llega_a_quien_no_ve_las_deudas", () => {
-  const m = mete(crudo(), paq(...CHILE, { op: "entregado", a: "Cliente Inventado" }, COSAS[8][1], G())), t = JSON.stringify(m.evento); assert.ok(m.evento.datos.hechos.length > 5);
+  const m = mete(crudo(), paq(...CHILE, { op: "entregado", a: "Cliente Inventado" }, cosa("lo que un trabajador ya debía"), G())), t = JSON.stringify(m.evento); assert.ok(m.evento.datos.hechos.length > 5);
   for (const x of ["60000", "60,000", "50000", "90000", "Cliente Inventado", "Adeudo", "Costales", "Juan", "3000", "Diésel"]) assert.ok(!t.includes(x), x);
 });
 /* ════════════ LA GUÍA ════════════ */

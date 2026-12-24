@@ -25,3 +25,8 @@ test("lo_cancelado_no_es_un_pendiente", () => {
   const r = porExplicar({ cajachica: [{ id: "c1", tipo: "salida", monto: 300, cancelado: { motivo: "mal", por: "x", el: "2026-12-07" } }] });
   assert.equal(r.length, 0);
 });
+test("lo_pagado_en_la_raya_que_no_dice_que_se_hizo_sale_en_el_inicio_y_lleva_a_donde_se_contesta", () => {
+  const a = (mas) => ({ fecha: "2026-11-16", tipo: "Cuadrilla", trabajadorNombre: "Cuadrilla Inventada", costoTotal: 700, parcelaId: null, _deRaya: { semana: { desde: "2026-11-16", hasta: "2026-11-21" }, sinLugar: true }, ...mas });
+  const [x] = porExplicar({ costoRaya: { actividades: [a(), a({ costoTotal: 300 }), a({ parcelaId: "p1" }), a({ trabajadorNombre: "OTRA", _deRaya: { ausencia: "Vacaciones" } })] } });
+  assert.deepEqual([x.id, x.cuantas, x.monto, x.donde, x.param], ["raya_trabajo", 1, 1000, "importar", { tab: "trabajo" }]); assert.deepEqual(porExplicar({ costoRaya: { actividades: [a({ parcelaId: "p1" })] } }), []);
+});

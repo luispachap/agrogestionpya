@@ -380,7 +380,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
   const referencias = useMemo(() => referenciasDeClaves(historico), [historico]);
   const pistasDe = (clave, refs = referencias) => { const s = sugerenciasDe(clave, refs, catalogo); return s.length ? s : parecidasDe(clave, refs); };
   const ini = useInicioDeOperaciones();
-  const [tab, setTab] = useState(abrirEn === "personas" ? "costo" : "bandeja");
+  const [tab, setTab] = useState(["personas", "trabajo"].includes(abrirEn) ? "costo" : "bandeja");
   const [filtro, setFiltro] = useState("atender");
   const [avance, setAvance] = useState(null);          // { total, hechas, actual }
   const [aviso, setAviso] = useState([]);
@@ -732,7 +732,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon, abrirEn
               {de.map(c => <ClaveGuardada key={c.clave} c={c} usos={usos.get(c.clave) || 0} onGuardar={guardarClave} />)}</div>); })}
         </>); })()}
 
-      {tab === "costo" && <RayaAlCosto data={data} add={add} sello={sello} historico={historico} datosRef={datosRef} abrePersonas={abrirEn === "personas"} />}
+      {tab === "costo" && <RayaAlCosto data={data} add={add} upd={upd} sello={sello} historico={historico} datosRef={datosRef} abrePersonas={abrirEn === "personas"} abreTrabajo={abrirEn === "trabajo"} />}
       {tab === "historico" && diasConVarias.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
         <div className="card-title">Días que llegaron por más de un papel ({diasConVarias.length})</div>
         <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Son dos testigos del mismo día, no el doble de trabajo: el día cuenta una sola vez y los dos papeles se conservan. Aquí se comparan; la app no corrige a ninguno ni junta personas por su cuenta.</div>

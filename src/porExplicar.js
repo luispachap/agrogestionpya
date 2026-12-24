@@ -9,6 +9,7 @@ import { quizaRepetidos } from "./repetidos.js";
 import { vivos, sumarDinero } from "./calculos.js";
 import { ingresosQuizaDobles } from "./dineroMovido.js";
 import { salidasDe } from "./salidas.js";
+import { porDecirTrabajo } from "./trabajoDeRaya.js";
 
 export function porExplicar(data = {}) {
   const sale = [];
@@ -19,6 +20,8 @@ export function porExplicar(data = {}) {
   if (insumos.length) sale.push({ id: "insumos", que: "Gastos de insumos sin decir si fueron al almacén o a una parcela", cuantas: insumos.length, monto: sumarDinero(insumos.map(e => e.monto || 0)), donde: "contabilidad", dondeDice: "Finanzas → Resultados" });
   const entro = (data.cajaRaya?.porDecir || []).filter(x => !x.sinLado);
   if (entro.length) sale.push({ id: "caja_raya", que: "Dinero que entró a la caja de la raya sin decir qué fue", cuantas: entro.length, monto: sumarDinero(entro.map(x => x.monto)), donde: "contabilidad", dondeDice: "Finanzas → Resultados" });
+  const trabajo = porDecirTrabajo(data.costoRaya?.actividades || []);
+  if (trabajo.length) sale.push({ id: "raya_trabajo", que: "Trabajo pagado en la raya que no dice qué se hizo o en dónde", cuantas: trabajo.length, monto: sumarDinero(trabajo.map(x => x.monto)), donde: "importar", param: { tab: "trabajo" }, dondeDice: "Importar documentos → De la raya al costo" });
   const dobles = ingresosQuizaDobles({ ingresos: data.ingresos || [], salidas: salidasDe(data.eventos || []), bodega: data.conLaBodega });
   if (dobles.length) sale.push({ id: "ingresos_dobles", que: "Ingresos capturados que quizá ya están contados por la báscula o por la bodega", cuantas: dobles.length, monto: sumarDinero(dobles.map(x => x.ingreso.monto)), donde: "contabilidad", dondeDice: "Finanzas → Ingresos" });
   if (data.almacen) {

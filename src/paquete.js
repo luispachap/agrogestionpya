@@ -28,6 +28,7 @@ import { nombreDeHecho } from "./nombresDeHechos.js";
 import { T_CAJA_RAYA_DICHA, QUE_ENTRO } from "./cajaRaya.js";
 import { T_PERSONA_RAYA } from "./costoRaya.js";
 import { T_SALDO_INICIAL } from "./prestamos.js";
+import { T_TRABAJO_RAYA } from "./trabajoDeRaya.js";
 import { AJUSTES, TIPO_AJUSTE } from "./cuadrillas.js";
 import { OPERACIONES_DE_PAQUETE } from "./paqueteOperaciones.js";
 
@@ -70,18 +71,22 @@ export function escribirPaquete({ id, titulo, renglones = [] }) {
   const v = (x) => limpioDeRenglon(String(x)).replace(/\|/g, "/"), cuerpo = [`AGROGESTION ${VERSION_DE_PAQUETE} | paquete: ${v(id)} | titulo: ${v(titulo)}`, ...renglones.map(({ op, ...c }) => [op, ...Object.entries(c).filter(([, x]) => x != null && x !== "").map(([k, x]) => `${nombreDeCampo(k)}: ${v(x)}`)].join(" | "))];
   return [...cuerpo, `FIN | renglones: ${renglones.length} | suma: ${sumarDinero(renglones.map(r => cantidad(r.monto) || 0)).toFixed(2)} | huella: ${huellaDe(cuerpo.join("\n"), 8)}`].join("\n");
 }
+// Hay aparatos que al copiar pegan todos los renglones en uno: se vuelven a partir donde empieza una operación con su primer dato
+// («deuda | de:»). Una palabra suelta de un concepto no parte nada; y si algo no quedó, no salen la cuenta ni la suma.
+const EMPIEZA = new RegExp(`\\s+(?=(?:AGROGESTION \\d+ ?\\| ?paquete|FIN ?\\| ?renglones|${Object.entries(OPERACIONES_DE_PAQUETE).map(([op, o]) => `${op} ?\\| ?${nombreDeCampo(Object.keys(o.campos)[0])}`).join("|")}):)`, "gi");
+const esFin = (x) => /^fin *\|/.test(llano(x)), enRenglones = (t) => t.split(/\r?\n/).map(limpioDeRenglon).filter(x => x && !/^`{3}/.test(x)), primero = (v, re) => (String(v || "").match(re) || [""])[0];
 // Se puede copiar el mensaje entero: se toma de AGROGESTION a FIN y lo demás no estorba.
 export function leerPaquete(texto) {
-  const no = (dice) => ({ ok: false, dice }), l = String(texto || "").split(/\r?\n/).map(limpioDeRenglon).filter(x => x && !/^`{3}/.test(x)); if (!l.length) return no("Pega aquí lo que te dio Claude.");
+  const no = (dice) => ({ ok: false, dice }), t = String(texto || ""), tal = enRenglones(t), l = tal.some(esFin) ? tal : enRenglones(tal.join(" ").replace(EMPIEZA, "\n")); if (!l.length) return no("Pega aquí lo que te dio Claude.");
   const i = l.findIndex(x => /^agro ?gestion \d+ *\|/.test(llano(x))); if (i < 0) return no("Ese texto no trae un paquete: empieza con AGROGESTION y acaba con FIN.");
   if (Number(llano(l[i]).match(/^agro ?gestion (\d+)/)[1]) > VERSION_DE_PAQUETE) return no("Ese paquete es de una versión más nueva de la app: actualízala y vuelve a pegarlo.");
-  const j = l.findIndex((x, k) => k > i && /^fin *\|/.test(llano(x))); if (j < 0) return no("Se copió a medias: no llegó hasta el final (el renglón que dice FIN). Cópialo completo.");
+  const j = l.findIndex((x, k) => k > i && esFin(x)); if (j < 0) return no("Se copió a medias: no llegó hasta el final (el renglón que dice FIN). Cópialo completo.");
   const datosDe = (x) => new Map(x.split("|").slice(1).map(p => { const k = p.indexOf(":"); return [claveDeCampo(p.slice(0, k)), p.slice(k + 1).trim()]; })), cab = datosDe(l[i]), fin = datosDe(l[j]);
-  const renglones = l.slice(i + 1, j).filter(x => !x.startsWith("#")).map((x, k) => leerRenglon(x, k + 1)), suma = sumarDinero(renglones.map(r => r.monto)), son = Number(fin.get("renglones")), debe = cantidad(fin.get("suma"));
+  const renglones = l.slice(i + 1, j).filter(x => !x.startsWith("#")).map((x, k) => leerRenglon(x, k + 1)), suma = sumarDinero(renglones.map(r => r.monto)), son = Number(primero(fin.get("renglones"), /^\d+/)), debe = cantidad(primero(fin.get("suma"), /^\$? ?[\d,.]+/)), huella = primero(fin.get("huella"), /^\S+/);
   if (son !== renglones.length) return no(`Se copió a medias: trae ${renglones.length} ${renglones.length === 1 ? "renglón" : "renglones"} y son ${fin.get("renglones") || "?"}. Cópialo completo.`);
   if (debe == null || !igual(debe, suma)) return no(`El texto no cuadra: suma ${fmt(suma)} y debe sumar ${fmt(debe || 0)}. Cópialo otra vez.`);
   if (!renglones.length) return no("Ese paquete viene vacío.");
-  const aviso = fin.get("huella") && fin.get("huella") !== huellaDe(l.slice(i, j).join("\n"), 8) ? "Este texto no es exactamente el que te di: algo cambió al copiarlo o alguien lo corrigió. Revísalo antes de meterlo." : "";
+  const aviso = huella && huella !== huellaDe(l.slice(i, j).join("\n"), 8) ? "Este texto no es exactamente el que te di: algo cambió al copiarlo o alguien lo corrigió. Revísalo antes de meterlo." : "";
   return { ok: true, id: cab.get("paquete") || "sin-nombre", titulo: cab.get("titulo") || "Paquete", renglones, suma, aviso };
 }
 
@@ -150,6 +155,7 @@ const conSuDia = (que, x) => `${que}: ${x.concepto || "sin concepto"}, ${fmt(x.m
 const DICE_DE_HECHO = {
   [T_CAJA_RAYA_DICHA]: (d) => `Caja de la raya: "${d.escrito}", ${fmt(d.monto)}: ${(QUE_ENTRO[d.que] || d.que).toLowerCase()}${d.cultivo ? ` (${d.cultivo})` : ""}`,
   [T_PERSONA_RAYA]: (d, w) => `En la raya, ${d.nombre} es ${deLaPersona(d.trabajadorId, w)}`,
+  [T_TRABAJO_RAYA]: (d, w) => `${d.escrito || "Los que no traen sus días"} en la raya, del ${fechaCorta(d.desde)} al ${fechaCorta(d.hasta)}: ${[d.actividad, d.donde === "parcela" ? `en ${deLaParcela(d.parcelaId, w)}` : d.donde === "general" ? "general del rancho" : d.donde === "bodega" ? "en la bodega" : "", d.cultivo].filter(Boolean).join(" ")}`,
   [T_SALDO_INICIAL]: (d) => `Lo que ${d.nombre} ya debía: ${fmt(d.monto)}, al ${fechaCorta(d.fechaCorte)}`,
   [TIPO_AJUSTE]: (d) => `Regla: ${AJUSTES[d.clave]?.nombre || d.clave}: ${AJUSTES[d.clave]?.opciones?.[d.valor] || d.valor}`,
 };
