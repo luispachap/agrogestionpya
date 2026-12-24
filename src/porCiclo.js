@@ -85,11 +85,14 @@ export function cuentasDe(renglones = []) {
     const mo = Number(r.que?.manoDeObra) || 0, ins = Number(r.que?.insumos) || 0, maq = Number(r.que?.maquinaria) || 0, gastos = sumarDinero(r.monto, -mo, -ins, -maq);
     const k = r.actividad || "Sin actividad dicha", a = acts.get(k) || { tipo: k, total: 0, mo: 0, ins: 0, maq: 0, gastos: 0, count: 0 }; acts.set(k, a);
     for (const x of [t, a]) { x.total = sumarDinero(x.total, r.monto); x.mo = sumarDinero(x.mo, mo); x.ins = sumarDinero(x.ins, ins); x.maq = sumarDinero(x.maq, maq); x.gastos = sumarDinero(x.gastos, gastos); }
-    a.count++; t.costos.push(r); if (r.repartido || r.partes > 1) t.repartido = sumarDinero(t.repartido, r.monto);
+    if (!r.ajuste) a.count++; t.costos.push(r); if (r.repartido || r.partes > 1) t.repartido = sumarDinero(t.repartido, r.monto);
     for (const i of r.insumos || []) { const y = insumos.get(i.nombre) || { nombre: i.nombre, emoji: i.emoji, unidad: i.unidad, cantidad: 0, costo: 0 }; insumos.set(i.nombre, y); y.cantidad = Math.round((y.cantidad + (Number(i.cantidad) || 0)) * 1000) / 1000; y.costo = sumarDinero(y.costo, i.costo || 0); }
   }
   return { ...t, porActividad: [...acts.values()].sort((a, b) => b.total - a.total), porInsumo: [...insumos.values()].sort((a, b) => b.costo - a.costo) };
 }
+
+// De un montón de costos, lo que se cargó derecho y lo que se supo después (los ajustes de precio), para enseñarlos aparte sin sumarlos dos veces.
+export function directoYAjustes(q) { const ajustes = q.costos.filter(r => r.ajuste).map(r => ({ ...r.ajuste, diferencia: r.monto })); return { directo: sumarDinero(q.total, ...ajustes.map(a => -a.diferencia)), ajustes }; }
 
 // LO DE TODO EL RANCHO, armado una vez por cada juego de datos. Una parcela sin ningún ciclo registrado usa su cultivo anotado
 // (nunca «En descanso», que no es un cultivo) para todas sus fechas, como siempre; `fijas` dice cuáles.
@@ -139,11 +142,10 @@ export function reporteSiembra(data, siembraId) {
   const superficie = parseFloat(si.superficie) || (p ? p.hectareas : 0) || 0;
   return {
     si, p, parcela: p, ciclo: P.cicloDe.get(si.id) || null, total: q.total, mo: q.mo, ins: q.ins, maq: q.maq, gastos: q.gastos, costoRepartido: q.repartido, superficie,
-    completo: costoCompleto({ directo: q.total,
-      ajustes: (data.ajustesValuacion?.lista || []).filter(a => a.destino?.tipo === "parcela" && a.destino.id === si.parcelaId && enRango(a.fecha)),
+    completo: costoCompleto({ ...directoYAjustes(q),
       indirecto: indirectoDe(data.indirectos, { parcelaIds: [si.parcelaId], desde: suyo.ini, hasta: suyo.fin, fraccion: (x) => leToca(x.fecha) }) }),
     ingresoTotal: q.ingresoTotal, utilidad: sumarDinero(q.ingresoTotal, -q.total), porHa: superficie ? q.total / superficie : 0,
-    porActividad: q.porActividad, porInsumo: q.porInsumo, trabajos: q.costos.length,
+    porActividad: q.porActividad, porInsumo: q.porInsumo, trabajos: q.costos.filter(r => !r.ajuste).length,
     cosechaTotal, cosechaUnidad, rendimiento, porBascula, costoPorUnidad: cosechaTotal > 0 ? q.total / cosechaTotal : 0, rendimientoHa: superficie ? cosechaTotal / superficie : 0,
     presupuesto: si.presupuesto || 0, avancePresupuesto: si.presupuesto > 0 ? (q.total / si.presupuesto) * 100 : 0,
     cultivo: si.cultivoNombre, variedad: si.variedadNombre || "(sin variedad)",

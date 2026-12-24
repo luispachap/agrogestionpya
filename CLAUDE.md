@@ -178,6 +178,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/ciclosDelRancho.js`: TODO SEPARADO POR CICLO .
 - `src/reportesPdf.js` + `<HojaPdf>`/`<BotonPdf>` (piezas.jsx): LOS REPORTES EN PDF CON EL FORMATO DE AGROSELECTOS .
 - Un abono a un crédito no se borra
+- `src/semillaPropia.js`: la semilla apartada de la cosecha es un solo hecho; y lo usado antes de saber su precio le cuesta a su ciclo cuando se sabe
 - `src/disenador.js`: EL DISEÑADOR DE REPORTES
 - `src/analisis.js` + Reportes → «Para decidir» (`pantallas/ParaDecidir.jsx`; Luis, 19 dic: costo real por hectárea, rentabi…
 - UN TRABAJO SUELTO NO TRAE SUS HECTÁREAS (`PARTE_SUELTA`)

@@ -453,6 +453,9 @@ export function ajustesDeValuacion(estado, { desde, hasta } = {}) {
   return { lista, total: sumarDinero(lista.map(a => a.diferencia)) };
 }
 
+// Los de una parcela. Es costo directo suyo, igual que el insumo del que salen: quien suma lo de una parcela los suma (24 dic).
+export const ajustesDeParcela = (data, parcelaId) => (data?.ajustesValuacion?.lista || []).filter(a => a.destino?.tipo === "parcela" && a.destino.id === parcelaId);
+
 // Para los reportes de costo por parcela que ya existían. Lo de vehículos y lo general NO va aquí.
 // Es un costo de la parcela, no un trabajo de nadie: quien cuenta trabajos pregunta con `esSoloConsumo`.
 export const esSoloConsumo = (a) => a?.registradoPor?.tipo === "almacen";

@@ -389,6 +389,13 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   su cuenta (`cuentaPrestaciones`; vacía, a mano de obra), los bonos y lo de los socios a mano de obra. Falta: las prestaciones que se
   generan no van como provisión.
 - **EL TRABAJO GENERAL** va en los gastos generales del cierre y dentro de la nómina en Resultados: el total es el mismo, y el cierre lo dice.
+- **LO QUE SE USÓ ANTES DE SABER SU PRECIO LE CUESTA A SU CICLO CUANDO SE SABE (24 dic).** La diferencia (`ajustesDeValuacion`) es costo directo de
+  la parcela donde se usó y del día que se usó: Resultados y el cierre la traían, y los ciclos, el reporte de la siembra, la ficha del mapa y el de la
+  parcela no, así que lo recibido sin precio les costaba cero para siempre. Entra UNA vez, en `registrosDe` (renglón con `ajuste`) o con
+  `ajustesDeParcela`; al enseñar el costo completo se separa (`directoYAjustes`) para decir qué parte se supo después. No cuenta como otro trabajo.
+- **LA SEMILLA QUE SE APARTA DE LA COSECHA ES UN SOLO HECHO (`src/semillaPropia.js`, 24 dic).** Sale de lo disponible y entra al almacén a lo que costó
+  producirla; el apartado dice cuál es su movimiento. Quitarlo lo saca de los dos lados (antes los kilos quedaban en los dos), no lo borra, y si ya se
+  usó no deja. PENDIENTE: su costo todavía no sale del ciclo que la dio (está en `docs/ESTADO.json`, `pendientes_menores`).
 - **LO QUE ES EL MISMO HECHO SE CORRIGE Y SE CANCELA EN TODAS SUS PANTALLAS (`src/suOtraMitad.js`; 24 dic).** App.jsx sólo pregunta el motivo: lo
   que se guarda, se anota en la bitácora y se avisa lo dicen `cancelarConLoSuyo` y `reactivarConLoSuyo` (sin pantalla, con sus pruebas).
   - Van juntos, desde cualquiera de los dos: lo fiado y su deuda; la venta de un pago con cosecha y su abono; el cobro de un embarque, su

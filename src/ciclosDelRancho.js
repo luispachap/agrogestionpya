@@ -126,6 +126,14 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
     const gasto = estadoDeCompra(c, data.almacen?.recibidas || []).gasto || 0;
     r.push({ id: c.id, tipo: "costo", monto: gasto, fecha: c.fecha, que: { otros: gasto }, cultivo: "", parcelaId: c.parcelaId, actividad: "Compra", momento: { momento: "cultivo", por: "gasto" } });
   }
+  // El insumo que se usó antes de saber su precio (o cuyo precio cambió después): la diferencia es de donde se usó y del día que se usó. Resultados y el
+  // cierre la traían y los ciclos no: lo usado sin precio les costaba cero para siempre (24 dic). `ajuste`: para decir qué parte se supo después.
+  const trabajos = new Map((data.actividadesContables || data.actividades || []).map(a => [a.id, a]));
+  for (const x of data.ajustesValuacion?.lista || []) if (x.destino?.tipo === "parcela" && x.destino.id) {
+    const t = x.actividadId ? trabajos.get(x.actividadId) : null;
+    r.push({ id: `ajuste:${x.ev}`, tipo: "costo", monto: x.diferencia, fecha: x.fecha, que: { insumos: x.diferencia }, cultivo: nombreDelCultivo(t?.cultivo), parcelaId: x.destino.id, siembraId: t?.siembraId || null,
+      actividad: t?.tipo || x.destino.actividad || "Insumos", momento: t ? momentoDe(t) : { momento: "cultivo", por: "almacen" }, insumos: [{ nombre: x.articulo, unidad: x.unidad || "", cantidad: t || x.original != null ? 0 : x.cantidad, costo: x.diferencia }], ajuste: x });
+  }
   // Lo que se vendió (src/dineroMovido.js): lo capturado y además la báscula y lo que tomó la bodega. Un ingreso sin parcela ni
   // cultivo también entra, en «sin cultivo dicho»: antes se quedaba fuera sin decirlo y los ciclos no sumaban el total.
   for (const g of delRancho(data.ingresosContables || data.ingresos || [])) r.push({ id: g.id, tipo: "ingreso", monto: Number(g.monto) || 0, fecha: g.fecha, cultivo: nombreDelCultivo(g.cultivo), parcelaId: g.parcelaId || null, actividad: g.concepto || "" });

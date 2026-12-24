@@ -81,7 +81,7 @@ export function inventarioDeCosecha({ cosecha, parcelaId, hectareas = 0, ingreso
   const total = totalCosecha(cosecha), unidad = cosecha?.unidad || "kg", porKilo = /^(kg|kilos?|kilogramos?)$/i.test(unidad) ? 1 : /^t(on(eladas?|s)?)?$/i.test(unidad) ? 0.001 : 0;
   const kg = suma(salidas.filter(s => s.parcelaId === parcelaId).map(s => s.neto)), porBascula = r3(kg * porKilo);
   const vendido = r3(suma(delRancho(ingresos).filter(g => g.parcelaId === parcelaId && (g.categoria === "venta_cosecha" || g.cosechaCantidad)).map(g => g.cosechaCantidad)) + porBascula);
-  const usadoSemilla = suma((cosecha?.usosSemilla || []).map(u => u.cantidad)), enviadoBodega = suma(envios.filter(e => e.parcelaId === parcelaId).map(e => e.cantidad)), queda = r3(total - vendido - usadoSemilla - enviadoBodega);
+  const usadoSemilla = suma((cosecha?.usosSemilla || []).filter(u => u && !u.cancelado).map(u => u.cantidad)), enviadoBodega = suma(envios.filter(e => e.parcelaId === parcelaId).map(e => e.cantidad)), queda = r3(total - vendido - usadoSemilla - enviadoBodega);
   const vigente = temporadas.find(t => t.cantidad > 0) || null, cuanto = vigente ? vigente.cantidad : total;
   return { total, unidad, porHa: hectareas > 0 ? cuanto / hectareas : 0, costoPorUnidad: vigente ? vigente.costoPorUnidad : total > 0 ? costoTotal / total : 0, temporadaVigente: vigente,
     vendido, porBascula, kgSinConvertir: porKilo ? 0 : kg, usadoSemilla, enviadoBodega, disponible: Math.max(0, queda), porAnotar: Math.max(0, r3(-queda)) };

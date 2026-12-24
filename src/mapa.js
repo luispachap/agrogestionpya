@@ -16,6 +16,7 @@ import { nuevoEvento, vigentes } from "./eventos.js";
 import { delRancho } from "./calculos.js";
 import { yaEsCosto } from "./resultado.js";
 import { estadoDeCompra } from "./compras.js";
+import { ajustesDeParcela } from "./movimientos.js";
 import { siembrasEn, rangoDeSiembra } from "./ciclos.js";
 
 export const T_LIMITE = "limite_geo";
@@ -207,7 +208,8 @@ export function fichaDeParcela(data, parcelaId, hoy, limites = new Map(), porSie
   const acts = (data.actividadesContables || data.actividades || []).filter(a => a.parcelaId === parcelaId && (suyos && Number(a.costoTotal) ? deEl.has(a.id) : enRango(a))), deActs = new Set(acts.map(a => a.id));
   const apls = (data.aplicaciones || []).filter(a => a.parcelaId === parcelaId && enRango(a));
   const gastos = suyos ? suyos.filter(r => !deActs.has(r.id)) : [...delRancho(data.egresosContables || data.egresos || []).filter(e => e.parcelaId === parcelaId && yaEsCosto(e) && enRango(e)),
-    ...(data.compras || []).filter(c => c.estado === "aprobada" && c.parcelaId === parcelaId && enRango(c)).map(c => ({ monto: estadoDeCompra(c, data.almacen?.recibidas || []).gasto || 0 })).filter(c => c.monto > 0)];
+    ...(data.compras || []).filter(c => c.estado === "aprobada" && c.parcelaId === parcelaId && enRango(c)).map(c => ({ monto: estadoDeCompra(c, data.almacen?.recibidas || []).gasto || 0 })).filter(c => c.monto > 0),
+    ...ajustesDeParcela(data, parcelaId).filter(enRango).map(a => ({ monto: a.diferencia }))];
   const riegos = acts.filter(esRiego), fert = acts.filter(esFertilizacion);
   const suma = (l, k) => Math.round(l.reduce((s, x) => s + (Number(x[k]) || 0), 0) * 100) / 100;
   const limite = limiteDe(limites, "parcela", parcelaId);

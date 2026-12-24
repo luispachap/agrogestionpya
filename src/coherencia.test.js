@@ -30,6 +30,7 @@ import { movimientosContables } from "./polizas.js";
 import { decirQueEntro } from "./cajaRaya.js";
 import { sumarDinero } from "./calculos.js";
 import { hojaDeAguinaldo } from "./aguinaldo.js";
+import { entrada, movimientoDeSiempre, valuar } from "./movimientos.js";
 import { renglonesAlCosto } from "./prestaciones.js";
 import { aguinaldoEnLaHoja, registrarDeLaHoja } from "./aguinaldoDeHoja.js";
 
@@ -60,7 +61,7 @@ function medir(d) {
   // Los ciclos traen TODO el costo directo: el trabajo, lo de una parcela, lo de un cultivo (24 dic: lo que decía su cultivo y no su
   // parcela contaba en Resultados y no estaba en ningún ciclo) y, en su apartado, lo que se usó en producción sin decir en qué.
   const L = (...ks) => S(ks.map(q => r.lineas.find(l => l.clave === q)?.monto || 0));
-  assert.equal(S(registrosDe(d).filter(x => x.tipo === "costo").map(x => x.monto)), sumarDinero(L("mo", "insumos", "maq_cuota", "gastos_parcela", "insumos_directos")), "los ciclos traen todo el costo directo");
+  assert.equal(S(registrosDe(d).filter(x => x.tipo === "costo").map(x => x.monto)), sumarDinero(L("mo", "insumos", "maq_cuota", "gastos_parcela", "insumos_directos", "ajustes_insumos")), "los ciclos traen todo el costo directo");
   // …y la ficha de la parcela (Reportes) y la del mapa dicen lo que el cierre le carga a esa parcela.
   const deCierre = costoDe(d, { desde: TODO[0], hasta: TODO[1] }).renglones.find(x => x.parcelaId === "p1")?.directo || 0, m1 = fichaDeParcela({ ...d, siembras: [] }, "p1", "2026-12-31");
   assert.equal(sumarDinero(m1.actividades.costo, m1.gastos.total), deCierre, "la ficha del mapa y el cierre dicen lo mismo de una parcela");
@@ -508,6 +509,17 @@ test("la_ficha_del_mapa_y_el_reporte_de_la_siembra_dicen_lo_mismo_de_su_ciclo", 
 });
 
 // 24 dic: el trabajo de un externo que se rechazó, o que nadie ha aprobado, sumaba en Movimientos y en su ficha; en Resultados no.
+// 24 dic: lo que se usó antes de saber cuánto costaba le costaba cero a su ciclo para siempre. Resultados y el cierre sí traían su precio cuando se sabía.
+test("lo_que_se_uso_antes_de_saber_su_precio_le_cuesta_a_su_ciclo_cuando_se_sabe_y_una_sola_vez", () => {
+  const SULFATO = { id: "i2", nombre: "Sulfato inventado", unidad: "bulto", existencia: 0, costo_unit: 0 }, con = (cuando) => ({ quien: ADM, cuando: a(cuando), fecha: cuando, azar: az() });
+  const llego = entrada({ articulo: SULFATO, cantidad: 20, ...con("2026-11-03") }).evento, deVale = movimientoDeSiempre({ articulo: SULFATO, delta: -4, movimiento: { parcelaId: "p1" }, ...con("2026-11-05") }), enTrabajo = movimientoDeSiempre({ articulo: SULFATO, delta: -2, movimiento: { parcelaId: "p1", actividadId: "a7" }, ...con("2026-11-06") });
+  const precio = valuar({ entrada: { ev: llego.id, articuloId: "i2", articulo: SULFATO.nombre, unidad: "bulto", cantidad: 20 }, costoUnit: 600, ...con("2026-11-20") }).evento;
+  const de = (eventos) => armar({ inventario: [...BASE.inventario, SULFATO], eventos, siembras: [{ id: "si", parcelaId: "p1", cultivoNombre: "Chile", fechaSiembra: "2026-10-01", estado: "activa" }], actividades: [{ id: "a7", fecha: "2026-11-06", parcelaId: "p1", tipo: "Fertilizar", registradoPor: { tipo: "externo", id: "x" }, costoMO: 100, costoMaq: 0, costoInsumos: 0, costoTotal: 100 }] });
+  const antes = de([llego, deVale, enTrabajo]), d = de([llego, deVale, enTrabajo, precio]), ciclo = (x) => ciclosDe(x).ciclos.find(c => c.cultivo === "Chile").costo, r = reporteSiembra(d, "si");
+  assert.equal(ciclo(antes), 500); medir(d); assert.equal(ciclo(d), 500 + 6 * 600, "seis bultos a $600"); assert.equal(r.total, 4100); assert.equal(r.ins, 3600);
+  assert.equal(r.completo.completo, 4100, "ni el completo lo suma otra vez"); assert.equal(r.completo.ajustes, 3600); assert.equal(r.completo.directo, 500, "y se sigue viendo qué parte se supo después");
+  assert.equal(costoDe(d, { desde: "2026-11-01", hasta: "2026-11-30" }).directo, 4100, "igual que el cierre"); for (const f of [fichaDeParcela(d, "p1", D), fichaDeParcela(d, "p1", D, new Map(), porCiclo(d).porSiembra)]) assert.equal(f.actividades.costo + f.gastos.total, 4100, "y que la ficha del mapa");
+});
 test("un_trabajo_rechazado_o_por_aprobar_se_ve_en_movimientos_y_no_suma", () => {
   const x = (id, monto, estado) => ({ id, fecha: D, parcelaId: "p1", tipo: "Deshierbe", registradoPor: { tipo: "externo", id: "x9" }, modalidadPago: "jornal", costoMO: monto, costoTotal: monto, estado });
   const d = armar({ actividades: [x("z1", 350, "aprobado"), x("z2", 350, "pendiente_aprobacion"), x("z3", 500, "rechazado")] }), l = listaDeMovimientos({ dinero: dineroDe(d).movs, data: d }), t = totalesDe(l), de = (id) => l.find(f => f.key === `actividades:${id}`);

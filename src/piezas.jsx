@@ -13,7 +13,7 @@ import { nombreSiembra, anioSiembra } from "./siembras.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "./eventos.js";
 import { ajusteVigente, cambiarAjuste, AJUSTES } from "./cuadrillas.js";
-import { recibirCompra, valuar as valuarEntrada } from "./movimientos.js";
+import { recibirCompra, valuar as valuarEntrada, ajustesDeParcela } from "./movimientos.js";
 import { indirectoDe, costoCompleto } from "./indirectos.js";
 import { alternarInicio, masUsadas, ancladasConDatos, ENFOQUES, faltaEnfoque, elegirEnfoque, TARJETAS, estaQuitada, quitarTarjeta, ponerTarjeta, PANTALLAS_DE } from "./menu.js";
 import { supabaseListo, LLAVES } from "./supabase";
@@ -123,7 +123,8 @@ export function reporteParcela(data, parcelaId) {
   const costoEgresos = egresosP.reduce((s, e) => s + e.monto, 0);
   // La mercancía de una compra no es costo de la parcela hasta que se usa (la misma regla del cierre de mes).
   const costoCompras = sumarDinero(comprasP.map(c => estadoDeCompra(c, data.almacen?.recibidas || []).gasto || 0));
-  const total = costoActs + costoEgresos + costoCompras;
+  // Lo que se usó antes de saber su precio también le cuesta a la parcela (24 dic).
+  const ajustes = ajustesDeParcela(data, parcelaId), costoAjustes = sumarDinero(ajustes.map(a => a.diferencia)), total = sumarDinero(costoActs, costoEgresos, costoCompras, costoAjustes);
   const mo = acts.reduce((s, a) => s + (a.costoMO || 0), 0);
   const ins = acts.reduce((s, a) => s + (a.costoInsumos || 0), 0);
   const maq = acts.reduce((s, a) => s + (a.costoMaq || 0), 0);
@@ -145,14 +146,14 @@ export function reporteParcela(data, parcelaId) {
   const ingresosP = delRancho(vendidoDe(data)).filter(g => g.parcelaId === parcelaId);
   const ingresoTotal = ingresosP.reduce((s, g) => s + g.monto, 0);
   return {
-    p, acts, total, mo, ins, maq, costoActs, costoEgresos, costoCompras,
+    p, acts, total, mo, ins: sumarDinero(ins, costoAjustes), maq, costoActs, costoEgresos, costoCompras,
     porHa: p && p.hectareas ? total / p.hectareas : 0,
     porActividad: Object.values(porActividad).sort((a, b) => b.total - a.total),
     porInsumo: Object.values(porInsumo).sort((a, b) => b.costo - a.costo),
     egresos: egresosP, compras: comprasP, ingresos: ingresosP, ingresoTotal,
     utilidad: ingresoTotal - total,
-    // `total` es y sigue siendo el costo DIRECTO. El completo va aparte, con su desglose.
-    completo: costoCompleto({ directo: total, ajustes: (data.ajustesValuacion?.lista || []).filter(a => a.destino?.tipo === "parcela" && a.destino.id === parcelaId), indirecto: indirectoDe(data.indirectos, { parcelaIds: [parcelaId] }) }),
+    // `total` es el costo DIRECTO, con los precios que se supieron después; el completo va aparte, con su desglose, y ahí se ve cuánto fue de cada cosa.
+    completo: costoCompleto({ directo: sumarDinero(total, -costoAjustes), ajustes, indirecto: indirectoDe(data.indirectos, { parcelaIds: [parcelaId] }) }),
   };
 }
 

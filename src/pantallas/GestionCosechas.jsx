@@ -1,6 +1,6 @@
 // La pantalla «GestionCosechas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { avisar, preguntar, pedirTexto } from "../avisar.js";
+import { avisar, pedirTexto } from "../avisar.js";
 import { unico, idDeCosecha, cancelarRegistroDeCosecha } from "../calculos.js";
 import { cultivoDeLaCosecha } from "../ciclos.js";
 import { useState } from "react";
@@ -9,6 +9,9 @@ import { fmt, fmtN } from "../calculos";
 import { enUso } from "../facilidad.js";
 import { today, reporteCosechaParcela, registrarCosecha, nombreEjecutorAct, Foto, siembraActiva } from "../piezas.jsx";
 import { salidasDe, rendimientoPorBascula } from "../salidas.js";
+import { apartarSemilla, quitarSemilla } from "../semillaPropia.js";
+import { aplicarOps } from "../partes/deudas.jsx";
+import { quienDe } from "../quien.js";
 
 /* ════════════ GESTIÓN DE COSECHAS — ENCARGADO / ADMIN ════════════ */
 /* Ver y ajustar las cosechas registradas por los trabajadores. */
@@ -109,29 +112,16 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
     setRegForm(FR0); setShowReg(false);
   };
 
-  // Aparta parte de la cosecha como semilla: la registra como insumo tipo semilla
-  // y la descuenta del disponible de la cosecha.
-  const apartarSemilla = () => {
-    const cant = parseFloat(semForm.cantidad) || 0;
-    if (cant <= 0) { avisar("Indica cuánta cosecha apartar como semilla"); return; }
-    if (cant > r.disponible) { avisar(`Solo hay ${fmtN(r.disponible)} ${r.unidad} disponibles`); return; }
-    if (!cos) { avisar("No hay cosecha registrada"); return; }
-    // Registrar el uso de semilla en la cosecha
-    const uso = { id: `us${unico()}`, fecha: today(), cantidad: cant, nota: semForm.nota || "Apartado para siembra" };
-    upd("cosechas", { ...cos, usosSemilla: [...(cos.usosSemilla || []), uso] });
-    // Crear o sumar a un insumo tipo semilla en el inventario
-    const nombreSemilla = `Semilla de ${cultivoDeLaCosecha(data, parcelaId, today()) || "cosecha"}`;
-    const insExist = data.inventario.find(i => i.cat === "semilla" && i.nombre === nombreSemilla && i.origenCosecha);
-    const costoUnit = r.costoPorUnidad || 0;
-    if (insExist) {
-      upd("inventario", { ...insExist, existencia: (insExist.existencia || 0) + cant });
-    } else {
-      add("inventario", {
-        id: `i${unico()}`, nombre: nombreSemilla, cat: "semilla", unidad: r.unidad,
-        existencia: cant, costo_unit: costoUnit, minimo: 0, emoji: "🌱", origenCosecha: parcelaId,
-      });
-    }
-    setSemForm(FSEM0); setShowSemilla(false);
+  // Aparta parte de la cosecha como semilla: sale de lo disponible y entra al almacén, a su costo. Es un solo hecho (src/semillaPropia.js).
+  const guardarSemilla = () => {
+    const a = apartarSemilla({ cosecha: cos, cuanto: parseFloat(semForm.cantidad) || 0, costoUnit: r.costoPorUnidad || 0, disponible: r.disponible, nota: semForm.nota, cultivo: cultivoDeLaCosecha(data, parcelaId, today()) }, data, { quien: quienDe(session), cuando: new Date().toISOString(), hoy: today() });
+    if (!a.ok) { avisar(a.dice); return; }
+    aplicarOps({ add, upd }, a.ops); setSemForm(FSEM0); setShowSemilla(false);
+  };
+  const regresarSemilla = async (u) => {
+    const motivo = await pedirTexto(`¿Por qué se quita este apartado? Los ${fmtN(u.cantidad)} ${r.unidad} regresan a la cosecha y salen del almacén.`); if (motivo == null) return;
+    const q = quitarSemilla(cos, u.id, data, { quien: session?.nombre || "", por: quienDe(session), cuando: new Date().toISOString(), motivo }); if (!q.ok) { avisar(q.dice); return; }
+    aplicarOps({ add, upd }, q.ops); if (q.dice) avisar(q.dice);
   };
 
   // Envía parte de la cosecha a la bodega de Aguascalientes con un costo asignado.
@@ -233,7 +223,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
             <div className="alert alert-blue mb-3"><span className="alert-icon"><Ic e="🌾" /></span><div className="alert-body"><div className="alert-desc">Disponible: {fmtN(r.disponible)} {r.unidad} · Costo: {fmt(r.costoPorUnidad)}/{r.unidad}</div></div></div>
             <div className="form-group"><label className="form-label">Cantidad para semilla ({r.unidad})</label><input type="number" className="inp" placeholder="0" value={semForm.cantidad} onChange={e => setSemForm(f => ({ ...f, cantidad: e.target.value }))} /></div>
             <div className="form-group"><label className="form-label">Nota (opcional)</label><input className="inp" placeholder="Ej: Para siembra de Ajo 2026" value={semForm.nota} onChange={e => setSemForm(f => ({ ...f, nota: e.target.value }))} /></div>
-            <button className="btn btn-accent" onClick={apartarSemilla}>Apartar como semilla</button>
+            <button className="btn btn-accent" onClick={guardarSemilla}>Apartar como semilla</button>
           </div>
         )}
 
@@ -291,11 +281,11 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
             {cos.usosSemilla.map(u => (
               <div key={u.id} className="list-item">
                 <div className="li-icon"><Ic e="🌱" /></div>
-                <div className="li-body"><div className="li-title">{u.nota || "Semilla"}</div><div className="li-sub">{u.fecha}</div></div>
+                <div className="li-body"><div className="li-title" style={u.cancelado ? { textDecoration: "line-through", opacity: .6 } : null}>{u.nota || "Semilla"}</div><div className="li-sub">{u.fecha}</div>
+                  {u.cancelado && <div className="li-sub" style={{ color: "var(--red)" }}>Lo quitó {u.cancelado.por || "—"}: «{u.cancelado.motivo}». No cuenta.</div>}</div>
                 <div className="li-right" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div className="li-val">{fmtN(u.cantidad)} {r.unidad}</div>
-                  <button className="btn-ghost" style={{ padding: 2, fontSize: 13, color: "var(--red)" }}
-                    onClick={async () => { if ((await preguntar("¿Quitar este apartado de semilla? El producto vuelve al disponible."))) upd("cosechas", { ...cos, usosSemilla: cos.usosSemilla.filter(x => x.id !== u.id) }); }}><Ic e="🗑" /></button>
+                  <div className="li-val" style={u.cancelado ? { textDecoration: "line-through", opacity: .6 } : null}>{fmtN(u.cantidad)} {r.unidad}</div>
+                  {!u.cancelado && <button className="btn-ghost" style={{ padding: 2, fontSize: 13, color: "var(--red)" }} aria-label={`Quitar el apartado de ${fmtN(u.cantidad)} ${r.unidad}`} onClick={() => regresarSemilla(u)}><Ic e="🗑" /></button>}
                 </div>
               </div>
             ))}

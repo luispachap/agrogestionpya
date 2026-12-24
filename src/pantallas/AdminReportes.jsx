@@ -7,7 +7,7 @@ import { conciliarMes } from "../conciliacion.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, sumarDias, periodoCorto, fechaCorta } from "../calculos";
 import { estadoDeSiembra } from "../siembras.js";
-import { porCiclo, cuentasDe, analisisDe } from "../porCiclo.js";
+import { porCiclo, cuentasDe, analisisDe, directoYAjustes } from "../porCiclo.js";
 import { costoDe, today, nombreDeSiembra, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, useRenglonesConCiclo, BotonPdf, HojaPdf } from "../piezas.jsx";
 import { hojaDelCierre } from "../reportesPdf.js";
 import { armarReporte, hojaDelDiseno, opcionesDe, DIMENSIONES, DETALLES, CONCEPTOS, EXTRAS, renglonEnPalabras, PERIODOS, periodoDe, DISENO_INICIAL } from "../disenador.js";
@@ -24,7 +24,7 @@ function reporteTemporada(data, c) {
   const cosechaTotal = registrada.length ? registrada.reduce((n, r) => n + r.cosechaTotal, 0) : c.kg, cosechaUnidad = registrada[0]?.cosechaUnidad || "kg", hectareas = c.ha || 0;
   const presupuesto = sumarDinero(reps.map(r => Number(r.presupuesto) || 0)), repDe = (id) => reps.filter(r => r.si.parcelaId === id);
   return { ...q, c, siembras, hectareas, faltanHa: c.faltanHa, parcelas: c.parcelas.filter(p => !p.suelta), presupuesto, avancePresupuesto: presupuesto > 0 ? (q.total / presupuesto) * 100 : 0,
-    completo: costoCompleto({ directo: q.total, ajustes: reps.flatMap(r => r.completo?.ajustesLista || []), indirecto: { renglones: reps.flatMap(r => r.completo?.renglones || []), total: sumarDinero(reps.map(r => r.completo?.indirecto || 0)) } }),
+    completo: costoCompleto({ ...directoYAjustes(q), indirecto: { renglones: reps.flatMap(r => r.completo?.renglones || []), total: sumarDinero(reps.map(r => r.completo?.indirecto || 0)) } }),
     utilidad: sumarDinero(q.ingresoTotal, -q.total), porHa: hectareas ? q.total / hectareas : 0, cosechaTotal, cosechaUnidad, rendimientoHa: hectareas ? cosechaTotal / hectareas : 0, costoPorUnidad: cosechaTotal > 0 ? q.total / cosechaTotal : 0,
     porParcela: c.parcelas.map(p => ({ id: p.parcelaId, nombre: p.nombre, ha: p.ha, costo: p.costo, ingresos: p.ingresos, utilidad: sumarDinero(p.ingresos, -p.costo), siembra: repDe(p.parcelaId)[0]?.si.id || null, suelta: p.suelta, cosecha: repDe(p.parcelaId).reduce((n, r) => n + r.cosechaTotal, 0), cosechaUnidad: repDe(p.parcelaId)[0]?.cosechaUnidad || "" })).sort((a, b) => b.costo - a.costo) };
 }
@@ -44,12 +44,13 @@ function DosCifras({ c, data, ingreso, superficie, hasta }) {
   return (
     <div className="card">
       <div className="card-title">Costo directo y costo completo</div>
-      <div className="mo-act"><span>Costo directo<div className="text-xs text-muted">Lo que se le cargó derecho: es la cifra que siempre ha enseñado este reporte</div></span><span /><b>{fmt(c.directo)}</b></div>
-      {c.ajustes !== 0 && <div className="mo-act"><span>Ajustes posteriores<div className="text-xs text-muted">Compras capturadas después que cambian lo que costaba un insumo ese día</div></span><span /><b>{c.ajustes > 0 ? "+" : ""}{fmt(c.ajustes)}</b></div>}
+      {c.ajustes !== 0 && <><div className="mo-act"><span>Lo que se cargó al capturarlo</span><span /><b>{fmt(c.directo)}</b></div>
+        <div className="mo-act"><span>Precios que se supieron después<div className="text-xs text-muted">Lo que se usó antes de saber cuánto costaba, o que cambió con una compra capturada tarde</div></span><span /><b>{c.ajustes > 0 ? "+" : ""}{fmt(c.ajustes)}</b></div></>}
+      <div className="mo-act"><span>Costo directo<div className="text-xs text-muted">Lo que se le cargó derecho: es la cifra que siempre ha enseñado este reporte</div></span><span /><b>{fmt(c.directoAjustado)}</b></div>
       {Object.entries(c.porFuente).map(([f, m]) => <div key={f} className="mo-act"><span>Indirecto: {f}</span><span /><b>{fmt(m)}</b></div>)}
       <div className="mo-act" style={{ borderTop: "1px solid var(--border)", paddingTop: 8, marginTop: 4 }}><span><b>Costo completo</b></span><span /><b>{fmt(c.completo)}</b></div>
-      {superficie > 0 && <div className="text-xs text-muted">Por hectárea: {fmt(c.directo / superficie)} directo · {fmt(c.completo / superficie)} completo</div>}
-      {ingreso != null && <div className="text-xs text-muted">Utilidad: {fmt(ingreso - c.directo)} con costo directo · {fmt(ingreso - c.completo)} con costo completo</div>}
+      {superficie > 0 && <div className="text-xs text-muted">Por hectárea: {fmt(c.directoAjustado / superficie)} directo · {fmt(c.completo / superficie)} completo</div>}
+      {ingreso != null && <div className="text-xs text-muted">Utilidad: {fmt(ingreso - c.directoAjustado)} con costo directo · {fmt(ingreso - c.completo)} con costo completo</div>}
       {tarde && tarde.total !== 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{fmt(tarde.total)} de lo indirecto se capturó después de que terminó el periodo. Cuando terminó, lo indirecto decía {fmt(tarde.original)}.</div>}
       {c.hayMas && <button className="acc-link" style={{ marginTop: 8 }} onClick={() => setAbierto(x => !x)}>{abierto ? "Ocultar" : "Ver de dónde sale cada importe"}</button>}
       {abierto && <>
