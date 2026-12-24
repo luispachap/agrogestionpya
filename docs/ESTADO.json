@@ -24,7 +24,7 @@
   {
    "que": "Reglas y cálculos",
    "con": "npm test",
-   "resultado": "2,405 de 2,405"
+   "resultado": "2,616 de 2,616"
   },
   {
    "que": "La base, armada desde cero y atacada por perfil",
@@ -42,9 +42,9 @@
    "resultado": "26 de 26"
   },
   {
-   "que": "Todo junto: lo anterior, compilación y 118 recorridos en navegador",
+   "que": "Todo junto: lo anterior, compilación y 121 recorridos en navegador",
    "con": "sh pruebas/todo.sh",
-   "resultado": "Batería 94 (24 dic) sobre `ab3d471`: 2,404 reglas, 226 ataques a la base, las cinco funciones del servidor sin red, el respaldo local (26), 451 módulos compilados y 118 recorridos. Dos pedían un texto y un botón que cambiaron a propósito (importar y auditoria_personal): corregidos y repetidos. Lo que se movió después (maquinaria: 31) se probó con sus recorridos y los generales, 27 en total"
+   "resultado": "Batería 99 (24 dic) sobre `e8cf360` (la misma app que `259b452`): 2,616 reglas, 226 ataques a la base, las cinco funciones del servidor sin red, el respaldo local (26), 464 módulos compilados y 121 recorridos. Tres se corrigieron en la prueba y se repitieron: el del choque de identificadores (ahora el teléfono lee antes de mandar y la base ya no tiene que rechazarlo), el de control (leía el segundo teléfono antes de que entrara) y el del asistente (lo que falta cobrar se dice con otras palabras)"
   },
   {
    "que": "Producción cerrada sin sesión",
@@ -59,7 +59,7 @@
   {
    "que": "Lo publicado es exactamente lo probado, byte por byte",
    "con": "pruebas/real_identico.py",
-   "resultado": "105 de 105 archivos idénticos a `9318923`"
+   "resultado": "109 de 109 archivos idénticos a `259b452`"
   },
   {
    "que": "Producción igual a la base probada",
@@ -2329,7 +2329,7 @@
    "que": "Una deuda capturada en Proveedores como \"se paga con dinero\" contaba como dinero que ENTRÓ ese día, aunque hubiera sido fertilizante",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Qué dieron (dinero o cosas) y cómo se paga (dinero o cosecha) son dos preguntas; una sola forma para Deudas y Proveedores (src/deudas.js)"
   },
   {
@@ -2338,7 +2338,7 @@
    "que": "Lo que se compró fiado salía dos veces del flujo de efectivo: el día de la compra y otra vez con cada abono. No había cómo decir que era fiado",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se dice «Fiado» en Finanzas, Registrar compra, Solicitudes y Maquinaria: es gasto ese día y el dinero sale al abonar"
   },
   {
@@ -2347,7 +2347,7 @@
    "que": "Lo que se le entregaba a un cliente sólo se le bajaba de su deuda más vieja; lo demás se quedaba sin bajar",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se le baja a todo lo que se le debe, de lo más viejo a lo más nuevo; lo de más queda a la vista"
   },
   {
@@ -2356,7 +2356,7 @@
    "que": "Ponerle el precio (corregir) a una salida que ya tenía su cobro o que ya se había bajado de una deuda contaba la venta otra vez, o la volvía a ofrecer completa",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "La salida corregida se acuerda de sus identificadores de antes (idsDeSalida)"
   },
   {
@@ -2365,7 +2365,7 @@
    "que": "Finanzas capturaba una deuda con un proveedor nuevo y la base le rechazaba la ficha: se quedaba «sin subir»",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Quien no puede dar de alta proveedores guarda la deuda con el nombre escrito"
   },
   {
@@ -2374,7 +2374,7 @@
    "que": "Una nota dictada al asistente salía en blanco en la ficha de su parcela",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se lee con el nombre con que se guardó (textoDeNota)"
   },
   {
@@ -2383,7 +2383,7 @@
    "que": "Lo que se dijo que fue venta en la caja de la raya salía en el flujo como «ingresos capturados»",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Tiene su nombre: ventas que entraron a la caja de la raya"
   },
   {
@@ -2392,7 +2392,7 @@
    "que": "Una deuda que se paga con cosecha se reclamaba como «sin fecha de vencimiento»",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se va bajando con cada entrega: no tiene una fecha que le falte"
   },
   {
@@ -2401,7 +2401,7 @@
    "que": "Al subir otra vez el Excel de envíos preguntaba de nuevo qué parcela era cada nombre y de qué cultivo, aunque ya se había dicho",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se acuerda de lo que se dijo (loQueYaSeDijoDeLaHoja); un envío que ya está no vuelve a pedir su parcela"
   },
   {
@@ -2410,7 +2410,7 @@
    "que": "Un botón que no se podía tocar («Meter 0 envío(s)») se veía igual que uno que sí",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se ve apagado"
   },
   {
@@ -2419,7 +2419,7 @@
    "que": "Un día de la raya que sí traía escrito su cultivo pero no el lugar («DESHIERBE AJO») contaba en el rancho y no le llegaba a ningún cultivo",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Va a su cultivo y a su ciclo, sin parcela. El total del rancho no cambia: se comprobó con una copia de lectura de lo real"
   },
   {
@@ -2428,7 +2428,7 @@
    "que": "Lo pagado a una cuadrilla, o a quien no trae sus días escritos, no tenía dónde decirse: contaba en el rancho y se quedaba sin cultivo",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Tarjeta «¿Dónde trabajaron?»; lo reclama «Lo que falta explicar» del inicio con su monto"
   },
   {
@@ -2437,7 +2437,7 @@
    "que": "Un gasto que decía de qué cultivo era y no su parcela contaba en Resultados y no estaba en ningún ciclo",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Salió al ensayar con lo real lo que dio en costales el cliente del chile. Ahora es costo de su ciclo, sin parcela; las listas de gastos dicen el cultivo"
   },
   {
@@ -2446,7 +2446,7 @@
    "que": "El flete de un envío a la bodega contaba en Resultados y en el cierre, y no en el ciclo ni en la ficha de su parcela",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "No había ninguno en producción. Una prueba nueva exige que los ciclos traigan todo el costo directo de cada hecho"
   },
   {
@@ -2455,7 +2455,7 @@
    "que": "Un gasto que entró al almacén y además decía una parcela se le cargaba a la parcela en el cierre de mes, y otra vez al usarse",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Una sola regla (yaEsCosto) para Resultados, cierre, ciclos y fichas"
   },
   {
@@ -2464,7 +2464,7 @@
    "que": "Dos guardados seguidos del mismo registro subían al mismo tiempo: con mala señal el primero podía llegar al último y en la nube quedaba lo viejo (lo cancelado revivía en los demás teléfonos)",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Lo de un mismo registro sube en orden (src/enFila.js). Se reprodujo en el navegador con el código de antes y con el de ahora"
   },
   {
@@ -2473,7 +2473,7 @@
    "que": "Un gasto, ingreso, préstamo o movimiento de caja cancelado volvía a contar si otro teléfono, que no se había enterado, le corregía algo después",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Al subir y al bajar se unen las dos versiones: sigue cancelado con su motivo, y sólo vuelve si alguien lo reactiva a propósito"
   },
   {
@@ -2482,7 +2482,7 @@
    "que": "Si dos teléfonos sin señal corregían el mismo hecho contaban las dos correcciones: el precio de una salida puesto en dos teléfonos vendía el doble",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Vale la última corrección (vigentes, eventos.js); lo cobrado con la otra sigue siendo de esa salida"
   },
   {
@@ -2491,7 +2491,7 @@
    "que": "El directorio sumaba deudas canceladas, y a la deuda total se le restaba lo que se le entregó de más a otro",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Una sola cuenta de lo que se debe (loQueSeDebe) para Proveedores, Finanzas, el inicio y la proyección de la semana"
   },
   {
@@ -2500,7 +2500,7 @@
    "que": "Pedía dinero para el sábado por una deuda que se paga con cosecha",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Lo que se paga con cosecha se va bajando con cada entrega"
   },
   {
@@ -2509,7 +2509,7 @@
    "que": "Lo que se le entregó a quien ya había adelantado salía cargado al banco, como si hubiera entrado dinero, y lo que se le debe no bajaba",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Va contra la cuenta de lo que se debe; si esa cuenta no está dicha, se dice y no se inventa"
   },
   {
@@ -2518,7 +2518,7 @@
    "que": "Corregir cuánto fue una deuda no corregía su gasto, y cancelar una deuda con abonos quitaba de las cuentas dinero que sí salió sin decirlo",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se corrige en los dos; antes de cancelar dice cuánto está abonado"
   },
   {
@@ -2527,7 +2527,7 @@
    "que": "Si a una compra le faltaba algo para guardarse, el almacén ya había subido y no quedaban ni el gasto ni la deuda",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Primero se arma y se revisa todo; hasta entonces se guarda. Igual en Solicitudes de compra"
   },
   {
@@ -2536,7 +2536,7 @@
    "que": "Si la app se cerraba antes de que la nube contestara (mala señal), lo que se acababa de guardar se quedaba sólo en ese teléfono: ahí se veía bien, en los demás no existía, y nada lo decía",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Estaba desde siempre; se demostró en el navegador. Lo que va en camino queda anotado (src/camino.js) y al volver a abrir se manda otra vez, una sola vez, sin encimarse a lo que otro corrigió. En lo capturado esta semana no se ve señal de que haya pasado"
   },
   {
@@ -2545,7 +2545,7 @@
    "que": "Corregir dos veces lo mismo con mala señal y cerrar la app podía dejar en la nube la primera corrección y no la última",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se demostró con teléfonos simulados. Cada registro lleva cuándo lo tocó una persona (`_tocado`) y lo pendiente se anota; después, ninguna perdida"
   },
   {
@@ -2554,7 +2554,7 @@
    "que": "Una corrección hecha sin señal, al subir días después, se le encimaba a otra más nueva hecha en otro teléfono",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "La cola primero lee lo que hay: nunca pone lo viejo encima de lo nuevo"
   },
   {
@@ -2563,7 +2563,7 @@
    "que": "Si dos personas corregían cosas distintas del mismo gasto, préstamo o deuda, se perdía lo de una sin decirlo",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Lo de dinero se junta campo por campo (`src/campos.js`)"
   },
   {
@@ -2572,7 +2572,7 @@
    "que": "Con una raya de señal, un guardado podía quedarse esperando sin fin, y todo lo de ese registro formado detrás",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "A los 40 segundos se corta y pasa a la cola (`src/limiteDeRed.js`)"
   },
   {
@@ -2581,7 +2581,7 @@
    "que": "Un hecho corregido varias veces en dos teléfonos podía contar dos veces, y una corrección no autorizada podía esconder a la buena",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Vale la última palabra sobre el hecho original (`vigentes`)"
   },
   {
@@ -2590,7 +2590,7 @@
    "que": "Una compra fiada de varios productos dejaba una deuda por cada uno y no reconocía la que ya estaba capturada por el total: se debía dos veces",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Un gasto por producto y una deuda por el total (`compraFiada`); si ya estaba, se liga. Corregir o cancelar un producto le mueve a la deuda lo suyo"
   },
   {
@@ -2599,7 +2599,7 @@
    "que": "Cancelar una deuda sin saber que otra persona acababa de abonarle escondía ese abono: dinero que sí salió",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "La deuda vuelve a contar y queda dicho por qué (`unirDeuda`)"
   },
   {
@@ -2608,7 +2608,7 @@
    "que": "Reactivar una deuda no traía de vuelta su gasto, ni al revés, según desde dónde se hiciera",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se traen los dos, desde cualquiera"
   },
   {
@@ -2617,7 +2617,7 @@
    "que": "Se podía borrar la ficha de un proveedor al que se le debe, y sus deudas se quedaban sin nombre",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "No deja, y pregunta; las que ya quedaron así se dicen"
   },
   {
@@ -2626,7 +2626,7 @@
    "que": "Corregir un gasto que salió de la caja chica no corregía el movimiento de la caja, ni al revés",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Son el mismo hecho: cambia en los dos"
   },
   {
@@ -2635,7 +2635,7 @@
    "que": "Lo abonado a una deuda no decía que le faltaba su bolsa",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Sale con lo que no trae de qué cuenta salió"
   },
   {
@@ -2644,7 +2644,7 @@
    "que": "Lo que se decía de una cuadrilla en «Chiles» se iba a un ciclo distinto que el de «Chile mirasol»",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se reconocen como el mismo cultivo (`mismoCultivo`)"
   },
   {
@@ -2653,7 +2653,7 @@
    "que": "La raya decía NARANJO 2 y la app le quitaba el número: el tomatillo y el frijol de Naranjo 2 se le cargaban a Naranjo 1",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Pasaba con lo real. Se vuelve a leer de lo que ya había entrado, sin subir nada otra vez; el total del rancho no cambia"
   },
   {
@@ -2662,7 +2662,7 @@
    "que": "Una semana ya pagada con la raya de Excel salía completa por pagar en Pagos al personal, en ¿Alcanza? y en el inicio de Finanzas, aunque el flujo ya decía que ese dinero salió",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Una sola cuenta (`pagadoConLaRaya`). La semana sale con lo que le tocó y se le entregó a cada quien"
   },
   {
@@ -2671,7 +2671,7 @@
    "que": "El costo directo de campo era de toda la vida y con la bodega, junto a una utilidad del periodo escogido",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Todo del mismo periodo, y de campo sólo las parcelas"
   },
   {
@@ -2680,7 +2680,7 @@
    "que": "Lo que va del mes se comparaba contra el mes entero del año pasado: a principios de mes todo salía «abajo»",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Los mismos días, igual que ¿Cómo vamos?"
   },
   {
@@ -2689,7 +2689,7 @@
    "que": "Lo vendido o cosechado en una parcela que ya descansa se guardaba como del cultivo «En descanso», y no llegaba a su ciclo",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Es del último cultivo que tuvo ahí; no había ninguna venta guardada así"
   },
   {
@@ -2698,7 +2698,7 @@
    "que": "El centro de costos salía de la etiqueta de la parcela y no del cultivo del trabajo, y el aguinaldo pagado dejaba en negativo los sueldos por pagar",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "El mismo cultivo que los ciclos, y una cuenta para las prestaciones. Falta: provisionar lo que se genera"
   },
   {
@@ -2707,7 +2707,7 @@
    "que": "«Eliminar movimiento» en un trabajo no borraba nada y, si era de cosecha, cancelaba las cosechas anotadas a mano",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Quita ese y cancela sólo la cosecha que nació de él"
   },
   {
@@ -2716,7 +2716,7 @@
    "que": "El precio por kilo dividía entre todos los kilos, también los que no traen precio",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Sólo entre los que lo traen, y dice cuántos no"
   },
   {
@@ -2725,7 +2725,7 @@
    "que": "La misma semana metida por la raya y por la bitácora para nómina costaba y se pagaba dos veces",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "No había pasado con lo real. Vale la bitácora; de la raya sigue contando sólo lo que la bitácora no trae"
   },
   {
@@ -2734,7 +2734,7 @@
    "que": "El aguinaldo que viene como un renglón de la raya costaba completo ese día y además ya se había ido cargando",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "No cuesta otra vez a quien tiene cuenta de prestaciones, y su cuenta lo da por pagado"
   },
   {
@@ -2743,7 +2743,7 @@
    "que": "Los tres cortes de un día en la bitácora contaban como tres jornadas",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Son una; el costo no cambia"
   },
   {
@@ -2752,7 +2752,7 @@
    "que": "Lo que falta cobrar de la báscula sólo lo decían dos pantallas: los avisos, Dirección y el asistente contestaban que no había nada",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Una sola cuenta (`loQueFaltaCobrar`), con lo que se entregó de más"
   },
   {
@@ -2761,7 +2761,7 @@
    "que": "Volver a subir la hoja de envíos con un precio o un peso corregido decía «ya estaban» y dejaba lo de antes",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Enseña qué cambió y se pone de un toque"
   },
   {
@@ -2770,7 +2770,7 @@
    "que": "Volver a subir el libro de un mes con algo corregido decía «ya está»",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Vale el corregido, y la versión vieja no lo regresa"
   },
   {
@@ -2779,7 +2779,7 @@
    "que": "Decía que lo pagado en la raya era «en efectivo» también cuando traía lo transferido, y sus gastos generales no eran los de Resultados sin decir por qué",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Lo dice bien, y dice dónde va el trabajo general"
   }
  ],
@@ -2805,7 +2805,7 @@
   {
    "que": "La app en app.agroselectos.com",
    "estado": "publicado",
-   "detalle": "Versión `9318923` (24 dic; la nómina, la caja de la raya, la báscula y la bodega cuentan igual en el flujo, en resultados, en los ciclos y en el inicio de cada perfil; el aguinaldo del año completo y el que trae la hoja; las vacaciones de la raya no cuentan dos veces; quién es cada persona de la raya; la bitácora enseña lo cancelado y lo corregido; a cada máquina, su costo por hora y decir que ya no la tienen. Batería 94 completa: 118 recorridos, dos corregidos en la prueba y repetidos; lo de maquinaria, con la parte corta. Antes, `f3c4db1`: 23 dic; el día festivo y el que nadie trabajó se pagan de un toque, el descanso entre cortes se dice una vez, el aguinaldo de todos en una hoja, el costo por hectárea ya no sale de menos y se le pueden poner sus hectáreas a una parcela que ya no se trabaja, salario mínimo 2027, la refacción va a la cuenta de su máquina desde Papeles, el inicio, Finanzas y hablada, y el inicio recuerda bajar la copia. Batería 93 completa: 120 comprobaciones, con un caso de `entrega` corregido en la prueba y repetido. Antes, `1c87584`: 23 dic; Maquinaria y vehículos como centros de costo; la hoja para firmar ya no trae a quien no trabaja aquí, y «quitar» sí saca de la tabla a quien se puso por error. Batería 91 completa: 114 pruebas de navegador. Antes, `aeffb25`: 23 dic; el horario de la tabla por cortes se escribe y vale desde un día, «Ayer» a la mano desde el inicio, la tabla y «+ Registrar», y el pagaré ya trae el lugar y a la orden de quién. Batería 89 completa: 113 pruebas de navegador; el pagaré, con la parte corta. Antes, `bc89390`: 22 dic; cuentas de la bodega y diseñador revisadas a fondo: 6 errores corregidos y un cobro ya se puede cancelar; Vite 8, cero avisos de seguridad; `App.jsx` partido de 5,400 a 1,600 renglones. Batería 88: las 113 pruebas de navegador, en dos partes porque la máquina se reinició a la mitad. Antes, `b1ce65c`: 22 dic; revisión a fondo de las cuentas de pagos, costos y almacén: 18 errores corregidos, cada uno con su prueba, y semanas inventadas al azar donde lo que se le debe a la gente es igual a lo que va al costo; la raya y la app se comparan por persona y día. Batería 86 completa. Antes, `2af93c1`: 22 dic; revisión completa: «De la raya al costo» ya no puede tronar al llegar las primeras rayas; todo aviso y pregunta va dentro de la app; la IA usa Sonnet 5.6 y lleva lugar para pensar y dice si salió cortada; librería de Excel corregida; revisor de código en la batería. Antes, `72d0e50`: 21 dic; el clima ya no se queda en el pronóstico del primer día; los envíos de una cosecha se suben de un Excel como salidas con peso ya neto; la bitácora de actividades para nómina del rancho ya se lee y llega al costo; sin internet la cuenta que ya estaba dentro sigue dentro y la puerta ya no dice contraseña incorrecta; lo pagado en el programa anterior entre un paso y otro ya no se debe y el reporte de la bodega dice no se sabe antes del corte; en la raya lo escrito manda sobre el cultivo; reportes en PDF con el formato de Agroselectos, diseñador de reportes con jornadas, insumos y quién; la raya leída con el contexto de la semana; Para decidir: costo por hectárea, rentabilidad, comparar ciclos y presupuesto, con ciclos completos, en proceso o incompletos y lo omitido estimado aparte)"
+   "detalle": "Versión `259b452` (24 dic en la tarde; «Meter lo de Claude», sólo en la cuenta de Luis: pega lo que Claude le da, lo revisa, entra de un toque y se deshace; las deudas que se pagan con cosecha, con lo que ya se entregó; «¿Dónde trabajaron?» para las cuadrillas y para quien cobró sin sus días escritos; Naranjo 2 ya no se cobra en Naranjo 1; la semana que ya se pagó con la raya no se vuelve a pedir; la misma semana en la raya y en la bitácora cuenta una vez; lo que va en camino a la nube queda anotado y no se pierde al cerrar la app; eliminar un movimiento sí lo elimina y no toca otra cosecha; lo que falta cobrar dice lo mismo en todos lados; los envíos y los libros de la bodega se corrigen al volver a subirlos. Del 165 al 215 de los defectos. Batería 99 completa: 121 recorridos; dos pedían algo que cambió a propósito y uno leía antes de haber entrado: corregidos en la prueba y repetidos). Antes, `9318923`: 24 dic; la nómina, la caja de la raya, la báscula y la bodega cuentan igual en el flujo, en resultados, en los ciclos y en el inicio de cada perfil; el aguinaldo del año completo y el que trae la hoja; las vacaciones de la raya no cuentan dos veces; quién es cada persona de la raya; la bitácora enseña lo cancelado y lo corregido; a cada máquina, su costo por hora y decir que ya no la tienen. Batería 94 completa: 118 recorridos, dos corregidos en la prueba y repetidos; lo de maquinaria, con la parte corta. Antes, `f3c4db1`: 23 dic; el día festivo y el que nadie trabajó se pagan de un toque, el descanso entre cortes se dice una vez, el aguinaldo de todos en una hoja, el costo por hectárea ya no sale de menos y se le pueden poner sus hectáreas a una parcela que ya no se trabaja, salario mínimo 2027, la refacción va a la cuenta de su máquina desde Papeles, el inicio, Finanzas y hablada, y el inicio recuerda bajar la copia. Batería 93 completa: 120 comprobaciones, con un caso de `entrega` corregido en la prueba y repetido. Antes, `1c87584`: 23 dic; Maquinaria y vehículos como centros de costo; la hoja para firmar ya no trae a quien no trabaja aquí, y «quitar» sí saca de la tabla a quien se puso por error. Batería 91 completa: 114 pruebas de navegador. Antes, `aeffb25`: 23 dic; el horario de la tabla por cortes se escribe y vale desde un día, «Ayer» a la mano desde el inicio, la tabla y «+ Registrar», y el pagaré ya trae el lugar y a la orden de quién. Batería 89 completa: 113 pruebas de navegador; el pagaré, con la parte corta. Antes, `bc89390`: 22 dic; cuentas de la bodega y diseñador revisadas a fondo: 6 errores corregidos y un cobro ya se puede cancelar; Vite 8, cero avisos de seguridad; `App.jsx` partido de 5,400 a 1,600 renglones. Batería 88: las 113 pruebas de navegador, en dos partes porque la máquina se reinició a la mitad. Antes, `b1ce65c`: 22 dic; revisión a fondo de las cuentas de pagos, costos y almacén: 18 errores corregidos, cada uno con su prueba, y semanas inventadas al azar donde lo que se le debe a la gente es igual a lo que va al costo; la raya y la app se comparan por persona y día. Batería 86 completa. Antes, `2af93c1`: 22 dic; revisión completa: «De la raya al costo» ya no puede tronar al llegar las primeras rayas; todo aviso y pregunta va dentro de la app; la IA usa Sonnet 5.6 y lleva lugar para pensar y dice si salió cortada; librería de Excel corregida; revisor de código en la batería. Antes, `72d0e50`: 21 dic; el clima ya no se queda en el pronóstico del primer día; los envíos de una cosecha se suben de un Excel como salidas con peso ya neto; la bitácora de actividades para nómina del rancho ya se lee y llega al costo; sin internet la cuenta que ya estaba dentro sigue dentro y la puerta ya no dice contraseña incorrecta; lo pagado en el programa anterior entre un paso y otro ya no se debe y el reporte de la bodega dice no se sabe antes del corte; en la raya lo escrito manda sobre el cultivo; reportes en PDF con el formato de Agroselectos, diseñador de reportes con jornadas, insumos y quién; la raya leída con el contexto de la semana; Para decidir: costo por hectárea, rentabilidad, comparar ciclos y presupuesto, con ciclos completos, en proceso o incompletos y lo omitido estimado aparte)"
   },
   {
    "que": "Lo leído de cada conversación en la base (hoja 61)",

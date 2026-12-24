@@ -5,6 +5,9 @@ import glob, hashlib, os, ssl, subprocess, sys, tempfile, urllib.request
 SITIO = os.environ.get("SITIO", "https://app.agroselectos.com").rstrip("/")
 ctx = ssl.create_default_context(cafile="/root/.ccr/ca-bundle.crt") if os.path.exists("/root/.ccr/ca-bundle.crt") else ssl.create_default_context()
 baja = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), context=ctx, timeout=60).read()
+# Los nombres de los archivos salen también de DÓNDE están las librerías: en una carpeta que las toma prestadas de otra (una liga, como la de la batería) el
+# contenido sale igual y los nombres no, y esta prueba decía que el sitio era otro (24 dic). Se corre donde estén de verdad: el repositorio, o una copia con `npm ci`.
+if os.path.islink("node_modules"): print("FALLA esta carpeta toma prestadas las librerías de otra: corre esta prueba desde el repositorio"); sys.exit(2)
 D = tempfile.mkdtemp(prefix="dist-prod-")
 r = subprocess.run(["npx", "vite", "build", "--outDir", D], env={**os.environ, "VITE_SUPABASE_URL": os.environ["URL"], "VITE_SUPABASE_ANON_KEY": os.environ["LLAVE"]}, capture_output=True, text=True)
 if r.returncode: print(r.stdout[-800:], r.stderr[-800:]); sys.exit(1)
