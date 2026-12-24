@@ -324,7 +324,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
             <option value="">Parcela, bodega o vehículo…</option>
             <optgroup label="Parcelas">{enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</optgroup>
             <optgroup label="Bodega (no es de una parcela)">{[...new Set((data.cultivos || []).map(c => c.nombre))].filter(Boolean).map(c => <option key={c} value={`b:${c}`}>Bodega · {c}</option>)}<option value={`b:${BODEGA_GENERAL}`}>Bodega (general: no es de un cultivo)</option></optgroup>
-            {(data.maquinaria || []).length > 0 && <optgroup label="Vehículos y maquinaria (operador)">{(data.maquinaria || []).map(m => <option key={m.id} value={`v:${m.id}`}>{m.nombre}</option>)}</optgroup>}
+            {enUso(data.maquinaria).length > 0 && <optgroup label="Vehículos y maquinaria (operador)">{enUso(data.maquinaria).map(m => <option key={m.id} value={`v:${m.id}`}>{m.nombre}</option>)}</optgroup>}
           </select>
           <select className="inp" aria-label="Actividad del pincel nuevo" value={nuevo.actividad} onChange={e => setNuevo(n => ({ ...n, actividad: e.target.value }))}><option value="">Actividad…</option>{[...new Set([...actividades, ...(esVehiculo ? ["Reparar la máquina", "Traslado de personal"] : [])])].map(a => <option key={a} value={a}>{a}</option>)}</select>
         </div>
@@ -552,7 +552,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
   const repartir = () => {
     if (!texto.trim()) { avisar("Di o escribe cómo se reparte el día."); return; }
     setReparto(repartirElDia({
-      texto, personas: gente, parcelas, maquinaria: data.maquinaria,
+      texto, personas: gente, parcelas, maquinaria: enUso(data.maquinaria),
       hoy: today(), deQuien: session.nombre,
       dichoALas: new Date().toTimeString().slice(0, 5),
     }));

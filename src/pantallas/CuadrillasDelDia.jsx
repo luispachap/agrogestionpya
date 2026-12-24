@@ -160,7 +160,7 @@ function CuadrillasDelDia({ data, add, upd, session, onClose }) {
               </select>
               {form.transporte === "propio" && <>
                 <select className="inp" aria-label="Vehículo" value={form.vehiculoId} onChange={e => pon({ vehiculoId: e.target.value })} style={{ marginBottom: 6 }}>
-                  <option value="">¿En cuál?</option>{(data.maquinaria || []).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
+                  <option value="">¿En cuál?</option>{enUso(data.maquinaria).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
                 </select>
                 <input className="inp" type="number" inputMode="decimal" aria-label="Kilómetros del viaje" placeholder="Kilómetros del viaje (opcional)" value={form.km || ""} onChange={e => pon({ km: e.target.value })} style={{ marginBottom: 6 }} />
                 <div className="text-xs text-muted">No se le pone importe: lo que cuesta ese viaje sale del combustible, el mantenimiento y el operador del vehículo. Ponerlo aquí lo contaría dos veces.{(data.maquinaria || []).length === 0 ? " Todavía no hay vehículos dados de alta en Equipo." : ""}</div>

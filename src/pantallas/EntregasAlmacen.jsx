@@ -61,7 +61,7 @@ function EntregasAlmacen({ data, add, upd, session, onNav, onClose }) {
       <option value="">¿Para qué es?</option><option value="parcela">Para una parcela</option><option value="vehiculo">Para un vehículo o maquinaria</option><option value="general">Uso general del rancho</option>
     </select>
     {v.destino === "parcela" && <select className="inp" aria-label={`${pref}Parcela`} value={v.destinoId} onChange={e => cambia({ destinoId: e.target.value })} style={{ marginBottom: 8 }}><option value="">¿Cuál parcela?</option>{enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>}
-    {v.destino === "vehiculo" && <select className="inp" aria-label={`${pref}Vehículo`} value={v.destinoId} onChange={e => cambia({ destinoId: e.target.value })} style={{ marginBottom: 8 }}><option value="">¿Cuál?</option>{(data.maquinaria || []).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>}
+    {v.destino === "vehiculo" && <select className="inp" aria-label={`${pref}Vehículo`} value={v.destinoId} onChange={e => cambia({ destinoId: e.target.value })} style={{ marginBottom: 8 }}><option value="">¿Cuál?</option>{enUso(data.maquinaria).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>}
     {v.destino === "parcela" && <select className="inp" aria-label={`${pref}Actividad`} value={v.actividad} onChange={e => cambia({ actividad: e.target.value })} style={{ marginBottom: 8 }}><option value="">¿En qué actividad? (opcional)</option>{ACTIVIDADES_DE_CAMPO.map(a => <option key={a} value={a}>{a}</option>)}</select>}
   </>);
   const elegirArticulo = () => (<>

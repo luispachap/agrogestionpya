@@ -24,12 +24,12 @@
   {
    "que": "Reglas y cálculos",
    "con": "npm test",
-   "resultado": "1,603 de 1,603"
+   "resultado": "2,405 de 2,405"
   },
   {
    "que": "La base, armada desde cero y atacada por perfil",
    "con": "npm run test:base",
-   "resultado": "193 de 193"
+   "resultado": "226 de 226"
   },
   {
    "que": "Lo que la app sube lo acepta la base, por colección y perfil: alta, reintento, corrección, cancelación y lo que firma el chat",
@@ -42,9 +42,9 @@
    "resultado": "26 de 26"
   },
   {
-   "que": "Todo junto: lo anterior, compilación y 84 recorridos en navegador",
+   "que": "Todo junto: lo anterior, compilación y 118 recorridos en navegador",
    "con": "sh pruebas/todo.sh",
-   "resultado": "Corrida completa sobre `a4006ea` (el recorrido de parcelas): 1,603 reglas, 193 ataques a la base, las dos funciones del servidor sin red, el respaldo local (26), 408 módulos compilados y 84 recorridos; todos pasan"
+   "resultado": "Batería 94 (24 dic) sobre `ab3d471`: 2,404 reglas, 226 ataques a la base, las cinco funciones del servidor sin red, el respaldo local (26), 451 módulos compilados y 118 recorridos. Dos pedían un texto y un botón que cambiaron a propósito (importar y auditoria_personal): corregidos y repetidos. Lo que se movió después (maquinaria: 31) se probó con sus recorridos y los generales, 27 en total"
   },
   {
    "que": "Producción cerrada sin sesión",
@@ -2313,6 +2313,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Es de su cultivo y su año (ciclosDelRancho.js)"
+  },
+  {
+   "n": 164,
+   "modulo": "¿Alcanza?",
+   "que": "Una máquina pintada en la tabla del día, o a la que le echaron diésel, salía como que dejó de aparecer",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se sabe de ella por todo lo registrado; la descompuesta y la que ya no tienen no se echan de menos"
   }
  ],
  "no_se_pudo": [

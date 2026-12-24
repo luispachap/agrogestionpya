@@ -11,6 +11,7 @@ import { lecturaYaHecha, sha256Hex, partirDataUrl } from "../archivos.js";
 import { revisarHorometro } from "../maquinaria.js";
 import { claseDeInsumo } from "../resultado.js";
 import { gastoDeMaquina } from "../equipos.js";
+import { enUso } from "../facilidad.js";
 import { today, Foto, normalizarNombre, CAT_EMOJI, CAT_LABEL } from "../piezas.jsx";
 
 /* ════════════ EL BUZÓN DE PAPELES ════════════ */
@@ -458,7 +459,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
                 const g = gastoDeMaquina(eg, m); avisar(g.dice); if (!g.ok) return;
                 upd("egresos", { ...g.egreso, clasificadoPor: session.nombre, clasificadoEn: new Date().toISOString(), clasificadoAl: "decir de qué máquina fue, desde el buzón de papeles" });
                 setParaMaquina(null); setAlAlmacen(null);
-              }}><option value="">¿De cuál?</option>{(data.maquinaria || []).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>
+              }}><option value="">¿De cuál?</option>{enUso(data.maquinaria).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>
               <button className="btn btn-outline btn-sm" style={{ marginTop: 8, width: "auto" }} onClick={() => setParaMaquina(null)}>No fue para una máquina</button>
             </div>
           )}

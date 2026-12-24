@@ -182,7 +182,7 @@ export function cuentasDeMaquinas({ maquinaria = [], partes = [], consumos = [],
     const primero = inicioDe({}, [...renglones.map(r => r.fecha), ...trabajo, ...descomposturas.filter(d => (d.hasta || hasta) >= desde).map(d => (d.desde < desde ? desde : d.desde))]);
     const veces = vecesReparada(renglones.filter(r => r.tipo === "manoReparacion" || r.tipo === "refacciones").map(r => r.fecha), descomposturas, desde, hasta);
     const vale = Number(m.valor_reposicion) || 0, pct = vale > 0 ? Math.round(reparacion / vale * 1000) / 10 : null;
-    const x = { id: m.id, maquina: m, nombre: m.nombre, tipo: m.tipo, por, reparacion, uso: sumarDinero(por.combustible, por.operador), total, renglones, sinCosto: c?.sinCosto || 0, descomposturas, abierta, diasTrabajo: trabajo.size, horas, diasParada: parada.size, veces, primero, diasDeHistoria: primero ? diasDe(primero, hasta) + 1 : 0, vale, pct };
+    const x = { id: m.id, maquina: m, nombre: m.nombre, tipo: m.tipo, por, reparacion, uso: sumarDinero(por.combustible, por.operador), total, renglones, sinCosto: c?.sinCosto || 0, descomposturas, abierta, diasTrabajo: trabajo.size, ultimoTrabajo: [...trabajo].sort().at(-1) || null, horas, diasParada: parada.size, veces, primero, diasDeHistoria: primero ? diasDe(primero, hasta) + 1 : 0, vale, pct };
     return { ...x, ...opinionDe(x, { pctRevisar, vecesRevisar }) };
   }).sort((a, b) => (b.abierta?.parada ? 1 : 0) - (a.abierta?.parada ? 1 : 0) || b.senales.length - a.senales.length || b.reparacion - a.reparacion || a.nombre.localeCompare(b.nombre, "es"));
 }
@@ -205,7 +205,8 @@ function opinionDe(x, { pctRevisar, vecesRevisar }) {
 }
 export function totalesDeMaquinas(cuentas) {
   const S = (f) => sumarDinero(...cuentas.map(f));
-  return { reparacion: S(c => c.reparacion), uso: S(c => c.uso), total: S(c => c.total), paradas: cuentas.filter(c => c.estado === "parada").length, revisar: cuentas.filter(c => c.revisar).length };
+  const siguen = cuentas.filter(c => c.maquina?.activo !== false);   // la que ya no tienen cuenta en lo gastado, no en lo que hay que atender
+  return { reparacion: S(c => c.reparacion), uso: S(c => c.uso), total: S(c => c.total), paradas: siguen.filter(c => c.estado === "parada").length, revisar: siguen.filter(c => c.revisar).length };
 }
 // La hoja para imprimir o mandar (mismo formato de los demás reportes).
 export function hojaDeMaquinas(cuentas, { periodo, sinDecir = null } = {}) {
@@ -215,7 +216,7 @@ export function hojaDeMaquinas(cuentas, { periodo, sinDecir = null } = {}) {
     total: ["Total", $(sumarDinero(...con.map(c => c.por.refacciones))), $(sumarDinero(...con.map(c => c.por.manoReparacion))), $(t.reparacion), $(t.uso), $(t.total)] } },
   { titulo: "Qué tanto falla", tabla: { columnas: [{ t: "Máquina" }, { t: "Veces reparada", num: true }, { t: "Días parada", num: true }, { t: "Días trabajados", num: true }, { t: "Cuesta reponerla", num: true }, { t: "Reparación contra reponerla", num: true }],
     filas: con.map(c => [c.nombre, c.veces || "—", c.diasParada || "—", c.diasTrabajo || "sin registro", c.vale ? $(c.vale) : "falta", c.pct == null ? "—" : `${c.pct}%`]) } }];
-  const rev = con.filter(c => c.revisar);
+  const rev = con.filter(c => c.revisar && c.maquina?.activo !== false);
   if (rev.length) secciones.push({ titulo: "Las que conviene revisar", notas: rev.map(c => `${c.nombre}: ${c.senales.join(" ")}${c.falta.length ? ` Falta: ${c.falta.join("; ")}.` : ""}`) });
   return { titulo: "Maquinaria y vehículos", periodo, secciones, notas: [
     "Reparación: refacciones, aceites y taller, más la mano de obra de quien la arregló. Los días de reparación de la raya de antes ya están en el costo del rancho como gasto general: aquí sólo se dice de qué máquina fueron.",

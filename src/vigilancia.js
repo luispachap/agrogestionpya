@@ -30,6 +30,7 @@
 
 import { sumarDinero, fechaLocal, diasEntre, mesLocal, fmt, saldoCredito, estaCancelado, fechaCorta, mesEnPalabras } from "./calculos.js";
 import { vigentes } from "./eventos.js";
+import { cuentasDeMaquinas } from "./equipos.js";
 
 function num(v) {
   if (v === null || v === undefined || v === "") return null;
@@ -187,9 +188,13 @@ export function rutinasDelRancho({ data, hoy }) {
   ];
   // Cada máquina, por su cuenta: el tractor que dejó de reportar es lo que
   // más se nota tarde.
-  for (const m of data?.maquinaria || []) {
-    const suyas = (data?.actividades || []).filter(a => a.maquinariaId === m.id || a.extras?.maquinaId === m.id);
-    rutinas.push({ clave: `maq:${m.id}`, que: `${m.nombre}`, cadaDias: 15, ultima: ultima(suyas) });
+  // Se sabe de ella por lo que tecleó su operador y por su cuenta (la tabla del día, su diésel, llevar gente, su taller): con sólo lo
+  // tecleado, un tractor pintado ayer en El día salía como que dejó de aparecer (24 dic). La que está descompuesta ya se avisa aparte y
+  // la que ya no tienen no se echa de menos.
+  const hasta = hoy || fechaLocal(), maquinas = (data?.maquinaria || []).filter(m => m.activo !== false);
+  for (const c of cuentasDeMaquinas({ maquinaria: maquinas, ...(data?.paraMaquinas || {}), egresos: data?.egresos || [], actividades: (data?.actividades || []).filter(a => a.maquinariaId), eventos: data?.eventos || [], desde: "2000-01-01", hasta }).filter(c => c.estado !== "parada").sort((a, b) => maquinas.indexOf(a.maquina) - maquinas.indexOf(b.maquina))) {
+    const suyas = (data?.actividades || []).filter(a => a.extras?.maquinaId === c.id).concat(c.renglones.filter(r => r.tipo !== "fijo"), c.ultimoTrabajo ? [{ fecha: c.ultimoTrabajo }] : []);
+    rutinas.push({ clave: `maq:${c.id}`, que: `${c.nombre}`, cadaDias: 15, ultima: ultima(suyas) });
   }
   return loQueDejoDeAparecer({ rutinas, hoy });
 }

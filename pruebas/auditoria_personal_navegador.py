@@ -79,15 +79,16 @@ with sync_playwright() as p:
     campo(A, "PIN de acceso").fill("5501"); A.get_by_role("button", name="Guardar").click(); A.wait_for_timeout(500)
     en = persona(A, "ENCARGADA INVENTADA")
     caso("con su PIN propio queda dado de alta, con su sueldo desde hoy en su historial", en.get("sueldo_dia") == 400 and (en.get("historialSueldo") or [{}])[0].get("desde") == HOY, {k: en.get(k) for k in ("sueldo_dia", "historialSueldo")})
-    tab(A, "Maquinaria"); A.locator(".top-bar .btn-accent").click(); A.wait_for_timeout(250)
-    A.get_by_role("button", name="Guardar").click(); A.wait_for_timeout(300)
+    # Las máquinas se dan de alta en un solo lugar: Personal lleva a «Maquinaria y vehículos».
+    tab(A, "Maquinaria"); A.get_by_role("button", name="Abrir Maquinaria y vehículos").click(); A.wait_for_timeout(900); A.locator(".top-bar .btn-accent").click(); A.wait_for_timeout(250)
+    A.locator(".captura").get_by_role("button", name="Guardar", exact=True).click(); A.wait_for_timeout(300)
     caso("una máquina sin nombre no se da de alta, y lo dice", len(datos(A).get("maquinaria", [])) == 0, [m.get("nombre") for m in datos(A).get("maquinaria", [])])
-    campo(A, "Nombre").fill("TRACTOR INVENTADO"); campo(A, "Costo/hora").fill("450"); A.get_by_role("button", name="Guardar").click(); A.wait_for_timeout(400)
-    A.locator(".top-bar .btn-accent").click(); A.wait_for_timeout(250); campo(A, "Nombre").fill("tractor inventado"); A.get_by_role("button", name="Guardar").click(); A.wait_for_timeout(400)
+    A.get_by_label("Nombre, como le dicen").fill("TRACTOR INVENTADO"); A.get_by_text("Más datos (opcional)").click(); A.get_by_label("Cuánto se le carga a la parcela por hora de trabajo").fill("450"); A.locator(".captura").get_by_role("button", name="Guardar", exact=True).click(); A.wait_for_timeout(400)
+    A.locator(".top-bar .btn-accent").click(); A.wait_for_timeout(250); A.get_by_label("Nombre, como le dicen").fill("tractor inventado"); A.locator(".captura").get_by_role("button", name="Guardar", exact=True).click(); A.wait_for_timeout(400)
     maq = datos(A).get("maquinaria", [])
     caso("la máquina queda una sola vez (el mismo nombre en minúsculas no la repite), con su costo por hora", len(maq) == 1 and maq[0]["nombre"] == "TRACTOR INVENTADO" and maq[0]["costo_hora"] == 450, [(m.get("nombre"), m.get("costo_hora")) for m in maq])
     # Cambiar el sueldo de Ana: queda el cambio con su fecha, lo de antes no se reescribe.
-    tab(A, "Planta"); A.locator(".list-item", has_text="ANA INVENTADA").locator("button.btn-ghost").first.click(); A.wait_for_timeout(300)
+    ir(A, "equipo"); tab(A, "Planta"); A.locator(".list-item", has_text="ANA INVENTADA").locator("button.btn-ghost").first.click(); A.wait_for_timeout(300)
     campo(A, "Sueldo por día").fill("380"); A.locator(".modal-sheet").get_by_role("button", name="Guardar").click(); A.wait_for_timeout(500)
     ana = persona(A, "ANA INVENTADA"); h = ana.get("historialSueldo") or []
     caso("el cambio de sueldo queda en su historial desde hoy, con el anterior", ana.get("sueldo_dia") == 380 and h and h[-1].get("desde") == HOY and h[-1].get("sueldo_dia") == 380 and h[-1].get("anterior") == 350, h)

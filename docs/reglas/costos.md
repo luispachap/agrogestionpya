@@ -59,6 +59,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   cuenta. Las señales (`maq_pct_revisar` 50 %, `maq_veces_revisar` 4: PROVISIONALES) dicen «conviene revisar» con su cuenta y lo
   que falta; nunca «cámbiala», y sin días de trabajo registrados no se dice que trabajó poco. El encargado anota
   descomposturas y no ve importes; Dirección ve y no captura. Caja chica: clase `gasto_maquina`. `auditoria_maquinas`.
+  Es el ÚNICO lugar donde se da de alta (24 dic): Personal lleva ahí. Lo que se le carga a la parcela por hora (`costo_hora`) va en
+  «Más datos». La dada de alta por error se quita; la que ya tiene algo registrado no se borra: «Ya no la tenemos» (`dejarDeUsar`)
+  la saca de las listas para escoger (`enUso`) y de los avisos, y su cuenta se queda. «Lo que dejó de aparecer» sabe de ella por
+  todo lo registrado (tabla del día, diésel, llevar gente, taller), no sólo por lo tecleado; la descompuesta se avisa aparte.
   **La refacción se dice donde entra (23 dic)**: en Papeles, al terminar («¿Fue para una máquina o vehículo?»); en la pregunta
   del inicio y en Finanzas → «Insumos por clasificar» («Fue para una máquina o vehículo»); y hablada al asistente. Todas usan
   `gastoDeMaquina` (refacciones, o combustible si el concepto lo dice): el mismo gasto cambia de dueño, nunca se crea otro.

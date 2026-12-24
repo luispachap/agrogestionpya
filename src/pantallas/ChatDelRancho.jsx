@@ -618,7 +618,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
 
   // La tarjeta de lo dicho, tal como era en «Dile a la app»: qué entendió, de qué clase es, dónde queda, qué falta
   // y quién lo confirma. Guardar pasa por `firmar`: el mismo permiso, el mismo rastro y la misma evidencia.
-  const DE_MAQUINAS = { maquinaria: data.maquinaria || [], rol: session.role };
+  const DE_MAQUINAS = { maquinaria: enUso(data.maquinaria), rol: session.role };
   const pintarPropuestaDicha = ({ mensaje, pr, p }) => {
     const firma = pr.confirmacion;
     return (

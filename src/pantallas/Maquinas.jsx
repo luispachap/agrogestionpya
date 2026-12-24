@@ -1,12 +1,13 @@
 // MAQUINARIA Y VEHÍCULOS: cada máquina, su centro de costo (src/equipos.js; Luis y Migue, 23 dic). Qué cuesta tenerla, cuánto
 // se le va en reparaciones, cuántos días estuvo parada y las señales para decidir. No crea costos: junta lo registrado.
-import { avisar, pedirTexto } from "../avisar.js";
+import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, unico, revisarMaquina, sumarDias, diaConNombre } from "../calculos.js";
 import { today, quienDe, BotonPdf, ReglasDelRancho } from "../piezas.jsx";
 import { cancelarEvento } from "../eventos.js";
 import { ajusteVigente } from "../cuadrillas.js";
+import { enUso, dejarDeUsar, volverAUsar } from "../facilidad.js";
 import { TIPOS_DE_MAQUINA, EMOJI_DE_MAQUINA, NOMBRE_DE_CLASE, cuentasDeMaquinas, totalesDeMaquinas, reparacionesDeRaya, ligarDeRaya, tipoDeNombre, descomponer, repararMaquina, hojaDeMaquinas } from "../equipos.js";
 
 const PERIODOS = [["12m", "Últimos 12 meses"], ["ano", "Este año"], ["todo", "Todo"]];
@@ -14,7 +15,7 @@ const n = (x, uno, varios) => `${x} ${x === 1 ? uno : varios}`;
 const Campo = ({ id, l, children, nota }) => <div className="form-group"><label className="form-label" htmlFor={id}>{l}</label>{children}{nota && <div className="text-xs text-muted" style={{ marginTop: 4 }}>{nota}</div>}</div>;
 const COLOR = { parada: "var(--red)", con_falla: "var(--gold)" };
 
-function Maquinas({ data, add, upd, session, onNav, abrirEn = null }) {
+function Maquinas({ data, add, upd, del, session, onNav, abrirEn = null }) {
   const veDinero = ["admin", "dueno"].includes(session?.role), captura = ["admin", "encargado"].includes(session?.role), admin = session?.role === "admin";
   const hoy = today(), maquinaria = data.maquinaria || [];
   const [tab, setTab] = useState("lista"), [periodo, setPeriodo] = useState("12m"), [abierta, setAbierta] = useState(null), [dice, setDice] = useState("");
@@ -30,13 +31,22 @@ function Maquinas({ data, add, upd, session, onNav, abrirEn = null }) {
   const listo = (t) => { setDice(t); setForma(null); };
 
   const guardarAlta = () => {
-    const r = revisarMaquina({ nombre: forma.nombre, costo_hora: 0 }, maquinaria, { propioId: forma.id || null }); if (!r.ok) { avisar(r.dice); return; }
+    const r = revisarMaquina({ nombre: forma.nombre, costo_hora: forma.costo_hora || 0 }, maquinaria, { propioId: forma.id || null }); if (!r.ok) { avisar(r.dice); return; }
     const num = (v) => { const x = Number(v); return x > 0 ? x : null; };
-    const datos = { nombre: r.nombre, tipo: forma.tipo, emoji: EMOJI_DE_MAQUINA[forma.tipo] || "🔧", valor_reposicion: num(forma.valor_reposicion), valor_compra: num(forma.valor_compra), ano_compra: num(forma.ano_compra), depreciacion_mes: num(forma.depreciacion_mes) || 0, datosFisicos: String(forma.datosFisicos || "").trim() };
+    const datos = { nombre: r.nombre, tipo: forma.tipo, emoji: EMOJI_DE_MAQUINA[forma.tipo] || "🔧", valor_reposicion: num(forma.valor_reposicion), valor_compra: num(forma.valor_compra), ano_compra: num(forma.ano_compra), depreciacion_mes: num(forma.depreciacion_mes) || 0, costo_hora: num(forma.costo_hora) || 0, datosFisicos: String(forma.datosFisicos || "").trim() };
     if (forma.id) upd("maquinaria", { ...maquinaria.find(m => m.id === forma.id), ...datos });
-    else add("maquinaria", { costo_hora: 0, cap_tanque: 0, ...datos, id: `m${unico()}` });
+    else add("maquinaria", { cap_tanque: 0, ...datos, id: `m${unico()}` });
     listo(`${r.nombre}: guardada.`);
   };
+  // La que se dio de alta por error se quita; la que ya tiene algo registrado no se borra (sus cuentas se quedarían sin nombre): se dice
+  // que ya no la tienen y deja de salir para escoger.
+  const sinNada = (id) => { const c = cuentasDeMaquinas({ maquinaria: maquinaria.filter(m => m.id === id), ...(data.paraMaquinas || {}), egresos: data.egresos || [], actividades: (data.actividades || []).filter(a => a.maquinariaId), eventos: data.eventos || [], raya, desde: "2000-01-01", hasta: "2999-12-31" })[0]; return !!c && !c.renglones.length && !c.descomposturas.length && !c.diasTrabajo; };
+  const quitarla = async () => { const nombre = nombreDe(forma.id); if (!(await preguntar(`¿Quitar ${nombre}? No tiene nada registrado.`))) return; del("maquinaria", forma.id); listo(`${nombre}: quitada.`); };
+  const yaNoEsta = async () => {
+    const m = maquinaria.find(x => x.id === forma.id), motivo = await pedirTexto(`¿Qué pasó con ${m.nombre}?`, "Se vendió"); if (!motivo) return;
+    const r = dejarDeUsar(m, { motivo, quien: quienDe(session), hoy }); if (!r.ok) { avisar(r.dice); return; } upd("maquinaria", r.registro); listo(`${m.nombre} ya no sale para escoger. Lo que costó se queda en sus cuentas.`);
+  };
+  const regresarla = (m) => { const r = volverAUsar(m, { quien: quienDe(session), hoy }); if (!r.ok) { avisar(r.dice); return; } upd("maquinaria", r.registro); listo(`${m.nombre} está otra vez en la lista.`); };
   const guardarFalla = () => {
     const r = descomponer({ eventos: data.eventos || [], maquina: maquinaria.find(m => m.id === forma.maquinaId), falla: forma.falla, parada: forma.parada, fecha: forma.fecha, hoy, ...marca() });
     if (!r.ok) { avisar(r.dice); return; } add("eventos", r.evento); listo(`Anotado: ${nombreDe(forma.maquinaId)} ${forma.parada ? "está descompuesta" : "tiene una falla"} desde el ${diaConNombre(forma.fecha)}.`);
@@ -82,11 +92,13 @@ function Maquinas({ data, add, upd, session, onNav, abrirEn = null }) {
         <Campo id="mq-dat" l="Marca, modelo, serie o placas"><input id="mq-dat" className="inp" value={forma.datosFisicos || ""} onChange={e => setForma(f => ({ ...f, datosFisicos: e.target.value }))} /></Campo>
         <Campo id="mq-com" l="Cuánto costó"><input id="mq-com" type="number" inputMode="decimal" className="inp" value={forma.valor_compra || ""} onChange={e => setForma(f => ({ ...f, valor_compra: e.target.value }))} /></Campo>
         <Campo id="mq-ano" l="En qué año se compró"><input id="mq-ano" type="number" inputMode="numeric" className="inp" value={forma.ano_compra || ""} onChange={e => setForma(f => ({ ...f, ano_compra: e.target.value }))} /></Campo>
+        <Campo id="mq-hora" l="Cuánto se le carga a la parcela por hora de trabajo" nota="Es para cuando la actividad dice cuántas horas trabajó. Al cerrar el mes se compara contra lo que de verdad costó. Si no lo llevan así, déjalo vacío."><input id="mq-hora" type="number" inputMode="decimal" min="0" className="inp" value={forma.costo_hora || ""} onChange={e => setForma(f => ({ ...f, costo_hora: e.target.value }))} /></Campo>
         <Campo id="mq-dep" l="Depreciación al mes" nota="Entra al costo completo de las parcelas que atendió. Si no la llevan, déjala vacía."><input id="mq-dep" type="number" inputMode="decimal" className="inp" value={forma.depreciacion_mes || ""} onChange={e => setForma(f => ({ ...f, depreciacion_mes: e.target.value }))} /></Campo>
       </details>
-      <button className="btn btn-accent" onClick={guardarAlta}>Guardar</button></>}
+      <button className="btn btn-accent" onClick={guardarAlta}>Guardar</button>
+      {forma.id && admin && <button className="acc-link" style={{ padding: 0, marginTop: 14 }} onClick={sinNada(forma.id) ? quitarla : yaNoEsta}>{sinNada(forma.id) ? "Quitarla: se dio de alta por error" : "Ya no la tenemos"}</button>}</>}
     {forma.que === "descompuso" && <>
-      <Campo id="mq-cual" l="¿Cuál?"><select id="mq-cual" className="inp" value={forma.maquinaId} onChange={e => setForma(f => ({ ...f, maquinaId: e.target.value }))}><option value="">Escoge la máquina…</option>{maquinaria.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select></Campo>
+      <Campo id="mq-cual" l="¿Cuál?"><select id="mq-cual" className="inp" value={forma.maquinaId} onChange={e => setForma(f => ({ ...f, maquinaId: e.target.value }))}><option value="">Escoge la máquina…</option>{enUso(maquinaria).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select></Campo>
       <Campo id="mq-falla" l="¿Qué le pasó?"><input id="mq-falla" className="inp" placeholder="Ej: tira aceite la bomba" value={forma.falla} onChange={e => setForma(f => ({ ...f, falla: e.target.value }))} /></Campo>
       <div className="form-group"><div className="form-label">¿Puede trabajar así?</div><div className="pill-group">{[[true, "No, está parada"], [false, "Sí, pero falla"]].map(([v, l]) => <button key={l} className={`pill${forma.parada === v ? " active" : ""}`} aria-pressed={forma.parada === v} onClick={() => setForma(f => ({ ...f, parada: v }))}>{l}</button>)}</div></div>
       <Campo id="mq-dia" l="¿Desde qué día?"><input id="mq-dia" type="date" className="inp" max={hoy} value={forma.fecha} onChange={e => setForma(f => ({ ...f, fecha: e.target.value }))} /></Campo>
@@ -120,13 +132,13 @@ function Maquinas({ data, add, upd, session, onNav, abrirEn = null }) {
         {formaPintada}
         {dice && <div className="card" role="status" style={{ borderColor: "var(--green)" }}><div className="text-sm">{dice}</div></div>}
         {tab === "lista" && <>
-          {captura && maquinaria.length > 0 && !forma && <button className="btn btn-outline" style={{ width: "100%", marginBottom: 10 }} onClick={() => setForma({ que: "descompuso", maquinaId: "", falla: "", parada: true, fecha: hoy })}>Se descompuso una máquina</button>}
+          {captura && enUso(maquinaria).length > 0 && !forma && <button className="btn btn-outline" style={{ width: "100%", marginBottom: 10 }} onClick={() => setForma({ que: "descompuso", maquinaId: "", falla: "", parada: true, fecha: hoy })}>Se descompuso una máquina</button>}
           {admin && porLigar.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">En las rayas que ya subiste hay reparaciones de {n(porLigar.length, "máquina que no está", "máquinas que no están")} aquí: {fmt(porLigar.reduce((s, x) => s + Math.round(x.monto * 100), 0) / 100)} de mano de obra.</div><button className="acc-link" style={{ padding: 0, marginTop: 6 }} onClick={() => setTab("raya")}>Verlas y darlas de alta ›</button></div>}
           {maquinaria.length === 0 ? <div className="card"><div className="text-sm text-muted">Todavía no hay ninguna máquina. Da de alta los tractores, camionetas, trilladoras, sembradoras y lo demás que se descompone o que quieras saber cuánto cuesta.</div></div> : <>
             <div className="pill-group" role="group" aria-label="Periodo" style={{ marginBottom: 10 }}>{PERIODOS.map(([v, l]) => <button key={v} className={`pill${periodo === v ? " active" : ""}`} aria-pressed={periodo === v} onClick={() => setPeriodo(v)}>{l}</button>)}</div>
             {veDinero && <div className="card" aria-label="Resumen de maquinaria"><div className="flex-b"><div><div className="text-xs text-muted">Se fue en reparaciones</div><div style={{ fontSize: 24, fontWeight: 800 }}>{fmt(tot.reparacion)}</div></div><BotonPdf quien={session?.nombre || ""} armar={() => hojaDeMaquinas(cuentas, { periodo: PERIODOS.find(p => p[0] === periodo)[1], sinDecir: periodo === "todo" ? deRaya.sinDecir : null })} /></div>
               <div className="text-sm text-muted" style={{ marginTop: 4 }}>Combustible y operador: {fmt(tot.uso)}{tot.paradas ? ` · ${n(tot.paradas, "descompuesta", "descompuestas")} ahora` : ""}{tot.revisar ? ` · ${n(tot.revisar, "conviene revisarla", "conviene revisarlas")}` : ""}</div></div>}
-            {cuentas.map(c => <div key={c.id} className="card" aria-label={`Máquina ${c.nombre}`} style={c.estado === "parada" ? { borderColor: "var(--red)" } : undefined}>
+            {cuentas.filter(c => c.maquina.activo !== false).map(c => <div key={c.id} className="card" aria-label={`Máquina ${c.nombre}`} style={c.estado === "parada" ? { borderColor: "var(--red)" } : undefined}>
               <div className="flex-b" style={{ alignItems: "flex-start" }}><div style={{ minWidth: 0 }}><div className="font-bold"><Ic e={c.maquina.emoji || "🔧"} /> {c.nombre}</div><div className="text-xs text-muted">{TIPOS_DE_MAQUINA[c.tipo] || c.tipo || ""}</div></div>
                 {veDinero && <div style={{ textAlign: "right" }}><div className="font-bold">{fmt(c.reparacion)}</div><div className="text-xs text-muted">en reparación</div></div>}</div>
               {estado(c)}
@@ -143,6 +155,9 @@ function Maquinas({ data, add, upd, session, onNav, abrirEn = null }) {
                 {captura && <button className="btn btn-outline btn-sm" style={{ width: "auto", marginTop: 10 }} aria-label={`Cambiar los datos de ${c.nombre}`} onClick={() => { setForma({ que: "alta", ...c.maquina, tipo: TIPOS_DE_MAQUINA[c.tipo] ? c.tipo : "otro" }); window.scrollTo(0, 0); }}>Sus datos y cuánto vale</button>}
               </div>}
             </div>)}
+            {cuentas.some(c => c.maquina.activo === false) && <div className="card" aria-label="Las que ya no están"><div className="card-title">Ya no están</div>
+              {cuentas.filter(c => c.maquina.activo === false).map(c => <div key={c.id} style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}><div className="flex-b" style={{ gap: 10, alignItems: "flex-start" }}><div style={{ minWidth: 0 }}><b>{c.nombre}</b><div className="text-xs text-muted">{c.maquina.fuera?.motivo || "Ya no la tienen"}{c.maquina.fuera?.desde ? `, desde el ${diaConNombre(c.maquina.fuera.desde)}` : ""}</div></div>{veDinero && <div className="text-sm" style={{ textAlign: "right", flex: "0 0 auto" }}>{fmt(c.total)}<div className="text-xs text-muted">lo que costó</div></div>}</div>
+                {admin && <button className="acc-link" style={{ padding: 0, marginTop: 4 }} aria-label={`Regresar ${c.nombre} a la lista`} onClick={() => regresarla(c.maquina)}>Regresarla a la lista</button>}</div>)}</div>}
             {admin && <ReglasDelRancho data={data} add={add} session={session} claves={["maq_pct_revisar", "maq_veces_revisar"]} />}
           </>}
         </>}

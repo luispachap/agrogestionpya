@@ -7,6 +7,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { descomponer } from "./equipos.js";
 
 import {
   alcanzaPara, loQueDejoDeAparecer, rutinasDelRancho, contraElAnoPasado,
@@ -171,6 +172,17 @@ test("un_rancho_que_checa_y_reparte_no_sale_como_que_dejo_de_registrar_su_asiste
   });
   assert.ok(r.alDia.some(f => f.clave === "asistencia"), "checó hoy: la asistencia está al día");
   assert.ok(r.alDia.some(f => f.clave === "actividades"), "el trabajo de ayer está registrado aunque nadie lo haya tecleado");
+});
+
+test("de_una_maquina_se_sabe_por_todo_lo_registrado_y_la_que_ya_no_tienen_no_se_echa_de_menos", () => {
+  // Con sólo lo tecleado, un tractor pintado ayer en la tabla del día salía como que llevaba 38 días sin aparecer.
+  const de = (mas = {}, maquina = {}) => { const r = rutinasDelRancho({ data: { maquinaria: [{ id: "m1", nombre: "Tractor 3", ...maquina }], actividades: [{ fecha: "2026-08-01", maquinariaId: "m1" }], ...mas }, hoy: "2026-09-08" }), f = r.filas.find(x => x.que === "Tractor 3"); return f ? f.estado : "no sale"; };
+  assert.equal(de(), "no apareció");
+  assert.equal(de({ paraMaquinas: { partes: [{ vehiculoId: "m1", fecha: "2026-09-07", minutos: 300, monto: 200, actividad: "Rastrear" }] } }), "al día", "lo pintaron ayer en la tabla");
+  assert.equal(de({ paraMaquinas: { consumos: [{ destino: { tipo: "vehiculo", id: "m1" }, fecha: "2026-09-05", articulo: "Diésel", costo: 500 }] } }), "al día", "le echaron diésel");
+  assert.equal(de({ egresos: [{ id: "e1", fecha: "2026-09-07", vehiculoId: "m1", concepto: "Tenencia", monto: 900 }] }), "no apareció", "pagar la tenencia no es que haya trabajado");
+  const roto = descomponer({ eventos: [], maquina: { id: "m1", nombre: "Tractor 3" }, falla: "tira aceite", parada: true, fecha: "2026-08-02", hoy: "2026-09-08", quien: { id: "u", nombre: "X", rol: "admin" }, cuando: "2026-08-02T15:00:00Z" }).evento;
+  assert.equal(de({ eventos: [roto] }), "no sale", "está descompuesta: eso ya se avisa con su nombre"); assert.equal(de({}, { activo: false }), "no sale", "ya no la tienen");
 });
 
 /* ════════════ CONTRA EL MISMO MES DEL AÑO PASADO ════════════ */

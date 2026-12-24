@@ -343,7 +343,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose, parc
                   <label className="form-label">Maquinaria (opcional)</label>
                   <select className="inp" value={form.maquinariaId} onChange={e => setForm(f => ({ ...f, maquinariaId: e.target.value }))}>
                     <option value="">No se usó maquinaria</option>
-                    {data.maquinaria.map(m => <option key={m.id} value={m.id}>{m.emoji} {m.nombre} ({fmt(m.costo_hora)}/h)</option>)}
+                    {enUso(data.maquinaria).map(m => <option key={m.id} value={m.id}>{m.emoji} {m.nombre} ({fmt(m.costo_hora)}/h)</option>)}
                   </select>
                 </div>
               </>

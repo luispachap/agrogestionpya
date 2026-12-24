@@ -116,7 +116,7 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
               <div className="form-group"><label className="form-label">¿De cuál máquina o vehículo?</label>
                 <select className="inp" aria-label="De qué máquina" value={form.vehiculoId || ""} onChange={e => setForm(f => ({ ...f, vehiculoId: e.target.value }))}>
                   <option value="">{(data.maquinaria || []).length ? "Escoge la máquina…" : "No hay máquinas dadas de alta (Maquinaria y vehículos)"}</option>
-                  {(data.maquinaria || []).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
+                  {enUso(data.maquinaria).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
                 </select>
               </div>
             )}
@@ -180,7 +180,7 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
                     <select className="inp" aria-label={`Qué fue ${c.concepto}`} value={r.clase || ""} onChange={ev => setResolver(x => ({ ...x, [c.id]: { clase: ev.target.value, parcelaId: "" } }))}>
                       <option value="">¿Qué fue?</option>{ORDEN_DE_CLASES.filter(k => k !== "otro").map(k => <option key={k} value={k}>{CLASES_DE_SALIDA[k].nombre}</option>)}
                     </select>
-                    {r.clase === "gasto_maquina" && <select className="inp" style={{ marginTop: 4 }} aria-label={`Máquina de ${c.concepto}`} value={r.vehiculoId || ""} onChange={ev => setResolver(x => ({ ...x, [c.id]: { ...r, vehiculoId: ev.target.value } }))}><option value="">Escoge la máquina…</option>{(data.maquinaria || []).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>}
+                    {r.clase === "gasto_maquina" && <select className="inp" style={{ marginTop: 4 }} aria-label={`Máquina de ${c.concepto}`} value={r.vehiculoId || ""} onChange={ev => setResolver(x => ({ ...x, [c.id]: { ...r, vehiculoId: ev.target.value } }))}><option value="">Escoge la máquina…</option>{enUso(data.maquinaria).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>}
                     {r.clase === "gasto_parcela" && <select className="inp" style={{ marginTop: 4 }} aria-label={`Parcela de ${c.concepto}`} value={r.parcelaId || ""} onChange={ev => setResolver(x => ({ ...x, [c.id]: { ...r, parcelaId: ev.target.value } }))}>
                       <option value="">Escoge la parcela…</option>{enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                     </select>}

@@ -1353,7 +1353,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "caja-bodega" && <CajaBodega data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "riego" && <Riego parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "maquinas" && <Maquinas key={navParam?.vez || 0} data={data} add={add} upd={upd} session={session} onNav={setPage} abrirEn={navParam?.tab} />}
+              {page === "maquinas" && <Maquinas key={navParam?.vez || 0} data={data} add={add} upd={upd} del={del} session={session} onNav={setPage} abrirEn={navParam?.tab} />}
               {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} hojaInicial={navParam?.hojaDeEnvios} onClose={() => setPage("home")} />}
               {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} pending={pending} online={online} add={add} upd={upd} session={session} />}
@@ -1436,7 +1436,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             {isEncargado && <>
               {page === "visitas" && <Visitas data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "riego" && <Riego parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "maquinas" && <Maquinas key={navParam?.vez || 0} data={data} add={add} upd={upd} session={session} onNav={setPage} abrirEn={navParam?.tab} />}
+              {page === "maquinas" && <Maquinas key={navParam?.vez || 0} data={data} add={add} upd={upd} del={del} session={session} onNav={setPage} abrirEn={navParam?.tab} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} hojaInicial={navParam?.hojaDeEnvios} onClose={() => setPage("home")} />}
               {page === "home" && <EncargadoHome data={data} session={session} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} online={online} />}
               {page === "checador" && <Checador data={data} add={add} session={session} onNav={setPage} onIr={irCon} onClose={() => setPage("home")} listo={eventosListos} cerrado={clavado ? cerrado : null} onCerrar={cerrarChecador} onAbrir={abrirChecador} />}
@@ -1518,7 +1518,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             {isDueno && <>
               {page === "caja-bodega" && <CajaBodega data={data} add={add} session={session} onClose={() => setPage("home")} />}
               {page === "riego" && <Riego parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
-              {page === "maquinas" && <Maquinas key={navParam?.vez || 0} data={data} add={add} upd={upd} session={session} onNav={setPage} abrirEn={navParam?.tab} />}
+              {page === "maquinas" && <Maquinas key={navParam?.vez || 0} data={data} add={add} upd={upd} del={del} session={session} onNav={setPage} abrirEn={navParam?.tab} />}
               {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} hojaInicial={navParam?.hojaDeEnvios} onClose={() => setPage("home")} />}
               {page === "chat" && <ChatDelRancho data={data} add={add} upd={upd} session={session} abrir={desdeAviso} onIr={irCon} onClose={() => setPage("home")} />}

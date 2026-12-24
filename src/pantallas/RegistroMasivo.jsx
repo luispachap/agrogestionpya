@@ -220,7 +220,7 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
             <div className="form-group"><label className="form-label">Maquinaria (opcional)</label>
               <select className="inp" value={maquinariaId} onChange={e => setMaquinariaId(e.target.value)}>
                 <option value="">No se usó maquinaria</option>
-                {data.maquinaria.map(m => <option key={m.id} value={m.id}>{m.emoji} {m.nombre} ({fmt(m.costo_hora)}/h)</option>)}
+                {enUso(data.maquinaria).map(m => <option key={m.id} value={m.id}>{m.emoji} {m.nombre} ({fmt(m.costo_hora)}/h)</option>)}
               </select>
             </div>
             <div className="gap-row mt-2"><button className="btn btn-accent" onClick={() => { if (!parcelaId || !tipo) { avisar("Falta parcela o actividad"); return; } setPaso(2); }}>Continuar →</button></div>

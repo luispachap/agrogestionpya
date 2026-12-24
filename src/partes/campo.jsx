@@ -7,7 +7,7 @@ import { fmtN, distKm, fmt, sumarDinero, vivos, fechaCorta, diasConNombre } from
 import { trabajosDe } from "../porPersona.js";
 import { lugarDeActividad } from "../acomodoRaya.js";
 import { diaDeCadaQuien, diasSinDecir } from "../diaDeCadaQuien.js";
-import { coincide, subDeParcela, ultimaDe } from "../facilidad.js";
+import { coincide, subDeParcela, ultimaDe, enUso } from "../facilidad.js";
 import {
   today, mesActual, getSugerencia, UNIDADES_COSECHA, registrarCosecha, siembraEnFecha, IgualQueLaUltima, BuscarEnLista, Foto, AvisoReentrada,
   HorasRapidas, quienesChecan, rangoSemanaNomina, nombreDeModalidad
@@ -157,8 +157,8 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
       );
     }
     if (categoria === "dronero") {
-      const vehiculos = data.maquinaria.filter(m => m.tipo === "vehiculo");
-      const drones = data.maquinaria.filter(m => m.tipo === "dron" || (m.tipo === "implemento" && m.nombre.toLowerCase().includes("fumig")));
+      const vehiculos = enUso(data.maquinaria).filter(m => m.tipo === "vehiculo");
+      const drones = enUso(data.maquinaria).filter(m => m.tipo === "dron" || (m.tipo === "implemento" && m.nombre.toLowerCase().includes("fumig")));
       const agroq = data.inventario.filter(i => i.cat === "agroquimico" || i.cat === "fertilizante" || i.cat === "nutricion");
       return (
         <div className="card" style={{ background: "rgba(74,159,212,.04)", border: "1px solid rgba(74,159,212,.15)" }}>
@@ -376,7 +376,7 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
                 <label className="form-label"><Ic e="🚜" /> ¿Qué tractor usaste?</label>
                 <select className="inp" value={form.maquinariaId} onChange={e => setForm(f => ({ ...f, maquinariaId: e.target.value }))}>
                   <option value="">Seleccionar...</option>
-                  {data.maquinaria.filter(m => m.tipo === "tractor" || m.tipo === "implemento").map(m => <option key={m.id} value={m.id}>{m.emoji} {m.nombre}</option>)}
+                  {enUso(data.maquinaria).filter(m => m.tipo === "tractor" || m.tipo === "implemento").map(m => <option key={m.id} value={m.id}>{m.emoji} {m.nombre}</option>)}
                 </select>
               </div>
             ) : categoria === "dronero" ? null : (
@@ -384,7 +384,7 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
                 <label className="form-label">Maquinaria (opcional)</label>
                 <div className="pill-group">
                   <button className={`pill${!form.maquinariaId ? " active" : ""}`} onClick={() => setForm(f => ({ ...f, maquinariaId: "" }))}>No usé</button>
-                  {data.maquinaria.map(m => <button key={m.id} className={`pill${form.maquinariaId === m.id ? " active" : ""}`} onClick={() => setForm(f => ({ ...f, maquinariaId: m.id }))}>{m.emoji} {m.nombre.split(" ").slice(0, 2).join(" ")}</button>)}
+                  {enUso(data.maquinaria).map(m => <button key={m.id} className={`pill${form.maquinariaId === m.id ? " active" : ""}`} onClick={() => setForm(f => ({ ...f, maquinariaId: m.id }))}>{m.emoji} {m.nombre.split(" ").slice(0, 2).join(" ")}</button>)}
                 </div>
               </div>
             )}

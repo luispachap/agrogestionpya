@@ -153,7 +153,7 @@ function Reparto({ data, add, session, onNav, onClose }) {
           <select className="inp" aria-label="Parcela o vehículo" value={form.parcelaId} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value, actividad: e.target.value.startsWith("v:") && !f.actividad ? "Traslado de personal" : f.actividad }))} style={{ marginBottom: 8 }}>
             <option value="">¿A qué parcela o vehículo?</option>
             <optgroup label="Parcelas">{enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</optgroup>
-            {(data.maquinaria || []).length > 0 && <optgroup label="Vehículos y maquinaria (operador)">{(data.maquinaria || []).map(m => <option key={m.id} value={`v:${m.id}`}>{m.nombre}</option>)}</optgroup>}
+            {enUso(data.maquinaria).length > 0 && <optgroup label="Vehículos y maquinaria (operador)">{enUso(data.maquinaria).map(m => <option key={m.id} value={`v:${m.id}`}>{m.nombre}</option>)}</optgroup>}
           </select>
           {form.parcelaId && !form.parcelaId.startsWith("v:") && <AvisoReentrada data={data} parcelaId={form.parcelaId} />}
           {form.parcelaId.startsWith("v:") && form.actividad && form.actividad !== "Traslado de personal" && (

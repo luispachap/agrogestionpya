@@ -16,7 +16,7 @@ export function genAlertas(data) {
   });
   descomposturasDe(data.eventos || []).filter(d => !d.hasta && d.parada).forEach(d => {
     const m = (data.maquinaria || []).find(x => x.id === d.maquinaId), dias = Math.max(0, Math.round((new Date(today()) - new Date(d.desde)) / 86400000));
-    if (m) al.push({ tipo: "gold", titulo: `Descompuesta: ${m.nombre}`, desc: `${d.falla} · ${dias === 0 ? "desde hoy" : `lleva ${dias} día${dias === 1 ? "" : "s"}`}`, sec: "maquinas" });
+    if (m && m.activo !== false) al.push({ tipo: "gold", titulo: `Descompuesta: ${m.nombre}`, desc: `${d.falla} · ${dias === 0 ? "desde hoy" : `lleva ${dias} día${dias === 1 ? "" : "s"}`}`, sec: "maquinas" });
   });
   const pend = data.incidencias.filter(i => i.estado === "pendiente");
   if (pend.length) al.push({ tipo: "gold", titulo: `${pend.length} incidencia(s) pendiente(s)`, desc: String(pend[0].desc || pend[0].descripcion || "").slice(0, 60), sec: "equipo" });

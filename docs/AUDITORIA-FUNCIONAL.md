@@ -18,11 +18,11 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 
 | Qué | Con qué | Resultado |
 |---|---|---|
-| Reglas y cálculos | `npm test` | 1,603 de 1,603 |
-| La base, armada desde cero y atacada por perfil | `npm run test:base` | 193 de 193 |
+| Reglas y cálculos | `npm test` | 2,405 de 2,405 |
+| La base, armada desde cero y atacada por perfil | `npm run test:base` | 226 de 226 |
 | Lo que la app sube lo acepta la base, por colección y perfil: alta, reintento, corrección, cancelación y lo que firma el chat | `node --test pruebas/base/contrato.test.mjs` | 10 de 10 |
 | Respaldo y restauración, de punta a punta en local | `sh pruebas/respaldo_local/ensayo.sh` | 26 de 26 |
-| Todo junto: lo anterior, compilación y 84 recorridos en navegador | `sh pruebas/todo.sh` | Corrida completa sobre `a4006ea` (el recorrido de parcelas): 1,603 reglas, 193 ataques a la base, las dos funciones del servidor sin red, el respaldo local (26), 408 módulos compilados y 84 recorridos; todos pasan |
+| Todo junto: lo anterior, compilación y 118 recorridos en navegador | `sh pruebas/todo.sh` | Batería 94 (24 dic) sobre `ab3d471`: 2,404 reglas, 226 ataques a la base, las cinco funciones del servidor sin red, el respaldo local (26), 451 módulos compilados y 118 recorridos. Dos pedían un texto y un botón que cambiaron a propósito (importar y auditoria_personal): corregidos y repetidos. Lo que se movió después (maquinaria: 31) se probó con sus recorridos y los generales, 27 en total |
 | Producción cerrada sin sesión | `pruebas/real_sin_sesion.py` | 6 de 6 |
 | El sitio publicado, en Android y iPhone imitados | `pruebas/real_sitio.py` | 18 de 18 |
 | Lo publicado es exactamente lo probado, byte por byte | `pruebas/real_identico.py` | 79 de 79 archivos idénticos a `ddf382f` |
@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (163: 163 corregidos, 16 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (164: 164 corregidos, 17 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -272,6 +272,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 161 | Finanzas | Las vacaciones escritas en la raya de quien tiene cuenta de prestaciones contaban dos veces como costo, y en su cuenta seguían pendientes | P2 | Corregido **sin publicar**: Su día queda como tomado; el dinero de la semana no cambia |
 | 162 | Finanzas | Resultados no decía que la hoja de la semana trae un aguinaldo sin registrar | P3 | Corregido **sin publicar**: Dice cuánto trae, cuánto ya salió en el flujo y lleva a registrarlo; Importar documentos también |
 | 163 | Reportes | Lo vendido de un cultivo sin costos registrados salía sin ciclo | P3 | Corregido **sin publicar**: Es de su cultivo y su año (ciclosDelRancho.js) |
+| 164 | ¿Alcanza? | Una máquina pintada en la tabla del día, o a la que le echaron diésel, salía como que dejó de aparecer | P3 | Corregido **sin publicar**: Se sabe de ella por todo lo registrado; la descompuesta y la que ya no tienen no se echan de menos |
 
 ## Lo que no se pudo ejecutar y por qué
 

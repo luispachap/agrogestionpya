@@ -197,7 +197,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
               <div className="form-group"><label className="form-label" htmlFor="eg-veh">¿Fue para un vehículo o una máquina? (opcional)</label>
                 <select id="eg-veh" className="inp" value={egForm.vehiculoId || ""} onChange={e => setEgForm(f => ({ ...f, vehiculoId: e.target.value }))}>
                   <option value="">No</option>
-                  {(data.maquinaria || []).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
+                  {enUso(data.maquinaria).map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
                 </select>
                 <div className="text-xs text-muted mt-1">Sólo lo que se pagó directo para él: taller, refacción, diésel en la gasolinera. Lo que entra al almacén se le carga cuando se usa, no aquí.</div>
               </div>
@@ -262,7 +262,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                   if (v.startsWith("m:")) { const g = gastoDeMaquina(e, (data.maquinaria || []).find(m => m.id === v.slice(2))); avisar(g.dice); if (g.ok) upd("egresos", { ...g.egreso, clasificadoPor }); return; }
                   upd("egresos", { ...e, destinoInsumo: v, clasificadoPor }); }}>
                   <option value="">¿Qué pasó con esto?</option>{Object.entries(DESTINOS_DE_INSUMO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                  {(data.maquinaria || []).length > 0 && <optgroup label="Fue para una máquina o vehículo">{(data.maquinaria || []).map(m => <option key={m.id} value={`m:${m.id}`}>{m.nombre}</option>)}</optgroup>}
+                  {enUso(data.maquinaria).length > 0 && <optgroup label="Fue para una máquina o vehículo">{enUso(data.maquinaria).map(m => <option key={m.id} value={`m:${m.id}`}>{m.nombre}</option>)}</optgroup>}
                 </select>
               </div>)}
               <div className="text-xs text-muted" style={{ marginTop: 6 }}>Si entró al almacén, además hay que darle entrada ahí (con su cantidad) para que la existencia y el costo promedio lo sepan. Si fue para una parcela o un vehículo en particular, corrígelo en el gasto.</div>

@@ -112,7 +112,7 @@ with sync_playwright() as p:
     pg.get_by_label("Motivo para descartar el documento").fill("NO ES DEL RANCHO"); pg.get_by_role("button", name="Descartar este documento").click(); pg.wait_for_timeout(400)
     caso("descartar pide motivo y queda anotado", sin and len(de(pg, "doc_descartado")) == 1)
     tab(pg, "Histórico"); h = pg.locator("body").inner_text()
-    caso("el histórico se ve por mes (o «sin fecha» si la hoja no la traía) y dice que no está en costos ni en flujo", "NO está en los costos" in h and "sin fecha" in h and "Pagos al personal · 2 renglón(es)" in h and "$4,680" in h, plano(h)[:500])
+    caso("el histórico se ve por mes (o «Sin fecha» si la hoja no la traía) y dice qué es sólo consulta: no está en costos ni en flujo", "sólo para consultar y comparar: no está en los costos" in h and "Sin fecha" in h and "Pagos al personal · 2 renglones · sólo consulta" in h and "$4,680" in h, plano(h)[300:1500])
     ir(pg, "contabilidad"); tab(pg, "Resultados"); r = pg.locator("body").inner_text()
     caso("en Finanzas sólo están los gastos confirmados: la urea por clasificar y la ferretería; el histórico no aparece", "Insumos por clasificar" in r and "UREA DE PRUEBA" in r and "4,680" not in r and "580" not in r, plano(r)[:300])
     caso("ninguna pantalla tronó", not g["trono"](pg) and not errs, errs[:2])
