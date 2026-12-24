@@ -11,8 +11,7 @@ import { gastoDeMaquina } from "../equipos.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, saldoCredito, vivos } from "../calculos";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
-import { resultadoDe, flujoDe, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useCiclosDelRancho } from "../piezas.jsx";
-import { cicloDeIngreso } from "../ciclosDelRancho.js";
+import { resultadoDe, flujoDe, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useRenglonesConCiclo } from "../piezas.jsx";
 import { quizaYaContado, ingresosQuizaDobles } from "../dineroMovido.js";
 import { salidasDe } from "../salidas.js";
 import { usePeriodoDeDinero, PeriodoDeDinero, FlujoDelRancho, EstadoDeResultados, LoQueEntroALaRaya, LoQueCuentaSinCapturar } from "../partes/dinero.jsx";
@@ -20,7 +19,8 @@ import { usePeriodoDeDinero, PeriodoDeDinero, FlujoDelRancho, EstadoDeResultados
 /* ════════════ ADMIN — CONTABILIDAD ════════════ */
 function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, onNav, session = {} }) {
   const [tab, setTab] = useState("flujo");
-  const ciclosR = useCiclosDelRancho(data);   // para decir de qué ciclo es cada venta
+  // De qué ciclo es cada venta: lo mismo que dice la tarjeta de ciclos.
+  const conCiclo = useRenglonesConCiclo(data), cicloDeVenta = useMemo(() => new Map(conCiclo.filter(r => r.tipo === "ingreso" && r.ciclo).map(r => [r.id, r.ciclo.nombre])), [conCiclo]);
   const [showForm, setShowForm] = useState(null); // "ingreso" | "egreso" | null
   // Lo que se abre con «+ Movimiento» nace debajo de las pestañas (y de la ayuda, la primera vez): se trae a la vista,
   // para no tener que deslizar a buscarlo (14 dic; lo midió el recorrido de facilidad).
@@ -312,7 +312,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                   <div className="li-body">
                     <div className="li-title" style={estiloCancelado(g)}>{g.concepto}</div>
                     <div className="li-sub" style={estiloCancelado(g)}>{g.fecha} · {g.cliente || "—"}{p ? ` · ${p.nombre}` : ""}</div>
-                    {(() => { const c = cicloDeIngreso(g, { siembras: data.siembras || [], resultado: ciclosR }); return c ? <div className="li-sub" style={estiloCancelado(g)}>Ciclo: {c}</div> : null; })()}
+                    {cicloDeVenta.get(g.id) ? <div className="li-sub" style={estiloCancelado(g)}>Ciclo: {cicloDeVenta.get(g.id)}</div> : null}
                     {g.cantidad > 0 && <div className="li-sub" style={estiloCancelado(g)}>{fmtN(g.cantidad)} {g.unidad}</div>}
                     <SelloCancelado registro={g} seccion="ingresos" reactivar={reactivar} />
                   </div>

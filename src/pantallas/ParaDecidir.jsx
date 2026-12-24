@@ -6,16 +6,14 @@ import { fmt } from "../calculos";
 import { useRenglonesConCiclo, HojaPdf, today, quienDe } from "../piezas.jsx";
 import { contestar } from "../preguntas.js";
 import { avisar } from "../avisar.js";
-import { renglonesConCiclo } from "../ciclosDelRancho.js";
-import { salidasDe } from "../salidas.js";
-import { analisisDelRancho, parcelasCaras, presupuestoDe, renglonDeSalida, estimacionDeLoFaltante, CONCEPTOS_DE_COSTO, ESTADOS_DE_CICLO } from "../analisis.js";
+import { analisisDe } from "../porCiclo.js";
+import { parcelasCaras, porQueNoPromedian, presupuestoDe, estimacionDeLoFaltante, CONCEPTOS_DE_COSTO, ESTADOS_DE_CICLO } from "../analisis.js";
 import { MOMENTOS_DEL_CICLO } from "../ciclosDelRancho.js";
 
 const n = (x, d = 0) => x == null ? "—" : Number(x).toLocaleString("es-MX", { maximumFractionDigits: d });
 const fechaCorta = (f) => f ? new Date(f + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "—";
 
 // Las parcelas con un día suelto de ese cultivo: su costo cuenta en el ciclo, sus hectáreas no (`PARTE_SUELTA`).
-const DE_SUELTAS = (c) => `sin las hectáreas de ${c.sueltas.join(", ")}, donde sólo hubo trabajos sueltos de ese cultivo (su costo sí está en el ciclo).`;
 
 export function hojaParaDecidir(a, { ciclo, presupuesto, todos = false }) {
   const cs = todos ? a.ciclos : a.ciclos.filter(c => c.estado !== "incompleto");
@@ -23,10 +21,10 @@ export function hojaParaDecidir(a, { ciclo, presupuesto, todos = false }) {
   const secciones = [{ titulo: "Costo por hectárea de cada ciclo", tabla: {
     columnas: [{ t: "Ciclo" }, { t: "Cómo está" }, { t: "Hectáreas", num: true }, { t: "Costo", num: true }, { t: "Por hectárea", num: true }, ...Object.values(CONCEPTOS_DE_COSTO).map(t => ({ t: `${t} /ha`, num: true })), { t: "Kg por ha", num: true }, { t: "Costo por kg", num: true }],
     filas: cs.map(c => [c.nombre, ESTADOS_DE_CICLO[c.estado], c.ha == null ? "falta" : n(c.ha, 2), $(c.costo), $(c.porHa), ...Object.keys(CONCEPTOS_DE_COSTO).map(k => $(c.conceptosHa?.[k])), n(c.kgHa), $(c.costoKg)]) },
-    notas: [...cs.filter(c => c.faltanHa.length).map(c => `${c.nombre}: faltan las hectáreas de ${c.faltanHa.join(", ")}.`), ...cs.filter(c => c.sueltas.length).map(c => `${c.nombre}: ${DE_SUELTAS(c)}`)] }];
+    notas: [...cs.filter(c => c.faltanHa.length).map(c => `${c.nombre}: faltan las hectáreas de ${c.faltanHa.join(", ")}.`), ...cs.filter(c => c.sueltas.length).map(c => `${c.nombre}: ${porQueNoPromedian(c)}`)] }];
   if (ciclo) secciones.push({ titulo: `Rentabilidad por parcela · ${ciclo.nombre}`, tabla: {
     columnas: [{ t: "Parcela" }, { t: "Hectáreas", num: true }, { t: "Costo", num: true }, { t: "Por ha", num: true }, { t: "Kg", num: true }, { t: "Kg por ha", num: true }, { t: "Vale la cosecha", num: true }, { t: "Utilidad", num: true }, { t: "Utilidad por ha", num: true }],
-    filas: ciclo.parcelas.map(p => [p.suelta ? `${p.nombre} (trabajos sueltos)` : p.nombre, p.ha == null ? "falta" : n(p.ha, 2), $(p.costo), $(p.porHa), n(p.kg), n(p.kgHa), $(p.valorCosecha), $(p.utilidad), $(p.utilidadHa)]) } });
+    filas: ciclo.parcelas.map(p => [p.suelta ? `${p.nombre} (${p.enTierra ? "casi sin costo" : "trabajos sueltos"})` : p.nombre, p.ha == null ? "falta" : n(p.ha, 2), $(p.costo), $(p.porHa), n(p.kg), n(p.kgHa), $(p.valorCosecha), $(p.utilidad), $(p.utilidadHa)]) } });
   for (const cu of a.cultivos) for (const c of (todos ? cu.comparacionesTodas : cu.comparaciones)) secciones.push({ titulo: `${c.despues} contra ${c.antes}`, sub: true, tabla: {
     columnas: [{ t: "Actividad" }, { t: c.antes, num: true }, { t: c.despues, num: true }, { t: "Cambio", num: true }],
     filas: [...c.subieron, ...c.bajaron].map(x => [x.actividad, $(x.antes), $(x.despues), $(x.cambio)]), total: ["Total " + (c.porHa ? "por hectárea" : ""), $(c.totalAntes), $(c.totalDespues), $(c.cambio)] }, notas: [`Comparado ${c.base}. Registros de ${c.antes}: ${c.tramoAntes.desde} a ${c.tramoAntes.hasta}; de ${c.despues}: ${c.tramoDespues.desde} a ${c.tramoDespues.hasta}.`] });
@@ -62,13 +60,8 @@ function PonerHectareas({ parcelas, data, upd, session }) {
 }
 
 export default function ParaDecidir({ data, upd, session }) {
-  const renglones = useRenglonesConCiclo(data);
-  const nombreParcela = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "Parcela que ya no está en el catálogo";
-  const a = useMemo(() => {
-    const salidas = salidasDe(data.eventos || []);
-    const rsS = renglonesConCiclo(salidas.map(renglonDeSalida), { siembras: data.siembras || [] });
-    return analisisDelRancho(renglones, { siembras: data.siembras || [], parcelas: data.parcelas || [], salidas, renglonesDeSalidas: rsS, nombreParcela, hoy: today() });
-  }, [renglones, data.siembras, data.parcelas, data.eventos]);
+  const renglones = useRenglonesConCiclo(data), hoy = today();
+  const a = useMemo(() => analisisDe(data, { hoy }), [renglones, data.parcelas, hoy]);   // eslint-disable-line
   const [todos, setTodos] = useState(false);
   const incompletos = a.ciclos.filter(c => c.estado === "incompleto");
   const visibles = todos ? a.ciclos : a.ciclos.filter(c => c.estado !== "incompleto");
@@ -99,7 +92,7 @@ export default function ParaDecidir({ data, upd, session }) {
         Sin hectáreas no hay costo por hectárea (no se supone ninguna). Faltan: {[...new Set(visibles.flatMap(c => c.faltanHa))].join(", ")}. {puedePoner ? "Ponlas aquí:" : "Se ponen en el Calendario (la superficie de la siembra) o en la parcela."}</div>}
       {puedePoner && sinHa.length > 0 && <PonerHectareas parcelas={sinHa} data={data} upd={upd} session={session} />}
       {visibles.some(c => c.sueltas.length) && <div className="text-xs text-muted" style={{ marginTop: 6 }} aria-label="Parcelas con trabajos sueltos">
-        {visibles.filter(c => c.sueltas.length).map(c => <div key={c.clave}>{c.nombre}: {DE_SUELTAS(c)}</div>)}</div>}
+        {visibles.filter(c => c.sueltas.length).map(c => <div key={c.clave}>{c.nombre}: {porQueNoPromedian(c)}</div>)}</div>}
     </div>
 
     <div className="card ancha" aria-label="Rentabilidad por parcela">
@@ -108,7 +101,7 @@ export default function ParaDecidir({ data, upd, session }) {
         {a.ciclos.map(c => <option key={c.clave} value={c.clave}>{c.nombre}{c.estado === "incompleto" ? " (incompleto)" : ""}</option>)}
       </select>
       {ciclo && <div style={{ overflowX: "auto" }}><table className="pos-val"><thead><tr><th>Parcela</th><th className="num">Ha</th><th className="num">Costo</th><th className="num">Por ha</th><th className="num">Kg/ha</th><th className="num">Vale la cosecha</th><th className="num">Utilidad</th><th className="num">Utilidad/ha</th></tr></thead>
-        <tbody>{ciclo.parcelas.map(p => <tr key={p.parcelaId} style={p.suelta ? { opacity: .7 } : undefined}><td>{p.nombre}{p.suelta ? <span className="text-xs text-muted"> · trabajos sueltos</span> : null}{p.vsPromedio && p.vsPromedio >= 1.15 ? <span className="text-xs" style={{ color: "var(--danger)" }}> · {Math.round((p.vsPromedio - 1) * 100)}% arriba del promedio</span> : null}</td>
+        <tbody>{ciclo.parcelas.map(p => <tr key={p.parcelaId} style={p.suelta ? { opacity: .7 } : undefined}><td>{p.nombre}{p.suelta ? <span className="text-xs text-muted"> · {p.enTierra ? "sembrada, casi sin costo" : "trabajos sueltos"}</span> : null}{p.vsPromedio && p.vsPromedio >= 1.15 ? <span className="text-xs" style={{ color: "var(--danger)" }}> · {Math.round((p.vsPromedio - 1) * 100)}% arriba del promedio</span> : null}</td>
           <td className="num">{p.ha == null ? "—" : n(p.ha, 2)}</td><td className="num">{fmt(p.costo)}</td><td className="num">{p.porHa == null ? "—" : fmt(p.porHa)}</td><td className="num">{n(p.kgHa)}</td>
           <td className="num">{p.valorCosecha == null ? "—" : fmt(p.valorCosecha)}</td><td className="num">{p.utilidad == null ? "—" : fmt(p.utilidad)}</td><td className="num">{p.utilidadHa == null ? "—" : fmt(p.utilidadHa)}</td></tr>)}</tbody></table></div>}
       {ciclo && ciclo.sinParcela > 0 && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Además {fmt(ciclo.sinParcela)} del ciclo sin parcela (bodega, días sin lugar): cuentan en el ciclo, no en una parcela.</div>}

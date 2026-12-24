@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 // por eso una pantalla puede salir a su propio archivo y traer de aquí lo que necesita.
 import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./avisar.js";
 import { comoSeInstala, hayAvisoDeInstalar, alCambiarInstalacion, pedirInstalacion, estaInstalada, estadoEnLaBarra, PERFIL_EN_LA_BARRA } from "./instalar.js";
-import { unico, idDeCosecha, registrosVivos, revisarCultivo } from "./calculos.js";
+import { unico, idDeCosecha, revisarCultivo } from "./calculos.js";
 import { nombreSiembra, anioSiembra } from "./siembras.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "./eventos.js";
@@ -19,7 +19,8 @@ import { revisarAlta } from "./acceso.js";
 import { necesidadDeLaSemana } from "./pagos.js";
 import { estadoDeCompra, esParaAlmacen, seguimientoDeCompras } from "./compras.js";
 import { parteDe, cosechaPorTemporada } from "./ciclos.js";
-import { ciclosDelRancho, registrosDe, ciclosDeParcela, renglonesConCiclo, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO, APARTADOS } from "./ciclosDelRancho.js";
+import { ciclosDeParcela, cultivosDichos, nombreDelCultivo, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO, APARTADOS } from "./ciclosDelRancho.js";
+import { porCiclo, ciclosDe, reporteSiembra, nombreDeSiembra } from "./porCiclo.js";
 import { catalogoDeClaves } from "./claves.js";
 import { fmtPdf, hojaDeCiclos } from "./reportesPdf.js";
 import { ajustesPorDestino, almacenEnDinero, vendidoDe, gastadoDe, resultadoDe, costoDe, ingresosDe, empiezanLosRegistros, dineroDe, flujoDe } from "./cuentas.js";
@@ -485,107 +486,8 @@ export function etapaActual(data, si) {
   };
 }
 
-// Reporte de costos de una siembra específica
-export function reporteSiembra(data, siembraId) {
-  const si = (data.siembras || []).find(s => s.id === siembraId);
-  if (!si) return null;
-  const { ini, fin } = rangoSiembra(si);
-  const enRango = f => f && f >= ini && f <= fin;
-  const acts = (data.actividadesContables || data.actividades || []).filter(a => a.parcelaId === si.parcelaId && (a.siembraId === si.id || (!a.siembraId && enRango(a.fecha))));
-  const egr = delRancho(data.egresos).filter(e => e.parcelaId === si.parcelaId && enRango(e.fecha));
-  const comp = (data.compras || []).filter(c => c.estado === "aprobada" && c.parcelaId === si.parcelaId && enRango(c.fecha));
-  const ing = delRancho(vendidoDe(data)).filter(g => g.parcelaId === si.parcelaId && enRango(g.fecha));
-  // Si en esa fecha la parcela tenía OTRO ciclo a la vez (dos variedades), a éste le toca sólo su parte: lo que no se
-  // marcó de cuál era se reparte, no se carga entero a los dos (`parteDe`, src/ciclos.js). Con un solo ciclo la parte es 1.
-  const peso = (x) => (x.siembraId === si.id ? 1 : parteDe({ parcelaId: si.parcelaId, fecha: x.fecha }, si.id, data.siembras || []) || 1);
-  const costoActs = acts.reduce((s, a) => s + (a.costoTotal || 0) * peso(a), 0);
-  const costoEgr = egr.reduce((s, e) => s + e.monto * peso(e), 0);
-  // La mercancía de una compra no es costo hasta que se usa (la regla del cierre y del reporte de la parcela). Aquí se sumaba
-  // completa, y otra vez al consumirla: el mismo insumo dos veces en el ciclo (23 dic).
-  const costoComp = comp.reduce((s, c) => s + (estadoDeCompra(c, data.almacen?.recibidas || []).gasto || 0) * peso(c), 0);
-  const total = costoActs + costoEgr + costoComp;
-  const mo = acts.reduce((s, a) => s + (a.costoMO || 0) * peso(a), 0);
-  const ins = acts.reduce((s, a) => s + (a.costoInsumos || 0) * peso(a), 0);
-  const maq = acts.reduce((s, a) => s + (a.costoMaq || 0) * peso(a), 0);
-  const ingresoTotal = ing.reduce((s, g) => s + g.monto * peso(g), 0);
-  const p = data.parcelas.find(x => x.id === si.parcelaId);
-  // Agrupar por actividad e insumo
-  const porActividad = {};
-  acts.forEach(a => {
-    if (!porActividad[a.tipo]) porActividad[a.tipo] = { tipo: a.tipo, total: 0, mo: 0, ins: 0, maq: 0, count: 0 };
-    const g = porActividad[a.tipo];
-    const w = peso(a);
-    g.total += (a.costoTotal || 0) * w; g.mo += (a.costoMO || 0) * w; g.ins += (a.costoInsumos || 0) * w; g.maq += (a.costoMaq || 0) * w; g.count++;
-  });
-  const porInsumo = {};
-  acts.forEach(a => (a.insumos || []).forEach(i => {
-    const k = i.nombre, w = peso(a);
-    if (!porInsumo[k]) porInsumo[k] = { nombre: i.nombre, emoji: i.emoji, unidad: i.unidad, cantidad: 0, costo: 0 };
-    porInsumo[k].cantidad += i.cantidad * w; porInsumo[k].costo += i.costo * w;
-  }));
-  // Cosecha de la siembra: preferir registros ligados por siembraId; si no hay,
-  // usar los del rango de fechas de la parcela (compatibilidad con datos viejos).
-  let cosechaTotal = 0, cosechaUnidad = "kg";
-  const rendimiento = {};
-  let huboLigaSiembra = false;
-  (data.cosechas || []).filter(c => c.parcelaId === si.parcelaId).forEach(c => {
-    cosechaUnidad = c.unidad || cosechaUnidad;
-    registrosVivos(c).forEach(r => {
-      if (r.siembraId === si.id) { huboLigaSiembra = true; }
-    });
-  });
-  (data.cosechas || []).filter(c => c.parcelaId === si.parcelaId).forEach(c => {
-    const u = c.unidad || "kg";
-    registrosVivos(c).forEach(r => {
-      // Si hay registros ligados a esta siembra, contar solo esos; si no, por rango.
-      const cuenta = huboLigaSiembra ? (r.siembraId === si.id) : enRango(r.fecha);
-      if (cuenta) { cosechaTotal += parseFloat(r.cantidad) || 0; rendimiento[u] = (rendimiento[u] || 0) + (parseFloat(r.cantidad) || 0); }
-    });
-    // El ajuste cuenta en el total Y en lo que se enseña como rendimiento: antes la pantalla decía 1,450 kg y el
-    // rendimiento por hectárea salía de 1,400.
-    (c.ajustes || []).forEach(aj => { if (!huboLigaSiembra && enRango(aj.fecha)) { const d = parseFloat(aj.delta) || 0; cosechaTotal += d; rendimiento[u] = (rendimiento[u] || 0) + d; } });
-  });
-
-  // Reparto proporcional: actividades marcadas "a repartir" en esta parcela
-  let costoRepartido = 0, moRep = 0, insRep = 0, maqRep = 0;
-  (data.actividadesContables || data.actividades || [])
-    .filter(a => a.siembraId === "__repartir__" && a.parcelaId === si.parcelaId)
-    .forEach(a => {
-      const frac = fraccionReparto(data, a, si.id);
-      if (frac <= 0) return;
-      const cTot = (a.costoTotal || 0) * frac;
-      costoRepartido += cTot; moRep += (a.costoMO || 0) * frac; insRep += (a.costoInsumos || 0) * frac; maqRep += (a.costoMaq || 0) * frac;
-      const tipo = `${a.tipo} (repartido)`;
-      if (!porActividad[tipo]) porActividad[tipo] = { tipo, total: 0, mo: 0, ins: 0, maq: 0, count: 0, repartido: true };
-      const g = porActividad[tipo];
-      g.total += cTot; g.mo += (a.costoMO || 0) * frac; g.ins += (a.costoInsumos || 0) * frac; g.maq += (a.costoMaq || 0) * frac; g.count++;
-    });
-  const totalConReparto = total + costoRepartido;
-  const superficie = parseFloat(si.superficie) || (p ? p.hectareas : 0) || 0;
-  return {
-    si, p, total: totalConReparto, mo: mo + moRep, ins: ins + insRep, maq: maq + maqRep,
-    superficie,
-    completo: costoCompleto({ directo: totalConReparto,
-      ajustes: (data.ajustesValuacion?.lista || []).filter(a => a.destino?.tipo === "parcela" && a.destino.id === si.parcelaId && enRango(a.fecha)),
-      indirecto: indirectoDe(data.indirectos, { parcelaIds: [si.parcelaId], desde: ini, hasta: fin, fraccion: (x) => fraccionReparto(data, { parcelaId: si.parcelaId, fecha: x.fecha }, si.id) }) }),
-    costoActs, costoEgr, costoComp, ingresoTotal,
-    utilidad: ingresoTotal - totalConReparto,
-    porHa: superficie ? totalConReparto / superficie : 0,
-    porActividad: Object.values(porActividad).sort((a, b) => b.total - a.total),
-    porInsumo: Object.values(porInsumo).sort((a, b) => b.costo - a.costo),
-    cosechaTotal, cosechaUnidad,
-    costoPorUnidad: cosechaTotal > 0 ? totalConReparto / cosechaTotal : 0,
-    rendimientoHa: superficie ? cosechaTotal / superficie : 0,
-    presupuesto: si.presupuesto || 0,
-    avancePresupuesto: si.presupuesto > 0 ? (totalConReparto / si.presupuesto) * 100 : 0,
-    acts, ingresos: ing,
-    // Campos para el reporte de variedades (Capa 3)
-    cultivo: si.cultivoNombre, variedad: si.variedadNombre || "(sin variedad)",
-    parcela: p, rendimiento, costoRepartido,
-    rendimientoPorHa: superficie ? cosechaTotal / superficie : 0,
-    totalCosechado: cosechaTotal,
-  };
-}
+// El reporte de una siembra vive en src/porCiclo.js, con la misma cuenta por ciclo que Finanzas y Reportes.
+export { reporteSiembra, nombreDeSiembra };
 
 /* ──── Progreso de actividades de una siembra ──── */
 // Para cada etapa fenológica del cultivo, calcula el avance:
@@ -621,7 +523,9 @@ export function progresoSiembra(data, siembraId) {
   const { ini, fin } = rangoSiembra(si);
   const enRango = f => f && f >= ini && f <= fin;
   // Actividades de la siembra agrupadas por tipo
-  const acts = (data.actividadesContables || data.actividades || []).filter(a => a.parcelaId === si.parcelaId && (a.siembraId === si.id || (!a.siembraId && enRango(a.fecha))));
+  // (Lo que dice ser de otro cultivo no es avance de éste, aunque caiga en sus fechas.)
+  const lista = data.actividadesContables || data.actividades || [], dichos = cultivosDichos(lista, () => catalogoDeClaves(data.eventos || [])), suCultivo = nombreDelCultivo(si.cultivoNombre);
+  const acts = lista.filter(a => a.parcelaId === si.parcelaId && (a.siembraId === si.id || (!a.siembraId && enRango(a.fecha) && (dichos.get(a.id) || suCultivo) === suCultivo)));
 
   // Mapear cada etapa fenológica a un avance
   // Avances manuales registrados para esta siembra (el más reciente por etapa prevalece)
@@ -1921,25 +1825,14 @@ export function PestanasConMas({ todas, arriba, tab, onTab, queEs = {}, nombre =
 
 // LOS CICLOS DEL RANCHO (Luis, 18 dic: «pon los ciclos… que salga segregado todo»). Una sola tarjeta para Resultados,
 // el cierre de mes (`mes`) y la página de una parcela (`parcelaId`); la cuenta es de src/ciclosDelRancho.js y no escribe.
+const DE_LOS_CICLOS = (d) => [d.actividadesContables, d.actividades, d.egresos, d.compras, d.almacen, d.aplicaciones, d.ingresosContables, d.ingresos, d.siembras, d.parcelas, d.eventos];
 export function useCiclosDelRancho(data, { mes = null } = {}) {
-  return useMemo(() => {
-    const catalogo = catalogoDeClaves(data.eventos || []);
-    // Una parcela sin ningún ciclo registrado usa su cultivo anotado para todas sus fechas (como siempre), y se dice.
-    const siembras = (data.siembras || []).filter(s => !s.cancelado), conCiclo = new Set(siembras.map(s => s.parcelaId));
-    const fijas = (data.parcelas || []).filter(p => !conCiclo.has(p.id) && p.cultivo && p.cultivo !== "EN_DESCANSO");
-    const R = ciclosDelRancho(registrosDe(data, { catalogo }), { siembras: [...siembras, ...fijas.map(p => ({ id: `_fijo_${p.id}`, parcelaId: p.id, cultivoNombre: p.cultivo, fechaSiembra: "0000-01-01" }))], mes });
-    return { ...R, fijas };
-  }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresosContables, data.siembras, data.parcelas, data.eventos, mes]);
+  return useMemo(() => ciclosDe(data, { mes }), [...DE_LOS_CICLOS(data), mes]);   // eslint-disable-line
 }
-// Cada renglón con su ciclo, con las mismas reglas que la tarjeta de ciclos (para el diseñador de reportes).
+// Cada renglón con su ciclo, con las mismas reglas que la tarjeta de ciclos. Quien no va a ver la cuenta no la hace (`si`).
+const SIN_RENGLONES = [];
 export function useRenglonesConCiclo(data, si = true) {
-  return useMemo(() => {
-    if (!si) return [];   // quien no va a ver la cuenta no la hace (el mapa de quien no ve resultados)
-    const catalogo = catalogoDeClaves(data.eventos || []);
-    const siembras = (data.siembras || []).filter(s => !s.cancelado), conCiclo = new Set(siembras.map(s => s.parcelaId));
-    const fijas = (data.parcelas || []).filter(p => !conCiclo.has(p.id) && p.cultivo && p.cultivo !== "EN_DESCANSO");
-    return renglonesConCiclo(registrosDe(data, { catalogo }), { siembras: [...siembras, ...fijas.map(p => ({ id: `_fijo_${p.id}`, parcelaId: p.id, cultivoNombre: p.cultivo, fechaSiembra: "0000-01-01" }))] });
-  }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresosContables, data.siembras, data.parcelas, data.eventos, si]);
+  return useMemo(() => (si ? porCiclo(data).renglones : SIN_RENGLONES), [...DE_LOS_CICLOS(data), si]);   // eslint-disable-line
 }
 
 export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "Resultado por ciclo", quien = "", conPdf = true }) {

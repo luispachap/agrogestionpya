@@ -25,9 +25,7 @@ import PanelSatelite from "./Satelite.jsx";
 import { capaDelMapa, capasPara, CAPAS } from "./capasMapa.js";
 import { PANTALLAS_DE } from "./menu.js";
 import { costoDe, useRenglonesConCiclo } from "./piezas.jsx";
-import { analisisDelRancho, renglonDeSalida } from "./analisis.js";
-import { renglonesConCiclo } from "./ciclosDelRancho.js";
-import { salidasDe } from "./salidas.js";
+import { analisisDe } from "./porCiclo.js";
 import { ciclosParaElMapa, resumenDelCiclo, resultadosDeParcela, capaDeResultados } from "./mapaResultados.js";
 import { loQuePaso, cabezaDeParcela } from "./laParcela.js";
 import { seguridadDeParcela } from "./lectura.js";
@@ -120,10 +118,8 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
   const conAnalisis = veResultados || capasQueHay.some(c => c.deCiclo);
   const renglones = useRenglonesConCiclo(data, conAnalisis);
   const analisis = useMemo(() => {
-    if (!conAnalisis) return null;
-    const salidas = salidasDe(data.eventos || []), rsS = renglonesConCiclo(salidas.map(renglonDeSalida), { siembras: data.siembras || [] });
-    return analisisDelRancho(renglones, { siembras: data.siembras || [], parcelas, salidas, renglonesDeSalidas: rsS, nombreParcela: (id) => parcelas.find(p => p.id === id)?.nombre || "Parcela que ya no está en el catálogo", hoy });
-  }, [renglones, data.siembras, parcelas, data.eventos, hoy, conAnalisis]);
+    return conAnalisis ? analisisDe(data, { hoy }) : null;
+  }, [renglones, data.parcelas, hoy, conAnalisis]);   // eslint-disable-line
   const ciclosMapa = useMemo(() => ciclosParaElMapa(analisis, hoy), [analisis, hoy]);
   const cicloSel = useMemo(() => analisis?.ciclos.find(c => c.clave === (cicloK || ciclosMapa.deEntrada)) || null, [analisis, cicloK, ciclosMapa]);
   const resumenCiclo = useMemo(() => (veResultados ? resumenDelCiclo(cicloSel) : null), [cicloSel, veResultados]);
@@ -137,7 +133,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
     return { linea: loQuePaso({ parcelaId: sel, actividades: data.actividadesContables || data.actividades || [], aplicaciones: data.aplicaciones || [], eventos, parcelas, bitacora: data.bitacora || [] }),
       estado: { seguridad: seguridadDeParcela({ parcelaId: sel, aplicaciones: data.aplicaciones || [], inventario: data.inventario || [], hoy }),
         revision: rev ? { fecha: rev.fecha, dias: Math.max(0, Math.round((new Date(hoy + "T12:00:00Z") - new Date(String(rev.fecha).slice(0, 10) + "T12:00:00Z")) / 86400000)) } : null,
-        riego: ultimoRiego(riegosDe(eventos, { pozos: pozosDe(eventos), parcelas }), [parcela], hoy)[0] || null, dias: cab?.dias ?? null, cultivo: cab?.cultivo === "EN_DESCANSO" ? "En descanso" : cab?.cultivo || "" },
+        riego: ultimoRiego(riegosDe(eventos, { pozos: pozosDe(eventos), parcelas }), [parcela], hoy)[0] || null, dias: cab?.dias ?? null, cultivo: cab?.cultivo || "" },
       res: veResultados && analisis ? resultadosDeParcela(analisis, renglones, sel) : null };
   }, [sel, data, analisis, renglones, hoy, veResultados]);   // eslint-disable-line
 

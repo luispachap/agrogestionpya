@@ -4,85 +4,31 @@ import { useState, useMemo } from "react";
 import { costoCompleto, capturadoDespues } from "../indirectos.js";
 import { cerrarMes, reabrirMes, estadoDeMes, ajustesPosteriores } from "../cierreMes.js";
 import { conciliarMes } from "../conciliacion.js";
-import { historialDeParcela } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDinero, sumarDias, periodoCorto } from "../calculos";
+import { fmt, fmtN, sumarDinero, sumarDias, periodoCorto, fechaCorta } from "../calculos";
 import { estadoDeSiembra } from "../siembras.js";
-import { costoDe, today, nombreSiembra, anioSiembra, siembraActiva, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, useRenglonesConCiclo, BotonPdf, HojaPdf } from "../piezas.jsx";
+import { porCiclo, cuentasDe, analisisDe } from "../porCiclo.js";
+import { costoDe, today, nombreDeSiembra, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, useRenglonesConCiclo, BotonPdf, HojaPdf } from "../piezas.jsx";
 import { hojaDelCierre } from "../reportesPdf.js";
 import { armarReporte, hojaDelDiseno, opcionesDe, DIMENSIONES, DETALLES, CONCEPTOS, EXTRAS, renglonEnPalabras, PERIODOS, periodoDe, DISENO_INICIAL } from "../disenador.js";
-import { MOMENTOS_DEL_CICLO } from "../ciclosDelRancho.js";
+import { MOMENTOS_DEL_CICLO, porParcelaYCiclo, nombreDelCultivo } from "../ciclosDelRancho.js";
 import { LLAVES } from "../supabase.js";
 import ParaDecidir from "./ParaDecidir.jsx";
 
-// Reporte de una temporada (todas las siembras de un cultivo en un año).
-// Devuelve totales agregados, parcelas únicas, hectáreas, cosecha total, etc.
-function reporteTemporada(data, cultivoNombre, anio) {
-  const semb = (data.siembras || []).filter(s => s.cultivoNombre === cultivoNombre && anioSiembra(s) === anio);
-  const reps = semb.map(s => ({ s, r: reporteSiembra(data, s.id) }));
-  const total = reps.reduce((sum, x) => sum + (x.r.total || 0), 0);
-  const completo = costoCompleto({ directo: total, ajustes: reps.flatMap(x => x.r.completo?.ajustesLista || []), indirecto: { renglones: reps.flatMap(x => x.r.completo?.renglones || []), total: sumarDinero(reps.map(x => x.r.completo?.indirecto || 0)) } });
-  const mo = reps.reduce((sum, x) => sum + (x.r.mo || 0), 0);
-  const ins = reps.reduce((sum, x) => sum + (x.r.ins || 0), 0);
-  const maq = reps.reduce((sum, x) => sum + (x.r.maq || 0), 0);
-  const ingresoTotal = reps.reduce((sum, x) => sum + (x.r.ingresoTotal || 0), 0);
-  const presupuesto = reps.reduce((sum, x) => sum + (x.r.presupuesto || 0), 0);
-  const parcelaIds = new Set(semb.map(s => s.parcelaId).filter(Boolean));
-  const parcelas = [...parcelaIds].map(pid => (data.parcelas || []).find(p => p.id === pid)).filter(Boolean);
-  const hectareas = parcelas.reduce((s, p) => s + (p.hectareas || 0), 0);
-  const cosechaTotal = reps.reduce((sum, x) => sum + (x.r.cosechaTotal || 0), 0);
-  const cosechaUnidad = reps.find(x => x.r.cosechaUnidad)?.r.cosechaUnidad || "";
-  const utilidad = ingresoTotal - total;
-  const rendimientoHa = hectareas > 0 ? cosechaTotal / hectareas : 0;
-  const costoPorUnidad = cosechaTotal > 0 ? total / cosechaTotal : 0;
-
-  // Tablas agregadas: combinar porActividad y porInsumo de todas las siembras
-  const porActividad = {};
-  reps.forEach(({ r }) => (r.porActividad || []).forEach(g => {
-    if (!porActividad[g.tipo]) porActividad[g.tipo] = { tipo: g.tipo, total: 0, mo: 0, ins: 0, maq: 0, count: 0 };
-    const x = porActividad[g.tipo];
-    x.total += g.total || 0; x.mo += g.mo || 0; x.ins += g.ins || 0; x.maq += g.maq || 0; x.count += g.count || 0;
-  }));
-  const porInsumo = {};
-  reps.forEach(({ r }) => (r.porInsumo || []).forEach(i => {
-    const key = i.nombre;
-    if (!porInsumo[key]) porInsumo[key] = { nombre: i.nombre, emoji: i.emoji, unidad: i.unidad, cantidad: 0, costo: 0 };
-    porInsumo[key].cantidad += i.cantidad || 0;
-    porInsumo[key].costo += i.costo || 0;
-  }));
-  // Por parcela (resumen breve para que aparezca al final)
-  const porParcela = reps.map(({ s, r }) => {
-    const p = data.parcelas.find(x => x.id === s.parcelaId);
-    return {
-      siembraId: s.id,
-      parcelaNombre: p?.nombre || "—",
-      hectareas: p?.hectareas || 0,
-      costo: r.total || 0, costoCompleto: r.completo?.completo ?? (r.total || 0),
-      ingreso: r.ingresoTotal || 0,
-      utilidad: (r.ingresoTotal || 0) - (r.total || 0),
-      cosecha: r.cosechaTotal || 0,
-      cosechaUnidad: r.cosechaUnidad || "",
-    };
-  }).sort((a, b) => b.costo - a.costo);
-
-  return {
-    completo,
-    cultivoNombre, anio, siembras: semb, parcelas, reps,
-    total, mo, ins, maq, ingresoTotal, presupuesto, utilidad,
-    hectareas, cosechaTotal, cosechaUnidad, rendimientoHa, costoPorUnidad,
-    porHa: hectareas > 0 ? total / hectareas : 0,
-    porActividad: Object.values(porActividad).sort((a, b) => b.total - a.total),
-    porInsumo: Object.values(porInsumo).sort((a, b) => b.costo - a.costo),
-    porParcela,
-    avancePresupuesto: presupuesto > 0 ? (total / presupuesto) * 100 : 0,
-  };
+// El reporte de UNA TEMPORADA: un ciclo entero de un cultivo (`c`, de `analisisDe`), con todas sus parcelas y lo de la bodega. Es la
+// misma cifra que Finanzas → Resultado por ciclo. Antes juntaba las siembras del mismo año y dejaba fuera lo demás (23 dic).
+function reporteTemporada(data, c) {
+  const P = porCiclo(data), siembras = P.siembras.filter(s => P.cicloDe.get(s.id)?.clave === c.clave), reps = siembras.map(s => reporteSiembra(data, s.id)).filter(Boolean);
+  const q = cuentasDe(P.renglones.filter(r => r.ciclo?.clave === c.clave)), registrada = reps.filter(r => !r.porBascula && r.cosechaTotal > 0);
+  // Lo cosechado: lo registrado en Cosechas; si no hay, los kilos de la báscula (nunca los dos).
+  const cosechaTotal = registrada.length ? registrada.reduce((n, r) => n + r.cosechaTotal, 0) : c.kg, cosechaUnidad = registrada[0]?.cosechaUnidad || "kg", hectareas = c.ha || 0;
+  const presupuesto = sumarDinero(reps.map(r => Number(r.presupuesto) || 0)), repDe = (id) => reps.filter(r => r.si.parcelaId === id);
+  return { ...q, c, siembras, hectareas, faltanHa: c.faltanHa, parcelas: c.parcelas.filter(p => !p.suelta), presupuesto, avancePresupuesto: presupuesto > 0 ? (q.total / presupuesto) * 100 : 0,
+    completo: costoCompleto({ directo: q.total, ajustes: reps.flatMap(r => r.completo?.ajustesLista || []), indirecto: { renglones: reps.flatMap(r => r.completo?.renglones || []), total: sumarDinero(reps.map(r => r.completo?.indirecto || 0)) } }),
+    utilidad: sumarDinero(q.ingresoTotal, -q.total), porHa: hectareas ? q.total / hectareas : 0, cosechaTotal, cosechaUnidad, rendimientoHa: hectareas ? cosechaTotal / hectareas : 0, costoPorUnidad: cosechaTotal > 0 ? q.total / cosechaTotal : 0,
+    porParcela: c.parcelas.map(p => ({ id: p.parcelaId, nombre: p.nombre, ha: p.ha, costo: p.costo, ingresos: p.ingresos, utilidad: sumarDinero(p.ingresos, -p.costo), siembra: repDe(p.parcelaId)[0]?.si.id || null, suelta: p.suelta, cosecha: repDe(p.parcelaId).reduce((n, r) => n + r.cosechaTotal, 0), cosechaUnidad: repDe(p.parcelaId)[0]?.cosechaUnidad || "" })).sort((a, b) => b.costo - a.costo) };
 }
-
-// Todas las siembras de una parcela, ordenadas de más reciente a más antigua
-function siembrasDeParcela(data, parcelaId) {
-  return (data.siembras || []).filter(s => s.parcelaId === parcelaId)
-    .sort((a, b) => (b.fechaSiembra || "").localeCompare(a.fechaSiembra || ""));
-}
+const haDicha = (t) => (t.hectareas ? `${fmtN(t.hectareas)} ha` : t.faltanHa?.length ? `faltan las hectáreas de ${t.faltanHa.join(", ")}` : "sin hectáreas dichas");
 
 // LAS DOS CIFRAS. El costo directo (lo de siempre) y el costo completo (directo
 // + lo indirecto que le tocó). Se puede abrir para ver de dónde salió cada peso
@@ -344,9 +290,52 @@ function ConciliacionDelPersonal({ conc, alCerrar }) {
     </div>);
 }
 
+// De dónde salió lo de una actividad (sólo lo que tiene: tres de cada cuatro renglones decían «Insumos $0 · Maquinaria $0»).
+function EnQueSeFue({ g }) {
+  const partes = [["mano de obra", g.mo], ["insumos", g.ins], ["maquinaria", g.maq], ["gasto", g.gastos]].filter(([, v]) => v);
+  return <div className="text-xs text-muted" style={{ marginTop: 3 }}>{g.count} registro{g.count === 1 ? "" : "s"}{partes.length > 1 ? partes.map(([n, v]) => ` · ${n} ${fmt(v)}`).join("") : partes.length ? ` · ${partes[0][0]}` : ""}</div>;
+}
+
+// POR PARCELA: lo que llevó cada una en cada ciclo, con la misma cuenta que «Por cultivo y ciclo» y Finanzas (suma lo mismo).
+// Tocar un ciclo enseña en qué se fue; si ese ciclo está en el Calendario, de ahí se abre su reporte completo.
+function PorParcela({ data, verSiembra }) {
+  const renglones = useRenglonesConCiclo(data), P = useMemo(() => porParcelaYCiclo(renglones), [renglones]), [abierto, setAbierto] = useState(""), { siembras, cicloDe } = porCiclo(data);
+  const orden = [...(data.parcelas || [])].sort((a, b) => (a.activo === false) - (b.activo === false));
+  return <>
+    <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Lo que llevó cada parcela en cada ciclo, del más nuevo al más viejo. Toca un ciclo para ver en qué se fue.</div>
+    {orden.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Todavía no hay parcelas.</div>}
+    {orden.map(p => { const x = P.get(p.id), suyas = siembras.filter(s => s.parcelaId === p.id), sinCosto = suyas.filter(s => !x?.ciclos.some(c => c.clave === cicloDe.get(s.id)?.clave));
+      return <div key={p.id} className="card" aria-label={`Ciclos de ${p.nombre}`}>
+        <div className="flex-b mb-2" style={{ alignItems: "flex-start", gap: 10 }}>
+          <div style={{ minWidth: 0 }}><div className="font-bold font-syne" style={{ fontSize: 15 }}>{p.emoji} {p.nombre}</div><div className="text-xs text-muted">{[p.hectareas ? `${fmtN(p.hectareas)} ha` : "", p.activo === false ? "ya no se trabaja" : ""].filter(Boolean).join(" · ")}</div></div>
+          {x && <div style={{ textAlign: "right", flex: "0 0 auto" }}><div className="font-bold">{fmt(x.costo)}</div><div className="text-xs text-muted">costo directo</div></div>}
+        </div>
+        {!x && !sinCosto.length && <div className="text-xs text-muted">Todavía no tiene costos ni siembras.</div>}
+        {(x?.ciclos || []).map(c => { const k = `${p.id}|${c.clave}`, sus = suyas.filter(q => cicloDe.get(q.id)?.clave === c.clave), ab = abierto === k;
+          return <div key={c.clave} style={{ borderTop: "1px solid var(--border-soft)" }}>
+            <button className="ciclo-cabeza" aria-expanded={ab} style={{ padding: "8px 0", width: "100%" }} onClick={() => setAbierto(ab ? "" : k)}>
+              <span style={{ minWidth: 0 }}><span className="font-bold">{c.nombre}</span>{sus.some(q => q.estado === "activa") ? <span className="badge badge-green" style={{ marginLeft: 6 }}>en la tierra</span> : null}
+                <span className="text-xs text-muted" style={{ display: "block", marginTop: 2 }}>{periodoCorto(c.desde, c.hasta)}{c.ingresos ? <> · vendido {fmt(c.ingresos)} · <b style={{ color: c.resultado >= 0 ? "var(--safe)" : "var(--red)" }}>resultado {fmt(c.resultado)}</b></> : null}</span></span>
+              <span className="font-bold" style={{ flex: "0 0 auto" }}>{fmt(c.costo)}</span>
+            </button>
+            {ab && <div style={{ paddingBottom: 8 }} aria-label={`En qué se fue ${c.nombre} en ${p.nombre}`}>
+              {c.actividades.map(a => <div key={a.actividad} className="flex-b text-sm" style={{ padding: "2px 0", gap: 10 }}><span style={{ minWidth: 0 }}>{a.actividad}</span><span style={{ flex: "0 0 auto" }}>{fmt(a.costo)}</span></div>)}
+              {sus.map(q => <button key={q.id} className="btn btn-outline btn-sm" style={{ marginTop: 8, marginRight: 6 }} onClick={() => verSiembra(q.id)}>Ver el reporte de {sus.length > 1 ? `la del ${fechaCorta(q.fechaSiembra)}${q.variedadNombre ? ` (${q.variedadNombre})` : ""}` : "esta siembra"} ›</button>)}
+            </div>}
+          </div>; })}
+        {x && (x.sin.costo > 0 || x.sin.ingresos > 0) && <div className="flex-b text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0", gap: 10, color: "var(--gold)" }}><span style={{ minWidth: 0 }}>Sin cultivo dicho<span className="text-xs" style={{ display: "block" }}>{periodoCorto(x.sin.desde, x.sin.hasta)}: la parcela no tenía ciclo y nadie escribió de qué era</span></span><b style={{ flex: "0 0 auto" }}>{fmt(x.sin.costo || x.sin.ingresos)}</b></div>}
+        {sinCosto.length > 0 && <div className="text-xs text-muted" style={{ borderTop: "1px solid var(--border-soft)", paddingTop: 6 }}>En el Calendario, sin costos suyos: {sinCosto.map((s, i) => <span key={s.id}>{i ? " · " : ""}<button className="acc-link" style={{ padding: 0 }} onClick={() => verSiembra(s.id)}>{nombreDeSiembra(data, s)}</button> ({estadoDeSiembra(s)})</span>)}</div>}
+      </div>; })}
+  </>;
+}
+
 function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
   // navParam: null | {tipo:"siembra", valor:siembraId}
-  const [vista, setVista] = useState("parcelas");
+  const [vista, setVista] = useState("parcelas"), hoy = today(), renglones = useRenglonesConCiclo(data);
+  // Comparar y el detalle de una temporada: la cuenta por ciclo de «Para decidir». Sólo se hace si se está viendo.
+  const seCompara = vista === "comparar" || navParam?.tipo === "temporada";
+  const analisis = useMemo(() => (seCompara ? analisisDe(data, { hoy }) : null), [renglones, data.parcelas, hoy, seCompara]);   // eslint-disable-line
+  const paraComparar = (analisis?.cultivos || []).filter(x => x.ciclos.length > 1);
 
   // ── Detalle de una siembra (ciclo cultivo-parcela) ──
   if (navParam?.tipo === "siembra") {
@@ -357,7 +346,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
       <div>
         <div className="top-bar">
           <button className="btn-ghost" onClick={() => setNavParam(null)}>‹</button>
-          <h2>{nombreSiembra(si)}</h2>
+          <h2>{nombreDeSiembra(data, si)}</h2>
         </div>
         <div className="section-pad">
           <div className="stat-row">
@@ -365,7 +354,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
               <div className="stat-label">{r.completo?.hayMas ? "Costo completo del ciclo" : "Costo total del ciclo"}</div>
               <div className="stat-val" style={{ fontSize: 26 }}>{fmt(r.completo?.hayMas ? r.completo.completo : r.total)}</div>
               {r.completo?.hayMas && <div className="stat-sub">Costo directo {fmt(r.total)} · el desglose está abajo</div>}
-              <div className="stat-sub">{r.p?.nombre} · {si.cultivoNombre} · {si.fechaSiembra} → {si.fechaCosechaReal || si.fechaCosechaEstimada}</div>
+              <div className="stat-sub">{r.p?.nombre} · {si.cultivoNombre} · {periodoCorto(si.fechaSiembra, si.fechaCosechaReal || si.fechaCosechaEstimada)}</div>
             </div>
           </div>
           <div className="stat-row">
@@ -398,7 +387,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
           {r.cosechaTotal > 0 && (
             <div className="card" style={{ background: "rgba(245,166,35,.05)", border: "1px solid rgba(245,166,35,.2)" }}>
               <div className="card-title">Cosecha y rendimiento</div>
-              <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted">Total cosechado</span><span className="font-bold">{fmtN(r.cosechaTotal)} {r.cosechaUnidad}</span></div>
+              <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted">Total cosechado{r.porBascula ? " (por báscula)" : ""}</span><span className="font-bold">{fmtN(r.cosechaTotal)} {r.cosechaUnidad}</span></div>
               <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted">Rendimiento/ha</span><span className="font-bold">{fmtN(Math.round(r.rendimientoHa))} {r.cosechaUnidad}/ha</span></div>
               <div className="flex-b text-sm"><span className="text-muted">Costo por {r.cosechaUnidad}</span><span className="font-bold text-accent">{fmt(r.costoPorUnidad)}</span></div>
             </div>
@@ -406,7 +395,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
 
           <div className="card">
             <div className="card-title">Composición del costo</div>
-            {[["Mano de obra", r.mo], ["Insumos", r.ins], ["Maquinaria", r.maq], ["Gastos directos", r.costoEgr + r.costoComp]].map(([l, v]) => (
+            {[["Mano de obra", r.mo], ["Insumos", r.ins], ["Maquinaria", r.maq], ["Gastos directos", r.gastos]].map(([l, v]) => (
               <div key={l} style={{ marginBottom: 12 }}>
                 <div className="flex-b mb-2"><span className="text-sm">{l}</span><span className="text-sm font-bold">{fmt(v)}</span></div>
                 <div className="progress"><div className="progress-fill green" style={{ width: `${r.total ? (v / r.total) * 100 : 0}%` }} /></div>
@@ -420,7 +409,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
             {r.porActividad.map(g => (
               <div key={g.tipo} style={{ borderBottom: "1px solid var(--border)", paddingBottom: 10, marginBottom: 10 }}>
                 <div className="flex-b"><span className="font-bold text-sm">{g.tipo}</span><span className="li-val">{fmt(g.total)}</span></div>
-                <div className="text-xs text-muted" style={{ marginTop: 3 }}>{g.count} registro(s) · MO {fmt(g.mo)} · Insumos {fmt(g.ins)} · Maquinaria {fmt(g.maq)}</div>
+                <EnQueSeFue g={g} />
               </div>
             ))}
           </div>
@@ -443,15 +432,14 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
 
   // ── Detalle de una temporada (cultivo + año, todas las parcelas) ──
   if (navParam?.tipo === "temporada") {
-    const { cultivo, anio } = navParam.valor;
-    const t = reporteTemporada(data, cultivo, anio);
-    if (!t || t.siembras.length === 0) { setNavParam(null); return null; }
-    const emoji = (data.cultivos || []).find(c => c.nombre === cultivo)?.emoji || "🌱";
+    const c = analisis?.ciclos.find(x => x.clave === navParam.valor);
+    if (!c) { setNavParam(null); return null; }
+    const t = reporteTemporada(data, c), emoji = (data.cultivos || []).find(x => nombreDelCultivo(x.nombre) === c.cultivo)?.emoji || "🌱";
     return (
       <div>
         <div className="top-bar">
           <button className="btn-ghost" onClick={() => setNavParam(null)}>‹</button>
-          <h2>{emoji} {cultivo} {anio}</h2>
+          <h2>{emoji} {c.nombre}</h2>
         </div>
         <div className="section-pad">
           <div className="stat-row">
@@ -459,11 +447,11 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
               <div className="stat-label">{t.completo?.hayMas ? "Costo completo de la temporada" : "Costo total de la temporada"}</div>
               <div className="stat-val" style={{ fontSize: 26 }}>{fmt(t.completo?.hayMas ? t.completo.completo : t.total)}</div>
               {t.completo?.hayMas && <div className="stat-sub">Costo directo {fmt(t.total)} · el desglose está abajo</div>}
-              <div className="stat-sub">{t.parcelas.length} {t.parcelas.length === 1 ? "parcela" : "parcelas"} · {fmtN(t.hectareas)} ha · {t.siembras.length} {t.siembras.length === 1 ? "siembra" : "siembras"}</div>
+              <div className="stat-sub">{t.parcelas.length} {t.parcelas.length === 1 ? "parcela" : "parcelas"} · {haDicha(t)}{c.primero ? ` · ${periodoCorto(c.primero, c.ultimo)}` : ""}</div>
             </div>
           </div>
           <div className="stat-row">
-            <div className="stat-card"><div className="stat-label">Costo directo / hectárea</div><div className="stat-val" style={{ fontSize: 17 }}>{fmt(t.porHa)}</div></div>
+            <div className="stat-card"><div className="stat-label">Costo directo / hectárea</div><div className="stat-val" style={{ fontSize: 17 }}>{t.hectareas ? fmt(t.porHa) : "—"}</div></div>
             <div className="stat-card"><div className="stat-label">Ingresos</div><div className="stat-val" style={{ fontSize: 17, color: "var(--safe)" }}>{fmt(t.ingresoTotal)}</div></div>
           </div>
           <div className="stat-row">
@@ -493,7 +481,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
             <div className="card" style={{ background: "rgba(245,166,35,.05)", border: "1px solid rgba(245,166,35,.2)" }}>
               <div className="card-title">Cosecha y rendimiento</div>
               <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted">Total cosechado</span><span className="font-bold">{fmtN(t.cosechaTotal)} {t.cosechaUnidad}</span></div>
-              <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted">Rendimiento promedio/ha</span><span className="font-bold">{fmtN(Math.round(t.rendimientoHa))} {t.cosechaUnidad}/ha</span></div>
+              {t.hectareas > 0 && <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted">Rendimiento promedio/ha</span><span className="font-bold">{fmtN(Math.round(t.rendimientoHa))} {t.cosechaUnidad}/ha</span></div>}
               <div className="flex-b text-sm"><span className="text-muted">Costo por {t.cosechaUnidad}</span><span className="font-bold text-accent">{fmt(t.costoPorUnidad)}</span></div>
             </div>
           )}
@@ -502,7 +490,8 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
             <div className="card-title">Costos por tipo</div>
             <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted"><Ic e="👷" /> Mano de obra</span><span className="font-bold">{fmt(t.mo)}</span></div>
             <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted"><Ic e="🧪" /> Insumos</span><span className="font-bold">{fmt(t.ins)}</span></div>
-            <div className="flex-b text-sm"><span className="text-muted"><Ic e="🚜" /> Maquinaria</span><span className="font-bold">{fmt(t.maq)}</span></div>
+            <div className="flex-b text-sm" style={{ marginBottom: 4 }}><span className="text-muted"><Ic e="🚜" /> Maquinaria</span><span className="font-bold">{fmt(t.maq)}</span></div>
+            <div className="flex-b text-sm"><span className="text-muted"><Ic e="🧾" /> Gastos directos</span><span className="font-bold">{fmt(t.gastos)}</span></div>
           </div>
 
           <div className="card">
@@ -511,7 +500,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
             {t.porActividad.map(g => (
               <div key={g.tipo} style={{ borderBottom: "1px solid var(--border)", paddingBottom: 10, marginBottom: 10 }}>
                 <div className="flex-b"><span className="font-bold text-sm">{g.tipo}</span><span className="li-val">{fmt(g.total)}</span></div>
-                <div className="text-xs text-muted" style={{ marginTop: 3 }}>{g.count} registro(s) · MO {fmt(g.mo)} · Insumos {fmt(g.ins)} · Maquinaria {fmt(g.maq)}</div>
+                <EnQueSeFue g={g} />
               </div>
             ))}
           </div>
@@ -531,23 +520,20 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
           {t.porParcela.length > 1 && (
             <div className="card">
               <div className="card-title">Por parcela</div>
-              <div className="text-xs text-muted mb-2">Si quieres ver el detalle individual de una parcela, toca su nombre.</div>
+              <div className="text-xs text-muted mb-2">Toca una parcela para ver el reporte de su siembra.</div>
               {t.porParcela.map(pp => (
-                <div key={pp.siembraId} className="list-item" style={{ cursor: "pointer" }}
-                     onClick={() => setNavParam({ tipo: "siembra", valor: pp.siembraId })}>
+                <div key={pp.id} className="list-item" style={pp.siembra ? { cursor: "pointer" } : undefined} onClick={pp.siembra ? () => setNavParam({ tipo: "siembra", valor: pp.siembra }) : undefined}>
                   <div className="li-body">
-                    <div className="li-title">{pp.parcelaNombre}</div>
-                    <div className="li-sub">
-                      {pp.hectareas > 0 ? `${fmtN(pp.hectareas)} ha` : ""}
-                      {pp.cosecha > 0 ? ` · ${fmtN(pp.cosecha)} ${pp.cosechaUnidad}` : ""}
-                    </div>
+                    <div className="li-title">{pp.nombre}</div>
+                    <div className="li-sub">{[pp.suelta ? "trabajos sueltos" : pp.ha ? `${fmtN(pp.ha)} ha` : "", pp.cosecha > 0 ? `${fmtN(pp.cosecha)} ${pp.cosechaUnidad}` : "", pp.siembra ? "" : "sin siembra en el Calendario"].filter(Boolean).join(" · ")}</div>
                   </div>
                   <div className="li-right">
                     <div className="li-val">{fmt(pp.costo)}</div>
-                    <div className="li-val-sub" style={{ color: pp.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(pp.utilidad)} ›</div>
+                    {pp.ingresos > 0 && <div className="li-val-sub" style={{ color: pp.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>resultado {fmt(pp.utilidad)}</div>}
                   </div>
                 </div>
               ))}
+              {c.sinParcela > 0 && <div className="flex-b text-sm text-muted" style={{ paddingTop: 8, gap: 10 }}><span>En la bodega o sin parcela dicha</span><span>{fmt(c.sinParcela)}</span></div>}
             </div>
           )}
         </div>
@@ -555,10 +541,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
     );
   }
 
-  // ── Vista general: por parcela y por cultivo ──
-  // Para cada parcela: lista de siembras, con la activa marcada
-  const cultivosUnicos = [...new Set((data.siembras || []).map(s => s.cultivoNombre))].filter(Boolean);
-
+  // ── Vista general ──
   return (
     <div>
       <div className="top-bar"><h2>Reportes</h2></div>
@@ -569,50 +552,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
       </div>
       <div className="section-pad">
         {vista === "mes" && <><PorValidar data={data} /><CierreDeMes data={data} add={add} session={session || { role: "dueno" }} /></>}
-        {vista === "parcelas" && (
-          <>
-            <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Cada parcela muestra su ciclo actual y los anteriores. Toca un ciclo para ver su reporte.</div>
-            {data.parcelas.map(p => {
-              const semb = siembrasDeParcela(data, p.id);
-              const activa = siembraActiva(data, p.id);
-              if (semb.length === 0) return (
-                <div key={p.id} className="card">
-                  <div className="font-bold">{p.emoji} {p.nombre}</div>
-                  <div className="text-xs text-muted mt-2">Sin siembras. Regístralas en el Calendario de cultivos.</div>
-                </div>
-              );
-              return (
-                <div key={p.id} className="card">
-                  <div className="flex-b mb-2">
-                    <div className="font-bold font-syne" style={{ fontSize: 15 }}>{p.emoji} {p.nombre}</div>
-                    <span className="text-xs text-muted">{p.hectareas} ha</span>
-                  </div>
-                  {(() => { const h = historialDeParcela(data.siembras || [], p.id), otros = h.traslapes.filter(t => t.otroCultivo);
-                    return (h.huecos.length || otros.length) ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 6 }}>
-                      {h.huecos.length > 0 && `Sin ciclo ${h.huecos.map(x => periodoCorto(x.desde, x.hasta)).join("; ")}: lo que se trabaje o gaste en esas fechas no se le carga a ningún cultivo.`}
-                      {otros.length > 0 && ` Dos cultivos a la vez ${otros.map(t => periodoCorto(t.desde, t.hasta)).join("; ")}: lo que no se marque de cuál es se reparte entre los dos.`}</div> : null; })()}
-                  {semb.map(s => {
-                    const r = reporteSiembra(data, s.id);
-                    const esActiva = s.id === activa?.id;
-                    return (
-                      <div key={s.id} className="list-item" style={{ cursor: "pointer", ...(esActiva ? { background: "rgba(228,178,63,.06)", borderRadius: 8 } : {}) }} onClick={() => setNavParam({ tipo: "siembra", valor: s.id })}>
-                        <div className="li-icon"><Ic e={(data.cultivos || []).find(c => c.id === s.cultivoId)?.emoji || "🌱"} /></div>
-                        <div className="li-body">
-                          <div className="li-title">{nombreSiembra(s)} {esActiva && <span className="badge badge-green" style={{ marginLeft: 4 }}>actual</span>}</div>
-                          <div className="li-sub">Costo directo {fmt(r.total)} · {estadoDeSiembra(s)}</div>
-                        </div>
-                        <div className="li-right">
-                          <div className="li-val" style={{ color: r.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(r.utilidad)}</div>
-                          <div className="li-val-sub">utilidad</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </>
-        )}
+        {vista === "parcelas" && <PorParcela data={data} verSiembra={(id) => setNavParam({ tipo: "siembra", valor: id })} />}
         {/* Por cultivo y ciclo (Luis, 18 dic): la forma vieja agrupaba por el año en que se registró la siembra y todo el
             ajo salía en «Ajo 2026». Ahora son los ciclos de src/ciclosDelRancho.js, los mismos de Finanzas → Resultados. */}
         {vista === "disenar" && <DisenadorDeReportes data={data} session={session} />}
@@ -620,32 +560,27 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
         {vista === "cultivos" && <CiclosDelRancho data={data} titulo="Por cultivo y ciclo" quien={session?.nombre || ""} />}
         {vista === "comparar" && (
           <>
-            <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Compara las temporadas (años) de un mismo cultivo — costo, rendimiento y utilidad del ciclo completo.</div>
-            {cultivosUnicos.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin siembras para comparar</div>}
-            {cultivosUnicos.map(cul => {
-              const aniosDelCultivo = [...new Set((data.siembras || []).filter(s => s.cultivoNombre === cul).map(anioSiembra))]
-                .filter(Boolean).sort((a, b) => a.localeCompare(b)); // cronológico para comparar evolución
-              if (aniosDelCultivo.length < 2) return null;
-              const temporadas = aniosDelCultivo.map(a => reporteTemporada(data, cul, a));
-              const maxCosto = Math.max(...temporadas.map(t => t.total), 1);
-              const maxRend = Math.max(...temporadas.map(t => t.rendimientoHa), 1);
+            <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Los ciclos de un mismo cultivo, uno junto al otro: costo, rendimiento y utilidad. Son las mismas cifras de Finanzas → Resultado por ciclo.</div>
+            {!paraComparar.length && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "20px 0" }}>{analisis?.ciclos.length ? "Todavía no hay dos ciclos del mismo cultivo para comparar." : "Sin siembras para comparar"}</div>}
+            {paraComparar.map(({ cultivo: cul, ciclos }) => {
+              const temporadas = ciclos.map(x => reporteTemporada(data, x)), maxCosto = Math.max(...temporadas.map(t => t.total), 1), maxRend = Math.max(...temporadas.map(t => t.rendimientoHa), 1);
               return (
-                <div key={cul} className="card">
-                  <div className="font-bold font-syne mb-3" style={{ fontSize: 15 }}>{(data.cultivos || []).find(c => c.nombre === cul)?.emoji || "🌱"} {cul}</div>
+                <div key={cul} className="card" aria-label={`Comparar ${cul}`}>
+                  <div className="font-bold font-syne mb-3" style={{ fontSize: 15 }}>{(data.cultivos || []).find(c => nombreDelCultivo(c.nombre) === cul)?.emoji || "🌱"} {cul}</div>
                   {temporadas.map(t => (
-                    <div key={t.anio} style={{ borderBottom: "1px solid var(--border)", paddingBottom: 12, marginBottom: 12, cursor: "pointer" }}
-                         onClick={() => setNavParam({ tipo: "temporada", valor: { cultivo: cul, anio: t.anio } })}>
-                      <div className="flex-b mb-2">
-                        <span className="font-bold text-sm">{cul} {t.anio} ›</span>
-                        <span className="text-xs text-muted">{t.parcelas.length} {t.parcelas.length === 1 ? "parcela" : "parcelas"} · {fmtN(t.hectareas)} ha</span>
+                    <div key={t.c.clave} style={{ borderBottom: "1px solid var(--border)", paddingBottom: 12, marginBottom: 12, cursor: "pointer" }} onClick={() => setNavParam({ tipo: "temporada", valor: t.c.clave })}>
+                      <div className="flex-b mb-2" style={{ gap: 10, alignItems: "flex-start" }}>
+                        <span className="font-bold text-sm">{t.c.nombre} ›</span>
+                        <span className="text-xs text-muted" style={{ textAlign: "right" }}>{t.parcelas.length} {t.parcelas.length === 1 ? "parcela" : "parcelas"}{t.hectareas ? ` · ${fmtN(t.hectareas)} ha` : ""}</span>
                       </div>
-                      <div className="flex-b text-xs mb-1"><span className="text-muted">Costo directo</span><span>{fmt(t.total)}</span></div>
+                      {t.c.estado === "incompleto" && <div className="text-xs mb-1" style={{ color: "var(--gold)" }}>No está capturado desde su inicio: le faltan costos</div>}
+                      <div className="flex-b text-xs mb-1"><span className="text-muted">Costo directo{t.hectareas ? ` · ${fmt(t.porHa)} por hectárea` : ""}</span><span>{fmt(t.total)}</span></div>
                       <div className="progress mb-2"><div className="progress-fill green" style={{ width: `${(t.total / maxCosto) * 100}%` }} /></div>
-                      <div className="flex-b text-xs mb-1"><span className="text-muted">Rendimiento</span><span>{t.rendimientoHa > 0 ? `${fmtN(Math.round(t.rendimientoHa))} ${t.cosechaUnidad}/ha` : "—"}</span></div>
+                      <div className="flex-b text-xs mb-1"><span className="text-muted">Rendimiento</span><span>{t.rendimientoHa > 0 ? `${fmtN(Math.round(t.rendimientoHa))} ${t.cosechaUnidad}/ha` : t.cosechaTotal > 0 ? `${fmtN(t.cosechaTotal)} ${t.cosechaUnidad}` : "—"}</span></div>
                       <div className="progress mb-2"><div className="progress-fill" style={{ width: `${(t.rendimientoHa / maxRend) * 100}%`, background: "var(--gold)" }} /></div>
                       <div className="flex-b text-xs">
                         <span className="text-muted">Costo/{t.cosechaUnidad || "u"}: <span className="font-bold text-accent">{t.cosechaTotal > 0 ? fmt(t.costoPorUnidad) : "—"}</span></span>
-                        <span className="font-bold" style={{ color: t.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>Utilidad {fmt(t.utilidad)}</span>
+                        {t.ingresoTotal > 0 ? <span className="font-bold" style={{ color: t.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>Utilidad {fmt(t.utilidad)}</span> : <span className="text-muted">Sin ventas registradas</span>}
                       </div>
                     </div>
                   ))}
@@ -659,7 +594,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
                       <div className="alert alert-blue" style={{ marginTop: 4 }}>
                         <span className="alert-icon"><Ic e="📊" /></span>
                         <div className="alert-body">
-                          <div className="alert-desc">Mejor rendimiento: {cul} {mejor.anio}{barato ? ` · Más barato por unidad: ${cul} ${barato.anio}` : ""}</div>
+                          <div className="alert-desc">Mejor rendimiento: {mejor.c.nombre}{barato ? ` · Más barato por unidad: ${barato.c.nombre}` : ""}</div>
                         </div>
                       </div>
                     );
@@ -667,12 +602,6 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
                 </div>
               );
             })}
-            {cultivosUnicos.length > 0 && cultivosUnicos.every(cul => {
-              const anios = new Set((data.siembras || []).filter(s => s.cultivoNombre === cul).map(anioSiembra));
-              return anios.size < 2;
-            }) && (
-              <div className="text-muted text-sm" style={{ textAlign: "center", padding: "20px 0" }}>Necesitas al menos 2 años del mismo cultivo para comparar temporadas. Por ejemplo, sembrar Ajo en 2026 y 2027.</div>
-            )}
           </>
         )}
       </div>

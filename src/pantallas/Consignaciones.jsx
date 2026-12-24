@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, saldoCredito, vivos } from "../calculos";
 import { today, labelCalibre } from "../piezas.jsx";
+import { PorCobrarDeBascula } from "../partes/cobros.jsx";
 
 /* ════════════ CAPA 3: CONSIGNACIONES / LIQUIDACIÓN ════════════ */
 /* Los embarques a cliente salen como "pendiente". Cuando el cliente paga
@@ -92,6 +93,7 @@ function Consignaciones({ data, add, upd, session, onClose }) {
           Embarques a cliente pendientes de cobro. Cuando el cliente pague, liquida aquí para registrar la venta.
         </div>
 
+        <PorCobrarDeBascula data={data} add={add} />
         <div className="card" style={{ background: "rgba(245,166,35,.08)", border: "1px solid rgba(245,166,35,.25)" }}>
           <div className="flex-b"><span className="font-bold">Pendientes de cobro</span>
             <span className="font-bold" style={{ color: "var(--gold)" }}>{pendientes.length} embarques</span>

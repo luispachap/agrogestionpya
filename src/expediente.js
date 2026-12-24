@@ -14,7 +14,7 @@
 //     registra en su pantalla de siempre.
 // La IA se llama SÓLO cuando una persona lo pide, viendo antes lo más que puede costar, y pasa por el tope del mes.
 import { nuevoEvento, vigentes } from "./eventos.js";
-import { sumarDias, diaDeLaSemana, estaCancelado } from "./calculos.js";
+import { sumarDias, diaDeLaSemana, estaCancelado, EN_DESCANSO } from "./calculos.js";
 import { cultivoEn } from "./ciclos.js";
 import { visitasDe, LO_QUE_SE_VE } from "./visitas.js";
 import { fichasDe, SUELOS, AMBIENTES } from "./rutina.js";
@@ -36,7 +36,7 @@ export function expedienteDe({ parcela, data = {}, hoy, dias = 7 } = {}) {
   const eventos = data.eventos || [], desde = sumarDias(hoy, -(dias - 1)), atras = sumarDias(hoy, -DIAS_DE_HISTORIA);
   const ciclo = cultivoEn(data.siembras || [], parcela.id, hoy), siembra = ciclo.siembras?.[0] || null;
   const anotado = String(parcela.cultivo || "").trim();
-  const cultivo = ciclo.estado !== "sin_ciclo" ? ciclo.cultivos.join(" y ") : (anotado && anotado !== "En descanso" ? anotado : "");
+  const cultivo = ciclo.estado !== "sin_ciclo" ? ciclo.cultivos.join(" y ") : (anotado && anotado !== EN_DESCANSO ? anotado : "");
   const ficha = fichasDe(eventos).get(parcela.id) || null;
   const visitas = visitasDe(eventos).filter(v => v.parcelaId === parcela.id);
   const revisiones = [], fotos = [];

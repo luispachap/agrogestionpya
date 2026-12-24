@@ -7,7 +7,7 @@ import { cosechaPorTemporada, siembraNueva } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
 import { estadoDeSiembra } from "../siembras.js";
 import { fmtN, sumarDias, totalCosecha, usoDeSiembra } from "../calculos";
-import { today, nombreSiembra, rangoSiembra, etapaActual, progresoSiembra, siembraEnFecha, EditorRegistro, ReportarAvanceModal } from "../piezas.jsx";
+import { today, nombreSiembra, nombreDeSiembra, rangoSiembra, etapaActual, progresoSiembra, siembraEnFecha, EditorRegistro, ReportarAvanceModal } from "../piezas.jsx";
 
 /* ════════════ CALENDARIO DE CULTIVOS — ADMIN ════════════ */
 /* Planea qué cultivo va en qué parcela y cuándo. Cada siembra es un ciclo. */
@@ -101,7 +101,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
       <div>
         <div className="top-bar">
           <button className="btn-ghost" onClick={() => setDetalleSiembra(null)}>‹</button>
-          <h2>{nombreSiembra(si)}</h2>
+          <h2>{nombreDeSiembra(data, si)}</h2>
         </div>
         <div className="section-pad">
           <div className="card">
@@ -198,7 +198,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
         </div>
         {editSiembra && (
           <EditorRegistro
-            seccion="siembras" registro={editSiembra.estado === "cosechada" ? { ...editSiembra, estado: "finalizada" } : editSiembra} titulo={nombreSiembra(editSiembra)} upd={upd}
+            seccion="siembras" registro={editSiembra.estado === "cosechada" ? { ...editSiembra, estado: "finalizada" } : editSiembra} titulo={nombreDeSiembra(data, editSiembra)} upd={upd}
             campos={[
               ["cultivoNombre", "Nombre del cultivo", "text"],
               ["fechaSiembra", "Fecha de siembra", "date"],
@@ -293,7 +293,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
           return (
             <div key={s.id} className="card" style={{ cursor: "pointer" }} onClick={() => setDetalleSiembra(s.id)}>
               <div className="flex-b mb-2">
-                <div className="font-bold">{cul?.emoji} {nombreSiembra(s)}</div>
+                <div className="font-bold">{cul?.emoji} {nombreDeSiembra(data, s)}</div>
                 <span className="text-xs text-muted">{data.parcelas.find(p => p.id === s.parcelaId)?.nombre}</span>
               </div>
               <div className="flex-b text-xs mb-1">

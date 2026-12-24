@@ -1,7 +1,7 @@
 // ¿CÓMO VAMOS? y lo que viene la próxima semana.
 import { perezosa } from "../perezosa.jsx";
 import { PARTES_DE_COMO_VAMOS } from "../menu.js";
-import { fmt } from "../calculos";
+import { fmt, periodoCorto } from "../calculos";
 import { calcProyeccionSemanal } from "../piezas.jsx";
 import { Ic } from "../icons.jsx";
 
@@ -49,7 +49,7 @@ export function ProyeccionSemanal({ incrustado, data, onClose }) {
         <div className="card" style={{ background: "rgba(245,166,35,.08)", border: "1px solid rgba(245,166,35,.3)" }}>
           <div className="stat-label">Total estimado para la semana</div>
           <div style={{ fontSize: 32, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--gold)" }}>{fmt(p.total)}</div>
-          <div className="text-xs text-muted mt-1">Pago al personal de la semana del {p.desde} al {p.hasta}, con el sueldo de cada quien por los días que le toca venir. Es una estimación para planear el dinero; lo que corresponde de verdad sale de lo registrado, en Pagos al personal.</div>
+          <div className="text-xs text-muted mt-1">Pago al personal de la semana {periodoCorto(p.desde, p.hasta)}, con el sueldo de cada quien por los días que le toca venir. Es una estimación para planear el dinero; lo que corresponde de verdad sale de lo registrado, en Pagos al personal.</div>
         </div>
 
         <div className="card">

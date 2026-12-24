@@ -1,0 +1,143 @@
+// ════════════════════════════════════════════════════════════════════════
+//  TODO POR SU CICLO, CON UNA SOLA CUENTA (Luis, 23 dic: «checa ese tipo de errores en toda la aplicación, errores de
+//  coherencia o de relación»)
+//
+//  Cuánto costó el frijol de una parcela lo contestaban dos cuentas: Finanzas, por el ciclo de cada renglón; y el reporte de
+//  la siembra, por lo que cayó entre sus dos fechas. La trilla (después de la última fecha) salía en una y no en la otra; el
+//  chile trabajado en las fechas de un tomatillo se le cargaba al tomatillo; y en Para decidir el chile salía con cero kilos
+//  teniendo ya sus salidas por báscula. Aquí se arma UNA vez y de aquí lo toman Finanzas, Reportes, ¿Cómo vamos?, el mapa y
+//  el reporte de cada siembra.
+//
+//    · Cada renglón trae su ciclo de `ciclosDelRancho.js` (el único que decide de qué cultivo y de qué temporada es algo).
+//    · Una siembra del Calendario es de UN ciclo (`cicloDeCadaSiembra`).
+//    · Lo de cada siembra (`renglonesPorSiembra`): lo que la nombra; y si no, lo de su ciclo en su parcela. Si en esa parcela
+//      hay varias siembras del mismo ciclo (dos variedades), se reparte entre las que estaban ese día, por su superficie; lo
+//      de antes o después de todas es de la más cercana. La suma de las siembras de un ciclo es exacta la del ciclo ahí.
+//
+//  Sólo agrupa lo que ya se cuenta: no escribe nada ni cambia importes.
+// ════════════════════════════════════════════════════════════════════════
+import { sumarDinero, repartirDinero, registrosVivos, EN_DESCANSO } from "./calculos.js";
+import { recordarUltimo } from "./recordar.js";
+import { registrosDe, renglonesConCiclo, ciclosDelRancho, nombreDelCultivo } from "./ciclosDelRancho.js";
+import { rangoDeSiembra, partesDe, parteDe } from "./ciclos.js";
+import { anioSiembra, nombreSiembra } from "./siembras.js";
+import { catalogoDeClaves } from "./claves.js";
+import { salidasDe } from "./salidas.js";
+import { analisisDelRancho, renglonDeSalida } from "./analisis.js";
+import { indirectoDe, costoCompleto } from "./indirectos.js";
+
+const dias = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
+const cuentaLaSiembra = (s) => !!s && !s.cancelado && s.estado !== "cancelada";
+const agregar = (m, k, x) => { if (!m.has(k)) m.set(k, []); m.get(k).push(x); };
+
+// De qué ciclo es cada siembra: el ajo, por su ciclo de agosto a julio; lo demás, el ciclo donde cayó lo que se trabajó de ese
+// cultivo entre sus fechas (primero en su parcela; si ahí todavía no hay nada, en el rancho). La que no tiene nada, sin ciclo.
+export function cicloDeCadaSiembra(renglones = [], siembras = []) {
+  const enParcela = new Map(), enRancho = new Map(), m = new Map();
+  for (const r of renglones) if (r.ciclo && r.fecha) { agregar(enRancho, r.cultivo, r); if (r.parcelaId) agregar(enParcela, `${r.parcelaId}|${r.cultivo}`, r); }
+  const elDe = (lista, s) => {
+    const { ini, fin } = rangoDeSiembra(s), peso = new Map();
+    for (const r of lista || []) if (r.fecha >= ini && r.fecha <= fin) { const x = peso.get(r.ciclo.clave) || { ciclo: r.ciclo, de: 0 }; x.de += Math.abs(Number(r.monto) || 0) + 0.01; peso.set(r.ciclo.clave, x); }
+    if (peso.size) return [...peso.values()].sort((a, b) => b.de - a.de)[0].ciclo;
+    // Nada entre sus fechas: lo que se le hizo poco antes (preparar la tierra) o poco después (levantar la cosecha).
+    const cerca = (lista || []).map(r => ({ r, lejos: r.fecha < ini ? dias(r.fecha, ini) : dias(fin, r.fecha) })).filter(x => x.lejos <= 90).sort((a, b) => a.lejos - b.lejos)[0];
+    return cerca ? cerca.r.ciclo : null;
+  };
+  for (const s of siembras) {
+    const cultivo = nombreDelCultivo(s.cultivoNombre), anio = anioSiembra(s);
+    if (cultivo === "Ajo") { if (anio) m.set(s.id, { clave: `Ajo|${anio.slice(-4)}`, nombre: `Ajo ${anio}` }); continue; }
+    const c = elDe(enParcela.get(`${s.parcelaId}|${cultivo}`), s) || elDe(enRancho.get(cultivo), s);
+    if (c) m.set(s.id, { clave: c.clave, nombre: c.nombre });
+  }
+  return m;
+}
+
+function repartirRenglon(r, pesos) {
+  const que = Object.entries(r.que || {}).map(([k, v]) => [k, repartirDinero(v, pesos)]), suma = pesos.reduce((a, b) => a + b, 0) || 1;
+  const exacto = que.length && sumarDinero(Object.values(r.que).map(v => Number(v) || 0)) === r.monto;
+  const montos = exacto ? pesos.map((_, i) => sumarDinero(que.map(([, v]) => v[i]))) : repartirDinero(r.monto, pesos);
+  const parte = (n, i, mil) => Math.round((Number(n) || 0) * pesos[i] / suma * mil) / mil;
+  return pesos.map((_, i) => ({ ...r, monto: montos[i], que: Object.fromEntries(que.map(([k, v]) => [k, v[i]])), repartido: true, jornadas: parte(r.jornadas, i, 100), ...(r.kg != null ? { kg: parte(r.kg, i, 1000) } : {}),
+    insumos: (r.insumos || []).map(z => ({ ...z, cantidad: parte(z.cantidad, i, 1000), costo: z.costo == null ? null : repartirDinero(z.costo, pesos)[i] })) }));
+}
+export function renglonesPorSiembra(renglones = [], siembras = [], cicloDe = cicloDeCadaSiembra(renglones, siembras)) {
+  const m = new Map(siembras.map(s => [s.id, []])), suyasDe = new Map();
+  for (const s of siembras) { const c = cicloDe.get(s.id); if (c && s.parcelaId) agregar(suyasDe, `${s.parcelaId}|${c.clave}`, s); }
+  const lejos = (s, f) => { const { ini, fin } = rangoDeSiembra(s); return f < ini ? dias(f, ini) : f > fin ? dias(fin, f) : 0; };
+  for (const r of renglones) {
+    if (r.siembraId && m.has(r.siembraId)) { m.get(r.siembraId).push(r); continue; }
+    const suyas = r.parcelaId && r.ciclo ? suyasDe.get(`${r.parcelaId}|${r.ciclo.clave}`) : null;
+    if (!suyas) continue;
+    const partes = suyas.length === 1 ? [{ siembra: suyas[0], parte: 1 }] : partesDe({ parcelaId: r.parcelaId, fecha: r.fecha }, suyas);
+    if (partes.length > 1) repartirRenglon(r, partes.map(p => p.parte)).forEach((x, i) => m.get(partes[i].siembra.id).push(x));
+    else m.get((partes[0]?.siembra || [...suyas].sort((a, b) => lejos(a, r.fecha) - lejos(b, r.fecha))[0]).id).push(r);
+  }
+  return m;
+}
+
+// Un montón de renglones hecho cuentas: cuánto costó, en qué concepto, en qué actividad, con qué insumos, y cuánto se vendió.
+export function cuentasDe(renglones = []) {
+  const t = { total: 0, mo: 0, ins: 0, maq: 0, gastos: 0, ingresoTotal: 0, repartido: 0, kg: 0, costos: [], ventas: [] }, acts = new Map(), insumos = new Map();
+  for (const r of renglones) {
+    if (r.kilos) { t.kg = Math.round((t.kg + (Number(r.kg) || 0)) * 1000) / 1000; continue; }
+    if (r.tipo === "ingreso") { t.ingresoTotal = sumarDinero(t.ingresoTotal, r.monto); t.ventas.push(r); continue; }
+    const mo = Number(r.que?.manoDeObra) || 0, ins = Number(r.que?.insumos) || 0, maq = Number(r.que?.maquinaria) || 0, gastos = sumarDinero(r.monto, -mo, -ins, -maq);
+    const k = r.actividad || "Sin actividad dicha", a = acts.get(k) || { tipo: k, total: 0, mo: 0, ins: 0, maq: 0, gastos: 0, count: 0 }; acts.set(k, a);
+    for (const x of [t, a]) { x.total = sumarDinero(x.total, r.monto); x.mo = sumarDinero(x.mo, mo); x.ins = sumarDinero(x.ins, ins); x.maq = sumarDinero(x.maq, maq); x.gastos = sumarDinero(x.gastos, gastos); }
+    a.count++; t.costos.push(r); if (r.repartido || r.partes > 1) t.repartido = sumarDinero(t.repartido, r.monto);
+    for (const i of r.insumos || []) { const y = insumos.get(i.nombre) || { nombre: i.nombre, emoji: i.emoji, unidad: i.unidad, cantidad: 0, costo: 0 }; insumos.set(i.nombre, y); y.cantidad = Math.round((y.cantidad + (Number(i.cantidad) || 0)) * 1000) / 1000; y.costo = sumarDinero(y.costo, i.costo || 0); }
+  }
+  return { ...t, porActividad: [...acts.values()].sort((a, b) => b.total - a.total), porInsumo: [...insumos.values()].sort((a, b) => b.costo - a.costo) };
+}
+
+// LO DE TODO EL RANCHO, armado una vez por cada juego de datos. Una parcela sin ningún ciclo registrado usa su cultivo anotado
+// (nunca «En descanso», que no es un cultivo) para todas sus fechas, como siempre; `fijas` dice cuáles.
+export const porCiclo = recordarUltimo((d) => [d.actividadesContables, d.actividades, d.egresos, d.compras, d.almacen, d.aplicaciones, d.ingresosContables, d.ingresos, d.siembras, d.parcelas, d.eventos], (data) => {
+  const siembras = (data.siembras || []).filter(cuentaLaSiembra), conCiclo = new Set(siembras.map(s => s.parcelaId)), catalogo = catalogoDeClaves(data.eventos || []);
+  const fijas = (data.parcelas || []).filter(p => !conCiclo.has(p.id) && p.cultivo && p.cultivo !== EN_DESCANSO);
+  const salidas = salidasDe(data.eventos || []);
+  // Las salidas por báscula van junto con los costos: su ciclo es la temporada en la que cayeron, y sin los costos no hay temporada.
+  const todos = renglonesConCiclo([...registrosDe(data, { catalogo }), ...salidas.map(renglonDeSalida)], { siembras: [...siembras, ...fijas.map(p => ({ id: `_fijo_${p.id}`, parcelaId: p.id, cultivoNombre: p.cultivo, fechaSiembra: "0000-01-01" }))] });
+  const renglones = todos.filter(r => !r.kilos), kilos = new Map(todos.filter(r => r.kilos).map(r => [r.id, r]));
+  const cicloDe = cicloDeCadaSiembra(renglones, siembras);
+  return { siembras, fijas, renglones, salidas, renglonesDeSalidas: salidas.map(s => kilos.get(renglonDeSalida(s).id) || null), cicloDe, porSiembra: renglonesPorSiembra(todos, siembras, cicloDe) };
+});
+// Cómo se llama una siembra: como el ciclo en el que cuenta. (La raya dejó un «Tomate rojo 2026» que era levantar la cosecha del
+// jitomate de 2025: en el calendario decía una cosa y en Finanzas otra.) La que todavía no tiene nada, por su año de siembra.
+export const nombreDeSiembra = (data, s) => (s && porCiclo(data).cicloDe.get(s.id)?.nombre) || nombreSiembra(s);
+export const ciclosDe = (data, { mes = null } = {}) => { const P = porCiclo(data); return { ...ciclosDelRancho([], { renglones: P.renglones, mes }), fijas: P.fijas }; };
+export function analisisDe(data, { hoy, sinNombre = "Parcela que ya no está en el catálogo" } = {}) {
+  const P = porCiclo(data), nombre = new Map((data.parcelas || []).map(p => [p.id, p.nombre]));
+  return analisisDelRancho(P.renglones, { siembras: P.siembras, parcelas: data.parcelas || [], salidas: P.salidas, renglonesDeSalidas: P.renglonesDeSalidas, nombreParcela: (id) => nombre.get(id) || sinNombre, hoy,
+    enLaTierra: new Set(P.siembras.filter(s => s.estado === "activa" && P.cicloDe.has(s.id)).map(s => `${P.cicloDe.get(s.id).clave}|${s.parcelaId}`)) });
+}
+
+// EL REPORTE DE UNA SIEMBRA del Calendario: lo que costó, lo que se vendió y lo que rindió.
+export function reporteSiembra(data, siembraId) {
+  const si = (data.siembras || []).find(s => s.id === siembraId); if (!si) return null;
+  const P = porCiclo(data), q = cuentasDe(P.porSiembra.get(si.id) || []), p = (data.parcelas || []).find(x => x.id === si.parcelaId);
+  const { ini, fin } = rangoDeSiembra(si), enRango = (f) => !!f && f >= ini && f <= fin;
+  // Lo cosechado: lo registrado a esta siembra; si nada dice de cuál es, lo de sus fechas. Si no se registró cosecha pero ya salió
+  // por la báscula, esos kilos (son otra medida de lo mismo: nunca se suman las dos).
+  const cosechas = (data.cosechas || []).filter(c => c.parcelaId === si.parcelaId), ligadas = cosechas.some(c => registrosVivos(c).some(r => r.siembraId === si.id));
+  let cosechaTotal = 0, cosechaUnidad = "kg"; const rendimiento = {};
+  const mas = (u, n) => { cosechaTotal += n; rendimiento[u] = (rendimiento[u] || 0) + n; };
+  for (const c of cosechas) {
+    const u = c.unidad || "kg"; cosechaUnidad = c.unidad || cosechaUnidad;
+    registrosVivos(c).forEach(r => { if (ligadas ? r.siembraId === si.id : enRango(r.fecha)) mas(u, parseFloat(r.cantidad) || 0); });
+    (c.ajustes || []).forEach(aj => { if (!ligadas && enRango(aj.fecha)) mas(u, parseFloat(aj.delta) || 0); });
+  }
+  const porBascula = !cosechaTotal && q.kg > 0; if (porBascula) { cosechaUnidad = "kg"; mas("kg", q.kg); }
+  const superficie = parseFloat(si.superficie) || (p ? p.hectareas : 0) || 0;
+  return {
+    si, p, parcela: p, ciclo: P.cicloDe.get(si.id) || null, total: q.total, mo: q.mo, ins: q.ins, maq: q.maq, gastos: q.gastos, costoRepartido: q.repartido, superficie,
+    completo: costoCompleto({ directo: q.total,
+      ajustes: (data.ajustesValuacion?.lista || []).filter(a => a.destino?.tipo === "parcela" && a.destino.id === si.parcelaId && enRango(a.fecha)),
+      indirecto: indirectoDe(data.indirectos, { parcelaIds: [si.parcelaId], desde: ini, hasta: fin, fraccion: (x) => parteDe({ parcelaId: si.parcelaId, fecha: x.fecha }, si.id, data.siembras || []) }) }),
+    ingresoTotal: q.ingresoTotal, utilidad: sumarDinero(q.ingresoTotal, -q.total), porHa: superficie ? q.total / superficie : 0,
+    porActividad: q.porActividad, porInsumo: q.porInsumo, trabajos: q.costos.length,
+    cosechaTotal, cosechaUnidad, rendimiento, porBascula, costoPorUnidad: cosechaTotal > 0 ? q.total / cosechaTotal : 0, rendimientoHa: superficie ? cosechaTotal / superficie : 0,
+    presupuesto: si.presupuesto || 0, avancePresupuesto: si.presupuesto > 0 ? (q.total / si.presupuesto) * 100 : 0,
+    cultivo: si.cultivoNombre, variedad: si.variedadNombre || "(sin variedad)",
+  };
+}

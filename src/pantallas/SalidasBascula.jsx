@@ -10,7 +10,7 @@ import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
 import { categoriasDe, netoDePesada, revisarSalida, nuevaSalida, salidasDe, estadisticaPorCategoria } from "../salidas.js";
 import { corregirEvento, cancelarEvento } from "../eventos.js";
 import { ventasPorBascula } from "../dineroMovido.js";
-import { unico } from "../calculos.js";
+import { CobroDeSalida } from "../partes/cobros.jsx";
 import { leerHojaDeEnvios, proponerParcelaDeEnvio, salidasDeLaHoja, resumenDeEnvios } from "../hojaDeEnvios.js";
 import { abrirArchivo } from "../importador.js";
 
@@ -105,15 +105,7 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
   /* ── El cobro de una salida: un ingreso ligado. Es dinero que entra; la venta ya contó el día que salió ── */
   const puedeCobrar = ["admin", "finanzas"].includes(session?.role);
   const cuentaDe = useMemo(() => new Map(ventasPorBascula(salidas, data.ingresos || []).map(x => [x.salida.id, x])), [salidas, data.ingresos]);
-  const [cobroDe, setCobroDe] = useState(null), [cobro, setCobro] = useState({ monto: "", fecha: today(), metodo: "transferencia", liquida: false });
-  const abrirCobro = (s) => { setCobroDe(s.id); setDice(""); setCobro({ monto: String(cuentaDe.get(s.id)?.falta || ""), fecha: today(), metodo: "transferencia", liquida: false }); };
-  const guardarCobro = (s) => {
-    const m = Math.round((Number(String(cobro.monto).replace(/,/g, "")) || 0) * 100) / 100, x = cuentaDe.get(s.id);
-    if (!(m > 0)) { setDice("Falta cuánto pagaron."); return; }
-    if (m > (x?.falta || 0) + 0.004 && !cobro.liquida) { setDice(`Falta cobrar ${fmt(x?.falta || 0)}. Si de verdad pagaron más, marca que con esto queda liquidada: la venta queda por lo que pagaron.`); return; }
-    add("ingresos", { id: `ing${unico()}`, fecha: cobro.fecha, concepto: `Cobro de ${s.cultivo}, salida del ${s.fecha}`, categoria: "venta_cosecha", parcelaId: s.parcelaId || "", cultivo: s.cultivo || "", monto: m, cantidad: 0, unidad: "kg", cliente: s.cliente || "", metodo: cobro.metodo, cosechaCantidad: 0, salidaId: s.id, ...(cobro.liquida ? { liquidaSalida: true } : {}) });
-    setCobroDe(null); setHecho(`Cobro guardado: ${fmt(m)}. Entra al flujo de efectivo; la venta ya contaba desde el día que salió.`);
-  };
+  const [cobroDe, setCobroDe] = useState(null);
 
   const est = estadisticaPorCategoria(salidas, { cultivo: cultivoVer || cultivosConSalida[0] || null });
 
@@ -227,17 +219,8 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
             {s.pactado && <div className="text-xs" style={{ color: s.pactado.otrasKg > 0 ? "var(--gold)" : undefined }}>Pactado: {s.pactado.categoria}{s.pactado.precioKg ? ` a ${fmt(s.pactado.precioKg)}/kg` : ""} · entregado de eso {fmtN(s.pactado.entregadoKg)} kg{s.pactado.otrasKg > 0 ? ` · de otra categoría ${fmtN(s.pactado.otrasKg)} kg` : ""}</div>}
             {(() => { const x = cuentaDe.get(s.id); if (!x || x.venta == null) return null; return <div className="text-xs" style={{ marginTop: 2, color: x.falta > 0 ? "var(--gold)" : "var(--muted)" }}>
               {x.contraAdelanto ? "Es venta; no trajo dinero: el cliente ya lo había adelantado." : x.falta > 0 ? `${x.cobrado > 0 ? `Cobrado ${fmt(x.cobrado)} · ` : ""}falta cobrar ${fmt(x.falta)}` : `Cobrado ${fmt(x.cobrado)}.`}</div>; })()}
-            {puedeCobrar && (cuentaDe.get(s.id)?.falta || 0) > 0 && cobroDe !== s.id && <button className="btn btn-outline btn-sm" style={{ marginTop: 6, marginRight: 6 }} onClick={() => abrirCobro(s)}>Registrar el cobro</button>}
-            {cobroDe === s.id && <div className="card" style={{ background: "var(--card2)", padding: 10, marginTop: 6 }} aria-label="Cobro de la salida">
-              <div className="inp-row">
-                <div className="form-group" style={{ flex: 1 }}><label className="form-label">¿Cuánto pagaron?</label><input type="number" className="inp" aria-label="Cuánto pagaron" value={cobro.monto} onChange={e => setCobro(c => ({ ...c, monto: e.target.value }))} /></div>
-                <div className="form-group" style={{ flex: 1 }}><label className="form-label">Fecha</label><input type="date" className="inp" aria-label="Fecha del cobro" max={today()} value={cobro.fecha} onChange={e => setCobro(c => ({ ...c, fecha: e.target.value }))} /></div>
-              </div>
-              <div className="form-group"><label className="form-label">¿Cómo pagaron?</label><select className="inp" aria-label="Cómo pagaron" value={cobro.metodo} onChange={e => setCobro(c => ({ ...c, metodo: e.target.value }))}><option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option><option value="cheque">Cheque</option></select></div>
-              <label className="text-sm" style={{ display: "flex", gap: 6, alignItems: "center", minHeight: 40 }}><input type="checkbox" checked={cobro.liquida} onChange={e => setCobro(c => ({ ...c, liquida: e.target.checked }))} /> Con esto queda liquidada (aunque no sea el importe exacto)</label>
-              {dice && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginBottom: 6 }}>{dice}</div>}
-              <div className="gap-row"><button className="btn btn-accent btn-sm" onClick={() => guardarCobro(s)}>Guardar el cobro</button><button className="btn btn-outline btn-sm" onClick={() => setCobroDe(null)}>Cancelar</button></div>
-            </div>}
+            {puedeCobrar && (cuentaDe.get(s.id)?.falta || 0) > 0 && cobroDe !== s.id && <button className="btn btn-outline btn-sm" style={{ marginTop: 6, marginRight: 6 }} onClick={() => { setDice(""); setCobroDe(s.id); }}>Registrar el cobro</button>}
+            {cobroDe === s.id && <CobroDeSalida x={cuentaDe.get(s.id)} add={add} onHecho={(t) => { setHecho(t); setCobroDe(null); }} onCancelar={() => setCobroDe(null)} />}
             {puedeCapturar && s.sinPrecioKg > 0 && precioDe !== s.id && <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => { setPrecioDe(s.id); setPrecios({}); }}>Poner precio</button>}
             {precioDe === s.id && <div style={{ marginTop: 6 }}>{s.categorias.filter(c => !c.precioKg).map(c => <div key={c.categoria} className="inp-row" style={{ alignItems: "center" }}><span className="text-sm" style={{ flex: 1 }}>{c.categoria}</span><input type="number" className="inp" style={{ flex: 1 }} placeholder="$/kg" aria-label={`Precio de ${c.categoria}`} value={precios[c.categoria] || ""} onChange={e => setPrecios(x => ({ ...x, [c.categoria]: e.target.value }))} /></div>)}<button className="btn btn-accent btn-sm" onClick={() => ponerPrecios(s)}>Guardar precios</button></div>}
             {puedeCapturar && <button className="btn-ghost btn-sm" style={{ marginTop: 4, color: "var(--red)" }} onClick={() => cancelar(s)}>Cancelar salida</button>}

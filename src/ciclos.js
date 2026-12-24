@@ -44,19 +44,6 @@ export function partesDe({ parcelaId, fecha, siembraId = null }, siembras = []) 
 }
 export function parteDe(registro, siembraId, siembras) { return partesDe(registro, siembras).find(p => p.siembra.id === siembraId)?.parte || 0; }
 
-// El historial de una parcela: sus ciclos en orden, con los huecos (tiempo sin ciclo) y los traslapes entre ellos.
-export function historialDeParcela(siembras = [], parcelaId) {
-  const ciclos = siembras.filter(s => s.parcelaId === parcelaId && cuenta(s)).map(s => ({ id: s.id, cultivo: s.cultivoNombre || "", variedad: s.variedadNombre || "", ...rangoDeSiembra(s), abierto: !(s.fechaCosechaReal || s.fechaCosechaEstimada), estado: s.estado || "" }))
-    .sort((a, b) => a.ini.localeCompare(b.ini));
-  const traslapes = [], huecos = [];
-  for (let i = 1; i < ciclos.length; i++) {
-    const a = ciclos[i - 1], b = ciclos[i];
-    if (b.ini <= a.fin) traslapes.push({ de: a.id, con: b.id, desde: b.ini, hasta: a.fin < b.fin ? a.fin : b.fin, otroCultivo: a.cultivo !== b.cultivo });
-    else if (b.ini > a.fin && a.fin !== LEJOS) huecos.push({ desde: a.fin, hasta: b.ini });
-  }
-  return { ciclos, traslapes, huecos };
-}
-
 // LA COSECHA POR TEMPORADA (defecto 39). La cosecha de una parcela es un solo registro para siempre; el costo por kilo,
 // en cambio, es de UNA temporada: lo que costó la parcela entre su siembra y su cosecha, entre lo cosechado en esas
 // fechas (o lo ligado a esa siembra) más los ajustes de esas fechas. La pantalla de Cosechas juntaba todas las temporadas.

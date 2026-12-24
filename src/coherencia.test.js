@@ -16,7 +16,9 @@ import { resultadoDe, costoDe, ingresosDe, flujoDe, dineroDe, vendidoDe, gastado
 import { listaDeMovimientos, totalesDe, filtrarMovimientos } from "./listaDeMovimientos.js";
 import { registrosDe } from "./ciclosDelRancho.js";
 import { registrarCuadrilla } from "./eventuales.js";
-import { nuevaSalida } from "./salidas.js";
+import { nuevaSalida, salidasDe } from "./salidas.js";
+import { ventasPorBascula, entregasPorBajar, bajarDeLaDeuda } from "./dineroMovido.js";
+import { loQueHayQuePagar } from "./vigilancia.js";
 import { candidatosDelBanco, proponerConciliacion } from "./banco.js";
 import { movimientosContables } from "./polizas.js";
 import { decirQueEntro } from "./cajaRaya.js";
@@ -215,4 +217,24 @@ test("ninguna_pantalla_vuelve_a_sumar_por_su_lado_lo_capturado_como_si_fuera_tod
   const mira = (d) => readdirSync(new URL(d || ".", import.meta.url)).filter(f => /\.jsx$/.test(f)).map(f => d + f), culpables = [];
   for (const f of [...mira(""), ...mira("pantallas/"), ...mira("partes/")]) if (!puede.has(f) && /(delRancho|vivos)\(data\.(ingresos|egresos)\)/.test(readFileSync(new URL(f, import.meta.url), "utf8"))) culpables.push(f);
   assert.deepEqual(culpables, []);
+});
+
+test("lo_entregado_contra_un_adelanto_se_le_baja_a_su_deuda_una_sola_vez_y_no_mueve_dinero_otra_vez", () => {
+  const eventos = [salida({ contraAdelanto: true })], credito = { id: "cr1", concepto: "Adelanto", proveedor: "Cliente Inventado", fecha: "2026-09-01", monto: 100000, formaPago: "dinero", abonos: [], estado: "activo" };
+  const sin = armar({ eventos }), ventas = (d) => ventasPorBascula(salidasDe(d.eventos), d.ingresos);
+  const [e] = entregasPorBajar({ ventas: ventas(sin) }); assert.deepEqual([e.cliente, e.total, e.salidas.length, e.credito], ["Cliente inventado", 90000, 1, null], "sin la deuda capturada, se dice");
+  const con = armar({ eventos, creditos: [credito] }), [f] = entregasPorBajar({ ventas: ventas(con), creditos: con.creditos }); assert.deepEqual([f.credito.id, f.saldo], ["cr1", 100000]);
+  assert.deepEqual(mueve({ eventos, creditos: [credito] }), da(90000, 0, 100000, 0), "el adelanto entró el día que lo dieron; la cosecha es venta el día que salió");
+  const bajado = bajarDeLaDeuda(f.credito, f, { quien: ADM }); assert.deepEqual([bajado.abonos.length, bajado.abonos[0].tipo, bajado.abonos[0].monto, bajado.estado], [1, "cosecha", 90000, "activo"]);
+  assert.deepEqual(bajarDeLaDeuda(bajado, f).abonos.length, 1, "tocarlo dos veces no lo baja dos veces");
+  assert.deepEqual(entregasPorBajar({ ventas: ventas(con), creditos: [bajado] }), [], "ya no se ofrece"); assert.deepEqual(mueve({ eventos, creditos: [bajado] }), da(90000, 0, 100000, 0), "pagar con cosecha no saca dinero");
+  assert.equal(bajarDeLaDeuda({ ...credito, monto: 80000 }, f).estado, "pagado", "se le entregó más de lo que dio");
+});
+
+test("lo_que_hay_que_pagar_en_la_semana_sale_solo_y_lo_ya_pagado_no_se_pide_otra_vez", () => {
+  const raya = { desde: "2026-11-09", hasta: "2026-11-15", total: 10000 }, pago = (monto, desde = "2026-11-09") => ev("pago_personal", "2026-11-14", { a: { tipo: "trabajador", id: "t1" }, desde, hasta: "2026-11-14", monto, medio: "efectivo" });
+  const creditos = [{ id: "a", concepto: "Fertilizante", monto: 5000, abonos: [{ id: "x", monto: 1000 }], vencimiento: "2026-11-12", estado: "activo" }, { id: "b", concepto: "Otra", monto: 900, vencimiento: "2027-01-01", estado: "activo" }, { id: "c", concepto: "Cancelada", monto: 700, vencimiento: "2026-11-01", cancelado: true }];
+  const l = loQueHayQuePagar({ raya, eventos: [pago(2500), pago(9999, "2026-11-02")], aguinaldo: { anio: 2026, falta: 800 }, creditos });
+  assert.deepEqual(l.map(x => [x.de, x.monto]), [["raya", "7500"], ["luz", ""], ["aguinaldo", "800"], ["deuda", "4000"]]); assert.match(l[3].concepto, /Fertilizante \(se venció el 12 nov 2026\)/);
+  assert.deepEqual(loQueHayQuePagar({ raya, eventos: [pago(10000)] }).map(x => x.monto), ["", ""], "ya pagada");
 });

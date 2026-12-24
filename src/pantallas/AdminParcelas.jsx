@@ -4,11 +4,18 @@ import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { dejarDeUsar, volverAUsar } from "../facilidad.js";
 import { fechaLocal } from "../calculos.js";
 import { unico, revisarRancho, revisarParcela, usoDeParcela } from "../calculos.js";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { DE_FABRICA as ACTIVIDADES_DE_FABRICA } from "../actividades.js";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDinero } from "../calculos";
-import { MESES, mesActual, Foto, EditorRegistro } from "../piezas.jsx";
+import { fmt, fmtN, fechaCorta } from "../calculos";
+import { MESES, mesActual, Foto, EditorRegistro, useRenglonesConCiclo, siembraActiva, nombreDeSiembra } from "../piezas.jsx";
+import { porParcelaYCiclo } from "../ciclosDelRancho.js";
+
+// Un rancho en palabras: sus hectáreas (las anotadas o, si no, las de sus parcelas) y cuántas parcelas se trabajan.
+function delRanchoEnPalabras(r, parcelas) {
+  const suyas = (parcelas || []).filter(p => p.ranchoId === r.id && p.activo !== false), ha = suyas.reduce((n, p) => n + (Number(p.hectareas) || 0), 0);
+  return `${Number(r.hectareas) > 0 ? `${fmtN(r.hectareas)} ha` : ha > 0 ? `${fmtN(Math.round(ha * 100) / 100)} ha en sus parcelas` : "faltan sus hectáreas"} · ${suyas.length} ${suyas.length === 1 ? "parcela" : "parcelas"}`;
+}
 
 /* Catálogo de ubicaciones físicas (base de datos Agroselectos P&A — Excel 22F-23F) */
 const UBICACIONES_CATALOG = [
@@ -48,6 +55,8 @@ function AdminParcelas({ data, add, upd, del, onBack, session }) {
   const [mapaSel, setMapaSel] = useState(null); // {lat, lng, titulo, aplicar(la, ln)}
   const [tab, setTab] = useState("lista");
   const [editId, setEditId] = useState(null);
+  const renglones = useRenglonesConCiclo(data), porParcela = useMemo(() => porParcelaYCiclo(renglones), [renglones]);
+  const trabajosDe = useMemo(() => { const m = new Map(), ya = new Set(); for (const r of renglones) if (r.parcelaId && r.tipo === "costo" && !ya.has(r.id)) { ya.add(r.id); m.set(r.parcelaId, (m.get(r.parcelaId) || 0) + 1); } return m; }, [renglones]);
   const FORM0 = { nombre: "", ranchoId: data.ranchos[0]?.id || "", ubicacionId: "", cultivo: "", hectareas: 10, emoji: "🌾", lat: "", lng: "", foto: null, cicloFenologico: [] };
   const [form, setForm] = useState(FORM0);
   const [fenForm, setFenForm] = useState({ mes: mesActual(), actividad: "Siembra", cultivo: "" });
@@ -97,18 +106,19 @@ function AdminParcelas({ data, add, upd, del, onBack, session }) {
           {data.ranchos.map(r => (
             <div key={r.id} className="card">
               <div className="flex-b mb-3">
-                <div><div className="font-bold font-syne" style={{ fontSize: 16 }}><Ic e="🏡" /> {r.nombre}</div><div className="text-xs text-muted">{Number(r.hectareas) > 0 ? `${fmtN(r.hectareas)} ha` : "faltan sus hectáreas"} · {data.parcelas.filter(p => p.ranchoId === r.id && p.activo !== false).length} parcelas</div></div>
+                <div><div className="font-bold font-syne" style={{ fontSize: 16 }}><Ic e="🏡" /> {r.nombre}</div><div className="text-xs text-muted">{delRanchoEnPalabras(r, data.parcelas)}</div></div>
               </div>
               {data.parcelas.filter(p => p.ranchoId === r.id && p.activo !== false).map(p => {
-                const costo = sumarDinero((data.actividadesContables || data.actividades || []).filter(a => a.parcelaId === p.id).map(a => a.costoTotal || 0));
+                // Lo mismo que Reportes → Por parcela: sus trabajos y también sus gastos (23 dic: aquí sólo contaba los trabajos).
+                const suyo = porParcela.get(p.id), trabajos = trabajosDe.get(p.id) || 0, siembra = siembraActiva(data, p.id);
                 return (
                   <div key={p.id} className="list-item" onClick={() => setEditId(p.id)} style={{ cursor: "pointer" }}>
                     <div className="li-icon"><Ic e={p.foto ? <Foto src={p.foto} alt="" /> : p.emoji} /></div>
                     <div className="li-body">
                       <div className="li-title">{p.nombre}</div>
-                      <div className="li-sub">{p.cultivo} · {p.hectareas} ha{p.ubicacionId ? `· ${nombreUbicacion(p.ubicacionId)}` : ""} · {p.cicloFenologico?.length || 0} eventos</div>
+                      <div className="li-sub">{[siembra?.estado === "activa" ? nombreDeSiembra(data, siembra) : p.cultivo, Number(p.hectareas) > 0 ? `${fmtN(p.hectareas)} ha` : "faltan sus hectáreas", p.ubicacionId ? nombreUbicacion(p.ubicacionId) : "", trabajos ? `${fmtN(trabajos)} ${trabajos === 1 ? "registro" : "registros"} de costo` : "sin costos todavía"].filter(Boolean).join(" · ")}</div>
                     </div>
-                    <div className="li-right"><div className="li-val">{fmt(costo)}</div><div className="li-val-sub">editar ›</div></div>
+                    <div className="li-right"><div className="li-val">{fmt(suyo?.costo || 0)}</div><div className="li-val-sub">editar ›</div></div>
                   </div>
                 );
               })}
@@ -120,7 +130,7 @@ function AdminParcelas({ data, add, upd, del, onBack, session }) {
               <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Ya no salen en las listas para escoger. Todo lo que se registró en ellas sigue contando igual.</div>
               {data.parcelas.filter(p => p.activo === false).map(p => (
                 <div key={p.id} className="list-item">
-                  <div className="li-body"><div className="li-title">{p.nombre}</div><div className="li-sub">{p.fuera?.desde ? `Desde el ${p.fuera.desde}` : ""}{p.fuera?.motivo ? ` · ${p.fuera.motivo}` : ""}{p.fuera?.por ? ` · lo dijo ${p.fuera.por}` : ""}</div></div>
+                  <div className="li-body"><div className="li-title">{p.nombre}</div><div className="li-sub">{p.fuera?.desde ? `Desde el ${fechaCorta(p.fuera.desde)}` : ""}{p.fuera?.motivo ? ` · ${p.fuera.motivo}` : ""}{p.fuera?.por ? ` · lo dijo ${p.fuera.por}` : ""}</div></div>
                   <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Volver a trabajar ${p.nombre}`} onClick={() => { const r = volverAUsar(p, { quien: session, hoy: fechaLocal() }); if (r.ok) upd("parcelas", r.registro); }}>Volver a trabajarla</button>
                 </div>
               ))}
@@ -308,7 +318,7 @@ function AdminParcelas({ data, add, upd, del, onBack, session }) {
             {data.ranchos.map(r => (
               <div key={r.id} className="list-item">
                 <div className="li-icon"><Ic e="🏡" /></div>
-                <div className="li-body"><div className="li-title">{r.nombre}</div><div className="li-sub">{Number(r.hectareas) > 0 ? `${fmtN(r.hectareas)} ha` : "faltan sus hectáreas"} · {data.parcelas.filter(p => p.ranchoId === r.id && p.activo !== false).length} parcelas</div></div>
+                <div className="li-body"><div className="li-title">{r.nombre}</div><div className="li-sub">{delRanchoEnPalabras(r, data.parcelas)}</div></div>
                 <div style={{ display: "flex", gap: 6 }}>
                   <button className="btn-ghost" style={{ padding: 4, fontSize: 14 }} onClick={() => setEditRancho(r)}><Ic e="✏️" /></button>
                   <button className="btn-ghost" style={{ color: "var(--red)", padding: 4 }} onClick={async () => { const n = data.parcelas.filter(p => p.ranchoId === r.id).length; if (n) { avisar(`No se puede eliminar: tiene ${n} parcela${n === 1 ? "" : "s"}. Un rancho con parcelas no se elimina.`); return; } if ((await preguntar("¿Eliminar rancho? No tiene parcelas."))) del("ranchos", r.id); }}><Ic e="🗑" /></button>

@@ -398,6 +398,8 @@ export function calcularCostoManoObra(actividades, trabajadores, { horasJornada 
 // que gana —3,500 = 583.33 × 5 + 583.35—, no 3,499.98. El centavo que sobra se lo lleva el último día de su calendario.
 // Un día fuera de su calendario (un domingo que sí vino) vale el promedio. Su `sueldo_dia` es ese promedio: es el que se
 // enseña y la base de sus prestaciones.
+// Lo que queda anotado en una parcela de la que se dijo «no hay nada sembrado». NO es un cultivo: ninguna cuenta la agrupa así.
+export const EN_DESCANSO = "En descanso";
 export const DIAS_DE_SIEMPRE = [1, 2, 3, 4, 5, 6];
 export const diaDeLaSemana = (fecha) => { const d = new Date(fecha + "T12:00:00Z").getUTCDay(); return d === 0 ? 7 : d; };
 // UN DÍA EN PALABRAS, como se dice en el rancho: «lunes 7». Donde lo lee una persona no va 2026-12-07.

@@ -6,17 +6,19 @@ import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, sumarDias, saldoCredito, estaCancelado, fichaDeProveedor, nombreDelProveedor } from "../calculos";
 import { today, estiloCancelado, SelloCancelado, EtiquetaVencimiento } from "../piezas.jsx";
+import { EntregasContraAdelanto } from "../partes/cobros.jsx";
 
 /* ──── Gestión de deudas: créditos con proveedores y pagos ──── */
 function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onClose }) {
   const [showForm, setShowForm] = useState(false);
   const [detalle, setDetalle] = useState(null);
-  const F0 = { concepto: "", proveedorId: "", proveedor: "", monto: "", fecha: today(), vencimiento: "", condiciones: "" };
+  const F0 = { concepto: "", proveedorId: "", proveedor: "", monto: "", fecha: today(), vencimiento: "", condiciones: "", enDinero: false };
   const [form, setForm] = useState(F0);
   const [abono, setAbono] = useState({ id: null, monto: "" });
 
   const crearCredito = () => {
     if (!form.concepto || !form.monto) { avisar("Falta concepto o monto"); return; }
+    if (!form.fecha) { avisar("Falta qué día fue."); return; }
     // El proveedor es la ficha de Proveedores. Un nombre nuevo crea su ficha (sin datos inventados); uno que ya existe usa esa.
     let ficha = (data.proveedores || []).find(p => p.id === form.proveedorId) || fichaDeProveedor(form.proveedor, data.proveedores);
     if (!ficha && String(form.proveedor || "").trim()) { ficha = { id: `pv${unico()}`, nombre: String(form.proveedor).trim().replace(/\s+/g, " ") }; add("proveedores", ficha); }
@@ -24,6 +26,7 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
       id: `cr${unico()}`, concepto: form.concepto, proveedorId: ficha?.id || "", proveedor: ficha?.nombre || "",
       monto: parseFloat(form.monto) || 0, fecha: form.fecha, estado: "activo", abonos: [],
       vencimiento: form.vencimiento || "", condiciones: form.condiciones || "",
+      ...(form.enDinero ? { formaPago: "dinero" } : {}),   // lo dieron en dinero: ese día entró (el flujo lo cuenta)
       registradoPor: { rol: session.role, id: session.id, nombre: session.nombre },
     });
     setForm(F0); setShowForm(false);
@@ -130,10 +133,12 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
               </div>
               <div className="text-xs text-muted mt-2">Si no se pactó plazo, déjalo en blanco: aparecerá como "sin fecha de vencimiento".</div>
             </div>
+            <label className="text-sm" style={{ display: "flex", gap: 6, alignItems: "center", minHeight: 40 }}><input type="checkbox" checked={form.enDinero} onChange={e => setForm(f => ({ ...f, enDinero: e.target.checked }))} /> Lo dieron en dinero (un préstamo o un adelanto): ese día entró al rancho</label>
             <div className="form-group"><label className="form-label">Condiciones (opcional)</label><input className="inp" placeholder="Ej: 3 pagos, contra entrega de cosecha" value={form.condiciones} onChange={e => setForm(f => ({ ...f, condiciones: e.target.value }))} /></div>
             <button className="btn btn-accent" onClick={crearCredito}>Guardar crédito</button>
           </div>
         )}
+        {!showForm && <EntregasContraAdelanto data={data} upd={upd} session={session} onCapturar={(e) => { const ficha = fichaDeProveedor(e.cliente, data.proveedores); setForm({ ...F0, concepto: `Adelanto de ${e.cliente || "un cliente"} por su cosecha`, proveedorId: ficha?.id || "", proveedor: ficha ? "" : e.cliente, fecha: "", condiciones: "Se le paga con cosecha", enDinero: true }); setShowForm(true); }} />}
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Créditos con proveedores. Toca uno para registrar abonos o ver su saldo.</div>
         {creditos.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin créditos registrados</div>}
         {creditos.map(cr => {
@@ -148,8 +153,8 @@ function GestionDeudas({ data, add, upd, del, cancelar, reactivar, session, onCl
               <EtiquetaVencimiento credito={cr} saldo={sc.saldo} />
               <SelloCancelado registro={cr} seccion="creditos" reactivar={reactivar} />
               <div className="flex-b mt-2">
-                <span className="text-xs text-muted">Saldo por pagar</span>
-                <span className="font-bold" style={{ color: sc.saldo > 0 ? "var(--red)" : "var(--safe)" }}>{fmt(sc.saldo)}</span>
+                <span className="text-xs text-muted">{sc.saldo < 0 ? "Se le entregó de más: falta cobrárselo" : "Saldo por pagar"}</span>
+                <span className="font-bold" style={{ color: sc.saldo > 0 ? "var(--red)" : "var(--safe)" }}>{fmt(Math.abs(sc.saldo))}</span>
               </div>
               <div className="progress mt-1"><div className="progress-fill green" style={{ width: `${cr.monto > 0 ? (sc.abonado / cr.monto) * 100 : 0}%` }} /></div>
             </div>

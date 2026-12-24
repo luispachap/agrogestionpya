@@ -4,7 +4,7 @@ import { porCerrar, avisosPara } from "../movimientos.js";
 import { fmtN, fmt, sumarDinero, fechaLocal, vivos, saldoCredito } from "../calculos";
 import {
   today, quienDe, seguimientoDe, useTarjetaDelInicio, resultadoDe, costoDe, ingresosDe, LOGO_AGROSELECTOS, MenuCtx, TePregunta, LoQueFaltaExplicar,
-  ClimaDelInicio, AccesosInicio, Foto, AprobacionExternosBanner, nombreEjecutorAct, nombreSiembra, reporteSiembra, ResultadoDelAnio,
+  ClimaDelInicio, AccesosInicio, Foto, AprobacionExternosBanner, nombreEjecutorAct, nombreDeSiembra, reporteSiembra, ResultadoDelAnio,
   calcProyeccionSemanal, seOfrece, dineroDe, gastadoDe, vendidoDe } from "../piezas.jsx";
 import { paraEmpezar } from "../arranque.js";
 import { useMemo, useState, useContext, useEffect } from "react";
@@ -460,7 +460,7 @@ export function DuenoHome({ data, session, onNav, onLogout }) {
             return (
               <div key={s.id} className="list-item">
                 <div className="li-icon"><Ic e={p?.emoji || "🌱"} /></div>
-                <div className="li-body"><div className="li-title">{nombreSiembra(s)}</div><div className="li-sub">{p?.nombre} · costo directo del ciclo {fmt(rep.total)}</div></div>
+                <div className="li-body"><div className="li-title">{nombreDeSiembra(data, s)}</div><div className="li-sub">{p?.nombre} · costo directo del ciclo {fmt(rep.total)}</div></div>
               </div>
             );
           })}

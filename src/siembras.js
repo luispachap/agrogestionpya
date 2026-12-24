@@ -29,11 +29,12 @@ const enMedio = (a, b) => new Date((Date.parse(a) + Date.parse(b)) / 2).toISOStr
 export const cicloDeAjoDe = (desde, hasta) => (esFecha(desde) ? cicloDelAjo(enMedio(desde, esFecha(hasta) && hasta > desde ? hasta : desde), "cultivo") : null);
 const finDicho = (s) => s?.fechaCosechaReal || s?.fechaCosechaEstimada || "";
 
-// La temporada de una siembra: «2026-2027» si es ajo; si no, el año en que se cosecha.
+// La temporada de una siembra: «2026-2027» si es ajo; si no, el año en que se sembró, como en los ciclos del rancho (por el año de
+// la cosecha, el maíz de 2025 que se tapiscó en enero salía «Maíz blanco 2026» aquí y «Maíz blanco 2025» en Finanzas).
 export function anioSiembra(s) {
   if (!s) return "";
   if (esAjo(s.cultivoNombre || "")) { const k = cicloDeAjoDe(s.fechaSiembra, finDicho(s)) || cicloDeAjoDe(finDicho(s)); if (k) return `${k.fin - 1}-${k.fin}`; }
-  return (finDicho(s) || s.fechaSiembra || "").slice(0, 4);
+  return (s.fechaSiembra || finDicho(s) || "").slice(0, 4);
 }
 // Cómo se dice su estado. «finalizada» (la marcó una persona) y «cosechada» (la dejó la raya) son lo mismo.
 export const estadoDeSiembra = (s) => ({ activa: "en la tierra", planeada: "planeada", finalizada: "cosechada", cosechada: "cosechada", cancelada: "cancelada" }[s?.estado] || s?.estado || "");

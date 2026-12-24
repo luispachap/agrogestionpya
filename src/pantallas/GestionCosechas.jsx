@@ -5,7 +5,8 @@ import { unico, idDeCosecha, cancelarRegistroDeCosecha } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos";
-import { today, reporteCosechaParcela, registrarCosecha, nombreEjecutorAct, Foto } from "../piezas.jsx";
+import { today, reporteCosechaParcela, registrarCosecha, nombreEjecutorAct, Foto, siembraActiva } from "../piezas.jsx";
+import { salidasDe, rendimientoPorBascula } from "../salidas.js";
 
 /* ════════════ GESTIÓN DE COSECHAS — ENCARGADO / ADMIN ════════════ */
 /* Ver y ajustar las cosechas registradas por los trabajadores. */
@@ -18,6 +19,9 @@ function GestionCosechas({ data, add, upd, del, session, onClose }) {
   }
 
   const parcelas = data.parcelas;
+  // Lo que salió por báscula también es cosecha de esa parcela (23 dic: aquí decía «Sin cosecha» con el chile ya vendido). No se
+  // suma con lo registrado aquí: es otra medida de lo mismo.
+  const bascula = rendimientoPorBascula(salidasDe(data.eventos || []), parcelas || []);
   return (
     <div>
       <div className="top-bar">
@@ -28,7 +32,7 @@ function GestionCosechas({ data, add, upd, del, session, onClose }) {
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Rendimiento por parcela. Toca una para registrar lo cosechado, ver el detalle y ajustar.</div>
         {parcelas.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Todavía no hay parcelas. La cosecha se registra por parcela: primero da de alta una en «Parcelas».</div>}
         {parcelas.map(p => {
-          const r = reporteCosechaParcela(data, p.id);
+          const r = reporteCosechaParcela(data, p.id), porBascula = bascula.filter(b => b.parcelaId === p.id), cultivo = p.cultivo || siembraActiva(data, p.id)?.cultivoNombre;
           return (
             <div key={p.id} className="card" style={{ cursor: "pointer" }} onClick={() => setDetalle(p.id)}>
               <div className="flex-b mb-2">
@@ -36,14 +40,15 @@ function GestionCosechas({ data, add, upd, del, session, onClose }) {
                   {p.foto ? <Foto src={p.foto} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: "cover" }} /> : <span style={{ fontSize: 26 }}><Ic e={p.emoji} /></span>}
                   <div>
                     <div className="font-bold">{p.nombre}</div>
-                    <div className="text-xs text-muted">{p.cultivo} · {p.hectareas} ha</div>
+                    <div className="text-xs text-muted">{[cultivo, p.hectareas ? `${fmtN(p.hectareas)} ha` : ""].filter(Boolean).join(" · ")}</div>
                   </div>
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <div className="text-accent font-syne font-bold" style={{ fontSize: 16 }}>{r.total > 0 ? `${fmtN(r.total)} ${r.unidad}` : "Sin cosecha"}</div>
+                  <div className="text-accent font-syne font-bold" style={{ fontSize: 16 }}>{r.total > 0 ? `${fmtN(r.total)} ${r.unidad}` : porBascula.length ? `${fmtN(porBascula.reduce((s, b) => s + b.kg, 0))} kg` : "Sin cosecha"}</div>
                   {r.total > 0 && <div className="text-xs text-muted">{fmtN(Math.round(r.porHa))} {r.unidad}/ha</div>}
                 </div>
               </div>
+              {porBascula.map(b => <div key={`${b.cultivo}${b.anio}`} className="text-xs text-muted" aria-label={`Por báscula de ${p.nombre}`}>Por báscula: {b.cultivo} {b.anio}, {fmtN(b.kg)} kg en {b.salidas} salida{b.salidas === 1 ? "" : "s"}{b.kgHa ? ` · ${fmtN(b.kgHa)} kg/ha` : ""}</div>)}
               {r.total > 0 && (
                 <div className="flex-b text-xs" style={{ marginTop: 4 }}>
                   <span className="text-muted">Costo/{r.unidad}{r.temporadaVigente ? ` (temporada desde ${r.temporadaVigente.desde})` : ""}: <span className="font-bold text-accent">{fmt(r.costoPorUnidad)}</span></span>

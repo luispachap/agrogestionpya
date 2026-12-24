@@ -1,9 +1,9 @@
 // La pantalla «AlDia» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { useMemo, useState } from "react";
-import { alcanzaPara, rutinasDelRancho, contraElAnoPasado } from "../vigilancia.js";
-import { mesLocal } from "../calculos";
-import { normalizarNombre, today, costoDe, ingresosDe, empiezanLosRegistros } from "../piezas.jsx";
+import { alcanzaPara, loQueHayQuePagar, rutinasDelRancho, contraElAnoPasado } from "../vigilancia.js";
+import { mesLocal, nombreDelProveedor } from "../calculos";
+import { normalizarNombre, today, costoDe, ingresosDe, empiezanLosRegistros, calcProyeccionSemanal } from "../piezas.jsx";
 import { aguinaldoEn } from "../partes/aguinaldo.jsx";
 
 /* ════════════ QUE EL DUEÑO SE ENTERE A TIEMPO ════════════ */
@@ -15,12 +15,9 @@ import { aguinaldoEn } from "../partes/aguinaldo.jsx";
 
 function AlDia({ data, onClose }) {
   const [tab, setTab] = useState("alcanza");
-  // El aguinaldo que alguien ya dijo cuánto es y todavía no se paga entra solo: es dinero que se debe. Se puede quitar o cambiar.
-  const [compromisos, setCompromisos] = useState(() => { const ag = aguinaldoEn(data, today()); return [
-    { concepto: "Raya de la semana", monto: "" },
-    { concepto: "Luz de los pozos", monto: "" },
-    ...(ag?.falta > 0 ? [{ concepto: `Aguinaldo de ${ag.anio} (falta pagar)`, monto: String(ag.falta) }] : []),
-  ]; });
+  // Lo que la app ya sabe que se debe entra solo (la raya de la semana, el aguinaldo dicho, las deudas que se vencen). Se puede
+  // quitar o cambiar.
+  const [compromisos, setCompromisos] = useState(() => loQueHayQuePagar({ raya: calcProyeccionSemanal(data), eventos: data.eventos || [], aguinaldo: aguinaldoEn(data, today()), creditos: data.creditos || [], nombreDe: (c) => nombreDelProveedor(c, data.proveedores) }));
 
   // Las bolsas con su saldo: de los estados de cuenta confiables sale el
   // saldo del banco, con SU FECHA DE CORTE — de ahí, y sólo de ahí.

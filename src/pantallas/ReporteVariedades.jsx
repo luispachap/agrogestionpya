@@ -60,7 +60,7 @@ export default function ReporteVariedades({ data, onClose }) {
                     {r.totalCosechado > 0 && r.total > 0 && <span>Costo/unidad: <b>{fmt(r.total / r.totalCosechado)}</b></span>}
                     {r.ingresoTotal > 0 && <span>Utilidad: <b style={{ color: r.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(r.utilidad)}</b></span>}
                   </div>
-                  {r.acts.length === 0 && <div className="text-xs text-muted">Sin actividades registradas aún</div>}
+                  {r.trabajos === 0 && <div className="text-xs text-muted">Todavía sin costos registrados</div>}
                 </div>
               ))}
             </div>

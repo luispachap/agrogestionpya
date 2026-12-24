@@ -2,7 +2,7 @@
 import { fmt, fmtN, sumarDinero, saldoCredito, diasParaVencer, vivos, nivelDeExistencia } from "./calculos";
 import { descomposturasDe } from "./equipos.js";
 import { ventanasDeSeguridad } from "./lectura.js";
-import { today, nombreSiembra, siembraActiva, reporteSiembra } from "./piezas.jsx";
+import { today, nombreDeSiembra, siembraActiva, reporteSiembra } from "./piezas.jsx";
 
 export function genAlertas(data) {
   const al = [];
@@ -34,8 +34,8 @@ export function genAlertas(data) {
     // Presupuesto excedido o cerca
     if (s.presupuesto > 0) {
       const r = reporteSiembra(data, s.id);
-      if (r && r.avancePresupuesto > 100) al.push({ tipo: "red", titulo: `Presupuesto excedido: ${nombreSiembra(s)}`, desc: `Gastado ${fmt(r.total)} de ${fmt(s.presupuesto)}`, sec: "calendario" });
-      else if (r && r.avancePresupuesto > 85) al.push({ tipo: "gold", titulo: `Presupuesto casi agotado: ${nombreSiembra(s)}`, desc: `${Math.round(r.avancePresupuesto)}% usado`, sec: "calendario" });
+      if (r && r.avancePresupuesto > 100) al.push({ tipo: "red", titulo: `Presupuesto excedido: ${nombreDeSiembra(data, s)}`, desc: `Gastado ${fmt(r.total)} de ${fmt(s.presupuesto)}`, sec: "calendario" });
+      else if (r && r.avancePresupuesto > 85) al.push({ tipo: "gold", titulo: `Presupuesto casi agotado: ${nombreDeSiembra(data, s)}`, desc: `${Math.round(r.avancePresupuesto)}% usado`, sec: "calendario" });
     }
     // Parcela sin actividad en 20+ días
     const actsP = (data.actividades || []).filter(a => a.parcelaId === s.parcelaId);
@@ -47,7 +47,7 @@ export function genAlertas(data) {
     // Cosecha estimada próxima (dentro de 14 días) sin registrar
     if (s.fechaCosechaEstimada) {
       const diasCosecha = Math.floor((new Date(s.fechaCosechaEstimada) - new Date(hoyStr)) / 86400000);
-      if (diasCosecha >= 0 && diasCosecha <= 14) al.push({ tipo: "blue", titulo: `Cosecha próxima: ${nombreSiembra(s)}`, desc: `Estimada en ${diasCosecha} día(s)`, sec: "calendario" });
+      if (diasCosecha >= 0 && diasCosecha <= 14) al.push({ tipo: "blue", titulo: `Cosecha próxima: ${nombreDeSiembra(data, s)}`, desc: `Estimada en ${diasCosecha} día(s)`, sec: "calendario" });
     }
   });
   // Créditos próximos a vencer (con cosecha comprometida cuya siembra ya se cosechó)

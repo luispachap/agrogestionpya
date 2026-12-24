@@ -28,7 +28,7 @@
 //  Sus pruebas están en src/vigilancia.test.js.
 // ============================================================
 
-import { sumarDinero, fechaLocal, diasEntre, mesLocal, fmt } from "./calculos.js";
+import { sumarDinero, fechaLocal, diasEntre, mesLocal, fmt, saldoCredito, estaCancelado, fechaCorta } from "./calculos.js";
 import { vigentes } from "./eventos.js";
 
 function num(v) {
@@ -38,6 +38,21 @@ function num(v) {
 }
 
 /* ════════════ 1 · ¿ALCANZA PARA EL SÁBADO? ════════════ */
+
+// LO QUE HAY QUE PAGAR ESTA SEMANA, de lo que la app ya sabe (23 dic: la pantalla pedía la raya a mano, y en ¿Cómo vamos? ya
+// estaba calculada): el pago al personal con el sueldo de cada quien, menos lo que ya se le pagó de esa semana; el aguinaldo
+// dicho y sin pagar; y las deudas que se vencen de aquí al domingo o ya se vencieron. Se puede cambiar o quitar en la pantalla.
+export function loQueHayQuePagar({ raya = null, eventos = [], aguinaldo = null, creditos = [], nombreDe = () => "" } = {}) {
+  const l = [];
+  const pagado = raya ? sumarDinero(vigentes(eventos).filter(e => e.tipo === "pago_personal" && (e.datos?.desde || "") >= raya.desde && (e.datos?.hasta || "9999") <= raya.hasta).map(e => Number(e.datos.monto) || 0)) : 0;
+  const falta = raya ? Math.max(0, sumarDinero(raya.total || 0, -pagado)) : 0;
+  l.push({ de: "raya", concepto: falta > 0 ? "Raya de la semana (estimada con los sueldos)" : "Raya de la semana", monto: falta > 0 ? String(falta) : "" });
+  l.push({ de: "luz", concepto: "Luz de los pozos", monto: "" });
+  if (aguinaldo?.falta > 0) l.push({ de: "aguinaldo", concepto: `Aguinaldo de ${aguinaldo.anio} (falta pagar)`, monto: String(aguinaldo.falta) });
+  for (const c of creditos) { const s = saldoCredito(c).saldo; if (estaCancelado(c) || c.estado === "pagado" || !(s > 0) || !c.vencimiento || !raya || c.vencimiento > raya.hasta) continue;
+    l.push({ de: "deuda", id: c.id, concepto: `${nombreDe(c) || c.concepto || "Deuda"} (${c.vencimiento < fechaLocal() ? "se venció" : "se vence"} el ${fechaCorta(c.vencimiento)})`, monto: String(s) }); }
+  return l;
+}
 
 export const RESPUESTAS = ["alcanza", "falta", "no sé tu saldo"];
 

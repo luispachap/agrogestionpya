@@ -11,7 +11,7 @@
 // No escribe nada.
 import { sumarDinero, fmt, fmtN } from "./calculos.js";
 import { GRIS, VERDE, ROJO, ESCALA, tonos } from "./capasMapa.js";
-import { CONCEPTOS_DE_COSTO, ESTADOS_DE_CICLO, ORDEN_MOMENTOS } from "./analisis.js";
+import { CONCEPTOS_DE_COSTO, ESTADOS_DE_CICLO, ORDEN_MOMENTOS, porQueNoPromedian } from "./analisis.js";
 import { MOMENTOS } from "./cicloAgricola.js";
 
 const r2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -31,12 +31,12 @@ export function ciclosParaElMapa(analisis, hoy = "") {
 // EL CICLO SOBRE EL MAPA: sus totales y sus parcelas, de la que más gastó por hectárea a la que menos.
 export function resumenDelCiclo(ciclo) {
   if (!ciclo) return null;
-  const ps = ciclo.parcelas.map(p => ({ parcelaId: p.parcelaId, nombre: p.nombre, costo: p.costo, ha: p.ha, porHa: p.porHa, vsPromedio: p.vsPromedio, suelta: !!p.suelta, kg: p.kg, kgHa: p.kgHa,
+  const ps = ciclo.parcelas.map(p => ({ parcelaId: p.parcelaId, nombre: p.nombre, costo: p.costo, ha: p.ha, porHa: p.porHa, vsPromedio: p.vsPromedio, suelta: !!p.suelta, enTierra: !!p.enTierra, kg: p.kg, kgHa: p.kgHa,
     valorCosecha: p.valorCosecha, utilidad: p.utilidad, utilidadHa: p.utilidadHa, parte: pct(p.costo, ciclo.costo) }));
   const enParcelas = ps.reduce((s, p) => sumarDinero(s, p.costo), 0);
   return { clave: ciclo.clave, nombre: ciclo.nombre, cultivo: ciclo.cultivo, estado: ciclo.estado, estadoDice: ESTADOS_DE_CICLO[ciclo.estado] || "", porque: ciclo.porqueIncompleto || [],
     costo: ciclo.costo, enParcelas, sinParcela: ciclo.sinParcela || 0, cuadra: sumarDinero(enParcelas, ciclo.sinParcela || 0) === ciclo.costo,
-    ha: ciclo.ha, faltanHa: ciclo.faltanHa || [], sueltas: ciclo.sueltas || [], porHa: ciclo.porHa, kg: ciclo.kg || 0, kgHa: ciclo.kgHa, valorCosecha: ciclo.valorCosecha, ingresos: ciclo.ingresos || 0,
+    ha: ciclo.ha, faltanHa: ciclo.faltanHa || [], sueltas: ciclo.sueltas || [], sinPromediar: porQueNoPromedian(ciclo), porHa: ciclo.porHa, kg: ciclo.kg || 0, kgHa: ciclo.kgHa, valorCosecha: ciclo.valorCosecha, ingresos: ciclo.ingresos || 0,
     // Lo que dejó sólo se dice si hay con qué: báscula con precio o ventas registradas de ese ciclo.
     utilidad: ciclo.valorCosecha != null || ciclo.ingresos ? ciclo.utilidad : null, costoKg: ciclo.costoKg,
     primero: ciclo.primero, ultimo: ciclo.ultimo, parcelas: ps, maxPorHa: Math.max(0, ...ps.map(p => p.porHa || 0)), maxCosto: Math.max(0, ...ps.map(p => p.costo || 0)) };
@@ -54,7 +54,7 @@ export function resultadosDeParcela(analisis, renglones = [], parcelaId) {
       const m = String(r.fecha || "").slice(0, 7); if (m) mes.set(m, sumarDinero(mes.get(m) || 0, r.monto));
       if (r.fecha && (!primero || r.fecha < primero)) primero = r.fecha; if (r.fecha && r.fecha > ultimo) ultimo = r.fecha; }
     ciclos.push({ clave: c.clave, nombre: c.nombre, cultivo: c.cultivo, orden: c.orden, estado: c.estado, estadoDice: ESTADOS_DE_CICLO[c.estado] || "", porque: c.porqueIncompleto || [],
-      costo: p.costo, ha: p.ha, haDe: p.haDe, porHa: p.porHa, promedioHa: c.promedioParcelas, vsPromedio: p.vsPromedio, suelta: !!p.suelta, parte: pct(p.costo, c.costo), otrasParcelas: c.parcelas.filter(x => !x.suelta).length - 1,
+      costo: p.costo, ha: p.ha, haDe: p.haDe, porHa: p.porHa, promedioHa: c.promedioParcelas, vsPromedio: p.vsPromedio, suelta: !!p.suelta, enTierra: !!p.enTierra, parte: pct(p.costo, c.costo), otrasParcelas: c.parcelas.filter(x => !x.suelta).length - 1,
       kg: p.kg, kgHa: p.kgHa, valorCosecha: p.valorCosecha, sinPrecioKg: p.sinPrecioKg, ingresos: p.ingresos, utilidad: p.utilidad, utilidadHa: p.utilidadHa,
       costoKg: p.kg ? r2(p.costo / p.kg) : null,
       conceptos: Object.entries(CONCEPTOS_DE_COSTO).map(([id, nombre]) => ({ id, nombre, costo: p.conceptos[id] || 0, parte: pct(p.conceptos[id] || 0, p.costo) })).filter(x => x.costo),

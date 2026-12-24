@@ -4,7 +4,8 @@ import { useMemo } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, sumarDinero, mesLocal } from "../calculos";
 import { seComparaCon } from "../vigilancia.js";
-import { costoDe, ingresosDe, empiezanLosRegistros, today, nombreSiembra, reporteSiembra, ResultadoDelAnio } from "../piezas.jsx";
+import { porCiclo } from "../porCiclo.js";
+import { costoDe, ingresosDe, empiezanLosRegistros, today, nombreSiembra, nombreDeSiembra, reporteSiembra, ResultadoDelAnio, useCiclosDelRancho } from "../piezas.jsx";
 
 const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
@@ -24,11 +25,23 @@ function PanelFinanciero({ incrustado, data, onClose }) {
   const dif = sumarDinero(ahora.rancho, -antes.rancho), pct = antes.rancho > 0 ? Math.round((dif / antes.rancho) * 100) : null;
   const nombreMes = (m) => `${MESES_LARGOS[+m.slice(5, 7) - 1]} de ${m.slice(0, 4)}`;
 
-  // Cada cultivo activo con lo de SU ciclo (`reporteSiembra`): antes se sumaba todo lo de la parcela desde siempre.
-  const activas = (data.siembras || []).filter(s => s.estado === "activa");
-  const inversionEnCurso = activas.map(s => { const rep = reporteSiembra(data, s.id) || { total: 0, ingresoTotal: 0 }; return { siembra: s, parcela: data.parcelas.find(x => x.id === s.parcelaId), invertido: rep.total, ingreso: rep.ingresoTotal }; });
-  const parcelasAlerta = inversionEnCurso.filter(x => x.siembra.presupuesto > 0 && x.invertido > x.siembra.presupuesto).map(x => ({ ...x, gastado: x.invertido, presupuesto: x.siembra.presupuesto, exceso: x.invertido - x.siembra.presupuesto }));
-  const totalInvertido = sumarDinero(inversionEnCurso.map(x => x.invertido));
+  // Lo que está en la tierra, por CICLO y con la misma cuenta que Finanzas → Resultados (`useCiclosDelRancho`): lo de sus
+  // parcelas y también lo de la bodega (la semilla) o sin parcela. Antes era una lista de parcelas sueltas y no sumaba lo mismo.
+  const R = useCiclosDelRancho(data), activas = (data.siembras || []).filter(s => s.estado === "activa"), nombreParcela = (id) => (data.parcelas || []).find(x => x.id === id)?.nombre || "parcela que ya no está";
+  const enLaTierra = useMemo(() => {
+    const m = new Map(), { siembras, cicloDe } = porCiclo(data);
+    for (const s of siembras.filter(x => x.estado === "activa")) {
+      const ciclo = R.ciclos.find(x => x.clave === cicloDe.get(s.id)?.clave) || null, k = ciclo?.clave || nombreSiembra(s);
+      if (!m.has(k)) m.set(k, { k, nombre: ciclo?.nombre || nombreSiembra(s), ciclo, ids: new Set() });
+      m.get(k).ids.add(s.parcelaId);
+    }
+    // Las parcelas donde está sembrado, una por una; lo demás del ciclo (trabajos sueltos en otras, la semilla en la bodega), junto.
+    return [...m.values()].map(g => { const de = (id) => g.ciclo?.parcelas.find(p => p.parcelaId === id)?.costo || 0, parcelas = [...g.ids].map(id => ({ id, costo: de(id) })).sort((a, b) => b.costo - a.costo);
+      const invertido = g.ciclo?.costo || 0, otras = sumarDinero((g.ciclo?.parcelas || []).filter(p => !g.ids.has(p.parcelaId)).map(p => p.costo));
+      return { ...g, invertido, ingreso: g.ciclo?.ingresos || 0, parcelas, otras, sinParcela: sumarDinero(invertido, -otras, -sumarDinero(parcelas.map(p => p.costo))) }; }).sort((a, b) => b.invertido - a.invertido);
+  }, [R, data]);
+  const parcelasAlerta = activas.filter(s => s.presupuesto > 0).map(s => ({ siembra: s, gastado: reporteSiembra(data, s.id)?.total || 0, presupuesto: s.presupuesto })).filter(x => x.gastado > x.presupuesto).map(x => ({ ...x, parcela: (data.parcelas || []).find(p => p.id === x.siembra.parcelaId), exceso: sumarDinero(x.gastado, -x.presupuesto) }));
+  const totalInvertido = sumarDinero(enLaTierra.map(x => x.invertido));
 
   return (
     <div>
@@ -71,7 +84,7 @@ function PanelFinanciero({ incrustado, data, onClose }) {
               <div key={x.siembra.id} className="list-item">
                 <div className="li-icon" style={{ background: "rgba(224,90,90,.12)" }}><Ic e={x.parcela?.emoji || "🌱"} /></div>
                 <div className="li-body">
-                  <div className="li-title">{nombreSiembra(x.siembra)} · {x.parcela?.nombre || "parcela que ya no está"}</div>
+                  <div className="li-title">{nombreDeSiembra(data, x.siembra)} · {x.parcela?.nombre || "parcela que ya no está"}</div>
                   <div className="li-sub">Presupuesto {fmt(x.presupuesto)} · gastado {fmt(x.gastado)}</div>
                 </div>
                 <div className="li-right"><div className="li-val" style={{ color: "var(--red)" }}>+{fmt(x.exceso)}</div></div>
@@ -80,46 +93,25 @@ function PanelFinanciero({ incrustado, data, onClose }) {
           </div>
         )}
 
-        {/* Inversión en cultivos en curso */}
-        <div className="card">
+        {/* Lo invertido en lo que está en la tierra, y cuánto falta vender para cubrirlo */}
+        <div className="card" aria-label="Invertido en cultivos sin cosechar">
           <div className="card-title">Invertido en cultivos sin cosechar</div>
-          <div className="text-xs text-muted mb-2">Costo directo de cada ciclo activo, desde su siembra (lo de ciclos anteriores de la misma parcela no cuenta aquí).</div>
-          {inversionEnCurso.length === 0 && <div className="text-muted text-sm">No hay cultivos activos</div>}
-          {inversionEnCurso.map(x => (
-            <div key={x.siembra.id} className="list-item">
-              <div className="li-icon"><Ic e={x.parcela?.emoji || "🌱"} /></div>
-              <div className="li-body">
-                <div className="li-title">{nombreSiembra(x.siembra)}</div>
-                <div className="li-sub">{x.parcela?.nombre}</div>
-              </div>
-              <div className="li-right"><div className="li-val">{fmt(x.invertido)}</div></div>
-            </div>
-          ))}
-          {inversionEnCurso.length > 0 && (
+          <div className="text-xs text-muted mb-2">Costo directo de cada ciclo que sigue en la tierra, con la preparación y la semilla. Es la misma cifra que en Finanzas → Resultados por ciclo.</div>
+          {enLaTierra.length === 0 && <div className="text-muted text-sm">No hay cultivos en la tierra</div>}
+          {enLaTierra.map(x => { const falta = sumarDinero(x.invertido, -x.ingreso);
+            return <div key={x.k} style={{ padding: "8px 0", borderBottom: "1px solid var(--border-soft)" }}>
+              <div className="flex-b" style={{ gap: 10 }}><span className="font-bold" style={{ minWidth: 0 }}>{x.nombre}</span><span className="font-bold" style={{ flex: "0 0 auto" }}>{fmt(x.invertido)}</span></div>
+              {x.parcelas.map(p => <div key={p.id} className="flex-b text-xs text-muted" style={{ padding: "1px 0 1px 12px", gap: 10 }}><span style={{ minWidth: 0 }}>{nombreParcela(p.id)}</span><span>{fmt(p.costo)}</span></div>)}
+              {x.otras > 0 && <div className="flex-b text-xs text-muted" style={{ padding: "1px 0 1px 12px", gap: 10 }}><span style={{ minWidth: 0 }}>Trabajos sueltos en otras parcelas</span><span>{fmt(x.otras)}</span></div>}
+              {x.sinParcela > 0 && <div className="flex-b text-xs text-muted" style={{ padding: "1px 0 1px 12px", gap: 10 }}><span style={{ minWidth: 0 }}>En la bodega (semilla) o sin parcela dicha</span><span>{fmt(x.sinParcela)}</span></div>}
+              <div className="text-xs" style={{ marginTop: 3, color: falta > 0 ? "var(--gold)" : "var(--safe)" }}>{falta > 0 ? `${x.ingreso > 0 ? `Vendido ${fmt(x.ingreso)}. ` : ""}Falta vender ${fmt(falta)} para cubrirlo` : `Vendido ${fmt(x.ingreso)}: ya cubrió lo invertido`}</div>
+            </div>; })}
+          {enLaTierra.length > 1 && (
             <div className="flex-b" style={{ paddingTop: 10, borderTop: "2px solid var(--accent)", marginTop: 8 }}>
               <span className="font-bold">Total comprometido</span>
               <span className="font-bold text-accent">{fmt(totalInvertido)}</span>
             </div>
           )}
-        </div>
-
-        {/* Proyección simple por cultivo activo */}
-        <div className="card">
-          <div className="card-title">¿Van a dar ganancia?</div>
-          <div className="text-xs text-muted mb-2">Comparación de lo invertido contra lo que ya se ha vendido de cada cultivo activo.</div>
-          {inversionEnCurso.map(x => {
-            const dif = x.ingreso - x.invertido;
-            return (
-              <div key={x.siembra.id} className="list-item">
-                <div className="li-icon"><Ic e={dif >= 0 ? "✅" : "⏳"} /></div>
-                <div className="li-body">
-                  <div className="li-title">{nombreSiembra(x.siembra)}</div>
-                  <div className="li-sub">{dif >= 0 ? "Ya cubrió la inversión" : `Falta vender ${fmt(Math.abs(dif))} para cubrir`}</div>
-                </div>
-              </div>
-            );
-          })}
-          {inversionEnCurso.length === 0 && <div className="text-muted text-sm">Sin cultivos activos para proyectar</div>}
         </div>
       </div>
     </div>

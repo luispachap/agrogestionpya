@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ciclosDelRancho, registrosDe, ciclosDeParcela, cicloDeIngreso, nombreDelCultivo } from "./ciclosDelRancho.js";
+import { ciclosDelRancho, registrosDe, ciclosDeParcela, nombreDelCultivo, porParcelaYCiclo, renglonesConCiclo, cultivosDichos } from "./ciclosDelRancho.js";
 
 const act = (id, fecha, tipo, monto, extra = {}) => ({ id, fecha, tipo, costoMO: monto, ...extra });
 const siembras = [
@@ -90,7 +90,7 @@ test("la_parcela_ve_lo_suyo_de_cada_ciclo_y_la_venta_dice_su_ciclo", () => {
   const data = { actividadesContables: [act("a1", "2026-01-10", "Riego", 1000, { parcelaId: "p1" }), act("a3", "2026-07-01", "Riego", 300, { parcelaId: "p1" })] };
   const R = ciclosDelRancho(registrosDe(data), { siembras });
   assert.deepEqual(ciclosDeParcela(R, "p1").map(c => [c.nombre, c.costo]), [["Ajo 2025-2026", 1000], [R.ciclos.find(c => c.cultivo === "Maíz amarillo").nombre, 300]]);
-  assert.equal(cicloDeIngreso({ id: "v", fecha: "2027-02-01", monto: 5, cultivo: "Ajos" }, { siembras }), "Ajo 2025-2026");
+  assert.equal(renglonesConCiclo(registrosDe({ ...data, ingresos: [{ id: "v", fecha: "2027-02-01", monto: 5, cultivo: "Ajos" }] }), { siembras }).find(r => r.id === "v").ciclo.nombre, "Ajo 2025-2026");
   assert.equal(nombreDelCultivo("PAJ"), "Ajo");
 });
 
@@ -116,4 +116,23 @@ test("tres_cultivos_a_la_vez_en_una_parcela_reparten_un_costo_en_centavos_exacto
   const siembras = ["Avena", "Frijol", "Maíz"].map((c, i) => ({ id: `m${i}`, parcelaId: "p5", cultivoNombre: c, fechaSiembra: "2025-01-01", fechaCosechaEstimada: "2025-12-31" }));
   const R = ciclosDelRancho(registrosDe({ actividades: [{ id: "x", fecha: "2025-02-01", parcelaId: "p5", tipo: "Riego", costoMO: 100 }] }), { siembras });
   assert.deepEqual(R.ciclos.map(c => c.costo).sort(), [33.33, 33.33, 33.34]); assert.equal(R.cuadra, true); assert.equal(R.costo, 100);
+});
+
+test("cada_parcela_ensena_sus_ciclos_con_lo_que_dice_cada_renglon_y_lo_que_nadie_ha_dicho_y_suma_exacto", () => {
+  // Un día de chile en las fechas de una siembra de tomatillo es chile; la parcela sin siembra también tiene lo suyo.
+  const s = [{ id: "t", parcelaId: "p1", cultivoNombre: "Tomatillo", fechaSiembra: "2026-04-21", fechaCosechaReal: "2026-05-09" }];
+  const data = { actividadesContables: [act("c1", "2026-05-01", "Riego", 300, { parcelaId: "p1", cultivo: "Chile" }), act("c2", "2026-05-02", "Deshierbe", 200, { parcelaId: "p1", cultivo: "Chile" }), act("t1", "2026-05-01", "Riego", 40, { parcelaId: "p1" }),
+    act("x1", "2026-02-01", "Riego", 7, { parcelaId: "p2" }), act("x2", "2026-02-03", "Riego", 5, { parcelaId: "p2", cultivo: "Ajo" })], ingresos: [{ id: "v", fecha: "2026-06-01", monto: 900, cultivo: "Chile", parcelaId: "p1" }] };
+  const P = porParcelaYCiclo(renglonesConCiclo(registrosDe(data), { siembras: s })), uno = P.get("p1"), dos = P.get("p2");
+  assert.deepEqual(uno.ciclos.map(c => [c.cultivo, c.costo, c.ingresos, c.resultado]), [["Chile", 500, 900, 400], ["Tomatillo", 40, 0, -40]]); assert.deepEqual(uno.ciclos[0].actividades, [{ actividad: "Riego", costo: 300 }, { actividad: "Deshierbe", costo: 200 }]);
+  assert.deepEqual([uno.costo, uno.sin.costo], [540, 0]); assert.deepEqual([dos.costo, dos.ciclos[0].costo, dos.sin.costo, dos.sin.desde], [12, 5, 7, "2026-02-01"]);
+  for (const p of [uno, dos]) assert.equal(p.ciclos.reduce((t, c) => t + c.costo, 0) + p.sin.costo, p.costo);
+  const m = cultivosDichos(data.actividadesContables); assert.deepEqual([m.get("c1"), m.get("t1"), m.get("x2")], ["Chile", undefined, "Ajo"]); assert.equal(cultivosDichos(data.actividadesContables), m, "se arma una vez por lista");
+});
+
+test("sin_siembra_dada_de_alta_levantar_la_cosecha_es_de_lo_ultimo_que_se_trabajo_y_preparar_de_lo_que_sigue", () => {
+  // 23 dic: quitar el hule en una parcela «en descanso» salía en un ciclo llamado «En descanso dic 2026».
+  const data = { actividadesContables: [act("a", "2026-09-10", "Riego", 100, { parcelaId: "p9", cultivo: "Chile" }), act("b", "2026-10-15", "Quitar hule", 40, { parcelaId: "p9" }), act("c", "2026-10-20", "Rastreo", 30, { parcelaId: "p9" }), act("d", "2026-11-05", "Deshierbe", 20, { parcelaId: "p9", cultivo: "Ajo" }), act("e", "2026-10-25", "Deshierbe", 7, { parcelaId: "p9" })] };
+  const de = new Map(renglonesConCiclo(registrosDe(data), { siembras: [] }).map(r => [r.id, r.cultivo]));
+  assert.deepEqual([de.get("b"), de.get("c"), de.get("e")], ["Chile", "Ajo", ""], "lo que ni es cosecha ni preparación se queda sin cultivo dicho");
 });

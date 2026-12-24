@@ -66,7 +66,7 @@ function jornadasDe(a, mo) {
   return 1;
 }
 function insumosDe(lista) {
-  return (lista || []).filter(x => x && (x.nombre || x.articulo)).map(x => ({ nombre: String(x.nombre || x.articulo).trim(), cantidad: Number(x.cantidad ?? x.total) || 0, unidad: x.unidad || "", costo: x.costo == null ? null : Number(x.costo) || 0 }));
+  return (lista || []).filter(x => x && (x.nombre || x.articulo)).map(x => ({ nombre: String(x.nombre || x.articulo).trim(), cantidad: Number(x.cantidad ?? x.total) || 0, unidad: x.unidad || "", costo: x.costo == null ? null : Number(x.costo) || 0, ...(x.emoji ? { emoji: x.emoji } : {}) }));
 }
 // POR QUÉ un renglón no tiene ciclo, dicho como se entiende (Luis, 18 dic: «revisa lo que pones como que no tiene
 // categoría»). Cada costo sin cultivo cae en UNO de estos apartados; ninguno se reparte entre los ciclos.
@@ -125,8 +125,16 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
   return r.filter(x => x.monto && x.fecha);
 }
 
+// Lo que se escribió de cada parcela con su cultivo, en orden de fecha.
+function dichosPorParcela(registros) {
+  const m = new Map();
+  for (const x of registros) if (x.cultivo && x.parcelaId && x.tipo === "costo") { if (!m.has(x.parcelaId)) m.set(x.parcelaId, []); m.get(x.parcelaId).push({ fecha: x.fecha, cultivo: x.cultivo }); }
+  for (const l of m.values()) l.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return m;
+}
+
 // ¿De qué cultivo es? Devuelve las partes: [{ cultivo, parte (1 o menos si se reparte), como, momento }].
-function cultivosDe(x, siembras) {
+function cultivosDe(x, siembras, dichos = new Map()) {
   const m = x.momento?.momento || "cultivo";
   if (x.cultivo) return [{ cultivo: x.cultivo, parte: 1, como: "dicho", momento: m }];
   if (!x.parcelaId) return [];
@@ -148,6 +156,11 @@ function cultivosDe(x, siembras) {
   }
   const fue = suyas.filter(y => y.fin < x.fecha && dias(y.fin, x.fecha) <= COLA_DE_COSECHA_DIAS).sort((a, b) => b.fin.localeCompare(a.fin))[0];
   if (fue && (x.tipo === "ingreso" || esDeCosecha(m))) return [{ cultivo: nombreDelCultivo(fue.s.cultivoNombre), parte: 1, como: "cosecha del que terminó", momento: m }];
+  // Y si esa parcela no tiene siembra dada de alta, lo que dicen sus propios renglones: quitar el hule o juntar la cintilla es de
+  // lo último que se trabajó ahí; preparar la tierra, de lo siguiente (23 dic: se iban a un cultivo llamado «En descanso»).
+  const l = dichos.get(x.parcelaId) || [];
+  if (x.tipo === "ingreso" || esDeCosecha(m)) { const u = l.filter(y => y.fecha <= x.fecha && dias(y.fecha, x.fecha) <= COLA_DE_COSECHA_DIAS).at(-1); if (u) return [{ cultivo: u.cultivo, parte: 1, como: "lo último que se trabajó ahí", momento: m }]; }
+  else if (m === "preparacion") { const u = l.find(y => y.fecha > x.fecha && dias(x.fecha, y.fecha) <= PREPARACION_DIAS); if (u) return [{ cultivo: u.cultivo, parte: 1, como: "preparación de tierras", momento: m }]; }
   return [];
 }
 
@@ -223,9 +236,9 @@ function temporadaDe(lista = [], r, finCosecha = new Map()) {
 // CADA RENGLÓN CON SU CICLO: lo que usa la tarjeta de ciclos y el diseñador de reportes (src/disenador.js). Un renglón que
 // se reparte entre dos cultivos sale en dos partes que suman exacto. `ciclo` = null es «sin cultivo».
 export function renglonesConCiclo(registros = [], { siembras = [] } = {}) {
-  const partidos = [];
+  const partidos = [], dichos = dichosPorParcela(registros);
   for (const x of registros) {
-    const partes = cultivosDe(x, siembras);
+    const partes = cultivosDe(x, siembras, dichos);
     if (!partes.length) { partidos.push({ ...x, cultivo: "", monto: x.monto, como: "sin cultivo" }); continue; }
     const pesos = partes.map(p => p.parte), que = Object.fromEntries(Object.entries(x.que || {}).map(([k, v]) => [k, partes.length === 1 ? [v] : repartirDinero(v, pesos)]));
     // Si lo que lo compone suma el total, cada parte es la suma de lo suyo: así el centavo que sobra no deja una parte sin cuadrar.
@@ -247,10 +260,10 @@ export function renglonesConCiclo(registros = [], { siembras = [] } = {}) {
   });
 }
 
-export function ciclosDelRancho(registros = [], { siembras = [], mes = null } = {}) {
+export function ciclosDelRancho(registros = [], { siembras = [], mes = null, renglones = null } = {}) {
   const ciclos = new Map(), sinCultivo = { costo: 0, ingresos: 0, n: 0, enBodega: 0, general: 0, sinLugar: 0, conParcela: 0, apartados: {} };
   let costo = 0, ingresos = 0;
-  for (const r of renglonesConCiclo(registros, { siembras })) {
+  for (const r of renglones || renglonesConCiclo(registros, { siembras })) {
     if (mes && String(r.fecha).slice(0, 7) !== mes) continue;
     const campo = r.tipo === "ingreso" ? "ingresos" : "costo";
     if (campo === "costo") costo = sumarDinero(costo, r.monto); else ingresos = sumarDinero(ingresos, r.monto);
@@ -283,17 +296,40 @@ export function ciclosDelRancho(registros = [], { siembras = [], mes = null } = 
   return { ciclos: lista, sinCultivo, costo, ingresos, utilidad: sumarDinero(ingresos, -costo), cuadra: suma("costo") === costo && suma("ingresos") === ingresos };
 }
 
+// CADA PARCELA CON SUS CICLOS (Reportes → Por parcela), del más nuevo al más viejo, con qué se hizo en cada uno y lo que nadie ha
+// dicho de qué cultivo es. Suma exacto lo de la parcela. Antes esa pantalla repartía por las fechas de la siembra y un chile
+// trabajado mientras había una siembra de tomatillo salía como tomatillo; y la parcela sin siembra salía sin nada (23 dic).
+export function porParcelaYCiclo(renglones = []) {
+  const P = new Map(), extiende = (x, f) => { if (!x.desde || f < x.desde) x.desde = f; if (!x.hasta || f > x.hasta) x.hasta = f; };
+  for (const r of renglones) {
+    if (!r.parcelaId) continue;
+    let p = P.get(r.parcelaId); if (!p) { p = { parcelaId: r.parcelaId, costo: 0, ingresos: 0, ciclos: new Map(), sin: { costo: 0, ingresos: 0, n: 0, desde: "", hasta: "" } }; P.set(r.parcelaId, p); }
+    const campo = r.tipo === "ingreso" ? "ingresos" : "costo"; p[campo] = sumarDinero(p[campo], r.monto);
+    if (!r.ciclo) { p.sin[campo] = sumarDinero(p.sin[campo], r.monto); p.sin.n++; extiende(p.sin, r.fecha); continue; }
+    let c = p.ciclos.get(r.ciclo.clave); if (!c) { c = { clave: r.ciclo.clave, nombre: r.ciclo.nombre, cultivo: r.cultivo, orden: r.ciclo.orden || "", costo: 0, ingresos: 0, n: 0, desde: "", hasta: "", actividades: new Map() }; p.ciclos.set(r.ciclo.clave, c); }
+    c[campo] = sumarDinero(c[campo], r.monto); c.n++; extiende(c, r.fecha);
+    if (campo === "costo") { const k = r.actividad || "Trabajo"; c.actividades.set(k, sumarDinero(c.actividades.get(k) || 0, r.monto)); }
+  }
+  for (const p of P.values()) p.ciclos = [...p.ciclos.values()].map(c => ({ ...c, resultado: sumarDinero(c.ingresos, -c.costo), actividades: [...c.actividades].map(([actividad, costo]) => ({ actividad, costo })).sort((x, y) => y.costo - x.costo) })).sort((x, y) => y.hasta.localeCompare(x.hasta) || y.costo - x.costo);
+  return P;
+}
+
+// EL CULTIVO QUE DICE CADA RENGLÓN (el que escribió la raya, o el de su registro), por su identificador; el que no dice, no sale.
+// Lo usa el reporte de UNA siembra: lo que dice ser de otro cultivo no es suyo aunque caiga en sus fechas. Se arma una vez por
+// lista: con miles de renglones, hacerlo por cada siembra tardaba.
+const DICHOS = new WeakMap();
+export function cultivosDichos(actividades, traerCatalogo = () => new Map()) {
+  if (!actividades || typeof actividades !== "object") return new Map();
+  let m = DICHOS.get(actividades); if (m) return m;
+  m = new Map(); const catalogo = traerCatalogo();
+  for (const a of actividades) {
+    const c = (a?._deRaya?.delTexto?.forzado ? nombreDelCultivo(a.cultivo) : "") || (a?._deRaya?.cultivoEscrito ? cultivoEscrito(a._deRaya.cultivoEscrito, catalogo) : "") || nombreDelCultivo(a?.cultivo);
+    if (c) m.set(a.id, c);
+  }
+  DICHOS.set(actividades, m); return m;
+}
+
 // Los ciclos de UNA parcela: lo que esa parcela llevó en cada uno.
 export function ciclosDeParcela(resultado, parcelaId) {
   return (resultado?.ciclos || []).map(c => { const p = c.parcelas.find(x => x.parcelaId === parcelaId); return p ? { clave: c.clave, nombre: c.nombre, cultivo: c.cultivo, costo: p.costo, ingresos: p.ingresos, utilidad: sumarDinero(p.ingresos, -p.costo) } : null; }).filter(Boolean);
-}
-
-// El ciclo de UNA venta, para enseñarlo junto al ingreso.
-export function cicloDeIngreso(ingreso, { siembras = [], resultado = null } = {}) {
-  const [x] = registrosDe({ ingresos: [ingreso] }); if (!x) return null;
-  const partes = cultivosDe(x, siembras); if (!partes.length) return null;
-  const cultivo = partes[0].cultivo;
-  if (esAjo(cultivo)) return cicloDelAjo(x.fecha, "postcosecha")?.nombre || null;
-  const lista = (resultado?.ciclos || []).filter(c => c.cultivo === cultivo).map(c => ({ desde: c.desde, hasta: c.hasta, nombre: c.nombre })).sort((a, b) => a.desde.localeCompare(b.desde));
-  return temporadaDe(lista, { ...x, tipo: "ingreso" })?.nombre || cultivo;
 }

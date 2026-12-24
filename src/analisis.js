@@ -16,7 +16,7 @@
 //     precio no vale cero, se dice; las ventas registradas son otra cifra y se enseñan aparte;
 //   · comparar y presupuestar sólo con ciclos del mismo cultivo; el presupuesto es una ESTIMACIÓN (el costo por hectárea
 //     de lo ya hecho), dice de dónde sale y nunca es una orden.
-import { sumarDinero } from "./calculos.js";
+import { fmt, periodoCorto, sumarDinero } from "./calculos.js";
 import { cultivoEn } from "./ciclos.js";
 import { nombreDelCultivo } from "./ciclosDelRancho.js";
 
@@ -57,7 +57,7 @@ function cosechaPorCiclo(salidas = [], renglonesDeSalidas = []) {
   return m;
 }
 
-export function analisisDelRancho(renglones = [], { siembras = [], parcelas = [], salidas = [], renglonesDeSalidas = [], nombreParcela = (id) => id, hoy = null } = {}) {
+export function analisisDelRancho(renglones = [], { siembras = [], parcelas = [], salidas = [], renglonesDeSalidas = [], nombreParcela = (id) => id, hoy = null, enLaTierra = new Set() } = {}) {
   const inicioDeRegistros = renglones.reduce((m, r) => r.tipo !== "ingreso" && r.fecha && (!m || r.fecha < m) ? r.fecha : m, null);
   const ciclos = new Map();
   for (const r of renglones) {
@@ -90,13 +90,16 @@ export function analisisDelRancho(renglones = [], { siembras = [], parcelas = []
   const lista = [...ciclos.values()].map(c => {
     const parcelasDe = [...c.parcelas.values()].map(p => {
       const h = hectareasEnCiclo(p.parcelaId, c, { siembras, parcelas }), co = cosecha.get(`${c.clave}|${p.parcelaId}`) || null;
-      const valor = co?.valor || 0, utilidad = sumarDinero(valor || p.ingresos, -p.costo);
+      // Lo vendido, como en Finanzas: los ingresos de ese ciclo (ya traen lo de la báscula); si no hay, lo que vale lo que salió.
+      const valor = co?.valor || 0, utilidad = sumarDinero(p.ingresos || valor, -p.costo);
       return { parcelaId: p.parcelaId, nombre: nombreParcela(p.parcelaId), costo: p.costo, ingresos: p.ingresos, conceptos: p.conceptos, ha: h.ha, haDe: h.de, sembrada: h.de === "la siembra del Calendario" || !!co || !!p.ingresos,
         porHa: h.ha ? r2(p.costo / h.ha) : null, kg: co?.kg || 0, kgHa: h.ha && co?.kg ? Math.round(co.kg / h.ha) : null, valorCosecha: co ? valor : null, sinPrecioKg: co?.sinPrecioKg || 0,
         utilidad: co || p.ingresos ? utilidad : null, utilidadHa: (co || p.ingresos) && h.ha ? r2(utilidad / h.ha) : null,
         actividades: [...p.actividades.entries()].map(([actividad, costo]) => ({ actividad, costo, porHa: h.ha ? r2(costo / h.ha) : null })).sort((a, b) => b.costo - a.costo) };
     }).sort((a, b) => (b.porHa ?? -1) - (a.porHa ?? -1) || b.costo - a.costo);
     const topeHa = Math.max(0, ...parcelasDe.map(p => p.porHa || 0)), topeCosto = Math.max(0, ...parcelasDe.map(p => p.costo));
+    // (La que el Calendario tiene sembrada de este ciclo se dice así, aunque casi no lleve costo: no son trabajos sueltos.)
+    for (const p of parcelasDe) p.enTierra = enLaTierra.has(`${c.clave}|${p.parcelaId}`);
     for (const p of parcelasDe) p.suelta = !p.sembrada && (p.ha ? p.porHa < topeHa * PARTE_SUELTA : p.costo < topeCosto * PARTE_SUELTA);
     const cuentan = parcelasDe.filter(p => !p.suelta), faltanHa = cuentan.filter(p => !p.ha).map(p => p.nombre);
     const ha = cuentan.length && !faltanHa.length ? r2(cuentan.reduce((s, p) => s + p.ha, 0)) : null;
@@ -107,7 +110,7 @@ export function analisisDelRancho(renglones = [], { siembras = [], parcelas = []
     return { ...c, parcelas: parcelasDe.map(p => ({ ...p, vsPromedio: entreParcelas && p.porHa && !p.suelta ? r2(p.porHa / entreParcelas) : null })), ha, faltanHa, sinHa: cuentan.filter(p => !p.ha).map(p => ({ id: p.parcelaId, nombre: p.nombre })), porHa: promedioHa, promedioParcelas: entreParcelas, sueltas: parcelasDe.filter(p => p.suelta).map(p => p.nombre),
       conceptosHa: ha ? Object.fromEntries(Object.entries(c.conceptos).map(([k, v]) => [k, r2(v / ha)])) : null,
       kg, kgHa: ha && kg ? Math.round(kg / ha) : null, valorCosecha: parcelasDe.some(p => p.valorCosecha != null) ? valor : null,
-      utilidad: sumarDinero((parcelasDe.some(p => p.valorCosecha != null) ? valor : c.ingresos), -c.costo), costoKg: kg ? r2(c.costo / kg) : null,
+      utilidad: sumarDinero(c.ingresos || valor, -c.costo), costoKg: kg ? r2(c.costo / kg) : null,
       actividades: [...c.actividades.entries()].map(([actividad, costo]) => ({ actividad, costo, porHa: ha ? r2(costo / ha) : null, parte: c.costo ? r2(costo / c.costo * 100) : 0 })).sort((a, b) => b.costo - a.costo) };
   });
   for (const c of lista) Object.assign(c, completitudDe(c, { inicioDeRegistros, hoy }));
@@ -140,10 +143,18 @@ export function compararCiclos(antes, despues) {
     subieron: cambios.filter(x => x.cambio > 0).sort((a, b) => b.cambio - a.cambio).slice(0, 5), bajaron: cambios.filter(x => x.cambio < 0).sort((a, b) => a.cambio - b.cambio).slice(0, 5) };
 }
 
+// Las parcelas cuyas hectáreas no entran al promedio del ciclo, dicho como es: sólo hubo trabajos sueltos de ese cultivo, o está
+// sembrada y todavía casi no lleva costo. (El Calendario decía «en la tierra» y aquí «trabajos sueltos»: 23 dic.)
+export function porQueNoPromedian(c) {
+  const de = (enTierra) => c.parcelas.filter(p => p.suelta && !!p.enTierra === enTierra).map(p => p.nombre), sueltas = de(false), sembradas = de(true);
+  if (!sueltas.length && !sembradas.length) return "";
+  return `sin las hectáreas de ${[sueltas.length ? `${sueltas.join(", ")} (sólo trabajos sueltos de ese cultivo)` : "", sembradas.length ? `${sembradas.join(", ")} (${sembradas.length === 1 ? "sembrada" : "sembradas"}, pero todavía casi sin costo)` : ""].filter(Boolean).join(" y de ")}. Su costo sí está en el ciclo.`;
+}
+
 // LAS PARCELAS CARAS: dentro de UN ciclo (mismo cultivo, misma temporada), las que gastaron más por hectárea que el
 // promedio de sus parcelas (sin las de trabajos sueltos). Sin hectáreas no se puede decir que una sea cara: se dice cuáles faltan.
 export function parcelasCaras(ciclo, { desde = 1.15 } = {}) {
-  return ciclo.parcelas.filter(p => p.vsPromedio && p.vsPromedio >= desde).map(p => ({ ...p, porQue: p.actividades.slice(0, 3).map(a => `${a.actividad} ${a.porHa != null ? `${a.porHa}/ha` : a.costo}`).join(", ") }));
+  return ciclo.parcelas.filter(p => p.vsPromedio && p.vsPromedio >= desde).map(p => ({ ...p, porQue: p.actividades.slice(0, 3).map(a => `${a.actividad} ${a.porHa != null ? `${fmt(a.porHa)}/ha` : fmt(a.costo)}`).join(", ") }));
 }
 
 // EL PRESUPUESTO DE LA SIGUIENTE TEMPORADA: el costo por hectárea, actividad por actividad, del último ciclo COMPLETO
@@ -164,7 +175,7 @@ export function presupuestoDe(cultivo, { cultivos = [], hectareas = 0, ciclos: c
 }
 
 // Para el renglón de una salida por báscula como venta de ese cultivo en esa fecha (así cae en el ciclo cosechado).
-export const renglonDeSalida = (s) => ({ id: `bascula:${s.id}`, tipo: "ingreso", monto: 0, fecha: s.fecha, cultivo: nombreDelCultivo(s.cultivo), parcelaId: s.parcelaId || null, actividad: "Salida por báscula" });
+export const renglonDeSalida = (s) => ({ id: `bascula:${s.id}`, tipo: "ingreso", kilos: true, kg: s.neto, monto: 0, siembraId: s.siembraId || null, fecha: s.fecha, cultivo: nombreDelCultivo(s.cultivo), parcelaId: s.parcelaId || null, actividad: "Salida por báscula" });
 export { cultivoEn };
 
 // ¿QUÉ TANTO ESTÁ CAPTURADO UN CICLO? (Luis, 19 dic: «poner sólo ciclos completos o en proceso capturados desde el inicio…
@@ -188,7 +199,7 @@ export function completitudDe(c, { inicioDeRegistros = null, hoy = null } = {}) 
   // un hueco de captura.
   const fechas = [...(c.fechas || [])].filter(f => !despues || f >= despues).sort(); let hueco = null;
   for (let i = 1; i < fechas.length; i++) { const d = (Date.parse(fechas[i]) - Date.parse(fechas[i - 1])) / 864e5; if (d > HUECO_DIAS && (!hueco || d > hueco.dias)) hueco = { dias: Math.round(d), desde: fechas[i - 1], hasta: fechas[i] }; }
-  if (hueco) porque.push(`no hay nada del ${hueco.desde} al ${hueco.hasta} (${hueco.dias} días)`);
+  if (hueco) porque.push(`no hay nada ${periodoCorto(hueco.desde, hueco.hasta)} (${hueco.dias} días)`);
   const cosechado = !!(m.cosecha || m.postcosecha);
   const terminado = !!((c.hasta && hoy && c.hasta < hoy) || (cosechado && hoy && masDias(c.ultimo, 60) < hoy));
   const estado = desdeInicio && !hueco ? (terminado ? "completo" : "en_proceso") : "incompleto";

@@ -13,6 +13,7 @@
 // LA FICHA DE LA PARCELA (`parcela_ficha`): tipo de suelo y si es campo abierto, malla o invernadero. Es un evento (el
 // agrónomo da de alta eventos; de la parcela sólo corrige hectáreas y cultivo), el último vale y los anteriores quedan.
 // Lo que no se ha dicho es «sin decir», nunca un tipo supuesto.
+import { EN_DESCANSO } from "./calculos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { cultivoEn } from "./ciclos.js";
 import { visitasDe, T_VISITA } from "./visitas.js";
@@ -23,7 +24,6 @@ export const REVISAR_CADA_DIAS = 7, FOTOS_DE_RUTINA = 4;
 export const SUELOS = { arcilloso: "Arcilloso (barro)", franco: "Franco", arenoso: "Arenoso", limoso: "Limoso", calichoso: "Con caliche", otro: "Otro" };
 export const AMBIENTES = { abierto: "Campo abierto", malla: "Malla sombra", invernadero: "Invernadero", vivero: "Vivero o almácigo" };
 export const GUIA_DE_RUTINA = ["El cultivo visto desde la orilla, que se vean varios surcos", "Una planta completa, a un paso de distancia", "Una hoja de cerca (por los dos lados si se puede)", "El suelo junto a la planta, que se vea la humedad"];
-const EN_DESCANSO = "En descanso";
 const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
 
 export function nuevaFicha({ parcelaId, suelo = "", ambiente = "", nota = "", quien, cuando, fecha, azar }) {

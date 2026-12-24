@@ -21,7 +21,7 @@
 //   · Un pago de la raya de una semana que la app ya pagó (a esa persona) no sale dos veces.
 //   · Nada de esto se guarda: se calcula de lo registrado. Los renglones armados aquí llevan `_de` y no se editan.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
-import { sumarDinero, vivos, delRancho, periodoCorto, fmt } from "./calculos.js";
+import { sumarDinero, vivos, delRancho, periodoCorto, fmt, saldoCredito, nombreDelProveedor } from "./calculos.js";
 import { costoAFinanzas } from "./almacen.js";
 import { vigentes } from "./eventos.js";
 import { salidasDeCajaAlFlujo } from "./caja.js";
@@ -71,6 +71,30 @@ export const NOMBRE_DE_INGRESO = { captura: "Ventas y otros ingresos capturados"
 export const deDondeEs = (g) => g?._de || "captura";
 
 /* ════════════ 2 · LOS GASTOS ════════════ */
+// LO QUE SE LE ENTREGÓ A UN CLIENTE CONTRA LO QUE YA HABÍA ADELANTADO y no se ha bajado de ninguna deuda (23 dic). El adelanto
+// es dinero que entró y que se le debe (un crédito, en Deudas) y cada entrega lo va pagando con cosecha. La báscula sabía que
+// se entregó y Deudas no: la venta contaba, pero nadie podía decir si ya se le pagó todo o si todavía se le debe.
+const llano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+export function entregasPorBajar({ ventas = [], creditos = [], proveedores = [] } = {}) {
+  const buenos = vivos(creditos), ligadas = new Set(buenos.flatMap(c => vivos(c.abonos || []).map(a => a.salidaId)).filter(Boolean)), por = new Map();
+  for (const v of ventas) {
+    if (!v.contraAdelanto || !(v.venta > 0) || ligadas.has(v.salida.id)) continue;
+    const k = llano(v.salida.cliente), x = por.get(k) || { cliente: String(v.salida.cliente || "").trim(), total: 0, salidas: [], cultivos: [] };
+    x.total = sumarDinero(x.total, v.venta); x.salidas.push({ id: v.salida.id, fecha: v.salida.fecha, monto: v.venta, cultivo: v.salida.cultivo || "", kg: n(v.salida.neto) });
+    if (v.salida.cultivo && !x.cultivos.includes(v.salida.cultivo)) x.cultivos.push(v.salida.cultivo); por.set(k, x);
+  }
+  return [...por.entries()].map(([k, x]) => { x.salidas.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const credito = k ? buenos.filter(c => c.estado !== "pagado" && llano(nombreDelProveedor(c, proveedores)) === k).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))[0] || null : null;
+    return { ...x, credito, saldo: credito ? saldoCredito(credito).saldo : null }; });
+}
+// Bajarle a su deuda esas entregas: un abono «con cosecha» por salida. El identificador sale de la salida: si dos teléfonos lo
+// hacen sin señal, queda uno.
+export function bajarDeLaDeuda(credito, entrega, { quien = null } = {}) {
+  const ya = new Set((credito.abonos || []).map(a => a.id)), abonos = [...(credito.abonos || []), ...entrega.salidas.filter(s => !ya.has(`ab-${s.id}`)).map(s => ({ id: `ab-${s.id}`, fecha: s.fecha, tipo: "cosecha", monto: s.monto, salidaId: s.id,
+    nota: `Entregado por báscula: ${s.cultivo || "cosecha"}${s.kg ? `, ${s.kg} kg` : ""}`, ...(quien ? { registradoPor: quien } : {}) }))];
+  return { ...credito, abonos, estado: saldoCredito({ ...credito, abonos }).saldo <= 0 ? "pagado" : "activo" };
+}
+
 // Gastos que se anotan en otra pantalla y ninguna cuenta leía: lo chico que se pagó de la caja de la raya (src/cajaRaya.js) y el
 // flete de un envío a la bodega (Cosechas → Enviar a bodega). Si alguien ya lo había capturado —un gasto o una salida de caja
 // chica por el mismo importe, a tres días o menos— no se cuenta otra vez.

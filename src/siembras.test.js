@@ -41,7 +41,7 @@ test("si_despues_se_sembro_otra_cosa_en_esa_parcela_el_ajo_no_puede_seguir_ahi",
 test("cada_ciclo_de_ajo_tiene_un_solo_nombre_y_dos_de_la_misma_parcela_no_se_llaman_igual", () => {
   const n = (fechaSiembra, fechaCosechaReal, cultivoNombre = "Ajo") => nombreSiembra({ cultivoNombre, fechaSiembra, fechaCosechaReal });
   assert.deepEqual([n("2025-12-29", "2026-04-25"), n("2026-06-29", "2026-11-13"), n("2025-09-01", "2026-06-10")], ["Ajo 2025-2026", "Ajo 2026-2027", "Ajo 2025-2026"]);
-  assert.deepEqual([n("2026-06-13", "2026-09-14", "Maíz amarillo"), nombreSiembra({ cultivoNombre: "Frijol", fechaSiembra: "2026-11-01", fechaCosechaEstimada: "2027-03-01" }), nombreSiembra(null), anioSiembra(null)], ["Maíz amarillo 2026", "Frijol 2027", "—", ""]);
+  assert.deepEqual([n("2026-06-13", "2026-09-14", "Maíz amarillo"), nombreSiembra({ cultivoNombre: "Frijol", fechaSiembra: "2026-11-01", fechaCosechaEstimada: "2027-03-01" }), nombreSiembra(null), anioSiembra(null)], ["Maíz amarillo 2026", "Frijol 2026", "—", ""], "por el año en que se sembró, como los ciclos del rancho");
   assert.equal(nombreSiembra({ cultivoNombre: "Ajo", fechaSiembra: "2026-10-01" }), "Ajo 2026-2027", "sin fecha de cosecha también");
 });
 

@@ -1,0 +1,69 @@
+// TODO POR SU CICLO CON UNA SOLA CUENTA (23 dic): el reporte de una siembra, Finanzas, Reportes y ¿Cómo vamos? dicen lo mismo.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { porCiclo, ciclosDe, analisisDe, reporteSiembra, cicloDeCadaSiembra, renglonesPorSiembra, cuentasDe } from "./porCiclo.js";
+import { recordarUltimo } from "./recordar.js";
+import { ciclosDeParcela } from "./ciclosDelRancho.js";
+import { nuevaSalida } from "./salidas.js";
+
+const act = (id, fecha, tipo, costoMO, mas = {}) => ({ id, fecha, tipo, costoMO, costoMaq: 0, costoInsumos: 0, costoTotal: costoMO, parcelaId: "p1", ...mas });
+const siembra = (id, cultivoNombre, fechaSiembra, fechaCosechaReal, mas = {}) => ({ id, parcelaId: "p1", cultivoNombre, fechaSiembra, fechaCosechaReal, estado: "cosechada", ...mas });
+const parcelas = [{ id: "p1", nombre: "PARCELA UNO", hectareas: 2 }, { id: "p2", nombre: "PARCELA DOS", hectareas: 3 }];
+
+test("el_reporte_de_la_siembra_trae_lo_mismo_que_su_ciclo_tambien_lo_de_despues_de_su_ultima_fecha", () => {
+  // La trilla se pagó dos semanas después de la fecha de cosecha, y un día de chile cayó en las fechas del frijol.
+  const data = { parcelas, siembras: [siembra("f", "Frijol", "2026-06-25", "2026-09-26")], eventos: [],
+    actividadesContables: [act("a", "2026-07-10", "Siembra", 100, { cultivo: "Frijol" }), act("b", "2026-08-10", "Riego", 50), act("c", "2026-10-10", "Trillar", 30, { cultivo: "Frijol" }), act("d", "2026-08-11", "Riego", 7, { cultivo: "Chile" })] };
+  const r = reporteSiembra(data, "f"), c = ciclosDeParcela(ciclosDe(data), "p1").find(x => x.cultivo === "Frijol");
+  assert.equal(r.total, 180); assert.equal(c.costo, 180); assert.equal(r.ciclo.nombre, c.nombre);
+  assert.deepEqual(r.porActividad.map(a => [a.tipo, a.total, a.count]), [["Siembra", 100, 1], ["Riego", 50, 1], ["Trillar", 30, 1]]);
+});
+
+test("dos_siembras_del_mismo_ciclo_en_una_parcela_suman_exacto_lo_del_ciclo", () => {
+  // Dos variedades a la vez (1 y 2 hectáreas): lo que no dice de cuál es se reparte por superficie, al centavo; lo que la nombra, entero.
+  const data = { parcelas, siembras: [siembra("x", "Maíz", "2026-05-01", "2026-10-01", { superficie: 1, variedadNombre: "UNO" }), siembra("y", "Maíz", "2026-05-01", "2026-10-01", { superficie: 2, variedadNombre: "DOS" })], eventos: [],
+    actividadesContables: [act("a", "2026-06-01", "Riego", 100, { cultivo: "Maíz", costoInsumos: 0.01, costoTotal: 100.01 }), act("b", "2026-06-02", "Siembra", 10, { cultivo: "Maíz", siembraId: "x" }), act("c", "2026-10-20", "Desgranar", 9, { cultivo: "Maíz" })],
+    ingresosContables: [{ id: "v", fecha: "2026-11-01", monto: 90, cultivo: "Maíz", parcelaId: "p1" }] };
+  const x = reporteSiembra(data, "x"), y = reporteSiembra(data, "y"), c = ciclosDe(data).ciclos[0];
+  assert.equal(Math.round((x.total + y.total) * 100), Math.round(c.costo * 100)); assert.equal(c.costo, 119.01); assert.equal(x.ingresoTotal + y.ingresoTotal, 90);
+  assert.equal(x.costoRepartido > 0 && y.costoRepartido > x.costoRepartido, true); assert.equal(x.porActividad.find(a => a.tipo === "Siembra").total, 10); assert.equal(y.porActividad.find(a => a.tipo === "Siembra"), undefined);
+});
+
+test("cada_siembra_es_de_un_ciclo_el_ajo_por_su_temporada_y_lo_demas_por_lo_que_se_trabajo", () => {
+  const ciclo = (clave, nombre) => ({ clave, nombre }), r = (fecha, cultivo, c, monto = 10, parcelaId = "p1") => ({ tipo: "costo", fecha, cultivo, ciclo: c, monto, parcelaId });
+  const m25 = ciclo("Maíz|2025", "Maíz 2025"), m26 = ciclo("Maíz|2026", "Maíz 2026");
+  const de = cicloDeCadaSiembra([r("2025-12-01", "Maíz", m25), r("2026-01-10", "Maíz", m25, 40), r("2026-06-01", "Maíz", m26), r("2026-07-01", "Frijol", ciclo("Frijol|2026", "Frijol 2026"), 5, "p2")],
+    [siembra("v", "Maíz", "2025-11-20", "2026-01-15"), siembra("n", "Maíz", "2026-05-20", "2026-09-01"), siembra("aj", "Ajo", "2026-09-20", "", { fechaCosechaEstimada: "2027-07-31", estado: "activa" }), siembra("f", "Frijol", "2026-06-20", "2026-09-20"), siembra("nada", "Calabaza", "2026-06-20", "2026-09-20")]);
+  assert.deepEqual(["v", "n", "aj", "f", "nada"].map(k => de.get(k)?.nombre), ["Maíz 2025", "Maíz 2026", "Ajo 2026-2027", "Frijol 2026", undefined], "la que no tiene nada en su parcela, por lo del rancho; la que no tiene nada, sin ciclo");
+});
+
+test("los_kilos_de_la_bascula_llegan_a_su_ciclo_y_a_la_siembra_si_no_se_registro_cosecha", () => {
+  // En Para decidir el chile salía con cero kilos teniendo ya diez salidas por báscula: sin los costos no se sabía su temporada.
+  const e = nuevaSalida({ fecha: "2026-09-10", cuando: "2026-09-10T18:00:00Z", azar: "a1", quien: { id: "u1", nombre: "ADMIN DE PRUEBA" }, datos: { cultivo: "Chile", parcelaId: "p1", cliente: "Cliente inventado", pesadas: [{ bruto: 1500, tara: 1000, ticket: "x" }], categorias: [{ categoria: "Primera", kg: 500, precioKg: 90 }] } });
+  assert.ok(e.ok, e.dice);
+  const data = { parcelas, siembras: [siembra("ch", "Chile", "2026-04-01", "2026-09-30", { superficie: 2 })], eventos: [e.evento], actividadesContables: [act("a", "2026-05-01", "Plantar", 1000, { cultivo: "Chile" })], cosechas: [] };
+  const c = analisisDe(data, { hoy: "2026-12-01" }).ciclos.find(x => x.cultivo === "Chile"), r = reporteSiembra(data, "ch");
+  assert.deepEqual([c.kg, c.kgHa, c.costoKg], [500, 250, 2]); assert.deepEqual([r.cosechaTotal, r.porBascula, r.rendimientoHa, r.costoPorUnidad], [500, true, 250, 2]);
+  const con = reporteSiembra({ ...data, cosechas: [{ parcelaId: "p1", unidad: "kg", registros: [{ fecha: "2026-09-10", cantidad: 480, siembraId: "ch" }] }] }, "ch");
+  assert.deepEqual([con.cosechaTotal, con.porBascula], [480, false], "lo registrado manda y nunca se suman los dos");
+});
+
+test("en_descanso_no_es_un_cultivo_y_el_cultivo_anotado_solo_cuenta_si_no_hay_siembras", () => {
+  const data = { parcelas: [{ id: "p1", nombre: "UNO", cultivo: "En descanso" }, { id: "p2", nombre: "DOS", cultivo: "Alfalfa" }], siembras: [], eventos: [], actividadesContables: [act("a", "2026-12-01", "Riego", 5), act("b", "2026-12-01", "Riego", 6, { parcelaId: "p2" })] };
+  const R = ciclosDe(data); assert.deepEqual(R.ciclos.map(c => c.cultivo), ["Alfalfa"]); assert.equal(R.sinCultivo.costo, 5); assert.deepEqual(R.fijas.map(p => p.id), ["p2"]); assert.ok(R.cuadra);
+});
+
+test("la_cuenta_se_hace_una_vez_por_juego_de_datos_y_otra_en_cuanto_algo_cambia", () => {
+  let n = 0; const f = recordarUltimo((x) => [x.a, x.b], () => ++n), a = [], b = [];
+  assert.equal(f({ a, b }), 1); assert.equal(f({ a, b, otra: 1 }), 1); assert.equal(f({ a: [], b }), 2);
+  const data = { parcelas, siembras: [], eventos: [], actividadesContables: [act("a", "2026-12-01", "Riego", 5, { cultivo: "Ajo" })] }, uno = porCiclo(data);
+  assert.equal(porCiclo({ ...data, tema: "oscuro" }), uno); assert.notEqual(porCiclo({ ...data, actividadesContables: [...data.actividadesContables, act("b", "2026-12-02", "Riego", 5, { cultivo: "Ajo" })] }), uno);
+  assert.equal(porCiclo({ ...data, actividadesContables: [...data.actividadesContables, act("b", "2026-12-02", "Riego", 5, { cultivo: "Ajo" })] }).renglones.length, 2);
+});
+
+test("una_siembra_cancelada_no_se_lleva_nada_y_cuentas_separa_gasto_de_mano_de_obra", () => {
+  const s = [siembra("c", "Ajo", "2026-09-01", "2026-12-01", { estado: "cancelada" }), siembra("v", "Ajo", "2026-09-01", "", { estado: "activa" })];
+  const data = { parcelas, siembras: s, eventos: [], actividadesContables: [act("a", "2026-10-01", "Riego", 5, { cultivo: "Ajo" })], egresos: [{ id: "g", fecha: "2026-10-02", concepto: "RENTA DE BOMBA", monto: 12.5, parcelaId: "p1", categoria: "riego" }] };
+  assert.equal(reporteSiembra(data, "c").total, 0); const r = reporteSiembra(data, "v"); assert.deepEqual([r.total, r.mo, r.gastos, r.trabajos], [17.5, 5, 12.5, 2]);
+  assert.equal(reporteSiembra(data, "no-existe"), null); assert.equal(renglonesPorSiembra([], []).size, 0); assert.equal(cuentasDe([]).total, 0);
+});

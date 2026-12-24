@@ -11,7 +11,7 @@ import PanelOperacion from "./PanelOperacion.jsx";
 import { loQuePaso, cabezaDeParcela, cuantosPorClase, CLASES } from "../laParcela.js";
 import { AvisoReentrada } from "../piezas.jsx";
 import { fmt } from "../calculos";
-import { today, nombreSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal, LoQueFaltaDeLasParcelas, CiclosDelRancho } from "../piezas.jsx";
+import { today, nombreSiembra, nombreDeSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal, LoQueFaltaDeLasParcelas, CiclosDelRancho } from "../piezas.jsx";
 
 /* ════════════ PANEL DE ESTADO DE PARCELAS — ADMIN ════════════ */
 /* Vista visual del avance de cada parcela: etapa fenológica, progreso
@@ -60,7 +60,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
         </div>
         <div className="section-pad">
           <div className="card" aria-label="La parcela">
-            <div className="font-syne font-bold" style={{ fontSize: 17 }}>{pr?.si && String(nombreSiembra(pr.si)).includes(cab.cultivo || "\u0000") ? nombreSiembra(pr.si) : `${cab.cultivo || "Sin cultivo dicho"}${pr?.si ? ` · ${nombreSiembra(pr.si)}` : ""}`}</div>
+            <div className="font-syne font-bold" style={{ fontSize: 17 }}>{pr?.si && nombreDeSiembra(data, pr.si).includes(cab.cultivo || "\u0000") ? nombreDeSiembra(data, pr.si) : `${cab.cultivo || "Sin cultivo dicho"}${pr?.si ? ` · ${nombreDeSiembra(data, pr.si)}` : ""}`}</div>
             <div className="text-xs text-muted" style={{ marginTop: 4 }}>
               {[cab.rancho, pr ? `Día ${pr.diasTranscurridos} del ciclo` : "", cab.hectareas != null ? `${fmtN(cab.hectareas)} ha` : "sin hectáreas", cab.siembra?.fechaSiembra ? `Sembrado ${cab.siembra.fechaSiembra}` : ""].filter(Boolean).join(" · ")}
             </div>
@@ -256,7 +256,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
                   {p.foto ? <Foto src={p.foto} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: "cover" }} /> : <span style={{ fontSize: 26 }}>{pr.cultivo?.emoji || p.emoji}</span>}
                   <div>
                     <div className="font-bold">{p.nombre}</div>
-                    <div className="text-xs text-muted">{nombreSiembra(si)} · {ea?.etapa || "—"}</div>
+                    <div className="text-xs text-muted">{nombreDeSiembra(data, si)} · {ea?.etapa || "—"}</div>
                   </div>
                 </div>
                 <div style={{ textAlign: "right" }}>

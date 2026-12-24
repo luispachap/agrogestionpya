@@ -1,7 +1,7 @@
 // El cultivo de una parcela depende de la fecha: lo que el Excel de rayas no podía hacer.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cultivoEn, partesDe, parteDe, historialDeParcela, siembrasEn } from "./ciclos.js";
+import { cultivoEn, partesDe, parteDe, siembrasEn } from "./ciclos.js";
 
 const S = [
   { id: "s1", parcelaId: "p1", cultivoNombre: "Ajo", fechaSiembra: "2024-10-01", fechaCosechaReal: "2025-05-20", estado: "finalizada" },
@@ -32,14 +32,6 @@ test("dos_ciclos_a_la_vez_reparten_el_costo_y_no_lo_duplican", () => {
   assert.deepEqual(partesDe({ parcelaId: "p2", fecha: "2025-04-01" }, S).map(p => [p.siembra.id, p.parte]), [["s3", 0.75], ["s4", 0.25]]);
   assert.equal(parteDe({ parcelaId: "p2", fecha: "2025-03-05" }, "s3", S), 1, "antes de que empezara el otro, todo es del primero");
   assert.equal(parteDe({ parcelaId: "p2", fecha: "2025-04-01", siembraId: "s4" }, "s4", S), 1, "si la persona dijo de cuál ciclo es, se respeta");
-});
-
-test("el_historial_de_una_parcela_ensena_sus_ciclos_sus_huecos_y_sus_traslapes", () => {
-  const h = historialDeParcela(S, "p1");
-  assert.deepEqual(h.ciclos.map(c => [c.cultivo, c.ini, c.fin]), [["Ajo", "2024-10-01", "2025-05-20"], ["Maíz", "2025-06-10", "2025-11-30"]]);
-  assert.deepEqual(h.huecos, [{ desde: "2025-05-20", hasta: "2025-06-10" }]); assert.deepEqual(h.traslapes, []);
-  const t = historialDeParcela(S, "p2"); assert.equal(t.traslapes.length, 1); assert.equal(t.traslapes[0].otroCultivo, false);
-  assert.deepEqual(historialDeParcela(S, "p3").ciclos, [], "el ciclo cancelado no es historial");
 });
 
 import { cosechaPorTemporada as cosechaPorTemporada_t } from "./ciclos.js";
