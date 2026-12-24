@@ -11,6 +11,7 @@
 // ============================================================
 
 import { objetoAFila, filaAObjeto } from "./filas.js";
+import { leerPorPaginas } from "./paginas.js";
 import { subirRegistro } from "./subir.js";
 import { supabase, supabaseListo } from "./supabase";
 
@@ -60,15 +61,11 @@ const TOPE_LECTURA = {
 
 export async function leerColeccion(tabla) {
   if (!supabaseListo) throw new Error("Supabase no está configurado");
-  let consulta = supabase.from(tabla).select("*");
+  // Con tope, sólo los más recientes (la tabla tiene columna "actualizado"). Por partes: la base da mil por pedido (src/paginas.js).
   const tope = TOPE_LECTURA[tabla];
-  if (tope) {
-    // Solo los más recientes (la tabla tiene columna "actualizado")
-    consulta = consulta.order("actualizado", { ascending: false }).limit(tope);
-  }
-  const { data, error } = await consulta;
-  if (error) throw error;
-  return (data || []).map(filaAObjeto);
+  const { filas, hay } = await leerPorPaginas((desde, hasta) => { const q = supabase.from(tabla).select("*", { count: "exact" }); return (tope ? q.order("actualizado", { ascending: false }).order("id", { ascending: true }) : q.order("id", { ascending: true })).range(desde, hasta); }, { tope });
+  const l = filas.map(filaAObjeto); if (hay > l.length) Object.defineProperty(l, "_hay", { value: hay, enumerable: false });
+  return l;
 }
 
 // ------------------------------------------------------------
@@ -94,10 +91,8 @@ export async function leerTodo() {
     try {
       const filas = await leerColeccion(t);
       resultado[t] = filas;
-      // Si vinieron exactamente las del tope, es que hay más historial allá
-      // que no se bajó. Los reportes de esa tabla están viendo una parte.
-      const tope = TOPE_LECTURA[t];
-      if (tope && filas.length >= tope) topes.push({ tabla: t, tope });
+      // Si en la base hay más de los que se bajaron, los reportes de esa tabla están viendo una parte: se dice.
+      if (filas._hay) topes.push({ tabla: t, tope: filas.length, hay: filas._hay });
     } catch (e) {
       console.warn(`No se pudo leer ${t}:`, e.message);
       resultado[t] = [];

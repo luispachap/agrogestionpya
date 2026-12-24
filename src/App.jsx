@@ -1370,7 +1370,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
         {avisosLectura.fallas.length === 0 && avisosLectura.topes.length > 0 && (
           <div className="sync-bar" style={{ background: "rgba(230,160,40,.12)", color: "var(--gold)", cursor: "pointer" }}
                onClick={() => avisar(
-                 `Estas tablas traen sólo los registros más recientes, porque ya llegaron a su tope de lectura:\n\n${avisosLectura.topes.map(t => `• ${t.tabla} — se bajaron ${t.tope}`).join("\n")}\n\nHay más historial en la nube que no está en este aparato. Los reportes que abarquen fechas viejas no lo incluyen.`
+                 `Estas tablas traen sólo los registros más recientes, porque ya llegaron a su tope de lectura:\n\n${avisosLectura.topes.map(t => `• ${t.tabla} — se bajaron ${t.tope}${t.hay ? ` de ${t.hay}` : ""}`).join("\n")}\n\nHay más historial en la nube que no está en este aparato. Los reportes que abarquen fechas viejas no lo incluyen.`
                )}>
             <span><Ic e="⚠️" /></span>
             <span>{avisosLectura.topes.length} tabla(s) llegaron al tope — hay historial que no se bajó</span>

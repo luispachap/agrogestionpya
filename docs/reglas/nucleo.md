@@ -183,6 +183,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   hecho nuevo y las dos contaban: el precio de una salida puesto en dos teléfonos sin señal vendía el doble. Se junta por la RAÍZ de la
   cadena (el hecho original), no por el último eslabón: corregir dos veces en uno y una en el otro también deja uno solo; si la última
   palabra fue cancelarlo, queda cancelado; y una corrección que la base no autorizó no esconde a la buena.
+- **LA BASE ENTREGA MIL RENGLONES POR PEDIDO, Y NO DICE QUE FALTARON (`src/paginas.js`, 24 dic).** Se pedían 2,500 gastos y llegaban mil: con un
+  año de facturas adentro, el teléfono habría sacado las cuentas con una parte, igual de verdes. Toda tabla se baja por partes hasta tener
+  las que la base dice que hay, o hasta su tope (`TOPE_LECTURA`); si quedaron más allá, la banda de arriba dice cuántas de cuántas. Una tabla
+  chica sigue costando un solo pedido.
 - **Lo de otros aparatos se vuelve a bajar** cada 5 min con la app a la vista y al regresar a ella (`tocaBajar`), no sólo
   al entrar. Los eventos siguen cada 2 min.
 - **El trabajador de servicio sólo guarda de fuera lo que NO cambia** (`EXTERNOS_QUE_NO_CAMBIAN`: letras, la librería del mapa
