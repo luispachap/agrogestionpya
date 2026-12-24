@@ -110,3 +110,10 @@ test("el_costo_completo_trae_lo_indirecto_de_la_preparacion_y_de_la_cola_y_no_lo
   const m = reporteSiembra(data, "m").completo, a = reporteSiembra(data, "a").completo;
   assert.deepEqual([m.indirecto, a.indirecto], [104, 604], "el 3 de septiembre se levantaba el maíz y se preparaba el ajo: va a medias; lo de febrero no es de ninguna");
 });
+
+// 24 dic: un riego en una parcela con 4 ha de ajo y 1 de chile iba a la mitad en los ciclos y por superficie en las pólizas y al capturarlo.
+test("lo_que_toca_a_dos_cultivos_se_reparte_por_su_superficie_y_si_no_se_sabe_a_partes_iguales", () => {
+  const con = (h1, h2) => { const data = { parcelas, eventos: [], siembras: [siembra("a", "Ajo", "2026-09-01", "", { estado: "activa", superficie: h1 }), siembra("c", "Chile", "2026-03-01", "", { estado: "activa", superficie: h2 })],
+    actividadesContables: [act("s", "2026-03-01", "Siembra", 1, { cultivo: "Chile" }), act("r", "2026-10-06", "Riego", 1000)] }, C = ciclosDe(data).ciclos; assert.equal(ciclosDe(data).costo, 1001); return ["Ajo", "Chile"].map(n => C.find(c => c.cultivo === n).costo); };
+  assert.deepEqual(con(4, 1), [800, 201]); assert.deepEqual(con(0, 0), [500, 501]); assert.deepEqual(con(4, 0), [500, 501]);
+});

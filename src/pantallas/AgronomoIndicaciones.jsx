@@ -283,7 +283,7 @@ function CompletarIndicacionModal({ tarea, data, add, upd, setInv, session, onCl
           <input type="date" className="inp" value={fecha} onChange={e => setFecha(e.target.value)} max={today()} />
         </div>
         <div className="form-group">
-          <label className="form-label">Horas trabajadas (opcional)</label>
+          <label className="form-label">Horas trabajadas (opcional): sin ellas, este trabajo no le cuenta el día</label>
           <input type="number" step="0.25" className="inp" placeholder="Ej: 3" value={horas} onChange={e => setHoras(e.target.value)} />
         </div>
         {tieneInsumo && insumo && (

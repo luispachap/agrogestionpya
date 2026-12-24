@@ -48,7 +48,7 @@ export function estadoDeCompra(compra, recibidas = []) {
 // Todas las compras aprobadas, partidas en lo que cada una es. `enRango(fecha)` opcional.
 export function repartoDeCompras(compras = [], recibidas = [], enRango = () => true) {
   const lista = compras.filter(c => c.estado === "aprobada" && enRango(c.fecha)).map(c => ({ compra: c, ...estadoDeCompra(c, recibidas) }));
-  return { lista, pagado: sumarDinero(lista.map(x => n(x.compra.monto))), gasto: sumarDinero(lista.map(x => x.gasto || 0)), inventario: sumarDinero(lista.map(x => x.inventario)), porValuar: sumarDinero(lista.map(x => x.porValuar)),
+  return { lista, pagado: sumarDinero(lista.map(x => n(x.compra.monto))), gasto: sumarDinero(lista.map(x => x.gasto || 0)), gastoDeParcelas: sumarDinero(lista.filter(x => x.compra.parcelaId).map(x => x.gasto || 0)), inventario: sumarDinero(lista.map(x => x.inventario)), porValuar: sumarDinero(lista.map(x => x.porValuar)),
     porRecibir: lista.filter(x => x.estado === "por_recibir"), sinValuar: lista.filter(x => x.estado === "por_valuar") };
 }
 

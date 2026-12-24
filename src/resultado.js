@@ -117,7 +117,7 @@ export function resultadoDelRancho({ ingresos = [], egresos = [], entradas_inv =
     // Lo aplicado con producto del almacén también es un insumo consumido: salía revuelto con los «gastos capturados».
     { clave: "insumos", nombre: "Insumos consumidos", monto: sumarDinero(S(actividades.map(a => n(a.costoInsumos))), S(aplicados.map(e => n(e.monto)))), nota: "en actividades y en aplicaciones; cuentan cuando se usan, no cuando se compran" },
     // Un gasto capturado CON parcela (o que dice de qué cultivo es) es costo de producción: antes salía revuelto con los gastos generales.
-    { clave: "gastos_parcela", nombre: "Gastos capturados a una parcela o a un cultivo", monto: S(gastos.filter(e => suDueno(e) && !esConsumoDeAlmacen(e)).map(e => n(e.monto))), nota: "refacciones, servicios, fletes, lo comprado directo: lo que se capturó diciendo para qué parcela o para qué cultivo fue" },
+    { clave: "gastos_parcela", nombre: "Gastos capturados a una parcela o a un cultivo", monto: sumarDinero(S(gastos.filter(e => suDueno(e) && !esConsumoDeAlmacen(e)).map(e => n(e.monto))), n(compras?.gastoDeParcelas)), nota: "refacciones, servicios, fletes, lo comprado directo: lo que se capturó diciendo para qué parcela o para qué cultivo fue" },
     { clave: "insumos_directos", nombre: "Insumos comprados y usados directo en producción", monto: S(directos.map(e => n(e.monto))), nota: "no pasaron por el almacén y no dicen parcela" },
     { clave: "ajustes_insumos", nombre: "Ajustes de valuación de insumos", monto: n(almacen.ajustesValuacion), nota: "consumos en parcelas cuyo costo se supo o cambió después; el original no se toca. Los de un vehículo van en la cuenta de ese vehículo" },
     { clave: "maq_cuota", nombre: "Maquinaria: aplicado por cuota por hora", monto: S(actividades.map(a => n(a.costoMaq))) },
@@ -131,7 +131,7 @@ export function resultadoDelRancho({ ingresos = [], egresos = [], entradas_inv =
     { clave: "socios", nombre: "Sueldos de los socios", monto: deFuente("socios"), nota: "cuentan cada semana, se paguen o no" },
     { clave: "caja_raya", nombre: "Gastos chicos de la caja de la raya", monto: S(gastos.filter(e => !e.parcelaId && e._de === "caja_raya").map(e => n(e.monto))), nota: "lo que se pagó de esa caja y no es la raya: gas, grúas, refacciones, lonches" },
     { clave: "gastos", nombre: "Gastos generales capturados", monto: S(gastos.filter(e => !suDueno(e) && e._de !== "caja_raya").map(e => n(e.monto))), nota: "los que no dicen parcela ni cultivo; sin las compras para el almacén, los insumos por clasificar ni los gastos de vehículos" },
-    { clave: "compras", nombre: "Compras del personal que no son mercancía", monto: n(compras?.gasto) },
+    { clave: "compras", nombre: "Compras del personal que no son mercancía", monto: sumarDinero(n(compras?.gasto), -n(compras?.gastoDeParcelas)), nota: "las que no dicen para qué parcela fueron" },
     { clave: "consumo_general", nombre: "Insumos de uso general del rancho", monto: n(almacen.consumoGeneral) },
     { clave: "ajustes_generales", nombre: "Ajustes de valuación de insumos de uso general", monto: n(almacen.ajustesGenerales) },
     { clave: "mermas", nombre: "Mermas y faltantes del almacén", monto: n(almacen.mermas) },

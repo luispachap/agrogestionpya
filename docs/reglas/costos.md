@@ -389,6 +389,28 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   su cuenta (`cuentaPrestaciones`; vacía, a mano de obra), los bonos y lo de los socios a mano de obra. Falta: las prestaciones que se
   generan no van como provisión.
 - **EL TRABAJO GENERAL** va en los gastos generales del cierre y dentro de la nómina en Resultados: el total es el mismo, y el cierre lo dice.
+- **LO QUE ES EL MISMO HECHO SE CORRIGE Y SE CANCELA EN TODAS SUS PANTALLAS (`src/suOtraMitad.js`; 24 dic).** App.jsx sólo pregunta el motivo: lo
+  que se guarda, se anota en la bitácora y se avisa lo dicen `cancelarConLoSuyo` y `reactivarConLoSuyo` (sin pantalla, con sus pruebas).
+  - Van juntos, desde cualquiera de los dos: lo fiado y su deuda; la venta de un pago con cosecha y su abono; el cobro de un embarque, su
+    venta y su abono (cancelar la venta dejaba la deuda bajada y el embarque «cobrado»); la caja chica y el gasto que dejó.
+  - Se cancelan EN SU PANTALLA (`dondeSeCancela`): el costo de una aplicación, en Aplicaciones, que además regresa el producto; un gasto de
+    caja chica, en Caja chica.
+  - Lo que no se puede saber se AVISA (`loQueSeQuedaEnElAlmacen`): cancelar el gasto de una compra no dice si la mercancía llegó.
+  - Corregir una entrada en Movimientos corrige la existencia y el promedio (`corregirEntrada`), y quitarla la baja (`quitarEntrada`): sólo
+    cambiaba el dinero. Quien guarda una entrada le pone su movimiento (`_evento`, lo devuelve `setInv`) y su gasto (`egresoId`).
+  - Corregir un trabajo NO le vuelve a poner precio (`actividadCorregida`): cambiarle la nota lo recosteaba con la cuota de hoy.
+- **LO QUE REGRESA AL ALMACÉN NO SE COMPRÓ OTRA VEZ** (`esRegreso`, `almacen.js`): cancelar una aplicación sacaba del flujo lo que valía su
+  producto. Y lo aplicado con producto del almacén no lo pone un socio de su bolsa (Socios y bolsas).
+- **UN ABONO DICE CON QUÉ SE PAGÓ (`opsDeAbono`, `<FormaDeAbono>`: la misma en Deudas y en Proveedores).** Con cosecha no sale dinero y deja su
+  venta. En Deudas no se preguntaba y a lo que se paga con cosecha le salía dinero que nadie pagó. Lo que salió por báscula no va ahí: se
+  baja con «Bajárselo a su deuda».
+- **LO DEL MES EN CURSO CUENTA A HOY (`capDeHoy`, `indirectos.js`).** La diferencia de una máquina y el bono del mes se apuntan al último día: si
+  todavía no llega, «este año» no los traía y «todo» sí. Y una compra del personal que dice su parcela es costo de esa parcela en
+  Resultados, igual que en el cierre (`gastoDeParcelas`).
+- **LA COSECHA VALE LO QUE EL CLIENTE PAGÓ:** si liquidó una salida por otro total, ése (`analisisDe`), en Finanzas, en Para decidir y en el mapa.
+- **LO QUE SALIÓ POR BÁSCULA YA NO ESTÁ DISPONIBLE (`inventarioDeCosecha`, `ciclos.js`).** Cosechas decía «vendido 0». En cajas no se resta: se dice
+  cuántos kilos salieron. Si salió más de lo anotado, falta anotar cosecha (`porAnotar`); nunca un disponible negativo. El rendimiento y el
+  costo por kilo son de la última temporada, y el costo es el del reporte de esa siembra.
 - **«ELIMINAR MOVIMIENTO»** quita el registro que enseña (`quitarMovimiento`: por `mov.reg`, que es lo que trae la lista) y cancela SÓLO la cosecha
   que nació de ese trabajo. Buscaba por un identificador que no existía: no borraba nada y cancelaba las cosechas anotadas a mano.
 - **Lo que puede ser el mismo dinero dos veces se DICE** (`ingresosQuizaDobles`, `gastosDeOtrasPantallas`): no se quita solo. La
@@ -405,4 +427,8 @@ siembra trae exactamente lo que su ciclo dice en Finanzas. Reglas: el ajo se nom
 demás por el año en que se siembra; la siembra que alguien DIJO en el Calendario abre la temporada de ese cultivo en esa parcela, la
 que nació de la raya no (`naceDeLaRaya`: su fecha es el primer día que se trabajó, no el de siembra; por eso tampoco se dice «día 133»
 de ella); una venta de ajo de agosto a abril es del que ya se cosechó. Lo que pesó la báscula y lo anotado en Cosechas son dos
-medidas de lo mismo: nunca se suman.
+medidas de lo mismo: nunca se suman. Los insumos comprados para producción que no dicen parcela ni cultivo van en su apartado de «lo que no es
+de ningún ciclo» (24 dic: los ciclos no sumaban el costo directo de Resultados y no lo decían). Lo que toca a dos cultivos en la misma parcela se
+reparte por su superficie, igual que al capturarlo y en las pólizas. La ficha del mapa suma lo del ciclo
+(`porSiembra`), no lo que cayó en sus fechas. El costo completo trae lo indirecto de los días en que se preparó o se levantó; si ese día se
+trabajaba para dos, a medias.

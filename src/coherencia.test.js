@@ -12,7 +12,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { normalizeData } from "./normalizar.js";
 import { INITIAL } from "./inicial.js";
 import { nuevoEvento, corregirEvento } from "./eventos.js";
-import { resultadoDe, costoDe, ingresosDe, flujoDe, dineroDe, vendidoDe, gastadoDe, cifrasDelInicio } from "./cuentas.js";
+import { resultadoDe, costoDe, ingresosDe, flujoDe, dineroDe, vendidoDe, gastadoDe, cifrasDelInicio, empiezanLosRegistros } from "./cuentas.js";
 import { listaDeMovimientos, totalesDe, filtrarMovimientos, quitarMovimiento } from "./listaDeMovimientos.js";
 import { registrosDe } from "./ciclosDelRancho.js";
 import { ciclosDe, analisisDe, porCiclo, reporteSiembra } from "./porCiclo.js";
@@ -512,4 +512,20 @@ test("un_trabajo_rechazado_o_por_aprobar_se_ve_en_movimientos_y_no_suma", () => 
   const x = (id, monto, estado) => ({ id, fecha: D, parcelaId: "p1", tipo: "Deshierbe", registradoPor: { tipo: "externo", id: "x9" }, modalidadPago: "jornal", costoMO: monto, costoTotal: monto, estado });
   const d = armar({ actividades: [x("z1", 350, "aprobado"), x("z2", 350, "pendiente_aprobacion"), x("z3", 500, "rechazado")] }), l = listaDeMovimientos({ dinero: dineroDe(d).movs, data: d }), t = totalesDe(l), de = (id) => l.find(f => f.key === `actividades:${id}`);
   assert.equal(t.sinMover, resultadoDe(d).egresos); assert.match(de("z2").noEs, /por aprobar: todavía no cuenta/); assert.match(de("z3").noEs, /se rechazó: no cuenta/); assert.equal(de("z3").cancelado, true); assert.equal(de("z1").noCuenta, undefined);
+});
+
+// 24 dic: una compra del personal que dice su parcela era costo directo en el cierre y en su ciclo, y gasto general en Resultados.
+test("la_compra_del_personal_que_dice_su_parcela_es_costo_de_esa_parcela_en_todas_las_cuentas", () => {
+  const c = (id, monto, parcelaId) => ({ id, fecha: D, descripcion: "Mecate", estado: "aprobada", monto, parcelaId }), d = armar({ compras: [c("c1", 150, "p1"), c("c2", 40, "")] }), r = resultadoDe(d), de = (k) => r.lineas.find(l => l.clave === k).monto;
+  assert.deepEqual([de("gastos_parcela"), de("compras")], [150, 40]); assert.equal(ciclosDe(d).costo, r.costos, "los ciclos traen todo el costo de producción directo"); medir(d);
+});
+
+// 24 dic: la diferencia de una máquina y el bono del mes se apuntaban al día 31, que todavía no llega: «este año» decía $16,900 y «todo» $45,300.
+import { capDeHoy } from "./indirectos.js";
+test("lo_de_este_mes_no_se_apunta_a_un_dia_que_todavia_no_llega", () => {
+  const p = (fecha) => ({ fuente: "bonos", fecha, monto: 5 }), r = capDeHoy({ partes: [p("2026-12-31"), p("2026-12-10"), p("2027-01-31")], pendientes: [p("2026-12-31")], noProduccion: [], repartido: 15, pendiente: 5, fuera: 0 }, "2026-12-24");
+  assert.deepEqual([r.partes.map(x => x.fecha), r.pendientes[0].fecha, r.repartido], [["2026-12-24", "2026-12-10", "2027-01-31"], "2026-12-24", 15], "lo del mes que entra se queda en su mes");
+});
+test("un_gasto_cancelado_no_dice_desde_cuando_hay_registros", () => {
+  const d = armar({ egresos: [{ id: "e", fecha: "2025-11-05", concepto: "Repetido", monto: 5, categoria: "otro", cancelado: true }], ingresos: [{ id: "g", fecha: "2025-10-05", concepto: "x", monto: 5, cancelado: true }] }); assert.equal(empiezanLosRegistros(d), "2026-11-02");
 });

@@ -190,6 +190,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - El horómetro y el diésel ya se capturaban
 - LA COHERENCIA: CADA HECHO CUENTA EN TODOS LADOS Y UNA SOLA VEZ (`src/dineroMovido.js`, `src/cuentas.js`, `src/coherencia.test.js`)
 - LO QUE SE DEBE Y LO FIADO (`src/deudas.js`): qué dieron no es cómo se paga; lo fiado no sale del flujo dos veces
+- LO QUE ES EL MISMO HECHO SE CORRIGE Y SE CANCELA EN TODAS SUS PANTALLAS (`src/suOtraMitad.js`); un abono dice con qué se pagó
 - LO QUE FALTA COBRAR (`loQueFaltaCobrar`), LAS CIFRAS DEL INICIO (`cifrasDelInicio`) Y LOS MISMOS DÍAS DEL AÑO PASADO (`mismosDias`): una sola cuenta
 - UN SOLO MOTOR POR CICLO: `src/porCiclo.js`
 - `src/bodegaYRancho.js`: lo que la bodega le tomó, le entregó y le debe al rancho

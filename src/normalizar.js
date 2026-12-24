@@ -12,7 +12,7 @@ import { catalogoDeClaves, ligasDeParcelas } from "./claves.js";
 import { costoDeCuadrillas, actividadesDeCuadrillas, unaSolaFuente } from "./eventuales.js";
 import { ajustesDeValuacion, estadoDelAlmacen, actividadesDeAlmacen, salidasParaPrediccion, conExistenciaReal } from "./movimientos.js";
 import { vehiculosPorMes, fuenteVehiculos, consumosConAjustes } from "./vehiculos.js";
-import { juntarFuentes } from "./indirectos.js";
+import { juntarFuentes, capDeHoy } from "./indirectos.js";
 import { ausenciasDe, saldosDePrestamos, T_ABONO } from "./pagos.js";
 import { baseDePersonas, pagadoSinActividad, fuentePersonal, fuentePrestaciones, fuenteBajas, fuenteBonos, fuenteSocios } from "./personal.js";
 import { renglonesDeSocios } from "./cuentaSocios.js";
@@ -242,14 +242,14 @@ export function normalizeData(d) {
       baja: __bajas.get(p.id) || null, pagosBaja: __bajas.has(p.id) ? pagosDeBaja(__evBaja, __bajas.get(p.id).id) : [],
       vacacionesTomadas: __vac.filter(e => e.datos.trabajadorId === p.id).map(e => ({ fecha: e.fecha, monto: sueldoVigente(p, e.fecha).sueldo }))
         .concat((fix.costoRaya?.vacaciones || []).filter(v => v.trabajadorId === p.id).map(v => ({ fecha: v.fecha, monto: v.monto, deLaRaya: true }))) }), tipo: p._tipo })) };
-  fix.indirectos = juntarFuentes([fuenteVehiculos(fix.repartosVehiculos),
+  fix.indirectos = capDeHoy(juntarFuentes([fuenteVehiculos(fix.repartosVehiculos),
     fuentePersonal({ items: fix.personalIndirecto.items, base: __base, politica: (c) => __regla[c] || "pendiente" }),
     fuentePrestaciones({ renglones: renglonesAlCosto(fix.prestaciones.cuentas), base: __base, politica: __regla.prestaciones }),
     fuenteBajas({ renglones: renglonesDeBajas(__evBaja), base: __base, politica: ajusteVigente(fix.eventos, "ind_bajas").valor }),
     // Bonos e incentivos: cada uno con el tratamiento de costo que se le dio al otorgarlo.
     fuenteBonos({ renglones: renglonesDeBonos(fix.eventos), base: __base }),
     // Los sueldos de los socios: gasto general de administración (Luis, 10 dic). Sólo llegan a quien la base deja verlos.
-    fuenteSocios({ renglones: renglonesDeSocios(fix.eventos, __hoy), base: __base })]);
+    fuenteSocios({ renglones: renglonesDeSocios(fix.eventos, __hoy), base: __base })]), __hoy);
   fix.bonos = bonosDe(fix.eventos);
   // Quien ya tiene una baja registrada deja de salir como activo. No se escribe en su ficha: sale del evento.
   const __conBaja = (l) => (l || []).map(t => (__bajas.has(t.id) ? { ...t, activo: false, fechaBaja: __bajas.get(t.id).datos.fecha, _porBaja: true, _activoBase: t.activo, _fechaBajaBase: t.fechaBaja } : t));

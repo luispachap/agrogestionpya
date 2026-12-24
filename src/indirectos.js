@@ -27,6 +27,13 @@ export function juntarFuentes(fuentes) {
   return { partes, pendientes, noProduccion, repartido: sumarDinero(partes.map(p => p.monto)), pendiente: sumarDinero(pendientes.map(p => p.monto)), fuera: sumarDinero(noProduccion.map(p => p.monto)) };
 }
 
+// Lo que se calcula por mes (la diferencia de una máquina contra su cuota, un bono del mes) se apunta al último día. Si ese día todavía no llega,
+// «este mes» y «este año» no lo traían y «todo» sí (24 dic): lo del mes en curso cuenta a hoy.
+export function capDeHoy(todo, hoy) {
+  const cap = (l) => (l || []).map(x => (x.fecha > hoy && x.fecha.slice(0, 7) === hoy.slice(0, 7) ? { ...x, fecha: hoy } : x));
+  return { ...todo, partes: cap(todo.partes), pendientes: cap(todo.pendientes), noProduccion: cap(todo.noProduccion) };
+}
+
 // Lo indirecto de una parcela (o de varias), en unas fechas. `fraccion` permite
 // que una siembra tome sólo su parte cuando la parcela tuvo varias a la vez.
 export function indirectoDe(todo, { parcelaIds, desde, hasta, fraccion } = {}) {

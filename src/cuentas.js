@@ -3,7 +3,7 @@
 //  Vivían en piezas.jsx, donde ninguna prueba podía abrirlas junto con el resto (23 dic); piezas.jsx las sigue dando.
 //  `coherencia.test.js` mete un hecho de cada tipo y revisa que cada una lo cuente donde debe y una sola vez.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, delRancho } from "./calculos.js";
+import { sumarDinero, delRancho, vivos } from "./calculos.js";
 import { valorDelInventario, resumenDeAjustes as resumenDeAjustesAlm, costoDeConsumos as costoDeConsumosAlm } from "./movimientos.js";
 import { conciliarMaquinaria } from "./vehiculos.js";
 import { costoDelMes } from "./cierreMes.js";
@@ -44,7 +44,7 @@ export const costoDe = (data, { mes = "", desde = "", hasta = "" } = {}) => cost
   maquinaria: mes && !desde ? conciliarMaquinaria(data.repartosVehiculos || [], mes) : null });
 export const ingresosDe = (data, desde, hasta) => sumarDinero(delRancho(vendidoDe(data)).filter(i => i.fecha && i.fecha >= desde && i.fecha <= hasta).map(i => Number(i.monto) || 0));
 // Desde qué día tiene la app lo del rancho: el primer día con trabajo pagado o con algo capturado de dinero.
-export const empiezanLosRegistros = (data) => [data.inicioDeCostos, ...[...(data.ingresos || []), ...(data.egresos || [])].map(x => x?.fecha)].filter(Boolean).sort()[0] || "";
+export const empiezanLosRegistros = (data) => [data.inicioDeCostos, ...vivos([...(data.ingresos || []), ...(data.egresos || [])]).map(x => x?.fecha)].filter(Boolean).sort()[0] || "";
 // EL DINERO QUE CAMBIÓ DE MANO: la lista única. El flujo, Movimientos, conciliar el banco y ContPAQi salen de aquí.
 export const dineroDe = (data) => dineroQueSeMovio(datosDelDinero(data, today()));
 export const flujoDe = (data, periodo = {}) => flujoDeEfectivo(datosDelDinero(data, today()), periodo);

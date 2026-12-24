@@ -153,7 +153,9 @@ function cultivosDe(x, siembras, dichos = new Map()) {
     const porInicio = [...en].sort((a, b) => rangoDeSiembra(a).ini.localeCompare(rangoDeSiembra(b).ini));
     if (x.tipo === "ingreso" || esDeCosecha(m)) return [{ cultivo: nombreDelCultivo(porInicio[0].cultivoNombre), parte: 1, como: "el que ya estaba", momento: m }];
     if (m === "preparacion") return [{ cultivo: nombreDelCultivo(porInicio.at(-1).cultivoNombre), parte: 1, como: "el que empieza", momento: m }];
-    return nombres.map(c => ({ cultivo: c, parte: 1 / nombres.length, como: "repartido", momento: m }));
+    // Por la superficie de cada uno, igual que al capturarlo y en las pólizas (`partesDe`); si a alguno no se le sabe, a partes iguales.
+    const sup = nombres.map(c => en.filter(s => nombreDelCultivo(s.cultivoNombre) === c).reduce((t, s) => t + (parseFloat(s.superficie) || 0), 0)), todas = en.every(s => parseFloat(s.superficie) > 0) ? sup.reduce((a, b) => a + b, 0) : 0;
+    return nombres.map((c, i) => ({ cultivo: c, parte: todas ? sup[i] / todas : 1 / nombres.length, como: "repartido", momento: m }));
   }
   // Sin ciclo ese día: preparación de tierras del que viene, o cola de cosecha del que se fue.
   const suyas = siembras.filter(s => s.parcelaId === x.parcelaId && s.estado !== "cancelada").map(s => ({ s, ...rangoDeSiembra(s) }));
