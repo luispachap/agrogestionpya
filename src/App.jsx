@@ -45,7 +45,8 @@ import { Ic, aplicarTemaGuardado } from "./icons.jsx";
 // Cálculos puros (dinero, fechas, cancelación). Viven aparte para poder
 // probarlos sin abrir la app: ver src/calculos.test.js y "npm test".
 import { fmt, fechaLocal, sumarDias, saldoCredito, estaCancelado, marcarCancelado, anotarCambioDeSueldo, sellarSueldoDelDia, sueldoDeAlta, conSueldoSemanal } from "./calculos";
-import { loQueVaConEl, motivoPorLaOtra } from "./deudas.js";
+import { cambiosConEl, motivoPorLaOtra, reactivado } from "./deudas.js";
+import { enFila } from "./enFila.js";
 // Las fotos y los PDF viven fuera de los registros (teléfono + almacén privado).
 import { sacarArchivos, estadoDeConsumo, sha256Hex } from "./archivos.js";
 import { abrirAlmacen, almacenListo, guardarEnTelefono, subirArchivosPendientes, archivosSinSubir } from "./almacenArchivos.js";
@@ -222,6 +223,9 @@ function useOffline() {
     }]);
   }, [setPending]);
 
+  // ¿Ese registro ya tiene algo esperando? Lo suyo de después se forma detrás (src/enFila.js).
+  const hayEnCola = useCallback((sec, id) => (pendingRef.current || []).some(op => op.sec === sec && (op.operacion === "del" ? op.payload : op.payload?.id) === id), []);
+
   // Procesar la cola: intenta enviar cada operación pendiente a Supabase.
   // - Las que se envían con éxito se quitan.
   // - Las que fallan suman un intento; tras MAX_INTENTOS se APARTAN a "fallidas"
@@ -299,7 +303,7 @@ function useOffline() {
   }, [online, pending.length, procesarCola]);
 
   const soltarOcupadas = useCallback((llaves) => setFallidas(f => f.filter(op => !(op.ocupado && llaves.has(op.sec + "/" + op.payload?.id)))), [setFallidas]);
-  return { online, pending, fallidas, queue, justSynced, reintentando, procesarCola, reintentarFallidas, sinCuenta, soltarOcupadas };
+  return { online, pending, fallidas, queue, hayEnCola, justSynced, reintentando, procesarCola, reintentarFallidas, sinCuenta, soltarOcupadas };
 }
 
 function TronarAProposito() { throw new Error("pantalla de prueba que truena"); }
@@ -353,7 +357,7 @@ function AppInner() {
     const l = document.querySelector('link[rel="manifest"]'); if (l) l.setAttribute("href", "/manifest-pos.json");
   }, [puerta]);
   const [navParam, setNavParam] = useState(null);
-  const { online, pending, fallidas, queue, justSynced, reintentando, reintentarFallidas, procesarCola, sinCuenta, soltarOcupadas } = useOffline();
+  const { online, pending, fallidas, queue, hayEnCola, justSynced, reintentando, reintentarFallidas, procesarCola, sinCuenta, soltarOcupadas } = useOffline();
   // El cajón de fotos del teléfono se abre antes que nada.
   useEffect(() => { abrirAlmacen(); }, []);
   // ¿Este teléfono quedó ligado a la cuenta de un encargado para que su gente capture?
@@ -764,26 +768,15 @@ function AppInner() {
 
   // Función auxiliar: replica un cambio a Supabase. Si no hay conexión o falla,
   // lo encola para reintentar cuando vuelva la señal (Etapa 3 - sincronización offline).
-  const replicarRef = useRef(null);
-  const replicarANube = useCallback((operacion, sec, payload) => {
-    if (!supabaseListo) return;
-    if (!TABLAS_NUBE.includes(sec)) return;
-    // Si no hay conexión, directo a la cola.
-    if (!online) {
-      queue(operacion, sec, payload);
-      return;
-    }
-    // Hay conexión: intentar enviar ya. Si falla, encolar.
-    (async () => {
-      try {
-        if (operacion === "del") await borrarRegistro(sec, payload);
-        else await guardarRegistro(sec, payload);
-      } catch (e) {
-        console.warn(`Replicar falló (${operacion} ${sec}), encolando:`, e?.message);
-        queue(operacion, sec, payload);
-      }
-    })();
-  }, [online, queue]);
+  // Lo de un mismo registro sube en el orden en que se guardó (src/enFila.js).
+  const replicarRef = useRef(null), subirRef = useRef({}), filaRef = useRef(null);
+  subirRef.current = { online, queue, hayEnCola };
+  if (!filaRef.current) filaRef.current = enFila({
+    mandar: (operacion, sec, x) => (operacion === "del" ? borrarRegistro(sec, x) : guardarRegistro(sec, x)),
+    encolar: (...lo) => subirRef.current.queue(...lo), hayEnCola: (sec, id) => subirRef.current.hayEnCola(sec, id), enLinea: () => subirRef.current.online,
+    alFallar: (e, operacion, sec) => console.warn(`Replicar falló (${operacion} ${sec}), encolando:`, e?.message),
+  });
+  const replicarANube = useCallback((operacion, sec, payload) => { if (supabaseListo && TABLAS_NUBE.includes(sec)) filaRef.current(operacion, sec, payload); }, []);
 
   // Marca de tiempo de cuándo la PERSONA tocó el registro en este aparato.
   // Sin esto, lo capturado sin señal perdía siempre contra la nube al volver
@@ -987,8 +980,9 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
       quien: session?.nombre || session?.id || "—",
     }));
     anotarEnBitacora("cancelo", sec, registro, { motivo });
-    // Lo fiado y su deuda son el mismo hecho: se cancelan juntos (src/deudas.js). Si la deuda ya tiene abonos se queda, y se dice.
-    for (const x of loQueVaConEl(sec, registro, data)) { const suyo = motivoPorLaOtra(sec, motivo); upd(x.sec, marcarCancelado(x.registro, { motivo: suyo, quien: session?.nombre || session?.id || "—" })); anotarEnBitacora("cancelo", x.sec, x.registro, { motivo: suyo }); }
+    // Lo fiado y su deuda son el mismo hecho: se cancelan juntos (src/deudas.js), y lo que ya estaba por su lado se suelta y queda
+    // como estaba. Si la deuda ya tiene abonos se queda, y se dice.
+    for (const x of cambiosConEl(sec, registro, data, { motivo, quien: session?.nombre || session?.id || "—" })) { upd(x.sec, x.item); if (x.accion) anotarEnBitacora(x.accion, x.sec, x.antes, { motivo: motivoPorLaOtra(sec, motivo) }); }
     if (sec === "egresos" && registro.creditoId && (data.creditos || []).some(c => c.id === registro.creditoId && !estaCancelado(c) && (c.abonos || []).some(a => !estaCancelado(a)))) avisar("Ese gasto era fiado y su deuda ya tiene abonos: la deuda se queda. Revísala en Deudas.");
     // Un gasto de caja chica hecho para una parcela dejó además un gasto ligado: si se cancela el de la caja, el ligado
     // también (si no, el costo de la parcela se quedaba con un gasto que ya no existe).
@@ -1005,20 +999,14 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
     const r = col.find(x => x.id === id);
     if (!r) return;
     if (!(await preguntar("¿Reactivar este movimiento? Vuelve a contar en los totales."))) return;
-    upd(sec, {
-      ...r, cancelado: false,
-      // Se conserva el rastro de que estuvo cancelado y por qué.
-      historialCancelacion: [...(r.historialCancelacion || []), {
-        motivo: r.motivoCancelacion, por: r.canceladoPor, en: r.canceladoEn,
-        reactivadoPor: session?.nombre || session?.id || "—", reactivadoEn: new Date().toISOString(),
-      }],
-    });
+    const firma = { quien: session?.nombre || session?.id || "—" };
+    upd(sec, reactivado(r, firma));   // con el rastro de que estuvo cancelado y por qué
     anotarEnBitacora("reactivo", sec, r, { motivoOriginal: r.motivoCancelacion });
-    // Y lo que se había cancelado junto con él: el gasto fiado de esa deuda, o la deuda de ese gasto.
-    for (const x of loQueVaConEl(sec, r, data, { reactivar: true })) { const y = x.registro; upd(x.sec, { ...y, cancelado: false, historialCancelacion: [...(y.historialCancelacion || []), { motivo: y.motivoCancelacion, por: y.canceladoPor, en: y.canceladoEn, reactivadoPor: session?.nombre || session?.id || "—", reactivadoEn: new Date().toISOString() }] }); anotarEnBitacora("reactivo", x.sec, y, { motivoOriginal: y.motivoCancelacion }); }
+    // Y lo que se había cancelado (o soltado) junto con él: el gasto fiado de esa deuda, o la deuda de ese gasto.
+    for (const x of cambiosConEl(sec, r, data, { ...firma, reactivar: true })) { upd(x.sec, x.item); if (x.accion) anotarEnBitacora(x.accion, x.sec, x.antes, { motivoOriginal: x.antes.motivoCancelacion }); }
     // Y su gasto ligado, si se había cancelado junto con él.
     if (sec === "cajachica") for (const e of (data.egresos || []).filter(x => x.cajachicaId === id && estaCancelado(x) && String(x.motivoCancelacion || "").startsWith("Se canceló su movimiento de caja chica"))) {
-      upd("egresos", { ...e, cancelado: false, historialCancelacion: [...(e.historialCancelacion || []), { motivo: e.motivoCancelacion, por: e.canceladoPor, en: e.canceladoEn, reactivadoPor: session?.nombre || session?.id || "—", reactivadoEn: new Date().toISOString() }] });
+      upd("egresos", reactivado(e, firma));
       anotarEnBitacora("reactivo", "egresos", e, { motivoOriginal: e.motivoCancelacion });
     }
   }, [data, upd, session, anotarEnBitacora]);

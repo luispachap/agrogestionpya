@@ -16,7 +16,7 @@
 //    lleva `egresoId`. Nacen juntos y se cancelan juntos.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
 import { idsDeSalida } from "./salidas.js";
-import { sumarDinero, vivos, estaCancelado, saldoCredito, nombreDelProveedor, fichaDeProveedor, unico } from "./calculos.js";
+import { sumarDinero, vivos, estaCancelado, marcarCancelado, saldoCredito, nombreDelProveedor, fichaDeProveedor, unico } from "./calculos.js";
 
 const llano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 // Un nombre escrito de otro modo (mayúsculas, acentos, espacios) es la misma persona.
@@ -51,6 +51,14 @@ export function fiadosConDeuda(egresos = [], creditos = []) {
   const deudas = new Set(vivos(creditos).map(c => c.id));
   return new Set(vivos(egresos).filter(e => esFiado(e) && e.creditoId && deudas.has(e.creditoId)).map(e => e.id));
 }
+// ¿LA OTRA MITAD YA ESTABA CAPTURADA? Alguien pudo capturar el gasto (como pagado) y ahora se captura su deuda, o al revés. Contarla
+// otra vez cobra dos veces lo mismo: se busca antes de guardar, por la misma cantidad a tres días o menos, y se pregunta. Lo que
+// ya tiene su otra mitad, lo que salió de la caja chica y lo que dieron en dinero no son candidatos.
+export function gastoDeEsaDeuda({ monto, fecha, proveedor = "" }, egresos = []) {
+  const son = vivos(egresos).filter(e => !e.creditoId && !e.cajachicaId && igual(e.monto, monto) && cerca(e.fecha, fecha, 3));
+  return son.find(e => mismaPersona(e.proveedor, proveedor)) || son[0] || null;
+}
+export const deudaDeEseGasto = ({ proveedor, monto, fecha }, creditos = [], proveedores = []) => vivos(creditos).find(c => !c.egresoId && c.recibido !== "dinero" && igual(c.monto, monto) && cerca(c.fecha, fecha, 3) && mismaPersona(nombreDelProveedor(c, proveedores), proveedor)) || null;
 // Los que se dijeron fiados y no tienen su deuda: falta decir a quién se le debe.
 export const fiadosSinDeuda = (egresos = [], creditos = []) => { const con = fiadosConDeuda(egresos, creditos); return vivos(egresos).filter(e => esFiado(e) && !con.has(e.id)); };
 
@@ -70,6 +78,12 @@ function fichaDe({ proveedorId, proveedor, tipo }, proveedores, nuevoId, conFich
   const nombre = limpio(proveedor); return nombre ? { ficha: { id: conFicha ? nuevoId("pv") : "", nombre, tipo }, nueva: conFicha } : null;
 }
 const deFabrica = (p) => `${p}${unico()}`;
+// Ligar un gasto que ya estaba con una deuda, y soltarlo: `metodoAntes` guarda cómo estaba pagado. Un gasto que lo trae existía por
+// su lado; el que no, nació con su deuda. (`recibidoAntes`, lo mismo para una deuda que ya estaba y se le puso su gasto.)
+const conSuDeuda = (e, creditoId) => ({ ...e, metodo: "credito", metodoAntes: e.metodo || "", creditoId });
+const sinSuDeuda = ({ metodoAntes, ...e }) => ({ ...e, metodo: metodoAntes || "", creditoId: null });
+const conSuGasto = (c, egresoId) => ({ ...c, recibidoAntes: c.recibido || "", recibido: "cosas", egresoId });
+const sinSuGasto = ({ recibidoAntes, ...c }) => ({ ...c, recibido: recibidoAntes || undefined, egresoId: null });
 
 // UNA DEUDA NUEVA, venga de donde venga (Deudas, Proveedores, la hoja de envíos). Devuelve `ops`: lo que se guarda, en orden.
 //   f { id?, concepto, proveedorId|proveedor, monto, fecha, vencimiento, condiciones, recibido, formaPago, cosechaComprometida, parcelaId,
@@ -83,6 +97,7 @@ export function deudaNueva(f, { proveedores = [], egresos = [], quien = null, ho
   if (f.recibido === "cosas" && f.paraQue === "capturado") {
     ligado = vivos(egresos).find(e => e.id === f.egresoId); if (!ligado) return { ok: false, dice: "Falta decir cuál es el gasto que ya está capturado." };
     if (ligado.creditoId) return { ok: false, dice: "Ese gasto ya tiene su deuda." };
+    if (ligado.cajachicaId) return { ok: false, dice: "Ese gasto ya se pagó de la caja chica: no se quedó a deber." };
     if (!igual(ligado.monto, monto)) return { ok: false, dice: "Ese gasto y la deuda no son la misma cantidad." };
   } else if (f.recibido === "cosas") {
     const clase = PARA_QUE_FUE[f.paraQue]?.gasto || { categoria: "insumos" }, vehiculoId = (f.paraQue === "maquina" && f.vehiculoId) || null;
@@ -94,13 +109,20 @@ export function deudaNueva(f, { proveedores = [], egresos = [], quien = null, ho
     ...(egreso || ligado ? { egresoId: (egreso || ligado).id } : {}), ...autor(quien), ...(f.extra || {}) };
   ops.push({ tipo: "add", sec: "creditos", item: credito });
   if (egreso) ops.push({ tipo: "add", sec: "egresos", item: egreso });
-  if (ligado) { egreso = { ...ligado, metodo: "credito", metodoAntes: ligado.metodo || "", creditoId: id }; ops.push({ tipo: "upd", sec: "egresos", item: egreso }); }
+  if (ligado) { egreso = conSuDeuda(ligado, id); ops.push({ tipo: "upd", sec: "egresos", item: egreso }); }
   return { ok: true, ops, credito, egreso, ficha: q.ficha };
 }
 
-// UN GASTO QUE SE QUEDÓ A DEBER (Finanzas, Registrar compra, Maquinaria): el gasto tal cual, y su deuda.
-export function gastoFiado(egreso, { proveedores = [], quien = null, hoy = "", vencimiento = "", condiciones = "", formaPago = "dinero", conFicha = true, nuevoId = deFabrica, extra = {} } = {}) {
+// UN GASTO QUE SE QUEDÓ A DEBER (Finanzas, Registrar compra, Maquinaria): el gasto tal cual, y su deuda. Si la deuda ya estaba
+// capturada (`deudaYaCapturada`, la de `deudaDeEseGasto`), el gasto se liga a ella y no nace otra.
+export function gastoFiado(egreso, { proveedores = [], quien = null, hoy = "", vencimiento = "", condiciones = "", formaPago = "dinero", conFicha = true, nuevoId = deFabrica, extra = {}, deudaYaCapturada = null } = {}) {
   const falta = faltaDe({ ...egreso, vencimiento }, hoy); if (falta) return { ok: false, dice: falta };
+  if (deudaYaCapturada) {
+    const c = deudaYaCapturada; if (estaCancelado(c) || c.egresoId) return { ok: false, dice: "Esa deuda ya no está libre: ya tiene su gasto o se canceló." };
+    if (!igual(c.monto, egreso.monto)) return { ok: false, dice: "Ese gasto y la deuda no son la misma cantidad." };
+    const eid = egreso.id || nuevoId("eg"), suyo = { ...autor(quien), ...egreso, id: eid, metodo: "credito", creditoId: c.id }, credito = conSuGasto(c, eid);
+    return { ok: true, credito, egreso: suyo, ficha: null, ops: [{ tipo: "upd", sec: "creditos", item: credito }, { tipo: "add", sec: "egresos", item: suyo }] };
+  }
   const q = fichaDe({ proveedor: egreso.proveedor, tipo: "proveedor" }, proveedores, nuevoId, conFicha); if (!q) return { ok: false, dice: "Falta a quién se le debe: escribe el proveedor." };
   const id = egreso.id || nuevoId("eg"), credito = { id: nuevoId("cr"), concepto: limpio(egreso.concepto), proveedorId: q.ficha.id, proveedor: q.ficha.nombre, monto: sumarDinero(Number(egreso.monto)), fecha: egreso.fecha, estado: "activo", abonos: [], vencimiento: vencimiento || "", condiciones: limpio(condiciones), recibido: "cosas", formaPago, egresoId: id, ...autor(quien), ...extra };
   const suyo = { ...autor(quien), ...egreso, id, metodo: "credito", creditoId: credito.id };
@@ -123,6 +145,22 @@ export function loQueVaConEl(sec, registro, { creditos = [], egresos = [] } = {}
   if (!registro || !POR_LA_OTRA[sec]) return [];
   const otra = sec === "creditos" ? "egresos" : "creditos", suyos = sec === "creditos" ? egresos.filter(e => e.creditoId && e.creditoId === registro.id) : creditos.filter(c => registro.creditoId && c.id === registro.creditoId && !vivos(c.abonos || []).length);
   return suyos.filter(x => (reactivar ? estaCancelado(x) && String(x.motivoCancelacion || "").startsWith(POR_LA_OTRA[sec]) : !estaCancelado(x))).map(x => ({ sec: otra, registro: x }));
+}
+// Cancelado por error y puesto otra vez, con el rastro de que estuvo cancelado, por quién y por qué.
+export const reactivado = (r, { quien, cuando } = {}) => ({ ...r, cancelado: false, historialCancelacion: [...(r.historialCancelacion || []), { motivo: r.motivoCancelacion, por: r.canceladoPor, en: r.canceladoEn, reactivadoPor: quien || "—", reactivadoEn: cuando || new Date().toISOString() }] });
+// QUÉ LE PASA A LA OTRA MITAD al cancelar (o reactivar) un gasto fiado o su deuda, ya hecho: [{ sec, antes, item, accion }].
+// La que nació con ella se cancela con ella. La que existía por su lado —un gasto que alguien ya había capturado como pagado y al que
+// después se le puso su deuda, o una deuda de antes a la que se le puso su gasto— NO se cancela: se suelta y queda como estaba (24 dic:
+// cancelar una deuda se llevaba el gasto y desaparecía dinero que sí se gastó). `accion` vacía = no hay cancelación que anotar.
+export function cambiosConEl(sec, registro, datos = {}, { reactivar = false, motivo = "", quien = "", cuando } = {}) {
+  if (!registro || !POR_LA_OTRA[sec]) return [];
+  const { creditos = [], egresos = [] } = datos, otra = sec === "creditos" ? "egresos" : "creditos", deAntes = (x) => (sec === "creditos" ? x.metodoAntes : x.recibidoAntes) !== undefined;
+  const sale = loQueVaConEl(sec, registro, datos, { reactivar }).map(({ registro: x }) => (reactivar ? { sec: otra, antes: x, item: reactivado(x, { quien, cuando }), accion: "reactivo" }
+    : deAntes(x) ? { sec: otra, antes: x, item: sec === "creditos" ? sinSuDeuda(x) : sinSuGasto(x), accion: "" } : { sec: otra, antes: x, item: marcarCancelado(x, { motivo: motivoPorLaOtra(sec, motivo), quien, cuando }), accion: "cancelo" }));
+  if (!reactivar || sale.length) return sale;
+  // Al regresar, se vuelve a ligar la que se había soltado, si sigue viva y nadie la ligó con otra.
+  if (sec === "creditos") { const e = vivos(egresos).find(y => y.id === registro.egresoId && !y.creditoId && igual(y.monto, registro.monto)); return e ? [{ sec: otra, antes: e, item: conSuDeuda(e, registro.id), accion: "" }] : []; }
+  const c = vivos(creditos).find(y => y.id === registro.creditoId && !y.egresoId && igual(y.monto, registro.monto)); return c ? [{ sec: otra, antes: c, item: conSuGasto(c, registro.id), accion: "" }] : [];
 }
 
 /* ════════════ DE LA HOJA DE ENVÍOS: LO QUE EL CLIENTE HA DADO (Luis, 24 dic: «sigue») ════════════

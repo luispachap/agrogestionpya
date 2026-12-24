@@ -29,6 +29,7 @@ TODO = paquete("prueba-1", "Las cuentas de noviembre", [
     {"op": "nota", "texto": "Se revisaron las cuentas de noviembre", "fecha": "2026-11-14"}])
 UNO = paquete("prueba-2", "Un gasto suelto", [{"op": "gasto", "concepto": "Llanta del remolque", "monto": 700, "fecha": "2026-11-15", "categoria": "otro", "pago": "efectivo"}])
 RARO = paquete("prueba-3", "Uno con problemas", [{"op": "gasto", "concepto": "Llanta usada", "monto": 700, "fecha": "2026-11-16", "categoria": "otro"}, {"op": "siembra", "parcela": "NO EXISTE", "cultivo": "Ajo", "fecha": "2026-11-01"}])
+FIADO = paquete("prueba-4", "La llanta era fiada", [{"op": "deuda", "de": "Llantera Inventada", "dio": "cosas", "concepto": "Llanta a crédito", "monto": 700, "fecha": "2026-11-15", "para": "general"}])
 COLA = "() => JSON.parse(localStorage.getItem('agro_cola_v8:localhost') || '[]').length"
 CUENTAS = "() => { const f = window.__agroCuentas().flujo, d = window.__agroDatos, v = (l) => (l || []).filter(x => !x.cancelado); return JSON.parse(JSON.stringify({ entro: f.ingresos, salio: f.egresos, deudas: v(d.creditos).length, gastos: v(d.egresos).length, ingresos: v(d.ingresos).length, fichas: (d.proveedores || []).length, notas: (d.bitacora || []).length })); }"
 def subio(pg, seg=40):
@@ -84,7 +85,7 @@ with sync_playwright() as p:
     # ── Pegar el mensaje entero, revisar, y meter ──
     A.evaluate("t => navigator.clipboard.writeText(t)", f"Aquí está, Luis:\n\n```\n{TODO}\n```\nMe dices si quedó."); A.get_by_role("button", name="Pegar lo copiado").click(); A.wait_for_timeout(2500); t = cuerpo(A)
     caso("pega lo copiado (el mensaje completo) y dice qué va a quedar de cada cosa", renglones(A) == ["lista"] * 5 and "Se le deben $100,000 a Cliente Inventado: Adelanto por su cosecha" in t and "cuenta como costo de producción" in t and "Gasto de $900: Grúa para la bomba" in t and "Entraron $9,000: Venta de tomatillo" in t, [renglones(A), t[:900]])
-    q = A.locator("[aria-label='Cómo quedan las cuentas']").inner_text(); caso("y cómo quedan las cuentas del año, antes y después", all(x in q for x in ["$0 → ", "$9,000", "$2,400", "$109,000", "$900", "$101,500"]), q)
+    q = A.get_by_label("Cómo quedan las cuentas de 2026", exact=True).inner_text(); caso("y cómo quedan las cuentas del año, antes y después", all(x in q for x in ["$0 → ", "$9,000", "$2,400", "$109,000", "$900", "$101,500"]), q)
     caso("todavía no hay nada guardado", A.evaluate(CUENTAS) == a0 and A.evaluate(COLA) == 0, A.evaluate(CUENTAS))
     A.get_by_label("Meter el renglón 4").uncheck(); A.wait_for_timeout(300); caso("lo que se despalomea no entra", A.get_by_role("button", name="Meter 4 cosas").count() == 1, cuerpo(A)[-500:]); A.get_by_label("Meter el renglón 4").check(); A.wait_for_timeout(300)
     caso("cabe en un teléfono angosto", (A.set_viewport_size({"width": 320, "height": 640}), A.wait_for_timeout(300), A.evaluate("document.documentElement.scrollWidth"))[2] <= 320, A.evaluate("document.documentElement.scrollWidth")); A.set_viewport_size({"width": 390, "height": 820})
@@ -116,7 +117,16 @@ with sync_playwright() as p:
 
     # ── Lo que se parece a algo que ya está, y lo que no se puede ──
     abre(A); pega(A, RARO); t = cuerpo(A); caso("lo que se parece a otro no entra solo, y lo que no se puede dice por qué", renglones(A) == ["parecida", "mal"] and "Llanta del remolque" in t and "No hay una parcela que se llame \"NO EXISTE\"" in t and A.get_by_role("button", name="No hay nada que meter").count() == 1, [renglones(A), t[:600]])
-    A.get_by_label("Meter el renglón 1").check(); A.wait_for_timeout(300); caso("si él dice que es otro, sí entra", A.get_by_role("button", name="Meter 1 cosa").count() == 1); A.get_by_role("button", name="Quitar", exact=True).click(); A.wait_for_timeout(300)
+    dice = lambda pg, t: (pg.get_by_role("radio", name=t).check(), pg.wait_for_timeout(300)); quita = lambda pg: (pg.get_by_role("button", name="Quitar", exact=True).click(), pg.wait_for_timeout(300))
+    dice(A, "Es otro: que entre"); caso("si él dice que es otro, sí entra", A.get_by_role("button", name="Meter 1 cosa").count() == 1); dice(A, "No meterlo"); caso("y si se arrepiente, no", A.get_by_role("button", name="No hay nada que meter").count() == 1); quita(A)
+    # La otra mitad ya estaba: el gasto (pagado) y ahora su deuda. Es el mismo: se ligan y no cuesta dos veces.
+    c0 = A.evaluate(CUENTAS); pega(A, FIADO); t = cuerpo(A); caso("si el gasto ya estaba capturado como pagado, lo dice y pregunta si es el mismo", renglones(A) == ["parecida"] and "Ya hay un gasto por esa cantidad el 15 nov 2026: Llanta del remolque" in t and A.get_by_role("radio", name="Es el mismo").count() == 1, t[:700])
+    caso("y las tres respuestas caben en un teléfono angosto", (A.set_viewport_size({"width": 320, "height": 640}), A.wait_for_timeout(300), A.evaluate("document.documentElement.scrollWidth"))[2] <= 320); A.set_viewport_size({"width": 390, "height": 820})
+    dice(A, "Es el mismo"); A.get_by_role("button", name="Meter 1 cosa").click(); A.wait_for_timeout(1200); c1 = A.evaluate(CUENTAS); caso("si es el mismo, queda su deuda, el gasto es uno, y ya no cuenta como dinero que salió", "Listo: 1 cosa entró" in cuerpo(A) and "ya está en la app" in cuerpo(A) and [c1[k] - c0[k] for k in ("deudas", "gastos", "salio")] == [1, 0, -700], [c0, c1])
+    A.locator("[aria-label='Lo que ya metiste']").get_by_role("button", name="Deshacer todo").first.click(); A.wait_for_timeout(1500); c2 = A.evaluate(CUENTAS); caso("y al deshacerlo el gasto queda como estaba", [c2[k] - c0[k] for k in ("deudas", "gastos", "salio")] == [0, 0, 0], [c0, c2])
+    # Lo que alguien canceló no revive por pegar el texto otra vez.
+    A.evaluate("() => { const e = window.__agroDatos.egresos.find(x => x.concepto === 'Llanta del remolque'); window.__agro.upd('egresos', { ...e, cancelado: true, motivoCancelacion: 'Estaba repetida', canceladoPor: 'OTRA PERSONA', canceladoEn: new Date().toISOString() }); }"); A.wait_for_timeout(900)
+    abre(A); pega(A, UNO); t = cuerpo(A); caso("lo que alguien canceló no revive callado: dice quién y por qué, y no entra solo", renglones(A) == ["parecida"] and "Ya había entrado y OTRA PERSONA lo canceló: Estaba repetida." in t and A.get_by_role("button", name="No hay nada que meter").count() == 1, t[:600]); quita(A)
 
     # ── Abrirlo de un archivo ──
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf8") as f: f.write(TODO)
@@ -125,10 +135,23 @@ with sync_playwright() as p:
     # ── Deshacerlo completo ──
     a2 = A.evaluate(CUENTAS); fila = A.locator("[aria-label='Lo que ya metiste'] button", has_text="Las cuentas de noviembre"); fila.click(); A.wait_for_timeout(300); A.get_by_role("button", name="Deshacer todo").first.click(); A.wait_for_timeout(1500); a3 = A.evaluate(CUENTAS); t = cuerpo(A)
     caso("para deshacer pide el motivo, y lo deshace completo: las cuentas regresan a como estaban", any("¿Por qué se deshace" in d for d in A.dialogos) and "Se deshizo \"Las cuentas de noviembre\"" in t and [a2[k] - a3[k] for k in ("deudas", "gastos", "ingresos", "fichas", "notas", "entro", "salio")] == [2, 2, 1, 1, 1, 109000, 900], [a2, a3, t[:300]])
-    subio(A); caso("el dinero no se borró: queda cancelado con su motivo y con quién", len(de("creditos")) == 2 and all(x.get("cancelado") and "Me equivoqué de mes" in x["motivoCancelacion"] and x["canceladoPor"] == "LUIS DE PRUEBA" and not x["borrado"] for x in de("creditos") + [y for y in de("egresos") if y["concepto"] != "Llanta del remolque"] + de("ingresos")), de("creditos")[:1])
+    subio(A); deEse = lambda tabla: [x for x in de(tabla) if x["dePaquete"]["id"] == "prueba-1"]; caso("el dinero no se borró: queda cancelado con su motivo y con quién", len(deEse("creditos")) == 2 and all(x.get("cancelado") and "Me equivoqué de mes" in x["motivoCancelacion"] and x["canceladoPor"] == "LUIS DE PRUEBA" and not x["borrado"] for x in deEse("creditos") + deEse("egresos") + deEse("ingresos")), deEse("creditos")[:1])
     ir(A, "bitacora"); t = cuerpo(A); caso("y queda en la bitácora con su nombre: no se esconde", "Me equivoqué de mes" in t and "LUIS DE PRUEBA" in t, t[:600])
     abre(A); pega(A, TODO); caso("y si hace falta, se puede volver a meter", renglones(A) == ["lista"] * 5, renglones(A)); A.get_by_role("button", name="Meter 5 cosas").click(); A.wait_for_timeout(1200); a4 = A.evaluate(CUENTAS)
     caso("y vuelve a contar igual, una sola vez", all(a4[k] == a2[k] for k in ("deudas", "gastos", "ingresos", "fichas", "notas", "entro", "salio")), [a2, a4]); ok = subio(A); caso("la base no rechazó ningún registro por identificador ocupado", ok and not nube.ocupados, nube.ocupados[:4])
+
+    # ── Dos guardados seguidos del mismo registro: en la nube queda lo último, aunque el primero se tarde ──
+    detenidos = []
+    def porTurno(r):
+        if r.request.method == "POST" and "/rest/v1/ingresos" in r.request.url and not detenidos: detenidos.append(r); return
+        nube(r)
+    A.context.route(N.NUBE + "/**", porTurno); A.evaluate("() => { const g = window.__agroDatos.ingresos[0]; window.__agro.upd('ingresos', { ...g, notas: 'LO PRIMERO' }); window.__agro.upd('ingresos', { ...g, notas: 'LO ULTIMO' }); }"); A.wait_for_timeout(1500)
+    nota = lambda: [x.get("notas") for x in enNube("ingresos") if x.get("notas")]; caso("mientras el primero no llega, el segundo espera su turno", len(detenidos) == 1 and nota() == [], [len(detenidos), nota()])
+    if detenidos: nube(detenidos[0])
+    for _ in range(20):
+        A.wait_for_timeout(300)
+        if nota() == ["LO ULTIMO"]: break
+    A.wait_for_timeout(600); caso("y en la nube queda lo último que se dijo", nota() == ["LO ULTIMO"] and subio(A), nota()); A.context.unroute(N.NUBE + "/**", porTurno)
 
     # ── En la computadora ──
     C = aparato(SUYA, 1280, 800); caso("en la computadora sale en la columna del menú y abre", C.get_by_role("button", name=BOTON).count() == 1 and (C.get_by_role("button", name=BOTON).click(), C.wait_for_timeout(900), PANTALLA in cuerpo(C))[2]); C.context.close()

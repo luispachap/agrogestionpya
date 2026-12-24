@@ -53,8 +53,8 @@ export function repartoDeCompras(compras = [], recibidas = [], enRango = () => t
 }
 
 // ¿Esto ya está capturado por otro lado? Mismo importe y fecha cercana (3 días): no bloquea, pregunta.
-// `que`: { fecha, monto, id? }   `donde`: { compras, egresos, entradas_inv }
-export function posibleDuplicado(que, { compras = [], egresos = [], entradas_inv = [] } = {}) {
+// `que`: { fecha, monto, id? }   `donde`: { compras, egresos, entradas_inv, cajachica }
+export function posibleDuplicado(que, { compras = [], egresos = [], entradas_inv = [], cajachica = [] } = {}) {
   const m = n(que.monto); if (!(m > 0) || !que.fecha) return [];
   const cerca = (f) => f && Math.abs((new Date(`${f}T12:00:00Z`) - new Date(`${que.fecha}T12:00:00Z`)) / 86400000) <= 3;
   const igual = (x) => Math.abs(n(x) - m) < 0.005;
@@ -62,6 +62,8 @@ export function posibleDuplicado(que, { compras = [], egresos = [], entradas_inv
     ...compras.filter(c => c.id !== que.id && c.estado !== "rechazada" && igual(c.monto) && cerca(c.fecha)).map(c => ({ donde: "compra del personal", id: c.id, fecha: c.fecha, que: c.descripcion || "", monto: n(c.monto) })),
     ...vivos(egresos).filter(e => e.id !== que.id && igual(e.monto) && cerca(e.fecha)).map(e => ({ donde: "gasto capturado", id: e.id, fecha: e.fecha, que: e.concepto || "", monto: n(e.monto) })),
     ...entradas_inv.filter(e => e.id !== que.id && igual(e.costo_total) && cerca(e.fecha)).map(e => ({ donde: "entrada del almacén", id: e.id, fecha: e.fecha, que: e.concepto || e.nombre || "", monto: n(e.costo_total) })),
+    // Lo que se pagó de la caja chica. La que ya dejó su gasto sale arriba, por él.
+    ...vivos(cajachica).filter(c => c.tipo === "salida" && c.id !== que.id && c.id !== que.cajachicaId && igual(c.monto) && cerca(c.fecha) && !egresos.some(e => e.cajachicaId === c.id)).map(c => ({ donde: "salida de caja chica", id: c.id, fecha: c.fecha, que: c.concepto || "", monto: n(c.monto) })),
   ];
 }
 

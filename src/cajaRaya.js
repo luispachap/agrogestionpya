@@ -78,7 +78,7 @@ export function cajaDeLaRaya(historico = [], dichas = new Map()) {
     if (r.llave) vistos.add(r.llave);
     const k = `${r.documento}|${r.hoja}`; if (!hojas.has(k)) hojas.set(k, []); hojas.get(k).push(r);
   }
-  const gastos = [], abonos = [], prestado = [], otras = [], porDecir = [], dejaron = []; let fondos = 0;
+  const gastos = [], abonos = [], prestado = [], otras = [], porDecir = [], dejaron = [], yaDichas = []; let fondos = 0;   // `yaDichas`: lo que alguien dijo que no era venta, para poder corregirlo
   const fila = (r, extra = {}) => ({ llave: r.llave || `${r.documento}|${r.hoja}|${r.renglon}`, fecha: r.fecha || r.semana?.hasta || "", monto: Number(r.importe) || 0, concepto: String(r.concepto || "").trim(), hoja: r.hoja, documento: r.documento, semana: r.semana || null, ...extra });
   for (const rs of hojas.values()) {
     // (El lector ya sabe cuál es la raya misma: «Sueldos», «Sueldo y Aguinaldo», «DE RAYAS».)
@@ -95,6 +95,7 @@ export function cajaDeLaRaya(historico = [], dichas = new Map()) {
       else if (clase === "gasto" || (clase === "" && (volteada || r.lado === "salida"))) { if (!porTotal) gastos.push(fila(r)); }
       else if (clase === "" && r.lado === "entrada") {
         const f = fila(r), d = dichas.get(f.llave);
+        if (d && d.que !== "venta") yaDichas.push({ ...f, dicho: d.que });
         if (d?.que === "fondo") fondos = sumarDinero(fondos, f.monto);
         else if (d?.que === "prestamo") abonos.push(f);
         else { otras.push({ ...f, dicho: d?.que || "", cultivo: d?.cultivo || "" }); if (!d) porDecir.push(f); }
@@ -102,5 +103,5 @@ export function cajaDeLaRaya(historico = [], dichas = new Map()) {
     }
   }
   const S = (l) => sumarDinero(l.map(x => x.monto));
-  return { gastos, abonos, prestado, otras, porDecir, dejaron, fondos, totalGastos: S(gastos), totalAbonos: S(abonos), totalOtras: S(otras) };
+  return { gastos, abonos, prestado, otras, porDecir, yaDichas, dejaron, fondos, totalGastos: S(gastos), totalAbonos: S(abonos), totalOtras: S(otras) };
 }

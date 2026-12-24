@@ -35,6 +35,9 @@ test("avisa_cuando_lo_mismo_parece_estar_capturado_por_otro_lado", () => {
   assert.deepEqual(d.map(x => x.donde), ["compra del personal", "gasto capturado", "entrada del almacén"], "lo cancelado y lo lejano en fecha no cuentan");
   assert.deepEqual(posibleDuplicado({ fecha: "2026-11-07", monto: 1499 }, donde), []);
   assert.equal(posibleDuplicado({ id: "co1", fecha: "2026-11-06", monto: 1500 }, donde).length, 2, "no se compara contra sí misma");
+  // Lo que se pagó de la caja chica también es el mismo dinero. Si ya dejó su gasto, sale una vez (por el gasto).
+  const caja = (mas) => posibleDuplicado({ fecha: "2026-11-07", monto: 80 }, { egresos: [{ id: "g9", fecha: "2026-11-07", monto: 80, cajachicaId: "cc2" }], cajachica: [{ id: "cc1", tipo: "salida", fecha: "2026-11-06", monto: 80, concepto: "Lonche" }, { id: "cc2", tipo: "salida", fecha: "2026-11-07", monto: 80 }, { id: "cc3", tipo: "entrada", fecha: "2026-11-07", monto: 80 }], ...mas });
+  assert.deepEqual(caja().map(x => [x.donde, x.id]), [["gasto capturado", "g9"], ["salida de caja chica", "cc1"]]);
 });
 
 test("una_compra_que_nadie_ha_recibido_avisa_a_los_tres_dias_y_escala_a_los_siete_con_quien_la_compro", () => {

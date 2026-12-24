@@ -8,8 +8,10 @@ import { normalizeData } from "./normalizar.js";
 import { nuevoEvento } from "./eventos.js";
 import { nuevaSalida } from "./salidas.js";
 import { resultadoDe, flujoDe } from "./cuentas.js";
-import { sumarDinero, saldoCredito, vivos } from "./calculos.js";
-import { leerPaquete, escribirPaquete, revisarPaquete, meterPaquete, deshacerPaquete, paquetesMetidos, loQueMetio, contarleAClaude, aplicarA } from "./paquete.js";
+import { corregirSaldoInicial } from "./prestamos.js";
+import { ligarEntradaAGasto } from "./resultado.js";
+import { sumarDinero, saldoCredito, vivos, marcarCancelado } from "./calculos.js";
+import { leerPaquete, escribirPaquete, revisarPaquete, meterPaquete, deshacerPaquete, paquetesMetidos, loQueMetio, contarleAClaude, aplicarA, aniosQueToca } from "./paquete.js";
 import { OPERACIONES_DE_PAQUETE } from "./paqueteOperaciones.js";
 
 const LUIS = { id: "u1", nombre: "Luis de Prueba", rol: "admin" }, HOY = "2026-12-24", AHORA = "2026-12-24T18:00:00.000Z";
@@ -208,6 +210,119 @@ test("lo_que_se_le_cuenta_a_claude_sale_de_los_registros_y_dice_lo_que_ya_se_can
 test("el_hecho_que_guarda_que_se_metio_no_lleva_cantidades_ni_nombres_porque_le_llega_a_quien_no_ve_las_deudas", () => {
   const m = mete(crudo(), paq(...CHILE, { op: "entregado", a: "Cliente Inventado" }, cosa("lo que un trabajador ya debía"), G())), t = JSON.stringify(m.evento); assert.ok(m.evento.datos.hechos.length > 5);
   for (const x of ["60000", "60,000", "50000", "90000", "Cliente Inventado", "Adeudo", "Costales", "Juan", "3000", "Diésel"]) assert.ok(!t.includes(x), x);
+});
+/* ════════════ LO QUE ENCONTRÓ LA REVISIÓN DEL 24 DIC (nadie más lo había visto) ════════════ */
+const D1 = { op: "deuda", de: "Cliente Inventado", dio: "dinero", concepto: "Adeudo", monto: 100000, fecha: "2026-10-30", se_paga: "cosecha" };
+const deshecho = (d, motivo = "Me equivoqué") => { const u = deshacerPaquete(paquetesMetidos(ver(d).eventos)[0].evento, { ...ctx(d), motivo }); return { ...u, datos: u.ok ? aplicarA(d, u.ops) : d }; };
+const cancela = (d, sec, id, motivo) => aplicarA(d, [{ tipo: "upd", sec, item: marcarCancelado(d[sec].find(x => x.id === id), { motivo, quien: "Migue de Prueba" }) }]);
+
+test("cada_registro_se_guarda_una_sola_vez_al_meter_y_al_deshacer", () => {
+  // Dos guardados de la misma deuda en el mismo instante salían sin orden: si el primero llegaba al último, lo deshecho revivía.
+  const m = mete(crudo(), paq(...CHILE, { op: "entregado", a: "Cliente Inventado", monto: 90000 })), u = deshecho(m.datos), una = (ops) => { const k = ops.map(o => `${o.sec}|${o.item?.id ?? o.id}`); assert.equal(new Set(k).size, k.length); };
+  una(m.ops); una(u.ops); assert.deepEqual(m.ops.filter(o => o.sec === "creditos").map(o => o.tipo), ["add", "add", "add"]); assert.equal(m.ops.filter(o => o.sec === "creditos").some(o => vivos(o.item.abonos).length > 0), true, "nace ya con lo entregado");
+  assert.deepEqual(cuentas(u.datos), cuentas(crudo()));
+});
+test("el_mismo_paquete_corregido_avisa_que_esa_deuda_ya_esta", () => {
+  const m = mete(crudo(), paq(D1)); for (const mas of [{ vence: "2027-01-15" }, { concepto: "Adeudo que ya traían" }, { fecha: "2026-10-31" }]) { const [r] = mira(m.datos, paq({ ...D1, ...mas })); assert.equal(r.estado, "parecida"); assert.match(r.porque, /ya hay \$100,000 con Cliente Inventado/i); }
+  assert.deepEqual(mira(crudo(), paq(D1, { ...D1, concepto: "Otro préstamo" })).map(r => r.estado), ["lista", "lista"], "dos del mismo paquete son dos");
+});
+test("lo_que_alguien_cancelo_no_revive_callado_al_pegar_el_texto_otra_vez", () => {
+  const t = paq(G({ concepto: "Renta de tractor", monto: 4800 }), G({ concepto: "Grúa", monto: 900 }), D1); let d = mete(crudo(), t).datos; const con = cuentas(d);
+  d = cancela(d, "egresos", d.egresos.find(e => e.monto === 4800 && e.concepto.startsWith("Renta")).id, "Repetido: ya estaba en la caja chica"); d = cancela(d, "creditos", d.creditos[0].id, "Ese préstamo nunca llegó"); const sin = cuentas(d);
+  const r = mira(d, t); assert.deepEqual(r.map(x => x.estado), ["parecida", "ya", "parecida"]); assert.match(r[0].porque, /ya había entrado y Migue de Prueba lo canceló: Repetido/i); assert.match(r[2].porque, /nunca llegó/);
+  assert.equal(mete(d, t).ok, false); assert.deepEqual(cuentas(d), sin); assert.deepEqual(cuentas(mete(d, t, { con: new Set([1, 3]) }).datos), con, "si dice que sí va, entra");
+  const otra = mira(deshecho(mete(crudo(), t).datos).datos, t); assert.deepEqual(otra.map(x => x.estado), ["lista", "lista", "lista"], "lo que él mismo deshizo sí vuelve a entrar"); assert.match(otra[0].avisos.join(), /ya había entrado y se deshizo/i);
+});
+test("si_el_gasto_de_lo_que_dieron_ya_estaba_se_le_pone_su_deuda_y_no_cuenta_dos_veces", () => {
+  const c = crudo(); c.egresos.push({ id: "eg-migue", fecha: "2026-10-31", concepto: "Costales", monto: 1500, categoria: "insumos", destinoInsumo: "produccion", cultivo: "Chile mirasol", metodo: "efectivo", proveedor: "Cliente Inventado" });
+  const t = paq(CHILE[2]), a = cuentas(c), [r] = mira(c, t); assert.equal(r.estado, "parecida"); assert.match(r.porque, /gasto.*31 oct.*Costales/i); assert.match(r.opciones.mismo, /se le pone su deuda/i);
+  const m = mete(c, t, { con: new Map([[1, "mismo"]]) }), b = cuentas(m.datos); assert.deepEqual([b.cuesta, sumarDinero(b.debe, -a.debe), sumarDinero(b.sale, -a.sale)], [a.cuesta, 1500, -1500], "cuesta lo mismo, se debe, y ya no salió ese día"); assert.equal(m.datos.egresos.length, c.egresos.length);
+  assert.deepEqual(cuentas(deshecho(m.datos).datos), a, "y al deshacer el gasto queda como estaba"); assert.equal(sumarDinero(cuentas(mete(c, t, { con: new Map([[1, "otro"]]) }).datos).cuesta, -a.cuesta), 1500);
+});
+test("si_la_deuda_ya_estaba_capturada_su_gasto_fiado_se_liga_a_ella", () => {
+  const c = crudo(); c.creditos = [{ id: "cr-migue", fecha: "2026-11-05", concepto: "Fertilizante a crédito", monto: 9000, proveedorId: "pv1", proveedor: "Refaccionaria Inventada", recibido: "cosas", formaPago: "dinero", abonos: [], estado: "activo" }];
+  const t = paq(G({ concepto: "Fertilizante", monto: 9000, fecha: "2026-11-05", categoria: "insumos", destino: "produccion", proveedor: "Refaccionaria Inventada", pago: "fiado" })), a = cuentas(c), [r] = mira(c, t); assert.equal(r.estado, "parecida"); assert.match(r.porque, /Fertilizante a crédito/); assert.ok(r.opciones.mismo);
+  const m = mete(c, t, { con: new Map([[1, "mismo"]]) }), b = cuentas(m.datos); assert.deepEqual([sumarDinero(b.cuesta, -a.cuesta), b.debe, b.sale], [9000, a.debe, a.sale]); assert.equal(m.datos.creditos.length, 1); assert.deepEqual(cuentas(deshecho(m.datos).datos), a);
+});
+test("si_la_deuda_se_queda_porque_ya_tiene_abonos_su_gasto_tambien_se_queda", () => {
+  const t = paq(cosa("un gasto fiado de una máquina")), d = mete(crudo(), t).datos; d.creditos[0] = { ...d.creditos[0], abonos: [{ id: "abX", fecha: HOY, tipo: "dinero", monto: 100 }] }; const antes = cuentas(d), u = deshecho(d);
+  assert.deepEqual(cuentas(u.datos), antes); assert.equal(u.quedan.length, 1, u.quedan.join()); assert.match(u.quedan[0], /ya tiene abonos.*gasto/);
+  const quita = paq({ op: "cancelar", que: "gasto", id: d.egresos.at(-1).id, monto: 480, motivo: "No era" }), [r] = mira(d, quita); assert.equal(r.estado, "mal"); assert.match(r.porque, /su deuda ya tiene.*abon/i);
+});
+test("un_abono_que_ya_estaba_anotado_avisa_aunque_ya_haya_liquidado_su_deuda", () => {
+  const c = crudo(), cr = (id, concepto, monto, fecha, abonos = []) => ({ id, concepto, proveedorId: "pv1", monto, fecha, recibido: "cosas", formaPago: "dinero", abonos, estado: abonos.length ? "pagado" : "activo" }); c.creditos = [cr("cr1", "Semilla", 700, "2026-10-05", [{ id: "a-mano", fecha: "2026-12-10", tipo: "dinero", monto: 700 }]), cr("cr2", "Fertilizante", 9000, "2026-11-05")];
+  const A = (mas) => ({ op: "abono", a: "Refaccionaria Inventada", monto: 700, fecha: "2026-12-10", ...mas }), [r] = mira(c, paq(A())); assert.equal(r.estado, "parecida"); assert.match(r.porque, /Ya hay un abono de \$700 del 10 dic 2026.*Semilla/);
+  assert.match(mira(c, paq(A({ fecha: "2027-12-10" })))[0].porque, /todavía no ha llegado/); c.creditos[0].abonos = []; c.creditos[1].abonos = [{ monto: 5, fecha: "2026-11-06" }]; assert.equal(mira(c, paq(A()))[0].estado, "lista", "un abono viejo sin identificador no truena la revisión");
+  // También pudo haberse capturado como un gasto o salir de la caja chica. El gasto fiado de esa deuda no es su pago.
+  c.cajachica = [{ id: "cc1", tipo: "salida", fecha: "2026-12-10", monto: 700, concepto: "Pago a la refaccionaria" }]; assert.match(mira(c, paq(A()))[0].porque, /salida de caja chica.*Pago a la refaccionaria.*saldría dos veces/); c.cajachica = []; c.egresos.push({ id: "egf", fecha: "2026-12-09", monto: 700, concepto: "Semilla", metodo: "credito", creditoId: "cr1" }); assert.equal(mira(c, paq(A()))[0].estado, "lista");
+});
+test("la_fecha_de_ingreso_de_un_encargado_se_queda_en_su_ficha_y_no_lo_hace_trabajador", () => {
+  const c = crudo(); c.encargados = [{ id: "enc1", nombre: "Encargado Inventado", pin: "4321", sueldo_dia: 600, activo: true, fechaIngreso: "2023-01-10" }]; const t = paq({ op: "entro a trabajar", persona: "Encargado Inventado", fecha: "2024-01-15" }), m = mete(c, t);
+  assert.deepEqual([m.datos.trabajadores.length, m.datos.encargados[0].fechaIngreso], [c.trabajadores.length, "2024-01-15"]); for (const x of ["4321", "600", "Encargado"]) assert.ok(!JSON.stringify(m.evento).includes(x), x); assert.match(loQueMetio(m.evento, ver(m.datos))[0].dice, /Encargado Inventado trabaja aquí desde el 15 ene 2024/);
+  assert.equal(deshecho(m.datos).datos.encargados[0].fechaIngreso, "2023-01-10"); assert.deepEqual(mira(m.datos, t).map(x => x.estado), ["ya"]);
+});
+test("si_este_telefono_todavia_no_baja_todo_no_se_deshace_a_medias", () => {
+  const A = mete(crudo(), paq(D1, G())).datos, B = crudo(); B.eventos = A.eventos; const u = deshecho(B); assert.equal(u.ok, false); assert.match(u.dice, /todavía no tiene.*2/);
+});
+test("al_deshacer_se_dice_todo_lo_que_se_queda_y_por_que", () => {
+  // Otra persona lo reactivó y lo canceló por su lado: no se reactiva.
+  let d = mete(crudo(), paq(cosa("cancelar una prueba"))).datos; d = aplicarA(d, [{ tipo: "upd", sec: "egresos", item: { ...d.egresos[0], cancelado: false } }]); d = aplicarA(d, [{ tipo: "upd", sec: "egresos", item: marcarCancelado(d.egresos[0], { motivo: "Está repetido", quien: "Migue", cuando: "2026-12-25T10:00:00.000Z" }) }]);
+  let u = deshecho(d); assert.equal(u.datos.egresos[0].cancelado, true); assert.match(u.quedan.join(), /Está repetido/);
+  // Una siembra que ya tiene algo, o que alguien corrigió; una nota que alguien completó.
+  const s = mete(crudo(), paq(cosa("una siembra"), { op: "siembra", parcela: "Naranjo — Rancho Uno", cultivo: "Tomatillo", fecha: "2026-11-09" }, cosa("una nota"))).datos; s.aplicaciones = [{ id: "ap1", parcelaId: "p1", siembraId: s.siembras[0].id, fecha: "2026-12-01", tipo: "fertilizante", productos: [] }]; s.siembras[1] = { ...s.siembras[1], superficie: 4 }; s.bitacora[0] = { ...s.bitacora[0], texto: "Se revisó. Hay trips" };
+  u = deshecho(s); assert.deepEqual([u.datos.siembras.length, u.datos.bitacora.length, u.quedan.length], [2, 1, 3], u.quedan.join());
+  // Lo que un trabajador debía, corregido después.
+  const e = mete(crudo(), paq(cosa("lo que un trabajador ya debía"))).datos, k = corregirSaldoInicial({ permitido: true, evento: e.eventos.find(x => x.tipo === "prestamo_saldo_inicial"), monto: 2500, motivo: "La hoja decía 2,500", quien: LUIS, cuando: AHORA }), f = aplicarA(e, [{ tipo: "upd", sec: "eventos", item: k.anterior }, { tipo: "add", sec: "eventos", item: k.nuevo }]); u = deshecho(f); assert.match(u.quedan.join(), /lo corrigió después/);
+  // Una compra que ya se ligó a su entrada del almacén: si se cancela, ese dinero desaparece del flujo.
+  const g = mete(crudo(), paq(G({ concepto: "Urea", monto: 4500, categoria: "insumos", destino: "inventario" }))).datos, i = g.egresos.length - 1, L = ligarEntradaAGasto({ id: "ei1", fecha: "2026-12-01", insumoId: "i1", cantidad: 50, costo_total: 4500 }, g.egresos[i], LUIS, "2026-12-02"); g.entradas_inv = [L.entrada]; g.egresos[i] = L.egreso; const a = cuentas(g); u = deshecho(g); assert.deepEqual(cuentas(u.datos), a); assert.match(u.quedan.join(), /entrada al almacén/);
+});
+test("cancelar_con_un_paquete_y_deshacerlo_dejan_su_renglon_en_la_bitacora", () => {
+  const m = mete(crudo(), paq(cosa("cancelar una prueba"))); assert.deepEqual(m.bitacora.map(b => [b.accion, b.sec, b.registro.id, b.motivo]), [["cancelo", "egresos", "eg9", "Era de prueba"]]);
+  const u = deshecho(m.datos); assert.deepEqual(u.bitacora.map(b => [b.accion, b.sec, b.registro.id]), [["reactivo", "egresos", "eg9"]]); assert.deepEqual(deshecho(mete(crudo(), paq(D1)).datos).bitacora.map(b => b.accion), ["cancelo"]);
+});
+test("los_identificadores_que_traen_el_nombre_del_cliente_no_se_quedan_en_el_hecho", () => {
+  const c = crudo(); c.creditos = [{ id: "cr-hoja-cliente-inventado-2026-10-30-prestamo-para-la-raya", concepto: "Préstamo", proveedor: "Cliente Inventado", monto: 200000, fecha: "2026-10-30", recibido: "dinero", formaPago: "cosecha", abonos: [], estado: "activo" }];
+  c.eventos = [RAYA, { ...SALIO, id: "salida_bascula-hoja-cliente-inventado-2026-11-10" }]; const m = mete(c, paq({ op: "entregado", a: "Cliente Inventado", monto: 90000 }, { op: "abono", a: "Cliente Inventado", monto: 5000, fecha: "2026-12-10" })); assert.equal(m.metidos, 2, m.dice);
+  assert.doesNotMatch(JSON.stringify(m.evento), /inventado|prestamo-para/i); assert.deepEqual(loQueMetio(m.evento, ver(m.datos)).map(x => [x.cancelado, /Cliente Inventado/.test(x.dice)]), [[false, true], [false, true]]); assert.deepEqual(cuentas(deshecho(m.datos).datos), cuentas(c));
+});
+test("un_pago_a_cuenta_de_una_salida_avisa_que_no_es_otra_venta", () => {
+  const c = crudo(); c.eventos = [RAYA, nuevaSalida({ datos: { cultivo: "Chile mirasol", parcelaId: "p1", cliente: "Cliente Inventado", pesadas: [{ neto: 1000 }], categorias: [{ categoria: "Primera", kg: 1000, precioKg: 90 }] }, quien: LUIS, cuando: "2026-11-10T18:00:00.000Z", fecha: "2026-11-10", id: "sal-1" }).evento];
+  const V = (mas) => paq({ op: "ingreso", concepto: "Pago del chile", monto: 40000, fecha: "2026-11-20", categoria: "venta de cosecha", cliente: "Cliente Inventado", cultivo: "Chile mirasol", ...mas }), [r] = mira(c, V()); assert.equal(r.estado, "parecida"); assert.match(r.porque, /\$90,000.*por cobrar/); assert.equal(mira(c, V({ cliente: "Otro" }))[0].estado, "lista");
+  const a = cuentas(c), mismo = { con: new Map([[1, "mismo"]]) }, m = mete(c, V(), mismo), b = cuentas(m.datos); assert.deepEqual([sumarDinero(b.vende, -a.vende), sumarDinero(b.entra, -a.entra)], [0, 40000], "si es un pago de eso, entra el dinero y no hay otra venta"); assert.deepEqual(mira(m.datos, V()).map(x => x.estado), ["ya"]); assert.deepEqual(cuentas(deshecho(m.datos).datos), a);
+  const otra = nuevaSalida({ datos: { cultivo: "Chile mirasol", parcelaId: "p1", cliente: "Cliente Inventado", pesadas: [{ neto: 100 }], categorias: [{ categoria: "Primera", kg: 100, precioKg: 90 }] }, quien: LUIS, cuando: "2026-11-12T18:00:00.000Z", fecha: "2026-11-12", id: "sal-2" }).evento, d = { ...c, eventos: [...c.eventos, otra] }, n = mete(d, V({ monto: 95000 }), mismo);
+  assert.deepEqual(n.datos.ingresos.map(x => [x.salidaId, x.monto]), [["sal-1", 90000], ["sal-2", 5000]], "un pago que alcanza para dos se reparte, de la más vieja a la más nueva"); assert.equal(mira(d, V({ monto: 99001 }))[0].opciones.mismo, undefined, "si es más de lo que debe, no se liga solo");
+});
+test("el_mismo_dinero_capturado_como_ingreso_y_como_prestamo_se_dice", () => {
+  const c = crudo(); c.ingresos = [{ id: "in1", fecha: "2026-10-31", concepto: "Dinero del cliente", monto: 100000, categoria: "otro" }]; assert.match(mira(c, paq(D1))[0].porque, /un ingreso.*Dinero del cliente.*no fue una venta/);
+  const m = mete(crudo(), paq(D1)).datos; assert.match(mira(m, paq({ op: "ingreso", concepto: "Venta", monto: 100000, fecha: "2026-10-31", categoria: "otro" }))[0].porque, /En Deudas ya hay \$100,000.*ya está contado/);
+});
+test("una_deuda_que_ya_tiene_abonos_no_se_cancela_con_un_paquete_y_una_sola_si_con_su_gasto", () => {
+  const d = mete(crudo(), paq(cosa("un gasto fiado de una máquina"))).datos, quita = paq({ op: "cancelar", que: "deuda", id: d.creditos[0].id, monto: 480, motivo: "No era" }), antes = cuentas(crudo()), m = mete(d, quita); assert.deepEqual(cuentas(m.datos), antes, "se va con su gasto"); assert.deepEqual(m.bitacora.map(b => b.sec), ["creditos", "egresos"]);
+  d.creditos[0] = { ...d.creditos[0], abonos: [{ id: "abX", fecha: HOY, tipo: "dinero", monto: 100 }] }; assert.match(mira(d, quita)[0].porque, /ya tiene abonos.*dinero que sí salió/);
+});
+test("la_factura_que_ya_estaba_y_se_debe_se_queda_con_su_deuda", () => {
+  const F = "6F9619FF-8B86-D011-B42D-00C04FC964FF", c = crudo(); c.egresos.push({ id: "eg-xml", fecha: "2026-10-02", concepto: "UREA 46", monto: 9000, categoria: "insumos", destinoInsumo: "produccion", uuid: F, proveedor: "FERTILIZANTES INVENTADOS SA DE CV", metodo: "transferencia" });
+  const U = (mas) => paq(G({ concepto: "Urea", monto: 9000, fecha: "2026-10-02", categoria: "insumos", destino: "produccion", proveedor: "Fertilizantes Inventados", pago: "fiado", factura: F, ...mas })), a = cuentas(c), [r] = mira(c, U()); assert.equal(r.estado, "lista"); assert.match(r.dice, /ya estaba capturada.*se le pone su deuda/i);
+  const b = cuentas(mete(c, U()).datos); assert.deepEqual([b.cuesta, b.debe, sumarDinero(b.sale, -a.sale)], [a.cuesta, 9000, -9000]); assert.match(mira(c, U({ monto: 4000 }))[0].porque, /es de \$9,000 y el paquete dice \$4,000/); assert.equal(mira(c, U({ pago: "transferencia" }))[0].estado, "ya");
+});
+test("las_cuentas_que_se_ensenan_son_las_de_los_anos_que_toca_el_paquete", () => {
+  const r = (hoy, ...x) => aniosQueToca(revisarPaquete(leerPaquete(paq(...x)), ctx(crudo(), { hoy })).ops, hoy); assert.deepEqual(r("2027-01-02", G({ fecha: "2026-12-20" })), ["2026"]); assert.deepEqual(r("2027-01-02", G({ fecha: "2026-12-20" }), G({ fecha: "2027-01-02" })), ["2026", "2027"]); assert.deepEqual(r(HOY, cosa("una nota")), ["2026"]);
+});
+test("una_venta_con_parcela_y_sin_cultivo_no_se_queda_con_el_cultivo_de_hoy", () => {
+  const m = mete(crudo(), paq({ op: "ingreso", concepto: "Venta de la cosecha", monto: 50000, fecha: "2026-04-20", categoria: "venta de cosecha", parcela: "San Felipe 4" })); assert.equal(m.datos.ingresos.at(-1).cultivo, "", "de cuál era lo dice el ciclo que tenía ese día");
+});
+test("lo_que_se_contradice_o_le_falta_algo_se_pregunta_y_no_se_guarda_otra_cosa", () => {
+  const una = (r) => mira(crudo(), paq(r))[0], cosas = (mas) => ({ op: "deuda", de: "Cliente Inventado", dio: "cosas", concepto: "Balero", monto: 1000, fecha: "2026-11-05", ...mas });
+  assert.match(una(cosas({ para: "maquina" })).porque, /qué máquina/i); for (const mas of [{ para: "general", parcela: "San Felipe 4" }, { para: "general", cultivo: "Chile mirasol" }, { para: "produccion", maquina: "Tractor azul" }, { para: "almacen", parcela: "San Felipe 4" }]) assert.equal(una(cosas(mas)).estado, "mal", JSON.stringify(mas));
+  assert.match(una(G({ vence: "2027-01-15", proveedor: "Refaccionaria Inventada" })).porque, /fiado/); assert.match(una(G({ destino: "inventario", categoria: "transporte" })).porque, /destino/); assert.equal(una(G({ maquina: "Tractor azul", cultivo: "Chile mirasol" })).estado, "mal"); assert.equal(una(G({ categoria: "insumos", destino: "inventario", parcela: "San Felipe 4" })).estado, "mal");
+  assert.match(una({ op: "siembra", parcela: "San Felipe 4", cultivo: "Tomatillo", fecha: "2026-11-07", cosecha: "2027-02-20" }).porque, /todavía no ha llegado/);
+});
+test("una_coma_decimal_no_se_lee_como_miles_y_dos_paquetes_en_un_mensaje_se_dicen", () => {
+  const de = (v) => leerPaquete(paq({ op: "hectareas", parcela: "Naranjo", hectareas: v })).renglones[0]; assert.match(de("3,5").mal, /no es una cantidad/); assert.match(de("1.500,50").mal, /no es una cantidad/); assert.equal(de("1,500.5").campos.hectareas, 1500.5); assert.equal(de("12,345,678").campos.hectareas, 12345678);
+  const dos = leerPaquete(`Son dos:\n${paq(G())}\n\nY el otro:\n${escribirPaquete({ id: "dos", titulo: "El segundo", renglones: [G({ monto: 9 })] })}`); assert.equal(dos.ok, true); assert.match(dos.aviso, /2 paquetes.*El segundo/);
+});
+test("lo_dicho_de_un_dinero_de_la_raya_se_puede_corregir_a_venta", () => {
+  const q = (fue) => paq({ op: "caja de la raya", dice: "De tomatillos", monto: 6200, fecha: "2026-11-14", fue, ...(fue === "venta" ? { cultivo: "Tomatillo" } : {}) }); for (const antes of ["prestamo", "fondo"]) { const m = mete(crudo(), q(antes)), [r] = mira(m.datos, q("venta")); assert.equal(r.estado, "lista", r.porque); assert.match(r.avisos.join(), /vale lo último/); assert.equal(sumarDinero(cuentas(mete(m.datos, q("venta")).datos).vende, -cuentas(m.datos).vende), 6200); }
 });
 /* ════════════ LA GUÍA ════════════ */
 test("la_guia_de_los_paquetes_dice_todas_las_operaciones_con_sus_datos_y_su_ejemplo_se_puede_pegar", () => {
