@@ -26,12 +26,12 @@
 //     lo es (un flete) es gasto, y mientras no esté valuada no es ninguno.
 //   · Personal: lo otorgado/causado es costo; pagar nunca lo es.
 //
-//  Todas las pantallas leen de aquí.
+//  Todas las pantallas leen de aquí. Qué se vendió, qué se gastó y qué dinero cambió de mano sale de UNA lista:
+//  src/dineroMovido.js (23 dic). El flujo (`flujoDeEfectivo`) es esa lista, sumada por mes.
 // ════════════════════════════════════════════════════════════════════════
 import { sumarDinero, vivos, delRancho } from "./calculos.js";
 import { costoAFinanzas } from "./almacen.js";
-import { vigentes } from "./eventos.js";
-import { salidasDeCajaAlFlujo } from "./caja.js";
+import { deDondeEs, NOMBRE_DE_INGRESO } from "./dineroMovido.js";
 
 const S = (l) => sumarDinero(l);
 const n = (x) => Number(x) || 0;
@@ -82,6 +82,22 @@ export function ligarEntradaAGasto(entrada, egreso, quien = {}, fecha = "") {
 export const comprasQuizaDobles = ({ egresos = [], entradas_inv = [] } = {}) => entradas_inv.filter(e => gastosDeLaMismaCompra(e, { egresos, entradas_inv }).length > 0);
 export const insumosPorClasificar = (egresos = []) => delRancho(egresos).filter(e => claseDeInsumo(e) === "por_clasificar");
 
+// DE DÓNDE SALE LA MANO DE OBRA (Luis, 23 dic: la nómina no se veía en los estados financieros: venía revuelta en un solo
+// renglón, sin su nombre). Los renglones suman exacto la línea. De la raya, lo que fue por transferencia va aparte, y lo que
+// de eso es estimado (`dispersion_de_raya`) se dice.
+export const NOMBRE_DE_MANO_DE_OBRA = { raya: "Nómina de la raya, en efectivo", raya_transferencia: "Nómina de la raya, por transferencia", raya_estimada: "Nómina de la raya, por transferencia (estimada)", registrada: "Trabajo registrado en la app: asistencia, El día y cuadrillas", tecleada: "Actividades capturadas a mano" };
+export function desgloseDeManoDeObra(actividades = []) {
+  const de = { raya: [], raya_transferencia: [], raya_estimada: [], registrada: [], tecleada: [] };
+  for (const a of actividades) {
+    const m = n(a.costoMO), r = a._deRaya; if (!m) continue;
+    if (!r) { de[a._deEventos ? "registrada" : "tecleada"].push(m); continue; }
+    const semana = n(r.pagoSemana) + n(r.dispersion), t = n(r.dispersion) > 0 && semana > 0 ? Math.round(m * n(r.dispersion) / semana * 100) / 100 : 0;
+    if (t) de[r.estimado ? "raya_estimada" : "raya_transferencia"].push(t);
+    de.raya.push(sumarDinero(m, -t));
+  }
+  return Object.entries(de).map(([clave, l]) => ({ clave, nombre: NOMBRE_DE_MANO_DE_OBRA[clave], monto: S(l) })).filter(x => x.monto !== 0);
+}
+
 //   actividades   las que cuentan (`actividadesContables`)
 //   indirectos    lo de `juntarFuentes`
 //   compras       lo de `repartoDeCompras` (compras.js)
@@ -93,7 +109,7 @@ export function resultadoDelRancho({ ingresos = [], egresos = [], entradas_inv =
   const directos = delRancho(egresos).filter(e => clase(e) === "produccion" && !e.parcelaId), sinClase = insumosPorClasificar(egresos);
   const aplicados = gastos.filter(e => e.parcelaId && esConsumoDeAlmacen(e));
   const produccion = [
-    { clave: "mo", nombre: "Mano de obra en parcelas y bodega", monto: S(actividades.map(a => n(a.costoMO))) },
+    { clave: "mo", nombre: "Nómina y mano de obra en parcelas y bodega", monto: S(actividades.map(a => n(a.costoMO))), desglose: desgloseDeManoDeObra(actividades) },
     // Lo aplicado con producto del almacén también es un insumo consumido: salía revuelto con los «gastos capturados».
     { clave: "insumos", nombre: "Insumos consumidos", monto: sumarDinero(S(actividades.map(a => n(a.costoInsumos))), S(aplicados.map(e => n(e.monto)))), nota: "en actividades y en aplicaciones; cuentan cuando se usan, no cuando se compran" },
     // Un gasto capturado CON parcela es costo de esa parcela: antes salía revuelto con los gastos generales.
@@ -108,72 +124,25 @@ export function resultadoDelRancho({ ingresos = [], egresos = [], entradas_inv =
     { clave: "bajas", nombre: "Bajas: prima de antigüedad e indemnizaciones", monto: deFuente("bajas") },
   ];
   const generales = [
-    { clave: "gastos", nombre: "Gastos generales capturados", monto: S(gastos.filter(e => !e.parcelaId).map(e => n(e.monto))), nota: "los que no dicen parcela; sin las compras para el almacén, los insumos por clasificar ni los gastos de vehículos" },
+    { clave: "socios", nombre: "Sueldos de los socios", monto: deFuente("socios"), nota: "cuentan cada semana, se paguen o no" },
+    { clave: "caja_raya", nombre: "Gastos chicos de la caja de la raya", monto: S(gastos.filter(e => !e.parcelaId && e._de === "caja_raya").map(e => n(e.monto))), nota: "lo que se pagó de esa caja y no es la raya: gas, grúas, refacciones, lonches" },
+    { clave: "gastos", nombre: "Gastos generales capturados", monto: S(gastos.filter(e => !e.parcelaId && e._de !== "caja_raya").map(e => n(e.monto))), nota: "los que no dicen parcela; sin las compras para el almacén, los insumos por clasificar ni los gastos de vehículos" },
     { clave: "compras", nombre: "Compras del personal que no son mercancía", monto: n(compras?.gasto) },
     { clave: "consumo_general", nombre: "Insumos de uso general del rancho", monto: n(almacen.consumoGeneral) },
     { clave: "ajustes_generales", nombre: "Ajustes de valuación de insumos de uso general", monto: n(almacen.ajustesGenerales) },
     { clave: "mermas", nombre: "Mermas y faltantes del almacén", monto: n(almacen.mermas) },
   ];
   const lineas = [...produccion, ...generales];
-  const totalIngresos = S(delRancho(ingresos).map(g => n(g.monto))), totalEgresos = S(lineas.map(l => l.monto));
+  const vendido = delRancho(ingresos), totalIngresos = S(vendido.map(g => n(g.monto))), totalEgresos = S(lineas.map(l => l.monto));
+  const lineasIngreso = Object.keys(NOMBRE_DE_INGRESO).map(clave => ({ clave, nombre: NOMBRE_DE_INGRESO[clave], monto: S(vendido.filter(g => deDondeEs(g) === clave).map(g => n(g.monto))) })).filter(l => l.monto !== 0);
   // El inventario: no es gasto. Lo comprado para el almacén que todavía no se usa está aquí.
   const comprado = sumarDinero(S(delRancho(egresos).filter(esCompraDeAlmacen).map(e => n(e.monto))), S(entradas_inv.map(costoAFinanzas)), n(compras?.inventario));
   const inventario = { valor: n(almacen.valor), sinValor: almacen.sinValor || [], comprado, porValuar: n(compras?.porValuar) };
   // Lo que nadie ha dicho qué fue: ni gasto ni inventario todavía. Va aparte, a la vista, para que alguien lo clasifique.
   const porClasificar = { monto: S(sinClase.map(e => n(e.monto))), n: sinClase.length };
-  return { ingresos: totalIngresos, produccion, generales, lineas, costos: S(produccion.map(l => l.monto)), gastos: S(generales.map(l => l.monto)), egresos: totalEgresos, utilidad: sumarDinero(totalIngresos, -totalEgresos), inventario, porClasificar };
+  return { ingresos: totalIngresos, lineasIngreso, produccion, generales, lineas, costos: S(produccion.map(l => l.monto)), gastos: S(generales.map(l => l.monto)), egresos: totalEgresos, utilidad: sumarDinero(totalIngresos, -totalEgresos), inventario, porClasificar };
 }
 
 export const COBROS_SIN_DINERO = ["especie", "contra deuda"];
-// Lo que entró y salió de dinero, mes por mes.
-//   eventos    todos (pagos al personal, de prestaciones, de bajas y de bonos; entregas de préstamos; abonos)
-//   prestamos  los de la tabla de antes (los que nacen de eventos ya vienen por su entrega y se ignoran aquí)
-//   cajachica  los movimientos de caja chica. El fondo que entra y los traspasos NO son flujo del rancho (el dinero
-//              sólo cambió de bolsa). Una salida se cuenta UNA vez: por su gasto ligado, por el pago o préstamo al que
-//              está ligada, o —si no tiene ninguno— aquí, como «por clasificar» o «por ligar» (src/caja.js).
-export function flujoDeEfectivo({ ingresos = [], egresos = [], compras = [], entradas_inv = [], creditos = [], eventos = [], prestamos = [], cajachica = [], hoy = "" }) {
-  const meses = new Map();
-  const reg = (fecha, lado, clase, monto) => {
-    if (!(monto > 0)) return;
-    const k = (fecha || hoy || "").slice(0, 7); if (!k) return;
-    if (!meses.has(k)) meses.set(k, { mes: k, ingresos: 0, egresos: 0, detalle: {} });
-    const m = meses.get(k); m[lado] = sumarDinero(m[lado], monto); m.detalle[clase] = sumarDinero(m.detalle[clase] || 0, monto);
-  };
-  // Una venta cobrada en especie, o a cuenta de una deuda que se tenía con ese cliente, es venta (va al resultado)
-  // pero NO es dinero que entra: se cobró con mercancía o bajando una deuda. Contarla en el flujo lo inflaba.
-  let sinDinero = 0;
-  for (const g of delRancho(ingresos)) {
-    if (COBROS_SIN_DINERO.includes(g.metodo)) { sinDinero = sumarDinero(sinDinero, n(g.monto)); continue; }
-    reg(g.fecha, "ingresos", "ventas", n(g.monto));
-  }
-  for (const e of delRancho(egresos)) if (!esConsumoDeAlmacen(e)) reg(e.fecha, "egresos", esCompraDeAlmacen(e) ? "almacen" : "gastos", n(e.monto));
-  // La compra del personal sale completa el día que se hizo. Lo que de ella entra al almacén NO sale otra vez.
-  for (const c of compras) if (c.estado === "aprobada") reg(c.fecha, "egresos", "compras", n(c.monto));
-  for (const e of entradas_inv) reg(e.fecha, "egresos", "almacen", costoAFinanzas(e));
-  for (const cr of vivos(creditos)) {
-    if (cr.formaPago === "dinero") reg(cr.fecha, "ingresos", "creditos", n(cr.monto));
-    // Un abono sin tipo es de dinero (así los guardaba la pantalla Deudas, y por eso no salían en el flujo). El que se
-    // pagó en especie o con cosecha no es dinero que sale. Y el cancelado no cuenta.
-    for (const ab of vivos(cr.abonos || [])) if ((ab.tipo || "dinero") === "dinero") reg(ab.fecha, "egresos", "abonos_creditos", n(ab.monto));
-  }
-  for (const e of vigentes(eventos)) {
-    const m = n(e.datos?.monto);
-    if (e.tipo === "pago_personal") reg(e.fecha, "egresos", "pagos_personal", m);
-    else if (e.tipo === "pago_prestacion") reg(e.fecha, "egresos", "pagos_prestaciones", m);
-    else if (e.tipo === "pago_baja") reg(e.fecha, "egresos", "pagos_bajas", m);
-    else if (e.tipo === "pago_bono") reg(e.fecha, "egresos", "pagos_bonos", m);
-    else if (e.tipo === "socio_pago") reg(e.fecha, "egresos", "pagos_socios", m);
-    else if (e.tipo === "prestamo_entrega") reg(e.fecha, "egresos", "prestamos_entregados", m);
-    // Un abono que sale de lo que ganó en la semana no es dinero que entra: ya se le entregó de menos. Sólo el abono aparte.
-    else if (e.tipo === "abono_prestamo" && !e.datos?.semana) reg(e.fecha, "ingresos", "abonos_prestamos", m);
-  }
-  for (const p of vivos(prestamos)) if (!p._deEventos) reg(p.fecha, "egresos", "prestamos_entregados", n(p.monto));
-  for (const c of salidasDeCajaAlFlujo(cajachica, { egresos, eventos })) reg(c.fecha, "egresos", c.clase, c.monto);
-  const lista = [...meses.values()].sort((a, b) => a.mes.localeCompare(b.mes));
-  let acumulado = 0;
-  for (const m of lista) { m.neto = sumarDinero(m.ingresos, -m.egresos); acumulado = sumarDinero(acumulado, m.neto); m.acumulado = acumulado; }
-  return { meses: lista, ingresos: S(lista.map(m => m.ingresos)), egresos: S(lista.map(m => m.egresos)), neto: acumulado, ventasSinDinero: sinDinero };
-}
-export const NOMBRE_DE_FLUJO = { ventas: "ingresos capturados", creditos: "créditos recibidos", abonos_prestamos: "abonos de préstamos al personal", gastos: "gastos capturados", compras: "compras del personal", almacen: "compras para el almacén",
-  abonos_creditos: "abonos a créditos", pagos_personal: "pagos al personal", pagos_prestaciones: "pagos de prestaciones", pagos_bajas: "pagos de bajas", pagos_bonos: "pagos de bonos", pagos_socios: "sueldos pagados a los socios", prestamos_entregados: "préstamos entregados al personal",
-  caja_por_clasificar: "salidas de caja chica por clasificar", caja_por_ligar: "salidas de caja chica por ligar a su préstamo o pago" };
+// EL FLUJO vive en src/dineroMovido.js (la lista única del dinero que cambió de mano); se deja a la mano desde aquí.
+export { flujoDeEfectivo, NOMBRE_DE_FLUJO } from "./dineroMovido.js";

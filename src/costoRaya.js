@@ -287,6 +287,17 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   const dias = new Map();
   for (const h of historico) if (h.clase === "raya" && h.hoja && h.renglon) { const k = `${h.documento}|${h.hoja}|${h.renglon}`; if (!dias.has(k)) dias.set(k, []); dias.get(k).push(h); }
   const actividades = [], noContado = []; let total = 0, dispersado = 0, dispersadoDeLista = 0;
+  // LO QUE SE LE ENTREGÓ A CADA QUIEN (23 dic, para el flujo de efectivo; src/dineroMovido.js). El costo de arriba deja
+  // fuera los días que la app ya trae; el DINERO de la raya, no: ese sábado se pagó completo.
+  const entregas = [], entrega = (p, clase, extra = 0, mas = {}) => { const ab = Number(p.abono) || 0;
+    entregas.push({ id: `raya-pago:${p.documento}:${p.hoja}:${p.renglon}`, fecha: p.fecha || p.semana?.hasta || "", semana: p.semana || null, nombre: p.contraparte || "", trabajadorId: ligadas.get(llaveDeNombre(p.contraparte))?.trabajadorId || "",
+      clase, efectivo: Number(p.monto) || 0, transferencia: extra, abono: ab > 0 ? ab : 0, prestado: ab < 0 ? -ab : 0, cuadrilla: /^cuadrilla /i.test(p.contraparte || ""), documento: p.documento, hoja: p.hoja, ...mas }); };
+  // Quien esa semana no cobró pero abonó, a quien sólo se le prestó (un abono en negativo) y el préstamo que venía sumado con
+  // la raya («PRESTAMO …»): nada de eso es costo, pero ese dinero sí cambió de mano.
+  for (const p of historico) {
+    if (p.clase === "raya_pago" && !(Number(p.monto) > 0) && !(Number(p.dispersion) > 0) && Number(p.abono)) entrega(p, "nomina");
+    else if (p.clase === "prestamo_raya" && p.enLaRaya && Number(p.prestamo) > 0) entrega({ ...p, monto: p.prestamo, abono: 0 }, "prestamo", 0, { id: `raya-prestamo:${p.documento}:${p.hoja}:${p.renglon}` });
+  }
   // ¿Ese día de esa persona ya lo trae la app? Quien está ligado se busca por persona. A quien nadie ha dicho quién es, y a
   // una cuadrilla («17X350»), no se le puede buscar: si ese día la app trae a alguien que tampoco es de la raya (o una
   // cuadrilla), no se cuenta aquí —podría ser el mismo— y se dice.
@@ -321,12 +332,13 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     // Un renglón cuyos días dicen «PRESTAMO» es dinero prestado, no trabajo: no es costo. Uno que dice «AGUINALDO» es una
     // prestación: costo de personal, pero de ninguna parcela.
     const texto = suyos.map(d => plano(d.observacion || d.escrito?.actividad || "")).join(" ");
-    if (!suyos.some(d => d.actividad) && /P[RT]*E?STAMO/.test(texto)) { noContado.push({ ...base, porque: "Sus días dicen «préstamo»: es dinero prestado, no trabajo. No es costo (queda en el histórico)." }); total = sumarDinero(total, -p.monto); continue; }
-    if (/AGUINALDO/.test(texto)) { renglon(p.semana?.hasta || p.fecha, Number(p.monto), { parcelaId: null }, null, "Es el aguinaldo: costo de personal, de ninguna parcela."); continue; }
+    if (!suyos.some(d => d.actividad) && /P[RT]*E?STAMO/.test(texto)) { entrega(p, "prestamo"); noContado.push({ ...base, porque: "Sus días dicen «préstamo»: es dinero prestado, no trabajo. No es costo (queda en el histórico)." }); total = sumarDinero(total, -p.monto); continue; }
+    if (/AGUINALDO/.test(texto)) { entrega(p, "aguinaldo"); renglon(p.semana?.hasta || p.fecha, Number(p.monto), { parcelaId: null }, null, "Es el aguinaldo: costo de personal, de ninguna parcela."); continue; }
     if (!cuentan.length) {
       // Sin días donde ponerlo, lo dispersado que viene escrito en el mismo renglón (la bitácora para nómina) cuenta igual.
       const escrita = Number(p.dispersion) > 0 ? Number(p.dispersion) : 0;
       if (escrita) { base.dispersion = escrita; base.soloEfectivo = false; total = sumarDinero(total, escrita); dispersado = sumarDinero(dispersado, escrita); }
+      entrega(p, "nomina", escrita);
       renglon(p.semana?.hasta || p.fecha, sumarDinero(p.monto, escrita), { parcelaId: null }, null, suyos.length ? "Todos sus días dicen falta o descanso: lo pagado no se puede poner en ningún día." : "Lo pagado no trae días escritos en ese renglón."); continue; }
     // Lo dispersado de esa semana (estimado) se suma a lo pagado y se reparte igual que el efectivo.
     // Si la lista de nómina firmada de esa semana dice cuánto se le dispersó, vale ESO (exacto, aunque sea cero); si no,
@@ -334,6 +346,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     // La bitácora para nómina trae lo dispersado escrito en el mismo renglón: vale eso.
     const exacto = p.dispersion != null ? Number(p.dispersion) : typeof dispersadoExacto === "function" ? dispersadoExacto(p) : null;
     const extra = exacto ?? dispersionDe(p, dispersiones), pagado = sumarDinero(p.monto, extra);
+    entrega(p, "nomina", extra, extra > 0 && exacto == null ? { estimado: true } : {});
     if (extra > 0) { base.dispersion = extra; base.estimado = exacto == null; if (exacto != null) base.deLista = true; base.soloEfectivo = false; total = sumarDinero(total, extra); dispersado = sumarDinero(dispersado, extra); if (exacto != null) dispersadoDeLista = sumarDinero(dispersadoDeLista, extra); }
     // Parejo entre sus días; pero si los días dicen cuánto costaron (cuadrilla «17X350», destajo «49X40»), en ESA proporción.
     const importes = cuentan.map(importeDelDia), conImporte = importes.some(x => x.monto > 0);
@@ -421,7 +434,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     }
   }
   const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
-  return { actividades, noContado, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
+  return { actividades, noContado, entregas, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
 }
 export function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""); }
 function destinoDe(d, ctx) {

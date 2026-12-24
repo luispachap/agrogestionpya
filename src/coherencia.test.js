@@ -1,0 +1,218 @@
+// LA COHERENCIA DEL DINERO (Luis, 23 dic: «nada de lo que se ha movido de nóminas aparece en el flujo de efectivo, ni en los
+// estados financieros… checa ese tipo de errores en toda la aplicación, errores de coherencia o de relación»).
+//
+// Se mete UN hecho de cada tipo, solo, en un rancho chico, y se mide cuánto mueve cada cuenta:
+//   vende   lo que sube el ingreso (Resultados, ¿Cómo vamos?, los ciclos)     cuesta  lo que sube el costo (Resultados y cierre)
+//   entra   el dinero que entra (flujo, Movimientos)                          sale    el dinero que sale (flujo, Movimientos)
+// y además que todas las cuentas digan lo mismo entre sí. Las últimas dos pruebas son el candado: un tipo de evento o una
+// tabla nuevos que nadie haya dicho qué mueven hacen fallar la prueba. Datos inventados.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { normalizeData } from "./normalizar.js";
+import { INITIAL } from "./inicial.js";
+import { nuevoEvento } from "./eventos.js";
+import { resultadoDe, costoDe, ingresosDe, flujoDe, dineroDe, vendidoDe, gastadoDe } from "./cuentas.js";
+import { listaDeMovimientos, totalesDe, filtrarMovimientos } from "./listaDeMovimientos.js";
+import { registrosDe } from "./ciclosDelRancho.js";
+import { registrarCuadrilla } from "./eventuales.js";
+import { nuevaSalida } from "./salidas.js";
+import { candidatosDelBanco, proponerConciliacion } from "./banco.js";
+import { movimientosContables } from "./polizas.js";
+import { decirQueEntro } from "./cajaRaya.js";
+import { sumarDinero } from "./calculos.js";
+
+const ADM = { id: "u1", nombre: "Administración", rol: "admin" }, D = "2026-11-10";
+let k = 0; const az = () => (++k) / 1e6, a = (d, h = "12:00") => `${d}T${h}:00-06:00`;
+const ev = (tipo, fecha, datos) => nuevoEvento({ tipo, cuando: a(fecha), fecha, quien: ADM, azar: az(), datos });
+const lote = (renglones) => ev("historico_lote", "2026-11-20", { docId: "doc1", documento: "raya inventada.xlsx", renglones });
+const SEM = { desde: "2026-11-09", hasta: "2026-11-14" }, HOJA = { documento: "raya inventada.xlsx", hoja: "SEMANA 46", semana: SEM };
+const diaRaya = (renglon, fecha, texto, actividad = "A16") => ({ ...HOJA, clase: "raya", renglon, fecha, dia: "LUNES", llave: `r:${renglon}:${fecha}`, actividad, ubicacion: "SF4", claves: [actividad, "SF4"], escrito: { actividad: texto, ubicacion: "SF4" }, contraparte: "PERSONA UNO", nombre: "PERSONA UNO", monto: null, observacion: actividad ? "" : texto });
+const pagoRaya = (renglon, monto, mas = {}) => ({ ...HOJA, clase: "raya_pago", renglon, fecha: SEM.hasta, llave: `p:${renglon}`, contraparte: "PERSONA UNO", monto, abono: 0, ...mas });
+const caja = (concepto, importe, lado = "salida") => ({ ...HOJA, clase: "caja_raya", renglon: 50 + (++k), fecha: SEM.hasta, llave: `c:${concepto}`, lado, importe, concepto, monto: null });
+const libro = (dia) => ev("bod_mes_excel", "2026-12-01", { mes: "2026-11", hasta: "2026-11-30", dias: [{ dia: 12, fecha: "2026-11-12", ventas: 5000, transferencia: 0, ...dia }] });
+const salida = (mas = {}) => nuevaSalida({ datos: { cultivo: "Chile", parcelaId: "p1", cliente: "Cliente inventado", pesadas: [{ bruto: 3000, tara: 1000, ticket: "x" }], categorias: [{ categoria: "Primera", kg: 1000, precioKg: 90 }], ...mas }, quien: ADM, cuando: a(D), fecha: D, id: "sal-1" }).evento;
+
+// Un rancho con un día de trabajo tecleado (400): desde ese día la app «tiene la nómina».
+const BASE = { parcelas: [{ id: "p1", nombre: "San Felipe 4", hectareas: 5, cultivo: "Ajo" }], trabajadores: [{ id: "t1", nombre: "Persona Uno", sueldo_dia: 400, activo: true, modalidadPago: "destajo", sinPrestaciones: true }], maquinaria: [{ id: "m1", nombre: "Tractor" }],
+  inventario: [{ id: "i1", nombre: "Urea", unidad: "bulto", existencia: 10, costo_unit: 300 }], proveedores: [{ id: "pr1", nombre: "Acreedor inventado" }],
+  actividades: [{ id: "a0", fecha: "2026-11-02", parcelaId: "p1", tipo: "Riego", registradoPor: { tipo: "externo", id: "x" }, costoMO: 400, costoMaq: 0, costoInsumos: 0, costoTotal: 400 }] };
+const armar = (mas = {}) => normalizeData(structuredClone({ ...BASE, ...mas, actividades: [...BASE.actividades, ...(mas.actividades || [])] }));
+const TODO = ["2000-01-01", "2100-01-01"], S = (l) => sumarDinero(l);
+function medir(d) {
+  const r = resultadoDe(d), f = flujoDe(d), lista = listaDeMovimientos({ dinero: dineroDe(d).movs, data: d }), t = totalesDe(lista);
+  // Todas las cuentas dicen lo mismo, siempre.
+  assert.equal(costoDe(d, { desde: TODO[0], hasta: TODO[1] }).rancho, r.egresos, "el cierre y Resultados dicen el mismo costo");
+  assert.equal(ingresosDe(d, ...TODO), r.ingresos, "¿Cómo vamos? y Resultados dicen el mismo ingreso");
+  assert.equal(S(r.lineasIngreso.map(l => l.monto)), r.ingresos, "las líneas de ingreso suman el total");
+  assert.equal(S(registrosDe(d).filter(x => x.tipo === "ingreso").map(x => x.monto)), r.ingresos, "los ciclos suman todo lo vendido");
+  assert.deepEqual([t.entro, t.salio], [f.ingresos, f.egresos], "Movimientos suma exacto el flujo");
+  const meses = [...new Set([...f.meses.map(m => m.mes), "2026-11", "2026-12"])], por = (m) => ({ desde: `${m}-01`, hasta: `${m}-31` });
+  assert.equal(S(meses.map(m => resultadoDe(d, por(m)).utilidad)), r.utilidad, "la suma de los meses es la utilidad total");
+  assert.equal(S(meses.map(m => flujoDe(d, por(m)).neto)), f.neto, "la suma de los meses es el flujo total");
+  const mo = r.lineas.find(l => l.clave === "mo"); assert.equal(S(mo.desglose.map(x => x.monto)), mo.monto, "la nómina desglosada suma su línea");
+  const ids = dineroDe(d).movs.map(m => m.id); assert.equal(new Set(ids).size, ids.length, "ningún movimiento de dinero sale dos veces");
+  return { vende: r.ingresos, cuesta: r.egresos, entra: f.ingresos, sale: f.egresos };
+}
+const CERO = medir(armar());
+const mueve = (mas) => { const m = medir(armar(mas)); return Object.fromEntries(Object.keys(m).map(x => [x, sumarDinero(m[x], -CERO[x])])); };
+const da = (vende, cuesta, entra, sale) => ({ vende, cuesta, entra, sale });
+
+const dosDias = [diaRaya(5, "2026-11-09", "A16 SF4"), diaRaya(5, "2026-11-10", "A16 SF4")];
+// [ qué pasó, los datos, lo que debe mover: vende, cuesta, entra, sale ]
+const HECHOS = [
+  ["una venta cobrada", { ingresos: [{ id: "g1", fecha: D, monto: 10000, metodo: "transferencia" }] }, da(10000, 0, 10000, 0)],
+  ["una venta cobrada en especie", { ingresos: [{ id: "g1", fecha: D, monto: 700, metodo: "especie" }] }, da(700, 0, 0, 0)],
+  ["un ingreso que es personal", { ingresos: [{ id: "g1", fecha: D, monto: 700, personal: true, destino: "personal" }] }, da(0, 0, 0, 0)],
+  ["un ingreso cancelado", { ingresos: [{ id: "g1", fecha: D, monto: 700, cancelado: true }] }, da(0, 0, 0, 0)],
+  ["un gasto general", { egresos: [{ id: "e1", fecha: D, monto: 900, categoria: "servicios" }] }, da(0, 900, 0, 900)],
+  ["un gasto de una parcela", { egresos: [{ id: "e1", fecha: D, monto: 800, categoria: "refacciones", parcelaId: "p1" }] }, da(0, 800, 0, 800)],
+  ["el taller de una máquina", { egresos: [{ id: "e1", fecha: D, monto: 200, categoria: "refacciones", vehiculoId: "m1" }] }, da(0, 200, 0, 200)],
+  ["un insumo que entró al almacén", { egresos: [{ id: "e1", fecha: D, monto: 500, categoria: "insumos", destinoInsumo: "inventario" }] }, da(0, 0, 0, 500)],
+  ["un insumo que nadie ha dicho qué fue", { egresos: [{ id: "e1", fecha: D, monto: 300, categoria: "insumos" }] }, da(0, 0, 0, 300)],
+  ["lo aplicado que ya estaba en el almacén", { egresos: [{ id: "e1", fecha: D, monto: 600, categoria: "insumos", parcelaId: "p1", aplicacionId: "ap1" }] }, da(0, 600, 0, 0)],
+  ["una compra del personal que no es mercancía", { compras: [{ id: "c1", fecha: D, monto: 150, estado: "aprobada", descripcion: "Flete" }] }, da(0, 150, 0, 150)],
+  ["una compra que falta aprobar", { compras: [{ id: "c1", fecha: D, monto: 150, estado: "pendiente", descripcion: "Guantes" }] }, da(0, 0, 0, 0)],
+  ["una entrada al almacén con su costo", { entradas_inv: [{ id: "n1", fecha: D, insumoId: "i1", cantidad: 4, costo_total: 1200 }] }, da(0, 0, 0, 1200)],
+  ["un crédito en dinero y un abono", { creditos: [{ id: "cr1", proveedorId: "pr1", fecha: D, monto: 50000, formaPago: "dinero", abonos: [{ id: "ab1", fecha: "2026-12-01", monto: 4000 }] }] }, da(0, 0, 50000, 4000)],
+  ["un préstamo de la tabla de antes", { prestamos: [{ id: "pt1", trabajadorId: "t1", fecha: D, monto: 1000, estado: "activo" }] }, da(0, 0, 0, 1000)],
+  ["el fondo de la caja chica", { cajachica: [{ id: "k1", fecha: D, tipo: "entrada", monto: 2000 }] }, da(0, 0, 0, 0)],
+  ["una salida de caja con su gasto", { cajachica: [{ id: "k1", fecha: D, tipo: "salida", monto: 100, clase: "gasto_general", concepto: "x" }], egresos: [{ id: "eg-k1", fecha: D, monto: 100, categoria: "caja_chica", cajachicaId: "k1" }] }, da(0, 100, 0, 100)],
+  ["una salida de caja que nadie dijo qué fue", { cajachica: [{ id: "k1", fecha: D, tipo: "salida", monto: 60, clase: "otro", concepto: "x" }] }, da(0, 0, 0, 60)],
+  ["un trabajo capturado a mano", { actividades: [{ id: "a1", fecha: D, parcelaId: "p1", tipo: "Deshierbe", registradoPor: { tipo: "externo", id: "x" }, costoMO: 350, costoMaq: 0, costoInsumos: 0, costoTotal: 350 }] }, da(0, 350, 0, 0)],
+  ["el día de una cuadrilla", { eventos: [registrarCuadrilla({ cuadrillaId: "q1", cuadrilla: "Cuadrilla inventada", responsable: "R", parcelaId: "p1", actividad: "Cosechar", modalidad: "dia", integrantes: [{ nombre: "Uno", pagoDia: 350 }, { nombre: "Dos", pagoDia: 350 }], quien: ADM, cuando: a(D), fecha: D, azar: az() }).evento] }, da(0, 700, 0, 0)],
+  ["el pago de la semana a una persona", { eventos: [ev("pago_personal", D, { a: { tipo: "trabajador", id: "t1", nombre: "Persona Uno" }, desde: "2026-11-02", hasta: "2026-11-07", monto: 3500, medio: "efectivo" })] }, da(0, 0, 0, 3500)],
+  ["una prestación pagada", { eventos: [ev("pago_prestacion", D, { personaId: "t1", concepto: "aguinaldo", periodo: "2026", monto: 5000, medio: "efectivo" })] }, da(0, 0, 0, 5000)],
+  ["el pago de una baja", { eventos: [ev("pago_baja", D, { bajaId: "b", personaId: "t1", monto: 8000, medio: "transferencia" })] }, da(0, 0, 0, 8000)],
+  ["el pago de un bono", { eventos: [ev("pago_bono", D, { bonoId: "b", personaId: "t1", monto: 500, medio: "efectivo" })] }, da(0, 0, 0, 500)],
+  ["un préstamo entregado", { eventos: [ev("prestamo_solicitud", D, { trabajadorId: "t1", monto: 1500 }), ev("prestamo_entrega", D, { solicitudId: "s", trabajadorId: "t1", monto: 1500, medio: "efectivo" })] }, da(0, 0, 0, 1500)],
+  ["un abono aparte a su préstamo", { eventos: [ev("abono_prestamo", D, { prestamoId: "s", trabajadorId: "t1", monto: 200 })] }, da(0, 0, 200, 0)],
+  ["un abono que se le quitó de su semana", { eventos: [ev("abono_prestamo", D, { prestamoId: "s", trabajadorId: "t1", monto: 100, semana: SEM })] }, da(0, 0, 0, 0)],
+  ["lo que ya debía al arrancar", { eventos: [ev("prestamo_saldo_inicial", D, { trabajadorId: "t1", monto: 900, fechaCorte: D })] }, da(0, 0, 0, 0)],
+  ["el sueldo de un socio y lo que se le pagó", { eventos: [ev("socio_sueldo", "2026-11-09", { socioId: "s1", nombre: "Socio", monto: 3000, desde: "2026-11-30" }), ev("socio_sueldo", "2026-12-07", { socioId: "s1", nombre: "Socio", monto: 0, desde: "2026-12-07" }), ev("socio_pago", "2026-12-06", { socioId: "s1", nombre: "Socio", monto: 1000, medio: "efectivo" })] }, da(0, 3000, 0, 1000)],
+  // LA RAYA: lo que ganó cuesta; de lo que ganó se le quitó su abono, y salió lo demás.
+  ["la raya de una persona, con su abono", { eventos: [lote([...dosDias, pagoRaya(5, 3500, { abono: 500 })])] }, da(0, 3500, 0, 3000)],
+  ["la raya con lo dispersado por transferencia", { eventos: [lote([...dosDias, pagoRaya(5, 1605, { dispersion: 2395 })])] }, da(0, 4000, 0, 4000)],
+  ["la raya con la dispersión estimada", { eventos: [lote([...dosDias, pagoRaya(5, 1000)]), ev("dispersion_de_raya", "2026-11-01", { nombre: "PERSONA UNO", llave: "PERSONA UNO", monto: 2000, desde: "2026-01-01" })] }, da(0, 3000, 0, 3000)],
+  ["en la raya abonó más de lo que le tocaba", { eventos: [lote([...dosDias, pagoRaya(5, 1605, { abono: 2500 })])] }, da(0, 1605, 895, 0)],
+  ["en la raya se le prestó junto con su pago", { eventos: [lote([...dosDias, pagoRaya(5, 300, { abono: -900 })])] }, da(0, 300, 0, 1200)],
+  ["en la raya no cobró y nada más se le prestó", { eventos: [lote([pagoRaya(5, null, { abono: -100 })])] }, da(0, 0, 0, 100)],
+  ["en la raya no cobró y vino a abonar", { eventos: [lote([pagoRaya(5, null, { abono: 200 })])] }, da(0, 0, 200, 0)],
+  ["un préstamo que venía sumado con la raya", { eventos: [lote([{ ...HOJA, clase: "prestamo_raya", renglon: 40, fecha: SEM.hasta, llave: "pr:40", contraparte: "PERSONA UNO", monto: null, prestamo: 700, enLaRaya: true }])] }, da(0, 0, 0, 700)],
+  ["la lista de lo que cada quien debe, que viene en la hoja", { eventos: [lote([{ ...HOJA, clase: "prestamo_raya", renglon: 41, fecha: SEM.hasta, llave: "pr:41", contraparte: "PERSONA UNO", monto: null, prestamo: 900, deudaAnterior: 100, saldo: 1000, lista: 1 }])] }, da(0, 0, 0, 0)],
+  ["un renglón de la raya que es un préstamo", { eventos: [lote([diaRaya(6, "2026-11-09", "PRESTAMO", ""), pagoRaya(6, 700)])] }, da(0, 0, 0, 700)],
+  ["un renglón de la raya que es el aguinaldo", { eventos: [lote([diaRaya(6, "2026-11-09", "PAGO DE AGUINALDO", ""), pagoRaya(6, 6000)])] }, da(0, 6000, 0, 6000)],
+  ["lo chico que se pagó de la caja de la raya", { eventos: [lote([caja("DE GAS PARA MONTACARGAS", 485)])] }, da(0, 485, 0, 485)],
+  ["el total de la raya, el saldo y lo que le dejaron", { eventos: [lote([caja("DE RAYAS", 60000), caja("COMENSO LA SEMANA CON ESA CANTIDAD", 5000, "entrada"), caja("ME DEJO EL PATRON PARA RAYAS", 70000, "entrada")])] }, da(0, 0, 0, 0)],
+  ["un abono que entró a la caja de la raya", { eventos: [lote([caja("PAGO DE PRESTAMO", 500, "entrada")])] }, da(0, 0, 500, 0)],
+  ["dinero que entró a la caja de la raya sin decir de qué", { eventos: [lote([caja("DE TOMATILLOS", 620, "entrada")])] }, da(0, 0, 620, 0)],
+  // LA BÁSCULA: vender es ingreso; cobrar es dinero.
+  ["una salida por báscula con precio", { eventos: [salida()] }, da(90000, 0, 0, 0)],
+  ["una salida por báscula y su cobro", { eventos: [salida()], ingresos: [{ id: "g1", fecha: "2026-12-02", monto: 90000, metodo: "transferencia", salidaId: "sal-1" }] }, da(90000, 0, 90000, 0)],
+  ["una salida liquidada por menos", { eventos: [salida()], ingresos: [{ id: "g1", fecha: "2026-12-02", monto: 88000, metodo: "transferencia", salidaId: "sal-1", liquidaSalida: true }] }, da(88000, 0, 88000, 0)],
+  ["una salida contra lo que ya había adelantado", { eventos: [salida({ contraAdelanto: true })] }, da(90000, 0, 0, 0)],
+  ["una salida sin precio", { eventos: [salida({ categorias: [{ categoria: "Primera", kg: 1000 }] })] }, da(0, 0, 0, 0)],
+  ["el recibo de la luz sin pagar", { eventos: [ev("recibo_cfe", D, { pozoId: "z", desde: "2026-10-01", hasta: "2026-11-01", kwh: 100, importe: 4000 })] }, da(0, 0, 0, 0)],
+  ["el flete de un envío a la bodega", { envios_bodega: [{ id: "v1", fecha: D, parcelaId: "p1", cultivo: "Ajo", cantidad: 5, unidad: "ton", costoTotal: 9000, transporte: 1500 }] }, da(0, 1500, 0, 1500)],
+  // LA BODEGA: lo que tomó es venta del rancho; lo que entregó es dinero; lo que el rancho le prestó, salió.
+  ["lo que la bodega le compró al rancho", { eventos: [libro({ ranchoCompra: 900 })] }, da(900, 0, 0, 0)],
+  ["lo que la bodega le entregó al rancho", { eventos: [libro({ ranchoAbono: 250 })] }, da(0, 0, 250, 0)],
+  ["lo que el rancho le prestó a la bodega", { eventos: [libro({ ranchoPrestamo: 100 })] }, da(0, 0, 0, 100)],
+  ["las ventas, compras y sueldos de la bodega", { eventos: [libro({ provCompra: 700, provAbono: 300, sueldos: 400, gastosInternos: 50, efectivo: 1000 })] }, da(0, 0, 0, 0)],
+];
+for (const [que, datos, debe] of HECHOS) test(`cada_hecho_mueve_lo_suyo_y_una_sola_vez: ${que}`, () => assert.deepEqual(mueve(datos), debe));
+
+test("todos_los_hechos_juntos_suman_lo_que_mueve_cada_uno_por_su_lado", () => {
+  // Con otro identificador cada uno (y otro renglón y otra persona en la raya) para que convivan.
+  const junto = {}; let i = 0; const debe = da(0, 0, 0, 0);
+  const sueltos = HECHOS.filter(([q]) => /venta cobrada$|gasto general|taller|entrada al almacén|crédito|tabla de antes|cuadrilla|semana a una persona|baja|abono aparte|flete|prestó a la bodega/.test(q));
+  for (const [, datos, d] of sueltos) { i++; for (const [s, l] of Object.entries(datos)) (junto[s] ||= []).push(...l.map(x => (s === "eventos" ? x : { ...x, id: `${x.id}-${i}` }))); for (const x of Object.keys(debe)) debe[x] = sumarDinero(debe[x], d[x]); }
+  assert.equal(sueltos.length, 12); assert.deepEqual(mueve(junto), debe);
+});
+
+test("la_semana_que_la_app_ya_pago_no_sale_otra_vez_por_la_raya_importada", () => {
+  const liga = ev("persona_de_raya", "2026-11-01", { nombre: "PERSONA UNO", llave: "PERSONA UNO", trabajadorId: "t1" });
+  const pago = (desde, hasta) => ev("pago_personal", hasta, { a: { tipo: "trabajador", id: "t1", nombre: "Persona Uno" }, desde, hasta, monto: 3500, medio: "efectivo" }), raya = lote([...dosDias, pagoRaya(5, 3500)]);
+  assert.equal(mueve({ eventos: [liga, raya, pago("2026-11-09", "2026-11-14")] }).sale, 3500, "la misma semana: una vez");
+  assert.equal(mueve({ eventos: [liga, raya, pago("2026-11-16", "2026-11-21")] }).sale, 7000, "otra semana: las dos");
+  const d = armar({ eventos: [liga, raya, pago("2026-11-09", "2026-11-14")] }); assert.match(flujoDe(d).noContado[0].porque, /ya está pagada en Pagos al personal/, "y se dice");
+});
+
+test("lo_que_la_bodega_compro_antes_de_que_la_app_tuviera_la_nomina_se_dice_y_no_infla_la_utilidad", () => {
+  const antes = ev("bod_mes_excel", "2026-12-01", { mes: "2025-06", hasta: "2025-06-30", dias: [{ dia: 5, fecha: "2025-06-05", ranchoCompra: 80000, ranchoAbono: 70000, ranchoPrestamo: 1000 }] });
+  assert.deepEqual(mueve({ eventos: [antes] }), da(0, 0, 0, 0));
+  const d = armar({ eventos: [antes] }); assert.equal(d.inicioDeCostos, "2026-11-02"); assert.deepEqual(d.conLaBodega.antes, { vendido: 80000, entrego: 70000, presto: 1000, desde: "2025-06-05", hasta: "2025-06-05" });
+});
+
+test("cuando_la_bodega_venda_en_la_app_sus_libros_dejan_de_contar_para_el_rancho_y_no_se_cuenta_doble", () => {
+  const venta = ev("bod_venta", "2026-11-20", { folio: "F1", clienteId: "c", cliente: "Cliente", formaPago: "transferencia", total: 1000, renglones: [{ productoId: "x", nombre: "Ajo", clase: "rancho", kilos: 10, precio: 70, importe: 700 }, { productoId: "y", nombre: "Chile", clase: "terceros", kilos: 2, precio: 150, importe: 300 }] });
+  const libros = ev("bod_mes_excel", "2026-12-01", { mes: "2026-11", hasta: "2026-11-30", dias: [{ dia: 12, fecha: "2026-11-12", ranchoCompra: 900 }, { dia: 20, fecha: "2026-11-20", ranchoCompra: 5555, ranchoAbono: 1000 }] });
+  assert.deepEqual(mueve({ eventos: [venta, libros] }), da(900 + 700, 0, 1000, 0), "del 12, el libro; del 20 en adelante, lo vendido en la app");
+});
+
+test("decir_que_fue_una_venta_lo_que_entro_a_la_raya_lo_vuelve_ingreso_y_decir_que_era_del_rancho_lo_quita_del_flujo", () => {
+  const l = lote([caja("DE TOMATILLOS", 620, "entrada")]), renglon = armar({ eventos: [l] }).cajaRaya.porDecir[0];
+  const dicho = (que, cultivo) => decirQueEntro({ renglon, que, cultivo, quien: ADM, cuando: a("2026-12-01"), fecha: "2026-12-01", azar: az() }).evento;
+  assert.deepEqual(mueve({ eventos: [l, dicho("venta", "Tomatillo")] }), da(620, 0, 620, 0));
+  assert.deepEqual(mueve({ eventos: [l, dicho("fondo")] }), da(0, 0, 0, 0));
+  assert.equal(armar({ eventos: [l, dicho("prestamo")] }).cajaRaya.porDecir.length, 0);
+});
+
+test("la_nomina_sale_con_su_nombre_en_el_estado_de_resultados_y_en_el_flujo", () => {
+  const d = armar({ eventos: [lote([...dosDias, pagoRaya(5, 1605, { dispersion: 2395 })])] }), r = resultadoDe(d), mo = r.lineas.find(l => l.clave === "mo");
+  assert.match(mo.nombre, /^Nómina/); assert.deepEqual(mo.desglose.map(x => [x.clave, x.monto]), [["raya", 1605], ["raya_transferencia", 2395], ["tecleada", 400]]);
+  const f = flujoDe(d, { desde: "2026-11-01", hasta: "2026-11-30" }); assert.deepEqual([f.detalle.nomina_raya, f.detalle.nomina_transferencia], [1605, 2395]);
+});
+
+test("el_banco_ofrece_la_nomina_dispersada_los_prestamos_y_lo_que_se_dejo_para_la_raya_no_solo_gastos_capturados", () => {
+  const d = armar({ eventos: [lote([...dosDias, pagoRaya(5, 1605, { dispersion: 2395 }), diaRaya(7, "2026-11-09", "A16 SF4"), pagoRaya(7, 0, { dispersion: 2000 }), caja("ME DEJO EL PATRON PARA RAYAS", 70000, "entrada")]), ev("prestamo_entrega", D, { solicitudId: "s", trabajadorId: "t1", monto: 1500, medio: "transferencia" }), ev("pago_personal", D, { a: { tipo: "trabajador", id: "t1" }, desde: "2026-11-02", hasta: "2026-11-07", monto: 999, medio: "efectivo" })] });
+  const c = candidatosDelBanco({ dinero: dineroDe(d).movs, ingresos: d.ingresos, egresos: d.egresos, dejaronParaRaya: d.cajaRaya.dejaron }), hay = (cargo, fecha) => proponerConciliacion({ movimiento: { cargo, abono: 0, fecha, concepto: "" }, candidatos: c.sale }).hay;
+  assert.ok(hay(2395, "2026-11-13"), "una transferencia"); assert.ok(hay(4395, "2026-11-13"), "las de la semana en un solo cargo"); assert.ok(hay(1500, D), "un préstamo"); assert.ok(hay(70000, "2026-11-14"), "el retiro para la raya");
+  assert.ok(!hay(999, D), "lo que se pagó en efectivo no pasó por el banco");
+});
+
+test("las_polizas_llevan_los_pagos_de_la_nomina_y_dejan_en_cero_los_sueldos_por_pagar", () => {
+  const d = armar({ eventos: [lote([...dosDias, pagoRaya(5, 3500)]), libro({ ranchoCompra: 900 })] }), cfg = { cuentaManoObra: "MO", contraManoObra: "SPP", contraEgresos: "BANCO", cuentaPrestamos: "DEU" };
+  const p = movimientosContables({ vendido: vendidoDe(d), gastado: gastadoDe(d), actividades: d.actividadesContables, dinero: dineroDe(d).movs, parcelas: d.parcelas, siembras: d.siembras }, cfg, { desde: "2026-11-05", hasta: "2026-11-30" });
+  assert.equal(S(p.movimientos.filter(m => m.contracuenta === "SPP").map(m => m.monto)), 3500); assert.equal(S(p.movimientos.filter(m => m.cuenta === "SPP" && m.contracuenta === "BANCO").map(m => m.monto)), 3500);
+  assert.deepEqual(p.fuera.map(x => [x.que, x.monto]), [["lo que tomó la bodega del rancho", 900]], "lo que no va se dice");
+});
+
+test("movimientos_ensena_el_trabajo_y_lo_cancelado_sin_sumarlos_y_la_raya_junta_por_semana", () => {
+  const d = armar({ egresos: [{ id: "e1", fecha: D, monto: 50, concepto: "Se canceló", cancelado: true }], eventos: [lote([...dosDias, pagoRaya(5, 3500), diaRaya(7, "2026-11-09", "A16 SF4"), { ...pagoRaya(7, 1000), contraparte: "PERSONA DOS" }])] });
+  const l = listaDeMovimientos({ dinero: dineroDe(d).movs, data: d }), raya = l.filter(f => f.grupo === "nomina");
+  assert.equal(raya.length, 1); assert.equal(raya[0].monto, 4500); assert.deepEqual(raya[0].personas.map(p => p.quien), ["PERSONA UNO", "PERSONA DOS"]);
+  const suyo = filtrarMovimientos(l, { busca: "persona dos" }), pago = suyo.find(f => f.grupo === "nomina");
+  assert.deepEqual([pago.monto, totalesDe(suyo).salio], [1000, 1000], "al buscar a una persona, el total es lo que se le pagó a ella, no la raya completa"); assert.match(pago.sub, /de 2 personas · PERSONA DOS/);
+  const trabajo = l.find(f => f.grupo === "trabajo" && f.fecha === "2026-11-09"); assert.equal(trabajo.personas.length, 2, "el trabajo va junto por día, lugar y actividad, con quiénes"); assert.equal(totalesDe(l).sinMover, 400 + 4500);
+  assert.ok(l.some(f => f.reg?.id === "e1" && f.cancelado && !f.lado) && l.some(f => f.grupo === "trabajo" && !f.lado)); assert.equal(totalesDe(l).salio, 4500);
+});
+
+/* ════════════ EL CANDADO ════════════ */
+// Qué mueve cada tipo de evento. Al nacer uno nuevo hay que decirlo aquí: si trae dinero, además va su renglón en HECHOS y su
+// lugar en src/dineroMovido.js (o en cuentas.js si es costo). «Sin decidir» no se puede quedar.
+const MUEVEN_DINERO = new Set(["pago_personal", "pago_prestacion", "pago_baja", "pago_bono", "socio_pago", "socio_sueldo", "socio_descuento", "prestamo_entrega", "abono_prestamo", "historico_lote", "dispersion_de_raya", "caja_raya_dicha", "salida_bascula", "bod_mes_excel", "bod_venta", "lista_nomina", "bono_personal"]);
+const NO_MUEVEN = {
+  "se cobra o se paga en otro hecho, o sólo autoriza": ["prestamo_solicitud", "prestamo_autorizacion", "prestamo_rechazo", "prestamo_saldo_inicial", "prestacion_determinada", "prestacion_saldo_inicial", "baja_personal", "bono_revision", "recibo_personal", "recibo_cfe", "confirmacion_pagos", "lista_firmada", "cierre_semana", "reapertura_semana", "cierre_mes", "reapertura_mes", "salario_minimo", "horas_reconocidas"],
+  "es de la bodega y no del rancho (lo del rancho entra por bodegaYRancho.js)": ["bod_adelanto", "bod_ajuste", "bod_cajero", "bod_cajero_cambio", "bod_cajero_pin", "bod_cajero_pin_borrar", "bod_categoria_gasto", "bod_cierre", "bod_cliente", "bod_cliente_antes", "bod_cobro", "bod_compra", "bod_conteo", "bod_corte_anterior", "bod_dia_antes", "bod_empleado", "bod_entrada", "bod_entrega", "bod_factura_hecha", "bod_factura_pedida", "bod_fondo", "bod_forma_corregida", "bod_gasto", "bod_cliente_fiscal", "bod_historico", "bod_negocio", "bod_nomina", "bod_nota_anterior", "bod_pago_proveedor", "bod_precio", "bod_producto", "bod_proveedor", "bod_retiro", "bod_saldo_proveedor", "bod_saldo_rancho", "rancho_costo_kilo"],
+  "no trae dinero": ["act_actividad", "act_equivalencia", "act_requisito", "ausencia", "avance_trabajo", "cierre_jornada", "reapertura_jornada", "clave_aprendida", "clave_parcela", "conversacion", "conversacion_cambio", "copia_descargada", "corte_bodega", "descompostura", "maquina_reparada", "maquina_de_raya", "diagnostico_campo", "hipotesis_ia", "lectura_satelital", "limite_geo", "muestra_campo", "nutri_analisis", "nutri_bitacora", "nutri_bitacora_retiro", "nutri_composicion", "nutri_meta", "nutri_orden", "opinion_proceso", "org_adscripcion", "org_adscripcion_fin", "org_apoyo", "org_cargo", "org_cargo_fin", "org_unidad", "org_unidad_cambio", "org_unidad_cierre", "parcela_ficha", "persona_de_raya", "pozo_ficha", "recomendacion_ia", "revision_recomendacion", "riego", "visita_campo"],
+};
+test("un_tipo_de_evento_nuevo_no_se_queda_sin_decir_si_mueve_dinero", () => {
+  const dicho = new Set([...MUEVEN_DINERO, ...Object.values(NO_MUEVEN).flat()]), hay = new Set();
+  for (const f of readdirSync(new URL(".", import.meta.url)).filter(f => f.endsWith(".js") && !f.endsWith(".test.js"))) for (const m of readFileSync(new URL(f, import.meta.url), "utf8").matchAll(/\bT_[A-Z_]+ *= *"([a-z_0-9]+)"/g)) hay.add(m[1]);
+  assert.ok(hay.size > 100); assert.deepEqual([...hay].filter(t => !dicho.has(t)), [], "di en coherencia.test.js si este hecho mueve dinero, y si sí, agrégalo a src/dineroMovido.js");
+});
+const TABLAS_CON_DINERO = new Set(["actividades", "ingresos", "egresos", "compras", "entradas_inv", "prestamos", "cajachica", "creditos", "envios_bodega", "maquinaria", "inventario", "eventos"]);
+const TABLAS_SIN_CUENTA = { embarques: "su cobro nace como ingreso al liquidarlo", bonificaciones: "la pantalla vieja: ya no captura", solicitudes_compra: "al recibirla nacen su gasto y su entrada", aportaciones: "ninguna pantalla la captura todavía", estados_cuenta: "es lo que dice el banco: se cruza, no se suma", lecturas: "un papel leído: su gasto es otro registro", trabajadores: "su sueldo es un dato, no un pago", encargados: "igual", cuadrillas: "igual", externos: "igual" };
+test("una_tabla_nueva_no_se_queda_sin_decir_si_trae_dinero", () => {
+  const sinDinero = new Set(["ranchos", "parcelas", "cultivos", "siembras", "incidencias", "cosechas", "bitacora", "avances_fase", "tareas", "proveedores", "ciclos", "asistencia", "agronomos", "aplicaciones", "terminados", "corridas", "estibas", "config_contpaqi", "config_emisor", "config_seguridad", "control_corrida", "archivos", "patrones_lectura", "titulares", "bolsas", "animales", "pesajes", "tratamientos", "potreros", "auditoria", "indicaciones", "chat", "vuelos"]);
+  assert.deepEqual(Object.keys(INITIAL).filter(k => Array.isArray(INITIAL[k]) && !k.startsWith("_") && !TABLAS_CON_DINERO.has(k) && !TABLAS_SIN_CUENTA[k] && !sinDinero.has(k)), []);
+});
+test("ninguna_pantalla_vuelve_a_sumar_por_su_lado_lo_capturado_como_si_fuera_todo", () => {
+  // `data.ingresos` y `data.egresos` son lo CAPTURADO: sirven para enseñarlo, corregirlo o cruzarlo. Las cuentas leen
+  // `vendidoDe`, `gastadoDe`, `dineroDe`. Si una pantalla nueva suma lo capturado, se dice aquí por qué.
+  const puede = new Set(["piezas.jsx", "App.jsx", "pantallas/AdminContabilidad.jsx", "pantallas/EstadoDeCuenta.jsx", "pantallas/SociosYBolsas.jsx", "pantallas/ImportarDocumentos.jsx", "pantallas/RespaldoDatos.jsx", "pantallas/PuntoDeVenta.jsx", "pantallas/SalidasBascula.jsx", "partes/dinero.jsx"]);
+  const mira = (d) => readdirSync(new URL(d || ".", import.meta.url)).filter(f => /\.jsx$/.test(f)).map(f => d + f), culpables = [];
+  for (const f of [...mira(""), ...mira("pantallas/"), ...mira("partes/")]) if (!puede.has(f) && /(delRancho|vivos)\(data\.(ingresos|egresos)\)/.test(readFileSync(new URL(f, import.meta.url), "utf8"))) culpables.push(f);
+  assert.deepEqual(culpables, []);
+});

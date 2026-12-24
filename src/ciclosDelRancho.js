@@ -73,7 +73,7 @@ export const APARTADOS = {
   mantenimiento: "Mantenimiento y reparaciones", ganado: "Ganado y pastura", general: "Trabajo general del rancho",
   ausencia: "Ausencias pagadas (vacaciones, incapacidad, festivos)", personal: "Pagos al personal sin día escrito (aguinaldo…)",
   bodega: "En bodega sin cultivo dicho", parcela: "En una parcela sin cultivo dicho esas fechas", sinLugar: "Sin lugar ni cultivo escrito",
-  ventas: "Ventas sin cultivo dicho",
+  ventas: "Ventas e ingresos sin cultivo dicho",
 };
 export function apartadoDe(r) {
   if (r.tipo === "ingreso") return "ventas";
@@ -118,7 +118,9 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
     const gasto = estadoDeCompra(c, data.almacen?.recibidas || []).gasto || 0;
     r.push({ id: c.id, tipo: "costo", monto: gasto, fecha: c.fecha, que: { otros: gasto }, cultivo: "", parcelaId: c.parcelaId, actividad: "Compra", momento: { momento: "cultivo", por: "gasto" } });
   }
-  for (const g of delRancho(data.ingresos || [])) if (g.parcelaId || g.cultivo) r.push({ id: g.id, tipo: "ingreso", monto: Number(g.monto) || 0, fecha: g.fecha, cultivo: nombreDelCultivo(g.cultivo), parcelaId: g.parcelaId || null, actividad: g.concepto || "" });
+  // Lo que se vendió (src/dineroMovido.js): lo capturado y además la báscula y lo que tomó la bodega. Un ingreso sin parcela ni
+  // cultivo también entra, en «sin cultivo dicho»: antes se quedaba fuera sin decirlo y los ciclos no sumaban el total.
+  for (const g of delRancho(data.ingresosContables || data.ingresos || [])) r.push({ id: g.id, tipo: "ingreso", monto: Number(g.monto) || 0, fecha: g.fecha, cultivo: nombreDelCultivo(g.cultivo), parcelaId: g.parcelaId || null, actividad: g.concepto || "" });
   return r.filter(x => x.monto && x.fecha);
 }
 

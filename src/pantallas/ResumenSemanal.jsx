@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { resultadoPorCultivo } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, sumarDias, delRancho, estaCritico } from "../calculos";
-import { costoDe, ingresosDe, today, costoActividad, GraficaBarras } from "../piezas.jsx";
+import { costoDe, ingresosDe, vendidoDe, gastadoDe, dineroDe, today, costoActividad, GraficaBarras } from "../piezas.jsx";
 
 // Barras dobles por categoría (ej. ingresos vs egresos por mes).
 function GraficaBarrasPar({ items, leyendaA = "A", leyendaB = "B", colorA = "var(--safe)", colorB = "var(--red)", formato = fmt }) {
@@ -50,11 +50,14 @@ function ResumenSemanal({ incrustado, data, onClose }) {
 
   // Las actividades que de verdad cuentan (con la mano de obra del checador, las cuadrillas y el almacén) y la cuenta del
   // cierre de mes (`costoDe`): antes se sumaban las compras para el almacén como gasto y otra vez al usarse.
-  const actsSem = (data.actividadesContables || data.actividades || []).filter(a => enSemana(a.fecha) && !a._deEventos);
+  // También el trabajo de El día y del checador (antes se quitaba de esta lista y la semana salía sin trabajo, 23 dic).
+  const actsSem = (data.actividadesContables || data.actividades || []).filter(a => enSemana(a.fecha) && (!a._deEventos || Number(a.costoMO) > 0));   // lo que sólo es un consumo del almacén no es trabajo
   const semana = useMemo(() => costoDe(data, { desde: hace7, hasta: hoyStr }), [data, hace7, hoyStr]);
-  const ingSem = delRancho(data.ingresos).filter(g => enSemana(g.fecha));
+  const ingSem = delRancho(vendidoDe(data)).filter(g => enSemana(g.fecha));
   const ingresosSemana = ingresosDe(data, hace7, hoyStr);
   const balanceSemana = sumarDinero(ingresosSemana, -semana.rancho);
+  // El dinero que cambió de mano esos días (el mismo flujo de Finanzas): pagar la raya no es otro costo, pero el dinero salió.
+  const movido = useMemo(() => { const l = dineroDe(data).movs.filter(m => m.fecha >= hace7 && m.fecha <= hoyStr), S = (f) => sumarDinero(l.filter(f).map(m => m.monto)); return { entro: S(m => m.lado === "entra"), salio: S(m => m.lado === "sale"), nomina: S(m => m.lado === "sale" && m.grupo === "nomina") }; }, [data, hace7, hoyStr]);
 
   // Cosecha de la semana
   let cosechaSemana = 0;
@@ -86,6 +89,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
             <div className="stat-val" style={{ fontSize: 26, color: balanceSemana >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(balanceSemana)}</div>
             <div className="stat-sub">Ingresos {fmt(ingresosSemana)} · Costos y gastos {fmt(semana.rancho)}</div>
             {semana.paraAlmacen > 0 && <div className="stat-sub">Comprado para el almacén: {fmt(semana.paraAlmacen)} (cuenta cuando se usa)</div>}
+            {(movido.entro > 0 || movido.salio > 0) && <div className="stat-sub" aria-label="Dinero que se movió en la semana">Dinero que entró {fmt(movido.entro)} · que salió {fmt(movido.salio)}{movido.nomina > 0 ? ` (nómina ${fmt(movido.nomina)})` : ""}</div>}
           </div>
         </div>
         <div className="stat-row">
@@ -130,7 +134,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
         {/* Panorama de meses: ingresos vs gastos, para ver la película completa */}
         {(() => {
           // Cada mes con la cuenta del cierre de mes (`costoDe`): antes sumaba la compra para el almacén y otra vez su uso.
-          const conAlgo = new Set([...delRancho(data.ingresos), ...delRancho(data.egresos), ...(data.actividadesContables || data.actividades || [])].map(x => (x.fecha || "").slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m) && m <= hoyStr.slice(0, 7)));
+          const conAlgo = new Set([...delRancho(vendidoDe(data)), ...delRancho(gastadoDe(data)), ...(data.actividadesContables || data.actividades || [])].map(x => (x.fecha || "").slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m) && m <= hoyStr.slice(0, 7)));
           const MESES = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
           const items = [...conAlgo].sort().slice(-6)
             .map(m => ({ label: `${MESES[parseInt(m.slice(5), 10)] || m.slice(5)} ${m.slice(2, 4)}`, a: ingresosDe(data, `${m}-01`, `${m}-31`), b: costoDe(data, { mes: m }).rancho }));

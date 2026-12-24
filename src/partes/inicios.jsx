@@ -5,14 +5,13 @@ import { fmtN, fmt, sumarDinero, fechaLocal, vivos, saldoCredito } from "../calc
 import {
   today, quienDe, seguimientoDe, useTarjetaDelInicio, resultadoDe, costoDe, ingresosDe, LOGO_AGROSELECTOS, MenuCtx, TePregunta, LoQueFaltaExplicar,
   ClimaDelInicio, AccesosInicio, Foto, AprobacionExternosBanner, nombreEjecutorAct, nombreSiembra, reporteSiembra, ResultadoDelAnio,
-  calcProyeccionSemanal, seOfrece
-} from "../piezas.jsx";
+  calcProyeccionSemanal, seOfrece, dineroDe, gastadoDe, vendidoDe } from "../piezas.jsx";
 import { paraEmpezar } from "../arranque.js";
 import { useMemo, useState, useContext, useEffect } from "react";
 import { elTrabajoDeHoy, hoyEnElRancho } from "../hoy.js";
 import { diaConNombre, ordenarAvisos, sumarDias } from "../calculos.js";
 import { catalogoDeClaves } from "../claves.js";
-import { ultimasActividades } from "../acomodoRaya.js";
+import { ultimasActividades, lugarDeActividad } from "../acomodoRaya.js";
 import { periodosDelInicio, periodoDe, PERIODO_DE_FABRICA } from "../periodos.js";
 import { estaQuitada } from "../menu.js";
 import { LLAVES } from "../supabase";
@@ -215,7 +214,7 @@ export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, onlin
             return (
               <div key={a.id} className="list-item">
                 <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
-                <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{p?.nombre || (a.esBodega ? (a.cultivoBodega === "__general__" ? "General" : `Bodega${a.cultivoBodega ? ` · ${a.cultivoBodega}` : ""}`) : "Sin parcela")} · {diaConNombre(a.fecha)}{a.deRaya ? ` · de la raya${a.personas ? `, ${a.personas} ${a.personas === 1 ? "persona" : "personas"}` : ""}` : ""}</div></div>
+                <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{lugarDeActividad(a, () => p?.nombre)} · {diaConNombre(a.fecha)}{a.deRaya ? ` · de la raya${a.personas ? `, ${a.personas} ${a.personas === 1 ? "persona" : "personas"}` : ""}` : ""}</div></div>
                 <div className="li-right"><div className="li-val">{fmt(a.costoTotal)}</div></div>
               </div>
             );
@@ -375,7 +374,7 @@ export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd 
 /* ════════════ PERFIL DIRECCIÓN / DUEÑO (solo lectura) ════════════ */
 // HOY EN EL RANCHO, de un vistazo (Dirección). Sólo junta lo ya registrado hoy; lo que no hay se dice, no se pone en cero.
 function HoyEnElRancho({ data }) {
-  const h = hoyEnElRancho({ eventos: data.eventos, trabajadores: data.trabajadores, encargados: data.encargados, actividades: data.actividadesContables || data.actividades, parcelas: data.parcelas, egresos: data.egresos, ingresos: data.ingresos, incidencias: data.incidencias, aplicaciones: data.aplicaciones, hoy: today(), ahora: new Date().toISOString() });
+  const h = hoyEnElRancho({ eventos: data.eventos, trabajadores: data.trabajadores, encargados: data.encargados, actividades: data.actividadesContables || data.actividades, parcelas: data.parcelas, egresos: gastadoDe(data), ingresos: vendidoDe(data), movido: dineroDe(data).movs, incidencias: data.incidencias, aplicaciones: data.aplicaciones, hoy: today(), ahora: new Date().toISOString() });
   const renglon = (titulo, dice, sub) => (<div className="hoy-fila"><div className="hoy-t">{titulo}</div><div className="hoy-d">{dice}{sub && <div className="text-xs text-muted">{sub}</div>}</div></div>);
   const g = h.gente;
   return (
@@ -387,6 +386,7 @@ function HoyEnElRancho({ data }) {
       {renglon("Trabajo", h.trabajos.length ? `${h.trabajos.length} ${h.trabajos.length === 1 ? "frente" : "frentes"} de trabajo` : "No hay trabajo registrado hoy",
         h.trabajos.slice(0, 6).map(t => `${t.actividad} en ${t.parcela}${t.personas ? ` (${t.personas})` : ""}`).join(" · ") + (h.trabajos.length > 6 ? ` · y ${h.trabajos.length - 6} más` : ""))}
       {renglon("Gastos capturados", h.gastos.cuantos ? `${fmt(h.gastos.total)} en ${h.gastos.cuantos}` : "Ninguno capturado hoy", h.gastos.lista.slice(0, 3).map(x => `${x.concepto || "sin concepto"} ${fmt(x.monto)}`).join(" · "))}
+      {h.pagos.cuantos > 0 && renglon("Pagos a la gente", `${fmt(h.pagos.total)} en ${h.pagos.cuantos}`, [h.pagos.nomina ? `nómina ${fmt(h.pagos.nomina)}` : "", h.pagos.prestamos ? `préstamos ${fmt(h.pagos.prestamos)}` : ""].filter(Boolean).join(" · "))}
       {renglon("Ventas e ingresos", h.ventas.cuantos ? `${fmt(h.ventas.total)} en ${h.ventas.cuantos}` : "Ninguno capturado hoy", h.ventas.lista.slice(0, 3).map(x => `${x.concepto || "sin concepto"} ${fmt(x.monto)}`).join(" · "))}
       {(() => { const sal = salidasDe(data.eventos || []).filter(x => x.fecha === today()); return sal.length > 0 && renglon("Salió por báscula", `${fmtN(sal.reduce((k, x) => k + (x.neto || 0), 0))} kg en ${sal.length} ${sal.length === 1 ? "salida" : "salidas"}`, sal.map(x => `${x.cultivo}${x.cliente ? ` a ${x.cliente}` : ""}${x.categorias.length ? `: ${x.categorias.map(c => c.categoria).join(", ")}` : ""}`).join(" · ")); })()}
       {h.aplicaciones.length > 0 && renglon("Aplicaciones", `${h.aplicaciones.length} hoy`, h.aplicaciones.map(a => `${a.parcela}${a.productos.length ? `: ${a.productos.join(", ")}` : ""}`).join(" · "))}

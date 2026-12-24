@@ -1,9 +1,10 @@
 // La pantalla «SociosYBolsas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { destinoDe, esTraspaso, libroDelRancho, cuentaCorriente, proponerDestino, comprobantesPorTitular, TIPOS_BOLSA } from "../socios.js";
-import { fmt, vivos } from "../calculos";
+import { fmt, sumarDinero, vivos } from "../calculos";
+import { dineroDe } from "../piezas.jsx";
 
 /* ════════════ VARIOS RFC, UNA SOLA EMPRESA ════════════ */
 /* Fiscalmente son personas distintas. Económicamente es UN SOLO NEGOCIO.
@@ -33,6 +34,9 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
   const comprobantes = comprobantesPorTitular({ egresos, titulares });
   const historial = [...ingresos, ...egresos];
   const pendientes = [...ingresos, ...egresos].filter(m => destinoDe(m) === "sin decidir" && !esTraspaso(m));
+
+  // Lo que movió dinero y no trae bolsa: se dice cuánto es, para que esta cuenta no parezca completa (23 dic).
+  const sinBolsa = useMemo(() => { const l = dineroDe(data).movs.filter(m => !["ingresos", "egresos"].includes(m.ref?.sec)), S = (f) => sumarDinero(l.filter(f).map(m => m.monto)); return { nomina: S(m => m.lado === "sale" && m.grupo === "nomina"), otros: S(m => m.lado === "sale" && m.grupo !== "nomina"), entro: S(m => m.lado === "entra") }; }, [data]);
 
   const nombreBolsa = (id) => bolsas.find(b => b.id === id)?.nombre || "sin bolsa";
 
@@ -70,6 +74,7 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
           {/* El total NUNCA va solo. Esta frase va pegada a él. */}
           <div className="card" style={{ padding: 12, marginBottom: 10, borderLeft: `3px solid ${libro.completo ? "var(--safe)" : "var(--gold)"}` }}>
             <div className="text-xs" style={{ color: libro.completo ? "var(--muted)" : "var(--gold)" }}>{libro.sobreQue}</div>
+            {(sinBolsa.nomina > 0 || sinBolsa.otros > 0 || sinBolsa.entro > 0) && <div className="text-xs text-muted mt-2" aria-label="Lo que no dice de qué bolsa salió">Esta cuenta junta los gastos y las ventas que alguien capturó. No están aquí, porque no dicen de qué bolsa salieron: {[sinBolsa.nomina > 0 ? `${fmt(sinBolsa.nomina)} de nómina` : "", sinBolsa.otros > 0 ? `${fmt(sinBolsa.otros)} de préstamos, compras, créditos y la caja de la raya` : "", sinBolsa.entro > 0 ? `${fmt(sinBolsa.entro)} que entraron (la bodega, créditos, abonos)` : ""].filter(Boolean).join("; ")}. Todo junto está en Finanzas, Flujo de efectivo.</div>}
             {libro.excluidoTraspasos > 0 && (
               <div className="text-xs text-muted mt-2">
                 {fmt(libro.excluidoTraspasos)} son traspasos entre bolsas propias: no son ingreso ni gasto, sólo dinero que cambió de lugar.

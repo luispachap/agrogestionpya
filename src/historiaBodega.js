@@ -37,7 +37,7 @@ export function historiaDeLaBodega(eventos = [], { desde = "", hasta = "", hoy =
   for (const g of gastosDe(eventos, { desde, hasta })) { if (g.cancelado) continue;
     mas(deApp(g.fecha), g.categoria === CATEGORIA_NOMINA ? "sueldos" : /LONCH/.test(llano(g.categoria)) ? "lonches" : "gastos", g.monto); }
   const ventasApp = ventasDe(eventos, { desde, hasta }).filter(v => !v.cancelada), cobrosApp = cobrosDe(eventos, { desde, hasta }).filter(c => !c.cancelado);
-  // Efectivo y transferencia son lo RECIBIDO ese día (ventas de contado + abonos de notas), como lo lleva el libro.
+  // Efectivo y transferencia son lo RECIBIDO ese día (ventas de contado + abonos de notas).
   for (const v of ventasApp) { cobroApp.add(v.fecha); const a = deApp(v.fecha); for (const k of ["efectivo", "transferencia", "creditos", "abonos"]) a[k] = a[k] || 0;
     mas(a, v.formaPago === "efectivo" ? "efectivo" : v.formaPago === "transferencia" ? "transferencia" : "creditos", v.total); }
   for (const c of cobrosApp) { cobroApp.add(c.fecha); const a = deApp(c.fecha); for (const k of ["efectivo", "transferencia", "creditos", "abonos"]) a[k] = a[k] || 0;
@@ -45,7 +45,10 @@ export function historiaDeLaBodega(eventos = [], { desde = "", hasta = "", hoy =
   // 3. Lo del libro de Excel, por día.
   const libro = new Map();
   for (const m of mesesDeExcel(eventos)) for (const d of m.dias || []) if (dentro(d.fecha)) libro.set(d.fecha, d);
-  const delLibro = (d, k) => (k === "compras" ? d.provCompra : k === "pagos" ? d.provAbono : k === "gastos" ? (d.gastosExternos == null && d.gastosInternos == null ? null : sumarDinero(d.gastosExternos || 0, d.gastosInternos || 0)) : d[k]) ?? null;
+  // EL EFECTIVO DEL LIBRO NO ES LO COBRADO (23 dic, comprobado con las fórmulas de los 24 libros): su casilla «EFECTIVO» es lo que
+  // QUEDÓ del día, ya sin lonches, gastos, sueldos ni comisiones. Lo recibido es la venta menos lo fiado más lo que abonaron en
+  // efectivo; así se compara con la app, que siempre lleva lo recibido. (Lo fiado que se pagó por transferencia va en su columna.)
+  const delLibro = (d, k) => (k === "efectivo" && d.ventas != null && d.creditos != null ? Math.max(0, sumarDinero(d.ventas, -d.creditos, d.abonos || 0)) : k === "compras" ? d.provCompra : k === "pagos" ? d.provAbono : k === "gastos" ? (d.gastosExternos == null && d.gastosInternos == null ? null : sumarDinero(d.gastosExternos || 0, d.gastosInternos || 0)) : d[k]) ?? null;
   // 4. Cada día, cada concepto, de una sola fuente. Y dónde el programa y el libro no dicen lo mismo.
   const difiere = { dias: 0, programa: 0, libro: 0, lista: [] };
   for (const f of new Set([...dias.keys(), ...app.keys(), ...libro.keys()])) { const d = de(f), a = app.get(f) || {}, l = libro.get(f) || null;

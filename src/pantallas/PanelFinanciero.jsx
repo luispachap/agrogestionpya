@@ -2,8 +2,9 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { useMemo } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, sumarDinero, mesLocal, vivos } from "../calculos";
-import { costoDe, ingresosDe, today, nombreSiembra, reporteSiembra, ResultadoDelAnio } from "../piezas.jsx";
+import { fmt, sumarDinero, mesLocal } from "../calculos";
+import { seComparaCon } from "../vigilancia.js";
+import { costoDe, ingresosDe, empiezanLosRegistros, today, nombreSiembra, reporteSiembra, ResultadoDelAnio } from "../piezas.jsx";
 
 const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
@@ -16,7 +17,9 @@ function PanelFinanciero({ incrustado, data, onClose }) {
   const diaAtras = (() => { const d = `${anioAtras}-${hoy.slice(5)}`; return d.endsWith("-02-29") ? `${anioAtras}-02-28` : d; })();
   const ahora = useMemo(() => costoDe(data, { desde: `${mesAct}-01`, hasta: hoy }), [data, mesAct, hoy]);
   const antes = useMemo(() => costoDe(data, { desde: `${mesAtras}-01`, hasta: diaAtras }), [data, mesAtras, diaAtras]);
-  const hayAntes = [...(data.actividadesContables || data.actividades || []), ...vivos(data.egresos), ...vivos(data.ingresos)].some(x => (x.fecha || "").slice(0, 7) === mesAtras);
+  // Hay con qué comparar sólo si la app ya tenía lo del rancho al empezar ese mes (`seComparaCon`, vigilancia.js): si los
+  // registros empiezan el 29, «del 1 al 23» daba cero y todo lo de este año salía como «más que el año pasado» (23 dic).
+  const desdeCuando = empiezanLosRegistros(data), hayAntes = seComparaCon(mesAtras, desdeCuando);
   const iAct = ingresosDe(data, `${mesAct}-01`, hoy), iAntes = ingresosDe(data, `${mesAtras}-01`, diaAtras);
   const dif = sumarDinero(ahora.rancho, -antes.rancho), pct = antes.rancho > 0 ? Math.round((dif / antes.rancho) * 100) : null;
   const nombreMes = (m) => `${MESES_LARGOS[+m.slice(5, 7) - 1]} de ${m.slice(0, 4)}`;
@@ -52,7 +55,7 @@ function PanelFinanciero({ incrustado, data, onClose }) {
               <span className="alert-icon"><Ic e={dif > 0 ? "📈" : "📉"} /></span>
               <div className="alert-body"><div className="alert-desc">{fmt(Math.abs(dif))} {dif > 0 ? "más" : "menos"} que en {nombreMes(mesAtras)}{pct !== null ? ` (${Math.abs(pct)} %)` : ""}.</div></div>
             </div>}
-          </> : <div className="text-sm text-muted" style={{ padding: "6px 0" }}>Todavía no hay con qué comparar: no hay registros de {nombreMes(mesAtras)}.</div>}
+          </> : <div className="text-sm text-muted" style={{ padding: "6px 0" }}>Todavía no hay con qué comparar: {desdeCuando ? `la app tiene lo del rancho desde el ${+desdeCuando.slice(8)} de ${nombreMes(desdeCuando)}` : `no hay registros de ${nombreMes(mesAtras)}`}.</div>}
           <div className="flex-b" style={{ padding: "6px 0", borderTop: "1px solid var(--border)", marginTop: 6 }}>
             <span className="text-sm">Ingresos de {nombreMes(mesAct)}</span>
             <span className="font-bold" style={{ color: "var(--safe)" }}>{fmt(iAct)}</span>

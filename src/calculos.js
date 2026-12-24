@@ -416,6 +416,14 @@ export const periodoEnPalabras = (desde, hasta) => {
   const ini = anio(desde) !== anio(hasta) ? `${diaConNombre(desde)} de ${mes(desde)} de ${anio(desde)}` : mes(desde) !== mes(hasta) ? `${diaConNombre(desde)} de ${mes(desde)}` : diaConNombre(desde);
   return `del ${ini} al ${fin}`;
 };
+// Y corta, para el renglón de una lista: «19 dic 2026», «del 14 al 19 dic 2026», «del 30 nov al 5 dic 2026».
+export const fechaCorta = (f) => (/^\d{4}-\d{2}-\d{2}$/.test(String(f || "")) ? `${Number(f.slice(8))} ${NOMBRE_DEL_MES[Number(f.slice(5, 7))].slice(0, 3)} ${f.slice(0, 4)}` : "");
+export const periodoCorto = (desde, hasta) => {
+  const a = fechaCorta(desde), b = fechaCorta(hasta || desde); if (!a || !b) return a || b;
+  if (desde === (hasta || desde)) return `el ${a}`;
+  const [da, ma, ya] = a.split(" "), [, mb, yb] = b.split(" ");
+  return `del ${ya !== yb ? a : ma !== mb ? `${da} ${ma}` : da} al ${b}`;
+};
 export const diasConNombre = (fechas) => { const l = (fechas || []).map(diaConNombre).filter(Boolean); return l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`; };
 // El calendario con que se repartía su semana en ese renglón del historial (si no lo dice, el de hoy): pasar a alguien de
 // seis a cinco días no cambia lo que ya ganó.

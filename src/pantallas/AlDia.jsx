@@ -1,9 +1,9 @@
 // La pantalla «AlDia» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { alcanzaPara, rutinasDelRancho, contraElAnoPasado } from "../vigilancia.js";
-import { delRancho } from "../calculos";
-import { normalizarNombre, today } from "../piezas.jsx";
+import { mesLocal } from "../calculos";
+import { normalizarNombre, today, costoDe, ingresosDe, empiezanLosRegistros } from "../piezas.jsx";
 import { aguinaldoEn } from "../partes/aguinaldo.jsx";
 
 /* ════════════ QUE EL DUEÑO SE ENTERE A TIEMPO ════════════ */
@@ -50,10 +50,13 @@ function AlDia({ data, onClose }) {
     compromisos: compromisos.filter(c => parseFloat(c.monto) > 0).map(c => ({ ...c, monto: parseFloat(c.monto) })),
   });
   const rutinas = rutinasDelRancho({ data });
-  const gastos = delRancho(data.egresos);
-  const ingresos = delRancho(data.ingresos);
-  const compGasto = contraElAnoPasado({ movimientos: gastos });
-  const compIngreso = contraElAnoPasado({ movimientos: ingresos });
+  // Contra el mismo mes del año pasado, TODO lo que costó el rancho (la cuenta del cierre: con la nómina, el almacén, las
+  // máquinas) y todo lo que se vendió. Antes sólo comparaba los gastos capturados a mano y decía «$0» con la raya pagada.
+  const { compGasto, compIngreso } = useMemo(() => {
+    const mesAct = mesLocal(), mesAtras = `${+mesAct.slice(0, 4) - 1}${mesAct.slice(4)}`, desdeCuando = empiezanLosRegistros(data);
+    const deLosDos = (cuenta) => [mesAtras, mesAct].map(m => ({ fecha: `${m}-01`, monto: cuenta(m) })).filter(x => x.monto !== 0);
+    return { compGasto: contraElAnoPasado({ movimientos: deLosDos(m => costoDe(data, { mes: m }).rancho), desdeCuando }), compIngreso: contraElAnoPasado({ movimientos: deLosDos(m => ingresosDe(data, `${m}-01`, `${m}-31`)), desdeCuando }) };
+  }, [data]);
 
   const colorRespuesta = { alcanza: "var(--safe)", falta: "var(--red)", "no sé tu saldo": "var(--gold)" };
 
@@ -143,17 +146,12 @@ function AlDia({ data, onClose }) {
           <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
             Se compara <b>agosto contra agosto</b>, no contra julio. Un rancho es estacional:
             comparar contra el mes pasado produce alarmas falsas, y las alarmas falsas enseñan
-            a ignorar las alarmas.
+            a ignorar las alarmas. Es la misma cuenta del cierre de mes: con la nómina, no sólo los gastos capturados.
           </div>
-          {[["Gastos capturados", compGasto], ["Ingresos", compIngreso]].map(([titulo, c]) => (
+          {[["Costos y gastos", compGasto], ["Ingresos", compIngreso]].map(([titulo, c]) => (
             <div key={titulo} className="card" style={{ borderLeft: `3px solid ${c.hayConQueComparar ? "var(--accent)" : "var(--muted)"}` }}>
               <div className="card-title">{titulo}</div>
               <div className="text-sm">{c.dice}</div>
-              {c.hayConQueComparar && (
-                <div className="text-xs text-muted mt-2">
-                  {c.movimientosAhora} movimiento(s) este mes contra {c.movimientosAntes} del mismo mes del año pasado.
-                </div>
-              )}
             </div>
           ))}
         </div>

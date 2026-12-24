@@ -1,12 +1,13 @@
 // La pantalla «EstadoDeCuenta» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { leerHojaCruda } from "../excelLoader";
 import {
   enmascararCuenta, claveEstado, detectarColumnas, leerMovimientos,
-  validarEstado, proponerConciliacion, aDondeSeFue,
+  validarEstado, proponerConciliacion, candidatosDelBanco, aDondeSeFue,
 } from "../banco.js";
+import { dineroDe } from "../piezas.jsx";
 import { leerPdf, comoHoja } from "../pdf.js";
 import { Ic } from "../icons.jsx";
 import { fmt, sumarDinero, vivos } from "../calculos";
@@ -45,6 +46,8 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
   // cosas y el ingreso se duplica. Por eso se lleva la lista de lo ya usado.
   const yaConciliados = movimientosTodos.map(m => m.conciliadoCon).filter(Boolean);
   const porConciliar = movimientosTodos.filter(m => !m.conciliadoCon && !m.explicacion);
+  // Todo lo que movió dinero y pudo pasar por el banco: gastos y ventas, y también la nómina dispersada, préstamos, créditos…
+  const candidatosBanco = useMemo(() => candidatosDelBanco({ dinero: dineroDe(data).movs, ingresos: vivos(data.ingresos), egresos: vivos(data.egresos), dejaronParaRaya: data.cajaRaya?.dejaron || [] }), [data]);
 
   // Guarda la conciliación DENTRO del estado de cuenta, tocando sólo ese
   // movimiento. El movimiento del banco no se edita ni se borra nunca: sólo
@@ -305,8 +308,7 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
           )}
           {porConciliar.slice(0, 25).map((m, i) => {
             const esSalida = m.cargo > 0;
-            const candidatos = (esSalida ? vivos(data.egresos) : vivos(data.ingresos))
-              .map(x => ({ ...x, proveedor: x.proveedor || x.cliente }));
+            const candidatos = esSalida ? candidatosBanco.sale : candidatosBanco.entra;
             const p = proponerConciliacion({ movimiento: m, candidatos, yaConciliados });
             return (
               <div key={i} className="card" style={{ padding: 12 }}>

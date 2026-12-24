@@ -13,6 +13,7 @@
 //   · Una pregunta que no se sabe contestar lo dice y enseña cuáles sí; no se guarda como registro.
 // Puro: recibe los datos y devuelve texto. La lluvia es la única que pide algo a internet (el archivo histórico), y lo
 // hace quien llama; aquí sólo se arma la respuesta.
+import { dineroQueSeMovio, datosDelDinero } from "./dineroMovido.js";
 import { fmt, fmtN, sumarDias, diaConNombre, diaDeLaSemana, estaCancelado, sumarDinero, saldoCredito } from "./calculos.js";
 import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
 import { salidasDe, rendimientoPorBascula } from "./salidas.js";
@@ -197,15 +198,15 @@ C.hoy = {
   nombre: "Lo que se ha registrado hoy", pantallas: ["eldia", "operacion", "resumen"], irA: "eldia", ejemplo: "¿Qué se ha hecho hoy?",
   entiende: (n) => /\bhoy\b/.test(n) && /\b(que se hizo|que se ha hecho|que hicieron|quien vino|quienes vinieron|cuantos vinieron|como va|como vamos|que paso|que hay)\b/.test(n),
   responde: ({ data, hoy, ahora, rolPuede }) => {
-    const h = hoyEnElRancho({ eventos: data.eventos || [], trabajadores: data.trabajadores || [], encargados: data.encargados || [], actividades: data.actividadesContables || data.actividades || [], parcelas: data.parcelas || [], egresos: data.egresos || [], ingresos: data.ingresos || [], incidencias: data.incidencias || [], aplicaciones: data.aplicaciones || [], hoy, ahora });
+    const h = hoyEnElRancho({ eventos: data.eventos || [], trabajadores: data.trabajadores || [], encargados: data.encargados || [], actividades: data.actividadesContables || data.actividades || [], parcelas: data.parcelas || [], egresos: data.egresosContables || data.egresos || [], ingresos: data.ingresosContables || data.ingresos || [], movido: dineroQueSeMovio(datosDelDinero(data, hoy)).movs, incidencias: data.incidencias || [], aplicaciones: data.aplicaciones || [], hoy, ahora });
     const dinero = rolPuede("contabilidad");
-    if (!h.hayAlgo && !(dinero && (h.gastos.cuantos || h.ventas.cuantos))) return { sinDatos: true, texto: "Hoy no hay nada registrado todavía: nadie ha checado, ni hay trabajo ni aplicaciones capturadas. Eso no quiere decir que nadie vino." };
+    if (!h.hayAlgo && !(dinero && (h.gastos.cuantos || h.ventas.cuantos || h.pagos.cuantos))) return { sinDatos: true, texto: "Hoy no hay nada registrado todavía: nadie ha checado, ni hay trabajo ni aplicaciones capturadas. Eso no quiere decir que nadie vino." };
     const g = h.gente, lineas = [`Gente: ${g.checaron} checaron (${g.adentro} siguen adentro, ${g.salieron} ya salieron)${g.sinChecarConActividad ? `; ${g.sinChecarConActividad} con trabajo registrado sin checar` : ""}${g.sinRegistro ? `; ${g.sinRegistro} sin registro de entrada` : ""}.`];
     if (h.trabajos.length) lineas.push("Trabajo registrado:", ...h.trabajos.slice(0, 6).map(t => `· ${t.actividad} en ${t.parcela}: ${t.personas} persona${t.personas === 1 ? "" : "s"}`));
     else lineas.push("Trabajo: nada registrado todavía.");
     if (h.aplicaciones.length) lineas.push(`Aplicaciones: ${h.aplicaciones.map(a => `${a.parcela}${a.productos.length ? ` (${a.productos.join(", ")})` : ""}`).join("; ")}.`);
     if (h.incidencias.pendientes.length) lineas.push(`Incidencias sin atender: ${h.incidencias.pendientes.length}.`);
-    if (dinero) lineas.push(`Gastos capturados hoy: ${h.gastos.cuantos ? `${h.gastos.cuantos}, ${fmt(h.gastos.total)}` : "ninguno"}. Ventas: ${h.ventas.cuantos ? `${h.ventas.cuantos}, ${fmt(h.ventas.total)}` : "ninguna"}.`);
+    if (dinero) lineas.push(`Gastos capturados hoy: ${h.gastos.cuantos ? `${h.gastos.cuantos}, ${fmt(h.gastos.total)}` : "ninguno"}. Ventas: ${h.ventas.cuantos ? `${h.ventas.cuantos}, ${fmt(h.ventas.total)}` : "ninguna"}.${h.pagos.cuantos ? ` Pagos a la gente: ${fmt(h.pagos.total)}.` : ""}`);
     return { texto: lineas.join("\n") };
   },
 };

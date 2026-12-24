@@ -1,11 +1,11 @@
 // EL RIEGO CON SUS POZOS (src/riego.js). Regar = parcela + horas de bomba (el pozo sale de la parcela). Lo demás se
 // calcula: litros, lámina, kWh y luz. Los pozos con su ficha, y el recibo de CFE cruzado contra las horas anotadas.
 import { useMemo, useState } from "react";
-import { fmt, fmtN } from "../calculos.js";
+import { fmt, fmtN, unico } from "../calculos.js";
 import { corregirEvento } from "../eventos.js";
 import { today, quienDe, BuscarEnLista } from "../piezas.jsx";
 import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
-import { fichaDePozo, datosDeFicha, pozosDe, pozoDeParcela, nuevoRiego, riegosDe, ultimoRiego, nuevoReciboCFE, recibosDe, cruzarConCFE } from "../riego.js";
+import { fichaDePozo, datosDeFicha, pozosDe, pozoDeParcela, nuevoRiego, riegosDe, ultimoRiego, nuevoReciboCFE, recibosDe, cruzarConCFE, gastoDelRecibo, egresoDelRecibo } from "../riego.js";
 
 const HORAS = [2, 4, 6, 8, 12];
 
@@ -53,7 +53,8 @@ function Riego({ data, add, upd, session, onClose, parcelaInicial = "" }) {
   const R0 = { pozoId: "", desde: "", hasta: "", kwh: "", importe: "" };
   const [rc, setRc] = useState(R0);
   const guardarRecibo = () => { const r = nuevoReciboCFE({ ...rc, ...ahora() }); if (!r.ok) { setDice(r.dice); return; } add("eventos", r.evento); setRc(R0); setDice(""); };
-  const cruces = recibosDe(data.eventos || []).map(r => cruzarConCFE(r, riegos, pozos)).sort((a, b) => String(b.hasta).localeCompare(String(a.hasta)));
+  const llevaDinero = ["admin", "finanzas"].includes(session?.role);
+  const cruces = recibosDe(data.eventos || []).map(r => ({ ...cruzarConCFE(r, riegos, pozos), recibo: r, gasto: gastoDelRecibo(r, data.egresos || []) })).sort((a, b) => String(b.hasta).localeCompare(String(a.hasta)));
 
   const lista = ultimoRiego(riegos, data.parcelas || [], today());
   const pozoSel = pozos.find(p => p.id === rg.pozoId);
@@ -146,6 +147,9 @@ function Riego({ data, add, upd, session, onClose, parcelaInicial = "" }) {
           {cruces.map((c, i) => <div key={i} className="card" aria-label="Cruce con CFE" style={{ borderColor: c.cuadra === false ? "var(--gold)" : undefined }}>
             <div className="text-sm"><b>{c.pozo}</b> · del {c.desde} al {c.hasta}</div>
             <div className="text-sm">{c.dice}</div>
+            {/* Si lo que se pagó no está como gasto, la luz no está en los costos: se dice, y quien lleva el dinero lo registra aquí. */}
+            {c.importe > 0 && (c.gasto ? <div className="text-xs text-muted" style={{ marginTop: 4 }}>Su gasto está registrado: {fmt(c.gasto.monto)}, el {c.gasto.fecha}.</div>
+              : <div className="text-xs" style={{ marginTop: 4, color: "var(--gold)" }}>Estos {fmt(c.importe)} no están como gasto del rancho.{llevaDinero && <> <button className="btn btn-outline btn-sm" style={{ width: "auto", marginTop: 4 }} onClick={() => { const q = quienDe(session); const eg = egresoDelRecibo(c.recibo, c.pozo, { fecha: c.hasta > today() ? today() : c.hasta, quien: { tipo: q.rol || session.role, id: q.id, nombre: q.nombre } }); add("egresos", (data.egresos || []).some(e => e.id === eg.id) ? { ...eg, id: `${eg.id}-${unico()}` } : eg); }}>Registrarlo como gasto</button></>}</div>)}
           </div>)}
         </>}
       </div>

@@ -1357,7 +1357,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "nutricion" && <Nutricion data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} hojaInicial={navParam?.hojaDeEnvios} onClose={() => setPage("home")} />}
               {page === "home" && <AdminHome data={data} alertas={alertas} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} pending={pending} online={online} add={add} upd={upd} session={session} />}
-              {page === "movimientos" && <AdminMovimientos data={data} add={add} upd={upd} del={del} setInv={setInv} />}
+              {page === "movimientos" && <AdminMovimientos data={data} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} />}
               {page === "reportes" && <AdminReportes data={data} navParam={navParam} setNavParam={setNavParam} add={add} upd={upd} session={session} />}
               {page === "contabilidad" && <AdminContabilidad data={data} add={add} upd={upd} del={del} cancelar={cancelar} reactivar={reactivar} setInv={setInv} onNav={setPage} session={session} />}
               {page === "importar" && <ImportarDocumentos data={data} add={add} upd={upd} session={session} onIrCon={irCon} onClose={() => setPage("home")} />}

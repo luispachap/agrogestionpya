@@ -123,7 +123,9 @@ test("el_libro_el_programa_y_la_app_van_en_una_sola_serie_y_cada_dia_se_cuenta_u
   assert.equal(jun.tickets, 7 + 3 + 1); assert.equal(jun.sinTickets, 27, "del libro no se saben los tickets: se dice cuántos días faltan");
   // Por concepto y por día: el 10 las compras y los lonches son los de la app; los gastos de ese día, que la app no trae, los del libro.
   assert.equal(jun.compras, 29 * 400 + 3000); assert.equal(jun.lonches, 29 * 20 + 35); assert.equal(jun.gastos, 1500); assert.equal(jun.pagos, 9000);
-  assert.equal(jun.efectivo, 29 * 700 + 2000, "el día de la app, lo cobrado es lo de la app");
+  // La casilla «EFECTIVO» del libro (700) es lo que QUEDÓ ya sin lonches, gastos y sueldos: lo cobrado es la venta (1,000) menos lo
+  // fiado (100) más lo que abonaron (40). Así se compara con la app, que lleva lo recibido (23 dic).
+  assert.equal(jun.efectivo, 29 * 940 + 2000, "el día de la app, lo cobrado es lo de la app; los del libro, lo que de verdad se recibió");
   assert.deepEqual(h.difiere, { dias: 1, programa: 1234, libro: 1000, lista: [{ fecha: "2026-06-05", programa: 1234, libro: 1000 }] }, "el día 5 el programa y el libro no dicen lo mismo: se dice, no se corrige");
   assert.deepEqual(h.libroOmitido, ["2026-06"], "con ventas en la app ese mes, los productos del libro no se suman encima");
   assert.equal(h.productos.length, 1); assert.equal(h.productos[0].importe, 2000);

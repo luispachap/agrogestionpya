@@ -10,23 +10,21 @@ import { unico, idDeCosecha, registrosVivos, revisarCultivo } from "./calculos.j
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "./eventos.js";
 import { ajusteVigente, cambiarAjuste, AJUSTES } from "./cuadrillas.js";
-import { recibirCompra, valuar as valuarEntrada, valorDelInventario, resumenDeAjustes as resumenDeAjustesAlm, costoDeConsumos as costoDeConsumosAlm } from "./movimientos.js";
-import { conciliarMaquinaria } from "./vehiculos.js";
+import { recibirCompra, valuar as valuarEntrada } from "./movimientos.js";
 import { indirectoDe, costoCompleto } from "./indirectos.js";
 import { alternarInicio, masUsadas, ancladasConDatos, ENFOQUES, faltaEnfoque, elegirEnfoque, TARJETAS, estaQuitada, quitarTarjeta, ponerTarjeta, PANTALLAS_DE } from "./menu.js";
 import { supabaseListo, LLAVES } from "./supabase";
 import { revisarAlta } from "./acceso.js";
 import { necesidadDeLaSemana } from "./pagos.js";
-import { costoDelMes } from "./cierreMes.js";
-import { estadoDeCompra, repartoDeCompras, esParaAlmacen, seguimientoDeCompras } from "./compras.js";
+import { estadoDeCompra, esParaAlmacen, seguimientoDeCompras } from "./compras.js";
 import { parteDe, cosechaPorTemporada } from "./ciclos.js";
 import { ciclosDelRancho, registrosDe, ciclosDeParcela, renglonesConCiclo, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO, APARTADOS } from "./ciclosDelRancho.js";
 import { catalogoDeClaves } from "./claves.js";
 import { fmtPdf, hojaDeCiclos } from "./reportesPdf.js";
-import { resultadoDelRancho, flujoDeEfectivo } from "./resultado.js";
+import { ajustesPorDestino, almacenEnDinero, vendidoDe, gastadoDe, resultadoDe, costoDe, ingresosDe, empiezanLosRegistros, dineroDe, flujoDe } from "./cuentas.js";
 import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
-import { fmt, fmtN, sumarDinero, fechaLocal, sumarDias, saldoCredito, diasParaVencer, cubetaVencimiento, estaCancelado, vivos, delRancho, totalCosecha, idDeLote, conExistenciaDeLote } from "./calculos";
+import { fmt, fmtN, sumarDinero, periodoCorto, fechaLocal, sumarDias, saldoCredito, diasParaVencer, cubetaVencimiento, estaCancelado, vivos, delRancho, totalCosecha, idDeLote, conExistenciaDeLote } from "./calculos";
 import { seguridadDeParcela } from "./lectura.js";
 import { esReferencia } from "./archivos.js";
 import { enlaceDeArchivo } from "./almacenArchivos.js";
@@ -39,25 +37,8 @@ import { FOTOS_DE_TUTORIAL } from "./tutorialesFotos.js";
 import { queEnsenar, tutorialDe, marcarVisto, apagarTutoriales, opinar, yaOpino, opinionesDe, OPINIONES, INTERRUPTORES, TUTORIALES } from "./tutoriales.js";
 import { traerPronostico, leerPronosticoGuardado, describirEdad } from "./clima.js";
 
-// El resultado y el flujo del rancho: TODAS las pantallas los sacan de aquí, para que digan lo mismo.
-// Cada ajuste de valuación sigue a su consumo: a la parcela, al uso general, o al vehículo (que lo lleva en su propia cuenta).
-export const ajustesPorDestino = (lista) => ({ ajustesValuacion: sumarDinero(lista.filter(a => a.destino?.tipo === "parcela").map(a => a.diferencia)), ajustesGenerales: sumarDinero(lista.filter(a => a.destino?.tipo !== "parcela" && a.destino?.tipo !== "vehiculo").map(a => a.diferencia)) });
-export const almacenEnDinero = (data) => {
-  const alm = data.almacen; if (!alm) return { consumoGeneral: 0, ajustesValuacion: 0, ajustesGenerales: 0, mermas: 0, valor: 0, sinValor: [] };
-  const inv = valorDelInventario(alm, data.inventario || []), aj = resumenDeAjustesAlm(alm, data.inventario || []);
-  return { consumoGeneral: costoDeConsumosAlm(alm).general, ...ajustesPorDestino(data.ajustesValuacion?.lista || []), mermas: sumarDinero(aj.faltante, sumarDinero((alm.bajas || []).map(b => b.valor || 0))), valor: inv.valor, sinValor: inv.sinValor };
-};
-export const resultadoDe = (data) => resultadoDelRancho({ ingresos: data.ingresos, egresos: data.egresos, entradas_inv: data.entradas_inv || [], actividades: data.actividadesContables || data.actividades || [], indirectos: data.indirectos,
-  compras: repartoDeCompras(data.compras || [], data.almacen?.recibidas || []), almacen: almacenEnDinero(data) });
-// Lo que costó un periodo (un mes, una semana, un año, una temporada) con las MISMAS reglas del cierre de mes. «¿Cómo vamos?»,
-// el panel del dueño, el resumen semanal y las temporadas leen de aquí: antes sumaban por su lado (las compras para el almacén
-// como gasto y otra vez al usarse, la mano de obra cruda) y no cuadraban con Finanzas ni con el cierre.
-export const costoDe = (data, { mes = "", desde = "", hasta = "" } = {}) => costoDelMes({ mes, desde, hasta, parcelas: data.parcelas || [], actividades: data.actividadesContables || data.actividades || [], egresos: delRancho(data.egresos), compras: data.compras || [], indirectos: data.indirectos,
-  recibidas: data.almacen?.recibidas || [], consumosGenerales: (data.almacen?.consumos || []).filter(c => !c.enActividad && c.destino?.tipo === "general" && c.costo != null), ajustesValuacion: data.ajustesValuacion?.lista || [],
-  mermas: data.almacen ? [...resumenDeAjustesAlm(data.almacen, data.inventario || []).lista.filter(a => a.diferencia < 0), ...(data.almacen.bajas || []).filter(b => b.valor)] : [],
-  maquinaria: mes && !desde ? conciliarMaquinaria(data.repartosVehiculos || [], mes) : null });
-export const ingresosDe = (data, desde, hasta) => sumarDinero(delRancho(data.ingresos).filter(i => i.fecha && i.fecha >= desde && i.fecha <= hasta).map(i => Number(i.monto) || 0));
-export const flujoDe = (data) => flujoDeEfectivo({ ingresos: data.ingresos, egresos: data.egresos, compras: data.compras || [], entradas_inv: data.entradas_inv || [], creditos: data.creditos || [], eventos: data.eventos || [], prestamos: data.prestamos || [], cajachica: data.cajachica || [], hoy: today() });
+// El resultado y el flujo del rancho: TODAS las pantallas los sacan de aquí, para que digan lo mismo (src/cuentas.js).
+export { ajustesPorDestino, almacenEnDinero, vendidoDe, gastadoDe, resultadoDe, costoDe, ingresosDe, empiezanLosRegistros, dineroDe, flujoDe };
 
 /* ════════════ LOGO ════════════ */
 /* Logo de Agroselectos P&A en formato base64. */
@@ -154,7 +135,7 @@ export function reporteParcela(data, parcelaId) {
     if (!porInsumo[key]) porInsumo[key] = { nombre: i.nombre, emoji: i.emoji, unidad: i.unidad, cantidad: 0, costo: 0 };
     porInsumo[key].cantidad += i.cantidad; porInsumo[key].costo += i.costo;
   }));
-  const ingresosP = delRancho(data.ingresos).filter(g => g.parcelaId === parcelaId);
+  const ingresosP = delRancho(vendidoDe(data)).filter(g => g.parcelaId === parcelaId);
   const ingresoTotal = ingresosP.reduce((s, g) => s + g.monto, 0);
   return {
     p, acts, total, mo, ins, maq, costoActs, costoEgresos, costoCompras,
@@ -220,7 +201,7 @@ export function SelloCancelado({ registro, seccion, reactivar }) {
 }
 
 // Botón que reemplaza al bote de basura en todo lo que es dinero.
-export function BotonCancelar({ seccion, registro, etiqueta, cancelar, onHecho, className, estilo }) {
+export function BotonCancelar({ seccion, registro, etiqueta, cancelar, onHecho, className, estilo, texto = "" }) {
   if (estaCancelado(registro)) return null; // ya está cancelado
   return (
     <button
@@ -228,7 +209,7 @@ export function BotonCancelar({ seccion, registro, etiqueta, cancelar, onHecho, 
       style={estilo || { padding: 2, fontSize: 13, color: "var(--red)" }}
       title="Cancelar (no se borra: queda el registro con el motivo)" aria-label={`Cancelar ${etiqueta || "este movimiento"}`}
       onClick={async (ev) => { ev.stopPropagation(); if ((await cancelar(seccion, registro.id, etiqueta)) && onHecho) onHecho(); }}
-    ><Ic e="❌" /></button>
+    ><Ic e="❌" />{texto ? ` ${texto}` : ""}</button>
   );
 }
 
@@ -525,13 +506,15 @@ export function reporteSiembra(data, siembraId) {
   const acts = (data.actividadesContables || data.actividades || []).filter(a => a.parcelaId === si.parcelaId && (a.siembraId === si.id || (!a.siembraId && enRango(a.fecha))));
   const egr = delRancho(data.egresos).filter(e => e.parcelaId === si.parcelaId && enRango(e.fecha));
   const comp = (data.compras || []).filter(c => c.estado === "aprobada" && c.parcelaId === si.parcelaId && enRango(c.fecha));
-  const ing = delRancho(data.ingresos).filter(g => g.parcelaId === si.parcelaId && enRango(g.fecha));
+  const ing = delRancho(vendidoDe(data)).filter(g => g.parcelaId === si.parcelaId && enRango(g.fecha));
   // Si en esa fecha la parcela tenía OTRO ciclo a la vez (dos variedades), a éste le toca sólo su parte: lo que no se
   // marcó de cuál era se reparte, no se carga entero a los dos (`parteDe`, src/ciclos.js). Con un solo ciclo la parte es 1.
   const peso = (x) => (x.siembraId === si.id ? 1 : parteDe({ parcelaId: si.parcelaId, fecha: x.fecha }, si.id, data.siembras || []) || 1);
   const costoActs = acts.reduce((s, a) => s + (a.costoTotal || 0) * peso(a), 0);
   const costoEgr = egr.reduce((s, e) => s + e.monto * peso(e), 0);
-  const costoComp = comp.reduce((s, c) => s + c.monto * peso(c), 0);
+  // La mercancía de una compra no es costo hasta que se usa (la regla del cierre y del reporte de la parcela). Aquí se sumaba
+  // completa, y otra vez al consumirla: el mismo insumo dos veces en el ciclo (23 dic).
+  const costoComp = comp.reduce((s, c) => s + (estadoDeCompra(c, data.almacen?.recibidas || []).gasto || 0) * peso(c), 0);
   const total = costoActs + costoEgr + costoComp;
   const mo = acts.reduce((s, a) => s + (a.costoMO || 0) * peso(a), 0);
   const ins = acts.reduce((s, a) => s + (a.costoInsumos || 0) * peso(a), 0);
@@ -1958,7 +1941,7 @@ export function useCiclosDelRancho(data, { mes = null } = {}) {
     const fijas = (data.parcelas || []).filter(p => !conCiclo.has(p.id) && p.cultivo && p.cultivo !== "EN_DESCANSO");
     const R = ciclosDelRancho(registrosDe(data, { catalogo }), { siembras: [...siembras, ...fijas.map(p => ({ id: `_fijo_${p.id}`, parcelaId: p.id, cultivoNombre: p.cultivo, fechaSiembra: "0000-01-01" }))], mes });
     return { ...R, fijas };
-  }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresos, data.siembras, data.parcelas, data.eventos, mes]);
+  }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresosContables, data.siembras, data.parcelas, data.eventos, mes]);
 }
 // Cada renglón con su ciclo, con las mismas reglas que la tarjeta de ciclos (para el diseñador de reportes).
 export function useRenglonesConCiclo(data, si = true) {
@@ -1968,7 +1951,7 @@ export function useRenglonesConCiclo(data, si = true) {
     const siembras = (data.siembras || []).filter(s => !s.cancelado), conCiclo = new Set(siembras.map(s => s.parcelaId));
     const fijas = (data.parcelas || []).filter(p => !conCiclo.has(p.id) && p.cultivo && p.cultivo !== "EN_DESCANSO");
     return renglonesConCiclo(registrosDe(data, { catalogo }), { siembras: [...siembras, ...fijas.map(p => ({ id: `_fijo_${p.id}`, parcelaId: p.id, cultivoNombre: p.cultivo, fechaSiembra: "0000-01-01" }))] });
-  }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresos, data.siembras, data.parcelas, data.eventos, si]);
+  }, [data.actividadesContables, data.actividades, data.egresos, data.compras, data.ingresosContables, data.siembras, data.parcelas, data.eventos, si]);
 }
 
 export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "Resultado por ciclo", quien = "", conPdf = true }) {
@@ -2012,7 +1995,7 @@ export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "
                 </button>
                 <div className="text-xs text-muted">
                   {c.ingresos ? <>Ingresos {fmt(c.ingresos)} · <b style={{ color: c.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>resultado {fmt(c.utilidad)}</b> · </> : null}
-                  {c.primero === c.ultimo ? c.primero : `del ${c.primero} al ${c.ultimo}`}
+                  {periodoCorto(c.primero, c.ultimo)}
                 </div>
                 <div className="text-xs text-muted">{Object.entries(MOMENTOS_CICLO).filter(([k]) => c.momentos[k]).map(([k, n]) => `${n} ${fmt(c.momentos[k])}`).join(" · ")}</div>
                 {ab && <div className="ciclo-detalle">

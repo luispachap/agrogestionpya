@@ -7,6 +7,8 @@ import { porRevisar } from "./movimientos.js";
 import { claseDeInsumo } from "./resultado.js";
 import { quizaRepetidos } from "./repetidos.js";
 import { vivos, sumarDinero } from "./calculos.js";
+import { ingresosQuizaDobles } from "./dineroMovido.js";
+import { salidasDe } from "./salidas.js";
 
 export function porExplicar(data = {}) {
   const sale = [];
@@ -15,6 +17,10 @@ export function porExplicar(data = {}) {
   if (caja.porLigar.length) sale.push({ id: "caja_ligar", que: "Préstamos o pagos que salieron de la caja sin ligar a su registro", cuantas: caja.porLigar.length, monto: caja.montoPorLigar, donde: "caja", dondeDice: "Caja chica" });
   const insumos = vivos(data.egresos || []).filter(e => claseDeInsumo(e) === "por_clasificar");
   if (insumos.length) sale.push({ id: "insumos", que: "Gastos de insumos sin decir si fueron al almacén o a una parcela", cuantas: insumos.length, monto: sumarDinero(insumos.map(e => e.monto || 0)), donde: "contabilidad", dondeDice: "Finanzas → Resultados" });
+  const entro = (data.cajaRaya?.porDecir || []).filter(x => !x.sinLado);
+  if (entro.length) sale.push({ id: "caja_raya", que: "Dinero que entró a la caja de la raya sin decir qué fue", cuantas: entro.length, monto: sumarDinero(entro.map(x => x.monto)), donde: "contabilidad", dondeDice: "Finanzas → Resultados" });
+  const dobles = ingresosQuizaDobles({ ingresos: data.ingresos || [], salidas: salidasDe(data.eventos || []), bodega: data.conLaBodega });
+  if (dobles.length) sale.push({ id: "ingresos_dobles", que: "Ingresos capturados que quizá ya están contados por la báscula o por la bodega", cuantas: dobles.length, monto: sumarDinero(dobles.map(x => x.ingreso.monto)), donde: "contabilidad", dondeDice: "Finanzas → Ingresos" });
   if (data.almacen) {
     const alm = porRevisar(data.almacen).pendientes;
     if (alm.length) sale.push({ id: "almacen", que: "Diferencias del almacén sin explicar (salió más de lo que había, conteos que no coinciden)", cuantas: alm.length, monto: null, donde: "vales", dondeDice: "Almacén → Conteo y mermas" });

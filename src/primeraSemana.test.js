@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { diaConNombre, diasConNombre, periodoEnPalabras } from "./calculos.js";
+import { diaConNombre, diasConNombre, periodoEnPalabras, fechaCorta, periodoCorto } from "./calculos.js";
 import { diasSinNadie, registradosPorDia, registrarAusencia } from "./pagos.js";
 import { cortesVigentes, pintar, borrarCelda, diaParaCopiar, pintadosSinMarcas, marcasPorLoPintado } from "./cortes.js";
 import { cancelarEvento } from "./eventos.js";
@@ -195,4 +195,9 @@ test("la_tarjeta_del_trabajo_de_hoy_solo_lleva_y_ningun_modulo_de_dinero_la_lee"
   for (const m of ["pagos.js", "cuadrillas.js", "cierres.js", "resultado.js", "prestaciones.js", "indirectos.js", "cierreMes.js"]) {
     assert.ok(!/from ["']\.\/hoy\.js["']/.test(readFileSync(new URL(`./${m}`, import.meta.url), "utf8")), `${m} no depende de la tarjeta del inicio`);
   }
+});
+test("en_un_renglon_de_lista_la_fecha_va_corta_y_en_palabras_no_como_la_escribe_una_maquina", () => {
+  assert.equal(fechaCorta("2026-12-19"), "19 dic 2026"); assert.equal(fechaCorta("pronto"), ""); assert.equal(fechaCorta(null), "");
+  assert.equal(periodoCorto("2026-12-14", "2026-12-19"), "del 14 al 19 dic 2026"); assert.equal(periodoCorto("2026-11-30", "2026-12-05"), "del 30 nov al 5 dic 2026");
+  assert.equal(periodoCorto("2025-12-29", "2026-01-03"), "del 29 dic 2025 al 3 ene 2026"); assert.equal(periodoCorto("2026-12-19", "2026-12-19"), "el 19 dic 2026"); assert.equal(periodoCorto("2026-12-19"), "el 19 dic 2026"); assert.equal(periodoCorto("", ""), "");
 });

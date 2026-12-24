@@ -212,6 +212,24 @@ export function validarEstado({ saldoInicial, saldoFinal, movimientos, descartad
 
 /* ════════════ CONCILIAR CONTRA LO YA CAPTURADO ════════════ */
 
+// CON QUÉ SE PUEDE EMPAREJAR UN MOVIMIENTO DEL BANCO (Luis, 23 dic). Sólo se ofrecían los gastos y los ingresos capturados: la
+// dispersión de la nómina, los préstamos, las prestaciones, los sueldos de los socios, los abonos a un crédito, las compras
+// y lo que entrega la bodega salían como «falta capturarlo» estando ya registrados. Ahora se ofrece todo lo que movió dinero
+// (src/dineroMovido.js) y no fue en efectivo; la dispersión de una semana, persona por persona y también junta, porque el
+// banco a veces la trae en un solo cargo; y lo que se dejó para pagar la raya, que en el banco es un retiro.
+export function candidatosDelBanco({ dinero = [], ingresos = [], egresos = [], dejaronParaRaya = [] } = {}) {
+  const entra = ingresos.map(x => ({ ...x, proveedor: x.proveedor || x.cliente })), sale = egresos.map(x => ({ ...x })), juntas = new Map();
+  for (const m of dinero) {
+    if (["ingresos", "egresos"].includes(m.ref?.sec) || m.medio === "efectivo") continue;
+    const monto = m.enBanco > 0 ? m.enBanco : m.monto;
+    (m.lado === "entra" ? entra : sale).push({ id: m.id, fecha: m.fecha, monto, concepto: `${m.concepto}${m.quien ? ` · ${m.quien}` : ""}`, proveedor: m.quien || "" });
+    if (m.junta && m.medio === "transferencia") { const j = juntas.get(m.junta) || { id: m.junta, fecha: m.fecha, monto: 0, concepto: m.concepto, n: 0, proveedor: "" }; j.monto = sumarDinero(j.monto, monto); j.n++; juntas.set(m.junta, j); }
+  }
+  for (const j of juntas.values()) if (j.n > 1) sale.push({ ...j, concepto: `${j.concepto}, ${j.n} personas juntas` });
+  for (const d of dejaronParaRaya) sale.push({ id: `caja-raya:${d.llave}`, fecha: d.fecha, monto: d.monto, concepto: `Dinero para pagar la raya: ${d.concepto}`, proveedor: "" });
+  return { entra, sale };
+}
+
 // Un movimiento del banco se empareja con un gasto o ingreso que ya está en
 // la app. Devuelve los CRITERIOS en palabras — "importe exacto + el nombre
 // del proveedor en el concepto + 3 días de diferencia" — porque eso Migue lo

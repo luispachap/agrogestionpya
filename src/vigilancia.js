@@ -186,7 +186,12 @@ export function rutinasDelRancho({ data, hoy }) {
 //
 // Si no hay datos del año pasado, NO se compara contra el mes anterior como
 // premio de consolación: se dice que todavía no hay con qué comparar.
-export function contraElAnoPasado({ movimientos, mes, campoMonto = "monto" }) {
+//
+// Y UN MES A MEDIAS NO SE COMPARA (23 dic): si la app empieza a tener lo del rancho el 29 de diciembre, ese diciembre no
+// costó tanto: es que no se sabe. `desdeCuando` es el primer día con registros; si cae después del día 10 de ese
+// mes (o más adelante), no hay con qué comparar.
+export const seComparaCon = (mes, desdeCuando) => !!desdeCuando && desdeCuando <= `${mes}-10`;
+export function contraElAnoPasado({ movimientos, mes, campoMonto = "monto", desdeCuando = null }) {
   const mesRef = mes || mesLocal();
   const [y, m] = mesRef.split("-");
   const mesAnterior = `${Number(y) - 1}-${m}`;
@@ -197,7 +202,7 @@ export function contraElAnoPasado({ movimientos, mes, campoMonto = "monto" }) {
   const ahora = deMes(mesRef);
   const antes = deMes(mesAnterior);
 
-  if (antes.length === 0) {
+  if (antes.length === 0 || (desdeCuando !== null && !seComparaCon(mesAnterior, desdeCuando))) {
     return {
       mes: mesRef, mesComparado: mesAnterior,
       ahora: suma(ahora), antes: null, diferencia: null, porciento: null,

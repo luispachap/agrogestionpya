@@ -9,7 +9,10 @@
 // UN EVENTO por salida (`salida_bascula`): lo que se dijo, tal cual —cada pesada con su bruto y su tara, la foto del
 // ticket (o del papel a mano), quién verificó, cuánto de cada categoría y a qué precio si ya se sabe, lo pactado—. El
 // neto, el cuadre y la estadística se CALCULAN; no se guardan. Un precio que se supo después es una corrección del
-// evento (`corregirEvento`, con motivo), no un dato que se pisa. No crea ingresos: el cobro es otro hecho.
+// evento (`corregirEvento`, con motivo), no un dato que se pisa. Con precio, ES UNA VENTA y cuenta como ingreso del rancho el
+// día que salió (Luis, 23 dic; src/dineroMovido.js): antes sólo la veía «Para decidir» y los ingresos seguían en cero. El
+// COBRO es otro hecho: un ingreso ligado (`salidaId`), que es dinero que entra y no otra venta. `contraAdelanto` = se entregó
+// contra lo que el cliente ya había dado: es venta y no trae dinero.
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { sumarDinero, multiplicarDinero, aCentavos } from "./calculos.js";
 
@@ -77,7 +80,7 @@ export function nuevaSalida({ datos, quien, cuando, fecha, azar, id }) {
     categorias: (datos.categorias || []).filter(c => texto(c.categoria) && n(c.kg) > 0).map(c => ({ categoria: texto(c.categoria), kg: n(c.kg), precioKg: n(c.precioKg) > 0 ? n(c.precioKg) : null, bultos: n(c.bultos) > 0 ? n(c.bultos) : null })),
     pactado: datos.pactado && texto(datos.pactado.categoria) ? { categoria: texto(datos.pactado.categoria), precioKg: n(datos.pactado.precioKg) > 0 ? n(datos.pactado.precioKg) : null } : null,
     verifico: datos.verifico?.id || texto(datos.verifico?.nombre) ? { id: datos.verifico.id || null, nombre: texto(datos.verifico.nombre) } : null,
-    nota: texto(datos.nota), ...(datos.deHoja ? { deHoja: datos.deHoja } : {}),
+    nota: texto(datos.nota), ...(datos.contraAdelanto ? { contraAdelanto: true } : {}), ...(datos.deHoja ? { deHoja: datos.deHoja } : {}),
   };
   return { ok: true, avisos: r.avisos, evento: nuevoEvento({ ...(id ? { id } : {}), tipo: T_SALIDA, cuando, fecha, quien, azar, datos: limpio }) };
 }
@@ -98,7 +101,7 @@ export function leerSalida(e) {
     otrasKg: kg3(cats.filter(c => sinAcentos(c.categoria) !== sinAcentos(d.pactado.categoria)).reduce((s, c) => s + c.kg, 0)),
   } : null;
   return { id: e.id, fecha: e.fecha, cultivo: d.cultivo, parcelaId: d.parcelaId, cliente: d.cliente, neto, clasificado, sinClasificar, categorias: cats, importe, sinPrecioKg, pactado,
-    verifico: d.verifico, sinBascula: (d.pesadas || []).some(p => p.sinBascula), nota: d.nota || "", tickets: (d.pesadas || []).filter(p => p.ticket).length, pesadas: (d.pesadas || []).length };
+    contraAdelanto: !!d.contraAdelanto, verifico: d.verifico, sinBascula: (d.pesadas || []).some(p => p.sinBascula), nota: d.nota || "", tickets: (d.pesadas || []).filter(p => p.ticket).length, pesadas: (d.pesadas || []).length };
 }
 
 export const salidasDe = (eventos = []) => vigentes(eventos).filter(e => e.tipo === T_SALIDA).map(leerSalida).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));

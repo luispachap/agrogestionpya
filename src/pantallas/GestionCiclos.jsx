@@ -5,15 +5,15 @@ import { unico, registrosVivos } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, delRancho, revisarTemporada, cerrarTemporada, reabrirTemporada } from "../calculos";
-import { costoDe, ingresosDe, today, EditorRegistro } from "../piezas.jsx";
+import { costoDe, ingresosDe, vendidoDe, today, EditorRegistro } from "../piezas.jsx";
 
 // Resumen de un ciclo agrícola: agrupa costos, cosecha y ventas por rango de fechas
 function resumenCiclo(data, ciclo) {
   const ini = ciclo.fechaInicio || "2000-01-01";
   const fin = ciclo.fechaFin || "2999-12-31";
   const enRango = f => f && f >= ini && f <= fin;
-  const acts = (data.actividadesContables || data.actividades || []).filter(a => enRango(a.fecha) && !a._deEventos);
-  const ing = delRancho(data.ingresos).filter(g => enRango(g.fecha));
+  const acts = (data.actividadesContables || data.actividades || []).filter(a => enRango(a.fecha) && (!a._deEventos || Number(a.costoMO) > 0));
+  const ing = delRancho(vendidoDe(data)).filter(g => enRango(g.fecha));
   // La temporada se cuenta con las reglas del cierre de mes (`costoDe`). Antes sumaba las entradas al almacén y las compras
   // de insumos como costo, y otra vez cuando esos insumos se usaban en una actividad: la misma urea dos veces.
   const k = costoDe(data, { desde: ini, hasta: fin });

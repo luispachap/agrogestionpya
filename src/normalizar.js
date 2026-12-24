@@ -20,11 +20,15 @@ import {
 } from "./prestaciones.js";
 import { prestamosDe } from "./prestamos.js";
 import { bonosDe, renglonesDeBonos } from "./bonos.js";
+import { cajaDeLaRaya, loDichoDeLaCaja } from "./cajaRaya.js";
+import { dineroConLaBodega } from "./bodegaYRancho.js";
+import { ingresosContables, egresosContables } from "./dineroMovido.js";
+import { salidasDe } from "./salidas.js";
 import { T_BAJA, T_PAGO_BAJA, bajasDe, pagosDeBaja, renglonesDeBajas } from "./bajas.js";
 import { fechaLocal, vivos, calcularCostoManoObra, sueldoVigente, juntarLotes } from "./calculos.js";
 import { INITIAL, today, quienesChecan } from "./inicial.js";
 
-const CLASES_DE_COSTO_RAYA = new Set(["raya", "raya_pago"]);
+const CLASES_DE_COSTO_RAYA = new Set(["raya", "raya_pago", "prestamo_raya"]), CLASES_DE_CAJA_RAYA = new Set(["caja_raya"]);
 
 /* ════════════ APP ROOT ════════════ */
 // Normaliza los datos guardados: garantiza que todas las colecciones existan
@@ -173,6 +177,16 @@ export function normalizeData(d) {
   const __hist = renglonesDelHistorico(fix.eventos, CLASES_DE_COSTO_RAYA);
   fix.costoRaya = __hist.length ? costoDeLaRaya({ historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: ausenciasDe(fix.eventos) }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos) }) : null;
   if (fix.costoRaya) fix.actividadesContables = fix.actividadesContables.concat(fix.costoRaya.actividades);
+  // LO QUE SE VENDIÓ Y LO QUE SE GASTÓ, UNA SOLA LISTA (Luis, 23 dic; src/dineroMovido.js). `ingresos` y `egresos` son lo
+  // CAPTURADO (lo que se enseña para corregir o cancelar); estas dos son lo que CUENTA: además, las ventas por báscula, lo que
+  // la bodega tomó del rancho y lo chico que se pagó de la caja de la raya. Toda cuenta de resultado lee éstas.
+  const __caja = renglonesDelHistorico(fix.eventos, CLASES_DE_CAJA_RAYA);
+  fix.cajaRaya = __caja.length ? cajaDeLaRaya(__caja, loDichoDeLaCaja(fix.eventos)) : null;
+  // Desde qué día tiene la app la nómina del rancho: antes de ese día no hay costos con qué comparar (bodegaYRancho.js).
+  fix.inicioDeCostos = fix.actividadesContables.reduce((m, a) => (Number(a?.costoMO) > 0 && a.fecha && (!m || a.fecha < m) ? a.fecha : m), "") || (fix.egresos || []).reduce((m, e) => (e?.fecha && (!m || e.fecha < m) ? e.fecha : m), "");
+  fix.conLaBodega = dineroConLaBodega(fix.eventos, { desde: fix.inicioDeCostos });
+  fix.ingresosContables = ingresosContables({ ingresos: fix.ingresos || [], salidas: salidasDe(fix.eventos), bodega: fix.conLaBodega, cajaRaya: fix.cajaRaya });
+  fix.egresosContables = egresosContables({ egresos: fix.egresos || [], cajaRaya: fix.cajaRaya, envios: fix.envios_bodega || [], cajachica: fix.cajachica || [] });
   // COSTOS INDIRECTOS. No entran a `actividadesContables` (eso es el costo DIRECTO,
   // que se queda como estaba): viven aparte y los reportes los enseñan encima.
   // Hoy la única fuente son los vehículos; una fuente nueva se agrega a esta lista.

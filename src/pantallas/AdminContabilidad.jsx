@@ -3,22 +3,19 @@
 import { avisar, pedirTexto } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { quizaRepetidos, marcarDistintos } from "../repetidos.js";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { estadoDeCompra, posibleDuplicado, esParaAlmacen } from "../compras.js";
-import { NOMBRE_DE_FLUJO, DESTINOS_DE_INSUMO, insumosPorClasificar, comprasQuizaDobles } from "../resultado.js";
+import { DESTINOS_DE_INSUMO, insumosPorClasificar, comprasQuizaDobles } from "../resultado.js";
 import { pendientesDeCaja } from "../caja.js";
 import { gastoDeMaquina } from "../equipos.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, saldoCredito, vivos } from "../calculos";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
-import { resultadoDe, flujoDe, MESES, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useCiclosDelRancho } from "../piezas.jsx";
+import { resultadoDe, flujoDe, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useCiclosDelRancho } from "../piezas.jsx";
 import { cicloDeIngreso } from "../ciclosDelRancho.js";
-
-// Saldo pendiente de un crédito (monto menos todos los abonos)
-const NOMBRE_MES = k => {
-  const [y, m] = k.split("-");
-  return `${MESES[parseInt(m) - 1]} ${y}`;
-};
+import { quizaYaContado, ingresosQuizaDobles } from "../dineroMovido.js";
+import { salidasDe } from "../salidas.js";
+import { usePeriodoDeDinero, PeriodoDeDinero, FlujoDelRancho, EstadoDeResultados, LoQueEntroALaRaya, LoQueCuentaSinCapturar } from "../partes/dinero.jsx";
 
 /* ════════════ ADMIN — CONTABILIDAD ════════════ */
 function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, onNav, session = {} }) {
@@ -44,9 +41,12 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
   const catEgreso = [["servicios", "Servicios (luz, agua)"], ["maquinaria", "Renta de maquinaria"], ["refacciones", "Refacciones y taller"], ["mano_obra", "Mano de obra externa"], ["transporte", "Transporte/flete"], ["insumos", "Insumos (fertilizante, agroquímico, combustible…)"], ["administrativo", "Administrativo"], ["financiero", "Financiero/intereses"], ["otro", "Otro gasto"]];
 
   // Totales globales
-  const resultado = resultadoDe(data);
-  const totalIngresos = resultado.ingresos, totalEgresos = resultado.egresos, utilidadNeta = resultado.utilidad;
-  const efectivo = flujoDe(data), flujo = efectivo.meses;
+  // De cuándo: el mismo periodo que se escogió en la utilidad del inicio (23 dic: antes siempre era «todo», y no cuadraba con
+  // la cifra que se tocó). La cuenta sale de la lista única del dinero (src/dineroMovido.js).
+  const [periodo, escogerPeriodo] = usePeriodoDeDinero();
+  const resultado = useMemo(() => resultadoDe(data, periodo), [data, periodo.desde, periodo.hasta]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const efectivo = useMemo(() => flujoDe(data, periodo), [data, periodo.desde, periodo.hasta]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const enElPeriodo = (x) => (!periodo.desde || (x.fecha || "") >= periodo.desde) && (!periodo.hasta || (x.fecha || "") <= periodo.hasta);
   // Deuda con proveedores y acreedores
   const deudaTotal = vivos(data.creditos).reduce((s, cr) => s + saldoCredito(cr).saldo, 0);
 
@@ -159,6 +159,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                 <option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option><option value="cheque">Cheque</option>
               </select>
             </div>
+            {(() => { const d = quizaYaContado({ fecha: ingForm.fecha, monto: parseFloat(ingForm.monto) || 0 }, { salidas: salidasDe(data.eventos || []), bodega: data.conLaBodega, ingresos: data.ingresos || [] }); return d.length > 0 && <div className="text-xs" role="status" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ese importe ya está contado en {d.map(x => x.dice).join(" y en ")}. Si es el mismo dinero, no lo captures aquí: se contaría dos veces{d.some(x => x.de === "bascula") ? ". El cobro de una salida se registra en Salida por báscula" : ""}.</div>; })()}
             {falta && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginBottom: 8 }}>{falta}</div>}
             <button className="btn btn-accent" onClick={guardarIngreso}>Guardar Ingreso</button>
           </div>
@@ -216,39 +217,10 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
       )}
 
       <div className="section-pad">
+        {["flujo", "resultados", "ingresos", "egresos"].includes(tab) && <PeriodoDeDinero periodo={periodo} escoger={escogerPeriodo} />}
         {tab === "flujo" && (
           <>
-            <div className="stat-row">
-              <div className="stat-card"><div className="stat-label">Dinero que entró</div><div className="stat-val" style={{ fontSize: 17, color: "var(--safe)" }}>{fmt(efectivo.ingresos)}</div></div>
-              <div className="stat-card"><div className="stat-label">Dinero que salió</div><div className="stat-val" style={{ fontSize: 17, color: "var(--red)" }}>{fmt(efectivo.egresos)}</div></div>
-            </div>
-            <div className="stat-row">
-              <div className="stat-card wide">
-                <div className="stat-label">Flujo neto acumulado</div>
-                <div className="stat-val" style={{ fontSize: 26, color: efectivo.neto >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(efectivo.neto)}</div>
-                <div className="stat-sub">Es dinero que se movió, no utilidad: la utilidad está en «Resultados» ({fmt(utilidadNeta)}).</div>
-              </div>
-            </div>
-            <div className="card">
-              <div className="card-title">Estado de flujo de efectivo por mes</div>
-              {flujo.length === 0 && <div className="text-muted text-sm">Sin movimientos registrados</div>}
-              {flujo.map(m => (
-                <div key={m.mes} style={{ borderBottom: "1px solid var(--border)", paddingBottom: 12, marginBottom: 12 }}>
-                  <div className="flex-b mb-2">
-                    <span className="font-bold text-sm">{NOMBRE_MES(m.mes)}</span>
-                    <span className="font-bold" style={{ color: m.neto >= 0 ? "var(--safe)" : "var(--red)", fontFamily: "'Plus Jakarta Sans',sans-serif" }}>{fmt(m.neto)}</span>
-                  </div>
-                  <div className="flex-b text-xs" style={{ marginBottom: 4 }}>
-                    <span className="text-muted">↑ Ingresos</span><span style={{ color: "var(--safe)" }}>{fmt(m.ingresos)}</span>
-                  </div>
-                  <div className="flex-b text-xs" style={{ marginBottom: 6 }}>
-                    <span className="text-muted">↓ Egresos</span><span style={{ color: "var(--red)" }}>{fmt(m.egresos)}</span>
-                  </div>
-                  <div className="text-xs text-muted" style={{ marginBottom: 4 }}>{Object.entries(m.detalle).map(([k, v]) => `${NOMBRE_DE_FLUJO[k] || k} ${fmt(v)}`).join(" · ")}</div>
-                  <div className="text-xs text-muted">Saldo acumulado: <span className="font-bold" style={{ color: m.acumulado >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(m.acumulado)}</span></div>
-                </div>
-              ))}
-            </div>
+            <FlujoDelRancho data={data} flujo={efectivo} periodo={periodo} utilidad={resultado.utilidad} session={session} />
             <div className="card" style={{ cursor: "pointer", borderColor: deudaTotal > 0 ? "var(--gold)" : "var(--border)" }} onClick={() => onNav && onNav("proveedores")}>
               <div className="flex-b">
                 <div>
@@ -263,30 +235,15 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
               <div className="text-xs text-accent" style={{ marginTop: 8, fontWeight: 700 }}>Administrar proveedores ›</div>
             </div>
             <div className="card" style={{ background: "rgba(74,159,212,.04)", border: "1px solid rgba(74,159,212,.15)" }}>
-              <div className="text-xs text-muted">El flujo cuenta el dinero el día que se mueve: ingresos y gastos capturados, compras, créditos y sus abonos, y lo del personal el día que se le paga (Pagos al personal), no el día que trabajó. Un préstamo entregado es dinero que salió aunque no sea gasto. El trabajo que todavía no se paga no aparece aquí: está en Pagos al personal como pendiente.{efectivo.ventasSinDinero > 0 ? ` Hay ${fmt(efectivo.ventasSinDinero)} de ventas cobradas en especie o a cuenta de una deuda: son venta, pero no son dinero que entró, y no están en este flujo.` : ""}</div>
+              <div className="text-xs text-muted">El flujo cuenta el dinero el día que se mueve: ventas y gastos, compras, créditos y sus abonos, lo que entregó la bodega, y la nómina el día que se paga —la raya en papel o Excel y lo de Pagos al personal—, no el día que se trabajó. Un préstamo entregado es dinero que salió aunque no sea gasto. El trabajo que todavía no se paga no aparece aquí: está en Pagos al personal como pendiente.</div>
             </div>
           </>
         )}
 
         {tab === "resultados" && (
           <>
-            <div className="card">
-              <div className="card-title">Estado de resultados — General</div>
-              <div className="flex-b" style={{ padding: "6px 0" }}><span className="text-sm">Ingresos totales</span><span className="text-sm font-bold" style={{ color: "var(--safe)" }}>{fmt(totalIngresos)}</span></div>
-              <div className="divider" style={{ margin: "8px 0" }} />
-              <div className="text-xs font-bold" style={{ marginTop: 6 }}>Costos de producción</div>
-              {resultado.produccion.filter(l => l.monto !== 0).map(l => <div key={l.clave} className="flex-b" style={{ padding: "4px 0" }}><span className="text-sm text-muted">{l.nombre}{l.nota ? <div className="text-xs">{l.nota}</div> : null}</span><span className="text-sm">{fmt(l.monto)}</span></div>)}
-              <div className="flex-b" style={{ padding: "4px 0" }}><span className="text-sm">Suma de costos de producción</span><span className="text-sm font-bold">{fmt(resultado.costos)}</span></div>
-              <div className="text-xs font-bold" style={{ marginTop: 6 }}>Gastos generales</div>
-              {resultado.generales.filter(l => l.monto !== 0).map(l => <div key={l.clave} className="flex-b" style={{ padding: "4px 0" }}><span className="text-sm text-muted">{l.nombre}{l.nota ? <div className="text-xs">{l.nota}</div> : null}</span><span className="text-sm">{fmt(l.monto)}</span></div>)}
-              <div className="flex-b" style={{ padding: "4px 0" }}><span className="text-sm">Suma de gastos generales</span><span className="text-sm font-bold">{fmt(resultado.gastos)}</span></div>
-              <div className="divider" style={{ margin: "8px 0" }} />
-              <div className="flex-b" style={{ padding: "4px 0" }}><span className="text-sm font-bold">Costos y gastos totales</span><span className="text-sm font-bold" style={{ color: "var(--red)" }}>{fmt(totalEgresos)}</span></div>
-              <div className="flex-b" style={{ padding: "10px 0 2px", borderTop: "2px solid var(--accent)", marginTop: 6 }}>
-                <span className="font-bold font-syne">Utilidad neta</span>
-                <span className="font-bold font-syne" style={{ fontSize: 18, color: utilidadNeta >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(utilidadNeta)}</span>
-              </div>
-            </div>
+            <EstadoDeResultados data={data} r={resultado} periodo={periodo} session={session} />
+            <LoQueEntroALaRaya data={data} add={add} session={session} />
             <div className="card">
               <div className="card-title">Inventario del almacén</div>
               <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Comprar no es gastar: lo comprado está aquí hasta que se usa, y entonces pasa a los costos de arriba. Utilidad, inventario y flujo de efectivo son tres cifras distintas.</div>
@@ -340,8 +297,14 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
 
         {tab === "ingresos" && (
           <>
-            {(data.ingresos || []).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin ingresos registrados. Usa "+ Movimiento".</div>}
-            {[...(data.ingresos || [])].sort((a, b) => b.fecha.localeCompare(a.fecha)).map(g => {
+            <LoQueCuentaSinCapturar data={data} lado="ingresos" resultado={resultado} periodo={periodo} irA={onNav} />
+            {(() => { const d = ingresosQuizaDobles({ ingresos: data.ingresos || [], salidas: salidasDe(data.eventos || []), bodega: data.conLaBodega }); return d.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }} aria-label="Ingresos que quizá se cuentan dos veces">
+              <div className="card-title">Quizá se cuentan dos veces ({d.length})</div>
+              <div className="text-xs text-muted" style={{ marginBottom: 6 }}>El importe y la fecha coinciden con algo que ya cuenta. Si es el mismo dinero, cancela el de aquí; si son dos ventas de verdad, déjalo.</div>
+              {d.map(x => <div key={x.ingreso.id} className="text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "4px 0" }}>{x.ingreso.concepto} · {fmt(x.ingreso.monto)} · {x.ingreso.fecha}<div className="text-xs text-muted">coincide con {x.con.map(c => c.dice).join(" y con ")}</div></div>)}
+            </div>; })()}
+            {(data.ingresos || []).filter(enElPeriodo).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin ingresos capturados a mano{periodo.desde ? " en ese periodo" : ""}. Usa "+ Movimiento".</div>}
+            {[...(data.ingresos || [])].filter(enElPeriodo).sort((a, b) => b.fecha.localeCompare(a.fecha)).map(g => {
               const p = data.parcelas.find(x => x.id === g.parcelaId);
               return (
                 <div key={g.id} className="list-item">
@@ -365,8 +328,9 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
 
         {tab === "egresos" && (
           <>
-            {(data.egresos || []).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin egresos registrados. Usa "+ Movimiento".</div>}
-            {[...(data.egresos || [])].sort((a, b) => b.fecha.localeCompare(a.fecha)).map(e => {
+            <LoQueCuentaSinCapturar data={data} lado="egresos" resultado={resultado} periodo={periodo} irA={onNav} />
+            {(data.egresos || []).filter(enElPeriodo).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin gastos capturados a mano{periodo.desde ? " en ese periodo" : ""}. Usa "+ Movimiento".</div>}
+            {[...(data.egresos || [])].filter(enElPeriodo).sort((a, b) => b.fecha.localeCompare(a.fecha)).map(e => {
               const p = data.parcelas.find(x => x.id === e.parcelaId);
               return (
                 <div key={e.id} className="card" style={{ padding: 14 }}>

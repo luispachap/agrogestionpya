@@ -10,7 +10,7 @@ import { estadoDeSemana } from "./cierres.js";
 
 const nombreDe = (lista, id) => (lista || []).find(x => x.id === id)?.nombre || "";
 
-export function hoyEnElRancho({ eventos = [], trabajadores = [], encargados = [], actividades = [], parcelas = [], egresos = [], ingresos = [], incidencias = [], aplicaciones = [], hoy, ahora } = {}) {
+export function hoyEnElRancho({ eventos = [], trabajadores = [], encargados = [], actividades = [], parcelas = [], egresos = [], ingresos = [], movido = [], incidencias = [], aplicaciones = [], hoy, ahora } = {}) {
   const dia = resumenDelDia(eventos, trabajadores, { fecha: hoy, hoy, ahora });
   const checaron = new Set(dia.jornadas.map(j => j.trabajadorId));
   const deHoy = (actividades || []).filter(a => a && a.fecha === hoy && !a.cancelado && a.estado !== "rechazado");
@@ -37,6 +37,8 @@ export function hoyEnElRancho({ eventos = [], trabajadores = [], encargados = []
     },
     trabajos,
     gastos: dinero(egresos), ventas: dinero(ingresos),
+    // Lo que se le pagó o prestó hoy a la gente (23 dic: un sábado de raya decía «ninguno»). No es gasto: es dinero que salió.
+    pagos: (() => { const l = (movido || []).filter(m => m.fecha === hoy && m.lado === "sale" && ["nomina", "prestamos"].includes(m.grupo)); return { cuantos: l.length, total: sumarDinero(l.map(m => m.monto)), nomina: sumarDinero(l.filter(m => m.grupo === "nomina").map(m => m.monto)), prestamos: sumarDinero(l.filter(m => m.grupo === "prestamos").map(m => m.monto)) }; })(),
     aplicaciones: apl.map(a => ({ id: a.id, parcela: nombreDe(parcelas, a.parcelaId) || "Sin parcela", productos: (a.productos || []).map(p => p.nombre).filter(Boolean) })),
     incidencias: { deHoy: inc.filter(i => i.fecha === hoy).length, pendientes: inc.filter(i => i.estado === "pendiente").map(i => ({ id: i.id, dice: i.desc || i.descripcion || i.tipo || "", prioridad: i.prioridad || "", quien: nombreDe(gente, i.trabajadorId), fecha: i.fecha || "" })) },
     hayAlgo: checaron.size + deHoy.length + apl.length > 0,

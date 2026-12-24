@@ -2,14 +2,14 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
 import { useState } from "react";
-import { partesDe } from "../ciclos.js";
 import { exportarPolizas } from "../excelLoader";
 import { Ic } from "../icons.jsx";
-import { repartirDinero, delRancho } from "../calculos";
-import { today } from "../piezas.jsx";
+import { fmt } from "../calculos";
+import { movimientosContables, CUENTAS_NUEVAS, NOMBRE_DE_POLIZA } from "../polizas.js";
+import { today, vendidoDe, gastadoDe, dineroDe } from "../piezas.jsx";
 
 /* ════════════ EXPORTAR PÓLIZAS A CONTPAQi ════════════ */
-/* Mapea los movimientos de la app (egresos, ingresos, costos de mano de obra)
+/* Mapea los movimientos de la app (ventas, gastos, compras, mano de obra, pagos y préstamos; src/polizas.js)
    a pólizas de diario para importar en ContPAQi. El cultivo va como centro de
    costos. El usuario define una vez las cuentas contables de su catálogo. */
 function ExportarContPAQi({ data, upd, add, session, onClose }) {
@@ -30,54 +30,12 @@ function ExportarContPAQi({ data, upd, add, session, onClose }) {
     avisar("Cuentas guardadas. Se usarán en las próximas exportaciones.");
   };
 
-  // El centro de costos es el cultivo del ciclo que tenía la parcela ESE DÍA (src/ciclos.js), no la etiqueta de la parcela:
-  // con la etiqueta, el ajo de una temporada y el maíz de la siguiente salían en el mismo centro (el error del Excel). Si ese
-  // día la parcela tenía dos ciclos, el importe se parte entre los dos (en centavos, la suma exacta). Una parcela que nunca
-  // ha tenido un ciclo registrado usa su cultivo anotado.
-  const porCultivo = (r, monto) => {
-    const p = (data.parcelas || []).find(x => x.id === r.parcelaId);
-    const partes = r.parcelaId ? partesDe({ parcelaId: r.parcelaId, fecha: r.fecha, siembraId: r.siembraId }, data.siembras || []) : [];
-    if (partes.length <= 1) return [{ cultivo: partes[0]?.siembra.cultivoNombre || p?.cultivo || "", monto }];
-    const montos = repartirDinero(monto, partes.map(x => x.parte));
-    return partes.map((x, i) => ({ cultivo: x.siembra.cultivoNombre || "", monto: montos[i] }));
-  };
-
+  // Lo que va lo decide src/polizas.js, con las mismas listas que Finanzas.
+  const armar = (d, h) => movimientosContables({ vendido: vendidoDe(data), gastado: gastadoDe(data), actividades: data.actividadesContables || data.actividades || [], dinero: dineroDe(data).movs, parcelas: data.parcelas || [], siembras: data.siembras || [] }, cfg, { desde: d, hasta: h });
   const exportar = async () => {
-    const d = desde || "2000-01-01";
-    const h = hasta || today();
-    const enRango = f => f && f >= d && f <= h;
-    const movimientos = [];
-
-    // Egresos
-    delRancho(data.egresos).filter(e => enRango(e.fecha)).forEach(e => porCultivo(e, e.monto).forEach(x => {
-      movimientos.push({
-        fecha: e.fecha, tipo: "egreso", concepto: e.concepto || "Egreso",
-        monto: x.monto, cuenta: cfg.cuentaEgresos, contracuenta: cfg.contraEgresos,
-        cultivo: x.cultivo, referencia: e.proveedor || "",
-      });
-    }));
-    // Ingresos
-    delRancho(data.ingresos).filter(g => enRango(g.fecha)).forEach(g => porCultivo(g, g.monto).forEach(x => {
-      movimientos.push({
-        fecha: g.fecha, tipo: "ingreso", concepto: g.concepto || "Ingreso",
-        monto: x.monto, cuenta: cfg.cuentaIngresos, contracuenta: cfg.contraIngresos,
-        cultivo: x.cultivo, referencia: g.cliente || "",
-      });
-    }));
-    // Costos de mano de obra (de las actividades)
-    (data.actividadesContables || data.actividades || []).filter(a => enRango(a.fecha)).forEach(a => {
-      const mo = parseFloat(a.costoMO) || 0;
-      if (mo <= 0) return;
-      const partes = a.esBodega ? [{ cultivo: a.cultivoBodega === "__general__" ? "" : a.cultivoBodega || "", monto: mo }] : porCultivo(a, mo);
-      partes.forEach(x => movimientos.push({
-        fecha: a.fecha, tipo: "costoMO", concepto: `Mano de obra: ${a.tipo || "actividad"}`,
-        monto: x.monto, cuenta: cfg.cuentaManoObra, contracuenta: cfg.contraManoObra,
-        cultivo: x.cultivo, referencia: "",
-      }));
-    });
-
+    const { movimientos, por, fuera } = armar(desde || "2000-01-01", hasta || today());
     if (movimientos.length === 0) { avisar("No hay movimientos en ese rango de fechas."); return; }
-    try { setResultado(await exportarPolizas(movimientos, { nombreEmpresa: "Agroselectos P&A" })); }
+    try { setResultado({ ...(await exportarPolizas(movimientos, { nombreEmpresa: "Agroselectos P&A" })), por, fuera }); }
     catch (e) { avisar(navigator.onLine === false ? "Para armar el Excel por primera vez hace falta señal." : "No se pudo armar el Excel: " + (e?.message || e)); }
   };
 
@@ -105,6 +63,12 @@ function ExportarContPAQi({ data, upd, add, session, onClose }) {
           <div className="divider" />
           <div className="form-group"><label className="form-label">Cuenta de mano de obra (cargo)</label><input className="inp" placeholder="Ej: 6000000100" value={cfg.cuentaManoObra} onChange={e => setCfg(c => ({ ...c, cuentaManoObra: e.target.value }))} /></div>
           <div className="form-group"><label className="form-label">Contracuenta de mano de obra (abono: sueldos por pagar)</label><input className="inp" placeholder="Ej: 2110000000" value={cfg.contraManoObra} onChange={e => setCfg(c => ({ ...c, contraManoObra: e.target.value }))} /></div>
+          {CUENTAS_NUEVAS.map(c => <div key={c.cuenta}>
+            <div className="divider" />
+            <div className="form-group"><label className="form-label" htmlFor={`cp-${c.cuenta}`}>{c.tCuenta}</label><input id={`cp-${c.cuenta}`} className="inp" value={cfg[c.cuenta] || ""} onChange={e => setCfg(x => ({ ...x, [c.cuenta]: e.target.value }))} /></div>
+            {c.contra && <div className="form-group"><label className="form-label" htmlFor={`cp-${c.contra}`}>{c.tContra}</label><input id={`cp-${c.contra}`} className="inp" value={cfg[c.contra] || ""} onChange={e => setCfg(x => ({ ...x, [c.contra]: e.target.value }))} /></div>}
+            <div className="text-xs text-muted" style={{ margin: "-6px 0 10px" }}>{c.ayuda}</div>
+          </div>)}
           <button className="btn btn-outline" onClick={guardarCfg}>Guardar cuentas</button>
         </div>
 
@@ -122,6 +86,8 @@ function ExportarContPAQi({ data, upd, add, session, onClose }) {
           <div className="card" style={{ background: "rgba(228,178,63,.08)", border: "1px solid rgba(228,178,63,.25)" }}>
             <div className="text-sm" style={{ color: "var(--safe)", fontWeight: 700 }}>✓ Excel generado</div>
             <div className="text-sm text-muted mt-1">{resultado.polizas} pólizas · {resultado.movimientos} movimientos. Revísalo antes de importar a ContPAQi.</div>
+            <div className="text-xs text-muted mt-2" aria-label="Qué lleva el archivo">{Object.entries(resultado.por).map(([t, x]) => `${NOMBRE_DE_POLIZA[t]} ${fmt(x.monto)}`).join(" · ")}.</div>
+            {resultado.fuera.length > 0 && <div className="text-xs mt-1" style={{ color: "var(--gold)" }}>No va en el archivo: {resultado.fuera.map(x => `${x.que}, ${fmt(x.monto)}`).join("; ")}. Regístralo tú si te toca.</div>}
           </div>
         )}
 
