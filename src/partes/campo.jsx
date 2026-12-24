@@ -2,8 +2,11 @@
 // se abre sin señal.
 import { revisarHorometro, compararConsumo } from "../maquinaria.js";
 import { unico } from "../calculos.js";
-import { useState, useEffect, useRef } from "react";
-import { fmtN, distKm, fmt, sumarDinero, vivos } from "../calculos";
+import { useState, useEffect, useRef, useMemo } from "react";
+import { fmtN, distKm, fmt, sumarDinero, vivos, fechaCorta, diasConNombre } from "../calculos";
+import { trabajosDe } from "../porPersona.js";
+import { lugarDeActividad } from "../acomodoRaya.js";
+import { diaDeCadaQuien, diasSinDecir } from "../diaDeCadaQuien.js";
 import { coincide, subDeParcela, ultimaDe } from "../facilidad.js";
 import {
   today, mesActual, getSugerencia, UNIDADES_COSECHA, registrarCosecha, siembraEnFecha, IgualQueLaUltima, BuscarEnLista, Foto, AvisoReentrada,
@@ -290,12 +293,13 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
             {(() => {
               const hoyB = today();
               const hace7 = (() => { const d = new Date(hoyB + "T12:00:00"); d.setDate(d.getDate() - 7); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
-              const actK = new Set((data.actividades || []).filter(a => a.registradoPor?.id === session.id).map(a => a.fecha));
-              const diasSin = (data.asistencia || []).filter(a => a.trabajadorId === session.id && a.presente && a.fecha >= hace7 && a.fecha <= hoyB && !actK.has(a.fecha)).map(a => a.fecha);
+              // La misma cuenta que Pase de lista (diaDeCadaQuien.js): un día puesto en la tabla o en la bodega ya está dicho.
+              const suyos = (data.asistencia || []).filter(a => a.trabajadorId === session.id && a.presente && a.fecha >= hace7 && a.fecha <= hoyB), dias = [...new Set(suyos.map(a => a.fecha))].sort();
+              const diasSin = dias.length ? diasSinDecir(diaDeCadaQuien({ asistencia: suyos, actividades: data.actividades, partes: data.manoDeObraEventos?.partes, eventos: data.eventos || [], dias }), [{ id: session.id }], dias).map(x => x.fecha) : [];
               return diasSin.length > 0 ? (
                 <div className="card" style={{ background: "rgba(245,166,35,.1)", border: "1px solid rgba(245,166,35,.35)", marginBottom: 12 }}>
-                  <div className="text-sm font-bold" style={{ color: "var(--gold)" }}>⚠️ Tienes {diasSin.length} día{diasSin.length > 1 ? "s" : ""} que aún no entran a tu raya</div>
-                  <div className="text-xs text-muted mt-1">{diasSin.join(", ")} — falta registrar qué hiciste esos días. Regístralo o avisa a tu encargado.</div>
+                  <div className="text-sm font-bold" style={{ color: "var(--gold)" }}>⚠️ Tienes {diasSin.length} día{diasSin.length > 1 ? "s" : ""} que aún no {diasSin.length > 1 ? "entran" : "entra"} a tu raya</div>
+                  <div className="text-xs text-muted mt-1">{diasConNombre(diasSin)}: falta registrar qué hiciste esos días. Regístralo o avisa a tu encargado.</div>
                 </div>
               ) : null;
             })()}
@@ -483,7 +487,9 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
 
 /* ════════════ TRABAJADOR — HISTORIAL (sin costos) ════════════ */
 export function TrabHistorial({ data, add, upd, session, onLogout }) {
-  const misActs = data.actividades.filter(a => a.registradoPor?.id === session.id && a.registradoPor?.tipo === "planta").sort((a, b) => b.fecha.localeCompare(a.fecha));
+  // Lo que hizo, de donde esté registrado: lo que él tecleó, la tabla del día y la raya (23 dic).
+  const misActs = useMemo(() => trabajosDe(session.id, { actividades: data.actividadesContables || data.actividades, eventos: data.eventos }), [session.id, data.actividadesContables, data.actividades, data.eventos]);
+  const [cuantas, setCuantas] = useState(40), misDias = new Set(misActs.map(a => a.fecha)).size, misHoras = misActs.reduce((s, a) => s + (a.horas_trab || 0), 0);
   const misTareas = (data.tareas || []).filter(t => t.asignadoA === session.id).sort((a, b) => {
     if (a.estado !== b.estado) return a.estado === "pendiente" ? -1 : 1;
     return b.fecha.localeCompare(a.fecha);
@@ -546,24 +552,25 @@ export function TrabHistorial({ data, add, upd, session, onLogout }) {
           </div>
         )}
         <div className="stat-row">
-          <div className="stat-card"><div className="stat-label">Actividades</div><div className="stat-val">{misActs.length}</div></div>
-          <div className="stat-card"><div className="stat-label">Horas totales</div><div className="stat-val">{misActs.reduce((s, a) => s + (a.horas_trab || 0), 0)}</div></div>
+          <div className="stat-card"><div className="stat-label">Días con trabajo registrado</div><div className="stat-val">{misDias}</div></div>
+          {misHoras > 0 ? <div className="stat-card"><div className="stat-label">Horas anotadas</div><div className="stat-val">{Math.round(misHoras * 10) / 10}</div></div> : <div className="stat-card"><div className="stat-label">Trabajos</div><div className="stat-val">{misActs.length}</div></div>}
         </div>
         {misActs.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Aún no tienes actividades registradas</div>}
-        {misActs.map(a => {
+        {misActs.slice(0, cuantas).map(a => {
           const p = data.parcelas.find(x => x.id === a.parcelaId);
           return (
             <div key={a.id} className="list-item">
               <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
               <div className="li-body">
                 <div className="li-title">{a.tipo}</div>
-                <div className="li-sub">{p?.nombre} · {a.fecha} · {a.horas_trab}h</div>
+                <div className="li-sub">{[lugarDeActividad(a, () => p?.nombre), fechaCorta(a.fecha), a.horas_trab ? `${a.horas_trab} h` : ""].filter(Boolean).join(" · ")}</div>
                 {a.observaciones && <div className="li-sub">"{a.observaciones}"</div>}
               </div>
               <div className="li-right"><span className="badge badge-green">✓ Registrado</span></div>
             </div>
           );
         })}
+        {misActs.length > cuantas && <button className="btn btn-outline mt-2" onClick={() => setCuantas(n => n + 40)}>Ver más ({misActs.length - cuantas})</button>}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 // Lo que ha trabajado cada persona (23 dic). Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { trabajoPorPersona, nombresSinDueno } from "./porPersona.js";
+import { trabajoPorPersona, nombresSinDueno, trabajosDe, ultimoDiaPorParcela } from "./porPersona.js";
 import { ligarPersonaDeRaya } from "./costoRaya.js";
 
 test("la_ficha_cuenta_los_dias_de_la_app_y_los_de_la_raya_de_quien_ya_se_sabe_quien_es", () => {
@@ -11,4 +11,18 @@ test("la_ficha_cuenta_los_dias_de_la_app_y_los_de_la_raya_de_quien_ya_se_sabe_qu
   const actividades = [raya("2026-03-02", "Persona Uno", 500), raya("2026-03-02", "Persona Uno", 100), raya("2026-03-03", "Persona Uno", 500), raya("2026-03-03", "Otra Persona", 900), raya("2025-12-30", "Persona Uno", 7), app("2026-12-21", "t1", 300.5), app("2026-12-21", "t1", 200), { ...app("2026-12-22", "t1", 1), cancelado: true }];
   const m = trabajoPorPersona({ actividades, eventos: [liga], desde: "2026-01-01", hasta: "2026-12-31" });
   assert.deepEqual(m.get("t1"), { dias: 3, monto: 1600.5, deRaya: true, primero: "2026-03-02", ultimo: "2026-12-21" }, "dos trabajos el mismo día son un día"); assert.equal(m.size, 1, "de quien nadie ha dicho quién es no se adivina"); assert.deepEqual(nombresSinDueno({ actividades: [...actividades, raya("2026-03-03", "Cuadrilla Prueba", 9)], eventos: [liga] }), ["OTRA PERSONA"]);
+});
+
+test("mis_dias_trae_lo_que_hizo_de_donde_este_registrado_y_no_lo_de_su_cuadrilla", () => {
+  const liga = { id: "l1", tipo: "persona_de_raya", estado: "vigente", cuando: "2026-12-01T12:00:00Z", capturado: "2026-12-01T12:00:00Z", fecha: "2026-12-01", quien: { id: "u", nombre: "X" }, datos: { nombre: "PERSONA UNO", llave: "PERSONA UNO", trabajadorId: "t1" } };
+  const A = (id, fecha, mas) => ({ id, fecha, tipo: "Riego", costoMO: 100, ...mas }), actividades = [A("a", "2026-12-01", { registradoPor: { tipo: "planta", id: "t1" } }), A("b", "2026-12-03", { trabajadorId: "t1", _deEventos: ["x"] }), A("c", "2026-11-05", { trabajadorNombre: "Persona Uno", _deRaya: {} }), A("d", "2026-12-02", { trabajadorId: "t2" }),
+    A("e", "2026-11-06", { trabajadorNombre: "PERSONA UNO", _deRaya: {}, costoMO: 8500 }), A("f", "2026-12-04", { trabajadorId: "t1", cancelado: true }), A("g", "2026-12-05", { registradoPor: { tipo: "almacen", id: "t1" } })];
+  assert.deepEqual(trabajosDe("t1", { actividades, eventos: [liga] }).map(a => a.id), ["b", "a", "c"]); assert.deepEqual(trabajosDe("t1", { actividades }).map(a => a.id), ["b", "a"], "sin decir quién es, lo de la raya no es de nadie"); assert.deepEqual(trabajosDe(null, { actividades }), []);
+});
+
+test("sin_actividad_reciente_mira_la_raya_y_la_tabla_del_dia_y_no_lo_pintado_por_error", () => {
+  const ev = (id, tipo, minuto, fecha, datos) => ({ id, tipo, estado: "vigente", cuando: `${fecha}T13:00:00.000Z`, capturado: `${fecha}T14:${minuto}:00.000Z`, fecha, quien: { id: "u1", nombre: "X" }, datos: { corte: "c1", trabajadorIds: ["t1"], ...datos } });
+  const actividades = [{ id: "a", fecha: "2026-11-01", parcelaId: "p1", costoMO: 1 }, { id: "b", fecha: "2026-12-10", parcelaId: "p1", costoMO: 1, _deRaya: {} }, { id: "c", fecha: "2026-12-20", parcelaId: "p1", registradoPor: { tipo: "almacen" } }];
+  const eventos = [ev("e1", "asignacion", "01", "2026-12-22", { parcelaId: "p2", actividad: "Riego" }), ev("e2", "asignacion", "01", "2026-12-23", { parcelaId: "p1", actividad: "Riego" }), ev("e3", "fin_asignacion", "05", "2026-12-23", { borra: true })];
+  assert.deepEqual([...ultimoDiaPorParcela({ actividades, eventos })], [["p1", "2026-12-10"], ["p2", "2026-12-22"]]); assert.equal(ultimoDiaPorParcela().size, 0);
 });

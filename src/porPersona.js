@@ -3,6 +3,29 @@
 // ficha; lo de las rayas, por su nombre, cuando alguien ya dijo quién es (`persona_de_raya`). No guarda nada ni cambia un pago.
 import { sumarDinero } from "./calculos.js";
 import { llaveDeNombre, personasDeRayaLigadas } from "./costoRaya.js";
+import { esSoloConsumo } from "./movimientos.js";
+import { celdasDelDia } from "./cortes.js";
+import { vigentes } from "./eventos.js";
+
+// De quién es ese trabajo: lo de la app, por su ficha; lo de la raya, por su nombre si alguien ya dijo quién es.
+const deQuien = (a, ligadas) => (a._deRaya ? ligadas.get(llaveDeNombre(a.trabajadorNombre))?.trabajadorId : a.registradoPor?.id || a.trabajadorId) || null;
+const cuenta = (a) => !!a && !a.cancelado && a.estado !== "rechazado" && !esSoloConsumo(a);
+// Lo que hizo UNA persona, lo más nuevo primero (su pantalla «Mis días»: decía «aún no tienes actividades» de quien estaba en la tabla
+// del día toda la semana, porque sólo miraba lo que él mismo tecleó).
+export function trabajosDe(id, { actividades = [], eventos = [] } = {}) {
+  if (!id) return [];
+  const ligadas = personasDeRayaLigadas(eventos);
+  return (actividades || []).filter(a => cuenta(a) && !esPagoDeGrupo(a) && deQuien(a, ligadas) === id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+}
+// El último día que se trabajó en cada parcela, de donde esté registrado (el aviso «sin actividad reciente»).
+export function ultimoDiaPorParcela({ actividades = [], eventos = [] } = {}) {
+  const m = new Map(), pon = (id, f) => { if (id && f && (!m.has(id) || f > m.get(id))) m.set(id, f); };
+  for (const a of actividades || []) if (cuenta(a)) pon(a.parcelaId, a.fecha);
+  // Lo pintado en la tabla del día que todavía no tiene su entrada y su salida (lo pintado por error y borrado no cuenta).
+  const porDia = new Map(); for (const e of vigentes(eventos)) if (e.datos?.corte && e.fecha) { if (!porDia.has(e.fecha)) porDia.set(e.fecha, []); porDia.get(e.fecha).push(e); }
+  for (const [fecha, suyos] of porDia) for (const c of celdasDelDia(suyos, { fecha }).values()) pon(c.valor?.parcelaId, fecha);
+  return m;
+}
 
 // Lo que se le pagó a uno por su GRUPO («17X350», o un renglón de cincuenta mil pesos a nombre del responsable) es costo del rancho,
 // pero no es lo que esa persona ganó ni un día suyo. Más de esto en un solo día no es el sueldo de una persona.
@@ -13,8 +36,7 @@ export function trabajoPorPersona({ actividades = [], eventos = [], desde = "", 
   const ligadas = personasDeRayaLigadas(eventos), m = new Map();
   for (const a of actividades || []) {
     if (!a || a.cancelado || a.estado === "rechazado" || !(Number(a.costoMO) > 0) || esPagoDeGrupo(a) || (desde && a.fecha < desde) || (hasta && a.fecha > hasta)) continue;
-    const id = a._deRaya ? ligadas.get(llaveDeNombre(a.trabajadorNombre))?.trabajadorId : a.registradoPor?.id || a.trabajadorId;
-    if (!id) continue;
+    const id = deQuien(a, ligadas); if (!id) continue;
     const x = m.get(id) || { dias: new Set(), monto: 0, deRaya: false, primero: a.fecha, ultimo: a.fecha }; x.dias.add(a.fecha); if (a.fecha < x.primero) x.primero = a.fecha; if (a.fecha > x.ultimo) x.ultimo = a.fecha; x.monto = sumarDinero(x.monto, Number(a.costoMO)); if (a._deRaya) x.deRaya = true; m.set(id, x);
   }
   return new Map([...m].map(([id, x]) => [id, { ...x, dias: x.dias.size }]));

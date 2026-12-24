@@ -2,6 +2,7 @@
 import { diaDeCadaQuien, diasSinDecir } from "./diaDeCadaQuien.js";
 import { fmt, fmtN, sumarDinero, saldoCredito, diasParaVencer, vivos, nivelDeExistencia } from "./calculos";
 import { descomposturasDe } from "./equipos.js";
+import { ultimoDiaPorParcela } from "./porPersona.js";
 import { ventanasDeSeguridad } from "./lectura.js";
 import { today, nombreDeSiembra, siembraActiva, reporteSiembra } from "./piezas.jsx";
 
@@ -29,7 +30,8 @@ export function genAlertas(data) {
   // Reportes → Para decidir (`parcelasCaras`); como aviso, un ciclo a medio camino siempre acusaría a la que se sembró primero.)
   // Alertas inteligentes por siembra
   const hoyStr = today();
-  (data.siembras || []).filter(s => s.estado === "activa").forEach(s => {
+  const activas = (data.siembras || []).filter(s => s.estado === "activa"), ultimoDia = activas.length ? ultimoDiaPorParcela({ actividades: data.actividadesContables || data.actividades, eventos: data.eventos }) : new Map();
+  activas.forEach(s => {
     const p = data.parcelas.find(x => x.id === s.parcelaId);
     if (!p) return;
     // Presupuesto excedido o cerca
@@ -39,9 +41,9 @@ export function genAlertas(data) {
       else if (r && r.avancePresupuesto > 85) al.push({ tipo: "gold", titulo: `Presupuesto casi agotado: ${nombreDeSiembra(data, s)}`, desc: `${Math.round(r.avancePresupuesto)}% usado`, sec: "calendario" });
     }
     // Parcela sin actividad en 20+ días
-    const actsP = (data.actividades || []).filter(a => a.parcelaId === s.parcelaId);
-    if (actsP.length > 0) {
-      const ultimaFecha = actsP.map(a => a.fecha).sort().pop();
+    // (De donde esté registrado: la raya, la tabla del día o lo tecleado. Sólo miraba lo tecleado.)
+    const ultimaFecha = ultimoDia.get(s.parcelaId);
+    if (ultimaFecha) {
       const dias = Math.floor((new Date(hoyStr) - new Date(ultimaFecha)) / 86400000);
       if (dias > 20) al.push({ tipo: "gold", titulo: `Sin actividad reciente: ${p.nombre}`, desc: `${dias} días desde la última actividad`, sec: "calendario" });
     }
