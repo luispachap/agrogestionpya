@@ -199,6 +199,7 @@ with sync_playwright() as p:
     dos = [i["existencia"] for i in datos(A)["inventario"] if i.get("cat") == "semilla"]; A.get_by_role("button", name="Quitar el apartado de 40 kg").click(); A.wait_for_timeout(900)
     sem = [i for i in datos(A)["inventario"] if i.get("cat") == "semilla"]; t = cuerpo(A)
     caso("quitar un apartado regresa los kilos a la cosecha Y los saca del almacén (antes se quedaban en los dos lados), y queda quién lo quitó", dos == [140] and len(sem) == 1 and sem[0]["existencia"] == 100 and "1,300 kg" in t and "Lo quitó" in t, [dos, sem, t[-900:]])
+    foto(A, "05b-semilla-quitada")
     n0 = len(A.dialogos); A.get_by_role("button", name="A bodega").click(); A.wait_for_timeout(300); campo(A, "Cantidad a enviar").fill("300"); campo(A, "Costo de transporte").fill("150"); A.get_by_role("button", name="Registrar envío a bodega").click(); A.wait_for_timeout(700)
     env = datos(A).get("envios_bodega") or []; t = cuerpo(A)
     caso("300 kg mandados a la bodega: queda el envío con su costo (300 × $2 + $150 de transporte) y lo disponible baja a 1,000", len(env) == 1 and env[0]["cantidad"] == 300 and env[0]["costoTotal"] == 750 and env[0]["parcelaId"] == p1 and "1,000 kg" in t, [env, t[400:800]])
