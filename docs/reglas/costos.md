@@ -393,7 +393,8 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   que nació de ese trabajo. Buscaba por un identificador que no existía: no borraba nada y cancelaba las cosechas anotadas a mano.
 - **Lo que puede ser el mismo dinero dos veces se DICE** (`ingresosQuizaDobles`, `gastosDeOtrasPantallas`): no se quita solo. La
   excepción es un préstamo o abono de la caja de la raya que también está en Préstamos (mismo importe, siete días): cuenta una vez y
-  queda en `noContado` con su porqué.
+  queda en `noContado` con su porqué. Lo chico de la caja de la raya (o el flete de un envío) y un gasto del mismo importe a tres días o
+  menos se dan por el mismo y cuentan una vez, **salvo que alguien haya dicho que son dos** (`distintoDe` del gasto: lo contesta en «Facturas»).
 - **`src/bodegaYRancho.js`**: lo que la bodega le tomó, le entregó y le debe al rancho. Cuenta DESDE que la app tiene la nómina del
   rancho (`inicioDeCostos`); lo de antes se dice y no infla la utilidad. A quien la base no le manda lo de la bodega (finanzas,
   agrónomo, encargado: hoja 65) se le dice que su resultado va sin eso (`faltaLaBodega`), también en ¿Cómo vamos?.

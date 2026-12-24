@@ -236,7 +236,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   comprar una solicitud, el gasto de una salida de caja): dos teléfonos sin señal lo meten una vez. `add` no deja dos
   renglones con el mismo identificador y estampa quién capturó (`conAutor`). Lo que no se puede saber si es lo mismo
   (dos gastos, entradas, ingresos o aplicaciones iguales el mismo día) se AVISA en Finanzas → Resultados
-  (`src/repetidos.js`, `quizaRepetidos`); una persona cancela el que sobra o dice «son distintos». Nada se quita solo.
+  (`src/repetidos.js`, `quizaRepetidos`); una persona cancela el que sobra o dice «son distintos». Nada se quita solo. Dos gastos con
+  facturas distintas no se avisan; dos con el MISMO folio fiscal, siempre, aunque digan cosas distintas.
 - **UN IDENTIFICADOR OCUPADO NO SE PISA (hoja 56, instalada el 22 nov).** El azar del teléfono no es la protección: la
   BASE lo es. Todo registro con identificador hecho al momento nace con una marca (`_nace`, `conNacimiento`; `upd` y
   `aplicarLote` la conservan con `conservarNacimiento`); el candado `a_cuidar_identidad` (todas las tablas con `datos`,
