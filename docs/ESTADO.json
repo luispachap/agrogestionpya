@@ -59,7 +59,7 @@
   {
    "que": "Lo publicado es exactamente lo probado, byte por byte",
    "con": "pruebas/real_identico.py",
-   "resultado": "79 de 79 archivos idénticos a `ddf382f`"
+   "resultado": "105 de 105 archivos idénticos a `9318923`"
   },
   {
    "que": "Producción igual a la base probada",
@@ -2176,7 +2176,7 @@
    "que": "La nómina de la raya no salía en el flujo de efectivo y en Resultados venía revuelta sin su nombre",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Una sola lista de dinero (src/dineroMovido.js): la raya en efectivo, por transferencia y la estimada, los abonos y los préstamos. coherencia.test.js recorre cada hecho"
   },
   {
@@ -2185,7 +2185,7 @@
    "que": "Lo vendido por báscula, lo que la bodega tomó del rancho y lo chico pagado de la caja de la raya no contaban en Resultados, en el flujo ni en los ciclos",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Cuentan en todos lados y una sola vez; lo entregado contra un adelanto es ingreso y no flujo"
   },
   {
@@ -2194,7 +2194,7 @@
    "que": "Finanzas, Reportes, ¿Cómo vamos?, el mapa y el reporte de cada siembra sumaban un ciclo cada quien por su lado y con otro nombre",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Un solo motor por ciclo (src/porCiclo.js): el reporte de una siembra trae lo mismo que su ciclo en Finanzas"
   },
   {
@@ -2203,7 +2203,7 @@
    "que": "Subir otra vez la bitácora de nómina contaba dos veces las semanas, y no se leían la caja de cada semana ni la tabla del aguinaldo",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "La semana que cambió reemplaza a la de antes; «Meter lo que falta» completa las que entraron con el lector viejo; el aguinaldo se registra como viene en la hoja"
   },
   {
@@ -2212,7 +2212,7 @@
    "que": "A la misma hora cada perfil decía otra cosa del mismo día: 18 de 22, «nadie ha checado» o «Presentes hoy 0»",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "La misma cuenta para todos (src/hoy.js y src/diaDeCadaQuien.js), también en Pase de lista, Jornadas y los avisos"
   },
   {
@@ -2221,7 +2221,7 @@
    "que": "El calendario de la bodega traía ventas y el resumen decía «no hay nada registrado»; lo de antes salía aparte",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Una sola serie en pantalla, mes por mes y diciendo de dónde salió cada uno; Dirección ve lo mismo"
   },
   {
@@ -2230,7 +2230,7 @@
    "que": "La ficha de gente con el año entero en las rayas decía «0 actividades · $0», y nadie decía qué nombres de la raya faltaba ligar",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "src/porPersona.js junta lo de la app y lo de la raya; ¿Quién es cada persona? dice cuánto cobraba y a quién se parece, sin ligar solo"
   },
   {
@@ -2239,7 +2239,7 @@
    "que": "La pantalla decía «todavía no hay nada anotado» con registros cancelados y corregidos",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Junta lo que se cancela o corrige en los registros, a la hora del rancho y con su nombre en palabras"
   },
   {
@@ -2248,7 +2248,7 @@
    "que": "El chile, lo más grande del año, estaba en Finanzas y no en el Calendario, ni en Parcelas, ni en Variedades",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "La báscula dice cuál chile era; sus dos tramos son una siembra; si no se sabe, se pregunta cuál"
   },
   {
@@ -2257,7 +2257,7 @@
    "que": "El total traía la raya y el desglose decía que no había nada",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Por parcela y por persona también con la raya; la bodega aparte"
   },
   {
@@ -2266,7 +2266,7 @@
    "que": "El Histórico decía que nada de lo importado contaba en los costos ni en el flujo, también de la raya",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Una sola lista de qué cuenta y qué es consulta (src/historicoLotes.js)"
   },
   {
@@ -2275,7 +2275,7 @@
    "que": "El aguinaldo de enero a octubre no estaba en el costo del año, aunque su nómina sí",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se lleva desde que la app tiene la nómina (corteDePrestaciones): registrado, el del año cuesta exacto lo que se dio"
   },
   {
@@ -2284,7 +2284,7 @@
    "que": "Registrar el aguinaldo de alguien sin fecha de ingreso sacaba el dinero en el flujo y no llegaba a ningún estado financiero",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Lo que alguien dijo entra completo al costo; sin decir nada, sigue sin inventarse"
   },
   {
@@ -2293,7 +2293,7 @@
    "que": "Las vacaciones escritas en la raya de quien tiene cuenta de prestaciones contaban dos veces como costo, y en su cuenta seguían pendientes",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Su día queda como tomado; el dinero de la semana no cambia"
   },
   {
@@ -2302,7 +2302,7 @@
    "que": "Resultados no decía que la hoja de la semana trae un aguinaldo sin registrar",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Dice cuánto trae, cuánto ya salió en el flujo y lleva a registrarlo; Importar documentos también"
   },
   {
@@ -2311,7 +2311,7 @@
    "que": "Lo vendido de un cultivo sin costos registrados salía sin ciclo",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Es de su cultivo y su año (ciclosDelRancho.js)"
   },
   {
@@ -2320,7 +2320,7 @@
    "que": "Una máquina pintada en la tabla del día, o a la que le echaron diésel, salía como que dejó de aparecer",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se sabe de ella por todo lo registrado; la descompuesta y la que ya no tienen no se echan de menos"
   }
  ],
@@ -2346,7 +2346,7 @@
   {
    "que": "La app en app.agroselectos.com",
    "estado": "publicado",
-   "detalle": "Versión `f3c4db1` (23 dic; el día festivo y el que nadie trabajó se pagan de un toque, el descanso entre cortes se dice una vez, el aguinaldo de todos en una hoja, el costo por hectárea ya no sale de menos y se le pueden poner sus hectáreas a una parcela que ya no se trabaja, salario mínimo 2027, la refacción va a la cuenta de su máquina desde Papeles, el inicio, Finanzas y hablada, y el inicio recuerda bajar la copia. Batería 93 completa: 120 comprobaciones, con un caso de `entrega` corregido en la prueba y repetido. Antes, `1c87584`: 23 dic; Maquinaria y vehículos como centros de costo; la hoja para firmar ya no trae a quien no trabaja aquí, y «quitar» sí saca de la tabla a quien se puso por error. Batería 91 completa: 114 pruebas de navegador. Antes, `aeffb25`: 23 dic; el horario de la tabla por cortes se escribe y vale desde un día, «Ayer» a la mano desde el inicio, la tabla y «+ Registrar», y el pagaré ya trae el lugar y a la orden de quién. Batería 89 completa: 113 pruebas de navegador; el pagaré, con la parte corta. Antes, `bc89390`: 22 dic; cuentas de la bodega y diseñador revisadas a fondo: 6 errores corregidos y un cobro ya se puede cancelar; Vite 8, cero avisos de seguridad; `App.jsx` partido de 5,400 a 1,600 renglones. Batería 88: las 113 pruebas de navegador, en dos partes porque la máquina se reinició a la mitad. Antes, `b1ce65c`: 22 dic; revisión a fondo de las cuentas de pagos, costos y almacén: 18 errores corregidos, cada uno con su prueba, y semanas inventadas al azar donde lo que se le debe a la gente es igual a lo que va al costo; la raya y la app se comparan por persona y día. Batería 86 completa. Antes, `2af93c1`: 22 dic; revisión completa: «De la raya al costo» ya no puede tronar al llegar las primeras rayas; todo aviso y pregunta va dentro de la app; la IA usa Sonnet 5.6 y lleva lugar para pensar y dice si salió cortada; librería de Excel corregida; revisor de código en la batería. Antes, `72d0e50`: 21 dic; el clima ya no se queda en el pronóstico del primer día; los envíos de una cosecha se suben de un Excel como salidas con peso ya neto; la bitácora de actividades para nómina del rancho ya se lee y llega al costo; sin internet la cuenta que ya estaba dentro sigue dentro y la puerta ya no dice contraseña incorrecta; lo pagado en el programa anterior entre un paso y otro ya no se debe y el reporte de la bodega dice no se sabe antes del corte; en la raya lo escrito manda sobre el cultivo; reportes en PDF con el formato de Agroselectos, diseñador de reportes con jornadas, insumos y quién; la raya leída con el contexto de la semana; Para decidir: costo por hectárea, rentabilidad, comparar ciclos y presupuesto, con ciclos completos, en proceso o incompletos y lo omitido estimado aparte)"
+   "detalle": "Versión `9318923` (24 dic; la nómina, la caja de la raya, la báscula y la bodega cuentan igual en el flujo, en resultados, en los ciclos y en el inicio de cada perfil; el aguinaldo del año completo y el que trae la hoja; las vacaciones de la raya no cuentan dos veces; quién es cada persona de la raya; la bitácora enseña lo cancelado y lo corregido; a cada máquina, su costo por hora y decir que ya no la tienen. Batería 94 completa: 118 recorridos, dos corregidos en la prueba y repetidos; lo de maquinaria, con la parte corta. Antes, `f3c4db1`: 23 dic; el día festivo y el que nadie trabajó se pagan de un toque, el descanso entre cortes se dice una vez, el aguinaldo de todos en una hoja, el costo por hectárea ya no sale de menos y se le pueden poner sus hectáreas a una parcela que ya no se trabaja, salario mínimo 2027, la refacción va a la cuenta de su máquina desde Papeles, el inicio, Finanzas y hablada, y el inicio recuerda bajar la copia. Batería 93 completa: 120 comprobaciones, con un caso de `entrega` corregido en la prueba y repetido. Antes, `1c87584`: 23 dic; Maquinaria y vehículos como centros de costo; la hoja para firmar ya no trae a quien no trabaja aquí, y «quitar» sí saca de la tabla a quien se puso por error. Batería 91 completa: 114 pruebas de navegador. Antes, `aeffb25`: 23 dic; el horario de la tabla por cortes se escribe y vale desde un día, «Ayer» a la mano desde el inicio, la tabla y «+ Registrar», y el pagaré ya trae el lugar y a la orden de quién. Batería 89 completa: 113 pruebas de navegador; el pagaré, con la parte corta. Antes, `bc89390`: 22 dic; cuentas de la bodega y diseñador revisadas a fondo: 6 errores corregidos y un cobro ya se puede cancelar; Vite 8, cero avisos de seguridad; `App.jsx` partido de 5,400 a 1,600 renglones. Batería 88: las 113 pruebas de navegador, en dos partes porque la máquina se reinició a la mitad. Antes, `b1ce65c`: 22 dic; revisión a fondo de las cuentas de pagos, costos y almacén: 18 errores corregidos, cada uno con su prueba, y semanas inventadas al azar donde lo que se le debe a la gente es igual a lo que va al costo; la raya y la app se comparan por persona y día. Batería 86 completa. Antes, `2af93c1`: 22 dic; revisión completa: «De la raya al costo» ya no puede tronar al llegar las primeras rayas; todo aviso y pregunta va dentro de la app; la IA usa Sonnet 5.6 y lleva lugar para pensar y dice si salió cortada; librería de Excel corregida; revisor de código en la batería. Antes, `72d0e50`: 21 dic; el clima ya no se queda en el pronóstico del primer día; los envíos de una cosecha se suben de un Excel como salidas con peso ya neto; la bitácora de actividades para nómina del rancho ya se lee y llega al costo; sin internet la cuenta que ya estaba dentro sigue dentro y la puerta ya no dice contraseña incorrecta; lo pagado en el programa anterior entre un paso y otro ya no se debe y el reporte de la bodega dice no se sabe antes del corte; en la raya lo escrito manda sobre el cultivo; reportes en PDF con el formato de Agroselectos, diseñador de reportes con jornadas, insumos y quién; la raya leída con el contexto de la semana; Para decidir: costo por hectárea, rentabilidad, comparar ciclos y presupuesto, con ciclos completos, en proceso o incompletos y lo omitido estimado aparte)"
   },
   {
    "que": "Lo leído de cada conversación en la base (hoja 61)",
