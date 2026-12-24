@@ -25,7 +25,7 @@
 //  El gasto, la deuda, el abono y la liga los arman las funciones de siempre (importacion.js, deudas.js, cruceSat.js). La pantalla
 //  (src/partes/facturas.jsx) sólo enseña y pregunta.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
-import { sumarDinero, vivos, delRancho, estaCancelado, marcarCancelado, saldoCredito, diasEntre, fichaDeProveedor, nombreDelProveedor, fechaCorta, fmt } from "./calculos.js";
+import { sumarDinero, vivos, delRancho, estaCancelado, marcarCancelado, saldoCredito, diasEntre, sumarDias, fichaDeProveedor, nombreDelProveedor, fechaCorta, fmt } from "./calculos.js";
 import { normalizar } from "./lectura.js";
 import { confirmarIncorporacion, descartarDocumento, gastoDeFactura, categoriaDe, sinRazonSocial, T_DOC } from "./importacion.js";
 import { facturasDeLaBandeja, candidatosPara, nombreDelGasto, ligarFactura, DIAS_DE_HOLGURA } from "./cruceSat.js";
@@ -177,11 +177,14 @@ export function facturasPorMeter({ documentos = [], egresos = [], creditos = [],
   const pagosDe = pagosPorFactura(facturas), ultimo = loUltimoDicho(egresos, { parcelas, cultivos, maquinaria }), fichaDe = fichasPorFactura(proveedores), notasDe = new Map();
   // Las que el proveedor cambió por otra: ya no valen. Si la nueva se descartó, la de antes se vuelve a ofrecer.
   const cambiadas = new Set(facturas.filter(f => f.tipo === "ingreso" && f.doc.estado !== "descartado").flatMap(f => (f.sustituye || []).filter(u => u !== f.uuid)));
-  const nada = () => ({ n: 0, monto: 0 }), fuera = { notas: nada(), cambiadas: nada(), otraMoneda: { n: 0, por: {} }, emitidas: nada(), nomina: nada(), entreTitulares: nada(), otros: nada() }, suma = (x, m) => { x.n++; x.monto = sumarDinero(x.monto, m); }, salen = [], descartadas = [];
+  const nada = () => ({ n: 0, monto: 0 }), fuera = { notas: nada(), cambiadas: nada(), otraMoneda: { n: 0, por: {} }, emitidas: nada(), nomina: nada(), entreTitulares: nada(), otros: nada() }, suma = (x, m) => { x.n++; x.monto = sumarDinero(x.monto, m); }, salen = [], descartadas = []; let sinBajar = 0;
 
   for (const f of facturas) {
     if (f.tipo === "pago" || gastoDe.has(f.uuid)) continue;                        // el comprobante de pago va con su factura; la que ya es gasto, ya entró
-    const total = sumarDinero(f.total || 0), mala = f.doc.estado === "descartado", x = { uuid: f.uuid, fecha: f.fecha || "", total, folio: [f.serie, f.folio].filter(Boolean).join("-"), concepto: f.concepto || "", iva: f.iva || 0, retenido: f.retenido || 0, emisor: f.emisor, proveedor: fichaDe(f.emisor)?.nombre || f.emisor.nombre || "", receptor: f.receptor, direccion: f.direccion, resumen: f, docId: f.doc.id, docs: docsDe.get(f.uuid) || [],
+    const total = sumarDinero(f.total || 0), mala = f.doc.estado === "descartado", docs = docsDe.get(f.uuid) || [];
+    // Su documento dice en qué gasto quedó y ese gasto aquí no trae su folio (o ni está): se metió en otro teléfono y falta que baje.
+    const quedo = mala ? [] : docs.flatMap(d => d.registros || []).filter(r => r.sec === "egresos").map(r => porId.get(r.id)); if (quedo.some(e => e && !estaCancelado(e))) continue; if (quedo.some(e => !e)) { sinBajar++; continue; }
+    const x = { uuid: f.uuid, fecha: f.fecha || "", total, folio: [f.serie, f.folio].filter(Boolean).join("-"), concepto: f.concepto || "", iva: f.iva || 0, retenido: f.retenido || 0, emisor: f.emisor, proveedor: fichaDe(f.emisor)?.nombre || f.emisor.nombre || "", receptor: f.receptor, direccion: f.direccion, resumen: f, docId: f.doc.id, docs,
       credito: f.metodoPago === "PPD", pagos: pagosDe.get(f.uuid) || [], deuda: deudaDe.get(f.uuid) || null, cancelado: cancelado.get(f.uuid)?.motivoCancelacion || "", historico: f.doc.estado === "incorporado" && !cancelado.has(f.uuid), motivo: f.doc.motivo, parecida: null, candidatos: [], distintas: [], cambia: (f.sustituye || []).map(u => gastoDe.get(u)).find(Boolean) || null };
     if (f.direccion === "nomina") { if (!mala) suma(fuera.nomina, total); }
     else if (f.direccion === "emitida") { if (!mala) suma(fuera.emitidas, total); }
@@ -194,13 +197,19 @@ export function facturasPorMeter({ documentos = [], egresos = [], creditos = [],
   }
   marcarParecidas(salen, { egresos, creditos, proveedores, cajaRaya, cajachica, envios: envios_bodega, compras, entradas_inv });
 
+  // Para avisar de lo que quizá se cuente dos veces y no se puede preguntar: las igualitas con otro folio (el XML no dice si a una la cancelaron)
+  // y lo que ya se capturó a mano de ese proveedor por otra cantidad (un solo gasto por varias facturas).
+  const iguales = new Map(), igual = (rfc, fecha, monto) => [rfc, fecha, cent(monto)].join("|"), cuenta = (k) => iguales.set(k, (iguales.get(k) || 0) + 1); for (const e of gastoDe.values()) cuenta(igual(FOLIO(e.rfcEmisor), e.fecha, e.monto)); for (const f of salen) cuenta(igual(f.emisor.rfc, f.fecha, f.total));
+  const aMano = porClave(delRancho(egresos).filter(e => !e.uuid && !esConsumoDeAlmacen(e)), e => sinRazonSocial(e.proveedor));
   const juntas = (l, pre = "") => {
     const m = new Map(); for (const f of l) junta(m, pre + (clavesDe(f.emisor.rfc, f.emisor.nombre)[0] || "n:?"), f);
     return [...m].map(([clave, fs]) => {
       fs.sort((a, b) => b.fecha.localeCompare(a.fecha) || a.uuid.localeCompare(b.uuid));
       const rfc = fs[0].emisor.rfc || "", escrito = fs.find(f => f.emisor.nombre)?.emisor.nombre || "", nombre = fs.find(f => f.proveedor)?.proveedor || "Proveedor sin nombre", sinPago = fs.filter(f => f.credito && !f.pagos.length && !f.deuda);
       const dichos = pre ? [] : clavesDe(rfc, nombre).concat(clavesDe("", escrito)).map(k => ultimo.get(k)).filter(Boolean).sort((a, b) => (a.cuando < b.cuando ? 1 : -1));
-      return { clave, rfc, nombre, n: fs.length, monto: S(fs.map(f => f.total)), desde: fs[fs.length - 1].fecha, hasta: fs[0].fecha, vende: queVende(fs), facturas: fs, propuesto: dichos[0] || null, delHistorico: fs.filter(f => f.historico).length, sinPago: { n: sinPago.length, monto: S(sinPago.map(f => f.total)) }, notas: (!pre && notasDe.get(clave)) || nada(), aNombreDe: [...new Set(fs.map(f => f.receptor.nombre || "otra persona"))] };
+      const igualitas = new Map(); for (const f of fs) { const k = igual(f.emisor.rfc, f.fecha, f.total); if (iguales.get(k) > 1) igualitas.set(k, { fecha: f.fecha, total: f.total, n: iguales.get(k) }); }
+      const suyos = new Set(fs.flatMap(f => f.candidatos.map(c => c.registro.id))), desde = sumarDias(fs[fs.length - 1].fecha, -DIAS_DE_HOLGURA), hasta = sumarDias(fs[0].fecha, DIAS_DE_HOLGURA), sinFactura = [...new Set([nombre, escrito].flatMap(x => aMano.get(sinRazonSocial(x)) || []))].filter(e => !suyos.has(e.id) && e.fecha >= desde && e.fecha <= hasta);
+      return { clave, rfc, nombre, igualitas: [...igualitas.values()], sinFactura: { n: sinFactura.length, monto: S(sinFactura.map(e => e.monto)) }, n: fs.length, monto: S(fs.map(f => f.total)), desde: fs[fs.length - 1].fecha, hasta: fs[0].fecha, vende: queVende(fs), facturas: fs, propuesto: dichos[0] || null, delHistorico: fs.filter(f => f.historico).length, sinPago: { n: sinPago.length, monto: S(sinPago.map(f => f.total)) }, notas: (!pre && notasDe.get(clave)) || nada(), aNombreDe: [...new Set(fs.map(f => f.receptor.nombre || "otra persona"))] };
     }).sort((a, b) => b.monto - a.monto || a.nombre.localeCompare(b.nombre, "es"));
   };
   const suyas = juntas(salen.filter(f => f.direccion !== "ajena")), aparte = juntas(salen.filter(f => f.direccion === "ajena"), "otro:");
@@ -213,7 +222,7 @@ export function facturasPorMeter({ documentos = [], egresos = [], creditos = [],
     const q = pagosQueFaltan(c, l), con = (p) => ({ ...p, creditoId: c.id, nombre: e.proveedor || p.nombre, concepto: e.concepto || "" }); pagos.porAnotar.push(...q.faltan.map(con)); pagos.noCaben.push(...q.noCaben.map(con));
   }
   const pendientes = new Set(salen.map(f => f.uuid)), porReleer = documentos.filter(d => leFaltaLectura(d) && (d.cfdi?.tipo !== "ingreso" || pendientes.has(FOLIO(d.cfdi.uuid))));
-  return { proveedores: suyas, aparte, n: suyas.reduce((t, g) => t + g.n, 0), monto: S(suyas.map(g => g.monto)), nAparte: aparte.reduce((t, g) => t + g.n, 0), montoAparte: S(aparte.map(g => g.monto)), fuera, descartadas: juntas(descartadas), pagos, porReleer, sinTitulares: !propios.length, docsDe };
+  return { proveedores: suyas, aparte, n: suyas.reduce((t, g) => t + g.n, 0), monto: S(suyas.map(g => g.monto)), nAparte: aparte.reduce((t, g) => t + g.n, 0), montoAparte: S(aparte.map(g => g.monto)), fuera, descartadas: juntas(descartadas), pagos, porReleer, sinBajar, sinTitulares: !propios.length, docsDe };
 }
 
 /* ════════════ 3 · LO QUE SE HA CONTESTADO ════════════ */
@@ -337,7 +346,7 @@ const cerrarComprobantes = (lista, comprobantes, b) => { for (const [u, ids] of 
 
 // Lo que quedó, en palabras.
 export function dichoDeLoMetido(r) {
-  const l = [r.metidas && `Quedaron ${s(r.metidas, "factura", "facturas")} por ${fmt(r.monto)}, cada una en su fecha.`, r.fiadas && `${s(r.fiadas, "era a crédito: está", "a crédito: están")} también en Deudas${r.abonos.n ? `, con ${s(r.abonos.n, "pago", "pagos")} por ${fmt(r.abonos.monto)}` : ""}.`,
+  const l = [r.metidas && (r.metidas === 1 ? `Quedó 1 factura por ${fmt(r.monto)}, en su fecha.` : `Quedaron ${r.metidas} facturas por ${fmt(r.monto)}, cada una en su fecha.`), r.fiadas && `${s(r.fiadas, "era a crédito: está", "a crédito: están")} también en Deudas${r.abonos.n ? `, con ${s(r.abonos.n, "pago", "pagos")} por ${fmt(r.abonos.monto)}` : ""}.`,
     r.ligadas && `${s(r.ligadas, "ya estaba capturada: sólo se le puso su factura", "ya estaban capturadas: sólo se les puso su factura")}.`, r.yaContadas && `${s(r.yaContadas, "ya contaba por otro lado: no se metió", "ya contaban por otro lado: no se metieron")}.`, r.cambiadas && `${s(r.cambiadas, "cambió a otra que ya estaba: aquélla se canceló", "cambiaron a otras que ya estaban: aquéllas se cancelaron")}.`, r.descartadas && `${s(r.descartadas, "quedó descartada: no cuenta", "quedaron descartadas: no cuentan")}.`];
   return l.filter(Boolean).join(" ") + (r.noEntraron?.length ? ` No ${r.noEntraron.length === 1 ? "entró 1" : `entraron ${r.noEntraron.length}`}: ${[...new Set(r.noEntraron.map(x => `${x.nombre}, ${fmt(x.total)}: ${x.dice}`))].slice(0, 3).join(" ")}` : "");
 }

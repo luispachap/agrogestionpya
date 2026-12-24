@@ -392,7 +392,9 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
   const { egresos, creditos, proveedores, titulares, cajaRaya, cajachica, envios_bodega, compras, entradas_inv, parcelas, cultivos, maquinaria } = data, leyendo = !!avance;
   const facturas = useMemo(() => (leyendo ? null : facturasPorMeter({ documentos: docs, egresos, creditos, proveedores, titulares, cajaRaya, cajachica, envios_bodega, compras, entradas_inv, parcelas, cultivos, maquinaria })), [leyendo, docs, egresos, creditos, proveedores, titulares, cajaRaya, cajachica, envios_bodega, compras, entradas_inv, parcelas, cultivos, maquinaria]);
   const [dichoFacturas, setDichoFacturas] = useState(null);      // null: todavía no se busca lo que quedó contestado en este aparato
-  const contestar = useCallback((f) => setDichoFacturas(d => f(d || {})), []), irAFacturas = () => { setAbierto(null); setTab("facturas"); window.scrollTo(0, 0); };
+  // Cada respuesta deja sólo lo que sigue por meter: lo contestado hace un mes no contesta por las que lleguen hoy.
+  const loUltimo = useRef(null); if (facturas) loUltimo.current = { facturas, parcelas, cultivos, maquinaria };
+  const contestar = useCallback((f) => setDichoFacturas(d => f(loUltimo.current ? dichoQueSigue(d, loUltimo.current.facturas, loUltimo.current) : d || {})), []), irAFacturas = () => { setAbierto(null); setTab("facturas"); window.scrollTo(0, 0); };
   useEffect(() => { let vivo = true; leerPropuesta(LLAVES.importacion, CONTESTADO).then(x => { if (vivo) setDichoFacturas(y => y || x || {}); }); return () => { vivo = false; }; }, []);
   useEffect(() => { if (dichoFacturas) guardarPropuesta(LLAVES.importacion, CONTESTADO, dichoFacturas); }, [dichoFacturas]);
   const contestado = useMemo(() => (facturas ? dichoQueSigue(dichoFacturas, facturas, { parcelas, cultivos, maquinaria }) : {}), [dichoFacturas, facturas, parcelas, cultivos, maquinaria]);

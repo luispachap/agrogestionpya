@@ -1,12 +1,12 @@
 // LAS FACTURAS DE UN JALÓN, EN PANTALLA (24 dic). Va en Importar documentos → Facturas: por proveedor, un menú de para qué fue lo suyo y un
 // solo botón. Las reglas viven en src/facturasDeUnJalon.js; aquí sólo se enseña, se pregunta y se guarda por las puertas de siempre.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fmt, fechaCorta, periodoCorto } from "../calculos.js";
+import { fmt, fechaCorta, periodoCorto, sumarDinero } from "../calculos.js";
 import { avisar, preguntar } from "../avisar.js";
 import { today, quienDe } from "../piezas.jsx";
 import { T_DOC } from "../importacion.js";
 import { aplicarOps, conFicha, EsElMismo } from "./deudas.jsx";
-import { menuDeDestinos, valoresDe, nombreDeDestino, destinoDeGasto, revisarDicho, loDicho, meterFacturas, dichoDeLoMetido, dichoQueSigue, anotarPagos, facturasMetidas, cambiarDestino, quitarDeLasCuentas, regresarDescartadas, DONDE_YA_CUENTA, NO_CUENTA } from "../facturasDeUnJalon.js";
+import { menuDeDestinos, valoresDe, nombreDeDestino, destinoDeGasto, revisarDicho, meterFacturas, dichoDeLoMetido, dichoQueSigue, anotarPagos, facturasMetidas, cambiarDestino, quitarDeLasCuentas, regresarDescartadas, DONDE_YA_CUENTA, NO_CUENTA } from "../facturasDeUnJalon.js";
 
 const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`, facturas = (k) => n(k, "factura", "facturas");
 const corta = (t, tope = 44) => { const x = String(t || "").trim(); return x.length > tope ? `${x.slice(0, tope).trim()}…` : x; };
@@ -57,13 +57,15 @@ function Proveedor({ g, dicho, rev, menu, data, onDecir }) {
     <div className="text-xs text-muted">{facturas(g.n)} · {periodoCorto(g.desde, g.hasta)}{rev.faltan === 0 && !propone && <b style={{ color: "var(--safe)" }}> · contestado</b>}</div>
     {g.vende.length > 0 && <div className="text-xs">{g.vende.map(v => corta(v)).join(" · ")}</div>}
     {g.notas.n > 0 && <div className="text-xs" style={{ color: "var(--gold)" }}>Trae {n(g.notas.n, "nota de crédito", "notas de crédito")} por {fmt(g.notas.monto)}: no {g.notas.n === 1 ? "baja" : "bajan"} el gasto {g.notas.n === 1 ? "sola" : "solas"}.</div>}
+    {g.igualitas.map(q => <div key={`${q.fecha}${q.total}`} className="text-xs" style={{ color: "var(--gold)" }}>Hay {q.n} igualitas de {fmt(q.total)} del {fechaCorta(q.fecha)}, con otro folio. Si a una la cancelaron, dilo en su menú.</div>)}
+    {g.sinFactura.n > 0 && <div className="text-xs" style={{ color: "var(--gold)" }}>Ojo: de este proveedor ya hay {n(g.sinFactura.n, "gasto capturado", "gastos capturados")} sin factura por {fmt(g.sinFactura.monto)} en esos días. Si {g.sinFactura.n === 1 ? "es esto mismo" : "son esto mismo"}, se contaría dos veces.</div>}
     {cambian.map(f => <div key={f.uuid} className="text-xs" style={{ color: "var(--gold)" }}>{laDe(f)} cambia a la de {fmt(f.cambia.monto)} del {fechaCorta(f.cambia.fecha)}, que ya estaba metida: al meter ésta, aquélla se cancela.</div>)}
     <div style={MENUS}>
       <MenuDestino menu={menu} valor={valor} vacia={g.propuesto ? "" : "¿Para qué fue?"} que={`Para qué fue lo de ${g.nombre}`} clave={g.clave} onDecir={onDecir} despues={!!g.propuesto} propuesta={!!propone} />
       {debe && <MenuSiNo valor={x.pagadas} pregunta={g.sinPago.n === 1 ? "¿Ya se pagó?" : "¿Ya se pagaron?"} si={g.sinPago.n === 1 ? "Sí, ya se pagó" : "Sí, ya se pagaron"} no={g.sinPago.n === 1 ? "No, se debe" : "No, se deben"} que={`¿Ya se pagaron las de ${g.nombre}?`} onCambio={v => onDecir(g.clave, "pagadas", v)} />}
     </div>
     {propone && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>Propuesta: {nombreDeDestino(valor, data)}, como la vez pasada ({fechaCorta(g.propuesto.fecha)}). Cámbiala si no es.</div>}
-    {valor === "almacen" && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Es costo cuando se use. Cuánto entró y de qué se anota en Inventario → Entradas.</div>}
+    {valor === "almacen" && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Es costo cuando se use. Falta darle entrada en Inventario (cuánto y de qué); ahí mismo di que es esta compra, para que el dinero no salga dos veces.</div>}
     {NO_CUENTA[valor] && <div className="text-xs text-muted" style={{ marginTop: 4 }}>No {sola ? "va" : "van"} a contar: {sola ? "queda descartada y se puede" : "quedan descartadas y se pueden"} regresar.</div>}
     {debe && <div className="text-xs text-muted" style={{ marginTop: 4 }}>{n(g.sinPago.n, "es a crédito", "son a crédito")} ({fmt(g.sinPago.monto)}) y no trae{g.sinPago.n === 1 ? "" : "n"} comprobante de pago. {x.pagadas === false ? `${g.sinPago.n === 1 ? "Se va" : "Se van"} también a Deudas.` : x.pagadas ? "El dinero sale el día de la factura." : ""}</div>}
     {parecidas.length > 0 && !NO_CUENTA[valor] && <div style={{ marginTop: 8 }}><EsElMismo pregunta={siSonLasMismas(parecidas)} mismo={una ? "Sí, es la misma" : "Sí, son las mismas"} otro={una ? "No, es otra" : "No, son otras"} valor={x.mismas === true ? "mismo" : x.mismas === false ? "otro" : ""} onCambio={v => onDecir(g.clave, "mismas", v === "mismo")} /></div>}
@@ -95,7 +97,7 @@ function NoEntran({ lista }) {
   const { notas, cambiadas, otraMoneda, emitidas, nomina, entreTitulares, otros } = lista.fuera, { sinFactura, noCaben } = lista.pagos;
   const l = [[notas.n, "Notas de crédito", fmt(notas.monto), "Son descuentos o devoluciones de otra factura. No bajan ese gasto solas."], [cambiadas.n, "Las que el proveedor cambió por otra", fmt(cambiadas.monto), "Cuenta la nueva; la de antes ya no vale."], [otraMoneda.n, "En otra moneda", Object.entries(otraMoneda.por).map(([m, x]) => `${fmt(x)} ${m}`).join(", "), "El importe no se cambia solo a pesos: se capturan en Finanzas."],
     [emitidas.n, "Las que hizo el rancho", fmt(emitidas.monto), "Son ventas, no gastos."], [nomina.n, "Recibos de nómina", fmt(nomina.monto), "Lo que se paga al personal ya cuenta por la raya y por Pagos al personal."], [entreTitulares.n, "De un titular a otro", fmt(entreTitulares.monto), "Es dinero que cambia de bolsa, no un gasto del rancho."],
-    [otros.n, "Traslados y otras sin importe", "", ""], [sinFactura.n, "Pagos de facturas que no están aquí", fmt(sinFactura.monto), "Sube esas facturas y su pago se anota solo."], [noCaben.length, "Pagos mayores a lo que se debe", fmt(noCaben.reduce((t, p) => t + p.monto, 0)), `No se anotaron: ${[...new Set(noCaben.map(p => p.nombre))].slice(0, 3).join(", ")}. Revísalo en Deudas.`]].filter(x => x[0]);
+    [otros.n, "Traslados y otras sin importe", "", ""], [sinFactura.n, "Pagos de facturas que no están aquí", fmt(sinFactura.monto), "Sube esas facturas y su pago se anota solo."], [noCaben.length, "Pagos mayores a lo que se debe", fmt(sumarDinero(noCaben.map(p => p.monto))), `No se anotaron: ${[...new Set(noCaben.map(p => p.nombre))].slice(0, 3).join(", ")}. Revísalo en Deudas.`]].filter(x => x[0]);
   return l.length ? <div className="card" aria-label="Las que no entran"><div className="card-title">Las que no entran</div>
     {l.map(([k, que, cuanto, porque]) => <div key={que} style={{ ...RAYITA, padding: "8px 0" }}><div className="flex-b text-sm"><span>{que}: {k}</span><span style={{ flex: "0 0 auto" }}>{cuanto}</span></div>{porque && <div className="text-xs text-muted">{porque}</div>}</div>)}</div> : null;
 }
@@ -131,7 +133,6 @@ export function Facturas({ data, docs, lista, dicho, setDicho, add, upd, anotar,
   };
   const regresar = (g) => { const r = regresarDescartadas(g.facturas, { eventos: data.eventos, ...sello() }); avisar(r.dice); if (r.ok) guardar(r); };
   const bloque = (g) => <Proveedor key={g.clave} g={g} dicho={dicho} rev={rev.grupos.get(g.clave)} menu={menu} data={data} onDecir={decir} />, porAnotar = lista.pagos.porAnotar;
-  const aCredito = useMemo(() => lista.proveedores.some(g => g.facturas.some(f => f.credito && loDicho(f, g, dicho).hace === "fiado")), [lista, dicho]);
 
   return <>
     <div className="card">
@@ -139,6 +140,7 @@ export function Facturas({ data, docs, lista, dicho, setDicho, add, upd, anotar,
       {listo && <div className="text-sm" role="status" style={{ color: "var(--safe)", marginBottom: 8 }}>{listo}</div>}
       <div className="text-xs text-muted">{lista.n > 0 ? "Di para qué fue lo de cada proveedor y entran todas las suyas, cada una en su fecha y por su total. Lo que no contestes se queda aquí. Si sabes que una se canceló, dilo en su menú: el XML no lo trae." : "No hay facturas por meter. Salen aquí solas al subir su XML en la Bandeja, sueltos o en un ZIP."}</div>
       {lista.sinTitulares && lista.n > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>No se sabe cuáles RFC son del rancho (faltan los titulares en Socios): todas se tomaron como gastos.</div>}
+      {lista.sinBajar > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{n(lista.sinBajar, "ya se metió", "ya se metieron")} en otro teléfono y aquí falta que {lista.sinBajar === 1 ? "baje su gasto" : "bajen sus gastos"}: no se {lista.sinBajar === 1 ? "ofrece" : "ofrecen"} para no contar{lista.sinBajar === 1 ? "la" : "las"} dos veces.</div>}
       {lista.porReleer.length > 0 && <div style={{ marginTop: 8 }}><div className="text-xs" style={{ color: "var(--gold)" }}>{n(lista.porReleer.length, "archivo se leyó", "archivos se leyeron")} antes de que la app supiera sacarles todo (qué se pagó y cuándo).</div><button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} disabled={ocupado} onClick={() => onReleer(lista.porReleer)}>{ocupado ? "Leyendo…" : lista.porReleer.length === 1 ? "Volver a leerlo" : "Volver a leerlos"}</button></div>}
     </div>
 
@@ -157,7 +159,7 @@ export function Facturas({ data, docs, lista, dicho, setDicho, add, upd, anotar,
       {(lista.n > 0 || rev.hacer > 0) && <div className="captura-pie">
         {falla && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{falla}</div>}
         <button className="btn btn-accent" style={{ width: "100%" }} disabled={!rev.hacer || ocupado} onClick={meter}>{rev.nuevas ? `Meter ${facturas(rev.nuevas)} (${fmt(rev.monto)})` : rev.hacer ? `Guardar lo de ${facturas(rev.hacer)}` : "Falta decir para qué fueron"}</button>
-        <div className="text-xs text-muted" style={{ textAlign: "center", marginTop: 4 }}>{[rev.propuestas && `${rev.propuestas} como la vez pasada`, aCredito && "lo que se debe va a Deudas", rev.faltan && `${rev.faltan === 1 ? "falta" : "faltan"} ${rev.faltan} por contestar (${fmt(rev.montoQueFalta)})`].filter(Boolean).join(" · ") || "Todas contestadas."}</div>
+        <div className="text-xs text-muted" style={{ textAlign: "center", marginTop: 4 }}>{[rev.propuestas && `${rev.propuestas} como la vez pasada`, rev.faltan && `${rev.faltan === 1 ? "falta" : "faltan"} ${rev.faltan} por contestar (${fmt(rev.montoQueFalta)})`].filter(Boolean).join(" · ") || "Todas contestadas."}</div>
       </div>}
     </div>}
 

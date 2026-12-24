@@ -39,3 +39,9 @@ test("dos_gastos_cada_uno_con_su_factura_son_dos_gastos_y_no_uno_capturado_dos_v
   assert.equal(quizaRepetidos({ egresos: [eg("a", { uuid: "F-1" }), eg("b")] }).length, 1, "el que no tiene factura sí puede ser el mismo");
   assert.equal(quizaRepetidos({ egresos: [eg("a", { uuid: "F-1" }), eg("b", { uuid: "f-1" })] }).length, 1, "y dos con el mismo folio, también");
 });
+test("dos_gastos_con_el_mismo_folio_fiscal_son_la_misma_factura_aunque_digan_cosas_distintas", () => {
+  // Dos teléfonos sin señal: en uno la factura se ligó a un gasto ya capturado y en el otro entró como gasto nuevo. Se avisa.
+  const g = quizaRepetidos({ egresos: [eg("a", { uuid: "f-1" }), eg("b", { uuid: "F-1", fecha: "2026-11-25", concepto: "Factura de la gasolinera" }), eg("c", { uuid: "F-2" })] }); assert.equal(g.length, 1); assert.deepEqual(g[0].registros.map(r => r.id).sort(), ["a", "b"]); assert.match(g[0].dice, /mismo folio fiscal/);
+  assert.equal(quizaRepetidos({ egresos: [eg("a", { uuid: "F-1" }), eg("b", { uuid: "F-1" })] }).length, 1, "si además coinciden en todo, un solo aviso");
+  assert.deepEqual(quizaRepetidos({ egresos: [eg("a", { uuid: "F-1" }), eg("b", { uuid: "F-1", fecha: "2026-11-25", cancelado: true })] }), []);
+});

@@ -234,6 +234,21 @@ test("lo_que_parece_pagado_de_la_caja_de_la_raya_se_avisa_y_no_entra_hasta_que_s
   assert.deepEqual(k.map(x => [x.uuid, x.parecida?.de, x.parecida?.id]).sort(), [[U(1), "salida de caja chica", "s1"], [U(2), "gasto", "eg-s2"], [U(3), "envio", "envio:v1"]]);
 });
 
+test("avisa_de_dos_igualitas_con_folio_distinto_y_de_lo_que_ya_se_capturo_de_ese_proveedor_por_otra_cantidad", () => {
+  // El XML no dice si a una la cancelaron: dos del mismo día, el mismo importe y el mismo proveedor es la única seña. Entran, pero se dice.
+  const d = subir(rancho({ egresos: [{ id: "a", fecha: "2026-03-05", monto: 5000, concepto: "Fertilizante de marzo", proveedor: "Fertilizantes Inventados", categoria: "insumos", destinoInsumo: "general" }, { id: "b", fecha: "2025-01-05", monto: 70, concepto: "x", proveedor: "Fertilizantes Inventados", categoria: "otro" }] }), { n: 1 }, { n: 2 }, { n: 3, total: 40 }, { n: 4, de: GASO, total: 9 }), g = de(lista(d), FERTI);
+  assert.deepEqual(g.igualitas, [{ fecha: "2026-03-10", total: 1000, n: 2 }]); assert.deepEqual(de(lista(d), GASO).igualitas, []);
+  // Y lo que alguien ya había capturado a mano de ese proveedor por esos días, aunque la cantidad no cuadre: un solo gasto por varias facturas se contaría dos veces.
+  assert.deepEqual(g.sinFactura, { n: 1, monto: 5000 }, "el de hace un año no viene al caso"); assert.deepEqual(de(lista(d), GASO).sinFactura, { n: 0, monto: 0 });
+  const m = subir(rancho({ egresos: [{ id: "a", fecha: "2026-03-09", monto: 1000, concepto: "Urea", proveedor: "Fertilizantes Inventados", categoria: "otro" }] }), { n: 1 }); assert.deepEqual(de(lista(m), FERTI).sinFactura, { n: 0, monto: 0 }, "del que sí cuadra se pregunta aparte");
+});
+
+test("lo_que_ya_se_metio_en_otro_telefono_y_aqui_no_ha_bajado_no_se_ofrece", () => {
+  // Llegó el aviso de que la factura se ligó a un gasto, y el gasto con su folio todavía no: ofrecerla haría otro.
+  const d = subir(rancho({ egresos: [{ id: "e1", fecha: "2026-03-10", monto: 1000, concepto: "Urea", proveedor: FERTI.nombre, categoria: "otro" }] }), { n: 1 }), viejo = structuredClone(d.egresos); meter(d, { [clave(FERTI)]: { mismas: true } }); d.egresos = viejo; assert.deepEqual([lista(d).n, lista(d).sinBajar], [0, 0], "el gasto está, sin su folio: ya entró en él");
+  d.egresos = []; assert.deepEqual([lista(d).n, lista(d).sinBajar], [0, 1], "el gasto ni ha bajado: se dice"); d.egresos = viejo.map(e => marcarCancelado(e, { motivo: "x", quien: "X" })); assert.deepEqual([lista(d).n, lista(d).sinBajar], [1, 0], "lo cancelaron: se vuelve a ofrecer");
+});
+
 test("si_se_cancela_el_gasto_la_factura_vuelve_a_salir_y_su_deuda_no_se_paga_dos_veces", () => {
   const d = subir(rancho(), { n: 1, metodo: "PPD", total: 1000 }, { n: 50, pagos: [{ fecha: "2026-05-01", de: [[U(1), 600]] }] }, { n: 2 }); meter(d, todo);
   // En Finanzas alguien cancela los dos gastos: la deuda con abonos se queda viva (`loQueVaConEl`), la otra factura ni tenía.
@@ -346,7 +361,7 @@ test("meter_un_lote_mueve_resultados_flujo_ciclos_y_deudas_lo_que_deben_y_meterl
   assert.deepEqual(luego, { costo: sumarDinero(60, 1000.1, 5000, 700, 300.05, 2000, 450), sale: sumarDinero(60, 1000.1, 5000, 300.05, 2000, 450, 80), almacen: 80, porClasificar: 0, debe: 700, ciclos: { Ajo: 6700.1, p1: 2000 }, maquina: 450, meses: { "2025-12": 2000, "2026-01": 1000.1, "2026-03": 300.05, "2026-04": 530, "2026-05": 60, "2026-06": 5000 } });
   // Otra vez: no hay nada que meter, ni aunque se suban los mismos archivos con otro nombre.
   assert.equal(meter(d, dicho).ok, false); subir(d, ...LOTE.map(x => ({ ...x, archivo: `otra vez ${x.n} ${x.archivo || ""}.xml` }))); const r2 = meter(d, dicho); assert.equal(r2.metidas || 0, 0); assert.equal(anotarPagos(lista(d), { ...d, quien: QUIEN, hoy: HOY, cuando: CUANDO }).ok, false); assert.deepEqual(cuentas(d), luego);
-  assert.match(dichoDeLoMetido(r), /7 facturas por \$9,530\.15/); assert.match(dichoDeLoMetido(r), /1 ya estaba capturada/); assert.match(dichoDeLoMetido(r), /2 a crédito/);
+  assert.match(dichoDeLoMetido(r), /^Quedaron 7 facturas por \$9,530\.15, cada una en su fecha\./); assert.equal(dichoDeLoMetido({ metidas: 1, monto: 450, cambiadas: 1, abonos: { n: 0 } }), "Quedó 1 factura por $450, en su fecha. 1 cambió a otra que ya estaba: aquélla se canceló."); assert.match(dichoDeLoMetido(r), /1 ya estaba capturada/); assert.match(dichoDeLoMetido(r), /2 a crédito/);
 });
 
 /* ════════════ CORREGIR LO YA METIDO ════════════ */

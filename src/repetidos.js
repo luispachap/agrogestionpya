@@ -17,6 +17,8 @@ const pesos = (v) => (Math.round((Number(v) || 0) * 100) / 100).toFixed(2);
 // Lo que la app crea sola a partir de otro registro no es una captura: su identidad ya viene de ese registro.
 export const esDerivado = (e) => !!(e.cajachicaId || e.solicitudId || e.aplicacionId || e.indicacionId || e.compraId || e.entradaInvId || e.embarqueId);
 
+// Alguien ya dijo que son distintos: cada uno trae anotados a los demás.
+const yaSeDijo = (lista) => lista.every(r => (r.distintoDe || []).length && lista.every(x => x.id === r.id || r.distintoDe.includes(x.id)));
 // Cada uno con su factura, y facturas distintas: son hechos distintos y no hay qué preguntar (24 dic, al meter las del año de un jalón).
 const cadaUnoConSuFactura = (lista) => new Set(lista.map(r => String(r.uuid || "").toUpperCase()).filter(Boolean)).size === lista.length;
 
@@ -42,12 +44,16 @@ export function quizaRepetidos(data = {}) {
     for (const r of vivos(data[c.coleccion] || [])) { if (!r || !r.fecha || !c.sirve(r)) continue; const k = c.llave(r); if (!por.has(k)) por.set(k, []); por.get(k).push(r); }
     for (const [k, lista] of por) {
       if (lista.length < 2 || cadaUnoConSuFactura(lista)) continue;
-      const ids = lista.map(r => r.id).sort();
-      if (lista.every(r => (r.distintoDe || []).length && ids.every(id => id === r.id || r.distintoDe.includes(id)))) continue;
+      if (yaSeDijo(lista)) continue;
       grupos.push({ clase, nombre: c.nombre, coleccion: c.coleccion, donde: c.donde, llave: `${clase}|${k}`, fecha: lista[0].fecha, dice: c.dice(lista[0], ctx), importe: c.importe(lista[0]),
         registros: lista.map(r => ({ id: r.id, quien: quienDe(r) })) });
     }
   }
+  // El mismo folio fiscal en dos gastos es la misma factura, aunque digan cosas distintas: dos teléfonos sin señal la metieron cada uno por su
+  // lado (en uno se ligó a un gasto que ya estaba y en el otro entró como nuevo).
+  const folios = new Map(), c = CLASES.gasto; for (const e of vivos(data.egresos || [])) if (e?.uuid) { const u = String(e.uuid).toUpperCase(); if (!folios.has(u)) folios.set(u, []); folios.get(u).push(e); }
+  for (const [u, lista] of folios) if (lista.length > 1 && !yaSeDijo(lista) && !grupos.some(g => g.coleccion === "egresos" && lista.every(r => g.registros.some(x => x.id === r.id))))
+    grupos.push({ clase: "gasto", nombre: c.nombre, coleccion: c.coleccion, donde: c.donde, llave: `gasto|uuid|${u}`, fecha: lista[0].fecha, dice: `el mismo folio fiscal: ${lista.map(r => c.dice(r)).join(" y ")}`, importe: c.importe(lista[0]), registros: lista.map(r => ({ id: r.id, quien: quienDe(r) })) });
   return grupos.sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
 }
 
