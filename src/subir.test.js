@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { subirRegistro, mismoRegistro } from "./subir.js";
 import { versionAlNacer } from "./subirEvento.js";
+import { marcarCancelado } from "./calculos.js";
 
 // Una base de imitación con las reglas que importan aquí (hojas 22, 35 y 56), hechas como las hace PostgreSQL:
 //  · un evento sólo NACE vigente, y esa regla se revisa también cuando un upsert acaba actualizando;
@@ -98,8 +99,8 @@ test("otro_registro_en_el_mismo_identificador_se_dice_como_ocupado_y_no_se_da_po
 });
 test("un_registro_comun_se_sube_encima_alta_o_correccion", async () => {
   const b = base(); const g = { id: "e1795222807822b1rzyng3", fecha: "2026-11-24", monto: 300, _nace: "n-e" };
-  await subirRegistro(b.cliente, "egresos", g); await subirRegistro(b.cliente, "egresos", { ...g, monto: 350 });
-  assert.equal(b.fila("egresos", g.id).datos.monto, 350); assert.deepEqual(b.pasos, ["upsert egresos", "upsert egresos"]);
+  await subirRegistro(b.cliente, "compras", g); await subirRegistro(b.cliente, "compras", { ...g, monto: 350 });
+  assert.equal(b.fila("compras", g.id).datos.monto, 350); assert.deepEqual(b.pasos, ["upsert compras", "upsert compras"]);
 });
 
 /* ── Quien puede dar de alta y no corregir (el agrónomo con las actividades, el encargado con los externos) ── */
@@ -120,4 +121,14 @@ test("otro_registro_en_el_identificador_de_quien_solo_puede_dar_de_alta_se_dice_
   const b = base({ puedeEditar: false });
   await subirRegistro(b.cliente, "actividades", actividad);
   await assert.rejects(() => subirRegistro(b.cliente, "actividades", { ...actividad, _nace: "n-otro" }), (e) => e.code === "23505");
+});
+
+test("subir_una_correccion_hecha_sin_saber_que_ya_se_habia_cancelado_no_lo_revive_en_la_nube", async () => {
+  const b = base(), g = { id: "e1", fecha: "2026-12-01", concepto: "Renta", monto: 4800 }; await subirRegistro(b.cliente, "egresos", marcarCancelado(g, { motivo: "Repetido", quien: "Migue", cuando: "2026-12-24T11:00:00.000Z" }));
+  await subirRegistro(b.cliente, "egresos", { ...g, parcelaId: "p1" }); const f = b.fila("egresos", "e1").datos; assert.deepEqual([f.cancelado, f.motivoCancelacion, f.canceladoPor], [true, "Repetido", "Migue"]);
+  await subirRegistro(b.cliente, "egresos", { ...g, cancelado: false, historialCancelacion: [{ en: "2026-12-24T11:00:00.000Z" }] }); assert.equal(b.fila("egresos", "e1").datos.cancelado, false, "reactivarlo a propósito sí");
+});
+test("lo_que_acaba_de_nacer_en_este_telefono_sube_sin_preguntar_primero", async () => {
+  const b = base(), g = { id: "e2", fecha: "2026-12-01", concepto: "Gas", monto: 80 }; await subirRegistro(b.cliente, "egresos", { ...g, _nace: "n-1" }, { nuevo: true }); assert.deepEqual(b.pasos, ["upsert egresos"]);
+  b.pasos.length = 0; await subirRegistro(b.cliente, "egresos", { ...g, id: "e3" }, { nuevo: true }); assert.deepEqual(b.pasos, ["leer egresos", "upsert egresos"], "si su identificador no es de este momento, otro teléfono pudo haberlo subido");
 });

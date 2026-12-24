@@ -58,7 +58,7 @@ function Maquinas({ data, add, upd, del, session, onNav, abrirEn = null }) {
   };
   const guardarGasto = () => {
     const monto = parseFloat(forma.monto) || 0; if (!forma.concepto.trim() || !(monto > 0)) { avisar("Falta qué se compró o cuánto costó."); return; }
-    const r = opsDelGasto({ id: `eg${unico()}`, fecha: forma.fecha, concepto: forma.concepto.trim(), categoria: "refacciones", monto, proveedor: forma.proveedor.trim(), metodo: forma.metodo, parcelaId: null, vehiculoId: forma.maquinaId, ticket: null }, { vencimiento: forma.vencimiento, data, session });
+    const r = opsDelGasto({ id: `eg${unico()}`, fecha: forma.fecha, concepto: forma.concepto.trim(), categoria: "refacciones", monto, proveedor: forma.proveedor.trim(), metodo: forma.metodo, parcelaId: null, vehiculoId: forma.maquinaId, ticket: null }, { vencimiento: forma.vencimiento, yaEstaba: forma.yaEstaba, data, session });
     if (!r.ok) { avisar(r.dice); return; } aplicarOps({ add, upd }, r.ops);
     listo(`Gasto anotado a ${nombreDe(forma.maquinaId)}: ${fmt(monto)}${r.dice}.`);
   };
@@ -114,7 +114,7 @@ function Maquinas({ data, add, upd, del, session, onNav, abrirEn = null }) {
       <Campo id="mq-conc" l="¿Qué se compró o se pagó?"><input id="mq-conc" className="inp" placeholder="Ej: balero, mecánico de fuera, llanta" value={forma.concepto} onChange={e => setForma(f => ({ ...f, concepto: e.target.value }))} /></Campo>
       <div className="inp-row"><div style={{ flex: 1, minWidth: 0 }}><Campo id="mq-monto" l="Cuánto"><input id="mq-monto" type="number" inputMode="decimal" className="inp" value={forma.monto} onChange={e => setForma(f => ({ ...f, monto: e.target.value }))} /></Campo></div><div style={{ flex: 1, minWidth: 0 }}><Campo id="mq-dia" l="Fecha"><input id="mq-dia" type="date" className="inp" max={hoy} value={forma.fecha} onChange={e => setForma(f => ({ ...f, fecha: e.target.value }))} /></Campo></div></div>
       <div className="inp-row"><div style={{ flex: 1, minWidth: 0 }}><Campo id="mq-prov" l="A quién (opcional)"><input id="mq-prov" className="inp" value={forma.proveedor} onChange={e => setForma(f => ({ ...f, proveedor: e.target.value }))} /></Campo></div><div style={{ flex: 1, minWidth: 0 }}><Campo id="mq-met" l="Cómo se pagó"><select id="mq-met" className="inp" value={forma.metodo} onChange={e => setForma(f => ({ ...f, metodo: e.target.value }))}><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option><option value="cheque">Cheque</option>{OpcionFiado({ session })}</select></Campo></div></div>
-      <SiEsFiado metodo={forma.metodo} vencimiento={forma.vencimiento} desde={forma.fecha} falta={!forma.proveedor.trim()} onVencimiento={v => setForma(f => ({ ...f, vencimiento: v }))} />
+      <SiEsFiado metodo={forma.metodo} vencimiento={forma.vencimiento} desde={forma.fecha} falta={!forma.proveedor.trim()} onVencimiento={v => setForma(f => ({ ...f, vencimiento: v }))} data={data} gastos={[forma]} yaEstaba={forma.yaEstaba} onYaEstaba={v => setForma(f => ({ ...f, yaEstaba: v }))} />
       <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Queda como gasto del rancho, cargado a esta máquina. Si salió de la caja chica o del almacén, no lo anotes aquí: anótalo allá y escoge la máquina, para que no se cuente dos veces.</div>
       <button className="btn btn-accent" onClick={guardarGasto}>Guardar el gasto</button></>}
   </div>;

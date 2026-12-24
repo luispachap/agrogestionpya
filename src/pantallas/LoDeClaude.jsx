@@ -4,7 +4,8 @@
 // `puedeMeterPaquetes` (src/acceso.js): sólo esa cuenta. No sale en el menú, el buscador ni las ayudas de nadie más.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pedirTexto } from "../avisar.js";
-import { fmt, fechaCorta, saldoCredito, sumarDinero, vivos } from "../calculos.js";
+import { fmt, fechaCorta } from "../calculos.js";
+import { loQueSeDebe } from "../deudas.js";
 import { normalizeData } from "../normalizar.js";
 import { leerPaquete, revisarPaquete, meterPaquete, deshacerPaquete, paquetesMetidos, loQueMetio, contarleAClaude, aplicarA, aniosQueToca } from "../paquete.js";
 import { today, quienDe, puedeOp, resultadoDe, flujoDe } from "../piezas.jsx";
@@ -14,7 +15,7 @@ const COMO = { lista: ["Va a entrar", "var(--safe)"], ya: ["Ya está", "var(--mu
 // Las cuentas de un año, para enseñar cómo quedan antes de aprobar.
 function cuentasDelAnio(d, a) {
   const p = { desde: `${a}-01-01`, hasta: `${a}-12-31` }, r = resultadoDe(d, p), f = flujoDe(d, p);
-  return { ingresos: r.ingresos, costos: r.egresos, resultado: r.utilidad, entro: f.ingresos, salio: f.egresos, debe: sumarDinero(vivos(d.creditos).map(c => saldoCredito(c).saldo)) };
+  return { ingresos: r.ingresos, costos: r.egresos, resultado: r.utilidad, entro: f.ingresos, salio: f.egresos, debe: loQueSeDebe(d.creditos).total };
 }
 const RENGLONES = [["ingresos", "Ingresos del año"], ["costos", "Costos del año"], ["resultado", "Resultado del año"], ["entro", "Dinero que entró"], ["salio", "Dinero que salió"], ["debe", "Lo que se debe"]];
 

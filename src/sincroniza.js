@@ -10,6 +10,7 @@
 //     subir y lo borrado revivía.
 //   · Si la nube trae una tabla VACÍA, lo local no se toca (precaución).
 //   · Un crédito no se escoge: se UNE (los abonos de los dos lados), y si a la nube le faltaba algo se vuelve a subir.
+//   · Lo de dinero que alguien canceló sigue cancelado aunque otro lo haya corregido después sin saberlo (`unirCancelado`).
 // ════════════════════════════════════════════════════════════════════════
 import { ganaAlSincronizar, UNIONES_DE_REGISTROS } from "./calculos.js";
 

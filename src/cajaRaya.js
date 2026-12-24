@@ -66,7 +66,7 @@ export function decirQueEntro({ renglon, que, cultivo = "", quien, cuando, fecha
 }
 export function loDichoDeLaCaja(eventos = []) {
   const m = new Map();
-  for (const e of vigentes(eventos).filter(x => x.tipo === T_CAJA_RAYA_DICHA).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)))) m.set(e.datos.llave, e.datos);
+  for (const e of vigentes(eventos).filter(x => x.tipo === T_CAJA_RAYA_DICHA).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)) || String(a.id).localeCompare(String(b.id)))) m.set(e.datos.llave, e.datos);
   return m;
 }
 

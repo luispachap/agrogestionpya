@@ -1,7 +1,7 @@
 // LO QUE SE DEBE (src/deudas.js): de qué nace una deuda, qué le toca a cada cuenta y cómo se le baja lo entregado. Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { recibioDinero, esFiado, fiadosConDeuda, fiadosSinDeuda, deudaNueva, gastoFiado, abonarDeuda, loQueVaConEl, cambiosConEl, gastoDeEsaDeuda, deudaDeEseGasto, queDioSegun, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, leFaltaVencimiento } from "./deudas.js";
+import { recibioDinero, esFiado, fiadosConDeuda, fiadosSinDeuda, deudaNueva, gastoFiado, abonarDeuda, loQueVaConEl, cambiosConEl, gastoDeEsaDeuda, deudaDeEseGasto, queDioSegun, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, leFaltaVencimiento, corregirConEl, loQueSeDebe } from "./deudas.js";
 import { saldoCredito, marcarCancelado, sumarDinero } from "./calculos.js";
 
 const QUIEN = { id: "u1", nombre: "Administración", rol: "admin" }, HOY = "2026-12-24";
@@ -105,6 +105,30 @@ test("si_la_deuda_ya_estaba_capturada_el_gasto_fiado_se_liga_a_ella_y_cancelar_e
   const [x, ...mas] = cambiosConEl("egresos", e, { creditos: [c], egresos: [e] }, { motivo: "Estaba doble", quien: "Luis" }); assert.deepEqual([mas.length, x.sec, x.accion, !!x.item.cancelado, x.item.egresoId], [0, "creditos", "", false, null], "la deuda era de antes: se queda, sin ese gasto");
 });
 
+test("la_misma_compra_fiada_confirmada_en_dos_telefonos_deja_una_deuda_y_una_ficha", () => {
+  const g = { id: "eg-sol-1-0", fecha: "2026-12-10", concepto: "Compra: Urea", monto: 4500, categoria: "insumos", proveedor: "Fertilizantes Inventados" }, de1 = () => gastoFiado(g, { quien: QUIEN, hoy: HOY }).ops.map(o => `${o.sec}|${o.item.id}`); assert.deepEqual(de1(), de1()); assert.equal(new Set(de1()).size, 3);
+  assert.doesNotMatch(de1().join(), /Inventad/i, "sin el nombre escrito en el identificador"); assert.notEqual(gastoFiado({ ...g, id: "eg-2" }, { quien: QUIEN, hoy: HOY }).credito.id, gastoFiado(g, { quien: QUIEN, hoy: HOY }).credito.id);
+});
+
+test("corregir_cuanto_fue_lo_fiado_lo_corrige_en_la_deuda_y_en_su_gasto", () => {
+  // Se corregía la deuda (de 5,000 a 4,500) y el costo se quedaba en 5,000.
+  const r = deudaNueva({ ...base, recibido: "cosas", paraQue: "general", monto: 5000 }, con()), [c] = de(r, "creditos"), [e] = de(r, "egresos"), w = { creditos: [c], egresos: [e] }, sale = (l) => l.map(x => [x.sec, x.item.id, x.item.monto, x.item.fecha]);
+  assert.deepEqual(sale(corregirConEl("creditos", c, { ...c, monto: 4500 }, w)), [["egresos", e.id, 4500, "2026-11-01"]]); assert.deepEqual(sale(corregirConEl("creditos", c, { ...c, fecha: "2026-11-03" }, w)), [["egresos", e.id, 5000, "2026-11-03"]]); assert.deepEqual(corregirConEl("creditos", c, { ...c, concepto: "Otro" }, w), []);
+  const abonada = { ...c, abonos: [{ id: "a", monto: 4500 }] }, [d] = corregirConEl("egresos", e, { ...e, monto: 4500 }, { creditos: [abonada], egresos: [e] }); assert.deepEqual([d.sec, d.item.monto, d.item.estado], ["creditos", 4500, "pagado"]); assert.deepEqual(corregirConEl("creditos", c, { ...c, monto: 4500 }, { creditos: [c], egresos: [marcarCancelado(e, { motivo: "x" })] }), []);
+});
+
+test("lo_que_se_le_entrego_de_mas_a_uno_no_le_resta_a_lo_que_se_le_debe_a_otro", () => {
+  const cr = (monto, formaPago, ab = 0, mas = {}) => ({ id: `c${monto}`, monto, formaPago, abonos: ab ? [{ id: "x", monto: ab }] : [], ...mas }); assert.deepEqual(loQueSeDebe([cr(100000, "dinero"), cr(60000, "cosecha", 90000), cr(500, "cosecha", 100), cr(9000, "dinero", 0, { cancelado: true })]), { total: 100400, dinero: 100000, cosecha: 400, deMas: 30000 });
+});
+
+test("si_a_la_ficha_le_cambian_el_nombre_lo_entregado_sigue_llegando_a_su_deuda", () => {
+  const provs = [{ id: "pv1", nombre: "Cliente Inventado López" }], creditos = [{ id: "c1", concepto: "Adeudo", proveedorId: "pv1", proveedor: "Cliente Inventado", monto: 100000, fecha: "2026-10-30", recibido: "dinero", formaPago: "cosecha", abonos: [], estado: "activo" }], v = (cliente, id) => ({ venta: 30000, contraAdelanto: true, salida: { id, cliente, fecha: "2026-11-10", cultivo: "Chile", neto: 1000 } });
+  const [x, ...mas] = entregasPorBajar({ ventas: [v("Cliente Inventado", "s1"), v("cliente inventado lopez", "s2")], creditos, proveedores: provs }); assert.deepEqual([mas.length, x.total, x.creditos.map(c => c.id), x.saldo], [0, 60000, ["c1"], 100000], "el nombre de antes y el de ahora son la misma persona");
+  assert.equal(entregasPorBajar({ ventas: [v("Cliente Inventado", "s1")], creditos, proveedores: [...provs, { id: "pv2", nombre: "Cliente Inventado" }] })[0].creditos.length, 0, "si hoy hay otra ficha con ese nombre, es otra persona"); assert.equal(deudaDeEseGasto({ proveedor: "Cliente Inventado", monto: 700, fecha: "2026-11-05" }, [{ ...creditos[0], recibido: "cosas", monto: 700, fecha: "2026-11-05" }], provs).id, "c1");
+  const hoja = deudasDeLaHoja({ pagos: [{ cliente: "Cliente Inventado", fecha: "2026-10-31", concepto: "Adeudo", monto: 100000 }], creditos, proveedores: provs }); assert.equal(hoja[0].estado, "ya", "y la hoja, que trae el nombre de siempre, la reconoce");
+  const otra = deudaNueva({ ...base, proveedor: "Cliente Inventado" }, con({ proveedores: provs, creditos })); assert.deepEqual([otra.ops.length, otra.credito.proveedorId], [1, "pv1"], "capturarle otra deuda con el nombre de antes usa su ficha, no hace otra"); assert.equal(gastoFiado({ fecha: "2026-12-01", concepto: "Balero", monto: 480, proveedor: "Cliente Inventado" }, con({ proveedores: provs, creditos })).credito.proveedorId, "pv1");
+});
+
 test("antes_de_capturar_una_deuda_se_busca_si_su_gasto_ya_estaba", () => {
   const eg = (id, mas = {}) => ({ id, fecha: "2026-11-02", concepto: "Costales", monto: 1500, metodo: "efectivo", ...mas }), busca = (...l) => gastoDeEsaDeuda({ monto: 1500, fecha: "2026-11-01", proveedor: "Cliente Inventado" }, l)?.id;
   assert.equal(busca(eg("a", { monto: 1400 }), eg("b", { fecha: "2026-11-09" }), eg("c")), "c"); assert.equal(busca(eg("a"), eg("b", { proveedor: "cliente INVENTADO" })), "b", "si hay dos, el que dice el mismo nombre");
@@ -136,6 +160,14 @@ test("dos_renglones_iguales_de_la_hoja_son_dos_y_el_capturado_a_mano_se_reconoce
 /* ════════════ LO ENTREGADO SE LE BAJA A TODO LO QUE SE LE DEBE, DE LO MÁS VIEJO A LO MÁS NUEVO ════════════ */
 const venta = (id, fecha, monto) => ({ salida: { id, fecha, cliente: "Cliente inventado", cultivo: "Chile", neto: 100 }, venta: monto, contraAdelanto: true });
 const cr = (id, fecha, monto, mas = {}) => ({ id, fecha, monto, concepto: id, proveedor: "CLIENTE INVENTADO", abonos: [], estado: "activo", recibido: "dinero", ...mas });
+test("si_la_hoja_trae_un_renglon_nuevo_en_medio_no_se_recorren_los_que_ya_estaban", () => {
+  // Dos préstamos del mismo día con el mismo nombre; la siguiente hoja trae otro ARRIBA. Se decía que los viejos cambiaron de cantidad y entraba el que no era.
+  const P = (monto) => ({ cliente: "Cliente Inventado", fecha: "2026-11-06", concepto: "Prestamo", monto }), cr = (f) => ({ id: f.id, proveedor: f.cliente, concepto: f.concepto, monto: f.monto, fecha: f.fecha, abonos: [] }), uno = deudasDeLaHoja({ pagos: [P(10000), P(20000)] }).map(cr);
+  const dos = deudasDeLaHoja({ pagos: [P(5000), P(10000), P(20000)], creditos: uno }); assert.deepEqual(dos.map(x => [x.monto, x.estado]), [[5000, "nueva"], [10000, "ya"], [20000, "ya"]]); assert.equal(new Set(dos.map(x => x.id)).size, 3); assert.ok(!uno.some(c => c.id === dos[0].id));
+  assert.deepEqual(deudasDeLaHoja({ pagos: [P(10000), P(25000)], creditos: uno }).map(x => [x.monto, x.estado, x.con?.monto]), [[10000, "ya", 10000], [25000, "cambio", 20000]], "si de verdad cambió una cantidad, se dice contra la que quedó suelta");
+  const otra = deudasDeLaHoja({ pagos: [P(5000), P(10000), P(20000)], creditos: [...uno, cr(dos[0])] }); assert.deepEqual(otra.map(x => x.estado), ["ya", "ya", "ya"]);
+});
+
 test("lo_entregado_se_reparte_entre_todas_las_deudas_del_cliente_empezando_por_la_mas_vieja", () => {
   const creditos = [cr("nueva", "2026-11-06", 300), cr("vieja", "2026-10-30", 1000), cr("ajena", "2026-01-01", 999, { proveedor: "Otro" }), cr("pagada", "2026-01-01", 5, { estado: "pagado" })];
   const [e] = entregasPorBajar({ ventas: [venta("s2", "2026-11-20", 700), venta("s1", "2026-11-10", 500)], creditos });

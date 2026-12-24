@@ -3,9 +3,9 @@
 // anota un gasto, y lo que el cliente ha dado según su hoja de envíos.
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, sumarDias, sumarDinero, vivos, fichaDeProveedor, periodoCorto, fechaCorta } from "../calculos";
+import { fmt, sumarDias, sumarDinero, vivos, fichaDeProveedor, nombreDelProveedor, periodoCorto, fechaCorta } from "../calculos";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
-import { deudaNueva, gastoFiado, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, recibioDinero, mismaPersona, fiadosSinDeuda, QUE_DIERON, COMO_SE_PAGA, PARA_QUE_FUE } from "../deudas.js";
+import { deudaNueva, gastoFiado, gastoDeEsaDeuda, deudaDeEseGasto, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, recibioDinero, conSuNombre, fiadosSinDeuda, QUE_DIERON, COMO_SE_PAGA, PARA_QUE_FUE } from "../deudas.js";
 import { today } from "../piezas.jsx";
 
 // Guardar lo que una función pura armó: cada renglón por la misma puerta que las demás capturas.
@@ -38,23 +38,38 @@ export function Vencimiento({ valor, desde, onCambio }) {
   );
 }
 
-// Debajo de «¿cómo se pagó?» de un gasto, cuando se quedó a deber.
+// LA OTRA MITAD YA ESTABA CAPTURADA (24 dic): un gasto que alguien anotó como pagado y ahora se captura su deuda, o al revés. Contarla otra
+// vez cobra dos veces lo mismo. Se pregunta; la app no decide.
+export function EsElMismo({ pregunta, mismo, otro, valor, onCambio }) {
+  return <div className="card" role="group" aria-label={pregunta} style={{ background: "var(--card2)", padding: 10, borderColor: "var(--gold)" }}>
+    <div className="text-sm" style={{ color: "var(--gold)", marginBottom: 8, overflowWrap: "anywhere" }}>{pregunta}</div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: 8 }}>{[["mismo", mismo], ["otro", otro]].filter(([, t]) => t).map(([v, t]) => <button type="button" key={v} aria-pressed={valor === v} className={`btn btn-sm ${valor === v ? "btn-accent" : "btn-outline"}`} style={{ whiteSpace: "normal", height: "auto" }} onClick={() => onCambio(v)}>{t}</button>)}</div>
+  </div>;
+}
+const comoEsa = (d, quien) => `En Deudas ya hay ${fmt(d.monto)} con ${quien || d.proveedor || "ese proveedor"}: ${d.concepto || "sin concepto"}, del ${fechaCorta(d.fecha)}.`, comoEse = (e) => `Ya hay un gasto de ${fmt(e.monto)} del ${fechaCorta(e.fecha)}: ${e.concepto || "sin concepto"}.`;
+const deudaYaEstaba = (gasto, data, proveedores = data.proveedores || []) => (gasto.metodo === "credito" ? deudaDeEseGasto(gasto, data.creditos || [], proveedores) : null);
+
+// Debajo de «¿cómo se pagó?» de un gasto, cuando se quedó a deber. `gastos`: lo que se está capturando (uno, o uno por producto); si
+// alguno ya tiene su deuda en Deudas se pregunta si es la misma, y `yaEstaba` guarda lo contestado de cada una.
 export const OpcionFiado = ({ session }) => (puedeFiado(session) ? <option value="credito">Fiado (se queda a deber)</option> : null);
-export function SiEsFiado({ metodo, vencimiento, desde, onVencimiento, falta }) {
+export function SiEsFiado({ metodo, vencimiento, desde, onVencimiento, falta, data = null, gastos = [], yaEstaba = {}, onYaEstaba }) {
   if (metodo !== "credito") return null;
+  const iguales = data ? [...new Map(gastos.map(g => deudaYaEstaba({ ...g, metodo }, data)).filter(Boolean).map(d => [d.id, d])).values()] : [];
   return <div className="card" style={{ background: "var(--card2)", padding: 10 }} aria-label="Se queda a deber">
     <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Queda como gasto ese día y como deuda con ese proveedor. El dinero sale cuando se le abone, en Deudas.</div>
     {falta && <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 6 }}>Falta escribir el proveedor: es a quién se le debe.</div>}
+    {iguales.map(d => <EsElMismo key={d.id} pregunta={`${comoEsa(d)} ¿Es esta misma compra?`} mismo="Es la misma" otro="Es otra" valor={yaEstaba?.[d.id]} onCambio={v => onYaEstaba({ ...yaEstaba, [d.id]: v })} />)}
     <Vencimiento valor={vencimiento} desde={desde} onCambio={onVencimiento} />
   </div>;
 }
 
 // Guardar un gasto que quizá se quedó a deber (Finanzas, Registrar compra, la compra de una solicitud, Maquinaria): si es fiado
 // nacen juntos el gasto y su deuda. Devuelve lo que se guarda, o por qué no se puede.
-export function opsDelGasto(egreso, { vencimiento = "", data, session, proveedores = data.proveedores || [] }) {
+export function opsDelGasto(egreso, { vencimiento = "", yaEstaba = {}, data, session, proveedores = data.proveedores || [] }) {
   if (egreso.metodo !== "credito") return { ok: true, ops: [{ tipo: "add", sec: "egresos", item: egreso }], dice: "" };
-  const r = gastoFiado(egreso, { proveedores, quien: quienDeuda(session), hoy: today(), vencimiento, conFicha: conFicha(session) });
-  return r.ok ? { ...r, dice: `, y como deuda con ${r.credito.proveedor}` } : r;
+  const ya = deudaYaEstaba(egreso, data, proveedores), dijo = ya ? yaEstaba?.[ya.id] : "otro"; if (!dijo) return { ok: false, dice: `${comoEsa(ya)} Di si es esta misma compra.` };
+  const r = gastoFiado(egreso, { proveedores, creditos: data.creditos || [], quien: quienDeuda(session), hoy: today(), vencimiento, conFicha: conFicha(session), deudaYaCapturada: dijo === "mismo" ? ya : null });
+  return r.ok ? { ...r, dice: dijo === "mismo" ? ", ligado a la deuda que ya estaba" : `, y como deuda con ${r.credito.proveedor}` } : r;
 }
 
 // LA FORMA DE UNA DEUDA. `inicial`: lo que ya se sabe (lo que adelantó un cliente). Guarda y contesta qué quedó.
@@ -64,11 +79,18 @@ export function FormaDeDeuda({ data, add, upd, session, inicial = {}, onHecho })
   const ya = f.proveedorId ? null : fichaDeProveedor(f.proveedor, data.proveedores), parcelas = enUso(data.parcelas), maquinas = enUso(data.maquinaria || []), monto = Number(f.monto) || 0;
   // Los gastos que pueden ser ése: del mismo importe si ya se escribió, lo más reciente primero, y que no tengan ya su deuda.
   const gastos = f.paraQue === "capturado" ? vivos(data.egresos || []).filter(e => !e.creditoId && (!monto || Math.abs((Number(e.monto) || 0) - monto) < 0.005)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 40) : [];
+  // ¿Ya estaba? La misma deuda, o su otra mitad: el gasto que alguien anotó como pagado, o un ingreso por lo que dieron en dinero.
+  const [dijo, setDijo] = useState({}), creditos = data.creditos || [], suNombre = (data.proveedores || []).find(p => p.id === f.proveedorId)?.nombre || f.proveedor, quien = conSuNombre(creditos, data.proveedores || []), cerca = (x) => Math.abs((Number(x.monto) || 0) - monto) < 0.005 && !!x.fecha && !!f.fecha && Math.abs(Date.parse(x.fecha) - Date.parse(f.fecha)) <= 3 * 864e5;
+  const igual = monto > 0 && quien(suNombre) ? vivos(creditos).find(c => cerca(c) && quien(nombreDelProveedor(c, data.proveedores)) === quien(suNombre)) : null;
+  const suGasto = !igual && monto > 0 && f.recibido === "cosas" && f.paraQue !== "capturado" ? gastoDeEsaDeuda({ monto, fecha: f.fecha, proveedor: suNombre }, data.egresos || []) : null;
+  const suIngreso = monto > 0 && f.recibido === "dinero" ? vivos(data.ingresos || []).find(g => !g.salidaId && cerca(g)) : null;
   const guardar = () => {
-    const r = deudaNueva(f, { proveedores: data.proveedores || [], egresos: data.egresos || [], quien: quienDeuda(session), hoy: today(), conFicha: conFicha(session) });
+    if (igual && !dijo[igual.id]) { setDice(`${comoEsa(igual, suNombre)} Si es otra, dilo arriba.`); return; } if (suGasto && !dijo[suGasto.id]) { setDice(`${comoEse(suGasto)} Di si es esto mismo.`); return; }
+    const esEse = suGasto && dijo[suGasto.id] === "mismo", x = esEse ? { ...f, paraQue: "capturado", egresoId: suGasto.id } : f;
+    const r = deudaNueva(x, { proveedores: data.proveedores || [], creditos, egresos: data.egresos || [], quien: quienDeuda(session), hoy: today(), conFicha: conFicha(session) });
     if (!r.ok) { setDice(r.dice); return; }
     aplicarOps({ add, upd }, r.ops);
-    onHecho(`Quedó la deuda de ${fmt(r.credito.monto)} con ${r.credito.proveedor}. ${f.recibido === "dinero" ? `Ese dinero ya cuenta como entrado el ${fechaCorta(r.credito.fecha)}.` : f.paraQue === "capturado" ? "Su gasto ya estaba: ahora se sabe que se debe, y el dinero sale cuando se abone." : f.paraQue || f.gastoParcelaId ? "Quedó también como gasto; el dinero sale cuando se abone." : "Su gasto quedó por clasificar: cuenta en los costos cuando se diga para qué fue."}`);
+    onHecho(`Quedó la deuda de ${fmt(r.credito.monto)} con ${r.credito.proveedor}. ${f.recibido === "dinero" ? `Ese dinero ya cuenta como entrado el ${fechaCorta(r.credito.fecha)}.` : x.paraQue === "capturado" ? "Su gasto ya estaba: ahora se sabe que se debe, y el dinero sale cuando se abone." : f.paraQue || f.gastoParcelaId ? "Quedó también como gasto; el dinero sale cuando se abone." : "Su gasto quedó por clasificar: cuenta en los costos cuando se diga para qué fue."}`);
   };
   return (
     <div className="card ab" aria-label="Nueva deuda">
@@ -109,6 +131,9 @@ export function FormaDeDeuda({ data, add, upd, session, inicial = {}, onHecho })
       </>}
       <Vencimiento valor={f.vencimiento} desde={f.fecha} onCambio={pon("vencimiento")} />
       <div className="form-group"><label className="form-label" htmlFor="deu-cond">Condiciones (opcional)</label><input id="deu-cond" className="inp" placeholder="Ej: 3 pagos, contra entrega de cosecha" value={f.condiciones} onChange={pon("condiciones")} /></div>
+      {igual && <EsElMismo pregunta={`${comoEsa(igual, suNombre)} Si es la misma, no la captures otra vez.`} otro="Es otra deuda" valor={dijo[igual.id]} onCambio={v => { setDice(""); setDijo(d => ({ ...d, [igual.id]: v })); }} />}
+      {suGasto && <EsElMismo pregunta={`${comoEse(suGasto)} ¿Es esto mismo?`} mismo="Es el mismo: ponerle su deuda" otro="Es otra cosa" valor={dijo[suGasto.id]} onCambio={v => { setDice(""); setDijo(d => ({ ...d, [suGasto.id]: v })); }} />}
+      {suIngreso && <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay un ingreso de {fmt(suIngreso.monto)} del {fechaCorta(suIngreso.fecha)}: {suIngreso.concepto || "sin concepto"}. Si es ese mismo dinero, cancela ese ingreso: lo que prestan o adelantan no es una venta, y contaría dos veces.</div>}
       {dice && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginBottom: 8 }}>{dice}</div>}
       <button className="btn btn-accent" onClick={guardar}>Guardar la deuda</button>
     </div>
@@ -127,18 +152,22 @@ export function QueDieron({ cr, data }) {
 // baja lo que ya se entregó por báscula. Nada se guarda sin ese toque, y subir la hoja otra vez no repite.
 export function LoQueHaDado({ data, add, upd, session, pagos, ventas, cultivo, enviado }) {
   const [dicho, setDicho] = useState({}), [hecho, setHecho] = useState(""), [dice, setDice] = useState("");
-  const filas = deudasDeLaHoja({ pagos, creditos: data.creditos || [], proveedores: data.proveedores || [] }).map(x => ({ ...x, recibido: dicho[x.id]?.recibido ?? x.recibido, dia: dicho[x.id]?.fecha ?? x.fecha }));
+  // A lo que dio en cosas se le busca si su gasto ya estaba capturado (un gasto, un renglón) y se pregunta si es el mismo.
+  const usados = new Set(), filas = deudasDeLaHoja({ pagos, creditos: data.creditos || [], proveedores: data.proveedores || [] }).map(x => {
+    const y = { ...x, recibido: dicho[x.id]?.recibido ?? x.recibido, dia: dicho[x.id]?.fecha ?? x.fecha }, g = y.estado === "nueva" && y.recibido === "cosas" && y.dia ? gastoDeEsaDeuda({ monto: y.monto, fecha: y.dia, proveedor: y.cliente }, (data.egresos || []).filter(e => !usados.has(e.id))) : null;
+    if (g) usados.add(g.id); return { ...y, suGasto: g, dijo: g ? dicho[x.id]?.[`gasto:${g.id}`] || "" : "otro" };
+  });
   const pon = (id, k, v) => { setDice(""); setDicho(d => ({ ...d, [id]: { ...d[id], [k]: v } })); };
-  const nuevas = filas.filter(x => x.estado === "nueva"), faltan = nuevas.filter(x => !x.recibido || !x.dia), S = (l) => sumarDinero(l.map(x => Number(x.monto) || 0));
+  const nuevas = filas.filter(x => x.estado === "nueva"), faltan = nuevas.filter(x => !x.recibido || !x.dia || !x.dijo), S = (l) => sumarDinero(l.map(x => Number(x.monto) || 0));
   const guardar = () => {
     let proveedores = data.proveedores || []; const ops = [], creditos = [...(data.creditos || [])];
     for (const x of nuevas) {
-      const r = deudaNueva({ id: x.id, concepto: x.concepto, proveedor: x.cliente, monto: x.monto, fecha: x.dia, recibido: x.recibido, formaPago: "cosecha", cosechaComprometida: cultivo || "", condiciones: "Se le paga con cosecha", paraQue: "produccion", cultivo, extra: { deHoja: { fecha: x.fecha, concepto: x.concepto } } }, { proveedores, egresos: data.egresos || [], quien: quienDeuda(session), hoy: today(), conFicha: conFicha(session) });
+      const r = deudaNueva({ id: x.id, concepto: x.concepto, proveedor: x.cliente, monto: x.monto, fecha: x.dia, recibido: x.recibido, formaPago: "cosecha", cosechaComprometida: cultivo || "", condiciones: "Se le paga con cosecha", ...(x.dijo === "mismo" ? { paraQue: "capturado", egresoId: x.suGasto.id } : { paraQue: "produccion", cultivo }), extra: { deHoja: { fecha: x.fecha, concepto: x.concepto } } }, { proveedores, creditos, egresos: data.egresos || [], quien: quienDeuda(session), hoy: today(), conFicha: conFicha(session) });
       if (!r.ok) { setDice(`${x.concepto} de ${fmt(x.monto)}: ${r.dice}`); return; }
       ops.push(...r.ops); creditos.push(r.credito); for (const o of r.ops) if (o.sec === "proveedores") proveedores = [...proveedores, o.item];
     }
     // Y lo que ya se le entregó se le baja en el mismo toque: es la misma cuenta.
-    const entregas = entregasPorBajar({ ventas, creditos, proveedores }).filter(e => e.salidas.length && nuevas.some(x => mismaPersona(x.cliente, e.cliente))), bajado = sumarDinero(entregas.map(e => e.total));
+    const quien = conSuNombre(creditos, proveedores), entregas = entregasPorBajar({ ventas, creditos, proveedores }).filter(e => e.salidas.length && nuevas.some(x => quien(x.cliente) === quien(e.cliente))), bajado = sumarDinero(entregas.map(e => e.total));
     const cambian = new Map(entregas.flatMap(e => bajarDeLasDeudas(e, { quien: quienDeuda(session) })).map(c => [c.id, c]));
     // Una deuda que nace ya abonada se guarda una vez, completa.
     aplicarOps({ add, upd }, ops.map(o => (o.sec === "creditos" && cambian.has(o.item.id) ? { ...o, item: cambian.get(o.item.id) } : o)));
@@ -160,13 +189,14 @@ export function LoQueHaDado({ data, add, upd, session, pagos, ventas, cultivo, e
             <select className="inp" style={{ flex: "1 1 50%", minWidth: 0 }} aria-label={`Qué dio: ${x.concepto} ${fmt(x.monto)}`} value={x.recibido || ""} onChange={e => pon(x.id, "recibido", e.target.value)}><option value="">¿Dio dinero o cosas?</option><option value="dinero">Dinero</option><option value="cosas">Cosas (material)</option></select>
             <input type="date" className="inp" style={{ flex: "1 1 50%", minWidth: 0 }} max={today()} aria-label={`Qué día: ${x.concepto} ${fmt(x.monto)}`} value={x.dia || ""} onChange={e => pon(x.id, "fecha", e.target.value)} /></div>
             {x.preguntaCuando && x.recibido === "dinero" && <div className="text-xs text-muted" style={{ marginTop: 2 }}>La hoja sólo dice que ese día ya se debía. Si el dinero entró antes, pon el día que lo dio.</div>}
-            {x.recibido === "cosas" && <div className="text-xs text-muted" style={{ marginTop: 2 }}>No es dinero que entró: queda como gasto{cultivo ? ` de ${cultivo}` : ""} y como deuda.</div>}</>}
+            {x.suGasto && <div style={{ marginTop: 6 }}><EsElMismo pregunta={`${comoEse(x.suGasto)} ¿Es esto mismo?`} mismo="Es el mismo: ponerle su deuda" otro="Es otra cosa" valor={x.dijo} onCambio={v => pon(x.id, `gasto:${x.suGasto.id}`, v)} /></div>}
+            {x.recibido === "cosas" && x.dijo !== "mismo" && <div className="text-xs text-muted" style={{ marginTop: 2 }}>No es dinero que entró: queda como gasto{cultivo ? ` de ${cultivo}` : ""} y como deuda.</div>}</>}
         </div>)}
       </div>; })}
     {hecho && <div className="text-sm" role="status" style={{ color: "var(--safe)", marginTop: 6 }}>{hecho}</div>}
     {dice && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginTop: 6 }}>{dice}</div>}
     {nuevas.length > 0 && <><button className="btn btn-accent" style={{ marginTop: 8 }} disabled={faltan.length > 0} onClick={guardar}>Guardar en Deudas lo que dio ({nuevas.length})</button>
-      <div className="text-xs text-muted" style={{ marginTop: 4 }}>{faltan.length ? `Falta decir de ${faltan.length} si dio dinero o cosas, o qué día.` : `Quedan ${nuevas.length === 1 ? "como una deuda" : `como ${nuevas.length} deudas`} con ese cliente, y se les baja lo que ya se le entregó por báscula.`}</div></>}
+      <div className="text-xs text-muted" style={{ marginTop: 4 }}>{faltan.length ? `Falta decir de ${faltan.length} si dio dinero o cosas, qué día, o si su gasto es el que ya estaba.` : `Quedan ${nuevas.length === 1 ? "como una deuda" : `como ${nuevas.length} deudas`} con ese cliente, y se les baja lo que ya se le entregó por báscula.`}</div></>}
   </div>;
 }
 

@@ -109,7 +109,9 @@ export function leerSalida(e) {
 export function salidasDe(eventos = []) {
   const suyas = eventos.filter(e => e?.tipo === T_SALIDA), por = new Map(suyas.map(e => [e.id, e]));
   const antesDe = (e) => { const l = []; for (let x = e; x?.relacion === "corrige" && x.origen && !l.includes(x.origen); x = por.get(x.origen)) l.push(x.origen); return l; };
-  return vigentes(suyas).map(e => ({ ...leerSalida(e), antes: antesDe(e) })).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  // (Si dos teléfonos corrigieron la misma, vale una; lo que se cobró con el identificador de la otra también es suyo.)
+  const hermanas = (e) => (e.relacion === "corrige" ? suyas.filter(x => x.id !== e.id && x.relacion === "corrige" && x.origen === e.origen).map(x => x.id) : []);
+  return vigentes(suyas).map(e => ({ ...leerSalida(e), antes: [...antesDe(e), ...hermanas(e)] })).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 }
 export const idsDeSalida = (s) => [s.id, ...(s.antes || [])];
 

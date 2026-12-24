@@ -7,7 +7,7 @@ import { aplicarOps, opsDelGasto, OpcionFiado, SiEsFiado, puedeFiado } from "../
 
 /* ──── Agrónomo: compras de insumos y órdenes de compra ──── */
 export default function AgronomoCompras({ data, add, upd, del, setInv, session, onClose }) {
-  const VACIA = { insumoId: "", nuevoNombre: "", cat: "nutricion", unidad: "kg", cantidad: "", costoTotal: "", proveedor: "", metodo: "", vencimiento: "", fecha: today() };
+  const VACIA = { insumoId: "", nuevoNombre: "", cat: "nutricion", unidad: "kg", cantidad: "", costoTotal: "", proveedor: "", metodo: "", vencimiento: "", yaEstaba: {}, fecha: today() };
   const [compraForm, setCompraForm] = useState(VACIA);
   // Lo que falta y lo que quedó guardado se dicen en la pantalla (antes eran ventanas del navegador).
   const [falta, setFalta] = useState("");
@@ -22,29 +22,24 @@ export default function AgronomoCompras({ data, add, upd, del, setInv, session, 
     if (cant <= 0 || costo <= 0) { setFalta("Falta la cantidad o el costo total de la compra."); return; }
     // Si se quedó a deber, primero se sabe a quién: una compra fiada sin a quién no se puede cobrar ni pagar.
     if (compraForm.metodo === "credito" && !compraForm.proveedor.trim()) { setFalta("Falta el proveedor: es a quién se le debe."); return; }
-    let insumoId = compraForm.insumoId;
-    let nombreInsumo = "", unidad = compraForm.unidad;
-    if (insumoId === "__nuevo__") {
+    const nuevo = compraForm.insumoId === "__nuevo__", inv = nuevo ? null : data.inventario.find(i => i.id === compraForm.insumoId);
+    if (nuevo) {
       if (!compraForm.nuevoNombre.trim()) { setFalta("Escribe el nombre del insumo nuevo."); return; }
-      { const rv = revisarArticulo({ nombre: compraForm.nuevoNombre, unidad: compraForm.unidad }, data.inventario); if (!rv.ok) { setFalta(rv.dice); return; } }
-      const nuevo = add("inventario", {
-        nombre: compraForm.nuevoNombre, cat: compraForm.cat, unidad: compraForm.unidad,
-        existencia: cant, costo_unit: costo / cant, minimo: 0, emoji: "🧪",
-      });
-      insumoId = nuevo.id; nombreInsumo = compraForm.nuevoNombre;
-    } else {
-      const inv = data.inventario.find(i => i.id === insumoId);
-      if (!inv) { setFalta("Elige el insumo, o «Insumo nuevo» si no está en la lista."); return; }
-      nombreInsumo = inv.nombre; unidad = inv.unidad || "";
-      // La compra entra como movimiento, con su cantidad y su precio. El promedio se calcula de ahí.
-      setInv(inv.id, cant, null, { fecha: compraForm.fecha || today(), concepto: "Compra", costoUnit: cant > 0 ? costo / cant : null });
-    }
-    // Egreso en finanzas
+      const rv = revisarArticulo({ nombre: compraForm.nuevoNombre, unidad: compraForm.unidad }, data.inventario); if (!rv.ok) { setFalta(rv.dice); return; }
+    } else if (!inv) { setFalta("Elige el insumo, o «Insumo nuevo» si no está en la lista."); return; }
+    const nombreInsumo = nuevo ? compraForm.nuevoNombre : inv.nombre, unidad = nuevo ? compraForm.unidad : inv.unidad || "";
+    // Primero se arma el gasto (y su deuda) y se revisa. Hasta que está bien se mueve el almacén: antes la existencia subía y, si a la
+    // compra fiada le faltaba algo, no quedaba ni el gasto ni la deuda (24 dic).
     const gasto = opsDelGasto({
       id: `eg${unico()}`, fecha: compraForm.fecha, concepto: `Compra de insumo: ${nombreInsumo}`,
       categoria: "insumos", destinoInsumo: "inventario", monto: costo, proveedor: compraForm.proveedor, ...(compraForm.metodo ? { metodo: compraForm.metodo } : {}),
       registradoPor: { rol: session.role, id: session.id, nombre: session.nombre },   // quien de verdad la registró (decía siempre «agrónomo»)
-    }, { vencimiento: compraForm.vencimiento, data, session });
+    }, { vencimiento: compraForm.vencimiento, yaEstaba: compraForm.yaEstaba, data, session });
+    if (!gasto.ok) { setFalta(gasto.dice); return; }
+    let insumoId = compraForm.insumoId;
+    if (nuevo) insumoId = add("inventario", { nombre: compraForm.nuevoNombre, cat: compraForm.cat, unidad: compraForm.unidad, existencia: cant, costo_unit: costo / cant, minimo: 0, emoji: "🧪" }).id;
+    // La compra entra como movimiento, con su cantidad y su precio. El promedio se calcula de ahí.
+    else setInv(inv.id, cant, null, { fecha: compraForm.fecha || today(), concepto: "Compra", costoUnit: cant > 0 ? costo / cant : null });
     aplicarOps({ add, upd }, gasto.ops);
     // Registro de entrada de inventario.
     // `yaEsEgreso` es lo que evita que la compra cuente DOS veces: aqui arriba
@@ -58,7 +53,7 @@ export default function AgronomoCompras({ data, add, upd, del, setInv, session, 
     setFalta(""); setListo(`Compra registrada: ${fmtN(cant)} ${unidad} de ${nombreInsumo} por ${fmt(costo)}. Entró al inventario${gasto.dice}; su costo contará cuando se use.`);
   };
   // El mismo importe ya capturado en esos días por otro lado (un gasto, una compra del personal, una entrada): se avisa.
-  const repetida = posibleDuplicado({ fecha: compraForm.fecha, monto: compraForm.costoTotal }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [] });
+  const repetida = posibleDuplicado({ fecha: compraForm.fecha, monto: compraForm.costoTotal }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [], cajachica: data.cajachica || [] });
 
   return (
     <div>
@@ -102,7 +97,7 @@ export default function AgronomoCompras({ data, add, upd, del, setInv, session, 
           <div className="form-group"><label className="form-label">Proveedor</label><input className="inp" value={compraForm.proveedor} onChange={e => setCompraForm(f => ({ ...f, proveedor: e.target.value }))} /></div>
           <div className="form-group"><label className="form-label">Fecha</label><input type="date" className="inp" value={compraForm.fecha} onChange={e => setCompraForm(f => ({ ...f, fecha: e.target.value }))} max={today()} /></div>
           {puedeFiado(session) && <div className="form-group"><label className="form-label" htmlFor="ci-met">¿Cómo se pagó?</label><select id="ci-met" className="inp" value={compraForm.metodo} onChange={e => setCompraForm(f => ({ ...f, metodo: e.target.value }))}><option value="">Ya se pagó</option>{OpcionFiado({ session })}</select></div>}
-          <SiEsFiado metodo={compraForm.metodo} vencimiento={compraForm.vencimiento} desde={compraForm.fecha} falta={!compraForm.proveedor.trim()} onVencimiento={v => setCompraForm(f => ({ ...f, vencimiento: v }))} />
+          <SiEsFiado metodo={compraForm.metodo} vencimiento={compraForm.vencimiento} desde={compraForm.fecha} falta={!compraForm.proveedor.trim()} onVencimiento={v => setCompraForm(f => ({ ...f, vencimiento: v }))} data={data} gastos={[{ ...compraForm, monto: compraForm.costoTotal }]} yaEstaba={compraForm.yaEstaba} onYaEstaba={v => setCompraForm(f => ({ ...f, yaEstaba: v }))} />
           {repetida.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay algo capturado por ese mismo importe en esos días ({repetida.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es lo mismo, no lo registres otra vez: se contaría dos veces.</div>}
           <div className="captura-pie">{falta && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginBottom: 8 }}>{falta}</div>}
             <button className="btn btn-accent" onClick={registrarCompra}>Registrar compra</button></div>

@@ -242,3 +242,8 @@ test("un_mes_que_la_app_tiene_a_medias_no_se_compara_contra_el_de_este_ano", () 
   assert.equal(seComparaCon("2025-12", "2025-12-29"), false, "los registros empiezan el 29: ese diciembre no costó tanto, es que no se sabe"); assert.equal(seComparaCon("2025-12", "2025-12-10"), true); assert.equal(seComparaCon("2025-12", "2025-03-01"), true); assert.equal(seComparaCon("2025-12", null), false);
   const r = contraElAnoPasado({ movimientos: [{ fecha: "2025-12-30", monto: 50 }, { fecha: "2026-12-01", monto: 900 }], mes: "2026-12", desdeCuando: "2025-12-29" }); assert.equal(r.hayConQueComparar, false); assert.ok(r.dice.startsWith("Diciembre de 2026: ") && !/\d{4}-\d{2}/.test(r.dice), r.dice);
 });
+
+import { loQueHayQuePagar } from "./vigilancia.js";
+test("lo_que_se_paga_con_cosecha_no_se_pide_como_dinero_para_el_sabado", () => {
+  const cr = (id, formaPago) => ({ id, concepto: id, monto: 100, vencimiento: "2026-12-26", formaPago, abonos: [], estado: "activo" }), l = loQueHayQuePagar({ raya: { desde: "2026-12-21", hasta: "2026-12-26" }, creditos: [cr("adelanto", "cosecha"), cr("fertilizante", "dinero")] }); assert.deepEqual(l.filter(x => x.de === "deuda").map(x => x.id), ["fertilizante"]);
+});

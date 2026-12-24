@@ -16,11 +16,19 @@
 //    lleva `egresoId`. Nacen juntos y se cancelan juntos.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
 import { idsDeSalida } from "./salidas.js";
+import { sha256Hex } from "./archivos.js";
 import { sumarDinero, vivos, estaCancelado, marcarCancelado, saldoCredito, nombreDelProveedor, fichaDeProveedor, unico } from "./calculos.js";
 
 const llano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 // Un nombre escrito de otro modo (mayúsculas, acentos, espacios) es la misma persona.
 export const mismaPersona = (a, b) => !!llano(a) && llano(a) === llano(b);
+// Y puede tener dos nombres: a la ficha se lo completan y la báscula, o la hoja del cliente, siguen diciendo el de antes. El nombre con
+// que se capturó una deuda y el que hoy tiene su ficha son la misma persona, salvo que otra ficha se llame así.
+export function conSuNombre(creditos = [], proveedores = []) {
+  const fichas = new Map(proveedores.map(p => [p.id, llano(p.nombre)])), hoyHay = new Set(fichas.values()), de = new Map();
+  for (const c of creditos) { const hoy = fichas.get(c.proveedorId), antes = llano(c.proveedor); if (hoy && antes && hoy !== antes && !hoyHay.has(antes)) de.set(antes, hoy); }
+  return (nombre) => de.get(llano(nombre)) || llano(nombre);
+}
 const limpio = (t) => String(t ?? "").trim().replace(/\s+/g, " ");
 const esDia = (f) => /^\d{4}-\d{2}-\d{2}$/.test(String(f || "")) && !Number.isNaN(Date.parse(`${f}T12:00:00Z`));
 const cerca = (a, b, dias) => esDia(a) && esDia(b) && Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) <= dias * 864e5;
@@ -58,7 +66,16 @@ export function gastoDeEsaDeuda({ monto, fecha, proveedor = "" }, egresos = []) 
   const son = vivos(egresos).filter(e => !e.creditoId && !e.cajachicaId && igual(e.monto, monto) && cerca(e.fecha, fecha, 3));
   return son.find(e => mismaPersona(e.proveedor, proveedor)) || son[0] || null;
 }
-export const deudaDeEseGasto = ({ proveedor, monto, fecha }, creditos = [], proveedores = []) => vivos(creditos).find(c => !c.egresoId && c.recibido !== "dinero" && igual(c.monto, monto) && cerca(c.fecha, fecha, 3) && mismaPersona(nombreDelProveedor(c, proveedores), proveedor)) || null;
+export function deudaDeEseGasto({ proveedor, monto, fecha }, creditos = [], proveedores = []) {
+  const quien = conSuNombre(creditos, proveedores), k = quien(proveedor);
+  return (k && vivos(creditos).find(c => !c.egresoId && c.recibido !== "dinero" && igual(c.monto, monto) && cerca(c.fecha, fecha, 3) && quien(nombreDelProveedor(c, proveedores)) === k)) || null;
+}
+// Lo que se debe, en total y según cómo se paga. A quien se le entregó de más no se le debe menos que nada: eso es `deMas`, falta
+// cobrárselo y no le resta a lo que se le debe a otro.
+export function loQueSeDebe(creditos = []) {
+  const l = vivos(creditos).map(c => ({ saldo: saldoCredito(c).saldo, cosecha: c.formaPago === "cosecha" })), S = (f) => sumarDinero(l.filter(x => x.saldo > 0 && f(x)).map(x => x.saldo));
+  return { total: S(() => true), dinero: S(x => !x.cosecha), cosecha: S(x => x.cosecha), deMas: sumarDinero(l.filter(x => x.saldo < 0).map(x => -x.saldo)) };
+}
 // Los que se dijeron fiados y no tienen su deuda: falta decir a quién se le debe.
 export const fiadosSinDeuda = (egresos = [], creditos = []) => { const con = fiadosConDeuda(egresos, creditos); return vivos(egresos).filter(e => esFiado(e) && !con.has(e.id)); };
 
@@ -73,11 +90,13 @@ const faltaDe = (f, hoy) => {
 // De quién es: la ficha de Proveedores. Un nombre nuevo crea la suya (sin datos inventados); uno que ya existe usa ésa. A quien la
 // base no le deja dar de alta proveedores (Finanzas: `conFicha` en falso) la deuda le lleva sólo el nombre: la ficha se quedaría
 // sin subir para siempre.
-function fichaDe({ proveedorId, proveedor, tipo }, proveedores, nuevoId, conFicha) {
-  const ya = proveedores.find(p => p.id === proveedorId) || fichaDeProveedor(proveedor, proveedores); if (ya) return { ficha: ya, nueva: false };
-  const nombre = limpio(proveedor); return nombre ? { ficha: { id: conFicha ? nuevoId("pv") : "", nombre, tipo }, nueva: conFicha } : null;
+function fichaDe({ proveedorId, proveedor, tipo }, proveedores, nuevoId, conFicha, creditos = []) {
+  const ya = proveedores.find(p => p.id === proveedorId) || fichaDeProveedor(proveedor, proveedores) || fichaDeProveedor(conSuNombre(creditos, proveedores)(proveedor), proveedores); if (ya) return { ficha: ya, nueva: false };
+  const nombre = limpio(proveedor); return nombre ? { ficha: { id: conFicha ? nuevoId("pv", llano(nombre)) : "", nombre, tipo }, nueva: conFicha } : null;
 }
-const deFabrica = (p) => `${p}${unico()}`;
+// `de`: de qué sale. La deuda de un gasto sale de su gasto y la ficha, de su nombre: la misma compra confirmada en dos teléfonos sin señal
+// deja una deuda y una ficha, no dos (24 dic).
+const deFabrica = (p, de) => (de ? `${p}-n${sha256Hex(new TextEncoder().encode(de)).slice(0, 12)}` : `${p}${unico()}`);
 // Ligar un gasto que ya estaba con una deuda, y soltarlo: `metodoAntes` guarda cómo estaba pagado. Un gasto que lo trae existía por
 // su lado; el que no, nació con su deuda. (`recibidoAntes`, lo mismo para una deuda que ya estaba y se le puso su gasto.)
 const conSuDeuda = (e, creditoId) => ({ ...e, metodo: "credito", metodoAntes: e.metodo || "", creditoId });
@@ -88,10 +107,10 @@ const sinSuGasto = ({ recibidoAntes, ...c }) => ({ ...c, recibido: recibidoAntes
 // UNA DEUDA NUEVA, venga de donde venga (Deudas, Proveedores, la hoja de envíos). Devuelve `ops`: lo que se guarda, en orden.
 //   f { id?, concepto, proveedorId|proveedor, monto, fecha, vencimiento, condiciones, recibido, formaPago, cosechaComprometida, parcelaId,
 //       paraQue, gastoParcelaId, vehiculoId, cultivo, egresoId, extra }     (de paraQue en adelante, sólo de lo fiado)
-export function deudaNueva(f, { proveedores = [], egresos = [], quien = null, hoy = "", conFicha = true, nuevoId = deFabrica } = {}) {
+export function deudaNueva(f, { proveedores = [], egresos = [], creditos = [], quien = null, hoy = "", conFicha = true, nuevoId = deFabrica } = {}) {
   const falta = faltaDe(f, hoy); if (falta) return { ok: false, dice: falta };
   if (!QUE_DIERON[f.recibido]) return { ok: false, dice: "Falta decir qué dieron: dinero o algo fiado." };
-  const q = fichaDe({ ...f, tipo: f.recibido === "dinero" ? "acreedor" : "proveedor" }, proveedores, nuevoId, conFicha); if (!q) return { ok: false, dice: "Falta a quién se le debe." };
+  const q = fichaDe({ ...f, tipo: f.recibido === "dinero" ? "acreedor" : "proveedor" }, proveedores, nuevoId, conFicha, creditos); if (!q) return { ok: false, dice: "Falta a quién se le debe." };
   const monto = sumarDinero(Number(f.monto)), id = f.id || nuevoId("cr"), ops = q.nueva ? [{ tipo: "add", sec: "proveedores", item: q.ficha }] : [];
   let egreso = null, ligado = null;
   if (f.recibido === "cosas" && f.paraQue === "capturado") {
@@ -115,7 +134,7 @@ export function deudaNueva(f, { proveedores = [], egresos = [], quien = null, ho
 
 // UN GASTO QUE SE QUEDÓ A DEBER (Finanzas, Registrar compra, Maquinaria): el gasto tal cual, y su deuda. Si la deuda ya estaba
 // capturada (`deudaYaCapturada`, la de `deudaDeEseGasto`), el gasto se liga a ella y no nace otra.
-export function gastoFiado(egreso, { proveedores = [], quien = null, hoy = "", vencimiento = "", condiciones = "", formaPago = "dinero", conFicha = true, nuevoId = deFabrica, extra = {}, deudaYaCapturada = null } = {}) {
+export function gastoFiado(egreso, { proveedores = [], creditos = [], quien = null, hoy = "", vencimiento = "", condiciones = "", formaPago = "dinero", conFicha = true, nuevoId = deFabrica, extra = {}, deudaYaCapturada = null } = {}) {
   const falta = faltaDe({ ...egreso, vencimiento }, hoy); if (falta) return { ok: false, dice: falta };
   if (deudaYaCapturada) {
     const c = deudaYaCapturada; if (estaCancelado(c) || c.egresoId) return { ok: false, dice: "Esa deuda ya no está libre: ya tiene su gasto o se canceló." };
@@ -123,8 +142,8 @@ export function gastoFiado(egreso, { proveedores = [], quien = null, hoy = "", v
     const eid = egreso.id || nuevoId("eg"), suyo = { ...autor(quien), ...egreso, id: eid, metodo: "credito", creditoId: c.id }, credito = conSuGasto(c, eid);
     return { ok: true, credito, egreso: suyo, ficha: null, ops: [{ tipo: "upd", sec: "creditos", item: credito }, { tipo: "add", sec: "egresos", item: suyo }] };
   }
-  const q = fichaDe({ proveedor: egreso.proveedor, tipo: "proveedor" }, proveedores, nuevoId, conFicha); if (!q) return { ok: false, dice: "Falta a quién se le debe: escribe el proveedor." };
-  const id = egreso.id || nuevoId("eg"), credito = { id: nuevoId("cr"), concepto: limpio(egreso.concepto), proveedorId: q.ficha.id, proveedor: q.ficha.nombre, monto: sumarDinero(Number(egreso.monto)), fecha: egreso.fecha, estado: "activo", abonos: [], vencimiento: vencimiento || "", condiciones: limpio(condiciones), recibido: "cosas", formaPago, egresoId: id, ...autor(quien), ...extra };
+  const q = fichaDe({ proveedor: egreso.proveedor, tipo: "proveedor" }, proveedores, nuevoId, conFicha, creditos); if (!q) return { ok: false, dice: "Falta a quién se le debe: escribe el proveedor." };
+  const id = egreso.id || nuevoId("eg"), credito = { id: nuevoId("cr", id), concepto: limpio(egreso.concepto), proveedorId: q.ficha.id, proveedor: q.ficha.nombre, monto: sumarDinero(Number(egreso.monto)), fecha: egreso.fecha, estado: "activo", abonos: [], vencimiento: vencimiento || "", condiciones: limpio(condiciones), recibido: "cosas", formaPago, egresoId: id, ...autor(quien), ...extra };
   const suyo = { ...autor(quien), ...egreso, id, metodo: "credito", creditoId: credito.id };
   return { ok: true, credito, egreso: suyo, ficha: q.ficha, ops: [...(q.nueva ? [{ tipo: "add", sec: "proveedores", item: q.ficha }] : []), { tipo: "add", sec: "creditos", item: credito }, { tipo: "add", sec: "egresos", item: suyo }] };
 }
@@ -163,6 +182,15 @@ export function cambiosConEl(sec, registro, datos = {}, { reactivar = false, mot
   const c = vivos(creditos).find(y => y.id === registro.creditoId && !y.egresoId && igual(y.monto, registro.monto)); return c ? [{ sec: otra, antes: c, item: conSuGasto(c, registro.id), accion: "" }] : [];
 }
 
+// CORREGIR CUÁNTO FUE, o qué día: es el mismo hecho y cambia en los dos. Se corregía la deuda y el costo se quedaba con lo de antes.
+// Devuelve la otra mitad ya corregida (o nada, si no la tiene o ya decía otra cosa).
+export const conSuEstado = (c) => ({ ...c, estado: saldoCredito(c).saldo <= 0 ? "pagado" : "activo" });
+export function corregirConEl(sec, antes, despues, { creditos = [], egresos = [] } = {}) {
+  const x = sec === "creditos" ? vivos(egresos).find(e => e.creditoId && e.creditoId === antes.id) : sec === "egresos" ? vivos(creditos).find(c => antes.creditoId && c.id === antes.creditoId) : null; if (!x) return [];
+  const cambia = { ...(!igual(antes.monto, despues.monto) && igual(x.monto, antes.monto) ? { monto: sumarDinero(Number(despues.monto) || 0) } : {}), ...(antes.fecha !== despues.fecha && x.fecha === antes.fecha ? { fecha: despues.fecha } : {}) };
+  return Object.keys(cambia).length ? [{ sec: sec === "creditos" ? "egresos" : "creditos", antes: x, item: sec === "creditos" ? { ...x, ...cambia } : conSuEstado({ ...x, ...cambia }) }] : [];
+}
+
 /* ════════════ DE LA HOJA DE ENVÍOS: LO QUE EL CLIENTE HA DADO (Luis, 24 dic: «sigue») ════════════
    En la hoja de cada cliente viene, junto a sus envíos, lo que ha dado: un adeudo que ya traían, préstamos, costales. Se
    propone qué fue cada cosa por lo que dice; lo que no se entiende se pregunta. El identificador sale del renglón: subir la
@@ -176,17 +204,29 @@ export function queDioSegun(concepto) {
 }
 const llave = (s) => llano(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 export function deudasDeLaHoja({ pagos = [], creditos = [], proveedores = [] } = {}) {
-  const veces = new Map(), porId = new Map(creditos.map(c => [c.id, c])), usados = new Set();
-  const filas = pagos.map(p => {
-    const k = `cr-hoja-${llave(p.cliente)}-${p.fecha || "sin-fecha"}-${llave(p.concepto)}`, n = (veces.get(k) || 0) + 1; veces.set(k, n);
-    const id = n > 1 ? `${k}-${n}` : k, suyo = porId.get(id), x = { ...p, id, recibido: queDioSegun(p.concepto), preguntaCuando: YA_SE_DEBIA.test(llano(p.concepto).toUpperCase()), estado: "nueva" };
+  const grupos = new Map(), porId = new Map(creditos.map(c => [c.id, c])), usados = new Set(), quien = conSuNombre(creditos, proveedores);
+  pagos.forEach((p, i) => { const k = `cr-hoja-${llave(p.cliente)}-${p.fecha || "sin-fecha"}-${llave(p.concepto)}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); });
+  // Dos renglones del mismo día con el mismo concepto se distinguen por su lugar. Cada uno se empareja primero con el que ya está por la
+  // MISMA cantidad; lo que sobra, con lo que quedó suelto (ése sí cambió); y lo nuevo toma un lugar libre. Si se empareja sólo por el
+  // lugar, un renglón que aparece en medio recorre a los demás y entra el que no era.
+  const conEl = [];   // por renglón de la hoja: { id, con }
+  for (const [k, son] of grupos) {
+    const ya = []; for (let n = 1; ; n++) { const id = n > 1 ? `${k}-${n}` : k; if (!porId.has(id)) break; ya.push(porId.get(id)); }
+    const sueltos = new Set(ya), toma = (i, c) => { conEl[i] = { id: c.id, con: c }; sueltos.delete(c); }; let n = ya.length;
+    for (const i of son) { const c = [...sueltos].find(y => igual(y.monto, pagos[i].monto)); if (c) toma(i, c); }
+    const faltan = son.filter(i => !conEl[i]), nuevos = Math.max(0, son.length - ya.length);
+    // Los que sobran sin pareja: si la hoja trae más renglones que antes, los de más son nuevos (los primeros sin pareja); los otros cambiaron.
+    faltan.forEach((i, j) => { const c = j >= nuevos ? [...sueltos][0] : null; if (c) toma(i, c); else { n++; conEl[i] = { id: n > 1 ? `${k}-${n}` : k, con: null }; } });
+  }
+  const filas = pagos.map((p, i) => {
+    const { id, con: suyo } = conEl[i], x = { ...p, id, recibido: queDioSegun(p.concepto), preguntaCuando: YA_SE_DEBIA.test(llano(p.concepto).toUpperCase()), estado: "nueva" };
     return suyo ? { ...x, con: suyo, estado: estaCancelado(suyo) ? "cancelada" : igual(suyo.monto, p.monto) ? "ya" : "cambio" } : x;
   });
   // El que alguien ya había capturado a mano: mismo cliente, misma cantidad, a tres días o menos. Cada captura tapa UN renglón.
   const aMano = vivos(creditos).filter(c => !filas.some(f => f.con?.id === c.id));
   return filas.map(f => {
     if (f.estado !== "nueva") return f;
-    const c = aMano.find(y => !usados.has(y.id) && llano(nombreDelProveedor(y, proveedores)) === llano(f.cliente) && igual(y.monto, f.monto) && cerca(y.fecha, f.fecha, 3));
+    const c = aMano.find(y => !usados.has(y.id) && quien(nombreDelProveedor(y, proveedores)) === quien(f.cliente) && igual(y.monto, f.monto) && cerca(y.fecha, f.fecha, 3));
     if (!c) return f; usados.add(c.id); return { ...f, estado: "ya", con: c, aMano: true };
   });
 }
@@ -199,7 +239,7 @@ export function deudasDeLaHoja({ pagos = [], creditos = [], proveedores = [] } =
    De cada cliente: cuánto falta bajar (`total`, con sus `salidas`), a qué deudas (`creditos`), cuánto se le debe (`saldo`), y
    `deMas` si una entrega ya bajada ahora vale menos o se canceló. */
 export function entregasPorBajar({ ventas = [], creditos = [], proveedores = [] } = {}) {
-  const buenos = vivos(creditos), bajado = new Map(), piezas = new Map(), por = new Map();
+  const buenos = vivos(creditos), bajado = new Map(), piezas = new Map(), por = new Map(), quien = conSuNombre(creditos, proveedores);
   for (const c of buenos) for (const a of c.abonos || []) if (a.salidaId) {
     piezas.set(a.salidaId, (piezas.get(a.salidaId) || 0) + 1);
     if (!estaCancelado(a)) bajado.set(a.salidaId, sumarDinero(bajado.get(a.salidaId) || 0, a.monto || 0));
@@ -208,7 +248,7 @@ export function entregasPorBajar({ ventas = [], creditos = [], proveedores = [] 
     if (!v.contraAdelanto || !(v.venta > 0)) continue;
     // Si se corrigió (se le puso el precio), lo que se le bajó con el identificador de antes es suyo.
     const ids = idsDeSalida(v.salida), suma = (m) => sumarDinero(ids.map(id => m.get(id) || 0)), falta = sumarDinero(v.venta, -suma(bajado)); if (igual(falta, 0)) continue;
-    const k = llano(v.salida.cliente), x = por.get(k) || { cliente: limpio(v.salida.cliente), total: 0, deMas: 0, salidas: [], cultivos: [] }; por.set(k, x);
+    const k = quien(v.salida.cliente), x = por.get(k) || { cliente: limpio(v.salida.cliente), total: 0, deMas: 0, salidas: [], cultivos: [] }; por.set(k, x);
     if (v.salida.cultivo && !x.cultivos.includes(v.salida.cultivo)) x.cultivos.push(v.salida.cultivo);
     if (falta < 0) { x.deMas = sumarDinero(x.deMas, -falta); continue; }
     x.total = sumarDinero(x.total, falta); x.salidas.push({ id: ids[ids.length - 1], fecha: v.salida.fecha, monto: falta, cultivo: v.salida.cultivo || "", kg: Number(v.salida.neto) || 0, piezas: suma(piezas) });
@@ -216,13 +256,13 @@ export function entregasPorBajar({ ventas = [], creditos = [], proveedores = [] 
   // Lo que se le bajó por una entrega que ya no está (alguien la canceló): también se le bajó de más.
   const estan = new Set(ventas.flatMap(v => idsDeSalida(v.salida)));
   for (const c of buenos) for (const a of vivos(c.abonos || [])) if (a.salidaId && !estan.has(a.salidaId)) {
-    const nombre = limpio(nombreDelProveedor(c, proveedores)), k = llano(nombre), x = por.get(k) || { cliente: nombre, total: 0, deMas: 0, salidas: [], cultivos: [] };
+    const nombre = limpio(nombreDelProveedor(c, proveedores)), k = quien(nombre), x = por.get(k) || { cliente: nombre, total: 0, deMas: 0, salidas: [], cultivos: [] };
     x.deMas = sumarDinero(x.deMas, a.monto || 0); por.set(k, x);
   }
   const viejoAntes = (a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.id).localeCompare(String(b.id));
   return [...por.entries()].map(([k, x]) => {
     x.salidas.sort(viejoAntes);
-    const suyas = k ? buenos.filter(c => llano(nombreDelProveedor(c, proveedores)) === k).sort(viejoAntes) : [], abiertas = suyas.filter(c => c.estado !== "pagado" && saldoCredito(c).saldo > 0);
+    const suyas = k ? buenos.filter(c => quien(nombreDelProveedor(c, proveedores)) === k).sort(viejoAntes) : [], abiertas = suyas.filter(c => c.estado !== "pagado" && saldoCredito(c).saldo > 0);
     // Si ya se le pagó todo, lo que se le siga entregando queda de más en la última: eso falta cobrárselo.
     const lasDe = abiertas.length ? abiertas : suyas.slice(-1);
     return { ...x, creditos: lasDe, saldo: lasDe.length ? sumarDinero(lasDe.map(c => saldoCredito(c).saldo)) : null };

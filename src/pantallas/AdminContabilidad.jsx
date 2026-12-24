@@ -10,7 +10,8 @@ import { pendientesDeCaja } from "../caja.js";
 import { gastoDeMaquina } from "../equipos.js";
 import { CATEGORIAS_DE_INGRESO, CATEGORIAS_DE_EGRESO } from "../categoriasDeDinero.js";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, saldoCredito, vivos } from "../calculos";
+import { fmt, fmtN } from "../calculos";
+import { loQueSeDebe } from "../deudas.js";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { resultadoDe, flujoDe, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useRenglonesConCiclo } from "../piezas.jsx";
 import { quizaYaContado, ingresosQuizaDobles } from "../dineroMovido.js";
@@ -48,7 +49,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
   const efectivo = useMemo(() => flujoDe(data, periodo), [data, periodo.desde, periodo.hasta]);   // eslint-disable-line react-hooks/exhaustive-deps
   const enElPeriodo = (x) => (!periodo.desde || (x.fecha || "") >= periodo.desde) && (!periodo.hasta || (x.fecha || "") <= periodo.hasta);
   // Deuda con proveedores y acreedores
-  const deudaTotal = vivos(data.creditos).reduce((s, cr) => s + saldoCredito(cr).saldo, 0);
+  const deudaTotal = loQueSeDebe(data.creditos).total;
 
   const handleTicket = e => {
     const file = e.target.files[0];
@@ -77,7 +78,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
   };
   const guardarEgreso = () => {
     if (!egForm.concepto || !egForm.monto) { setFalta("Falta el concepto o el monto."); return; }
-    const { vencimiento, ...suyo } = egForm, r = opsDelGasto({ ...suyo, id: `eg${unico()}`, monto: parseFloat(egForm.monto) || 0, parcelaId: egForm.parcelaId || null, vehiculoId: egForm.parcelaId ? null : egForm.vehiculoId || null }, { vencimiento, data, session });
+    const { vencimiento, yaEstaba, ...suyo } = egForm, r = opsDelGasto({ ...suyo, id: `eg${unico()}`, monto: parseFloat(egForm.monto) || 0, parcelaId: egForm.parcelaId || null, vehiculoId: egForm.parcelaId ? null : egForm.vehiculoId || null }, { vencimiento, yaEstaba, data, session });
     if (!r.ok) { setFalta(r.dice); return; }
     aplicarOps({ add, upd }, r.ops);
     setFalta(""); setGuardado(`Gasto guardado: ${egForm.concepto}, ${fmt(parseFloat(egForm.monto) || 0)}${egForm.ticket ? ", con su comprobante" : ""}${r.dice}.`);
@@ -176,7 +177,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
               <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={egForm.ticket ? "Cambiar el comprobante" : "Adjuntar el comprobante"} onClick={() => egFileRef.current?.click()}><Ic e="📷" /> {egForm.ticket ? "Cambiar comprobante" : "Comprobante"}</button></div>
             <div className="form-group"><label className="form-label">Concepto</label><input className="inp" placeholder="Ej: Pago de electricidad" value={egForm.concepto} onChange={e => setEgForm(f => ({ ...f, concepto: e.target.value }))} /></div>
             <div className="inp-row"><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Monto ($)</label><input type="number" className="inp" value={egForm.monto || ""} onChange={e => setEgForm(f => ({ ...f, monto: e.target.value }))} /></div><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Fecha</label><input type="date" className="inp" value={egForm.fecha} onChange={e => setEgForm(f => ({ ...f, fecha: e.target.value }))} /></div></div>
-            {(() => { const d = posibleDuplicado({ fecha: egForm.fecha, monto: egForm.monto }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [] }); return d.length ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay algo capturado por ese mismo importe en esos días ({d.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es lo mismo, no lo captures otra vez: se contaría dos veces.</div> : null; })()}
+            {(() => { const d = posibleDuplicado({ fecha: egForm.fecha, monto: egForm.monto }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [], cajachica: data.cajachica || [] }); return d.length ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay algo capturado por ese mismo importe en esos días ({d.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es lo mismo, no lo captures otra vez: se contaría dos veces.</div> : null; })()}
             <div className="form-group"><label className="form-label">Categoría</label>
               <select className="inp" value={egForm.categoria} onChange={e => setEgForm(f => ({ ...f, categoria: e.target.value }))}>
                 {CATEGORIAS_DE_EGRESO.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -209,7 +210,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                 <option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option><option value="cheque">Cheque</option>{OpcionFiado({ session })}
               </select>
             </div></div>
-            <SiEsFiado metodo={egForm.metodo} vencimiento={egForm.vencimiento} desde={egForm.fecha} falta={!egForm.proveedor.trim()} onVencimiento={v => setEgForm(f => ({ ...f, vencimiento: v }))} />
+            <SiEsFiado metodo={egForm.metodo} vencimiento={egForm.vencimiento} desde={egForm.fecha} falta={!egForm.proveedor.trim()} onVencimiento={v => setEgForm(f => ({ ...f, vencimiento: v }))} data={data} gastos={[egForm]} yaEstaba={egForm.yaEstaba} onYaEstaba={v => setEgForm(f => ({ ...f, yaEstaba: v }))} />
             <input ref={egFileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleTicket} />
             {egForm.ticket && <div style={{ marginBottom: 12 }}><Foto src={egForm.ticket} alt="comprobante" className="parcela-foto" /></div>}
             {/* El aviso va pegado arriba del botón, en el pie fijo: suelto en la forma podía quedar fuera de la pantalla. */}
@@ -378,7 +379,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                   )}
                   {c.ticket && <Foto src={c.ticket} alt="ticket" style={{ width: "100%", borderRadius: 10, marginBottom: 8, maxHeight: 200, objectFit: "cover" }} />}
                   {c.estado === "aprobada" && esParaAlmacen(c) && (() => { const e = estadoDeCompra(c, data.almacen?.recibidas || []); return <div className="text-xs" style={{ marginBottom: 8, color: e.estado === "completa" ? "var(--safe)" : "var(--gold)" }}>{e.estado === "por_recibir" ? "Falta confirmar que la mercancía llegó al almacén." : e.estado === "por_valuar" ? `Recibida. Pendiente de valoración: falta el precio de ${e.sinValuar} artículo(s).` : `Recibida y valuada: ${fmt(e.inventario)} al inventario${e.gasto ? ` y ${fmt(e.gasto)} de gasto (lo que no era mercancía)` : ""}.`}</div>; })()}
-                  {c.estado === "pendiente" && (() => { const d = posibleDuplicado({ id: c.id, fecha: c.fecha, monto: c.monto }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [] }); return d.length ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo antes de aprobar: ya hay algo por ese mismo importe en esos días ({d.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es la misma compra, recházala: se contaría dos veces.</div> : null; })()}
+                  {c.estado === "pendiente" && (() => { const d = posibleDuplicado({ id: c.id, fecha: c.fecha, monto: c.monto }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [], cajachica: data.cajachica || [] }); return d.length ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo antes de aprobar: ya hay algo por ese mismo importe en esos días ({d.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es la misma compra, recházala: se contaría dos veces.</div> : null; })()}
                   {c.estado === "pendiente" ? (
                     <div className="gap-row">
                       <button className="btn btn-accent btn-sm" style={{ flex: 1 }} onClick={() => {

@@ -343,7 +343,7 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
   const [proveedor, setProveedor] = useState("");
   const [fecha, setFecha] = useState(today());
   const [guardando, setGuardando] = useState(false);
-  const [metodo, setMetodo] = useState(""), [vencimiento, setVencimiento] = useState("");
+  const [metodo, setMetodo] = useState(""), [vencimiento, setVencimiento] = useState(""), [yaEstaba, setYaEstaba] = useState({});
 
   const setLinea = (idLinea, campo, valor) => setLineas(ls => ls.map(l => l.idLinea === idLinea ? { ...l, [campo]: valor } : l));
 
@@ -368,7 +368,7 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
     // Los identificadores salen de la solicitud y del renglón: registrar la misma compra desde dos teléfonos es el
     // mismo gasto, la misma entrada y el mismo movimiento, no dos.
     const ops = [];
-    let proveedores = data.proveedores || [];
+    let proveedores = data.proveedores || [], falla = "";
     const movimientos = [];
     const ahora = new Date().toISOString(), quien = quienDe(session);
     lineas.forEach((l, idx) => {
@@ -395,7 +395,8 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
           id: `eg-sol-${solicitud.id}-${idx}`, fecha, concepto: `Compra: ${nombreInsumo}`, categoria: "insumos", destinoInsumo: "inventario",
           monto: costo, proveedor, solicitudId: solicitud.id, ...(metodo ? { metodo } : {}),
           registradoPor: { rol: session.role, id: session.id, nombre: session.nombre || "" },
-        }, { vencimiento, data, session, proveedores });
+        }, { vencimiento, yaEstaba, data, session, proveedores });
+        if (!g.ok) { falla ||= g.dice; return; }
         for (const o of g.ops) if (o.sec === "proveedores") proveedores = [...proveedores, o.item];
         ops.push(...g.ops);
       }
@@ -407,6 +408,9 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
         yaEsEgreso: costo > 0,
       }});
     });
+
+    // Nada se guarda a medias: si a lo fiado le falta algo se dice, y no entra ni al almacén ni a finanzas.
+    if (falla) { setGuardando(false); avisar(falla); return; }
 
     // Marcar la solicitud como comprada (misma operación en lote)
     ops.push({ tipo: "upd", sec: "solicitudes_compra", item: {
@@ -466,7 +470,7 @@ function ConfirmarCompraModal({ solicitud, data, add, upd, setInv, aplicarLote, 
           <div className="form-group" style={{ flex: 1 }}><label className="form-label">Fecha</label><input type="date" className="inp" value={fecha} onChange={e => setFecha(e.target.value)} max={today()} /></div>
         </div>
         {puedeFiado(session) && <div className="form-group"><label className="form-label" htmlFor="sc-met">¿Cómo se pagó?</label><select id="sc-met" className="inp" value={metodo} onChange={e => setMetodo(e.target.value)}><option value="">Ya se pagó</option>{OpcionFiado({ session })}</select></div>}
-        <SiEsFiado metodo={metodo} vencimiento={vencimiento} desde={fecha} falta={!proveedor.trim()} onVencimiento={setVencimiento} />
+        <SiEsFiado metodo={metodo} vencimiento={vencimiento} desde={fecha} falta={!proveedor.trim()} onVencimiento={setVencimiento} data={data} gastos={lineas.map(l => ({ proveedor, fecha, monto: l.costoTotal }))} yaEstaba={yaEstaba} onYaEstaba={setYaEstaba} />
 
         <div className="card" style={{ background: "var(--surface2)", padding: "10px 14px" }}>
           <div className="flex-b"><span className="font-bold">Total de la compra</span><span className="font-bold text-accent">{fmt(totalCompra)}</span></div>

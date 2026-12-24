@@ -132,6 +132,17 @@ test("donde_trabajo_lo_que_la_raya_no_dice_solo_llena_lo_que_falta_y_dice_cuanto
   const m = mete(crudo(), paq({ op: "trabajo de la raya", de: "Cuadrilla Inventada", del: "2026-11-09", al: "2026-11-14", actividad: "Juntar", parcela: "San Felipe 4" })), a = ver(m.datos).actividadesContables.find(x => x.trabajadorNombre === "Cuadrilla Inventada"); assert.deepEqual([a.tipo, a.parcelaId, a.costoTotal], ["Juntar", "p1", 700]);
 });
 
+test("la_actividad_se_guarda_con_su_nombre_del_catalogo_aunque_se_escriba_distinto", () => {
+  const d = mete(crudo(), paq({ op: "trabajo de la raya", de: "Cuadrilla Inventada", del: "2026-11-09", al: "2026-11-14", actividad: "RIEGO", cultivo: "Tomatillo" })).datos; assert.equal(ver(d).actividadesContables.find(x => x.trabajadorNombre === "Cuadrilla Inventada").tipo, "Riego");
+});
+test("si_el_mismo_paquete_trae_la_deuda_y_ademas_su_gasto_avisa_que_costaria_dos_veces", () => {
+  const cosas = { op: "deuda", de: "Refaccionaria Inventada", dio: "cosas", concepto: "Fertilizante a crédito", monto: 9000, fecha: "2026-11-05", para: "produccion" }, gasto = G({ concepto: "Fertilizante", monto: 9000, fecha: "2026-11-06" });
+  for (const l of [[cosas, gasto], [gasto, cosas]]) { const r = mira(crudo(), paq(...l)); assert.deepEqual(r.map(x => x.estado), ["lista", "lista"]); assert.match(r[1].avisos.join(), /el renglón 1 ya trae \$9,000.*costaría dos veces/i); } assert.deepEqual(mira(crudo(), paq(G(), G())).flatMap(x => x.avisos), [], "dos gastos iguales son dos gastos");
+});
+test("si_dos_renglones_hablan_de_los_mismos_dias_vale_el_de_abajo_en_cualquier_telefono", () => {
+  const T = (del, cultivo) => ({ op: "trabajo de la raya", de: "Cuadrilla Inventada", del, al: "2026-11-14", actividad: "Juntar", cultivo }), quedo = (d) => ver(d).actividadesContables.find(x => x.trabajadorNombre === "Cuadrilla Inventada").cultivo;
+  for (const [a, b] of [["Chile mirasol", "Tomatillo"], ["Tomatillo", "Chile mirasol"]]) { const d = mete(crudo(), paq(T("2026-11-09", a), T("2026-11-10", b))).datos; assert.deepEqual([quedo(d), quedo({ ...d, eventos: [...d.eventos].reverse() }), quedo({ ...d, eventos: [...d.eventos].sort((x, y) => (x.id < y.id ? -1 : 1)) })], [b, b, b]); }
+});
 test("si_se_dice_de_una_sola_persona_dice_lo_suyo_y_no_lo_de_todos_los_que_no_traen_sus_dias", () => {
   const sinDias = (contraparte, renglon, monto) => ({ ...HOJA, clase: "raya_pago", renglon, fecha: "2026-11-14", llave: `p:${renglon}`, contraparte, monto, abono: 0 }), c = crudo();
   c.eventos.push(ev("historico_lote", "2026-11-21", { docId: "d2", documento: "otra raya inventada.xlsx", renglones: [sinDias("MARIA INVENTADA", 61, 1000), sinDias("JOSE INVENTADO", 62, 1500)].map(x => ({ ...x, documento: "otra raya inventada.xlsx" })) }));
@@ -322,7 +333,7 @@ test("una_coma_decimal_no_se_lee_como_miles_y_dos_paquetes_en_un_mensaje_se_dice
   const dos = leerPaquete(`Son dos:\n${paq(G())}\n\nY el otro:\n${escribirPaquete({ id: "dos", titulo: "El segundo", renglones: [G({ monto: 9 })] })}`); assert.equal(dos.ok, true); assert.match(dos.aviso, /2 paquetes.*El segundo/);
 });
 test("lo_dicho_de_un_dinero_de_la_raya_se_puede_corregir_a_venta", () => {
-  const q = (fue) => paq({ op: "caja de la raya", dice: "De tomatillos", monto: 6200, fecha: "2026-11-14", fue, ...(fue === "venta" ? { cultivo: "Tomatillo" } : {}) }); for (const antes of ["prestamo", "fondo"]) { const m = mete(crudo(), q(antes)), [r] = mira(m.datos, q("venta")); assert.equal(r.estado, "lista", r.porque); assert.match(r.avisos.join(), /vale lo último/); assert.equal(sumarDinero(cuentas(mete(m.datos, q("venta")).datos).vende, -cuentas(m.datos).vende), 6200); }
+  const q = (fue) => paq({ op: "caja de la raya", dice: "De tomatillos", monto: 6200, fecha: "2026-11-14", fue, ...(fue === "venta" ? { cultivo: "Tomatillo" } : {}) }); for (const antes of ["prestamo", "fondo"]) { const m = mete(crudo(), q(antes)), [r] = mira(m.datos, q("venta")); assert.equal(r.estado, "lista", r.porque); assert.match(r.avisos.join(), /vale lo último/); assert.equal(sumarDinero(cuentas(mete(m.datos, q("venta"), { cuando: "2026-12-24T18:05:00.000Z" }).datos).vende, -cuentas(m.datos).vende), 6200); }
 });
 /* ════════════ LA GUÍA ════════════ */
 test("la_guia_de_los_paquetes_dice_todas_las_operaciones_con_sus_datos_y_su_ejemplo_se_puede_pegar", () => {

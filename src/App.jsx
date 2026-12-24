@@ -44,7 +44,7 @@ import { conQuienes, CLASES as CLASES_CON_QUIENES } from "./ejecucion.js";
 import { Ic, aplicarTemaGuardado } from "./icons.jsx";
 // Cálculos puros (dinero, fechas, cancelación). Viven aparte para poder
 // probarlos sin abrir la app: ver src/calculos.test.js y "npm test".
-import { fmt, fechaLocal, sumarDias, saldoCredito, estaCancelado, marcarCancelado, anotarCambioDeSueldo, sellarSueldoDelDia, sueldoDeAlta, conSueldoSemanal } from "./calculos";
+import { fmt, sumarDinero, fechaLocal, sumarDias, saldoCredito, estaCancelado, marcarCancelado, anotarCambioDeSueldo, sellarSueldoDelDia, sueldoDeAlta, conSueldoSemanal } from "./calculos";
 import { cambiosConEl, motivoPorLaOtra, reactivado } from "./deudas.js";
 import { enFila } from "./enFila.js";
 // Las fotos y los PDF viven fuera de los registros (teléfono + almacén privado).
@@ -772,7 +772,7 @@ function AppInner() {
   const replicarRef = useRef(null), subirRef = useRef({}), filaRef = useRef(null);
   subirRef.current = { online, queue, hayEnCola };
   if (!filaRef.current) filaRef.current = enFila({
-    mandar: (operacion, sec, x) => (operacion === "del" ? borrarRegistro(sec, x) : guardarRegistro(sec, x)),
+    mandar: (operacion, sec, x) => (operacion === "del" ? borrarRegistro(sec, x) : guardarRegistro(sec, x, { nuevo: operacion === "add" })),
     encolar: (...lo) => subirRef.current.queue(...lo), hayEnCola: (sec, id) => subirRef.current.hayEnCola(sec, id), enLinea: () => subirRef.current.online,
     alFallar: (e, operacion, sec) => console.warn(`Replicar falló (${operacion} ${sec}), encolando:`, e?.message),
   });
@@ -953,7 +953,11 @@ function AppInner() {
     // Un abono a un crédito vive dentro del crédito. Tampoco se borra: se cancela con su motivo y se queda a la vista.
     const abono = parte?.abonoId ? (registro.abonos || []).find(a => a.id === parte.abonoId) : null;
     if (parte?.abonoId && (!abono || estaCancelado(abono))) return false;
-    const motivo = (await pedirTexto(`Cancelar ${etiqueta}.
+    // Cancelar una deuda que ya tiene abonos quita de las cuentas dinero que sí salió: se dice antes, no después.
+    const abonado = sec === "creditos" && !abono ? sumarDinero((registro.abonos || []).filter(a => !estaCancelado(a)).map(a => a.monto || 0)) : 0;
+    const motivo = (await pedirTexto(`Cancelar ${etiqueta}.${abonado > 0 ? `
+
+OJO: ya tiene ${fmt(abonado)} abonados. Si se cancela, esos abonos dejan de contar. Si el pago sí se hizo, mejor no la canceles.` : ""}
 
 El registro NO se borra: se queda tachado con tu nombre y el motivo, para que después se pueda saber qué pasó.
 

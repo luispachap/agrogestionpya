@@ -28,7 +28,7 @@ export function decirTrabajoDeRaya({ nombre = "", desde, hasta, actividad = "", 
   if (!DONDE_FUE[donde]) return no("Falta decir dónde fue."); if (donde === "parcela" && !parcelaId) return no("Falta decir en qué parcela."); if (donde === "cultivo" && !limpio(cultivo)) return no("Falta decir de qué cultivo.");
   return { ok: true, evento: nuevoEvento({ tipo: T_TRABAJO_RAYA, cuando, fecha, quien, azar, datos: { nombre: deQuien(nombre), escrito: limpio(nombre), desde, hasta, actividad: limpio(actividad), donde, parcelaId: donde === "parcela" ? parcelaId : "", cultivo: donde === "general" ? "" : limpio(cultivo) } }) };
 }
-export const trabajosDichos = (eventos = []) => vigentes(eventos).filter(e => e.tipo === T_TRABAJO_RAYA).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando))).map(e => ({ id: e.id, ...e.datos, quien: e.quien?.nombre || "", cuando: e.cuando }));
+export const trabajosDichos = (eventos = []) => vigentes(eventos).filter(e => e.tipo === T_TRABAJO_RAYA).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)) || String(a.id).localeCompare(String(b.id))).map(e => ({ id: e.id, ...e.datos, quien: e.quien?.nombre || "", cuando: e.cuando }));
 // Lo que se dijo de ese renglón ese día. `sinDias`: la hoja no trae los días de esa persona.
 export function trabajoDichoDe(dichos = [], nombre, fecha, sinDias = false) {
   const k = deQuien(nombre), son = dichos.filter(x => x.desde <= fecha && fecha <= x.hasta);
@@ -37,6 +37,8 @@ export function trabajoDichoDe(dichos = [], nombre, fecha, sinDias = false) {
 // A dónde lo manda, con la forma que usa el costo de la raya. El cultivo que la hoja sí escribió se respeta.
 export function destinoDicho(x, escrito = "") {
   const c = escrito || x.cultivo;
+  if (x.donde === "parcela" && escrito && x.cultivo && llave(escrito) !== llave(x.cultivo)) return { parcelaId: null, cultivo: escrito };   // la hoja dice otro cultivo: ese día no fue ahí
+  if (x.donde === "general" && escrito) return { parcelaId: null, cultivo: escrito };   // «general» es para lo que no dice nada: el día que trae su cultivo se queda con él
   if (x.donde === "parcela") return { parcelaId: x.parcelaId, ...(c ? { cultivo: c } : {}) }; if (x.donde === "cultivo") return { parcelaId: null, cultivo: c };
   return { parcelaId: null, esBodega: true, cultivoBodega: (x.donde === "bodega" && c) || "__general__", ...(x.donde === "general" || !c ? { _general: { que: "general" } } : {}) };
 }

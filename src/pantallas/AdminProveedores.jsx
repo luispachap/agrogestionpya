@@ -5,6 +5,7 @@ import { unico } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, fechaCorta, sumarDinero, saldoCredito, cubetaVencimiento, CUBETAS_VENCIMIENTO, estaCancelado, vivos, esDelProveedor } from "../calculos";
+import { loQueSeDebe, corregirConEl, conSuEstado } from "../deudas.js";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { today, estiloCancelado, SelloCancelado, COLOR_CUBETA, EtiquetaVencimiento, revisaFicha, EditorRegistro } from "../piezas.jsx";
 import { FormaDeDeuda, QueDieron } from "../partes/deudas.jsx";
@@ -58,9 +59,7 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, session, o
   const proveedores = data.proveedores || [];
   const creditos = data.creditos || [];         // incluye los cancelados, para poder verlos
   const creditosVivos = vivos(creditos);        // los que sí cuentan en los totales
-  const deudaTotal = sumarDinero(creditosVivos.map(cr => saldoCredito(cr).saldo));
-  const deudaDinero = sumarDinero(creditosVivos.filter(c => c.formaPago === "dinero").map(cr => saldoCredito(cr).saldo));
-  const deudaCosecha = sumarDinero(creditosVivos.filter(c => c.formaPago === "cosecha").map(cr => saldoCredito(cr).saldo));
+  const { total: deudaTotal, dinero: deudaDinero, cosecha: deudaCosecha, deMas } = loQueSeDebe(creditos);
   // Antigüedad de lo que DEBEMOS, por cubeta. Un saldo sin fecha de vencimiento
   // no es una deuda, es un número: cae en "sin fecha" y la pantalla lo dice así.
   const porVencimiento = CUBETAS_VENCIMIENTO.map(cubeta => ({
@@ -117,6 +116,7 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, session, o
                 <div className="stat-label">Deuda total pendiente</div>
                 <div className="stat-val" style={{ fontSize: 26, color: deudaTotal > 0 ? "var(--gold)" : "var(--safe)" }}>{fmt(deudaTotal)}</div>
                 <div className="stat-sub">Pagable en dinero: {fmt(deudaDinero)} · en cosecha: {fmt(deudaCosecha)}</div>
+                {deMas > 0 && <div className="stat-sub">Aparte, se entregaron {fmt(deMas)} de más: falta cobrarlos</div>}
               </div>
             </div>
             <BandaVencimientos porVencimiento={porVencimiento} />
@@ -151,7 +151,7 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, session, o
             {proveedores.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin proveedores. Usa "+" para agregar uno.</div>}
             {proveedores.map(p => {
               const creds = creditos.filter(c => esDelProveedor(c, p));
-              const deuda = creds.reduce((s, c) => s + saldoCredito(c).saldo, 0);
+              const deuda = loQueSeDebe(creds).total;
               return (
                 <div key={p.id} className="list-item">
                   <div className="li-icon"><Ic e={p.tipo === "acreedor" ? "🏦" : "📦"} /></div>
@@ -218,6 +218,8 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
     setAbForm(FA0); setShowAbono(false);
   };
 
+  // Lo fiado y su gasto son el mismo hecho: si se corrige cuánto fue, o qué día, cambia en los dos (src/deudas.js).
+  const corregir = (sec, item) => { upd(sec, Number(item.monto) === Number(cr.monto) ? item : conSuEstado(item)); for (const x of corregirConEl(sec, cr, item, data)) upd(x.sec, x.item); };
   // Un abono es dinero: no se borra. Se cancela con su motivo y se queda en el historial, tachado.
   const cancelarAbono = ab => cancelar("creditos", cr.id, `el abono de ${fmt(ab.monto)}`, { abonoId: ab.id });
 
@@ -314,7 +316,7 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
       </div>
       {editCred && (
         <EditorRegistro
-          seccion="creditos" registro={cr} titulo={cr.concepto || "Crédito"} upd={upd}
+          seccion="creditos" registro={cr} titulo={cr.concepto || "Crédito"} upd={corregir}
           campos={[
             ["concepto", "Concepto", "text"],
             ["monto", "Monto del crédito", "number"],

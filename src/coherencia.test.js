@@ -298,6 +298,15 @@ test("en_las_polizas_lo_fiado_va_contra_la_cuenta_de_proveedores_y_se_salda_al_a
   const sin = saca({}); assert.deepEqual(sin.movimientos.map(m => [m.cuenta, m.contracuenta, m.monto]), [["GASTO", "BANCO", 5000]], "sin esa cuenta va como hasta ahora"); assert.deepEqual(sin.fuera.map(x => [x.que, x.monto]), [["créditos y sus abonos", 11000]]);
 });
 
+// 24 dic: lo entregado a quien ya había adelantado salía cargado al banco, como si hubiera entrado dinero, y la cuenta de acreedores no bajaba.
+test("en_las_polizas_lo_que_se_le_entrega_a_quien_ya_habia_adelantado_baja_su_deuda_y_no_entra_al_banco", () => {
+  const venta = nuevaSalida({ datos: { cultivo: "Chile", parcelaId: "p1", cliente: "Cliente Inventado", contraAdelanto: true, pesadas: [{ neto: 1000 }], categorias: [{ categoria: "Primera", kg: 1000, precioKg: 90 }] }, quien: { id: "u1", nombre: "Admin" }, cuando: "2026-11-12T18:00:00.000Z", fecha: "2026-11-12", id: "sal-1" }).evento;
+  let d = armar({ eventos: [venta], creditos: [{ id: "cr1", proveedor: "Cliente Inventado", concepto: "Adelanto", fecha: D, monto: 100000, recibido: "dinero", formaPago: "cosecha", abonos: [] }] }); const [e] = entregasPorBajar({ ventas: ventasPorBascula(salidasDe(d.eventos)), creditos: d.creditos }); d = { ...d, creditos: bajarDeLasDeudas(e) };
+  const saca = (cfg) => movimientosContables({ vendido: vendidoDe(d), gastado: gastadoDe(d), actividades: [], dinero: dineroDe(d).movs, fiados: dineroDe(d).fiados, parcelas: d.parcelas, siembras: [] }, { cuentaIngresos: "VENTAS", contraIngresos: "BANCO", contraEgresos: "BANCO", ...cfg }), con = saca({ cuentaCreditos: "ACREEDORES" });
+  assert.deepEqual(con.movimientos.map(m => [m.tipo, m.cuenta, m.contracuenta, m.monto]), [["credito", "BANCO", "ACREEDORES", 100000], ["ingreso", "VENTAS", "ACREEDORES", 90000]], "al banco sólo entraron los 100,000, y queda debiendo 10,000"); assert.deepEqual(con.fuera, []);
+  const sin = saca({}); assert.deepEqual(sin.movimientos, []); assert.deepEqual(sin.fuera.map(x => [x.que, x.monto]).sort((a, b) => a[1] - b[1]), [["ventas que se fueron a pagar una deuda (no entró dinero)", 90000], ["créditos y sus abonos", 100000]], "sin esa cuenta no se inventa: se dice");
+});
+
 test("lo_que_hay_que_pagar_en_la_semana_sale_solo_y_lo_ya_pagado_no_se_pide_otra_vez", () => {
   const raya = { desde: "2026-11-09", hasta: "2026-11-15", total: 10000 }, pago = (monto, desde = "2026-11-09") => ev("pago_personal", "2026-11-14", { a: { tipo: "trabajador", id: "t1" }, desde, hasta: "2026-11-14", monto, medio: "efectivo" });
   const creditos = [{ id: "a", concepto: "Fertilizante", monto: 5000, abonos: [{ id: "x", monto: 1000 }], vencimiento: "2026-11-12", estado: "activo" }, { id: "b", concepto: "Otra", monto: 900, vencimiento: "2027-01-01", estado: "activo" }, { id: "c", concepto: "Cancelada", monto: 700, vencimiento: "2026-11-01", cancelado: true }];

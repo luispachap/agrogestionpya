@@ -29,7 +29,8 @@ import { ajustesPorDestino, almacenEnDinero, vendidoDe, gastadoDe, resultadoDe, 
 import { yaEsCosto } from "./resultado.js";
 import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
-import { fmt, fmtN, fechaCorta, sumarDinero, periodoCorto, fechaLocal, sumarDias, saldoCredito, diasParaVencer, cubetaVencimiento, estaCancelado, vivos, delRancho, totalCosecha, idDeLote, conExistenciaDeLote } from "./calculos";
+import { fmt, fmtN, fechaCorta, sumarDinero, periodoCorto, fechaLocal, sumarDias, diasParaVencer, cubetaVencimiento, estaCancelado, delRancho, totalCosecha, idDeLote, conExistenciaDeLote } from "./calculos";
+import { loQueSeDebe } from "./deudas.js";
 import { seguridadDeParcela } from "./lectura.js";
 import { esReferencia } from "./archivos.js";
 import { enlaceDeArchivo } from "./almacenArchivos.js";
@@ -1396,7 +1397,7 @@ export function calcProyeccionSemanal(data) {
   const n = necesidadDeLaSemana({ trabajadores: data.trabajadores || [], encargados: data.encargados || [], desde: lunes, hasta: sumarDias(lunes, 6) });
   const rayasSemana = n.trabajadores, sueldoEncargados = n.encargados;
   // Abonos a proveedores: saldo de créditos activos (lo que se debe)
-  const deudaProveedores = vivos(data.creditos).reduce((s, cr) => s + saldoCredito(cr).saldo, 0);
+  const deudaProveedores = loQueSeDebe(data.creditos).total;
   // Compras pendientes aprobadas
   const comprasPendientes = (data.compras || []).filter(c => c.estado === "pendiente").length;
   const total = n.total;

@@ -58,6 +58,24 @@ test("vale_lo_ultimo_que_se_dijo_y_cancelarlo_lo_regresa_a_como_estaba", () => {
   const fuera = [a, b].map(e => cancelarEvento(e, { motivo: "No era", quien: QUIEN, cuando: AHORA }).evento); assert.deepEqual(costo(fuera).actividades, costo().actividades);
   assert.deepEqual(de(costo([di({ hasta: "2026-11-16" }).evento]), "Cuadrilla Las de prueba").map(x => x[2]), ["p1", null], "sólo los días que se dijeron");
 });
+// Lo escrito manda (Luis, 19 dic), y lo que una persona dice aquí es como si estuviera escrito: la regla «el hilo y las estacas son de los
+// tomates» es para cuando nadie dijo nada (24 dic: se dijo chile y el costo se iba al jitomate).
+test("el_cultivo_que_se_dijo_manda_sobre_la_regla_del_hilo_y_las_estacas", () => {
+  for (const actividad of ["Sacar estacas", "Poner hilo"]) for (const donde of [{ donde: "cultivo", parcelaId: "" }, { donde: "parcela", parcelaId: "p1" }]) assert.deepEqual(de(costo([di({ actividad, cultivo: "Chile mirasol", ...donde }).evento]), "Cuadrilla Las de prueba").map(x => x[3]), ["Chile mirasol", "Chile mirasol"], `${actividad} ${donde.donde}`);
+  assert.equal(de(costo([di({ actividad: "Sacar estacas", donde: "parcela", parcelaId: "p1", cultivo: "" }).evento]), "Cuadrilla Las de prueba")[0][3], "Jitomate", "si no se dijo de qué cultivo, sigue la regla");
+});
+test("decir_que_fue_general_no_le_quita_el_cultivo_a_los_dias_que_si_lo_traen_escrito", () => {
+  const raya = [pago(5, 1000, "PERSONA UNO"), dia(5, "2026-11-16", "A08", "PERSONA UNO", { cultivoEscrito: "AJO" }), dia(5, "2026-11-17", "ARREGLAR", "PERSONA UNO")], t = trabajosDichos([di({ nombre: "PERSONA UNO", donde: "general", parcelaId: "", cultivo: "", actividad: "" }).evento]);
+  const c = costoDeLaRaya({ historico: raya, catalogo: catalogoDeClaves([]), ligas: LIGAS, parcelas: PARCELAS, trabajoDicho: (n, f, sinDias) => trabajoDichoDe(t, n, f, sinDias) }); assert.deepEqual(de(c, "PERSONA UNO").map(x => [x[0], x[3]]), [["2026-11-16", "Ajo"], ["2026-11-17", "__general__"]]);
+});
+test("si_el_dia_trae_escrito_otro_cultivo_no_se_le_pone_la_parcela_que_se_dijo_para_el_otro", () => {
+  // «Anduvo en Don José 1, en el tomatillo»: el día que la hoja dice AJO no fue ahí.
+  const raya = [pago(5, 1000, "PERSONA UNO"), dia(5, "2026-11-16", "A08", "PERSONA UNO", { cultivoEscrito: "AJO" }), dia(5, "2026-11-17", "DESHIERBA", "PERSONA UNO")], c = (mas) => { const t = trabajosDichos([di({ nombre: "PERSONA UNO", actividad: "", ...mas }).evento]); return de(costoDeLaRaya({ historico: raya, catalogo: catalogoDeClaves([]), ligas: LIGAS, parcelas: PARCELAS, trabajoDicho: (n, f, sinDias) => trabajoDichoDe(t, n, f, sinDias) }), "PERSONA UNO").map(x => x.slice(2, 4)); };
+  assert.deepEqual(c({ cultivo: "Tomatillo" }), [[null, "Ajo"], ["p1", "Tomatillo"]]); assert.deepEqual(c({ cultivo: "" })[0], ["p1", "Ajo"], "si sólo se dijo la parcela, sí es ahí");
+});
+test("dos_cosas_dichas_en_el_mismo_instante_dan_lo_mismo_en_todos_los_telefonos", () => {
+  const a = di().evento, b = di({ donde: "cultivo", parcelaId: "", cultivo: "Ajo", desde: "2026-11-17" }).evento; assert.equal(a.cuando, b.cuando); assert.deepEqual(de(costo([a, b]), "Cuadrilla Las de prueba"), de(costo([b, a]), "Cuadrilla Las de prueba"));
+});
 test("no_se_guarda_a_medias_y_dice_que_falta", () => {
   assert.match(di({ parcelaId: "" }).dice, /qué parcela/); assert.match(di({ donde: "cultivo", cultivo: "" }).dice, /qué cultivo/); assert.match(di({ donde: "" }).dice, /dónde/); assert.match(di({ hasta: "2026-11-01" }).dice, /fechas/); assert.match(di({ desde: "" }).dice, /fechas/); assert.match(di({ quien: null }).dice, /quién/);
   assert.equal(di().evento.tipo, T_TRABAJO_RAYA);

@@ -144,6 +144,30 @@ with sync_playwright() as p:
     montos = sorted(a["monto"] for a in laDe()["abonos"])
     caso("DOS APARATOS — un abono capturado sin señal ($111) y otro al mismo tiempo en otro teléfono ($222) quedan LOS DOS en la nube", 111 in montos and 222 in montos and len(montos) == n0 + 2, montos)
 
+    # ── La otra mitad ya estaba capturada (24 dic): se pregunta si es lo mismo, y no cuesta ni se debe dos veces ──
+    EGR = "() => JSON.parse(JSON.stringify(window.__agroDatos.egresos || []))"; vivos = lambda l: [x for x in l if not x.get("cancelado")]; cuerpo = lambda pg: pg.locator("body").inner_text()
+    A.evaluate("() => { window.__agro.add('egresos', { id: 'eg-costales', fecha: '2026-11-08', concepto: 'COSTALES PAGADOS', monto: 1500, categoria: 'otro', metodo: 'efectivo' }); }"); A.wait_for_timeout(600); g0 = A.evaluate(EGR); c0 = A.evaluate(CRED); s0 = A.evaluate(FLUJO)["egresos"]
+    ir(A, "proveedores"); A.locator(".top-bar button", has_text="+").click(); A.wait_for_timeout(300); A.get_by_label("Nombre del proveedor").fill("COSTALERO INVENTADO"); A.get_by_role("button", name="Algo fiado").click(); A.locator("#deu-para").select_option("general"); A.locator("#deu-conc").fill("COSTALES"); A.locator("#deu-monto").fill("1500"); A.locator("#deu-dia").fill("2026-11-09"); A.wait_for_timeout(300)
+    A.get_by_role("button", name="Guardar la deuda").click(); A.wait_for_timeout(400); t = cuerpo(A)
+    caso("si el gasto ya estaba capturado, la forma lo dice y no guarda hasta que se conteste", "Ya hay un gasto de $1,500 del 8 nov 2026: COSTALES PAGADOS. ¿Es esto mismo?" in t and len(A.evaluate(CRED)) == len(c0), t[-700:])
+    A.get_by_role("button", name="Es el mismo: ponerle su deuda").click(); A.get_by_role("button", name="Guardar la deuda").click(); A.wait_for_timeout(700); g1 = A.evaluate(EGR); c1 = A.evaluate(CRED); s1 = A.evaluate(FLUJO)["egresos"]; cos = [x for x in g1 if x["id"] == "eg-costales"][0]
+    caso("si es el mismo, queda una deuda, el gasto sigue siendo uno y ya no cuenta como dinero que salió", len(c1) == len(c0) + 1 and len(vivos(g1)) == len(vivos(g0)) and s1 == s0 - 1500 and cos["metodo"] == "credito" and cos["creditoId"] == c1[-1]["id"], [cos, s0, s1])
+    A.locator(".card", has_text="COSTALES").first.click(); A.wait_for_timeout(400); A.get_by_role("button", name="Editar datos del crédito").click(); A.wait_for_timeout(300); A.locator(".modal-sheet").get_by_role("spinbutton").first.fill("1400"); A.get_by_role("button", name="Guardar cambios").click(); A.wait_for_timeout(600)
+    cos = [x for x in A.evaluate(EGR) if x["id"] == "eg-costales"][0]; deu = [x for x in A.evaluate(CRED) if x["concepto"] == "COSTALES"][0]; caso("corregir cuánto fue la deuda corrige también su gasto", cos["monto"] == 1400 and deu["monto"] == 1400, [cos["monto"], deu["monto"]])
+    A.get_by_role("button", name="Cancelar crédito").click(); A.wait_for_timeout(800); cos = [x for x in A.evaluate(EGR) if x["id"] == "eg-costales"][0]; deu = [x for x in A.evaluate(CRED) if x["concepto"] == "COSTALES"][0]
+    caso("cancelar esa deuda no se lleva el gasto que ya estaba: lo suelta y vuelve a contar como pagado", deu.get("cancelado") and not cos.get("cancelado") and cos["metodo"] == "efectivo" and not cos.get("creditoId") and A.evaluate(FLUJO)["egresos"] == s0 - 100, [cos, A.evaluate(FLUJO)["egresos"], s0])
+    # Al revés: la deuda ya estaba y ahora se captura su gasto fiado.
+    A.evaluate("() => { window.__agro.add('creditos', { id: 'cr-de-antes', fecha: '2026-11-09', concepto: 'FERTILIZANTE DE ANTES', monto: 900, proveedor: 'AGRO INVENTADA', proveedorId: '', recibido: 'cosas', formaPago: 'dinero', abonos: [], estado: 'activo' }); }"); A.wait_for_timeout(500); n1 = len(A.evaluate(CRED)); s2 = A.evaluate(FLUJO)["egresos"]
+    ir(A, "contabilidad"); A.get_by_role("button", name="+ Movimiento").click(); A.wait_for_timeout(300); A.locator(".option-card", has_text="Registrar Egreso").click(); A.wait_for_timeout(300)
+    campo(A, "Concepto").fill("FERTILIZANTE"); campo(A, "Monto ($)").fill("900"); campo(A, "Fecha").fill("2026-11-09"); campo(A, "Proveedor").fill("Agro inventada"); A.locator("select", has=A.locator("option", has_text="Fiado")).select_option("credito"); A.wait_for_timeout(300); t = cuerpo(A)
+    caso("si la deuda ya estaba en Deudas, el gasto fiado pregunta si es la misma compra", "En Deudas ya hay $900 con AGRO INVENTADA: FERTILIZANTE DE ANTES" in t and A.get_by_role("button", name="Es la misma").count() == 1, t[-900:])
+    A.get_by_role("button", name="Guardar Egreso").click(); A.wait_for_timeout(300); caso("y sin contestar no guarda", "Di si es esta misma compra" in cuerpo(A) and len(A.evaluate(CRED)) == n1)
+    A.get_by_role("button", name="Es la misma").click(); A.get_by_role("button", name="Guardar Egreso").click(); A.wait_for_timeout(700); e9 = [x for x in A.evaluate(EGR) if x["concepto"] == "FERTILIZANTE"]
+    caso("se liga a la deuda que ya estaba: no se debe dos veces ni sale del flujo", len(e9) == 1 and e9[0].get("creditoId") == "cr-de-antes" and len(A.evaluate(CRED)) == n1 and A.evaluate(FLUJO)["egresos"] == s2, [e9, n1, A.evaluate(FLUJO)["egresos"], s2])
+    # Una deuda que ya tiene abonos: antes de cancelarla se dice que ese dinero dejaría de contar.
+    ir(A, "proveedores"); A.locator(".card", has_text="FERTILIZANTE A CREDITO").first.click(); A.wait_for_timeout(400); A.contesta = ""; A.get_by_role("button", name="Cancelar crédito").click(); A.wait_for_timeout(700); A.contesta = "Se capturó dos veces"
+    caso("al querer cancelar una deuda con abonos avisa cuánto se lleva, y sin motivo no la cancela", any("OJO: ya tiene $" in d and "abonados" in d for d in A.dialogos) and not [x for x in A.evaluate(CRED) if x["concepto"] == "FERTILIZANTE A CREDITO"][0].get("cancelado"), A.dialogos[-2:]); subio(A)
+
     # ── Perfiles ──
     H = telefono(ENC); H.evaluate("p => window.__agroIr(p)", "deudas"); H.wait_for_timeout(600)
     caso("al encargado no se le abre Deudas ni Proveedores (que la base no le da los créditos se prueba aparte, contra la base)", "FERTILIZANTE A CREDITO" not in H.locator("body").inner_text())

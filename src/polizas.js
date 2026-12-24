@@ -21,7 +21,7 @@
 // ════════════════════════════════════════════════════════════════════════
 import { sumarDinero, delRancho, repartirDinero } from "./calculos.js";
 import { partesDe } from "./ciclos.js";
-import { esConsumoDeAlmacen, claseDeInsumo } from "./resultado.js";
+import { esConsumoDeAlmacen, claseDeInsumo, COBROS_SIN_DINERO } from "./resultado.js";
 
 export const CUENTAS_NUEVAS = [
   { cuenta: "cuentaPagos", contra: "contraPagos", tCuenta: "Pagos al personal (cargo: sueldos por pagar)", tContra: "Contracuenta de los pagos (abono: banco/caja)", sinCuenta: "contraManoObra", sinContra: "contraEgresos", ayuda: "Si las dejas vacías se usan la contracuenta de mano de obra y la de egresos." },
@@ -47,7 +47,9 @@ export function movimientosContables({ vendido = [], gastado = [], actividades =
   for (const e of delRancho(gastado)) { if (!enRango(e.fecha)) continue; const compra = claseDeInsumo(e) === "inventario", consumo = esConsumoDeAlmacen(e);
     for (const x of porCultivo(e, e.monto)) pon({ fecha: e.fecha, tipo: compra ? "compra" : "egreso", concepto: e.concepto || "Egreso", monto: x.monto, cuenta: compra ? cuenta("cuentaCompras") : cfg.cuentaEgresos || "", contracuenta: consumo ? cuenta("cuentaCompras") : (esFiado.has(e.id) && debe) || cfg.contraEgresos || "", cultivo: x.cultivo, referencia: e.proveedor || "" }); }
   for (const g of delRancho(vendido)) { if (!enRango(g.fecha)) continue; if (g._de === "bodega") { noVa("lo que tomó la bodega del rancho", g.monto); continue; }
-    for (const x of porCultivo(g, g.monto)) pon({ fecha: g.fecha, tipo: "ingreso", concepto: g.concepto || "Ingreso", monto: x.monto, cuenta: cfg.cuentaIngresos || "", contracuenta: cfg.contraIngresos || "", cultivo: x.cultivo, referencia: g.cliente || "" }); }
+    // Lo que se le entregó a quien ya había adelantado (o se pagó en especie) es venta y no es dinero que entró: le baja a lo que se debe.
+    const contraDeuda = COBROS_SIN_DINERO.includes(g.metodo); if (contraDeuda && !debe) { noVa("ventas que se fueron a pagar una deuda (no entró dinero)", g.monto); continue; }
+    for (const x of porCultivo(g, g.monto)) pon({ fecha: g.fecha, tipo: "ingreso", concepto: g.concepto || "Ingreso", monto: x.monto, cuenta: cfg.cuentaIngresos || "", contracuenta: contraDeuda ? debe : cfg.contraIngresos || "", cultivo: x.cultivo, referencia: g.cliente || "" }); }
   for (const a of actividades) { const mo = Number(a.costoMO) || 0; if (!enRango(a.fecha) || mo <= 0) continue;
     for (const x of a.esBodega ? [{ cultivo: a.cultivoBodega === "__general__" ? "" : a.cultivoBodega || "", monto: mo }] : porCultivo(a, mo)) pon({ fecha: a.fecha, tipo: "costoMO", concepto: `Mano de obra: ${a.tipo || "actividad"}`, monto: x.monto, cuenta: cfg.cuentaManoObra || "", contracuenta: cfg.contraManoObra || "", cultivo: x.cultivo }); }
   // Con una cuenta de inventario propia, lo que se usa del almacén sale de ella y entra al gasto el día que se usó.

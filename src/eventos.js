@@ -137,7 +137,15 @@ export function sinValidar(eventos) {
 // Los vigentes, ya sin repetidos: quien pregunte por aquí nunca cuenta dos veces
 // el mismo evento, aunque la lista venga de juntar dos aparatos.
 // Y nunca uno sensible que la base no haya autorizado.
-export const vigentes = (eventos) => sinRepetir(eventos).filter(e => estaVigente(e) && cuenta(e));
+// Y si dos aparatos sin señal corrigieron el MISMO hecho, vale la última corrección: cada una nace como un hecho nuevo, y las dos
+// contaban (24 dic: el precio de una salida puesto en dos teléfonos vendía el doble).
+export const vigentes = (eventos) => soloLaUltimaCorreccion(sinRepetir(eventos).filter(e => estaVigente(e) && cuenta(e)));
+const masNueva = (a, b) => String(a.capturado || a.cuando).localeCompare(String(b.capturado || b.cuando)) || String(a.id).localeCompare(String(b.id));
+function soloLaUltimaCorreccion(lista) {
+  let vale = null, otras = null;
+  for (const e of lista) if (e.relacion === "corrige" && e.origen) { vale ||= new Map(); const ya = vale.get(e.origen); if (!ya) { vale.set(e.origen, e); continue; } otras ||= new Set(); if (masNueva(e, ya) > 0) { otras.add(ya.id); vale.set(e.origen, e); } else otras.add(e.id); }
+  return otras ? lista.filter(e => !otras.has(e.id)) : lista;
+}
 
 // Cancelar: el evento se queda, tachado, y deja de producir efectos.
 export function cancelarEvento(evento, { motivo, quien, cuando }) {

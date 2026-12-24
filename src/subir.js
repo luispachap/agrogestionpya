@@ -95,7 +95,9 @@ export async function altaUnaVez(cliente, tabla, fila, obj) {
 }
 
 // Devuelve el renglón que quedó en la base cuando la base lo regresa (los eventos, para traer su sello), o null.
-export async function subirRegistro(cliente, tabla, obj) {
+// `nuevo`: acaba de nacer en este teléfono y es su primer intento. Con su marca de nacimiento nadie más pudo haberlo tocado: no hay que
+// leer antes lo que tiene la nube.
+export async function subirRegistro(cliente, tabla, obj, { nuevo = false } = {}) {
   if (tabla === "eventos") {
     const c = {
       alta: (f) => altaUnaVez(cliente, "eventos", f, obj),
@@ -106,9 +108,10 @@ export async function subirRegistro(cliente, tabla, obj) {
   }
   const fila = objetoAFila(tabla, obj);
   if (SOLO_ALTA.includes(tabla)) return altaUnaVez(cliente, tabla, fila, obj);
-  if (UNIONES_DE_REGISTROS[tabla]) {
+  if (UNIONES_DE_REGISTROS[tabla] && !(nuevo && obj._nace)) {
     // Antes de subir un crédito se lee el de la nube y se UNEN sus abonos: si otro aparato registró un abono mientras
-    // éste estaba sin señal, subir encima lo borraba (dinero pagado que desaparecía).
+    // éste estaba sin señal, subir encima lo borraba (dinero pagado que desaparecía). Y en todo lo de dinero, si mientras
+    // tanto alguien lo canceló, sigue cancelado (`unirCancelado`).
     const ya = await cliente.leer(tabla, fila.id);
     if (ya.error) throw ya.error;
     if (ya.data) {

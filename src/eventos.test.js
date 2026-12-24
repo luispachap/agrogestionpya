@@ -65,6 +65,14 @@ test("una_copia_vieja_de_otro_telefono_no_revive_un_evento_cancelado", () => {
   assert.deepEqual(efectosDe([c, e]), []); assert.deepEqual(efectosDe([e, c]), []);
 });
 
+// 24 dic: dos teléfonos sin señal le pusieron el mismo precio a una salida y se contaba dos veces lo vendido.
+test("si_dos_telefonos_corrigen_lo_mismo_sin_verse_vale_la_ultima_correccion_y_no_las_dos", () => {
+  const e = nuevoEvento({ tipo: "x", cuando: "2026-11-10T18:00:00Z", fecha: "2026-11-10", quien: { id: "u" }, datos: { monto: 1 }, azar: 0.1 }), corrige = (monto, cuando, azar) => corregirEvento(e, { datos: { monto } }, { motivo: "Se supo", quien: { id: "u" }, cuando, azar });
+  const A = corrige(2, "2026-12-01T18:00:00Z", 0.2), B = corrige(3, "2026-12-01T19:00:00Z", 0.3); for (const l of [[A.anterior, A.nuevo, B.nuevo], [B.nuevo, A.nuevo, B.anterior]]) assert.deepEqual(vigentes(l).map(x => x.datos.monto), [3]);
+  const otra = corregirEvento(A.nuevo, { datos: { monto: 4 } }, { motivo: "Otra vez", quien: { id: "u" }, cuando: "2026-12-02T18:00:00Z", azar: 0.4 }); assert.deepEqual(vigentes([A.anterior, otra.anterior, otra.nuevo]).map(x => x.datos.monto), [4], "corregir lo corregido es una cadena, no dos");
+  const cuelga = (azar) => nuevoEvento({ tipo: "y", cuando: "2026-11-11T18:00:00Z", fecha: "2026-11-11", quien: { id: "u" }, origen: e.id, relacion: "cuelga", azar, datos: {} }); assert.equal(vigentes([e, cuelga(0.5), cuelga(0.6)]).length, 3, "lo que cuelga de un hecho sin corregirlo no se quita");
+});
+
 test("lo_que_cuelga_de_un_evento_sin_corregirlo_se_encuentra", () => {
   const retiro = ev({ kilos: 10 });
   const devol = ev({ kilos: 3 }, { origen: retiro.id, relacion: "devuelve", cuando: "2026-11-19T18:00:00Z" });

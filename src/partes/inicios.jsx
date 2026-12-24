@@ -1,7 +1,8 @@
 // EL INICIO DE CADA PERFIL, con sus tarjetas (docs/reglas/pantallas.md).
 import { ajusteVigente } from "../cuadrillas.js";
 import { porCerrar, avisosPara } from "../movimientos.js";
-import { fmtN, fmt, sumarDinero, fechaLocal, vivos, saldoCredito } from "../calculos";
+import { fmtN, fmt, sumarDinero, fechaLocal, vivos } from "../calculos";
+import { loQueSeDebe } from "../deudas.js";
 import {
   today, quienDe, seguimientoDe, useTarjetaDelInicio, resultadoDe, costoDe, ingresosDe, LOGO_AGROSELECTOS, MenuCtx, TePregunta, LoQueFaltaExplicar,
   ClimaDelInicio, AccesosInicio, Foto, AprobacionExternosBanner, nombreDeSiembra, reporteSiembra, ResultadoDelAnio,
@@ -459,7 +460,7 @@ export function DuenoHome({ data, session, onNav, onLogout }) {
 /* Para quien administra el dinero del rancho: deudas, pagos,
    y la proyección de cuánto se necesita la próxima semana. */
 export function FinanzasHome({ data, session, onNav, onLogout }) {
-  const deudaCreditos = vivos(data.creditos).reduce((s, cr) => s + saldoCredito(cr).saldo, 0);
+  const deudaCreditos = loQueSeDebe(data.creditos).total;
   const prestamosPorCobrar = vivos(data.prestamos).filter(p => p.estado === "activo")
     .reduce((s, p) => s + ((p.monto || 0) - (p.abonado || 0)), 0);
   const caja = vivos(data.cajachica).reduce((s, c) => s + (c.tipo === "entrada" ? c.monto : -c.monto), 0);

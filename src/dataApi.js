@@ -174,9 +174,9 @@ export const clienteSupabase = {
   leer: (tabla, id) => supabase.from(tabla).select("*").eq("id", id).maybeSingle(),
 };
 
-export async function guardarRegistro(tabla, obj) {
+export async function guardarRegistro(tabla, obj, como = {}) {
   if (!supabaseListo) throw new Error("Supabase no está configurado");
-  const devuelta = await subirRegistro(clienteSupabase, tabla, obj);
+  const devuelta = await subirRegistro(clienteSupabase, tabla, obj, como);
   // De un evento se trae de regreso lo que la base le selló (cuándo lo recibió y, si es sensible, si lo autorizó).
   if (tabla === "eventos" && devuelta) { try { alSellar?.(filaAObjeto(devuelta)); } catch { /* el sello llega igual en la siguiente bajada */ } }
   return true;

@@ -684,7 +684,14 @@ export function juntarLotes(lotes = []) {
   }
   return [...por.values()].map(conExistenciaDeLote);
 }
-export const UNIONES_DE_REGISTROS = { creditos: { unir: unirCredito, falta: leFaltanAbonos }, embarques: { unir: unirEmbarque, falta: leFaltanCobros }, cosechas: { unir: unirCosecha, falta: leFaltaCosecha }, terminados: { unir: unirLote, falta: leFaltanMovimientos } };
+// LO CANCELADO NO REVIVE PORQUE OTRO TELÉFONO NO SE HABÍA ENTERADO (24 dic). Si alguien cancela un gasto y otro, que todavía lo veía vivo,
+// le corrige algo después, su versión es la más nueva y el gasto volvía a contar sin que nadie lo dijera. El que lo corrigió sin saberlo no
+// trae esa cancelación en su historial; el que lo reactivó a propósito sí (`reactivado`, deudas.js), y ése queda vivo.
+export const noSeEntero = (x, tachado) => !!x && estaCancelado(tachado) && !estaCancelado(x) && !(x.historialCancelacion || []).some(h => h.en === tachado.canceladoEn);
+export const unirCancelado = (gana, otro) => (!gana || !otro ? gana || otro : noSeEntero(gana, otro) ? { ...gana, cancelado: true, motivoCancelacion: otro.motivoCancelacion, canceladoPor: otro.canceladoPor, canceladoEn: otro.canceladoEn } : gana);
+const DE_DINERO = { unir: unirCancelado, falta: noSeEntero };
+export const UNIONES_DE_REGISTROS = { ingresos: DE_DINERO, egresos: DE_DINERO, prestamos: DE_DINERO, cajachica: DE_DINERO, aplicaciones: DE_DINERO,
+  creditos: { unir: (gana, otro) => unirCancelado(unirCredito(gana, otro), otro), falta: (a, b) => leFaltanAbonos(a, b) || noSeEntero(a, b) }, embarques: { unir: unirEmbarque, falta: leFaltanCobros }, cosechas: { unir: unirCosecha, falta: leFaltaCosecha }, terminados: { unir: unirLote, falta: leFaltanMovimientos } };
 
 // CERRAR UNA TARIMA QUE TODAVÍA TRAE CAJAS. Antes bastaba un «¿Confirmar?» y esas cajas salían de circulación sin que
 // quedara por qué ni quién. Ahora, si trae cajas, hay que decir el porqué; cerrarla queda con quién y cuándo.

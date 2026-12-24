@@ -51,7 +51,8 @@ export function loQueHayQuePagar({ raya = null, eventos = [], aguinaldo = null, 
   l.push({ de: "luz", concepto: "Luz de los pozos", monto: "" });
   const porDar = sumarDinero(aguinaldo?.falta || 0, aguinaldo?.faltaSegunHoja || 0);   // lo dicho sin pagar y lo que la hoja de la semana deja pendiente
   if (porDar > 0) l.push({ de: "aguinaldo", concepto: `Aguinaldo de ${aguinaldo.anio} (falta pagar)`, monto: String(porDar) });
-  for (const c of creditos) { const s = saldoCredito(c).saldo; if (estaCancelado(c) || c.estado === "pagado" || !(s > 0) || !c.vencimiento || !raya || c.vencimiento > raya.hasta) continue;
+  // (Lo que se paga con cosecha no pide dinero: se va bajando con cada entrega.)
+  for (const c of creditos) { const s = saldoCredito(c).saldo; if (estaCancelado(c) || c.formaPago === "cosecha" || c.estado === "pagado" || !(s > 0) || !c.vencimiento || !raya || c.vencimiento > raya.hasta) continue;
     l.push({ de: "deuda", id: c.id, concepto: `${nombreDe(c) || c.concepto || "Deuda"} (${c.vencimiento < fechaLocal() ? "se venció" : "se vence"} el ${fechaCorta(c.vencimiento)})`, monto: String(s) }); }
   return l;
 }

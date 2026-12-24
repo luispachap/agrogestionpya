@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola, tocaBajarMensajes, mensajesQueFaltan } from "./sincroniza.js";
+import { marcarCancelado } from "./calculos.js";
+import { reactivado } from "./deudas.js";
 
 test("lo_borrado_en_otro_telefono_se_quita_de_este_y_no_revive", () => {
   const local = { tareas: [{ id: "t1", titulo: "regar", _actualizado: "2026-11-01T10:00:00Z" }, { id: "t2", titulo: "podar" }] };
@@ -107,6 +109,18 @@ test("mezclar_dos_veces_lo_mismo_reubica_con_el_mismo_identificador_y_no_duplica
   assert.notEqual(a.reubicados[0].a, mio.id);
   const otro = mezclarConNube({ egresos: [{ ...mio, _nace: "ccc" }] }, { egresos: [deLaNube] });
   assert.notEqual(otro.reubicados[0].a, a.reubicados[0].a, "otro registro distinto se reubica en otro lado");
+});
+
+// 24 dic: el que no se había enterado de la cancelación corregía después el mismo gasto, su versión era la más nueva, y lo cancelado
+// volvía a contar sin que nadie lo dijera.
+test("lo_cancelado_no_revive_porque_otro_telefono_lo_toco_sin_saberlo", () => {
+  const g = { id: "e1", monto: 4800, concepto: "Renta", _actualizado: "2026-12-24T10:00:00Z" }, tachado = marcarCancelado({ ...g, _actualizado: "2026-12-24T11:00:00Z" }, { motivo: "Repetido", quien: "Migue", cuando: "2026-12-24T11:00:00.000Z" }), tocado = { ...g, parcelaId: "p1", _actualizado: "2026-12-24T12:00:00Z" };
+  for (const [tabla] of [["egresos"], ["ingresos"], ["cajachica"], ["prestamos"], ["creditos"], ["aplicaciones"]]) {
+    const uno = mezclarConNube({ [tabla]: [tachado] }, { [tabla]: [tocado] }), [x] = uno.datos[tabla]; assert.deepEqual([x.cancelado, x.motivoCancelacion, x.canceladoPor, x.parcelaId], [true, "Repetido", "Migue", "p1"], `${tabla}: sigue cancelado, con lo que el otro le puso`); assert.deepEqual(uno.porSubir.map(y => [y.tabla, y.registro.cancelado]), [[tabla, true]], "y a la nube, que lo traía vivo, se le dice");
+    const dos = mezclarConNube({ [tabla]: [tocado] }, { [tabla]: [tachado] }); assert.equal(dos.datos[tabla][0].cancelado, true, `${tabla}: en el teléfono que no sabía, también`);
+  }
+  const vivo = { ...reactivado(tachado, { quien: "Luis", cuando: "2026-12-24T13:00:00.000Z" }), _actualizado: "2026-12-24T13:00:00Z" }, tres = mezclarConNube({ egresos: [tachado] }, { egresos: [vivo] }); assert.equal(tres.datos.egresos[0].cancelado, false, "lo que alguien reactivó a propósito sí queda vivo"); assert.deepEqual(tres.porSubir, []);
+  const otraVez = marcarCancelado({ ...vivo, _actualizado: "2026-12-24T14:00:00Z" }, { motivo: "Ahora sí", quien: "Luis", cuando: "2026-12-24T14:00:00.000Z" }); assert.equal(mezclarConNube({ egresos: [{ ...vivo, _actualizado: "2026-12-24T15:00:00Z" }] }, { egresos: [otraVez] }).datos.egresos[0].motivoCancelacion, "Ahora sí");
 });
 
 test("los_mensajes_se_preguntan_cada_5_segundos_en_mensajes_y_cada_30_fuera_y_nunca_escondida_o_sin_señal", () => {

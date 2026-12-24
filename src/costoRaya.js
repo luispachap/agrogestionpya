@@ -94,7 +94,7 @@ export const T_PERSONA_RAYA = "persona_de_raya";
 export const llaveDeNombre = (n) => plano(n).replace(/[^A-Z ]/g, "").replace(/\s+/g, " ").trim();
 export function personasDeRayaLigadas(eventos = []) {
   const m = new Map();
-  for (const e of vigentes(eventos).filter(x => x.tipo === T_PERSONA_RAYA).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando))))
+  for (const e of vigentes(eventos).filter(x => x.tipo === T_PERSONA_RAYA).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)) || String(a.id).localeCompare(String(b.id))))
     m.set(e.datos.nombre, { nombre: e.datos.nombre, escrito: e.datos.escrito || e.datos.nombre, trabajadorId: e.datos.trabajadorId, quien: e.quien?.nombre || "", fecha: e.fecha || "" });
   return m;
 }
@@ -113,7 +113,7 @@ export function decirDispersionDeRaya({ nombre, monto, desde = "", hasta = "", f
 }
 export function dispersionesDeRaya(eventos = []) {
   const m = new Map();
-  for (const e of vigentes(eventos).filter(x => x.tipo === T_DISPERSION_RAYA).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)))) {
+  for (const e of vigentes(eventos).filter(x => x.tipo === T_DISPERSION_RAYA).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)) || String(a.id).localeCompare(String(b.id)))) {
     const d = e.datos, lista = (m.get(d.nombre) || []).filter(x => x.desde !== (d.desde || ""));
     if (Number(d.monto) > 0) lista.push({ nombre: d.nombre, escrito: d.escrito || d.nombre, monto: Number(d.monto), desde: d.desde || "", hasta: d.hasta || "", fuente: d.fuente || "", quien: e.quien?.nombre || "", fecha: e.fecha || "" });
     if (lista.length) m.set(d.nombre, lista); else m.delete(d.nombre);
@@ -342,7 +342,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
       actividades.push({
       id: `raya:${p.documento}:${p.hoja}:${p.renglon}:${fecha}${d?.corte ? `:${d.corte}` : ""}`, fecha, tipo, horas: null,
       trabajadorNombre: p.contraparte, insumos: [], costoInsumos: 0, costoMaq: 0, costoMO: monto, costoTotal: monto, ...destino,
-      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", clave: d?.actividad || "", ...(cd?.corregida ? { corregida: cd.corregida } : {}), lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}), ...(destino._ausencia ? { ausencia: destino._ausencia } : {}), ...(destino._delTexto ? { delTexto: destino._delTexto } : {}), ...(!d ? { sinDias: true } : {}), ...(calla ? { sinLugar: true } : {}), ...(dicho ? { dicho: { id: dicho.id, quien: dicho.quien, cuando: dicho.cuando } } : {}) } }); };
+      _deRaya: { ...base, escrito: d?.escrito?.actividad || "", clave: d?.actividad || "", ...(cd?.corregida ? { corregida: cd.corregida } : {}), lugar: d ? lugarDe(d) : "", cultivoEscrito: d?.cultivoEscrito || "", ...(porque ? { porque } : {}), ...(destino._eleccion ? { eleccion: destino._eleccion } : {}), ...(destino._cuenta ? { cuenta: destino._cuenta } : {}), ...(destino._general ? { general: destino._general } : {}), ...(destino._ausencia ? { ausencia: destino._ausencia } : {}), ...(destino._delTexto ? { delTexto: destino._delTexto } : {}), ...(!d ? { sinDias: true } : {}), ...(calla ? { sinLugar: true } : {}), ...(dicho ? { dicho: { id: dicho.id, quien: dicho.quien, cuando: dicho.cuando, ...(dicho.cultivo ? { conCultivo: true } : {}) } } : {}) } }); };
     // Un renglón cuyos días dicen «PRESTAMO» es dinero prestado, no trabajo: no es costo. Uno que dice «AGUINALDO» es una
     // prestación: costo de personal, pero de ninguna parcela.
     const texto = suyos.map(d => plano(d.observacion || d.escrito?.actividad || "")).join(" ");
@@ -440,7 +440,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     for (const a of actividades) {
       if (!regla.re.test(a.tipo || "") || a.esBodega) continue;
       const escrito = a._deRaya?.cultivoEscrito || (a._deRaya?.delTexto?.cultivo && !a._deRaya.delTexto.cultivoPor ? a._deRaya.delTexto.cultivo : "");
-      if (escrito) continue;
+      if (escrito || a._deRaya?.dicho?.conCultivo) continue;   // lo que una persona dijo (¿Dónde trabajaron?) vale como escrito
       const actual = a.cultivo;
       if (actual && esSuyo(actual)) continue;
       const enParcela = !a.esBodega && a.parcelaId ? delDe(a.parcelaId, a.fecha) : "";
