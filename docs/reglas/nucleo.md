@@ -154,6 +154,13 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   guardaba dos veces seguidas el mismo registro iban los dos al mismo tiempo, y con mala señal el primero podía llegar al último (la deuda
   cancelada revivía en los demás teléfonos). Lo de un registro va uno tras otro; lo de otros no se espera; y si el anterior se fue a la
   cola, el siguiente se forma detrás. Todo lo que sube pasa por ahí: nadie llama a `guardarRegistro` por su lado.
+- **LO QUE VA EN CAMINO QUEDA ANOTADO (`src/camino.js`, 24 dic).** Con señal, lo guardado sale derecho a la nube sin pasar por la cola: si
+  la app se cerraba antes de que contestara, se quedaba sólo en ese teléfono (ahí se veía bien, en los demás no existía, y nada lo decía).
+  Se anota QUÉ registro va en camino, no lo que dice (`LLAVES.camino`), y se borra cuando la nube contesta o cuando pasa a la cola. Al
+  volver a abrir, con cuenta y señal, lo que siga anotado se manda con lo que el teléfono tenga de ese registro (operación `rescate`): casi
+  siempre sí había llegado, así que **si la nube lo tiene igual o más nuevo, o alguien lo borró, no se le encima nada** (`subir.js`). Lo que
+  borra la copia del teléfono (la recarga ordenada, "Recargar este dispositivo") espera también a que no haya nada en camino. Recorrido:
+  `auditoria_camino` (13).
 - **LO CANCELADO NO REVIVE PORQUE OTRO TELÉFONO NO SE HABÍA ENTERADO (`unirCancelado`, `UNIONES_DE_REGISTROS` en `calculos.js`; 24 dic).**
   Ganaba la versión más nueva: si alguien cancelaba un gasto y otro, que lo veía vivo, le corregía algo después, volvía a contar. Ingresos,
   egresos, préstamos, caja chica, créditos y aplicaciones se UNEN al subir (se lee antes lo de la nube) y al bajar: sigue cancelado, con lo

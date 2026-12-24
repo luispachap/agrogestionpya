@@ -69,6 +69,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `pruebas/entrega_navegador.py` es LA prueba de entrega
 - EL CONTRATO APP–BASE .
 - La cola reintenta sola
+- LO DE UN MISMO REGISTRO SUBE EN ORDEN (`src/enFila.js`), Y LO QUE VA EN CAMINO QUEDA ANOTADO (`src/camino.js`)
 - Lo de otros aparatos se vuelve a bajar
 - El trabajador de servicio sólo guarda de fuera lo que NO cambia
 - `public/sw.js` guarda desde la instalación lo necesario para arrancar (lee …

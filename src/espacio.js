@@ -40,6 +40,8 @@ export function llavesDe(espacio) {
   const e = espacio || "local";
   return {
     datos: `agro_v8:${e}`, cola: `agro_cola_v8:${e}`, fallidas: `agro_fallidas_v8:${e}`,
+    // Qué registros iban en camino a la nube y todavía no contesta (src/camino.js): sólo cuáles son, no lo que dicen.
+    camino: `agro_camino_v8:${e}`,
     sesion: `agro_sesion_v8:${e}`, campo: `agro_campo_v8:${e}`, reset: `agro_reset_v8:${e}`,
     // Cómo acomodó cada persona su inicio y su barra. No son datos del rancho:
     // no suben, y no se borran al reiniciar el teléfono.
@@ -80,7 +82,7 @@ export function llavesDe(espacio) {
   };
 }
 // Lo que se puede borrar al "reiniciar este teléfono": SÓLO lo de este espacio.
-export const llavesQueSeReinician = (espacio) => { const l = llavesDe(espacio); return [l.datos, l.cola, l.fallidas, l.sesion, l.reset, l.checador, l.permisos]; };
+export const llavesQueSeReinician = (espacio) => { const l = llavesDe(espacio); return [l.datos, l.cola, l.fallidas, l.camino, l.sesion, l.reset, l.checador, l.permisos]; };
 
 // La marca de nacimiento. Se pone una vez y no se cambia.
 export const marcarEspacio = (registro, espacio) =>

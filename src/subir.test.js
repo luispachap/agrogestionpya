@@ -132,3 +132,26 @@ test("lo_que_acaba_de_nacer_en_este_telefono_sube_sin_preguntar_primero", async 
   const b = base(), g = { id: "e2", fecha: "2026-12-01", concepto: "Gas", monto: 80 }; await subirRegistro(b.cliente, "egresos", { ...g, _nace: "n-1" }, { nuevo: true }); assert.deepEqual(b.pasos, ["upsert egresos"]);
   b.pasos.length = 0; await subirRegistro(b.cliente, "egresos", { ...g, id: "e3" }, { nuevo: true }); assert.deepEqual(b.pasos, ["leer egresos", "upsert egresos"], "si su identificador no es de este momento, otro teléfono pudo haberlo subido");
 });
+
+// ── Volver a mandar lo que iba en camino cuando se cerró la app (src/camino.js) ──
+const enLaBase = (b, tabla, id, datos, actualizado, mas = {}) => { (b.t[tabla] ||= new Map()).set(id, { id, datos, actualizado, ...mas }); };
+test("al_rescatar_un_registro_que_no_llego_se_sube", async () => {
+  const b = base(); await subirRegistro(b.cliente, "vehiculos", { id: "v1", placas: "A1", _actualizado: "2026-12-24T20:00:00.000Z" }, { rescate: true }); assert.ok(b.fila("vehiculos", "v1"));
+});
+test("al_rescatar_no_se_le_encima_lo_viejo_a_lo_que_alguien_corrigio_despues", async () => {
+  // El guardado sí había llegado y sólo se perdió la respuesta; mientras, otro teléfono lo corrigió.
+  const b = base(); enLaBase(b, "vehiculos", "v1", { nota: "corregido por otro" }, "2026-12-24T21:00:00.000+00:00");
+  await subirRegistro(b.cliente, "vehiculos", { id: "v1", nota: "lo que yo había puesto", _actualizado: "2026-12-24T20:00:00.000Z" }, { rescate: true });
+  assert.equal(b.fila("vehiculos", "v1").datos.nota, "corregido por otro"); assert.deepEqual(b.pasos, ["leer vehiculos"]);
+  // Si lo mío es más nuevo que lo de la nube, sí sube.
+  await subirRegistro(b.cliente, "vehiculos", { id: "v1", nota: "lo mío, después", _actualizado: "2026-12-24T22:00:00.000Z" }, { rescate: true }); assert.equal(b.fila("vehiculos", "v1").datos.nota, "lo mío, después");
+});
+test("al_rescatar_un_credito_no_se_pierde_ni_el_abono_de_aqui_ni_la_correccion_de_alla", async () => {
+  const b = base(), ab = (id, monto) => ({ id, monto, fecha: "2026-12-24" }); enLaBase(b, "creditos", "cr1", { nota: "corregida allá", abonos: [ab("a1", 100)] }, "2026-12-24T21:00:00.000+00:00");
+  await subirRegistro(b.cliente, "creditos", { id: "cr1", nota: "la de aquí", abonos: [ab("a2", 200)], _actualizado: "2026-12-24T20:00:00.000Z" }, { rescate: true });
+  const f = b.fila("creditos", "cr1"), abonos = f.abonos || f.datos.abonos; assert.deepEqual(abonos.map(a => a.id).sort(), ["a1", "a2"]); assert.equal(f.nota ?? f.datos.nota, "corregida allá");
+});
+test("al_rescatar_no_revive_lo_que_alguien_borro", async () => {
+  const b = base(); enLaBase(b, "vehiculos", "v1", { nota: "x" }, "2026-12-24T19:00:00.000+00:00", { borrado: "2026-12-24T20:30:00.000+00:00" });
+  await subirRegistro(b.cliente, "vehiculos", { id: "v1", nota: "x", _actualizado: "2026-12-24T20:00:00.000Z" }, { rescate: true }); assert.deepEqual(b.pasos, ["leer vehiculos"]);
+});

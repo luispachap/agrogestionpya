@@ -10,7 +10,7 @@ import { Ic } from "../icons.jsx";
 import { vivos } from "../calculos";
 import { conSelloOriginal } from "../filas.js";
 import { loDeAntes, sobreDeRespaldo, revisarRespaldo, soloLoCapturado, LLAVES_ANTERIORES } from "../espacio.js";
-import { INITIAL, today, TABLAS_NUBE, permisosVivos, quienDe } from "../piezas.jsx";
+import { INITIAL, today, lsGet, TABLAS_NUBE, permisosVivos, quienDe } from "../piezas.jsx";
 import { registrarCopia, estadoDeLaCopia } from "../copia.js";
 
 /* ════════════ RESPALDO DE DATOS — ADMIN ════════════ */
@@ -180,10 +180,12 @@ function RespaldoDatos({ data, crudos, setData, add, session, pendientes = 0, on
           <button className="btn btn-outline" style={{ width: "100%", borderColor: "var(--gold)", color: "var(--gold)" }} onClick={async () => {
             // Con capturas sin subir NO se hace: aquí es el único lugar donde están.
             if (pendientes > 0) { setMsg({ tipo: "err", txt: `Este aparato tiene ${pendientes} registro(s) que todavía no suben a la nube. Recargar ahora los perdería: espera a tener señal (o descarga antes un respaldo).` }); return; }
+            const van = (lsGet(LLAVES.camino) || []).length;
+            if (van > 0) { setMsg({ tipo: "err", txt: `Van subiendo ${van} registro(s) y la nube todavía no contesta. Recargar ahora los perdería: espera tantito y vuelve a intentar.` }); return; }
             if (!(await preguntar("Se borrará la copia de datos de ESTE dispositivo y se recargará desde la nube. ¿Continuar?"))) return;
             try {
               // Sólo el cajón de ESTE espacio. Lo de antes no se toca.
-              [LLAVES.datos, LLAVES.cola, LLAVES.fallidas].forEach(k => localStorage.removeItem(k));
+              [LLAVES.datos, LLAVES.cola, LLAVES.fallidas, LLAVES.camino].forEach(k => localStorage.removeItem(k));
             } catch { /* ignorar */ }
             // Los eventos viven aparte: también se borra su copia, para volver a bajarlos completos.
             borrarAlmacenDeEventos(LLAVES.eventos).finally(() => window.location.reload());

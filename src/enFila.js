@@ -9,10 +9,12 @@
 //  cola, el siguiente se forma detrás: si subiera directo, al volver la señal la cola pondría el viejo encima.
 //    mandar(op, sec, x)    lo sube (truena si no se pudo) · encolar(op, sec, x)   lo deja para cuando se pueda
 //    hayEnCola(sec, id)    ¿ese registro ya tiene algo esperando en la cola? · enLinea()   ¿hay señal?
+//    libreta               donde se anota lo que va en camino, por si la app se cierra antes de que la nube conteste (src/camino.js)
 // Sin señal, lo que no espera a nadie se va a la cola en ese mismo instante.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
 const RECIEN_MS = 2000;
-export function enFila({ mandar, encolar, hayEnCola = () => false, enLinea = () => true, alFallar = () => {} }) {
+const SIN_LIBRETA = { sale: () => {}, llego: () => {} };
+export function enFila({ mandar, encolar, hayEnCola = () => false, enLinea = () => true, alFallar = () => {}, libreta = SIN_LIBRETA }) {
   const enCamino = new Map();   // sec|id → la promesa del último que salió: contesta si subió
   // Lo que se acaba de formar: la cola vive en la pantalla y tarda un instante en verse.
   const formados = new Map(), recien = (k) => Date.now() - (formados.get(k) || 0) < RECIEN_MS;
@@ -20,11 +22,13 @@ export function enFila({ mandar, encolar, hayEnCola = () => false, enLinea = () 
   return (op, sec, x) => {
     const id = op === "del" ? x : x?.id, clave = `${sec}|${id}`, anterior = enCamino.get(clave);
     const va = (async () => {
+      if (anterior) libreta.sale(op, sec, id);
       const bien = anterior ? await anterior : true;
       if (!bien || !enLinea() || recien(clave) || hayEnCola(sec, id)) return formar(clave, op, sec, x);
+      libreta.sale(op, sec, id);
       try { await mandar(op, sec, x); return true; } catch (e) { alFallar(e, op, sec); return formar(clave, op, sec, x); }
     })();
-    enCamino.set(clave, va); va.finally(() => { if (enCamino.get(clave) === va) enCamino.delete(clave); });
+    enCamino.set(clave, va); va.finally(() => { if (enCamino.get(clave) === va) { enCamino.delete(clave); libreta.llego(sec, id); } });
     return va;
   };
 }

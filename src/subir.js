@@ -97,7 +97,20 @@ export async function altaUnaVez(cliente, tabla, fila, obj) {
 // Devuelve el renglón que quedó en la base cuando la base lo regresa (los eventos, para traer su sello), o null.
 // `nuevo`: acaba de nacer en este teléfono y es su primer intento. Con su marca de nacimiento nadie más pudo haberlo tocado: no hay que
 // leer antes lo que tiene la nube.
-export async function subirRegistro(cliente, tabla, obj, { nuevo = false } = {}) {
+// `rescate`: iba en camino cuando se cerró la app y no se supo si llegó (src/camino.js). Casi siempre sí había llegado: si la nube ya lo
+// tiene igual o más nuevo, o alguien lo borró, no se le encima lo de aquí. Un crédito se une, y manda lo más nuevo de los dos.
+const horaDe = (r) => Date.parse(r?._actualizado || "") || 0;
+async function rescatar(cliente, tabla, obj, id) {
+  const ya = await cliente.leer(tabla, id);
+  if (ya.error) throw ya.error;
+  if (!ya.data) return subirEncima(cliente, tabla, obj);
+  const nube = filaAObjeto(ya.data), u = UNIONES_DE_REGISTROS[tabla], manda = horaDe(nube) >= horaDe(obj);
+  if (nube._borrado) return null;
+  if (!u) return manda ? null : subirEncima(cliente, tabla, obj);
+  const unido = manda ? u.unir(nube, obj) : u.unir(obj, nube);
+  return manda && !u.falta(nube, unido) ? null : subirEncima(cliente, tabla, unido);
+}
+export async function subirRegistro(cliente, tabla, obj, { nuevo = false, rescate = false } = {}) {
   if (tabla === "eventos") {
     const c = {
       alta: (f) => altaUnaVez(cliente, "eventos", f, obj),
@@ -108,6 +121,7 @@ export async function subirRegistro(cliente, tabla, obj, { nuevo = false } = {})
   }
   const fila = objetoAFila(tabla, obj);
   if (SOLO_ALTA.includes(tabla)) return altaUnaVez(cliente, tabla, fila, obj);
+  if (rescate) return rescatar(cliente, tabla, obj, fila.id);
   if (UNIONES_DE_REGISTROS[tabla] && !(nuevo && obj._nace)) {
     // Antes de subir un crédito se lee el de la nube y se UNEN sus abonos: si otro aparato registró un abono mientras
     // éste estaba sin señal, subir encima lo borraba (dinero pagado que desaparecía). Y en todo lo de dinero, si mientras

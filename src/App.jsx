@@ -47,6 +47,7 @@ import { Ic, aplicarTemaGuardado } from "./icons.jsx";
 import { fmt, sumarDinero, fechaLocal, sumarDias, saldoCredito, estaCancelado, marcarCancelado, anotarCambioDeSueldo, sellarSueldoDelDia, sueldoDeAlta, conSueldoSemanal } from "./calculos";
 import { cambiosConEl, motivoPorLaOtra, reactivado } from "./deudas.js";
 import { enFila } from "./enFila.js";
+import { libretaDeCamino } from "./camino.js";
 // Las fotos y los PDF viven fuera de los registros (teléfono + almacén privado).
 import { sacarArchivos, estadoDeConsumo, sha256Hex } from "./archivos.js";
 import { abrirAlmacen, almacenListo, guardarEnTelefono, subirArchivosPendientes, archivosSinSubir } from "./almacenArchivos.js";
@@ -193,7 +194,7 @@ function useCajon(llaves, init) {
 function useOffline() {
   const [online, setOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
   // Cola de operaciones pendientes de enviar a Supabase. Cada item:
-  //   { id, operacion: "upd"|"del", sec, payload, queuedAt, intentos }
+  //   { id, operacion: "add"|"upd"|"del"|"rescate", sec, payload, queuedAt, intentos }
   const [pending, setPending] = useLS(LLAVES.cola, []);
   // Operaciones que fallaron muchas veces. NO se borran: se apartan aquí para
   // no atascar la cola, pero quedan disponibles para reintentar manualmente.
@@ -252,7 +253,7 @@ function useOffline() {
     for (const op of actuales) {
       try {
         if (op.operacion === "del") await borrarRegistro(op.sec, op.payload);
-        else await guardarRegistro(op.sec, op.payload);
+        else await guardarRegistro(op.sec, op.payload, { rescate: op.operacion === "rescate" });
         exitosas.add(op.id);
       } catch (e) {
         // Sin respuesta (mala señal) no es un rechazo: no gasta intentos y se reintenta sola más tarde.
@@ -520,7 +521,7 @@ function AppInner() {
           const cfgSegNube = (datosNube.config_seguridad || [])[0] || {};
           const plan = planDeRecarga({
             tokenNube: cfgSegNube.resetToken, tokenLocal: lsGet(LLAVES.reset),
-            pendientes: lsGet(LLAVES.cola), fallidas: lsGet(LLAVES.fallidas), llaveDatos: LLAVES.datos,
+            pendientes: lsGet(LLAVES.cola), fallidas: lsGet(LLAVES.fallidas), camino: lsGet(LLAVES.camino), llaveDatos: LLAVES.datos,
           });
           if (plan.accion === "limpiar") {
             lsSet(LLAVES.reset, cfgSegNube.resetToken);
@@ -769,14 +770,31 @@ function AppInner() {
   // Función auxiliar: replica un cambio a Supabase. Si no hay conexión o falla,
   // lo encola para reintentar cuando vuelva la señal (Etapa 3 - sincronización offline).
   // Lo de un mismo registro sube en el orden en que se guardó (src/enFila.js).
-  const replicarRef = useRef(null), subirRef = useRef({}), filaRef = useRef(null);
+  // Y lo que va en camino queda anotado: si la app se cierra antes de que la nube conteste, al volver se manda otra vez (src/camino.js).
+  const replicarRef = useRef(null), subirRef = useRef({}), filaRef = useRef(null), libretaRef = useRef(null);
   subirRef.current = { online, queue, hayEnCola };
-  if (!filaRef.current) filaRef.current = enFila({
-    mandar: (operacion, sec, x) => (operacion === "del" ? borrarRegistro(sec, x) : guardarRegistro(sec, x, { nuevo: operacion === "add" })),
+  if (!libretaRef.current) libretaRef.current = libretaDeCamino({ leer: () => JSON.parse(localStorage.getItem(LLAVES.camino) || "[]"), escribir: (l) => (l.length ? localStorage.setItem(LLAVES.camino, JSON.stringify(l)) : localStorage.removeItem(LLAVES.camino)) });
+  if (!filaRef.current) filaRef.current = enFila({ libreta: libretaRef.current,
+    mandar: (operacion, sec, x) => (operacion === "del" ? borrarRegistro(sec, x) : guardarRegistro(sec, x, { nuevo: operacion === "add", rescate: operacion === "rescate" })),
     encolar: (...lo) => subirRef.current.queue(...lo), hayEnCola: (sec, id) => subirRef.current.hayEnCola(sec, id), enLinea: () => subirRef.current.online,
     alFallar: (e, operacion, sec) => console.warn(`Replicar falló (${operacion} ${sec}), encolando:`, e?.message),
   });
   const replicarANube = useCallback((operacion, sec, payload) => { if (supabaseListo && TABLAS_NUBE.includes(sec)) filaRef.current(operacion, sec, payload); }, []);
+  // Lo que se quedó en camino la vez pasada: ya con la cuenta y con señal, se manda con lo que el teléfono tiene de cada registro.
+  const rescatado = useRef(false);
+  useEffect(() => {
+    if (rescatado.current || !supabaseListo || !session || !online || !eventosListos) return;
+    const t = setTimeout(async () => {
+      if (rescatado.current || !(await hayCuentaLigada())) return;
+      rescatado.current = true;
+      const indices = {}, el = (sec, id) => (indices[sec] ||= new Map((Array.isArray(crudoRef.current?.[sec]) ? crudoRef.current[sec] : []).map(x => [String(x?.id), x]))).get(id);
+      for (const { op, sec, id } of libretaRef.current.deAntes()) {
+        const x = op === "del" ? id : el(sec, id);
+        if (x && TABLAS_NUBE.includes(sec)) replicarANube(op === "del" ? "del" : "rescate", sec, x); else libretaRef.current.llego(sec, id);
+      }
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [session, online, eventosListos, replicarANube]);
 
   // Marca de tiempo de cuándo la PERSONA tocó el registro en este aparato.
   // Sin esto, lo capturado sin señal perdía siempre contra la nube al volver

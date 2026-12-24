@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (187: 187 corregidos, 23 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (188: 188 corregidos, 24 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -296,6 +296,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 185 | Exportar contabilidad | Lo que se le entregó a quien ya había adelantado salía cargado al banco, como si hubiera entrado dinero, y lo que se le debe no bajaba | P2 | Corregido **sin publicar**: Va contra la cuenta de lo que se debe; si esa cuenta no está dicha, se dice y no se inventa |
 | 186 | Proveedores | Corregir cuánto fue una deuda no corregía su gasto, y cancelar una deuda con abonos quitaba de las cuentas dinero que sí salió sin decirlo | P2 | Corregido **sin publicar**: Se corrige en los dos; antes de cancelar dice cuánto está abonado |
 | 187 | Registrar compra | Si a una compra le faltaba algo para guardarse, el almacén ya había subido y no quedaban ni el gasto ni la deuda | P2 | Corregido **sin publicar**: Primero se arma y se revisa todo; hasta entonces se guarda. Igual en Solicitudes de compra |
+| 188 | Sincronización | Si la app se cerraba antes de que la nube contestara (mala señal), lo que se acababa de guardar se quedaba sólo en ese teléfono: ahí se veía bien, en los demás no existía, y nada lo decía | P1 | Corregido **sin publicar**: Estaba desde siempre; se demostró en el navegador. Lo que va en camino queda anotado (src/camino.js) y al volver a abrir se manda otra vez, una sola vez, sin encimarse a lo que otro corrigió. En lo capturado esta semana no se ve señal de que haya pasado |
 
 ## Lo que no se pudo ejecutar y por qué
 

@@ -55,6 +55,9 @@ test("C-6 · con registros sin subir, la recarga se pospone y no borra nada", ()
   const r = planDeRecarga({ tokenNube: "b", tokenLocal: "a", pendientes: [{ id: 1 }], fallidas: [{ id: 2 }] });
   assert.deepEqual(r, { accion: "posponer", sinSubir: 2 });
 });
+test("C-6 · lo que va en camino a la nube y todavía no contesta también pospone la recarga", () => {
+  assert.deepEqual(planDeRecarga({ tokenNube: "b", tokenLocal: "a", pendientes: [], fallidas: [], camino: ["va|egresos|eg1"], llaveDatos: "agro_v8:abc" }), { accion: "posponer", sinSubir: 1 });
+});
 test("C-6 · sin pendientes, limpia sólo la copia de datos — nunca las colas", () => {
   const r = planDeRecarga({ tokenNube: "b", tokenLocal: "a", pendientes: [], fallidas: [], llaveDatos: "agro_v8:abc" });
   assert.equal(r.accion, "limpiar");
