@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { guardarProducto, ponerPrecio, guardarCliente, prepararVenta, guardarProveedor, registrarCompra, contarExistencia, T_DIA_ANTES } from "./bodega.js";
 import { nuevoEvento, cancelarEvento } from "./eventos.js";
 import { sumarDias } from "./calculos.js";
-import { ventasPorDia, pronosticoDe, calendarioDelMes, elDiaDeHoy, avisosDeBodega, rankingsDelPeriodo, ordenDeCobranza } from "./resumenBodega.js";
+import { ventasPorDia, diaDelRespaldo, pronosticoDe, calendarioDelMes, elDiaDeHoy, avisosDeBodega, rankingsDelPeriodo, ordenDeCobranza } from "./resumenBodega.js";
+import { historiaDeLaBodega } from "./historiaBodega.js";
 
 const Q = { id: "u1", nombre: "ENCARGADO DE PRUEBA", rol: "bodega" };
 let n = 0;
@@ -99,4 +100,17 @@ test("la_cobranza_no_tiene_dias_de_corte_y_va_de_la_deuda_mas_vieja_a_la_mas_nue
   const a = avisosDeBodega(b.ev, hoy);
   assert.deepEqual(a.cobranza.map(c => [c.cliente, c.dias]), [["Cliente uno de prueba", 14], ["Cliente dos de prueba", 1]], "aunque sea de ayer, sale");
   assert.deepEqual(ordenDeCobranza(a.cobranza, "importe").map(c => c.cliente)[0], "Cliente dos de prueba");
+});
+
+test("el_dia_en_que_se_saco_el_respaldo_cuenta_en_el_mes_y_no_en_el_pronostico", () => {
+  const Q0 = { id: "u1", nombre: "ADMIN DE PRUEBA" }, origen = { de: "programa_anterior", hasta: "2026-12-21" };
+  const dia = (fecha, ventas, tickets) => ({ id: `d-${fecha}`, tipo: "bod_dia_antes", estado: "vigente", fecha: "2026-12-21", cuando: "2026-12-21T18:00:00Z", capturado: "2026-12-21T18:00:00Z", quien: Q0, datos: { fecha, ventas, tickets, clientes: [], origen } });
+  const mes = (ventas, tickets) => ({ id: "h-12", tipo: "bod_historico", estado: "vigente", fecha: "2026-12-21", cuando: "2026-12-21T18:00:00Z", capturado: "2026-12-21T18:00:00Z", quien: Q0, datos: { mes: "2026-12", ventas, tickets, rancho: { importe: 0 }, terceros: { importe: 0 }, productos: [], origen } });
+  const evs = [dia("2026-12-18", 1000, 4), dia("2026-12-19", 2000.5, 6), mes(3500.75, 13)];
+  assert.deepEqual(diaDelRespaldo(evs), { fecha: "2026-12-21", ventas: 500.25, tickets: 3 });
+  assert.equal(historiaDeLaBodega(evs, { desde: "2026-12-01", hasta: "2026-12-31", hoy: "2026-12-23" }).total.ventas, 3500.75, "los días suman lo del mes");
+  const c = calendarioDelMes(evs, "2026-12", "2026-12-23").find(x => x.fecha === "2026-12-21"); assert.equal(c.real.ventas, 500.25); assert.equal(c.real.parcial, true);
+  assert.ok(!ventasPorDia(evs).some(x => x.fecha === "2026-12-21"), "a medias no entra a ningún promedio");
+  assert.equal(diaDelRespaldo([dia("2026-12-18", 1000, 4), dia("2026-12-19", 2500.75, 9), mes(3500.75, 13)]), null, "si ese día no vendió, no hay nada que decir");
+  assert.equal(diaDelRespaldo([mes(3500.75, 13)]), null, "sin los días no se sabe de cuál es");
 });

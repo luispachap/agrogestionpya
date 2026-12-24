@@ -154,3 +154,12 @@ test("nada_de_esto_entra_a_las_cuentas_del_rancho_ni_escribe_otra_cosa_que_el_co
   assert.equal((s.match(/nuevoEvento\(/g) || []).length, 1, "sólo nace un hecho aquí: el costo que dice una persona");
   assert.ok(!/\bfetch\(|localStorage|supabase/.test(s));
 });
+
+test("por_canal_dice_lo_mismo_que_finanzas_tambien_de_lo_que_la_bodega_tomo_antes_de_la_app", () => {
+  // 23 dic: con diez camiones de chile por la báscula y un año de libros, decía «a través de la bodega $0» y «desde el rancho, nada».
+  const c = porCanal({ eventos: [], desde: "2026-01-01", hasta: "2026-12-31", ingresos: [
+    { id: "b1", _de: "bodega", delLibro: true, fecha: "2026-03-05", monto: 1000 }, { id: "b2", _de: "bodega", delLibro: true, fecha: "2025-03-05", monto: 77 }, { id: "b3", _de: "bodega", fecha: "2026-11-05", monto: 9 },
+    { id: "s1", _de: "bascula", fecha: "2026-11-10", monto: 5000, cantidad: 100 }, { id: "g1", fecha: "2026-06-10", monto: 200 }] });
+  assert.equal(c.bodega.deLosLibros, 1000, "lo de la app no va aquí: sale de sus ventas"); assert.deepEqual(c.rancho, { importe: 5200, ventas: 2, cantidad: 100 });
+  assert.equal(c.enBodega, null, "si nadie ha anotado ni contado lo del rancho, no se sabe: no es cero");
+});

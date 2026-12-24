@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ciclosDelRancho, registrosDe, ciclosDeParcela, nombreDelCultivo, porParcelaYCiclo, renglonesConCiclo, cultivosDichos } from "./ciclosDelRancho.js";
+import { momentoDe } from "./cicloAgricola.js";
 
 const act = (id, fecha, tipo, monto, extra = {}) => ({ id, fecha, tipo, costoMO: monto, ...extra });
 const siembras = [
@@ -135,4 +136,14 @@ test("sin_siembra_dada_de_alta_levantar_la_cosecha_es_de_lo_ultimo_que_se_trabaj
   const data = { actividadesContables: [act("a", "2026-09-10", "Riego", 100, { parcelaId: "p9", cultivo: "Chile" }), act("b", "2026-10-15", "Quitar hule", 40, { parcelaId: "p9" }), act("c", "2026-10-20", "Rastreo", 30, { parcelaId: "p9" }), act("d", "2026-11-05", "Deshierbe", 20, { parcelaId: "p9", cultivo: "Ajo" }), act("e", "2026-10-25", "Deshierbe", 7, { parcelaId: "p9" })] };
   const de = new Map(renglonesConCiclo(registrosDe(data), { siembras: [] }).map(r => [r.id, r.cultivo]));
   assert.deepEqual([de.get("b"), de.get("c"), de.get("e")], ["Chile", "Ajo", ""], "lo que ni es cosecha ni preparación se queda sin cultivo dicho");
+});
+
+test("una_siembra_dicha_en_el_calendario_abre_la_temporada_y_la_que_puso_la_raya_no", () => {
+  // La alfalfa se dijo sembrada en abril y sólo tenía trabajo en febrero (la tierra) y en diciembre: eran dos ciclos, «feb» y «dic».
+  const reg = (id, fecha, actividad) => ({ id, tipo: "costo", monto: 100, fecha, que: { manoDeObra: 100 }, cultivo: "Alfalfa", parcelaId: "p1", actividad, momento: momentoDe({ tipo: actividad }), fuente: { tipo: actividad } });
+  const registros = [reg("a", "2026-02-10", "Subsoleo"), reg("b", "2026-12-21", "Limpieza")], nombres = (siembras) => [...new Set(renglonesConCiclo(registros, { siembras }).map(r => r.ciclo?.nombre))];
+  const s = { id: "s1", parcelaId: "p1", cultivoNombre: "Alfalfa", fechaSiembra: "2026-04-01", estado: "activa" };
+  assert.deepEqual(nombres([s]), ["Alfalfa 2026"]);
+  assert.deepEqual(nombres([{ ...s, deLaRaya: { desde: "2026-04-01", hasta: "2026-12-21" } }]), ["Alfalfa feb 2026", "Alfalfa dic 2026"], "su fecha es de trabajo, no de siembra");
+  assert.deepEqual(nombres([{ ...s, deLaRaya: { desde: "2026-02-10", hasta: "2026-12-21" } }]), ["Alfalfa 2026"], "si alguien le corrigió la fecha, ya está dicha");
 });

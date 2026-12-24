@@ -29,7 +29,7 @@ import { T_BAJA, T_PAGO_BAJA, bajasDe, pagosDeBaja, renglonesDeBajas } from "./b
 import { fechaLocal, vivos, calcularCostoManoObra, sueldoVigente, juntarLotes } from "./calculos.js";
 import { INITIAL, today, quienesChecan } from "./inicial.js";
 
-const CLASES_DE_COSTO_RAYA = new Set(["raya", "raya_pago", "prestamo_raya"]), CLASES_DE_CAJA_RAYA = new Set(["caja_raya"]);
+const CLASES_DE_COSTO_RAYA = new Set(["raya", "raya_pago", "prestamo_raya", "raya_aguinaldo"]), CLASES_DE_CAJA_RAYA = new Set(["caja_raya"]);
 
 /* ════════════ APP ROOT ════════════ */
 // Normaliza los datos guardados: garantiza que todas las colecciones existan

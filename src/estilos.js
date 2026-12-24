@@ -47,6 +47,7 @@ section:first-child > .parte-titulo{margin-top:4px;}
 .stat-val{font-family:'Plus Jakarta Sans',sans-serif;font-size:23px;font-weight:800;letter-spacing:-.02em;}
 .stat-sub{font-size:11px;color:var(--muted);margin-top:3px;}
 .btn{padding:14px 20px;border-radius:14px;border:none;font-size:15px;font-weight:700;font-family:'Nunito',sans-serif;cursor:pointer;transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s,filter .18s,background .18s;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;}
+.btn:where(:not(.btn-accent,.btn-outline,.btn-danger,.btn-ghost)){background:var(--card2);color:var(--text);border:1.5px solid var(--border);}
 .btn-accent{background:linear-gradient(180deg,#F0C355 0%,var(--accent) 55%,var(--accent-deep) 100%);color:#0a1405;box-shadow:0 6px 18px rgba(228,178,63,.26),inset 0 1px 0 rgba(255,255,255,.28);}
 .btn-accent:hover{filter:brightness(1.05);box-shadow:0 9px 26px rgba(228,178,63,.34),inset 0 1px 0 rgba(255,255,255,.28);}
 .btn-accent:active{transform:scale(.97);}

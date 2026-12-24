@@ -61,7 +61,7 @@ export const FUNCIONES = {
   estibas: f("ajo", "🏷️", "Estibas", "Etiquetas y trazabilidad"),
   terminados: f("ajo", "🧄", "Ajo terminado", "Inventario por calibre"),
   embarque: f("ajo", "🚛", "Salida de camión", "Embarque y pesada"),
-  "caja-bodega": f("ajo", "🧾", "Caja de la bodega", "Los reportes del punto de venta de Aguascalientes"),
+  "caja-bodega": f("ajo", "🧾", "Caja de la bodega", "Cómo le va: ventas, gastos, lo que deben y la cuenta con el rancho"),
   pos: f("ajo", "🛒", "Punto de venta", "Vender en la bodega: precios del día, clientes y tickets"),
   consignaciones: f("ajo", "📋", "Por cobrar", "Embarques y consignaciones que falta cobrar"),
   comercializacion: f("ajo", "📈", "Clientes y precios", "Precio por kilo, clientes y lo pendiente"),

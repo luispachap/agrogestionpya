@@ -454,6 +454,8 @@ export function ajustesDeValuacion(estado, { desde, hasta } = {}) {
 }
 
 // Para los reportes de costo por parcela que ya existían. Lo de vehículos y lo general NO va aquí.
+// Es un costo de la parcela, no un trabajo de nadie: quien cuenta trabajos pregunta con `esSoloConsumo`.
+export const esSoloConsumo = (a) => a?.registradoPor?.tipo === "almacen";
 export function actividadesDeAlmacen(consumos) {
   return consumos.filter(c => !c.enActividad && c.destino?.tipo === "parcela" && c.destino.id && c.costo != null && c.cantidad > 0).map(c => ({
     id: `alm:${c.ev}`, _deEventos: c.evs, fecha: c.fecha, parcelaId: c.destino.id, tipo: c.destino.actividad || "Insumos",

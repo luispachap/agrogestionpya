@@ -3,7 +3,8 @@
 import { avisar, preguntar } from "../avisar.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmtN, estaCritico, periodoCorto } from "../calculos";
+import { fmtN, estaCritico, periodoCorto, fechaCorta } from "../calculos";
+import { ultimoCicloPorParcela } from "../porCiclo.js";
 import { cultivoDelCatalogo } from "../acomodoRaya.js";
 import { siembraDeRaya } from "../siembras.js";
 import { PANTALLAS_DE } from "../menu.js";
@@ -210,6 +211,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
   const darDeAlta = (p, c) => { const s = siembraDeRaya(c, cultivoDelCatalogo(c.cultivo, data.cultivos || []), { hoy: today(), quien: { id: session.id, nombre: session.nombre || "", rol: session.role } }); add("siembras", s); avisar(`${nombreSiembra(s)} en ${p.nombre}: dada de alta. Si las fechas no son ésas, se corrigen en el Calendario.`); };
 
   // Vista general: todas las parcelas con su estado
+  const ultimos = ultimoCicloPorParcela(data);
   // Las que ya no se trabajan siguen aquí (su historia no se pierde), al final y dicho.
   const parcelasConSiembra = [...data.parcelas].sort((a, b) => (a.activo === false) - (b.activo === false)).map(p0 => {
     const p = p0.activo === false ? { ...p0, nombre: `${p0.nombre} (ya no se trabaja)` } : p0;
@@ -231,21 +233,22 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
           <PanelOperacion incrustado data={data} onVerParcela={(sid) => { const si = (data.siembras || []).find(x => x.id === sid); if (si) setDetalle(si.parcelaId); }} />
         </section>
         <h3 className="parte-titulo">Cada parcela</h3>
-        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Avance de cada parcela según su ciclo. Toca una para ver el detalle por actividad.</div>
+        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Lo que tiene cada una. Toca una para ver todo lo suyo.</div>
         {puedeDecirlo && <LoQueFaltaDeLasParcelas data={data} upd={upd} titulo="Falta decir de estas parcelas" />}
         {parcelasConSiembra.map(({ p, si, pr }) => {
           if (!si || !pr) return (
             <div key={p.id} className="card" style={{ cursor: "pointer" }} onClick={(e) => { if (!e.target.closest("button")) setDetalle(p.id); }}>
               <div className="flex-b">
                 <div className="font-bold">{p.emoji} {p.nombre}</div>
-                <span className="badge badge-gray">Sin siembra activa</span>
+                {p.activo !== false && <span className="badge badge-gray">Sin siembra activa</span>}
               </div>
+              {ultimos.get(p.id) && <div className="text-xs text-muted mt-2">Lo último que se trabajó aquí fue de <b>{ultimos.get(p.id).nombre}</b>, el {fechaCorta(ultimos.get(p.id).hasta)}.</div>}
               {/* A quien no tiene el Calendario (el agrónomo, Dirección) no se le manda a una pantalla que no puede abrir. */}
               {puedeDecirlo && add && deLaRaya(p.id) ? <div className="text-xs mt-2" aria-label={`Lo que dice la raya de ${p.nombre}`} style={{ color: "var(--gold)" }}>
                 La raya dice que aquí hay {deLaRaya(p.id).cultivo}: {deLaRaya(p.id).siembra ? "se sembró y " : ""}se trabajó {periodoCorto(deLaRaya(p.id).desde, deLaRaya(p.id).hasta)}.
                 <button className="btn btn-outline btn-sm" style={{ display: "block", marginTop: 6 }} onClick={() => darDeAlta(p, deLaRaya(p.id))}>Sí, dar de alta la siembra</button>
               </div> : null}
-              <div className="text-xs text-muted mt-2">{puedeCalendario && onNav ? <>Falta decir qué hay sembrado aquí. <button className="acc-link" style={{ padding: 0 }} onClick={() => onNav("calendario")}>Decirlo en el Calendario</button></> : "Falta decir qué hay sembrado aquí: lo registra un administrador en el Calendario."}</div>
+              {p.activo !== false && <div className="text-xs text-muted mt-2">{puedeCalendario && onNav ? <>Falta decir qué hay sembrado aquí. <button className="acc-link" style={{ padding: 0 }} onClick={() => onNav("calendario")}>Decirlo en el Calendario</button></> : "Falta decir qué hay sembrado aquí: lo registra un administrador en el Calendario."}</div>}
             </div>
           );
           const ea = etapaActual(data, si);
@@ -256,17 +259,18 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
                   {p.foto ? <Foto src={p.foto} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: "cover" }} /> : <span style={{ fontSize: 26 }}>{pr.cultivo?.emoji || p.emoji}</span>}
                   <div>
                     <div className="font-bold">{p.nombre}</div>
-                    <div className="text-xs text-muted">{nombreDeSiembra(data, si)} · {ea?.etapa || "—"}</div>
+                    <div className="text-xs text-muted">{[nombreDeSiembra(data, si), ea?.etapa, `día ${pr.diasTranscurridos}`].filter(Boolean).join(" · ")}</div>
                   </div>
                 </div>
-                <div style={{ textAlign: "right" }}>
+                {/* Sin las fases del cultivo no hay avance que medir: decía «0% · A tiempo» de todas (23 dic). */}
+                {pr.totalEtapas > 0 && <div style={{ textAlign: "right" }}>
                   <div className="font-syne font-bold text-accent" style={{ fontSize: 16 }}>{Math.round(pr.avanceGeneral)}%</div>
                   {pr.atrasadas > 0
                     ? <div className="text-xs" style={{ color: "var(--gold)" }}>{pr.atrasadas} atraso(s)</div>
                     : <div className="text-xs" style={{ color: "var(--safe)" }}>A tiempo</div>}
-                </div>
+                </div>}
               </div>
-              <div className="progress mb-2"><div className="progress-fill green" style={{ width: `${pr.avanceGeneral}%` }} /></div>
+              {pr.totalEtapas > 0 && <div className="progress mb-2"><div className="progress-fill green" style={{ width: `${pr.avanceGeneral}%` }} /></div>}
               {/* Mini-semáforo de etapas */}
               <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                 {pr.etapas.map((e, i) => (

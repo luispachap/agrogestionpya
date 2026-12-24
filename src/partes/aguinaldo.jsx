@@ -4,6 +4,9 @@
 import { useMemo, useState } from "react";
 import { fmt, sumarDinero, diaConNombre } from "../calculos.js";
 import { anioDelAguinaldo, hojaDeAguinaldo, decirAguinaldo, pagarAguinaldo, hojaParaFirmar } from "../aguinaldo.js";
+import { aguinaldoEnLaHoja, registrarDeLaHoja } from "../aguinaldoDeHoja.js";
+import { ligarPersonaDeRaya } from "../costoRaya.js";
+import { archivosPorCompletar } from "../historicoLotes.js";
 import { avisar } from "../avisar.js";
 import { today, quienDe, seOfrece, puedeOp, HojaPdf } from "../piezas.jsx";
 
@@ -11,10 +14,11 @@ const n2 = (x) => Number(x).toLocaleString("es-MX", { maximumFractionDigits: 2 }
 const cuantas = (k) => `${k} persona${k === 1 ? "" : "s"}`;
 export const aguinaldoEn = (data, hoy, corte) => {
   const anio = anioDelAguinaldo(hoy), pr = data.prestaciones; if (!anio || !pr?.cuentas?.length) return null;
-  return hojaDeAguinaldo({ anio, ...(corte ? { corte } : {}), personas: [...(data.trabajadores || []), ...(data.encargados || [])], cuentas: pr.cuentas, eventos: data.eventos || [], reglas: pr.reglas, remuneraciones: pr.remuneraciones });
+  const personas = [...(data.trabajadores || []), ...(data.encargados || [])];
+  return hojaDeAguinaldo({ anio, ...(corte ? { corte } : {}), personas, dicho: aguinaldoEnLaHoja(data.eventos || [], anio, { personas }), cuentas: pr.cuentas, eventos: data.eventos || [], reglas: pr.reglas, remuneraciones: pr.remuneraciones });
 };
 
-export function AguinaldoDeTodos({ data, add, session, abierto = false }) {
+export function AguinaldoDeTodos({ data, add, session, abierto = false, onNav }) {
   const hoy = today(), puedeDecir = seOfrece(session, "determinar_prestaciones"), puedePagar = seOfrece(session, "autorizar_pagos");
   const [ver, setVer] = useState(abierto), [corte, setCorte] = useState(""), [montos, setMontos] = useState({}), [corregir, setCorregir] = useState(false);
   const [pago, setPago] = useState(null);        // { dia, medio, foto, ids }
@@ -22,11 +26,16 @@ export function AguinaldoDeTodos({ data, add, session, abierto = false }) {
   const h = useMemo(() => aguinaldoEn(data, hoy, corte), [data, hoy, corte]);
   if (!h || !h.filas.length) return null;
   const { anio } = h, listo = !h.sinDecir.length && !h.porPagar.length, tarde = hoy > h.limite;
-  const valor = (f) => (f.det ? f.monto : montos[f.id] !== undefined && montos[f.id] !== "" ? Number(montos[f.id]) || 0 : f.propuesto || 0);
+  const valor = (f) => (f.det ? f.monto : montos[f.id] !== undefined && montos[f.id] !== "" ? Number(montos[f.id]) || 0 : f.deHoja?.monto ?? f.propuesto ?? 0);
   const total = sumarDinero(h.filas.map(valor)), queDeben = (f) => (f.det ? f.falta : valor(f));
   const sello = () => ({ quien: quienDe(session), cuando: new Date().toISOString(), autorizo: session.nombre || "", eventos: data.eventos || [] });
   const guardar = (r, texto) => { if (!r.ok) { setDice(r.dice); return; } r.eventos.forEach(e => add("eventos", e)); setDice(""); setPago(null); setCorregir(false); setMontos({}); avisar(texto(r) + (r.sin?.length ? ` Falta decir cuánto es el de ${r.sin.join(", ")}.` : "")); };
   const decir = () => guardar(decirAguinaldo({ filas: h.filas, montos, anio, corte: h.corte, permitido: puedeOp("determinar_prestaciones"), fecha: hoy, ...sello() }), r => `Quedó dicho el aguinaldo de ${cuantas(r.personas)}: ${fmt(r.total)}. Todavía sale por pagar.`);
+  // Lo que trae la hoja de la semana, de un toque: a cada quien lo suyo, con la fecha de esa hoja y por donde se le dio.
+  const comoLaHoja = () => guardar(registrarDeLaHoja({ h, dicho: h.dicho, permitidoDeterminar: puedeOp("determinar_prestaciones"), permitidoPagar: puedeOp("autorizar_pagos"), hoy, azar: Math.random(), ...sello() }),
+    r => `Quedó registrado el aguinaldo de ${cuantas(r.personas)} como viene en la hoja: ${fmt(r.total)}.${r.porPagar.length ? ` Falta entregarle a ${r.porPagar.join(" y a ")}.` : ""}${r.sinReconocer.length ? ` No se encontró en la app a ${r.sinReconocer.join(", ")}.` : ""}`);
+  // Un nombre de la hoja que la app no conoce («Alfredo», que aquí es Toquis): queda dicho para esto y para toda la raya.
+  const quienEs = (nombre, trabajadorId) => { const r = ligarPersonaDeRaya({ nombre, trabajadorId, trabajadores: [...(data.trabajadores || []), ...(data.encargados || [])], quien: quienDe(session), cuando: new Date().toISOString(), fecha: hoy }); if (r.ok) { add("eventos", r.evento); setDice(""); } else setDice(r.dice); };
   const abrirPago = () => { setPago({ dia: hoy, medio: "", foto: null, ids: new Set(h.filas.filter(f => queDeben(f) > 0).map(f => f.id)) }); setDice(""); };
   const pagar = () => guardar(pagarAguinaldo({ hoja: h, ids: pago.ids, montos, dia: pago.dia, hoy, medio: pago.medio, comprobante: pago.foto, permitidoDeterminar: puedeOp("determinar_prestaciones"), permitidoPagar: puedeOp("autorizar_pagos"), ...sello() }), r => `Quedó pagado el aguinaldo de ${cuantas(r.personas)}: ${fmt(r.total)}${pago.medio === "transferencia" ? " por transferencia" : " en efectivo"}.`);
   const marcados = pago ? h.filas.filter(f => pago.ids.has(f.id) && queDeben(f) > 0) : [];
@@ -38,6 +47,17 @@ export function AguinaldoDeTodos({ data, add, session, abierto = false }) {
       <div className="text-sm" style={{ margin: "6px 0" }}>{listo ? `A ${h.filas.length === 1 ? "la persona que le toca" : `las ${h.filas.length} personas`} ya se le${h.filas.length === 1 ? "" : "s"} pagó.`
         : h.sinDecir.length ? `${h.sinDecir.length === h.filas.length ? "Aquí no está registrado el de nadie" : `Falta el de ${cuantas(h.sinDecir.length)}`}${h.porPagar.length ? `, y a ${cuantas(h.porPagar.length)} se le${h.porPagar.length === 1 ? "" : "s"} debe${h.porPagar.length === 1 ? "" : "n"} ${fmt(h.falta)}` : ""}.`
         : `Ya está dicho cuánto es; faltan por pagar ${fmt(h.falta)} a ${cuantas(h.porPagar.length)}.`}</div>
+      {!h.dicho && !listo && session.role === "admin" && archivosPorCompletar(data.eventos || []).length > 0 && <div className="text-sm" style={{ border: "1px solid var(--accent)", borderRadius: 12, padding: 12, margin: "8px 0" }}>
+        <b>La bitácora de nómina que subiste trae el aguinaldo que se dio.</b> Mete primero lo que le falta y aquí sale lo de cada quien, en vez de los quince días de ley.
+        {onNav && <button className="btn btn-accent" style={{ width: "100%", marginTop: 8 }} onClick={() => onNav("importar")}>Ir a meterlo</button>}
+      </div>}
+      {h.porRegistrar.filas.length > 0 && <div className="text-sm" role="group" aria-label="Lo que trae la hoja de la semana" style={{ border: "1px solid var(--accent)", borderRadius: 12, padding: 12, margin: "8px 0" }}>
+        <b>La hoja del {diaConNombre(h.dicho.fecha)} ya trae lo que se dio: {fmt(h.porRegistrar.total)} a {cuantas(h.porRegistrar.filas.length)}.</b>
+        <div className="text-xs text-muted" style={{ marginTop: 4 }}>{[h.dicho.descontado > 0 ? `Se les descontaron ${fmt(h.dicho.descontado)} que debían (eso no es dinero que salió)` : "", h.dicho.pendientes.length ? `la hoja deja pendiente${h.dicho.pendientes.length === 1 ? "" : "s"} a ${h.dicho.pendientes.map(p => p.nombre).join(" y ")}` : "", h.porRegistrar.sinReconocer.length ? `${h.porRegistrar.sinReconocer.length === 1 ? "a una persona no la conozco" : `a ${h.porRegistrar.sinReconocer.length} no las conozco`} con ese nombre: di quién es` : ""].filter(Boolean).join("; ")}{h.dicho.descontado > 0 || h.dicho.pendientes.length || h.porRegistrar.sinReconocer.length ? "." : ""}</div>
+        {h.porRegistrar.sinReconocer.map(n => <label key={n} className="text-sm" style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}><span style={{ flex: 1 }}>¿Quién es {n}?</span>
+          <select className="inp" aria-label={`Quién es ${n} en la app`} style={{ width: 170, marginBottom: 0 }} value="" onChange={e => e.target.value && quienEs(n, e.target.value)}><option value="">Escógelo</option>{h.filas.filter(f => !f.det && !f.deHoja).map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}</select></label>)}
+        {puedeDecir && puedePagar ? <button className="btn btn-accent" style={{ width: "100%", marginTop: 8 }} onClick={comoLaHoja}>Registrarlo como viene en la hoja</button> : <div className="text-xs text-muted" style={{ marginTop: 6 }}>Lo registra un administrador.</div>}
+      </div>}
       {!listo && <div className="text-xs" style={{ color: tarde ? "var(--gold)" : "var(--text-muted)", marginBottom: 6 }}>La ley pide pagarlo antes del 20 de diciembre: 15 días de salario por lo menos, o su parte si entró este año (LFT, art. 87).{tarde ? " Si ya se pagó, regístralo con el día en que se pagó." : ""}</div>}
       <button className="btn btn-outline btn-sm" aria-expanded={ver} onClick={() => setVer(v => !v)}>{ver ? "Cerrar la hoja" : "Abrir la hoja"}</button>
       {ver && <div style={{ marginTop: 10 }}>
@@ -48,11 +68,11 @@ export function AguinaldoDeTodos({ data, add, session, abierto = false }) {
             {pago && (queDeben(f) > 0 || !f.det) && <input type="checkbox" aria-label={`Se le pagó a ${f.nombre}`} checked={pago.ids.has(f.id)} onChange={() => marcar(f.id)} style={{ width: 22, height: 22, flex: "0 0 auto" }} />}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="text-sm font-bold" style={{ overflowWrap: "anywhere" }}>{f.nombre}</div>
-              <div className="text-xs text-muted">{f.det ? (f.falta > 0 ? `Dicho${f.pagado > 0 ? ` · se le han dado ${fmt(f.pagado)}` : ""} · se le deben ${fmt(f.falta)}` : `Pagado${f.pagos.length ? ` el ${diaConNombre(f.pagos[f.pagos.length - 1].fecha)}` : ""}`) : f.propuesto != null ? `${n2(f.dias)} días × ${fmt(f.base)}` : f.porque}{f.porValidar ? " · por validar" : ""}</div>
+              <div className="text-xs text-muted">{f.det ? (f.falta > 0 ? `Dicho${f.pagado > 0 ? ` · se le han dado ${fmt(f.pagado)}` : ""} · se le deben ${fmt(f.falta)}` : `Pagado${f.pagos.length ? ` el ${diaConNombre(f.pagos[f.pagos.length - 1].fecha)}` : ""}`) : f.deHoja ? `La hoja: ${[f.deHoja.transferencia > 0 ? `${fmt(f.deHoja.transferencia)} por transferencia` : "", f.deHoja.efectivo > 0 ? `${fmt(f.deHoja.efectivo)} en efectivo` : "", f.deHoja.descontado > 0 ? `${fmt(f.deHoja.descontado)} descontado de lo que debía` : ""].filter(Boolean).join(" · ")}${f.deHoja.pendiente ? " · pendiente de pago" : ""}${f.propuesto != null ? ` (por ley, ${fmt(f.propuesto)})` : ""}` : f.propuesto != null ? `${n2(f.dias)} días × ${fmt(f.base)}` : f.porque}{f.porValidar ? " · por validar" : ""}</div>
               {f.revisar && !f.det && <div className="text-xs" style={{ color: "var(--gold)" }}>Por revisar: {f.revisar}</div>}
               {!f.det && f.propuesto != null && valor(f) < f.propuesto - 0.004 && <div className="text-xs" style={{ color: "var(--gold)" }}>Es menos de lo que le toca ({fmt(f.propuesto)}).</div>}
             </div>
-            {!f.det && (corregir || f.propuesto == null) ? <input className="inp" type="number" inputMode="decimal" aria-label={`Aguinaldo de ${f.nombre}`} placeholder={f.propuesto != null ? String(f.propuesto) : "$"} value={montos[f.id] ?? ""} onChange={e => setMontos(m => ({ ...m, [f.id]: e.target.value }))} style={{ width: 118, marginBottom: 0, flex: "0 0 auto" }} />
+            {!f.det && (corregir || (f.propuesto == null && !f.deHoja)) ? <input className="inp" type="number" inputMode="decimal" aria-label={`Aguinaldo de ${f.nombre}`} placeholder={f.deHoja ? String(f.deHoja.monto) : f.propuesto != null ? String(f.propuesto) : "$"} value={montos[f.id] ?? ""} onChange={e => setMontos(m => ({ ...m, [f.id]: e.target.value }))} style={{ width: 118, marginBottom: 0, flex: "0 0 auto" }} />
               : <b className="text-sm" style={{ flex: "0 0 auto" }}>{fmt(valor(f))}</b>}
           </div>))}
         <div className="flex-b" style={{ borderTop: "1px solid var(--border-soft)", padding: "10px 0" }}><b>Total</b><b>{fmt(total)}</b></div>

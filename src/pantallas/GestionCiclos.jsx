@@ -1,10 +1,12 @@
 // La pantalla «GestionCiclos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
-import { unico, registrosVivos } from "../calculos.js";
+import { unico } from "../calculos.js";
+import { cosechadoEntre } from "../porCiclo.js";
+import { esSoloConsumo } from "../movimientos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDinero, delRancho, revisarTemporada, cerrarTemporada, reabrirTemporada } from "../calculos";
+import { fmt, sumarDinero, delRancho, revisarTemporada, cerrarTemporada, reabrirTemporada } from "../calculos";
 import { costoDe, ingresosDe, vendidoDe, today, EditorRegistro } from "../piezas.jsx";
 
 // Resumen de un ciclo agrícola: agrupa costos, cosecha y ventas por rango de fechas
@@ -12,21 +14,16 @@ function resumenCiclo(data, ciclo) {
   const ini = ciclo.fechaInicio || "2000-01-01";
   const fin = ciclo.fechaFin || "2999-12-31";
   const enRango = f => f && f >= ini && f <= fin;
-  const acts = (data.actividadesContables || data.actividades || []).filter(a => enRango(a.fecha) && (!a._deEventos || Number(a.costoMO) > 0));
+  const acts = (data.actividadesContables || data.actividades || []).filter(a => enRango(a.fecha) && !esSoloConsumo(a));
   const ing = delRancho(vendidoDe(data)).filter(g => enRango(g.fecha));
   // La temporada se cuenta con las reglas del cierre de mes (`costoDe`). Antes sumaba las entradas al almacén y las compras
   // de insumos como costo, y otra vez cuando esos insumos se usaban en una actividad: la misma urea dos veces.
   const k = costoDe(data, { desde: ini, hasta: fin });
   const costoTotal = k.rancho;
   const ingresoTotal = ingresosDe(data, ini, fin);
-  // Cosecha del ciclo: registros dentro del rango
-  let cosechaTotal = 0;
-  (data.cosechas || []).forEach(c => {
-    registrosVivos(c).forEach(r => { if (enRango(r.fecha)) cosechaTotal += parseFloat(r.cantidad) || 0; });
-  });
   return {
     ciclo, k, costoTotal, ingresoTotal,
-    utilidad: sumarDinero(ingresoTotal, -costoTotal), cosechaTotal,
+    utilidad: sumarDinero(ingresoTotal, -costoTotal), cosecha: cosechadoEntre(data, ini, fin),
     nActs: acts.length, nIngresos: ing.length,
   };
 }
@@ -78,7 +75,7 @@ function GestionCiclos({ data, add, upd, del, session, onClose }) {
           </div>
           <div className="card">
             <div className="card-title">Producción y actividad</div>
-            <div className="flex-b" style={{ padding: "4px 0" }}><span className="text-sm text-muted">Cosecha registrada</span><span className="text-sm font-bold">{fmtN(r.cosechaTotal)} unidades</span></div>
+            <div className="flex-b" style={{ padding: "4px 0" }}><span className="text-sm text-muted">Cosechado{r.cosecha.de && <span className="text-xs"> ({r.cosecha.de.toLowerCase()})</span>}</span><span className="text-sm font-bold">{r.cosecha.dice}</span></div>
             <div className="flex-b" style={{ padding: "4px 0" }}><span className="text-sm text-muted">Actividades de campo</span><span className="text-sm">{r.nActs}</span></div>
             <div className="flex-b" style={{ padding: "4px 0" }}><span className="text-sm text-muted">Ventas/ingresos</span><span className="text-sm">{r.nIngresos}</span></div>
           </div>

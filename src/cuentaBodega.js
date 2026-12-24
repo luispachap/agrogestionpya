@@ -182,7 +182,8 @@ export function resultadoDeLaBodega(eventos = [], { desde = "", hasta = "", conC
 }
 
 // ── Los dos canales del producto del rancho (sólo informa; no entra a ninguna cuenta) ──────────────────────────
-// `ingresos`: las ventas hechas desde el rancho ya capturadas en la app (vivas), con `fecha`, `monto` y, si la tienen, `cantidad`.
+// `ingresos`: lo que el rancho vendió (`ingresosContables`: la báscula, lo capturado y lo que tomó la bodega), con `fecha` y `monto`.
+// Es la misma lista de Finanzas: lo que la bodega tomó antes de la app sale de sus libros (`delLibro`); lo de la app, de sus ventas.
 export function porCanal({ eventos = [], ingresos = [], desde = "", hasta = "" } = {}) {
   const ventas = ventasDe(eventos, { desde, hasta }).filter(v => !v.cancelada);
   let importe = 0, kilos = 0, porCobrar = 0; const esperas = [];
@@ -194,12 +195,13 @@ export function porCanal({ eventos = [], ingresos = [], desde = "", hasta = "" }
     if (v.formaPago === "efectivo" || v.formaPago === "transferencia") esperas.push(0);
     else { const falta = sumarDinero(v.total, -(cobrado.get(v.id) || 0)); if (falta > 0.004) porCobrar = sumarDinero(porCobrar, suyo, -suyoCobrado(v, sumarDinero(v.total, -falta))); else esperas.push(Math.max(0, dias(v.fecha, ultimoCobro.get(v.id) || v.fecha))); }
   }
-  const delRancho = ingresos.filter(i => i.fecha && enRango(i.fecha, desde, hasta));
+  const suyos = ingresos.filter(i => i.fecha && enRango(i.fecha, desde, hasta)), delRancho = suyos.filter(i => i._de !== "bodega");
+  const deLosLibros = suyos.filter(i => i._de === "bodega" && i.delLibro).reduce((s, i) => sumarDinero(s, Number(i.monto) || 0), 0), seSabe = existenciasDeBodega(eventos, hasta).filter(x => x.clase === "rancho" && x.seSabe);
   const cantidad = delRancho.reduce((s, i) => s + (Number(i.cantidad) > 0 ? Number(i.cantidad) : 0), 0);
   return {
-    bodega: { importe, kilos: r3(kilos), precio: kilos > 0 ? centavos(importe / kilos) : null, porCobrar, ventas: esperas.length, diasACobro: esperas.length ? Math.round(esperas.reduce((s, d) => s + d, 0) / esperas.length * 10) / 10 : null },
+    bodega: { importe, deLosLibros, kilos: r3(kilos), precio: kilos > 0 ? centavos(importe / kilos) : null, porCobrar, ventas: esperas.length, diasACobro: esperas.length ? Math.round(esperas.reduce((s, d) => s + d, 0) / esperas.length * 10) / 10 : null },
     rancho: { importe: delRancho.reduce((s, i) => sumarDinero(s, Number(i.monto) || 0), 0), ventas: delRancho.length, cantidad: r3(cantidad) },
-    // Lo del rancho que está en la bodega sin venderse: kilos, sin valor (su costo no vive aquí).
-    enBodega: r3(existenciasDeBodega(eventos, hasta).filter(x => x.clase === "rancho" && x.seSabe && x.kilos > 0).reduce((s, x) => s + x.kilos, 0)),
+    // Lo del rancho que está en la bodega sin venderse: kilos, sin valor (su costo no vive aquí). Si nadie lo ha contado ni anotado, no se sabe.
+    enBodega: seSabe.length ? r3(seSabe.filter(x => x.kilos > 0).reduce((s, x) => s + x.kilos, 0)) : null,
   };
 }

@@ -19,10 +19,11 @@ import { cajaLigada, sigueCobrando, conCajero, porCajero } from "../cajeros.js";
 import PapelDeBodega from "./PapelDeBodega.jsx";
 import ResumenRapido from "./ResumenRapido.jsx";
 import ReporteDeLaBodega from "./ReporteBodega.jsx";
+import { TodoLoDelPeriodo, BodegaMesPorMes } from "./BodegaMesPorMes.jsx";
+import { historiaDeLaBodega, soloDeLaApp } from "../historiaBodega.js";
 import { ordenDeCobranza } from "../resumenBodega.js";
 import { facturaDeVentas } from "../facturasBodega.js";
 import { gruposDeVenta, grupoDelArticulo, varianteDelArticulo, origenPara, articuloPara, preciosPorCalibre, nombreDeVenta } from "../gruposBodega.js";
-import { historicoDeLaBodega } from "../respaldoPos.js";
 import { catalogoDeBodega, cobrosDe, categoriasDeBodega, guardarProducto, preciosDelDia, ponerPrecio, historialDePrecios, precioEn, clientesDeBodega, guardarCliente, leerDiferencia, diferenciaEnPalabras, renglonDe, prepararVenta, cancelarVenta, ventasDe, resumenDeVentas, masVendidos, loDeSiempre, clientesParaVender, ticketDe, negocioDe, guardarNegocio, CLASES, FORMAS_DE_PAGO, POR_COBRAR, CLIENTE_GENERAL, DIFERENCIAS_RAPIDAS, cuentasPorCobrar, avisoDeLoDeAntes, cobrar, ventasPorEntregar, entregar, enReparto, repartidores, regresoDelReparto, REGRESOS, registrarGasto, ultimoGasto, quitarCategoria, categoriasQuitadas, gastosDe, categoriasDeGasto, resumenDeGastos, retirar, ponerFondo, cajaDelDia, cerrarCaja, cierresGuardados, diferenciaContraElCierre, MEDIOS_DE_COBRO, ORIGENES_DE_GASTO, DESTINOS_DE_RETIRO, proveedoresDeBodega, guardarProveedor, registrarCompra, comprasDe, saldosDeProveedores, pagarAProveedor, pagosAProveedoresDe, recibirDelRancho, ajustarExistencia, contarExistencia, existenciasDeBodega, movimientosDe, margenDe, PAGOS_DE_COMPRA, MEDIOS_DE_PAGO_A_PROVEEDOR, CAUSAS_DE_AJUSTE, corregirFormaDePago, reporteDelDia, reciboDeCompra } from "../bodega.js";
 
 // Quién vende y cambia precios: la administración y quien manda en la bodega. Los demás, si la ven, sólo leen.
@@ -115,7 +116,7 @@ export default function PuntoDeVenta({ data, add, upd, session: cuenta, onClose,
       {tab === "caja" && <Caja {...{ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "caja" && <CobradoPorPersona {...{ eventos, hoy }} />}
       {tab === "personal" && <PersonalDeCaja {...{ eventos, sello, add, puedeLigar: cuenta?.role === "bodega" && !cuenta?.vista, ligada: cajaLigada(ligada, cuenta), llaveCaja: LLAVES.cajaBodega, cuenta, setHecho, dice, setDice }} />}
-      {tab === "resumen" && <Resumen {...{ eventos, catalogo, hoy, add, sello, session, ingresos: data.ingresos, setHecho, dice, setDice, cancelarHecho }} />}
+      {tab === "resumen" && <Resumen {...{ eventos, catalogo, hoy, add, sello, session, ingresos: data.ingresosContables || data.ingresos, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "ventas" && <Ventas {...{ eventos, hoy, add, upd, sello, session, puede, negocio }} />}
       {tab === "nomina" && <NominaBodega {...{ eventos, negocio, hoy, add, sello, puede, setHecho, dice, setDice, cancelarHecho }} />}
       {tab === "facturas" && <FacturasBodega {...{ eventos, clientes, hoy, add, sello, puede, session, titulares: data.titulares, setHecho, dice, setDice, cancelarHecho }} />}
@@ -718,7 +719,7 @@ function Existencias({ eventos, catalogo, hoy, add, sello, puede, setHecho, dice
 // EL RESUMEN: cómo le fue a la bodega en un periodo y cómo va su cuenta con el rancho. Aquí no se captura nada de
 // la bodega: se junta lo ya registrado. Lo único que se dice aquí (y sólo la administración) es cuánto cuesta el kilo
 // del producto del rancho, porque ese dato no vive en la bodega.
-function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos, setHecho, dice, setDice, cancelarHecho }) {
+export function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos, setHecho, dice, setDice, cancelarHecho }) {
   const periodos = useMemo(() => [{ id: "hoy", nombre: "Hoy", desde: hoy, hasta: hoy }, ...periodosDelInicio(hoy)], [hoy]);
   const [pid, setPid] = useState("mes"), [verMovs, setVerMovs] = useState(false), [costo, setCosto] = useState(null);
   const p = periodos.find(x => x.id === pid) || periodos[0];
@@ -735,7 +736,8 @@ function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos, setHec
     add("eventos", x.evento); setDice(""); setCosto(null); setHecho(`Anotado: el kilo de ${x.evento.datos.categoria} cuesta ${fmt(x.evento.datos.costo)} desde el ${diaConNombre(x.evento.datos.desde)}. Lo vendido antes de ese día no cambia.`);
   };
   const debe = cuenta.saldo > 0.004, tiene = cuenta.saldo < -0.004;
-  const antes = useMemo(() => historicoDeLaBodega(eventos), [eventos]);
+  // Con todo lo que se sabe del periodo: la app, el programa anterior y los libros (la misma cuenta del reporte en PDF).
+  const H = useMemo(() => historiaDeLaBodega(eventos, { desde: p.desde || "", hasta: p.hasta || "", hoy }), [eventos, p.desde, p.hasta, hoy]), hayAntes = H.meses.length > 0 && !soloDeLaApp(H), enLaApp = r.tickets > 0 || r.gastos.total > 0;
   return (<>
     <ResumenRapido {...{ eventos, catalogo, hoy, add, sello, puede: vendeEnBodega(session), conCosto, setHecho, setDice }} />
     <div className="card" aria-label="Periodo del resumen">
@@ -743,8 +745,10 @@ function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos, setHec
         <div className="card-title" style={{ margin: 0 }}>Cómo le fue a la bodega</div>
         <select className="inp" style={{ width: "auto", minHeight: 40 }} aria-label="De cuándo" value={pid} onChange={e => setPid(e.target.value)}>{periodos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
       </div>
-      <div className="text-xs text-muted">{p.desde ? (p.desde === p.hasta ? diaConNombre(p.desde) : `Del ${diaConNombre(p.desde)} al ${diaConNombre(p.hasta)}`) : "Todo lo registrado"} · {r.tickets} {r.tickets === 1 ? "venta" : "ventas"}</div>
-      {r.tickets === 0 && r.gastos.total === 0 ? <div className="text-sm text-muted" style={{ marginTop: 8 }}>No hay nada registrado en ese periodo.</div> : <>
+      <div className="text-xs text-muted">{p.desde ? (p.desde === p.hasta ? diaConNombre(p.desde) : `Del ${diaConNombre(p.desde)} al ${diaConNombre(p.hasta)}`) : "Todo lo registrado"}{!hayAntes || r.tickets > 0 ? ` · ${r.tickets} ${r.tickets === 1 ? "venta" : "ventas"}${hayAntes ? " en la app" : ""}` : ""}</div>
+      <TodoLoDelPeriodo historia={H} />
+      {!enLaApp ? (!hayAntes && <div className="text-sm text-muted" style={{ marginTop: 8 }}>No hay nada registrado en ese periodo.</div>) : <>
+        {hayAntes && <div className="text-xs text-muted" style={{ marginTop: 10 }}>De lo registrado en la app sí se sabe lo que costó y lo que dejó:</div>}
         <div className="text-xs text-muted" style={{ marginTop: 10, fontWeight: 700 }}>LO PROPIO DE LA BODEGA (COMPRA Y VENTA)</div>
         {fila("Vendido de terceros", fmt(r.terceros.ventas), kg(r.terceros.kilos))}
         {fila("Lo que costaba ese día", `− ${fmt(r.terceros.costo)}`)}
@@ -776,7 +780,7 @@ function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos, setHec
       {cuenta.movimientos.length === 0 && <div className="text-sm text-muted">Todavía no hay nada que mueva esta cuenta.</div>}
       {cuenta.porCobrarDelRancho > 0.004 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Además hay {fmt(cuenta.porCobrarDelRancho)} de producto del rancho vendido a crédito que todavía no se cobra: entra a la cuenta cuando se cobre.</div>}
       {(cuenta.aparte.alBanco > 0 || cuenta.aparte.deSuBolsa > 0) && <div className="text-xs" role="note" style={{ marginTop: 6, color: "var(--gold)" }}>No se cuenta aquí porque no se sabe de quién es: {[cuenta.aparte.alBanco > 0 && `${fmt(cuenta.aparte.alBanco)} depositados al banco`, cuenta.aparte.deSuBolsa > 0 && `${fmt(cuenta.aparte.deSuBolsa)} de gastos que alguien puso de su bolsa`].filter(Boolean).join(" y ")}.</div>}
-      {cuenta.movimientos.length > 0 && <button className="btn btn-sm" style={{ width: "auto", marginTop: 8, minHeight: 40 }} onClick={() => setVerMovs(v => !v)}>{verMovs ? "Esconder los movimientos" : `Ver los ${cuenta.movimientos.length} movimientos`}</button>}
+      {cuenta.movimientos.length > 0 && <button className="btn btn-sm" style={{ width: "auto", marginTop: 8, minHeight: 40 }} onClick={() => setVerMovs(v => !v)}>{verMovs ? "Esconder los movimientos" : cuenta.movimientos.length === 1 ? "Ver el movimiento" : `Ver los ${cuenta.movimientos.length} movimientos`}</button>}
       {verMovs && <div style={{ marginTop: 6 }}>{[...cuenta.movimientos].reverse().slice(0, 200).map(m => <div key={m.id} className="flex-b text-xs" style={{ padding: "3px 0", borderTop: "1px solid var(--border)" }}><span>{diaConNombre(m.fecha)} · {m.dice}<span className="text-muted"> · {CLASES_DE_CUENTA[m.clase]}</span></span><span style={{ whiteSpace: "nowrap" }}>{m.monto > 0 ? "+ " : "− "}{fmt(Math.abs(m.monto))}</span></div>)}</div>}
     </div>
 
@@ -804,20 +808,13 @@ function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos, setHec
 
     {canal && <div className="card" aria-label="Los dos canales">
       <div className="card-title">Por dónde se vende lo del rancho</div>
-      <div className="text-xs text-muted">Sólo informa, en el mismo periodo de arriba. Los dos renglones no se suman aquí: lo vendido desde el rancho sale de los ingresos capturados en la app.</div>
-      <div className="flex-b text-sm" style={{ padding: "6px 0" }}><span>A través de la bodega<span className="text-xs text-muted"> · {kg(canal.bodega.kilos)}{canal.bodega.precio != null ? ` a ${fmt(canal.bodega.precio)} en promedio` : ""}{canal.bodega.diasACobro != null ? ` · ${canal.bodega.diasACobro} días de la venta al cobro` : ""}</span></span><span>{fmt(canal.bodega.importe)}</span></div>
+      <div className="text-xs text-muted">En el mismo periodo de arriba, con las mismas cifras que Finanzas → Resultados. Los dos renglones no se suman aquí.</div>
+      <div className="flex-b text-sm" style={{ padding: "6px 0" }}><span>A través de la bodega<span className="text-xs text-muted">{canal.bodega.kilos > 0 || !canal.bodega.deLosLibros ? ` · ${kg(canal.bodega.kilos)}` : ""}{canal.bodega.deLosLibros > 0 ? ` · ${fmt(canal.bodega.deLosLibros)} de sus libros` : ""}{canal.bodega.precio != null ? ` a ${fmt(canal.bodega.precio)} en promedio` : ""}{canal.bodega.diasACobro != null ? ` · ${canal.bodega.diasACobro} días de la venta al cobro` : ""}</span></span><span>{fmt(sumarDinero(canal.bodega.importe, canal.bodega.deLosLibros))}</span></div>
       {canal.bodega.porCobrar > 0.004 && <div className="text-xs text-muted" style={{ paddingLeft: 12 }}>{fmt(canal.bodega.porCobrar)} de eso todavía no se cobra.</div>}
-      <div className="flex-b text-sm" style={{ padding: "6px 0" }}><span>Desde el rancho<span className="text-xs text-muted"> · {canal.rancho.ventas === 0 ? "nada capturado en ese periodo" : `${canal.rancho.ventas} ${canal.rancho.ventas === 1 ? "ingreso capturado" : "ingresos capturados"}`}</span></span><span>{canal.rancho.ventas === 0 ? "—" : fmt(canal.rancho.importe)}</span></div>
-      <div className="text-xs text-muted" style={{ marginTop: 4 }}>En la bodega quedan {kg(canal.enBodega)} de producto del rancho sin vender.</div>
+      <div className="flex-b text-sm" style={{ padding: "6px 0" }}><span>Desde el rancho<span className="text-xs text-muted"> · {canal.rancho.ventas === 0 ? "nada en ese periodo" : `${canal.rancho.ventas} ${canal.rancho.ventas === 1 ? "venta" : "ventas"} (báscula e ingresos)`}</span></span><span>{canal.rancho.ventas === 0 ? "—" : fmt(canal.rancho.importe)}</span></div>
+      {canal.enBodega != null && <div className="text-xs text-muted" style={{ marginTop: 4 }}>En la bodega quedan {kg(canal.enBodega)} de producto del rancho sin vender.</div>}
     </div>}
-    {antes.length > 0 && <div className="card ancha" aria-label="Antes del cambio">
-      <div className="card-title">Antes del cambio de programa</div>
-      <div className="text-xs text-muted">Lo que vendió la bodega según el programa anterior, mes por mes, y de quién era el producto. Es historia: no entra a las cuentas de arriba.</div>
-      <div style={{ overflowX: "auto" }}><table className="tabla" style={{ width: "100%", fontSize: 13 }}><thead><tr><th style={{ textAlign: "left" }}>Mes</th><th style={{ textAlign: "right" }}>Vendido</th><th style={{ textAlign: "right" }}>Del rancho</th><th style={{ textAlign: "right" }}>De terceros</th></tr></thead>
-        <tbody>{antes.map(m => <tr key={m.mes}><td>{m.mes}</td><td style={{ textAlign: "right" }}>{fmt(m.ventas)}</td><td style={{ textAlign: "right" }}>{fmt(m.rancho.importe)}</td><td style={{ textAlign: "right" }}>{fmt(m.terceros.importe)}</td></tr>)}
-          <tr style={{ fontWeight: 700 }}><td>Total</td><td style={{ textAlign: "right" }}>{fmt(antes.reduce((t, m) => sumarDinero(t, m.ventas), 0))}</td><td style={{ textAlign: "right" }}>{fmt(antes.reduce((t, m) => sumarDinero(t, m.rancho.importe), 0))}</td><td style={{ textAlign: "right" }}>{fmt(antes.reduce((t, m) => sumarDinero(t, m.terceros.importe), 0))}</td></tr></tbody></table></div>
-      {antes.some(m => m.sinOrigen > 1) && <div className="text-xs text-muted">De {fmt(antes.reduce((t, m) => sumarDinero(t, m.sinOrigen), 0))} el programa no dice de quién era el producto (ventas de antes de que llevara inventario).</div>}
-    </div>}
+    <BodegaMesPorMes eventos={eventos} hoy={hoy} />
   </>);
 }
 

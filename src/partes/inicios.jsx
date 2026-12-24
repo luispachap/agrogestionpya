@@ -8,7 +8,7 @@ import {
   calcProyeccionSemanal, seOfrece, dineroDe, gastadoDe, vendidoDe } from "../piezas.jsx";
 import { paraEmpezar } from "../arranque.js";
 import { useMemo, useState, useContext, useEffect } from "react";
-import { elTrabajoDeHoy, hoyEnElRancho } from "../hoy.js";
+import { elTrabajoDeHoy, hoyEnElRancho, decirDeLaGenteEnUna } from "../hoy.js";
 import { diaConNombre, ordenarAvisos, sumarDias } from "../calculos.js";
 import { catalogoDeClaves } from "../claves.js";
 import { ultimasActividades, lugarDeActividad } from "../acomodoRaya.js";
@@ -22,6 +22,7 @@ import { alertaDeSalarioMinimo } from "../salariosMinimos.js";
 import { estadoDeLaCopia } from "../copia.js";
 import { FestivosDelInicio } from "./festivo.jsx";
 import { aguinaldoEn } from "./aguinaldo.jsx";
+import { archivosPorCompletar } from "../historicoLotes.js";
 import { registradosPorDia } from "../pagos.js";
 import { festivoEn } from "../festivos.js";
 
@@ -371,18 +372,17 @@ export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd 
   );
 }
 
-/* ════════════ PERFIL DIRECCIÓN / DUEÑO (solo lectura) ════════════ */
+/* ════════════ PERFIL DIRECCIÓN / DUEÑO (ve todo; el dinero no lo captura) ════════════ */
 // HOY EN EL RANCHO, de un vistazo (Dirección). Sólo junta lo ya registrado hoy; lo que no hay se dice, no se pone en cero.
 function HoyEnElRancho({ data }) {
-  const h = hoyEnElRancho({ eventos: data.eventos, trabajadores: data.trabajadores, encargados: data.encargados, actividades: data.actividadesContables || data.actividades, parcelas: data.parcelas, egresos: gastadoDe(data), ingresos: vendidoDe(data), movido: dineroDe(data).movs, incidencias: data.incidencias, aplicaciones: data.aplicaciones, hoy: today(), ahora: new Date().toISOString() });
+  const h = hoyEnElRancho({ eventos: data.eventos, trabajadores: data.trabajadores, encargados: data.encargados, actividades: data.actividadesContables || data.actividades, asistencia: data.asistencia, parcelas: data.parcelas, egresos: gastadoDe(data), ingresos: vendidoDe(data), movido: dineroDe(data).movs, incidencias: data.incidencias, aplicaciones: data.aplicaciones, hoy: today(), ahora: new Date().toISOString() });
   const renglon = (titulo, dice, sub) => (<div className="hoy-fila"><div className="hoy-t">{titulo}</div><div className="hoy-d">{dice}{sub && <div className="text-xs text-muted">{sub}</div>}</div></div>);
   const g = h.gente;
   return (
     <div className="card ancha" aria-label="Hoy en el rancho">
       <div className="card-title">Hoy en el rancho</div>
       <div className="text-xs text-muted mb-3">{fechaLarga(new Date())} · lo que se ha registrado hasta ahora. Lo que no aparece aquí no es que no pasó: es que nadie lo ha registrado.</div>
-      {renglon("Gente", g.checaron ? `${g.checaron} checaron entrada · ${g.adentro} siguen adentro` : "Nadie ha checado entrada hoy",
-        [g.sinChecarConActividad ? `${g.sinChecarConActividad} con trabajo registrado sin checar` : "", g.porRevisar ? `${g.porRevisar} con marcas por revisar` : "", g.sinRegistro ? `${g.sinRegistro} sin registro de entrada (no se sabe si vinieron)` : ""].filter(Boolean).join(" · "))}
+      {renglon("Gente", g.conAlgo ? `Hay registro de ${g.conAlgo} de ${g.total} personas` : "Nadie ha checado entrada hoy", decirDeLaGenteEnUna(g))}
       {renglon("Trabajo", h.trabajos.length ? `${h.trabajos.length} ${h.trabajos.length === 1 ? "frente" : "frentes"} de trabajo` : "No hay trabajo registrado hoy",
         h.trabajos.slice(0, 6).map(t => `${t.actividad} en ${t.parcela}${t.personas ? ` (${t.personas})` : ""}`).join(" · ") + (h.trabajos.length > 6 ? ` · y ${h.trabajos.length - 6} más` : ""))}
       {renglon("Gastos capturados", h.gastos.cuantos ? `${fmt(h.gastos.total)} en ${h.gastos.cuantos}` : "Ninguno capturado hoy", h.gastos.lista.slice(0, 3).map(x => `${x.concepto || "sin concepto"} ${fmt(x.monto)}`).join(" · "))}
@@ -416,7 +416,7 @@ export function DuenoHome({ data, session, onNav, onLogout }) {
       <div className="section-pad">
         <div className="card" style={{ background: "rgba(228,178,63,.06)", border: "1px solid rgba(228,178,63,.2)" }}>
           <div className="font-syne font-bold" style={{ fontSize: 17 }}>Hola, {session.nombre}</div>
-          <div className="text-sm text-muted mt-2">Vista de dirección — solo lectura. Aquí ves los resultados de todo Agroselectos para tomar decisiones.</div>
+          <div className="text-sm text-muted mt-2">Aquí ves cómo va todo Agroselectos. También puedes mandar tareas, hacer recorridos, pedir compras y escribir en Mensajes.</div>
         </div>
 
         <HoyEnElRancho data={data} />
@@ -467,7 +467,7 @@ export function DuenoHome({ data, session, onNav, onLogout }) {
         </div>
 
         <div className="text-xs text-muted" style={{ textAlign: "center", padding: "8px 0" }}>
-          Este perfil es de solo lectura: puedes ver todo, pero no modificar. Para cambios, usa el perfil de administrador.
+          El dinero, los pagos y los catálogos los captura la administración: aquí se ven, no se cambian.
         </div>
       </div>
     </div>
@@ -553,9 +553,12 @@ export function Recordatorios({ data, session, onNav, onIr }) {
   const sm = !!session && seOfrece(session, "cambiar_reglas") ? alertaDeSalarioMinimo(hoy, ajusteVigente(data.eventos, "zona_salario_minimo").valor, data.eventos) : null;
   // Bajar la copia de lo capturado: mientras no haya respaldo automático, es la única copia fuera de la nube.
   const copia = useMemo(() => (esAdmin ? estadoDeLaCopia(data, { hoy }) : null), [data, hoy, esAdmin]);
+  // La bitácora de nómina que se metió antes de que la app le leyera la caja de la semana y el aguinaldo: falta un toque.
+  const porCompletar = useMemo(() => (esAdmin ? archivosPorCompletar(data.eventos || []) : []), [data.eventos, esAdmin]);
   const r = callado ? null : [
+    porCompletar.length > 0 && { llave: LLAVES.avisoAguinaldo, etiqueta: "Recordatorio de la bitácora", ir: () => onNav("importar"), boton: "Meter lo que falta ›", texto: "A la bitácora de nómina que subiste ya se le lee la caja de cada semana y el aguinaldo que se dio." },
     ag && (ag.sinDecir.length > 0 || ag.porPagar.length > 0) && { llave: LLAVES.avisoAguinaldo, etiqueta: "Recordatorio del aguinaldo", ir: () => onIr("nomina", { tab: "prestaciones", abrir: "aguinaldo" }), boton: "Abrir la hoja ›",
-      texto: ag.sinDecir.length ? `Aguinaldo de ${ag.anio}: falta registrar el de ${ag.sinDecir.length} persona${ag.sinDecir.length === 1 ? "" : "s"}${ag.propuestoSinDecir > 0 ? ` (${fmt(ag.propuestoSinDecir)})` : ""}.` : `Aguinaldo de ${ag.anio}: faltan por pagar ${fmt(ag.falta)}.` },
+      texto: ag.porRegistrar.filas.length ? `Aguinaldo de ${ag.anio}: la hoja del ${diaConNombre(ag.dicho.fecha)} ya trae lo que se dio (${fmt(ag.porRegistrar.total)}); falta registrarlo.` : ag.sinDecir.length ? `Aguinaldo de ${ag.anio}: falta registrar el de ${ag.sinDecir.length} persona${ag.sinDecir.length === 1 ? "" : "s"}${ag.propuestoSinDecir > 0 ? ` (${fmt(ag.propuestoSinDecir)})` : ""}.` : `Aguinaldo de ${ag.anio}: faltan por pagar ${fmt(ag.falta)}.` },
     sm && sm.nivel !== "urgente" && { llave: LLAVES.avisoSalarioMinimo, etiqueta: "Recordatorio del salario mínimo", ir: () => onNav("nomina"), boton: "Capturar ›", texto: `Falta el salario mínimo de ${sm.anio} (rige el 1 de enero).` },
     copia?.toca && { llave: LLAVES.avisoCopia, etiqueta: "Recordatorio de la copia", ir: () => onNav("respaldo"), boton: "Bajar una copia ›", texto: copia.dice },
   ].find(x => x && escondidoHasta(x.llave) <= Date.now());

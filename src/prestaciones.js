@@ -37,6 +37,8 @@ import { nuevoEvento, vigentes, negado } from "./eventos.js";
 import { sumarDinero, sueldoVigente, sumarDias } from "./calculos.js";
 
 export const T_DETERMINADA = "prestacion_determinada", T_PAGO_PRESTACION = "pago_prestacion", T_SALDO_INICIAL = "prestacion_saldo_inicial";
+// Lo que se le descontó de lo que debía cubre su prestación, pero no es dinero que haya salido: el flujo no lo cuenta.
+export const MEDIO_DESCUENTO = "descontado de lo que debía";
 export const CONCEPTOS_PRESTACION = { aguinaldo: "Aguinaldo", vacaciones: "Vacaciones", prima: "Prima vacacional" };
 // En un saldo inicial cabe además cualquier otra obligación que ya se traía.
 export const CONCEPTOS_DE_SALDO = { ...CONCEPTOS_PRESTACION, otra: "Otra obligación con esa persona" };
@@ -234,7 +236,7 @@ export function proponer(persona, concepto, periodo, corte, reglas, remuneracion
     explica: `${centavos(porAnio)} días por año completo × ${dias} de ${enElAnio} días del periodo × ${base.monto} (${base.origen})` };
 }
 
-export function determinar({ permitido, eventos, persona, concepto, periodo, corte, monto, dias = null, base = null, calculo = "", autorizo, quien, cuando, fecha, azar }) {
+export function determinar({ permitido, eventos, persona, concepto, periodo, corte, monto, dias = null, base = null, calculo = "", autorizo, quien, cuando, capturado, fecha, azar }) {
   const m = Number(monto);
   { const no = negado(quien, permitido, "Una prestación la determina un administrador."); if (no) return { ok: false, dice: no }; }
   if (!persona?.id) return { ok: false, dice: "Falta decir de quién." };
@@ -244,7 +246,7 @@ export function determinar({ permitido, eventos, persona, concepto, periodo, cor
   if (!(m >= 0) || monto === "" || monto == null) return { ok: false, dice: "Falta el importe." };
   if (!limpio(autorizo)) return { ok: false, dice: "Falta quién lo autoriza." };
   if (determinadasDe(eventos, persona.id).some(d => d.datos.concepto === concepto && d.datos.periodo === String(periodo))) return { ok: false, dice: `${CONCEPTOS_PRESTACION[concepto]} del ${nombreDePeriodo(periodo)} ya está determinado. Si cambió, se corrige ese registro (queda el historial); no se determina otra vez.` };
-  return { ok: true, evento: nuevoEvento({ tipo: T_DETERMINADA, cuando, fecha, quien, azar, datos: { personaId: persona.id, nombre: limpio(persona.nombre), concepto, periodo: String(periodo), corte, monto: centavos(m), dias, base, calculo: limpio(calculo), autorizo: limpio(autorizo) } }) };
+  return { ok: true, evento: nuevoEvento({ tipo: T_DETERMINADA, cuando, capturado, fecha, quien, azar, datos: { personaId: persona.id, nombre: limpio(persona.nombre), concepto, periodo: String(periodo), corte, monto: centavos(m), dias, base, calculo: limpio(calculo), autorizo: limpio(autorizo) } }) };
 }
 
 // Se paga contra algo que ya se dijo cuánto es: una prestación determinada o un saldo inicial.

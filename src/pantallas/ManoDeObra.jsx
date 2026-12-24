@@ -7,7 +7,8 @@ import { estadoDelAlmacen, costoDeConsumos } from "../movimientos.js";
 import { costoDeVehiculos, indirectoPorParcela } from "../vehiculos.js";
 import { cortesVigentes, instanteDeCorte as instanteDeCortePara } from "../cortes.js";
 import { tiempoEsperando } from "../espera.js";
-import { fmt, fmtN, sumarDinero, fechaLocal } from "../calculos";
+import { fmt, fmtN, sumarDinero, fechaLocal, diaConNombre, fechaCorta } from "../calculos";
+import { personasDeRayaLigadas, llaveDeNombre } from "../costoRaya.js";
 import { today, nombreEjecutorAct, quienesChecan, horaCorta, quienDe, ReglasDelRancho } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
 
@@ -18,7 +19,7 @@ function ManoDeObra({ data, add, session, onClose }) {
   const lunes = (() => { const d = new Date(hoy + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return fechaLocal(d); })();
   const [rango, setRango] = useState({ desde: hoy, hasta: hoy, cual: "hoy" });
   const [vista, setVista] = useState("parcela");
-  const [abierto, setAbierto] = useState(null);
+  const [abierto, setAbierto] = useState(null), [todos, setTodos] = useState(null);
   const [rastro, setRastro] = useState(null);         // una parte
   const [aclara, setAclara] = useState(null);         // { causa, parcelaId, actividad, nota }
   const [diceAclara, setDiceAclara] = useState("");
@@ -34,12 +35,20 @@ function ManoDeObra({ data, add, session, onClose }) {
   // (`actividadesContables`); aquí no se veía y la pantalla decía $0 aunque hubiera trabajo registrado. Lo que el checador ya
   // cubre ese día no viene aquí: `unaSolaManoDeObra` le quitó su mano de obra (una sola fuente por día).
   const tecleadas = useMemo(() => (data.actividadesContables || []).filter(a => !a._deEventos && a.fecha >= rango.desde && a.fecha <= rango.hasta && Number(a.costoMO) > 0), [data.actividadesContables, rango.desde, rango.hasta]);
-  const totalTecleado = sumarDinero(tecleadas.map(a => Number(a.costoMO) || 0)), tecleadoAParcelas = sumarDinero(tecleadas.filter(a => a.parcelaId).map(a => Number(a.costoMO) || 0));
+  // LO DE LA RAYA (23 dic): también venía en esa suma, con el nombre de «capturado como actividad», y abajo —por parcela y por
+  // persona— la pantalla decía que en esas fechas no había nada. Todo lo que suma arriba se reparte abajo.
+  const deRaya = tecleadas.filter(a => a._deRaya), aMano = tecleadas.filter(a => !a._deRaya), totalRaya = sumarDinero(deRaya.map(a => Number(a.costoMO) || 0)), totalAMano = sumarDinero(aMano.map(a => Number(a.costoMO) || 0));
+  const partesTec = useMemo(() => {
+    const ligadas = personasDeRayaLigadas(data.eventos || []);
+    return tecleadas.map(a => { const nombreDe = a.trabajadorNombre || a.registradoPor?.nombre || nombreEjecutorAct(data, a.registradoPor);
+      return { trabajadorId: (a._deRaya ? ligadas.get(llaveDeNombre(nombreDe))?.trabajadorId : a.trabajadorId || a.registradoPor?.id) || `n|${nombreDe}`, persona: nombreDe, fecha: a.fecha, parcelaId: a.parcelaId || (a.esBodega ? `b:${a.cultivoBodega || "__general__"}` : null), actividad: a.tipo || "Actividad", monto: Number(a.costoMO) || 0, minutos: 0, modalidad: a._deRaya ? "raya" : "tecleada", deActividad: a, evs: [] }; });
+  }, [tecleadas, data.eventos, data.trabajadores]);
+  const totalTecleado = sumarDinero(tecleadas.map(a => Number(a.costoMO) || 0)), tecleadoAParcelas = sumarDinero(tecleadas.filter(a => a.parcelaId).map(a => Number(a.costoMO) || 0)), tecleadoABodega = sumarDinero(tecleadas.filter(a => !a.parcelaId && a.esBodega).map(a => Number(a.costoMO) || 0)), aBodega = sumarDinero(r.totalABodega, tecleadoABodega);
   // Las cuadrillas eventuales entran al mismo reporte: lo que cobró cada persona y el flete externo repartido.
   const cq = useMemo(() => costoDeCuadrillas(data.eventos, { desde: rango.desde, hasta: rango.hasta, criterioFlete: ajusteVigente(data.eventos, "criterio_flete").valor }), [data.eventos, rango.desde, rango.hasta]);
   const partesCq = cq.partes.map(p => ({ ...p, trabajadorId: `cq|${p.cuadrillaId}|${p.persona || "~flete"}`, minutos: null, deCuadrilla: true }));
   // Para agrupar: el tiempo de un operador va con su vehículo, no en "fuera de parcelas".
-  const todas = [...r.partes.map(p => (p.vehiculoId && !p.parcelaId ? { ...p, parcelaId: `v:${p.vehiculoId}` } : p.bodega && !p.parcelaId ? { ...p, parcelaId: `b:${p.bodega}` } : p)), ...partesCq];
+  const todas = [...r.partes.map(p => (p.vehiculoId && !p.parcelaId ? { ...p, parcelaId: `v:${p.vehiculoId}` } : p.bodega && !p.parcelaId ? { ...p, parcelaId: `b:${p.bodega}` } : p)), ...partesCq, ...partesTec];
   const consumosAlm = useMemo(() => costoDeConsumos(data.almacen || estadoDelAlmacen(data.eventos), { desde: rango.desde, hasta: rango.hasta }), [data.almacen, data.eventos, rango.desde, rango.hasta]);
   const vehiculos = useMemo(() => costoDeVehiculos({ vehiculos: data.maquinaria || [], partes: r.partes, consumos: consumosAlm.consumos, egresos: data.egresos || [], viajes: cq.propios, desde: rango.desde, hasta: rango.hasta }), [data.maquinaria, data.egresos, r.partes, consumosAlm, cq.propios, rango.desde, rango.hasta]);
   const noContado = data.noContado || { cuadrillas: [], totalCuadrillas: 0, planta: 0, totalPlanta: 0 };
@@ -50,13 +59,14 @@ function ManoDeObra({ data, add, session, onClose }) {
   const [verReparto, setVerReparto] = useState(null);
   const nombre = (id) => {
     if (String(id).startsWith("cq|")) { const p = partesCq.find(x => x.trabajadorId === id); return p ? (p.persona ? `${p.persona} · ${p.cuadrilla}` : `Flete externo · ${p.cuadrilla}`) : "Cuadrilla"; }
-    return (data.trabajadores || []).find(t => t.id === id)?.nombre || "Sin ficha en este aparato";
+    if (String(id).startsWith("n|")) return String(id).slice(2) || "Sin nombre";
+    return [...(data.trabajadores || []), ...(data.encargados || [])].find(t => t.id === id)?.nombre || partesTec.find(p => p.trabajadorId === id)?.persona || "Sin ficha en este aparato";
   };
   const parcela = (id) => (!id ? "Fuera de parcelas" : String(id).startsWith("b:") ? (String(id).slice(2) === "__general__" ? "Bodega (general)" : `Bodega · ${String(id).slice(2)}`) : String(id).startsWith("v:") ? `${(data.maquinaria || []).find(m => m.id === String(id).slice(2))?.nombre || "Vehículo"} (operador)` : (data.parcelas || []).find(p => p.id === id)?.nombre || "Parcela que no está en este aparato");
   const grupos = vista === "parcela" ? agrupar(todas, ["parcelaId"]) : agrupar(todas, ["trabajadorId"]);
   const adicionales = acumular(r.horasAdicionales, "trabajadorId");
   const etiquetas = (g) => <>{g.provisional && <span className="jor-etq">sigue adentro</span>}{g.estimado && <span className="jor-etq">sueldo estimado</span>}</>;
-  const modalidad = { dia: "pago por día", hora: "pago por hora", destajo: "destajo", flete: "flete externo", precio: "precio por el trabajo" };
+  const modalidad = { dia: "pago por día", hora: "pago por hora", destajo: "destajo", flete: "flete externo", precio: "precio por el trabajo", raya: "de la raya", tecleada: "capturado a mano" };
   const decir = (id) => {
     const e = (data.eventos || []).find(x => x.id === id);
     if (!e) return { titulo: "Un evento que este aparato todavía no ha bajado", linea: id };
@@ -74,7 +84,7 @@ function ManoDeObra({ data, add, session, onClose }) {
     <button key={i} className="jor-fila" onClick={() => setRastro(p)}>
       <span className="mn-tx" style={{ flex: 1 }}>
         <span className="mn-n">{vista === "parcela" ? nombre(p.trabajadorId) : parcela(p.parcelaId)}</span>
-        <span className="mn-s">{p.fecha !== rango.desde || rango.desde !== rango.hasta ? `${p.fecha} · ` : ""}{p.actividad || (p.sinHoras ? "no checó salida" : p.causa ? CAUSAS_SIN_ASIGNAR[p.causa] : "sin asignar, por aclarar")} · {p.modalidad === "flete" ? "transporte" : p.modalidad === "destajo" ? `${fmtN(p.unidades)} ${p.unidad}` : p.deCuadrilla ? "su día" : horasDe(p.minutos)} · {modalidad[p.modalidad]}</span>
+        <span className="mn-s">{p.fecha !== rango.desde || rango.desde !== rango.hasta ? `${p.fecha} · ` : ""}{p.actividad || (p.sinHoras ? "no checó salida" : p.causa ? CAUSAS_SIN_ASIGNAR[p.causa] : "sin asignar, por aclarar")} · {p.modalidad === "flete" ? "transporte" : p.modalidad === "destajo" ? `${fmtN(p.unidades)} ${p.unidad}` : p.deActividad ? "" : p.deCuadrilla ? "su día" : horasDe(p.minutos)}{p.deActividad ? "" : " · "}{modalidad[p.modalidad]}</span>
       </span>
       <b>{fmt(p.monto)}</b><span className="mn-fl">›</span>
     </button>
@@ -98,10 +108,10 @@ function ManoDeObra({ data, add, session, onClose }) {
         <div className="card">
           <div className="stat-label">Lo que se ganó el personal en el periodo</div>
           <div className="stat-val" style={{ fontSize: 30 }}>{fmt(sumarDinero(r.total, cq.totalPagos, totalTecleado))}</div>
-          {(cq.total > 0 || totalTecleado > 0) && <div className="text-xs text-muted">Con el checador {fmt(r.total)}{cq.total > 0 ? ` · cuadrillas ${fmt(cq.totalPagos)}` : ""}{totalTecleado > 0 ? ` · capturado como actividad ${fmt(totalTecleado)}` : ""}{cq.totalFlete > 0 ? ` · más ${fmt(cq.totalFlete)} de flete externo` : ""}</div>}
+          {(cq.total > 0 || totalTecleado > 0) && <div className="text-xs text-muted">Con el checador {fmt(r.total)}{cq.total > 0 ? ` · cuadrillas ${fmt(cq.totalPagos)}` : ""}{totalRaya > 0 ? ` · de la raya ${fmt(totalRaya)}` : ""}{totalAMano > 0 ? ` · capturado como actividad ${fmt(totalAMano)}` : ""}{cq.totalFlete > 0 ? ` · más ${fmt(cq.totalFlete)} de flete externo` : ""}</div>}
           <div className="mo-dos">
-            <div><div className="stat-label">Cargado a parcelas</div><b>{fmt(sumarDinero(r.totalAParcelas, cq.total, tecleadoAParcelas))}</b><div className="text-xs text-muted">{horasDe(r.minutosAsignados - r.porVehiculo.reduce((n, v) => n + v.minutos, 0))} de planta</div></div>
-            <div><div className="stat-label">Fuera de parcelas</div><b>{fmt(sumarDinero(r.totalSinAsignar, sumarDinero(totalTecleado, -tecleadoAParcelas)))}</b><div className="text-xs text-muted">{horasDe(r.minutosSinAsignar)}</div></div>
+            <div><div className="stat-label">Cargado a parcelas</div><b>{fmt(sumarDinero(r.totalAParcelas, cq.total, tecleadoAParcelas))}</b>{(r.minutosAsignados > 0 || !totalRaya) && <div className="text-xs text-muted">{horasDe(r.minutosAsignados - r.porVehiculo.reduce((n, v) => n + v.minutos, 0))} de planta</div>}</div>
+            <div><div className="stat-label">Fuera de parcelas</div><b>{fmt(sumarDinero(r.totalSinAsignar, totalTecleado, -tecleadoAParcelas, -tecleadoABodega))}</b>{(r.minutosSinAsignar > 0 || !totalRaya) && <div className="text-xs text-muted">{horasDe(r.minutosSinAsignar)}</div>}</div>
           </div>
           {r.totalSinAsignar > 0 && (
             <div style={{ marginTop: 12 }}>
@@ -109,29 +119,29 @@ function ManoDeObra({ data, add, session, onClose }) {
               {r.porCausa.map(c => <div key={c.causa} className="mo-act"><span>{CAUSAS_SIN_ASIGNAR[c.causa]}</span><span className="text-muted">{horasDe(c.minutos)}</span><b>{fmt(c.monto)}</b></div>)}
             </div>
           )}
-          {r.totalABodega > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>En la bodega (no es de una parcela)</span><b>{fmt(r.totalABodega)}</b></div>}
+          {aBodega > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>En la bodega (no es de una parcela)</span><b>{fmt(aBodega)}</b></div>}
           {r.totalAVehiculos > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>Operando vehículos</span><span className="text-muted">{horasDe(r.porVehiculo.reduce((n, v) => n + v.minutos, 0))}</span><b>{fmt(r.totalAVehiculos)}</b></div>}
           <div className="text-xs text-muted" style={{ marginTop: 8 }}>Las partes suman exacto lo pagado. Tiempo sin asignar no quiere decir tiempo perdido: quiere decir que falta aclararlo. No se reparte entre las parcelas para que cuadre.</div>
         </div>
 
-        {tecleadas.length > 0 && (
+        {aMano.length > 0 && (
           <div className="card">
             <div className="card-title">Capturado como actividad</div>
-            {tecleadas.slice().sort((x, y) => (y.fecha || "").localeCompare(x.fecha || "")).slice(0, 40).map(a => (
+            {aMano.slice().sort((x, y) => (y.fecha || "").localeCompare(x.fecha || "")).slice(0, 40).map(a => (
               <div key={a.id} className="mo-act"><span>{a.tipo || "Actividad"} · {parcela(a.parcelaId)}<div className="text-xs text-muted">{a.fecha} · {a.trabajadorNombre || a.registradoPor?.nombre || nombreEjecutorAct(data, a.registradoPor)}{a.cuadrilla_personas ? ` · ${a.cuadrilla_personas} personas` : ""}</div></span><span /><b>{fmt(a.costoMO)}</b></div>
             ))}
-            {tecleadas.length > 40 && <div className="text-xs text-muted">Y {tecleadas.length - 40} más en el periodo (suman en el total de arriba).</div>}
+            {aMano.length > 40 && <div className="text-xs text-muted">Y {aMano.length - 40} más en el periodo (suman en el total de arriba).</div>}
             <div className="text-xs text-muted" style={{ marginTop: 8 }}>Es lo que se tecleó en una actividad. Si ese mismo día la persona checó, cuenta lo del checador y esto no se suma (una sola fuente por día).</div>
           </div>
         )}
-        <div className="card">
+        {(r.partes.length > 0 || !totalRaya) && <div className="card">
           <div className="card-title">El tiempo de los trabajadores de planta</div>
           <div className="mo-act"><span>Trabajado en actividades</span><span /><b>{horasDe(r.tiempo.trabajado)}</b></div>
           <div className="mo-act" style={{ color: r.tiempo.porAclarar ? "var(--gold)" : undefined }}><span>Por aclarar</span><span /><b>{horasDe(r.tiempo.porAclarar)}</b></div>
           <div className="mo-act"><span>Espera, traslado, mantenimiento y descansos</span><span /><b>{horasDe(r.tiempo.otros)}</b></div>
           <div className="mo-act"><span>Inactividad confirmada</span><span /><b>{horasDe(r.tiempo.improductivo)}</b></div>
-          <div className="text-xs text-muted" style={{ marginTop: 8 }}>Son cuatro cuentas distintas. Lo que está por aclarar no es tiempo perdido: sólo cuenta como improductivo lo que alguien confirmó.</div>
-        </div>
+          <div className="text-xs text-muted" style={{ marginTop: 8 }}>Son cuatro cuentas distintas. Lo que está por aclarar no es tiempo perdido: sólo cuenta como improductivo lo que alguien confirmó.{totalRaya > 0 ? " La raya trae días, no horas: aquí sólo sale lo que se registró en la app." : ""}</div>
+        </div>}
         {(() => {
           // EL TIEMPO ESPERANDO TAREA (Luis, 23 nov): cuánto se podría ahorrar con un plan hecho de víspera. Sólo informa.
           const huecos = (f) => { const cortesDia = cortesVigentes(data.eventos, f); return cortesDia.slice(1).map((c, j) => ({ desde: instanteDeCortePara(f, cortesDia[j].hasta), hasta: instanteDeCortePara(f, c.desde) })).filter(h => h.desde < h.hasta); };
@@ -217,7 +227,8 @@ function ManoDeObra({ data, add, session, onClose }) {
         {(r.avisos.length > 0 || dobles.length > 0) && (
           <div className="card">
             <div className="card-title" style={{ color: "var(--gold)" }}>Por revisar ({r.avisos.length + dobles.length})</div>
-            {r.avisos.map((a, i) => <div key={i} className="jor-marca"><b>{nombre(a.trabajadorId)}</b> · {a.fecha}<div className="text-xs text-muted">{a.dice}</div></div>)}
+            {/* Lo mismo de varias personas el mismo día se dice una vez, con sus nombres. */}
+            {[...r.avisos.reduce((m, a) => { const k = `${a.fecha}|${a.dice}`; if (!m.has(k)) m.set(k, { fecha: a.fecha, dice: a.dice, ids: [] }); m.get(k).ids.push(a.trabajadorId); return m; }, new Map()).values()].map((g, i) => <div key={i} className="jor-marca"><b>{diaConNombre(g.fecha).split(" ")[0]} {fechaCorta(g.fecha)}</b> · {[...new Set(g.ids)].map(nombre).sort().join(", ")}<div className="text-xs text-muted">{g.dice}</div></div>)}
             {dobles.map((d, i) => <div key={"d" + i} className="jor-marca"><b>{nombre(d.trabajadorId)}</b> · {d.fecha}<div className="text-xs text-muted">Ese día también tiene una actividad tecleada a mano en {parcela(d.parcelaId)}. No se cuenta dos veces: manda lo del checador. Conviene cancelar la tecleada para que no confunda.</div></div>)}
           </div>
         )}
@@ -226,7 +237,7 @@ function ManoDeObra({ data, add, session, onClose }) {
           <button className={`tab-pill${vista === "parcela" ? " active" : ""}`} onClick={() => { setVista("parcela"); setAbierto(null); }}>Por parcela</button>
           <button className={`tab-pill${vista === "persona" ? " active" : ""}`} onClick={() => { setVista("persona"); setAbierto(null); }}>Por persona</button>
         </div>
-        {grupos.length === 0 && <div className="card"><div className="text-sm text-muted">En esas fechas no hay marcas del checador, destajos ni cuadrillas. Aquí no se captura: sale de lo que se checó y de a dónde se mandó a cada quien.</div></div>}
+        {grupos.length === 0 && <div className="card"><div className="text-sm text-muted">En esas fechas no hay marcas del checador, destajos, cuadrillas ni raya. Aquí no se captura: sale de lo que se checó, de a dónde se mandó a cada quien y de lo que traen las rayas.</div></div>}
         {grupos.map(g => {
           const k = vista === "parcela" ? (g.parcelaId || "_sin") : g.trabajadorId;
           const esSuelto = vista === "parcela" && !g.parcelaId;
@@ -240,9 +251,10 @@ function ManoDeObra({ data, add, session, onClose }) {
                 {etiquetas(g)}<b style={{ fontSize: 17 }}>{fmt(g.monto)}</b><span className="mn-fl">{abierto === k ? "−" : "+"}</span>
               </button>
               {abierto === k && vista === "parcela" && agrupar(g.partes, ["actividad"]).map(a => (
-                <div key={a.actividad || "_"} className="mo-act"><span>{a.actividad || "Sin actividad"}</span><span className="text-muted">{horasDe(a.minutos)}</span><b>{fmt(a.monto)}</b></div>
+                <div key={a.actividad || "_"} className="mo-act"><span>{a.actividad || "Sin actividad"}</span><span className="text-muted">{a.minutos > 0 ? horasDe(a.minutos) : `${a.partes.length} ${a.partes.length === 1 ? "día" : "días"}`}</span><b>{fmt(a.monto)}</b></div>
               ))}
-              {abierto === k && g.partes.map(linea)}
+              {abierto === k && g.partes.slice().sort((x, y) => String(y.fecha).localeCompare(String(x.fecha))).slice(0, todos === k ? undefined : 60).map(linea)}
+              {abierto === k && g.partes.length > 60 && todos !== k && <button className="acc-link" onClick={() => setTodos(k)}>Ver los {fmtN(g.partes.length)} renglones</button>}
             </div>
           );
         })}
@@ -256,11 +268,11 @@ function ManoDeObra({ data, add, session, onClose }) {
             <div className="text-sm" style={{ marginBottom: 10 }}>{nombre(rastro.trabajadorId)} · {parcela(rastro.parcelaId)} · {rastro.fecha}</div>
             {rastro.evs.map(id => { const d = decir(id); return <div key={id} className="jor-marca"><b>{d.titulo}</b><div className="text-xs text-muted">{d.linea}</div></div>; })}
             <div className="text-xs text-muted" style={{ marginTop: 10 }}>
-              {rastro.modalidad === "precio" ? "Cuadrilla, precio por el trabajo: una cantidad acordada por todo, pagada al grupo. No se le reparte a cada persona." : rastro.vehiculoId ? "Tiempo operando el vehículo: la parte de su día que le toca a ese rato. Sale de lo que ya gana." : rastro.deCuadrilla && rastro.modalidad === "dia" ? "Cuadrilla, pago por día: lo que se acordó con esta persona por ese día." : rastro.modalidad === "dia" ? "Cobra por día: su día se reparte entre lo que hizo, según el tiempo en cada cosa." : rastro.modalidad === "hora" ? `Cobra por hora: sólo el tiempo que se sabe, sobre un día de ${ajusteVigente(data.eventos, "horas_jornada").valor} horas.` : rastro.parejo ? "Destajo: sólo se sabía el total del grupo y se repartió parejo." : rastro.modalidad === "flete" ? `Flete externo repartido: ${CRITERIOS_FLETE[rastro.criterio] || ""}.` : "Destajo: lo que hizo esta persona por el precio de cada unidad."}
+              {rastro.deActividad ? (rastro.deActividad._deRaya ? <>De la raya: {rastro.deActividad._deRaya.documento}, hoja {rastro.deActividad._deRaya.hoja}, renglón {rastro.deActividad._deRaya.renglon}. Esa semana se le pagaron {fmt(rastro.deActividad._deRaya.pagoSemana)} en efectivo{rastro.deActividad._deRaya.dispersion ? ` y ${fmt(rastro.deActividad._deRaya.dispersion)} por transferencia${rastro.deActividad._deRaya.estimado ? " (estimado)" : ""}` : ""}, y se reparten entre los días que trae escritos.{rastro.deActividad._deRaya.porque ? ` ${rastro.deActividad._deRaya.porque}` : ""}</> : "Se capturó a mano como una actividad de ese día.") : rastro.modalidad === "precio" ? "Cuadrilla, precio por el trabajo: una cantidad acordada por todo, pagada al grupo. No se le reparte a cada persona." : rastro.vehiculoId ? "Tiempo operando el vehículo: la parte de su día que le toca a ese rato. Sale de lo que ya gana." : rastro.deCuadrilla && rastro.modalidad === "dia" ? "Cuadrilla, pago por día: lo que se acordó con esta persona por ese día." : rastro.modalidad === "dia" ? "Cobra por día: su día se reparte entre lo que hizo, según el tiempo en cada cosa." : rastro.modalidad === "hora" ? `Cobra por hora: sólo el tiempo que se sabe, sobre un día de ${ajusteVigente(data.eventos, "horas_jornada").valor} horas.` : rastro.parejo ? "Destajo: sólo se sabía el total del grupo y se repartió parejo." : rastro.modalidad === "flete" ? `Flete externo repartido: ${CRITERIOS_FLETE[rastro.criterio] || ""}.` : "Destajo: lo que hizo esta persona por el precio de cada unidad."}
               {rastro.estimado ? " El sueldo de ese día no consta en su historial: se usó el de hoy, como estimado." : ""}
               {rastro.provisional ? " Sigue adentro: el reparto puede cambiar cuando cheque su salida." : ""}
             </div>
-            {puedeAclarar && !rastro.deCuadrilla && rastro.modalidad !== "destajo" && rastro.desde && rastro.hasta && (!rastro.parcelaId || rastro.aclarado) && !aclara && (
+            {puedeAclarar && !rastro.deCuadrilla && !rastro.deActividad && rastro.modalidad !== "destajo" && rastro.desde && rastro.hasta && (!rastro.parcelaId || rastro.aclarado) && !aclara && (
               <button className="acc-todo" onClick={() => { setAclara({ causa: rastro.causa || "", parcelaId: "", actividad: "", nota: "" }); setDiceAclara(""); }}>{rastro.causa ? "Cambiar la aclaración" : "Aclarar este tiempo"}</button>
             )}
             {aclara && (

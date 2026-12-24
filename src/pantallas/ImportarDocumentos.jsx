@@ -15,7 +15,7 @@ import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "
 import { fmt, fmtN } from "../calculos";
 import RayaAlCosto from "./RayaAlCosto.jsx";
 import ListaDeNomina from "./ListaDeNomina.jsx";
-import { renglonesDelHistorico } from "../historicoLotes.js";
+import { renglonesDelHistorico, archivosPorCompletar } from "../historicoLotes.js";
 // La raya semanal que trae lo PAGADO (la de 2026): se mete entera. Las de foto o las de 2024 siguen preguntando sus claves.
 const esRayaConPagos = (r) => r?.clase === "raya" && (r.propuestas || []).some(p => p.datos?.clase === "raya_pago");
 import { acomodoDeLaRaya, dichoDelAcomodo } from "../acomodoRaya.js";
@@ -369,6 +369,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
   const historico = useMemo(() => historicoDe(data.eventos), [data.eventos]);
   const aprendidos = useMemo(() => aprendidosDe(data.eventos), [data.eventos]);
   const catalogo = useMemo(() => catalogoDeClaves(data.eventos), [data.eventos]);
+  const porCompletar = useMemo(() => archivosPorCompletar(data.eventos), [data.eventos]);
   const usos = useMemo(() => usoDeClaves(historico), [historico]);
   const ligas = useMemo(() => ligasDeParcelas(data.eventos), [data.eventos]);
   const [notaLiga, setNotaLiga] = useState({});
@@ -384,6 +385,7 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
   const [filtro, setFiltro] = useState("atender");
   const [avance, setAvance] = useState(null);          // { total, hechas, actual }
   const [aviso, setAviso] = useState([]);
+  const [conAguinaldo, setConAguinaldo] = useState(0);   // de cuántas personas trajo el aguinaldo lo último que se metió
   const [abierto, setAbierto] = useState(null);        // { doc, resultado, marcadas:Set, falta }
   const [ensena, setEnsena] = useState(null);          // { hoja, clase, mapa } — decir qué es una hoja
   const [motivo, setMotivo] = useState("");
@@ -427,6 +429,8 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
         // incorporado o leído y esperando revisión, no entra otra vez; si se quedó sin reconocer, con error o
         // descartado, se VUELVE A LEER con lo que la app sabe hoy: mismo documento, no uno nuevo.
         const ya = vistos.find(d => d.huella === a.huella);
+        // Ya estaba metido, pero la app ahora le lee algo más (la caja y el aguinaldo de la bitácora): entra lo que faltaba.
+        if (ya?.estado === "incorporado" && archivosPorCompletar(datosRef.current.eventos).some(x => x.docId === ya.id)) { const { _bytes: _b2, ...limpioIn } = a; notas.push(completarCon(ya, limpioIn)); continue; }
         if (!ya || !["descartado", "error", "por_revisar", "recibido"].includes(ya.estado)) { repetidos++; continue; }
         const { _bytes: _b, ...limpioYa } = a; const otra = await leerYAnotar(ya, limpioYa, vistos); releidos++;
         if (otra.res?.envios) conEnvios = { ...ya, estado: otra.estado };
@@ -449,6 +453,23 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
     // Los envíos de una cosecha no se incorporan aquí: se abre su ventana, que dice a dónde van y los lleva.
     if (conEnvios) await abrir(conEnvios);
     return { recibidos, repetidos, releidos };
+  };
+  // A UN ARCHIVO YA METIDO LA APP AHORA LE LEE ALGO MÁS (23 dic: la caja de la semana y el aguinaldo de la bitácora). Se lee otra vez
+  // y entra sólo lo que no estaba; lo demás se reconoce por su renglón y no se repite.
+  const completarCon = (d, leido) => {
+    if (leido.error) return `${d.nombre}: ${leido.error}`;
+    const r = proponer({ ...d, ...leido, id: d.id }, contexto()), k = confirmarIncorporacion({ doc: d, resultado: r, complemento: true, ...sello(), azar: Math.random });
+    if (!k.ok) return `${d.nombre}: ${k.dice}`;
+    for (const e of k.eventos) add("eventos", e);
+    const de = (clase) => r.propuestas.filter(p => p.accion !== "duplicado" && p.datos.clase === clase).length, caja = de("caja_raya"), ag = de("raya_aguinaldo");
+    if (ag) setConAguinaldo(ag);
+    return caja || ag ? `De «${d.nombre}» entró lo que faltaba: ${[caja ? `${caja} movimientos de la caja de la semana` : "", ag ? `el aguinaldo de ${ag} personas` : ""].filter(Boolean).join(" y ")}.` : `«${d.nombre}» ya estaba completo: no faltaba nada.`;
+  };
+  const completar = async (d) => {
+    if (trabajando.current || !d) return; trabajando.current = true; setAviso([]); setAvance({ total: 1, hechas: 0, actual: d.nombre }); await cede();
+    const contenido = d.original ? await contenidoDeArchivo(d.original) : null; let dicho = `El original de «${d.nombre}» no está en este aparato ni en la nube. Vuelve a subir el archivo y entra sólo lo que falta.`;
+    if (contenido) { const blob = await (await fetch(contenido)).blob(), { _bytes, ...limpio } = await abrirArchivo(new File([blob], d.nombre, { type: blob.type })); dicho = completarCon(d, limpio); }
+    setAvance(null); trabajando.current = false; setAviso([dicho]);
   };
   // Volver a leer uno que se quedó a medias, que tronó, o después de enseñarle una hoja: desde su original guardado.
   const releer = async (d) => {
@@ -553,7 +574,8 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
     for (const e of a.eventos) add("eventos", e);
     for (const x of a.siembras) add("siembras", x);
     setAbierto(null); setTab("costo");
-    setAviso([`«${doc.nombre}» metido: ${c.cuenta.historico || 0} renglones de la raya. ${dichoDelAcomodo(a)}`]);
+    const ag = resultado.propuestas.filter(p => p.accion !== "duplicado" && p.datos.clase === "raya_aguinaldo").length;
+    setAviso([`«${doc.nombre}» metido: ${c.cuenta.historico || 0} renglones de la raya. ${dichoDelAcomodo(a)}`, ...(ag ? [`Trae el aguinaldo de ${ag} personas: se registra de un toque en Pagos al personal → Prestaciones.`] : [])]);
   };
   // LA LISTA DE NÓMINA FIRMADA se mete de un toque (src/listaNomina.js): la semana, la foto como lista firmada y el
   // documento como incorporado. Nada de pagos, abonos ni deudas.
@@ -612,6 +634,12 @@ function ImportarDocumentos({ data, add, upd, session, onClose, onIrCon }) {
             {conError.length > 0 && <button onClick={() => releerVarios(conError)}>Reintentar los {conError.length} que fallaron</button>}
           </div>}
         </div>
+        {porCompletar.map(x => { const d = docs.find(y => y.id === x.docId); return d && <div key={x.docId} className="card" style={{ borderColor: "var(--accent)" }} aria-label={`Falta meter de ${d.nombre}`}>
+          <div className="text-sm"><b>A «{d.nombre}» la app ya le lee más cosas:</b> la caja de cada semana (lo que entró, lo que se pagó de ahí y lo que se prestó) y el aguinaldo que se dio. Entra sólo eso; lo que ya estaba no se repite.</div>
+          <button className="btn btn-accent" style={{ width: "100%", marginTop: 8 }} disabled={!!avance} onClick={() => completar(d)}>Meter lo que falta</button>
+        </div>; })}
+        {conAguinaldo > 0 && <div className="card" style={{ borderColor: "var(--accent)" }}><div className="text-sm">El archivo trae el aguinaldo de {conAguinaldo} personas: falta dejarlo registrado.</div>
+          <button className="btn btn-accent" style={{ width: "100%", marginTop: 8 }} onClick={() => onIrCon?.("nomina", { tab: "prestaciones", abrir: "aguinaldo" })}>Ir a registrar el aguinaldo</button></div>}
         <div className="card">
           <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Bandeja</span><span className="text-xs text-muted">{res.total} documento(s)</span></div>
           <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>{Object.entries(res.por).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${ESTADOS_DOC[k].split(":")[0].toLowerCase()}`).join(" · ") || "Todavía no se ha subido nada."}</div>

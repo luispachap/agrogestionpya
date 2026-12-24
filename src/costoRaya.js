@@ -293,12 +293,18 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   // fuera los días que la app ya trae; el DINERO de la raya, no: ese sábado se pagó completo.
   const entregas = [], entrega = (p, clase, extra = 0, mas = {}) => { const ab = Number(p.abono) || 0;
     entregas.push({ id: `raya-pago:${p.documento}:${p.hoja}:${p.renglon}`, fecha: p.fecha || p.semana?.hasta || "", semana: p.semana || null, nombre: p.contraparte || "", trabajadorId: ligadas.get(llaveDeNombre(p.contraparte))?.trabajadorId || "",
-      clase, efectivo: Number(p.monto) || 0, transferencia: extra, abono: ab > 0 ? ab : 0, prestado: ab < 0 ? -ab : 0, cuadrilla: /^cuadrilla /i.test(p.contraparte || ""), documento: p.documento, hoja: p.hoja, ...mas }); };
+      clase, efectivo: Number(p.monto) || 0, transferencia: extra, abono: ab > 0 ? ab : 0, prestado: ab < 0 ? -ab : 0, cuadrilla: /^cuadrilla /i.test(p.contraparte || ""), documento: p.documento, hoja: p.hoja, renglon: p.renglon, ...mas }); };
   // Quien esa semana no cobró pero abonó, a quien sólo se le prestó (un abono en negativo) y el préstamo que venía sumado con
   // la raya («PRESTAMO …»): nada de eso es costo, pero ese dinero sí cambió de mano.
   for (const p of historico) {
     if (p.clase === "raya_pago" && !(Number(p.monto) > 0) && !(Number(p.dispersion) > 0) && Number(p.abono)) entrega(p, "nomina");
-    else if (p.clase === "prestamo_raya" && p.enLaRaya && Number(p.prestamo) > 0) entrega({ ...p, monto: p.prestamo, abono: 0 }, "prestamo", 0, { id: `raya-prestamo:${p.documento}:${p.hoja}:${p.renglon}` });
+    else if (p.clase === "raya_aguinaldo" && !p.pendiente) {
+      // El aguinaldo que trae la hoja: salió lo que se le dio ya sin lo que debía. Si era a él a quien se le debía, eso va aparte.
+      const debia = Math.max(0, Number(p.adeudos) || 0), seLeDebia = Math.max(0, -(Number(p.adeudos) || 0)), neto = Math.max(0, sumarDinero(Number(p.aguinaldo) || 0, -debia)), transf = Number(p.transferencia) || 0;
+      const deAguinaldo = Math.min(transf, neto), deLoDemas = Math.min(sumarDinero(transf, -deAguinaldo), seLeDebia), cual = `${p.documento}:${p.hoja}:${p.renglon}`;
+      if (neto > 0) entrega({ ...p, monto: sumarDinero(neto, -deAguinaldo), abono: 0 }, "aguinaldo", deAguinaldo, { id: `raya-aguinaldo:${cual}` });
+      if (seLeDebia > 0) entrega({ ...p, monto: sumarDinero(seLeDebia, -deLoDemas), abono: 0 }, "debia", deLoDemas, { id: `raya-debia:${cual}` });
+    } else if (p.clase === "prestamo_raya" && p.enLaRaya && Number(p.prestamo) > 0) entrega({ ...p, monto: p.prestamo, abono: 0 }, "prestamo", 0, { id: `raya-prestamo:${p.documento}:${p.hoja}:${p.renglon}` });
   }
   // ¿Ese día de esa persona ya lo trae la app? Quien está ligado se busca por persona. A quien nadie ha dicho quién es, y a
   // una cuadrilla («17X350»), no se le puede buscar: si ese día la app trae a alguien que tampoco es de la raya (o una

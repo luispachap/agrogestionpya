@@ -1,7 +1,7 @@
 // TODO POR SU CICLO CON UNA SOLA CUENTA (23 dic): el reporte de una siembra, Finanzas, Reportes y ¿Cómo vamos? dicen lo mismo.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { porCiclo, ciclosDe, analisisDe, reporteSiembra, cicloDeCadaSiembra, renglonesPorSiembra, cuentasDe } from "./porCiclo.js";
+import { porCiclo, ciclosDe, analisisDe, reporteSiembra, cicloDeCadaSiembra, renglonesPorSiembra, cuentasDe, cosechadoEntre } from "./porCiclo.js";
 import { recordarUltimo } from "./recordar.js";
 import { ciclosDeParcela } from "./ciclosDelRancho.js";
 import { nuevaSalida } from "./salidas.js";
@@ -66,4 +66,13 @@ test("una_siembra_cancelada_no_se_lleva_nada_y_cuentas_separa_gasto_de_mano_de_o
   const data = { parcelas, siembras: s, eventos: [], actividadesContables: [act("a", "2026-10-01", "Riego", 5, { cultivo: "Ajo" })], egresos: [{ id: "g", fecha: "2026-10-02", concepto: "RENTA DE BOMBA", monto: 12.5, parcelaId: "p1", categoria: "riego" }] };
   assert.equal(reporteSiembra(data, "c").total, 0); const r = reporteSiembra(data, "v"); assert.deepEqual([r.total, r.mo, r.gastos, r.trabajos], [17.5, 5, 12.5, 2]);
   assert.equal(reporteSiembra(data, "no-existe"), null); assert.equal(renglonesPorSiembra([], []).size, 0); assert.equal(cuentasDe([]).total, 0);
+});
+
+test("lo_cosechado_de_la_semana_tambien_mira_la_bascula_y_no_suma_cajas_con_kilos", () => {
+  const sal = (id, fecha, kg) => nuevaSalida({ id, fecha, cuando: `${fecha}T18:00:00Z`, quien: { id: "u1", nombre: "ADMIN DE PRUEBA" }, azar: 0.1, datos: { parcelaId: "p1", cultivo: "Chile", cliente: "CLIENTE DE PRUEBA", pesadas: [{ bruto: kg + 1000, tara: 1000 }] } }).evento;
+  const data = { eventos: [sal("s1", "2026-11-10", 5000), sal("s2", "2026-11-12", 4000), sal("s3", "2026-10-01", 900)], cosechas: [] };
+  assert.deepEqual([cosechadoEntre(data, "2026-11-09", "2026-11-15").dice, cosechadoEntre(data, "2026-11-09", "2026-11-15").de], ["9,000 kg", "por báscula, en 2 salidas"]);
+  const con = { ...data, cosechas: [{ id: "c1", parcelaId: "p1", unidad: "cajas", registros: [{ id: "r1", fecha: "2026-11-11", cantidad: 30 }, { id: "r2", fecha: "2026-11-11", cantidad: 99, cancelado: { motivo: "mal" } }] }, { id: "c2", parcelaId: "p1", unidad: "kg", registros: [{ id: "r3", fecha: "2026-11-11", cantidad: 200 }] }] };
+  const c = cosechadoEntre(con, "2026-11-09", "2026-11-15"); assert.equal(c.dice, "30 cajas · 200 kg"); assert.equal(c.de, "Por báscula salieron 9,000 kg");
+  assert.deepEqual([cosechadoEntre(data, "2026-12-01", "2026-12-07").hay, cosechadoEntre(data, "2026-12-01", "2026-12-07").dice], [false, "Nada anotado"]);
 });

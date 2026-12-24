@@ -1,8 +1,9 @@
 // La «Bitácora de actividades para nómina» (Luis, 20 dic: «Migue me mandó esto de la raya»). Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leerBitacoraNomina, lugarDeBitacora, semanaDeLaHoja, ABREVIATURAS } from "./bitacoraNomina.js";
-import { proponer } from "./importacion.js";
+import { leerBitacoraNomina, lugarDeBitacora, semanaDeLaHoja, cajaDeLaHoja, ABREVIATURAS } from "./bitacoraNomina.js";
+import { proponer, confirmarIncorporacion, historicoDe, bandejaDe } from "./importacion.js";
+import { archivosPorCompletar } from "./historicoLotes.js";
 import { costoDeLaRaya } from "./costoRaya.js";
 import { actividadDeTexto } from "./textoDeRaya.js";
 
@@ -100,4 +101,75 @@ test("una_abreviatura_que_nadie_ha_dicho_se_queda_como_venia_y_se_avisa", () => 
   assert.deepEqual(s.sinLeer, [{ clave: "ZZZ", veces: 3 }]);
   assert.equal(s.registros[0].escrito.actividad, "ZZZ");
   assert.equal(leerBitacoraNomina([["a", "b"], ["c"]], "x"), null, "otra hoja no es una bitácora");
+});
+
+// ── 23 dic: la caja de la semana, el aguinaldo y volver a subir el archivo ──
+const pon = (filas, r, c, v) => { while (filas.length <= r) filas.push([]); const f = filas[r]; while (f.length <= c) f.push(null); f[c] = v; };
+// La caja va abajo a la derecha: concepto en su columna y el importe unas columnas después, como en la hoja del rancho.
+function conCaja(filas, { entro = [], gastos = [], presto = [] }, desde = 30) {
+  pon(filas, desde, 60, "Dinero y gastos"); pon(filas, desde, 67, "gastos"); pon(filas, desde, 71, "Prestamos");
+  entro.forEach(([t, m], i) => { pon(filas, desde + 1 + i, 60, t); pon(filas, desde + 1 + i, 64, m); }); pon(filas, desde + 1 + entro.length, 60, "Total"); pon(filas, desde + 1 + entro.length, 64, entro.reduce((a, x) => a + x[1], 0));
+  gastos.forEach(([t, m], i) => { pon(filas, desde + 1 + i, 67, t); pon(filas, desde + 1 + i, 69, m); }); pon(filas, desde + 1 + gastos.length, 67, "Total"); pon(filas, desde + 1 + gastos.length, 69, gastos.reduce((a, x) => a + x[1], 0));
+  presto.forEach(([t, m], i) => { pon(filas, desde + 1 + i, 71, t); pon(filas, desde + 1 + i, 73, m); }); pon(filas, desde + 1 + presto.length, 71, "Total");
+  pon(filas, desde + 14, 61, "Caja"); pon(filas, desde + 14, 64, 999); pon(filas, desde + 15, 67, "Egresos totales"); pon(filas, desde + 15, 69, 999);
+  return filas;
+}
+// El aguinaldo, a la derecha de la lista de nómina: la lista lleva el apodo y la tabla el nombre completo, en el mismo renglón.
+function conAguinaldo(filas, gente, desde = 5) {
+  ["Empleado", "Sueldo"].forEach((t, i) => pon(filas, desde, 76 + i, t));
+  ["Empleado", "Sueldo", "Disperso", "Efectivo total", "Aguinaldo", "Adeudos", "Balance", "Aguinaldo Disperso", null, "Efectivo Aguinaldo", "Total a entregar", "Transf 1"].forEach((t, i) => pon(filas, desde, 80 + i, t));
+  gente.forEach((g, i) => { const r = desde + 1 + i, bal = g.da - (g.debe || 0), t = g.transf || 0; [[76, g.apodo], [77, 3500], [80, g.nombre], [81, 3500], [84, g.da], [85, g.debe || 0], [86, bal], [87, t || null], [89, bal - t], [90, bal - t + 1000], [91, g.pendiente ? "PENDIENTE DE PAGO" : null]].forEach(([c, v]) => pon(filas, r, c, v)); });
+  const fin = desde + 3 + gente.length; pon(filas, fin, 80, "Alguien de la bodega"); pon(filas, fin, 84, 9999);
+  return filas;
+}
+const persona = (nombre, mas = {}) => ({ nombre, sueldo: 3600, final: 3600, dias: semanaDe("DESH", "R4"), ...mas });
+const leer = (huella, hojas, historico = [], mas = {}) => proponer({ id: `doc-${huella}`, huella: huella.repeat(20).slice(0, 20), nombre: "Bitacora.xlsx", formato: "excel", hojas, ...mas }, { hoy: "2026-12-28", inicio: "2026-11-20", historico });
+const meter = (r, docId) => r.propuestas.filter(p => p.destino === "historico" && p.accion !== "duplicado").map(p => ({ ...p.datos, llave: p.llave, docId }));
+const Q = { id: "u1", nombre: "ADMIN DE PRUEBA", rol: "admin" };
+
+test("la_caja_de_la_semana_se_lee_por_lo_que_entro_lo_que_se_pago_y_lo_que_se_presto", () => {
+  const caja = cajaDeLaHoja(conCaja(hoja([persona("PERSONA UNO")]), { entro: [["Inicio la semana con", 4900], ["SAQUE DE BANCO", 50000], ["Prestamo Fulano", 500]], gastos: [["Gas", 500], ["Sueldo y Aguinaldo", 46000]], presto: [["Prest mengano", 300], ["Zutano", 200]] }));
+  assert.deepEqual(caja.map(c => [c.lado, c.concepto, c.monto, !!c.esLaRaya]), [["entrada", "Inicio la semana con", 4900, false], ["entrada", "SAQUE DE BANCO", 50000, false], ["entrada", "Prestamo Fulano", 500, false], ["salida", "Gas", 500, false], ["salida", "Sueldo y Aguinaldo", 46000, true], ["salida", "Préstamo a mengano", 300, false], ["salida", "Préstamo a Zutano", 200, false]]);
+  assert.deepEqual(cajaDeLaHoja(hoja([persona("PERSONA UNO")])), [], "las semanas sin esa tabla no traen caja");
+});
+
+test("el_aguinaldo_de_la_hoja_trae_lo_que_se_dio_lo_descontado_y_a_quien_le_falta", () => {
+  const filas = conAguinaldo(hoja([persona("UNO"), persona("DOS"), persona("TRES")]), [{ apodo: "UNO", nombre: "PERSONA UNO COMPLETA", da: 10000, transf: 4000 }, { apodo: "Apodo nuevo", nombre: "PERSONA DOS COMPLETA", da: 8000, debe: 3000 }, { apodo: "TRES", nombre: "PERSONA TRES COMPLETA", da: 9000, pendiente: true }]);
+  const s = leerBitacoraNomina(filas, "Nomina 19Dic26", { hoy: "2026-12-28" });
+  assert.deepEqual(s.aguinaldo.map(a => [a.nombre, a.nombreCompleto, a.aguinaldo, a.adeudos, a.transferencia, a.pendiente]), [["UNO", "PERSONA UNO COMPLETA", 10000, 0, 4000, false], ["DOS", "PERSONA DOS COMPLETA", 8000, 3000, 0, false], ["TRES", "PERSONA TRES COMPLETA", 9000, 0, 0, true]],
+    "a quien en la lista le ponen otro nombre se le deja el de la bitácora, y lo de abajo (la bodega) no se lee");
+  assert.equal(s.pagos.length, 3); assert.deepEqual(leerBitacoraNomina(hoja([persona("UNO")]), "Nomina 19Dic26", { hoy: "2026-12-28" }).aguinaldo, []);
+});
+
+test("volver_a_subir_la_bitacora_con_una_semana_mas_no_cuenta_dos_veces_las_de_antes", () => {
+  // Sin esto, subir el archivo con la semana nueva metía otra vez las que ya estaban: 7,200 pesos se volvían 21,600.
+  const s12 = () => ({ nombre: "Nomina 12Dic26", filas: hoja([persona("UNO"), persona("DOS")]) }), s19 = { nombre: "Nomina 19Dic26", filas: hoja([persona("UNO"), persona("DOS")]) };
+  const a = meter(leer("a", [s12()]), "doc-a"), r = leer("b", [s12(), s19], a), b = meter(r, "doc-b");
+  assert.equal(costoDeLaRaya({ historico: a }).total, 7200); assert.equal(costoDeLaRaya({ historico: [...a, ...b] }).total, 14400);
+  assert.ok(b.every(x => x.hoja === "Nomina 19Dic26")); assert.equal(r.reemplaza, undefined); assert.ok(r.excepciones.some(e => /Nomina 12Dic26.*ya estaba metida, igual/.test(e))); assert.ok(!r.excepciones.some(e => /OJO/.test(e)));
+});
+
+test("si_una_semana_ya_metida_cambio_vale_la_ultima_y_la_de_antes_se_guarda", () => {
+  const evs = [], entra = (huella, hojas) => { const r = leer(huella, hojas, historicoDe(evs)), k = confirmarIncorporacion({ doc: { id: `doc-${huella}`, nombre: "Bitacora.xlsx", estado: "propuesto" }, resultado: r, quien: Q, cuando: `2026-12-2${evs.length}T18:00:00Z`, fecha: "2026-12-20", azar: 0.1 + evs.length / 100 }); if (k.ok) evs.push(...k.eventos); return { r, k }; };
+  const uno = { nombre: "Nomina 12Dic26", filas: hoja([persona("UNO"), persona("DOS")]) }, corregida = { nombre: "Nomina 12Dic26", filas: hoja([persona("UNO", { final: 3000 }), persona("DOS"), persona("TRES")]) };
+  entra("a", [uno]); assert.equal(costoDeLaRaya({ historico: historicoDe(evs) }).total, 7200);
+  const { r } = entra("b", [corregida]); assert.deepEqual(r.reemplaza.map(x => [x.docId, x.hoja, x.semana]), [["doc-a", "Nomina 12Dic26", "2026-12-12"]]); assert.ok(r.excepciones.some(e => /vale ésta: la de antes se guarda y deja de contar/.test(e)));
+  assert.equal(costoDeLaRaya({ historico: historicoDe(evs) }).total, 3000 + 3600 + 3600); assert.equal(evs.filter(e => e.tipo === "historico_lote").length, 2, "la de antes no se borra");
+  // Y si alguien vuelve a subir la versión vieja, no le quita nada a la buena.
+  const vieja = entra("c", [{ nombre: "Nomina 12Dic26", filas: hoja([persona("DOS")]) }]); assert.equal(vieja.k.ok, false); assert.equal(costoDeLaRaya({ historico: historicoDe(evs) }).total, 10200);
+});
+
+test("a_un_archivo_ya_metido_le_entra_solo_lo_que_la_app_ahora_le_lee", () => {
+  // Como quedó en el rancho: metida con el lector de antes, sin su caja ni su aguinaldo, y sin decir con qué lector.
+  const hojas = [{ nombre: "Nomina 19Dic26", filas: conAguinaldo(conCaja(hoja([persona("UNO"), persona("DOS")]), { entro: [["SAQUE DE BANCO", 9000]], gastos: [["Gas", 500]], presto: [] }), [{ apodo: "UNO", nombre: "PERSONA UNO COMPLETA", da: 10000 }]) }];
+  const todo_ = leer("a", hojas), antes = { ...todo_, propuestas: todo_.propuestas.filter(p => !["caja_raya", "raya_aguinaldo"].includes(p.datos.clase)) }, doc = { id: "doc-a", nombre: "Bitacora.xlsx", estado: "propuesto" };
+  const k = confirmarIncorporacion({ doc, resultado: antes, quien: Q, cuando: "2026-12-20T18:00:00Z", fecha: "2026-12-20", azar: 0.1 }); k.eventos.forEach(e => { delete e.datos.lector; });
+  assert.deepEqual(archivosPorCompletar(k.eventos).map(x => x.docId), ["doc-a"]);
+  const metido = { ...doc, estado: "incorporado" }, r = leer("a", hojas, historicoDe(k.eventos));
+  assert.equal(confirmarIncorporacion({ doc: metido, resultado: r, quien: Q, cuando: "2026-12-23T18:00:00Z", fecha: "2026-12-23", azar: 0.2 }).ok, false, "sin decir que es un complemento, no entra otra vez");
+  const c = confirmarIncorporacion({ doc: metido, resultado: r, complemento: true, quien: Q, cuando: "2026-12-23T18:00:00Z", fecha: "2026-12-23", azar: 0.2 }), evs = [...k.eventos, ...c.eventos];
+  assert.equal(c.cuenta.historico, 3); assert.deepEqual(archivosPorCompletar(evs), []); assert.equal(costoDeLaRaya({ historico: historicoDe(evs) }).total, 7200, "los días y lo pagado no se repiten");
+  assert.deepEqual(historicoDe(evs).filter(x => ["caja_raya", "raya_aguinaldo"].includes(x.clase)).map(x => x.clase), ["caja_raya", "caja_raya", "raya_aguinaldo"]);
+  const b = bandejaDe([{ id: "doc-a", tipo: "doc_recibido", estado: "vigente", cuando: "2026-12-20T17:00:00.000Z", fecha: "2026-12-20", datos: { nombre: "Bitacora.xlsx" } }, ...evs])[0]; assert.equal(b.lotes.length, 2); assert.equal(b.lector, 2);
+  assert.ok(confirmarIncorporacion({ doc: metido, resultado: leer("a", hojas, historicoDe(evs)), complemento: true, quien: Q, cuando: "2026-12-24T18:00:00Z", fecha: "2026-12-24", azar: 0.3 }).cuenta.historico === undefined, "otra vez ya no le falta nada");
 });

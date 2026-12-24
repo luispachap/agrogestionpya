@@ -4,7 +4,7 @@
 // pronóstico. Las alertas dicen el hecho y desde cuándo, no qué hacer. Los umbrales son PROVISIONALES (los dice la bodega).
 import { sumarDinero, sumarDias, diaDeLaSemana } from "./calculos.js";
 import { ventasDe, cuentasPorCobrar, existenciasDeBodega, margenDe, clientesParaVender, catalogoDeBodega, ventasPorCobrar,
-  CLIENTE_GENERAL, T_DIA_ANTES, FRECUENTE_DESDE } from "./bodega.js";
+  CLIENTE_GENERAL, T_DIA_ANTES, T_HISTORICO, FRECUENTE_DESDE } from "./bodega.js";
 import { diasDeExcel } from "./reporteMensualBodega.js";
 import { vigentes } from "./eventos.js";
 
@@ -31,6 +31,17 @@ export function ventasPorDia(eventos = [], { desde = "", hasta = "" } = {}) {
   return [...m.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
+// EL DÍA EN QUE SE SACÓ EL RESPALDO. Por día no se guarda (va a medias y echaría a perder el pronóstico), pero su venta sí está en el
+// total del mes: el calendario enseñaba ese día en blanco y la suma de los días no daba lo del mes (23 dic). Es la diferencia entre
+// el mes, según el programa, y sus días ya cerrados. Se dice «hasta la hora del respaldo» y no entra a ningún promedio.
+export function diaDelRespaldo(eventos = []) {
+  const vivos_ = vigentes(eventos), h = vivos_.filter(e => e.tipo === T_HISTORICO && String(e.datos?.origen?.hasta || "").slice(0, 7) === e.datos?.mes).sort((a, b) => String(a.datos.origen.hasta).localeCompare(String(b.datos.origen.hasta)) || String(a.cuando).localeCompare(String(b.cuando))).at(-1)?.datos;
+  if (!h) return null;
+  const fecha = h.origen.hasta, dias = vivos_.filter(e => e.tipo === T_DIA_ANTES && e.datos.fecha.startsWith(h.mes)); if (!dias.length || dias.some(e => e.datos.fecha >= fecha)) return null;
+  const ventas = sumarDinero(h.ventas || 0, ...dias.map(e => -(e.datos.ventas || 0))), tickets = (h.tickets || 0) - dias.reduce((s, e) => s + (e.datos.tickets || 0), 0);
+  return ventas > 0.5 ? { fecha, ventas, tickets: tickets > 0 ? tickets : null } : null;
+}
+
 // PRONÓSTICO de un día: el promedio de los mismos días de la semana de las últimas semanas con ventas. Con menos de
 // `minimoParaPronostico` días así, no hay pronóstico. Dice el rango (el peor y el mejor) y cuántos días lo sostienen.
 export function pronosticoDe(dias = [], fecha, u = UMBRALES) {
@@ -49,11 +60,12 @@ export function pronosticoDe(dias = [], fecha, u = UMBRALES) {
 // EL CALENDARIO del mes: cada día con lo vendido (los que ya pasaron) o su pronóstico (hoy y lo que viene).
 export function calendarioDelMes(eventos = [], mes, hoy) {
   const desde = `${mes}-01`, ult = sumarDias(sumarDias(`${mes}-01`, 32).slice(0, 7) + "-01", -1);
-  const dias = ventasPorDia(eventos, { desde: sumarDias(desde, -7 * UMBRALES.semanasPronostico - 7), hasta: ult }), por = new Map(dias.map(x => [x.fecha, x]));
+  const dias = ventasPorDia(eventos, { desde: sumarDias(desde, -7 * UMBRALES.semanasPronostico - 7), hasta: ult }), por = new Map(dias.map(x => [x.fecha, x])), medio = diaDelRespaldo(eventos);
+  if (medio && !por.has(medio.fecha)) por.set(medio.fecha, { ...medio, deAntes: true, parcial: true });
   const out = [];
   for (let f = desde; f <= ult; f = sumarDias(f, 1)) {
     const real = por.get(f) || null, p = f >= hoy ? pronosticoDe(dias.filter(x => x.fecha < hoy), f) : null;
-    out.push({ fecha: f, diaSemana: diaDeLaSemana(f), real: real && f <= hoy ? { ventas: real.ventas, tickets: real.tickets, deAntes: real.deAntes, deExcel: !!real.deExcel } : null, pronostico: p && p.hay ? p : null, sinBase: p && !p.hay ? p.base : null });
+    out.push({ fecha: f, diaSemana: diaDeLaSemana(f), real: real && f <= hoy ? { ventas: real.ventas, tickets: real.tickets, deAntes: real.deAntes, deExcel: !!real.deExcel, ...(real.parcial ? { parcial: true } : {}) } : null, pronostico: p && p.hay ? p : null, sinBase: p && !p.hay ? p.base : null });
   }
   return out;
 }

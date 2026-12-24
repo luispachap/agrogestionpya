@@ -16,7 +16,7 @@
 //
 //  Sólo agrupa lo que ya se cuenta: no escribe nada ni cambia importes.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, repartirDinero, registrosVivos, EN_DESCANSO } from "./calculos.js";
+import { sumarDinero, repartirDinero, registrosVivos, fmtN, EN_DESCANSO } from "./calculos.js";
 import { recordarUltimo } from "./recordar.js";
 import { registrosDe, renglonesConCiclo, ciclosDelRancho, nombreDelCultivo } from "./ciclosDelRancho.js";
 import { rangoDeSiembra, partesDe, parteDe } from "./ciclos.js";
@@ -140,4 +140,23 @@ export function reporteSiembra(data, siembraId) {
     presupuesto: si.presupuesto || 0, avancePresupuesto: si.presupuesto > 0 ? (q.total / si.presupuesto) * 100 : 0,
     cultivo: si.cultivoNombre, variedad: si.variedadNombre || "(sin variedad)",
   };
+}
+
+// LO COSECHADO ENTRE DOS FECHAS (la semana, una temporada): lo anotado en Cosechas, cada cosa en su unidad, y los kilos que pesó la
+// báscula. Son dos medidas de lo mismo y nunca se suman. (23 dic: decía «Cosechado 0» en la semana en que salieron los camiones de
+// chile: sólo leía lo anotado a mano, y sumaba cajas con kilos.)
+export function cosechadoEntre(data, desde, hasta) {
+  const dentro = (f) => !!f && (!desde || f >= desde) && (!hasta || f <= hasta), por = new Map();
+  for (const c of data.cosechas || []) for (const r of registrosVivos(c)) if (dentro(r.fecha)) { const u = c.unidad || "kg"; por.set(u, (por.get(u) || 0) + (parseFloat(r.cantidad) || 0)); }
+  const salidas = salidasDe(data.eventos || []).filter(s => dentro(s.fecha)), kg = salidas.reduce((t, s) => t + (s.neto || 0), 0);
+  const anotado = [...por].filter(([, n]) => n > 0).map(([unidad, cantidad]) => `${fmtN(cantidad)} ${unidad}`).join(" · "), pesado = kg > 0 ? `${fmtN(kg)} kg` : "";
+  return { hay: !!(anotado || pesado), dice: anotado || pesado || "Nada anotado", de: anotado ? (pesado ? `Por báscula salieron ${pesado}` : "") : pesado ? `por báscula, en ${salidas.length} ${salidas.length === 1 ? "salida" : "salidas"}` : "", kg, salidas: salidas.length };
+}
+
+// DE QUÉ CICLO FUE LO ÚLTIMO QUE SE TRABAJÓ EN CADA PARCELA (parcelaId → { nombre, cultivo, hasta }). Una parcela que ya se cosechó
+// decía «falta decir qué hay sembrado aquí», como si no se supiera nada de ella.
+export function ultimoCicloPorParcela(data) {
+  const m = new Map();
+  for (const r of porCiclo(data).renglones) if (r.parcelaId && r.ciclo && r.tipo !== "ingreso" && r.fecha) { const x = m.get(r.parcelaId); if (!x || r.fecha > x.hasta) m.set(r.parcelaId, { nombre: r.ciclo.nombre, cultivo: r.cultivo || "", hasta: r.fecha }); }
+  return m;
 }

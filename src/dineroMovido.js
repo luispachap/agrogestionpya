@@ -26,6 +26,7 @@ import { costoAFinanzas } from "./almacen.js";
 import { vigentes } from "./eventos.js";
 import { salidasDeCajaAlFlujo } from "./caja.js";
 import { esConsumoDeAlmacen, esCompraDeAlmacen, COBROS_SIN_DINERO } from "./resultado.js";
+import { MEDIO_DESCUENTO } from "./prestaciones.js";
 
 const n = (x) => Number(x) || 0;
 const cerca = (a, b, dias) => !!a && !!b && Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) <= dias * 864e5;
@@ -63,7 +64,7 @@ export function ingresosContables({ ingresos = [], salidas = [], bodega = null, 
   const sale = (ingresos || []).filter(g => !(g?.salidaId && conVenta.has(g.salidaId)));
   for (const { salida: s, venta, contraAdelanto } of bascula) if (venta != null) sale.push({ id: `bascula:${s.id}`, _de: "bascula", fecha: s.fecha, concepto: `Venta por báscula: ${s.cultivo || "cosecha"}`, categoria: "venta_cosecha",
     cultivo: s.cultivo || "", parcelaId: s.parcelaId || "", monto: venta, cantidad: n(s.neto), unidad: "kg", cliente: s.cliente || "", metodo: contraAdelanto ? "contra deuda" : "por cobrar", salidaRef: s.id });
-  for (const v of bodega?.vendido || []) sale.push({ id: v.id, _de: "bodega", fecha: v.fecha, concepto: v.de === "app" ? "Producto del rancho vendido en la bodega" : "Producto del rancho que compró la bodega (de su libro)", categoria: "venta_bodega", cultivo: "", parcelaId: "", monto: v.monto, cliente: "Bodega", metodo: "a cuenta de la bodega" });
+  for (const v of bodega?.vendido || []) sale.push({ id: v.id, _de: "bodega", fecha: v.fecha, concepto: v.de === "app" ? "Producto del rancho vendido en la bodega" : "Producto del rancho que compró la bodega (de su libro)", categoria: "venta_bodega", cultivo: "", parcelaId: "", monto: v.monto, cliente: "Bodega", metodo: "a cuenta de la bodega", ...(v.de === "app" ? {} : { delLibro: true }) });
   for (const o of cajaRaya?.otras || []) if (o.dicho === "venta") sale.push({ id: `caja-raya:${o.llave}`, _de: "caja_raya", fecha: o.fecha, concepto: `Entró a la caja de la raya: ${o.concepto}`, categoria: "venta_cosecha", cultivo: o.cultivo || "", parcelaId: "", monto: o.monto, cliente: "", metodo: "efectivo" });
   return sale;
 }
@@ -130,6 +131,7 @@ export const CLASES_DE_DINERO = {
   pagos_bajas: { nombre: "pagos de bajas", grupo: "nomina" },
   pagos_bonos: { nombre: "pagos de bonos", grupo: "nomina" },
   pagos_socios: { nombre: "sueldos pagados a los socios", grupo: "nomina" },
+  deudas_personal: { nombre: "lo que se le debía al personal", grupo: "nomina" },
   prestamos_entregados: { nombre: "préstamos entregados al personal", grupo: "prestamos" },
   gastos: { nombre: "gastos capturados", grupo: "gastos" },
   caja_raya: { nombre: "gastos chicos de la caja de la raya", grupo: "gastos" },
@@ -149,13 +151,16 @@ export const NOMBRE_DE_FLUJO = Object.fromEntries(Object.entries(CLASES_DE_DINER
 // cuadrilla), no se cuenta aquí —podría ser el mismo pago— y se dice.
 export function entregasDeLaRaya(entregas = [], eventos = []) {
   const v = vigentes(eventos), pagos = v.filter(e => e.tipo === "pago_personal"), prestamos = v.filter(e => e.tipo === "prestamo_entrega"), prest = v.filter(e => e.tipo === "pago_prestacion" && e.datos?.concepto === "aguinaldo");
-  if (!pagos.length && !prestamos.length && !prest.length) return { cuentan: entregas, noContado: [] };
+  if (!pagos.length && !prestamos.length && !prest.length) return { cuentan: [...entregas], noContado: [] };
   const deLaRaya = new Set(entregas.map(e => e.trabajadorId).filter(Boolean)), cuentan = [], noContado = [];
   const seCruzan = (p, s) => { const d = p.datos.desde || p.fecha, h = p.datos.hasta || p.fecha; return d <= s.hasta && h >= s.desde; };
   for (const e of entregas) {
     const s = e.semana?.desde ? e.semana : { desde: e.fecha, hasta: e.fecha }; let porque = "";
     if (e.clase === "prestamo") { if (e.trabajadorId && prestamos.some(p => p.datos.trabajadorId === e.trabajadorId && cerca(p.fecha, e.fecha, 7))) porque = "Ese préstamo ya está entregado en Préstamos."; }
-    else if (e.clase === "aguinaldo") { if (e.trabajadorId && prest.some(p => p.datos.personaId === e.trabajadorId && cerca(p.fecha, e.fecha, 60))) porque = "Ese aguinaldo ya está pagado en Prestaciones."; }
+    else if (e.clase === "debia") porque = "";   // la app no lleva lo que se le quedó a deber a alguien: sólo lo dice la hoja
+    else if (e.clase === "aguinaldo") {
+      if (prest.some(p => { const h = p.datos.deHoja; return h && e.hoja && h.hoja === e.hoja && h.renglon === e.renglon; })) continue;   // es ese mismo renglón, ya registrado en Prestaciones
+      if (e.trabajadorId && prest.some(p => p.datos.personaId === e.trabajadorId && cerca(p.fecha, e.fecha, 60))) porque = "Ese aguinaldo ya está pagado en Prestaciones."; }
     else {
       const esa = pagos.filter(p => seCruzan(p, s));
       if (e.cuadrilla) { if (esa.some(p => p.datos.a?.tipo === "cuadrilla")) porque = "Esa semana la app ya trae el pago de una cuadrilla."; }
@@ -197,7 +202,7 @@ export function dineroQueSeMovio({ ingresos = [], egresos = [], compras = [], en
   for (const e of vigentes(eventos)) {
     const d = e.datos || {}, base = { id: e.id, ref: { evento: e.id, tipo: e.tipo }, medio: d.medio || "" };
     if (e.tipo === "pago_personal") pon("sale", "pagos_personal", e.fecha, d.monto, { ...base, concepto: `Pago${periodo(d)}`, quien: d.a?.nombre || nombreDe(d.a?.id) });
-    else if (e.tipo === "pago_prestacion") pon("sale", "pagos_prestaciones", e.fecha, d.monto, { ...base, concepto: `Prestación: ${String(d.concepto || "").replace(/_/g, " ")}${d.periodo ? ` ${d.periodo}` : ""}`, quien: d.nombre || nombreDe(d.personaId) });
+    else if (e.tipo === "pago_prestacion") { if (d.medio !== MEDIO_DESCUENTO) pon("sale", "pagos_prestaciones", e.fecha, d.monto, { ...base, concepto: `Prestación: ${String(d.concepto || "").replace(/_/g, " ")}${d.periodo ? ` ${d.periodo}` : ""}`, quien: d.nombre || nombreDe(d.personaId) }); }
     else if (e.tipo === "pago_baja") pon("sale", "pagos_bajas", e.fecha, d.monto, { ...base, concepto: "Pago por su baja", quien: d.nombre || nombreDe(d.personaId) });
     else if (e.tipo === "pago_bono") pon("sale", "pagos_bonos", e.fecha, d.monto, { ...base, concepto: "Pago de un bono", quien: d.nombre || nombreDe(d.personaId) });
     else if (e.tipo === "socio_pago") pon("sale", "pagos_socios", e.fecha, d.monto, { ...base, concepto: "Sueldo de socio", quien: d.nombre || "" });
@@ -213,7 +218,8 @@ export function dineroQueSeMovio({ ingresos = [], egresos = [], compras = [], en
   for (const e of cuentan) {
     const sem = e.semana?.hasta || e.fecha, base = { quien: e.nombre, medio: "efectivo", deRaya: true, semana: e.semana }, x = (k, concepto, mas = {}) => ({ ...base, id: `${e.id}:${k}`, ref: { raya: e.id }, junta: `raya:${sem}:${k}`, concepto: `${concepto}${periodo(e.semana)}`, ...mas });
     if (e.clase === "prestamo") { pon("sale", "prestamos_entregados", e.fecha, sumarDinero(e.efectivo, e.transferencia), x("prestamo", "Préstamo dado en la raya")); continue; }
-    if (e.clase === "aguinaldo") { pon("sale", "pagos_prestaciones", e.fecha, sumarDinero(e.efectivo, e.transferencia), x("aguinaldo", "Aguinaldo pagado en la raya")); continue; }
+    if (e.clase === "aguinaldo") { pon("sale", "pagos_prestaciones", e.fecha, e.efectivo, x("aguinaldo", "Aguinaldo, en efectivo")); pon("sale", "pagos_prestaciones", e.fecha, e.transferencia, x("aguinaldo-t", "Aguinaldo, por transferencia", { medio: "transferencia" })); continue; }
+    if (e.clase === "debia") { pon("sale", "deudas_personal", e.fecha, e.efectivo, x("debia", "Se le pagó lo que se le debía")); pon("sale", "deudas_personal", e.fecha, e.transferencia, x("debia-t", "Se le pagó lo que se le debía", { medio: "transferencia" })); continue; }
     const neto = sumarDinero(e.efectivo, -e.abono);
     if (neto > 0) pon("sale", "nomina_raya", e.fecha, neto, x("efectivo", "Raya, en efectivo", e.abono > 0 ? { nota: `ganó ${fmt(e.efectivo)} y abonó ${fmt(e.abono)} a su préstamo` } : {}));
     else if (neto < 0) pon("entra", "abonos_prestamos", e.fecha, -neto, x("abono", "Abonó a su préstamo más de lo que le tocaba en efectivo"));
@@ -222,8 +228,13 @@ export function dineroQueSeMovio({ ingresos = [], egresos = [], compras = [], en
   }
   const deCaja = (g) => ({ id: `caja-raya:${g.llave}`, ref: { cajaRaya: g.llave }, concepto: g.concepto, medio: "efectivo", deRaya: true });
   for (const g of gastosDeOtrasPantallas({ cajaRaya, envios, egresos, cajachica }).cuentan) pon("sale", g.de === "envio" ? "fletes_envio" : "caja_raya", g.fecha, g.monto, { id: g.id, ref: { de: g.de, id: g.id }, concepto: g.concepto, parcelaId: g.parcelaId, ...(g.de === "caja_raya" ? { medio: "efectivo", deRaya: true } : {}) });
-  for (const g of cajaRaya?.prestado || []) pon("sale", "prestamos_entregados", g.fecha, g.monto, deCaja(g));
-  for (const g of cajaRaya?.abonos || []) pon("entra", "abonos_prestamos", g.fecha, g.monto, deCaja(g));
+  // Un préstamo (o un abono) que salió de esa caja y que además se capturó en Préstamos es el mismo: el mismo importe, a siete días
+  // o menos, cuenta una vez y manda lo capturado.
+  const enPrestamos = (tipo) => { const l = vigentes(eventos).filter(e => e.tipo === tipo && !e.datos?.semana), usados = new Set();
+    return (g) => { const m = l.find(e => !usados.has(e.id) && igual(e.datos?.monto, g.monto) && cerca(e.fecha, g.fecha, 7)); if (m) { usados.add(m.id); noContado.push({ ...g, nombre: g.concepto, porque: "Ya está capturado en Préstamos." }); } return !!m; }; };
+  const yaPrestado = enPrestamos("prestamo_entrega"), yaAbonado = enPrestamos("abono_prestamo");
+  for (const g of cajaRaya?.prestado || []) if (!yaPrestado(g)) pon("sale", "prestamos_entregados", g.fecha, g.monto, deCaja(g));
+  for (const g of cajaRaya?.abonos || []) if (!yaAbonado(g)) pon("entra", "abonos_prestamos", g.fecha, g.monto, deCaja(g));
   for (const g of cajaRaya?.otras || []) pon("entra", g.dicho === "venta" ? "ventas" : "caja_raya_entro", g.fecha, g.monto, deCaja(g));
   // LA BODEGA: lo que le entregó al rancho y lo que el rancho le prestó.
   for (const b of bodega?.entrego || []) pon("entra", "de_la_bodega", b.fecha, b.monto, { id: b.id, ref: { bodega: b.id }, concepto: b.de === "app" ? b.dice || "Dinero de la bodega" : "La bodega le abonó al rancho (de su libro)", quien: "Bodega", medio: b.porTransferencia >= b.monto - 0.004 ? "transferencia" : b.porTransferencia > 0 ? "" : "efectivo", enBanco: n(b.porTransferencia) });

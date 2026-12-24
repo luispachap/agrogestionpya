@@ -5,10 +5,15 @@ import { useMemo, useState } from "react";
 import { fmt } from "../calculos.js";
 import { today, quienDe } from "../piezas.jsx";
 import { leerReporteDeCaja, nuevoCorte, cortesDe } from "../reporteCaja.js";
+import { esDeBodega, catalogoDeBodega } from "../bodega.js";
+import { Resumen } from "./PuntoDeVenta.jsx";
+
+const nada = () => {};
 
 function CajaBodega({ data, add, session, onClose }) {
   const cortes = useMemo(() => cortesDe(data.eventos || []), [data.eventos]);
   const [dice, setDice] = useState(""), [leyendo, setLeyendo] = useState(false);
+  const veBodega = useMemo(() => (data.eventos || []).some(e => esDeBodega(e.tipo)), [data.eventos]);
   const puedeSubir = session?.role === "admin";   // Finanzas no crea eventos en la base (hoja 58): lo sube un administrador.
   const subir = async (file) => {
     if (!file) return; setLeyendo(true); setDice("");
@@ -32,7 +37,11 @@ function CajaBodega({ data, add, session, onClose }) {
         <label className="btn btn-accent btn-sm"><input type="file" accept="application/pdf" aria-label="PDF del reporte de caja" style={{ display: "none" }} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; subir(f); }} />{leyendo ? "Leyendo…" : "Subir reporte"}</label>
         {dice && <div className="text-sm" role="status" style={{ marginTop: 6 }}>{dice}</div>}
       </div>}
-      {!cortes.length && <div className="text-sm text-muted" style={{ textAlign: "center", padding: "24px 0" }}>Todavía no hay reportes de la bodega.</div>}
+      {/* CÓMO LE VA A LA BODEGA (23 dic). Dirección sí recibe lo de la bodega, pero esta pantalla sólo leía los PDF del programa
+          anterior: con un año de ventas en la app decía «todavía no hay reportes de la bodega». Es el mismo Resumen del punto de venta, sin nada que capturar. */}
+      {veBodega && <div className="pos"><Resumen eventos={data.eventos || []} catalogo={catalogoDeBodega(data.eventos || [])} hoy={today()} add={nada} sello={nada} session={session} ingresos={data.ingresosContables || data.ingresos} setHecho={nada} dice="" setDice={nada} cancelarHecho={nada} /></div>}
+      {!veBodega && !cortes.length && <div className="text-sm text-muted" style={{ textAlign: "center", padding: "24px 0" }}>{["dueno", "admin"].includes(session?.role) ? "Todavía no hay nada registrado de la bodega." : "Lo que se vende en la bodega sólo lo ven la administración y Dirección: a tu perfil no le llega. Aquí salen los reportes de caja que suba la administración, y todavía no hay."}</div>}
+      {veBodega && cortes.length > 0 && <h3 className="parte-titulo">Reportes de caja del programa anterior</h3>}
       {cortes.map(c => { const mal = c.cuentas.filter(x => !x.cuadra); return <div key={c.id} className="card" aria-label={`Corte del ${c.desde}`} style={{ borderColor: mal.length || c.cxc?.cuadra === false ? "var(--gold)" : undefined }}>
         <div className="flex-b"><b>{c.desde}{c.hasta !== c.desde ? ` a ${c.hasta}` : ""}</b><span className="text-sm">Ventas {fmt(c.ventasBrutas)}</span></div>
         <div className="text-xs text-muted">Efectivo {fmt(c.ventasEfectivo || 0)} · transferencia {fmt(c.ventasTransferencia || 0)} · crédito {fmt(c.creditoDetalle || 0)} · abonos {fmt((c.abonosEfectivo || 0) + (c.abonosTransferencia || 0))}{c.tickets ? ` · ${c.tickets} tickets` : ""}</div>
@@ -41,7 +50,7 @@ function CajaBodega({ data, add, session, onClose }) {
         {c.cxc && !c.cxc.cuadra && <div className="text-sm" style={{ color: "var(--gold)", marginTop: 4 }}>Lo por cobrar no sigue del día anterior: con el crédito y los abonos de hoy daría {fmt(c.cxc.esperado)} y el reporte dice {fmt(c.cxc.dice)} ({c.cxc.diferencia > 0 ? "+" : ""}{fmt(c.cxc.diferencia)}).</div>}
         {!mal.length && (!c.cxc || c.cxc.cuadra) && <div className="text-xs" style={{ marginTop: 4 }}>Cuadra consigo mismo.</div>}
       </div>; })}
-      <div className="text-xs text-muted">Es lo que decía el reporte del sistema de la bodega. No crea ventas, cobros ni cuentas por cobrar en AgroGestión. Que algo no cuadre quiere decir que el sistema de la bodega no coincide consigo mismo, no que falte dinero.</div>
+      {cortes.length > 0 && <div className="text-xs text-muted">Es lo que decía el reporte del sistema de la bodega. No crea ventas, cobros ni cuentas por cobrar en AgroGestión. Que algo no cuadre quiere decir que el sistema de la bodega no coincide consigo mismo, no que falte dinero.</div>}
     </div>
   </div>);
 }

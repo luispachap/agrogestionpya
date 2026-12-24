@@ -48,7 +48,8 @@ export function loQueHayQuePagar({ raya = null, eventos = [], aguinaldo = null, 
   const falta = raya ? Math.max(0, sumarDinero(raya.total || 0, -pagado)) : 0;
   l.push({ de: "raya", concepto: falta > 0 ? "Raya de la semana (estimada con los sueldos)" : "Raya de la semana", monto: falta > 0 ? String(falta) : "" });
   l.push({ de: "luz", concepto: "Luz de los pozos", monto: "" });
-  if (aguinaldo?.falta > 0) l.push({ de: "aguinaldo", concepto: `Aguinaldo de ${aguinaldo.anio} (falta pagar)`, monto: String(aguinaldo.falta) });
+  const porDar = sumarDinero(aguinaldo?.falta || 0, aguinaldo?.faltaSegunHoja || 0);   // lo dicho sin pagar y lo que la hoja de la semana deja pendiente
+  if (porDar > 0) l.push({ de: "aguinaldo", concepto: `Aguinaldo de ${aguinaldo.anio} (falta pagar)`, monto: String(porDar) });
   for (const c of creditos) { const s = saldoCredito(c).saldo; if (estaCancelado(c) || c.estado === "pagado" || !(s > 0) || !c.vencimiento || !raya || c.vencimiento > raya.hasta) continue;
     l.push({ de: "deuda", id: c.id, concepto: `${nombreDe(c) || c.concepto || "Deuda"} (${c.vencimiento < fechaLocal() ? "se venció" : "se vence"} el ${fechaCorta(c.vencimiento)})`, monto: String(s) }); }
   return l;

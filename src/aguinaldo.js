@@ -10,10 +10,14 @@
 //
 //  Lo que no se hace solo: la cifra se PROPONE (los días que le tocan por su salario diario, con la cuenta a la vista) y la
 //  confirma una persona con su nombre. No calcula impuestos ni sustituye el CFDI de nómina.
+//
+//  Si la hoja de la semana ya trae lo que de verdad se dio (`dicho`, aguinaldoDeHoja.js), vale eso y no los quince días de ley:
+//  se enseña a cada quien, y lo que falta por pagar es sólo lo que la hoja deja pendiente.
 // ════════════════════════════════════════════════════════════════════════
 import { proponer, determinar, pagarPrestacion, determinadasDe, pagosDePrestacion, T_DETERMINADA, T_PAGO_PRESTACION } from "./prestaciones.js";
 import { sinValidar } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
+import { faltaDeLaHoja } from "./aguinaldoDeHoja.js";
 
 // De qué año se habla: en noviembre y diciembre, el del año; en enero y febrero, el que acaba de pasar. Los demás meses no sale.
 export const anioDelAguinaldo = (hoy) => { const m = Number(String(hoy || "").slice(5, 7)), a = Number(String(hoy || "").slice(0, 4)); return m >= 11 ? a : m >= 1 && m <= 2 ? a - 1 : null; };
@@ -22,24 +26,25 @@ const esDe = (anio) => (e) => e.datos?.concepto === "aguinaldo" && String(e.dato
 
 // `cuentas`: las de `data.prestaciones` (ahí está quién no genera aquí y quién ya salió, con su baja).
 // `corte`: hasta qué día se cuenta. Quien sigue trabajando recibe el año completo, o su parte desde que entró.
-export function hojaDeAguinaldo({ anio, corte = `${anio}-12-31`, personas = [], cuentas = [], eventos = [], reglas = {}, remuneraciones = null } = {}) {
-  const { pendientes } = sinValidar(eventos), cuenta = new Map(cuentas.map(c => [c.personaId, c])), mio = esDe(anio);
+export function hojaDeAguinaldo({ anio, corte = `${anio}-12-31`, personas = [], cuentas = [], eventos = [], reglas = {}, remuneraciones = null, dicho = null } = {}) {
+  const { pendientes } = sinValidar(eventos), cuenta = new Map(cuentas.map(c => [c.personaId, c])), mio = esDe(anio), enLaHoja = new Map((dicho?.filas || []).filter(d => d.personaId).map(d => [d.personaId, d]));
   const filas = personas.filter(p => p && p.activo !== false && !p._porBaja && !cuenta.get(p.id)?.liquidacion && !p.prestaciones?.sin).map(p => {
     const prop = proponer(p, "aguinaldo", String(anio), corte, reglas, (remuneraciones && remuneraciones.get && remuneraciones.get(p.id)) || []);
     const deEl = (tipo) => pendientes.filter(e => e.tipo === tipo && e.datos?.personaId === p.id && mio(e));
     const det = determinadasDe(eventos, p.id).find(mio) || deEl(T_DETERMINADA).pop() || null, pagos = [...pagosDePrestacion(eventos, p.id).filter(mio), ...deEl(T_PAGO_PRESTACION)];
     const pagado = sumarDinero(pagos.map(x => x.datos.monto));
     return { id: p.id, persona: p, nombre: p.nombre, propuesto: prop.ok ? prop.monto : null, dias: prop.ok ? prop.dias : null, base: prop.ok ? prop.base : null, explica: prop.explica || "", porque: prop.ok ? "" : prop.dice, revisar: prop.revisar || "",
-      det, monto: det ? det.datos.monto : null, pagos, pagado, falta: det ? Math.max(0, sumarDinero(det.datos.monto, -pagado)) : null, porValidar: [det, ...pagos].some(e => e && pendientes.includes(e)) };
+      det, monto: det ? det.datos.monto : null, deHoja: !det && !pagos.length ? enLaHoja.get(p.id) || null : null, pagos, pagado, falta: det ? Math.max(0, sumarDinero(det.datos.monto, -pagado)) : null, porValidar: [det, ...pagos].some(e => e && pendientes.includes(e)) };
   }).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
   // Quien no trabajó ese año (entró después) no es que le falte: no le toca.
-  const leToca = filas.filter(f => f.det || f.propuesto != null || !/no trabajó en ese periodo/.test(f.porque));
+  const leToca = filas.filter(f => f.det || f.deHoja || f.propuesto != null || !/no trabajó en ese periodo/.test(f.porque));
   const sinDecir = leToca.filter(f => !f.det);
   // Quien salió ese año también tiene derecho a su parte (art. 87: esté o no trabajando a la fecha). Va en su finiquito; si
   // no tiene uno registrado, se dice quién es para que no se olvide.
   const salieron = personas.filter(p => p && (p.activo === false || p._porBaja) && !p.prestaciones?.sin && !cuenta.get(p.id)?.liquidacion && String(p.fechaBaja || p.fuera?.desde || "").slice(0, 4) === String(anio)).map(p => p.nombre).sort((a, b) => String(a).localeCompare(String(b), "es"));
-  return { anio, corte, limite: LIMITE_DE_LEY(anio), filas: leToca, salieron, sinDecir, sinCifra: sinDecir.filter(f => f.propuesto == null), porPagar: leToca.filter(f => f.falta > 0),
-    total: sumarDinero(leToca.map(f => f.monto ?? f.propuesto ?? 0)), pagado: sumarDinero(leToca.map(f => f.pagado)), falta: sumarDinero(leToca.map(f => f.falta || 0)), propuestoSinDecir: sumarDinero(sinDecir.map(f => f.propuesto || 0)) };
+  const h = { anio, corte, limite: LIMITE_DE_LEY(anio), filas: leToca, dicho }, porRegistrar = faltaDeLaHoja(h, dicho);
+  return { ...h, porRegistrar, faltaSegunHoja: sumarDinero(porRegistrar.filas.filter(x => x.d.pendiente).map(x => x.d.neto)), salieron, sinDecir, sinCifra: sinDecir.filter(f => f.propuesto == null && !f.deHoja), porPagar: leToca.filter(f => f.falta > 0),
+    total: sumarDinero(leToca.map(f => f.monto ?? f.deHoja?.monto ?? f.propuesto ?? 0)), pagado: sumarDinero(leToca.map(f => f.pagado)), falta: sumarDinero(leToca.map(f => f.falta || 0)), propuestoSinDecir: sumarDinero(sinDecir.filter(f => !f.deHoja).map(f => f.propuesto || 0)) };
 }
 
 // Dejar dicho cuánto es el de cada quien que todavía no lo tiene. `montos`: lo que la persona corrigió (por id); lo demás va
@@ -47,7 +52,7 @@ export function hojaDeAguinaldo({ anio, corte = `${anio}-12-31`, personas = [], 
 export function decirAguinaldo({ filas, montos = {}, anio, corte, permitido, eventos = [], autorizo, quien, cuando, fecha, azar }) {
   const nuevos = [], sin = []; let k = 0;
   for (const f of filas.filter(x => !x.det)) {
-    const puesto = montos[f.id], m = puesto === undefined || puesto === "" ? f.propuesto : Number(puesto);
+    const puesto = montos[f.id], m = puesto === undefined || puesto === "" ? f.deHoja?.monto ?? f.propuesto : Number(puesto);
     if (!(m > 0)) { sin.push(f.nombre); continue; }
     const r = determinar({ permitido, eventos, persona: f.persona, concepto: "aguinaldo", periodo: String(anio), corte, monto: m, dias: f.dias, base: f.base,
       calculo: f.propuesto == null ? "" : `${Math.abs(m - f.propuesto) < 0.005 ? "Propuesta de la app" : "La app proponía"}: ${f.propuesto} = ${f.explica}`, autorizo, quien, cuando, fecha, azar: azar != null ? azar + (k++) / 1e7 : undefined });

@@ -43,7 +43,7 @@ import { catalogoDeClaves, normalizarClave, formaDe, partirClaves, relacionDeRen
 import { leerCatalogos, leerRayaSemanal, periodoDelLibro } from "./excelRayas.js";
 import { leerBitacoraNomina } from "./bitacoraNomina.js";
 const fechaDeHoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-import { renglonesDelHistorico } from "./historicoLotes.js";
+import { renglonesDelHistorico, LECTOR } from "./historicoLotes.js";
 
 export const ESTADOS = {
   recibido: "Recibido, falta abrirlo",
@@ -433,7 +433,8 @@ export function proponer(doc, contexto = {}) {
   // Qué documentos ya traen rayas de cada día (para no contar dos veces un día que viene en el Excel y en una foto).
   const fuentesDelDia = new Map(), empalmes = new Map();
   for (const h of historico) if (h.clase === "raya" && h.fecha) { if (!fuentesDelDia.has(h.fecha)) fuentesDelDia.set(h.fecha, new Set()); fuentesDelDia.get(h.fecha).add(h.documento || "otro documento"); }
-  const deLaRaya = { semanas: 0, pagado: 0, personas: 0, caja: 0, prestamos: 0, noCuadra: [], dias: 0, conDuda: 0, claves: new Set() };
+  let deLaRaya = { semanas: 0, pagado: 0, personas: 0, caja: 0, prestamos: 0, aguinaldo: 0, noCuadra: [], dias: 0, conDuda: 0, claves: new Set() };
+  const semanasYa = semanasMetidas(historico, doc.id), reemplaza = [], yaIguales = [];
   for (const h of doc.hojas || []) {
     // Un catálogo de claves de un Excel anterior: entra como REFERENCIA histórica (de qué archivo, de qué fechas), nunca
     // como definición. Los trabajadores y el tabulador de sueldos de esa misma hoja no se leen.
@@ -450,6 +451,7 @@ export function proponer(doc, contexto = {}) {
     }
     // La hoja semanal del Excel de rayas: un renglón por trabajador y tres columnas por día.
     // …o la «Bitácora de actividades para nómina» (desde nov 2026): tres cortes por día y lo dispersado ya escrito.
+    const desdeAqui = propuestas.length, dichoAntes = excepciones.length, cuentaAntes = { ...deLaRaya, noCuadra: [...deLaRaya.noCuadra], claves: new Set(deLaRaya.claves) };
     const sem = leerRayaSemanal(h.filas) || leerBitacoraNomina(h.filas, h.nombre, { hoy: contexto.hoy || fechaDeHoy() });
     if (sem?.sinLlenar) { hojasVistas.push({ nombre: h.nombre, clase: "raya", encabezados: [], mapa: {}, registros: 0, descartadas: 0 }); excepciones.push(`«${h.nombre}» casi no trae días escritos (es una semana que todavía no acaba): no se lee todavía. Cuando esté llena, se vuelve a subir el archivo y entra sólo esa semana.`); continue; }
     if (sem?.bitacora) {
@@ -557,17 +559,36 @@ export function proponer(doc, contexto = {}) {
       for (const q of sem.caja) propone({ ...base(CLASE_CAJA_RAYA, { contraparte: "", monto: null, importe: q.monto, lado: q.lado, concepto: q.concepto, ...(q.esLaRaya ? { esLaRaya: true } : {}), renglon: q.renglon }), llave: `rcaja:${hu}:${h.nombre}:${q.renglon}:${corto(q.concepto)}:${q.monto}` });
       const suma = sumarDinero(sem.pagos.map(q => q.monto).concat(sem.prestamosDados.map(q => q.monto)));
       deLaRaya.semanas++; deLaRaya.pagado = sumarDinero(deLaRaya.pagado, sem.pagos.map(q => q.monto)); deLaRaya.personas += sem.pagos.length;
-      deLaRaya.caja += sem.caja.length; deLaRaya.prestamos += sem.prestamos.length + sem.prestamosDados.length;
+      // El aguinaldo que trae la hoja: al histórico, tal cual. Queda registrado en Prestaciones cuando una persona lo confirma (aguinaldoDeHoja.js).
+      for (const q of sem.aguinaldo || []) propone({ ...base(CLASE_AGUINALDO_RAYA, { contraparte: q.nombre, ...(q.nombreCompleto !== q.nombre ? { nombreCompleto: q.nombreCompleto } : {}), monto: null, aguinaldo: q.aguinaldo, adeudos: q.adeudos, transferencia: q.transferencia, ...(q.pendiente ? { pendiente: true } : {}),
+        concepto: `Aguinaldo ${q.aguinaldo}${q.adeudos > 0 ? ` · se le descontaron ${q.adeudos} que debía` : q.adeudos < 0 ? ` · se le pagaron ${-q.adeudos} que se le debían` : ""}${q.pendiente ? " · pendiente de pago" : ""}`, renglon: q.renglon }), llave: `ragui:${hu}:${h.nombre}:${q.renglon}` });
+      deLaRaya.caja += sem.caja.length; deLaRaya.prestamos += sem.prestamos.length + sem.prestamosDados.length; deLaRaya.aguinaldo += (sem.aguinaldo || []).length;
       if (sem.totalEscrito && Math.abs(suma - sem.totalEscrito) > 0.004) deLaRaya.noCuadra.push(`«${h.nombre}»: las personas suman ${suma} y la hoja dice ${sem.totalEscrito}`);
+    }
+    // LA MISMA SEMANA YA ENTRÓ EN OTRO ARCHIVO (la bitácora se vuelve a subir cada sábado con una hoja más). Igual, no entra otra
+    // vez; si ahora trae algo más, entra sólo eso; si trae algo distinto, vale ésta y la de antes deja de contar.
+    if (sem?.junto && sem.semana) {
+      const deEsta = propuestas.slice(desdeAqui), r = compararSemana(semanasYa.filter(y => y.hasta === sem.semana.hasta && y.bitacora === !!sem.bitacora), deEsta), suHoja = texto(h.nombre), deCual = r?.documento || doc.nombre;
+      for (const p of r?.yaEstan || []) { p.accion = "duplicado"; p.nota = `Esa semana ya está metida, de «${deCual}».`; }
+      if (r) for (const p of deEsta) if (p.datos.fecha) empalmes.delete(p.datos.fecha);
+      const nuevos = deEsta.filter(p => p.accion !== "duplicado"), habia = nuevos.length < deEsta.length, deClase = (k) => nuevos.filter(p => p.datos.clase === k).length;
+      if (r?.reemplaza) { reemplaza.push(...r.reemplaza.map(y => ({ ...y, semana: sem.semana.hasta }))); excepciones.push(`«${suHoja}»: esa semana ya estaba metida, de «${deCual}», y aquí trae ${r.distintos} renglón(es) distinto(s). Al meter ésta, vale ésta: la de antes se guarda y deja de contar.`); }
+      else if (habia && !deClase("raya") && !deClase(CLASE_PAGO_RAYA)) {
+        // Los días y lo pagado ya estaban: lo que se dijo de esa semana no va otra vez, sólo lo que de verdad entra.
+        excepciones.length = dichoAntes; deLaRaya = { ...cuentaAntes, caja: cuentaAntes.caja + deClase(CLASE_CAJA_RAYA), aguinaldo: cuentaAntes.aguinaldo + deClase(CLASE_AGUINALDO_RAYA), prestamos: cuentaAntes.prestamos + deClase(CLASE_PRESTAMO_RAYA) };
+        if (!nuevos.length) yaIguales.push(suHoja); else excepciones.push(`«${suHoja}» ya estaba metida; de esa semana entra lo que faltaba: ${[deClase(CLASE_CAJA_RAYA) ? `${deClase(CLASE_CAJA_RAYA)} movimiento(s) de su caja` : "", deClase(CLASE_AGUINALDO_RAYA) ? `el aguinaldo de ${deClase(CLASE_AGUINALDO_RAYA)} persona(s)` : "", deClase(CLASE_PRESTAMO_RAYA) ? `${deClase(CLASE_PRESTAMO_RAYA)} renglón(es) de préstamos` : ""].filter(Boolean).join(", ")}.`);
+      }
     }
     if (x.registros.some(r => r.clase === "nomina" && !r.fecha)) excepciones.push(`La hoja «${h.nombre}» no trae la fecha de cada pago: esos renglones entran al histórico «sin fecha» (no se supone de qué semana son). Si quieres ubicarlos por mes, agrégale una columna de fecha y vuelve a subirla.`);
     if (x.descartadas.length) excepciones.push(`En «${h.nombre}» hay ${x.descartadas.length} renglón(es) que no se pudieron leer: no se adivinaron.`);
   }
-  if (deLaRaya.semanas) {
-    excepciones.push(`Son ${deLaRaya.semanas} semana(s) de raya con ${deLaRaya.dias} día(s) de trabajo: quién, qué hizo, dónde y en qué cultivo, como venía escrito. Entran al histórico; NO se crean pagos ni actividades de hoy.`);
+  if (yaIguales.length) excepciones.push(`${yaIguales.length === 1 ? `«${yaIguales[0]}» ya estaba metida, igual` : `${yaIguales.length} semanas ya estaban metidas, iguales (${yaIguales.join(", ")})`}: no ${yaIguales.length === 1 ? "entra" : "entran"} otra vez.`);
+  if (deLaRaya.semanas || deLaRaya.caja || deLaRaya.aguinaldo) {
+    if (deLaRaya.semanas) excepciones.push(`Son ${deLaRaya.semanas} semana(s) de raya con ${deLaRaya.dias} día(s) de trabajo: quién, qué hizo, dónde y en qué cultivo, como venía escrito. Entran al histórico; NO se crean pagos ni actividades de hoy.`);
     if (deLaRaya.claves.size) excepciones.push(`Hay ${deLaRaya.claves.size} clave(s) o palabra(s) que todavía no se sabe qué significan (${[...deLaRaya.claves].slice(0, 10).join(", ")}${deLaRaya.claves.size > 10 ? "…" : ""}). No se inventan: se contestan en «Claves de las rayas», antes o después de incorporar.`);
-    excepciones.push(`Lo PAGADO en las ${deLaRaya.semanas} semana(s): ${deLaRaya.personas} pago(s) por ${deLaRaya.pagado} pesos. ${deLaRaya.dispersado ? `Es el efectivo; además vienen escritos ${deLaRaya.dispersado} pesos dispersados por transferencia, que también cuentan para el costo.` : "Es lo que trae la columna «PAGO» (el efectivo; lo dispersado por transferencia no viene aquí)."} Entra al histórico y con él se calcula el costo de esas fechas, por parcela y por ciclo; no es un pago de hoy.`);
+    if (deLaRaya.semanas) excepciones.push(`Lo PAGADO en las ${deLaRaya.semanas} semana(s): ${deLaRaya.personas} pago(s) por ${deLaRaya.pagado} pesos. ${deLaRaya.dispersado ? `Es el efectivo; además vienen escritos ${deLaRaya.dispersado} pesos dispersados por transferencia, que también cuentan para el costo.` : "Es lo que trae la columna «PAGO» (el efectivo; lo dispersado por transferencia no viene aquí)."} Entra al histórico y con él se calcula el costo de esas fechas, por parcela y por ciclo; no es un pago de hoy.`);
     if (deLaRaya.caja) excepciones.push(`${deLaRaya.caja} movimiento(s) de la caja de cada semana (lo que entró y lo que salió, con su concepto). Entran al histórico tal cual; «DE RAYAS» es la suma de la raya y no se cuenta otra vez.`);
+    if (deLaRaya.aguinaldo) excepciones.push(`Trae el aguinaldo de ${deLaRaya.aguinaldo} persona(s): lo que se les dio, lo que se les descontó y a quién le falta. Entra al histórico; en Pagos al personal → Prestaciones se registra de un toque.`);
     if (deLaRaya.prestamos) excepciones.push(`${deLaRaya.prestamos} renglón(es) de préstamos (las listas de deuda y los que se dieron en la raya). Entran al histórico: no son deudas de hoy hasta que alguien confirme lo que se debía al arrancar.`);
     if (deLaRaya.noCuadra.length) excepciones.push(`En ${deLaRaya.noCuadra.length} semana(s) lo que suman las personas no da lo que escribió la hoja (${deLaRaya.noCuadra.join("; ")}). No se corrige ninguno de los dos: se cuenta lo de cada persona y la diferencia queda dicha.`);
   }
@@ -593,7 +614,7 @@ export function proponer(doc, contexto = {}) {
   const partes = [cuenta("egresos") && `${cuenta("egresos")} gasto(s) por confirmar`, cuenta("historico") && `${cuenta("historico")} renglón(es) al histórico`, cuenta("trabajadores") && `${cuenta("trabajadores")} persona(s) para el catálogo`, cuenta("proveedores") && `${cuenta("proveedores")} proveedor(es) para el catálogo`, dobles.length && `${dobles.length} que ya estaban`, descartadas.length && `${descartadas.length} sin leer`].filter(Boolean);
   return { estado, clase, periodo, propuestas, descartadas, excepciones, hojas: hojasVistas, uuid: doc.cfdi?.uuid || impreso?.uuid || null,
     ...(doc.cfdi?.uuid ? { cfdi: resumenCfdi(doc.cfdi, clase) } : {}),
-    total: sumarDinero(utiles.map(p => Number(p.datos.monto) || 0)),
+    total: sumarDinero(utiles.map(p => Number(p.datos.monto) || 0)), ...(reemplaza.length ? { reemplaza } : {}),
     resumen: `${CLASES[clase]}${periodo ? ` · ${periodo.desde === periodo.hasta ? periodo.desde : `${periodo.desde} a ${periodo.hasta}`}` : ""}${partes.length ? ` · ${partes.join(" · ")}` : ""}` };
 }
 
@@ -673,7 +694,37 @@ export function resumenDelHistorico(historico = []) {
 // descartó. Nada se edita ni se borra; el estado del documento se CALCULA. El histórico también son eventos, por
 // lotes, así que deshacer una incorporación es cancelar su lote: no queda nada regado.
 // Lo que se pagó, la caja y los préstamos de las rayas semanales de 2026 (excelRayas.js): históricos, con su clase.
-export const CLASE_PAGO_RAYA = "raya_pago", CLASE_CAJA_RAYA = "caja_raya", CLASE_PRESTAMO_RAYA = "prestamo_raya";
+export const CLASE_PAGO_RAYA = "raya_pago", CLASE_CAJA_RAYA = "caja_raya", CLASE_PRESTAMO_RAYA = "prestamo_raya", CLASE_AGUINALDO_RAYA = "raya_aguinaldo";
+const CLASES_DE_SEMANA = new Set(["raya", CLASE_PAGO_RAYA, CLASE_CAJA_RAYA, CLASE_PRESTAMO_RAYA, CLASE_AGUINALDO_RAYA]);
+// Las hojas de raya que ya están en el histórico, de otros documentos: de qué semana es cada una y qué trae.
+function semanasMetidas(historico = [], docId = "") {
+  const m = new Map();
+  for (const h of historico) {
+    if (!h.hoja || !CLASES_DE_SEMANA.has(h.clase)) continue;
+    const de = h.docId || h.documento || ""; if (de === docId) continue;
+    const k = `${de}|${h.hoja}`; if (!m.has(k)) m.set(k, { docId: h.docId || "", documento: h.documento || "otro archivo", hoja: h.hoja, hasta: "", bitacora: false, filas: [] });
+    const x = m.get(k); x.filas.push(h); if (h.semana?.hasta) x.hasta = h.semana.hasta; if (h.clase === CLASE_PAGO_RAYA && h.dispersion != null) x.bitacora = true;
+  }
+  return [...m.values()].filter(x => x.hasta);
+}
+// Qué DICE un renglón, sin importar de qué archivo ni de qué renglón salió.
+const N0 = (x) => Number(x) || 0;
+const loQueDice = (d) => JSON.stringify([d.clase, corto(d.contraparte || ""), ...(d.clase === "raya" ? [d.fecha || "", corto(d.escrito?.actividad || d.actividad || ""), corto(d.escrito?.ubicacion || d.ubicacion || ""), corto(d.cultivoEscrito || ""), d.corte || "", corto(d.observacion || "")]
+  : d.clase === CLASE_PAGO_RAYA ? [N0(d.monto), N0(d.dispersion), N0(d.abono), d.estado || ""] : d.clase === CLASE_CAJA_RAYA ? [d.lado || "", corto(d.concepto || ""), N0(d.importe)]
+  : d.clase === CLASE_PRESTAMO_RAYA ? [N0(d.deudaAnterior), N0(d.abonos), N0(d.prestamo), N0(d.saldo), !!d.enLaRaya] : [N0(d.aguinaldo), N0(d.adeudos), N0(d.transferencia), !!d.pendiente])]);
+// `viejas`: las hojas de esa semana que ya están; `nuevas`: lo que se propone de la hoja de hoy.
+function compararSemana(viejas, nuevas) {
+  const filas = viejas.flatMap(v => v.filas); if (!filas.length) return null;
+  const quedan = new Map(); for (const f of filas) { const k = loQueDice(f); quedan.set(k, (quedan.get(k) || 0) + 1); }
+  const utiles = nuevas.filter(p => p.accion !== "duplicado" && CLASES_DE_SEMANA.has(p.datos?.clase)), yaEstan = [], sobran = [];
+  for (const p of utiles) { const k = loQueDice(p.datos), n = quedan.get(k) || 0; if (n > 0) { quedan.set(k, n - 1); yaEstan.push(p); } else sobran.push(p); }
+  const faltan = [...quedan.values()].reduce((a, b) => a + b, 0), documento = viejas.at(-1).documento, base = { documento, nuevos: sobran.length };
+  // Nada nuevo (también si ésta trae MENOS que la que ya está: es una versión anterior del archivo).
+  if (!sobran.length) return { ...base, yaEstan: utiles };
+  // Sólo agrega cosas que se leen solas (la caja, el aguinaldo, la lista de lo que se debe): no hay que volver a meter lo demás.
+  if (viejas.length === 1 && !faltan && sobran.every(p => [CLASE_CAJA_RAYA, CLASE_AGUINALDO_RAYA, CLASE_PRESTAMO_RAYA].includes(p.datos.clase))) return { ...base, yaEstan };
+  return { ...base, yaEstan: [], distintos: Math.max(sobran.length, faltan), reemplaza: viejas.map(v => ({ docId: v.docId, hoja: v.hoja, documento: v.documento })) };
+}
 export const T_DOC = { recibido: "doc_recibido", leido: "doc_leido", incorporado: "doc_incorporado", descartado: "doc_descartado", historico: "historico_lote", aprendida: "hoja_aprendida", nota: "doc_nota" };
 export const RENGLONES_POR_LOTE = 400;
 const limpio = (s) => String(s || "").trim();
@@ -700,15 +751,19 @@ export function anotarLectura({ doc, resultado, error = "", ia = null, quien, cu
 }
 // Confirmar: devuelve TODO lo que hay que guardar — los registros (gastos, personas, proveedores), los lotes del
 // histórico y la marca de «incorporado». Si no se escogió nada, no hace nada.
-export function confirmarIncorporacion({ doc, resultado, escogidas = null, conIA = false, quien, cuando, fecha, azar = Math.random, nuevoId }) {
-  if (doc.estado === "incorporado") return { ok: false, dice: "Ese documento ya se incorporó. Un papel se aplica una sola vez." };
+// `complemento`: a un archivo que ya estaba metido la app ahora le lee algo más (23 dic: la caja y el aguinaldo de la bitácora).
+// Entra sólo lo que no estaba (cada renglón tiene su llave) y sólo al histórico.
+export function confirmarIncorporacion({ doc, resultado, escogidas = null, conIA = false, complemento = false, quien, cuando, fecha, azar = Math.random, nuevoId }) {
+  if (doc.estado === "incorporado" && !(complemento && resultado.propuestas.every(p => p.destino === "historico" || p.accion === "duplicado"))) return { ok: false, dice: "Ese documento ya se incorporó. Un papel se aplica una sola vez." };
   const { ops, cuenta, incorporadas } = incorporar(doc, resultado, { escogidas, quien, fecha, ...(nuevoId ? { nuevoId } : {}) });
-  if (ops.length === 0) return { ok: false, dice: "No hay nada escogido que incorporar." };
+  if (ops.length === 0 && !complemento) return { ok: false, dice: "No hay nada escogido que incorporar." };
   const registros = ops.filter(o => o.sec !== "historico"), renglones = ops.filter(o => o.sec === "historico").map(o => { const { id, _importado, ...r } = o.item; return r; });
   const eventos = [];
   for (let i = 0; i < renglones.length; i += RENGLONES_POR_LOTE)
     eventos.push(nuevoEvento({ tipo: T_DOC.historico, cuando, fecha, quien, azar: typeof azar === "function" ? azar() : azar + i / 1e9, datos: { docId: doc.id, documento: doc.nombre, parte: i / RENGLONES_POR_LOTE + 1, renglones: renglones.slice(i, i + RENGLONES_POR_LOTE) } }));
-  eventos.push(nuevoEvento({ tipo: T_DOC.incorporado, cuando, fecha, quien, azar: typeof azar === "function" ? azar() : azar + 0.5, datos: { docId: doc.id, cuenta, renglones: incorporadas.length, registros: registros.map(o => ({ sec: o.sec, id: o.item.id })), lotes: eventos.map(e => e.id),
+  eventos.push(nuevoEvento({ tipo: T_DOC.incorporado, cuando, fecha, quien, azar: typeof azar === "function" ? azar() : azar + 0.5, datos: { docId: doc.id, cuenta, renglones: incorporadas.length, registros: registros.map(o => ({ sec: o.sec, id: o.item.id })), lotes: eventos.map(e => e.id), lector: LECTOR,
+    // Las semanas que ya estaban de otro archivo y que ahora valen como vienen aquí (historicoLotes.js deja de contar aquéllas).
+    ...((resultado.reemplaza || []).length ? { reemplaza: resultado.reemplaza.filter(x => renglones.some(r => r.semana?.hasta === x.semana)) } : {}),
     // Si lo leyó la IA: ¿la persona aceptó todo lo propuesto, o quitó algo? De ahí sale qué tan bien lee.
     ...(conIA ? { ia: { sinCambios: incorporadas.length === resultado.propuestas.filter(p => p.accion !== "duplicado").length } } : {}) } }));
   return { ok: true, registros, eventos, cuenta };
@@ -743,7 +798,8 @@ export function bandejaDe(eventos = []) {
     if (e.tipo === T_DOC.leido && d.estado !== "incorporado") Object.assign(d, { estado: e.datos.estado, clase: e.datos.clase || d.clase, periodo: e.datos.periodo || null, resumen: e.datos.resumen || "", excepciones: e.datos.excepciones || [], uuid: e.datos.uuid || d.uuid || null,
       n: e.datos.n || {}, duplicados: e.datos.duplicados || 0, sinLeer: e.datos.sinLeer || 0, total: e.datos.total || 0, intentos: e.datos.intento || d.intentos + 1, error: e.datos.error || "", duplicadoDe: e.datos.duplicadoDe || null, relacionadoCon: e.datos.relacionadoCon || null, leido: e.cuando,
       hojasSinReconocer: e.datos.hojasSinReconocer || 0, sinEntender: !!e.datos.sinEntender, ia: e.datos.ia || d.ia || null, cfdi: e.datos.cfdi || d.cfdi || null, iaMicrousd: (d.iaMicrousd || 0) + (Number(e.datos.ia?.microusd) || 0) });
-    else if (e.tipo === T_DOC.incorporado) Object.assign(d, { estado: "incorporado", cuenta: e.datos.cuenta || {}, incorporado: e.cuando, incorporo: e.quien?.nombre || "", registros: e.datos.registros || [], lotes: e.datos.lotes || [], eventoIncorporacion: e.id });
+    else if (e.tipo === T_DOC.incorporado) { const cuenta = { ...(d.cuenta || {}) }; for (const [k, n] of Object.entries(e.datos.cuenta || {})) cuenta[k] = (cuenta[k] || 0) + n;   // (puede traer dos: el segundo, lo que se le leyó después)
+      Object.assign(d, { estado: "incorporado", cuenta, incorporado: d.incorporado || e.cuando, incorporo: d.incorporo || e.quien?.nombre || "", registros: [...(d.registros || []), ...(e.datos.registros || [])], lotes: [...(d.lotes || []), ...(e.datos.lotes || [])], eventoIncorporacion: e.id, lector: Math.max(d.lector || 1, Number(e.datos.lector) || 1) }); }
     else if (e.tipo === T_DOC.descartado) Object.assign(d, { estado: "descartado", motivo: e.datos.motivo, descarto: e.quien?.nombre || "" });
     // La nota de quien lo subió («el pago que viene aquí es sólo el efectivo»): vale la última; las de antes se quedan.
     else if (e.tipo === T_DOC.nota) Object.assign(d, { nota: { texto: e.datos.texto, quien: e.quien?.nombre || "", fecha: e.fecha }, notas: [...(d.notas || []), { texto: e.datos.texto, quien: e.quien?.nombre || "", fecha: e.fecha }] });

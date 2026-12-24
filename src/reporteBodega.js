@@ -15,7 +15,7 @@ import {
   ventasDe, cobrosDe, gastosDe, comprasDe, pagosAProveedoresDe, catalogoDeBodega, costosAlSalir, ventasPorCobrar, saldosDeProveedores,
   existenciasDeBodega, cierresGuardados, avisoDeLoDeAntes, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_SALDO_RANCHO, T_CORTE_ANTERIOR,
 } from "./bodega.js";
-import { historiaDeLaBodega, FUENTES } from "./historiaBodega.js";
+import { historiaDeLaBodega, soloDeLaApp, FUENTES } from "./historiaBodega.js";
 import { resultadoDeLaBodega, cuentaConElRancho, costosDelRancho, costoDelRanchoEn, llaveDeRancho, CLASES_DE_CUENTA } from "./cuentaBodega.js";
 import { mesEnPalabras } from "./reportesPdf.js";
 
@@ -347,7 +347,7 @@ export function hojaDeLaBodega(rep) {
     const x = rep.historia, t = x.total, v = (n) => (n == null ? nada : $(n)), mesDe = (y) => `${mesEnPalabras(y.mes)}${y.completo ? "" : " (parte)"}`;
     const tk = (y) => (y.tickets == null ? nada : `${y.tickets}${y.sinTickets ? " *" : ""}`), lista = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}` : l[0] || "");
     const deDonde = x.tramos.map(r => `${r.desde === r.hasta ? mesEnPalabras(r.desde) : `de ${mesEnPalabras(r.desde)} a ${mesEnPalabras(r.hasta)}`}, ${lista(r.fuentes.map(f => FUENTES[f]))}`);
-    const soloApp = x.tramos.every(r => r.clave === "app") && !x.meses.some(y => y.otrosDe.includes("excel") || y.delResumen.length);
+    const soloApp = soloDeLaApp(x);
     SA.push({ titulo: SECCIONES.historia, tabla: { columnas: [{ t: "Mes" }, { t: "Días", num: true }, { t: "Tickets", num: true }, { t: "Vendido", num: true }, { t: "Compras", num: true }, { t: "Pagos", num: true }, { t: "Gastos", num: true }, { t: "Sueldos", num: true }, { t: "Lonches", num: true }],
       filas: x.meses.map(y => [`${mesBreve(y.mes)}${y.completo ? "" : " (parte)"}`, String(y.dias), tk(y), v(y.ventas), v(y.compras), v(y.pagos), v(y.gastos), v(y.sueldos), v(y.lonches)]),
       total: ["Total", String(t.dias), t.tickets == null ? nada : `${t.tickets}${t.sinTickets ? " *" : ""}`, v(t.ventas), v(t.compras), v(t.pagos), v(t.gastos), v(t.sueldos), v(t.lonches)] },

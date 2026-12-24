@@ -183,13 +183,18 @@ const nombreDeTemporada = (cultivo, desde, hasta) => {
 // invernadero) y luego se planta donde va. Por eso los almácigos también abren la temporada.
 export const ES_SIEMBRA = /^(siembra|sembra|plantar|planta |trasplant|almacig|almarsig|almasig|hechura de planta)/;
 const esCosechaR = (r) => r.tipo === "ingreso" || esDeCosecha(r.momento);
-function temporadas(renglones) {
+// UNA SIEMBRA DICHA EN EL CALENDARIO TAMBIÉN ABRE LA TEMPORADA (23 dic): la alfalfa se había dicho sembrada en abril y su ciclo se
+// llamaba «Alfalfa dic 2026», por el primer día que alguien la trabajó. Las que salieron de la raya traen el primer día de trabajo,
+// no el de siembra: ésas no cuentan, salvo que alguien les haya corregido la fecha.
+const siembraDicha = (s) => !!s && s.estado !== "cancelada" && /^\d{4}-\d{2}-\d{2}$/.test(s.fechaSiembra || "") && !(s.deLaRaya && s.fechaSiembra === s.deLaRaya.desde);
+function temporadas(renglones, siembras = []) {
   const por = new Map();
   for (const r of renglones) if (!esAjo(r.cultivo) && r.tipo === "costo") { if (!por.has(r.cultivo)) por.set(r.cultivo, []); por.get(r.cultivo).push(r); }
   const t = new Map();
   for (const [c, rs] of por) {
     const inicios = new Map();
     for (const r of rs) if (ES_SIEMBRA.test(plano(r.actividad))) { const y = r.fecha.slice(0, 4); if (!inicios.has(y) || r.fecha < inicios.get(y)) inicios.set(y, r.fecha); }
+    for (const s of siembras) if (siembraDicha(s) && nombreDelCultivo(s.cultivoNombre) === c) { const y = s.fechaSiembra.slice(0, 4); if (!inicios.has(y) || s.fechaSiembra < inicios.get(y)) inicios.set(y, s.fechaSiembra); }
     if (inicios.size) {
       const lista = [...inicios.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([y, inicio]) => ({ clave: `${c}|${y}`, nombre: `${c} ${y}`, inicio, anio: y, porSiembra: true }));
       t.set(c, lista);
@@ -249,7 +254,7 @@ export function renglonesConCiclo(registros = [], { siembras = [] } = {}) {
       partidos.push({ ...x, ...reparte, porDecir: mm.por === "por_decir", cultivo: p.cultivo, como: p.como, monto: montos[i], momento: mm.momento, partes: partes.length,
       que: partes.length === 1 ? x.que : Object.fromEntries(Object.entries(que).map(([k, v]) => [k, v[i]])) }); });
   }
-  const temps = temporadas(partidos.filter(r => r.cultivo));
+  const temps = temporadas(partidos.filter(r => r.cultivo), siembras);
   const finCosecha = new Map();
   for (const r of partidos) if (r.cultivo && !esAjo(r.cultivo) && esCosechaR(r)) { const t = temporadaDe(temps.get(r.cultivo), r); if (t && (!finCosecha.has(t.clave) || r.fecha > finCosecha.get(t.clave))) finCosecha.set(t.clave, r.fecha); }
   return partidos.map(r => {

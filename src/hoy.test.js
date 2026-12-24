@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hoyEnElRancho } from "./hoy.js";
+import { hoyEnElRancho, elTrabajoDeHoy, decirDeLaGenteEnUna } from "./hoy.js";
 
 const HOY = "2026-11-30";
 const marca = (id, t, sentido, hora) => ({ id, tipo: "marca", estado: "vigente", cuando: `${HOY}T${hora}:00.000Z`, fecha: HOY, datos: { trabajadorId: t, sentido, via: "pin" } });
@@ -30,6 +30,28 @@ test("hoy_en_el_rancho_junta_lo_registrado_y_no_llama_falta_a_quien_no_checo", (
   assert.equal(r.incidencias.deHoy, 1); assert.deepEqual(r.incidencias.pendientes.map(i => [i.dice, i.quien]), [["Fuga en el regulador 3", "Caro Inventada"]]);
   assert.deepEqual(r.aplicaciones, [{ id: "ap1", parcela: "Norte", productos: ["Producto inventado"] }]);
   assert.equal(hoyEnElRancho({ hoy: HOY, ahora: `${HOY}T20:00:00.000Z` }).hayAlgo, false);
+});
+
+test("direccion_ve_el_mismo_dia_que_la_administracion", () => {
+  // 23 dic: a la misma hora un inicio decía «hay registro de 18 de 22 personas» y el otro «no hay trabajo registrado hoy».
+  const ev = (id, tipo, datos) => ({ id, tipo, estado: "vigente", cuando: `${HOY}T13:00:00.000Z`, capturado: `${HOY}T14:00:00.000Z`, fecha: HOY, quien: { id: "u1", nombre: "ADMIN DE PRUEBA" }, datos });
+  const trabajadores = ["Ana", "Beto", "Caro", "Dino", "Elsa"].map((n, i) => ({ id: `t${i + 1}`, nombre: `${n} de prueba`, activo: true }));
+  const eventos = [marca("m1", "t1", "entrada", "13:00"),
+    ev("a1", "asignacion", { trabajadorIds: ["t2", "t3"], corte: "c1", parcelaId: "p1", actividad: "Deshierbe" }), ev("a2", "asignacion", { trabajadorIds: ["t2"], corte: "c2", bodega: "Ajo", actividad: "Moler" }),
+    ev("v1", "ausencia", { trabajadorId: "t4", clase: "vacaciones", paga: true })];
+  const base = { eventos, trabajadores, parcelas: [{ id: "p1", nombre: "Norte" }], hoy: HOY, ahora: `${HOY}T20:00:00.000Z` }, r = hoyEnElRancho(base), g = r.gente, adm = elTrabajoDeHoy({ eventos, personas: trabajadores, hoy: HOY, ahora: base.ahora });
+  assert.deepEqual([g.conAlgo, g.total], [adm.conAlgoHoy, adm.gente]); assert.deepEqual([g.conAlgo, g.total, g.checaron, g.sinMarcas, g.sinRegistro], [4, 5, 1, 2, 1]); assert.equal(adm.sinMarcasHoy, g.sinMarcas);
+  assert.deepEqual(r.trabajos.map(t => [t.actividad, t.parcela, t.personas]), [["Deshierbe", "Norte", 2], ["Moler", "Bodega", 1]]); assert.deepEqual(g.explicados, [{ clase: "Vacaciones", cuantos: 1 }]);
+  assert.equal(decirDeLaGenteEnUna(g), "1 checó entrada (1 sigue adentro) · 2 en la tabla del día sin su entrada y su salida · vacaciones: 1 · 1 sin ningún registro (no se sabe si vinieron)");
+});
+
+test("a_quien_se_pinto_por_error_y_se_borro_no_se_le_registro_nada", () => {
+  const ev = (id, tipo, minuto, datos) => ({ id, tipo, estado: "vigente", cuando: `${HOY}T13:00:00.000Z`, capturado: `${HOY}T14:${minuto}:00.000Z`, fecha: HOY, quien: { id: "u1", nombre: "ADMIN DE PRUEBA" }, datos: { corte: "c1", ...datos } });
+  const personas = [{ id: "t1", nombre: "Ana", activo: true }, { id: "t2", nombre: "Beto", activo: true }];
+  const eventos = [ev("a1", "asignacion", "01", { trabajadorIds: ["t1", "t2"], parcelaId: "p1", actividad: "Deshierbe" }), ev("b1", "fin_asignacion", "05", { trabajadorIds: ["t2"], borra: true })];
+  const de = (evs) => elTrabajoDeHoy({ eventos: evs, personas, hoy: HOY, ahora: `${HOY}T20:00:00.000Z` }).conAlgoHoy;
+  assert.equal(de(eventos), 1); assert.equal(hoyEnElRancho({ eventos, trabajadores: personas, hoy: HOY, ahora: `${HOY}T20:00:00.000Z` }).gente.sinRegistro, 1);
+  assert.equal(de([...eventos, ev("a2", "asignacion", "09", { trabajadorIds: ["t2"], parcelaId: "p1", actividad: "Riego" })]), 2, "si se vuelve a pintar, sí");
 });
 
 test("el_resumen_de_hoy_solo_informa_no_dice_falta_ni_no_vino_ni_ordena", () => {

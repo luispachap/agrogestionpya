@@ -32,7 +32,9 @@ const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").to
 const SALDO = /\bC[O0A]M[IE]*N\w*\s+(LA\s+)?S+EMANA|\bINI[SC]I\w*\s+(LA\s+)?S+EMANA|\b(QUEDO|SOBR\w+)\s+DE\s+LA\s+SEMANA|^FALTO\b/;
 const LE_DI = /\bLE ?D[IE]\b(?! JARON)/;
 const FONDO = /\bPARA RAYAS?\b|\bM?E ?DI[OE]\b|\bMEDIO\b|\bDEDIO\b|\bDEJ[OE]\b|\bMEJO\b|\bTRAJO\b|\bDEPOSIT\w*|\bEN?M?TRE?GA?R?O\w*|\bREGRES\w*/;
-const PRESTADO = /\bPREST(O|E|ARON|AMOS)\s+A\b/;
+const PRESTADO = /\bPREST(O|E|ARON|AMOS?)\s+A\b/;
+// Lo que se sacó del banco para pagar y lo que prestó el papá: dinero del rancho o de la familia, no el abono de un trabajador.
+const DE_CASA = /\bSA(QUE|CO|CAMOS|CADO)\b.*\bBANCO\b|\bRETIRO\b|\bPREST\w*\s+(DE\s+)?(MI\s+|EL\s+)?(PAPA|APA|PATRON)\b/;
 const ABONO = /\bPAG(O|A|ARON|ARO)\b|\bABON\w*|\bPRESTAMOS?\b/;
 const RAYA = /\bRAYAS?\b/;
 const SUMA = /^(GASTADOS?\b|GASTOS EN GENERA|TOTAL)/;
@@ -43,6 +45,7 @@ export function claseDeRenglon(concepto) {
   if (SUMA.test(t)) return "suma";
   if (SALDO.test(t)) return "saldo";
   if (LE_DI.test(t)) return PRESTADO.test(t) ? "prestado" : "gasto";
+  if (DE_CASA.test(t)) return "fondo";
   if (FONDO.test(t)) return "fondo";
   if (RAYA.test(t)) return "raya";
   if (PRESTADO.test(t)) return "prestado";
@@ -78,7 +81,8 @@ export function cajaDeLaRaya(historico = [], dichas = new Map()) {
   const gastos = [], abonos = [], prestado = [], otras = [], porDecir = [], dejaron = []; let fondos = 0;
   const fila = (r, extra = {}) => ({ llave: r.llave || `${r.documento}|${r.hoja}|${r.renglon}`, fecha: r.fecha || r.semana?.hasta || "", monto: Number(r.importe) || 0, concepto: String(r.concepto || "").trim(), hoja: r.hoja, documento: r.documento, semana: r.semana || null, ...extra });
   for (const rs of hojas.values()) {
-    const con = rs.map(r => ({ r, clase: claseDeRenglon(r.concepto) }));
+    // (El lector ya sabe cuál es la raya misma: «Sueldos», «Sueldo y Aguinaldo», «DE RAYAS».)
+    const con = rs.map(r => ({ r, clase: r.esLaRaya ? "raya" : claseDeRenglon(r.concepto) }));
     // ¿Los lados vienen volteados? Lo que por fuerza entró (lo que le dejaron, los abonos), escrito del lado de lo que salió.
     const alReves = con.filter(x => DE_ENTRADA.has(x.clase) && x.r.lado === "salida").length, bien = con.filter(x => DE_ENTRADA.has(x.clase) && x.r.lado === "entrada").length;
     const volteada = alReves > bien, total = con.find(x => x.clase === "suma"), raya = con.filter(x => x.clase === "raya").sort((a, b) => b.r.importe - a.r.importe)[0];

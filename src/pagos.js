@@ -174,7 +174,15 @@ const deQuienes = (e) => [e.datos?.trabajadorId, ...(e.datos?.trabajadorIds || [
 export function registradosPorDia({ personas = [], eventos = [], actividades = [], asistencia = [], desde, hasta } = {}) {
   const gente = (personas || []).filter(p => p && p.activo !== false && !p._porBaja), ids = new Set(gente.map(p => p.id)), por = new Map();
   const anota = (f, id) => { if (!f || f < desde || f > hasta || !ids.has(id)) return; if (!por.has(f)) por.set(f, new Set()); por.get(f).add(id); };
-  for (const e of vigentes(eventos)) if (DICEN_ALGO_DEL_DIA.has(e.tipo)) for (const id of deQuienes(e)) anota(e.fecha, id);
+  // Una celda de la tabla cuenta mientras siga pintada: a quien se puso por error y se borró no se le registró nada (23 dic: a
+  // una persona se le puso y se le quitó, y el inicio seguía diciendo que había registro de ella).
+  const celdas = new Map(), despues = (a, b) => (String(a.capturado || "").localeCompare(String(b.capturado || "")) || String(a.id).localeCompare(String(b.id))) > 0;
+  for (const e of vigentes(eventos)) {
+    if (e.datos?.corte && (e.tipo === "asignacion" || e.datos.borra)) {
+      if (e.fecha >= desde && e.fecha <= hasta) for (const id of deQuienes(e)) { const k = `${e.fecha}|${id}|${e.datos.corte}`, ya = celdas.get(k); if (!ya || despues(e, ya)) celdas.set(k, e); }
+    } else if (DICEN_ALGO_DEL_DIA.has(e.tipo)) for (const id of deQuienes(e)) anota(e.fecha, id);
+  }
+  for (const [k, e] of celdas) if (!e.datos.borra) { const [f, id] = k.split("|"); anota(f, id); }
   for (const a of actividades || []) if (a && !a.cancelado && a.estado !== "rechazado") anota(a.fecha, a.registradoPor?.id || a.trabajadorId);
   for (const a of asistencia || []) if (a && a.presente === true) anota(a.fecha, a.trabajadorId);
   return { gente, por };

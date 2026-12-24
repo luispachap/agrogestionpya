@@ -18,6 +18,12 @@
 //  · Lo que costó la semana de cada quien = «Final» (el efectivo ya sin sus faltas) + lo dispersado, que aquí SÍ viene
 //    escrito (no se estima). El abono a su préstamo no es costo.
 //  · Una hoja con casi nadie escrito (la de la semana que viene, ya con las vacaciones puestas) no se lee todavía.
+//  · LA CAJA DE LA SEMANA (23 dic), abajo a la derecha: «Dinero y gastos» (lo que entró), «gastos» (lo que se pagó de ahí) y
+//    «Prestamos» (lo que se le prestó a alguien). Sale con la forma de la caja de la raya de siempre (cajaRaya.js dice qué es
+//    cada renglón); «Sueldos» y «Sueldo y Aguinaldo» son la raya misma: ya van persona por persona.
+//  · EL AGUINALDO (23 dic), la tabla «Aguinaldo | Adeudos | Balance | Aguinaldo Disperso | Efectivo Aguinaldo»: lo que se le
+//    dio a cada quien, lo que se le descontó de lo que debía (o, en negativo, lo que se le debía a él) y por dónde se le dio.
+//    Entra al histórico; quedar registrado en Prestaciones lo confirma una persona (aguinaldoDeHoja.js).
 // ============================================================
 const texto = (v) => (v === null || v === undefined ? "" : String(v)).replace(/\s+/g, " ").trim();
 const plano = (v) => texto(v).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
@@ -59,6 +65,52 @@ export function semanaDeLaHoja(nombre) {
   return { desde: sumarDias(hasta, -5), hasta };
 }
 
+// La caja de la semana. Cada bloque va de su encabezado al siguiente: el concepto en su columna y el importe, el primer número a
+// su derecha. Un renglón sin concepto (una resta que hicieron al lado) no se lee; «Total» cierra el bloque.
+export function cajaDeLaHoja(filas = []) {
+  for (let r = 0; r < filas.length; r++) {
+    const e = (filas[r] || []).map(plano), entro = e.findIndex(v => /^DINERO Y GASTOS?$/.test(v)); if (entro < 0) continue;
+    const salio = e.findIndex((v, c) => c > entro && /^GASTOS?$/.test(v)), presto = e.findIndex((v, c) => c > entro && /^PRESTAMOS?$/.test(v)), sale = [];
+    const bloques = [{ c: entro, fin: salio > 0 ? salio : entro + 7, lado: "entrada" }, ...(salio > 0 ? [{ c: salio, fin: presto > salio ? presto : salio + 5, lado: "salida" }] : []), ...(presto > 0 ? [{ c: presto, fin: presto + 5, lado: "salida", prestamo: true }] : [])];
+    for (const b of bloques) for (let q = r + 1; q < Math.min(filas.length, r + 60); q++) {
+      const f = filas[q] || [], concepto = texto(f[b.c]); if (!concepto || numero(concepto) !== null) continue;
+      if (/^TOTAL\b/.test(plano(concepto))) break;
+      let monto = null; for (let c = b.c + 1; c < b.fin && monto === null; c++) monto = numero(f[c]);
+      if (!(monto > 0)) continue;
+      const aQuien = concepto.replace(/^prest\w*\s+(a\s+)?/i, "").trim();
+      sale.push({ concepto: b.prestamo ? `Préstamo a ${aQuien}` : concepto, monto, lado: b.lado, renglon: q + 1, ...(b.prestamo ? { aQuien } : {}), ...(b.lado === "salida" && !b.prestamo && /^(SUELDOS?|RAYAS?|NOMINAS?|AGUINALDOS?)\b/.test(plano(concepto)) ? { esLaRaya: true } : {}) });
+    }
+    return sale;
+  }
+  return [];
+}
+// El aguinaldo de cada quien. La tabla lleva el nombre completo; al lado, en el mismo renglón, va la lista de nómina con el nombre
+// con que se le conoce en la raya: vale sólo si las dos hablan de la misma persona (el mismo sueldo). Lo de abajo, separado por un
+// renglón vacío (la gente de la bodega), no es de esta tabla y no se lee. `enLaBitacora`: renglón → nombre en la lista de los días;
+// la lista de nómina va en el mismo orden, así que a quien ahí le ponen otro nombre se le deja el de la bitácora (el de sus pagos).
+export function aguinaldoDeLaTabla(filas = [], enLaBitacora = new Map()) {
+  for (let r = 0; r < filas.length; r++) {
+    const e = (filas[r] || []).map(plano), cA = e.findIndex(v => v === "AGUINALDO"); if (cA < 0) continue;
+    const nombres = e.map((v, c) => (v === "EMPLEADO" && c < cA ? c : -1)).filter(c => c >= 0), cN = nombres.at(-1); if (cN === undefined) continue;
+    const de = (re) => e.findIndex((v, c) => c > cN && re.test(v)), cD = de(/^ADEUDOS?$/), cT = de(/^AGUINALDO DISPERSO$/), cE = de(/^EFECTIVO AGUINALDO$/), cS = de(/^SUELDO$/), fin = Math.max(cA, cD, cT, cE, de(/^TOTAL A ENTREGAR$/));
+    if (cD < 0 && cE < 0) continue;
+    const cCorto = nombres.length > 1 ? nombres.at(-2) : -1, sCorto = cCorto >= 0 ? e.findIndex((v, c) => c > cCorto && c < cN && v === "SUELDO") : -1, sale = [];
+    for (let q = r + 1; q < filas.length; q++) {
+      const f = filas[q] || [], completo = texto(f[cN]); if (!completo || numero(completo) !== null) { if (sale.length) break; continue; }
+      const aguinaldo = numero(f[cA]); if (!(aguinaldo > 0)) continue;
+      const mismo = cCorto >= 0 && sCorto >= 0 && cS >= 0 && texto(f[cCorto]) && numero(f[sCorto]) !== null && numero(f[sCorto]) === numero(f[cS]);
+      sale.push({ nombre: mismo ? texto(f[cCorto]) : completo, nombreCompleto: completo, aguinaldo, adeudos: cD >= 0 ? numero(f[cD]) || 0 : 0, transferencia: cT >= 0 ? numero(f[cT]) || 0 : 0,
+        pendiente: f.some((v, c) => c > cA && c <= fin + 6 && /PENDIENTE/.test(plano(v))), renglon: q + 1 });
+    }
+    const corrimientos = new Map(); for (const x of sale) for (const [ren, n] of enLaBitacora) if (plano(n) === plano(x.nombre)) corrimientos.set(x.renglon - ren, (corrimientos.get(x.renglon - ren) || 0) + 1);
+    const top = [...corrimientos.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (top && top[1] * 2 > sale.length) { const usados = new Set(sale.map(x => plano(x.nombre))), conocidos = new Set([...enLaBitacora.values()].map(plano));
+      for (const x of sale) { const n = enLaBitacora.get(x.renglon - top[0]); if (n && !conocidos.has(plano(x.nombre)) && !usados.has(plano(n))) { usados.add(plano(n)); x.nombre = n; } } }
+    return sale;
+  }
+  return [];
+}
+
 export function leerBitacoraNomina(filas = [], nombreDeHoja = "", { hoy = null } = {}) {
   // El renglón de los días y, abajo, «Empleado | T1 | PARC | T2 | PARC | T3 | PARC | LATE» por cada día.
   let rDias = -1, dias = [];
@@ -75,11 +127,11 @@ export function leerBitacoraNomina(filas = [], nombreDeHoja = "", { hoy = null }
   const col = (re) => enc.findIndex((v, c) => c >= finDeDias && re.test(v));
   const cFinal = col(/^FINAL$/), cDisp = col(/^DISPERSION$/), cAbono = col(/^PRESTAMOS$/), cDebe = col(/^PRESTAMOS A FIN/), cSueldo = col(/^SUELDO$/);
   const semana = semanaDeLaHoja(nombreDeHoja);
-  const registros = [], pagos = [], prestamos = [], sinLeer = new Map(); let personas = 0, conDias = 0;
+  const registros = [], pagos = [], prestamos = [], sinLeer = new Map(), nombres = new Map(); let personas = 0, conDias = 0;
   for (let r = rDias + 2; r < filas.length; r++) {
     const f = filas[r] || [], nombre = texto(f[colNombre]);
     if (!nombre || numero(nombre) !== null) { if (personas) break; continue; }
-    personas++;
+    personas++; nombres.set(r + 1, nombre);
     let escritos = 0;
     for (const { d, cortes } of columnas) {
       const hechos = cortes.map(k => ({ corte: k.corte, a: plano(f[k.c]), l: k.lugar >= 0 ? texto(f[k.lugar]) : "" })).filter(x => x.a);
@@ -130,7 +182,7 @@ export function leerBitacoraNomina(filas = [], nombreDeHoja = "", { hoy = null }
   }
   // La hoja de una semana que todavía no acaba (ya con las vacaciones puestas): no se lee todavía. Una semana que ya pasó
   // y casi no trae días escritos SÍ se lee: lo pagado cuenta, sin día ni parcela, y se dice.
-  if (hoy && semana ? semana.hasta > hoy : conDias * 2 < personas) return { semana, junto: true, bitacora: true, sinLlenar: true, registros: [], descartadas: [], sinActividad: 0, cultivoConError: 0, referencias: [], pagos: [], caja: [], prestamos: [], prestamosDados: [] };
-  return { semana, conCultivo: false, junto: true, bitacora: true, registros, descartadas: [], sinActividad: 0, cultivoConError: 0, referencias: [], pagos, caja: [], prestamos, prestamosDados: [],
+  if (hoy && semana ? semana.hasta > hoy : conDias * 2 < personas) return { semana, junto: true, bitacora: true, sinLlenar: true, registros: [], descartadas: [], sinActividad: 0, cultivoConError: 0, referencias: [], pagos: [], caja: [], prestamos: [], prestamosDados: [], aguinaldo: [] };
+  return { semana, conCultivo: false, junto: true, bitacora: true, registros, descartadas: [], sinActividad: 0, cultivoConError: 0, referencias: [], pagos, caja: cajaDeLaHoja(filas), prestamos, prestamosDados: [], aguinaldo: aguinaldoDeLaTabla(filas, nombres),
     ...(conDias * 2 < personas ? { casiSinDias: true } : {}), sinLeer: [...sinLeer].map(([clave, veces]) => ({ clave, veces })).sort((a, b) => b.veces - a.veces) };
 }

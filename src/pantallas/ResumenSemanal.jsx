@@ -1,9 +1,10 @@
 // La pantalla «ResumenSemanal» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { registrosVivos } from "../calculos.js";
+import { cosechadoEntre } from "../porCiclo.js";
+import { esSoloConsumo } from "../movimientos.js";
 import { useMemo } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDinero, sumarDias, delRancho, estaCritico, periodoCorto } from "../calculos";
+import { fmt, sumarDinero, sumarDias, delRancho, estaCritico, periodoCorto } from "../calculos";
 import { costoDe, ingresosDe, vendidoDe, gastadoDe, dineroDe, today, GraficaBarras, useCiclosDelRancho } from "../piezas.jsx";
 
 // Barras dobles por categoría (ej. ingresos vs egresos por mes).
@@ -13,7 +14,7 @@ function GraficaBarrasPar({ items, leyendaA = "A", leyendaB = "B", colorA = "var
   const max = Math.max(...filas.map(x => Math.max(x.a || 0, x.b || 0)));
   return (
     <div>
-      <div className="flex-b text-xs" style={{ marginBottom: 8 }}>
+      <div className="text-xs" style={{ marginBottom: 8, display: "flex", flexWrap: "wrap", gap: "2px 14px" }}>
         <span><span style={{ display: "inline-block", width: 9, height: 9, borderRadius: 3, background: colorA, marginRight: 5 }} />{leyendaA}</span>
         <span><span style={{ display: "inline-block", width: 9, height: 9, borderRadius: 3, background: colorB, marginRight: 5 }} />{leyendaB}</span>
       </div>
@@ -51,7 +52,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
   // Las actividades que de verdad cuentan (con la mano de obra del checador, las cuadrillas y el almacén) y la cuenta del
   // cierre de mes (`costoDe`): antes se sumaban las compras para el almacén como gasto y otra vez al usarse.
   // También el trabajo de El día y del checador (antes se quitaba de esta lista y la semana salía sin trabajo, 23 dic).
-  const actsSem = (data.actividadesContables || data.actividades || []).filter(a => enSemana(a.fecha) && (!a._deEventos || Number(a.costoMO) > 0));   // lo que sólo es un consumo del almacén no es trabajo
+  const actsSem = (data.actividadesContables || data.actividades || []).filter(a => enSemana(a.fecha) && !esSoloConsumo(a));
   const semana = useMemo(() => costoDe(data, { desde: hace7, hasta: hoyStr }), [data, hace7, hoyStr]);
   const ingSem = delRancho(vendidoDe(data)).filter(g => enSemana(g.fecha));
   const ingresosSemana = ingresosDe(data, hace7, hoyStr);
@@ -59,9 +60,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
   // El dinero que cambió de mano esos días (el mismo flujo de Finanzas): pagar la raya no es otro costo, pero el dinero salió.
   const movido = useMemo(() => { const l = dineroDe(data).movs.filter(m => m.fecha >= hace7 && m.fecha <= hoyStr), S = (f) => sumarDinero(l.filter(f).map(m => m.monto)); return { entro: S(m => m.lado === "entra"), salio: S(m => m.lado === "sale"), nomina: S(m => m.lado === "sale" && m.grupo === "nomina") }; }, [data, hace7, hoyStr]);
 
-  // Cosecha de la semana
-  let cosechaSemana = 0;
-  (data.cosechas || []).forEach(c => registrosVivos(c).forEach(r => { if (enSemana(r.fecha)) cosechaSemana += parseFloat(r.cantidad) || 0; }));
+  const cosecha = cosechadoEntre(data, hace7, hoyStr);
 
   // Pendientes que requieren atención
   const incPend = (data.incidencias || []).filter(i => i.estado === "pendiente").length;
@@ -94,7 +93,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
         </div>
         <div className="stat-row">
           <div className="stat-card"><div className="stat-label">Actividades</div><div className="stat-val" style={{ fontSize: 20 }}>{actsSem.length}</div></div>
-          <div className="stat-card"><div className="stat-label">Cosechado</div><div className="stat-val" style={{ fontSize: 16 }}>{fmtN(cosechaSemana)}</div></div>
+          <div className="stat-card"><div className="stat-label">Cosechado</div><div className="stat-val" style={{ fontSize: 16 }}>{cosecha.dice}</div>{cosecha.de && <div className="stat-sub">{cosecha.de}</div>}</div>
         </div>
 
         {(incPend > 0 || comprasPend > 0 || stockBajo > 0 || tareasPend > 0) && (
@@ -161,10 +160,6 @@ function ResumenSemanal({ incrustado, data, onClose }) {
             </div>
           );
         })()}
-
-        <div className="card" style={{ background: "rgba(228,178,63,.04)", border: "1px solid rgba(228,178,63,.15)" }}>
-          <div className="text-xs text-muted">Este resumen cubre los últimos 7 días. Para el resultado de toda una temporada, usa el módulo Temporadas.</div>
-        </div>
       </div>
     </div>
   );

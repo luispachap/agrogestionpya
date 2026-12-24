@@ -104,7 +104,7 @@ function Calendario({ eventos, hoy, mes, setMes, diaSel, setDiaSel }) {
     {sel && <div style={{ marginTop: 10, borderTop: "1px solid var(--border)", paddingTop: 8 }} aria-label="El día escogido">
       <b className="text-sm">{diaConNombre(sel.fecha)}</b>
       {sel.real && (sel.real.deExcel ? <div className="text-sm">Vendido {fmt(sel.real.ventas)} (del libro de Excel de ese mes).</div>
-        : <div className="text-sm">Vendido {fmt(sel.real.ventas)} en {sel.real.tickets} {sel.real.tickets === 1 ? "ticket" : "tickets"}{sel.real.deAntes ? " (del programa anterior)" : ""}.</div>)}
+        : <div className="text-sm">Vendido {fmt(sel.real.ventas)}{sel.real.tickets != null ? ` en ${sel.real.tickets} ${sel.real.tickets === 1 ? "ticket" : "tickets"}` : ""}{sel.real.deAntes ? ` (del programa anterior${sel.real.parcial ? ", hasta la hora en que se sacó el respaldo" : ""})` : ""}.</div>)}
       {detalle && (detalle.hay ? <>
         <div className="text-sm">Pronóstico {fmt(detalle.ventas)}: entre {fmt(detalle.minimo)} y {fmt(detalle.maximo)}{detalle.tickets != null ? `, unos ${detalle.tickets} tickets` : ""}.</div>
         <div className="text-xs text-muted">Sale de {detalle.base} {diasDe(sel.fecha)} anteriores. Es un promedio, no una meta.</div>

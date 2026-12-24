@@ -337,10 +337,17 @@ export function tramosDeTrabajo(eventos, { desde, hasta, hoy, ahora } = {}) {
     t.causa = a.datos.causa; t.nota = a.datos.nota; t.evAclaracion = a.id;
     if (a.datos.causa === "trabajo_no_registrado") { t.parcelaId = a.datos.parcelaId; t.actividad = a.datos.actividad; t.aclarado = true; }
   }
-  // Asignados que nunca checaron ese día.
-  for (const e of vigentes(eventos)) {
-    if (e.tipo !== TIPO_ASIGNACION || (desde && e.fecha < desde) || (hasta && e.fecha > hasta)) continue;
-    for (const id of e.datos.trabajadorIds) if (!conPresencia.has(`${id}|${e.fecha}`)) avisos.push({ clase: "asignado_sin_checar", trabajadorId: id, fecha: e.fecha, ev: e.id, dice: "Se le mandó a una parcela pero no checó entrada ese día: no cuenta horas." });
+  // Asignados que nunca checaron ese día: UNA vez por persona y día (con cuatro celdas pintadas salía cuatro veces), y no de quien
+  // se pintó por error y se borró (23 dic).
+  const dicho = new Set(), celda = (e, id) => `${e.fecha}|${id}|${e.datos.corte}`, ultima = new Map(), despues = (a, b) => (String(a.capturado || "").localeCompare(String(b.capturado || "")) || String(a.id).localeCompare(String(b.id))) > 0;
+  const deEsasFechas = vigentes(eventos).filter(e => (e.tipo === TIPO_ASIGNACION || (e.tipo === TIPO_FIN && e.datos.borra)) && !(desde && e.fecha < desde) && !(hasta && e.fecha > hasta));
+  for (const e of deEsasFechas) if (e.datos.corte) for (const id of e.datos.trabajadorIds || []) { const k = celda(e, id), ya = ultima.get(k); if (!ya || despues(e, ya)) ultima.set(k, e); }
+  for (const e of deEsasFechas) {
+    if (e.tipo !== TIPO_ASIGNACION) continue;
+    for (const id of e.datos.trabajadorIds) {
+      const k = `${id}|${e.fecha}`; if (conPresencia.has(k) || dicho.has(k) || (e.datos.corte && ultima.get(celda(e, id)) !== e)) continue;
+      dicho.add(k); avisos.push({ clase: "asignado_sin_checar", trabajadorId: id, fecha: e.fecha, ev: e.id, dice: "Tiene trabajo puesto pero no su entrada: su tiempo y su pago de ese día todavía no cuentan." });
+    }
   }
   return { tramos, avisos };
 }

@@ -17,7 +17,7 @@ import { dineroQueSeMovio, datosDelDinero } from "./dineroMovido.js";
 import { fmt, fmtN, sumarDias, diaConNombre, diaDeLaSemana, estaCancelado, sumarDinero, saldoCredito } from "./calculos.js";
 import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
 import { salidasDe, rendimientoPorBascula } from "./salidas.js";
-import { hoyEnElRancho } from "./hoy.js";
+import { hoyEnElRancho, decirDeLaGente } from "./hoy.js";
 import { resumenDelPeriodo, ATRASO_DIAS } from "./climaHistorico.js";
 
 const sinAcentos = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -198,10 +198,10 @@ C.hoy = {
   nombre: "Lo que se ha registrado hoy", pantallas: ["eldia", "operacion", "resumen"], irA: "eldia", ejemplo: "¿Qué se ha hecho hoy?",
   entiende: (n) => /\bhoy\b/.test(n) && /\b(que se hizo|que se ha hecho|que hicieron|quien vino|quienes vinieron|cuantos vinieron|como va|como vamos|que paso|que hay)\b/.test(n),
   responde: ({ data, hoy, ahora, rolPuede }) => {
-    const h = hoyEnElRancho({ eventos: data.eventos || [], trabajadores: data.trabajadores || [], encargados: data.encargados || [], actividades: data.actividadesContables || data.actividades || [], parcelas: data.parcelas || [], egresos: data.egresosContables || data.egresos || [], ingresos: data.ingresosContables || data.ingresos || [], movido: dineroQueSeMovio(datosDelDinero(data, hoy)).movs, incidencias: data.incidencias || [], aplicaciones: data.aplicaciones || [], hoy, ahora });
+    const h = hoyEnElRancho({ eventos: data.eventos || [], trabajadores: data.trabajadores || [], encargados: data.encargados || [], actividades: data.actividadesContables || data.actividades || [], asistencia: data.asistencia || [], parcelas: data.parcelas || [], egresos: data.egresosContables || data.egresos || [], ingresos: data.ingresosContables || data.ingresos || [], movido: dineroQueSeMovio(datosDelDinero(data, hoy)).movs, incidencias: data.incidencias || [], aplicaciones: data.aplicaciones || [], hoy, ahora });
     const dinero = rolPuede("contabilidad");
     if (!h.hayAlgo && !(dinero && (h.gastos.cuantos || h.ventas.cuantos || h.pagos.cuantos))) return { sinDatos: true, texto: "Hoy no hay nada registrado todavía: nadie ha checado, ni hay trabajo ni aplicaciones capturadas. Eso no quiere decir que nadie vino." };
-    const g = h.gente, lineas = [`Gente: ${g.checaron} checaron (${g.adentro} siguen adentro, ${g.salieron} ya salieron)${g.sinChecarConActividad ? `; ${g.sinChecarConActividad} con trabajo registrado sin checar` : ""}${g.sinRegistro ? `; ${g.sinRegistro} sin registro de entrada` : ""}.`];
+    const g = h.gente, lineas = [`Gente: hay registro de ${g.conAlgo} de ${g.total}; ${decirDeLaGente(g).join("; ")}.`];
     if (h.trabajos.length) lineas.push("Trabajo registrado:", ...h.trabajos.slice(0, 6).map(t => `· ${t.actividad} en ${t.parcela}: ${t.personas} persona${t.personas === 1 ? "" : "s"}`));
     else lineas.push("Trabajo: nada registrado todavía.");
     if (h.aplicaciones.length) lineas.push(`Aplicaciones: ${h.aplicaciones.map(a => `${a.parcela}${a.productos.length ? ` (${a.productos.join(", ")})` : ""}`).join("; ")}.`);
