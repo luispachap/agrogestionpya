@@ -1,10 +1,9 @@
 // La pantalla «AlDia» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { useMemo, useState } from "react";
-import { alcanzaPara, loQueHayQuePagar, rutinasDelRancho, contraElAnoPasado } from "../vigilancia.js";
-import { mesLocal, nombreDelProveedor } from "../calculos";
-import { normalizarNombre, today, costoDe, ingresosDe, empiezanLosRegistros, calcProyeccionSemanal } from "../piezas.jsx";
-import { aguinaldoEn } from "../partes/aguinaldo.jsx";
+import { alcanzaPara, rutinasDelRancho, contraElAnoPasado, mismosDias } from "../vigilancia.js";
+import { normalizarNombre, today, costoDe, ingresosDe, empiezanLosRegistros } from "../piezas.jsx";
+import { loDeEstaSemana } from "../partes/aguinaldo.jsx";
 
 /* ════════════ QUE EL DUEÑO SE ENTERE A TIEMPO ════════════ */
 /* Tres cosas que salen de para qué existe este sistema: control interno en un
@@ -17,7 +16,7 @@ function AlDia({ data, onClose }) {
   const [tab, setTab] = useState("alcanza");
   // Lo que la app ya sabe que se debe entra solo (la raya de la semana, el aguinaldo dicho, las deudas que se vencen). Se puede
   // quitar o cambiar.
-  const [compromisos, setCompromisos] = useState(() => loQueHayQuePagar({ raya: calcProyeccionSemanal(data), eventos: data.eventos || [], aguinaldo: aguinaldoEn(data, today()), creditos: data.creditos || [], nombreDe: (c) => nombreDelProveedor(c, data.proveedores) }));
+  const [compromisos, setCompromisos] = useState(() => loDeEstaSemana(data));
 
   // Las bolsas con su saldo: de los estados de cuenta confiables sale el
   // saldo del banco, con SU FECHA DE CORTE — de ahí, y sólo de ahí.
@@ -50,9 +49,8 @@ function AlDia({ data, onClose }) {
   // Contra el mismo mes del año pasado, TODO lo que costó el rancho (la cuenta del cierre: con la nómina, el almacén, las
   // máquinas) y todo lo que se vendió. Antes sólo comparaba los gastos capturados a mano y decía «$0» con la raya pagada.
   const { compGasto, compIngreso } = useMemo(() => {
-    const mesAct = mesLocal(), mesAtras = `${+mesAct.slice(0, 4) - 1}${mesAct.slice(4)}`, desdeCuando = empiezanLosRegistros(data);
-    const deLosDos = (cuenta) => [mesAtras, mesAct].map(m => ({ fecha: `${m}-01`, monto: cuenta(m) })).filter(x => x.monto !== 0);
-    return { compGasto: contraElAnoPasado({ movimientos: deLosDos(m => costoDe(data, { mes: m }).rancho), desdeCuando }), compIngreso: contraElAnoPasado({ movimientos: deLosDos(m => ingresosDe(data, `${m}-01`, `${m}-31`)), desdeCuando }) };
+    const { antes, ahora, dia } = mismosDias(today()), desdeCuando = empiezanLosRegistros(data), deLosDos = (cuenta) => [antes, ahora].map(t => ({ fecha: t.desde, monto: cuenta(t) })).filter(x => x.monto !== 0);
+    return { compGasto: contraElAnoPasado({ movimientos: deLosDos(t => costoDe(data, t).rancho), desdeCuando, dia }), compIngreso: contraElAnoPasado({ movimientos: deLosDos(t => ingresosDe(data, t.desde, t.hasta)), desdeCuando, dia }) };
   }, [data]);
 
   const colorRespuesta = { alcanza: "var(--safe)", falta: "var(--red)", "no sé tu saldo": "var(--gold)" };
@@ -141,7 +139,7 @@ function AlDia({ data, onClose }) {
       {tab === "ano" && (
         <div className="section-pad">
           <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
-            Se compara <b>agosto contra agosto</b>, no contra julio. Un rancho es estacional:
+            Se compara <b>agosto contra agosto</b>, no contra julio, y los mismos días: lo que va del mes contra lo que iba el año pasado. Un rancho es estacional:
             comparar contra el mes pasado produce alarmas falsas, y las alarmas falsas enseñan
             a ignorar las alarmas. Es la misma cuenta del cierre de mes: con la nómina, no sólo los gastos capturados.
           </div>

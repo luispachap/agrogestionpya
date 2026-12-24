@@ -2,6 +2,7 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar } from "../avisar.js";
 import { unico } from "../calculos.js";
+import { cultivoDeLaCosecha } from "../ciclos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, fechaCorta, sumarDinero, saldoCredito, cubetaVencimiento, CUBETAS_VENCIMIENTO, estaCancelado, vivos, esDelProveedor, nombreDelProveedor } from "../calculos";
@@ -211,11 +212,10 @@ function CreditoDetalle({ data, cr, add, upd, del, cancelar, reactivar, onClose 
 
     // Un pago en especie cuenta como una venta: genera un ingreso registrado
     if (abForm.tipo === "especie") {
-      const p = data.parcelas.find(x => x.id === abForm.parcelaId);
       add("ingresos", {
         id: `ing${unico()}`, fecha: abForm.fecha,
         concepto: `Pago en especie a ${suNombre || "acreedor"} — ${abForm.cultivo || "cosecha"}`,
-        categoria: "venta_cosecha", parcelaId: abForm.parcelaId || "", cultivo: p?.cultivo || abForm.cultivo,
+        categoria: "venta_cosecha", parcelaId: abForm.parcelaId || "", cultivo: abForm.cultivo || cultivoDeLaCosecha(data, abForm.parcelaId, abForm.fecha),
         monto, cantidad: parseFloat(abForm.cantidad) || 0, unidad: abForm.unidad,
         cliente: suNombre || "Acreedor", metodo: "especie", origenCredito: cr.id, abonoId,
       });

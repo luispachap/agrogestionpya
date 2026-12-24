@@ -247,3 +247,12 @@ import { loQueHayQuePagar } from "./vigilancia.js";
 test("lo_que_se_paga_con_cosecha_no_se_pide_como_dinero_para_el_sabado", () => {
   const cr = (id, formaPago) => ({ id, concepto: id, monto: 100, vencimiento: "2026-12-26", formaPago, abonos: [], estado: "activo" }), l = loQueHayQuePagar({ raya: { desde: "2026-12-21", hasta: "2026-12-26" }, creditos: [cr("adelanto", "cosecha"), cr("fertilizante", "dinero")] }); assert.deepEqual(l.filter(x => x.de === "deuda").map(x => x.id), ["fertilizante"]);
 });
+
+// 24 dic: ¿Alcanza? comparaba lo que va del mes contra el mes ENTERO del año pasado: el día 5 siempre salía «abajo». ¿Cómo vamos? ya comparaba los mismos días.
+import { mismosDias } from "./vigilancia.js";
+test("el_mes_en_curso_se_compara_contra_los_mismos_dias_del_ano_pasado", () => {
+  assert.deepEqual(mismosDias("2026-12-24"), { mes: "2026-12", mesAtras: "2025-12", dia: 24, ahora: { desde: "2026-12-01", hasta: "2026-12-24" }, antes: { desde: "2025-12-01", hasta: "2025-12-24" } });
+  assert.deepEqual(mismosDias("2028-02-29").antes, { desde: "2027-02-01", hasta: "2027-02-28" }, "el 29 de febrero no existió el año de antes");
+  const c = (mas) => contraElAnoPasado({ movimientos: [{ fecha: "2025-12-01", monto: 100 }, { fecha: "2026-12-01", monto: 150 }], mes: "2026-12", ...mas }).dice;
+  assert.equal(c({ dia: 24 }), "Del 1 al 24 de diciembre de 2026: $150 contra $100 de los mismos días del año pasado — arriba $50 (50%)."); assert.match(c({}), /^Diciembre de 2026: \$150 contra \$100 del mismo mes del año pasado/);
+});

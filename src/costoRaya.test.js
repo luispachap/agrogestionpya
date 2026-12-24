@@ -276,3 +276,12 @@ test("la_misma_actividad_en_la_misma_parcela_esas_semanas_da_el_cultivo_y_lo_ile
   const u = r.actividades.find(a => a.trabajadorNombre === "PERSONA DOS");
   assert.equal(u.tipo, "Riego"); assert.equal(u.parcelaId, "p3"); assert.match(u._deRaya.leidoComo, /lo que más se hizo esa semana/);
 });
+
+// Los renglones que ya habían entrado perdieron el número al leerse, pero la celda completa se guardó: se vuelve a leer de ahí, sin subir otra vez el archivo.
+test("lo_que_la_raya_escribio_en_naranjo_2_se_carga_a_naranjo_2_tambien_en_lo_que_ya_habia_entrado", () => {
+  const par = [{ id: "n1", nombre: "Naranjo 1" }, { id: "n2", nombre: "Naranjo 2" }], lig = new Map([["NARANJO", { clave: "NARANJO", tipo: "grupo", parcelaIds: ["n1", "n2"] }], ["NARANJO1", { clave: "NARANJO1", tipo: "parcela", parcelaId: "n1" }], ["NARANJO2", { clave: "NARANJO2", tipo: "parcela", parcelaId: "n2" }]]);
+  const viejo = (renglon, fecha, celda, cultivoEscrito) => dia(renglon, fecha, celda, { claves: ["A17", "NARANJO"], escrito: { actividad: celda, ubicacion: "NARANJO" }, cultivoEscrito });
+  const h = [pago(5, 1000), viejo(5, "2026-01-05", "A17 NARANJO 2TM", "2TM"), viejo(5, "2026-01-06", "A17 NARANJO2 T/M", "T/M"), viejo(5, "2026-01-07", "A17 NARA 1 CHILES", "CHILES"), viejo(5, "2026-01-08", "A17 NARANJO CHILES", "CHILES"), viejo(5, "2026-01-09", "A17 NARANJO 10X350 CHILES", "10X350 CHILES")], r = costoDeLaRaya({ historico: h, catalogo: cat, ligas: lig, parcelas: par });
+  assert.deepEqual(r.actividades.map(a => [a.fecha.slice(8), a.parcelaId]), [["05", "n2"], ["06", "n2"], ["07", "n1"], ["08", "n1"], ["09", "n1"]]); assert.equal(sumarDinero(r.actividades.map(a => a.costoTotal)), 1000, "el total del rancho no cambia");
+  assert.deepEqual(r.actividades.slice(0, 2).map(a => a._deRaya.lugar), ["NARANJO2", "NARANJO2"]);
+});

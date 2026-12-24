@@ -2,6 +2,7 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { unico, idDeCosecha, cancelarRegistroDeCosecha } from "../calculos.js";
+import { cultivoDeLaCosecha } from "../ciclos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos";
@@ -91,8 +92,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
     if (cos) {
       upd("cosechas", { ...cos, ajustes: [...(cos.ajustes || []), ajuste] });
     } else {
-      const p = data.parcelas.find(x => x.id === parcelaId);
-      add("cosechas", { id: idDeCosecha(parcelaId), parcelaId, cultivo: p?.cultivo || "", unidad: "kg", registros: [], ajustes: [ajuste], notas: "" });
+      add("cosechas", { id: idDeCosecha(parcelaId), parcelaId, cultivo: cultivoDeLaCosecha(data, parcelaId, today()), unidad: "kg", registros: [], ajustes: [ajuste], notas: "" });
     }
     setAjForm(FA0); setShowAjuste(false);
   };
@@ -120,7 +120,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
     const uso = { id: `us${unico()}`, fecha: today(), cantidad: cant, nota: semForm.nota || "Apartado para siembra" };
     upd("cosechas", { ...cos, usosSemilla: [...(cos.usosSemilla || []), uso] });
     // Crear o sumar a un insumo tipo semilla en el inventario
-    const nombreSemilla = `Semilla de ${r.p?.cultivo || "cosecha"}`;
+    const nombreSemilla = `Semilla de ${cultivoDeLaCosecha(data, parcelaId, today()) || "cosecha"}`;
     const insExist = data.inventario.find(i => i.cat === "semilla" && i.nombre === nombreSemilla && i.origenCosecha);
     const costoUnit = r.costoPorUnidad || 0;
     if (insExist) {
@@ -145,7 +145,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
     const transporte = parseFloat(envForm.transporte) || 0;
     add("envios_bodega", {
       id: `env${unico()}`, fecha: today(), parcelaId,
-      cultivo: r.p?.cultivo || "", cantidad: cant, unidad: r.unidad,
+      cultivo: cultivoDeLaCosecha(data, parcelaId, today()), cantidad: cant, unidad: r.unidad,
       costoUnitario: costoUnit, costoTotal: costoUnit * cant + transporte,
       transporte, nota: envForm.nota,
       registradoPor: { rol: session.role, id: session.id, nombre: session.nombre },

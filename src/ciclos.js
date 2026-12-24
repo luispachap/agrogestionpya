@@ -21,7 +21,7 @@
 //    parcela; el general de bodega y lo que no tiene parcela van aparte.
 //    Nada de eso se reparte para que «cuadre».
 // ============================================================
-import { sumarDias, unico } from "./calculos.js";
+import { sumarDias, unico, EN_DESCANSO } from "./calculos.js";
 
 const LEJOS = "2999-12-31";
 export function rangoDeSiembra(s) { return { ini: s.fechaSiembra || "0000-01-01", fin: s.fechaCosechaReal || s.fechaCosechaEstimada || LEJOS }; }
@@ -34,6 +34,16 @@ export function siembrasEn(siembras = [], parcelaId, fecha) {
 export function cultivoEn(siembras, parcelaId, fecha) {
   const en = siembrasEn(siembras, parcelaId, fecha), cultivos = [...new Set(en.map(s => s.cultivoNombre || "").filter(Boolean))];
   return { estado: en.length === 0 ? "sin_ciclo" : cultivos.length > 1 ? "varios" : "uno", cultivo: cultivos.length === 1 ? cultivos[0] : null, cultivos, siembras: en };
+}
+// DE QUÉ CULTIVO ES LO QUE SALIÓ DE ESA PARCELA (una venta, una cosecha, un envío): el que tenía ese día en el Calendario —si había dos, el que
+// ya estaba—; si ya había terminado, el último de ahí (hasta 90 días, la cola de la cosecha); si no, el anotado en la parcela. Nunca
+// «En descanso», que no es un cultivo: así se guardaba la venta del chile de una parcela que ya descansa (24 dic). Si no se sabe, vacío.
+export const COLA_DE_COSECHA_DIAS = 90;
+export function cultivoDeLaCosecha({ siembras = [], parcelas = [] } = {}, parcelaId, fecha) {
+  if (!parcelaId) return "";
+  const en = siembrasEn(siembras, parcelaId, fecha).filter(s => s.cultivoNombre).sort((a, b) => rangoDeSiembra(a).ini.localeCompare(rangoDeSiembra(b).ini))[0]; if (en) return en.cultivoNombre;
+  const fue = !fecha ? null : siembras.filter(s => s.parcelaId === parcelaId && cuenta(s) && s.cultivoNombre && rangoDeSiembra(s).fin < fecha && sumarDias(rangoDeSiembra(s).fin, COLA_DE_COSECHA_DIAS) >= fecha).sort((a, b) => rangoDeSiembra(b).fin.localeCompare(rangoDeSiembra(a).fin))[0]; if (fue) return fue.cultivoNombre;
+  const anotado = parcelas.find(p => p.id === parcelaId)?.cultivo || ""; return anotado === EN_DESCANSO ? "" : anotado;
 }
 // A qué ciclos se les carga algo de una parcela en una fecha, y qué parte a cada uno. Las partes suman 1 (o no hay ninguna).
 export function partesDe({ parcelaId, fecha, siembraId = null }, siembras = []) {

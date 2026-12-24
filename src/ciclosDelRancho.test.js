@@ -154,3 +154,10 @@ test("lo_vendido_de_un_cultivo_sin_costos_registrados_tambien_es_de_su_ciclo_y_n
   assert.deepEqual(r.ciclos.map(x => [x.nombre, x.costo, x.ingresos]), [["Chile 2026", 0, 90], ["Chile 2025", 0, 7], [r.ciclos.find(x => x.cultivo === "Frijol").nombre, 40, 5]], "lo de febrero es de la cosecha del año pasado");
   assert.deepEqual([r.sinCultivo.ingresos, r.ingresos, r.cuadra], [3, 105, true], "lo que de veras no dice de qué es se queda aparte");
 });
+
+test("lo_que_se_guardo_como_vendido_de_en_descanso_se_va_al_ultimo_cultivo_de_esa_parcela", () => {
+  assert.equal(nombreDelCultivo("En descanso"), "");
+  const s = [{ id: "s1", parcelaId: "p1", cultivoNombre: "Chile mirasol", fechaSiembra: "2026-04-01", fechaCosechaReal: "2026-10-30", estado: "cosechada" }];
+  const r = ciclosDelRancho(registrosDe({ actividadesContables: [act("a", "2026-04-02", "Plantar", 100, { parcelaId: "p1" })], ingresos: [{ id: "v", fecha: "2026-11-20", monto: 900, parcelaId: "p1", cultivo: "En descanso", concepto: "Venta" }] }), { siembras: s });
+  assert.deepEqual(r.ciclos.map(c => [c.cultivo, c.costo, c.ingresos]), [["Chile", 100, 900]]);
+});

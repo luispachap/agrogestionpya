@@ -20,16 +20,16 @@
 //     Una venta es de la temporada que estaba ese día o, si ya terminó, de la última que empezó antes.
 // Sólo AGRUPA lo que ya se cuenta: no escribe nada, no cambia importes, cierres ni parcelas.
 import { recordar } from "./recordar.js";
-import { sumarDinero, repartirDinero, delRancho } from "./calculos.js";
+import { EN_DESCANSO, sumarDinero, repartirDinero, delRancho } from "./calculos.js";
 import { estadoDeCompra } from "./compras.js";
 import { yaEsCosto } from "./resultado.js";
-import { siembrasEn, rangoDeSiembra } from "./ciclos.js";
+import { siembrasEn, rangoDeSiembra, COLA_DE_COSECHA_DIAS } from "./ciclos.js";
 import { naceDeLaRaya } from "./siembras.js";
 import { cicloDelAjo, momentoDe, MOMENTOS } from "./cicloAgricola.js";
 import { cultivoConCatalogo, nombreDeCultivo } from "./costoRaya.js";
 import { cultivoParecido } from "./textoDeRaya.js";
 
-export const SEPARACION_DIAS = 60, PREPARACION_DIAS = 150, COLA_DE_COSECHA_DIAS = 90;
+export const SEPARACION_DIAS = 60, PREPARACION_DIAS = 150;
 // Cómo se llama cada momento en la tarjeta de ciclos: aquí la preparación es de semilla Y de tierras.
 export const MOMENTOS_DEL_CICLO = { preparacion: "Preparación (semilla y tierras)", cultivo: "En el campo", cosecha: "Cosecha", postcosecha: "Postcosecha" };
 export { MOMENTOS };
@@ -40,7 +40,7 @@ const esDeCosecha = (m) => m === "cosecha" || m === "postcosecha";
 
 // El nombre de un cultivo, el mismo se escriba como se escriba («AJOS», «Ajo morado», «PAJ» son Ajo).
 export function nombreDelCultivo(t) {
-  const x = String(t || "").trim(); if (!x || x === "__general__") return "";
+  const x = String(t || "").trim(); if (!x || x === "__general__" || x === EN_DESCANSO) return "";
   if (/^p?ajo|^paj$/.test(plano(x).replace(/\s+/g, ""))) return "Ajo";
   return nombreDeCultivo(x) || x;
 }

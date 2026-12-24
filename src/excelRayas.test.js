@@ -2,7 +2,7 @@
 // (Datos inventados con la FORMA del archivo real; ningún nombre ni sueldo verdadero.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fechasDeSemana, separarCodigo, leerCatalogos, leerRayaSemanal, periodoDelLibro } from "./excelRayas.js";
+import { fechasDeSemana, separarCodigo, separarCelda, leerCatalogos, leerRayaSemanal, periodoDelLibro } from "./excelRayas.js";
 import { proponer, confirmarIncorporacion, historicoDe, resumenDelHistorico } from "./importacion.js";
 import { catalogoDeClaves, referenciasDeClaves, sugerenciasDe, parecidasDe, aprenderClave, clavesPorPreguntar, relacionDeRenglon, compararConReferencias } from "./claves.js";
 
@@ -185,4 +185,11 @@ test("de_la_raya_de_2026_sale_lo_pagado_a_cada_quien_la_caja_y_los_prestamos_tal
   // Una palabra escrita una sílaba por día es una sola palabra; y con un día por columna, la celda de junto es otro día.
   const una = [...S26.slice(0, 4).map(f => f.slice()), [3, "PERSONA CUATRO", "", "IN", "", "CA", "", "PA", "", "SI", "", "TA", "", "DO", "", 900]];
   assert.deepEqual(leerRayaSemanal(una).registros.map(r => r.observacion), Array(6).fill("INCAPASITADO"), "tal cual se escribió");
+});
+
+// 24 dic, buscando cuentas que no coincidieran: la raya decía NARANJO 2 y la app le quitaba el número. Todo lo de Naranjo 2 se le cargaba a Naranjo 1.
+test("un_lugar_con_numero_se_lee_con_su_numero_como_se_haya_escrito", () => {
+  const lee = (c) => { const x = separarCelda(c); return [x.actividad, x.lugar, x.resto]; };
+  for (const [celda, lugar, resto] of [["A17 NARANJO 2 T/M", "NARANJO2", "T/M"], ["A17 NARANJO2 T/M", "NARANJO2", "T/M"], ["A17 NARAN 2 T/M", "NARANJO2", "T/M"], ["A17 NARA 1 CHI", "NARANJO1", "CHI"], ["A17 NARANJO CHILES", "NARANJO", "CHILES"], ["A17 CARRETERA 2 AJOS", "CARRETERA2", "AJOS"], ["A17 CARRETERA AJOS", "CARRETERA", "AJOS"], ["A17 CARRE AJOS", "CARRETERA", "AJOS"], ["A17 CANAL FRIJOL", "CANAL", "FRIJOL"]]) assert.deepEqual(lee(celda), ["A17", lugar, resto], celda);
+  assert.equal(separarCelda("QUITA HILO NARANJO 2").lugar, "NARANJO2");
 });

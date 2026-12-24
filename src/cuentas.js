@@ -48,3 +48,11 @@ export const empiezanLosRegistros = (data) => [data.inicioDeCostos, ...[...(data
 // EL DINERO QUE CAMBIÓ DE MANO: la lista única. El flujo, Movimientos, conciliar el banco y ContPAQi salen de aquí.
 export const dineroDe = (data) => dineroQueSeMovio(datosDelDinero(data, today()));
 export const flujoDe = (data, periodo = {}) => flujoDeEfectivo(datosDelDinero(data, today()), periodo);
+
+// LAS CIFRAS DEL INICIO, todas del mismo periodo y con la misma cuenta del cierre. `directo` es sólo lo de las parcelas («costo directo de
+// campo»): la bodega y lo general van en los egresos. Antes era de toda la vida, con todo, junto a una utilidad del año (24 dic).
+export function cifrasDelInicio(data, { desde = "", hasta = "" } = {}) {
+  const de = { desde: desde || "2000-01-01", hasta: hasta || "2100-12-31" }, k = costoDe(data, de), ingresos = ingresosDe(data, de.desde, de.hasta);
+  return { ingresos, egresos: k.rancho, utilidad: sumarDinero(ingresos, -k.rancho), directo: k.directo,
+    trabajos: (data.actividadesContables || data.actividades || []).filter(a => a.parcelaId && a.fecha >= de.desde && a.fecha <= de.hasta).length };
+}

@@ -212,7 +212,9 @@ export function cuentasDeCuadrillas(partes, { desde, hasta } = {}) {
 }
 
 // ── Los pagos ──────────────────────────────────────────────────────────────
-export function registrarPago({ permitido, a, desde, hasta, monto, medio, recibe = "", comprobante = null, nota = "", corresponde = null, quien, cuando, fecha, azar }) {
+// `ademas`: esa semana ya venía pagada en la raya de Excel y esto es ADEMÁS de aquello (la diferencia). Sin la marca, el pago de la app y el
+// renglón de la raya son el mismo dinero (`entregasDeLaRaya`, dineroMovido.js).
+export function registrarPago({ permitido, a, desde, hasta, monto, medio, recibe = "", comprobante = null, nota = "", corresponde = null, ademas = false, quien, cuando, fecha, azar }) {
   const m = Number(monto);
   { const no = negado(quien, permitido, "Un pago lo registra un administrador."); if (no) return { ok: false, dice: no }; }
   if (!a?.id || !a?.tipo) return { ok: false, dice: "Falta decir a quién se le pagó." };
@@ -223,7 +225,7 @@ export function registrarPago({ permitido, a, desde, hasta, monto, medio, recibe
   const avisos = [];
   if (corresponde != null && m > corresponde + 0.004) avisos.push(`Se están entregando ${m} y de esa semana quedaban ${corresponde} pendientes. Se registra igual; revisa que no sea un pago doble.`);
   if (!comprobante) avisos.push("Quedó sin comprobante. Se puede pagar así, pero no hay con qué probar la entrega.");
-  return { ok: true, avisos, evento: nuevoEvento({ tipo: T_PAGO, cuando, fecha, quien, azar, datos: { a: { tipo: a.tipo, id: a.id, nombre: limpio(a.nombre) }, desde, hasta, monto: Math.round(m * 100) / 100, medio, recibe: limpio(recibe), ...(comprobante ? { comprobante } : {}), nota: limpio(nota) } }) };
+  return { ok: true, avisos, evento: nuevoEvento({ tipo: T_PAGO, cuando, fecha, quien, azar, datos: { a: { tipo: a.tipo, id: a.id, nombre: limpio(a.nombre) }, desde, hasta, monto: Math.round(m * 100) / 100, medio, recibe: limpio(recibe), ...(comprobante ? { comprobante } : {}), nota: limpio(nota), ...(ademas ? { ademas: true } : {}) } }) };
 }
 // Un mismo pago en partes: lo dispersado (por transferencia) y lo que se entrega en efectivo, en una sola captura. Cada
 // parte es su propio pago con su medio —el flujo y la conciliación del banco ven cada una donde sí pasó— y el aviso de

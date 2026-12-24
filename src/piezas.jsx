@@ -20,7 +20,7 @@ import { supabaseListo, LLAVES } from "./supabase";
 import { revisarAlta } from "./acceso.js";
 import { necesidadDeLaSemana } from "./pagos.js";
 import { estadoDeCompra, esParaAlmacen, seguimientoDeCompras } from "./compras.js";
-import { parteDe, cosechaPorTemporada } from "./ciclos.js";
+import { parteDe, cosechaPorTemporada, cultivoDeLaCosecha } from "./ciclos.js";
 import { ciclosDeParcela, cultivosDichos, nombreDelCultivo, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO, APARTADOS } from "./ciclosDelRancho.js";
 import { porCiclo, ciclosDe, reporteSiembra, nombreDeSiembra } from "./porCiclo.js";
 import { catalogoDeClaves } from "./claves.js";
@@ -31,6 +31,7 @@ import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
 import { fmt, fmtN, fechaCorta, sumarDinero, periodoCorto, fechaLocal, sumarDias, diasParaVencer, cubetaVencimiento, estaCancelado, delRancho, totalCosecha, idDeLote, conExistenciaDeLote } from "./calculos";
 import { loQueSeDebe } from "./deudas.js";
+import { pagadoConLaRaya } from "./dineroMovido.js";
 import { seguridadDeParcela } from "./lectura.js";
 import { esReferencia } from "./archivos.js";
 import { enlaceDeArchivo } from "./almacenArchivos.js";
@@ -300,13 +301,12 @@ export function reporteCosechaParcela(data, parcelaId) {
 export function registrarCosecha(data, add, upd, { parcelaId, cantidad, unidad, registradoPor, fecha, nota, actividadId, siembraId, variedadNombre }) {
   const cant = parseFloat(cantidad) || 0;
   if (cant <= 0) return;
-  const p = data.parcelas.find(x => x.id === parcelaId);
   const cosExist = (data.cosechas || []).find(c => c.parcelaId === parcelaId);
   const nuevoReg = { id: `cr${unico()}${Math.floor(Math.random() * 999)}`, fecha: fecha || today(), cantidad: cant, unidad, registradoPor, nota: nota || "", actividadId, siembraId: siembraId || "", variedadNombre: variedadNombre || "" };
   if (cosExist) {
     upd("cosechas", { ...cosExist, registros: [...(cosExist.registros || []), nuevoReg], unidad: cosExist.unidad || unidad });
   } else {
-    add("cosechas", { id: idDeCosecha(parcelaId), parcelaId, cultivo: p?.cultivo || "", unidad, registros: [nuevoReg], ajustes: [], notas: "" });
+    add("cosechas", { id: idDeCosecha(parcelaId), parcelaId, cultivo: cultivoDeLaCosecha(data, parcelaId, nuevoReg.fecha), unidad, registros: [nuevoReg], ajustes: [], notas: "" });
   }
 }
 
@@ -1401,7 +1401,9 @@ export function calcProyeccionSemanal(data) {
   // Compras pendientes aprobadas
   const comprasPendientes = (data.compras || []).filter(c => c.estado === "pendiente").length;
   const total = n.total;
-  return { rayasSemana, sueldoEncargados, deudaProveedores, comprasPendientes, total, renglones: n.renglones, sinEstimar: n.sinEstimar, desde: n.desde, hasta: n.hasta };
+  // Lo de esa semana que ya se pagó con la raya de Excel (sin las cuadrillas, que tampoco están en el estimado).
+  const r = pagadoConLaRaya(data, { desde: n.desde, hasta: n.hasta }), enLaRaya = sumarDinero(r.total, -r.cuadrillas);
+  return { rayasSemana, sueldoEncargados, deudaProveedores, comprasPendientes, total, enLaRaya, renglones: n.renglones, sinEstimar: n.sinEstimar, desde: n.desde, hasta: n.hasta };
 }
 
 /* ════════════ MODAL: REPORTAR AVANCE DE FASE ════════════ */

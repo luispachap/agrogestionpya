@@ -22,7 +22,7 @@
 //   · Lo fiado es gasto el día que se compró y no es dinero que salió: sale al abonarle a su deuda (src/deudas.js).
 //   · Nada de esto se guarda: se calcula de lo registrado. Los renglones armados aquí llevan `_de` y no se editan.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
-import { sumarDinero, vivos, delRancho, periodoCorto, fmt } from "./calculos.js";
+import { sumarDinero, sumarDias, vivos, delRancho, periodoCorto, fmt } from "./calculos.js";
 import { costoAFinanzas } from "./almacen.js";
 import { vigentes } from "./eventos.js";
 import { salidasDeCajaAlFlujo } from "./caja.js";
@@ -47,7 +47,9 @@ export function ventasPorBascula(salidas = [], ingresos = []) {
     const suyos = idsDeSalida(s).flatMap(id => cobros.get(id) || []), cobrado = sumarDinero(suyos.map(g => n(g.monto))), liquidada = suyos.some(g => g.liquidaSalida);
     const venta = liquidada ? cobrado : s.importe;
     const contraAdelanto = !!s.contraAdelanto || PARA_ADELANTO.test(s.nota || "");
-    return { salida: s, venta: venta > 0 ? venta : null, cobrado, liquidada, contraAdelanto, falta: contraAdelanto || liquidada || !(venta > 0) ? 0 : Math.max(0, sumarDinero(venta, -cobrado)), cobros: suyos };
+    // Los kilos que ese dinero pagó, para el precio por kilo: los que traen precio; liquidada por un total, todos (24 dic: se dividía entre todos).
+    const kgConPrecio = !(venta > 0) ? 0 : liquidada ? n(s.neto) : (s.categorias || []).reduce((k, c) => k + (n(c.precioKg) > 0 ? n(c.kg) : 0), 0) || n(s.neto);
+    return { salida: s, kgConPrecio, venta: venta > 0 ? venta : null, cobrado, liquidada, contraAdelanto, falta: contraAdelanto || liquidada || !(venta > 0) ? 0 : Math.max(0, sumarDinero(venta, -cobrado)), cobros: suyos };
   });
 }
 
@@ -130,7 +132,7 @@ export const NOMBRE_DE_FLUJO = Object.fromEntries(Object.entries(CLASES_DE_DINER
 // es, y a una cuadrilla, no se le puede buscar: si esa semana la app le pagó a alguien que tampoco es de la raya (o a una
 // cuadrilla), no se cuenta aquí —podría ser el mismo pago— y se dice.
 export function entregasDeLaRaya(entregas = [], eventos = []) {
-  const v = vigentes(eventos), pagos = v.filter(e => e.tipo === "pago_personal"), prestamos = v.filter(e => e.tipo === "prestamo_entrega"), prest = v.filter(e => e.tipo === "pago_prestacion" && e.datos?.concepto === "aguinaldo");
+  const v = vigentes(eventos), pagos = v.filter(e => e.tipo === "pago_personal" && !e.datos?.ademas), prestamos = v.filter(e => e.tipo === "prestamo_entrega"), prest = v.filter(e => e.tipo === "pago_prestacion" && e.datos?.concepto === "aguinaldo");
   if (!pagos.length && !prestamos.length && !prest.length) return { cuentan: [...entregas], noContado: [] };
   const deLaRaya = new Set(entregas.map(e => e.trabajadorId).filter(Boolean)), cuentan = [], noContado = [];
   const seCruzan = (p, s) => { const d = p.datos.desde || p.fecha, h = p.datos.hasta || p.fecha; return d <= s.hasta && h >= s.desde; };
@@ -150,6 +152,30 @@ export function entregasDeLaRaya(entregas = [], eventos = []) {
     if (porque) noContado.push({ ...e, porque }); else cuentan.push(e);
   }
   return { cuentan, noContado };
+}
+// LO QUE ESA SEMANA YA SE PAGÓ CON LA RAYA DE EXCEL (24 dic). El flujo lo decía y ¿Alcanza?, el inicio de Finanzas y Pagos al personal
+// seguían pidiendo la semana completa. Es la misma lista (`entregasDeLaRaya`): lo ya pagado en la app no se resta dos veces.
+//   total      lo ganado que se pagó (con lo que abonó a su préstamo, que no se le entregó pero ya se le tomó en cuenta)
+//   por        de quien se sabe quién es: identificador → { ganado, abono, pagos, toco, trabajos }; `pagos` con la forma de un pago de la app
+//              (saldoDe). `toco`: lo de los días que SÓLO están en la raya, uno por uno en `trabajos` (los que ya registró la app los trae ella)
+//   fechas     los días que la raya trae: ésos no están sin registrar
+//   sinDecir   de quien nadie ha dicho quién es      cuadrillas   lo de las cuadrillas      personas, documentos   para decirlo
+// Una raya a caballo entre dos semanas es de la semana donde cae su día de en medio: de una sola.
+export function pagadoConLaRaya(data, { desde, hasta }) {
+  const por = new Map(), documentos = new Set(), fechas = new Set(), deQuien = new Map(); let total = 0, sinDecir = 0, cuadrillas = 0, personas = 0;
+  const deEn = (x) => { const d = x.semana?.desde || x.fecha, h = x.semana?.hasta || x.fecha; if (!d || !h) return false; const m = sumarDias(d, Math.floor((Date.parse(h) - Date.parse(d)) / 1728e5)); return desde <= m && m <= hasta; };
+  const suyas = (data.costoRaya?.entregas || []).filter(x => x.clase === "nomina" && deEn(x));
+  for (const e of suyas.length ? entregasDeLaRaya(suyas, data.eventos || []).cuentan : []) {
+    const ganado = sumarDinero(e.efectivo, e.transferencia); if (!(ganado > 0)) continue;
+    total = sumarDinero(total, ganado); if (e.documento) documentos.add(e.documento);
+    if (e.cuadrilla) { cuadrillas = sumarDinero(cuadrillas, ganado); continue; }
+    personas++; if (!e.trabajadorId) { sinDecir = sumarDinero(sinDecir, ganado); continue; }
+    const u = por.get(e.trabajadorId) || { ganado: 0, abono: 0, pagos: [], toco: 0, trabajos: [] }, pago = (medio, monto) => { if (monto > 0) u.pagos.push({ id: `${e.id}:${medio}`, fecha: e.fecha, deRaya: true, datos: { monto, medio, documento: e.documento } }); };
+    u.ganado = sumarDinero(u.ganado, ganado); u.abono = sumarDinero(u.abono, e.abono); pago("efectivo", Math.max(0, sumarDinero(e.efectivo, -e.abono))); pago("transferencia", e.transferencia); por.set(e.trabajadorId, u); deQuien.set(`${e.documento}|${e.hoja}|${e.renglon}`, u);
+  }
+  if (total > 0) for (const a of data.costoRaya.actividades || []) { const r = a._deRaya; if (!r || !deEn({ semana: r.semana, fecha: a.fecha })) continue; fechas.add(a.fecha);
+    const u = deQuien.get(`${r.documento}|${r.hoja}|${r.renglon}`); if (u) { u.toco = sumarDinero(u.toco, a.costoMO); u.trabajos.push({ fecha: a.fecha, que: a.tipo, monto: a.costoMO }); } }
+  return { total, por, sinDecir, cuadrillas, personas, fechas, documentos: [...documentos] };
 }
 
 //   ingresos, egresos   los capturados (los de la caja de la raya y la báscula NO: ésos entran por su lado)

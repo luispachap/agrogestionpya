@@ -1,7 +1,7 @@
 // ¿CÓMO VAMOS? y lo que viene la próxima semana.
 import { perezosa } from "../perezosa.jsx";
 import { PARTES_DE_COMO_VAMOS } from "../menu.js";
-import { fmt, periodoCorto } from "../calculos";
+import { fmt, periodoCorto, sumarDinero } from "../calculos";
 import { calcProyeccionSemanal } from "../piezas.jsx";
 import { Ic } from "../icons.jsx";
 
@@ -50,6 +50,7 @@ export function ProyeccionSemanal({ incrustado, data, onClose }) {
           <div className="stat-label">Total estimado para la semana</div>
           <div style={{ fontSize: 32, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--gold)" }}>{fmt(p.total)}</div>
           <div className="text-xs text-muted mt-1">Pago al personal de la semana {periodoCorto(p.desde, p.hasta)}, con el sueldo de cada quien por los días que le toca venir. Es una estimación para planear el dinero; lo que corresponde de verdad sale de lo registrado, en Pagos al personal.</div>
+          {p.enLaRaya > 0 && <div className="text-sm mt-2">Ya se pagaron {fmt(p.enLaRaya)} con la raya de Excel{p.total > p.enLaRaya ? `: faltarían ${fmt(sumarDinero(p.total, -p.enLaRaya))}` : ""}.</div>}
         </div>
 
         <div className="card">

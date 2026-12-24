@@ -442,7 +442,14 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   const pendientes = actividades.filter(a => !a.parcelaId && !a.esBodega);
   return { actividades, noContado, vacaciones, entregas, ciclos: deLaRaya, total, dispersado, dispersadoDeLista, pendiente: sumarDinero(pendientes.map(a => a.costoTotal)), porLugar: porLugarPendiente(pendientes) };
 }
-export function lugarDe(d) { return plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""); }
+// Hasta el 24 dic la raya se leía sin el número de NARANJO y CARRETERA, y lo de Naranjo 2 se le cargaba a Naranjo 1. La celda completa quedó
+// guardada: de ahí se vuelve a leer el número (NARANJO 10X350 no lo trae: son diez personas a 350; NARANJO 2TM sí, aunque
+// venga pegado al cultivo).
+const SIN_NUMERO = new Map([["NARANJO", /\bNARA(?:N(?:JO)?)?\s?([1-9])(?!\d|\s?X)/], ["CARRETERA", /\bCARRE(?:TERA)?\s?([1-9])(?!\d|\s?X)/]]);
+export function lugarDe(d) {
+  const l = plano(d.ubicacion || d.escrito?.ubicacion || (d.claves || []).slice(1)[0] || ""), re = SIN_NUMERO.get(l), m = re && plano(d.escrito?.actividad || d.observacion || "").match(re);
+  return m ? l + m[1] : l;
+}
 function destinoDe(d, ctx) {
   const x = destinoSinTexto(d, ctx), texto = d.escrito?.actividad || d.observacion || "";
   // Lo leído del texto libre (Luis, 18 dic): el cultivo escrito dentro va en el renglón para que no quede «sin cultivo».

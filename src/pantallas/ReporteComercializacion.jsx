@@ -34,7 +34,7 @@ export default function ReporteComercializacion({ data, onClose }) {
   const ventas = useVentasPorBascula(data), porBascula = new Map();
   for (const v of ventas) { const s = v.salida, k = `${s.cliente || "Sin cliente"}|${s.cultivo || ""}`, x = porBascula.get(k) || { k, cliente: s.cliente || "Sin cliente", cultivo: s.cultivo || "", n: 0, kg: 0, venta: 0, kgConPrecio: 0, falta: 0, adelanto: 0, desde: s.fecha, hasta: s.fecha };
     x.n++; x.kg += Number(s.neto) || 0; x.falta = sumarDinero(x.falta, v.falta); if (s.fecha < x.desde) x.desde = s.fecha; if (s.fecha > x.hasta) x.hasta = s.fecha;
-    if (v.venta != null) { x.venta = sumarDinero(x.venta, v.venta); x.kgConPrecio += Number(s.neto) || 0; if (v.contraAdelanto) x.adelanto = sumarDinero(x.adelanto, v.venta); }
+    if (v.venta != null) { x.venta = sumarDinero(x.venta, v.venta); x.kgConPrecio += v.kgConPrecio; if (v.contraAdelanto) x.adelanto = sumarDinero(x.adelanto, v.venta); }
     porBascula.set(k, x); }
 
   // Por calibre (kg embarcados)
@@ -58,7 +58,7 @@ export default function ReporteComercializacion({ data, onClose }) {
           <div className="card-title">Vendido por báscula</div>
           {[...porBascula.values()].sort((a, b) => b.venta - a.venta || b.kg - a.kg).map(x => <div key={x.k} style={{ padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
             <div className="flex-b"><div className="font-bold text-sm" style={{ minWidth: 0 }}>{x.cliente} · {x.cultivo}</div><div className="font-bold text-sm">{x.venta > 0 ? fmt(x.venta) : "sin precio"}</div></div>
-            <div className="flex-b text-xs text-muted" style={{ marginTop: 3, gap: 10 }}><span>{fmtN(x.kg)} kg en {x.n} salida{x.n === 1 ? "" : "s"}, {periodoCorto(x.desde, x.hasta)}</span><span style={{ flex: "0 0 auto" }}>{x.kgConPrecio > 0 && x.venta > 0 ? `${fmt(Math.round(x.venta / x.kgConPrecio * 100) / 100)} / kg` : ""}</span></div>
+            <div className="flex-b text-xs text-muted" style={{ marginTop: 3, gap: 10 }}><span>{fmtN(x.kg)} kg en {x.n} salida{x.n === 1 ? "" : "s"}, {periodoCorto(x.desde, x.hasta)}</span><span style={{ flex: "0 0 auto" }}>{x.kgConPrecio > 0 && x.venta > 0 ? `${fmt(Math.round(x.venta / x.kgConPrecio * 100) / 100)} / kg${x.kg - x.kgConPrecio > 0.5 ? ` · ${fmtN(Math.round(x.kg - x.kgConPrecio))} kg sin precio` : ""}` : ""}</span></div>
             {(x.falta > 0 || x.adelanto > 0) && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 2 }}>{[x.falta > 0 ? `falta cobrar ${fmt(x.falta)}` : "", x.adelanto > 0 ? `${fmt(x.adelanto)} contra lo que ya había adelantado` : ""].filter(Boolean).join(" · ")}</div>}
           </div>)}
         </div>}

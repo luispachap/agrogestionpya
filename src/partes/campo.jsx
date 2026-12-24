@@ -15,6 +15,7 @@ import {
 import { Ic } from "../icons.jsx";
 import { manoDeObra, ajusteVigente } from "../cuadrillas.js";
 import { ausenciasDe, semanaDe, pagosA } from "../pagos.js";
+import { pagadoConLaRaya } from "../dineroMovido.js";
 import { avisar } from "../avisar.js";
 import { yaEstaEnCuadrillas } from "../eventuales.js";
 
@@ -505,8 +506,10 @@ export function TrabHistorial({ data, add, upd, session, onLogout }) {
     if (!yo) return { ini, fin, corresponde: 0, trabajados: 0, entregado: 0, pendiente: 0 };
     const mo = manoDeObra(data.eventos || [], quienesChecan(data), { desde: ini, hasta: fin, hoy: today(), ahora: new Date().toISOString() });
     const sem = semanaDe({ trabajador: yo, desde: ini, hasta: fin, hoy: today(), devengado: mo.devengado, actividades: data.actividadesContables || data.actividades || [], ausencias: ausenciasDe(data.eventos || [], { desde: ini, hasta: fin }), asistencia: data.asistencia || [], modo: "checador" });
-    const entregado = sumarDinero(pagosA(data.eventos || [], { tipo: "trabajador", id: yo.id, nombre: yo.nombre }, { desde: ini, hasta: fin }).map(x => x.datos.monto || 0));
-    return { ini, fin, corresponde: sem.corresponde, trabajados: sem.trabajados, entregado, pendiente: sumarDinero(sem.corresponde, -entregado) };
+    // Lo de la app y lo que ya venía pagado en la raya de Excel (con lo que abonó a su préstamo, que ya no se le debe).
+    const enRaya = pagadoConLaRaya(data, { desde: ini, hasta: fin }).por.get(yo.id), entregado = sumarDinero(pagosA(data.eventos || [], { tipo: "trabajador", id: yo.id, nombre: yo.nombre }, { desde: ini, hasta: fin }).concat(enRaya?.pagos || []).map(x => x.datos.monto || 0));
+    const corresponde = sumarDinero(sem.corresponde, enRaya?.toco || 0);
+    return { ini, fin, corresponde, trabajados: sem.trabajados + new Set((enRaya?.trabajos || []).map(x => x.fecha)).size, entregado, pendiente: sumarDinero(corresponde, -entregado, -(enRaya?.abono || 0)) };
   })();
   const bonosMios = (data.bonificaciones || []).filter(b => b.trabajadorId === session.id).reduce((s, b) => s + (b.monto || 0), 0);
   const prestamosMios = vivos(data.prestamos).filter(p => p.trabajadorId === session.id && p.estado === "activo")

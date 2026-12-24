@@ -2,6 +2,7 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, pedirTexto } from "../avisar.js";
 import { unico } from "../calculos.js";
+import { cultivoDeLaCosecha } from "../ciclos.js";
 import { quizaRepetidos, marcarDistintos } from "../repetidos.js";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { estadoDeCompra, posibleDuplicado, esParaAlmacen } from "../compras.js";
@@ -61,7 +62,6 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
 
   const guardarIngreso = () => {
     if (!ingForm.concepto || !ingForm.monto) { setFalta("Falta el concepto o el monto."); return; }
-    const p = data.parcelas.find(x => x.id === ingForm.parcelaId);
     const cant = parseFloat(ingForm.cantidad) || 0;
     const costoVenta = parseFloat(ingForm.costoVenta) || 0;
     const montoBruto = parseFloat(ingForm.monto) || 0;
@@ -69,7 +69,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
       ...ingForm, id: `ing${unico()}`,
       monto: montoBruto - costoVenta, // monto neto: lo que de verdad entra
       montoBruto, costoVenta, conceptoCostoVenta: ingForm.conceptoCostoVenta || "",
-      cantidad: cant, cultivo: p?.cultivo || ingForm.cultivo,
+      cantidad: cant, cultivo: ingForm.cultivo || cultivoDeLaCosecha(data, ingForm.parcelaId, ingForm.fecha),
       // Si la venta es de cosecha y tiene parcela, vincular la cantidad al inventario de cosecha
       cosechaCantidad: (ingForm.categoria === "venta_cosecha" && ingForm.parcelaId) ? cant : 0,
     });

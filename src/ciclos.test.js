@@ -47,3 +47,14 @@ test("el_costo_por_kilo_de_una_cosecha_es_el_de_su_temporada_no_el_de_todas", ()
   assert.deepEqual(t.map(x => [x.id, x.cantidad, x.costo, x.costoPorUnidad]), [["s2", 200, 30000, 150], ["s1", 900, 45000, 50]], "cada temporada con su costo entre su cosecha (lo cancelado no cuenta; el ajuste de su fecha sí)");
   assert.equal(t[0].cerrada, false); assert.equal(t[1].cerrada, true);
 });
+
+// 24 dic: el chile vendido de una parcela que ya descansa se guardaba como venta del cultivo «En descanso», y el ciclo del chile no tenía su venta.
+import { cultivoDeLaCosecha } from "./ciclos.js";
+test("lo_vendido_de_una_parcela_que_ya_descansa_es_del_ultimo_cultivo_que_tuvo_no_de_en_descanso", () => {
+  const data = { parcelas: [{ id: "p1", cultivo: "En descanso" }, { id: "p2", cultivo: "Alfalfa" }, { id: "p3", cultivo: "En descanso" }], siembras: [
+    { id: "a", parcelaId: "p1", cultivoNombre: "Chile mirasol", fechaSiembra: "2026-04-01", fechaCosechaReal: "2026-10-30", estado: "cosechada" }, { id: "b", parcelaId: "p1", cultivoNombre: "Ajo", fechaSiembra: "2025-10-01", fechaCosechaReal: "2026-03-10", estado: "cosechada" }, { id: "x", parcelaId: "p1", cultivoNombre: "Trigo", fechaSiembra: "2026-05-01", estado: "cancelada" }] };
+  const de = (pid, f) => cultivoDeLaCosecha(data, pid, f); assert.deepEqual([de("p1", "2026-07-01"), de("p1", "2026-11-20"), de("p1", "2026-03-20")], ["Chile mirasol", "Chile mirasol", "Ajo"]);
+  assert.equal(de("p1", "2027-06-01"), "", "medio año después ya no se sabe: no se inventa"); assert.deepEqual([de("p2", "2026-11-20"), de("p3", "2026-11-20"), de("", "2026-11-20"), de("no-existe", "2026-11-20")], ["Alfalfa", "", "", ""]);
+  // Con dos a la vez, lo que se vende es del que ya estaba: el otro apenas empieza.
+  assert.equal(cultivoDeLaCosecha({ parcelas: [], siembras: [{ id: "1", parcelaId: "p1", cultivoNombre: "Alfalfa", fechaSiembra: "2026-09-01" }, { id: "2", parcelaId: "p1", cultivoNombre: "Frijol", fechaSiembra: "2026-06-01", fechaCosechaReal: "2026-10-10" }] }, "p1", "2026-10-01"), "Frijol");
+});

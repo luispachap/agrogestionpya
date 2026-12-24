@@ -12,12 +12,12 @@ import { readFileSync, readdirSync } from "node:fs";
 import { normalizeData } from "./normalizar.js";
 import { INITIAL } from "./inicial.js";
 import { nuevoEvento, corregirEvento } from "./eventos.js";
-import { resultadoDe, costoDe, ingresosDe, flujoDe, dineroDe, vendidoDe, gastadoDe } from "./cuentas.js";
-import { listaDeMovimientos, totalesDe, filtrarMovimientos } from "./listaDeMovimientos.js";
+import { resultadoDe, costoDe, ingresosDe, flujoDe, dineroDe, vendidoDe, gastadoDe, cifrasDelInicio } from "./cuentas.js";
+import { listaDeMovimientos, totalesDe, filtrarMovimientos, quitarMovimiento } from "./listaDeMovimientos.js";
 import { registrosDe } from "./ciclosDelRancho.js";
 import { registrarCuadrilla } from "./eventuales.js";
 import { nuevaSalida, salidasDe } from "./salidas.js";
-import { ventasPorBascula, quizaYaContado, ingresosQuizaDobles, NOMBRE_DE_FLUJO } from "./dineroMovido.js";
+import { ventasPorBascula, quizaYaContado, ingresosQuizaDobles, pagadoConLaRaya, NOMBRE_DE_FLUJO } from "./dineroMovido.js";
 import { entregasPorBajar, bajarDeLasDeudas, deudaNueva, deudasDeLaHoja } from "./deudas.js";
 import { desgloseDeManoDeObra } from "./resultado.js";
 import { faltaLaBodega } from "./bodegaYRancho.js";
@@ -210,6 +210,24 @@ test("las_polizas_llevan_los_pagos_de_la_nomina_y_dejan_en_cero_los_sueldos_por_
   assert.deepEqual(p.fuera.map(x => [x.que, x.monto]), [["lo que tomó la bodega del rancho", 900]], "lo que no va se dice");
 });
 
+// 24 dic: el centro de costos salía de la etiqueta de la parcela («En descanso») y no del cultivo que decía el trabajo; y el aguinaldo pagado
+// se cargaba a sueldos por pagar, donde nadie lo había abonado: esa cuenta quedaba en negativo.
+test("en_las_polizas_el_centro_de_costos_es_el_mismo_cultivo_que_en_los_ciclos", () => {
+  const act = (id, mas) => ({ id, fecha: D, tipo: "Riego", registradoPor: { tipo: "externo", id: "x" }, costoMO: 100, costoTotal: 100, parcelaId: "p1", ...mas });
+  const d = normalizeData({ ...structuredClone(BASE), parcelas: [{ id: "p1", nombre: "SF 4", cultivo: "En descanso" }, { id: "p2", nombre: "SF 5", cultivo: "Alfalfa" }], actividades: [act("a", { cultivo: "Jitomate" }), act("b", {}), act("c", { parcelaId: "p2" }), act("d", { parcelaId: "p2", fecha: "2026-06-01" })], siembras: [{ id: "s", parcelaId: "p2", cultivoNombre: "Chile mirasol", fechaSiembra: "2026-05-01", fechaCosechaReal: "2026-07-01", estado: "cosechada" }],
+    ingresos: [{ id: "v", fecha: D, monto: 900, concepto: "Venta", parcelaId: "p1", cultivo: "Chile mirasol" }] });
+  const m = movimientosContables({ vendido: vendidoDe(d), gastado: [], actividades: d.actividadesContables, dinero: [], parcelas: d.parcelas, siembras: d.siembras }, {}).movimientos, de = (tipo) => m.filter(x => x.tipo === tipo).map(x => x.cultivo).sort();
+  assert.deepEqual([de("costoMO"), de("ingreso")], [["", "Alfalfa", "Chile", "Jitomate"], ["Chile"]]);
+});
+test("en_las_polizas_el_aguinaldo_que_se_paga_no_deja_en_negativo_los_sueldos_por_pagar", () => {
+  const d = armar({ eventos: [ev("pago_prestacion", "2026-12-18", { personaId: "t1", concepto: "aguinaldo", monto: 5000, medio: "efectivo" }), ev("pago_bono", "2026-12-18", { personaId: "t1", bonoId: "b", monto: 300, medio: "efectivo" })] });
+  const saca = (cfg) => movimientosContables({ vendido: [], gastado: [], actividades: [], dinero: dineroDe(d).movs, parcelas: d.parcelas }, { cuentaManoObra: "MO", contraManoObra: "SPP", contraEgresos: "BANCO", ...cfg }).movimientos.map(x => [x.cuenta, x.contracuenta, x.monto]);
+  assert.deepEqual(saca({}).sort(), [["MO", "BANCO", 300], ["MO", "BANCO", 5000]], "sin cuenta propia, es costo el día que se paga"); assert.deepEqual(saca({ cuentaPrestaciones: "PROV" }).sort(), [["MO", "BANCO", 300], ["PROV", "BANCO", 5000]]);
+  // El aguinaldo que viene como un renglón de la raya sí trae su costo: ése se paga contra sueldos por pagar, y queda en cero.
+  const r = armar({ eventos: [lote([{ ...diaRaya(5, "2026-12-14", "AGUINALDO", null), observacion: "AGUINALDO" }, pagoRaya(5, 2000)])] }), q = movimientosContables({ vendido: [], gastado: [], actividades: r.costoRaya.actividades, dinero: dineroDe(r).movs, parcelas: r.parcelas }, { cuentaManoObra: "MO", contraManoObra: "SPP", contraEgresos: "BANCO" }).movimientos;
+  assert.deepEqual([S(q.filter(x => x.contracuenta === "SPP").map(x => x.monto)), S(q.filter(x => x.cuenta === "SPP").map(x => x.monto))], [2000, 2000]);
+});
+
 test("movimientos_ensena_el_trabajo_y_lo_cancelado_sin_sumarlos_y_la_raya_junta_por_semana", () => {
   const d = armar({ egresos: [{ id: "e1", fecha: D, monto: 50, concepto: "Se canceló", cancelado: true }], eventos: [lote([...dosDias, pagoRaya(5, 3500), diaRaya(7, "2026-11-09", "A16 SF4"), { ...pagoRaya(7, 1000), contraparte: "PERSONA DOS" }])] });
   const l = listaDeMovimientos({ dinero: dineroDe(d).movs, data: d }), raya = l.filter(f => f.grupo === "nomina");
@@ -370,4 +388,60 @@ test("al_registrar_el_aguinaldo_de_la_hoja_el_costo_queda_en_lo_que_de_verdad_se
   const generado = S(renglonesAlCosto(antes.prestaciones.cuentas).filter(x => x.concepto === "aguinaldo").map(x => x.monto));
   assert.equal(sumarDinero(m2.cuesta, -m0.cuesta), sumarDinero(13000, -generado), "registrado, el aguinaldo del año cuesta exacto lo que se dio, también el de quien no tiene fecha de ingreso");
   assert.equal(S(luego.prestaciones.cuentas.map(c => c.conceptos.aguinaldo.alCosto)), 13000); assert.equal(S(luego.prestaciones.cuentas.map(c => c.conceptos.aguinaldo.pendiente)), 0);
+});
+
+// 24 dic: el sábado se paga con la raya de Excel y se sube. El flujo ya decía que salió ese dinero, y ¿Alcanza?, el inicio de Finanzas y
+// Pagos al personal seguían pidiendo la semana completa.
+test("lo_que_ya_se_pago_con_la_raya_de_excel_no_se_vuelve_a_pedir_ni_a_pagar", () => {
+  const liga = ev("persona_de_raya", "2026-11-20", { nombre: "PERSONA UNO", escrito: "PERSONA UNO", trabajadorId: "t1" }), semana = { desde: "2026-11-09", hasta: "2026-11-15" }, raya = [liga, lote([diaRaya(5, "2026-11-10", "A16 SF4"), pagoRaya(5, 2000), pagoRaya(6, 700, { contraparte: "PERSONA SIN LIGAR" })])], d = armar({ eventos: raya });
+  const p = pagadoConLaRaya(d, semana); assert.deepEqual([p.total, p.por.get("t1").ganado, p.personas, p.sinDecir, p.documentos], [2700, 2000, 2, 700, ["raya inventada.xlsx"]]); assert.equal(p.total, flujoDe(d, semana).detalle.nomina_raya, "lo mismo que dice el flujo");
+  assert.deepEqual([pagadoConLaRaya(d, { desde: "2026-11-16", hasta: "2026-11-22" }).total, pagadoConLaRaya(armar(), semana).total], [0, 0]);
+  const falta = (enLaRaya) => loQueHayQuePagar({ raya: { ...semana, total: 3000, enLaRaya }, eventos: d.eventos }).find(x => x.de === "raya").monto; assert.deepEqual([falta(0), falta(p.total), falta(5000)], ["3000", "300", ""]);
+  // Lo que se le pagó a una cuadrilla no le quita nada a lo que falta de los de planta: en esa cuenta no estaba.
+  assert.equal(loQueHayQuePagar({ raya: { ...semana, total: 3000 }, eventos: [ev("pago_personal", "2026-11-14", { a: { tipo: "cuadrilla", id: "c1", nombre: "Cuadrilla" }, ...semana, monto: 1200, medio: "efectivo", recibe: "x" })] })[0].monto, "3000");
+  // Si además se le registró su pago en la app, es el mismo dinero: no se resta dos veces.
+  const pago = (mas) => ev("pago_personal", "2026-11-14", { a: { tipo: "trabajador", id: "t1", nombre: "Persona Uno" }, ...semana, monto: 2000, medio: "efectivo", ...mas }), doble = armar({ eventos: [...raya, pago({})] }); assert.equal(pagadoConLaRaya(doble, semana).por.get("t1"), undefined);
+  // Y lo que se le da ADEMÁS de lo que ya decía la raya (la diferencia) sí es otro dinero.
+  const ademas = armar({ eventos: [...raya, pago({ monto: 150, ademas: true })] }); assert.equal(pagadoConLaRaya(ademas, semana).por.get("t1").ganado, 2000); assert.equal(flujoDe(ademas, semana).egresos, 2850);
+});
+
+test("una_semana_que_solo_esta_en_la_raya_trae_lo_que_le_toco_a_cada_quien_y_lo_que_ya_registro_la_app_no_se_suma_otra_vez", () => {
+  const liga = ev("persona_de_raya", "2026-11-20", { nombre: "PERSONA UNO", escrito: "PERSONA UNO", trabajadorId: "t1" }), semana = { desde: "2026-11-09", hasta: "2026-11-15" }, raya = [liga, lote([diaRaya(5, "2026-11-10", "A16 SF4"), diaRaya(5, "2026-11-11", "A16 SF4"), pagoRaya(5, 1000)])];
+  const solo = pagadoConLaRaya(armar({ eventos: raya }), semana), u = solo.por.get("t1"); assert.deepEqual([u.toco, u.trabajos.map(x => [x.fecha, x.monto]), [...solo.fechas].sort()], [1000, [["2026-11-10", 500], ["2026-11-11", 500]], ["2026-11-10", "2026-11-11"]]);
+  // El 10 ya lo trae la app: de la raya sólo toca el 11.
+  const con = pagadoConLaRaya(armar({ eventos: raya, actividades: [{ id: "a1", fecha: "2026-11-10", parcelaId: "p1", tipo: "Riego", registradoPor: { tipo: "trabajador", id: "t1" }, costoMO: 400, costoTotal: 400 }] }), semana).por.get("t1"); assert.deepEqual([con.ganado, con.toco, con.trabajos.map(x => x.fecha)], [1000, 500, ["2026-11-11"]]);
+});
+
+test("lo_que_abono_en_la_raya_cuenta_como_descontado_no_como_entregado_y_una_raya_a_caballo_es_de_una_sola_semana", () => {
+  const liga = ev("persona_de_raya", "2026-11-20", { nombre: "PERSONA UNO", escrito: "PERSONA UNO", trabajadorId: "t1" });
+  const d = armar({ eventos: [liga, lote([diaRaya(5, "2026-11-10", "A16 SF4"), pagoRaya(5, 2000, { abono: 300, dispersion: 500 })])] }), u = pagadoConLaRaya(d, { desde: "2026-11-09", hasta: "2026-11-15" }).por.get("t1");
+  assert.deepEqual([u.ganado, u.abono, u.pagos.map(x => [x.datos.medio, x.datos.monto, x.deRaya])], [2500, 300, [["efectivo", 1700, true], ["transferencia", 500, true]]]);
+  // Una raya del sábado 14 al viernes 20 es de la semana del 16, no de las dos.
+  const s2 = { desde: "2026-11-14", hasta: "2026-11-20" }, c = armar({ eventos: [liga, lote([pagoRaya(5, 900, { semana: s2, fecha: s2.hasta })])] });
+  assert.deepEqual([["2026-11-09", "2026-11-15"], ["2026-11-16", "2026-11-22"]].map(([desde, hasta]) => pagadoConLaRaya(c, { desde, hasta }).total), [0, 900]);
+});
+
+// 24 dic: en el inicio, «Costo directo de campo» era de toda la vida y con la bodega y lo general, junto a una utilidad del año.
+test("las_cifras_del_inicio_son_todas_del_mismo_periodo_y_el_costo_de_campo_es_solo_de_las_parcelas", () => {
+  const act = (id, fecha, mas) => ({ id, fecha, tipo: "Riego", registradoPor: { tipo: "externo", id: "x" }, costoMO: 100, costoMaq: 0, costoInsumos: 0, costoTotal: 100, parcelaId: "p1", ...mas });
+  const d = armar({ actividades: [act("v", "2025-12-30"), act("c", "2026-11-05"), act("b", "2026-11-06", { parcelaId: null, esBodega: true, cultivoBodega: "Ajo" }), act("g", "2026-11-07", { parcelaId: null, esBodega: true, cultivoBodega: "__general__" })] });
+  const c = cifrasDelInicio(d, { desde: "2026-01-01", hasta: "2026-12-31" }); assert.deepEqual([c.egresos, c.directo, c.trabajos], [700, 500, 2], "400 del trabajo de siempre y 100 de la parcela; la bodega y lo general van en los egresos");
+  const t = cifrasDelInicio(d), r = resultadoDe(d); assert.deepEqual([t.ingresos, t.egresos, t.utilidad, t.directo], [r.ingresos, r.egresos, r.utilidad, 600], "sin periodo, lo mismo que Finanzas");
+});
+
+// 24 dic: «Eliminar movimiento» buscaba el registro por un identificador que esa lista no trae: no borraba nada y, si era de cosecha, cancelaba las cosechas anotadas a mano.
+test("eliminar_un_trabajo_en_movimientos_quita_ese_y_no_toca_las_cosechas_anotadas_a_mano", () => {
+  const act = { id: "a9", fecha: D, tipo: "Cosecha", parcelaId: "p1", registradoPor: { tipo: "externo", id: "x" }, costoMO: 100, costoTotal: 100, cosecha: { cantidad: 50, unidad: "kg" } };
+  const d = armar({ actividades: [act], cosechas: [{ id: "c1", parcelaId: "p1", unidad: "kg", registros: [{ id: "r1", cantidad: 50, actividadId: "a9" }, { id: "r2", cantidad: 700 }, { id: "r3", cantidad: 20, actividadId: "otra" }], ajustes: [] }] });
+  const mov = listaDeMovimientos({ dinero: dineroDe(d).movs, data: d }).find(f => f.reg?.id === "a9"), q = quitarMovimiento(mov, d, "2026-12-24T18:00:00Z");
+  assert.deepEqual(q.borrar, { sec: "actividades", id: "a9" }); assert.equal(q.cambios.length, 1); assert.deepEqual(q.cambios[0].item.registros.map(r => [r.id, !!r.cancelado]), [["r1", true], ["r2", false], ["r3", false]]);
+  const otra = listaDeMovimientos({ dinero: dineroDe(d).movs, data: d }).find(f => f.reg?.id === "a0"); assert.deepEqual(quitarMovimiento(otra, d, "x"), { borrar: { sec: "actividades", id: "a0" }, cambios: [] });
+});
+
+// 24 dic: el precio por kilo dividía lo vendido entre TODOS los kilos de la salida, también los que no traen precio.
+test("el_precio_por_kilo_se_saca_solo_de_los_kilos_que_traen_precio", () => {
+  const s = (categorias, mas) => salidasDe([salida({ categorias, ...mas })]), v = (l, ing = []) => ventasPorBascula(l, ing)[0];
+  assert.deepEqual([v(s([{ categoria: "Primera", kg: 1000, precioKg: 90 }, { categoria: "Rezaga", kg: 400 }])).kgConPrecio, v(s([{ categoria: "Primera", kg: 1000 }])).kgConPrecio], [1000, 0]);
+  // Liquidada por un total: ese dinero es de todos los kilos que salieron.
+  const l = s([{ categoria: "Primera", kg: 1000 }, { categoria: "Rezaga", kg: 400 }]); assert.equal(v(l, [{ id: "g", salidaId: l[0].id, monto: 70000, liquidaSalida: true, fecha: D }]).kgConPrecio, 2000);
 });

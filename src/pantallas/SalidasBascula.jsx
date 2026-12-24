@@ -5,6 +5,7 @@ import { pedirTexto } from "../avisar.js";
 import { useEffect, useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos.js";
+import { cultivoDeLaCosecha } from "../ciclos.js";
 import { today, quienDe, Foto, BuscarEnLista, siembraEnFecha } from "../piezas.jsx";
 import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
 import { categoriasDe, netoDePesada, revisarSalida, nuevaSalida, salidasDe, estadisticaPorCategoria } from "../salidas.js";
@@ -35,8 +36,7 @@ function SalidasBascula({ data, add, upd, session, onClose, hojaInicial }) {
   const cultivoReg = (data.cultivos || []).find(c => c.nombre === f.cultivo);
   const cats = categoriasDe(cultivoReg || f.cultivo);
   const escogerParcela = (id) => {
-    const sb = siembraEnFecha(data, id, f.fecha);
-    setF(x => ({ ...x, parcelaId: id, cultivo: sb?.cultivoNombre || parcela(id)?.cultivo || x.cultivo, categorias: [] }));
+    setF(x => ({ ...x, parcelaId: id, cultivo: cultivoDeLaCosecha(data, id, x.fecha) || x.cultivo, categorias: [] }));
   };
   const ponPesada = (i, k, v) => setF(x => ({ ...x, pesadas: x.pesadas.map((q, j) => (j === i ? { ...q, [k]: v } : q)) }));
   const ponCat = (cat, k, v) => setF(x => { const hay = x.categorias.find(c => c.categoria === cat); const lista = hay ? x.categorias.map(c => (c.categoria === cat ? { ...c, [k]: v } : c)) : [...x.categorias, { categoria: cat, kg: "", precioKg: "", [k]: v }]; return { ...x, categorias: lista }; });

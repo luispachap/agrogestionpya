@@ -259,7 +259,7 @@ const CLAVE_26 = /^(A\d{1,2}|G[O0A]\d|VAC|FAJ|FNJ)$/;
 const normalizarClave26 = (t) => { let k = plano(t).replace(/\s+/g, ""); if (/^G0\d$/.test(k)) k = "GO" + k.slice(2); if (/^A\d$/.test(k)) k = "A0" + k.slice(1); return k; };
 // Los lugares también se escriben con palabra (CARRETERA, NARANJO 1, GON, CAN) y con faltas de dedo (BO, BOB por BOD; NARA 1
 // por NARANJO1). Se reconocen como LUGAR para que una persona diga qué parcela es; ninguno se liga solo a una parcela.
-const PALABRA_LUGAR = [[/^(BOD|BO|BOB|BODEGA)$/, () => "BOD"], [/^GEN(ERAL)?$/, () => "GEN"], [/^CARRE(TERA)?$/, () => "CARRETERA"], [/^NARA(N(JO)?)?(\d{0,2})$/, (m) => `NARANJO${m[4] || ""}`], [/^(GON|CAN|CANAL)$/, (m) => m[1]]];
+const PALABRA_LUGAR = [[/^(BOD|BO|BOB|BODEGA)$/, () => "BOD"], [/^GEN(ERAL)?$/, () => "GEN"], [/^CARRE(TERA)?(\d?)$/, (m) => `CARRETERA${m[2]}`], [/^NARA(N(JO)?)?(\d{0,2})$/, (m) => `NARANJO${m[3]}`], [/^(GON|CAN|CANAL)$/, (m) => m[1]]];
 const comoLugar = (t) => { if (/^[A-Z]{2,3}\d{1,2}$/.test(t) && !/^[AG][O0A]?\d+$/.test(t) && !/^DIA\d/.test(t)) return t; for (const [re, f] of PALABRA_LUGAR) { const m = t.match(re); if (m) return f(m); } return ""; };
 function fichas(celda) {
   let p = plano(celda).replace(/[,;]/g, " ").split(" ").filter(Boolean);

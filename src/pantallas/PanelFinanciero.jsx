@@ -2,8 +2,8 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { useMemo } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, sumarDinero, mesLocal } from "../calculos";
-import { seComparaCon } from "../vigilancia.js";
+import { fmt, sumarDinero } from "../calculos";
+import { seComparaCon, mismosDias } from "../vigilancia.js";
 import { porCiclo } from "../porCiclo.js";
 import { costoDe, ingresosDe, empiezanLosRegistros, today, nombreSiembra, nombreDeSiembra, reporteSiembra, ResultadoDelAnio, useCiclosDelRancho } from "../piezas.jsx";
 
@@ -11,11 +11,9 @@ const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "ju
 
 function PanelFinanciero({ incrustado, data, rol, onClose }) {
   // El mes y el año se deciden con la hora del rancho (`today`/`mesLocal`), nunca con toISOString().
-  const hoy = today(), mesAct = mesLocal(), anioAtras = String(+mesAct.slice(0, 4) - 1);
-  const mesAtras = `${anioAtras}${mesAct.slice(4)}`;
+  const hoy = today(), { mes: mesAct, mesAtras, antes: { hasta: diaAtras } } = mismosDias(hoy);
   // Este mes contra el MISMO mes del año pasado, del día 1 al mismo día. Un rancho es estacional: contra el mes anterior
   // salían alarmas falsas («650 % más que el mes pasado»), y las alarmas falsas enseñan a ignorar las alarmas.
-  const diaAtras = (() => { const d = `${anioAtras}-${hoy.slice(5)}`; return d.endsWith("-02-29") ? `${anioAtras}-02-28` : d; })();
   const ahora = useMemo(() => costoDe(data, { desde: `${mesAct}-01`, hasta: hoy }), [data, mesAct, hoy]);
   const antes = useMemo(() => costoDe(data, { desde: `${mesAtras}-01`, hasta: diaAtras }), [data, mesAtras, diaAtras]);
   // Hay con qué comparar sólo si la app ya tenía lo del rancho al empezar ese mes (`seComparaCon`, vigilancia.js): si los

@@ -43,10 +43,11 @@ function num(v) {
 // LO QUE HAY QUE PAGAR ESTA SEMANA, de lo que la app ya sabe (23 dic: la pantalla pedía la raya a mano, y en ¿Cómo vamos? ya
 // estaba calculada): el pago al personal con el sueldo de cada quien, menos lo que ya se le pagó de esa semana; el aguinaldo
 // dicho y sin pagar; y las deudas que se vencen de aquí al domingo o ya se vencieron. Se puede cambiar o quitar en la pantalla.
+// `raya.enLaRaya`: lo que esa semana ya se pagó con la raya de Excel (`pagadoConLaRaya`, dineroMovido.js).
 export function loQueHayQuePagar({ raya = null, eventos = [], aguinaldo = null, creditos = [], nombreDe = () => "" } = {}) {
   const l = [];
-  const pagado = raya ? sumarDinero(vigentes(eventos).filter(e => e.tipo === "pago_personal" && (e.datos?.desde || "") >= raya.desde && (e.datos?.hasta || "9999") <= raya.hasta).map(e => Number(e.datos.monto) || 0)) : 0;
-  const falta = raya ? Math.max(0, sumarDinero(raya.total || 0, -pagado)) : 0;
+  const pagado = raya ? sumarDinero(vigentes(eventos).filter(e => e.tipo === "pago_personal" && e.datos?.a?.tipo !== "cuadrilla" && (e.datos?.desde || "") >= raya.desde && (e.datos?.hasta || "9999") <= raya.hasta).map(e => Number(e.datos.monto) || 0)) : 0;
+  const falta = raya ? Math.max(0, sumarDinero(raya.total || 0, -pagado, -(raya.enLaRaya || 0))) : 0;
   l.push({ de: "raya", concepto: falta > 0 ? "Raya de la semana (estimada con los sueldos)" : "Raya de la semana", monto: falta > 0 ? String(falta) : "" });
   l.push({ de: "luz", concepto: "Luz de los pozos", monto: "" });
   const porDar = sumarDinero(aguinaldo?.falta || 0, aguinaldo?.faltaSegunHoja || 0);   // lo dicho sin pagar y lo que la hoja de la semana deja pendiente
@@ -212,9 +213,15 @@ export function rutinasDelRancho({ data, hoy }) {
 // Y UN MES A MEDIAS NO SE COMPARA (23 dic): si la app empieza a tener lo del rancho el 29 de diciembre, ese diciembre no
 // costó tanto: es que no se sabe. `desdeCuando` es el primer día con registros; si cae después del día 10 de ese
 // mes (o más adelante), no hay con qué comparar.
+// Y EL MES EN CURSO, CONTRA LOS MISMOS DÍAS (24 dic): del 1 a hoy de este año contra del 1 al mismo día del pasado. Contra el mes entero, a
+// principios de mes todo salía «abajo». Las dos pantallas que comparan (¿Alcanza? y ¿Cómo vamos?) toman de aquí los días.
+export function mismosDias(hoy = fechaLocal()) {
+  const mes = hoy.slice(0, 7), mesAtras = `${Number(mes.slice(0, 4)) - 1}${mes.slice(4)}`, atras = `${mesAtras}${hoy.slice(7)}`;
+  return { mes, mesAtras, dia: Number(hoy.slice(8)), ahora: { desde: `${mes}-01`, hasta: hoy }, antes: { desde: `${mesAtras}-01`, hasta: atras.endsWith("-02-29") ? `${mesAtras}-28` : atras } };
+}
 export const seComparaCon = (mes, desdeCuando) => !!desdeCuando && desdeCuando <= `${mes}-10`;
 const mesDicho = (m, mayuscula = true) => { const t = mesEnPalabras(m) || String(m); return mayuscula ? t[0].toUpperCase() + t.slice(1) : t; };
-export function contraElAnoPasado({ movimientos, mes, campoMonto = "monto", desdeCuando = null }) {
+export function contraElAnoPasado({ movimientos, mes, campoMonto = "monto", desdeCuando = null, dia = null }) {
   const mesRef = mes || mesLocal();
   const [y, m] = mesRef.split("-");
   const mesAnterior = `${Number(y) - 1}-${m}`;
@@ -235,7 +242,7 @@ export function contraElAnoPasado({ movimientos, mes, campoMonto = "monto", desd
     };
   }
 
-  const a = suma(ahora), b = suma(antes);
+  const a = suma(ahora), b = suma(antes), cuando = dia ? `Del 1 al ${dia} de ${mesDicho(mesRef, false)}` : mesDicho(mesRef), contra = dia ? "de los mismos días" : "del mismo mes";
   const dif = sumarDinero(a, -b);
   const pct = b !== 0 ? Math.round((dif / Math.abs(b)) * 100) : null;
   return {
@@ -244,7 +251,7 @@ export function contraElAnoPasado({ movimientos, mes, campoMonto = "monto", desd
     hayConQueComparar: true,
     movimientosAhora: ahora.length, movimientosAntes: antes.length,
     dice: dif === 0
-      ? `${mesDicho(mesRef)}: ${fmt(a)}, igual que en ${mesDicho(mesAnterior, false)}.`
-      : `${mesDicho(mesRef)}: ${fmt(a)} contra ${fmt(b)} del mismo mes del año pasado — ${dif > 0 ? "arriba" : "abajo"} ${fmt(Math.abs(dif))}${pct !== null ? ` (${Math.abs(pct)}%)` : ""}.`,
+      ? `${cuando}: ${fmt(a)}, igual que en ${mesDicho(mesAnterior, false)}.`
+      : `${cuando}: ${fmt(a)} contra ${fmt(b)} ${contra} del año pasado — ${dif > 0 ? "arriba" : "abajo"} ${fmt(Math.abs(dif))}${pct !== null ? ` (${Math.abs(pct)}%)` : ""}.`,
   };
 }

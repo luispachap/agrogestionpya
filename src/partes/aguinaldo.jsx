@@ -2,13 +2,14 @@
 // febrero. Enseña cuánto le toca a cada quien con su cuenta; se deja dicho, se registra pagado y se imprime para que firmen.
 // No decide la cifra ni paga nada sola.
 import { useMemo, useState } from "react";
-import { fmt, sumarDinero, diaConNombre } from "../calculos.js";
+import { fmt, sumarDinero, diaConNombre, nombreDelProveedor } from "../calculos.js";
 import { anioDelAguinaldo, hojaDeAguinaldo, decirAguinaldo, pagarAguinaldo, hojaParaFirmar } from "../aguinaldo.js";
 import { aguinaldoEnLaHoja, registrarDeLaHoja } from "../aguinaldoDeHoja.js";
 import { ligarPersonaDeRaya } from "../costoRaya.js";
 import { archivosPorCompletar } from "../historicoLotes.js";
 import { avisar } from "../avisar.js";
-import { today, quienDe, seOfrece, puedeOp, HojaPdf } from "../piezas.jsx";
+import { today, quienDe, seOfrece, puedeOp, HojaPdf, calcProyeccionSemanal } from "../piezas.jsx";
+import { loQueHayQuePagar } from "../vigilancia.js";
 
 const n2 = (x) => Number(x).toLocaleString("es-MX", { maximumFractionDigits: 2 });
 const cuantas = (k) => `${k} persona${k === 1 ? "" : "s"}`;
@@ -17,6 +18,9 @@ export const aguinaldoEn = (data, hoy, corte) => {
   const personas = [...(data.trabajadores || []), ...(data.encargados || [])];
   return hojaDeAguinaldo({ anio, ...(corte ? { corte } : {}), personas, dicho: aguinaldoEnLaHoja(data.eventos || [], anio, { personas }), cuentas: pr.cuentas, eventos: data.eventos || [], reglas: pr.reglas, remuneraciones: pr.remuneraciones });
 };
+
+// Lo que hay que pagar esta semana, para ¿Alcanza? y el inicio de Finanzas: la misma lista en los dos (24 dic).
+export const loDeEstaSemana = (data) => loQueHayQuePagar({ raya: calcProyeccionSemanal(data), eventos: data.eventos || [], aguinaldo: aguinaldoEn(data, today()), creditos: data.creditos || [], nombreDe: (c) => nombreDelProveedor(c, data.proveedores) });
 
 // Lo que la hoja de la semana dice que se dio y nadie ha registrado. `salio`: lo que de verdad se entregó (sin lo descontado de lo que
 // debían ni lo que la hoja deja pendiente); eso ya está en el flujo. Lo dicen Finanzas → Resultados e Importar documentos (23 dic).

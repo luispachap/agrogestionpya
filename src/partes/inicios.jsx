@@ -3,10 +3,11 @@ import { ajusteVigente } from "../cuadrillas.js";
 import { porCerrar, avisosPara } from "../movimientos.js";
 import { fmtN, fmt, sumarDinero, fechaLocal, vivos } from "../calculos";
 import { loQueSeDebe } from "../deudas.js";
+import { cifrasDelInicio } from "../cuentas.js";
 import {
-  today, quienDe, seguimientoDe, useTarjetaDelInicio, resultadoDe, costoDe, ingresosDe, LOGO_AGROSELECTOS, MenuCtx, TePregunta, LoQueFaltaExplicar,
+  today, quienDe, seguimientoDe, useTarjetaDelInicio, LOGO_AGROSELECTOS, MenuCtx, TePregunta, LoQueFaltaExplicar,
   ClimaDelInicio, AccesosInicio, Foto, AprobacionExternosBanner, nombreDeSiembra, reporteSiembra, ResultadoDelAnio,
-  calcProyeccionSemanal, seOfrece, dineroDe, gastadoDe, vendidoDe } from "../piezas.jsx";
+  seOfrece, dineroDe, gastadoDe, vendidoDe } from "../piezas.jsx";
 import { paraEmpezar } from "../arranque.js";
 import { useMemo, useState, useContext, useEffect } from "react";
 import { elTrabajoDeHoy, hoyEnElRancho, decirDeLaGenteEnUna } from "../hoy.js";
@@ -22,7 +23,7 @@ import { estadoDeIA } from "../dataApi";
 import { alertaDeSalarioMinimo } from "../salariosMinimos.js";
 import { estadoDeLaCopia } from "../copia.js";
 import { FestivosDelInicio } from "./festivo.jsx";
-import { aguinaldoEn } from "./aguinaldo.jsx";
+import { aguinaldoEn, loDeEstaSemana } from "./aguinaldo.jsx";
 import { archivosPorCompletar } from "../historicoLotes.js";
 import { registradosPorDia } from "../pagos.js";
 import { festivoEn } from "../festivos.js";
@@ -168,18 +169,12 @@ export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, onlin
   const menu = useContext(MenuCtx);
   const [verAvisos, setVerAvisos] = useState(false);
   const trabajoDeHoy = useTrabajoDeHoy(data);
-  const actsC = data.actividadesContables || data.actividades;
-  const cTotal = actsC.reduce((s, a) => s + a.costoTotal, 0);
   // La misma cuenta que enseña Finanzas (`resultadoDe`): antes cada pantalla sumaba por su lado y no coincidían.
   // De cuándo es la cifra (Luis, 12 dic): un botón por periodo; lo escogido se recuerda en este aparato. «Todo» es lo de siempre.
   const [periodoId, setPeriodoId] = useState(() => { try { return localStorage.getItem(LLAVES.periodoInicio) || PERIODO_DE_FABRICA; } catch { return PERIODO_DE_FABRICA; } });
   const periodo = periodoDe(periodoId, fechaLocal());
   const escogerPeriodo = (id) => { setPeriodoId(id); try { localStorage.setItem(LLAVES.periodoInicio, id); } catch { /* sin almacenamiento: sólo ahora */ } };
-  const { totalIngresos, totalEgresos, utilidad } = useMemo(() => {
-    if (periodo.id === "todo") { const r = resultadoDe(data); return { totalIngresos: r.ingresos, totalEgresos: r.egresos, utilidad: r.utilidad }; }
-    const ing = ingresosDe(data, periodo.desde, periodo.hasta), cos = costoDe(data, { desde: periodo.desde, hasta: periodo.hasta }).rancho;
-    return { totalIngresos: ing, totalEgresos: cos, utilidad: sumarDinero(ing, -cos) };
-  }, [data, periodo.id, periodo.desde, periodo.hasta]);
+  const { ingresos: totalIngresos, egresos: totalEgresos, utilidad, directo, trabajos } = useMemo(() => cifrasDelInicio(data, periodo.id === "todo" ? {} : { desde: periodo.desde, hasta: periodo.hasta }), [data, periodo.id, periodo.desde, periodo.hasta]);
   return (
     <div>
       <div className="top-bar">
@@ -224,7 +219,7 @@ export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, onlin
           </div>
         </div>
         <div className="stat-row">
-          <div className="stat-card"><div className="stat-label">Costo directo de campo</div><div className="stat-val" style={{ fontSize: 18 }}>{fmt(cTotal)}</div><div className="stat-sub">{actsC.length} actividades</div></div>
+          <div className="stat-card"><div className="stat-label">Costo directo de campo</div><div className="stat-val" style={{ fontSize: 18 }}>{fmt(directo)}</div><div className="stat-sub">{fmtN(trabajos)} trabajos en las parcelas</div></div>
           <div className="stat-card"><div className="stat-label">Conexión</div><div className="stat-val" style={{ fontSize: 15, color: online ? "var(--safe)" : "var(--red)" }}>{online ? <><span className="dot-live" /> Online</> : <><span className="dot-live off" /> Offline</>}</div>{pending.length > 0 && <div className="stat-sub">{pending.length} por sync</div>}</div>
         </div>
         <LoQueFaltaExplicar data={data} onIr={onIr || onNav} />
@@ -465,7 +460,8 @@ export function FinanzasHome({ data, session, onNav, onLogout }) {
     .reduce((s, p) => s + ((p.monto || 0) - (p.abonado || 0)), 0);
   const caja = vivos(data.cajachica).reduce((s, c) => s + (c.tipo === "entrada" ? c.monto : -c.monto), 0);
   // Proyección rápida de la semana
-  const proy = calcProyeccionSemanal(data);
+  // Lo que falta pagar esta semana: la misma lista que ¿Alcanza? (antes sólo el pago al personal, sin restar lo ya pagado, y decía «abonos a proveedores»).
+  const porPagar = loDeEstaSemana(data).map(x => ({ ...x, monto: Number(x.monto) || 0 })).filter(x => x.monto > 0);
 
   return (
     <div>
@@ -483,8 +479,9 @@ export function FinanzasHome({ data, session, onNav, onLogout }) {
         {/* Lo que se necesita esta semana */}
         <div className="card" style={{ background: "rgba(245,166,35,.08)", border: "1px solid rgba(245,166,35,.3)" }}>
           <div className="stat-label">Se necesita esta semana (estimado)</div>
-          <div style={{ fontSize: 30, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--gold)" }}>{fmt(proy.total)}</div>
-          <div className="text-xs text-muted mt-1">Rayas, abonos a proveedores y pagos próximos</div>
+          <div style={{ fontSize: 30, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--gold)" }}>{fmt(sumarDinero(porPagar.map(x => x.monto)))}</div>
+          {porPagar.map((x, i) => <div key={i} className="flex-b text-xs text-muted" style={{ marginTop: 3, gap: 8 }}><span>{x.concepto}</span><span>{fmt(x.monto)}</span></div>)}
+          {!porPagar.length && <div className="text-xs text-muted mt-1">Lo que la app sabe de esta semana ya está pagado.</div>}
           <button className="btn btn-outline btn-sm mt-2" onClick={() => onNav("panel-financiero")}>Ver el desglose ›</button>
         </div>
 

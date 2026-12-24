@@ -72,3 +72,14 @@ export function filtrarMovimientos(filas = [], { grupo = "todos", desde = "", ha
   return sale;
 }
 export const totalesDe = (filas = []) => { const S = (l) => sumarDinero(l.map(f => f.monto)); return { entro: S(filas.filter(f => f.lado === "entra")), salio: S(filas.filter(f => f.lado === "sale")), sinMover: S(filas.filter(f => !f.lado && !f.cancelado && ["trabajo", "almacen"].includes(f.grupo))) }; };
+
+// ELIMINAR UN MOVIMIENTO QUE NO ES DINERO (un trabajo, una compra sin pagar, una entrada al almacén). El renglón de la lista trae su registro en
+// `reg`: por ahí se busca. Antes se buscaba por `mov.id`, que esta lista no trae: no borraba nada y, si era de cosecha, cancelaba las
+// cosechas anotadas a mano, que tampoco traen identificador (24 dic). Lo de la cosecha se cancela, no se quita: queda el rastro.
+export const SECCION_DE_MOVIMIENTO = { actividad: "actividades", compra: "compras", ingreso: "ingresos", egreso: "egresos", entrada: "entradas_inv" };
+export function quitarMovimiento(mov, data, cuando) {
+  const id = mov?.reg?.id, sec = SECCION_DE_MOVIMIENTO[mov?.tipo], cambios = []; if (!id || !sec) return { borrar: null, cambios };
+  if (sec === "actividades") for (const c of data.cosechas || []) if ((c.registros || []).some(r => r.actividadId === id && !r.cancelado))
+    cambios.push({ sec: "cosechas", item: { ...c, registros: c.registros.map(r => r.actividadId === id && !r.cancelado ? { ...r, cancelado: { motivo: "Se eliminó la actividad de cosecha que lo generó", por: "quien eliminó la actividad", cuando } } : r) } });
+  return { borrar: { sec, id }, cambios };
+}

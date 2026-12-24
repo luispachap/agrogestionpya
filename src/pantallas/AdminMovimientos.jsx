@@ -6,7 +6,7 @@ import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDias, fechaCorta } from "../calculos";
 import { nombreEjecutorAct, Foto, dineroDe, today, BotonCancelar, SelloCancelado } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
-import { FILTROS, listaDeMovimientos, filtrarMovimientos, totalesDe } from "../listaDeMovimientos.js";
+import { FILTROS, listaDeMovimientos, filtrarMovimientos, totalesDe, quitarMovimiento, SECCION_DE_MOVIMIENTO } from "../listaDeMovimientos.js";
 import { catalogoDeClaves } from "../claves.js";
 import { corregirConEl } from "../deudas.js";
 
@@ -92,7 +92,7 @@ function AdminMovimientos({ data, upd, del, cancelar, reactivar }) {
 function MovimientoDetalle({ data, mov, upd, del, cancelar, reactivar, onClose }) {
   const [edit, setEdit] = useState(false);
   const [form, setForm] = useState({ ...mov.reg });
-  const tipoSec = { actividad: "actividades", compra: "compras", ingreso: "ingresos", egreso: "egresos", entrada: "entradas_inv" }[mov.tipo];
+  const tipoSec = SECCION_DE_MOVIMIENTO[mov.tipo];
 
   const campos = {
     actividad: [["tipo", "Actividad", "text"], ["fecha", "Fecha", "date"], ["horas_trab", "Horas", "number"], ["hectareas_trab", "Hectáreas trabajadas", "number"], ["observaciones", "Observaciones", "text"]],
@@ -130,16 +130,9 @@ function MovimientoDetalle({ data, mov, upd, del, cancelar, reactivar, onClose }
   };
   const eliminar = async () => {
     if (!(await preguntar("¿Eliminar este movimiento? No se puede deshacer."))) return;
-    // Si es una actividad de cosecha, quitar también su registro del módulo de cosechas
-    if (mov.tipo === "actividad" && mov.reg?.cosecha) {
-      const cos = (data.cosechas || []).find(c => c.parcelaId === mov.reg.parcelaId);
-      if (cos) {
-        // No se quita: se cancela (quitarlo no «pegaba» al sincronizar, y se perdía el rastro).
-        const cuando = new Date().toISOString();
-        if ((cos.registros || []).some(r => r.actividadId === mov.id && !r.cancelado)) upd("cosechas", { ...cos, registros: cos.registros.map(r => r.actividadId === mov.id && !r.cancelado ? { ...r, cancelado: { motivo: "Se eliminó la actividad de cosecha que lo generó", por: "quien eliminó la actividad", cuando } } : r) });
-      }
-    }
-    del(tipoSec, mov.id);
+    // Si es un trabajo de cosecha, también se cancela lo que anotó en Cosechas.
+    const q = quitarMovimiento(mov, data, new Date().toISOString()); q.cambios.forEach(x => upd(x.sec, x.item));
+    if (q.borrar) del(q.borrar.sec, q.borrar.id);
     onClose();
   };
 
