@@ -22,7 +22,7 @@
 //   3. LO HISTÓRICO NO CREA NADA DE HOY. Lo anterior a la fecha de inicio de
 //      operaciones entra al HISTÓRICO: sirve para comparar y consultar, y no
 //      genera gastos, deudas, pagos, compras ni existencias. Si todavía no hay
-//      fecha de inicio declarada, TODO entra como histórico.
+//      fecha de inicio declarada, TODO entra como histórico. (Las facturas se meten aparte y cuentan en su fecha: facturasDeUnJalon.js.)
 //   4. LO POSTERIOR AL ARRANQUE SE PROPONE con cuidado: una factura → un
 //      gasto por confirmar. Una nómina o una lista de pagos NUNCA crea pagos
 //      (eso es de Pagos al personal, con su permiso): queda como referencia.
