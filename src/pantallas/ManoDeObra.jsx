@@ -237,7 +237,7 @@ function ManoDeObra({ data, add, session, onClose }) {
           <button className={`tab-pill${vista === "parcela" ? " active" : ""}`} onClick={() => { setVista("parcela"); setAbierto(null); }}>Por parcela</button>
           <button className={`tab-pill${vista === "persona" ? " active" : ""}`} onClick={() => { setVista("persona"); setAbierto(null); }}>Por persona</button>
         </div>
-        {grupos.length === 0 && <div className="card"><div className="text-sm text-muted">En esas fechas no hay marcas del checador, destajos, cuadrillas ni raya. Aquí no se captura: sale de lo que se checó, de a dónde se mandó a cada quien y de lo que traen las rayas.</div></div>}
+        {grupos.length === 0 && <div className="card"><div className="text-sm text-muted">{r.avisos.length > 0 ? "Hay trabajo puesto en esas fechas, pero todavía no cuenta: arriba, en «Por revisar», dice de quién y qué le falta." : "En esas fechas no hay marcas del checador, destajos, cuadrillas ni raya."} Aquí no se captura: sale de lo que se checó, de a dónde se mandó a cada quien y de lo que traen las rayas.</div></div>}
         {grupos.map(g => {
           const k = vista === "parcela" ? (g.parcelaId || "_sin") : g.trabajadorId;
           const esSuelto = vista === "parcela" && !g.parcelaId;

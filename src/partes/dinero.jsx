@@ -1,6 +1,7 @@
 // LAS PARTES DE FINANZAS QUE LEEN LA LISTA ÚNICA DEL DINERO (src/dineroMovido.js; Luis, 23 dic): el flujo de efectivo con la
 // nómina por su nombre, el estado de resultados con de dónde sale cada cosa, y lo que entró a la caja de la raya sin decir
 // qué fue. Aquí sólo se enseña y se contesta: ninguna cuenta se hace en la pantalla.
+import { faltaLaBodega, DICE_SIN_LA_BODEGA } from "../bodegaYRancho.js";
 import { useState } from "react";
 import { fmt, fmtN, sumarDinero, periodoEnPalabras, fechaCorta } from "../calculos";
 import { LLAVES } from "../supabase";
@@ -44,7 +45,7 @@ function ventasSinDinero(data, periodo) {
 // Lo que la bodega dice de antes de que la app tuviera lo del rancho, y a quién no le llega lo de la bodega.
 export function NotaDeLaBodega({ data, session, que }) {
   const b = data.conLaBodega, a = b?.antes;
-  if (!b?.hay) return ["finanzas", "agronomo", "encargado"].includes(session?.role) ? <Nota>Aquí no está lo que se vende por la bodega: ese dato no le llega a tu perfil.</Nota> : null;
+  if (!b?.hay) return faltaLaBodega(data, session?.role) ? <Nota>{DICE_SIN_LA_BODEGA}</Nota> : null;
   if (!a || !(a.vendido || a.entrego)) return null;
   return <Nota>{que === "flujo"
     ? <>Los libros de la bodega traen además del {fechaCorta(a.desde)} al {fechaCorta(a.hasta)}: le entregó {fmt(a.entrego)} al rancho y el rancho le prestó {fmt(a.presto)}. No entra aquí porque la app tiene la nómina del rancho desde el {fechaCorta(b.desde)}, y contar lo que entró sin lo que salió no diría la verdad.</>

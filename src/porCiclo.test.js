@@ -1,7 +1,7 @@
 // TODO POR SU CICLO CON UNA SOLA CUENTA (23 dic): el reporte de una siembra, Finanzas, Reportes y ¿Cómo vamos? dicen lo mismo.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { porCiclo, ciclosDe, analisisDe, reporteSiembra, cicloDeCadaSiembra, renglonesPorSiembra, cuentasDe, cosechadoEntre, reportesPorVariedad } from "./porCiclo.js";
+import { porCiclo, ciclosDe, analisisDe, reporteSiembra, cicloDeCadaSiembra, renglonesPorSiembra, cuentasDe, cosechadoEntre, reportesPorVariedad, ultimoCicloPorParcela } from "./porCiclo.js";
 import { recordarUltimo } from "./recordar.js";
 import { ciclosDeParcela } from "./ciclosDelRancho.js";
 import { nuevaSalida } from "./salidas.js";
@@ -82,4 +82,9 @@ test("la_misma_parcela_con_el_cultivo_en_dos_tramos_sale_una_sola_vez_en_varieda
     actividadesContables: [act("a", "2026-07-10", "Siembra", 100, { cultivo: "Frijol" }), act("b", "2026-11-25", "Desgranar", 60, { cultivo: "Frijol" }), act("c", "2026-02-10", "Riego", 7, { cultivo: "Maíz" })] };
   const l = reportesPorVariedad(data, data.siembras), f = l.find(r => r.cultivo === "Frijol"), c = ciclosDe(data).ciclos.find(x => x.cultivo === "Frijol");
   assert.equal(l.length, 2); assert.deepEqual([f.siembras, f.total, c.costo, f.porHa, f.rendimiento, f.costoPorUnidad], [2, 160, 160, 80, { costales: 40 }, 4], "lo mismo que dice su ciclo en Finanzas");
+});
+
+test("de_que_ciclo_fue_lo_ultimo_que_se_trabajo_en_cada_parcela", () => {
+  const data = { parcelas, siembras: [], eventos: [], actividadesContables: [act("a", "2026-05-01", "Siembra", 10, { cultivo: "Chile" }), act("b", "2026-11-05", "Cosechar", 10, { cultivo: "Chile" }), act("c", "2026-02-01", "Riego", 10, { cultivo: "Frijol", parcelaId: "p2" })], ingresosContables: [{ id: "v", fecha: "2026-12-20", monto: 9, cultivo: "Frijol", parcelaId: "p1" }] };
+  const m = ultimoCicloPorParcela(data); assert.deepEqual([m.get("p1").cultivo, m.get("p1").hasta, m.get("p2").hasta], ["Chile", "2026-11-05", "2026-02-01"], "una venta no es trabajar la parcela"); assert.ok(m.get("p1").nombre.startsWith("Chile"));
 });

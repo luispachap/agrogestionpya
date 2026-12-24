@@ -1,3 +1,4 @@
+import { faltaLaBodega, DICE_SIN_LA_BODEGA } from "./bodegaYRancho.js";
 import { NOMBRE_DE_HECHO, nombreDeHecho } from "./nombresDeHechos.js";
 import { INITIAL, today, quienesChecan } from "./inicial.js";
 export { INITIAL, today, quienesChecan };
@@ -1363,7 +1364,7 @@ export function EditorRegistro({ seccion, registro, campos, titulo, upd, del, on
 /* Vista clara para el dueño: cómo va el dinero, sin tecnicismos. */
 // El resultado del año con la cuenta de Finanzas y del cierre de mes (`costoDe`), no con una suma propia. Lo usan
 // «¿Cómo vamos?» y el panel del dueño. Lo comprado para el almacén se enseña aparte: es costo cuando se usa.
-export function ResultadoDelAnio({ data }) {
+export function ResultadoDelAnio({ data, rol }) {
   const hoy = today(), anio = hoy.slice(0, 4);
   const k = useMemo(() => costoDe(data, { desde: `${anio}-01-01`, hasta: hoy }), [data, anio, hoy]);
   const ingresos = ingresosDe(data, `${anio}-01-01`, hoy), resultado = sumarDinero(ingresos, -k.rancho);
@@ -1377,6 +1378,7 @@ export function ResultadoDelAnio({ data }) {
         <span className="text-muted">Ingresos: {fmt(ingresos)}</span>
         <span className="text-muted">Costos y gastos: {fmt(k.rancho)}</span>
       </div>
+      {faltaLaBodega(data, rol) && <div className="text-xs mt-2" style={{ color: "var(--gold)" }}>{DICE_SIN_LA_BODEGA}</div>}
       {k.paraAlmacen > 0 && <div className="text-xs text-muted mt-2">Comprado para el almacén: {fmt(k.paraAlmacen)}. No está en los costos: cuenta cuando se usa.</div>}
       {(k.porClasificar.monto > 0 || k.porValuar > 0) && <div className="text-xs mt-2" style={{ color: "var(--gold)" }}>
         {k.porClasificar.monto > 0 && <>Hay {fmt(k.porClasificar.monto)} en insumos que nadie ha dicho qué fueron. </>}

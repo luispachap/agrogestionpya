@@ -25,7 +25,7 @@ export function ComoVamos({ data, rol, onClose }) {
           <section key={x} aria-label={titulo[x]}>
             {partes.length > 1 && <h3 className="parte-titulo">{titulo[x]}</h3>}
             {x === "semana" && <ResumenSemanal incrustado data={data} />}
-            {x === "anio" && <PanelFinanciero incrustado data={data} />}
+            {x === "anio" && <PanelFinanciero incrustado data={data} rol={rol} />}
             {x === "viene" && <ProyeccionSemanal incrustado data={data} />}
           </section>
         ))}

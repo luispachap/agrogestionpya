@@ -224,3 +224,9 @@ test("sin_compromisos_capturados_tampoco_se_inventa_un_alcanza", () => {
   assert.equal(r.necesita, 0);
   assert.equal(r.hay, 180000);
 });
+
+import { seComparaCon } from "./vigilancia.js";
+test("un_mes_que_la_app_tiene_a_medias_no_se_compara_contra_el_de_este_ano", () => {
+  assert.equal(seComparaCon("2025-12", "2025-12-29"), false, "los registros empiezan el 29: ese diciembre no costó tanto, es que no se sabe"); assert.equal(seComparaCon("2025-12", "2025-12-10"), true); assert.equal(seComparaCon("2025-12", "2025-03-01"), true); assert.equal(seComparaCon("2025-12", null), false);
+  const r = contraElAnoPasado({ movimientos: [{ fecha: "2025-12-30", monto: 50 }, { fecha: "2026-12-01", monto: 900 }], mes: "2026-12", desdeCuando: "2025-12-29" }); assert.equal(r.hayConQueComparar, false); assert.ok(r.dice.startsWith("Diciembre de 2026: ") && !/\d{4}-\d{2}/.test(r.dice), r.dice);
+});

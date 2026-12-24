@@ -31,6 +31,12 @@ import { ventasDe } from "./bodega.js";
 import { cuentaConElRancho } from "./cuentaBodega.js";
 
 const n = (x) => Number(x) || 0;
+// A estos perfiles la base no les manda lo de la bodega (hoja 65): su resultado sale sin lo que la bodega le tomó al rancho, y se
+// les dice (23 dic: al agrónomo le salía una pérdida de seis millones y a la administración una de dos, sin una palabra).
+const SIN_LO_DE_LA_BODEGA = new Set(["finanzas", "agronomo", "encargado"]);
+export const DICE_SIN_LA_BODEGA = "Aquí no está lo que se vende por la bodega: ese dato no le llega a tu perfil.";
+export const faltaLaBodega = (data, rol) => !data?.conLaBodega?.hay && SIN_LO_DE_LA_BODEGA.has(rol);
+
 export function dineroConLaBodega(eventos = [], { desde = null } = {}) {
   const deBodega = (eventos || []).filter(e => typeof e?.tipo === "string" && e.tipo.startsWith("bod_"));
   const vendido = [], entrego = [], presto = [];

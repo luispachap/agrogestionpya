@@ -4,7 +4,7 @@ import { porCerrar, avisosPara } from "../movimientos.js";
 import { fmtN, fmt, sumarDinero, fechaLocal, vivos, saldoCredito } from "../calculos";
 import {
   today, quienDe, seguimientoDe, useTarjetaDelInicio, resultadoDe, costoDe, ingresosDe, LOGO_AGROSELECTOS, MenuCtx, TePregunta, LoQueFaltaExplicar,
-  ClimaDelInicio, AccesosInicio, Foto, AprobacionExternosBanner, nombreEjecutorAct, nombreDeSiembra, reporteSiembra, ResultadoDelAnio,
+  ClimaDelInicio, AccesosInicio, Foto, AprobacionExternosBanner, nombreDeSiembra, reporteSiembra, ResultadoDelAnio,
   calcProyeccionSemanal, seOfrece, dineroDe, gastadoDe, vendidoDe } from "../piezas.jsx";
 import { paraEmpezar } from "../arranque.js";
 import { useMemo, useState, useContext, useEffect } from "react";
@@ -102,7 +102,7 @@ function useTrabajoDeHoy(data) {
 }
 // Si la tarjeta tiene algo que pedir (hoy sin registrar, días atrasados o gente sin entrada ni salida).
 const faltaAlgoDeHoy = (t) => !!t && (t.hoySinNada || t.conAlgoHoy === 0 || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 || t.atrasados.length > 0 || t.atrasadosDeAntes.length > 0 || t.sinMarcasAntes.length > 0 || t.sinSalidaAntes.length > 0);
-function ElTrabajoDeHoy({ t, onIr }) {
+function ElTrabajoDeHoy({ t, onIr, conPagos = true }) {
   const tarjeta = useTarjetaDelInicio("hoy");
   const hoy = today();
   if (!t) return null;
@@ -135,8 +135,30 @@ function ElTrabajoDeHoy({ t, onIr }) {
         {t.sinSalidaAntes.map(x => <div key={x.fecha} className="flex-b" style={{ gap: 8, marginTop: 4 }}><span className="text-xs">El {diaConNombre(x.fecha)}: a {x.cuantos === 1 ? "1 persona le" : `${x.cuantos} personas les`} falta su salida. Su día sí cuenta para el pago; sin la salida, su costo no llega a la parcela.</span>
           <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Abrir la tabla del ${diaConNombre(x.fecha)} para poner las salidas`} onClick={() => abrir(x.fecha)}>Abrir</button></div>)}
       </div>}
-      <button className="acc-link" style={{ marginTop: 10, padding: 0 }} onClick={() => onIr("nomina")}>Pagos de la semana ›</button>
-      <button className="acc-link" style={{ marginTop: 10, marginLeft: 16, padding: 0 }} onClick={() => onIr("eldia", { tab: "cortes", fecha: hoy, horario: true })}>Cambiar el horario ›</button>
+      {conPagos && <><button className="acc-link" style={{ marginTop: 10, padding: 0 }} onClick={() => onIr("nomina")}>Pagos de la semana ›</button>
+      <button className="acc-link" style={{ marginTop: 10, marginLeft: 16, padding: 0 }} onClick={() => onIr("eldia", { tab: "cortes", fecha: hoy, horario: true })}>Cambiar el horario ›</button></>}
+    </div>
+  );
+}
+
+// LAS ÚLTIMAS ACTIVIDADES, una sola lista para todos los inicios (23 dic: el encargado leía «Sin actividades aún» con toda la raya y la
+// tabla del día adentro, porque la suya sólo miraba lo tecleado a mano). Lo que costó sólo sale donde hay a dónde ir a verlo.
+function UltimasActividades({ data, onVerTodo }) {
+  const ultimas = useMemo(() => ultimasActividades(data.actividadesContables || data.actividades, { catalogo: catalogoDeClaves(data.eventos || []) }), [data.actividadesContables, data.actividades, data.eventos]);
+  return (
+    <div className="card">
+      <div className="flex-b mb-2"><span className="card-title" style={{ marginBottom: 0 }}>Últimas actividades</span>{onVerTodo && <button className="btn-ghost btn-sm" onClick={onVerTodo}>Ver todo ›</button>}</div>
+      {ultimas.length === 0 && <div className="text-muted text-sm">Sin actividades aún</div>}
+      {ultimas.map(a => {
+        const p = data.parcelas.find(x => x.id === a.parcelaId);
+        return (
+          <div key={a.id} className="list-item">
+            <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
+            <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{lugarDeActividad(a, () => p?.nombre)} · {diaConNombre(a.fecha)}{a.deRaya ? ` · de la raya${a.personas ? `, ${a.personas} ${a.personas === 1 ? "persona" : "personas"}` : ""}` : ""}</div></div>
+            {onVerTodo && <div className="li-right"><div className="li-val">{fmt(a.costoTotal)}</div></div>}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -147,7 +169,6 @@ export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, onlin
   const trabajoDeHoy = useTrabajoDeHoy(data);
   const actsC = data.actividadesContables || data.actividades;
   const cTotal = actsC.reduce((s, a) => s + a.costoTotal, 0);
-  const ultimas = useMemo(() => ultimasActividades(data.actividadesContables || data.actividades, { catalogo: catalogoDeClaves(data.eventos || []) }), [data.actividadesContables, data.actividades, data.eventos]);
   // La misma cuenta que enseña Finanzas (`resultadoDe`): antes cada pantalla sumaba por su lado y no coincidían.
   // De cuándo es la cifra (Luis, 12 dic): un botón por periodo; lo escogido se recuerda en este aparato. «Todo» es lo de siempre.
   const [periodoId, setPeriodoId] = useState(() => { try { return localStorage.getItem(LLAVES.periodoInicio) || PERIODO_DE_FABRICA; } catch { return PERIODO_DE_FABRICA; } });
@@ -208,19 +229,7 @@ export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, onlin
         <LoQueFaltaExplicar data={data} onIr={onIr || onNav} />
         <ClimaDelInicio data={data} upd={upd} puedeUbicar />
         <AccesosInicio />
-        <div className="card">
-          <div className="flex-b mb-2"><span className="card-title" style={{ marginBottom: 0 }}>Últimas actividades</span><button className="btn-ghost btn-sm" onClick={() => onNav("movimientos")}>Ver todo ›</button></div>
-          {ultimas.map(a => {
-            const p = data.parcelas.find(x => x.id === a.parcelaId);
-            return (
-              <div key={a.id} className="list-item">
-                <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
-                <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{lugarDeActividad(a, () => p?.nombre)} · {diaConNombre(a.fecha)}{a.deRaya ? ` · de la raya${a.personas ? `, ${a.personas} ${a.personas === 1 ? "persona" : "personas"}` : ""}` : ""}</div></div>
-                <div className="li-right"><div className="li-val">{fmt(a.costoTotal)}</div></div>
-              </div>
-            );
-          })}
-        </div>
+        <UltimasActividades data={data} onVerTodo={() => onNav("movimientos")} />
         {data.incidencias.filter(i => i.estado === "pendiente").length > 0 && (
           <div className="card" style={{ cursor: "pointer" }} onClick={() => onNav("equipo")}>
             <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Incidencias pendientes</span><span className="badge badge-red">{data.incidencias.filter(i => i.estado === "pendiente").length}</span></div>
@@ -233,19 +242,16 @@ export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, onlin
 }
 
 /* ════════════ ENCARGADO — INICIO ════════════ */
-export function EncargadoHome({ data, session, onNav, onLogout, online }) {
+export function EncargadoHome({ data, session, onNav, onIr, onLogout, online }) {
+  // El mismo día que ve la administración (23 dic: aquí decía «Presentes hoy 0» y «aún no has pasado lista» con 17 personas puestas en
+  // la tabla del día: sólo leía el pase de lista palomeado y lo tecleado a mano).
+  const trabajoDeHoy = useTrabajoDeHoy(data);
   const tareasActivas = (data.tareas || []).filter(t => t.estado === "pendiente").length;
   const prestamosActivos = vivos(data.prestamos).filter(p => p.estado === "activo");
   const saldoPrestamos = prestamosActivos.reduce((s, p) => s + (p.monto - (p.abonado || 0)), 0);
   const caja = vivos(data.cajachica).reduce((s, c) => s + (c.tipo === "entrada" ? c.monto : -c.monto), 0);
   const misGastos = vivos(data.cajachica).filter(c => c.tipo === "salida").reduce((s, c) => s + c.monto, 0);
-  // Resumen del día
-  const hoy = today();
-  const tareasHoy = (data.tareas || []).filter(t => t.estado === "pendiente");
-  const tareasUrgentes = tareasHoy.filter(t => t.prioridad === "alta");
-  const asistenciaHoy = (data.asistencia || []).filter(a => a.fecha === hoy);
-  const presentesHoy = asistenciaHoy.filter(a => a.presente).length;
-  const actividadesHoy = (data.actividades || []).filter(a => a.fecha === hoy).length;
+  const tareasUrgentes = (data.tareas || []).filter(t => t.estado === "pendiente" && t.prioridad === "alta");
 
   return (
     <div>
@@ -260,29 +266,13 @@ export function EncargadoHome({ data, session, onNav, onLogout, online }) {
           <div className="text-sm text-muted mt-2">Panel del encargado de campo</div>
         </div>
 
-        {/* Resumen del día */}
-        <div className="card">
-          <div className="card-title">Tu día de hoy</div>
-          <div className="stat-row" style={{ marginBottom: 10 }}>
-            <div className="stat-card"><div className="stat-label">Presentes hoy</div><div className="stat-val" style={{ fontSize: 20 }}>{presentesHoy}</div></div>
-            <div className="stat-card"><div className="stat-label">Registros hoy</div><div className="stat-val" style={{ fontSize: 20 }}>{actividadesHoy}</div></div>
+        {tareasUrgentes.length > 0 && (
+          <div className="alert alert-red" style={{ cursor: "pointer" }} onClick={() => onNav("tareas")}>
+            <span className="alert-icon"><Ic e="🚨" /></span>
+            <div className="alert-body"><div className="alert-title">{tareasUrgentes.length === 1 ? "1 tarea urgente" : `${tareasUrgentes.length} tareas urgentes`}</div><div className="alert-desc">{tareasUrgentes[0].titulo}</div></div>
           </div>
-          {tareasUrgentes.length > 0 && (
-            <div className="alert alert-red" style={{ marginBottom: 8 }}>
-              <span className="alert-icon"><Ic e="🚨" /></span>
-              <div className="alert-body"><div className="alert-title">{tareasUrgentes.length} tarea(s) urgente(s)</div><div className="alert-desc">{tareasUrgentes[0].titulo}</div></div>
-            </div>
-          )}
-          {asistenciaHoy.length === 0 && (
-            <div className="alert alert-gold" style={{ marginBottom: 0 }}>
-              <span className="alert-icon"><Ic e="📅" /></span>
-              <div className="alert-body"><div className="alert-desc">Aún no has pasado lista hoy</div></div>
-            </div>
-          )}
-          {asistenciaHoy.length > 0 && tareasUrgentes.length === 0 && (
-            <div className="text-sm text-muted">{tareasActivas} tarea(s) pendiente(s) en total</div>
-          )}
-        </div>
+        )}
+        <ElTrabajoDeHoy t={trabajoDeHoy} onIr={onIr || onNav} conPagos={false} />
 
         <div className="stat-row">
           <div className="stat-card wide" style={{ cursor: "pointer" }} onClick={() => onNav("caja")}>
@@ -297,20 +287,7 @@ export function EncargadoHome({ data, session, onNav, onLogout, online }) {
         </div>
         <ClimaDelInicio data={data} />
         <AccesosInicio />
-        <div className="card">
-          <div className="card-title">Actividad reciente del equipo</div>
-          {[...(data.actividades || [])].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 4).map(a => {
-            const p = data.parcelas.find(x => x.id === a.parcelaId);
-            const quien = nombreEjecutorAct(data, a.registradoPor)?.split(" ")[0];
-            return (
-              <div key={a.id} className="list-item">
-                <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
-                <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{p?.nombre} · {quien || "—"} · {a.fecha}</div></div>
-              </div>
-            );
-          })}
-          {(data.actividades || []).length === 0 && <div className="text-muted text-sm">Sin actividades aún</div>}
-        </div>
+        <UltimasActividades data={data} />
         <AprobacionExternosBanner data={data} onNav={onNav} />
       </div>
     </div>
@@ -321,7 +298,7 @@ export function EncargadoHome({ data, session, onNav, onLogout, online }) {
 export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd }) {
   const apls = (data.aplicaciones || []).filter(a => a.registradoPor === session.id);
   const esteMes = apls.filter(a => a.fecha.slice(0, 7) === today().slice(0, 7));
-  const parcelasActivas = data.parcelas.filter(p => p && p.activo !== false).length;
+  const parcelasActivas = data.parcelas.filter(p => p && p.activo !== false).length, enLaTierra = (data.siembras || []).filter(s => s.estado === "activa").length;
   const tareasMias = (data.tareas || []).filter(t => t.asignadoPor === session.id && t.estado === "pendiente");
 
   return (
@@ -336,7 +313,7 @@ export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd 
         {add && upd && <TePregunta data={data} add={add} upd={upd} session={session} />}
         <div className="stat-row">
           <div className="stat-card"><div className="stat-label">Aplicaciones del mes</div><div className="stat-val">{esteMes.length}</div></div>
-          <div className="stat-card"><div className="stat-label">Parcelas en campo</div><div className="stat-val">{parcelasActivas}</div></div>
+          <div className="stat-card" style={{ cursor: "pointer" }} onClick={() => onNav("panel-parcelas")}><div className="stat-label">Siembras en la tierra</div><div className="stat-val">{enLaTierra}</div><div className="stat-sub">de {parcelasActivas} {parcelasActivas === 1 ? "parcela" : "parcelas"}</div></div>
         </div>
 
         <ClimaDelInicio data={data} upd={upd} />
@@ -398,6 +375,9 @@ function HoyEnElRancho({ data }) {
 export function DuenoHome({ data, session, onNav, onLogout }) {
   const siembrasActivas = (data.siembras || []).filter(s => s.estado === "activa").length;
   const cultivosActivos = (data.siembras || []).filter(s => s.estado === "activa");
+  // Lo que la bodega le tomó al rancho en el año (sus ventas de producto del rancho); decía «Enviado a bodega $0» con tres millones y
+  // medio vendidos allá (23 dic): sólo leía el flete de los envíos. Si la bodega no se lleva en la app, se queda el envío.
+  const anio = today().slice(0, 4), tomoLaBodega = data.conLaBodega?.hay ? sumarDinero(data.conLaBodega.vendido.filter(x => x.fecha.startsWith(anio)).map(x => x.monto)) : 0;
   const enviosBodega = (data.envios_bodega || []).reduce((s, e) => s + (e.costoTotal || 0), 0);
   // Comercialización: lo que hay en bodega y lo que está en la calle por cobrar
   const cajasBodega = (data.terminados || []).reduce((s, t) => s + (t.cajas || 0), 0);
@@ -424,8 +404,9 @@ export function DuenoHome({ data, session, onNav, onLogout }) {
         <ResultadoDelAnio data={data} />
 
         <div className="stat-row">
-          <div className="stat-card"><div className="stat-label">Cultivos activos</div><div className="stat-val" style={{ fontSize: 22 }}>{siembrasActivas}</div></div>
-          <div className="stat-card"><div className="stat-label">Enviado a bodega</div><div className="stat-val" style={{ fontSize: 16 }}>{fmt(enviosBodega)}</div></div>
+          <div className="stat-card"><div className="stat-label">Siembras en la tierra</div><div className="stat-val" style={{ fontSize: 22 }}>{siembrasActivas}</div></div>
+          {tomoLaBodega > 0 ? <div className="stat-card" style={{ cursor: "pointer" }} onClick={() => onNav("caja-bodega")}><div className="stat-label">La bodega tomó del rancho en {anio}</div><div className="stat-val" style={{ fontSize: 16 }}>{fmt(tomoLaBodega)}</div></div>
+            : <div className="stat-card"><div className="stat-label">Gastado en envíos a bodega</div><div className="stat-val" style={{ fontSize: 16 }}>{fmt(enviosBodega)}</div></div>}
         </div>
 
         {(cajasBodega > 0 || embPend.length > 0) && (

@@ -3,7 +3,7 @@ import { pedirTexto, preguntar } from "../avisar.js";
 import { useState, useEffect, useRef } from "react";
 import { ajusteVigente } from "../cuadrillas.js";
 import { fmt, fechaLocal } from "../calculos";
-import { ranchosEnUso } from "../facilidad.js";
+import { ranchosEnUso, esLaNave } from "../facilidad.js";
 import { nombreDeModalidad, today, quienesChecan, horaCorta, quienDe, tocaAlChecar, LectorQR, TocaHoy, LOGO_AGRO, nombreDeCategoria, DibujoQR } from "../piezas.jsx";
 import { Ic } from "../icons.jsx";
 import { NAVE, quienEsPorQR, quienEsPorPin, marcar, resumenDelDia as resumenDeAsistencia, emitirCredencial, textoDeCredencial } from "../checador.js";
@@ -158,7 +158,7 @@ export function Checador({ data, add, session, onNav, onIr, onClose, listo = tru
           <span className="text-sm text-muted">Estás registrando en</span>
           <select className="inp" value={lugarId} disabled={!!cerrado} onChange={e => setLugarId(e.target.value)} aria-label="Dónde se registra">
             <option value="nave">La nave</option>
-            {ranchosEnUso(data.ranchos, data.parcelas).map(x => <option key={x.id} value={x.id}>Llegó directo a: {x.nombre}</option>)}
+            {ranchosEnUso(data.ranchos, data.parcelas).filter(x => !esLaNave(x, data.parcelas)).map(x => <option key={x.id} value={x.id}>Llegó directo a: {x.nombre}</option>)}
           </select>
         </div>
         {lugar.tipo !== "nave" && <div className="text-xs" style={{ color: "var(--gold)", margin: "-4px 2px 10px" }}>Llegada directa a campo: queda registrado que la autorizó {session.nombre}.</div>}
@@ -223,7 +223,7 @@ export function Credenciales({ data, upd, session, onClose }) {
                 <label style={{ flex: 1, display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                   <input type="checkbox" disabled={!t.credencial?.codigo} checked={!!sel[t.id]} onChange={e => setSel(x => ({ ...x, [t.id]: e.target.checked }))} />
                   <span className="mn-tx"><span className="mn-n">{t.nombre}</span>
-                    <span className="mn-s">{t.credencial?.codigo ? `Emitida el ${fechaLocal(new Date(t.credencial.emitida))}${(t.credencialesAnteriores || []).length ? ` · van ${(t.credencialesAnteriores || []).length + 1}` : ""}` : "Sin credencial: checa con PIN"}</span></span>
+                    <span className="mn-s">{t.credencial?.codigo ? `Emitida el ${fechaLocal(new Date(t.credencial.emitida))}${(t.credencialesAnteriores || []).length ? ` · van ${(t.credencialesAnteriores || []).length + 1}` : ""}` : String(t.pin ?? "").trim() ? "Sin credencial: checa con PIN" : "Sin credencial ni PIN: todavía no puede checar"}</span></span>
                 </label>
                 {puedeEmitir && <button className="btn btn-outline btn-sm" onClick={() => (t.credencial?.codigo ? otra(t) : emitir(t))}>{t.credencial?.codigo ? "Emitir otra" : "Emitir"}</button>}
               </div>

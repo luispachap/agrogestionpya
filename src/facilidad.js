@@ -64,6 +64,8 @@ export function deshecha(act, { quien, ahora, capturadaEn }) {
 // no está»). Una parcela que se dejó de trabajar o una persona que ya no trabaja aquí queda con `activo: false`: sale de
 // las listas para escoger y todo lo que ya se registró con ella sigue contando igual en reportes, costos y pagos.
 export const enUso = (lista) => (Array.isArray(lista) ? lista : []).filter(p => p && p.activo !== false);
+// La nave dada de alta entre los ranchos (para tener su ubicación): al checar ya está «La nave», no se ofrece dos veces.
+export const esLaNave = (r, parcelas) => /^(la )?nave\b/i.test(String(r?.nombre || "").trim()) && !(parcelas || []).some(p => p?.ranchoId === r.id);
 // Un rancho del que ya no se trabaja NINGUNA de sus parcelas (se dejó de rentar) tampoco se ofrece. El que no tiene parcelas sí.
 export const ranchosEnUso = (ranchos, parcelas) => enUso(ranchos).filter(r => { const suyas = (parcelas || []).filter(p => p?.ranchoId === r.id); return !suyas.length || enUso(suyas).length > 0; });
 // Para dejar de usarla: sólo marca, con quién y cuándo. Regresarla quita la marca y deja dicho que estuvo fuera.

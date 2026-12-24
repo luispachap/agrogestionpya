@@ -1,7 +1,7 @@
 // La pantalla «PaseLista» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, periodoCorto } from "../calculos.js";
 import { useState } from "react";
 import { catalogoEn as catalogoDeActividades } from "../actividades.js";
 import { Ic } from "../icons.jsx";
@@ -112,7 +112,7 @@ function PaseLista({ data, add, upd, session, onClose }) {
           <button className="btn-num" onClick={() => setOffset(o => o - 1)}>‹</button>
           <div style={{ textAlign: "center" }}>
             <div className="font-bold text-sm">{offset === 0 ? "Esta semana" : offset === -1 ? "Semana pasada" : `Hace ${-offset} semanas`}</div>
-            <div className="text-xs text-muted">{ini} al {fin}</div>
+            <div className="text-xs text-muted">{periodoCorto(ini, fin)}</div>
           </div>
           <button className="btn-num" onClick={() => setOffset(o => Math.min(0, o + 1))} disabled={offset >= 0}>›</button>
         </div>

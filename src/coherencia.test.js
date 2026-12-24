@@ -17,7 +17,9 @@ import { listaDeMovimientos, totalesDe, filtrarMovimientos } from "./listaDeMovi
 import { registrosDe } from "./ciclosDelRancho.js";
 import { registrarCuadrilla } from "./eventuales.js";
 import { nuevaSalida, salidasDe } from "./salidas.js";
-import { ventasPorBascula, entregasPorBajar, bajarDeLaDeuda } from "./dineroMovido.js";
+import { ventasPorBascula, entregasPorBajar, bajarDeLaDeuda, quizaYaContado, ingresosQuizaDobles } from "./dineroMovido.js";
+import { desgloseDeManoDeObra } from "./resultado.js";
+import { faltaLaBodega } from "./bodegaYRancho.js";
 import { loQueHayQuePagar } from "./vigilancia.js";
 import { candidatosDelBanco, proponerConciliacion } from "./banco.js";
 import { movimientosContables } from "./polizas.js";
@@ -237,4 +239,30 @@ test("lo_que_hay_que_pagar_en_la_semana_sale_solo_y_lo_ya_pagado_no_se_pide_otra
   const l = loQueHayQuePagar({ raya, eventos: [pago(2500), pago(9999, "2026-11-02")], aguinaldo: { anio: 2026, falta: 800 }, creditos });
   assert.deepEqual(l.map(x => [x.de, x.monto]), [["raya", "7500"], ["luz", ""], ["aguinaldo", "800"], ["deuda", "4000"]]); assert.match(l[3].concepto, /Fertilizante \(se venció el 12 nov 2026\)/);
   assert.deepEqual(loQueHayQuePagar({ raya, eventos: [pago(10000)] }).map(x => x.monto), ["", ""], "ya pagada");
+});
+
+/* ════════════ CUENTAS QUE NO TENÍAN PRUEBA CON SU NOMBRE (23 dic) ════════════ */
+test("la_nomina_dice_que_fue_en_efectivo_que_por_transferencia_y_que_es_estimado_y_suma_exacto", () => {
+  const raya = (id, costoMO, r) => ({ id, costoMO, _deRaya: r }), l = [raya("1", 100.01, { pagoSemana: 1000, dispersion: 0 }), raya("2", 400, { pagoSemana: 1605, dispersion: 2395 }), raya("3", 300, { pagoSemana: 1000, dispersion: 2000, estimado: true }), { id: "4", costoMO: 50, _deEventos: ["e"] }, { id: "5", costoMO: 7 }, { id: "6", costoMO: 0 }];
+  const d = Object.fromEntries(desgloseDeManoDeObra(l).map(x => [x.clave, x.monto]));
+  assert.deepEqual(d, { raya: 360.51, raya_transferencia: 239.5, raya_estimada: 200, registrada: 50, tecleada: 7 }); assert.equal(sumarDinero(Object.values(d)), 857.01); assert.deepEqual(desgloseDeManoDeObra([]), [], "lo que no hay no sale en cero");
+});
+
+test("un_ingreso_tecleado_que_puede_ser_la_misma_venta_de_la_bascula_o_lo_que_entrego_la_bodega_se_dice_y_no_se_quita", () => {
+  const s = salidasDe([salida()]), bodega = { entrego: [{ id: "b1", fecha: "2026-11-20", monto: 5000 }] }, g = (mas) => ({ id: "g", fecha: "2026-11-15", monto: 90000, ...mas }), de = (x) => quizaYaContado(x, { salidas: s, bodega }).map(y => y.de);
+  assert.deepEqual(de(g()), ["bascula"]); assert.deepEqual(de(g({ fecha: "2026-11-26" })), [], "a más de quince días ya no"); assert.deepEqual(de(g({ monto: 89999 })), []); assert.deepEqual(de(g({ salidaId: "sal-1" })), [], "el que ya está ligado no está repetido");
+  assert.deepEqual([de(g({ monto: 5000, fecha: "2026-11-22" })), de(g({ monto: 5000, fecha: "2026-11-25" }))], [["bodega"], []]);
+  assert.deepEqual(ingresosQuizaDobles({ ingresos: [g(), g({ id: "h", monto: 12 }), g({ id: "c", cancelado: true })], salidas: s, bodega }).map(x => x.ingreso.id), ["g"], "lo cancelado no se pregunta");
+});
+
+test("a_quien_no_le_llega_lo_de_la_bodega_se_le_dice_que_su_resultado_va_sin_eso", () => {
+  const sin = armar(), con = armar({ eventos: [libro({ ranchoCompra: 900 })] });
+  assert.deepEqual(["finanzas", "agronomo", "encargado", "dueno", "admin", undefined].map(r => faltaLaBodega(sin, r)), [true, true, true, false, false, false]); assert.equal(faltaLaBodega(con, "finanzas"), false, "si le llega, no se dice");
+});
+
+test("un_prestamo_o_un_abono_de_la_caja_de_la_raya_que_tambien_se_capturo_en_prestamos_sale_una_sola_vez", () => {
+  const presto = (fecha, monto) => [ev("prestamo_solicitud", fecha, { trabajadorId: "t1", monto }), ev("prestamo_entrega", fecha, { solicitudId: "s", trabajadorId: "t1", monto, medio: "efectivo" })], enCaja = lote([caja("PRESTAMO A PERSONA UNO", 800)]);
+  assert.deepEqual(mueve({ eventos: [enCaja] }), da(0, 0, 0, 800)); assert.deepEqual(mueve({ eventos: [enCaja, ...presto("2026-11-12", 800)] }), da(0, 0, 0, 800), "el mismo importe, la misma semana: es el mismo"); assert.deepEqual(mueve({ eventos: [enCaja, ...presto("2026-12-05", 800)] }), da(0, 0, 0, 1600), "tres semanas después es otro");
+  const abono = (monto) => ev("abono_prestamo", "2026-11-13", { prestamoId: "s", trabajadorId: "t1", monto }), entro = lote([caja("PAGO DE PRESTAMO", 500, "entrada")]);
+  assert.deepEqual(mueve({ eventos: [entro, abono(500)] }), da(0, 0, 500, 0)); assert.deepEqual(mueve({ eventos: [entro, abono(300)] }), da(0, 0, 800, 0), "de otro importe, son dos");
 });

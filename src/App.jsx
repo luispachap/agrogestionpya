@@ -1438,7 +1438,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
               {page === "riego" && <Riego parcelaInicial={navParam?.parcelaId} data={data} add={add} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "maquinas" && <Maquinas key={navParam?.vez || 0} data={data} add={add} upd={upd} session={session} onNav={setPage} abrirEn={navParam?.tab} />}
               {page === "salidas" && <SalidasBascula data={data} add={add} upd={upd} session={session} hojaInicial={navParam?.hojaDeEnvios} onClose={() => setPage("home")} />}
-              {page === "home" && <EncargadoHome data={data} session={session} onNav={setPage} onLogout={cerrarSesion} online={online} />}
+              {page === "home" && <EncargadoHome data={data} session={session} onNav={setPage} onIr={irCon} onLogout={cerrarSesion} online={online} />}
               {page === "checador" && <Checador data={data} add={add} session={session} onNav={setPage} onIr={irCon} onClose={() => setPage("home")} listo={eventosListos} cerrado={clavado ? cerrado : null} onCerrar={cerrarChecador} onAbrir={abrirChecador} />}
               {page === "credenciales" && <Credenciales data={data} upd={upd} session={session} onClose={() => setPage("home")} />}
               {page === "reparto" && <Reparto data={data} add={add} session={session} onNav={setPage} onClose={() => setPage("home")} />}

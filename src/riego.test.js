@@ -62,3 +62,11 @@ test("corregir_la_ficha_del_pozo_no_deja_huerfanos_sus_riegos", () => {
   assert.equal(pz.length, 1); assert.equal(pz[0].lps, 30);
   assert.equal(leerRiego(r, { pozos: pz, parcelas }).litros, 540000);
 });
+
+import { gastoDelRecibo, egresoDelRecibo } from "./riego.js";
+test("el_recibo_de_la_luz_encuentra_su_gasto_aunque_se_haya_tecleado_aparte", () => {
+  const recibo = { id: "r1", datos: { importe: 4321.5, desde: "2026-10-01", hasta: "2026-10-31" } }, g = (mas) => ({ id: "e", fecha: "2026-11-20", monto: 4321.5, concepto: "LUZ", ...mas });
+  assert.equal(gastoDelRecibo(recibo, [g()])?.id, "e", "mismo importe, a veinte días"); assert.equal(gastoDelRecibo(recibo, [g({ fecha: "2026-12-20" })]), null, "a cincuenta días ya no"); assert.equal(gastoDelRecibo(recibo, [g({ cancelado: true })]), null, "uno cancelado no es su gasto");
+  assert.equal(gastoDelRecibo(recibo, [g({ reciboCfeId: "otro" })]), null, "ese gasto ya es de otro recibo"); assert.equal(gastoDelRecibo(recibo, [g(), g({ id: "suyo", monto: 1, reciboCfeId: "r1" })])?.id, "suyo", "el ligado manda");
+  const e = egresoDelRecibo(recibo, "UNO", { fecha: "2026-11-05" }); assert.deepEqual([e.monto, e.fecha, gastoDelRecibo(recibo, [e])?.id], [4321.5, "2026-11-05", e.id]);
+});

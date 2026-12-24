@@ -58,3 +58,13 @@ test("el_resumen_de_hoy_solo_informa_no_dice_falta_ni_no_vino_ni_ordena", () => 
   const texto = readFileSync(new URL("./hoy.js", import.meta.url), "utf8").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
   assert.ok(!/no vino|falt[óo]\b|deber[ií]a|hay que/i.test(texto));
 });
+
+import { loUltimoDelCampo } from "./hoy.js";
+test("en_que_se_trabajo_la_ultima_vez_sale_de_la_tabla_de_lo_tecleado_o_de_la_raya_lo_que_sea_mas_nuevo", () => {
+  const ev = (id, fecha, datos) => ({ id, tipo: "asignacion", estado: "vigente", cuando: `${fecha}T13:00:00.000Z`, capturado: `${fecha}T14:00:00.000Z`, fecha, quien: { id: "u1", nombre: "ADMIN DE PRUEBA" }, datos }), parcelas = [{ id: "p1", nombre: "UNO" }, { id: "p2", nombre: "DOS" }];
+  const raya = { id: "r", fecha: "2026-12-05", parcelaId: "p2", tipo: "Riego", trabajadorNombre: "X", costoMO: 100, _deRaya: {} }, base = { parcelas, actividades: [raya], hoy: "2026-12-23" };
+  assert.deepEqual(loUltimoDelCampo(base).trabajos.map(t => [t.parcela, t.actividad]), [["DOS", "Riego"]]); assert.equal(loUltimoDelCampo(base).fecha, "2026-12-05");
+  const u = loUltimoDelCampo({ ...base, eventos: [ev("a1", "2026-12-22", { trabajadorIds: ["t1"], corte: "c1", parcelaId: "p1", actividad: "Deshierbe" }), ev("a2", "2026-12-24", { trabajadorIds: ["t1"], corte: "c1", parcelaId: "p2", actividad: "Mañana" })] });
+  assert.deepEqual([u.fecha, u.trabajos.map(t => [t.parcela, t.actividad, t.personas])], ["2026-12-22", [["UNO", "Deshierbe", 1]]], "lo propuesto para mañana todavía no pasó"); assert.equal(loUltimoDelCampo({ parcelas, hoy: "2026-12-23" }), null);
+  assert.equal(loUltimoDelCampo({ ...base, actividades: [{ ...raya, registradoPor: { tipo: "almacen" } }] }), null, "un consumo del almacén no es gente trabajando");
+});
