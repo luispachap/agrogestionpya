@@ -108,7 +108,8 @@ export function nombreDelCatalogo(nombre) {
 }
 // Cómo empieza una palabra dicha de varias formas: «deshierbando», «deshierbaron» y Deshierbe; «regando», «riego».
 const raizDe = (w) => w.replace(/(aron|ieron|eron|amos|imos|aban|ados?|adas?|idos?|idas?|ando|iendo|ar|er|ir|an|en|io|as|es|os|o|a|e)$/, "");
-export const dePalabra = (w) => { const r = raizDe(w); return r.length < 3 ? [w] : [r, r.replace(/ie([^aeiou]+)$/, "e$1"), r.replace(/e([^aeiou]+)$/, "ie$1"), r.replace(/o([^aeiou]+)$/, "ue$1"), r.replace(/ue([^aeiou]+)$/, "o$1")]; };
+const IRREGULAR = { pus: "pon", hic: "hac", hiz: "hac" };   // «pusieron hule» es Poner hule; «hicieron coronas», Hacer coronas
+export const dePalabra = (w) => { const r = raizDe(w); return r.length < 3 ? [w] : [r, ...(IRREGULAR[r] ? [IRREGULAR[r]] : []), r.replace(/ie([^aeiou]+)$/, "e$1"), r.replace(/e([^aeiou]+)$/, "ie$1"), r.replace(/o([^aeiou]+)$/, "ue$1"), r.replace(/ue([^aeiou]+)$/, "o$1")]; };
 // QUÉ ACTIVIDAD SE DIJO en una frase cualquiera («anduvieron poniendo hule» → Poner hule): la que trae todas sus palabras. Con dos que caben igual, ninguna: no se escoge.
 //   propias   nombres que el rancho agregó al catálogo
 const NO_PESA = new Set(["del", "los", "las", "con", "para", "por", "una", "que", "corredora"]);

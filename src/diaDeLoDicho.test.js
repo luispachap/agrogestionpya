@@ -29,7 +29,7 @@ test("lo_que_sigue_en_el_mismo_mensaje_es_del_mismo_dia_si_no_se_dice_otro", () 
   assert.deepEqual(f("Ayer se descompuso la bomba. Hace falta comprar un empaque."), ["25", "26"], "lo que hace falta, hace falta hoy"); assert.deepEqual(f("Compramos 2 filtros en 500 pesos. Ayer regamos Rancho 4 seis horas."), ["26", "25"]);
 });
 test("de_un_tramo_se_pregunta_que_dia_fue_y_la_respuesta_lo_dice", () => {
-  for (const f of ["La semana pasada pagamos 3000 pesos de luz", "Compramos 3000 pesos de diésel el mes pasado", "Ayer y hoy compramos 3000 pesos de diésel"]) { const x = una(f); assert.ok(x.falta.includes("qué día fue"), f); assert.equal(plan(f).propuestas[0].preguntas.at(-1), "¿Qué día fue?", f); }
+  for (const f of ["La semana pasada pagamos 3000 pesos de luz", "Compramos 3000 pesos de diésel el mes pasado", "Ayer y hoy compramos 3000 pesos de diésel"]) { const x = una(f); assert.ok(x.falta.includes("qué día fue"), f); assert.match(plan(f).propuestas[0].preguntas.at(-1), /^¿Qué día fue\?/, f); }
   const p = una("La semana pasada pagamos 3000 pesos de luz"); for (const [t, dia] of [["el jueves 17", "2026-12-17"], ["el 18", "2026-12-18"], ["fue el sábado", "2026-12-19"], ["viernes", "2026-12-25"], ["antier", "2026-12-24"]]) { const r = aclarar({ propuesta: p, respuesta: { texto: t }, personas, parcelas, hoy: HOY }); assert.equal(r.ok, true, t); assert.equal(r.propuesta.fecha, dia, t); assert.deepEqual(r.propuesta.falta, [], t); }
   assert.equal(aclarar({ propuesta: p, respuesta: { texto: "quién sabe" }, personas, parcelas, hoy: HOY }).ok, false);
 });

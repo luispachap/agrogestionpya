@@ -125,7 +125,7 @@ export function horasDichas(frase, numeros = numerosDichos(frase)) {
   const t = normalizar(frase).toLowerCase(), hora = (h, m, media) => (/^\d/.test(h) ? Number(h) : UNIDADES[h]) + (Number(m) || 0) / 60 + (media ? 0.5 : 0), tramos = [...t.matchAll(DE_A)].map(x => [hora(x[1], x[2], x[3]), hora(x[4], x[5], x[6])]);
   if (tramos.length) { const h = tramos.reduce((s, [a, b]) => s + (b > a ? b - a : b + 12 - a), 0); return h > 0 && h <= 24 ? Math.round(h * 100) / 100 : null; }
   const dichas = [...new Set(numeros.filter(n => /^horas?$/.test(n.unidad || "")).map(n => n.valor))];
-  if (dichas.length === 1) return dichas[0] + (/\bhoras? y media\b/.test(t) ? 0.5 : 0);
+  if (dichas.length === 1) return dichas[0] > 24 ? null : dichas[0] + (/\bhoras? y media\b/.test(t) ? 0.5 : 0);
   return !dichas.length && /\bmedia hora\b/.test(t) ? 0.5 : null;
 }
 
@@ -372,10 +372,10 @@ export function hechosDeCompra(frase, numeros) {
 export function resolverCompra({ cantidad, precio, porA, total, articulo, varios, duda }) {
   if (duda != null) return { monto: null, precioUnitario: duda, falta: ["si es por unidad o el total"], porque: `Se dijo ${cantidad.valor} ${cantidad.unidad} de ${pesoDe(duda)}: falta saber si es lo de cada uno o lo de todo.` };
   if (varios) return { monto: null, precioUnitario: null, falta: ["cuánto fue todo junto"], porque: `Se dijeron varios importes (${varios.map(pesoDe).join(", ")}): falta saber cuánto fue todo junto.` };
-  const q = cantidad?.valor > 0 ? cantidad.valor : null, u = unidadEnSingular(cantidad?.unidad), cuantos = q ? `${q.toLocaleString("es-MX")} ${cantidad.unidad}` : "";
+  const q = cantidad?.valor > 0 ? cantidad.valor : null, u = unidadEnSingular(cantidad?.unidad), porU = u === "uno" ? "cada uno" : `por ${u}`, cuantos = q ? `${q.toLocaleString("es-MX")} ${cantidad.unidad}` : "";
   if (precio != null && total != null) {
     if (q && Math.abs(multiplicar(precio, q) - total) > 0.5)
-      return { monto: null, precioUnitario: precio, falta: ["cuánto costó en total"], porque: `Se dijo ${pesoDe(precio)} por ${u} y ${pesoDe(total)} en total, y con ${cuantos} no cuadran: falta saber cuánto fue en total.` };
+      return { monto: null, precioUnitario: precio, falta: ["cuánto costó en total"], porque: `Se dijo ${pesoDe(precio)} ${porU} y ${pesoDe(total)} en total, y con ${cuantos} no cuadran: falta saber cuánto fue en total.` };
     return { monto: total, precioUnitario: precio, falta: [], porque: `Se entendió ${pesoDe(total)} en total${q ? ` (${cuantos} a ${pesoDe(precio)})` : ""}.` };
   }
   if (precio != null) {
@@ -383,7 +383,7 @@ export function resolverCompra({ cantidad, precio, porA, total, articulo, varios
       const prod = multiplicar(precio, q);
       if (porA && prod >= PREGUNTAR_DESDE)
         return { monto: null, precioUnitario: precio, falta: ["si es por unidad o el total"], porque: `Se dijo ${cuantos} a ${pesoDe(precio)}: si es lo de cada ${u}, son ${pesoDe(prod)}; si es lo de todo, ${pesoDe(precio)}.` };
-      return { monto: prod, precioUnitario: precio, falta: [], porque: `Se entendió ${pesoDe(precio)} por ${u} × ${cuantos} = ${pesoDe(prod)}.` };
+      return { monto: prod, precioUnitario: precio, falta: [], porque: `Se entendió ${pesoDe(precio)} ${porU} × ${cuantos} = ${pesoDe(prod)}.` };
     }
     if (articulo && porA) return { monto: precio, precioUnitario: null, falta: [], porque: `Se entendió ${pesoDe(precio)}.` };   // «un filtro a 350 pesos»
     return { monto: null, precioUnitario: precio, falta: ["cuántos fueron"], porque: `Se entendió ${pesoDe(precio)} por cada uno: falta saber cuántos fueron.` };
@@ -420,7 +420,7 @@ export function entenderLoDicho({ texto, personas, parcelas, insumos, hoy, activ
     const clase = loQueSiEs(clasificarDicho(frase), { frase: limpia, numeros, personas: quienes.personas, parcelas: donde.parcelas, viene: !!cuando.viene });
     const fecha = cuando.fecha || (cuando.cual || cuando.viene || clase.tipo === "necesidad" ? null : diaDicho) || dia;
     // «Fulano trabajó en Rancho 4» es lo mismo que «trabajaron»: con uno solo se quedaba como nota (25 dic).
-    if (clase.tipo === "nota" && !clase.empate && quienes.personas.length && (/\b(trabaj[oó]|anduvo|estuvo)(?=\s+(en|con|ayer|hoy|antier|el|\d|todo|medio|[a-záéíóúñ]+[ie]?[aey]ndo)\b|\s*[.,]|\s*$)/i.test(frase) || quienes.personas.some(p => new RegExp(`\\b(trabajo|anduvo|estuvo) (don |dona )?${normalizar(p.nombre).toLowerCase().split(" ").find(w => !TRATAMIENTO.test(w)) || "$^"}\\b`).test(normalizar(frase).toLowerCase()))) && !/\b(no|el|su|un|del|mi) (trabaj|anduvo|estuvo|fue)/i.test(frase)) Object.assign(clase, { tipo: "actividad", seguro: false, porque: "Se dijo quién trabajó." });
+    if (clase.tipo === "nota" && !clase.empate && quienes.personas.length && (/\b(trabaj[oó]|anduvo|estuvo)(?=\s+(en|con|ayer|hoy|antier|el|\d+|todo|medio|[a-záéíóúñ]+[ie]?[aey]ndo)\b|\s*[.,]|\s*$)/i.test(frase) || quienes.personas.some(p => new RegExp(`\\b(trabajo|anduvo|estuvo) (don |dona )?${normalizar(p.nombre).toLowerCase().split(" ").find(w => !TRATAMIENTO.test(w)) || "$^"}\\b`).test(normalizar(frase).toLowerCase()))) && !/\b(no|el|su|un|del|mi) (trabaj|anduvo|estuvo|fue)/i.test(frase)) Object.assign(clase, { tipo: "actividad", seguro: false, porque: "Se dijo quién trabajó." });
 
     const base = {
       i, frase, tipo: clase.tipo, seguro: clase.seguro, porque: clase.porque,
@@ -475,7 +475,9 @@ export function entenderLoDicho({ texto, personas, parcelas, insumos, hoy, activ
     }
     // «Le presté 500 a Fulano»: el único número es cuánto se prestó. (Que es un préstamo lo decide `preparar`.)
     if (base.monto == null && ["nota", "actividad", "gasto"].includes(clase.tipo) && /(?<!\p{L})(prest[eéoó]|prestamos|pr[eé]stamo|prestad[oa]s?|adelant[eéoó]|adelantamos)(?!\p{L})/iu.test(frase)) { const son = numeros.filter(x => x.valor > 0 && (!x.unidad || /^pesos?$/.test(x.unidad)) && !/^una?o?$/.test(String(x.dicho).trim())); if (son.length === 1) base.monto = son[0].valor; }
-    if (cuando.cual && ["gasto", "actividad", "cosecha", "avance"].includes(clase.tipo)) base.falta.push("qué día fue");
+    // «Trabajó 3 días», «esta semana»: cada día es un registro. No se guarda todo en uno.
+    const variosDias = clase.tipo === "actividad" && /\b(esta|toda la) semana\b|\b(\d+|dos|tres|cuatro|cinco|seis|varios|todos los) dias\b/.test(normalizar(sinFecha).toLowerCase());
+    if ((cuando.cual || variosDias) && ["gasto", "actividad", "cosecha", "avance"].includes(clase.tipo)) base.falta.push("qué día fue");
     return base;
   });
 

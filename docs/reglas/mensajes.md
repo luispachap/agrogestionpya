@@ -27,7 +27,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   - **Sus números** (`numerosDichos`, `hechosDeCompra`): se leen SIN la fecha y SIN el nombre de la parcela («en Rancho 4 ocho horas» no son 12). Un plural pegado al número es cuántos y no dinero («2 llantas a 3000»
     son $6,000, no $2); lo que trae cada uno («tambos de 200 litros») no es cuántos. Dos importes, o «2 llantas de 3000», se preguntan: no se escoge uno.
   - **Un trabajo** lleva quién, UNA parcela y sus horas («de 7 a 10 y de 11 a 3», `horasDichas`): sin horas no cuenta ni para el costo ni para el pago, así que se preguntan. Queda con el nombre de su actividad
-    (`actividadEnFrase`: el catálogo y las que agregó el rancho). De dos parcelas no se escoge la primera; el de la bodega se manda a «El día».
+    (`actividadEnFrase`: el catálogo y las que agregó el rancho). De dos parcelas no se escoge la primera y lo de varios días se cuenta día por día; el de la bodega se manda a «El día».
   - **Un gasto** guarda la parcela que se dijo (si fue una) y su categoría si la frase la dice (`categoriaDeLoDicho`: luz, flete, seguro); si no, sigue como insumo por clasificar.
   - **A nadie se le pone lo que no se dijo**: la parcela se quita antes de buscar gente («en Don José 2» le ponía el trabajo a otro que también es Don).
   - **Lo que todavía no se registra hablando se dice, con su botón** (`POR_CONECTAR`, con su condición `si`): quién faltó, permisos y horarios (El día, abierta en ese día), abonos, deudas, dinero que entra o que se

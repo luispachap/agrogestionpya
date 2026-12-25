@@ -253,6 +253,22 @@ with sync_playwright() as p:
     decir(y, "¿Cuántas hectáreas tiene San Felipe 4?"); r = resp(y)
     caso("lo que mide una parcela", "San Felipe 4 mide 3 hectáreas" in r, plano(r))
     caso("nada tronó preguntando por el campo", not y.errs and not g["trono"](y), y.errs[:2])
+    # ── CADA COSA POR LO QUE ES Y CON SU DÍA (25 dic): lo que entra no es gasto, lo de ayer es de ayer, y lo que no se registra hablando lleva a su pantalla ──
+    z = abrir(b, "7391", "2026-11-24T18:30:00-06:00"); antes = cuenta(z); bur, t = decir(z, "Nos depositaron 20 mil pesos del chile")
+    caso("lo que entra no se propone como gasto: lo dice, y lleva a Ingresos y gastos", "no a un gasto" in t and "nota · por confirmar" in t and "gasto · " not in t and bur.get_by_role("button", name="Ir a Ingresos y gastos").count() == 1 and cuenta(z)["egr"] == antes["egr"], plano(t)[-420:])
+    bur, t = decir(z, "Ayer compramos 2 llantas a 3000 pesos para San Felipe 4")
+    caso("lo de ayer enseña su día, y 2 a $3,000 son $6,000 en su parcela", "Gasto de $6,000 (2 llantas × $3,000) · San Felipe 4 · lunes 23 nov 2026" in t, plano(t)[-500:])
+    guardar(bur).first.click(); z.wait_for_timeout(500); e = z.evaluate("() => window.__agroDatos.egresos.slice(-1)[0]")
+    caso("y así se guarda: el lunes, $6,000 y en San Felipe 4", [e["fecha"], e["monto"], e.get("parcelaId")] == ["2026-11-23", 6000, "sf4"], {k: e.get(k) for k in ("fecha", "monto", "parcelaId", "categoria")})
+    n = cuenta(z)["act"]; bur, t = decir(z, "Hoy anduvo Beltrán deshierbando en San Felipe 4")
+    caso("un trabajo sin sus horas no se guarda: las pregunta, porque sin ellas no cuenta para el pago", "¿Cuántas horas fueron, o de qué hora a qué hora?" in t and guardar(bur).count() == 0, plano(t)[-420:])
+    bur.get_by_label("Respuesta").fill("de 7 a 10 y de 11 a 3"); bur.get_by_role("button", name="Contestar").click(); z.wait_for_timeout(500); t = bur.inner_text(); guardar(bur).first.click(); z.wait_for_timeout(600)
+    a = z.evaluate("() => window.__agroDatos.actividades.slice(-1)[0]")
+    caso("con sus horas queda como Deshierbe, de siete horas, de esa persona y en esa parcela", "Deshierbe · 7 horas" in t and cuenta(z)["act"] == n + 1 and [a["tipo"], a["horas"], a["trabajadorId"], a["parcelaId"], a["fecha"]] == ["Deshierbe", 7, "t-beltran", "sf4", "2026-11-24"], {k: a.get(k) for k in ("tipo", "horas", "trabajadorId", "parcelaId", "fecha")})
+    bur, t = decir(z, "Ayer faltó Beltrán"); caso("quién faltó cuenta para el pago: se dice que no se registra hablando", "cuenta para el pago" in t and "Todavía no se registra hablando" in t, plano(t)[-420:])
+    bur.get_by_role("button", name="Ir a El día").click(); z.wait_for_timeout(1500); t = z.locator("body").inner_text()
+    caso("y su botón abre El día en ayer, no en hoy", "Tabla por cortes" in t and z.locator("button.on, .tab.on, [aria-pressed='true']", has_text="Ayer").count() >= 1 and not g["trono"](z), plano(t)[:500])
+    caso("nada tronó contándole cosas", not z.errs, z.errs[:2])
     # ── LA FACTURA EN LA CONVERSACIÓN (9 dic): el XML se abre en el aparato, sin IA, y sale la propuesta del gasto ──
     import tempfile as _tf, pathlib as _pl2
     D = _pl2.Path(_tf.mkdtemp())

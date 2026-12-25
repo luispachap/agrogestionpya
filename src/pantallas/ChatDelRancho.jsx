@@ -797,12 +797,14 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
                           {conAsistente && mio && !m.esPregunta && (!props.length || (plan?.propuestas?.length > 0 && plan.propuestas.every(x => x.tipoEntendido === "nota" && !x.seguro) && !props.some(x => x.confirmacion))) && !m.aclaraA && m.texto && !m.enBitacora && (iaDe[m.id]?.pedida
                             ? <div className="msj-nota" role="status" aria-label="Lo que dijo la IA">{iaDe[m.id].dice}</div>
                             : <button className="msj-prop-chip" disabled={!!iaDe[m.id]?.pasando} onClick={() => entenderConIA(m)}><Ic e="✨" /><span>{iaDe[m.id]?.pasando ? "Preguntándole a la IA…" : "Pedirle a la IA que lo entienda"}</span></button>)}
-                          {props.map(pr => { const firma = pr.confirmacion, falta = (pr.falta || []).length > 0, abierta = !!estaAbierta(pr), dicha = plan && typeof pr.i === "number" ? plan.propuestas.find(x => x.i === pr.i) : null; return (
+                          {props.map(pr => { const firma = pr.confirmacion, abierta = !!estaAbierta(pr), dicha = plan && typeof pr.i === "number" ? plan.propuestas.find(x => x.i === pr.i) : null,
+                            // De qué es y si le falta algo lo dice la propuesta ya revisada: «nos depositaron 20 mil pesos» decía «gasto» arriba y «no es un gasto» abajo (25 dic).
+                            que = dicha || pr, falta = (que.falta || []).length > 0; return (
                             <React.Fragment key={pr.id}>
                               <button className={`msj-prop-chip${firma ? (firma.estado === "rechazado" ? "" : " listo") : " espera"}`} aria-expanded={abierta} onClick={() => { pegado.current = false; setAbiertas(a => ({ ...a, [pr.id]: !abierta })); }}>
-                                <Ic e={ICONO_CHAT[pr.tipo] || "📝"} /><span>{pr.tipo} · {firma ? (conAsistente ? (firma.estado === "rechazado" ? "descartado" : "guardado") : firma.estado) : falta ? "falta un dato" : "por confirmar"}</span>{abierta ? "▴" : "▾"}
+                                <Ic e={(dicha ? ICONO_DICHO[que.tipo] : ICONO_CHAT[pr.tipo]) || "📝"} /><span>{que.tipo === "prestamo" ? "préstamo" : que.tipo} · {firma ? (conAsistente ? (firma.estado === "rechazado" ? "descartado" : "guardado") : firma.estado) : falta ? "falta un dato" : "por confirmar"}</span>{abierta ? "▴" : "▾"}
                               </button>
-                              {!abierta && !firma && falta && typeof pr.i === "number" && <div className="msj-pregunta">AgroGestión pregunta: {preguntaDe(pr.falta[0])}</div>}
+                              {!abierta && !firma && falta && typeof pr.i === "number" && <div className="msj-pregunta">AgroGestión pregunta: {preguntaDe(que.falta[0])}</div>}
                               {!abierta && noSePudo?.id === pr.id && <div className="msj-nota chat-nose" style={{ color: "var(--gold)" }}>{noSePudo.dice}</div>}
                               {abierta && (dicha ? pintarPropuestaDicha({ mensaje: m, pr, p: dicha }) : pintarPropuesta({ mensaje: m, pr }))}
                             </React.Fragment>
@@ -1094,6 +1096,6 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
    Y el audio se guarda SIEMPRE, se haya entendido o no — la misma idea que la
    foto borrosa del ticket. */
 
-const ICONO_DICHO = { actividad: "👷", gasto: "💵", necesidad: "🛒", incidencia: "⚠️", cosecha: "🌾", nota: "📝", avance: "✅" };
+const ICONO_DICHO = { actividad: "👷", gasto: "💵", prestamo: "💵", necesidad: "🛒", incidencia: "⚠️", cosecha: "🌾", nota: "📝", avance: "✅" };
 
 export default ChatDelRancho;
