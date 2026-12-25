@@ -3798,6 +3798,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Escrito y sin poner no cuenta en ningún lado; antes de sacar la hoja o de pagar se pregunta si se pone, y no se cierra la semana con algo escrito. «Pagar a todos» dice lo que debe cada quien y lo que se escribió al autorizar su préstamo. Sigue sin descontarse nada solo."
+  },
+  {
+   "n": 329,
+   "modulo": "Mensajes",
+   "que": "A «¿a quién le falta pagarle?» el asistente contestaba la cifra de todos juntos y no los nombres; «¿cuánto es de raya?», «¿cuánto se va a pagar hoy?» y «¿cuánto hay que transferir?» no las sabía; y al decir lo que le toca a alguien no decía que debe un préstamo ni en qué se quedó",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Salen de la misma cuenta de Pagos al personal y de lo que propone «Pagar a todos» (`src/deLaRaya.js`). Lo que falta registrar se dice aparte, con los sueldos."
   }
  ],
  "no_se_pudo": [

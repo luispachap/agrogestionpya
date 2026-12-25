@@ -21,6 +21,12 @@ test("desde_cuando_trabaja_alguien_es_su_fecha_de_ingreso_y_no_el_ultimo_dia_de_
   assert.notEqual(r("¿Cuánto lleva el ajo?").consulta, "persona"); assert.equal(entenderPregunta("¿Cuánto tiempo lleva sin regarse Rancho 4?").consulta, "riego");
   assert.equal(r("¿Desde cuándo trabaja Mengano?").texto, "Mengano entró el lunes 2 de noviembre de 2026: lleva 1 mes."); assert.equal(r("¿Desde cuándo trabaja Zutano?").texto, "De Zutano falta decir su fecha de ingreso: se pone en su ficha, en Personal.");
 });
+// 26 dic se le iba a rebajar a uno lo que se le prestó el miércoles: al preguntar cuánto le toca no se decía.
+test("al_decir_lo_que_le_toca_se_dice_lo_que_debe_y_en_que_quedo", () => {
+  const prestamos = [{ id: "q1", trabajadorId: "t2", monto: 1500, abonado: 0, estado: "activo", autorizacion: { condiciones: "El sábado, de sus vacaciones" } }, { id: "q2", trabajadorId: "t2", monto: 900, abonado: 900, estado: "pagado" }], debe = "· Debe $1,500 de préstamo (El sábado, de sus vacaciones). No se le descuenta solo.";
+  for (const f of ["¿Cuánto le toca a Zutano?", "¿Cuánto le doy a Zutano?"]) assert.ok(r(f, { prestamos }).texto.split("\n").includes(debe), r(f, { prestamos }).texto);
+  assert.doesNotMatch(r("¿Cuánto le toca a Zutano?").texto, /préstamo/); assert.doesNotMatch(r("¿Qué hizo Zutano esta semana?", { prestamos }).texto, /préstamo/, "lo de dinero, sólo cuando se pregunta de dinero");
+});
 test("los_dias_de_vacaciones_de_una_persona_son_los_de_pagos_al_personal", () => {
   const suyas = "Vacaciones de Beltrano: corre su año 5 de servicio; al cumplirlo (10 ene 2027) son 20 días. Por el que cumplió el 10 ene 2026 le tocan 18.\n· Ha tomado 3 días: lunes 21, martes 22 y miércoles 23\n· No se sabe cuántos traía pendientes de antes: se capturan como saldo inicial de vacaciones, en Pagos al personal.";
   for (const f of ["¿Cuántos días de vacaciones le quedan a Beltrano?", "¿Cuántas vacaciones ha tomado Beltrano?", "¿Cuántos días de vacaciones le tocan a Beltrano?", "vacaciones de Beltrano"]) { const x = r(f); assert.equal(x.consulta, "persona", f); assert.equal(x.texto, suyas, f); }

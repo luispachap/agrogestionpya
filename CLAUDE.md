@@ -258,7 +258,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - Avisos a una hora
 - Una aplicación DICHA al asistente
 - `src/entender.js` + `src/entenderRed.js` + `supabase/functions/entender-mensaje/`: PEDIRLE A LA IA QUE ENTIENDA UN MENSAJE
-- `src/consultas.js`: PREGUNTARLE AL RANCHO; se contesta de lo que se preguntó y de sus fechas (`src/deQueSePregunta.js`), nunca con lo de todo el rancho; lo de una sola persona, `src/deUnaPersona.js`; lo sembrado y cuándo se hizo un trabajo, `src/deLoSembrado.js`; un ciclo por su nombre («ajo 2025-2026»), `src/deQueCiclo.js`
+- `src/consultas.js`: PREGUNTARLE AL RANCHO; se contesta de lo que se preguntó y de sus fechas (`src/deQueSePregunta.js`), nunca con lo de todo el rancho; lo de una sola persona, `src/deUnaPersona.js`; lo sembrado y cuándo se hizo un trabajo, `src/deLoSembrado.js`; un ciclo por su nombre («ajo 2025-2026»), `src/deQueCiclo.js`; lo del sábado (a quién le falta, cuánto en efectivo), `src/deLaRaya.js`
 - LA FACTURA EN LA CONVERSACIÓN .
 - LO QUE CLAUDE LE DA A LUIS PARA METER (`src/paquete.js`; `docs/PAQUETES.md` dice cómo se hace uno)
 

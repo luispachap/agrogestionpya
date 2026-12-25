@@ -31,6 +31,7 @@ import { riegosDe, pozosDe, ultimoRiego, trabajosDeRiego, riegosSinParcela } fro
 import { porCiclo } from "./porCiclo.js";
 import { leFaltaVencimiento } from "./deudas.js";
 import { semanaDePago } from "./semanaDePago.js";
+import { preguntaDeLaRaya, loDeLaRaya } from "./deLaRaya.js";
 import { salidasDelCiclo, fechasDelCiclo } from "./deQueCiclo.js";
 import { sobreLoSembrado, hablaDeLoSembrado, loSembrado, preguntaCuandoSeHizo, trabajoDicho, cuandoSeHizo } from "./deLoSembrado.js";
 import { pideVacaciones, quienDeVacaciones, sobreUno, deDinero, quienDelPersonal, nombreDicho, loDeUnaPersona, diasDeCadaQuien, decirNadie } from "./deUnaPersona.js";
@@ -389,7 +390,9 @@ C.hoy = {
 };
 
 // Lo que se le va a pagar («¿cuánto hay que pagar de raya el sábado?») es lo que falta de esta semana: el sábado que viene, no el que pasó.
-const LO_QUE_SE_VA_A_PAGAR = /\b(vamos a|ha[y] que|toca|tocara) (pagar|pagarles?|darles?)\b.*\b(gente|rayas?|nominas?|personal|trabajadores)\b|\bcuanto (le|les) (toca|va a tocar|vamos a dar) a (la gente|los trabajadores)\b|\b(ocupamos|ocupo|necesitamos|necesito|se (ocupa|necesita)|hace falta) (\w+ )?para (la raya|la nomina|pagar(les?)?|el sabado|la gente|esta semana)\b/;
+const LO_QUE_SE_VA_A_PAGAR = /\b(vamos a|ha[y] que|toca|tocara) (pagar|pagarles?|darles?)\b.*\b(gente|rayas?|nominas?|personal|trabajadores)\b|\bcuanto (le|les) (toca|va a tocar|vamos a dar) a (la gente|los trabajadores)\b|\b(ocupamos|ocupo|necesitamos|necesito|se (ocupa|necesita)|hace falta) (\w+ )?para (la raya|la nomina|pagar(les?)?|el sabado|la gente|esta semana)\b|\bcuanto (se (va|van) a|vamos a|voy a|van a|ha[y] que|tengo que|nos toca) pagar( (hoy|manana|(el|este) sabado|esta semana))?$/;
+// «¿Cuánto es de raya?», «¿de cuánto es la nómina?»: sin decir de cuándo, la de esta semana.
+const CUANTO_ES_LA_RAYA = /\bcuanto (es|sera|seria|son|sale|fue|salio|va a (ser|salir)|viene siendo) ((de|por|en) )?(la |las |los |lo de |lo de la )?(rayas?|nominas?|sueldos)\b|\bde cuanto (es|sera|va a ser|fue|salio) (la )?(raya|nomina)\b/;
 // EL AGUINALDO: la hoja de todos de Pagos al personal → Prestaciones (`hojaDeAguinaldo`), que da quien llama. 25 dic: «¿cuánto se debe de aguinaldo?» contestaba
 // las deudas del rancho, y «¿a quién le falta?» no la sabía. Lo que se fue generando en el costo es de `gasto`, y los pagos de otras fechas, de `pagado`.
 const deQuienes = (l) => { const n = l.map(f => f.nombre); return n.length > 7 ? `${n.slice(0, 6).join(", ")} y ${n.length - 6} más` : n.length > 1 ? `${n.slice(0, -1).join(", ")} y ${n.at(-1)}` : n[0]; };
@@ -434,9 +437,10 @@ function aUnProveedor(frase, { data, hoy, p, rolPuede }) {
 C.pagado = {
   nombre: "Lo que se le pagó a la gente", pantallas: ["nomina"], irA: "nomina", ejemplo: "¿Cuánto le pagamos a la gente la semana pasada?",
   nombra: /^(pagos|nominas?|rayas?)\b/,
-  entiende: (n) => LO_QUE_SE_VA_A_PAGAR.test(n) || FALTA_PAGAR.test(n) || CUANDO_SE_PAGO.test(n) || /\bcuanto (se )?(dio|dieron|dimos|entregamos|entrego|repartimos|repartio) (de|en) (los |las )?(aguinaldos?|prestaciones|vacaciones|bonos?|primas?)\b/.test(n) || (/\b(pagamos|pagaron|pagado|pago|pague)\b/.test(n) && /\b((a|al|de|en|la) |por transferencia\b|(pagamos|pagaron|pague) (hoy|ayer|antier|est[ea]|el (lunes|martes|miercoles|jueves|viernes|sabado|domingo))\b)/.test(n) && !/\bpor (pagar|cobrar)|\bfalta/.test(n) && !pagoDeUnaCosa(n)) || /\bcuanto (fue|es|salio) (de )?la (raya|nomina)\b/.test(n),
-  responde: ({ frase, data, hoy, rolPuede, porPagarDeLaSemana, aguinaldo }) => {
-    const sinPagar = FALTA_PAGAR.test(normalP(frase)), h = deQueHabla(frase, data), porVenir = sinPagar || LO_QUE_SE_VA_A_PAGAR.test(normalP(frase)), p = porVenir ? periodoDicho(sinPagar && /\bpasad[ao]\b/.test(normalP(frase)) ? "la semana pasada" : "esta semana", hoy) : cuando(h, frase, hoy), n = normalP(h.otra || ""), aLaGente = porVenir || !h.otra || /^(gente|rayas?|nominas?|personal|trabajador(es)?|sueldos?|salarios?)$/.test(n);
+  entiende: (n) => LO_QUE_SE_VA_A_PAGAR.test(n) || CUANTO_ES_LA_RAYA.test(n) || !!preguntaDeLaRaya(n) || FALTA_PAGAR.test(n) || CUANDO_SE_PAGO.test(n) || /\bcuanto (se )?(dio|dieron|dimos|entregamos|entrego|repartimos|repartio) (de|en) (los |las )?(aguinaldos?|prestaciones|vacaciones|bonos?|primas?)\b/.test(n) || (/\b(pagamos|pagaron|pagado|pago|pague)\b/.test(n) && /\b((a|al|de|en|la) |por transferencia\b|(pagamos|pagaron|pague) (hoy|ayer|antier|est[ea]|el (lunes|martes|miercoles|jueves|viernes|sabado|domingo))\b)/.test(n) && !/\bpor (pagar|cobrar)|\bfalta/.test(n) && !pagoDeUnaCosa(n)),
+  responde: ({ frase, data, hoy, ahora, rolPuede, porPagarDeLaSemana, aguinaldo }) => {
+    const suya = loDeLaRaya(frase, { data, hoy, ahora }); if (suya) return suya;   // a quién le falta, y cuánto en efectivo y por transferencia
+    const sinPagar = FALTA_PAGAR.test(normalP(frase)), h = deQueHabla(frase, data), porVenir = sinPagar || LO_QUE_SE_VA_A_PAGAR.test(normalP(frase)) || (CUANTO_ES_LA_RAYA.test(normalP(frase)) && periodoDicho(frase, hoy).deFabrica), p = porVenir ? periodoDicho(sinPagar && /\bpasad[ao]\b/.test(normalP(frase)) ? "la semana pasada" : "esta semana", hoy) : cuando(h, frase, hoy), n = normalP(h.otra || ""), aLaGente = porVenir || !h.otra || /^(gente|rayas?|nominas?|personal|trabajador(es)?|sueldos?|salarios?)$/.test(n);
     if (!aLaGente) {
       // De una persona o de las cuadrillas: los mismos pagos del flujo, los que llevan su nombre («Cuadrilla X · flete» es de Cuadrilla X).
       const movs = dineroQueSeMovio(datosDelDinero(data, hoy)).movs.filter(m => m.grupo === "nomina" && m.lado === "sale" && m.quien), de = (m) => String(m.quien).split(" · ")[0], todas = /^cuadrillas?$/.test(n);

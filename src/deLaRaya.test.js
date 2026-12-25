@@ -1,0 +1,47 @@
+// La raya de la semana, preguntada al asistente: a quién le falta y cuánto se ocupa en efectivo salen de la misma cuenta de Pagos al personal.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { normalizeData } from "./normalizar.js";
+import { nuevoEvento } from "./eventos.js";
+import { entenderPregunta, contestar } from "./consultas.js";
+import { loDeLaRaya, preguntaDeLaRaya } from "./deLaRaya.js";
+
+const ADM = { id: "u1", nombre: "Administración", rol: "admin" }, HOY = "2026-11-21", SEM = { desde: "2026-11-16", hasta: "2026-11-22" }, ANTES = { desde: "2026-11-09", hasta: "2026-11-15" };
+const DIAS = ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21"];
+let k = 0; const ev = (tipo, fecha, datos) => nuevoEvento({ tipo, cuando: `${fecha}T18:00:00Z`, fecha, quien: ADM, azar: (++k) / 1e6, datos });
+const GENTE = [["t1", "Persona Uno", 500], ["t2", "Persona Dos", 400], ["t3", "Persona Tres", 300]].map(([id, nombre, sueldo_dia]) => ({ id, nombre, sueldo_dia, activo: true, modalidadPago: "dia", sinPrestaciones: true }));
+const trabajo = (id, dias) => dias.map(f => ({ id: `${id}-${f}`, fecha: f, parcelaId: "p1", tipo: "Riego", registradoPor: { tipo: "trabajador", id }, costoMO: GENTE.find(p => p.id === id).sueldo_dia, costoTotal: GENTE.find(p => p.id === id).sueldo_dia }));
+const pago = (id, monto, medio = "efectivo", sem = SEM) => ev("pago_personal", sem === SEM ? HOY : "2026-11-14", { a: { tipo: "trabajador", id, nombre: id }, ...sem, monto, medio });
+const armar = ({ actividades = GENTE.flatMap(p => trabajo(p.id, DIAS)), eventos = [], ...mas } = {}) => normalizeData(structuredClone({ parcelas: [{ id: "p1", nombre: "El 53" }], trabajadores: GENTE, actividades, eventos, ...mas }));
+const di = (f, d = {}) => loDeLaRaya(f, { data: armar(d), hoy: HOY, ahora: `${HOY}T23:00:00Z` })?.texto, S = "Esta semana (del lunes 16 al sábado 21)";
+
+// 25 dic: «¿a quién le falta pagarle?» contestaba la cifra de todos juntos, y no a quién.
+test("a_quien_le_falta_pagarle_dice_los_nombres", () => {
+  const q = "¿A quién le falta pagarle?";
+  assert.equal(di(q), `${S} todavía no está registrado el pago de nadie. De lo registrado les tocan $7,200 a 3 personas:\n· Persona Uno: $3,000\n· Persona Dos: $2,400\n· Persona Tres: $1,800`);
+  assert.equal(di(q, { eventos: [pago("t1", 3000), pago("t2", 400)] }), `${S} faltan 2 de 3 personas, $3,800:\n· Persona Dos: $2,000\n· Persona Tres: $1,800`);
+  assert.equal(di(q, { eventos: [pago("t1", 3000), pago("t2", 2400), pago("t3", 1800)] }), "A nadie: de lo registrado esta semana (del lunes 16 al sábado 21) ya se entregó todo, $7,200 a 3 personas.");
+  // Lo que falta registrar no es una deuda todavía: se dice aparte, con los sueldos.
+  const sinSabado = GENTE.flatMap(p => trabajo(p.id, DIAS.slice(0, 5)));
+  assert.equal(di(q, { actividades: sinSabado, eventos: [pago("t1", 2500), pago("t2", 2000), pago("t3", 1500)] }), "A nadie: de lo registrado esta semana (del lunes 16 al sábado 21) ya se entregó todo, $6,000 a 3 personas.\nFalta registrar el sábado 21: con los sueldos son $1,200 más.");
+  assert.match(di(q, { actividades: [] }), /^Esta semana \(del lunes 16 al sábado 21\) no hay nada registrado que pagar\.\nFalta registrar el lunes 16, martes 17, [^]*sábado 21: con los sueldos son \$7,200\.$/);
+  // De la semana pasada, lo que se quedó sin pagar de ella.
+  const pasada = GENTE.flatMap(p => trabajo(p.id, ["2026-11-09", "2026-11-10"])); assert.match(di("¿A quién le faltó pagarle la semana pasada?", { actividades: pasada, eventos: [pago("t1", 1000, "efectivo", ANTES), pago("t2", 800, "efectivo", ANTES)] }), /^La semana pasada \(del lunes 9 al domingo 15\) falta 1 de 3 personas, \$600:\n· Persona Tres: \$600/);
+});
+test("cuanto_efectivo_se_ocupa_descuenta_lo_que_se_transfirio_la_semana_pasada_como_en_pagar_a_todos", () => {
+  const antes = [pago("t1", 2000, "transferencia", ANTES), pago("t1", 1000, "efectivo", ANTES), pago("t2", 2400, "efectivo", ANTES), pago("t3", 5000, "transferencia", ANTES)];
+  const cual = `${S} faltan $7,200 por entregar:\n· Por transferencia, lo mismo que la semana pasada: $3,800 a 2 personas\n· En efectivo: $3,400`;
+  for (const f of ["¿Cuánto efectivo necesito para la raya?", "¿Cuánto hay que transferir?", "¿Cuánto vamos a dispersar?", "¿Cuánto ocupo en efectivo para el sábado?"]) assert.equal(di(f, { eventos: antes }), cual, f);
+  assert.equal(di("¿Cuánto efectivo necesito para la raya?"), `${S} faltan $7,200 por entregar. La semana pasada no se transfirió nada: en efectivo es todo.`);
+  assert.equal(di("¿Cuánto hay que transferir?", { eventos: [...antes, pago("t1", 3000), pago("t2", 2400), pago("t3", 1800)] }), "De lo que la app sabe, no falta nada por pagar esta semana.");
+  assert.match(di("¿Cuánto efectivo necesito para la raya?", { actividades: [], eventos: antes }), /^Esta semana \(del lunes 16 al sábado 21\) faltan \$7,200 por entregar, contando con los sueldos lo que falta por registrar:/);
+});
+test("las_preguntas_del_sabado_se_entienden_y_no_se_llevan_otras", () => {
+  const con = { data: armar(), hoy: HOY, ahora: `${HOY}T23:00:00Z`, pantallasDelRol: ["nomina", "deudas", "contabilidad", "operacion"], porPagarDeLaSemana: () => [{ de: "raya", concepto: "Raya de la semana (lo que falta entregar)", monto: "7200" }] }, r = (f) => contestar(entenderPregunta(f), con);
+  for (const f of ["¿A quién le falta pagarle?", "¿Quién falta de pagar?", "¿A quiénes les falta su pago?", "¿A quién no se le ha pagado?", "¿Quién no ha cobrado?", "¿Quiénes faltan de cobrar?", "¿A quién nos falta pagarle esta semana?"]) { const x = r(f); assert.equal(x.consulta, "pagado", f); assert.match(x.texto, /· Persona Uno: \$3,000/, f); }
+  for (const f of ["¿Cuánto es de raya?", "¿Cuánto es de nómina esta semana?", "¿De cuánto es la raya?", "¿Cuánto se va a pagar hoy?", "¿Cuánto vamos a pagar el sábado?", "¿Cuánto va a ser de raya?"]) { const x = r(f); assert.equal(x.consulta, "pagado", f); assert.match(x.texto, /Falta por pagar: raya de la semana \(lo que falta entregar\) \$7,200\./, f); }
+  for (const f of ["¿Cuánto le doy a Persona Dos?", "¿Cuánto le vamos a pagar a Persona Dos?", "¿Cuánto le voy a dar a Persona Dos?"]) { const x = r(f); assert.equal(x.consulta, "persona", f); assert.match(x.texto, /Persona Dos, esta semana[^]*le tocan \$2,400/, f); }
+  for (const f of ["¿Quién falta?", "¿Quién faltó hoy?", "¿A quién le falta el aguinaldo?", "¿Quién nos falta por pagar?", "¿Cuánto falta por pagar?", "¿Cuánto transferimos la semana pasada?", "¿Cuánto efectivo salió esta semana?", "¿Cuánto hay que pagar de luz?"]) assert.equal(preguntaDeLaRaya(entenderPregunta(f).frase), null, f);
+  assert.equal(entenderPregunta("¿A quién le falta el aguinaldo?").consulta, "aguinaldo"); assert.notEqual(entenderPregunta("¿Cuánto vamos a pagar de renta?").consulta, "pagado"); assert.equal(entenderPregunta("¿Cuánto transferimos la semana pasada?").consulta, "flujo");
+  assert.equal(contestar(entenderPregunta("¿A quién le falta pagarle?"), { ...con, pantallasDelRol: ["operacion"] }).clase, "sin_permiso", "sólo a quien ve los pagos");
+});
