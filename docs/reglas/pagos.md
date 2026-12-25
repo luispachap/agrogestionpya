@@ -253,8 +253,12 @@ asistente le restaban lo pagado al sueldo completo de todos, y ya con todos paga
   y las deudas que se vencen. Lo nuevo que se le quede a deber a una persona se agrega ahí.
 - **«Pagar a todos» propone la transferencia de la semana pasada, se haya pagado en la app o con la raya de Excel** (`comoSePago`). A quien se le dispersó en
   la raya con un nombre que nadie ha ligado se le nombra: no se le adivina a nadie.
-- **Un pago de la raya sin días escritos no cuesta otra vez lo que la app ya trae de esa semana**: de quien se sabe quién es, sólo cuenta lo que pase de lo
-  registrado; de una cuadrilla o de quien nadie ha ligado, si esa semana la app trae a alguien que podría ser, no se cuenta y se dice.
+- **Un pago de la raya sin días escritos no cuesta otra vez lo que la app ya trae de esa semana** (así vino la hoja del 14 al 19 de diciembre: puros
+  pagos). De quien se sabe quién es, sólo cuenta lo que pase de lo registrado. Quien viene con un nombre sin ligar puede ser cualquiera de los que la app
+  trae esa semana y no salen en esa hoja: si uno se llama igual en su ficha se toma por él para no contar doble, y si no, se quita a lo más lo de los que
+  podrían ser. Siempre se dice y se pide decir quién es; aquí no se liga a nadie.
+- **Pagada con la hoja, la semana ya no pide días por registrar para pagarse** (la hoja paga la semana completa). `loQueFaltaDeLaSemana` siempre cuadra:
+  total = pagado + lo que no se entrega + lo que falta, menos lo que se haya dado de más.
 
 **LA SEMANA QUE YA SE PAGÓ CON LA RAYA DE EXCEL (24 dic; `pagadoConLaRaya` en `src/dineroMovido.js`).** El sábado se paga con la hoja y se sube: el flujo
 decía que ese dinero salió, y Pagos al personal, ¿Alcanza? y el inicio de Finanzas seguían pidiendo la semana completa. Es una sola

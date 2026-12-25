@@ -3415,11 +3415,11 @@
   {
    "n": 286,
    "modulo": "De la raya al costo",
-   "que": "El pago de una persona que en la raya venía sin sus días escritos costaba completo aunque la app ya trajera sus días de esa semana: contaba dos veces",
+   "que": "El pago de una persona que en la raya venía sin sus días escritos costaba completo aunque la app ya trajera sus días de esa semana: contaba dos veces. Y los días de quien viene en la hoja con un nombre sin ligar, también",
    "nivel": "P1",
    "estado": "corregido",
    "publicado": false,
-   "nota": "Sólo cuenta lo que pase de lo registrado. En lo del rancho había un día así."
+   "nota": "Sólo cuenta lo que pase de lo registrado. Se ensayó subir la hoja de una semana ya registrada en la app: lo que costó es lo que se pagó, al centavo."
   },
   {
    "n": 287,

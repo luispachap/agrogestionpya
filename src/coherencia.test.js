@@ -456,8 +456,14 @@ test("un_pago_de_la_raya_sin_dias_escritos_no_cuesta_otra_vez_lo_que_la_app_ya_t
   const con = (monto, mas = {}) => { const d = armar({ eventos: [liga, lote([pagoRaya(5, monto, mas)])], actividades }), r = resultadoDe(d, semana); medir(d); return [r.lineas.find(l => l.clave === "mo").monto, pagadoConLaRaya(d, semana).por.get("t1")?.toco ?? null, flujoDe(d, semana).egresos]; };
   assert.deepEqual(con(1000), [1000, 200, 1000], "de los $1,000, $800 son los dos días que ya están: decía $1,800"); assert.deepEqual(con(800), [800, 0, 800]); assert.deepEqual(con(300, { dispersion: 500 }), [800, 0, 800], "con lo dispersado");
   assert.deepEqual(con(700), [800, 0, 700], "se le pagó menos de lo registrado: el costo es lo que trabajó");
-  // De quien nadie ha dicho quién es, si esos días la app trae a alguien sin ligar: puede ser el mismo. No se cuenta y se dice por qué.
-  const sin = armar({ eventos: [lote([pagoRaya(5, 1000)])], actividades }); assert.equal(resultadoDe(sin, semana).lineas.find(l => l.clave === "mo").monto, 800); assert.match(sin.costoRaya.noContado[0].porque, /di quién es esta persona/);
+  // De quien nadie ha dicho quién es: si en la app hay alguien con ese mismo nombre que no sale en la hoja, sus días tampoco cuestan dos veces, y se dice.
+  const mo = (renglones, mas = {}) => { const d = armar({ eventos: [lote(renglones)], actividades, ...mas }); medir(d); return [resultadoDe(d, semana).lineas.find(l => l.clave === "mo").monto, d.costoRaya.noContado.map(x => x.porque).join(" | ")]; };
+  const [solo, porque] = mo([pagoRaya(5, 1000)]); assert.equal(solo, 1000); assert.match(porque, /Parece que es «Persona Uno».*di quién es esta persona/);
+  // Otro sin ligar que viene en la misma hoja no es él: cuesta completo. Y con sus días escritos, sólo los que la app no trae.
+  assert.equal(mo([pagoRaya(5, 1000), pagoRaya(6, 700, { contraparte: "OTRA PERSONA" })])[0], 1700);
+  assert.equal(mo([diaRaya(5, "2026-11-10", "A16 SF4"), diaRaya(5, "2026-11-12", "A16 SF4"), pagoRaya(5, 1000)])[0], 800 + 500, "el 10 ya está en la app; el 12, no");
+  // Con otro nombre no se adivina quién es: a lo más, lo que la app trae de quien no sale en la hoja podría ser lo mismo.
+  const [otro, dice] = mo([pagoRaya(6, 1000, { contraparte: "OTRA PERSONA" })]); assert.equal(otro, 1000); assert.match(dice, /di quién es esta persona/);
   // Otra semana, sin nada en la app: cuesta lo que se pagó, como siempre.
   assert.equal(resultadoDe(armar({ eventos: [liga, lote([pagoRaya(5, 1000)])] }), semana).lineas.find(l => l.clave === "mo").monto, 1000);
 });

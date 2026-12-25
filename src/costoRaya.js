@@ -262,7 +262,7 @@ export function leerConLaSemana(dias = [], catalogo = new Map(), ligas = new Map
   return salen;
 }
 
-export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], deLaApp = [], personas: ligadas = new Map(), dispersiones = new Map(), dispersadoExacto = null, yaGenerada = null, aguinaldoGenerado = null, trabajoDicho = null, yaEnLaSemana = null } = {}) {
+export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = new Map(), parcelas = [], siembras = [], deLaApp = [], personas: ligadas = new Map(), dispersiones = new Map(), dispersadoExacto = null, yaGenerada = null, aguinaldoGenerado = null, trabajoDicho = null, yaEnLaSemana = null, fichas = new Map() } = {}) {
   // Para los lugares escritos sin número («CARRETERA»): qué cultivo tenía cada parcela en una fecha. Primero el ciclo del
   // Calendario; si no hay, lo que la propia raya dice de esa parcela por su código con número (CA1, CA2), con un mes de margen.
   const deLaRaya = ciclosDeLaRaya({ historico, catalogo, ligas });
@@ -301,13 +301,26 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
   // ¿Ese día de esa persona ya lo trae la app? Quien está ligado se busca por persona. A quien nadie ha dicho quién es, y a
   // una cuadrilla («17X350»), no se le puede buscar: si ese día la app trae a alguien que tampoco es de la raya (o una
   // cuadrilla), no se cuenta aquí —podría ser el mismo— y se dice.
-  const enLaApp = new Set(deLaApp.map(x => `${x.trabajadorId || ""}|${x.fecha}`)), conocidos = new Set([...ligadas.values()].map(x => x.trabajadorId));
-  const ajenos = new Set(deLaApp.filter(x => x.trabajadorId && !conocidos.has(x.trabajadorId)).map(x => x.fecha)), conCuadrilla = new Set(deLaApp.filter(x => !x.trabajadorId).map(x => x.fecha));
-  const yaEnLaApp = (nombre, fecha, esCuadrilla) => {
+  // Una persona sale en las rayas con varios nombres, así que quien viene sin ligar puede ser cualquiera de los que la app trae esa semana y que NO
+  // salen en esa hoja con un nombre ya ligado (25 dic: antes, con que tuviera OTRO nombre ligado, se daba por hecho que no era él, y sus días
+  // costaban en la app y en la raya). Si uno de ellos se llama igual en su ficha, se toma por él para no contar doble: no se liga a nadie.
+  const enLaApp = new Set(deLaApp.map(x => `${x.trabajadorId || ""}|${x.fecha}`)), conCuadrilla = new Set(deLaApp.filter(x => !x.trabajadorId).map(x => x.fecha)), porHoja = new Map();
+  const semanaDeLaHoja = (p) => (p.semana?.desde ? p.semana : { desde: p.fecha, hasta: p.fecha }), ligado = (nombre) => ligadas.get(llaveDeNombre(nombre))?.trabajadorId || "", esDeCuadrilla = (nombre) => /^cuadrilla /i.test(nombre || "");
+  const sueltosDe = (p) => {
+    const k = `${p.documento}|${p.hoja}`; if (porHoja.has(k)) return porHoja.get(k);
+    const { desde, hasta } = semanaDeLaHoja(p), suyos = pagos.filter(x => `${x.documento}|${x.hoja}` === k), conNombre = new Set(suyos.map(x => ligado(x.contraparte)).filter(Boolean));
+    const quedan = new Set(deLaApp.filter(x => x.trabajadorId && x.fecha >= desde && x.fecha <= hasta && !conNombre.has(x.trabajadorId)).map(x => x.trabajadorId)), seLlama = new Map();
+    for (const x of suyos) { const n = llaveDeNombre(x.contraparte); if (!n || ligado(x.contraparte) || esDeCuadrilla(x.contraparte) || seLlama.has(n)) continue;
+      const id = [...quedan].find(q => llaveDeNombre(fichas.get(q) || "") === n); if (id) { seLlama.set(n, id); quedan.delete(id); } }
+    const r = { seLlama, quedan, yaTomado: 0 }; porHoja.set(k, r); return r;
+  };
+  const PODRIA_SER = "que no está ligado a un nombre de la raya: di quién es esta persona para saber si es la misma.", PARECE = (id) => `Parece que es «${fichas.get(id)}», que en la app ya tiene registrado`;
+  const yaEnLaApp = (p, fecha, esCuadrilla) => {
     if (esCuadrilla) return enLaApp.has(`|${fecha}`) ? "Ese día la app ya trae el trabajo de una cuadrilla." : "";
-    const id = ligadas.get(llaveDeNombre(nombre))?.trabajadorId;
-    if (id) return enLaApp.has(`${id}|${fecha}`) ? "Ese día de esa persona ya está registrado en la app." : "";
-    return ajenos.has(fecha) ? "Ese día la app ya trae a alguien que no está ligado a un nombre de la raya: di quién es esta persona para saber si es la misma." : "";
+    const id = ligado(p.contraparte); if (id) return enLaApp.has(`${id}|${fecha}`) ? "Ese día de esa persona ya está registrado en la app." : "";
+    const s = sueltosDe(p), igual = s.seLlama.get(llaveDeNombre(p.contraparte));
+    if (igual) return enLaApp.has(`${igual}|${fecha}`) ? `${PARECE(igual)} ese día: di quién es esta persona para estar seguros.` : "";
+    return [...s.quedan].some(q => enLaApp.has(`${q}|${fecha}`)) ? `Ese día la app ya trae a alguien ${PODRIA_SER}` : "";
   };
   const comunes = new Map();
   const masComunDe = (p) => {
@@ -349,11 +362,13 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
       if (escrita) { base.dispersion = escrita; base.soloEfectivo = false; total = sumarDinero(total, escrita); dispersado = sumarDinero(dispersado, escrita); }
       entrega(p, "nomina", escrita);
       // LO QUE LA APP YA TRAE DE ESA SEMANA NO CUESTA OTRA VEZ (25 dic): con los días en la app, en la hoja puede venir sólo cuánto se le
-      // pagó, y ese pago entraba completo además de los días. De quien se sabe quién es, aquí va sólo lo que pase de lo registrado; de una
-      // cuadrilla, o de quien nadie ha dicho quién es, si esa semana la app trae a alguien que podría ser, no se cuenta y se dice.
-      const pagado = sumarDinero(p.monto, escrita), hastaF = p.semana?.hasta || p.fecha, enEsa = (f) => (p.semana?.desde ? f >= p.semana.desde && f <= hastaF : f === hastaF), quien = ligadas.get(llaveDeNombre(p.contraparte))?.trabajadorId || "", esCuadrilla = /^cuadrilla /i.test(p.contraparte || "");
-      const cubre = quien ? Math.min(pagado, yaEnLaSemana?.(quien, p.semana || { desde: hastaF, hasta: hastaF }) || 0) : [...(esCuadrilla ? conCuadrilla : ajenos)].some(enEsa) ? pagado : 0, resto = sumarDinero(pagado, -cubre);
-      if (cubre > 0) { noContado.push({ ...base, fecha: hastaF, monto: cubre, porque: quien ? "Sus días de esa semana ya están registrados en la app." : esCuadrilla ? "Esa semana la app ya trae el trabajo de una cuadrilla." : "Esa semana la app ya trae a alguien que no está ligado a un nombre de la raya: di quién es esta persona para saber si es la misma." });
+      // pagó, y ese pago entraba completo además de los días. De quien se sabe quién es (o se llama igual que alguien que no sale en la hoja),
+      // aquí va sólo lo que pase de lo registrado; de quien no se sabe, se quita a lo más lo que la app trae de los que podrían ser él. Se dice.
+      const pagado = sumarDinero(p.monto, escrita), sem = semanaDeLaHoja(p), hastaF = sem.hasta || p.fecha, esCuadrilla = esDeCuadrilla(p.contraparte), suelto = esCuadrilla || ligado(p.contraparte) ? null : sueltosDe(p), igual = suelto?.seLlama.get(llaveDeNombre(p.contraparte)) || "", quien = ligado(p.contraparte) || igual, enApp = (id) => yaEnLaSemana?.(id, sem) || 0;
+      const podriaSer = suelto && !igual ? Math.max(0, sumarDinero([...suelto.quedan].map(enApp), -suelto.yaTomado)) : 0;
+      const cubre = quien ? Math.min(pagado, enApp(quien)) : esCuadrilla ? ([...conCuadrilla].some(f => f >= sem.desde && f <= hastaF) ? pagado : 0) : Math.min(pagado, podriaSer), resto = sumarDinero(pagado, -cubre);
+      if (cubre > 0) { if (suelto && !igual) suelto.yaTomado = sumarDinero(suelto.yaTomado, cubre);
+        noContado.push({ ...base, fecha: hastaF, monto: cubre, porque: igual ? `${PARECE(igual)} parte de esa semana: di quién es esta persona para estar seguros.` : quien ? "Sus días de esa semana ya están registrados en la app." : esCuadrilla ? "Esa semana la app ya trae el trabajo de una cuadrilla." : `Esa semana la app ya trae a alguien ${PODRIA_SER}` });
         total = sumarDinero(total, -cubre); if (escrita) dispersado = sumarDinero(dispersado, -(escrita * cubre / pagado)); }
       if (resto > 0.004) renglon(hastaF, resto, { parcelaId: null }, null, cubre > 0 ? "Se le pagó más de lo que la app trae registrado de esa semana, y la hoja no dice de qué días." : suyos.length ? "Todos sus días dicen falta o descanso: lo pagado no se puede poner en ningún día." : "Lo pagado no trae días escritos en ese renglón."); continue; }
     // Lo dispersado de esa semana (estimado) se suma a lo pagado y se reparte igual que el efectivo.
@@ -371,7 +386,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     cuentan.forEach((d0, i) => {
       const d = leidos[i];
       const clase = claseDeDia(d), ausencia = clase === "pagado_sin_trabajo" ? ausenciaDeTexto(d.observacion || d.escrito?.actividad || "") || (plano(d.actividad) === "VAC" ? "Vacaciones" : "Ausencia pagada") : "";
-      let ya = partes[i] ? yaEnLaApp(p.contraparte, d.fecha, importes[i].partes.length === 1 && importes[i].partes[0].n > 1 && importes[i].partes[0].precio >= 100) : "";
+      let ya = partes[i] ? yaEnLaApp(p, d.fecha, importes[i].partes.length === 1 && importes[i].partes[0].n > 1 && importes[i].partes[0].precio >= 100) : "";
       const suyo = ligadas.get(llaveDeNombre(p.contraparte))?.trabajadorId;
       // Vacaciones de quien tiene cuenta de prestaciones: su costo ya se cargó conforme las generó, y ese día queda como tomado en su cuenta.
       if (partes[i] && !ya && ausencia === "Vacaciones" && yaGenerada?.(suyo, d.fecha)) { ya = "Son sus vacaciones: su costo ya se fue cargando conforme las generó (Pagos al personal, Prestaciones)."; vacaciones.push({ trabajadorId: suyo, fecha: d.fecha, monto: partes[i] }); }

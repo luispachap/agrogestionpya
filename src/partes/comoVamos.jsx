@@ -71,6 +71,7 @@ export function ProyeccionSemanal({ incrustado, data, onClose }) {
           <div style={{ fontSize: 32, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--gold)" }}>{fmt(p.total)}</div>
           <div className="text-xs text-muted mt-1">Pago al personal de la semana {periodoCorto(p.desde, p.hasta)}: lo que ya está registrado{p.estimado ? " y, de los días que faltan por registrar, el sueldo de cada quien. Es una estimación para planear el dinero" : ""}. Lo que le corresponde a cada quien se ve en Pagos al personal.</div>
           {p.pagado > 0 && <div className="text-sm mt-2">Ya se pagaron <b>{fmt(p.pagado)}</b>{p.enLaRaya > 0 ? " (con la raya de Excel)" : ""}{p.descuentos > 0 ? ` y ${fmt(p.descuentos)} se quedan de sus abonos y retenciones` : ""}: {p.falta > 0 ? <>faltan <b>{fmt(p.falta)}</b>{p.porRegistrar.length > 0 ? `, con lo que está por registrar (${diasConNombre(p.porRegistrar)})` : ""}</> : "no falta nada"}.</div>}
+          {p.sinDecir > 0 && <div className="text-xs text-muted mt-1">De lo pagado, {fmt(p.sinDecir)} son de personas de la raya de quien falta decir quién es (Importar documentos): por eso abajo pueden salir sin su pago.</div>}
         </div>
 
         <GenteDeLaSemana personas={p.personas.filter(r => r.clase === "trabajador")} titulo="Rayas de trabajadores" subtotal="Subtotal rayas" icono="👷" total={p.trabajadores} />

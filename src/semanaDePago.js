@@ -66,7 +66,8 @@ export function semanaDePago(data, { desde, hasta, hoy, ahora }) {
 //   estimado    si en esas cifras hay días que no están registrados: `porRegistrar`   sinEstimar   a quién no se le puede calcular lo que viene
 export function loQueFaltaDeLaSemana(data, { desde, hasta, hoy, ahora }) {
   const s = semanaDePago(data, { desde, hasta, hoy, ahora }), n = necesidadDeLaSemana({ trabajadores: data.trabajadores || [], encargados: data.encargados || [], desde, hasta }), suyo = new Map(n.renglones.map(r => [r.id, r]));
-  const cerrada = estadoDeSemana(data.eventos || [], desde, hasta).estado === "cerrada";   // ya cerrada, no se le agregan días: sólo lo que quedó pendiente
+  // Ya cerrada, o pagada con la hoja de Excel (que paga la semana completa), no se le agregan días: sólo lo que quedó pendiente.
+  const cerrada = estadoDeSemana(data.eventos || [], desde, hasta).estado === "cerrada" || s.raya.personas > 0;
   const cuentas = personalDeLaSemana(data).filter(Boolean).map(p => {
     const c = s.de(p), r = suyo.get(p.id) || null, sabido = new Map(c.sem.dias.filter(d => YA_SE_SABE.has(d.estado)).map(d => [d.fecha, d]));
     const vienen = r && !cerrada ? r.fechas : [], porRegistrar = [], dudosos = [];
@@ -84,8 +85,10 @@ export function loQueFaltaDeLaSemana(data, { desde, hasta, hoy, ahora }) {
   // Las cuadrillas y los temporales: lo registrado de esta semana y lo que se le ha entregado a su responsable (o lo que trajo la raya).
   const cq = cuentasDeCuadrillas(costoDeCuadrillas(data.eventos || [], { desde, hasta, criterioFlete: ajusteVigente(data.eventos || [], "criterio_flete").valor }).partes, { desde, hasta }).map(c => saldoDe({ corresponde: c.corresponde, pagos: pagosA(data.eventos || [], c.a, { desde, hasta }) }));
   const cuadrillas = { corresponde: S(cq.map(c => c.corresponde)), entregado: sumarDinero(S(cq.map(c => c.entregado)), s.raya.cuadrillas), falta: Math.max(0, sumarDinero(S(cq.map(c => Math.max(0, c.pendiente))), -s.raya.cuadrillas)) };
-  return { desde, hasta, personas, sinEstimar: n.sinEstimar, trabajadores: suma("total", "trabajador"), encargados: suma("total", "encargado"), total: suma("total"), pagado: sumarDinero(suma("pagado"), s.raya.sinDecir), enLaRaya: sumarDinero(s.raya.total, -s.raya.cuadrillas),
-    descuentos: suma("descuentos"), falta: Math.max(0, sumarDinero(suma("falta"), -s.raya.sinDecir)), estimado: personas.some(c => c.estimado > 0), porRegistrar: [...new Set(personas.flatMap(c => c.porRegistrar))].sort(), cuadrillas };
+  // Lo pagado en la hoja a quien nadie ha dicho quién es tapa lo que falte de los demás; lo que pase de eso también es de la semana.
+  const { sinDecir, abonoSinDecir } = s.raya, porCobrar = suma("falta");
+  return { desde, hasta, personas, sinEstimar: n.sinEstimar, trabajadores: suma("total", "trabajador"), encargados: suma("total", "encargado"), total: sumarDinero(suma("total"), Math.max(0, sumarDinero(sinDecir, -porCobrar))), pagado: sumarDinero(suma("pagado"), sinDecir, -abonoSinDecir), enLaRaya: sumarDinero(s.raya.total, -s.raya.cuadrillas),
+    descuentos: sumarDinero(suma("descuentos"), abonoSinDecir), falta: Math.max(0, sumarDinero(porCobrar, -sinDecir)), sinDecir, estimado: personas.some(c => c.estimado > 0), porRegistrar: [...new Set(personas.flatMap(c => c.porRegistrar))].sort(), cuadrillas };
 }
 
 // LO DEMÁS QUE LA APP SABE QUE HAY QUE ENTREGARLE A ALGUIEN, cada cosa con la cuenta de su pantalla (25 dic: ¿Alcanza? no lo contaba, y podía contestar

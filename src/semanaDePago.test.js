@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeData } from "./normalizar.js";
 import { nuevoEvento } from "./eventos.js";
+import { sumarDinero } from "./calculos.js";
 import { registrarAusencia } from "./pagos.js";
 import { semanaDePago, loQueFaltaDeLaSemana, loDemasPorEntregar } from "./semanaDePago.js";
 import { loQueHayQuePagar } from "./vigilancia.js";
@@ -16,7 +17,9 @@ const trabajo = (id, dias) => dias.map(f => ({ id: `${id}-${f}`, fecha: f, parce
 const pago = (id, monto, mas = {}) => ev("pago_personal", "2026-11-21", { a: { tipo: "trabajador", id, nombre: id }, ...SEM, monto, medio: "efectivo", ...mas });
 const falta = (id, fecha) => registrarAusencia({ trabajadorId: id, desde: fecha, clase: "falta", quien: ADM, cuando: `${fecha}T18:00:00Z`, capturado: `${fecha}T18:00:00Z`, azar: (++k) / 1e6 }).eventos;
 const armar = ({ actividades = [], eventos = [], ...mas } = {}) => normalizeData(structuredClone({ parcelas: [{ id: "p1", nombre: "El 53" }], trabajadores: GENTE, actividades, eventos, ...mas }));
-const el = (d, hoy) => loQueFaltaDeLaSemana(d, { ...SEM, hoy, ahora: `${hoy}T23:00:00Z` });
+const deMas = (r) => S(r.personas.map(p => Math.max(0, p.pagado + p.descuentos - p.registrado))), S = (l) => sumarDinero(l);
+// Siempre: lo que cuesta la semana es lo pagado, más lo que no se entrega, más lo que falta (menos lo que se le haya dado de más a alguien).
+const el = (d, hoy) => { const r = loQueFaltaDeLaSemana(d, { ...SEM, hoy, ahora: `${hoy}T23:00:00Z` }); assert.equal(sumarDinero(r.pagado, r.descuentos, r.falta, -deMas(r)), r.total, "la semana cuadra"); return r; };
 
 test("lo_que_falta_pagar_de_la_semana_empieza_en_el_sueldo_de_todos_y_se_va_ajustando_con_lo_registrado", () => {
   const lunes = el(armar(), "2026-11-16"); assert.deepEqual([lunes.total, lunes.pagado, lunes.falta, lunes.estimado], [7200, 0, 7200, true], "nada registrado: cada quien con su sueldo por los días que le toca");
@@ -64,6 +67,8 @@ test("la_semana_que_se_pago_con_la_raya_de_excel_no_se_vuelve_a_pedir_ni_a_quien
   const actividades = [...trabajo("t1", DIAS), ...trabajo("t2", DIAS.slice(0, 5))], hoy = "2026-11-22";
   const r = el(armar({ actividades, eventos: raya(pagoRaya(5, "PERSONA UNO", 3000, { abono: 500 }), pagoRaya(6, "PERSONA SIN LIGAR", 2000)) }), hoy);
   assert.deepEqual([r.pagado, r.enLaRaya, r.descuentos, r.falta], [4500, 5000, 500, 0], "a la persona dos se le pagó con un nombre que nadie ha ligado");
+  // Pagada con la hoja, los días que la app no tiene ya no se piden para pagar (faltaba registrar el jueves y el viernes): la hoja pagó la semana completa.
+  const aMedias = el(armar({ actividades: [...trabajo("t1", DIAS.slice(0, 3)), ...trabajo("t2", DIAS.slice(0, 3))], eventos: raya(pagoRaya(5, "PERSONA UNO", 3000), pagoRaya(6, "PERSONA SIN LIGAR", 2400, { abono: 400 })) }), hoy); assert.deepEqual([aMedias.total, aMedias.pagado, aMedias.descuentos, aMedias.falta, aMedias.estimado], [5400, 5000, 400, 0, false]);
   // Si además se registró su pago en la app, es el mismo dinero; y lo que se pagó otra semana no cuenta para ésta.
   const doble = el(armar({ actividades, eventos: [...raya(pagoRaya(5, "PERSONA UNO", 3000)), pago("t1", 3000), pago("t2", 9999, { desde: "2026-11-09", hasta: "2026-11-15" })] }), hoy); assert.deepEqual([doble.pagado, doble.personas.find(p => p.id === "t1").falta, doble.personas.find(p => p.id === "t2").falta], [3000, 0, 2400]);
 });

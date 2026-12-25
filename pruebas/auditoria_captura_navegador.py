@@ -3,7 +3,7 @@ tareas e incidencias, y lo que ve el trabajador (sus días y reportar). Con cuen
 imitación. En cada paso: lo que queda guardado, el costo de la parcela y lo que le corresponde a cada quien en Pagos.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_captura_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas; from fechas import dicha
 import datetime, json, os, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -75,7 +75,7 @@ with sync_playwright() as p:
     actividad(B, "ANA INVENTADA", "PARCELA UNO", None); t = cuerpo(B)
     caso("sin escoger qué actividad fue no se avanza a confirmar", "Confirmar registro" not in t, t[:300])
     actividad(B, "ANA INVENTADA", "PARCELA UNO", "Riego"); t = cuerpo(B); foto(B, "01-confirmar-actividad")
-    caso("antes de guardar enseña quién lo hizo, dónde, qué, cuántas horas y que queda a nombre de quien captura", all(x in t for x in ("ANA INVENTADA", "PARCELA UNO", "Riego", "8 horas", HOY, "ENCARGADO DE PRUEBA")), t[:500])
+    caso("antes de guardar enseña quién lo hizo, dónde, qué, cuántas horas y que queda a nombre de quien captura", all(x in t for x in ("ANA INVENTADA", "PARCELA UNO", "Riego", "8 horas", dicha(HOY), "ENCARGADO DE PRUEBA")), t[:500])
     B.get_by_role("button", name="✓ Registrar actividad").click(); B.wait_for_timeout(3300)
     a = datos(B)["actividades"]
     caso("queda una actividad con su ejecutor, quién la capturó, su parcela y el costo de un día ($400)", len(a) == 1 and a[0]["registradoPor"]["id"] == "t-ana" and a[0]["registradoEnNombrePor"]["nombre"] == "ENCARGADO DE PRUEBA" and a[0]["parcelaId"] == "p1" and a[0]["costoMO"] == 400 and a[0]["quienes"]["ejecutaron"][0]["id"] == "t-ana" and a[0]["quienes"]["capturo"]["nombre"] == "ENCARGADO DE PRUEBA", a)
