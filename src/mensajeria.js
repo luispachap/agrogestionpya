@@ -19,7 +19,8 @@
 // ============================================================
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { diaDe, diaYHora } from "./calculos.js";
-import { aclarar, naturalezaDe, formaDePagoDicha, preparar, esOperativo } from "./operaciones.js";
+import { aclarar, naturalezaDe, formaDePagoDicha, preparar, esOperativo, diaCompleto } from "./operaciones.js";
+import { soloDiceElDia } from "./fechasClaras.js";
 
 export const T_CONVERSACION = "conversacion", T_CAMBIO = "conversacion_cambio";
 export const GENERAL = "general";
@@ -178,7 +179,7 @@ export function respuestaDelAsistente({ plan, relacion }) {
     const base = `«${p.frase}»`;
     if (p.preguntas.length) return `${base} — ${p.preguntas[0]}`;
     if (!p.permiso.puede) return `${base} — lo dejé preparado. ${p.permiso.dice}`;
-    return `${base} — lo dejé preparado como ${p.tipo === "nota" ? "nota" : p.tipo}; falta que lo confirmes.${p.aviso ? ` ${p.aviso}` : ""}`;
+    return `${base} — lo dejé preparado como ${p.tipo === "nota" ? "nota" : p.tipo}${p.otroDia ? `, con fecha del ${diaCompleto(p.otroDia)}` : ""}; falta que lo confirmes.${p.aviso ? ` ${p.aviso}` : ""}`;
   }).join("\n");
 }
 
@@ -197,7 +198,7 @@ export function respuestaCorta(texto, abiertos = []) {
 export function decirDeRespuestaCorta(corta, { guardado = null } = {}) {
   const frase = (x) => `«${String(x.propuesta.frase || "").slice(0, 80)}»`;
   if (corta.clase === "gracias") return corta.cuantos ? `De nada. Sigue sin confirmar ${frase(corta.tema)}${corta.cuantos > 1 ? ` y ${corta.cuantos - 1} más` : ""}.` : "De nada.";
-  if (!corta.cuantos) return corta.clase === "si" ? "¿Sí a qué? Aquí no tengo nada pendiente de confirmar. Dime qué quieres registrar, por ejemplo: «ayer regamos La Loma seis horas»." : "De acuerdo. No hay nada pendiente de confirmar aquí.";
+  if (!corta.cuantos) return corta.clase === "si" ? "¿Sí a qué? Aquí no tengo nada pendiente de confirmar. Dime qué quieres registrar, por ejemplo: «ayer compramos 3 bultos de urea en 1,500 pesos»." : "De acuerdo. No hay nada pendiente de confirmar aquí.";
   if (corta.cuantos > 1) return `Tengo ${corta.cuantos} cosas sin confirmar aquí: ${corta.temas.slice(0, 3).map(frase).join(", ")}${corta.cuantos > 3 ? "…" : ""}. ${corta.clase === "si" ? "Toca «Guardar» en la que sí va" : "Toca «Descartar» en la que no va"}, para no confundir una con otra.`;
   if (corta.clase === "no") return `De acuerdo, no guardo ${frase(corta.tema)}. Para quitarlo de pendientes toca «Descartar» y di por qué (queda anotado).`;
   if (!guardado) return `Para guardar ${frase(corta.tema)} toca «Guardar» en esa propuesta.`;
@@ -248,6 +249,8 @@ export function relacionar({ mensajes, nuevo, personas = [], parcelas = [], ahor
       const r = aclarar({ propuesta: x.propuesta, respuesta: nuevo, personas, parcelas, hoy });
       if (r.ok) return { clase: "aclaracion", con: ref(x), propuesta: r.propuesta, dice: r.dice, entendio: r.entendio };
     }
+    // Dice qué día fue lo último que se propuso, sin que se le preguntara: «fue ayer» (25 dic).
+    if (soloDiceElDia(texto, hoy)) { const x = temas[0]; if (x) { const r = aclarar({ propuesta: x.propuesta, respuesta: nuevo, personas, parcelas, hoy }); if (r.ok) return { clase: "aclaracion", con: ref(x), propuesta: r.propuesta, dice: r.dice, entendio: r.entendio }; } }
     // 2. Dice cómo se pagó la compra de la que se venía hablando.
     if (formaDePagoDicha(texto)) {
       const x = temas.find(y => y.propuesta.tipo === "gasto" && !y.propuesta.pagadoCon);
@@ -283,7 +286,7 @@ export function conRelacion(propuestas, relacion) {
 // De todo lo que se entendió de un mensaje entre personas, qué merece ser una propuesta. Lo demás es plática:
 // se guarda como mensaje y no se le pide a nadie que lo confirme. Si se le habló al asistente, todo cuenta.
 export function propuestasDeLaPlatica(propuestas, { alAsistente = false } = {}) {
-  return (propuestas || []).filter(p => typeof p.i !== "number" || alAsistente || p.sobre || p.parteDe != null || esOperativo(p.frase, p.tipo));
+  return (propuestas || []).filter(p => typeof p.i !== "number" || alAsistente || p.sobre || p.parteDe != null || esOperativo(p.frase, p.tipo, p));
 }
 export const esPlatica = (m) => !!m && (m.platica || m.delAsistente || !!m.aclaraA);
 

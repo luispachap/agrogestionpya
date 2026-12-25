@@ -246,6 +246,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 
 ### Mensajes, el asistente, avisos, voz e inteligencia artificial → `docs/reglas/mensajes.md`
 - UNA SOLA OPERACIÓN, VARIAS PUERTAS .
+- LO QUE SE CUENTA, CADA COSA POR LO QUE ES Y CON SU DÍA (`loQueSiEs`, `diaDeLoDicho`, `hechosDeCompra`, `horasDichas`, `POR_CONECTAR`): lo que entra no es gasto, «2 llantas a 3000» no son $2, y lo que no se registra hablando se dice
 - Lo dicho se guarda con la forma que lee su pantalla
 - Lo dicho de una máquina dada de alta va a su cuenta
 - `src/mensajeria.js`: MENSAJERÍA INSTITUCIONAL .

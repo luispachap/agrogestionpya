@@ -12,7 +12,7 @@ import { comoSeDijo } from "./deQueCiclo.js";
 import { loHecho } from "./porPersona.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
-import { catalogoEn } from "./actividades.js";
+import { catalogoEn, dePalabra } from "./actividades.js";
 
 const DE_OTRA_COSA = /\b(gast|cost|cuest|vend|venta|pag|cobr|deb|rind|rend|regar|regad|riego|rego|fumig|fertiliz|aplic|kilos?|toneladas?|cajas?)/;
 const SEMBRADO = /\b(sembrad[oa]s?|plantad[oa]s?|en la tierra)\b/, QUE_CULTIVOS = /\b(que|cual|cuales) (son )?((los|las|nuestros) )?(cultivos?|siembras?)( hay| tenemos| tiene| tienen| estan| traemos)\b/;
@@ -101,8 +101,6 @@ export function loSembrado(frase, { data, hoy }) {
 // El trabajo se busca por cómo empieza su nombre («deshierbó» es Deshierbe; «cosechamos», Cosechar); de varias palabras, «sacar la cintilla», las que se digan.
 const NO_DICE = new Set(`cuando que dia dias fecha hace cuanto cual fue fueron la las el los lo un una ciclo ciclos temporada temporadas pasado pasada anterior actual este esta ultima ultimo ultimas ultimos vez veces se le les nos en de del a al por para con y ya no han ha hemos desde hizo hicieron hicimos hacer hecho trabajo trabajos trabajar trabajamos registrado registro ahi aqui toda todo todas todos rancho parcela parcelas cultivo gente personal oye me puedes decir ${MESES.join(" ")} ano semana mes`.split(" "));
 const NO_ES_TRABAJO = /\b(pag|compr|vend|venta|cobr|prest|gast|deb|vence|lluev|llov|lluvia|aguinaldo|vacacion|nacio|vino|vien|lleg|falto|checo|naci|cumple)/, EMPEZAR = /^(empez|empiez|inici|arranc|comenz)/, ACABAR = /^(termin|acab)/;
-const raizDe = (w) => w.replace(/(aron|ieron|eron|amos|imos|aban|ados?|adas?|idos?|idas?|ando|iendo|ar|er|ir|an|en|io|as|es|os|o|a|e)$/, "");
-const dePalabra = (w) => { const r = raizDe(w); return r.length < 3 ? [w] : [r, r.replace(/ie([^aeiou]+)$/, "e$1"), r.replace(/e([^aeiou]+)$/, "ie$1"), r.replace(/o([^aeiou]+)$/, "ue$1"), r.replace(/ue([^aeiou]+)$/, "o$1")]; };
 export const preguntaCuandoSeHizo = (n) => !NO_ES_TRABAJO.test(n) && (CUANDO.test(n) || /\bultim[oa] (vez|dia|[a-z]{5,})\b/.test(n));
 
 // { tipos, dicho } — los trabajos registrados que dice la pregunta; null si no dice ninguno.

@@ -39,7 +39,10 @@
 // ============================================================
 
 import { normalizar, aNumero, aFecha } from "./lectura.js";
+import { diaDeLoDicho, sinElDia } from "./fechasClaras.js";
 import { fechaLocal, multiplicarDinero, enPlural } from "./calculos.js";
+import { actividadDicha } from "./avances.js";
+import { actividadEnFrase } from "./actividades.js";
 
 /* ════════════ NÚMEROS DICHOS CON LA BOCA ════════════ */
 
@@ -81,32 +84,49 @@ export function numeroDicho(texto) {
 // dicen a su lado (pesos, litros, cajas, hectáreas).
 const UNIDADES_MEDIDA = ["litros", "litro", "kilos", "kilo", "kg", "cajas", "caja", "bultos", "bulto",
   "hectareas", "hectarea", "has", "ha", "toneladas", "tonelada", "pesos", "peso", "horas", "hora", "costales", "costal",
+  "arpillas", "arpilla", "rejas", "reja", "rollos", "rollo", "metros", "metro", "galones", "galon",
   // Con qué se mide el avance en el campo, y cuánta gente anduvo (un número de personas no es una lista de nombres).
   "reguladores", "regulador", "camas", "cama", "surcos", "surco", "hilos", "hilo", "melgas", "melga", "tablas", "tabla", "piezas", "pieza", "tareas", "tarea", "personas", "persona", "gentes", "gente"];
 export const UNIDADES_DE_AVANCE_DICHAS = ["reguladores", "regulador", "camas", "cama", "surcos", "surco", "hilos", "hilo", "melgas", "melga", "tablas", "tabla", "piezas", "pieza", "tareas", "tarea", "hectareas", "hectarea", "has", "ha", "cajas", "caja", "toneladas", "tonelada"];
 
+// Lo que se cuenta y no está en esa lista: «2 llantas», «3 baleros». Un plural pegado al número es de qué son, no dinero: «2 llantas a 3000 pesos» se proponía como un gasto de $2 (25 dic).
+const NO_ES_COSA = /^(mas|menos|las|los|pues|entonces|antes|despues|apenas|atras|centavos|mismos|todos|unos|otros|veces)$/, ES_VERBO = /(?<!^(?:r|tr|gr|kilogr|miligr|rac|extr))[aei]mos$/;
 export function numerosDichos(texto) {
   const t = normalizar(texto).toLowerCase();
   const palabras = t.split(/\s+/);
   const res = [];
   let buffer = [];
-  const cerrar = (unidad) => {
+  const cerrar = (unidad, cosa) => {
     if (buffer.length === 0) return;
     const v = numeroDicho(buffer.join(" "));
-    if (v !== null) res.push({ valor: v, unidad: unidad || null, dicho: buffer.join(" ") });
+    if (v !== null) res.push({ valor: v, unidad: unidad || null, dicho: buffer.join(" "), ...(cosa ? { cosa } : {}) });
     buffer = [];
   };
   for (const p of palabras) {
     const limpio = p.replace(/[^a-z0-9.]/g, "").replace(/\.(?!\d)/g, "").replace(/^\./, "");
     if (UNIDADES[limpio] !== undefined || limpio === "mil" || limpio === "y" || aNumero(limpio) !== null || limpio === "millon" || limpio === "millones") {
+      // En cifras son dos números, no uno: «300 y 3 baleros», «el filtro 45 300 pesos». («Treinta y cinco» y «2 mil 500» sí son uno.)
+      if (/^\d/.test(buffer[buffer.length - 1] || "") && (limpio === "y" || /^\d/.test(limpio))) cerrar(null);
       if (limpio !== "y" || buffer.length > 0) buffer.push(limpio);
+      if (/[,;:]$/.test(p)) cerrar(null);
       continue;
     }
     if (UNIDADES_MEDIDA.includes(limpio)) { cerrar(limpio); continue; }
-    cerrar(null);
+    cerrar(null, /s$/.test(limpio) && limpio.length > 3 && !NO_ES_COSA.test(limpio) && !ES_VERBO.test(limpio) ? limpio : null);
   }
   cerrar(null);
   return res;
+}
+
+// CUÁNTAS HORAS se dijeron: «ocho horas», «cuatro horas y media», «de 7 a 10 y de 11 a 3», «desde las 7 hasta las 3». Con dos distintas («Fulano 8 horas y Zutano 4») no se escoge: null.
+const HORA = "(\\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?::(\\d{2}))?( y media)?";
+const DE_A = new RegExp(`\\b(?:de|desde)\\s+(?:las?\\s+)?${HORA}(?:\\s*(?:am|pm|hrs?|de la manana|de la tarde))?\\s+(?:a|hasta)\\s+(?:las?\\s+)?${HORA}(?![\\d:]|\\s*(?:personas|trabajadores|cajas|kilos|pesos|bultos|litros|costales|arpillas|hectareas|surcos|dias)\\b)`, "g");
+export function horasDichas(frase, numeros = numerosDichos(frase)) {
+  const t = normalizar(frase).toLowerCase(), hora = (h, m, media) => (/^\d/.test(h) ? Number(h) : UNIDADES[h]) + (Number(m) || 0) / 60 + (media ? 0.5 : 0), tramos = [...t.matchAll(DE_A)].map(x => [hora(x[1], x[2], x[3]), hora(x[4], x[5], x[6])]);
+  if (tramos.length) { const h = tramos.reduce((s, [a, b]) => s + (b > a ? b - a : b + 12 - a), 0); return h > 0 && h <= 24 ? Math.round(h * 100) / 100 : null; }
+  const dichas = [...new Set(numeros.filter(n => /^horas?$/.test(n.unidad || "")).map(n => n.valor))];
+  if (dichas.length === 1) return dichas[0] + (/\bhoras? y media\b/.test(t) ? 0.5 : 0);
+  return !dichas.length && /\bmedia hora\b/.test(t) ? 0.5 : null;
 }
 
 /* ════════════ A QUIÉN SE REFIERE ════════════ */
@@ -117,6 +137,7 @@ export function numerosDichos(texto) {
 // Si hay dos que encajan igual de bien, NO elige: los devuelve los dos. Dos
 // personas con el mismo apodo no son la misma persona, y meterle un día de
 // trabajo al que no fue es un problema de nómina y de confianza.
+const TRATAMIENTO = /^(don|do[nñ]a|sr|sra|se[nñ]ora?|el|la|los|las|san|santa)\.?$/i;
 export function aQuienesSeRefiere(texto, personas) {
   const t = normalizar(texto);
   const hallados = [];
@@ -127,7 +148,7 @@ export function aQuienesSeRefiere(texto, personas) {
     // También el primer nombre y el primer apellido por separado.
     for (const n of [...nombres]) {
       const partes = String(n).trim().split(/\s+/);
-      if (partes.length > 1) nombres.push(partes[0], partes[partes.length - 1]);
+      if (partes.length > 1) nombres.push(...[partes[0], partes[partes.length - 1]].filter(x => !TRATAMIENTO.test(x)));   // «Don» no es el nombre de nadie
     }
     return [...new Set(nombres.map(normalizar))].filter(n => n.length >= 3);
   };
@@ -193,6 +214,12 @@ function nombraLaParcela(t, nombre) {
   return true;
 }
 
+// Lo dicho sin los nombres de esas parcelas, para buscar en lo demás a la gente y los números: «en Don José 2» no nombra a ningún José y «en Rancho 4 ocho horas» son ocho.
+const patron = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export function sinLosNombresDeParcela(frase, parcelas) {
+  const nombres = (parcelas || []).flatMap(p => { const n = normalizar(p?.nombre || ""), pelon = n.replace(SIN_ARTICULO, "").trim(); return n.length < 2 ? [] : pelon === n || !pelon ? [n] : [n, ...(/^[0-9]+$/.test(pelon) ? ["LA", "EL", "PARCELA", "LOTE", "CUADRO"].map(w => `${w} ${pelon}`) : [pelon])]; }).sort((a, b) => b.length - a.length);
+  return nombres.reduce((t, n) => t.replace(new RegExp(`(^|[^A-Z0-9])${patron(n)}([^A-Z0-9]|$)`, "g"), "$1; $2"), normalizar(frase));
+}
 export function deQueParcela(texto, parcelas) {
   const t = normalizar(texto);
   const encontradas = (parcelas || []).filter(p => p.nombre && nombraLaParcela(t, p.nombre));
@@ -253,6 +280,40 @@ export function clasificarDicho(frase) {
   return { tipo: puntos[0].tipo, seguro: puntos[0].n >= 2, porque: `Suena a ${puntos[0].tipo}.` };
 }
 
+// UNA PALABRA SUELTA NO BASTA (25 dic): por «se cortó», «se cortó la luz» era una cosecha; por «cajas de», también una venta; por «terminamos», «terminamos a las 5» era un avance, y por
+// «falta», «hace falta regar» era una solicitud de compra. Con lo demás de la frase —qué se contó, de qué parcela, a quién se nombró— se dice lo que sí es. Devuelve `clase`, o la corregida.
+const EN_QUE_SE_COSECHA = /^(cajas?|arpillas?|rejas?|costal(es)?|kilos?|kg|toneladas?)$/;
+export const POR_HACER = /\b(hace falta|falta|urge|necesito|necesitamos|hay que|tenemos que)\s+(que\b|(?!(?:compr|consegu|traer|ped|surt|encarg|azucar|taller|lugar)[a-z]*)[a-z]{2,}(?:ar|er|ir)(?:le|les|lo|la|los|las|nos|me|se)?\b)/;
+const SE_GASTA = /\b(gasolina|diesel|lonches?|comidas?|refrescos?|viaticos?|casetas?|fletes?|refaccion(es)?|recargas?|saldo|recibo|luz|tortillas?|tacos|hielo|papeleria)\b/;
+export function loQueSiEs(clase, { frase, numeros = [], personas = [], parcelas = [], viene = false }) {
+  const t = normalizar(frase).toLowerCase(), es = (tipo, porque) => ({ tipo, seguro: false, porque }), cuenta = (re) => numeros.some(n => re.test(n.unidad || ""));
+  const salio = /\b(vend|mand|entreg|carg)(imos|i|io|ieron|amos|aron|o|e|ue)\b/.test(t) || (/\b(salieron|salio|llevamos|llevaron)\b/.test(t) && cuenta(EN_QUE_SE_COSECHA) && /\b(para|al?)\s+(?!las?\s+(\d|una\b))[a-z]/.test(t));
+  if (/\bacab(o|amos) de (compr|pag|gast)/.test(t)) return es("gasto", "Se acaba de comprar o de pagar.");
+  if (clase.tipo === "cosecha" && !/\bcosech/.test(t)) {
+    if (salio) return es("nota", "Suena a algo que salió o se vendió, no a una cosecha.");
+    if (/\b(empac|encaj|encostal|seleccion|desgran)/.test(t)) return es("nota", "Suena a trabajo de la bodega, no a una cosecha.");
+    if (cuenta(/^litros?$/) || /\b(del almacen|bultos?.*\bpara|sacos?.*\bpara)\b/.test(t)) return es("nota", "Suena a algo que salió del almacén, no a una cosecha.");
+    if (!cuenta(EN_QUE_SE_COSECHA) && !parcelas.length) return /\bse corto\b/.test(t) ? es("incidencia", "Suena a algo que pasó, no a una cosecha.") : es("nota", "No se dijo qué se cosechó.");
+  }
+  if (clase.tipo === "avance") {
+    if (salio && !numeros.some(n => /^(regulador|surco|cama|melga|tabla|hilo|hectarea)/.test(n.unidad || ""))) return es("nota", "Suena a algo que salió, no a un avance.");
+    if (!cuenta(new RegExp(`^(${UNIDADES_DE_AVANCE_DICHAS.join("|")})$`)) && !parcelas.length && !actividadDicha(frase)) return es("nota", "No se dijo en qué se avanzó.");
+  }
+  if (clase.tipo === "necesidad") {
+    const quien = /\bfaltan?\s+(?:don |dona |el |la )?([a-z]+)/.exec(t)?.[1];
+    if (quien && personas.some(p => normalizar(p.nombre).toLowerCase().split(/\s+/).includes(quien))) return es("nota", "Suena a quién no vino, no a algo que comprar.");
+    if (POR_HACER.test(t)) return es("nota", "Es algo por hacer, no algo que comprar.");
+  }
+  if (clase.tipo === "nota" && !clase.empate && !POR_HACER.test(t) && !viene) {
+    const dinero = numeros.filter(n => n.unidad === "pesos" || (!n.unidad && !ARTICULOS_.includes(String(n.dicho).trim()))), horas = horasDichas(t, numeros);
+    // Escrito a la carrera, sin verbo: quién, dónde y cuántas horas (o qué hizo) es un trabajo; «gasolina 500», un gasto. La persona lo confirma de todos modos.
+    if (personas.length && parcelas.length && !/\b(no|dice|dijo|dicen)\b/.test(t) && (horas != null || actividadEnFrase(t))) return es("actividad", "Se dijo quién, dónde y qué o cuánto trabajó.");
+    if (dinero.length === 1 && !personas.length && SE_GASTA.test(t) && !/\b(hay|queda[nr]?|quedaron|sobr[oa]\w*|deben?|debemos|vend\w*|cobr\w*|deposit\w*|cay\w+|entr\w+)\b/.test(t)) return es("gasto", "Se dijo de qué fue y cuánto.");
+  }
+  if (clase.tipo === "incidencia" && /\b(no (hay|hubo|tuvimos|tenemos|es)|sin) (ningun )?problemas?\b/.test(t)) return es("nota", "Se dijo que no hay problema.");
+  return clase;
+}
+
 /* ════════════ PRECIO DE UNO O PRECIO DE TODO ════════════ */
 
 // 24 nov: «compramos diésel a 28 pesos… fueron 1000 litros» se propuso como un gasto de $28. De una compra dicha se
@@ -276,29 +337,41 @@ export function porUnidadDe(frase, numero) {
 export const esPrecioPorUnidad = (frase, numero) => porUnidadDe(frase, numero) != null;
 const multiplicar = (precio, cantidad) => multiplicarDinero(precio, cantidad);
 // Lo que se compra por unidad (una frase de horas o de gente no es la cantidad de una compra).
-const UNIDADES_DE_COMPRA = ["litros", "litro", "kilos", "kilo", "kg", "cajas", "caja", "bultos", "bulto", "toneladas", "tonelada", "costales", "costal", "piezas", "pieza", "arpillas", "arpilla", "rollos", "rollo", "metros", "metro", "galones", "galon"];
-const SINGULAR = { litros: "litro", kilos: "kilo", cajas: "caja", bultos: "bulto", toneladas: "tonelada", costales: "costal", piezas: "pieza", arpillas: "arpilla", rollos: "rollo", metros: "metro", galones: "galón" };
-const unidadEnSingular = (u) => SINGULAR[u] || u || "unidad";
+const UNIDADES_DE_COMPRA = ["litros", "litro", "kilos", "kilo", "kg", "cajas", "caja", "bultos", "bulto", "toneladas", "tonelada", "costales", "costal", "piezas", "pieza", "arpillas", "arpilla", "rejas", "reja", "rollos", "rollo", "metros", "metro", "galones", "galon"];
+const SINGULAR = { litros: "litro", kilos: "kilo", cajas: "caja", bultos: "bulto", toneladas: "tonelada", costales: "costal", piezas: "pieza", arpillas: "arpilla", rejas: "reja", rollos: "rollo", metros: "metro", galones: "galón" };
+const unidadEnSingular = (u) => SINGULAR[u] || (UNIDADES_DE_COMPRA.includes(u) ? u : "uno");
 const pesoDe = (n) => `$${Number(n).toLocaleString("es-MX", Number.isInteger(Number(n)) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const ARTICULOS_ = ["un", "una", "uno"];
 // Arriba de esto, un «a N» con cantidad se pregunta: si se entendiera al revés, el error sería grande.
 export const PREGUNTAR_DESDE = 100000;
 
 // Lo que dice UNA frase de una compra.
+//   cantidad  lo primero que se contó: con su unidad («3 bultos») o por su nombre («2 llantas»). Lo que trae cada uno («tambos DE 200 litros», «bomba DE 5 caballos») no es cuántos se compraron.
+//   varios    se dijeron dos importes distintos y ninguno es el total de todo: no se escoge uno, se pregunta.
 export function hechosDeCompra(frase, numeros) {
-  const cantidad = (numeros || []).find(n => UNIDADES_DE_COMPRA.includes(n.unidad)) || null;
-  const dinero = (numeros || []).filter(n => n !== cantidad && (n.unidad === "pesos" || (!n.unidad && !ARTICULOS_.includes(String(n.dicho).trim()))));
-  const marcados = dinero.map(n => ({ n, por: porUnidadDe(frase, n) }));
-  const precio = marcados.find(x => x.por) || null;
-  const totales = marcados.filter(x => !x.por);
-  const total = totales.find(x => x.n.unidad === "pesos") || totales[totales.length - 1] || null;
+  const t = plano_(frase), esArticulo = (n) => !n.unidad && ARTICULOS_.includes(String(n.dicho).trim()), lista = (numeros || []).filter(n => !esArticulo(n));
+  const alLado = (n, antes, despues = "") => new RegExp(`${antes}\\$?\\s*${escapar(n.dicho)}(?![\\d.])${despues}`).test(t), trae = (n) => alLado(n, "\\bde\\s+");
+  // Un número con su plural sólo es «cuántos» si hay otro que sea el dinero, o si se dijo que se compraron: «gastamos 800 viáticos» son $800.
+  const sonCosas = /\bcompr/.test(t) || lista.some(n => n.unidad === "pesos" || (!n.unidad && !n.cosa)), esCosa = (n) => !n.unidad && !!n.cosa && sonCosas;
+  const contados = lista.filter(n => UNIDADES_DE_COMPRA.includes(n.unidad) || esCosa(n)), primero = contados.find(n => !trae(n)) || contados.find(n => n.unidad) || null;
+  const cantidad = primero && !primero.unidad ? { valor: primero.valor, unidad: primero.cosa, dicho: primero.dicho } : primero;
+  const marcados = lista.filter(n => n.unidad === "pesos" || (!n.unidad && !esCosa(n))).map(n => ({ n, por: porUnidadDe(frase, n) }));
+  const precios = marcados.filter(x => x.por), totales = marcados.filter(x => !x.por);
+  const deTodo = totales.find(x => alLado(x.n, "\\b(total|todo)\\s+((de|fue|fueron|son|eran)\\s+)*") || alLado(x.n, "", "\\s*(pesos\\s+)?((en|de|por)\\s+)?(total|todo)\\b"));
+  const conPesos = totales.filter(x => x.n.unidad === "pesos"), comoDinero = totales.filter(x => alLado(x.n, "\\b(en|por|costo|costaron|salio|salieron|pague|pagamos|pago|gaste|gastamos|dimos|di|son|fueron|fue|eran)\\s+") || alLado(x.n, "", "\\s+del?\\b"));
+  const importes = deTodo ? [deTodo] : conPesos.length ? conPesos : comoDinero.length ? comoDinero : / y /.test(t) && totales.length > 1 && new RegExp(`${escapar(totales[0].n.dicho)}\\s+y\\s+[a-z]`).test(t) ? totales : totales.slice(-1), distintos = (l) => new Set(l.map(x => x.n.valor)).size > 1;
+  // «2 llantas de 3000»: puede ser lo de cada una o lo de todo. Se pregunta.
+  const duda = cantidad?.valor > 1 && !precios.length && !deTodo && totales.length === 1 && trae(totales[0].n) ? totales[0].n.valor : null;
+  const varios = !deTodo && (distintos(importes) || distintos(precios)) ? [...precios, ...importes].map(x => x.n.valor) : null;
   return {
-    cantidad, precio: precio ? precio.n.valor : null, porA: precio?.por === "a", total: total ? total.n.valor : null,
-    articulo: (numeros || []).some(n => !n.unidad && ARTICULOS_.includes(String(n.dicho).trim())),
+    cantidad, precio: precios[0] ? precios[0].n.valor : null, porA: precios[0]?.por === "a", total: importes.length ? importes[importes.length - 1].n.valor : null,
+    articulo: (numeros || []).some(esArticulo), ...(varios ? { varios } : {}), ...(duda != null ? { duda } : {}),
   };
 }
 // De los hechos, el importe: lo de todo si se dijo; si no, cada uno × cuántos. Lo que no se puede saber, se pregunta.
-export function resolverCompra({ cantidad, precio, porA, total, articulo }) {
+export function resolverCompra({ cantidad, precio, porA, total, articulo, varios, duda }) {
+  if (duda != null) return { monto: null, precioUnitario: duda, falta: ["si es por unidad o el total"], porque: `Se dijo ${cantidad.valor} ${cantidad.unidad} de ${pesoDe(duda)}: falta saber si es lo de cada uno o lo de todo.` };
+  if (varios) return { monto: null, precioUnitario: null, falta: ["cuánto fue todo junto"], porque: `Se dijeron varios importes (${varios.map(pesoDe).join(", ")}): falta saber cuánto fue todo junto.` };
   const q = cantidad?.valor > 0 ? cantidad.valor : null, u = unidadEnSingular(cantidad?.unidad), cuantos = q ? `${q.toLocaleString("es-MX")} ${cantidad.unidad}` : "";
   if (precio != null && total != null) {
     if (q && Math.abs(multiplicar(precio, q) - total) > 0.5)
@@ -323,24 +396,31 @@ function juntarHechos(a, b) {
   const r = { ...a };
   if (!r.cantidad && b.cantidad) r.cantidad = b.cantidad;
   if (r.precio == null && b.precio != null) { r.precio = b.precio; r.porA = b.porA; }
-  if (r.total == null && b.total != null) r.total = b.total;
+  if ((r.total == null || r.varios) && b.total != null && !b.varios) { r.total = b.total; if (r.varios) { delete r.varios; r.precio = null; } }
   return r;
 }
-const aporta = (a, b) => (!a.cantidad && b.cantidad) || (a.precio == null && b.precio != null) || (a.total == null && b.total != null);
+const aporta = (a, b) => (!a.cantidad && b.cantidad) || (a.precio == null && b.precio != null) || ((a.total == null || a.varios) && b.total != null);
 
 /* ════════════ LA PROPUESTA COMPLETA ════════════ */
 
 // Toma lo dicho y arma los movimientos que PROPONE. No guarda nada: eso lo
 // hace la app cuando la persona confirma, uno por uno.
-export function entenderLoDicho({ texto, personas, parcelas, insumos, hoy }) {
+//   actividades  los nombres que el rancho agregó a su catálogo (los de la app ya se conocen)
+export function entenderLoDicho({ texto, personas, parcelas, insumos, hoy, actividades = [] }) {
   const dia = hoy || fechaLocal();
   const frases = partirEnDichos(texto);
+  let diaDicho = null;   // «Ayer regamos. Compramos dos filtros…»: lo que sigue es del mismo día, si no se dice otro
   const propuestas = frases.map((frase, i) => {
-    const clase = clasificarDicho(frase);
-    const quienes = aQuienesSeRefiere(frase, personas);
+    // Primero la parcela, y a la gente se le busca en lo demás: «en Don José 2» no nombra a ningún José.
     const donde = deQueParcela(frase, parcelas);
-    const numeros = numerosDichos(frase);
-    const fecha = aFecha(frase) || dia;
+    const quienes = aQuienesSeRefiere(sinLosNombresDeParcela(frase, donde.parcelas), personas);
+    const sinFecha = sinElDia(frase, dia, parcelas), limpia = donde.parcelas.length ? sinLosNombresDeParcela(sinFecha, donde.parcelas) : sinFecha, numeros = numerosDichos(limpia);
+    const escrita = aFecha(frase), cuando = escrita ? { fecha: escrita } : diaDeLoDicho(frase, dia, parcelas);
+    if (cuando.fecha) diaDicho = cuando.fecha;
+    const clase = loQueSiEs(clasificarDicho(frase), { frase: limpia, numeros, personas: quienes.personas, parcelas: donde.parcelas, viene: !!cuando.viene });
+    const fecha = cuando.fecha || (cuando.cual || cuando.viene || clase.tipo === "necesidad" ? null : diaDicho) || dia;
+    // «Fulano trabajó en Rancho 4» es lo mismo que «trabajaron»: con uno solo se quedaba como nota (25 dic).
+    if (clase.tipo === "nota" && !clase.empate && quienes.personas.length && (/\b(trabaj[oó]|anduvo|estuvo)(?=\s+(en|con|ayer|hoy|antier|el|\d|todo|medio|[a-záéíóúñ]+[ie]?[aey]ndo)\b|\s*[.,]|\s*$)/i.test(frase) || quienes.personas.some(p => new RegExp(`\\b(trabajo|anduvo|estuvo) (don |dona )?${normalizar(p.nombre).toLowerCase().split(" ").find(w => !TRATAMIENTO.test(w)) || "$^"}\\b`).test(normalizar(frase).toLowerCase()))) && !/\b(no|el|su|un|del|mi) (trabaj|anduvo|estuvo|fue)/i.test(frase)) Object.assign(clase, { tipo: "actividad", seguro: false, porque: "Se dijo quién trabajó." });
 
     const base = {
       i, frase, tipo: clase.tipo, seguro: clase.seguro, porque: clase.porque,
@@ -357,7 +437,7 @@ export function entenderLoDicho({ texto, personas, parcelas, insumos, hoy }) {
       // un artículo, no una cantidad. Inventar ese peso es peor que dejar el
       // gasto sin monto: un monto en blanco se pregunta, uno de $1 se guarda
       // y nadie lo vuelve a mirar.
-      const h = hechosDeCompra(frase, numeros);
+      const h = hechosDeCompra(limpia, numeros);
       // La cantidad de la compra; si no es de las de compra (horas, gente), se conserva como antes por si dice algo.
       const otraCantidad = numeros.find(n => n.unidad && n.unidad !== "pesos" && n.unidad !== "peso");
       if (h.cantidad || otraCantidad) base.cantidad = h.cantidad || otraCantidad;
@@ -369,14 +449,17 @@ export function entenderLoDicho({ texto, personas, parcelas, insumos, hoy }) {
     if (clase.tipo === "actividad") {
       if (quienes.personas.length === 0 && quienes.ambiguos.length === 0) base.falta.push("quién trabajó");
       if (donde.parcelas.length === 0) base.falta.push("en qué parcela");
-      const horas = numeros.find(n => n.unidad === "horas" || n.unidad === "hora");
-      if (horas) base.horas = horas.valor;
+      if (donde.parcelas.length > 1) base.falta.push("en cuál de las parcelas que nombraste");
+      // Sin horas, ese trabajo no cuenta ni para el costo ni para el pago: se guardaba sin decirlo (25 dic).
+      const horas = horasDichas(limpia, numeros); if (horas != null) base.horas = horas; else base.falta.push("cuántas horas");
+      base.actividad = actividadEnFrase(limpia, actividades);
     }
     if (clase.tipo === "cosecha") {
-      const cajas = numeros.find(n => ["cajas", "caja", "arpillas", "costales", "costal", "kilos", "kilo", "kg"].includes(n.unidad));
+      const cajas = numeros.find(n => ["cajas", "caja", "arpillas", "arpilla", "rejas", "reja", "costales", "costal", "kilos", "kilo", "kg", "toneladas", "tonelada", "bultos", "bulto"].includes(n.unidad));
       base.cantidad = cajas || null;
       if (!cajas) base.falta.push("cuánto se cosechó");
       if (donde.parcelas.length === 0) base.falta.push("de qué parcela");
+      if (donde.parcelas.length > 1) base.falta.push("en cuál de las parcelas que nombraste");
     }
     if (clase.tipo === "avance") {
       // Sólo lo que se dijo: cuánto y en qué unidad. Ni porcentaje ni superficie: dos reguladores no son «la mitad».
@@ -390,6 +473,9 @@ export function entenderLoDicho({ texto, personas, parcelas, insumos, hoy }) {
       // Estas no necesitan número: lo que necesitan es llegar a alguien.
       base.paraQuien = clase.tipo === "necesidad" ? "quien compra" : "el encargado";
     }
+    // «Le presté 500 a Fulano»: el único número es cuánto se prestó. (Que es un préstamo lo decide `preparar`.)
+    if (base.monto == null && ["nota", "actividad", "gasto"].includes(clase.tipo) && /(?<!\p{L})(prest[eéoó]|prestamos|pr[eé]stamo|prestad[oa]s?|adelant[eéoó]|adelantamos)(?!\p{L})/iu.test(frase)) { const son = numeros.filter(x => x.valor > 0 && (!x.unidad || /^pesos?$/.test(x.unidad)) && !/^una?o?$/.test(String(x.dicho).trim())); if (son.length === 1) base.monto = son[0].valor; }
+    if (cuando.cual && ["gasto", "actividad", "cosecha", "avance"].includes(clase.tipo)) base.falta.push("qué día fue");
     return base;
   });
 
@@ -423,7 +509,7 @@ export function entenderLoDicho({ texto, personas, parcelas, insumos, hoy }) {
     const r = resolverCompra(previo._compra);
     previo.cantidad = previo._compra.cantidad || previo.cantidad; previo.monto = r.monto; previo.precioUnitario = r.precioUnitario ?? undefined;
     if (previo.precioUnitario === undefined) delete previo.precioUnitario;
-    previo.falta = [...previo.falta.filter(f => !["cuánto costó", "cuántos fueron", "cuánto costó en total", "si es por unidad o el total"].includes(f)), ...r.falta];
+    previo.falta = [...previo.falta.filter(f => !["cuánto costó", "cuántos fueron", "cuánto costó en total", "cuánto fue todo junto", "si es por unidad o el total"].includes(f)), ...r.falta];
     if (r.porque) previo.porque = r.porque;
     previo.frase = `${previo.frase} ${p.frase}`.trim();
     p.parteDe = previo.i; p.tipo = "nota"; p.seguro = true; p.porque = "Va con la compra de arriba."; delete p.monto; delete p.cantidad; delete p.precioUnitario; p.falta = [];

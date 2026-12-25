@@ -4194,6 +4194,114 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Lo que hay que pagar son las deudas y la raya; si se trabajó un día se contesta con quién vino."
+  },
+  {
+   "n": 373,
+   "modulo": "Mensajes",
+   "que": "Lo contado al asistente con «ayer», «el lunes», «el 23» o «hace 3 días» se guardaba con la fecha de hoy, sin decirlo",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Queda con su día y la tarjeta lo dice; «fue ayer» corrige lo último que propuso. Un tramo como «la semana pasada» se pregunta."
+  },
+  {
+   "n": 374,
+   "modulo": "Mensajes",
+   "que": "«Compramos 2 llantas a 3000 pesos» se proponía como un gasto de $2, y «para Rancho 4 mil pesos de urea», de $4,000",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cuántos se compraron se multiplica por su precio, y el número de la parcela no se junta con lo que sigue. Dos importes, o «2 llantas de 3000», se preguntan."
+  },
+  {
+   "n": 375,
+   "modulo": "Mensajes",
+   "que": "El dinero que entra («nos depositaron 20 mil pesos»), el que se mete a la caja, el abono de un préstamo y el de una deuda se proponían como un gasto",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Ya no: dice que no es un gasto y en qué pantalla se registra, con su botón."
+  },
+  {
+   "n": 376,
+   "modulo": "Mensajes",
+   "que": "Un trabajo contado sin decir las horas se guardaba y no contaba ni para el costo ni para el pago, sin avisar",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Las horas se entienden («ocho horas», «de 7 a 10 y de 11 a 3») y, si no se dijeron, se preguntan. Queda con el nombre de su actividad y no como «Trabajo de campo»."
+  },
+  {
+   "n": 377,
+   "modulo": "Mensajes",
+   "que": "Al contar un trabajo o una cosecha de dos parcelas se registraba sólo en la primera",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se pregunta en cuál fue; si fue en varias, se cuentan una por una."
+  },
+  {
+   "n": 378,
+   "modulo": "Mensajes",
+   "que": "Nombrar una parcela que se llama como la gente le ponía ese trabajo a una persona que nadie nombró",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El nombre de la parcela se aparta antes de buscar a la gente, igual que al dictar el plan del día."
+  },
+  {
+   "n": 379,
+   "modulo": "Mensajes",
+   "que": "Una venta, lo sacado del almacén, lo empacado o «se cortó la luz» se proponían como cosecha; y «hace falta regar», como una solicitud de compra",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cada cosa se propone por lo que es. Lo que hay por hacer se manda a Tareas."
+  },
+  {
+   "n": 380,
+   "modulo": "Mensajes",
+   "que": "Quién faltó, un permiso, a qué hora se salió, un riego, una siembra o una máquina que ya quedó se guardaban como nota, sin decir que así no cuentan",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo que todavía no se registra hablando se dice, con un botón que abre su pantalla (El día, en el día que se dijo)."
+  },
+  {
+   "n": 381,
+   "modulo": "Mensajes",
+   "que": "El gasto contado perdía la parcela que se dijo, y la luz, un flete o un seguro quedaban como insumo por clasificar, sin contar en el resultado",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Guarda su parcela (si fue una) y su categoría cuando la frase la dice; la tarjeta lo enseña antes de guardar."
+  },
+  {
+   "n": 382,
+   "modulo": "Mensajes",
+   "que": "«Le presté 500 a Fulano» volvía a preguntar cuánto, y lo que trabajó una sola persona no se entendía como trabajo",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "También se entiende lo escrito a la carrera: «gasolina 500», «préstamo Fulano 500»."
+  },
+  {
+   "n": 383,
+   "modulo": "Mensajes",
+   "que": "«Cosechamos 40 arpillas» preguntaba cuánto se cosechó",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Las arpillas, rejas, rollos, metros y galones ya se leen con su cantidad."
+  },
+  {
+   "n": 384,
+   "modulo": "Mensajes",
+   "que": "«El jueves 17» se leía como el jueves más cercano, al preguntar y al contar",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es el 17. Si el día y el número no cuadran, se pregunta."
   }
  ],
  "no_se_pudo": [

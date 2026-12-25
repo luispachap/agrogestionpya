@@ -36,7 +36,7 @@ export function actividadDicha(frase) {
   const formas = Object.values(UNIDADES_DE_AVANCE).flat().map(sinAcentos).sort((a, b) => b.length - a.length).join("|");
   const m = new RegExp(`\\b(?:${formas})\\s+(?:de|del|de la|en el|en la)\\s+([a-zñ ]{3,40}?)(?=\\s+(?:en|de la parcela|del rancho|hoy|ayer)\\b|[.,;]|$)`).exec(sinAcentos(frase));
   if (m) return texto(m[1]);
-  const v = /\b(deshierb\w+|desyerb\w+|rieg\w+|regando|siembr\w+|sembrando|fumig\w+|cosech\w+|cort\w+|empa\w+|limpi\w+|barbech\w+|rastre\w+|fertiliz\w+|aplicaci\w+)\b/.exec(sinAcentos(frase));
+  const v = /\b(deshierb\w+|desyerb\w+|rieg\w+|regando|regar|siembr\w+|sembrando|sembrar|plantar|plantando|trasplant\w+|fumig\w+|cosech\w+|cort\w+|empa\w+|limpi\w+|barbech\w+|rastre\w+|fertiliz\w+|aplicaci\w+)\b/.exec(sinAcentos(frase));
   return v ? v[1] : "";
 }
 

@@ -11,7 +11,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   y `ejecutar` (revisa el permiso de quien confirma y devuelve QUÉ escribir, con `origen`:
   mensaje, frase, quién lo dijo, quién lo confirmó). **La IA o las reglas entienden y
   proponen; nunca escriben.** Sólo lo HECHO se propone como hecho. Lo que aún no tiene su
-  operación conectada (`POR_CONECTAR`: préstamo, pago, aplicación, almacén) se dice y se
+  operación conectada (`POR_CONECTAR`) se dice y se
   manda a su pantalla: no se guarda «parecido». Conectado: la conversación con AgroGestión en Mensajes (antes «Dile a la app»). **El chat de adentro ya confirma por aquí** (`confirmarDelChat`: permiso de quien firma, rastro `origen`; si no se puede, no se firma). Una operación nueva que se
   pueda decir se agrega a `OPERACIONES` y usa la función que su módulo ya tiene.
 - **Lo dicho de una MÁQUINA dada de alta va a su cuenta (23 dic; `maquinaDeLoDicho` en `operaciones.js`, `maquinaNombrada` en
@@ -19,6 +19,19 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   o un encargado; de los demás sigue siendo un aviso) y «compré un balero para la sembradora en 350» queda en su cuenta como
   refacción. La tarjeta lo dice ANTES de guardar. Si el nombre puede ser de dos máquinas («el tractor»), no se adivina: queda
   como siempre. El identificador sale de la propuesta: confirmado en dos teléfonos es una sola descompostura.
+- **LO QUE SE CUENTA, CADA COSA POR LO QUE ES Y CON SU DÍA (25 dic; pruebas `src/loQueSeCuenta.test.js` y `src/diaDeLoDicho.test.js`).** Una palabra suelta no basta: por «pesos», «nos depositaron
+  20 mil pesos» se proponía como un GASTO; por «cajas de», una venta era cosecha, y por «falta», «hace falta regar» era una compra. Lo decide el resto de la frase:
+  - **De qué es** (`loQueSiEs`, voz.js): se corrige con lo que se contó, la parcela y la gente nombrada. Lo escrito a la carrera también («gasolina 500», «Fulano Rancho 4 8 horas»).
+  - **Su día** (`diaDeLoDicho`, fechasClaras.js): «ayer», «el lunes», «el jueves 17», «hace 3 días» son la `fecha` del registro, y la tarjeta la dice cuando no es la de hoy; las frases que siguen son del mismo
+    día. Un tramo («la semana pasada») o un día que no cuadra («el jueves 16» si el 16 fue miércoles) se pregunta. «Fue ayer» corrige la última propuesta. Lo que está por hacer no lleva día de antes.
+  - **Sus números** (`numerosDichos`, `hechosDeCompra`): se leen SIN la fecha y SIN el nombre de la parcela («en Rancho 4 ocho horas» no son 12). Un plural pegado al número es cuántos y no dinero («2 llantas a 3000»
+    son $6,000, no $2); lo que trae cada uno («tambos de 200 litros») no es cuántos. Dos importes, o «2 llantas de 3000», se preguntan: no se escoge uno.
+  - **Un trabajo** lleva quién, UNA parcela y sus horas («de 7 a 10 y de 11 a 3», `horasDichas`): sin horas no cuenta ni para el costo ni para el pago, así que se preguntan. Queda con el nombre de su actividad
+    (`actividadEnFrase`: el catálogo y las que agregó el rancho). De dos parcelas no se escoge la primera; el de la bodega se manda a «El día».
+  - **Un gasto** guarda la parcela que se dijo (si fue una) y su categoría si la frase la dice (`categoriaDeLoDicho`: luz, flete, seguro); si no, sigue como insumo por clasificar.
+  - **A nadie se le pone lo que no se dijo**: la parcela se quita antes de buscar gente («en Don José 2» le ponía el trabajo a otro que también es Don).
+  - **Lo que todavía no se registra hablando se dice, con su botón** (`POR_CONECTAR`, con su condición `si`): quién faltó, permisos y horarios (El día, abierta en ese día), abonos, deudas, dinero que entra o que se
+    mueve, riego, ventas y salidas, almacén, siembras, lo empacado, altas y sueldos, la máquina que ya quedó y lo que hay por hacer. Antes se quedaba callado como nota y parecía registrado.
 - **Lo dicho se guarda con la forma que lee su pantalla**: incidencia = `desc`, `tipo`, `prioridad`, `trabajadorId`;
   solicitud de compra = `notas`, `items: []`, `creadaPor`. (Se guardaba `descripcion` y el inicio tronaba.)
 - **`src/mensajeria.js`: MENSAJERÍA INSTITUCIONAL (Luis, 21 nov; `docs/MENSAJERIA.md`).** No es otro chat: es la

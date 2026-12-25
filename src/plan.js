@@ -63,7 +63,7 @@
 
 import { normalizar } from "./lectura.js";
 import { fechaLocal, sumarDias, fechaDicha, enPlural } from "./calculos.js";
-import { numeroDicho, aQuienesSeRefiere, deQueParcela, partirEnDichos } from "./voz.js";
+import { numeroDicho, aQuienesSeRefiere, deQueParcela, partirEnDichos, sinLosNombresDeParcela } from "./voz.js";
 
 // Un dato que falta NO es un cero. Number(null) da 0, y un cero se suma y
 // nadie lo vuelve a mirar; un null se pregunta.
@@ -301,15 +301,6 @@ export function conElApodoAparte(personas) {
 // Cuesta lo suyo: si de verdad hay un trabajador que se llama como una
 // parcela, esa tarea se va a quedar sin asignar. Se prefiere así — la app
 // pregunta en vez de mandarle el día al que no era.
-function sinLosNombresDeParcela(frase, parcelas) {
-  let t = normalizar(frase);
-  for (const p of parcelas || []) {
-    const n = normalizar(p?.nombre || "");
-    if (n.length < 2) continue;
-    t = t.replace(new RegExp("(^|[^A-Z0-9])" + escapar(n) + "([^A-Z0-9]|$)", "g"), "$1 $2");
-  }
-  return t;
-}
 
 // A quiénes nombró, con el apodo de la nómina real y sin confundir a nadie
 // con el nombre de una parcela. Devuelve a las personas TAL COMO vienen de la

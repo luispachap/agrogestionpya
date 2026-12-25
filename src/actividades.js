@@ -106,6 +106,18 @@ export function nombreDelCatalogo(nombre) {
   if (!NOMBRES_DEL_CATALOGO.size) for (const a of DE_FABRICA) NOMBRES_DEL_CATALOGO.set(claveDe(a.nombre), a.nombre);
   return MISMA_ACTIVIDAD[k] || NOMBRES_DEL_CATALOGO.get(k) || String(nombre);
 }
+// Cómo empieza una palabra dicha de varias formas: «deshierbando», «deshierbaron» y Deshierbe; «regando», «riego».
+const raizDe = (w) => w.replace(/(aron|ieron|eron|amos|imos|aban|ados?|adas?|idos?|idas?|ando|iendo|ar|er|ir|an|en|io|as|es|os|o|a|e)$/, "");
+export const dePalabra = (w) => { const r = raizDe(w); return r.length < 3 ? [w] : [r, r.replace(/ie([^aeiou]+)$/, "e$1"), r.replace(/e([^aeiou]+)$/, "ie$1"), r.replace(/o([^aeiou]+)$/, "ue$1"), r.replace(/ue([^aeiou]+)$/, "o$1")]; };
+// QUÉ ACTIVIDAD SE DIJO en una frase cualquiera («anduvieron poniendo hule» → Poner hule): la que trae todas sus palabras. Con dos que caben igual, ninguna: no se escoge.
+//   propias   nombres que el rancho agregó al catálogo
+const NO_PESA = new Set(["del", "los", "las", "con", "para", "por", "una", "que", "corredora"]);
+export function actividadEnFrase(frase, propias = []) {
+  const dichas = claveDe(frase).split(" ").filter(w => w.length > 2 && !NO_PESA.has(w)).map(dePalabra), esta = (w) => { const r = dePalabra(w); return dichas.some(d => d.some(x => r.includes(x))); };
+  const formas = [...propias.map(n => [n, n]), ...DE_FABRICA.map(a => [a.nombre, a.nombre]), ...Object.entries(MISMA_ACTIVIDAD)].map(([escrita, nombre]) => ({ nombre, palabras: claveDe(escrita).split(" ").filter(w => w.length > 2 && !NO_PESA.has(w)) }));
+  const caben = formas.filter(f => f.palabras.length && f.palabras.every(esta)), mas = Math.max(0, ...caben.map(f => f.palabras.length)), son = [...new Set(caben.filter(f => f.palabras.length === mas).map(f => f.nombre))];
+  return son.length === 1 ? son[0] : "";
+}
 const idDeFabrica = (nombre) => `act-${claveDe(nombre).replace(/ /g, "-")}`;
 const esFecha = (f) => /^\d{4}-\d{2}-\d{2}$/.test(String(f || "")), texto = (t) => String(t || "").trim();
 const enOrden = (a, b) => String(a.datos.desde || a.fecha).localeCompare(String(b.datos.desde || b.fecha)) || String(a.capturado).localeCompare(String(b.capturado)) || String(a.id).localeCompare(String(b.id));

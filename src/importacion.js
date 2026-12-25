@@ -36,6 +36,7 @@
 //   7. LO PERSONAL SE CUIDA: de un recibo de nómina no se guardan CURP, NSS
 //      ni cuentas; el RFC de una persona se guarda enmascarado.
 // ════════════════════════════════════════════════════════════════════════
+import { categoriaDe } from "./categoriasDeDinero.js";
 import { normalizar, aNumero, aFecha } from "./lectura.js";
 import { sumarDinero, sumarDias, fmt, diaCorto, fechaDicha, periodoCorto, enPlural } from "./calculos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
@@ -398,15 +399,7 @@ export function llaveDe(r) {
 const llaveDeEgreso = (e) => (e.uuid ? `uuid:${String(e.uuid).toUpperCase()}` : `gasto:${e.fecha}:${pesos(e.monto)}:${corto(e.proveedor || e.concepto)}`);
 
 /* ════════════ 8 · LA PROPUESTA ════════════ */
-const CATEGORIA_POR_PALABRA = [
-  [/\b(CFE|ENERGIA ELECTRICA|LUZ|AGUA POTABLE|TELMEX|TELCEL|INTERNET|TELEFON)/, "servicios"],
-  [/\b(FLETE|TRANSPORTE|ACARREO|CASETA|PEAJE)/, "transporte"],
-  [/\b(DIESEL|GASOLINA|MAGNA|PREMIUM|COMBUSTIBLE|FERTILIZ|UREA|FOSFATO|SULFATO|NITRATO|HERBICID|FUNGICID|INSECTICID|AGROQUIM|SEMILLA|ADHERENTE|FOLIAR|CINTILLA|PLASTICO|RAFIA|HILO|CAJA)/, "insumos"],
-  [/\b(RENTA DE MAQUIN|MAQUILA|BARBECHO|RASTRA)/, "maquinaria"],
-  [/\b(HONORARIO|CONTAB|NOTARI|PAPELER|TRAMITE|DERECHOS|PREDIAL|TENENCIA|SEGURO)/, "administrativo"],
-  [/\b(INTERES|COMISION BANC|ANUALIDAD)/, "financiero"],
-];
-export const categoriaDe = (textoConcepto) => { const t = normalizar(textoConcepto); const hit = CATEGORIA_POR_PALABRA.find(([re]) => re.test(t)); return hit ? hit[1] : "otro"; };
+export { categoriaDe };
 
 // Lo que se propone hacer con un documento ya leído.
 //   doc        { id, nombre, huella, formato, cfdi?, hojas?: [{ nombre, filas }], texto? }

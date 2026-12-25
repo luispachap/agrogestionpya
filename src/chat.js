@@ -267,7 +267,7 @@ export function posiblesDuplicados(propuestas, { mismoMensaje = false } = {}) {
 //
 // No guarda nada, no manda nada y no bloquea nada: devuelve el mismo mensaje
 // con sus propuestas colgadas, para que una persona las confirme una por una.
-export function clasificarMensaje({ mensaje, personas, parcelas, insumos, hoy } = {}) {
+export function clasificarMensaje({ mensaje, personas, parcelas, insumos, hoy, actividades } = {}) {
   const m = mensaje || {};
   // El día del PROPIO mensaje manda; `hoy` es el último recurso, para el que
   // llegó sin hora. Al revés —como estaba— un mensaje del viernes revisado el
@@ -414,7 +414,7 @@ export function clasificarMensaje({ mensaje, personas, parcelas, insumos, hoy } 
   /* ── El texto (escrito, o lo que el teléfono transcribió del audio) ── */
   const texto = String(m.texto || "").trim();
   if (texto) {
-    const entendido = entenderLoDicho({ texto, personas, parcelas, insumos, hoy: dia });
+    const entendido = entenderLoDicho({ texto, personas, parcelas, insumos, hoy: dia, actividades });
     pasos.push({ paso: "texto", dice: entendido.resumen });
     for (const p of entendido.propuestas) {
       propuestas.push({

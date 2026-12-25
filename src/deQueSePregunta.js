@@ -15,11 +15,8 @@ import { nombreDelCultivo, apartadoDe, APARTADOS } from "./ciclosDelRancho.js";
 import { vendidoDe, gastadoDe, resultadoDe, fueraDeLosCiclos, dineroDe } from "./cuentas.js";
 import { cicloDicho } from "./deQueCiclo.js";
 
-const SIGNOS = /[¿?¡!.,;:«»"']/g;
-const sinAcentos = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-export const normalP = (t) => sinAcentos(t).replace(SIGNOS, " ").replace(/\s+/g, " ").trim();
-export const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-export const finDeMes = (mes) => { const [a, m] = mes.split("-").map(Number); return `${mes}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, "0")}`; };
+import { MESES, LETRAS, SIGNOS, finDeMes, normalP } from "./fechasClaras.js";
+export { MESES, finDeMes, normalP };
 export const mesEnPalabras = (mes) => `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
 export const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
 const dos = (n) => String(n).padStart(2, "0");
@@ -39,7 +36,6 @@ export function parcelaDicha(frase, parcelas = []) {
 }
 
 // ─── De qué fechas ────────────────────────────────────────────────────────────────────────────────────────────────
-export const LETRAS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12, quince: 15, veinte: 20, treinta: 30 };
 const SEMANA = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"], M = `(${MESES.join("|")})`, A = "(?: del?(?: ano)? (20\\d{2}))?";
 // «Este mes» si no se dice otra cosa (`deFabrica`). Un mes por su nombre es el del año que se diga o, si no, el más reciente que ya pasó o está corriendo.
 // (24 dic: «el año pasado» contestaba lo de éste; «desde octubre», sólo octubre; «el 15 de diciembre», todo diciembre.)

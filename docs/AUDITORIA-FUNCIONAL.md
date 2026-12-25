@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (372: 372 corregidos, 21 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (384: 384 corregidos, 33 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -481,6 +481,18 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 370 | Mensajes | El riego, lo aplicado, lo prestado y lo que se hizo en una parcela no hacían caso de las fechas que se decían; y de vacaciones contestaba que no hay de nadie habiendo de otros días | P2 | Corregido **sin publicar**: Una prueba cruza 31 preguntas con 17 maneras de decir la fecha: contesta de esas fechas o dice que no la sabe. |
 | 371 | Mensajes | «¿Quién trabajó en el ajo esta semana?» contestaba lo de toda la gente, y «¿qué se ha hecho en el ajo?» preguntaba de qué parcela | P2 | Corregido **sin publicar**: De un cultivo se dice lo de ese cultivo, en sus parcelas y en la bodega. De uno que aquí no se ha sembrado se dice que no hay, en vez de contestar con los demás. |
 | 372 | Mensajes | «¿Qué hay que pagar el 31?» contestaba que ese día nadie vino, y «¿se trabajó el jueves?» o «¿vinieron ayer?» no se entendían | P3 | Corregido **sin publicar**: Lo que hay que pagar son las deudas y la raya; si se trabajó un día se contesta con quién vino. |
+| 373 | Mensajes | Lo contado al asistente con «ayer», «el lunes», «el 23» o «hace 3 días» se guardaba con la fecha de hoy, sin decirlo | P1 | Corregido **sin publicar**: Queda con su día y la tarjeta lo dice; «fue ayer» corrige lo último que propuso. Un tramo como «la semana pasada» se pregunta. |
+| 374 | Mensajes | «Compramos 2 llantas a 3000 pesos» se proponía como un gasto de $2, y «para Rancho 4 mil pesos de urea», de $4,000 | P1 | Corregido **sin publicar**: Cuántos se compraron se multiplica por su precio, y el número de la parcela no se junta con lo que sigue. Dos importes, o «2 llantas de 3000», se preguntan. |
+| 375 | Mensajes | El dinero que entra («nos depositaron 20 mil pesos»), el que se mete a la caja, el abono de un préstamo y el de una deuda se proponían como un gasto | P1 | Corregido **sin publicar**: Ya no: dice que no es un gasto y en qué pantalla se registra, con su botón. |
+| 376 | Mensajes | Un trabajo contado sin decir las horas se guardaba y no contaba ni para el costo ni para el pago, sin avisar | P1 | Corregido **sin publicar**: Las horas se entienden («ocho horas», «de 7 a 10 y de 11 a 3») y, si no se dijeron, se preguntan. Queda con el nombre de su actividad y no como «Trabajo de campo». |
+| 377 | Mensajes | Al contar un trabajo o una cosecha de dos parcelas se registraba sólo en la primera | P2 | Corregido **sin publicar**: Se pregunta en cuál fue; si fue en varias, se cuentan una por una. |
+| 378 | Mensajes | Nombrar una parcela que se llama como la gente le ponía ese trabajo a una persona que nadie nombró | P1 | Corregido **sin publicar**: El nombre de la parcela se aparta antes de buscar a la gente, igual que al dictar el plan del día. |
+| 379 | Mensajes | Una venta, lo sacado del almacén, lo empacado o «se cortó la luz» se proponían como cosecha; y «hace falta regar», como una solicitud de compra | P2 | Corregido **sin publicar**: Cada cosa se propone por lo que es. Lo que hay por hacer se manda a Tareas. |
+| 380 | Mensajes | Quién faltó, un permiso, a qué hora se salió, un riego, una siembra o una máquina que ya quedó se guardaban como nota, sin decir que así no cuentan | P2 | Corregido **sin publicar**: Lo que todavía no se registra hablando se dice, con un botón que abre su pantalla (El día, en el día que se dijo). |
+| 381 | Mensajes | El gasto contado perdía la parcela que se dijo, y la luz, un flete o un seguro quedaban como insumo por clasificar, sin contar en el resultado | P2 | Corregido **sin publicar**: Guarda su parcela (si fue una) y su categoría cuando la frase la dice; la tarjeta lo enseña antes de guardar. |
+| 382 | Mensajes | «Le presté 500 a Fulano» volvía a preguntar cuánto, y lo que trabajó una sola persona no se entendía como trabajo | P3 | Corregido **sin publicar**: También se entiende lo escrito a la carrera: «gasolina 500», «préstamo Fulano 500». |
+| 383 | Mensajes | «Cosechamos 40 arpillas» preguntaba cuánto se cosechó | P3 | Corregido **sin publicar**: Las arpillas, rejas, rollos, metros y galones ya se leen con su cantidad. |
+| 384 | Mensajes | «El jueves 17» se leía como el jueves más cercano, al preguntar y al contar | P3 | Corregido **sin publicar**: Es el 17. Si el día y el número no cuadran, se pregunta. |
 
 ## Lo que no se pudo ejecutar y por qué
 

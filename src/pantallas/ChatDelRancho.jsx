@@ -8,7 +8,7 @@ import { entenderPregunta, contestar as contestarPregunta, periodosDeLluvia, dec
 import { traerHistorico } from "../climaHistorico.js";
 import { dondePedirClima } from "../climaInicio.js";
 import { FUNCIONES } from "../menu.js";
-import { unico, diaCorto, fechaDicha, enPlural } from "../calculos.js";
+import { unico, diaCorto, diaDe, fechaDicha, enPlural } from "../calculos.js";
 import { PANTALLAS_DE } from "../menu.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -18,7 +18,7 @@ import { estadoDelAparato, CLASES_DE_AVISO } from "../avisos.js";
 import { activarAvisos, desactivarAvisos, avisoDePrueba, misPreferenciasDeAvisos, guardarPreferenciasDeAvisos, quitarAvisosDe, suscripcionDeEsteAparato } from "../avisosRed.js";
 import { abrirConAsistente, esConAsistente, misConversaciones, mensajesDe, crearConversacion, puedeEscribir as puedeEscribirEn, relacionar as relacionarMensaje, conRelacion, paraElAsistente, respuestaDelAsistente, respuestaCorta, decirDeRespuestaCorta, temasAbiertos, propuestasDeLaPlatica, esPlatica, REGLAS as REGLAS_DE_MENSAJES, ASISTENTE, GENERAL as CONV_GENERAL, ROLES_CON_MENSAJES, ROLES_QUE_ABREN, NOMBRE_DE_GRUPO, nombreDeMiembro, hallazgosDe, antecedentes, temasDe, deDondeSalio, comoEvidencia, pedirConsulta, conversacionesDe as todasLasConversaciones, PERMISO_EVIDENCIA, PERMISO_SUPERVISION } from "../mensajeria.js";
 import { clasificarMensaje, aQuienLeToca, marcarConfirmacion, tipoDeMensaje, estadoParaLaTabla, hiloDeMensajes, pendientesDeConfirmar, resumenDelDia } from "../chat.js";
-import { preparar as prepararOperaciones, confirmarDelChat, aclarar as aclararPropuesta, preguntaDe, decirPropuesta, dondeQueda, NATURALEZAS, OPERACIONES as OPERACIONES_DICHAS } from "../operaciones.js";
+import { preparar as prepararOperaciones, confirmarDelChat, aclarar as aclararPropuesta, preguntaDe, decirPropuesta, diaCompleto, dondeQueda, NATURALEZAS, OPERACIONES as OPERACIONES_DICHAS } from "../operaciones.js";
 import { comoPuedeOir, dictar, grabar } from "../dictado.js";
 import { puedePasarATexto, pasarATexto, decirAvance, MODELO_DE_VOZ } from "../vozLocal.js";
 import { Ic } from "../icons.jsx";
@@ -128,6 +128,8 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
   useEffect(() => { if (!oyendo) { setSegundos(0); return; } const r = setInterval(() => setSegundos(s => s + 1), 1000); return () => clearInterval(r); }, [oyendo]);
   useEffect(() => { if (!convId) return; const r = setInterval(() => setTic(n => n + 1), 4000); return () => clearInterval(r); }, [convId]);
   useEffect(() => { const c = cajaRef.current; if (c) { c.style.height = "auto"; c.style.height = `${Math.min(c.scrollHeight, 120)}px`; } }, [texto, convId]);
+  // Las actividades que el rancho agregó a su catálogo: un trabajo dicho queda con su nombre, no como «Trabajo de campo».
+  const propias = useMemo(() => { try { return (catalogoEn(data.eventos || [], today()).actividades || []).filter(a => a.activa !== false && !a.deFabrica).map(a => a.nombre); } catch { return []; } }, [data.eventos]);
   // Estado de envío: sólo lo que se puede comprobar en este aparato (sigue en la cola, o la subida falló).
   const envio = useMemo(() => {
     const ids = (llave) => { try { return new Set(JSON.parse(localStorage.getItem(llave) || "[]").filter(o => o?.sec === "chat").map(o => o?.payload?.id)); } catch { return new Set(); } };
@@ -421,7 +423,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
       }
 
       const entendido = clasificarMensaje({
-        mensaje: { ...crudo, texto: alAsistente.texto }, personas: gente, parcelas: data.parcelas, insumos: data.inventario, hoy: today(),
+        mensaje: { ...crudo, texto: alAsistente.texto }, personas: gente, parcelas: data.parcelas, insumos: data.inventario, hoy: today(), actividades: propias,
       });
       entendido.texto = crudo.texto;
 
@@ -493,7 +495,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
         const { mensajes, saltados } = mensajesDeLaCaptura(lect, { dia: m.fecha || today() });
         const nuevas = [];
         for (const g of mensajes) {
-          const e = clasificarMensaje({ mensaje: { id: `${m.id}g${g.k}`, de: m.de, cuando: cuandoDe(g, m.cuando), texto: g.texto }, personas: gente, parcelas: data.parcelas, insumos: data.inventario, hoy: g.fecha || today() });
+          const e = clasificarMensaje({ mensaje: { id: `${m.id}g${g.k}`, de: m.de, cuando: cuandoDe(g, m.cuando), texto: g.texto }, personas: gente, parcelas: data.parcelas, insumos: data.inventario, hoy: g.fecha || today(), actividades: propias });
           for (const pr of propuestasDeLaPlatica(e.propuestas || [], { alAsistente: false })) {
             if ((m.propuestas || []).some(x => x.id === pr.id)) continue;
             nuevas.push({ ...pr, i: numeroEnLaCaptura(g.k, pr.i), ...(pr.parteDe != null ? { parteDe: numeroEnLaCaptura(g.k, pr.parteDe) } : {}), delGrupo: origenDelGrupo(g, cuandoDe(g, m.cuando)), destino: aQuienLeToca({ propuesta: pr, personas: gente }) });
@@ -572,6 +574,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
           </div>
         )}
         {pr.monto != null && <div className="text-xs">Monto: {fmt(pr.monto)}</div>}
+        {pr.deQue !== "archivo" && pr.fecha && diaDe(mensaje.cuando) && pr.fecha !== diaDe(mensaje.cuando) && <div className="text-xs">Fecha: {diaCompleto(pr.fecha)}</div>}
         {pr.deQue === "archivo" && <div className="text-xs">{pr.proveedor ? `De: ${pr.proveedor}. ` : ""}{pr.campos?.fecha ? `Fecha de la factura: ${fechaDicha(pr.campos.fecha)}. ` : ""}{(pr.renglones || []).map(x => x?.concepto).filter(Boolean).slice(0, 2).join(" · ")}</div>}
         {pr.deQue === "archivo" && pr.campos?.uuid && <div className="text-xs text-muted">Folio fiscal …{String(pr.campos.uuid).slice(-12)}. Sale del XML: los datos son exactos.</div>}
         {(pr.personas || []).length > 0 && <div className="text-xs">Gente: {pr.personas.map(x => x.nombre).join(", ")}</div>}
@@ -641,8 +644,8 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
         {pr.pagadoCon && <div className="text-xs">Se pagó: {String(pr.pagadoCon).replace(/_/g, " ")}</div>}
         {p.aviso && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>{p.aviso}</div>}
         {p.aviso && p.pantalla && onIr && (PANTALLAS_DE[session?.role] || []).includes(p.pantalla) && (
-          <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => onIr(p.pantalla, p.pantalla === "aplicaciones" ? { dicho: p.frase } : null)}>
-            {p.pantalla === "aplicaciones" ? "Abrir Aplicaciones con esto ya puesto" : "Ir a su pantalla"}
+          <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => onIr(p.pantalla, p.pantalla === "aplicaciones" ? { dicho: p.frase } : p.pantalla === "eldia" ? { tab: "cortes", fecha: p.datos.fecha } : p.pantalla === "riego" && p.datos.parcelaId ? { parcelaId: p.datos.parcelaId } : null)}>
+            {p.pantalla === "aplicaciones" ? "Abrir Aplicaciones con esto ya puesto" : `Ir a ${FUNCIONES[p.pantalla]?.nombre || "su pantalla"}`}
           </button>
         )}
         {!firma && p.preguntas.length > 0 && (
