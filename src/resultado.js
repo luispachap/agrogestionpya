@@ -57,6 +57,12 @@ export const esCompraDeAlmacen = (e) => claseDeInsumo(e) === "inventario";
 // dicho qué fue, todavía no; y lo de una máquina va en la cuenta de esa máquina. Lo preguntan igual el cierre, los ciclos, la ficha
 // de la parcela y la del mapa (24 dic: cada uno lo decidía por su lado).
 export const yaEsCosto = (e) => !!e && !e.vehiculoId && !["inventario", "por_clasificar"].includes(claseDeInsumo(e));
+// LO DE UN PAPEL QUE ENTRÓ AL ALMACÉN. Todo: es compra para el almacén y cuenta cuando se use. Una parte: falta decir qué fue lo demás. En los dos casos deja de ser un gasto de otra cosa (la
+// factura pudo decir «transporte»): si no, contaría al comprarlo y otra vez al usarlo. Lo que ya dijo alguien no se toca. Devuelve el gasto como queda, o null si no cambia.
+export function alCargarAlAlmacen(e, { todo = false, quien = "", cuando = "" } = {}) {
+  if (!e || e.destinoInsumo || e.vehiculoId || (!todo && e.categoria === "insumos")) return null;
+  return { ...e, categoria: "insumos", ...(todo ? { destinoInsumo: "inventario", clasificadoPor: quien, clasificadoEn: cuando, clasificadoAl: "cargar al almacén desde el buzón de papeles" } : {}) };
+}
 // USAR LO QUE YA ESTABA EN EL ALMACÉN NO ES DINERO QUE SALE. Al registrar una aplicación (o completar una tarea de
 // aplicación) con un producto del inventario, la app carga su costo a la parcela con un gasto de «insumos». Ese gasto es
 // COSTO (va al resultado), pero el dinero salió cuando se compró el producto: contarlo otra vez en el flujo hacía que

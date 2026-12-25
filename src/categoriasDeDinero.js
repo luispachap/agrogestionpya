@@ -12,5 +12,11 @@ const CATEGORIA_POR_PALABRA = [
   [/\b(INTERES|COMISION BANC|ANUALIDAD)/, "financiero"],
 ];
 export const categoriaDe = (textoConcepto) => { const t = normalizar(textoConcepto); const hit = CATEGORIA_POR_PALABRA.find(([re]) => re.test(t)); return hit ? hit[1] : "otro"; };
+// De una factura con varios renglones. El flete acompaña a lo que se compró, no dice qué fue: la urea con su flete salía como «transporte» y nadie preguntaba si entró al almacén (25 dic).
+// Con material, o con algo que no se reconoce junto a su flete, queda como insumo por clasificar, que es donde se pregunta.
+export function categoriaDeRenglones(conceptos) {
+  const son = new Set(conceptos.map(categoriaDe)); if (son.has("insumos") || (son.has("transporte") && son.has("otro"))) return "insumos";
+  return CATEGORIA_POR_PALABRA.map(([, c]) => c).find(c => son.has(c)) || "otro";
+}
 // De lo que se contó hablando («urea y su flete»): si cabe en dos, no se escoge, y lo que no se reconoce tampoco. Queda como insumo por clasificar, que es donde se pregunta qué fue.
 export const categoriaDeLoDicho = (frase) => { const t = normalizar(frase), son = [...new Set(CATEGORIA_POR_PALABRA.filter(([re]) => re.test(t)).map(([, c]) => c))]; return son.length === 1 ? son[0] : "insumos"; };

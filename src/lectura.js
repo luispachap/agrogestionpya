@@ -546,7 +546,17 @@ export const yaSeAplico = (lectura) => !!(lectura && lectura.aplicado && lectura
 
 // Arma la PROPUESTA del movimiento. No lo guarda: eso lo hace la app cuando
 // la persona dice que sí.
-export function proponerAplicacion(lectura) {
+// Lo que la factura dice y no se teclea: a nombre de quién vino, quién la emitió, cómo se pagó, de qué es y lo retenido. Por Papeles y por Mensajes se perdía (25 dic). Lo que no se
+// reconoce de qué es queda como insumo por clasificar, que es donde se pregunta; lo retenido, sólo si el total sigue siendo el de la factura.
+export const LA_EMITIO_EL_RANCHO = "Esa factura la emitió el rancho: es una venta, no un gasto. Las ventas se registran en Finanzas.";
+export function loQueDiceLaFactura(fiscal, monto) {
+  const g = fiscal?.gasto; if (!g) return {};
+  const igual = Math.abs((Number(g.monto) || 0) - (Number(monto) || 0)) < 0.005;
+  return { ...(g.rfcEmisor ? { rfcEmisor: g.rfcEmisor } : {}), ...(g.aNombreDe ? { aNombreDe: g.aNombreDe } : {}), ...(g.metodo ? { metodo: g.metodo } : {}), categoria: g.categoria && g.categoria !== "otro" ? g.categoria : "insumos", ...(g.folio ? { folio: g.folio } : {}),
+    ...(igual && g.ieps ? { ieps: g.ieps } : {}), ...(igual && g.retenido ? { retenido: g.retenido } : {}) };
+}
+//   mios   los RFC del rancho: una factura que emitió él es una venta
+export function proponerAplicacion(lectura, { mios = [] } = {}) {
   if (!lectura) return { puede: false, porque: "No hay lectura." };
   if (yaSeAplico(lectura)) {
     return {
@@ -554,6 +564,8 @@ export function proponerAplicacion(lectura) {
       porque: `Este papel ya se aplicó como ${lectura.aplicado.seccion} el ${diaCorto(lectura.aplicado.cuando)}. Aplicarlo otra vez duplicaría el movimiento.`,
     };
   }
+  // El XML dice qué clase de comprobante es: una nota de crédito, un recibo de nómina o un complemento de pago no son una compra.
+  const f = lectura.fiscal, no = f?.noEsCompra || (f?.gasto?.rfcEmisor && mios.includes(f.gasto.rfcEmisor) ? LA_EMITIO_EL_RANCHO : ""); if (no) return { puede: false, seccion: "egresos", porque: no };
   const plan = APLICACION_POR_TIPO[lectura.tipo];
   if (!plan) {
     return {
@@ -595,7 +607,7 @@ function borradorDe(lectura, seccion) {
       monto: aPesos(aCentavos(aNumero(c.total))),
       // Cuánto de eso fue IVA, si el papel lo dice (src/ivaDeFacturas.js).
       ...(aNumero(c.iva) > 0 ? { iva: aPesos(aCentavos(aNumero(c.iva))) } : {}),
-      categoria: "insumos",
+      categoria: "insumos", ...loQueDiceLaFactura(lectura.fiscal, aNumero(c.total)),
       // La foto ES el comprobante. Va pegada al egreso, no suelta en otro lado.
       ticket: lectura.foto || null,
       uuid: c.uuid || null,

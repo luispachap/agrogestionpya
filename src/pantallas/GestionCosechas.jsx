@@ -158,6 +158,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
           <div className="stat-card wide">
             <div className="stat-label">Cosecha total de la parcela</div>
             <div className="stat-val" style={{ fontSize: 26 }}>{fmtN(r.total)} {r.unidad}</div>
+            {r.enOtraUnidad.length > 0 && <div className="stat-sub" style={{ color: "var(--gold)" }}>Aparte: {r.enOtraUnidad.map(x => `${fmtN(x.cantidad)} ${x.unidad}`).join(" y ")}. No se {r.enOtraUnidad.length > 1 || r.enOtraUnidad[0].cantidad !== 1 ? "suman" : "suma"} con {r.unidad}.</div>}
             <div className="stat-sub">{r.p?.cultivo} · {r.p?.hectareas} ha</div>
           </div>
         </div>

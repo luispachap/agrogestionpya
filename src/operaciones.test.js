@@ -216,7 +216,8 @@ test("otra_persona_aclara_como_se_pago_y_sigue_siendo_una_sola_operacion", () =>
   const plan = preparar({ mensaje, entendido: { propuestas: [r.propuesta] } });
   assert.equal(plan.propuestas.length, 1); assert.equal(decirPropuesta(plan.propuestas[0]), "Gasto de $350 · caja chica");
   const e = ejecutar(plan.propuestas[0], { mensaje, quien: admin, parcelas, ...sello() });
-  assert.deepEqual([e.escrituras.length, e.escrituras[0].registro.pagadoCon, e.escrituras[0].registro.origen.aclaraciones[0].dijo], [1, "caja_chica", "Admin de prueba"]);
+  assert.deepEqual([e.escrituras.map(x => x.coleccion).join(), e.escrituras[0].registro.pagadoCon, e.escrituras[0].registro.origen.aclaraciones[0].dijo], ["egresos,cajachica", "caja_chica", "Admin de prueba"]);
+  const f = ejecutar(plan.propuestas[0], { mensaje, quien: { ...admin, rol: "finanzas" }, parcelas, ...sello() }); assert.deepEqual([f.ok, f.escrituras.map(x => x.coleccion).join()], [true, "egresos"], "Finanzas no lleva la caja chica: se anota");
 });
 
 test("un_prestamo_dicho_nace_como_solicitud_no_como_gasto_ni_como_deuda", () => {

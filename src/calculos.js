@@ -315,9 +315,20 @@ export function cancelarRegistroDeCosecha(cos, regId, { motivo, quien, cuando })
   if (reg.cancelado) return { ok: false, dice: "Ese registro ya estaba cancelado." };
   return { ok: true, cosecha: { ...cos, registros: cos.registros.map(r => r.id === regId ? { ...r, cancelado: { motivo: String(motivo).trim(), por: quien || "", cuando } } : r) } };
 }
+// CADA REGISTRO DE COSECHA DICE SU UNIDAD (25 dic). Kilos y toneladas se convierten; 40 cajas no son 40 kilos: no se suman con ellos, se dicen aparte (`enOtraUnidad`).
+const UNIDAD_DE_COSECHA = { kilo: "kg", kilos: "kg", kgs: "kg", kilogramo: "kg", kilogramos: "kg", tonelada: "toneladas", ton: "toneladas", tons: "toneladas", caja: "cajas", arpilla: "arpillas", costal: "costales", reja: "rejas", manojo: "manojos", bulto: "bultos", pieza: "piezas" };
+export const unidadDeCosecha = (u) => { const t = String(u || "").trim().toLowerCase(); return UNIDAD_DE_COSECHA[t] || t || "kg"; };
+export function cuantoEn(registro, unidad) {
+  const n = parseFloat(registro?.cantidad) || 0, es = unidadDeCosecha(registro?.unidad || unidad), va = unidadDeCosecha(unidad);
+  return es === va ? n : es === "toneladas" && va === "kg" ? Math.round(n * 1e6) / 1000 : es === "kg" && va === "toneladas" ? n / 1000 : null;
+}
+export function enOtraUnidad(cos) {
+  const por = new Map(); for (const r of registrosVivos(cos)) if (cuantoEn(r, cos.unidad) === null && parseFloat(r.cantidad) > 0) { const u = unidadDeCosecha(r.unidad); por.set(u, (por.get(u) || 0) + parseFloat(r.cantidad)); }
+  return [...por].map(([unidad, cantidad]) => ({ unidad, cantidad }));
+}
 export function totalCosecha(cos) {
   if (!cos) return 0;
-  const regs = registrosVivos(cos).reduce((s, r) => s + (parseFloat(r.cantidad) || 0), 0);
+  const regs = registrosVivos(cos).reduce((s, r) => s + (cuantoEn(r, cos.unidad) || 0), 0);
   const ajus = (cos.ajustes || []).reduce((s, a) => s + (parseFloat(a.delta) || 0), 0);
   return regs + ajus;
 }

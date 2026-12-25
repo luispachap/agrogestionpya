@@ -16,7 +16,7 @@
 //
 //  Sólo agrupa lo que ya se cuenta: no escribe nada ni cambia importes.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, repartirDinero, registrosVivos, cuantaSemilla, fmtN, EN_DESCANSO } from "./calculos.js";
+import { sumarDinero, repartirDinero, registrosVivos, cuantoEn, unidadDeCosecha, cuantaSemilla, fmtN, EN_DESCANSO } from "./calculos.js";
 import { recordarUltimo } from "./recordar.js";
 import { registrosDe, renglonesConCiclo, ciclosDelRancho, nombreDelCultivo } from "./ciclosDelRancho.js";
 import { rangoDeSiembra, partesDe, parteDe } from "./ciclos.js";
@@ -136,7 +136,7 @@ export function reporteSiembra(data, siembraId) {
   const mas = (u, n) => { cosechaTotal += n; rendimiento[u] = (rendimiento[u] || 0) + n; };
   for (const c of cosechas) {
     const u = c.unidad || "kg"; cosechaUnidad = c.unidad || cosechaUnidad;
-    registrosVivos(c).forEach(r => { if (ligadas ? r.siembraId === si.id : enRango(r.fecha)) mas(u, parseFloat(r.cantidad) || 0); });
+    registrosVivos(c).forEach(r => { if (ligadas ? r.siembraId === si.id : enRango(r.fecha)) { const n = cuantoEn(r, u); if (n !== null) mas(u, n); else { const otra = unidadDeCosecha(r.unidad); rendimiento[otra] = (rendimiento[otra] || 0) + (parseFloat(r.cantidad) || 0); } } });
     (c.ajustes || []).forEach(aj => { if (!ligadas && enRango(aj.fecha)) mas(u, parseFloat(aj.delta) || 0); });
   }
   const porBascula = !cosechaTotal && q.kg > 0; if (porBascula) { cosechaUnidad = "kg"; mas("kg", q.kg); }
@@ -181,7 +181,7 @@ export function reportesPorVariedad(data, siembras = []) {
 // chile: sólo leía lo anotado a mano, y sumaba cajas con kilos.)
 export function cosechadoEntre(data, desde, hasta) {
   const dentro = (f) => !!f && (!desde || f >= desde) && (!hasta || f <= hasta), por = new Map();
-  for (const c of data.cosechas || []) for (const r of registrosVivos(c)) if (dentro(r.fecha)) { const u = c.unidad || "kg"; por.set(u, (por.get(u) || 0) + (parseFloat(r.cantidad) || 0)); }
+  for (const c of data.cosechas || []) for (const r of registrosVivos(c)) if (dentro(r.fecha)) { const n = cuantoEn(r, c.unidad), u = unidadDeCosecha(n === null ? r.unidad : c.unidad); por.set(u, (por.get(u) || 0) + (n ?? (parseFloat(r.cantidad) || 0))); }
   const salidas = salidasDe(data.eventos || []).filter(s => dentro(s.fecha)), kg = salidas.reduce((t, s) => t + (s.neto || 0), 0);
   const anotado = [...por].filter(([, n]) => n > 0).map(([unidad, cantidad]) => `${fmtN(cantidad)} ${unidad}`).join(" · "), pesado = kg > 0 ? `${fmtN(kg)} kg` : "";
   return { hay: !!(anotado || pesado), dice: anotado || pesado || "Nada anotado", de: anotado ? (pesado ? `Por báscula salieron ${pesado}` : "") : pesado ? `por báscula, en ${salidas.length} ${salidas.length === 1 ? "salida" : "salidas"}` : "", kg, salidas: salidas.length };

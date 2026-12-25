@@ -243,10 +243,12 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - LOS CICLOS DE LA RAYA LLEGAN AL CALENDARIO SIN PARTIRSE NI ESCOGERSE (`cultivoDelCiclo`, `juntarTramos`)
 - Leer papeles: de gratis a caro
 - Un papel entra por donde sea, y siempre se valida igual
+- EL XML DE UNA FACTURA ENTRA POR TRES PUERTAS Y ES LA MISMA FACTURA (`lecturaDeCfdi`, `porQueNoEsCompra`, `loQueDiceLaFactura`)
 
 ### Mensajes, el asistente, avisos, voz e inteligencia artificial → `docs/reglas/mensajes.md`
 - UNA SOLA OPERACIÓN, VARIAS PUERTAS .
 - LO QUE SE CUENTA, CADA COSA POR LO QUE ES Y CON SU DÍA (`loQueSiEs`, `diaDeLoDicho`, `hechosDeCompra`, `horasDichas`, `POR_CONECTAR`): lo que entra no es gasto, «2 llantas a 3000» no son $2, y lo que no se registra hablando se dice
+- LO QUE SE CONFIRMA TIENE QUE CONTAR (`src/loContadoCuenta.test.js`): el trabajo, a nombre de quien trabajó; la cosecha, en la de su parcela; lo de caja chica, de la caja
 - Lo dicho se guarda con la forma que lee su pantalla
 - Lo dicho de una máquina dada de alta va a su cuenta
 - `src/mensajeria.js`: MENSAJERÍA INSTITUCIONAL .

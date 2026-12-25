@@ -21,6 +21,7 @@ UUID = "AAAAAAAA-1111-2222-3333-444444444444"
 XML = f'''<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" Folio="77" Fecha="2026-11-18T10:00:00" SubTotal="1000.00" Moneda="MXN" Total="1160.00" TipoDeComprobante="I" FormaPago="03">
 <cfdi:Emisor Rfc="AGR010101AAA" Nombre="AGROQUIMICOS DE PRUEBA SA DE CV"/><cfdi:Receptor Rfc="XAXX010101000" Nombre="RANCHO DE PRUEBA"/>
 <cfdi:Conceptos><cfdi:Concepto Cantidad="20" Unidad="BULTO" Descripcion="UREA DE PRUEBA" ValorUnitario="50.00" Importe="1000.00"/></cfdi:Conceptos>
+<cfdi:Impuestos TotalImpuestosTrasladados="160.00"><cfdi:Traslados><cfdi:Traslado Base="1000.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="160.00"/></cfdi:Traslados></cfdi:Impuestos>
 <cfdi:Complemento><tfd:TimbreFiscalDigital xmlns:tfd="x" UUID="{UUID}"/></cfdi:Complemento></cfdi:Comprobante>'''
 # Una foto cualquiera (un cuadro gris de 300×400): sin lectura con IA instalada, no se puede leer.
 import struct, zlib
@@ -68,6 +69,7 @@ with sync_playwright() as p:
     A.get_by_role("button", name="Confirmar y aplicar").click(); A.wait_for_timeout(800); tx = cuerpo(A); foto(A, "02-al-almacen")
     eg = [e for e in datos(A)["egresos"] if not e.get("cancelado")]
     caso("aplicar pregunta antes y deja UN gasto de $1,160 con su folio fiscal, ligado al papel", len(eg) == 1 and eg[0]["monto"] == 1160 and eg[0].get("uuid") == UUID and bool(eg[0].get("origenLectura")) and any("EGRESO de $1,160" in x for x in A.dialogos), (eg, A.dialogos[-1:]))
+    caso("y con lo demás que dice la factura: su IVA, a nombre de quién vino y quién la emitió", [eg[0].get(k) for k in ("iva", "aNombreDe", "rfcEmisor", "folio")] == [160, "XAXX010101000", "AGR010101AAA", "77"], eg)
     caso("y pregunta qué de lo comprado entró al almacén, con la urea ya enganchada", "¿Qué de esto entró al almacén?" in tx and "UREA DE PRUEBA" in tx, tx[:1500])
     caso("cada bulto cuesta lo que se pagó por él, con su IVA, y se dice", "$58 c/u" in tx and "lleva su parte del IVA y del descuento del papel" in tx, tx[:1500])
     A.get_by_role("button", name="Cargar al almacén").click(); A.wait_for_timeout(800)
@@ -85,12 +87,17 @@ with sync_playwright() as p:
     A.get_by_role("button", name="Confirmar y aplicar").click(); A.wait_for_timeout(800); A.cancelar = False
     caso("la misma factura otra vez: antes de registrar avisa que ese folio fiscal ya está, y si se dice que no, no entra", any(UUID[:8] in x or "folio" in x.lower() for x in A.dialogos[-2:]) and len([e for e in datos(A)["egresos"] if not e.get("cancelado")]) == 1, A.dialogos[-2:])
 
+    # ── 2b · Una nota de crédito no es una compra ──
+    NOTA = XML.replace('TipoDeComprobante="I"', 'TipoDeComprobante="E"').replace(UUID, "BBBBBBBB-1111-2222-3333-444444444444"); antes = len(datos(A)["lecturas"])
+    tab(A, "Subir papel"); subir(A, "nota.xml", "text/xml", NOTA.encode()); A.dialogos.clear(); A.get_by_role("button", name="Confirmar y aplicar").click(); A.wait_for_timeout(800)
+    caso("una nota de crédito no se vuelve gasto (sumaba lo que en realidad descuenta): lo dice y el papel queda guardado", any("nota de crédito" in x for x in A.dialogos) and len([e for e in datos(A)["egresos"] if not e.get("cancelado")]) == 1 and len(datos(A)["lecturas"]) == antes + 1, A.dialogos)
+
     # ── 3 · Una foto sin lectura con IA: se guarda igual ──
     tab(A, "Subir papel"); subir(A, "ticket.png", "image/png", png()); A.wait_for_timeout(1500); tx = cuerpo(A); foto(A, "03-foto-sin-ia")
     caso("una foto sin la lectura con IA no truena: lo dice y ofrece capturarla a mano", "Revisa y corrige" in tx or "Falta este dato" in tx, tx[:1200])
     A.get_by_role("button", name="Guardar sin revisar, para después").click(); A.wait_for_timeout(800)
     lec = datos(A)["lecturas"]
-    caso("se guarda aunque no se haya leído nada: la foto es la evidencia del pago", len(lec) == 3 and any(l.get("estado") == "por revisar" and str(l.get("foto") or "").startswith("archivo:") for l in lec), [(l.get("estado"), str(l.get("foto"))[:30]) for l in lec])
+    caso("se guarda aunque no se haya leído nada: la foto es la evidencia del pago", len(lec) == 4 and any(l.get("estado") == "por revisar" and str(l.get("foto") or "").startswith("archivo:") for l in lec), [(l.get("estado"), str(l.get("foto"))[:30]) for l in lec])
     tab(A, "Por revisar"); tx = cuerpo(A)
     caso("queda en «Por revisar» para resolverlo después", "Por revisar (" in tx, tx[:600])
 
@@ -153,7 +160,7 @@ with sync_playwright() as p:
     # ── 4 · Otro teléfono ──
     caso("todo subió a la nube", subio(A))
     B = aparato(ADM); d = B.evaluate("() => ({ eg: window.__agroDatos.egresos.length, lec: window.__agroDatos.lecturas.length, ex: window.__agroDatos.inventario.find(i => i.id === 'i-urea').existencia })")
-    caso("en otro teléfono: los tres gastos, los cinco papeles y la urea en 20", d == {"eg": 3, "lec": 5, "ex": 20}, d)
+    caso("en otro teléfono: los tres gastos, los seis papeles y la urea en 20", d == {"eg": 3, "lec": 6, "ex": 20}, d)
     caso("ninguna pantalla tronó", not errs, errs[:3])
     caso("la nube no rechazó ningún registro por identificador ocupado", not nube.ocupados, nube.ocupados[:3])
     b.close()

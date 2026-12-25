@@ -30,6 +30,9 @@ import { quienLoDijo } from "./capturasChat.js";
 import { registrarAvance, unidadDe, actividadDicha, decirUnidad } from "./avances.js";
 import { entenderLoDicho, numerosDichos, aQuienesSeRefiere, deQueParcela, horasDichas, POR_HACER } from "./voz.js";
 import { solicitarPrestamo } from "./prestamos.js";
+import { loQueDiceLaFactura } from "./lectura.js";
+import { egresoDeCaja } from "./caja.js";
+import { siembrasEn, cosechaAnotada } from "./ciclos.js";
 import { categoriaDeLoDicho, CATEGORIAS_DE_EGRESO } from "./categoriasDeDinero.js";
 import { maquinaNombrada, seDescompuso, descomponerPorLoDicho, gastoDeMaquina } from "./equipos.js";
 
@@ -138,7 +141,7 @@ export function preparar({ mensaje, entendido, yaHechas = [] }) {
     }
     // De dos parcelas no se escoge la primera.
     const parcela = (p.parcelas || []).length === 1 ? p.parcelas[0] : null;
-    const datos = { fecha: p.fecha, parcelaId: parcela?.id || "", parcelaNombre: parcela?.nombre || "", personas: (p.personas || []).map(x => ({ id: x.id, nombre: x.nombre })), monto: p.monto ?? null, precioUnitario: p.precioUnitario ?? null, pagadoCon: p.pagadoCon || null, horas: p.horas ?? null, cantidad: p.cantidad || null, paraQuien: p.paraQuien || null };
+    const datos = { fecha: p.fecha, parcelaId: parcela?.id || "", parcelaNombre: parcela?.nombre || "", personas: (p.personas || []).map(x => ({ id: x.id, nombre: x.nombre, ...(x.rol === "encargado" ? { rol: x.rol } : {}) })), monto: p.monto ?? null, precioUnitario: p.precioUnitario ?? null, pagadoCon: p.pagadoCon || (tipo === "gasto" ? formaDePagoDicha(p.frase)?.clave : null) || null, horas: p.horas ?? null, cantidad: p.cantidad || null, paraQuien: p.paraQuien || null };
     if (tipo === "actividad" && p.actividad) datos.actividad = p.actividad;
     // Por lo que se dijo, de qué es: «la luz» es un servicio, no un insumo por clasificar.
     if (tipo === "gasto") datos.categoria = categoriaDeLoDicho(p.frase);
@@ -192,9 +195,12 @@ function queEs(p, de = {}) {
   return OPERACIONES[p.tipo].nombre;
 }
 
+// El identificador sale de la propuesta: confirmada en dos teléfonos sin señal es UN registro, no dos (el gasto salía doble).
+const idDeLoDicho = (que, p, mas = "") => `${que}-${p.id}${mas}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 120);
+
 // 4 y 5 · Confirmar una propuesta: revisa permiso y faltantes, y devuelve QUÉ se escribe (no escribe: eso lo hace la pantalla).
 //   quien { id, nombre, rol } = quien confirma (no necesariamente quien lo dijo).  evidencia { audio, foto } va pegada al registro.
-export function ejecutar(propuesta, { mensaje, quien, cuando, fecha, parcelas = [], maquinaria = [], eventos = [], evidencia = {} }) {
+export function ejecutar(propuesta, { mensaje, quien, cuando, fecha, parcelas = [], maquinaria = [], eventos = [], cosechas = [], siembras = [], evidencia = {} }) {
   const p = propuesta, op = OPERACIONES[p.tipo];
   if (!op) return { ok: false, dice: "Eso todavía no se registra por aquí." };
   if (p.yaHecha) return { ok: false, dice: "Esto ya se registró de este mismo mensaje." };
@@ -207,40 +213,55 @@ export function ejecutar(propuesta, { mensaje, quien, cuando, fecha, parcelas = 
     // La conversación completa: lo que se dijo primero, cada aclaración con quién y cuándo, y quién confirmó al final.
     ...((p.aclaraciones || []).length ? { aclaraciones: p.aclaraciones.map(a => ({ mensaje: a.id, pregunta: a.pregunta, texto: a.texto, dijo: a.de?.nombre || "", cuando: a.cuando, entendido: a.entendido })) } : {}) };
   const comun = { fecha: d.fecha || fecha, origenDicho: p.frase, origen, ...(evidencia.audio ? { audio: evidencia.audio } : {}), ...(evidencia.foto ? { foto: evidencia.foto } : {}), registradoPor: { rol: quien.rol, id: quien.id, nombre: quien.nombre } };
-  const una = (coleccion, registro) => ({ ok: true, escrituras: [{ coleccion, registro }], dice: `${op.nombre}: quedó en ${op.a}.` });
+  const fijo = (que, mas = "") => idDeLoDicho(que, p, mas), DE = { egresos: "eg", incidencias: "inc", solicitudes_compra: "sol", bitacora: "bit" };
+  const una = (coleccion, registro) => ({ ok: true, escrituras: [{ coleccion, registro: DE[coleccion] ? { id: fijo(DE[coleccion]), ...registro } : registro }], dice: `${op.nombre}: quedó en ${op.a}.` });
   if (p.tipo === "avance") {
-    const r = registrarAvance({ id: `ev-avance-${p.id}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 120), parcelaId: d.parcelaId, parcelas, actividad: d.actividad, cantidad: d.cantidad?.valor, unidad: d.unidad || "otra", unidadDicha: d.unidad ? "" : d.cantidad?.unidad, personas: d.personasN, pendiente: d.pendiente, origen, quien, cuando, fecha: d.fecha || fecha });
+    const r = registrarAvance({ id: fijo("ev-avance"), parcelaId: d.parcelaId, parcelas, actividad: d.actividad, cantidad: d.cantidad?.valor, unidad: d.unidad || "otra", unidadDicha: d.unidad ? "" : d.cantidad?.unidad, personas: d.personasN, pendiente: d.pendiente, origen, quien, cuando, fecha: d.fecha || fecha });
     return r.ok ? una("eventos", r.evento) : r;
   }
   if (p.tipo === "prestamo") {
     // Identificador fijo por propuesta, como el avance: antes el «azar» era un texto y salía igual para todas
     // (`…-cho-msj`), así que el mismo préstamo confirmado en dos teléfonos dejaba dos solicitudes.
-    const r = solicitarPrestamo({ id: `ev-prestamo-${p.id}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 120), trabajador: d.personas[0], monto: d.monto, motivo: p.frase, quien, cuando, fecha: d.fecha || fecha });
+    const r = solicitarPrestamo({ id: fijo("ev-prestamo"), trabajador: d.personas[0], monto: d.monto, motivo: p.frase, quien, cuando, fecha: d.fecha || fecha });
     if (!r.ok) return r;
     r.evento.datos.origenDicho = origen; r.evento.datos.dichoComoYaEntregado = /\b(le preste|le prestamos|se le presto|le adelante|le adelantamos)\b/.test(plano(p.frase));
     return una("eventos", r.evento);
   }
   const maquina = maquinaDeLoDicho(p, { maquinaria, rol: quien.rol });
   if (p.tipo === "gasto") {
-    const gasto = { ...comun, concepto: p.frase.slice(0, 90), monto: d.monto, categoria: d.categoria || "insumos", ...(d.parcelaId ? { parcelaId: d.parcelaId } : {}), proveedor: d.proveedor || "", ...(d.pagadoCon ? { pagadoCon: d.pagadoCon } : {}),
+    const gasto = { ...comun, concepto: p.frase.slice(0, 90), monto: d.monto, categoria: d.categoria || "insumos", ...(d.parcelaId ? { parcelaId: d.parcelaId } : {}), proveedor: d.proveedor || "", ...(d.pagadoCon ? { pagadoCon: d.pagadoCon, ...(["efectivo", "transferencia", "tarjeta", "credito"].includes(d.pagadoCon) ? { metodo: d.pagadoCon } : {}) } : {}),
       // Cómo salió el total, si fue precio × cantidad: así se puede revisar la cuenta.
       ...(d.precioUnitario != null && d.cantidad?.valor ? { precioUnitario: d.precioUnitario, cantidad: d.cantidad.valor, unidad: d.cantidad.unidad || "" } : {}) };
+    // De la caja chica: sale de la caja con su gasto ligado, igual que al capturarlo ahí. Antes sólo se anotaba, y la caja seguía diciendo que ese dinero estaba (25 dic).
+    if (d.pagadoCon === "caja_chica" && ["admin", "encargado"].includes(quien.rol)) {
+      const mov = { id: fijo("cc"), tipo: "salida", clase: maquina ? "gasto_maquina" : d.parcelaId ? "gasto_parcela" : "gasto_general", concepto: gasto.concepto, monto: d.monto, fecha: gasto.fecha, registradoPor: quien.id, ...(maquina ? { vehiculoId: maquina.id } : d.parcelaId ? { parcelaId: d.parcelaId } : {}), origenDicho: p.frase };
+      return { ok: true, dice: `Gasto: quedó en Caja chica${maquina ? `, en la cuenta de ${maquina.nombre}` : ""}, y de ahí en Egresos.`, escrituras: [{ coleccion: "egresos", registro: { ...gasto, metodo: "efectivo", ...egresoDeCaja(mov, comun.registradoPor) } }, { coleccion: "cajachica", registro: mov }] };
+    }
     if (!maquina) return una("egresos", gasto);
     const g = gastoDeMaquina(gasto, maquina); return { ...una("egresos", g.egreso), dice: `Gasto: quedó en la cuenta de ${maquina.nombre}${g.egreso.categoria === "combustible" ? " como combustible" : " como refacciones"}.` };
   }
   if (p.tipo === "incidencia" && maquina) {
     // Identificador fijo por propuesta, como el avance: confirmada en dos teléfonos es una sola descompostura.
-    const r = descomponerPorLoDicho({ id: `ev-descompostura-${p.id}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 120), eventos, maquina, frase: p.frase, fecha: comun.fecha, hoy: comun.fecha > fecha ? comun.fecha : fecha, quien, cuando });
+    const r = descomponerPorLoDicho({ id: fijo("ev-descompostura"), eventos, maquina, frase: p.frase, fecha: comun.fecha, hoy: comun.fecha > fecha ? comun.fecha : fecha, quien, cuando });
     if (!r.ok) return r;
     r.evento.datos.origen = origen;
     return { ok: true, escrituras: [{ coleccion: "eventos", registro: r.evento }], dice: `Descompostura: quedó en Maquinaria y vehículos (${maquina.nombre}). Cuando quede, ahí mismo se dice.` };
   }
-  if (p.tipo === "actividad") return { ok: true, dice: enPlural(`Trabajo de ${d.personas.length} persona(s): quedó en Actividades.`), escrituras: d.personas.map(per => ({ coleccion: "actividades", registro: { ...comun, parcelaId: d.parcelaId, tipo: d.actividad || "Trabajo de campo", horas: d.horas, trabajadorId: per.id, nota: p.frase } })) };
+  // UN TRABAJO, con la misma forma que «Registrar actividad»: a nombre de quien TRABAJÓ, y aparte quién lo capturó. Quedaba a nombre de quien lo confirmó, y lo de un administrador no cuenta ni para
+  // el costo ni para el pago: decía «quedó en Actividades» y no le contaba a nadie (25 dic). `src/loContadoCuenta.test.js` sigue el camino completo.
+  if (p.tipo === "actividad") {
+    const { registradoPor: capturo, ...lo } = comun, siembraId = siembrasEn(siembras, d.parcelaId, comun.fecha)[0]?.id || null, deCadaQuien = (per) => (per.rol === "encargado" ? { registradoPor: { tipo: "encargado", id: per.id } } : { trabajadorId: per.id, registradoPor: { tipo: "planta", id: per.id } });
+    return { ok: true, dice: enPlural(`Trabajo de ${d.personas.length} persona(s): quedó en Actividades.`), escrituras: d.personas.map(per => ({ coleccion: "actividades", registro: { id: fijo("act", `-${per.id}`), ...lo, parcelaId: d.parcelaId, siembraId, tipo: d.actividad || "Trabajo de campo", ...deCadaQuien(per), registradoEnNombrePor: capturo,
+      horas: d.horas, horas_trab: d.horas, insumos: [], costoMO: 0, costoMaq: 0, costoInsumos: 0, costoTotal: 0, nota: p.frase, observaciones: p.frase } })) };
+  }
   // Con la MISMA forma que usan sus pantallas (si no, la pantalla no lo enseña o truena al leerlo).
   // De lo que hace falta se guarda lo dicho en las notas; los productos no se inventan.
   if (p.tipo === "necesidad") return una("solicitudes_compra", { ...comun, notas: p.frase, items: [], estado: "pendiente", paraQuien: d.paraQuien, creadaPor: { id: mensaje.de?.id || quien.id, nombre: mensaje.de?.nombre || quien.nombre || "", rol: mensaje.de?.rol || quien.rol } });
   if (p.tipo === "incidencia") return una("incidencias", { ...comun, desc: p.frase, tipo: "otro", prioridad: "media", trabajadorId: mensaje.de?.id || quien.id, estado: "pendiente" });
-  if (p.tipo === "cosecha") return una("cosechas", { ...comun, parcelaId: d.parcelaId, registros: [{ cantidad: d.cantidad.valor, unidad: d.cantidad.unidad }] });
+  if (p.tipo === "cosecha") {
+    const r = cosechaAnotada({ cosechas, siembras, parcelas }, { id: fijo("cr"), parcelaId: d.parcelaId, cantidad: d.cantidad.valor, unidad: d.cantidad.unidad, fecha: comun.fecha, registradoPor: comun.registradoPor, nota: p.frase, origen });
+    return { ok: true, escrituras: [{ coleccion: "cosechas", registro: r.registro, corrige: !r.nueva }], dice: `${op.nombre}: quedó en ${op.a}.` };
+  }
   if (p.tipo === "nota") return una("bitacora", { ...comun, nota: p.frase, naturaleza: p.naturaleza, ...(p.tipoEntendido !== "nota" ? { sonabaA: p.tipoEntendido } : {}), ...(d.parcelaId ? { parcelaId: d.parcelaId } : {}),
     // De qué otro mensaje de la conversación es seguimiento, y si es lo programado o lo ya ejecutado.
     ...(p.sobre ? { sobre: p.sobre } : {}), ...(p.momento ? { momento: p.momento } : {}), ...(p.heredado?.length ? { heredado: p.heredado } : {}) });
@@ -254,7 +275,7 @@ export function ejecutar(propuesta, { mensaje, quien, cuando, fecha, parcelas = 
    · La hoja de fertirriego y el papel fotografiado conservan lo que ya se leyó de ellos, pero
      con el mismo permiso y el mismo rastro.
    No escribe nada: devuelve las escrituras. Si no se puede, dice por qué y NO se debe firmar. */
-export function confirmarDelChat({ mensaje, propuesta, quien, hoy, cuando, parcelas = [], maquinaria = [], eventos = [] }) {
+export function confirmarDelChat({ mensaje, propuesta, quien, hoy, cuando, parcelas = [], maquinaria = [], eventos = [], cosechas = [], siembras = [] }) {
   const pr = propuesta || {};
   if (!mensaje?.id) return { ok: false, dice: "Falta el mensaje de donde salió esto." };
   if (!quien?.id || !quien?.rol) return { ok: false, dice: "Falta quién lo está confirmando." };
@@ -279,7 +300,7 @@ export function confirmarDelChat({ mensaje, propuesta, quien, hoy, cuando, parce
       p.datos.parcelaNombre = parcelas.find(x => x.id === pr.parcelaId)?.nombre || "";
     }
     // Pasó cuando se dijo, no cuando alguien lo firmó.
-    const r = ejecutar(p, { mensaje: msj, quien, cuando: msj.cuando || cuando, fecha: g?.fecha || hoy, parcelas, maquinaria, eventos, evidencia });
+    const r = ejecutar(p, { mensaje: msj, quien, cuando: msj.cuando || cuando, fecha: g?.fecha || hoy, parcelas, maquinaria, eventos, cosechas, siembras, evidencia });
     return { ...r, camino: "comun", tipo: p.tipo, aviso: p.aviso || "" };
   }
 
@@ -293,7 +314,7 @@ export function confirmarDelChat({ mensaje, propuesta, quien, hoy, cuando, parce
   const comun = { fecha: pr.fecha || hoy, origen, origenChat: { mensajeId: msj.id, de: de.nombre || "", cuando: msj.cuando },
     ...(evidencia.foto ? { foto: evidencia.foto } : {}), ...(evidencia.audio ? { audio: evidencia.audio } : {}),
     registradoPor: { rol: quien.rol, id: quien.id, nombre: quien.nombre } };
-  const una = (coleccion, registro) => ({ ok: true, camino: "papel", tipo, escrituras: [{ coleccion, registro }], dice: `${op.nombre}: quedó en ${op.a}.` });
+  const una = (coleccion, registro) => { const que = { egresos: "eg", indicaciones: "ind", bitacora: "bit" }[coleccion]; return { ok: true, camino: "papel", tipo, escrituras: [{ coleccion, registro: que && pr.id ? { id: idDeLoDicho(que, pr), ...registro } : registro }], dice: `${op.nombre}: quedó en ${op.a}.` }; };
   if (tipo === "fertirriego") {
     if (!pr.indicacion) return { ok: false, dice: "La hoja no trae la indicación completa." };
     const a = pr.destino?.paraQuien || null, ind = pr.indicacion;
@@ -306,7 +327,7 @@ export function confirmarDelChat({ mensaje, propuesta, quien, hoy, cuando, parce
     // tiene comprobante. El concepto sale de sus renglones, no se inventa.
     const c = pr.campos || {}, deLaFactura = (pr.renglones || []).map(x => x?.concepto).filter(Boolean).slice(0, 3).join(" · ");
     return una("egresos", { ...comun, concepto: (frase || deLaFactura || (pr.proveedor ? `Factura de ${pr.proveedor}` : "Gasto del chat")).slice(0, 90), monto: pr.monto, categoria: "insumos", proveedor: pr.proveedor || "",
-      ...(c.uuid ? { uuid: String(c.uuid).toUpperCase(), tieneComprobanteFiscal: true, ...(c.rfc ? { rfcEmisor: String(c.rfc).toUpperCase() } : {}), ...(c.folio ? { folio: c.folio } : {}) } : {}) });
+      ...(c.uuid ? { uuid: String(c.uuid).toUpperCase(), tieneComprobanteFiscal: true, ...(c.rfc ? { rfcEmisor: String(c.rfc).toUpperCase() } : {}), ...(c.folio ? { folio: c.folio } : {}) } : {}), ...(Number(pr.fiscal?.gasto?.iva) > 0 ? { iva: pr.fiscal.gasto.iva } : {}), ...loQueDiceLaFactura(pr.fiscal, pr.monto) });
   }
   return una("bitacora", { ...comun, nota: frase || "(del chat)", ...(pr.tipo && pr.tipo !== "nota" ? { sonabaA: pr.tipo } : {}) });
 }
@@ -333,10 +354,10 @@ const numeroEn = (texto) => {
   return u && u.valor > 0 ? { valor: u.valor, unidad: u.unidad ? plano(u.unidad) : null, pesos: false } : null;
 };
 const comoDinero = (n) => (n && (n.pesos || !n.unidad || ES_DINERO.test(n.unidad)) ? n.valor : null);
-// De dónde salió el dinero, si alguien lo dice («se pagó de caja chica»). Se anota; no mueve ninguna caja por sí solo.
+// De dónde salió el dinero, si alguien lo dice, en la misma frase o después («se pagó de caja chica»). De la caja chica, sale de la caja; lo demás queda como su forma de pago.
 export const FORMAS_DE_PAGO = [
-  { clave: "caja_chica", nombre: "caja chica", senas: /\bcaja chica\b/ }, { clave: "tarjeta", nombre: "tarjeta", senas: /\b(con|de) (la|mi|su) tarjeta\b|\bcon tarjeta\b/ },
-  { clave: "transferencia", nombre: "transferencia", senas: /\btransferencia\b|\bse transfirio\b|\ble transferi\b/ }, { clave: "credito", nombre: "a crédito (se debe)", senas: /\ba credito\b|\bfiado\b|\bse quedo a deber\b|\bse debe\b/ },
+  { clave: "caja_chica", nombre: "caja chica", senas: /\bcaja chica\b|\bde la caja\b/ }, { clave: "tarjeta", nombre: "tarjeta", senas: /\b(con|de) (la|mi|su) tarjeta\b|\bcon tarjeta\b/ },
+  { clave: "transferencia", nombre: "transferencia", senas: /\btransferencia\b|\bse transfirio\b|\ble transferi\b/ }, { clave: "credito", nombre: "a crédito (se debe)", senas: /\ba credito\b|\bfiad[oa]s?\b|\b(se quedo|quedamos|quedo) a deber\b|\bse debe\b/ },
   { clave: "de_su_bolsa", nombre: "lo puso de su bolsa", senas: /\bde (mi|su) bolsa\b|\blo puse yo\b|\blo puso (el|ella)\b/ }, { clave: "efectivo", nombre: "efectivo", senas: /\ben efectivo\b|\bde contado\b/ },
 ];
 export const formaDePagoDicha = (texto) => FORMAS_DE_PAGO.find(f => f.senas.test(plano(texto))) || null;

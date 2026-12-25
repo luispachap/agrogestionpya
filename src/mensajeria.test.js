@@ -71,7 +71,8 @@ test("el_encargado_reporta_la_compra_y_miguel_aclara_que_fue_de_caja_chica_es_un
   const plan = preparar({ mensaje: { id: m1.id, canal: "chat", de: capataz, cuando: m1.cuando }, entendido: { propuestas: m1b.propuestas } });
   assert.equal(plan.propuestas.filter(p => p.tipo === "gasto").length, 1);
   const e = ejecutar(plan.propuestas.find(p => p.tipo === "gasto"), { mensaje: plan.mensaje, quien: miguel, parcelas, ...sello(4) });
-  assert.deepEqual([e.escrituras.length, e.escrituras[0].coleccion, e.escrituras[0].registro.monto, e.escrituras[0].registro.pagadoCon], [1, "egresos", 350, "caja_chica"]);
+  // UN gasto, con su salida de la caja ligada (25 dic: antes sólo se anotaba, y la caja seguía diciendo que ese dinero estaba).
+  assert.deepEqual([e.escrituras.map(x => x.coleccion).join(), e.escrituras[0].registro.monto, e.escrituras[0].registro.pagadoCon, e.escrituras[1].registro.monto, e.escrituras[0].registro.cajachicaId === e.escrituras[1].registro.id], ["egresos,cajachica", 350, "caja_chica", 350, true]);
   const o = e.escrituras[0].registro.origen;
   assert.deepEqual([o.dijo, o.aclaraciones[0].dijo, o.aclaraciones[0].texto, o.confirmo], ["Capataz de Prueba", "Miguel de Prueba", "Se pagó de caja chica", "Miguel de Prueba"], "quién lo dijo, quién lo aclaró y quién lo confirmó");
 });

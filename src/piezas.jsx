@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 // por eso una pantalla puede salir a su propio archivo y traer de aquí lo que necesita.
 import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./avisar.js";
 import { comoSeInstala, hayAvisoDeInstalar, alCambiarInstalacion, pedirInstalacion, estaInstalada, estadoEnLaBarra, PERFIL_EN_LA_BARRA } from "./instalar.js";
-import { unico, idDeCosecha, revisarCultivo, fechaDicha, enPlural } from "./calculos.js";
+import { unico, revisarCultivo, fechaDicha, enPlural } from "./calculos.js";
 import { nombreSiembra, anioSiembra, sembradoEl } from "./siembras.js";
 import { useState, useEffect, useRef, useMemo, useCallback, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "./eventos.js";
@@ -21,7 +21,7 @@ import { supabaseListo, LLAVES } from "./supabase";
 import { revisarAlta } from "./acceso.js";
 import { loQueFaltaDeLaSemana } from "./semanaDePago.js";
 import { estadoDeCompra, esParaAlmacen, seguimientoDeCompras } from "./compras.js";
-import { parteDe, cosechaPorTemporada, inventarioDeCosecha, cultivoDeLaCosecha } from "./ciclos.js";
+import { parteDe, cosechaPorTemporada, inventarioDeCosecha, cosechaAnotada } from "./ciclos.js";
 import { ciclosDeParcela, cultivosDichos, nombreDelCultivo, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO, APARTADOS } from "./ciclosDelRancho.js";
 import { porCiclo, ciclosDe, reporteSiembra, nombreDeSiembra } from "./porCiclo.js";
 import { catalogoDeClaves } from "./claves.js";
@@ -294,13 +294,8 @@ export function reporteCosechaParcela(data, parcelaId) {
 export function registrarCosecha(data, add, upd, { parcelaId, cantidad, unidad, registradoPor, fecha, nota, actividadId, siembraId, variedadNombre }) {
   const cant = parseFloat(cantidad) || 0;
   if (cant <= 0) return;
-  const cosExist = (data.cosechas || []).find(c => c.parcelaId === parcelaId);
-  const nuevoReg = { id: `cr${unico()}${Math.floor(Math.random() * 999)}`, fecha: fecha || today(), cantidad: cant, unidad, registradoPor, nota: nota || "", actividadId, siembraId: siembraId || "", variedadNombre: variedadNombre || "" };
-  if (cosExist) {
-    upd("cosechas", { ...cosExist, registros: [...(cosExist.registros || []), nuevoReg], unidad: cosExist.unidad || unidad });
-  } else {
-    add("cosechas", { id: idDeCosecha(parcelaId), parcelaId, cultivo: cultivoDeLaCosecha(data, parcelaId, nuevoReg.fecha), unidad, registros: [nuevoReg], ajustes: [], notas: "" });
-  }
+  const r = cosechaAnotada(data, { parcelaId, cantidad: cant, unidad, registradoPor, fecha: fecha || today(), nota, actividadId, siembraId, variedadNombre });
+  (r.nueva ? add : upd)("cosechas", r.registro);
 }
 
 /* ════════════ INVENTARIO DE PRODUCTO TERMINADO (por calibre) ════════════ */
@@ -435,7 +430,7 @@ export function nombreEjecutorAct(data, registradoPor) {
   if (registradoPor.tipo === "cuadrilla") return (data.cuadrillas || []).find(c => c.id === registradoPor.id)?.nombre || "Cuadrilla";
   if (registradoPor.tipo === "encargado") return (data.encargados || []).find(e => e.id === registradoPor.id)?.nombre || "Encargado";
   if (registradoPor.tipo === "externo") return (data.externos || []).find(e => e.id === registradoPor.id)?.nombre || registradoPor.nombre || "Externo";
-  return (data.trabajadores || []).find(t => t.id === registradoPor.id)?.nombre || "Trabajador";
+  return (data.trabajadores || []).find(t => t.id === registradoPor.id)?.nombre || registradoPor.nombre || "Trabajador";
 }
 
 // El nombre y la temporada de una siembra: src/siembras.js (el ajo, por su ciclo: «Ajo 2026-2027», como en Resultados).

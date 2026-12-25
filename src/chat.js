@@ -373,6 +373,7 @@ export function clasificarMensaje({ mensaje, personas, parcelas, insumos, hoy, a
         // un gasto en cero se guarda y nadie lo vuelve a mirar.
         p.monto = num(c.total);
         p.proveedor = c.emisor || null;
+        if (l.fiscal) p.fiscal = l.fiscal;   // lo que dice la factura y no se ve en el total: su IVA, a nombre de quién vino
         if (p.monto === null && !falta.includes("cuánto costó")) falta.push("cuánto costó");
       }
       if (tipo === "horometro") {

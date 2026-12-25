@@ -9,7 +9,8 @@ import { leerPapel, aprenderDeLaConfirmacion, CAMPOS_ESPERADOS, EXPLICA_FUENTE }
 import { tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables, emparejarConInventario, costoUnitarioDe, costosDelPapel, aNumero, costoPromedio, papelesParecidos, avisoDeParecidos, loQueFalta, sigueAplicado, sePuedeRevisarOtraVez, revisionNueva } from "../lectura.js";
 import { lecturaYaHecha, sha256Hex, partirDataUrl } from "../archivos.js";
 import { revisarHorometro, ultimaLecturaDe } from "../maquinaria.js";
-import { claseDeInsumo } from "../resultado.js";
+import { claseDeInsumo, alCargarAlAlmacen } from "../resultado.js";
+import { CATEGORIAS_DE_EGRESO } from "../categoriasDeDinero.js";
 import { seRecuperaElIva } from "../ivaDeFacturas.js";
 import { gastoDeMaquina } from "../equipos.js";
 import { enUso } from "../facilidad.js";
@@ -231,7 +232,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
       // Los renglones son lo más útil del papel: son lo que de verdad se
       // compró. Sin ellos, aplicar el ticket sólo deja el monto y se pierde
       // qué entró al almacén.
-      renglones: lectura?.renglones || [],
+      renglones: lectura?.renglones || [], ...(lectura?.fiscal ? { fiscal: lectura.fiscal } : {}),
       noSeLeyo: lectura?.noSeLeyo || [],
       fuente: lectura?.fuente || null,
       pasos: lectura?.pasos || [],
@@ -267,7 +268,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
   // personal el pago de un proveedor infla la cuenta entre hermanos. Las dos
   // duelen, y ninguna se arregla con un sistema seguro de sí mismo.
   const aplicar = async (lec) => {
-    const prop = proponerAplicacion(lec);
+    const prop = proponerAplicacion(lec, { mios: (data.titulares || []).map(t => String(t?.rfc || "").trim().toUpperCase()).filter(Boolean) });
     if (!prop.puede) { avisar(prop.porque); return; }
     const b = prop.borrador;
 
@@ -281,6 +282,8 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
         parecidos ? parecidos + "\n" : "",
         `Se va a registrar un EGRESO de ${fmt(b.monto)} del ${fechaDicha(b.fecha)}, a nombre de ${b.proveedor || "sin proveedor"}.`,
         b.tieneComprobanteFiscal ? "Tiene folio fiscal." : "NO trae folio fiscal: queda registrado como gasto sin comprobante fiscal, que es distinto de no registrarlo.",
+        b.metodo === "credito" ? "Viene a crédito: queda como fiado, y en Deudas se captura lo que se debe." : "",
+        b.categoria !== "insumos" ? `Es de: ${CATEGORIAS_DE_EGRESO.find(([v]) => v === b.categoria)?.[1] || b.categoria}.` : "",
         detalle ? `\nLo que trae el papel:\n${detalle}` : "",
         rs.porque ? `\n${rs.porque}` : "",
         "\n¿Lo registro?",
@@ -402,7 +405,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
     // El papel queda marcado: su mercancía ya entró (toda o la parte que se dijo). No se le vuelve a dar entrada.
     const lecCargada = (data.lecturas || []).find(l => l.id === alAlmacen.lecturaId);
     if (lecCargada && cargados > 0) upd("lecturas", { ...lecCargada, alAlmacen: { cuando: new Date().toISOString(), renglones: cargados, de: alAlmacen.filas.length, por: session.nombre } });
-    if (todo && eg && !eg.destinoInsumo) upd("egresos", { ...eg, destinoInsumo: "inventario", clasificadoPor: session.nombre, clasificadoEn: new Date().toISOString(), clasificadoAl: "cargar al almacén desde el buzón de papeles" });
+    const cambiado = cargados > 0 ? alCargarAlAlmacen(eg, { todo, quien: session.nombre, cuando: new Date().toISOString() }) : null; if (cambiado) upd("egresos", cambiado);
     const cola = avisos.length ? `\n\nOjo:\n${avisos.join("\n")}` : "";
     const parte = !todo && cargados > 0 ? "\n\nNo todo lo del papel entró al almacén: el gasto queda «por clasificar» en Finanzas → Resultados, para decir qué fue lo demás." : "";
     avisar(enPlural(`Listo: ${cargados} renglón(es) [entró|entraron] al almacén.${cola}${parte}`));

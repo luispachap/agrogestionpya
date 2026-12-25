@@ -1,4 +1,5 @@
 import { porQue } from "./porQue.js";
+import { lecturaDeCfdi } from "./importacion.js";
 import { unico } from "./calculos.js";
 // ============================================================
 //  AgroGestión — El lector de papeles (la cascada, de gratis a caro)
@@ -44,7 +45,7 @@ import { unico } from "./calculos.js";
 // ============================================================
 
 import { supabase, supabaseListo } from "./supabase";
-import { clasificar, identificarEmisor, leerConPatron, aprenderPatron, uuidDeQR, aNumero, normalizar, cobertura, evaluarFoto } from "./lectura.js";
+import { clasificar, identificarEmisor, leerConPatron, aprenderPatron, uuidDeQR, normalizar, cobertura, evaluarFoto } from "./lectura.js";
 
 /* ════════════ 1 · EL QR, GRATIS Y SIN SEÑAL ════════════ */
 
@@ -83,42 +84,7 @@ function cargarImagen(src) {
 // su nombre. Esto es lo mejor que le puede pasar a un comprobante, y no
 // cuesta ni un centavo ni necesita señal.
 export function leerXmlCFDI(textoXml) {
-  try {
-    const doc = new DOMParser().parseFromString(textoXml, "text/xml");
-    if (doc.querySelector("parsererror")) return { ok: false, dice: "El archivo XML no se pudo abrir." };
-    const buscar = (n) => doc.getElementsByTagName(n)[0] || doc.getElementsByTagName("cfdi:" + n)[0];
-    const comp = doc.documentElement;
-    if (!comp || !/Comprobante$/.test(comp.nodeName)) return { ok: false, dice: "El XML no es un CFDI." };
-    const emisor = buscar("Emisor");
-    const timbre = doc.getElementsByTagName("tfd:TimbreFiscalDigital")[0] || doc.getElementsByTagName("TimbreFiscalDigital")[0];
-    const conceptos = [...doc.getElementsByTagName("cfdi:Concepto"), ...doc.getElementsByTagName("Concepto")];
-
-    return {
-      ok: true,
-      fuente: "xml",     // no costó nada
-      tipo: "factura",
-      campos: {
-        emisor: emisor?.getAttribute("Nombre") || null,
-        rfc: emisor?.getAttribute("Rfc") || null,
-        uuid: timbre?.getAttribute("UUID") || null,
-        fecha: (comp.getAttribute("Fecha") || "").slice(0, 10) || null,
-        folio: comp.getAttribute("Folio") || null,
-        subtotal: aNumero(comp.getAttribute("SubTotal")),
-        total: aNumero(comp.getAttribute("Total")),
-        moneda: comp.getAttribute("Moneda") || null,
-      },
-      renglones: conceptos.map(c => ({
-        concepto: c.getAttribute("Descripcion") || "",
-        cantidad: aNumero(c.getAttribute("Cantidad")),
-        unidad: c.getAttribute("Unidad") || c.getAttribute("ClaveUnidad") || null,
-        importe: aNumero(c.getAttribute("Importe")),
-      })),
-      noSeLeyo: [],
-      avisos: [],
-    };
-  } catch (e) {
-    return { ok: false, dice: `No se pudo abrir el XML (${porQue(e)}).` };
-  }
+  try { return lecturaDeCfdi(textoXml); } catch (e) { return { ok: false, dice: `No se pudo abrir el XML (${porQue(e)}).` }; }
 }
 
 /* ════════════ 3 · LA IA, SÓLO CUANDO NO QUEDA DE OTRA ════════════ */
@@ -280,7 +246,7 @@ function terminar(lectura, patrones, texto, pasos) {
   return {
     ok: true, tipo, fuente: lectura.fuente || "patron-local",
     campos: planos,
-    renglones: lectura.renglones || [],
+    renglones: lectura.renglones || [], ...(lectura.fiscal ? { fiscal: lectura.fiscal } : {}),
     // Se dice CUÁLES faltan, por su nombre. No un porcentaje suelto.
     noSeLeyo: [...new Set([...(lectura.noSeLeyo || []), ...cob.faltan])],
     cobertura: cob,

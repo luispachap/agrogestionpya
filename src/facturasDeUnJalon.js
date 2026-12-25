@@ -31,6 +31,7 @@
 import { sumarDinero, repartirDinero, vivos, delRancho, estaCancelado, marcarCancelado, saldoCredito, diasEntre, sumarDias, fichaDeProveedor, nombreDelProveedor, fechaCorta, fmt } from "./calculos.js";
 import { normalizar } from "./lectura.js";
 import { confirmarIncorporacion, descartarDocumento, gastoDeFactura, categoriaDe, sinRazonSocial, T_DOC } from "./importacion.js";
+import { categoriaDeRenglones } from "./categoriasDeDinero.js";
 import { facturasDeLaBandeja, candidatosPara, nombreDelGasto, ligarFactura, DIAS_DE_HOLGURA } from "./cruceSat.js";
 import { gastoFiado, abonarDeuda, deudaDeEseGasto, cambiosConEl, corregirConEl, motivoPorLaOtra, PARA_QUE_FUE } from "./deudas.js";
 import { gastoDeMaquina } from "./equipos.js";
@@ -75,7 +76,7 @@ export function destinoDeGasto(e) {
   return clase === "por_clasificar" || clase === "produccion" ? "" : "general";
 }
 // De qué es el gasto, por lo que dice su concepto y, si no dice nada, por el nombre de quien lo vende («Fletes X»).
-const queEs = (e) => { const c = categoriaDe(e.concepto); return c === "otro" ? categoriaDe(e.proveedor) : c; };
+const queEs = (e) => { const c = categoriaDeRenglones(String(e.concepto || "").split(" · ")); return c === "otro" ? categoriaDe(e.proveedor) : c; };
 // EL MISMO GASTO, CON OTRO DESTINO. No toca importe, fecha, folio ni cómo se pagó. De un destino a otro no se queda nada del anterior.
 export function conDestino(egreso, valor, { maquinaria = [] } = {}) {
   const [que, cual] = partir(valor), { destinoInsumo: _d, cultivo: _c, ...resto } = egreso, base = { ...resto, parcelaId: null, vehiculoId: null };

@@ -29,7 +29,7 @@ import { fmt, fechaLocal } from "../calculos";
 import { leerPapel } from "../lectorPapeles";
 import { mensajesDeLaCaptura, cuandoDe, origenDelGrupo, decirDelGrupo, numeroEnLaCaptura, quienLoDijo } from "../capturasChat.js";
 import { partirDataUrl, revisarArchivo } from "../archivos.js";
-import { leerCfdi } from "../importacion.js";
+import { leerCfdi, porQueNoEsCompra } from "../importacion.js";
 import { contenidoDeArchivo } from "../almacenArchivos.js";
 import { today, atrasInterno, Foto, horaCorta, permisosVivos, costoDe, YMas } from "../piezas.jsx";
 import { aguinaldoEn, loDeEstaSemana } from "../partes/aguinaldo.jsx";
@@ -365,13 +365,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
             const ya = folio ? (data.egresos || []).find(e => String(e.uuid || "").toUpperCase() === folio) : null;
             const mios = (data.titulares || []).map(t => String(t.rfc || "").toUpperCase()).filter(Boolean);
             if (ya) delArchivo = `Esa factura ya está registrada: ${ya.concepto || ya.proveedor || "gasto"} del ${fechaDicha(ya.fecha)}${ya.cancelado ? " (está cancelada)" : ""}. No propuse otro gasto.`;
-            else if (cf.ok && cf.tipo === "nomina") delArchivo = "Es un recibo de nómina timbrado. No crea ningún pago: los pagos se registran en Pagos al personal. Quedó guardado aquí.";
-            else if (cf.ok && cf.tipo === "pago") delArchivo = "Es un complemento de pago, no una compra nueva. No propuse ningún gasto; quedó guardado aquí.";
-            else if (cf.ok && cf.tipo === "egreso") delArchivo = "Es una nota de crédito (devuelve o descuenta), no un gasto nuevo. No propuse nada; quedó guardada aquí.";
-            else if (cf.ok && cf.tipo !== "ingreso") delArchivo = "Es un comprobante fiscal que no es una factura de compra. No propuse ningún gasto; quedó guardado aquí.";
-            else if (cf.ok && mios.includes(cf.emisor.rfc)) delArchivo = "Esa factura la emitió el rancho: es una venta, no un gasto. Las ventas se registran en Finanzas; aquí quedó guardada.";
-            else if (cf.ok && !cf.uuid) delArchivo = "Ese XML no trae folio fiscal (timbre): puede ser una prefactura. No propuse ningún gasto; quedó guardado aquí.";
-            else if (cf.ok && cf.moneda && cf.moneda !== "MXN") delArchivo = `Esa factura está en ${cf.moneda}, no en pesos: el importe no se convierte solo. Captúrala en Finanzas con el tipo de cambio; aquí quedó guardada.`;
+            else if (cf.ok && porQueNoEsCompra(cf, mios)) delArchivo = `${porQueNoEsCompra(cf, mios)} No propuse ningún gasto; quedó guardado aquí.`;
             else if (lect?.ok) papel = { lectura: lect, nombre: doc.nombre };
             else delArchivo = `No pude leer ese XML como factura${lect?.dice ? `: ${lect.dice}` : "."} Quedó guardado en la conversación.`;
           } else if (/\.pdf$/i.test(doc.nombre || "") && conAsistente) delArchivo = "De un PDF no saco el total: un número mal leído se ve creíble y nadie lo revisa. Si es una factura, mándame su XML y propongo el gasto; el PDF quedó guardado aquí.";
@@ -529,7 +523,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
     // cada registro lleva de qué mensaje salió. Si no se puede, NO se firma.
     let hecho = null;
     if (estado !== "rechazado") {
-      hecho = confirmarDelChat({ mensaje, propuesta, quien: { id: session.id, nombre: session.nombre, rol: session.role }, hoy: today(), cuando: new Date().toISOString(), parcelas: data.parcelas || [], maquinaria: data.maquinaria || [], eventos: data.eventos || [] });
+      hecho = confirmarDelChat({ mensaje, propuesta, quien: { id: session.id, nombre: session.nombre, rol: session.role }, hoy: today(), cuando: new Date().toISOString(), parcelas: data.parcelas || [], maquinaria: data.maquinaria || [], eventos: data.eventos || [], cosechas: data.cosechas || [], siembras: data.siembras || [] });
       if (!hecho.ok) { setNoSePudo({ id: propuesta.id, dice: hecho.dice + (hecho.falta ? " Mándalo otra vez con ese dato, o di que no y regístralo en su pantalla." : "") + (hecho.sinPermiso && conAsistente ? " Esta conversación sólo la ves tú: mándalo en una conversación donde esté esa persona para que le llegue." : "") }); return; }
     }
     const r = marcarConfirmacion(propuesta, {
@@ -547,7 +541,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
     setNoSePudo(null);
 
     // Al confirmar es cuando el movimiento entra de verdad al sistema.
-    for (const e of (hecho?.escrituras || [])) add(e.coleccion, e.registro);
+    for (const e of (hecho?.escrituras || [])) (e.corrige ? upd : add)(e.coleccion, e.registro);
   };
 
   /* ── Pantalla ── */
@@ -576,7 +570,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
         {pr.monto != null && <div className="text-xs">Monto: {fmt(pr.monto)}</div>}
         {pr.deQue !== "archivo" && pr.fecha && diaDe(mensaje.cuando) && pr.fecha !== diaDe(mensaje.cuando) && <div className="text-xs">Fecha: {diaCompleto(pr.fecha)}</div>}
         {pr.deQue === "archivo" && <div className="text-xs">{pr.proveedor ? `De: ${pr.proveedor}. ` : ""}{pr.campos?.fecha ? `Fecha de la factura: ${fechaDicha(pr.campos.fecha)}. ` : ""}{(pr.renglones || []).map(x => x?.concepto).filter(Boolean).slice(0, 2).join(" · ")}</div>}
-        {pr.deQue === "archivo" && pr.campos?.uuid && <div className="text-xs text-muted">Folio fiscal …{String(pr.campos.uuid).slice(-12)}. Sale del XML: los datos son exactos.</div>}
+        {pr.deQue === "archivo" && pr.campos?.uuid && <div className="text-xs text-muted">Folio fiscal …{String(pr.campos.uuid).slice(-12)}. Sale del XML: los datos son exactos.{pr.fiscal?.gasto?.metodo === "credito" ? " Viene a crédito: queda como fiado, y en Deudas se captura lo que se debe." : ""}</div>}
         {(pr.personas || []).length > 0 && <div className="text-xs">Gente: {pr.personas.map(x => x.nombre).join(", ")}</div>}
         {(pr.falta || []).length > 0 && (
           <div className="text-xs" style={{ color: "var(--gold)" }}>Falta: {pr.falta.join(", ")}.</div>

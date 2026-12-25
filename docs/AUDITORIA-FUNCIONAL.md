@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (385: 385 corregidos, 34 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (394: 394 corregidos, 43 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -494,6 +494,15 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 383 | Mensajes | «Cosechamos 40 arpillas» preguntaba cuánto se cosechó | P3 | Corregido **sin publicar**: Las arpillas, rejas, rollos, metros y galones ya se leen con su cantidad. |
 | 384 | Mensajes | «El jueves 17» se leía como el jueves más cercano, al preguntar y al contar | P3 | Corregido **sin publicar**: Es el 17. Si el día y el número no cuadran, se pregunta. |
 | 385 | Mensajes | «Presté 1500 a Fulano, a pagar el sábado» se quedaba como nota (visto en el uso real), y «se puede agregar la actividad de…», también | P2 | Corregido **sin publicar**: Es una solicitud de préstamo de hoy, con su importe y su persona, y un botón para autorizarla. Para cuándo se paga no es de cuándo fue. Lo que falta en la lista de actividades se manda a Organización. |
+| 386 | Mensajes | Un trabajo contado al asistente y confirmado por la administración no le contaba a nadie: ni en el pago de quien trabajó ni en el costo de la parcela | P1 | Corregido **sin publicar**: Se guardaba a nombre de quien lo confirmó, y lo de un administrador no cuenta. Ahora va a nombre de quien trabajó y dice quién lo capturó. En la operación real nadie había confirmado uno: no hay nada que corregir. |
+| 387 | Mensajes | Lo cosechado que se contaba quedaba en un registro aparte, sin su fecha: 40 cajas se leían como 40 kilos y se perdía al sincronizar | P1 | Corregido **sin publicar**: Entra a la cosecha de su parcela, con su día y su unidad, igual que si se capturara en Cosechas. |
+| 388 | Cosechas | Una parcela con cosecha anotada en cajas y en kilos sumaba las dos cifras como si fueran lo mismo | P2 | Corregido **sin publicar**: Cada unidad por su lado: lo que está en otra se dice aparte. Toneladas y kilos sí se juntan, convertidos. |
+| 389 | Mensajes | Cómo se pagó, dicho en la misma frase, no se entendía, y lo pagado de la caja chica no bajaba de la caja | P2 | Corregido **sin publicar**: «500 de gasolina de la caja chica» deja el gasto y su salida de la caja; «fiado», «en efectivo» y «por transferencia» quedan en el gasto. |
+| 390 | Mensajes | Lo mismo confirmado en dos teléfonos sin señal quedaba registrado dos veces | P2 | Corregido **sin publicar**: El identificador sale de la propuesta: es un registro, no dos. |
+| 391 | Papeles | Una nota de crédito, un recibo de nómina o una factura que emitió el rancho se volvían un gasto | P2 | Corregido **sin publicar**: Papeles lee ahora qué clase de comprobante es, igual que la importación y Mensajes: dice qué es y no propone gasto. |
+| 392 | Papeles | La misma factura costaba distinto según por dónde entrara: por Papeles y por Mensajes perdía su IVA, a nombre de quién venía y de qué era | P2 | Corregido **sin publicar**: Las tres puertas usan el mismo lector y arman el mismo gasto. |
+| 393 | Papeles | Una factura a crédito quedaba como pagada por Papeles y por Mensajes, y Deudas no la pedía | P2 | Corregido **sin publicar**: Queda como fiada, se dice, y Deudas pide capturar lo que se debe. |
+| 394 | Importar documentos | La urea con su flete en la misma factura quedaba como transporte y nadie preguntaba si entró al almacén | P3 | Corregido **sin publicar**: Con material en la factura, o con algo que no se reconoce junto a su flete, queda por clasificar. |
 
 ## Lo que no se pudo ejecutar y por qué
 

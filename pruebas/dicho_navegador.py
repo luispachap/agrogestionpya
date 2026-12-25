@@ -265,6 +265,11 @@ with sync_playwright() as p:
     bur.get_by_label("Respuesta").fill("de 7 a 10 y de 11 a 3"); bur.get_by_role("button", name="Contestar").click(); z.wait_for_timeout(500); t = bur.inner_text(); guardar(bur).first.click(); z.wait_for_timeout(600)
     a = z.evaluate("() => window.__agroDatos.actividades.slice(-1)[0]")
     caso("con sus horas queda como Deshierbe, de siete horas, de esa persona y en esa parcela", "Deshierbe · 7 horas" in t and cuenta(z)["act"] == n + 1 and [a["tipo"], a["horas"], a["trabajadorId"], a["parcelaId"], a["fecha"]] == ["Deshierbe", 7, "t-beltran", "sf4", "2026-11-24"], {k: a.get(k) for k in ("tipo", "horas", "trabajadorId", "parcelaId", "fecha")})
+    decir(z, "¿Cuánto le toca a Beltrán?"); r = z.locator(".msj-burbuja.asistente").last.inner_text()
+    caso("y ese trabajo SÍ le cuenta para el pago: lo del lunes y lo de hoy", "le tocan $800 por 2 días" in r, plano(r))
+    bur, t = decir(z, "Hoy cosechamos 40 cajas en San Felipe 4"); guardar(bur).first.click(); z.wait_for_timeout(500); bur, t = decir(z, "Cosechamos otras 25 cajas en San Felipe 4"); guardar(bur).first.click(); z.wait_for_timeout(500); c = z.evaluate("() => window.__agroDatos.cosechas")
+    caso("lo cosechado se junta en la cosecha de su parcela, con su fecha y su unidad", len(c) == 1 and c[0]["id"] == "cos-sf4" and c[0]["unidad"] == "cajas" and [(x["cantidad"], x["fecha"]) for x in c[0]["registros"]] == [(40, "2026-11-24"), (25, "2026-11-24")], c)
+    z.evaluate("p => window.__agroIr(p)", "cosechas"); z.wait_for_timeout(900); t = z.locator("body").inner_text(); caso("y Cosechas enseña 65 cajas", "65 cajas" in t and not g["trono"](z), plano(t)[:500])
     bur, t = decir(z, "Ayer faltó Beltrán"); caso("quién faltó cuenta para el pago: se dice que no se registra hablando", "cuenta para el pago" in t and "Todavía no se registra hablando" in t, plano(t)[-420:])
     bur.get_by_role("button", name="Ir a El día").click(); z.wait_for_timeout(1500); t = z.locator("body").inner_text()
     caso("y su botón abre El día en ayer, no en hoy", "Tabla por cortes" in t and z.locator("button.on, .tab.on, [aria-pressed='true']", has_text="Ayer").count() >= 1 and not g["trono"](z), plano(t)[:500])
@@ -272,10 +277,11 @@ with sync_playwright() as p:
     # ── LA FACTURA EN LA CONVERSACIÓN (9 dic): el XML se abre en el aparato, sin IA, y sale la propuesta del gasto ──
     import tempfile as _tf, pathlib as _pl2
     D = _pl2.Path(_tf.mkdtemp())
-    def cfdi(nombre, uuid, tipo="I", total="37600.00", moneda="MXN", emisor="AAA010101AAA", timbre=True):
-        (D / nombre).write_text(f"""<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Fecha="2026-11-21T10:00:00" Folio="881" SubTotal="32413.79" Total="{total}" Moneda="{moneda}" TipoDeComprobante="{tipo}" FormaPago="03">
+    def cfdi(nombre, uuid, tipo="I", total="37600.00", moneda="MXN", emisor="AAA010101AAA", timbre=True, credito=False):
+        (D / nombre).write_text(f"""<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Fecha="2026-11-21T10:00:00" Folio="881" SubTotal="32413.79" Total="{total}" Moneda="{moneda}" TipoDeComprobante="{tipo}" MetodoPago="{'PPD' if credito else 'PUE'}" FormaPago="{'99' if credito else '03'}">
 <cfdi:Emisor Rfc="{emisor}" Nombre="AGROINSUMOS INVENTADOS SA DE CV"/><cfdi:Receptor Rfc="XAXX010101000" Nombre="RECEPTOR DE PRUEBA"/>
 <cfdi:Conceptos><cfdi:Concepto Descripcion="UREA 46% BULTO 50 KG" Cantidad="40" ValorUnitario="810.34" Importe="32413.79" ClaveProdServ="10171500"/></cfdi:Conceptos>
+<cfdi:Impuestos TotalImpuestosTrasladados="5186.21"><cfdi:Traslados><cfdi:Traslado Base="32413.79" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="5186.21"/></cfdi:Traslados></cfdi:Impuestos>
 <cfdi:Complemento>{f'<tfd:TimbreFiscalDigital UUID="{uuid}" FechaTimbrado="2026-11-21T10:01:00"/>' if timbre else ''}</cfdi:Complemento></cfdi:Comprobante>""", encoding="utf8"); return str(D / nombre)
     def mandar_archivo(z, ruta):
         z.evaluate("p => window.__agroIr(p)", "home"); z.wait_for_timeout(250); z.evaluate("p => window.__agroIr(p)", "dictado"); z.wait_for_timeout(600)
@@ -289,6 +295,7 @@ with sync_playwright() as p:
     bur.get_by_role("button", name="Sí, así fue").click(); x.wait_for_timeout(900)
     eg = x.evaluate("u => (window.__agroDatos.egresos || []).filter(e => e.uuid === u)", U)
     caso("al confirmar queda UN gasto con el total exacto, la fecha de la factura, su proveedor y su folio fiscal", len(eg) == 1 and eg[0]["monto"] == 37600 and eg[0]["fecha"] == "2026-11-21" and eg[0]["proveedor"] == "AGROINSUMOS INVENTADOS SA DE CV" and eg[0].get("tieneComprobanteFiscal") is True and "UREA" in eg[0]["concepto"], eg)
+    caso("y no pierde lo que dice la factura: su IVA, a nombre de quién vino, quién la emitió y cómo se pagó", [eg[0].get(k) for k in ("iva", "aNombreDe", "rfcEmisor", "metodo", "categoria")] == [5186.21, "XAXX010101000", "AAA010101AAA", "transferencia", "insumos"], eg)
     bur, r = mandar_archivo(x, cfdi("factura-otra-vez.xml", U))
     caso("la misma factura mandada otra vez no se propone: dice que ya está registrada", "ya está registrada" in r and bur.get_by_role("button", name="Sí, así fue").count() == 0 and cuenta(x)["egr"] == c0["egr"] + 1, plano(r))
     bur, r = mandar_archivo(x, cfdi("nomina.xml", "B1B2C3D4-0000-4000-8000-BBBBBBBBBBBB", tipo="N"))
@@ -298,6 +305,9 @@ with sync_playwright() as p:
     bur, r = mandar_archivo(x, cfdi("dolares.xml", "D1B2C3D4-0000-4000-8000-DDDDDDDDDDDD", moneda="USD"))
     caso("una factura en dólares no se convierte sola", "está en USD" in r and bur.get_by_role("button", name="Sí, así fue").count() == 0, plano(r))
     bur, r = mandar_archivo(x, cfdi("prefactura.xml", "", timbre=False))
+    bur2, _ = mandar_archivo(x, cfdi("a-credito.xml", "E1B2C3D4-0000-4000-8000-EEEEEEEEEEEE", credito=True)); t = bur2.inner_text(); bur2.get_by_role("button", name="Sí, así fue").click(); x.wait_for_timeout(900); c0["egr"] += 1
+    f = x.evaluate("() => (window.__agroDatos.egresos || []).filter(e => e.uuid === 'E1B2C3D4-0000-4000-8000-EEEEEEEEEEEE')"); x.evaluate("p => window.__agroIr(p)", "deudas"); x.wait_for_timeout(900); d = x.locator("body").inner_text()
+    caso("una factura a crédito queda como fiada, lo dice, y Deudas pide capturar lo que se debe", "Viene a crédito" in t and len(f) == 1 and f[0]["metodo"] == "credito" and "falta decir a quién se le debe" in d and "UREA" in d, [plano(t)[-420:], f, plano(d)[:700]])
     caso("un XML sin timbre no se toma como factura", "no trae folio fiscal" in r and bur.get_by_role("button", name="Sí, así fue").count() == 0, plano(r))
     (D / "factura.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")
     bur, r = mandar_archivo(x, str(D / "factura.pdf"))

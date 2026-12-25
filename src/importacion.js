@@ -36,8 +36,8 @@
 //   7. LO PERSONAL SE CUIDA: de un recibo de nómina no se guardan CURP, NSS
 //      ni cuentas; el RFC de una persona se guarda enmascarado.
 // ════════════════════════════════════════════════════════════════════════
-import { categoriaDe } from "./categoriasDeDinero.js";
-import { normalizar, aNumero, aFecha } from "./lectura.js";
+import { categoriaDe, categoriaDeRenglones } from "./categoriasDeDinero.js";
+import { normalizar, aNumero, aFecha, LA_EMITIO_EL_RANCHO } from "./lectura.js";
 import { sumarDinero, sumarDias, fmt, diaCorto, fechaDicha, periodoCorto, enPlural } from "./calculos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { catalogoDeClaves, normalizarClave, formaDe, partirClaves, relacionDeRenglon, clavesPorPreguntar, CLASE_REFERENCIA, canonica } from "./claves.js";
@@ -160,8 +160,30 @@ export function resumenCfdi(c, clase = null) {
 // al proveedor: con su IVA y ya sin lo retenido (eso se le paga al SAT, y cuenta cuando se le paga). Cuánto fue de cada cosa queda anotado.
 export function gastoDeFactura(c) {
   const todos = (c.conceptos || []).map(x => x.concepto).filter(Boolean), concepto = todos.length ? todos.slice(0, 3).join(" · ").slice(0, 120) : c.concepto || "", folio = [c.serie, c.folio].filter(Boolean).join("-");
-  return { fecha: c.fecha, concepto: concepto || `Factura de ${c.emisor.nombre}`, proveedor: c.emisor.nombre, monto: c.total, categoria: categoriaDe(todos.length ? todos.join(" ") : concepto), uuid: c.uuid, rfcEmisor: c.emisor.rfc, aNombreDe: c.receptor.rfc, tieneComprobanteFiscal: true,
+  return { fecha: c.fecha, concepto: concepto || `Factura de ${c.emisor.nombre}`, proveedor: c.emisor.nombre, monto: c.total, categoria: categoriaDeRenglones(todos.length ? todos : concepto.split(" · ")), uuid: c.uuid, rfcEmisor: c.emisor.rfc, aNombreDe: c.receptor.rfc, tieneComprobanteFiscal: true,
     metodo: c.formaPago === "01" ? "efectivo" : c.formaPago === "02" ? "cheque" : "transferencia", ...(folio ? { folio } : {}), ...(c.iva ? { iva: c.iva } : {}), ...(c.ieps ? { ieps: c.ieps } : {}), ...(c.retenido ? { retenido: c.retenido } : {}), ...(todos.length ? { renglones: c.conceptos.slice(0, 40) } : {}) };
+}
+
+// EL XML ENTRA POR TRES PUERTAS (Importar documentos, Papeles y Mensajes) Y ES LA MISMA FACTURA (25 dic; `src/facturaPorTresPuertas.test.js`): el mismo lector, el mismo gasto y las mismas
+// razones para no proponer uno. Papeles tenía su propio lector: no leía el IVA ni a nombre de quién venía, y una nota de crédito salía como gasto.
+export function porQueNoEsCompra(c, mios = []) {
+  if (c.tipo === "nomina") return "Es un recibo de nómina timbrado. No crea ningún pago: los pagos se registran en Pagos al personal.";
+  if (c.tipo === "pago") return "Es un complemento de pago, no una compra nueva.";
+  if (c.tipo === "egreso") return "Es una nota de crédito (devuelve o descuenta), no un gasto nuevo.";
+  if (c.tipo !== "ingreso") return "Es un comprobante fiscal que no es una factura de compra.";
+  if (c.emisor?.rfc && mios.includes(c.emisor.rfc)) return LA_EMITIO_EL_RANCHO;
+  if (!c.uuid) return "Ese XML no trae folio fiscal (timbre): puede ser una prefactura.";
+  if (c.moneda && c.moneda !== "MXN") return `Esa factura está en ${c.moneda}, no en pesos: el importe no se convierte solo. Captúrala en Finanzas con el tipo de cambio.`;
+  return "";
+}
+// A crédito (el SAT le dice PPD): cuando se hizo no se había pagado, y queda como fiada. «Por definir» sin decir que sea a crédito: no se supone.
+const comoSePago = (c) => (c.metodoPago === "PPD" ? "credito" : c.formaPago === "99" ? "" : gastoDeFactura(c).metodo);
+export function lecturaDeCfdi(textoXml) {
+  const c = leerCfdi(textoXml); if (!c.ok) return { ok: false, dice: c.dice };
+  const { renglones: _aparte, ...gasto } = gastoDeFactura(c);
+  return { ok: true, fuente: "xml", tipo: "factura",   // no costó nada
+    campos: { emisor: c.emisor.nombre || null, rfc: c.emisor.rfc || null, uuid: c.uuid, fecha: c.fecha, folio: c.folio || null, subtotal: c.subtotal, ...(c.iva ? { iva: c.iva } : {}), total: c.total, moneda: c.moneda || null },
+    renglones: c.conceptos.map(x => ({ concepto: x.concepto, cantidad: x.cantidad, unidad: x.unidad || null, importe: x.importe })), noSeLeyo: [], avisos: [], fiscal: { tipo: c.tipo, noEsCompra: porQueNoEsCompra(c), gasto: { ...gasto, metodo: comoSePago(c) } } };
 }
 
 /* ════════════ 3 · LAS HOJAS: QUÉ COLUMNA ES QUÉ ════════════ */

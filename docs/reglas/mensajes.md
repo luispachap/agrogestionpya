@@ -32,6 +32,12 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   - **A nadie se le pone lo que no se dijo**: la parcela se quita antes de buscar gente («en Don José 2» le ponía el trabajo a otro que también es Don).
   - **Lo que todavía no se registra hablando se dice, con su botón** (`POR_CONECTAR`, con su condición `si`): quién faltó, permisos y horarios (El día, abierta en ese día), abonos, deudas, dinero que entra o que se
     mueve, riego, ventas y salidas, almacén, siembras, lo empacado, altas y sueldos, la máquina que ya quedó y lo que hay por hacer. Antes se quedaba callado como nota y parecía registrado.
+- **LO QUE SE CONFIRMA TIENE QUE CONTAR (25 dic; `src/loContadoCuenta.test.js` sigue el camino completo: contarlo, confirmarlo y ver que llegue a su cuenta).** Un trabajo contado se guardaba a nombre de
+  quien lo confirmó, y lo de un administrador no cuenta ni para el costo ni para el pago: decía «quedó en Actividades» y no le contaba a nadie. Va con la forma de «Registrar actividad»: `registradoPor` es quien
+  TRABAJÓ y `registradoEnNombrePor`, quien lo capturó. Una cosecha entra a la de SU parcela (`cosechaAnotada`, la misma para todas las puertas), con su día, su siembra y su identificador; antes quedaba en un
+  registro aparte donde 40 cajas eran 40 kilos y se perdía al sincronizar. Lo cosechado en otra unidad no se suma: se dice aparte (`enOtraUnidad`). **Una operación nueva que se pueda decir lleva su prueba ahí.**
+  El identificador de lo que se guarda sale de la propuesta (`idDeLoDicho`): lo mismo confirmado en dos teléfonos sin señal es un registro, no dos. Lo que se pagó de la caja chica baja de la caja, y
+  «fiado», «en efectivo» o «por transferencia» se entienden en la misma frase.
 - **Lo dicho se guarda con la forma que lee su pantalla**: incidencia = `desc`, `tipo`, `prioridad`, `trabajadorId`;
   solicitud de compra = `notas`, `items: []`, `creadaPor`. (Se guardaba `descripcion` y el inicio tronaba.)
 - **`src/mensajeria.js`: MENSAJERÍA INSTITUCIONAL (Luis, 21 nov; `docs/MENSAJERIA.md`).** No es otro chat: es la
@@ -90,7 +96,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   contesta en corto y se entiende DENTRO de la propuesta pendiente («20 pesos el kilo» × lo que se dijo que se
   compró; sin cantidad se pregunta; «tres kilos» no son tres pesos). La frase original no cambia; cada aclaración
   queda en `aclaraciones` (quién, cuándo, qué se entendió, también la que no se entendió) y viaja en `origen`.
-  `pagadoCon` se anota y NO mueve ninguna caja. Un préstamo dicho es `prestamo_solicitud` (no deuda).
+  Con qué se pagó se lee en la misma frase o en la aclaración y queda como `metodo`; «de la caja chica» sale de la caja con su gasto ligado (`egresoDeCaja`), una sola vez. Un préstamo dicho es `prestamo_solicitud` (no deuda).
   **`requiereSesion`**: lo que mueve dinero o toca a una persona no lo confirma quien sólo se identificó por
   teléfono (`via: "telefono"`), ni siendo administrador.
 - **`src/whatsapp.js` + `supabase/functions/whatsapp-entrada/` + `supabase/pendientes/whatsapp-entrada.sql`: WhatsApp PREPARADO
@@ -182,7 +188,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   "archivo"`): sale la propuesta del gasto con total, proveedor, fecha y folio, y al confirmar queda el gasto con
   `uuid` y `tieneComprobanteFiscal` (`confirmarDelChat`). El mismo folio fiscal ya capturado NO se propone otra vez;
   nómina, complemento de pago, nota de crédito, venta emitida por un titular, sin timbre o en otra moneda: se dice qué
-  es y no se propone gasto. **De un PDF no se saca el total** (se pide el XML). Recorrido: `dicho_navegador` (75).
+  es y no se propone gasto. **De un PDF no se saca el total** (se pide el XML). Recorrido: `dicho_navegador`. Lo que se guarda es
+  lo mismo que por Importar documentos y por Papeles: ver «EL XML DE UNA FACTURA ENTRA POR TRES PUERTAS» en `importar.md`.
 - **LOS MODELOS PIENSAN ANTES DE CONTESTAR (22 dic; `docs/IA-COSTOS.md`).** Haiku 5.5 y Sonnet 5.6 gastan en pensar del
   MISMO límite que en contestar: con un `maxSalida` justo la respuesta sale cortada. Cada función dice cuánto piensa
   (`ESFUERZO`) y lleva lugar de sobra; si sale cortada se DICE. El precio y el modelo viven en la función y en su espejo de

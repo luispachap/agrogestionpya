@@ -4311,6 +4311,87 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Es una solicitud de préstamo de hoy, con su importe y su persona, y un botón para autorizarla. Para cuándo se paga no es de cuándo fue. Lo que falta en la lista de actividades se manda a Organización."
+  },
+  {
+   "n": 386,
+   "modulo": "Mensajes",
+   "que": "Un trabajo contado al asistente y confirmado por la administración no le contaba a nadie: ni en el pago de quien trabajó ni en el costo de la parcela",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se guardaba a nombre de quien lo confirmó, y lo de un administrador no cuenta. Ahora va a nombre de quien trabajó y dice quién lo capturó. En la operación real nadie había confirmado uno: no hay nada que corregir."
+  },
+  {
+   "n": 387,
+   "modulo": "Mensajes",
+   "que": "Lo cosechado que se contaba quedaba en un registro aparte, sin su fecha: 40 cajas se leían como 40 kilos y se perdía al sincronizar",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Entra a la cosecha de su parcela, con su día y su unidad, igual que si se capturara en Cosechas."
+  },
+  {
+   "n": 388,
+   "modulo": "Cosechas",
+   "que": "Una parcela con cosecha anotada en cajas y en kilos sumaba las dos cifras como si fueran lo mismo",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cada unidad por su lado: lo que está en otra se dice aparte. Toneladas y kilos sí se juntan, convertidos."
+  },
+  {
+   "n": 389,
+   "modulo": "Mensajes",
+   "que": "Cómo se pagó, dicho en la misma frase, no se entendía, y lo pagado de la caja chica no bajaba de la caja",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "«500 de gasolina de la caja chica» deja el gasto y su salida de la caja; «fiado», «en efectivo» y «por transferencia» quedan en el gasto."
+  },
+  {
+   "n": 390,
+   "modulo": "Mensajes",
+   "que": "Lo mismo confirmado en dos teléfonos sin señal quedaba registrado dos veces",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El identificador sale de la propuesta: es un registro, no dos."
+  },
+  {
+   "n": 391,
+   "modulo": "Papeles",
+   "que": "Una nota de crédito, un recibo de nómina o una factura que emitió el rancho se volvían un gasto",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Papeles lee ahora qué clase de comprobante es, igual que la importación y Mensajes: dice qué es y no propone gasto."
+  },
+  {
+   "n": 392,
+   "modulo": "Papeles",
+   "que": "La misma factura costaba distinto según por dónde entrara: por Papeles y por Mensajes perdía su IVA, a nombre de quién venía y de qué era",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Las tres puertas usan el mismo lector y arman el mismo gasto."
+  },
+  {
+   "n": 393,
+   "modulo": "Papeles",
+   "que": "Una factura a crédito quedaba como pagada por Papeles y por Mensajes, y Deudas no la pedía",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Queda como fiada, se dice, y Deudas pide capturar lo que se debe."
+  },
+  {
+   "n": 394,
+   "modulo": "Importar documentos",
+   "que": "La urea con su flete en la misma factura quedaba como transporte y nadie preguntaba si entró al almacén",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Con material en la factura, o con algo que no se reconoce junto a su flete, queda por clasificar."
   }
  ],
  "no_se_pudo": [

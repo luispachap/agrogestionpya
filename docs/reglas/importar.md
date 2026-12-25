@@ -329,6 +329,11 @@ se rompe y el estado no entra. La aritmética atrapa lo que el ojo no.
 - Lo que decide si un PDF es legible **no es cuántos renglones trae** sino si se
   encuentran las columnas: un estado de un mes flojo trae cinco movimientos y es
   perfectamente bueno.
+- **EL XML DE UNA FACTURA ENTRA POR TRES PUERTAS Y ES LA MISMA FACTURA (25 dic; `src/facturaPorTresPuertas.test.js`).** Importar documentos, Papeles y Mensajes usan UN lector
+  (`leerCfdi`, por `lecturaDeCfdi`), UN gasto (`gastoDeFactura`, `loQueDiceLaFactura`) y las mismas razones para no proponer uno (`porQueNoEsCompra`). Papeles tenía el suyo: no leía el IVA ni a nombre de
+  quién venía —con el IVA que se recupera, la misma factura costaba distinto según por dónde entrara—, y una nota de crédito o un recibo de nómina salían como gasto. Reglas: lo que la persona corrige a mano
+  manda; la que viene a crédito (PPD) queda como fiada y Deudas pide capturar lo que se debe; con material, o con algo que no se reconoce junto a su flete, queda por clasificar (`categoriaDeRenglones`: el
+  flete no dice qué se compró); y si algo del papel entra al almacén, el gasto deja de ser de otra cosa (`alCargarAlAlmacen`), porque contaría al comprarlo y otra vez al usarlo.
 - **¿DÓNDE TRABAJARON? (`src/trabajoDeRaya.js`, `partes/dondeTrabajaron.jsx`; Luis, 24 dic: «¿qué es lo que dice cuadrilla?»).** Lo pagado
   en la raya que la hoja no dice qué se hizo ni en dónde: una cuadrilla («CUADRILLA 9X350»: cuántos y a cuánto; «158X35»: piezas), quien
   cobró sin sus días escritos, un día sin lugar. Contaba en el costo del rancho y no llegaba a ningún cultivo. Una persona lo dice
