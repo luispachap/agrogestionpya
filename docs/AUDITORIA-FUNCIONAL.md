@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (349: 349 corregidos, 19 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (351: 351 corregidos, 21 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -458,6 +458,8 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 347 | Mensajes | El asistente no sabía cuánta gente hubo un día ni qué cultivo dejó más, y a unas vacaciones que pagó la raya les decía trabajos | P3 | Corregido **sin publicar**: `loQueDejoCada` (deQueSePregunta.js) dice ciclo por ciclo y qué no se sabe. Lo que se le debe a alguien dice si se paga con cosecha. |
 | 348 | Mensajes | «¿Cuánto dio la bodega en noviembre?» contestaba los kilos de la báscula, y «¿cuánto le hemos prestado a la bodega?», lo prestado al personal | P2 | Corregido **sin publicar**: Es el dinero entre la bodega y el rancho, el mismo del flujo (`entreLaBodegaYElRancho`, consultas.js). |
 | 349 | Mensajes | «¿Qué falta por regar?» enseñaba primero las parcelas vacías y el ajo no salía; y no sabía cuánto cuesta el deshierbe, qué se ha hecho en una parcela ni cuántos andan en ella | P3 | Corregido **sin publicar**: El riego empieza por lo que tiene algo sembrado. Lo hecho en una parcela, sin fechas, es lo de su último ciclo (`loHechoAhi`). |
+| 350 | Mensajes | «¿Cuánto fue de raya en noviembre?» contestaba quién vino y quién no: se leía «cuánto» como «cuántos» | P2 | Corregido **sin publicar**: Es lo pagado a la gente en esas fechas. |
+| 351 | Mensajes | Lo gastado en el tractor o en la suburban no traía los días de reparación que dice la raya, y «¿cuánto vamos a pagar de aguinaldo?» no se entendía | P3 | Corregido **sin publicar**: De qué máquina fue sale de lo escrito en la raya (`maquinaDeTexto`), igual que en Maquinaria y vehículos. |
 
 ## Lo que no se pudo ejecutar y por qué
 

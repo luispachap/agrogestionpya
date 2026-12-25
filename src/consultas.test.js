@@ -920,3 +920,16 @@ test("lo_que_falta_por_regar_empieza_por_lo_que_esta_sembrado", () => {
   const t = pregunta("¿Qué falta por regar?", { ...RANCHO, parcelas: [...RANCHO.parcelas, { id: "p9", nombre: "Vacía", hectareas: 1 }], actividades: [{ id: "r1", fecha: "2026-01-07", parcelaId: "p9", tipo: "Riego", costoMO: 1, costoTotal: 1 }, { id: "r2", fecha: "2026-06-01", parcelaId: "p53", tipo: "Riego", costoMO: 1, costoTotal: 1 }, { id: "r3", fecha: "2026-12-03", parcelaId: "p4", tipo: "Riego", costoMO: 1, costoTotal: 1 }] }).texto;
   assert.match(t, /^Último riego registrado de lo que hoy tiene algo sembrado:\n· Rancho 4: el jueves 3 de diciembre \(hace 6 días\)/); assert.match(t, /Otras 2 parcelas no tienen nada sembrado\./); assert.doesNotMatch(t, /Vacía/);
 });
+
+// 25 dic: «¿cuánto fue de raya en noviembre?» contestaba quién vino y quién no: «cuánto» no es «cuántos».
+test("cuanto_no_es_cuantos", () => {
+  for (const f of ["¿Cuánto fue de raya en noviembre?", "¿Cuánto fue la raya la semana pasada?", "¿Cuánto fue de nómina en noviembre?"]) assert.equal(entenderPregunta(f)?.consulta, "pagado", f);
+  for (const f of ["¿Cuánto hay en la caja chica?", "¿Cuánto fue de luz en noviembre?", "¿Cuánto hay en el banco?"]) assert.notEqual(entenderPregunta(f)?.consulta, "hoy", f);
+  for (const f of ["¿Cuántos fueron a Rancho 4 en noviembre?", "¿Cuántos anduvieron el lunes en la bodega?", "¿Cuánta gente anduvo ayer en Rancho 4?", "¿Cuántos andan en Rancho 4?"]) assert.equal(entenderPregunta(f)?.consulta, "hoy", f);
+});
+test("cuanto_vamos_a_pagar_de_aguinaldo_es_del_aguinaldo", () => { for (const f of ["¿Cuánto vamos a pagar de aguinaldo?", "¿Cuánto hay que dar de aguinaldo?", "¿Cuánto va a ser de aguinaldo?"]) assert.equal(entenderPregunta(f)?.consulta, "aguinaldo", f); assert.equal(entenderPregunta("¿Cuánto dimos de aguinaldo?")?.consulta, "pagado"); });
+test("lo_gastado_en_el_tractor_trae_los_dias_que_se_reparo", () => {
+  const rep = (id, escrito, costoMO) => ({ id, fecha: "2026-12-05", tipo: "Arreglar maquinaria", esBodega: true, cultivoBodega: "__general__", trabajadorNombre: "PERSONA UNO", costoMO, costoTotal: costoMO, _deRaya: { escrito, general: { que: "mantenimiento" } } }), data = { ...RANCHO, actividadesContables: [...RANCHO.actividades, rep("m1", "GO1 TRAC ALTO", 600), rep("m2", "GO1 SUBURBAN", 90)] };
+  const t = pregunta("¿Cuánto se ha gastado en el tractor este mes?", data, { costoDe: (per) => costoDe(data, per) }).texto; assert.match(t, /Trabajos de «tractor»: \$600 en 1 registro/); assert.doesNotMatch(t, /\$690|\$90/);
+  assert.match(pregunta("¿Cuánto se ha gastado en la suburban este mes?", data, { costoDe: (per) => costoDe(data, per) }).texto, /Trabajos de «suburban»: \$90 en 1 registro/);
+});

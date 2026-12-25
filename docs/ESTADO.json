@@ -3987,6 +3987,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "El riego empieza por lo que tiene algo sembrado. Lo hecho en una parcela, sin fechas, es lo de su último ciclo (`loHechoAhi`)."
+  },
+  {
+   "n": 350,
+   "modulo": "Mensajes",
+   "que": "«¿Cuánto fue de raya en noviembre?» contestaba quién vino y quién no: se leía «cuánto» como «cuántos»",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es lo pagado a la gente en esas fechas."
+  },
+  {
+   "n": 351,
+   "modulo": "Mensajes",
+   "que": "Lo gastado en el tractor o en la suburban no traía los días de reparación que dice la raya, y «¿cuánto vamos a pagar de aguinaldo?» no se entendía",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "De qué máquina fue sale de lo escrito en la raya (`maquinaDeTexto`), igual que en Maquinaria y vehículos."
   }
  ],
  "no_se_pudo": [

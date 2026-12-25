@@ -378,7 +378,7 @@ function quienesEnVariosDias(p, { data, hoy, ahora }) {
 }
 // QUIÉN ANDUVO EN UNA PARCELA, O EN LA BODEGA, varios días (25 dic: contestaba la semana de todos). Los que hicieron lo mismo los mismos días, en un renglón. `null` si no
 // se dijo de dónde.
-const ANDUVO = /\b(quien(es)?|cuant[oa]s?( gente| personas| trabajadores)?) (se |han? )?(anduvo|anduvieron|andado|andan?|estuvo|estuvieron|estado|trabajo|trabajaron|trabajado|fue|fueron|ido|hubo)\b.* en \w/;
+const ANDUVO = /\b(quien(es)?|cuant[oa]s|cuant[oa]s? (gente|personas|trabajadores)) (se |han? )?(anduvo|anduvieron|andado|andan?|estuvo|estuvieron|estado|trabajo|trabajaron|trabajado|fue|fueron|ido|hubo)\b.* en \w/;
 function quienesEnLugar(p, { frase, data, hoy }) {
   const dicha = deQueHabla(frase, data), enBodega = !dicha.parcela && /\bbodega\b/.test(normalP(frase)); if (dicha.varias) return CUAL(dicha); if (!dicha.parcela && !enBodega) return null;
   const lugar = enBodega ? "la bodega" : dicha.parcela.nombre, d = `${Dice(p).replace(/,$/, "")}, en ${lugar}`, parcela = (id) => (data.parcelas || []).find(x => x.id === id)?.nombre, fichas = new Map([...(data.trabajadores || []), ...(data.encargados || [])].map(t => [t.id, t.nombre])), por = new Map(), iguales = new Map();
@@ -395,7 +395,7 @@ function quienesEnLugar(p, { frase, data, hoy }) {
 // Lo que se pregunta como de ahorita, sin decir el día, es de hoy: «¿quién anda en la bodega?», «¿quién no vino?» (25 dic). Se le pone el día y se contesta igual.
 function deAhorita(n) {
   if (DE_VARIOS_DIAS.test(n) || DE_UN_DIA.test(n)) return "";
-  const m = n.match(/\b(?:quien(?:es)?|cuant[oa]s?(?: personas| gente| trabajadores)?) (?:andan?|estan?|hay)( trabajando)?( ahorita| ahora)?( en (?!vacacion|incapacidad|permiso|su casa)\w.*)?$/); if (m && (m[1] || m[3])) return m[3] ? `quien anduvo hoy${m[3].replace(/ (ahorita|ahora)$/, "")}` : "quien vino hoy";
+  const m = n.match(/\b(?:quien(?:es)?|cuant[oa]s|cuant[oa]s? (?:personas|gente|trabajadores)) (?:andan?|estan?|hay)( trabajando)?( ahorita| ahora)?( en (?!vacacion|incapacidad|permiso|su casa)\w.*)?$/); if (m && (m[1] || m[3])) return m[3] ? `quien anduvo hoy${m[3].replace(/ (ahorita|ahora)$/, "")}` : "quien vino hoy";
   return /\bquien(es)? (no )?(vino|vinieron|falto|faltaron|llego|llegaron)( a trabajar)?$/.test(n) ? `${n} hoy` : "";
 }
 C.hoy = {
@@ -457,7 +457,7 @@ const comoVaElAguinaldo = (h) => {
 C.aguinaldo = {
   nombre: "El aguinaldo de la gente", pantallas: ["nomina"], irA: "nomina", ejemplo: "¿Cuánto falta de aguinaldo?",
   nombra: /^aguinaldos?\b/,
-  entiende: (n) => /\baguinaldos?\b/.test(n) && /\b(faltan?|debe[ns]?|debemos|tocan?|es|son|sera|ya|quien(es)?|pendientes?)\b/.test(n) && !/\b(gast\w*|cost\w*|gener\w*)\b/.test(n),
+  entiende: (n) => /\baguinaldos?\b/.test(n) && /\b(faltan?|debe[ns]?|debemos|tocan?|es|son|sera|ser|ya|quien(es)?|pendientes?|(vamos|van|voy|va) a|ha[y] que|tenemos que)\b/.test(n) && !/\b(gast\w*|cost\w*|gener\w*)\b/.test(n),
   responde: ({ frase, aguinaldo }) => {
     const h = aguinaldo?.(), donde = "Se dice y se paga en Pagos al personal → Prestaciones."; if (!h?.filas?.length) return { sinDatos: true, texto: "El aguinaldo de cada quien se dice y se paga en Pagos al personal → Prestaciones, de noviembre a febrero." };
     const quien = aQuien(frase, h.filas.map(f => f.nombre)), f = quien && h.filas.find(x => x.nombre === quien);

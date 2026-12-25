@@ -7,6 +7,7 @@
 // Lo de todo el rancho sólo se contesta cuando se pregunta por todo. Y de las fechas que se dijeron: un día, del 1 al 15, de enero a marzo, desde octubre,
 // los últimos tres meses. Puro: no guarda nada.
 import { nombreDeGasto } from "./cierreMes.js";
+import { maquinaDeTexto } from "./equipos.js";
 import { fmt, fmtN, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, delRancho, periodoCorto, Alza, cuantos, juntar } from "./calculos.js";
 import { ultimosDias, ultimosMeses } from "./periodos.js";
 import { porCiclo, cuentasDe, analisisDe, vendidoSinCultivo } from "./porCiclo.js";
@@ -260,7 +261,7 @@ function seBusca(h) {
 }
 export function loQueLaDice(que, h, p, data, menos = []) {
   const busca = seBusca(h), suya = suelto(h, p, data);
-  return { t: que === "gasto" ? porCiclo(data).renglones.filter(x => x.tipo === "costo" && x.fuente && esDe(h, p)(x) && !menos.includes(x) && busca.test(normalP(x.actividad))) : [],
+  return { t: que === "gasto" ? porCiclo(data).renglones.filter(x => x.tipo === "costo" && x.fuente && esDe(h, p)(x) && !menos.includes(x) && busca.test(normalP(`${x.actividad} ${maquinaDeTexto(x.escrito) || x.maquina || ""}`))) : [],
     g: vivos(delRancho(que === "gasto" ? gastadoDe(data) : vendidoDe(data))).filter(x => suya(x) && busca.test(normalP([x.concepto, x.categoria, x.proveedor, x.cliente, x.metodo, x.notas || x.nota].filter(Boolean).join(" ").replace(/_/g, " ")))) };
 }
 // Las líneas de una cosa en unas fechas: [{ dice, monto }].
