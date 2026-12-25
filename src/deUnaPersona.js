@@ -10,7 +10,7 @@ import { lugarDeActividad } from "./acomodoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
 
 const LE_TOCA = /\bcuanto (le |se le )(toca|tocan|corresponde|falta)\b|\bcuanto (gano|ha ganado|lleva ganado|va ganando)\b/, SU_SUELDO = /\bsueldo de\b|\bcuanto (gana|cobra)\b/;
-const QUE_HIZO = /\b(que|en que|donde) (hizo|ha hecho|anduvo|anda|estuvo|trabajo|ha trabajado|andaba)\b|\bcuanto (trabajo|ha trabajado)\b|\bcuant[oa]s dias (trabajo|ha trabajado|lleva|vino|falto|ha faltado|ha venido)\b/, SI_VINO = /^(y )?(ya |si )?(vino|falto|trabajo|checo|llego)\b/;
+const QUE_HIZO = /\b(que|en que|donde) (hizo|ha hecho|anduvo|anda|estuvo|trabajo|ha trabajado|andaba)\b|\bcuanto (trabajo|ha trabajado)\b|\bcuant[oa]s dias (trabajo|ha trabajado|lleva|vino|falto|ha faltado|ha venido)\b/, SI_VINO = /^(y )?(ya |si )?(?!(quien|quienes|cuant\w+|que|en|cuando|donde|como|a)\b)(\w+ ){0,3}(vino|falto|trabajo|checo|llego)\b/;
 export const deDinero = (n) => LE_TOCA.test(n) || SU_SUELDO.test(n);   // esto sólo a quien ve los pagos
 export const sobreUno = (n) => deDinero(n) || QUE_HIZO.test(n) || SI_VINO.test(n);
 
@@ -52,7 +52,7 @@ export function loDeUnaPersona(frase, { data, hoy, ahora }) {
   const dudas = [c.faltanMarcas.length ? `· En la tabla, sin entrada ni salida: ${cuales(c.faltanMarcas)}. Todavía no ${c.faltanMarcas.length === 1 ? "le cuenta" : "le cuentan"}.` : "", c.sinExplicar.length && !(c.restoDeLaHoja > 0) ? `· Sin ningún registro: ${cuales(c.sinExplicar)}. No se sabe si vino.` : "", nadieDice];
 
   if (unDia && !LE_TOCA.test(n)) {
-    const en = (x) => `${x.tipo}${x.donde === "Sin parcela" ? "" : ` (${x.donde})`}`, d = c.sem.dias.find(x => x.fecha === p.desde), siNo = SI_VINO.test(n), falto = /^(y )?(ya |si )?falto\b/.test(n), con = (vino, texto) => ({ texto: siNo ? `${vino !== falto ? "Sí" : "No"}: ${texto}` : Alza(texto) });
+    const en = (x) => `${x.tipo}${x.donde === "Sin parcela" ? "" : ` (${x.donde})`}`, d = c.sem.dias.find(x => x.fecha === p.desde), siNo = SI_VINO.test(n), falto = /\bfalto\b/.test(n), con = (vino, texto) => ({ texto: siNo ? `${vino !== falto ? "Sí" : "No"}: ${texto}` : Alza(texto) });
     if (hechos.length) return con(true, `${p.dice}, ${nombre} trabajó en ${juntar([...new Set(hechos.map(en))])}.`);
     if (d?.estado.startsWith("ausencia")) return con(false, `${p.dice}, ${nombre} tiene ${(CLASES_AUSENCIA[d.clase]?.nombre || "una ausencia").toLowerCase()}.`);
     if (d?.estado === "trabajo" || d?.estado === "calendario") return con(true, `${p.dice}, ${nombre} tiene su día contado${d.estado === "calendario" ? " por su calendario" : ""}, sin decir en qué trabajó.`);
