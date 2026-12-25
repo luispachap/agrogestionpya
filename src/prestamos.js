@@ -92,7 +92,7 @@ function entregaDe(p, { permitido, monto, medio, recibe = "", comprobante = null
   { const no = negado(quien, permitido, "La entrega de un préstamo la registra un administrador."); if (no) return { ok: false, dice: no }; }
   if (!p || !p.autorizacion) return { ok: false, dice: "Ese préstamo no está autorizado: no se entrega dinero de algo que nadie autorizó." };
   if (!(m > 0)) return { ok: false, dice: "Falta cuánto se entregó." };
-  if (m > p.porEntregar + 0.004) return { ok: false, dice: `Se autorizaron ${p.autorizado} y ya se entregaron ${p.entregado}: quedan ${p.porEntregar} por entregar. Para dar más hace falta otra autorización.` };
+  if (m > p.porEntregar + 0.004) return { ok: false, dice: `Se autorizaron ${fmt(p.autorizado)} y ya se entregaron ${fmt(p.entregado)}: quedan ${fmt(p.porEntregar)} por entregar. Para dar más hace falta otra autorización.` };
   if (!limpio(medio)) return { ok: false, dice: "Falta por qué medio se entregó." };
   const avisos = comprobante ? [] : ["Quedó sin comprobante de la entrega."];
   return { ok: true, avisos, evento: nuevoEvento({ tipo: T_ENTREGA, cuando, fecha, quien, azar, origen: p.id, relacion: "entrega",

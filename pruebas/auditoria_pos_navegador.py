@@ -586,7 +586,7 @@ with sync_playwright() as p:
     caso("y NO se creó un gasto aparte: es el mismo hecho", len(de_tipo("bod_gasto")) == caja_antes)
     Bo3.get_by_label("Recibo de pago").get_by_role("button", name="Cerrar").click()
     pestana(Bo3, "Gastos"); Bo3.wait_for_timeout(400); tg = plano(cuerpo(Bo3))
-    caso("en Gastos salen solos el adelanto y el pago, como Nómina", "Adelanto a ANA INVENTADA: PARA LA LUZ" in tg and "ANA INVENTADA, semana del 2026-12-14" in tg and "sale de la pestaña Nómina" in tg, tg[:900])
+    caso("en Gastos salen solos el adelanto y el pago, como Nómina", "Adelanto a ANA INVENTADA: PARA LA LUZ" in tg and "ANA INVENTADA, semana del 14 dic 2026" in tg and "sale de la pestaña Nómina" in tg, tg[:900])
     pestana(Bo3, "Caja"); Bo3.wait_for_timeout(400)
     caso("y la Caja de hoy cuenta esos $2,500 de efectivo entre lo que salió", "2,500" in cuerpo(Bo3) or "$2,5" in cuerpo(Bo3), plano(cuerpo(Bo3))[:700])
     Ad2.reload(); Ad2.wait_for_selector("#root > *", state="attached"); Ad2.wait_for_timeout(4000); cierra_tutorial(Ad2); ir(Ad2, "pos"); pestana(Ad2, "Nómina"); Ad2.wait_for_timeout(400)

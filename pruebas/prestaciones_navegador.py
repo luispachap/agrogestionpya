@@ -208,7 +208,7 @@ with sync_playwright() as p:
     per = pg.locator(".card", has_text="Días y ratos pagados sin actividad en parcela").inner_text(); prs = pg.locator(".card", has_text="Aguinaldo, vacaciones y prima que se van generando")
     caso("las vacaciones NO entran como día pagado sin actividad (ya se generaron como prestación)", "$765" in per and "$1,130" not in per, plano(per)[:200])
     prs.get_by_role("button", name="Ver de dónde sale cada importe").click(); pg.wait_for_timeout(200)
-    caso("el saldo inicial no aparece en el costo de ninguna parcela", "$2,700" not in prs.inner_text() and "2,700" not in pg.locator(".card", has_text="Días y ratos pagados sin actividad en parcela").inner_text())
+    caso("el saldo inicial no aparece en el costo de ninguna parcela", "$2,700" not in prs.inner_text().replace("ya había $2,700 de antes del corte", "") and "2,700" not in pg.locator(".card", has_text="Días y ratos pagados sin actividad en parcela").inner_text())
     caso("las prestaciones se reparten a la parcela donde trabajó cada quien, con el ajuste identificado", "Repartido a parcelas" in prs.inner_text() and "PARCELA UNO" in prs.inner_text() and "ajuste al determinar" in prs.inner_text() and "÷ 365" in prs.inner_text(), plano(prs.inner_text())[:300])
     ir(pg, "reportes"); abrir_siembra(pg, "PARCELA UNO", "2026-2027")
     dc = pg.locator(".card", has_text="Costo directo y costo completo")

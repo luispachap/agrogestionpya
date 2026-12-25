@@ -36,7 +36,7 @@ with sync_playwright() as p:
     caso("un código que no existe se dice, no abre otra cosa", "AS-C-999 no está" in A.locator("[role=alert]").first.inner_text())
     A.get_by_label("Código de la estiba").fill("as-c-012"); A.get_by_role("button", name="Ver origen").click(); A.wait_for_timeout(600)
     tx = A.locator('[aria-label="De dónde viene"]').inner_text() if A.locator('[aria-label="De dónde viene"]').count() else ""
-    caso("con el código de una caja de calibre sale su origen hasta la parcela, con su ciclo y su variedad", "PARCELA UNO" in tx and "PERLA INVENTADA" in tx and "sembrado el 2025-09-01" in tx and "cosechado el 2026-04-10" in tx, tx)
+    caso("con el código de una caja de calibre sale su origen hasta la parcela, con su ciclo y su variedad", "PARCELA UNO" in tx and "PERLA INVENTADA" in tx and "sembrado el 1 sep 2025" in tx and "cosechado el 10 abr 2026" in tx, tx)
     caso("y lo que se le aplicó en ESE ciclo, con quién lo aplicó (no lo del ciclo pasado)", "FUNGICIDA INVENTADO" in tx and "aplicó ANA INVENTADA" in tx and "DEL CICLO PASADO" not in tx, tx)
     caso("la cadena de estibas sigue ahí", all(c in A.locator("body").inner_text() for c in ("AS-C-012", "AS-L-001", "AS-B-001")))
     A.locator(".top-bar .btn-ghost").first.click(); A.wait_for_timeout(300)

@@ -443,6 +443,8 @@ export const fechaDicha = (f) => {
   const t = f instanceof Date ? f.toISOString() : String(f ?? "");
   return /^\d{4}-\d{2}$/.test(t) ? mesEnPalabras(t) || t : /^\d{4}-\d{2}-\d{2}/.test(t) ? diaCorto(t) || t : t;      // «2026» o «12» no son una fecha: `new Date` les inventaría un día
 };
+// Un texto que trae fechas adentro (lo que contestó la IA: «revisión del 2026-12-08»).
+export const conFechasDichas = (texto) => String(texto ?? "").replace(/(?<![\w-])20\d\d-\d\d-\d\d(?![\w-])/g, fechaDicha);
 // «24 de diciembre de 2026», para un pagaré o una remisión.
 export const fechaCompleta = (f) => { const d = diaDe(f); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${Number(d.slice(8))} de ${NOMBRE_DEL_MES[Number(d.slice(5, 7))]} de ${d.slice(0, 4)}` : String(f ?? ""); };
 export const diaYHora = (cuando) => { const d = diaCorto(cuando); return !d || /^\d{4}-\d{2}-\d{2}$/.test(String(cuando)) ? d : `${d}, ${new Date(cuando).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}`; };

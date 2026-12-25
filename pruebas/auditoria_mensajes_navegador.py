@@ -99,7 +99,7 @@ with sync_playwright() as p:
     caso("se pide leerla como chat, y dice cuántos mensajes leyó y cuántas propuestas quedaron", pedidos == ["conversacion"] and "Se leyeron 2 mensaje(s) de la captura (1 eran foto, audio o sticker): quedaron 1 propuesta(s)" in tx, (pedidos, tx[-700:]))
     m = [x for x in datos(A)["chat"] if x.get("foto") and x["propuestas"]][-1]; pr = m["propuestas"][0]
     caso("la propuesta es el diésel, con quién lo dijo en el grupo y cuándo; el saludo no generó nada", len(m["propuestas"]) == 1 and pr["tipo"] == "gasto" and pr["monto"] == 560 and pr["delGrupo"]["quien"] == "Chuy Rancho" and pr["delGrupo"]["fecha"] == "2026-11-22", m["propuestas"])
-    caso("la propuesta dice quién lo dijo en el grupo y a qué hora", "Lo dijo Chuy Rancho en el grupo el 2026-11-22 a las 18:40" in tx, tx[-700:])
+    caso("la propuesta dice quién lo dijo en el grupo y a qué hora", "Lo dijo Chuy Rancho en el grupo el 22 nov 2026 a las 18:40" in tx, tx[-700:])
     caso("y al mandar la foto, AgroGestión dijo cómo leerla (como papel o como captura de un chat)", "si es una captura de un chat, toca «Es captura de un chat»" in tx, tx[-400:])
     A.get_by_role("button", name="Guardar Gasto de $560").last.click(); A.wait_for_timeout(800)
     e = [x for x in datos(A)["egr"] if x.get("monto") == 560]

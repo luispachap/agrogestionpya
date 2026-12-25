@@ -60,7 +60,7 @@ export function otorgarBono({ permitido, eventos = [], persona, clase, motivo, m
   if (!TRATAMIENTOS_DE_BONO[tratamiento]) return { ok: false, dice: "Falta decir cómo se trata su costo." };
   const antes = bonosDe(eventos).filter(b => b.personaId === persona.id && b.clase === clase && b.desde === desde && b.hasta === hasta), avisos = [];
   if (antes.some(b => b.monto === m)) return { ok: false, dice: `${limpio(persona.nombre)} ya tiene ese mismo bono (${fmt(m)}, ${periodoCorto(desde, hasta)}). Si de verdad son dos, cambia el motivo y el periodo de uno; si fue un error, no hace falta capturarlo otra vez.` };
-  if (antes.length) avisos.push(`Ya tenía otro bono de esa clase en ese mismo periodo (${antes.map(b => b.monto).join(", ")}). Se guarda; revisa que no sea el mismo.`);
+  if (antes.length) avisos.push(`Ya tenía otro bono de esa clase en ese mismo periodo (${antes.map(b => fmt(b.monto)).join(", ")}). Se guarda; revisa que no sea el mismo.`);
   return { ok: true, avisos, evento: nuevoEvento({ tipo: T_BONO, cuando, fecha, quien, azar, datos: { personaId: persona.id, nombre: limpio(persona.nombre), clase, motivo: limpio(motivo), monto: m, desde, hasta, autorizo: limpio(autorizo), tratamiento,
     integra: integraDe(integra), ...(evidencia ? { evidencia } : {}) } }) };
 }

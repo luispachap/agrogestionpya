@@ -8,7 +8,7 @@ import { visitasDe, nuevaMuestra, nuevoDiagnostico, nuevaHipotesis, revisarFoto,
 import { rutaDeRevision, nuevaRutina, idDeRutina, nuevaFicha, fichasDe, fichaEnPalabras, SUELOS, AMBIENTES, GUIA_DE_RUTINA } from "../rutina.js";
 import { expedientesDeLaSemana, textoDelExpediente, nuevaRecomendacion, nuevaRevision, recomendacionesDe, DECISIONES } from "../expediente.js";
 import { fotosParaMandar, pedirOpinion } from "../expedienteRed.js";
-import { diaConNombre, fechaDicha } from "../calculos.js";
+import { diaConNombre, fechaDicha, conFechasDichas } from "../calculos.js";
 
 const ESTADO = { por_visitar: "Falta ir", por_revisar: "Falta el diagnóstico", con_diagnostico: "Con diagnóstico", sin_novedad: "Sin novedad" };
 // Qué foto toca, en orden: lo que la persona tiene que ver para que la foto sirva.
@@ -197,13 +197,13 @@ function Visitas({ data, add, session, onClose }) {
       {recomendaciones.map(r => <div key={r.id} className="card" aria-label={`Recomendaciones para ${parcela(r.parcelaId)}`}>
         <div className="flex-b"><b>{parcela(r.parcelaId)}</b><span className="text-xs text-muted">semana del {diaConNombre(r.semana)}{r.nivel === "superior" ? " · análisis a fondo" : ""}</span></div>
         <div className="text-xs text-muted">Con {r.conQue.revisiones ?? 0} revisi{r.conQue.revisiones === 1 ? "ón" : "ones"}, {r.conQue.fotos ?? 0} foto{r.conQue.fotos === 1 ? "" : "s"}, {r.conQue.aplicaciones ?? 0} aplicaci{r.conQue.aplicaciones === 1 ? "ón" : "ones"} y {r.conQue.riegos ?? 0} riego{r.conQue.riegos === 1 ? "" : "s"}. La pidió {r.pidio}.</div>
-        {r.resumen && <div className="text-sm" style={{ marginTop: 6 }}>{r.resumen}</div>}
+        {r.resumen && <div className="text-sm" style={{ marginTop: 6 }}>{conFechasDichas(r.resumen)}</div>}
         {!r.recomendaciones.length && <div className="text-sm text-muted" style={{ marginTop: 6 }}>No propuso nada para esta semana.</div>}
         {r.recomendaciones.map(x => <div key={x.n} style={{ borderLeft: "3px solid var(--border)", paddingLeft: 8, marginTop: 10 }} aria-label={`Propuesta ${x.n + 1}`}>
-          <div className="text-sm"><b>{x.que}</b></div>
-          <div className="text-xs">Por qué: {x.fundamento || "no dio fundamento."}</div>
-          {x.basadoEn.length > 0 && <div className="text-xs text-muted">Se basa en: {x.basadoEn.join("; ")}.</div>}
-          <div className="text-xs text-muted">Confianza {x.confianza}.{x.falta.length ? ` Le faltó: ${x.falta.join("; ")}.` : ""}</div>
+          <div className="text-sm"><b>{conFechasDichas(x.que)}</b></div>
+          <div className="text-xs">Por qué: {conFechasDichas(x.fundamento || "no dio fundamento.")}</div>
+          {x.basadoEn.length > 0 && <div className="text-xs text-muted">Se basa en: {conFechasDichas(x.basadoEn.join("; "))}.</div>}
+          <div className="text-xs text-muted">Confianza {x.confianza}.{x.falta.length ? ` Le faltó: ${conFechasDichas(x.falta.join("; "))}.` : ""}</div>
           {x.revision && <div className="text-sm" role="status" style={{ marginTop: 4 }}><b>{DECISIONES[x.revision.decision]}</b>{x.revision.dice ? `: ${x.revision.dice}` : ""} <span className="text-xs text-muted">— {x.revision.quien}, {diaConNombre(x.revision.fecha)}</span></div>}
           {editando?.id === r.id && editando.n === x.n ? <div style={{ marginTop: 6 }}>
             <textarea className="inp" rows={3} aria-label={editando.decision === "modificada" ? "Cómo queda" : "Por qué se ignora"} value={otra} onChange={e => setOtra(e.target.value)} placeholder={editando.decision === "modificada" ? "Lo que se va a hacer, en tus palabras" : "Por qué no (opcional)"} />
@@ -214,7 +214,7 @@ function Visitas({ data, add, session, onClose }) {
             <button className="btn btn-outline btn-sm" onClick={() => { setEditando({ id: r.id, n: x.n, decision: "ignorada" }); setOtra(""); }}>Ignorarla</button>
           </div>}
         </div>)}
-        {r.revisar.length > 0 && <div className="text-xs" style={{ marginTop: 10 }}>Para el próximo recorrido pide: {r.revisar.join("; ")}.</div>}
+        {r.revisar.length > 0 && <div className="text-xs" style={{ marginTop: 10 }}>Para el próximo recorrido pide: {conFechasDichas(r.revisar.join("; "))}.</div>}
         {r.avisos.length > 0 && <div className="text-xs text-muted">{r.avisos.join(" ")}</div>}
       </div>)}
     </div>

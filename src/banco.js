@@ -193,13 +193,13 @@ export function validarEstado({ saldoInicial, saldoFinal, movimientos, descartad
   if (renglonMalo) {
     porque = `El renglón ${renglonMalo.i + 1} (${fechaDicha(renglonMalo.fecha)} · ${renglonMalo.concepto || "sin concepto"}) rompe la cadena: con saldo anterior de ${fmt(renglonMalo.saldoAnterior)}, abono ${fmt(renglonMalo.abono)} y cargo ${fmt(renglonMalo.cargo)}, debería quedar en ${fmt(renglonMalo.saldoQueDeberia)}, pero dice ${fmt(renglonMalo.saldoQueDice)}. Este archivo NO entra: pide otro al banco.`;
   } else if (cuadraGlobal === false) {
-    porque = `Los renglones encadenan bien, pero el total no cuadra: ${si} + ${totalAbonos} − ${totalCargos} da ${calculado}, y el estado dice ${sf}. Este archivo NO entra.`;
+    porque = `Los renglones encadenan bien, pero el total no cuadra: ${fmt(si)} + ${fmt(totalAbonos)} − ${fmt(totalCargos)} da ${fmt(calculado)}, y el estado dice ${fmt(sf)}. Este archivo NO entra.`;
   } else if (cuadraGlobal === null) {
     porque = si === null
       ? "No se encontró el saldo inicial, así que no se puede comprobar nada. Sin comprobar, el archivo NO entra."
       : "No se encontró el saldo final, así que no se puede comprobar el total. Sin comprobar, el archivo NO entra.";
   } else {
-    porque = `Cuadra al centavo: ${movs.length} movimientos, ${totalAbonos} de abonos y ${totalCargos} de cargos, de ${si} a ${sf}.`;
+    porque = `Cuadra al centavo: ${movs.length} movimientos, ${fmt(totalAbonos)} de abonos y ${fmt(totalCargos)} de cargos, de ${fmt(si)} a ${fmt(sf)}.`;
   }
 
   return {

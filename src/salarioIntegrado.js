@@ -117,7 +117,7 @@ export function integrar({ cond, diario, n, fecha, persona = null, remuneracione
     const enVentana = (bonos || []).filter(b => b.hasta >= desde && b.hasta <= fecha && Number(b.monto) > 0);
     const mios = enVentana.filter(b => b.integra === undefined || b.integra === true || b.integra === "si");
     const dudosos = enVentana.filter(b => b.integra === "revisar");
-    if (dudosos.length) falta.push(`tiene ${dudosos.length} bono(s) por ${sumarDinero(dudosos.map(b => b.monto))} que nadie ha dicho si cuentan para el salario integrado (${dudosos.map(b => limpio(b.motivo) || "sin motivo").join("; ")}): no se integraron; decídelo en Pagos al personal → Bonos`);
+    if (dudosos.length) falta.push(`tiene ${dudosos.length} bono(s) por ${fmt(sumarDinero(dudosos.map(b => b.monto)))} que nadie ha dicho si cuentan para el salario integrado (${dudosos.map(b => limpio(b.motivo) || "sin motivo").join("; ")}): no se integraron; decídelo en Pagos al personal → Bonos`);
     if (mios.length) {
       const total = sumarDinero(mios.map(b => b.monto)), entre = dias.length || DIAS_VARIABLE;
       pon("variable:bonos", "Incentivos y bonos que integran", total / entre, `${fmt(total)} en ${mios.length} bono(s) ${periodoCorto(desde, fecha)}, entre ${entre} días ${dias.length ? "trabajados" : "(no hay días trabajados registrados: se usó 30)"}`);

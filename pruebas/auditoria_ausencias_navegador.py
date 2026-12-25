@@ -4,7 +4,7 @@ pregunta, no una falta; un permiso autorizado se paga). En cada paso: lo que cor
 lo que sella la base. Con recarga, otro aparato y dos teléfonos decidiendo lo mismo sin señal. Datos inventados.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_ausencias_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas; from fechas import dicha
 import datetime, json, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -129,7 +129,7 @@ with sync_playwright() as p:
     ir(A, "nomina"); A.wait_for_timeout(300); t = plano(tarjeta(A, "BETO INVENTADO").inner_text())
     caso("mientras nadie diga qué pasó, a Beto no le corresponde nada ni se le marca falta", "$400" not in t, t[:200])
     tab(A, "Asistencia"); sin = A.locator(".card", has_text="No vinieron y nadie ha dicho por qué")
-    sin.locator(".mo-act", has_text="BETO INVENTADO").filter(has_text=HOY).get_by_role("button", name="Decir qué pasó").click(); A.wait_for_timeout(300)
+    sin.locator(".mo-act", has_text="BETO INVENTADO").filter(has_text=dicha(HOY)).get_by_role("button", name="Decir qué pasó").click(); A.wait_for_timeout(300)
     A.get_by_label("Qué fue").select_option("permiso"); modal(A).get_by_role("button", name="Guardar").click(); A.wait_for_timeout(300)
     caso("un permiso pide causa y quién lo autorizó", modal(A).get_by_text("Falta decir quién lo autorizó").count() == 1 and len(de(A, "ausencia")) == 0)
     A.get_by_label("Causa").fill("CITA MEDICA INVENTADA"); A.get_by_label("Quién autorizó").fill("DIRECCION INVENTADA"); modal(A).get_by_role("button", name="Guardar").click(); A.wait_for_timeout(1200)

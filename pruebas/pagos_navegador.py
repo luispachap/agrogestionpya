@@ -1,7 +1,7 @@
 """Pagos al personal en navegador real: asistencia con causa, salidas que decide una persona,
 lo que corresponde / entregado / pendiente, cuadrillas (al responsable), temporales y recibos con versiones.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/pagos_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas; from fechas import dicha
 import json, pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -82,7 +82,7 @@ with sync_playwright() as p:
     ir(pg, "nomina"); tab(pg, "Asistencia")
     sin = pg.locator(".card", has_text="No vinieron y nadie ha dicho por qué")
     caso("quien no vino aparece como pregunta, no como falta: Beto lunes a jueves y Ana lunes a miércoles", sin.count() == 1 and sin.inner_text().count("BETO DE PRUEBA") == 4 and sin.inner_text().count("ANA DE PRUEBA") == 3 and len(de(pg, "ausencia")) == 0, sin.inner_text()[:80].replace("\n", " | "))
-    fila = lambda fecha: sin.locator(".mo-act", has_text="BETO DE PRUEBA").filter(has_text=fecha)
+    fila = lambda fecha: sin.locator(".mo-act", has_text="BETO DE PRUEBA").filter(has_text=dicha(fecha))
     fila("2026-11-16").get_by_role("button", name="Decir qué pasó").click()
     pg.get_by_label("Qué fue").select_option("permiso"); modal(pg).get_by_role("button", name="Guardar").click(); pg.wait_for_timeout(200)
     caso("un permiso pide causa y quién lo autorizó", modal(pg).get_by_text("Falta decir quién lo autorizó").count() == 1)

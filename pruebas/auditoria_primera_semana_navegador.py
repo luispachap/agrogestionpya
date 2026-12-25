@@ -9,7 +9,7 @@ desde la pantalla ya abierta) y se comprueba que la app nunca diga que «no vino
 Cuentas, nube de imitación, datos inventados (ni un nombre real de persona ni de parcela).
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_primera_semana_navegador.py          (FOTOS=/ruta para guardar capturas)"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas; from fechas import dicha
 import datetime, os, pathlib, re, sys
 from collections import Counter
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
@@ -275,13 +275,13 @@ with sync_playwright() as p:
     caso("Asistencia trae dos cosas por resolver, las dos de verdad: Ximena el jueves y la salida de Uriel el viernes", A.locator(".tab-pill", has_text="Asistencia").inner_text().strip() == "Asistencia (2)", A.locator(".tab-pill", has_text="Asistencia").inner_text())
     tab(A, "Asistencia")
     caso("junto a «decir qué pasó» está «sí vino: registrar su día», que lleva a la tabla de ese día: si no faltó, no hay que inventarle una ausencia",
-         A.locator(".mo-act", has_text="XIMENA INVENTADA").filter(has_text=JUE).get_by_label("XIMENA INVENTADA sí vino el jueves 10: registrar su día en la tabla").count() == 1, plano(A.locator(".mo-act", has_text="XIMENA INVENTADA").first.inner_text()))
+         A.locator(".mo-act", has_text="XIMENA INVENTADA").filter(has_text=dicha(JUE)).get_by_label("XIMENA INVENTADA sí vino el jueves 10: registrar su día en la tabla").count() == 1, plano(A.locator(".mo-act", has_text="XIMENA INVENTADA").first.inner_text()))
     A.toques = 0
-    toca(A, A.locator(".mo-act", has_text="XIMENA INVENTADA").filter(has_text=JUE).get_by_role("button", name="Decir qué pasó", exact=True), 400)
+    toca(A, A.locator(".mo-act", has_text="XIMENA INVENTADA").filter(has_text=dicha(JUE)).get_by_role("button", name="Decir qué pasó", exact=True), 400)
     escoge(A, A.get_by_label("Qué fue"), value="falta"); toca(A, A.locator(".modal-sheet").get_by_role("button", name="Guardar"), 700)
     au = evs(A, "ausencia", JUE)
     caso(f"decir que Ximena faltó el jueves: {A.toques} toques; queda sin pago, con quién lo dijo", A.toques <= 4 and len(au) == 1 and au[0]["datos"]["trabajadorId"] == "t-22" and au[0]["datos"]["paga"] is False and au[0]["quien"]["nombre"] == "ADMINISTRADOR DE PRUEBA", [A.toques, au[:1]])
-    A.toques = 0; toca(A, A.locator(".mo-act", has_text="URIEL INVENTADA").filter(has_text=VIE).get_by_role("button", name="Decidir"), 400)
+    A.toques = 0; toca(A, A.locator(".mo-act", has_text="URIEL INVENTADA").filter(has_text=dicha(VIE)).get_by_role("button", name="Decidir"), 400)
     escoge(A, A.get_by_label("Qué pasó"), value="autorizada"); A.get_by_label("Por qué se decide así").fill("pidio permiso para ir al doctor"); A.toques += 1
     toca(A, A.locator(".modal-sheet").get_by_role("button", name="Guardar decisión"), 900)
     de = evs(A, "decision_jornada", VIE)

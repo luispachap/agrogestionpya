@@ -389,7 +389,7 @@ export function reciboAlDia(recibo, saldoHoy) {
   if (!recibo) return { hay: false };
   const s = recibo.datos.saldo;
   const cambio = Math.abs((s.corresponde || 0) - saldoHoy.corresponde) > 0.004 || Math.abs((s.entregado || 0) - saldoHoy.entregado) > 0.004;
-  return { hay: true, alDia: !cambio, dice: cambio ? `El recibo versión ${recibo.datos.version} decía ${s.corresponde} ganado y ${s.entregado} entregado; hoy son ${saldoHoy.corresponde} y ${saldoHoy.entregado}. El recibo no se cambia: si hace falta, se emite otro.` : "" };
+  return { hay: true, alDia: !cambio, dice: cambio ? `El recibo versión ${recibo.datos.version} decía ${fmt(s.corresponde)} ganado y ${fmt(s.entregado)} entregado; hoy son ${fmt(saldoHoy.corresponde)} y ${fmt(saldoHoy.entregado)}. El recibo no se cambia: si hace falta, se emite otro.` : "" };
 }
 
 // ── Horas adicionales: registradas no es reconocidas, y reconocidas no es pagadas ──

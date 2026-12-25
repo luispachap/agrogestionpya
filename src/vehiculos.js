@@ -108,7 +108,7 @@ export function repartirVehiculos({ vehiculos = [], costos = [], trabajo = [], c
       const cuenta = `Costo real ${fmt(base.costoReal)} (operador ${fmt(v.operador)}, combustible y refacciones del almacén ${fmt(v.almacen)}, mantenimiento y otros gastos ${fmt(v.gastos)}, depreciación ${fmt(depreciacion)}) contra ${fmt(cuota)} ya aplicados por cuota por hora a las actividades.`;
       const nada = { partes: [], pendientes: [], repartido: 0, pendiente: 0, cuadra: true };
       if (base.costoReal <= 0) return { ...comun, ...nada, diferencia: 0, sinReal: true,
-        dice: `Aplicó ${cuota} por cuota y este mes no tiene ningún costo real capturado. No se saca diferencia: que no haya papeles no quiere decir que costó cero.` };
+        dice: `Aplicó ${fmt(cuota)} por cuota y este mes no tiene ningún costo real capturado. No se saca diferencia: que no haya papeles no quiere decir que costó cero.` };
       // Con la cuenta incompleta, una diferencia a favor es artificial: no se le baja el costo a ninguna parcela. Se conserva la cuota.
       if (incompleta && visto < 0) return { ...comun, ...nada, diferencia: 0,
         dice: `${cuenta} Lo capturado es menos que la cuota, pero la cuenta está incompleta: falta ${faltan.join("; ")}. No se le baja el costo a ninguna parcela con una cuenta incompleta: se conserva la cuota aplicada.` };
@@ -117,11 +117,11 @@ export function repartirVehiculos({ vehiculos = [], costos = [], trabajo = [], c
       if (diferencia === 0) return { ...comun, ...nada, dice: `${cuenta} Coinciden.${aviso}` };
       const sobre = diferencia < 0 ? "La cuota aplicó de más" : "La cuota se quedó corta";
       if (tratamientoDiferencia === "general") return { ...comun, ...nada, noProduccion: diferencia,
-        detalleNoProduccion: [{ mes: fin.slice(0, 7), fecha: fin, vehiculo: v.nombre, vehiculoId: v.vehiculoId, monto: diferencia, general: true, categoria: "maquinaria_diferencia", que: `${v.nombre}: ${sobre.toLowerCase()} por ${Math.abs(diferencia)}. ${cuenta}` }],
-        dice: `${cuenta} ${sobre} por ${Math.abs(diferencia)}: va como gasto general de maquinaria.${aviso}` };
+        detalleNoProduccion: [{ mes: fin.slice(0, 7), fecha: fin, vehiculo: v.nombre, vehiculoId: v.vehiculoId, monto: diferencia, general: true, categoria: "maquinaria_diferencia", que: `${v.nombre}: ${sobre.toLowerCase()} por ${fmt(Math.abs(diferencia))}. ${cuenta}` }],
+        dice: `${cuenta} ${sobre} por ${fmt(Math.abs(diferencia))}: va como gasto general de maquinaria.${aviso}` };
       if (tratamientoDiferencia === "pendiente") return { ...comun, partes: [], repartido: 0, pendiente: diferencia, cuadra: true,
-        pendientes: [{ monto: diferencia, origen: "diferencia", fecha: fin, porque: `${sobre} por ${Math.abs(diferencia)}. ${cuenta} La regla del rancho dice dejar esta diferencia pendiente de distribuir.${aviso}` }],
-        dice: `${cuenta} ${sobre} por ${Math.abs(diferencia)}: queda pendiente de distribuir.${aviso}` };
+        pendientes: [{ monto: diferencia, origen: "diferencia", fecha: fin, porque: `${sobre} por ${fmt(Math.abs(diferencia))}. ${cuenta} La regla del rancho dice dejar esta diferencia pendiente de distribuir.${aviso}` }],
+        dice: `${cuenta} ${sobre} por ${fmt(Math.abs(diferencia))}: queda pendiente de distribuir.${aviso}` };
       // A las parcelas que usaron la máquina, en proporción a lo que ya se les aplicó de cuota. Y la máquina no sólo
       // trabaja en parcelas: lo que hizo en la bodega de un cultivo es producción sin parcela (queda a la vista), el
       // trabajo general del rancho NO es de producción (no se le carga a ninguna parcela) y lo que no dice dónde fue, no se sabe.
@@ -136,15 +136,15 @@ export function repartirVehiculos({ vehiculos = [], costos = [], trabajo = [], c
       const llaves = [...porParcela.keys()], cultivos = [...porCultivo.keys()];
       const pesos = [...llaves.map(k => porParcela.get(k)), ...cultivos.map(k => porCultivo.get(k)), general, sinDecir].map(x => Math.round(x * 100));
       const signo = diferencia < 0 ? -1 : 1, m = repartirDinero(Math.abs(diferencia), pesos).map(x => x * signo);
-      const partes = llaves.map((parcelaId, i) => ({ parcelaId, monto: m[i], origen: "diferencia", fecha: fin, vehiculoId: v.vehiculoId, vehiculo: v.nombre, base: `en proporción a la cuota aplicada (${porParcela.get(parcelaId)} de ${cuota})`,
+      const partes = llaves.map((parcelaId, i) => ({ parcelaId, monto: m[i], origen: "diferencia", fecha: fin, vehiculoId: v.vehiculoId, vehiculo: v.nombre, base: `en proporción a la cuota aplicada (${fmt(porParcela.get(parcelaId))} de ${fmt(cuota)})`,
         explica: `${v.nombre}: ${sobre.toLowerCase()}. ${cuenta} La diferencia (${fmt(diferencia)}) se reparte a las parcelas que usaron la máquina, en la proporción en que se les aplicó la cuota; a ésta se le habían aplicado ${fmt(porParcela.get(parcelaId))} de ${fmt(cuota)}.${aviso}` })).filter(p => p.monto !== 0);
       const pendientes = cultivos.map((c, i) => ({ monto: m[llaves.length + i], origen: "diferencia", fecha: fin, porque: `${v.nombre} trabajó en la bodega de ${c} (${fmt(porCultivo.get(c))} de ${fmt(cuota)} de cuota). Es producción, pero no es de una parcela: esa parte de la diferencia queda a la vista, sin repartir.` })).filter(p => p.monto !== 0);
       const mGeneral = m[llaves.length + cultivos.length] || 0, mSinDecir = m[llaves.length + cultivos.length + 1] || 0;
-      if (mSinDecir !== 0) pendientes.push({ monto: mSinDecir, origen: "diferencia", fecha: fin, porque: `Parte de la cuota de ${v.nombre} se aplicó en actividades que no dicen parcela ni bodega (${sinDecir} de ${cuota}): esa parte de la diferencia no tiene a dónde ir hasta que se diga.` });
-      const detalleNoProduccion = mGeneral !== 0 ? [{ mes: fin.slice(0, 7), fecha: fin, vehiculo: v.nombre, vehiculoId: v.vehiculoId, monto: mGeneral, general: true, categoria: "maquinaria_no_productiva", que: `${v.nombre}: uso general del rancho, no de producción (${general} de ${cuota} de cuota). Esa parte de la diferencia no se le carga a ninguna parcela.` }] : [];
+      if (mSinDecir !== 0) pendientes.push({ monto: mSinDecir, origen: "diferencia", fecha: fin, porque: `Parte de la cuota de ${v.nombre} se aplicó en actividades que no dicen parcela ni bodega (${fmt(sinDecir)} de ${fmt(cuota)}): esa parte de la diferencia no tiene a dónde ir hasta que se diga.` });
+      const detalleNoProduccion = mGeneral !== 0 ? [{ mes: fin.slice(0, 7), fecha: fin, vehiculo: v.nombre, vehiculoId: v.vehiculoId, monto: mGeneral, general: true, categoria: "maquinaria_no_productiva", que: `${v.nombre}: uso general del rancho, no de producción (${fmt(general)} de ${fmt(cuota)} de cuota). Esa parte de la diferencia no se le carga a ninguna parcela.` }] : [];
       const repartido = sumarDinero(partes.map(p => p.monto)), pendiente = sumarDinero(pendientes.map(p => p.monto));
       return { ...comun, partes, pendientes, repartido, pendiente, noProduccion: mGeneral, detalleNoProduccion, usoProductivo: sumarDinero([...porParcela.values(), ...porCultivo.values()]), usoNoProductivo: general, usoSinDecir: sinDecir,
-        cuadra: sumarDinero(repartido, pendiente, mGeneral) === diferencia, dice: `${cuenta} ${sobre} por ${Math.abs(diferencia)}: se repartió entre las parcelas que usaron la máquina, en proporción a la cuota.${aviso}` };
+        cuadra: sumarDinero(repartido, pendiente, mGeneral) === diferencia, dice: `${cuenta} ${sobre} por ${fmt(Math.abs(diferencia))}: se repartió entre las parcelas que usaron la máquina, en proporción a la cuota.${aviso}` };
     }
 
     // Los usos del periodo: cada viaje con cuadrilla, y cada rato de operador que no fue traslado de personal.

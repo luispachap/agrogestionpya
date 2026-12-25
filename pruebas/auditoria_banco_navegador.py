@@ -145,7 +145,7 @@ with sync_playwright() as p:
     # ── 6 · ¿Alcanza? con el saldo de cada bolsa ──
     ir(A, "aldia"); tx = cuerpo(A); foto(A, "07-alcanza-no-se")
     caso("¿Alcanza? se llama así (no «Cómo vamos», que es otra pantalla)", "¿Alcanza?" in A.locator(".top-bar h2").first.inner_text(), A.locator(".top-bar h2").first.inner_text())
-    caso("con una bolsa sin saldo no contesta «alcanza»: NO SÉ TU SALDO, y dice cuál y de dónde salió el otro", "no sé tu saldo" in tx.lower() and "De TARJETA DE MIGUE no se sabe el saldo" in tx and "CUENTA DE RODOLFO: $13,485 al 2026-11-06, hace 13 día(s)" in tx, tx[:900])
+    caso("con una bolsa sin saldo no contesta «alcanza»: NO SÉ TU SALDO, y dice cuál y de dónde salió el otro", "no sé tu saldo" in tx.lower() and "De TARJETA DE MIGUE no se sabe el saldo" in tx and "CUENTA DE RODOLFO: $13,485 al 6 nov 2026, hace 13 día(s)" in tx, tx[:900])
     ir(A, "banco"); subir("tarjeta.csv", "Fecha,Concepto,Cargo,Abono,Saldo\n10/11/2026,PAGO A LA TARJETA,,500.00,2500.00\n12/11/2026,PAPELERIA,500.00,,2000.00\n")
     A.get_by_placeholder("BBVA, Banorte, Bajío, caja popular…").fill("TARJETA"); A.get_by_placeholder("Los últimos 4 dígitos bastan").fill("4321")
     A.locator(".form-group", has=A.locator("label", has_text="¿De qué bolsa es?")).locator("select").select_option(label="TARJETA DE MIGUE"); A.wait_for_timeout(300)

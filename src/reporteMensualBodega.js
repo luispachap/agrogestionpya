@@ -163,7 +163,7 @@ export function leerReporteMensual(hojas = [], { nombre = "" } = {}) {
   const conVenta = dias.filter(d => (d.ventas || 0) > 0), hasta = conVenta.length ? conVenta[conVenta.length - 1].fecha : "";
   // Lo que dice el informe contra la suma de sus días: se avisa, no se corrige.
   for (const [k, que] of [["ventas", "La venta del mes"], ["provCompra", "Las compras a proveedores"], ["provAbono", "Los abonos a proveedores"], ["sueldos", "Los sueldos"], ["lonches", "Los lonches"], ["gastos", "Los gastos"], ["ranchoAbono", "Los abonos al rancho"]])
-    if (informe[k] != null && total[k] != null && Math.abs(informe[k] - total[k]) > 1) avisos.push(`${que}: el informe dice ${informe[k]} y sus días suman ${total[k]}.`);
+    if (informe[k] != null && total[k] != null && Math.abs(informe[k] - total[k]) > 1) avisos.push(`${que}: el informe dice ${fmt(informe[k])} y sus días suman ${fmt(total[k])}.`);
   const conImporte = [...productos.values()].some(p => p.importe != null), sumaProd = conImporte ? [...productos.values()].reduce((s, p) => sumarDinero(s, p.importe || 0), 0) : null;
   if (sumaProd != null && total.ventas > 0 && Math.abs(sumaProd - total.ventas) > total.ventas * 0.005) avisos.push(`Lo vendido producto por producto suma ${fmt(sumaProd)} y la venta del mes es ${fmt(total.ventas)}: se enseña como viene.`);
   const proveedores = leerProveedores(hoja(hojas, "PROVEEDORES"), mes);

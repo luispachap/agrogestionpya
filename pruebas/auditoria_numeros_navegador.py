@@ -129,7 +129,7 @@ with sync_playwright() as p:
     caso("Mano de obra, esta semana: $400 (antes decía $0 porque nadie checa)", "lo que se ganó el personal en el periodo | $400" in tx.lower() and "capturado como actividad $400" in tx, tx[:700])
     A.locator(".tab-pill", has_text="Otras fechas").click(); A.wait_for_timeout(300); A.get_by_label("Desde").fill("2026-11-01"); A.wait_for_timeout(500); tx = cuerpo(A); foto(A, "06-mano-de-obra")
     caso("del 1 al 19 de noviembre: $1,600 de mano de obra (cuatro días), todo cargado a parcelas", "lo que se ganó el personal en el periodo | $1,600" in tx.lower() and "cargado a parcelas | $1,600" in tx.lower(), tx[:900])
-    caso("y cada día capturado se ve con su actividad, su parcela y quién lo trabajó", "Fertilización · PARCELA DOS | 2026-11-10 · ANA INVENTADA" in tx and "Capturado como actividad" in tx, tx[:2000])
+    caso("y cada día capturado se ve con su actividad, su parcela y quién lo trabajó", "Fertilización · PARCELA DOS | 10 nov 2026 · ANA INVENTADA" in tx and "Capturado como actividad" in tx, tx[:2000])
 
     # ── 7 · El panel del dueño ve lo mismo ──
     D = aparato(DIR); tx = cuerpo(D); foto(D, "07-panel-del-dueno")

@@ -4,7 +4,7 @@ responsable y reorganizar dejan su historial y no reescriben lo anterior; que se
 que nadie queda en un equipo ni con superior si no se captura; que sólo la captura un administrador; y que nada de
 esto toca tareas, horas, pagos ni permisos.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/organizacion_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas; from fechas import dicha
 import pathlib, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
@@ -64,7 +64,7 @@ with sync_playwright() as p:
     caso("la organización de hoy no cambió; la de mañana ya tiene a Riegos bajo la otra área y con el responsable nuevo", orden_hoy == ["Dirección", "Operaciones agrícolas generales", "Operaciones agronómicas", "Riegos"] and orden_man == ["Dirección", "Operaciones agrícolas generales", "Riegos", "Operaciones agronómicas"] and "Responde: ENCARGADO DE PRUEBA" in t and "1 persona(s)" in t, [orden_hoy, orden_man, t])
     caso("viendo otro día se avisa que no es hoy", "no la de hoy" in pg.locator(".organizacion").inner_text())
     pg.get_by_role("button", name="Historial").click(); pg.wait_for_timeout(300); h = plano(pg.locator(".organizacion").inner_text())
-    caso("el historial dice qué cambió, desde cuándo, quién y por qué", "Riegos pasó a depender de Operaciones agrícolas generales (antes, de Operaciones agronómicas)" in h and "«Riegos se coordina con campo»" in h and "ENCARGADO DE PRUEBA quedó como responsable de Riegos, en lugar de AGRONOMO DE PRUEBA" in h and "«El agrónomo pasa a otra área»" in h and f"Vale desde el {MANANA}" in h, h[:700])
+    caso("el historial dice qué cambió, desde cuándo, quién y por qué", "Riegos pasó a depender de Operaciones agrícolas generales (antes, de Operaciones agronómicas)" in h and "«Riegos se coordina con campo»" in h and "ENCARGADO DE PRUEBA quedó como responsable de Riegos, en lugar de AGRONOMO DE PRUEBA" in h and "«El agrónomo pasa a otra área»" in h and f"Vale desde el {dicha(MANANA)}" in h, h[:700])
     # ── 5. Un hecho capturado por error se tacha, no se borra ──
     n = len(datos(pg)["ev"]); pg.locator(".org-hecho").first.get_by_role("button", name="Fue un error").click(); pg.wait_for_timeout(400)
     d = datos(pg); h = plano(pg.locator(".org-hecho").first.inner_text())

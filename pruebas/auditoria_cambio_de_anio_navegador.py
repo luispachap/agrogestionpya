@@ -59,7 +59,7 @@ with sync_playwright() as p:
     r = pregunta("¿Cómo vamos con el chile?"); caso("de un cultivo contesta su ciclo, no todo el rancho, y no dice que ganó si no hay costo registrado", "Chile 2026" in r and "$90,000" in r and "no hay nada registrado" in r and "A favor" not in r and "$86,300" not in r, r)
 
     # ── La semana de pago, y qué hay en la tierra ──
-    ir("nomina"); tx = texto(); caso("la semana de pago va del 28 de diciembre al 3 de enero y pregunta por el Año Nuevo", "2026-12-28 al 2027-01-03" in tx and "Año Nuevo" in tx, tx[:700]); foto("04-semana-de-pago")
+    ir("nomina"); tx = texto(); caso("la semana de pago va del 28 de diciembre al 3 de enero y pregunta por el Año Nuevo", "del 28 dic 2026 al 3 ene 2027" in tx and "Año Nuevo" in tx, tx[:700]); foto("04-semana-de-pago")
     ir("cosechas"); tx = texto(); caso("Cosechas dice lo que está sembrado, no lo que quedó anotado en la ficha", "Ajo" in tx and "En descanso" not in tx, tx[:500])
 
     # ── Lo que se cancela a las 8 de la noche es de hoy ──

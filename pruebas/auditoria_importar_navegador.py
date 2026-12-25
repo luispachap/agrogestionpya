@@ -48,7 +48,7 @@ with sync_playwright() as p:
             if pg.locator(".login-bg").count() == 0: break
         pg.wait_for_timeout(2500); return pg
     A = aparato(ADM); ir(A, "importar"); tx = plano(A.locator("body").inner_text())
-    caso("la pantalla dice desde cuándo es operación (lo que diga la base) y que nada entra sin confirmar", "La operación arrancó el 2026-11-20" in tx and "nada entra a la operación hasta que tú lo confirmes" in tx, tx[:400])
+    caso("la pantalla dice desde cuándo es operación (lo que diga la base) y que nada entra sin confirmar", "La operación arrancó el 20 nov 2026" in tx and "nada entra a la operación hasta que tú lo confirmes" in tx, tx[:400])
     A.get_by_label("Escoger archivos para importar").set_input_files([f_nueva, f_vieja])
     A.wait_for_function("() => !document.body.innerText.includes('Leyendo ')", timeout=60000); A.wait_for_timeout(800)
     rec = de(A, "doc_recibido"); lei = {e["datos"]["docId"]: e["datos"] for e in de(A, "doc_leido")}; nom = {e["id"]: e["datos"]["nombre"] for e in rec}; est = {nom[k]: v for k, v in lei.items()}

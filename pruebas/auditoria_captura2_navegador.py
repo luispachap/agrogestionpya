@@ -4,7 +4,7 @@ captura (y la máquina cuando no va nadie de planta); indicaciones con prioridad
 borrar; y los contadores del Resumen contra sus pantallas. Cuentas, 390 px, nube de imitación, recarga y otro teléfono.
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_captura2_navegador.py"""
-import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas; from fechas import dicha
 import datetime, json, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
@@ -81,7 +81,7 @@ with sync_playwright() as p:
     # ══ 3. Capturar otro día ══
     t = actividad(B, "ANA INVENTADA", "PARCELA DOS", "Riego", fecha=AYER)
     a = [x for x in datos(B)["actividades"] if x["tipo"] == "Riego"]
-    caso("CAPTURAR OTRO DÍA: la actividad queda con la fecha de ayer y la confirmación lo decía", len(a) == 1 and a[0]["fecha"] == AYER and AYER in t, [a, t[:300]])
+    caso("CAPTURAR OTRO DÍA: la actividad queda con la fecha de ayer y la confirmación lo decía", len(a) == 1 and a[0]["fecha"] == AYER and dicha(AYER) in t, [a, t[:300]])
     ac = {(x["tipo"], x["fecha"]): x.get("costoMO") for x in datos(B)["actividadesContables"] if x.get("registradoPor", {}).get("id") == "t-ana"}
     caso("ayer y hoy son dos días distintos de Ana: cada uno su día completo ($400 y $400)", ac == {("Empaque", HOY): 400, ("Riego", AYER): 400}, ac)
 
