@@ -25,7 +25,7 @@ import { ciclosDeParcela, cultivosDichos, nombreDelCultivo, MOMENTOS_DEL_CICLO a
 import { porCiclo, ciclosDe, reporteSiembra, nombreDeSiembra } from "./porCiclo.js";
 import { catalogoDeClaves } from "./claves.js";
 import { fmtPdf, hojaDeCiclos } from "./reportesPdf.js";
-import { ajustesPorDestino, almacenEnDinero, vendidoDe, gastadoDe, resultadoDe, costoDe, ingresosDe, empiezanLosRegistros, dineroDe, flujoDe } from "./cuentas.js";
+import { ajustesPorDestino, almacenEnDinero, vendidoDe, gastadoDe, resultadoDe, costoDe, ingresosDe, empiezanLosRegistros, dineroDe, flujoDe, fueraDeLosCiclos } from "./cuentas.js";
 import { yaEsCosto } from "./resultado.js";
 import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
@@ -1838,6 +1838,8 @@ export function useRenglonesConCiclo(data, si = true) {
 
 export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "Resultado por ciclo", quien = "", conPdf = true }) {
   const R = useCiclosDelRancho(data, { mes });
+  // Lo del rancho que no es un trabajo ni un gasto de campo: sin decirlo, este total no era el de Resultados (24 dic).
+  const fuera = useMemo(() => (parcelaId ? null : fueraDeLosCiclos(data, mes ? { desde: `${mes}-01`, hasta: `${mes}-31` } : {})), [data, mes, parcelaId]);
   const [abierto, setAbierto] = useState(null);
   const nombreP = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "Parcela que ya no está en el catálogo";
   if (parcelaId) {
@@ -1861,7 +1863,7 @@ export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "
     <div className="card ancha" aria-label={titulo}>
       <div className="flex-b" style={{ gap: 8, alignItems: "center" }}>
         <div className="card-title" style={{ marginBottom: 0 }}>{titulo}</div>
-        {conPdf && !mes && R.ciclos.length > 0 && <BotonPdf quien={quien} armar={() => hojaDeCiclos(R, { nombreParcela: nombreP, titulo })} />}
+        {conPdf && !mes && R.ciclos.length > 0 && <BotonPdf quien={quien} armar={() => hojaDeCiclos(R, { nombreParcela: nombreP, titulo, fuera })} />}
       </div>
       {R.ciclos.length === 0 && <div className="text-sm text-muted">{mes ? "Este mes no hay costos ni ingresos de ningún cultivo." : "Todavía no hay costos ni ingresos de ningún cultivo."}</div>}
       {cultivos.map(cu => (
@@ -1899,6 +1901,9 @@ export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "
         <b>Lo que no es de ningún ciclo: {fmt(R.sinCultivo.costo)}{R.sinCultivo.ingresos ? ` de costos y ${fmt(R.sinCultivo.ingresos)} de ingresos` : ""}.</b>{" "}
         {R.sinCultivo.deLaBodega > 0 && <>De esos ingresos, {fmt(R.sinCultivo.deLaBodega)} es lo que tomó la bodega: su libro no dice de qué cultivo fue.{" "}</>}
         {R.sinCultivo.costo > 0 && "De los costos: "}{Object.entries(R.sinCultivo.apartados || {}).filter(([k, v]) => v && k !== "ventas").sort((a, b) => b[1] - a[1]).map(([k, v]) => `${APARTADOS[k].charAt(0).toLowerCase()}${APARTADOS[k].slice(1)} ${fmt(v)}`).join(" · ")}. No se reparte entre los ciclos.
+      </div>}
+      {fuera.monto !== 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }} aria-label="Lo general del rancho">
+        <b>Lo general del rancho: {fmt(fuera.monto)}.</b> No es un trabajo ni un gasto de campo: {fuera.lineas.map(l => `${l.nombre.charAt(0).toLowerCase()}${l.nombre.slice(1)} ${fmt(l.monto)}`).join(" · ")}. Con esto son {fmt(fuera.total)}, los costos y gastos {mes ? "del mes" : "de siempre"} en Resultados.
       </div>}
       {R.fijas.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{R.fijas.length === 1 ? "Una parcela no tiene" : `${R.fijas.length} parcelas no tienen`} ningún ciclo registrado ({R.fijas.slice(0, 6).map(p => p.nombre).join(", ")}{R.fijas.length > 6 ? ` y ${R.fijas.length - 6} más` : ""}): se usa el cultivo anotado en la parcela para todas sus fechas.</div>}
       <div className="text-xs text-muted" style={{ marginTop: 6 }}>

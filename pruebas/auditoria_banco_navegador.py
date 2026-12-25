@@ -21,6 +21,8 @@ t["egresos"] = {"e1": {"id": "e1", "fecha": "2026-11-05", "parcela_id": "p1", "d
                 # Una factura ya marcada como del rancho, a nombre del RFC de Rodolfo.
                 "e6": {"id": "e6", "fecha": "2026-11-08", "parcela_id": "p1", "datos": {"concepto": "SERVICIO CON FACTURA", "monto": 1000, "categoria": "servicios", "uuid": "UUID-INVENTADO-0001", "rfcReceptor": "XAXX010101000", "destino": "rancho", **E}, "actualizado": V}}
 t["ingresos"] = {"i1": {"id": "i1", "fecha": "2026-11-03", "datos": {"concepto": "VENTA INVENTADA", "cliente": "CLIENTE INVENTADO", "monto": 5000, "categoria": "venta_cosecha", **E}, "actualizado": V}}
+# Lo que alguien le dio al rancho en dinero: entró a la bolsa de alguien.
+t["creditos"] = {"cr1": {"id": "cr1", "estado": "activo", "datos": {"concepto": "ADELANTO INVENTADO", "proveedor": "ACREEDOR INVENTADO", "monto": 2000, "fecha": "2026-11-04", "recibido": "dinero", "formaPago": "dinero", "abonos": [], **E}, "actualizado": V}}
 BUENO = "Fecha,Concepto,Cargo,Abono,Saldo\n03/11/2026,DEPOSITO CLIENTE INVENTADO,,5000.00,15000.00\n05/11/2026,PAGO CFE,1500.00,,13500.00\n06/11/2026,COMISION POR MANEJO,15.00,,13485.00\n"
 MALO = "Fecha,Concepto,Cargo,Abono,Saldo\n03/12/2026,DEPOSITO,,1000.00,14485.00\n05/12/2026,PAGO,200.00,,14200.00\n06/12/2026,COMISION,15.00,,14185.00\n"
 ir = lambda pg, p: (pg.evaluate("p => window.__agroIr(p)", "home"), pg.wait_for_timeout(250), pg.evaluate("p => window.__agroIr(p)", p), pg.wait_for_timeout(700))
@@ -75,19 +77,21 @@ with sync_playwright() as p:
 
     # ── 2 · Marcar cada movimiento ──
     tab(A, "Por marcar"); tx = cuerpo(A)
-    caso("por marcar: los dos que nadie ha dicho si son del rancho, y los dos del rancho que no dicen de qué bolsa salieron", "Por marcar (4)" in tx and tx.count("Ya se sabe que es del rancho. Falta decir de qué bolsa salió.") == 2, tx[:900])
+    caso("por marcar: los dos que nadie ha dicho si son del rancho, los dos del rancho que no dicen de qué bolsa salieron y la deuda que no dice a cuál entró", "Por marcar (5)" in tx and "Falta decir a qué bolsa entró." in tx and tx.count("Ya se sabe que es del rancho. Falta decir de qué bolsa salió.") == 2, tx[:900])
     def marcar(concepto, bolsa, boton):
         c = A.locator(".card", has_text=concepto).first
         c.locator("select").select_option(label=bolsa); A.wait_for_timeout(400)
         if boton: A.locator(".card", has_text=concepto).first.get_by_role("button", name=boton).click(); A.wait_for_timeout(400)
     # El riego dice su parcela: ya se sabe que es del rancho; con decir la bolsa sale de la lista (24 dic).
-    marcar("RIEGO ELECTRICO INVENTADO", "TARJETA DE MIGUE", None); caso("al decir su bolsa, el del rancho sale de la lista", "Por marcar (3)" in cuerpo(A) and "RIEGO ELECTRICO INVENTADO" not in cuerpo(A), cuerpo(A)[:400])
+    marcar("RIEGO ELECTRICO INVENTADO", "TARJETA DE MIGUE", None); caso("al decir su bolsa, el del rancho sale de la lista", "Por marcar (4)" in cuerpo(A) and "RIEGO ELECTRICO INVENTADO" not in cuerpo(A), cuerpo(A)[:400])
     marcar("DESPENSA DE LA CASA", "CUENTA DE RODOLFO", "Es personal")
     marcar("VENTA INVENTADA", "CUENTA DE RODOLFO", "Es del rancho")
+    A.get_by_label("Bolsa de ADELANTO INVENTADO $2,000").select_option(label="CUENTA DE RODOLFO"); A.wait_for_timeout(400)
+    caso("lo que dio un acreedor queda en la bolsa donde entró", bool(datos(A)["creditos"][0].get("bolsaId")) and "ADELANTO INVENTADO" not in cuerpo(A), datos(A)["creditos"])
     eg = {e["id"]: e for e in datos(A)["egresos"]}
     caso("cada marca guarda quién la puso, y la bolsa", eg["e2"].get("marcadoPor") == "ADMIN DE PRUEBA" and eg["e2"].get("destino") == "personal" and bool(eg["e1"].get("bolsaId")) and bool(eg["e2"].get("bolsaId")), {k: (v.get("destino"), v.get("marcadoPor"), v.get("bolsaId")) for k, v in eg.items()})
     tab(A, "Cuenta entre socios"); tx = cuerpo(A); foto(A, "02-cuenta-entre-socios")
-    caso("la cuenta entre socios: Migue puso $1,500 de su tarjeta y Rodolfo recibió $5,000 del rancho", "Puso de su bolsa $1,500" in tx and "recibió $5,000" in tx, tx[:1200])
+    caso("la cuenta entre socios: Migue puso $1,500 de su tarjeta y Rodolfo recibió $7,000 del rancho (la venta y el adelanto)", "Puso de su bolsa $1,500" in tx and "recibió $7,000" in tx, tx[:1200])
     caso("lo personal no se borra: se excluye y se dice cuánto", "$800" in tx, tx[:1200])
 
     tab(A, "Comprobantes"); tx = cuerpo(A)
@@ -164,7 +168,7 @@ with sync_playwright() as p:
     # ── 7 · Sube, recarga y otro teléfono ──
     caso("todo subió a la nube", subio(A))
     B = aparato(ADM); ir(B, "socios"); tx = cuerpo(B)
-    caso("en otro teléfono: la misma cuenta entre socios", "Puso de su bolsa $1,500" in tx and "recibió $5,000" in tx, tx[:900])
+    caso("en otro teléfono: la misma cuenta entre socios", "Puso de su bolsa $1,500" in tx and "recibió $7,000" in tx, tx[:900])
     ir(B, "banco"); tab(B, "Conciliar"); tx = cuerpo(B)
     caso("y los mismos movimientos conciliados: sólo quedan por nombrar los dos de la tarjeta", "Conciliar (2)" in tx and "PAGO CFE" not in tx and "PAPELERIA" in tx, tx[:700])
     caso("y Finanzas, sin la despensa", B.evaluate("() => window.__agroCuentas().resultado.egresos") == 2500)

@@ -2,10 +2,10 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
 import { useMemo, useState } from "react";
-import { queFaltaDecir, libroDelRancho, cuentaCorriente, proponerDestino, comprobantesPorTitular, TIPOS_BOLSA } from "../socios.js";
-import { fmt, sumarDinero, vivos, fechaDicha } from "../calculos";
+import { queFaltaDecir, deudasSinBolsa, conSuBolsa, libroDelRancho, cuentaCorriente, proponerDestino, comprobantesPorTitular, TIPOS_BOLSA } from "../socios.js";
+import { fmt, sumarDinero, vivos, fechaDicha, nombreDelProveedor } from "../calculos";
 import { esConsumoDeAlmacen } from "../resultado.js";
-import { dineroDe } from "../piezas.jsx";
+import { dineroDe, YMas } from "../piezas.jsx";
 
 /* ════════════ VARIOS RFC, UNA SOLA EMPRESA ════════════ */
 /* Fiscalmente son personas distintas. Económicamente es UN SOLO NEGOCIO.
@@ -37,7 +37,7 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
   const historial = [...ingresos, ...egresos];
   // Primero lo que nadie ha dicho si es del rancho; luego lo del rancho que no dice de qué bolsa salió.
   const falta = new Map([...ingresos, ...egresos].map(m => [m.id, queFaltaDecir(m, { bolsas })])), pideDestino = (m) => falta.get(m.id).includes("destino");
-  const pendientes = [...ingresos, ...egresos].filter(m => falta.get(m.id).length).sort((a, b) => pideDestino(b) - pideDestino(a));
+  const pendientes = [...ingresos, ...egresos].filter(m => falta.get(m.id).length).sort((a, b) => pideDestino(b) - pideDestino(a)), deDeudas = deudasSinBolsa(data.creditos || [], { bolsas }), porMarcar = pendientes.length + deDeudas.length;
 
   // Lo que movió dinero y no trae bolsa: se dice cuánto es, para que esta cuenta no parezca completa (23 dic).
   const sinBolsa = useMemo(() => { const l = dineroDe(data).movs.filter(m => !["ingresos", "egresos", "creditos"].includes(m.ref?.sec)), S = (f) => sumarDinero(l.filter(f).map(m => m.monto)); return { nomina: S(m => m.lado === "sale" && m.grupo === "nomina"), otros: S(m => m.lado === "sale" && m.grupo !== "nomina"), entro: S(m => m.lado === "entra") }; }, [data]);
@@ -61,7 +61,7 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
         <h2 style={{ flex: 1 }}>Socios y bolsas</h2>
       </div>
       <div className="tabs-pill">
-        {[["cuenta", "Cuenta entre socios"], ["marcar", `Por marcar${pendientes.length ? ` (${pendientes.length})` : ""}`], ["bolsas", "Titulares y bolsas"], ["comprobantes", "Comprobantes"]].map(([v, lb]) => (
+        {[["cuenta", "Cuenta entre socios"], ["marcar", `Por marcar${porMarcar ? ` (${porMarcar})` : ""}`], ["bolsas", "Titulares y bolsas"], ["comprobantes", "Comprobantes"]].map(([v, lb]) => (
           <button key={v} className={`tab-pill${tab === v ? " active" : ""}`} onClick={() => setTab(v)}>{lb}</button>
         ))}
       </div>
@@ -121,7 +121,7 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
             del rancho la despensa de una casa infla el costo y ensucia la cuenta entre
             hermanos. Las dos duelen.
           </div>
-          {pendientes.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>No hay movimientos por marcar.</div>}
+          {porMarcar === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>No hay movimientos por marcar.</div>}
           {pendientes.slice(0, 30).map(m => {
             const p = proponerDestino({ movimiento: m, historial });
             return (
@@ -148,6 +148,21 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
             );
           })}
           {pendientes.length > 30 && <div className="text-xs text-muted mt-2">…y {pendientes.length - 30} más.</div>}
+          {deDeudas.slice(0, 30).map(x => { const c = data.creditos.find(q => q.id === x.creditoId); return (
+            <div key={x.id} className="card" style={{ padding: 12 }}>
+              <div className="flex-b">
+                <div style={{ flex: 1 }}>
+                  <div className="font-bold text-sm">{x.concepto}</div>
+                  <div className="text-xs text-muted">{fechaDicha(x.fecha)} · {nombreDelProveedor(c, data.proveedores || []) || "—"}</div>
+                </div>
+                <span className="li-val">{fmt(x.monto)}</span>
+              </div>
+              <div className="text-xs text-muted" style={{ margin: "6px 0" }}>{x.entro ? "Es dinero que alguien le dio al rancho. Falta decir a qué bolsa entró." : "Es dinero que se le pagó de una deuda. Falta decir de qué bolsa salió."}</div>
+              <select className="inp" value="" aria-label={`Bolsa de ${x.concepto} ${fmt(x.monto)}`} onChange={e => e.target.value && upd("creditos", conSuBolsa(c, x, e.target.value))}>
+                <option value="">{x.entro ? "— ¿a qué bolsa entró? —" : "— ¿de qué bolsa salió? —"}</option>
+                {bolsas.map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}
+              </select>
+            </div>); })}<YMas n={deDeudas.length} de={30} />
         </div>
       )}
 

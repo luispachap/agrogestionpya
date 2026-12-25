@@ -10,7 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  destinoDe, esTraspaso, queFaltaDecir, retirosSinRecibir, libroDelRancho,
+  destinoDe, esTraspaso, queFaltaDecir, deudasSinBolsa, conSuBolsa, retirosSinRecibir, libroDelRancho,
   cuentaCorriente, proponerDestino, comprobantesPorTitular,
 } from "./socios.js";
 
@@ -285,5 +285,12 @@ test("lo_del_rancho_sin_bolsa_se_puede_decir_despues_y_sin_bolsas_dadas_de_alta_
   assert.deepEqual(queFaltaDecir({ monto: 1, destino: "rancho" }, con), ["bolsa"]); assert.deepEqual(queFaltaDecir({ monto: 1, cultivo: "Chile" }, con), ["bolsa"]); assert.deepEqual(queFaltaDecir({ monto: 1, cultivo: "Chile", bolsaId: "b" }, con), []);
   assert.deepEqual(queFaltaDecir({ monto: 1, destino: "personal" }, con), []); assert.deepEqual(queFaltaDecir({ monto: 1, traspasoCon: "x" }, con), []);
   assert.deepEqual(queFaltaDecir({ monto: 1, destino: "rancho", metodo: "credito", creditoId: "c" }, con), [], "se quedó a deber: todavía no salió de ninguna");
-  const cc = cuentaCorriente({ ingresos: [], egresos: [{ monto: 1000, destino: "rancho" }], bolsas: [], titulares: [] }); assert.match(cc.sobreQue, /Por marcar/);
+  const cc = (bolsas) => cuentaCorriente({ ingresos: [], egresos: [{ monto: 1000, destino: "rancho" }], bolsas, titulares: [] }).sobreQue; assert.match(cc([{ id: "b" }]), /Por marcar/); assert.match(cc([]), /no hay bolsas dadas de alta[^]*Titulares y bolsas/);
+});
+// Lo de las deudas también movió dinero de alguna bolsa (lo que alguien dio y cada abono) y no había dónde decir de cuál.
+test("de_una_deuda_se_dice_a_que_bolsa_entro_lo_que_dieron_y_de_cual_salio_cada_abono", () => {
+  const con = { bolsas: [{ id: "b", titularId: "t1" }] }, c = { id: "c1", concepto: "Préstamo", monto: 500, fecha: "2026-11-01", recibido: "dinero", abonos: [{ id: "a1", monto: 200, fecha: "2026-12-01" }, { id: "a2", monto: 90, tipo: "cosecha" }, { id: "a3", monto: 70, cancelado: true }] };
+  const l = deudasSinBolsa([c, { id: "c2", monto: 40, recibido: "cosas", abonos: [] }, { ...c, id: "c3", cancelado: true }], con); assert.deepEqual(l.map(x => [x.creditoId, x.abonoId || "", x.entro, x.monto]), [["c1", "", true, 500], ["c1", "a1", false, 200]]); assert.deepEqual(deudasSinBolsa([c], {}), []);
+  const listo = l.reduce((q, x) => conSuBolsa(q, x, "b"), c); assert.deepEqual(deudasSinBolsa([listo], con), []); assert.deepEqual([listo.bolsaId, listo.abonos.map(a => a.bolsaId || "")], ["b", ["b", "", ""]]);
+  const cc = cuentaCorriente({ ingresos: [], egresos: [], creditos: [listo], bolsas: con.bolsas, titulares: [{ id: "t1", nombre: "Uno" }] }); assert.deepEqual([cc.completa, cc.filas[0].recibioEnSuBolsa, cc.filas[0].pusoDeSuBolsa], [true, 500, 200]);
 });

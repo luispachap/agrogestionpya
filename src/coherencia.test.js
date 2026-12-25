@@ -12,7 +12,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { normalizeData } from "./normalizar.js";
 import { INITIAL } from "./inicial.js";
 import { nuevoEvento, corregirEvento } from "./eventos.js";
-import { resultadoDe, costoDe, ingresosDe, flujoDe, dineroDe, vendidoDe, gastadoDe, cifrasDelInicio, empiezanLosRegistros, gastosComoSePagaron } from "./cuentas.js";
+import { resultadoDe, costoDe, ingresosDe, flujoDe, dineroDe, vendidoDe, gastadoDe, cifrasDelInicio, empiezanLosRegistros, gastosComoSePagaron, fueraDeLosCiclos } from "./cuentas.js";
 import { listaDeMovimientos, totalesDe, filtrarMovimientos, quitarMovimiento } from "./listaDeMovimientos.js";
 import { registrosDe } from "./ciclosDelRancho.js";
 import { ciclosDe, analisisDe, porCiclo, reporteSiembra } from "./porCiclo.js";
@@ -71,6 +71,9 @@ function medir(d) {
   const meses = [...new Set([...f.meses.map(m => m.mes), "2025-12", ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`)])], por = (m) => ({ desde: `${m}-01`, hasta: `${m}-31` });
   assert.equal(S(meses.map(m => resultadoDe(d, por(m)).utilidad)), r.utilidad, "la suma de los meses es la utilidad total");
   assert.equal(S(meses.map(m => flujoDe(d, por(m)).neto)), f.neto, "la suma de los meses es el flujo total");
+  // El resultado por ciclo más lo general del rancho es lo de Resultados: de siempre y mes por mes (24 dic: su total era otro y no se decía qué faltaba).
+  assert.equal(sumarDinero(ciclosDe(d).costo, fueraDeLosCiclos(d).monto), r.egresos, "los ciclos y lo general suman lo de Resultados");
+  for (const m of meses) assert.equal(sumarDinero(ciclosDe(d, { mes: m }).costo, fueraDeLosCiclos(d, por(m)).monto), resultadoDe(d, por(m)).egresos, `y también en ${m}`);
   const mo = r.lineas.find(l => l.clave === "mo"); assert.equal(S(mo.desglose.map(x => x.monto)), mo.monto, "la nómina desglosada suma su línea");
   const ids = dineroDe(d).movs.map(m => m.id); assert.equal(new Set(ids).size, ids.length, "ningún movimiento de dinero sale dos veces");
   return { vende: r.ingresos, cuesta: r.egresos, entra: f.ingresos, sale: f.egresos };
@@ -620,4 +623,10 @@ test("esta_semana_solo_trae_lo_que_se_genero_en_esta_semana", () => {
   const gente = [{ id: "t1", nombre: "ANA INVENTADA", activo: true, sueldo_dia: 400, fechaIngreso: "2026-11-02" }], d = armar({ trabajadores: gente, actividades: [{ id: "a1", fecha: "2026-11-02", tipo: "Riego", parcelaId: "p1", costoMO: 10 }] });
   const de = (periodo) => resultadoDe(d, periodo).lineas.find(l => l.clave === "prestaciones")?.monto || 0, nov = de({ desde: "2026-11-01", hasta: "2026-11-30" }), semana = de({ desde: "2026-11-16", hasta: "2026-11-22" }); assert.ok(nov > 0, "hay qué repartir");
   assert.ok(Math.abs(semana - nov * 7 / 29) < 0.05, `${semana} de ${nov}`); assert.equal(S([["2026-11-01", "2026-11-08"], ["2026-11-09", "2026-11-15"], ["2026-11-16", "2026-11-22"], ["2026-11-23", "2026-11-29"], ["2026-11-30", "2026-11-30"]].map(([desde, hasta]) => de({ desde, hasta }))), nov, "las semanas suman el mes");
+});
+
+test("lo_general_del_rancho_se_dice_por_su_nombre_junto_a_los_ciclos", () => {
+  const d = armar({ egresos: [{ id: "e1", fecha: D, monto: 900, categoria: "servicios" }, { id: "e2", fecha: D, monto: 300, categoria: "transporte", cultivo: "Chile" }], eventos: [lote([caja("DE GAS PARA MONTACARGAS", 485)])] }), f = fueraDeLosCiclos(d);
+  assert.deepEqual(f.lineas.map(l => [l.clave, l.monto]), [["gastos", 900], ["caja_raya", 485]], "lo del chile es de su ciclo, no va aquí"); assert.deepEqual([f.monto, f.total], [1385, resultadoDe(d).egresos]);
+  assert.deepEqual(fueraDeLosCiclos(d, { desde: "2026-12-01", hasta: "2026-12-31" }).lineas, []);
 });

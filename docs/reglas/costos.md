@@ -139,6 +139,11 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   (preparación, ciclo que empieza; actividad propia en `DICHAS_POR_LUIS`, o «semilla» escrito en la raya); la de ajos es
   después del corte (postcosecha; también «correr los ajos»). Finanzas → Resultados → «El ajo por ciclo». **Sólo agrupa: no cambia ningún
   importe, cierre ni parcela.** Recorrido: `ciclo_ajo` (4).
+- **LOS CICLOS MÁS LO GENERAL SON LO DE RESULTADOS (24 dic).** El resultado por ciclo, su PDF, el «Costo por cultivo» y el diseñador traen
+  el trabajo y los gastos de campo; no las prestaciones, los sueldos de los socios, los gastos chicos ni las mermas. Su total no era el de
+  Finanzas y nadie decía por cuánto. `fueraDeLosCiclos(data, periodo)` (cuentas.js) lo da con su nombre: se enseña junto y en el papel, y
+  `coherencia.test.js` revisa que ciclos + general = costos y gastos, de siempre y mes por mes, con cada tipo de hecho. Una línea nueva de
+  Resultados cae sola en lo general; si es de campo, va también a `registrosDe` y a `LINEAS_DE_LOS_CICLOS`.
 - **`src/ciclosDelRancho.js`: TODO SEPARADO POR CICLO (Luis, 18 dic: «pon los ciclos… que salga segregado todo»; en
   Resultados, cada parcela, Reportes y cierre de mes, y ventas).** Un ciclo = cultivo + temporada. Cada costo e ingreso cae
   en UNO o en «sin cultivo» (a la vista); `cuadra` = la suma es exacta. Cultivo del renglón: el escrito (raya, bodega,
@@ -248,6 +253,7 @@ imaginario donde todo el dinero es del mismo dueño.
   preguntar (24 dic: los costales del chile contaban en el chile y aquí seguían «por marcar»). Lo marcado como personal manda.
   «Por marcar» junta lo que falta decir (`queFaltaDecir`): si es del rancho o personal y, habiendo bolsas dadas de alta, de cuál
   salió. Antes la bolsa sólo se podía decir antes de marcar: la cuenta entre socios decía «hay $1,000 sin bolsa» y no había dónde.
+  También pregunta a cuál entró lo que alguien dio en dinero y de cuál salió cada abono de una deuda (`deudasSinBolsa`).
 - **Lo personal no se borra: se marca y se excluye**, para que el estado de
   cuenta siga cuadrando contra el banco.
 - **Un traspaso entre bolsas propias no es ingreso ni gasto** — contarlo así

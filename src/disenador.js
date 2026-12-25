@@ -137,7 +137,9 @@ export function armarReporte(renglones = [], diseno = DISENO_INICIAL, { hoy, nom
   const suma = (gs, k) => sumarDinero(...gs.map(g => g[k]));
   const cuadra = !arbol.grupos.length || (suma(arbol.grupos, "costo") === total.costo && suma(arbol.grupos, "ingresos") === total.ingresos);
   const titulo = d.titulo?.trim() || `Reporte por ${niveles.map(n => DIMENSIONES[n].toLowerCase()).join(" y ") || "total"}`;
-  return { titulo, periodo: per.nombre, desde: per.desde, hasta: per.hasta, niveles, detalle: d.detalle, conceptos: d.conceptos, extras: [...ex], incluir: d.incluir, grupos: arbol.grupos, total, cuadra, n: rs.length, filtros: filtrosEnPalabras(d) };
+  return { titulo, periodo: per.nombre, desde: per.desde, hasta: per.hasta, niveles, detalle: d.detalle, conceptos: d.conceptos, extras: [...ex], incluir: d.incluir, grupos: arbol.grupos, total, cuadra, n: rs.length, filtros: filtrosEnPalabras(d),
+    // Todo el rancho: entonces se dice cuánto es lo general, que no está aquí (`fueraDeLosCiclos`).
+    sinFiltro: d.incluir !== "ingresos" && [d.cultivos, d.ciclos, d.parcelas, d.actividades, d.momentos].every(x => !x.length) };
 }
 
 function filtrosEnPalabras(d) {
@@ -178,7 +180,8 @@ export function renglonEnPalabras(r, rep) {
   return [diaCorto(r.fecha), r.tipo === "ingreso" ? "Venta" : r.actividad, ex.has("quien") && r.persona ? r.persona : "", ex.has("escrito") && r.escrito && r.escrito.toUpperCase() !== String(r.actividad).toUpperCase() ? `escrito: ${r.escrito}` : "",
     ex.has("insumos") && r.insumos?.length ? r.insumos.map(z => `${z.nombre} ${numero(z.cantidad, 3)} ${z.unidad}`.trim()).join(", ") : ""].filter(Boolean).join(" · ");
 }
-export function hojaDelDiseno(rep) {
+export const decirLoGeneral = (rep, general) => (rep.sinFiltro && general > 0 ? `Aparte, y sin repartir, está lo general del rancho en esas fechas (prestaciones, gastos chicos, lo que no es de campo): ${fmt(general)}. Con eso son ${fmt(sumarDinero(rep.total.costo, general))} de costos y gastos, como en Finanzas.` : "");
+export function hojaDelDiseno(rep, { general = 0 } = {}) {
   const $ = (n) => ({ dinero: Number(n) || 0 }), ex = new Set(rep.extras || []);
   const cols = columnasDe(rep);
   const celda = (c, g) => c.cuenta ? numero(g[c.k]) : g[c.k] == null ? "—" : $(g[c.k]);
@@ -219,6 +222,7 @@ export function hojaDelDiseno(rep) {
   } else { secciones.push({ titulo: "Total", tabla: { columnas: [{ t: "" }, ...cab], filas: [], total: ["Total", ...cifras(rep.total)] } }); if (ex.has("insumos")) secciones.push(...tablaInsumos(rep.total, "Lo aplicado")); }
   const notas = [`${rep.n} ${rep.n === 1 ? "renglón" : "renglones"} registrados en el periodo. ${rep.cuadra ? "Los grupos suman exacto el total." : "OJO: los grupos no suman el total."}`,
     "Cada costo está en el ciclo que le toca (el ajo de agosto a julio por momento; los demás cultivos una temporada al año). Es el costo directo."];
+  if (decirLoGeneral(rep, general)) notas.push(decirLoGeneral(rep, general));
   if (ex.has("jornadas") || ex.has("porJornada")) {
     notas.push("Una jornada es el día de una persona: cada día de la raya es una; los cortes de un mismo día suman una; una cuadrilla escrita «17X350» son 17; lo registrado con horas, ocho horas son una. Las ausencias pagadas no son jornadas.");
     if (rep.total.sinJornadas > 0) notas.push(`${fmt(rep.total.sinJornadas)} de mano de obra se pagaron a destajo, por flete o a un grupo sin decir cuántos eran: no suman jornadas.`);

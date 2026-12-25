@@ -8,9 +8,10 @@ import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, sumarDias, periodoCorto, fechaCorta, fechaDicha, mesEnPalabras } from "../calculos";
 import { estadoDeSiembra } from "../siembras.js";
 import { porCiclo, cuentasDe, analisisDe, directoYAjustes, porUnidad } from "../porCiclo.js";
+import { fueraDeLosCiclos } from "../cuentas.js";
 import { costoDe, today, nombreDeSiembra, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, useRenglonesConCiclo, BotonPdf, HojaPdf } from "../piezas.jsx";
 import { hojaDelCierre } from "../reportesPdf.js";
-import { armarReporte, hojaDelDiseno, opcionesDe, DIMENSIONES, DETALLES, CONCEPTOS, EXTRAS, renglonEnPalabras, PERIODOS, periodoDe, DISENO_INICIAL } from "../disenador.js";
+import { armarReporte, hojaDelDiseno, decirLoGeneral, opcionesDe, DIMENSIONES, DETALLES, CONCEPTOS, EXTRAS, renglonEnPalabras, PERIODOS, periodoDe, DISENO_INICIAL } from "../disenador.js";
 import { MOMENTOS_DEL_CICLO, porParcelaYCiclo, nombreDelCultivo } from "../ciclosDelRancho.js";
 import { LLAVES } from "../supabase.js";
 import ParaDecidir from "./ParaDecidir.jsx";
@@ -112,6 +113,7 @@ function DisenadorDeReportes({ data, session }) {
   const pon = (k, v) => setD(x => ({ ...x, [k]: v }));
   const ops = useMemo(() => opcionesDe(renglones, { nombreParcela }), [renglones, data.parcelas]);
   const rep = useMemo(() => armarReporte(renglones, d, { hoy, nombreParcela }), [renglones, d, hoy, data.parcelas]);
+  const general = useMemo(() => (rep.sinFiltro ? fueraDeLosCiclos(data, { desde: rep.desde, hasta: rep.hasta }).monto : 0), [data, rep.sinFiltro, rep.desde, rep.hasta]);
   const guardar = () => { const n = (d.titulo || rep.titulo).trim(); const lista = [...guardados.filter(g => g.nombre !== n), { nombre: n, d }]; setGuardados(lista); try { localStorage.setItem(LLAVES.reportesGuardados, JSON.stringify(lista)); } catch { /* sin almacenamiento */ } };
   const quitar = (n) => { const lista = guardados.filter(g => g.nombre !== n); setGuardados(lista); try { localStorage.setItem(LLAVES.reportesGuardados, JSON.stringify(lista)); } catch { /* */ } };
   const nivel = (i, v) => { const a = [...d.agrupar]; if (!v) a.splice(i); else a[i] = v; pon("agrupar", a.filter(Boolean).filter((x, j, arr) => arr.indexOf(x) === j)); };
@@ -179,7 +181,7 @@ function DisenadorDeReportes({ data, session }) {
         <div><div className="card-title" style={{ marginBottom: 0 }}>{rep.titulo}</div><div className="text-xs text-muted">{rep.periodo}{rep.filtros.length ? ` · ${rep.filtros.join(" · ")}` : ""}</div></div>
         <div style={{ display: "flex", gap: 6, flex: "none" }}>
           <button className="btn btn-outline btn-sm" onClick={guardar}>☆ Guardar</button>
-          <button className="btn btn-outline btn-sm boton-pdf" onClick={() => setHoja(hojaDelDiseno(rep))}><Ic e="📄" /> PDF</button>
+          <button className="btn btn-outline btn-sm boton-pdf" onClick={() => setHoja(hojaDelDiseno(rep, { general }))}><Ic e="📄" /> PDF</button>
         </div>
       </div>
       {rep.n === 0 ? <div className="text-sm text-muted" style={{ marginTop: 8 }}>No hay nada registrado con eso en ese periodo.</div> : <>
@@ -188,6 +190,7 @@ function DisenadorDeReportes({ data, session }) {
         {(ex.has("jornadas") || ex.has("porJornada")) && rep.total.jornadas > 0 && <div className="text-xs text-muted" style={{ textAlign: "right" }}>{rep.total.jornadas.toLocaleString("es-MX")} {rep.total.jornadas === 1 ? "jornada" : "jornadas"}{rep.total.porJornada != null ? ` · ${fmt(rep.total.porJornada)} de mano de obra por jornada` : ""}{rep.total.sinJornadas > 0 ? `. Aparte, ${fmt(rep.total.sinJornadas)} a destajo, por flete o a un grupo sin decir cuántos eran` : ""}</div>}
         {ex.has("insumos") && rep.total.aplicado.length > 0 && <div className="text-xs text-muted" style={{ textAlign: "right" }}>Lo aplicado: {rep.total.aplicado.length} {rep.total.aplicado.length === 1 ? "producto" : "productos"} · {fmt(rep.total.aplicado.reduce((a, z) => a + (z.costo || 0), 0))}</div>}
         <div className="text-xs text-muted" style={{ marginTop: 4 }}>{rep.n} renglones · {rep.cuadra ? "los grupos suman exacto el total" : "OJO: los grupos no suman el total"} · costo directo</div>
+        {decirLoGeneral(rep, general) && <div className="text-xs text-muted" style={{ marginTop: 4 }}>{decirLoGeneral(rep, general)}</div>}
       </>}
     </div>
     {hoja && <HojaPdf hoja={hoja} quien={session?.nombre || ""} onCerrar={() => setHoja(null)} />}

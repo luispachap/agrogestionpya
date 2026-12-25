@@ -3320,7 +3320,7 @@
    "nivel": "P2",
    "estado": "corregido",
    "publicado": false,
-   "nota": "Por marcar junta también lo del rancho que no dice su bolsa, si hay bolsas dadas de alta; al decirla, sale de la lista."
+   "nota": "Por marcar junta también lo del rancho que no dice su bolsa, y lo que entró o salió por una deuda, si hay bolsas dadas de alta; al decirla, sale de la lista."
   },
   {
    "n": 276,
@@ -3366,6 +3366,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Aclara que eso vale para los de dirección."
+  },
+  {
+   "n": 281,
+   "modulo": "Resultado por ciclo y reportes",
+   "que": "El total del resultado por ciclo, de su PDF, del costo por cultivo y del diseñador era menor que los costos y gastos de Finanzas: no traían las prestaciones, los gastos chicos ni lo demás que no es de campo, y no lo decían",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo dicen por su nombre y con su importe; los ciclos más lo general suman exacto lo de Resultados, de siempre y mes por mes."
   }
  ],
  "no_se_pudo": [

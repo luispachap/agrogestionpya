@@ -42,3 +42,9 @@ test("el_papel_por_ciclo_dice_que_lo_que_tomo_la_bodega_no_esta_en_ningun_ciclo"
   const R = ciclosDelRancho([{ id: "a", tipo: "costo", monto: 1000, fecha: "2026-03-02", cultivo: "Ajo", que: { manoDeObra: 1000 }, momento: { momento: "cultivo" } }, { id: "bodega-libro:2026-03-05:compra", tipo: "ingreso", monto: 700, fecha: "2026-03-05", cultivo: "" }]);
   const nota = hojaDeCiclos(R).secciones[0].notas?.join(" ") || ""; assert.match(nota, /\$700[^]*tomó la bodega[^]*no dice de qué cultivo/); assert.equal(hojaDeCiclos({ ...R, sinCultivo: { ...R.sinCultivo, deLaBodega: 0 } }).secciones[0].notas, undefined);
 });
+test("el_total_del_papel_por_ciclo_es_el_de_resultados_y_dice_lo_general_del_rancho_por_su_nombre", () => {   // 24 dic: el total del papel no era el de Finanzas
+  const fuera = { monto: 1500, total: R.costo + 1500, lineas: [{ clave: "prestaciones", nombre: "Prestaciones que se generaron", monto: 1100 }, { clave: "caja_raya", nombre: "Gastos chicos de la caja de la raya", monto: 400 }] }, h = hojaDeCiclos(R, { fuera });
+  const t = h.secciones[0].tabla; assert.deepEqual(t.total.map(x => x.dinero ?? x), ["Total", "", R.costo + 1500, R.ingresos, R.utilidad - 1500]); assert.equal(t.filas.filter(Array.isArray).reduce((a, f) => a + f[2].dinero, 0), R.costo + 1500);
+  const g = h.secciones.find(x => x.titulo === "Lo general del rancho"); assert.deepEqual(g.tabla.filas.map(f => [f[0], f[1].dinero]), [["Prestaciones que se generaron", 1100], ["Gastos chicos de la caja de la raya", 400]]); assert.match(g.notas.join(" "), /Resultados/);
+  assert.equal(hojaDeCiclos(R, { fuera: { monto: 0, total: R.costo, lineas: [] } }).secciones.some(x => x.titulo === "Lo general del rancho"), false);
+});

@@ -37,6 +37,14 @@ export const gastosComoSePagaron = (data) => gastadoDe(data).filter(e => e._de !
 export const resultadoDe = (data, periodo = {}) => { const dentro = enPeriodo(periodo), del = (l) => (periodo.desde || periodo.hasta ? (l || []).filter(x => dentro(x?.fecha)) : l || []);
   return resultadoDelRancho({ ingresos: del(vendidoDe(data)), egresos: del(gastadoDe(data)), entradas_inv: del(data.entradas_inv), actividades: del(data.actividadesContables || data.actividades), indirectos: indirectosDelPeriodo(data.indirectos, periodo),
     compras: repartoDeCompras(data.compras || [], data.almacen?.recibidas || [], dentro), almacen: almacenEnDinero(data, periodo), ivaRegresado: del(data.ivaRegresado) }); };
+// LO QUE ES DEL RANCHO Y NO ENTRA A LOS CICLOS (24 dic): prestaciones, sueldos de los socios, gastos generales, mermas… El resultado por ciclo
+// decía «lo que no es de ningún ciclo» sin contar esto, y su total (en la pantalla y en el papel) no era el de Resultados. Los ciclos más esto son
+// los costos y gastos de Resultados, de siempre y mes por mes (`coherencia.test.js`).
+const LINEAS_DE_LOS_CICLOS = new Set(["mo", "insumos", "gastos_parcela", "insumos_directos", "ajustes_insumos", "semilla_apartada", "maq_cuota"]);
+export function fueraDeLosCiclos(data, periodo = {}) {
+  const r = resultadoDe(data, periodo), lineas = r.lineas.filter(l => l.monto && !LINEAS_DE_LOS_CICLOS.has(l.clave)).sort((a, b) => b.monto - a.monto);
+  return { lineas, monto: sumarDinero(lineas.map(l => l.monto)), total: r.egresos };
+}
 // Lo que costó un periodo (un mes, una semana, un año, una temporada) con las MISMAS reglas del cierre de mes. «¿Cómo vamos?»,
 // el panel del dueño, el resumen semanal y las temporadas leen de aquí: antes sumaban por su lado (las compras para el almacén
 // como gasto y otra vez al usarse, la mano de obra cruda) y no cuadraban con Finanzas ni con el cierre.

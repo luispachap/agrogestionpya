@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { armarReporte, hojaDelDiseno, opcionesDe, periodoDe } from "./disenador.js";
+import { armarReporte, hojaDelDiseno, opcionesDe, periodoDe, DISENO_INICIAL } from "./disenador.js";
 import { renglonesConCiclo, registrosDe } from "./ciclosDelRancho.js";
 import { ligarPersonaDeRaya } from "./costoRaya.js";
 
@@ -127,4 +127,11 @@ test("lo_pagado_a_destajo_o_por_un_grupo_no_inventa_jornadas_y_el_reporte_lo_dic
   const una = (id) => rs.find(r => r.id === id).jornadas; assert.deepEqual(["a", "b", "c", "d", "e", "f", "g", "h"].map(una), [1, 17, 0, 1, 0, 0, 0, 0], "un día, la cuadrilla de 17, 300 cajas, el destajo de uno, el de una cuadrilla, el flete, un pago que no es el día de una persona, y vacaciones");
   const rep = armarReporte(rs, { periodo: "todo", agrupar: ["actividad"], extras: ["jornadas", "porJornada"] }, { hoy: "2026-12-24" });
   assert.equal(rep.total.jornadas, 19); assert.equal(rep.total.porJornada, Math.round((500 + 5950 + 240) / 19 * 100) / 100); assert.ok(hojaDelDiseno(rep).notas.some(n => /\$13,283\.33 de mano de obra se pagaron a destajo, por flete o a un grupo sin decir cuántos eran: no suman jornadas\./.test(n)), hojaDelDiseno(rep).notas.join(" · "));
+});
+
+// 24 dic: el reporte de todo el rancho decía un total menor al de Finanzas y sólo «costo directo»: no traía las prestaciones ni los gastos generales, ni decía cuánto eran.
+test("el_reporte_de_todo_dice_cuanto_es_lo_general_del_rancho_que_no_trae_y_el_de_un_cultivo_no", () => {
+  const rs = [{ id: "a", tipo: "costo", monto: 100, fecha: "2026-03-01", cultivo: "Ajo", actividad: "Riego", momento: "cultivo", que: { manoDeObra: 100 } }], rep = armarReporte(rs, { ...DISENO_INICIAL, periodo: "todo" }, { hoy: "2026-12-24" });
+  assert.equal(rep.sinFiltro, true); assert.match(hojaDelDiseno(rep, { general: 40 }).notas.join(" "), /general del rancho[^]*\$40[^]*\$140/); assert.doesNotMatch(hojaDelDiseno(rep).notas.join(" "), /general del rancho/);
+  assert.equal(armarReporte(rs, { ...DISENO_INICIAL, periodo: "todo", cultivos: ["Ajo"] }, { hoy: "2026-12-24" }).sinFiltro, false); assert.equal(armarReporte(rs, { ...DISENO_INICIAL, periodo: "todo", incluir: "ingresos" }, { hoy: "2026-12-24" }).sinFiltro, false);
 });

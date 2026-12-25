@@ -327,7 +327,7 @@ with sync_playwright() as p:
     pestana(M, "Existencias"); tx = plano(M.get_by_label("Existencia de CHILE INVENTADO").inner_text())
     caso("y la existencia queda en negativo, a la vista y con su porqué", "−2 kg" in tx.replace("-", "−") and "En negativo" in tx, tx)
     M.get_by_role("button", name="Ver los movimientos de CHILE INVENTADO").click(); M.wait_for_timeout(300); tx = plano(M.get_by_label("Existencia de CHILE INVENTADO").inner_text())
-    caso("la ficha del producto enseña sus movimientos: compras, conteo y ventas", "Compra a proveedor inventado a 80 el kilo" in tx and "Se contó" in tx and "Venta " in tx, tx)
+    caso("la ficha del producto enseña sus movimientos: compras, conteo y ventas", "Compra a proveedor inventado a $80 el kilo" in tx and "Se contó" in tx and "Venta " in tx, tx)
     pestana(M, "Compras"); M.get_by_role("button", name="Cancelar la compra a proveedor inventado de $400").click(); M.wait_for_timeout(600)
     caso("una compra se cancela con motivo y queda a la vista", "CANCELADA: El cliente ya no lo quiso" in cuerpo(M), cuerpo(M)[-700:])
     pestana(M, "Caja"); tx = plano(M.get_by_label("La caja de hoy").inner_text())

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, sumarDinero, delRancho, estaCritico, periodoCorto, Alza, fechaDicha } from "../calculos";
 import { periodosDelInicio } from "../periodos.js";
+import { fueraDeLosCiclos } from "../cuentas.js";
 import { costoDe, ingresosDe, vendidoDe, gastadoDe, dineroDe, today, GraficaBarras, useCiclosDelRancho } from "../piezas.jsx";
 
 // Barras dobles por categoría (ej. ingresos vs egresos por mes).
@@ -42,7 +43,7 @@ function GraficaBarrasPar({ items, leyendaA = "A", leyendaB = "B", colorA = "var
   );
 }
 function ResumenSemanal({ incrustado, data, onClose }) {
-  const R = useCiclosDelRancho(data);
+  const R = useCiclosDelRancho(data), general = useMemo(() => fueraDeLosCiclos(data).monto, [data]);
   // LA MISMA SEMANA QUE EN EL INICIO (24 dic): de lunes a hoy, o la pasada completa. Aquí eran los últimos siete días con el título de «Esta semana»: las dos
   // pantallas decían cifras distintas, y entre lunes y viernes ésta traía la raya del sábado anterior.
   const [cual, setCual] = useState("semana"), hoyStr = today(), semanas = periodosDelInicio(hoyStr).filter(p => p.id === "semana" || p.id === "semana_pasada"), { desde, hasta } = semanas.find(p => p.id === cual);
@@ -150,12 +151,12 @@ function ResumenSemanal({ incrustado, data, onClose }) {
             sólo miraba el ciclo de la parcela: el chile salía en una sexta parte y «fuera de un ciclo» era un tercio (23 dic). */}
         {(() => {
           const por = new Map(); for (const c of R.ciclos) por.set(c.cultivo, sumarDinero(por.get(c.cultivo) || 0, c.costo));
-          const datos = [...por].map(([label, valor]) => ({ label, valor })).concat({ label: "Sin cultivo dicho", valor: R.sinCultivo.costo }).filter(d => d.valor > 0).sort((a, b) => b.valor - a.valor);
+          const datos = [...por].map(([label, valor]) => ({ label, valor })).concat({ label: "Sin cultivo dicho", valor: R.sinCultivo.costo }, { label: "General del rancho", valor: general }).filter(d => d.valor > 0).sort((a, b) => b.valor - a.valor);
           if (datos.length < 2) return null;
           return (
             <div className="card" aria-label="Costo por cultivo">
               <div className="card-title">Costo por cultivo</div>
-              <div className="text-xs text-muted mb-2">Todo lo registrado, igual que en Finanzas → Resultados. «Sin cultivo dicho» es lo general del rancho, las ausencias pagadas y lo que nadie ha dicho de qué cultivo es.</div>
+              <div className="text-xs text-muted mb-2">Todo lo registrado: suma los costos y gastos de siempre en Finanzas → Resultados. «Sin cultivo dicho» es el trabajo general, las ausencias pagadas y lo que nadie ha dicho de qué cultivo es; «General del rancho», las prestaciones y los gastos que no son de campo.</div>
               <GraficaBarras datos={datos} formato={fmt} suma maxBarras={12} />
             </div>
           );

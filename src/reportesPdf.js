@@ -14,7 +14,7 @@ const MOM = Object.keys(MOMENTOS_DEL_CICLO);
 const mayuscula = (t) => { const x = String(t || ""); return x.charAt(0).toUpperCase() + x.slice(1); };
 
 // EL REPORTE POR CICLO. `R` = ciclosDelRancho(...). `nombreParcela(id)` = cómo se llama cada parcela.
-export function hojaDeCiclos(R0, { nombreParcela = (id) => id, periodo = "Todo lo registrado", titulo = "Resultado por ciclo" } = {}) {
+export function hojaDeCiclos(R0, { nombreParcela = (id) => id, periodo = "Todo lo registrado", titulo = "Resultado por ciclo", fuera = null } = {}) {
   // En papel se lee de lo más viejo a lo más nuevo, cultivo por cultivo.
   const R = { ...R0, ciclos: [...R0.ciclos].sort((a, b) => a.cultivo.localeCompare(b.cultivo, "es") || String(a.primero).localeCompare(String(b.primero))) };
   const secciones = [];
@@ -27,8 +27,10 @@ export function hojaDeCiclos(R0, { nombreParcela = (id) => id, periodo = "Todo l
     if (cs.length > 1) filas.push({ subtotal: true, celdas: [`Total ${cu}`, "", $(sumarDinero(...cs.map(c => c.costo))), $(sumarDinero(...cs.map(c => c.ingresos))), $(sumarDinero(...cs.map(c => c.utilidad)))] });
   }
   if (R.sinCultivo.costo || R.sinCultivo.ingresos) filas.push(["De ningún ciclo (general, ausencias…)", "", $(R.sinCultivo.costo), $(R.sinCultivo.ingresos), $(sumarDinero(R.sinCultivo.ingresos, -R.sinCultivo.costo))]);
+  // `fuera`: lo del rancho que no es un trabajo ni un gasto de campo (`fueraDeLosCiclos`). Con eso el total del papel es el de Resultados.
+  const general = fuera?.monto || 0; if (general) filas.push(["General del rancho (prestaciones, gastos chicos…)", "", $(general), $(0), $(-general)]);
   secciones.push({ titulo: "Resumen", tabla: { columnas: [{ t: "Ciclo" }, { t: "Fechas" }, { t: "Costo", num: true }, { t: "Ingresos", num: true }, { t: "Resultado", num: true }], filas,
-    total: ["Total", "", $(R.costo), $(R.ingresos), $(R.utilidad)] },
+    total: ["Total", "", $(sumarDinero(R.costo, general)), $(R.ingresos), $(sumarDinero(R.utilidad, -general))] },
     // Sin esto el ajo parece puro costo: lo que tomó la bodega entra al total y a ningún ciclo.
     ...(R.sinCultivo.deLaBodega > 0 ? { notas: [`De lo que no es de ningún ciclo, ${fmtPdf(R.sinCultivo.deLaBodega)} de ingresos es lo que tomó la bodega: su libro no dice de qué cultivo fue, y el resultado de cada ciclo va sin eso.`] } : {}) });
   // 2. Por momento: preparación, campo, cosecha, postcosecha.
@@ -55,10 +57,12 @@ export function hojaDeCiclos(R0, { nombreParcela = (id) => id, periodo = "Todo l
     const s = R.sinCultivo, f = Object.entries(s.apartados || {}).filter(([k, v]) => v && k !== "ventas").sort((a, b) => b[1] - a[1]).map(([k, v]) => [APARTADOS[k], $(v)]);
     secciones.push({ titulo: "Lo que no es de ningún ciclo", tabla: { columnas: [{ t: "Qué es" }, { t: "Costo", num: true }], filas: f, total: ["Total", $(s.costo)] }, notas: ["No se reparte entre los ciclos."] });
   }
+  if (general) secciones.push({ titulo: "Lo general del rancho", tabla: { columnas: [{ t: "Qué es" }, { t: "Costo", num: true }], filas: fuera.lineas.map(l => [l.nombre, $(l.monto)]), total: ["Total", $(general)] },
+    notas: [`No es de ningún cultivo ni se reparte. Con esto el total son ${fmtPdf(fuera.total)}, lo mismo que Costos y gastos en Finanzas, Resultados.`] });
   return { titulo, periodo, secciones, notas: [
     "El ajo va de agosto a julio: la cosecha y la postcosecha al ciclo que se cosechó; la semilla y la preparación al que empieza. Los demás cultivos, una temporada por año, de su primera siembra o almácigo; lo de cosecha de principio de año es de la temporada del año anterior. Una venta va al ciclo que se cosechó.",
     R.cuadra ? "Todo suma exacto lo registrado: nada se cuenta dos veces." : "OJO: la suma no cuadra con lo registrado.",
-    "Es el costo directo.",
+    general ? "El costo de cada ciclo es el directo: lo general del rancho va aparte." : "Es el costo directo.",
   ] };
 }
 

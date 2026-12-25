@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (280: 280 corregidos, 21 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (281: 281 corregidos, 22 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -383,12 +383,13 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 272 | Comparar variedades | El título de un grupo decía «Tomate rojo» y sus renglones «Jitomate 2025»; «Alfalfas» y abajo «Alfalfa 2026» | P3 | Corregido **sin publicar**: Se junta por cultivo con el mismo nombre que su ciclo; cuál de la familia es («Chile mirasol») se dice en su renglón. |
 | 273 | Semana | En ¿Cómo vamos? → Semana el sueldo por día salía unos centavos abajo del que dice la ficha: enseñaba la parte del sábado, que se lleva los centavos que sobran de partir la semana | P3 | Corregido **sin publicar**: Es el mismo de su ficha; el total de la semana no cambia. |
 | 274 | Socios y bolsas | Un gasto que ya decía de qué cultivo, parcela o máquina fue contaba en ese costo y en Socios y bolsas se seguía preguntando si era del rancho o personal, con la utilidad sin él | P2 | Corregido **sin publicar**: Lo que ya dice de qué fue es del rancho y no se vuelve a preguntar; lo que alguien marcó como personal manda. |
-| 275 | Socios y bolsas | La cuenta entre socios decía cuánto dinero no dice de qué bolsa salió, y a un movimiento ya marcado como del rancho no había dónde decírselo | P2 | Corregido **sin publicar**: Por marcar junta también lo del rancho que no dice su bolsa, si hay bolsas dadas de alta; al decirla, sale de la lista. |
+| 275 | Socios y bolsas | La cuenta entre socios decía cuánto dinero no dice de qué bolsa salió, y a un movimiento ya marcado como del rancho no había dónde decírselo | P2 | Corregido **sin publicar**: Por marcar junta también lo del rancho que no dice su bolsa, y lo que entró o salió por una deuda, si hay bolsas dadas de alta; al decirla, sale de la lista. |
 | 276 | Calendario de cultivos | Cultivos que la raya, la báscula y Finanzas sí traen (el chile de cuatro parcelas) no estaban en el Calendario, y sólo se ofrecían dentro de Importar documentos | P2 | Corregido **sin publicar**: El propio Calendario los ofrece, con su parcela y sus fechas; los pone una persona, uno por uno o todos. |
 | 277 | Toda la app | Más de treinta listas se cortaban (a 8, 15, 30…) sin decirlo: el título contaba más de lo que se veía. Costo por cultivo decía «todo lo registrado» y enseñaba los ocho más grandes | P2 | Corregido **sin publicar**: Cada una dice cuántos faltan, y las gráficas de dinero o kilos cuánto suman. Una prueba vigila que ninguna se corte callada. |
 | 278 | Proveedores | Lo que se paga con cosecha salía en la antigüedad como «sin fecha: no se sabe cuándo vence», y en su propia tarjeta «se le paga con cosecha», dos veces | P3 | Corregido **sin publicar**: Va aparte, «Se paga con cosecha», como en los avisos; en su tarjeta se dice una vez. |
 | 279 | Toda la app | Quedaban fechas como se guardan en el detalle de una siembra, los análisis de suelo, las compras pendientes y el resumen de los documentos importados | P3 | Corregido **sin publicar**: Se dicen como en toda la app; la vigilancia ahora revisa cualquier campo de fecha, también los que traen un valor de repuesto. |
 | 280 | Seguridad | La pantalla decía que los PINs no se ven en ningún lado, y el de cada trabajador sí se ve en su ficha | P3 | Corregido **sin publicar**: Aclara que eso vale para los de dirección. |
+| 281 | Resultado por ciclo y reportes | El total del resultado por ciclo, de su PDF, del costo por cultivo y del diseñador era menor que los costos y gastos de Finanzas: no traían las prestaciones, los gastos chicos ni lo demás que no es de campo, y no lo decían | P2 | Corregido **sin publicar**: Lo dicen por su nombre y con su importe; los ciclos más lo general suman exacto lo de Resultados, de siempre y mes por mes. |
 
 ## Lo que no se pudo ejecutar y por qué
 
