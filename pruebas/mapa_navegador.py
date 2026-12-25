@@ -140,7 +140,7 @@ with sync_playwright() as p:
     fi.get_by_role("tab", name="Lo que se ha hecho").click(); pg.wait_for_timeout(300); th = plano(pg.get_by_label("Lista de lo que se ha hecho").inner_text())
     caso("«Lo que se ha hecho» trae el trabajo de la parcela, lo más nuevo primero", th.index("2 nov 2026") < th.index("5 oct 2026") and "Fertilización" in th, th[:500])
     fi.get_by_role("tab", name="Resumen").click(); pg.wait_for_timeout(300); te = plano(pg.get_by_label("Cómo está hoy").inner_text())
-    caso("el resumen dice cómo está hoy: días desde la siembra, y sin revisión ni riego registrados lo dice", "51 días desde la siembra" in te and "Sin revisión registrada" in te and "Sin riego registrado" in te, te)
+    caso("el resumen dice cómo está hoy: días desde la siembra, sin revisión lo dice, y el último riego es el que está en el trabajo (antes: «sin riego registrado» con dos en su ficha)", "51 días desde la siembra" in te and "Sin revisión registrada" in te and "Último riego | Hace 19 días | 2 nov 2026" in te, te)
     caso("y desde el resumen se llega a los resultados de un toque", fi.get_by_label("Ver los resultados de la parcela").count() == 1)
     caso("nada se sale de lo ancho del teléfono", pg.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"))
     pg.get_by_label("Cerrar la ficha").click(); pg.wait_for_timeout(200)

@@ -544,7 +544,7 @@ export const TUTORIALES = {
     version: 2, titulo: "Préstamos y actividades",
     cambios: { 2: "Cada préstamo entregado tiene «Pagaré para firmar»: sale con el nombre completo de la ficha y el importe en letra, para guardarlo en PDF o imprimirlo." },
     pasos: [
-      { titulo: "Las actividades de cada quien", texto: "Lo que lleva registrado, por persona." },
+      { titulo: "Lo que se ha hecho", texto: "Día por día, en qué parcela y quiénes fueron, de donde esté registrado: la tabla del día, las cuadrillas o la raya." },
       { titulo: "Préstamos", texto: "Se pide, se autoriza y se entrega: son tres pasos. La deuda nace cuando se entrega el dinero." },
       { titulo: "Abonos", texto: "Cada abono es su propio registro. Nada se descuenta solo del pago." },
     ],
