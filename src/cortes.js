@@ -161,6 +161,9 @@ export function diaParaCopiar(eventos, { fecha, hoy, alcance = 7 } = {}) {
   for (let k = 1; k <= alcance; k++) { const f = sumarDias(fecha, k); if (hoy && f > hoy) break; if (tiene(f)) return { fecha: f, ayer: false, despues: true }; }
   return null;
 }
+// LOS MISMOS DE AYER: quiénes estaban pintados ese día, de los que todavía no están en la tabla que se está llenando. Sin esto, cada mañana se agregaba a los
+// de siempre uno por uno, o se ponía a toda la gente y se quitaba a quien no vino.
+export const losMismosDe = (eventos, { fecha, faltan = [] } = {}) => { if (!fecha) return []; const ese = new Set([...celdasDelDia(eventos, { fecha })].filter(([, c]) => c.valor).map(([k]) => k.split("|")[0])); return faltan.filter(p => ese.has(p.id)); };
 // QUIÉNES ESTÁN PINTADOS Y SIN ENTRADA NI SALIDA un día. Pintar no es pagar: sin marcas su tiempo «no se sabe» y ese día
 // no cuenta. En Pagos no son gente que «no vino»: son gente a la que le falta la entrada y la salida, y se arregla en la
 // tabla de ese día con un toque.

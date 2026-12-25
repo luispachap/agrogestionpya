@@ -153,6 +153,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   - **Copiar del día más cercano con algo pintado** (`diaParaCopiar`): los lunes «ayer» fue domingo. Hacia atrás hasta una
     semana y, si no hay, hacia adelante sin pasar de hoy (un día atrasado). El botón dice de cuál («Copiar lo del
     sábado 12»). **No vuelvas a suponer que ayer hay algo.**
+  - **Los mismos de ese día, de un toque** (`losMismosDe`; 25 dic): los que estaban pintados el día del que se copia y todavía no están en la tabla. Cada
+    mañana se agregaba a los de siempre uno por uno, o se ponía a toda la gente y había que quitar a quien no vino (a quien se quedaba se le pintaba trabajo).
+  - **Si al copiar hay cortes que todavía no empiezan, se dice junto y con sus nombres**; y lo que contesta un botón se ve aunque la lista sea larga (`useDicho`).
   - En Pagos el total y «Hoja para firmar» van ARRIBA (estaban debajo de las 23 personas), y la hoja avisa si le faltan
     días enteros. `diaConNombre`/`diasConNombre` (`calculos.js`): donde lo lee una persona, «lunes 7», no 2026-12-07.
   - **A quién le falta la SALIDA** (`sinSalidaHoy`, `sinSalidaAntes` de `elTrabajoDeHoy`): si el día se registra antes de

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { marcar } from "./checador.js";
 import { manoDeObra, cambiarAjuste, cambiarHorario, cambiarDescansos, descansosDe, aclararTiempo, asignar } from "./cuadrillas.js";
 import { sumarDinero, sumarDias } from "./calculos.js";
-import { cortesVigentes, pintar, borrarCelda, tablaDelDia, celdasDelDia, valorDe, instanteDeCorte, seFueAntes, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, llaveDePincel, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, hayQuePreguntarSiTermino } from "./cortes.js";
+import { losMismosDe, cortesVigentes, pintar, borrarCelda, tablaDelDia, celdasDelDia, valorDe, instanteDeCorte, seFueAntes, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, llaveDePincel, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, hayQuePreguntarSiTermino } from "./cortes.js";
 import { experienciaObservada, catalogoEn } from "./actividades.js";
 
 const ENC = { id: "enc1", nombre: "ENCARGADO", rol: "encargado" };
@@ -354,4 +354,12 @@ test("cambiar_la_regla_en_la_lista_de_reglas_cuenta_desde_hoy", () => {
   const e = cambiarAjuste({ permitido: true, clave: "descanso_cortes", valor: "aparte", quien: ADM, cuando: `${D}T20:00:00-06:00`, fecha: D, azar: az() }).evento;
   assert.equal(e.datos.desde, D); assert.equal(descansosDe([e], sumarDias(D, -1)).como, "preguntar"); assert.equal(descansosDe([e], D).como, "aparte");
   assert.equal(cambiarDescansos({ permitido: false, valor: "aparte", desde: D, quien: ENC, cuando: cap(), fecha: D }).ok, false);
+});
+
+// 25 dic, al ensayar una semana completa: cada mañana había que agregar a los nueve de siempre uno por uno, o poner a los veintidós y quitar a los que no vinieron.
+test("los_mismos_de_ayer_son_los_que_estaban_pintados_y_todavia_no_estan_en_la_tabla", () => {
+  let evs = pinta([], [ANA, BETO], "c1", "p1", "Riego"); const nombres = (faltan, fecha = D) => losMismosDe(evs, { fecha, faltan }).map(x => x.nombre);
+  assert.deepEqual(nombres([ANA, BETO, { id: "t-caro", nombre: "CARO" }]), ["ANA", "BETO"], "Caro no estuvo ese día"); assert.deepEqual(nombres([BETO]), ["BETO"], "Ana ya está en la tabla de hoy");
+  evs = [...evs, ...borrarCelda({ trabajadorIds: [ANA.id], fecha: D, corteId: "c1", cortes: cortesVigentes(evs), quien: ENC, capturado: cap() }).eventos]; assert.deepEqual(nombres([ANA, BETO]), ["BETO"], "a quien se le borró lo pintado no estuvo");
+  assert.deepEqual([nombres([ANA], "2026-11-18"), losMismosDe(evs, { faltan: [ANA] }), losMismosDe(evs, {})], [[], [], []]);
 });

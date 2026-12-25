@@ -59,8 +59,8 @@ test("con_la_lista_abierta_un_abono_o_un_pago_puesto_despues_le_llega_y_lo_que_s
 test("a_quien_se_llama_igual_que_en_la_raya_se_le_pregunta_y_no_se_le_pone_solo", () => {
   const llave = (n) => String(n).toUpperCase().trim(), sinDecir = [{ nombre: "BETO", transferencia: 2516.6 }, { nombre: "OTRO", transferencia: 900 }], filas = [{ a: ANA, pendiente: 3500 }, { a: BETO, pendiente: 3200 }, { a: CHUY, pendiente: 1000 }];
   const p = propuestaDePagos(filas, { sinDecir, llave });
-  assert.deepEqual(p.map(x => [x.quiza, x.transferencia]), [[null, 0], [{ nombre: "BETO", transferencia: 2516.6 }, 0], [null, 0]]);
-  assert.deepEqual(propuestaDePagos([{ a: BETO, pendiente: 1000 }], { sinDecir, llave })[0].quiza.transferencia, 1000, "ni más de lo que se le debe");
+  assert.deepEqual(p.map(x => [x.quiza, x.transferencia]), [[null, 0], [{ nombre: "BETO", transferencia: 2516.6, disperso: 2516.6 }, 0], [null, 0]]);
+  assert.deepEqual(propuestaDePagos([{ a: BETO, pendiente: 1000 }], { sinDecir, llave })[0].quiza, { nombre: "BETO", transferencia: 1000, disperso: 2516.6 }, "se propone no más de lo que se le debe, y se dice lo que de veras se le dispersó");
   assert.equal(propuestaDePagos(filas, { sinDecir, llave, anteriores: [pago(BETO, 500, "transferencia")] })[1].quiza, null, "a quien ya se le sabe su transferencia no se le pregunta");
   assert.ok(propuestaDePagos([...filas, { a: { ...ANA, id: "t-beto2", nombre: "Beto" }, pendiente: 10 }], { sinDecir, llave }).every(x => !x.quiza), "si dos se llaman igual, no se adivina");
   assert.ok(propuestaDePagos(filas).every(x => x.quiza === null));

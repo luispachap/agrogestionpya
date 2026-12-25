@@ -66,7 +66,7 @@ export function semanaDePago(data, { desde, hasta, hoy, ahora }) {
 
 // LO QUE NO VA EN LA CUENTA, dicho antes de pagar (25 dic; al ensayar la primera raya que se paga en la app): a ocho personas con vacaciones puestas hasta
 // el miércoles, y el sábado sin decir, «Pagar a todos» les proponía un día menos y no lo decía. `cuentas`: las de `semana.de(p)` de quien sale en la lista.
-//   deTodos      los días que a nadie le cuentan (nadie los registró) o que les falta la entrada y la salida      dias     los que nadie registró, para abrir su tabla
+//   deTodos      los días que a nadie le cuentan (nadie los registró) o que les falta la entrada y la salida      dias     los que se arreglan en su tabla
 //   dePersonas   a quiénes no les cuenta cuál día, y quiénes no tienen nada en la semana      cuantas   cuántas personas son      de(id)   lo de una, para su renglón
 // La semana que se pagó con la raya de Excel no se pregunta: ésa ya se pagó.
 export function loQueNoVa(semana, cuentas, { hoy }) {
@@ -85,7 +85,7 @@ export function loQueNoVa(semana, cuentas, { hoy }) {
     ...(sinNada.length ? [`${juntar(sinNada.map(c => c.p.nombre))} no ${uno(sinNada, "tiene", "tienen")} nada registrado esta semana: no se ${uno(sinNada, "le", "les")} paga nada.`] : []),
   ];
   const de = (id) => { const c = cuentas.find(x => x.p.id === id), f = c ? [...c.sinExplicar, ...c.faltanMarcas].sort() : []; return f.length ? `No ${uno(f, "va", "van")} el ${diasConNombre(f)}: ${c.faltanMarcas.length && !c.sinExplicar.length ? "le falta su entrada y su salida" : "falta decir qué pasó"}.` : ""; };
-  return { deTodos, dias, dePersonas, cuantas: con.length, de };
+  return { deTodos, dias: [...new Set([...dias, ...semana.sinMarcas.keys()])].sort(), dePersonas, cuantas: con.length, de };
 }
 
 // LO DE UNA PERSONA, para ella («Mis días»): la misma cuenta de quien le paga. Hacía la suya aparte, y a quien abonó a su préstamo o tiene retención

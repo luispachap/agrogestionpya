@@ -9,6 +9,7 @@ import { semanaDePago, loQueFaltaDeLaSemana, loDemasPorEntregar, semanasSinPagar
 import { otorgarBono } from "./bonos.js";
 import { loQueHayQuePagar } from "./vigilancia.js";
 import { registrarCuadrilla } from "./eventuales.js";
+import { cortesVigentes, pintar } from "./cortes.js";
 
 const ADM = { id: "u1", nombre: "Administración", rol: "admin" }, SEM = { desde: "2026-11-16", hasta: "2026-11-22" }, DIAS = ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21"];
 let k = 0; const ev = (tipo, fecha, datos) => nuevoEvento({ tipo, cuando: `${fecha}T18:00:00Z`, fecha, quien: ADM, azar: (++k) / 1e6, datos });
@@ -161,4 +162,8 @@ test("antes_de_pagar_se_dice_que_dias_no_van_en_la_cuenta_y_de_quien", () => {
   // El sábado a media mañana, antes de registrar el día: a nadie le cuenta, y se dice una vez, no por persona.
   const sinHoy = que({ actividades: T(5, 5, 5) }); assert.deepEqual([sinHoy.deTodos, sinHoy.dePersonas, sinHoy.dias], [["Hoy (sábado 21) todavía no está registrado: no va en la cuenta de nadie."], [], ["2026-11-21"]]);
   const atrasado = que({ actividades: T(4, 4, 4) }); assert.deepEqual(atrasado.deTodos, ["Hoy (sábado 21) todavía no está registrado: no va en la cuenta de nadie.", "El viernes 20 no está registrado: no va en la cuenta de nadie."]);
+  // Pintado en la tabla y sin entrada ni salida: ese día se arregla en su tabla, y se ofrece abrirla.
+  const pintado = pintar({ eventos: [], trabajadorIds: ["t2"], fecha: DIAS[2], corteId: "c1", cortes: cortesVigentes([]), parcelaId: "p1", actividad: "Riego", quien: ADM, capturado: `${DIAS[2]}T18:00:00Z` }).eventos;
+  const sinMarcas = que({ actividades: [...T(6, 0, 6), ...trabajo("t2", DIAS.filter((_, i) => i !== 2))], eventos: pintado });
+  assert.deepEqual([sinMarcas.deTodos, sinMarcas.dePersonas, sinMarcas.dias, sinMarcas.de("t2")], [["El miércoles 18 hay 1 persona pintada en la tabla sin entrada ni salida: ese día todavía no le cuenta."], [], [DIAS[2]], "No va el miércoles 18: le falta su entrada y su salida."]);
 });

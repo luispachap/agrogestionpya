@@ -3824,7 +3824,7 @@
    "nivel": "P2",
    "estado": "corregido",
    "publicado": false,
-   "nota": "Si el renglón no se ve, lo mismo se dice en el aviso de la app. Al copiar un día se dice junto lo que ya se copió y los cortes que todavía no empiezan."
+   "nota": "Si el renglón no se ve, lo mismo se dice en el aviso de la app. Al copiar un día se dice junto lo que ya se copió y los cortes que todavía no empiezan. Y se puede poner en la tabla a los mismos del día que se copia, de un toque."
   },
   {
    "n": 332,

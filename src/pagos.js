@@ -252,10 +252,10 @@ export function registrarPagoEnPartes({ partes = [], corresponde = null, azar, .
 // esos se aplican antes, en el renglón de cada quien, y nunca se descuentan solos.
 //   renglones: [{ a, pendiente }] · anteriores: pagos de la semana anterior (`comoSePago`: los de la app, y los de la raya de Excel, que sólo traen de quién son)
 //   sinDecir: a quién se le dispersó en la raya con un nombre que nadie ha ligado. Si uno, y sólo uno, de la lista se llama igual (`llave`), va en su
-//   renglón como pregunta (`quiza`); no se le pone solo.
+//   renglón como pregunta (`quiza`: lo que se le dispersó y lo que se propone, sin pasar de lo que falta); no se le pone solo.
 export function propuestaDePagos(renglones = [], { anteriores = [], sinDecir = [], llave = String } = {}) {
   const transfPrevia = (a) => sumarDinero(anteriores.filter(p => p.datos?.a?.id === a.id && (!p.datos.a.tipo || p.datos.a.tipo === a.tipo) && p.datos.medio === "transferencia").map(p => p.datos.monto));
-  const seLlaman = (n) => renglones.filter(r => llave(r.a.nombre) === n).length, quizaDe = (r) => { const n = llave(r.a.nombre), x = sinDecir.filter(s => llave(s.nombre) === n); return x.length === 1 && seLlaman(n) === 1 && x[0].transferencia > 0 ? { nombre: x[0].nombre, transferencia: Math.min(x[0].transferencia, r.pendiente) } : null; };
+  const seLlaman = (n) => renglones.filter(r => llave(r.a.nombre) === n).length, quizaDe = (r) => { const n = llave(r.a.nombre), x = sinDecir.filter(s => llave(s.nombre) === n); return x.length === 1 && seLlaman(n) === 1 && x[0].transferencia > 0 ? { nombre: x[0].nombre, transferencia: Math.min(x[0].transferencia, r.pendiente), disperso: x[0].transferencia } : null; };
   return renglones.filter(r => r.pendiente > 0.004).map(r => {
     const antes = transfPrevia(r.a), transferencia = antes > 0 ? Math.min(antes, r.pendiente) : 0;
     return { a: r.a, quiza: antes > 0 ? null : quizaDe(r), pendiente: r.pendiente, debe: r.debe || 0, acuerdo: r.acuerdo || "", transferencia, efectivo: sumarDinero(r.pendiente, -transferencia), deLaSemanaPasada: antes > 0, recortada: antes > r.pendiente + 0.004 };

@@ -10,7 +10,7 @@ import { festivoEn } from "../festivos.js";
 import { DiaFestivo, NoSeTrabajo, comoEstaEn } from "../partes/festivo.jsx";
 import { SiguenDeVacaciones } from "../partes/vacaciones.jsx";
 import { estadoDeSemana } from "../cierres.js";
-import { horarioDe, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, diaParaCopiar, hayQuePreguntarSiTermino } from "../cortes.js";
+import { losMismosDe, horarioDe, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, diaParaCopiar, hayQuePreguntarSiTermino } from "../cortes.js";
 import { traerPronostico, planDelDia } from "../clima.js";
 import { planDelDia as planMandadoDe, quitarAsignacion, cambiarAsignacion } from "../asignaciones.js";
 import { experienciaObservada, catalogoEn as catalogoDeActividades } from "../actividades.js";
@@ -162,7 +162,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
   const presentes = t.filas.filter(f => f.checo || f.deLista).map(f => f.persona.id);
   // A quiénes pinta un toque en grupo: a todos los de la tabla (checaron, están en lista, se agregaron a mano o ya están pintados).
   const delGrupo = paraPintarEnGrupo(t).filter(id => !ausDelDia.has(id));
-  const ponerATodos = () => setAgregados(a => ({ ...a, [fecha]: [...new Set([...(a[fecha] || []), ...faltan.map(p => p.id)])] }));
+  const ponerA = (l) => setAgregados(a => ({ ...a, [fecha]: [...new Set([...(a[fecha] || []), ...l.map(p => p.id)])] })), ponerATodos = () => ponerA(faltan);
   const quitarDeLaTabla = (id) => { const sin = (a) => ({ ...a, [fecha]: (a[fecha] || []).filter(x => x !== id) }); setAgregados(sin); setBorradosAhora(sin); };
   const repetirAnterior = (i) => {
     const c0 = cortes[i - 1], c1 = cortes[i]; const celdas = t.celdas;
@@ -173,6 +173,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
   };
   // De qué día se copia: de ayer, o del más cercano con algo pintado (un lunes, ayer fue domingo; un día atrasado).
   const origenDeCopia = useMemo(() => diaParaCopiar(data.eventos, { fecha, hoy }), [data.eventos, fecha, hoy]);
+  const mismos = losMismosDe(data.eventos, { fecha: origenDeCopia?.fecha, faltan });   // los que estuvieron ese día y aquí todavía no están
   const copiarAyer = () => {
     const ayer = origenDeCopia?.fecha || sumarDias(fecha, -1); const celdas = celdasDelDia(data.eventos, { fecha: ayer }), luego = []; let hubo = 0;
     for (const c of cortes) {
@@ -360,6 +361,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
           <option value="">+ Agregar a alguien a este día (no checó ni está en la lista)…</option>
           {faltan.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
         </select>}
+        {mismos.length > 0 && mismos.length < faltan.length && <button className="btn btn-accent btn-sm" style={{ width: "100%", marginBottom: 6 }} onClick={() => ponerA(mismos)}>Poner a los mismos {origenDeCopia.ayer ? "de ayer" : `del ${diaConNombre(origenDeCopia.fecha)}`} ({mismos.length})</button>}
         {faltan.length > 1 && <button className="btn btn-outline btn-sm" style={{ width: "100%", marginBottom: 6 }} aria-label="Poner a todos en la tabla" onClick={ponerATodos}>{t.filas.length ? `Poner a los ${faltan.length} que faltan` : `Poner a toda la gente (${faltan.length})`}</button>}
         {t.filas.length === 0 ? <div className="text-sm text-muted">Ese día todavía no checó nadie ni se pasó lista. Si en el rancho todavía no se checa, pon a toda la gente con un toque, quita a quien no vino y pinta en qué anduvo cada quien.
           {!festivoEn(fecha) && !semanaCerrada && <div style={{ marginTop: 8 }}>Si ese día no se trabajó: <NoSeTrabajo fecha={fecha} data={data} add={add} session={session} className="btn btn-outline btn-sm" style={{ width: "auto" }} texto="No se trabajó: pagarles su día" /></div>}</div> : (

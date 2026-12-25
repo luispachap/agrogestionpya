@@ -190,7 +190,11 @@ with sync_playwright() as p:
     caso("guardado: lo dice, y hoy se queda con sus horas de antes", "7–10, 11–15, 16–18:30" in cuerpo(A) and A.get_by_label("Pintar a todos en 14–17").count() == 1 and subio(A), cuerpo(A)[-600:])
     avanza(A, 25); tabla(A)
     if A.get_by_label("Día de la tabla").input_value() != MANANA: dia(A, MANANA)
-    A.get_by_label("Agregar a alguien a este día").select_option(label="ANA INVENTADA"); A.wait_for_timeout(300)
+    # Los mismos de ayer, de un toque (25 dic: se agregaban uno por uno, o se ponía a toda la gente y se quitaba a quien no vino)
+    mis = A.get_by_role("button", name="Poner a los mismos de ayer (3)"); hay = mis.count(); esta = lambda n: A.get_by_label(f"Pintar el día de {n}").count() == 1
+    if hay: mis.click(); A.wait_for_timeout(300)
+    caso("al otro día se pone de un toque a los que estuvieron pintados ayer (Ana, Beto y Dani), no a toda la gente", hay == 1 and [esta(n) for n in ("ANA INVENTADA", "BETO INVENTADO", "DANI INVENTADA", "CARO INVENTADA")] == [True, True, True, False], [hay, cuerpo(A)[:900]])
+    for n in ("BETO INVENTADO", "DANI INVENTADA"): A.get_by_label(f"Quitar a {n} de la tabla de este día").click(); A.wait_for_timeout(200)
     caso("al otro día la tabla trae el horario nuevo", all(A.get_by_label(f"Pintar a todos en {c}").count() == 1 for c in ("7–10", "11–15", "16–18:30")), cuerpo(A)[:700])
     pincel(A, "PARCELA DOS", "Riego"); A.get_by_label("Pintar el día de ANA INVENTADA").click(); A.wait_for_timeout(500)
     A.get_by_role("button", name="Ponerle entrada y salida por lo pintado").click(); A.wait_for_timeout(800)
