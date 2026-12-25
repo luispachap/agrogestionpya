@@ -3456,6 +3456,51 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Sólo cuenta el trabajo; los pagos sin días se dicen aparte, con su importe."
+  },
+  {
+   "n": 291,
+   "modulo": "Parcelas",
+   "que": "La lista decía que lo último trabajado en una parcela era de un mes atrás con gente puesta ahí en la tabla del día de ayer, y la página de la parcela no traía ese día: sin su entrada y su salida no aparecía. Y una parcela que descansa salía como sin siembra en una pantalla y en descanso en otra",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo de la tabla del día sale con cuántos son y que falta su entrada y su salida (`pintadoSinHoras`)."
+  },
+  {
+   "n": 292,
+   "modulo": "Parcelas e Inicio",
+   "que": "El trabajo de varias personas registrado en la app salía en la página de la parcela con el nombre de la primera y el dinero de todas, y en Últimas actividades sin decir cuántas fueron",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Dice cuántas personas fueron, cada una una vez."
+  },
+  {
+   "n": 293,
+   "modulo": "Mano de obra",
+   "que": "Junto a lo cargado a parcelas salían también las horas de la bodega; el total no decía que es sin vacaciones ni festivos, y decía que reconocer las horas adicionales todavía no estaba en la app",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Las horas son las de las parcelas, y dice dónde está lo demás."
+  },
+  {
+   "n": 294,
+   "modulo": "De la raya al costo",
+   "que": "Llamaba estimada a la transferencia escrita en el renglón de quien no trae sus días, que el flujo de efectivo decía exacta",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo exacto y lo estimado son lo mismo en las dos pantallas."
+  },
+  {
+   "n": 295,
+   "modulo": "Socios y bolsas, Para decidir, Rendimiento",
+   "que": "Socios nombraba créditos en un dinero que no los traía; Para decidir comparaba con un promedio que no enseñaba y no era el que se leía arriba; y los mismos kilos se decían con y sin decimales",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cada cifra dice de qué es."
   }
  ],
  "no_se_pudo": [

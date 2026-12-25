@@ -796,7 +796,7 @@ function PanelHoras({ data, add, session, ini, fin }) {
     {gente.map(({ t, c }) => (
       <div key={t.id} className="card">
         <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>{t.nombre}</span><b>{horasDe(c.registradas)}</b></div>
-        <div className="mo-act"><span>Registradas</span><span className="text-muted">{c.dias.length} día(s)</span><b>{horasDe(c.registradas)}</b></div>
+        <div className="mo-act"><span>Registradas</span><span className="text-muted">{c.dias.length} {c.dias.length === 1 ? "día" : "días"}</span><b>{horasDe(c.registradas)}</b></div>
         <div className="mo-act"><span>Reconocidas</span><span /><b>{horasDe(c.reconocidas)}</b></div>
         <div className="mo-act"><span>Sin tratar</span><span /><b style={{ color: c.sinTratar > 0 ? "var(--gold)" : undefined }}>{horasDe(c.sinTratar)}</b></div>
         {c.reconocimientos.map(x => <div key={x.ev} className="text-xs text-muted">{periodoCorto(x.desde, x.hasta)}: {x.horas} h · {x.tratamiento} · autorizó {x.autorizo}</div>)}

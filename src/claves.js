@@ -23,7 +23,7 @@
 //    duda para que lo vea una persona, no se le asigna un papel.
 // ============================================================
 
-import { periodoCorto } from "./calculos.js";
+import { periodoCorto, fechaDicha } from "./calculos.js";
 import { recordar } from "./recordar.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 
@@ -204,7 +204,7 @@ export function clavesPorPreguntar(renglones = [], catalogo = new Map()) {
   for (const r of renglones) for (const c of leerClaves([...(r.claves || []), ...(String(r.cultivo ?? "").trim() ? [String(r.cultivo).trim()] : [])], catalogo, r.fecha || null)) {
     if (c.conocida) continue;
     const x = m.get(c.clave) || { clave: c.clave, original: c.original, clase: c.clase, falta: c.falta, veces: 0, escritas: new Set(), ejemplo: "" };
-    x.veces++; x.escritas.add(c.original); if (!x.ejemplo) x.ejemplo = [r.fecha, r.nombre, [...(r.claves || []), r.cultivo].filter(Boolean).join(" · ")].filter(Boolean).join(" — ");
+    x.veces++; x.escritas.add(c.original); if (!x.ejemplo) x.ejemplo = [r.fecha ? fechaDicha(r.fecha) : "", r.nombre, [...(r.claves || []), r.cultivo].filter(Boolean).join(" · ")].filter(Boolean).join(" — ");
     m.set(c.clave, x);
   }
   return [...m.values()].map(x => ({ ...x, escritas: [...x.escritas] })).sort((a, b) => b.veces - a.veces || a.clave.localeCompare(b.clave, "es", { numeric: true }));

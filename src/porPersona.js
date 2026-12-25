@@ -30,14 +30,26 @@ export function trabajosDe(id, { actividades = [], eventos = [] } = {}) {
   const ligadas = personasDeRayaLigadas(eventos);
   return (actividades || []).filter(a => cuenta(a) && !esPagoDeGrupo(a) && deQuien(a, ligadas) === id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 }
+// Lo de la tabla del día, junto por fecha: con un año de tablas, buscar cada día en todos los eventos no acababa.
+const tablaPorDia = (eventos) => { const m = new Map(); for (const e of vigentes(eventos)) if (e.datos?.corte && e.fecha) { if (!m.has(e.fecha)) m.set(e.fecha, []); m.get(e.fecha).push(e); } return m; };
 // El último día que se trabajó en cada parcela, de donde esté registrado (el aviso «sin actividad reciente»).
 export function ultimoDiaPorParcela({ actividades = [], eventos = [] } = {}) {
   const m = new Map(), pon = (id, f) => { if (id && f && (!m.has(id) || f > m.get(id))) m.set(id, f); };
   for (const a of actividades || []) if (cuenta(a)) pon(a.parcelaId, a.fecha);
   // Lo pintado en la tabla del día que todavía no tiene su entrada y su salida (lo pintado por error y borrado no cuenta).
-  const porDia = new Map(); for (const e of vigentes(eventos)) if (e.datos?.corte && e.fecha) { if (!porDia.has(e.fecha)) porDia.set(e.fecha, []); porDia.get(e.fecha).push(e); }
-  for (const [fecha, suyos] of porDia) for (const c of celdasDelDia(suyos, { fecha }).values()) pon(c.valor?.parcelaId, fecha);
+  for (const [fecha, suyos] of tablaPorDia(eventos)) for (const c of celdasDelDia(suyos, { fecha }).values()) pon(c.valor?.parcelaId, fecha);
   return m;
+}
+// LO QUE ESTÁ EN LA TABLA DEL DÍA Y TODAVÍA NO TIENE HORAS, por parcela: qué día, en qué y cuántos son, lo más nuevo primero. Sin su entrada y su salida no
+// hay costo y no sale en lo trabajado, pero la gente sí se puso ahí. Quien ese día ya tiene su trabajo contado sale por él; el día que trae la raya lo dice la raya.
+export function pintadoSinHoras({ actividades = [], eventos = [] } = {}) {
+  const porDia = tablaPorDia(eventos), ya = new Set(), conRaya = new Set(), g = new Map();
+  for (const a of actividades || []) if (porDia.has(a?.fecha) && cuenta(a)) { if (!a._deRaya) ya.add(`${a.fecha}|${a.registradoPor?.id || a.trabajadorId || ""}`); else if (!a._deRaya.sinDias) conRaya.add(a.fecha); }
+  for (const [fecha, suyos] of porDia) if (!conRaya.has(fecha)) for (const [celda, c] of celdasDelDia(suyos, { fecha })) {
+    const id = celda.split("|")[0], { parcelaId, actividad = "Sin decir" } = c.valor || {}; if (!parcelaId || ya.has(`${fecha}|${id}`)) continue;
+    const k = `${fecha}|${parcelaId}|${actividad}`; if (!g.has(k)) g.set(k, { fecha, parcelaId, actividad, quienes: new Set() }); g.get(k).quienes.add(id);
+  }
+  return [...g.values()].map(({ quienes, ...x }) => ({ ...x, personas: quienes.size })).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.personas - a.personas);
 }
 
 // Lo que se le pagó a uno por su GRUPO («17X350», o un renglón de cincuenta mil pesos a nombre del responsable) es costo del rancho,

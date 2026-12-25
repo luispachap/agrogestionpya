@@ -105,7 +105,7 @@ export default function ParaDecidir({ data, upd, session }) {
           <td className="num">{p.valorCosecha == null ? "—" : fmt(p.valorCosecha)}</td><td className="num">{p.utilidad == null ? "—" : fmt(p.utilidad)}</td><td className="num">{p.utilidadHa == null ? "—" : fmt(p.utilidadHa)}</td></tr>)}</tbody></table></div>}
       {ciclo && ciclo.sinParcela > 0 && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Además {fmt(ciclo.sinParcela)} del ciclo sin parcela (bodega, días sin lugar): cuentan en el ciclo, no en una parcela.</div>}
       {ciclo && !ciclo.parcelas.some(p => p.valorCosecha != null || p.ingresos) && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>De este ciclo no hay salidas por báscula ni ventas con parcela: lo que produjo y lo que vale no se sabe todavía.</div>}
-      {caras.length > 0 && <div className="text-sm" style={{ marginTop: 8 }} aria-label="Parcelas caras"><b>Más caras que el promedio del ciclo:</b> {caras.map(p => `${p.nombre} (${p.porQue})`).join(" · ")}</div>}
+      {caras.length > 0 && <div className="text-sm" style={{ marginTop: 8 }} aria-label="Parcelas caras"><b>Más caras que el promedio de las parcelas de este ciclo{ciclo.promedioParcelas ? ` (${fmt(ciclo.promedioParcelas)} por hectárea, sin la bodega ni los trabajos sueltos)` : ""}:</b> {caras.map(p => `${p.nombre} (${p.porQue})`).join(" · ")}</div>}
     </div>
 
     <div className="card ancha" aria-label="Comparar ciclos">

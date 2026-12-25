@@ -30,9 +30,9 @@ export default function RendimientoParcelas({ data, onClose }) {
           {bascula.map(b => <div key={`${b.parcelaId}|${b.cultivo}|${b.anio}`} style={{ borderTop: "1px solid var(--border)", padding: "8px 0" }}>
             <div className="flex-b">
               <div><div className="font-bold">{b.parcela} · {b.cultivo}</div><div className="text-xs text-muted">{b.anio} · {b.salidas} salida{b.salidas === 1 ? "" : "s"}{b.ha ? ` · ${fmtN(b.ha)} ha` : " · sin hectáreas anotadas"}</div></div>
-              <div style={{ textAlign: "right" }}><div className="li-val">{fmtN(Math.round(b.kg))} kg</div><div className="text-xs text-muted">{b.kgHa !== null ? `${fmtN(b.kgHa)} kg/ha` : "kg/ha: no se sabe"}</div></div>
+              <div style={{ textAlign: "right" }}><div className="li-val">{fmtN(b.kg)} kg</div><div className="text-xs text-muted">{b.kgHa !== null ? `${fmtN(b.kgHa)} kg/ha` : "kg/ha: no se sabe"}</div></div>
             </div>
-            {b.categorias.length > 0 && <div className="text-xs" style={{ marginTop: 4 }}>{b.categorias.map(c => `${c.categoria} ${fmtN(Math.round(c.kg))} kg${c.pct !== null ? ` (${c.pct}%)` : ""}`).join(" · ")}{b.sinClasificarKg > 0 ? ` · sin clasificar ${fmtN(Math.round(b.sinClasificarKg))} kg` : ""}</div>}
+            {b.categorias.length > 0 && <div className="text-xs" style={{ marginTop: 4 }}>{b.categorias.map(c => `${c.categoria} ${fmtN(c.kg)} kg${c.pct !== null ? ` (${c.pct}%)` : ""}`).join(" · ")}{b.sinClasificarKg > 0 ? ` · sin clasificar ${fmtN(Math.round(b.sinClasificarKg))} kg` : ""}</div>}
             {b.sinPesar > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>{b.sinPesar} salida{b.sinPesar === 1 ? "" : "s"} sin pesada completa: no cuenta{b.sinPesar === 1 ? "" : "n"} aquí.</div>}
           </div>)}
         </div>}

@@ -82,6 +82,8 @@ export const fmt = (n) => {
 };
 
 export const fmtN = (n) => new Intl.NumberFormat("es-MX").format(n || 0);
+// Cuántos hay, en palabras: «1 día», «1,514 pagos». (Las pantallas decían «3342 movimiento(s)» y «1 días».)
+export const cuantos = (n, uno, varios) => `${fmtN(n)} ${Number(n) === 1 ? uno : varios}`;
 
 /* ════════════ CANTIDAD CON LETRA ════════════ */
 

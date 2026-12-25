@@ -3,7 +3,7 @@
 // La cuenta la hace src/costoRaya.js (en normalizeData); aquí sólo se enseña y se contesta.
 import { YMas } from "../piezas.jsx";
 import { useMemo, useState } from "react";
-import { fmt, unico, sumarDinero, revisarParcela, periodoCorto, fechaDicha } from "../calculos.js";
+import { fmt, unico, sumarDinero, revisarParcela, periodoCorto, fechaDicha, cuantos } from "../calculos.js";
 import { today } from "../inicial.js";
 import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcelas } from "../claves.js";
 import { ciclosDeLaRaya, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer, dispersionesDeRaya, decirDispersionDeRaya, leerDispersionesPegadas } from "../costoRaya.js";
@@ -182,7 +182,7 @@ export default function RayaAlCosto({ data, add, upd, sello, historico, datosRef
       <div className="card-title">De la raya al costo</div>
       <div className="text-xs text-muted">Lo que se le pagó a cada persona cada semana se reparte entre sus días, y cada día va a donde dice su raya: a la parcela de ese lugar (y así al ciclo que tenía ESE día), a la bodega de su cultivo o a general. Lo que no se puede ubicar no se reparte a ojo: queda sin parcela hasta que digas qué es. <b>La raya trae sólo el efectivo</b>: lo dispersado por transferencia se dice abajo, como estimado; lo que no se diga no viene en la raya.</div>
       <div className="text-sm" style={{ marginTop: 8, display: "grid", gap: 2 }}>
-        <div>Pagado en las rayas: <b>{fmt(totalPagado)}</b> ({pagos.length} pagos de {personas.length} personas)</div>
+        <div>Pagado en las rayas: <b>{fmt(totalPagado)}</b> ({cuantos(pagos.length, "pago", "pagos")} de {cuantos(personas.length, "persona", "personas")})</div>
         {costo?.dispersado > 0 && <div>Dispersión sumada al costo: <b>{fmt(costo.dispersado)}</b>{costo.dispersadoDeLista > 0 ? ` (${fmt(costo.dispersadoDeLista)} exacta, de las listas de nómina; ${fmt(sumarDinero(costo.dispersado, -costo.dispersadoDeLista))} estimada)` : " (estimada)"}</div>}
         <div>Ya en una parcela: <b>{fmt(enParcela)}</b></div>
         <div>En la bodega, por cultivo: <b>{fmt(enBodega)}</b> · General: <b>{fmt(general)}</b></div>
@@ -236,9 +236,9 @@ export default function RayaAlCosto({ data, add, upd, sello, historico, datosRef
       {ver.lugares && <>
         <div className="text-xs text-muted" style={{ marginTop: 4 }}>Mientras un lugar esté por decir, lo de ahí queda sin parcela. Al decirlo, todo lo de ese lugar se acomoda solo. Se puede corregir después; lo anterior se conserva.</div>
         {lugares.map(l => { const pr = propuesta(l.clave), valor = eleccion[l.clave] ?? (l.parcelaId || pr), g = grupoDe(l.clave), lg = ligas.get(l.clave);
-          if (lg?.tipo === "grupo") return (<div key={l.clave} className="text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}><b>{l.clave}</b> · {l.dias} días · {fmt(l.monto)}<span className="text-muted"> · una de {(lg.parcelaIds || []).map(id => parcelas.find(p => p.id === id)?.nombre).join(", ")}, según el cultivo del día</span></div>);
+          if (lg?.tipo === "grupo") return (<div key={l.clave} className="text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}><b>{l.clave}</b> · {cuantos(l.dias, "día", "días")} · {fmt(l.monto)}<span className="text-muted"> · una de {(lg.parcelaIds || []).map(id => parcelas.find(p => p.id === id)?.nombre).join(", ")}, según el cultivo del día</span></div>);
           return (<div key={l.clave} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
-            <div className="text-sm"><b>{l.clave}</b> · {l.dias} días · {fmt(l.monto)}{l.parcelaId ? <span className="text-muted"> · ya es {parcelas.find(p => p.id === l.parcelaId)?.nombre}</span> : l.general ? <span className="text-muted"> · general</span> : <span style={{ color: "var(--gold)" }}> · por decir</span>}</div>
+            <div className="text-sm"><b>{l.clave}</b> · {cuantos(l.dias, "día", "días")} · {fmt(l.monto)}{l.parcelaId ? <span className="text-muted"> · ya es {parcelas.find(p => p.id === l.parcelaId)?.nombre}</span> : l.general ? <span className="text-muted"> · general</span> : <span style={{ color: "var(--gold)" }}> · por decir</span>}</div>
             {!l.parcelaId && !l.general && <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
               <select className="inp" aria-label={`Parcela de ${l.clave}`} value={valor} onChange={e => setEleccion(x => ({ ...x, [l.clave]: e.target.value }))}>
                 <option value="">Escoge…</option>{parcelas.map(p => <option key={p.id} value={p.id}>{p.nombre}{p.id === pr ? " (parece ésta)" : ""}</option>)}{g.length >= 2 && <option value={`grupo:${g.map(p => p.id).join(",")}`}>Una de: {g.map(p => p.nombre).join(", ")} (según el cultivo del día; si no, {g[0].nombre}){pr.startsWith("grupo:") ? " (parece)" : ""}</option>}<option value="general">No es una parcela: trabajo general</option><option value="nueva">No está en la app: darla de alta…</option>
@@ -247,7 +247,7 @@ export default function RayaAlCosto({ data, add, upd, sello, historico, datosRef
             </div>}
             {valor === "nueva" && !l.parcelaId && <ParcelaNueva clave={l.clave} data={data} add={add} alGuardar={(id) => { setEleccion(x => ({ ...x, [l.clave]: id })); }} />}
           </div>); })}
-        {(costo?.porLugar || []).filter(x => !lugares.some(l => l.clave === x.lugar)).map(x => (<div key={x.lugar} className="text-xs text-muted" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>{x.lugar === "(sin lugar)" ? "Días sin lugar escrito" : x.lugar}: {x.dias} días · {fmt(x.monto)} — {x.lugar === "(sin lugar)" ? "lo que fue trabajo se dice arriba, en «¿Dónde trabajaron?»; lo demás son vacaciones, incapacidades o el aguinaldo" : x.porque}</div>))}
+        {(costo?.porLugar || []).filter(x => !lugares.some(l => l.clave === x.lugar)).map(x => (<div key={x.lugar} className="text-xs text-muted" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>{x.lugar === "(sin lugar)" ? "Días sin lugar escrito" : x.lugar}: {cuantos(x.dias, "día", "días")} · {fmt(x.monto)} — {x.lugar === "(sin lugar)" ? "lo que fue trabajo se dice arriba, en «¿Dónde trabajaron?»; lo demás son vacaciones, incapacidades o el aguinaldo" : x.porque}</div>))}
       </>}
     </div>
 

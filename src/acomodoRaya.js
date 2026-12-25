@@ -202,11 +202,14 @@ export function ultimasActividades(actividades = [], { catalogo = new Map(), cua
   for (const a of actividades) {
     if (!a?.fecha || a.cancelado) continue;
     const donde = a.parcelaId || (a.esBodega ? `bodega:${a.cultivoBodega || ""}` : "sin");
-    const k = `${a.fecha}|${donde}|${a.tipo || ""}`, x = g.get(k) || { ...a, id: k, costoTotal: 0, personas: 0, deRaya: !!a._deRaya };
-    x.costoTotal = sumarDinero(x.costoTotal, Number(a.costoTotal) || 0); x.personas += a._deRaya ? (a._deRaya.cuenta?.personas || 1) : 0;
+    const k = `${a.fecha}|${donde}|${a.tipo || ""}`, x = g.get(k) || { ...a, id: k, costoTotal: 0, gente: new Map(), deRaya: !!a._deRaya };
+    x.costoTotal = sumarDinero(x.costoTotal, Number(a.costoTotal) || 0);
+    // Cuántos fueron: cada persona una vez, y un grupo por los que eran. (25 dic: de lo hecho en la app no se contaba, y la parcela decía el nombre del primero con el dinero de todos.)
+    const quien = a._deRaya ? a.trabajadorNombre || a.id : a.registradoPor?.id || a.trabajadorId || a.trabajadorNombre || "";
+    if (quien) x.gente.set(quien, Math.max(x.gente.get(quien) || 0, Number(a._deRaya ? a._deRaya.cuenta?.personas : a.cuadrilla_personas) || 1));
     g.set(k, x);
   }
-  return [...g.values()].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.costoTotal - a.costoTotal).slice(0, cuantas).map(x => {
-    return { ...x, tipo: nombreDeTipo(x.tipo, x.deRaya, catalogo) };
+  return [...g.values()].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.costoTotal - a.costoTotal).slice(0, cuantas).map(({ gente, ...x }) => {
+    return { ...x, personas: [...gente.values()].reduce((s, n) => s + n, 0), tipo: nombreDeTipo(x.tipo, x.deRaya, catalogo) };
   });
 }

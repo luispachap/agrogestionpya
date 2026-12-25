@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loQuePaso, cabezaDeParcela, cuantosPorClase, textoDeNota } from "./laParcela.js";
+import { loQuePaso, cabezaDeParcela, cuantosPorClase, textoDeNota, loUltimoAqui } from "./laParcela.js";
 
 const P = { id: "pa1763500000000ab12cd3", nombre: "PARCELA INVENTADA", ranchoId: "ra1", hectareas: "4.5" };
 const evt = (id, tipo, fecha, datos) => ({ id, tipo, fecha, cuando: fecha + "T10:00:00Z", datos, _validacion: "autorizado" });
@@ -33,6 +33,7 @@ test("la_cabeza_de_la_parcela_dice_el_cultivo_de_hoy_y_de_donde_salio", () => {
   const sin = cabezaDeParcela({ parcela: { ...P, hectareas: 0, cultivo: "" }, siembras: [], hoy: "2026-12-17" });
   assert.equal(sin.cultivo, null, "lo que no se sabe no se inventa"); assert.equal(sin.deDonde, "nadie"); assert.equal(sin.hectareas, null);
   assert.equal(cabezaDeParcela({ parcela: { ...P, cultivo: "Maíz" }, siembras: [], hoy: "2026-12-17" }).deDonde, "anotado");
+  assert.equal(cabezaDeParcela({ parcela: { ...P, cultivo: "En descanso" }, siembras: [], hoy: "2026-12-17" }).deDonde, "descanso", "que descansa no es un cultivo anotado: alguien dijo que no hay nada sembrado");
 });
 
 test("la_pagina_de_la_parcela_no_toca_dinero_ni_escribe_nada", async () => {
@@ -52,4 +53,28 @@ test("una_nota_dicha_al_asistente_se_lee_en_la_parcela_y_no_sale_en_blanco", () 
   // El asistente la guarda en `nota`; la que se escribe en la parcela, en `texto`.
   const l = loQuePaso({ parcelaId: "p1", bitacora: [{ id: "b1", parcelaId: "p1", fecha: "2026-12-01", nota: "Se vio plaga en la orilla" }, { id: "b2", parcelaId: "p1", fecha: "2026-12-02", texto: "Se regó de más" }] });
   assert.deepEqual(l.map(x => x.detalle), ["Se regó de más", "Se vio plaga en la orilla"]); assert.equal(textoDeNota(null), "");
+});
+
+// 25 dic: el trabajo de dos personas en una parcela decía el nombre de la primera con el dinero de las dos.
+test("lo_que_se_hizo_en_una_parcela_dice_cuantos_fueron_y_no_solo_el_primero", () => {
+  const act = (id, quien, mas = {}) => ({ id, parcelaId: P.id, fecha: "2026-12-22", tipo: "Limpieza", costoTotal: 500, trabajadorNombre: quien, registradoPor: { tipo: "trabajador", id: `t-${quien}`, nombre: quien }, _deEventos: ["x"], ...mas });
+  const de = (actividades) => loQuePaso({ parcelaId: P.id, parcelas: [P], actividades }).map(x => [x.detalle, x.costo]);
+  assert.deepEqual(de([act("a", "UNO"), act("b", "DOS")]), [["2 personas", 1000]]);
+  assert.deepEqual(de([act("a", "UNO"), act("b", "UNO")]), [["UNO", 1000]], "la misma persona en dos cortes es una");
+  assert.deepEqual(de([act("a", "CUADRILLA INVENTADA", { cuadrilla_personas: 12 })]), [["12 personas", 500]]);
+  const raya = (id, quien, personas) => ({ id, parcelaId: P.id, fecha: "2026-12-10", tipo: "Deshierbe", costoTotal: 300, trabajadorNombre: quien, _deRaya: { cuenta: personas ? { personas } : undefined } });
+  assert.deepEqual(de([raya("r1", "UNO"), raya("r2", "UNO"), raya("r3", "GRUPO", 10)]), [["11 personas", 900]], "en la raya también: dos renglones suyos el mismo día son una persona");
+});
+
+test("la_gente_que_esta_en_la_tabla_del_dia_sale_en_su_parcela_aunque_le_falten_sus_horas", () => {
+  const ev = (id, fecha, ids, datos) => ({ id, tipo: "asignacion", estado: "vigente", cuando: `${fecha}T13:00:00.000Z`, capturado: `${fecha}T14:00:00.000Z`, fecha, quien: { id: "u1", nombre: "X" }, datos: { corte: "c1", trabajadorIds: ids, ...datos } });
+  const l = loQuePaso({ parcelaId: P.id, parcelas: [P], actividades: [], eventos: [ev("e1", "2026-12-23", ["t1", "t2"], { parcelaId: P.id, actividad: "Aflojar hule" }), ev("e2", "2026-12-23", ["t3"], { parcelaId: "otra", actividad: "Riego" })] });
+  assert.deepEqual(l.map(x => [x.fecha, x.clase, x.que, x.detalle, x.costo]), [["2026-12-23", "actividad", "Aflojar hule", "2 personas · falta su entrada y su salida", null]]);
+});
+
+test("lo_ultimo_que_se_trabajo_en_una_parcela_es_lo_ultimo_aunque_le_falten_sus_horas", () => {
+  const ciclo = { nombre: "Frijol 2026", hasta: "2026-11-21" }, tabla = [{ fecha: "2026-12-23", parcelaId: "p1", actividad: "Aflojar hule", personas: 7 }, { fecha: "2026-12-23", parcelaId: "p1", actividad: "Riego", personas: 1 }, { fecha: "2026-12-20", parcelaId: "p1", actividad: "Riego", personas: 2 }];
+  assert.deepEqual(loUltimoAqui(ciclo, tabla), { que: "Aflojar hule (7 personas) y Riego (1 persona)", fecha: "2026-12-23", ciclo });
+  assert.deepEqual(loUltimoAqui({ ...ciclo, hasta: "2026-12-23" }, tabla), { que: "", fecha: "2026-12-23", ciclo: { ...ciclo, hasta: "2026-12-23" } }, "si ese día ya tiene costo, lo dice el ciclo");
+  assert.deepEqual(loUltimoAqui(undefined, tabla.slice(2)), { que: "Riego (2 personas)", fecha: "2026-12-20", ciclo: null }); assert.equal(loUltimoAqui(undefined, []), null);
 });

@@ -106,11 +106,11 @@ function ManoDeObra({ data, add, session, onClose }) {
           </div>
         )}
         <div className="card">
-          <div className="stat-label">Lo que se ganó el personal en el periodo</div>
+          <div className="stat-label">Lo que se ganó el personal por su trabajo</div>
           <div className="stat-val" style={{ fontSize: 30 }}>{fmt(sumarDinero(r.total, cq.totalPagos, totalTecleado))}</div>
           {(cq.total > 0 || totalTecleado > 0) && <div className="text-xs text-muted">Con el checador {fmt(r.total)}{cq.total > 0 ? ` · cuadrillas ${fmt(cq.totalPagos)}` : ""}{totalRaya > 0 ? ` · de la raya ${fmt(totalRaya)}` : ""}{totalAMano > 0 ? ` · capturado como actividad ${fmt(totalAMano)}` : ""}{cq.totalFlete > 0 ? ` · más ${fmt(cq.totalFlete)} de flete externo` : ""}</div>}
           <div className="mo-dos">
-            <div><div className="stat-label">Cargado a parcelas</div><b>{fmt(sumarDinero(r.totalAParcelas, cq.total, tecleadoAParcelas))}</b>{(r.minutosAsignados > 0 || !totalRaya) && <div className="text-xs text-muted">{horasDe(r.minutosAsignados - r.porVehiculo.reduce((n, v) => n + v.minutos, 0))} de planta</div>}</div>
+            <div><div className="stat-label">Cargado a parcelas</div><b>{fmt(sumarDinero(r.totalAParcelas, cq.total, tecleadoAParcelas))}</b>{(r.minutosAParcelas > 0 || !totalRaya) && <div className="text-xs text-muted">{horasDe(r.minutosAParcelas)} de planta</div>}</div>
             <div><div className="stat-label">Fuera de parcelas</div><b>{fmt(sumarDinero(r.totalSinAsignar, totalTecleado, -tecleadoAParcelas, -tecleadoABodega))}</b>{(r.minutosSinAsignar > 0 || !totalRaya) && <div className="text-xs text-muted">{horasDe(r.minutosSinAsignar)}</div>}</div>
           </div>
           {r.totalSinAsignar > 0 && (
@@ -121,7 +121,7 @@ function ManoDeObra({ data, add, session, onClose }) {
           )}
           {aBodega > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>En la bodega (no es de una parcela)</span><b>{fmt(aBodega)}</b></div>}
           {r.totalAVehiculos > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>Operando vehículos</span><span className="text-muted">{horasDe(r.porVehiculo.reduce((n, v) => n + v.minutos, 0))}</span><b>{fmt(r.totalAVehiculos)}</b></div>}
-          <div className="text-xs text-muted" style={{ marginTop: 8 }}>Las partes suman exacto lo pagado. Tiempo sin asignar no quiere decir tiempo perdido: quiere decir que falta aclararlo. No se reparte entre las parcelas para que cuadre.</div>
+          <div className="text-xs text-muted" style={{ marginTop: 8 }}>Las partes suman exacto. Es sólo lo trabajado: las vacaciones, los festivos y los permisos que se pagan están en Pagos al personal. Tiempo sin asignar no quiere decir tiempo perdido: quiere decir que falta aclararlo. No se reparte entre las parcelas para que cuadre.</div>
         </div>
 
         {aMano.length > 0 && (
@@ -162,8 +162,8 @@ function ManoDeObra({ data, add, session, onClose }) {
         {adicionales.length > 0 && (
           <div className="card">
             <div className="card-title">Horas adicionales registradas</div>
-            {adicionales.sort((a, b) => b.minutos - a.minutos).map(h => <div key={h.trabajadorId} className="mo-act"><span>{nombre(h.trabajadorId)}</span><span className="text-muted">{h.dias} día(s)</span><b>{horasDe(h.minutos)}</b></div>)}
-            <div className="text-xs text-muted" style={{ marginTop: 8 }}>Es el tiempo por encima de las {ajusteVigente(data.eventos, "horas_jornada").valor} horas del horario habitual, sacado de las marcas. Registrarlas no cambia el pago: reconocerlas para pagarlas necesita autorización, y eso todavía no está en la app.</div>
+            {adicionales.sort((a, b) => b.minutos - a.minutos).map(h => <div key={h.trabajadorId} className="mo-act"><span>{nombre(h.trabajadorId)}</span><span className="text-muted">{h.dias} {h.dias === 1 ? "día" : "días"}</span><b>{horasDe(h.minutos)}</b></div>)}
+            <div className="text-xs text-muted" style={{ marginTop: 8 }}>Es el tiempo por encima de las {ajusteVigente(data.eventos, "horas_jornada").valor} horas del horario habitual, sacado de las marcas. Registrarlas no cambia el pago: se reconocen, si se van a pagar, en Pagos al personal → Más → Horas adicionales.</div>
           </div>
         )}
         {(cq.pendientes.length > 0 || cq.propios.length > 0) && (

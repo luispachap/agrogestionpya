@@ -14,7 +14,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   va `<YMas n={lista.length} de={N} />`; `<GraficaBarras … suma>` dice además cuánto suman los que no cupieron (dinero, kilos,
   cajas; un rendimiento por hectárea no se suma). Lo vigila `src/listasCortadas.test.js`, con el mismo número en los dos lados.
 - **Últimas actividades del inicio** (`ultimasActividades`, `acomodoRaya.js`): salen de `actividadesContables`, así que
-  también lo de la raya; un renglón por día, lugar y actividad, con su nombre y cuántas personas.
+  también lo de la raya; un renglón por día, lugar y actividad, con su nombre y cuántas personas (de la app también, desde el 25 dic).
+- **Cuántos hay se dice con `cuantos(n, "día", "días")` (`calculos.js`)**: «1 día», «1,514 pagos»; no «1 días» ni «3342 movimiento(s)».
 - **`src/porExplicar.js`** (`<LoQueFaltaExplicar>`, tarjeta `explicar` del inicio del administrador): lo pendiente de
   varias pantallas junto, con dónde se resuelve. No cambia números. `auditoria_explicar` (8).
 - **`src/tutoriales.js` + `<TutorialDePantalla>`: TUTORIALES (Luis, 8 dic).** `TUTORIALES[pantalla]` con versión,
@@ -96,6 +97,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
     revisiones y notas, filtrable), el costo del ciclo (sólo a quien ve dinero) y «Registrar en esta parcela», que abre la
     captura de siempre con la parcela YA puesta (`navParam.parcelaId` → `parcelaInicial` en Aplicaciones, Registrar
     actividad y Riego). Desde el mapa: «Ver todo de esta parcela». No calcula nada nuevo y no escribe. `parcela` (10).
+    **La gente que está en la tabla del día sale en su parcela aunque le falten sus horas (25 dic, `pintadoSinHoras` en `porPersona.js`)**: sin
+    entrada y salida no hay costo, y la lista decía que lo último era de hace un mes. Ahí se dice cuántos son y qué falta. El trabajo de varios dice
+    CUÁNTOS fueron, nunca el nombre del primero con el dinero de todos; cada persona cuenta una vez.
   - **«+ Registrar»** en medio de la barra de abajo (`REGISTRAR`, `paraRegistrar` en `menu.js`): todo lo que esa persona
     puede registrar, dicho como se dice; cada renglón abre la captura de siempre. Con él, a la barra le caben DOS accesos
     además de Inicio y Menú (`topeBarra`). **Una captura nueva se agrega a `REGISTRAR`.**

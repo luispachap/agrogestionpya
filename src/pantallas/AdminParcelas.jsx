@@ -14,6 +14,7 @@ import { porParcelaYCiclo } from "../ciclosDelRancho.js";
 // Un rancho en palabras: sus hectáreas (las anotadas o, si no, las de sus parcelas) y cuántas parcelas se trabajan.
 function delRanchoEnPalabras(r, parcelas) {
   const suyas = (parcelas || []).filter(p => p.ranchoId === r.id && p.activo !== false), ha = suyas.reduce((n, p) => n + (Number(p.hectareas) || 0), 0);
+  if (!suyas.length) return Number(r.hectareas) > 0 ? `${fmtN(r.hectareas)} ha · sin parcelas que se trabajen` : "sin parcelas que se trabajen";
   return `${Number(r.hectareas) > 0 ? `${fmtN(r.hectareas)} ha` : ha > 0 ? `${fmtN(Math.round(ha * 100) / 100)} ha en sus parcelas` : "faltan sus hectáreas"} · ${suyas.length} ${suyas.length === 1 ? "parcela" : "parcelas"}`;
 }
 

@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (290: 290 corregidos, 31 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (295: 295 corregidos, 36 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -399,6 +399,11 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 288 | Pagos al personal | Si una semana se pagaba en la app y además se subía la hoja de Excel, a quien ahí viene con un nombre sin ligar el dinero le salía dos veces en el flujo, y a los demás les salía que se les había dado de más | P1 | Corregido **sin publicar**: Es el mismo dinero: cuenta una vez. Se ensayó con la hoja y los pagos de una semana completa. |
 | 289 | Asistente e Inicio | De un día que sólo está en la raya de Excel el asistente contestaba que no había registro de nadie y ponía cada trabajo con 0 personas; y en el inicio, los días que ya trae la hoja salían como olvidados | P2 | Corregido **sin publicar**: La raya dice quién trabajó y en qué: se contesta con sus nombres. A quien nadie ha ligado se le nombra como viene en la hoja. |
 | 290 | Resumen semanal | En lo que se trabajó en la semana contaba como trabajos los pagos de la raya que no dicen de qué días, las vacaciones y las incapacidades | P3 | Corregido **sin publicar**: Sólo cuenta el trabajo; los pagos sin días se dicen aparte, con su importe. |
+| 291 | Parcelas | La lista decía que lo último trabajado en una parcela era de un mes atrás con gente puesta ahí en la tabla del día de ayer, y la página de la parcela no traía ese día: sin su entrada y su salida no aparecía. Y una parcela que descansa salía como sin siembra en una pantalla y en descanso en otra | P2 | Corregido **sin publicar**: Lo de la tabla del día sale con cuántos son y que falta su entrada y su salida (`pintadoSinHoras`). |
+| 292 | Parcelas e Inicio | El trabajo de varias personas registrado en la app salía en la página de la parcela con el nombre de la primera y el dinero de todas, y en Últimas actividades sin decir cuántas fueron | P2 | Corregido **sin publicar**: Dice cuántas personas fueron, cada una una vez. |
+| 293 | Mano de obra | Junto a lo cargado a parcelas salían también las horas de la bodega; el total no decía que es sin vacaciones ni festivos, y decía que reconocer las horas adicionales todavía no estaba en la app | P3 | Corregido **sin publicar**: Las horas son las de las parcelas, y dice dónde está lo demás. |
+| 294 | De la raya al costo | Llamaba estimada a la transferencia escrita en el renglón de quien no trae sus días, que el flujo de efectivo decía exacta | P3 | Corregido **sin publicar**: Lo exacto y lo estimado son lo mismo en las dos pantallas. |
+| 295 | Socios y bolsas, Para decidir, Rendimiento | Socios nombraba créditos en un dinero que no los traía; Para decidir comparaba con un promedio que no enseñaba y no era el que se leía arriba; y los mismos kilos se decían con y sin decimales | P3 | Corregido **sin publicar**: Cada cifra dice de qué es. |
 
 ## Lo que no se pudo ejecutar y por qué
 

@@ -69,6 +69,9 @@ test("lo_dispersado_de_un_dia_que_ya_trae_la_app_tambien_sale_de_su_cifra", () =
   const h = [{ ...pago(5, 600), dispersion: 300 }, dia(5, "2026-01-05", "A16 RA4 AJOS"), dia(5, "2026-01-06", "A16 RA4 AJOS"), dia(5, "2026-01-07", "A16 RA4 AJOS")];
   const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas, deLaApp: [{ trabajadorId: "t1", fecha: "2026-01-06" }], personas: new Map([["PERSONA UNO", { trabajadorId: "t1" }]]) });
   assert.deepEqual([r.total, r.dispersado, r.dispersadoDeLista], [600, 200, 200]);
+  // Lo escrito en el renglón de quien no trae sus días también es exacto (25 dic: «De la raya al costo» llamaba estimada a una semana entera que el flujo decía exacta).
+  const s = costoDeLaRaya({ historico: [{ ...pago(5, 600), dispersion: 300 }], siembras: [] });
+  assert.deepEqual([s.total, s.dispersado, s.dispersadoDeLista, !!s.actividades[0]._deRaya.estimado], [900, 300, 300, false]);
 });
 test("lo_que_trae_la_app_por_persona_y_dia_no_incluye_lo_de_la_raya_ni_lo_que_no_costo", () => {
   const l = manoDeObraDeLaApp({ actividades: [{ fecha: "2026-01-12", costoMO: 500, trabajadorId: "a" }, { fecha: "2026-01-02", costoMO: 0, trabajadorId: "b" }, { fecha: "2026-01-01", costoMO: 9, _deRaya: {} }, { fecha: "2026-01-03", costoMO: 9, registradoPor: { tipo: "cuadrilla", id: "c1" } }],

@@ -3,7 +3,7 @@
 import { preguntar, avisar } from "../avisar.js";
 import { useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, fechaCorta } from "../calculos";
+import { fmt, fmtN, fechaCorta, cuantos } from "../calculos";
 import { ultimosDias } from "../periodos.js";
 import { nombreEjecutorAct, Foto, dineroDe, today, BotonCancelar, SelloCancelado } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
@@ -62,7 +62,7 @@ function AdminMovimientos({ data, add, upd, del, cancelar, reactivar, session })
           <div className="stat-card"><div className="stat-label">Dinero que salió</div><div className="stat-val" style={{ fontSize: 16, color: "var(--red)" }}>{fmt(t.salio)}</div></div>
         </div>
         <div className="text-xs text-muted mb-2" style={{ paddingLeft: 4 }}>Es el dinero de la lista, igual que en el flujo de efectivo de Finanzas; no es la utilidad.{t.sinMover > 0 ? ` El trabajo y lo que se usó del almacén (${fmt(t.sinMover)}) se ven aquí y no suman: el dinero sale al pagarlos o al comprarlo.` : ""}</div>
-        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>{lista.length} movimiento(s) · toca uno para ver el detalle</div>
+        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>{cuantos(lista.length, "movimiento", "movimientos")} · toca uno para ver el detalle</div>
         {lista.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin movimientos que coincidan</div>}
         {lista.slice(0, limiteRender).map(m => { const seAbre = !!m.reg || !!m.personas, abre = () => m.reg ? setDetalle(m) : m.personas ? setAbierta(a => a === m.key ? "" : m.key) : null;
           return <div key={m.key}>

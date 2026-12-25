@@ -359,7 +359,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
     if (!cuentan.length) {
       // Sin días donde ponerlo, lo dispersado que viene escrito en el mismo renglón (la bitácora para nómina) cuenta igual.
       const escrita = Number(p.dispersion) > 0 ? Number(p.dispersion) : 0;
-      if (escrita) { base.dispersion = escrita; base.soloEfectivo = false; total = sumarDinero(total, escrita); dispersado = sumarDinero(dispersado, escrita); }
+      if (escrita) { base.dispersion = escrita; base.deLista = true; base.soloEfectivo = false; total = sumarDinero(total, escrita); dispersado = sumarDinero(dispersado, escrita); dispersadoDeLista = sumarDinero(dispersadoDeLista, escrita); }
       entrega(p, "nomina", escrita);
       // LO QUE LA APP YA TRAE DE ESA SEMANA NO CUESTA OTRA VEZ (25 dic): con los días en la app, en la hoja puede venir sólo cuánto se le
       // pagó, y ese pago entraba completo además de los días. De quien se sabe quién es (o se llama igual que alguien que no sale en la hoja),
@@ -369,7 +369,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
       const cubre = quien ? Math.min(pagado, enApp(quien)) : esCuadrilla ? ([...conCuadrilla].some(f => f >= sem.desde && f <= hastaF) ? pagado : 0) : Math.min(pagado, podriaSer), resto = sumarDinero(pagado, -cubre);
       if (cubre > 0) { if (suelto && !igual) suelto.yaTomado = sumarDinero(suelto.yaTomado, cubre);
         noContado.push({ ...base, fecha: hastaF, monto: cubre, porque: igual ? `${PARECE(igual)} parte de esa semana: di quién es esta persona para estar seguros.` : quien ? "Sus días de esa semana ya están registrados en la app." : esCuadrilla ? "Esa semana la app ya trae el trabajo de una cuadrilla." : `Esa semana la app ya trae a alguien ${PODRIA_SER}` });
-        total = sumarDinero(total, -cubre); if (escrita) dispersado = sumarDinero(dispersado, -(escrita * cubre / pagado)); }
+        total = sumarDinero(total, -cubre); if (escrita) { const suya = sumarDinero(escrita * cubre / pagado); dispersado = sumarDinero(dispersado, -suya); dispersadoDeLista = sumarDinero(dispersadoDeLista, -suya); } }
       if (resto > 0.004) renglon(hastaF, resto, { parcelaId: null }, null, cubre > 0 ? "Se le pagó más de lo que la app trae registrado de esa semana, y la hoja no dice de qué días." : suyos.length ? "Todos sus días dicen falta o descanso: lo pagado no se puede poner en ningún día." : "Lo pagado no trae días escritos en ese renglón."); continue; }
     // Lo dispersado de esa semana (estimado) se suma a lo pagado y se reparte igual que el efectivo.
     // Si la lista de nómina firmada de esa semana dice cuánto se le dispersó, vale ESO (exacto, aunque sea cero); si no,

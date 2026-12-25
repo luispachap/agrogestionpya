@@ -3,13 +3,14 @@
 import { avisar, preguntar } from "../avisar.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmtN, estaCritico, periodoCorto, fechaCorta, fechaDicha } from "../calculos";
+import { fmtN, estaCritico, periodoCorto, fechaCorta, fechaDicha, EN_DESCANSO } from "../calculos";
 import { ultimoCicloPorParcela } from "../porCiclo.js";
 import { cultivoDelCatalogo } from "../acomodoRaya.js";
 import { siembraDeRaya, naceDeLaRaya } from "../siembras.js";
 import { PANTALLAS_DE } from "../menu.js";
 import PanelOperacion from "./PanelOperacion.jsx";
-import { loQuePaso, cabezaDeParcela, cuantosPorClase, textoDeNota, CLASES } from "../laParcela.js";
+import { loQuePaso, loUltimoAqui, cabezaDeParcela, cuantosPorClase, textoDeNota, CLASES } from "../laParcela.js";
+import { pintadoSinHoras } from "../porPersona.js";
 import { AvisoReentrada } from "../piezas.jsx";
 import { fmt } from "../calculos";
 import { today, nombreSiembra, nombreDeSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal, LoQueFaltaDeLasParcelas, CiclosDelRancho } from "../piezas.jsx";
@@ -69,6 +70,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
               {[cab.rancho, pr ? (naceDeLaRaya(pr.si) ? diaDelCiclo(pr.si, pr) : `Día ${pr.diasTranscurridos} del ciclo`) : "", cab.hectareas != null ? `${fmtN(cab.hectareas)} ha` : "sin hectáreas", cab.siembra?.fechaSiembra ? `Sembrado ${fechaDicha(cab.siembra.fechaSiembra)}` : ""].filter(Boolean).join(" · ")}
             </div>
             {cab.deDonde === "anotado" && <div className="text-xs text-muted" style={{ marginTop: 4 }}>El cultivo es el anotado en la parcela: no hay un ciclo en el Calendario.</div>}
+            {cab.deDonde === "descanso" && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Se dijo que aquí no hay nada sembrado por ahora. Cuando se siembre, se dice en el Calendario.</div>}
             {cab.deDonde === "nadie" && <div className="text-xs" style={{ marginTop: 6, color: "var(--gold)" }}>Falta decir qué hay sembrado aquí.{puedeCalendario && onNav ? <> <button className="acc-link" style={{ padding: 0 }} onClick={() => onNav("calendario")}>Decirlo en el Calendario</button></> : null}</div>}
             {pr && pr.totalEtapas > 0 && <>
               <div className="flex-b mt-3 mb-2"><span className="text-sm font-bold">Avance general</span><span className="text-sm font-bold text-accent">{Math.round(pr.avanceGeneral)}%</span></div>
@@ -214,7 +216,8 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
   const darDeAlta = (p, c) => { const s = siembraDeRaya(c, cultivoDelCatalogo(c.cultivo, data.cultivos || []), { hoy: today(), quien: { id: session.id, nombre: session.nombre || "", rol: session.role } }); add("siembras", s); avisar(`${nombreSiembra(s)} en ${p.nombre}: dada de alta. Si las fechas no son ésas, se corrigen en el Calendario.`); };
 
   // Vista general: todas las parcelas con su estado
-  const ultimos = ultimoCicloPorParcela(data);
+  const ciclos = ultimoCicloPorParcela(data), enLaTabla = pintadoSinHoras({ actividades: data.actividadesContables || data.actividades || [], eventos: data.eventos || [] });
+  const ultimos = new Map((data.parcelas || []).map(p => [p.id, loUltimoAqui(ciclos.get(p.id), enLaTabla.filter(x => x.parcelaId === p.id))]));
   // Las que ya no se trabajan siguen aquí (su historia no se pierde), al final y dicho.
   const parcelasConSiembra = [...data.parcelas].sort((a, b) => (a.activo === false) - (b.activo === false)).map(p0 => {
     const p = p0.activo === false ? { ...p0, nombre: `${p0.nombre} (ya no se trabaja)` } : p0;
@@ -239,19 +242,20 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Lo que tiene cada una. Toca una para ver todo lo suyo.</div>
         {puedeDecirlo && <LoQueFaltaDeLasParcelas data={data} upd={upd} titulo="Falta decir de estas parcelas" />}
         {parcelasConSiembra.map(({ p, si, pr }) => {
+          const u = ultimos.get(p.id);
           if (!si || !pr) return (
             <div key={p.id} className="card" style={{ cursor: "pointer" }} onClick={(e) => { if (!e.target.closest("button")) setDetalle(p.id); }}>
               <div className="flex-b">
                 <div className="font-bold">{p.emoji} {p.nombre}</div>
-                {p.activo !== false && <span className="badge badge-gray">Sin siembra activa</span>}
+                {p.activo !== false && <span className="badge badge-gray">{p.cultivo === EN_DESCANSO ? EN_DESCANSO : "Sin siembra activa"}</span>}
               </div>
-              {ultimos.get(p.id) && <div className="text-xs text-muted mt-2">Lo último que se trabajó aquí fue de <b>{ultimos.get(p.id).nombre}</b>, el {fechaCorta(ultimos.get(p.id).hasta)}.</div>}
+              {u && <div className="text-xs text-muted mt-2">Lo último que se trabajó aquí fue {u.que ? <><b>{u.que}</b>, el {fechaCorta(u.fecha)}: falta su entrada y su salida.{u.ciclo ? <> Antes, de <b>{u.ciclo.nombre}</b>, el {fechaCorta(u.ciclo.hasta)}.</> : null}</> : <>de <b>{u.ciclo.nombre}</b>, el {fechaCorta(u.fecha)}.</>}</div>}
               {/* A quien no tiene el Calendario (el agrónomo, Dirección) no se le manda a una pantalla que no puede abrir. */}
               {puedeDecirlo && add && deLaRaya(p.id) ? <div className="text-xs mt-2" aria-label={`Lo que dice la raya de ${p.nombre}`} style={{ color: "var(--gold)" }}>
                 La raya dice que aquí hay {deLaRaya(p.id).cultivo}: {deLaRaya(p.id).siembra ? "se sembró y " : ""}se trabajó {periodoCorto(deLaRaya(p.id).desde, deLaRaya(p.id).hasta)}.
                 <button className="btn btn-outline btn-sm" style={{ display: "block", marginTop: 6 }} onClick={() => darDeAlta(p, deLaRaya(p.id))}>Sí, dar de alta la siembra</button>
               </div> : null}
-              {p.activo !== false && <div className="text-xs text-muted mt-2">{ultimos.get(p.id) ? "Si ya hay otra cosa sembrada, falta decirla" : "Falta decir qué hay sembrado aquí"}{puedeCalendario && onNav ? <>. <button className="acc-link" style={{ padding: 0 }} onClick={() => onNav("calendario")}>Decirlo en el Calendario</button></> : ": lo registra un administrador en el Calendario."}</div>}
+              {p.activo !== false && <div className="text-xs text-muted mt-2">{u ? "Si ya hay otra cosa sembrada, falta decirla" : "Falta decir qué hay sembrado aquí"}{puedeCalendario && onNav ? <>. <button className="acc-link" style={{ padding: 0 }} onClick={() => onNav("calendario")}>Decirlo en el Calendario</button></> : ": lo registra un administrador en el Calendario."}</div>}
             </div>
           );
           const ea = etapaActual(data, si);

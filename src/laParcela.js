@@ -1,10 +1,12 @@
 // LA PÁGINA DE CADA PARCELA (Luis, 17 dic: «haz lo mejor por la navegabilidad, intuitividad y la cohesión»). Lo de una
 // parcela vivía regado en unas diez pantallas (Estado, Riego, Visitas, Aplicaciones, Calendario, Mapa, costos). Aquí se
 // JUNTA, sin calcular nada nuevo: cada cosa sale de la función que su pantalla ya usa. No guarda nada.
+import { EN_DESCANSO } from "./calculos.js";
 import { cultivoEn } from "./ciclos.js";
 import { ultimasActividades } from "./acomodoRaya.js";
 import { riegosDe, pozosDe } from "./riego.js";
 import { visitasDe } from "./visitas.js";
+import { pintadoSinHoras } from "./porPersona.js";
 
 // Las clases de lo que pasó en una parcela, en el orden en que se ofrecen para filtrar.
 export const CLASES = [
@@ -30,6 +32,9 @@ export function loQuePaso({ parcelaId, actividades = [], aplicaciones = [], even
     sale.push({ id: `act:${a.id}`, clase: "actividad", fecha: a.fecha, que: a.tipo || "Trabajo",
       detalle: a.personas > 1 ? `${a.personas} personas` : (a.trabajadorNombre || a.registradoPor?.nombre || ""), costo: n(a.costoTotal) });
   }
+  for (const x of pintadoSinHoras({ actividades, eventos }).filter(x => x.parcelaId === parcelaId)) {
+    sale.push({ id: `tab:${x.fecha}|${x.actividad}`, clase: "actividad", fecha: x.fecha, que: x.actividad, detalle: `${x.personas} ${x.personas === 1 ? "persona" : "personas"} · falta su entrada y su salida`, costo: null });
+  }
   for (const x of aplicaciones.filter(x => x.parcelaId === parcelaId && vivo(x))) {
     const prods = (x.productos || []).map(p => p.nombre).filter(Boolean);
     sale.push({ id: `apl:${x.id}`, clase: "aplicacion", fecha: x.fecha, que: x.tipo || "Aplicación", detalle: prods.join(", "), costo: null });
@@ -52,6 +57,14 @@ export function loQuePaso({ parcelaId, actividades = [], aplicaciones = [], even
   return sale.filter(x => x.fecha).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || a.id.localeCompare(b.id));
 }
 
+// LO ÚLTIMO QUE SE TRABAJÓ AQUÍ (la lista de Parcelas): lo del último ciclo o, si después se puso gente en la tabla del día y todavía no tiene sus horas, eso.
+export function loUltimoAqui(ciclo, enLaTabla = []) {
+  const fecha = enLaTabla.reduce((f, x) => (x.fecha > f ? x.fecha : f), "");
+  if (!fecha && !ciclo) return null;
+  if (ciclo && ciclo.hasta >= fecha) return { que: "", fecha: ciclo.hasta, ciclo };
+  return { que: enLaTabla.filter(x => x.fecha === fecha).map(x => `${x.actividad} (${x.personas} ${x.personas === 1 ? "persona" : "personas"})`).join(" y "), fecha, ciclo: ciclo || null };
+}
+
 // La cabeza de la página: qué es, de qué rancho, qué tiene sembrado HOY (del Calendario; si no, lo anotado) y sus días.
 export function cabezaDeParcela({ parcela, ranchos = [], siembras = [], hoy }) {
   if (!parcela) return null;
@@ -64,7 +77,7 @@ export function cabezaDeParcela({ parcela, ranchos = [], siembras = [], hoy }) {
     nombre: parcela.nombre || "", rancho: rancho?.nombre || "",
     hectareas: n(parcela.hectareas) > 0 ? n(parcela.hectareas) : null,
     cultivo: c.estado !== "sin_ciclo" ? c.cultivos.join(" y ") : anotado || null,
-    deDonde: c.estado !== "sin_ciclo" ? "calendario" : anotado ? "anotado" : "nadie",
+    deDonde: c.estado !== "sin_ciclo" ? "calendario" : anotado === EN_DESCANSO ? "descanso" : anotado ? "anotado" : "nadie",
     siembra: activa, dias,
   };
 }

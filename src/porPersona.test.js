@@ -1,7 +1,7 @@
 // Lo que ha trabajado cada persona (23 dic). Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { trabajoPorPersona, nombresSinDueno, trabajosDe, ultimoDiaPorParcela } from "./porPersona.js";
+import { trabajoPorPersona, nombresSinDueno, trabajosDe, ultimoDiaPorParcela, pintadoSinHoras } from "./porPersona.js";
 import { ligarPersonaDeRaya } from "./costoRaya.js";
 
 test("la_ficha_cuenta_los_dias_de_la_app_y_los_de_la_raya_de_quien_ya_se_sabe_quien_es", () => {
@@ -25,4 +25,14 @@ test("sin_actividad_reciente_mira_la_raya_y_la_tabla_del_dia_y_no_lo_pintado_por
   const actividades = [{ id: "a", fecha: "2026-11-01", parcelaId: "p1", costoMO: 1 }, { id: "b", fecha: "2026-12-10", parcelaId: "p1", costoMO: 1, _deRaya: {} }, { id: "c", fecha: "2026-12-20", parcelaId: "p1", registradoPor: { tipo: "almacen" } }];
   const eventos = [ev("e1", "asignacion", "01", "2026-12-22", { parcelaId: "p2", actividad: "Riego" }), ev("e2", "asignacion", "01", "2026-12-23", { parcelaId: "p1", actividad: "Riego" }), ev("e3", "fin_asignacion", "05", "2026-12-23", { borra: true })];
   assert.deepEqual([...ultimoDiaPorParcela({ actividades, eventos })], [["p1", "2026-12-10"], ["p2", "2026-12-22"]]); assert.equal(ultimoDiaPorParcela().size, 0);
+});
+
+// 25 dic: Parcelas decía «lo último que se trabajó aquí… el 21 nov» con siete personas en la tabla del 23 dic, y en la página de la parcela ese día no salía.
+test("lo_pintado_que_todavia_no_tiene_horas_se_dice_con_su_dia_su_actividad_y_cuantos_son", () => {
+  const ev = (id, tipo, minuto, fecha, ids, datos) => ({ id, tipo, estado: "vigente", cuando: `${fecha}T13:00:00.000Z`, capturado: `${fecha}T14:${minuto}:00.000Z`, fecha, quien: { id: "u1", nombre: "X" }, datos: { corte: "c1", trabajadorIds: ids, ...datos } });
+  const eventos = [ev("e1", "asignacion", "01", "2026-12-22", ["t1"], { parcelaId: "p1", actividad: "Riego" }), ev("e2", "asignacion", "01", "2026-12-23", ["t1", "t2", "t3"], { parcelaId: "p1", actividad: "Aflojar hule" }), ev("e3", "asignacion", "02", "2026-12-23", ["t1"], { parcelaId: "p1", actividad: "Aflojar hule", corte: "c2" }),
+    ev("e4", "fin_asignacion", "05", "2026-12-23", ["t3"], { borra: true }), ev("e5", "asignacion", "01", "2026-12-21", ["t4"], { bodega: "Ajo", actividad: "Reparar" }), ev("e6", "asignacion", "01", "2026-12-19", ["t5"], { parcelaId: "p2", actividad: "Riego" })];
+  const actividades = [{ id: "a", fecha: "2026-12-22", parcelaId: "p1", tipo: "Riego", registradoPor: { tipo: "trabajador", id: "t1" }, costoMO: 5 }, { id: "b", fecha: "2026-12-19", parcelaId: "p2", tipo: "RIEGO", trabajadorNombre: "ALGUIEN", _deRaya: {}, costoMO: 5 }];
+  assert.deepEqual(pintadoSinHoras({ actividades, eventos }), [{ fecha: "2026-12-23", parcelaId: "p1", actividad: "Aflojar hule", personas: 2 }], "quien ya tiene sus horas sale por su trabajo; lo pintado por error no cuenta; y el día que ya trae la raya lo dice la raya");
+  assert.deepEqual(pintadoSinHoras(), []);
 });

@@ -155,7 +155,7 @@ function UltimasActividades({ data, onVerTodo }) {
         return (
           <div key={a.id} className="list-item">
             <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
-            <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{lugarDeActividad(a, () => p?.nombre)} · {diaConNombre(a.fecha)}{a.deRaya ? ` · de la raya${a.personas ? `, ${a.personas} ${a.personas === 1 ? "persona" : "personas"}` : ""}` : ""}</div></div>
+            <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{lugarDeActividad(a, () => p?.nombre)} · {diaConNombre(a.fecha)}{a.deRaya ? " · de la raya" : ""}{a.personas ? `${a.deRaya ? "," : " ·"} ${a.personas} ${a.personas === 1 ? "persona" : "personas"}` : ""}</div></div>
             {onVerTodo && <div className="li-right"><div className="li-val">{fmt(a.costoTotal)}</div></div>}
           </div>
         );

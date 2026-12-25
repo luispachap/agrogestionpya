@@ -485,7 +485,7 @@ export function manoDeObra(eventos, trabajadores, { desde, hasta, hoy, ahora } =
     totalAParcelas: sumarDinero(partes.filter(p => p.parcelaId).map(p => p.monto)), totalAVehiculos: sumarDinero(enVehiculos.map(p => p.monto)), totalABodega: sumarDinero(partes.filter(p => p.bodega).map(p => p.monto)),
     porVehiculo: agrupar(enVehiculos, ["vehiculoId"]).map(g => ({ ...g, vehiculo: g.partes.find(p => p.vehiculo)?.vehiculo || "" })),
     total: sumarDinero(partes.map(p => p.monto)), totalAsignado: sumarDinero(asignado.map(p => p.monto)), totalSinAsignar: sumarDinero(suelto.map(p => p.monto)),
-    minutosAsignados: asignado.reduce((s, p) => s + (p.minutos || 0), 0), minutosSinAsignar: suelto.reduce((s, p) => s + (p.minutos || 0), 0),
+    minutosAsignados: asignado.reduce((s, p) => s + (p.minutos || 0), 0), minutosAParcelas: partes.filter(p => p.parcelaId).reduce((s, p) => s + (p.minutos || 0), 0), minutosSinAsignar: suelto.reduce((s, p) => s + (p.minutos || 0), 0),
     // Del tiempo sin asignar: cuánto sigue sin aclarar y cuánto ya tiene causa.
     porAclarar: { minutos: suelto.filter(p => !p.causa).reduce((s, p) => s + (p.minutos || 0), 0), monto: sumarDinero(suelto.filter(p => !p.causa).map(p => p.monto)) },
     porCausa: agrupar(suelto.filter(p => p.causa), ["causa"]),

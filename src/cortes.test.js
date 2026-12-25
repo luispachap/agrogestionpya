@@ -261,6 +261,7 @@ test("pintar_en_la_bodega_carga_ese_rato_al_cultivo_de_bodega_y_no_a_una_parcela
   assert.ok(r1.ok, r1.dice); evs = [...evs, ...r1.eventos];
   const r = mo(evs);
   assert.equal(costoEn(r, "p1"), 200); assert.equal(r.totalABodega, 200); assert.equal(r.totalSinAsignar, 0, "lo de la bodega no queda por aclarar");
+  assert.equal(r.minutosAParcelas, r.partes.filter(p => p.parcelaId).reduce((s, p) => s + p.minutos, 0), "las horas de las parcelas no traen las de la bodega (25 dic: junto a lo cargado a parcelas salían también)"); assert.ok(r.minutosAParcelas > 0 && r.minutosAParcelas < r.minutosAsignados);
   assert.equal(sumarDinero(r.devengado.map(d => d.monto)), 400, "su día sigue siendo su día");
   const acts = actividadesDeManoDeObra(r.partes, [ANA]);
   const b = acts.find(a => a.esBodega);

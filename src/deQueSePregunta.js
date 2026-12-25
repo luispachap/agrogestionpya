@@ -6,7 +6,7 @@
 //   · otra cosa    las líneas de Finanzas que la nombran (mano de obra, insumos, maquinaria), o los trabajos y gastos que la dicen. Si no hay, se dice.
 // Lo de todo el rancho sólo se contesta cuando se pregunta por todo. Y de las fechas que se dijeron: un día, del 1 al 15, de enero a marzo, desde octubre,
 // los últimos tres meses. Puro: no guarda nada.
-import { fmt, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, delRancho, periodoCorto, Alza } from "./calculos.js";
+import { fmt, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, delRancho, periodoCorto, Alza, cuantos } from "./calculos.js";
 import { ultimosDias, ultimosMeses } from "./periodos.js";
 import { porCiclo, cuentasDe, analisisDe } from "./porCiclo.js";
 import { nombreDelCultivo, apartadoDe, APARTADOS } from "./ciclosDelRancho.js";
@@ -211,7 +211,7 @@ const MOMENTOS_DICHOS = [[/^cosechas?$/, "cosecha", "Cosecha"], [/^(postcosecha|
 const PRESTACIONES_DICHAS = [[/^aguinaldos?$/, "aguinaldo", "Aguinaldo que se generó"], [/^vacaciones$/, "vacaciones", "Vacaciones que se generaron"], [/^primas?$/, "prima", "Prima vacacional que se generó"]];
 // Y lo que en Finanzas no es de ningún ciclo, con su nombre de ahí.
 const APARTADOS_DICHOS = [[/^(mantenimientos?|reparacion(es)?|composturas?)$/, "mantenimiento"], [/^(ganado|vacas?|pasturas?|becerros?)$/, "ganado"], [/^(ausencias?|incapacidad(es)?|permisos?|festivos?)$/, "ausencia"]];
-export const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+export { cuantos };
 // Las líneas de una cosa en unas fechas: [{ dice, monto }].
 function lineasDeUnaCosa(que, h, p, { data, costoDe, suyo, r }) {
   const n = normalP(h.otra), dice = `«${h.otra}»`, l = [], busca = new RegExp(`\\b${raiz(n.split(" ")[0]).replace(/[^a-z0-9]/g, "")}`), S = (x) => sumarDinero(x.map(y => Number(y.monto) || 0)), pon = (texto, monto) => l.push({ dice: texto, monto });
