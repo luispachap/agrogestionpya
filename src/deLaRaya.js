@@ -11,7 +11,9 @@ import { comoSePago } from "./dineroMovido.js";
 const A_QUIEN = /\bquien(es)? (nos )?(les? )?falt(a|an|o|aron) (de |que )?(les? )?(pagar|pagarles?|cobrar|darles?|sus? (pagos?|raya|sueldo|dinero)|la raya)\b|\ba quien(es)? no (se |les? |hemos |han |ha )+(pagado|dado su (pago|raya))\b|\bquien(es)? no (ha|han) cobrado\b/;
 const EN_QUE = /\bcuanto (les? |se )?((va|van|vamos|voy|ha[y]|toca|tengo|tenemos|falta) (a |que |de )?)?(transferir|dispersar|depositar)(les?)?\b|\bcuanto (les? )?(transfiero|disperso|deposito)\b|\bcuanto\b.*\b(ocup|necesit|hace falta|sac[ao]|retir)\w*\b.*\befectivo\b|\bcuanto\b.*\befectivo\b.*\b(ocup|necesit|hace falta|sac[ao]|retir)\w*\b/;
 const DE_OTRA_COSA = /\b(aguinaldos?|prestamos?|deudas?|facturas?|bodega|clientes?|proveedor(es)?|renta|luz|vacaciones|primas?|bonos?)\b/;
-export const preguntaDeLaRaya = (frase) => { const n = normalP(frase); return DE_OTRA_COSA.test(n) ? null : A_QUIEN.test(n) ? "quien" : EN_QUE.test(n) ? "medio" : null; };
+// «¿Ya se pagó?», «¿ya les pagamos a todos?», sin decir otra cosa: si ya se entregó lo de esta semana y, si no, a quién le falta.
+const YA = /^(y )?ya (se )?(les? |nos )?(pag(o|ue|amos|aron|aste)|(he|hemos|han|ha) pagado|(esta|estan|quedo|quedaron) pagad[ao]s?)( (a )?(tod[oa]s?|la gente|el personal|los trabajadores|la raya|la nomina|su raya|los sueldos|(toda )?(la|esta) semana( pasada)?|completo))*$/;
+export const preguntaDeLaRaya = (frase) => { const n = normalP(frase); return DE_OTRA_COSA.test(n) ? null : A_QUIEN.test(n) ? "quien" : EN_QUE.test(n) ? "medio" : YA.test(n) ? "ya" : null; };
 
 // QUÉ FALTA POR REGISTRAR DE LA SEMANA (25 dic): lo primero que se ocupa saber antes de pagar. Es lo que dice Pagos al personal (`loQueNoVa`); no lleva dinero,
 // así que también se le contesta a quien lleva el día.
@@ -44,7 +46,8 @@ export function loDeLaRaya(frase, { data, hoy, ahora }) {
   const dias = f.porRegistrar.filter(d => !seSabe(d)), deQuien = f.personas.filter(x => x.porRegistrar.some(seSabe)).map(x => x.nombre), mas = sumarDinero(f.personas.map(x => x.estimado));
   const faltaRegistrar = mas > 0.004 ? `${[dias.length ? `Falta registrar el ${diasConNombre(dias)}` : "", deQuien.length ? `${dias.length ? "y" : "De"} ${dias.length ? "de " : ""}${juntar(deQuien)} no hay nada registrado algunos días` : ""].filter(Boolean).join(", ")}: con los sueldos son ${fmt(mas)}${total > 0 || pagados.length ? " más" : ""}.` : "";
   const lista = deben.map(x => `· ${x.nombre}: ${fmt(x.falta)}`);   // todos: se pregunta a quién
-  if (!deben.length) return { sinDatos: !pagados.length, texto: [pagados.length ? `A nadie: de lo registrado ${p.dice} ya se entregó todo, ${fmt(sumarDinero(pagados.map(x => x.c.saldo.entregado)))} a ${cuantos(pagados.length, "persona", "personas")}.` : `${Alza(p.dice)} no hay nada registrado que pagar.`, faltaRegistrar].filter(Boolean).join("\n") };
-  const encabezado = pagados.length ? `${Alza(p.dice)} ${deben.length === 1 ? "falta 1" : `faltan ${deben.length}`} de ${cuantos(todos, "persona", "personas")}, ${fmt(total)}:` : `${Alza(p.dice)} todavía no está registrado el pago de nadie. De lo registrado ${deben.length === 1 ? "le tocan" : "les tocan"} ${fmt(total)} a ${cuantos(deben.length, "persona", "personas")}:`;
+  const ya = que === "ya", No = (t) => (ya ? `Todavía no: ${t}` : Alza(t));
+  if (!deben.length) return { sinDatos: !pagados.length, texto: [pagados.length ? `${ya ? "Sí" : "A nadie"}: de lo registrado ${p.dice} ya se entregó todo, ${fmt(sumarDinero(pagados.map(x => x.c.saldo.entregado)))} a ${cuantos(pagados.length, "persona", "personas")}.` : `${Alza(p.dice)} no hay nada registrado que pagar.`, faltaRegistrar].filter(Boolean).join("\n") };
+  const encabezado = pagados.length ? `${No(p.dice)} ${deben.length === 1 ? "falta 1" : `faltan ${deben.length}`} de ${cuantos(todos, "persona", "personas")}, ${fmt(total)}:` : `${No(p.dice)} ${ya ? "" : "todavía "}no está registrado el pago de nadie. De lo registrado ${deben.length === 1 ? "le tocan" : "les tocan"} ${fmt(total)} a ${cuantos(deben.length, "persona", "personas")}:`;
   return { texto: [encabezado, ...lista, faltaRegistrar].filter(Boolean).join("\n") };
 }

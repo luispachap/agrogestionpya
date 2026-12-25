@@ -86,6 +86,11 @@ export function loQueSeDebe(creditos = []) {
   const l = vivos(creditos).map(c => ({ saldo: saldoCredito(c).saldo, cosecha: c.formaPago === "cosecha" })), S = (f) => sumarDinero(l.filter(x => x.saldo > 0 && f(x)).map(x => x.saldo));
   return { total: S(() => true), dinero: S(x => !x.cosecha), cosecha: S(x => x.cosecha), deMas: sumarDinero(l.filter(x => x.saldo < 0).map(x => -x.saldo)) };
 }
+// LO YA ABONADO entre dos fechas: con dinero y con cosecha, que no sale del flujo (25 dic: a quien se le paga con chile salía «no hay ningún pago»).
+export function abonadoEn(creditos, { desde = "", hasta = "9999", deQuien = () => true } = {}) {
+  const l = vivos(creditos).filter(deQuien).flatMap(c => (c.abonos || []).filter(a => a && !estaCancelado(a) && a.fecha >= desde && a.fecha <= hasta)), con = l.filter(a => (a.tipo || "dinero") !== "dinero"), S = (x) => sumarDinero(x.map(a => Number(a.monto) || 0));
+  return { total: S(l), cosecha: S(con), dinero: sumarDinero(S(l), -S(con)), entregas: new Set(con.map(a => a.salidaId || a.id)).size };
+}
 // Con qué se paga, para donde sólo sale el total: una deuda que se paga con cosecha no es dinero que haya que juntar.
 export const conQueSePaga = ({ dinero = 0, cosecha = 0 } = {}) => (!(cosecha > 0) ? "" : dinero > 0 ? `Con dinero ${fmt(dinero)} · con cosecha ${fmt(cosecha)}.` : "Todo se paga con cosecha, no con dinero.");
 // Los que se dijeron fiados y no tienen su deuda: falta decir a quién se le debe.

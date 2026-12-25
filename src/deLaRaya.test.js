@@ -63,3 +63,22 @@ test("que_falta_por_registrar_dice_los_dias_y_de_quien_como_en_pagos_al_personal
   assert.equal(r("¿Qué falta por registrar?").texto, `${S} no falta nada por registrar.`);
   for (const f of ["¿Qué falta por hacer?", "¿Cuánto falta por pagar?", "¿Falta riego en Rancho 4?"]) assert.notEqual(entenderPregunta(f)?.consulta, "registrar", f);
 });
+
+// 25 dic: «¿ya pagaron?» no la sabía, y «¿ya le pagué a Fulano?» contestaba cuánto se le pagó en todo el mes. El sábado se pregunta de esta semana.
+test("si_ya_se_pago_se_contesta_de_esta_semana_y_dice_a_quien_le_falta", () => {
+  const r = (f, d = {}) => contestar(entenderPregunta(f), { data: armar(d), hoy: HOY, ahora: `${HOY}T23:00:00Z`, pantallasDelRol: ["nomina", "deudas", "contabilidad", "operacion"], rol: "admin", costoDe: () => ({ renglones: [], rancho: 0 }) });
+  const s = "esta semana (del lunes 16 al sábado 21)", parte = { eventos: [pago("t1", 3000), pago("t2", 400)] }, todo = { eventos: [pago("t1", 3000), pago("t2", 2400), pago("t3", 1800)] };
+  for (const f of ["¿Ya se pagó?", "¿Ya pagaron?", "¿Ya pagamos?", "¿Ya se les pagó a todos?", "¿Ya le pagamos a la gente?", "¿Ya se pagó la raya?", "¿Ya se pagó la semana?", "¿Ya se pagó esta semana?", "¿Ya están pagados todos?", "¿Ya les pagamos?"]) {
+    assert.equal(r(f).texto, `Todavía no: ${s} no está registrado el pago de nadie. De lo registrado les tocan $7,200 a 3 personas:\n· Persona Uno: $3,000\n· Persona Dos: $2,400\n· Persona Tres: $1,800`, f);
+    assert.equal(r(f, parte).texto, `Todavía no: ${s} faltan 2 de 3 personas, $3,800:\n· Persona Dos: $2,000\n· Persona Tres: $1,800`, f);
+    assert.equal(r(f, todo).texto, `Sí: de lo registrado ${s} ya se entregó todo, $7,200 a 3 personas.`, f);
+  }
+  const suya = "Persona Dos, esta semana (del lunes 16 al sábado 21): le tocan $2,400 por 6 días.";
+  for (const f of ["¿Ya le pagué a Persona Dos?", "¿Ya le pagamos a Persona Dos?", "¿Ya se le pagó a Persona Dos?", "¿Ya cobró Persona Dos?"]) {
+    assert.equal(r(f).texto, `Todavía no hay ningún pago suyo registrado.\n${suya}\n· Le faltan por recibir $2,400`, f);
+    assert.equal(r(f, parte).texto, `Una parte.\n${suya}\n· Ya se le entregaron $400\n· Le faltan por recibir $2,000`, f);
+    assert.equal(r(f, todo).texto, `Sí.\n${suya}\n· Ya se le entregaron $2,400\n· No le falta nada de lo registrado`, f);
+  }
+  // Lo de otra cosa, o de quien no es del personal, sigue su camino.
+  for (const f of ["¿Ya se pagó la renta?", "¿Ya se pagó la luz?", "¿Ya le pagamos al Sr Inventado?", "¿Cuánto le pagamos a la gente la semana pasada?", "¿Ya pagó Persona Dos su préstamo?"]) assert.equal(preguntaDeLaRaya(f), null, f); assert.equal(entenderPregunta("¿Ya se pagó el aguinaldo?").consulta, "aguinaldo"); assert.equal(entenderPregunta("¿Ya pagó Persona Dos su préstamo?").consulta, "persona");
+});

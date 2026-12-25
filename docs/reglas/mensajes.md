@@ -244,6 +244,12 @@ Una palabra corta se busca entera (`comoPalabra`: «gas» encontraba el ganado y
 dicho («cuánto ajo le mandamos») no. «¿Qué se ha hecho en Rancho 4?», sin fechas, es lo de su último ciclo; y el riego de todo el rancho empieza por lo que tiene algo sembrado.
 «¿Qué cultivo dejó más?» va ciclo por ciclo (`loQueDejoCada`): sin ventas a su nombre o sin costo no se dice cuánto quedó.
 
+**SI YA SE PAGÓ, LO ABONADO CON COSECHA Y LO DE LA BODEGA (25 dic).** «¿Ya se pagó?» y «¿ya le pagué a Fulano?» son de ESTA semana (`semanaDePago`): si ya, si falta o si fue una
+parte. A quien se le paga con cosecha se le dice lo abonado así (`abonadoEn`); en el flujo no está porque no es dinero. «¿Cuánto nos han prestado?» es lo que nos dieron en dinero, no lo del
+personal. De la bodega hay cuatro cosas distintas: lo que ella vendió, gastó, compró o les debe a sus proveedores (sus libros, `deSusLibros`); lo que le TOMÓ al rancho, que es lo mismo que el
+rancho le vendió (`loQueLeTomo`); el dinero que va y viene (`entreLaBodegaYElRancho`); y lo que el rancho trabajó EN ella (`C.gasto`). Preguntando por lo vendido de un producto, lo del rancho y
+aparte lo de la bodega (`tambienEnLaBodega`), sólo a quien la puede ver. **Los kilos que un libro trae sin importe nunca se juntan con el dinero** (`pesosYKilos`).
+
 **LO SEMBRADO Y CUÁNDO SE HIZO UN TRABAJO (`src/deLoSembrado.js`, 25 dic).** «¿Qué hay sembrado?», «¿dónde hay ajo?», «¿cuántas hectáreas?», «¿qué hay en
 Rancho 4?» y «¿cuándo se sembró?» salen de `enLaTierra`, `hectareasDe` y `sembradoEl` (lo mismo que los inicios y Parcelas); lo que la raya trae sembrado y falta poner en
 el Calendario se dice aparte. «¿Cuándo se deshierbó Don José 2?» busca el trabajo por cómo empieza su nombre entre los registrados (`loHecho`, también lo pintado

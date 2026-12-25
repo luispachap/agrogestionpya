@@ -4005,6 +4005,69 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "De qué máquina fue sale de lo escrito en la raya (`maquinaDeTexto`), igual que en Maquinaria y vehículos."
+  },
+  {
+   "n": 352,
+   "modulo": "Mensajes",
+   "que": "«¿Ya se pagó?» no se entendía y «¿ya le pagué a Fulano?» contestaba cuánto se le pagó en todo el mes, no lo de la semana",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Dice si ya, si falta o si fue una parte, con lo que le falta a cada quien: la misma cuenta de Pagos al personal."
+  },
+  {
+   "n": 353,
+   "modulo": "Mensajes",
+   "que": "A quien se le paga con cosecha le salía «no hay ningún pago registrado», y «¿cuánto hemos pagado de deudas?» contestaba lo que se debe",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo abonado con cosecha se dice aparte del dinero (`abonadoEn`): no sale del flujo."
+  },
+  {
+   "n": 354,
+   "modulo": "Mensajes",
+   "que": "«¿Cuánto nos han prestado?» contestaba lo prestado al personal, y «¿cuándo fue la última venta?», el total vendido",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo que nos dieron en dinero sale de las deudas recibidas en dinero; la última venta dice su día."
+  },
+  {
+   "n": 355,
+   "modulo": "Mensajes",
+   "que": "Lo que la bodega gastó, compró o les debe a sus proveedores se contestaba con lo que el rancho trabajó en ella o con la cuenta entre los dos",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Sale de sus libros. Cuánto ganó no se sabe: no traen lo que costó cada cosa."
+  },
+  {
+   "n": 356,
+   "modulo": "Mensajes",
+   "que": "«¿Cuánto le hemos vendido a la bodega?» empezaba con todo lo que ella vendió, y «¿cuánto nos compró?» daba lo que ella les compró a sus proveedores",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Las tres maneras de decirlo dan lo mismo: lo que la bodega le tomó al rancho, lo que está en Ingresos."
+  },
+  {
+   "n": 357,
+   "modulo": "Mensajes",
+   "que": "«¿Cuánto guajillo se vendió?» daba lo vendido de todo, y «¿cuánto ajo se vendió?» decía que nada con la bodega vendiéndolo",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se busca la clase dicha y, a quien puede ver la bodega, se le dice aparte lo que ella vendió de eso."
+  },
+  {
+   "n": 358,
+   "modulo": "Mensajes",
+   "que": "Los kilos de un libro de la bodega que no trae su importe se juntaban con el dinero de los demás: el kilo parecía más barato, y de 2025 no se sabía nada por producto",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Los kilos sin importe van aparte (`kilosSinImporte`); si el año entero viene así, se contesta en kilos."
   }
  ],
  "no_se_pudo": [

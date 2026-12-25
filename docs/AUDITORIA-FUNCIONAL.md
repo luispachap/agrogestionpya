@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (351: 351 corregidos, 17 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (358: 358 corregidos, 24 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -460,6 +460,13 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 349 | Mensajes | «¿Qué falta por regar?» enseñaba primero las parcelas vacías y el ajo no salía; y no sabía cuánto cuesta el deshierbe, qué se ha hecho en una parcela ni cuántos andan en ella | P3 | Corregido **sin publicar**: El riego empieza por lo que tiene algo sembrado. Lo hecho en una parcela, sin fechas, es lo de su último ciclo (`loHechoAhi`). |
 | 350 | Mensajes | «¿Cuánto fue de raya en noviembre?» contestaba quién vino y quién no: se leía «cuánto» como «cuántos» | P2 | Corregido **sin publicar**: Es lo pagado a la gente en esas fechas. |
 | 351 | Mensajes | Lo gastado en el tractor o en la suburban no traía los días de reparación que dice la raya, y «¿cuánto vamos a pagar de aguinaldo?» no se entendía | P3 | Corregido **sin publicar**: De qué máquina fue sale de lo escrito en la raya (`maquinaDeTexto`), igual que en Maquinaria y vehículos. |
+| 352 | Mensajes | «¿Ya se pagó?» no se entendía y «¿ya le pagué a Fulano?» contestaba cuánto se le pagó en todo el mes, no lo de la semana | P2 | Corregido **sin publicar**: Dice si ya, si falta o si fue una parte, con lo que le falta a cada quien: la misma cuenta de Pagos al personal. |
+| 353 | Mensajes | A quien se le paga con cosecha le salía «no hay ningún pago registrado», y «¿cuánto hemos pagado de deudas?» contestaba lo que se debe | P2 | Corregido **sin publicar**: Lo abonado con cosecha se dice aparte del dinero (`abonadoEn`): no sale del flujo. |
+| 354 | Mensajes | «¿Cuánto nos han prestado?» contestaba lo prestado al personal, y «¿cuándo fue la última venta?», el total vendido | P2 | Corregido **sin publicar**: Lo que nos dieron en dinero sale de las deudas recibidas en dinero; la última venta dice su día. |
+| 355 | Mensajes | Lo que la bodega gastó, compró o les debe a sus proveedores se contestaba con lo que el rancho trabajó en ella o con la cuenta entre los dos | P2 | Corregido **sin publicar**: Sale de sus libros. Cuánto ganó no se sabe: no traen lo que costó cada cosa. |
+| 356 | Mensajes | «¿Cuánto le hemos vendido a la bodega?» empezaba con todo lo que ella vendió, y «¿cuánto nos compró?» daba lo que ella les compró a sus proveedores | P2 | Corregido **sin publicar**: Las tres maneras de decirlo dan lo mismo: lo que la bodega le tomó al rancho, lo que está en Ingresos. |
+| 357 | Mensajes | «¿Cuánto guajillo se vendió?» daba lo vendido de todo, y «¿cuánto ajo se vendió?» decía que nada con la bodega vendiéndolo | P2 | Corregido **sin publicar**: Se busca la clase dicha y, a quien puede ver la bodega, se le dice aparte lo que ella vendió de eso. |
+| 358 | Mensajes | Los kilos de un libro de la bodega que no trae su importe se juntaban con el dinero de los demás: el kilo parecía más barato, y de 2025 no se sabía nada por producto | P2 | Corregido **sin publicar**: Los kilos sin importe van aparte (`kilosSinImporte`); si el año entero viene así, se contesta en kilos. |
 
 ## Lo que no se pudo ejecutar y por qué
 

@@ -19,9 +19,12 @@ const QUE_HIZO = /\b(que|en que|donde) (hizo|ha hecho|anduvo|anda|estuvo|trabajo
 const DESDE_CUANDO = /\bdesde cuando (trabaja|chambea|esta|anda|viene)\b|\bcuando (entro|empezo|comenzo) (a (trabajar|chambear)|al rancho|aqui|con nosotros)\b|\bcuant[oa]s? (anos|tiempo|meses) (tiene|lleva)\b|\bcuanto (tiene|lleva) (\w+ ){0,3}(trabajando|chambeando|aqui|en el rancho|con nosotros)\b|\bantiguedad\b|\bfecha de ingreso\b/, A_QUE_HORA = /\ba que horas? (llego|entro|salio|se fue|checo|empezo|termino)\b/;
 const SUS_VACACIONES = /\bvacaciones\b/, ESTA_DE_VACACIONES = /\b(esta|anda|sigue|salio)\b.*\bvacaciones\b/;
 // SU PRÉSTAMO: lo que se le prestó, lo que lleva abonado, lo que debe y en qué se quedó. «Falta por pagarLE a Fulano» es lo que se le debe a él.
-const SU_PRESTAMO = /\ble falt(a|an) (a .+ )?(por |de )?pagar\b|\bles? (he |hemos |han |ha )?prest(e|amos|aron|o|ado)\b|\bcuando (empieza|empezara|comienza|va) a pagar\b|\bpag(o|a|ado)\b.*\bsus? prestamos?\b/;
+const SU_PRESTAMO = /\ble falt(a|an) (a .+ )?(por |de )?pagar\b|\bles? (he |hemos |han |ha )?prest(e|amos|aron|o|ado)\b|\bcuando (empieza|empezara|comienza|va) a pagar\b|\bpag(o|a|ado)\b.*\bsus? prestamos?\b|\bcuanto (ha|lleva) abonado\b/;
 export const suPrestamo = (n) => SU_PRESTAMO.test(n);
-export const deDinero = (n) => LE_TOCA.test(n) || SU_PRESTAMO.test(n) || SU_SUELDO.test(n) || (SUS_VACACIONES.test(n) && !ESTA_DE_VACACIONES.test(n));   // esto sólo a quien ve los pagos
+// «¿Ya le pagué a Fulano?», «¿ya cobró Fulano?» (25 dic: contestaba cuánto se le pagó en todo el mes): lo de su semana, y arriba si ya, si falta o si fue una parte.
+const YA_SE_LE_PAGO = /\bya (?:se )?(?:les? |nos )?(?:pag(?:o|ue|amos|aron|aste)|(?:he|hemos|han|ha) pagado)\b.* a \w|\bya (?:cobr(?:o|aron)|(?:ha|han) cobrado)\b/;
+export const yaSeLePago = (n) => YA_SE_LE_PAGO.test(n) && !SU_PRESTAMO.test(n);
+export const deDinero = (n) => LE_TOCA.test(n) || yaSeLePago(n) || SU_PRESTAMO.test(n) || SU_SUELDO.test(n) || (SUS_VACACIONES.test(n) && !ESTA_DE_VACACIONES.test(n));   // esto sólo a quien ve los pagos
 export const sobreUno = (n) => deDinero(n) || QUE_HIZO.test(n) || SI_VINO.test(n) || DESDE_CUANDO.test(n) || A_QUE_HORA.test(n) || ESTA_DE_VACACIONES.test(n);
 
 // LOS DÍAS DE CADA QUIEN ENTRE DOS FECHAS CUALESQUIERA. `semanaDePago` cuenta una semana de pago, con su raya entera; pedirle un mes dejaba fuera los días de la
@@ -115,7 +118,8 @@ export function loDeUnaPersona(frase, { data, hoy, ahora, veLosPagos = true }) {
   const ausentes = c.sem.dias.filter(d => d.estado.startsWith("ausencia") && d.fecha <= p.hasta), clases = [...new Set(ausentes.map(d => d.clase))].map(k => `· ${CLASES_AUSENCIA[k]?.nombre || "Ausencia"}: ${cuales(ausentes.filter(d => d.clase === k).map(d => d.fecha))}`);
   const dudas = [c.faltanMarcas.length ? `· En la tabla, sin entrada ni salida: ${cuales(c.faltanMarcas)}. Todavía no ${c.faltanMarcas.length === 1 ? "le cuenta" : "le cuentan"}.` : "", c.sinExplicar.length && !(c.restoDeLaHoja > 0) ? `· Sin ningún registro: ${cuales(c.sinExplicar)}. No se sabe si vino.` : "", nadieDice];
 
-  if (unDia && !LE_TOCA.test(n)) {
+  const loSuyo = LE_TOCA.test(n) || yaSeLePago(n);
+  if (unDia && !loSuyo) {
     const en = (x) => `${x.tipo}${x.donde === "Sin parcela" ? "" : ` (${x.donde})`}`, d = c.sem.dias.find(x => x.fecha === p.desde), siNo = SI_VINO.test(n), falto = /\bfalto\b/.test(n), con = (vino, texto) => ({ texto: siNo ? `${vino !== falto ? "Sí" : "No"}: ${texto}` : Alza(texto) });
     if (hechos.length) return con(true, `${p.dice}, ${nombre} trabajó en ${juntar([...new Set(hechos.map(en))])}.`);
     if (d?.estado.startsWith("ausencia")) return con(false, `${p.dice}, ${nombre} tiene ${(CLASES_AUSENCIA[d.clase]?.nombre || "una ausencia").toLowerCase()}.`);
@@ -125,14 +129,15 @@ export function loDeUnaPersona(frase, { data, hoy, ahora, veLosPagos = true }) {
     if (d?.estado === "no_le_toca") return { sinDatos: true, texto: p.hasta < hoy ? `${Alza(p.dice)}, a ${nombre} no le tocaba trabajar, y no hay nada registrado ese día.` : `Hoy a ${nombre} no le toca trabajar, y no hay nada registrado.` };
     return { sinDatos: true, texto: `De ${nombre} no hay nada registrado ${p.dice}. No se sabe si vino.` };
   }
-  const inicio = `${nombre}, ${p.dice}:`, resto = c.restoDeLaHoja > 0 ? LE_TOCA.test(n) ? `· De eso, la raya le pagó ${fmt(c.restoDeLaHoja)} sin decir de qué días.` : "· La raya le pagó algo sin decir de qué días." : "", quiza = c.quizaEnLaHoja ? "· La raya trae un pago a ese nombre y falta decir si es la misma persona." : "";
-  if (LE_TOCA.test(n)) {
+  const inicio = `${nombre}, ${p.dice}:`, resto = c.restoDeLaHoja > 0 ? loSuyo ? `· De eso, la raya le pagó ${fmt(c.restoDeLaHoja)} sin decir de qué días.` : "· La raya le pagó algo sin decir de qué días." : "", quiza = c.quizaEnLaHoja ? "· La raya trae un pago a ese nombre y falta decir si es la misma persona." : "";
+  if (loSuyo) {
     // Una semana, como se paga: lo que le toca, lo que ya recibió y lo que falta. De otras fechas, lo que ganó en esos días, igual que en Mano de obra → Por persona.
     const k = semana ? c.semana : null, gano = k ? k.mo : sumarDinero(suyas.map(a => Number(a.costoMO) || 0)), dias = k ? k.dias : new Set(suyas.filter(a => !a._ausencia && !a._deRaya?.sinDias && Number(a.costoMO) > 0).map(a => a.fecha)).size, x = k?.saldo;
     const l = k ? [x.entregado > 0 ? `· Ya se le entregaron ${fmt(x.entregado)}` : "", k.yaDescontado > 0 ? `· Abonó ${fmt(k.yaDescontado)} a su préstamo` : "", k.retencion > 0 ? `· Se le retuvieron ${fmt(k.retencion)}` : "", x.pendiente > 0.004 ? `· Le faltan por recibir ${fmt(x.pendiente)}` : x.entregado > 0 ? "· No le falta nada de lo registrado" : ""] : [];
     const suyos = vivos(data.prestamos).filter(x => x.trabajadorId === q.persona.id && x.estado === "activo"), debe = sumarDinero(suyos.map(x => Math.max(0, sumarDinero(x.monto || 0, -(x.abonado || 0))))), quedo = acuerdoDe(suyos);   // se dice; no se descuenta solo
     const bonos = sumarDinero((data.bonos || []).filter(b => b.personaId === q.persona.id && b.pendiente > 0.004).map(b => b.pendiente));
-    return { sinDatos: !(gano > 0), irA: "nomina", texto: [gano > 0 ? `${inicio} ${k ? (p.hasta < hoy ? "le tocaron" : "le tocan") : "ganó"} ${fmt(gano)}${dias ? ` por ${cuantos(dias, "día", "días")}` : ""}.` : `${inicio} no hay nada registrado que le toque.`, ...l, debe > 0.004 ? `· Debe ${fmt(debe)} de préstamo${quedo ? ` (${quedo})` : ""}. No se le descuenta solo.` : "", bonos > 0 ? `· De bonos se le deben ${fmt(bonos)}` : "", ...clases, resto, quiza, ...dudas].filter(Boolean).join("\n") };
+    const ya = !yaSeLePago(n) || !x || !(gano > 0 || x.entregado > 0) ? "" : !(x.entregado > 0) ? "Todavía no hay ningún pago suyo registrado." : x.pendiente > 0.004 ? "Una parte." : "Sí.";
+    return { sinDatos: !(gano > 0), irA: "nomina", texto: [ya, gano > 0 ? `${inicio} ${k ? (p.hasta < hoy ? "le tocaron" : "le tocan") : "ganó"} ${fmt(gano)}${dias ? ` por ${cuantos(dias, "día", "días")}` : ""}.` : `${inicio} no hay nada registrado que le toque.`, ...l, debe > 0.004 ? `· Debe ${fmt(debe)} de préstamo${quedo ? ` (${quedo})` : ""}. No se le descuenta solo.` : "", bonos > 0 ? `· De bonos se le deben ${fmt(bonos)}` : "", ...clases, resto, quiza, ...dudas].filter(Boolean).join("\n") };
   }
   const por = new Map(); for (const x of hechos) { const k = `${x.tipo}${x.donde === "Sin parcela" ? "" : ` en ${x.donde}`}`; por.set(k, new Set([...(por.get(k) || []), x.fecha])); }
   const dias = largo ? new Set(hechos.map(x => x.fecha)).size : c.dias;
