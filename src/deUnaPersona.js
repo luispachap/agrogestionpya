@@ -43,8 +43,8 @@ export function quienDelPersonal(frase, data = {}) {
   const max = Math.max(0, ...l.map(o => o.van)), mejores = l.filter(o => o.van === max), activos = mejores.filter(o => o.x.activo !== false && !o.x._porBaja), son = activos.length ? activos : mejores;
   return son.length === 1 ? { persona: son[0].x } : son.length ? { varias: son.map(o => o.x.nombre) } : {};
 }
-// El nombre que se dijo, como se escribió, cuando no es de nadie del personal.
-export const nombreDicho = (frase) => /(?:^|\s)(?:a|vino|falt[oó]|trabaj[oó]|hizo|estuvo|anduvo|anda|gan[oó]|gana|ganado|ganando|checó|lleg[oó]|hecho|cobra)\s+((?:don |doña )?\p{Lu}\p{L}+(?: \p{Lu}\p{L}+)?)/u.exec(String(frase || "").replace(/[¿?¡!.,;:«»"']/g, " "))?.[1] || "";
+// El nombre que se dijo, como se escribió, cuando no es de nadie del personal. (La mayúscula con que empieza la frase no es de un nombre: «¿Vino Fulano?».)
+export const nombreDicho = (frase) => /(?:^|\s)(?:a|vino|falt[oó]|trabaj[oó]|hizo|estuvo|anduvo|anda|gan[oó]|gana|ganado|ganando|checó|lleg[oó]|hecho|cobra)\s+((?:don |doña )?\p{Lu}\p{L}+(?: \p{Lu}\p{L}+)?)/u.exec(String(frase || "").replace(/[¿?¡!.,;:«»"']/g, " ").trim().replace(/^\p{Lu}/u, c => c.toLowerCase()))?.[1] || "";
 
 // ¿QUIÉN ESTÁ DE VACACIONES? Hoy, o en las fechas que se digan; si hoy no hay nadie, cuándo fueron las últimas registradas (así se ve si faltó ponerle más días).
 export const pideVacaciones = (n) => /\b(quien(es)?|cuant[oa]s( personas)? (estan|andan|hay|salieron|salen)|alguien)\b.*\b(de|sus?|en) vacaciones\b/.test(n);

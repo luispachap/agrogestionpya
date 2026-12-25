@@ -29,6 +29,10 @@ test("los_dias_de_vacaciones_de_una_persona_son_los_de_pagos_al_personal", () =>
   assert.equal(r("¿Cuántos días de vacaciones le quedan a Zutano?").texto, "De Zutano falta decir su fecha de ingreso: sin ella no se sabe cuántos días de vacaciones le tocan.");
   assert.equal(r("¿Cuántos días de vacaciones le quedan a Beltrano?", {}, { pantallasDelRol: ["chat", "eldia", "operacion"] }).clase, "sin_permiso", "quien no ve los pagos no ve esta cuenta"); assert.equal(r("¿Quién está de vacaciones?").consulta, "vacaciones");
 });
+// Empezando la pregunta con el verbo («¿Vino Fulano?») contestaba «todavía no la sé», y con minúscula sí (lo encontró el recorrido).
+test("de_quien_no_esta_en_el_personal_se_dice_empiece_como_empiece_la_pregunta", () => {
+  for (const f of ["¿Vino Fulano hoy?", "¿Faltó Fulano ayer?", "¿Trabajó Fulano esta semana?", "vino Fulano hoy?", "¿Qué hizo Fulano ayer?"]) assert.equal(r(f).texto, "En el personal no hay nadie que se llame «Fulano».", f);
+});
 test("a_que_hora_llego_alguien_sale_de_lo_que_checo", () => {
   assert.equal(r("¿A qué hora llegó Zutano el miércoles?").texto, "Zutano, el miércoles 23: entró a las 7:02 a.m. y salió a las 3:00 p.m.; volvió a entrar a las 4:05 p.m. y no checó salida."); assert.equal(r("¿A qué hora salió Mengano el martes?").texto, "Mengano, el martes 22: entró a las 7:10 a.m. y salió a las 6:31 p.m.");
   assert.equal(r("¿A qué hora llegó Beltrano el miércoles?").texto, "De Beltrano no hay ninguna entrada checada el miércoles 23."); assert.equal(r("¿A qué hora entró Mengano hoy?").texto, "De Mengano no hay ninguna entrada checada hoy.");
