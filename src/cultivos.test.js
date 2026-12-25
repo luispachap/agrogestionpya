@@ -1,7 +1,7 @@
 // CÓMO SE LLAMA UN CULTIVO: uno solo en todas las pantallas (src/cultivos.js y normalizar.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nombreParejo } from "./cultivos.js";
+import { nombreParejo, nombreDeCultivo, mismoCultivo } from "./cultivos.js";
 import { normalizeData } from "./normalizar.js";
 
 // 25 dic: el Calendario y las listas de parcelas decían «Alfalfas» y «Tomate rojo» (así venían en el catálogo), y los reportes, «Alfalfa» y «Jitomate».
@@ -16,6 +16,11 @@ test("la_app_lee_el_catalogo_las_siembras_y_las_parcelas_con_ese_nombre_y_no_cam
   assert.deepEqual(d.cultivos.map(c => c.nombre), ["Alfalfa", "Jitomate", "Ajo"]); assert.deepEqual(d.siembras.map(s => s.cultivoNombre), ["Alfalfa", "Ajo"]); assert.deepEqual(d.parcelas.map(p => p.cultivo), ["Alfalfa", "Ajo"]);
   assert.equal(crudo.cultivos[0].nombre, "Alfalfas", "lo guardado no cambia"); assert.equal(crudo.siembras[0].cultivoNombre, "Alfalfas"); assert.equal(crudo.parcelas[0].cultivo, "Alfalfas");
   const otra = normalizeData({ ...crudo, bitacora: [] }); assert.equal(otra.cultivos, d.cultivos, "si el catálogo no cambió es la misma lista: no se vuelve a hacer ninguna cuenta"); assert.equal(otra.parcelas, d.parcelas);
+});
+// La tomata es un cultivo aparte: no es tomatillo ni jitomate (dicho por Luis). Por cómo empieza se tomaba por jitomate, y su costo se habría juntado con el de él.
+test("la_tomata_no_es_jitomate_ni_tomatillo", () => {
+  assert.deepEqual(["Tomata", "TOMATA", "tomatas"].map(nombreDeCultivo), ["Tomata", "Tomata", "Tomata"]); assert.deepEqual(["Tomate rojo", "TOMATES", "JITOMATE", "Tomatillo"].map(nombreDeCultivo), ["Jitomate", "Jitomate", "Jitomate", "Tomatillo"]);
+  assert.equal(mismoCultivo("Tomata", "Tomate rojo"), false); assert.equal(mismoCultivo("Jitomate", "Tomate rojo"), true);
 });
 // Con «Jitomate» ya dado de alta aparte, «Tomate rojo» no se convierte en un segundo «Jitomate» en la lista.
 test("si_el_catalogo_ya_tiene_los_dos_nombres_cada_uno_se_queda_con_el_suyo", () => {

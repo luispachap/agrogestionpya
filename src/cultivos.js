@@ -4,7 +4,7 @@ import { recordar } from "./recordar.js";
 const plano = recordar((v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim());
 
 // El cultivo como se escribió («AJOS», «9JO», «CHLES», «FRJ») → su familia. Lo que no se reconoce se queda sin cultivo.
-const FAMILIAS = [[/^TOMATILL/, "Tomatillo"], [/^(AJ|9J|2J)|^PAJ(?!A)/, "Ajo"], [/^CH[IL]/, "Chile"], [/^(FR[IJ]|FRJ)/, "Frijol"], [/^CEB|^D ?CEB/, "Cebolla"], [/^ALF/, "Alfalfa"], [/^MA[IÍ][ZS]|^MAB/, "Maíz"], [/^TRIG/, "Trigo"], [/^AVEN/, "Avena"], [/^TOMAT|^JITOM/, "Jitomate"]];
+const FAMILIAS = [[/^TOMATILL/, "Tomatillo"], [/^TOMATAS?\b/, "Tomata"], [/^(AJ|9J|2J)|^PAJ(?!A)/, "Ajo"], [/^CH[IL]/, "Chile"], [/^(FR[IJ]|FRJ)/, "Frijol"], [/^CEB|^D ?CEB/, "Cebolla"], [/^ALF/, "Alfalfa"], [/^MA[IÍ][ZS]|^MAB/, "Maíz"], [/^TRIG/, "Trigo"], [/^AVEN/, "Avena"], [/^TOMAT|^JITOM/, "Jitomate"]];
 export function cultivoDeRaya(escrito) {
   const t = plano(escrito).replace(/^\d+\s+/, "");
   for (const [re, nombre] of FAMILIAS) if (re.test(t)) return nombre;
