@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (366: 366 corregidos, 15 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (372: 372 corregidos, 21 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -475,6 +475,12 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 364 | Mensajes | A «¿quién ha trabajado más días?» se contestaba quién no tenía registro, y lo pagado de aguinaldo era lo que se había generado | P3 | Corregido **sin publicar**: Son los mismos días que enseña Equipo; el aguinaldo dice cómo va su pago. |
 | 365 | Mano de obra | En Mano de obra, lo que falta por aclarar salía como un renglón más y ya estaba dentro de Fuera de parcelas: las partes sumaban más que el total, y abajo decía que suman exacto | P2 | Corregido **sin publicar**: Se enseña como parte de lo que está fuera de parcelas, junto con lo que no dice en qué parcela fue. Se comprobó en las 52 semanas del año. |
 | 366 | Mensajes | «Cuánto se dio de raya la semana pasada» contestaba que nada salió por báscula; y «qué hizo la gente hoy», «préstamo de Fulano» o «falta algo por registrar», escritos sin signos, no se entendían | P3 | Corregido **sin publicar**: Lo dado de raya, nómina o sueldos es lo pagado a la gente. Con una cantidad sigue siendo un registro, no una pregunta. |
+| 367 | Mensajes | Al preguntar cuánto se le paga a alguien, «el sábado» era el sábado pasado: contestaba lo que ganó ese día o lo que ya se le había pagado; y en sábado, «¿cuánto le toca hoy?» decía que nada | P1 | Corregido **sin publicar**: En presente es la raya que viene, la misma cuenta de Pagos al personal. «Le pagué» y las fechas de antes siguen siendo lo que ya se dio. |
+| 368 | Mensajes | «¿A quién ya le pagué?» contestaba lo pagado a todos en el mes; «¿cuánto le transfiero a Fulano?», lo de todos; y «¿cuánto fue la raya pasada?», la de esta semana | P2 | Corregido **sin publicar**: Se contesta con los nombres y lo de cada quien. También a quién se le transfiere, cuánto le toca a cada uno y quién debe de préstamo y en qué se quedó. |
+| 369 | Mensajes | Al preguntar «del 1 al 15», «el 23», «la quincena pasada», «hace 8 días» o «la semana antepasada» se contestaba lo de todo el mes; y «desde el lunes», sólo lo del lunes | P1 | Corregido **sin publicar**: Las fechas se entienden como se digan, en todas las preguntas. «En Rancho 4 de enero a marzo» ya no se lee como el 4 de enero. |
+| 370 | Mensajes | El riego, lo aplicado, lo prestado y lo que se hizo en una parcela no hacían caso de las fechas que se decían; y de vacaciones contestaba que no hay de nadie habiendo de otros días | P2 | Corregido **sin publicar**: Una prueba cruza 31 preguntas con 17 maneras de decir la fecha: contesta de esas fechas o dice que no la sabe. |
+| 371 | Mensajes | «¿Quién trabajó en el ajo esta semana?» contestaba lo de toda la gente, y «¿qué se ha hecho en el ajo?» preguntaba de qué parcela | P2 | Corregido **sin publicar**: De un cultivo se dice lo de ese cultivo, en sus parcelas y en la bodega. De uno que aquí no se ha sembrado se dice que no hay, en vez de contestar con los demás. |
+| 372 | Mensajes | «¿Qué hay que pagar el 31?» contestaba que ese día nadie vino, y «¿se trabajó el jueves?» o «¿vinieron ayer?» no se entendían | P3 | Corregido **sin publicar**: Lo que hay que pagar son las deudas y la raya; si se trabajó un día se contesta con quién vino. |
 
 ## Lo que no se pudo ejecutar y por qué
 

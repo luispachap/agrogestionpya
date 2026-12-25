@@ -227,6 +227,19 @@ Al decir lo que le toca se dice también lo que debe y en qué quedó (`acuerdoD
 con los sueldos: todavía no se le debe a nadie. «¿Cuánto efectivo necesito para la raya?» y «¿cuánto hay que transferir?» parten lo que falta (`loQueFaltaDeLaSemana`) como lo
 parte «Pagar a todos»: por transferencia, lo de la semana pasada; lo demás, en efectivo. De quien no hay nada registrado en toda la semana se dice que su sueldo va contado y
 cuánto es. «¿Cuánto es de raya?», sin decir de cuándo, es la de esta semana. Lo contesta `C.pagado`, sólo a quien ve los pagos.
+**En presente es la raya que VIENE** (`delPagoQueViene`; 25 dic, víspera de la primera raya pagada en la app: «¿cuánto le toca a Fulano el sábado?» contestaba lo ganado el sábado
+PASADO, un día; y en sábado, «hoy», que no le tocaba nada). «¿Cuánto le pago?», «le toca», «le doy», «va a cobrar», con «el sábado», «mañana» u «hoy» en día de pago, son su semana; «¿ya
+le pagué ayer?», la semana de ese día. «Pagó», con acento, «se le pago» y lo que lleva fecha de antes son lo que ya se dio (el acento se pierde en `normalP`: se mira la frase como se
+escribió). «¿A quién ya le pagué?», «¿a quién se le transfiere?» y «¿a cada quien?» contestan con nombres; «¿cuánto le transfiero a Fulano?», lo suyo; «¿a quién le descuento?», quién debe y
+en qué quedó, sin descontar nada.
+
+**LAS FECHAS, DICHAS COMO SEA (`src/fechasClaras.js`, 25 dic).** «Del 1 al 15», «el 23», «la quincena pasada», «hace 8 días» (hoy hace una semana), «la semana antepasada», «el fin de
+semana», «en Navidad» no se entendían y se contestaba lo de TODO el mes; «desde el lunes», sólo lo del lunes. `conFechasClaras` las pone con su día y su mes antes de escoger consulta y antes
+de contestar: se arregla una vez y sirve para todas. Un número es un día sólo si no puede ser otra cosa: «en el 4», «¿cuánto lleva el 4?» y «Rancho 4 de enero a marzo» son la parcela. Un
+día por su número es el más reciente que ya pasó; si se habla de lo que viene («hay que pagar el 31»), el que sigue. **Una consulta no lleva su propia lista de fechas**: pregunta
+`periodoDicho(frase, hoy).deFabrica` (nadie dijo de cuándo) y, si es de cuándo fue algo, `preguntaCuando`. El riego, lo aplicado, lo prestado, las vacaciones y lo hecho en una parcela no les
+hacían caso. `cada_consulta_contesta_de_las_fechas_que_se_dicen` cruza todas las consultas con todas las maneras de decir la fecha: una consulta nueva se agrega ahí.
+**De un cultivo**, quién trabajó y qué se hizo es lo de ese cultivo (`esDelCultivo`: de cuál es cada trabajo lo dice la cuenta por ciclo); de uno que aquí no se ha sembrado se dice eso.
 
 **UN CICLO SE PREGUNTA POR SU NOMBRE (`src/deQueCiclo.js`, 25 dic).** «El ajo 2025-2026», «25-26» o «el chile 2026» (el año pegado al cultivo) son el ciclo que así se llama en
 las pantallas, no esas fechas; «el chile en 2026» sí es el año. `deQueHabla` lo devuelve en `ciclos` y `esDe` filtra por él: toda cuenta de un cultivo o una parcela pasa por

@@ -4140,6 +4140,60 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Lo dado de raya, nómina o sueldos es lo pagado a la gente. Con una cantidad sigue siendo un registro, no una pregunta."
+  },
+  {
+   "n": 367,
+   "modulo": "Mensajes",
+   "que": "Al preguntar cuánto se le paga a alguien, «el sábado» era el sábado pasado: contestaba lo que ganó ese día o lo que ya se le había pagado; y en sábado, «¿cuánto le toca hoy?» decía que nada",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "En presente es la raya que viene, la misma cuenta de Pagos al personal. «Le pagué» y las fechas de antes siguen siendo lo que ya se dio."
+  },
+  {
+   "n": 368,
+   "modulo": "Mensajes",
+   "que": "«¿A quién ya le pagué?» contestaba lo pagado a todos en el mes; «¿cuánto le transfiero a Fulano?», lo de todos; y «¿cuánto fue la raya pasada?», la de esta semana",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se contesta con los nombres y lo de cada quien. También a quién se le transfiere, cuánto le toca a cada uno y quién debe de préstamo y en qué se quedó."
+  },
+  {
+   "n": 369,
+   "modulo": "Mensajes",
+   "que": "Al preguntar «del 1 al 15», «el 23», «la quincena pasada», «hace 8 días» o «la semana antepasada» se contestaba lo de todo el mes; y «desde el lunes», sólo lo del lunes",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Las fechas se entienden como se digan, en todas las preguntas. «En Rancho 4 de enero a marzo» ya no se lee como el 4 de enero."
+  },
+  {
+   "n": 370,
+   "modulo": "Mensajes",
+   "que": "El riego, lo aplicado, lo prestado y lo que se hizo en una parcela no hacían caso de las fechas que se decían; y de vacaciones contestaba que no hay de nadie habiendo de otros días",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una prueba cruza 31 preguntas con 17 maneras de decir la fecha: contesta de esas fechas o dice que no la sabe."
+  },
+  {
+   "n": 371,
+   "modulo": "Mensajes",
+   "que": "«¿Quién trabajó en el ajo esta semana?» contestaba lo de toda la gente, y «¿qué se ha hecho en el ajo?» preguntaba de qué parcela",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "De un cultivo se dice lo de ese cultivo, en sus parcelas y en la bodega. De uno que aquí no se ha sembrado se dice que no hay, en vez de contestar con los demás."
+  },
+  {
+   "n": 372,
+   "modulo": "Mensajes",
+   "que": "«¿Qué hay que pagar el 31?» contestaba que ese día nadie vino, y «¿se trabajó el jueves?» o «¿vinieron ayer?» no se entendían",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo que hay que pagar son las deudas y la raya; si se trabajó un día se contesta con quién vino."
   }
  ],
  "no_se_pudo": [

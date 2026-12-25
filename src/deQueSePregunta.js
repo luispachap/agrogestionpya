@@ -39,7 +39,7 @@ export function parcelaDicha(frase, parcelas = []) {
 }
 
 // ─── De qué fechas ────────────────────────────────────────────────────────────────────────────────────────────────
-const LETRAS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12, quince: 15, veinte: 20, treinta: 30 };
+export const LETRAS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12, quince: 15, veinte: 20, treinta: 30 };
 const SEMANA = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"], M = `(${MESES.join("|")})`, A = "(?: del?(?: ano)? (20\\d{2}))?";
 // «Este mes» si no se dice otra cosa (`deFabrica`). Un mes por su nombre es el del año que se diga o, si no, el más reciente que ya pasó o está corriendo.
 // (24 dic: «el año pasado» contestaba lo de éste; «desde octubre», sólo octubre; «el 15 de diciembre», todo diciembre.)
@@ -49,7 +49,7 @@ export function periodoDicho(frase, hoy) {
   const pasado = /\bano (pasado|anterior)\b/.test(n) ? anio - 1 : null, escrito = Number(/\b(20\d{2})\b/.exec(n)?.[1]) || null, suAnio = escrito || pasado;
   const elMes = (m, a = suAnio) => `${a || (`${anio}-${dos(m)}` > mesHoy ? anio - 1 : anio)}-${dos(m)}`;
   // Días dichos: «del 1 al 15 de diciembre», «del 28 de noviembre al 5 de diciembre», «el 15 de diciembre».
-  const r = new RegExp(`\\b(\\d{1,2})(?: de ${M}${A})? al? (\\d{1,2}) de ${M}${A}`).exec(n), u = !r && new RegExp(`\\b(\\d{1,2}) de ${M}${A}`).exec(n);
+  const r = new RegExp(`\\b(\\d{1,2})(?: de ${M}${A})? al? (\\d{1,2}) de ${M}${A}`).exec(n), u = !r && new RegExp(`\\b(\\d{1,2}) de ${M}${A}(?! a ${M})`).exec(n);
   if (r) { const fin = elMes(num(r[5]), Number(r[6]) || suAnio), ini = r[2] ? (r[3] ? `${r[3]}-${dos(num(r[2]))}` : `${Number(fin.slice(0, 4)) - (num(r[2]) > num(r[5]) ? 1 : 0)}-${dos(num(r[2]))}`) : fin, a = `${ini}-${dos(r[1])}`, b = `${fin}-${dos(r[4])}`; if (a <= b && b <= finDeMes(fin)) return { desde: a, hasta: b, dice: periodoCorto(a, b) }; }
   if (u) { const mes = elMes(num(u[2]), Number(u[3]) || suAnio), f = `${mes}-${dos(u[1])}`; if (f <= finDeMes(mes)) return { desde: f, hasta: f, dice: periodoCorto(f, f) }; }
   const ult = new RegExp(`\\bultim[oa]s? (?:(\\d{1,3}|${Object.keys(LETRAS).join("|")}) )?(dia|semana|mes|ano)(?:s|es)?\\b`).exec(n);

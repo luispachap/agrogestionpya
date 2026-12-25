@@ -12,12 +12,13 @@ import { BODEGA_GENERAL, NOMBRE_DE_LO_GENERAL, nombreDeBodega, queGeneralEs } fr
 
 // `cuadrillas`: sólo lo de ellas (los grupos de la raya y los eventuales), no lo de toda la gente.
 export const esDeCuadrilla = (a) => esCuadrilla(a?.trabajadorNombre) || esPagoDeGrupo(a) || Number(a?.cuadrilla_personas) > 1 || Number(a?._deRaya?.cuenta?.personas) > 1;
-export function loTrabajado(data = {}, { desde, hasta, hoy = hasta, suyo = null, cuadrillas = false } = {}) {
+// `porLugar: false`: por trabajo, sin separar en dónde (el mismo día en dos parcelas es un día).
+export function loTrabajado(data = {}, { desde, hasta, hoy = hasta, suyo = null, cuadrillas = false, porLugar = true } = {}) {
   const todas = data.actividadesContables || data.actividades || [], actividades = cuadrillas ? todas.filter(esDeCuadrilla) : todas, eventos = data.eventos || [], parcela = (id) => (data.parcelas || []).find(x => x.id === id)?.nombre, fichas = new Map([...(data.trabajadores || []), ...(data.encargados || [])].map(t => [t.id, t.nombre]));
   const por = new Map(), porDia = new Map(), sinHoras = [];
   for (const x of loHecho({ actividades, eventos: cuadrillas ? [] : eventos, catalogo: catalogoDeClaves(eventos), hasta: hoy, cuantas: Infinity, quien: quienLoHizo(data), nombre: (id) => fichas.get(id) || "" })) {
     const donde = lugarDeActividad(x, parcela); if (x.fecha < desde || x.fecha > hasta || (suyo && !suyo(x, donde))) continue;
-    const k = `${x.tipo}|${donde}`, g = por.get(k) || { tipo: x.tipo, donde, fechas: [], mas: 0, total: 0, sinHoras: true }, son = x.personas || 1;
+    const k = porLugar ? `${x.tipo}|${donde}` : x.tipo, g = por.get(k) || { tipo: x.tipo, donde: porLugar ? donde : "", fechas: [], mas: 0, total: 0, sinHoras: true }, son = x.personas || 1;
     g.fechas.push(x.fecha); g.mas = Math.max(g.mas, son); g.total += son; g.sinHoras = g.sinHoras && !!x.sinHoras; por.set(k, g);
     // La gente de un día: cada quien una vez, aunque haya andado en dos trabajos; un grupo, por los que eran.
     const d = porDia.get(x.fecha) || { nombres: new Map(), sueltos: 0 }, l = x.quienes || []; l.forEach(q => d.nombres.set(q, Math.max(d.nombres.get(q) || 0, l.length === 1 ? son : 1))); if (!l.length) d.sueltos = Math.max(d.sueltos, son); porDia.set(x.fecha, d);
@@ -25,7 +26,7 @@ export function loTrabajado(data = {}, { desde, hasta, hoy = hasta, suyo = null,
   }
   // Lo que la raya paga sin decir de qué días: si alguien ya dijo qué fue, sale sin inventarle días; si no, se dice aparte cuánto.
   const sin = actividades.filter(a => a?._deRaya?.sinDias && a.fecha >= desde && a.fecha <= hasta && !a.cancelado && !a._deRaya.ausencia);
-  for (const a of sin) if (a._deRaya.dicho) { const donde = lugarDeActividad(a, parcela), k = `${a.tipo}|${donde}`; if (suyo && !suyo(a, donde)) continue; const g = por.get(k) || { tipo: a.tipo, donde, fechas: [], mas: 0, total: 0 }; por.set(k, { ...g, total: g.total + 1, sinHoras: false }); }
+  for (const a of sin) if (a._deRaya.dicho) { const donde = lugarDeActividad(a, parcela), k = porLugar ? `${a.tipo}|${donde}` : a.tipo; if (suyo && !suyo(a, donde)) continue; const g = por.get(k) || { tipo: a.tipo, donde: porLugar ? donde : "", fechas: [], mas: 0, total: 0 }; por.set(k, { ...g, total: g.total + 1, sinHoras: false }); }
   const nadieDijo = sin.filter(a => !a._deRaya.dicho);
   const lista = [...por.values()].map(({ fechas, ...g }) => ({ ...g, dias: new Set(fechas).size })).sort((a, b) => b.total - a.total || b.dias - a.dias).map(({ total, ...g }) => g);
   return { lista, dias: porDia.size, gente: Math.max(0, ...[...porDia.values()].map(d => Math.max(d.sueltos, [...d.nombres.values()].reduce((s, n) => s + n, 0)))), sinHoras: [...new Set(sinHoras)].sort(), sinDias: { cuantos: nadieDijo.length, monto: sumarDinero(nadieDijo.map(a => a.costoTotal || 0)) } };
