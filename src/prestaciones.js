@@ -357,11 +357,14 @@ export function cuentaDe(persona, eventos, { inicio, inicioAguinaldo = null, hoy
     const traia = deSaldo.length ? deSaldo.reduce((s, x) => s + x.datos.dias, 0) : ficha === "" || ficha == null ? null : Number(ficha);
     const n = aniosCumplidos(cond.ingreso, hoy) + 1;
     dias = { ganados, tomados: vacacionesTomadas.length, deLaRaya: vacacionesTomadas.filter(v => v.deLaRaya).length, traia, pendientes: traia == null ? null : traia + ganados - vacacionesTomadas.length, pendientesDesdeElSistema: ganados - vacacionesTomadas.length,
-      anioEnCurso: n, delAnioEnCurso: cond.vacDias(n), cumple: aniversario(cond.ingreso, n) };
+      anioEnCurso: n, delAnioEnCurso: cond.vacDias(n), cumple: aniversario(cond.ingreso, n), delAnioCumplido: n > 1 ? cond.vacDias(n - 1) : 0, cumplio: n > 1 ? aniversario(cond.ingreso, n - 1) : null };
   }
   return { personaId: persona.id, nombre: persona.nombre, cond, porque, conceptos, dias, renglones, porRevisar, liquidacion,
     antiguedad: cond.ingreso ? aniosCumplidos(cond.ingreso, hoy) : null };
 }
+
+// Los días que le tocan, en palabras: los del año que corre y los del que ya cumplió, que son los que puede tomar. Igual en Pagos al personal y en el asistente.
+export const diasQueLeTocan = (d) => `Corre su año ${d.anioEnCurso} de servicio; al cumplirlo (${fechaDicha(d.cumple)}) son ${d.delAnioEnCurso} días.${d.cumplio ? ` Por el que cumplió el ${fechaDicha(d.cumplio)} le tocan ${d.delAnioCumplido}.` : ""}`;
 
 // Para el costo: los renglones de todos, sin lo anterior al corte (el saldo inicial nunca entra aquí).
 export function renglonesAlCosto(cuentas) {

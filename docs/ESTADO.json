@@ -3780,6 +3780,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Lo leído por su texto también pasa por el nombre del catálogo (`nombreDelDia`). Sólo cambia el nombre: los ciclos, los apartados y el resultado dan lo mismo."
+  },
+  {
+   "n": 327,
+   "modulo": "Pagos al personal",
+   "que": "De los días de vacaciones de cada quien se decía sólo cuántos le tocan al cumplir el año que corre, no los del año que ya cumplió, que son los que puede tomar; y la fecha salía como «2027-07-07»",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola frase para Pagos al personal y para el asistente (`diasQueLeTocan`), con las fechas como en toda la app. No cambia ninguna cuenta."
   }
  ],
  "no_se_pudo": [

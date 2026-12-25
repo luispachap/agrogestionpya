@@ -10,6 +10,7 @@ import { trabajosDe, loHecho } from "./porPersona.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
 import { jornadasDe } from "./checador.js";
+import { diasQueLeTocan } from "./prestaciones.js";
 
 const LE_TOCA = /\bcuanto (le |se le )(toca|tocan|corresponde|falta)\b|\bcuanto (gano|ha ganado|lleva ganado|va ganando)\b/, SU_SUELDO = /\bsueldo de\b|\bcuanto (gana|cobra)\b/;
 const QUE_HIZO = /\b(que|en que|donde) (hizo|ha hecho|anduvo|anda|estuvo|trabajo|ha trabajado|andaba)\b|\bcuanto (trabajo|ha trabajado)\b|\bcuant[oa]s dias (trabajo|ha trabajado|lleva|vino|falto|ha faltado|ha venido)\b/, SI_VINO = /^(y )?(ya |si )?(?!(quien|quienes|cuant\w+|que|en|cuando|donde|como|a)\b)(\w+ ){0,3}(vino|falto|trabajo|checo|llego)\b/;
@@ -73,7 +74,7 @@ function susVacaciones(p, n, { data, hoy, veLosPagos }) {
   const c = (data.prestaciones?.cuentas || []).find(x => x.personaId === p.id)?.dias;
   if (!c) return { sinDatos: !l.length, irA: "personal", texto: [...l, p.fechaIngreso ? `De ${p.nombre} no se lleva cuenta de vacaciones: falta algún dato de sus prestaciones, en Personal.` : `De ${p.nombre} falta decir su fecha de ingreso: sin ella no se sabe cuántos días de vacaciones le tocan.`].join("\n") };
   const cuales = !tomadas.length ? "" : tomadas.length <= 6 && tomadas.every(f => f.slice(0, 7) === hoy.slice(0, 7)) ? `: ${diasConNombre(tomadas)}` : `; el último, el ${fechaDicha(tomadas.at(-1))}`;
-  return { irA: "nomina", texto: [...l, `Vacaciones de ${p.nombre}: corre su año ${c.anioEnCurso} de servicio; al cumplirlo (${fechaDicha(c.cumple)}) son ${c.delAnioEnCurso} días.`, c.tomados > 0 ? `· Ha tomado ${cuantos(c.tomados, "día", "días")}${cuales}` : "· No tiene ninguno registrado",
+  return { irA: "nomina", texto: [...l, `Vacaciones de ${p.nombre}: ${diasQueLeTocan(c).replace(/^C/, "c")}`, c.tomados > 0 ? `· Ha tomado ${cuantos(c.tomados, "día", "días")}${cuales}` : "· No tiene ninguno registrado",
     c.pendientes == null ? "· No se sabe cuántos traía pendientes de antes: se capturan como saldo inicial de vacaciones, en Pagos al personal." : `· ${c.pendientes === 1 ? "Le queda" : "Le quedan"} ${cuantos(c.pendientes, "día", "días")} por disfrutar`].join("\n") };
 }
 // A QUÉ HORA CHECÓ: sus entradas y salidas de ese día, como quedaron en el checador. Lo que no se checó no se inventa.

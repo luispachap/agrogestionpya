@@ -7,11 +7,11 @@ import { registrarAusencia } from "./pagos.js";
 const HOY = "2026-12-25", VE_PAGOS = ["chat", "eldia", "operacion", "panel-parcelas", "nomina", "contabilidad", "personal"], quien = { id: "u", nombre: "U", rol: "admin" };
 const au = (id, f, k) => registrarAusencia({ trabajadorId: id, desde: f, clase: "vacaciones", causa: "Vacaciones", autorizo: "U", quien, cuando: `${f}T18:00:00Z`, capturado: `${f}T18:00:00Z`, azar: k }).eventos;
 const marca = (id, f, hora, sentido, n) => ({ id: `m${n}`, tipo: "marca", estado: "vigente", fecha: f, cuando: `${f}T${hora}:00-06:00`, capturado: `${f}T${hora}:00-06:00`, datos: { trabajadorId: id, sentido, via: "qr" } });
-const dias = (mas) => ({ ganados: 0, tomados: 3, deLaRaya: 0, traia: null, pendientes: null, pendientesDesdeElSistema: -3, anioEnCurso: 5, delAnioEnCurso: 20, cumple: "2027-01-10", ...mas });
+const dias = (mas) => ({ ganados: 0, tomados: 3, deLaRaya: 0, traia: null, pendientes: null, pendientesDesdeElSistema: -3, anioEnCurso: 5, delAnioEnCurso: 20, cumple: "2027-01-10", delAnioCumplido: 18, cumplio: "2026-01-10", ...mas });
 const data = { parcelas: [{ id: "p1", nombre: "Rancho 4", hectareas: 6.7 }], trabajadores: [{ id: "t1", nombre: "Beltrano", fechaIngreso: "2022-01-10", activo: true }, { id: "t2", nombre: "Zutano", activo: true }, { id: "t3", nombre: "Mengano", fechaIngreso: "2026-11-02", activo: true }],
   actividades: [], actividadesContables: [{ id: "a1", fecha: "2026-12-23", tipo: "Trabajo general", trabajadorId: "t2", costoMO: 400, costoTotal: 400 }],
   eventos: [...au("t1", "2026-12-21", 0.1), ...au("t1", "2026-12-22", 0.2), ...au("t1", "2026-12-23", 0.3), marca("t2", "2026-12-23", "07:02", "entrada", 1), marca("t2", "2026-12-23", "15:00", "salida", 2), marca("t2", "2026-12-23", "16:05", "entrada", 3), marca("t3", "2026-12-22", "07:10", "entrada", 4), marca("t3", "2026-12-22", "18:31", "salida", 5)],
-  prestaciones: { cuentas: [{ personaId: "t1", dias: dias({}) }, { personaId: "t3", dias: dias({ tomados: 0, anioEnCurso: 1, delAnioEnCurso: 12, cumple: "2027-11-02", traia: 0, pendientes: 0 }) }] } };
+  prestaciones: { cuentas: [{ personaId: "t1", dias: dias({}) }, { personaId: "t3", dias: dias({ tomados: 0, anioEnCurso: 1, delAnioEnCurso: 12, cumple: "2027-11-02", delAnioCumplido: 0, cumplio: null, traia: 0, pendientes: 0 }) }] } };
 const r = (f, mas = {}, extra = {}) => contestar(entenderPregunta(f), { data: { ...data, ...mas }, hoy: HOY, ahora: `${HOY}T18:00:00Z`, pantallasDelRol: VE_PAGOS, costoDe: () => ({ renglones: [], rancho: 0 }), ...extra });
 
 test("desde_cuando_trabaja_alguien_es_su_fecha_de_ingreso_y_no_el_ultimo_dia_de_un_trabajo", () => {
@@ -22,7 +22,7 @@ test("desde_cuando_trabaja_alguien_es_su_fecha_de_ingreso_y_no_el_ultimo_dia_de_
   assert.equal(r("¿Desde cuándo trabaja Mengano?").texto, "Mengano entró el lunes 2 de noviembre de 2026: lleva 1 mes."); assert.equal(r("¿Desde cuándo trabaja Zutano?").texto, "De Zutano falta decir su fecha de ingreso: se pone en su ficha, en Personal.");
 });
 test("los_dias_de_vacaciones_de_una_persona_son_los_de_pagos_al_personal", () => {
-  const suyas = "Vacaciones de Beltrano: corre su año 5 de servicio; al cumplirlo (10 ene 2027) son 20 días.\n· Ha tomado 3 días: lunes 21, martes 22 y miércoles 23\n· No se sabe cuántos traía pendientes de antes: se capturan como saldo inicial de vacaciones, en Pagos al personal.";
+  const suyas = "Vacaciones de Beltrano: corre su año 5 de servicio; al cumplirlo (10 ene 2027) son 20 días. Por el que cumplió el 10 ene 2026 le tocan 18.\n· Ha tomado 3 días: lunes 21, martes 22 y miércoles 23\n· No se sabe cuántos traía pendientes de antes: se capturan como saldo inicial de vacaciones, en Pagos al personal.";
   for (const f of ["¿Cuántos días de vacaciones le quedan a Beltrano?", "¿Cuántas vacaciones ha tomado Beltrano?", "¿Cuántos días de vacaciones le tocan a Beltrano?", "vacaciones de Beltrano"]) { const x = r(f); assert.equal(x.consulta, "persona", f); assert.equal(x.texto, suyas, f); }
   assert.match(r("¿Cuántos días de vacaciones le quedan a Mengano?").texto, /corre su año 1 de servicio; al cumplirlo \(2 nov 2027\) son 12 días\.\n· No tiene ninguno registrado\n· Le quedan 0 días por disfrutar$/);
   assert.equal(r("¿Beltrano está de vacaciones?").texto.split("\n")[0], "No: hoy Beltrano no tiene vacaciones registradas. Las últimas, el miércoles 23."); assert.equal(r("¿Beltrano está de vacaciones?", {}, { hoy: "2026-12-22" }).texto.split("\n")[0], "Sí: hoy Beltrano está de vacaciones.");

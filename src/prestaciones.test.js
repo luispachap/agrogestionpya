@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { vacacionesDeLey, aniosCumplidos, aniversario, condicionesDe, periodosDe, provisionDe, proponer, determinar, determinadasDe, pagarPrestacion, cuentaDe, renglonesAlCosto, LEY, capturarSaldoInicial, saldosInicialesDe, remuneracionesDe, promedioDiario, corteDePrestaciones } from "./prestaciones.js";
+import { diasQueLeTocan, vacacionesDeLey, aniosCumplidos, aniversario, condicionesDe, periodosDe, provisionDe, proponer, determinar, determinadasDe, pagarPrestacion, cuentaDe, renglonesAlCosto, LEY, capturarSaldoInicial, saldosInicialesDe, remuneracionesDe, promedioDiario, corteDePrestaciones } from "./prestaciones.js";
 import { corregirEvento } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
 
@@ -160,6 +160,9 @@ test("la_cuenta_separa_saldo_inicial_generado_despues_ajustes_pagos_y_pendiente"
   assert.equal(cta.conceptos.vacaciones.pendiente, cta.conceptos.vacaciones.generado - 730, "las vacaciones disfrutadas bajan lo pendiente; no son costo nuevo");
   assert.equal(cta.dias.tomados, 2); assert.equal(cta.dias.pendientes, null, "no se sabe cuántos días traía de antes: no se inventa");
   assert.equal(cta.dias.delAnioEnCurso, 16); assert.equal(cta.dias.cumple, "2027-03-01");
+  // Lo que ya puede tomar es lo del año que CUMPLIÓ; se decía sólo lo del que corre (25 dic).
+  assert.deepEqual([cta.dias.delAnioCumplido, cta.dias.cumplio], [14, "2026-03-01"]); assert.equal(diasQueLeTocan(cta.dias), "Corre su año 3 de servicio; al cumplirlo (1 mar 2027) son 16 días. Por el que cumplió el 1 mar 2026 le tocan 14.");
+  assert.equal(diasQueLeTocan({ anioEnCurso: 1, delAnioEnCurso: 12, cumple: "2027-11-02", delAnioCumplido: 0, cumplio: null }), "Corre su año 1 de servicio; al cumplirlo (2 nov 2027) son 12 días.");
 });
 
 // ── Saldos iniciales ──
