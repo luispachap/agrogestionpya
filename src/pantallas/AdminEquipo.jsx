@@ -19,7 +19,6 @@ function AdminEquipo({ data, add, upd, del, onBack, onNav, session = { role: "ad
   const [editItem, setEditItem] = useState(null); // {seccion, registro, campos, titulo}
   const [tForm, setTForm] = useState({ nombre: "", categoria: "jornalero", sueldo_dia: 350, pin: "", codigoNomina: "" });
   const [cqForm, setCqForm] = useState({ nombre: "", responsable: "", miembros: 1, flete_dia: 0, pin: "" });
-  const [bonForm, setBonForm] = useState({ trabajadorId: "", monto: 0, anio: new Date().getFullYear(), concepto: "Bono" });
   const [encForm, setEncForm] = useState({ nombre: "", pin: "", sueldo_dia: 0 });
   const [cal, setCal] = useState(null); const [calDice, setCalDice] = useState("");   // activar o quitar el pago por calendario de UN encargado
   const anio = today().slice(0, 4), trabajo = useMemo(() => trabajoPorPersona({ actividades: data.actividadesContables || data.actividades || [], eventos: data.eventos || [], desde: `${anio}-01-01`, hasta: `${anio}-12-31` }), [data.actividadesContables, data.actividades, data.eventos, anio]);
@@ -213,47 +212,6 @@ function AdminEquipo({ data, add, upd, del, onBack, onNav, session = { role: "ad
             <div className="text-sm text-muted" style={{ marginBottom: 10 }}>Tienen su propia pantalla, con lo que ha costado cada una: refacciones, diésel, taller y la mano de obra de sus reparaciones.</div>
             <button className="btn btn-accent" onClick={() => onNav?.("maquinas")}>Abrir Maquinaria y vehículos</button>
           </div>
-        )}
-        {tab === "bonific." && (
-          <>
-            <div className="card ab mb-3">
-              <div className="card-title">+ Registrar un bono</div>
-              <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Esta pantalla es de antes y sólo deja una nota: lo anotado aquí NO entra a los costos, ni a los pagos, ni al flujo. El aguinaldo, las vacaciones y la prima ya no van aquí: se llevan en Pagos al personal → Prestaciones (ahí sí cuentan, una sola vez). Un bono o una ayuda que la persona recibe seguido se anota en sus condiciones («Otras percepciones»), porque cuenta para su salario integrado.</div>
-              <div className="text-xs text-muted mb-3">Es sólo una nota: no se suma a ningún costo ni a ningún pago.</div>
-              <div className="form-group"><label className="form-label">Trabajador</label>
-                <select className="inp" value={bonForm.trabajadorId} onChange={e => setBonForm(f => ({ ...f, trabajadorId: e.target.value }))}>
-                  <option value="">Seleccionar...</option>
-                  <optgroup label="Trabajadores de planta">
-                    {data.trabajadores.filter(t => t.activo !== false).map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
-                  </optgroup>
-                  {(data.encargados || []).length > 0 && (
-                    <optgroup label="Encargados">
-                      {data.encargados.map(e => <option key={e.id} value={e.id}>{e.nombre} (encargado)</option>)}
-                    </optgroup>
-                  )}
-                </select>
-              </div>
-              {[["Monto", "number", "monto"], ["Concepto", "text", "concepto"], ["Año", "number", "anio"]].map(([l, t, k]) => (
-                <div key={k} className="form-group"><label className="form-label">{l}</label><input type={t} className="inp" value={bonForm[k] || ""} onChange={e => setBonForm(f => ({ ...f, [k]: t === "number" ? parseFloat(e.target.value) || 0 : e.target.value }))} /></div>
-              ))}
-              <button className="btn btn-accent" onClick={() => { if (!bonForm.trabajadorId) return; add("bonificaciones", { ...bonForm, id: `b${unico()}` }); setBonForm({ trabajadorId: "", monto: 0, anio: new Date().getFullYear(), concepto: "Bono" }); }}>Registrar</button>
-            </div>
-            {data.bonificaciones.map(b => {
-              const t = data.trabajadores.find(x => x.id === b.trabajadorId) || (data.encargados || []).find(x => x.id === b.trabajadorId);
-              const esEnc = !!(data.encargados || []).find(x => x.id === b.trabajadorId);
-              return (
-                <div key={b.id} className="list-item">
-                  <div className="li-icon"><Ic e="🎁" /></div>
-                  <div className="li-body"><div className="li-title">{t?.nombre || "—"}{esEnc ? " (encargado)" : ""}</div><div className="li-sub">{b.concepto} · {b.anio}</div></div>
-                  <div className="li-right" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <div className="li-val">{fmt(b.monto)}</div>
-                    <button className="btn-ghost" style={{ padding: 2, fontSize: 13 }} onClick={() => setEditItem({ seccion: "bonificaciones", registro: b, titulo: "Bonificación", campos: [["concepto", "Concepto", "text"], ["monto", "Monto", "number"], ["anio", "Año", "number"]] })}><Ic e="✏️" /></button>
-                    <button className="btn-ghost" style={{ padding: 2, fontSize: 13, color: "var(--red)" }} onClick={() => del("bonificaciones", b.id)}><Ic e="🗑" /></button>
-                  </div>
-                </div>
-              );
-            })}
-          </>
         )}
         {tab === "incid." && (
           <>
