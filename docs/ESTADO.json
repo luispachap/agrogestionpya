@@ -3816,6 +3816,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Se dice quiénes son y se pregunta por ellos aparte; con «No» se les pone sólo a los demás. Lo decide una persona, como siempre."
+  },
+  {
+   "n": 331,
+   "modulo": "El día",
+   "que": "Con veintidós personas en la tabla del día, lo que contestaban los botones de abajo (copiar un día, repetir un corte, poner entradas y salidas) salía arriba, fuera de la vista: al copiar a media mañana sólo se copiaba el primer corte y no se veía por qué",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Si el renglón no se ve, lo mismo se dice en el aviso de la app. Al copiar un día se dice junto lo que ya se copió y los cortes que todavía no empiezan."
   }
  ],
  "no_se_pudo": [

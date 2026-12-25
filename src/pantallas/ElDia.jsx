@@ -2,6 +2,7 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { unico, enPlural } from "../calculos.js";
+import { juntar } from "../deQueSePregunta.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { estaVigente, cancelarEvento } from "../eventos.js";
 import { registrarAusencia, ausenciasDe, CLASES_AUSENCIA } from "../pagos.js";
@@ -22,7 +23,7 @@ import { sugerenciasDeContinuidad, registrarAvance, UNIDADES_DE_AVANCE } from ".
 import { comoPuedeOir, dictar, grabar } from "../dictado.js";
 import { Ic, fechaLarga } from "../icons.jsx";
 import { fmt, sumarDias, diaConNombre, fechaLocal } from "../calculos";
-import { today, siembraEnFecha, AvisoReentrada, horaCorta, seOfrece, puedeOp, quienDe } from "../piezas.jsx";
+import { today, siembraEnFecha, AvisoReentrada, horaCorta, seOfrece, puedeOp, quienDe, useDicho } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
 
 /* ════════════ EL DÍA ════════════ */
@@ -90,7 +91,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
   const [pinceles, setPinceles] = useState([]);           // [{ parcelaId, vehiculoId, vehiculo, beneficiaId, actividad }]
   const [sel, setSel] = useState(null);                    // la llave del pincel, o "borrar"
   const [nuevo, setNuevo] = useState({ donde: "", beneficiaId: "", actividad: "" });
-  const [dice, setDice] = useState("");
+  const [dice, setDice, dondeSeDice] = useDicho();
   const [hoja, setHoja] = useState(null);                  // { clase: "destajo" | "avance", pincel, ... }
   const [agregados, setAgregadosCrudo] = useState(() => ({ ...(AGREGADOS_A_MANO[session.id] || {}) }));   // { fecha: [ids] }: gente agregada a mano a un día para pintarla
   const setAgregados = (f) => setAgregadosCrudo(a => { const b = f(a); AGREGADOS_A_MANO[session.id] = b; return b; });
@@ -173,13 +174,15 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
   // De qué día se copia: de ayer, o del más cercano con algo pintado (un lunes, ayer fue domingo; un día atrasado).
   const origenDeCopia = useMemo(() => diaParaCopiar(data.eventos, { fecha, hoy }), [data.eventos, fecha, hoy]);
   const copiarAyer = () => {
-    const ayer = origenDeCopia?.fecha || sumarDias(fecha, -1); const celdas = celdasDelDia(data.eventos, { fecha: ayer }); let hubo = 0;
+    const ayer = origenDeCopia?.fecha || sumarDias(fecha, -1); const celdas = celdasDelDia(data.eventos, { fecha: ayer }), luego = []; let hubo = 0;
     for (const c of cortes) {
       const grupos = new Map();
       for (const id of delGrupo) { const v = valorDeCelda(celdas, id, c.id); if (!v || valorDeCelda(t.celdas, id, c.id)) continue; const k = llave(v); if (!grupos.has(k)) grupos.set(k, { v, ids: [] }); grupos.get(k).ids.push(id); }
+      if (grupos.size && instanteDeCortePara(fecha, c.desde) > new Date().toISOString()) { luego.push(c.nombre); continue; }   // ese corte todavía no empieza: se dice al final, junto
       for (const { v, ids } of grupos.values()) if (aplicar(ids, c.id, v, true)) hubo++;
     }
     const deCual = origenDeCopia && !origenDeCopia.ayer ? `El ${diaConNombre(ayer)}` : "Ayer";
+    if (luego.length) { setDice(`${hubo ? "Quedó copiado lo que ya empezó. " : ""}Lo de ${juntar(luego)} todavía no empieza: cuando llegue su hora, vuelve a tocar el botón.`); return; }
     if (!hubo) setDice(delGrupo.length ? `${deCual} no hay nada pintado de la gente que está hoy en la tabla (o ya está pintado, o sus cortes todavía no empiezan).` : `Primero pon a la gente en la tabla: se copia lo ${origenDeCopia && !origenDeCopia.ayer ? `del ${diaConNombre(ayer)}` : "de ayer"} de quien esté en ella.`);
   };
   // El plan de cada quien (las indicaciones de siempre) y «pintar como el plan».
@@ -350,7 +353,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
           </div>
         </div>}
       </div>
-      {dice && <div className="text-sm" role="alert" style={{ color: "var(--gold)", margin: "0 4px 8px" }}>{dice}</div>}
+      {dice && <div className="text-sm" role="alert" ref={dondeSeDice} style={{ color: "var(--gold)", margin: "0 4px 8px" }}>{dice}</div>}
       <div className="card" style={{ padding: 8, overflowX: "auto" }}>
         {faltan.length > 0 && <select className="inp" aria-label="Agregar a alguien a este día" value="" style={{ marginBottom: 6 }} onChange={e => { const id = e.target.value; if (id) setAgregados(a => ({ ...a, [fecha]: [...(a[fecha] || []), id] })); }}>
           <option value="">+ Agregar a alguien a este día (no checó ni está en la lista)…</option>

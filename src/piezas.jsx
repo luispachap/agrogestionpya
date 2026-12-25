@@ -10,7 +10,7 @@ import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./a
 import { comoSeInstala, hayAvisoDeInstalar, alCambiarInstalacion, pedirInstalacion, estaInstalada, estadoEnLaBarra, PERFIL_EN_LA_BARRA } from "./instalar.js";
 import { unico, idDeCosecha, revisarCultivo, fechaDicha, enPlural } from "./calculos.js";
 import { nombreSiembra, anioSiembra, sembradoEl } from "./siembras.js";
-import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "./eventos.js";
 import { ajusteVigente, cambiarAjuste, AJUSTES } from "./cuadrillas.js";
 import { recibirCompra, valuar as valuarEntrada, ajustesDeParcela } from "./movimientos.js";
@@ -1794,6 +1794,19 @@ export function DialogosDeLaApp() {
   </div>;
 }
 
+
+// ── LO QUE CONTESTA UN BOTÓN SE TIENE QUE VER (25 dic). En una pantalla larga (la tabla del día, con veintidós renglones) lo que contestaba un botón de
+// abajo salía arriba, fuera de la vista: «11–15 todavía no empieza» quedaba dos mil pixeles más arriba y parecía que el botón no servía. Si su renglón no se
+// ve, lo mismo se dice en el aviso de la app (`avisar`). `const [dice, setDice, donde] = useDicho()`, y `ref={donde}` en el renglón que lo enseña.
+export function useDicho() {
+  const [d, setD] = useState({ texto: "", n: 0 }), donde = useRef(null);
+  const decir = useCallback((texto) => setD(x => ({ texto: texto || "", n: x.n + 1 })), []);
+  useEffect(() => {
+    if (!d.texto || document.querySelector(".modal-overlay")) return;   // con una hoja abierta, se dice en ella
+    const r = donde.current?.getBoundingClientRect(); if (!r || r.bottom < 60 || r.top > window.innerHeight - 70) avisar(d.texto);   // la barra de arriba y la de abajo tapan
+  }, [d]);
+  return [d.texto, decir, donde];
+}
 
 // ── PESTAÑAS CON «MÁS» (Luis, 17 dic: «son 10 pantallas dentro de cada una»). Arriba sólo lo de todos los días (tres a
 // lo mucho); lo demás en «Más ▾», cada cosa con su nombre y lo que hace. La que se abrió desde «Más» se dice en el botón.

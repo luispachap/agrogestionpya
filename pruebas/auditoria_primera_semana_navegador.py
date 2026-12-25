@@ -366,6 +366,9 @@ with sync_playwright() as p:
     caso("a media semana sin registrar, copia lo del último día que se registró (el lunes 14)", copiar.inner_text() == "Copiar lo del lunes 14", copiar.all_inner_texts())
     toca(B, copiar, 800)
     caso("a la 1:10 sólo se copian los dos cortes de la mañana; el de la tarde no ha empezado, y lo dice", pintados(B, SAB2) == (23, 46) and "14–17 todavía no empieza" in dice(B), [pintados(B, SAB2), dice(B)[:200]])
+    # Con 23 renglones, lo que contesta un botón de abajo quedaba arriba, fuera de la vista: parecía que no servía (25 dic).
+    av = B.locator(".aviso-app", has_text="14–17 todavía no empieza"); caja = av.first.bounding_box() if av.count() else None
+    caso("y se ve donde está la persona, no dos mil pixeles más arriba", caja is not None and 0 <= caja["y"] < 300 and "Quedó copiado lo que ya empezó" in av.first.inner_text(), [caja, av.all_inner_texts()])
     poner_marcas(B, 23, termino=True)
     preg = [d for d in B.dialogos if d[0] == "confirm"]
     caso("pregunta si ya terminaron por hoy; al decir que sí, les pone la salida a la 1", preg and "ya terminaron por hoy" in preg[-1][1] and marcas(B, SAB2) == Counter({("entrada", "13:00"): 23, ("salida", "19:00"): 23}), [preg[-1:], marcas(B, SAB2)])

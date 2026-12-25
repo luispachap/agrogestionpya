@@ -316,6 +316,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - Últimas actividades del inicio
 - `src/porExplicar.js` `<LoQueFaltaExplicar>`, tarjeta `explicar` del inicio del ad…
 - `src/tutoriales.js` + `<TutorialDePantalla>`: TUTORIALES .
+- LO QUE CONTESTA UN BOTÓN SE TIENE QUE VER (`useDicho`, piezas.jsx): si su renglón queda fuera de la vista, se dice en el aviso de la app
 - `src/avisar.js`: LA APP AVISA Y PREGUNTA DENTRO DE LA APP .
 - Las imágenes de las ayudas: UNA POR PASO
 - LO QUE VA PEGADO ARRIBA, Y EL TELÉFONO ANGOSTO .

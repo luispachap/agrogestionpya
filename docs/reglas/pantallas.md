@@ -36,6 +36,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   captura por pasos va `compacto: true`: la primera vez se OFRECE en un renglón resaltado y no se abre solo (el cuadro
   abierto empujaba «Continuar» fuera de la pantalla; lo mide `facilidad`). No cites en un paso el texto exacto de un
   botón de dinero («Pagar», «Volver»): los recorridos lo confunden con el botón.
+- **LO QUE CONTESTA UN BOTÓN SE TIENE QUE VER (`useDicho`, piezas.jsx; 25 dic).** En la tabla del día, con veintidós renglones, lo que contestaban los botones
+  de abajo («Copiar lo del miércoles», «Repetir en 11–15…») salía arriba, dos mil pixeles fuera de la vista: parecía que el botón no servía. Si el renglón que
+  lo enseña no se ve, lo mismo sale en el aviso de la app. En una pantalla larga nueva: `const [dice, setDice, donde] = useDicho()` y `ref={donde}`.
 - **`src/avisar.js`: LA APP AVISA Y PREGUNTA DENTRO DE LA APP (8 dic).** Ya no hay `alert`, `confirm` ni `prompt` en
   ninguna pantalla (hay prueba). `avisar(texto)` lo dice arriba sin detener nada (`<AvisosDeLaApp>`; lo largo se queda
   hasta su ✕). `await preguntar(texto)` da sí/no y `await pedirTexto(texto, defecto)` da el texto o `null` si se

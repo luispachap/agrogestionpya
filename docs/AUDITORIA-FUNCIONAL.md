@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (330: 330 corregidos, 4 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (331: 331 corregidos, 5 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -439,6 +439,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 328 | Pagos al personal | El abono a un préstamo que se escribía en el renglón de alguien, sin tocar «Abonar a préstamo», bajaba el total a pagar, salía en la hoja que se firma y en el cierre de la semana, y el préstamo seguía igual; y «Pagar a todos» pagaba completo sin decir que esa persona debe ni en qué se quedó | P1 | Corregido **sin publicar**: Escrito y sin poner no cuenta en ningún lado; antes de sacar la hoja o de pagar se pregunta si se pone, y no se cierra la semana con algo escrito. «Pagar a todos» dice lo que debe cada quien y lo que se escribió al autorizar su préstamo. Sigue sin descontarse nada solo. |
 | 329 | Mensajes | A «¿a quién le falta pagarle?» el asistente contestaba la cifra de todos juntos y no los nombres; «¿cuánto es de raya?», «¿cuánto se va a pagar hoy?» y «¿cuánto hay que transferir?» no las sabía; y al decir lo que le toca a alguien no decía que debe un préstamo ni en qué se quedó | P2 | Corregido **sin publicar**: Salen de la misma cuenta de Pagos al personal y de lo que propone «Pagar a todos» (`src/deLaRaya.js`). Lo que falta registrar se dice aparte, con los sueldos. |
 | 330 | Pagos al personal | La tarjeta del día festivo y «No se trabajó: pagarles su día» le ponían ese día pagado también a quien no tiene nada registrado en toda la semana, sin decirlo: con la semana de Navidad, a cuatro personas | P1 | Corregido **sin publicar**: Se dice quiénes son y se pregunta por ellos aparte; con «No» se les pone sólo a los demás. Lo decide una persona, como siempre. |
+| 331 | El día | Con veintidós personas en la tabla del día, lo que contestaban los botones de abajo (copiar un día, repetir un corte, poner entradas y salidas) salía arriba, fuera de la vista: al copiar a media mañana sólo se copiaba el primer corte y no se veía por qué | P2 | Corregido **sin publicar**: Si el renglón no se ve, lo mismo se dice en el aviso de la app. Al copiar un día se dice junto lo que ya se copió y los cortes que todavía no empiezan. |
 
 ## Lo que no se pudo ejecutar y por qué
 
