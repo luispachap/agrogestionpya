@@ -3694,11 +3694,11 @@
   {
    "n": 317,
    "modulo": "Inicio",
-   "que": "En domingo el inicio de Dirección decía «Nadie ha checado entrada hoy · 22 sin ningún registro (no se sabe si vinieron)» y el de la administración pedía registrar el trabajo de hoy, igual que en un festivo; y «¿Quién trabajó el domingo?» contestaba con los nombres de todos",
+   "que": "En domingo el inicio de Dirección decía «Nadie ha checado entrada hoy · 22 sin ningún registro (no se sabe si vinieron)» y el de la administración pedía registrar el trabajo de hoy, igual que en un festivo; y «¿Quién trabajó el domingo?» contestaba con los nombres de todos. Y el lunes, el botón para abrir la tabla de ayer llevaba al domingo",
    "nivel": "P3",
    "estado": "corregido",
    "publicado": false,
-   "nota": "A quien no le toca trabajar ese día (según sus días de asistencia) no se le echa de menos: se dice que es domingo, o que es festivo, y que si alguien vino se registra igual. Quien sí trabaja los domingos se sigue esperando."
+   "nota": "A quien no le toca trabajar ese día (según sus días de asistencia) no se le echa de menos: se dice que es domingo, o que es festivo, y que si alguien vino se registra igual. Quien sí trabaja los domingos se sigue esperando. El lunes el botón abre la tabla del sábado (el último día que a alguien le tocaba o en que alguien fue)."
   },
   {
    "n": 318,

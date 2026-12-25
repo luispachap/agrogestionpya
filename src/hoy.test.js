@@ -83,6 +83,14 @@ test("a_quien_no_le_toca_trabajar_ese_dia_no_se_le_echa_de_menos", () => {
   assert.equal(de(personas, "2026-12-28").sinRegistro, 2); assert.equal(casa(personas, "2026-12-28").descanso, ""); assert.equal(casa(personas, "2026-12-25").festivo, "Navidad"); assert.equal(casa(personas, "2026-12-28").festivo, "");
 });
 
+// 25 dic: el lunes el inicio ofrecía «Abrir la tabla de ayer (domingo 27)», que nadie trabajó; la que se busca es la del sábado.
+test("el_dia_de_trabajo_anterior_al_lunes_es_el_sabado_salvo_que_alguien_haya_ido_el_domingo", () => {
+  const personas = [{ id: "t1", nombre: "Uno", activo: true }], de = (hoy, eventos = [], gente = personas) => elTrabajoDeHoy({ personas: gente, eventos, hoy, ahora: `${hoy}T18:00:00.000Z` }).anterior;
+  assert.deepEqual([de("2026-12-28"), de("2026-12-29"), de("2026-12-27")], ["2026-12-26", "2026-12-28", "2026-12-26"]);
+  const vino = [{ id: "m1", tipo: "marca", estado: "vigente", cuando: "2026-12-27T14:00:00.000Z", fecha: "2026-12-27", datos: { trabajadorId: "t1", sentido: "entrada", via: "pin" } }]; assert.equal(de("2026-12-28", vino), "2026-12-27");
+  assert.equal(de("2026-12-28", [], [{ id: "t3", nombre: "Tres", activo: true, diasAsistencia: [6, 7] }]), "2026-12-27", "quien sí trabaja los domingos");
+});
+
 // 25 dic: «¿qué se hizo el 15 de diciembre?» contestaba «registro de 0 de 22, nadie checó, no se sabe si vinieron», y abajo cada trabajo con «0 personas»: ese
 // día sólo está en la raya, y la raya sí dice quién lo hizo.
 test("un_dia_que_solo_esta_en_la_raya_dice_quien_trabajo_y_en_que", () => {

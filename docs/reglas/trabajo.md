@@ -271,6 +271,7 @@ Dirección «nadie ha checado» y el del encargado «Presentes hoy 0». Ahora ha
   Resumen semanal, tampoco los cuenta). Los días que ya trae la hoja no salen en el inicio como olvidados (`diasDeLaRaya`).
   **A quien no le toca trabajar ese día no se le echa de menos (25 dic, `descanso`)**: el domingo se dice «es domingo: a nadie le toca trabajar», y en un festivo, que lo es;
   no se pide registrar el día ni se cuenta a nadie «sin ningún registro». A quien sí trabaja los domingos (sus días de asistencia) se le sigue esperando.
+  El botón del inicio para el día de antes (`anterior`) lleva el lunes a la tabla del sábado.
 - `src/diaDeCadaQuien.js`: qué pasó con cada persona cada día (trabajó y está dicho, está en la tabla, palomeado sin decir en qué,
   vacaciones, falta…). Lo leen Pase de lista, Jornadas, los avisos y «Mis días». Quien trabajó en la bodega ya tiene su día dicho.
   **Lo de la raya de Excel también se sabe (25 dic, `raya`)**: una semana con su raya adentro salía en blanco, como si nadie hubiera venido. De quien ya se

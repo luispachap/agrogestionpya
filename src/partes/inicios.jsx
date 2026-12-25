@@ -114,7 +114,7 @@ function ElTrabajoDeHoy({ t, onIr, conPagos = true, sinPagar = [] }) {
   if (tarjeta.quitada) return tarjeta.aviso;
   const abrir = (fecha) => onIr("eldia", { tab: "cortes", fecha });
   // AYER siempre a la mano (Migue, 22 dic: «para cargar lo de ayer, ¿cómo le hago?»): aunque ya tenga algo registrado.
-  const ayer = sumarDias(hoy, -1), yaSale = [...t.atrasados, ...t.atrasadosDeAntes, ...t.sinMarcasAntes.map(x => x.fecha), ...t.sinSalidaAntes.map(x => x.fecha)].includes(ayer);
+  const ayer = t.anterior, yaSale = [...t.atrasados, ...t.atrasadosDeAntes, ...t.sinMarcasAntes.map(x => x.fecha), ...t.sinSalidaAntes.map(x => x.fecha)].includes(ayer);
   const nadaHoy = t.hoySinNada || t.conAlgoHoy === 0, libre = !nadaHoy ? "" : t.descanso ? `Hoy es ${t.descanso}: a nadie le toca trabajar.` : t.festivo ? `Hoy es festivo: ${t.festivo}.` : "", urge = nadaHoy && !libre;   // en domingo o en festivo no hay nada que reclamar
   const atrasados = t.atrasados;
   return (
@@ -122,7 +122,7 @@ function ElTrabajoDeHoy({ t, onIr, conPagos = true, sinPagar = [] }) {
       <div className="tarjeta-cab" style={{ marginBottom: 2 }}><div className="tarjeta-cab-tx"><div className="card-title" style={{ margin: 0 }}>El trabajo de hoy</div></div>{tarjeta.boton}</div>
       <div className="text-sm" style={{ marginBottom: 8 }}>{libre ? `${libre} Si alguien vino, se registra igual.` : nadaHoy ? "Hoy todavía no hay nada registrado." : `Hoy hay registro de ${t.conAlgoHoy} de ${t.gente} personas.`}{t.sinMarcasHoy > 0 ? ` A ${t.sinMarcasHoy === 1 ? "una" : t.sinMarcasHoy} le${t.sinMarcasHoy === 1 ? "" : "s"} falta su entrada y su salida: sin eso su día no cuenta.` : ""}{t.sinSalidaHoy > 0 ? ` A ${t.sinSalidaHoy === 1 ? "una" : t.sinSalidaHoy} le${t.sinSalidaHoy === 1 ? "" : "s"} falta su salida: sin ella, mañana su costo de hoy ya no llega a la parcela.` : ""}</div>
       <button className={`btn ${urge || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 ? "btn-accent" : "btn-outline"}`} style={{ width: "100%" }} onClick={() => abrir(hoy)}>{nadaHoy ? "Registrar el trabajo de hoy" : "Abrir la tabla de hoy"}</button>
-      {!yaSale && <button className="btn btn-outline" style={{ width: "100%", marginTop: 6 }} onClick={() => abrir(ayer)}>Abrir la tabla de ayer ({diaConNombre(ayer)})</button>}
+      {!yaSale && <button className="btn btn-outline" style={{ width: "100%", marginTop: 6 }} onClick={() => abrir(ayer)}>{ayer === sumarDias(hoy, -1) ? `Abrir la tabla de ayer (${diaConNombre(ayer)})` : `Abrir la tabla del ${diaConNombre(ayer)}`}</button>}
       {atrasados.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días de esta semana sin registrar">
         <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Esta semana nadie tiene nada registrado {atrasados.length === 1 ? "este día" : "estos días"}. Si se trabajó, se registra igual que hoy; si no se trabajó, en esa misma tabla se dice por qué:</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{atrasados.map(f => <button key={f} className="btn btn-outline btn-sm" aria-label={`Registrar el ${diaConNombre(f)}`} onClick={() => abrir(f)}>{diaConNombre(f)}</button>)}</div>

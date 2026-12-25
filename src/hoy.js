@@ -148,10 +148,13 @@ export function elTrabajoDeHoy({ eventos = [], personas = [], actividades = [], 
   // semana sí se usó la app y nadie la cerró (cerrarla es haberla visto: su tabla ya no se pinta sin reabrirla). Los
   // días ANTERIORES al primero que se registró esa semana no son atrasos: son de antes de empezar a usarla.
   const pasada = { ...base, desde: lunesPasado, hasta: domingoPasado };
-  const primero = [...registradosPorDia(pasada).por.keys()].sort()[0] || null;
+  const porPasada = registradosPorDia(pasada).por, primero = [...porPasada.keys()].sort()[0] || null;
+  // EL DÍA DE TRABAJO DE ANTES, para abrir su tabla de un toque: ayer; si ayer a nadie le tocaba y nadie fue (el domingo), el de antes.
+  const anterior = antes.slice().reverse().find(f => !descansoEn(gente, f) || (por.get(f) || porPasada.get(f))?.size) || sumarDias(hoy, -1);
   const atrasadosDeAntes = primero && estadoDeSemana(todos, lunesPasado, domingoPasado).estado !== "cerrada" ? diasSinNadie({ ...pasada, hoy }).filter(f => f > primero) : [];
   // Un festivo de ley que nadie registró no es un día que se olvidó: tiene su propia tarjeta (se descansó, o a quién se le paga el doble).
   return {
+    anterior,
     atrasadosDeAntes: atrasadosDeAntes.filter(f => !festivoEn(f) && !enLaRaya.has(f)),
     gente: gente.length,
     conAlgoHoy: (por.get(hoy) || new Set()).size,
