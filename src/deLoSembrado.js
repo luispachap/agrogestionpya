@@ -67,7 +67,7 @@ export function loSembrado(frase, { data, hoy }) {
     const orden = [...l].sort((a, b) => (sembradoEl(a) || "9999").localeCompare(sembradoEl(b) || "9999")), unSolo = new Set(l.map(nombreSiembra)).size === 1;
     return { texto: [`Cuándo se sembró${unSolo ? `, ${nombreSiembra(l[0])}` : ""}:`, ...orden.slice(0, 12).map(s => `· ${nombreDe(data, s.parcelaId)}${unSolo ? "" : `, ${nombreSiembra(s)}`}: ${cuandoFue(s, hoy)}`), dicePorDar(data, dar)].filter(Boolean).join("\n") };
   }
-  if ((anio || (h.ciclos && !h.deCadaCultivo)) && !son.length && !faltan.length) return loDeAntes(h, { data, hoy, anio });
+  if (anio || (h.ciclos && !h.deCadaCultivo && !son.length && !faltan.length)) return loDeAntes(h, { data, hoy, anio });
   // «¿Cuántas hectáreas de frijol tuvimos este año?», ya levantado: las de su último ciclo.
   if (h.cultivos && !son.length && !faltan.length && YA_PASO.test(n)) { const c = analisisDe(data, { hoy }).ciclos.filter(x => h.cultivos.includes(nombreDelCultivo(x.cultivo))).sort((a, b) => b.ultimo.localeCompare(a.ultimo))[0]; if (c) return loDeAntes({ ...h, ciclos: [c], diceCiclos: c.nombre }, { data, hoy, anio: "" }); }
   // LAS VACÍAS: las que se trabajan y no tienen nada en el Calendario, con lo último que tuvieron.

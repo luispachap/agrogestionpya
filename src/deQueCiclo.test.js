@@ -13,7 +13,7 @@ const actividadesContables = [t("2025-10-05", "Deshierbe", "p1", 1000), t("2026-
   t("2026-01-08", "Corte", "p3", 700), t("2026-06-10", "Deshierbe", "p3", 900), t("2026-10-10", "Corte", "p3", 1100)];
 const egresos = [{ id: "e1", fecha: "2026-03-01", monto: 250, categoria: "costales", concepto: "Costales", cultivo: "Ajo", parcelaId: "p1" }], ingresos = [{ id: "i1", fecha: "2026-10-15", monto: 5000, concepto: "Venta de chile", cultivo: "Chile", parcelaId: "p3", cliente: "Comprador Uno" }, { id: "i2", fecha: "2026-01-10", monto: 800, concepto: "Venta de chile", cultivo: "Chile", parcelaId: "p3", cliente: "Comprador Dos" }];
 const data = { parcelas, siembras, actividadesContables, egresos, ingresos, eventos: [], cultivos: [{ id: "c1", nombre: "Ajo" }, { id: "c2", nombre: "Chile" }] };
-const de = (f, mas = {}) => contestar(entenderPregunta(f), { data: { ...data, ...mas }, hoy: HOY, pantallasDelRol: ROL, costoDe: () => ({ renglones: [], rancho: 0 }) }).texto;
+const de = (f, mas = {}, hoy = HOY) => contestar(entenderPregunta(f), { data: { ...data, ...mas }, hoy, pantallasDelRol: ROL, costoDe: () => ({ renglones: [], rancho: 0 }) }).texto;
 const VIEJO = "Ajo 2025-2026 (del 5 oct 2025 al 10 may 2026): $7,250 de costo directo.", NUEVO = "Ajo 2026-2027 (del 28 ago al 8 dic 2026): $3,500 de costo directo.";
 
 test("el_ajo_2025_2026_es_ese_ciclo_entero_y_no_lo_del_ano_2025", () => {
@@ -38,6 +38,10 @@ test("este_ciclo_y_el_ciclo_pasado_de_un_cultivo_de_una_parcela_y_de_todo_el_ran
   const dos = { siembras: [...siembras, s("s5", "p1", "Frijol", "2026-07-01", "2027-01-31", "activa")], actividadesContables: [...actividadesContables, t("2026-07-05", "Siembra", "p1", 4000), t("2026-09-02", "Deshierbe", "p1", 1500)], cultivos: [...data.cultivos, { id: "c3", nombre: "Frijol" }] };
   assert.match(de("¿Cuánto llevamos gastado este ciclo?", dos), /^Los ciclos en proceso, costo directo:\n· Frijol 2026: \$5,500\n· Ajo 2026-2027: \$3,500\nEn total, \$9,000\.\n/); assert.equal(de("¿Cuánto llevamos de deshierbe este ciclo?", dos), "En los ciclos en proceso, de «deshierbe»:\n· Trabajos de «deshierbe»: $2,000 en 2 registros\nLos ciclos en proceso llevan $9,000 de costo directo.");
   assert.match(de("¿Cómo vamos este ciclo?", dos), /^Frijol 2026: lleva \$5,500 de costo directo y no tiene ventas a su nombre\.\nAjo 2026-2027: lleva \$3,500/); assert.match(de("¿Cómo vamos con el chile esta temporada?"), /^Chile 2026:\n· Se vendió \$5,000/);
+});
+// El 5 de enero «este año» son cinco días: se dice que no hay nada y cuánto lleva su ciclo.
+test("de_unas_fechas_sin_nada_se_dice_ademas_cuanto_lleva_su_ciclo", () => {
+  assert.equal(de("¿Cuánto llevamos gastado en el ajo este año?", {}, "2027-01-05"), "No hay ningún costo registrado en lo que va de 2027 en Ajo.\nSu ciclo, Ajo 2026-2027 (del 28 ago al 8 dic 2026), lleva $3,500 de costo directo."); assert.equal(de("¿Cuánto gastamos en el ajo ayer?").split("\n").length, 1, "de un día no hace falta");
 });
 test("un_ciclo_que_no_hay_se_dice_y_se_dicen_los_que_hay", () => {
   assert.equal(de("¿Cuánto gastamos en el ajo 2023-2024?"), "No hay nada registrado de Ajo 2023-2024. De ajo hay: Ajo 2026-2027 y Ajo 2025-2026."); assert.equal(de("¿Cuánto vendimos del chile 2024?"), "No hay nada registrado de Chile 2024. De chile hay: Chile 2026 y Chile 2025.");
@@ -66,6 +70,8 @@ test("lo_que_hubo_sembrado_antes_es_lo_de_ese_ciclo_y_no_lo_de_ahorita", () => {
   for (const f of ["¿Cuántas hectáreas de ajo hubo el año pasado?", "¿Cuántas hectáreas de ajo tuvimos en 2025?", "¿Dónde estaba el ajo el ciclo pasado?", "¿En qué parcelas estuvo el ajo 2025-2026?"]) assert.equal(de(f), /20(25|pasado)\b(?!-)|pasado\?$/.test(f) && !/ciclo/.test(f) ? "Ajo 2025-2026: 1 parcela, 8 ha. Don José 1 (8 ha).\nLos registros empiezan el 5 oct 2025: de antes puede faltar." : "Ajo 2025-2026: 1 parcela, 8 ha. Don José 1 (8 ha).", f);
   assert.equal(de("¿Dónde estaba el chile el año pasado?").split("\n")[0], "Chile 2025: 1 parcela, 3 ha. El 51 (3 ha)."); assert.equal(de("¿Qué hubo sembrado el año pasado?"), "En 2025:\n· Ajo 2025-2026: 1 parcela, 8 ha. Don José 1 (8 ha).\n· Chile 2025: 1 parcela, 3 ha. El 51 (3 ha).\nLos registros empiezan el 5 oct 2025: de antes puede faltar.");
   assert.equal(de("¿Qué hubo en El 51 el año pasado?").split("\n")[0], "Chile 2025: El 51 (3 ha)."); assert.match(de("¿Cuántas hectáreas de ajo hubo en 2023?"), /^No hay nada registrado de ajo en 2023\./); assert.match(de("¿Cuántas hectáreas de ajo hay este año?"), /^Ajo 2026-2027: 1 parcela, 6\.7 ha/);
+  // Empezando 2027, «el año pasado» del ajo son los dos ciclos que lo llevan en su nombre: el que se levantó y el que sigue en la tierra.
+  assert.equal(de("¿Cuántas hectáreas de ajo hubo el año pasado?", {}, "2027-01-05"), "En 2026:\n· Ajo 2025-2026: 1 parcela, 8 ha. Don José 1 (8 ha).\n· Ajo 2026-2027: 1 parcela, 6.7 ha. Rancho 4 (6.7 ha).");
   // Ya se levantó, pero es de este año; y si los registros empiezan a medio año, se dice.
   assert.equal(de("¿Cuántas hectáreas de chile tuvimos este año?"), "Chile 2026: 1 parcela, 3 ha. El 51 (3 ha)."); assert.match(de("¿Dónde hay chile?"), /^No hay chile sembrado en el Calendario/);
 });

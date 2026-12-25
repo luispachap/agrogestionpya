@@ -472,7 +472,7 @@ function loQueSeMovioEn(como, { p, entra, sale, data, hoy, falta }) {
   const suyo = como === "en efectivo" ? /efectivo/i : /transfer|spei|dep[oó]sito|tarjeta/i, movs = dineroQueSeMovio(datosDelDinero(data, hoy)).movs.filter(m => m.fecha >= p.desde && m.fecha <= p.hasta), S = (l) => sumarDinero(l.map(m => m.monto)), dos = entra === sale;
   const parte = (lado, dice) => {
     const l = movs.filter(m => m.lado === lado), en = l.filter(m => suyo.test(m.medio || "")), sin = l.filter(m => !m.medio), por = new Map(); for (const m of en) por.set(m.clase, sumarDinero(por.get(m.clase) || 0, m.monto));
-    return [`${Dice(p)} ${dice} ${en.length ? `${fmt(S(en))} ${como}:` : `$0 ${como}.`}`, ...[...por].sort((a, b) => b[1] - a[1]).map(([k, m]) => `· ${Alza(CLASES_DE_DINERO[k]?.nombre || k)}: ${fmt(m)}`), sin.length ? `Otros ${fmt(S(sin))} no dicen con qué se ${lado === "sale" ? "pagaron" : "cobraron"}.` : ""];
+    return [en.length ? `${Dice(p)} ${dice} ${fmt(S(en))} ${como}:` : `${Dice(p)} no ${lado === "sale" ? "salió" : "entró"} nada ${como}.`, ...[...por].sort((a, b) => b[1] - a[1]).map(([k, m]) => `· ${Alza(CLASES_DE_DINERO[k]?.nombre || k)}: ${fmt(m)}`), sin.length ? `Otros ${fmt(S(sin))} no dicen con qué se ${lado === "sale" ? "pagaron" : "cobraron"}.` : ""];
   };
   return { texto: [...(entra || dos ? parte("entra", "entraron") : []), ...(sale || dos ? parte("sale", "salieron") : []), falta, "Es el dinero que cambió de mano, como en el flujo de Finanzas; no es la utilidad."].filter(Boolean).join("\n") };
 }
