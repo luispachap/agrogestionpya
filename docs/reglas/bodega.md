@@ -143,6 +143,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   resumen; si no, el libro, y el libro no si ese mes ya hay ventas —o compras— en la app: `libroOmitido`). Sigue siendo historia: no
   entra al resultado, a la caja ni a la cuenta con el rancho, y ningún módulo de dinero lo lee (hay prueba). **No vuelvas a poner
   una tabla por fuente.** Recorrido: `auditoria_pos` (249).
+  **LO COBRADO CUADRA CON LO VENDIDO (24 dic):** vendido = `contado` + `creditos` + `sinCobro` (lo de los días que el libro no trae
+  completos, con sus fechas), y efectivo + transferencia = `contado` + `abonos`. En el libro, la casilla TRANSFERENCIA es lo que los
+  clientes abonaron por transferencia (sale de la misma lista de créditos y abonos): es abono, no venta. Un libro mandado a medio día
+  trae lo fiado de un día sin su venta: ese día no se sabe cómo se cobró. Si un día anotó más crédito que venta se dice en los avisos.
 - **PASAR UN RESPALDO MÁS NUEVO PONE AL DÍA LO DE ANTES (Luis, 20 dic).** Se pasó tres veces (14, 15 y 19 dic) y cada vez
   sólo entraba lo nuevo: una nota pagada allá entre un paso y otro seguía debiéndose, una que bajó seguía con lo de antes,
   un proveedor ya pagado seguía saliendo y el mes a medias quedaba a medias. Ahora cada paso deja su FOTO

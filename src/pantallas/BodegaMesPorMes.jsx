@@ -3,7 +3,7 @@
 // calendario enseñaba lo vendido cada día de diciembre y abajo decía «no hay nada registrado en ese periodo». Es la misma cuenta del
 // reporte (`historiaDeLaBodega`); aquí sólo se enseña.
 import { useMemo, useState } from "react";
-import { fmt, sumarDinero } from "../calculos.js";
+import { fmt, sumarDinero, periodoCorto } from "../calculos.js";
 import { historiaDeLaBodega, soloDeLaApp, FUENTES } from "../historiaBodega.js";
 import { mesEnPalabras } from "../reportesPdf.js";
 
@@ -21,12 +21,15 @@ export function TodoLoDelPeriodo({ historia: h }) {
     {q.rancho != null && <Fila t="Producto del rancho" v={fmt(q.rancho)} />}
     {q.terceros != null && <Fila t="Producto comprado a otros" v={fmt(q.terceros)} />}
     {q.sinDecir > 1 && <Fila t="No dice de quién era" v={fmt(q.sinDecir)} />}
-    {t.efectivo != null && <Fila t="Se recibió en efectivo" v={fmt(t.efectivo)} />}
-    {t.transferencia != null && <Fila t="Se recibió por transferencia" v={fmt(t.transferencia)} />}
-    {t.creditos > 0 && <Fila t="Se vendió a crédito" v={fmt(t.creditos)} sub={t.abonos > 0 ? `abonaron ${fmt(t.abonos)}` : ""} />}
+    {t.contado != null && <Fila t="Vendido de contado" v={fmt(t.contado)} />}
+    {t.creditos > 0 && <Fila t="Vendido a crédito" v={fmt(t.creditos)} />}
+    {t.sinCobro && <Fila t="No se sabe cómo se cobró" sub={periodoCorto(t.sinCobro.desde, t.sinCobro.hasta)} v={fmt(t.sinCobro.monto)} />}
+    {t.abonos > 0 && <Fila t="Los clientes abonaron de lo que debían" v={fmt(t.abonos)} />}
+    {t.efectivo != null && <Fila t="Se recibió en efectivo" sub="de contado y abonos" v={fmt(t.efectivo)} />}
+    {t.transferencia != null && <Fila t="Se recibió por transferencia" sub="de contado y abonos" v={fmt(t.transferencia)} />}
     {t.compras != null && <Fila t="Compras a proveedores" v={fmt(t.compras)} sub="es mercancía, no gasto" />}
     {gastos.length > 0 && <Fila t="Gastos" v={fmt(sumarDinero(...gastos.map(([, v]) => v)))} sub={gastos.length > 1 ? gastos.map(([k, v]) => `${k} ${fmt(v)}`).join(", ") : ""} />}
-    <div className="text-xs text-muted" style={{ marginTop: 4 }}>Sale: {deDonde(h)}. Ahí no viene lo que costó cada cosa vendida: de esos días no se sabe cuánto dejó.</div>
+    <div className="text-xs text-muted" style={{ marginTop: 4 }}>Sale: {deDonde(h)}. Ahí no viene lo que costó cada cosa vendida: de esos días no se sabe cuánto dejó.{t.sinCobro ? ` El libro de Excel no trae completos ${t.sinCobro.dias === 1 ? "el día" : `${t.sinCobro.dias} días`} (${periodoCorto(t.sinCobro.desde, t.sinCobro.hasta)}): ahí falta también lo comprado y lo gastado.` : ""}</div>
   </div>);
 }
 

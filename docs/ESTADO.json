@@ -3276,6 +3276,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Un precio que no paga el día de una persona son piezas. De un destajo de cuadrilla, un flete o un pago a un grupo no se inventa cuántos eran: no suma jornadas y el reporte dice cuánto dinero es."
+  },
+  {
+   "n": 271,
+   "modulo": "Resumen de la bodega",
+   "que": "Lo cobrado no sumaba lo vendido: junto a lo vendido hasta ayer salía el efectivo sólo hasta donde llega el libro de Excel del mes, sin decirlo, y en «abonaron» faltaba lo que los clientes pagaron por transferencia",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Vendido es lo de contado más lo de crédito más lo que todavía no se sabe cómo se cobró, y lo recibido es lo de contado más los abonos: cuadra al peso en los veinticuatro meses. Un día en que el libro anotó más crédito que venta se dice y no se corrige."
+  },
+  {
+   "n": 272,
+   "modulo": "Comparar variedades",
+   "que": "El título de un grupo decía «Tomate rojo» y sus renglones «Jitomate 2025»; «Alfalfas» y abajo «Alfalfa 2026»",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se junta por cultivo con el mismo nombre que su ciclo; cuál de la familia es («Chile mirasol») se dice en su renglón."
   }
  ],
  "no_se_pudo": [

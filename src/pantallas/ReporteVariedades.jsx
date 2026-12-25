@@ -1,6 +1,6 @@
 import { fmt, fmtN } from "../calculos";
 import { nombreDeSiembra } from "../piezas.jsx";
-import { reportesPorVariedad } from "../porCiclo.js";
+import { reportesPorVariedad, siembrasPorCultivo } from "../porCiclo.js";
 import { Ic } from "../icons.jsx";
 
 /* ════════════ CAPA 3: REPORTE COMPARATIVO DE VARIEDADES ════════════ */
@@ -8,14 +8,7 @@ import { Ic } from "../icons.jsx";
    para poder compararlas. Es la misma cuenta de cada ciclo (src/porCiclo.js). Cada renglón dice DE QUÉ CICLO es: la
    misma parcela sale una vez por ciclo, y sin decirlo parecía repetida (23 dic). El rendimiento cuenta también lo pesado en la báscula. */
 export default function ReporteVariedades({ data, onClose }) {
-  const siembras = (data.siembras || []).filter(s => s.estado !== "cancelada");
-  // Agrupar siembras por cultivo
-  const porCultivo = {};
-  siembras.forEach(s => {
-    const k = s.cultivoNombre || "Sin cultivo";
-    (porCultivo[k] = porCultivo[k] || []).push(s);
-  });
-  const cultivos = Object.keys(porCultivo).sort();
+  const cultivos = siembrasPorCultivo(data.siembras);
 
   const fmtRend = (rend) => {
     const e = Object.entries(rend || {});
@@ -40,8 +33,8 @@ export default function ReporteVariedades({ data, onClose }) {
           </div>
         )}
 
-        {cultivos.map(cul => {
-          const reps = reportesPorVariedad(data, porCultivo[cul]);
+        {cultivos.map(({ cultivo: cul, siembras, cual }) => {
+          const reps = reportesPorVariedad(data, siembras);
           // Ordenar por costo/ha para ver cuál variedad cuesta más por hectárea
           reps.sort((a, b) => b.porHa - a.porHa);
           return (
@@ -51,7 +44,7 @@ export default function ReporteVariedades({ data, onClose }) {
                 <div key={i} className="list-item" style={{ flexDirection: "column", alignItems: "stretch", gap: 6, paddingTop: 10, paddingBottom: 10 }}>
                   <div className="flex-b" style={{ flexWrap: "wrap", gap: "2px 10px" }}>
                     <span className="font-bold">{r.si.variedadNombre ? <><Ic e="🧬" /> {r.si.variedadNombre} · </> : null}{nombreDeSiembra(data, r.si)}</span>
-                    <span className="text-sm text-muted">{[r.parcela?.nombre, r.superficie > 0 ? `${fmtN(r.superficie)} ha` : "", r.si.variedadNombre ? "" : "sin variedad anotada"].filter(Boolean).join(" · ")}</span>
+                    <span className="text-sm text-muted">{[r.parcela?.nombre, r.superficie > 0 ? `${fmtN(r.superficie)} ha` : "", r.si.variedadNombre ? "" : cual(r.si) || "sin variedad anotada"].filter(Boolean).join(" · ")}</span>
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 12, fontSize: 13 }}>
                     <span>Costo directo: <b>{fmt(r.total)}</b></span>

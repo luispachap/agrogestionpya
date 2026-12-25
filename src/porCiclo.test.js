@@ -1,7 +1,7 @@
 // TODO POR SU CICLO CON UNA SOLA CUENTA (23 dic): el reporte de una siembra, Finanzas, Reportes y ¿Cómo vamos? dicen lo mismo.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { porCiclo, ciclosDe, analisisDe, reporteSiembra, cicloDeCadaSiembra, renglonesPorSiembra, cuentasDe, cosechadoEntre, reportesPorVariedad, ultimoCicloPorParcela } from "./porCiclo.js";
+import { porCiclo, ciclosDe, analisisDe, reporteSiembra, cicloDeCadaSiembra, renglonesPorSiembra, cuentasDe, cosechadoEntre, reportesPorVariedad, ultimoCicloPorParcela, siembrasPorCultivo } from "./porCiclo.js";
 import { recordarUltimo } from "./recordar.js";
 import { ciclosDeParcela } from "./ciclosDelRancho.js";
 import { nuevaSalida } from "./salidas.js";
@@ -116,4 +116,12 @@ test("lo_que_toca_a_dos_cultivos_se_reparte_por_su_superficie_y_si_no_se_sabe_a_
   const con = (h1, h2) => { const data = { parcelas, eventos: [], siembras: [siembra("a", "Ajo", "2026-09-01", "", { estado: "activa", superficie: h1 }), siembra("c", "Chile", "2026-03-01", "", { estado: "activa", superficie: h2 })],
     actividadesContables: [act("s", "2026-03-01", "Siembra", 1, { cultivo: "Chile" }), act("r", "2026-10-06", "Riego", 1000)] }, C = ciclosDe(data).ciclos; assert.equal(ciclosDe(data).costo, 1001); return ["Ajo", "Chile"].map(n => C.find(c => c.cultivo === n).costo); };
   assert.deepEqual(con(4, 1), [800, 201]); assert.deepEqual(con(0, 0), [500, 501]); assert.deepEqual(con(4, 0), [500, 501]);
+});
+
+// 24 dic: en Variedades el título decía «Tomate rojo» y sus renglones «Jitomate 2025»; «Alfalfas» y abajo «Alfalfa 2026».
+test("variedades_junta_por_cultivo_con_el_mismo_nombre_que_su_ciclo", () => {
+  const s = (id, cultivoNombre, mas = {}) => ({ id, cultivoNombre, parcelaId: "p", ...mas });
+  const g = siembrasPorCultivo([s("a", "Tomate rojo"), s("b", "Alfalfas"), s("c", "Chile mirasol"), s("d", "Chile de árbol"), s("e", ""), s("f", "Ajo", { estado: "cancelada" }), s("g", "Chile", { variedadNombre: "Una" })]);
+  assert.deepEqual(g.map(x => [x.cultivo, x.siembras.map(y => y.id)]), [["Alfalfa", ["b"]], ["Chile", ["c", "d", "g"]], ["Jitomate", ["a"]], ["Sin cultivo", ["e"]]]);
+  assert.deepEqual(g[1].siembras.map(g[1].cual), ["Chile mirasol", "Chile de árbol", ""], "cuál de la familia se dice en su renglón"); assert.equal(g[2].cual(g[2].siembras[0]), "", "Tomate rojo es otro nombre del mismo, no otra variedad");
 });

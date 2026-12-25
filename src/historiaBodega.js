@@ -11,13 +11,15 @@
 //     corrige ni se promedia.
 // Es una VISTA: no escribe nada, y lo del programa y de los libros sigue siendo historia (no entra al resultado, a la
 // caja ni a la cuenta con el rancho). Los nombres viven en los datos; aquí no hay ninguno.
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, fmt, periodoCorto, fechaDicha } from "./calculos.js";
 import { ventasDe, cobrosDe, gastosDe, comprasDe, pagosAProveedoresDe, clientesDeBodega, CATEGORIA_NOMINA } from "./bodega.js";
 import { ventasPorDia, diaDelRespaldo } from "./resumenBodega.js";
 import { historicoDeLaBodega } from "./respaldoPos.js";
 import { mesesDeExcel, excelDelPeriodo } from "./reporteMensualBodega.js";
 
 export const FUENTES = { app: "de la app", programa: "del programa anterior", excel: "del libro de Excel" };
+// Lo vendido de lo que todavía no se sabe cómo se cobró, dicho una vez para el Resumen y para la hoja.
+export const faltaCobro = (t, dinero = fmt) => (t?.sinCobro ? `De ${dinero(t.sinCobro.monto)} vendidos en ${t.sinCobro.dias} ${t.sinCobro.dias === 1 ? "día" : "días"} (${periodoCorto(t.sinCobro.desde, t.sinCobro.hasta)}) todavía no se sabe cómo se cobró: el libro de Excel no los trae completos.` : "");
 export const soloDeLaApp = (h) => h.tramos.every(t => t.clave === "app") && !h.meses.some(y => y.otrosDe.includes("excel") || y.delResumen.length);
 const CONCEPTOS = ["compras", "pagos", "gastos", "sueldos", "lonches", "efectivo", "transferencia", "creditos", "abonos", "ranchoPrestamo", "ranchoCompra", "ranchoAbono"];
 const r3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
@@ -50,13 +52,25 @@ export function historiaDeLaBodega(eventos = [], { desde = "", hasta = "", hoy =
   for (const m of mesesDeExcel(eventos)) for (const d of m.dias || []) if (dentro(d.fecha)) libro.set(d.fecha, d);
   // EL EFECTIVO DEL LIBRO NO ES LO COBRADO (23 dic, comprobado con las fórmulas de los 24 libros): su casilla «EFECTIVO» es lo que
   // QUEDÓ del día, ya sin lonches, gastos, sueldos ni comisiones. Lo recibido es la venta menos lo fiado más lo que abonaron en
-  // efectivo; así se compara con la app, que siempre lleva lo recibido. (Lo fiado que se pagó por transferencia va en su columna.)
-  const delLibro = (d, k) => (k === "efectivo" && d.ventas != null && d.creditos != null ? Math.max(0, sumarDinero(d.ventas, -d.creditos, d.abonos || 0)) : k === "compras" ? d.provCompra : k === "pagos" ? d.provAbono : k === "gastos" ? (d.gastosExternos == null && d.gastosInternos == null ? null : sumarDinero(d.gastosExternos || 0, d.gastosInternos || 0)) : d[k]) ?? null;
+  // efectivo; así se compara con la app, que siempre lleva lo recibido. Lo fiado que se pagó por transferencia va en su propia casilla:
+  // también es abono (24 dic: «abonaron» sólo decía lo de efectivo, y contado + a crédito no sumaba lo vendido).
+  const junto = (...l) => (l.every(x => x == null) ? null : sumarDinero(...l.map(x => x || 0)));
+  const delLibro = (d, k) => {
+    if (k === "efectivo" && d.ventas != null && d.creditos != null) return Math.max(0, sumarDinero(d.ventas, -d.creditos, d.abonos || 0));
+    if (k === "abonos") return junto(d.abonos, d.transferencia);
+    if (k === "gastos") return junto(d.gastosExternos, d.gastosInternos);
+    return d[{ compras: "provCompra", pagos: "provAbono" }[k] || k] ?? null;
+  };
   // 4. Cada día, cada concepto, de una sola fuente. Y dónde el programa y el libro no dicen lo mismo.
-  const difiere = { dias: 0, programa: 0, libro: 0, lista: [] };
+  const difiere = { dias: 0, programa: 0, libro: 0, lista: [] }, raros = [];
   for (const f of new Set([...dias.keys(), ...app.keys(), ...libro.keys()])) { const d = de(f), a = app.get(f) || {}, l = libro.get(f) || null;
+    // Un libro mandado a medio día trae lo fiado de un día sin su venta: de ese día no se sabe cómo se cobró.
+    const cobro = l && ((l.ventas || 0) > 0 || !(d.ventas > 0)) ? l : null;
     for (const k of CONCEPTOS) { const esCobro = ["efectivo", "transferencia", "creditos", "abonos"].includes(k);
-      d[k] = (esCobro ? cobroApp.has(f) : a[k] != null) ? (a[k] ?? 0) : l ? delLibro(l, k) : null; }
+      d[k] = (esCobro ? cobroApp.has(f) : a[k] != null) ? (a[k] ?? 0) : esCobro ? (cobro ? delLibro(cobro, k) : null) : l ? delLibro(l, k) : null; }
+    if (cobro && !cobroApp.has(f) && (cobro.creditos || 0) > (cobro.ventas || 0) + 1) raros.push({ mes: f.slice(0, 7), dice: `el ${fechaDicha(f)} anotó más a crédito (${fmt(cobro.creditos)}) que lo vendido (${fmt(cobro.ventas || 0)}); no se corrige.` });
+    // Lo de contado: lo recibido menos lo que abonaron. Con lo fiado suma lo vendido; si falta, ese día entra a «no se sabe cómo se cobró».
+    d.contado = cobroApp.has(f) || (cobro && cobro.ventas != null && cobro.creditos != null) ? sumarDinero(d.efectivo || 0, d.transferencia || 0, -(d.abonos || 0)) : null;
     d.otrosDe = new Set([...(Object.keys(a).length ? ["app"] : []), ...(l && CONCEPTOS.some(k => !(k in a) && delLibro(l, k) != null) ? ["excel"] : [])]);
     if (d.fuente === "programa" && l && (l.ventas || 0) > 0 && Math.abs(d.ventas - l.ventas) > 1) { difiere.dias++; difiere.programa = sumarDinero(difiere.programa, d.ventas); difiere.libro = sumarDinero(difiere.libro, l.ventas); difiere.lista.push({ fecha: f, programa: d.ventas, libro: l.ventas }); }
   }
@@ -67,18 +81,20 @@ export function historiaDeLaBodega(eventos = [], { desde = "", hasta = "", hoy =
     porMes.set(m, { mes: m, completo: (!desde || desde <= `${m}-01`) && (!hasta || hasta >= fin) && (!tope || fin <= tope), dias: 0, ventas: null, tickets: null, sinTickets: 0, fuentes: new Set(), otrosDe: new Set(), delResumen: [] }); } return porMes.get(m); };
   for (const d of [...dias.values()].sort((a, b) => a.fecha.localeCompare(b.fecha))) { const y = deMes(d.fecha.slice(0, 7));
     if (d.ventas != null) { y.dias++; y.ventas = sumarDinero(y.ventas || 0, d.ventas); y.fuentes.add(d.fuente); if (d.tickets == null) y.sinTickets++; else y.tickets = (y.tickets || 0) + d.tickets; }
-    for (const k of CONCEPTOS) if (d[k] != null) y[k] = sumarDinero(y[k] || 0, d[k]);
+    for (const k of [...CONCEPTOS, "contado"]) if (d[k] != null) y[k] = sumarDinero(y[k] || 0, d[k]);
+    if (d.ventas > 0 && d.contado == null) { const z = y.sinCobro || (y.sinCobro = { dias: 0, monto: 0, desde: d.fecha, hasta: d.fecha }); z.dias++; z.monto = sumarDinero(z.monto, d.ventas); z.hasta = d.fecha; }
     for (const o of d.otrosDe) y.otrosDe.add(o); }
   // Un mes completo que sólo trae el resumen del programa anterior (sin sus días) también cuenta.
   for (const [m, h] of hist) { if (!((!desde || desde <= `${m}-01`) && (!hasta || hasta >= finDeMes(m)))) continue; const y = deMes(m);
     if (y.ventas == null && h.ventas > 0) { y.ventas = h.ventas; y.tickets = h.tickets ?? null; y.fuentes.add("programa"); y.delResumen.push("ventas"); }
     if (y.gastos == null && h.gastos != null) { y.gastos = h.gastos || 0; y.delResumen.push("gastos"); }
-    if (y.efectivo == null && y.transferencia == null && h.porForma) { const p = h.porForma; y.efectivo = p.efectivo || 0; y.transferencia = p.transferencia || 0; y.creditos = sumarDinero(p.credito || 0, p.pendiente || 0); y.delResumen.push("formas"); }
+    if (y.efectivo == null && y.transferencia == null && h.porForma) { const p = h.porForma; y.efectivo = p.efectivo || 0; y.transferencia = p.transferencia || 0; y.creditos = sumarDinero(p.credito || 0, p.pendiente || 0); y.contado = sumarDinero(y.efectivo, y.transferencia); y.sinCobro = null; y.delResumen.push("formas"); }
   }
-  const meses = [...porMes.values()].sort((a, b) => a.mes.localeCompare(b.mes)).map(y => { for (const k of CONCEPTOS) if (!(k in y)) y[k] = null; return { ...y, fuentes: [...y.fuentes], otrosDe: [...y.otrosDe] }; })
+  const meses = [...porMes.values()].sort((a, b) => a.mes.localeCompare(b.mes)).map(y => { for (const k of [...CONCEPTOS, "contado", "sinCobro"]) if (!(k in y)) y[k] = null; return { ...y, fuentes: [...y.fuentes], otrosDe: [...y.otrosDe] }; })
     .filter(y => y.ventas != null || CONCEPTOS.some(k => y[k] != null));
   const total = { dias: meses.reduce((s, y) => s + y.dias, 0), sinTickets: meses.reduce((s, y) => s + y.sinTickets, 0) };
-  for (const k of ["ventas", "tickets", ...CONCEPTOS]) total[k] = meses.some(y => y[k] != null) ? (k === "tickets" ? meses.reduce((s, y) => s + (y.tickets || 0), 0) : meses.reduce((s, y) => sumarDinero(s, y[k] || 0), 0)) : null;
+  const sc = meses.map(y => y.sinCobro).filter(Boolean); total.sinCobro = sc.length ? { dias: sc.reduce((s, z) => s + z.dias, 0), monto: sumarDinero(sc.map(z => z.monto)), desde: sc[0].desde, hasta: sc.at(-1).hasta } : null;
+  for (const k of ["ventas", "tickets", "contado", ...CONCEPTOS]) total[k] = meses.some(y => y[k] != null) ? (k === "tickets" ? meses.reduce((s, y) => s + (y.tickets || 0), 0) : meses.reduce((s, y) => sumarDinero(s, y[k] || 0), 0)) : null;
   // 6. De dónde sale lo vendido, por tramos de meses seguidos con la misma fuente.
   const tramos = [];
   for (const y of meses) { if (!y.fuentes.length) continue; const clave = [...y.fuentes].sort().join("+"), u = tramos[tramos.length - 1];
@@ -121,6 +137,6 @@ export function historiaDeLaBodega(eventos = [], { desde = "", hasta = "", hoy =
     clientes: [...veces.entries()].map(([id, n]) => ({ nombre: nombres.get(id) || "", dias: n })).filter(x => x.nombre).sort((a, b) => b.dias - a.dias || a.nombre.localeCompare(b.nombre, "es")).slice(0, 25),
     alInicio: xl.alInicio, alCierre: xl.alCierre,
     // Lo que cada libro no cuadra consigo mismo: lo de «producto por producto», junto (qué meses); lo demás, uno por uno.
-    avisos: xl.meses.flatMap(m => (m.avisos || []).filter(a => !/producto por producto/.test(a)).map(a => ({ mes: m.mes, dice: a }))),
+    avisos: [...raros.sort((a, b) => a.mes.localeCompare(b.mes)), ...xl.meses.flatMap(m => (m.avisos || []).filter(a => !/producto por producto/.test(a)).map(a => ({ mes: m.mes, dice: a })))],
     productosNoSuman: xl.meses.filter(m => (m.avisos || []).some(a => /producto por producto/.test(a))).map(m => m.mes) };
 }

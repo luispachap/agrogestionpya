@@ -157,6 +157,11 @@ export function reporteSiembra(data, siembraId) {
 
 // Las siembras del mismo ciclo, en la misma parcela y de la misma variedad, en un solo renglón: la raya dejó el frijol de una parcela en
 // dos tramos (lo que se trabajó y, dos meses después, la desgranada) y el reporte de variedades lo enseñaba dos veces (23 dic).
+// Las siembras juntas por cultivo, con el nombre de su ciclo («Tomate rojo» es Jitomate). `cual`: el de la familia, si el catálogo lo dice («Chile mirasol»).
+export function siembrasPorCultivo(siembras = []) {
+  const m = new Map(), llano = (t) => String(t || "").trim().toLowerCase(); for (const s of siembras || []) if (cuentaLaSiembra(s)) agregar(m, nombreDelCultivo(s.cultivoNombre) || "Sin cultivo", s);
+  return [...m].map(([cultivo, l]) => ({ cultivo, siembras: l, cual: (s) => (!s.variedadNombre && llano(s.cultivoNombre).startsWith(`${llano(cultivo)} `) ? s.cultivoNombre : "") })).sort((a, b) => a.cultivo.localeCompare(b.cultivo, "es"));
+}
 export function reportesPorVariedad(data, siembras = []) {
   const m = new Map();
   for (const s of siembras) {

@@ -15,7 +15,7 @@ import {
   ventasDe, cobrosDe, gastosDe, comprasDe, pagosAProveedoresDe, catalogoDeBodega, costosAlSalir, ventasPorCobrar, saldosDeProveedores,
   existenciasDeBodega, cierresGuardados, avisoDeLoDeAntes, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_SALDO_RANCHO, T_CORTE_ANTERIOR,
 } from "./bodega.js";
-import { historiaDeLaBodega, soloDeLaApp, FUENTES } from "./historiaBodega.js";
+import { historiaDeLaBodega, soloDeLaApp, FUENTES, faltaCobro } from "./historiaBodega.js";
 import { resultadoDeLaBodega, cuentaConElRancho, costosDelRancho, costoDelRanchoEn, llaveDeRancho, CLASES_DE_CUENTA } from "./cuentaBodega.js";
 import { mesEnPalabras } from "./reportesPdf.js";
 
@@ -365,9 +365,10 @@ export function hojaDeLaBodega(rep) {
         ...(x.productosNoSuman.length ? [`En el libro de ${lista(x.productosNoSuman.map(mesEnPalabras))}, lo vendido producto por producto no suma la venta del mes: se enseña como viene.`] : []),
         ...x.avisos.slice(0, 12).map(a => `${mesEnPalabras(a.mes)}, en su libro: ${a.dice}`)] });
     if (x.hayCobro) SA.push({ titulo: "Mes por mes: cómo se cobró", sub: true,
-      tabla: { columnas: [{ t: "Mes" }, { t: "Efectivo", num: true }, { t: "Transferencia", num: true }, { t: "Vendido a crédito", num: true }, { t: "Abonos de clientes", num: true }],
-        filas: x.meses.map(y => [mesDe(y), v(y.efectivo), v(y.transferencia), v(y.creditos), v(y.abonos)]), total: ["Total", v(t.efectivo), v(t.transferencia), v(t.creditos), v(t.abonos)] },
-      notas: ["Efectivo y transferencia son lo que se recibió: las ventas de contado más lo que los clientes abonaron de sus notas, así que no suman lo vendido.",
+      tabla: { columnas: [{ t: "Mes" }, { t: "De contado", num: true }, { t: "A crédito", num: true }, { t: "Abonaron", num: true }, { t: "Efectivo recibido", num: true }, { t: "Transferencia recibida", num: true }],
+        filas: x.meses.map(y => [mesDe(y), v(y.contado), v(y.creditos), v(y.abonos), v(y.efectivo), v(y.transferencia)]), total: ["Total", v(t.contado), v(t.creditos), v(t.abonos), v(t.efectivo), v(t.transferencia)] },
+      notas: ["De contado y a crédito suman lo vendido. Efectivo y transferencia son lo que se recibió: lo de contado más lo que los clientes abonaron de sus notas.",
+        ...(faltaCobro(t, fmtT) ? [faltaCobro(t, fmtT)] : []),
         ...(x.meses.some(y => y.delResumen.includes("formas")) ? [`De ${lista(x.meses.filter(y => y.delResumen.includes("formas")).map(y => mesEnPalabras(y.mes)))} sólo hay el resumen del programa anterior: ahí efectivo y transferencia son sólo las ventas, sin los abonos.`] : [])] });
     const dq = x.deQuien;
     if (dq.rancho != null || dq.terceros != null) SA.push({ titulo: "De quién era lo vendido", sub: true, tabla: { columnas: [{ t: "De quién" }, { t: "Vendido", num: true }],
