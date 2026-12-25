@@ -197,19 +197,21 @@ export function trabajoPorDia(actividades = [], { catalogo = new Map(), quien = 
   }
   return [...g.values()];
 }
-export function ultimasActividades(actividades = [], { catalogo = new Map(), cuantas = 4 } = {}) {
+// `quien(a)`: cómo se llama quien la hizo; con él, cada renglón dice quiénes fueron (`quienes`). Lo rechazado no se hizo.
+export function ultimasActividades(actividades = [], { catalogo = new Map(), cuantas = 4, quien: nombreDe = null } = {}) {
   const g = new Map();
   for (const a of actividades) {
-    if (!a?.fecha || a.cancelado) continue;
+    if (!a?.fecha || a.cancelado || a.estado === "rechazado") continue;
     const donde = a.parcelaId || (a.esBodega ? `bodega:${a.cultivoBodega || ""}` : "sin");
-    const k = `${a.fecha}|${donde}|${a.tipo || ""}`, x = g.get(k) || { ...a, id: k, costoTotal: 0, gente: new Map(), deRaya: !!a._deRaya };
+    const k = `${a.fecha}|${donde}|${a.tipo || ""}`, x = g.get(k) || { ...a, id: k, costoTotal: 0, gente: new Map(), quienes: new Set(), deRaya: !!a._deRaya };
     x.costoTotal = sumarDinero(x.costoTotal, Number(a.costoTotal) || 0);
     // Cuántos fueron: cada persona una vez, y un grupo por los que eran. (25 dic: de lo hecho en la app no se contaba, y la parcela decía el nombre del primero con el dinero de todos.)
     const quien = a._deRaya ? a.trabajadorNombre || a.id : a.registradoPor?.id || a.trabajadorId || a.trabajadorNombre || "";
     if (quien) x.gente.set(quien, Math.max(x.gente.get(quien) || 0, Number(a._deRaya ? a._deRaya.cuenta?.personas : a.cuadrilla_personas) || 1));
+    const nombre = nombreDe?.(a); if (nombre) x.quienes.add(nombre);
     g.set(k, x);
   }
-  return [...g.values()].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.costoTotal - a.costoTotal).slice(0, cuantas).map(({ gente, ...x }) => {
-    return { ...x, personas: [...gente.values()].reduce((s, n) => s + n, 0), tipo: nombreDeTipo(x.tipo, x.deRaya, catalogo) };
+  return [...g.values()].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.costoTotal - a.costoTotal).slice(0, cuantas).map(({ gente, quienes, ...x }) => {
+    return { ...x, ...(nombreDe ? { quienes: [...quienes] } : {}), personas: [...gente.values()].reduce((s, n) => s + n, 0), tipo: nombreDeTipo(x.tipo, x.deRaya, catalogo) };
   });
 }

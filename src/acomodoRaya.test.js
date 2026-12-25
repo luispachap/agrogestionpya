@@ -31,6 +31,15 @@ test("lo_de_la_raya_sale_en_las_ultimas_actividades_un_renglon_por_dia_lugar_y_a
   assert.deepEqual(u.map(x => [x.fecha, x.tipo, x.costoTotal, x.personas, x.deRaya]), [["2026-11-14", "Regar", 4200, 12, true], ["2026-10-01", "Riego", 100, 0, false]]);
 });
 
+// 25 dic: «Actividades y préstamos» decía «sin actividades registradas» con toda la raya y la tabla del día adentro. Ahora sale todo, con quiénes.
+test("las_ultimas_actividades_dicen_quienes_fueron_y_cada_uno_una_vez", async () => {
+  const { ultimasActividades } = await import("./acomodoRaya.js"), de = (id, trabajadorNombre, tipo = "Riego", mas = {}) => ({ id, fecha: "2026-12-23", parcelaId: "p1", tipo, costoTotal: 100, trabajadorNombre, ...mas });
+  const todo = [de("a", "Ana"), de("b", "Beto"), de("c", "Ana"), de("d", "CUADRILLA INVENTADA", "Siembra", { _deRaya: { cuenta: { personas: 10 } } }), de("e", "", "Poda"), { ...de("f", "Carla", "Fumigación"), estado: "rechazado" }];
+  const u = ultimasActividades(todo, { quien: (a) => a.trabajadorNombre });
+  assert.deepEqual(u.map(x => [x.tipo, x.quienes, x.personas]), [["Riego", ["Ana", "Beto"], 2], ["Siembra", ["CUADRILLA INVENTADA"], 10], ["Poda", [], 0]], "lo rechazado no se hizo");
+  assert.equal(ultimasActividades(todo)[0].quienes, undefined, "sin decirle cómo se llama cada quien, como siempre");
+});
+
 test("el_chile_a_secas_de_la_raya_es_el_que_salio_por_la_bascula_de_esa_parcela_y_si_no_se_pregunta", () => {
   const cultivos = [{ id: "m", nombre: "Chile mirasol" }, { id: "a", nombre: "Chile de árbol" }, { id: "f", nombre: "Frijol" }], c = { cultivo: "Chile", parcelaId: "p4", lugar: "RA4", desde: "2026-01-23", hasta: "2026-11-07" };
   const sale = (parcelaId, cultivo, fecha = "2026-12-02") => ({ parcelaId, cultivo, fecha });

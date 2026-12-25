@@ -13,8 +13,11 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   leía («Costo por cultivo» decía «todo lo registrado» y enseñaba los ocho más grandes). Después de `lista.slice(0, N).map(…)`
   va `<YMas n={lista.length} de={N} />`; `<GraficaBarras … suma>` dice además cuánto suman los que no cupieron (dinero, kilos,
   cajas; un rendimiento por hectárea no se suma). Lo vigila `src/listasCortadas.test.js`, con el mismo número en los dos lados.
-- **Últimas actividades del inicio** (`ultimasActividades`, `acomodoRaya.js`): salen de `actividadesContables`, así que
-  también lo de la raya; un renglón por día, lugar y actividad, con su nombre y cuántas personas (de la app también, desde el 25 dic).
+- **LO ÚLTIMO QUE SE HIZO ES UNA SOLA LISTA (`loHecho`, `porPersona.js`; 25 dic).** «Últimas actividades» de los inicios y Personal →
+  Actividades: un renglón por día, lugar y actividad, con cuántas personas (o quiénes). Trae lo de la app, lo de la raya
+  (`ultimasActividades`) **y lo que está en la tabla del día y todavía no tiene su entrada y su salida**, que se dice («todavía sin sus
+  horas») y no lleva dinero; lo pintado para mañana no se ha hecho. Antes el inicio acababa el martes con nueve personas puestas el
+  miércoles, y Personal decía «sin actividades registradas» con todo el año adentro, porque sólo leía lo tecleado a mano.
 - **Cuántos hay se dice con `cuantos(n, "día", "días")` (`calculos.js`)**: «1 día», «1,514 pagos»; no «1 días» ni «3342 movimiento(s)».
 - **`src/porExplicar.js`** (`<LoQueFaltaExplicar>`, tarjeta `explicar` del inicio del administrador): lo pendiente de
   varias pantallas junto, con dónde se resuelve. No cambia números. `auditoria_explicar` (8).

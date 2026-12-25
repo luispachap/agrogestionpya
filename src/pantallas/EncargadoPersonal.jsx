@@ -1,8 +1,8 @@
 // La pantalla «EncargadoPersonal» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { unico, fechaDicha, periodoCorto, fechaCompleta } from "../calculos.js";
-import { useState, useEffect } from "react";
+import { unico, fechaDicha, periodoCorto, fechaCompleta, cuantos } from "../calculos.js";
+import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { pagareDe, inicioDelPagare } from "../pagare.js";
 import { LLAVES } from "../supabase.js";
@@ -12,7 +12,10 @@ import { solicitarPrestamo, autorizarPrestamo, rechazarPrestamo, entregarPrestam
 import { Ic } from "../icons.jsx";
 import { prestamosDeListas } from "../listaNomina.js";
 import { fmt, estaCancelado } from "../calculos";
-import { LOGO_AGROSELECTOS, today, estiloCancelado, SelloCancelado, BotonCancelar, nombreEjecutorAct, Foto, quienDe, puedeOp, seOfrece, revisaFicha, EditorRegistro } from "../piezas.jsx";
+import { LOGO_AGROSELECTOS, today, estiloCancelado, SelloCancelado, BotonCancelar, nombreEjecutorAct, Foto, quienDe, puedeOp, seOfrece, revisaFicha, EditorRegistro, YMas } from "../piezas.jsx";
+import { lugarDeActividad } from "../acomodoRaya.js";
+import { quienLoHizo, loHecho } from "../porPersona.js";
+import { catalogoDeClaves } from "../claves.js";
 
 // EL PAGARÉ DE UN PRÉSTAMO (Migue, 22 dic). Sólo arma el papel para firmar con lo ya registrado (src/pagare.js): no
 // guarda nada del préstamo ni mueve dinero. A la orden de quién y el lugar ya vienen puestos (inicioDelPagare).
@@ -103,6 +106,13 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
     if (!r.ok) { setCorrige(c => ({ ...c, dice: r.dice })); return; }
     upd("eventos", r.anterior); add("eventos", r.nuevo); setCorrige(null);
   };
+  const hoy = today();
+  // Lo que se ha hecho, de donde esté registrado. (25 dic: aquí sólo salía lo tecleado a mano, y decía «sin actividades» con toda la raya y la tabla del día adentro.)
+  const hecho = useMemo(() => {
+    const suNombre = quienLoHizo(data), quien = (a) => suNombre(a) || (a.registradoPor ? nombreEjecutorAct(data, a.registradoPor) : ""), fichas = new Map([...(data.trabajadores || []), ...(data.encargados || [])].map(t => [t.id, t.nombre]));
+    const porAprobar = (data.actividades || []).filter(a => a.estado === "pendiente_aprobacion").map(a => ({ ...a, porAprobar: true, personas: 1, quienes: [quien(a)].filter(Boolean) }));
+    return [...porAprobar, ...loHecho({ actividades: data.actividadesContables || [], eventos: data.eventos || [], hoy, catalogo: catalogoDeClaves(data.eventos || []), cuantas: Infinity, quien, nombre: (id) => fichas.get(id) || "" })].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  }, [data, hoy]);
   const FC0 = { nombre: "", responsable: "", miembros: 1, flete_dia: 0, pin: "" };
   const [cuadForm, setCuadForm] = useState(FC0);
 
@@ -226,23 +236,23 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
       <div className="section-pad">
         {tab === "actividades" && (
           <>
-            <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Actividades registradas por el personal</div>
-            {[...(data.actividades || [])].sort((a, b) => b.fecha.localeCompare(a.fecha)).map(a => {
-              const p = data.parcelas.find(x => x.id === a.parcelaId);
-              const quien = nombreEjecutorAct(data, a.registradoPor);
+            <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Lo que se ha hecho y quiénes, de donde esté registrado: la tabla del día, las cuadrillas, la raya de Excel y lo capturado a mano.</div>
+            {hecho.slice(0, 60).map(a => {
+              const p = data.parcelas.find(x => x.id === a.parcelaId), l = a.quienes || [];
               return (
                 <div key={a.id} className="list-item">
                   <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
                   <div className="li-body">
                     <div className="li-title">{a.tipo}</div>
-                    <div className="li-sub">{quien || "—"} · {p?.nombre || "—"}</div>
-                    <div className="li-sub">{fechaDicha(a.fecha)} · {a.horas_trab || 0}h</div>
+                    <div className="li-sub">{lugarDeActividad(a, () => p?.nombre)} · {fechaDicha(a.fecha)}{a.deRaya ? " · de la raya" : a.sinHoras ? " · todavía sin sus horas" : ""}</div>
+                    <div className="li-sub">{l.length ? `${l.slice(0, 3).join(", ")}${l.length > 3 ? ` y ${l.length - 3} más` : ""}${a.personas > l.length ? ` · ${cuantos(a.personas, "persona", "personas")}` : ""}` : "sin decir quién"}</div>
                   </div>
-                  <div className="li-right"><span className="badge badge-green">✓</span></div>
+                  {a.porAprobar && <div className="li-right"><span className="badge badge-gold">por aprobar</span></div>}
                 </div>
               );
             })}
-            {(data.actividades || []).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin actividades registradas</div>}
+            <YMas n={hecho.length} de={60} />
+            {hecho.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Todavía no hay actividades registradas</div>}
           </>
         )}
 

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cancelarEvento } from "./eventos.js";
 import { entrada, entregar, cerrar, seQueda, consumirDirecto, transferir, merma, contar, resolver, movimientoDeSiempre, estadoDelAlmacen, existenciasDe, loQueTrae, porCerrar, avisosPara, porRevisar,
-  costoDeConsumos, actividadesDeAlmacen, resumenDeAjustes, salidasParaPrediccion, conExistenciaReal, paraGuardarArticulo, textoDeArticulo, leerArticulo, instanteDe, NAVE } from "./movimientos.js";
+  costoDeConsumos, actividadesDeAlmacen, resumenDeAjustes, salidasParaPrediccion, conExistenciaReal, paraGuardarArticulo, textoDeArticulo, leerArticulo, instanteDe, renglonesDelAlmacen, NAVE } from "./movimientos.js";
 
 const ENC = { id: "enc1", nombre: "Encargado", rol: "encargado" }, ADMIN = { id: "u1", nombre: "Luis", rol: "admin" };
 const D = "2026-11-19", c = (h = "08:00", dia = D) => `${dia}T${h}:00-06:00`;
@@ -509,4 +509,23 @@ test("el_cierre_de_una_entrega_nunca_cuenta_antes_que_la_entrega_aunque_el_reloj
   const lista = [{ id: "c", origen: "r" }, { id: "x" }, { id: "r" }, { id: "d", origen: "c" }, { id: "y", origen: "fuera" }];
   assert.deepEqual(despuesDeSuOrigen_t(lista).map(e => e.id), ["x", "r", "c", "d", "y"]);
   assert.equal(despuesDeSuOrigen_t(lista).length, lista.length, "no se pierde ninguno");
+});
+
+// 25 dic: Inventario → Movimientos decía «todavía no hay movimientos» con veinte litros ya gastados: sólo leía los insumos tecleados en una actividad.
+test("los_movimientos_del_almacen_salen_todos_en_inventario_con_que_paso_y_a_donde_fue", () => {
+  const compra = entrada({ articulo: DIESEL, cantidad: 200, costoUnit: 24, concepto: "Compra a PROVEEDOR INVENTADO", quien: ADMIN, cuando: c("07:00"), fecha: D, azar: az() }).evento, e = da(UREA, 10);
+  let evs = [compra, e]; evs = cierra(evs, e.id, UREA, { usado: 6, devuelto: 3, pasa: { cantidad: 1, recibe: BETO } });
+  const directo = consumirDirecto({ articulo: DIESEL, cantidad: 20, destino: { tipo: "general" }, quien: ENC, cuando: c("19:00"), fecha: D, azar: az() }).evento, tirado = merma({ articulo: UREA, cantidad: 2, causa: "merma", quien: ENC, cuando: c("19:10"), fecha: D, azar: az() }).evento;
+  const contado = contar({ articulo: PALA, contado: 5, existencia: 6, causa: "no_se_sabe", quien: ENC, cuando: c("19:20"), fecha: D, azar: az() }).evento, movido = transferir({ articulo: UREA, cantidad: 4, de: NAVE, a: "Rancho", quien: ENC, cuando: c("19:30"), fecha: D, azar: az() }).evento;
+  const enActividad = usoEnActividad(5, "20:00", { movimiento: { parcelaId: "p7", concepto: "Fertilización", actividadId: "a1" } });
+  const actividades = [{ id: "a1", fecha: D, parcelaId: "p7", tipo: "Fertilización", insumos: [{ id: "i-urea", nombre: "Urea", cantidad: 5, unidad: "bulto" }] }, { id: "a2", fecha: "2026-11-02", parcelaId: "p7", tipo: "Foliar", insumos: [{ id: "i-x", nombre: "Hilo", cantidad: 1, unidad: "rollo" }] }, { id: "a3", fecha: D, tipo: "Riego" }];
+  const l = renglonesDelAlmacen({ eventos: [...evs, directo, tirado, contado, movido, enActividad], actividades, inventario: INV, parcelas: [{ id: "p7", nombre: "Parcela 7" }] });
+  assert.deepEqual(l.map(x => [x.articulo, x.que, x.cambia, x.cantidad, x.detalle]), [
+    ["Urea", "Se usó", -5, 5, "Parcela 7 · Fertilización"], ["Urea", "Se movió", 0, 4, "de Nave a Rancho"], ["Pala", "Se contó", -1, 5, "había 6: No se sabe"], ["Urea", "Ajuste", -2, 2, "Merma (se echó a perder, se derramó)"], ["Diésel", "Se usó", -20, 20, "Uso general del rancho"],
+    ["Urea", "Se quedó con", 0, 1, "Beto"], ["Urea", "Regresó", 3, 3, "de Ana"], ["Urea", "Se usó de lo entregado", 0, 6, "Parcela 7 · Fertilización"], ["Urea", "Se entregó", -10, 10, "a Ana · Parcela 7 · Fertilización"], ["Diésel", "Entró", 200, 200, "Compra a PROVEEDOR INVENTADO"], ["Hilo", "Se usó", -1, 1, "Parcela 7 · Foliar"]]);
+  assert.deepEqual(renglonesDelAlmacen({ eventos: [cancelarEvento(directo, { motivo: "me equivoqué", quien: ADMIN, cuando: c("21:00") }).evento] }), [], "lo cancelado no es un movimiento"); assert.deepEqual(renglonesDelAlmacen(), []);
+  // Las entradas de antes de que cada una dejara su movimiento también salen; la que ya lo tiene, una vez.
+  const entradas = [{ id: "v1", fecha: "2026-11-01", insumoId: "i-diesel", cantidad: 100, proveedor: "PROVEEDOR VIEJO" }, { id: "v2", fecha: D, insumoId: "i-diesel", cantidad: 200, _evento: compra.id }, { id: "v3", fecha: D, insumoId: "i-pala", cantidad: -1, esConteo: true }];
+  assert.deepEqual(renglonesDelAlmacen({ eventos: [compra], entradas, inventario: INV }).map(x => [x.articulo, x.que, x.cambia, x.detalle]), [["Diésel", "Entró", 200, "Compra a PROVEEDOR INVENTADO"], ["Diésel", "Entró", 100, "de PROVEEDOR VIEJO"]]);
+  assert.equal(renglonesDelAlmacen({ eventos: [compra], entradas: [{ ...entradas[1], _evento: undefined }], inventario: INV }).length, 1, "la que dejó su movimiento antes de que se apuntara cuál era: el mismo artículo, día y cantidad");
 });

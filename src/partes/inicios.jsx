@@ -14,7 +14,8 @@ import { useMemo, useState, useContext, useEffect } from "react";
 import { elTrabajoDeHoy, diasDeLaRaya, hoyEnElRancho, decirDeLaGenteEnUna } from "../hoy.js";
 import { diaConNombre, ordenarAvisos, sumarDias } from "../calculos.js";
 import { catalogoDeClaves } from "../claves.js";
-import { ultimasActividades, lugarDeActividad } from "../acomodoRaya.js";
+import { lugarDeActividad } from "../acomodoRaya.js";
+import { loHecho } from "../porPersona.js";
 import { periodosDelInicio, periodoDe, PERIODO_DE_FABRICA } from "../periodos.js";
 import { estaQuitada } from "../menu.js";
 import { LLAVES } from "../supabase";
@@ -145,7 +146,7 @@ function ElTrabajoDeHoy({ t, onIr, conPagos = true }) {
 // LAS ÚLTIMAS ACTIVIDADES, una sola lista para todos los inicios (23 dic: el encargado leía «Sin actividades aún» con toda la raya y la
 // tabla del día adentro, porque la suya sólo miraba lo tecleado a mano). Lo que costó sólo sale donde hay a dónde ir a verlo.
 function UltimasActividades({ data, onVerTodo }) {
-  const ultimas = useMemo(() => ultimasActividades(data.actividadesContables || data.actividades, { catalogo: catalogoDeClaves(data.eventos || []) }), [data.actividadesContables, data.actividades, data.eventos]);
+  const hoy = today(), ultimas = useMemo(() => loHecho({ actividades: data.actividadesContables || data.actividades, eventos: data.eventos || [], hoy, catalogo: catalogoDeClaves(data.eventos || []) }), [data.actividadesContables, data.actividades, data.eventos, hoy]);
   return (
     <div className="card">
       <div className="flex-b mb-2"><span className="card-title" style={{ marginBottom: 0 }}>Últimas actividades</span>{onVerTodo && <button className="btn-ghost btn-sm" onClick={onVerTodo}>Ver todo ›</button>}</div>
@@ -155,8 +156,8 @@ function UltimasActividades({ data, onVerTodo }) {
         return (
           <div key={a.id} className="list-item">
             <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "🌿"} /></div>
-            <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{lugarDeActividad(a, () => p?.nombre)} · {diaConNombre(a.fecha)}{a.deRaya ? " · de la raya" : ""}{a.personas ? `${a.deRaya ? "," : " ·"} ${a.personas} ${a.personas === 1 ? "persona" : "personas"}` : ""}</div></div>
-            {onVerTodo && <div className="li-right"><div className="li-val">{fmt(a.costoTotal)}</div></div>}
+            <div className="li-body"><div className="li-title">{a.tipo}</div><div className="li-sub">{lugarDeActividad(a, () => p?.nombre)} · {diaConNombre(a.fecha)}{a.deRaya ? " · de la raya" : ""}{a.personas ? `${a.deRaya ? "," : " ·"} ${a.personas} ${a.personas === 1 ? "persona" : "personas"}` : ""}{a.sinHoras ? " · todavía sin sus horas" : ""}</div></div>
+            {onVerTodo && !a.sinHoras && <div className="li-right"><div className="li-val">{fmt(a.costoTotal)}</div></div>}
           </div>
         );
       })}

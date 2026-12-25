@@ -6,7 +6,8 @@ import { gastosDeLaMismaCompra, ligarEntradaAGasto } from "../resultado.js";
 import { esRegreso, costoAFinanzas, revisarArticulo } from "../almacen.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, nivelDeExistencia } from "../calculos";
-import { today, reporteCosechaParcela, EditorRegistro, CAT_EMOJI, CAT_LABEL } from "../piezas.jsx";
+import { today, reporteCosechaParcela, EditorRegistro, CAT_EMOJI, CAT_LABEL, YMas } from "../piezas.jsx";
+import { renglonesDelAlmacen } from "../movimientos.js";
 
 /* ════════════ ADMIN INVENTARIO ════════════ */
 function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
@@ -192,7 +193,6 @@ function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
           );
         })}
         {tab === "entradas" && data.entradas_inv.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: 24 }}>Todavía no hay entradas registradas.</div>}
-        {tab === "movimientos" && !data.actividades.some(a => (a.insumos || []).length) && <div className="text-muted text-sm" style={{ textAlign: "center", padding: 24 }}>Todavía no hay movimientos de insumos.</div>}
         {tab === "entradas" && data.entradas_inv.map(e => {
           const inv = data.inventario.find(i => i.id === e.insumoId);
           // Un conteo y una salida no tienen importe propio: enseñar "$0" hace
@@ -229,17 +229,21 @@ function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
             </div>
           );
         })}
-        {tab === "movimientos" && data.actividades.flatMap(a => a.insumos.map((i, idx) => {
-          const inv = data.inventario.find(x => x.id === i.id);
-          const p = data.parcelas.find(x => x.id === a.parcelaId);
-          return (
-            <div key={`${a.id}-${idx}`} className="list-item">
-              <div className="li-icon" style={{ background: "rgba(224,82,82,.1)" }}><Ic e={inv?.emoji || i.emoji || "📦"} /></div>
-              <div className="li-body"><div className="li-title">{inv?.nombre || i.nombre || "—"}</div><div className="li-sub">{p?.nombre} · {a.tipo} · {fechaDicha(a.fecha)}</div></div>
-              <div className="li-right"><div className="li-val text-red">-{fmtN(i.cantidad)} {inv?.unidad || i.unidad}</div></div>
-            </div>
-          );
-        }))}
+        {tab === "movimientos" && (() => {
+          // Todo lo que entró, se entregó, se usó, se perdió o se contó (renglonesDelAlmacen): sólo salía lo tecleado en una actividad.
+          const l = renglonesDelAlmacen({ eventos: data.eventos || [], entradas: data.entradas_inv || [], actividades: data.actividades || [], inventario: data.inventario || [], parcelas: data.parcelas || [], maquinaria: data.maquinaria || [] });
+          if (!l.length) return <div className="text-muted text-sm" style={{ textAlign: "center", padding: 24 }}>Todavía no hay movimientos en el almacén.</div>;
+          return <>
+            {l.slice(0, 60).map(x => (
+              <div key={x.id} className="list-item">
+                <div className="li-icon"><Ic e={data.inventario.find(i => i.id === x.articuloId)?.emoji || "📦"} /></div>
+                <div className="li-body"><div className="li-title">{x.articulo || "—"}</div><div className="li-sub">{x.que}{x.detalle ? ` · ${x.detalle}` : ""} · {fechaDicha(x.fecha)}</div></div>
+                <div className="li-right"><div className={`li-val${x.cambia < 0 ? " text-red" : ""}`}>{x.cambia > 0 ? "+" : x.cambia < 0 ? "−" : ""}{fmtN(x.cambia ? Math.abs(x.cambia) : x.cantidad)} {x.unidad}</div>{!x.cambia && <div className="text-xs text-muted">no cambia lo que hay</div>}</div>
+              </div>
+            ))}
+            <YMas n={l.length} de={60} />
+          </>;
+        })()}
       </div>
       {editItem && (
         <EditorRegistro

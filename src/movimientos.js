@@ -535,3 +535,32 @@ export function valorDelInventario(estado, inventario = []) {
   }
   return { valor, sinValor, porValuar: estado.porValuar || [] };
 }
+
+// LOS MOVIMIENTOS DEL ALMACÉN, UNO POR UNO, lo más nuevo primero (Inventario → Movimientos). Cada uno: qué pasó, cuánto, cuánto le cambió a la existencia
+// (`cambia`; entregarlo ya la bajó, usar lo entregado no la baja otra vez) y a dónde fue. Lo tecleado en una actividad de antes, que no dejó su movimiento,
+// sale de ella, y una entrada de antes, de `entradas_inv`. (25 dic: esa pestaña sólo leía lo tecleado, y con veinte litros ya gastados decía que no había movimientos.)
+export function renglonesDelAlmacen({ eventos = [], entradas = [], actividades = [], inventario = [], parcelas = [], maquinaria = [] } = {}) {
+  const evs = vigentes(eventos).filter(e => e.tipo?.startsWith("alm_")), por = new Map(evs.map(e => [e.id, e])), nombre = (lista, id) => (lista || []).find(x => x.id === id)?.nombre || "";
+  const aDonde = (d, mas = "") => { const x = d.destino; return [!x ? "" : x.tipo === "parcela" ? x.nombre || nombre(parcelas, x.id) : x.tipo === "vehiculo" ? x.nombre || nombre(maquinaria, x.id) : DESTINOS.general, x?.actividad || mas].filter(Boolean).join(" · "); };
+  const dice = {
+    [T.entrada]: (d) => ["Entró", d.cantidad, d.cantidad, d.concepto || ""],
+    [T.retiro]: (d) => ["Se entregó", -d.cantidad, d.cantidad, [`a ${d.recibe?.nombre || "quien no se dijo"}`, aDonde(d)].filter(Boolean).join(" · ")],
+    [T.consumo]: (d, o) => (o ? ["Se usó de lo entregado", 0, d.cantidad, aDonde(d)] : ["Se usó", -d.cantidad, d.cantidad, aDonde(d, d.concepto)]),
+    [T.devolucion]: (d, o) => ["Regresó", d.cantidad, d.cantidad, o?.datos.recibe?.nombre ? `de ${o.datos.recibe.nombre}` : ""],
+    [T.traspaso]: (d) => ["Se quedó con", 0, d.cantidad, d.recibe?.nombre || ""],
+    [T.transferencia]: (d) => ["Se movió", 0, d.cantidad, `de ${d.de} a ${d.a}`],
+    [T.merma]: (d) => ["Ajuste", d.delta, Math.abs(d.delta), CAUSAS_AJUSTE[d.causa] || d.causa || ""],
+    [T.conteo]: (d) => ["Se contó", d.diferenciaVista || 0, d.contado, d.diferenciaVista ? `había ${r3(d.contado - d.diferenciaVista)}: ${CAUSAS_AJUSTE[d.causa] || d.causa || "sin decir por qué"}` : "cuadró"],
+    [T.baja]: (d) => ["Se dio de baja", 0, d.cantidad, CAUSAS_BAJA[d.causa] || ""],
+  };
+  // El que recibió lo que otro le pasó también lo entregó el almacén: se sube por la cadena hasta la entrega.
+  const raiz = (e) => { let x = e; for (let k = 0; x && !x.datos?.articuloId && x.origen && k < 50; k++) x = por.get(x.origen); return x; };
+  const lista = evs.filter(e => dice[e.tipo]).map(e => { const o = e.origen ? por.get(e.origen) || null : null, art = raiz(e)?.datos || e.datos, [que, cambia, cantidad, detalle] = dice[e.tipo](e.datos, o); return { id: e.id, t: momentoDe(e).t, fecha: e.fecha, articuloId: art.articuloId || null, articulo: art.articulo || nombre(inventario, art.articuloId), unidad: art.unidad || "", que, cambia, cantidad, detalle, quien: e.quien?.nombre || "" }; });
+  const conMovimiento = new Set(evs.map(e => e.datos?.actividadId).filter(Boolean));
+  for (const a of actividades || []) if (a && !a.cancelado && !conMovimiento.has(a.id)) (a.insumos || []).forEach((i, k) => lista.push({ id: `${a.id}-${k}`, t: Date.parse(`${a.fecha}T18:00:00Z`), fecha: a.fecha, articuloId: i.id || null, articulo: nombre(inventario, i.id) || i.nombre || "", unidad: i.unidad || "", que: "Se usó", cambia: -Number(i.cantidad) || 0, cantidad: Number(i.cantidad) || 0, detalle: [nombre(parcelas, a.parcelaId), a.tipo].filter(Boolean).join(" · "), quien: a.registradoPor?.nombre || "" }));
+  // La que ya dejó su movimiento no sale dos veces: lo dice `_evento` o, en las primeras (24 nov), es el mismo artículo, día y cantidad.
+  const apuntados = new Set((entradas || []).map(e => e?._evento).filter(Boolean)), sueltos = evs.filter(e => e.tipo === T.entrada && !apuntados.has(e.id)).map(e => `${e.datos.articuloId}|${e.fecha}|${e.datos.cantidad}`);
+  const yaEsta = (e) => { const i = sueltos.indexOf(`${e.insumoId}|${e.fecha}|${Number(e.cantidad)}`); if (i >= 0) sueltos.splice(i, 1); return i >= 0; };
+  for (const e of entradas || []) if (e && !e.cancelado && !e._evento && !e.esConteo && Number(e.cantidad) && !yaEsta(e)) { const art = (inventario || []).find(x => x.id === e.insumoId), n = Number(e.cantidad); lista.push({ id: e.id, t: Date.parse(`${e.fecha}T18:00:00Z`), fecha: e.fecha, articuloId: e.insumoId || null, articulo: art?.nombre || e.nombre || "", unidad: art?.unidad || e.unidad || "", que: n > 0 ? "Entró" : "Salió", cambia: n, cantidad: Math.abs(n), detalle: e.proveedor ? `de ${e.proveedor}` : e.concepto || "", quien: e.registradoPor?.nombre || "" }); }
+  return lista.map((x, k) => [x, k]).sort(([a, i], [b, j]) => b.t - a.t || j - i).map(([{ t, ...x }]) => x);
+}

@@ -105,3 +105,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   después de capturar lo contado. Un conteo en que el capturista ve el número
   de la pantalla no es un conteo, es una copia. Y el saldo **no se ajusta
   solo**: la diferencia se vuelve un ajuste, y el ajuste lleva causa.
+- **Inventario → Movimientos enseña TODO lo que pasó en el almacén** (`renglonesDelAlmacen`, `movimientos.js`; 25 dic): lo que entró, se
+  entregó, se usó, regresó, se movió, se ajustó o se contó, con a dónde fue y cuánto le cambió a la existencia. Usar lo que ya se había
+  entregado no la baja otra vez, y se dice. Sólo leía los insumos tecleados en una actividad, y con el almacén en uso decía que no
+  había movimientos. Lo de antes de que cada cosa dejara su movimiento sale de su actividad o de su entrada, sin repetirse.

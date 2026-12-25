@@ -3537,6 +3537,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Los días de la raya salen con quien los trabajó; los nombres que falta decir de quién son se dicen arriba."
+  },
+  {
+   "n": 300,
+   "modulo": "Inventario",
+   "que": "Inventario → Movimientos decía que todavía no había movimientos con entradas, entregas y consumos del almacén ya registrados: sólo leía los insumos tecleados en una actividad",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Sale todo lo que pasó, con a dónde fue y cuánto cambió la existencia."
+  },
+  {
+   "n": 301,
+   "modulo": "Préstamos y actividades",
+   "que": "Personal → Actividades decía que no había actividades registradas con todo lo de la raya y la tabla del día adentro, y «Últimas actividades» del inicio no enseñaba lo que ya estaba en la tabla del día cuando le faltaban las horas",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola lista para las dos pantallas, con quiénes; lo que no tiene horas se dice."
   }
  ],
  "no_se_pudo": [

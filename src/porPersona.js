@@ -6,6 +6,7 @@ import { llaveDeNombre, personasDeRayaLigadas } from "./costoRaya.js";
 import { esSoloConsumo } from "./movimientos.js";
 import { celdasDelDia } from "./cortes.js";
 import { vigentes } from "./eventos.js";
+import { ultimasActividades } from "./acomodoRaya.js";
 
 // De quién es ese trabajo: lo de la app, por su ficha; lo de la raya, por su nombre si alguien ya dijo quién es.
 const deQuien = (a, ligadas) => (a._deRaya ? ligadas.get(llaveDeNombre(a.trabajadorNombre))?.trabajadorId : a.registradoPor?.id || a.trabajadorId) || null;
@@ -42,14 +43,22 @@ export function ultimoDiaPorParcela({ actividades = [], eventos = [] } = {}) {
 }
 // LO QUE ESTÁ EN LA TABLA DEL DÍA Y TODAVÍA NO TIENE HORAS, por parcela: qué día, en qué y cuántos son, lo más nuevo primero. Sin su entrada y su salida no
 // hay costo y no sale en lo trabajado, pero la gente sí se puso ahí. Quien ese día ya tiene su trabajo contado sale por él; el día que trae la raya lo dice la raya.
-export function pintadoSinHoras({ actividades = [], eventos = [] } = {}) {
+// `conBodega`: también lo de la bodega y las máquinas, que no son de una parcela. `nombre(id)`: con él, además, quiénes son.
+export function pintadoSinHoras({ actividades = [], eventos = [], conBodega = false, nombre = null } = {}) {
   const porDia = tablaPorDia(eventos), ya = new Set(), conRaya = new Set(), g = new Map();
   for (const a of actividades || []) if (porDia.has(a?.fecha) && cuenta(a)) { if (!a._deRaya) ya.add(`${a.fecha}|${a.registradoPor?.id || a.trabajadorId || ""}`); else if (!a._deRaya.sinDias) conRaya.add(a.fecha); }
   for (const [fecha, suyos] of porDia) if (!conRaya.has(fecha)) for (const [celda, c] of celdasDelDia(suyos, { fecha })) {
-    const id = celda.split("|")[0], { parcelaId, actividad = "Sin decir" } = c.valor || {}; if (!parcelaId || ya.has(`${fecha}|${id}`)) continue;
-    const k = `${fecha}|${parcelaId}|${actividad}`; if (!g.has(k)) g.set(k, { fecha, parcelaId, actividad, quienes: new Set() }); g.get(k).quienes.add(id);
+    const id = celda.split("|")[0], { parcelaId, bodega = "", actividad = "Sin decir" } = c.valor || {}; if (!c.valor || (!parcelaId && !conBodega) || ya.has(`${fecha}|${id}`)) continue;
+    const k = `${fecha}|${parcelaId || `bodega:${bodega}`}|${actividad}`; if (!g.has(k)) g.set(k, { fecha, parcelaId, actividad, ...(parcelaId ? {} : { esBodega: !!bodega, cultivoBodega: bodega }), quienes: new Set() }); g.get(k).quienes.add(id);
   }
-  return [...g.values()].map(({ quienes, ...x }) => ({ ...x, personas: quienes.size })).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.personas - a.personas);
+  return [...g.values()].map(({ quienes, ...x }) => ({ ...x, personas: quienes.size, ...(nombre ? { quienes: [...quienes].map(nombre).filter(Boolean) } : {}) })).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.personas - a.personas);
+}
+// LO ÚLTIMO QUE SE HIZO, de donde esté registrado y lo más nuevo primero: «Últimas actividades» del inicio y Personal → Actividades. Lo que ya cuenta
+// (`ultimasActividades`) y lo que está en la tabla del día y todavía no tiene su entrada y su salida (`sinHoras`, sin costo). Lo pintado para otro día no se ha hecho.
+export function loHecho({ actividades = [], eventos = [], catalogo = new Map(), hoy = "", cuantas = 4, quien = null, nombre = null } = {}) {
+  const pintado = pintadoSinHoras({ actividades, eventos, conBodega: true, nombre }).filter(x => !hoy || x.fecha <= hoy);
+  const l = [...pintado.map(({ actividad, ...x }) => ({ ...x, id: `tab:${x.fecha}|${x.parcelaId || x.cultivoBodega}|${actividad}`, tipo: actividad, costoTotal: 0, sinHoras: true })), ...ultimasActividades(actividades.filter(a => !esSoloConsumo(a)), { catalogo, cuantas: Infinity, quien })];
+  return l.sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, cuantas);
 }
 
 // Lo que se le pagó a uno por su GRUPO («17X350», o un renglón de cincuenta mil pesos a nombre del responsable) es costo del rancho,
