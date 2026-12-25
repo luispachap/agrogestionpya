@@ -39,7 +39,8 @@ import { pideVacaciones, quienDeVacaciones, sobreUno, deDinero, quienDelPersonal
 import { CLASES_AUSENCIA } from "./pagos.js";
 import { salidasDe, estadisticaPorCategoria } from "./salidas.js";
 import { rendimientoPorBascula } from "./rendimiento.js";
-import { hoyEnElRancho, decirDeLaGente, porqueSinRegistro, esDescanso, trabajadoEntre } from "./hoy.js";
+import { hoyEnElRancho, decirDeLaGente, porqueSinRegistro, esDescanso } from "./hoy.js";
+import { loTrabajado } from "./loTrabajado.js";
 import { gastosComoSePagaron, resultadoDe, flujoDe } from "./cuentas.js";
 import { faltaLaBodega, DICE_SIN_LA_BODEGA } from "./bodegaYRancho.js";
 import { resumenDelPeriodo, ATRASO_DIAS, LLUVIA_QUE_CUENTA } from "./climaHistorico.js";
@@ -327,15 +328,10 @@ function quienHizo(n) {
 const DE_VARIOS_DIAS = new RegExp(`\\b(esta|la) semana\\b|\\beste mes\\b|\\bel mes pasado\\b|\\bultimos? \\d+ dias\\b|\\ben (${MESES.join("|")})\\b|\\bdel \\d{1,2} (de [a-z]+ )?al \\d{1,2} de [a-z]+\\b`), QUE_SE_HIZO = /\bque (se (hizo|ha hecho|trabajo|ha trabajado)|hicieron|hicimos|han hecho|hemos hecho)\b/;
 function loDeVariosDias(p, { frase, data, hoy }) {
   const dicha = deQueHabla(frase, data), enBodega = !dicha.parcela && /\bbodega\b/.test(normalP(frase)); if (dicha.varias) return CUAL(dicha);
-  const lugar = enBodega ? "la bodega" : dicha.parcela?.nombre || "", nombre = (id) => (data.parcelas || []).find(x => x.id === id)?.nombre, todas = data.actividadesContables || data.actividades || [], por = new Map();
-  for (const x of loHecho({ actividades: todas, eventos: data.eventos || [], catalogo: catalogoDeClaves(data.eventos || []), hasta: hoy, cuantas: Infinity })) {
-    const donde = lugarDeActividad(x, nombre); if (x.fecha < p.desde || x.fecha > p.hasta || (lugar && (enBodega ? !/^Bodega\b/.test(donde) : x.parcelaId !== dicha.parcela.id))) continue;
-    const k = `${x.tipo}|${donde}`, g = por.get(k) || { tipo: x.tipo, donde, dias: new Map(), mas: 0, total: 0 }; g.dias.set(x.fecha, true); g.mas = Math.max(g.mas, x.personas || 1); g.total += x.personas || 1; por.set(k, g);
-  }
-  const l = [...por.values()].sort((a, b) => b.total - a.total || b.dias.size - a.dias.size), sin = lugar ? { monto: 0 } : trabajadoEntre(todas, p.desde, p.hasta).sinDias, d = `${Alza(p.dice).replace(/,$/, "")}${lugar ? `, en ${lugar}` : ""}`;
-  const pagado = sin.monto > 0 ? `Además se pagaron ${fmt(sin.monto)} sin decir qué días ni qué se hizo.` : "";
+  const lugar = enBodega ? "la bodega" : dicha.parcela?.nombre || "", { lista: l, sinDias } = loTrabajado(data, { desde: p.desde, hasta: p.hasta, hoy, suyo: lugar ? (x, donde) => (enBodega ? /^Bodega\b/.test(donde) : x.parcelaId === dicha.parcela.id) : null }), d = `${Alza(p.dice).replace(/,$/, "")}${lugar ? `, en ${lugar}` : ""}`;
+  const pagado = !lugar && sinDias.monto > 0 ? `Además se pagaron ${fmt(sinDias.monto)} sin decir qué días ni qué se hizo.` : "";
   if (!l.length) return { sinDatos: !pagado, irA: "resumen", texto: [`${d}, no hay trabajo registrado. Eso no quiere decir que nadie fue.`, pagado].filter(Boolean).join("\n") };
-  return { irA: "resumen", texto: [`${d}:`, ...l.slice(0, 10).map(g => `· ${g.tipo}${lugar && !enBodega ? "" : g.donde === "Sin parcela" ? " (sin decir en qué parcela)" : ` en ${g.donde}`}: ${cuantos(g.dias.size, "día", "días")}, ${g.mas > 1 ? `hasta ${cuantos(g.mas, "persona", "personas")}` : "1 persona"}`), l.length > 10 ? `· Y ${l.length - 10} más` : "", pagado].filter(Boolean).join("\n") };
+  return { irA: "resumen", texto: [`${d}:`, ...l.slice(0, 10).map(g => `· ${g.tipo}${lugar && !enBodega ? "" : g.donde === "Sin parcela" ? " (sin decir en qué parcela)" : ` en ${g.donde}`}: ${!g.dias ? "sin decir qué días" : `${cuantos(g.dias, "día", "días")}, ${g.mas > 1 ? `hasta ${cuantos(g.mas, "persona", "personas")}` : "1 persona"}${g.sinHoras ? "; todavía sin sus horas" : ""}`}`), l.length > 10 ? `· Y ${l.length - 10} más` : "", pagado].filter(Boolean).join("\n") };
 }
 // «¿Quién faltó esta semana?», «¿quiénes vinieron la semana pasada?»: la semana de cada quien, la misma de Pagos al personal (25 dic: sólo sabía de un día). De
 // quien no hay nada no se dice que faltó: no se sabe.

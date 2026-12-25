@@ -1,6 +1,7 @@
 // LO GUARDADO, LISTO PARA USARSE: junta lo que se capturó con lo que se CALCULA (mano de obra, almacén, raya, prestaciones, indirectos…).
 // Salió de App.jsx el 22 dic, tal cual. No escribe nada: se calcula cada vez que cambian los datos.
 import { conLoRecalculado } from "./integridad.js";
+import { conNombreParejo } from "./cultivos.js";
 import { sinValidar, vigentes } from "./eventos.js";
 import { anioDelAguinaldo } from "./aguinaldo.js";
 import { manoDeObra, actividadesDeManoDeObra, unaSolaManoDeObra, ajusteVigente } from "./cuadrillas.js";
@@ -105,6 +106,8 @@ export function normalizeData(d) {
     if (p.ubicacionId === undefined) p.ubicacionId = "";
   });
   (fix.cultivos || []).forEach(c => { if (!Array.isArray(c.fenologia)) c.fenologia = []; });
+  // El mismo cultivo, con un solo nombre en todas las pantallas (cultivos.js).
+  fix.cultivos = conNombreParejo(fix.cultivos, "nombre", true); fix.siembras = conNombreParejo(fix.siembras, "cultivoNombre"); fix.parcelas = conNombreParejo(fix.parcelas, "cultivo");
   (fix.cosechas || []).forEach(c => {
     if (!Array.isArray(c.registros)) c.registros = [];
     if (!Array.isArray(c.ajustes)) c.ajustes = [];

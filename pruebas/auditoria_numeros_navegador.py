@@ -6,10 +6,10 @@ Un rancho inventado, con cuentas, 390 px, nube de imitación. Las cifras esperad
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_numeros_navegador.py          (FOTOS=/ruta para guardar capturas)"""
 import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
-import json, os, pathlib, sys
+import json, os, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
-URL = "http://localhost:5174/"; HOY = "2026-11-19"      # jueves
+URL = os.environ.get("URL", "http://localhost:5174/"); HOY = "2026-11-19"      # jueves
 FOTOS = os.environ.get("FOTOS"); VER = os.environ.get("VER")
 res = []
 def caso(n, ok, det=""): res.append(bool(ok)); print(("PASA  " if ok else "FALLA ") + n + (" — " + str(det)[:900] if det and (not ok or VER) else ""), flush=True)
@@ -103,6 +103,7 @@ with sync_playwright() as p:
     # ── 4 · Resumen semanal: la misma semana del inicio (24 dic: eran los últimos siete días con el título de «Esta semana») ──
     ir(A, "resumen"); A.wait_for_timeout(400); tx = cuerpo(A); foto(A, "04-resumen-semanal")
     caso("Resumen semanal: de lunes a hoy, también a las seis y media de la tarde", "del 16 al 19 nov 2026" in tx.lower(), tx[:300])
+    caso("lo que se hizo se dice en días y personas, con su lugar, no en renglones («9 veces»)", re.search(r"Días con trabajo \| \d+ \| (hasta \d+ personas en un día|1 persona)", tx, re.I) and re.search(r"Trabajo realizado esta semana \| [^|]+ \| PARCELA [^|]+ \| \d+ días? \|", tx, re.I) and " veces" not in tx.lower(), tx[:900])
     caso("y la semana costó $400: el insumo sin clasificar no entra", "Costos y gastos $400" in tx and "-$400" in tx, tx[:500])
 
     caso("Resumen: lo que requiere atención, contado como en sus pantallas (1 compra, 1 incidencia, 1 insumo bajo, 1 tarea)", all(x in tx for x in ("Compras por aprobar | 1", "Incidencias pendientes | 1", "Insumos con stock bajo | 1", "Tareas sin completar | 1")), tx[:1200])

@@ -8,6 +8,7 @@ import { CATALOGOS } from "../dataApi";
 import { generarPlantilla, leerExcel, excelAColecciones, validar } from "../excelLoader";
 import { Ic } from "../icons.jsx";
 import { normalizarNombre } from "../piezas.jsx";
+import { nombreParejo } from "../cultivos.js";
 
 /* ════════════ MIGRACIÓN INICIAL A LA NUBE ════════════ */
 
@@ -50,19 +51,19 @@ function SubirCatalogos({ data, add, session, onClose }) {
   const subir = async () => {
     if (!colecciones) return;
     setPaso("subiendo");
-    const llave = (x) => normalizarNombre(String(x?.nombre || "")).trim().replace(/\s+/g, " ");
+    const llave = (x) => normalizarNombre(String(x?.nombre || "")).trim().replace(/\s+/g, " "), suLlave = (tabla, x) => llave(tabla === "cultivos" ? { nombre: nombreParejo(x?.nombre) } : x);   // «Tomate rojo» ya está: es Jitomate
     const ranchos = data.ranchos || [], unRancho = ranchos.length === 1 ? ranchos[0].id : "";
     const r = {};
     for (const tabla of CATALOGOS) {
       const registros = colecciones[tabla] || [];
       if (registros.length === 0) { r[tabla] = { ok: true, cantidad: 0, omitido: true }; continue; }
-      const ya = new Set((data[tabla] || []).map(llave));
+      const ya = new Set((data[tabla] || []).map(x => suLlave(tabla, x)));
       let n = 0, repetidos = 0;
       for (const reg of registros) {
-        if (!llave(reg) || ya.has(llave(reg))) { repetidos++; continue; }
+        if (!llave(reg) || ya.has(suLlave(tabla, reg))) { repetidos++; continue; }
         const { id, pin, ...resto } = reg;
         const nuevo = tabla === "parcelas" ? { ...resto, ranchoId: unRancho } : tabla === "cultivos" ? { ...resto, id: `cul_${llave(reg).toLowerCase().replace(/[^a-z0-9]+/g, "_")}` } : resto;
-        add(tabla, nuevo); ya.add(llave(reg)); n++;
+        add(tabla, nuevo); ya.add(suLlave(tabla, reg)); n++;
       }
       r[tabla] = { ok: true, cantidad: n, repetidos };
     }

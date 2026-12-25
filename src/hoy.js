@@ -169,10 +169,3 @@ export function elTrabajoDeHoy({ eventos = [], personas = [], actividades = [], 
     sinSalidaAntes: antes.filter(f => !enLaRaya.has(f)).map(f => ({ fecha: f, cuantos: sinSalida(f) })).filter(x => x.cuantos > 0),
   };
 }
-
-// LO QUE SE TRABAJÓ ENTRE DOS FECHAS, por actividad (Resumen semanal). Una ausencia pagada no es trabajo; un pago de la raya que no dice de qué días, tampoco: se dice aparte.
-export function trabajadoEntre(actividades, desde, hasta) {
-  const l = (actividades || []).filter(a => a?.fecha && a.fecha >= desde && a.fecha <= hasta && !esSoloConsumo(a) && !a._deRaya?.ausencia), sin = l.filter(a => a._deRaya?.sinDias && !a._deRaya.dicho), si = l.filter(a => !sin.includes(a)), m = new Map();
-  for (const a of si) m.set(a.tipo, (m.get(a.tipo) || 0) + 1);
-  return { cuantas: si.length, porTipo: [...m].sort((a, b) => b[1] - a[1]), sinDias: { cuantos: sin.length, monto: sumarDinero(sin.map(a => a.costoTotal || 0)) } };
-}

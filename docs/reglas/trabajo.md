@@ -272,11 +272,14 @@ Dirección «nadie ha checado» y el del encargado «Presentes hoy 0». Ahora ha
 - `src/hoy.js` (`hoyEnElRancho`, `elTrabajoDeHoy`, `loUltimoDelCampo`): cuánta gente tiene algo registrado, quién está en la tabla sin su
   entrada y su salida, quién de vacaciones o con permiso, y en qué se trabaja. Lo leen todos los inicios, Parcelas y el asistente.
   **De un día que sólo está en la raya de Excel (25 dic), la raya dice quién y en qué**: cada quien con el nombre de su ficha si ya se ligó, y si no como lo
-  escribió la hoja; una cuadrilla cuenta por los que eran. Una ausencia pagada no es un trabajo, ni un pago que no dice de qué días (`trabajadoEntre`, en el
+  escribió la hoja; una cuadrilla cuenta por los que eran. Una ausencia pagada no es un trabajo, ni un pago que no dice de qué días (`loTrabajado`, en el
   Resumen semanal, tampoco los cuenta). Los días que ya trae la hoja no salen en el inicio como olvidados (`diasDeLaRaya`).
   **A quien no le toca trabajar ese día no se le echa de menos (25 dic, `descanso`)**: el domingo se dice «es domingo: a nadie le toca trabajar», y en un festivo, que lo es;
   no se pide registrar el día ni se cuenta a nadie «sin ningún registro». A quien sí trabaja los domingos (sus días de asistencia) se le sigue esperando.
   El botón del inicio para el día de antes (`anterior`) lleva el lunes a la tabla del sábado.
+- `src/loTrabajado.js` (25 dic): **lo que se hizo en varios días, una sola cuenta** para el Resumen semanal y para «¿qué se hizo esta semana?» del asistente, por
+  trabajo y lugar: en cuántos días y cuántas personas el día que más. El resumen decía «Encostalar 9 veces» (eran cinco personas el lunes y cuatro el martes), y lo
+  pintado sin entrada ni salida salía en uno y en el otro no: ahora sale en los dos y dice que todavía no trae sus horas ni su costo.
 - `src/diaDeCadaQuien.js`: qué pasó con cada persona cada día (trabajó y está dicho, está en la tabla, palomeado sin decir en qué,
   vacaciones, falta…). Lo leen Pase de lista, Jornadas, los avisos y «Mis días». Quien trabajó en la bodega ya tiene su día dicho.
   **Lo de la raya de Excel también se sabe (25 dic, `raya`)**: una semana con su raya adentro salía en blanco, como si nadie hubiera venido. De quien ya se

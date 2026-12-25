@@ -129,6 +129,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   lo que nadie ha dicho se queda como venía, y la clave original queda en `_deRaya.clave`. Y con el nombre del catálogo
   (`nombreDelCatalogo`, `MISMA_ACTIVIDAD` en `actividades.js`, Luis 17 dic «sí, júntalas»): «Deshierbar» es «Deshierbe»,
   «Regar» es «Riego»…, así que en los reportes cuentan como una. También lo que viene escrito con letra (`nombreDelDia`; 25 dic: «EMPACAR» y «LIMPIAR» salían aparte).
+- **UN CULTIVO, UN SOLO NOMBRE (25 dic; `nombreParejo` en `src/cultivos.js`).** El catálogo del rancho trae «Alfalfas» y «Tomate rojo»; la raya y los reportes,
+  Alfalfa y Jitomate: el Calendario decía una cosa y Resultados otra. `normalizeData` lee el catálogo, las siembras y las parcelas con el nombre parejo (lo guardado no
+  cambia). Sólo el plural y ese otro nombre: «Chile mirasol» y «Maíz blanco» dicen cuál es y se quedan. Si el catálogo ya tiene los dos, cada uno se queda con el suyo.
 - **`src/cicloAgricola.js`: EL AJO POR CICLO (Luis, 17 dic).** Un ciclo del ajo va de AGOSTO a JULIO («Ajo 2025-2026»).
   Cada trabajo cae por su MOMENTO (`momentoDe`): preparación de semilla (desgranar) → el ciclo que empieza; cosecha y
   postcosecha (limpiar) → el que se cosechó (de abril en adelante el de ese año, antes el del año pasado); lo demás por su

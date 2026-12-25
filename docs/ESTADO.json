@@ -3861,6 +3861,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Si en la última parte del día no hay nadie pintado, primero se pregunta si todos salieron a esa hora. Si no, no se pone nada y se dice cómo pintar lo que falta (`faltaPintarLoUltimo`)."
+  },
+  {
+   "n": 336,
+   "modulo": "Calendario de cultivos",
+   "que": "El mismo cultivo tenía dos nombres según la pantalla: el Calendario y las listas de parcelas decían «Alfalfas» y «Tomate rojo», como venían en el catálogo, y Resultados y los reportes, «Alfalfa» y «Jitomate»",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El catálogo, las siembras y las parcelas se leen con un solo nombre (`nombreParejo`). Lo guardado no cambia, y lo que dice cuál es («Chile mirasol») se queda completo."
+  },
+  {
+   "n": 337,
+   "modulo": "Resumen semanal",
+   "que": "El Resumen semanal decía «Encostalar 9 veces» (contaba renglones: cinco personas el lunes y cuatro el martes) y no decía dónde; y lo que estaba en la tabla sin entrada ni salida no salía, aunque el inicio y el asistente sí lo decían",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Dice el trabajo y el lugar, en cuántos días y cuántas personas el día que más, con la misma cuenta que contesta el asistente (`loTrabajado`). Lo que todavía no trae sus horas sale dicho: su costo no está en el balance."
   }
  ],
  "no_se_pudo": [

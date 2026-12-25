@@ -129,7 +129,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/espera.js`: EL TIEMPO ESPERANDO TAREA
 - El descanso entre cortes se dice UNA vez («siempre es descanso», regla `descanso_cortes`)
 - `src/gps.js`: CHECAR DESDE EL TELÉFONO PROPIO .
-- EL MISMO DÍA EN TODAS LAS PANTALLAS (`src/hoy.js`, `src/diaDeCadaQuien.js`)
+- EL MISMO DÍA EN TODAS LAS PANTALLAS (`src/hoy.js`, `src/diaDeCadaQuien.js`); lo que se hizo en varios días, `src/loTrabajado.js`
 
 ### Pagos al personal, préstamos, prestaciones, bajas, salarios y cuenta de los socios → `docs/reglas/pagos.md`
 - `src/pagos.js` en pantalla: «Pagos al personal», la página `nomina`): lo qu…
@@ -179,6 +179,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - LA CIFRA DEL INICIO DICE DE CUÁNDO ES; «esta semana» y «7 días» son los mismos días en todas las pantallas (`src/periodos.js`)
 - De la raya se enseña el NOMBRE de la actividad, no su clave
 - `src/cicloAgricola.js`: EL AJO POR CICLO .
+- UN CULTIVO, UN SOLO NOMBRE (`nombreParejo`): «Tomate rojo» del catálogo se lee Jitomate en todas las pantallas; lo guardado no cambia
 - `src/ciclosDelRancho.js`: TODO SEPARADO POR CICLO .
 - `src/reportesPdf.js` + `<HojaPdf>`/`<BotonPdf>` (piezas.jsx): LOS REPORTES EN PDF CON EL FORMATO DE AGROSELECTOS .
 - Un abono a un crédito no se borra

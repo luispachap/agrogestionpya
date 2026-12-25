@@ -118,10 +118,3 @@ test("en_que_se_trabajo_la_ultima_vez_sale_de_la_tabla_de_lo_tecleado_o_de_la_ra
   assert.deepEqual([u.fecha, u.trabajos.map(t => [t.parcela, t.actividad, t.personas])], ["2026-12-22", [["UNO", "Deshierbe", 1]]], "lo propuesto para mañana todavía no pasó"); assert.equal(loUltimoDelCampo({ parcelas, hoy: "2026-12-23" }), null);
   assert.equal(loUltimoDelCampo({ ...base, actividades: [{ ...raya, registradoPor: { tipo: "almacen" } }] }), null, "un consumo del almacén no es gente trabajando");
 });
-
-// 25 dic: el Resumen semanal decía «Pago sin días escritos: 21 veces» y «Vacaciones: 3 veces» en lo que se trabajó, y las contaba como actividades.
-import { trabajadoEntre } from "./hoy.js";
-test("en_lo_trabajado_de_la_semana_no_cuentan_los_pagos_sin_dias_ni_las_ausencias_ni_lo_que_solo_salio_del_almacen", () => {
-  const a = (tipo, fecha, mas = {}) => ({ id: `${tipo}${fecha}`, tipo, fecha, costoMO: 100, costoTotal: 100, ...mas }), r = trabajadoEntre([a("Riego", "2026-12-15"), a("Riego", "2026-12-16", { _deRaya: {} }), a("Moler", "2026-12-16", { _deRaya: { sinDias: true, dicho: { id: "x" } } }), a("Pago sin días escritos", "2026-12-19", { _deRaya: { sinDias: true } }), a("Vacaciones", "2026-12-17", { _deRaya: { ausencia: "Vacaciones" } }), a("Riego", "2026-12-25")], "2026-12-14", "2026-12-20");
-  assert.deepEqual(r, { cuantas: 3, porTipo: [["Riego", 2], ["Moler", 1]], sinDias: { cuantos: 1, monto: 100 } }); assert.deepEqual(trabajadoEntre([], "2026-12-14", "2026-12-20"), { cuantas: 0, porTipo: [], sinDias: { cuantos: 0, monto: 0 } });
-});

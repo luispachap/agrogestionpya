@@ -1,10 +1,10 @@
 // La pantalla «ResumenSemanal» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { cosechadoEntre } from "../porCiclo.js";
-import { trabajadoEntre } from "../hoy.js";
+import { loTrabajado } from "../loTrabajado.js";
 import { useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, sumarDinero, delRancho, estaCritico, periodoCorto, Alza, fechaDicha } from "../calculos";
+import { fmt, sumarDinero, delRancho, estaCritico, periodoCorto, Alza, fechaDicha, diasConNombre } from "../calculos";
 import { periodosDelInicio } from "../periodos.js";
 import { fueraDeLosCiclos } from "../cuentas.js";
 import { costoDe, ingresosDe, vendidoDe, gastadoDe, dineroDe, today, GraficaBarras, useCiclosDelRancho } from "../piezas.jsx";
@@ -52,7 +52,8 @@ function ResumenSemanal({ incrustado, data, onClose }) {
   // Las actividades que de verdad cuentan (con la mano de obra del checador, las cuadrillas y el almacén) y la cuenta del
   // cierre de mes (`costoDe`): antes se sumaban las compras para el almacén como gasto y otra vez al usarse.
   // También el trabajo de El día y del checador (antes se quitaba de esta lista y la semana salía sin trabajo, 23 dic).
-  const trabajado = trabajadoEntre(data.actividadesContables || data.actividades, desde, hasta);
+  // Es la misma cuenta que contesta el asistente («¿qué se hizo esta semana?»): en días y personas, no en renglones (25 dic: «Encostalar 9 veces»).
+  const trabajado = useMemo(() => loTrabajado(data, { desde, hasta, hoy: hoyStr }), [data, desde, hasta, hoyStr]);
   const semana = useMemo(() => costoDe(data, { desde, hasta }), [data, desde, hasta]);
   const ingSem = delRancho(vendidoDe(data)).filter(g => enSemana(g.fecha));
   const ingresosSemana = ingresosDe(data, desde, hasta);
@@ -67,9 +68,6 @@ function ResumenSemanal({ incrustado, data, onClose }) {
   const comprasPend = (data.compras || []).filter(c => c.estado === "pendiente").length;
   const stockBajo = (data.inventario || []).filter(estaCritico).length;
   const tareasPend = (data.tareas || []).filter(t => t.estado === "pendiente").length;
-
-  // Actividad por tipo
-  const tiposOrden = trabajado.porTipo;
 
   return (
     <div>
@@ -91,7 +89,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
           </div>
         </div>
         <div className="stat-row">
-          <div className="stat-card"><div className="stat-label">Actividades</div><div className="stat-val" style={{ fontSize: 20 }}>{trabajado.cuantas}</div></div>
+          <div className="stat-card"><div className="stat-label">Días con trabajo</div><div className="stat-val" style={{ fontSize: 20 }}>{trabajado.dias}</div>{trabajado.gente > 0 && <div className="stat-sub">{trabajado.gente > 1 ? `hasta ${trabajado.gente} personas en un día` : "1 persona"}</div>}</div>
           <div className="stat-card"><div className="stat-label">Cosechado</div><div className="stat-val" style={{ fontSize: 16 }}>{cosecha.dice}</div>{cosecha.de && <div className="stat-sub">{cosecha.de}</div>}</div>
         </div>
 
@@ -107,13 +105,14 @@ function ResumenSemanal({ incrustado, data, onClose }) {
 
         <div className="card">
           <div className="card-title">Trabajo realizado {cual === "semana" ? "esta semana" : "la semana pasada"}</div>
-          {tiposOrden.length === 0 && <div className="text-muted text-sm">Sin actividades registradas {cual === "semana" ? "esta semana" : "la semana pasada"}</div>}
-          {tiposOrden.map(([tipo, n]) => (
-            <div key={tipo} className="flex-b" style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
-              <span className="text-sm">{tipo}</span>
-              <span className="text-sm font-bold">{n} {n === 1 ? "vez" : "veces"}</span>
+          {trabajado.lista.length === 0 && <div className="text-muted text-sm">Sin actividades registradas {cual === "semana" ? "esta semana" : "la semana pasada"}</div>}
+          {trabajado.lista.map(x => (
+            <div key={`${x.tipo}|${x.donde}`} className="flex-b" style={{ padding: "6px 0", borderBottom: "1px solid var(--border)", gap: 10 }}>
+              <span className="text-sm" style={{ minWidth: 0 }}>{x.tipo}<div className="text-xs text-muted">{x.donde === "Sin parcela" ? "sin decir en qué parcela" : x.donde}{x.sinHoras ? " · todavía sin sus horas" : ""}</div></span>
+              <span className="text-sm" style={{ textAlign: "right", flexShrink: 0 }}>{x.dias ? <><b>{x.dias} {x.dias === 1 ? "día" : "días"}</b><div className="text-xs text-muted">{x.mas > 1 ? `${x.dias > 1 ? "hasta " : ""}${x.mas} personas` : "1 persona"}</div></> : <span className="text-xs text-muted">sin decir qué días</span>}</span>
             </div>
           ))}
+          {trabajado.sinHoras.length > 0 && <div className="text-xs" style={{ marginTop: 6, color: "var(--gold)" }}>El {diasConNombre(trabajado.sinHoras)} hay gente en la tabla sin entrada ni salida: su costo todavía no está en el balance.</div>}
           {trabajado.sinDias.cuantos > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Aparte, en la raya {trabajado.sinDias.cuantos === 1 ? "hay un pago" : `hay ${trabajado.sinDias.cuantos} pagos`} por {fmt(trabajado.sinDias.monto)} que no {trabajado.sinDias.cuantos === 1 ? "dice" : "dicen"} de qué días ni qué se hizo.</div>}
         </div>
 
