@@ -872,9 +872,9 @@ function ListaFirmada({ data, add, session, desde, hasta }) {
   );
 }
 
-// `irA`: con qué pestaña abrir ({ tab, abrir }), cuando se llega desde un aviso del inicio.
+// `irA`: con qué pestaña abrir ({ tab, abrir }) y en qué semana (`semana`: su lunes), cuando se llega desde un aviso del inicio.
 function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = null }) {
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useState(() => (irA?.semana ? Math.min(0, Math.round((Date.parse(irA.semana) - Date.parse(rangoSemanaNomina(0).ini)) / 604800000)) : 0));
   const [tab, setTab] = useState(irA?.tab || "planta");
   const [pagoA, setPagoA] = useState(null);       // renglón al que se le registra un pago
   const [recibo, setRecibo] = useState(null);     // lo que se le pasa a <ReciboInterno>

@@ -68,7 +68,7 @@ with sync_playwright() as p:
     # ══ Horas adicionales, con datos que de verdad las generan ══
     ir(pg, "nomina"); tab(pg, "Horas adicionales")
     ha = tarjeta(pg, "ANA DE PRUEBA").inner_text()
-    caso("una jornada de 10 horas deja 2 horas adicionales registradas, sin tratar", "2 h 00 min" in ha and "Sin tratar" in ha and "1 día(s)" in ha, plano(ha)[:160])
+    caso("una jornada de 10 horas deja 2 horas adicionales registradas, sin tratar", "2 h 00 min" in ha and "Sin tratar" in ha and "1 día" in ha and "día(s)" not in ha, plano(ha)[:160])
     tab(pg, "Planta")
     caso("y registrarlas no cambió el pago: su día sigue siendo $365", "$365" in tarjeta(pg, "ANA DE PRUEBA").inner_text())
 

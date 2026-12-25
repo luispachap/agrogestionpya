@@ -11,7 +11,7 @@
 //  No guarda nada y no registra ningún pago: se calcula de lo registrado.
 // ════════════════════════════════════════════════════════════════════════
 import { quienesChecan } from "./inicial.js";
-import { sumarDinero, sumarDias, vivos, sueldoVigente } from "./calculos.js";
+import { sumarDinero, sumarDias, vivos, sueldoVigente, periodoCorto } from "./calculos.js";
 import { manoDeObra, ajusteVigente } from "./cuadrillas.js";
 import { pintadosSinMarcas } from "./cortes.js";
 import { costoDeCuadrillas } from "./eventuales.js";
@@ -19,7 +19,8 @@ import { cuentasDeSocios } from "./cuentaSocios.js";
 import { pagadoConLaRaya } from "./dineroMovido.js";
 import { llaveDeNombre } from "./costoRaya.js";
 import { estadoDeSemana } from "./cierres.js";
-import { semanaDe, modoDeSemana, ausenciasDe, diasSinNadie, pagosA, abonosDeSemana, saldoDe, cuentasDeCuadrillas, necesidadDeLaSemana } from "./pagos.js";
+import { vigentes } from "./eventos.js";
+import { T_PAGO, T_ABONO, semanaDe, modoDeSemana, ausenciasDe, diasSinNadie, pagosA, abonosDeSemana, saldoDe, cuentasDeCuadrillas, necesidadDeLaSemana } from "./pagos.js";
 
 const YA_SE_SABE = new Set(["trabajo", "calendario", "ausencia_pagada", "ausencia_sin_pago"]);
 // El personal con sueldo: de planta y encargados.
@@ -30,14 +31,15 @@ export const personalDeLaSemana = (data) => [...(data.trabajadores || []).map(t 
 //   (`de(p).restoDeLaHoja`: lo que la hoja de Excel le pagó sin decir de qué días; `quizaEnLaHoja`: un pago de la hoja a alguien que se llama igual y nadie ha ligado)
 //   sinMarcas   día → quienes están pintados en la tabla y no tienen entrada ni salida: ese día todavía no les cuenta
 export function semanaDePago(data, { desde, hasta, hoy, ahora }) {
-  const eventos = data.eventos || [], actividades = data.actividadesContables || data.actividades || [], prestamosVivos = vivos(data.prestamos);
+  // Sólo lo de esa semana, y los pagos y abonos, apartados una vez: con un año de rayas, buscarlos en todo por cada persona tardaba más que la cuenta.
+  const eventos = data.eventos || [], delDinero = vigentes(eventos).filter(e => e.tipo === T_PAGO || e.tipo === T_ABONO), actividades = (data.actividadesContables || data.actividades || []).filter(a => a.fecha >= desde && a.fecha <= hasta), prestamosVivos = vivos(data.prestamos);
   const mo = manoDeObra(eventos, quienesChecan(data), { desde, hasta, hoy, ahora }), ausencias = ausenciasDe(eventos, { desde, hasta }), raya = pagadoConLaRaya(data, { desde, hasta });
   const nadie = new Set(diasSinNadie({ personas: data.trabajadores, eventos, actividades: data.actividades, asistencia: data.asistencia, desde, hasta, hoy }).filter(f => !raya.fechas.has(f)));
   const sinMarcas = new Map(), gente = (data.trabajadores || []).filter(t => t && t.activo !== false && !t._porBaja);
   for (let f = desde; f <= hasta && f <= hoy; f = sumarDias(f, 1)) { const ids = pintadosSinMarcas(eventos, { fecha: f, personas: gente, hoy, ahora, actividades: data.actividades }); if (ids.length) sinMarcas.set(f, new Set(ids)); }
   const de = (p) => {
     // actividadesContables trae el costoMO ya repartido por día (la misma lógica de los reportes): 3 actividades en un día = UN sueldo, no tres.
-    const acts = actividades.filter(a => a.registradoPor?.id === p.id && a.fecha >= desde && a.fecha <= hasta);
+    const acts = actividades.filter(a => a.registradoPor?.id === p.id);
     // UNA sola cuenta de lo que corresponde: día por día, del checador, de lo tecleado antes, o de una ausencia que se paga.
     // `deLaHoja`: los días que sólo trae la hoja de Excel, se le haya pagado con ella o en la app (si se hicieron las dos cosas, el dinero es uno).
     const enRaya = raya.por.get(p.id) || null, deLaHoja = enRaya || raya.pagadosEnLaApp.get(p.id) || null, enSuRaya = new Set((deLaHoja?.trabajos || []).filter(x => !x.sinDias).map(x => x.fecha)), restoDeLaHoja = sumarDinero((deLaHoja?.trabajos || []).filter(x => x.sinDias).map(x => x.monto));
@@ -50,15 +52,35 @@ export function semanaDePago(data, { desde, hasta, hoy, ahora }) {
     const retPct = parseFloat(p.retencion_pct) || 0, retencion = Math.round(corresponde * retPct / 100 * 100) / 100;
     const a = { tipo: p._tipo === "encargado" ? "encargado" : "trabajador", id: p.id, nombre: p.nombre };
     // Si esa semana ya se le pagó con la raya de Excel, eso ES su pago: antes la semana salía entera por pagar (24 dic).
-    const pagos = [...pagosA(eventos, a, { desde, hasta }), ...(enRaya?.pagos || [])];
+    const pagos = [...pagosA(delDinero, a, { desde, hasta }), ...(enRaya?.pagos || [])];
     // El abono vive en el préstamo con su semana: da igual si el pago se registró antes o después. El que traía la raya y nadie registró
     // en Préstamos tampoco se le entregó.
-    const abonos = abonosDeSemana(eventos, prestamosVivos, p.id, desde, hasta), enPrestamos = abonos.length ? sumarDinero(abonos.map(x => x.monto)) : sumarDinero(pagos.map(x => x.datos.descuento || 0));
+    const abonos = abonosDeSemana(delDinero, prestamosVivos, p.id, desde, hasta), enPrestamos = abonos.length ? sumarDinero(abonos.map(x => x.monto)) : sumarDinero(pagos.map(x => x.datos.descuento || 0));
     const yaDescontado = sumarDinero(enPrestamos, Math.max(0, sumarDinero(deLaHoja?.abono || 0, -enPrestamos)));
     const faltanMarcas = sem.sinRegistro.filter(f => sinMarcas.get(f)?.has(p.id)), sinExplicar = sem.sinRegistro.filter(f => !nadie.has(f) && !faltanMarcas.includes(f));
     return { p, a, acts, mo: corresponde, dias, sem, enSuRaya, sinExplicar, faltanMarcas, pagos, enRaya, deLaHoja, restoDeLaHoja, quizaEnLaHoja: deLaHoja ? null : raya.sinLigar.find(x => llaveDeNombre(x.nombre) === llaveDeNombre(p.nombre)) || null, retPct, retencion, yaDescontado, saldo: saldoDe({ corresponde, descuentos: sumarDinero(retencion, yaDescontado), pagos }) };
   };
   return { desde, hasta, hoy, mo, ausencias, raya, nadie, sinMarcas, de };
+}
+
+// Lo de las cuadrillas y los temporales de esa semana.
+function lasCuadrillas(data, { desde, hasta, raya }) {
+  const eventos = data.eventos || [], S = (l) => sumarDinero(l);
+  const cq = cuentasDeCuadrillas(costoDeCuadrillas(eventos, { desde, hasta, criterioFlete: ajusteVigente(eventos, "criterio_flete").valor }).partes, { desde, hasta }).map(c => saldoDe({ corresponde: c.corresponde, pagos: pagosA(eventos, c.a, { desde, hasta }) }));
+  return { corresponde: S(cq.map(c => c.corresponde)), entregado: sumarDinero(S(cq.map(c => c.entregado)), raya.cuadrillas), falta: Math.max(0, sumarDinero(S(cq.map(c => Math.max(0, c.pendiente))), -raya.cuadrillas)) };
+}
+
+// LO QUE SE QUEDÓ SIN PAGAR DE SEMANAS ANTERIORES, la más nueva primero: de lo registrado, sin agregarle días a nadie. Al llegar el lunes nadie lo decía:
+// el inicio, ¿Alcanza? y el asistente sólo leen la semana que corre (25 dic). La que se pagó con la raya de Excel no sale: ésa ya se pagó.
+export function semanasSinPagar(data, { hoy, ahora, semanas = 4 } = {}) {
+  const lunes = sumarDias(hoy, -((new Date(`${hoy}T12:00:00Z`).getUTCDay() + 6) % 7)), sale = [];
+  for (let k = 1; k <= semanas; k++) {
+    const desde = sumarDias(lunes, -7 * k), hasta = sumarDias(desde, 6), s = semanaDePago(data, { desde, hasta, hoy, ahora });
+    const debe = personalDeLaSemana(data).filter(Boolean).map(p => s.de(p)).filter(c => c.saldo.pendiente > 1), cuadrillas = lasCuadrillas(data, s).falta;
+    const falta = Math.max(0, sumarDinero(sumarDinero(debe.map(c => c.saldo.pendiente)), -s.raya.sinDecir));
+    if (falta > 1 || cuadrillas > 1) sale.push({ desde, hasta, falta: falta > 1 ? falta : 0, cuantas: falta > 1 ? debe.filter(c => !(c.quizaEnLaHoja?.ganado >= c.saldo.pendiente)).length : 0, cuadrillas });
+  }
+  return sale;
 }
 
 // LO QUE FALTA PAGARLE AL PERSONAL DE ESA SEMANA: lo registrado que no se le ha entregado, más el sueldo de los días que todavía no se registran
@@ -86,8 +108,7 @@ export function loQueFaltaDeLaSemana(data, { desde, hasta, hoy, ahora }) {
   }).filter(c => c.total > 0 || c.pagado > 0);
   const suma = (k, clase) => S(personas.filter(x => !clase || x.clase === clase).map(x => x[k]));
   // Las cuadrillas y los temporales: lo registrado de esta semana y lo que se le ha entregado a su responsable (o lo que trajo la raya).
-  const cq = cuentasDeCuadrillas(costoDeCuadrillas(data.eventos || [], { desde, hasta, criterioFlete: ajusteVigente(data.eventos || [], "criterio_flete").valor }).partes, { desde, hasta }).map(c => saldoDe({ corresponde: c.corresponde, pagos: pagosA(data.eventos || [], c.a, { desde, hasta }) }));
-  const cuadrillas = { corresponde: S(cq.map(c => c.corresponde)), entregado: sumarDinero(S(cq.map(c => c.entregado)), s.raya.cuadrillas), falta: Math.max(0, sumarDinero(S(cq.map(c => Math.max(0, c.pendiente))), -s.raya.cuadrillas)) };
+  const cuadrillas = lasCuadrillas(data, s);
   // Lo pagado en la hoja a quien nadie ha dicho quién es tapa lo que falte de los demás; lo que pase de eso también es de la semana.
   const { sinDecir, abonoSinDecir } = s.raya, porCobrar = suma("sinTapar");
   return { desde, hasta, personas, sinEstimar: n.sinEstimar, trabajadores: suma("total", "trabajador"), encargados: suma("total", "encargado"), total: sumarDinero(suma("total"), Math.max(0, sumarDinero(sinDecir, -porCobrar))), pagado: sumarDinero(suma("pagado"), sinDecir, -abonoSinDecir), enLaRaya: sumarDinero(s.raya.total, -s.raya.cuadrillas),
@@ -98,6 +119,7 @@ export function loQueFaltaDeLaSemana(data, { desde, hasta, hoy, ahora }) {
 // que alcanzaba con un finiquito o un préstamo ya autorizado por entregar). El aguinaldo va por su lado (`aguinaldoEn`), y las vacaciones se pagan en su semana.
 export function loDemasPorEntregar(data, hoy) {
   const l = [], S = (xs) => sumarDinero(xs.map(x => Math.max(0, Number(x) || 0))), pon = (de, concepto, monto) => { if (monto > 0.004) l.push({ de, concepto, monto }); }, cuentas = data.prestaciones?.cuentas || [];
+  for (const s of semanasSinPagar(data, { hoy, ahora: new Date().toISOString() })) pon("semanas", `Semana ${periodoCorto(s.desde, s.hasta)}, sin pagar`, sumarDinero(s.falta, s.cuadrillas));
   pon("prestamos", "Préstamos autorizados por entregar", S(vivos(data.prestamos).filter(p => p._deEventos).map(p => p.porEntregar)));
   pon("bonos", "Bonos por pagar", S((data.bonos || []).map(b => b.pendiente)));
   // La prima vacacional que ya se dijo cuánto es, menos lo que se le ha pagado de ese año. Con una baja, va dentro de su finiquito.

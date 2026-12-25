@@ -12,7 +12,8 @@ import {
 import { paraEmpezar } from "../arranque.js";
 import { useMemo, useState, useContext, useEffect } from "react";
 import { elTrabajoDeHoy, diasDeLaRaya, hoyEnElRancho, decirDeLaGenteEnUna } from "../hoy.js";
-import { diaConNombre, ordenarAvisos, sumarDias } from "../calculos.js";
+import { diaConNombre, ordenarAvisos, sumarDias, cuantos } from "../calculos.js";
+import { semanasSinPagar } from "../semanaDePago.js";
 import { catalogoDeClaves } from "../claves.js";
 import { lugarDeActividad } from "../acomodoRaya.js";
 import { loHecho } from "../porPersona.js";
@@ -105,7 +106,8 @@ function useTrabajoDeHoy(data) {
 }
 // Si la tarjeta tiene algo que pedir (hoy sin registrar, días atrasados o gente sin entrada ni salida).
 const faltaAlgoDeHoy = (t) => !!t && (t.hoySinNada || t.conAlgoHoy === 0 || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 || t.atrasados.length > 0 || t.atrasadosDeAntes.length > 0 || t.sinMarcasAntes.length > 0 || t.sinSalidaAntes.length > 0);
-function ElTrabajoDeHoy({ t, onIr, conPagos = true }) {
+// `sinPagar`: lo que se quedó sin pagar de semanas anteriores (semanasSinPagar): al empezar otra semana, nadie lo decía.
+function ElTrabajoDeHoy({ t, onIr, conPagos = true, sinPagar = [] }) {
   const tarjeta = useTarjetaDelInicio("hoy");
   const hoy = today();
   if (!t) return null;
@@ -129,6 +131,10 @@ function ElTrabajoDeHoy({ t, onIr, conPagos = true }) {
         <div className="text-xs text-muted" style={{ marginBottom: 6 }}>La semana pasada nadie tiene nada registrado {t.atrasadosDeAntes.length === 1 ? "este día" : "estos días"}. Si se trabajó, todavía se puede registrar:</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{t.atrasadosDeAntes.map(f => <button key={f} className="btn btn-outline btn-sm" aria-label={`Registrar el ${diaConNombre(f)} de la semana pasada`} onClick={() => abrir(f)}>{diaConNombre(f)}</button>)}</div>
       </div>}
+      {sinPagar.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Semanas sin pagar">
+        {sinPagar.map(x => <div key={x.desde} className="flex-b" style={{ gap: 8, marginTop: 4 }}><span className="text-xs">De la semana {periodoCorto(x.desde, x.hasta)} falta pagar {fmt(sumarDinero(x.falta, x.cuadrillas))}{x.cuantas > 0 ? ` a ${cuantos(x.cuantas, "persona", "personas")}` : ""}{x.cuadrillas > 0 ? (x.cuantas > 0 ? " y lo de las cuadrillas" : " a las cuadrillas") : ""}, de lo registrado. Si ya se pagó, regístralo ahí o sube la raya de Excel de esa semana.</span>
+          <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Abrir los pagos de la semana ${periodoCorto(x.desde, x.hasta)}`} onClick={() => onIr("nomina", { semana: x.desde })}>Abrir</button></div>)}
+      </div>}
       {t.sinMarcasAntes.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días con gente pintada y sin entrada ni salida">
         {t.sinMarcasAntes.map(x => <div key={x.fecha} className="flex-b" style={{ gap: 8, marginTop: 4 }}><span className="text-xs">El {diaConNombre(x.fecha)}: {x.cuantos === 1 ? "1 persona pintada" : `${x.cuantos} personas pintadas`} sin entrada ni salida. Ese día todavía no {x.cuantos === 1 ? "le" : "les"} cuenta.</span>
           <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Abrir la tabla del ${diaConNombre(x.fecha)}`} onClick={() => abrir(x.fecha)}>Abrir</button></div>)}
@@ -146,7 +152,8 @@ function ElTrabajoDeHoy({ t, onIr, conPagos = true }) {
 // LAS ÚLTIMAS ACTIVIDADES, una sola lista para todos los inicios (23 dic: el encargado leía «Sin actividades aún» con toda la raya y la
 // tabla del día adentro, porque la suya sólo miraba lo tecleado a mano). Lo que costó sólo sale donde hay a dónde ir a verlo.
 function UltimasActividades({ data, onVerTodo }) {
-  const hoy = today(), ultimas = useMemo(() => loHecho({ actividades: data.actividadesContables || data.actividades, eventos: data.eventos || [], hoy, catalogo: catalogoDeClaves(data.eventos || []) }), [data.actividadesContables, data.actividades, data.eventos, hoy]);
+  // Lo de HOY que todavía no tiene horas ya lo dice «El trabajo de hoy», arriba: aquí, de ayer para atrás.
+  const ayer = sumarDias(today(), -1), ultimas = useMemo(() => loHecho({ actividades: data.actividadesContables || data.actividades, eventos: data.eventos || [], hasta: ayer, catalogo: catalogoDeClaves(data.eventos || []) }), [data.actividadesContables, data.actividades, data.eventos, ayer]);
   return (
     <div className="card">
       <div className="flex-b mb-2"><span className="card-title" style={{ marginBottom: 0 }}>Últimas actividades</span>{onVerTodo && <button className="btn-ghost btn-sm" onClick={onVerTodo}>Ver todo ›</button>}</div>
@@ -168,7 +175,8 @@ function UltimasActividades({ data, onVerTodo }) {
 export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, online, add, upd, session }) {
   const menu = useContext(MenuCtx);
   const [verAvisos, setVerAvisos] = useState(false);
-  const trabajoDeHoy = useTrabajoDeHoy(data);
+  const trabajoDeHoy = useTrabajoDeHoy(data), hoyDia = today();
+  const sinPagar = useMemo(() => semanasSinPagar(data, { hoy: hoyDia, ahora: new Date().toISOString() }), [data, hoyDia]);
   // La misma cuenta que enseña Finanzas (`resultadoDe`): antes cada pantalla sumaba por su lado y no coincidían.
   // De cuándo es la cifra (Luis, 12 dic): un botón por periodo; lo escogido se recuerda en este aparato. «Todo» es lo de siempre.
   const [periodoId, setPeriodoId] = useState(() => { try { return localStorage.getItem(LLAVES.periodoInicio) || PERIODO_DE_FABRICA; } catch { return PERIODO_DE_FABRICA; } });
@@ -201,7 +209,7 @@ export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, onlin
         {alertas.length > 2 && <button className="acc-link" style={{ padding: "4px 0 10px", minHeight: 40 }} aria-expanded={verAvisos} onClick={() => setVerAvisos(v => !v)}>{verAvisos ? "Ver sólo los dos primeros avisos" : `Ver ${alertas.length - 2} aviso${alertas.length - 2 === 1 ? "" : "s"} más`}</button>}
         <ParaEmpezar data={data} onIr={onIr || onNav} />
         {add && upd && session && <FestivosDelInicio data={data} add={add} upd={upd} session={session} />}
-        <ElTrabajoDeHoy t={trabajoDeHoy} onIr={onIr || onNav} />
+        <ElTrabajoDeHoy t={trabajoDeHoy} onIr={onIr || onNav} sinPagar={sinPagar} />
         {/* Mientras «Para empezar» esté a la vista, o falte algo del trabajo de hoy, las preguntas abren plegadas en un renglón: lo primero es lo de hoy. */}
         {add && upd && session && <TePregunta data={data} add={add} upd={upd} session={session} onIr={onIr}
           plegadaDeEntrada={(() => { const g = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades });

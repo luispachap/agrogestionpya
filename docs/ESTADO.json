@@ -3555,6 +3555,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Una sola lista para las dos pantallas, con quiénes; lo que no tiene horas se dice."
+  },
+  {
+   "n": 302,
+   "modulo": "Pagos al personal",
+   "que": "Al empezar otra semana, lo que se quedó sin pagar de la anterior no se decía en ningún lado: el inicio, ¿Alcanza?, el inicio de Finanzas y el asistente sólo contaban la semana que corre",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El inicio lo dice con su botón, y se cuenta en ¿Alcanza? y en lo que falta pagar. La semana pagada con la raya de Excel no sale."
   }
  ],
  "no_se_pudo": [

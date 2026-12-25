@@ -111,7 +111,7 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
   const hecho = useMemo(() => {
     const suNombre = quienLoHizo(data), quien = (a) => suNombre(a) || (a.registradoPor ? nombreEjecutorAct(data, a.registradoPor) : ""), fichas = new Map([...(data.trabajadores || []), ...(data.encargados || [])].map(t => [t.id, t.nombre]));
     const porAprobar = (data.actividades || []).filter(a => a.estado === "pendiente_aprobacion").map(a => ({ ...a, porAprobar: true, personas: 1, quienes: [quien(a)].filter(Boolean) }));
-    return [...porAprobar, ...loHecho({ actividades: data.actividadesContables || [], eventos: data.eventos || [], hoy, catalogo: catalogoDeClaves(data.eventos || []), cuantas: Infinity, quien, nombre: (id) => fichas.get(id) || "" })].sort((a, b) => b.fecha.localeCompare(a.fecha));
+    return [...porAprobar, ...loHecho({ actividades: data.actividadesContables || [], eventos: data.eventos || [], hasta: hoy, catalogo: catalogoDeClaves(data.eventos || []), cuantas: Infinity, quien, nombre: (id) => fichas.get(id) || "" })].sort((a, b) => b.fecha.localeCompare(a.fecha));
   }, [data, hoy]);
   const FC0 = { nombre: "", responsable: "", miembros: 1, flete_dia: 0, pin: "" };
   const [cuadForm, setCuadForm] = useState(FC0);

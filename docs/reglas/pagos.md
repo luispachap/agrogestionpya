@@ -276,3 +276,9 @@ cuenta, la misma lista que el flujo (`entregasDeLaRaya`), y no se resta dos vece
 - **Una raya a caballo entre dos semanas es de una sola**: la de su día de en medio.
 - **El aguinaldo como un renglón de la raya («PAGO DE AGUINALDO»)** no es costo otra vez para quien lo fue generando (`aguinaldoGenerado`): su cuenta lo da
   por pagado. El de quien no tiene cuenta, o el de un año que la app no llevó (en enero se paga el del año pasado), sí es costo ese día.
+
+**LO QUE SE QUEDÓ SIN PAGAR DE UNA SEMANA ANTERIOR NO SE OLVIDA (25 dic; `semanasSinPagar`, `src/semanaDePago.js`).** Al llegar el lunes, el
+inicio, ¿Alcanza?, el inicio de Finanzas y el asistente sólo leían la semana que corre: si alguien no cobró el sábado, o se pagó por
+fuera y nadie lo registró, ya no salía en ningún lado. Ahora «El trabajo de hoy» lo dice con su semana, cuánto y a cuántos, y su botón
+abre Pagos EN esa semana (`irA.semana`); y se cuenta en `loDemasPorEntregar`. Es sólo lo registrado: no se le agregan días a nadie. Se
+miran cuatro semanas para atrás, y la que se pagó con la raya de Excel no sale. Sólo dice y lleva: no registra ningún pago.

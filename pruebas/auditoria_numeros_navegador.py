@@ -126,9 +126,9 @@ with sync_playwright() as p:
 
     # ── 6 · Mano de obra: lo tecleado también es mano de obra ──
     ir(A, "mano-obra"); A.locator(".tab-pill", has_text="Esta semana").click(); A.wait_for_timeout(400); tx = cuerpo(A)
-    caso("Mano de obra, esta semana: $400 (antes decía $0 porque nadie checa)", "lo que se ganó el personal en el periodo | $400" in tx.lower() and "capturado como actividad $400" in tx, tx[:700])
+    caso("Mano de obra, esta semana: $400 (antes decía $0 porque nadie checa)", "lo que se ganó el personal por su trabajo | $400" in tx.lower() and "capturado como actividad $400" in tx, tx[:700])
     A.locator(".tab-pill", has_text="Otras fechas").click(); A.wait_for_timeout(300); A.get_by_label("Desde").fill("2026-11-01"); A.wait_for_timeout(500); tx = cuerpo(A); foto(A, "06-mano-de-obra")
-    caso("del 1 al 19 de noviembre: $1,600 de mano de obra (cuatro días), todo cargado a parcelas", "lo que se ganó el personal en el periodo | $1,600" in tx.lower() and "cargado a parcelas | $1,600" in tx.lower(), tx[:900])
+    caso("del 1 al 19 de noviembre: $1,600 de mano de obra (cuatro días), todo cargado a parcelas", "lo que se ganó el personal por su trabajo | $1,600" in tx.lower() and "cargado a parcelas | $1,600" in tx.lower(), tx[:900])
     caso("y cada día capturado se ve con su actividad, su parcela y quién lo trabajó", "Fertilización · PARCELA DOS | 10 nov 2026 · ANA INVENTADA" in tx and "Capturado como actividad" in tx, tx[:2000])
 
     # ── 7 · El panel del dueño ve lo mismo ──
@@ -140,7 +140,7 @@ with sync_playwright() as p:
 
     # ── 7b · Semana: lo que se va a necesitar para pagar ──
     ir(A, "proyeccion"); tx = cuerpo(A); foto(A, "08-semana")
-    caso("Semana: la semana de pago en curso, cada quien por los días que le toca venir ($400 × 6), total $4,800", "Pago al personal de la semana del 16 al 22 nov 2026" in tx and "$400/día × 6 día(s)" in tx and "$4,800" in tx, tx[:900])
+    caso("Semana: la semana de pago en curso, cada quien por los días que le toca venir ($400 × 6), total $4,800", "Pago al personal de la semana del 16 al 22 nov 2026" in tx and "6 días a $400" in tx and "1 día registrado: $400 · faltan 5 días a $400" in tx and "$4,800" in tx, tx[:900])
     caso("dice que es una estimación y que lo que corresponde sale de lo registrado", "estimación para planear el dinero" in tx and "Pagos al personal" in tx, tx[:900])
 
     # ── 8 · ContPAQi: las pólizas cuadran y el centro de costos es el cultivo del ciclo de ese día ──

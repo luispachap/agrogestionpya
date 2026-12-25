@@ -5,7 +5,7 @@ import { normalizeData } from "./normalizar.js";
 import { nuevoEvento } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
 import { registrarAusencia } from "./pagos.js";
-import { semanaDePago, loQueFaltaDeLaSemana, loDemasPorEntregar } from "./semanaDePago.js";
+import { semanaDePago, loQueFaltaDeLaSemana, loDemasPorEntregar, semanasSinPagar } from "./semanaDePago.js";
 import { loQueHayQuePagar } from "./vigilancia.js";
 import { registrarCuadrilla } from "./eventuales.js";
 
@@ -114,4 +114,19 @@ test("lo_que_ya_se_le_debe_entregar_a_alguien_cuenta_para_saber_si_alcanza", () 
   const prima = ev("prestacion_determinada", hoy, { personaId: "t1", nombre: "Persona Uno", concepto: "prima", periodo: "s3", monto: 900, autorizo: "A" }); assert.deepEqual(de([prima], conCuenta), [["prima", 900]]); assert.deepEqual(de([prima, ev("pago_prestacion", hoy, { personaId: "t1", concepto: "prima", periodo: "s3", monto: 900, medio: "efectivo" })], conCuenta), []);
   // Y sale en la lista con su nombre.
   const l = loQueHayQuePagar({ raya: { falta: 0 }, demas: loDemasPorEntregar(armar({ eventos: [sol, aut, bono] }), hoy) }); assert.deepEqual(l.map(x => [x.concepto, x.monto]).slice(1, 3), [["Préstamos autorizados por entregar", "1500"], ["Bonos por pagar", "800"]]);
+});
+
+// 25 dic: al llegar el lunes, lo que se quedó sin pagar de la semana anterior no se decía en ningún lado: el inicio, ¿Alcanza? y el asistente sólo leían la que corre.
+test("lo_que_quedo_sin_pagar_de_una_semana_anterior_no_se_olvida_al_llegar_el_lunes", () => {
+  const actividades = [...trabajo("t1", DIAS), ...trabajo("t2", DIAS.slice(0, 5))], quedo = (d, hoy = "2026-11-23") => semanasSinPagar(d, { hoy, ahora: `${hoy}T15:00:00Z` }).map(s => [s.desde, s.hasta, s.falta, s.cuantas, s.cuadrillas]);
+  assert.deepEqual(quedo(armar({ actividades })), [["2026-11-16", "2026-11-22", 5000, 2, 0]], "lo registrado: no se le agregan días a nadie, ni a quien no tiene nada");
+  assert.deepEqual(quedo(armar({ actividades }), "2026-11-22"), [], "el domingo sigue siendo esa semana"); assert.deepEqual(quedo(armar({ actividades }), "2026-12-14").length, 1, "tres semanas después sigue debiéndose"); assert.deepEqual(quedo(armar()), []);
+  assert.deepEqual(quedo(armar({ actividades, eventos: [pago("t1", 3000), pago("t2", 1500)] })), [["2026-11-16", "2026-11-22", 500, 1, 0]]); assert.deepEqual(quedo(armar({ actividades, eventos: [pago("t1", 3000), pago("t2", 2000)] })), []);
+  // Se sube la hoja de Excel de esa semana: ya se pagó, aunque uno venga con un nombre que nadie ha ligado.
+  assert.deepEqual(quedo(armar({ actividades, eventos: raya(pagoRaya(5, "PERSONA UNO", 3000), pagoRaya(6, "PERSONA SIN LIGAR", 2000)) })), []); assert.deepEqual(quedo(armar({ eventos: raya(pagoRaya(5, "PERSONA UNO", 3000)) })), []);
+  // Una cuadrilla que se quedó sin su pago también.
+  const cq = registrarCuadrilla({ cuadrillaId: "q1", cuadrilla: "Cuadrilla inventada", responsable: "R", parcelaId: "p1", actividad: "Cosechar", modalidad: "dia", integrantes: [{ nombre: "Uno", pagoDia: 350 }, { nombre: "Dos", pagoDia: 350 }], quien: ADM, cuando: "2026-11-18T18:00:00Z", fecha: "2026-11-18", azar: 0.4 }).evento;
+  assert.deepEqual(quedo(armar({ eventos: [cq] })), [["2026-11-16", "2026-11-22", 0, 0, 700]]);
+  // Y se cuenta para saber si alcanza, con su semana.
+  assert.deepEqual(loDemasPorEntregar(armar({ actividades }), "2026-11-23").map(x => [x.de, x.concepto, x.monto]), [["semanas", "Semana del 16 al 22 nov 2026, sin pagar", 5000]]); assert.deepEqual(loDemasPorEntregar(armar({ actividades }), "2026-11-20"), []);
 });

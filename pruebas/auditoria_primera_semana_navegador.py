@@ -384,6 +384,11 @@ with sync_playwright() as p:
     caso("un toque abre la tabla de ese día, y ahí se copia del día registrado más cercano (el lunes 14)", abierta == "2026-12-18" and B.get_by_role("button", name=re.compile("^Copiar lo de")).inner_text() == "Copiar lo del lunes 14", [abierta, B.get_by_role("button", name=re.compile("^Copiar lo de")).all_inner_texts()])
 
     caso("ningún teléfono dijo que su hora estaba mal", not (A.relojmal or B.relojmal))
+    # Lo que se quedó sin pagar de esa semana (el lunes 14 y el sábado 19): con la semana nueva, nadie lo decía (25 dic).
+    inicio(B); sp = hoy_(B).get_by_role("group", name="Semanas sin pagar"); tsp = plano(sp.inner_text()) if sp.count() else ""
+    caso("y también dice lo que se quedó sin pagar de la segunda, de lo registrado; de la primera, que ya se pagó, nada", re.search(r"De la semana del 14 al 20 dic 2026 falta pagar \$[\d,.]+ a 23 personas, de lo registrado\.", tsp) and "del 7 al 13" not in tsp and sp.get_by_role("button").count() == 1, tsp)
+    toca(B, sp.get_by_role("button", name="Abrir los pagos de la semana del 14 al 20 dic 2026"), 900); t = cuerpo(B)
+    caso("y el botón abre los pagos en ESA semana, no en la que corre", "Semana pasada" in t and "del 14 al 20 dic 2026" in t and "Pagar a todos (23)" in t, t[:500])
     caso("nada quedó rechazado ni con identificador ocupado en la base", not nube.detalle and not nube.ocupados, [nube.detalle[:3], nube.ocupados[:3]])
     caso("ninguna pantalla tronó", not errs, errs[:2])
     b.close()

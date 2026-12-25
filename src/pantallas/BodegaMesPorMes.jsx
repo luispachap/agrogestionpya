@@ -45,7 +45,7 @@ export function BodegaMesPorMes({ eventos, hoy }) {
       {ve.filter(y => y.mes.startsWith(a)).map(y => { const g = sumarDinero(y.gastos || 0, y.sueldos || 0, y.lonches || 0);
         return <div key={y.mes} style={{ borderTop: "1px solid var(--border)", padding: "5px 0" }}>
           <div className="flex-b text-sm"><span>{mesEnPalabras(y.mes).split(" de ")[0]}{y.completo ? "" : " (parte)"}</span><span>{y.ventas == null ? "—" : fmt(y.ventas)}</span></div>
-          <div className="text-xs text-muted">{[y.deQuien?.rancho ? `del rancho ${fmt(y.deQuien.rancho)}` : "", y.compras ? `compras ${fmt(y.compras)}` : "", g ? `gastos y sueldos ${fmt(g)}` : "", lista(y.fuentes.map(f => FUENTES[f]))].filter(Boolean).join(" · ")}</div>
+          <div className="text-xs text-muted">{[y.deQuien?.rancho ? `de lo vendido, del rancho ${fmt(y.deQuien.rancho)}` : "", y.compras ? `compras ${fmt(y.compras)}` : "", g ? `gastos y sueldos ${fmt(g)}` : "", lista(y.fuentes.map(f => FUENTES[f]))].filter(Boolean).join(" · ")}</div>
         </div>; })}
     </div>; })}
     {meses.length > ve.length && <button className="btn btn-sm" style={{ width: "auto", marginTop: 8 }} onClick={() => setTodos(true)}>Ver los {meses.length} meses</button>}

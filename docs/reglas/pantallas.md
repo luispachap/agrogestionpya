@@ -16,7 +16,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
 - **LO ÚLTIMO QUE SE HIZO ES UNA SOLA LISTA (`loHecho`, `porPersona.js`; 25 dic).** «Últimas actividades» de los inicios y Personal →
   Actividades: un renglón por día, lugar y actividad, con cuántas personas (o quiénes). Trae lo de la app, lo de la raya
   (`ultimasActividades`) **y lo que está en la tabla del día y todavía no tiene su entrada y su salida**, que se dice («todavía sin sus
-  horas») y no lleva dinero; lo pintado para mañana no se ha hecho. Antes el inicio acababa el martes con nueve personas puestas el
+  horas») y no lleva dinero; lo pintado para mañana no se ha hecho, y en el inicio lo de hoy sin horas lo dice «El trabajo de hoy». Antes el inicio acababa el martes con nueve personas puestas el
   miércoles, y Personal decía «sin actividades registradas» con todo el año adentro, porque sólo leía lo tecleado a mano.
 - **Cuántos hay se dice con `cuantos(n, "día", "días")` (`calculos.js`)**: «1 día», «1,514 pagos»; no «1 días» ni «3342 movimiento(s)».
 - **`src/porExplicar.js`** (`<LoQueFaltaExplicar>`, tarjeta `explicar` del inicio del administrador): lo pendiente de
