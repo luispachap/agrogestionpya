@@ -44,8 +44,11 @@ with sync_playwright() as p:
     a = cifra("anio"); caso("este año son dos días", "Ingresos $0 · Egresos $250" in a and "del 1 al 2 ene 2027" in a, a); x = cifra("anio_pasado"); caso("y el año pasado está completo", "Ingresos $91,000 · Egresos $4,700" in x and "del 1 ene al 31 dic 2026" in x, x)
 
     # ── ¿Cómo vamos?: el año que acaba de cerrar, de un toque ──
-    ir("panel-financiero"); tx = texto(); caso("¿Cómo vamos? empieza el año de cero y ofrece el que cerró", "Resultado del año 2027" in tx and "-$250" in tx, tx[:500])
-    pg.get_by_role("button", name="Ver el de 2026").click(); pg.wait_for_timeout(500); tx = texto(); caso("de un toque se ve completo el de 2026", "Resultado del año 2026" in tx and "$86,300" in tx and pg.get_by_role("button", name="Ver el de 2027").count() == 1, tx[:500]); foto("02-el-que-cerro")
+    ir("panel-financiero"); tx = texto(); sem = pg.get_by_label("La semana", exact=True)
+    caso("¿Cómo vamos?: esta semana es la misma del inicio, con las mismas cifras", "Del 28 dic 2026 al 2 ene 2027" in sem.inner_text() and "Ingresos $1,000 · Costos y gastos $950" in sem.inner_text(), sem.inner_text()[:500])
+    sem.get_by_role("button", name="Semana pasada").click(); pg.wait_for_timeout(300); caso("y la pasada, completa, de lunes a domingo", "Del 21 al 27 dic 2026" in sem.inner_text() and "Ingresos $0 · Costos y gastos $0" in sem.inner_text(), sem.inner_text()[:500])
+    caso("el año empieza de cero y ofrece el que cerró", "RESULTADO DEL AÑO 2027" in tx.upper() and "-$250" in tx, tx[:2500])
+    pg.get_by_role("button", name="Ver el de 2026").click(); pg.wait_for_timeout(500); tx = texto(); caso("de un toque se ve completo el de 2026", "RESULTADO DEL AÑO 2026" in tx.upper() and "$86,300" in tx and pg.get_by_role("button", name="Ver el de 2027").count() == 1, tx[:500]); foto("02-el-que-cerro")
 
     # ── El asistente contesta de las fechas que se le dicen ──
     def pregunta(q): ir("dictado"); pg.get_by_label("Mensaje", exact=True).fill(q); pg.get_by_role("button", name="Mandar").click(); pg.wait_for_timeout(900); return pg.locator(".msj-burbuja.asistente").last.inner_text()
@@ -60,8 +63,10 @@ with sync_playwright() as p:
     ir("cosechas"); tx = texto(); caso("Cosechas dice lo que está sembrado, no lo que quedó anotado en la ficha", "Ajo" in tx and "En descanso" not in tx, tx[:500])
 
     # ── Lo que se cancela a las 8 de la noche es de hoy ──
-    ir("contabilidad"); pg.locator(".tab-pill", has_text="Egresos").first.click(); pg.wait_for_timeout(500); pg.locator(".card", has_text="Focos").last.locator("button").last.click(); pg.wait_for_timeout(700); tx = texto()
-    if "Cancelado por" not in tx and pg.get_by_placeholder("Por qué").count(): pg.get_by_placeholder("Por qué").first.fill("Se capturó de más"); pg.keyboard.press("Enter"); pg.wait_for_timeout(600); tx = texto()
+    ir("contabilidad"); pg.locator(".tab-pill", has_text="Egresos").first.click(); pg.wait_for_timeout(500); tx = texto()
+    caso("Finanzas abre en el mismo periodo que se escogió en el inicio, y dice sus fechas", "del jueves 1 de enero al jueves 31 de diciembre de 2026" in tx and "Focos" not in tx and "Luz del pozo" in tx, tx[:600])
+    pg.locator("select:has(option[value='anio_pasado'])").first.select_option(value="anio"); pg.wait_for_timeout(400)
+    pg.locator(".card, .list-row, div", has_text="Focos").last.locator("xpath=ancestor-or-self::*[.//button[starts-with(@aria-label,'Cancelar')]][1]").locator("button[aria-label^='Cancelar']").first.click(); pg.wait_for_timeout(700); tx = texto()
     caso("dice que se canceló hoy 2, aunque en la nube se guarde con la hora de Londres (día 3)", "Cancelado por LUIS DE PRUEBA el 2 ene 2027" in tx, tx[:900]); foto("05-cancelado-en-la-noche")
     for _ in range(60):
         pg.wait_for_timeout(500)

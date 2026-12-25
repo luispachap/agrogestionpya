@@ -100,9 +100,9 @@ with sync_playwright() as p:
     caso("presupuesto: el ciclo de la parcela uno lleva $2,700 de $2,000 (lo de la temporada pasada no cuenta)", "Presupuesto $2,000 · gastado $2,700" in tx and "+$700" in tx, tx[1000:2200])
     caso("invertido en cultivos sin cosechar: $2,700 + $1,050 = $3,750", "Ajo 2026-2027 | $3,750 | PARCELA UNO | $2,700 | PARCELA DOS | $1,050" in tx, tx[1200:2600])
 
-    # ── 4 · Resumen semanal: siete días ──
+    # ── 4 · Resumen semanal: la misma semana del inicio (24 dic: eran los últimos siete días con el título de «Esta semana») ──
     ir(A, "resumen"); A.wait_for_timeout(400); tx = cuerpo(A); foto(A, "04-resumen-semanal")
-    caso("Resumen semanal: del 13 al 19 (siete días, también a las seis y media de la tarde)", "del 13 al 19 nov 2026" in tx.lower(), tx[:300])
+    caso("Resumen semanal: de lunes a hoy, también a las seis y media de la tarde", "del 16 al 19 nov 2026" in tx.lower(), tx[:300])
     caso("y la semana costó $400: el insumo sin clasificar no entra", "Costos y gastos $400" in tx and "-$400" in tx, tx[:500])
 
     caso("Resumen: lo que requiere atención, contado como en sus pantallas (1 compra, 1 incidencia, 1 insumo bajo, 1 tarea)", all(x in tx for x in ("Compras por aprobar | 1", "Incidencias pendientes | 1", "Insumos con stock bajo | 1", "Tareas sin completar | 1")), tx[:1200])

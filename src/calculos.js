@@ -443,6 +443,8 @@ export const periodoCorto = (desde, hasta) => {
   const [da, ma, ya] = a.split(" "), [, mb, yb] = b.split(" ");
   return `del ${ya !== yb ? a : ma !== mb ? `${da} ${ma}` : da} al ${b}`;
 };
+// Con la primera letra en mayúscula, para empezar un renglón.
+export const Alza = (t) => { const x = String(t || ""); return x.charAt(0).toUpperCase() + x.slice(1); };
 export const diasConNombre = (fechas) => { const l = (fechas || []).map(diaConNombre).filter(Boolean); return l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`; };
 // El calendario con que se repartía su semana en ese renglón del historial (si no lo dice, el de hoy): pasar a alguien de
 // seis a cinco días no cambia lo que ya ganó.

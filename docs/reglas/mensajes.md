@@ -146,7 +146,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   dice de qué cultivo es (casi todo, lo que tomó la bodega) se dice aparte: si no, el ajo parece puro costo. Fechas: también un día, del 1 al 15, de enero
   a marzo, desde octubre y los últimos tantos días. **Una
   consulta nueva se agrega a `C` y a `ORDEN`, con sus `pantallas` y su prueba, y usa la función que su pantalla ya
-  tiene.** Las de ganado no están (Luis: «sin meternos tanto a la ganadería»). Recorridos: `dicho_navegador` (67) y `auditoria_cambio_de_anio`.
+  tiene.** Las de ganado no están (Luis: «sin meternos tanto a la ganadería»). Recorridos: `dicho_navegador` (80) y `auditoria_cambio_de_anio` (19).
 - **LA FACTURA EN LA CONVERSACIÓN (9 dic).** Un XML de CFDI adjunto en Mensajes se abre en el aparato (`leerPapel` con
   `textoArchivo`, sin IA) y viaja como `m.papel.lectura` (chat.js lo trata igual que la foto leída; `deQue:
   "archivo"`): sale la propuesta del gasto con total, proveedor, fecha y folio, y al confirmar queda el gasto con

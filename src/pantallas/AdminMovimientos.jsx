@@ -3,7 +3,8 @@
 import { preguntar, avisar } from "../avisar.js";
 import { useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDias, fechaCorta } from "../calculos";
+import { fmt, fmtN, fechaCorta } from "../calculos";
+import { ultimosDias } from "../periodos.js";
 import { nombreEjecutorAct, Foto, dineroDe, today, BotonCancelar, SelloCancelado } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
 import { FILTROS, listaDeMovimientos, filtrarMovimientos, totalesDe, quitarMovimiento, SECCION_DE_MOVIMIENTO } from "../listaDeMovimientos.js";
@@ -26,7 +27,7 @@ function AdminMovimientos({ data, add, upd, del, cancelar, reactivar, session })
 
   const filas = useMemo(() => { const nombres = new Map((data.parcelas || []).map(p => [p.id, p.nombre]));
     return listaDeMovimientos({ dinero: dineroDe(data).movs, data, nombreParcela: (id) => nombres.get(id) || "", ejecutor: (r) => (r ? nombreEjecutorAct(data, r) : ""), catalogo: catalogoDeClaves(data.eventos || []) }); }, [data]);
-  const hoy = today(), DIAS = { semana: 7, mes: 31, trimestre: 92 }, desde = DIAS[periodo] ? sumarDias(hoy, -DIAS[periodo]) : "";
+  const DIAS = { semana: 7, mes: 30, trimestre: 90 }, desde = DIAS[periodo] ? ultimosDias(today(), DIAS[periodo]).desde : "";
   const lista = useMemo(() => filtrarMovimientos(filas, { grupo: filtro, desde, parcelaId: parcelaFiltro, busca: busqueda }), [filas, filtro, desde, parcelaFiltro, busqueda]);
   const t = totalesDe(lista), conAlgo = new Set(filas.map(f => f.grupo));
   const periodos = [["todo", "Todo"], ["semana", "7 días"], ["mes", "30 días"], ["trimestre", "90 días"]];

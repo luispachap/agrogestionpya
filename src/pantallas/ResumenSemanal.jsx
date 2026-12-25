@@ -2,9 +2,10 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { cosechadoEntre } from "../porCiclo.js";
 import { esSoloConsumo } from "../movimientos.js";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, sumarDinero, sumarDias, delRancho, estaCritico, periodoCorto } from "../calculos";
+import { fmt, sumarDinero, delRancho, estaCritico, periodoCorto, Alza } from "../calculos";
+import { periodosDelInicio } from "../periodos.js";
 import { costoDe, ingresosDe, vendidoDe, gastadoDe, dineroDe, today, GraficaBarras, useCiclosDelRancho } from "../piezas.jsx";
 
 // Barras dobles por categoría (ej. ingresos vs egresos por mes).
@@ -42,25 +43,23 @@ function GraficaBarrasPar({ items, leyendaA = "A", leyendaB = "B", colorA = "var
 }
 function ResumenSemanal({ incrustado, data, onClose }) {
   const R = useCiclosDelRancho(data);
-  const hoyStr = today();
-  // La semana son SIEMPRE 7 días. Con toISOString() encogía a 6 a partir de
-  // las 6 de la tarde, porque esa función devuelve UTC y el rancho va 6 h atrás.
-  // Siete días contando hoy (antes eran ocho: del día de hace una semana al de hoy, los dos incluidos).
-  const hace7 = sumarDias(hoyStr, -6);
-  const enSemana = f => f && f >= hace7 && f <= hoyStr;
+  // LA MISMA SEMANA QUE EN EL INICIO (24 dic): de lunes a hoy, o la pasada completa. Aquí eran los últimos siete días con el título de «Esta semana»: las dos
+  // pantallas decían cifras distintas, y entre lunes y viernes ésta traía la raya del sábado anterior.
+  const [cual, setCual] = useState("semana"), hoyStr = today(), semanas = periodosDelInicio(hoyStr).filter(p => p.id === "semana" || p.id === "semana_pasada"), { desde, hasta } = semanas.find(p => p.id === cual);
+  const enSemana = f => f && f >= desde && f <= hasta;
 
   // Las actividades que de verdad cuentan (con la mano de obra del checador, las cuadrillas y el almacén) y la cuenta del
   // cierre de mes (`costoDe`): antes se sumaban las compras para el almacén como gasto y otra vez al usarse.
   // También el trabajo de El día y del checador (antes se quitaba de esta lista y la semana salía sin trabajo, 23 dic).
   const actsSem = (data.actividadesContables || data.actividades || []).filter(a => enSemana(a.fecha) && !esSoloConsumo(a));
-  const semana = useMemo(() => costoDe(data, { desde: hace7, hasta: hoyStr }), [data, hace7, hoyStr]);
+  const semana = useMemo(() => costoDe(data, { desde, hasta }), [data, desde, hasta]);
   const ingSem = delRancho(vendidoDe(data)).filter(g => enSemana(g.fecha));
-  const ingresosSemana = ingresosDe(data, hace7, hoyStr);
+  const ingresosSemana = ingresosDe(data, desde, hasta);
   const balanceSemana = sumarDinero(ingresosSemana, -semana.rancho);
   // El dinero que cambió de mano esos días (el mismo flujo de Finanzas): pagar la raya no es otro costo, pero el dinero salió.
-  const movido = useMemo(() => { const l = dineroDe(data).movs.filter(m => m.fecha >= hace7 && m.fecha <= hoyStr), S = (f) => sumarDinero(l.filter(f).map(m => m.monto)); return { entro: S(m => m.lado === "entra"), salio: S(m => m.lado === "sale"), nomina: S(m => m.lado === "sale" && m.grupo === "nomina") }; }, [data, hace7, hoyStr]);
+  const movido = useMemo(() => { const l = dineroDe(data).movs.filter(m => m.fecha >= desde && m.fecha <= hasta), S = (f) => sumarDinero(l.filter(f).map(m => m.monto)); return { entro: S(m => m.lado === "entra"), salio: S(m => m.lado === "sale"), nomina: S(m => m.lado === "sale" && m.grupo === "nomina") }; }, [data, desde, hasta]);
 
-  const cosecha = cosechadoEntre(data, hace7, hoyStr);
+  const cosecha = cosechadoEntre(data, desde, hasta);
 
   // Pendientes que requieren atención
   const incPend = (data.incidencias || []).filter(i => i.estado === "pendiente").length;
@@ -80,7 +79,8 @@ function ResumenSemanal({ incrustado, data, onClose }) {
         <h2>Resumen semanal</h2>
       </div>)}
       <div className={incrustado ? undefined : "section-pad"}>
-        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>{periodoCorto(hace7, hoyStr).replace(/^d/, "D")}</div>
+        <div className="tabs-pill" role="group" aria-label="De qué semana">{semanas.map(p => <button key={p.id} className={`tab-pill${cual === p.id ? " active" : ""}`} aria-pressed={cual === p.id} onClick={() => setCual(p.id)}>{p.nombre}</button>)}</div>
+        <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>{Alza(periodoCorto(desde, hasta))}</div>
 
         <div className="stat-row">
           <div className="stat-card wide">
@@ -107,8 +107,8 @@ function ResumenSemanal({ incrustado, data, onClose }) {
         )}
 
         <div className="card">
-          <div className="card-title">Trabajo realizado esta semana</div>
-          {tiposOrden.length === 0 && <div className="text-muted text-sm">Sin actividades registradas en la semana</div>}
+          <div className="card-title">Trabajo realizado {cual === "semana" ? "esta semana" : "la semana pasada"}</div>
+          {tiposOrden.length === 0 && <div className="text-muted text-sm">Sin actividades registradas {cual === "semana" ? "esta semana" : "la semana pasada"}</div>}
           {tiposOrden.map(([tipo, n]) => (
             <div key={tipo} className="flex-b" style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
               <span className="text-sm">{tipo}</span>

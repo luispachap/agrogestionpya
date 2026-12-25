@@ -6,7 +6,8 @@
 //   · otra cosa    las líneas de Finanzas que la nombran (mano de obra, insumos, maquinaria), o los trabajos y gastos que la dicen. Si no hay, se dice.
 // Lo de todo el rancho sólo se contesta cuando se pregunta por todo. Y de las fechas que se dijeron: un día, del 1 al 15, de enero a marzo, desde octubre,
 // los últimos tres meses. Puro: no guarda nada.
-import { fmt, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, delRancho, periodoCorto } from "./calculos.js";
+import { fmt, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, delRancho, periodoCorto, Alza } from "./calculos.js";
+import { ultimosDias, ultimosMeses } from "./periodos.js";
 import { porCiclo, cuentasDe, analisisDe } from "./porCiclo.js";
 import { nombreDelCultivo } from "./ciclosDelRancho.js";
 import { vendidoDe, gastadoDe, resultadoDe } from "./cuentas.js";
@@ -18,7 +19,6 @@ export const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "ju
 export const finDeMes = (mes) => { const [a, m] = mes.split("-").map(Number); return `${mes}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, "0")}`; };
 export const mesEnPalabras = (mes) => `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
 export const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
-export const Alza = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
 const dos = (n) => String(n).padStart(2, "0"), juntar = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l.at(-1)}`);
 
 // ─── De qué parcela ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -38,7 +38,6 @@ export function parcelaDicha(frase, parcelas = []) {
 // ─── De qué fechas ────────────────────────────────────────────────────────────────────────────────────────────────
 const LETRAS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12, quince: 15, veinte: 20, treinta: 30 };
 const SEMANA = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"], M = `(${MESES.join("|")})`, A = "(?: del?(?: ano)? (20\\d{2}))?";
-const menosMeses = (f, n) => { const [a, m, d] = f.split("-").map(Number), t = a * 12 + m - 1 - n, mes = `${Math.floor(t / 12)}-${dos(t % 12 + 1)}`, fin = finDeMes(mes); return `${mes}-${dos(Math.min(d, Number(fin.slice(8))))}`; };
 // «Este mes» si no se dice otra cosa (`deFabrica`). Un mes por su nombre es el del año que se diga o, si no, el más reciente que ya pasó o está corriendo.
 // (24 dic: «el año pasado» contestaba lo de éste; «desde octubre», sólo octubre; «el 15 de diciembre», todo diciembre.)
 export function periodoDicho(frase, hoy) {
@@ -51,7 +50,7 @@ export function periodoDicho(frase, hoy) {
   if (r) { const fin = elMes(num(r[5]), Number(r[6]) || suAnio), ini = r[2] ? (r[3] ? `${r[3]}-${dos(num(r[2]))}` : `${Number(fin.slice(0, 4)) - (num(r[2]) > num(r[5]) ? 1 : 0)}-${dos(num(r[2]))}`) : fin, a = `${ini}-${dos(r[1])}`, b = `${fin}-${dos(r[4])}`; if (a <= b && b <= finDeMes(fin)) return { desde: a, hasta: b, dice: periodoCorto(a, b) }; }
   if (u) { const mes = elMes(num(u[2]), Number(u[3]) || suAnio), f = `${mes}-${dos(u[1])}`; if (f <= finDeMes(mes)) return { desde: f, hasta: f, dice: periodoCorto(f, f) }; }
   const ult = new RegExp(`\\bultim[oa]s? (?:(\\d{1,3}|${Object.keys(LETRAS).join("|")}) )?(dia|semana|mes|ano)(?:s|es)?\\b`).exec(n);
-  if (ult) { const c = Number(ult[1]) || LETRAS[ult[1]] || 1, de = ult[2]; if (c > 0) return { desde: de === "dia" ? sumarDias(hoy, 1 - c) : de === "semana" ? sumarDias(hoy, 1 - 7 * c) : sumarDias(menosMeses(hoy, de === "ano" ? 12 * c : c), 1), hasta: hoy, dice: `en ${de === "semana" ? "las últimas" : "los últimos"} ${de === "mes" && c === 1 ? "30 días" : `${c === 1 && de !== "dia" ? (de === "ano" ? "doce meses" : "7 días") : `${c} ${{ dia: "días", semana: "semanas", mes: "meses", ano: "años" }[de]}`}`}`.replace("las últimas 7 días", "los últimos 7 días") }; }
+  if (ult) { const c = Number(ult[1]) || LETRAS[ult[1]] || 1, de = ult[2]; if (c > 0) return { ...(de === "dia" ? ultimosDias(hoy, c) : de === "semana" ? ultimosDias(hoy, 7 * c) : ultimosMeses(hoy, de === "ano" ? 12 * c : c)), dice: `en ${de === "semana" ? "las últimas" : "los últimos"} ${de === "mes" && c === 1 ? "30 días" : `${c === 1 && de !== "dia" ? (de === "ano" ? "doce meses" : "7 días") : `${c} ${{ dia: "días", semana: "semanas", mes: "meses", ano: "años" }[de]}`}`}`.replace("las últimas 7 días", "los últimos 7 días") }; }
   // Meses por su nombre: uno, un tramo («de enero a marzo») o desde uno hasta hoy.
   const dichos = [...n.matchAll(new RegExp(`\\b${M}\\b`, "g"))].map(x => num(x[1]));
   if (dichos.length > 1 && dichos[0] !== dichos.at(-1)) {

@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (256: 256 corregidos, 10 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (259: 259 corregidos, 13 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -365,6 +365,9 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 254 | Mensajes | Al preguntarle a la app por una parcela, un cultivo, un proveedor o cualquier cosa en particular, contestaba lo de todo el rancho; los kilos del frijol, con los del chile; y "desde octubre" o "el 15 de diciembre", con el mes entero | P2 | Corregido **sin publicar**: Contesta de lo que se preguntó y de esas fechas, con la cuenta de su pantalla; si no lo sabe separar, lo dice |
 | 255 | Punto de venta | Lo del rancho que se venda en el punto de venta de la app llegaba a Finanzas sin decir de qué cultivo: el ciclo del ajo habría salido como puro costo | P2 | Corregido **sin publicar**: El producto dice su cultivo y la venta cuenta en su ciclo |
 | 256 | Inicio | En los primeros días del año, la semana del inicio decía "del 28/12 al 02/01" sin decir de qué año | P3 | Corregido **sin publicar**: Dice sus dos fechas completas |
+| 257 | Movimientos | "7 días" sumaba ocho, "30 días" 32 y "90 días" 93: un sábado, "7 días" traía dos rayas | P2 | Corregido **sin publicar**: Son siete, treinta y noventa contando hoy |
+| 258 | ¿Cómo vamos? | "Esta semana" eran los últimos siete días y en el inicio, de lunes a hoy: las dos pantallas decían cifras distintas con el mismo nombre | P2 | Corregido **sin publicar**: Las mismas fechas en todos lados, y se puede ver la semana pasada |
+| 259 | Pagos al personal | Los nombres de a quién se le puso el día festivo salían en un orden distinto cada vez | P3 | Corregido **sin publicar**: Salen en el orden de la lista |
 
 ## Lo que no se pudo ejecutar y por qué
 
@@ -494,6 +497,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | ¿Dónde trabajaron? (Importar documentos → De la raya al costo) | **PARCIAL** | auditoria_donde_trabajaron (20) · trabajoDeRaya.test (10) · paquete.test | Con datos inventados: una cuadrilla y quien cobró sin sus días escritos; se propone lo que más se hizo esa semana y nunca se escoge solo; al decirlo, su costo, el de su flete y el de quien la supervisó se van a esa parcela y a su ciclo; el total del rancho no cambia; quitarlo lo regresa a como venía; también entra con un paquete. | Que Luis o Migue digan qué hicieron las cuadrillas de noviembre y la semana del 23 al 28. |
 | Las facturas de un jalón (Importar documentos → Facturas) | **PARCIAL** | auditoria_facturas (87) · facturasDeUnJalon.test (62) | Con datos inventados: el ZIP del año se junta por proveedor, se dice una vez para qué fue lo de cada uno y cada factura entra como gasto en su fecha; la que es a crédito queda en Deudas con los pagos que digan sus comprobantes; la que ya estaba capturada se pregunta y sólo se liga; la que cambia a otra la cancela; cada nota de crédito le baja a su factura y a su deuda; dólares, otro RFC y emitidas no entran solas; lo que se dijo mal se corrige por proveedor; 400 facturas de 60 proveedores sin trabarse; lo que es de la bodega o de la casa se dice una vez y la siguiente ya viene propuesto. | Meter las facturas de verdad de 2026. |
 | Qué se hace con el IVA de las facturas (Importar documentos → Facturas, Reglas del rancho) | **PARCIAL** | ivaDeFacturas.test (7) · coherencia.test · auditoria_facturas (87) | Con datos inventados: de fábrica el IVA es parte del costo; si el rancho dice que lo recupera, el costo baja ese IVA en Resultados, el cierre, los ciclos, las máquinas y las pólizas, y el dinero que salió sigue igual; la devolución del SAT entra al flujo y no es ingreso; la regla se puede regresar. | Que Luis diga cuál de las dos es la del rancho. Mientras, cuenta el total. |
+| Preguntarle al rancho de una parcela, un cultivo, una persona u otra cosa, y de cualquier fecha (Mensajes → AgroGestión) | **PARCIAL** | consultas.test (42) · periodos.test · dicho (80) · auditoria_cambio_de_anio (19) | Con datos inventados y con una copia de los de producción, sólo para leer: lo gastado, lo vendido y cómo va se contesta de esa parcela o de ese cultivo, y lo de todas las parcelas suma el cierre al centavo en cinco periodos distintos; lo que no se sabe separar se dice; lo que se le pagó a la gente sale del flujo; días, tramos de meses, desde un mes y los últimos tantos días. | Que Luis, Migue y Fito le pregunten como hablan, y ver qué no entiende. |
 
 ## Orden en que sigue
 

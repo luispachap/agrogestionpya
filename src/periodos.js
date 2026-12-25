@@ -7,6 +7,11 @@ import { sumarDias } from "./calculos.js";
 const finDeMes = (aaaaMm) => { const [a, m] = aaaaMm.split("-").map(Number); return `${aaaaMm}-${String(new Date(a, m, 0).getDate()).padStart(2, "0")}`; };
 const mesAntes = (aaaaMm, n) => { const [a, m] = aaaaMm.split("-").map(Number), d = new Date(a, m - 1 - n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
+// LOS ÚLTIMOS TANTOS DÍAS, contando hoy (24 dic: «7 días» en Movimientos sumaba ocho, y un sábado traía dos rayas; «30 días» eran 32). Y los últimos tantos
+// meses: del día siguiente al mismo día de hace N meses, hasta hoy. Toda pantalla que diga una de estas cosas las toma de aquí.
+export const ultimosDias = (hoy, n) => ({ desde: sumarDias(hoy, 1 - n), hasta: hoy });
+export const ultimosMeses = (hoy, n) => { const mes = mesAntes(hoy.slice(0, 7), n), fin = finDeMes(mes), igual = `${mes}-${hoy.slice(8)}`; return { desde: sumarDias(igual > fin ? fin : igual, 1), hasta: hoy }; };
+
 export const PERIODO_DE_FABRICA = "todo";
 // `hoy` = AAAA-MM-DD (del rancho). Cada periodo: desde y hasta, los dos incluidos; «todo» no lleva fechas.
 export function periodosDelInicio(hoy) {

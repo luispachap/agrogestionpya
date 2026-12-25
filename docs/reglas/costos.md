@@ -120,6 +120,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   fechas. Con periodo, la cuenta es `ingresosDe` − `costoDe(...).rancho` (las del cierre de mes); «todo» sigue siendo
   `resultadoDe`. Lo escogido se recuerda en el aparato (`LLAVES.periodoInicio`). El inicio tiene que seguir cabiendo en
   menos de dos pantallas (`menu_navegador`).
+- **EL MISMO NOMBRE, LOS MISMOS DÍAS (24 dic; `src/periodos.js`).** «Esta semana» es de lunes a hoy y «semana pasada», la completa, en el inicio, en
+  ¿Cómo vamos?, en el diseñador y con el asistente (en ¿Cómo vamos? eran los últimos siete días: la misma palabra con otra cifra). «7 días» son siete
+  contando hoy (`ultimosDias`): en Movimientos eran ocho y un sábado traía dos rayas. «Últimos 3 meses», `ultimosMeses`. Una pantalla no cuenta los días
+  por su lado: los toma de ahí (hay prueba).
 - **De la raya se enseña el NOMBRE de la actividad, no su clave** (Luis, 17 dic: al enseñarle el detalle a su papá salían
   «A08»): `nombreDeActividad` (`costoRaya.js`) la lee con lo que una persona ya dijo (`clave_aprendida`) en esa fecha;
   lo que nadie ha dicho se queda como venía, y la clave original queda en `_deRaya.clave`. Y con el nombre del catálogo

@@ -14,8 +14,8 @@
 // Puro: recibe los datos y devuelve texto. La lluvia es la única que pide algo a internet (el archivo histórico), y lo
 // hace quien llama; aquí sólo se arma la respuesta.
 import { dineroQueSeMovio, datosDelDinero, loQueFaltaCobrar, CLASES_DE_DINERO } from "./dineroMovido.js";
-import { fmt, fmtN, sumarDias, diaConNombre, diaDeLaSemana, estaCancelado, sumarDinero, saldoCredito } from "./calculos.js";
-import { normalP, parcelaDicha, periodoDicho, MESES, finDeMes, mesEnPalabras, diasEntre, Alza, Dice, elAnio, vaEmpezando, deQueHabla, deTodo, gastadoEn, porHectareaDe, vendidoEn, comoVa, aQuien, deTodos, cuando } from "./deQueSePregunta.js";
+import { fmt, fmtN, sumarDias, diaConNombre, diaDeLaSemana, estaCancelado, sumarDinero, saldoCredito, nombreDelProveedor, Alza } from "./calculos.js";
+import { normalP, parcelaDicha, periodoDicho, MESES, finDeMes, mesEnPalabras, diasEntre, Dice, elAnio, vaEmpezando, deQueHabla, deTodo, gastadoEn, porHectareaDe, vendidoEn, comoVa, aQuien, deTodos, cuando } from "./deQueSePregunta.js";
 import { nombreDelCultivo } from "./ciclosDelRancho.js";
 import { cultivoEn, cultivoDeParcela } from "./ciclos.js";
 import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
@@ -139,9 +139,11 @@ C.pendientes = {
   },
 };
 
+// Lo que se debe, con el nombre de a quién como lo dice Deudas (una deuda puede traer sólo su proveedor del catálogo).
+const conSaldo = (data) => (data.creditos || []).filter(c => c && !estaCancelado(c)).map(c => ({ ...c, proveedor: nombreDelProveedor(c, data.proveedores || []) || c.proveedor || "", saldo: saldoCredito(c).saldo })).filter(c => c.saldo > 0);
 // Lo de UNA persona o un proveedor que se nombra: lo que se le debe, lo que nos debe por la báscula o lo que se le prestó.
 function deUnaPersona(frase, { data, hoy, rolPuede }) {
-  const vivos = rolPuede("deudas") ? (data.creditos || []).filter(c => c && !estaCancelado(c)).map(c => ({ ...c, saldo: saldoCredito(c).saldo })).filter(c => c.saldo > 0) : [], bascula = rolPuede("consignaciones") ? loQueFaltaCobrar(data).bascula : [];
+  const vivos = rolPuede("deudas") ? conSaldo(data) : [], bascula = rolPuede("consignaciones") ? loQueFaltaCobrar(data).bascula : [];
   const nombre = (id) => [...(data.trabajadores || []), ...(data.encargados || [])].find(x => x.id === id)?.nombre || "", prestado = rolPuede("nomina") ? (data.prestamos || []).filter(x => x && !estaCancelado(x) && x.estado === "activo").map(x => ({ quien: nombre(x.trabajadorId), saldo: sumarDinero(Number(x.monto) || 0, -(Number(x.abonado) || 0)) })).filter(x => x.saldo > 0) : [];
   const quien = aQuien(frase, [...vivos.map(c => c.proveedor), ...bascula.map(x => x.quien), ...prestado.map(x => x.quien)]); if (!quien) return null;
   const debemos = vivos.filter(c => c.proveedor === quien), cobrar = bascula.filter(x => x.quien === quien), suyos = prestado.filter(x => x.quien === quien);
@@ -157,7 +159,7 @@ C.cuentas = {
     const lineas = [], uno = deUnaPersona(frase, { data, hoy, rolPuede }); if (uno) return uno;
     const otro = nombreSinDeuda(frase); if (otro) lineas.push(`A nombre de «${otro}» no hay nada registrado. Lo que sí hay:`);
     if (rolPuede("deudas")) {
-      const vivos = (data.creditos || []).filter(c => c && !estaCancelado(c)).map(c => ({ ...c, saldo: saldoCredito(c).saldo })).filter(c => c.saldo > 0);
+      const vivos = conSaldo(data);
       const mesQueViene = sumarDias(finDeMes(hoy.slice(0, 7)), 1).slice(0, 7);
       const vencidas = vivos.filter(c => c.vencimiento && c.vencimiento < hoy), prox = vivos.filter(c => c.vencimiento && c.vencimiento.slice(0, 7) === mesQueViene), esteMes = vivos.filter(c => c.vencimiento && c.vencimiento >= hoy && c.vencimiento.slice(0, 7) === hoy.slice(0, 7)), conCosecha = vivos.filter(c => !c.vencimiento && !leFaltaVencimiento(c)), sinFecha = vivos.filter(leFaltaVencimiento);
       const S = (l) => fmt(sumarDinero(l.map(c => c.saldo))), quienes = (l) => l.slice().sort((a, b) => b.saldo - a.saldo).slice(0, 3).map(c => `${c.proveedor || c.concepto || "sin nombre"} ${fmt(c.saldo)}`).join(", ");

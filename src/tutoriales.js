@@ -152,7 +152,7 @@ export const TUTORIALES = {
   resumen: {
     version: 1, titulo: "Resumen",
     pasos: [
-      { titulo: "La semana", texto: "Lo que entró, lo que costó y lo que hay pendiente en los últimos siete días." },
+      { titulo: "La semana", texto: "Lo que entró, lo que costó y lo que hay pendiente esta semana, de lunes a hoy; o la pasada, completa." },
       { titulo: "Los pendientes", texto: "Incidencias sin atender, indicaciones sin terminar y lo que anda bajo en el almacén. Tocar uno lleva a su pantalla." },
       { titulo: "De dónde sale", texto: "De lo que ya está registrado. Si algo no cuadra, se corrige en su pantalla, no aquí." },
     ],

@@ -172,7 +172,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - Un gasto de «insumos» no es siempre una compra para el almacén
 - `src/caja.js`: NO TODA SALIDA DE CAJA CHICA ES GASTO .
 - Maquinaria
-- LA CIFRA DEL INICIO DICE DE CUÁNDO ES .
+- LA CIFRA DEL INICIO DICE DE CUÁNDO ES; «esta semana» y «7 días» son los mismos días en todas las pantallas (`src/periodos.js`)
 - De la raya se enseña el NOMBRE de la actividad, no su clave
 - `src/cicloAgricola.js`: EL AJO POR CICLO .
 - `src/ciclosDelRancho.js`: TODO SEPARADO POR CICLO .

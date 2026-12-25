@@ -333,3 +333,7 @@ test("la_raya_de_esta_semana_que_todavia_no_se_paga_dice_cuanto_falta", () => {
   for (const f of ["¿Cuánto es la raya de esta semana?", "¿Cuánto es la raya de la semana?"]) { const r = pregunta(f, {}, con).texto; assert.match(r, /esta semana \(del lunes 7 al miércoles 9\)/); assert.match(r, /Falta por pagar: raya de la semana \(estimada con los sueldos\) \$12,500\./, f); }
   assert.doesNotMatch(pregunta("¿Cuánto le pagamos a la gente la semana pasada?", {}, con).texto, /12,500/);
 });
+test("una_deuda_que_solo_dice_su_proveedor_del_catalogo_se_dice_con_su_nombre", () => {
+  const data = { proveedores: [{ id: "pr1", nombre: "Refacciones Inventadas" }], creditos: [{ id: "k1", proveedorId: "pr1", concepto: "Bomba", monto: 5000, fecha: "2026-11-01", vencimiento: "2026-12-20" }] };
+  assert.match(pregunta("¿Cuánto debemos?", data).texto, /Refacciones Inventadas \$5,000/); assert.match(pregunta("¿Cuánto le debemos a Refacciones Inventadas?", data).texto, /^A Refacciones Inventadas se le debe \$5,000 en 1 deuda\./);
+});

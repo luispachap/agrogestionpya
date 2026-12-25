@@ -10,6 +10,7 @@
 // ciclos y del cierre). Aquí sólo se FILTRA y se AGRUPA, en centavos exactos; la suma de los grupos es el total (hay prueba).
 // No escribe nada. El diseño se puede guardar en el aparato para volverlo a sacar (`LLAVES` lo guarda la pantalla).
 import { sumarDinero, sumarDias } from "./calculos.js";
+import { ultimosMeses } from "./periodos.js";
 import { MOMENTOS_DEL_CICLO, APARTADOS, apartadoDe } from "./ciclosDelRancho.js";
 import { mesEnPalabras } from "./reportesPdf.js";
 
@@ -32,7 +33,7 @@ export function periodoDe(clave, hoy) {
     semana: { desde: lunes, hasta: hoy, nombre: "Esta semana" },
     mes: { desde: `${m}-01`, hasta: hoy, nombre: `Este mes (${mesEnPalabras(m)})` },
     mes_pasado: { desde: `${mesAnt}-01`, hasta: finMes(mesAnt), nombre: mesEnPalabras(mesAnt) },
-    tres_meses: { desde: sumarDias(hoy, -90), hasta: hoy, nombre: "Últimos 3 meses" },
+    tres_meses: { ...ultimosMeses(hoy, 3), nombre: "Últimos 3 meses" },
     anio: { desde: `${a}-01-01`, hasta: hoy, nombre: `Este año (${a})` },
     anio_pasado: { desde: `${a - 1}-01-01`, hasta: `${a - 1}-12-31`, nombre: `El año pasado (${a - 1})` },
     agricola: (() => { const fin = Number(hoy.slice(5, 7)) >= 8 ? a + 1 : a; return { desde: `${fin - 1}-08-01`, hasta: `${fin}-07-31`, nombre: `Año agrícola ${fin - 1}-${fin} (agosto a julio)` }; })(),

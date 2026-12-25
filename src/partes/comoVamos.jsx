@@ -13,7 +13,7 @@ const PanelFinanciero = perezosa("PanelFinanciero", () => import("../pantallas/P
 // ¿Cómo vamos? y Semana, una debajo de otra, con las partes que cada perfil ya veía (PARTES_DE_COMO_VAMOS).
 export function ComoVamos({ data, rol, onClose }) {
   const partes = PARTES_DE_COMO_VAMOS[rol] || ["anio"];
-  const titulo = { semana: "Esta semana", anio: "El año", viene: "Lo que se va a necesitar" };
+  const titulo = { semana: "La semana", anio: "El año", viene: "Lo que se va a necesitar" };
   return (
     <div>
       <div className="top-bar">

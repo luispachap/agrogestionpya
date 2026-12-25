@@ -3150,6 +3150,33 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Dice sus dos fechas completas"
+  },
+  {
+   "n": 257,
+   "modulo": "Movimientos",
+   "que": "\"7 días\" sumaba ocho, \"30 días\" 32 y \"90 días\" 93: un sábado, \"7 días\" traía dos rayas",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Son siete, treinta y noventa contando hoy"
+  },
+  {
+   "n": 258,
+   "modulo": "¿Cómo vamos?",
+   "que": "\"Esta semana\" eran los últimos siete días y en el inicio, de lunes a hoy: las dos pantallas decían cifras distintas con el mismo nombre",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Las mismas fechas en todos lados, y se puede ver la semana pasada"
+  },
+  {
+   "n": 259,
+   "modulo": "Pagos al personal",
+   "que": "Los nombres de a quién se le puso el día festivo salían en un orden distinto cada vez",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Salen en el orden de la lista"
   }
  ],
  "no_se_pudo": [
@@ -3645,6 +3672,13 @@
    "prueba": "ivaDeFacturas.test (7) · coherencia.test · auditoria_facturas (87)",
    "probado": "Con datos inventados: de fábrica el IVA es parte del costo; si el rancho dice que lo recupera, el costo baja ese IVA en Resultados, el cierre, los ciclos, las máquinas y las pólizas, y el dinero que salió sigue igual; la devolución del SAT entra al flujo y no es ingreso; la regla se puede regresar.",
    "falta": "Que Luis diga cuál de las dos es la del rancho. Mientras, cuenta el total."
+  },
+  {
+   "nombre": "Preguntarle al rancho de una parcela, un cultivo, una persona u otra cosa, y de cualquier fecha (Mensajes → AgroGestión)",
+   "estado": "PARCIAL",
+   "prueba": "consultas.test (42) · periodos.test · dicho (80) · auditoria_cambio_de_anio (19)",
+   "probado": "Con datos inventados y con una copia de los de producción, sólo para leer: lo gastado, lo vendido y cómo va se contesta de esa parcela o de ese cultivo, y lo de todas las parcelas suma el cierre al centavo en cinco periodos distintos; lo que no se sabe separar se dice; lo que se le pagó a la gente sale del flujo; días, tramos de meses, desde un mes y los últimos tantos días.",
+   "falta": "Que Luis, Migue y Fito le pregunten como hablan, y ver qué no entiende."
   }
  ]
 }
