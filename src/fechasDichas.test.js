@@ -12,6 +12,8 @@ process.env.TZ = "America/Mexico_City";
 test("una_fecha_guardada_se_dice_y_lo_que_no_es_fecha_se_queda_como_viene", () => {
   assert.equal(fechaDicha("2026-12-24"), "24 dic 2026"); assert.equal(fechaDicha("2026-12-25T01:59:00.000Z"), "24 dic 2026", "lo de las 8 de la noche es de ese día");
   assert.equal(fechaDicha(""), ""); assert.equal(fechaDicha(null), ""); assert.equal(fechaDicha(undefined), ""); assert.equal(fechaDicha("sin día"), "sin día");
+  assert.equal(fechaDicha("2026-12"), "diciembre de 2026", "un mes se dice como mes, no como el último día del anterior"); assert.equal(fechaDicha("2026"), "2026"); assert.equal(fechaDicha(12), "12"); assert.equal(fechaDicha("12"), "12");
+  assert.equal(fechaDicha(new Date("2026-12-25T01:59:00.000Z")), "24 dic 2026"); assert.equal(fechaDicha("Tue Dec 24"), "Tue Dec 24");
 });
 test("en_un_pagare_o_una_remision_la_fecha_va_completa", () => {
   assert.equal(fechaCompleta("2026-12-24"), "24 de diciembre de 2026"); assert.equal(fechaCompleta(""), ""); assert.equal(fechaCompleta("por definir"), "por definir");

@@ -451,7 +451,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose, parc
                 esCuadrilla && ["Pago", form.modalidad === "jornal" ? `${form.personas} pers. × ${fmt(form.tarifa)}` : form.modalidad === "tarea" ? `Tarea ${fmt(form.tarifa)}` : `${form.unidades} × ${fmt(form.tarifa)}`],
                 form.tipo === "Cosecha" && form.cosechaCant && ["Cosechado", `${fmtN(parseFloat(form.cosechaCant))} ${form.cosechaUnidad}`],
                 form.insumos.length > 0 && ["Insumos", form.insumos.map(i => `${i.nombre} (${i.cantidad})`).join(", ")],
-                ["Fecha", form.fecha],
+                ["Fecha", fechaDicha(form.fecha)],
                 form.observaciones && ["Notas", form.observaciones],
               ].filter(Boolean).map(([l, v]) => (
                 <div key={l} className="confirm-row"><span className="cr-label">{l}</span><span className="cr-val">{v}</span></div>

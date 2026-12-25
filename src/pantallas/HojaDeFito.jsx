@@ -219,7 +219,7 @@ function HojaDeFito({ data, add, upd, session, onClose }) {
                   <span className="badge">{hoja.superficie ?? "?"} ha</span>
                 </div>
                 <div className="text-xs text-muted mt-1">
-                  {hoja.cultivo || "sin cultivo"} · {hoja.fecha || "sin fecha"} · entró por {comoEntro}
+                  {hoja.cultivo || "sin cultivo"} · {fechaDicha(hoja.fecha) || "sin fecha"} · entró por {comoEntro}
                 </div>
                 {!indicacion.parcelaReconocida && (
                   <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>

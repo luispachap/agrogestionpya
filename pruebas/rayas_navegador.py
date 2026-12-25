@@ -114,7 +114,7 @@ with sync_playwright() as p:
     caso("si el día no se leyó, se pregunta; no se supone", "¿De qué día es esta raya?" in m and "sin día" in m, plano(m)[:400])
     pg.get_by_label("Día de esta raya").fill("2024-10-08"); pg.get_by_role("button", name="Poner ese día a los renglones").click(); pg.wait_for_timeout(500)
     m = pg.locator(".modal-sheet").inner_text()
-    caso("con el día dicho, los renglones lo llevan y deja de preguntarse", "¿De qué día es esta raya?" not in m and "2024-10-08" in m, plano(m)[:300])
+    caso("con el día dicho, los renglones lo llevan y deja de preguntarse", "¿De qué día es esta raya?" not in m and "8 oct 2024" in m, plano(m)[:300])
     pg.get_by_role("button", name="Marcar todos").click(); pg.get_by_role("button", name="Incorporar lo marcado").click(); pg.wait_for_timeout(700)
     l3 = de(pg, "historico_lote"); r3 = l3[-1]["datos"]["renglones"] if len(l3) == 2 else []
     caso("queda en el histórico con ese día y la marca de que lo dijo una persona", len(r3) == 6 and all(x["fecha"] == "2024-10-08" and x.get("fechaDicha") for x in r3), r3[:1])

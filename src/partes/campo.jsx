@@ -462,7 +462,7 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
                 ["Actividad", form.tipo],
                 ["Horas", `${form.horas_trab} horas`],
                 form.tipo === "Cosecha" && form.cosechaCant && ["Cosechado", `${fmtN(parseFloat(form.cosechaCant))} ${form.cosechaUnidad}`],
-                ["Fecha", form.fecha || today()],
+                ["Fecha", fechaDicha(form.fecha || today())],
                 form.maquinariaId && ["Equipo", data.maquinaria.find(m => m.id === form.maquinariaId)?.nombre || "—"],
                 categoria === "tractorista" && form.extras.diesel_cargado && ["Diesel cargado", `${form.extras.diesel_cargado} L`],
                 categoria === "tractorista" && form.extras.diesel_inicial && ["Nivel diesel", `${form.extras.diesel_inicial}→${form.extras.diesel_final || "?"} L`],
@@ -857,7 +857,7 @@ export function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout
                 ["Pago", form.modalidad === "jornal" ? `${form.personas} personas × $${form.tarifa}` : form.modalidad === "tarea" ? `Tarea: $${form.tarifa}` : `${form.unidades} cajas × $${form.tarifa}`],
                 ["Flete", form.flete > 0 ? `$${form.flete}` : "Sin flete"],
                 form.tipo === "Cosecha" && form.cosechaCant && ["Cosechado", `${fmtN(parseFloat(form.cosechaCant))} ${form.cosechaUnidad}`],
-                ["Fecha", form.fecha || today()],
+                ["Fecha", fechaDicha(form.fecha || today())],
                 form.insumos.length > 0 && ["Insumos", form.insumos.map(i => `${i.nombre} (${i.cantidad})`).join(", ")],
                 form.observaciones && ["Notas", form.observaciones],
               ].filter(Boolean).map(([l, v]) => (
@@ -1334,7 +1334,7 @@ export function TrabCompras({ data, add, setInv, session, online, onLogout }) {
                 ["Compra", form.descripcion],
                 ["Proveedor", form.proveedor || "—"],
                 ["Monto", fmt(parseFloat(form.monto) || 0)],
-                ["Fecha", form.fecha],
+                ["Fecha", fechaDicha(form.fecha)],
                 form.items.length > 0 && ["Artículos", form.items.map(i => `${i.nombre} (${i.cantidad})`).join(", ")],
                 ["Comprobante", form.ticket ? "Adjuntado" : "Sin comprobante"],
               ].filter(Boolean).map(([l, v]) => (

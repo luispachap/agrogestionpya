@@ -16,7 +16,7 @@ process.env.TZ = "America/Mexico_City";
 const NOCHE = "2026-12-25T01:59:00.000Z";      // las 7:59 de la noche del 24, en el rancho
 
 test("lo_que_paso_en_la_noche_es_de_ese_dia_y_no_del_siguiente", () => {
-  assert.equal(diaDe(NOCHE), "2026-12-24"); assert.equal(diaDe("2026-12-24"), "2026-12-24"); assert.equal(diaDe(""), null); assert.equal(diaDe("cualquier cosa"), null);
+  assert.equal(diaDe(NOCHE), "2026-12-24"); assert.equal(diaDe("2026-12-24"), "2026-12-24"); assert.equal(diaDe(""), null); assert.equal(diaDe("cualquier cosa"), null); assert.equal(diaDe("2026-12"), null, "un mes no es un día"); assert.equal(diaDe("2026"), null); assert.equal(diaDe(7), null);
   assert.equal(diaYHora(NOCHE), "24 dic 2026, 7:59 p.m."); assert.equal(diaYHora("2026-12-24"), "24 dic 2026"); assert.equal(diaYHora(""), "");
 });
 test("a_quien_se_da_de_baja_en_la_noche_su_ultimo_dia_es_ese", () => {
