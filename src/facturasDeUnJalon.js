@@ -268,7 +268,8 @@ export function revisarDicho(lista, dicho = {}) {
   for (const [l, mias] of [[lista.proveedores, true], [lista.aparte, false]]) for (const g of l) {
     const x = cero(); grupos.set(g.clave, x);
     for (const f of g.facturas) { const d = loDicho(f, g, dicho); for (const y of [x, t]) {
-      if (d.hace === "gasto" || d.hace === "fiado") { y.nuevas++; y.monto += cent(f.total); if (d.propuesta) y.propuestas++; }
+      if (d.hace && d.propuesta) y.propuestas++;
+      if (d.hace === "gasto" || d.hace === "fiado") { y.nuevas++; y.monto += cent(f.total); }
       else if (d.hace) y[d.hace === "ya_contada" ? "yaContadas" : d.hace]++;
       else if (y === x || mias) { y.faltan++; y.montoQueFalta += cent(f.total); if (FALTA[d.falta]) y[FALTA[d.falta]]++; } } }
   }

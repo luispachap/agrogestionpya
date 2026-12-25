@@ -80,7 +80,7 @@ export const AJUSTES = {
   // Interruptores para regresar un proceso a como estaba (src/tutoriales.js, INTERRUPTORES): si la gente dice que estorba.
   proc_antes_de_aplicar: { defecto: "si", opciones: { si: "Con el cuadro «Antes de aplicar» (clima, mismo ingrediente, dosis)", no: "Como estaba antes, sin ese cuadro" }, nombre: "Aplicaciones: el cuadro «Antes de aplicar»" },
   // Lo dice el rancho una vez (src/ivaDeFacturas.js): si el IVA se pide en devolución, no es costo.
-  iva_facturas: { defecto: "costo", opciones: { costo: "Es parte del costo: cuenta el total de la factura", recupera: "Se recupera: el costo va sin IVA, y el IVA se dice aparte" }, nombre: "Facturas · qué se hace con su IVA" },
+  iva_facturas: { defecto: "costo", opciones: { costo: "Es parte del costo", recupera: "Se recupera, no es costo" }, nombre: "Facturas · qué se hace con su IVA" },
   // Cuándo la app dice «conviene revisarla» de una máquina (src/equipos.js). PROVISIONALES: falta que Migue y Luis digan los suyos.
   maq_pct_revisar: { defecto: 50, minimo: 5, maximo: 200, nombre: "Maquinaria · conviene revisarla cuando lo gastado en reparaciones en el periodo llega a este % de lo que cuesta reponerla" },
   maq_veces_revisar: { defecto: 4, minimo: 2, maximo: 50, nombre: "Maquinaria · conviene revisarla cuando se ha reparado estas veces en el periodo" },

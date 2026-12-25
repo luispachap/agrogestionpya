@@ -41,7 +41,7 @@ gasto = lambda i, fecha, monto, concepto, categoria, **mas: {"id": i, "fecha": f
 rancho(t); t["egresos"] = {x["id"]: x for x in [gasto("g-balero", "2026-03-16", 1350, "Balero para la sembradora", "refacciones", proveedor="Ferreteria El Clavo", metodo="efectivo"), gasto("g-diesel", "2026-01-15", 800, "Diesel", "combustible", proveedor="Gasolinera de Prueba", metodo="efectivo", vehiculoId="m1")]}
 COLA = "() => JSON.parse(localStorage.getItem('agro_cola_v8:localhost') || '[]').length"
 CUENTAS = """() => { const c = window.__agroCuentas(), d = window.__agroDatos, vivo = (x) => !x.cancelado, p = (n) => Math.round(n * 100) / 100;
-  return { gastos: d.egresos.filter(vivo).length, costo: c.resultado.egresos, sale: c.flujo.egresos, meses: Object.fromEntries(c.flujo.meses.map(m => [m.mes, m.egresos])), sinDecir: c.resultado.porClasificar.n,
+  return { gastos: d.egresos.filter(vivo).length, costo: c.resultado.egresos, sale: c.flujo.egresos, meses: Object.fromEntries(c.flujo.meses.filter(m => m.egresos).map(m => [m.mes, m.egresos])), sinDecir: c.resultado.porClasificar.n,
     debe: p(d.creditos.filter(vivo).reduce((s, x) => s + x.monto - (x.abonos || []).reduce((y, a) => y + a.monto, 0), 0)), deudas: d.creditos.filter(vivo).length }; }"""
 DE = "(q) => window.__agroDatos.egresos.filter(e => !e.cancelado && String(e.proveedor || '').startsWith(q)).sort((a, b) => a.fecha.localeCompare(b.fecha)).map(e => [e.fecha, e.monto, e.parcelaId || e.vehiculoId || e.cultivo || e.destinoInsumo || e.categoria, e.metodo, !!e.uuid])"
 

@@ -156,7 +156,7 @@ export function Facturas({ data, docs, lista, dicho, setDicho, add, upd, anotar,
       {lista.n > 0 && <div className="flex-b"><b>{n(lista.proveedores.length, "proveedor", "proveedores")}</b><span className="text-sm text-muted">{facturas(lista.n)} · {fmt(lista.monto)}</span></div>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))", gap: "0 24px", alignItems: "start", marginTop: 6 }}>{(todos ? lista.proveedores : lista.proveedores.slice(0, PRIMEROS)).map(bloque)}</div>
       {!todos && lista.proveedores.length > PRIMEROS && <button className="btn btn-outline" style={{ width: "100%" }} onClick={() => setTodos(true)}>Ver los {lista.proveedores.length - PRIMEROS} que faltan</button>}
-      {lista.nAparte > 0 && <div style={RAYITA}><Plegable titulo={`A nombre de otro RFC: ${facturas(lista.nAparte)}, ${fmt(lista.montoAparte)}`} abierto={!!ver.aparte} onAbrir={() => abre("aparte")} />
+      {lista.nAparte > 0 && <div style={lista.n > 0 ? RAYITA : undefined}><Plegable titulo={`A nombre de otro RFC: ${facturas(lista.nAparte)}, ${fmt(lista.montoAparte)}`} abierto={!!ver.aparte} onAbrir={() => abre("aparte")} />
         {ver.aparte && <><div className="text-xs text-muted">No están a nombre de ningún titular del rancho ({[...new Set(lista.aparte.flatMap(g => g.aNombreDe))].slice(0, 4).join(", ")}): no se propone nada. Si alguna sí fue gasto del rancho, dilo; si no, escoge "{NO_CUENTA.ajena}". Si es de un titular, falta poner su RFC en Socios.</div>{lista.aparte.map(bloque)}</>}</div>}
       {(lista.n > 0 || rev.hacer > 0) && <div className="captura-pie">
         {falla && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{falla}</div>}

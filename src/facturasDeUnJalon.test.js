@@ -274,6 +274,7 @@ test("de_quien_nunca_ha_sido_del_rancho_se_propone_lo_mismo_la_vez_siguiente", (
   const d = subir(rancho(), { n: 1 }, { n: 2, de: GASO }, { n: 3, de: LUZ }, { n: 4, de: FERRE }); meter(d, { [clave(FERTI)]: { destino: "bodega" }, [clave(GASO)]: { destino: "ajena" }, [clave(LUZ)]: { destino: "cancelada" }, [clave(FERRE)]: { destino: "general" } });
   subir(d, { n: 11, fecha: "2026-04-10" }, { n: 12, de: GASO, fecha: "2026-04-10" }, { n: 13, de: LUZ, fecha: "2026-04-10" }, { n: 14, de: FERRE, fecha: "2026-04-10" });
   assert.deepEqual([FERTI, GASO, LUZ, FERRE].map(p => dice(d, p)), ["bodega", "ajena", "", "general"], "que cancelaron una no dice nada de las demás"); assert.equal(de(lista(d), GASO).propuesto.fecha, "2026-03-10");
+  const v = revisarDicho(lista(d), {}); assert.deepEqual([v.nuevas, v.descartar, v.propuestas, v.faltan], [1, 2, 3, 1], "se sabe cuántas van propuestas, también las que no van a contar");
   const r = meter(d, {}); assert.ok(r.ok, r.dice); assert.deepEqual([gastos(d).length, lista(d).n], [2, 1], "lo propuesto vale al tocar el botón: dos se descartan, una es gasto y la que no se sabe se queda");
   // Si ese proveedor sí tiene algo que cuenta, una que no era del rancho no contesta por las demás.
   const m = subir(rancho(), { n: 21, de: GASO }, { n: 22, de: GASO, fecha: "2026-04-01" }); meter(m, { [clave(GASO)]: { destino: "maquina:m1" }, [U(22)]: { destino: "ajena" } }); subir(m, { n: 23, de: GASO, fecha: "2026-05-01" }); assert.equal(dice(m, GASO), "maquina:m1");
