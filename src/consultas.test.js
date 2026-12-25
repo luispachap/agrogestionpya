@@ -858,3 +858,38 @@ test("lo_gastado_en_la_bodega_no_trae_lo_general_del_rancho", () => {
   const t = pregunta("¿Cuánto se ha gastado en la bodega este mes?", data, { costoDe: (per) => costoDe(data, per) }).texto;
   assert.match(t, /Trabajo de bodega: \$300/); assert.match(t, /Trabajo general de la bodega: \$700/); assert.doesNotMatch(t, /5,000|5,700/, "supervisar el rancho no es de la bodega");
 });
+
+// 25 dic, preguntándole con los datos del rancho lo que se pregunta un sábado.
+test("el_gas_no_es_el_ganado_ni_un_gasto_cualquiera", () => {
+  const data = { ...RANCHO, actividades: [...RANCHO.actividades, { id: "v1", fecha: "2026-12-05", tipo: "Pastura y ganado", costoMO: 800, costoTotal: 800, esBodega: true, cultivoBodega: "__general__" }, { id: "h1", fecha: "2026-12-05", tipo: "Sacar hule", costoMO: 60, costoTotal: 60, parcelaId: "p4" }],
+    egresos: [...RANCHO.egresos, { id: "g1", fecha: "2026-12-05", monto: 350, categoria: "servicios", concepto: "Gas para el montacargas" }, { id: "g2", fecha: "2026-12-05", monto: 1700, categoria: "otro", concepto: "Gastos del lunes" }, { id: "g3", fecha: "2026-12-05", monto: 90, categoria: "otro", concepto: "Gasolina de la moto" }] }, r = (f) => pregunta(f, data, { costoDe: (per) => costoDe(data, per) }).texto;
+  const g = r("¿Cuánto gastamos en gas este mes?"); assert.match(g, /Gastos que dicen «gas»: \$350 en 1 gasto/); assert.doesNotMatch(g, /Trabajos de «gas»|1,700|2,140|\$90/);
+  assert.match(r("¿Cuánto gastamos en gasolina este mes?"), /\$90 en 1 gasto/); for (const f of ["¿Cuánto llevamos en hule este mes?", "¿Cuánto llevamos en hules este mes?"]) assert.match(r(f), /\$60 en 1 registro/, f); assert.match(r("¿Cuánto pagamos de luz en noviembre?"), /\$900/);
+});
+test("cuanta_gente_hubo_un_dia_se_contesta_de_ese_dia", () => { for (const f of ["¿Cuánta gente hubo el lunes?", "¿Cuántos hubo ayer?", "¿cuánta gente anduvo hoy?", "¿Cuántas personas hubo el 3 de diciembre?"]) assert.equal(entenderPregunta(f)?.consulta, "hoy", f); });
+test("quien_nos_debe_dice_tambien_lo_que_le_deben_a_la_bodega_a_quien_la_puede_ver", () => {
+  const nota = (id, cliente, total) => nuevoEvento({ id, tipo: T_NOTA_ANTERIOR, cuando: "2026-12-01T18:00:00Z", fecha: "2026-12-01", quien: { id: "u", nombre: "U" }, azar: 0.3, datos: { clienteId: cliente.toLowerCase(), cliente, total, debe: total, fechaDeLaNota: "2026-11-20", folio: id, corte: "2026-12-01" } }), data = { eventos: [nota("n1", "Tienda Uno", 700), nota("n2", "Tienda Dos", 1300)] };
+  for (const f of ["¿Quién nos debe?", "¿Cuánto falta por cobrar?"]) assert.match(pregunta(f, data, { pantallasDelRol: [...ADMIN, "caja-bodega"], rol: "admin" }).texto, /Por cobrar: nada pendiente[^]*A la bodega le deben sus clientes \$2,000 \(2\)\. Va en la cuenta de la bodega\./, f);
+  assert.doesNotMatch(pregunta("¿Quién nos debe?", data, { pantallasDelRol: ["consignaciones"], rol: "finanzas" }).texto, /bodega/, "quien no ve la bodega no se entera"); assert.doesNotMatch(pregunta("¿Cuánto debemos?", data, { pantallasDelRol: [...ADMIN, "caja-bodega"], rol: "admin" }).texto, /sus clientes/);
+});
+test("lo_que_se_le_debe_a_alguien_dice_si_se_paga_con_cosecha", () => {
+  const d = (id, monto, formaPago) => ({ id, proveedor: "Sr Inventado", monto, fecha: "2026-10-01", formaPago, concepto: "Préstamo", abonos: [] });
+  assert.match(pregunta("¿Cuánto se le debe al Sr Inventado?", { creditos: [d("c1", 700, "cosecha"), d("c2", 300, "cosecha")] }).texto, /^Al Sr Inventado se le debe \$1,000 en 2 deudas\. Todo se paga con cosecha, no con dinero\./);
+  assert.match(pregunta("¿Cuánto se le debe al Sr Inventado?", { creditos: [d("c1", 700, "cosecha"), d("c2", 300, "dinero")] }).texto, /en 2 deudas\. Con dinero \$300 · con cosecha \$700\./);
+  assert.match(pregunta("¿Cuánto se le debe a Agroinsumos?", { creditos: [{ ...d("c1", 700, "dinero"), proveedor: "Agroinsumos" }] }).texto, /^A Agroinsumos se le debe \$700 en 1 deuda\.\n/);
+});
+test("las_vacaciones_que_pago_la_raya_no_son_trabajos_de_vacaciones", () => {
+  const v = (id, fecha) => ({ id, fecha, tipo: "Vacaciones", costoMO: 500, costoTotal: 500, trabajadorNombre: "PERSONA UNO", _deRaya: { ausencia: "Vacaciones" }, _ausencia: true }), data = { ...RANCHO, actividadesContables: [...RANCHO.actividades, v("v1", "2026-12-01"), v("v2", "2026-12-02")] };
+  const t = pregunta("¿Cuánto se pagó de vacaciones este mes?", data, { costoDe: (per) => costoDe(data, per) }).texto; assert.match(t, /Lo que la raya pagó como «vacaciones»: \$1,000 en 2 días/); assert.doesNotMatch(t, /Trabajos de/);
+});
+test("lo_que_hicieron_las_cuadrillas_es_de_ellas_y_no_de_toda_la_gente", () => {
+  const a = (id, fecha, tipo, trabajadorNombre, mas = {}) => ({ id, fecha, tipo, trabajadorNombre, parcelaId: "p4", costoMO: 100, costoTotal: 100, _deRaya: {}, ...mas });
+  const data = { ...RANCHO, actividadesContables: [a("1", "2026-11-10", "Riego", "PERSONA UNO"), a("2", "2026-11-11", "Corte", "Cuadrilla Inventada", { _deRaya: { cuenta: { personas: 12 } } }), a("4", "2026-11-12", "Deshierbe", "Cuadrilla Inventada", { _deRaya: {} }), a("3", "2026-11-17", "Cuadrilla", "Cuadrilla Inventada", { parcelaId: null, costoTotal: 900, _deRaya: { cuenta: { personas: 9 } } })] };
+  const t = pregunta("¿Qué hicieron las cuadrillas en noviembre?", data).texto; assert.match(t, /^En noviembre de 2026, las cuadrillas:/); assert.match(t, /· Corte en Rancho 4: 1 día, hasta 12 personas/); assert.match(t, /· Sin decir qué hicieron ni en dónde: 1 día, hasta 9 personas/); assert.match(t, /· Deshierbe en Rancho 4: 1 día(\n|$)/, "de cuántos eran no hay nada escrito: no se dice que era una persona"); assert.doesNotMatch(t, /Riego/);
+  assert.match(pregunta("¿Qué hicieron las cuadrillas en octubre?", data).texto, /^En octubre de 2026 no hay trabajo de cuadrillas registrado/);
+});
+test("que_cultivo_dejo_mas_se_contesta_ciclo_por_ciclo_y_diciendo_lo_que_no_se_sabe", () => {
+  for (const f of ["¿Cuál es el cultivo que más dejó?", "¿Qué cultivo dejó más?", "¿Qué cultivo es el más rentable?"]) {
+    const t = deRancho(f).texto; assert.match(t, /^Lo que dejó cada cultivo, lo vendido menos su costo directo:\n· Ajo 2025-2026: se vendió \$50,000 y no hay costo registrado: no se sabe cuánto quedó\n· Chile 2026: \$6,000 a favor \(se vendió \$9,000 y costó \$3,000\)/, f); assert.match(t, /Sin ventas a su nombre: Ajo 2026-2027/);
+  }
+});

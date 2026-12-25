@@ -4,16 +4,18 @@
 //   lista     [{ tipo, donde, dias (0: se sabe qué fue y no qué días), mas (personas el día que más), sinHoras (ninguno de sus días tiene entrada y salida) }]
 //   dias      en cuántos días hay trabajo      gente    cuántas personas hubo el día que más
 //   sinHoras  los días que están en la tabla sin entrada ni salida: salen aquí y su costo todavía no cuenta      sinDias   lo pagado sin decir de qué días
-import { loHecho, quienLoHizo } from "./porPersona.js";
+import { esCuadrilla, esPagoDeGrupo, loHecho, quienLoHizo } from "./porPersona.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
 import { sumarDinero } from "./calculos.js";
 import { BODEGA_GENERAL, NOMBRE_DE_LO_GENERAL, nombreDeBodega, queGeneralEs } from "./cuadrillas.js";
 
-export function loTrabajado(data = {}, { desde, hasta, hoy = hasta, suyo = null } = {}) {
-  const actividades = data.actividadesContables || data.actividades || [], eventos = data.eventos || [], parcela = (id) => (data.parcelas || []).find(x => x.id === id)?.nombre, fichas = new Map([...(data.trabajadores || []), ...(data.encargados || [])].map(t => [t.id, t.nombre]));
+// `cuadrillas`: sólo lo de ellas (los grupos de la raya y los eventuales), no lo de toda la gente.
+export const esDeCuadrilla = (a) => esCuadrilla(a?.trabajadorNombre) || esPagoDeGrupo(a) || Number(a?.cuadrilla_personas) > 1 || Number(a?._deRaya?.cuenta?.personas) > 1;
+export function loTrabajado(data = {}, { desde, hasta, hoy = hasta, suyo = null, cuadrillas = false } = {}) {
+  const todas = data.actividadesContables || data.actividades || [], actividades = cuadrillas ? todas.filter(esDeCuadrilla) : todas, eventos = data.eventos || [], parcela = (id) => (data.parcelas || []).find(x => x.id === id)?.nombre, fichas = new Map([...(data.trabajadores || []), ...(data.encargados || [])].map(t => [t.id, t.nombre]));
   const por = new Map(), porDia = new Map(), sinHoras = [];
-  for (const x of loHecho({ actividades, eventos, catalogo: catalogoDeClaves(eventos), hasta: hoy, cuantas: Infinity, quien: quienLoHizo(data), nombre: (id) => fichas.get(id) || "" })) {
+  for (const x of loHecho({ actividades, eventos: cuadrillas ? [] : eventos, catalogo: catalogoDeClaves(eventos), hasta: hoy, cuantas: Infinity, quien: quienLoHizo(data), nombre: (id) => fichas.get(id) || "" })) {
     const donde = lugarDeActividad(x, parcela); if (x.fecha < desde || x.fecha > hasta || (suyo && !suyo(x, donde))) continue;
     const k = `${x.tipo}|${donde}`, g = por.get(k) || { tipo: x.tipo, donde, fechas: [], mas: 0, total: 0, sinHoras: true }, son = x.personas || 1;
     g.fechas.push(x.fecha); g.mas = Math.max(g.mas, son); g.total += son; g.sinHoras = g.sinHoras && !!x.sinHoras; por.set(k, g);

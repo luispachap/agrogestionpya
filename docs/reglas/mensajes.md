@@ -238,6 +238,10 @@ dice con los que hay (`noHay`), nunca se contesta con otras fechas. Un trabajo o
 qué se pagó aparte; «flujo de efectivo» es todo el dinero. «¿Qué vende más la bodega?» y «¿cuánto ajo vendió?», del detalle por producto (`delProducto`).
 Lo sembrado de un año o de un ciclo que ya pasó son las parcelas donde estuvo (`loDeAntes`), no lo que hay en la tierra; y la última lluvia, su día.
 
+Una palabra corta se busca entera (`comoPalabra`: «gas» encontraba el ganado y los «gastos»). «¿Qué hicieron las cuadrillas?» es lo de ellas (`loTrabajado` con
+`cuadrillas`) y, si la raya no dice qué hicieron, se dice. «¿Quién nos debe?» trae también, en su renglón, lo que le deben a la bodega, sólo a quien la puede ver.
+«¿Qué cultivo dejó más?» va ciclo por ciclo (`loQueDejoCada`): sin ventas a su nombre o sin costo no se dice cuánto quedó.
+
 **LO SEMBRADO Y CUÁNDO SE HIZO UN TRABAJO (`src/deLoSembrado.js`, 25 dic).** «¿Qué hay sembrado?», «¿dónde hay ajo?», «¿cuántas hectáreas?», «¿qué hay en
 Rancho 4?» y «¿cuándo se sembró?» salen de `enLaTierra`, `hectareasDe` y `sembradoEl` (lo mismo que los inicios y Parcelas); lo que la raya trae sembrado y falta poner en
 el Calendario se dice aparte. «¿Cuándo se deshierbó Don José 2?» busca el trabajo por cómo empieza su nombre entre los registrados (`loHecho`, también lo pintado

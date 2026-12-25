@@ -3942,6 +3942,33 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Dicen con qué se paga (`conQueSePaga`, deudas.js), como ya lo hacía Deudas."
+  },
+  {
+   "n": 345,
+   "modulo": "Mensajes",
+   "que": "El asistente contestaba mal lo que se gastó en gas: sumaba la pastura del ganado y todo gasto que dijera «gastos»",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una palabra corta (gas, luz, hule) se busca entera (`comoPalabra`, deQueSePregunta.js)."
+  },
+  {
+   "n": 346,
+   "modulo": "Mensajes",
+   "que": "«¿Quién nos debe?» decía que nada pendiente con clientes que le deben a la bodega, y «¿qué hicieron las cuadrillas?» contestaba con lo de toda la gente",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo de la bodega sale en su renglón a quien puede verla; lo de las cuadrillas es sólo de ellas, y si la raya no dice qué hicieron, se dice."
+  },
+  {
+   "n": 347,
+   "modulo": "Mensajes",
+   "que": "El asistente no sabía cuánta gente hubo un día ni qué cultivo dejó más, y a unas vacaciones que pagó la raya les decía trabajos",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "`loQueDejoCada` (deQueSePregunta.js) dice ciclo por ciclo y qué no se sabe. Lo que se le debe a alguien dice si se paga con cosecha."
   }
  ],
  "no_se_pudo": [

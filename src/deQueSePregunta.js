@@ -228,6 +228,14 @@ export function comoVa(h, { q, hoy, data, costoDe, porHa = false }) {
   return { irA: "reportes", texto: (d.ingresoTotal > 0 ? [`${Inicio(p, h)}:`, ...contra(d.ingresoTotal, costo), porHa ? h.parcela ? cadaHa(d.ingresoTotal - costo, Number(h.parcela.hectareas) || 0, [h.parcela.nombre]) : "· Por hectárea se dice por ciclo, sin decir fechas." : "", h.cultivos ? INDIRECTO : ""] : [`${Inicio(p, h)} ${vaOFue(p, hoy)} ${fmt(costo)} de costo${h.cultivos ? " directo" : ""} y no hay ventas registradas.`]).filter(Boolean).join("\n") };
 }
 
+// «¿Qué cultivo dejó más?»: ciclo por ciclo, lo vendido menos su costo directo. Lo que no se sabe se dice: sin ventas a su nombre no hay con qué compararlo.
+export function loQueDejoCada({ hoy, data }) {
+  const l = ciclosDe(data, {}, hoy), con = l.filter(c => c.ingresoTotal > 0).map(c => ({ c, queda: c.total > 0 ? sumarDinero(c.ingresoTotal, -c.total) : null })).sort((a, b) => (b.queda ?? b.c.ingresoTotal) - (a.queda ?? a.c.ingresoTotal)), sin = l.filter(c => !(c.ingresoTotal > 0) && c.total > 0).sort((a, b) => b.total - a.total);
+  if (!con.length) return { sinDatos: true, irA: "reportes", texto: ["Todavía no hay ventas que digan de qué cultivo son: no se sabe cuál dejó más.", sinCultivoDicho(data)].filter(Boolean).join("\n") };
+  const una = ({ c, queda }) => `· ${c.nombre}: ${queda == null ? `se vendió ${fmt(c.ingresoTotal)} y no hay costo registrado: no se sabe cuánto quedó` : `${fmt(Math.abs(queda))} ${queda >= 0 ? "a favor" : "en contra"} (se vendió ${fmt(c.ingresoTotal)} y costó ${fmt(c.total)})${c.falta.length ? ", y le puede faltar costo" : ""}`}`;
+  return { irA: "reportes", texto: ["Lo que dejó cada cultivo, lo vendido menos su costo directo:", ...con.slice(0, 6).map(una), sin.length ? `Sin ventas a su nombre: ${juntar(sin.slice(0, 5).map(c => `${c.nombre} (costó ${fmt(c.total)})`))}${sin.length > 5 ? `, y ${sin.length - 5} más` : ""}.` : "", sinCultivoDicho(data), INDIRECTO].filter(Boolean).join("\n") };
+}
+
 // ─── Otra cosa: mano de obra, insumos, diésel, luz, el deshierbe ──────────────────────────────────────────────────
 // Las líneas de Finanzas que la nombran, con su nombre de ahí. Lo demás se busca en los trabajos y en los gastos.
 const LINEAS = [[/^(mano|nominas?|rayas?|sueldos?|salarios?|personal|gente|trabajador(es)?)\b/, ["mo", "personal", "prestaciones", "bonos", "bajas"]], [/^insumos?$/, ["insumos", "insumos_directos", "ajustes_insumos", "consumo_general", "ajustes_generales"]], [/^(maquinaria|maquinas?|tractor(es)?|vehiculos?)$/, ["maq_cuota", "vehiculos"]], [/^prestacion(es)?$/, ["prestaciones"]], [/^(bonos?|incentivos?)$/, ["bonos"]], [/^mermas?$/, ["mermas"]]];
@@ -240,10 +248,15 @@ const APARTADOS_DICHOS = [[/^(mantenimientos?|reparacion(es)?|composturas?)$/, "
 export { cuantos, juntar };
 // Los trabajos y los gastos (o las ventas) que dicen una cosa en unas fechas. Un trabajo puede venir en varios renglones (repartido entre dos siembras).
 // («Sembrar» se busca también como «siembra»; «regar», como «riego»; de dos palabras, «sacar estacas», tienen que estar las dos.)
+// Una palabra corta («gas», «luz», «hule») se busca entera: recortada, «gas» encontraba el ganado y todo lo que dijera «gastos» (25 dic).
+const comoPalabra = (x) => {
+  const t = raiz(x).replace(/[^a-z0-9]/g, ""), o = x.replace(/[^a-z0-9]/g, ""); if (t.length > 3) return `\\b${t}`;
+  return `\\b(?:${[...new Set([t, o, o.replace(/s$/, ""), o.replace(/es$/, "")])].filter(w => w.length > 2).join("|") || o})(?:e?s)?\\b`;
+};
 function seBusca(h) {
-  const [uno, dos] = normalP(h.otra).split(" "), limpia = (x) => raiz(x).replace(/[^a-z0-9]/g, ""), r = UN_TRABAJO.test(uno) ? uno.slice(0, -2) : ""; if (!r) return new RegExp(`\\b${limpia(uno)}`);
+  const [uno, dos] = normalP(h.otra).split(" "), r = UN_TRABAJO.test(uno) ? uno.slice(0, -2) : ""; if (!r) return new RegExp(comoPalabra(uno));
   const raices = [r.length > 3 ? r : uno, r.replace(/e([^aeiou]+)$/, "ie$1"), r.replace(/o([^aeiou]+)$/, "ue$1")].filter((x, i, l) => (i === 0 || x !== r) && l.indexOf(x) === i);
-  return new RegExp(`${dos ? `(?=.*\\b${limpia(dos)})` : ""}.*\\b(?:${raices.join("|")})`);
+  return new RegExp(`${dos ? `(?=.*${comoPalabra(dos)})` : ""}.*\\b(?:${raices.join("|")})`);
 }
 export function loQueLaDice(que, h, p, data, menos = []) {
   const busca = seBusca(h), suya = suelto(h, p, data);
@@ -269,7 +282,10 @@ function lineasDeUnaCosa(que, h, p, { data, costoDe, suyo, r }) {
   if (generado.length) pon(`· ${prest[2]}: ${fmt(S(generado))}`, S(generado));
   if (l.length && !deEse.length && !generado.length) return l;
   const { t, g } = loQueLaDice(que, h, p, data, deEse);
-  if (t.length) pon(`· Trabajos de ${dice}: ${fmt(S(t))} en ${cuantos(new Set(t.map(x => x.id)).size, "registro", "registros")}`, S(t));
+  // Unas vacaciones o un festivo que pagó la raya no son un trabajo.
+  const pagos = t.filter(x => x.ausencia), hechos = t.filter(x => !x.ausencia);
+  if (pagos.length) pon(`· Lo que la raya pagó como ${dice}: ${fmt(S(pagos))} en ${cuantos(new Set(pagos.map(x => x.id)).size, "día", "días")}`, S(pagos));
+  if (hechos.length) pon(`· Trabajos de ${dice}: ${fmt(S(hechos))} en ${cuantos(new Set(hechos.map(x => x.id)).size, "registro", "registros")}`, S(hechos));
   if (g.length) pon(que === "gasto" ? `· Gastos que dicen ${dice}: ${fmt(S(g))} en ${cuantos(g.length, "gasto", "gastos")}` : `· Lo vendido que dice ${dice}: ${fmt(S(g))} en ${cuantos(g.length, "venta", "ventas")}`, S(g));
   return l;
 }
