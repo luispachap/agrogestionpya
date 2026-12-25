@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (252: 252 corregidos, 12 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (253: 253 corregidos, 13 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -361,6 +361,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 250 | Rendimiento por parcela | Los kilos por hectárea iban entre toda la parcela aunque se hubiera sembrado menos; dos cosechas de ajo corridas se sumaban entre las mismas hectáreas, y en el mapa, de dos cultivos del año salía uno | P2 | Corregido **sin publicar**: Entre lo que se sembró, cada cosecha de ajo en su ciclo, igual en Cosechas, el mapa, Para decidir y el asistente |
 | 251 | Rayas de Excel | La semana que cruza el año, si su título dice los dos años, no se podía leer | P2 | Corregido **sin publicar**: Se lee con uno o con los dos |
 | 252 | Aguinaldo | El aguinaldo que se deja dicho pasando el año cargaba su diferencia al año nuevo | P2 | Corregido **sin publicar**: Es costo del año que se ganó |
+| 253 | Parcelas | Cosechas decía "En descanso" con el ajo ya sembrado, y el pase de lista, la caja chica y las indicaciones no decían el cultivo: leían lo anotado en la ficha y no el Calendario | P2 | Corregido **sin publicar**: Todas dicen lo que está sembrado; si no hay nada, lo anotado |
 
 ## Lo que no se pudo ejecutar y por qué
 

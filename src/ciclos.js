@@ -21,7 +21,7 @@
 //    parcela; el general de bodega y lo que no tiene parcela van aparte.
 //    Nada de eso se reparte para que «cuadre».
 // ============================================================
-import { sumarDias, unico, totalCosecha, cuantaSemilla, delRancho, EN_DESCANSO } from "./calculos.js";
+import { sumarDias, unico, totalCosecha, cuantaSemilla, delRancho, EN_DESCANSO, fechaLocal } from "./calculos.js";
 
 const LEJOS = "2999-12-31";
 export function rangoDeSiembra(s) { return { ini: s.fechaSiembra || "0000-01-01", fin: s.fechaCosechaReal || s.fechaCosechaEstimada || LEJOS }; }
@@ -35,6 +35,8 @@ export function cultivoEn(siembras, parcelaId, fecha) {
   const en = siembrasEn(siembras, parcelaId, fecha), cultivos = [...new Set(en.map(s => s.cultivoNombre || "").filter(Boolean))];
   return { estado: en.length === 0 ? "sin_ciclo" : cultivos.length > 1 ? "varios" : "uno", cultivo: cultivos.length === 1 ? cultivos[0] : null, cultivos, siembras: en };
 }
+// Lo que tiene una parcela ese día, para decirlo junto a su nombre: lo sembrado según el Calendario; si no hay nada, lo anotado en su ficha.
+export const cultivoDeParcela = (parcela, siembras = [], fecha = fechaLocal()) => (parcela ? cultivoEn(siembras, parcela.id, fecha).cultivos.join(" y ") || String(parcela.cultivo || "").trim() : "");
 // DE QUÉ CULTIVO ES LO QUE SALIÓ DE ESA PARCELA (una venta, una cosecha, un envío): el que tenía ese día en el Calendario —si había dos, el que
 // ya estaba—; si ya había terminado, el último de ahí (hasta 90 días, la cola de la cosecha); si no, el anotado en la parcela. Nunca
 // «En descanso», que no es un cultivo: así se guardaba la venta del chile de una parcela que ya descansa (24 dic). Si no se sabe, vacío.

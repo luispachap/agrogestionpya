@@ -1,5 +1,6 @@
 // LA CAPTURA DE CAMPO de trabajadores, cuadrillas y externos: su registro, lo que llevan y sus compras. Va en el arranque y no aparte: es lo que más
 // se abre sin señal.
+import { cultivoDeParcela } from "../ciclos.js";
 import { revisarHorometro, compararConsumo } from "../maquinaria.js";
 import { unico } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -1018,7 +1019,7 @@ export function ExternoReg({ data, add, setInv, session, online, onLogout }) {
                   {p.foto ? <Foto src={p.foto} className="parcela-thumb" alt="" /> : <div className="parcela-thumb-ph"><Ic e={p.emoji || "🗺️"} /></div>}
                   <div className="parcela-body">
                     <div className="pc-name">{p.nombre}</div>
-                    <div className="pc-sub">{p.cultivo || "Sin cultivo"} · {p.hectareas} ha</div>
+                    <div className="pc-sub">{[cultivoDeParcela(p, data.siembras) || "Sin cultivo", Number(p.hectareas) > 0 ? `${p.hectareas} ha` : ""].filter(Boolean).join(" · ")}</div>
                     {sug && <div className="pc-tag"><Ic e="💡" /> {sug.actividad} este mes</div>}
                   </div>
                   {dist !== null && <div className="pc-dist"><span style={{ fontSize: 13, fontWeight: 800, color: "var(--accent)" }}>{dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}</span></div>}

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { catalogoEn as catalogoDeActividades } from "../actividades.js";
 import { Ic } from "../icons.jsx";
 import { today, getSugerencia, rangoSemanaNomina } from "../piezas.jsx";
+import { cultivoDeParcela } from "../ciclos.js";
 import { enUso } from "../facilidad.js";
 import { CLASES_AUSENCIA } from "../pagos.js";
 import { diaDeCadaQuien, diasSinDecir } from "../diaDeCadaQuien.js";
@@ -150,7 +151,7 @@ function PaseLista({ data, add, upd, session, onClose }) {
             <div className="form-group"><label className="form-label">Parcela donde trabajaron</label>
               <select className="inp" value={cap.parcelaId} onChange={e => setCap(c => ({ ...c, parcelaId: e.target.value }))}>
                 <option value="">Elegir…</option>
-                {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}{p.cultivo ? ` · ${p.cultivo}` : ""}</option>)}
+                {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{[p.nombre, cultivoDeParcela(p, data.siembras)].filter(Boolean).join(" · ")}</option>)}
               </select>
             </div>
             <div className="inp-row">

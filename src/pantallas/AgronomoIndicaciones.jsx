@@ -7,6 +7,7 @@ import { Ic } from "../icons.jsx";
 import { fmt, fmtN, formatearTelefonoMX } from "../calculos";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { today, AvisoReentrada, EditorRegistro, nombreDeCategoria } from "../piezas.jsx";
+import { cultivoDeParcela } from "../ciclos.js";
 
 /* ──── Helpers de WhatsApp e indicaciones ──── */
 // Arma el mensaje de WhatsApp para una indicación y devuelve un URL de wa.me
@@ -16,7 +17,7 @@ function urlWhatsAppIndicacion(data, tarea) {
   partes.push(`*INDICACIÓN — Agroselectos P&A*`);
   partes.push(``);
   partes.push(`*${tarea.titulo || "Indicación"}*`);
-  if (parcela) partes.push(`Parcela: ${parcela.nombre}${parcela.cultivo ? " · " + parcela.cultivo : ""}`);
+  if (parcela) partes.push(`Parcela: ${[parcela.nombre, cultivoDeParcela(parcela, data.siembras)].filter(Boolean).join(" · ")}`);
   if (tarea.prioridad) partes.push(`Prioridad: ${tarea.prioridad}`);
   if (tarea.detalle) { partes.push(``); partes.push(tarea.detalle); }
   partes.push(``);
@@ -272,7 +273,7 @@ function CompletarIndicacionModal({ tarea, data, add, upd, setInv, session, onCl
         </div>
         <div className="card" style={{ background: "rgba(228,178,63,.06)", border: "1px solid rgba(228,178,63,.2)" }}>
           <div className="font-bold">{tarea.titulo}</div>
-          {parcela && <div className="text-sm text-muted mt-1"><Ic e="📍" /> {parcela.nombre}{parcela.cultivo ? " · " + parcela.cultivo : ""}</div>}
+          {parcela && <div className="text-sm text-muted mt-1"><Ic e="📍" /> {[parcela.nombre, cultivoDeParcela(parcela, data.siembras)].filter(Boolean).join(" · ")}</div>}
           {tarea.detalle && <div className="text-sm mt-2">{tarea.detalle}</div>}
         </div>
         <div className="text-xs text-muted mb-3" style={{ marginTop: 12 }}>

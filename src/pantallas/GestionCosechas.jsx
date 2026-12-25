@@ -2,12 +2,12 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, pedirTexto } from "../avisar.js";
 import { unico, idDeCosecha, cancelarRegistroDeCosecha } from "../calculos.js";
-import { cultivoDeLaCosecha } from "../ciclos.js";
+import { cultivoDeLaCosecha, cultivoDeParcela } from "../ciclos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos";
 import { enUso } from "../facilidad.js";
-import { today, reporteCosechaParcela, registrarCosecha, nombreEjecutorAct, Foto, siembraActiva } from "../piezas.jsx";
+import { today, reporteCosechaParcela, registrarCosecha, nombreEjecutorAct, Foto } from "../piezas.jsx";
 import { salidasDe } from "../salidas.js";
 import { rendimientoPorBascula } from "../rendimiento.js";
 import { apartarSemilla, quitarSemilla } from "../semillaPropia.js";
@@ -40,7 +40,7 @@ function GestionCosechas({ data, add, upd, del, session, onClose }) {
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Rendimiento por parcela. Toca una para registrar lo cosechado, ver el detalle y ajustar.</div>
         {parcelas.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Todavía no hay parcelas. La cosecha se registra por parcela: primero da de alta una en «Parcelas».</div>}
         {parcelas.map(p => {
-          const r = reporteCosechaParcela(data, p.id), porBascula = bascula.filter(b => b.parcelaId === p.id), cultivo = p.cultivo || siembraActiva(data, p.id)?.cultivoNombre;
+          const r = reporteCosechaParcela(data, p.id), porBascula = bascula.filter(b => b.parcelaId === p.id), cultivo = cultivoDeParcela(p, data.siembras);
           return (
             <div key={p.id} className="card" style={{ cursor: "pointer" }} onClick={() => setDetalle(p.id)}>
               <div className="flex-b mb-2">

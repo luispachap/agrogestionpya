@@ -2,7 +2,7 @@
 // ciclo. Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hectareasDe } from "./ciclos.js";
+import { hectareasDe, cultivoDeParcela } from "./ciclos.js";
 import { hectareasEnCiclo } from "./analisis.js";
 import { rendimientoPorBascula, rendimientoDeCorridas } from "./rendimiento.js";
 
@@ -33,4 +33,10 @@ test("cada_cosecha_de_ajo_corrida_va_en_su_ciclo_y_no_se_suman_dos_entre_las_mis
   const r = rendimientoDeCorridas([corrida("2026-06-10", 5000), corrida("2027-01-15", 1000), corrida("2027-06-20", 9000), corrida("2027-07-01", 800, ["p1", "p2"]), corrida("2027-07-02", 50, [])], { parcelas: PARCELAS, siembras: [siembra("s1", "p1", "Ajo", "2026-09-20", 5)] });
   assert.deepEqual(r.map(x => [x.ciclo, x.parcelaId, x.kg, x.ha, x.kgHa]), [["Ajo 2026-2027", "p1", 9400, 5, 1880], ["Ajo 2026-2027", "p2", 400, 4, 100], ["Ajo 2026-2027", null, 50, null, null], ["Ajo 2025-2026", "p1", 6000, 10, 600]]);
   assert.deepEqual([r[0].conMezcla, r[0].corridas, r[0].calibres[0].calibre, r[0].calibres[0].cajas, r[3].conMezcla], [true, 2, "5", 940, false]); assert.deepEqual(rendimientoDeCorridas([], {}), []);
+});
+
+test("lo_que_tiene_una_parcela_es_lo_sembrado_y_no_lo_que_quedo_anotado_en_su_ficha", () => {
+  // La siembra que salió de la raya no cambia la ficha: Cosechas decía «En descanso» con el ajo en la tierra.
+  const s = [siembra("s1", "p1", "Ajo", "2026-09-20", 0, { fechaCosechaEstimada: "2027-05-30" }), siembra("s2", "p1", "Frijol", "2026-05-20", 0, { fechaCosechaReal: "2026-08-30", estado: "cosechada" })], p = { id: "p1", cultivo: "En descanso" };
+  assert.equal(cultivoDeParcela(p, s, "2026-12-24"), "Ajo"); assert.equal(cultivoDeParcela(p, s, "2026-06-10"), "Frijol"); assert.equal(cultivoDeParcela(p, [], "2026-12-24"), "En descanso"); assert.equal(cultivoDeParcela({ id: "p2" }, s, "2026-12-24"), ""); assert.equal(cultivoDeParcela(null, s, "2026-12-24"), "");
 });

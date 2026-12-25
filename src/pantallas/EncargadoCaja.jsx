@@ -6,6 +6,7 @@ import { CLASES_DE_SALIDA, ORDEN_DE_CLASES, nombreDeClase, claseDeSalida, revisa
 import { Ic } from "../icons.jsx";
 import { fmt, estaCancelado, vivos } from "../calculos";
 import { today, estiloCancelado, SelloCancelado, BotonCancelar, EditorRegistro } from "../piezas.jsx";
+import { cultivoDeParcela } from "../ciclos.js";
 import { enUso } from "../facilidad.js";
 
 /* ════════════ ENCARGADO — CAJA CHICA ════════════ */
@@ -108,7 +109,7 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
               <div className="form-group"><label className="form-label">¿De qué parcela?</label>
                 <select className="inp" aria-label="De qué parcela" value={form.parcelaId || ""} onChange={e => setForm(f => ({ ...f, parcelaId: e.target.value }))}>
                   <option value="">Escoge la parcela…</option>
-                  {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{p.nombre}{p.cultivo ? ` · ${p.cultivo}` : ""}</option>)}
+                  {enUso(data.parcelas).map(p => <option key={p.id} value={p.id}>{[p.nombre, cultivoDeParcela(p, data.siembras)].filter(Boolean).join(" · ")}</option>)}
                 </select>
               </div>
             )}
