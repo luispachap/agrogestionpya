@@ -94,6 +94,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   conserva `pozoId`), `riego` (parcela, pozo, horas de BOMBA) y `recibo_cfe`. Litros, lámina, kWh y luz se CALCULAN; sin
   aforo los litros «no se saben» (el diámetro del tubo no dice el gasto). `cruzarConCFE` avisa sin acusar
   (`TOLERANCIA_CFE` 20 %, provisional). `auditoria_riego`.
+  **REGAR TAMBIÉN ES UN TRABAJO (25 dic, `trabajosDeRiego`)**: la raya y la tabla del día dicen quién regó y en qué parcela. Para saber CUÁNDO se regó cuenta
+  igual que lo anotado aquí (`ultimoRiego` recibe los dos): la pantalla, el mapa, el asistente, el expediente y lo propuesto para mañana. No dice horas de
+  bomba: para litros, luz y el cruce con CFE sólo cuenta lo anotado. «Reparar sistema de riego» no es regar.
 - **`src/nutricion.js` + pantalla «Nutrición» (página `nutricion`, familia Captura de campo; administración y agrónomo
   capturan, Dirección ve): LAS UNIDADES POR PARCELA** (Fito, 8 dic). Eventos `nutri_composicion` (qué trae un producto,
   su clase, kilos del bulto, peso del litro), `nutri_meta` (unidades por hectárea del ciclo, con su fuente),

@@ -23,7 +23,7 @@ import { FALTA_DECIR_QUIEN } from "./porPersona.js";
 import { T_SALDO_RANCHO } from "./bodega.js";
 import { nombreDelCultivo } from "./ciclosDelRancho.js";
 import { cultivoEn, cultivoDeParcela } from "./ciclos.js";
-import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
+import { riegosDe, pozosDe, ultimoRiego, trabajosDeRiego } from "./riego.js";
 import { leFaltaVencimiento } from "./deudas.js";
 import { salidasDe } from "./salidas.js";
 import { rendimientoPorBascula } from "./rendimiento.js";
@@ -138,17 +138,17 @@ C.aplicacion = {
 C.riego = {
   nombre: "Cuándo se regó cada parcela", pantallas: ["riego"], irA: "riego", ejemplo: "¿Cuándo fue el último riego de Rancho 4?",
   nombra: /^riegos\b/,
-  entiende: (n) => !DE_DINERO.test(n) && /\b(riego|riegos|rego|regamos|regaron|regar)\b/.test(n),
+  entiende: (n) => !DE_DINERO.test(n) && !quienHizo(n) && /\b(riego|riegos|rego|regamos|regaron|regar)\b/.test(n),
   responde: ({ frase, data, hoy }) => {
-    const pozos = pozosDe(data.eventos || []), riegos = riegosDe(data.eventos || [], { pozos, parcelas: data.parcelas || [] }), dicha = deQueHabla(frase, data);
+    const pozos = pozosDe(data.eventos || []), riegos = riegosDe(data.eventos || [], { pozos, parcelas: data.parcelas || [] }), trabajos = trabajosDeRiego({ actividades: data.actividadesContables || data.actividades || [], eventos: data.eventos || [] }), dicha = deQueHabla(frase, data);
     if (dicha.varias) return CUAL(dicha);
-    if (!riegos.length) return { sinDatos: true, texto: "No hay ningún riego registrado todavía." };
+    if (!riegos.length && !trabajos.length) return { sinDatos: true, texto: "No hay ningún riego registrado todavía." };
     // De un cultivo: las parcelas que hoy lo tienen, según el Calendario o, si no dice nada, lo anotado en su ficha.
     const lasDe = dicha.parcela ? [dicha.parcela] : (data.parcelas || []).filter(p => !dicha.cultivos || cultivoDeParcela(p, data.siembras, hoy).split(" y ").some(c => dicha.cultivos.includes(nombreDelCultivo(c))));
     if (!lasDe.length) return { sinDatos: true, texto: `Ninguna parcela tiene ${dicha.cultivos.join(" ni ")} sembrado hoy: no sé de cuáles decirte el riego.` };
-    const u = ultimoRiego(riegos, lasDe, hoy);
+    const u = ultimoRiego(riegos, lasDe, hoy, trabajos);
     const una = (x) => x.ultimo ? `${x.parcela}: el ${fechaEnPalabras(x.ultimo, hoy)} (${hace(x.ultimo, hoy)})${x.lamina !== null ? `, ${fmtN(x.lamina)} mm de lámina` : ""}` : `${x.parcela}: no tiene ningún riego registrado`;
-    if (dicha.parcela) return { texto: `${una(u[0])}.` };
+    if (dicha.parcela) return { texto: `${una(u[0])}${u[0].deTrabajo ? ", por el trabajo registrado: sin horas de bomba" : ""}.` };
     const con = u.filter(x => x.ultimo), sin = u.filter(x => !x.ultimo);
     return { texto: ["Último riego registrado, de la que lleva más días a la más reciente:", ...con.slice(0, 8).map(x => `· ${una(x)}`), sin.length ? `Sin ningún riego registrado: ${sin.length} parcela${sin.length === 1 ? "" : "s"}.` : ""].filter(Boolean).join("\n") };
   },
@@ -245,9 +245,17 @@ C.rendimiento = {
 
 // De un día: hoy, ayer, el lunes, el 3 de diciembre. A «¿quiénes vinieron?» se contesta con sus nombres (24 dic: contestaba cuántos, y «¿qué se hizo ayer?» no se entendía).
 const DE_UN_DIA = /\b(hoy|ayer|antier|anteayer|antes de ayer)\b|\bel (pasado )?(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b|\bel \d{1,2} de [a-z]/, PIDE_QUIEN = /\bquien(es)?\b/, PIDE_LOS_QUE_NO = /\b(falt(o|aron)|no (vino|vinieron|trabajo|trabajaron|llego|llegaron))\b/;
+const dondeFue = (t) => (t.parcela === "Sin parcela" ? " (sin decir en qué parcela)" : ` en ${t.parcela}`);
+// «¿Quién regó ayer?», «¿quiénes sacaron semilla el sábado?»: qué trabajo, por cómo empieza su nombre («regó» es Regar o Riego; «sembró», Siembra). Lo que no es
+// un trabajo (vino, faltó, pagó, compró…) no entra aquí. `null` si no se pregunta eso de un día.
+const NO_ES_TRABAJO = /^(vino|vinieron|falt|trabaj|lleg|chec|entr|sal|fue|estuv|pag|compr|vend|cobr|prest|dijo|dij|hiz|hic|anduv|deb|qued)/;
+function quienHizo(n) {
+  const m = DE_UN_DIA.test(n) && n.match(/\bquien(?:es)? ([a-z]{3,}?)(aron|ieron|eron|io|o) ?([a-z]{4,})?/); if (!m || NO_ES_TRABAJO.test(m[1] + m[2])) return null;
+  return { dicho: m[1] + m[2], raices: [m[1], m[1].replace(/e([^aeiou]+)$/, "ie$1"), m[1].replace(/o([^aeiou]+)$/, "ue$1")], que: m[3] && !/^(ayer|antier|anteayer|lunes|martes|miercoles|jueves|viernes|sabado|domingo|pasado)$/.test(m[3]) ? m[3] : "" };
+}
 C.hoy = {
   nombre: "Lo que se hizo un día y quién vino", pantallas: ["eldia", "operacion", "resumen"], irA: "eldia", ejemplo: "¿Qué se ha hecho hoy?",
-  entiende: (n) => DE_UN_DIA.test(n) && /\b(que se (hizo|ha hecho|trabajo)|que (hicieron|hicimos|paso|hay)|(quien|quienes|cuantos) (no )?(vino|vinieron|falto|faltaron|trabajo|trabajaron|llego|llegaron|checo|checaron)|como va|como vamos|en que (se )?(anda|andan|anduvo|anduvieron|trabajo|trabajaron|estuvo|estuvieron))\b/.test(n),
+  entiende: (n) => !!quienHizo(n) || DE_UN_DIA.test(n) && /\b(que se (hizo|ha hecho|trabajo)|que (hicieron|hicimos|paso|hay)|(quien|quienes|cuantos) (no )?(vino|vinieron|falto|faltaron|trabajo|trabajaron|llego|llegaron|checo|checaron)|como va|como vamos|en que (se )?(anda|andan|anduvo|anduvieron|trabajo|trabajaron|estuvo|estuvieron))\b/.test(n),
   responde: ({ frase, data, hoy, ahora, rolPuede }) => {
     const p = periodoDicho(frase, hoy), dia = p.desde === p.hasta ? p.desde : hoy, esHoy = dia === hoy, n = normalP(frase);
     const h = hoyEnElRancho({ eventos: data.eventos || [], trabajadores: data.trabajadores || [], encargados: data.encargados || [], actividades: data.actividadesContables || data.actividades || [], asistencia: data.asistencia || [], parcelas: data.parcelas || [], egresos: gastosComoSePagaron(data), ingresos: data.ingresosContables || data.ingresos || [], movido: dineroQueSeMovio(datosDelDinero(data, hoy)).movs, incidencias: data.incidencias || [], aplicaciones: data.aplicaciones || [], hoy: dia, ahora, deVerdad: hoy });
@@ -258,6 +266,12 @@ C.hoy = {
       if (!l.length) return { sinDatos: true, texto: `${dia1}, no hay trabajo registrado en ${lugar}. Eso no quiere decir que nadie fue.` };
       return { texto: [`${dia1}, en ${lugar}:`, ...l.map(t => `· ${t.actividad}${enBodega ? ` (${t.parcela})` : ""}: ${t.nombres.length ? juntar(t.nombres) : cuantos(t.personas || t.registros, "persona", "personas")}`)].join("\n") };
     }
+    const hizo = quienHizo(n);
+    if (hizo) {
+      const palabras = (t) => normalP(t.actividad).split(" "), con = h.trabajos.filter(t => palabras(t).some(w => hizo.raices.some(r => w.startsWith(r)))), justo = hizo.que ? con.filter(t => palabras(t).some(w => w.startsWith(hizo.que.slice(0, 5)))) : [], l = justo.length ? justo : con;
+      if (!l.length) return { sinDatos: true, texto: `${Dice(p).replace(/,$/, "")}, no hay trabajo registrado que diga «${hizo.dicho}».${h.trabajos.length ? ` Lo registrado: ${juntar([...new Set(h.trabajos.map(t => t.actividad))])}.` : ""}` };
+      return { texto: [`${Dice(p).replace(/,$/, "")}:`, ...l.map(t => `· ${t.actividad}${dondeFue(t)}: ${t.nombres.length ? juntar(t.nombres) : cuantos(t.personas || t.registros, "persona", "personas")}`)].join("\n") };
+    }
     const g = h.gente, deEseDia = esHoy ? "hoy" : "ese día", encima = esHoy ? [] : [`${Dice(p).replace(/,$/, "")}:`];
     if (PIDE_QUIEN.test(n) && g.total) {
       const q = g.quienes, no = [...q.explicados.map(x => `· ${x.clase}: ${juntar(x.nombres)}`), q.sin.length ? `· Sin ningún registro (${porqueSinRegistro(g)}): ${juntar(q.sin)}` : ""].filter(Boolean);
@@ -267,7 +281,7 @@ C.hoy = {
     const dinero = rolPuede("contabilidad");
     if (!h.hayAlgo && !(dinero && (h.gastos.cuantos || h.ventas.cuantos || h.pagos.cuantos))) return { sinDatos: true, texto: esHoy ? "Hoy no hay nada registrado todavía: nadie ha checado, ni hay trabajo ni aplicaciones capturadas. Eso no quiere decir que nadie vino." : `${Dice(p)} no hay nada registrado. Eso no quiere decir que nadie vino.` };
     const lineas = [...encima, `Gente: hay registro de ${g.conAlgo} de ${g.total}; ${decirDeLaGente(g).join("; ")}.`];
-    if (h.trabajos.length) lineas.push("Trabajo registrado:", ...h.trabajos.slice(0, 6).map(t => `· ${t.actividad} en ${t.parcela}: ${cuantos(t.personas, "persona", "personas")}`), h.trabajos.length > 6 ? `· Y ${h.trabajos.length - 6} más` : "");
+    if (h.trabajos.length) lineas.push("Trabajo registrado:", ...h.trabajos.slice(0, 6).map(t => `· ${t.actividad}${dondeFue(t)}: ${cuantos(t.personas, "persona", "personas")}`), h.trabajos.length > 6 ? `· Y ${h.trabajos.length - 6} más` : "");
     else lineas.push(esHoy ? "Trabajo: nada registrado todavía." : "Trabajo: nada registrado.");
     if (h.aplicaciones.length) lineas.push(`Aplicaciones: ${h.aplicaciones.map(a => `${a.parcela}${a.productos.length ? ` (${a.productos.join(", ")})` : ""}`).join("; ")}.`);
     if (h.incidencias.pendientes.length) lineas.push(`Incidencias sin atender: ${h.incidencias.pendientes.length}.`);

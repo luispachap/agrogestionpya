@@ -183,6 +183,18 @@ test("a_quien_pregunta_quien_se_le_dicen_los_nombres_y_lo_de_ayer_tambien_se_con
   assert.match(r("quien falto hoy"), /· Permiso autorizado: Persona Tres/); assert.match(r("¿Quiénes vinieron hoy?"), /Con registro hoy: nadie todavía\./); assert.match(r("¿Qué se hizo el lunes?"), /^El lunes 7 no hay nada registrado\. Eso no quiere decir que nadie vino\./);
   for (const f of ["qué se hizo ayer", "que hicieron ayer", "¿Cuántos trabajaron ayer?", "¿En qué anda la gente hoy?"]) assert.equal(entenderPregunta(f)?.consulta, "hoy", f); assert.equal(entenderPregunta("ayer se hizo el riego de Rancho 4"), null); assert.equal(entenderPregunta("¿Cuánto se le pagó a la gente ayer?").consulta, "pagado");
 });
+// 25 dic: «¿Quién regó ayer?» contestaba cuándo se había regado cada parcela, y «¿quién deshierbó ayer?», que no se sabía.
+test("quien_hizo_tal_trabajo_un_dia_se_contesta_con_sus_nombres", () => {
+  const AYER = "2026-12-08", act = (id, quien, tipo, mas = {}) => ({ id, fecha: AYER, parcelaId: "p53", tipo, trabajadorId: quien, registradoPor: { tipo: "trabajador", id: quien }, ...mas });
+  const data = { trabajadores: [["t1", "Persona Uno"], ["t2", "Persona Dos"], ["t3", "Persona Tres"]].map(([id, nombre]) => ({ id, nombre, activo: true })), actividades: [act("a", "t1", "Riego"), act("b", "t2", "Deshierbe"), act("c", "t3", "Sacar semilla", { parcelaId: "", esBodega: true, cultivoBodega: "Ajo" }), act("d", "t2", "Sacar cintilla"), act("e", "t3", "Moler", { parcelaId: "" })] };
+  const r = (f) => pregunta(f, data).texto;
+  assert.equal(r("¿Quién regó ayer?"), "Ayer, martes 8:\n· Riego en El 53: Persona Uno"); assert.match(r("¿Quién deshierbó el martes?"), /^El martes 8:\n· Deshierbe en El 53: Persona Dos$/);
+  assert.match(r("¿Quiénes sacaron semilla ayer?"), /· Sacar semilla en Bodega · Ajo: Persona Tres$/); assert.match(r("¿Quiénes sacaron semilla ayer?"), /^Ayer, martes 8:\n· /); assert.doesNotMatch(r("¿Quiénes sacaron semilla ayer?"), /cintilla/);
+  assert.equal(r("¿Quién molió ayer?"), "Ayer, martes 8:\n· Moler (sin decir en qué parcela): Persona Tres");
+  assert.match(r("¿Quién fumigó ayer?"), /no hay trabajo registrado que diga «fumigo»\. Lo registrado: [^]*Deshierbe/);
+  for (const f of ["¿Quién pagó ayer?", "¿Quién compró ayer?", "¿Quién vendió ayer?", "¿Quién regó?"]) assert.notEqual(entenderPregunta(f)?.consulta, "hoy", f);
+  assert.match(r("¿Quién trabajó ayer?"), /Con registro ese día: Persona Dos, Persona Tres y Persona Uno\./);
+});
 test("lo_de_una_cosa_sin_decir_de_cuando_trae_tambien_lo_del_ano", () => {
   const data = normalizeData({ parcelas: PARCELAS, egresos: [{ id: "e1", fecha: "2026-03-05", monto: 4000, categoria: "renta", concepto: "Renta de tierra" }, { id: "e2", fecha: "2026-12-02", monto: 300, categoria: "combustible", concepto: "Diésel" }, { id: "e3", fecha: "2026-10-02", monto: 700, categoria: "combustible", concepto: "Diésel" }], _seed_encargado: true, _seed_proveedores: true, _seed_ciclos: true, _seed_cultivos: true, _seed_siembras: true });
   const p = (f) => contestar(entenderPregunta(f), { data, hoy: HOY, pantallasDelRol: ADMIN, rol: "admin", costoDe: (per) => costoDe(data, per) });
@@ -389,6 +401,10 @@ test("cuando_se_aplico_o_se_rego_un_cultivo_se_contesta_de_ese_cultivo", () => {
   const data = { ...RANCHO, eventos: [pozo, riego("p53", "2026-11-20"), riego("p4", "2026-12-05")], aplicaciones: [{ id: "a1", fecha: "2026-11-02", parcelaId: "p53", cultivo: "Chile mirasol", tipo: "Fumigación", productos: [] }, { id: "a3", fecha: "2026-12-08", parcelaId: "p4", cultivo: "Ajo", tipo: "Herbicida", productos: [] }] };
   const a = pregunta("¿Cuándo aplicamos en el chile?", data).texto; assert.match(a, /^En Chile, la última aplicación registrada fue el lunes 2 de noviembre/); assert.doesNotMatch(a, /Rancho 4/); assert.match(pregunta("¿Cuándo aplicamos en el frijol?", data).texto, /No hay ninguna aplicación registrada en Frijol\./);
   const r = pregunta("¿Cuándo regamos el ajo?", data).texto; assert.match(r, /Rancho 4: el sábado 5 de diciembre/); assert.doesNotMatch(r, /El 53/); assert.match(pregunta("¿Cuándo regamos el frijol?", data).texto, /Ninguna parcela tiene Frijol sembrado hoy/);
+  // Sin nada anotado en Riego, el trabajo de regar dice cuándo fue (25 dic: contestaba «no hay ningún riego registrado» con un año de riegos en la raya).
+  assert.match(deRancho("¿Cuándo regamos Rancho 4?").texto, /^Rancho 4: el jueves 3 de diciembre \(hace 6 días\), por el trabajo registrado: sin horas de bomba\.$/);
+  const todas = deRancho("¿Cuándo fue el último riego?").texto; assert.match(todas, /· Rancho 4: el jueves 3 de diciembre/); assert.match(todas, /Sin ningún riego registrado: 1 parcela\./);
+  assert.equal(pregunta("¿Cuándo fue el último riego?", { ...RANCHO, actividades: [] }).texto, "No hay ningún riego registrado todavía.");
 });
 // «¿Cuánto le pagamos a la gente?» sale del flujo de efectivo: el dinero que de verdad salió, con sus nombres de Finanzas.
 test("lo_que_se_le_pago_a_la_gente_sale_del_flujo_y_no_se_confunde_con_lo_que_falta", () => {

@@ -30,7 +30,7 @@ import { ciclosParaElMapa, resumenDelCiclo, resultadosDeParcela, capaDeResultado
 import { loQuePaso, cabezaDeParcela } from "./laParcela.js";
 import { seguridadDeParcela } from "./lectura.js";
 import { ultimasRevisiones } from "./rutina.js";
-import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
+import { riegosDe, pozosDe, ultimoRiego, trabajosDeRiego } from "./riego.js";
 import { ComoEsta, ResultadosDeLaParcela, LoHecho, ElCicloEnElMapa } from "./MapaResultados.jsx";
 
 export const CAPAS_BASE = {
@@ -133,7 +133,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
     return { linea: loQuePaso({ parcelaId: sel, actividades: data.actividadesContables || data.actividades || [], aplicaciones: data.aplicaciones || [], eventos, parcelas, bitacora: data.bitacora || [] }),
       estado: { seguridad: seguridadDeParcela({ parcelaId: sel, aplicaciones: data.aplicaciones || [], inventario: data.inventario || [], hoy }),
         revision: rev ? { fecha: rev.fecha, dias: Math.max(0, Math.round((new Date(hoy + "T12:00:00Z") - new Date(String(rev.fecha).slice(0, 10) + "T12:00:00Z")) / 86400000)) } : null,
-        riego: ultimoRiego(riegosDe(eventos, { pozos: pozosDe(eventos), parcelas }), [parcela], hoy)[0] || null, dias: cab?.dias ?? null, cultivo: cab?.cultivo || "" },
+        riego: ultimoRiego(riegosDe(eventos, { pozos: pozosDe(eventos), parcelas }), [parcela], hoy, trabajosDeRiego({ actividades: data.actividadesContables || data.actividades || [], eventos }))[0] || null, dias: cab?.dias ?? null, cultivo: cab?.cultivo || "" },
       res: veResultados && analisis ? resultadosDeParcela(analisis, renglones, sel) : null };
   }, [sel, data, analisis, renglones, hoy, veResultados]);   // eslint-disable-line
 

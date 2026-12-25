@@ -156,7 +156,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   vendió, de la serie de «Mes por mes», y lo que se deben ella y el rancho, de `cuentaConElRancho`: nunca lo que le tomó al rancho ni las
   cuentas por cobrar. A «¿quién?» se contesta con nombres: a quién se le vendió (`aQuienSeVendio`), quién vino o de quién no hay registro
   (`h.gente.quienes`; de quien no checó no se dice que faltó), cuánto se le pagó a uno o a las cuadrillas (los pagos del flujo que llevan
-  su nombre). Lo de un día sirve para hoy, ayer, el lunes o el 3 de diciembre. De una cosa («renta», «diésel», «deshierbe») sin decir de
+  su nombre), quién hizo tal trabajo un día (`quienHizo`: «¿quién regó ayer?», «¿quiénes sacaron semilla el sábado?»). Lo de un día sirve para hoy, ayer, el lunes o el 3 de diciembre. De una cosa («renta», «diésel», «deshierbe») sin decir de
   cuándo, este mes y además lo del año. «La cosecha del chile» son los trabajos de ese momento del ciclo, no uno que se llame así.
   **UNO POR UNO SI ASÍ SE PREGUNTA (25 dic)**: «¿qué cultivo ha costado más?», «gastos por parcela», «por actividad» (`gastadoPor`): cada uno, de más a menos,
   luego la bodega y lo que no lo dice, y con lo general suma lo de Finanzas; antes contestaba lo de todo el rancho en el mes. **«Salió» es de dinero o de kilos

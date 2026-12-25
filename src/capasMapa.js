@@ -7,7 +7,7 @@
 //   · Días sin revisar o sin regar van de verde a rojo; dinero y kilos van de claro a oscuro (más no es «mal»).
 //   · El color informa; no dice qué hacer.
 import { ultimasRevisiones, REVISAR_CADA_DIAS } from "./rutina.js";
-import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
+import { riegosDe, pozosDe, ultimoRiego, trabajosDeRiego } from "./riego.js";
 import { salidasDe } from "./salidas.js";
 import { rendimientoPorBascula } from "./rendimiento.js";
 import { fmt, fmtN } from "./calculos.js";
@@ -51,9 +51,9 @@ export function capaDelMapa(capa, { parcelas = [], data = {}, hoy, pantallasDelR
     return { porParcela: m, leyenda: [{ color: VERDE, texto: `Hasta ${cada} días` }, { color: AMBAR, texto: `De ${cada + 1} a ${cada * 2}` }, { color: ROJO, texto: `Más de ${cada * 2}` }, { color: GRIS, texto: "Sin revisión registrada" }], nota: "Días desde la última revisión con fotos registrada en Visitas. Sin registro no quiere decir que nadie ha ido." };
   }
   if (capa === "riego") {
-    const u = new Map(ultimoRiego(riegosDe(eventos, { pozos: pozosDe(eventos), parcelas: data.parcelas || [] }), parcelas, hoy).map(x => [x.parcelaId, x]));
+    const u = new Map(ultimoRiego(riegosDe(eventos, { pozos: pozosDe(eventos), parcelas: data.parcelas || [] }), parcelas, hoy, trabajosDeRiego({ actividades: data.actividadesContables || data.actividades || [], eventos })).map(x => [x.parcelaId, x]));
     for (const p of parcelas) { const x = u.get(p.id); if (!x?.ultimo) { m.set(p.id, { color: GRIS, dice: "sin riego registrado", valor: null }); continue; } m.set(p.id, { color: porDias(x.dias, 7), dice: x.dias === 0 ? "regada hoy" : `${x.dias} día${x.dias === 1 ? "" : "s"} sin riego`, valor: x.dias }); }
-    return { porParcela: m, leyenda: [{ color: VERDE, texto: "Hasta 7 días" }, { color: AMBAR, texto: "De 8 a 14" }, { color: ROJO, texto: "Más de 14" }, { color: GRIS, texto: "Sin riego registrado" }], nota: "Días desde el último riego registrado. Cada cultivo pide su riego: el color sólo dice los días." };
+    return { porParcela: m, leyenda: [{ color: VERDE, texto: "Hasta 7 días" }, { color: AMBAR, texto: "De 8 a 14" }, { color: ROJO, texto: "Más de 14" }, { color: GRIS, texto: "Sin riego registrado" }], nota: "Días desde el último riego: lo anotado en Riego y el trabajo de regar de la raya y de la tabla del día. Cada cultivo pide su riego: el color sólo dice los días." };
   }
   const anio = hoy.slice(0, 4);
   if (capa === "costo") {

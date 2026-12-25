@@ -117,3 +117,8 @@ test("una_recomendacion_no_es_diagnostico_ni_crea_nada_y_el_modulo_no_llama_a_na
   assert.equal((pantalla.match(/pedirOpinion\(/g) || []).length, 1, "la IA se pide en un solo lugar: el botón");
   assert.doesNotMatch(pantalla, /useEffect\([^)]*pedirOpinion/);
 });
+
+test("lo_que_se_rego_segun_el_trabajo_registrado_tambien_va_en_el_expediente_sin_inventar_horas", () => {
+  const x = expedienteDe({ parcela: P, data: { ...DATA(), actividadesContables: [{ id: "r1", tipo: "Riego", parcelaId: P.id, fecha: "2026-12-04", costoMO: 1, _deRaya: {} }] }, hoy: HOY });
+  assert.deepEqual(x.riegos, [{ fecha: "2026-12-04", horas: null, lamina: null }]); assert.equal(x.falta.some(f => /No hay riegos registrados/.test(f)), false); assert.ok(x.falta.some(f => /no dicen cuántas horas/.test(f)));
+});

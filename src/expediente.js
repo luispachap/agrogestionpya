@@ -19,7 +19,7 @@ import { cultivoEn } from "./ciclos.js";
 import { visitasDe, LO_QUE_SE_VE } from "./visitas.js";
 import { fichasDe, SUELOS, AMBIENTES } from "./rutina.js";
 import { analisisDe } from "./nutricion.js";
-import { riegosDe, pozosDe } from "./riego.js";
+import { riegosDe, pozosDe, trabajosDeRiego } from "./riego.js";
 
 export const T_RECOMENDACION = "recomendacion_ia", T_REVISION = "revision_recomendacion";
 export const DECISIONES = { aceptada: "Tomada como viene", modificada: "Modificada", ignorada: "Ignorada" };
@@ -52,8 +52,11 @@ export function expedienteDe({ parcela, data = {}, hoy, dias = 7 } = {}) {
   const inv = data.inventario || [];
   const aplicaciones = (data.aplicaciones || []).filter(a => a && !estaCancelado(a) && a.parcelaId === parcela.id && a.fecha >= atras && a.fecha <= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha))
     .map(a => ({ fecha: a.fecha, tipo: a.tipo || "aplicación", productos: (a.productos || []).map(p => { const art = inv.find(i => i.id === p.id || i.nombre === p.nombre); return { nombre: p.nombre, dosis: p.dosis ?? null, unidad: p.unidad || "", ingrediente: art?.ingredienteActivo || art?.ingrediente || "" }; }) }));
-  const riegos = riegosDe(eventos, { pozos: pozosDe(eventos), parcelas: data.parcelas || [] }).filter(r => r.parcelaId === parcela.id && r.fecha >= atras && r.fecha <= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha))
+  const anotados = riegosDe(eventos, { pozos: pozosDe(eventos), parcelas: data.parcelas || [] }).filter(r => r.parcelaId === parcela.id && r.fecha >= atras && r.fecha <= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha))
     .map(r => ({ fecha: r.fecha, horas: r.horas ?? null, lamina: r.lamina ?? null }));
+  // Los días que se regó según el trabajo registrado: sin horas de bomba. El día que ya está anotado en Riego no se repite.
+  const deTrabajo = trabajosDeRiego({ actividades: data.actividadesContables || data.actividades || [], eventos }).filter(t => t.parcelaId === parcela.id && t.fecha >= atras && t.fecha <= hoy && !anotados.some(r => r.fecha === t.fecha)).map(t => ({ fecha: t.fecha, horas: null, lamina: null }));
+  const riegos = [...anotados, ...deTrabajo].sort((a, b) => a.fecha.localeCompare(b.fecha));
   const an = analisisDe(eventos, parcela.id), analisis = ["suelo", "agua", "hoja"].map(c => an.find(a => a.clase === c)).filter(Boolean)
     .map(a => ({ clase: a.clase, fechaMuestra: a.fechaMuestra, ppm: a.ppm || {}, disponible: a.disponible || {}, nota: a.nota || "" }));
   const satelite = vigentes(eventos).filter(e => e.tipo === "lectura_satelital" && e.datos?.parcelaId === parcela.id).map(e => e.datos).sort((a, b) => String(a.dia).localeCompare(String(b.dia))).slice(-4)
@@ -70,6 +73,7 @@ export function expedienteDe({ parcela, data = {}, hoy, dias = 7 } = {}) {
   if (!analisis.some(a => a.clase === "suelo")) falta.push("No hay análisis de suelo.");
   if (!analisis.some(a => a.clase === "agua")) falta.push("No hay análisis de agua.");
   if (!riegos.length) falta.push(`No hay riegos registrados en los últimos ${DIAS_DE_HISTORIA} días (puede que sí se regó y no se anotó).`);
+  else if (deTrabajo.length) falta.push("Los riegos que salen del trabajo registrado no dicen cuántas horas trabajó la bomba.");
   if (!aplicaciones.length) falta.push(`No hay aplicaciones registradas en los últimos ${DIAS_DE_HISTORIA} días.`);
   return {
     parcelaId: parcela.id, parcela: parcela.nombre, hectareas: Number(parcela.hectareas) || null, cultivo,
@@ -77,7 +81,7 @@ export function expedienteDe({ parcela, data = {}, hoy, dias = 7 } = {}) {
     suelo: ficha?.suelo ? SUELOS[ficha.suelo] : "", ambiente: ficha?.ambiente ? AMBIENTES[ficha.ambiente] : "",
     desde, hasta: hoy, semana: lunesDe(hoy), revisiones, fotos: fotos.slice(0, MAX_FOTOS).map(f => f.ref), fotosEnTotal: fotos.length,
     aplicaciones, riegos, analisis, satelite, diagnosticos, antes, falta,
-    hayMaterial: revisiones.length > 0 || aplicaciones.length > 0 || riegos.length > 0,
+    hayMaterial: revisiones.length > 0 || aplicaciones.length > 0 || anotados.length > 0,
   };
 }
 

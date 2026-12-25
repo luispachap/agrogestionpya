@@ -12,6 +12,7 @@
 // anotar, una bomba que gasta de más o un riego no registrado. No corrige nada.
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { sumarDinero, multiplicarDinero, vivos, periodoCorto } from "./calculos.js";
+import { pintadoSinHoras } from "./porPersona.js";
 
 export const T_POZO = "pozo_ficha", T_RIEGO = "riego", T_RECIBO_CFE = "recibo_cfe";
 // Lo que se aparta lo calculado de lo cobrado antes de avisar (PROVISIONAL: la bomba no siempre trabaja a su potencia).
@@ -72,12 +73,25 @@ export function leerRiego(e, { pozos = [], parcelas = [] } = {}) {
 }
 export const riegosDe = (eventos = [], ctx) => vigentes(eventos).filter(e => e.tipo === T_RIEGO).map(e => leerRiego(e, ctx)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 
-// De cada parcela: cuándo se regó por última vez y hace cuántos días. Una parcela que nunca se ha regado lo dice.
-export function ultimoRiego(riegos = [], parcelas = [], hoy) {
+// REGAR TAMBIÉN ES UN TRABAJO (25 dic): la raya y la tabla del día traen quién regó y en qué parcela, sin las horas de la bomba. Con un año de riegos así, la
+// app contestaba «no hay ningún riego registrado» y ponía todas las parcelas sin riego. Para saber CUÁNDO se regó cuenta igual; para el agua, la luz y el
+// recibo de CFE, no: ahí sólo lo anotado en Riego, que sí dice las horas. Un renglón por parcela y día.
+const REGAR = /^(riego|regar|fertirriego)\b/i;
+export function trabajosDeRiego({ actividades = [], eventos = [] } = {}) {
+  const m = new Map(), pon = (parcelaId, fecha) => { if (parcelaId && fecha) m.set(`${fecha}|${parcelaId}`, { parcelaId, fecha }); };
+  for (const a of actividades || []) if (a && !a.cancelado && a.estado !== "rechazado" && REGAR.test(a.tipo || "")) pon(a.parcelaId, a.fecha);
+  for (const x of pintadoSinHoras({ actividades, eventos })) if (REGAR.test(x.actividad)) pon(x.parcelaId, x.fecha);
+  return [...m.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+// De cada parcela: cuándo se regó por última vez y hace cuántos días. Una parcela que nunca se ha regado lo dice. `trabajos`: los de `trabajosDeRiego`; si lo
+// último fue eso (`deTrabajo`), no se sabe cuánta agua fue.
+export function ultimoRiego(riegos = [], parcelas = [], hoy, trabajos = []) {
+  const delTrabajo = new Map(); for (const t of trabajos) if (!(delTrabajo.get(t.parcelaId) >= t.fecha)) delTrabajo.set(t.parcelaId, t.fecha);
   return (parcelas || []).map(p => {
-    const r = riegos.filter(x => x.parcelaId === p.id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))[0];
-    const dias = r ? Math.round((new Date(hoy + "T12:00:00Z") - new Date(r.fecha + "T12:00:00Z")) / 86400000) : null;
-    return { parcelaId: p.id, parcela: p.nombre, ultimo: r?.fecha || null, dias, lamina: r?.lamina ?? null };
+    const r = riegos.filter(x => x.parcelaId === p.id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))[0], t = delTrabajo.get(p.id) || "", deTrabajo = !!t && t > (r?.fecha || ""), ultimo = deTrabajo ? t : r?.fecha || null;
+    const dias = ultimo ? Math.round((new Date(hoy + "T12:00:00Z") - new Date(ultimo + "T12:00:00Z")) / 86400000) : null;
+    return { parcelaId: p.id, parcela: p.nombre, ultimo, dias, lamina: deTrabajo ? null : r?.lamina ?? null, deTrabajo };
   }).sort((a, b) => (b.dias ?? 9999) - (a.dias ?? 9999));
 }
 

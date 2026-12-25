@@ -3501,6 +3501,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Cada cifra dice de qué es."
+  },
+  {
+   "n": 296,
+   "modulo": "Riego, Mapa, Asistente, El día",
+   "que": "Con todo el año de riegos en la raya, la app decía que ninguna parcela se había regado nunca: el asistente, la pantalla de Riego, el mapa, el expediente y lo propuesto para mañana sólo leían lo anotado en Riego",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El trabajo de regar de la raya y de la tabla del día dice cuándo se regó cada parcela; no dice horas de bomba, y para el agua y el recibo de CFE sigue contando sólo lo anotado."
+  },
+  {
+   "n": 297,
+   "modulo": "Asistente",
+   "que": "A quién regó un día contestaba cuándo se había regado cada parcela, y a quién hizo cualquier otro trabajo, que no sabía",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Contesta con sus nombres, de donde esté registrado ese día."
   }
  ],
  "no_se_pudo": [

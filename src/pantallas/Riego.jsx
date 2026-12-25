@@ -5,7 +5,7 @@ import { fmt, fmtN, unico, fechaDicha, periodoCorto } from "../calculos.js";
 import { corregirEvento } from "../eventos.js";
 import { today, quienDe, BuscarEnLista, YMas } from "../piezas.jsx";
 import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
-import { fichaDePozo, datosDeFicha, pozosDe, pozoDeParcela, nuevoRiego, riegosDe, ultimoRiego, nuevoReciboCFE, recibosDe, cruzarConCFE, gastoDelRecibo, egresoDelRecibo } from "../riego.js";
+import { fichaDePozo, datosDeFicha, pozosDe, pozoDeParcela, nuevoRiego, riegosDe, ultimoRiego, trabajosDeRiego, nuevoReciboCFE, recibosDe, cruzarConCFE, gastoDelRecibo, egresoDelRecibo } from "../riego.js";
 
 const HORAS = [2, 4, 6, 8, 12];
 
@@ -56,7 +56,8 @@ function Riego({ data, add, upd, session, onClose, parcelaInicial = "" }) {
   const llevaDinero = ["admin", "finanzas"].includes(session?.role);
   const cruces = recibosDe(data.eventos || []).map(r => ({ ...cruzarConCFE(r, riegos, pozos), recibo: r, gasto: gastoDelRecibo(r, data.egresos || []) })).sort((a, b) => String(b.hasta).localeCompare(String(a.hasta)));
 
-  const lista = ultimoRiego(riegos, data.parcelas || [], today());
+  const trabajos = useMemo(() => trabajosDeRiego({ actividades: data.actividadesContables || data.actividades || [], eventos: data.eventos || [] }), [data.actividadesContables, data.actividades, data.eventos]);
+  const lista = ultimoRiego(riegos, enUso(data.parcelas), today(), trabajos);   // la que ya no se trabaja no sale esperando riego
   const pozoSel = pozos.find(p => p.id === rg.pozoId);
   return (
     <div>
@@ -92,10 +93,10 @@ function Riego({ data, add, upd, session, onClose, parcelaInicial = "" }) {
         </div>}
 
         {tab === "parcelas" && <div className="card" aria-label="Riego por parcela">
-          <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Primero la que lleva más días sin riego. Sólo cuenta lo anotado aquí.</div>
+          <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Primero la que lleva más días sin riego. Cuenta lo anotado aquí y el trabajo de regar que traen la raya y la tabla del día, que no dice las horas de bomba.</div>
           {lista.map(x => <div key={x.parcelaId} className="flex-b" style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
-            <span className="text-sm"><b>{x.parcela}</b>{x.lamina !== null ? <div className="text-xs text-muted">último: {x.lamina} mm</div> : null}</span>
-            <span className="text-sm">{x.dias === null ? "sin riego anotado" : x.dias === 0 ? "hoy" : `hace ${x.dias} día${x.dias === 1 ? "" : "s"}`}</span>
+            <span className="text-sm"><b>{x.parcela}</b>{x.lamina !== null ? <div className="text-xs text-muted">último: {x.lamina} mm</div> : x.deTrabajo ? <div className="text-xs text-muted">por el trabajo registrado, sin horas de bomba</div> : null}</span>
+            <span className="text-sm">{x.dias === null ? "sin riego registrado" : x.dias === 0 ? "hoy" : `hace ${x.dias} día${x.dias === 1 ? "" : "s"}`}</span>
           </div>)}
           {riegos.length > 0 && <>
             <div className="card-title" style={{ marginTop: 12 }}>Riegos anotados</div>

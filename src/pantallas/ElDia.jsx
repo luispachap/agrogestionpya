@@ -17,7 +17,7 @@ import { jornadaDe, cerrarJornada, reabrirJornada, cierreDe as cierreDeJornada, 
 import { repartirElDia, aQueSeVaCadaQuien, quienNoTieneNada, chocanLasTareas, indicacionParaElTrabajador, comoVaElDia } from "../plan.js";
 import { loQueVaAFaltar } from "../prediccion.js";
 import { propuestasParaManana } from "../propuestas.js";
-import { riegosDe, pozosDe } from "../riego.js";
+import { riegosDe, pozosDe, trabajosDeRiego } from "../riego.js";
 import { sugerenciasDeContinuidad, registrarAvance, UNIDADES_DE_AVANCE } from "../avances.js";
 import { comoPuedeOir, dictar, grabar } from "../dictado.js";
 import { Ic, fechaLarga } from "../icons.jsx";
@@ -681,7 +681,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
 
       {/* LO PROPUESTO PARA MAÑANA (src/propuestas.js): riego, etapas, el plan del cultivo y el clima, cada uno con su porqué. */}
       {tab === "reparto" && (() => {
-        const pr = propuestasParaManana({ parcelas, siembras: data.siembras || [], cultivos: data.cultivos || [], riegos: riegosDe(data.eventos || [], { pozos: pozosDe(data.eventos || []), parcelas }), actividades: data.actividadesContables || data.actividades || [], pronostico: pron?.pronostico || null, hoy: today() });
+        const pr = propuestasParaManana({ parcelas, siembras: data.siembras || [], cultivos: data.cultivos || [], riegos: [...riegosDe(data.eventos || [], { pozos: pozosDe(data.eventos || []), parcelas }), ...trabajosDeRiego({ actividades: data.actividadesContables || data.actividades || [], eventos: data.eventos || [] })], actividades: data.actividadesContables || data.actividades || [], pronostico: pron?.pronostico || null, hoy: today() });
         if (!pr.propuestas.length && !pr.noSeSabe.length) return null;
         return <div className="section-pad" style={{ paddingTop: 0 }}><div className="card" aria-label="Propuesto para mañana">
           <div className="card-title">Propuesto para mañana</div>
