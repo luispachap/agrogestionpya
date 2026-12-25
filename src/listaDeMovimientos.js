@@ -13,6 +13,7 @@ import { costoAFinanzas } from "./almacen.js";
 import { fiadosConDeuda } from "./deudas.js";
 import { GRUPOS_DE_DINERO, CLASES_DE_DINERO } from "./dineroMovido.js";
 import { trabajoPorDia, lugarDeActividad } from "./acomodoRaya.js";
+import { quienLoHizo } from "./porPersona.js";
 
 export const FILTROS = [["todos", "Todos"], ["nomina", "Nómina"], ["gastos", "Gastos"], ["ingresos", "Ventas"], ["compras", "Compras"], ["prestamos", "Préstamos"], ["bodega", "Bodega"], ["creditos", "Créditos"], ["trabajo", "Actividades"], ["almacen", "Almacén"]];
 const ICONO = { nomina: "💵", gastos: "📉", ingresos: "📈", compras: "🧾", prestamos: "💰", bodega: "🏪", creditos: "🏦" };
@@ -56,7 +57,8 @@ export function listaDeMovimientos({ dinero = [], data = {}, nombreParcela = () 
   for (const a of data.actividades || []) { const c = contable.get(a.id) || a; suelto({ key: `actividades:${a.id}`, tipo: "actividad", reg: c, grupo: "trabajo", icono: "🌿", fecha: a.fecha, monto: Number(c.costoTotal) || 0, titulo: a.tipo || "Actividad", sub: [lugarDeActividad(a, nombreParcela), ejecutor(a.registradoPor)].filter(Boolean).join(" · "), parcelaId: a.parcelaId || null, noEs: NO_ES_TRABAJO, ...(contable.has(a.id) ? {} : noCuentaPor(a)) }); }
   const demas = (data.actividadesContables || []).filter(a => !aMano.has(a.id) && Number(a.costoTotal) > 0);
   for (const a of demas) if (delAlmacen(a)) suelto({ key: `eventos:${a.id}`, grupo: "almacen", icono: "📦", fecha: a.fecha, monto: Number(a.costoTotal) || 0, titulo: a.tipo || "Uso del almacén", sub: nombreParcela(a.parcelaId), parcelaId: a.parcelaId || null, noEs: "se usó del almacén: el dinero salió al comprarlo" });
-  for (const g of trabajoPorDia(demas.filter(a => !delAlmacen(a)), { catalogo, quien: (a) => ejecutor(a.registradoPor) })) suelto({ key: `trabajo:${g.id}`, grupo: "trabajo", icono: "🌿", fecha: g.fecha, monto: g.costoTotal, titulo: g.tipo, ...conQuienes(g.personas, lugarDeActividad(g, nombreParcela)), parcelaId: g.parcelaId, noEs: NO_ES_TRABAJO });
+  const quien = quienLoHizo(data);   // con el nombre de su ficha, como en los reportes: buscarlo por como se le dice también lo encuentra en la raya
+  for (const g of trabajoPorDia(demas.filter(a => !delAlmacen(a)), { catalogo, quien: (a) => quien(a) || (a.trabajadorNombre ? "" : ejecutor(a.registradoPor)) })) suelto({ key: `trabajo:${g.id}`, grupo: "trabajo", icono: "🌿", fecha: g.fecha, monto: g.costoTotal, titulo: g.tipo, ...conQuienes(g.personas, lugarDeActividad(g, nombreParcela)), parcelaId: g.parcelaId, noEs: NO_ES_TRABAJO });
   return filas.sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")) || a.key.localeCompare(b.key));
 }
 

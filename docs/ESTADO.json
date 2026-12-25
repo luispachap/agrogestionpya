@@ -3261,12 +3261,12 @@
   },
   {
    "n": 269,
-   "modulo": "Reportes",
-   "que": "En el diseñador de reportes, por persona, la misma persona salía dos veces: la de la raya con su apellido y la de la app con su apodo, aunque ya se hubiera dicho quién es; y lo que alguien capturó por sí mismo salía «sin persona dicha»",
+   "modulo": "Reportes, Movimientos",
+   "que": "La misma persona tenía dos nombres: en el reporte por persona salía dos veces (la de la raya con su apellido y la de la app con su apodo, aunque ya se hubiera dicho quién es), en Movimientos al buscarla por su apodo no salía lo que se le pagó con la raya, y lo que alguien capturó por sí mismo salía «sin persona dicha»",
    "nivel": "P2",
    "estado": "corregido",
    "publicado": false,
-   "nota": "Se dice con el nombre de su ficha, y lo de cada quien cuadra con su ficha. Si la raya trae un nombre igual al de una ficha y nadie ha dicho que es la misma, salen aparte y dice que falta decir quién es."
+   "nota": "Se dice con el nombre de su ficha en los reportes, en Movimientos, en el flujo y con el asistente, y lo de cada quien cuadra con su ficha. Si la raya trae un nombre igual al de una ficha y nadie ha dicho que es la misma, salen aparte y dice que falta decir quién es."
   },
   {
    "n": 270,

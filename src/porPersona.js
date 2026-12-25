@@ -11,14 +11,15 @@ import { vigentes } from "./eventos.js";
 const deQuien = (a, ligadas) => (a._deRaya ? ligadas.get(llaveDeNombre(a.trabajadorNombre))?.trabajadorId : a.registradoPor?.id || a.trabajadorId) || null;
 // Con qué nombre se dice, el mismo en todos los reportes: el de su ficha si se sabe quién es, aunque la raya lo escriba de otro modo; si no, como está escrito.
 // (24 dic: en el diseñador de reportes, por persona, la misma salía dos veces: la de la raya con su apellido y la de la app con su apodo.)
+// Un nombre de la raya y una ficha que se llama igual: puede ser o no la misma. No se juntan solas, y se dice por qué salen dos.
+export const FALTA_DECIR_QUIEN = " (raya, falta decir quién es)";
+export const nombreEnLaRaya = (escrito, suyo, fichas) => suyo || (escrito && fichas?.has(llaveDeNombre(escrito)) ? `${escrito}${FALTA_DECIR_QUIEN}` : escrito || "");
+export const nombresDeFichas = (gente = []) => new Set((gente || []).map(t => llaveDeNombre(t?.nombre)).filter(Boolean));
 export function quienLoHizo({ trabajadores = [], encargados = [], cuadrillas = [], externos = [], eventos = [] } = {}) {
-  const ligadas = personasDeRayaLigadas(eventos || []), ficha = new Map([...(cuadrillas || []), ...(externos || []), ...(encargados || []), ...(trabajadores || [])].filter(t => t?.id).map(t => [t.id, t.nombre])), nombres = new Set([...ficha.values()].map(llaveDeNombre));
+  const ligadas = personasDeRayaLigadas(eventos || []), ficha = new Map([...(cuadrillas || []), ...(externos || []), ...(encargados || []), ...(trabajadores || [])].filter(t => t?.id).map(t => [t.id, t.nombre])), fichas = nombresDeFichas([...(encargados || []), ...(trabajadores || [])]);
   return (a) => {
     if (a?.registradoPor?.tipo === "almacen") return "";
-    const suyo = ficha.get(deQuien(a, ligadas)); if (suyo) return suyo;
-    const escrito = a.trabajadorNombre || a.trabajador || a.registradoPor?.nombre || "";
-    // «INES» en la raya y una ficha que se llama Inés: puede ser o no la misma. No se juntan solas, y se dice por qué salen dos.
-    return a._deRaya && escrito && nombres.has(llaveDeNombre(escrito)) ? `${escrito} (raya, falta decir quién es)` : escrito;
+    return nombreEnLaRaya(a.trabajadorNombre || a.trabajador || a.registradoPor?.nombre || "", ficha.get(deQuien(a, ligadas)), a._deRaya ? fichas : null);
   };
 }
 const cuenta = (a) => !!a && !a.cancelado && a.estado !== "rechazado" && !esSoloConsumo(a);

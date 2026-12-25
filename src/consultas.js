@@ -19,6 +19,7 @@ import { normalP, parcelaDicha, periodoDicho, MESES, finDeMes, mesEnPalabras, di
 import { historiaDeLaBodega } from "./historiaBodega.js";
 import { ventasPorDia } from "./resumenBodega.js";
 import { cuentaConElRancho } from "./cuentaBodega.js";
+import { FALTA_DECIR_QUIEN } from "./porPersona.js";
 import { T_SALDO_RANCHO } from "./bodega.js";
 import { nombreDelCultivo } from "./ciclosDelRancho.js";
 import { cultivoEn, cultivoDeParcela } from "./ciclos.js";
@@ -271,11 +272,13 @@ C.pagado = {
     if (!aLaGente) {
       // De una persona o de las cuadrillas: los mismos pagos del flujo, los que llevan su nombre («Cuadrilla X · flete» es de Cuadrilla X).
       const movs = dineroQueSeMovio(datosDelDinero(data, hoy)).movs.filter(m => m.grupo === "nomina" && m.lado === "sale" && m.quien), de = (m) => String(m.quien).split(" · ")[0], todas = /^cuadrillas?$/.test(n);
-      const quien = todas ? "" : aQuien(frase, [...movs.map(de), ...(data.trabajadores || []).map(t => t.nombre)]), a = todas ? "a las cuadrillas" : `a ${quien}`;
+      const quien = todas ? "" : aQuien(frase, [...(data.trabajadores || []).map(t => t.nombre), ...movs.map(de)]), a = todas ? "a las cuadrillas" : `a ${quien}`;
       if (!todas && !quien) return { sinDatos: true, texto: `No hay ningún pago a nombre de «${h.otra}». De todos juntos: «¿Cuánto le pagamos a la gente la semana pasada?». Lo que trabajó cada quien está en Mano de obra, en «Por persona».` };
+      const parecido = (m) => !todas && m.quien.endsWith(FALTA_DECIR_QUIEN) && normalP(m.quien.slice(0, -FALTA_DECIR_QUIEN.length)) === normalP(quien), otro = movs.filter(m => parecido(m) && m.fecha >= p.desde && m.fecha <= p.hasta);
+      const aparte = otro.length ? `Aparte, la raya trae ${fmt(sumarDinero(otro.map(m => m.monto)))} a nombre de «${otro[0].quien.slice(0, -FALTA_DECIR_QUIEN.length)}» y falta decir si es la misma persona.` : "";
       const suyos = movs.filter(m => (todas ? /^cuadrilla\b/.test(normalP(m.quien)) : de(m) === quien)), l = suyos.filter(m => m.fecha >= p.desde && m.fecha <= p.hasta), por = new Map(); for (const m of l) { const k = todas ? de(m) : CLASES_DE_DINERO[m.clase]?.nombre || m.concepto; por.set(k, sumarDinero(por.get(k) || 0, m.monto)); }
-      if (!l.length) { const u = suyos.map(m => m.fecha).filter(f => f <= hoy).sort().at(-1); return { sinDatos: true, texto: `No hay ningún pago ${a} registrado ${p.dice}.${u ? ` El último fue el ${fechaDicha(u)}.` : ""}` }; }
-      return { texto: [`${Dice(p)} se ${todas ? "les" : "le"} pagaron ${fmt(sumarDinero(l.map(m => m.monto)))} ${a}:`, ...[...por].sort((x, y) => y[1] - x[1]).map(([k, m]) => `· ${Alza(k)}: ${fmt(m)}`), "Es el dinero que salió esos días, no lo que se trabajó."].join("\n") };
+      if (!l.length) { const u = suyos.map(m => m.fecha).filter(f => f <= hoy).sort().at(-1); return { sinDatos: true, texto: `No hay ningún pago ${a} registrado ${p.dice}.${u ? ` El último fue el ${fechaDicha(u)}.` : ""}${aparte ? `\n${aparte}` : ""}` }; }
+      return { texto: [`${Dice(p)} se ${todas ? "les" : "le"} pagaron ${fmt(sumarDinero(l.map(m => m.monto)))} ${a}:`, ...[...por].sort((x, y) => y[1] - x[1]).map(([k, m]) => `· ${Alza(k)}: ${fmt(m)}`), aparte, "Es el dinero que salió esos días, no lo que se trabajó."].filter(Boolean).join("\n") };
     }
     const l = Object.entries(flujoDe(data, { desde: p.desde, hasta: p.hasta }).detalle).filter(([k, m]) => CLASES_DE_DINERO[k]?.grupo === "nomina" && m > 0).sort((a, b) => b[1] - a[1]);
     // Entre semana la raya todavía no se paga: se dice lo que falta, con la cuenta de «¿Alcanza para el sábado?».

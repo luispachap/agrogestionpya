@@ -185,7 +185,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   **La clave de un grupo junta EXACTAMENTE lo que dice su nombre (24 dic):** por parcela, toda la bodega iba con una sola clave y el
   nombre del primer renglón, y el «Reporte completo por parcela» decía «Bodega · Frijol» con lo del ajo y el chile.
   Si el nombre trae el cultivo, la clave también; `disenador.test.js` lo revisa en cada forma de agrupar, renglón por renglón.
-  **Por persona se dice el nombre de su ficha** (`quienLoHizo` en `porPersona.js`, el mismo criterio que Mano de obra y la ficha):
+  **Por persona se dice el nombre de su ficha** (`quienLoHizo` y `nombreEnLaRaya` en `porPersona.js`: los reportes, Movimientos, el dinero que se movió y el asistente):
   el que en la raya va con su apellido y en la app con su apodo es uno solo, si alguien ya dijo quién es. Un nombre de la raya igual al de una ficha y sin decir quién es sale
   aparte, «(raya, falta decir quién es)»: no se juntan solos.
   Recorrido: `pruebas/ciclo_ajo_navegador.py` (24).

@@ -185,7 +185,7 @@ export function trabajoPorDia(actividades = [], { catalogo = new Map(), quien = 
     const k = `${a.fecha}|${a.parcelaId || (a.esBodega ? `bodega:${a.cultivoBodega || ""}` : "sin")}|${a.tipo || ""}`;
     let x = g.get(k); if (!x) { x = { id: k, fecha: a.fecha, tipo: nombreDeTipo(a.tipo, !!a._deRaya, catalogo), parcelaId: a.parcelaId || null, esBodega: !!a.esBodega, cultivoBodega: a.cultivoBodega || "", deRaya: !!a._deRaya, costoTotal: 0, personas: [] }; g.set(k, x); }
     x.costoTotal = sumarDinero(x.costoTotal, Number(a.costoTotal) || 0);
-    const q = a.trabajadorNombre || quien(a) || "", ya = q && x.personas.find(p => p.quien === q);
+    const q = quien(a) || a.trabajadorNombre || "", ya = q && x.personas.find(p => p.quien === q);
     if (ya) ya.monto = sumarDinero(ya.monto, a.costoTotal); else x.personas.push({ id: a.id, quien: q, monto: Number(a.costoTotal) || 0, nota: deCuantos(a._deRaya?.cuenta) });
   }
   return [...g.values()];

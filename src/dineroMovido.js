@@ -30,6 +30,7 @@ import { esConsumoDeAlmacen, esCompraDeAlmacen, COBROS_SIN_DINERO } from "./resu
 import { MEDIO_DESCUENTO } from "./prestaciones.js";
 import { recibioDinero, fiadosConDeuda } from "./deudas.js";
 import { idsDeSalida, salidasDe } from "./salidas.js";
+import { nombreEnLaRaya, nombresDeFichas } from "./porPersona.js";
 
 const n = (x) => Number(x) || 0;
 const cerca = (a, b, dias) => !!a && !!b && Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) <= dias * 864e5;
@@ -197,7 +198,7 @@ export function pagadoConLaRaya(data, { desde, hasta }) {
 //                       salida se cuenta UNA vez: por su gasto ligado, por el pago o préstamo al que está ligada, o aquí
 //   raya                `costoRaya.entregas`: lo que se le entregó a cada quien esa semana
 //   cajaRaya            lo de `cajaDeLaRaya` (src/cajaRaya.js);  bodega: lo de `dineroConLaBodega` (src/bodegaYRancho.js)
-export function dineroQueSeMovio({ ingresos = [], egresos = [], compras = [], entradas_inv = [], creditos = [], eventos = [], prestamos = [], cajachica = [], envios = [], raya = [], cajaRaya = null, bodega = null, nombreDe = () => "", hoy = "" } = {}) {
+export function dineroQueSeMovio({ ingresos = [], egresos = [], compras = [], entradas_inv = [], creditos = [], eventos = [], prestamos = [], cajachica = [], envios = [], raya = [], cajaRaya = null, bodega = null, nombreDe = () => "", fichas = null, hoy = "" } = {}) {
   const movs = [];
   const pon = (lado, clase, fecha, monto, x) => { if (n(monto) > 0) movs.push({ lado, clase, grupo: CLASES_DE_DINERO[clase]?.grupo || "", fecha: fecha || hoy || "", monto: n(monto), concepto: "", quien: "", medio: "", ...x }); };
   // Una venta cobrada en especie, o a cuenta de una deuda que se tenía con ese cliente, es venta pero NO es dinero que entra.
@@ -237,7 +238,7 @@ export function dineroQueSeMovio({ ingresos = [], egresos = [], compras = [], en
   // «abono» en negativo es dinero que se le prestó junto con su pago.
   const { cuentan, noContado } = entregasDeLaRaya(raya, eventos);
   for (const e of cuentan) {
-    const sem = e.semana?.hasta || e.fecha, base = { quien: e.nombre, medio: "efectivo", deRaya: true, semana: e.semana }, x = (k, concepto, mas = {}) => ({ ...base, id: `${e.id}:${k}`, ref: { raya: e.id }, junta: `raya:${sem}:${k}`, concepto: `${concepto}${periodo(e.semana)}`, ...mas });
+    const sem = e.semana?.hasta || e.fecha, base = { quien: nombreEnLaRaya(e.nombre, e.trabajadorId ? nombreDe(e.trabajadorId) : "", fichas), medio: "efectivo", deRaya: true, semana: e.semana }, x = (k, concepto, mas = {}) => ({ ...base, id: `${e.id}:${k}`, ref: { raya: e.id }, junta: `raya:${sem}:${k}`, concepto: `${concepto}${periodo(e.semana)}`, ...mas });
     if (e.clase === "prestamo") { pon("sale", "prestamos_entregados", e.fecha, sumarDinero(e.efectivo, e.transferencia), x("prestamo", "Préstamo dado en la raya")); continue; }
     if (e.clase === "aguinaldo") { pon("sale", "pagos_prestaciones", e.fecha, e.efectivo, x("aguinaldo", "Aguinaldo, en efectivo")); pon("sale", "pagos_prestaciones", e.fecha, e.transferencia, x("aguinaldo-t", "Aguinaldo, por transferencia", { medio: "transferencia" })); continue; }
     if (e.clase === "debia") { pon("sale", "deudas_personal", e.fecha, e.efectivo, x("debia", "Se le pagó lo que se le debía")); pon("sale", "deudas_personal", e.fecha, e.transferencia, x("debia-t", "Se le pagó lo que se le debía", { medio: "transferencia" })); continue; }
@@ -267,7 +268,7 @@ export function dineroQueSeMovio({ ingresos = [], egresos = [], compras = [], en
 export function datosDelDinero(data = {}, hoy = "") {
   const nombres = new Map(["proveedores", "cuadrillas", "agronomos", "encargados", "trabajadores", "inventario"].flatMap(k => (data[k] || []).map(x => [x.id, x.nombre])));
   return { ingresos: data.ingresos || [], egresos: data.egresos || [], compras: data.compras || [], entradas_inv: data.entradas_inv || [], creditos: data.creditos || [], eventos: data.eventos || [], prestamos: data.prestamos || [], cajachica: data.cajachica || [], envios: data.envios_bodega || [],
-    raya: data.costoRaya?.entregas || [], cajaRaya: data.cajaRaya || null, bodega: data.conLaBodega || null, nombreDe: (id) => nombres.get(id) || "", hoy };
+    raya: data.costoRaya?.entregas || [], cajaRaya: data.cajaRaya || null, bodega: data.conLaBodega || null, nombreDe: (id) => nombres.get(id) || "", fichas: nombresDeFichas([...(data.encargados || []), ...(data.trabajadores || [])]), hoy };
 }
 
 // Lo que entró y salió de dinero, mes por mes. Es `dineroQueSeMovio` sumado: Finanzas, Movimientos y el banco dicen lo mismo.

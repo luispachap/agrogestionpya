@@ -404,6 +404,11 @@ test("lo_que_se_le_pago_a_una_persona_o_a_las_cuadrillas_tambien_se_contesta", (
   assert.match(r("¿Cuánto le pagamos a Beltrano la semana pasada?"), /^La semana pasada \(del lunes 30 al domingo 6\) se le pagaron \$1,500 a Beltrano Dos:/); assert.match(r("¿Cuánto le pagamos a las cuadrillas la semana pasada?"), /se les pagaron \$1,000 a las cuadrillas:\n· Cuadrilla Norte: \$900\n· Cuadrilla Sur: \$100/);
   assert.match(r("¿Cuánto le pagamos a la Norte la semana pasada?"), /\$900 a Cuadrilla Norte/); assert.match(r("¿Cuánto le pagamos a Beltrano esta semana?"), /^No hay ningún pago a Beltrano Dos registrado esta semana[^]*El último fue el 5 dic 2026\./);
 });
+test("lo_que_se_le_pago_a_uno_cuenta_tambien_las_rayas_y_lo_que_no_se_sabe_si_es_suyo_se_dice_aparte", () => {
+  const entrega = (nombre, trabajadorId, efectivo, renglon) => ({ id: `raya-pago:d:h:${renglon}`, fecha: "2026-12-05", semana: { desde: "2026-11-30", hasta: "2026-12-05" }, nombre, trabajadorId, efectivo, abono: 0, transferencia: 0, prestado: 0, hoja: "h", renglon });
+  const data = { trabajadores: [{ id: "t1", nombre: "Apodo" }, { id: "t2", nombre: "Inés" }], costoRaya: { entregas: [entrega("NOMBRE APELLIDO", "t1", 2000, 1), entrega("INES", "", 700, 2), entrega("Inés", "t2", 50, 3)] } }, r = (f) => pregunta(f, data, { pantallasDelRol: [...ADMIN, "nomina"] }).texto;
+  assert.match(r("¿Cuánto le pagamos a Apodo la semana pasada?"), /se le pagaron \$2,000 a Apodo:/); const i = r("¿Cuánto le pagamos a Inés la semana pasada?"); assert.match(i, /se le pagaron \$50 a Inés:/); assert.match(i, /Aparte, la raya trae \$700 a nombre de «INES» y falta decir si es la misma persona\./);
+});
 test("el_numero_de_una_parcela_no_se_toma_por_un_dia", () => {
   const parcelas = [{ id: "j1", nombre: "Don José 1" }], pedido = []; const f = (q) => { pedido.length = 0; pregunta(q, { parcelas }, { costoDe: (per) => { pedido.push([per.desde, per.hasta]); return costoVacio(); } }); return pedido[0]; };
   assert.deepEqual(f("¿Cuánto gastamos en Don José 1 de enero a marzo?"), ["2026-01-01", "2026-03-31"]); assert.deepEqual(f("¿Cuánto gastamos en Don José 1 de noviembre?"), ["2026-11-01", "2026-11-30"]); assert.deepEqual(f("¿Cuánto gastamos en Don José 1 el 3 de noviembre?"), ["2026-11-03", "2026-11-03"]);

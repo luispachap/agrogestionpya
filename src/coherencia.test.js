@@ -18,6 +18,7 @@ import { registrosDe } from "./ciclosDelRancho.js";
 import { ciclosDe, analisisDe, porCiclo, reporteSiembra } from "./porCiclo.js";
 import { registrarCuadrilla } from "./eventuales.js";
 import { nuevaSalida, salidasDe } from "./salidas.js";
+import { ligarPersonaDeRaya } from "./costoRaya.js";
 import { ventasPorBascula, quizaYaContado, ingresosQuizaDobles, pagadoConLaRaya, loQueFaltaCobrar, NOMBRE_DE_FLUJO } from "./dineroMovido.js";
 import { contestar } from "./consultas.js";
 import { entregasPorBajar, bajarDeLasDeudas, deudaNueva, deudasDeLaHoja } from "./deudas.js";
@@ -243,10 +244,18 @@ test("en_las_polizas_el_aguinaldo_que_se_paga_no_deja_en_negativo_los_sueldos_po
   assert.deepEqual([S(q.filter(x => x.contracuenta === "SPP").map(x => x.monto)), S(q.filter(x => x.cuenta === "SPP").map(x => x.monto))], [2000, 2000]);
 });
 
+// 24 dic: a «¿cuánto le pagamos a…?» el asistente contestaba sólo lo de las semanas en que la raya traía su apodo; lo del año entero, con su apellido, no salía.
+test("lo_pagado_con_la_raya_va_con_el_nombre_de_su_ficha_y_no_se_junta_a_quien_nadie_ha_dicho_quien_es", () => {
+  const liga = ligarPersonaDeRaya({ nombre: "PERSONA UNO", trabajadorId: "t1", trabajadores: [{ id: "t1", nombre: "Apodo" }], quien: ADM, cuando: "2026-12-20T18:00:00Z", fecha: "2026-12-20", azar: 0.1 }).evento;
+  const d = armar({ trabajadores: [{ id: "t1", nombre: "Apodo", activo: true }, { id: "t2", nombre: "Dos", activo: true }], eventos: [liga, lote([...dosDias, pagoRaya(5, 3500), diaRaya(7, "2026-11-09", "A16 SF4"), { ...pagoRaya(7, 1000), contraparte: "DOS" }, diaRaya(9, "2026-11-09", "A16 SF4"), { ...pagoRaya(9, 200), contraparte: "OTRA PERSONA" }])] });
+  assert.deepEqual(dineroDe(d).movs.filter(m => m.grupo === "nomina").map(m => [m.quien, m.monto]), [["Apodo", 3500], ["DOS (raya, falta decir quién es)", 1000], ["OTRA PERSONA", 200]]);
+  const l = listaDeMovimientos({ dinero: dineroDe(d).movs, data: d }); assert.equal(totalesDe(filtrarMovimientos(l, { busca: "apodo" })).salio, 3500, "se encuentra por como se le dice");
+  assert.ok(l.filter(f => f.grupo === "trabajo").every(f => !/PERSONA UNO/i.test(JSON.stringify([f.sub, (f.personas || []).map(p => p.quien)]))), "y su trabajo va con ese mismo nombre");
+});
 test("movimientos_ensena_el_trabajo_y_lo_cancelado_sin_sumarlos_y_la_raya_junta_por_semana", () => {
   const d = armar({ egresos: [{ id: "e1", fecha: D, monto: 50, concepto: "Se canceló", cancelado: true }], eventos: [lote([...dosDias, pagoRaya(5, 3500), diaRaya(7, "2026-11-09", "A16 SF4"), { ...pagoRaya(7, 1000), contraparte: "PERSONA DOS" }])] });
   const l = listaDeMovimientos({ dinero: dineroDe(d).movs, data: d }), raya = l.filter(f => f.grupo === "nomina");
-  assert.equal(raya.length, 1); assert.equal(raya[0].monto, 4500); assert.deepEqual(raya[0].personas.map(p => p.quien), ["PERSONA UNO", "PERSONA DOS"]);
+  assert.equal(raya.length, 1); assert.equal(raya[0].monto, 4500); assert.deepEqual(raya[0].personas.map(p => p.quien), ["PERSONA UNO (raya, falta decir quién es)", "PERSONA DOS"], "hay una ficha que se llama igual y nadie ha dicho que es ella");
   const suyo = filtrarMovimientos(l, { busca: "persona dos" }), pago = suyo.find(f => f.grupo === "nomina");
   assert.deepEqual([pago.monto, totalesDe(suyo).salio], [1000, 1000], "al buscar a una persona, el total es lo que se le pagó a ella, no la raya completa"); assert.match(pago.sub, /de 2 personas · PERSONA DOS/);
   const trabajo = l.find(f => f.grupo === "trabajo" && f.fecha === "2026-11-09"); assert.equal(trabajo.personas.length, 2, "el trabajo va junto por día, lugar y actividad, con quiénes"); assert.equal(totalesDe(l).sinMover, 400 + 4500);
