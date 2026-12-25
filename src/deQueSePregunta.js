@@ -93,14 +93,21 @@ const ANTES = new Set(["en", "de", "del", "con", "por", "para", "a", "al"]), ART
 const TITULOS = new Set("sr sra senor senora don dona ing lic".split(" "));   // «al Sr Fulano»: se pregunta por Fulano
 const DE_TODO = new Set([...MESES, ...SEMANA, ...Object.keys(LETRAS), ..."que cual cuales cuanto cuanta cuantos cuantas quien quienes donde como cuando mas menos todo toda todos todas total general rancho ranchos agroselectos campo negocio empresa mes meses semana semanas ano anos dia dias hoy ayer antier fecha momento temporada ciclo ciclos periodo dinero pesos gasto gastos gastado costo costos costado venta ventas vendido ingreso ingresos utilidad utilidades ganancia ganancias perdida perdidas resultado resultados produccion parcela parcelas cultivo cultivos actividad actividades trabajo trabajos hectarea hectareas cada nosotros ahora ahorita aca aqui favor promedio pasado pasada anterior ultimo ultimos ultima ultimas inicio inicios principio principios partir manera verdad".split(" ")]);
 export const deTodos = (w) => DE_TODO.has(normalP(w)) || /^(gente|personal|trabajadores|clientes|proveedores|bodega|quien|quienes|banco)$/.test(normalP(w));
+// Un trabajo dicho con su verbo: «costó desgranar», «gastamos en sembrar», «cuesta sacar las estacas» (25 dic: contestaba lo de todo el rancho). «Hacer la
+// cerca» o «comprar semilla» nombran la cerca y la semilla.
+const UN_TRABAJO = /^(?!(?:ser|estar|haber|poder|saber|vender|dar|ver|decir|ir|vivir|ganar|sacarle)$)[a-z]{2,}[aei]r$/, SALTA = /^(comprar|pagar|hacer|producir|mantener|traer|tener)(le|les|lo|la|los|las)?$/;
 // Lo que se nombra después de «en», «de», «con»… y no es una fecha, una parcela, un cultivo ni «todo». La palabra, como se escribió.
 function otraCosa(frase, w, usadas) {
   const o = String(frase || "").replace(SIGNOS, " ").trim().split(/\s+/);
+  // «¿Cuánto diésel se ha gastado?»: la cosa va entre el cuánto y el verbo.
+  const c = w.findIndex(x => /^cuant[oa]s?$/.test(x)) + 1; if (c > 0 && /^[a-z]{3,}$/.test(w[c] || "") && !/^(se|nos|me|le|les|hemos|han|llev\w*|gast\w*|us\w+)$/.test(w[c]) && !DE_TODO.has(w[c]) && !usadas.has(c) && w.slice(c + 1, c + 5).some(x => /^(gast|usa|uso)/.test(x))) return o[c];
   for (let i = 0; i < w.length; i++) {
-    const verbo = /^(cost|cuest|dej|sali|sale|vend|pag|vas?$|van$)/.test(w[i]) && ARTICULOS.has(w[i + 1]); if (!ANTES.has(w[i]) && !verbo) continue;
-    let j = i + 1; while (ARTICULOS.has(w[j]) || TITULOS.has(w[j])) j++;
+    const verbo = /^(cost|cuest|gast|dej|sali|sale|vend|pag|vas?$|van$)/.test(w[i]) && (ARTICULOS.has(w[i + 1]) || (/^(cost|cuest|sali|sale)/.test(w[i]) && (UN_TRABAJO.test(w[i + 1] || "") || SALTA.test(w[i + 1] || "")))); if (!ANTES.has(w[i]) && !verbo) continue;
+    let j = i + 1; while (ARTICULOS.has(w[j]) || TITULOS.has(w[j]) || SALTA.test(w[j] || "")) j++;
     if (!w[j] || !/^[a-z]{3,}$/.test(w[j]) || DE_TODO.has(w[j]) || usadas.has(j)) continue;
-    return w[j] === "mano" ? "mano de obra" : o[j];
+    if (w[j] === "mano") return "mano de obra"; if (!UN_TRABAJO.test(w[j])) return o[j];
+    let k = j + 1; while (ARTICULOS.has(w[k])) k++;   // «sacar las estacas»: qué se sacó
+    return /^[a-z]{4,}$/.test(w[k] || "") && !DE_TODO.has(w[k]) && !ANTES.has(w[k]) && !usadas.has(k) ? `${o[j]} ${o[k]}` : o[j];
   }
   return null;
 }
@@ -113,7 +120,8 @@ export function deQueHabla(frase, data = {}) {
   for (const x of c) for (let k = 0; k < x.largo; k++) usadas.add(x.i + k);
   // Sin el nombre de la parcela, para leer las fechas: «Don José 1 de enero a marzo» no es el primero de enero.
   const sinNombre = p.parcela ? ` ${normalP(frase)} `.replace(` ${normalP(p.parcela.nombre)} `, " ").trim() : "";
-  const otra = otraCosa(frase, w, usadas); return { ...p, ...(sinNombre ? { sinNombre } : {}), ...(tocaya ? { tocaya } : {}), ...(c.length ? { cultivos: c.map(x => x.nombre) } : {}), ...(otra ? { otra } : {}) };
+  let otra = otraCosa(frase, w, usadas); if (otra && / /.test(otra) && UN_TRABAJO.test(normalP(otra).split(" ")[0]) && !porCiclo(data).renglones.some(x => seBusca({ otra }).test(normalP(x.actividad)))) otra = otra.split(" ")[0];   // ningún trabajo dice las dos
+  return { ...p, ...(sinNombre ? { sinNombre } : {}), ...(tocaya ? { tocaya } : {}), ...(c.length ? { cultivos: c.map(x => x.nombre) } : {}), ...(otra ? { otra } : {}) };
 }
 // De qué fechas, ya sabiendo de qué se habla.
 export const cuando = (h, frase, hoy) => periodoDicho(h.sinNombre || frase, hoy);
@@ -216,14 +224,19 @@ export function comoVa(h, { q, hoy, data, costoDe, porHa = false }) {
 // Las líneas de Finanzas que la nombran, con su nombre de ahí. Lo demás se busca en los trabajos y en los gastos.
 const LINEAS = [[/^(mano|nominas?|rayas?|sueldos?|salarios?|personal|gente|trabajador(es)?)\b/, ["mo", "personal", "prestaciones", "bonos", "bajas"]], [/^insumos?$/, ["insumos", "insumos_directos", "ajustes_insumos", "consumo_general", "ajustes_generales"]], [/^(maquinaria|maquinas?|tractor(es)?|vehiculos?)$/, ["maq_cuota", "vehiculos"]], [/^prestacion(es)?$/, ["prestaciones"]], [/^(bonos?|incentivos?)$/, ["bonos"]], [/^mermas?$/, ["mermas"]]];
 // «La cosecha del chile» no es un trabajo que se llame así: son los que se hacen al cosechar (corte, juntar, manojear). Los dice su momento, el mismo del ciclo.
-const MOMENTOS_DICHOS = [[/^cosechas?$/, "cosecha", "Cosecha"], [/^(postcosecha|poscosecha)$/, "postcosecha", "Postcosecha"], [/^preparacion$/, "preparacion", "Preparación"]];
+const MOMENTOS_DICHOS = [[/^cosech(as?|ar)$/, "cosecha", "Cosecha"], [/^(postcosecha|poscosecha)$/, "postcosecha", "Postcosecha"], [/^prepara(cion|r)$/, "preparacion", "Preparación"]];
 // El aguinaldo, las vacaciones y la prima que se van generando, cada uno por su lado (decía el total de las tres como si fuera del aguinaldo).
 const PRESTACIONES_DICHAS = [[/^aguinaldos?$/, "aguinaldo", "Aguinaldo que se generó"], [/^vacaciones$/, "vacaciones", "Vacaciones que se generaron"], [/^primas?$/, "prima", "Prima vacacional que se generó"]];
 // Y lo que en Finanzas no es de ningún ciclo, con su nombre de ahí.
 const APARTADOS_DICHOS = [[/^(mantenimientos?|reparacion(es)?|composturas?)$/, "mantenimiento"], [/^(ganado|vacas?|pasturas?|becerros?)$/, "ganado"], [/^(ausencias?|incapacidad(es)?|permisos?|festivos?)$/, "ausencia"]];
 export { cuantos };
 // Los trabajos y los gastos (o las ventas) que dicen una cosa en unas fechas. Un trabajo puede venir en varios renglones (repartido entre dos siembras).
-const seBusca = (h) => new RegExp(`\\b${raiz(normalP(h.otra).split(" ")[0]).replace(/[^a-z0-9]/g, "")}`);
+// («Sembrar» se busca también como «siembra»; «regar», como «riego»; de dos palabras, «sacar estacas», tienen que estar las dos.)
+function seBusca(h) {
+  const [uno, dos] = normalP(h.otra).split(" "), limpia = (x) => raiz(x).replace(/[^a-z0-9]/g, ""), r = UN_TRABAJO.test(uno) ? uno.slice(0, -2) : ""; if (!r) return new RegExp(`\\b${limpia(uno)}`);
+  const raices = [r.length > 3 ? r : uno, r.replace(/e([^aeiou]+)$/, "ie$1"), r.replace(/o([^aeiou]+)$/, "ue$1")].filter((x, i, l) => (i === 0 || x !== r) && l.indexOf(x) === i);
+  return new RegExp(`${dos ? `(?=.*\\b${limpia(dos)})` : ""}.*\\b(?:${raices.join("|")})`);
+}
 export function loQueLaDice(que, h, p, data, menos = []) {
   const busca = seBusca(h);
   return { t: que === "gasto" ? porCiclo(data).renglones.filter(x => x.tipo === "costo" && x.fuente && esDe(h, p)(x) && !menos.includes(x) && busca.test(normalP(x.actividad))) : [],

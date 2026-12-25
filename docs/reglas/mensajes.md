@@ -202,3 +202,5 @@ cada quien (`quienesEnVariosDias`): las faltas dichas, de quién no hay nada (no
 permisos, y los días que nadie registró. Lo que se nombra y no se puede tomar en cuenta se dice: «gastó Fulano» (`quienDicho`: lo registrado no dice quién hizo
 cada gasto; una parcela, un cultivo o la empresa no son nadie), un producto que no se vende, una deuda que no hay. «¿A cuánto se vendió?» es el precio por kilo de cada clase (`aCuantoSeVendio`), no el total. «Debemos fertilizar» es lo que toca hacer (`TOCA_HACER`), no una deuda.
 «¿Cuándo?» se contesta con una fecha (`ultimaVez` lo pagado a la gente, `cuandoFue` una cosa); «el kilo», con el costo por kilo de Para decidir (`porKiloDe`); «por hectárea», con sus hectáreas.
+Un trabajo se dice también con su verbo («sembrar» busca «siembra»; «sacar estacas», las dos: `seBusca`), y la cosa puede ir antes («cuánto diésel se ha gastado»). Los kilos y la
+lluvia son de las fechas que se digan. Lo que le deben a la bodega son sus notas a crédito (`cuentasPorCobrar`), no los préstamos del personal.

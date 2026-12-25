@@ -434,12 +434,12 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
         setTexto(""); setFoto(null); setAudio(null); setDoc(null);
         let r = contestarPregunta(pregunta, { data, hoy: today(), ahora: crudo.cuando, pantallasDelRol: PANTALLAS_DE[session?.role] || [], rol: session?.role || "", costoDe: (per) => costoDe(data, per), porPagarDeLaSemana: () => loDeEstaSemana(data), aguinaldo: () => aguinaldoEn(data, today()) });
         if (r.pide === "lluvia") {
-          const lugar = dondePedirClima({ ranchos: data.ranchos || [], parcelas: data.parcelas || [], eventos: data.eventos || [] }), per = periodosDeLluvia(today());
+          const lugar = dondePedirClima({ ranchos: data.ranchos || [], parcelas: data.parcelas || [], eventos: data.eventos || [] }), per = periodosDeLluvia(today(), pregunta.frase);
           if (!lugar) r = { ...r, sinDatos: true, texto: "Para decir la lluvia falta ubicar el rancho: en el inicio, en la tarjeta del clima, toca «Ubicar aquí» estando allá, o dibuja su límite en el Mapa." };
-          else if (!per) r = { ...r, ...decirLluvia({ hoy: today() }) };
+          else if (!per || per.falta) r = { ...r, ...decirLluvia({ hoy: today(), frase: pregunta.frase }) };
           else {
             const [este, pasado] = await Promise.all([traerHistorico({ lat: lugar.lat, lon: lugar.lon, ...per.este, hoy: today() }), traerHistorico({ lat: lugar.lat, lon: lugar.lon, ...per.pasado, hoy: today() })]);
-            r = { ...r, ...decirLluvia({ hoy: today(), donde: lugar.de, este, pasado }) };
+            r = { ...r, ...decirLluvia({ hoy: today(), frase: pregunta.frase, donde: lugar.de, este, pasado }) };
           }
         }
         add("chat", { id: `${crudo.id}r`, de: ASISTENTE, delAsistente: true, cuando: new Date().toISOString(), texto: r.texto, consulta: { id: r.consulta || null, irA: r.irA || null, sinDatos: !!r.sinDatos }, conversacion: conv.id, canal: "chat", propuestas: [], tipo: "texto", estado: "platica", fecha: today(), deQuien: ASISTENTE.nombre, respondeA: crudo.id });

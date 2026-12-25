@@ -6,7 +6,7 @@ import { costoDe } from "./cuentas.js";
 import { nuevaSalida } from "./salidas.js";
 import { nuevoRiego, fichaDePozo } from "./riego.js";
 import { nuevoEvento } from "./eventos.js";
-import { T_SALDO_RANCHO } from "./bodega.js";
+import { T_SALDO_RANCHO, T_NOTA_ANTERIOR } from "./bodega.js";
 import { normalizeData } from "./normalizar.js";
 import { hojaDeAguinaldo, decirAguinaldo, pagarAguinaldo } from "./aguinaldo.js";
 import { conSueldoSemanal } from "./calculos.js";
@@ -221,6 +221,12 @@ test("la_lluvia_compara_el_mismo_tramo_de_los_dos_anos_y_dice_que_es_una_estimac
   assert.match(r.texto, /17\.5 mm menos/); assert.match(r.texto, /estimación por modelo/);
   assert.equal(decirLluvia({ hoy: HOY, este: { ok: false, dias: [], dice: "No hay señal." }, pasado: { ok: true, dias: [] } }).texto, "No hay señal.");
   assert.equal(periodosDeLluvia("2026-01-03"), null);
+  // De unas fechas («en noviembre»), ésas y las mismas de un año antes; y lo que el archivo todavía no trae, se dice (25 dic: contestaba lo de todo el año).
+  const nov = periodosDeLluvia(HOY, "¿Cuánto llovió en noviembre?"); assert.deepEqual([nov.este, nov.pasado], [{ desde: "2026-11-01", hasta: "2026-11-30" }, { desde: "2025-11-01", hasta: "2025-11-30" }]);
+  assert.equal(decirLluvia({ hoy: HOY, frase: "¿Cuánto llovió en noviembre?", donde: "el rancho de ejemplo", este: { ok: true, dias: [dia("2026-11-03", 12)] }, pasado: { ok: true, dias: [] } }).texto.split("\n").slice(0, 3).join("\n"), "En noviembre de 2026, en el rancho de ejemplo: 12 mm en 1 día con lluvia.\nEn las mismas fechas de 2025: el archivo no trae datos.\nEs una estimación por modelo para ese punto (archivo histórico de Open-Meteo), no un pluviómetro del rancho.");
+  assert.match(decirLluvia({ hoy: HOY, frase: "¿Cuánto llovió esta semana?" }).texto, /^El archivo del clima va unos días atrás: todavía no trae lo de esta semana/); assert.deepEqual(periodosDeLluvia(HOY, "Compárame la lluvia de este año contra la del año pasado").este, p.este);
+  // «¿Va a llover?» es el pronóstico, no lo que ya llovió.
+  for (const f of ["¿Va a llover?", "¿Cómo está el clima?", "¿Cómo va a estar el clima?", "¿Va a llover el sábado?", "¿Cuál es el pronóstico?"]) { const c = contestar(entenderPregunta(f), { data: {}, hoy: HOY, pantallasDelRol: AGRONOMO, costoDe: costoVacio }); assert.equal(c.pide, undefined, f); assert.match(c.texto, /^El clima de hoy y de los días que vienen está en el inicio/, f); }
 });
 
 test("las_respuestas_no_diagnostican_ni_ordenan", () => {
@@ -666,4 +672,42 @@ test("cuando_se_pago_se_contesta_con_su_fecha", () => {
   // Y «pagamos la luz» tampoco es a la gente: el último gasto que lo dice, con su fecha.
   assert.equal(r("¿Cuándo pagamos la luz?", RANCHO).texto, "Lo último que dice «luz» es del miércoles 4 de noviembre (hace 35 días): $900, Luz."); assert.equal(r("¿Cuándo se pagó la renta?", RANCHO).texto, "No hay ningún trabajo ni gasto que diga «renta».");
   assert.match(r("¿Cuánto pagamos la luz?", RANCHO).texto, /de «luz»: \$900|«luz»[^]*\$900/); for (const f of ["¿Cuánto pagamos el sábado?", "¿Cuánto pagamos la semana pasada?", "¿Cuánto pagamos la última raya?"]) assert.equal(r(f).consulta, "pagado", f);
+});
+// 25 dic, otra tanda con los datos del rancho: lo que se dice de otro modo, y lo que se saltaba las fechas o el lugar.
+test("lo_que_le_deben_a_la_bodega_son_sus_clientes_y_no_los_prestamos_del_personal", () => {
+  const nota = (id, cliente, total) => nuevoEvento({ id, tipo: T_NOTA_ANTERIOR, cuando: "2026-12-01T18:00:00Z", fecha: "2026-12-01", quien: { id: "u", nombre: "U" }, azar: 0.3, datos: { clienteId: cliente.toLowerCase(), cliente, total, debe: total, fechaDeLaNota: "2026-11-20", folio: id, corte: "2026-12-01" } });
+  const data = { eventos: [nota("n1", "Tienda Uno", 700), nota("n2", "Tienda Dos", 1300)], trabajadores: [{ id: "t1", nombre: "Beltrano" }], prestamos: [{ id: "p", trabajadorId: "t1", monto: 500, abonado: 0, estado: "activo" }] }, con = { pantallasDelRol: [...ADMIN, "pos", "caja-bodega", "nomina"], rol: "admin" };
+  for (const f of ["¿Cuánto falta por cobrar de la bodega?", "¿Cuánto le deben a la bodega?", "¿Quién le debe a la bodega?"]) { const r = pregunta(f, data, con); assert.equal(r.consulta, "bodega", f); assert.equal(r.texto, "A la bodega le deben $2,000 en 2 clientes:\n· Tienda Dos: $1,300\n· Tienda Uno: $700", f); }
+  assert.match(pregunta("¿Cuánto falta por cobrar de la bodega?", {}, { ...con, rol: "finanzas" }).texto, /ese dato no le llega a tu perfil/); assert.equal(pregunta("¿Cuánto falta por cobrar?", data, con).consulta, "cuentas"); assert.match(pregunta("¿Quién debe más?", data, con).texto, /Prestado al personal: \$500 a 1 persona/);
+});
+test("los_kilos_de_unas_fechas_son_los_de_esas_fechas", () => {
+  const salio = (id, fecha, kg) => nuevaSalida({ id, datos: { fecha, cultivo: "Chile mirasol", parcelaId: "p53", siembraId: "s1", cliente: "Sr Beltrano", pesadas: [{ neto: kg, sinBascula: true }] }, quien: { id: "a", nombre: "A", rol: "admin" }, cuando: `${fecha}T18:00:00Z`, fecha, azar: kg / 9999 }).evento;
+  const data = { ...RANCHO, eventos: [salio("s1k", "2026-11-10", 1500), salio("s2k", "2026-11-20", 500), salio("s3k", "2026-10-05", 300)] }, r = (f) => pregunta(f, data).texto;
+  assert.equal(r("¿Cuántos kilos salieron en noviembre?"), "En noviembre de 2026 salieron 2,000 kg por báscula:\n· El 53 · Chile mirasol: 2,000 kg"); assert.match(r("¿Cuántos kilos de chile salieron en octubre?"), /^En octubre de 2026 salieron 300 kg de Chile por báscula:/);
+  assert.equal(r("¿Cuántos kilos salieron esta semana?"), "Esta semana (del lunes 7 al miércoles 9) no salió nada por báscula. Lo último fue el viernes 20 de noviembre (hace 19 días): 500 kg."); assert.match(r("¿Cuántos kilos salieron de El 53?"), /^2026: 2,300 kg por báscula/);
+  assert.match(r("¿Cuánto salió hoy?"), /^Hoy no salió nada por báscula\.[^]*Si preguntas por el dinero: «¿Cuánto dinero salió hoy\?»\./);
+});
+test("lo_mismo_dicho_de_otro_modo_se_contesta_igual", () => {
+  const con = { pantallasDelRol: [...ADMIN, "nomina"], porPagarDeLaSemana: () => [{ concepto: "Raya de la semana", monto: 4000 }] }, data = { trabajadores: [{ id: "t1", nombre: "Beltrano", activo: true }], prestamos: [{ id: "p", trabajadorId: "t1", monto: 500, abonado: 100, estado: "activo" }] }, r = (f) => pregunta(f, data, con);
+  for (const f of ["¿Cuánto me debe Beltrano?", "¿Cuánto nos debe Beltrano?", "¿Cuánto debe Beltrano?"]) assert.equal(r(f).texto, "Beltrano debe $400 de lo que se le prestó.", f);
+  for (const f of ["¿Cuánto hemos prestado?", "¿A quién le prestamos?", "¿Cuánto hay en préstamos?"]) assert.equal(r(f).texto, "Prestado al personal: $400 a 1 persona (Beltrano $400).", f);
+  for (const f of ["¿Cuánto ocupamos para el sábado?", "¿Cuánto se necesita para la raya?", "¿Cuánto necesitamos para la nómina?"]) assert.match(r(f).texto, /Falta por pagar: raya de la semana \$4,000\./, f);
+  for (const f of ["¿Cuánta gente vino ayer?", "¿Cuántas personas vinieron ayer?", "¿Cuántos trabajadores vinieron ayer?"]) assert.equal(r(f).consulta, "hoy", f); assert.equal(r("¿Cuánto entró hoy?").consulta, "flujo");
+});
+test("lo_que_costo_un_trabajo_dicho_con_su_verbo_es_de_ese_trabajo", () => {   // «¿Cuánto costó desgranar?» contestaba lo de todo el rancho
+  const act = (id, tipo, monto, parcelaId = "p4") => ({ id, fecha: "2026-12-03", parcelaId, tipo, costoMO: monto, costoInsumos: 0, costoMaq: 0, costoTotal: monto }), d = { ...RANCHO, actividades: [...RANCHO.actividades, act("x1", "Desgranar", 110), act("x2", "Siembra", 220), act("x3", "Sacar estacas", 330, "p53"), act("x4", "Sacar semilla", 440)] }, r = (f) => pregunta(f, d, { costoDe: (per) => costoDe(d, per) }).texto;
+  assert.match(r("¿Cuánto costó desgranar?"), /de «desgranar»:\n· Trabajos de «desgranar»: \$110 en 1 registro\n/); assert.match(r("¿Cuánto nos costó sembrar el ajo?"), /en Ajo, de «sembrar»:\n· Trabajos de «sembrar»: \$220 en 1 registro/); assert.match(r("¿Cuánto gastamos en sembrar?"), /«sembrar»: \$220/);
+  assert.match(r("¿Cuánto costó sacar las estacas?"), /Trabajos de «sacar estacas»: \$330 en 1 registro/); assert.match(r("¿Cuánto nos ha costado deshierbar?"), /diga «deshierbar»\.\nEn lo que va de 2026 sí: \$3,000\./); assert.match(r("¿Cuánto costó cosechar el chile?"), /en Chile no hay ningún trabajo ni gasto que diga «cosechar»/); assert.match(r("¿Cuánto cuesta regar?"), /«regar»: \$700/);
+  for (const f of ["¿Cuánto llevamos invertido en el ajo?", "¿Cuánto hemos invertido en ajo?"]) assert.match(r(f), /^Ajo 2026-2027/, f); assert.match(r("¿Cuánto costó hacer todo?"), /entre costo y gasto/);
+});
+test("la_cosa_que_se_nombra_antes_o_despues_de_gastar_no_se_salta", () => {   // «¿Cuánto diésel se ha gastado?» y «¿cuánto gasta el tractor?» contestaban lo de todo el rancho
+  for (const f of ["¿Cuánto diésel se ha gastado?", "¿Cuánto diésel gastamos este mes?", "¿Cuánto diésel hemos gastado?"]) assert.match(deRancho(f).texto, /de «diésel»:\n· Gastos que dicen «diésel»: \$4,000 en 1 gasto/, f);
+  assert.match(deRancho("¿Cuánto gasta el tractor?").texto, /«tractor»/); assert.match(deRancho("¿Cuánto gastó el rancho este mes?").texto, /el rancho lleva/); assert.match(deRancho("¿Cuánto dinero se ha gastado?").texto, /el rancho lleva/);
+  assert.match(deRancho("¿Cuánta luz se gastó en noviembre?").texto, /de «luz»:\n· Gastos que dicen «luz»: \$900/); for (const f of ["¿Cuántas cabezas de ganado hay?", "¿Cuánto ganado tenemos?"]) assert.equal(entenderPregunta(f).consulta, null, f); assert.equal(entenderPregunta("¿Cuánto hemos ganado?").consulta, "resultado");
+});
+test("lo_que_se_le_ha_pagado_a_un_proveedor_son_sus_abonos", () => {
+  const data = { creditos: [{ id: "c1", proveedor: "Agroinsumos del Norte", concepto: "Fertilizante", monto: 9000, estado: "activo", fecha: "2026-10-01", abonos: [{ id: "ab1", fecha: "2026-11-05", monto: 2000 }, { id: "ab2", fecha: "2026-12-04", monto: 1500 }] }, { id: "c2", proveedor: "Ferretería", concepto: "Alambre", monto: 500, estado: "activo", fecha: "2026-10-01", abonos: [] }] }, con = { pantallasDelRol: [...ADMIN, "nomina"] }, r = (f) => pregunta(f, data, con).texto;
+  assert.equal(r("¿Cuánto le hemos pagado a Agroinsumos este año?"), "En lo que va de 2026 se le pagaron $3,500 a Agroinsumos del Norte:\n· Abonos a créditos: $3,500\nSe le deben $5,500.");
+  assert.match(r("¿Cuánto le pagamos a Agroinsumos en noviembre?"), /^En noviembre de 2026 se le pagaron \$2,000 a Agroinsumos del Norte:/); assert.equal(r("¿Cuánto le hemos pagado a la Ferretería?"), "No hay ningún pago a Ferretería registrado en lo que va de 2026.\nSe le deben $500.");
+  assert.match(r("¿Cuánto se debe de la luz?"), /^No hay ninguna deuda que diga «luz»\. Lo que sí hay:/);
 });

@@ -3672,6 +3672,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Cuándo se contesta con la fecha de la última vez; el costo por kilo es el de Para decidir (costo del ciclo entre lo que ha salido por báscula) y por hectárea, con las hectáreas del ciclo o de la parcela; si no se sabe, lo dice."
+  },
+  {
+   "n": 315,
+   "modulo": "Mensajes",
+   "que": "Al asistente: «¿Cuánto falta por cobrar de la bodega?» contestaba lo prestado al personal; «¿Cuántos kilos salieron en noviembre?», los del año; «¿Cuánto costó desgranar?», «¿Cuánto diésel se ha gastado?» y «¿Cuánto gasta el tractor?», lo de todo el rancho; «¿Va a llover?» y «¿Cuánto llovió en noviembre?», la lluvia del año; y «¿Cuánto le hemos pagado a un proveedor?», que no había nada a su nombre",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo de la bodega sale de sus notas a crédito; los kilos y la lluvia, de las fechas dichas; un trabajo se entiende por su verbo y la cosa se toma antes o después de «gastar»; lo del proveedor son sus gastos, compras y abonos; el pronóstico está en el inicio. También entiende «¿a quién le prestamos?», «¿cuánto ocupamos para el sábado?» y «¿cuánta gente vino?»."
   }
  ],
  "no_se_pudo": [
