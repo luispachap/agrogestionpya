@@ -254,12 +254,16 @@ export function aQuien(frase, nombres = []) {
   const todas = l.filter(x => x.w.every(y => n.has(y))).sort((a, b) => b.w.length - a.w.length)[0]; if (todas) return todas.nombre;
   const una = l.filter(x => x.w.some(y => n.has(y) && l.filter(z => z.w.includes(y)).length === 1)); return una.length === 1 ? una[0].nombre : null;
 }
-// «¿Cuánto gastó Migue?»: quién. Un nombre con mayúscula, o alguien que se sabe quién es; «el rancho», «hoy» o «en noviembre» no son nadie (25 dic: se saltaba el
-// nombre y contestaba lo de todo el rancho).
+// «¿Qué debemos hacer hoy?», «¿cuándo debemos fertilizar?»: lo que toca hacer, no una deuda (25 dic: contestaba lo que se le debe a los proveedores).
+export const TOCA_HACER = /\bdeb(o|e|en|emos|eria|erian|eriamos) (?!(pagar|abonar|liquidar|saldar|cobrar|entregar|dar)(le|les|se|lo|la)*\b)[a-z]+[aei]r(le|les|se|lo|la|los|las|nos)*\b/;
+export const QUE_TOCA = /\bque (se )?(deb(o|e|emos)|hay que|toca|tenemos que) hacer\b/;
+// «¿Cuánto gastó Migue?»: quién. Un nombre con mayúscula, o alguien que se sabe quién es (25 dic: se saltaba el nombre y contestaba lo de todo el rancho). No es
+// nadie: «el rancho», «hoy», una parcela («¿cuánto gastó Naranjo 1?»), un cultivo ni la empresa; y «se vendió chile» dice qué, no quién.
 const NO_ES_NADIE = new RegExp(`^(el|la|los|las|lo|en|de|del|por|para|con|hoy|ayer|antier|mas|menos|todos?|todas?|este|esta|cada|se|su|un|una|al|a|y|usted|${MESES.join("|")})$`);
 export function quienDicho(frase, data = {}) {
-  const m = /(?:^|[^\p{L}])(?:gast[oó]|vendi[oó])\s+([\p{L} ]+)/iu.exec(String(frase || "")); if (!m) return "";
-  const w = m[1].trim().split(/\s+/), con = (x) => /^\p{Lu}/u.test(x || "") && !NO_ES_NADIE.test(normalP(x)); if (!w[0] || NO_ES_NADIE.test(normalP(w[0]))) return "";
+  const m = /(?:^|[^\p{L}])(se\s+)?(?:gast[oó]|vendi[oó])\s+([\p{L} ]+)/iu.exec(String(frase || "")); if (!m || m[1]) return "";
+  const w = m[2].trim().split(/\s+/), con = (x) => /^\p{Lu}/u.test(x || "") && !NO_ES_NADIE.test(normalP(x)), uno = normalP(w[0]); if (!uno || NO_ES_NADIE.test(uno) || deTodos(uno)) return "";
+  const h = deQueHabla(frase, data); if ([h.parcela?.nombre, ...(h.varias || []), ...(h.cultivos || [])].some(x => x && normalP(x).split(" ")[0] === uno)) return "";
   if (con(w[0])) return [w[0], ...(con(w[1]) ? [w[1]] : [])].join(" ");
   const sabidos = [...(data.titulares || []), ...(data.trabajadores || []), ...(data.encargados || [])].map(x => normalP(x?.nombre).split(" ")[0]); return w[0].length > 3 && sabidos.some(x => x && x.startsWith(normalP(w[0]))) ? w[0] : "";
 }

@@ -200,4 +200,4 @@ el último riego de cada parcela. «¿Cuánto LE debemos a X?», de quien trabaj
 él debe. De un producto en la bodega se da la venta de todos diciendo que es de todos, y dónde se ve la de ése. «¿Quién faltó esta semana?» sale de la semana de
 cada quien (`quienesEnVariosDias`): las faltas dichas, de quién no hay nada (no se dice que faltó: no se sabe), a quién le faltan sus entradas y salidas, los
 permisos, y los días que nadie registró. Lo que se nombra y no se puede tomar en cuenta se dice: «gastó Fulano» (`quienDicho`: lo registrado no dice quién hizo
-cada gasto), un producto que no se vende, una deuda que no hay. «¿A cuánto se vendió?» es el precio por kilo de cada clase (`aCuantoSeVendio`), no el total.
+cada gasto; una parcela, un cultivo o la empresa no son nadie), un producto que no se vende, una deuda que no hay. «¿A cuánto se vendió?» es el precio por kilo de cada clase (`aCuantoSeVendio`), no el total. «Debemos fertilizar» es lo que toca hacer (`TOCA_HACER`), no una deuda.

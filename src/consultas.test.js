@@ -613,6 +613,10 @@ test("lo_que_no_se_sabe_de_la_pregunta_se_dice_y_no_se_contesta_con_lo_de_todo_e
   assert.equal(pregunta("¿Cuánto vendió Fulano?", data, con).texto, "Lo registrado no dice quién hizo cada venta: de «Fulano» no lo sé.");
   for (const f of ["¿Cuánto vendió el rancho?", "¿Cuánto se vendió hoy?"]) assert.doesNotMatch(pregunta(f, data, con).texto, /no dice quién hizo/, f);
   for (const f of ["¿Cuánto gastó el rancho?", "¿Cuánto se gastó hoy?", "¿Cuánto se gastó en noviembre?", "¿Cuánto se gastó?"]) assert.doesNotMatch(pregunta(f, data, con).texto, /no dice quién hizo/, f);
+  // Una parcela, un cultivo o la empresa no son alguien, aunque lleven mayúscula; y «se vendió Chile» es qué, no quién.
+  const rancho = { ...data, parcelas: [...PARCELAS, { id: "pn1", nombre: "Naranjo 1" }, { id: "pn2", nombre: "Naranjo 2" }, { id: "pdj", nombre: "Don José 1" }], cultivos: [{ id: "c", nombre: "Chile" }], trabajadores: [{ id: "g", nombre: "Don Beltrano", activo: true }] };
+  for (const f of ["¿Cuánto gastó Naranjo 1?", "¿Cuánto gastó Naranjo en noviembre?", "¿Cuánto gastó Don José 1 en noviembre?", "¿Cuánto gastó Chile?", "¿Cuánto gastó Agroselectos?", "¿Cuánto vendió Agroselectos?", "¿Cuánto vendió Bodega?", "¿Cuánto se vendió Chile en noviembre?", "¿Cuánto se gastó Naranjo 1?"]) assert.doesNotMatch(pregunta(f, rancho, con).texto, /no dice quién hizo/, f);
+  assert.match(pregunta("¿Cuánto gastó Don Beltrano?", rancho, con).texto, /no dice quién hizo cada gasto: de «Don Beltrano»/); assert.match(pregunta("¿Cuánto gastó Fulano en Naranjo 1?", rancho, con).texto, /no dice quién hizo cada gasto: de «Fulano»/);
 });
 test("a_cuanto_se_vendio_es_el_precio_por_kilo_y_no_el_total", () => {
   const venta = (id, categorias, mas = {}) => nuevaSalida({ id, datos: { fecha: "2026-12-02", cultivo: "Chile mirasol", parcelaId: "p53", cliente: "Sr Beltrano", pesadas: [{ neto: categorias.reduce((s, c) => s + c.kg, 0), sinBascula: true }], categorias, ...mas }, quien: { id: "a", nombre: "A", rol: "admin" }, cuando: "2026-12-02T18:00:00Z", fecha: "2026-12-02", azar: Number(id.slice(1)) / 100 }).evento;
@@ -620,6 +624,14 @@ test("a_cuanto_se_vendio_es_el_precio_por_kilo_y_no_el_total", () => {
   for (const f of ["¿A cuánto se vendió el chile?", "¿A cómo se vendió el chile?"]) assert.equal(pregunta(f, data).texto, "Chile, por báscula, en lo que va de 2026:\n· Primera: $85 el kilo en promedio (200 kg)\n· Segunda: $40 el kilo (50 kg, y 30 kg sin precio)", f);
   assert.match(pregunta("¿A cuánto se vendió el ajo?", { ...data, cultivos: [{ id: "a", nombre: "Ajo" }] }).texto, /^No hay ninguna venta por báscula de Ajo con su precio por kilo en lo que va de 2026\./);
   assert.match(pregunta("¿A cuánto se vendió la sandía?", data).texto, /^No hay ninguna venta por báscula de «sandía» con su precio/); assert.equal(pregunta("¿A cuánto se vendió la segunda?", data).texto, "Lo vendido, por báscula, en lo que va de 2026:\n· Segunda: $40 el kilo (50 kg, y 30 kg sin precio)"); assert.match(pregunta("¿Cuánto se vendió la sandía?", data).texto, /sandía/);
+});
+// «Debemos fertilizar» no es una deuda: es lo que toca hacer (25 dic: contestaba lo que se le debe a los proveedores).
+test("lo_que_debemos_hacer_no_son_deudas", () => {
+  const data = { creditos: [{ id: "c1", proveedor: "Agroinsumos", concepto: "Fertilizante a crédito", monto: 9000, abonos: [], estado: "activo", fecha: "2026-11-01" }], parcelas: PARCELAS, tareas: [{ id: "t", titulo: "Revisar la bomba", estado: "pendiente", fecha: HOY }], aplicaciones: [{ id: "a", parcelaId: "p53", fecha: "2026-12-01", producto: "Urea" }] };
+  for (const f of ["¿Cuándo debemos fertilizar?", "¿Qué debemos aplicar en El 53?", "¿Qué debo aplicarle al ajo?"]) assert.equal(pregunta(f, data)?.consulta, "aplicacion", f);
+  for (const f of ["¿Qué debemos hacer hoy?", "¿Qué se debe hacer mañana?", "¿Qué hay que hacer hoy?"]) assert.equal(pregunta(f, data)?.consulta, "pendientes", f);
+  assert.notEqual(pregunta("¿Cuándo debemos sembrar?", data)?.consulta, "cuentas"); assert.equal(pregunta("¿Cuándo debemos regar?", data)?.consulta, "riego");
+  for (const f of ["¿Cuánto debemos pagar?", "¿Qué debemos pagar?", "¿Qué se debe?", "¿Cuánto debemos?", "¿A quién le debemos?", "¿Cuánto nos deben?", "¿Cuánto debo pagarle a Agroinsumos?"]) assert.equal(pregunta(f, data)?.consulta, "cuentas", f);
 });
 test("que_debemos_de_algo_es_de_las_deudas_y_no_de_las_aplicaciones", () => {
   const data = { creditos: [{ id: "c1", proveedor: "Agroinsumos", concepto: "Fertilizante a crédito", monto: 9000, abonos: [], estado: "activo", fecha: "2026-11-01" }, { id: "c2", proveedor: "Ferretería", concepto: "Alambre", monto: 500, abonos: [], estado: "activo", fecha: "2026-11-01" }] };

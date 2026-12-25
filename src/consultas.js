@@ -15,7 +15,7 @@
 // hace quien llama; aquí sólo se arma la respuesta.
 import { dineroQueSeMovio, datosDelDinero, loQueFaltaCobrar, CLASES_DE_DINERO } from "./dineroMovido.js";
 import { fmt, fmtN, sumarDias, diaConNombre, diasConNombre, diaDeLaSemana, estaCancelado, sumarDinero, saldoCredito, nombreDelProveedor, Alza, fechaDicha } from "./calculos.js";
-import { normalP, parcelaDicha, periodoDicho, MESES, finDeMes, mesEnPalabras, diasEntre, Dice, elAnio, vaEmpezando, deQueHabla, deTodo, gastadoEn, porHectareaDe, vendidoEn, comoVa, aQuien, deTodos, cuando, pideAQuien, aQuienSeVendio, cuantos, juntar, pideReparto, gastadoPor, quienDicho } from "./deQueSePregunta.js";
+import { normalP, parcelaDicha, periodoDicho, MESES, finDeMes, mesEnPalabras, diasEntre, Dice, elAnio, vaEmpezando, deQueHabla, deTodo, gastadoEn, porHectareaDe, vendidoEn, comoVa, aQuien, deTodos, cuando, pideAQuien, aQuienSeVendio, cuantos, juntar, pideReparto, gastadoPor, quienDicho, TOCA_HACER, QUE_TOCA } from "./deQueSePregunta.js";
 import { historiaDeLaBodega } from "./historiaBodega.js";
 import { ventasPorDia } from "./resumenBodega.js";
 import { cuentaConElRancho } from "./cuentaBodega.js";
@@ -125,7 +125,7 @@ C.costoHa = {
 C.aplicacion = {
   nombre: "Cuándo se aplicó en una parcela y con qué", pantallas: ["aplicaciones"], irA: "aplicaciones", ejemplo: "¿Cuándo aplicamos en El 53 y con qué?",
   nombra: /^(aplicaciones|fumigaciones)\b/,
-  entiende: (n) => !DE_DINERO.test(n) && !/\b(deb(e|en|emos|o)|deudas?)\b/.test(n) && /\b(aplic|fumig|fertiliz|asperj|se le echo|le echamos|le pusimos)/.test(n) && /\b(cuando|que|ultima|ultimo|con que|hace cuanto)\b/.test(n),
+  entiende: (n) => !DE_DINERO.test(n) && (TOCA_HACER.test(n) || !/\b(deb(e|en|emos|o)|deudas?)\b/.test(n)) && /\b(aplic|fumig|fertiliz|asperj|se le echo|le echamos|le pusimos)/.test(n) && /\b(cuando|que|ultima|ultimo|con que|hace cuanto)\b/.test(n),
   responde: ({ frase, data, hoy }) => {
     const dicha = deQueHabla(frase, data), nombre = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "una parcela que ya no está";
     if (dicha.varias) return CUAL(dicha);
@@ -180,7 +180,7 @@ C.riego = {
 C.pendientes = {
   nombre: "Los pendientes y de quién son", pantallas: ["tareas", "eldia", "indicaciones"], irA: "tareas", ejemplo: "¿Qué pendientes quedaron esta semana y quién es el encargado?",
   nombra: /^(tareas )?pendientes\b/,
-  entiende: (n) => /\b(pendiente|pendientes|falta por hacer|quedo por hacer|quedaron por hacer)\b/.test(n),
+  entiende: (n) => /\b(pendiente|pendientes|falta por hacer|quedo por hacer|quedaron por hacer)\b/.test(n) || QUE_TOCA.test(n),
   responde: ({ data, hoy }) => {
     const gente = [...(data.trabajadores || []), ...(data.encargados || []), ...(data.cuadrillas || [])], quien = (id) => gente.find(g => g.id === id)?.nombre || "sin asignar";
     const lunes = sumarDias(hoy, 1 - diaDeLaSemana(hoy));
@@ -215,7 +215,7 @@ const DE_QUE_SE_DEBE = /\b(?:debemos|debo|deudas?|se debe) de (?:los |las |la |e
 C.cuentas = {
   nombre: "Lo que se debe y lo que falta por cobrar", pantallas: ["deudas", "consignaciones"], irA: "deudas", ejemplo: "Dime las cuentas por cobrar y por pagar del próximo mes",
   nombra: /^(cuentas|pagos) pendientes\b|^(cuentas )?por (cobrar|pagar)\b|^(deudas?|adeudos?)\b/,
-  entiende: (n) => /por cobrar|por pagar|debemos|\bnos deben?\b|\bse (les? )?deben?\b|\bcuanto deben?\b|\bdebo\b|deudas|deuda\b|adeud/.test(n),
+  entiende: (n) => !TOCA_HACER.test(n) && /por cobrar|por pagar|debemos|\bnos deben?\b|\bse (les? )?deben?\b|\bcuanto deben?\b|\bdebo\b|deudas|deuda\b|adeud/.test(n),
   responde: ({ frase, data, hoy, ahora, rolPuede, porPagarDeLaSemana }) => {
     const lineas = [], uno = deUnaPersona(frase, { data, hoy, ahora, rolPuede }); if (uno) return uno;
     const otro = nombreSinDeuda(frase); if (otro) lineas.push(`A nombre de «${otro}» no hay nada registrado. Lo que sí hay:`);
