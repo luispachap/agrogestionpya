@@ -194,3 +194,7 @@ días y cuántos fueron el día que más; lo pagado sin decir qué días se dice
 **DEL AGUINALDO SE CONTESTA CON SU HOJA (25 dic; `C.aguinaldo`).** «¿Cuánto se debe?», «¿ya se pagó?», «¿a quién le falta?» y «¿cuánto le toca a X?» salen de
 la hoja de todos (`aguinaldoEn`, la de Pagos al personal → Prestaciones): lo pagado, lo que falta, lo que trae la hoja de la semana sin registrar y a quién
 nadie le ha dicho cuánto. Contestaba con las deudas del rancho. Lo que se genera en el costo es de «gasto», y lo pagado en otras fechas, de «pagado».
+
+**SE CONTESTA LO QUE SE PREGUNTÓ, Y LO QUE NO SE TOMÓ EN CUENTA SE DICE (25 dic).** «¿Qué se regó ayer?» o «esta semana» es lo de esas fechas (`regadoEn`), no
+el último riego de cada parcela. «¿Cuánto LE debemos a X?», de quien trabaja aquí, es lo que le falta recibir de su semana (`semanaDePago`), y aparte lo que
+él debe. De un producto en la bodega se da la venta de todos diciendo que es de todos, y dónde se ve la de ése.

@@ -413,7 +413,7 @@ with sync_playwright() as p:
     pestana(Ad2, "Compras"); Ad2.wait_for_timeout(400); tx = plano(cuerpo(Ad2))
     caso("y lo que se le debía al proveedor sale en lo que se debe a proveedores", "RANCHEROS" in tx and "$1,800" in tx, tx[:900])
     pestana(Ad2, "Resumen"); Ad2.wait_for_timeout(400)
-    caso("el resumen trae la historia de antes en la misma cuenta, mes por mes y diciendo de dónde salió", Ad2.get_by_label("La bodega mes por mes").count() == 1 and "julio | $1,760 | del rancho $1,320 · del programa anterior" in plano(Ad2.get_by_label("La bodega mes por mes").inner_text()) and "junio | $900" in plano(Ad2.get_by_label("La bodega mes por mes").inner_text()), cuerpo(Ad2)[-1500:])
+    caso("el resumen trae la historia de antes en la misma cuenta, mes por mes y diciendo de dónde salió", Ad2.get_by_label("La bodega mes por mes").count() == 1 and "julio | $1,760 | de lo vendido, del rancho $1,320 · del programa anterior" in plano(Ad2.get_by_label("La bodega mes por mes").inner_text()) and "junio | $900" in plano(Ad2.get_by_label("La bodega mes por mes").inner_text()), cuerpo(Ad2)[-1500:])
     pestana(Ad2, "Ticket"); Ad2.get_by_label("Respaldo del programa anterior").set_input_files(_arch); Ad2.wait_for_timeout(600)
     n_antes = len(de_tipo("bod_nota_anterior")) + len(de_tipo("bod_producto")) + len(de_tipo("bod_cliente"))
     caso("abrirlo otra vez no ofrece pasar nada: ya está todo", Ad2.get_by_role("button", name="Ya está todo pasado").is_disabled() and len(de_tipo("bod_nota_anterior")) + len(de_tipo("bod_producto")) + len(de_tipo("bod_cliente")) == n_antes, cuerpo(Ad2)[-500:])

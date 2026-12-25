@@ -3636,6 +3636,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Del aguinaldo contesta con la hoja de todos de Pagos al personal → Prestaciones; la hectárea, por hectárea."
+  },
+  {
+   "n": 311,
+   "modulo": "Mensajes",
+   "que": "Tres respuestas del asistente eran de otra cosa: a «¿Qué se regó ayer?» daba el último riego de cada parcela; a «¿Cuánto le debemos a X?» sólo lo que X debe de su préstamo; y a «¿Cuánto se vendió de ajo en la bodega?» la venta de todo, sin decirlo",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El riego contesta lo de esas fechas; a quien trabaja se le dice lo que le falta recibir de su semana, con la cuenta de Pagos al personal; y de un producto de la bodega se dice que la cuenta es de todos."
   }
  ],
  "no_se_pudo": [

@@ -96,11 +96,11 @@ test("los_ciclos_que_delata_la_raya_se_proponen_con_sus_fechas_y_dos_tramos_si_h
 });
 
 test("una_persona_de_la_raya_se_liga_a_alguien_del_catalogo_o_se_da_de_alta_como_que_ya_no_trabaja", () => {
-  const trab = [{ id: "t1", nombre: "Beni" }, { id: "t2", nombre: "Jesús Torres" }, { id: "t3", nombre: "Gera" }];
-  assert.deepEqual(quienPodriaSer("BENITO TORRES", trab), ["t1"]); assert.deepEqual(quienPodriaSer("JESUS TORRES", trab), ["t2"]); assert.deepEqual(quienPodriaSer("PERSONA NUEVA", trab), []);
+  const trab = [{ id: "t1", nombre: "Fede" }, { id: "t2", nombre: "Mario Lomas" }, { id: "t3", nombre: "Quico" }];
+  assert.deepEqual(quienPodriaSer("FEDERICO LOMAS", trab), ["t1"]); assert.deepEqual(quienPodriaSer("MARIO LOMAS", trab), ["t2"]); assert.deepEqual(quienPodriaSer("PERSONA NUEVA", trab), []);
   assert.equal(ligarPersonaDeRaya({ nombre: "X", trabajadorId: "no", trabajadores: trab }).ok, false);
-  const ev = ligarPersonaDeRaya({ nombre: "Benito  Torres", trabajadorId: "t1", trabajadores: trab, quien: { id: "u1", nombre: "Admin" }, cuando: "2026-12-10T10:00:00Z", fecha: "2026-12-10", azar: 0.1 }).evento;
-  assert.equal(personasDeRayaLigadas([ev]).get("BENITO TORRES").trabajadorId, "t1");
+  const ev = ligarPersonaDeRaya({ nombre: "Federico  Lomas", trabajadorId: "t1", trabajadores: trab, quien: { id: "u1", nombre: "Admin" }, cuando: "2026-12-10T10:00:00Z", fecha: "2026-12-10", azar: 0.1 }).evento;
+  assert.equal(personasDeRayaLigadas([ev]).get("FEDERICO LOMAS").trabajadorId, "t1");
   const a = altaDeQuienYaNoTrabaja({ nombre: "PERSONA NUEVA", desde: "2026-01-05", hasta: "2026-03-01", id: "tr1" });
   assert.deepEqual([a.nombre, a.activo, a.pin, a.sueldo_dia], ["Persona Nueva", false, undefined, undefined], "sin PIN ni sueldo: no entra a pagos ni al checador");
 });

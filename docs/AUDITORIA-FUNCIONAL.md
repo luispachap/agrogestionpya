@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (310: 310 corregidos, 28 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (311: 311 corregidos, 29 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -419,6 +419,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 308 | Cuadrillas | Una cuadrilla que entra con su PIN veía «Aún no hay jornadas registradas» aunque su encargado le hubiera registrado la semana, y al querer registrar ese día la app le decía que ya estaba | P3 | Corregido **sin publicar**: Ve todos sus trabajos, los haya capturado ella o su encargado. |
 | 309 | Maquinaria y vehículos | La lectura del horómetro entra por el registro de quien maneja y por la foto del tablero, y cada puerta la comparaba sólo contra las suyas; la de la foto no se veía en ninguna pantalla | P3 | Corregido **sin publicar**: La última lectura es una y se ve en la ficha de la máquina. |
 | 310 | Mensajes | El asistente contestaba las deudas del rancho a «¿Cuánto se debe de aguinaldo?», no sabía «¿Ya se pagó?» ni «¿A quién le falta?», y a «¿Cuánto me sale la hectárea de ajo?» le daba el costo de todo el ajo | P2 | Corregido **sin publicar**: Del aguinaldo contesta con la hoja de todos de Pagos al personal → Prestaciones; la hectárea, por hectárea. |
+| 311 | Mensajes | Tres respuestas del asistente eran de otra cosa: a «¿Qué se regó ayer?» daba el último riego de cada parcela; a «¿Cuánto le debemos a X?» sólo lo que X debe de su préstamo; y a «¿Cuánto se vendió de ajo en la bodega?» la venta de todo, sin decirlo | P3 | Corregido **sin publicar**: El riego contesta lo de esas fechas; a quien trabaja se le dice lo que le falta recibir de su semana, con la cuenta de Pagos al personal; y de un producto de la bodega se dice que la cuenta es de todos. |
 
 ## Lo que no se pudo ejecutar y por qué
 

@@ -193,7 +193,7 @@ test("quien_hizo_tal_trabajo_un_dia_se_contesta_con_sus_nombres", () => {
   assert.equal(r("¿Quién regó ayer?"), "Ayer, martes 8:\n· Riego en El 53: Persona Uno"); assert.match(r("¿Quién deshierbó el martes?"), /^El martes 8:\n· Deshierbe en El 53: Persona Dos$/);
   assert.match(r("¿Quiénes sacaron semilla ayer?"), /· Sacar semilla en Bodega · Ajo: Persona Tres$/); assert.match(r("¿Quiénes sacaron semilla ayer?"), /^Ayer, martes 8:\n· /); assert.doesNotMatch(r("¿Quiénes sacaron semilla ayer?"), /cintilla/);
   assert.equal(r("¿Quién molió ayer?"), "Ayer, martes 8:\n· Moler (sin decir en qué parcela): Persona Tres");
-  assert.match(r("¿Quién fumigó ayer?"), /no hay trabajo registrado que diga «fumigo»\. Lo registrado: [^]*Deshierbe/);
+  assert.match(r("¿Quién fumigó ayer?"), /no hay trabajo registrado que diga «fumigó»\. Lo registrado: [^]*Deshierbe/);
   for (const f of ["¿Quién pagó ayer?", "¿Quién compró ayer?", "¿Quién vendió ayer?", "¿Quién regó?"]) assert.notEqual(entenderPregunta(f)?.consulta, "hoy", f);
   assert.match(r("¿Quién trabajó ayer?"), /Con registro ese día: Persona Dos, Persona Tres y Persona Uno\./);
 });
@@ -563,4 +563,31 @@ test("del_aguinaldo_se_contesta_con_la_hoja_de_todos_y_no_con_las_deudas", () =>
 test("cuanto_cuesta_la_hectarea_es_por_hectarea", () => {
   for (const f of ["¿Cuánto me sale la hectárea de ajo?", "¿Cuánto cuesta la hectárea de ajo?", "¿Cuánto nos cuesta cada hectárea en El 53?", "¿Cuánto llevamos por hectárea de ajo?"]) assert.equal(entenderPregunta(f).consulta, "costoHa", f);
   for (const f of ["¿Cuántos kilos salieron por hectárea?", "¿Cuánto rindió la hectárea de ajo?"]) assert.notEqual(entenderPregunta(f).consulta, "costoHa", f);
+});
+// 25 dic: «¿Qué se regó ayer?» contestaba el último riego de cada parcela, y no lo de ayer.
+test("que_se_rego_un_dia_o_una_semana_es_lo_de_esas_fechas", () => {
+  const act = (id, fecha, parcelaId, mas = {}) => ({ id, fecha, parcelaId, tipo: "Riego", costoTotal: 1, registradoPor: { tipo: "trabajador", id: "t1" }, ...mas }), data = { actividades: [], actividadesContables: [act("1", "2026-12-08", "p53"), act("2", "2026-12-07", "p53"), act("3", "2026-12-07", "p4"), act("4", "2026-12-04", "p1"), act("5", "2026-12-09", null)] }, r = (f, d = data) => pregunta(f, d);
+  assert.equal(r("¿Qué se regó ayer?").texto, "Ayer, martes 8, se regó: El 53."); assert.equal(r("¿Qué regamos el lunes?").texto, "El lunes 7 se regó: El 53 y Rancho 4.");
+  assert.equal(r("¿Qué parcelas se regaron esta semana?").texto, "Esta semana (del lunes 7 al miércoles 9) se regó: El 53 (2 días) y Rancho 4. Además hay 1 día de riego que no dice en qué parcela.");
+  assert.equal(r("¿Qué se regó hoy?").texto, "Hoy hay riego registrado, sin decir en qué parcela."); const nada = r("¿Qué se regó antier?", { actividades: [], actividadesContables: [act("4", "2026-12-04", "p1")] }); assert.equal(nada.sinDatos, true); assert.equal(nada.texto, "No hay ningún riego registrado antier, lunes 7. El último fue el viernes 4 de diciembre (hace 5 días), en Rancho 1.");
+  assert.match(r("¿Cuándo fue el último riego?").texto, /^Último riego registrado, de la que lleva más días/); assert.match(r("¿Cuándo se regó El 53?").texto, /^El 53: el martes 8 de diciembre/);
+});
+// «¿Cuánto se vendió de ajo en la bodega?» daba la venta de todo, sin decir que no era sólo la del ajo.
+test("lo_vendido_en_la_bodega_de_un_producto_no_se_contesta_con_lo_de_todos_como_si_fuera_de_el", () => {
+  const con = { pantallasDelRol: [...ADMIN, "pos", "caja-bodega"], rol: "admin" }, data = { eventos: deLaBodega(), conLaBodega: { hay: true, vendido: [], entrego: [], presto: [] } }, r = (f) => pregunta(f, data, con).texto;
+  assert.match(r("¿Cuánto se vendió de ajo en la bodega en noviembre?"), /^En noviembre de 2026 la bodega vendió \$8,000 en 2 días, de todos sus productos\.\nCuánto fue de ajo se ve por producto en el reporte de la bodega\./);
+  assert.match(r("¿Cuánto vendió la bodega en noviembre?"), /^En noviembre de 2026 la bodega vendió \$8,000 en 2 días\./);
+});
+// «¿Cuánto le debemos a X?» sólo decía lo que él debe de su préstamo.
+test("a_quien_trabaja_se_le_debe_lo_de_su_semana_y_se_dice_junto_a_lo_que_debe", () => {
+  const gente = [{ id: "t1", nombre: "Persona Inventada", sueldo_dia: 400, activo: true, modalidadPago: "dia" }], actividades = ["2026-12-07", "2026-12-08"].map(f => ({ id: f, fecha: f, parcelaId: "p53", tipo: "Riego", registradoPor: { tipo: "trabajador", id: "t1" }, costoMO: 400, costoTotal: 400 }));
+  const con = { pantallasDelRol: [...ADMIN, "nomina"], ahora: `${HOY}T18:00:00Z` }, data = (mas = {}) => normalizeData(structuredClone({ parcelas: PARCELAS, trabajadores: gente, actividades, eventos: [], ...mas }));
+  assert.equal(pregunta("¿Cuánto le debemos a Persona Inventada?", data({ prestamos: [{ id: "s", trabajadorId: "t1", monto: 700, estado: "activo", fecha: "2026-11-01" }] }), con).texto, "A Persona Inventada le falta recibir $800 de esta semana (del lunes 7 al miércoles 9), de lo registrado.\nPersona Inventada debe $700 de lo que se le prestó.");
+  assert.equal(pregunta("¿Cuánto se le debe a Persona Inventada?", data(), con).texto, "A Persona Inventada le falta recibir $800 de esta semana (del lunes 7 al miércoles 9), de lo registrado.");
+  assert.equal(pregunta("¿Cuánto le debemos a Persona Inventada?", data({ actividades: [] }), con).texto, "A Persona Inventada no hay nada registrado que se le deba esta semana (del lunes 7 al miércoles 9).");
+  assert.equal(pregunta("¿Cuánto debe Persona Inventada?", data({ prestamos: [{ id: "s", trabajadorId: "t1", monto: 700, estado: "activo", fecha: "2026-11-01" }] }), con).texto, "Persona Inventada debe $700 de lo que se le prestó.");
+});
+test("lo_que_no_se_encontro_se_repite_como_lo_escribio_la_persona", () => {   // decía «rego», sin su acento
+  const data = { trabajadores: [{ id: "t1", nombre: "Persona Uno", activo: true }], actividadesContables: [{ id: "1", fecha: "2026-12-07", parcelaId: "p53", tipo: "Limpieza", registradoPor: { tipo: "trabajador", id: "t1" }, costoTotal: 1 }] };
+  assert.match(pregunta("¿Quién regó el lunes?", data).texto, /no hay trabajo registrado que diga «regó»\. Lo registrado: Limpieza\./);
 });

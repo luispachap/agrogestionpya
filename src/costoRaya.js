@@ -78,7 +78,7 @@ export function cultivoConCatalogo(escrito, catalogo = new Map()) {
 }
 export { nombreDeCultivo, cultivoDeRaya };
 
-/* ── Las personas de la raya ── Un nombre escrito («BENITO TORRES») todavía no es una persona de la app. Una persona dice
+/* ── Las personas de la raya ── Un nombre escrito («FEDERICO LOMAS») todavía no es una persona de la app. Una persona dice
    quién es (`persona_de_raya`): alguien del catálogo, o se da de alta como alguien que ya no trabaja. No cambia el costo
    (el costo va por lugar y fecha); deja ligado el historial a una persona. */
 export const T_PERSONA_RAYA = "persona_de_raya";
