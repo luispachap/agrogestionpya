@@ -22,13 +22,16 @@ import { cuentaConElRancho } from "./cuentaBodega.js";
 import { FALTA_DECIR_QUIEN, loHecho } from "./porPersona.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
-import { T_SALDO_RANCHO, cuentasPorCobrar } from "./bodega.js";
+import { T_SALDO_RANCHO, cuentasPorCobrar, catalogoDeBodega } from "./bodega.js";
+import { familiasDeProductos } from "./productosDeBodega.js";
+import { cultivoDeRaya } from "./cultivos.js";
 import { nombreDelCultivo } from "./ciclosDelRancho.js";
 import { cultivoEn, cultivoDeParcela } from "./ciclos.js";
 import { riegosDe, pozosDe, ultimoRiego, trabajosDeRiego, riegosSinParcela } from "./riego.js";
 import { porCiclo } from "./porCiclo.js";
 import { leFaltaVencimiento } from "./deudas.js";
 import { semanaDePago } from "./semanaDePago.js";
+import { salidasDelCiclo, fechasDelCiclo } from "./deQueCiclo.js";
 import { sobreLoSembrado, hablaDeLoSembrado, loSembrado, preguntaCuandoSeHizo, trabajoDicho, cuandoSeHizo } from "./deLoSembrado.js";
 import { pideVacaciones, quienDeVacaciones, sobreUno, deDinero, quienDelPersonal, nombreDicho, loDeUnaPersona, diasDeCadaQuien, decirNadie } from "./deUnaPersona.js";
 import { CLASES_AUSENCIA } from "./pagos.js";
@@ -98,7 +101,7 @@ C.gasto = {
   entiende: (n) => (/\b(gast|costo|costado|cuesta|llevo|llevamos)/.test(n) && /\b(gast|cost)/.test(n) && !/por hectarea|por ha\b/.test(n)) || /\bcuanto (llevo|llevamos) (de|en) (?!vend|venta|cosecha|kilos|toneladas|cajas|ingreso)\w/.test(n) || pagoDeUnaCosa(n)
     || /\b(que|cual) (cultivo|parcela|actividad|trabajo)\b.*\b(car[oa]s?|cost|gast)/.test(n) || SALIO_DE_DINERO.test(n) || CUESTA_HACER.test(n) || /\b(invertido|invertimos|invirtio|invirtieron)\b/.test(n),
   responde: ({ frase, data, hoy, costoDe }) => {
-    const h = deQueHabla(frase, data), p = cuando(h, frase, hoy); if (h.varias) return CUAL(h);
+    const h = deQueHabla(frase, data, hoy), p = cuando(h, frase, hoy); if (h.varias) return CUAL(h);
     const alguien = quienDicho(frase, data); if (alguien) return { sinDatos: true, irA: "socios", texto: `Lo registrado no dice quién hizo cada gasto: de «${alguien}» no lo sé. Lo que puso cada socio de su bolsa está en Banco y socios → Socios.` };
     if (h.otra && CUANDO.test(normalP(frase))) return cuandoFue(h, { data, hoy });
     const reparto = pideReparto(frase, h); if (reparto) return gastadoPor(reparto, h, { q: p, hoy, data, costoDe });
@@ -123,9 +126,9 @@ C.costoHa = {
   nombra: /^(gastos?|costos?) por (hectarea|ha)\b/,
   entiende: (n) => POR_KILO(n) || /\b(por|la|cada|una) (hectarea|ha)\b/.test(n) && /\b(gast|cost|cuest|llev|sale\b)/.test(n) && !/\b(kilos?|toneladas?|cajas?|rindio|rinde)\b/.test(n),
   responde: ({ frase, data, hoy, costoDe }) => {
-    const dicha = deQueHabla(frase, data), q = cuando(dicha, frase, hoy), p = q.deFabrica ? elAnio(hoy) : q, c = costoDe({ desde: p.desde, hasta: p.hasta });
+    const dicha = deQueHabla(frase, data, hoy), q = cuando(dicha, frase, hoy), p = q.deFabrica ? elAnio(hoy) : q, c = costoDe({ desde: p.desde, hasta: p.hasta });
     if (dicha.varias) return CUAL(dicha); if (POR_KILO(normalP(frase))) return porKiloDe(dicha, { hoy, data, numero: fmtN });
-    if (dicha.cultivos && !dicha.parcela) return porHectareaDe(dicha, { hoy, data, numero: fmtN });
+    if (dicha.ciclos || (dicha.cultivos && !dicha.parcela)) return porHectareaDe(dicha, { hoy, data, numero: fmtN });
     let r = c.renglones.filter(x => x.completo > 0);
     if (dicha.parcela) r = r.filter(x => x.parcelaId === dicha.parcela.id);
     if (!r.length) return { sinDatos: true, texto: `No hay costo registrado ${p.dice} ${dicha.parcela ? `para ${dicha.parcela.nombre}` : "en ninguna parcela"}.` };
@@ -139,16 +142,18 @@ C.aplicacion = {
   nombra: /^(aplicaciones|fumigaciones)\b/,
   entiende: (n) => !DE_DINERO.test(n) && (TOCA_HACER.test(n) || !/\b(deb(e|en|emos|o)|deudas?)\b/.test(n)) && /\b(aplic|fumig|fertiliz|asperj|se le echo|le echamos|le pusimos)/.test(n) && /\b(cuando|que|ultima|ultimo|con que|hace cuanto)\b/.test(n),
   responde: ({ frase, data, hoy }) => {
-    const dicha = deQueHabla(frase, data), nombre = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "una parcela que ya no está";
+    const dicha = deQueHabla(frase, data, hoy), nombre = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "una parcela que ya no está";
     if (dicha.varias) return CUAL(dicha);
-    let l = (data.aplicaciones || []).filter(a => a && !estaCancelado(a) && a.fecha);
+    // De un ciclo: lo aplicado en sus parcelas mientras duró.
+    const enSuCiclo = dicha.ciclos ? fechasDelCiclo(data, dicha.ciclos) : () => true;
+    let l = (data.aplicaciones || []).filter(a => a && !estaCancelado(a) && a.fecha && enSuCiclo(a));
     if (dicha.parcela) l = l.filter(a => a.parcelaId === dicha.parcela.id);
     if (dicha.cultivos) l = l.filter(a => (a.cultivo ? [a.cultivo] : cultivoEn(data.siembras, a.parcelaId, a.fecha).cultivos).some(c => dicha.cultivos.includes(nombreDelCultivo(c))));
-    const lugar = [dicha.cultivos?.join(" y "), dicha.parcela?.nombre].filter(Boolean).join(" en ");
+    const lugar = [dicha.diceCiclos || dicha.cultivos?.join(" y "), dicha.parcela?.nombre].filter(Boolean).join(" en ");
     l.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
     // Fumigar o fertilizar también viene como trabajo en la raya y en la tabla del día: no dice el producto, pero sí cuándo fue.
     const de = /\bfertiliz/.test(normalP(frase)) ? /^(fertiliz|abonar)/i : /\b(fumig|asperj)/.test(normalP(frase)) ? /^(fumig|asperj)/i : /^(fumig|asperj|fertiliz|abonar|aplicar)/i;
-    const t = porCiclo(data).renglones.filter(r => r.tipo === "costo" && r.parcelaId && r.fecha > (l[0]?.fecha || "") && de.test(r.actividad || "") && (!dicha.parcela || r.parcelaId === dicha.parcela.id) && (!dicha.cultivos || dicha.cultivos.includes(r.cultivo))).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+    const t = porCiclo(data).renglones.filter(r => r.tipo === "costo" && r.parcelaId && r.fecha > (l[0]?.fecha || "") && de.test(r.actividad || "") && (!dicha.ciclos || dicha.ciclos.some(c => c.clave === r.ciclo?.clave)) && (!dicha.parcela || r.parcelaId === dicha.parcela.id) && (!dicha.cultivos || dicha.cultivos.includes(r.cultivo))).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
     const suTrabajo = t ? `${t.actividad}, el ${fechaEnPalabras(t.fecha, hoy)} (${hace(t.fecha, hoy)})${dicha.parcela ? "" : `, ${nombre(t.parcelaId)}`}, sin decir con qué producto.` : "";
     if (!l.length) return t ? { texto: `No hay ninguna aplicación registrada con su producto${lugar ? ` en ${lugar}` : ""}. En el trabajo registrado, lo último fue ${suTrabajo}` } : { sinDatos: true, texto: `No hay ninguna aplicación registrada${lugar ? ` en ${lugar}` : ""}.` };
     const una = (a) => `${fechaEnPalabras(a.fecha, hoy)} (${hace(a.fecha, hoy)})${dicha.parcela ? "" : `, ${nombre(a.parcelaId)}`}: ${a.tipo || "aplicación"}${(a.productos || []).length ? ` con ${a.productos.map(p => `${p.nombre}${p.dosis ? ` ${fmtN(Number(p.dosis))} ${p.unidad || ""}`.trimEnd() : ""}`).join(", ")}` : ", sin productos anotados"}`;
@@ -171,7 +176,7 @@ function regadoEn(p, { riegos, trabajos, dicha, data, hoy }) {
 C.riego = {
   nombre: "Cuándo se regó cada parcela", pantallas: ["riego"], irA: "riego", ejemplo: "¿Cuándo fue el último riego de Rancho 4?",
   nombra: /^riegos\b/,
-  entiende: (n) => !DE_DINERO.test(n) && !quienHizo(n) && /\b(riego|riegos|rego|regamos|regaron|regar)\b/.test(n),
+  entiende: (n) => !DE_DINERO.test(n) && !quienHizo(n) && /\b(riego|riegos|rego|regamos|regaron|regar|regarse|riega|riegan)\b/.test(n),
   responde: ({ frase, data, hoy }) => {
     const pozos = pozosDe(data.eventos || []), riegos = riegosDe(data.eventos || [], { pozos, parcelas: data.parcelas || [] }), trabajos = trabajosDeRiego({ actividades: data.actividadesContables || data.actividades || [], eventos: data.eventos || [] }), dicha = deQueHabla(frase, data);
     if (dicha.varias) return CUAL(dicha);
@@ -213,12 +218,15 @@ function deUnaPersona(frase, { data, hoy, ahora, rolPuede }) {
   const personal = [...(data.trabajadores || []).map(t => ({ ...t, _tipo: "planta" })), ...(data.encargados || []).map(e => ({ ...e, _tipo: "encargado" }))], le = rolPuede("nomina") && /\ble (debemos|debo|debe)\b/.test(normalP(frase)) ? aQuien(frase, personal.map(t => t.nombre)) : null;
   const vivos = rolPuede("deudas") ? conSaldo(data) : [], bascula = rolPuede("consignaciones") ? loQueFaltaCobrar(data).bascula : [];
   const nombre = (id) => [...(data.trabajadores || []), ...(data.encargados || [])].find(x => x.id === id)?.nombre || "", prestado = rolPuede("nomina") ? (data.prestamos || []).filter(x => x && !estaCancelado(x) && x.estado === "activo").map(x => ({ quien: nombre(x.trabajadorId), saldo: sumarDinero(Number(x.monto) || 0, -(Number(x.abonado) || 0)) })).filter(x => x.saldo > 0) : [];
-  const quien = aQuien(frase, [...vivos.map(c => c.proveedor), ...bascula.map(x => x.quien), ...prestado.map(x => x.quien)]) || le; if (!quien) return null;
+  const quien = aQuien(frase, [...vivos.map(c => c.proveedor), ...bascula.map(x => x.quien), ...prestado.map(x => x.quien)]) || le;
+  // De quien trabaja aquí y no debe nada, eso; no lo que se le debe a los proveedores ni lo que deben otros.
+  if (!quien) { const suyo = rolPuede("nomina") && ELLOS_DEBEN.test(normalP(frase)) ? aQuien(frase, personal.map(t => t.nombre)) : null; return suyo ? { texto: `${suyo} no debe nada: no tiene ningún préstamo pendiente.` } : null; }
   const debemos = vivos.filter(c => c.proveedor === quien), cobrar = bascula.filter(x => x.quien === quien), suyos = prestado.filter(x => x.quien === quien);
   const sem = le === quien ? periodoDicho("esta semana", hoy) : null, falta = sem ? semanaDePago(data, { desde: sem.desde, hasta: sumarDias(sem.desde, 6), hoy, ahora: ahora || new Date().toISOString() }).de(personal.find(t => t.nombre === quien)).saldo.pendiente : 0, suya = sem ? Dice(sem).toLowerCase().replace(/,$/, "") : "";
   return { texto: [falta > 0.004 ? `A ${quien} le falta recibir ${fmt(falta)} de ${suya}, de lo registrado.` : sem && !debemos.length ? `A ${quien} no hay nada registrado que se le deba ${suya}.` : "", debemos.length ? `A ${quien} se le debe ${fmt(sumarDinero(debemos.map(c => c.saldo)))} en ${debemos.length} deuda${debemos.length === 1 ? "" : "s"}.` : "", ...debemos.map(c => `· ${c.concepto || "Deuda"}: ${fmt(c.saldo)}${c.vencimiento ? `, ${c.vencimiento < hoy ? "se venció" : "se vence"} el ${fechaEnPalabras(c.vencimiento, hoy)}` : ""}`),
     ...cobrar.map(x => `${quien} debe ${fmt(x.monto)}, de ${x.salidas} ${x.salidas === 1 ? "salida" : "salidas"} por báscula.`), suyos.length ? `${quien} debe ${fmt(sumarDinero(suyos.map(x => x.saldo)))} de lo que se le prestó.` : ""].filter(Boolean).join("\n") };
 }
+const ELLOS_DEBEN = /(?<!\b(?:se|le|les) )(?<!\bse (?:le|les) )\bdeben?\b/;
 // «¿Cuánto debe Fulano?», «¿cuánto le debemos a Fulano?»: el nombre dicho, si no es «la gente», «todos» o una fecha.
 const nombreSinDeuda = (frase) => { const m = /\b(?:debe|deben|debemos|debo|debiendo)\s+(?:a\s+|al\s+)?(?:(?:el|la|los|las|don|doña|señor|sr)\s+)?([A-ZÁÉÍÓÚÑ][\p{L}]+)/u.exec(String(frase || "")); return m && !deTodos(m[1]) ? m[1] : ""; };
 // «Uno $400, Otro $50 y 3 más»: lo de la misma persona, sumado y dicho una vez; de más a menos.
@@ -229,7 +237,7 @@ const LO_PRESTADO = /\b(a quien(es)? (le|les) prest(amos|aron|e|o)|(cuanto|que) 
 C.cuentas = {
   nombre: "Lo que se debe y lo que falta por cobrar", pantallas: ["deudas", "consignaciones"], irA: "deudas", ejemplo: "Dime las cuentas por cobrar y por pagar del próximo mes",
   nombra: /^(cuentas|pagos) pendientes\b|^(cuentas )?por (cobrar|pagar)\b|^(deudas?|adeudos?)\b/,
-  entiende: (n) => !TOCA_HACER.test(n) && (/por cobrar|por pagar|debemos|\b(nos|me) deben?\b|\bse (les? )?deben?\b|\bcuanto deben?\b|\bquien(es)? deben?\b|\bdebo\b|deudas|deuda\b|adeud/.test(n) || LO_PRESTADO.test(n)),
+  entiende: (n) => !TOCA_HACER.test(n) && (/por cobrar|por pagar|debemos|\b(nos|me) deben?\b|\bse (les? )?deben?\b|\bcuanto deben?\b|\bcuanto (tiene|trae) .*\bprestam|\bquien(es)? deben?\b|\bdeben? (algo|dinero|todavia|aun)\b|\bdebo\b|deudas|deuda\b|adeud/.test(n) || LO_PRESTADO.test(n)),
   responde: ({ frase, data, hoy, ahora, rolPuede, porPagarDeLaSemana }) => {
     const lineas = [], uno = deUnaPersona(frase, { data, hoy, ahora, rolPuede }); if (uno) return uno;
     const otro = nombreSinDeuda(frase); if (otro) lineas.push(`A nombre de «${otro}» no hay nada registrado. Lo que sí hay:`);
@@ -240,7 +248,7 @@ C.cuentas = {
       lineas.push(`No hay ninguna deuda que diga «${que}». Lo que sí hay:`);
     }
     // «¿Quién nos debe?» pregunta por lo de ellos y «¿cuánto debemos?», por lo nuestro: se contesta eso. Preguntando por los dos (o sin decir), los dos.
-    const n = normalP(frase), nos = /\b(nos|me|le|les|quien|quienes) deben?\b|\bpor cobrar|\bprestam|\bprestad/.test(n), nuestro = /\bdebemos\b|\bdebo\b|\bpor pagar|\bdeudas?\b|\badeud|\bpagos pendientes\b|\bse deben?\b/.test(n), soloPrestado = LO_PRESTADO.test(n), loSuyo = nos || !nuestro || soloPrestado, loNuestro = !soloPrestado && (nuestro || !nos);
+    const n = normalP(frase), nos = /\b(nos|me|le|les|quien|quienes) deben?\b|\bpor cobrar|\bprestam|\bprestad/.test(n) || (!!otro && ELLOS_DEBEN.test(n)), nuestro = /\bdebemos\b|\bdebo\b|\bpor pagar|\bdeudas?\b|\badeud|\bpagos pendientes\b|\bse deben?\b/.test(n), soloPrestado = LO_PRESTADO.test(n), loSuyo = nos || !nuestro || soloPrestado, loNuestro = !soloPrestado && (nuestro || !nos);
     if (loNuestro && rolPuede("deudas")) {
       const vivos = conSaldo(data);
       const mesQueViene = sumarDias(finDeMes(hoy.slice(0, 7)), 1).slice(0, 7);
@@ -275,15 +283,15 @@ C.rendimiento = {
   nombra: /^rendimientos?\b/,
   entiende: (n) => /\b(rendimiento|rindio|rindieron|kilos por hectarea|cuantos kilos|toneladas)\b/.test(n) || (/\bcuant[oa]s? (\w+ ){0,2}(dio|dieron|salio|salieron|sacamos|sacaron)\b/.test(n) && !/\b(salio|salieron) (el|la|los|las|lo)\b/.test(n) && !/\b(dinero|efectivo|aguinaldos?|prestamos?|adelantos?|abonos?|transferencias?|bonos?|vacaciones|prestaciones)\b/.test(n)),
   responde: ({ frase, data, hoy }) => {
-    const dicha = deQueHabla(frase, data), anio = hoy.slice(0, 4), antes = String(Number(anio) - 1); if (dicha.varias) return CUAL(dicha);
+    const dicha = deQueHabla(frase, data, hoy), anio = hoy.slice(0, 4), antes = String(Number(anio) - 1); if (dicha.varias) return CUAL(dicha);
     // «Al Sr Fulano»: las suyas. «Por báscula» no es el nombre de nadie.
-    const de0 = dicha.otra && !/^(basculas?|pesadas?|salidas?|envios?|kilos?)$/.test(normalP(dicha.otra)) ? normalP(dicha.otra) : "", todas = salidasDe(data.eventos || []), suyas = de0 ? todas.filter(s => normalP(`${s.cliente || ""} ${s.destino || ""}`).split(" ").some(x => x.startsWith(de0))) : todas;
+    const de0 = dicha.otra && !/^(basculas?|pesadas?|salidas?|envios?|kilos?)$/.test(normalP(dicha.otra)) ? normalP(dicha.otra) : "", delCiclo = dicha.ciclos ? salidasDelCiclo(data, dicha.ciclos) : null, todas = salidasDe(data.eventos || []).filter(s => !delCiclo || delCiclo.has(s.id)), suyas = de0 ? todas.filter(s => normalP(`${s.cliente || ""} ${s.destino || ""}`).split(" ").some(x => x.startsWith(de0))) : todas;
     if (de0 && !suyas.length) return { sinDatos: true, texto: `No hay ninguna salida por báscula que diga «${dicha.otra}».` };
     // «¿Cuántos kilos salieron en noviembre?»: los de esas fechas (25 dic: contestaba los del año). Un año entero es la comparación de abajo.
     const q = cuando(dicha, frase, hoy), deFechas = !q.deFabrica && !(q.desde.endsWith("-01-01") && (q.hasta === hoy || q.hasta.endsWith("-12-31")));
     if (deFechas) {
       const mias = suyas.filter(s => s.neto > 0 && (!dicha.parcela || s.parcelaId === dicha.parcela.id) && (!dicha.cultivos || dicha.cultivos.includes(nombreDelCultivo(s.cultivo)))), en = mias.filter(s => s.fecha >= q.desde && s.fecha <= q.hasta), kg = (l) => fmtN(Math.round(l.reduce((t, s) => t + s.neto, 0))), d = Dice(q).replace(/,$/, ""), por = new Map();
-      const deQue = `${dicha.cultivos ? ` de ${juntar(dicha.cultivos)}` : ""}${dicha.parcela ? ` de ${dicha.parcela.nombre}` : ""}`, dinero = /\bcuanto (salio|ha salido)\b/.test(normalP(frase)) && !dicha.cultivos && !dicha.parcela ? `Si preguntas por el dinero: «¿Cuánto dinero salió ${q.dice.split(",")[0].split(" (")[0]}?».` : "";
+      const deQue = `${dicha.cultivos && !dicha.ciclos ? ` de ${juntar(dicha.cultivos)}` : ""}${dicha.parcela ? ` de ${dicha.parcela.nombre}` : ""}`, dinero = /\bcuanto (salio|ha salido)\b/.test(normalP(frase)) && !dicha.cultivos && !dicha.parcela ? `Si preguntas por el dinero: «¿Cuánto dinero salió ${q.dice.split(",")[0].split(" (")[0]}?».` : "";
       if (!en.length) { const u = mias.filter(s => s.fecha <= hoy).map(s => s.fecha).sort().at(-1); return { sinDatos: true, texto: [`${d} no salió nada${deQue} por báscula.${u ? ` Lo último fue el ${fechaEnPalabras(u, hoy)} (${hace(u, hoy)}): ${kg(mias.filter(s => s.fecha === u))} kg.` : ""}`, dinero].filter(Boolean).join("\n") }; }
       for (const s of en) { const k = `${(data.parcelas || []).find(p => p.id === s.parcelaId)?.nombre || "Sin parcela"} · ${s.cultivo || "sin cultivo"}`; por.set(k, [...(por.get(k) || []), s]); }
       return { texto: [`${d} salieron ${kg(en)} kg${deQue} por báscula:`, ...[...por].sort((a, b) => b[1].reduce((t, s) => t + s.neto, 0) - a[1].reduce((t, s) => t + s.neto, 0)).slice(0, 8).map(([k, l]) => `· ${k}: ${kg(l)} kg`), dinero].filter(Boolean).join("\n") };
@@ -460,12 +468,22 @@ C.pagado = {
   },
 };
 // EL DINERO QUE ENTRÓ Y EL QUE SALIÓ: el flujo de Finanzas (24 dic: «¿cuánto dinero salió esta semana?» contestaba los kilos de la báscula).
+function loQueSeMovioEn(como, { p, entra, sale, data, hoy, falta }) {
+  const suyo = como === "en efectivo" ? /efectivo/i : /transfer|spei|dep[oó]sito|tarjeta/i, movs = dineroQueSeMovio(datosDelDinero(data, hoy)).movs.filter(m => m.fecha >= p.desde && m.fecha <= p.hasta), S = (l) => sumarDinero(l.map(m => m.monto)), dos = entra === sale;
+  const parte = (lado, dice) => {
+    const l = movs.filter(m => m.lado === lado), en = l.filter(m => suyo.test(m.medio || "")), sin = l.filter(m => !m.medio), por = new Map(); for (const m of en) por.set(m.clase, sumarDinero(por.get(m.clase) || 0, m.monto));
+    return [`${Dice(p)} ${dice} ${en.length ? `${fmt(S(en))} ${como}:` : `$0 ${como}.`}`, ...[...por].sort((a, b) => b[1] - a[1]).map(([k, m]) => `· ${Alza(CLASES_DE_DINERO[k]?.nombre || k)}: ${fmt(m)}`), sin.length ? `Otros ${fmt(S(sin))} no dicen con qué se ${lado === "sale" ? "pagaron" : "cobraron"}.` : ""];
+  };
+  return { texto: [...(entra || dos ? parte("entra", "entraron") : []), ...(sale || dos ? parte("sale", "salieron") : []), falta, "Es el dinero que cambió de mano, como en el flujo de Finanzas; no es la utilidad."].filter(Boolean).join("\n") };
+}
 C.flujo = {
   nombre: "El dinero que entró y el que salió", pantallas: ["contabilidad"], irA: "contabilidad", ejemplo: "¿Cuánto dinero salió esta semana?",
   nombra: /^flujo\b/,
-  entiende: (n) => /\bflujo (de )?(efectivo|dinero|caja)\b/.test(n) || /\bcuanto (entro|ha entrado|entra)( (hoy|ayer|antier|est[ea] \w+|la semana pasada|el mes pasado|en \w+))?$/.test(n) || (/\b(dinero|efectivo)\b/.test(n) && /\b(entro|entraron|entrado|entra|salio|salieron|salido|sale|se movio)\b/.test(n)),
+  entiende: (n) => /\bflujo (de )?(efectivo|dinero|caja)\b/.test(n) || /\bcuanto (entro|ha entrado|entra)( (hoy|ayer|antier|est[ea] \w+|la semana pasada|el mes pasado|en \w+))?$/.test(n) || (/\b(dinero|efectivo|por transferencia)\b/.test(n) && /\b(entro|entraron|entrado|entra|salio|salieron|salido|sale|se movio)\b/.test(n)) || (/\bcuanto (se |hemos |han )?(transferimos|transfirio|transfirieron|transferido)\b/.test(n) && !/\b(gente|personal|trabajadores|nominas?|rayas?)\b/.test(n)),
   responde: ({ frase, data, hoy, rol }) => {
-    const n = normalP(frase), p = periodoDicho(frase, hoy), f = flujoDe(data, { desde: p.desde, hasta: p.hasta }), entra = /\b(entro|entraron|entrado|entra)\b/.test(n), sale = /\b(salio|salieron|salido|sale)\b/.test(n), falta = SIN_BODEGA(data, rol);
+    const n = normalP(frase), p = periodoDicho(frase, hoy), f = flujoDe(data, { desde: p.desde, hasta: p.hasta }), entra = /\b(entro|entraron|entrado|entra)\b/.test(n), sale = /\b(salio|salieron|salido|sale|transferimos|transfirio|transfirieron|transferido)\b/.test(n), falta = SIN_BODEGA(data, rol);
+    // «¿Cuánto EFECTIVO salió?», «¿cuánto transferimos?»: sólo lo que se movió así. («Flujo de efectivo» es todo el dinero.)
+    const como = /\btransfer|\btransfir/.test(n) ? "por transferencia" : /\befectivo\b/.test(n) && !/\bflujo\b/.test(n) ? "en efectivo" : ""; if (como) return loQueSeMovioEn(como, { p, entra, sale, data, hoy, falta });
     const de = (lado) => Object.entries(f.detalle).filter(([k, m]) => f.lados[k] === lado && m > 0).sort((a, b) => b[1] - a[1]).map(([k, m]) => `· ${Alza(CLASES_DE_DINERO[k]?.nombre || k)}: ${fmt(m)}`), dos = entra === sale;
     if (!(dos ? f.ingresos + f.egresos : entra ? f.ingresos : f.egresos)) return { sinDatos: true, texto: `No hay dinero que haya ${dos ? "entrado ni salido" : entra ? "entrado" : "salido"} registrado ${p.dice}.${falta ? ` ${falta}` : ""}` };
     const parte = (lado, dice, monto) => (monto > 0 ? [`${dice} ${fmt(monto)}:`, ...de(lado)] : [`${dice} $0.`]), d = Dice(p);
@@ -474,6 +492,18 @@ C.flujo = {
 };
 // LO DE LA BODEGA ES DE LA BODEGA (24 dic). «Ventas de la bodega de noviembre» contestaba lo que ella le tomó al rancho, no lo que vendió; y a «¿cuánto nos debe la
 // bodega?», que no había nada por cobrar, teniendo su cuenta en el Punto de venta. Lo vendido sale de la serie de «Mes por mes»; lo que se deben, de `cuentaConElRancho`.
+// Lo que vendió la bodega producto por producto; `de`: sólo los que lo dicen en su nombre. Un mes que no trae su detalle no se adivina: se dice cuánto falta. `null`
+// si no hay detalle de esas fechas (y si no se dijeron fechas, se busca en lo que va del año).
+function delProducto(de, { cultivos, evs, p, hoy, h, v }) {
+  const con = (h.productos || []).filter(x => x.importe > 0); if (!con.length) { if (!p.deFabrica) return null; const a = elAnio(hoy), x = historiaDeLaBodega(evs, { desde: a.desde, hasta: a.hasta, hoy }); return (x.productos || []).some(y => y.importe > 0) ? delProducto(de, { cultivos, evs, p: a, hoy, h: x, v: x.total.ventas }) : null; }
+  const S = (l) => sumarDinero(l.map(x => x.importe)), kg = (l) => { const k = l.reduce((t, x) => t + (x.kilos || 0), 0); return k > 0 ? ` (${fmtN(Math.round(k))} kg)` : ""; }, una = (x) => `· ${x.producto}: ${fmt(x.importe)}${kg([x])}`, faltan = sumarDinero(v, -S(con)), sin = faltan > Math.max(1, v * 0.01) ? `De ${fmt(faltan)} de lo vendido no hay detalle por producto.` : "", busca = normalP(de).split(" ")[0].replace(/(es|s)$/, "");
+  if (!de) return { texto: [`${Dice(p)}, lo que vendió la bodega, de más a menos:`.replace(",,", ","), ...con.slice(0, 8).map(una), con.length > 8 ? `· Otros ${con.length - 8}: ${fmt(S(con.slice(8)))}` : "", `En total, ${fmt(v)}.`, sin].filter(Boolean).join("\n") };
+  // «De chile» son todos los chiles, aunque su renglón no lo diga; «de guajillo», los que lo dicen.
+  const familias = new Set((cultivos?.length ? cultivos : [de]).map(cultivoDeRaya).filter(Boolean)), familia = familiasDeProductos([...con.map(x => x.producto), ...catalogoDeBodega(evs).map(x => x.enTicket || x.nombre)]);
+  const suyos = con.filter(x => (familias.size ? familias.has(familia(x.producto)) : normalP(x.producto).replace(/#/g, " ").split(/\s+/).some(w => w.startsWith(busca))));
+  if (!suyos.length) return { sinDatos: true, texto: [`${Dice(p)} la bodega no vendió nada que diga «${de}». De todos sus productos vendió ${fmt(v)}.`, sin].filter(Boolean).join("\n") };
+  return { texto: [`${Dice(p)} la bodega vendió ${fmt(S(suyos))} de ${de}${kg(suyos)}:`, ...suyos.slice(0, 8).map(una), suyos.length > 8 ? `· Otros ${suyos.length - 8}: ${fmt(S(suyos.slice(8)))}` : "", `De todos sus productos vendió ${fmt(v)}.`, sin].filter(Boolean).join("\n") };
+}
 C.bodega = {
   nombre: "Lo que vendió la bodega y lo que se deben ella y el rancho", pantallas: ["caja-bodega", "pos"], ejemplo: "¿Cuánto vendió la bodega este mes?",
   nombra: /^(ventas?|ingresos) (totales )?(de|en) (la )?bodega\b|^cuentas? (de|con|entre) (la )?bodega\b/,
@@ -492,16 +522,18 @@ C.bodega = {
         inicio ? `${inicio.dice}: ${fmt(Math.abs(inicio.monto))}${otros ? `; desde entonces, ${cuantos(otros, "movimiento", "movimientos")}` : ". Desde entonces no hay otro movimiento"}.` : "", k.porCobrarDelRancho > 0.004 ? `Además hay ${fmt(k.porCobrarDelRancho)} de producto del rancho vendido a crédito que todavía no se cobra.` : ""].filter(Boolean).join("\n") };
     }
     const p = periodoDicho(frase, hoy), h = historiaDeLaBodega(evs, { desde: p.desde, hasta: p.hasta, hoy }), v = h.total.ventas;
+    // De un producto («de ajo»): la cuenta es de todo lo que vendió. Se dice, en vez de darla como si fuera la de ése (25 dic).
+    const x = deQueHabla(frase, data), de = x.cultivos?.length ? juntar(x.cultivos).toLowerCase() : x.otra && !/\bbodega\b/.test(normalP(x.otra)) ? x.otra : /\bcuant[oa]s? (?!(?:nos|les|hoy|ayer|dinero|todo|mas)\b)([a-z]{3,}) (?:se )?(?:ha |hemos |han )?vend/.exec(n)?.[1] || "";
+    // Por producto: «¿qué se vendió más?» o lo de uno solo, con el detalle de los meses que lo traen.
+    const masVendido = /\b(que|cual|cuales) .*\b(mas|mejor)\b|\bmas (se )?vend|\bproductos?\b/.test(n); if (masVendido || de) { const y = delProducto(masVendido ? "" : de, { cultivos: x.cultivos, evs, p, hoy, h, v }); if (y) return y; }
     if (!(v > 0)) { const u = ventasPorDia(evs, {}).filter(x => x.ventas > 0 && x.fecha <= hoy).map(x => x.fecha).sort().at(-1); return { sinDatos: true, texto: `No hay ventas de la bodega registradas ${p.dice}.${u ? ` Lo último que hay es del ${fechaDicha(u)}.` : ""}` }; }
     const q = h.deQuien, dicho = sumarDinero(q.rancho || 0, q.terceros || 0, q.sinDecir || 0), tomo = sumarDinero((data.conLaBodega?.vendido || []).filter(x => x.fecha >= p.desde && x.fecha <= p.hasta).map(x => x.monto));
-    // De un producto («de ajo»): la cuenta es de todo lo que vendió. Se dice, en vez de darla como si fuera la de ése (25 dic).
-    const x = deQueHabla(frase, data), de = x.cultivos?.length ? juntar(x.cultivos).toLowerCase() : x.otra && !/\bbodega\b/.test(normalP(x.otra)) ? x.otra : "";
     return { texto: [`${Dice(p)} la bodega vendió ${fmt(v)}${h.total.dias ? ` en ${cuantos(h.total.dias, "día", "días")}` : ""}${de ? ", de todos sus productos" : ""}.`, de ? `Cuánto fue de ${de} se ve por producto en el reporte de la bodega.` : "", q.rancho > 0 && Math.abs(dicho - v) < 1 ? `· De eso, producto del rancho: ${fmt(q.rancho)}` : "", tomo > 0 ? `· En esas fechas le tomó al rancho: ${fmt(tomo)}` : "", "A las ventas del rancho sólo entra lo que la bodega le toma."].filter(Boolean).join("\n") };
   },
 };
 // «¿A cuánto se vendió el chile?»: el precio por kilo de cada clase, de lo que salió por báscula con su precio (25 dic: contestaba el total vendido).
 function aCuantoSeVendio(h, { p, data }) {
-  const suyas = salidasDe(data.eventos || []).filter(x => x.fecha >= p.desde && x.fecha <= p.hasta && (!h.parcela || x.parcelaId === h.parcela.id) && (!h.cultivos || h.cultivos.includes(nombreDelCultivo(x.cultivo)))), clase = h.otra ? normalP(h.otra).slice(0, 5) : "", de = [h.cultivos ? juntar(h.cultivos) : "", h.otra && !suyas.some(x => x.categorias.some(c => normalP(c.categoria).startsWith(clase))) ? `«${h.otra}»` : ""].filter(Boolean).join(" y ");
+  const delCiclo = h.ciclos ? salidasDelCiclo(data, h.ciclos) : null, suyas = salidasDe(data.eventos || []).filter(x => (!delCiclo || delCiclo.has(x.id)) && x.fecha >= p.desde && x.fecha <= p.hasta && (!h.parcela || x.parcelaId === h.parcela.id) && (!h.cultivos || h.cultivos.includes(nombreDelCultivo(x.cultivo)))), clase = h.otra ? normalP(h.otra).slice(0, 5) : "", de = [h.cultivos ? juntar(h.cultivos) : "", h.otra && !suyas.some(x => x.categorias.some(c => normalP(c.categoria).startsWith(clase))) ? `«${h.otra}»` : ""].filter(Boolean).join(" y ");
   const filas = estadisticaPorCategoria(suyas).filas.filter(f => f.precioPromedio > 0 && (!clase || normalP(f.categoria).startsWith(clase))), precios = (k) => new Set(suyas.flatMap(x => x.categorias.filter(c => c.categoria === k && c.precioKg > 0).map(c => c.precioKg))).size;
   if (!filas.length) return { sinDatos: true, irA: "salidas", texto: `No hay ninguna venta por báscula${de ? ` de ${de}` : ""}${h.parcela ? ` en ${h.parcela.nombre}` : ""} con su precio por kilo ${p.dice}.` };
   return { irA: "salidas", texto: [`${de || "Lo vendido"}${h.parcela ? ` de ${h.parcela.nombre}` : ""}, por báscula, ${p.dice}:`, ...filas.map(f => `· ${f.categoria}: ${fmt(f.precioPromedio)} el kilo${precios(f.categoria) > 1 ? " en promedio" : ""} (${fmtN(f.kg - f.kgSinPrecio)} kg${f.kgSinPrecio > 0 ? `, y ${fmtN(f.kgSinPrecio)} kg sin precio` : ""})`)].join("\n") };
@@ -512,7 +544,7 @@ C.venta = {
   nombra: /^(ventas|ingresos)\b/,
   entiende: (n) => /\b(vendi(mos|eron|o|do)?|vendemos|ventas?|ingresos?)\b/.test(n) && !/\b(gast|cost)/.test(n),
   responde: ({ frase, data, hoy, rol }) => {
-    const h = deQueHabla(frase, data), p = cuando(h, frase, hoy), falta = SIN_BODEGA(data, rol); if (h.varias) return CUAL(h);
+    const h = deQueHabla(frase, data, hoy), p = cuando(h, frase, hoy), falta = SIN_BODEGA(data, rol); if (h.varias) return CUAL(h);
     const alguien = quienDicho(frase, data); if (alguien) return { sinDatos: true, texto: `Lo registrado no dice quién hizo cada venta: de «${alguien}» no lo sé.` };
     if (/\ba (cuanto|como)\b|\bprecios?\b/.test(normalP(frase))) return aCuantoSeVendio(h, { p: p.deFabrica ? elAnio(hoy) : p, data });
     const conQuien = pideAQuien(frase); if (!deTodo(h)) { const x = vendidoEn(h, { q: p, hoy, data, conQuien }); return { ...x, texto: [x.texto, falta].filter(Boolean).join("\n") }; }
@@ -525,10 +557,10 @@ C.venta = {
 C.resultado = {
   nombre: "Cómo vamos: lo vendido contra lo que costó", pantallas: ["contabilidad", "reportes"], irA: "contabilidad", ejemplo: "¿Cómo vamos este año?",
   nombra: /^(utilidad(es)?|ganancias?|perdidas|resultados?)\b/,
-  entiende: (n) => /\bgan(amos|ancias?)\b|(?<!\b(?:de|del|el|un|nuestro) )\bganado\b(?! (?:hay|tenemos))|\butilidad(es)?\b|\bperdi(mos|das?|do)\b|\bresultado (del|de este|de la|de esta) (ano|mes|semana|rancho)\b|\bcomo (vamos|va el rancho)( (este|esta|el|en el|en lo que va del|de) (ano|mes|semana|dinero)\b.*)?$|\bcomo (vamos|va|van|nos fue|salimos) (con|en) \w|\bcomo van? (?!((el|los) )?dias?\b|todo\b|hoy\b|(la|las) cosas?\b|el rancho\b)\w|\bcuanto (nos |me |les )?(ha |han )?(dejo|dejado|deja|dejan|dejaron)\b/.test(n),
+  entiende: (n) => /\bgan(amos|ancias?)\b|(?<!\b(?:de|del|el|un|nuestro) )\bganado\b(?! (?:hay|tenemos))|\butilidad(es)?\b|\bperdi(mos|das?|do)\b|\bresultado (del|de este|de la|de esta) (ano|mes|semana|rancho)\b|\bcomo (vamos|va el rancho)( (este|esta|el|en el|en este|en esta|en lo que va del|de) (ano|mes|semana|dinero|ciclo|temporada)\b.*)?$|\bcomo (vamos|va|van|nos fue|salimos) (con|en) \w|\bcomo van? (?!((el|los) )?dias?\b|todo\b|hoy\b|(la|las) cosas?\b|el rancho\b)\w|\bcuanto (nos |me |les )?(ha |han )?(dejo|dejado|deja|dejan|dejaron)\b/.test(n),
   responde: ({ frase, data, hoy, rol, costoDe }) => {
-    const h = deQueHabla(frase, data); if (h.varias) return CUAL(h);
-    if (h.parcela || h.cultivos) { const x = comoVa(h, { q: cuando(h, frase, hoy), hoy, data, costoDe, porHa: /\bpor (hectarea|ha)\b/.test(normalP(frase)) }), sin = SIN_BODEGA(data, rol); return { ...x, texto: [x.texto, sin].filter(Boolean).join("\n") }; }
+    const h = deQueHabla(frase, data, hoy); if (h.varias) return CUAL(h);
+    if (h.parcela || h.cultivos || h.ciclos) { const x = comoVa(h, { q: cuando(h, frase, hoy), hoy, data, costoDe, porHa: /\bpor (hectarea|ha)\b/.test(normalP(frase)) }), sin = SIN_BODEGA(data, rol); return { ...x, texto: [x.texto, sin].filter(Boolean).join("\n") }; }
     if (h.otra) return { sinDatos: true, texto: `Lo de «${h.otra}» no lo sé separar. Sí sé decir cómo va el rancho, un cultivo o una parcela: «¿Cómo vamos con el chile?», «¿Cómo vamos este año?».` };
     const q = periodoDicho(frase, hoy), ps = !q.deFabrica ? [q] : [periodoDicho("este año", hoy), ...(vaEmpezando(hoy) ? [periodoDicho("el año pasado", hoy)] : [])], falta = SIN_BODEGA(data, rol);
     const una = (p) => { const r = resultadoDe(data, { desde: p.desde, hasta: p.hasta }); return !r.ingresos && !r.egresos ? null : [`${Dice(p).replace(/,$/, "")}:`, `· Se vendió ${fmt(r.ingresos)}`, `· Costó ${fmt(r.egresos)}`, r.utilidad >= 0 ? `A favor: ${fmt(r.utilidad)}` : `En contra: ${fmt(-r.utilidad)}`].join("\n"); };
@@ -566,8 +598,9 @@ C.vacaciones = {
 // Lo de una persona (deUnaPersona.js). Va al último: sólo se escoge si nadie más la entiende, o si se nombra a alguien del personal (`contestar`).
 C.persona = {
   nombre: "Lo que le toca a una persona, qué hizo y si vino", pantallas: ["nomina", "mano-obra", "eldia", "operacion"], irA: "mano-obra", ejemplo: "¿Qué hizo Fulano esta semana?",
+  nombra: /^(las )?(vacaciones|antiguedad) del? (?!.*(\d|\b(hoy|ayer|antier|manana|semana|mes|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b))/,
   entiende: sobreUno,
-  responde: ({ frase, data, hoy, ahora }) => loDeUnaPersona(frase, { data, hoy, ahora }),
+  responde: ({ frase, data, hoy, ahora, rolPuede }) => loDeUnaPersona(frase, { data, hoy, ahora, veLosPagos: rolPuede("nomina") }),
 };
 export const CONSULTAS = C;
 const ORDEN = ["bodega", "lluvia", "riego", "aplicacion", "costoHa", "flujo", "aguinaldo", "cuentas", "pendientes", "rendimiento", "hoy", "gasto", "pagado", "venta", "resultado", "vacaciones", "sembrado", "trabajo", "persona"];
@@ -615,10 +648,11 @@ export function entenderPregunta(frase) {
 export const loQueSeSabeContestar = (rolPuede = () => true) => ORDEN.map(k => C[k]).filter(c => c.pantallas.some(rolPuede));
 
 // `pantallasDelRol`: las que ese perfil puede abrir. `costoDe({ desde, hasta })`: la cuenta del cierre, la misma de Finanzas.
+const CON_CICLO = new Set(["gasto", "costoHa", "venta", "resultado", "rendimiento", "aplicacion", "sembrado", "trabajo"]);
 export function contestar(pregunta, { data, hoy, ahora = null, pantallasDelRol = [], costoDe, rol = "", porPagarDeLaSemana = null, aguinaldo = null }) {
   const rolPuede = (p) => pantallasDelRol.includes(p), n = normalP(pregunta?.frase || "");
   // «¿Cuánto ha ganado Fulano?» es de él, no el resultado del rancho; y si no se nombra a nadie, no es de una persona.
-  if (pregunta && [null, "persona", "hoy", "resultado", "gasto"].includes(pregunta.consulta) && sobreUno(n)) { const q = quienDelPersonal(pregunta.frase, data || {}); if (q.persona || q.varias) pregunta = { ...pregunta, consulta: "persona" }; else if (pregunta.consulta === "persona" && !nombreDicho(pregunta.frase)) pregunta = { ...pregunta, consulta: null }; }
+  if (pregunta && [null, "persona", "hoy", "resultado", "gasto", "trabajo", "vacaciones", "sembrado"].includes(pregunta.consulta) && sobreUno(n)) { const q = quienDelPersonal(pregunta.frase, data || {}); if (q.persona || q.varias) pregunta = { ...pregunta, consulta: "persona" }; else if (pregunta.consulta === "persona" && !nombreDicho(pregunta.frase)) pregunta = { ...pregunta, consulta: null }; }
   // «¿Qué hay de nuevo?» no habla de lo sembrado, ni «¿cuándo es la fiesta?» de un trabajo que esté registrado.
   if (pregunta?.consulta === "sembrado" && !hablaDeLoSembrado(pregunta.frase, data || {}) || pregunta?.consulta === "trabajo" && !trabajoDicho(pregunta.frase, data || {})) pregunta = { ...pregunta, consulta: null };
   if (!pregunta?.consulta) {
@@ -628,6 +662,8 @@ export function contestar(pregunta, { data, hoy, ahora = null, pantallasDelRol =
   const c = C[pregunta.consulta];
   if (!c.pantallas.some(rolPuede) || (pregunta.consulta === "persona" && deDinero(n) && !rolPuede("nomina"))) return { ok: false, clase: "sin_permiso", consulta: pregunta.consulta, texto: "Eso no lo puedo contestar con tu perfil: sale de una pantalla que no tienes. Pídeselo a la administración." };
   const pide = c.pide?.(n); if (pide) return { ok: true, consulta: pregunta.consulta, pide, irA: null, texto: "" };
+  // Un ciclo que no existe («el ajo 2023-2024») se dice con los que hay, en vez de contestar de esas fechas.
+  const noHay = CON_CICLO.has(pregunta.consulta) ? deQueHabla(pregunta.frase, data || {}, hoy).noHay : ""; if (noHay) return { ok: true, consulta: pregunta.consulta, sinDatos: true, irA: [c.irA].find(x => x && rolPuede(x)) || c.pantallas.find(rolPuede) || null, texto: noHay };
   try {
     const r = c.responde({ frase: pregunta.frase, data: data || {}, hoy, ahora, costoDe, rolPuede, rol, porPagarDeLaSemana, aguinaldo });
     return { ok: true, consulta: pregunta.consulta, sinDatos: !!r.sinDatos, irA: [r.irA, c.irA].find(x => x && rolPuede(x)) || c.pantallas.find(rolPuede) || null, texto: r.texto };

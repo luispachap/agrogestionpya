@@ -143,6 +143,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   resumen; si no, el libro, y el libro no si ese mes ya hay ventas —o compras— en la app: `libroOmitido`). Sigue siendo historia: no
   entra al resultado, a la caja ni a la cuenta con el rancho, y ningún módulo de dinero lo lee (hay prueba). **No vuelvas a poner
   una tabla por fuente.** Recorrido: `auditoria_pos` (249).
+  **CADA PRODUCTO, UN NOMBRE (25 dic; `src/productosDeBodega.js`).** El libro escribe «AJO *8», «GUAJILLO» y «FRIJ. PINTO»; el programa y la app, «AJO #8», «CHILE
+  GUAJILLO» y «FRIJOL PINTO»: en el año salían en dos renglones, partidos en junio, cuando cambió la fuente. `nombresDeProductos` los llama igual sólo si son
+  exactamente el mismo (LARGO EXTRA no es CHILE LARGO LISO) y la hoja dice cuáles juntó (`productosJuntados`). Para decir cuánto fue «de chile»,
+  `familiasDeProductos`. Un proveedor con K o con C es el mismo (`comoSuena`) y se llama como en la app o como en el libro más nuevo.
   **LO COBRADO CUADRA CON LO VENDIDO (24 dic):** vendido = `contado` + `creditos` + `sinCobro` (lo de los días que el libro no trae
   completos, con sus fechas), y efectivo + transferencia = `contado` + `abonos`. En el libro, la casilla TRANSFERENCIA es lo que los
   clientes abonaron por transferencia (sale de la misma lista de créditos y abonos): es abono, no venta. Un libro mandado a medio día

@@ -257,7 +257,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - Avisos a una hora
 - Una aplicación DICHA al asistente
 - `src/entender.js` + `src/entenderRed.js` + `supabase/functions/entender-mensaje/`: PEDIRLE A LA IA QUE ENTIENDA UN MENSAJE
-- `src/consultas.js`: PREGUNTARLE AL RANCHO; se contesta de lo que se preguntó y de sus fechas (`src/deQueSePregunta.js`), nunca con lo de todo el rancho; lo de una sola persona, `src/deUnaPersona.js`; lo sembrado y cuándo se hizo un trabajo, `src/deLoSembrado.js`
+- `src/consultas.js`: PREGUNTARLE AL RANCHO; se contesta de lo que se preguntó y de sus fechas (`src/deQueSePregunta.js`), nunca con lo de todo el rancho; lo de una sola persona, `src/deUnaPersona.js`; lo sembrado y cuándo se hizo un trabajo, `src/deLoSembrado.js`; un ciclo por su nombre («ajo 2025-2026»), `src/deQueCiclo.js`
 - LA FACTURA EN LA CONVERSACIÓN .
 - LO QUE CLAUDE LE DA A LUIS PARA METER (`src/paquete.js`; `docs/PAQUETES.md` dice cómo se hace uno)
 
@@ -299,7 +299,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/bodega.js` + «Punto de venta» (página `pos`, familia Ventas de ajo; `docs/POS.md`): EL PUNTO DE VENTA DE LA BODEGA, E…
 - `src/reporteBodega.js` + `pantallas/ReporteBodega.jsx`: EL REPORTE COMPLETO DE LA BODEGA .
 - `src/reporteMensualBodega.js` + `pantallas/LibrosDeExcel.jsx`: LOS LIBROS DE EXCEL DE CADA MES .
-- `src/historiaBodega.js`: LA BODEGA MES POR MES, UNA SOLA SERIE .
+- `src/historiaBodega.js`: LA BODEGA MES POR MES, UNA SOLA SERIE; cada producto con un solo nombre, venga del libro o del programa (`src/productosDeBodega.js`)
 - PASAR UN RESPALDO MÁS NUEVO PONE AL DÍA LO DE ANTES .
 - El Resumen de la bodega como el del programa anterior
 - Crédito sin límites ni plazos

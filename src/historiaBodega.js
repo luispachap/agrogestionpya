@@ -12,10 +12,11 @@
 // Es una VISTA: no escribe nada, y lo del programa y de los libros sigue siendo historia (no entra al resultado, a la
 // caja ni a la cuenta con el rancho). Los nombres viven en los datos; aquí no hay ninguno.
 import { sumarDinero, fmt, periodoCorto, fechaDicha } from "./calculos.js";
-import { ventasDe, cobrosDe, gastosDe, comprasDe, pagosAProveedoresDe, clientesDeBodega, CATEGORIA_NOMINA } from "./bodega.js";
+import { ventasDe, cobrosDe, gastosDe, comprasDe, pagosAProveedoresDe, clientesDeBodega, catalogoDeBodega, CATEGORIA_NOMINA } from "./bodega.js";
 import { ventasPorDia, diaDelRespaldo } from "./resumenBodega.js";
 import { historicoDeLaBodega } from "./respaldoPos.js";
 import { mesesDeExcel, excelDelPeriodo } from "./reporteMensualBodega.js";
+import { nombresDeProductos, comoSuena } from "./productosDeBodega.js";
 
 export const FUENTES = { app: "de la app", programa: "del programa anterior", excel: "del libro de Excel" };
 // Lo vendido de lo que todavía no se sabe cómo se cobró, dicho una vez para el Resumen y para la hoja.
@@ -104,13 +105,15 @@ export function historiaDeLaBodega(eventos = [], { desde = "", hasta = "", hoy =
   //    traen por mes, los meses que el periodo toma completos. Un mes sale de UNA de esas dos: el programa si trae su
   //    resumen; si no, el libro (y el libro no, si ese mes ya hubo ventas —o compras— en la app: no se sabría qué repite).
   const xl = excelDelPeriodo(eventos, { desde, hasta }), xlMes = new Map(xl.meses.map(m => [m.mes, m]));
-  const prod = new Map(), deProd = (n) => { const k = llano(n); if (!prod.has(k)) prod.set(k, { producto: n, kilos: 0, importe: null, sinImporte: false, merma: 0, origenes: new Set() }); return prod.get(k); };
+  // Cada producto con UN nombre, escrito como lo escriba el libro, el programa o la app (productosDeBodega.js); y se dice cuáles se juntaron.
+  const comoSeLlama = nombresDeProductos([...catalogoDeBodega(eventos).map(p => p.enTicket || p.nombre), ...[...hist.values()].flatMap(h => (h.productos || []).map(p => p.nombre)), ...mesesDeExcel(eventos).flatMap(m => (m.productos || []).map(p => p.nombre))]), juntados = new Map();
+  const prod = new Map(), deProd = (escrito) => { const n = comoSeLlama(escrito), k = llano(n); if (k !== llano(escrito)) juntados.set(llano(escrito), [String(escrito).trim(), n]); if (!prod.has(k)) prod.set(k, { producto: n, kilos: 0, importe: null, sinImporte: false, merma: 0, origenes: new Set() }); return prod.get(k); };
   const quien = { rancho: null, terceros: null, sinDecir: null }, porMesQuien = new Map(meses.map(y => [y.mes, {}])), deQuienEs = (m, k, v) => { if (v == null) return; mas(quien, k, v); if (porMesQuien.has(m)) mas(porMesQuien.get(m), k, v); }, mesesConVentaApp = new Set(), mesesConCompraApp = new Set(), libroOmitido = [];
   for (const v of ventasApp) { mesesConVentaApp.add(v.fecha.slice(0, 7)); for (const r of v.renglones || []) { if (!(Number(r.importe) > 0)) continue; const z = deProd(r.nombre || "");
     z.kilos = r3(z.kilos + (Number(r.kilos) || 0)); z.importe = sumarDinero(z.importe || 0, r.importe); if (r.clase) z.origenes.add(r.clase); deQuienEs(v.fecha.slice(0, 7), r.clase === "rancho" ? "rancho" : r.clase === "terceros" ? "terceros" : "sinDecir", r.importe); } }
-  const prov = new Map(), deProv = (n) => { const k = llano(n); if (!prov.has(k)) prov.set(k, { proveedor: n, compras: 0, pagos: 0, saldoEnLibro: null, alMes: "" }); return prov.get(k); };
-  for (const c of comprasDe(eventos, { desde, hasta })) if (!c.cancelada) { mesesConCompraApp.add(c.fecha.slice(0, 7)); mas(deProv(c.proveedor), "compras", c.total); }
-  for (const p of pagosAProveedoresDe(eventos, { desde, hasta })) if (!p.cancelado) { mesesConCompraApp.add(p.fecha.slice(0, 7)); mas(deProv(p.proveedor), "pagos", p.monto); }
+  const prov = new Map(), deApp1 = new Set(), deProv = (n, enApp = false) => { const k = comoSuena(n), z = prov.get(k) || { proveedor: n, compras: 0, pagos: 0, saldoEnLibro: null, alMes: "" }; prov.set(k, z); if (enApp) deApp1.add(k); if (enApp || !deApp1.has(k)) z.proveedor = n; return z; };   // se llama como en la app o, si no, como en el libro más nuevo
+  for (const c of comprasDe(eventos, { desde, hasta })) if (!c.cancelada) { mesesConCompraApp.add(c.fecha.slice(0, 7)); mas(deProv(c.proveedor, true), "compras", c.total); }
+  for (const p of pagosAProveedoresDe(eventos, { desde, hasta })) if (!p.cancelado) { mesesConCompraApp.add(p.fecha.slice(0, 7)); mas(deProv(p.proveedor, true), "pagos", p.monto); }
   const porMesCompleto = [];
   for (const y of meses) { if (!y.completo) continue; const h = hist.get(y.mes), x = xlMes.get(y.mes), usado = { mes: y.mes, productos: null, proveedores: null };
     if (h && (h.productos || []).length) { usado.productos = "programa";
@@ -133,7 +136,7 @@ export function historiaDeLaBodega(eventos = [], { desde = "", hasta = "", hoy =
     productos: [...prod.values()].filter(p => p.kilos > 0 || p.importe > 0 || p.merma > 0).map(p => ({ ...p, origenes: [...p.origenes].sort(), precio: p.importe != null && !p.sinImporte && p.kilos > 0 ? Math.round(p.importe / p.kilos * 100) / 100 : null }))
       .sort((a, b) => (b.importe || 0) - (a.importe || 0) || b.kilos - a.kilos),
     deQuien: quien, proveedores: [...prov.values()].filter(p => p.compras || p.pagos || p.saldoEnLibro != null).sort((a, b) => b.compras - a.compras || a.proveedor.localeCompare(b.proveedor, "es")),
-    porMesCompleto, libroOmitido,
+    porMesCompleto, libroOmitido, productosJuntados: [...juntados.values()].sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true })),
     clientes: [...veces.entries()].map(([id, n]) => ({ nombre: nombres.get(id) || "", dias: n })).filter(x => x.nombre).sort((a, b) => b.dias - a.dias || a.nombre.localeCompare(b.nombre, "es")).slice(0, 25),
     alInicio: xl.alInicio, alCierre: xl.alCierre,
     // Lo que cada libro no cuadra consigo mismo: lo de «producto por producto», junto (qué meses); lo demás, uno por uno.

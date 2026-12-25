@@ -226,6 +226,8 @@ export function reporteDeLaBodega(eventos = [], { desde = "", hasta = "", hoy = 
 const $ = (n) => ({ dinero: Number(n) || 0 });
 const kg = (n) => `${r3(n).toLocaleString("es-MX", { maximumFractionDigits: 3 })}`;
 const nada = "—";
+// El mismo producto escrito de dos maneras. De los ajos por tamaño («AJO *7», «AJO *8»…) se dice uno: los demás son igual.
+const juntadosEnPalabras = (l) => { const tamano = l.filter(([a]) => /^AJO ?\*/.test(a)), otros = l.filter(x => !tamano.includes(x)), una = ([a, b]) => `${a} es ${b}`; return `Un producto escrito de dos maneras es un solo renglón: ${[...(tamano.length ? [`${una(tamano[0])}${tamano.length > 1 ? " (y así los demás tamaños)" : ""}`] : []), ...otros.map(una)].join("; ")}.`; };
 export function hojaDeLaBodega(rep) {
   const S0 = [], notas = [];
   // Una parte sin nada registrado en la app no va como tabla de rayas: va en una sola línea al final de lo vacío.
@@ -379,7 +381,8 @@ export function hojaDeLaBodega(rep) {
         tabla: { columnas: [{ t: "Producto" }, { t: "De quién" }, { t: "Kilos", num: true }, { t: "Precio prom.", num: true }, { t: "Vendido", num: true }, { t: "Merma (kg)", num: true }],
           filas: x.productos.map(p => [p.producto, orig(p.origenes), kg(p.kilos), p.precio == null ? nada : $(p.precio), p.importe == null ? nada : p.sinImporte ? `${fmtT(p.importe)} *` : $(p.importe), p.merma ? kg(p.merma) : nada]),
           total: ["Total", "", kg(x.productos.reduce((s, p) => s + p.kilos, 0)), "", conImp ? $(x.productos.reduce((s, p) => sumarDinero(s, p.importe || 0), 0)) : nada, kg(x.productos.reduce((s, p) => s + (p.merma || 0), 0))] },
-        notas: ["De la app, cada venta del periodo; del programa anterior y de los libros, que lo traen por mes, sólo los meses que el periodo toma completos. Cada mes sale de una sola de esas dos: el programa si trae su resumen y, si no, el libro. Un mismo nombre es un mismo renglón.",
+        notas: ["De la app, cada venta del periodo; del programa anterior y de los libros, que lo traen por mes, sólo los meses que el periodo toma completos. Cada mes sale de una sola de esas dos: el programa si trae su resumen y, si no, el libro.",
+          ...(x.productosJuntados.length ? [juntadosEnPalabras(x.productosJuntados)] : []),
           ...(falta ? ["* Los libros hasta enero de 2026 traen los kilos de cada producto pero no su importe: ahí el importe sólo suma lo que sí lo dice, y no se saca precio promedio."] : []),
           ...(x.libroOmitido.length ? [`De ${lista(x.libroOmitido.map(mesEnPalabras))} no se tomó el libro para esta tabla: ese mes ya hay ventas en la app y no se sabría qué se repite.`] : [])] }); }
     if (x.proveedores.length) SA.push({ titulo: "Proveedores, de todas las fuentes", sub: true,

@@ -210,6 +210,18 @@ nombre, se pregunta cuál. `contestar` escoge esta consulta si se nombra a algui
 mes se cuenta semana por semana (`diasDeCadaQuien`): `semanaDePago` toma la raya entera, y la que queda a caballo dejaba fuera sus primeros días.
 
 
+También su fecha de ingreso («¿desde cuándo trabaja?»), sus días de vacaciones (`data.prestaciones`, lo mismo que Pagos al personal; sólo a quien ve los pagos) y a qué
+hora checó (`jornadasDe`). De quien trabaja aquí y no debe nada se dice eso, no lo de otros. Un registro («vacaciones de Fulano del 21 al 23») no es una pregunta.
+
+**UN CICLO SE PREGUNTA POR SU NOMBRE (`src/deQueCiclo.js`, 25 dic).** «El ajo 2025-2026», «25-26» o «el chile 2026» (el año pegado al cultivo) son el ciclo que así se llama en
+las pantallas, no esas fechas; «el chile en 2026» sí es el año. `deQueHabla` lo devuelve en `ciclos` y `esDe` filtra por él: toda cuenta de un cultivo o una parcela pasa por
+ahí, así que una consulta nueva lo respeta sola si usa `deQueHabla(frase, data, hoy)` y `cuando`. «Este ciclo» es el más nuevo de ese cultivo o el último que se trabajó en
+esa parcela; de todo el rancho, los que siguen en proceso, cada uno con su cuenta. Lo capturado no trae su ciclo: se busca por su renglón (`suelto`). Uno que no existe se
+dice con los que hay (`noHay`), nunca se contesta con otras fechas. Un trabajo o un gasto de un cultivo, sin decir fechas, también va ciclo por ciclo.
+
+**LO QUE SE PREGUNTÓ Y NO TODO LO DEMÁS (25 dic).** «¿Cuánto EFECTIVO salió?» y «¿cuánto transferimos?» salen de cada movimiento (`loQueSeMovioEn`), con lo que no dice con
+qué se pagó aparte; «flujo de efectivo» es todo el dinero. «¿Qué vende más la bodega?» y «¿cuánto ajo vendió?», del detalle por producto (`delProducto`).
+
 **LO SEMBRADO Y CUÁNDO SE HIZO UN TRABAJO (`src/deLoSembrado.js`, 25 dic).** «¿Qué hay sembrado?», «¿dónde hay ajo?», «¿cuántas hectáreas?», «¿qué hay en
 Rancho 4?» y «¿cuándo se sembró?» salen de `enLaTierra`, `hectareasDe` y `sembradoEl` (lo mismo que los inicios y Parcelas); lo que la raya trae sembrado y falta poner en
 el Calendario se dice aparte. «¿Cuándo se deshierbó Don José 2?» busca el trabajo por cómo empieza su nombre entre los registrados (`loHecho`, también lo pintado

@@ -4,10 +4,11 @@
 // («Últimas actividades»). Lo que nadie ha dicho, se dice. Puro.
 import { fmtN, diaConNombre, fechaDicha, periodoCorto, Alza } from "./calculos.js";
 import { normalP, deQueHabla, juntar, cuantos, diasEntre, MESES } from "./deQueSePregunta.js";
-import { enLaTierra, sembradoEl, nombreSiembra, cuantoLleva, naceDeLaRaya, esDeSembrar } from "./siembras.js";
+import { enLaTierra, sembradoEl, cuantoLleva, naceDeLaRaya, esDeSembrar } from "./siembras.js";
 import { hectareasDe } from "./ciclos.js";
 import { nombreDelCultivo } from "./ciclosDelRancho.js";
-import { porCiclo, ultimoCicloPorParcela } from "./porCiclo.js";
+import { porCiclo, ultimoCicloPorParcela, nombreDeSiembra } from "./porCiclo.js";
+import { comoSeDijo } from "./deQueCiclo.js";
 import { loHecho } from "./porPersona.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
@@ -19,8 +20,6 @@ const DONDE_HAY = /^(y )?(donde|en donde|en (que|cuales|cuantas) parcelas?|(que|
 const CUANTAS_HA = /\bcuant[ao]s (hectareas|has?)\b|\bcuanto miden?\b/, CUANTAS_PARCELAS = /\bcuantas parcelas\b/, VACIAS = /\bparcelas? (que )?(estan |hay |quedan |tenemos )?(vacias?|libres?|desocupadas?|en descanso|descansando|sin (sembrar|cultivo|siembra|nada))\b/;
 const CUANDO = /^(y )?(cuando|que dias?|en que (fecha|dias?)|hace cuanto|desde cuando|cual fue el ultimo dia)\b/, SEMBRAR = /\b(sembr|siembr|plant(o|a|am|aron|ad|ar)|trasplant)/, CUANTOS_DIAS = /\bcuant[oa]s? (dias|tiempo) (tiene|tienen|lleva|llevan)\b/;
 const nombreDe = (data, id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "una parcela que ya no está";
-// Los cultivos, como se dijeron: «maíz» y no «maíz blanco y maíz amarillo».
-const comoSeDijo = (l) => { const uno = [...new Set(l.map(c => c.split(" ")[0]))]; return (l.length > 1 && uno.length === 1 ? uno[0] : juntar(l)).toLowerCase(); };
 const suHa = (data, l) => { const p = (data.parcelas || []).find(x => x.id === l[0]?.parcelaId); return hectareasDe(p, l).ha; };
 
 export const sobreLoSembrado = (n) => !DE_OTRA_COSA.test(n) && (SEMBRADO.test(n) || QUE_CULTIVOS.test(n) || DONDE_HAY.test(n) || QUE_TIENE.test(n) || CUANTAS_HA.test(n) || CUANTAS_PARCELAS.test(n) || VACIAS.test(n) || CUANTOS_DIAS.test(n) || (CUANDO.test(n) && SEMBRAR.test(n)));
@@ -37,8 +36,8 @@ const porDar = (data, h) => (data.siembrasPorDar || []).filter(c => c.siembra &&
 const dicePorDar = (data, l, ademas = true) => (l.length ? `La raya dice que ${ademas ? "también " : ""}se sembró ${juntar(l.map(c => `${String(c.cultivo).toLowerCase()} en ${nombreDe(data, c.parcelaId)}`))}, y falta ponerlo en el Calendario.` : "");
 
 export function loSembrado(frase, { data, hoy }) {
-  const n = normalP(frase), h = deQueHabla(frase, data); if (h.varias) return { texto: `¿De cuál: ${h.varias.join(" o ")}? Pregúntalo con su nombre completo.` };
-  const { sembradas, porSembrar } = enLaTierra(data.siembras), activas = [...sembradas, ...porSembrar], esSuya = (s) => (!h.parcela || s.parcelaId === h.parcela.id) && (!h.cultivos || h.cultivos.includes(nombreDelCultivo(s.cultivoNombre)));
+  const n = normalP(frase), h = deQueHabla(frase, data, hoy), nombreSiembra = (s) => nombreDeSiembra(data, s); if (h.varias) return { texto: `¿De cuál: ${h.varias.join(" o ")}? Pregúntalo con su nombre completo.` };
+  const { sembradas, porSembrar } = enLaTierra(data.siembras), activas = [...sembradas, ...porSembrar], esSuya = (s) => (!h.parcela || s.parcelaId === h.parcela.id) && (!h.cultivos || h.cultivos.includes(nombreDelCultivo(s.cultivoNombre))) && (!h.ciclos || h.deCadaCultivo || h.ciclos.some(c => c.nombre === nombreSiembra(s)));
   const son = sembradas.filter(esSuya), faltan = porSembrar.filter(esSuya), enUso = (data.parcelas || []).filter(p => p.activo !== false), dar = porDar(data, h), ultimo = ultimoCicloPorParcela(data);
   const conHa = (s) => { const ha = suHa(data, [s]); return `${nombreDe(data, s.parcelaId)}${ha ? ` (${fmtN(ha)} ha)` : ""}`; }, porNombre = (l) => [...l].sort((a, b) => nombreDe(data, a.parcelaId).localeCompare(nombreDe(data, b.parcelaId), "es", { numeric: true }));
   const total = (l) => { const ha = l.map(s => suHa(data, [s])), falta = l.filter((s, i) => !ha[i]); return { ha: Math.round(ha.reduce((a, b) => a + (b || 0), 0) * 100) / 100, falta }; };
@@ -49,7 +48,7 @@ export function loSembrado(frase, { data, hoy }) {
     const deAntes = (data.siembras || []).filter(s => s.estado !== "cancelada" && s.estado !== "planeada" && esSuya(s) && sembradoEl(s)).sort((a, b) => sembradoEl(b).localeCompare(sembradoEl(a))), tierra = activas.filter(esSuya), l = tierra.length ? tierra : deAntes.filter(s => nombreSiembra(s) === nombreSiembra(deAntes[0]));
     if (!l.length) {
       // Lo que falta poner en el Calendario, pero sí se registró sembrar o plantar.
-      const suyo = `${h.cultivos ? ` de ${comoSeDijo(h.cultivos)}` : ""}${h.parcela ? ` en ${h.parcela.nombre}` : ""}`, filas = tandas(hechosDe(h, data, hoy).filter(esDeSembrar), data);
+      const suyo = `${h.cultivos ? ` de ${h.ciclos ? h.diceCiclos : comoSeDijo(h.cultivos)}` : ""}${h.parcela ? ` en ${h.parcela.nombre}` : ""}`, filas = tandas(hechosDe(h, data, hoy).filter(esDeSembrar), data);
       if (!filas.length) return { sinDatos: true, texto: `No hay ninguna siembra registrada${suyo}.` };
       return { texto: [`En el Calendario no hay siembra${suyo}. En el trabajo registrado:`, ...filas.slice(0, 10).map(f => `· ${f.tipos}, ${f.k}: ${periodoCorto(f.desde, f.hasta)} (hace ${cuantos(diasEntre(f.desde, hoy), "día", "días")})`)].join("\n") };
     }
@@ -72,7 +71,7 @@ export function loSembrado(frase, { data, hoy }) {
   const renglon = (nombre, l) => { const t = total(l); return `${nombre}: ${cuantos(l.length, "parcela", "parcelas")}${t.ha > 0 ? `, ${fmtN(t.ha)} ha` : ""}${t.falta.length ? ` (faltan las hectáreas de ${juntar(t.falta.map(s => nombreDe(data, s.parcelaId)))})` : ""}. ${juntar(porNombre(l).map(conHa))}.`; };
   const grupos = new Map(); for (const s of son) grupos.set(nombreSiembra(s), [...(grupos.get(nombreSiembra(s)) || []), s]);
   if (h.cultivos) {
-    const cual = comoSeDijo(h.cultivos), antes = [...ultimo.values()].filter(u => h.cultivos.includes(u.cultivo)).sort((a, b) => b.hasta.localeCompare(a.hasta))[0];
+    const cual = h.ciclos ? h.diceCiclos : comoSeDijo(h.cultivos), antes = [...ultimo.values()].filter(u => h.cultivos.includes(u.cultivo)).sort((a, b) => b.hasta.localeCompare(a.hasta))[0];
     if (!son.length) return { sinDatos: !faltan.length && !dar.length, texto: [`No hay ${cual} sembrado en el Calendario.${antes && !faltan.length ? ` Lo último fue ${antes.nombre}, que se trabajó hasta el ${fechaDicha(antes.hasta)}.` : ""}`, quePasaSinSembrar, dicePorDar(data, dar, false)].filter(Boolean).join("\n") };
     return { texto: [...[...grupos].map(([k, l]) => renglon(k, l)), quePasaSinSembrar, dicePorDar(data, dar)].filter(Boolean).join("\n") };
   }
@@ -86,7 +85,7 @@ export function loSembrado(frase, { data, hoy }) {
 
 // ─── ¿CUÁNDO SE HIZO? ─────────────────────────────────────────────────────────────────────────────────────────────
 // El trabajo se busca por cómo empieza su nombre («deshierbó» es Deshierbe; «cosechamos», Cosechar); de varias palabras, «sacar la cintilla», las que se digan.
-const NO_DICE = new Set(`cuando que dia dias fecha hace cuanto cual fue fueron la las el los lo un una ultima ultimo ultimas ultimos vez veces se le les nos en de del a al por para con y ya no han ha hemos desde hizo hicieron hicimos hacer hecho trabajo trabajos trabajar trabajamos registrado registro ahi aqui toda todo todas todos rancho parcela parcelas cultivo gente personal oye me puedes decir ${MESES.join(" ")} ano semana mes`.split(" "));
+const NO_DICE = new Set(`cuando que dia dias fecha hace cuanto cual fue fueron la las el los lo un una ciclo ciclos temporada temporadas pasado pasada anterior actual este esta ultima ultimo ultimas ultimos vez veces se le les nos en de del a al por para con y ya no han ha hemos desde hizo hicieron hicimos hacer hecho trabajo trabajos trabajar trabajamos registrado registro ahi aqui toda todo todas todos rancho parcela parcelas cultivo gente personal oye me puedes decir ${MESES.join(" ")} ano semana mes`.split(" "));
 const NO_ES_TRABAJO = /\b(pag|compr|vend|venta|cobr|prest|gast|deb|vence|lluev|llov|lluvia|aguinaldo|vacacion|nacio|vino|vien|lleg|falto|checo|naci|cumple)/, EMPEZAR = /^(empez|empiez|inici|arranc|comenz)/, ACABAR = /^(termin|acab)/;
 const raizDe = (w) => w.replace(/(aron|ieron|eron|amos|imos|aban|ados?|adas?|idos?|idas?|ando|iendo|ar|er|ir|an|en|io|as|es|os|o|a|e)$/, "");
 const dePalabra = (w) => { const r = raizDe(w); return r.length < 3 ? [w] : [r, r.replace(/ie([^aeiou]+)$/, "e$1"), r.replace(/e([^aeiou]+)$/, "ie$1"), r.replace(/o([^aeiou]+)$/, "ue$1"), r.replace(/ue([^aeiou]+)$/, "o$1")]; };
@@ -111,8 +110,8 @@ const hechos = (data, hoy) => loHecho({ actividades: data.actividadesContables |
 
 // Lo hecho en una parcela o de un cultivo. De qué cultivo era cada trabajo lo dicen los ciclos, no lo que la parcela tiene hoy.
 function hechosDe(h, data, hoy) {
-  const deCultivo = new Set(); if (h.cultivos) for (const r of porCiclo(data).renglones) if (r.tipo === "costo" && h.cultivos.includes(r.cultivo)) deCultivo.add(`${r.fecha}|${r.parcelaId || ""}|${r.actividad}`);
-  return hechos(data, hoy).filter(a => (!h.parcela || a.parcelaId === h.parcela.id) && (!h.cultivos || deCultivo.has(`${a.fecha}|${a.parcelaId || ""}|${a.tipo}`)));
+  const deCultivo = new Set(), con = h.cultivos || h.ciclos; if (con) for (const r of porCiclo(data).renglones) if (r.tipo === "costo" && (!h.cultivos || h.cultivos.includes(r.cultivo)) && (!h.ciclos || h.ciclos.some(c => c.clave === r.ciclo?.clave))) deCultivo.add(`${r.fecha}|${r.parcelaId || ""}|${r.actividad}`);
+  return hechos(data, hoy).filter(a => (!h.parcela || a.parcelaId === h.parcela.id) && (!con || deCultivo.has(`${a.fecha}|${a.parcelaId || ""}|${a.tipo}`)));
 }
 // Un trabajo se hace por tandas: la última son los días seguidos (con huecos de hasta una semana). Una fila por lugar, lo más nuevo primero.
 const tanda = (l) => { const d = [...new Set(l.map(a => a.fecha))].sort().reverse(); let i = 0; while (i + 1 < d.length && diasEntre(d[i + 1], d[i]) <= 7) i++; const delDia = l.filter(a => a.fecha === d[0]); return { hasta: d[0], desde: d[i], dias: i + 1, personas: delDia.reduce((s, a) => s + (a.personas || 1), 0), sinHoras: delDia.every(a => a.sinHoras), tipos: juntar([...new Set(l.filter(a => a.fecha >= d[i]).map(a => a.tipo))]) }; };
@@ -124,7 +123,7 @@ function tandas(l, data) {
 export function cuandoSeHizo(frase, { data, hoy }) {
   const x = trabajoDicho(frase, data); if (!x) return null;
   const { h, tipos } = x, w = normalP(frase).split(" "), nombre = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre, l = hechosDe(h, data, hoy).filter(a => tipos.includes(a.tipo));
-  const cuales = tipos.length <= 3 ? juntar(tipos) : `${tipos.slice(0, 2).join(", ")} y otros`, que = x.titulo || cuales, lugar = `${h.cultivos ? ` del ${comoSeDijo(h.cultivos)}` : ""}${h.parcela ? ` en ${h.parcela.nombre}` : ""}${x.titulo ? ` (${cuales})` : ""}`;
+  const cuales = tipos.length <= 3 ? juntar(tipos) : `${tipos.slice(0, 2).join(", ")} y otros`, que = x.titulo || cuales, lugar = `${h.ciclos ? ` de ${h.diceCiclos}` : h.cultivos ? ` del ${comoSeDijo(h.cultivos)}` : ""}${h.parcela ? ` en ${h.parcela.nombre}` : ""}${x.titulo ? ` (${cuales})` : ""}`;
   if (!l.length) { const u = hechos(data, hoy).find(a => tipos.includes(a.tipo)); return { sinDatos: true, texto: `No hay ningún trabajo de ${que} registrado${lugar}.${u ? ` Lo último fue el ${diaDicho(u.fecha, hoy)}, en ${lugarDeActividad(u, nombre)}.` : ""}` }; }
   if (h.parcela || w.some(y => EMPEZAR.test(y) || ACABAR.test(y))) {
     const t = tanda(l), donde = h.parcela ? "" : `, en ${juntar([...new Set(l.filter(a => a.fecha === t.hasta).map(a => lugarDeActividad(a, nombre)))])}`;

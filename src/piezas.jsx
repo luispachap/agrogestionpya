@@ -1440,7 +1440,7 @@ export function ReportarAvanceModal({ siembra, etapa, actual, data, add, session
         </div>
         <div className="card" style={{ background: "rgba(228,178,63,.06)", border: "1px solid rgba(228,178,63,.2)" }}>
           <div className="font-bold">{etapa}</div>
-          <div className="text-sm text-muted mt-1">{nombreSiembra(siembra)}</div>
+          <div className="text-sm text-muted mt-1">{nombreDeSiembra(data, siembra)}</div>
           {camas.usaCamas && <div className="text-xs mt-1" style={{ color: "var(--accent)" }}>Total: {fmtN(camas.camasTotal)} camas · {fmtN(camas.hectareas)} ha</div>}
         </div>
 

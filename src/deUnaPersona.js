@@ -1,19 +1,23 @@
 // LO DE UNA SOLA PERSONA, preguntado al asistente (25 dic): «¿cuánto le toca a Fulano?», «¿qué hizo ayer?», «¿vino?». Es lo que se pregunta el sábado
 // y de una persona sólo sabía lo que se le pagó y lo que debe. No hace cuentas suyas: lo que le toca sale de `semanaDePago`, la de Pagos al personal,
 // y lo que hizo, de `trabajosDe`, lo mismo que ve ella en «Mis días». De quien no hay nada registrado no se dice que faltó: no se sabe. Puro.
-import { fmt, sumarDias, sumarDinero, diaConNombre, diasConNombre, diaDeLaSemana, sueldoVigente, Alza } from "./calculos.js";
-import { normalP, parcelaDicha, periodoDicho, juntar, cuantos } from "./deQueSePregunta.js";
+import { fmt, sumarDias, sumarDinero, diaConNombre, diasConNombre, diaDeLaSemana, sueldoVigente, Alza, fechaDicha } from "./calculos.js";
+import { normalP, parcelaDicha, periodoDicho, juntar, cuantos, MESES } from "./deQueSePregunta.js";
 import { semanaDePago, personalDeLaSemana } from "./semanaDePago.js";
 import { CLASES_AUSENCIA, ausenciasDe } from "./pagos.js";
 import { festivoEn } from "./festivos.js";
 import { trabajosDe, loHecho } from "./porPersona.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
+import { jornadasDe } from "./checador.js";
 
 const LE_TOCA = /\bcuanto (le |se le )(toca|tocan|corresponde|falta)\b|\bcuanto (gano|ha ganado|lleva ganado|va ganando)\b/, SU_SUELDO = /\bsueldo de\b|\bcuanto (gana|cobra)\b/;
 const QUE_HIZO = /\b(que|en que|donde) (hizo|ha hecho|anduvo|anda|estuvo|trabajo|ha trabajado|andaba)\b|\bcuanto (trabajo|ha trabajado)\b|\bcuant[oa]s dias (trabajo|ha trabajado|lleva|vino|falto|ha faltado|ha venido)\b/, SI_VINO = /^(y )?(ya |si )?(?!(quien|quienes|cuant\w+|que|en|cuando|donde|como|a)\b)(\w+ ){0,3}(vino|falto|trabajo|checo|llego)\b/;
-export const deDinero = (n) => LE_TOCA.test(n) || SU_SUELDO.test(n);   // esto sólo a quien ve los pagos
-export const sobreUno = (n) => deDinero(n) || QUE_HIZO.test(n) || SI_VINO.test(n);
+// (25 dic: «¿desde cuándo trabaja Fulano?» contestaba el último día de «Trabajo general», y «¿cuántos días de vacaciones le quedan?», quién estaba de vacaciones.)
+const DESDE_CUANDO = /\bdesde cuando (trabaja|chambea|esta|anda|viene)\b|\bcuando (entro|empezo|comenzo) (a (trabajar|chambear)|al rancho|aqui|con nosotros)\b|\bcuant[oa]s? (anos|tiempo|meses) (tiene|lleva)\b|\bcuanto (tiene|lleva) (\w+ ){0,3}(trabajando|chambeando|aqui|en el rancho|con nosotros)\b|\bantiguedad\b|\bfecha de ingreso\b/, A_QUE_HORA = /\ba que horas? (llego|entro|salio|se fue|checo|empezo|termino)\b/;
+const SUS_VACACIONES = /\bvacaciones\b/, ESTA_DE_VACACIONES = /\b(esta|anda|sigue|salio)\b.*\bvacaciones\b/;
+export const deDinero = (n) => LE_TOCA.test(n) || SU_SUELDO.test(n) || (SUS_VACACIONES.test(n) && !ESTA_DE_VACACIONES.test(n));   // esto sólo a quien ve los pagos
+export const sobreUno = (n) => deDinero(n) || QUE_HIZO.test(n) || SI_VINO.test(n) || DESDE_CUANDO.test(n) || A_QUE_HORA.test(n) || ESTA_DE_VACACIONES.test(n);
 
 // LOS DÍAS DE CADA QUIEN ENTRE DOS FECHAS CUALESQUIERA. `semanaDePago` cuenta una semana de pago, con su raya entera; pedirle un mes dejaba fuera los días de la
 // raya que queda a caballo: el lunes 30 de noviembre, que se pagó el 5 de diciembre, salía «nadie tiene nada registrado». Se cuenta semana por semana y de cada
@@ -43,7 +47,7 @@ export function quienDelPersonal(frase, data = {}) {
 export const nombreDicho = (frase) => /(?:^|\s)(?:a|vino|falt[oó]|trabaj[oó]|hizo|estuvo|anduvo|anda|gan[oó]|gana|ganado|ganando|checó|lleg[oó]|hecho|cobra)\s+((?:don |doña )?\p{Lu}\p{L}+(?: \p{Lu}\p{L}+)?)/u.exec(String(frase || "").replace(/[¿?¡!.,;:«»"']/g, " "))?.[1] || "";
 
 // ¿QUIÉN ESTÁ DE VACACIONES? Hoy, o en las fechas que se digan; si hoy no hay nadie, cuándo fueron las últimas registradas (así se ve si faltó ponerle más días).
-export const pideVacaciones = (n) => /\b(quien(es)?|cuantos|cuantas personas|alguien)\b.*\b(de|sus?|en) vacaciones\b/.test(n);
+export const pideVacaciones = (n) => /\b(quien(es)?|cuant[oa]s( personas)? (estan|andan|hay|salieron|salen)|alguien)\b.*\b(de|sus?|en) vacaciones\b/.test(n);
 export function quienDeVacaciones(frase, { data, hoy }) {
   const dicho = periodoDicho(frase, hoy), p = dicho.deFabrica ? periodoDicho("hoy", hoy) : dicho, gente = new Map([...(data.trabajadores || []), ...(data.encargados || [])].map(x => [x.id, x.nombre]));
   const todas = ausenciasDe(data.eventos || [], { hasta: p.hasta }).filter(e => e.datos?.clase === "vacaciones" && gente.has(e.datos.trabajadorId)), son = todas.filter(e => e.fecha >= p.desde), nombres = (l) => juntar([...new Set(l.map(e => gente.get(e.datos.trabajadorId)))].sort((a, b) => a.localeCompare(b, "es")));
@@ -53,9 +57,40 @@ export function quienDeVacaciones(frase, { data, hoy }) {
   return { texto: [`De vacaciones ${p.dice}:`, ...[...por].map(([id, f]) => [gente.get(id), f]).sort((a, b) => a[0].localeCompare(b[0], "es")).map(([nombre, f]) => `· ${nombre}: ${f.length > 6 ? cuantos(new Set(f).size, "día", "días") : diasConNombre([...new Set(f)].sort())}`)].join("\n") };
 }
 
-export function loDeUnaPersona(frase, { data, hoy, ahora }) {
+// DESDE CUÁNDO TRABAJA AQUÍ: su fecha de ingreso, con lo que lleva.
+function desdeCuando(p, hoy) {
+  const f = p.fechaIngreso; if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f || ""))) return { sinDatos: true, irA: "personal", texto: `De ${p.nombre} falta decir su fecha de ingreso: se pone en su ficha, en Personal.` };
+  const [a, m, d] = f.split("-").map(Number), [ha, hm, hd] = hoy.split("-").map(Number), meses = (ha - a) * 12 + hm - m - (hd < d ? 1 : 0), dias = Math.round((Date.parse(hoy) - Date.parse(f)) / 864e5);
+  const lleva = juntar([meses >= 12 ? cuantos(Math.floor(meses / 12), "año", "años") : "", meses % 12 > 0 ? cuantos(meses % 12, "mes", "meses") : ""].filter(Boolean)) || cuantos(Math.max(0, dias), "día", "días");
+  return { irA: "personal", texto: `${p.nombre} entró el ${diaConNombre(f)} de ${MESES[m - 1]} de ${a}${p.fechaBaja ? ` y dejó de trabajar aquí el ${fechaDicha(p.fechaBaja)}` : dias >= 0 ? `: lleva ${lleva}` : ""}.` };
+}
+// SUS VACACIONES: los días que le tocan, los que ha tomado y los que le quedan, de la cuenta de Pagos al personal. Si está de vacaciones lo puede saber cualquiera que
+// vea el día; su cuenta, sólo quien ve los pagos.
+function susVacaciones(p, n, { data, hoy, veLosPagos }) {
+  const tomadas = [...new Set([...ausenciasDe(data.eventos || [], {}).filter(e => e.datos?.clase === "vacaciones" && e.datos.trabajadorId === p.id).map(e => e.fecha), ...(data.costoRaya?.vacaciones || []).filter(v => v.trabajadorId === p.id).map(v => v.fecha)])].sort(), hasta = tomadas.filter(f => f <= hoy), l = [];
+  if (ESTA_DE_VACACIONES.test(n)) l.push(tomadas.includes(hoy) ? `Sí: hoy ${p.nombre} está de vacaciones.` : `No: hoy ${p.nombre} no tiene vacaciones registradas.${hasta.length ? ` Las últimas, el ${hasta.at(-1).slice(0, 7) === hoy.slice(0, 7) ? diaConNombre(hasta.at(-1)) : fechaDicha(hasta.at(-1))}.` : ""}`);
+  if (!veLosPagos) return { texto: l.join("\n") };
+  const c = (data.prestaciones?.cuentas || []).find(x => x.personaId === p.id)?.dias;
+  if (!c) return { sinDatos: !l.length, irA: "personal", texto: [...l, p.fechaIngreso ? `De ${p.nombre} no se lleva cuenta de vacaciones: falta algún dato de sus prestaciones, en Personal.` : `De ${p.nombre} falta decir su fecha de ingreso: sin ella no se sabe cuántos días de vacaciones le tocan.`].join("\n") };
+  const cuales = !tomadas.length ? "" : tomadas.length <= 6 && tomadas.every(f => f.slice(0, 7) === hoy.slice(0, 7)) ? `: ${diasConNombre(tomadas)}` : `; el último, el ${fechaDicha(tomadas.at(-1))}`;
+  return { irA: "nomina", texto: [...l, `Vacaciones de ${p.nombre}: corre su año ${c.anioEnCurso} de servicio; al cumplirlo (${fechaDicha(c.cumple)}) son ${c.delAnioEnCurso} días.`, c.tomados > 0 ? `· Ha tomado ${cuantos(c.tomados, "día", "días")}${cuales}` : "· No tiene ninguno registrado",
+    c.pendientes == null ? "· No se sabe cuántos traía pendientes de antes: se capturan como saldo inicial de vacaciones, en Pagos al personal." : `· ${c.pendientes === 1 ? "Le queda" : "Le quedan"} ${cuantos(c.pendientes, "día", "días")} por disfrutar`].join("\n") };
+}
+// A QUÉ HORA CHECÓ: sus entradas y salidas de ese día, como quedaron en el checador. Lo que no se checó no se inventa.
+function aQueHora(p, frase, { data, hoy, ahora }) {
+  const dicho = periodoDicho(frase, hoy), en = dicho.deFabrica ? periodoDicho("hoy", hoy) : dicho, hora = (m) => new Date(m.cuando).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" }).replace(/\s/g, " ");
+  const js = jornadasDe(data.eventos || [], { hoy, ahora }).filter(j => j.trabajadorId === p.id && j.fecha >= en.desde && j.fecha <= en.hasta), cuando = en.dice.replace(/^(hoy|ayer|antier), /, "$1, ");
+  if (!js.length) return { sinDatos: true, texto: `De ${p.nombre} no hay ninguna entrada checada ${cuando}.` };
+  const una = (j) => j.tramos.map((t, i) => (t.entrada ? `${i ? "volvió a entrar" : "entró"} a las ${hora(t.entrada)} y ${t.salida ? `salió a las ${hora(t.salida)}` : j.adentro ? "todavía no checa salida" : "no checó salida"}` : `checó salida a las ${hora(t.salida)} sin entrada`)).join("; ");
+  return { texto: js.length === 1 && en.desde === en.hasta ? `${p.nombre}, ${cuando}: ${una(js[0])}.`.replace(/\.\.$/, ".") : [`${p.nombre}, ${cuando}:`, ...js.slice(-7).map(j => `· ${Alza(diaConNombre(j.fecha))}: ${una(j)}`)].join("\n") };
+}
+
+export function loDeUnaPersona(frase, { data, hoy, ahora, veLosPagos = true }) {
   const n = normalP(frase), q = quienDelPersonal(frase, data); if (q.varias) return { texto: `¿De quién: ${q.varias.join(" o ")}? Pregúntalo con su nombre completo.` };
   if (!q.persona) return { sinDatos: true, texto: `En el personal no hay nadie que se llame «${nombreDicho(frase)}».` };
+  if (A_QUE_HORA.test(n)) return aQueHora(q.persona, frase, { data, hoy, ahora });
+  if (SUS_VACACIONES.test(n)) return susVacaciones(q.persona, n, { data, hoy, veLosPagos });
+  if (DESDE_CUANDO.test(n) && !LE_TOCA.test(n) && !QUE_HIZO.test(n)) return desdeCuando(q.persona, hoy);
   if (SU_SUELDO.test(n)) { const v = sueldoVigente(q.persona, hoy); return v.sueldo > 0 ? { irA: "nomina", texto: `${q.persona.nombre} gana ${v.semana ? `${fmt(v.semana)} por semana (${fmt(v.promedio)} al día)` : `${fmt(v.sueldo)} al día`}.` } : { sinDatos: true, texto: `De ${q.persona.nombre} falta decir su sueldo.` }; }
   // Sin decir de cuándo: si vino, hoy; lo demás, esta semana. Una semana se cuenta entera, como se paga.
   const dicho = periodoDicho(frase, hoy), p = dicho.deFabrica ? periodoDicho(SI_VINO.test(n) ? "hoy" : "esta semana", hoy) : dicho, deSemana = /\bsemana\b/.test(p.dice), unDia = p.desde === p.hasta && !deSemana, semana = deSemana || (diaDeLaSemana(p.desde) === 1 && p.hasta <= sumarDias(p.desde, 6) && !unDia), largo = p.hasta > sumarDias(p.desde, 100);
