@@ -1,7 +1,7 @@
 // ¿CÓMO VAMOS? y lo que viene la próxima semana.
 import { perezosa } from "../perezosa.jsx";
 import { PARTES_DE_COMO_VAMOS } from "../menu.js";
-import { fmt, periodoCorto, diasConNombre } from "../calculos";
+import { fmt, periodoCorto, diasConNombre, sumarDinero } from "../calculos";
 import { calcProyeccionSemanal } from "../piezas.jsx";
 import { Ic } from "../icons.jsx";
 
@@ -36,7 +36,7 @@ export function ComoVamos({ data, rol, onClose }) {
 
 // De cada quien: lo que ya está registrado y, de los días que faltan, su sueldo. Y lo que ya se le entregó.
 const dias = (n) => `${n} ${n === 1 ? "día" : "días"}`;
-const comoSale = (r) => [r.dias > 0 && `${dias(r.dias)} ${r.dias === 1 ? "registrado" : "registrados"}: ${fmt(r.registrado)}`, r.porRegistrar.length > 0 && `${r.dias > 0 ? (r.porRegistrar.length === 1 ? "falta " : "faltan ") : ""}${dias(r.porRegistrar.length)} a ${fmt(r.sueldo)}`].filter(Boolean).join(" · ") + (r.sueldoEstimado ? " · sueldo estimado" : "");
+const comoSale = (r) => [r.dias > 0 && `${dias(r.dias)} ${r.dias === 1 ? "registrado" : "registrados"}: ${fmt(sumarDinero(r.registrado, -r.restoDeLaHoja))}`, r.restoDeLaHoja > 0 && `${fmt(r.restoDeLaHoja)} de la raya de Excel, que no dice de qué días`, r.porRegistrar.length > 0 && `${r.dias > 0 ? (r.porRegistrar.length === 1 ? "falta " : "faltan ") : ""}${dias(r.porRegistrar.length)} a ${fmt(r.sueldo)}`].filter(Boolean).join(" · ") + (r.sueldoEstimado ? " · sueldo estimado" : "");
 function GenteDeLaSemana({ personas, titulo, subtotal, icono, total }) {
   if (!personas.length) return null;
   return (
@@ -47,6 +47,7 @@ function GenteDeLaSemana({ personas, titulo, subtotal, icono, total }) {
         <div key={r.id} className="list-item">
           <div className="li-icon"><Ic e={icono} /></div>
           <div className="li-body"><div className="li-title">{r.nombre}</div><div className="li-sub">{comoSale(r)}</div>
+            {r.quizaEnLaHoja && <div className="li-sub">En la raya de Excel viene un pago de {fmt(r.quizaEnLaHoja.ganado)} a “{r.quizaEnLaHoja.nombre}”: falta decir si es la misma persona.</div>}
             {r.pagado > 0 && <div className="li-sub">{r.falta > 0 ? `Ya se le dieron ${fmt(r.pagado)}: faltan ${fmt(r.falta)}` : "Ya se le pagó"}</div>}</div>
           <div className="li-right"><div className="li-val">{fmt(r.total)}</div></div>
         </div>

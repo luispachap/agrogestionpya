@@ -468,6 +468,17 @@ test("un_pago_de_la_raya_sin_dias_escritos_no_cuesta_otra_vez_lo_que_la_app_ya_t
   assert.equal(resultadoDe(armar({ eventos: [liga, lote([pagoRaya(5, 1000)])] }), semana).lineas.find(l => l.clave === "mo").monto, 1000);
 });
 
+// 25 dic: el sábado se paga en la app y además se sube la hoja. A quien tenía OTRO nombre ligado, el dinero le salía dos veces en el flujo.
+test("el_pago_de_la_app_y_el_de_la_hoja_son_el_mismo_dinero_aunque_en_la_hoja_venga_con_un_nombre_sin_ligar", () => {
+  const semana = { desde: "2026-11-09", hasta: "2026-11-15" }, trabajadores = [...BASE.trabajadores, { ...BASE.trabajadores[0], id: "t2", nombre: "Persona Dos" }], liga = (escrito, trabajadorId) => ev("persona_de_raya", "2026-11-20", { nombre: escrito, escrito, trabajadorId });
+  const pago = (id, nombre, monto) => ev("pago_personal", "2026-11-14", { a: { tipo: "trabajador", id, nombre }, ...semana, monto, medio: "efectivo" }), otra = { ...HOJA, hoja: "SEMANA 45", semana: { desde: "2026-11-02", hasta: "2026-11-07" }, fecha: "2026-11-07" };
+  const sale = (renglones, pagos) => { const d = armar({ trabajadores, eventos: [liga("UNO GARCIA", "t1"), liga("DOS PEREZ", "t2"), lote([...renglones, { ...pagoRaya(9, 50, { contraparte: "UNO GARCIA" }), ...otra, llave: "p:o1" }, { ...pagoRaya(10, 60, { contraparte: "DOS PEREZ" }), ...otra, llave: "p:o2" }]), ...pagos] }); medir(d); return flujoDe(d, semana).egresos; };
+  assert.equal(sale([pagoRaya(5, 1000)], [pago("t1", "Persona Uno", 1000)]), 1000, "se llama igual que su ficha: decía $2,000");
+  assert.equal(sale([pagoRaya(5, 1000), pagoRaya(6, 700, { contraparte: "ALGUIEN MAS" })], [pago("t1", "Persona Uno", 1000)]), 1700, "el otro no es él: su dinero sí salió aparte");
+  assert.equal(sale([pagoRaya(6, 700, { contraparte: "ALGUIEN MAS" }), pagoRaya(7, 300, { contraparte: "UNO MAS" })], [pago("t1", "Persona Uno", 700)]), 1000, "uno de los dos puede ser él; los dos, no");
+  assert.equal(sale([pagoRaya(5, 1000, { contraparte: "UNO GARCIA" }), pagoRaya(6, 700, { contraparte: "ALGUIEN MAS" })], [pago("t1", "Persona Uno", 1000)]), 1700, "ya salió con su nombre ligado");
+});
+
 test("una_semana_que_solo_esta_en_la_raya_trae_lo_que_le_toco_a_cada_quien_y_lo_que_ya_registro_la_app_no_se_suma_otra_vez", () => {
   const liga = ev("persona_de_raya", "2026-11-20", { nombre: "PERSONA UNO", escrito: "PERSONA UNO", trabajadorId: "t1" }), semana = { desde: "2026-11-09", hasta: "2026-11-15" }, raya = [liga, lote([diaRaya(5, "2026-11-10", "A16 SF4"), diaRaya(5, "2026-11-11", "A16 SF4"), pagoRaya(5, 1000)])];
   const solo = pagadoConLaRaya(armar({ eventos: raya }), semana), u = solo.por.get("t1"); assert.deepEqual([u.toco, u.trabajos.map(x => [x.fecha, x.monto]), [...solo.fechas].sort()], [1000, [["2026-11-10", 500], ["2026-11-11", 500]], ["2026-11-10", "2026-11-11"]]);

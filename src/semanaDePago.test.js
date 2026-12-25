@@ -17,7 +17,7 @@ const trabajo = (id, dias) => dias.map(f => ({ id: `${id}-${f}`, fecha: f, parce
 const pago = (id, monto, mas = {}) => ev("pago_personal", "2026-11-21", { a: { tipo: "trabajador", id, nombre: id }, ...SEM, monto, medio: "efectivo", ...mas });
 const falta = (id, fecha) => registrarAusencia({ trabajadorId: id, desde: fecha, clase: "falta", quien: ADM, cuando: `${fecha}T18:00:00Z`, capturado: `${fecha}T18:00:00Z`, azar: (++k) / 1e6 }).eventos;
 const armar = ({ actividades = [], eventos = [], ...mas } = {}) => normalizeData(structuredClone({ parcelas: [{ id: "p1", nombre: "El 53" }], trabajadores: GENTE, actividades, eventos, ...mas }));
-const deMas = (r) => S(r.personas.map(p => Math.max(0, p.pagado + p.descuentos - p.registrado))), S = (l) => sumarDinero(l);
+const deMas = (r) => S(r.personas.map(p => Math.max(0, sumarDinero(p.pagado, p.descuentos, -p.total)))), S = (l) => sumarDinero(l);
 // Siempre: lo que cuesta la semana es lo pagado, más lo que no se entrega, más lo que falta (menos lo que se le haya dado de más a alguien).
 const el = (d, hoy) => { const r = loQueFaltaDeLaSemana(d, { ...SEM, hoy, ahora: `${hoy}T23:00:00Z` }); assert.equal(sumarDinero(r.pagado, r.descuentos, r.falta, -deMas(r)), r.total, "la semana cuadra"); return r; };
 
@@ -47,6 +47,8 @@ test("un_dia_que_nadie_ha_registrado_se_cuenta_para_todos_aunque_ya_se_haya_paga
   const actividades = [...trabajo("t1", DIAS.slice(0, 5)), ...trabajo("t2", DIAS.slice(0, 5))];
   const r = el(armar({ actividades, eventos: [pago("t1", 2500), pago("t2", 2000)] }), "2026-11-21"); assert.deepEqual([r.falta, r.estimado], [500 + 400 + 300, true], "falta capturar el sábado");
   const l = loQueHayQuePagar({ raya: r })[0]; assert.deepEqual([l.concepto, l.monto, l.estimado], ["Raya de la semana (por registrar: sábado 21)", "1200", true], "con todos pagados, decir por qué falta");
+  // A quien ya se le pagó la semana completa, aunque falte registrar el sábado, no se le vuelve a pedir ese día.
+  assert.deepEqual(el(armar({ actividades, eventos: [pago("t1", 3000), pago("t2", 2000)] }), "2026-11-21").personas.map(p => p.falta), [0, 400, 300]);
   // Cerrado el cálculo de la semana ya no se le agregan días: sólo se pide lo que quedó pendiente.
   const cierre = ev("cierre_semana", "2026-11-21", { ...SEM, motivo: "", renglones: [], total: 4500, totalNeto: 4500 }), con = el(armar({ actividades, eventos: [pago("t1", 2300), pago("t2", 2000), cierre] }), "2026-11-21"); assert.deepEqual([con.falta, con.estimado], [200, false]);
 });
@@ -69,8 +71,19 @@ test("la_semana_que_se_pago_con_la_raya_de_excel_no_se_vuelve_a_pedir_ni_a_quien
   assert.deepEqual([r.pagado, r.enLaRaya, r.descuentos, r.falta], [4500, 5000, 500, 0], "a la persona dos se le pagó con un nombre que nadie ha ligado");
   // Pagada con la hoja, los días que la app no tiene ya no se piden para pagar (faltaba registrar el jueves y el viernes): la hoja pagó la semana completa.
   const aMedias = el(armar({ actividades: [...trabajo("t1", DIAS.slice(0, 3)), ...trabajo("t2", DIAS.slice(0, 3))], eventos: raya(pagoRaya(5, "PERSONA UNO", 3000), pagoRaya(6, "PERSONA SIN LIGAR", 2400, { abono: 400 })) }), hoy); assert.deepEqual([aMedias.total, aMedias.pagado, aMedias.descuentos, aMedias.falta, aMedias.estimado], [5400, 5000, 400, 0, false]);
+  // Se pagó en la app y además se subió la hoja: el dinero es uno, y los días que sólo trae la hoja también le tocaban (decía «se le dieron $1,500 de más»).
+  const enLosDos = armar({ actividades: trabajo("t1", DIAS.slice(0, 3)), eventos: [...raya(pagoRaya(5, "PERSONA UNO", 3000)), pago("t1", 3000)] }), c1 = semanaDePago(enLosDos, { ...SEM, hoy, ahora: `${hoy}T23:00:00Z` }).de({ ...enLosDos.trabajadores[0], _tipo: "planta" });
+  assert.deepEqual([c1.mo, c1.saldo.entregado, c1.saldo.pendiente], [3000, 3000, 0]);
+  // Lo que la hoja paga sin decir de qué días no es un día trabajado: se dice aparte («3 días trabajados», no 4), y esos días siguen sin registrarse.
+  assert.deepEqual([c1.dias, c1.restoDeLaHoja, el(enLosDos, hoy).personas.find(p => p.id === "t1").restoDeLaHoja], [3, 1500, 1500]);
+  assert.ok(semanaDePago(armar({ eventos: raya(pagoRaya(5, "PERSONA UNO", 3000)), actividades: trabajo("t1", DIAS.slice(0, 5)) }), { ...SEM, hoy, ahora: `${hoy}T23:00:00Z` }).nadie.has(DIAS[5]), "el sábado sigue sin registrarse");
+  // A quien en la hoja viene con el nombre de su ficha y nadie lo ha ligado, se le dice: no se le propone pagarle otra vez.
+  const sinLigar = armar({ actividades: trabajo("t2", DIAS), eventos: raya(pagoRaya(6, "PERSONA DOS", 2400)) }), c2 = semanaDePago(sinLigar, { ...SEM, hoy, ahora: `${hoy}T23:00:00Z` }).de({ ...sinLigar.trabajadores[1], _tipo: "planta" }); assert.deepEqual([c2.quizaEnLaHoja, c1.quizaEnLaHoja], [{ nombre: "PERSONA DOS", ganado: 2400 }, null]);
+  { const r = el(sinLigar, hoy), dos = r.personas.find(p => p.id === "t2"); assert.deepEqual([r.falta, dos.falta, dos.quizaEnLaHoja.ganado], [0, 0, 2400]); }
+  // Y el abono que nada más quedó escrito en la hoja tampoco se le entregó.
+  const conAbono = armar({ actividades: trabajo("t1", DIAS.slice(0, 3)), eventos: [...raya(pagoRaya(5, "PERSONA UNO", 3000, { abono: 500 })), pago("t1", 2500)] }); assert.deepEqual([el(conAbono, hoy).personas.find(p => p.id === "t1").falta, el(conAbono, hoy).descuentos], [0, 500]);
   // Si además se registró su pago en la app, es el mismo dinero; y lo que se pagó otra semana no cuenta para ésta.
-  const doble = el(armar({ actividades, eventos: [...raya(pagoRaya(5, "PERSONA UNO", 3000)), pago("t1", 3000), pago("t2", 9999, { desde: "2026-11-09", hasta: "2026-11-15" })] }), hoy); assert.deepEqual([doble.pagado, doble.personas.find(p => p.id === "t1").falta, doble.personas.find(p => p.id === "t2").falta], [3000, 0, 2400]);
+  const doble = el(armar({ actividades, eventos: [...raya(pagoRaya(5, "PERSONA UNO", 3000)), pago("t1", 3000), pago("t2", 9999, { desde: "2026-11-09", hasta: "2026-11-15" })] }), hoy); assert.deepEqual([doble.pagado, doble.personas.find(p => p.id === "t1").falta, doble.personas.find(p => p.id === "t2").falta], [3000, 0, 2000]);
 });
 
 test("lo_de_las_cuadrillas_va_aparte_y_no_le_quita_nada_a_lo_que_falta_del_personal", () => {

@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 287 defectos encontrados, 287 corregidos, 28 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 288 defectos encontrados, 288 corregidos, 29 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>287</b><span>defectos encontrados al usarlos: 287 corregidos y vueltos a probar (28 sin publicar), 0 abiertos</span></div>
+      <div><b>288</b><span>defectos encontrados al usarlos: 288 corregidos y vueltos a probar (29 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -479,6 +479,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">285</td><td>Finanzas</td><td>Ya con todos pagados, ¿Alcanza?, el inicio de Finanzas, ¿Cómo vamos? y el asistente seguían pidiendo dinero para la raya: el sueldo de quien no vino y lo abonado a préstamos. Y no contaban las cuadrillas registradas ni un finiquito, un bono o un préstamo autorizado por entregar<div class="nota">Una sola cuenta de la semana de pago (src/semanaDePago.js), la misma de Pagos al personal.</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">286</td><td>De la raya al costo</td><td>El pago de una persona que en la raya venía sin sus días escritos costaba completo aunque la app ya trajera sus días de esa semana: contaba dos veces. Y los días de quien viene en la hoja con un nombre sin ligar, también<div class="nota">Sólo cuenta lo que pase de lo registrado. Se ensayó subir la hoja de una semana ya registrada en la app: lo que costó es lo que se pagó, al centavo.</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">287</td><td>Inicio</td><td>Un festivo de ley que nadie registró perdía su tarjeta a los ocho días y salía entre los días que a alguien se le olvidaron; y el inicio de Dirección y el asistente decían «no se sabe si vinieron» en Navidad<div class="nota">La tarjeta sigue toda la semana siguiente, y de quien no tiene registro se dice que es festivo.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">288</td><td>Pagos al personal</td><td>Si una semana se pagaba en la app y además se subía la hoja de Excel, a quien ahí viene con un nombre sin ligar el dinero le salía dos veces en el flujo, y a los demás les salía que se les había dado de más<div class="nota">Es el mismo dinero: cuenta una vez. Se ensayó con la hoja y los pagos de una semana completa.</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 

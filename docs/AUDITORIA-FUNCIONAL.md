@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (287: 287 corregidos, 28 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (288: 288 corregidos, 29 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -396,6 +396,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 285 | Finanzas | Ya con todos pagados, ¿Alcanza?, el inicio de Finanzas, ¿Cómo vamos? y el asistente seguían pidiendo dinero para la raya: el sueldo de quien no vino y lo abonado a préstamos. Y no contaban las cuadrillas registradas ni un finiquito, un bono o un préstamo autorizado por entregar | P1 | Corregido **sin publicar**: Una sola cuenta de la semana de pago (src/semanaDePago.js), la misma de Pagos al personal. |
 | 286 | De la raya al costo | El pago de una persona que en la raya venía sin sus días escritos costaba completo aunque la app ya trajera sus días de esa semana: contaba dos veces. Y los días de quien viene en la hoja con un nombre sin ligar, también | P1 | Corregido **sin publicar**: Sólo cuenta lo que pase de lo registrado. Se ensayó subir la hoja de una semana ya registrada en la app: lo que costó es lo que se pagó, al centavo. |
 | 287 | Inicio | Un festivo de ley que nadie registró perdía su tarjeta a los ocho días y salía entre los días que a alguien se le olvidaron; y el inicio de Dirección y el asistente decían «no se sabe si vinieron» en Navidad | P2 | Corregido **sin publicar**: La tarjeta sigue toda la semana siguiente, y de quien no tiene registro se dice que es festivo. |
+| 288 | Pagos al personal | Si una semana se pagaba en la app y además se subía la hoja de Excel, a quien ahí viene con un nombre sin ligar el dinero le salía dos veces en el flujo, y a los demás les salía que se les había dado de más | P1 | Corregido **sin publicar**: Es el mismo dinero: cuenta una vez. Se ensayó con la hoja y los pagos de una semana completa. |
 
 ## Lo que no se pudo ejecutar y por qué
 

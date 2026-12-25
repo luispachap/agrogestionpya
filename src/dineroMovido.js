@@ -31,6 +31,7 @@ import { MEDIO_DESCUENTO } from "./prestaciones.js";
 import { recibioDinero, fiadosConDeuda } from "./deudas.js";
 import { idsDeSalida, salidasDe } from "./salidas.js";
 import { nombreEnLaRaya, nombresDeFichas } from "./porPersona.js";
+import { llaveDeNombre } from "./costoRaya.js";
 
 const n = (x) => Number(x) || 0;
 const cerca = (a, b, dias) => !!a && !!b && Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) <= dias * 864e5;
@@ -142,13 +143,21 @@ export const GRUPOS_DE_DINERO = { nomina: "Nómina y pagos al personal", gastos:
 export const NOMBRE_DE_FLUJO = Object.fromEntries(Object.entries(CLASES_DE_DINERO).map(([k, v]) => [k, v.nombre]));
 
 // ¿Esa entrega de la raya ya está pagada en la app? Persona por persona y semana por semana. A quien nadie ha dicho quién
-// es, y a una cuadrilla, no se le puede buscar: si esa semana la app le pagó a alguien que tampoco es de la raya (o a una
-// cuadrilla), no se cuenta aquí —podría ser el mismo pago— y se dice.
+// es, y a una cuadrilla, no se le puede buscar: si esa semana la app le pagó a alguien que no sale en esa hoja con un nombre ya ligado (o a
+// una cuadrilla), no se cuenta aquí —podría ser el mismo pago— y se dice. Una persona sale en las rayas con varios nombres: que tenga OTRO
+// ligado no quiere decir que no sea él (25 dic: así el mismo pago salía dos veces). Primero por el nombre de su ficha; si no, uno por uno.
 export function entregasDeLaRaya(entregas = [], eventos = []) {
   const v = vigentes(eventos), pagos = v.filter(e => e.tipo === "pago_personal" && !e.datos?.ademas), prestamos = v.filter(e => e.tipo === "prestamo_entrega"), prest = v.filter(e => e.tipo === "pago_prestacion" && e.datos?.concepto === "aguinaldo");
   if (!pagos.length && !prestamos.length && !prest.length) return { cuentan: [...entregas], noContado: [] };
-  const deLaRaya = new Set(entregas.map(e => e.trabajadorId).filter(Boolean)), cuentan = [], noContado = [];
+  const cuentan = [], noContado = [], porHoja = new Map();
   const seCruzan = (p, s) => { const d = p.datos.desde || p.fecha, h = p.datos.hasta || p.fecha; return d <= s.hasta && h >= s.desde; };
+  const sueltosDe = (e, s) => {
+    const k = `${e.documento}|${e.hoja}`; if (porHoja.has(k)) return porHoja.get(k);
+    const suyas = entregas.filter(x => x.clase === "nomina" && `${x.documento}|${x.hoja}` === k), conNombre = new Set(suyas.map(x => x.trabajadorId).filter(Boolean)), quedan = new Map(), seLlama = new Map();
+    for (const p of pagos) if (seCruzan(p, s) && p.datos.a?.tipo !== "cuadrilla" && !conNombre.has(p.datos.a?.id)) quedan.set(p.datos.a?.id, p.datos.a?.nombre || "");
+    for (const x of suyas) if (!x.trabajadorId && !x.cuadrilla) { const de = [...quedan].find(([, n]) => n && llaveDeNombre(n) === llaveDeNombre(x.nombre)); if (de) { seLlama.set(x.id, de[1]); quedan.delete(de[0]); } }
+    const r = { seLlama, quedan }; porHoja.set(k, r); return r;
+  };
   for (const e of entregas) {
     const s = e.semana?.desde ? e.semana : { desde: e.fecha, hasta: e.fecha }; let porque = "";
     if (e.clase === "prestamo") { if (e.trabajadorId && prestamos.some(p => p.datos.trabajadorId === e.trabajadorId && cerca(p.fecha, e.fecha, 7))) porque = "Ese préstamo ya está entregado en Préstamos."; }
@@ -160,7 +169,9 @@ export function entregasDeLaRaya(entregas = [], eventos = []) {
       const esa = pagos.filter(p => seCruzan(p, s));
       if (e.cuadrilla) { if (esa.some(p => p.datos.a?.tipo === "cuadrilla")) porque = "Esa semana la app ya trae el pago de una cuadrilla."; }
       else if (e.trabajadorId) { if (esa.some(p => p.datos.a?.id === e.trabajadorId)) porque = "Esa semana de esa persona ya está pagada en Pagos al personal."; }
-      else if (esa.some(p => p.datos.a?.tipo !== "cuadrilla" && !deLaRaya.has(p.datos.a?.id))) porque = "Esa semana la app ya le pagó a alguien que no está ligado a un nombre de la raya: di quién es esta persona para saber si es el mismo pago.";
+      else if (esa.length) { const { seLlama, quedan } = sueltosDe(e, s);
+        if (seLlama.has(e.id)) porque = `Esa semana la app ya trae el pago de «${seLlama.get(e.id)}», que se llama igual: di quién es esta persona para estar seguros.`;
+        else if (quedan.size) { quedan.delete(quedan.keys().next().value); porque = "Esa semana la app ya le pagó a alguien que no está ligado a un nombre de la raya: di quién es esta persona para saber si es el mismo pago."; } }
     }
     if (porque) noContado.push({ ...e, porque }); else cuentan.push(e);
   }
@@ -171,24 +182,28 @@ export function entregasDeLaRaya(entregas = [], eventos = []) {
 //   total      lo ganado que se pagó (con lo que abonó a su préstamo, que no se le entregó pero ya se le tomó en cuenta)
 //   por        de quien se sabe quién es: identificador → { ganado, abono, pagos, toco, trabajos }; `pagos` con la forma de un pago de la app
 //              (saldoDe). `toco`: lo de los días que SÓLO están en la raya, uno por uno en `trabajos` (los que ya registró la app los trae ella)
+//   pagadosEnLaApp   de quien esa semana ya tiene su pago en la app: sólo `toco` y `trabajos` (los días que nada más trae la hoja) y `abono`
 //   fechas     los días que la raya trae: ésos no están sin registrar
-//   sinDecir   de quien nadie ha dicho quién es (`abonoSinDecir`: lo que de eso abonó)      cuadrillas   lo de las cuadrillas      personas, documentos   para decirlo
+//   sinDecir   de quien nadie ha dicho quién es (`abonoSinDecir`: lo que de eso abonó; `sinLigar`: cómo se llaman ahí y cuánto)      cuadrillas   lo de las cuadrillas      personas, documentos   para decirlo
 // Una raya a caballo entre dos semanas es de la semana donde cae su día de en medio: de una sola.
 export function pagadoConLaRaya(data, { desde, hasta }) {
-  const por = new Map(), documentos = new Set(), fechas = new Set(), deQuien = new Map(); let total = 0, sinDecir = 0, abonoSinDecir = 0, cuadrillas = 0, personas = 0; const dispersadoSinDecir = [];
+  const por = new Map(), pagadosEnLaApp = new Map(), documentos = new Set(), fechas = new Set(), deQuien = new Map(); let total = 0, sinDecir = 0, abonoSinDecir = 0, cuadrillas = 0, personas = 0; const dispersadoSinDecir = [], sinLigar = [];
   const deEn = (x) => { const d = x.semana?.desde || x.fecha, h = x.semana?.hasta || x.fecha; if (!d || !h) return false; const m = sumarDias(d, Math.floor((Date.parse(h) - Date.parse(d)) / 1728e5)); return desde <= m && m <= hasta; };
   const suyas = (data.costoRaya?.entregas || []).filter(x => x.clase === "nomina" && deEn(x));
-  for (const e of suyas.length ? entregasDeLaRaya(suyas, data.eventos || []).cuentan : []) {
+  const { cuentan, noContado } = suyas.length ? entregasDeLaRaya(suyas, data.eventos || []) : { cuentan: [], noContado: [] }, renglon = (e) => `${e.documento}|${e.hoja}|${e.renglon}`;
+  for (const e of cuentan) {
     const ganado = sumarDinero(e.efectivo, e.transferencia); if (!(ganado > 0)) continue;
     total = sumarDinero(total, ganado); if (e.documento) documentos.add(e.documento);
     if (e.cuadrilla) { cuadrillas = sumarDinero(cuadrillas, ganado); continue; }
-    personas++; if (!e.trabajadorId) { sinDecir = sumarDinero(sinDecir, ganado); abonoSinDecir = sumarDinero(abonoSinDecir, Math.min(ganado, e.abono || 0)); if (e.transferencia > 0) dispersadoSinDecir.push({ nombre: e.nombre, transferencia: e.transferencia }); continue; }
+    personas++; if (!e.trabajadorId) { sinDecir = sumarDinero(sinDecir, ganado); abonoSinDecir = sumarDinero(abonoSinDecir, Math.min(ganado, e.abono || 0)); sinLigar.push({ nombre: e.nombre, ganado }); if (e.transferencia > 0) dispersadoSinDecir.push({ nombre: e.nombre, transferencia: e.transferencia }); continue; }
     const u = por.get(e.trabajadorId) || { ganado: 0, abono: 0, pagos: [], toco: 0, trabajos: [] }, pago = (medio, monto) => { if (monto > 0) u.pagos.push({ id: `${e.id}:${medio}`, fecha: e.fecha, deRaya: true, datos: { monto, medio, documento: e.documento } }); };
-    u.ganado = sumarDinero(u.ganado, ganado); u.abono = sumarDinero(u.abono, e.abono); pago("efectivo", Math.max(0, sumarDinero(e.efectivo, -e.abono))); pago("transferencia", e.transferencia); por.set(e.trabajadorId, u); deQuien.set(`${e.documento}|${e.hoja}|${e.renglon}`, u);
+    u.ganado = sumarDinero(u.ganado, ganado); u.abono = sumarDinero(u.abono, e.abono); pago("efectivo", Math.max(0, sumarDinero(e.efectivo, -e.abono))); pago("transferencia", e.transferencia); por.set(e.trabajadorId, u); deQuien.set(renglon(e), u);
   }
-  if (total > 0) for (const a of data.costoRaya.actividades || []) { const r = a._deRaya; if (!r || !deEn({ semana: r.semana, fecha: a.fecha })) continue; fechas.add(a.fecha);
-    const u = deQuien.get(`${r.documento}|${r.hoja}|${r.renglon}`); if (u) { u.toco = sumarDinero(u.toco, a.costoMO); u.trabajos.push({ fecha: a.fecha, que: a.tipo, monto: a.costoMO }); } }
-  return { total, por, sinDecir, abonoSinDecir, dispersadoSinDecir, cuadrillas, personas, fechas, documentos: [...documentos] };
+  // A quien esa semana se le pagó en la app, de la hoja sólo se toman los días que la app no tiene: el dinero ya está allá.
+  for (const e of noContado) if (e.trabajadorId && !por.has(e.trabajadorId)) { const u = pagadosEnLaApp.get(e.trabajadorId) || { toco: 0, trabajos: [], abono: 0 }; u.abono = sumarDinero(u.abono, e.abono || 0); pagadosEnLaApp.set(e.trabajadorId, u); deQuien.set(renglon(e), u); }
+  if (suyas.length) for (const a of data.costoRaya.actividades || []) { const r = a._deRaya; if (!r || !deEn({ semana: r.semana, fecha: a.fecha })) continue; if (!r.sinDias) fechas.add(a.fecha);
+    const u = deQuien.get(renglon(r)); if (u) { u.toco = sumarDinero(u.toco, a.costoMO); u.trabajos.push({ fecha: a.fecha, que: a.tipo, monto: a.costoMO, ...(r.sinDias ? { sinDias: true } : {}) }); } }
+  return { total, por, pagadosEnLaApp, sinDecir, sinLigar, abonoSinDecir, dispersadoSinDecir, cuadrillas, personas, fechas, documentos: [...documentos] };
 }
 
 // Cómo se le pagó a cada quien esa semana, en la app o con la raya de Excel, para proponer la transferencia de la siguiente en «Pagar a todos»

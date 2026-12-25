@@ -3429,6 +3429,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "La tarjeta sigue toda la semana siguiente, y de quien no tiene registro se dice que es festivo."
+  },
+  {
+   "n": 288,
+   "modulo": "Pagos al personal",
+   "que": "Si una semana se pagaba en la app y además se subía la hoja de Excel, a quien ahí viene con un nombre sin ligar el dinero le salía dos veces en el flujo, y a los demás les salía que se les había dado de más",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es el mismo dinero: cuenta una vez. Se ensayó con la hoja y los pagos de una semana completa."
   }
  ],
  "no_se_pudo": [

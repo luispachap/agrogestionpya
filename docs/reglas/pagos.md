@@ -257,6 +257,9 @@ asistente le restaban lo pagado al sueldo completo de todos, y ya con todos paga
   pagos). De quien se sabe quién es, sólo cuenta lo que pase de lo registrado. Quien viene con un nombre sin ligar puede ser cualquiera de los que la app
   trae esa semana y no salen en esa hoja: si uno se llama igual en su ficha se toma por él para no contar doble, y si no, se quita a lo más lo de los que
   podrían ser. Siempre se dice y se pide decir quién es; aquí no se liga a nadie.
+- **Si se pagó en la app y además se subió la hoja, el dinero es uno** (`entregasDeLaRaya`), también cuando en la hoja viene con un nombre sin ligar; los días y
+  el abono que sólo trae la hoja sí cuentan (`pagadosEnLaApp`). Lo que la hoja paga sin decir de qué días no es un día trabajado: se dice aparte. A quien en
+  la hoja viene con el nombre de su ficha y nadie lo ha ligado (`quizaEnLaHoja`) se le avisa en su renglón y no sale en «Pagar a todos».
 - **Pagada con la hoja, la semana ya no pide días por registrar para pagarse** (la hoja paga la semana completa). `loQueFaltaDeLaSemana` siempre cuadra:
   total = pagado + lo que no se entrega + lo que falta, menos lo que se haya dado de más.
 
