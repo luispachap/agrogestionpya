@@ -150,6 +150,13 @@ import { recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocum
 import { cancelarEvento } from "./eventos.js";
 const Q = { id: "u1", nombre: "Luis", rol: "admin" }; let nn = 0; const az = () => (++nn) / 1e6; const en = (d) => ({ quien: Q, cuando: `${d}T12:00:00-06:00`, fecha: d, azar: az() });
 
+// Lo que se leyó antes del 25 dic dejó su resumen escrito con paréntesis en el hecho guardado: no se reescribe, se dice bien al leerlo.
+test("lo_que_dijo_una_lectura_de_antes_tambien_concuerda_con_su_numero", () => {
+  const r = recibirDocumento({ huella: "b".repeat(64), nombre: "vieja.jpg", formato: "excel", bytes: 10, eventos: [], ...en("2026-11-30") }), doc = bandejaDe([r.evento])[0];
+  const l = anotarLectura({ doc, resultado: { estado: "propuesto", clase: "raya", resumen: "Raya · 18 renglón(es) al histórico · 1 gasto(s) por confirmar", excepciones: ["Hay 4 clave(s) por decir", "Son 2 semana(s) de raya"], propuestas: [] }, ...en("2026-11-30") });
+  const d = bandejaDe([r.evento, l])[0]; assert.equal(d.resumen, "Raya · 18 renglones al histórico · 1 gasto por confirmar"); assert.deepEqual(d.excepciones, ["Hay 4 claves por decir", "Son 2 semanas de raya"]);
+});
+
 test("la_bandeja_se_calcula_de_lo_que_le_paso_a_cada_documento_y_el_mismo_archivo_no_se_recibe_dos_veces", () => {
   const r = recibirDocumento({ huella: "a".repeat(64), nombre: "gastos 2025.xlsx", ruta: "historico/2025", formato: "excel", bytes: 1200, lote: "L1", eventos: [], ...en("2026-11-30") });
   assert.ok(r.ok); let evs = [r.evento];

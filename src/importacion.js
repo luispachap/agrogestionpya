@@ -855,7 +855,7 @@ export function bandejaDe(eventos = []) {
     // Uno ya metido no se reabre: si hoy se le lee algo que antes no (los pagos de un comprobante de pago), sólo toma eso.
     if (e.tipo === T_DOC.leido && d.estado === "incorporado") { if (e.datos.cfdi) d.cfdi = e.datos.cfdi; }
     // Una lectura nueva DESPUÉS de descartarlo lo vuelve a abrir (alguien quiso leerlo otra vez); la de antes no.
-    else if (e.tipo === T_DOC.leido) Object.assign(d, { estado: e.datos.estado, clase: e.datos.clase || d.clase, periodo: e.datos.periodo || null, resumen: e.datos.resumen || "", excepciones: e.datos.excepciones || [], uuid: e.datos.uuid || d.uuid || null,
+    else if (e.tipo === T_DOC.leido) Object.assign(d, { estado: e.datos.estado, clase: e.datos.clase || d.clase, periodo: e.datos.periodo || null, resumen: enPlural(e.datos.resumen || ""), excepciones: (e.datos.excepciones || []).map(x => enPlural(x)), uuid: e.datos.uuid || d.uuid || null,
       n: e.datos.n || {}, duplicados: e.datos.duplicados || 0, sinLeer: e.datos.sinLeer || 0, total: e.datos.total || 0, intentos: e.datos.intento || d.intentos + 1, error: e.datos.error || "", duplicadoDe: e.datos.duplicadoDe || null, relacionadoCon: e.datos.relacionadoCon || null, leido: e.cuando,
       hojasSinReconocer: e.datos.hojasSinReconocer || 0, sinEntender: !!e.datos.sinEntender, ia: e.datos.ia || d.ia || null, cfdi: e.datos.cfdi || d.cfdi || null, iaMicrousd: (d.iaMicrousd || 0) + (Number(e.datos.ia?.microusd) || 0) });
     else if (e.tipo === T_DOC.incorporado) { const cuenta = { ...(d.cuenta || {}) }; for (const [k, n] of Object.entries(e.datos.cuenta || {})) cuenta[k] = (cuenta[k] || 0) + n;   // (puede traer dos: el segundo, lo que se le leyó después)
