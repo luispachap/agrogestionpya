@@ -545,7 +545,7 @@ C.lluvia = {
 };
 // Lo de una persona (deUnaPersona.js). Va al último: sólo se escoge si nadie más la entiende, o si se nombra a alguien del personal (`contestar`).
 C.persona = {
-  nombre: "Lo que le toca a una persona, qué hizo y si vino", pantallas: ["nomina", "mano-obra", "eldia", "operacion"], irA: "mano-obra", ejemplo: "¿Cuánto le toca a Fulano esta semana?",
+  nombre: "Lo que le toca a una persona, qué hizo y si vino", pantallas: ["nomina", "mano-obra", "eldia", "operacion"], irA: "mano-obra", ejemplo: "¿Qué hizo Fulano esta semana?",
   entiende: sobreUno,
   responde: ({ frase, data, hoy, ahora }) => loDeUnaPersona(frase, { data, hoy, ahora }),
 };

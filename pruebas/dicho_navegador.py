@@ -214,6 +214,22 @@ with sync_playwright() as p:
     bur, t = decir(y, "Hoy terminamos tres reguladores de deshierbe en San Felipe 4 con cinco personas.")
     caso("un registro dicho sigue entrando como registro, no como pregunta", guardar(bur).count() == 1 and "3 reguladores" in t, plano(t)[-300:])
     caso("nada tronó con las preguntas (encargado)", not y.errs and not g["trono"](y), y.errs[:2])
+    # ── LO DE UNA SOLA PERSONA (25 dic): lo que hizo, si vino y lo que le toca; el dinero, sólo a quien ve los pagos ──
+    g["SEMILLA"]["trabajadores"] = g["SEMILLA"]["trabajadores"] + [{"id": "t-beltran", "nombre": "BELTRÁN INVENTADO", "categoria": "jornalero", "sueldo_dia": 400, "activo": True}]
+    g["SEMILLA"]["actividades"] = [{"id": "ac1763900000000ab12cd5", "fecha": "2026-11-23", "parcelaId": "sf4", "tipo": "Riego", "registradoPor": {"tipo": "trabajador", "id": "t-beltran", "nombre": "BELTRÁN INVENTADO"}, "costoMO": 400, "costoInsumos": 0, "costoMaq": 0, "costoTotal": 400, "estado": "aprobado"}]
+    x = abrir(b, "7391", "2026-11-23T18:30:00-06:00"); decir(x, "¿Qué hizo Beltrán esta semana?"); r = resp(x)
+    caso("de una persona dice sus días y en qué trabajó, con su lugar", "BELTRÁN INVENTADO, esta semana" in r and "1 día de trabajo" in r and "Riego en San Felipe 4: lunes 23" in r, plano(r))
+    decir(x, "¿Cuánto le toca a Beltrán?"); r = resp(x); bt = x.locator(".msj-burbuja.asistente").last.get_by_role("button", name="Verlo en Pagos al personal")
+    caso("a la administración le dice lo que le toca, lo mismo que Pagos al personal, con el botón para ir", "le tocan $400 por 1 día" in r and "Le faltan por recibir $400" in r and bt.count() == 1, plano(r))
+    if bt.count(): bt.first.click(); x.wait_for_timeout(1200)
+    caso("y en Pagos al personal sale esa misma cifra de esa persona", "BELTRÁN INVENTADO" in x.locator("body").inner_text() and "$400" in x.locator("body").inner_text() and not g["trono"](x), plano(x.locator("body").inner_text()[:600]))
+    y = abrir(b, "5501", "2026-11-23T18:35:00-06:00"); decir(y, "¿Cuánto le toca a Beltrán?"); r = resp(y)
+    caso("al encargado no se le dice lo que le toca a otro", "no lo puedo contestar con tu perfil" in r and "$" not in r, plano(r))
+    decir(y, "¿Vino Beltrán hoy?"); r = resp(y)
+    caso("pero sí si vino y en qué trabajó, sin dinero", "Sí: hoy, BELTRÁN INVENTADO trabajó en Riego (San Felipe 4)" in r and "$" not in r, plano(r))
+    decir(y, "¿Vino Fulano hoy?"); r = resp(y)
+    caso("de quien no está en el personal, lo dice", "no hay nadie que se llame «Fulano»" in r, plano(r))
+    caso("nada tronó preguntando por una persona", not x.errs and not y.errs, (x.errs + y.errs)[:2])
     # ── LA FACTURA EN LA CONVERSACIÓN (9 dic): el XML se abre en el aparato, sin IA, y sale la propuesta del gasto ──
     import tempfile as _tf, pathlib as _pl2
     D = _pl2.Path(_tf.mkdtemp())
