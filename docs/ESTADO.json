@@ -3294,6 +3294,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Se junta por cultivo con el mismo nombre que su ciclo; cuál de la familia es («Chile mirasol») se dice en su renglón."
+  },
+  {
+   "n": 273,
+   "modulo": "Semana",
+   "que": "En ¿Cómo vamos? → Semana el sueldo por día salía unos centavos abajo del que dice la ficha: enseñaba la parte del sábado, que se lleva los centavos que sobran de partir la semana",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es el mismo de su ficha; el total de la semana no cambia."
+  },
+  {
+   "n": 274,
+   "modulo": "Socios y bolsas",
+   "que": "Un gasto que ya decía de qué cultivo, parcela o máquina fue contaba en ese costo y en Socios y bolsas se seguía preguntando si era del rancho o personal, con la utilidad sin él",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo que ya dice de qué fue es del rancho y no se vuelve a preguntar; lo que alguien marcó como personal manda."
   }
  ],
  "no_se_pudo": [

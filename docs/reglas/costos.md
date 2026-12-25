@@ -244,6 +244,8 @@ imaginario donde todo el dinero es del mismo dueño.
   propone a partir de cómo se marcó antes y **dice en qué se basa** ("así se
   marcó 340 veces"); si al mismo proveedor se le ha marcado de las dos formas,
   **no propone**: depende del caso, y ahí es donde se equivocaría.
+  Quien ya dijo de qué cultivo, parcela, siembra o máquina fue un gasto ya dijo que es del rancho (`destinoDe`): no se vuelve a
+  preguntar (24 dic: los costales del chile contaban en el chile y aquí seguían «por marcar»). Lo marcado como personal manda.
 - **Lo personal no se borra: se marca y se excluye**, para que el estado de
   cuenta siga cuadrando contra el banco.
 - **Un traspaso entre bolsas propias no es ingreso ni gasto** — contarlo así

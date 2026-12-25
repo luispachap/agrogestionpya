@@ -270,3 +270,10 @@ test("los_abonos_de_una_deuda_salieron_de_alguna_bolsa_y_si_no_se_sabe_de_cual_s
   const c = cc([cr([{ id: "a", tipo: "dinero", monto: 5000 }])]); assert.deepEqual([c.sinAsignar, c.completa], [5000, false]); assert.match(c.sobreQue, /sin decir de qué bolsa/); assert.deepEqual([cc([cr([])]).completa, cc([cr([{ id: "a", tipo: "cosecha", monto: 5000 }])]).completa, cc([cr([{ id: "a", tipo: "dinero", monto: 5000 }], { cancelado: true })]).completa], [true, true, true], "sin abonos, con cosecha o cancelada no salió dinero");
   assert.equal(cc([cr([{ id: "a", tipo: "dinero", monto: 5000, bolsaId: "bM" }])]).filas[0].pusoDeSuBolsa, 5000); assert.equal(cc([{ id: "cr2", monto: 100000, recibido: "dinero", abonos: [] }]).sinAsignar, 100000, "lo que dieron en dinero también entró a alguna");
 });
+
+// 24 dic: los costales del chile ya contaban en el costo del chile y aquí se seguía preguntando si eran del rancho o personales, y la utilidad iba sin ellos.
+test("un_gasto_que_dice_su_cultivo_su_parcela_o_su_maquina_es_del_rancho_y_no_se_vuelve_a_preguntar", () => {
+  for (const x of [{ cultivo: "Chile" }, { parcelaId: "p1" }, { siembraId: "s1" }, { vehiculoId: "v1" }, { destinoInsumo: "produccion" }, { destinoInsumo: "almacen" }]) assert.equal(destinoDe({ monto: 10, ...x }), "rancho", JSON.stringify(x));
+  assert.equal(destinoDe({ monto: 10, concepto: "Gasolina" }), "sin decidir"); assert.equal(destinoDe({ monto: 10, cultivo: "", parcelaId: null }), "sin decidir"); assert.equal(destinoDe({ monto: 10, cultivo: "Chile", destino: "personal" }), "personal", "lo que alguien dijo manda");
+  const l = libroDelRancho({ ingresos: [], egresos: [{ id: "a", monto: 100, cultivo: "Chile" }, { id: "b", monto: 7 }] }); assert.deepEqual([l.egresos, l.montoSinDecidir], [100, 7]);
+});

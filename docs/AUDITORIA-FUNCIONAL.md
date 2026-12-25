@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (272: 272 corregidos, 13 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (274: 274 corregidos, 15 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -381,6 +381,8 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 270 | Reportes | Lo pagado a destajo contaba como personas: «300X12» (trescientas cajas a doce pesos) eran 300 jornadas y «150X40» de una cuadrilla, 150 personas en Movimientos. En los reportes con jornadas la mano de obra por jornada salía muy por debajo o muy por arriba de lo que cuesta un día | P2 | Corregido **sin publicar**: Un precio que no paga el día de una persona son piezas. De un destajo de cuadrilla, un flete o un pago a un grupo no se inventa cuántos eran: no suma jornadas y el reporte dice cuánto dinero es. |
 | 271 | Resumen de la bodega | Lo cobrado no sumaba lo vendido: junto a lo vendido hasta ayer salía el efectivo sólo hasta donde llega el libro de Excel del mes, sin decirlo, y en «abonaron» faltaba lo que los clientes pagaron por transferencia | P2 | Corregido **sin publicar**: Vendido es lo de contado más lo de crédito más lo que todavía no se sabe cómo se cobró, y lo recibido es lo de contado más los abonos: cuadra al peso en los veinticuatro meses. Un día en que el libro anotó más crédito que venta se dice y no se corrige. |
 | 272 | Comparar variedades | El título de un grupo decía «Tomate rojo» y sus renglones «Jitomate 2025»; «Alfalfas» y abajo «Alfalfa 2026» | P3 | Corregido **sin publicar**: Se junta por cultivo con el mismo nombre que su ciclo; cuál de la familia es («Chile mirasol») se dice en su renglón. |
+| 273 | Semana | En ¿Cómo vamos? → Semana el sueldo por día salía unos centavos abajo del que dice la ficha: enseñaba la parte del sábado, que se lleva los centavos que sobran de partir la semana | P3 | Corregido **sin publicar**: Es el mismo de su ficha; el total de la semana no cambia. |
+| 274 | Socios y bolsas | Un gasto que ya decía de qué cultivo, parcela o máquina fue contaba en ese costo y en Socios y bolsas se seguía preguntando si era del rancho o personal, con la utilidad sin él | P2 | Corregido **sin publicar**: Lo que ya dice de qué fue es del rancho y no se vuelve a preguntar; lo que alguien marcó como personal manda. |
 
 ## Lo que no se pudo ejecutar y por qué
 

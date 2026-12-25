@@ -50,7 +50,9 @@ export const TIPOS_BOLSA = ["banco", "tarjeta", "efectivo"];
 // "sin decidir" es un estado de primera clase, no un hueco: mientras nadie lo
 // haya visto, no debe contar en la utilidad ni desaparecer de la vista.
 export const DESTINOS = ["rancho", "personal", "sin decidir"];
-export const destinoDe = (m) => (m && m.destino) || "sin decidir";
+// Lo que ya dice de qué cultivo, parcela, siembra o máquina fue es del rancho: ya cuenta en ese costo, y preguntarlo otra vez es contradecirse (24 dic).
+const DICE_QUE_ES_DEL_RANCHO = ["cultivo", "parcelaId", "siembraId", "vehiculoId", "destinoInsumo"];
+export const destinoDe = (m) => (m && m.destino) || (m && DICE_QUE_ES_DEL_RANCHO.some(k => m[k]) ? "rancho" : "sin decidir");
 
 /* ════════════ EL DINERO QUE SÓLO CAMBIÓ DE BOLSA ════════════ */
 

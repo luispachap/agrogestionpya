@@ -79,7 +79,7 @@ export function necesidadDeLaSemana({ trabajadores = [], encargados = [], desde,
     if (!p || p.activo === false || (p.fechaIngreso && p.fechaIngreso > hasta)) continue;
     if (p.modalidadPago === "destajo") { sinEstimar.push({ id: p.id, nombre: p.nombre, clase, porque: "cobra a destajo: depende de lo que haga" }); continue; }
     const vienen = dias.filter(f => (!p.fechaIngreso || f >= p.fechaIngreso) && (clase === "encargado" && porCalendario(p, f) ? true : leToca(p, f)));
-    const montos = vienen.map(f => sueldoVigente(p, f)), sueldo = montos.length ? montos[montos.length - 1].sueldo : sueldoVigente(p, hasta).sueldo;
+    const montos = vienen.map(f => sueldoVigente(p, f)), ultimo = montos.at(-1) || sueldoVigente(p, hasta), sueldo = ultimo.promedio ?? ultimo.sueldo;   // el de su ficha: el sábado se lleva los centavos que sobran de la semana
     if (!(sueldo > 0)) { sinEstimar.push({ id: p.id, nombre: p.nombre, clase, porque: "no tiene sueldo por día en su ficha" }); continue; }
     renglones.push({ id: p.id, nombre: p.nombre, clase, dias: vienen.length, sueldo, monto: sumarDinero(montos.map(m => m.sueldo)), estimado: montos.some(m => m.estimado) });
   }

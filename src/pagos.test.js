@@ -313,3 +313,10 @@ test("de_quien_ya_no_trabaja_aqui_no_se_pregunta_por_que_no_vino", () => {
   const t = { ...ANA, activo: false, fuera: { desde: "2026-11-18" } }, s = semana(t, { devengado: [dev(t, L, 400, 480)] });
   assert.equal(s.corresponde, 400, "lo que trabajó antes de irse se le debe"); assert.ok(s.sinRegistro.every(f => f < "2026-11-18"));
 });
+
+// 24 dic: en ¿Cómo vamos? → Semana el sueldo por día salía unos centavos abajo del de su ficha: enseñaba la parte del sábado, que se lleva lo que sobra de partir la semana.
+test("el_sueldo_por_dia_de_la_semana_es_el_mismo_que_dice_su_ficha", async () => {
+  const { necesidadDeLaSemana } = await import("./pagos.js"), p = { id: "a", nombre: "Uno", activo: true, sueldo_semana: 1000, sueldo_dia: 166.67, historialSueldo: [{ desde: "2026-01-01", sueldo_dia: 166.67, sueldo_semana: 1000, dias: [1, 2, 3, 4, 5, 6] }] };
+  const [r] = necesidadDeLaSemana({ trabajadores: [p], desde: "2026-12-21", hasta: "2026-12-27" }).renglones; assert.deepEqual([r.dias, r.sueldo, r.monto], [6, 166.67, 1000]);
+  assert.equal(necesidadDeLaSemana({ trabajadores: [{ ...p, id: "b", sueldo_semana: 0, historialSueldo: [{ desde: "2026-01-01", sueldo_dia: 300 }] }], desde: "2026-12-21", hasta: "2026-12-27" }).renglones[0].sueldo, 300);
+});
