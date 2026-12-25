@@ -429,6 +429,15 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
 - **LO DEL MES EN CURSO CUENTA A HOY (`capDeHoy`, `indirectos.js`).** La diferencia de una máquina y el bono del mes se apuntan al último día: si
   todavía no llega, «este año» no los traía y «todo» sí. Y una compra del personal que dice su parcela es costo de esa parcela en
   Resultados, igual que en el cierre (`gastoDeParcelas`).
+- **LO QUE SE GENERA CADA DÍA VA EN SU SEMANA (24 dic; `enSusSemanas`, `enteros`, en `indirectos.js`).** El aguinaldo, las vacaciones y la prima se calculan
+  por mes y se apuntaban enteros a su último día: «esta semana» traía lo de los 24 días de diciembre ($26,875 de $38,658) y la semana pasada, nada. El
+  renglón que dice de cuántos días es (`dias`) se parte de lunes a domingo, sin salir del mes, cada parte en su primer día: el mes, el año y cada parcela
+  suman lo mismo al centavo. Para ENSEÑARLOS se vuelven a juntar (`enteros`): un renglón por lo que se calculó, no uno por semana.
+- **POR HECTÁREA ES POR LO QUE SE SEMBRÓ (24 dic; `hectareasDe`, `ciclos.js`).** La superficie que dice el Calendario; dos variedades se suman, sin pasar de
+  la parcela; si a una no se le dijo, las de la parcela. La usan Para decidir, los ciclos y el rendimiento (`rendimiento.js`): una dividía entre lo
+  sembrado y otra entre toda la parcela.
+- **EL 1 DE ENERO (24 dic).** «Resultado del año» empieza de cero y el que acaba de cerrar se ve de un toque. Una fecha nunca se vuelve a armar con el año
+  de hoy (la utilidad por día de la bodega ponía el 30 de diciembre en el año que entra): viaja completa.
 - **LA COSECHA VALE LO QUE EL CLIENTE PAGÓ:** si liquidó una salida por otro total, ése (`analisisDe`), en Finanzas, en Para decidir y en el mapa.
 - **LO QUE SALIÓ POR BÁSCULA YA NO ESTÁ DISPONIBLE (`inventarioDeCosecha`, `ciclos.js`).** Cosechas decía «vendido 0». En cajas no se resta: se dice
   cuántos kilos salieron. Si salió más de lo anotado, falta anotar cosecha (`porAnotar`); nunca un disponible negativo. El rendimiento y el

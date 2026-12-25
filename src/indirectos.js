@@ -13,7 +13,7 @@
 //  original. Por eso el indirecto se enseña encima del directo y NUNCA se suma
 //  a los gastos ni al costo directo.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, repartirDinero, sumarDias, diasEntre, diaDeLaSemana } from "./calculos.js";
 
 // Junta todas las fuentes en una sola lista. Cada parte queda con su fuente.
 export function juntarFuentes(fuentes) {
@@ -31,7 +31,26 @@ export function juntarFuentes(fuentes) {
 // «este mes» y «este año» no lo traían y «todo» sí (24 dic): lo del mes en curso cuenta a hoy.
 export function capDeHoy(todo, hoy) {
   const cap = (l) => (l || []).map(x => (x.fecha > hoy && x.fecha.slice(0, 7) === hoy.slice(0, 7) ? { ...x, fecha: hoy } : x));
-  return { ...todo, partes: cap(todo.partes), pendientes: cap(todo.pendientes), noProduccion: cap(todo.noProduccion) };
+  return { ...todo, partes: cap(todo.partes), pendientes: cap(todo.pendientes), noProduccion: (todo.noProduccion || []).map(x => ({ ...x, detalle: cap(x.detalle) })) };
+}
+
+// LO QUE SE GENERA CADA DÍA VA EN SU SEMANA (24 dic). El aguinaldo, las vacaciones y la prima se calculan por mes y se apuntaban enteros a su último día:
+// «esta semana» traía lo de los 24 días de diciembre y la semana pasada, nada. El renglón que dice de cuántos días es (`dias`, hasta su `fecha`) se parte
+// en sus semanas, de lunes a domingo y sin salir del mes, cada parte en su primer día. El mes, el año y cada parcela suman lo mismo, al centavo.
+// `delTramo` es el renglón de donde salió: para enseñarlos se vuelven a juntar (`enteros`), uno por lo que se calculó y no uno por semana.
+export function enSusSemanas(todo) {
+  const tramos = new Map();
+  const semanasDe = (x) => { const k = `${x.fecha}|${x.dias}`; if (!tramos.has(k)) { const l = []; for (let a = sumarDias(x.fecha, 1 - x.dias); a <= x.fecha;) { const domingo = sumarDias(a, 7 - diaDeLaSemana(a)), b = domingo < x.fecha ? domingo : x.fecha; l.push({ fecha: a, dias: diasEntre(a, b) + 1 }); a = sumarDias(b, 1); } tramos.set(k, l); } return tramos.get(k); };
+  const parte = (l) => (l || []).flatMap(x => {
+    if (!(x.dias > 0)) return [x];
+    const s = semanasDe(x), signo = x.monto < 0 ? -1 : 1, montos = repartirDinero(Math.abs(x.monto), s.map(t => t.dias)); return s.map((t, i) => ({ ...x, ...t, monto: signo * montos[i], delTramo: x })).filter(t => t.monto !== 0);
+  });
+  return { ...todo, partes: parte(todo.partes), pendientes: parte(todo.pendientes), noProduccion: (todo.noProduccion || []).map(x => ({ ...x, detalle: parte(x.detalle) })) };
+}
+export function enteros(l = []) {
+  const m = new Map(), sale = [];
+  for (const x of l) { const de = x.delTramo; if (!de) { sale.push(x); continue; } const y = m.get(de); if (y) { y.monto = sumarDinero(y.monto, x.monto); y.dias += x.dias; } else { const z = { ...x }; m.set(de, z); sale.push(z); } }
+  return sale.map(({ delTramo, ...x }) => (!delTramo ? x : x.dias === delTramo.dias && x.monto === delTramo.monto ? delTramo : { ...x, ...(x.dias < delTramo.dias && x.base ? { base: `${x.base} · ${x.dias} de ${delTramo.dias} días` } : {}) }));
 }
 
 // Lo indirecto de una parcela (o de varias), en unas fechas. `fraccion` permite
@@ -45,7 +64,7 @@ export function indirectoDe(todo, { parcelaIds, desde, hasta, fraccion } = {}) {
     if (!(f > 0)) continue;
     renglones.push(f === 1 ? p : { ...p, monto: Math.round(p.monto * f * 100) / 100, base: `${p.base} · ${Math.round(f * 100)}% a esta siembra`, deUnTotalDe: p.monto });
   }
-  return { renglones, total: sumarDinero(renglones.map(r => r.monto)) };
+  return { renglones: enteros(renglones), total: sumarDinero(renglones.map(r => r.monto)) };
 }
 
 // Las dos cifras, con todo lo que hace falta para explicarlas.

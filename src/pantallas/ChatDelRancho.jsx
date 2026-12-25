@@ -431,7 +431,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
       if (pregunta && (pregunta.segura || !(entendido.propuestas || []).some(x => x.tipo !== "nota" || x.seguro))) {
         add("chat", { ...crudo, propuestas: [], tipo: "texto", estado: "platica", platica: true, esPregunta: true, porIdentificar: false, conversacion: conv.id, canal: "chat", alAsistente: true, fecha: today(), deQuien: session.nombre || session.id });
         setTexto(""); setFoto(null); setAudio(null); setDoc(null);
-        let r = contestarPregunta(pregunta, { data, hoy: today(), ahora: crudo.cuando, pantallasDelRol: PANTALLAS_DE[session?.role] || [], costoDe: (per) => costoDe(data, per) });
+        let r = contestarPregunta(pregunta, { data, hoy: today(), ahora: crudo.cuando, pantallasDelRol: PANTALLAS_DE[session?.role] || [], rol: session?.role || "", costoDe: (per) => costoDe(data, per) });
         if (r.pide === "lluvia") {
           const lugar = dondePedirClima({ ranchos: data.ranchos || [], parcelas: data.parcelas || [], eventos: data.eventos || [] }), per = periodosDeLluvia(today());
           if (!lugar) r = { ...r, sinDatos: true, texto: "Para decir la lluvia falta ubicar el rancho: en el inicio, en la tarjeta del clima, toca «Ubicar aquí» estando allá, o dibuja su límite en el Mapa." };

@@ -123,9 +123,9 @@ function Graficas({ eventos, hoy, conCosto, abierto, abre }) {
   const r = useMemo(() => abierto === "graficas" ? rankingsDelPeriodo(eventos, desde, hoy) : null, [eventos, desde, hoy, abierto]);
   const util = useMemo(() => {
     if (abierto !== "graficas" || !r) return [];
-    return r.porDia.filter(x => !x.deAntes).map(x => { const f = `${hoy.slice(0, 4)}-${x.label.slice(3)}-${x.label.slice(0, 2)}`, b = resultadoDeLaBodega(eventos, { desde: f, hasta: f, conCostoDelRancho: conCosto });
+    return r.porDia.filter(x => !x.deAntes).map(x => { const b = resultadoDeLaBodega(eventos, { desde: x.fecha, hasta: x.fecha, conCostoDelRancho: conCosto });
       return { label: x.label, valor: Math.max(0, Number(b.terceros.bruta) + (conCosto && b.rancho.bruta != null ? Number(b.rancho.bruta) : 0)) }; });
-  }, [abierto, r, eventos, hoy, conCosto]);
+  }, [abierto, r, eventos, conCosto]);
   return (<div className="card" aria-label="Gráficas de la bodega">
     <div className="flex-b" style={{ gap: 8 }}>
       <div className="card-title" style={{ margin: 0 }}>Gráficas</div>

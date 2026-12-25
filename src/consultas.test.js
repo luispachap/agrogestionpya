@@ -174,3 +174,37 @@ test("el_modulo_de_preguntas_no_escribe_nada_ni_llama_a_ningun_modelo", () => {
   assert.doesNotMatch(codigo, /\badd\(|\bupd\(|fetch\(|supabase|functions\.invoke|pedirQueLoEntienda/);
   for (const f of ["resultado.js", "pagos.js", "cierreMes.js", "movimientos.js", "caja.js", "prestamos.js"]) assert.doesNotMatch(readFileSync(new URL(`./${f}`, import.meta.url), "utf8"), /consultas\.js/, f);
 });
+
+// 24 dic: «¿Cuánto gastamos el año pasado?» contestaba lo de ESTE año, y «la semana pasada», lo del mes. En enero eso es otra cifra por completo.
+test("el_año_pasado_la_semana_pasada_ayer_y_un_mes_con_su_año_no_se_contestan_con_otras_fechas", () => {
+  const p = (f, hoy = "2027-01-06") => { const { desde, hasta } = periodoDicho(f, hoy); return `${desde} ${hasta}`; };
+  for (const f of ["¿Cuánto gastamos el año pasado?", "gasto del año anterior", "¿Cuánto gastamos en 2026?", "¿Cuánto gastamos en el 2026?"]) assert.equal(p(f), "2026-01-01 2026-12-31", f);
+  assert.equal(p("¿Cuánto gastamos en 2027?"), "2027-01-01 2027-01-06"); assert.equal(p("¿Cuánto llevamos gastado este año?"), "2027-01-01 2027-01-06");
+  assert.equal(p("¿Cuánto gastamos la semana pasada?"), "2026-12-28 2027-01-03"); assert.equal(p("¿Cuánto gastamos esta semana?"), "2027-01-04 2027-01-06");
+  assert.equal(p("¿Cuánto gastamos ayer?"), "2027-01-05 2027-01-05"); assert.equal(p("¿Cuánto gastamos antier?"), "2027-01-04 2027-01-04");
+  assert.equal(p("¿Cuánto gastamos en diciembre?"), "2026-12-01 2026-12-31"); assert.equal(p("¿Cuánto gastamos en diciembre de 2025?"), "2025-12-01 2025-12-31"); assert.equal(p("¿Cuánto gastamos en marzo del año pasado?"), "2026-03-01 2026-03-31");
+  assert.match(periodoDicho("la semana pasada", "2027-01-06").dice, /del lunes 28 al domingo 3/); assert.equal(periodoDicho("el año pasado", "2027-01-06").dice, "en todo 2026");
+  // Lo que ya pasó no «lleva»: fueron.
+  const r = pregunta("¿Cuánto gastamos el año pasado?", {}, { hoy: "2027-01-06", costoDe: costoLleno }); assert.match(r.texto, /^En todo 2026 fueron \$63,200 entre costo y gasto/);
+});
+test("en_enero_lo_gastado_por_hectarea_es_de_los_ultimos_doce_meses_y_no_de_seis_dias", () => {
+  let pedido = null; const con = (f, hoy) => pregunta(f, {}, { hoy, costoDe: (p) => { pedido = p; return costoLleno(); } }).texto;
+  assert.match(con("¿Cuánto llevamos gastado por hectárea en El 53?", "2027-01-06"), /^En los últimos doce meses/); assert.deepEqual(pedido, { desde: "2026-01-07", hasta: "2027-01-06" });
+  assert.match(con("¿Cuánto llevamos gastado por hectárea en El 53?", HOY), /^En lo que va de 2026/); assert.deepEqual(pedido, { desde: "2026-01-01", hasta: HOY });
+  assert.match(con("¿Cuánto gastamos por hectárea en El 53 el año pasado?", "2027-01-06"), /^En todo 2026/); assert.deepEqual(pedido, { desde: "2026-01-01", hasta: "2026-12-31" });
+});
+test("se_le_puede_preguntar_cuanto_se_vendio_como_vamos_y_quien_nos_debe", () => {
+  const cae = (f, c) => assert.equal(entenderPregunta(f)?.consulta, c, f);
+  for (const f of ["¿Cuánto vendimos en diciembre?", "¿Cuánto hemos vendido este año?", "¿Cuáles fueron las ventas de noviembre?", "¿Cuántos ingresos llevamos?"]) cae(f, "venta");
+  for (const f of ["¿Cómo vamos este año?", "¿Ganamos o perdimos este mes?", "¿Cuánto ganamos el año pasado?", "¿Cuál es la utilidad de este año?"]) cae(f, "resultado");
+  for (const f of ["¿Quién nos debe?", "¿Cuánto se debe?", "¿Cuánto nos debe la gente?", "¿Cuánto debemos?"]) cae(f, "cuentas");
+  cae("¿Cuántos kilos vendimos?", "rendimiento"); cae("¿Cómo vamos hoy?", "hoy"); cae("¿Cuánto llevamos gastado por hectárea en El 53?", "costoHa"); cae("¿Cuánto llevo gastado este mes y en qué?", "gasto");
+  const data = { ingresos: [{ id: "g1", fecha: "2026-11-10", monto: 9000, categoria: "venta_cosecha", concepto: "Chile" }, { id: "g2", fecha: "2026-12-02", monto: 500, categoria: "otro_ingreso", concepto: "Chatarra" }], egresos: [{ id: "e1", fecha: "2026-11-12", monto: 4000, categoria: "servicios", concepto: "Luz" }] };
+  const v = pregunta("¿Cuánto vendimos en noviembre?", data); assert.match(v.texto, /^En noviembre de 2026 fueron \$9,000/); assert.equal(v.irA, "contabilidad"); assert.equal(pregunta("¿Cuánto vendimos en octubre?", data).sinDatos, true);
+  assert.match(pregunta("¿Cómo vamos este año?", data).texto, /Se vendió \$9,500[^]*Costó \$4,000[^]*A favor: \$5,500/); assert.match(pregunta("¿Ganamos o perdimos el mes pasado?", { ...data, egresos: [{ ...data.egresos[0], monto: 10000 }] }).texto, /En contra: \$1,000/);
+  assert.equal(pregunta("¿Cuánto vendimos en noviembre?", data, { pantallasDelRol: AGRONOMO }).clase, "sin_permiso");
+});
+test("lo_que_se_nos_debe_incluye_lo_prestado_al_personal_a_quien_puede_verlo", () => {
+  const data = { prestamos: [{ id: "q1", trabajadorId: "t1", monto: 1000, abonado: 300, estado: "activo" }, { id: "q2", trabajadorId: "t1", monto: 200, estado: "activo" }, { id: "q3", trabajadorId: "t2", monto: 500, abonado: 500, estado: "pagado" }, { id: "q4", trabajadorId: "t3", monto: 50, estado: "activo", cancelado: true }, { id: "q5", trabajadorId: "t4", monto: 90, estado: "solicitado" }] };
+  assert.match(pregunta("¿Quién nos debe?", data, { pantallasDelRol: [...ADMIN, "nomina"] }).texto, /Prestado al personal: \$900 a 1 persona\./); assert.doesNotMatch(pregunta("¿Quién nos debe?", data).texto, /Prestado/);
+});

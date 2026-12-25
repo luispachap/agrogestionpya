@@ -128,7 +128,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   suficientes pues se dice»).** En la conversación con AgroGestión una PREGUNTA se contesta con lo ya registrado:
   lo gastado de un mes y en qué (`costoDe`, la cuenta del cierre), por hectárea por parcela, la última aplicación de
   una parcela, el último riego, los pendientes y de quién son, lo que se debe y lo por cobrar, lo que salió por
-  báscula de un año contra el anterior, lo de hoy, y la lluvia de este año contra la del pasado (archivo histórico;
+  báscula de un año contra el anterior, lo de hoy, cuánto se vendió, cómo vamos (24 dic), y la lluvia de este año contra la del pasado (archivo histórico;
   necesita el rancho ubicado). Reglas: **la cuenta la hace la app con la función de su pantalla** (aquí no se suma
   dinero por otro lado y ningún modelo calcula ni redacta una cifra: entender es con reglas, sin IA); **lo que no hay
   se dice** («no hay nada registrado», nunca un cero); **a cada quien sólo lo que ya puede ver** (cada consulta dice de
@@ -136,7 +136,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   tiene Finanzas lo de hoy va sin dinero); no diagnostica ni ordena (hay prueba); no registra nada (el mensaje queda
   como plática, `esPregunta`). Sin signo ni acento («cuanto llevo gastado») sólo es pregunta si casa con una consulta
   Y las reglas de registro no encontraron nada; «cuando acabe el riego, que pasen al 4» es una instrucción. La que no
-  se sabe contestar lo dice y enseña las que sí. La respuesta lleva botón a su pantalla (`consulta.irA`). **Una
+  se sabe contestar lo dice y enseña las que sí. La respuesta lleva botón a su pantalla (`consulta.irA`). **Se contesta de las fechas que se dijeron** (`periodoDicho`; 24 dic: «el año
+  pasado» contestaba lo de éste y «la semana pasada», lo del mes): esta semana o la pasada, ayer, un mes, un año. Los primeros dos meses del año, lo
+  que se pregunta sin decir de cuándo trae también lo de antes. **Una
   consulta nueva se agrega a `C` y a `ORDEN`, con sus `pantallas` y su prueba, y usa la función que su pantalla ya
   tiene.** Las de ganado no están (Luis: «sin meternos tanto a la ganadería»). Recorrido: `dicho_navegador` (65).
 - **LA FACTURA EN LA CONVERSACIÓN (9 dic).** Un XML de CFDI adjunto en Mensajes se abre en el aparato (`leerPapel` con

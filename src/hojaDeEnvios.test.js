@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { leerHojaDeEnvios, proponerParcelaDeEnvio, salidasDeLaHoja, resumenDeEnvios, fechaDeCelda, categoriaDe, idDeEnvio, loQueYaSeDijoDeLaHoja } from "./hojaDeEnvios.js";
 import { corregirEvento, vigentes } from "./eventos.js";
-import { nuevaSalida, leerSalida, salidasDe, rendimientoPorBascula, netoDePesada } from "./salidas.js";
+import { nuevaSalida, leerSalida, salidasDe, netoDePesada } from "./salidas.js";
+import { rendimientoPorBascula } from "./rendimiento.js";
 import * as hoja from "./hojaDeEnvios.js";
 import fs from "node:fs";
 

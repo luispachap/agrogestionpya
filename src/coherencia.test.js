@@ -584,3 +584,20 @@ test("lo_de_este_mes_no_se_apunta_a_un_dia_que_todavia_no_llega", () => {
 test("un_gasto_cancelado_no_dice_desde_cuando_hay_registros", () => {
   const d = armar({ egresos: [{ id: "e", fecha: "2025-11-05", concepto: "Repetido", monto: 5, categoria: "otro", cancelado: true }], ingresos: [{ id: "g", fecha: "2025-10-05", concepto: "x", monto: 5, cancelado: true }] }); assert.equal(empiezanLosRegistros(d), "2026-11-02");
 });
+
+// ── LO QUE SE GENERA CADA DÍA VA EN SU SEMANA (24 dic). El aguinaldo y las vacaciones se calculan por mes y se apuntaban enteros a su último día: «esta semana»
+// traía lo de los 24 días de diciembre ($26,875 de $38,658) y la semana pasada, nada.
+import { enSusSemanas, enteros, indirectoDe } from "./indirectos.js";
+test("lo_que_se_genera_en_el_mes_se_parte_en_sus_semanas_y_suma_lo_mismo_al_centavo", () => {
+  const x = { parcelaId: "p1", fecha: "2026-12-31", monto: 310.01, dias: 31, fuente: "prestaciones", explica: "31 días de 2026-12", base: "en proporción a sus actividades" }, suelto = { parcelaId: "p1", fecha: "2026-12-05", monto: 7, fuente: "personal" }, gral = { fecha: "2026-12-24", monto: 100, dias: 24, general: true };
+  const r = enSusSemanas({ partes: [x, suelto], pendientes: [{ ...x, monto: -31 }], noProduccion: [{ fuente: "prestaciones", monto: 100, detalle: [gral] }], repartido: 317.01, pendiente: -31, fuera: 100 });
+  assert.deepEqual(r.partes.filter(p => p.fuente === "prestaciones").map(p => [p.fecha, p.dias]), [["2026-12-01", 6], ["2026-12-07", 7], ["2026-12-14", 7], ["2026-12-21", 7], ["2026-12-28", 4]], "de lunes a domingo, cada parte en su primer día");
+  assert.equal(S(r.partes.map(p => p.monto)), 317.01); assert.equal(S(r.pendientes.map(p => p.monto)), -31); assert.deepEqual(r.noProduccion[0].detalle.map(p => [p.fecha, p.monto]), [["2026-12-01", 25], ["2026-12-07", 29.17], ["2026-12-14", 29.17], ["2026-12-21", 16.66]]); assert.deepEqual([r.repartido, r.pendiente, r.fuera], [317.01, -31, 100]);
+  // Para enseñarlos se vuelven a juntar: un renglón por lo que se calculó, no uno por semana.
+  assert.deepEqual(enteros(r.partes), [x, suelto]); assert.equal(indirectoDe(r, { parcelaIds: ["p1"] }).renglones.length, 2); const una = indirectoDe(r, { parcelaIds: ["p1"], desde: "2026-12-07", hasta: "2026-12-13" }); assert.deepEqual([una.total, una.renglones.length, una.renglones[0].monto], [70, 1, 70]); assert.match(una.renglones[0].base, /7 de 31 días/);
+});
+test("esta_semana_solo_trae_lo_que_se_genero_en_esta_semana", () => {
+  const gente = [{ id: "t1", nombre: "ANA INVENTADA", activo: true, sueldo_dia: 400, fechaIngreso: "2026-11-02" }], d = armar({ trabajadores: gente, actividades: [{ id: "a1", fecha: "2026-11-02", tipo: "Riego", parcelaId: "p1", costoMO: 10 }] });
+  const de = (periodo) => resultadoDe(d, periodo).lineas.find(l => l.clave === "prestaciones")?.monto || 0, nov = de({ desde: "2026-11-01", hasta: "2026-11-30" }), semana = de({ desde: "2026-11-16", hasta: "2026-11-22" }); assert.ok(nov > 0, "hay qué repartir");
+  assert.ok(Math.abs(semana - nov * 7 / 29) < 0.05, `${semana} de ${nov}`); assert.equal(S([["2026-11-01", "2026-11-08"], ["2026-11-09", "2026-11-15"], ["2026-11-16", "2026-11-22"], ["2026-11-23", "2026-11-29"], ["2026-11-30", "2026-11-30"]].map(([desde, hasta]) => de({ desde, hasta }))), nov, "las semanas suman el mes");
+});

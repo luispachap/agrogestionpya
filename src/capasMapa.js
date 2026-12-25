@@ -8,7 +8,8 @@
 //   · El color informa; no dice qué hacer.
 import { ultimasRevisiones, REVISAR_CADA_DIAS } from "./rutina.js";
 import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
-import { salidasDe, rendimientoPorBascula } from "./salidas.js";
+import { salidasDe } from "./salidas.js";
+import { rendimientoPorBascula } from "./rendimiento.js";
 import { fmt, fmtN } from "./calculos.js";
 
 export const GRIS = "#8a8f98", VERDE = "#35b36b", AMBAR = "#e0a83a", ROJO = "#e0564a";
@@ -62,10 +63,14 @@ export function capaDelMapa(capa, { parcelas = [], data = {}, hoy, pantallasDelR
     for (const p of parcelas) { const v = porHa.get(p.id), tot = de.get(p.id) || 0; m.set(p.id, v !== null ? { color: t.de(v), dice: `${fmt(v)} por hectárea`, valor: v } : { color: GRIS, dice: tot > 0 ? `${fmt(tot)}; sin hectáreas no se sabe por hectárea` : "sin costo registrado", valor: null }); }
     return { porParcela: m, leyenda: [...leyendaDeTonos(t, fmt), { color: GRIS, texto: "Sin costo o sin hectáreas" }], nota: `Costo completo de ${anio} entre las hectáreas de la parcela. Más oscuro es más gastado, no peor.` };
   }
-  const r = new Map(rendimientoPorBascula(salidasDe(eventos), data.parcelas || []).filter(x => x.anio === anio && x.kg > 0).map(x => [x.parcelaId, x]));
+  // Dos cultivos en el mismo año, en la misma tierra: van sumados, entre las hectáreas de la parcela.
+  const r = new Map(); for (const x of rendimientoPorBascula(salidasDe(eventos), data.parcelas || [], data.siembras || [])) if (x.anio === anio && x.kg > 0) {
+    const y = r.get(x.parcelaId); if (!y) { r.set(x.parcelaId, x); continue; }
+    const kg = y.kg + x.kg, ha = Number(parcelas.find(p => p.id === x.parcelaId)?.hectareas) || 0; r.set(x.parcelaId, { kg, kgHa: ha > 0 ? Math.round(kg / ha) : null });
+  }
   const t = tonos([...r.values()].map(x => x.kgHa).filter(v => v !== null && v !== undefined));
   for (const p of parcelas) { const x = r.get(p.id); m.set(p.id, x && x.kgHa !== null && x.kgHa !== undefined ? { color: t.de(x.kgHa), dice: `${fmtN(x.kgHa)} kg por hectárea`, valor: x.kgHa } : { color: GRIS, dice: x ? `${fmtN(Math.round(x.kg))} kg; sin hectáreas no se sabe por hectárea` : "sin salidas por báscula", valor: null }); }
-  return { porParcela: m, leyenda: [...leyendaDeTonos(t, (v) => `${fmtN(v)} kg`), { color: GRIS, texto: "Sin báscula o sin hectáreas" }], nota: `Kilos netos por báscula de ${anio} entre las hectáreas. Si una parcela tuvo dos cultivos en el año, van sumados.` };
+  return { porParcela: m, leyenda: [...leyendaDeTonos(t, (v) => `${fmtN(v)} kg`), { color: GRIS, texto: "Sin báscula o sin hectáreas" }], nota: `Kilos netos por báscula de ${anio} entre las hectáreas sembradas. Si una parcela tuvo dos cultivos en el año, van sumados.` };
 }
 function leyendaDeTonos(t, decir) {
   if (!t.cortes.length) return [];

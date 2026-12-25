@@ -3060,6 +3060,60 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "El día sale siempre del reloj del rancho (diaDe) y una prueba no deja que se vuelva a cortar de la hora guardada"
+  },
+  {
+   "n": 247,
+   "modulo": "Costos por semana",
+   "que": "Lo que se genera de aguinaldo, vacaciones y prima se apuntaba entero al último día del mes: \"esta semana\" traía lo de todo diciembre ($26,875 de $38,658) y la semana pasada, nada",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Va en su semana; el mes, el año y cada parcela suman lo mismo al centavo"
+  },
+  {
+   "n": 248,
+   "modulo": "Mensajes",
+   "que": "Preguntarle al asistente por el año pasado contestaba lo de éste, y por la semana pasada, lo del mes",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Contesta de las fechas que se le dicen; además ya se le puede preguntar cuánto se vendió, cómo vamos y quién nos debe"
+  },
+  {
+   "n": 249,
+   "modulo": "Resumen de la bodega",
+   "que": "En enero, la utilidad por día de los últimos días de diciembre salía en cero: los buscaba en el año que entra",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cada día lleva su fecha completa"
+  },
+  {
+   "n": 250,
+   "modulo": "Rendimiento por parcela",
+   "que": "Los kilos por hectárea iban entre toda la parcela aunque se hubiera sembrado menos; dos cosechas de ajo corridas se sumaban entre las mismas hectáreas, y en el mapa, de dos cultivos del año salía uno",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Entre lo que se sembró, cada cosecha de ajo en su ciclo, igual en Cosechas, el mapa, Para decidir y el asistente"
+  },
+  {
+   "n": 251,
+   "modulo": "Rayas de Excel",
+   "que": "La semana que cruza el año, si su título dice los dos años, no se podía leer",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se lee con uno o con los dos"
+  },
+  {
+   "n": 252,
+   "modulo": "Aguinaldo",
+   "que": "El aguinaldo que se deja dicho pasando el año cargaba su diferencia al año nuevo",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es costo del año que se ganó"
   }
  ],
  "no_se_pudo": [

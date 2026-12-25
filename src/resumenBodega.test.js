@@ -114,3 +114,8 @@ test("el_dia_en_que_se_saco_el_respaldo_cuenta_en_el_mes_y_no_en_el_pronostico",
   assert.equal(diaDelRespaldo([dia("2026-12-18", 1000, 4), dia("2026-12-19", 2500.75, 9), mes(3500.75, 13)]), null, "si ese día no vendió, no hay nada que decir");
   assert.equal(diaDelRespaldo([mes(3500.75, 13)]), null, "sin los días no se sabe de cuál es");
 });
+
+test("cada_dia_de_las_graficas_trae_su_fecha_completa_y_en_enero_los_de_diciembre_son_del_año_pasado", () => {
+  const b = base(); vende(b, "2026-12-31", 1); vende(b, "2027-01-02", 2);
+  assert.deepEqual(rankingsDelPeriodo(b.ev, "2026-12-28", "2027-01-03").porDia.map(x => [x.label, x.fecha]), [["31/12", "2026-12-31"], ["02/01", "2027-01-02"]]);
+});

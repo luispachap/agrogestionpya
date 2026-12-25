@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { categoriasDe, netoDe, netoDePesada, revisarSalida, nuevaSalida, salidasDe, estadisticaPorCategoria, leerSalida, rendimientoPorBascula } from "./salidas.js";
+import { categoriasDe, netoDe, netoDePesada, revisarSalida, nuevaSalida, salidasDe, estadisticaPorCategoria, leerSalida } from "./salidas.js";
+import { rendimientoPorBascula } from "./rendimiento.js";
 
 const Q = { id: "u1", nombre: "ADMIN DE PRUEBA" };
 const base = (extra = {}) => ({ cultivo: "Chile", parcelaId: "p1", pesadas: [{ bruto: 18500, tara: 8200, ticket: "archivo:abc.jpg" }], verifico: { id: "t1", nombre: "ANA INVENTADA" },

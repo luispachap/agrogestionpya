@@ -12,7 +12,7 @@
 // ════════════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, negado } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
-import { indirectoDe } from "./indirectos.js";
+import { indirectoDe, enteros } from "./indirectos.js";
 import { estadoDeCompra } from "./compras.js";
 import { claseDeInsumo, yaEsCosto } from "./resultado.js";
 import { momentoDe } from "./movimientos.js";
@@ -104,14 +104,14 @@ export function costoDelMes({ mes, desde: d0 = "", hasta: h0 = "", parcelas = []
   const sinParcela = { total: sumarDinero(sueltas, mDirectos), n: nSueltas + insumosDirectos.length, insumosDirectos: mDirectos };
   const porClasificar = { monto: sumarDinero(insumosSinClase.map(e => Number(e.monto) || 0)), n: insumosSinClase.length };
   // También es gasto general lo que una fuente de indirectos clasificó así (hoy: prima de antigüedad e indemnizaciones de una baja).
-  const todoFuera = (indirectos?.noProduccion || []).flatMap(x => x.detalle || []).filter(p => enMes(p.fecha));
+  const todoFuera = enteros((indirectos?.noProduccion || []).flatMap(x => x.detalle || []).filter(p => enMes(p.fecha)));
   for (const p of todoFuera.filter(p => p.general)) { const k = p.categoria || "laboral"; const x = porCat.get(k) || { categoria: k, monto: 0, n: 0 }; x.monto = sumarDinero(x.monto, p.monto); x.n++; porCat.set(k, x); }
   const generales = { porCategoria: [...porCat.values()].sort((a, b) => b.monto - a.monto), total: sumarDinero([...porCat.values()].map(x => x.monto)) };
   const paraAlmacen = sumarDinero(comprasAlmacen, egresos.filter(e => enMes(e.fecha) && !e.vehiculoId && claseDe(e) === "inventario").map(e => Number(e.monto) || 0).reduce((a, b) => sumarDinero(a, b), 0));
   const pend = (indirectos?.pendientes || []).filter(p => enMes(p.fecha));
   const fuera = todoFuera.filter(p => !p.general);
   const k = { mes, ...(d0 || h0 ? { desde, hasta } : {}), renglones, directo: sumarDinero(renglones.map(r => r.directo)), indirecto: sumarDinero(renglones.map(r => r.indirecto)), completo: sumarDinero(renglones.map(r => r.completo)),
-    pendiente: sumarDinero(pend.map(p => p.monto)), pendientes: pend.length, noProduccion: sumarDinero(fuera.map(p => p.monto)), generales, paraAlmacen, porValuar: comprasPorValuar, ajustesValuacion: sumarDinero([...ajPorParcela.values()]), maquinaria, bodega, sinParcela, porClasificar };
+    pendiente: sumarDinero(pend.map(p => p.monto)), pendientes: enteros(pend).length, noProduccion: sumarDinero(fuera.map(p => p.monto)), generales, paraAlmacen, porValuar: comprasPorValuar, ajustesValuacion: sumarDinero([...ajPorParcela.values()]), maquinaria, bodega, sinParcela, porClasificar };
   // Lo que costó mantener funcionando TODO el rancho ese mes. Cada peso está en un solo renglón.
   return { ...k, rancho: sumarDinero(k.completo, bodega.total, sinParcela.total, k.pendiente, k.noProduccion, generales.total) };
 }

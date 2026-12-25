@@ -45,6 +45,13 @@ export function cultivoDeLaCosecha({ siembras = [], parcelas = [] } = {}, parcel
   const fue = !fecha ? null : siembras.filter(s => s.parcelaId === parcelaId && cuenta(s) && s.cultivoNombre && rangoDeSiembra(s).fin < fecha && sumarDias(rangoDeSiembra(s).fin, COLA_DE_COSECHA_DIAS) >= fecha).sort((a, b) => rangoDeSiembra(b).fin.localeCompare(rangoDeSiembra(a).fin))[0]; if (fue) return fue.cultivoNombre;
   const anotado = parcelas.find(p => p.id === parcelaId)?.cultivo || ""; return anotado === EN_DESCANSO ? "" : anotado;
 }
+// LAS HECTÁREAS DE UN CULTIVO EN UNA PARCELA: las que dice el Calendario de esas siembras. Dos variedades juntas se suman, sin pasar de la parcela
+// (sembrar otra vez la misma tierra no la vuelve el doble). Si a una no se le dijo cuántas, no se supone: las de la parcela. Sin nada, no se sabe.
+export function hectareasDe(parcela, siembras = []) {
+  const p = parseFloat(parcela?.hectareas) || 0, sup = siembras.filter(cuenta).map(s => parseFloat(s.superficie) || 0), suma = Math.round(sup.reduce((a, b) => a + b, 0) * 1000) / 1000;
+  if (sup.length && sup.every(x => x > 0)) return { ha: sup.length > 1 && p > 0 ? Math.min(suma, Math.max(p, ...sup)) : suma, de: "la siembra del Calendario" };
+  return p > 0 ? { ha: p, de: "las hectáreas de la parcela" } : { ha: null, de: "" };
+}
 // A qué ciclos se les carga algo de una parcela en una fecha, y qué parte a cada uno. Las partes suman 1 (o no hay ninguna).
 export function partesDe({ parcelaId, fecha, siembraId = null }, siembras = []) {
   if (siembraId && siembraId !== "__repartir__") { const s = siembras.find(x => x.id === siembraId); return s ? [{ siembra: s, parte: 1 }] : []; }

@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 246 defectos encontrados, 246 corregidos, 6 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 252 defectos encontrados, 252 corregidos, 12 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>246</b><span>defectos encontrados al usarlos: 246 corregidos y vueltos a probar (6 sin publicar), 0 abiertos</span></div>
+      <div><b>252</b><span>defectos encontrados al usarlos: 252 corregidos y vueltos a probar (12 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -438,6 +438,12 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">244</td><td>Importar documentos</td><td>Después de meter las facturas del año, los comprobantes de pago, las notas de crédito y las que cambiaron por otra se quedaban en la bandeja como «por atender», sin nada que atender<div class="nota">Pasan a «Duplicados y sin uso» con su porqué; si llega la factura de un pago, vuelve a haber qué hacer</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">245</td><td>Importar documentos</td><td>Las notas de crédito no le bajaban a su factura: lo que se pagó con anticipo contaba dos veces (la factura del anticipo y la del total), y los descuentos y las devoluciones se quedaban en el costo<div class="nota">Cada una le baja a la factura que dice su XML, y a su deuda; se ve antes de meterla. Si no dice de cuál es, no baja nada y se dice</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">246</td><td>Toda la app</td><td>Después de las 6 de la tarde, lo cancelado decía la fecha del día siguiente; buscar en Mensajes hasta un día dejaba fuera lo de esa noche, y a quien se daba de baja en la noche se le contaba un día más<div class="nota">El día sale siempre del reloj del rancho (diaDe) y una prueba no deja que se vuelva a cortar de la hora guardada</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">247</td><td>Costos por semana</td><td>Lo que se genera de aguinaldo, vacaciones y prima se apuntaba entero al último día del mes: "esta semana" traía lo de todo diciembre ($26,875 de $38,658) y la semana pasada, nada<div class="nota">Va en su semana; el mes, el año y cada parcela suman lo mismo al centavo</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">248</td><td>Mensajes</td><td>Preguntarle al asistente por el año pasado contestaba lo de éste, y por la semana pasada, lo del mes<div class="nota">Contesta de las fechas que se le dicen; además ya se le puede preguntar cuánto se vendió, cómo vamos y quién nos debe</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">249</td><td>Resumen de la bodega</td><td>En enero, la utilidad por día de los últimos días de diciembre salía en cero: los buscaba en el año que entra<div class="nota">Cada día lleva su fecha completa</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">250</td><td>Rendimiento por parcela</td><td>Los kilos por hectárea iban entre toda la parcela aunque se hubiera sembrado menos; dos cosechas de ajo corridas se sumaban entre las mismas hectáreas, y en el mapa, de dos cultivos del año salía uno<div class="nota">Entre lo que se sembró, cada cosecha de ajo en su ciclo, igual en Cosechas, el mapa, Para decidir y el asistente</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">251</td><td>Rayas de Excel</td><td>La semana que cruza el año, si su título dice los dos años, no se podía leer<div class="nota">Se lee con uno o con los dos</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">252</td><td>Aguinaldo</td><td>El aguinaldo que se deja dicho pasando el año cargaba su diferencia al año nuevo<div class="nota">Es costo del año que se ganó</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 

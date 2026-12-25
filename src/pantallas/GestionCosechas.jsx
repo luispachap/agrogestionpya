@@ -8,7 +8,8 @@ import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos";
 import { enUso } from "../facilidad.js";
 import { today, reporteCosechaParcela, registrarCosecha, nombreEjecutorAct, Foto, siembraActiva } from "../piezas.jsx";
-import { salidasDe, rendimientoPorBascula } from "../salidas.js";
+import { salidasDe } from "../salidas.js";
+import { rendimientoPorBascula } from "../rendimiento.js";
 import { apartarSemilla, quitarSemilla } from "../semillaPropia.js";
 import { aplicarOps } from "../partes/deudas.jsx";
 import { quienDe } from "../quien.js";
@@ -24,7 +25,7 @@ function GestionCosechas({ data, add, upd, del, session, onClose }) {
   }
 
   // Las que ya no se trabajan salen al final y sólo si tienen algo anotado (23 dic: salían revueltas, como si siguieran).
-  const bascula = rendimientoPorBascula(salidasDe(data.eventos || []), data.parcelas || []);
+  const bascula = rendimientoPorBascula(salidasDe(data.eventos || []), data.parcelas || [], data.siembras || []);
   const todas = data.parcelas || [], conAlgo = (p) => reporteCosechaParcela(data, p.id).total > 0 || bascula.some(b => b.parcelaId === p.id);
   const parcelas = [...enUso(todas), ...todas.filter(p => p.activo === false && conAlgo(p))];
   // Lo que salió por báscula también es cosecha de esa parcela (23 dic: aquí decía «Sin cosecha» con el chile ya vendido). No se

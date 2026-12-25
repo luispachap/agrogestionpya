@@ -42,7 +42,7 @@ export function separarCodigo(nombre) {
 // También como se escribió en 2026: «SEMANA DEL 5 AL 10 DE ENERO 2026» (sin «del» antes del año), «DEL 30 AL 4 DE ABRIL
 // 2026» (cruza de mes sin decir el primero: es el mes de antes) y «DEL 29 DE DISIEMBRE 25 AL 3 DE ENERO 26» (años de dos cifras).
 export function fechasDeSemana(titulo) {
-  const t = plano(titulo), m = /DEL? (\d{1,2})(?: DE ([A-Z]+))?(?: (\d{2,4}))? AL (\d{1,2}) DE ([A-Z]+)(?: DEL?)? (\d{2,4})\b/.exec(t);
+  const t = plano(titulo), m = /DEL? (\d{1,2})(?: DE ([A-Z]+))?(?:(?: DEL?)? (\d{2,4}))? AL (\d{1,2}) DE ([A-Z]+)(?: DEL?)? (\d{2,4})\b/.exec(t);
   if (!m) return null;
   const año = (v) => (v.length === 2 ? 2000 + Number(v) : Number(v));
   const anio = año(m[6]), mesFin = MESES[m[5]];

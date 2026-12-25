@@ -228,7 +228,8 @@ les pagó» (con el día en que se pagó, el medio y la foto de la lista; se des
 firmar. A quien no tiene fecha de ingreso no se le inventa cifra: se dice y se puede escribir. Poner menos de lo que le toca se
 avisa. Lo recién dicho que la base todavía no valida ya no se ofrece otra vez (`sinValidar`): si no, un segundo toque lo duplicaba.
 Pagado otro día: `fecha` es el día del pago y `capturado` cuándo se registró. Lo dicho y sin pagar entra solo en ¿Alcanza?. Importes
-antes de retenciones: no sustituye el CFDI. Recorrido: `auditoria_aguinaldo`.
+antes de retenciones: no sustituye el CFDI. **El que se dice pasando el año es costo del año que se ganó** (`diaDelAjuste`, 24 dic): el de 2026
+registrado en enero no le carga nada a 2027. Recorrido: `auditoria_aguinaldo`.
 
 **EL AGUINALDO COMO LO DIO EL RANCHO, Y LOS DÍAS DE CADA QUIEN (23 dic).** Si la bitácora de nómina trae la tabla del aguinaldo, Pagos al
 personal ofrece registrarlo «como viene en la hoja» (`src/aguinaldoDeHoja.js`): lo que se dio, menos lo que cada quien debía (su abono a

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { anioDelAguinaldo, hojaDeAguinaldo, decirAguinaldo, pagarAguinaldo, hojaParaFirmar } from "./aguinaldo.js";
-import { cuentaDe } from "./prestaciones.js";
+import { cuentaDe, provisionDe } from "./prestaciones.js";
 import { conSueldoSemanal, sumarDinero } from "./calculos.js";
 import { exigirValidacion, vigentes } from "./eventos.js";
 import { normalizeData } from "./normalizar.js";
@@ -75,4 +75,11 @@ test("decirlo_y_pagarlo_cuadra_con_la_cuenta_de_cada_quien_y_con_el_costo", () =
 });
 test("la_lista_para_firmar_trae_a_todos_con_su_firma_en_blanco_y_dice_que_no_es_el_cfdi", () => {
   const p = hojaParaFirmar(hoja()), t = p.secciones[0].tabla; assert.equal(t.firma, true); assert.equal(t.filas.length, 3); assert.equal(t.columnas.at(-1).t, "Firma"); assert.ok(t.filas.every(f => f.at(-1) === "")); assert.match(p.notas.join(" "), /CFDI/); assert.equal(t.total[3].dinero, 20178.08);
+});
+test("el_aguinaldo_de_2026_que_se_dice_en_enero_es_costo_de_2026", () => {
+  // Se pagó en diciembre y se registró pasando el año: lo que faltaba (o sobraba) contra lo que se fue generando es del año que se ganó, no del nuevo.
+  const enero = { ...sello(), cuando: "2027-01-05T18:00:00.000Z" }, r = decirAguinaldo({ filas: hoja().filas, montos: { t1: "8000" }, anio: 2026, corte: "2026-12-31", eventos: [], fecha: "2027-01-05", ...enero }), de = (persona, eventos = r.eventos) => provisionDe(persona, eventos, { inicio: "2026-01-01", hoy: "2027-01-05", reglas }).renglones.filter(x => x.concepto === "aguinaldo");
+  const uno = de(gente[0]); assert.deepEqual(uno.filter(x => x.ajuste).map(x => [x.fecha, x.mes]), [["2026-12-31", "2026-12"]]); assert.equal(sumarDinero(uno.filter(x => x.fecha < "2027-01-01").map(x => x.monto)), 8000); assert.ok(uno.filter(x => x.fecha > "2026-12-31").every(x => x.periodo === "2027"), "en enero sólo lo que se va generando del nuevo");
+  // A quien no se le puede calcular (no tiene su fecha de ingreso), lo mismo.
+  const sin = { ...gente[0], id: "t9", fechaIngreso: "" }, e = { ...r.eventos[0], id: "x9", datos: { ...r.eventos[0].datos, personaId: "t9", monto: 500 } }; assert.deepEqual(de(sin, [e]).map(x => [x.fecha, x.monto]), [["2026-12-31", 500]]);
 });

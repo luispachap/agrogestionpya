@@ -17,7 +17,7 @@
 //   · comparar y presupuestar sólo con ciclos del mismo cultivo; el presupuesto es una ESTIMACIÓN (el costo por hectárea
 //     de lo ya hecho), dice de dónde sale y nunca es una orden.
 import { fmt, periodoCorto, sumarDinero } from "./calculos.js";
-import { cultivoEn } from "./ciclos.js";
+import { cultivoEn, hectareasDe } from "./ciclos.js";
 import { nombreDelCultivo } from "./ciclosDelRancho.js";
 
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -33,14 +33,10 @@ export const CONCEPTOS_DE_COSTO = { manoDeObra: "Mano de obra", insumos: "Insumo
 // Las hectáreas de una parcela en un ciclo: la siembra de ese cultivo en esa parcela que cae en las fechas del ciclo.
 export function hectareasEnCiclo(parcelaId, ciclo, { siembras = [], parcelas = [] } = {}) {
   const cultivo = nombreDelCultivo(ciclo.cultivo);
-  const suyas = siembras.filter(s => s.parcelaId === parcelaId && nombreDelCultivo(s.cultivoNombre) === cultivo && (Number(s.superficie) || 0) > 0);
-  // La siembra de ESE ciclo: sembrada dentro de sus fechas (o hasta cinco meses antes de que empiece), la más cercana.
+  const suyas = siembras.filter(s => s.estado !== "cancelada" && s.parcelaId === parcelaId && nombreDelCultivo(s.cultivoNombre) === cultivo);
+  // Las de ESE ciclo: sembradas dentro de sus fechas (o hasta cinco meses antes de que empiece).
   const antesDe = (f, dias) => new Date(Date.parse(f) - dias * 864e5).toISOString().slice(0, 10);
-  const enFechas = suyas.filter(s => s.fechaSiembra && (!ciclo.hasta || s.fechaSiembra <= ciclo.hasta) && (!ciclo.desde || s.fechaSiembra >= antesDe(ciclo.desde, 150)))
-    .sort((a, b) => Math.abs(Date.parse(a.fechaSiembra) - Date.parse(ciclo.desde || a.fechaSiembra)) - Math.abs(Date.parse(b.fechaSiembra) - Date.parse(ciclo.desde || b.fechaSiembra)))[0];
-  if (enFechas) return { ha: Number(enFechas.superficie), de: "la siembra del Calendario" };
-  const p = parcelas.find(x => x.id === parcelaId), ha = p ? parseFloat(p.hectareas) || 0 : 0;
-  return ha > 0 ? { ha, de: "las hectáreas de la parcela" } : { ha: null, de: "" };
+  return hectareasDe(parcelas.find(x => x.id === parcelaId), suyas.filter(s => s.fechaSiembra && (!ciclo.hasta || s.fechaSiembra <= ciclo.hasta) && (!ciclo.desde || s.fechaSiembra >= antesDe(ciclo.desde, 150))));
 }
 
 // Lo que salió por báscula, con su ciclo: cada salida se pone en el ciclo como una venta de ese cultivo en esa fecha.

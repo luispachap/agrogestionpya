@@ -1356,12 +1356,13 @@ export function EditorRegistro({ seccion, registro, campos, titulo, upd, del, on
 // El resultado del año con la cuenta de Finanzas y del cierre de mes (`costoDe`), no con una suma propia. Lo usan
 // «¿Cómo vamos?» y el panel del dueño. Lo comprado para el almacén se enseña aparte: es costo cuando se usa.
 export function ResultadoDelAnio({ data, rol }) {
-  const hoy = today(), anio = hoy.slice(0, 4);
-  const k = useMemo(() => costoDe(data, { desde: `${anio}-01-01`, hasta: hoy }), [data, anio, hoy]);
-  const ingresos = ingresosDe(data, `${anio}-01-01`, hoy), resultado = sumarDinero(ingresos, -k.rancho);
+  // El 1 de enero empieza de cero: el del año que acaba de cerrar se sigue viendo, completo, de un toque.
+  const hoy = today(), este = hoy.slice(0, 4), antes = String(Number(este) - 1), [pasado, setPasado] = useState(false), anio = pasado ? antes : este, hasta = pasado ? `${antes}-12-31` : hoy;
+  const k = useMemo(() => costoDe(data, { desde: `${anio}-01-01`, hasta }), [data, anio, hasta]), hayAntes = useMemo(() => { const f = empiezanLosRegistros(data); return !!f && f < `${este}-01-01`; }, [data, este]);
+  const ingresos = ingresosDe(data, `${anio}-01-01`, hasta), resultado = sumarDinero(ingresos, -k.rancho);
   return (
     <div className="card" style={{ background: resultado >= 0 ? "rgba(132,192,1,.08)" : "rgba(224,90,90,.08)", border: `1px solid ${resultado >= 0 ? "rgba(132,192,1,.3)" : "rgba(224,90,90,.3)"}` }}>
-      <div className="stat-label">Resultado del año {anio}</div>
+      <div className="flex-b"><div className="stat-label">Resultado del año {anio}</div>{(hayAntes || pasado) && <button className="btn-ghost text-xs" style={{ padding: "4px 0", minHeight: 32 }} onClick={() => setPasado(!pasado)}>Ver el de {pasado ? este : antes}</button>}</div>
       <div style={{ fontSize: 30, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: resultado >= 0 ? "var(--safe)" : "var(--red)" }}>
         {resultado >= 0 ? "+" : ""}{fmt(resultado)}
       </div>

@@ -85,9 +85,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   esperando revisión no entra otra vez. `auditoria_salidas` (33).
 - **`src/trazabilidad.js`**: la etiqueta de la estiba lleva QR (`textoDeEstiba`); en Estibas, escanear o escribir el
   código abre el origen con el ciclo y las aplicaciones de ESE ciclo (`origenDe`). `auditoria_qr` (7).
-- **Rendimiento por parcela también lee la báscula** (`rendimientoPorBascula`, `salidas.js`): kilos netos por parcela,
+- **Rendimiento por parcela también lee la báscula** (`rendimientoPorBascula`, `rendimiento.js`; por hectárea sembrada, `hectareasDe`): kilos netos por parcela,
   cultivo y año; sin hectáreas el kg/ha «no se sabe»; una salida sin pesada completa no cuenta y se dice. Va APARTE de
-  lo encajado en la corrida: no se suman.
+  lo encajado en la corrida: no se suman. Lo corrido va por ciclo del ajo (`rendimientoDeCorridas`; lo que se corre en enero es del que se cosechó):
+  se juntaban todos los años entre las mismas hectáreas. En el mapa, dos cultivos del mismo año van sumados (24 dic: salía sólo uno).
 - **`src/riego.js` + pantalla «Riego» (página `riego`, familia Parcelas): EL RIEGO CON SUS POZOS** (Luis, 8 dic).
   Eventos `pozo_ficha` (parcelas que riega, L/s con su origen —aforo o instalador—, kW, precio del kWh; corregir
   conserva `pozoId`), `riego` (parcela, pozo, horas de BOMBA) y `recibo_cfe`. Litros, lámina, kWh y luz se CALCULAN; sin

@@ -104,7 +104,7 @@ export function repartirPorActividades(item, base) {
   if (!(total > 0)) return { partes: [], porque: `${item.nombre || "Esa persona"} no tiene actividades en parcelas en ${item.fecha.slice(0, 7)} con qué medir el reparto.` };
   const ids = [...b.keys()], signo = item.monto < 0 ? -1 : 1;
   const montos = repartirDinero(Math.abs(item.monto), ids.map(id => b.get(id)));
-  return { porque: "", partes: ids.map((parcelaId, i) => ({ parcelaId, fecha: item.fecha, monto: signo * montos[i], personaId: item.personaId, concepto: item.concepto, evs: item.evs || [], estimado: !!item.estimado,
+  return { porque: "", partes: ids.map((parcelaId, i) => ({ parcelaId, fecha: item.fecha, monto: signo * montos[i], personaId: item.personaId, concepto: item.concepto, evs: item.evs || [], estimado: !!item.estimado, ...(item.dias ? { dias: item.dias } : {}),
     base: `en proporción al costo de sus actividades de ${item.fecha.slice(0, 7)}: ${b.get(parcelaId)} de ${total}`, explica: item.explica })).filter(p => p.monto !== 0) };
 }
 
@@ -116,10 +116,10 @@ function armar({ fuente, nombre, items, base, politica, texto, categoriaGeneral 
     const item = { ...it, explica: texto(it) };
     const pol = it.concepto === "por_aclarar" ? "pendiente" : politica(it.concepto, it);
     // "general": gasto general del rancho (no de producción y no se reparte). Va con lo que no es de producción, marcado, y con a quién y a qué evento corresponde.
-    if (pol === "fuera" || pol === "general") { fuera = sumarDinero(fuera, it.monto); detalle.push({ mes: it.fecha.slice(0, 7), fecha: it.fecha, persona: it.nombre, personaId: it.personaId, concepto: it.concepto, monto: it.monto, que: item.explica, evs: it.evs || [], ...(it.causa ? { causa: it.causa } : {}), ...(pol === "general" ? { general: true, categoria: categoriaGeneral || fuente } : {}) }); continue; }
+    if (pol === "fuera" || pol === "general") { fuera = sumarDinero(fuera, it.monto); detalle.push({ mes: it.fecha.slice(0, 7), fecha: it.fecha, persona: it.nombre, personaId: it.personaId, concepto: it.concepto, monto: it.monto, que: item.explica, evs: it.evs || [], ...(it.dias ? { dias: it.dias } : {}), ...(it.causa ? { causa: it.causa } : {}), ...(pol === "general" ? { general: true, categoria: categoriaGeneral || fuente } : {}) }); continue; }
     const r = pol === "actividades" ? repartirPorActividades(item, base) : { partes: [], porque: it.concepto === "por_aclarar" ? "Falta aclarar qué hizo en ese tiempo. Mientras no se aclare, no se reparte." : "La regla del rancho para este concepto es dejarlo pendiente." };
     if (r.partes.length) partes.push(...r.partes);
-    else pendientes.push({ fecha: it.fecha, mes: it.fecha.slice(0, 7), monto: it.monto, personaId: it.personaId, persona: it.nombre, concepto: it.concepto, porque: r.porque, que: item.explica, evs: it.evs || [] });
+    else pendientes.push({ fecha: it.fecha, mes: it.fecha.slice(0, 7), monto: it.monto, personaId: it.personaId, persona: it.nombre, concepto: it.concepto, porque: r.porque, que: item.explica, evs: it.evs || [], ...(it.dias ? { dias: it.dias } : {}) });
   }
   return { fuente, nombre, partes, pendientes, noProduccion: fuera, detalleNoProduccion: detalle };
 }

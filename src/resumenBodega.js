@@ -120,5 +120,5 @@ export function rankingsDelPeriodo(eventos = [], desde, hasta) {
     if (!v.clienteId || v.clienteId === CLIENTE_GENERAL.id) general = sumarDinero(general, v.total); else cli.set(v.cliente, sumarDinero(cli.get(v.cliente) || 0, v.total));
   }
   const lista = (m) => [...m.entries()].map(([label, valor]) => ({ label, valor })).sort((a, b) => b.valor - a.valor);
-  return { porDia: ventasPorDia(eventos, { desde, hasta }).map(x => ({ label: x.fecha.slice(8) + "/" + x.fecha.slice(5, 7), valor: x.ventas, deAntes: x.deAntes })), porProducto: lista(prod), clientes: lista(cli), general };
+  return { porDia: ventasPorDia(eventos, { desde, hasta }).map(x => ({ label: x.fecha.slice(8) + "/" + x.fecha.slice(5, 7), fecha: x.fecha, valor: x.ventas, deAntes: x.deAntes })), porProducto: lista(prod), clientes: lista(cli), general };
 }

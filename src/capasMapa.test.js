@@ -1,3 +1,4 @@
+import { nuevaSalida } from "./salidas.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -55,4 +56,10 @@ test("las_capas_no_dicen_que_hacer_ni_escriben_nada", () => {
   const codigo = readFileSync(new URL("./capasMapa.js", import.meta.url), "utf8").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
   assert.doesNotMatch(codigo, /\b(urge|hay que|debes|conviene|atrasad|descuidad)\b/i);
   assert.doesNotMatch(codigo, /\badd\(|\bupd\(|fetch\(|nuevoEvento/);
+});
+
+test("los_kilos_de_dos_cultivos_en_el_mismo_año_van_sumados_como_dice_la_nota_y_los_de_uno_entre_lo_que_se_sembro", () => {
+  const sale = (id, fecha, parcelaId, cultivo, kg) => nuevaSalida({ datos: { cultivo, parcelaId, cliente: "Cliente", pesadas: [{ bruto: kg + 100, tara: 100 }], categorias: [] }, quien: Q, cuando: `${fecha}T15:00:00Z`, fecha, id }).evento;
+  const eventos = [sale("s1", "2026-06-01", "a", "Maíz", 1000), sale("s2", "2026-11-01", "a", "Frijol", 500), sale("s3", "2026-11-01", "b", "Chile", 900)], siembras = [{ id: "q", parcelaId: "b", cultivoNombre: "Chile", fechaSiembra: "2026-04-01", superficie: 3, estado: "activa" }];
+  const c = capaDelMapa("rendimiento", { parcelas: P, data: { parcelas: P, eventos, siembras }, hoy: HOY, pantallasDelRol: ADMIN }); assert.deepEqual([c.porParcela.get("a").valor, c.porParcela.get("b").valor], [150, 300]);
 });

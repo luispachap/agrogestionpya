@@ -192,6 +192,10 @@ export function corteDePrestaciones({ eventos = [], actividades = [], declarado 
 const periodoDicho = (ingreso, concepto, periodo, hasta) => (!/^(s\d+|\d{4})$/.test(String(periodo)) || (concepto === "aguinaldo") !== /^\d{4}$/.test(String(periodo)) ? null
   : periodosDe(ingreso, concepto, concepto === "aguinaldo" ? `${periodo}-01-01` : aniversario(ingreso, +String(periodo).slice(1) - 1), hasta).find(x => x.periodo === String(periodo)) || null);
 
+// De qué día es la diferencia entre lo que se dijo y lo que se fue generando: del día en que se dijo. El aguinaldo que se dice pasando el año es de ESE
+// año: el de 2026 registrado en enero no le carga nada a 2027 (24 dic).
+const diaDelAjuste = (det) => (det.datos.concepto === "aguinaldo" && /^\d{4}$/.test(String(det.datos.periodo)) ? menor(det.fecha, `${det.datos.periodo}-12-31`) : det.fecha);
+
 // La provisión de una persona, mes por mes y concepto por concepto.
 //   inicio   la fecha de corte: desde cuándo el costo es de este sistema (`inicioAguinaldo`, si el aguinaldo va desde antes). Lo
 //            generado ANTES sale marcado `previo`: es sólo una referencia de
@@ -206,7 +210,7 @@ export function provisionDe(persona, eventos, { inicio: corte, inicioAguinaldo =
   const desdeElCorte = (d) => d.fecha <= hoy && (!corte || d.fecha >= corte);
   const loDicho = () => determinadasDe(eventos, persona.id).filter(d => CONCEPTOS_PRESTACION[d.datos.concepto] && desdeElCorte(d)).map(d => {
     const ini = saldosInicialesDe(eventos, persona.id).find(x => x.datos.concepto === d.datos.concepto && x.datos.periodo === d.datos.periodo && x.datos.monto != null), antes = ini ? ini.datos.monto : 0;
-    return { personaId: persona.id, nombre: persona.nombre, concepto: d.datos.concepto, periodo: d.datos.periodo, mes: d.fecha.slice(0, 7), fecha: d.fecha, monto: centavos(d.datos.monto - antes), dias: 0, estimado: false, previo: false, ajuste: true, ev: d.id,
+    return { personaId: persona.id, nombre: persona.nombre, concepto: d.datos.concepto, periodo: d.datos.periodo, mes: diaDelAjuste(d).slice(0, 7), fecha: diaDelAjuste(d), monto: centavos(d.datos.monto - antes), dias: 0, estimado: false, previo: false, ajuste: true, ev: d.id,
       explica: `Se determinó en ${d.datos.monto}${ini ? `; ya había ${antes} de saldo inicial` : ""}. La app no le había generado nada antes: entra completo` }; }).filter(r => r.monto !== 0);
   if (cond.sinPrestaciones) return { renglones: loDicho(), porRevisar: [], cond, porque: `En su ficha dice que no genera prestaciones aquí${cond.sinPorque ? `: ${cond.sinPorque}` : " (y no dice por qué: hay que revisarlo)"}.` };
   if (cond.falta.length) return { renglones: loDicho(), porRevisar: [], cond, porque: `Pendiente de revisión: falta ${cond.falta.join(" y ")}. Mientras tanto no se calcula nada; eso no quiere decir que sea cero.` };
@@ -237,7 +241,7 @@ export function provisionDe(persona, eventos, { inicio: corte, inicioAguinaldo =
         // Lo de antes del corte: vale el saldo inicial capturado; si no hay, lo que calcula la app (sólo para no cargarlo al costo de hoy).
         const despues = sumarDinero(mios.filter(r => !r.previo).map(r => r.monto)), antesCalc = sumarDinero(mios.filter(r => r.previo).map(r => r.monto));
         const antes = ini ? ini.datos.monto : antesCalc, dif = centavos(det.datos.monto - antes - despues);
-        if (dif !== 0) renglones.push({ ...base, mes: det.fecha.slice(0, 7), fecha: det.fecha, monto: dif, dias: 0, estimado: false, previo: false, ajuste: true, ev: det.id,
+        if (dif !== 0) renglones.push({ ...base, mes: diaDelAjuste(det).slice(0, 7), fecha: diaDelAjuste(det), monto: dif, dias: 0, estimado: false, previo: false, ajuste: true, ev: det.id,
           explica: `Se determinó en ${det.datos.monto}; ya había ${antes} de antes del corte (${ini ? "saldo inicial capturado" : "calculado por la app: no hay saldo inicial capturado"}) y ${despues} generados después: la diferencia es el ajuste` });
       }
     }
@@ -361,6 +365,6 @@ export function cuentaDe(persona, eventos, { inicio, inicioAguinaldo = null, hoy
 
 // Para el costo: los renglones de todos, sin lo anterior al corte (el saldo inicial nunca entra aquí).
 export function renglonesAlCosto(cuentas) {
-  return (cuentas || []).flatMap(c => c.renglones.filter(r => !r.previo && r.monto !== 0).map(r => ({ personaId: r.personaId, nombre: r.nombre, fecha: r.fecha, monto: r.monto, concepto: r.concepto, estimado: r.estimado, evs: r.ev ? [r.ev] : [],
+  return (cuentas || []).flatMap(c => c.renglones.filter(r => !r.previo && r.monto !== 0).map(r => ({ personaId: r.personaId, nombre: r.nombre, fecha: r.fecha, monto: r.monto, concepto: r.concepto, estimado: r.estimado, ...(r.ajuste ? {} : { dias: r.dias }), evs: r.ev ? [r.ev] : [],
     que: r.periodo === "baja" ? `${CONCEPTOS_PRESTACION[r.concepto]} (ajuste al terminar la relación de trabajo)` : `${CONCEPTOS_PRESTACION[r.concepto]}${r.ajuste ? " (ajuste al determinar)" : " que se generó"} · ${nombreDePeriodo(r.periodo)}`, detalle: r.explica })));
 }

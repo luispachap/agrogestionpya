@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (246: 246 corregidos, 6 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (252: 252 corregidos, 12 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -355,6 +355,12 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 244 | Importar documentos | Después de meter las facturas del año, los comprobantes de pago, las notas de crédito y las que cambiaron por otra se quedaban en la bandeja como «por atender», sin nada que atender | P2 | Corregido **sin publicar**: Pasan a «Duplicados y sin uso» con su porqué; si llega la factura de un pago, vuelve a haber qué hacer |
 | 245 | Importar documentos | Las notas de crédito no le bajaban a su factura: lo que se pagó con anticipo contaba dos veces (la factura del anticipo y la del total), y los descuentos y las devoluciones se quedaban en el costo | P1 | Corregido **sin publicar**: Cada una le baja a la factura que dice su XML, y a su deuda; se ve antes de meterla. Si no dice de cuál es, no baja nada y se dice |
 | 246 | Toda la app | Después de las 6 de la tarde, lo cancelado decía la fecha del día siguiente; buscar en Mensajes hasta un día dejaba fuera lo de esa noche, y a quien se daba de baja en la noche se le contaba un día más | P2 | Corregido **sin publicar**: El día sale siempre del reloj del rancho (diaDe) y una prueba no deja que se vuelva a cortar de la hora guardada |
+| 247 | Costos por semana | Lo que se genera de aguinaldo, vacaciones y prima se apuntaba entero al último día del mes: "esta semana" traía lo de todo diciembre ($26,875 de $38,658) y la semana pasada, nada | P1 | Corregido **sin publicar**: Va en su semana; el mes, el año y cada parcela suman lo mismo al centavo |
+| 248 | Mensajes | Preguntarle al asistente por el año pasado contestaba lo de éste, y por la semana pasada, lo del mes | P2 | Corregido **sin publicar**: Contesta de las fechas que se le dicen; además ya se le puede preguntar cuánto se vendió, cómo vamos y quién nos debe |
+| 249 | Resumen de la bodega | En enero, la utilidad por día de los últimos días de diciembre salía en cero: los buscaba en el año que entra | P2 | Corregido **sin publicar**: Cada día lleva su fecha completa |
+| 250 | Rendimiento por parcela | Los kilos por hectárea iban entre toda la parcela aunque se hubiera sembrado menos; dos cosechas de ajo corridas se sumaban entre las mismas hectáreas, y en el mapa, de dos cultivos del año salía uno | P2 | Corregido **sin publicar**: Entre lo que se sembró, cada cosecha de ajo en su ciclo, igual en Cosechas, el mapa, Para decidir y el asistente |
+| 251 | Rayas de Excel | La semana que cruza el año, si su título dice los dos años, no se podía leer | P2 | Corregido **sin publicar**: Se lee con uno o con los dos |
+| 252 | Aguinaldo | El aguinaldo que se deja dicho pasando el año cargaba su diferencia al año nuevo | P2 | Corregido **sin publicar**: Es costo del año que se ganó |
 
 ## Lo que no se pudo ejecutar y por qué
 

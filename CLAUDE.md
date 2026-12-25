@@ -196,6 +196,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - EL IVA DE LAS FACTURAS LO DECIDE EL RANCHO, UNA VEZ (`src/ivaDeFacturas.js`, regla `iva_facturas`): cambia el costo en todas las cuentas; el dinero, no
 - UN SOLO MOTOR POR CICLO: `src/porCiclo.js`
 - `src/bodegaYRancho.js`: lo que la bodega le tomó, le entregó y le debe al rancho
+- LO QUE SE GENERA CADA DÍA VA EN SU SEMANA (`enSusSemanas`); POR HECTÁREA ES POR LO QUE SE SEMBRÓ (`hectareasDe`, `src/rendimiento.js`); EL 1 DE ENERO
 
 ### Almacén, compras y costo promedio → `docs/reglas/almacen.md`
 - `src/almacen.js` vales de salida, mermas con causa y conteo a ciegas.…

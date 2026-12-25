@@ -1,5 +1,6 @@
 // La pantalla «NominaSemanal» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { enteros } from "../indirectos.js";
 import { avisar, pedirTexto } from "../avisar.js";
 import { festivoEn, festivosEntre } from "../festivos.js";
 import { ANTES as FESTIVO_ANTES } from "../diaFestivo.js";
@@ -529,8 +530,8 @@ function PanelCostoPersonal({ data, add, session }) {
     <div className="text-xs text-muted mb-2" style={{ paddingLeft: 4 }}>Esto se paga, así que es costo, pero no es trabajo hecho en una parcela. Aparece en los reportes como parte del costo completo, nunca dentro del costo directo. Lo que no se puede repartir con datos se queda pendiente, con su causa.</div>
     {sinSueldo.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{sinSueldo.length} día(s) pagados de personas sin sueldo capturado ({[...new Set(sinSueldo.map(x => x.nombre))].join(", ")}): no se les pudo poner importe. Un dato que falta no es un cero.</div></div>}
     {fuentes.map(([f, titulo, sub]) => {
-      const partes = ind.partes.filter(p => p.fuente === f), pend = ind.pendientes.filter(p => p.fuente === f), fuera = ind.noProduccion.filter(p => p.fuente === f);
-      const gral = fuera.flatMap(x => x.detalle).filter(p => p.general), noProd = fuera.flatMap(x => x.detalle).filter(p => !p.general);
+      const partes = enteros(ind.partes.filter(p => p.fuente === f)), pend = enteros(ind.pendientes.filter(p => p.fuente === f)), fuera = ind.noProduccion.filter(p => p.fuente === f), detalle = enteros(fuera.flatMap(x => x.detalle));
+      const gral = detalle.filter(p => p.general), noProd = detalle.filter(p => !p.general);
       const rep = sumarDinero(partes.map(p => p.monto)), pen = sumarDinero(pend.map(p => p.monto)), ge = sumarDinero(gral.map(p => p.monto)), fu = sumarDinero(sumarDinero(fuera.map(p => p.monto)), -ge);
       const porParcela = {}; partes.forEach(p => { porParcela[p.parcelaId] = sumarDinero(porParcela[p.parcelaId] || 0, p.monto); });
       return (

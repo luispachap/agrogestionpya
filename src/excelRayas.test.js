@@ -37,6 +37,7 @@ test("la_semana_se_lee_de_su_titulo_y_si_no_se_entiende_no_se_supone", () => {
   assert.deepEqual(fechasDeSemana("Semana del 30 de Septiembre al 06 de Octubre del 2024"), { desde: "2024-09-30", hasta: "2024-10-06" });
   assert.deepEqual(fechasDeSemana("Semana del 21 al 27 de Octubre del 2024"), { desde: "2024-10-21", hasta: "2024-10-27" });
   assert.deepEqual(fechasDeSemana("Semana del 30 de Diciembre al 05 de Enero del 2025"), { desde: "2024-12-30", hasta: "2025-01-05" });
+  for (const t of ["Semana del 28 de Diciembre del 2026 al 02 de Enero del 2027", "DEL 28 DE DICIEMBRE DE 2026 AL 2 DE ENERO DE 2027", "Semana del 28 de Diciembre 2026 al 02 de Enero 2027"]) assert.deepEqual(fechasDeSemana(t), { desde: "2026-12-28", hasta: "2027-01-02" }, t);
   assert.equal(fechasDeSemana("Lista de Rayas Agroselectos"), null); assert.equal(fechasDeSemana(""), null);
 });
 
