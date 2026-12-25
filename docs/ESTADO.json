@@ -3969,6 +3969,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "`loQueDejoCada` (deQueSePregunta.js) dice ciclo por ciclo y qué no se sabe. Lo que se le debe a alguien dice si se paga con cosecha."
+  },
+  {
+   "n": 348,
+   "modulo": "Mensajes",
+   "que": "«¿Cuánto dio la bodega en noviembre?» contestaba los kilos de la báscula, y «¿cuánto le hemos prestado a la bodega?», lo prestado al personal",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es el dinero entre la bodega y el rancho, el mismo del flujo (`entreLaBodegaYElRancho`, consultas.js)."
+  },
+  {
+   "n": 349,
+   "modulo": "Mensajes",
+   "que": "«¿Qué falta por regar?» enseñaba primero las parcelas vacías y el ajo no salía; y no sabía cuánto cuesta el deshierbe, qué se ha hecho en una parcela ni cuántos andan en ella",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El riego empieza por lo que tiene algo sembrado. Lo hecho en una parcela, sin fechas, es lo de su último ciclo (`loHechoAhi`)."
   }
  ],
  "no_se_pudo": [

@@ -430,7 +430,8 @@ test("cuando_se_aplico_o_se_rego_un_cultivo_se_contesta_de_ese_cultivo", () => {
   assert.match(pregunta("¿Cuándo aplicamos en el chile?", { ...conTrabajo, aplicaciones: [], actividades: [{ ...fumigar, id: "f3", fecha: "2026-11-07" }, { ...fumigar, id: "f4", fecha: "2026-11-10", tipo: "Deshierbe" }] }).texto, /en Chile\. En el trabajo registrado, lo último fue Fumigar, el sábado 7 de noviembre \(hace 32 días\), El 53, sin decir/);
   // Sin nada anotado en Riego, el trabajo de regar dice cuándo fue (25 dic: contestaba «no hay ningún riego registrado» con un año de riegos en la raya).
   assert.match(deRancho("¿Cuándo regamos Rancho 4?").texto, /^Rancho 4: el jueves 3 de diciembre \(hace 6 días\), por el trabajo registrado: sin horas de bomba\.$/);
-  const todas = deRancho("¿Cuándo fue el último riego?").texto; assert.match(todas, /· Rancho 4: el jueves 3 de diciembre/); assert.match(todas, /Sin ningún riego registrado: 1 parcela\./);
+  const todas = deRancho("¿Cuándo fue el último riego?").texto; assert.match(todas, /· Rancho 4: el jueves 3 de diciembre/); assert.match(todas, /Otra parcela no tiene nada sembrado\./);
+  assert.match(pregunta("¿Cuándo fue el último riego?", { ...RANCHO, siembras: [...RANCHO.siembras, { id: "s9", parcelaId: "p53", cultivoNombre: "Frijol", fechaSiembra: "2026-12-01", estado: "activa" }] }).texto, /Sin ningún riego registrado: 1 parcela\./);
   assert.equal(pregunta("¿Cuándo fue el último riego?", { ...RANCHO, actividades: [] }).texto, "No hay ningún riego registrado todavía.");
   // Y si después se regó sin decir en qué parcela, se dice: puede ser ésa.
   const sinLugar = { ...RANCHO, actividades: [...RANCHO.actividades, { id: "a9", fecha: "2026-12-07", tipo: "Riego", costoMO: 700, costoTotal: 700 }] };
@@ -892,4 +893,30 @@ test("que_cultivo_dejo_mas_se_contesta_ciclo_por_ciclo_y_diciendo_lo_que_no_se_s
   for (const f of ["¿Cuál es el cultivo que más dejó?", "¿Qué cultivo dejó más?", "¿Qué cultivo es el más rentable?"]) {
     const t = deRancho(f).texto; assert.match(t, /^Lo que dejó cada cultivo, lo vendido menos su costo directo:\n· Ajo 2025-2026: se vendió \$50,000 y no hay costo registrado: no se sabe cuánto quedó\n· Chile 2026: \$6,000 a favor \(se vendió \$9,000 y costó \$3,000\)/, f); assert.match(t, /Sin ventas a su nombre: Ajo 2026-2027/);
   }
+});
+
+// 25 dic: «¿cuánto dio la bodega en noviembre?» contestaba los kilos de la báscula, y «¿cuánto le hemos prestado a la bodega?», lo prestado al personal.
+test("el_dinero_entre_la_bodega_y_el_rancho_se_contesta_con_ese_dinero", () => {
+  const x = (fecha, monto) => ({ id: `${fecha}${monto}`, fecha, monto }), data = { eventos: deLaBodega(), conLaBodega: { hay: true, desde: "2025-12-29", vendido: [], entrego: [x("2026-11-05", 4000), x("2026-11-20", 1000), x("2026-12-03", 300)], presto: [x("2026-11-09", 700)], antes: { vendido: 0, entrego: 9000, presto: 50, desde: "2025-01-04", hasta: "2025-12-28" } } }, con = { pantallasDelRol: [...ADMIN, "caja-bodega"], rol: "admin" };
+  for (const f of ["¿Cuánto dio la bodega en noviembre?", "¿Cuánto nos entregó la bodega en noviembre?", "¿Cuánto dinero le ha dado la bodega al rancho en noviembre?"]) { const r = pregunta(f, data, con); assert.equal(r.consulta, "bodega", f); assert.equal(r.texto, "En noviembre de 2026 la bodega le entregó al rancho $5,000 en 2 días.\nEl rancho le puso a ella $700.", f); }
+  assert.match(pregunta("¿Cuánto nos ha entregado la bodega este año?", data, con).texto, /^En lo que va de 2026 la bodega le entregó al rancho \$5,300 en 3 días\./);
+  for (const f of ["¿Cuánto le hemos prestado a la bodega?", "¿Cuánto le hemos dado a la bodega este año?"]) assert.match(pregunta(f, data, con).texto, /^En lo que va de 2026 el rancho le puso a la bodega \$700 en 1 día\.\nElla le entregó \$5,300\./, f);
+  assert.match(pregunta("¿Cuánto nos entregó la bodega en 2025?", data, con).texto, /Del 4 ene al 28 dic 2025 había entregado \$9,000: no está en el flujo/);
+  assert.notEqual(entenderPregunta("¿Cuánto ajo le hemos mandado a la bodega?")?.consulta, "bodega", "eso es producto, no dinero"); assert.match(pregunta("¿Cuánto nos ha entregado la bodega este año?", {}, { ...con, rol: "finanzas" }).texto, /no le llega a tu perfil/);
+});
+test("cuanto_cuesta_un_trabajo_o_un_cultivo_tambien_pregunta_por_lo_gastado", () => {
+  for (const f of ["¿Cuánto cuesta el deshierbe del chile?", "¿Cuánto cuesta el chile?", "¿Cuánto cuestan las estacas?"]) assert.equal(entenderPregunta(f)?.consulta, "gasto", f); assert.match(deRancho("¿Cuánto cuesta el deshierbe del chile?").texto, /\$3,000/);
+  assert.equal(entenderPregunta("¿Cuánto cuesta el kilo de ajo?")?.consulta, "costoHa"); assert.equal(entenderPregunta("¿Cuánto cuesta la hectárea de ajo?")?.consulta, "costoHa");
+});
+test("lo_que_se_ha_hecho_en_una_parcela_sin_decir_fechas_es_lo_de_su_ciclo", () => {
+  for (const f of ["¿Qué se ha hecho en Rancho 4?", "¿Qué se le ha hecho a Rancho 4?"]) { const r = deRancho(f); assert.equal(r.consulta, "hoy", f); assert.match(r.texto, /^En Rancho 4, desde el 3 dic 2026 \(Ajo 2026-2027\):\n· Riego: 1 día/, f); }
+  assert.match(deRancho("¿Qué se le ha hecho a la cosa esa?").texto, /De qué parcela|de qué días/);
+});
+test("cuantos_andan_en_un_lugar_y_cuanto_se_va_a_ocupar", () => {
+  for (const f of ["¿Cuántas personas andan en Rancho 4?", "¿Cuánta gente hay en la bodega?", "¿Quién anda en Rancho 4?"]) assert.equal(entenderPregunta(f)?.consulta, "hoy", f); assert.equal(entenderPregunta("¿Cuántos trabajadores hay?")?.consulta, "gente");
+  for (const f of ["¿Cuánto se va a ocupar el sábado?", "¿Cuánto vamos a necesitar para la raya?", "¿Cuánto hay que juntar para el sábado?"]) assert.equal(entenderPregunta(f)?.consulta, "pagado", f);
+});
+test("lo_que_falta_por_regar_empieza_por_lo_que_esta_sembrado", () => {
+  const t = pregunta("¿Qué falta por regar?", { ...RANCHO, parcelas: [...RANCHO.parcelas, { id: "p9", nombre: "Vacía", hectareas: 1 }], actividades: [{ id: "r1", fecha: "2026-01-07", parcelaId: "p9", tipo: "Riego", costoMO: 1, costoTotal: 1 }, { id: "r2", fecha: "2026-06-01", parcelaId: "p53", tipo: "Riego", costoMO: 1, costoTotal: 1 }, { id: "r3", fecha: "2026-12-03", parcelaId: "p4", tipo: "Riego", costoMO: 1, costoTotal: 1 }] }).texto;
+  assert.match(t, /^Último riego registrado de lo que hoy tiene algo sembrado:\n· Rancho 4: el jueves 3 de diciembre \(hace 6 días\)/); assert.match(t, /Otras 2 parcelas no tienen nada sembrado\./); assert.doesNotMatch(t, /Vacía/);
 });

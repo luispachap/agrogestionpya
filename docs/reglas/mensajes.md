@@ -240,6 +240,8 @@ Lo sembrado de un año o de un ciclo que ya pasó son las parcelas donde estuvo 
 
 Una palabra corta se busca entera (`comoPalabra`: «gas» encontraba el ganado y los «gastos»). «¿Qué hicieron las cuadrillas?» es lo de ellas (`loTrabajado` con
 `cuadrillas`) y, si la raya no dice qué hicieron, se dice. «¿Quién nos debe?» trae también, en su renglón, lo que le deben a la bodega, sólo a quien la puede ver.
+«¿Cuánto dio la bodega?» y «¿cuánto le hemos prestado a la bodega?» son el dinero entre ella y el rancho (`conLaBodega`), no los kilos ni lo del personal; con el producto
+dicho («cuánto ajo le mandamos») no. «¿Qué se ha hecho en Rancho 4?», sin fechas, es lo de su último ciclo; y el riego de todo el rancho empieza por lo que tiene algo sembrado.
 «¿Qué cultivo dejó más?» va ciclo por ciclo (`loQueDejoCada`): sin ventas a su nombre o sin costo no se dice cuánto quedó.
 
 **LO SEMBRADO Y CUÁNDO SE HIZO UN TRABAJO (`src/deLoSembrado.js`, 25 dic).** «¿Qué hay sembrado?», «¿dónde hay ajo?», «¿cuántas hectáreas?», «¿qué hay en

@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 347 defectos encontrados, 347 corregidos, 17 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 349 defectos encontrados, 349 corregidos, 19 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>347</b><span>defectos encontrados al usarlos: 347 corregidos y vueltos a probar (17 sin publicar), 0 abiertos</span></div>
+      <div><b>349</b><span>defectos encontrados al usarlos: 349 corregidos y vueltos a probar (19 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -539,6 +539,8 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">345</td><td>Mensajes</td><td>El asistente contestaba mal lo que se gastó en gas: sumaba la pastura del ganado y todo gasto que dijera «gastos»<div class="nota">Una palabra corta (gas, luz, hule) se busca entera (<code>comoPalabra</code>, deQueSePregunta.js).</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">346</td><td>Mensajes</td><td>«¿Quién nos debe?» decía que nada pendiente con clientes que le deben a la bodega, y «¿qué hicieron las cuadrillas?» contestaba con lo de toda la gente<div class="nota">Lo de la bodega sale en su renglón a quien puede verla; lo de las cuadrillas es sólo de ellas, y si la raya no dice qué hicieron, se dice.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">347</td><td>Mensajes</td><td>El asistente no sabía cuánta gente hubo un día ni qué cultivo dejó más, y a unas vacaciones que pagó la raya les decía trabajos<div class="nota"><code>loQueDejoCada</code> (deQueSePregunta.js) dice ciclo por ciclo y qué no se sabe. Lo que se le debe a alguien dice si se paga con cosecha.</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">348</td><td>Mensajes</td><td>«¿Cuánto dio la bodega en noviembre?» contestaba los kilos de la báscula, y «¿cuánto le hemos prestado a la bodega?», lo prestado al personal<div class="nota">Es el dinero entre la bodega y el rancho, el mismo del flujo (<code>entreLaBodegaYElRancho</code>, consultas.js).</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">349</td><td>Mensajes</td><td>«¿Qué falta por regar?» enseñaba primero las parcelas vacías y el ajo no salía; y no sabía cuánto cuesta el deshierbe, qué se ha hecho en una parcela ni cuántos andan en ella<div class="nota">El riego empieza por lo que tiene algo sembrado. Lo hecho en una parcela, sin fechas, es lo de su último ciclo (<code>loHechoAhi</code>).</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 
