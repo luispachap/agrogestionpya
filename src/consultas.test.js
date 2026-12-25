@@ -829,3 +829,20 @@ test("lo_comprado_para_el_almacen_se_dice_aunque_todavia_no_sea_gasto", () => {
   assert.match(pregunta("¿Cuánto se gastó en gasolina este mes?", data).texto, /no hay ningún trabajo ni gasto que diga «gasolina»\.[^]*\nPara el almacén se compró en esas fechas: \$4,800\. Cuenta como gasto cuando se usa\.$/);
   assert.doesNotMatch(pregunta("¿Cuánto se gastó en diésel este mes?", data).texto, /almacén/); assert.doesNotMatch(pregunta("¿Cuánto se gastó en gasolina en Rancho 4 este mes?", data).texto, /almacén/, "lo del almacén no es de una parcela");
 });
+
+// 25 dic: «¿quién anda en la bodega?», «¿quién no vino?», sin decir el día, no se entendían. Lo que se pregunta como de ahorita es de hoy.
+test("lo_que_se_pregunta_de_ahorita_es_de_hoy", () => {
+  const G = [["t1", "Persona Uno"], ["t2", "Persona Dos"]].map(([id, nombre]) => ({ id, nombre })), a = (id, fecha, mas) => ({ id: `${id}-${fecha}`, fecha, parcelaId: null, registradoPor: { tipo: "trabajador", id }, costoMO: 400, costoTotal: 400, ...mas });
+  const data = { parcelas: [{ id: "p4", nombre: "Rancho 4" }], trabajadores: G, actividades: [a("t1", "2026-12-09", { tipo: "Riego", parcelaId: "p4" }), a("t2", "2026-12-08", { tipo: "Limpieza", esBodega: true, cultivoBodega: "Ajo" })] }, r = (f) => pregunta(f, data)?.texto;
+  for (const f of ["¿Quién anda en Rancho 4?", "¿Quiénes andan en Rancho 4?", "¿Quién está en Rancho 4?", "¿Quiénes están trabajando en Rancho 4 ahorita?", "¿Quién hay en Rancho 4?"]) assert.equal(r(f), "Hoy, en Rancho 4:\n· Riego: Persona Uno", f);
+  assert.equal(r("¿Quién anda en la bodega?"), "Hoy, no hay trabajo registrado en la bodega. Eso no quiere decir que nadie fue.");
+  for (const f of ["¿Quién no vino?", "¿Quiénes faltaron?", "¿Quién no vino a trabajar?"]) assert.equal(r(f), r("¿Quién faltó hoy?"), f); for (const f of ["¿Quién vino?", "¿Quiénes están trabajando ahorita?", "¿Quién anda trabajando?"]) assert.equal(r(f), r("¿Quién vino hoy?"), f);
+  assert.equal(r("¿Dónde está Persona Uno?"), r("¿Dónde anda Persona Uno?")); assert.equal(entenderPregunta("¿Quién está de vacaciones?").consulta, "vacaciones"); assert.notEqual(entenderPregunta("¿Quién está enfermo?")?.consulta, "hoy");
+  assert.equal(pregunta("¿Cuánto se pagó el sábado pasado?", data, { pantallasDelRol: [...ADMIN, "nomina"] }).consulta, "pagado");
+});
+
+// 25 dic: con la fecha en medio («¿cuánto pagamos este mes de renta?») se buscaba un pago a una persona que se llamara «renta».
+test("lo_pagado_de_una_cosa_se_entiende_con_la_fecha_en_medio", () => {
+  for (const f of ["¿Cuánto pagamos este mes de renta?", "¿Cuánto pagamos ayer de luz?", "¿Cuánto se pagó en noviembre de luz?", "¿Cuánto pagamos esta semana de fletes?", "¿Cuánto pagamos el mes pasado por la renta?", "¿Cuánto se pagó el sábado pasado de gasolina?"]) assert.equal(entenderPregunta(f).consulta, "gasto", f);
+  for (const f of ["¿Cuánto pagamos el sábado a la gente?", "¿Cuánto pagamos el sábado de raya?", "¿Cuánto se pagó el sábado de aguinaldo?", "¿Cuánto se pagó en noviembre de 2025?", "¿Cuánto pagamos este mes de sueldos?", "¿Cuánto pagamos el sábado pasado?"]) assert.equal(entenderPregunta(f).consulta, "pagado", f);
+});

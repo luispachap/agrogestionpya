@@ -199,6 +199,7 @@ al personal antes de pagar (`loQueNoVa`); no lleva dinero y también se le conte
 «¿Quién trabajó en Rancho 1 esta semana?» (`quienesEnLugar`) son los de esa parcela con sus días, no la semana de todos. «¿Cuánto le falta a Fulano por pagar?», «¿cuánto le
 presté?» y «¿cuándo empieza a pagar?» son SU préstamo (`suPrestamo`, deUnaPersona.js), con lo que se quedó; «¿cuánto falta por pagarLE a Fulano?», lo que se le debe a él.
 **Lo comprado para el almacén se dice** al preguntar lo gastado en una cosa («¿cuánto se gastó en gasolina?»): el dinero ya salió —está en el flujo— y todavía no es gasto; se contestaba que nada.
+Lo que se pregunta como de ahorita («¿quién anda en la bodega?», «¿quién no vino?») es de HOY (`deAhorita`): se le pone el día y se contesta igual.
 
 **DEL AGUINALDO SE CONTESTA CON SU HOJA (25 dic; `C.aguinaldo`).** «¿Cuánto se debe?», «¿ya se pagó?», «¿a quién le falta?» y «¿cuánto le toca a X?» salen de
 la hoja de todos (`aguinaldoEn`, la de Pagos al personal → Prestaciones): lo pagado, lo que falta, lo que trae la hoja de la semana sin registrar y a quién
