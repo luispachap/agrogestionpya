@@ -85,7 +85,7 @@ with sync_playwright() as p:
     caso("las dos fotos con GPS dentro del límite se ubican en la PARCELA UNO; la que no trae GPS no se adivina", "PARCELA UNO" in tx and ("sin GPS" in tx.lower() or "no trae" in tx.lower() or "¿De qué parcela es?" in tx), tx[:1500])
     A.get_by_role("button", name="Guardar el vuelo").click(); A.wait_for_timeout(800)
     vu = A.evaluate("() => window.__agroDatos.vuelos || []")
-    caso("se guarda UN vuelo de la parcela uno con sus 2 fotos, y se dice que la otra no se guardó", len(vu) == 1 and vu[0]["parcelaId"] == "p1" and vu[0]["cuantas"] == 2 and any("NO se guardaron" in x for x in A.dialogos), ([(v.get("parcelaId"), v.get("cuantas")) for v in vu], A.dialogos[-1:]))
+    caso("se guarda UN vuelo de la parcela uno con sus 2 fotos, y se dice que la otra no se guardó", len(vu) == 1 and vu[0]["parcelaId"] == "p1" and vu[0]["cuantas"] == 2 and any("1 foto NO se guardó" in x for x in A.dialogos), ([(v.get("parcelaId"), v.get("cuantas")) for v in vu], A.dialogos[-1:]))
     caso("las fotos no van dentro del registro: quedan como archivos aparte", all(str(f.get("dataUrl", "")).startswith("archivo:") for v in vu for f in v.get("fotos", [])), [str(f.get("dataUrl"))[:20] for v in vu for f in v.get("fotos", [])])
     caso("subió", subio(A, 60))
 
