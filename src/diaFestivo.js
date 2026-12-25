@@ -14,12 +14,21 @@
 //  ese día, se dice y se cambia con historial.
 // ════════════════════════════════════════════════════════════════════════
 import { festivoEn, festivosEntre } from "./festivos.js";
-import { registradosPorDia, ausenciasDe, registrarAusencia, leToca } from "./pagos.js";
+import { registradosPorDia, ausenciasDe, registrarAusencia, leToca, T_AUSENCIA } from "./pagos.js";
 import { decidirJornada, decisionesDeJornada, TIPO_ASIGNACION } from "./cuadrillas.js";
 import { TIPO_MARCA } from "./checador.js";
 import { corregirEvento, cancelarEvento, vigentes } from "./eventos.js";
 import { sueldoVigente, sumarDinero, sumarDias, diaConNombre, diaDeLaSemana } from "./calculos.js";
 
+export const juntos = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`);
+
+// DE QUIÉN NO HAY NADA EN TODA LA SEMANA, aunque de los demás sí (25 dic): ponerle ese día es pagárselo, y puede que no esté viniendo. Se dice y se
+// pregunta por ellos aparte. Un festivo o un descanso que se puso a todos no dice que alguien esté viniendo; con un solo día registrado todavía no se sabe.
+function sinNadaEnLaSemana(faltan, fecha, { personas, eventos, actividades, asistencia }) {
+  const lunes = sumarDias(fecha, 1 - diaDeLaSemana(fecha)), { por } = registradosPorDia({ personas, actividades, asistencia, desde: lunes, hasta: sumarDias(lunes, 6), eventos: eventos.filter(e => !(e.tipo === T_AUSENCIA && ["festivo", "descanso"].includes(e.datos?.clase))) });
+  const dias = [...por.keys()].filter(f => f !== fecha), sin = dias.length < 2 ? [] : faltan.filter(p => dias.filter(f => leToca(p, f) && (!p.fechaIngreso || p.fechaIngreso <= f)).length > 1 && !dias.some(f => por.get(f).has(p.id)));
+  return sin;
+}
 // Cómo está ese día: a quién le falta (le tocaba venir y no tiene nada), a quién ya se le puso, quién tiene vacaciones y
 // quién sí trabajó (con lo que se le pagaría si se le da el doble, y si alguien ya lo decidió).
 export function comoEstaElDia({ fecha, personas = [], eventos = [], actividades = [], asistencia = [] }) {
@@ -30,9 +39,9 @@ export function comoEstaElDia({ fecha, personas = [], eventos = [], actividades 
   // Cómo se paga un día se decide sobre su JORNADA (que checó o que se le pintó el día). A quien sólo se le tecleó una
   // actividad en otra pantalla, o hizo un destajo, esa decisión no le movería el pago: se le da como bono, y se dice.
   const conJornada = new Set(vigentes(eventos).filter(e => e.fecha === fecha && (e.tipo === TIPO_MARCA || e.tipo === TIPO_ASIGNACION)).flatMap(e => [e.datos?.trabajadorId, ...(e.datos?.trabajadorIds || [])]));
+  const faltan = gente.filter(p => !algo.has(p.id) && leToca(p, fecha) && (!p.fechaIngreso || p.fechaIngreso <= fecha));
   return {
-    fecha, festivo: festivoEn(fecha),
-    faltan: gente.filter(p => !algo.has(p.id) && leToca(p, fecha) && (!p.fechaIngreso || p.fechaIngreso <= fecha)),
+    fecha, festivo: festivoEn(fecha), faltan, sinSemana: sinNadaEnLaSemana(faltan, fecha, { personas, eventos, actividades, asistencia }),
     puestos: deClase("festivo"), vacaciones: deClase("vacaciones"),
     trabajaron: gente.filter(p => algo.has(p.id) && !conAus.has(p.id)).map(p => {
       const sueldo = sueldoVigente(p, fecha).sueldo, porDia = (p.modalidadPago || "dia") === "dia" && conJornada.has(p.id);
@@ -43,8 +52,9 @@ export function comoEstaElDia({ fecha, personas = [], eventos = [], actividades 
 
 // Poner ese día como descansado y pagado a quien no tiene nada registrado. `causa`: por qué no se trabajó (en un festivo de
 // ley ya se sabe). Un registro por persona: si alguien sí vino, se le quita sólo a él.
-export function ponerDiaSinTrabajo({ dia, causa = "", quien, cuando, azar, semanaCerrada = false }) {
-  const { fecha, festivo, faltan } = dia || {};
+// `menos`: a quienes no (de quien no hay nada en toda la semana, si así se contesta).
+export function ponerDiaSinTrabajo({ dia, causa = "", menos = [], quien, cuando, azar, semanaCerrada = false }) {
+  const { fecha, festivo } = dia || {}, faltan = (dia?.faltan || []).filter(p => !menos.includes(p.id)), fuera = (dia?.faltan || []).filter(p => menos.includes(p.id)).map(p => p.nombre);
   if (!fecha) return { ok: false, dice: "Falta de qué día se trata." };
   if (semanaCerrada) return { ok: false, dice: "Esa semana ya está cerrada. Para cambiarla hay que reabrirla (con motivo)." };
   if (!faltan?.length) return { ok: false, dice: "Ese día no hay a quién ponérselo: todos tienen algo registrado." };
@@ -54,7 +64,7 @@ export function ponerDiaSinTrabajo({ dia, causa = "", quien, cuando, azar, seman
     if (!r.ok) return r;
     eventos.push(...r.eventos);
   }
-  return { ok: true, eventos, dice: `Listo: el ${diaConNombre(fecha)} queda como ${festivo ? `festivo (${festivo.nombre})` : "descanso pagado"} para ${eventos.length === 1 ? "una persona" : `${eventos.length} personas`}. Se les paga su día y no se le carga a ninguna parcela.` };
+  return { ok: true, eventos, dice: `Listo: el ${diaConNombre(fecha)} queda como ${festivo ? `festivo (${festivo.nombre})` : "descanso pagado"} para ${eventos.length === 1 ? "una persona" : `${eventos.length} personas`}. Se les paga su día y no se le carga a ninguna parcela.${fuera.length ? ` A ${juntos(fuera)} no se ${fuera.length === 1 ? "le" : "les"} puso.` : ""}` };
 }
 // Siempre sí se trabajó: se quita a todos, con motivo. Queda cancelado, no borrado.
 export function quitarDiaSinTrabajo({ dia, motivo, quien, cuando, semanaCerrada = false }) {
@@ -100,4 +110,5 @@ export function festivosPorDecir({ hoy, antes = ANTES, ...resto }) {
   return festivosEntre(sumarDias(hoy, -6 - diaDeLaSemana(hoy)), sumarDias(hoy, antes)).filter(f => registradosPorDia({ ...resto, desde: sumarDias(f.fecha, -14), hasta: f.fecha }).por.size > 0)
     .map(f => comoEstaElDia({ fecha: f.fecha, ...resto })).filter(faltaDecir);
 }
-export const faltaDecir = (d) => !!d && (d.faltan.length > 0 || (!!d.festivo && (d.vacaciones.length > 0 || d.trabajaron.some(t => t.porDia && !t.decidido))));
+// Puesto a los demás, de quien no hay nada en toda la semana ya no se sigue preguntando.
+export const faltaDecir = (d) => !!d && (d.faltan.length > (d.puestos.length ? (d.sinSemana || []).length : 0) || (!!d.festivo && (d.vacaciones.length > 0 || d.trabajaron.some(t => t.porDia && !t.decidido))));

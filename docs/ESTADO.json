@@ -3807,6 +3807,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Salen de la misma cuenta de Pagos al personal y de lo que propone «Pagar a todos» (`src/deLaRaya.js`). Lo que falta registrar se dice aparte, con los sueldos."
+  },
+  {
+   "n": 330,
+   "modulo": "Pagos al personal",
+   "que": "La tarjeta del día festivo y «No se trabajó: pagarles su día» le ponían ese día pagado también a quien no tiene nada registrado en toda la semana, sin decirlo: con la semana de Navidad, a cuatro personas",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se dice quiénes son y se pregunta por ellos aparte; con «No» se les pone sólo a los demás. Lo decide una persona, como siempre."
   }
  ],
  "no_se_pudo": [

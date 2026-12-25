@@ -37,6 +37,21 @@ test("el_festivo_se_pone_de_un_toque_a_quien_no_tiene_nada_registrado_y_se_le_pa
   assert.equal(CLASES_AUSENCIA.festivo.paga, true);
 });
 
+// 25 dic: con la semana de Navidad de verdad, la tarjeta le ponía su día a cuatro personas de las que no había NADA en toda la semana, sin decirlo.
+test("de_quien_no_hay_nada_en_toda_la_semana_se_dice_y_se_puede_dejar_fuera", () => {
+  const MAR = "2026-12-22", MIE = "2026-12-23", JUE = "2026-12-24", vac = registrarAusencia({ trabajadorId: "t3", desde: MAR, clase: "vacaciones", autorizo: "Admin", quien: admin, cuando: a_(MAR, "09:00"), capturado: a_(MAR, "09:00"), azar: azar() }).eventos;
+  const evs = [...trabajo("t1", LUN), ...trabajo("t2", LUN), ...trabajo("t1", MAR), ...vac, ...trabajo("t1", MIE)], sin = (d) => d.sinSemana.map(p => p.id);
+  assert.deepEqual(sin(como(evs)), ["t4"], "quien vino un día o tiene vacaciones sí está"); assert.deepEqual(como(evs).faltan.map(p => p.id), ["t1", "t2", "t3", "t4"]);
+  // Los demás días sin trabajar que se pusieron a todos no dicen que alguien esté viniendo.
+  const jueves = ponerDiaSinTrabajo({ dia: como(evs, JUE), causa: "Nochebuena", ...sello() }); assert.equal(jueves.eventos.length, 4); assert.deepEqual(sin(como([...evs, ...jueves.eventos])), ["t4"]);
+  const r = ponerDiaSinTrabajo({ dia: como(evs), menos: ["t4"], ...sello() }); assert.ok(r.ok, r.dice); assert.deepEqual(r.eventos.map(e => e.datos.trabajadorId), ["t1", "t2", "t3"]); assert.match(r.dice, /para 3 personas\. .*A Cuatro no se le puso\.$/);
+  const ya = como([...evs, ...r.eventos]); assert.deepEqual(ya.faltan.map(p => p.id), ["t4"]); assert.equal(faltaDecir(ya), false, "dicho que a él no, el inicio no lo sigue preguntando"); assert.equal(faltaDecir(como(evs)), true);
+  assert.equal(faltaDecir(como([...evs, ...r.eventos, ...trabajo("t4", MIE)])), true, "si luego se registra que sí vino esa semana, se vuelve a ofrecer");
+  // Con un solo día registrado no se sabe todavía quién está viniendo; y si de nadie hay nada, no se señala a nadie.
+  assert.deepEqual(sin(como(trabajo("t1", LUN))), []); assert.deepEqual(sin(como([])), []);
+  assert.equal(ponerDiaSinTrabajo({ dia: { ...como(evs), faltan: [gente[3]] }, menos: ["t4"], ...sello() }).ok, false);
+});
+
 test("el_festivo_se_puede_dejar_puesto_desde_antes_y_sale_en_el_aviso_tres_dias_antes", () => {
   const lunes = trabajo("t1", LUN), ver = (hoy, eventos = []) => festivosPorDecir({ hoy, personas: gente, eventos: [...lunes, ...eventos] }).map(d => d.festivo.nombre);
   assert.deepEqual(festivosPorDecir({ hoy: "2026-12-23", personas: gente, eventos: [] }), [], "un rancho que todavía no registra nada aquí no tiene qué contestar");

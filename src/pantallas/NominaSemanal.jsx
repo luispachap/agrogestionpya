@@ -110,11 +110,11 @@ function DiasSinRegistrar({ hoy, hoySinNada, atrasados: todos, sinMarcas, abrirT
           {sinTrabajo && atrasados.map(f => <NoSeTrabajo key={`no-${f}`} fecha={f} {...sinTrabajo} className="acc-link text-xs" style={{ padding: "0 6px" }} texto={`El ${diaConNombre(f)} no se trabajó`} />)}</div>
           : <div className="text-xs text-muted" style={{ marginTop: 4 }}>Lo registra quien lleva el rancho, en El día, en la tabla por cortes.</div>}
       </>}
-      {conMarcasPendientes.map(f => { const k = sinMarcas.get(f).size; return <div key={f} className="flex-b" style={{ gap: 8, marginTop: atrasados.length ? 8 : 0 }}>
-        <span className="text-sm">El {diaConNombre(f)}: {k === 1 ? "1 persona está pintada" : `${k} personas están pintadas`} en la tabla y no {k === 1 ? "tiene" : "tienen"} entrada ni salida. {conLaHoja ? "Ya se pagó con la raya de Excel; sin sus marcas, su costo no llega a la parcela." : `Ese día todavía no ${k === 1 ? "le" : "les"} cuenta.`}</span>
+      {conMarcasPendientes.map(f => { const k = sinMarcas.get(f).size; return <div key={f} className="flex-b" style={{ gap: 8, flexWrap: "wrap", marginTop: atrasados.length ? 8 : 0 }}>
+        <span className="text-sm" style={{ flex: "1 1 220px" }}>El {diaConNombre(f)}: {k === 1 ? "1 persona está pintada" : `${k} personas están pintadas`} en la tabla y no {k === 1 ? "tiene" : "tienen"} entrada ni salida. {conLaHoja ? "Ya se pagó con la raya de Excel; sin sus marcas, su costo no llega a la parcela." : `Ese día todavía no ${k === 1 ? "le" : "les"} cuenta.`}</span>
         {abrirTabla && <span style={{ flex: "0 0 auto" }}>{boton(f, `Abrir la tabla del ${diaConNombre(f)}`)}</span>}</div>; })}
-      {hoySinNada && <div className="flex-b" style={{ gap: 8, marginTop: atrasados.length || conMarcasPendientes.length ? 8 : 0 }}>
-        <span className="text-sm text-muted">Hoy ({diaConNombre(hoy)}) todavía no hay nada registrado.</span>
+      {hoySinNada && <div className="flex-b" style={{ gap: 8, flexWrap: "wrap", marginTop: atrasados.length || conMarcasPendientes.length ? 8 : 0 }}>
+        <span className="text-sm text-muted" style={{ flex: "1 1 220px" }}>Hoy ({diaConNombre(hoy)}) todavía no hay nada registrado.</span>
         {abrirTabla && <span style={{ flex: "0 0 auto" }}>{boton(hoy, "Registrar el trabajo de hoy")}</span>}</div>}
     </div>
   );

@@ -3,15 +3,19 @@
 // paga nada sola: propone, dice cuánto es, y lo toca una persona.
 import { useMemo } from "react";
 import { fmt, sumarDinero, sumarDias, diaConNombre, diaDeLaSemana } from "../calculos.js";
-import { comoEstaElDia, festivosPorDecir, ponerDiaSinTrabajo, quitarDiaSinTrabajo, vacacionesPorFestivo, decidirFestivoTrabajado } from "../diaFestivo.js";
+import { comoEstaElDia, festivosPorDecir, faltaDecir, juntos, ponerDiaSinTrabajo, quitarDiaSinTrabajo, vacacionesPorFestivo, decidirFestivoTrabajado } from "../diaFestivo.js";
 import { cambioPermitido } from "../eventos.js";
 import { estadoDeSemana } from "../cierres.js";
 import { diasDeLaRaya } from "../hoy.js";
-import { avisar, pedirTexto } from "../avisar.js";
+import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { today, quienDe, seOfrece, puedeOp } from "../piezas.jsx";
 
-const juntos = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`);
 const quienes = (l) => (l.length <= 4 ? juntos(l) : `${l.length} personas`);
+// De quien no hay nada en toda la semana se pregunta aparte: a quiénes NO se les pone. (Contestar que no, o cerrar el cuadro, los deja fuera.)
+const aQuienesNo = async (dia) => {
+  const s = dia.sinSemana || []; if (!s.length) return [];
+  return (await preguntar(`De ${juntos(s.map(p => p.nombre))} no hay nada registrado en toda la semana. ¿También se ${s.length === 1 ? "le" : "les"} paga ese día? Con “No” se les pone sólo a los demás.`)) ? [] : s.map(p => p.id);
+};
 const lunesDe = (f) => sumarDias(f, 1 - diaDeLaSemana(f));
 export const semanaCerradaDe = (data, fecha) => estadoDeSemana(data.eventos || [], lunesDe(fecha), sumarDias(lunesDe(fecha), 6)).estado === "cerrada";
 const PUEDEN = ["admin", "encargado"];
@@ -21,12 +25,12 @@ export const comoEstaEn = (data, fecha) => comoEstaElDia({ fecha, personas: data
 export function DiaFestivo({ dia, data, add, upd, session, siempre = false }) {
   const quien = quienDe(session), hoy = today(), cerrada = semanaCerradaDe(data, dia.fecha);
   if (!dia.festivo || !PUEDEN.includes(quien.rol)) return null;
-  const { fecha, festivo, faltan, puestos, vacaciones, trabajaron } = dia, antes = fecha > hoy;
+  const { fecha, festivo, faltan, sinSemana = [], puestos, vacaciones, trabajaron } = dia, antes = fecha > hoy;
   const porDecidir = trabajaron.filter(t => t.porDia && !t.decidido), sinCuenta = trabajaron.filter(t => !t.porDia), decididos = trabajaron.filter(t => t.decidido);
-  if (!siempre && (cerrada || !(faltan.length || vacaciones.length || porDecidir.length))) return null;
+  if (!siempre && (cerrada || !faltaDecir(dia))) return null;
   const sello = () => ({ quien, cuando: new Date().toISOString(), semanaCerrada: cerrada });
   const nombre = (id) => (data.trabajadores || []).find(t => t.id === id)?.nombre || "Alguien";
-  const poner = () => { const r = ponerDiaSinTrabajo({ dia, ...sello() }); if (!r.ok) { avisar(r.dice); return; } r.eventos.forEach(e => add("eventos", e)); avisar(r.dice); };
+  const poner = async () => { const menos = faltan.length > sinSemana.length ? await aQuienesNo(dia) : [], r = ponerDiaSinTrabajo({ dia, menos, ...sello() }); if (!r.ok) { avisar(r.dice); return; } r.eventos.forEach(e => add("eventos", e)); avisar(r.dice); };
   const quitar = async () => {
     const motivo = await pedirTexto(`¿Por qué se le quita el festivo a ${puestos.length === 1 ? nombre(puestos[0].datos.trabajadorId) : `las ${puestos.length} personas`}? Queda escrito con tu nombre.`, "Sí se va a trabajar ese día");
     if (motivo == null || !motivo.trim()) return;
@@ -52,6 +56,7 @@ export function DiaFestivo({ dia, data, add, upd, session, siempre = false }) {
       {cerrada && <div className="text-xs text-muted">Esa semana ya está cerrada: para cambiar algo de ese día hay que reabrirla (con motivo).</div>}
       {faltan.length > 0 && !cerrada && <>
         <div className="text-sm" style={{ marginBottom: 8 }}>{antes ? "Es descanso de ley: si no se trabaja, cada quien cobra su día igual. Se puede dejar puesto desde hoy; si alguien sí viene, se le quita sólo a él." : `${faltan.length <= 4 ? quienes(faltan.map(p => p.nombre)) : `${faltan.length} personas`} no ${faltan.length === 1 ? "tiene" : "tienen"} nada registrado ese día. Es descanso de ley: se ${faltan.length === 1 ? "le" : "les"} paga su día igual.`}</div>
+        {sinSemana.length > 0 && faltan.length > sinSemana.length && <div className="text-xs" style={{ marginBottom: 8, color: "var(--gold)" }}>De {juntos(sinSemana.map(p => p.nombre))} no hay nada registrado en toda la semana: al tocarlo se pregunta si también a {sinSemana.length === 1 ? "esa persona" : "ellos"}.</div>}
         <button className="btn btn-accent" style={{ width: "100%" }} onClick={poner}>{antes ? "Dejarlo puesto" : "Se descansó: ponerlo"} {faltan.length === 1 ? `para ${faltan[0].nombre}` : `para las ${faltan.length} personas`}</button>
       </>}
       {vacaciones.length > 0 && !cerrada && <div style={{ marginTop: 10 }}>
@@ -84,7 +89,7 @@ export function NoSeTrabajo({ fecha, data, add, session, texto = "No se trabajó
     const dia = comoEstaEn(data, fecha), cerrada = semanaCerradaDe(data, fecha);
     const causa = dia.festivo ? dia.festivo.nombre : await pedirTexto(`¿Por qué no se trabajó el ${diaConNombre(fecha)}? A las ${dia.faltan.length} personas que no tienen nada registrado se les paga su día, y no se le carga a ninguna parcela.`, "");
     if (causa == null || !causa.trim()) return;
-    const r = ponerDiaSinTrabajo({ dia, causa: causa.trim(), quien, cuando: new Date().toISOString(), semanaCerrada: cerrada });
+    const menos = dia.faltan.length > dia.sinSemana.length ? await aQuienesNo(dia) : [], r = ponerDiaSinTrabajo({ dia, causa: causa.trim(), menos, quien, cuando: new Date().toISOString(), semanaCerrada: cerrada });
     if (r.ok) r.eventos.forEach(e => add("eventos", e));
     avisar(r.dice);
   };

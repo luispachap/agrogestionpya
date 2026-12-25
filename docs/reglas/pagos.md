@@ -205,6 +205,8 @@ en los 14 días anteriores), y en su día siempre. Tres cosas distintas:
 - **No se trabajó** → «Pagarles su día» (`ponerDiaSinTrabajo`): una `ausencia` de clase `festivo` por persona de planta que ese
   día le tocaba venir y de la que no hay nada. Se le paga su día (semana ÷ 6, como cualquier otro) y es costo de personal
   (`ind_festivo`, de fábrica repartido entre sus actividades del mes, como el descanso). Se deshace con motivo.
+  **De quien no hay nada en toda la semana se pregunta aparte** (`sinSemana`, 25 dic): la tarjeta y «No se trabajó» le ponían su día también a cuatro personas de
+  las que no había un solo registro esa semana, sin decirlo. Con «No» se les pone sólo a los demás y el inicio ya no pregunta por ellos.
 - **Sí vino** → su día sigue siendo su día hasta que alguien diga cómo se paga: «Su día y además el doble» (LFT art. 75;
   `decision_jornada` con pago `festivo`, factor 3, y va entero a lo que hizo) o «Sólo su día». Mientras no se diga, sale en
   «Decisiones sobre cómo se paga un día» y en la tarjeta. Ese pago sólo existe en un festivo de ley.

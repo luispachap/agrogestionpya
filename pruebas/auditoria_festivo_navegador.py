@@ -180,6 +180,17 @@ with sync_playwright() as p:
     todos = [e for e in datos(G)["eventos"] if e["tipo"] == "ausencia" and e["fecha"] == ANO]
     caso("si siempre sí se trabaja, un toque se lo quita a los cuatro, con su porqué, y nada se borra", not [e for e in todos if viva(e)] and len(todos) == 5 and all(e["cancelado"]["motivo"] == "Sí se va a trabajar ese día" for e in todos if e["estado"] == "cancelado"), [(e["datos"]["clase"], e["estado"]) for e in todos])
     caso("todo subió a la nube", subio(G))
+    # ══ 5b · De quien no hay NADA en toda la semana se pregunta aparte (25 dic: la tarjeta le ponía su día a cuatro personas así, sin decirlo) ══
+    for quien in ("t-ana", "t-beto", "t-caro"):
+        G.get_by_role("button", name="Registrar permiso, descanso, vacaciones o falta").click(); G.wait_for_timeout(250)
+        G.get_by_label("De quién").select_option(quien); G.get_by_label("Desde", exact=True).fill("2026-12-28"); G.get_by_label("Hasta", exact=True).fill("2026-12-29"); G.get_by_label("Qué fue").select_option("vacaciones"); G.get_by_label("Quién autorizó").fill("ADMIN"); boton(G, "Guardar", exact=True).last.click(); G.wait_for_timeout(400)
+    subio(G); K = aparato(ADM, "2027-01-02", "10:00"); f = fest(K, "Año Nuevo"); tf = plano(f.inner_text()) if f.count() else ""
+    caso("la tarjeta dice de quién no hay nada en toda la semana", "4 personas" in tf or "ANA INVENTADA, BETO INVENTADO, CARO INVENTADA y DANI INVENTADO" in tf and "De DANI INVENTADO no hay nada registrado en toda la semana" in tf, tf)
+    K.acepta = False; boton(f, "Se descansó: ponerlo para las 4 personas").click(); K.wait_for_timeout(700); au = evs(K, "ausencia", ANO)
+    caso("se pregunta por él aparte, y con «No» se les pone sólo a los otros tres", any(k == "confirm" and "De DANI INVENTADO no hay nada registrado en toda la semana. ¿También se le paga ese día?" in m for k, m, _ in K.dialogos) and sorted(e["datos"]["trabajadorId"] for e in au) == ["t-ana", "t-beto", "t-caro"] and "A DANI INVENTADO no se le puso" in cuerpo(K), [K.dialogos[-2:], len(au)])
+    caso("dicho, el inicio ya no pregunta por él; en la tabla de ese día sí se le puede poner", fest(K, "Año Nuevo").count() == 0)
+    tabla(K, ANO); f = fest(K, "Año Nuevo"); K.acepta = True; n = len(K.dialogos); boton(f, "Se descansó: ponerlo para DANI INVENTADO").click(); K.wait_for_timeout(600)
+    caso("si siempre sí le toca, se le pone a él solo, sin volver a preguntar", len(evs(K, "ausencia", ANO)) == 4 and not [1 for k, m, _ in K.dialogos[n:] if k == "confirm"], K.dialogos[n:]); subio(K)
     for pg, n in ((A, "tabla"), (B, "maquinaria"), (C, "tabla de Navidad"), (D, "recibo"), (G, "asistencia")):
         caso(f"a 390 px nada se sale de lado ({n})", pg.evaluate("document.documentElement.scrollWidth") <= 391, pg.evaluate("document.documentElement.scrollWidth"))
     # ══ 6 · Diciembre de 2027: vuelve el recordatorio del salario mínimo del año que viene ══

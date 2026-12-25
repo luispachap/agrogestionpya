@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 329 defectos encontrados, 329 corregidos, 14 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 330 defectos encontrados, 330 corregidos, 15 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>329</b><span>defectos encontrados al usarlos: 329 corregidos y vueltos a probar (14 sin publicar), 0 abiertos</span></div>
+      <div><b>330</b><span>defectos encontrados al usarlos: 330 corregidos y vueltos a probar (15 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -521,6 +521,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">327</td><td>Pagos al personal</td><td>De los días de vacaciones de cada quien se decía sólo cuántos le tocan al cumplir el año que corre, no los del año que ya cumplió, que son los que puede tomar; y la fecha salía como «2027-07-07»<div class="nota">Una sola frase para Pagos al personal y para el asistente (<code>diasQueLeTocan</code>), con las fechas como en toda la app. No cambia ninguna cuenta.</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">328</td><td>Pagos al personal</td><td>El abono a un préstamo que se escribía en el renglón de alguien, sin tocar «Abonar a préstamo», bajaba el total a pagar, salía en la hoja que se firma y en el cierre de la semana, y el préstamo seguía igual; y «Pagar a todos» pagaba completo sin decir que esa persona debe ni en qué se quedó<div class="nota">Escrito y sin poner no cuenta en ningún lado; antes de sacar la hoja o de pagar se pregunta si se pone, y no se cierra la semana con algo escrito. «Pagar a todos» dice lo que debe cada quien y lo que se escribió al autorizar su préstamo. Sigue sin descontarse nada solo.</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">329</td><td>Mensajes</td><td>A «¿a quién le falta pagarle?» el asistente contestaba la cifra de todos juntos y no los nombres; «¿cuánto es de raya?», «¿cuánto se va a pagar hoy?» y «¿cuánto hay que transferir?» no las sabía; y al decir lo que le toca a alguien no decía que debe un préstamo ni en qué se quedó<div class="nota">Salen de la misma cuenta de Pagos al personal y de lo que propone «Pagar a todos» (<code>src/deLaRaya.js</code>). Lo que falta registrar se dice aparte, con los sueldos.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">330</td><td>Pagos al personal</td><td>La tarjeta del día festivo y «No se trabajó: pagarles su día» le ponían ese día pagado también a quien no tiene nada registrado en toda la semana, sin decirlo: con la semana de Navidad, a cuatro personas<div class="nota">Se dice quiénes son y se pregunta por ellos aparte; con «No» se les pone sólo a los demás. Lo decide una persona, como siempre.</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 
