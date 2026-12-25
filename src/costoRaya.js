@@ -173,7 +173,7 @@ export function nombreDelDia(d, cd = { clave: d?.actividad || "" }, catalogo = n
   if (porClave && porClave !== String(cd.clave).trim()) return porClave;
   const texto = d?.escrito?.actividad || d?.observacion || "";
   const lt = actividadDeTexto(texto) || (cd.clave ? actividadDeTexto(cd.clave) : null);
-  if (lt) return lt.nombre;
+  if (lt) return nombreDelCatalogo(lt.nombre);   // escrita con letra es la misma que con su clave: «EMPACAR» es Empaque
   return porClave || texto || "Trabajo";
 }
 

@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (325: 325 corregidos, 10 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (326: 326 corregidos, 11 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -434,6 +434,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 323 | Mensajes | De una persona se contestaba otra cosa: a «¿desde cuándo trabaja?», el último día de «Trabajo general»; a «¿cuánto debe?» de quien no debe nada, todo lo que se le debe a los proveedores; y sus vacaciones y la hora en que checó, «todavía no la sé» | P3 | Corregido **sin publicar**: Sale de su ficha, de la cuenta de vacaciones de Pagos al personal (sólo a quien la ve) y del checador (`deUnaPersona.js`). Quien no debe nada: «no debe nada». «Vacaciones de Fulano del 21 al 23» no es pregunta: es un registro. |
 | 324 | Reporte de la bodega | En lo vendido por producto, cada producto salía en dos renglones: uno hasta mayo y otro desde junio, porque el libro de Excel lo escribe «GUAJILLO», «AJO *8» o «FRIJ. PINTO», y el programa, «CHILE GUAJILLO», «AJO #8» y «FRIJOL PINTO». El más vendido parecía la mitad. A un proveedor le pasaba lo mismo por una letra | P2 | Corregido **sin publicar**: Cada producto tiene un nombre, venga de donde venga (`productosDeBodega.js`): sólo se juntan si son exactamente el mismo, y la hoja dice cuáles se juntaron. Los totales son los mismos. |
 | 325 | Mensajes | El asistente contestaba otra cosa de la preguntada: «¿cuánto efectivo salió?» traía también las transferencias; «¿cuánto costó el corte del chile?», el de dos ciclos junto; «¿cuántas hectáreas de ajo hubo el año pasado?», las de ahorita; «¿cuándo fue la última lluvia?», cuánto lleva lloviendo en el año; y «¿qué se vendió más en la bodega?», el total de todo | P3 | Corregido **sin publicar**: Lo que salió en efectivo o por transferencia sale de cada movimiento del flujo, y dice cuánto no trae con qué se pagó. Un trabajo de un cultivo sin decir fechas, ciclo por ciclo. Lo de un año o un ciclo que ya pasó, las parcelas donde estuvo. Lo de la bodega, por producto; si el mes no trae su detalle, se dice. |
+| 326 | De la raya al costo | La misma actividad salía con dos nombres en los reportes: Empaque y Empacar, Limpieza y Limpiar, Arreglar maquinaria y Reparar maquinaria, según si la raya la trae con su clave o escrita con letra | P3 | Corregido **sin publicar**: Lo leído por su texto también pasa por el nombre del catálogo (`nombreDelDia`). Sólo cambia el nombre: los ciclos, los apartados y el resultado dan lo mismo. |
 
 ## Lo que no se pudo ejecutar y por qué
 

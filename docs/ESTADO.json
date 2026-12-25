@@ -3771,6 +3771,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Lo que salió en efectivo o por transferencia sale de cada movimiento del flujo, y dice cuánto no trae con qué se pagó. Un trabajo de un cultivo sin decir fechas, ciclo por ciclo. Lo de un año o un ciclo que ya pasó, las parcelas donde estuvo. Lo de la bodega, por producto; si el mes no trae su detalle, se dice."
+  },
+  {
+   "n": 326,
+   "modulo": "De la raya al costo",
+   "que": "La misma actividad salía con dos nombres en los reportes: Empaque y Empacar, Limpieza y Limpiar, Arreglar maquinaria y Reparar maquinaria, según si la raya la trae con su clave o escrita con letra",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo leído por su texto también pasa por el nombre del catálogo (`nombreDelDia`). Sólo cambia el nombre: los ciclos, los apartados y el resultado dan lo mismo."
   }
  ],
  "no_se_pudo": [

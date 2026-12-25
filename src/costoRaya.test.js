@@ -206,6 +206,12 @@ test("el_detalle_dice_el_nombre_de_la_actividad_no_su_clave", async () => {
   assert.equal(nombreDeActividad("", cat), "");
 });
 
+// Luis, 17 dic: «sí, júntalas». Con su clave «Empacar» ya era Empaque; escrito con letra, seguía siendo otra actividad y en los reportes salían las dos (25 dic).
+test("la_misma_actividad_escrita_con_letra_o_con_su_clave_es_una_sola", async () => {
+  const { nombreDelDia } = await import("./costoRaya.js"), cat = new Map([["A30", { clave: "A30", clase: "actividad", significado: "Empacar" }]]);
+  assert.equal(nombreDelDia({ actividad: "A30" }, undefined, cat), "Empaque");
+  for (const [escrito, es] of [["EMPACAR CHILES", "Empaque"], ["LIMPIAR BODEGA", "Limpieza"], ["MECANICO", "Arreglar maquinaria"], ["DESHIERBE SF1", "Deshierbe"], ["CRIBAR FRIJOL", "Cribar"]]) assert.equal(nombreDelDia({ actividad: "", escrito: { actividad: escrito } }, undefined, cat), es, escrito);
+});
 test("una_clave_mal_escrita_se_lee_por_lo_que_esa_persona_hizo_esa_semana", async () => {
   const { claveDelDia } = await import("./costoRaya.js");
   const cat = new Map([["A08", { clave: "A08", clase: "actividad", significado: "Deshierbar" }], ["A26", { clave: "A26", clase: "actividad", significado: "Limpiar" }], ["A24", { clave: "A24", clase: "actividad", significado: "Corte" }]]);

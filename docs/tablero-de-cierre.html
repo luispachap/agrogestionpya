@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 325 defectos encontrados, 325 corregidos, 10 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 326 defectos encontrados, 326 corregidos, 11 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>325</b><span>defectos encontrados al usarlos: 325 corregidos y vueltos a probar (10 sin publicar), 0 abiertos</span></div>
+      <div><b>326</b><span>defectos encontrados al usarlos: 326 corregidos y vueltos a probar (11 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -517,6 +517,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">323</td><td>Mensajes</td><td>De una persona se contestaba otra cosa: a «¿desde cuándo trabaja?», el último día de «Trabajo general»; a «¿cuánto debe?» de quien no debe nada, todo lo que se le debe a los proveedores; y sus vacaciones y la hora en que checó, «todavía no la sé»<div class="nota">Sale de su ficha, de la cuenta de vacaciones de Pagos al personal (sólo a quien la ve) y del checador (<code>deUnaPersona.js</code>). Quien no debe nada: «no debe nada». «Vacaciones de Fulano del 21 al 23» no es pregunta: es un registro.</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">324</td><td>Reporte de la bodega</td><td>En lo vendido por producto, cada producto salía en dos renglones: uno hasta mayo y otro desde junio, porque el libro de Excel lo escribe «GUAJILLO», «AJO *8» o «FRIJ. PINTO», y el programa, «CHILE GUAJILLO», «AJO #8» y «FRIJOL PINTO». El más vendido parecía la mitad. A un proveedor le pasaba lo mismo por una letra<div class="nota">Cada producto tiene un nombre, venga de donde venga (<code>productosDeBodega.js</code>): sólo se juntan si son exactamente el mismo, y la hoja dice cuáles se juntaron. Los totales son los mismos.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">325</td><td>Mensajes</td><td>El asistente contestaba otra cosa de la preguntada: «¿cuánto efectivo salió?» traía también las transferencias; «¿cuánto costó el corte del chile?», el de dos ciclos junto; «¿cuántas hectáreas de ajo hubo el año pasado?», las de ahorita; «¿cuándo fue la última lluvia?», cuánto lleva lloviendo en el año; y «¿qué se vendió más en la bodega?», el total de todo<div class="nota">Lo que salió en efectivo o por transferencia sale de cada movimiento del flujo, y dice cuánto no trae con qué se pagó. Un trabajo de un cultivo sin decir fechas, ciclo por ciclo. Lo de un año o un ciclo que ya pasó, las parcelas donde estuvo. Lo de la bodega, por producto; si el mes no trae su detalle, se dice.</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">326</td><td>De la raya al costo</td><td>La misma actividad salía con dos nombres en los reportes: Empaque y Empacar, Limpieza y Limpiar, Arreglar maquinaria y Reparar maquinaria, según si la raya la trae con su clave o escrita con letra<div class="nota">Lo leído por su texto también pasa por el nombre del catálogo (<code>nombreDelDia</code>). Sólo cambia el nombre: los ciclos, los apartados y el resultado dan lo mismo.</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 
