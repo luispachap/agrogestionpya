@@ -9,8 +9,8 @@
 import { fmt, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, delRancho, periodoCorto, Alza } from "./calculos.js";
 import { ultimosDias, ultimosMeses } from "./periodos.js";
 import { porCiclo, cuentasDe, analisisDe } from "./porCiclo.js";
-import { nombreDelCultivo } from "./ciclosDelRancho.js";
-import { vendidoDe, gastadoDe, resultadoDe } from "./cuentas.js";
+import { nombreDelCultivo, apartadoDe, APARTADOS } from "./ciclosDelRancho.js";
+import { vendidoDe, gastadoDe, resultadoDe, fueraDeLosCiclos } from "./cuentas.js";
 
 const SIGNOS = /[¿?¡!.,;:«»"']/g;
 const sinAcentos = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -90,14 +90,15 @@ function cultivosDichos(w, data) {
   const max = Math.max(0, ...l.map(x => x.largo)); return l.filter(x => x.largo === max);
 }
 const ANTES = new Set(["en", "de", "del", "con", "por", "para", "a", "al"]), ARTICULOS = new Set("el la los las lo un una unos unas este esta estos estas ese esa mi su nuestro nuestra puro pura solo".split(" "));
-const DE_TODO = new Set([...MESES, ...SEMANA, ...Object.keys(LETRAS), ..."que cual cuales cuanto cuanta cuantos cuantas quien quienes donde como cuando mas menos todo toda todos todas total general rancho ranchos agroselectos campo negocio empresa mes meses semana semanas ano anos dia dias hoy ayer antier fecha momento temporada ciclo ciclos periodo dinero pesos gasto gastos gastado costo costos costado venta ventas vendido ingreso ingresos utilidad utilidades ganancia ganancias perdida perdidas resultado resultados produccion parcela parcelas cultivo cultivos hectarea hectareas cada nosotros ahora ahorita aca aqui favor promedio pasado pasada anterior ultimo ultimos ultima ultimas inicio inicios principio principios partir manera verdad".split(" ")]);
+const TITULOS = new Set("sr sra senor senora don dona ing lic".split(" "));   // «al Sr Fulano»: se pregunta por Fulano
+const DE_TODO = new Set([...MESES, ...SEMANA, ...Object.keys(LETRAS), ..."que cual cuales cuanto cuanta cuantos cuantas quien quienes donde como cuando mas menos todo toda todos todas total general rancho ranchos agroselectos campo negocio empresa mes meses semana semanas ano anos dia dias hoy ayer antier fecha momento temporada ciclo ciclos periodo dinero pesos gasto gastos gastado costo costos costado venta ventas vendido ingreso ingresos utilidad utilidades ganancia ganancias perdida perdidas resultado resultados produccion parcela parcelas cultivo cultivos actividad actividades trabajo trabajos hectarea hectareas cada nosotros ahora ahorita aca aqui favor promedio pasado pasada anterior ultimo ultimos ultima ultimas inicio inicios principio principios partir manera verdad".split(" ")]);
 export const deTodos = (w) => DE_TODO.has(normalP(w)) || /^(gente|personal|trabajadores|clientes|proveedores|bodega|quien|quienes|banco)$/.test(normalP(w));
 // Lo que se nombra después de «en», «de», «con»… y no es una fecha, una parcela, un cultivo ni «todo». La palabra, como se escribió.
 function otraCosa(frase, w, usadas) {
   const o = String(frase || "").replace(SIGNOS, " ").trim().split(/\s+/);
   for (let i = 0; i < w.length; i++) {
-    const verbo = /^(cost|cuest|dej|vas?$|van$)/.test(w[i]) && ARTICULOS.has(w[i + 1]); if (!ANTES.has(w[i]) && !verbo) continue;
-    let j = i + 1; while (ARTICULOS.has(w[j])) j++;
+    const verbo = /^(cost|cuest|dej|sali|sale|vas?$|van$)/.test(w[i]) && ARTICULOS.has(w[i + 1]); if (!ANTES.has(w[i]) && !verbo) continue;
+    let j = i + 1; while (ARTICULOS.has(w[j]) || TITULOS.has(w[j])) j++;
     if (!w[j] || !/^[a-z]{3,}$/.test(w[j]) || DE_TODO.has(w[j]) || usadas.has(j)) continue;
     return w[j] === "mano" ? "mano de obra" : o[j];
   }
@@ -150,6 +151,22 @@ export function gastadoEn(h, { q, hoy, data, costoDe }) {
   const por = [...d.costos.reduce((m, x) => m.set(x.cultivo || "sin cultivo dicho", sumarDinero(m.get(x.cultivo || "sin cultivo dicho") || 0, x.monto)), new Map())].sort((a, b) => b[1] - a[1]);
   return { irA: "reportes", texto: [`${Inicio(p, h)} ${vaOFue(p, hoy)} ${fmt(r.completo)}${r.indirecto > 0 ? `: ${fmt(r.directo)} de lo trabajado y lo usado ahí, y ${fmt(r.indirecto)} de lo indirecto que le toca` : " de costo"}.`, enQue(d), por.length > 1 ? `Por cultivo: ${por.map(([c, m]) => `${c} ${fmt(m)}`).join(", ")}.` : "", k.pendiente > 0 ? `En esas fechas hay ${fmt(k.pendiente)} de costos indirectos del rancho sin repartir: no están en ninguna parcela.` : ""].filter(Boolean).join("\n") };
 }
+// «¿Qué cultivo ha costado más?», «lo gastado por parcela»: uno por uno, de más a menos, y con lo general suma lo de Finanzas. (Contestaba lo de todo
+// el rancho en el mes, sin decir ninguno.) Sin fechas, lo que va del año. De una parcela, su costo completo del cierre; lo demás, el directo.
+const REPARTOS = [["cultivo", /\b(por|cada|que|cual|cuales) (cultivos?|ciclos?)\b/], ["parcela", /\b(por|cada|que|cual|cuales) parcelas?\b/], ["actividad", /\b(por|cada|que|cual|cuales) (actividad(es)?|trabajos?)\b/]];
+export const pideReparto = (frase, h) => { const d = REPARTOS.find(([, re]) => re.test(normalP(frase)))?.[0]; return !d || h.otra || (d === "parcela" && h.parcela) || (d === "cultivo" && h.cultivos) ? null : d; };
+export function gastadoPor(dim, h, { q, hoy, data, costoDe }) {
+  const p = q.deFabrica ? elAnio(hoy) : q, todo = deTodo(h), nombre = new Map((data.parcelas || []).map(x => [x.id, x.nombre])), por = new Map(), pon = (k, m) => { if (m) por.set(k, sumarDinero(por.get(k) || 0, m)); }, S = (l) => sumarDinero(l.map(x => x[1]));
+  let total = 0, general = 0;
+  if (dim === "parcela" && todo) { const c = costoDe({ desde: p.desde, hasta: p.hasta }); for (const r of c.renglones) pon(r.nombre, r.completo); pon("Bodega", c.bodega?.total); pon("Sin parcela dicha", c.sinParcela?.total); total = c.rancho; general = sumarDinero(total, -S([...por])); }
+  else { for (const r of porCiclo(data).renglones) if (r.tipo === "costo" && esDe(h, p)(r)) pon(dim === "cultivo" ? r.cultivo || "Sin cultivo dicho" : dim === "parcela" ? (r.enBodega ? "Bodega" : nombre.get(r.parcelaId) || "Sin parcela dicha") : r.actividad || "Sin decir qué", r.monto);
+    if (todo) ({ total, monto: general } = fueraDeLosCiclos(data, { desde: p.desde, hasta: p.hasta })); }
+  // Lo que no es una parcela (ni un cultivo) va después, con su nombre: a «¿en qué parcela?» no se contesta «Bodega».
+  const NO_ES = ["Bodega", "Sin parcela dicha", "Sin cultivo dicho", "Sin decir qué"], hay = [...por].filter(([, m]) => m > 0), l = hay.filter(([k]) => !NO_ES.includes(k)).sort((a, b) => b[1] - a[1]), fuera = l.slice(8), aparte = NO_ES.flatMap(k => hay.filter(([x]) => x === k)); if (!hay.length) return { sinDatos: true, texto: `No hay ningún costo registrado ${p.dice}${donde(h)}.` };
+  return { irA: "reportes", texto: [`${Inicio(p, h)}, lo que costó cada ${dim}, de más a menos:`.replace(",,", ","), ...l.slice(0, 8).map(([k, m]) => `· ${k}: ${fmt(m)}`), fuera.length ? `· Otr${dim === "cultivo" ? "o" : "a"}s ${fuera.length}: ${fmt(S(fuera))}` : "",
+    ...aparte.map(([k, m]) => `· ${k}: ${fmt(m)}`), general > 0 ? `· General del rancho (${dim === "parcela" ? "gastos generales y lo indirecto que falta repartir" : "prestaciones, gastos chicos, lo que no es de campo"}): ${fmt(general)}` : "",
+    todo ? `En total, ${fmt(total)}: lo mismo que en Finanzas.` : `En total, ${fmt(S(hay))} de costo directo.`].filter(Boolean).join("\n") };
+}
 // Por hectárea, los ciclos de ese cultivo, como en Para decidir.
 export function porHectareaDe(h, { hoy, data, numero }) {
   const l = analisisDe(data, { hoy }).ciclos.filter(c => h.cultivos.includes(nombreDelCultivo(c.cultivo)) && c.costo > 0).sort((a, b) => b.ultimo.localeCompare(a.ultimo)); if (!l.length) return { sinDatos: true, texto: `No hay ningún costo registrado${donde(h)}.` };
@@ -187,9 +204,13 @@ export function comoVa(h, { q, hoy, data, costoDe }) {
 
 // ─── Otra cosa: mano de obra, insumos, diésel, luz, el deshierbe ──────────────────────────────────────────────────
 // Las líneas de Finanzas que la nombran, con su nombre de ahí. Lo demás se busca en los trabajos y en los gastos.
-const LINEAS = [[/^(mano|nominas?|rayas?|sueldos?|salarios?|personal|gente|trabajador(es)?)\b/, ["mo", "personal", "prestaciones", "bonos", "bajas"]], [/^insumos?$/, ["insumos", "insumos_directos", "ajustes_insumos", "consumo_general", "ajustes_generales"]], [/^(maquinaria|maquinas?|tractor(es)?|vehiculos?)$/, ["maq_cuota", "vehiculos"]], [/^(prestacion(es)?|aguinaldos?|vacaciones)$/, ["prestaciones"]], [/^(bonos?|incentivos?)$/, ["bonos"]], [/^mermas?$/, ["mermas"]]];
+const LINEAS = [[/^(mano|nominas?|rayas?|sueldos?|salarios?|personal|gente|trabajador(es)?)\b/, ["mo", "personal", "prestaciones", "bonos", "bajas"]], [/^insumos?$/, ["insumos", "insumos_directos", "ajustes_insumos", "consumo_general", "ajustes_generales"]], [/^(maquinaria|maquinas?|tractor(es)?|vehiculos?)$/, ["maq_cuota", "vehiculos"]], [/^prestacion(es)?$/, ["prestaciones"]], [/^(bonos?|incentivos?)$/, ["bonos"]], [/^mermas?$/, ["mermas"]]];
 // «La cosecha del chile» no es un trabajo que se llame así: son los que se hacen al cosechar (corte, juntar, manojear). Los dice su momento, el mismo del ciclo.
 const MOMENTOS_DICHOS = [[/^cosechas?$/, "cosecha", "Cosecha"], [/^(postcosecha|poscosecha)$/, "postcosecha", "Postcosecha"], [/^preparacion$/, "preparacion", "Preparación"]];
+// El aguinaldo, las vacaciones y la prima que se van generando, cada uno por su lado (decía el total de las tres como si fuera del aguinaldo).
+const PRESTACIONES_DICHAS = [[/^aguinaldos?$/, "aguinaldo", "Aguinaldo que se generó"], [/^vacaciones$/, "vacaciones", "Vacaciones que se generaron"], [/^primas?$/, "prima", "Prima vacacional que se generó"]];
+// Y lo que en Finanzas no es de ningún ciclo, con su nombre de ahí.
+const APARTADOS_DICHOS = [[/^(mantenimientos?|reparacion(es)?|composturas?)$/, "mantenimiento"], [/^(ganado|vacas?|pasturas?|becerros?)$/, "ganado"], [/^(ausencias?|incapacidad(es)?|permisos?|festivos?)$/, "ausencia"]];
 export const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 // Las líneas de una cosa en unas fechas: [{ dice, monto }].
 function lineasDeUnaCosa(que, h, p, { data, costoDe, suyo, r }) {
@@ -204,9 +225,13 @@ function lineasDeUnaCosa(que, h, p, { data, costoDe, suyo, r }) {
     const t = porCiclo(data).renglones.filter(x => x.tipo === "costo" && x.momento === suMomento[1] && esDe(h, p)(x)), por = new Map(); for (const x of t) if (x.actividad) por.set(x.actividad, sumarDinero(por.get(x.actividad) || 0, x.monto));
     const a = [...por].sort((x, y) => y[1] - x[1]).map(([x]) => x); if (t.length) pon(`· ${suMomento[2]}${a.length ? ` (${a.slice(0, 4).join(", ")}${a.length > 4 ? "…" : ""})` : ""}: ${fmt(S(t))}`, S(t));
   }
-  if (l.length) return l;
+  const apartado = que === "gasto" && !suyo ? APARTADOS_DICHOS.find(([re]) => re.test(n))?.[1] : null, deEse = apartado ? porCiclo(data).renglones.filter(x => x.tipo === "costo" && !x.ciclo && apartadoDe(x) === apartado && esDe(h, p)(x)) : [];
+  if (deEse.length) pon(`· ${APARTADOS[apartado]}: ${fmt(S(deEse))}`, S(deEse));
+  const prest = que === "gasto" && !suyo ? PRESTACIONES_DICHAS.find(([re]) => re.test(n)) : null, i = data.indirectos || {}, generado = !prest ? [] : [...(i.partes || []), ...(i.pendientes || []), ...(i.noProduccion || []).flatMap(x => x.detalle || [])].filter(x => x.fuente === "prestaciones" && x.concepto === prest[1] && x.fecha >= p.desde && x.fecha <= p.hasta);
+  if (generado.length) pon(`· ${prest[2]}: ${fmt(S(generado))}`, S(generado));
+  if (l.length && !deEse.length && !generado.length) return l;
   // Un trabajo puede venir en varios renglones (repartido entre dos siembras): se cuenta una vez.
-  const t = que === "gasto" ? porCiclo(data).renglones.filter(x => x.tipo === "costo" && x.fuente && esDe(h, p)(x) && busca.test(normalP(x.actividad))) : [];
+  const t = que === "gasto" ? porCiclo(data).renglones.filter(x => x.tipo === "costo" && x.fuente && esDe(h, p)(x) && !deEse.includes(x) && busca.test(normalP(x.actividad))) : [];
   const g = vivos(delRancho(que === "gasto" ? gastadoDe(data) : vendidoDe(data))).filter(x => esDe({ parcela: h.parcela, cultivos: h.cultivos }, p)({ ...x, cultivo: nombreDelCultivo(x.cultivo) }) && busca.test(normalP([x.concepto, x.categoria, x.proveedor, x.cliente, x.metodo, x.notas || x.nota].filter(Boolean).join(" ").replace(/_/g, " "))));
   if (t.length) pon(`· Trabajos de ${dice}: ${fmt(S(t))} en ${cuantos(new Set(t.map(x => x.id)).size, "registro", "registros")}`, S(t));
   if (g.length) pon(que === "gasto" ? `· Gastos que dicen ${dice}: ${fmt(S(g))} en ${cuantos(g.length, "gasto", "gastos")}` : `· Lo vendido que dice ${dice}: ${fmt(S(g))} en ${cuantos(g.length, "venta", "ventas")}`, S(g));

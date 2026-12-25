@@ -49,7 +49,8 @@ export function hoyEnElRancho({ eventos = [], trabajadores = [], encargados = []
     if (!conActividad.has(id)) pintados.add(id);
     pon(v, v.actividad, id);
   }
-  const trabajos = [...grupos.values()].map(g => ({ parcelaId: g.parcelaId, parcela: g.parcela, actividad: g.actividad, personas: g.personas.size, registros: g.registros }))
+  const comoSeLlama = new Map([...(trabajadores || []), ...(encargados || [])].map(p => [p?.id, p?.nombre]));
+  const trabajos = [...grupos.values()].map(g => ({ parcelaId: g.parcelaId, parcela: g.parcela, actividad: g.actividad, personas: g.personas.size, registros: g.registros, nombres: [...g.personas].map(id => comoSeLlama.get(id)).filter(Boolean).sort((a, b) => a.localeCompare(b, "es")) }))
     .sort((a, b) => b.personas - a.personas || a.parcela.localeCompare(b.parcela));
   const dinero = (lista) => { const l = vivos(lista).filter(x => x.fecha === hoy); return { cuantos: l.length, total: sumarDinero(l.map(x => x.monto || 0)), lista: l.map(x => ({ id: x.id, concepto: x.concepto || x.categoria || "", monto: x.monto || 0 })).sort((a, b) => b.monto - a.monto) }; };
   const apl = (aplicaciones || []).filter(a => a && a.fecha === hoy && !a.cancelado);

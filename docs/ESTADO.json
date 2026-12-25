@@ -3384,6 +3384,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Dice «3 leídos · 2 incorporados»."
+  },
+  {
+   "n": 283,
+   "modulo": "Asistente",
+   "que": "A unas preguntas contestaba otra cosa: a cuál cultivo o parcela ha costado más, lo de todo el rancho en el mes; a cuánto dinero salió y cuánto se dio de aguinaldo, los kilos de la báscula; a cuánto se le vendió a un cliente, todo lo vendido; a cuánto va de aguinaldo, todas las prestaciones; a quién trabajó en la bodega, todos",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Contesta cada cosa de lo suyo, con la cuenta de su pantalla. Se probaron otras cien frases con lo del rancho."
   }
  ],
  "no_se_pudo": [

@@ -158,6 +158,12 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   (`h.gente.quienes`; de quien no checó no se dice que faltó), cuánto se le pagó a uno o a las cuadrillas (los pagos del flujo que llevan
   su nombre). Lo de un día sirve para hoy, ayer, el lunes o el 3 de diciembre. De una cosa («renta», «diésel», «deshierbe») sin decir de
   cuándo, este mes y además lo del año. «La cosecha del chile» son los trabajos de ese momento del ciclo, no uno que se llame así.
+  **UNO POR UNO SI ASÍ SE PREGUNTA (25 dic)**: «¿qué cultivo ha costado más?», «gastos por parcela», «por actividad» (`gastadoPor`): cada uno, de más a menos,
+  luego la bodega y lo que no lo dice, y con lo general suma lo de Finanzas; antes contestaba lo de todo el rancho en el mes. **«Salió» es de dinero o de kilos
+  según lo que sigue** («cuánto salió la reparación» / «cuánto chile salió de El 53»). «¿Cuánto dinero salió?» es el flujo (`C.flujo`), no la báscula. Al Sr
+  Fulano, sólo lo suyo, también en kilos. «Mantenimiento» y «ganado» son los apartados de Finanzas; el aguinaldo, las vacaciones y la prima van por separado;
+  «por transferencia» no es el nombre de una persona; y «¿quién trabajó ayer en la bodega?» son los de la bodega. Lo que se va a pagar el sábado es lo que
+  falta de esta semana.
 - **LA FACTURA EN LA CONVERSACIÓN (9 dic).** Un XML de CFDI adjunto en Mensajes se abre en el aparato (`leerPapel` con
   `textoArchivo`, sin IA) y viaja como `m.papel.lectura` (chat.js lo trata igual que la foto leída; `deQue:
   "archivo"`): sale la propuesta del gasto con total, proveedor, fecha y folio, y al confirmar queda el gasto con

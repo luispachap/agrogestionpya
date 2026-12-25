@@ -23,7 +23,7 @@ test("hoy_en_el_rancho_junta_lo_registrado_y_no_llama_falta_a_quien_no_checo", (
     incidencias: [{ id: "i1", fecha: "2026-11-28", estado: "pendiente", desc: "Fuga en el regulador 3", trabajadorId: "t3" }, { id: "i2", fecha: HOY, estado: "resuelta", desc: "Manguera" }],
     aplicaciones: [{ id: "ap1", fecha: HOY, parcelaId: "p1", productos: [{ nombre: "Producto inventado" }] }],
   });
-  assert.deepEqual(r.trabajos, [{ parcelaId: "p1", parcela: "Norte", actividad: "Riego", personas: 2, registros: 2 }]);   // lo deshecho no cuenta
+  assert.deepEqual(r.trabajos, [{ parcelaId: "p1", parcela: "Norte", actividad: "Riego", personas: 2, registros: 2, nombres: ["Ana Inventada", "Beto Inventado"] }]);   // lo deshecho no cuenta
   assert.equal(r.gente.checaron, 1); assert.equal(r.gente.sinChecarConActividad, 1); assert.equal(r.gente.sinRegistro, 1);
   assert.equal(r.gastos.total, 1500.3); assert.equal(r.gastos.cuantos, 2);                                              // lo cancelado no cuenta, y al centavo
   assert.equal(r.ventas.cuantos, 0);

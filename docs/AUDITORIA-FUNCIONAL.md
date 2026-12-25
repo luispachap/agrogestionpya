@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (282: 282 corregidos, 23 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (283: 283 corregidos, 24 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -391,6 +391,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 280 | Seguridad | La pantalla decía que los PINs no se ven en ningún lado, y el de cada trabajador sí se ve en su ficha | P3 | Corregido **sin publicar**: Aclara que eso vale para los de dirección. |
 | 281 | Resultado por ciclo y reportes | El total del resultado por ciclo, de su PDF, del costo por cultivo y del diseñador era menor que los costos y gastos de Finanzas: no traían las prestaciones, los gastos chicos ni lo demás que no es de campo, y no lo decían | P2 | Corregido **sin publicar**: Lo dicen por su nombre y con su importe; los ciclos más lo general suman exacto lo de Resultados, de siempre y mes por mes. |
 | 282 | Importar documentos | La bandeja contaba «3 leído · 2 incorporado» | P3 | Corregido **sin publicar**: Dice «3 leídos · 2 incorporados». |
+| 283 | Asistente | A unas preguntas contestaba otra cosa: a cuál cultivo o parcela ha costado más, lo de todo el rancho en el mes; a cuánto dinero salió y cuánto se dio de aguinaldo, los kilos de la báscula; a cuánto se le vendió a un cliente, todo lo vendido; a cuánto va de aguinaldo, todas las prestaciones; a quién trabajó en la bodega, todos | P2 | Corregido **sin publicar**: Contesta cada cosa de lo suyo, con la cuenta de su pantalla. Se probaron otras cien frases con lo del rancho. |
 
 ## Lo que no se pudo ejecutar y por qué
 
