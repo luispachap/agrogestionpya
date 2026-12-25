@@ -20,7 +20,7 @@ import { normalP, parcelaDicha, periodoDicho, MESES, finDeMes, mesEnPalabras, di
 import { historiaDeLaBodega, noSuma } from "./historiaBodega.js";
 import { ventasPorDia } from "./resumenBodega.js";
 import { cuentaConElRancho } from "./cuentaBodega.js";
-import { FALTA_DECIR_QUIEN, loHecho, quienLoHizo, esCuadrilla } from "./porPersona.js";
+import { FALTA_DECIR_QUIEN, loHecho, quienLoHizo, esCuadrilla, trabajoPorPersona } from "./porPersona.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
 import { T_SALDO_RANCHO, cuentasPorCobrar, catalogoDeBodega, saldosDeProveedores } from "./bodega.js";
@@ -107,12 +107,12 @@ C.gasto = {
   nombra: /^(gastos?|costos?)\b/,
   // «¿Cuánto llevamos de deshierbe?» y «¿cuánto pagamos de renta?» también preguntan por lo gastado.
   entiende: (n) => (/\b(gast|costo|costado|cuesta|llevo|llevamos)/.test(n) && /\b(gast|cost)/.test(n) && !/por hectarea|por ha\b/.test(n)) || /\bcuanto (llevo|llevamos) (de|en) (?!vend|venta|cosecha|kilos|toneladas|cajas|ingreso)\w/.test(n) || pagoDeUnaCosa(n)
-    || /\b(que|cual) (cultivo|parcela|actividad|trabajo)\b.*\b(car[oa]s?|cost|gast)/.test(n) || SALIO_DE_DINERO.test(n) || SE_FUE.test(n) || CUESTA_ALGO.test(n) || CUESTA_HACER.test(n) || /\b(invertido|invertimos|invirtio|invirtieron)\b|\bcuanto\b.*\bmet(ido|imos|ieron|io)\b.* (al?|en|de) \w/.test(n),
+    || /\b(que|cual) (cultivo|parcela|actividad|trabajo)\b.*\b(car[oa]s?|cost|gast)/.test(n) || SALIO_DE_DINERO.test(n) || SE_FUE.test(n) || CUESTA_ALGO.test(n) || CUESTA_HACER.test(n) || /\b(invertido|invertimos|invirtio|invirtieron)\b|\bcuanto\b.*\bmet(ido|imos|ieron|io)\b.* (al?|en|de) \w|\bcuanto\b.*\bmano de obra\b/.test(n),
   responde: ({ frase, data, hoy, costoDe }) => {
     const h = deQueHabla(frase, data, hoy), p = cuando(h, frase, hoy); if (h.varias) return CUAL(h);
     const alguien = quienDicho(frase, data); if (alguien) return { sinDatos: true, irA: "socios", texto: `Lo registrado no dice quién hizo cada gasto: de «${alguien}» no lo sé. Lo que puso cada socio de su bolsa está en Banco y socios → Socios.` };
     if (h.otra && CUANDO.test(normalP(frase))) return cuandoFue(h, { data, hoy });
-    const reparto = pideReparto(frase, h); if (reparto) return gastadoPor(reparto, h, { q: p, hoy, data, costoDe });
+    const reparto = pideReparto(frase, h), porCada = reparto && gastadoPor(reparto, h, { q: p, hoy, data, costoDe }); if (porCada) return porCada;
     if (!deTodo(h)) return gastadoEn(h, { q: p, hoy, data, costoDe });
     const c = costoDe({ desde: p.desde, hasta: p.hasta });
     const fuera = [c.paraAlmacen > 0 ? `comprado para el almacén ${fmt(c.paraAlmacen)} (no es gasto hasta que se use)` : "", c.porClasificar?.monto > 0 ? `${c.porClasificar.n} compra${c.porClasificar.n === 1 ? "" : "s"} de insumos por clasificar, ${fmt(c.porClasificar.monto)}` : ""].filter(Boolean);
@@ -392,6 +392,13 @@ function quienesEnVariosDias(p, { data, hoy, ahora }) {
     ...clases.filter(k => k !== "falta").map(suyos), linea("La raya les pagó algo sin decir qué días", deLaHoja.map(c => c.p.nombre)), linea("La raya trae su nombre y falta decir si es la misma persona", quiza.map(c => c.p.nombre)),
     linea("Con todos los días que se han registrado", completos.map(c => c.p.nombre)), decirNadie(nadie)].filter(Boolean).join("\n") };
 }
+// «¿Quién ha trabajado más días?» (25 dic: contestaba quién no tenía registro): los mismos días que enseña Equipo (`trabajoPorPersona`).
+const MAS_DIAS = /\bquien(?:es)? (?:han? )?(?:trabajado|trabajo|trabajaron|venido|vino|vinieron) mas\b/;
+function losQueMasDias(p, data) {
+  const t = trabajoPorPersona({ actividades: data.actividadesContables || data.actividades || [], eventos: data.eventos || [], desde: p.desde, hasta: p.hasta }), l = (data.trabajadores || []).filter(x => x && x.activo !== false && !x._porBaja).map(x => ({ nombre: x.nombre, dias: t.get(x.id)?.dias || 0 })).sort((a, b) => b.dias - a.dias || String(a.nombre).localeCompare(String(b.nombre), "es")), con = l.filter(x => x.dias), sin = l.filter(x => !x.dias);
+  if (!con.length) return { sinDatos: true, irA: "mano-obra", texto: `${Dice(p)} no hay días registrados de nadie.` };
+  return { irA: "mano-obra", texto: [`${Dice(p).replace(/,$/, "")}, los días registrados de cada quien, de más a menos:`, ...con.map(x => `· ${x.nombre}: ${cuantos(x.dias, "día", "días")}`), sin.length ? `De ${juntar(sin.map(x => x.nombre))} no hay ninguno.` : ""].filter(Boolean).join("\n") };
+}
 // QUIÉN ANDUVO EN UNA PARCELA, O EN LA BODEGA, varios días (25 dic: contestaba la semana de todos). Los que hicieron lo mismo los mismos días, en un renglón. `null` si no
 // se dijo de dónde.
 const ANDUVO = /\b(quien(es)?|cuant[oa]s|cuant[oa]s? (gente|personas|trabajadores)) (se |han? )?(anduvo|anduvieron|andado|andan?|estuvo|estuvieron|estado|trabajo|trabajaron|trabajado|fue|fueron|ido|hubo)\b.* en \w/;
@@ -416,9 +423,10 @@ function deAhorita(n) {
 }
 C.hoy = {
   nombre: "Lo que se hizo un día y quién vino", pantallas: ["eldia", "operacion", "resumen"], irA: "eldia", ejemplo: "¿Qué se ha hecho hoy?",
-  entiende: (n) => !!quienHizo(n) || !!deAhorita(n) || HECHO_AHI(n) || (DE_VARIOS_DIAS.test(n) && (QUE_SE_HIZO.test(n) || VINO_O_FALTO.test(n) || ANDUVO.test(n))) || DE_UN_DIA.test(n) && ANDUVO.test(n) || DE_UN_DIA.test(n) && /\b(que se (hizo|ha hecho|trabajo)|que (hicieron|hicimos|paso|hay)|(quien|quienes|cuantos|cuant[oa]s? (gente|personas|trabajadores)) (no )?(vino|vinieron|falto|faltaron|trabajo|trabajaron|llego|llegaron|checo|checaron|hubo|anduvo|anduvieron)|como va|como vamos|en que (se )?(anda|andan|anduvo|anduvieron|trabajo|trabajaron|estuvo|estuvieron))\b/.test(n),
+  entiende: (n) => !!quienHizo(n) || !!deAhorita(n) || MAS_DIAS.test(n) || HECHO_AHI(n) || (DE_VARIOS_DIAS.test(n) && (QUE_SE_HIZO.test(n) || VINO_O_FALTO.test(n) || ANDUVO.test(n))) || DE_UN_DIA.test(n) && ANDUVO.test(n) || DE_UN_DIA.test(n) && /\b(que se (hizo|ha hecho|trabajo)|que (hicieron|hicimos|paso|hay)|(quien|quienes|cuantos|cuant[oa]s? (gente|personas|trabajadores)) (no )?(vino|vinieron|falto|faltaron|trabajo|trabajaron|llego|llegaron|checo|checaron|hubo|anduvo|anduvieron)|como va|como vamos|en que (se )?(anda|andan|anduvo|anduvieron|trabajo|trabajaron|estuvo|estuvieron))\b/.test(n),
   responde: ({ frase: dicho, data, hoy, ahora, rolPuede }) => {
     if (HECHO_AHI(normalP(dicho))) return loHechoAhi({ frase: dicho, data, hoy });
+    if (MAS_DIAS.test(normalP(dicho))) return losQueMasDias(periodoDicho(dicho, hoy), data);
     const frase = deAhorita(normalP(dicho)) || dicho, p = periodoDicho(frase, hoy), dia = p.desde === p.hasta ? p.desde : hoy, esHoy = dia === hoy, n = normalP(frase);
     if (DE_VARIOS_DIAS.test(n) && !DE_UN_DIA.test(n)) { if (QUE_SE_HIZO.test(n)) return loDeVariosDias(p, { frase, data, hoy }); const ahi = ANDUVO.test(n) && !PIDE_LOS_QUE_NO.test(n) ? quienesEnLugar(p, { frase, data, hoy }) : null; if (ahi) return ahi; if (VINO_O_FALTO.test(n) || ANDUVO.test(n)) return quienesEnVariosDias(p, { data, hoy, ahora }); }
     const h = hoyEnElRancho({ eventos: data.eventos || [], trabajadores: data.trabajadores || [], encargados: data.encargados || [], actividades: data.actividadesContables || data.actividades || [], asistencia: data.asistencia || [], parcelas: data.parcelas || [], egresos: gastosComoSePagaron(data), ingresos: data.ingresosContables || data.ingresos || [], movido: dineroQueSeMovio(datosDelDinero(data, hoy)).movs, incidencias: data.incidencias || [], aplicaciones: data.aplicaciones || [], hoy: dia, ahora, deVerdad: hoy });
@@ -473,7 +481,7 @@ const comoVaElAguinaldo = (h) => {
 C.aguinaldo = {
   nombre: "El aguinaldo de la gente", pantallas: ["nomina"], irA: "nomina", ejemplo: "¿Cuánto falta de aguinaldo?",
   nombra: /^aguinaldos?\b/,
-  entiende: (n) => /\baguinaldos?\b/.test(n) && /\b(faltan?|debe[ns]?|debemos|tocan?|es|son|sera|ser|ya|quien(es)?|pendientes?|(vamos|van|voy|va) a|ha[y] que|tenemos que)\b/.test(n) && !/\b(gast\w*|cost\w*|gener\w*)\b/.test(n),
+  entiende: (n) => /\baguinaldos?\b/.test(n) && /\b(faltan?|debe[ns]?|debemos|tocan?|es|son|sera|ser|ya|quien(es)?|pendientes?|(vamos|van|voy|va) a|ha[y] que|tenemos que|pagad[oa]s?|pagamos|pagaron)\b/.test(n) && !/\b(gast\w*|cost\w*|gener\w*)\b/.test(n),
   responde: ({ frase, aguinaldo }) => {
     const h = aguinaldo?.(), donde = "Se dice y se paga en Pagos al personal → Prestaciones."; if (!h?.filas?.length) return { sinDatos: true, texto: "El aguinaldo de cada quien se dice y se paga en Pagos al personal → Prestaciones, de noviembre a febrero." };
     const quien = aQuien(frase, h.filas.map(f => f.nombre)), f = quien && h.filas.find(x => x.nombre === quien);

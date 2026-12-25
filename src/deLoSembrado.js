@@ -16,8 +16,8 @@ import { catalogoEn } from "./actividades.js";
 
 const DE_OTRA_COSA = /\b(gast|cost|cuest|vend|venta|pag|cobr|deb|rind|rend|regar|regad|riego|rego|fumig|fertiliz|aplic|kilos?|toneladas?|cajas?)/;
 const SEMBRADO = /\b(sembrad[oa]s?|plantad[oa]s?|en la tierra)\b/, QUE_CULTIVOS = /\b(que|cual|cuales) (son )?((los|las|nuestros) )?(cultivos?|siembras?)( hay| tenemos| tiene| tienen| estan| traemos)\b/;
-const DONDE_HAY = /^(y )?(donde|en donde|en (que|cuales|cuantas) parcelas?|(que|cuales|cuantas) parcelas?) (hay|esta|estan|tenemos|tienen|tiene|traen|son|hubo|habia|estaba|estaban|estuvo|estuvieron|tuvimos|teniamos|tuvo|pusimos|sembramos|plantamos)\b/, QUE_TIENE = /^(y )?que (hay|tiene|tenemos|traemos|esta|hubo|habia|tuvo|tenia|tuvimos)\b/;
-const YA_PASO = /\b(hubo|habia|estaba|estaban|estuvo|estuvieron|tuvimos|teniamos|tuvo|pusimos|sembramos|plantamos)\b/;
+const DONDE_HAY = /^(y )?(donde|en donde|en (que|cuales|cuantas) parcelas?|(que|cuales|cuantas) parcelas?) (hay|esta|estan|tenemos|tienen|tiene|traen|son|hubo|habia|estaba|estaban|estuvo|estuvieron|tuvimos|teniamos|tuvo|pusimos|sembramos|plantamos|se (sembro|planto|puso)|(hemos|se ha) (sembrado|plantado))\b/, QUE_TIENE = /^(y )?que (hay|tiene|tenemos|traemos|esta|hubo|habia|tuvo|tenia|tuvimos)\b/;
+const YA_PASO = /\b(hubo|habia|estaba|estaban|estuvo|estuvieron|tuvimos|teniamos|tuvo|pusimos|sembramos|plantamos|sembro|planto|puso)\b/;
 const CUANTAS_HA = /\bcuant[ao]s (hectareas|has?)\b|\bcuanto miden?\b/, CUANTAS_PARCELAS = /\bcuantas parcelas\b/, VACIAS = /\bparcelas? (que )?(estan |hay |quedan |tenemos )?(vacias?|libres?|desocupadas?|en descanso|descansando|sin (sembrar|cultivo|siembra|nada))\b/;
 const CUANDO = /^(y )?(cuando|que dias?|en que (fecha|dias?)|hace cuanto|desde cuando|cual fue el ultimo dia)\b/, SEMBRAR = /\b(sembr|siembr|plant(o|a|am|aron|ad|ar)|trasplant)/, CUANTOS_DIAS = /\bcuant[oa]s? (dias|tiempo) (tiene|tienen|lleva|llevan)\b/;
 const nombreDe = (data, id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "una parcela que ya no está";

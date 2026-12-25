@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (362: 362 corregidos, 28 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (364: 364 corregidos, 30 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -471,6 +471,8 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 360 | Mensajes | De un cliente o un proveedor de la bodega, por su nombre, se decía que no había nada registrado; y «¿quién le debe más a la bodega?» contestaba la cuenta con el rancho | P2 | Corregido **sin publicar**: Se dice lo que él le debe o lo que ella le debe, sólo a quien puede ver la bodega. Lo comprado a cada proveedor sale de los meses completos de sus libros. |
 | 361 | Mensajes | La bodega contra el año pasado daba sólo lo del año pasado; y lo vendido a crédito, por transferencia o en efectivo decía que no vendió nada con ese nombre | P2 | Corregido **sin publicar**: Compara los mismos días de los dos años; y cómo se cobró sale de sus libros, con lo que no se sabe aparte. |
 | 362 | Reporte de la bodega | En Todo lo del periodo de la bodega, contado y crédito no sumaban lo vendido, ni lo del rancho con lo comprado a otros, y nada lo decía; la nota del reporte aseguraba que sí | P2 | Corregido **sin publicar**: Se enseña lo que falta y por qué: los días en que el programa y el libro no dicen lo mismo, lo anotado de más en el libro y lo que no dice de quién era (`noSuma`, `noDiceDeQuien`). |
+| 363 | Mensajes | Lo gastado en gente en un cultivo o en una parcela decía que nada dice «gente», y «¿qué parcela ha gastado más en deshierbe?» daba el de todo el rancho | P2 | Corregido **sin publicar**: La mano de obra, los insumos y las máquinas salen de lo que trae cada renglón; y una cosa se reparte entre parcelas o cultivos. |
+| 364 | Mensajes | A «¿quién ha trabajado más días?» se contestaba quién no tenía registro, y lo pagado de aguinaldo era lo que se había generado | P3 | Corregido **sin publicar**: Son los mismos días que enseña Equipo; el aguinaldo dice cómo va su pago. |
 
 ## Lo que no se pudo ejecutar y por qué
 

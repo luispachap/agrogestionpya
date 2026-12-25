@@ -172,16 +172,16 @@ export function gastadoEn(h, { q, hoy, data, costoDe }) {
 // «¿Qué cultivo ha costado más?», «lo gastado por parcela»: uno por uno, de más a menos, y con lo general suma lo de Finanzas. (Contestaba lo de todo
 // el rancho en el mes, sin decir ninguno.) Sin fechas, lo que va del año. De una parcela, su costo completo del cierre; lo demás, el directo.
 const REPARTOS = [["cultivo", /\b(por|cada|que|cual|cuales) (cultivos?|ciclos?)\b/], ["parcela", /\b(por|cada|que|cual|cuales) parcelas?\b/], ["actividad", /\b(por|cada|que|cual|cuales) (actividad(es)?|trabajos?)\b/]];
-export const pideReparto = (frase, h) => { const d = REPARTOS.find(([, re]) => re.test(normalP(frase)))?.[0]; return !d || h.otra || (d === "parcela" && h.parcela) || (d === "cultivo" && h.cultivos) ? null : d; };
+export const pideReparto = (frase, h) => { const d = REPARTOS.find(([, re]) => re.test(normalP(frase)))?.[0]; return !d || (h.otra && d === "actividad") || (d === "parcela" && h.parcela) || (d === "cultivo" && h.cultivos) ? null : d; };
 export function gastadoPor(dim, h, { q, hoy, data, costoDe }) {
-  const p = q.deFabrica ? elAnio(hoy) : q, todo = deTodo(h), nombre = new Map((data.parcelas || []).map(x => [x.id, x.nombre])), por = new Map(), pon = (k, m) => { if (m) por.set(k, sumarDinero(por.get(k) || 0, m)); }, S = (l) => sumarDinero(l.map(x => x[1]));
+  const p = q.deFabrica ? elAnio(hoy) : q, todo = deTodo(h), busca = h.otra ? seBusca(h) : null, parte = h.otra ? PARTES_DICHAS.find(([re]) => re.test(normalP(h.otra))) : null, cuanto = (r) => (parte ? Number(r.que?.[parte[1]]) || 0 : !busca || busca.test(normalP(r.actividad)) ? r.monto : 0), nombre = new Map((data.parcelas || []).map(x => [x.id, x.nombre])), por = new Map(), pon = (k, m) => { if (m) por.set(k, sumarDinero(por.get(k) || 0, m)); }, S = (l) => sumarDinero(l.map(x => x[1]));
   let total = 0, general = 0;
   if (dim === "parcela" && todo) { const c = costoDe({ desde: p.desde, hasta: p.hasta }); for (const r of c.renglones) pon(r.nombre, r.completo); pon("Bodega", c.bodega?.total); pon("Sin parcela dicha", c.sinParcela?.total); total = c.rancho; general = sumarDinero(total, -S([...por])); }
-  else { for (const r of porCiclo(data).renglones) if (r.tipo === "costo" && esDe(h, p)(r)) pon(dim === "cultivo" ? r.cultivo || "Sin cultivo dicho" : dim === "parcela" ? (r.enBodega ? "Bodega" : nombre.get(r.parcelaId) || "Sin parcela dicha") : r.actividad || "Sin decir qué", r.monto);
+  else { for (const r of porCiclo(data).renglones) if (r.tipo === "costo" && esDe(h, p)(r)) pon(dim === "cultivo" ? r.cultivo || "Sin cultivo dicho" : dim === "parcela" ? (r.enBodega ? "Bodega" : nombre.get(r.parcelaId) || "Sin parcela dicha") : r.actividad || "Sin decir qué", cuanto(r));
     if (todo) ({ total, monto: general } = fueraDeLosCiclos(data, { desde: p.desde, hasta: p.hasta })); }
   // Lo que no es una parcela (ni un cultivo) va después, con su nombre: a «¿en qué parcela?» no se contesta «Bodega».
-  const NO_ES = ["Bodega", "Sin parcela dicha", "Sin cultivo dicho", "Sin decir qué"], hay = [...por].filter(([, m]) => m > 0), l = hay.filter(([k]) => !NO_ES.includes(k)).sort((a, b) => b[1] - a[1]), fuera = l.slice(8), aparte = NO_ES.flatMap(k => hay.filter(([x]) => x === k)); if (!hay.length) return { sinDatos: true, texto: `No hay ningún costo registrado ${p.dice}${donde(h, p)}.` };
-  return { irA: "reportes", texto: [`${Inicio(p, h)}, lo que costó cada ${dim}, de más a menos:`.replace(",,", ","), ...l.slice(0, 8).map(([k, m]) => `· ${k}: ${fmt(m)}`), fuera.length ? `· Otr${dim === "cultivo" ? "o" : "a"}s ${fuera.length}: ${fmt(S(fuera))}` : "",
+  const NO_ES = ["Bodega", "Sin parcela dicha", "Sin cultivo dicho", "Sin decir qué"], hay = [...por].filter(([, m]) => m > 0), l = hay.filter(([k]) => !NO_ES.includes(k)).sort((a, b) => b[1] - a[1]), fuera = l.slice(8), aparte = NO_ES.flatMap(k => hay.filter(([x]) => x === k)); if (!hay.length) return h.otra ? null : { sinDatos: true, texto: `No hay ningún costo registrado ${p.dice}${donde(h, p)}.` };
+  return { irA: "reportes", texto: [`${Inicio(p, h)}, ${h.otra ? `lo que ${parte ? `se fue en ${parte[2].toLowerCase()}` : `costó «${h.otra}»`} en cada ${dim}` : `lo que costó cada ${dim}`}, de más a menos:`.replace(",,", ","), ...l.slice(0, 8).map(([k, m]) => `· ${k}: ${fmt(m)}`), fuera.length ? `· Otr${dim === "cultivo" ? "o" : "a"}s ${fuera.length}: ${fmt(S(fuera))}` : "",
     ...aparte.map(([k, m]) => `· ${k}: ${fmt(m)}`), general > 0 ? `· General del rancho (${dim === "parcela" ? "gastos generales y lo indirecto que falta repartir" : "prestaciones, gastos chicos, lo que no es de campo"}): ${fmt(general)}` : "",
     todo ? `En total, ${fmt(total)}: lo mismo que en Finanzas.` : `En total, ${fmt(S(hay))} de costo directo.`].filter(Boolean).join("\n") };
 }
@@ -246,6 +246,7 @@ export function loQueDejoCada({ hoy, data }) {
 // ─── Otra cosa: mano de obra, insumos, diésel, luz, el deshierbe ──────────────────────────────────────────────────
 // Las líneas de Finanzas que la nombran, con su nombre de ahí. Lo demás se busca en los trabajos y en los gastos.
 const LINEAS = [[/^(mano|nominas?|rayas?|sueldos?|salarios?|personal|gente|trabajador(es)?)\b/, ["mo", "personal", "prestaciones", "bonos", "bajas"]], [/^insumos?$/, ["insumos", "insumos_directos", "ajustes_insumos", "consumo_general", "ajustes_generales"]], [/^(maquinaria|maquinas?|tractor(es)?|vehiculos?)$/, ["maq_cuota", "vehiculos"]], [/^prestacion(es)?$/, ["prestaciones"]], [/^(bonos?|incentivos?)$/, ["bonos"]], [/^mermas?$/, ["mermas"]]];
+const PARTES_DICHAS = [[/^(mano|nominas?|rayas?|sueldos?|salarios?|personal|gente|trabajador(es)?)\b/, "manoDeObra", "Mano de obra"], [/^insumos?$/, "insumos", "Insumos"], [/^(maquinaria|maquinas?)$/, "maquinaria", "Maquinaria"]];
 // «La cosecha del chile» no es un trabajo que se llame así: son los que se hacen al cosechar (corte, juntar, manojear). Los dice su momento, el mismo del ciclo.
 const MOMENTOS_DICHOS = [[/^cosech(as?|ar)$/, "cosecha", "Cosecha"], [/^(postcosecha|poscosecha)$/, "postcosecha", "Postcosecha"], [/^prepara(cion|r)$/, "preparacion", "Preparación"]];
 // El aguinaldo, las vacaciones y la prima que se van generando, cada uno por su lado (decía el total de las tres como si fuera del aguinaldo).
@@ -278,6 +279,9 @@ function lineasDeUnaCosa(que, h, p, { data, costoDe, suyo, r }) {
     if (/^bodegas?$/.test(n)) { const c = costoDe({ desde: p.desde, hasta: p.hasta }), g = (c.generales?.porCategoria || []).filter(x => /bodega/.test(x.categoria)); if (c.bodega?.total > 0) pon(`· Trabajo de bodega: ${fmt(c.bodega.total)}`, c.bodega.total); for (const x of g) if (x.monto > 0) pon(`· ${Alza(nombreDeGasto(x.categoria))}: ${fmt(x.monto)}`, x.monto); }
   }
   if (que === "venta" && !suyo) for (const x of r.lineasIngreso) if (busca.test(normalP(x.nombre))) pon(`· ${x.nombre}: ${fmt(x.monto)}`, x.monto);
+  // De un cultivo o una parcela, lo de la gente, los insumos o las máquinas viene en cada renglón (25 dic: decía que nada dice «gente»).
+  const parte = que === "gasto" && suyo ? PARTES_DICHAS.find(([re]) => re.test(n)) : null, suyos = parte ? porCiclo(data).renglones.filter(x => x.tipo === "costo" && esDe(h, p)(x) && Number(x.que?.[parte[1]]) > 0) : [];
+  if (suyos.length) { const m = sumarDinero(suyos.map(x => Number(x.que[parte[1]]))); pon(`· ${parte[2]}: ${fmt(m)} en ${cuantos(new Set(suyos.map(x => x.id)).size, "registro", "registros")}`, m); return l; }
   const suMomento = que === "gasto" ? MOMENTOS_DICHOS.find(([re]) => re.test(n)) : null;
   if (suMomento) {
     const t = porCiclo(data).renglones.filter(x => x.tipo === "costo" && x.momento === suMomento[1] && esDe(h, p)(x)), por = new Map(); for (const x of t) if (x.actividad) por.set(x.actividad, sumarDinero(por.get(x.actividad) || 0, x.monto));

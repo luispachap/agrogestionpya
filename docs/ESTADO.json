@@ -4104,6 +4104,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Se enseña lo que falta y por qué: los días en que el programa y el libro no dicen lo mismo, lo anotado de más en el libro y lo que no dice de quién era (`noSuma`, `noDiceDeQuien`)."
+  },
+  {
+   "n": 363,
+   "modulo": "Mensajes",
+   "que": "Lo gastado en gente en un cultivo o en una parcela decía que nada dice «gente», y «¿qué parcela ha gastado más en deshierbe?» daba el de todo el rancho",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La mano de obra, los insumos y las máquinas salen de lo que trae cada renglón; y una cosa se reparte entre parcelas o cultivos."
+  },
+  {
+   "n": 364,
+   "modulo": "Mensajes",
+   "que": "A «¿quién ha trabajado más días?» se contestaba quién no tenía registro, y lo pagado de aguinaldo era lo que se había generado",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Son los mismos días que enseña Equipo; el aguinaldo dice cómo va su pago."
   }
  ],
  "no_se_pudo": [

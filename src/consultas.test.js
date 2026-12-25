@@ -1043,3 +1043,18 @@ test("como_se_cobro_lo_que_vendio_la_bodega_sale_de_sus_libros", () => {
   assert.match(pregunta("¿Cuánto se vendió a crédito en la bodega en noviembre?", { eventos: [...data.eventos, deMas] }, CON_BODEGA).texto, /^En noviembre de 2026 la bodega vendió \$8,900: de contado \$6,500, a crédito \$1,500 y \$900 sin decir cómo se cobraron\./);
   assert.match(r("¿Cuánto vendió la bodega en noviembre?"), /^En noviembre de 2026 la bodega vendió \$8,000 en 2 días\./); assert.equal(entenderPregunta("¿Cuánto efectivo salió esta semana?").consulta, "flujo");
 });
+// 25 dic: «¿cuánto se ha ido en gente en el ajo?» decía que nada dice «gente»; y «¿qué parcela ha gastado más en deshierbe?» daba el deshierbe de todo el rancho.
+test("lo_gastado_en_gente_en_un_cultivo_y_una_cosa_repartida_entre_parcelas", () => {
+  const data = { ...RANCHO, actividades: [...RANCHO.actividades, { id: "a3", fecha: "2026-11-12", parcelaId: "p4", tipo: "Deshierbe", costoMO: 500, costoInsumos: 100, costoMaq: 0, costoTotal: 600 }] }, r = (f) => pregunta(f, data, { costoDe: (per) => costoDe(data, per) }).texto;
+  for (const f of ["¿Cuánto se ha ido en gente en Rancho 4 este año?", "¿Cuánto llevamos de mano de obra en Rancho 4 este año?", "¿Cuánto de mano de obra lleva Rancho 4 este año?"]) assert.match(r(f), /· Mano de obra: \$1,200 en 2 registros/, f); assert.doesNotMatch(r("¿Cuánto se ha ido en gente en Rancho 4 este año?"), /ningún trabajo ni gasto/);
+  assert.match(r("¿Cuánto se ha ido en gente en el ajo?"), /· Mano de obra: \$1,200/);
+  assert.equal(r("¿Cuánto se ha gastado en gente en cada cultivo este año?").split("\n")[0], "En lo que va de 2026, lo que se fue en mano de obra en cada cultivo, de más a menos:");
+  for (const f of ["¿Qué parcela ha gastado más en deshierbe?", "¿Cuánto llevamos de deshierbe por parcela?", "¿En qué parcela se ha gastado más en deshierbe?"]) assert.equal(r(f), "En lo que va de 2026, lo que costó «deshierbe» en cada parcela, de más a menos:\n· El 53: $3,000\n· Rancho 4: $600\nEn total, $3,600 de costo directo.", f);
+});
+// 25 dic: a «¿quién ha trabajado más días?» se contestaba quién no tenía registro; y lo pagado de aguinaldo era lo que se había generado.
+test("quien_trabajo_mas_dias_y_el_aguinaldo_pagado_se_contestan", () => {
+  const T = [["t1", "Beltrano"], ["t2", "Zutano"], ["t3", "Mengano"]].map(([id, nombre]) => ({ id, nombre, activo: true, sueldo_dia: 300, modalidadPago: "dia" })), act = (id, f) => ({ id: `${id}${f}`, fecha: f, parcelaId: "p53", tipo: "Riego", registradoPor: { tipo: "trabajador", id }, costoMO: 300, costoTotal: 300 });
+  const data = normalizeData({ parcelas: PARCELAS, trabajadores: T, actividades: [...["2026-12-01", "2026-12-02", "2026-12-03"].map(f => act("t2", f)), act("t1", "2026-12-01"), act("t1", "2026-12-04")] }), r = (f, mas = {}) => pregunta(f, data, { pantallasDelRol: [...ADMIN, "nomina"], ahora: `${HOY}T18:00:00Z`, ...mas });
+  for (const f of ["¿Quién ha trabajado más días este mes?", "¿Quién trabajó más días en diciembre?", "¿Quién ha venido más este mes?"]) assert.equal(r(f).texto, "En diciembre de 2026 (al 9), los días registrados de cada quien, de más a menos:\n· Zutano: 3 días\n· Beltrano: 2 días\nDe Mengano no hay ninguno.", f);
+  for (const f of ["¿Cuánto llevamos de aguinaldo pagado?", "¿Cuánto hemos pagado de aguinaldo?", "¿Cuánto aguinaldo se ha pagado?"]) assert.equal(entenderPregunta(f)?.consulta, "aguinaldo", f);
+});
