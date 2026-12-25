@@ -43,6 +43,17 @@ test("en_pagar_a_todos_se_dice_lo_que_debe_cada_quien_y_en_que_quedo", () => {
   assert.equal(acuerdoDe([deuda("Ya acabó", null, { estado: "pagado" }), deuda("Todo abonado", null, { abonado: 1000 }), deuda(""), { estado: "activo", monto: 5 }]), "", "de lo que ya no debe no se dice nada");
 });
 
+// Quien viene en la raya con un nombre que nadie ha ligado: si uno de la lista se llama igual, se pregunta en SU renglón; no se le pone solo.
+test("a_quien_se_llama_igual_que_en_la_raya_se_le_pregunta_y_no_se_le_pone_solo", () => {
+  const llave = (n) => String(n).toUpperCase().trim(), sinDecir = [{ nombre: "BETO", transferencia: 2516.6 }, { nombre: "OTRO", transferencia: 900 }], filas = [{ a: ANA, pendiente: 3500 }, { a: BETO, pendiente: 3200 }, { a: CHUY, pendiente: 1000 }];
+  const p = propuestaDePagos(filas, { sinDecir, llave });
+  assert.deepEqual(p.map(x => [x.quiza, x.transferencia]), [[null, 0], [{ nombre: "BETO", transferencia: 2516.6 }, 0], [null, 0]]);
+  assert.deepEqual(propuestaDePagos([{ a: BETO, pendiente: 1000 }], { sinDecir, llave })[0].quiza.transferencia, 1000, "ni más de lo que se le debe");
+  assert.equal(propuestaDePagos(filas, { sinDecir, llave, anteriores: [pago(BETO, 500, "transferencia")] })[1].quiza, null, "a quien ya se le sabe su transferencia no se le pregunta");
+  assert.ok(propuestaDePagos([...filas, { a: { ...ANA, id: "t-beto2", nombre: "Beto" }, pendiente: 10 }], { sinDecir, llave }).every(x => !x.quiza), "si dos se llaman igual, no se adivina");
+  assert.ok(propuestaDePagos(filas).every(x => x.quiza === null));
+});
+
 test("registrar_los_de_todos_deja_a_cada_quien_sus_pagos_por_medio_y_su_pendiente_en_cero", () => {
   const filas = propuestaDePagos([{ a: ANA, pendiente: 3500 }, { a: BETO, pendiente: 3200 }], { anteriores: [pago(ANA, 2000, "transferencia")] });
   const r = registrarPagosDeTodos({ filas, ...ESTA, ...sello });

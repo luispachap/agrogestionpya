@@ -15,6 +15,7 @@ import { manoDeObra, decisionesEncontradas, historialDeDecisiones, SEMANA_CERRAD
 import { costoDeCuadrillas } from "../eventuales.js";
 import { registrarAusencia, justificarFalta, ausenciasDe, leToca, DIAS_DE_SIEMPRE, cuentasDeCuadrillas, pagosA, saldoDe, emitirRecibo, recibosDe, reciboAlDia, reconocerHoras, cuentaDeHoras, CLASES_AUSENCIA, SITUACIONES_SALIDA, MEDIOS_DE_PAGO, CLASES_DE_PERSONAL, LEYENDA_RECIBO, LEYENDA_CUADRILLA, abonar, abonoPorPoner, registrarPagoEnPartes, entregadoPorMedio, deudaAlCierre, prestadoEnLaSemana, propuestaDePagos, registrarPagosDeTodos, guardarListaFirmada, listasFirmadasDe } from "../pagos.js";
 import { pagadoConLaRaya, comoSePago } from "../dineroMovido.js";
+import { llaveDeNombre } from "../costoRaya.js";
 import { semanaDePago, personalDeLaSemana } from "../semanaDePago.js";
 import { diasQueLeTocan, CONCEPTOS_PRESTACION, proponer as proponerPrestacion, determinar as determinarPrestacion, pagarPrestacion, nombreDePeriodo, periodosDe as periodosDePrestacion, capturarSaldoInicial, CONCEPTOS_DE_SALDO, RELACIONES } from "../prestaciones.js";
 import { estadoDeSemana, cerrarSemana, reabrirSemana, diferenciasDelCierre, confirmarPagos } from "../cierres.js";
@@ -820,7 +821,7 @@ function PanelHoras({ data, add, session, ini, fin }) {
 // PAGAR A TODOS DE UN JALÓN: por persona, la transferencia (de entrada, lo dispersado la semana pasada) y el efectivo (lo
 // que falta). Se revisa y se registra con un toque; cada persona queda con sus pagos. Los abonos a préstamo no se tocan aquí.
 function PagarATodos({ filas: iniciales, sinDecir = [], desde, hasta, add, session, onClose, onAbonar }) {
-  const [filas, setFilas] = useState(iniciales), [dice, setDice] = useState("");
+  const [filas, setFilas] = useState(iniciales), [dice, setDice] = useState(""), deQuien = sinDecir.filter(x => !iniciales.some(f => f.quiza?.nombre === x.nombre));   // a quien se llama igual que uno de la lista se le pregunta en su renglón
   const cambia = (i, campo, v) => setFilas(fs => fs.map((f, k) => { if (k !== i) return f; const n = Math.max(0, Number(v) || 0);
     return campo === "transferencia" ? { ...f, transferencia: v, efectivo: f.efectivoTocado ? f.efectivo : String(Math.max(0, sumarDinero(f.pendiente, -n))) } : { ...f, efectivo: v, efectivoTocado: true }; }));
   const T = (k) => sumarDinero(filas.map(f => Number(f[k]) || 0)), total = sumarDinero(T("transferencia"), T("efectivo")), falta = sumarDinero(filas.map(f => f.pendiente));
@@ -834,10 +835,11 @@ function PagarATodos({ filas: iniciales, sinDecir = [], desde, hasta, add, sessi
     <div className="card captura" role="region" aria-label="Pagar a todos">
       <div className="card-title">Pagar a todos</div>
       <div className="text-xs text-muted" style={{ marginBottom: 8 }}>De entrada, a cada quien la transferencia que se le dispersó la semana pasada y el resto en efectivo. Cambia lo que no sea igual. Los abonos a préstamo se ponen antes, en el renglón de cada quien: aquí no se descuenta nada.</div>
-      {sinDecir.length > 0 && <div className="text-sm" style={{ marginBottom: 8, color: "var(--gold)" }}>En la raya de la semana pasada también se le dispersó a {sinDecir.map(x => `${x.nombre} (${fmt(x.transferencia)})`).join(", ")}, y falta decir quién es: si está en esta lista, escribe su transferencia.</div>}
+      {deQuien.length > 0 && <div className="text-sm" style={{ marginBottom: 8, color: "var(--gold)" }}>En la raya de la semana pasada también se le dispersó a {deQuien.map(x => `${x.nombre} (${fmt(x.transferencia)})`).join(", ")}, y falta decir quién es: si está en esta lista, escribe su transferencia.</div>}
       {filas.map((f, i) => <div key={f.a.id} style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}>
         <div className="flex-b text-sm"><b>{f.a.nombre}</b><span className="text-muted">falta {fmt(f.pendiente)}</span></div>
         {f.debe > 0.004 && <div className="text-xs" style={{ color: "var(--gold)" }}>Debe {fmt(f.debe)} de préstamo{f.acuerdo ? ` · ${f.acuerdo}` : ""}. <button className="acc-link text-xs" style={{ padding: 0 }} onClick={() => onAbonar(f.a)}>Ponerle un abono</button></div>}
+        {f.quiza && !(Number(f.transferencia) > 0) && <div className="text-xs" style={{ color: "var(--gold)" }}>En la raya de la semana pasada se le dispersaron {fmt(f.quiza.transferencia)} a “{f.quiza.nombre}”. <button className="acc-link text-xs" style={{ padding: 0 }} onClick={() => cambia(i, "transferencia", String(f.quiza.transferencia))}>Es la misma persona: ponérselos</button></div>}
         <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
           <div style={{ flex: 1 }}><label className="text-xs text-muted" htmlFor={`tj-t-${f.a.id}`}>Transferencia</label><input id={`tj-t-${f.a.id}`} className="inp" type="number" inputMode="decimal" aria-label={`Transferencia de ${f.a.nombre}`} value={f.transferencia} onChange={e => cambia(i, "transferencia", e.target.value)} style={{ marginBottom: 0 }} /></div>
           <div style={{ flex: 1 }}><label className="text-xs text-muted" htmlFor={`tj-e-${f.a.id}`}>Efectivo</label><input id={`tj-e-${f.a.id}`} className="inp" type="number" inputMode="decimal" aria-label={`Efectivo de ${f.a.nombre}`} value={f.efectivo} onChange={e => cambia(i, "efectivo", e.target.value)} style={{ marginBottom: 0 }} /></div>
@@ -956,7 +958,7 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = nu
   const conSuAbono = (r) => ({ ...r, saldo: { ...r.saldo, pendiente: sumarDinero(r.saldo.pendiente, -r.escrito) } });   // como queda ya puesto, sin esperar a que se vuelva a pintar
   const pagarATodos = () => {
     const antes = comoSePago(data, { desde: sumarDias(ini, -7), hasta: sumarDias(fin, -7) }), filas = conPendiente.map(({ r, ...x }) => ({ ...x, pendiente: sumarDinero(x.pendiente, -r.escrito), debe: sumarDinero(x.debe, -r.escrito) }));
-    setAvisosPago([]); setDeUnJalon({ sinDecir: antes.sinDecir, filas: propuestaDePagos(filas, { anteriores: antes.pagos }).map(f => ({ ...f, transferencia: f.transferencia ? String(f.transferencia) : "", efectivo: String(f.efectivo) })) });
+    setAvisosPago([]); setDeUnJalon({ sinDecir: antes.sinDecir, filas: propuestaDePagos(filas, { anteriores: antes.pagos, sinDecir: antes.sinDecir, llave: llaveDeNombre }).map(f => ({ ...f, transferencia: f.transferencia ? String(f.transferencia) : "", efectivo: String(f.efectivo) })) });
   };
   const irASuAbono = (a) => { setDeUnJalon(null); setTimeout(() => { const x = document.getElementById(`abono-${a.id}`); if (x) { x.scrollIntoView({ block: "center" }); x.focus(); } }, 80); };
   const conLista = listasFirmadasDe(data.eventos, ini, fin).length > 0;

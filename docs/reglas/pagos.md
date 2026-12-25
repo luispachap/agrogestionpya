@@ -260,7 +260,8 @@ asistente le restaban lo pagado al sueldo completo de todos, y ya con todos paga
   ya se le debe a alguien (`loDemasPorEntregar`: préstamos autorizados, bonos, primas, finiquitos, sueldo de los socios), el aguinaldo dicho y sin pagar,
   y las deudas que se vencen. Lo nuevo que se le quede a deber a una persona se agrega ahí.
 - **«Pagar a todos» propone la transferencia de la semana pasada, se haya pagado en la app o con la raya de Excel** (`comoSePago`). A quien se le dispersó en
-  la raya con un nombre que nadie ha ligado se le nombra: no se le adivina a nadie.
+  la raya con un nombre que nadie ha ligado se le nombra: no se le adivina a nadie. Si uno, y sólo uno, de la lista se llama igual, se pregunta en su renglón
+  («Es la misma persona: ponérselos»).
 - **Un pago de la raya sin días escritos no cuesta otra vez lo que la app ya trae de esa semana** (así vino la hoja del 14 al 19 de diciembre: puros
   pagos). De quien se sabe quién es, sólo cuenta lo que pase de lo registrado. Quien viene con un nombre sin ligar puede ser cualquiera de los que la app
   trae esa semana y no salen en esa hoja: si uno se llama igual en su ficha se toma por él para no contar doble, y si no, se quita a lo más lo de los que
