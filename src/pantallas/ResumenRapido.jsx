@@ -2,7 +2,7 @@
 // conteo rápido de todo. Lo que hacía el programa anterior en su «Resumen» (video del 14 dic), y mejor: el conteo es a
 // ciegas (no enseña lo que dice el sistema hasta aplicar) y el pronóstico dice en qué se basa.
 import { useMemo, useState } from "react";
-import { fmt, sumarDias, diaConNombre } from "../calculos.js";
+import { fechaDicha, fmt, sumarDias, diaConNombre } from "../calculos.js";
 import { GraficaBarras, YMas } from "../piezas.jsx";
 import { elDiaDeHoy, avisosDeBodega, calendarioDelMes, rankingsDelPeriodo, pronosticoDe, ventasPorDia, UMBRALES } from "../resumenBodega.js";
 import { resultadoDeLaBodega } from "../cuentaBodega.js";
@@ -111,7 +111,7 @@ function Calendario({ eventos, hoy, mes, setMes, diaSel, setDiaSel }) {
         {detalle.suelen.length > 0 && <div style={{ marginTop: 6 }}><div className="text-xs text-muted" style={{ fontWeight: 700 }}>SUELEN VENIR ESE DÍA</div>
           {detalle.suelen.slice(0, 12).map(c => <div key={c.clienteId} className="flex-b text-sm" style={{ padding: "2px 0" }}><span>{nombres.get(c.clienteId) || "Cliente que ya no está"}</span>
             <span className="text-xs text-muted">{sel.fecha === hoy && vinieronHoy.has(c.clienteId) ? "ya vino hoy" : `${c.veces} de ${detalle.base}`}</span></div>)}<YMas n={detalle.suelen.length} de={12} /></div>}
-      </> : <div className="text-sm text-muted">Sin pronóstico: hacen falta al menos {UMBRALES.minimoParaPronostico} {diasDe(sel.fecha)} con ventas y hay {detalle.base}.</div>)}
+      </> : detalle.cerro ? <div className="text-sm text-muted">Sin pronóstico: el {fechaDicha(detalle.cerro)} no se abrió.</div> : <div className="text-sm text-muted">Sin pronóstico: hacen falta al menos {UMBRALES.minimoParaPronostico} {diasDe(sel.fecha)} con ventas y hay {detalle.base}.</div>)}
       {!sel.real && !detalle && <div className="text-sm text-muted">No hay ventas registradas ese día.</div>}
     </div>}
   </div>);

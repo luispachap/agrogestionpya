@@ -119,3 +119,12 @@ test("cada_dia_de_las_graficas_trae_su_fecha_completa_y_en_enero_los_de_diciembr
   const b = base(); vende(b, "2026-12-31", 1); vende(b, "2027-01-02", 2);
   assert.deepEqual(rankingsDelPeriodo(b.ev, "2026-12-28", "2027-01-03").porDia.map(x => [x.label, x.fecha]), [["31/12", "2026-12-31"], ["02/01", "2027-01-02"]]);
 });
+
+// 25 dic: de Navidad el calendario pronosticaba $33,159 y a qué clientes esperar. El año pasado ese día no se abrió, y los de junto sí.
+test("el_dia_que_el_ano_pasado_no_se_abrio_no_se_pronostica", () => {
+  const dia = (fecha, ventas = 1000) => ({ fecha, ventas, tickets: 5, clientes: new Set(["c1"]) }), ahora = ["2026-12-04", "2026-12-11", "2026-12-18"].map(f => dia(f));
+  const antes = [-4, -3, -2, -1, 1, 2, 3, 4].map(k => dia(sumarDias("2025-12-25", k))), p = pronosticoDe([...antes, ...ahora], "2026-12-25");
+  assert.deepEqual([p.hay, p.cerro], [false, "2025-12-25"]);
+  assert.equal(pronosticoDe([...antes, dia("2025-12-25"), ...ahora], "2026-12-25").hay, true, "si se abrió, sí"); assert.equal(pronosticoDe(ahora, "2026-12-25").hay, true, "sin lo del año pasado no se sabe: se pronostica como siempre");
+  assert.equal(pronosticoDe([dia("2025-12-20"), ...ahora], "2026-12-25").hay, true, "con un año pasado a medias tampoco se supone que cerró"); assert.equal(pronosticoDe([...antes, ...ahora], "2026-12-18").hay, false, "faltan viernes"); assert.equal(pronosticoDe([...antes, ...ahora], "2026-12-18").cerro, undefined);
+});

@@ -167,6 +167,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   general aparte) y Conteo rápido A CIEGAS de todo (cada renglón es un `bod_conteo`; lo que decía el sistema se enseña
   después). El respaldo trae la parte `dias` (`bod_dia_antes`, uno por día completo, con quién vino): sin ella el
   calendario y el pronóstico no tienen con qué hasta juntar semanas. Un día con ventas aquí no suma el de antes.
+  **El día que el año pasado no se abrió no se pronostica (25 dic, `cerroElAnioPasado`)**: de Navidad decía «$33,159» y a quién esperar.
 - **Crédito sin límites ni plazos (Luis, 15 dic)**: no hay días de corte. La cobranza es TODO lo que se debe, de la
   nota más vieja a la más nueva (`ordenDeCobranza`; en Por cobrar también «Lo que más deben»), y al venderle a un
   cliente se dice cuánto debe, cuántas notas y cuántos días tiene la más vieja. Del margen sólo se avisa lo que va

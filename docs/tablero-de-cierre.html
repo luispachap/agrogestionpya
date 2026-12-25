@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 337 defectos encontrados, 337 corregidos, 7 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 338 defectos encontrados, 338 corregidos, 8 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>337</b><span>defectos encontrados al usarlos: 337 corregidos y vueltos a probar (7 sin publicar), 0 abiertos</span></div>
+      <div><b>338</b><span>defectos encontrados al usarlos: 338 corregidos y vueltos a probar (8 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -529,6 +529,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">335</td><td>El día</td><td>De un día que ya acabó y se pintó sólo hasta la 1, «Ponerles entrada y salida» dejaba a todos con salida a la 1: salían nueve «salieron antes» por decidir uno por uno, y lo que se pintara después de la tarde ya no contaba<div class="nota">Si en la última parte del día no hay nadie pintado, primero se pregunta si todos salieron a esa hora. Si no, no se pone nada y se dice cómo pintar lo que falta (<code>faltaPintarLoUltimo</code>).</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">336</td><td>Calendario de cultivos</td><td>El mismo cultivo tenía dos nombres según la pantalla: el Calendario y las listas de parcelas decían «Alfalfas» y «Tomate rojo», como venían en el catálogo, y Resultados y los reportes, «Alfalfa» y «Jitomate»<div class="nota">El catálogo, las siembras y las parcelas se leen con un solo nombre (<code>nombreParejo</code>). Lo guardado no cambia, y lo que dice cuál es («Chile mirasol») se queda completo.</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">337</td><td>Resumen semanal</td><td>El Resumen semanal decía «Encostalar 9 veces» (contaba renglones: cinco personas el lunes y cuatro el martes) y no decía dónde; y lo que estaba en la tabla sin entrada ni salida no salía, aunque el inicio y el asistente sí lo decían<div class="nota">Dice el trabajo y el lugar, en cuántos días y cuántas personas el día que más, con la misma cuenta que contesta el asistente (<code>loTrabajado</code>). Lo que todavía no trae sus horas sale dicho: su costo no está en el balance.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">338</td><td>Caja de la bodega</td><td>El calendario de ventas de la bodega pronosticaba la venta de Navidad y a qué clientes esperar, un día en que no se abre<div class="nota">El día que el año pasado no se abrió (sin venta, y los tres de antes y de después con venta) no se pronostica y se dice por qué. Con un año pasado a medias no se supone nada.</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 

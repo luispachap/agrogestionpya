@@ -3879,6 +3879,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Dice el trabajo y el lugar, en cuántos días y cuántas personas el día que más, con la misma cuenta que contesta el asistente (`loTrabajado`). Lo que todavía no trae sus horas sale dicho: su costo no está en el balance."
+  },
+  {
+   "n": 338,
+   "modulo": "Caja de la bodega",
+   "que": "El calendario de ventas de la bodega pronosticaba la venta de Navidad y a qué clientes esperar, un día en que no se abre",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El día que el año pasado no se abrió (sin venta, y los tres de antes y de después con venta) no se pronostica y se dice por qué. Con un año pasado a medias no se supone nada."
   }
  ],
  "no_se_pudo": [

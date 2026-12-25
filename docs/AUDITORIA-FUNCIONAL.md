@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (337: 337 corregidos, 7 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (338: 338 corregidos, 8 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -446,6 +446,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 335 | El día | De un día que ya acabó y se pintó sólo hasta la 1, «Ponerles entrada y salida» dejaba a todos con salida a la 1: salían nueve «salieron antes» por decidir uno por uno, y lo que se pintara después de la tarde ya no contaba | P1 | Corregido **sin publicar**: Si en la última parte del día no hay nadie pintado, primero se pregunta si todos salieron a esa hora. Si no, no se pone nada y se dice cómo pintar lo que falta (`faltaPintarLoUltimo`). |
 | 336 | Calendario de cultivos | El mismo cultivo tenía dos nombres según la pantalla: el Calendario y las listas de parcelas decían «Alfalfas» y «Tomate rojo», como venían en el catálogo, y Resultados y los reportes, «Alfalfa» y «Jitomate» | P3 | Corregido **sin publicar**: El catálogo, las siembras y las parcelas se leen con un solo nombre (`nombreParejo`). Lo guardado no cambia, y lo que dice cuál es («Chile mirasol») se queda completo. |
 | 337 | Resumen semanal | El Resumen semanal decía «Encostalar 9 veces» (contaba renglones: cinco personas el lunes y cuatro el martes) y no decía dónde; y lo que estaba en la tabla sin entrada ni salida no salía, aunque el inicio y el asistente sí lo decían | P2 | Corregido **sin publicar**: Dice el trabajo y el lugar, en cuántos días y cuántas personas el día que más, con la misma cuenta que contesta el asistente (`loTrabajado`). Lo que todavía no trae sus horas sale dicho: su costo no está en el balance. |
+| 338 | Caja de la bodega | El calendario de ventas de la bodega pronosticaba la venta de Navidad y a qué clientes esperar, un día en que no se abre | P3 | Corregido **sin publicar**: El día que el año pasado no se abrió (sin venta, y los tres de antes y de después con venta) no se pronostica y se dice por qué. Con un año pasado a medias no se supone nada. |
 
 ## Lo que no se pudo ejecutar y por qué
 

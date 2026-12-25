@@ -44,7 +44,14 @@ export function diaDelRespaldo(eventos = []) {
 
 // PRONÓSTICO de un día: el promedio de los mismos días de la semana de las últimas semanas con ventas. Con menos de
 // `minimoParaPronostico` días así, no hay pronóstico. Dice el rango (el peor y el mejor) y cuántos días lo sostienen.
+// El día que el año pasado no se abrió no se pronostica (25 dic: de Navidad decía «$33,159» y a quién esperar): ese día no hubo venta y los tres de antes y los tres
+// de después sí. Con un año pasado a medias no se supone nada.
+const cerroElAnioPasado = (dias, fecha) => {
+  const antes = `${Number(fecha.slice(0, 4)) - 1}${fecha.slice(4)}`; if (fecha.endsWith("-02-29")) return ""; const con = new Set(); for (const x of dias) if (x.ventas > 0) con.add(x.fecha);
+  return !con.has(antes) && [-3, -2, -1, 1, 2, 3].every(k => con.has(sumarDias(antes, k))) ? antes : "";
+};
 export function pronosticoDe(dias = [], fecha, u = UMBRALES) {
+  const cerro = cerroElAnioPasado(dias, fecha); if (cerro) return { hay: false, base: 0, cerro };
   const dSem = diaDeLaSemana(fecha), desde = sumarDias(fecha, -7 * u.semanasPronostico);
   const iguales = dias.filter(x => x.fecha < fecha && x.fecha >= desde && diaDeLaSemana(x.fecha) === dSem && x.ventas > 0);
   if (iguales.length < u.minimoParaPronostico) return { hay: false, base: iguales.length };
@@ -60,11 +67,12 @@ export function pronosticoDe(dias = [], fecha, u = UMBRALES) {
 // EL CALENDARIO del mes: cada día con lo vendido (los que ya pasaron) o su pronóstico (hoy y lo que viene).
 export function calendarioDelMes(eventos = [], mes, hoy) {
   const desde = `${mes}-01`, ult = sumarDias(sumarDias(`${mes}-01`, 32).slice(0, 7) + "-01", -1);
-  const dias = ventasPorDia(eventos, { desde: sumarDias(desde, -7 * UMBRALES.semanasPronostico - 7), hasta: ult }), por = new Map(dias.map(x => [x.fecha, x])), medio = diaDelRespaldo(eventos);
+  const dias = ventasPorDia(eventos, { desde: sumarDias(desde, -7 * UMBRALES.semanasPronostico - 7), hasta: ult }), por = new Map(dias.map(x => [x.fecha, x])), medio = diaDelRespaldo(eventos), alAnio = (f) => `${Number(f.slice(0, 4)) - 1}${f.slice(4)}`;
+  const elAnioPasado = ult >= hoy ? ventasPorDia(eventos, { desde: sumarDias(alAnio(desde), -4), hasta: sumarDias(alAnio(`${mes}-28`), 7) }) : [];
   if (medio && !por.has(medio.fecha)) por.set(medio.fecha, { ...medio, deAntes: true, parcial: true });
   const out = [];
   for (let f = desde; f <= ult; f = sumarDias(f, 1)) {
-    const real = por.get(f) || null, p = f >= hoy ? pronosticoDe(dias.filter(x => x.fecha < hoy), f) : null;
+    const real = por.get(f) || null, p = f >= hoy ? pronosticoDe([...elAnioPasado, ...dias.filter(x => x.fecha < hoy)], f) : null;
     out.push({ fecha: f, diaSemana: diaDeLaSemana(f), real: real && f <= hoy ? { ventas: real.ventas, tickets: real.tickets, deAntes: real.deAntes, deExcel: !!real.deExcel, ...(real.parcial ? { parcial: true } : {}) } : null, pronostico: p && p.hay ? p : null, sinBase: p && !p.hay ? p.base : null });
   }
   return out;
