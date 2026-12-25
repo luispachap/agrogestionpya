@@ -97,6 +97,8 @@ with sync_playwright() as p:
     caso("la parcela uno carga $580 (Ana completa + medio día de Beto) en 12 horas", "$580" in uno.inner_text() and "12 h 00 min" in uno.inner_text(), uno.inner_text())
     caso("la parcela dos carga $135 en 3 horas", "$135" in dos.inner_text() and "3 h 00 min" in dos.inner_text(), dos.inner_text())
     caso("la hora de Beto sin asignar NO se le cargó a ninguna parcela: quedó aparte, por aclarar", "$45" in pg.locator(".mo-act", has_text="Sin asignar, por aclarar").inner_text() and "1 h 00 min" in pg.locator(".mo-act", has_text="Sin asignar, por aclarar").inner_text())
+    deEso = pg.get_by_label("De lo que está fuera de parcelas")
+    caso("lo que falta por aclarar se enseña como parte de lo de fuera de parcelas, no como otro renglón que se suma", deEso.count() == 1 and "Sin asignar, por aclarar" in deEso.inner_text() and "$45" in deEso.inner_text(), deEso.inner_text() if deEso.count() else "no está")
     dos.locator(".mo-cab").click(); pg.wait_for_timeout(200)
     caso("dice haciendo qué", "Riego" in dos.inner_text() and "BETO" in dos.inner_text())
     dos.locator(".jor-fila").first.click(); pg.wait_for_timeout(300)

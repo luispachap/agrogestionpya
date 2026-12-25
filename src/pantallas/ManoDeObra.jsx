@@ -115,7 +115,10 @@ function ManoDeObra({ data, add, session, onClose }) {
             <div><div className="stat-label">Fuera de parcelas</div><b>{fmt(sumarDinero(r.totalSinAsignar, tec.resto))}</b>{(r.minutosSinAsignar > 0 || !totalRaya) && <div className="text-xs text-muted">{horasDe(r.minutosSinAsignar)}</div>}</div>
           </div>
           {r.totalSinAsignar > 0 && (
-            <div style={{ marginTop: 12 }}>
+            // Es el desglose de «Fuera de parcelas», no otros renglones: revuelto con los de abajo, las partes sumaban de más (25 dic).
+            <div style={{ margin: "10px 0 0 12px" }} aria-label="De lo que está fuera de parcelas">
+              <div className="text-xs text-muted" style={{ paddingBottom: 6 }}>De lo que está fuera de parcelas:</div>
+              {tec.resto > 0 && <div className="mo-act"><span>Sin decir en qué parcela</span><b>{fmt(tec.resto)}</b></div>}
               {r.porAclarar.monto > 0 && <div className="mo-act" style={{ color: "var(--gold)" }}><span>Sin asignar, por aclarar</span><span>{horasDe(r.porAclarar.minutos)}</span><b>{fmt(r.porAclarar.monto)}</b></div>}
               {r.porCausa.map(c => <div key={c.causa} className="mo-act"><span>{CAUSAS_SIN_ASIGNAR[c.causa]}</span><span className="text-muted">{horasDe(c.minutos)}</span><b>{fmt(c.monto)}</b></div>)}
             </div>
@@ -124,7 +127,7 @@ function ManoDeObra({ data, add, session, onClose }) {
           {tec.general.map(g => <div key={g.que} className="mo-act" style={{ marginTop: 10 }}><span>{g.nombre}</span><b>{fmt(g.monto)}</b></div>)}
           {tec.ausencias > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>{LO_QUE_PAGO_SIN_TRABAJARSE}</span><b>{fmt(tec.ausencias)}</b></div>}
           {r.totalAVehiculos > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>Operando vehículos</span><span className="text-muted">{horasDe(r.porVehiculo.reduce((n, v) => n + v.minutos, 0))}</span><b>{fmt(r.totalAVehiculos)}</b></div>}
-          <div className="text-xs text-muted" style={{ marginTop: 8 }}>Las partes suman exacto. {tec.ausencias > 0 ? "De lo registrado en la app es sólo lo trabajado; la raya trae además lo que pagó sin trabajarse, en su renglón." : "Es sólo lo trabajado: las vacaciones, los festivos y los permisos que se pagan están en Pagos al personal."} Tiempo sin asignar no quiere decir tiempo perdido: quiere decir que falta aclararlo. No se reparte entre las parcelas para que cuadre.</div>
+          <div className="text-xs text-muted" style={{ marginTop: 8 }}>Las partes suman exacto{cq.totalFlete > 0 ? "; lo cargado a parcelas trae además el flete externo" : ""}. {tec.ausencias > 0 ? "De lo registrado en la app es sólo lo trabajado; la raya trae además lo que pagó sin trabajarse, en su renglón." : "Es sólo lo trabajado: las vacaciones, los festivos y los permisos que se pagan están en Pagos al personal."} Tiempo sin asignar no quiere decir tiempo perdido: quiere decir que falta aclararlo. No se reparte entre las parcelas para que cuadre.</div>
         </div>
 
         {aMano.length > 0 && (

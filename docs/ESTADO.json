@@ -4122,6 +4122,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Son los mismos días que enseña Equipo; el aguinaldo dice cómo va su pago."
+  },
+  {
+   "n": 365,
+   "modulo": "Mano de obra",
+   "que": "En Mano de obra, lo que falta por aclarar salía como un renglón más y ya estaba dentro de Fuera de parcelas: las partes sumaban más que el total, y abajo decía que suman exacto",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se enseña como parte de lo que está fuera de parcelas, junto con lo que no dice en qué parcela fue. Se comprobó en las 52 semanas del año."
   }
  ],
  "no_se_pudo": [
