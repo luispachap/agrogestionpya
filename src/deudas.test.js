@@ -1,7 +1,7 @@
 // LO QUE SE DEBE (src/deudas.js): de qué nace una deuda, qué le toca a cada cuenta y cómo se le baja lo entregado. Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { recibioDinero, esFiado, fiadosConDeuda, fiadosSinDeuda, deudaNueva, gastoFiado, abonarDeuda, loQueVaConEl, cambiosConEl, gastoDeEsaDeuda, cambiosConElAbono, opsDeAbono, deudaDeEseGasto, queDioSegun, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, leFaltaVencimiento, corregirConEl, loQueSeDebe, compraFiada, fichasBorradas, reactivado } from "./deudas.js";
+import { recibioDinero, esFiado, fiadosConDeuda, fiadosSinDeuda, deudaNueva, gastoFiado, abonarDeuda, loQueVaConEl, cambiosConEl, gastoDeEsaDeuda, cambiosConElAbono, opsDeAbono, deudaDeEseGasto, queDioSegun, deudasDeLaHoja, entregasPorBajar, bajarDeLasDeudas, leFaltaVencimiento, corregirConEl, loQueSeDebe, conQueSePaga, compraFiada, fichasBorradas, reactivado } from "./deudas.js";
 import { saldoCredito, marcarCancelado, sumarDinero } from "./calculos.js";
 
 const QUIEN = { id: "u1", nombre: "Administración", rol: "admin" }, HOY = "2026-12-24";
@@ -287,4 +287,11 @@ test("un_abono_con_cosecha_deja_su_venta_y_no_es_dinero_que_sale_se_capture_dond
   const dinero = opsDeAbono(c, { tipo: "dinero", monto: 1000, fecha: "2026-11-05" }, { quien }); assert.deepEqual([dinero.ops.length, de(dinero, "creditos").estado, de(dinero, "creditos").abonos[0].cultivo], [1, "pagado", undefined]);
   assert.match(opsDeAbono(c, { tipo: "especie", monto: 5, fecha: "2026-11-05" }, { quien }).dice, /qué se entregó/); assert.match(opsDeAbono(c, { tipo: "dinero", monto: 0, fecha: "2026-11-05" }, { quien }).dice, /cuánto/);
   assert.match(opsDeAbono(c, { tipo: "", monto: 5, fecha: "2026-11-05" }, { quien }).dice, /en dinero o con cosecha/);
+});
+
+// 25 dic: «Semana», la pantalla para juntar el dinero del sábado, decía «saldo total de créditos por pagar» con una deuda que se paga con cosecha.
+test("donde_sale_lo_que_se_debe_se_dice_si_es_con_dinero_o_con_cosecha", () => {
+  assert.equal(conQueSePaga({ total: 300, dinero: 0, cosecha: 300 }), "Todo se paga con cosecha, no con dinero.");
+  assert.equal(conQueSePaga({ total: 500, dinero: 200, cosecha: 300 }), "Con dinero $200 · con cosecha $300.");
+  assert.equal(conQueSePaga({ total: 200, dinero: 200, cosecha: 0 }), "", "con dinero es lo de siempre: no hace falta decirlo"); assert.equal(conQueSePaga({ total: 0, dinero: 0, cosecha: 0 }), ""); assert.equal(conQueSePaga(), "");
 });

@@ -86,6 +86,8 @@ export function loQueSeDebe(creditos = []) {
   const l = vivos(creditos).map(c => ({ saldo: saldoCredito(c).saldo, cosecha: c.formaPago === "cosecha" })), S = (f) => sumarDinero(l.filter(x => x.saldo > 0 && f(x)).map(x => x.saldo));
   return { total: S(() => true), dinero: S(x => !x.cosecha), cosecha: S(x => x.cosecha), deMas: sumarDinero(l.filter(x => x.saldo < 0).map(x => -x.saldo)) };
 }
+// Con qué se paga, para donde sólo sale el total: una deuda que se paga con cosecha no es dinero que haya que juntar.
+export const conQueSePaga = ({ dinero = 0, cosecha = 0 } = {}) => (!(cosecha > 0) ? "" : dinero > 0 ? `Con dinero ${fmt(dinero)} · con cosecha ${fmt(cosecha)}.` : "Todo se paga con cosecha, no con dinero.");
 // Los que se dijeron fiados y no tienen su deuda: falta decir a quién se le debe.
 export const fiadosSinDeuda = (egresos = [], creditos = []) => { const con = fiadosConDeuda(egresos, creditos); return vivos(egresos).filter(e => esFiado(e) && !con.has(e.id)); };
 

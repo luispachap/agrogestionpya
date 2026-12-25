@@ -3,6 +3,7 @@ import { perezosa } from "../perezosa.jsx";
 import { PARTES_DE_COMO_VAMOS } from "../menu.js";
 import { fmt, periodoCorto, diasConNombre, sumarDinero, enPlural } from "../calculos";
 import { calcProyeccionSemanal } from "../piezas.jsx";
+import { conQueSePaga } from "../deudas.js";
 import { Ic } from "../icons.jsx";
 
 export const ResumenSemanal = perezosa("ResumenSemanal", () => import("../pantallas/ResumenSemanal.jsx"), ["resumen", "panel-financiero"]);
@@ -95,13 +96,13 @@ export function ProyeccionSemanal({ incrustado, data, onClose }) {
           </div>
         )}
 
-        {p.deudaProveedores > 0 && (
+        {p.deuda.total > 0 && (
           <div className="card">
             <div className="card-title">Deuda con proveedores</div>
-            <div className="text-xs text-muted mb-2">Esto no es un pago obligado de la semana, pero conviene tenerlo presente.</div>
+            <div className="text-xs text-muted mb-2">Esto no es un pago obligado de la semana{p.deuda.dinero > 0 ? ", pero conviene tenerlo presente" : ""}. {conQueSePaga(p.deuda)}</div>
             <div className="flex-b">
-              <span className="text-sm">Saldo total de créditos por pagar</span>
-              <span className="font-bold" style={{ color: "var(--red)" }}>{fmt(p.deudaProveedores)}</span>
+              <span className="text-sm">Lo que se debe en total</span>
+              <span className="font-bold" style={{ color: p.deuda.dinero > 0 ? "var(--red)" : "var(--gold)" }}>{fmt(p.deuda.total)}</span>
             </div>
           </div>
         )}

@@ -3933,6 +3933,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Es lo gastado (`SE_FUE`, consultas.js). «¿En qué se fue el chile?» y «¿a qué hora se fue?» no."
+  },
+  {
+   "n": 344,
+   "modulo": "Finanzas",
+   "que": "«Semana», el inicio de Finanzas y el flujo daban el total de lo que se debe sin decir que se paga con cosecha: parecía dinero que había que juntar",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Dicen con qué se paga (`conQueSePaga`, deudas.js), como ya lo hacía Deudas."
   }
  ],
  "no_se_pudo": [

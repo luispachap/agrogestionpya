@@ -2,7 +2,7 @@
 import { ajusteVigente } from "../cuadrillas.js";
 import { porCerrar, avisosPara } from "../movimientos.js";
 import { fmtN, fmt, sumarDinero, fechaLocal, periodoCorto, vivos, fechaDicha, estaCancelado, enPlural } from "../calculos";
-import { loQueSeDebe } from "../deudas.js";
+import { loQueSeDebe, conQueSePaga } from "../deudas.js";
 import { cifrasDelInicio, gastosComoSePagaron } from "../cuentas.js";
 import { loQueFaltaCobrar } from "../dineroMovido.js";
 import {
@@ -468,7 +468,7 @@ export function DuenoHome({ data, session, onNav, onLogout }) {
 /* Para quien administra el dinero del rancho: deudas, pagos,
    y la proyección de cuánto se necesita la próxima semana. */
 export function FinanzasHome({ data, session, onNav, onLogout }) {
-  const deudaCreditos = loQueSeDebe(data.creditos).total;
+  const deuda = loQueSeDebe(data.creditos);
   const prestamosPorCobrar = vivos(data.prestamos).filter(p => p.estado === "activo")
     .reduce((s, p) => s + ((p.monto || 0) - (p.abonado || 0)), 0);
   const caja = vivos(data.cajachica).reduce((s, c) => s + (c.tipo === "entrada" ? c.monto : -c.monto), 0);
@@ -499,7 +499,7 @@ export function FinanzasHome({ data, session, onNav, onLogout }) {
         </div>
 
         <div className="stat-row">
-          <div className="stat-card"><div className="stat-label">Debemos (créditos)</div><div className="stat-val" style={{ fontSize: 16, color: "var(--red)" }}>{fmt(deudaCreditos)}</div></div>
+          <div className="stat-card"><div className="stat-label">Debemos (créditos)</div><div className="stat-val" style={{ fontSize: 16, color: deuda.dinero > 0 ? "var(--red)" : "var(--gold)" }}>{fmt(deuda.total)}</div>{conQueSePaga(deuda) && <div className="stat-sub">{conQueSePaga(deuda)}</div>}</div>
           <div className="stat-card"><div className="stat-label">Nos deben (préstamos)</div><div className="stat-val" style={{ fontSize: 16, color: "var(--gold)" }}>{fmt(prestamosPorCobrar)}</div></div>
         </div>
         <div className="stat-row">

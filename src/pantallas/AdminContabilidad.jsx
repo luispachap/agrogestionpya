@@ -12,7 +12,7 @@ import { gastoDeMaquina } from "../equipos.js";
 import { CATEGORIAS_DE_INGRESO, CATEGORIAS_DE_EGRESO } from "../categoriasDeDinero.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos";
-import { loQueSeDebe } from "../deudas.js";
+import { loQueSeDebe, conQueSePaga } from "../deudas.js";
 import { dichoDeSusNotas } from "../ivaDeFacturas.js";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { resultadoDe, flujoDe, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useRenglonesConCiclo, YMas } from "../piezas.jsx";
@@ -51,7 +51,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
   const efectivo = useMemo(() => flujoDe(data, periodo), [data, periodo.desde, periodo.hasta]);   // eslint-disable-line react-hooks/exhaustive-deps
   const enElPeriodo = (x) => (!periodo.desde || (x.fecha || "") >= periodo.desde) && (!periodo.hasta || (x.fecha || "") <= periodo.hasta);
   // Deuda con proveedores y acreedores
-  const deudaTotal = loQueSeDebe(data.creditos).total;
+  const deuda = loQueSeDebe(data.creditos), deudaTotal = deuda.total;
 
   const handleTicket = e => {
     const file = e.target.files[0];
@@ -233,7 +233,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
               <div className="flex-b">
                 <div>
                   <div className="font-syne font-bold" style={{ fontSize: 15 }}><Ic e="🏦" /> Proveedores y acreedores</div>
-                  <div className="text-xs text-muted" style={{ marginTop: 3 }}>Créditos, abonos y pagos en especie</div>
+                  <div className="text-xs text-muted" style={{ marginTop: 3 }}>{conQueSePaga(deuda) || "Créditos, abonos y pagos en especie"}</div>
                 </div>
                 <div style={{ textAlign: "right" }}>
                   <div className="text-xs text-muted">Deuda total</div>

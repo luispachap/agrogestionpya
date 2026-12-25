@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (343: 343 corregidos, 13 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (344: 344 corregidos, 14 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -452,6 +452,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 341 | Reportes | En «Variedades» no salía el chile, el cultivo que más costó del año: la pantalla lee el Calendario, donde nadie lo ha puesto, y no lo decía | P2 | Corregido **sin publicar**: Dice qué cultivos trae la raya que no están en el Calendario, en qué parcelas, y dónde se ponen (`fueraDelCalendario`, acomodoRaya.js). |
 | 342 | Reportes | Lo general del rancho (supervisar, el chofer, los mandados, el taller y el ganado) salía como trabajo de la bodega en el cierre de mes, su PDF y Mano de obra, y el asistente lo contaba en «¿cuánto se ha gastado en la bodega?» | P2 | Corregido **sin publicar**: Cada uno con su nombre y los mismos importes en el cierre, el PDF, Mano de obra, el asistente y los ciclos (`queGeneralEs`, cuadrillas.js). El total no cambia. En Mano de obra, las vacaciones y festivos que pagó la raya van en su renglón (decía que ahí no venían). Recorridos: `raya_costo` (+2) y `cruces`. |
 | 343 | Mensajes | El asistente no entendía «¿en qué se fue el dinero este mes?» ni «¿cuánto se nos ha ido en deshierbe?» | P3 | Corregido **sin publicar**: Es lo gastado (`SE_FUE`, consultas.js). «¿En qué se fue el chile?» y «¿a qué hora se fue?» no. |
+| 344 | Finanzas | «Semana», el inicio de Finanzas y el flujo daban el total de lo que se debe sin decir que se paga con cosecha: parecía dinero que había que juntar | P3 | Corregido **sin publicar**: Dicen con qué se paga (`conQueSePaga`, deudas.js), como ya lo hacía Deudas. |
 
 ## Lo que no se pudo ejecutar y por qué
 

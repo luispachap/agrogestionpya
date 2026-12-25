@@ -1391,7 +1391,7 @@ export function calcProyeccionSemanal(data) {
   const hoy = today(), lunes = sumarDias(hoy, -((new Date(hoy + "T12:00:00Z").getUTCDay() + 6) % 7));
   const n = loQueFaltaDeLaSemana(data, { desde: lunes, hasta: sumarDias(lunes, 6), hoy, ahora: new Date().toISOString() });
   // Lo que se le debe a proveedores, y las compras del personal que faltan aprobar.
-  return { ...n, deudaProveedores: loQueSeDebe(data.creditos).total, comprasPendientes: (data.compras || []).filter(c => c.estado === "pendiente").length };
+  return { ...n, deuda: loQueSeDebe(data.creditos), comprasPendientes: (data.compras || []).filter(c => c.estado === "pendiente").length };
 }
 
 /* ════════════ MODAL: REPORTAR AVANCE DE FASE ════════════ */
