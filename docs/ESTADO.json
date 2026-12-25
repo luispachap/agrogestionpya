@@ -3375,6 +3375,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Lo dicen por su nombre y con su importe; los ciclos más lo general suman exacto lo de Resultados, de siempre y mes por mes."
+  },
+  {
+   "n": 282,
+   "modulo": "Importar documentos",
+   "que": "La bandeja contaba «3 leído · 2 incorporado»",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Dice «3 leídos · 2 incorporados»."
   }
  ],
  "no_se_pudo": [

@@ -56,6 +56,10 @@ export const ESTADOS = {
   descartado: "Descartado por una persona",
   error: "No se pudo abrir",
 };
+// «3 leídos · 2 incorporados», en ese orden.
+const CUANTOS = { recibido: ["recibido", "recibidos"], necesita_lectura: ["por leer", "por leer"], por_revisar: ["por revisar", "por revisar"], propuesto: ["leído", "leídos"], incorporado: ["incorporado", "incorporados"],
+  duplicado: ["duplicado", "duplicados"], sin_uso: ["sin nada que meter", "sin nada que meter"], descartado: ["descartado por una persona", "descartados por una persona"], error: ["no se pudo abrir", "no se pudieron abrir"] };
+export const decirCuantos = (por = {}) => Object.keys(CUANTOS).filter(k => por[k] > 0).map(k => `${por[k]} ${CUANTOS[k][por[k] === 1 ? 0 : 1]}`).join(" · ");
 export const CLASES = {
   cfdi_gasto: "Factura recibida (compra o gasto)",
   cfdi_ingreso: "Factura emitida (venta)",

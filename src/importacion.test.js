@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatoDe, esBasura, leerCfdi, entenderHoja, aprenderHoja, extraerDeHoja, entenderTexto, situar, llaveDe, proponer, incorporar, resumenDeBandeja, relacionados, resumenDelHistorico, categoriaDe, enmascarar, firmaDe, sueldoEsPorDia } from "./importacion.js";
+import { decirCuantos, formatoDe, esBasura, leerCfdi, entenderHoja, aprenderHoja, extraerDeHoja, entenderTexto, situar, llaveDe, proponer, incorporar, resumenDeBandeja, relacionados, resumenDelHistorico, categoriaDe, enmascarar, firmaDe, sueldoEsPorDia } from "./importacion.js";
 
 const XML = (mas = {}) => `<?xml version="1.0" encoding="UTF-8"?>
 <cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" Serie="A" Folio="${mas.folio || "1234"}" Fecha="${mas.fecha || "2026-11-25"}T10:15:00" SubTotal="1000.00" Moneda="${mas.moneda || "MXN"}" Total="${mas.total || "1160.00"}" TipoDeComprobante="${mas.tipo || "I"}" FormaPago="03" MetodoPago="PUE">
@@ -327,4 +327,9 @@ test("de_una_factura_se_lee_una_sola_vez_su_iva_lo_retenido_y_a_cual_cambia", ()
   const r = resumenCfdi(c); assert.deepEqual([r.iva, r.ieps, r.retenido, r.sustituye], [160, 80, 106.67, [FA.toUpperCase()]]); assert.deepEqual([gastoDeFactura(r).iva, gastoDeFactura(r).retenido, gastoDeFactura(r).monto], [160, 106.67, 1160], "el gasto es el total de la factura");
   const sin = resumenCfdi(leerCfdi(XML())); assert.equal(sin.iva, 0, "se leyó y no trae: no es lo mismo que no haberlo leído"); assert.equal("sustituye" in sin || "retenido" in sin, false); assert.equal("iva" in gastoDeFactura(sin), false);
   assert.equal("iva" in resumenCfdi(leerCfdi(pagoXml(""))), false, "un comprobante de pago no lleva impuestos propios");
+});
+
+test("la_bandeja_dice_cuantos_hay_de_cada_uno_como_se_habla", () => {   // decía «3 leído · 2 incorporado»
+  assert.equal(decirCuantos({ por_revisar: 1, propuesto: 3, incorporado: 2, descartado: 1, error: 0 }), "1 por revisar · 3 leídos · 2 incorporados · 1 descartado por una persona");
+  assert.equal(decirCuantos({ propuesto: 1, error: 2, duplicado: 2 }), "1 leído · 2 duplicados · 2 no se pudieron abrir"); assert.equal(decirCuantos({}), "");
 });

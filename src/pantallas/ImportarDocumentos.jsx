@@ -3,7 +3,7 @@
 import { unico, diaConNombre, fechaDicha, conFechasDichas, periodoCorto, Alza } from "../calculos.js";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase, supabaseListo, LLAVES } from "../supabase";
-import { ESTADOS as ESTADOS_DOC, CLASES as CLASES_DOC, CAMPOS_DE, NOMBRE_DE_CAMPO, esBasura, proponer, refrescar, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, eventoDeAprendizaje, bandejaDe, historicoDe, aprendidosDe, resumenDeBandeja, resumenDelHistorico } from "../importacion.js";
+import { ESTADOS as ESTADOS_DOC, decirCuantos, CLASES as CLASES_DOC, CAMPOS_DE, NOMBRE_DE_CAMPO, esBasura, proponer, refrescar, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, eventoDeAprendizaje, bandejaDe, historicoDe, aprendidosDe, resumenDeBandeja, resumenDelHistorico } from "../importacion.js";
 import { leerHojaDeEnvios, resumenDeEnvios } from "../hojaDeEnvios.js";
 import { abrirArchivo, originalDe, guardarPropuesta, leerPropuesta, olvidarPropuesta, imagenParaIA, paginasParaIA, pedirInterpretacion, leerPresupuestoIA, expandirZips, pedirAlSat } from "../importador.js";
 import { conexionSat, mesPasado, revisarPeriodo, claveDeSolicitud, NOMBRE_DE_TIPO, deBase64 } from "../satDescarga.js";
@@ -13,6 +13,7 @@ import { CLASES_DE_CLAVE, catalogoDeClaves, listaDeClaves, aprenderClave, relaci
 import { fuentesPorDia, cotejar } from "../cotejo.js";
 import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "../cruceSat.js";
 import { fmt, fmtN, mesEnPalabras, fechaCorta } from "../calculos";
+import { cuantos } from "../deQueSePregunta.js";
 import { aguinaldoPorRegistrar } from "../partes/aguinaldo.jsx";
 import { Facturas, FacturasPorMeter } from "../partes/facturas.jsx";
 import { facturasPorMeter, dichoQueSigue, leFaltaLectura, historicoSinMetidas, queDiceLaBandeja, laBandeja } from "../facturasDeUnJalon.js";
@@ -656,8 +657,8 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
         {porAguinaldo && <div className="card" style={{ borderColor: "var(--accent)" }}><div className="text-sm">La hoja del {fechaCorta(porAguinaldo.fecha)} trae el aguinaldo de {porAguinaldo.cuantas} {porAguinaldo.cuantas === 1 ? "persona" : "personas"} ({fmt(porAguinaldo.total)}): falta dejarlo registrado.</div>
           <button className="btn btn-accent" style={{ width: "100%", marginTop: 8 }} onClick={() => onIrCon?.("nomina", { tab: "prestaciones", abrir: "aguinaldo" })}>Ir a registrar el aguinaldo</button></div>}
         <div className="card">
-          <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Bandeja</span><span className="text-xs text-muted">{res.total} documento(s)</span></div>
-          <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>{Object.entries(res.por).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${ESTADOS_DOC[k].split(":")[0].toLowerCase()}`).join(" · ") || "Todavía no se ha subido nada."}</div>
+          <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Bandeja</span><span className="text-xs text-muted">{cuantos(res.total, "documento", "documentos")}</span></div>
+          <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>{decirCuantos(res.por) || "Todavía no se ha subido nada."}</div>
           <div style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 8 }}>{[["atender", `Por atender (${res.porAtender + res.pendientes})`], ["incorporado", `Incorporados (${res.por.incorporado || 0})`], ["duplicado", `Duplicados y sin uso (${(res.por.duplicado || 0) + (res.por.sin_uso || 0) + (res.por.descartado || 0)})`], ["todos", "Todos"]].map(([k, t]) => <button key={k} className={`tab-pill${filtro === k ? " active" : ""}`} style={{ padding: "5px 12px", fontSize: 12 }} onClick={() => setFiltro(k)}>{t}</button>)}</div>
           {lista.length === 0 && <div className="text-sm text-muted" style={{ padding: "12px 0" }}>Nada aquí.</div>}
           {lista.slice(0, 200).map(d => <div key={d.id} role="button" tabIndex={0} aria-label={`Abrir ${d.nombre}`} onClick={() => abrir(d)} onKeyDown={e => e.key === "Enter" && abrir(d)} style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0", cursor: "pointer" }}>
