@@ -846,3 +846,15 @@ test("lo_pagado_de_una_cosa_se_entiende_con_la_fecha_en_medio", () => {
   for (const f of ["¿Cuánto pagamos este mes de renta?", "¿Cuánto pagamos ayer de luz?", "¿Cuánto se pagó en noviembre de luz?", "¿Cuánto pagamos esta semana de fletes?", "¿Cuánto pagamos el mes pasado por la renta?", "¿Cuánto se pagó el sábado pasado de gasolina?"]) assert.equal(entenderPregunta(f).consulta, "gasto", f);
   for (const f of ["¿Cuánto pagamos el sábado a la gente?", "¿Cuánto pagamos el sábado de raya?", "¿Cuánto se pagó el sábado de aguinaldo?", "¿Cuánto se pagó en noviembre de 2025?", "¿Cuánto pagamos este mes de sueldos?", "¿Cuánto pagamos el sábado pasado?"]) assert.equal(entenderPregunta(f).consulta, "pagado", f);
 });
+
+// 25 dic: «¿en qué se fue el dinero?» es como se pregunta en qué se gastó, y no la sabía. Y lo de la bodega no trae lo general del rancho.
+test("en_que_se_fue_el_dinero_pregunta_por_lo_gastado", () => {
+  for (const f of ["¿En qué se fue el dinero este mes?", "¿Cuánto se nos fue en cintilla este año?", "¿En qué se nos va más dinero?", "cuánto se ha ido en deshierbe", "¿A dónde se fue la lana de noviembre?", "¿En qué se nos ha ido más?"]) assert.equal(entenderPregunta(f)?.consulta, "gasto", f);
+  for (const f of ["¿A qué hora se fue Juan?", "¿En qué se fue el chile?", "¿Quién se fue temprano?", "¿Cuándo se va la cuadrilla?"]) assert.notEqual(entenderPregunta(f)?.consulta, "gasto", f);
+  assert.match(pregunta("¿Cuánto se nos fue en deshierbe este mes?", RANCHO, { costoDe: (per) => costoDe(RANCHO, per) }).texto, /«deshierbe»/, "y de qué cosa, si la dice");
+});
+test("lo_gastado_en_la_bodega_no_trae_lo_general_del_rancho", () => {
+  const g = (id, costoMO, dr) => ({ id, fecha: "2026-12-05", tipo: "Trabajo", esBodega: true, cultivoBodega: "__general__", costoMO, costoTotal: costoMO, ...(dr ? { _deRaya: dr } : {}) }), data = { ...RANCHO, actividades: [...RANCHO.actividades, g("g1", 5000, { lugar: "GEN" }), g("g2", 700, { general: { que: "bodega" } }), { id: "g3", fecha: "2026-12-05", tipo: "Seleccionar", esBodega: true, cultivoBodega: "Ajo", costoMO: 300, costoTotal: 300 }] };
+  const t = pregunta("¿Cuánto se ha gastado en la bodega este mes?", data, { costoDe: (per) => costoDe(data, per) }).texto;
+  assert.match(t, /Trabajo de bodega: \$300/); assert.match(t, /Trabajo general de la bodega: \$700/); assert.doesNotMatch(t, /5,000|5,700/, "supervisar el rancho no es de la bodega");
+});

@@ -28,6 +28,7 @@ import { naceDeLaRaya } from "./siembras.js";
 import { cicloDelAjo, momentoDe, MOMENTOS } from "./cicloAgricola.js";
 import { cultivoConCatalogo, nombreDeCultivo } from "./costoRaya.js";
 import { cultivoParecido } from "./textoDeRaya.js";
+import { queGeneralEs } from "./cuadrillas.js";
 import { quienLoHizo, esCuadrilla, TOPE_DE_UN_DIA } from "./porPersona.js";
 
 export const SEPARACION_DIAS = 60, PREPARACION_DIAS = 150;
@@ -81,12 +82,12 @@ function insumosDe(lista) {
 export const APARTADOS = {
   mantenimiento: "Mantenimiento y reparaciones", ganado: "Ganado y pastura", general: "Trabajo general del rancho",
   ausencia: "Ausencias pagadas (vacaciones, incapacidad, festivos)", personal: "Pagos al personal sin día escrito (aguinaldo…)",
-  bodega: "En bodega sin cultivo dicho", parcela: "En una parcela sin cultivo dicho esas fechas", sinLugar: "Sin lugar ni cultivo escrito",
+  bodega: "Trabajo general de la bodega", parcela: "En una parcela sin cultivo dicho esas fechas", sinLugar: "Sin lugar ni cultivo escrito",
   compras: "Insumos comprados para producción que no dicen para qué cultivo", ventas: "Ventas e ingresos sin cultivo dicho",
 };
 export function apartadoDe(r) {
   if (r.tipo === "ingreso") return "ventas";
-  if (r.general) return r.generalQue === "mantenimiento" ? "mantenimiento" : r.generalQue === "ganado" ? "ganado" : "general";
+  if (r.general) return ["mantenimiento", "ganado", "bodega"].includes(r.generalQue) ? r.generalQue : "general";
   if (r.ausencia) return "ausencia";
   if (r.sinDias) return "personal";
   if (r.compraDirecta) return "compras";
@@ -108,7 +109,7 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
     r.push({ id: a.id, tipo: "costo", monto, fecha: a.fecha, que: { manoDeObra: mo, maquinaria: maq, insumos: ins },
       cultivo: general ? "" : (a.esBodega ? nombreDelCultivo(a.cultivoBodega) : "") || (dr?.delTexto?.forzado ? nombreDelCultivo(a.cultivo) : "") || escrito || nombreDelCultivo(a.cultivo),
       parcelaId: a.esBodega ? null : a.parcelaId || null, siembraId: a.siembraId || null, enBodega: !!a.esBodega, general,
-      ...(general ? { generalQue: dr?.general?.que || "general", ...(dr?.general?.maquina ? { maquina: dr.general.maquina } : {}) } : {}),
+      ...(general ? { generalQue: queGeneralEs(a), ...(dr?.general?.maquina ? { maquina: dr.general.maquina } : {}) } : {}),
       ...(dr?.ausencia ? { ausencia: dr.ausencia } : {}), ...(dr?.sinDias ? { sinDias: true } : {}),
       actividad: a.tipo || "", momento: momentoDe(a), fuente: { tipo: a.tipo, _deRaya: { cultivoEscrito: a._deRaya?.cultivoEscrito || "" } }, deRaya: !!a._deRaya,
       // Para el reporte completo: quién, cuántas jornadas (días de una persona; una cuadrilla «17X350» son 17) y qué insumos.

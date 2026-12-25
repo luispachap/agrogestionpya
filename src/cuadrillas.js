@@ -188,6 +188,9 @@ export function cambiarAjuste({ permitido, clave, valor, quien, cuando, fecha, a
 // cultivo (o como gasto general), igual que la actividad de bodega tecleada de siempre (`esBodega`, `cultivoBodega`).
 export const BODEGA_GENERAL = "__general__";
 // Cómo se llama ese lugar, igual en todas las pantallas (24 dic: el mismo trabajo decía «Bodega», «Bodega (general)», «General» y «Sin parcela»).
+// DE QUÉ es un trabajo general: lo de la bodega (pintado o anotado en la app, o la raya dice que fue ahí) no es lo general del rancho
+// (supervisar, el chofer, los mandados), ni el taller, ni el ganado. Una sola respuesta para el cierre de mes, el asistente y los ciclos.
+export const queGeneralEs = (a) => (!a?.esBodega || a.cultivoBodega !== BODEGA_GENERAL ? "" : a._deRaya ? (["mantenimiento", "ganado", "bodega"].includes(a._deRaya.general?.que) ? a._deRaya.general.que : "general") : "bodega");
 export const nombreDeBodega = (cultivo) => (cultivo === BODEGA_GENERAL ? "Bodega (general)" : cultivo ? `Bodega · ${cultivo}` : "Bodega");
 export const tieneDestino = (x) => !!(x && (x.parcelaId || x.vehiculoId || x.bodega));
 export function asignar({ trabajadorIds, parcelaId, vehiculoId = null, vehiculo = "", beneficiaId = null, bodega = "", actividad, cuadrilla = "", desde, fecha, quien, capturado, azar }) {

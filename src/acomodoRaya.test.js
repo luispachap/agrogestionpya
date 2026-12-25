@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { propuestaDeLugar, cultivoDelCatalogo, acomodoDeLaRaya, cultivoDelCiclo, cultivosPosibles, ciclosQueFaltan } from "./acomodoRaya.js";
+import { propuestaDeLugar, cultivoDelCatalogo, acomodoDeLaRaya, cultivoDelCiclo, cultivosPosibles, ciclosQueFaltan, fueraDelCalendario } from "./acomodoRaya.js";
 
 // Nombres inventados; la forma es la del rancho (parcelas «Rancho 4», «El 53», «Don José 3», «Carretera 1/2»).
 const parcelas = [["p4", "Rancho 4"], ["p53", "El 53"], ["pd3", "Don José 3"], ["pc1", "Carretera 1"], ["pc2", "Carretera 2"], ["pn1", "Naranjo 1"]].map(([id, nombre]) => ({ id, nombre, ranchoId: "r" }));
@@ -72,4 +72,13 @@ test("el_calendario_ofrece_los_cultivos_que_trae_la_raya_y_ahi_no_estan", () => 
   assert.deepEqual(r.noSe, ["Chile en RA"], "de cuál chile fue, lo dice una persona");
   assert.deepEqual(ciclosQueFaltan(ciclos, { ...con, siembras: r.faltan }).faltan, [], "ya puestos, no se vuelven a ofrecer");
   assert.equal(ciclosQueFaltan(ciclos, { ...con, siembras: r.faltan.map(s => ({ ...s, estado: "cancelada" })) }).faltan.length, 2); assert.deepEqual(ciclosQueFaltan(undefined, { ...con, siembras: [] }), { faltan: [], noSe: [] });
+});
+
+// 25 dic: en «Variedades» no salía el chile, lo más grande del año, porque nadie lo ha puesto en el Calendario; y la pantalla no lo decía.
+test("variedades_dice_que_cultivos_de_la_raya_no_salen_porque_no_estan_en_el_calendario", () => {
+  const c = (parcelaId, cultivo, desde, hasta) => ({ parcelaId, lugar: "RA", cultivo, desde, hasta, dias: 20, siembra: true });
+  const data = { cultivos: [{ id: "m", nombre: "Chile mirasol" }, { id: "f", nombre: "Frijol" }], parcelas: [{ id: "p4", nombre: "Rancho 4" }, { id: "p53", nombre: "El 53" }], siembras: [], eventos: [], costoRaya: { ciclos: [c("p4", "Chile mirasol", "2026-01-23", "2026-08-07"), c("p53", "Chile mirasol", "2026-01-19", "2026-09-01"), c("p53", "Frijol", "2025-05-02", "2025-08-01")] } };
+  assert.deepEqual(fueraDelCalendario(data, "2026-12-25").sort((a, b) => a.cultivo.localeCompare(b.cultivo)).map(x => [x.cultivo, [...x.parcelas].sort()]), [["Chile mirasol", ["El 53", "Rancho 4"]], ["Frijol", ["El 53"]]]);
+  const puestas = ciclosQueFaltan(data.costoRaya.ciclos, { cultivos: data.cultivos, fecha: "2026-12-25" }).faltan;
+  assert.deepEqual(fueraDelCalendario({ ...data, siembras: puestas }, "2026-12-25"), [], "ya puestas, no falta decir nada"); assert.deepEqual(fueraDelCalendario({}, "2026-12-25"), []);
 });

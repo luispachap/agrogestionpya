@@ -6,6 +6,7 @@
 //   · otra cosa    las líneas de Finanzas que la nombran (mano de obra, insumos, maquinaria), o los trabajos y gastos que la dicen. Si no hay, se dice.
 // Lo de todo el rancho sólo se contesta cuando se pregunta por todo. Y de las fechas que se dijeron: un día, del 1 al 15, de enero a marzo, desde octubre,
 // los últimos tres meses. Puro: no guarda nada.
+import { nombreDeGasto } from "./cierreMes.js";
 import { fmt, fmtN, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, delRancho, periodoCorto, Alza, cuantos, juntar } from "./calculos.js";
 import { ultimosDias, ultimosMeses } from "./periodos.js";
 import { porCiclo, cuentasDe, analisisDe, vendidoSinCultivo } from "./porCiclo.js";
@@ -254,7 +255,7 @@ function lineasDeUnaCosa(que, h, p, { data, costoDe, suyo, r }) {
   const n = normalP(h.otra), dice = `«${h.otra}»`, l = [], busca = seBusca(h), S = (x) => sumarDinero(x.map(y => Number(y.monto) || 0)), pon = (texto, monto) => l.push({ dice: texto, monto });
   if (que === "gasto" && !suyo) {
     const claves = LINEAS.find(([re]) => re.test(n))?.[1]; if (claves) for (const x of r.lineas) if (claves.includes(x.clave) && x.monto) pon(`· ${x.nombre}: ${fmt(x.monto)}`, x.monto);
-    if (/^bodegas?$/.test(n)) { const c = costoDe({ desde: p.desde, hasta: p.hasta }), g = (c.generales?.porCategoria || []).filter(x => /bodega/.test(x.categoria)); if (c.bodega?.total > 0) pon(`· Trabajo de bodega: ${fmt(c.bodega.total)}`, c.bodega.total); for (const x of g) if (x.monto > 0) pon(`· ${Alza(String(x.categoria).replace(/_/g, " "))}: ${fmt(x.monto)}`, x.monto); }
+    if (/^bodegas?$/.test(n)) { const c = costoDe({ desde: p.desde, hasta: p.hasta }), g = (c.generales?.porCategoria || []).filter(x => /bodega/.test(x.categoria)); if (c.bodega?.total > 0) pon(`· Trabajo de bodega: ${fmt(c.bodega.total)}`, c.bodega.total); for (const x of g) if (x.monto > 0) pon(`· ${Alza(nombreDeGasto(x.categoria))}: ${fmt(x.monto)}`, x.monto); }
   }
   if (que === "venta" && !suyo) for (const x of r.lineasIngreso) if (busca.test(normalP(x.nombre))) pon(`· ${x.nombre}: ${fmt(x.monto)}`, x.monto);
   const suMomento = que === "gasto" ? MOMENTOS_DICHOS.find(([re]) => re.test(n)) : null;

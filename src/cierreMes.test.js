@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { costoDelMes, cerrarMes, reabrirMes, estadoDeMes, ajustesPosteriores, mesesCerrados } from "./cierreMes.js";
+import { costoDelMes, cerrarMes, reabrirMes, estadoDeMes, ajustesPosteriores, mesesCerrados, nombreDeGasto, sumarTrabajoGeneral, NOMBRE_DE_GASTO } from "./cierreMes.js";
 
 const ADMIN = { id: "u1", nombre: "Luis", rol: "admin" }, ENC = { id: "e1", nombre: "Enc", rol: "encargado" };
 const c = (h) => `2026-12-02T${h}:00-06:00`, HOY = "2026-12-02";
@@ -111,4 +111,24 @@ test("un_periodo_que_no_es_un_mes_se_cuenta_con_las_mismas_reglas_y_dos_meses_ju
   assert.equal(semana.completo, 500 + 200, "la semana sólo cuenta sus siete días: la actividad del 30 y su indirecto");
   assert.equal(semana.desde, "2026-11-24"); assert.equal(semana.hasta, "2026-11-30");
   assert.equal(nov.desde, undefined, "el cierre de un mes entero guarda la misma foto de siempre");
+});
+
+// 25 dic: el cierre de mes decía «caja_raya» y el asistente «almacen uso general»: la clave con que se guarda, no el nombre.
+test("los_gastos_generales_salen_con_su_nombre_y_no_con_su_clave", () => {
+  assert.equal(nombreDeGasto("caja_raya"), "gastos chicos de la caja de la raya"); assert.equal(nombreDeGasto("bodega_general"), "trabajo general de la bodega"); assert.equal(nombreDeGasto("almacen_uso_general"), "insumos de uso general del rancho");
+  assert.equal(nombreDeGasto("otra_cosa_nueva"), "otra cosa nueva", "lo que no tiene nombre, al menos sin rayas bajas"); assert.equal(nombreDeGasto(""), "sin decir de qué");
+});
+
+// 25 dic: «¿cuánto se ha gastado en la bodega este año?» contaba como «trabajos generales de bodega» los que eran del rancho: supervisar,
+// el chofer, los mandados, arreglar maquinaria y el ganado. De la bodega era una parte muy chica.
+test("el_trabajo_general_del_rancho_no_se_le_carga_a_la_bodega", () => {
+  const g = (costoTotal, dr) => ({ fecha: "2026-11-13", parcelaId: null, esBodega: true, cultivoBodega: "__general__", costoTotal, ...(dr ? { _deRaya: dr } : {}) });
+  const k = costoDelMes({ mes: "2026-11", actividades: [g(500, { lugar: "GEN" }), g(120, { general: { que: "general" } }), g(300, { general: { que: "mantenimiento" } }), g(200, { general: { que: "ganado" } }), g(100, { lugar: "BOD", general: { que: "bodega" } }), g(50)] });
+  assert.deepEqual(k.generales.porCategoria.map(x => [nombreDeGasto(x.categoria), x.monto, x.n]), [["trabajo general del rancho", 620, 2], ["mantenimiento y reparaciones", 300, 1], ["ganado y pastura", 200, 1], ["trabajo general de la bodega", 150, 2]]);
+  assert.equal(k.generales.total, 1270); assert.equal(k.rancho, 1270, "es el mismo dinero, con su nombre");
+  assert.equal(sumarTrabajoGeneral(k.generales), 1270, "lo que en Resultados va dentro de la nómina"); assert.equal(sumarTrabajoGeneral(null), 0);
+});
+test("cada_categoria_de_gasto_que_puede_llegar_al_cierre_tiene_su_nombre", async () => {
+  const { CATEGORIAS_DE_EGRESO } = await import("./categoriasDeDinero.js"), deInsumos = "insumos";   // «insumos» nunca llega así: llega como almacén, producción, uso general u otro
+  for (const k of [...CATEGORIAS_DE_EGRESO.map(c => c[0]).filter(c => c !== deInsumos), "insumos_general", "maquinaria_no_productiva", "maquinaria_diferencia", "laboral_bajas", "bonos", "sueldos_socios", "caja_chica", "caja_raya", "compras_personal", "almacen_mermas", "almacen_ajustes"]) assert.ok(NOMBRE_DE_GASTO[k] && !/_/.test(NOMBRE_DE_GASTO[k]), `falta el nombre de «${k}»`);
 });

@@ -519,7 +519,7 @@ function destinoSinTexto(d, ctx) {
   if (enTexto) { const r = destinoSinTexto({ ...d, ubicacion: enTexto }, { catalogo, ligas, existe, nombre, cultivoDeParcela }); r.destino._delTexto = { lugar: enTexto }; return r; }
   if (lugar === "GEN" || e?.clase === "general") return { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__" } };
   // En la bodega sin cultivo («A26 BOD D VENENOS»: limpiar la bodega de venenos) es trabajo general de la bodega.
-  if (lugar === "BOD" || /BODEGA/.test(plano(e?.significado))) return cultivo ? { destino: { parcelaId: null, esBodega: true, cultivoBodega: cultivo } } : { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__", _general: { que: "general" } }, porque: `Trabajo en la bodega sin cultivo («${d.cultivoEscrito || "nada escrito"}»): general de la bodega.` };
+  if (lugar === "BOD" || /BODEGA/.test(plano(e?.significado))) return cultivo ? { destino: { parcelaId: null, esBodega: true, cultivoBodega: cultivo } } : { destino: { parcelaId: null, esBodega: true, cultivoBodega: "__general__", _general: { que: "bodega" } }, porque: `Trabajo en la bodega sin cultivo («${d.cultivoEscrito || "nada escrito"}»): general de la bodega.` };
   // Un cultivo escrito donde va el lugar («A26 AJ0»): es de ese cultivo, sin parcela.
   if (e?.clase === "cultivo" || (!e && cultivoConCatalogo(lugar, catalogo))) { const c = nombreDeCultivo(e?.significado || cultivoConCatalogo(lugar, catalogo)); return { destino: { parcelaId: null, cultivo: c, _delTexto: { cultivo: c } } }; }
   const liga = ligas.get(lugar);

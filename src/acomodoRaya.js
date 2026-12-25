@@ -104,6 +104,14 @@ export function ciclosQueFaltan(ciclos = [], { cultivos = [], siembras = [], sal
   }
   return { faltan, noSe };
 }
+// Las mismas, por cultivo y con sus parcelas: para la pantalla que lee el Calendario y, sin decirlo, parecía completa (Variedades).
+export function fueraDelCalendario(data, fecha) {
+  const m = new Map(), nombre = new Map((data?.parcelas || []).map(p => [p.id, p.nombre]));
+  for (const s of ciclosQueFaltan(data?.costoRaya?.ciclos, { cultivos: data?.cultivos || [], siembras: data?.siembras || [], salidas: salidasDe(data?.eventos || []), fecha }).faltan) {
+    const l = m.get(s.cultivoNombre) || [], p = nombre.get(s.parcelaId); if (p && !l.includes(p)) l.push(p); m.set(s.cultivoNombre, l);
+  }
+  return [...m].map(([cultivo, parcelas]) => ({ cultivo, parcelas }));
+}
 
 // TODO lo que se hará, sin guardar nada: para enseñarlo antes y para hacerlo.
 export function acomodoDeLaRaya({ historico = [], eventos = [], parcelas = [], ranchos = [], trabajadores = [], cultivos = [], siembras = [], quien, cuando = new Date().toISOString(), fecha, unico }) {

@@ -3897,6 +3897,42 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Cada aviso dice por qué en palabras: no hay señal, tardó demasiado, el teléfono no dio permiso, la sesión se venció (`porQue`). Una prueba vigila que ninguno vuelva a traer el mensaje técnico."
+  },
+  {
+   "n": 340,
+   "modulo": "Reportes",
+   "que": "El cierre de mes y su PDF decían «caja_raya», y el asistente «almacen uso general» y «bodega general»: la clave con que se guarda el gasto, no su nombre",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Los nombres viven en un solo lugar (`nombreDeGasto`, cierreMes.js) y los leen el cierre, su PDF y el asistente."
+  },
+  {
+   "n": 341,
+   "modulo": "Reportes",
+   "que": "En «Variedades» no salía el chile, el cultivo que más costó del año: la pantalla lee el Calendario, donde nadie lo ha puesto, y no lo decía",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Dice qué cultivos trae la raya que no están en el Calendario, en qué parcelas, y dónde se ponen (`fueraDelCalendario`, acomodoRaya.js)."
+  },
+  {
+   "n": 342,
+   "modulo": "Reportes",
+   "que": "Lo general del rancho (supervisar, el chofer, los mandados, el taller y el ganado) salía como «trabajos generales de bodega» en el cierre de mes y su PDF, y el asistente lo contaba en «¿cuánto se ha gastado en la bodega?»",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cada uno con su nombre y los mismos importes en el cierre, el PDF, el asistente y los ciclos (`queGeneralEs`, cuadrillas.js). El total no cambia."
+  },
+  {
+   "n": 343,
+   "modulo": "Mensajes",
+   "que": "El asistente no entendía «¿en qué se fue el dinero este mes?» ni «¿cuánto se nos ha ido en deshierbe?»",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es lo gastado (`SE_FUE`, consultas.js). «¿En qué se fue el chile?» y «¿a qué hora se fue?» no."
   }
  ],
  "no_se_pudo": [

@@ -41,7 +41,7 @@ export function destinoDicho(x, escrito = "") {
   if (x.donde === "parcela" && escrito && x.cultivo && !es) return { parcelaId: null, cultivo: escrito };   // la hoja dice otro cultivo: ese día no fue ahí
   if (x.donde === "general" && escrito) return { parcelaId: null, cultivo: escrito };   // «general» es para lo que no dice nada: el día que trae su cultivo se queda con él
   if (x.donde === "parcela") return { parcelaId: x.parcelaId, ...(c ? { cultivo: c } : {}) }; if (x.donde === "cultivo") return { parcelaId: null, cultivo: c };
-  return { parcelaId: null, esBodega: true, cultivoBodega: (x.donde === "bodega" && c) || "__general__", ...(x.donde === "general" || !c ? { _general: { que: "general" } } : {}) };
+  return { parcelaId: null, esBodega: true, cultivoBodega: (x.donde === "bodega" && c) || "__general__", ...(x.donde === "general" || !c ? { _general: { que: x.donde === "bodega" ? "bodega" : "general" } } : {}) };
 }
 // Lo que la hoja escribió no era una actividad: ésa la pone quien lo dice.
 export const SIN_ACTIVIDAD = new Set(["Cuadrilla", "Pago sin días escritos", "Trabajo"]);

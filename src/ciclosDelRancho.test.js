@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ciclosDelRancho, registrosDe, ciclosDeParcela, nombreDelCultivo, porParcelaYCiclo, renglonesConCiclo, cultivosDichos } from "./ciclosDelRancho.js";
+import { ciclosDelRancho, registrosDe, ciclosDeParcela, nombreDelCultivo, porParcelaYCiclo, renglonesConCiclo, cultivosDichos, apartadoDe, APARTADOS } from "./ciclosDelRancho.js";
 import { momentoDe } from "./cicloAgricola.js";
 
 const act = (id, fecha, tipo, monto, extra = {}) => ({ id, fecha, tipo, costoMO: monto, ...extra });
@@ -160,4 +160,11 @@ test("lo_que_se_guardo_como_vendido_de_en_descanso_se_va_al_ultimo_cultivo_de_es
   const s = [{ id: "s1", parcelaId: "p1", cultivoNombre: "Chile mirasol", fechaSiembra: "2026-04-01", fechaCosechaReal: "2026-10-30", estado: "cosechada" }];
   const r = ciclosDelRancho(registrosDe({ actividadesContables: [act("a", "2026-04-02", "Plantar", 100, { parcelaId: "p1" })], ingresos: [{ id: "v", fecha: "2026-11-20", monto: 900, parcelaId: "p1", cultivo: "En descanso", concepto: "Venta" }] }), { siembras: s });
   assert.deepEqual(r.ciclos.map(c => [c.cultivo, c.costo, c.ingresos]), [["Chile", 100, 900]]);
+});
+
+// 25 dic: el cierre de mes, el asistente y los reportes por ciclo le decían de tres maneras al mismo trabajo general.
+test("lo_general_de_la_bodega_va_aparte_de_lo_general_del_rancho_en_los_ciclos", () => {
+  const g = (id, costoMO, dr) => ({ id, fecha: "2026-11-13", tipo: "Trabajo", costoMO, costoTotal: costoMO, esBodega: true, cultivoBodega: "__general__", ...(dr ? { _deRaya: dr } : {}) });
+  const l = registrosDe({ actividadesContables: [g("a", 500, { lugar: "GEN" }), g("b", 300, { general: { que: "mantenimiento" } }), g("c", 200, { general: { que: "ganado" } }), g("d", 100, { general: { que: "bodega" } }), g("e", 50)] });
+  assert.deepEqual(l.map(r => [r.monto, APARTADOS[apartadoDe(r)]]), [[500, "Trabajo general del rancho"], [300, "Mantenimiento y reparaciones"], [200, "Ganado y pastura"], [100, "Trabajo general de la bodega"], [50, "Trabajo general de la bodega"]]);
 });

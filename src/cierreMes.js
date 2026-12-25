@@ -16,6 +16,7 @@ import { indirectoDe, enteros } from "./indirectos.js";
 import { estadoDeCompra } from "./compras.js";
 import { claseDeInsumo, yaEsCosto } from "./resultado.js";
 import { momentoDe } from "./movimientos.js";
+import { queGeneralEs } from "./cuadrillas.js";
 // El orden entre un cierre y su reapertura sale de la hora CORREGIDA de cada teléfono (`momentoDe`: con su desfase contra
 // el servidor), no del reloj de cada uno: con dos teléfonos con la hora distinta, una reapertura hecha DESPUÉS de un
 // cierre podía quedar «antes» y no contar (se veía cerrada aunque alguien la reabrió).
@@ -26,6 +27,13 @@ export const T_CIERRE_MES = "cierre_mes", T_REAPERTURA_MES = "reapertura_mes";
 const limpio = (s) => String(s || "").trim();
 const esMes = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m || "");
 const finDe = (mes) => `${mes}-${String(new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)).getUTCDate()).padStart(2, "0")}`;
+
+// Cómo se llama cada gasto general en las pantallas: el cierre de mes, su PDF y el asistente (25 dic: salía la clave, «caja_raya»).
+export const NOMBRE_DE_GASTO = { caja_raya: "gastos chicos de la caja de la raya", almacen_uso_general: "insumos de uso general del rancho", almacen_mermas: "mermas y faltantes del almacén", almacen_ajustes: "ajustes de valuación de insumos sin parcela", bonos: "bonos al personal", sueldos_socios: "sueldos de los socios (administración)", maquinaria_diferencia: "maquinaria: diferencia entre cuota y costo real", vehiculos: "vehículos: usos que no fueron para una parcela", compras_personal: "compras hechas por el personal", trabajo_general: "trabajo general del rancho", trabajo_mantenimiento: "mantenimiento y reparaciones", trabajo_ganado: "ganado y pastura", bodega_general: "trabajo general de la bodega", insumos_general: "insumos de uso general que no pasaron por el almacén", refacciones: "refacciones y taller", maquinaria_no_productiva: "maquinaria: uso general del rancho", laboral: "laborales", laboral_bajas: "laborales por bajas (prima de antigüedad e indemnizaciones)", servicios: "servicios", maquinaria: "renta de maquinaria", mano_obra: "mano de obra externa", transporte: "transporte", administrativo: "administrativo", financiero: "financiero", caja_chica: "caja chica", otro: "otros" };
+// El trabajo general, cada quien con su dinero: el de la bodega es una parte chica (25 dic: el del rancho entero salía como «de bodega»).
+const DE_TRABAJO = { general: "trabajo_general", mantenimiento: "trabajo_mantenimiento", ganado: "trabajo_ganado", bodega: "bodega_general" };
+export const sumarTrabajoGeneral = (generales) => sumarDinero((generales?.porCategoria || []).filter(x => Object.values(DE_TRABAJO).includes(x.categoria)).map(x => x.monto));
+export const nombreDeGasto = (clave) => NOMBRE_DE_GASTO[clave] || String(clave || "").replace(/_/g, " ").trim() || "sin decir de qué";
 
 // Lo que costó un mes, parcela por parcela, tal como sale HOY de lo registrado.
 //   actividades   las que ya cuentan (`actividadesContables`), con `costoTotal`
@@ -81,7 +89,8 @@ export function costoDelMes({ mes, desde: d0 = "", hasta: h0 = "", parcelas = []
   for (const a of actividades) {
     if (!enMes(a.fecha) || a.parcelaId) continue;
     const m = Number(a.costoTotal) || 0; if (!m) continue;
-    if (a.esBodega && a.cultivoBodega === "__general__") { const x = porCat.get("bodega_general") || { categoria: "bodega_general", monto: 0, n: 0 }; x.monto = sumarDinero(x.monto, m); x.n++; porCat.set("bodega_general", x); }
+    const deQue = DE_TRABAJO[queGeneralEs(a)];
+    if (deQue) { const x = porCat.get(deQue) || { categoria: deQue, monto: 0, n: 0 }; x.monto = sumarDinero(x.monto, m); x.n++; porCat.set(deQue, x); }
     else if (a.esBodega && a.cultivoBodega) { const x = porCultivo.get(a.cultivoBodega) || { cultivo: a.cultivoBodega, monto: 0, n: 0 }; x.monto = sumarDinero(x.monto, m); x.n++; porCultivo.set(a.cultivoBodega, x); }
     else { sueltas = sumarDinero(sueltas, m); nSueltas++; }
   }

@@ -1,5 +1,7 @@
-import { fmt, fmtN } from "../calculos";
-import { nombreDeSiembra } from "../piezas.jsx";
+import { useMemo } from "react";
+import { fmt, fmtN, juntar } from "../calculos";
+import { nombreDeSiembra, today } from "../piezas.jsx";
+import { fueraDelCalendario } from "../acomodoRaya.js";
 import { reportesPorVariedad, siembrasPorCultivo } from "../porCiclo.js";
 import { Ic } from "../icons.jsx";
 
@@ -9,6 +11,7 @@ import { Ic } from "../icons.jsx";
    misma parcela sale una vez por ciclo, y sin decirlo parecía repetida (23 dic). El rendimiento cuenta también lo pesado en la báscula. */
 export default function ReporteVariedades({ data, onClose }) {
   const cultivos = siembrasPorCultivo(data.siembras);
+  const faltan = useMemo(() => fueraDelCalendario(data, today()), [data]);
 
   const fmtRend = (rend) => {
     const e = Object.entries(rend || {});
@@ -26,6 +29,10 @@ export default function ReporteVariedades({ data, onClose }) {
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
           Compara lo que costó y lo que rindió cada variedad. Cada renglón es una siembra del Calendario, con lo de su ciclo: lo trabajado, lo aplicado, y lo cosechado (anotado o pesado en la báscula).
         </div>
+
+        {faltan.length > 0 && <div className="card" aria-label="Lo que no sale en Variedades">
+          <div className="text-sm"><b>Falta lo que no está en el Calendario.</b> La raya trae {juntar(faltan.map(f => `${f.cultivo} (${juntar(f.parcelas)})`))}, y aquí no {faltan.length === 1 && faltan[0].parcelas.length === 1 ? "sale" : "salen"}. Se {faltan.length === 1 && faltan[0].parcelas.length === 1 ? "pone" : "ponen"} de un toque en Calendario de cultivos.</div>
+        </div>}
 
         {cultivos.length === 0 && (
           <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>

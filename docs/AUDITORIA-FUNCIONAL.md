@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (339: 339 corregidos, 9 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (343: 343 corregidos, 13 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -448,6 +448,10 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 337 | Resumen semanal | El Resumen semanal decía «Encostalar 9 veces» (contaba renglones: cinco personas el lunes y cuatro el martes) y no decía dónde; y lo que estaba en la tabla sin entrada ni salida no salía, aunque el inicio y el asistente sí lo decían | P2 | Corregido **sin publicar**: Dice el trabajo y el lugar, en cuántos días y cuántas personas el día que más, con la misma cuenta que contesta el asistente (`loTrabajado`). Lo que todavía no trae sus horas sale dicho: su costo no está en el balance. |
 | 338 | Caja de la bodega | El calendario de ventas de la bodega pronosticaba la venta de Navidad y a qué clientes esperar, un día en que no se abre | P3 | Corregido **sin publicar**: El día que el año pasado no se abrió (sin venta, y los tres de antes y de después con venta) no se pronostica y se dice por qué. Con un año pasado a medias no se supone nada. |
 | 339 | Toda la app | Sin señal, los avisos traían el mensaje del navegador en inglés: el inicio decía «No se pudo bajar el pronóstico (Failed to fetch)», y lo mismo al leer un papel, tomar la ubicación o bajar lo de la nube | P3 | Corregido **sin publicar**: Cada aviso dice por qué en palabras: no hay señal, tardó demasiado, el teléfono no dio permiso, la sesión se venció (`porQue`). Una prueba vigila que ninguno vuelva a traer el mensaje técnico. |
+| 340 | Reportes | El cierre de mes y su PDF decían «caja_raya», y el asistente «almacen uso general» y «bodega general»: la clave con que se guarda el gasto, no su nombre | P3 | Corregido **sin publicar**: Los nombres viven en un solo lugar (`nombreDeGasto`, cierreMes.js) y los leen el cierre, su PDF y el asistente. |
+| 341 | Reportes | En «Variedades» no salía el chile, el cultivo que más costó del año: la pantalla lee el Calendario, donde nadie lo ha puesto, y no lo decía | P2 | Corregido **sin publicar**: Dice qué cultivos trae la raya que no están en el Calendario, en qué parcelas, y dónde se ponen (`fueraDelCalendario`, acomodoRaya.js). |
+| 342 | Reportes | Lo general del rancho (supervisar, el chofer, los mandados, el taller y el ganado) salía como «trabajos generales de bodega» en el cierre de mes y su PDF, y el asistente lo contaba en «¿cuánto se ha gastado en la bodega?» | P2 | Corregido **sin publicar**: Cada uno con su nombre y los mismos importes en el cierre, el PDF, el asistente y los ciclos (`queGeneralEs`, cuadrillas.js). El total no cambia. |
+| 343 | Mensajes | El asistente no entendía «¿en qué se fue el dinero este mes?» ni «¿cuánto se nos ha ido en deshierbe?» | P3 | Corregido **sin publicar**: Es lo gastado (`SE_FUE`, consultas.js). «¿En qué se fue el chile?» y «¿a qué hora se fue?» no. |
 
 ## Lo que no se pudo ejecutar y por qué
 

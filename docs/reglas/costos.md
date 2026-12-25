@@ -75,6 +75,11 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   trabajo general de bodega y compras del personal sin parcela (gastos
   generales), y actividades sin parcela ni bodega (`sinParcela`, a la vista).
   El reporte por cultivo ya NO reparte los gastos generales de bodega.
+- **El trabajo general se llama por lo que es, igual en todos lados (25 dic).** `cultivoBodega: "__general__"` guarda juntos lo general del
+  RANCHO (supervisar, chofer, mandados), el taller, el ganado y lo general de la BODEGA (lo pintado o anotado como «Bodega (general)», o la raya
+  que dice que fue en la bodega). Cuál es lo dice `queGeneralEs` (cuadrillas.js), y con eso lo separan el cierre de mes, su PDF, el asistente y
+  los ciclos. Antes el cierre y «¿cuánto se ha gastado en la bodega?» le cargaban todo a la bodega. El nombre de cada gasto general sale de
+  `nombreDeGasto` (cierreMes.js): una categoría nueva se pone ahí, o saldría la clave.
 - **Gastos generales en el cierre de mes** (`costoDelMes().generales`): los
   egresos sin parcela ni vehículo, por categoría. Van APARTE, no se reparten
   a parcelas (falta una política, y es decisión de Luis). Las compras de

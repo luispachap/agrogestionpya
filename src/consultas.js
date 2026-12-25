@@ -13,6 +13,7 @@
 //   · Una pregunta que no se sabe contestar lo dice y enseña cuáles sí; no se guarda como registro.
 // Puro: recibe los datos y devuelve texto. La lluvia es la única que pide algo a internet (el archivo histórico), y lo
 // hace quien llama; aquí sólo se arma la respuesta.
+import { nombreDeGasto } from "./cierreMes.js";
 import { dineroQueSeMovio, datosDelDinero, loQueFaltaCobrar, CLASES_DE_DINERO } from "./dineroMovido.js";
 import { fmt, fmtN, sumarDias, diaConNombre, diasConNombre, diaDeLaSemana, estaCancelado, sumarDinero, saldoCredito, nombreDelProveedor, Alza, fechaDicha } from "./calculos.js";
 import { normalP, parcelaDicha, periodoDicho, MESES, finDeMes, mesEnPalabras, diasEntre, Dice, elAnio, vaEmpezando, deQueHabla, deTodo, gastadoEn, porHectareaDe, vendidoEn, comoVa, aQuien, deTodos, cuando, pideAQuien, aQuienSeVendio, cuantos, juntar, pideReparto, gastadoPor, quienDicho, TOCA_HACER, QUE_TOCA, POR_KILO, porKiloDe, loQueLaDice } from "./deQueSePregunta.js";
@@ -83,6 +84,8 @@ const nombraAlgo = (frase) => {
 // `pantallas`: de cuál sale la respuesta; basta que el perfil tenga UNA. `ejemplo`: cómo se pregunta.
 // «Salió» es de dinero si sigue la cosa («cuánto salió la reparación», «cuánto nos ha salido el chile») y de kilos si no («cuánto chile salió de El 53»).
 const SALIO_DE_DINERO = /\bcuanto (nos |me |les )?(ha |han )?(salio|salieron|salido|sale|salen) (el|la|los|las|lo) (?!rayas?\b|nominas?\b)/;
+// «¿En qué se fue el dinero?», «¿cuánto se nos ha ido en cintilla?»: en qué se gastó. «¿En qué se fue el chile?» es de un viaje, y «se va a…», de lo que viene.
+const SE_FUE = /\b(?:en que|cuanto(?: dinero| lana| feria)?) se (?:nos |me )?(?:ha |han |esta )?(?:fue|fueron|va|van|iba|ido|yendo)\b(?! a\b)(?! (?:el|la|los|las) (?!dinero|lana|feria|mes|ano|semana))|\bdonde se (?:nos |me )?(?:ha )?(?:fue|va|ido) (?:el |la |tanto |tanta |todo |toda )*(?:dinero|lana|feria)\b/;
 const DE_DINERO = /\b(gast|cost|cuest)/, CUESTA_HACER = /\b(cuesta|cuestan|sale|salio) (?!ayer\b)[a-z]{2,}[aei]r\b/;   // «¿cuánto nos ha costado el riego?» pregunta por el dinero, no por cuándo se regó
 // «Pagamos de renta», «pagamos la luz»: una cosa. «Pagamos de sueldos», «pagamos la raya», «pagamos en noviembre», «le pagamos a Juan»: a la gente.
 const UNA_COSA = new RegExp(`\\b(pagamos|pagaron|pagado|pagan|pague|se pago) (?:(?:hoy|ayer|antier|est[ea] (?:semana|mes|ano)|(?:la semana|el mes|el ano) pasad[oa]|el (?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)(?: pasado)?|en (?:${MESES.join("|")})(?: de 20\\d\\d)?) )?(?:(?:de|por|el|la|los|las) )+(?!(?:la |el |los |las |lo de )?(?:ultim[oa]s? )?(?:gente|rayas?|nominas?|personal|personas?|trabajador(?:es)?|sueldos?|salarios?|aguinaldos?|transferencia|semanas?|mes|ano|dias?|este|esta|hoy|ayer|todo|total|cada|lunes|martes|miercoles|jueves|viernes|sabado|domingo|${MESES.join("|")}|20\\d\\d)\\b)[a-z]{3,}`);
@@ -102,7 +105,7 @@ C.gasto = {
   nombra: /^(gastos?|costos?)\b/,
   // «¿Cuánto llevamos de deshierbe?» y «¿cuánto pagamos de renta?» también preguntan por lo gastado.
   entiende: (n) => (/\b(gast|costo|costado|cuesta|llevo|llevamos)/.test(n) && /\b(gast|cost)/.test(n) && !/por hectarea|por ha\b/.test(n)) || /\bcuanto (llevo|llevamos) (de|en) (?!vend|venta|cosecha|kilos|toneladas|cajas|ingreso)\w/.test(n) || pagoDeUnaCosa(n)
-    || /\b(que|cual) (cultivo|parcela|actividad|trabajo)\b.*\b(car[oa]s?|cost|gast)/.test(n) || SALIO_DE_DINERO.test(n) || CUESTA_HACER.test(n) || /\b(invertido|invertimos|invirtio|invirtieron)\b/.test(n),
+    || /\b(que|cual) (cultivo|parcela|actividad|trabajo)\b.*\b(car[oa]s?|cost|gast)/.test(n) || SALIO_DE_DINERO.test(n) || SE_FUE.test(n) || CUESTA_HACER.test(n) || /\b(invertido|invertimos|invirtio|invirtieron)\b/.test(n),
   responde: ({ frase, data, hoy, costoDe }) => {
     const h = deQueHabla(frase, data, hoy), p = cuando(h, frase, hoy); if (h.varias) return CUAL(h);
     const alguien = quienDicho(frase, data); if (alguien) return { sinDatos: true, irA: "socios", texto: `Lo registrado no dice quién hizo cada gasto: de «${alguien}» no lo sé. Lo que puso cada socio de su bolsa está en Banco y socios → Socios.` };
@@ -117,7 +120,7 @@ C.gasto = {
     if (c.completo > 0) lineas.push(`· En las parcelas: ${fmt(c.completo)} (${top(c.renglones, r => r.nombre, r => r.completo)}${c.renglones.filter(r => r.completo > 0).length > 3 ? "…" : ""})`);
     if (c.bodega?.total > 0) lineas.push(`· Trabajo de bodega: ${fmt(c.bodega.total)}`);
     if (c.sinParcela?.total > 0) lineas.push(`· Sin parcela: ${fmt(c.sinParcela.total)}`);
-    if (c.generales?.total > 0) lineas.push(`· Gastos generales: ${fmt(c.generales.total)} (${top(c.generales.porCategoria, x => bonito(x.categoria), x => x.monto)}${c.generales.porCategoria.filter(x => x.monto > 0).length > 3 ? "…" : ""})`);
+    if (c.generales?.total > 0) lineas.push(`· Gastos generales: ${fmt(c.generales.total)} (${top(c.generales.porCategoria, x => nombreDeGasto(x.categoria), x => x.monto)}${c.generales.porCategoria.filter(x => x.monto > 0).length > 3 ? "…" : ""})`);
     if (c.pendiente > 0) lineas.push(`· Indirectos todavía sin repartir: ${fmt(c.pendiente)}`);
     if (c.noProduccion > 0) lineas.push(`· Fuera de producción: ${fmt(c.noProduccion)}`);
     return { texto: [`${Dice(p)} ${p.hasta < hoy ? "fueron" : "el rancho lleva"} ${fmt(c.rancho)} entre costo y gasto:`, ...lineas, fuera.length ? `Aparte, sin ser gasto todavía: ${fuera.join("; ")}.` : "", "Es lo causado (lo usado y lo trabajado), no el dinero que salió del banco."].filter(Boolean).join("\n") };

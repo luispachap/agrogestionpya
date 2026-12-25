@@ -278,7 +278,7 @@ test("un_cultivo_donde_va_el_lugar_es_de_ese_cultivo_y_la_bodega_sin_cultivo_es_
   const h = [pago(5, 200), dia(5, "2026-01-05", "A26 AJO 6X40"), dia(5, "2026-01-06", "A26 BOD D VENENOS")];
   const r = costoDeLaRaya({ historico: h, catalogo: cat, ligas, parcelas });
   assert.equal(r.actividades[0].cultivo, "Ajo"); assert.equal(r.actividades[0].parcelaId, null);
-  assert.equal(r.actividades[1].cultivoBodega, "__general__");
+  assert.equal(r.actividades[1].cultivoBodega, "__general__"); assert.equal(r.actividades[1]._deRaya.general.que, "bodega", "es de la bodega, no lo general del rancho (25 dic)");
 });
 
 test("la_misma_actividad_en_la_misma_parcela_esas_semanas_da_el_cultivo_y_lo_ilegible_sin_vecinos_es_lo_que_mas_se_hizo", () => {
