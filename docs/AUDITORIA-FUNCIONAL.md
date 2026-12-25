@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (395: 395 corregidos, 44 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (396: 396 corregidos, 45 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -504,6 +504,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 393 | Papeles | Una factura a crédito quedaba como pagada por Papeles y por Mensajes, y Deudas no la pedía | P2 | Corregido **sin publicar**: Queda como fiada, se dice, y Deudas pide capturar lo que se debe. |
 | 394 | Importar documentos | La urea con su flete en la misma factura quedaba como transporte y nadie preguntaba si entró al almacén | P3 | Corregido **sin publicar**: Con material en la factura, o con algo que no se reconoce junto a su flete, queda por clasificar. |
 | 395 | Captura del trabajador | «Usar mi ubicación» enseñaba «NaNkm» en todas las parcelas, y si el teléfono no daba la ubicación la app suponía una en Sonora | P2 | Corregido **sin publicar**: Usa la ubicación escrita en la parcela o el centro de su límite en el mapa. De la que no se sabe no se inventa, y si no se sabe de ninguna no se ofrece el botón. |
+| 396 | Comparar variedades | Lo cosechado de una siembra salía distinto en Cosechas y en Comparar variedades: ésta dejaba fuera los ajustes y los cortes sin siembra, y con dos variedades en una parcela contaba el mismo corte en las dos | P2 | Corregido **sin publicar**: Una sola cuenta para las tres pantallas. Lo que no dice de cuál siembra es se reparte por las hectáreas de cada una, como los costos. Lo cosechado de una semana ya trae sus ajustes, y se dice. |
 
 ## Lo que no se pudo ejecutar y por qué
 

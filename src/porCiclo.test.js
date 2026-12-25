@@ -87,6 +87,9 @@ test("lo_cosechado_de_la_semana_tambien_mira_la_bascula_y_no_suma_cajas_con_kilo
   const con = { ...data, cosechas: [{ id: "c1", parcelaId: "p1", unidad: "cajas", registros: [{ id: "r1", fecha: "2026-11-11", cantidad: 30 }, { id: "r2", fecha: "2026-11-11", cantidad: 99, cancelado: { motivo: "mal" } }] }, { id: "c2", parcelaId: "p1", unidad: "kg", registros: [{ id: "r3", fecha: "2026-11-11", cantidad: 200 }] }] };
   const c = cosechadoEntre(con, "2026-11-09", "2026-11-15"); assert.equal(c.dice, "30 cajas · 200 kg"); assert.equal(c.de, "Por báscula salieron 9,000 kg");
   assert.deepEqual([cosechadoEntre(data, "2026-12-01", "2026-12-07").hay, cosechadoEntre(data, "2026-12-01", "2026-12-07").dice], [false, "Nada anotado"]);
+  // Lo que se ajustó (tierra en la báscula) también: si no, la suma de las semanas no daba lo que dice Cosechas (25 dic).
+  const aj = { ...data, eventos: [], cosechas: [{ parcelaId: "p1", unidad: "kg", registros: [{ fecha: "2026-11-10", cantidad: 700 }], ajustes: [{ fecha: "2026-11-12", delta: -50 }] }] }, k = cosechadoEntre(aj, "2026-11-09", "2026-11-15");
+  assert.deepEqual([k.dice, k.de], ["650 kg", "Ya con el ajuste de −50 kg"]); assert.equal(cosechadoEntre(aj, "2026-11-12", "2026-11-12").dice, "Nada anotado");
 });
 
 test("la_misma_parcela_con_el_cultivo_en_dos_tramos_sale_una_sola_vez_en_variedades", () => {

@@ -16,10 +16,10 @@
 //
 //  Sólo agrupa lo que ya se cuenta: no escribe nada ni cambia importes.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, repartirDinero, registrosVivos, cuantoEn, unidadDeCosecha, cuantaSemilla, fmtN, EN_DESCANSO } from "./calculos.js";
+import { sumarDinero, repartirDinero, registrosVivos, cuantoEn, unidadDeCosecha, fmtN, EN_DESCANSO } from "./calculos.js";
 import { recordarUltimo } from "./recordar.js";
 import { registrosDe, renglonesConCiclo, ciclosDelRancho, nombreDelCultivo } from "./ciclosDelRancho.js";
-import { rangoDeSiembra, partesDe, parteDe } from "./ciclos.js";
+import { rangoDeSiembra, partesDe, parteDe, cosechadoDe } from "./ciclos.js";
 import { anioSiembra, nombreSiembra } from "./siembras.js";
 import { catalogoDeClaves } from "./claves.js";
 import { salidasDe } from "./salidas.js";
@@ -123,26 +123,21 @@ export const porUnidad = (costo, cosechado, semilla = 0) => (cosechado - semilla
 export function reporteSiembra(data, siembraId) {
   const si = (data.siembras || []).find(s => s.id === siembraId); if (!si) return null;
   const P = porCiclo(data), q = cuentasDe(P.porSiembra.get(si.id) || []), p = (data.parcelas || []).find(x => x.id === si.parcelaId);
-  const { ini, fin } = rangoDeSiembra(si), enRango = (f) => !!f && f >= ini && f <= fin;
+  const { ini, fin } = rangoDeSiembra(si);
   // Lo indirecto de un día es de la siembra que estaba ese día; y si no había ninguna, de la que se preparaba o se levantaba (24 dic: el
   // costo directo traía la preparación y el completo no traía lo indirecto de esos días). Si eran dos, a medias.
   const tramo = (s) => { const x = rangoDeSiembra(s), f = (P.porSiembra.get(s.id) || []).filter(r => r.tipo === "costo").map(r => r.fecha).sort(); return { ini: f[0] < x.ini ? f[0] : x.ini, fin: f.at(-1) > x.fin ? f.at(-1) : x.fin }; };
   const tramos = P.siembras.filter(s => s.parcelaId === si.parcelaId).map(s => ({ id: s.id, ...tramo(s) })), suyo = tramos.find(t => t.id === si.id) || { ini, fin };
   const leToca = (fecha) => { if (partesDe({ parcelaId: si.parcelaId, fecha }, data.siembras || []).length) return parteDe({ parcelaId: si.parcelaId, fecha }, si.id, data.siembras || []); const l = tramos.filter(t => fecha >= t.ini && fecha <= t.fin); return l.some(t => t.id === si.id) ? 1 / l.length : 0; };
-  // Lo cosechado: lo registrado a esta siembra; si nada dice de cuál es, lo de sus fechas. Si no se registró cosecha pero ya salió
-  // por la báscula, esos kilos (son otra medida de lo mismo: nunca se suman las dos).
-  const cosechas = (data.cosechas || []).filter(c => c.parcelaId === si.parcelaId), ligadas = cosechas.some(c => registrosVivos(c).some(r => r.siembraId === si.id));
-  let cosechaTotal = 0, cosechaUnidad = "kg"; const rendimiento = {};
-  const mas = (u, n) => { cosechaTotal += n; rendimiento[u] = (rendimiento[u] || 0) + n; };
-  for (const c of cosechas) {
-    const u = c.unidad || "kg"; cosechaUnidad = c.unidad || cosechaUnidad;
-    registrosVivos(c).forEach(r => { if (ligadas ? r.siembraId === si.id : enRango(r.fecha)) { const n = cuantoEn(r, u); if (n !== null) mas(u, n); else { const otra = unidadDeCosecha(r.unidad); rendimiento[otra] = (rendimiento[otra] || 0) + (parseFloat(r.cantidad) || 0); } } });
-    (c.ajustes || []).forEach(aj => { if (!ligadas && enRango(aj.fecha)) mas(u, parseFloat(aj.delta) || 0); });
+  // Lo cosechado y lo apartado como semilla: la misma cuenta que Cosechas (`cosechadoDe`). Si no se registró cosecha pero ya salió por la báscula, esos kilos (son otra medida de lo mismo: nunca se suman las dos).
+  let cosechaTotal = 0, cosechaUnidad = "kg", semilla = 0; const rendimiento = {}, mas = (u, n) => { cosechaTotal += n; rendimiento[u] = (rendimiento[u] || 0) + n; };
+  for (const c of (data.cosechas || []).filter(x => x.parcelaId === si.parcelaId)) {
+    const x = cosechadoDe(c, si, data.siembras || []); cosechaUnidad = c.unidad || cosechaUnidad; semilla += x.semilla; if (x.cantidad) mas(c.unidad || "kg", x.cantidad);
+    for (const [u, n] of Object.entries(x.otras)) rendimiento[u] = (rendimiento[u] || 0) + n;
   }
-  const porBascula = !cosechaTotal && q.kg > 0; if (porBascula) { cosechaUnidad = "kg"; mas("kg", q.kg); }
+  const porBascula = !cosechaTotal && q.kg > 0; if (porBascula) { cosechaUnidad = "kg"; semilla = 0; mas("kg", q.kg); }
   const superficie = parseFloat(si.superficie) || (p ? p.hectareas : 0) || 0;
   // Lo apartado como semilla ya no carga su costo aquí: el costo por kilo es de lo que queda (y sale igual que antes de apartarla).
-  const semilla = porBascula ? 0 : cosechas.reduce((t, c) => t + cuantaSemilla(c, u => (u.siembraId ? u.siembraId === si.id : enRango(u.fecha))), 0);
   return {
     si, p, parcela: p, ciclo: P.cicloDe.get(si.id) || null, total: q.total, mo: q.mo, ins: q.ins, maq: q.maq, gastos: q.gastos, costoRepartido: q.repartido, superficie,
     completo: costoCompleto({ ...directoYAjustes(q),
@@ -178,13 +173,14 @@ export function reportesPorVariedad(data, siembras = []) {
 
 // LO COSECHADO ENTRE DOS FECHAS (la semana, una temporada): lo anotado en Cosechas, cada cosa en su unidad, y los kilos que pesó la
 // báscula. Son dos medidas de lo mismo y nunca se suman. (23 dic: decía «Cosechado 0» en la semana en que salieron los camiones de
-// chile: sólo leía lo anotado a mano, y sumaba cajas con kilos.)
+// chile: sólo leía lo anotado a mano, y sumaba cajas con kilos.) Lo que se ajustó en esos días también va, y se dice (25 dic).
 export function cosechadoEntre(data, desde, hasta) {
-  const dentro = (f) => !!f && (!desde || f >= desde) && (!hasta || f <= hasta), por = new Map();
+  const dentro = (f) => !!f && (!desde || f >= desde) && (!hasta || f <= hasta), por = new Map(), ajustado = new Map();
   for (const c of data.cosechas || []) for (const r of registrosVivos(c)) if (dentro(r.fecha)) { const n = cuantoEn(r, c.unidad), u = unidadDeCosecha(n === null ? r.unidad : c.unidad); por.set(u, (por.get(u) || 0) + (n ?? (parseFloat(r.cantidad) || 0))); }
   const salidas = salidasDe(data.eventos || []).filter(s => dentro(s.fecha)), kg = salidas.reduce((t, s) => t + (s.neto || 0), 0);
-  const anotado = [...por].filter(([, n]) => n > 0).map(([unidad, cantidad]) => `${fmtN(cantidad)} ${unidad}`).join(" · "), pesado = kg > 0 ? `${fmtN(kg)} kg` : "";
-  return { hay: !!(anotado || pesado), dice: anotado || pesado || "Nada anotado", de: anotado ? (pesado ? `Por báscula salieron ${pesado}` : "") : pesado ? `por báscula, en ${salidas.length} ${salidas.length === 1 ? "salida" : "salidas"}` : "", kg, salidas: salidas.length };
+  for (const c of data.cosechas || []) for (const a of c.ajustes || []) if (dentro(a.fecha) && parseFloat(a.delta)) { const u = unidadDeCosecha(c.unidad); ajustado.set(u, (ajustado.get(u) || 0) + parseFloat(a.delta)); if (por.has(u)) por.set(u, por.get(u) + parseFloat(a.delta)); }
+  const anotado = [...por].filter(([, n]) => n > 0).map(([unidad, cantidad]) => `${fmtN(cantidad)} ${unidad}`).join(" · "), pesado = kg > 0 ? `${fmtN(kg)} kg` : "", con = [...ajustado].filter(([u, n]) => n && por.get(u) > 0).map(([u, n]) => `${n < 0 ? "−" : "+"}${fmtN(Math.abs(n))} ${u}`).join(" y ");
+  return { hay: !!(anotado || pesado), dice: anotado || pesado || "Nada anotado", de: anotado ? [con ? `Ya con el ajuste de ${con}` : "", pesado ? `Por báscula salieron ${pesado}` : ""].filter(Boolean).join(". ") : pesado ? `por báscula, en ${salidas.length} ${salidas.length === 1 ? "salida" : "salidas"}` : "", kg, salidas: salidas.length };
 }
 
 // DE QUÉ CICLO FUE LO ÚLTIMO QUE SE TRABAJÓ EN CADA PARCELA (parcelaId → { nombre, cultivo, hasta }). Una parcela que ya se cosechó

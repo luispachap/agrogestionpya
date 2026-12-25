@@ -4401,6 +4401,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Usa la ubicación escrita en la parcela o el centro de su límite en el mapa. De la que no se sabe no se inventa, y si no se sabe de ninguna no se ofrece el botón."
+  },
+  {
+   "n": 396,
+   "modulo": "Comparar variedades",
+   "que": "Lo cosechado de una siembra salía distinto en Cosechas y en Comparar variedades: ésta dejaba fuera los ajustes y los cortes sin siembra, y con dos variedades en una parcela contaba el mismo corte en las dos",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola cuenta para las tres pantallas. Lo que no dice de cuál siembra es se reparte por las hectáreas de cada una, como los costos. Lo cosechado de una semana ya trae sus ajustes, y se dice."
   }
  ],
  "no_se_pudo": [

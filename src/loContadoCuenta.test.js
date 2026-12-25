@@ -44,7 +44,7 @@ test("lo_de_un_encargado_queda_como_de_encargado_y_medio_dia_no_se_duplica", () 
 });
 test("una_cosecha_contada_queda_en_la_cosecha_de_su_parcela", () => {
   const d = cuenta(base(), "Ayer cosechamos 40 cajas en Rancho 4"), c = d.cosechas[0]; assert.deepEqual([d.cosechas.length, c.id, c.unidad, c.cultivo, totalCosecha(c)], [1, "cos-p4", "cajas", "Ajo", 40]);
-  assert.deepEqual([c.registros[0].fecha, c.registros[0].cantidad, c.registros[0].unidad, c.registros[0].siembraId, !!c.registros[0].id], ["2026-12-22", 40, "cajas", "s4", true]); assert.equal(cosechadoEntre(normalizeData(structuredClone(d)), "2026-12-22", "2026-12-22").dice, "40 cajas");
+  assert.deepEqual([c.registros[0].fecha, c.registros[0].cantidad, c.registros[0].unidad, c.registros[0].siembraId, !!c.registros[0].id], ["2026-12-22", 40, "cajas", "", true], "de qué siembra es sale de su fecha, como los costos: no se escoge una"); assert.equal(cosechadoEntre(normalizeData(structuredClone(d)), "2026-12-22", "2026-12-22").dice, "40 cajas");
   const mas = cuenta(d, "Cosechamos 25 cajas en Rancho 4"); assert.deepEqual([mas.cosechas.length, totalCosecha(mas.cosechas[0])], [1, 65], "la segunda se suma a la misma"); assert.equal(totalCosecha(unirCosecha(d.cosechas[0], mas.cosechas[0])), 65, "y no se pierde al juntar lo de dos teléfonos");
   assert.equal(cancelarRegistroDeCosecha(mas.cosechas[0], mas.cosechas[0].registros[1].id, { motivo: "se contó dos veces", quien: "Uno", cuando: CUANDO }).ok, true, "y se puede cancelar");
 });

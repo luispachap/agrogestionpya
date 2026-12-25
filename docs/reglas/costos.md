@@ -479,7 +479,9 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
 - **LA COSECHA VALE LO QUE EL CLIENTE PAGÓ:** si liquidó una salida por otro total, ése (`analisisDe`), en Finanzas, en Para decidir y en el mapa.
 - **LO QUE SALIÓ POR BÁSCULA YA NO ESTÁ DISPONIBLE (`inventarioDeCosecha`, `ciclos.js`).** Cosechas decía «vendido 0». En cajas no se resta: se dice
   cuántos kilos salieron. Si salió más de lo anotado, falta anotar cosecha (`porAnotar`); nunca un disponible negativo. El rendimiento y el
-  costo por kilo son de la última temporada, y el costo es el del reporte de esa siembra.
+  costo por kilo son de la última temporada, y el costo es el del reporte de esa siembra. **Lo cosechado de una siembra es UNA cuenta (`cosechadoDe`, 25 dic):** Cosechas, Comparar variedades y el reporte de la
+  siembra. Lo que dice de cuál es, completo; lo que no lo dice, los ajustes y la semilla apartada, por su fecha, y si había dos siembras ese día, a cada una su parte. Al anotar no se escoge una por la persona.
+  Antes, en cuanto un corte decía su siembra, Variedades dejaba fuera los demás y los ajustes. Lo anotado en otra unidad va aparte.
 - **«ELIMINAR MOVIMIENTO»** quita el registro que enseña (`quitarMovimiento`: por `mov.reg`, que es lo que trae la lista) y cancela SÓLO la cosecha
   que nació de ese trabajo. Buscaba por un identificador que no existía: no borraba nada y cancelaba las cosechas anotadas a mano.
 - **Lo que puede ser el mismo dinero dos veces se DICE** (`ingresosQuizaDobles`, `gastosDeOtrasPantallas`): no se quita solo. La

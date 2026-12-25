@@ -21,7 +21,7 @@
 //    parcela; el general de bodega y lo que no tiene parcela van aparte.
 //    Nada de eso se reparte para que «cuadre».
 // ============================================================
-import { sumarDias, unico, totalCosecha, cuantaSemilla, delRancho, EN_DESCANSO, fechaLocal, idDeCosecha, unidadDeCosecha, cuantoEn, enOtraUnidad } from "./calculos.js";
+import { sumarDias, unico, totalCosecha, cuantaSemilla, semillaEnPie, registrosVivos, delRancho, EN_DESCANSO, fechaLocal, idDeCosecha, unidadDeCosecha, cuantoEn, enOtraUnidad } from "./calculos.js";
 
 const LEJOS = "2999-12-31";
 export function rangoDeSiembra(s) { return { ini: s.fechaSiembra || "0000-01-01", fin: s.fechaCosechaReal || s.fechaCosechaEstimada || LEJOS }; }
@@ -53,11 +53,12 @@ export function cultivoDeLaCosecha({ siembras = [], parcelas = [] } = {}, parcel
   const fue = !fecha ? null : siembras.filter(s => s.parcelaId === parcelaId && cuenta(s) && s.cultivoNombre && rangoDeSiembra(s).fin < fecha && sumarDias(rangoDeSiembra(s).fin, COLA_DE_COSECHA_DIAS) >= fecha).sort((a, b) => rangoDeSiembra(b).fin.localeCompare(rangoDeSiembra(a).fin))[0]; if (fue) return fue.cultivoNombre;
   const anotado = parcelas.find(p => p.id === parcelaId)?.cultivo || ""; return anotado === EN_DESCANSO ? "" : anotado;
 }
-// ANOTAR UNA COSECHA: dentro de la cosecha de SU parcela (una por parcela, `cos-<parcela>`), con su día, su unidad, su siembra y un identificador propio, para que se sume, se pueda cancelar y
-// no se pierda al juntar lo de dos teléfonos. La usan todas las puertas: las pantallas y lo que se le cuenta al asistente. → { nueva, registro }: el registro completo de la parcela.
+// ANOTAR UNA COSECHA: dentro de la cosecha de SU parcela (una por parcela, `cos-<parcela>`), con su día, su unidad y un identificador propio, para que se sume, se pueda cancelar y
+// no se pierda al juntar lo de dos teléfonos. La usan todas las puertas: las pantallas y lo que se le cuenta al asistente. De qué siembra es, sólo si alguien lo dijo:
+// si no, sale de su fecha (`cosechadoDe`). → { nueva, registro }: el registro completo de la parcela.
 export function cosechaAnotada({ cosechas = [], siembras = [], parcelas = [] } = {}, { id, parcelaId, cantidad, unidad, fecha, registradoPor, nota = "", actividadId, siembraId, variedadNombre = "", ...mas }) {
-  const ya = cosechas.find(c => c.parcelaId === parcelaId), si = siembraId ? null : siembrasEn(siembras, parcelaId, fecha)[0], suya = unidadDeCosecha(unidad);
-  const uno = { id: id || `cr${unico()}${Math.floor(Math.random() * 999)}`, fecha, cantidad: parseFloat(cantidad) || 0, unidad: suya, registradoPor, nota: nota || "", actividadId, siembraId: siembraId || si?.id || "", variedadNombre: variedadNombre || si?.variedadNombre || "", ...mas };
+  const ya = cosechas.find(c => c.parcelaId === parcelaId), suya = unidadDeCosecha(unidad);
+  const uno = { id: id || `cr${unico()}${Math.floor(Math.random() * 999)}`, fecha, cantidad: parseFloat(cantidad) || 0, unidad: suya, registradoPor, nota: nota || "", actividadId, siembraId: siembraId || "", variedadNombre: variedadNombre || "", ...mas };
   if (!ya) return { nueva: true, registro: { id: idDeCosecha(parcelaId), parcelaId, cultivo: cultivoDeLaCosecha({ siembras, parcelas }, parcelaId, fecha), unidad: suya, registros: [uno], ajustes: [], notas: "" } };
   return { nueva: false, registro: { ...ya, unidad: ya.unidad || suya, registros: [...(ya.registros || []).filter(r => r?.id !== uno.id), uno] } };
 }
@@ -77,19 +78,29 @@ export function partesDe({ parcelaId, fecha, siembraId = null }, siembras = []) 
 }
 export function parteDe(registro, siembraId, siembras) { return partesDe(registro, siembras).find(p => p.siembra.id === siembraId)?.parte || 0; }
 
+// LO COSECHADO DE UNA SIEMBRA, UNA SOLA CUENTA (25 dic): la leen Cosechas, Comparar variedades y el reporte de la siembra; cada quien la hacía a su modo y no decían lo mismo. Lo que dice de cuál es,
+// completo; lo que no lo dice, los ajustes y la semilla apartada, por su fecha: si ese día había dos siembras en la parcela, a cada una su parte, como los costos. Lo ligado a una siembra que ya no está
+// cuenta por su fecha. Lo anotado en otra unidad va aparte (`otras`).
+export function cosechadoDe(cosecha, siembra, siembras = []) {
+  const hay = new Set(siembras.filter(cuenta).map(s => s.id)), r3 = (x) => Math.round(x * 1000) / 1000, otras = {}; let cantidad = 0;
+  const parte = (x) => (x.siembraId && hay.has(x.siembraId) ? (x.siembraId === siembra.id ? 1 : 0) : parteDe({ parcelaId: siembra.parcelaId, fecha: x.fecha }, siembra.id, siembras));
+  for (const r of registrosVivos(cosecha)) {
+    const p = parte(r), n = cuantoEn(r, cosecha.unidad); if (!p) continue;
+    if (n !== null) cantidad += n * p; else { const u = unidadDeCosecha(r.unidad); otras[u] = r3((otras[u] || 0) + (parseFloat(r.cantidad) || 0) * p); }
+  }
+  for (const a of cosecha?.ajustes || []) cantidad += (parseFloat(a.delta) || 0) * parte(a);
+  return { cantidad: r3(cantidad), semilla: r3(semillaEnPie(cosecha).reduce((t, u) => t + parseFloat(u.cantidad) * parte(u), 0)), otras };
+}
+
 // LA COSECHA POR TEMPORADA (defecto 39). La cosecha de una parcela es un solo registro para siempre; el costo por kilo,
 // en cambio, es de UNA temporada: lo que costó la parcela entre su siembra y su cosecha, entre lo cosechado en esas
 // fechas (o lo ligado a esa siembra) más los ajustes de esas fechas. La pantalla de Cosechas juntaba todas las temporadas.
 //   costoEntre(desde, hasta, siembra) → lo que costó esa temporada (lo pone quien llama: el reporte de esa siembra, para que Cosechas y
 //   Variedades digan el mismo costo por kilo; 24 dic: uno iba por fechas y el otro por ciclo).
 export function cosechaPorTemporada({ cosecha, siembras = [], parcelaId, costoEntre, hoy }) {
-  const vivos = (cosecha?.registros || []).filter(r => r && !r.cancelado), ajustes = cosecha?.ajustes || [];
   return (siembras || []).filter(s => s.parcelaId === parcelaId && s.estado !== "cancelada" && s.fechaSiembra).map(s => {
-    const { ini, fin } = rangoDeSiembra(s), hasta = fin < hoy ? fin : hoy;
-    const dentro = (f) => !!f && f >= ini && f <= fin;
-    const cantidad = vivos.filter(r => (r.siembraId ? r.siembraId === s.id : dentro(r.fecha))).reduce((a, r) => a + (cuantoEn(r, cosecha?.unidad) || 0), 0)
-      + ajustes.filter(a => dentro(a.fecha)).reduce((x, a) => x + (parseFloat(a.delta) || 0), 0);
-    const costo = costoEntre(ini, hasta, s) || 0, queda = cantidad - cuantaSemilla(cosecha, u => (u.siembraId ? u.siembraId === s.id : dentro(u.fecha)));   // lo apartado como semilla ya no carga su costo
+    const { ini, fin } = rangoDeSiembra(s), hasta = fin < hoy ? fin : hoy, { cantidad, semilla } = cosechadoDe(cosecha, s, siembras);
+    const costo = costoEntre(ini, hasta, s) || 0, queda = cantidad - semilla;   // lo apartado como semilla ya no carga su costo
     return { id: s.id, cultivo: s.cultivoNombre || "", variedad: s.variedadNombre || "", desde: ini, hasta: s.fechaCosechaReal || s.fechaCosechaEstimada || "", cerrada: !!s.fechaCosechaReal,
       costo, cantidad, costoPorUnidad: queda > 0 ? Math.round(costo / queda * 100) / 100 : null };
   }).sort((a, b) => b.desde.localeCompare(a.desde));
