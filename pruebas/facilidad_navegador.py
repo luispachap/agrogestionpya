@@ -152,7 +152,8 @@ with sync_playwright() as p:
     caso("el pago ya trae lo pendiente y el efectivo: no hay que escribir nada", m.locator("#pg-monto").input_value() == "350" and m.locator("#pg-medio").input_value() == "efectivo", [m.locator("#pg-monto").input_value(), m.locator("#pg-medio").input_value()])
     tocar(A, m.get_by_role("button", name="Registrar pago"), "confirmar el pago"); A.wait_for_timeout(600)
     caso("pagarle a alguien lo de su semana son dos toques, sin deslizar dentro de la ventana", len(toques) == 2 and not resumen(), resumen() or [t[0] for t in toques])
-    tx = A.locator(".card", has_text="CARLA INVENTADA").first.inner_text()
+    # Su tarjeta de pago, no la primera que la nombra: en un festivo (se corrió el 25 dic) la tarjeta del festivo va arriba y también dice su nombre.
+    tx = A.locator(".card:not([aria-label^='Día festivo'])", has_text="CARLA INVENTADA").first.inner_text()
     caso("queda entregado y sin pendiente", "Entregado\n$350" in tx.replace("\n\n", "\n") and "Pendiente\n$0" in tx.replace("\n\n", "\n"), tx[:300])
     # ── 9 · Un gasto en Finanzas, con su comprobante ──
     ir(A, "contabilidad"); toques.clear(); A.ventanas.clear()
