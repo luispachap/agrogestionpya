@@ -31,7 +31,7 @@ function ExportarContPAQi({ data, upd, add, session, onClose }) {
   };
 
   // Lo que va lo decide src/polizas.js, con las mismas listas que Finanzas.
-  const armar = (d, h, dinero = dineroDe(data)) => movimientosContables({ vendido: vendidoDe(data), gastado: gastadoDe(data), actividades: data.actividadesContables || data.actividades || [], dinero: dinero.movs, fiados: dinero.fiados, parcelas: data.parcelas || [], siembras: data.siembras || [] }, cfg, { desde: d, hasta: h });
+  const armar = (d, h, dinero = dineroDe(data)) => movimientosContables({ vendido: vendidoDe(data), gastado: gastadoDe(data), regresaron: data.ivaRegresado, actividades: data.actividadesContables || data.actividades || [], dinero: dinero.movs, fiados: dinero.fiados, parcelas: data.parcelas || [], siembras: data.siembras || [] }, cfg, { desde: d, hasta: h });
   const exportar = async () => {
     const { movimientos, por, fuera } = armar(desde || "2000-01-01", hasta || today());
     if (movimientos.length === 0) { avisar("No hay movimientos en ese rango de fechas."); return; }

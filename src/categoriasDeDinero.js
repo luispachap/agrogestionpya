@@ -1,3 +1,3 @@
 // DE QUÉ ES UN GASTO O UN INGRESO. Una sola lista: la usan la captura de Finanzas y lo que se mete de un paquete (src/paquete.js).
-export const CATEGORIAS_DE_INGRESO = [["venta_cosecha", "Venta de cosecha"], ["venta_subproducto", "Subproducto"], ["apoyo", "Apoyo/subsidio"], ["otro", "Otro ingreso"]];
+export const CATEGORIAS_DE_INGRESO = [["venta_cosecha", "Venta de cosecha"], ["venta_subproducto", "Subproducto"], ["apoyo", "Apoyo/subsidio"], ["devolucion_iva", "Devolución de IVA"], ["otro", "Otro ingreso"]];
 export const CATEGORIAS_DE_EGRESO = [["servicios", "Servicios (luz, agua)"], ["maquinaria", "Renta de maquinaria"], ["refacciones", "Refacciones y taller"], ["mano_obra", "Mano de obra externa"], ["transporte", "Transporte/flete"], ["insumos", "Insumos (fertilizante, agroquímico, combustible…)"], ["administrativo", "Administrativo"], ["financiero", "Financiero/intereses"], ["otro", "Otro gasto"]];

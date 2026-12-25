@@ -26,6 +26,7 @@ import { cajaDeLaRaya, loDichoDeLaCaja } from "./cajaRaya.js";
 import { dineroConLaBodega } from "./bodegaYRancho.js";
 import { ingresosContables, egresosContables } from "./dineroMovido.js";
 import { semillaApartada } from "./semillaPropia.js";
+import { gastosAlCosto, ingresosAlResultado } from "./ivaDeFacturas.js";
 import { siembrasAlDia, siembrasQueFaltan } from "./siembras.js";
 import { salidasDe } from "./salidas.js";
 import { T_BAJA, T_PAGO_BAJA, bajasDe, pagosDeBaja, renglonesDeBajas } from "./bajas.js";
@@ -198,8 +199,11 @@ export function normalizeData(d) {
   // Desde qué día tiene la app la nómina del rancho: antes de ese día no hay costos con qué comparar (bodegaYRancho.js).
   fix.inicioDeCostos = fix.actividadesContables.reduce((m, a) => (Number(a?.costoMO) > 0 && a.fecha && (!m || a.fecha < m) ? a.fecha : m), "") || (fix.egresos || []).reduce((m, e) => (e?.fecha && (!m || e.fecha < m) ? e.fecha : m), "");
   fix.conLaBodega = dineroConLaBodega(fix.eventos, { desde: fix.inicioDeCostos });
-  fix.ingresosContables = ingresosContables({ ingresos: fix.ingresos || [], salidas: salidasDe(fix.eventos), bodega: fix.conLaBodega, cajaRaya: fix.cajaRaya });
-  fix.egresosContables = egresosContables({ egresos: fix.egresos || [], cajaRaya: fix.cajaRaya, envios: fix.envios_bodega || [], cajachica: fix.cajachica || [], semilla: semillaApartada(fix.cosechas) });
+  // El IVA que se recupera no es costo, y cuando el SAT lo regresa no es ingreso (src/ivaDeFacturas.js). De fábrica no aparta nada.
+  const __entro = ingresosAlResultado(ingresosContables({ ingresos: fix.ingresos || [], salidas: salidasDe(fix.eventos), bodega: fix.conLaBodega, cajaRaya: fix.cajaRaya }), fix.eventos);
+  fix.ingresosContables = __entro.cuentan; fix.ivaRegresado = __entro.regresaron;
+  fix.egresosContables = gastosAlCosto(egresosContables({ egresos: fix.egresos || [], cajaRaya: fix.cajaRaya, envios: fix.envios_bodega || [], cajachica: fix.cajachica || [], semilla: semillaApartada(fix.cosechas) }), fix.eventos, fix.titulares);
+  fix.gastosDeMaquinas = gastosAlCosto(fix.egresos, fix.eventos, fix.titulares);   // los mismos gastos, para las cuentas de las máquinas
   // COSTOS INDIRECTOS. No entran a `actividadesContables` (eso es el costo DIRECTO,
   // que se queda como estaba): viven aparte y los reportes los enseñan encima.
   // Hoy la única fuente son los vehículos; una fuente nueva se agrega a esta lista.
@@ -207,7 +211,7 @@ export function normalizeData(d) {
   fix.ajustesValuacion = ajustesDeValuacion(__alm);
   // Lo que la pantalla de Maquinaria junta por máquina (src/equipos.js): son los mismos renglones, no otra cuenta.
   fix.paraMaquinas = { partes: __moEv.partes, consumos: consumosConAjustes(__alm.consumos.filter(c => !c.enActividad), fix.ajustesValuacion.lista), viajes: __cq.propios };
-  fix.repartosVehiculos = vehiculosPorMes({ vehiculos: fix.maquinaria || [], partes: __moEv.partes, consumos: consumosConAjustes(__alm.consumos.filter(c => !c.enActividad), fix.ajustesValuacion.lista), egresos: fix.egresos || [], viajes: __cq.propios,
+  fix.repartosVehiculos = vehiculosPorMes({ vehiculos: fix.maquinaria || [], partes: __moEv.partes, consumos: consumosConAjustes(__alm.consumos.filter(c => !c.enActividad), fix.ajustesValuacion.lista), egresos: fix.gastosDeMaquinas, viajes: __cq.propios,
     trabajo: __cq.partes.filter(p => p.clase === "pago").map(p => ({ fecha: p.fecha, cuadrillaId: p.cuadrillaId, parcelaId: p.parcelaId, personas: p.personas || 1 })),
     cuotas: vivos(fix.actividades || []).filter(a => a.maquinariaId), hoy: today(),
     criterioTraslado: ajusteVigente(fix.eventos, "criterio_traslado").valor, criterioVehiculo: ajusteVigente(fix.eventos, "criterio_vehiculo").valor, tratamientoDiferencia: ajusteVigente(fix.eventos, "maq_diferencia").valor });

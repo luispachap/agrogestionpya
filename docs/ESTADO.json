@@ -3006,6 +3006,33 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Se le regresa a la deuda, con el abono tachado y su porqué; lo cobrado se dice y no se toca"
+  },
+  {
+   "n": 241,
+   "modulo": "Papeles y almacén",
+   "que": "Una compra con IVA entraba al almacén sin él: esa parte de lo pagado no contaba en ningún costo, ni al comprar ni al usar",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "A cada cosa le toca su parte de lo que se pagó, con su IVA y su descuento; si los renglones no suman lo del papel, entran como vienen"
+  },
+  {
+   "n": 242,
+   "modulo": "Papeles",
+   "que": "Un total corregido a mano con coma (\"23,200\") quedaba como un gasto de $23",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se lee como se escribe en México; lo que no se entiende no se registra y se dice"
+  },
+  {
+   "n": 243,
+   "modulo": "Almacén",
+   "que": "Una entrada capturada sin IVA no se proponía como la misma compra que su factura: salían dos veces del flujo sin que nadie avisara",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se compara también contra el importe sin IVA; sigue decidiendo una persona"
   }
  ],
  "no_se_pudo": [
@@ -3493,7 +3520,14 @@
    "estado": "PARCIAL",
    "prueba": "auditoria_facturas (63) · facturasDeUnJalon.test (47)",
    "probado": "Con datos inventados: el ZIP del año se junta por proveedor, se dice una vez para qué fue lo de cada uno y cada factura entra como gasto en su fecha; la que es a crédito queda en Deudas con los pagos que digan sus comprobantes; la que ya estaba capturada se pregunta y sólo se liga; la que cambia a otra la cancela; notas de crédito, dólares, otro RFC y emitidas no entran solas; lo que se dijo mal se corrige por proveedor; 400 facturas de 60 proveedores sin trabarse.",
-   "falta": "Meter las facturas de verdad de 2026, y que Luis diga si su costo va con IVA o sin IVA (hoy cuenta el total)."
+   "falta": "Meter las facturas de verdad de 2026."
+  },
+  {
+   "nombre": "Qué se hace con el IVA de las facturas (Importar documentos → Facturas, Reglas del rancho)",
+   "estado": "PARCIAL",
+   "prueba": "ivaDeFacturas.test (6) · coherencia.test · auditoria_facturas (70)",
+   "probado": "Con datos inventados: de fábrica el IVA es parte del costo; si el rancho dice que lo recupera, el costo baja ese IVA en Resultados, el cierre, los ciclos, las máquinas y las pólizas, y el dinero que salió sigue igual; la devolución del SAT entra al flujo y no es ingreso; la regla se puede regresar.",
+   "falta": "Que Luis diga cuál de las dos es la del rancho. Mientras, cuenta el total."
   }
  ]
 }

@@ -70,6 +70,12 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
 - **La misma compra no sale dos veces del flujo** (`gastosDeLaMismaCompra`, `ligarEntradaAGasto`, `resultado.js`): una
   entrada con costo en Inventario y un gasto de insumos del mismo importe (±3 días) se PROPONEN como la misma compra
   en Inventario → Entradas; una persona lo dice. No se liga solo.
+- **LO QUE ENTRA DE UN PAPEL CUESTA LO QUE SE PAGÓ POR ÉL (`costosDelPapel`, `lectura.js`; 24 dic).** Los renglones de una factura vienen sin IVA y sin
+  el descuento. Entrando así, una compra de $1,160 metía $1,000 al almacén y los otros $160 no contaban en ningún lado: la compra no es gasto, y lo
+  que se usaba salía sin ellos. A cada renglón le toca su parte de lo pagado (sin el IVA, si el rancho dijo que lo recupera). Si los renglones no suman
+  lo que dice el papel, no se adivina: entran como vienen. Y una entrada que alguien capturó sin IVA también se propone como la misma compra.
+- **UN TOTAL ESCRITO CON COMA VALE LO QUE DICE (24 dic).** En «Revisa y corrige» los campos son de texto: "23,200" quedaba como un gasto de $23. Todo lo
+  que se teclea ahí pasa por `aNumero`; si no se entiende, no se registra y se dice.
 - **Lo aplicado con producto del almacén sale en «Insumos consumidos»** del resultado (no en «Gastos capturados a una
   parcela»): mismo total, otro renglón.
 - **Usar lo del almacén no es dinero que sale** (`esConsumoDeAlmacen`): el gasto que nace de una aplicación con

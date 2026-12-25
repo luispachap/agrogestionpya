@@ -69,12 +69,13 @@ with sync_playwright() as p:
     eg = [e for e in datos(A)["egresos"] if not e.get("cancelado")]
     caso("aplicar pregunta antes y deja UN gasto de $1,160 con su folio fiscal, ligado al papel", len(eg) == 1 and eg[0]["monto"] == 1160 and eg[0].get("uuid") == UUID and bool(eg[0].get("origenLectura")) and any("EGRESO de $1,160" in x for x in A.dialogos), (eg, A.dialogos[-1:]))
     caso("y pregunta qué de lo comprado entró al almacén, con la urea ya enganchada", "¿Qué de esto entró al almacén?" in tx and "UREA DE PRUEBA" in tx, tx[:1500])
+    caso("cada bulto cuesta lo que se pagó por él, con su IVA, y se dice", "$58 c/u" in tx and "lleva su parte del IVA y del descuento del papel" in tx, tx[:1500])
     A.get_by_role("button", name="Cargar al almacén").click(); A.wait_for_timeout(800)
     inv = {i["id"]: i for i in datos(A)["inventario"]}
     prom = A.evaluate("() => { const p = window.__agroDatos.almacen.promedios.get('i-urea'); return p == null ? null : Number(p); }")
-    caso("la urea entra al almacén: 20 bultos, con su costo de la factura ($1,160 ÷ 20 = $58 con IVA, o $50 sin IVA)", inv["i-urea"]["existencia"] == 20 and prom in (50, 58), (inv["i-urea"].get("existencia"), prom))
+    caso("la urea entra al almacén: 20 bultos a $58 ($1,160 ÷ 20): lo que se pagó, no lo que dice el renglón sin IVA", inv["i-urea"]["existencia"] == 20 and prom == 58, (inv["i-urea"].get("existencia"), prom))
     r = A.evaluate("() => JSON.parse(JSON.stringify(window.__agroCuentas()))")
-    caso("en Finanzas la compra es inventario, no gasto (costos 0) y no queda «por clasificar»", r["resultado"]["egresos"] == 0 and r["resultado"]["porClasificar"]["monto"] == 0 and r["resultado"]["inventario"]["comprado"] == 1160, (r["resultado"]["egresos"], r["resultado"]["porClasificar"], r["resultado"]["inventario"]["comprado"]))
+    caso("en Finanzas la compra es inventario, no gasto (costos 0) y no queda «por clasificar»", r["resultado"]["egresos"] == 0 and r["resultado"]["porClasificar"]["monto"] == 0 and r["resultado"]["inventario"]["comprado"] == 1160 == r["resultado"]["inventario"]["valor"], (r["resultado"]["inventario"]["valor"], r["resultado"]["egresos"], r["resultado"]["porClasificar"], r["resultado"]["inventario"]["comprado"]))
     caso("y sale UNA vez del flujo de efectivo ($1,160)", r["flujo"]["egresos"] == 1160, r["flujo"]["egresos"])
     lec = datos(A)["lecturas"]
     caso("el papel queda aplicado: no se puede aplicar dos veces", len(lec) == 1 and (lec[0].get("aplicado") or {}).get("id") == eg[0]["id"], [(l.get("estado"), l.get("aplicado")) for l in lec])
@@ -111,7 +112,7 @@ with sync_playwright() as p:
     caso("su tarjeta ya no dice que falta la fecha ni el total que se completaron (decía «Falta: Fecha, … Total»)", "Falta: Folio, RFC, cliente" in tarjeta and "Fecha," not in tarjeta.split("Falta:")[-1], tarjeta)
     otra.click(); A.wait_for_timeout(600); total = A.locator(".form-group", has=A.locator("label", has_text="Total")).locator("input")
     caso("y abre la revisión con lo que se había confirmado, diciendo que corrige ese mismo papel", total.input_value() == "2018" and "Revisa otra vez y corrige" in cuerpo(A), [total.input_value(), cuerpo(A)[:600]])
-    total.fill("2081")
+    total.fill("2,081.00")     # como se escribe aquí: quedaba un gasto de $2
     A.dialogos.clear(); A.get_by_role("button", name="Confirmar y aplicar").click(); A.wait_for_timeout(900); foto(A, "03c-remision-aplicada")
     lr = [l for l in datos(A)["lecturas"] if (l.get("campos") or {}).get("emisor") == "REFACCIONES INVENTADAS"]
     caso("corregir no crea otro papel: es el mismo, con lo de antes en su historial", len(lr) == 1 and len(lr[0].get("revisiones") or []) == 1 and (lr[0]["revisiones"][0].get("campos") or {}).get("total") == "2018", [(l.get("campos"), l.get("revisiones")) for l in lr])

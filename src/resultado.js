@@ -32,6 +32,7 @@
 import { sumarDinero, vivos, delRancho } from "./calculos.js";
 import { costoAFinanzas } from "./almacen.js";
 import { deDondeEs, NOMBRE_DE_INGRESO } from "./dineroMovido.js";
+import { ivaApartado } from "./ivaDeFacturas.js";
 
 const S = (l) => sumarDinero(l);
 const n = (x) => Number(x) || 0;
@@ -71,7 +72,7 @@ export function gastosDeLaMismaCompra(entrada, { egresos = [], entradas_inv = []
   const m = costoAFinanzas(entrada); if (!(m > 0) || !entrada?.fecha) return [];
   const tomados = new Set(entradas_inv.filter(x => x && x.egresoId && x.id !== entrada.id).map(x => x.egresoId));
   return vivos(egresos).filter(e => ["inventario", "por_clasificar"].includes(claseDeInsumo(e)) && !e.solicitudId && !e.entradaInvId && !tomados.has(e.id)
-    && Math.abs(n(e.monto) - m) < 0.005 && e.fecha && diasDe(e.fecha, entrada.fecha) <= 3);
+    && [n(e.monto), n(e.monto) - n(e.iva)].some(x => Math.abs(x - m) < 0.005) && e.fecha && diasDe(e.fecha, entrada.fecha) <= 3);   // el almacenista pudo anotar el precio sin IVA
 }
 // Decir «es la misma»: la entrada deja de contar como dinero aparte (cuenta el gasto) y el gasto queda como compra de
 // almacén, apuntándose uno al otro. Devuelve los dos registros como hay que guardarlos; no toca existencias ni costos.
@@ -106,7 +107,8 @@ export function desgloseDeManoDeObra(actividades = []) {
 //   indirectos    lo de `juntarFuentes`
 //   compras       lo de `repartoDeCompras` (compras.js)
 //   almacen       { consumoGeneral, ajustesValuacion (parcelas), ajustesGenerales, mermas, valor, sinValor } — ya en dinero
-export function resultadoDelRancho({ ingresos = [], egresos = [], entradas_inv = [], actividades = [], indirectos = null, compras = null, almacen = {} }) {
+//   ivaRegresado  lo que el SAT devolvió del IVA que no fue costo (ivaDeFacturas.js): no es ingreso
+export function resultadoDelRancho({ ingresos = [], egresos = [], entradas_inv = [], actividades = [], indirectos = null, compras = null, almacen = {}, ivaRegresado = [] }) {
   const deFuente = (f) => !indirectos ? 0 : sumarDinero(S((indirectos.partes || []).filter(p => p.fuente === f).map(p => p.monto)), S((indirectos.pendientes || []).filter(p => p.fuente === f).map(p => p.monto)), S((indirectos.noProduccion || []).filter(p => p.fuente === f).map(p => p.monto)));
   const clase = (e) => claseDeInsumo(e), suDueno = (e) => !!(e.parcelaId || e.cultivo);
   const gastos = delRancho(egresos).filter(e => yaEsCosto(e) && !(clase(e) === "produccion" && !e.parcelaId));
@@ -145,7 +147,7 @@ export function resultadoDelRancho({ ingresos = [], egresos = [], entradas_inv =
   const inventario = { valor: n(almacen.valor), sinValor: almacen.sinValor || [], comprado, porValuar: n(compras?.porValuar) };
   // Lo que nadie ha dicho qué fue: ni gasto ni inventario todavía. Va aparte, a la vista, para que alguien lo clasifique.
   const porClasificar = { monto: S(sinClase.map(e => n(e.monto))), n: sinClase.length };
-  return { ingresos: totalIngresos, lineasIngreso, produccion, generales, lineas, costos: S(produccion.map(l => l.monto)), gastos: S(generales.map(l => l.monto)), egresos: totalEgresos, utilidad: sumarDinero(totalIngresos, -totalEgresos), inventario, porClasificar };
+  return { ingresos: totalIngresos, lineasIngreso, produccion, generales, lineas, costos: S(produccion.map(l => l.monto)), gastos: S(generales.map(l => l.monto)), egresos: totalEgresos, utilidad: sumarDinero(totalIngresos, -totalEgresos), inventario, porClasificar, iva: ivaApartado(delRancho(egresos), delRancho(ivaRegresado)), ivaEnElCosto: S(delRancho(egresos).filter(e => e.uuid && !e._iva).map(e => n(e.iva))) };
 }
 
 export const COBROS_SIN_DINERO = ["especie", "contra deuda"];

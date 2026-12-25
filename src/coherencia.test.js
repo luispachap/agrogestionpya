@@ -12,7 +12,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { normalizeData } from "./normalizar.js";
 import { INITIAL } from "./inicial.js";
 import { nuevoEvento, corregirEvento } from "./eventos.js";
-import { resultadoDe, costoDe, ingresosDe, flujoDe, dineroDe, vendidoDe, gastadoDe, cifrasDelInicio, empiezanLosRegistros } from "./cuentas.js";
+import { resultadoDe, costoDe, ingresosDe, flujoDe, dineroDe, vendidoDe, gastadoDe, cifrasDelInicio, empiezanLosRegistros, gastosComoSePagaron } from "./cuentas.js";
 import { listaDeMovimientos, totalesDe, filtrarMovimientos, quitarMovimiento } from "./listaDeMovimientos.js";
 import { registrosDe } from "./ciclosDelRancho.js";
 import { ciclosDe, analisisDe, porCiclo, reporteSiembra } from "./porCiclo.js";
@@ -528,7 +528,7 @@ test("la_semilla_propia_cuesta_una_sola_vez_sale_del_ciclo_que_la_dio_y_entra_al
   const antes = armar(cruda), con = { quien: ADM, cuando: a("2026-11-07"), hoy: "2026-11-07", azar: az }, x = apartarSemilla({ cosecha: cruda.cosechas[0], cuanto: 200, costoUnit: 10, cultivo: "Ajo", siembraId: "s1" }, antes, con); assert.ok(x.ok, x.dice);
   const mete = (d, ops) => ops.reduce((q, { tipo, sec, item }) => ({ ...q, [sec]: tipo === "add" ? [...(q[sec] || (sec === "inventario" ? BASE.inventario : [])), item] : q[sec].map(y => (y.id === item.id ? item : y)) }), d), apartada = mete(cruda, x.ops), d = armar(apartada), r0 = resultadoDe(antes), r = resultadoDe(d);
   medir(antes); medir(d); assert.equal(r0.egresos, 10400); assert.equal(r.egresos, 8400, "lo apartado ya no es costo: está en el almacén"); assert.equal(sumarDinero(r.inventario.valor, -r0.inventario.valor), 2000);
-  assert.equal(r.lineas.find(l => l.clave === "semilla_apartada").monto, -2000, "y se dice con su nombre"); assert.equal(flujoDe(d).neto, flujoDe(antes).neto, "no se movió dinero");
+  assert.equal(r.lineas.find(l => l.clave === "semilla_apartada").monto, -2000, "y se dice con su nombre"); assert.ok(gastosComoSePagaron(d).every(e => e.monto > 0), "apartarla no es un gasto del día"); assert.equal(flujoDe(d).neto, flujoDe(antes).neto, "no se movió dinero");
   const s1 = reporteSiembra(d, "s1"); assert.equal(s1.total, 8000); assert.equal(s1.costoPorUnidad, 10, "cada kilo costó lo mismo antes y después de apartar"); assert.equal(s1.rendimientoHa, 200, "y rindió lo que rindió");
   // En las pólizas, con una cuenta de almacén puesta: lo apartado pasa del costo al almacén. Sin ella no va, igual que lo que se usa.
   const pol = (cfg) => movimientosContables({ gastado: gastadoDe(d), siembras: d.siembras, parcelas: d.parcelas }, cfg).movimientos.filter(m => /emilla/.test(m.concepto)), CTAS = { cuentaEgresos: "600", contraEgresos: "102" };
@@ -539,6 +539,29 @@ test("la_semilla_propia_cuesta_una_sola_vez_sale_del_ciclo_que_la_dio_y_entra_al
   // Y si se quita el apartado, todo vuelve a como estaba.
   const q = quitarSemilla(apartada.cosechas[0], apartada.cosechas[0].usosSemilla[0].id, d, { quien: "Administración", por: ADM, cuando: a("2026-11-08"), motivo: "no era para semilla" }); assert.ok(q.ok, q.dice);
   const vuelta = armar(mete(apartada, q.ops)); medir(vuelta); assert.equal(resultadoDe(vuelta).egresos, 10400); assert.equal(resultadoDe(vuelta).inventario.valor, r0.inventario.valor); assert.equal(reporteSiembra(vuelta, "s1").total, 10000);
+});
+// 24 dic: el IVA de las facturas. Si el rancho lo recupera no es costo (va a regresar); si no, sí lo es. Lo decide el rancho una vez; el dinero que salió no cambia.
+test("si_el_iva_se_recupera_no_es_costo_en_ninguna_cuenta_y_el_dinero_que_salio_es_el_mismo", () => {
+  const f = (id, mas) => ({ id, fecha: "2026-11-12", concepto: `Compra ${id}`, categoria: "refacciones", monto: 1160, iva: 160, uuid: `U-${id}`, metodo: "transferencia", ...mas });
+  const egresos = [f("e1", { parcelaId: "p1" }), f("e2", {}), f("e3", { vehiculoId: "m1" }), f("e4", { categoria: "insumos", destinoInsumo: "inventario" }), f("e5", { uuid: "", iva: 160 }), f("e6", { parcelaId: "p1", iva: 0 }), f("e7", { parcelaId: "p1", cancelado: true })];
+  const siembras = [{ id: "si", parcelaId: "p1", cultivoNombre: "Chile", fechaSiembra: "2026-10-01", estado: "activa" }], regla = ev("ajuste", "2026-11-13", { clave: "iva_facturas", valor: "recupera" });
+  const total = armar({ egresos, siembras }), sin = armar({ egresos, siembras, eventos: [regla] }), rt = resultadoDe(total), rs = resultadoDe(sin); medir(total); medir(sin);
+  assert.equal(rt.egresos, 400 + 5 * 1160, "de fábrica cuenta el total, como siempre"); assert.equal(rs.egresos, rt.egresos - 3 * 160, "sin el IVA de las tres que ya son costo; la que no trae folio fiscal no se puede pedir");
+  assert.equal(flujoDe(sin).egresos, flujoDe(total).egresos, "el dinero que salió es el mismo"); assert.equal(rs.iva.monto, 4 * 160, "y se dice cuánto IVA va aparte, con el de lo que entró al almacén"); assert.equal(rs.iva.n, 4); assert.equal(rt.iva.monto, 0); assert.equal(rt.ivaEnElCosto, 640, "y con la regla de fábrica se dice cuánto IVA trae lo gastado"); assert.equal(rs.ivaEnElCosto, 0); assert.equal(rs.inventario.comprado, 1000);
+  assert.equal(reporteSiembra(sin, "si").total, 400 + 1000 + 1160); assert.equal(costoDe(sin, { desde: "2026-11-01", hasta: "2026-11-30" }).directo, 2560);
+  assert.equal(sin.egresos.find(e => e.id === "e1").monto, 1160, "lo capturado no se toca");
+  // En las pólizas, con su cuenta puesta el IVA va a ella; sin cuenta se queda con su gasto. Del banco sale siempre el total.
+  const pol = (cfg) => movimientosContables({ gastado: gastadoDe(sin), siembras, parcelas: sin.parcelas }, { cuentaEgresos: "600", contraEgresos: "102", ...cfg }).movimientos, S2 = (l) => sumarDinero(l.map(m => m.monto));
+  const con = pol({ cuentaIva: "118" }), solo = pol({}); assert.equal(S2(con), S2(solo)); assert.equal(S2(solo), 6 * 1160); assert.equal(S2(con.filter(m => m.cuenta === "118")), 640); assert.ok(con.every(m => m.contracuenta === "102")); assert.equal(S2(con.filter(m => m.cuenta === "600")), 6 * 1160 - 640);
+  // Cuando el SAT lo regresa entra dinero y no es ingreso: baja lo que falta por recuperar. Si el IVA fue costo, sí es ingreso.
+  const regreso = { id: "g1", fecha: "2026-11-20", concepto: "Devolución de IVA", categoria: "devolucion_iva", monto: 500, montoBruto: 500, metodo: "transferencia" }, d1 = armar({ egresos, siembras, eventos: [regla], ingresos: [regreso] }), d0 = armar({ egresos, siembras, ingresos: [regreso] }); medir(d1); medir(d0);
+  assert.equal(resultadoDe(d1).ingresos, rs.ingresos); assert.deepEqual(resultadoDe(d1).iva, { monto: 640, n: 4, regreso: 500, falta: 140 }); assert.equal(flujoDe(d1).ingresos, sumarDinero(flujoDe(sin).ingresos, 500)); assert.equal(resultadoDe(d0).ingresos, sumarDinero(rt.ingresos, 500));
+  assert.equal(resultadoDe(d1, { desde: "2026-11-01", hasta: "2026-11-15" }).iva.falta, 640, "por periodo, cada cosa en su fecha");
+  const pr = (cfg) => movimientosContables({ regresaron: d1.ivaRegresado }, { cuentaIngresos: "401", contraIngresos: "102", ...cfg }); assert.deepEqual(pr({ cuentaIva: "118" }).movimientos.map(m => [m.tipo, m.monto, m.cuenta, m.contracuenta]), [["ingreso", 500, "118", "102"]], "entra al banco contra el IVA por recuperar"); assert.equal(pr({}).movimientos.length, 0); assert.equal(pr({}).fuera[0].monto, 500, "sin su cuenta no va, y se dice");
+  // A nombre de alguien que no es titular del rancho, ese IVA no se le puede pedir al SAT.
+  const T = [{ id: "t1", nombre: "Titular", rfc: "AAA010101AAA" }]; assert.equal(resultadoDe(armar({ egresos: [f("e1", { aNombreDe: "XEXX010101000" })], titulares: T, eventos: [regla] })).iva.monto, 0);
+  // «Hoy en el rancho» dice lo que se pagó, no el costo.
+  assert.equal(S(gastosComoSePagaron(sin).filter(e => !e.cancelado).map(e => e.monto)), 6 * 1160);
 });
 test("un_trabajo_rechazado_o_por_aprobar_se_ve_en_movimientos_y_no_suma", () => {
   const x = (id, monto, estado) => ({ id, fecha: D, parcelaId: "p1", tipo: "Deshierbe", registradoPor: { tipo: "externo", id: "x9" }, modalidadPago: "jornal", costoMO: monto, costoTotal: monto, estado });

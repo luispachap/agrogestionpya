@@ -30,10 +30,11 @@ export const CUENTAS_NUEVAS = [
   { cuenta: "cuentaPrestaciones", contra: null, tCuenta: "Aguinaldo, vacaciones, prima y finiquitos que se pagan (cargo: provisión)", sinCuenta: "cuentaManoObra", ayuda: "Lo que se va generando de prestaciones no va en las pólizas; lo que se paga, sí. Si la dejas vacía va a la cuenta de mano de obra: es costo el día que se paga." },
   { cuenta: "cuentaPrestamos", contra: null, tCuenta: "Préstamos al personal (cargo: deudores)", ayuda: "Lo que se presta sale de la misma cuenta que los pagos; el abono va al revés." },
   { cuenta: "cuentaCompras", contra: null, tCuenta: "Compras para el almacén (cargo: inventario)", sinCuenta: "cuentaEgresos", ayuda: "Si la dejas vacía van a la cuenta de gastos, como hasta ahora." },
+  { cuenta: "cuentaIva", contra: null, tCuenta: "IVA acreditable de las facturas", ayuda: "Sólo se usa si en las reglas del rancho el IVA se recupera. Si la dejas vacía, el IVA se queda con su gasto." },
   { cuenta: "cuentaCreditos", contra: null, tCuenta: "Lo que se debe a proveedores y acreedores", ayuda: "Lo comprado fiado, los préstamos que dieron y sus abonos. Si la dejas vacía, los créditos no van en las pólizas y lo fiado sale contra la contracuenta de egresos." },
 ];
 
-export function movimientosContables({ vendido = [], gastado = [], actividades = [], dinero = [], fiados = [], parcelas = [], siembras = [] } = {}, cfg = {}, { desde = "", hasta = "" } = {}) {
+export function movimientosContables({ vendido = [], gastado = [], actividades = [], dinero = [], fiados = [], parcelas = [], siembras = [], regresaron = [] } = {}, cfg = {}, { desde = "", hasta = "" } = {}) {
   const enRango = (f) => !!f && (!desde || f >= desde) && (!hasta || f <= hasta), salen = [], fuera = new Map(), esFiado = new Set(fiados.map(x => x.id)), debe = cfg.cuentaCreditos || "";
   const cuenta = (k) => cfg[k] || cfg[CUENTAS_NUEVAS.find(c => c.cuenta === k)?.sinCuenta] || "", banco = cfg.contraPagos || cfg.contraEgresos || "";
   // El centro de costos es el cultivo con el MISMO nombre y el mismo orden que los ciclos (ciclosDelRancho.js): lo que dice el propio
@@ -53,11 +54,17 @@ export function movimientosContables({ vendido = [], gastado = [], actividades =
     // La semilla que se apartó de la cosecha pasa del costo al almacén, al revés de un insumo que se usa; y igual que él, sólo si el almacén tiene su cuenta.
     if (e._de === "semilla") { if (cfg.cuentaCompras) for (const x of porCultivo(e, -e.monto)) pon({ fecha: e.fecha, tipo: "consumo", concepto: e.concepto, monto: x.monto, cuenta: cfg.cuentaCompras, contracuenta: cfg.cuentaEgresos || "", cultivo: x.cultivo }); continue; }
     const compra = claseDeInsumo(e) === "inventario", consumo = esConsumoDeAlmacen(e);
-    for (const x of porCultivo(e, e.monto)) pon({ fecha: e.fecha, tipo: compra ? "compra" : "egreso", concepto: e.concepto || "Egreso", monto: x.monto, cuenta: compra ? cuenta("cuentaCompras") : cfg.cuentaEgresos || "", contracuenta: consumo ? cuenta("cuentaCompras") : (esFiado.has(e.id) && debe) || cfg.contraEgresos || "", cultivo: x.cultivo, referencia: e.proveedor || "" }); }
+    // El IVA que se recupera va a su cuenta; si no la tiene, se queda con su gasto: del banco (o de lo que se debe) sale siempre el total.
+    const contracuenta = consumo ? cuenta("cuentaCompras") : (esFiado.has(e.id) && debe) || cfg.contraEgresos || "", tipo = compra ? "compra" : "egreso", referencia = e.proveedor || "", aparte = e._iva > 0 && cfg.cuentaIva ? e._iva : 0;
+    for (const x of porCultivo(e, sumarDinero(e.monto, e._iva || 0, -aparte))) pon({ fecha: e.fecha, tipo, concepto: e.concepto || "Egreso", monto: x.monto, cuenta: compra ? cuenta("cuentaCompras") : cfg.cuentaEgresos || "", contracuenta, cultivo: x.cultivo, referencia });
+    if (aparte) pon({ fecha: e.fecha, tipo, concepto: `IVA de ${e.concepto || "un gasto"}`, monto: aparte, cuenta: cfg.cuentaIva, contracuenta, referencia }); }
   for (const g of delRancho(vendido)) { if (!enRango(g.fecha)) continue; if (g._de === "bodega") { noVa("lo que tomó la bodega del rancho", g.monto); continue; }
     // Lo que se le entregó a quien ya había adelantado (o se pagó en especie) es venta y no es dinero que entró: le baja a lo que se debe.
     const contraDeuda = COBROS_SIN_DINERO.includes(g.metodo); if (contraDeuda && !debe) { noVa("ventas que se fueron a pagar una deuda (no entró dinero)", g.monto); continue; }
     for (const x of porCultivo(g, g.monto)) pon({ fecha: g.fecha, tipo: "ingreso", concepto: g.concepto || "Ingreso", monto: x.monto, cuenta: cfg.cuentaIngresos || "", contracuenta: contraDeuda ? debe : cfg.contraIngresos || "", cultivo: x.cultivo, referencia: g.cliente || "" }); }
+  // El IVA que regresó el SAT, si nunca fue costo, no es una venta: baja lo que se llevaba por recuperar.
+  for (const g of delRancho(regresaron)) { if (!enRango(g.fecha)) continue; if (!cfg.cuentaIva) { noVa("devoluciones de IVA", g.monto); continue; }
+    pon({ fecha: g.fecha, tipo: "ingreso", concepto: g.concepto || "Devolución de IVA", monto: Number(g.monto) || 0, cuenta: cfg.cuentaIva, contracuenta: cfg.contraIngresos || "", referencia: g.cliente || "" }); }
   for (const a of actividades) { const mo = Number(a.costoMO) || 0; if (!enRango(a.fecha) || mo <= 0) continue;
     for (const x of a.esBodega ? [{ cultivo: nombreDelCultivo(a.cultivoBodega), monto: mo }] : porCultivo(a, mo)) pon({ fecha: a.fecha, tipo: "costoMO", concepto: `Mano de obra: ${a.tipo || "actividad"}`, monto: x.monto, cuenta: cfg.cuentaManoObra || "", contracuenta: cfg.contraManoObra || "", cultivo: x.cultivo }); }
   // Con una cuenta de inventario propia, lo que se usa del almacén sale de ella y entra al gasto el día que se usó.

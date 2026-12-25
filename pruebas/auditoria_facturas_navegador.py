@@ -165,6 +165,18 @@ with sync_playwright() as p:
 
     # ── Las demás pantallas dicen lo mismo ──
     ir("contabilidad"); pg.locator(".tab-pill", has_text="Resultados").first.click(); pg.wait_for_timeout(600); tx = texto(); caso("Resultados enseña ese costo", "$33,851.25" in tx, tx[:900]); foto("08-resultados")
+    # ── El IVA: es costo mientras el rancho no diga que lo recupera ──
+    ES = "() => { const c = window.__agroCuentas(); return [c.resultado.ingresos, c.flujo.ingresos, c.resultado.iva.falta]; }"; guardar = lambda: (pg.get_by_role("button", name="Guardar", exact=True).click(), pg.wait_for_timeout(700))
+    caso("Resultados dice cuánto IVA traen esas facturas y dónde se cambia", "traen $317.24 de IVA y cuenta como costo. Si el rancho lo recupera, dilo en Importar documentos → Facturas" in tx, tx[:1500])
+    ir("importar"); pest().click(); pg.wait_for_timeout(500); regla = pg.get_by_label("Facturas · qué se hace con su IVA"); caso("la regla está en Facturas y viene en que es costo", regla.count() == 1 and regla.input_value() == "costo", texto()[-700:])
+    regla.select_option(value="recupera"); guardar(); i = pg.evaluate(CUENTAS); caso("si se recupera, el costo baja sólo ese IVA; el dinero que salió y lo que se debe son los mismos", i == {**k, "costo": round(k["costo"] - 317.24, 2)}, i)
+    caso("y Facturas lo dice", "Su IVA no cuenta como costo, porque el rancho lo recupera" in texto() and "Lo puso LUIS DE PRUEBA" in texto(), texto()[:700]); foto("08b-regla-del-iva")
+    antes_i = pg.evaluate(ES); ir("contabilidad"); pg.get_by_role("button", name="+ Movimiento").click(); pg.wait_for_timeout(200); pg.locator(".option-card", has_text="Registrar Ingreso").click(); pg.wait_for_timeout(400)
+    f = pg.locator(".card", has=pg.locator(".card-title", has_text="Nuevo Ingreso")).last; campo = lambda t: f.locator(".form-group", has=pg.locator("label", has_text=t)).locator("input, select").first
+    campo("Concepto").fill("Devolución del SAT"); campo("Categoría").select_option(value="devolucion_iva"); campo("Monto total").fill("300"); f.get_by_role("button", name="Guardar Ingreso").click(); pg.wait_for_timeout(900); e = pg.evaluate(ES)
+    caso("cuando el SAT lo regresa, entra dinero y no es ingreso: baja lo que falta por recuperar", antes_i[2] == 317.24 and e == [antes_i[0], round(antes_i[1] + 300, 2), 17.24], [antes_i, e])
+    pg.locator(".tab-pill", has_text="Resultados").first.click(); pg.wait_for_timeout(600); tx = texto(); caso("y Resultados lo cuenta completo", "Aparte van $317.24 de IVA de 1 factura: el rancho lo recupera, así que no es costo. Ya regresaron $300 y faltan $17.24." in tx, tx[:1700]); foto("08c-iva-aparte")
+    ir("importar"); pest().click(); pg.wait_for_timeout(500); regla.select_option(value="costo"); guardar(); caso("la regla se puede regresar, y todo queda como estaba; lo que regresó ya es ingreso", pg.evaluate(CUENTAS) == k and pg.evaluate(ES)[0] == round(antes_i[0] + 300, 2), [pg.evaluate(CUENTAS), pg.evaluate(ES)])
     ir("deudas"); tx = texto(); caso("Deudas enseña lo que se le debe a ese proveedor", "FERTILIZANTES INVENTADOS" in tx and "$6,000" in tx, tx[:700]); foto("09-deudas")
     ok = subio(); pg.reload(); pg.wait_for_selector("#root > *", state="attached"); pg.wait_for_timeout(3500); caso("corregido, recargado y con la nube al día, las cuentas son ésas", ok and pg.evaluate(CUENTAS) == k and not nube.rechazos and not nube.ocupados, [pg.evaluate(CUENTAS), nube.detalle[:3], nube.ocupados[:3]]); pg.context.close()
 

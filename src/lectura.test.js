@@ -695,3 +695,10 @@ test("el_comprobante_de_transferencia_se_reconoce_y_se_registra_como_gasto_pagad
   const conNota = proponerAplicacion({ id: "t2", tipo: "transferencia", nota: "muelles de la camioneta", campos: { beneficiario: "REFACCIONES INVENTADAS", fecha: "2026-12-05", total: "2081" } });
   assert.equal(conNota.borrador.concepto, "muelles de la camioneta (REFACCIONES INVENTADAS)");
 });
+
+// 24 dic: en «Revisa y corrige» el total se escribe a mano, y "23,200" quedaba como un gasto de $23.
+test("un_total_escrito_con_coma_vale_lo_que_dice_y_uno_que_no_se_entiende_no_se_registra", () => {
+  const de = (total) => proponerAplicacion({ id: "l1", tipo: "ticket", campos: { fecha: "2026-12-24", total } });
+  for (const [escrito, vale] of [["23,200", 23200], ["$ 1,160.50", 1160.5], ["1160.50", 1160.5], [1160.5, 1160.5]]) assert.equal(de(escrito).borrador.monto, vale, String(escrito));
+  for (const malo of ["mil pesos", "0", "-20"]) { const r = de(malo); assert.equal(r.puede, false, malo); assert.match(r.porque, /total/); }
+});

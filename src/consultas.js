@@ -19,6 +19,7 @@ import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
 import { leFaltaVencimiento } from "./deudas.js";
 import { salidasDe, rendimientoPorBascula } from "./salidas.js";
 import { hoyEnElRancho, decirDeLaGente } from "./hoy.js";
+import { gastosComoSePagaron } from "./cuentas.js";
 import { resumenDelPeriodo, ATRASO_DIAS } from "./climaHistorico.js";
 
 const sinAcentos = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -202,7 +203,7 @@ C.hoy = {
   nombre: "Lo que se ha registrado hoy", pantallas: ["eldia", "operacion", "resumen"], irA: "eldia", ejemplo: "¿Qué se ha hecho hoy?",
   entiende: (n) => /\bhoy\b/.test(n) && /\b(que se hizo|que se ha hecho|que hicieron|quien vino|quienes vinieron|cuantos vinieron|como va|como vamos|que paso|que hay)\b/.test(n),
   responde: ({ data, hoy, ahora, rolPuede }) => {
-    const h = hoyEnElRancho({ eventos: data.eventos || [], trabajadores: data.trabajadores || [], encargados: data.encargados || [], actividades: data.actividadesContables || data.actividades || [], asistencia: data.asistencia || [], parcelas: data.parcelas || [], egresos: data.egresosContables || data.egresos || [], ingresos: data.ingresosContables || data.ingresos || [], movido: dineroQueSeMovio(datosDelDinero(data, hoy)).movs, incidencias: data.incidencias || [], aplicaciones: data.aplicaciones || [], hoy, ahora });
+    const h = hoyEnElRancho({ eventos: data.eventos || [], trabajadores: data.trabajadores || [], encargados: data.encargados || [], actividades: data.actividadesContables || data.actividades || [], asistencia: data.asistencia || [], parcelas: data.parcelas || [], egresos: gastosComoSePagaron(data), ingresos: data.ingresosContables || data.ingresos || [], movido: dineroQueSeMovio(datosDelDinero(data, hoy)).movs, incidencias: data.incidencias || [], aplicaciones: data.aplicaciones || [], hoy, ahora });
     const dinero = rolPuede("contabilidad");
     if (!h.hayAlgo && !(dinero && (h.gastos.cuantos || h.ventas.cuantos || h.pagos.cuantos))) return { sinDatos: true, texto: "Hoy no hay nada registrado todavía: nadie ha checado, ni hay trabajo ni aplicaciones capturadas. Eso no quiere decir que nadie vino." };
     const g = h.gente, lineas = [`Gente: hay registro de ${g.conAlgo} de ${g.total}; ${decirDeLaGente(g).join("; ")}.`];

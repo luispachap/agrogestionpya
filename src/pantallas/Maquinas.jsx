@@ -23,7 +23,7 @@ function Maquinas({ data, add, upd, del, session, onNav, abrirEn = null }) {
   const desde = periodo === "12m" ? sumarDias(hoy, -364) : periodo === "ano" ? `${hoy.slice(0, 4)}-01-01` : "2000-01-01";
   const pct = Number(ajusteVigente(data.eventos, "maq_pct_revisar").valor), vecesR = Number(ajusteVigente(data.eventos, "maq_veces_revisar").valor);
   const raya = useMemo(() => data.costoRaya?.actividades || [], [data.costoRaya]);
-  const cuentas = useMemo(() => cuentasDeMaquinas({ maquinaria, ...(data.paraMaquinas || {}), egresos: data.egresos || [], actividades: (data.actividades || []).filter(a => a.maquinariaId), eventos: data.eventos || [], raya: veDinero ? raya : [], desde, hasta: hoy, pctRevisar: pct, vecesRevisar: vecesR }), [data, desde, hoy, pct, vecesR]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cuentas = useMemo(() => cuentasDeMaquinas({ maquinaria, ...(data.paraMaquinas || {}), egresos: data.gastosDeMaquinas || data.egresos || [], actividades: (data.actividades || []).filter(a => a.maquinariaId), eventos: data.eventos || [], raya: veDinero ? raya : [], desde, hasta: hoy, pctRevisar: pct, vecesRevisar: vecesR }), [data, desde, hoy, pct, vecesR]); // eslint-disable-line react-hooks/exhaustive-deps
   const deRaya = useMemo(() => reparacionesDeRaya({ actividades: raya, eventos: data.eventos || [], maquinaria }), [raya, data.eventos, maquinaria]);
   const porLigar = deRaya.nombres.filter(x => !x.maquinaId && !x.descartado);
   const tot = totalesDeMaquinas(cuentas), marca = () => ({ quien: quienDe(session), cuando: new Date().toISOString() });
@@ -41,7 +41,7 @@ function Maquinas({ data, add, upd, del, session, onNav, abrirEn = null }) {
   };
   // La que se dio de alta por error se quita; la que ya tiene algo registrado no se borra (sus cuentas se quedarían sin nombre): se dice
   // que ya no la tienen y deja de salir para escoger.
-  const sinNada = (id) => { const c = cuentasDeMaquinas({ maquinaria: maquinaria.filter(m => m.id === id), ...(data.paraMaquinas || {}), egresos: data.egresos || [], actividades: (data.actividades || []).filter(a => a.maquinariaId), eventos: data.eventos || [], raya, desde: "2000-01-01", hasta: "2999-12-31" })[0]; return !!c && !c.renglones.length && !c.descomposturas.length && !c.diasTrabajo; };
+  const sinNada = (id) => { const c = cuentasDeMaquinas({ maquinaria: maquinaria.filter(m => m.id === id), ...(data.paraMaquinas || {}), egresos: data.gastosDeMaquinas || data.egresos || [], actividades: (data.actividades || []).filter(a => a.maquinariaId), eventos: data.eventos || [], raya, desde: "2000-01-01", hasta: "2999-12-31" })[0]; return !!c && !c.renglones.length && !c.descomposturas.length && !c.diasTrabajo; };
   const quitarla = async () => { const nombre = nombreDe(forma.id); if (!(await preguntar(`¿Quitar ${nombre}? No tiene nada registrado.`))) return; del("maquinaria", forma.id); listo(`${nombre}: quitada.`); };
   const yaNoEsta = async () => {
     const m = maquinaria.find(x => x.id === forma.id), motivo = await pedirTexto(`¿Qué pasó con ${m.nombre}?`, "Se vendió"); if (!motivo) return;

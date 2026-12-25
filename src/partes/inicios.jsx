@@ -3,12 +3,12 @@ import { ajusteVigente } from "../cuadrillas.js";
 import { porCerrar, avisosPara } from "../movimientos.js";
 import { fmtN, fmt, sumarDinero, fechaLocal, vivos } from "../calculos";
 import { loQueSeDebe } from "../deudas.js";
-import { cifrasDelInicio } from "../cuentas.js";
+import { cifrasDelInicio, gastosComoSePagaron } from "../cuentas.js";
 import { loQueFaltaCobrar } from "../dineroMovido.js";
 import {
   today, quienDe, seguimientoDe, useTarjetaDelInicio, LOGO_AGROSELECTOS, MenuCtx, TePregunta, LoQueFaltaExplicar,
   ClimaDelInicio, AccesosInicio, Foto, AprobacionExternosBanner, nombreDeSiembra, reporteSiembra, ResultadoDelAnio,
-  seOfrece, dineroDe, gastadoDe, vendidoDe } from "../piezas.jsx";
+  seOfrece, dineroDe, vendidoDe } from "../piezas.jsx";
 import { paraEmpezar } from "../arranque.js";
 import { useMemo, useState, useContext, useEffect } from "react";
 import { elTrabajoDeHoy, hoyEnElRancho, decirDeLaGenteEnUna } from "../hoy.js";
@@ -349,7 +349,7 @@ export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd 
 /* ════════════ PERFIL DIRECCIÓN / DUEÑO (ve todo; el dinero no lo captura) ════════════ */
 // HOY EN EL RANCHO, de un vistazo (Dirección). Sólo junta lo ya registrado hoy; lo que no hay se dice, no se pone en cero.
 function HoyEnElRancho({ data }) {
-  const h = hoyEnElRancho({ eventos: data.eventos, trabajadores: data.trabajadores, encargados: data.encargados, actividades: data.actividadesContables || data.actividades, asistencia: data.asistencia, parcelas: data.parcelas, egresos: gastadoDe(data), ingresos: vendidoDe(data), movido: dineroDe(data).movs, incidencias: data.incidencias, aplicaciones: data.aplicaciones, hoy: today(), ahora: new Date().toISOString() });
+  const h = hoyEnElRancho({ eventos: data.eventos, trabajadores: data.trabajadores, encargados: data.encargados, actividades: data.actividadesContables || data.actividades, asistencia: data.asistencia, parcelas: data.parcelas, egresos: gastosComoSePagaron(data), ingresos: vendidoDe(data), movido: dineroDe(data).movs, incidencias: data.incidencias, aplicaciones: data.aplicaciones, hoy: today(), ahora: new Date().toISOString() });
   const renglon = (titulo, dice, sub) => (<div className="hoy-fila"><div className="hoy-t">{titulo}</div><div className="hoy-d">{dice}{sub && <div className="text-xs text-muted">{sub}</div>}</div></div>);
   const g = h.gente;
   return (

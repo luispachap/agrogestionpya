@@ -399,6 +399,16 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   `egresosContables`, `_de: "semilla"`, que no es dinero) y lo carga la siembra donde se usa. En Resultados va con su nombre; en las pólizas pasa del
   costo al almacén, si el almacén tiene su cuenta. El costo por kilo se saca de lo que queda (`cuantaSemilla`): sale igual antes y después de apartar;
   el rendimiento sigue siendo de todo lo cosechado. Un apartado que no dice a cuánto se valuó (de antes) no pasa nada: no se inventa.
+- **EL IVA DE LAS FACTURAS LO DECIDE EL RANCHO, UNA VEZ (`src/ivaDeFacturas.js`, regla `iva_facturas`; 24 dic).** De fábrica es costo: cuenta el total
+  de la factura. Si el rancho dice que lo recupera (Importar documentos → Facturas, abajo; o un paquete con `regla`), el costo va sin IVA **en todas las
+  cuentas**, porque se quita en una sola lista (`gastosAlCosto`, dentro de `egresosContables`, y `gastosDeMaquinas` para las máquinas). Qué no se rompe:
+  - **Lo capturado no se toca y el dinero no cambia**: flujo, deudas, banco, Movimientos y «Hoy en el rancho» dicen lo que se pagó
+    (`gastosComoSePagaron`). Resultados dice cuánto va aparte; con la regla de fábrica, cuánto IVA traen las facturas.
+  - Sólo el de una factura con folio fiscal y a nombre de un titular del rancho: de lo demás no hay qué pedir. Lo retenido no entra aquí. Si a un
+    gasto le corrigieron el importe a mano y su IVA ya no le queda (más del 16% de lo demás), no se resta: no se adivina otro.
+  - Cuando el SAT lo regresa se captura como ingreso «Devolución de IVA»: entra al flujo, no es ingreso en Resultados y baja lo que falta por
+    recuperar (`ingresosAlResultado`, `data.ivaRegresado`). Con la regla de fábrica sí es ingreso: ese IVA ya había sido costo.
+  - En las pólizas va a su cuenta (`cuentaIva`); vacía, se queda con su gasto y la devolución se dice en «lo que no va». Del banco sale siempre el total.
 - **CANCELAR UNA SALIDA POR BÁSCULA REGRESA LO QUE BAJÓ DE LA DEUDA (`cancelarSalida`, `suOtraMitad.js`; 24 dic).** Es la misma entrega. Lo ya cobrado
   es otro hecho (el dinero sí llegó): se dice antes de cancelar y no se toca. Quien no ve las deudas cancela sólo la salida, y Deudas dice «de más».
 - **LO QUE ES EL MISMO HECHO SE CORRIGE Y SE CANCELA EN TODAS SUS PANTALLAS (`src/suOtraMitad.js`; 24 dic).** App.jsx sólo pregunta el motivo: lo

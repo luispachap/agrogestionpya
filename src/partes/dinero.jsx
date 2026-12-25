@@ -136,6 +136,8 @@ export function EstadoDeResultados({ data, r, periodo, session, onIr }) {
       </div>
       {faltan.length > 0 && <Nota ojo>Ojo: en este periodo nadie ha capturado {faltan.join("; ")}. Con ellos la utilidad sería menor.</Nota>}
       {ag && <Nota ojo>El aguinaldo de {ag.cuantas} {ag.cuantas === 1 ? "persona" : "personas"} que trae la hoja del {fechaCorta(ag.fecha)} ({fmt(ag.total)}) todavía no está registrado. {ag.salio > 0 ? `En el flujo ya salieron ${fmt(ag.salio)}. ` : ""}Aquí va lo que la app calcula que se generó; al registrarlo queda lo que de verdad se dio{onIr ? <>. <button className="acc-link" style={{ padding: 0 }} onClick={() => onIr("nomina", { tab: "prestaciones", abrir: "aguinaldo" })}>Registrarlo ›</button></> : ". Se registra en Pagos al personal."}</Nota>}
+      {(r.iva?.n > 0 || r.iva?.regreso > 0) ? <Nota>Aparte van {fmt(r.iva.monto)} de IVA de {r.iva.n} {r.iva.n === 1 ? "factura" : "facturas"}: el rancho lo recupera, así que no es costo. {r.iva.regreso > 0 ? `Ya regresaron ${fmt(r.iva.regreso)}${r.iva.falta > 0 ? ` y faltan ${fmt(r.iva.falta)}` : ""}.` : 'Cuando lo regresen, anótalo en Ingresos como "Devolución de IVA".'}</Nota>
+        : r.ivaEnElCosto > 0 && <Nota>Las facturas de aquí traen {fmt(r.ivaEnElCosto)} de IVA y cuenta como costo. Si el rancho lo recupera, dilo en Importar documentos → Facturas.</Nota>}
       <NotaDeLaBodega data={data} session={session} que="resultado" />
     </div>
   );

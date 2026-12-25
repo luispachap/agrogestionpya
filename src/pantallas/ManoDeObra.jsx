@@ -50,7 +50,7 @@ function ManoDeObra({ data, add, session, onClose }) {
   // Para agrupar: el tiempo de un operador va con su vehículo, no en "fuera de parcelas".
   const todas = [...r.partes.map(p => (p.vehiculoId && !p.parcelaId ? { ...p, parcelaId: `v:${p.vehiculoId}` } : p.bodega && !p.parcelaId ? { ...p, parcelaId: `b:${p.bodega}` } : p)), ...partesCq, ...partesTec];
   const consumosAlm = useMemo(() => costoDeConsumos(data.almacen || estadoDelAlmacen(data.eventos), { desde: rango.desde, hasta: rango.hasta }), [data.almacen, data.eventos, rango.desde, rango.hasta]);
-  const vehiculos = useMemo(() => costoDeVehiculos({ vehiculos: data.maquinaria || [], partes: r.partes, consumos: consumosAlm.consumos, egresos: data.egresos || [], viajes: cq.propios, desde: rango.desde, hasta: rango.hasta }), [data.maquinaria, data.egresos, r.partes, consumosAlm, cq.propios, rango.desde, rango.hasta]);
+  const vehiculos = useMemo(() => costoDeVehiculos({ vehiculos: data.maquinaria || [], partes: r.partes, consumos: consumosAlm.consumos, egresos: data.gastosDeMaquinas || data.egresos || [], viajes: cq.propios, desde: rango.desde, hasta: rango.hasta }), [data.maquinaria, data.gastosDeMaquinas, data.egresos, r.partes, consumosAlm, cq.propios, rango.desde, rango.hasta]);
   const noContado = data.noContado || { cuadrillas: [], totalCuadrillas: 0, planta: 0, totalPlanta: 0 };
   // La otra vista del mismo dinero: a qué parcelas benefició cada vehículo.
   // El reparto se hace MES POR MES (lo de cada mes entre los usos de ese mes) y es el mismo que ven los reportes de costo.

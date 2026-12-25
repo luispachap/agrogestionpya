@@ -6,10 +6,11 @@ import { leerPdf } from "../pdf.js";
 import { Ic } from "../icons.jsx";
 import { fmt } from "../calculos";
 import { leerPapel, aprenderDeLaConfirmacion, CAMPOS_ESPERADOS, EXPLICA_FUENTE } from "../lectorPapeles";
-import { tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables, emparejarConInventario, costoUnitarioDe, costoPromedio, papelesParecidos, avisoDeParecidos, loQueFalta, sigueAplicado, sePuedeRevisarOtraVez, revisionNueva } from "../lectura.js";
+import { tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables, emparejarConInventario, costoUnitarioDe, costosDelPapel, aNumero, costoPromedio, papelesParecidos, avisoDeParecidos, loQueFalta, sigueAplicado, sePuedeRevisarOtraVez, revisionNueva } from "../lectura.js";
 import { lecturaYaHecha, sha256Hex, partirDataUrl } from "../archivos.js";
 import { revisarHorometro } from "../maquinaria.js";
 import { claseDeInsumo } from "../resultado.js";
+import { seRecuperaElIva } from "../ivaDeFacturas.js";
 import { gastoDeMaquina } from "../equipos.js";
 import { enUso } from "../facilidad.js";
 import { today, Foto, normalizarNombre, CAT_EMOJI, CAT_LABEL } from "../piezas.jsx";
@@ -78,11 +79,14 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
   const faltaEntrada = (l) => yaSeAplico(l) && l.aplicado.seccion === "egresos" && !l.alAlmacen && renglonesAplicables(l).sirven.length > 0
     && (() => { const e = egresoDe(l); return !!e && !e.cancelado && ["por_clasificar", "inventario"].includes(claseDeInsumo(e)); })();
   const porEntrar = (data.lecturas || []).filter(faltaEntrada);
-  const filasParaAlmacen = (lec) => renglonesAplicables(lec).sirven.map((r, i) => {
-    const m = emparejarConInventario(r, data.inventario || []);
-    // Sólo se pre-elige cuando NO hay duda. En un empate va vacío y lo decide la persona.
-    return { i, renglon: r, costoUnit: costoUnitarioDe(r), insumoId: m.seguro ? m.insumo.id : "", sugerencia: m, entra: true };
-  });
+  const filasParaAlmacen = (lec) => {
+    const costos = costosDelPapel(lec, seRecuperaElIva(data.eventos));     // lo que se pagó por cada cosa, no lo que dice el renglón
+    return renglonesAplicables(lec).sirven.map((r, i) => {
+      const m = emparejarConInventario(r, data.inventario || []), costoUnit = costos[lec.renglones.indexOf(r)];
+      // Sólo se pre-elige cuando NO hay duda. En un empate va vacío y lo decide la persona.
+      return { i, renglon: r, costoUnit, conLoDemas: costoUnit !== costoUnitarioDe(r), insumoId: m.seguro ? m.insumo.id : "", sugerencia: m, entra: true };
+    });
+  };
   const abrirAlmacenDe = (lec) => {
     const e = egresoDe(lec); if (!e) return;
     setAlAlmacen({ lecturaId: lec.id, egresoId: e.id, fecha: e.fecha, proveedor: e.proveedor, filas: filasParaAlmacen(lec) });
@@ -468,7 +472,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
               <div className="card-title">¿Qué de esto entró al almacén?</div>
               <div className="text-xs text-muted mb-3">
                 El egreso ya quedó. Esto es aparte: dice cuánto entró a la bodega y a qué costo.
-                Nada se carga solo — desmarca lo que no haya entrado.
+                Nada se carga solo — desmarca lo que no haya entrado.{alAlmacen.filas.some(f => f.conLoDemas) ? " El costo es lo que se pagó por cada cosa: lleva su parte del IVA y del descuento del papel." : ""}
               </div>
               {alAlmacen.filas.map((f, idx) => (
                 <div key={idx} className="card" style={{ padding: 10, marginBottom: 8 }}>
@@ -644,7 +648,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
                 <div className="font-bold text-sm">{l.campos?.emisor || l.nombreArchivo || "Papel sin identificar"}</div>
                 <span className={`badge badge-${l.estado === "no se pudo leer" ? "red" : "gold"}`}>{l.estado}</span>
               </div>
-              <div className="text-xs text-muted">{l.fecha} · {l.tipo}{l.campos?.total ? ` · ${fmt(l.campos.total)}` : ""}</div>
+              <div className="text-xs text-muted">{l.fecha} · {l.tipo}{aNumero(l.campos?.total) ? ` · ${fmt(aNumero(l.campos.total))}` : ""}</div>
               {loQueFalta(l).length > 0 && (
                 <div className="text-xs" style={{ color: "var(--red)", marginTop: 3 }}>Falta: {loQueFalta(l).map(etiquetaCampo).join(", ")}</div>
               )}

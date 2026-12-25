@@ -3,7 +3,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fmt, fechaCorta, periodoCorto, sumarDinero } from "../calculos.js";
 import { avisar, preguntar } from "../avisar.js";
-import { today, quienDe } from "../piezas.jsx";
+import { today, quienDe, ReglasDelRancho } from "../piezas.jsx";
+import { seRecuperaElIva } from "../ivaDeFacturas.js";
 import { T_DOC } from "../importacion.js";
 import { aplicarOps, conFicha, EsElMismo } from "./deudas.jsx";
 import { menuDeDestinos, valoresDe, nombreDeDestino, destinoDeGasto, revisarDicho, meterFacturas, dichoDeLoMetido, dichoQueSigue, anotarPagos, facturasMetidas, cambiarDestino, quitarDeLasCuentas, regresarDescartadas, DONDE_YA_CUENTA, NO_CUENTA } from "../facturasDeUnJalon.js";
@@ -139,6 +140,7 @@ export function Facturas({ data, docs, lista, dicho, setDicho, add, upd, anotar,
       <div className="card-title">Facturas</div>
       {listo && <div className="text-sm" role="status" style={{ color: "var(--safe)", marginBottom: 8 }}>{listo}</div>}
       <div className="text-xs text-muted">{lista.n > 0 ? "Di para qué fue lo de cada proveedor y entran todas las suyas, cada una en su fecha y por su total. Lo que no contestes se queda aquí. Si sabes que una se canceló, dilo en su menú: el XML no lo trae." : "No hay facturas por meter. Salen aquí solas al subir su XML en la Bandeja, sueltos o en un ZIP."}</div>
+      {seRecuperaElIva(data.eventos) && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Su IVA no cuenta como costo, porque el rancho lo recupera. El dinero que salió sí es el total.</div>}
       {lista.sinTitulares && lista.n > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>No se sabe cuáles RFC son del rancho (faltan los titulares en Socios): todas se tomaron como gastos.</div>}
       {lista.sinBajar > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{n(lista.sinBajar, "ya se metió", "ya se metieron")} en otro teléfono y aquí falta que {lista.sinBajar === 1 ? "baje su gasto" : "bajen sus gastos"}: no se {lista.sinBajar === 1 ? "ofrece" : "ofrecen"} para no contar{lista.sinBajar === 1 ? "la" : "las"} dos veces.</div>}
       {lista.porReleer.length > 0 && <div style={{ marginTop: 8 }}><div className="text-xs" style={{ color: "var(--gold)" }}>{n(lista.porReleer.length, "archivo se leyó", "archivos se leyeron")} antes de que la app supiera sacarles todo (qué se pagó y cuándo).</div><button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} disabled={ocupado} onClick={() => onReleer(lista.porReleer)}>{ocupado ? "Leyendo…" : lista.porReleer.length === 1 ? "Volver a leerlo" : "Volver a leerlos"}</button></div>}
@@ -171,5 +173,7 @@ export function Facturas({ data, docs, lista, dicho, setDicho, add, upd, anotar,
 
     {lista.descartadas.length > 0 && <div className="card" aria-label="Descartadas"><Plegable titulo={<b>Descartadas: {facturas(lista.descartadas.reduce((t, g) => t + g.n, 0))}</b>} abierto={!!ver.descartadas} onAbrir={() => abre("descartadas")} />
       {ver.descartadas && <><div className="text-xs text-muted">No cuentan. Si alguna sí era del rancho, regrésala.</div>{lista.descartadas.map(g => <div key={g.clave} style={RAYITA}><div className="flex-b text-sm" style={{ alignItems: "flex-start" }}><span style={{ overflowWrap: "anywhere" }}><b>{g.nombre}</b> · {facturas(g.n)}</span><b style={{ flex: "0 0 auto" }}>{fmt(g.monto)}</b></div><div className="text-xs text-muted">{[...new Set(g.facturas.map(f => f.motivo))].slice(0, 3).join(" · ")}</div><button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} aria-label={`Regresar lo de ${g.nombre}`} onClick={() => regresar(g)}>{g.n === 1 ? "Regresarla" : "Regresarlas"}</button></div>)}</>}</div>}
+
+    <ReglasDelRancho data={data} add={add} session={session} claves={["iva_facturas"]} />
   </>;
 }

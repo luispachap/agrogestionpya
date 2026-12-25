@@ -193,6 +193,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - LO QUE SE DEBE Y LO FIADO (`src/deudas.js`): qué dieron no es cómo se paga; lo fiado no sale del flujo dos veces
 - LO QUE ES EL MISMO HECHO SE CORRIGE Y SE CANCELA EN TODAS SUS PANTALLAS (`src/suOtraMitad.js`); un abono dice con qué se pagó
 - LO QUE FALTA COBRAR (`loQueFaltaCobrar`), LAS CIFRAS DEL INICIO (`cifrasDelInicio`) Y LOS MISMOS DÍAS DEL AÑO PASADO (`mismosDias`): una sola cuenta
+- EL IVA DE LAS FACTURAS LO DECIDE EL RANCHO, UNA VEZ (`src/ivaDeFacturas.js`, regla `iva_facturas`): cambia el costo en todas las cuentas; el dinero, no
 - UN SOLO MOTOR POR CICLO: `src/porCiclo.js`
 - `src/bodegaYRancho.js`: lo que la bodega le tomó, le entregó y le debe al rancho
 
@@ -205,6 +206,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - LA PUERTA DEL CONTADOR .
 - Una compra entra al almacén como MOVIMIENTO, nunca escribiendo la existencia
 - La misma compra no sale dos veces del flujo
+- LO QUE ENTRA DE UN PAPEL CUESTA LO QUE SE PAGÓ POR ÉL, con su IVA y su descuento (`costosDelPapel`); un total escrito con coma vale lo que dice
 - Lo aplicado con producto del almacén sale en «Insumos consumidos»
 - Usar lo del almacén no es dinero que sale
 - Una merma o un faltante vale lo del día en que pasó

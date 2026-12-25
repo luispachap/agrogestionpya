@@ -345,7 +345,7 @@ se rompe y el estado no entra. La aritmética atrapa lo que el ojo no.
     gasto: ahí no cuenta) y la de un gasto que alguien canceló.
   - **CUÁNTO CUENTA: el total de la factura**, que es lo que se le paga al proveedor: con su IVA y ya sin lo retenido (eso se le paga al SAT y
     cuenta cuando se le paga). Es lo mismo que al confirmarla una por una y lo que sale en el banco. El gasto guarda aparte `iva`, `ieps` y
-    `retenido`, por si un día se decide otra cosa. Falta que Luis lo confirme.
+    `retenido`. **Si el rancho recupera el IVA, lo dice ahí mismo en su regla** y el costo va sin él; el dinero no cambia (`costos.md`).
   - **No se adivina.** Lo que no se contesta se queda pendiente. «Como la vez pasada» (lo último que se dijo de ese proveedor en un gasto que
     cuenta, por RFC o por nombre) es PROPUESTA, se ve que lo es y vale hasta tocar Meter. Lo que está a nombre de un RFC que no es de los
     titulares va aparte y sin proponer. Lo contestado a medias se guarda en el aparato (`dichoQueSigue`).

@@ -571,6 +571,10 @@ export function proponerAplicacion(lectura) {
       porque: `Para hacer ${plan.nombre} falta: ${faltan.join(", ")}. Complétalo arriba y vuelve a intentar.`,
     };
   }
+  // Lo que se corrige a mano se escribe como en México ("23,200"): quedaba un gasto de $23. Si no se entiende, se dice.
+  if (plan.requiere.includes("total") && !(aNumero(campos.total) > 0)) {
+    return { puede: false, seccion: plan.seccion, faltan: ["total"], porque: `El total ("${campos.total}") no se entiende como cantidad. Escríbelo con números y vuelve a intentar.` };
+  }
   return { puede: true, seccion: plan.seccion, nombre: plan.nombre, borrador: borradorDe(lectura, plan.seccion) };
 }
 
@@ -588,7 +592,9 @@ function borradorDe(lectura, seccion) {
         : c.emisor ? `Compra a ${c.emisor}` : "Compra (del buzón de papeles)",
       proveedor: c.emisor || c.beneficiario || "",
       ...(lectura.tipo === "transferencia" ? { metodo: "transferencia", claveRastreo: c.claveRastreo || null, comprobanteDePago: true } : {}),
-      monto: aPesos(aCentavos(c.total)),
+      monto: aPesos(aCentavos(aNumero(c.total))),
+      // Cuánto de eso fue IVA, si el papel lo dice (src/ivaDeFacturas.js).
+      ...(aNumero(c.iva) > 0 ? { iva: aPesos(aCentavos(aNumero(c.iva))) } : {}),
       categoria: "insumos",
       // La foto ES el comprobante. Va pegada al egreso, no suelta en otro lado.
       ticket: lectura.foto || null,
@@ -682,6 +688,20 @@ export function costoUnitarioDe(renglon) {
   const imp = aNumero(renglon?.importe);
   if (cant === null || imp === null || cant === 0) return null;
   return aPesos(Math.round(aCentavos(imp) / cant));
+}
+
+// LO QUE ENTRA AL ALMACÉN DE UN PAPEL CUESTA LO QUE SE PAGÓ POR ÉL (24 dic). Los renglones de una factura vienen sin IVA y
+// sin el descuento: entrando así, esa parte de la compra no contaba en ningún lado (la compra no es gasto, y lo que sale
+// del almacén salía sin ella). A cada renglón le toca su parte de lo pagado. Si los renglones no suman lo que dice el
+// papel, no se adivina: se quedan como vienen. `recupera`: el rancho pide el IVA en devolución (src/ivaDeFacturas.js).
+// Devuelve el costo por unidad de cada renglón, en su orden; null = ese renglón no dice cuánto costó.
+export function costosDelPapel(lectura, recupera = false) {
+  const l = lectura?.renglones || [], c = lectura?.campos || {}, imp = l.map(r => aNumero(r?.importe));
+  const total = aNumero(c.total) || 0, iva = aNumero(c.iva) || 0, suma = imp.reduce((s, x) => s + aCentavos(x), 0) / 100;
+  const casa = (x) => x > 0 && Math.abs(suma - x) <= Math.max(1, x * 0.005);
+  const sirve = total > 0 && suma > 0 && imp.every(x => x !== null) && [total, aNumero(c.subtotal) || 0, total - iva].some(casa);
+  const parte = sirve ? (total - (recupera && c.uuid ? iva : 0)) / suma : 1;
+  return l.map((r, i) => costoUnitarioDe({ cantidad: r?.cantidad, importe: imp[i] === null ? null : imp[i] * parte }));
 }
 
 // Costo promedio ponderado al entrar mercancía nueva.
