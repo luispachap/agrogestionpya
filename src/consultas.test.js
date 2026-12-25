@@ -693,6 +693,7 @@ test("lo_mismo_dicho_de_otro_modo_se_contesta_igual", () => {
   for (const f of ["¿Cuánto hemos prestado?", "¿A quién le prestamos?", "¿Cuánto hay en préstamos?"]) assert.equal(r(f).texto, "Prestado al personal: $400 a 1 persona (Beltrano $400).", f);
   for (const f of ["¿Cuánto ocupamos para el sábado?", "¿Cuánto se necesita para la raya?", "¿Cuánto necesitamos para la nómina?"]) assert.match(r(f).texto, /Falta por pagar: raya de la semana \$4,000\./, f);
   for (const f of ["¿Cuánta gente vino ayer?", "¿Cuántas personas vinieron ayer?", "¿Cuántos trabajadores vinieron ayer?"]) assert.equal(r(f).consulta, "hoy", f); assert.equal(r("¿Cuánto entró hoy?").consulta, "flujo");
+  assert.equal(entenderPregunta("¿Cuánto trabajó Beltrano ayer?").consulta, null, "es de una persona: no se contesta con lo de todos");
 });
 test("lo_que_costo_un_trabajo_dicho_con_su_verbo_es_de_ese_trabajo", () => {   // «¿Cuánto costó desgranar?» contestaba lo de todo el rancho
   const act = (id, tipo, monto, parcelaId = "p4") => ({ id, fecha: "2026-12-03", parcelaId, tipo, costoMO: monto, costoInsumos: 0, costoMaq: 0, costoTotal: monto }), d = { ...RANCHO, actividades: [...RANCHO.actividades, act("x1", "Desgranar", 110), act("x2", "Siembra", 220), act("x3", "Sacar estacas", 330, "p53"), act("x4", "Sacar semilla", 440)] }, r = (f) => pregunta(f, d, { costoDe: (per) => costoDe(d, per) }).texto;
