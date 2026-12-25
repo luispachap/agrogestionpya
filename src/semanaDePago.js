@@ -63,6 +63,14 @@ export function semanaDePago(data, { desde, hasta, hoy, ahora }) {
   return { desde, hasta, hoy, mo, ausencias, raya, nadie, sinMarcas, de };
 }
 
+// LO DE UNA PERSONA, para ella («Mis días»): la misma cuenta de quien le paga. Hacía la suya aparte, y a quien abonó a su préstamo o tiene retención
+// le seguía diciendo que le faltaba ese dinero (25 dic). Los bonos son los suyos de esa semana y los que se le deben de antes.
+export function miSemana(data, { id, desde, hasta, hoy, ahora }) {
+  const p = (data.trabajadores || []).find(t => t?.id === id), c = p ? semanaDePago(data, { desde, hasta, hoy, ahora }).de({ ...p, _tipo: "planta" }) : null;
+  return { desde, hasta, corresponde: c?.mo || 0, dias: c?.dias || 0, entregado: c?.saldo.entregado || 0, retencion: c?.retencion || 0, abono: c?.yaDescontado || 0, falta: Math.max(0, c?.saldo.pendiente || 0),
+    bonos: p ? (data.bonos || []).filter(b => b.personaId === id && (b.pendiente > 0.004 || (b.hasta >= desde && b.hasta <= hasta))) : [] };
+}
+
 // Lo de las cuadrillas y los temporales de esa semana.
 function lasCuadrillas(data, { desde, hasta, raya }) {
   const eventos = data.eventos || [], S = (l) => sumarDinero(l);

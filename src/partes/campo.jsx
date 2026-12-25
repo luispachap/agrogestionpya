@@ -1,22 +1,21 @@
 // LA CAPTURA DE CAMPO de trabajadores, cuadrillas y externos: su registro, lo que llevan y sus compras. Va en el arranque y no aparte: es lo que más
 // se abre sin señal.
 import { cultivoDeParcela } from "../ciclos.js";
-import { revisarHorometro, compararConsumo } from "../maquinaria.js";
+import { revisarHorometro, ultimaLecturaDe, compararConsumo } from "../maquinaria.js";
 import { unico, fechaDicha, periodoCorto, enPlural } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
-import { fmtN, distKm, fmt, sumarDinero, vivos, fechaCorta, diasConNombre } from "../calculos";
+import { fmtN, distKm, fmt, vivos, fechaCorta, diasConNombre } from "../calculos";
 import { trabajosDe } from "../porPersona.js";
 import { lugarDeActividad } from "../acomodoRaya.js";
 import { diaDeCadaQuien, diasSinDecir } from "../diaDeCadaQuien.js";
 import { coincide, subDeParcela, ultimaDe, enUso } from "../facilidad.js";
 import {
   today, mesActual, getSugerencia, UNIDADES_COSECHA, registrarCosecha, siembraEnFecha, IgualQueLaUltima, BuscarEnLista, Foto, AvisoReentrada,
-  HorasRapidas, quienesChecan, rangoSemanaNomina, nombreDeModalidad
+  HorasRapidas, rangoSemanaNomina, nombreDeModalidad
 } from "../piezas.jsx";
 import { Ic } from "../icons.jsx";
-import { manoDeObra, ajusteVigente } from "../cuadrillas.js";
-import { ausenciasDe, semanaDe, pagosA } from "../pagos.js";
-import { pagadoConLaRaya } from "../dineroMovido.js";
+import { ajusteVigente } from "../cuadrillas.js";
+import { miSemana } from "../semanaDePago.js";
 import { avisar } from "../avisar.js";
 import { yaEstaEnCuadrillas } from "../eventuales.js";
 
@@ -38,11 +37,11 @@ function AvisoHorometro({ data, maquinaId, form }) {
   const previas = (data.actividades || [])
     .filter(a => (a.maquinariaId === maquinaId || a.extras?.maquinaId === maquinaId) && (a.extras?.horometro || a.horometro))
     .sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
-  const ultima = previas[0];
+  const ultima = ultimaLecturaDe(maq, data.actividades, { hasta: form?.fecha || undefined });   // también la de la foto del tablero
 
   const rev = revisarHorometro({
     lectura,
-    lecturaAnterior: ultima ? (ultima.extras?.horometro ?? ultima.horometro) : null,
+    lecturaAnterior: ultima ? ultima.lectura : null,
     fecha: form?.fecha, fechaAnterior: ultima?.fecha,
     horasTrabajadas: horasLabor,
   });
@@ -497,22 +496,9 @@ export function TrabHistorial({ data, add, upd, session, onLogout }) {
     return b.fecha.localeCompare(a.fecha);
   });
   const pendientes = misTareas.filter(t => t.estado === "pendiente");
-  // Resumen de días y raya
-  const yo = data.trabajadores.find(t => t.id === session.id);
-  // LO MISMO QUE VE QUIEN PAGA. Antes aquí salía «pase de lista × sueldo», de toda la vida y sin restar lo ya pagado:
-  // el trabajador veía $0 con dos actividades registradas, o un acumulado que nadie le debía. Ahora es la cuenta de
-  // Pagos al personal, de esta semana: lo que corresponde, lo entregado y lo que falta.
-  const semMia = (() => {
-    const { ini, fin } = rangoSemanaNomina(0);
-    if (!yo) return { ini, fin, corresponde: 0, trabajados: 0, entregado: 0, pendiente: 0 };
-    const mo = manoDeObra(data.eventos || [], quienesChecan(data), { desde: ini, hasta: fin, hoy: today(), ahora: new Date().toISOString() });
-    const sem = semanaDe({ trabajador: yo, desde: ini, hasta: fin, hoy: today(), devengado: mo.devengado, actividades: data.actividadesContables || data.actividades || [], ausencias: ausenciasDe(data.eventos || [], { desde: ini, hasta: fin }), asistencia: data.asistencia || [], modo: "checador" });
-    // Lo de la app y lo que ya venía pagado en la raya de Excel (con lo que abonó a su préstamo, que ya no se le debe).
-    const enRaya = pagadoConLaRaya(data, { desde: ini, hasta: fin }).por.get(yo.id), entregado = sumarDinero(pagosA(data.eventos || [], { tipo: "trabajador", id: yo.id, nombre: yo.nombre }, { desde: ini, hasta: fin }).concat(enRaya?.pagos || []).map(x => x.datos.monto || 0));
-    const corresponde = sumarDinero(sem.corresponde, enRaya?.toco || 0);
-    return { ini, fin, corresponde, trabajados: sem.trabajados + new Set((enRaya?.trabajos || []).map(x => x.fecha)).size, entregado, pendiente: sumarDinero(corresponde, -entregado, -(enRaya?.abono || 0)) };
-  })();
-  const bonosMios = (data.bonificaciones || []).filter(b => b.trabajadorId === session.id).reduce((s, b) => s + (b.monto || 0), 0);
+  // LO MISMO QUE VE QUIEN PAGA (`miSemana`, semanaDePago.js): lo que le corresponde, lo que se le entregó, lo que abonó y lo que falta.
+  const semMia = useMemo(() => { const { ini, fin } = rangoSemanaNomina(0); return miSemana(data, { id: session.id, desde: ini, hasta: fin, hoy: today(), ahora: new Date().toISOString() }); }, [data, session.id]);
+  const bonosDeAntes = (data.bonificaciones || []).filter(b => b.trabajadorId === session.id).reduce((s, b) => s + (b.monto || 0), 0);   // los de la pantalla vieja, que no dicen de cuándo son
   const prestamosMios = vivos(data.prestamos).filter(p => p.trabajadorId === session.id && p.estado === "activo")
     .reduce((s, p) => s + ((p.monto || 0) - (p.abonado || 0)), 0);
   return (
@@ -523,11 +509,14 @@ export function TrabHistorial({ data, add, upd, session, onLogout }) {
         <div className="card" style={{ background: "rgba(228,178,63,.08)", border: "1px solid rgba(228,178,63,.25)" }}>
           <div className="stat-label">Esta semana me corresponde</div>
           <div style={{ fontSize: 32, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--accent)" }}>{fmt(semMia.corresponde)}</div>
-          <div className="text-sm text-muted mt-1">{semMia.trabajados}{enPlural(" día(s) trabajado(s) · ", semMia.trabajados)}{periodoCorto(semMia.ini, semMia.fin)}</div>
+          <div className="text-sm text-muted mt-1">{semMia.dias}{enPlural(" día(s) trabajado(s) · ", semMia.dias)}{periodoCorto(semMia.desde, semMia.hasta)}</div>
           <div className="flex-b text-sm mt-2" style={{ paddingTop: 8, borderTop: "1px solid var(--border)" }}><span className="text-muted">Ya me entregaron</span><span className="font-bold">{fmt(semMia.entregado)}</span></div>
-          <div className="flex-b text-sm" style={{ marginTop: 4 }}><span className="text-muted">Falta por entregar</span><span className="font-bold">{fmt(Math.max(0, semMia.pendiente))}</span></div>
+          {semMia.abono > 0 && <div className="flex-b text-sm" style={{ marginTop: 4 }}><span className="text-muted">Abono a mi préstamo</span><span className="font-bold">{fmt(semMia.abono)}</span></div>}
+          {semMia.retencion > 0 && <div className="flex-b text-sm" style={{ marginTop: 4 }}><span className="text-muted">Me retuvieron</span><span className="font-bold">{fmt(semMia.retencion)}</span></div>}
+          <div className="flex-b text-sm" style={{ marginTop: 4 }}><span className="text-muted">Falta por entregar</span><span className="font-bold">{fmt(semMia.falta)}</span></div>
           <div className="text-xs text-muted" style={{ marginTop: 6 }}>Sale de lo registrado (checador, actividades y permisos pagados). Es la misma cuenta que ve quien paga; si algo no cuadra, díselo a tu encargado.</div>
-          {bonosMios > 0 && <div className="flex-b text-sm mt-2" style={{ paddingTop: 8, borderTop: "1px solid var(--border)" }}><span className="text-muted">Bonos ganados</span><span className="font-bold" style={{ color: "var(--safe)" }}>+{fmt(bonosMios)}</span></div>}
+          {semMia.bonos.map(b => <div key={b.id} className="flex-b text-sm mt-2" style={{ paddingTop: 8, borderTop: "1px solid var(--border)" }}><span className="text-muted">Bono: {b.motivo}</span><span className="font-bold" style={{ color: "var(--safe)" }}>+{fmt(b.monto)}{b.pendiente > 0.004 ? (b.pagado > 0 ? ` · faltan ${fmt(b.pendiente)}` : " · por pagar") : " · pagado"}</span></div>)}
+          {bonosDeAntes > 0 && <div className="flex-b text-sm mt-2" style={{ paddingTop: 8, borderTop: "1px solid var(--border)" }}><span className="text-muted">Bonos anotados antes</span><span className="font-bold" style={{ color: "var(--safe)" }}>+{fmt(bonosDeAntes)}</span></div>}
           {prestamosMios > 0 && <div className="flex-b text-sm" style={{ marginTop: 4 }}><span className="text-muted">Préstamos por pagar</span><span className="font-bold" style={{ color: "var(--red)" }}>−{fmt(prestamosMios)}</span></div>}
         </div>
         {misTareas.length > 0 && (
@@ -878,7 +867,9 @@ export function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout
 
 /* ════════════ CUADRILLA — HISTORIAL ════════════ */
 export function CuadHistorial({ data, upd, session, onLogout }) {
-  const acts = data.actividades.filter(a => a.registradoPor?.id === session.id && a.registradoPor?.tipo === "cuadrilla").sort((a, b) => b.fecha.localeCompare(a.fecha));
+  // Lo que hizo la cuadrilla, lo haya capturado ella o su encargado: al querer registrar un día decía «ya lo registró el encargado» y aquí «aún no hay
+  // jornadas registradas» (25 dic).
+  const acts = useMemo(() => trabajosDe(session.id, { actividades: data.actividadesContables || data.actividades, eventos: data.eventos }), [session.id, data.actividadesContables, data.actividades, data.eventos]);
   const misTareas = (data.tareas || []).filter(t => t.asignadoA === session.id).sort((a, b) => {
     if (a.estado !== b.estado) return a.estado === "pendiente" ? -1 : 1;
     return b.fecha.localeCompare(a.fecha);
@@ -913,17 +904,17 @@ export function CuadHistorial({ data, upd, session, onLogout }) {
             })}
           </div>
         )}
-        <div className="stat-row"><div className="stat-card wide"><div className="stat-label">Jornadas registradas</div><div className="stat-val">{acts.length}</div></div></div>
-        {acts.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Aún no hay jornadas registradas</div>}
+        <div className="stat-row"><div className="stat-card wide"><div className="stat-label">Trabajos registrados</div><div className="stat-val">{acts.length}</div></div></div>
+        {acts.length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Aún no hay trabajos registrados</div>}
         {acts.map(a => {
           const p = data.parcelas.find(x => x.id === a.parcelaId);
-          const mod = a.modalidadPago === "jornal" ? `${a.cuadrilla_personas} personas` : a.modalidadPago === "caja" ? `${a.cuadrilla_unidades} cajas` : "Por tarea";
+          const mod = [a.cuadrilla_personas > 0 ? enPlural(`${a.cuadrilla_personas} persona(s)`) : "", a.modalidadPago === "caja" ? enPlural(`${fmtN(a.cuadrilla_unidades)} caja(s)`) : nombreDeModalidad(a.modalidadPago)].filter(Boolean).join(" · ");
           return (
             <div key={a.id} className="list-item">
               <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "👥"} /></div>
               <div className="li-body">
                 <div className="li-title">{a.tipo}</div>
-                <div className="li-sub">{p?.nombre} · {fechaDicha(a.fecha)} · {mod}</div>
+                <div className="li-sub">{[lugarDeActividad(a, () => p?.nombre), fechaDicha(a.fecha), mod].filter(Boolean).join(" · ")}</div>
               </div>
               <div className="li-right"><span className="badge badge-green">✓ Registrado</span></div>
             </div>

@@ -8,7 +8,7 @@ import { fmt, diaCorto, fechaDicha, enPlural } from "../calculos";
 import { leerPapel, aprenderDeLaConfirmacion, CAMPOS_ESPERADOS, EXPLICA_FUENTE } from "../lectorPapeles";
 import { tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables, emparejarConInventario, costoUnitarioDe, costosDelPapel, aNumero, costoPromedio, papelesParecidos, avisoDeParecidos, loQueFalta, sigueAplicado, sePuedeRevisarOtraVez, revisionNueva } from "../lectura.js";
 import { lecturaYaHecha, sha256Hex, partirDataUrl } from "../archivos.js";
-import { revisarHorometro } from "../maquinaria.js";
+import { revisarHorometro, ultimaLecturaDe } from "../maquinaria.js";
 import { claseDeInsumo } from "../resultado.js";
 import { seRecuperaElIva } from "../ivaDeFacturas.js";
 import { gastoDeMaquina } from "../equipos.js";
@@ -311,7 +311,8 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
       const i = parseInt(cual, 10) - 1;
       if (!(i >= 0 && i < maqs.length)) return;
       const maq = maqs[i];
-      const rev = revisarHorometro({ lectura: b.lectura, lecturaAnterior: maq.horometro, fecha: b.fecha || today(), fechaAnterior: maq.horometroFecha });
+      const antes = ultimaLecturaDe(maq, data.actividades, { hasta: b.fecha || today() });   // también la que tecleó quien la maneja
+      const rev = revisarHorometro({ lectura: b.lectura, lecturaAnterior: antes?.lectura, fecha: b.fecha || today(), fechaAnterior: antes?.fecha });
       // Se AVISA si algo no cuadra, pero no se bloquea ni se corrige: la
       // lectura se guarda marcada. El patrón de quién captura mal también
       // es información.

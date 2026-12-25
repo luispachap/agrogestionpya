@@ -3600,6 +3600,33 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Cada frase dice la forma que va con su número. Una prueba cuida que no vuelva a escribirse ninguna así."
+  },
+  {
+   "n": 307,
+   "modulo": "Mis días",
+   "que": "«Mis días» hacía su propia cuenta de la semana: a quien abonó a su préstamo o tiene retención le seguía diciendo «Falta por entregar» ese dinero, y ni ahí ni en Equipo salían los bonos de Pagos al personal",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es la misma cuenta de quien paga, con su abono, su retención y sus bonos."
+  },
+  {
+   "n": 308,
+   "modulo": "Cuadrillas",
+   "que": "Una cuadrilla que entra con su PIN veía «Aún no hay jornadas registradas» aunque su encargado le hubiera registrado la semana, y al querer registrar ese día la app le decía que ya estaba",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Ve todos sus trabajos, los haya capturado ella o su encargado."
+  },
+  {
+   "n": 309,
+   "modulo": "Maquinaria y vehículos",
+   "que": "La lectura del horómetro entra por el registro de quien maneja y por la foto del tablero, y cada puerta la comparaba sólo contra las suyas; la de la foto no se veía en ninguna pantalla",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La última lectura es una y se ve en la ficha de la máquina."
   }
  ],
  "no_se_pudo": [

@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (306: 306 corregidos, 24 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (309: 309 corregidos, 27 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -415,6 +415,9 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 304 | Reportes | El detalle de un ciclo sin ventas registradas decía que había perdido todo lo que costó, y el mapa y «Para decidir» que no se sabe | P2 | Corregido **sin publicar**: Dice que todavía no se sabe, y cuánto de lo que tomó la bodega no dice de qué cultivo fue. |
 | 305 | Mensajes | El asistente no entendía «¿Cuánto falta de pagar?» ni «¿Qué se hizo la semana pasada?», teniendo las dos cuentas en la app | P3 | Corregido **sin publicar**: Contesta lo que falta de la semana y lo que se quedó sin pagar de las anteriores, y el trabajo de varios días junto por lugar. |
 | 306 | Todas las pantallas | Trescientas frases escritas con paréntesis («1 insumo(s) no se han contado», «3342 movimiento(s)»): así no habla nadie, y con uno el verbo no concordaba | P3 | Corregido **sin publicar**: Cada frase dice la forma que va con su número. Una prueba cuida que no vuelva a escribirse ninguna así. |
+| 307 | Mis días | «Mis días» hacía su propia cuenta de la semana: a quien abonó a su préstamo o tiene retención le seguía diciendo «Falta por entregar» ese dinero, y ni ahí ni en Equipo salían los bonos de Pagos al personal | P2 | Corregido **sin publicar**: Es la misma cuenta de quien paga, con su abono, su retención y sus bonos. |
+| 308 | Cuadrillas | Una cuadrilla que entra con su PIN veía «Aún no hay jornadas registradas» aunque su encargado le hubiera registrado la semana, y al querer registrar ese día la app le decía que ya estaba | P3 | Corregido **sin publicar**: Ve todos sus trabajos, los haya capturado ella o su encargado. |
+| 309 | Maquinaria y vehículos | La lectura del horómetro entra por el registro de quien maneja y por la foto del tablero, y cada puerta la comparaba sólo contra las suyas; la de la foto no se veía en ninguna pantalla | P3 | Corregido **sin publicar**: La última lectura es una y se ve en la ficha de la máquina. |
 
 ## Lo que no se pudo ejecutar y por qué
 

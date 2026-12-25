@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  revisarHorometro, consumoPorHora, promedioConsumo, compararConsumo,
+  revisarHorometro, ultimaLecturaDe, consumoPorHora, promedioConsumo, compararConsumo,
   cuadrarTanque, serviciosPendientes, costoPorHora,
 } from "./maquinaria.js";
 
@@ -203,4 +203,14 @@ test("un_costo_al_que_le_falta_el_diesel_no_se_disfraza_de_completo", () => {
 test("sin_horas_no_hay_costo_por_hora", () => {
   const r = costoPorHora({ horas: 0, litros: 100, precioLitro: 24, gastosMantenimiento: 0 });
   assert.equal(r.porHora, null);
+});
+
+// 25 dic: la lectura entra por dos lados (la teclea quien maneja la máquina, o sale de la foto del tablero en Papeles) y cada uno comparaba sólo
+// contra las suyas; la de la foto, además, no se veía en ninguna pantalla.
+test("la_ultima_lectura_de_una_maquina_es_una_venga_de_un_trabajo_o_de_la_foto_del_tablero", () => {
+  const trabajo = (fecha, horometro, mas = {}) => ({ id: fecha, fecha, maquinariaId: "m1", extras: { horometro }, ...mas }), acts = [trabajo("2026-12-01", "1200"), trabajo("2026-12-05", "1240"), trabajo("2026-12-06", "9999", { maquinariaId: "m2" }), trabajo("2026-12-07", "5000", { estado: "rechazado" })];
+  const u = (m, hasta) => { const x = ultimaLecturaDe({ id: "m1", ...m }, acts, { hasta }); return x && [x.lectura, x.fecha]; };
+  assert.deepEqual(u({}), [1240, "2026-12-05"]); assert.deepEqual(u({ horometro: 1255, horometroFecha: "2026-12-08" }), [1255, "2026-12-08"], "la de la foto es más nueva");
+  assert.deepEqual(u({ horometro: 1190, horometroFecha: "2026-11-30" }), [1240, "2026-12-05"]); assert.deepEqual(u({ horometro: 1255, horometroFecha: "2026-12-08" }, "2026-12-04"), [1200, "2026-12-01"], "la de antes de ese día");
+  assert.equal(ultimaLecturaDe({ id: "m9" }, acts), null); assert.equal(ultimaLecturaDe(null, acts), null);
 });

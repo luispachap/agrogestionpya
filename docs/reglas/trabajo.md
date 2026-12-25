@@ -27,6 +27,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   ponerlo aquí lo duplica o lo inventa) o sin transporte. La pantalla vieja
   donde la cuadrilla entra con PIN sigue existiendo; no usar las dos para el
   mismo día.
+  **Lo que ve la cuadrilla al entrar es lo suyo venga de donde venga** (25 dic: `trabajosDe`, `CuadHistorial`): lo que ella capturó y lo que le registró
+  el encargado. Al querer registrar un día decía «ya lo registró el encargado» y su historial decía que no había nada.
 - **UNA SOLA FUENTE por día** (`unaSolaFuente`, `unaSolaManoDeObra`, en
   `normalizeData`): si un día de una cuadrilla tiene `cuadrilla_dia`, o un
   trabajador tiene mano de obra del checador, lo tecleado antes para ese mismo

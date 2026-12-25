@@ -5,7 +5,8 @@ import { normalizeData } from "./normalizar.js";
 import { nuevoEvento } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
 import { registrarAusencia } from "./pagos.js";
-import { semanaDePago, loQueFaltaDeLaSemana, loDemasPorEntregar, semanasSinPagar } from "./semanaDePago.js";
+import { semanaDePago, loQueFaltaDeLaSemana, loDemasPorEntregar, semanasSinPagar, miSemana } from "./semanaDePago.js";
+import { otorgarBono } from "./bonos.js";
 import { loQueHayQuePagar } from "./vigilancia.js";
 import { registrarCuadrilla } from "./eventuales.js";
 
@@ -129,4 +130,18 @@ test("lo_que_quedo_sin_pagar_de_una_semana_anterior_no_se_olvida_al_llegar_el_lu
   assert.deepEqual(quedo(armar({ eventos: [cq] })), [["2026-11-16", "2026-11-22", 0, 0, 700]]);
   // Y se cuenta para saber si alcanza, con su semana.
   assert.deepEqual(loDemasPorEntregar(armar({ actividades }), "2026-11-23").map(x => [x.de, x.concepto, x.monto]), [["semanas", "Semana del 16 al 22 nov 2026, sin pagar", 5000]]); assert.deepEqual(loDemasPorEntregar(armar({ actividades }), "2026-11-20"), []);
+});
+
+// 25 dic: «Mis días» hacía su propia cuenta de la semana. A quien abonó a su préstamo (o tiene retención) le seguía diciendo «Falta por entregar $500»
+// ya pagado, y de los bonos sólo leía los de la pantalla vieja.
+test("quien_trabaja_ve_la_misma_cuenta_de_su_semana_que_quien_le_paga", () => {
+  const hoy = "2026-11-21", cuando = { ...SEM, hoy, ahora: `${hoy}T23:00:00Z` }, actividades = trabajo("t1", DIAS), ve = (d, id = "t1") => miSemana(d, { ...cuando, id });
+  const abono = ev("abono_prestamo", hoy, { prestamoId: "s", trabajadorId: "t1", monto: 500, semana: SEM }), prestamos = [{ id: "s", trabajadorId: "t1", monto: 900, estado: "activo", fecha: "2026-11-01" }];
+  const pagado = armar({ actividades, prestamos, eventos: [abono, pago("t1", 2500)] }), m = ve(pagado); assert.deepEqual([m.corresponde, m.dias, m.entregado, m.abono, m.retencion, m.falta], [3000, 6, 2500, 500, 0, 0], "decía que le faltaban $500");
+  assert.equal(m.falta, Math.max(0, semanaDePago(pagado, cuando).de({ ...GENTE[0], _tipo: "planta" }).saldo.pendiente));
+  const conRetencion = ve(armar({ trabajadores: [{ ...GENTE[0], retencion_pct: 10 }], actividades, eventos: [pago("t1", 1000)] })); assert.deepEqual([conRetencion.retencion, conRetencion.falta], [300, 1700]);
+  // Su bono, el de Pagos al personal; el de otro no lo ve.
+  const bono = (id, monto) => otorgarBono({ permitido: true, eventos: [], persona: { id, nombre: id }, clase: "productividad", motivo: "Meta de la semana", monto, desde: SEM.desde, hasta: hoy, autorizo: "Rodolfo", tratamiento: "general", integra: "no", quien: ADM, cuando: `${hoy}T18:00:00Z`, fecha: hoy, azar: (++k) / 1e6 }).evento;
+  const conBono = armar({ actividades, eventos: [bono("t1", 500), bono("t2", 800)] }); assert.deepEqual(ve(conBono).bonos.map(b => [b.motivo, b.monto, b.pendiente]), [["Meta de la semana", 500, 500]]);
+  assert.deepEqual([ve(conBono, "nadie").falta, ve(conBono, "nadie").bonos.length], [0, 0]);
 });

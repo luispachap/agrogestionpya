@@ -29,6 +29,13 @@ function num(v) {
   return isFinite(n) ? n : null;
 }
 
+// LA ÚLTIMA LECTURA DE UNA MÁQUINA, venga de un trabajo (la teclea quien la maneja) o de la foto del tablero (Papeles). `hasta`: la que había ese día.
+export function ultimaLecturaDe(maquina, actividades = [], { hasta = "9999" } = {}) {
+  if (!maquina?.id) return null;
+  const l = (actividades || []).filter(a => a && !a.cancelado && a.estado !== "rechazado" && (a.maquinariaId === maquina.id || a.extras?.maquinaId === maquina.id)).map(a => ({ lectura: num(a.extras?.horometro ?? a.horometro), fecha: a.fecha || "" }));
+  return [...l, { lectura: num(maquina.horometro), fecha: maquina.horometroFecha || "" }].filter(x => x.lectura > 0 && x.fecha <= hasta).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.lectura - a.lectura)[0] || null;
+}
+
 /* ════════════ EL HORÓMETRO NO VA PARA ATRÁS ════════════ */
 
 // La cuenta de litros por hora sólo sirve si las horas son ciertas.

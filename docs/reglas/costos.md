@@ -314,6 +314,8 @@ tecleaba y ahí moría. `src/maquinaria.js` los junta, y `<AvisoHorometro>` lo e
 debajo del campo, en la misma pantalla del tractorista.
 
 Reglas que no se rompen ahí:
+- **La última lectura de una máquina es una** (`ultimaLecturaDe`, 25 dic): la que tecleó quien la maneja o la de la foto del tablero (Papeles). Cada puerta
+  comparaba sólo contra las suyas. Se ve en su ficha de Maquinaria, con la nota si quedó por revisar.
 - **No acusa.** Dice "el tractor 3 en barbecho viene en 14.2 L/h; su promedio de
   las últimas 9 labores de barbecho es 10.8" y se calla. Nunca la palabra robo.
 - **No bloquea.** La labor se guarda aunque el horómetro no cuadre. Si la app

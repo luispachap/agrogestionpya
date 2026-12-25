@@ -3,10 +3,11 @@
 import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, unico, revisarMaquina, sumarDias, diaConNombre, fechaDicha, periodoCorto } from "../calculos.js";
+import { fmt, fmtN, unico, revisarMaquina, sumarDias, diaConNombre, fechaDicha, periodoCorto } from "../calculos.js";
 import { today, quienDe, BotonPdf, ReglasDelRancho, YMas } from "../piezas.jsx";
 import { aplicarOps, opsDelGasto, OpcionFiado, SiEsFiado } from "../partes/deudas.jsx";
 import { cancelarEvento } from "../eventos.js";
+import { ultimaLecturaDe } from "../maquinaria.js";
 import { ajusteVigente } from "../cuadrillas.js";
 import { enUso, dejarDeUsar, volverAUsar } from "../facilidad.js";
 import { TIPOS_DE_MAQUINA, EMOJI_DE_MAQUINA, NOMBRE_DE_CLASE, cuentasDeMaquinas, totalesDeMaquinas, reparacionesDeRaya, ligarDeRaya, tipoDeNombre, descomponer, repararMaquina, hojaDeMaquinas } from "../equipos.js";
@@ -146,6 +147,7 @@ function Maquinas({ data, add, upd, del, session, onNav, abrirEn = null }) {
                 {veDinero && <div style={{ textAlign: "right" }}><div className="font-bold">{fmt(c.reparacion)}</div><div className="text-xs text-muted">en reparación</div></div>}</div>
               {estado(c)}
               <div className="text-sm" style={{ marginTop: 6 }}>{c.veces ? `Reparada ${n(c.veces, "vez", "veces")}` : "Sin reparaciones"} · {c.diasParada ? `${n(c.diasParada, "día", "días")} parada` : c.descomposturas.length ? "no ha estado parada" : "sin descomposturas anotadas"} · {c.diasTrabajo ? `${n(c.diasTrabajo, "día", "días")} de trabajo` : "sin días de trabajo registrados"}</div>
+              {(() => { const u = ultimaLecturaDe(c.maquina, data.actividades); return u && <div className="text-xs text-muted">Horómetro: {fmtN(u.lectura)} h{u.fecha ? `, el ${fechaDicha(u.fecha)}` : ""}{c.maquina.horometroMarcado && u.lectura === Number(c.maquina.horometro) ? ` · por revisar: ${c.maquina.horometroNota}` : ""}</div>; })()}
               {veDinero && c.senales.length > 0 && <div role="note" style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--gold)" }}><div className="text-sm font-bold" style={{ color: "var(--gold)" }}>Conviene revisar si se cambia</div>{c.senales.map((t, i) => <div key={i} className="text-sm">{t}</div>)}</div>}
               {botones(c)}
               {abierta === c.id && <div style={{ marginTop: 12, borderTop: "1px solid var(--border)", paddingTop: 10 }}>

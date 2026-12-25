@@ -248,6 +248,8 @@ asistente le restaban lo pagado al sueldo completo de todos, y ya con todos paga
   está pintado sin entrada ni salida). De quien no tiene nada un día en que los demás sí, se cuenta su sueldo mientras no se le haya pagado a la mayoría;
   después no. Una falta sin pago ya registrada no se pide. Con todos pagados, si algo falta se dice por qué («por registrar: sábado 26»); cerrado el cálculo
   de la semana, sólo lo que quedó pendiente.
+- **«Mis días» también (`miSemana`).** Quien trabaja ve la misma cuenta que quien le paga: lo que le corresponde, lo entregado, lo que abonó, su retención, lo
+  que falta y sus bonos de Pagos al personal. Hacía la suya, y a quien abonó a su préstamo le seguía diciendo que le faltaba ese dinero.
 - **¿Alcanza?, el inicio de Finanzas y el asistente leen la misma lista** (`loDeEstaSemana`): la raya, las cuadrillas (lo registrado, aparte), lo demás que
   ya se le debe a alguien (`loDemasPorEntregar`: préstamos autorizados, bonos, primas, finiquitos, sueldo de los socios), el aguinaldo dicho y sin pagar,
   y las deudas que se vencen. Lo nuevo que se le quede a deber a una persona se agrega ahí.

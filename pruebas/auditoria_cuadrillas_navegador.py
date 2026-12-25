@@ -154,6 +154,15 @@ with sync_playwright() as p:
     caso("nadie tecleó actividades: las que hay salen del checador, el destajo y las cuadrillas", len(datos(A)["actividades"]) == 0, len(datos(A)["actividades"]))
     ir(A, "cuadrillas-dia"); ta = plano(A.locator("body").inner_text())
     caso("en el teléfono del administrador se ven los tres registros del encargado (uno cancelado, con su motivo)", ta.count("CUADRILLA INVENTADA") >= 2 and "ERA DE OTRO DIA" in ta, ta[:600])
+
+    # ══ 4. La cuadrilla entra con su PIN en el teléfono del encargado: ve lo que él le registró ══
+    ir(B, "home"); B.get_by_role("button", name="Salir").first.click()
+    for _ in range(20):
+        B.wait_for_timeout(400)
+        if B.locator(".login-bg").count(): break
+    B.locator(".login-sheet input").first.fill("6601"); B.get_by_role("button", name="Entrar").click(); B.wait_for_timeout(1500)
+    ir(B, "mis"); tc = plano(B.locator("body").inner_text()); foto(B, "03-lo-de-la-cuadrilla")
+    caso("la cuadrilla ve los dos trabajos que le registró su encargado, sin el cancelado (decía que aún no había ninguno)", "TRABAJOS REGISTRADOS | 2" in tc.upper() and "PARCELA UNO · 19 nov 2026" in tc and "PARCELA DOS · 19 nov 2026 · 5 personas · monto fijo" in tc and "Aún no hay" not in tc, tc[:600])
     caso("ninguna pantalla tronó", not errs, errs[:3])
     caso("la nube no rechazó ningún registro por identificador ocupado", not nube.ocupados, nube.ocupados[:3])
     b.close()

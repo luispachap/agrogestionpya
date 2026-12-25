@@ -86,7 +86,7 @@ function AdminEquipo({ data, add, upd, del, onBack, onNav, session = { role: "ad
         </div>}
         {tab === "planta" && data.trabajadores.filter(t => t.activo !== false).filter(t => !busqP.trim() || (t.nombreCompleto || "").toLowerCase().includes(busqP.trim().toLowerCase()) || (t.nombre || "").toLowerCase().includes(busqP.trim().toLowerCase()) || (t.rol || "").toLowerCase().includes(busqP.trim().toLowerCase())).map(t => {
           const suyo = trabajo.get(t.id) || { dias: 0, monto: 0 };
-          const bons = data.bonificaciones.filter(b => b.trabajadorId === t.id).reduce((s, b) => s + b.monto, 0);
+          const bons = sumarDinero(data.bonificaciones.filter(b => b.trabajadorId === t.id).map(b => b.monto), (data.bonos || []).filter(b => b.personaId === t.id && b.hasta.startsWith(String(anio))).map(b => b.monto));   // los de la pantalla vieja y los de Pagos al personal
           const prestamoSaldo = vivos(data.prestamos).filter(p => p.trabajadorId === t.id && p.estado === "activo").reduce((s, p) => s + Math.max(0, (p.monto || 0) - (p.abonado || 0)), 0);
           const ci = { tractorista: "🚜", dronero: "🚁", jornalero: "👷", maquinista: "⚙️", supervisor: "🎯", especialista: "🔬" };
           return (
@@ -96,7 +96,7 @@ function AdminEquipo({ data, add, upd, del, onBack, onNav, session = { role: "ad
                 <div className="li-title">{t.nombre}{t.cabo ? <span style={{ color: "var(--accent)", fontSize: 11, marginLeft: 6 }}>· CABO</span> : null}</div>
                 {(t.nombreCompleto || t.correo) && <div className="li-sub">{[t.nombreCompleto, t.correo].filter(Boolean).join(" · ")}</div>}
                 <div className="li-sub">{nombreDeCategoria(t.categoria)}{t.codigoNomina ? ` · ${t.codigoNomina}` : ""} · {Number(t.sueldo_semana) > 0 ? `${fmt(t.sueldo_semana)}/semana · ` : ""}{Number(t.sueldo_dia) > 0 ? `${fmt(t.sueldo_dia)}/día` : "falta su sueldo"} · {String(t.pin ?? "").trim() ? `PIN ${t.pin}` : "sin PIN"}</div>
-                <div className="li-sub">{suyo.dias ? `${suyo.dias} ${suyo.dias === 1 ? "día registrado" : "días registrados"} ${periodoCorto(suyo.primero, suyo.ultimo)}` : `sin días registrados en ${anio}`}{bons > 0 ? ` · bonos anotados ${fmt(bons)}` : ""}{prestamoSaldo > 0 ? <span style={{ color: "var(--gold)" }}> · 💸 Debe {fmt(prestamoSaldo)}</span> : null}</div>
+                <div className="li-sub">{suyo.dias ? `${suyo.dias} ${suyo.dias === 1 ? "día registrado" : "días registrados"} ${periodoCorto(suyo.primero, suyo.ultimo)}` : `sin días registrados en ${anio}`}{bons > 0 ? ` · bonos ${fmt(bons)}` : ""}{prestamoSaldo > 0 ? <span style={{ color: "var(--gold)" }}> · 💸 Debe {fmt(prestamoSaldo)}</span> : null}</div>
               </div>
               <div className="li-right" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
                 <div className="li-val" title={`Lo que ganó en ${anio}`}>{fmt(suyo.monto)}</div>
