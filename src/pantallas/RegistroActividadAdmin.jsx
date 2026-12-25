@@ -7,6 +7,7 @@ import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos";
 import { coincide, subDeParcela, ultimaDe, enUso } from "../facilidad.js";
 import { today, mesActual, getSugerencia, UNIDADES_COSECHA, registrarCosecha, rangoSiembra, siembraEnFecha, IgualQueLaUltima, HorasRapidas, BuscarEnLista, AvisoReentrada, Foto, nombreDeCategoria, CUADRILLAS_SOLO_EN_SU_PANTALLA, AVISO_CUADRILLAS } from "../piezas.jsx";
+import { sembradoEl } from "../siembras.js";
 
 // TODAS las siembras de una parcela cuyo rango cubre una fecha (pueden ser varias
 // si hay variedades o cultivos traslapados). Base de la Capa 3.
@@ -26,7 +27,7 @@ function etapaEnFecha(data, si, fecha) {
   if (!si || !fecha) return null;
   const cultivo = (data.cultivos || []).find(c => c.id === si.cultivoId);
   if (!cultivo || !Array.isArray(cultivo.fenologia) || cultivo.fenologia.length === 0) return null;
-  const inicio = new Date(si.fechaSiembra + "T00:00:00");
+  const inicio = new Date((sembradoEl(si) || si.fechaSiembra) + "T00:00:00");
   const dias = Math.floor((new Date(fecha + "T00:00:00") - inicio) / 86400000);
   if (dias < 0) return null;
   const etapa = cultivo.fenologia.find(e => dias >= e.diaInicio && dias < e.diaFin);

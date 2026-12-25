@@ -51,3 +51,11 @@ test("sin_frecuencia_de_riego_no_se_inventa_una", () => {
   assert.equal(r.propuestas.filter(x => x.tipo === "riego").length, 0);
   assert.ok(r.noSeSabe.some(x => /cada cuántos días se riega Ajo/.test(x.dice)));
 });
+
+// 25 dic: el plan se contaba desde el primer día que se trabajó la tierra.
+test("el_plan_se_cuenta_desde_que_se_sembro_y_si_la_raya_no_trae_la_siembra_se_dice", () => {
+  const s = { parcelaId: "p1", estado: "activa", cultivoId: "c1", cultivoNombre: "Ajo", fechaSiembra: "2026-06-29", deLaRaya: { desde: "2026-06-29", hasta: "2026-11-13" } };
+  const de = (mas) => propuestasParaManana({ parcelas: [{ id: "p1", nombre: "Parcela Uno" }], siembras: [{ ...s, ...mas }], cultivos: [{ id: "c1", nombre: "Ajo", riegoCadaDias: 10, plan: [{ dia: 60, actividad: "Fertilizar" }] }], riegos: [], hoy: "2026-10-26" });
+  assert.ok(de({ _sembrado: { desde: "2026-08-28", hasta: "2026-09-17" } }).propuestas.some(x => x.que === "Fertilizar"), "el 27 de octubre cumple 60 días de sembrado");
+  const no = de({ _sembrado: null }); assert.ok(!no.propuestas.some(x => x.que === "Fertilizar")); assert.ok(no.noSeSabe.some(x => /no se sabe cuándo se sembró/.test(x.dice)), JSON.stringify(no.noSeSabe));
+});

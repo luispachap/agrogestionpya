@@ -1,7 +1,7 @@
 // Las siembras que salieron de la raya y cómo se llama cada ciclo (src/siembras.js; Luis, 23 dic). Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { siembrasAlDia, siembraDeRaya, siembrasQueFaltan, mismoCiclo, nombreSiembra, anioSiembra, estadoDeSiembra, sigueEnLaTierra, juntarTramos, cabeEnOtro, naceDeLaRaya, cuantoLleva } from "./siembras.js";
+import { siembrasAlDia, siembraDeRaya, siembrasQueFaltan, mismoCiclo, nombreSiembra, anioSiembra, estadoDeSiembra, sigueEnLaTierra, juntarTramos, cabeEnOtro, naceDeLaRaya, cuantoLleva, conSuSiembra, sembradoEl, enLaTierra } from "./siembras.js";
 import { ciclosDeLaRaya } from "./costoRaya.js";
 import { normalizeData } from "./normalizar.js";
 import { ciclosDelRancho, registrosDe } from "./ciclosDelRancho.js";
@@ -116,4 +116,30 @@ test("cuanto_lleva_una_siembra_se_dice_por_lo_que_se_sabe_de_su_fecha", () => {
   assert.equal(cuantoLleva({ fechaSiembra: "2026-08-12", deLaRaya: { desde: "2026-08-12", hasta: "2026-12-05" } }, hoy), "se trabaja desde el 12 ago 2026", "la raya no dice cuándo se sembró, sino desde cuándo se trabaja");
   assert.equal(cuantoLleva({ fechaSiembra: "2027-01-02" }, hoy), "se siembra el 2 ene 2027", "nunca «día -9»");
   assert.equal(cuantoLleva({}, hoy), "sin fecha de siembra");
+});
+
+// 25 dic: de una parcela la app decía «sembrado el 29 de junio, hace 179 días» —en su página, en el mapa y en el expediente que lee la IA— y ese día se subsoló:
+// se sembró del 28 de agosto al 17 de septiembre, y la misma raya lo dice.
+const ENTIERRA = { ...deRaya({ fechaSiembra: "2026-06-29", fechaCosechaReal: "2026-11-13", deLaRaya: { lugar: "RA4", desde: "2026-06-29", hasta: "2026-11-13" } }), estado: "activa", fechaCosechaReal: "", fechaCosechaEstimada: "2027-07-31" };
+test("una_siembra_de_la_raya_se_sembro_los_dias_que_se_registro_sembrar_y_no_el_primero_que_se_trabajo_la_tierra", () => {
+  const t = (fecha, tipo, mas = {}) => ({ id: `${fecha}${tipo}`, fecha, tipo, parcelaId: "p1", ...mas }), HOY = "2026-12-25";
+  const T = [t("2026-06-29", "Subsoleo"), t("2026-09-17", "Siembra"), t("2026-08-28", "Siembra"), t("2026-08-20", "Siembra", { parcelaId: "p2" }), t("2026-07-10", "Siembra", { cultivo: "Frijol" }), t("2026-06-20", "Siembra"), t("2026-10-19", "Deshierbe"), t("2026-09-20", "Siembra", { cancelado: true })];
+  const [s] = conSuSiembra([ENTIERRA], T); assert.deepEqual(s._sembrado, { desde: "2026-08-28", hasta: "2026-09-17" }, "ni lo de otra parcela, ni lo de otro cultivo, ni lo de antes, ni lo cancelado");
+  assert.equal(sembradoEl(s), "2026-08-28"); assert.equal(cuantoLleva(s, HOY), "se sembró del 28 ago al 17 sep 2026, día 119");
+  const [sin] = conSuSiembra([{ ...ENTIERRA, id: "s2", parcelaId: "p3" }], T); assert.equal(sembradoEl(sin), "", "si nadie registró que se sembró, no se sabe"); assert.equal(cuantoLleva(sin, HOY), "se trabaja desde el 29 jun 2026, sin siembra registrada");
+  const [dicha] = conSuSiembra([{ ...ENTIERRA, fechaSiembra: "2026-09-01" }], T); assert.equal(sembradoEl(dicha), "2026-09-01", "la que puso una persona manda"); assert.equal(cuantoLleva(dicha, HOY), "día 115"); assert.equal(sembradoEl({}), "");
+});
+
+test("lo_sembrado_sale_de_la_raya_que_escribe_el_cultivo_con_su_clave_y_de_lo_que_se_registra_aqui", () => {
+  const HOJA = { documento: "raya inventada.xlsx", hoja: "S1" }, r = (renglon, fecha, texto) => ({ ...HOJA, clase: "raya", renglon, fecha, dia: "LUNES", llave: `r:${renglon}:${fecha}`, actividad: "", ubicacion: "DJ2", claves: ["DJ2"], escrito: { actividad: texto, ubicacion: "DJ2" }, observacion: texto, contraparte: "PERSONA UNO", nombre: "PERSONA UNO", cultivoEscrito: "AJOS", monto: null });
+  const pago = (renglon, fecha, monto) => ({ ...HOJA, clase: "raya_pago", renglon, fecha, semana: { desde: fecha, hasta: fecha }, llave: `p:${renglon}`, contraparte: "PERSONA UNO", monto, abono: 0 }), ev = (tipo, datos, azar) => nuevoEvento({ tipo, cuando: "2026-12-20T12:00:00-06:00", fecha: "2026-12-20", quien: { id: "u1", rol: "admin" }, azar, datos });
+  const d = normalizeData({ parcelas: [{ id: "p1", nombre: "Don José 2", hectareas: 9 }], siembras: [deRaya()], actividades: [{ id: "a1", fecha: "2026-08-20", tipo: "Siembra", parcelaId: "p1", trabajadorId: "t1", costoMO: 500 }],
+    eventos: [ev("historico_lote", { docId: "d", documento: HOJA.documento, renglones: [r(5, "2026-07-08", "RASTREO"), pago(5, "2026-07-11", 500), r(6, "2026-08-15", "SIEMBRA"), pago(6, "2026-08-15", 700)] }, 0.1), ev("clave_parcela", { clave: "DJ2", tipo: "parcela", parcelaId: "p1" }, 0.2)] });
+  assert.deepEqual(d.siembras[0]._sembrado, { desde: "2026-08-15", hasta: "2026-08-20" });
+});
+
+test("la_tierra_que_se_trabaja_sin_siembra_registrada_no_se_cuenta_como_sembrada", () => {
+  const sin = { ...ENTIERRA, id: "s2", _sembrado: null }, con = { ...ENTIERRA, id: "s1", _sembrado: { desde: "2026-08-28", hasta: "2026-09-17" } }, dicha = { id: "s3", fechaSiembra: "2026-04-01", estado: "activa" }, ya = { ...ENTIERRA, id: "s4", estado: "cosechada", _sembrado: null };
+  const { sembradas, porSembrar } = enLaTierra([sin, con, dicha, ya]); assert.deepEqual([sembradas.map(s => s.id), porSembrar.map(s => s.id)], [["s1", "s3"], ["s2"]]);
+  assert.deepEqual([sin, con, dicha, ya].map(estadoDeSiembra), ["sin siembra registrada", "en la tierra", "en la tierra", "cosechada"]);
 });

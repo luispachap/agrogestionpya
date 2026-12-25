@@ -40,3 +40,10 @@ test("sin_ciclo_registrado_se_dice", () => {
   assert.equal(r[0].sinCiclo, true);
   assert.match(r[0].parcela, /ya no está/);
 });
+
+// 25 dic: de un ciclo que salió de la raya, su primera fecha es la del primer trabajo en la tierra y la última, la del último: ni se sembró ni se cosechó esos días.
+test("de_un_ciclo_de_la_raya_el_origen_dice_cuando_se_sembro_y_no_cuando_se_empezo_ni_se_dejo_de_trabajar", () => {
+  const s = { parcelaId: "p1", cultivoNombre: "Ajo", fechaSiembra: "2025-07-08", fechaCosechaReal: "2026-05-16", estado: "cosechada", deLaRaya: { desde: "2025-07-08", hasta: "2026-05-16" } }, de = (x) => origenDe({ parcelasIds: ["p1"], fechaMasVieja: "2026-06-20", parcelas: [{ id: "p1", nombre: "PARCELA UNO" }], siembras: [x] })[0].ciclo;
+  const { siembra, cosecha } = de({ ...s, _sembrado: { desde: "2025-09-01", hasta: "2025-09-20" } }); assert.deepEqual([siembra, cosecha], ["2025-09-01", null]);
+  assert.equal(de({ ...s, _sembrado: null }).siembra, ""); assert.equal(de({ ...s, fechaCosechaReal: "2026-05-20" }).cosecha, "2026-05-20", "la que corrigió una persona");
+});

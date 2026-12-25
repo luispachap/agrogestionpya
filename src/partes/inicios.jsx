@@ -29,6 +29,7 @@ import { FestivosDelInicio } from "./festivo.jsx";
 import { aguinaldoEn, loDeEstaSemana } from "./aguinaldo.jsx";
 import { archivosPorCompletar } from "../historicoLotes.js";
 import { registradosPorDia } from "../pagos.js";
+import { enLaTierra } from "../siembras.js";
 
 // El aviso de lo entregado que nadie ha cerrado. Le sale al que lo trae y al
 // encargado desde el primer plazo, y al administrador cuando pasa el segundo.
@@ -305,7 +306,7 @@ export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd 
   const hoyDia = today(), sinDecir = useMemo(() => aplicadoSinDecirConQue({ aplicaciones: data.aplicaciones || [], actividades: data.actividadesContables || [], eventos: data.eventos || [], catalogo: catalogoDeClaves(data.eventos || []), hoy: hoyDia }), [data.aplicaciones, data.actividadesContables, data.eventos, hoyDia]);
   const apls = [...(data.aplicaciones || []).filter(a => a?.fecha && !estaCancelado(a)).map(a => ({ id: a.id, fecha: a.fecha, tipo: a.tipo, parcelaId: a.parcelaId, dice: cuantos((a.productos || []).length, "producto", "productos") })), ...sinDecir.map(x => ({ id: x.id, fecha: x.fecha, tipo: x.tipo, parcelaId: x.parcelaId, dice: "no dice con qué", falta: true }))].sort((a, b) => b.fecha.localeCompare(a.fecha));
   const esteMes = apls.filter(a => a.fecha.slice(0, 7) === hoyDia.slice(0, 7)), mesSinDecir = esteMes.filter(a => a.falta).length;
-  const parcelasActivas = data.parcelas.filter(p => p && p.activo !== false).length, enLaTierra = (data.siembras || []).filter(s => s.estado === "activa").length;
+  const parcelasActivas = data.parcelas.filter(p => p && p.activo !== false).length, tierra = enLaTierra(data.siembras);
   const tareasMias = (data.tareas || []).filter(t => t.asignadoPor === session.id && t.estado === "pendiente");
 
   return (
@@ -320,7 +321,7 @@ export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd 
         {add && upd && <TePregunta data={data} add={add} upd={upd} session={session} />}
         <div className="stat-row">
           <div className="stat-card"><div className="stat-label">Aplicaciones del mes</div><div className="stat-val">{esteMes.length}</div>{mesSinDecir > 0 && <div className="stat-sub">{mesSinDecir === esteMes.length ? "" : `${mesSinDecir} `}sin decir con qué</div>}</div>
-          <div className="stat-card" style={{ cursor: "pointer" }} onClick={() => onNav("panel-parcelas")}><div className="stat-label">Siembras en la tierra</div><div className="stat-val">{enLaTierra}</div><div className="stat-sub">de {parcelasActivas} {parcelasActivas === 1 ? "parcela" : "parcelas"}</div></div>
+          <div className="stat-card" style={{ cursor: "pointer" }} onClick={() => onNav("panel-parcelas")}><div className="stat-label">Siembras en la tierra</div><div className="stat-val">{tierra.sembradas.length}</div><div className="stat-sub">de {parcelasActivas} {parcelasActivas === 1 ? "parcela" : "parcelas"}{tierra.porSembrar.length > 0 ? `; ${tierra.porSembrar.length} sin siembra registrada` : ""}</div></div>
         </div>
 
         <ClimaDelInicio data={data} upd={upd} />
@@ -380,7 +381,7 @@ function HoyEnElRancho({ data }) {
 }
 
 export function DuenoHome({ data, session, onNav, onLogout }) {
-  const siembrasActivas = (data.siembras || []).filter(s => s.estado === "activa").length;
+  const tierra = enLaTierra(data.siembras);
   const cultivosActivos = (data.siembras || []).filter(s => s.estado === "activa");
   // Lo que la bodega le tomó al rancho en el año (sus ventas de producto del rancho); decía «Enviado a bodega $0» con tres millones y
   // medio vendidos allá (23 dic): sólo leía el flete de los envíos. Si la bodega no se lleva en la app, se queda el envío.
@@ -410,7 +411,7 @@ export function DuenoHome({ data, session, onNav, onLogout }) {
         <ResultadoDelAnio data={data} />
 
         <div className="stat-row">
-          <div className="stat-card"><div className="stat-label">Siembras en la tierra</div><div className="stat-val" style={{ fontSize: 22 }}>{siembrasActivas}</div></div>
+          <div className="stat-card"><div className="stat-label">Siembras en la tierra</div><div className="stat-val" style={{ fontSize: 22 }}>{tierra.sembradas.length}</div>{tierra.porSembrar.length > 0 && <div className="stat-sub">y {tierra.porSembrar.length} sin siembra registrada</div>}</div>
           {tomoLaBodega > 0 ? <div className="stat-card" style={{ cursor: "pointer" }} onClick={() => onNav("caja-bodega")}><div className="stat-label">La bodega tomó del rancho en {anio}</div><div className="stat-val" style={{ fontSize: 16 }}>{fmt(tomoLaBodega)}</div></div>
             : <div className="stat-card"><div className="stat-label">Enviado a la bodega en {anio}, a su costo</div><div className="stat-val" style={{ fontSize: 16 }}>{fmt(enviosBodega)}</div></div>}
         </div>

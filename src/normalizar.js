@@ -27,7 +27,8 @@ import { dineroConLaBodega } from "./bodegaYRancho.js";
 import { ingresosContables, egresosContables } from "./dineroMovido.js";
 import { semillaApartada } from "./semillaPropia.js";
 import { gastosAlCosto, ingresosAlResultado } from "./ivaDeFacturas.js";
-import { siembrasAlDia, siembrasQueFaltan } from "./siembras.js";
+import { siembrasAlDia, siembrasQueFaltan, conSuSiembra, esDeSembrar, naceDeLaRaya } from "./siembras.js";
+import { cultivosDichos } from "./ciclosDelRancho.js";
 import { salidasDe } from "./salidas.js";
 import { T_BAJA, T_PAGO_BAJA, bajasDe, pagosDeBaja, renglonesDeBajas } from "./bajas.js";
 import { fechaLocal, vivos, calcularCostoManoObra, sueldoVigente, juntarLotes } from "./calculos.js";
@@ -194,6 +195,8 @@ export function normalizeData(d) {
     return __semanas.get(k); };
   fix.costoRaya = __hist.length ? costoDeLaRaya({ yaEnLaSemana: __yaEnLaSemana, fichas: new Map(quienesChecan(fix).map(p => [p.id, p.nombre || ""])), yaGenerada: (id, fecha) => __conCuenta.has(id) && fecha >= __corteP.inicio, aguinaldoGenerado: (id, fecha) => { const a = anioDelAguinaldo(fecha); return !!a && __conCuenta.has(id) && `${a}-12-31` >= __aguDesde; }, historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: __ausencias }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos), trabajoDicho: ((t) => (nombre, fecha, sinDias) => trabajoDichoDe(t, nombre, fecha, sinDias))(trabajosDichos(fix.eventos)) }) : null;
   if (fix.costoRaya) fix.actividadesContables = fix.actividadesContables.concat(fix.costoRaya.actividades);
+  // Cuándo se sembró lo que salió de la raya: su fecha es la del primer trabajo en esa tierra, no la de la siembra.
+  if (fix.siembras.some(naceDeLaRaya)) { const __l = fix.actividadesContables.filter(esDeSembrar), __de = cultivosDichos(__l, () => catalogoDeClaves(fix.eventos)); fix.siembras = conSuSiembra(fix.siembras, __l, (a) => __de.get(a.id)); }
   // Lo que la raya dice que está sembrado y nadie ha dado de alta: Parcelas lo ofrece de un toque.
   fix.siembrasPorDar = fix.costoRaya ? siembrasQueFaltan(fix.costoRaya.ciclos, fix.siembras, { hoy: today() }) : [];
   // LO QUE SE VENDIÓ Y LO QUE SE GASTÓ, UNA SOLA LISTA (Luis, 23 dic; src/dineroMovido.js). `ingresos` y `egresos` son lo

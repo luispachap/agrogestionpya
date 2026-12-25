@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./avisar.js";
 import { comoSeInstala, hayAvisoDeInstalar, alCambiarInstalacion, pedirInstalacion, estaInstalada, estadoEnLaBarra, PERFIL_EN_LA_BARRA } from "./instalar.js";
 import { unico, idDeCosecha, revisarCultivo, fechaDicha, enPlural } from "./calculos.js";
-import { nombreSiembra, anioSiembra } from "./siembras.js";
+import { nombreSiembra, anioSiembra, sembradoEl } from "./siembras.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "./eventos.js";
 import { ajusteVigente, cambiarAjuste, AJUSTES } from "./cuadrillas.js";
@@ -472,7 +472,7 @@ export function etapaActual(data, si) {
   if (!si) return null;
   const cultivo = (data.cultivos || []).find(c => c.id === si.cultivoId);
   if (!cultivo || !cultivo.fenologia) return null;
-  const inicio = new Date(si.fechaSiembra + "T00:00:00");
+  const inicio = new Date((sembradoEl(si) || si.fechaSiembra) + "T00:00:00");   // las etapas se cuentan desde que se sembró, no desde que se trabajó la tierra
   const dias = Math.floor((new Date() - inicio) / 86400000);
   if (dias < 0) return { etapa: "Por sembrar", dias, proxima: cultivo.fenologia[0] };
   const etapa = cultivo.fenologia.find(e => dias >= e.diaInicio && dias < e.diaFin);
@@ -515,7 +515,7 @@ export function progresoSiembra(data, siembraId) {
   const cultivo = (data.cultivos || []).find(c => c.id === si.cultivoId);
   const p = data.parcelas.find(x => x.id === si.parcelaId);
   const hectareasParcela = p?.hectareas || 0;
-  const inicio = new Date(si.fechaSiembra + "T00:00:00");
+  const inicio = new Date((sembradoEl(si) || si.fechaSiembra) + "T00:00:00");
   const diasTranscurridos = Math.floor((new Date() - inicio) / 86400000);
   const { ini, fin } = rangoSiembra(si);
   const enRango = f => f && f >= ini && f <= fin;

@@ -3,6 +3,7 @@
 // JUNTA, sin calcular nada nuevo: cada cosa sale de la función que su pantalla ya usa. No guarda nada.
 import { EN_DESCANSO } from "./calculos.js";
 import { cultivoEn } from "./ciclos.js";
+import { sembradoEl } from "./siembras.js";
 import { ultimasActividades } from "./acomodoRaya.js";
 import { riegosDe, pozosDe } from "./riego.js";
 import { visitasDe } from "./visitas.js";
@@ -79,7 +80,7 @@ export function cabezaDeParcela({ parcela, ranchos = [], siembras = [], hoy }) {
   const rancho = ranchos.find(r => r.id === parcela.ranchoId) || null;
   const c = cultivoEn(siembras, parcela.id, hoy);
   const activa = c.siembras[0] || null;
-  const dias = activa?.fechaSiembra ? Math.max(0, Math.round((new Date(hoy + "T12:00:00Z") - new Date(activa.fechaSiembra + "T12:00:00Z")) / 86400000)) : null;
+  const sembrado = sembradoEl(activa), dias = sembrado ? Math.max(0, Math.round((new Date(hoy + "T12:00:00Z") - new Date(sembrado + "T12:00:00Z")) / 86400000)) : null;
   const anotado = String(parcela.cultivo || "").trim();
   return {
     nombre: parcela.nombre || "", rancho: rancho?.nombre || "",

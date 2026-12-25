@@ -29,7 +29,8 @@ import { riegosDe, pozosDe, ultimoRiego, trabajosDeRiego, riegosSinParcela } fro
 import { porCiclo } from "./porCiclo.js";
 import { leFaltaVencimiento } from "./deudas.js";
 import { semanaDePago } from "./semanaDePago.js";
-import { sobreUno, deDinero, quienDelPersonal, nombreDicho, loDeUnaPersona, diasDeCadaQuien, decirNadie } from "./deUnaPersona.js";
+import { sobreLoSembrado, hablaDeLoSembrado, loSembrado, preguntaCuandoSeHizo, trabajoDicho, cuandoSeHizo } from "./deLoSembrado.js";
+import { pideVacaciones, quienDeVacaciones, sobreUno, deDinero, quienDelPersonal, nombreDicho, loDeUnaPersona, diasDeCadaQuien, decirNadie } from "./deUnaPersona.js";
 import { CLASES_AUSENCIA } from "./pagos.js";
 import { salidasDe, estadisticaPorCategoria } from "./salidas.js";
 import { rendimientoPorBascula } from "./rendimiento.js";
@@ -545,6 +546,23 @@ C.lluvia = {
   entiende: (n) => /\b(lluvia|lluvias|llovio|llovido|llover|temporal|clima|pronostico|llovera)\b/.test(n),
   responde: () => ({ texto: "El clima de hoy y de los días que vienen está en el inicio, con la probabilidad de lluvia de cada día." }),
 };
+// Lo sembrado y cuándo se hizo un trabajo (deLoSembrado.js). Van casi al último: lo que otra consulta entiende (el riego, una aplicación, un pago) lo contesta ésa.
+C.sembrado = {
+  nombre: "Qué hay sembrado, dónde y desde cuándo", pantallas: ["panel-parcelas", "calendario", "parcelas"], irA: "panel-parcelas", ejemplo: "¿Qué hay sembrado?",
+  nombra: /^(siembras|cultivos|parcelas)\b/,
+  entiende: sobreLoSembrado,
+  responde: ({ frase, data, hoy }) => loSembrado(frase, { data, hoy }),
+};
+C.trabajo = {
+  nombre: "Cuándo se hizo un trabajo", pantallas: ["operacion", "eldia", "panel-parcelas"], irA: "panel-parcelas", ejemplo: "¿Cuándo se deshierbó Rancho 4?",
+  entiende: preguntaCuandoSeHizo,
+  responde: ({ frase, data, hoy }) => cuandoSeHizo(frase, { data, hoy }),
+};
+C.vacaciones = {
+  nombre: "Quién está de vacaciones", pantallas: ["nomina", "eldia", "operacion", "personal"], irA: "personal", ejemplo: "¿Quién está de vacaciones?",
+  entiende: pideVacaciones,
+  responde: ({ frase, data, hoy }) => quienDeVacaciones(frase, { data, hoy }),
+};
 // Lo de una persona (deUnaPersona.js). Va al último: sólo se escoge si nadie más la entiende, o si se nombra a alguien del personal (`contestar`).
 C.persona = {
   nombre: "Lo que le toca a una persona, qué hizo y si vino", pantallas: ["nomina", "mano-obra", "eldia", "operacion"], irA: "mano-obra", ejemplo: "¿Qué hizo Fulano esta semana?",
@@ -552,7 +570,7 @@ C.persona = {
   responde: ({ frase, data, hoy, ahora }) => loDeUnaPersona(frase, { data, hoy, ahora }),
 };
 export const CONSULTAS = C;
-const ORDEN = ["bodega", "lluvia", "riego", "aplicacion", "costoHa", "flujo", "aguinaldo", "cuentas", "pendientes", "rendimiento", "hoy", "gasto", "pagado", "venta", "resultado", "persona"];
+const ORDEN = ["bodega", "lluvia", "riego", "aplicacion", "costoHa", "flujo", "aguinaldo", "cuentas", "pendientes", "rendimiento", "hoy", "gasto", "pagado", "venta", "resultado", "vacaciones", "sembrado", "trabajo", "persona"];
 
 const unAnioAntes = ({ desde, hasta }) => { const f = (x) => { const y = `${Number(x.slice(0, 4)) - 1}${x.slice(4)}`; return y.endsWith("-02-29") ? `${y.slice(0, 8)}28` : y; }; return { desde: f(desde), hasta: f(hasta) }; };
 // Los dos periodos que se piden para la lluvia: del 1 de enero a lo último que tiene el archivo, este año y el pasado; o las fechas que se dijeron
@@ -601,6 +619,8 @@ export function contestar(pregunta, { data, hoy, ahora = null, pantallasDelRol =
   const rolPuede = (p) => pantallasDelRol.includes(p), n = normalP(pregunta?.frase || "");
   // «¿Cuánto ha ganado Fulano?» es de él, no el resultado del rancho; y si no se nombra a nadie, no es de una persona.
   if (pregunta && [null, "persona", "hoy", "resultado", "gasto"].includes(pregunta.consulta) && sobreUno(n)) { const q = quienDelPersonal(pregunta.frase, data || {}); if (q.persona || q.varias) pregunta = { ...pregunta, consulta: "persona" }; else if (pregunta.consulta === "persona" && !nombreDicho(pregunta.frase)) pregunta = { ...pregunta, consulta: null }; }
+  // «¿Qué hay de nuevo?» no habla de lo sembrado, ni «¿cuándo es la fiesta?» de un trabajo que esté registrado.
+  if (pregunta?.consulta === "sembrado" && !hablaDeLoSembrado(pregunta.frase, data || {}) || pregunta?.consulta === "trabajo" && !trabajoDicho(pregunta.frase, data || {})) pregunta = { ...pregunta, consulta: null };
   if (!pregunta?.consulta) {
     const sabe = loQueSeSabeContestar(rolPuede);
     return { ok: false, clase: "no_se", texto: ["Esa pregunta todavía no la sé contestar. Las que sí:", ...sabe.map(c => `· ${c.ejemplo}`), ...(C.gasto.pantallas.some(rolPuede) ? ["Lo gastado, lo vendido y cómo vamos también se pregunta de un cultivo, de una parcela o de otras fechas: «¿Cuánto gastamos en el chile en noviembre?»."] : []), "Para dejar un registro, dímelo como siempre («Compramos…», «Terminamos…»)."].join("\n") };

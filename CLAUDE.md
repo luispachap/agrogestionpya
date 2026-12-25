@@ -197,6 +197,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - EL IVA DE LAS FACTURAS LO DECIDE EL RANCHO, UNA VEZ (`src/ivaDeFacturas.js`, regla `iva_facturas`): cambia el costo en todas las cuentas; el dinero, no
 - UN SOLO MOTOR POR CICLO: `src/porCiclo.js`
 - `src/bodegaYRancho.js`: lo que la bodega le tomó, le entregó y le debe al rancho
+- CUÁNDO SE SEMBRÓ (`sembradoEl`) no es cuándo se empezó a trabajar la tierra (`fechaSiembra` de lo que salió de la raya)
 - LO QUE SE GENERA CADA DÍA VA EN SU SEMANA (`enSusSemanas`); POR HECTÁREA ES POR LO QUE SE SEMBRÓ (`hectareasDe`, `src/rendimiento.js`); EL 1 DE ENERO
 
 ### Almacén, compras y costo promedio → `docs/reglas/almacen.md`
@@ -256,7 +257,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - Avisos a una hora
 - Una aplicación DICHA al asistente
 - `src/entender.js` + `src/entenderRed.js` + `supabase/functions/entender-mensaje/`: PEDIRLE A LA IA QUE ENTIENDA UN MENSAJE
-- `src/consultas.js`: PREGUNTARLE AL RANCHO; se contesta de lo que se preguntó y de sus fechas (`src/deQueSePregunta.js`), nunca con lo de todo el rancho; lo de una sola persona, `src/deUnaPersona.js`
+- `src/consultas.js`: PREGUNTARLE AL RANCHO; se contesta de lo que se preguntó y de sus fechas (`src/deQueSePregunta.js`), nunca con lo de todo el rancho; lo de una sola persona, `src/deUnaPersona.js`; lo sembrado y cuándo se hizo un trabajo, `src/deLoSembrado.js`
 - LA FACTURA EN LA CONVERSACIÓN .
 - LO QUE CLAUDE LE DA A LUIS PARA METER (`src/paquete.js`; `docs/PAQUETES.md` dice cómo se hace uno)
 

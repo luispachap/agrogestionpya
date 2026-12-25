@@ -3717,6 +3717,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Cada mes dice los cultivos que tuvo la parcela, en su orden (`siembrasDelMes`), y cada uno se abre tocándolo. Sin las fases del cultivo no hay avance que medir: se dice desde cuándo se trabaja o el día que lleva, igual que en Parcelas (`cuantoLleva`)."
+  },
+  {
+   "n": 320,
+   "modulo": "Calendario de cultivos",
+   "que": "De las siembras que salieron de la raya se decía «sembrado el» el primer día que se trabajó la tierra (un ajo «sembrado el 29 de junio, hace 179 días» se sembró del 28 de agosto al 17 de septiembre): así salía en la página de la parcela, en el mapa, en el origen de una estiba, en lo propuesto para mañana y en el expediente que lee la IA. Y una parcela donde sólo se ha preparado la tierra contaba como siembra en la tierra",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La fecha sale de los días que se registró sembrar en esa parcela y ese cultivo, en la raya o en la app (`conSuSiembra`, `sembradoEl`). Si nadie lo registró se dice «sin siembra registrada» y no se cuenta como sembrada (`enLaTierra`), igual en los inicios, en Parcelas y en el asistente. La fecha que puso una persona manda."
+  },
+  {
+   "n": 321,
+   "modulo": "Mensajes",
+   "que": "El asistente no sabía contestar lo que sí está en Parcelas y en el Calendario: «¿qué hay sembrado?», «¿dónde hay ajo?», «¿cuántas hectáreas son?», «¿cuándo se sembró?», ni «¿cuándo se deshierbó Don José 2?» o «¿quién está de vacaciones?»",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Salen de las mismas cuentas que las pantallas (`deLoSembrado.js`): lo que está en la tierra, el trabajo registrado y las ausencias. Lo que la raya trae sembrado y falta poner en el Calendario se dice aparte."
   }
  ],
  "no_se_pudo": [

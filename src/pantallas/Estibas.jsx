@@ -231,7 +231,7 @@ function Estibas({ data, add, upd, session, onClose }) {
             return <div className="card" aria-label="De dónde viene">
               <div className="card-title">De dónde viene</div>
               {og.map(o => <div key={o.parcelaId} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
-                <div className="text-sm"><b>{o.parcela}</b>{o.ciclo ? ` · ${o.ciclo.cultivo}${o.ciclo.variedad ? ` ${o.ciclo.variedad}` : ""}, sembrado el ${fechaDicha(o.ciclo.siembra)}${o.ciclo.cosecha ? `, cosechado el ${fechaDicha(o.ciclo.cosecha)}` : ""}` : " · sin ciclo registrado"}</div>
+                <div className="text-sm"><b>{o.parcela}</b>{o.ciclo ? ` · ${o.ciclo.cultivo}${o.ciclo.variedad ? ` ${o.ciclo.variedad}` : ""}${o.ciclo.siembra ? `, sembrado el ${fechaDicha(o.ciclo.siembra)}` : ""}${o.ciclo.cosecha ? `, cosechado el ${fechaDicha(o.ciclo.cosecha)}` : ""}` : " · sin ciclo registrado"}</div>
                 {o.aplicaciones.length === 0 ? <div className="text-xs text-muted">No hay aplicaciones registradas en ese ciclo.</div>
                   : o.aplicaciones.map((a, i) => <div key={i} className="text-xs text-muted">{fechaDicha(a.fecha)} · {a.tipo}{a.productos.length ? `: ${a.productos.join(", ")}` : ""}{a.aplicaron.length ? ` (aplicó ${a.aplicaron.join(", ")})` : ""}</div>)}
               </div>)}

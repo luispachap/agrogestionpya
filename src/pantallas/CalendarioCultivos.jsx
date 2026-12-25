@@ -5,7 +5,7 @@ import { enUso } from "../facilidad.js";
 import { useState, useMemo } from "react";
 import { cosechaPorTemporada, siembraNueva, siembrasDelMes } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
-import { estadoDeSiembra, cuantoLleva, naceDeLaRaya } from "../siembras.js";
+import { estadoDeSiembra, cuantoLleva, naceDeLaRaya, sembradoEl } from "../siembras.js";
 import { ciclosQueFaltan } from "../acomodoRaya.js";
 import { salidasDe } from "../salidas.js";
 import { cuantos } from "../deQueSePregunta.js";
@@ -104,11 +104,14 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
               <span className={`badge badge-${si.estado === "activa" ? "green" : si.estado === "planeada" ? "blue" : "gray"}`}>{estadoDeSiembra(si)}</span>
             </div>
             <div className="text-sm text-muted mb-2">{data.parcelas.find(p => p.id === si.parcelaId)?.nombre}</div>
-            {si._segunRaya && <div className="text-xs mb-2" style={{ color: "var(--gold)" }} aria-label="De dónde salió esta siembra">{si.estado === "activa" ? "Lo dice la raya: se ha trabajado aquí y su ciclo no ha terminado, así que sigue en la tierra." : "Lo dice la raya."} Las fechas son de trabajo, no de siembra ni de cosecha. Si no es así, corrígelo aquí y vale lo que tú digas.</div>}
-            <div className="confirm-row"><span className="cr-label">Siembra</span><span className="cr-val">{fechaDicha(si.fechaSiembra)}</span></div>
+            {si._segunRaya && <div className="text-xs mb-2" style={{ color: "var(--gold)" }} aria-label="De dónde salió esta siembra">{si.estado === "activa" ? "Lo dice la raya: se ha trabajado aquí y su ciclo no ha terminado, así que sigue en la tierra." : "Lo dice la raya."} Sus fechas son las del trabajo registrado. Si no es así, corrígelo aquí y vale lo que tú digas.</div>}
+            {naceDeLaRaya(si) ? <>
+              <div className="confirm-row"><span className="cr-label">Se trabaja desde</span><span className="cr-val">{fechaDicha(si.fechaSiembra)}</span></div>
+              <div className="confirm-row"><span className="cr-label">Se sembró</span><span className="cr-val">{si._sembrado ? periodoCorto(si._sembrado.desde, si._sembrado.hasta) : "no está registrado"}</span></div>
+            </> : <div className="confirm-row"><span className="cr-label">Siembra</span><span className="cr-val">{fechaDicha(si.fechaSiembra)}</span></div>}
             <div className="confirm-row"><span className="cr-label">Cosecha estimada</span><span className="cr-val">{fechaDicha(si.fechaCosechaEstimada) || "—"}</span></div>
-            {si.estado === "activa" && !(pr?.totalEtapas > 0) && !naceDeLaRaya(si) && <div className="confirm-row"><span className="cr-label">Lleva</span><span className="cr-val">{cuantoLleva(si)}</span></div>}
-            {si.fechaCosechaReal && <div className="confirm-row"><span className="cr-label">Cosecha real</span><span className="cr-val">{fechaDicha(si.fechaCosechaReal)}</span></div>}
+            {si.estado === "activa" && !(pr?.totalEtapas > 0) && sembradoEl(si) && <div className="confirm-row"><span className="cr-label">Lleva</span><span className="cr-val">{cuantoLleva(si).split(", ").at(-1)}</span></div>}
+            {si.fechaCosechaReal && <div className="confirm-row"><span className="cr-label">{naceDeLaRaya(si) && si.fechaCosechaReal === si.deLaRaya.hasta ? "Se trabajó hasta" : "Cosecha real"}</span><span className="cr-val">{fechaDicha(si.fechaCosechaReal)}</span></div>}
             {si.variedadNombre && <div className="confirm-row"><span className="cr-label">Variedad</span><span className="cr-val"><Ic e="🧬" /> {si.variedadNombre}</span></div>}
             {si.semilla && si.semilla.origen === "propia" && (() => {
               const co = (data.cosechas || []).find(x => x.id === si.semilla.cosechaId);
@@ -268,7 +271,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
                               <span key={si.id} title={nombreDeSiembra(data, si)} style={{ display: "inline-flex", flexDirection: "column", alignItems: "center" }} onClick={(e) => { e.stopPropagation(); setDetalleSiembra(si.id); }}>
                                 <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
                                   <span style={{ fontSize: 15 }}>{cul?.emoji || <Ic e="🌱" />}</span>
-                                  {String(si.fechaSiembra || "").slice(0, 7) === esteMes && <span className="cal-tag" style={{ background: "var(--accent)" }}>S</span>}
+                                  {sembradoEl(si).slice(0, 7) === esteMes && <span className="cal-tag" style={{ background: "var(--accent)" }}>S</span>}
                                   {String(si.fechaCosechaReal || si.fechaCosechaEstimada || "").slice(0, 7) === esteMes && <span className="cal-tag" style={{ background: "var(--gold)" }}>C</span>}
                                 </span>
                                 {/* Con el mismo dibujo en todos los cultivos no se sabía cuál era: se dice su nombre. */}

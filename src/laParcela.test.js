@@ -83,3 +83,9 @@ test("lo_ultimo_que_se_trabajo_en_una_parcela_es_lo_ultimo_aunque_le_falten_sus_
   assert.deepEqual(con([...delCiclo, act("b", "2026-12-01", "Rastreo", "UNO"), act("c", "2026-12-01", "Rastreo", "DOS")]).get("p1"), { que: "Rastreo (2 personas)", fecha: "2026-12-01", sinHoras: false, ciclo: ciclos.get("p1") });
   assert.deepEqual(con([act("d", "2026-12-02", "Riego", "UNO", "p2")]).get("p2"), { que: "Riego (1 persona)", fecha: "2026-12-02", sinHoras: false, ciclo: null });
 });
+
+// 25 dic: el mapa decía «179 días desde la siembra» contando desde que se subsoló.
+test("los_dias_de_una_siembra_de_la_raya_se_cuentan_desde_que_se_sembro_y_si_no_se_sabe_no_se_dicen", () => {
+  const s = { id: "s1", parcelaId: P.id, cultivoNombre: "Ajo", fechaSiembra: "2026-06-29", fechaCosechaEstimada: "2027-07-31", estado: "activa", deLaRaya: { desde: "2026-06-29", hasta: "2026-11-13" } }, dias = (x) => cabezaDeParcela({ parcela: P, ranchos: [], siembras: [x], hoy: "2026-12-25" }).dias;
+  assert.equal(dias({ ...s, _sembrado: { desde: "2026-08-28", hasta: "2026-09-17" } }), 119); assert.equal(dias({ ...s, _sembrado: null }), null);
+});

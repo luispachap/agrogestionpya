@@ -36,8 +36,11 @@ export function anioSiembra(s) {
   if (esAjo(s.cultivoNombre || "")) { const k = cicloDeAjoDe(s.fechaSiembra, finDicho(s)) || cicloDeAjoDe(finDicho(s)); if (k) return `${k.fin - 1}-${k.fin}`; }
   return (s.fechaSiembra || finDicho(s) || "").slice(0, 4);
 }
+// La tierra se trabaja para un cultivo y nadie ha registrado que se sembró (`conSuSiembra`): no se cuenta como sembrada ni se dice que no lo está.
+const sinSembrar = (s) => s?.estado === "activa" && naceDeLaRaya(s) && s._sembrado === null;
+export const enLaTierra = (siembras = []) => { const l = siembras.filter(s => s?.estado === "activa"); return { sembradas: l.filter(s => !sinSembrar(s)), porSembrar: l.filter(sinSembrar) }; };
 // Cómo se dice su estado. «finalizada» (la marcó una persona) y «cosechada» (la dejó la raya) son lo mismo.
-export const estadoDeSiembra = (s) => ({ activa: "en la tierra", planeada: "planeada", finalizada: "cosechada", cosechada: "cosechada", cancelada: "cancelada" }[s?.estado] || s?.estado || "");
+export const estadoDeSiembra = (s) => (sinSembrar(s) ? "sin siembra registrada" : { activa: "en la tierra", planeada: "planeada", finalizada: "cosechada", cosechada: "cosechada", cancelada: "cancelada" }[s?.estado] || s?.estado || "");
 export const nombreSiembra = (s) => (s ? `${s.cultivoNombre || "Cultivo"} ${anioSiembra(s)}` : "—");
 
 // ¿Un ciclo de la raya sigue en la tierra? Devuelve hasta cuándo, o "" si ya terminó.
@@ -61,8 +64,26 @@ export function siembraDeRaya(c, cultivo, { hoy = fechaLocal(), quien = null, id
 
 // Su fecha es el primer día que se trabajó, no el día en que se sembró (si alguien la corrige, ya es la de siembra).
 export const naceDeLaRaya = (s) => !!s?.deLaRaya && s.deLaRaya.desde === s.fechaSiembra;
-// Cuánto lleva, dicho igual en Parcelas y en el Calendario: «día 133» se cuenta desde que se sembró; de la raya sólo se sabe desde cuándo se trabaja.
-export const cuantoLleva = (s, hoy = fechaLocal()) => (!esFecha(s?.fechaSiembra) ? "sin fecha de siembra" : naceDeLaRaya(s) ? `se trabaja desde el ${fechaCorta(s.fechaSiembra)}`
+
+// CUÁNDO SE SEMBRÓ (25 dic). De una parcela la app decía «sembrado el 29 de junio, hace 179 días» —en su página, en el mapa, en la etiqueta y en el expediente
+// que lee la IA— y ese día se subsoló: se sembró del 28 de agosto al 17 de septiembre, y también está registrado. De ahí sale: los días que se registró sembrar en
+// esa parcela, ese cultivo, en la raya o aquí. Si nadie lo registró no se sabe, y se dice. La fecha que puso una persona manda.
+//   `cultivoDe(a)`: el cultivo que dice cada trabajo («» si no lo dice).
+export const esDeSembrar = (a) => !!a?.parcelaId && esFecha(a.fecha) && !a.cancelado && /^(siembra|sembra|plantar|trasplant)/.test(plano(a.tipo));
+const esSuCultivo = (dicho, s) => !dicho || (esAjo(dicho) ? esAjo(s.cultivoNombre || "") : plano(s.cultivoNombre) === plano(dicho) || plano(s.cultivoNombre).startsWith(`${plano(dicho)} `));
+export function conSuSiembra(siembras = [], actividades = [], cultivoDe = (a) => a.cultivo || "") {
+  const L = actividades.filter(esDeSembrar);
+  return siembras.map(s => {
+    if (!naceDeLaRaya(s)) return s;
+    const f = L.filter(a => a.parcelaId === s.parcelaId && a.fecha >= s.fechaSiembra && a.fecha <= (finDicho(s) || "9999") && (a.siembraId ? a.siembraId === s.id : esSuCultivo(cultivoDe(a), s))).map(a => a.fecha).sort();
+    return { ...s, _sembrado: f.length ? { desde: f[0], hasta: f.at(-1) } : null };
+  });
+}
+// Desde qué día se cuentan sus días. Vacío: no se sabe.
+export const sembradoEl = (s) => (!esFecha(s?.fechaSiembra) ? "" : naceDeLaRaya(s) ? s._sembrado?.desde || "" : s.fechaSiembra);
+// Cuánto lleva, dicho igual en Parcelas y en el Calendario: «día 133» se cuenta desde que se sembró; si sólo se sabe desde cuándo se trabaja la tierra, eso se dice.
+export const cuantoLleva = (s, hoy = fechaLocal()) => (!esFecha(s?.fechaSiembra) ? "sin fecha de siembra"
+  : naceDeLaRaya(s) ? (s._sembrado ? `se sembró ${periodoCorto(s._sembrado.desde, s._sembrado.hasta)}, día ${dias(s._sembrado.desde, hoy)}` : `se trabaja desde el ${fechaCorta(s.fechaSiembra)}${s._sembrado === null ? ", sin siembra registrada" : ""}`)
   : s.fechaSiembra > hoy ? `se siembra el ${fechaCorta(s.fechaSiembra)}` : `día ${dias(s.fechaSiembra, hoy)}`);
 
 // La que dejó «Meter todo» y nadie ha tocado: cosechada justo el último día escrito.

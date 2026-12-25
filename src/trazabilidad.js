@@ -2,6 +2,7 @@
 // que reconstruirlo de memoria»). La etiqueta de la estiba lleva un QR con su código; al escanearlo sale su cadena y, de
 // cada parcela de origen, el ciclo, la cosecha y lo que se le aplicó en ese ciclo. Sólo junta lo que ya está registrado.
 import { estaCancelado } from "./calculos.js";
+import { sembradoEl, naceDeLaRaya } from "./siembras.js";
 
 export const textoDeEstiba = (estiba) => (estiba?.codigo ? `AGRO1:E:${estiba.codigo}` : "");
 export function leerEstiba(texto, estibas = []) {
@@ -25,6 +26,6 @@ export function origenDe({ parcelasIds = [], fechaMasVieja, parcelas = [], siemb
     const aps = (aplicaciones || []).filter(a => a && !estaCancelado(a) && a.parcelaId === pid && (!desde || a.fecha >= desde) && (!hasta || a.fecha <= hasta))
       .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
       .map(a => ({ fecha: a.fecha, tipo: a.tipo || "", productos: (a.productos || []).map(x => x.nombre).filter(Boolean), aplicaron: (a.ejecutores || []).map(x => x.nombre).filter(Boolean) }));
-    return { parcelaId: pid, parcela: p?.nombre || "(ya no está en el catálogo)", ciclo: ciclo ? { cultivo: ciclo.cultivoNombre || "", variedad: ciclo.variedadNombre || "", siembra: ciclo.fechaSiembra, cosecha: ciclo.fechaCosechaReal || null } : null, aplicaciones: aps, sinCiclo: !ciclo };
+    return { parcelaId: pid, parcela: p?.nombre || "(ya no está en el catálogo)", ciclo: ciclo ? { cultivo: ciclo.cultivoNombre || "", variedad: ciclo.variedadNombre || "", siembra: sembradoEl(ciclo), cosecha: naceDeLaRaya(ciclo) && ciclo.fechaCosechaReal === ciclo.deLaRaya.hasta ? null : ciclo.fechaCosechaReal || null } : null, aplicaciones: aps, sinCiclo: !ciclo };
   });
 }

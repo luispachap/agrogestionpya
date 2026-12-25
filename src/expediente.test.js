@@ -122,3 +122,10 @@ test("lo_que_se_rego_segun_el_trabajo_registrado_tambien_va_en_el_expediente_sin
   const x = expedienteDe({ parcela: P, data: { ...DATA(), actividadesContables: [{ id: "r1", tipo: "Riego", parcelaId: P.id, fecha: "2026-12-04", costoMO: 1, _deRaya: {} }] }, hoy: HOY });
   assert.deepEqual(x.riegos, [{ fecha: "2026-12-04", horas: null, lamina: null }]); assert.equal(x.falta.some(f => /No hay riegos registrados/.test(f)), false); assert.ok(x.falta.some(f => /no dicen cuántas horas/.test(f)));
 });
+
+// 25 dic: a la IA le llegaba «Sembrado el 2026-06-29 (hace 179 días)» de un ajo que se sembró en septiembre: ese día empezó a trabajarse la tierra.
+test("el_expediente_dice_cuando_se_sembro_y_no_cuando_se_empezo_a_trabajar_la_tierra", () => {
+  const de = (mas) => { const d = DATA(); d.siembras = [{ id: "s1", parcelaId: "pa", cultivoNombre: "Ajo", fechaSiembra: "2026-06-29", fechaCosechaEstimada: "2027-07-31", estado: "activa", deLaRaya: { desde: "2026-06-29", hasta: "2026-11-13" }, ...mas }]; return expedienteDe({ parcela: P, data: d, hoy: HOY }); };
+  const x = de({ _sembrado: { desde: "2026-08-28", hasta: "2026-09-17" } }); assert.equal(x.fechaSiembra, "2026-08-28"); assert.equal(x.diasDesdeSiembra, 103); assert.match(textoDelExpediente(x), /Sembrado del 2026-08-28 al 2026-09-17 \(hace 103 días que se empezó a sembrar\)/);
+  const no = de({ _sembrado: null }); assert.equal(no.fechaSiembra, ""); assert.equal(no.diasDesdeSiembra, null); assert.doesNotMatch(textoDelExpediente(no), /Sembrado/); assert.ok(no.falta.some(f => /No hay siembra registrada: esa tierra se trabaja desde el 2026-06-29/.test(f)), no.falta.join("|"));
+});

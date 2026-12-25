@@ -208,3 +208,11 @@ lluvia son de las fechas que se digan. Lo que le deben a la bodega son sus notas
 falta) y sólo la contesta a quien ve esa pantalla; «¿qué hizo?», «¿vino?», de `trabajosDe` y de los estados de su día. De quien no hay nada no se dice que faltó. Si a dos les queda el
 nombre, se pregunta cuál. `contestar` escoge esta consulta si se nombra a alguien del personal, aunque otra también la entienda («¿cuánto ha ganado Fulano?» no es el resultado del rancho). Un
 mes se cuenta semana por semana (`diasDeCadaQuien`): `semanaDePago` toma la raya entera, y la que queda a caballo dejaba fuera sus primeros días.
+
+
+**LO SEMBRADO Y CUÁNDO SE HIZO UN TRABAJO (`src/deLoSembrado.js`, 25 dic).** «¿Qué hay sembrado?», «¿dónde hay ajo?», «¿cuántas hectáreas?», «¿qué hay en
+Rancho 4?» y «¿cuándo se sembró?» salen de `enLaTierra`, `hectareasDe` y `sembradoEl` (lo mismo que los inicios y Parcelas); lo que la raya trae sembrado y falta poner en
+el Calendario se dice aparte. «¿Cuándo se deshierbó Don José 2?» busca el trabajo por cómo empieza su nombre entre los registrados (`loHecho`, también lo pintado
+sin horas); «cosechar» tiene un nombre en cada cultivo y sale de su momento. Las dos van casi al final de `ORDEN`: el riego, una aplicación o un pago los contesta su
+consulta. Sin un cultivo, una parcela o un trabajo que se reconozca, no se contesta («¿qué hay de nuevo?», «¿cuándo es la fiesta?»). Quién está de vacaciones,
+`quienDeVacaciones`: si hoy no hay nadie, dice cuándo fueron las últimas registradas.

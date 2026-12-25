@@ -4,7 +4,7 @@
 import { fmt, sumarDias, sumarDinero, diaConNombre, diasConNombre, diaDeLaSemana, sueldoVigente, Alza } from "./calculos.js";
 import { normalP, parcelaDicha, periodoDicho, juntar, cuantos } from "./deQueSePregunta.js";
 import { semanaDePago, personalDeLaSemana } from "./semanaDePago.js";
-import { CLASES_AUSENCIA } from "./pagos.js";
+import { CLASES_AUSENCIA, ausenciasDe } from "./pagos.js";
 import { festivoEn } from "./festivos.js";
 import { trabajosDe, loHecho } from "./porPersona.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
@@ -41,6 +41,17 @@ export function quienDelPersonal(frase, data = {}) {
 }
 // El nombre que se dijo, como se escribió, cuando no es de nadie del personal.
 export const nombreDicho = (frase) => /(?:^|\s)(?:a|vino|falt[oó]|trabaj[oó]|hizo|estuvo|anduvo|anda|gan[oó]|gana|ganado|ganando|checó|lleg[oó]|hecho|cobra)\s+((?:don |doña )?\p{Lu}\p{L}+(?: \p{Lu}\p{L}+)?)/u.exec(String(frase || "").replace(/[¿?¡!.,;:«»"']/g, " "))?.[1] || "";
+
+// ¿QUIÉN ESTÁ DE VACACIONES? Hoy, o en las fechas que se digan; si hoy no hay nadie, cuándo fueron las últimas registradas (así se ve si faltó ponerle más días).
+export const pideVacaciones = (n) => /\b(quien(es)?|cuantos|cuantas personas|alguien)\b.*\b(de|sus?|en) vacaciones\b/.test(n);
+export function quienDeVacaciones(frase, { data, hoy }) {
+  const dicho = periodoDicho(frase, hoy), p = dicho.deFabrica ? periodoDicho("hoy", hoy) : dicho, gente = new Map([...(data.trabajadores || []), ...(data.encargados || [])].map(x => [x.id, x.nombre]));
+  const todas = ausenciasDe(data.eventos || [], { hasta: p.hasta }).filter(e => e.datos?.clase === "vacaciones" && gente.has(e.datos.trabajadorId)), son = todas.filter(e => e.fecha >= p.desde), nombres = (l) => juntar([...new Set(l.map(e => gente.get(e.datos.trabajadorId)))].sort((a, b) => a.localeCompare(b, "es")));
+  if (!son.length) { const u = todas.reduce((m, e) => (e.fecha > m ? e.fecha : m), ""); return { sinDatos: true, texto: u ? `${Alza(p.dice)} no hay vacaciones registradas de nadie. Las últimas, el ${diaConNombre(u)}: ${nombres(todas.filter(e => e.fecha === u))}.` : "No hay vacaciones registradas de nadie." }; }
+  if (p.desde === p.hasta) return { texto: `De vacaciones ${p.dice}: ${nombres(son)}.` };
+  const por = new Map(); for (const e of son) por.set(e.datos.trabajadorId, [...(por.get(e.datos.trabajadorId) || []), e.fecha]);
+  return { texto: [`De vacaciones ${p.dice}:`, ...[...por].map(([id, f]) => [gente.get(id), f]).sort((a, b) => a[0].localeCompare(b[0], "es")).map(([nombre, f]) => `· ${nombre}: ${f.length > 6 ? cuantos(new Set(f).size, "día", "días") : diasConNombre([...new Set(f)].sort())}`)].join("\n") };
+}
 
 export function loDeUnaPersona(frase, { data, hoy, ahora }) {
   const n = normalP(frase), q = quienDelPersonal(frase, data); if (q.varias) return { texto: `¿De quién: ${q.varias.join(" o ")}? Pregúntalo con su nombre completo.` };

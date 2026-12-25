@@ -230,6 +230,18 @@ with sync_playwright() as p:
     decir(y, "¿Vino Fulano hoy?"); r = resp(y)
     caso("de quien no está en el personal, lo dice", "no hay nadie que se llame «Fulano»" in r, plano(r))
     caso("nada tronó preguntando por una persona", not x.errs and not y.errs, (x.errs + y.errs)[:2])
+    # ── LO SEMBRADO, CUÁNDO SE HIZO UN TRABAJO Y QUIÉN ANDA DE VACACIONES (25 dic): lo del campo, sin dinero, también para el encargado ──
+    decir(y, "¿Qué hay sembrado?"); r = resp(y)
+    caso("sin nada en el Calendario lo dice, con el botón para ponerlo, y no inventa un cultivo", "Calendario" in r and "todavía no la sé contestar" not in r and "$" not in r, plano(r))
+    decir(y, "¿Cuándo se regó San Felipe 4?"); r = resp(y)
+    caso("cuándo se hizo un trabajo sale de lo registrado, con su día", "lunes 23 de noviembre" in r and "$" not in r, plano(r))
+    decir(y, "¿Cuándo se deshierbó San Felipe 4?"); r = resp(y)
+    caso("de un trabajo que no está registrado se dice, sin dar otro día", "deshierb" in r.lower() and "lunes 23" not in r and "$" not in r, plano(r))
+    decir(y, "¿Quién está de vacaciones?"); r = resp(y)
+    caso("quién está de vacaciones, y si nadie, lo dice", "No hay vacaciones registradas de nadie" in r, plano(r))
+    decir(y, "¿Cuántas hectáreas tiene San Felipe 4?"); r = resp(y)
+    caso("lo que mide una parcela", "San Felipe 4 mide 3 hectáreas" in r, plano(r))
+    caso("nada tronó preguntando por el campo", not y.errs and not g["trono"](y), y.errs[:2])
     # ── LA FACTURA EN LA CONVERSACIÓN (9 dic): el XML se abre en el aparato, sin IA, y sale la propuesta del gasto ──
     import tempfile as _tf, pathlib as _pl2
     D = _pl2.Path(_tf.mkdtemp())

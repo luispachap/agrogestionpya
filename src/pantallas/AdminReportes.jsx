@@ -6,7 +6,7 @@ import { cerrarMes, reabrirMes, estadoDeMes, ajustesPosteriores } from "../cierr
 import { conciliarMes } from "../conciliacion.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, sumarDias, periodoCorto, fechaCorta, fechaDicha, mesEnPalabras } from "../calculos";
-import { estadoDeSiembra } from "../siembras.js";
+import { estadoDeSiembra, enLaTierra } from "../siembras.js";
 import { porCiclo, cuentasDe, analisisDe, directoYAjustes, porUnidad, vendidoSinCultivo } from "../porCiclo.js";
 import { fueraDeLosCiclos } from "../cuentas.js";
 import { costoDe, today, nombreDeSiembra, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, useRenglonesConCiclo, BotonPdf, HojaPdf } from "../piezas.jsx";
@@ -332,7 +332,7 @@ function PorParcela({ data, verSiembra }) {
         {(x?.ciclos || []).map(c => { const k = `${p.id}|${c.clave}`, sus = suyas.filter(q => cicloDe.get(q.id)?.clave === c.clave), ab = abierto === k;
           return <div key={c.clave} style={{ borderTop: "1px solid var(--border-soft)" }}>
             <button className="ciclo-cabeza" aria-expanded={ab} style={{ padding: "8px 0", width: "100%" }} onClick={() => setAbierto(ab ? "" : k)}>
-              <span style={{ minWidth: 0 }}><span className="font-bold">{c.nombre}</span>{sus.some(q => q.estado === "activa") ? <span className="badge badge-green" style={{ marginLeft: 6 }}>en la tierra</span> : null}
+              <span style={{ minWidth: 0 }}><span className="font-bold">{c.nombre}</span>{enLaTierra(sus).sembradas.length ? <span className="badge badge-green" style={{ marginLeft: 6 }}>en la tierra</span> : null}
                 <span className="text-xs text-muted" style={{ display: "block", marginTop: 2 }}>{periodoCorto(c.desde, c.hasta)}{c.ingresos ? <> · vendido {fmt(c.ingresos)} · <b style={{ color: c.resultado >= 0 ? "var(--safe)" : "var(--red)" }}>resultado {fmt(c.resultado)}</b></> : null}</span></span>
               <span className="font-bold" style={{ flex: "0 0 auto" }}>{fmt(c.costo)}</span>
             </button>

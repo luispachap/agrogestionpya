@@ -16,6 +16,7 @@
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { sumarDias, diaDeLaSemana, estaCancelado, EN_DESCANSO } from "./calculos.js";
 import { cultivoEn } from "./ciclos.js";
+import { sembradoEl } from "./siembras.js";
 import { visitasDe, LO_QUE_SE_VE } from "./visitas.js";
 import { fichasDe, SUELOS, AMBIENTES } from "./rutina.js";
 import { analisisDe } from "./nutricion.js";
@@ -65,7 +66,8 @@ export function expedienteDe({ parcela, data = {}, hoy, dias = 7 } = {}) {
   const antes = recomendacionesDe(eventos).filter(r => r.parcelaId === parcela.id).slice(0, 2).flatMap(r => r.recomendaciones.filter(x => x.revision).map(x => ({ semana: r.semana, que: x.que, decision: x.revision.decision, dice: x.revision.dice || "" })));
   const falta = [];
   if (!cultivo) falta.push("No se ha dicho qué hay sembrado.");
-  if (siembra && !siembra.fechaSiembra) falta.push("El ciclo no tiene fecha de siembra.");
+  const sembrado = sembradoEl(siembra);
+  if (siembra && !sembrado) falta.push(siembra.fechaSiembra ? `No hay siembra registrada: esa tierra se trabaja desde el ${siembra.fechaSiembra}.` : "El ciclo no tiene fecha de siembra.");
   if (!(Number(parcela.hectareas) > 0)) falta.push("La parcela no tiene hectáreas.");
   if (!ficha?.suelo) falta.push("No se ha dicho el tipo de suelo.");
   if (!revisiones.length) falta.push(`Nadie dejó una revisión de esta parcela en los últimos ${dias} días.`);
@@ -77,7 +79,7 @@ export function expedienteDe({ parcela, data = {}, hoy, dias = 7 } = {}) {
   if (!aplicaciones.length) falta.push(`No hay aplicaciones registradas en los últimos ${DIAS_DE_HISTORIA} días.`);
   return {
     parcelaId: parcela.id, parcela: parcela.nombre, hectareas: Number(parcela.hectareas) || null, cultivo,
-    variedad: siembra?.variedadNombre || "", fechaSiembra: siembra?.fechaSiembra || "", diasDesdeSiembra: siembra?.fechaSiembra ? diasEntre(siembra.fechaSiembra, hoy) : null,
+    variedad: siembra?.variedadNombre || "", fechaSiembra: sembrado, finDeSiembra: sembrado && siembra._sembrado?.hasta > sembrado ? siembra._sembrado.hasta : "", diasDesdeSiembra: sembrado ? diasEntre(sembrado, hoy) : null,
     suelo: ficha?.suelo ? SUELOS[ficha.suelo] : "", ambiente: ficha?.ambiente ? AMBIENTES[ficha.ambiente] : "",
     desde, hasta: hoy, semana: lunesDe(hoy), revisiones, fotos: fotos.slice(0, MAX_FOTOS).map(f => f.ref), fotosEnTotal: fotos.length,
     aplicaciones, riegos, analisis, satelite, diagnosticos, antes, falta,
@@ -89,7 +91,7 @@ export function expedienteDe({ parcela, data = {}, hoy, dias = 7 } = {}) {
 export function textoDelExpediente(x) {
   const partes = (o) => Object.entries(o || {}).filter(([, v]) => v !== null && v !== "" && v !== undefined).map(([k, v]) => `${k} ${v}`).join(", ");
   const L = [];
-  L.push(`PARCELA: ${x.parcela}${x.hectareas ? ` (${x.hectareas} ha)` : ""}. Cultivo: ${x.cultivo || "sin decir"}${x.variedad ? `, variedad ${x.variedad}` : ""}${x.fechaSiembra ? `. Sembrado el ${x.fechaSiembra} (hace ${x.diasDesdeSiembra} días)` : ""}.`);
+  L.push(`PARCELA: ${x.parcela}${x.hectareas ? ` (${x.hectareas} ha)` : ""}. Cultivo: ${x.cultivo || "sin decir"}${x.variedad ? `, variedad ${x.variedad}` : ""}${x.fechaSiembra ? x.finDeSiembra ? `. Sembrado del ${x.fechaSiembra} al ${x.finDeSiembra} (hace ${x.diasDesdeSiembra} días que se empezó a sembrar)` : `. Sembrado el ${x.fechaSiembra} (hace ${x.diasDesdeSiembra} días)` : ""}.`);
   L.push(`Suelo: ${x.suelo || "sin decir"}. Ambiente: ${x.ambiente || "sin decir"}.`);
   L.push(`REVISIONES EN CAMPO del ${x.desde} al ${x.hasta}:`);
   L.push(...(x.revisiones.length ? x.revisiones.map(r => `- ${r.fecha} (${r.clase}): ${r.vio.join(", ") || "no dijo qué vio"}${r.nota ? `. Nota: ${r.nota}` : ""}. ${r.fotos} foto${r.fotos === 1 ? "" : "s"}.`) : ["- Ninguna."]));

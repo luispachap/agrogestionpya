@@ -4,6 +4,8 @@ import { Ic } from "../icons.jsx";
 import { useMemo } from "react";
 import { fmtN, diaConNombre, fechaCorta } from "../calculos";
 import { loUltimoDelCampo } from "../hoy.js";
+import { enLaTierra } from "../siembras.js";
+import { cuantos, juntar } from "../deQueSePregunta.js";
 import { etapaActual, reporteSiembra, progresoSiembra, today } from "../piezas.jsx";
 
 /* ──── Panel de operación: estado de TODO el rancho en vivo ──── */
@@ -58,7 +60,6 @@ function panelOperacion(data) {
     enProceso: Object.entries(enProcesoPorLabor).map(([labor, items]) => ({ labor, items })).sort((a, b) => b.items.length - a.items.length),
     pendientes: Object.entries(pendientesPorLabor).map(([labor, items]) => ({ labor, items: items.sort((x, y) => y.atraso - x.atraso) })).sort((a, b) => b.items.length - a.items.length),
     cosechas, conFases,
-    totalSiembrasActivas: siembras.length,
   };
 }
 
@@ -66,7 +67,7 @@ function panelOperacion(data) {
 /* Vista de toda la operación del rancho en este momento:
    qué se está haciendo, dónde, cuánto se lleva, y qué está atrasado. */
 function PanelOperacion({ incrustado, data, onClose, onVerParcela }) {
-  const op = panelOperacion(data), hoy = today();
+  const op = panelOperacion(data), hoy = today(), tierra = enLaTierra(data.siembras);
   const u = useMemo(() => loUltimoDelCampo({ eventos: data.eventos || [], actividades: data.actividadesContables || data.actividades || [], parcelas: data.parcelas || [], hoy }), [data.eventos, data.actividadesContables, data.actividades, data.parcelas, hoy]);
 
   return (
@@ -77,7 +78,8 @@ function PanelOperacion({ incrustado, data, onClose, onVerParcela }) {
       </div>)}
       <div className={incrustado ? undefined : "section-pad"}>
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
-          {op.totalSiembrasActivas === 1 ? "Una siembra en la tierra." : `${op.totalSiembrasActivas} siembras en la tierra.`}
+          {tierra.sembradas.length === 1 ? "Una siembra en la tierra." : `${tierra.sembradas.length} siembras en la tierra.`}
+          {tierra.porSembrar.length > 0 && ` En ${cuantos(tierra.porSembrar.length, "parcela más", "parcelas más")} se trabaja la tierra y no hay siembra registrada: ${juntar(tierra.porSembrar.map(s => (data.parcelas || []).find(p => p.id === s.parcelaId)?.nombre || "una que ya no está"))}.`}
         </div>
 
         <div className="card" aria-label="Lo último que se trabajó">

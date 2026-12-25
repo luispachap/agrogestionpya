@@ -460,6 +460,10 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   sembrado y otra entre toda la parcela. Y qué tiene una parcela se dice con `cultivoDeParcela` (el Calendario; si no, lo anotado), no con `p.cultivo`.
   Qué tuvo en un MES son todas las siembras que la ocuparon algún día de ese mes (`siembrasDelMes`, 25 dic): el mes en que se levanta el ajo
   y se siembra el maíz tiene las dos. Cuánto lleva una siembra se dice con `cuantoLleva` (`siembras.js`); un avance, sólo si el cultivo tiene fases.
+- **CUÁNDO SE SEMBRÓ NO ES CUÁNDO SE EMPEZÓ A TRABAJAR LA TIERRA (25 dic; `sembradoEl`, `conSuSiembra`, `enLaTierra` en `siembras.js`).** Una siembra que salió de
+  la raya tiene por fecha su primer trabajo (el rastreo, el subsoleo): esa fecha sirve para cargarle costos, nunca para decir «sembrado el» ni para contar sus
+  días. La siembra son los días que se registró sembrar o plantar en esa parcela y ese cultivo, en la raya o en la app; si nadie lo registró, «sin siembra
+  registrada», y no se cuenta como sembrada. Lo que corrigió una persona manda. `fechaSiembra` directo sólo para rangos de costo.
 - **EL 1 DE ENERO (24 dic).** «Resultado del año» empieza de cero y el que acaba de cerrar se ve de un toque. Una fecha nunca se vuelve a armar con el año
   de hoy (la utilidad por día de la bodega ponía el 30 de diciembre en el año que entra): viaja completa.
 - **LA COSECHA VALE LO QUE EL CLIENTE PAGÓ:** si liquidó una salida por otro total, ése (`analisisDe`), en Finanzas, en Para decidir y en el mapa.
