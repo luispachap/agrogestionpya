@@ -44,6 +44,8 @@ test("un_dia_que_nadie_ha_registrado_se_cuenta_para_todos_aunque_ya_se_haya_paga
   const actividades = [...trabajo("t1", DIAS.slice(0, 5)), ...trabajo("t2", DIAS.slice(0, 5))];
   const r = el(armar({ actividades, eventos: [pago("t1", 2500), pago("t2", 2000)] }), "2026-11-21"); assert.deepEqual([r.falta, r.estimado], [500 + 400 + 300, true], "falta capturar el sábado");
   const l = loQueHayQuePagar({ raya: r })[0]; assert.deepEqual([l.concepto, l.monto, l.estimado], ["Raya de la semana (por registrar: sábado 21)", "1200", true], "con todos pagados, decir por qué falta");
+  // Cerrado el cálculo de la semana ya no se le agregan días: sólo se pide lo que quedó pendiente.
+  const cierre = ev("cierre_semana", "2026-11-21", { ...SEM, motivo: "", renglones: [], total: 4500, totalNeto: 4500 }), con = el(armar({ actividades, eventos: [pago("t1", 2300), pago("t2", 2000), cierre] }), "2026-11-21"); assert.deepEqual([con.falta, con.estimado], [200, false]);
 });
 
 test("pagos_al_personal_y_lo_que_falta_de_la_semana_salen_de_la_misma_cuenta", () => {

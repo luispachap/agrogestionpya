@@ -27,7 +27,7 @@ import { riegosDe, pozosDe, ultimoRiego } from "./riego.js";
 import { leFaltaVencimiento } from "./deudas.js";
 import { salidasDe } from "./salidas.js";
 import { rendimientoPorBascula } from "./rendimiento.js";
-import { hoyEnElRancho, decirDeLaGente } from "./hoy.js";
+import { hoyEnElRancho, decirDeLaGente, porqueSinRegistro } from "./hoy.js";
 import { gastosComoSePagaron, resultadoDe, flujoDe } from "./cuentas.js";
 import { faltaLaBodega, DICE_SIN_LA_BODEGA } from "./bodegaYRancho.js";
 import { resumenDelPeriodo, ATRASO_DIAS } from "./climaHistorico.js";
@@ -260,7 +260,7 @@ C.hoy = {
     }
     const g = h.gente, deEseDia = esHoy ? "hoy" : "ese día", encima = esHoy ? [] : [`${Dice(p).replace(/,$/, "")}:`];
     if (PIDE_QUIEN.test(n) && g.total) {
-      const q = g.quienes, no = [...q.explicados.map(x => `· ${x.clase}: ${juntar(x.nombres)}`), q.sin.length ? `· Sin ningún registro (no se sabe si vinieron): ${juntar(q.sin)}` : ""].filter(Boolean);
+      const q = g.quienes, no = [...q.explicados.map(x => `· ${x.clase}: ${juntar(x.nombres)}`), q.sin.length ? `· Sin ningún registro (${porqueSinRegistro(g)}): ${juntar(q.sin)}` : ""].filter(Boolean);
       if (PIDE_LOS_QUE_NO.test(n)) return { texto: [...encima, no.length ? `De ${g.total} personas, no hay trabajo registrado de:` : `Hay registro de las ${g.total} personas.`, ...no].join("\n") };
       return { texto: [...encima, `Con registro ${deEseDia}: ${q.con.length ? juntar(q.con) : esHoy ? "nadie todavía" : "nadie"}.`, ...no].join("\n") };
     }

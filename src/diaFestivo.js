@@ -18,7 +18,7 @@ import { registradosPorDia, ausenciasDe, registrarAusencia, leToca } from "./pag
 import { decidirJornada, decisionesDeJornada, TIPO_ASIGNACION } from "./cuadrillas.js";
 import { TIPO_MARCA } from "./checador.js";
 import { corregirEvento, cancelarEvento, vigentes } from "./eventos.js";
-import { sueldoVigente, sumarDinero, sumarDias, diaConNombre } from "./calculos.js";
+import { sueldoVigente, sumarDinero, sumarDias, diaConNombre, diaDeLaSemana } from "./calculos.js";
 
 // Cómo está ese día: a quién le falta (le tocaba venir y no tiene nada), a quién ya se le puso, quién tiene vacaciones y
 // quién sí trabajó (con lo que se le pagaría si se le da el doble, y si alguien ya lo decidió).
@@ -94,9 +94,10 @@ export function decidirFestivoTrabajado({ dia, pago, motivo = "", permitido, qui
 // Qué festivos se enseñan hoy: los de los próximos días (se puede dejar puesto) y los que acaban de pasar, mientras algo
 // falte por decir. De un festivo en que nadie de los que faltan tiene por qué venir (un domingo) no se pregunta nada, ni de
 // uno en que el rancho todavía no llevaba aquí su trabajo (nada registrado en las dos semanas de antes).
-export const ANTES = 3, DESPUES = 7;
-export function festivosPorDecir({ hoy, antes = ANTES, despues = DESPUES, ...resto }) {
-  return festivosEntre(sumarDias(hoy, -despues), sumarDias(hoy, antes)).filter(f => registradosPorDia({ ...resto, desde: sumarDias(f.fecha, -14), hasta: f.fecha }).por.size > 0)
+// Los que pasaron se recuerdan ésta y la semana pasada completas, como cualquier día sin registrar (`elTrabajoDeHoy`).
+export const ANTES = 3;
+export function festivosPorDecir({ hoy, antes = ANTES, ...resto }) {
+  return festivosEntre(sumarDias(hoy, -6 - diaDeLaSemana(hoy)), sumarDias(hoy, antes)).filter(f => registradosPorDia({ ...resto, desde: sumarDias(f.fecha, -14), hasta: f.fecha }).por.size > 0)
     .map(f => comoEstaElDia({ fecha: f.fecha, ...resto })).filter(faltaDecir);
 }
 export const faltaDecir = (d) => !!d && (d.faltan.length > 0 || (!!d.festivo && (d.vacaciones.length > 0 || d.trabajaron.some(t => t.porDia && !t.decidido))));

@@ -1007,7 +1007,7 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = nu
               <tfoot>
                 <tr style={{ background: "#f0f0e8", fontWeight: 700 }}>
                   <td colSpan="2" style={{ padding: "6px 5px", border: "1px solid #ccc" }}>TOTAL</td>
-                  {td(fmt(totalMO))}{conRet && td(`− ${fmt(totalRet)}`)}{td(`− ${fmt(totalDesc)}`)}
+                  {td(fmt(totalMO))}{conRet && td(`− ${fmt(totalRet)}`)}{td(totalDesc > 0 ? `− ${fmt(totalDesc)}` : "—")}
                   {td(fmt(T(r => r.porMedio.transferencia)))}{td(fmt(sumarDinero(T(r => r.porMedio.efectivo), T(r => r.porMedio.otro))))}
                   {td(fmt(T(r => sumarDinero(r.prestado.map(x => x.monto)))))}{td(fmt(T(r => r.debeAlCierre)))}
                   {conFalta && td(fmt(T(r => r.saldo.pendiente)))}

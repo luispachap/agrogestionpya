@@ -17,6 +17,7 @@ import { pintadosSinMarcas } from "./cortes.js";
 import { costoDeCuadrillas } from "./eventuales.js";
 import { cuentasDeSocios } from "./cuentaSocios.js";
 import { pagadoConLaRaya } from "./dineroMovido.js";
+import { estadoDeSemana } from "./cierres.js";
 import { semanaDe, modoDeSemana, ausenciasDe, diasSinNadie, pagosA, abonosDeSemana, saldoDe, cuentasDeCuadrillas, necesidadDeLaSemana } from "./pagos.js";
 
 const YA_SE_SABE = new Set(["trabajo", "calendario", "ausencia_pagada", "ausencia_sin_pago"]);
@@ -65,12 +66,13 @@ export function semanaDePago(data, { desde, hasta, hoy, ahora }) {
 //   estimado    si en esas cifras hay días que no están registrados: `porRegistrar`   sinEstimar   a quién no se le puede calcular lo que viene
 export function loQueFaltaDeLaSemana(data, { desde, hasta, hoy, ahora }) {
   const s = semanaDePago(data, { desde, hasta, hoy, ahora }), n = necesidadDeLaSemana({ trabajadores: data.trabajadores || [], encargados: data.encargados || [], desde, hasta }), suyo = new Map(n.renglones.map(r => [r.id, r]));
+  const cerrada = estadoDeSemana(data.eventos || [], desde, hasta).estado === "cerrada";   // ya cerrada, no se le agregan días: sólo lo que quedó pendiente
   const cuentas = personalDeLaSemana(data).filter(Boolean).map(p => {
     const c = s.de(p), r = suyo.get(p.id) || null, sabido = new Map(c.sem.dias.filter(d => YA_SE_SABE.has(d.estado)).map(d => [d.fecha, d]));
-    const vienen = r ? r.fechas : [], porRegistrar = [], dudosos = [];
+    const vienen = r && !cerrada ? r.fechas : [], porRegistrar = [], dudosos = [];
     for (const f of vienen) if (!sabido.has(f) && !c.enSuRaya.has(f)) (f > hoy || s.nadie.has(f) || c.faltanMarcas.includes(f) ? porRegistrar : dudosos).push(f);
     // Quien sigue adentro: lo que lleva hoy, hasta completar su día.
-    const alDia = sumarDinero([...sabido.values()].filter(d => d.provisional).map(d => Math.max(0, sumarDinero(sueldoVigente(p, d.fecha).sueldo, -d.monto))));
+    const alDia = cerrada ? 0 : sumarDinero([...sabido.values()].filter(d => d.provisional).map(d => Math.max(0, sumarDinero(sueldoVigente(p, d.fecha).sueldo, -d.monto))));
     return { id: p.id, nombre: p.nombre, clase: p._tipo === "encargado" ? "encargado" : "trabajador", sueldo: r?.sueldo || 0, sueldoEstimado: !!r?.estimado, dias: sabido.size + c.enSuRaya.size, registrado: c.mo, porRegistrar, dudosos, alDia, p, saldo: c.saldo };
   });
   const S = (l) => sumarDinero(l), cobraron = cuentas.filter(c => c.saldo.entregado > 0).length + s.raya.personas - s.raya.por.size, yaSePago = cobraron * 2 > cuentas.filter(c => c.registrado > 0).length;

@@ -27,7 +27,6 @@ import { FestivosDelInicio } from "./festivo.jsx";
 import { aguinaldoEn, loDeEstaSemana } from "./aguinaldo.jsx";
 import { archivosPorCompletar } from "../historicoLotes.js";
 import { registradosPorDia } from "../pagos.js";
-import { festivoEn } from "../festivos.js";
 
 // El aviso de lo entregado que nadie ha cerrado. Le sale al que lo trae y al
 // encargado desde el primer plazo, y al administrador cuando pasa el segundo.
@@ -114,8 +113,7 @@ function ElTrabajoDeHoy({ t, onIr, conPagos = true }) {
   // AYER siempre a la mano (Migue, 22 dic: «para cargar lo de ayer, ¿cómo le hago?»): aunque ya tenga algo registrado.
   const ayer = sumarDias(hoy, -1), yaSale = [...t.atrasados, ...t.atrasadosDeAntes, ...t.sinMarcasAntes.map(x => x.fecha), ...t.sinSalidaAntes.map(x => x.fecha)].includes(ayer);
   const nadaHoy = t.hoySinNada || t.conAlgoHoy === 0;
-  // Un festivo de ley que nadie registró tiene su propia tarjeta (se descansó, o a quién se le paga): no es un día atrasado.
-  const atrasados = t.atrasados.filter(f => !festivoEn(f));
+  const atrasados = t.atrasados;
   return (
     <div className="card" role="region" aria-label="El trabajo de hoy" ref={tarjeta.ref} style={nadaHoy ? { borderColor: "var(--accent)" } : undefined}>
       <div className="tarjeta-cab" style={{ marginBottom: 2 }}><div className="tarjeta-cab-tx"><div className="card-title" style={{ margin: 0 }}>El trabajo de hoy</div></div>{tarjeta.boton}</div>

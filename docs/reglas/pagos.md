@@ -200,7 +200,7 @@ cuadrillas o personal y esa prueba falla, una de las dos cuentas quedó mal; no 
 **EL DÍA FESTIVO, DE UN TOQUE (23 dic; `src/festivos.js`, `src/diaFestivo.js`, `src/partes/festivo.jsx`).** El calendario sale de
 la ley (LFT art. 74: `festivosDe(año)`, con los lunes que se recorren, el 1 de octubre de cada seis años y la elección federal
 ordinaria), nadie lo captura. **La app no decide ni paga sola: pregunta.** La tarjeta sale en el inicio de administración, en El
-día y en Pagos → Asistencia desde tres días antes y hasta siete después (`festivosPorDecir`; sólo si el rancho ha registrado algo
+día y en Pagos → Asistencia desde tres días antes y toda la semana siguiente (`festivosPorDecir`; sólo si el rancho ha registrado algo
 en los 14 días anteriores), y en su día siempre. Tres cosas distintas:
 - **No se trabajó** → «Pagarles su día» (`ponerDiaSinTrabajo`): una `ausencia` de clase `festivo` por persona de planta que ese
   día le tocaba venir y de la que no hay nada. Se le paga su día (semana ÷ 6, como cualquier otro) y es costo de personal
@@ -246,7 +246,8 @@ asistente le restaban lo pagado al sueldo completo de todos, y ya con todos paga
 - `semanaDePago(data, …).de(persona)` es la cuenta de cada quien; la pantalla sólo le agrega el descuento que se está escribiendo.
 - `loQueFaltaDeLaSemana`: lo registrado sin entregar, más el sueldo de los días que faltan por registrar (los que vienen, el que nadie capturó, el de quien
   está pintado sin entrada ni salida). De quien no tiene nada un día en que los demás sí, se cuenta su sueldo mientras no se le haya pagado a la mayoría;
-  después no. Una falta sin pago ya registrada no se pide. Con todos pagados, si algo falta se dice por qué («por registrar: sábado 26»).
+  después no. Una falta sin pago ya registrada no se pide. Con todos pagados, si algo falta se dice por qué («por registrar: sábado 26»); cerrado el cálculo
+  de la semana, sólo lo que quedó pendiente.
 - **¿Alcanza?, el inicio de Finanzas y el asistente leen la misma lista** (`loDeEstaSemana`): la raya, las cuadrillas (lo registrado, aparte), lo demás que
   ya se le debe a alguien (`loDemasPorEntregar`: préstamos autorizados, bonos, primas, finiquitos, sueldo de los socios), el aguinaldo dicho y sin pagar,
   y las deudas que se vencen. Lo nuevo que se le quede a deber a una persona se agrega ahí.

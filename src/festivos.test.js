@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { festivosDe, festivoEn, festivosEntre } from "./festivos.js";
+import { elTrabajoDeHoy } from "./hoy.js";
 import { comoEstaElDia, ponerDiaSinTrabajo, quitarDiaSinTrabajo, vacacionesPorFestivo, decidirFestivoTrabajado, festivosPorDecir, faltaDecir } from "./diaFestivo.js";
 import { manoDeObra, asignar, decidirJornada } from "./cuadrillas.js";
 import { semanaDe, registrarAusencia, ausenciasDe, CLASES_AUSENCIA } from "./pagos.js";
@@ -40,6 +41,9 @@ test("el_festivo_se_puede_dejar_puesto_desde_antes_y_sale_en_el_aviso_tres_dias_
   const lunes = trabajo("t1", LUN), ver = (hoy, eventos = []) => festivosPorDecir({ hoy, personas: gente, eventos: [...lunes, ...eventos] }).map(d => d.festivo.nombre);
   assert.deepEqual(festivosPorDecir({ hoy: "2026-12-23", personas: gente, eventos: [] }), [], "un rancho que todavía no registra nada aquí no tiene qué contestar");
   assert.deepEqual(ver("2026-12-21"), []); assert.deepEqual(ver("2026-12-22"), ["Navidad"]); assert.deepEqual(ver("2026-12-29"), ["Navidad", "Año Nuevo"], "lo que nadie dijo se sigue recordando una semana");
+  // 25 dic: el sábado 2 de enero ya no estaba la tarjeta de Navidad, y ese viernes salía entre los días que a alguien se le olvidaron.
+  assert.deepEqual(ver("2027-01-02"), ["Navidad", "Año Nuevo"], "toda la semana siguiente"); assert.deepEqual(ver("2027-01-04"), ["Año Nuevo"]);
+  const t = elTrabajoDeHoy({ eventos: [...lunes], personas: gente, hoy: "2027-01-02", ahora: "2027-01-02T16:00:00Z" }); assert.ok(t.atrasadosDeAntes.includes("2026-12-24") && !t.atrasadosDeAntes.includes(NAV) && !t.atrasados.includes("2027-01-01") && t.atrasados.includes("2026-12-31"), "el festivo tiene su tarjeta: no es un día olvidado");
   const antes = ponerDiaSinTrabajo({ dia: como([]), quien: admin, cuando: a_("2026-12-23", "10:00"), azar: azar() });
   assert.deepEqual(ver("2026-12-23", antes.eventos), [], "dicho, ya no se pregunta");
   const s = semanaDe({ trabajador: gente[0], desde: LUN, hasta: DOM, hoy: "2026-12-23", ausencias: antes.eventos });

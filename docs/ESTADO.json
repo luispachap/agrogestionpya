@@ -3420,6 +3420,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Sólo cuenta lo que pase de lo registrado. En lo del rancho había un día así."
+  },
+  {
+   "n": 287,
+   "modulo": "Inicio",
+   "que": "Un festivo de ley que nadie registró perdía su tarjeta a los ocho días y salía entre los días que a alguien se le olvidaron; y el inicio de Dirección y el asistente decían «no se sabe si vinieron» en Navidad",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La tarjeta sigue toda la semana siguiente, y de quien no tiene registro se dice que es festivo."
   }
  ],
  "no_se_pudo": [

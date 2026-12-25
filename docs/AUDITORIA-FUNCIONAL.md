@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (286: 286 corregidos, 27 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (287: 287 corregidos, 28 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -395,6 +395,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 284 | Pagos al personal | Pagar a todos decía que proponía la transferencia de la semana pasada, y si esa semana se había pagado con la raya de Excel proponía todo en efectivo | P1 | Corregido **sin publicar**: También lee la raya. A quien se le dispersó ahí con un nombre sin ligar se le nombra. Salió al ensayar el primer sábado que se va a pagar en la app. |
 | 285 | Finanzas | Ya con todos pagados, ¿Alcanza?, el inicio de Finanzas, ¿Cómo vamos? y el asistente seguían pidiendo dinero para la raya: el sueldo de quien no vino y lo abonado a préstamos. Y no contaban las cuadrillas registradas ni un finiquito, un bono o un préstamo autorizado por entregar | P1 | Corregido **sin publicar**: Una sola cuenta de la semana de pago (src/semanaDePago.js), la misma de Pagos al personal. |
 | 286 | De la raya al costo | El pago de una persona que en la raya venía sin sus días escritos costaba completo aunque la app ya trajera sus días de esa semana: contaba dos veces | P1 | Corregido **sin publicar**: Sólo cuenta lo que pase de lo registrado. En lo del rancho había un día así. |
+| 287 | Inicio | Un festivo de ley que nadie registró perdía su tarjeta a los ocho días y salía entre los días que a alguien se le olvidaron; y el inicio de Dirección y el asistente decían «no se sabe si vinieron» en Navidad | P2 | Corregido **sin publicar**: La tarjeta sigue toda la semana siguiente, y de quien no tiene registro se dice que es festivo. |
 
 ## Lo que no se pudo ejecutar y por qué
 

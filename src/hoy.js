@@ -10,15 +10,17 @@ import { estadoDeSemana } from "./cierres.js";
 import { vigentes } from "./eventos.js";
 import { esSoloConsumo } from "./movimientos.js";
 import { nombreDeBodega } from "./cuadrillas.js";
+import { festivoEn } from "./festivos.js";
 
 const nombreDe = (lista, id) => (lista || []).find(x => x.id === id)?.nombre || "";
 // Lo de la gente en palabras, para el inicio de Dirección y para quien se lo pregunta al asistente.
+export const porqueSinRegistro = (g) => (g.festivo ? `es festivo: ${g.festivo}` : "no se sabe si vinieron");
 const mayuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : "");
 export const decirDeLaGenteEnUna = (g) => mayuscula(decirDeLaGente(g).filter(x => g.conAlgo || !x.startsWith("nadie")).join(" · "));
 export const decirDeLaGente = (g) => [
   g.checaron ? `${g.checaron} ${g.checaron === 1 ? "checó" : "checaron"} entrada${g.pasado ? "" : ` (${g.adentro} ${g.adentro === 1 ? "sigue" : "siguen"} adentro)`}` : g.pasado ? "nadie checó entrada" : "nadie ha checado entrada",
   g.sinMarcas ? `${g.sinMarcas} en la tabla del día sin su entrada y su salida` : "", g.sinChecarConActividad ? `${g.sinChecarConActividad} con trabajo registrado sin checar` : "",
-  g.porRevisar ? `${g.porRevisar} con marcas por revisar` : "", ...(g.explicados || []).map(x => `${x.clase.toLowerCase()}: ${x.cuantos}`), g.sinRegistro ? `${g.sinRegistro} sin ningún registro (no se sabe si vinieron)` : ""].filter(Boolean);
+  g.porRevisar ? `${g.porRevisar} con marcas por revisar` : "", ...(g.explicados || []).map(x => `${x.clase.toLowerCase()}: ${x.cuantos}`), g.sinRegistro ? `${g.sinRegistro} sin ningún registro (${porqueSinRegistro(g)})` : ""].filter(Boolean);
 
 //
 // ES LA MISMA CUENTA QUE LA DE «EL TRABAJO DE HOY» (23 dic: a la misma hora el inicio de la administración decía «hay registro
@@ -62,7 +64,7 @@ export function hoyEnElRancho({ eventos = [], trabajadores = [], encargados = []
   const explicados = [...porque.values()].reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map()), nombres = (l) => l.map(p => p.nombre || "Sin nombre").sort((a, b) => a.localeCompare(b, "es"));
   return {
     gente: {
-      total: activos.length, conAlgo: conAlgo.size, sinMarcas: [...pintados].filter(id => !checaron.has(id)).length, explicados: [...explicados].map(([clase, cuantos]) => ({ clase, cuantos })),
+      total: activos.length, festivo: festivoEn(hoy)?.nombre || "", conAlgo: conAlgo.size, sinMarcas: [...pintados].filter(id => !checaron.has(id)).length, explicados: [...explicados].map(([clase, cuantos]) => ({ clase, cuantos })),
       adentro: dia.adentro.length, salieron: dia.salieron.length, porRevisar: dia.porRevisar.length, checaron: checaron.size,
       sinChecarConActividad: [...conActividad].filter(id => !checaron.has(id)).length,
       sinRegistro: activos.filter(p => !conAlgo.has(p.id)).length, pasado: hoy < deVerdad,
@@ -124,13 +126,14 @@ export function elTrabajoDeHoy({ eventos = [], personas = [], actividades = [], 
   const pasada = { ...base, desde: lunesPasado, hasta: domingoPasado };
   const primero = [...registradosPorDia(pasada).por.keys()].sort()[0] || null;
   const atrasadosDeAntes = primero && estadoDeSemana(todos, lunesPasado, domingoPasado).estado !== "cerrada" ? diasSinNadie({ ...pasada, hoy }).filter(f => f > primero) : [];
+  // Un festivo de ley que nadie registró no es un día que se olvidó: tiene su propia tarjeta (se descansó, o a quién se le paga el doble).
   return {
-    atrasadosDeAntes,
+    atrasadosDeAntes: atrasadosDeAntes.filter(f => !festivoEn(f)),
     gente: gente.length,
     conAlgoHoy: (por.get(hoy) || new Set()).size,
     sinMarcasHoy: sinMarcas(hoy),
     hoySinNada: sinNadie.includes(hoy),
-    atrasados: sinNadie.filter(f => f < hoy),
+    atrasados: sinNadie.filter(f => f < hoy && !festivoEn(f)),
     sinMarcasAntes: antes.map(f => ({ fecha: f, cuantos: sinMarcas(f) })).filter(x => x.cuantos > 0),
     // Hoy sólo se dice cuando ya acabó el último corte: antes es lo normal (la salida va al final).
     sinSalidaHoy: yaAcaboHoy ? sinSalida(hoy) : 0,

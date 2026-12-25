@@ -63,6 +63,12 @@ test("a_quien_se_pinto_por_error_y_se_borro_no_se_le_registro_nada", () => {
   assert.equal(de([...eventos, ev("a2", "asignacion", "09", { trabajadorIds: ["t2"], parcelaId: "p1", actividad: "Riego" })]), 2, "si se vuelve a pintar, sí");
 });
 
+// 25 dic: en Navidad el inicio de Dirección decía «22 sin ningún registro (no se sabe si vinieron)», y el de la administración, que era festivo.
+test("en_un_festivo_de_ley_se_dice_que_es_festivo_a_quien_no_tiene_registro", () => {
+  const gente = (fecha) => hoyEnElRancho({ trabajadores: [{ id: "t1", nombre: "Uno", activo: true }, { id: "t2", nombre: "Dos", activo: true }], hoy: fecha, ahora: `${fecha}T18:00:00.000Z` }).gente;
+  assert.equal(decirDeLaGenteEnUna(gente("2026-12-25")), "2 sin ningún registro (es festivo: Navidad)"); assert.equal(decirDeLaGenteEnUna(gente("2026-12-24")), "2 sin ningún registro (no se sabe si vinieron)");
+});
+
 test("el_resumen_de_hoy_solo_informa_no_dice_falta_ni_no_vino_ni_ordena", () => {
   const texto = readFileSync(new URL("./hoy.js", import.meta.url), "utf8").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
   assert.ok(!/no vino|falt[óo]\b|deber[ií]a|hay que/i.test(texto));
