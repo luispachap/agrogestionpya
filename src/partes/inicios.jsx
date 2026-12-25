@@ -1,7 +1,7 @@
 // EL INICIO DE CADA PERFIL, con sus tarjetas (docs/reglas/pantallas.md).
 import { ajusteVigente } from "../cuadrillas.js";
 import { porCerrar, avisosPara } from "../movimientos.js";
-import { fmtN, fmt, sumarDinero, fechaLocal, periodoCorto, vivos, fechaDicha } from "../calculos";
+import { fmtN, fmt, sumarDinero, fechaLocal, periodoCorto, vivos, fechaDicha, estaCancelado } from "../calculos";
 import { loQueSeDebe } from "../deudas.js";
 import { cifrasDelInicio, gastosComoSePagaron } from "../cuentas.js";
 import { loQueFaltaCobrar } from "../dineroMovido.js";
@@ -16,7 +16,7 @@ import { diaConNombre, ordenarAvisos, sumarDias, cuantos } from "../calculos.js"
 import { semanasSinPagar } from "../semanaDePago.js";
 import { catalogoDeClaves } from "../claves.js";
 import { lugarDeActividad } from "../acomodoRaya.js";
-import { loHecho } from "../porPersona.js";
+import { loHecho, aplicadoSinDecirConQue } from "../porPersona.js";
 import { periodosDelInicio, periodoDe, PERIODO_DE_FABRICA } from "../periodos.js";
 import { estaQuitada } from "../menu.js";
 import { LLAVES } from "../supabase";
@@ -300,8 +300,11 @@ export function EncargadoHome({ data, session, onNav, onIr, onLogout, online }) 
 
 /* ════════════ PERFIL AGRÓNOMO ════════════ */
 export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd }) {
-  const apls = (data.aplicaciones || []).filter(a => a.registradoPor === session.id);
-  const esteMes = apls.filter(a => a.fecha.slice(0, 7) === today().slice(0, 7));
+  // Las del rancho, las haya registrado quien las haya registrado, y lo que se fumigó o fertilizó según el trabajo registrado, que no dice con qué.
+  // (25 dic: sólo contaba las que registraba él, también las canceladas, y decía «0 este mes» con las de la raya adentro.)
+  const hoyDia = today(), sinDecir = useMemo(() => aplicadoSinDecirConQue({ aplicaciones: data.aplicaciones || [], actividades: data.actividadesContables || [], eventos: data.eventos || [], catalogo: catalogoDeClaves(data.eventos || []), hoy: hoyDia }), [data.aplicaciones, data.actividadesContables, data.eventos, hoyDia]);
+  const apls = [...(data.aplicaciones || []).filter(a => a?.fecha && !estaCancelado(a)).map(a => ({ id: a.id, fecha: a.fecha, tipo: a.tipo, parcelaId: a.parcelaId, dice: cuantos((a.productos || []).length, "producto", "productos") })), ...sinDecir.map(x => ({ id: x.id, fecha: x.fecha, tipo: x.tipo, parcelaId: x.parcelaId, dice: "no dice con qué", falta: true }))].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const esteMes = apls.filter(a => a.fecha.slice(0, 7) === hoyDia.slice(0, 7)), mesSinDecir = esteMes.filter(a => a.falta).length;
   const parcelasActivas = data.parcelas.filter(p => p && p.activo !== false).length, enLaTierra = (data.siembras || []).filter(s => s.estado === "activa").length;
   const tareasMias = (data.tareas || []).filter(t => t.asignadoPor === session.id && t.estado === "pendiente");
 
@@ -316,7 +319,7 @@ export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd 
         {/* Lo que el sistema no sabe y él sí (qué hay sembrado, cuánto mide, la etiqueta): se le pregunta aquí, una a la vez. */}
         {add && upd && <TePregunta data={data} add={add} upd={upd} session={session} />}
         <div className="stat-row">
-          <div className="stat-card"><div className="stat-label">Aplicaciones del mes</div><div className="stat-val">{esteMes.length}</div></div>
+          <div className="stat-card"><div className="stat-label">Aplicaciones del mes</div><div className="stat-val">{esteMes.length}</div>{mesSinDecir > 0 && <div className="stat-sub">{mesSinDecir === esteMes.length ? "" : `${mesSinDecir} `}sin decir con qué</div>}</div>
           <div className="stat-card" style={{ cursor: "pointer" }} onClick={() => onNav("panel-parcelas")}><div className="stat-label">Siembras en la tierra</div><div className="stat-val">{enLaTierra}</div><div className="stat-sub">de {parcelasActivas} {parcelasActivas === 1 ? "parcela" : "parcelas"}</div></div>
         </div>
 
@@ -324,14 +327,14 @@ export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd 
         <AccesosInicio />
 
         <div className="card">
-          <div className="card-title">Últimas aplicaciones</div>
-          {apls.length === 0 && <div className="text-muted text-sm">Aún no has registrado aplicaciones</div>}
-          {[...apls].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5).map(a => {
+          <div className="flex-b mb-2"><span className="card-title" style={{ marginBottom: 0 }}>Últimas aplicaciones</span><button className="btn-ghost btn-sm" onClick={() => onNav("aplicaciones")}>Ver todas ›</button></div>
+          {apls.length === 0 && <div className="text-muted text-sm">Todavía no hay aplicaciones registradas</div>}
+          {apls.slice(0, 5).map(a => {
             const p = data.parcelas.find(x => x.id === a.parcelaId);
             return (
               <div key={a.id} className="list-item">
                 <div className="li-icon"><Ic e="🧪" /></div>
-                <div className="li-body"><div className="li-title">{a.tipo} · {p?.nombre || "—"}</div><div className="li-sub">{fechaDicha(a.fecha)} · {(a.productos || []).length} producto(s)</div></div>
+                <div className="li-body"><div className="li-title">{a.tipo} · {p?.nombre || "—"}</div><div className="li-sub">{fechaDicha(a.fecha)} · {a.dice}</div></div>
               </div>
             );
           })}

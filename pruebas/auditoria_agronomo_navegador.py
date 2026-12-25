@@ -4,7 +4,7 @@ costo de la parcela y flujo de efectivo. Con recarga, el aparato del administrad
 Uso:  VITE_SUPABASE_URL=http://localhost:5199 VITE_SUPABASE_ANON_KEY=prueba npx vite --port 5174 &
       python3 pruebas/auditoria_agronomo_navegador.py"""
 import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
-import datetime, json, pathlib, sys
+import datetime, json, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "apoyo")); import nube_entera as N
 from playwright.sync_api import sync_playwright
 URL = "http://localhost:5174/"; HOY = "2026-11-19"
@@ -17,6 +17,8 @@ nube = N.Nube([ADM, AGR, ENC])
 E = {"_espacio": "localhost"}
 nube.t["ranchos"] = {"r1": {"id": "r1", "nombre": "RANCHO INVENTADO", "datos": E, "actualizado": "2026-11-01T00:00:00Z"}}
 nube.t["parcelas"] = {"p1": {"id": "p1", "nombre": "PARCELA UNO", "rancho_id": "r1", "datos": {"hectareas": 2, "cultivo": "Ajo", "emoji": "🌾", **E}, "actualizado": "2026-11-01T00:00:00Z"}}
+# Un día de fumigar que sólo está en el trabajo registrado: no dice con qué (así viene de la raya).
+nube.t["actividades"] = {"af1": {"id": "af1", "fecha": "2026-11-12", "tipo": "Fumigar", "parcela_id": "p1", "datos": {"insumos": [], "costoTotal": 0, "registradoPor": {"tipo": "trabajador", "id": "t-ya-no", "nombre": "TRABAJADOR INVENTADO"}, **E}, "actualizado": "2026-11-12T20:00:00Z"}}
 ir = lambda pg, p: (pg.evaluate("p => window.__agroIr(p)", "home"), pg.wait_for_timeout(250), pg.evaluate("p => window.__agroIr(p)", p), pg.wait_for_timeout(600))
 campo = lambda pg, etiqueta: pg.locator(".form-group", has=pg.locator("label", has_text=etiqueta)).locator("input, select, textarea").first
 datos = lambda pg: pg.evaluate("() => window.__agroDatos")
@@ -118,6 +120,14 @@ with sync_playwright() as p:
     caso("el promedio de hoy ya es otro ($417.65 por litro)…", abs(f["costo_unit"] - (5200 + 9000) / 34) < 0.01 and f["existencia"] == 34, [f["existencia"], f["costo_unit"]])
     caso("…y la aplicación de la mañana sigue costando $1,300: lo ya registrado no se recalcula", len(eg) == 1 and eg[0]["monto"] == 1300 and cz["egresos"] == 1300, [eg[0]["monto"], cz["egresos"]])
     caso("el inventario vale lo que había más lo comprado: $14,200", cz["inv"]["valor"] == 14200, cz["inv"])
+
+    # ══ 5. Lo que se fumigó según el trabajo registrado, sin decir con qué (25 dic: aquí decía que no había aplicaciones) ══
+    G.evaluate("p => window.__agroIr(p)", "home"); G.wait_for_timeout(600); t = plano(G.locator("body").inner_text())
+    caso("el inicio del agrónomo cuenta las dos del mes y dice que una no dice con qué", re.search(r"APLICACIONES DEL MES \| 2 \| 1 sin decir con qué", t, re.I) and "Fumigar · PARCELA UNO | 12 nov 2026 · no dice con qué" in t, t[:900])
+    ir(G, "aplicaciones"); sd = G.get_by_role("region", name="Aplicaciones sin decir con qué"); ts = plano(sd.inner_text()) if sd.count() else ""
+    caso("Aplicaciones la enseña aparte, con su día y su parcela; la que sí dice con qué no está ahí", "no dice con qué (1)" in ts and "Fumigar · PARCELA UNO" in ts and "12 nov 2026 · 1 persona" in ts, ts)
+    sd.get_by_role("button", name="Decir con qué: Fumigar en PARCELA UNO el 12 nov 2026").click(); G.wait_for_timeout(500)
+    caso("«Decir con qué» abre el registro con ese día y esa parcela puestos; nada se guarda solo", G.locator("input[type=date]").first.input_value() == "2026-11-12" and G.locator(".card.ab select").first.input_value() == "p1" and len(datos(G)["aplicaciones"]) == 1, [G.locator("input[type=date]").first.input_value(), len(datos(G)["aplicaciones"])])
 
     caso("la base no rechazó ningún registro por identificador ocupado", not nube.ocupados, nube.ocupados[:4])
     caso("ninguna pantalla tronó", not errs, errs[:3])

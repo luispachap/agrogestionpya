@@ -80,7 +80,7 @@ with sync_playwright() as p:
     uno = plano(A.get_by_label("Ciclos de PARCELA UNO", exact=True).inner_text())
     caso("lo vendido en noviembre es del ajo de la temporada pasada: $5,000 contra $1,300 de costo", "vendido $5,000" in uno and "resultado $3,700" in uno, uno)
     abrir_siembra(A, "PARCELA UNO", "Ajo 2026-2027"); tx = cuerpo(A)
-    caso("el reporte del ciclo: $2,700 de costo, todavía sin ventas, y 500 kg cosechados a $5.40 el kilo", "$2,700" in tx and "INGRESOS | $0" in tx and "500" in tx and "$5.40" in tx, tx[:1500])
+    caso("el reporte del ciclo: $2,700 de costo, todavía sin ventas (no dice que perdió: no se sabe), y 500 kg cosechados a $5.40 el kilo", "$2,700" in tx and "INGRESOS | —" in tx and "UTILIDAD DEL CICLO | Todavía no se sabe | No tiene ventas registradas con su cultivo." in tx and "500" in tx and "$5.40" in tx, tx[:1500])
     caso("RENDIMIENTO del ciclo: 500 kg en 2 ha = 250 kg por hectárea", re.search(r"Rendimiento/ha \| 250 kg", tx), tx[tx.find("Cosecha y rendimiento"):][:300])
     A.locator(".top-bar .btn-ghost").first.click(); A.wait_for_timeout(300)
     A.locator(".tab-pill", has_text="Por cultivo").click(); A.wait_for_timeout(400); tx = cuerpo(A)

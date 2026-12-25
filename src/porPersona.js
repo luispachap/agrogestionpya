@@ -60,6 +60,13 @@ export function loHecho({ actividades = [], eventos = [], catalogo = new Map(), 
   const l = [...pintado.map(({ actividad, ...x }) => ({ ...x, id: `tab:${x.fecha}|${x.parcelaId || x.cultivoBodega}|${actividad}`, tipo: actividad, costoTotal: 0, sinHoras: true })), ...ultimasActividades(actividades.filter(a => !esSoloConsumo(a)), { catalogo, cuantas: Infinity, quien })];
   return l.sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, cuantas);
 }
+// FUMIGAR O FERTILIZAR EN EL TRABAJO REGISTRADO, SIN DECIR CON QUÉ: la raya y la tabla del día traen el día, la parcela y quiénes, no el producto. Un renglón por día y
+// parcela, lo más nuevo primero. El que ya tiene su aplicación registrada ese día en esa parcela no sale.
+export const ES_APLICAR = /^(fumig|asperj|fertiliz|fertirrig|abonar|aplicar)/i;
+export function aplicadoSinDecirConQue({ aplicaciones = [], hoy = "", ...registros } = {}) {
+  const dichas = new Set((aplicaciones || []).filter(a => a?.fecha && !a.cancelado).map(a => `${a.fecha}|${a.parcelaId}`));
+  return loHecho({ ...registros, hasta: hoy, cuantas: Infinity }).filter(x => x.parcelaId && ES_APLICAR.test(x.tipo) && !dichas.has(`${x.fecha}|${x.parcelaId}`));
+}
 
 // Lo que se le pagó a uno por su GRUPO («17X350», o un renglón de cincuenta mil pesos a nombre del responsable) es costo del rancho,
 // pero no es lo que esa persona ganó ni un día suyo. Más de esto en un solo día no es el sueldo de una persona.

@@ -8,7 +8,7 @@
 // los últimos tres meses. Puro: no guarda nada.
 import { fmt, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, delRancho, periodoCorto, Alza, cuantos } from "./calculos.js";
 import { ultimosDias, ultimosMeses } from "./periodos.js";
-import { porCiclo, cuentasDe, analisisDe } from "./porCiclo.js";
+import { porCiclo, cuentasDe, analisisDe, vendidoSinCultivo } from "./porCiclo.js";
 import { nombreDelCultivo, apartadoDe, APARTADOS } from "./ciclosDelRancho.js";
 import { vendidoDe, gastadoDe, resultadoDe, fueraDeLosCiclos } from "./cuentas.js";
 
@@ -134,7 +134,7 @@ function ciclosDe(data, h, hoy) {
 const ojo = (c) => (c.falta.length ? `· Ojo, le puede faltar costo (${c.falta[0]}).` : "");
 // Lo vendido que no dice de qué cultivo es: casi siempre, lo que tomó la bodega (su libro no lo dice). Sin esto, el ajo parece puro costo.
 const sinCultivoDicho = (data, p = null) => {
-  const l = porCiclo(data).renglones.filter(r => r.tipo === "ingreso" && !r.cultivo && (!p || (r.fecha >= p.desde && r.fecha <= p.hasta))), S = (x) => sumarDinero(x.map(r => r.monto)), m = S(l), bodega = S(l.filter(r => String(r.id).startsWith("bodega-")));
+  const { total: m, bodega } = vendidoSinCultivo(data, p);
   return m > 0 ? `Aparte hay ${fmt(m)} vendidos que no dicen de qué cultivo${bodega === m ? ": es lo que tomó la bodega" : bodega > 0 ? `; de eso, ${fmt(bodega)} es lo que tomó la bodega` : ""}.` : "";
 };
 

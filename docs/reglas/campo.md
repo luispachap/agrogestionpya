@@ -220,3 +220,9 @@ jeringa y los potreros. Dos reglas mandan ahí:
 avance reportado). Sin fases dadas de alta en el cultivo no se dice «0 % · A tiempo». De una parcela sin siembra activa se dice de qué
 ciclo fue lo último, y no «falta decir qué hay sembrado» como si no se supiera nada. Lo cosechado de una semana o temporada mira también la
 báscula (`cosechadoEntre`) y no suma cajas con kilos.
+
+**FUMIGAR O FERTILIZAR EN EL TRABAJO TAMBIÉN ES UNA APLICACIÓN, AUNQUE NO DIGA CON QUÉ (25 dic; `aplicadoSinDecirConQue`, `src/porPersona.js`).**
+Aplicaciones decía «sin aplicaciones registradas» y el inicio del agrónomo «0 este mes» con decenas de días de fumigar y fertilizar en la raya. Ahora
+salen aparte, con su día, su parcela y cuántos fueron, y «Decir con qué» abre el registro con el día y la parcela puestos: nada se guarda
+solo ni se adivina un producto. El día que ya tiene su aplicación registrada en esa parcela no sale. El inicio del agrónomo cuenta las del
+rancho, las haya registrado quien las haya registrado (contaba sólo las suyas, también las canceladas).

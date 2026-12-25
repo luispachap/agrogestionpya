@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (302: 302 corregidos, 20 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (304: 304 corregidos, 22 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -411,6 +411,8 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 300 | Inventario | Inventario → Movimientos decía que todavía no había movimientos con entradas, entregas y consumos del almacén ya registrados: sólo leía los insumos tecleados en una actividad | P2 | Corregido **sin publicar**: Sale todo lo que pasó, con a dónde fue y cuánto cambió la existencia. |
 | 301 | Préstamos y actividades | Personal → Actividades decía que no había actividades registradas con todo lo de la raya y la tabla del día adentro, y «Últimas actividades» del inicio no enseñaba lo que ya estaba en la tabla del día cuando le faltaban las horas | P2 | Corregido **sin publicar**: Una sola lista para las dos pantallas, con quiénes; lo que no tiene horas se dice. |
 | 302 | Pagos al personal | Al empezar otra semana, lo que se quedó sin pagar de la anterior no se decía en ningún lado: el inicio, ¿Alcanza?, el inicio de Finanzas y el asistente sólo contaban la semana que corre | P1 | Corregido **sin publicar**: El inicio lo dice con su botón, y se cuenta en ¿Alcanza? y en lo que falta pagar. La semana pagada con la raya de Excel no sale. |
+| 303 | Aplicaciones | Aplicaciones decía que no había ninguna y el inicio del agrónomo que cero este mes, con decenas de días de fumigar y fertilizar en el trabajo de la raya; y el inicio del agrónomo sólo contaba las que registraba él, también las canceladas | P2 | Corregido **sin publicar**: Salen aparte, sin decir con qué, con un botón que abre el registro con su día y su parcela. |
+| 304 | Reportes | El detalle de un ciclo sin ventas registradas decía que había perdido todo lo que costó, y el mapa y «Para decidir» que no se sabe | P2 | Corregido **sin publicar**: Dice que todavía no se sabe, y cuánto de lo que tomó la bodega no dice de qué cultivo fue. |
 
 ## Lo que no se pudo ejecutar y por qué
 

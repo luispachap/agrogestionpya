@@ -1,7 +1,7 @@
 // Lo que ha trabajado cada persona (23 dic). Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { trabajoPorPersona, nombresSinDueno, trabajosDe, ultimoDiaPorParcela, pintadoSinHoras, loHecho } from "./porPersona.js";
+import { trabajoPorPersona, nombresSinDueno, trabajosDe, ultimoDiaPorParcela, pintadoSinHoras, loHecho, aplicadoSinDecirConQue } from "./porPersona.js";
 import { ligarPersonaDeRaya } from "./costoRaya.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
 
@@ -46,4 +46,14 @@ test("lo_ultimo_que_se_hizo_trae_lo_de_la_tabla_del_dia_aunque_le_falten_las_hor
   const como = { t1: "Ana", t2: "Beto", t3: "Carla" }, l = loHecho({ actividades, eventos, hasta: "2026-12-25", cuantas: Infinity, quien: (a) => a.registradoPor.nombre, nombre: (id) => como[id] });
   assert.deepEqual(l.map(x => [x.fecha, x.tipo, x.personas, x.quienes, !!x.sinHoras, lugarDeActividad(x, () => "EL LLANO")]), [["2026-12-23", "Aflojar hule", 2, ["Ana", "Beto"], true, "EL LLANO"], ["2026-12-23", "Reparar", 1, ["Carla"], true, "Bodega (general)"], ["2026-12-22", "Encostalar", 1, ["Ana"], false, "Bodega · Frijol"]], "lo de mañana todavía no se hizo; lo usado del almacén no es trabajo");
   assert.deepEqual(loHecho({ actividades, eventos, hasta: "2026-12-25", cuantas: 1 }).map(x => [x.tipo, x.personas, x.quienes]), [["Aflojar hule", 2, undefined]]); assert.deepEqual(loHecho(), []);
+});
+
+// 25 dic: Aplicaciones decía «sin aplicaciones registradas» y el inicio del agrónomo «0 este mes», con setenta y ocho días de fumigar y fertilizar en la raya.
+test("fumigar_o_fertilizar_en_el_trabajo_tambien_es_una_aplicacion_aunque_no_diga_con_que", () => {
+  const de = (id, fecha, parcelaId, tipo, mas = {}) => ({ id, fecha, parcelaId, tipo, trabajadorNombre: "ALGUIEN", _deRaya: {}, costoMO: 5, costoTotal: 5, ...mas });
+  const actividades = [de("a", "2026-12-17", "p1", "A07"), de("b", "2026-12-17", "p1", "A07", { trabajadorNombre: "OTRO" }), de("c", "2026-11-05", "p2", "Fertilización"), de("d", "2026-11-04", "p2", "Fertilización"), de("e", "2026-12-10", "p1", "Riego"), de("f", "2026-12-01", null, "A07")];
+  const catalogo = new Map([["A07", { significado: "FUMIGAR" }]]), dice = (aplicaciones) => aplicadoSinDecirConQue({ actividades, aplicaciones, catalogo, hoy: "2026-12-25" }).map(x => [x.fecha, x.parcelaId, x.tipo, x.personas]);
+  assert.deepEqual(dice([]), [["2026-12-17", "p1", "Fumigar", 2], ["2026-11-05", "p2", "Fertilización", 1], ["2026-11-04", "p2", "Fertilización", 1]], "regar no es aplicar; sin parcela no se sabe dónde");
+  assert.deepEqual(dice([{ id: "x", parcelaId: "p1", fecha: "2026-12-17", tipo: "Foliar" }, { id: "y", parcelaId: "p2", fecha: "2026-11-05", tipo: "Otro", cancelado: { motivo: "no fue" } }]), [["2026-11-05", "p2", "Fertilización", 1], ["2026-11-04", "p2", "Fertilización", 1]], "la que ya se registró con su producto no se pregunta otra vez; una cancelada no cuenta");
+  assert.deepEqual(aplicadoSinDecirConQue(), []);
 });

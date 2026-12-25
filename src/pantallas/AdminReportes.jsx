@@ -7,7 +7,7 @@ import { conciliarMes } from "../conciliacion.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, sumarDias, periodoCorto, fechaCorta, fechaDicha, mesEnPalabras } from "../calculos";
 import { estadoDeSiembra } from "../siembras.js";
-import { porCiclo, cuentasDe, analisisDe, directoYAjustes, porUnidad } from "../porCiclo.js";
+import { porCiclo, cuentasDe, analisisDe, directoYAjustes, porUnidad, vendidoSinCultivo } from "../porCiclo.js";
 import { fueraDeLosCiclos } from "../cuentas.js";
 import { costoDe, today, nombreDeSiembra, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, useRenglonesConCiclo, BotonPdf, HojaPdf } from "../piezas.jsx";
 import { hojaDelCierre } from "../reportesPdf.js";
@@ -30,6 +30,20 @@ function reporteTemporada(data, c) {
     porParcela: c.parcelas.map(p => ({ id: p.parcelaId, nombre: p.nombre, ha: p.ha, costo: p.costo, ingresos: p.ingresos, utilidad: sumarDinero(p.ingresos, -p.costo), siembra: repDe(p.parcelaId)[0]?.si.id || null, suelta: p.suelta, cosecha: repDe(p.parcelaId).reduce((n, r) => n + r.cosechaTotal, 0), cosechaUnidad: repDe(p.parcelaId)[0]?.cosechaUnidad || "" })).sort((a, b) => b.costo - a.costo) };
 }
 const haDicha = (t) => (t.hectareas ? `${fmtN(t.hectareas)} ha` : t.faltanHa?.length ? `faltan las hectáreas de ${t.faltanHa.join(", ")}` : "sin hectáreas dichas");
+
+// LO QUE DEJÓ UN CICLO. Sin ventas con su cultivo dicho no se sabe: «utilidad −$2,905» era lo que costó, no una pérdida, y el mapa y «Para decidir» ya
+// contestaban «no se sabe» (25 dic). Lo que tomó la bodega no dice de qué cultivo fue: se dice cuánto es, y que no está aquí.
+function LoQueDejo({ titulo, ingreso, costo, completo, data }) {
+  const utilidad = sumarDinero(ingreso, -costo), bodega = ingreso > 0 ? 0 : vendidoSinCultivo(data).bodega;
+  return (
+    <div className="stat-row"><div className="stat-card wide">
+      <div className="stat-label">{titulo}</div>
+      <div className="stat-val" style={{ fontSize: 22, color: !(ingreso > 0) ? undefined : utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{ingreso > 0 ? fmt(utilidad) : "Todavía no se sabe"}</div>
+      {ingreso > 0 ? completo?.hayMas && <div className="stat-sub">Con costo directo. Con costo completo: {fmt(ingreso - completo.completo)}</div>
+        : <div className="stat-sub">No tiene ventas registradas con su cultivo.{bodega > 0 ? ` Lo que la bodega le ha tomado al rancho (${fmt(bodega)}) no dice de qué cultivo fue: no está aquí.` : ""}</div>}
+    </div></div>
+  );
+}
 
 // LAS DOS CIFRAS. El costo directo (lo de siempre) y el costo completo (directo
 // + lo indirecto que le tocó). Se puede abrir para ver de dónde salió cada peso
@@ -339,7 +353,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
   // Comparar y el detalle de una temporada: la cuenta por ciclo de «Para decidir». Sólo se hace si se está viendo.
   const seCompara = vista === "comparar" || navParam?.tipo === "temporada";
   const analisis = useMemo(() => (seCompara ? analisisDe(data, { hoy }) : null), [renglones, data.parcelas, hoy, seCompara]);   // eslint-disable-line
-  const paraComparar = (analisis?.cultivos || []).filter(x => x.ciclos.length > 1);
+  const paraComparar = (analisis?.cultivos || []).filter(x => x.ciclos.length > 1), bodegaSinCultivo = seCompara ? vendidoSinCultivo(data).bodega : 0;
 
   // ── Detalle de una siembra (ciclo cultivo-parcela) ──
   if (navParam?.tipo === "siembra") {
@@ -363,16 +377,10 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
           </div>
           <div className="stat-row">
             <div className="stat-card"><div className="stat-label">Costo directo / hectárea</div><div className="stat-val" style={{ fontSize: 17 }}>{fmt(r.porHa)}</div></div>
-            <div className="stat-card"><div className="stat-label">Ingresos</div><div className="stat-val" style={{ fontSize: 17, color: "var(--safe)" }}>{fmt(r.ingresoTotal)}</div></div>
+            <div className="stat-card"><div className="stat-label">Ingresos</div><div className="stat-val" style={{ fontSize: 17, color: "var(--safe)" }}>{r.ingresoTotal > 0 ? fmt(r.ingresoTotal) : "—"}</div></div>
           </div>
-          <div className="stat-row">
-            <div className="stat-card wide">
-              <div className="stat-label">Utilidad del ciclo</div>
-              <div className="stat-val" style={{ fontSize: 22, color: r.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(r.utilidad)}</div>
-              {r.completo?.hayMas && <div className="stat-sub">Con costo directo. Con costo completo: {fmt(r.ingresoTotal - r.completo.completo)}</div>}
-            </div>
-          </div>
-          <DosCifras c={r.completo} data={data} ingreso={r.ingresoTotal} superficie={r.superficie} hasta={si.fechaCosechaReal || null} />
+          <LoQueDejo titulo="Utilidad del ciclo" ingreso={r.ingresoTotal} costo={r.total} completo={r.completo} data={data} />
+          <DosCifras c={r.completo} data={data} ingreso={r.ingresoTotal > 0 ? r.ingresoTotal : null} superficie={r.superficie} hasta={si.fechaCosechaReal || null} />
 
           {r.presupuesto > 0 && (
             <div className="card">
@@ -456,16 +464,10 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
           </div>
           <div className="stat-row">
             <div className="stat-card"><div className="stat-label">Costo directo / hectárea</div><div className="stat-val" style={{ fontSize: 17 }}>{t.hectareas ? fmt(t.porHa) : "—"}</div></div>
-            <div className="stat-card"><div className="stat-label">Ingresos</div><div className="stat-val" style={{ fontSize: 17, color: "var(--safe)" }}>{fmt(t.ingresoTotal)}</div></div>
+            <div className="stat-card"><div className="stat-label">Ingresos</div><div className="stat-val" style={{ fontSize: 17, color: "var(--safe)" }}>{t.ingresoTotal > 0 ? fmt(t.ingresoTotal) : "—"}</div></div>
           </div>
-          <div className="stat-row">
-            <div className="stat-card wide">
-              <div className="stat-label">Utilidad de la temporada</div>
-              <div className="stat-val" style={{ fontSize: 22, color: t.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(t.utilidad)}</div>
-              {t.completo?.hayMas && <div className="stat-sub">Con costo directo. Con costo completo: {fmt(t.ingresoTotal - t.completo.completo)}</div>}
-            </div>
-          </div>
-          <DosCifras c={t.completo} data={data} ingreso={t.ingresoTotal} superficie={t.hectareas} />
+          <LoQueDejo titulo="Utilidad de la temporada" ingreso={t.ingresoTotal} costo={t.total} completo={t.completo} data={data} />
+          <DosCifras c={t.completo} data={data} ingreso={t.ingresoTotal > 0 ? t.ingresoTotal : null} superficie={t.hectareas} />
 
           {t.presupuesto > 0 && (
             <div className="card">
@@ -564,7 +566,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
         {vista === "cultivos" && <CiclosDelRancho data={data} titulo="Por cultivo y ciclo" quien={session?.nombre || ""} />}
         {vista === "comparar" && (
           <>
-            <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Los ciclos de un mismo cultivo, uno junto al otro: costo, rendimiento y utilidad. Son las mismas cifras de Finanzas → Resultado por ciclo.</div>
+            <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Los ciclos de un mismo cultivo, uno junto al otro: costo, rendimiento y utilidad. Son las mismas cifras de Finanzas → Resultado por ciclo.{bodegaSinCultivo > 0 ? ` Lo que la bodega le ha tomado al rancho (${fmt(bodegaSinCultivo)}) no dice de qué cultivo fue: no está en ningún ciclo.` : ""}</div>
             {!paraComparar.length && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "20px 0" }}>{analisis?.ciclos.length ? "Todavía no hay dos ciclos del mismo cultivo para comparar." : "Sin siembras para comparar"}</div>}
             {paraComparar.map(({ cultivo: cul, ciclos }) => {
               const temporadas = ciclos.map(x => reporteTemporada(data, x)), maxCosto = Math.max(...temporadas.map(t => t.total), 1), maxRend = Math.max(...temporadas.map(t => t.rendimientoHa), 1);
@@ -584,7 +586,7 @@ function AdminReportes({ data, navParam, setNavParam, add, upd, session }) {
                       <div className="progress mb-2"><div className="progress-fill" style={{ width: `${(t.rendimientoHa / maxRend) * 100}%`, background: "var(--gold)" }} /></div>
                       <div className="flex-b text-xs">
                         <span className="text-muted">Costo/{t.cosechaUnidad || "u"}: <span className="font-bold text-accent">{t.cosechaTotal > 0 ? fmt(t.costoPorUnidad) : "—"}</span></span>
-                        {t.ingresoTotal > 0 ? <span className="font-bold" style={{ color: t.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>Utilidad {fmt(t.utilidad)}</span> : <span className="text-muted">Sin ventas registradas</span>}
+                        {t.ingresoTotal > 0 ? <span className="font-bold" style={{ color: t.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>Utilidad {fmt(t.utilidad)}</span> : <span className="text-muted">{bodegaSinCultivo > 0 ? "Sin ventas con su cultivo dicho" : "Sin ventas registradas"}</span>}
                       </div>
                     </div>
                   ))}

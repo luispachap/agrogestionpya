@@ -485,3 +485,8 @@ de ningún ciclo» (24 dic: los ciclos no sumaban el costo directo de Resultados
 reparte por su superficie, igual que al capturarlo y en las pólizas. La ficha del mapa suma lo del ciclo
 (`porSiembra`), no lo que cayó en sus fechas. El costo completo trae lo indirecto de los días en que se preparó o se levantó; si ese día se
 trabajaba para dos, a medias.
+
+**UN CICLO SIN VENTAS DICHAS NO PERDIÓ LO QUE COSTÓ: NO SE SABE (25 dic).** El detalle de un ciclo en Reportes decía «utilidad −$» por todo su
+costo, mientras el mapa y «Para decidir» contestaban «no se sabe». Sin un ingreso con su cultivo, la utilidad es «todavía no se sabe», y si la
+bodega le ha tomado producto al rancho se dice cuánto y que su libro no dice de qué cultivo fue (`vendidoSinCultivo`, `src/porCiclo.js`, la misma
+cuenta del asistente). «Comparar» también lo dice arriba.

@@ -1,8 +1,8 @@
 // La pantalla «GestionAplicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
-import { unico, fechaDicha } from "../calculos.js";
-import { useState, useEffect } from "react";
+import { unico, fechaDicha, cuantos } from "../calculos.js";
+import { useState, useEffect, useMemo } from "react";
 import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE, climaDelDia, climaEnPalabras, loDichoDeAplicacion } from "../antesDeAplicar.js";
 import { leerPronosticoGuardado, traerPronostico, describirEdad } from "../clima.js";
 import { mezclaPorTanque } from "../mezcla.js";
@@ -12,7 +12,9 @@ import { quienesDe, textoDe as textoDeQuienes } from "../ejecucion.js";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, estaCancelado, marcarCancelado } from "../calculos";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
-import { today, SelloCancelado, siembraEnFecha } from "../piezas.jsx";
+import { today, SelloCancelado, siembraEnFecha, YMas } from "../piezas.jsx";
+import { aplicadoSinDecirConQue } from "../porPersona.js";
+import { catalogoDeClaves } from "../claves.js";
 
 /* Genera un reporte de texto de una aplicación y lo comparte o descarga.
    Replica el formato de los reportes de fertirriego en Excel. */
@@ -80,6 +82,8 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
     setForm(f => ({ ...f, parcelaId: d.parcelaId || f.parcelaId, tipo: d.tipo || f.tipo, notas: d.notas }));
     setDeLoDicho(d); setShowForm(true);
   }, [dicho]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Lo que se fumigó o fertilizó según el trabajo registrado, sin su producto (25 dic: aquí decía «sin aplicaciones» con setenta y ocho días en la raya).
+  const hoyDia = today(), sinDecirTodas = useMemo(() => aplicadoSinDecirConQue({ aplicaciones: data.aplicaciones || [], actividades: data.actividadesContables || [], eventos: data.eventos || [], catalogo: catalogoDeClaves(data.eventos || []), hoy: hoyDia }), [data.aplicaciones, data.actividadesContables, data.eventos, hoyDia]);
   // Guardar sin decir quién aplicó se puede, pero nunca sin que la pantalla lo advierta antes.
   const [avisoSinAplicador, setAvisoSinAplicador] = useState(false);
   const [prod, setProd] = useState({ nombre: "", dosis: "", unidad: "kg/ha", insumoId: "", ingredienteActivo: "", paraQueSirve: "", tipoAgro: "" });
@@ -235,7 +239,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
     );
   }
 
-  const apls = [...(data.aplicaciones || [])].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const apls = [...(data.aplicaciones || [])].sort((a, b) => b.fecha.localeCompare(a.fecha)), sinDecir = sinDecirTodas.filter(x => !filtroParcela || x.parcelaId === filtroParcela);
   return (
     <div>
       <div className="top-bar">
@@ -417,7 +421,15 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
           );
         })()}
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>Registro de fertirriego y tratamientos por parcela. Toca uno para ver el detalle.</div>
-        {apls.filter(a => !filtroParcela || a.parcelaId === filtroParcela).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin aplicaciones registradas</div>}
+        {sinDecir.length > 0 && <div className="card" role="region" aria-label="Aplicaciones sin decir con qué">
+          <div className="card-title">Se fumigó o se fertilizó, y no dice con qué ({sinDecir.length})</div>
+          <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Lo trae el trabajo registrado (la raya o la tabla del día): el día, la parcela y quiénes, no el producto. Quien lo sepa lo puede decir.</div>
+          {sinDecir.slice(0, 10).map(x => { const donde = data.parcelas.find(p => p.id === x.parcelaId)?.nombre || "—"; return (
+            <div key={x.id} className="flex-b" style={{ gap: 8, padding: "6px 0", borderTop: "1px solid var(--border)" }}><span className="text-sm">{x.tipo} · {donde}<span className="text-xs text-muted" style={{ display: "block" }}>{fechaDicha(x.fecha)} · {cuantos(x.personas || 1, "persona", "personas")}{x.deRaya ? " · de la raya" : ""}</span></span>
+              <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Decir con qué: ${x.tipo} en ${donde} el ${fechaDicha(x.fecha)}`} onClick={() => { setForm({ ...F0, parcelaId: x.parcelaId, fecha: x.fecha, tipo: /^(fertiliz|fertirrig|abonar)/i.test(x.tipo) ? "Fertirriego" : "Otro" }); setShowForm(true); window.scrollTo(0, 0); }}>Decir con qué</button></div>); })}
+          <YMas n={sinDecir.length} de={10} />
+        </div>}
+        {apls.filter(a => !filtroParcela || a.parcelaId === filtroParcela).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>{sinDecir.length ? "Con su producto todavía no hay ninguna registrada." : "Sin aplicaciones registradas"}</div>}
         {apls.filter(a => !filtroParcela || a.parcelaId === filtroParcela).map(a => {
           const p = data.parcelas.find(x => x.id === a.parcelaId);
           return (

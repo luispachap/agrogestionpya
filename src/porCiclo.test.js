@@ -1,7 +1,7 @@
 // TODO POR SU CICLO CON UNA SOLA CUENTA (23 dic): el reporte de una siembra, Finanzas, Reportes y ¿Cómo vamos? dicen lo mismo.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { porCiclo, ciclosDe, analisisDe, reporteSiembra, cicloDeCadaSiembra, renglonesPorSiembra, cuentasDe, cosechadoEntre, reportesPorVariedad, ultimoCicloPorParcela, siembrasPorCultivo } from "./porCiclo.js";
+import { porCiclo, ciclosDe, analisisDe, reporteSiembra, cicloDeCadaSiembra, renglonesPorSiembra, cuentasDe, cosechadoEntre, reportesPorVariedad, ultimoCicloPorParcela, siembrasPorCultivo, vendidoSinCultivo } from "./porCiclo.js";
 import { recordarUltimo } from "./recordar.js";
 import { ciclosDeParcela } from "./ciclosDelRancho.js";
 import { nuevaSalida } from "./salidas.js";
@@ -124,4 +124,11 @@ test("variedades_junta_por_cultivo_con_el_mismo_nombre_que_su_ciclo", () => {
   const g = siembrasPorCultivo([s("a", "Tomate rojo"), s("b", "Alfalfas"), s("c", "Chile mirasol"), s("d", "Chile de árbol"), s("e", ""), s("f", "Ajo", { estado: "cancelada" }), s("g", "Chile", { variedadNombre: "Una" })]);
   assert.deepEqual(g.map(x => [x.cultivo, x.siembras.map(y => y.id)]), [["Alfalfa", ["b"]], ["Chile", ["c", "d", "g"]], ["Jitomate", ["a"]], ["Sin cultivo", ["e"]]]);
   assert.deepEqual(g[1].siembras.map(g[1].cual), ["Chile mirasol", "Chile de árbol", ""], "cuál de la familia se dice en su renglón"); assert.equal(g[2].cual(g[2].siembras[0]), "", "Tomate rojo es otro nombre del mismo, no otra variedad");
+});
+
+// 25 dic: el detalle de un ciclo decía «utilidad −$2,905» de uno sin ventas dichas, cuando lo que tomó la bodega no dice de qué cultivo fue y el mapa contesta «no se sabe».
+test("lo_vendido_que_no_dice_de_que_cultivo_se_sabe_cuanto_es_y_cuanto_es_de_la_bodega", () => {
+  const data = { parcelas, siembras: [siembra("f", "Frijol", "2026-06-25", "2026-09-26")], eventos: [], actividadesContables: [act("a", "2026-07-10", "Siembra", 100, { cultivo: "Frijol" })],
+    ingresosContables: [{ id: "bodega-libro:2026-08-01:compra", fecha: "2026-08-01", monto: 900, concepto: "x" }, { id: "i1", fecha: "2026-09-01", monto: 50, concepto: "y" }, { id: "i2", fecha: "2026-09-20", monto: 70, concepto: "z", cultivo: "Frijol", parcelaId: "p1" }] };
+  assert.deepEqual(vendidoSinCultivo(data), { total: 950, bodega: 900 }); assert.deepEqual(vendidoSinCultivo(data, { desde: "2026-09-01", hasta: "2026-09-30" }), { total: 50, bodega: 0 }); assert.deepEqual(vendidoSinCultivo({ parcelas, siembras: [], eventos: [] }), { total: 0, bodega: 0 });
 });

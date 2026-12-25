@@ -194,3 +194,10 @@ export function ultimoCicloPorParcela(data) {
   for (const r of porCiclo(data).renglones) if (r.parcelaId && r.ciclo && r.tipo !== "ingreso" && r.fecha) { const x = m.get(r.parcelaId); if (!x || r.fecha > x.hasta) m.set(r.parcelaId, { nombre: r.ciclo.nombre, cultivo: r.cultivo || "", hasta: r.fecha }); }
   return m;
 }
+
+// LO VENDIDO QUE NO DICE DE QUÉ CULTIVO FUE, y cuánto de eso es lo que tomó la bodega (su libro no lo dice). `p`: { desde, hasta }; sin él, todo. Mientras haya, de
+// un ciclo sin ventas no se puede decir que perdió lo que costó: no se sabe.
+export function vendidoSinCultivo(data, p = null) {
+  const l = porCiclo(data).renglones.filter(r => r.tipo === "ingreso" && !r.cultivo && (!p || (r.fecha >= p.desde && r.fecha <= p.hasta))), S = (x) => sumarDinero(x.map(r => r.monto));
+  return { total: S(l), bodega: S(l.filter(r => String(r.id).startsWith("bodega-"))) };
+}

@@ -3564,6 +3564,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "El inicio lo dice con su botón, y se cuenta en ¿Alcanza? y en lo que falta pagar. La semana pagada con la raya de Excel no sale."
+  },
+  {
+   "n": 303,
+   "modulo": "Aplicaciones",
+   "que": "Aplicaciones decía que no había ninguna y el inicio del agrónomo que cero este mes, con decenas de días de fumigar y fertilizar en el trabajo de la raya; y el inicio del agrónomo sólo contaba las que registraba él, también las canceladas",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Salen aparte, sin decir con qué, con un botón que abre el registro con su día y su parcela."
+  },
+  {
+   "n": 304,
+   "modulo": "Reportes",
+   "que": "El detalle de un ciclo sin ventas registradas decía que había perdido todo lo que costó, y el mapa y «Para decidir» que no se sabe",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Dice que todavía no se sabe, y cuánto de lo que tomó la bodega no dice de qué cultivo fue."
   }
  ],
  "no_se_pudo": [
