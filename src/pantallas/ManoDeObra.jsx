@@ -2,7 +2,7 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { useState, useMemo } from "react";
 import { aclararTiempo, CAUSAS_SIN_ASIGNAR, manoDeObra, agrupar, capturasDobles, ajusteVigente, horasDe, acumular } from "../cuadrillas.js";
-import { dondeSeTrabajo, llaveDeLugar, nombreDeLugar } from "../loTrabajado.js";
+import { dondeSeTrabajo, llaveDeLugar, nombreDeLugar, LO_QUE_PAGO_SIN_TRABAJARSE } from "../loTrabajado.js";
 import { costoDeCuadrillas, pagosDe, CRITERIOS_FLETE } from "../eventuales.js";
 import { estadoDelAlmacen, costoDeConsumos } from "../movimientos.js";
 import { costoDeVehiculos, indirectoPorParcela } from "../vehiculos.js";
@@ -122,7 +122,7 @@ function ManoDeObra({ data, add, session, onClose }) {
           )}
           {aBodega > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>En la bodega (no es de una parcela)</span><b>{fmt(aBodega)}</b></div>}
           {tec.general.map(g => <div key={g.que} className="mo-act" style={{ marginTop: 10 }}><span>{g.nombre}</span><b>{fmt(g.monto)}</b></div>)}
-          {tec.ausencias > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>Vacaciones, incapacidades y festivos que pagó la raya</span><b>{fmt(tec.ausencias)}</b></div>}
+          {tec.ausencias > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>{LO_QUE_PAGO_SIN_TRABAJARSE}</span><b>{fmt(tec.ausencias)}</b></div>}
           {r.totalAVehiculos > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>Operando vehículos</span><span className="text-muted">{horasDe(r.porVehiculo.reduce((n, v) => n + v.minutos, 0))}</span><b>{fmt(r.totalAVehiculos)}</b></div>}
           <div className="text-xs text-muted" style={{ marginTop: 8 }}>Las partes suman exacto. {tec.ausencias > 0 ? "De lo registrado en la app es sólo lo trabajado; la raya trae además lo que pagó sin trabajarse, en su renglón." : "Es sólo lo trabajado: las vacaciones, los festivos y los permisos que se pagan están en Pagos al personal."} Tiempo sin asignar no quiere decir tiempo perdido: quiere decir que falta aclararlo. No se reparte entre las parcelas para que cuadre.</div>
         </div>

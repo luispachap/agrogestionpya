@@ -1,7 +1,7 @@
 // LO QUE SE HIZO EN VARIOS DÍAS (src/loTrabajado.js): el Resumen semanal y el asistente leen lo mismo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loTrabajado, dondeSeTrabajo, llaveDeLugar, nombreDeLugar } from "./loTrabajado.js";
+import { loTrabajado, dondeSeTrabajo, llaveDeLugar, nombreDeLugar, LO_QUE_PAGO_SIN_TRABAJARSE } from "./loTrabajado.js";
 import { cortesVigentes, pintar } from "./cortes.js";
 
 const QUIEN = { id: "adm", nombre: "ADMIN", rol: "admin" }, G = [["t1", "Persona Uno"], ["t2", "Persona Dos"], ["t3", "Persona Tres"]].map(([id, nombre]) => ({ id, nombre }));
@@ -41,6 +41,6 @@ test("en_mano_de_obra_lo_general_del_rancho_no_es_la_bodega_y_las_ausencias_van_
   assert.deepEqual(r, { total: 2565, parcelas: 1000, bodega: 105, general: [{ que: "general", nombre: "Trabajo general del rancho", monto: 500 }, { que: "mantenimiento", nombre: "Mantenimiento y reparaciones", monto: 300 }, { que: "ganado", nombre: "Ganado y pastura", monto: 200 }], ausencias: 400, resto: 60 });
   assert.equal(r.parcelas + r.bodega + r.general.reduce((s, x) => s + x.monto, 0) + r.ausencias + r.resto, r.total, "las partes suman exacto");
   assert.deepEqual(dondeSeTrabajo([]), { total: 0, parcelas: 0, bodega: 0, general: [], ausencias: 0, resto: 0 });
-  assert.equal(llaveDeLugar(l[4]), "g:general"); assert.equal(llaveDeLugar(l[1]), "b:Ajo"); assert.equal(llaveDeLugar(l[2]), "b:__general__"); assert.equal(llaveDeLugar(l[0]), "p1"); assert.equal(llaveDeLugar(l[8]), null);
+  assert.equal(llaveDeLugar(l[4]), "g:general"); assert.equal(llaveDeLugar(l[1]), "b:Ajo"); assert.equal(llaveDeLugar(l[2]), "b:__general__"); assert.equal(llaveDeLugar(l[0]), "p1"); assert.equal(llaveDeLugar(l[8]), null); assert.equal(llaveDeLugar(l[7]), "x:ausencia"); assert.equal(nombreDeLugar("x:ausencia"), LO_QUE_PAGO_SIN_TRABAJARSE, "abajo, con el mismo nombre y el mismo importe que arriba");
   assert.equal(nombreDeLugar("g:mantenimiento"), "Mantenimiento y reparaciones"); assert.equal(nombreDeLugar("b:__general__"), "Bodega (general)"); assert.equal(nombreDeLugar("p1"), null, "el de una parcela lo sabe la pantalla");
 });

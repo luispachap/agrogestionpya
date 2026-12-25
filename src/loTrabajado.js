@@ -31,9 +31,10 @@ export function loTrabajado(data = {}, { desde, hasta, hoy = hasta, suyo = null 
 
 // DÓNDE FUE LA MANO DE OBRA de unas actividades (la pantalla «Mano de obra»). Lo general del rancho —supervisar, el chofer, el taller, el ganado— no es la
 // bodega, y lo que se pagó sin trabajarse va en su renglón. Las partes suman exacto el total; `resto` es lo que no dice en dónde.
+export const LO_QUE_PAGO_SIN_TRABAJARSE = "Vacaciones, incapacidades y festivos que pagó la raya";
 const suGeneral = (a) => { const que = queGeneralEs(a); return que && que !== "bodega" ? que : ""; };
-export const llaveDeLugar = (a) => a.parcelaId || (a.esBodega ? (suGeneral(a) ? `g:${suGeneral(a)}` : `b:${a.cultivoBodega || BODEGA_GENERAL}`) : null);
-export const nombreDeLugar = (k) => { const [cual, x] = [String(k || "").slice(0, 2), String(k || "").slice(2)]; return cual === "b:" ? nombreDeBodega(x) : cual === "g:" ? NOMBRE_DE_LO_GENERAL[x] || "General" : null; };
+export const llaveDeLugar = (a) => a.parcelaId || (a.esBodega ? (suGeneral(a) ? `g:${suGeneral(a)}` : `b:${a.cultivoBodega || BODEGA_GENERAL}`) : a._deRaya?.ausencia ? "x:ausencia" : null);
+export const nombreDeLugar = (k) => { const [cual, x] = [String(k || "").slice(0, 2), String(k || "").slice(2)]; return cual === "b:" ? nombreDeBodega(x) : cual === "g:" ? NOMBRE_DE_LO_GENERAL[x] || "General" : cual === "x:" ? LO_QUE_PAGO_SIN_TRABAJARSE : null; };
 export function dondeSeTrabajo(actividades = []) {
   const S = (l) => sumarDinero(l.map(a => Number(a.costoMO) || 0)), de = (f) => S(actividades.filter(f)), total = S(actividades), parcelas = de(a => a.parcelaId), bodega = de(a => !a.parcelaId && a.esBodega && !suGeneral(a)), ausencias = de(a => !a.parcelaId && !a.esBodega && a._deRaya?.ausencia);
   const general = Object.keys(NOMBRE_DE_LO_GENERAL).map(que => ({ que, nombre: NOMBRE_DE_LO_GENERAL[que], monto: de(a => !a.parcelaId && suGeneral(a) === que) })).filter(x => x.monto);
