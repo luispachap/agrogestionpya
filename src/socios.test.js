@@ -10,7 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  destinoDe, esTraspaso, retirosSinRecibir, libroDelRancho,
+  destinoDe, esTraspaso, queFaltaDecir, retirosSinRecibir, libroDelRancho,
   cuentaCorriente, proponerDestino, comprobantesPorTitular,
 } from "./socios.js";
 
@@ -276,4 +276,14 @@ test("un_gasto_que_dice_su_cultivo_su_parcela_o_su_maquina_es_del_rancho_y_no_se
   for (const x of [{ cultivo: "Chile" }, { parcelaId: "p1" }, { siembraId: "s1" }, { vehiculoId: "v1" }, { destinoInsumo: "produccion" }, { destinoInsumo: "almacen" }]) assert.equal(destinoDe({ monto: 10, ...x }), "rancho", JSON.stringify(x));
   assert.equal(destinoDe({ monto: 10, concepto: "Gasolina" }), "sin decidir"); assert.equal(destinoDe({ monto: 10, cultivo: "", parcelaId: null }), "sin decidir"); assert.equal(destinoDe({ monto: 10, cultivo: "Chile", destino: "personal" }), "personal", "lo que alguien dijo manda");
   const l = libroDelRancho({ ingresos: [], egresos: [{ id: "a", monto: 100, cultivo: "Chile" }, { id: "b", monto: 7 }] }); assert.deepEqual([l.egresos, l.montoSinDecidir], [100, 7]);
+});
+
+// 24 dic: «hay $1,000 sin decir de qué bolsa salieron», y no había dónde decirlo: sólo se podía antes de marcar el movimiento.
+test("lo_del_rancho_sin_bolsa_se_puede_decir_despues_y_sin_bolsas_dadas_de_alta_no_se_pide", () => {
+  const con = { bolsas: [{ id: "b" }] };
+  assert.deepEqual(queFaltaDecir({ monto: 1 }, con), ["destino", "bolsa"]); assert.deepEqual(queFaltaDecir({ monto: 1 }, {}), ["destino"], "sin bolsas dadas de alta no hay cuál escoger");
+  assert.deepEqual(queFaltaDecir({ monto: 1, destino: "rancho" }, con), ["bolsa"]); assert.deepEqual(queFaltaDecir({ monto: 1, cultivo: "Chile" }, con), ["bolsa"]); assert.deepEqual(queFaltaDecir({ monto: 1, cultivo: "Chile", bolsaId: "b" }, con), []);
+  assert.deepEqual(queFaltaDecir({ monto: 1, destino: "personal" }, con), []); assert.deepEqual(queFaltaDecir({ monto: 1, traspasoCon: "x" }, con), []);
+  assert.deepEqual(queFaltaDecir({ monto: 1, destino: "rancho", metodo: "credito", creditoId: "c" }, con), [], "se quedó a deber: todavía no salió de ninguna");
+  const cc = cuentaCorriente({ ingresos: [], egresos: [{ monto: 1000, destino: "rancho" }], bolsas: [], titulares: [] }); assert.match(cc.sobreQue, /Por marcar/);
 });

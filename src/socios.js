@@ -61,6 +61,13 @@ export const destinoDe = (m) => (m && m.destino) || (m && DICE_QUE_ES_DEL_RANCHO
 // lado ni gasto del otro: si se cuenta así, el año se infla por los dos lados.
 export const esTraspaso = (m) => !!(m && m.traspasoCon);
 
+// Lo que falta decir de un movimiento: si es del rancho o personal y, si hay bolsas dadas de alta, de cuál salió (o a cuál entró). Lo que
+// se quedó a deber no salió de ninguna todavía. Lo pregunta «Por marcar»: antes la bolsa sólo se podía decir antes de marcarlo (24 dic).
+export const queFaltaDecir = (m, { bolsas = [] } = {}) => {
+  const d = destinoDe(m); if (esTraspaso(m) || d === "personal") return [];
+  return [...(d === "sin decidir" ? ["destino"] : []), ...(bolsas.length && !m.bolsaId && !(esFiado(m) && m.creditoId) ? ["bolsa"] : [])];
+};
+
 // Y el puente que más importa: todo retiro de efectivo del banco tiene que
 // aparecer como entrada en alguna caja, CON EL NOMBRE de quién lo recibió.
 //
@@ -220,7 +227,7 @@ export function cuentaCorriente({ ingresos, egresos, bolsas, titulares, aportaci
     completa: sinAsignar === 0,
     sobreQue: sinAsignar === 0
       ? "Sobre todos los movimientos del rancho, cada uno con su bolsa."
-      : `OJO: hay ${fmt(sinAsignar)} de movimientos del rancho sin decir de qué bolsa salieron. Esa parte NO está repartida entre nadie, así que estos saldos están incompletos.`,
+      : `OJO: hay ${fmt(sinAsignar)} de movimientos del rancho sin decir de qué bolsa salieron (se dice en «Por marcar»). Esa parte NO está repartida entre nadie, así que estos saldos están incompletos.`,
   };
 }
 

@@ -31,7 +31,7 @@ import { mensajesDeLaCaptura, cuandoDe, origenDelGrupo, decirDelGrupo, numeroEnL
 import { partirDataUrl, revisarArchivo } from "../archivos.js";
 import { leerCfdi } from "../importacion.js";
 import { contenidoDeArchivo } from "../almacenArchivos.js";
-import { today, atrasInterno, Foto, horaCorta, permisosVivos, costoDe } from "../piezas.jsx";
+import { today, atrasInterno, Foto, horaCorta, permisosVivos, costoDe, YMas } from "../piezas.jsx";
 import { loDeEstaSemana } from "../partes/aguinaldo.jsx";
 import { enUso } from "../facilidad.js";
 
@@ -999,7 +999,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
                 </div>
               )}
             </div>
-          ); })}
+          ); })}<YMas n={encontrados.length} de={60} />
         </div>
       )}
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { propuestaDeLugar, cultivoDelCatalogo, acomodoDeLaRaya, cultivoDelCiclo, cultivosPosibles } from "./acomodoRaya.js";
+import { propuestaDeLugar, cultivoDelCatalogo, acomodoDeLaRaya, cultivoDelCiclo, cultivosPosibles, ciclosQueFaltan } from "./acomodoRaya.js";
 
 // Nombres inventados; la forma es la del rancho (parcelas «Rancho 4», «El 53», «Don José 3», «Carretera 1/2»).
 const parcelas = [["p4", "Rancho 4"], ["p53", "El 53"], ["pd3", "Don José 3"], ["pc1", "Carretera 1"], ["pc2", "Carretera 2"], ["pn1", "Naranjo 1"]].map(([id, nombre]) => ({ id, nombre, ranchoId: "r" }));
@@ -52,4 +52,15 @@ test("la_bodega_se_llama_igual_en_todas_las_pantallas_y_lo_general_de_la_raya_no
 test("en_movimientos_lo_de_un_destajo_dice_cuantas_piezas_y_no_cuantas_personas", async () => {
   const { trabajoPorDia } = await import("./acomodoRaya.js"), nota = (cuenta) => trabajoPorDia([{ id: "a", fecha: "2026-10-01", tipo: "Corte", costoTotal: 10, trabajadorNombre: "Persona Uno", _deRaya: { cuenta } }])[0].personas[0].nota;
   assert.equal(nota({ personas: 17, precio: 350 }), "17 personas"); assert.equal(nota({ piezas: [{ n: 300, precio: 12 }] }), "300 a $12"); assert.equal(nota({ piezas: [{ n: 49, precio: 40 }, { n: 12, precio: 12.5 }] }), "49 a $40 y 12 a $12.50"); assert.equal(nota({ personas: 1, precio: 783.33 }), "");
+});
+
+// 24 dic: el chile de cuatro parcelas estaba en la raya, en la báscula y en Finanzas, y el Calendario no decía que ahí hubo chile. Sólo se ofrecía dentro de «De la raya al costo».
+test("el_calendario_ofrece_los_cultivos_que_trae_la_raya_y_ahi_no_estan", () => {
+  const cultivos = [{ id: "m", nombre: "Chile mirasol", duracionDias: 150 }, { id: "a", nombre: "Chile de árbol" }, { id: "f", nombre: "Frijol" }], c = (parcelaId, cultivo, desde, hasta, x = {}) => ({ parcelaId, lugar: "RA", cultivo, desde, hasta, dias: 20, ...x });
+  const ciclos = [c("p4", "Chile", "2026-01-23", "2026-08-07", { siembra: true }), c("p4", "Chile", "2026-10-09", "2026-11-07", { cosecho: true }), c("p53", "Frijol", "2026-05-02", "2026-08-01"), c(null, "Chile", "2026-03-05", "2026-07-27"), c("pn1", "Chile", "2026-04-06", "2026-04-20")];
+  const con = { cultivos, salidas: [{ parcelaId: "p4", cultivo: "Chile mirasol", fecha: "2026-10-30" }], fecha: "2026-12-24", quien: { id: "l", nombre: "L", rol: "admin" } }, r = ciclosQueFaltan(ciclos, { ...con, siembras: [] });
+  assert.deepEqual(r.faltan.map(s => [s.parcelaId, s.cultivoNombre, s.fechaSiembra, s.fechaCosechaReal, s.estado]), [["p4", "Chile mirasol", "2026-01-23", "2026-11-07", "cosechada"], ["p53", "Frijol", "2026-05-02", "2026-08-01", "cosechada"]], "el mismo chile, partido en dos por la raya, es uno; el que no tiene parcela no se ofrece");
+  assert.deepEqual(r.noSe, ["Chile en RA"], "de cuál chile fue, lo dice una persona");
+  assert.deepEqual(ciclosQueFaltan(ciclos, { ...con, siembras: r.faltan }).faltan, [], "ya puestos, no se vuelven a ofrecer");
+  assert.equal(ciclosQueFaltan(ciclos, { ...con, siembras: r.faltan.map(s => ({ ...s, estado: "cancelada" })) }).faltan.length, 2); assert.deepEqual(ciclosQueFaltan(undefined, { ...con, siembras: [] }), { faltan: [], noSe: [] });
 });

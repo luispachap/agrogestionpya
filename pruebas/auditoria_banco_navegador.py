@@ -75,16 +75,17 @@ with sync_playwright() as p:
 
     # ── 2 · Marcar cada movimiento ──
     tab(A, "Por marcar"); tx = cuerpo(A)
-    caso("por marcar: los tres movimientos, ninguno decidido de antemano", "Por marcar (3)" in tx, tx[:400])
+    caso("por marcar: los dos que nadie ha dicho si son del rancho, y los dos del rancho que no dicen de qué bolsa salieron", "Por marcar (4)" in tx and tx.count("Ya se sabe que es del rancho. Falta decir de qué bolsa salió.") == 2, tx[:900])
     def marcar(concepto, bolsa, boton):
         c = A.locator(".card", has_text=concepto).first
         c.locator("select").select_option(label=bolsa); A.wait_for_timeout(400)
-        A.locator(".card", has_text=concepto).first.get_by_role("button", name=boton).click(); A.wait_for_timeout(400)
-    marcar("RIEGO ELECTRICO INVENTADO", "TARJETA DE MIGUE", "Es del rancho")
+        if boton: A.locator(".card", has_text=concepto).first.get_by_role("button", name=boton).click(); A.wait_for_timeout(400)
+    # El riego dice su parcela: ya se sabe que es del rancho; con decir la bolsa sale de la lista (24 dic).
+    marcar("RIEGO ELECTRICO INVENTADO", "TARJETA DE MIGUE", None); caso("al decir su bolsa, el del rancho sale de la lista", "Por marcar (3)" in cuerpo(A) and "RIEGO ELECTRICO INVENTADO" not in cuerpo(A), cuerpo(A)[:400])
     marcar("DESPENSA DE LA CASA", "CUENTA DE RODOLFO", "Es personal")
     marcar("VENTA INVENTADA", "CUENTA DE RODOLFO", "Es del rancho")
     eg = {e["id"]: e for e in datos(A)["egresos"]}
-    caso("cada marca guarda quién la puso, y la bolsa", eg["e1"].get("destino") == "rancho" and eg["e1"].get("marcadoPor") == "ADMIN DE PRUEBA" and eg["e2"].get("destino") == "personal" and bool(eg["e1"].get("bolsaId")), {k: (v.get("destino"), v.get("marcadoPor"), v.get("bolsaId")) for k, v in eg.items()})
+    caso("cada marca guarda quién la puso, y la bolsa", eg["e2"].get("marcadoPor") == "ADMIN DE PRUEBA" and eg["e2"].get("destino") == "personal" and bool(eg["e1"].get("bolsaId")) and bool(eg["e2"].get("bolsaId")), {k: (v.get("destino"), v.get("marcadoPor"), v.get("bolsaId")) for k, v in eg.items()})
     tab(A, "Cuenta entre socios"); tx = cuerpo(A); foto(A, "02-cuenta-entre-socios")
     caso("la cuenta entre socios: Migue puso $1,500 de su tarjeta y Rodolfo recibió $5,000 del rancho", "Puso de su bolsa $1,500" in tx and "recibió $5,000" in tx, tx[:1200])
     caso("lo personal no se borra: se excluye y se dice cuánto", "$800" in tx, tx[:1200])

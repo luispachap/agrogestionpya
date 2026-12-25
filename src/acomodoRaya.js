@@ -92,6 +92,19 @@ export function cultivoDelCiclo(c, { cultivos = [], salidas = [] } = {}) {
   return salieron.length === 1 ? salieron[0] : null;
 }
 
+// Los cultivos que trae la raya y el Calendario no tiene, listos para darse de alta. Los usan «Meter todo» y el propio Calendario.
+export function ciclosQueFaltan(ciclos = [], { cultivos = [], siembras = [], salidas = [], quien = null, fecha } = {}) {
+  const juntos = juntarTramos(ciclos), faltan = [], noSe = [];
+  for (const c of juntos) {
+    if (!c.parcelaId || cabeEnOtro(c, juntos)) continue;
+    const cu = cultivoDelCiclo(c, { cultivos, salidas });
+    if (!cu) { noSe.push(`${c.cultivo} en ${c.lugar}`); continue; }
+    if ([...siembras, ...faltan].some(x => !x.cancelado && x.estado !== "cancelada" && x.parcelaId === c.parcelaId && mismoCiclo(x, c, cu.id))) continue;
+    faltan.push(siembraDeRaya(c, cu, { quien, hoy: fecha }));
+  }
+  return { faltan, noSe };
+}
+
 // TODO lo que se hará, sin guardar nada: para enseñarlo antes y para hacerlo.
 export function acomodoDeLaRaya({ historico = [], eventos = [], parcelas = [], ranchos = [], trabajadores = [], cultivos = [], siembras = [], quien, cuando = new Date().toISOString(), fecha, unico }) {
   const nuevos = [], altas = [], ciclosNuevos = [], noSe = { lugares: [], ciclos: [], personas: [] };
@@ -142,14 +155,8 @@ export function acomodoDeLaRaya({ historico = [], eventos = [], parcelas = [], r
   }
   // 4) Los ciclos, ya con los lugares dichos.
   const ligas = ligasDeParcelas(evs), salidas = salidasDe(evs);
-  const deLaRaya = juntarTramos(ciclosDeLaRaya({ historico, catalogo: cat(), ligas }));
-  for (const c of deLaRaya) {
-    if (!c.parcelaId || cabeEnOtro(c, deLaRaya)) continue;
-    const cu = cultivoDelCiclo(c, { cultivos, salidas });
-    if (!cu) { noSe.ciclos.push(`${c.cultivo} en ${c.lugar}`); continue; }
-    if ([...siembras, ...ciclosNuevos].some(x => !x.cancelado && x.estado !== "cancelada" && x.parcelaId === c.parcelaId && mismoCiclo(x, c, cu.id))) continue;
-    ciclosNuevos.push(siembraDeRaya(c, cu, { quien, hoy: fecha }));
-  }
+  const r = ciclosQueFaltan(ciclosDeLaRaya({ historico, catalogo: cat(), ligas }), { cultivos, siembras, salidas, quien, fecha });
+  ciclosNuevos.push(...r.faltan); noSe.ciclos.push(...r.noSe);
   return { eventos: nuevos, trabajadores: altas, siembras: ciclosNuevos, cuenta: { claves, lugares, personas: ligadasA, altas: altas.length, ciclos: ciclosNuevos.length }, noSe };
 }
 

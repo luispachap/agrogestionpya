@@ -27,11 +27,11 @@ test("en_un_pagare_o_una_remision_la_fecha_va_completa", () => {
 
 // Que no vuelva: lo que se PINTA (no lo que se guarda, ni una llave, ni el valor de un campo, ni el nombre de un archivo) no lleva la fecha pelona.
 const raiz = fileURLToPath(new URL(".", import.meta.url));
-const DIA = "(?:fecha|desde|hasta|vencimiento|vence|corte|fechaCorte|fechaSiembra|fechaIngreso|saldoAl|proxima|ini|fin|lunes)";
+const DIA = "(?:fecha(?:[A-Z]\\w*)?|desde|hasta|vencimiento|vence|corte|saldoAl|proxima|ini|fin|lunes)";
 const archivos = (dir, ext) => readdirSync(dir, { withFileTypes: true }).flatMap(x => (x.isDirectory() ? archivos(`${dir}${x.name}/`, ext) : ext.test(x.name) && !/\.test\.js$/.test(x.name) ? [`${dir}${x.name}`] : []));
 const renglones = (l) => l.flatMap(p => readFileSync(p, "utf8").split("\n").map((t, i) => [p.slice(raiz.length), i + 1, t])).filter(([, , t]) => !/^\s*(\/\/|\*|\/\*)/.test(t));
 test("ninguna_pantalla_pinta_una_fecha_como_se_guarda", () => {
-  const mal = [], PINTA = new RegExp(`[>·(,:} ]\\{(?:[A-Za-z_][\\w?.\\[\\]]*\\.${DIA}|${DIA})\\}(?!\\})`, "g");
+  const mal = [], PINTA = new RegExp(`[>·(,:} ]\\{(?:[A-Za-z_][\\w?.\\[\\]]*\\.${DIA}|${DIA})(?: \\|\\| "[^"]*")?\\}(?!\\})`, "g");
   for (const [f, i, t] of renglones(archivos(raiz, /\.jsx$/))) for (const m of t.matchAll(PINTA)) { if (/=$/.test(t.slice(0, m.index + 1)) || /\b(import|const|let)\s*$/.test(t.slice(0, m.index + 1))) continue; mal.push(`${f}:${i} ${m[0].trim()}`); }
   assert.deepEqual(mal, []);
 });
@@ -47,4 +47,10 @@ test("el_dinero_dentro_de_una_frase_lleva_su_signo", () => {
   const mal = [], FRASE = new RegExp(`[a-záéíóúñ:(+−-] ?\\$\\{${IMPORTE}\\}(?!\\|)`, "g"), FUERA = /^(paquete|expediente|excelLoader|repetidos|facturasDeUnJalon)\.js$/;
   for (const [f, i, t] of renglones(archivos(raiz, /\.jsx?$/))) { if (FUERA.test(f)) continue; for (const m of t.matchAll(FRASE)) { const antes = t.slice(0, m.index + 1); if (/(aria-label|key|id|huella|llave)=?\{?:? ?`[^`]*$/.test(antes) || /[|:]$/.test(antes) && !/ $/.test(t.slice(0, m.index + 2))) continue; mal.push(`${f}:${i} ${t.slice(Math.max(0, m.index - 40), m.index + m[0].length)}`); } }
   assert.deepEqual(mal, []);
+});
+
+// 24 dic: el resumen de cada documento se guardó con la fecha en crudo («del 2026-11-16 al 2026-11-21»); se dice bien al enseñarlo, también lo que ya estaba guardado.
+test("lo_que_dice_un_documento_guardado_de_antes_tambien_trae_sus_fechas_dichas", () => {
+  assert.equal(conFechasDichas("Lista de nómina del 2026-11-16 al 2026-11-21 · 23 personas"), "Lista de nómina del 16 nov 2026 al 21 nov 2026 · 23 personas");
+  const v = readFileSync(fileURLToPath(new URL("./pantallas/ImportarDocumentos.jsx", import.meta.url)), "utf8"); for (const x of ["conFechasDichas(d.resumen", "conFechasDichas(abierto.doc.resumen", "conFechasDichas(x)"]) assert.ok(v.includes(x), x);
 });

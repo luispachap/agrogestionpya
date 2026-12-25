@@ -29,7 +29,7 @@ import { ajustesPorDestino, almacenEnDinero, vendidoDe, gastadoDe, resultadoDe, 
 import { yaEsCosto } from "./resultado.js";
 import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
-import { fmt, fmtN, fechaCorta, diaCorto, sumarDinero, periodoCorto, fechaLocal, sumarDias, diasParaVencer, cubetaVencimiento, estaCancelado, delRancho, idDeLote, conExistenciaDeLote } from "./calculos";
+import { fmt, fmtN, fechaCorta, diaCorto, sumarDinero, loQueSeEnsena, periodoCorto, fechaLocal, sumarDias, diasParaVencer, cubetaVencimiento, estaCancelado, delRancho, idDeLote, conExistenciaDeLote } from "./calculos";
 import { loQueSeDebe } from "./deudas.js";
 import { pagadoConLaRaya } from "./dineroMovido.js";
 import { seguridadDeParcela } from "./lectura.js";
@@ -229,7 +229,7 @@ export function BotonCancelar({ seccion, registro, etiqueta, cancelar, onHecho, 
 export const COLOR_CUBETA = {
   "por vencer": "var(--safe)", "1-30": "var(--gold)",
   "31-60": "var(--red)", "61-90": "var(--red)", "+90": "var(--red)",
-  "sin fecha": "var(--muted)",
+  "con cosecha": "var(--muted)", "sin fecha": "var(--muted)",
 };
 
 export function EtiquetaVencimiento({ credito, saldo }) {
@@ -249,8 +249,12 @@ export function EtiquetaVencimiento({ credito, saldo }) {
   );
 }
 
-export function GraficaBarras({ datos, unidad = "", color = "var(--accent)", maxBarras = 8, formato = fmtN }) {
-  const items = (datos || []).filter(d => (d.valor || 0) > 0).slice(0, maxBarras);
+// Una lista que se corta lo dice: «Y 12 más.» (`de` es cuántos se enseñan; src/listasCortadas.test.js vigila que ninguna se corte callada).
+export const YMas = ({ n, de, que = "" }) => (n > de ? <div className="text-xs text-muted" style={{ marginTop: 4 }}>Y {n - de} más{que ? ` ${que}` : ""}.</div> : null);
+
+// `suma`: lo que se queda fuera se puede sumar (dinero, kilos, cajas); un rendimiento por hectárea no.
+export function GraficaBarras({ datos, unidad = "", color = "var(--accent)", maxBarras = 8, formato = fmtN, suma = false }) {
+  const { items, faltan, suman } = loQueSeEnsena(datos, maxBarras);
   if (!items.length) return null;
   const max = Math.max(...items.map(d => d.valor));
   return (
@@ -266,6 +270,7 @@ export function GraficaBarras({ datos, unidad = "", color = "var(--accent)", max
           </div>
         </div>
       ))}
+      {faltan > 0 && <div className="text-xs text-muted">Y {faltan} más{suma ? `: ${formato(suman)}${unidad}` : ""}.</div>}
     </div>
   );
 }
@@ -914,7 +919,7 @@ export function RecepcionDeCompras({ data, add, session = {} }) {
       {sg.diferencias.length > 0 && <>
         <div className="text-sm font-bold" style={{ marginTop: 8 }}>Llegó distinto de lo anotado</div>
         <div className="text-xs text-muted" style={{ marginBottom: 4 }}>No se corrige solo: al almacén entró lo que de verdad llegó. Falta aclararlo con quien compró.</div>
-        {sg.diferencias.map((x, i) => <div key={i} className="text-sm" style={{ marginTop: 4 }}>{x.articulo ? `${x.articulo}: ` : ""}{x.toca}<div className="text-xs text-muted">{x.descripcion} · {x.fechaCompra}{x.responsable ? ` · ${x.responsable}` : ""}</div></div>)}
+        {sg.diferencias.map((x, i) => <div key={i} className="text-sm" style={{ marginTop: 4 }}>{x.articulo ? `${x.articulo}: ` : ""}{x.toca}<div className="text-xs text-muted">{x.descripcion} · {fechaDicha(x.fechaCompra)}{x.responsable ? ` · ${x.responsable}` : ""}</div></div>)}
       </>}
     </div>);
 }
@@ -1883,7 +1888,7 @@ export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "
                   {c.parcelas.length > 0 && <div className="ciclo-parcelas">{c.parcelas.map(p => (
                     <div key={p.parcelaId} className="flex-b text-xs"><span>{nombreP(p.parcelaId)}</span><span>{fmt(p.costo)}{p.ingresos ? ` · ingresos ${fmt(p.ingresos)}` : ""}</span></div>
                   ))}</div>}
-                  {c.porDecir.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>Por decir si son cosecha, postcosecha o preparación (por ahora van por su fecha): {c.porDecir.slice(0, 8).map(p => `${p.actividad} ${fmt(p.monto)}`).join(" · ")}</div>}
+                  {c.porDecir.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>Por decir si son cosecha, postcosecha o preparación (por ahora van por su fecha): {c.porDecir.slice(0, 8).map(p => `${p.actividad} ${fmt(p.monto)}`).join(" · ")}{c.porDecir.length > 8 ? ` y ${c.porDecir.length - 8} más` : ""}</div>}
                 </div>}
               </div>
             );
@@ -1895,7 +1900,7 @@ export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "
         {R.sinCultivo.deLaBodega > 0 && <>De esos ingresos, {fmt(R.sinCultivo.deLaBodega)} es lo que tomó la bodega: su libro no dice de qué cultivo fue.{" "}</>}
         {R.sinCultivo.costo > 0 && "De los costos: "}{Object.entries(R.sinCultivo.apartados || {}).filter(([k, v]) => v && k !== "ventas").sort((a, b) => b[1] - a[1]).map(([k, v]) => `${APARTADOS[k].charAt(0).toLowerCase()}${APARTADOS[k].slice(1)} ${fmt(v)}`).join(" · ")}. No se reparte entre los ciclos.
       </div>}
-      {R.fijas.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{R.fijas.length === 1 ? "Una parcela no tiene" : `${R.fijas.length} parcelas no tienen`} ningún ciclo registrado ({R.fijas.slice(0, 6).map(p => p.nombre).join(", ")}): se usa el cultivo anotado en la parcela para todas sus fechas.</div>}
+      {R.fijas.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{R.fijas.length === 1 ? "Una parcela no tiene" : `${R.fijas.length} parcelas no tienen`} ningún ciclo registrado ({R.fijas.slice(0, 6).map(p => p.nombre).join(", ")}{R.fijas.length > 6 ? ` y ${R.fijas.length - 6} más` : ""}): se usa el cultivo anotado en la parcela para todas sus fechas.</div>}
       <div className="text-xs text-muted" style={{ marginTop: 6 }}>
         El ajo va de agosto a julio: la cosecha y la postcosecha al ciclo que se cosechó, la semilla y la preparación al que empieza. Los demás cultivos, por temporada, de la preparación de la tierra a la cosecha. Una venta va al ciclo que se cosechó. {R.cuadra ? "Todo suma exacto lo registrado: nada se cuenta dos veces." : "OJO: la suma no cuadra con lo registrado."}{mes ? "" : " Es el costo directo."}
       </div>

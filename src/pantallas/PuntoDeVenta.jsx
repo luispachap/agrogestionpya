@@ -7,7 +7,7 @@ import { fmt, sumarDinero, sumarDias, diaConNombre, delRancho, fechaDicha } from
 import { periodosDelInicio } from "../periodos.js";
 import { cuentaConElRancho, resultadoDeLaBodega, porCanal, decirCostoDelRancho, costosDelRancho, costoDelRanchoEn, llaveDeRancho, CLASES_DE_CUENTA } from "../cuentaBodega.js";
 import { LLAVES } from "../supabase.js";
-import { today, quienDe, Foto } from "../piezas.jsx";
+import { today, quienDe, Foto, YMas } from "../piezas.jsx";
 import { cancelarEvento } from "../eventos.js";
 import { coincide } from "../facilidad.js";
 import PasarDelPos from "./PasarDelPos.jsx";
@@ -781,7 +781,7 @@ export function Resumen({ eventos, catalogo, hoy, add, sello, session, ingresos,
       {cuenta.porCobrarDelRancho > 0.004 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Además hay {fmt(cuenta.porCobrarDelRancho)} de producto del rancho vendido a crédito que todavía no se cobra: entra a la cuenta cuando se cobre.</div>}
       {(cuenta.aparte.alBanco > 0 || cuenta.aparte.deSuBolsa > 0) && <div className="text-xs" role="note" style={{ marginTop: 6, color: "var(--gold)" }}>No se cuenta aquí porque no se sabe de quién es: {[cuenta.aparte.alBanco > 0 && `${fmt(cuenta.aparte.alBanco)} depositados al banco`, cuenta.aparte.deSuBolsa > 0 && `${fmt(cuenta.aparte.deSuBolsa)} de gastos que alguien puso de su bolsa`].filter(Boolean).join(" y ")}.</div>}
       {cuenta.movimientos.length > 0 && <button className="btn btn-sm" style={{ width: "auto", marginTop: 8, minHeight: 40 }} onClick={() => setVerMovs(v => !v)}>{verMovs ? "Esconder los movimientos" : cuenta.movimientos.length === 1 ? "Ver el movimiento" : `Ver los ${cuenta.movimientos.length} movimientos`}</button>}
-      {verMovs && <div style={{ marginTop: 6 }}>{[...cuenta.movimientos].reverse().slice(0, 200).map(m => <div key={m.id} className="flex-b text-xs" style={{ padding: "3px 0", borderTop: "1px solid var(--border)" }}><span>{diaConNombre(m.fecha)} · {m.dice}<span className="text-muted"> · {CLASES_DE_CUENTA[m.clase]}</span></span><span style={{ whiteSpace: "nowrap" }}>{m.monto > 0 ? "+ " : "− "}{fmt(Math.abs(m.monto))}</span></div>)}</div>}
+      {verMovs && <div style={{ marginTop: 6 }}>{[...cuenta.movimientos].reverse().slice(0, 200).map(m => <div key={m.id} className="flex-b text-xs" style={{ padding: "3px 0", borderTop: "1px solid var(--border)" }}><span>{diaConNombre(m.fecha)} · {m.dice}<span className="text-muted"> · {CLASES_DE_CUENTA[m.clase]}</span></span><span style={{ whiteSpace: "nowrap" }}>{m.monto > 0 ? "+ " : "− "}{fmt(Math.abs(m.monto))}</span></div>)}<YMas n={cuenta.movimientos.length} de={200} /></div>}
     </div>
 
     {conCosto && <div className="card captura" aria-label="Costo del producto del rancho">
@@ -872,7 +872,7 @@ function Caja({ eventos, hoy, add, sello, puede, setHecho, dice, setDice, cancel
     </div>}
     <ReporteDelDia eventos={eventos} hoy={hoy} />
     {cierres.length > 0 && <div className="card" aria-label="Cierres guardados"><div className="card-title">Cierres guardados</div>
-      {cierres.slice(0, 14).map(c => <div key={c.id} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{diaConNombre(c.fecha)} {c.fecha.slice(5, 7)}/{c.fecha.slice(0, 4)}{c.version > 1 ? ` v${c.version}` : ""} <span className="text-xs text-muted">{c.quien}{c.comentario ? ` · ${c.comentario}` : ""}</span></span><span>{fmt(c.contado)}{c.diferencia ? <span className="text-xs" style={{ color: "var(--red)" }}> ({fmt(c.diferencia)})</span> : null}</span></div>)}</div>}
+      {cierres.slice(0, 14).map(c => <div key={c.id} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{diaConNombre(c.fecha)} {c.fecha.slice(5, 7)}/{c.fecha.slice(0, 4)}{c.version > 1 ? ` v${c.version}` : ""} <span className="text-xs text-muted">{c.quien}{c.comentario ? ` · ${c.comentario}` : ""}</span></span><span>{fmt(c.contado)}{c.diferencia ? <span className="text-xs" style={{ color: "var(--red)" }}> ({fmt(c.diferencia)})</span> : null}</span></div>)}<YMas n={cierres.length} de={14} /></div>}
   </>);
 }
 

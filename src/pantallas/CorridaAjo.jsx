@@ -1210,7 +1210,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
                 calibreEstibas.forEach(e => { const c = e.calibre || "?"; porCal[c] = (porCal[c] || 0) + saldoDe(e); });
                 const datos = Object.entries(porCal).map(([c, v]) => ({ label: labelCalibre(c), valor: Math.round(v) })).sort((a, b) => b.valor - a.valor);
                 if (datos.length < 2) return null;
-                return <div style={{ marginTop: 12 }}><div className="text-xs text-muted" style={{ marginBottom: 6 }}>¿Qué calibre domina el inventario?</div><GraficaBarras datos={datos} unidad=" cajas" /></div>;
+                return <div style={{ marginTop: 12 }}><div className="text-xs text-muted" style={{ marginBottom: 6 }}>¿Qué calibre domina el inventario?</div><GraficaBarras datos={datos} unidad=" cajas" suma /></div>;
               })()}
             </div>
             <div className="card">

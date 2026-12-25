@@ -1,6 +1,6 @@
 // La pantalla «ImportarDocumentos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { unico, diaConNombre, fechaDicha, periodoCorto, Alza } from "../calculos.js";
+import { unico, diaConNombre, fechaDicha, conFechasDichas, periodoCorto, Alza } from "../calculos.js";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase, supabaseListo, LLAVES } from "../supabase";
 import { ESTADOS as ESTADOS_DOC, CLASES as CLASES_DOC, CAMPOS_DE, NOMBRE_DE_CAMPO, esBasura, proponer, refrescar, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, eventoDeAprendizaje, bandejaDe, historicoDe, aprendidosDe, resumenDeBandeja, resumenDelHistorico } from "../importacion.js";
@@ -23,7 +23,7 @@ import { renglonesDelHistorico, archivosPorCompletar, CLASE_HISTORICA, cuentaEnE
 const esRayaConPagos = (r) => r?.clase === "raya" && (r.propuestas || []).some(p => p.datos?.clase === "raya_pago");
 import { acomodoDeLaRaya, dichoDelAcomodo } from "../acomodoRaya.js";
 import { almacenListo, contenidoDeArchivo } from "../almacenArchivos.js";
-import { today, Foto, quienDe } from "../piezas.jsx";
+import { today, Foto, quienDe, YMas } from "../piezas.jsx";
 
 // ════════════════════════════════════════════════════════════════════════
 //  IMPORTAR DOCUMENTOS: muchos papeles de un jalón (sueltos, por montones o
@@ -662,7 +662,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
           {lista.length === 0 && <div className="text-sm text-muted" style={{ padding: "12px 0" }}>Nada aquí.</div>}
           {lista.slice(0, 200).map(d => <div key={d.id} role="button" tabIndex={0} aria-label={`Abrir ${d.nombre}`} onClick={() => abrir(d)} onKeyDown={e => e.key === "Enter" && abrir(d)} style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0", cursor: "pointer" }}>
             <div className="flex-b"><b className="text-sm" style={{ wordBreak: "break-word" }}>{d.nombre}</b><span className="text-xs" style={{ color: colorDe(d.estado), whiteSpace: "nowrap", marginLeft: 8 }}>{ESTADOS_DOC[d.estado].split(":")[0]}</span></div>
-            <div className="text-xs text-muted">{d.ruta ? `${d.ruta} · ` : ""}{d.estado === "error" ? d.error : queDiceLaBandeja(d, facturas) || d.resumen || ESTADOS_DOC[d.estado]}</div>
+            <div className="text-xs text-muted">{d.ruta ? `${d.ruta} · ` : ""}{d.estado === "error" ? d.error : queDiceLaBandeja(d, facturas) || conFechasDichas(d.resumen) || ESTADOS_DOC[d.estado]}</div>
           </div>)}
           {lista.length > 200 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Se enseñan los 200 más recientes de {lista.length}.</div>}
         </div>
@@ -703,7 +703,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
           {mi.filas.slice(0, 100).map(f => <div key={f.docId} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
             <div className="flex-b"><b className="text-sm" style={{ wordBreak: "break-word" }}>{f.nombre}</b><span className="text-sm" style={{ whiteSpace: "nowrap", marginLeft: 8 }}>{enDolares(f.microusd)}</span></div>
             <div className="text-xs text-muted">{NOMBRE_DE_RESULTADO[f.resultado]} · {f.lecturas} lectura(s) · {f.modelo}{f.revision.length ? ` · pidió revisión: ${f.revision[0]}` : ""}</div>
-          </div>)}
+          </div>)}<YMas n={mi.filas.length} de={100} />
         </div>}
       </>}
 
@@ -715,7 +715,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
           </div>
           {pend.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
             <div className="card-title">Salen en lo ya importado y falta decir qué son ({pend.length})</div>
-            {pend.slice(0, 40).map(p => <PreguntaDeClave key={p.clave} p={p} pistas={pistasDe(p.clave)} onGuardar={(c, k, q, de) => guardarClave(c, k, q, null, undefined, de)} />)}
+            {pend.slice(0, 40).map(p => <PreguntaDeClave key={p.clave} p={p} pistas={pistasDe(p.clave)} onGuardar={(c, k, q, de) => guardarClave(c, k, q, null, undefined, de)} />)}<YMas n={pend.length} de={40} />
           </div>}
           {referencias.size > 0 && (() => { const filas = [...referencias.entries()].filter(([, l]) => l.some(r => !r.aliasDe)).sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true }));
             return (<div className="card">
@@ -728,7 +728,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
                   {r.estado === "nueva" && <button className="btn-ghost" aria-label={`Confirmar ${clave} como ${r.significado}`} onClick={() => guardarClave(clave, r.clase, r.significado, null, undefined, { documento: r.fuentes[0]?.documento || "", clave })}>Sí, y sigue igual hoy</button>}
                   {r.estado !== "otra_clase" && r.fuentes[0]?.desde && !(catalogo.get(clave)?.periodos || []).some(x => x.desde === r.fuentes[0].desde && x.significado === r.significado) && <button className="btn-ghost" aria-label={`Confirmar ${clave} como ${r.significado} sólo en esas fechas`} onClick={() => guardarClave(clave, r.clase, r.significado, null, undefined, { documento: r.fuentes[0]?.documento || "", clave }, { desde: r.fuentes[0].desde, hasta: r.fuentes[0].hasta || r.fuentes[0].desde })}>Sí, pero sólo en esas fechas</button>}
                 </div>))}
-              </div>))}
+              </div>))}<YMas n={filas.length} de={150} />
             </div>); })()}
           {(() => { const ubis = lista.filter(c => c.clase === "ubicacion" && !c.mismaQue && !c.soloPeriodos), parcelas = data.parcelas || [], faltan = ubis.filter(c => !ligas.has(c.clave)).length; if (!ubis.length) return null;
             return (<div className="card">
@@ -763,8 +763,8 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
             <div className="text-xs">Actividades: {c.actividades.map(x => `${x.clave} ${x.enA}/${x.enB}`).join(" · ") || "—"}</div>
             <div className="text-xs">Lugares: {c.ubicaciones.map(x => `${x.clave} ${x.enA}/${x.enB}${x.estado.startsWith("compatible") ? " (un papel no dice cuál)" : ""}`).join(" · ") || "—"}</div>
             <div className="text-xs">Cultivos: {c.cultivos.map(x => `${x.clave} ${x.enA}/${x.enB}`).join(" · ") || "—"}</div>
-            <div className="text-xs" style={{ color: dif.length ? "var(--gold)" : "var(--muted)" }}>{dif.length ? `${dif.length} cosa(s) no coinciden: ${dif.slice(0, 6).map(x => `${x.clave} (${x.estado})`).join(", ")}.` : "Lo que se pudo comparar coincide."} Personas que podrían ser la misma: {c.personas.posibles.length} (por confirmar); sin pareja: {c.personas.sinParejaEnA.length + c.personas.ambiguas.length} en A y {c.personas.sinParejaEnB.length} en B.</div>
-          </div>); })}
+            <div className="text-xs" style={{ color: dif.length ? "var(--gold)" : "var(--muted)" }}>{dif.length ? `${dif.length} cosa(s) no coinciden: ${dif.slice(0, 6).map(x => `${x.clave} (${x.estado})`).join(", ")}${dif.length > 6 ? ` y ${dif.length - 6} más` : ""}.` : "Lo que se pudo comparar coincide."} Personas que podrían ser la misma: {c.personas.posibles.length} (por confirmar); sin pareja: {c.personas.sinParejaEnA.length + c.personas.ambiguas.length} en A y {c.personas.sinParejaEnB.length} en B.</div>
+          </div>); })}<YMas n={diasConVarias.length} de={30} />
       </div>}
       {tab === "historico" && <div className="card">
         <div className="card-title">Histórico importado</div>
@@ -773,7 +773,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
         {mesesH.slice(0, 60).map(m => <div key={m} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
           <div className="text-sm font-bold">{mesEnPalabras(m) || "Sin fecha"}</div>
           {rh.filter(x => x.mes === m).map(x => <div key={x.clase} className="flex-b text-sm" style={{ gap: 10 }}><span className="text-muted">{CLASE_HISTORICA[x.clase] || "Otros renglones"} · {x.n} {x.n === 1 ? "renglón" : "renglones"}{cuentaEnElRancho(x.clase) ? "" : " · sólo consulta"}</span><span style={{ textAlign: "right", whiteSpace: "nowrap" }}>{x.monto ? fmt(x.monto) : x.entro || x.salio ? <>entró {fmt(x.entro || 0)}<br />salió {fmt(x.salio || 0)}</> : ""}</span></div>)}
-        </div>)}
+        </div>)}<YMas n={mesesH.length} de={60} />
       </div>}
 
       {tab === "como" && <div className="card">
@@ -789,9 +789,9 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
       {abierto && <div className="modal-overlay" onClick={() => setAbierto(null)}><div className="modal-sheet" onClick={e => e.stopPropagation()}>
         <div className="flex-b mb-3"><div className="font-syne font-bold" style={{ fontSize: 16, wordBreak: "break-word" }}>{abierto.doc.nombre}</div><button className="btn-ghost" aria-label="Cerrar documento" onClick={() => setAbierto(null)} style={{ fontSize: 20 }}>✕</button></div>
         <div className="text-sm" style={{ color: colorDe(abierto.doc.estado) }}>{ESTADOS_DOC[abierto.doc.estado]}</div>
-        <div className="text-xs text-muted" style={{ marginBottom: 8 }}>{queDiceLaBandeja(abierto.doc, facturas) || abierto.doc.resumen || abierto.doc.error}{abierto.doc.recibio ? ` · lo subió ${abierto.doc.recibio} el ${fechaDicha(abierto.doc.fecha)}` : ""}{abierto.doc.incorporo ? ` · lo incorporó ${abierto.doc.incorporo}` : ""}{abierto.doc.motivo ? ` · ${abierto.doc.motivo}` : ""}</div>
+        <div className="text-xs text-muted" style={{ marginBottom: 8 }}>{queDiceLaBandeja(abierto.doc, facturas) || conFechasDichas(abierto.doc.resumen) || abierto.doc.error}{abierto.doc.recibio ? ` · lo subió ${abierto.doc.recibio} el ${fechaDicha(abierto.doc.fecha)}` : ""}{abierto.doc.incorporo ? ` · lo incorporó ${abierto.doc.incorporo}` : ""}{abierto.doc.motivo ? ` · ${abierto.doc.motivo}` : ""}</div>
         <NotaDelDocumento doc={docs.find(x => x.id === abierto.doc.id) || abierto.doc} guardar={(texto) => { const r = anotarDocumento({ doc: abierto.doc, texto, ...sello() }); if (r.ok) add("eventos", r.evento); return r; }} />
-        {(abierto.resultado?.excepciones || abierto.doc.excepciones || []).map((x, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginBottom: 6 }}>{x}</div>)}
+        {(abierto.resultado?.excepciones || abierto.doc.excepciones || []).map((x, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginBottom: 6 }}>{conFechasDichas(x)}</div>)}
         {abierto.doc.estado === "propuesto" && !abierto.resultado && <div className="text-sm" style={{ color: "var(--gold)" }}>Las propuestas de este documento se quedaron en el aparato donde se subió. Ábrelo ahí, o vuelve a leerlo aquí.</div>}
         {facturas?.proveedores.some(g => g.facturas.some(f => f.docs.some(d => d.id === abierto.doc.id))) && <div className="card" style={{ borderColor: "var(--accent)" }}>
           <div className="text-sm">Esta factura está por meter. En "Facturas" se dice para qué fue, junto con las demás de ese proveedor, y cuenta como gasto en su fecha.</div>
@@ -825,7 +825,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
             return pend.length === 0 ? null : (<div className="card" style={{ borderColor: "var(--gold)" }}>
               <div className="text-sm"><b>Claves que falta decir qué son ({pend.length}).</b> Contesta las que sepas; las demás se pueden dejar para después: el renglón se guarda con su código.</div>
               {(() => { const refs = referenciasDeClaves([...historico, ...abierto.resultado.propuestas.filter(x => x.datos.clase === CLASE_REFERENCIA).map(x => x.datos)]);
-                return pend.slice(0, 30).map(p => <PreguntaDeClave key={p.clave} p={p} pistas={pistasDe(p.clave, refs)} onGuardar={(c, k, q, de) => guardarClave(c, k, q, abierto.doc.id, undefined, de)} />); })()}
+                return pend.slice(0, 30).map(p => <PreguntaDeClave key={p.clave} p={p} pistas={pistasDe(p.clave, refs)} onGuardar={(c, k, q, de) => guardarClave(c, k, q, abierto.doc.id, undefined, de)} />); })()}<YMas n={pend.length} de={30} />
             </div>); })()}
           {abierto.resultado.propuestas.length > 0 && !esRayaConPagos(abierto.resultado) && <>
             <div className="text-sm font-bold" style={{ marginTop: 6 }}>Lo que se propone ({abierto.marcadas.size} marcado(s) de {abierto.resultado.propuestas.filter(p => p.accion !== "duplicado").length})</div>
@@ -836,7 +836,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
             </label>)}
             {abierto.resultado.propuestas.length > 150 && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Se enseñan 150 de {abierto.resultado.propuestas.length}; al incorporar entran todos los marcados.</div>}
           </>}
-          {(abierto.resultado.descartadas || []).length > 0 && <div style={{ marginTop: 8 }}><div className="text-sm font-bold">Renglones que no se pudieron leer ({abierto.resultado.descartadas.length})</div>{abierto.resultado.descartadas.slice(0, 15).map((x, i) => <div key={i} className="text-xs text-muted">{x.hoja ? `${x.hoja}, ` : ""}renglón {x.renglon}: {x.porque} {x.vista ? `(${x.vista})` : ""}</div>)}</div>}
+          {(abierto.resultado.descartadas || []).length > 0 && <div style={{ marginTop: 8 }}><div className="text-sm font-bold">Renglones que no se pudieron leer ({abierto.resultado.descartadas.length})</div>{abierto.resultado.descartadas.slice(0, 15).map((x, i) => <div key={i} className="text-xs text-muted">{x.hoja ? `${x.hoja}, ` : ""}renglón {x.renglon}: {x.porque} {x.vista ? `(${x.vista})` : ""}</div>)}<YMas n={abierto.resultado.descartadas.length} de={15} /></div>}
         </>}
         {abierto.doc.ia && <div className="text-xs" style={{ color: abierto.doc.ia.confiable ? "var(--muted)" : "var(--gold)", marginTop: 8 }}>Leído con IA ({NIVELES_IA[abierto.doc.ia.nivel] || abierto.doc.ia.nivel}{abierto.doc.ia.deMemoria ? ", de memoria: no volvió a costar" : ""}) · este documento lleva {enDolares(abierto.doc.iaMicrousd ?? abierto.doc.ia.microusd)}. {abierto.doc.ia.confiable ? "No encontró nada dudoso; aun así, compáralo contra el papel antes de incorporarlo." : "Hay algo por revisar: lo propuesto llega sin marcar. Compáralo contra el papel y marca sólo lo que esté bien."}</div>}
         {abierto.doc.formato === "imagen" && abierto.doc.original && (abierto.doc.ia || necesitaIA(abierto.doc)) && <Foto src={abierto.doc.original} alt={`Original de ${abierto.doc.nombre}`} style={{ width: "100%", borderRadius: 10, marginTop: 8 }} />}

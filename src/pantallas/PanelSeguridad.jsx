@@ -57,7 +57,7 @@ export default function PanelSeguridad({ data, add, upd, session, onClose }) {
       </div>
       <div className="section-pad">
         <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
-          Los PINs se guardan cifrados (hash): ni el código ni la base de datos los muestran. Usa 6 a 10 dígitos y no los compartas por mensaje. El PIN sirve en un teléfono donde alguien ya entró con su cuenta (ahí queda guardado, cifrado); en un teléfono nuevo se entra primero con correo y contraseña. Un PIN no puede repetirse con el de nadie más.
+          Los PINs de dirección se guardan cifrados: ni la app ni la base de datos los enseñan (el de cada trabajador sí se ve en su ficha, para podérselo decir). Usa 6 a 10 dígitos y no los compartas por mensaje. El PIN sirve en un teléfono donde alguien ya entró con su cuenta (ahí queda guardado, cifrado); en un teléfono nuevo se entra primero con correo y contraseña. Un PIN no puede repetirse con el de nadie más.
         </div>
         {msg && (
           <div className="card" style={{ background: msg.tipo === "ok" ? "rgba(228,178,63,.08)" : "rgba(229,80,57,.08)", border: `1px solid ${msg.tipo === "ok" ? "rgba(228,178,63,.3)" : "rgba(229,80,57,.3)"}` }}>

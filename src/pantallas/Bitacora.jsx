@@ -5,7 +5,7 @@ import { loCanceladoOCorregido } from "../loCorregido.js";
 import { fmt, diaYHora } from "../calculos";
 import { mandarFallos, leerFallos, fallosDeEsteAparato } from "../fallosRed.js";
 import { resumenDeFallos, CLASES as CLASES_DE_FALLO } from "../fallos.js";
-import { permisosVivos } from "../piezas.jsx";
+import { permisosVivos, YMas } from "../piezas.jsx";
 import { supabaseListo } from "../supabase";
 
 /* ════════════ LA BITÁCORA ════════════ */
@@ -54,7 +54,7 @@ function FallosDeLaApp() {
             {abierto === g.huella && <pre className="text-xs text-muted" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", marginTop: 8 }}>{`fallo ${g.huella} · desde ${diaYHora(g.primera)}\nversión: ${g.versiones.join(", ") || "—"}\n${g.pila || "(sin rastro)"}`}</pre>}
           </div>
         </div>
-      ))}
+      ))}<YMas n={grupos.length} de={80} />
     </div>
   );
 }

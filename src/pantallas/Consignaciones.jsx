@@ -5,7 +5,7 @@ import { unico, fechaDicha } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, saldoCredito, sumarDinero, vivos } from "../calculos";
-import { today, labelCalibre } from "../piezas.jsx";
+import { today, labelCalibre, YMas } from "../piezas.jsx";
 import { PorCobrarDeBascula } from "../partes/cobros.jsx";
 
 /* ════════════ CAPA 3: CONSIGNACIONES / LIQUIDACIÓN ════════════ */
@@ -173,7 +173,7 @@ function Consignaciones({ data, add, upd, session, onClose }) {
                 <div className="li-icon"><Ic e="✅" /></div>
                 <div className="li-body"><div className="li-title">{emb.folio} · {emb.cliente || "—"}</div><div className="li-sub">{fmtN(emb.totalNeto)} kg · cobrado {fmt(emb.montoCobrado || 0)}</div></div>
               </div>
-            ))}
+            ))}<YMas n={cobrados.length} de={10} />
           </div>
         )}
       </div>

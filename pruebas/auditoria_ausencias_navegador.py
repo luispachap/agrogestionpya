@@ -109,7 +109,7 @@ with sync_playwright() as p:
     tab(A, "Asistencia"); t = plano(A.locator("body").inner_text())
     enc = A.locator(".card", has_text="Dos decisiones distintas para el mismo día"); te = plano(enc.inner_text()) if enc.count() else ""
     caso("las dos decisiones quedan a la vista con quién y por qué, y se dice cuál se está aplicando", "SE FUE SIN AVISAR INVENTADO" in te and "TENIA PERMISO INVENTADO" in te and "es la que se está aplicando" in te and "ADMIN DE PRUEBA" in te, te[:700])
-    caso("y de cada una se dice cuándo se tomó", te.count("2026-11-19,") >= 2, te[:400])
+    caso("y de cada una se dice cuándo se tomó", te.count(f"{dicha('2026-11-19')},") >= 2, te[:400])
     caso("con las dos vigentes nunca hay dos pagos ni dos cargos: un solo día para Ana y un solo importe en la parcela (jamás $600)", cA["egresos"] != 600 and "$600" not in tA and len([x for x in A.evaluate("() => window.__agroDatos.actividadesContables || []") if x.get("trabajadorId") and x.get("fecha") == HOY]) <= 1, [cA["egresos"], tA[:120]])
     A.respuesta = "  "; enc.get_by_role("button", name="Cancelar la decisión de ADMIN DE PRUEBA").last.click(); A.wait_for_timeout(800)
     caso("cancelar sin decir el motivo no cancela nada", all(e["estado"] == "vigente" for e in de(A, "decision_jornada")) and any("Por qué se cancela" in d for d in A.dialogos), A.dialogos[-2:])

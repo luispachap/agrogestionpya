@@ -9,6 +9,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   que se firma. No se tocan llaves, identificadores, nombres de archivo, valores de un campo, el archivo de CONTPAQi ni
   lo que se le escribe a la IA. **El dinero de un aviso o de una explicación va con `fmt`**: «quedan $300», no «quedan
   300». Lo vigila `src/fechasDichas.test.js`, y `recorrido_navegador.py` lo revisa ya pintado en todos los perfiles.
+- **UNA LISTA QUE SE CORTA LO DICE (24 dic).** El título contaba 45, abajo había 30 y lo que faltaba no existía para quien la
+  leía («Costo por cultivo» decía «todo lo registrado» y enseñaba los ocho más grandes). Después de `lista.slice(0, N).map(…)`
+  va `<YMas n={lista.length} de={N} />`; `<GraficaBarras … suma>` dice además cuánto suman los que no cupieron (dinero, kilos,
+  cajas; un rendimiento por hectárea no se suma). Lo vigila `src/listasCortadas.test.js`, con el mismo número en los dos lados.
 - **Últimas actividades del inicio** (`ultimasActividades`, `acomodoRaya.js`): salen de `actividadesContables`, así que
   también lo de la raya; un renglón por día, lugar y actividad, con su nombre y cuántas personas.
 - **`src/porExplicar.js`** (`<LoQueFaltaExplicar>`, tarjeta `explicar` del inicio del administrador): lo pendiente de

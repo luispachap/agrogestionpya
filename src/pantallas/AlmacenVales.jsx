@@ -4,7 +4,7 @@ import { useState } from "react";
 import { merma as registrarMerma, contar as registrarConteo, estadoDelAlmacen, resumenDeAjustes, CAUSAS_AJUSTE, NAVE as ALMACEN_PRINCIPAL } from "../movimientos.js";
 import { compararConteo, loQueFaltaContar, CAUSAS_MERMA } from "../almacen.js";
 import { fmt, fmtN, fechaDicha } from "../calculos";
-import { today, quienDe } from "../piezas.jsx";
+import { today, quienDe, YMas } from "../piezas.jsx";
 
 // «Dile a la app» ya no es una pantalla aparte: es la conversación con AgroGestión dentro de Mensajes
 // (`esConAsistente` en ChatDelRancho). Mismo motor (`operaciones.js`), misma tarjeta (`PropuestaDicha`).
@@ -108,7 +108,7 @@ function AlmacenVales({ data, add, session, onClose }) {
             </>}
           </div>
           <div className="card"><div className="card-title">Lo que falta contar</div><div className="text-sm text-muted">{faltaContar.dice}</div>
-            {faltaContar.tocan.slice(0, 12).map(f => <div key={f.insumo.id} className="mo-act"><span>{f.insumo.nombre}</span><span /><span className="text-muted">{f.nunca ? "nunca" : `hace ${f.dias} días`}</span></div>)}
+            {faltaContar.tocan.slice(0, 12).map(f => <div key={f.insumo.id} className="mo-act"><span>{f.insumo.nombre}</span><span /><span className="text-muted">{f.nunca ? "nunca" : `hace ${f.dias} días`}</span></div>)}<YMas n={faltaContar.tocan.length} de={12} />
           </div>
         </>}
         {tab === "mermas" && <>
@@ -133,7 +133,7 @@ function AlmacenVales({ data, add, session, onClose }) {
           {resumen.lista.slice().reverse().slice(0, 30).map(a => (
             <div key={a.ev} className="card"><div className="flex-b"><b>{a.articulo}</b><b style={{ color: a.diferencia < 0 ? "var(--red)" : undefined }}>{a.diferencia > 0 ? "+" : ""}{fmtN(a.diferencia)} {a.unidad}</b></div>
               <div className="text-xs text-muted">{fechaDicha(a.fecha)} · {a.lugar === ALMACEN_PRINCIPAL ? "Almacén principal" : a.lugar} · {a.clase === "conteo" ? `conteo: había ${fmtN(a.calculado)}, se contaron ${fmtN(a.contado)}` : "merma"} · {CAUSAS_AJUSTE[a.causa] || a.causa} · {a.quien}{a.nota ? ` · "${a.nota}"` : ""}</div></div>
-          ))}
+          ))}<YMas n={resumen.lista.length} de={30} />
         </>}
       </div>
     </div>

@@ -156,7 +156,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
             <div className="card" aria-label="Costo por cultivo">
               <div className="card-title">Costo por cultivo</div>
               <div className="text-xs text-muted mb-2">Todo lo registrado, igual que en Finanzas → Resultados. «Sin cultivo dicho» es lo general del rancho, las ausencias pagadas y lo que nadie ha dicho de qué cultivo es.</div>
-              <GraficaBarras datos={datos} formato={fmt} />
+              <GraficaBarras datos={datos} formato={fmt} suma maxBarras={12} />
             </div>
           );
         })()}

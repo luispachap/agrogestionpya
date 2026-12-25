@@ -2,7 +2,7 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
 import { useMemo, useState } from "react";
-import { destinoDe, esTraspaso, libroDelRancho, cuentaCorriente, proponerDestino, comprobantesPorTitular, TIPOS_BOLSA } from "../socios.js";
+import { queFaltaDecir, libroDelRancho, cuentaCorriente, proponerDestino, comprobantesPorTitular, TIPOS_BOLSA } from "../socios.js";
 import { fmt, sumarDinero, vivos, fechaDicha } from "../calculos";
 import { esConsumoDeAlmacen } from "../resultado.js";
 import { dineroDe } from "../piezas.jsx";
@@ -35,7 +35,9 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
   const cc = cuentaCorriente({ ingresos, egresos, bolsas, titulares, aportaciones: data.aportaciones, creditos: data.creditos || [] });
   const comprobantes = comprobantesPorTitular({ egresos, titulares });
   const historial = [...ingresos, ...egresos];
-  const pendientes = [...ingresos, ...egresos].filter(m => destinoDe(m) === "sin decidir" && !esTraspaso(m));
+  // Primero lo que nadie ha dicho si es del rancho; luego lo del rancho que no dice de qué bolsa salió.
+  const falta = new Map([...ingresos, ...egresos].map(m => [m.id, queFaltaDecir(m, { bolsas })])), pideDestino = (m) => falta.get(m.id).includes("destino");
+  const pendientes = [...ingresos, ...egresos].filter(m => falta.get(m.id).length).sort((a, b) => pideDestino(b) - pideDestino(a));
 
   // Lo que movió dinero y no trae bolsa: se dice cuánto es, para que esta cuenta no parezca completa (23 dic).
   const sinBolsa = useMemo(() => { const l = dineroDe(data).movs.filter(m => !["ingresos", "egresos", "creditos"].includes(m.ref?.sec)), S = (f) => sumarDinero(l.filter(f).map(m => m.monto)); return { nomina: S(m => m.lado === "sale" && m.grupo === "nomina"), otros: S(m => m.lado === "sale" && m.grupo !== "nomina"), entro: S(m => m.lado === "entra") }; }, [data]);
@@ -131,17 +133,17 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
                   </div>
                   <span className="li-val">{fmt(m.monto)}</span>
                 </div>
-                <div className="text-xs" style={{ color: p.propone ? "var(--accent)" : "var(--muted)", margin: "6px 0" }}>{p.porque}</div>
+                <div className="text-xs" style={{ color: pideDestino(m) && p.propone ? "var(--accent)" : "var(--muted)", margin: "6px 0" }}>{pideDestino(m) ? p.porque : `Ya se sabe que es del rancho. Falta decir ${ingresos.includes(m) ? "a qué bolsa entró" : "de qué bolsa salió"}.`}</div>
                 <div className="form-group" style={{ marginBottom: 8 }}>
                   <select className="inp" value={m.bolsaId || ""} onChange={e => asignarBolsa(m, e.target.value)}>
-                    <option value="">— ¿de qué bolsa salió? —</option>
+                    <option value="">{ingresos.includes(m) ? "— ¿a qué bolsa entró? —" : "— ¿de qué bolsa salió? —"}</option>
                     {bolsas.map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}
                   </select>
                 </div>
-                <div className="gap-row">
-                  <button className="btn btn-accent btn-sm" style={{ flex: 1 }} onClick={() => marcar(m, "rancho")}>Es del rancho</button>
+                {!m.destino && <div className="gap-row">
+                  {pideDestino(m) && <button className="btn btn-accent btn-sm" style={{ flex: 1 }} onClick={() => marcar(m, "rancho")}>Es del rancho</button>}
                   <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => marcar(m, "personal")}>Es personal</button>
-                </div>
+                </div>}
               </div>
             );
           })}

@@ -3,7 +3,7 @@
 // producto, y los análisis. Lo aplicado sale de las aplicaciones de siempre: aquí no se vuelve a capturar.
 import { useMemo, useState } from "react";
 import { fmtN, unico, sumarDias, fechaDicha, periodoCorto } from "../calculos.js";
-import { today, quienDe, siembraEnFecha, Foto } from "../piezas.jsx";
+import { today, quienDe, siembraEnFecha, Foto, YMas } from "../piezas.jsx";
 import { cargarXlsx } from "../excelLoader.js";
 import { pedirTexto } from "../avisar.js";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
@@ -279,7 +279,7 @@ function Nutricion({ data, add, upd, session, onClose }) {
             {c.lista.some(p => p.falta > 0 && p.bultos === null) && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Para que salga en bultos, toca de cuántos kilos es el bulto de cada producto.</div>}
             {k === 0 && c.lista.some(p => p.falta > 0) && <><button className="btn btn-outline btn-sm" style={{ marginTop: 8 }} onClick={() => { try { navigator.clipboard?.writeText(txt)?.catch(() => {}); } catch { /* se queda a la vista */ } setCopiado(o.id); }}>Copiar el pedido (sin precios)</button>
               {copiado === o.id && <pre className="text-xs" aria-label="Pedido para mandar" style={{ whiteSpace: "pre-wrap", marginTop: 6, padding: 8, border: "1px solid var(--border)", borderRadius: 8 }}>{txt}</pre>}</>}
-          </div>; })}
+          </div>; })}<YMas n={ordenes.length} de={8} />
         </>}
 
         {tab === "productos" && <>
@@ -396,7 +396,7 @@ function Nutricion({ data, add, upd, session, onClose }) {
           </div>}
           {lista.length === 0 && !fa && <div className="card"><div className="text-sm">Todavía no hay análisis guardados. El de suelo dice cuánto hay ya disponible, y eso se resta de la meta.</div></div>}
           {lista.map(a => <div key={a.id} className="card" aria-label={`Análisis de ${nombreDe(a.parcelaId)}`}>
-            <div className="flex-b"><b>{nombreDe(a.parcelaId)} · {a.clase}</b><span className="text-xs text-muted">{a.fechaMuestra}</span></div>
+            <div className="flex-b"><b>{nombreDe(a.parcelaId)} · {a.clase}</b><span className="text-xs text-muted">{fechaDicha(a.fechaMuestra)}</span></div>
             {Object.keys(a.ppm || {}).length > 0 && <div className="text-sm">ppm: {TODOS.filter(n => a.ppm[n.id] !== undefined).map(n => `${n.corto} ${a.ppm[n.id]}`).join(" · ")}</div>}
             {Object.keys(a.disponible || {}).length > 0 && <div className="text-sm">Disponible (kg/ha): {TODOS.filter(n => a.disponible[n.id] !== undefined).map(n => `${n.corto} ${a.disponible[n.id]}`).join(" · ")}</div>}
             <div className="text-xs text-muted">{a.laboratorio || "laboratorio no dicho"} · lo capturó {a.quien}</div>

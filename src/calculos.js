@@ -210,7 +210,7 @@ export const diasParaVencer = (credito, hoy = fechaLocal()) =>
 // vencimiento no es una deuda, es un número, y la pantalla lo dice así.
 export function cubetaVencimiento(credito, hoy = fechaLocal()) {
   const d = diasParaVencer(credito, hoy);
-  if (d === null) return "sin fecha";
+  if (d === null) return credito?.formaPago === "cosecha" ? "con cosecha" : "sin fecha";   // se va bajando con cada entrega: no le falta una fecha (como `leFaltaVencimiento`)
   if (d >= 0) return "por vencer";
   const vencidos = -d;
   if (vencidos <= 30) return "1-30";
@@ -219,7 +219,7 @@ export function cubetaVencimiento(credito, hoy = fechaLocal()) {
   return "+90";
 }
 
-export const CUBETAS_VENCIMIENTO = ["por vencer", "1-30", "31-60", "61-90", "+90", "sin fecha"];
+export const CUBETAS_VENCIMIENTO = ["por vencer", "1-30", "31-60", "61-90", "+90", "con cosecha", "sin fecha"];
 
 /* ════════════ QUIÉN GANA AL SINCRONIZAR ════════════ */
 
@@ -443,6 +443,11 @@ export const fechaDicha = (f) => {
   const t = f instanceof Date ? f.toISOString() : String(f ?? "");
   return /^\d{4}-\d{2}$/.test(t) ? mesEnPalabras(t) || t : /^\d{4}-\d{2}-\d{2}/.test(t) ? diaCorto(t) || t : t;      // «2026» o «12» no son una fecha: `new Date` les inventaría un día
 };
+// Lo que cabe de una lista y lo que se queda fuera: cuántos son y cuánto suman. Lo que vale cero no se enseña ni se cuenta.
+export function loQueSeEnsena(datos, cuantos) {
+  const con = (datos || []).filter(d => (d?.valor || 0) > 0), fuera = con.slice(cuantos);
+  return { items: con.slice(0, cuantos), faltan: fuera.length, suman: sumarDinero(fuera.map(d => d.valor)) };
+}
 // Un texto que trae fechas adentro (lo que contestó la IA: «revisión del 2026-12-08»).
 export const conFechasDichas = (texto) => String(texto ?? "").replace(/(?<![\w-])20\d\d-\d\d-\d\d(?![\w-])/g, fechaDicha);
 // «24 de diciembre de 2026», para un pagaré o una remisión.

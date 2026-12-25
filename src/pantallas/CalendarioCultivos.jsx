@@ -2,11 +2,14 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { enUso } from "../facilidad.js";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { cosechaPorTemporada, siembraNueva } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
 import { estadoDeSiembra } from "../siembras.js";
-import { fmtN, sumarDias, totalCosecha, usoDeSiembra, fechaDicha } from "../calculos";
+import { ciclosQueFaltan } from "../acomodoRaya.js";
+import { salidasDe } from "../salidas.js";
+import { cuantos } from "../deQueSePregunta.js";
+import { fmtN, sumarDias, totalCosecha, usoDeSiembra, fechaDicha, periodoCorto } from "../calculos";
 import { today, nombreSiembra, nombreDeSiembra, rangoSiembra, etapaActual, progresoSiembra, siembraEnFecha, EditorRegistro, ReportarAvanceModal } from "../piezas.jsx";
 
 /* ════════════ CALENDARIO DE CULTIVOS — ADMIN ════════════ */
@@ -27,6 +30,9 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
   const [editSiembra, setEditSiembra] = useState(null);
   const [reportarAvance, setReportarAvance] = useState(null); // { siembra, etapa }
   const MESES_CORTO = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+  // Lo que la raya trae sembrado y aquí no está (24 dic): se ofrece, lo pone una persona. Sus fechas son las de trabajo.
+  const deLaRaya = useMemo(() => ciclosQueFaltan(data.costoRaya?.ciclos, { cultivos: data.cultivos || [], siembras: data.siembras || [], salidas: salidasDe(data.eventos || []), fecha: today(), quien: { rol: session?.role || "", id: session?.id || "", nombre: session?.nombre || "" } }).faltan, [data.costoRaya, data.cultivos, data.siembras, data.eventos, session?.id, session?.nombre, session?.role]);
 
   // Calcula la fecha de cosecha estimada dada una fecha de siembra y cultivo
   const cosechaEstimada = (fechaSiembra, cultivoId) => {
@@ -112,8 +118,8 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
             <div className="text-sm text-muted mb-2">{data.parcelas.find(p => p.id === si.parcelaId)?.nombre}</div>
             {si._segunRaya && <div className="text-xs mb-2" style={{ color: "var(--gold)" }} aria-label="De dónde salió esta siembra">{si.estado === "activa" ? "Lo dice la raya: se ha trabajado aquí y su ciclo no ha terminado, así que sigue en la tierra." : "Lo dice la raya."} Las fechas son de trabajo, no de siembra ni de cosecha. Si no es así, corrígelo aquí y vale lo que tú digas.</div>}
             <div className="confirm-row"><span className="cr-label">Siembra</span><span className="cr-val">{fechaDicha(si.fechaSiembra)}</span></div>
-            <div className="confirm-row"><span className="cr-label">Cosecha estimada</span><span className="cr-val">{si.fechaCosechaEstimada || "—"}</span></div>
-            {si.fechaCosechaReal && <div className="confirm-row"><span className="cr-label">Cosecha real</span><span className="cr-val">{si.fechaCosechaReal}</span></div>}
+            <div className="confirm-row"><span className="cr-label">Cosecha estimada</span><span className="cr-val">{fechaDicha(si.fechaCosechaEstimada) || "—"}</span></div>
+            {si.fechaCosechaReal && <div className="confirm-row"><span className="cr-label">Cosecha real</span><span className="cr-val">{fechaDicha(si.fechaCosechaReal)}</span></div>}
             {si.variedadNombre && <div className="confirm-row"><span className="cr-label">Variedad</span><span className="cr-val"><Ic e="🧬" /> {si.variedadNombre}</span></div>}
             {si.semilla && si.semilla.origen === "propia" && (() => {
               const co = (data.cosechas || []).find(x => x.id === si.semilla.cosechaId);
@@ -161,7 +167,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
                     <div className="flex-b">
                       <span className="text-xs text-muted">
                         {e.fuenteAvance === "manual"
-                          ? `Reportado en campo${e.avManual?.fecha ? " · " + e.avManual.fecha : ""}`
+                          ? `Reportado en campo${e.avManual?.fecha ? " · " + fechaDicha(e.avManual.fecha) : ""}`
                           : e.nActs > 0 ? `${e.nActs} actividad(es)` : "Calculado por fecha"}
                       </span>
                       {si.estado === "activa" && (
@@ -230,6 +236,15 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
         <h2 style={{ flex: 1 }}>Calendario de cultivos</h2>
       </div>
       <div className="section-pad">
+        {deLaRaya.length > 0 && <div className="card" aria-label="Cultivos que trae la raya y aquí no están">
+          <div className="card-title">La raya trae {cuantos(deLaRaya.length, "cultivo que aquí no está", "cultivos que aquí no están")}</div>
+          <div className="text-xs text-muted mb-2">Ya se trabajaron y se pagaron en esas parcelas. Al ponerlos salen también en la parcela y cuentan sus hectáreas. Sus fechas son las del trabajo: tócalos después para corregirlas.</div>
+          {deLaRaya.map(s => <div key={`${s.parcelaId}|${s.cultivoId}|${s.fechaSiembra}`} className="flex-b text-sm" style={{ marginBottom: 6, gap: 8 }}>
+            <span style={{ minWidth: 0 }}><b>{data.parcelas.find(p => p.id === s.parcelaId)?.nombre}</b> · {s.cultivoNombre} · {s.fechaCosechaReal ? periodoCorto(s.fechaSiembra, s.fechaCosechaReal) : `desde el ${fechaDicha(s.fechaSiembra)}, sigue en la tierra`}</span>
+            <button className="btn btn-outline btn-sm" style={{ width: "auto", flexShrink: 0 }} aria-label={`Poner ${s.cultivoNombre} en ${data.parcelas.find(p => p.id === s.parcelaId)?.nombre || "la parcela"}`} onClick={() => add("siembras", s)}>Ponerlo</button>
+          </div>)}
+          {deLaRaya.length > 1 && <button className="btn btn-accent mt-2" onClick={() => { const n = deLaRaya.length; deLaRaya.forEach(s => add("siembras", s)); avisar(`Listo: ${n} cultivos puestos en el calendario.`); }}>Ponerlos todos</button>}
+        </div>}
         <div className="flex-b mb-3">
           <button className="btn btn-outline btn-sm" style={{ width: "auto", padding: "8px 14px" }} onClick={() => setAnio(a => a - 1)}>‹</button>
           <div className="font-syne font-bold" style={{ fontSize: 18 }}>{anio}</div>

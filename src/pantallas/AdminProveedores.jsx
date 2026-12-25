@@ -18,7 +18,7 @@ function BandaVencimientos({ porVencimiento }) {
       {porVencimiento.map(({ cubeta, monto }) => (
         <div key={cubeta} className="flex-b text-sm" style={{ marginBottom: 3 }}>
           <span style={{ color: COLOR_CUBETA[cubeta] }}>
-            {cubeta === "por vencer" ? "Por vencer" : cubeta === "sin fecha" ? "Sin fecha de vencimiento" : `Vencido ${cubeta} días`}
+            {cubeta === "por vencer" ? "Por vencer" : cubeta === "con cosecha" ? "Se paga con cosecha" : cubeta === "sin fecha" ? "Sin fecha de vencimiento" : `Vencido ${cubeta} días`}
           </span>
           <span className="font-bold" style={{ color: COLOR_CUBETA[cubeta] }}>{fmt(monto)}</span>
         </div>
@@ -137,7 +137,7 @@ function AdminProveedores({ data, add, upd, del, cancelar, reactivar, session, o
                       <EtiquetaVencimiento credito={cr} saldo={saldo} />
                       <SelloCancelado registro={cr} seccion="creditos" reactivar={reactivar} />
                     </div>
-                    <span className={`badge badge-${cr.formaPago === "cosecha" ? "blue" : "gold"}`}>{cr.formaPago === "cosecha" ? "Se paga con cosecha" : "Se paga con dinero"}</span>
+                    {!(saldo > 0 && cubetaVencimiento(cr) === "con cosecha") && <span className={`badge badge-${cr.formaPago === "cosecha" ? "blue" : "gold"}`}>{cr.formaPago === "cosecha" ? "Se paga con cosecha" : "Se paga con dinero"}</span>}
                   </div>
                   <div className="flex-b text-sm" style={{ marginBottom: 3 }}><span className="text-muted">Monto del crédito</span><span>{fmt(cr.monto)}</span></div>
                   <div className="flex-b text-sm" style={{ marginBottom: 3 }}><span className="text-muted">Abonado</span><span style={{ color: "var(--safe)" }}>{fmt(abonado)}</span></div>

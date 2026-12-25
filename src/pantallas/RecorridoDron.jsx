@@ -7,7 +7,7 @@ import { limitesDe, conPoligonos } from "../mapa.js";
 import { recorrido, parcelasSinVolar, compararVuelos, guardarObservacion, resumenDeParcela, TIPOS_OCURRENCIA } from "../dron.js";
 import { leerExif } from "../exif.js";
 import { Ic } from "../icons.jsx";
-import { today, Foto } from "../piezas.jsx";
+import { today, Foto, YMas } from "../piezas.jsx";
 
 /* ════════════ EL RECORRIDO DEL DRON ════════════ */
 /* Luis: «me interesa bastante la fotogrametría por drone, ir periódicamente
@@ -220,7 +220,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
                       </div>
                       <div className="text-xs text-muted">{fechaDicha(v.fecha)}</div>
                       <div style={{ display: "flex", gap: 4, overflowX: "auto", marginTop: 8 }}>
-                        {v.fotos.slice(0, 8).map(f => <Foto key={f.id} src={f.dataUrl} alt="" style={{ height: 54, borderRadius: 4 }} />)}
+                        {v.fotos.slice(0, 8).map(f => <Foto key={f.id} src={f.dataUrl} alt="" style={{ height: 54, borderRadius: 4 }} />)}<YMas n={v.fotos.length} de={8} />
                       </div>
                     </div>
                   ))}
@@ -310,7 +310,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
                   <Foto src={par.antes.dataUrl} alt="" style={{ width: "48%", borderRadius: 4 }} />
                   <Foto src={par.despues.dataUrl} alt="" style={{ width: "48%", borderRadius: 4 }} />
                 </div>
-              ))}
+              ))}<YMas n={comparacion.pares.length} de={5} />
             </div>
           )}
 

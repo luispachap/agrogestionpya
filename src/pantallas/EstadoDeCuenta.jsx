@@ -7,7 +7,7 @@ import {
   enmascararCuenta, claveEstado, detectarColumnas, leerMovimientos,
   validarEstado, proponerConciliacion, candidatosDelBanco, aDondeSeFue,
 } from "../banco.js";
-import { dineroDe } from "../piezas.jsx";
+import { dineroDe, YMas } from "../piezas.jsx";
 import { leerPdf, comoHoja } from "../pdf.js";
 import { Ic } from "../icons.jsx";
 import { fmt, sumarDinero, vivos, fechaDicha } from "../calculos";
@@ -348,7 +348,7 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
                 </button>
               </div>
             );
-          })}
+          })}<YMas n={porConciliar.length} de={25} />
           {porConciliar.length > 25 && <div className="text-xs text-muted mt-2">…y {porConciliar.length - 25} más.</div>}
         </div>
       )}
@@ -383,7 +383,7 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
               </div>
               <div className="li-right"><div className="li-val" style={{ color: "var(--red)" }}>{fmt(m.monto)}</div></div>
             </div>
-          ))}
+          ))}<YMas n={destino.sinExplicar.length} de={15} />
         </div>
       )}
     </div>

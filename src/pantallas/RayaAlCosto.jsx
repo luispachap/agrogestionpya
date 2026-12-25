@@ -1,6 +1,7 @@
 // Importar documentos → «De la raya al costo» (Luis, 10 dic 2026). Lo que hace falta decir para que lo PAGADO en las
 // rayas importadas llegue a su parcela y a su ciclo: qué parcela es cada lugar, qué ciclos hubo y quién es cada persona.
 // La cuenta la hace src/costoRaya.js (en normalizeData); aquí sólo se enseña y se contesta.
+import { YMas } from "../piezas.jsx";
 import { useMemo, useState } from "react";
 import { fmt, unico, sumarDinero, revisarParcela, periodoCorto, fechaDicha } from "../calculos.js";
 import { today } from "../inicial.js";
@@ -276,7 +277,7 @@ export default function RayaAlCosto({ data, add, upd, sello, historico, datosRef
           {encimados.slice(0, 12).map(x => <div key={x.nombres.join("|")} style={{ marginTop: 8 }}>
             <div className="text-sm">Dichos como <b>{nombreDe(x.trabajadorId)}</b>, juntos en {x.semanas} {x.semanas === 1 ? "semana" : "semanas"}:</div>
             {x.nombres.map(n => { const p = personas.find(q => q.nombre === n); return p ? renglonDePersona(p, x.trabajadorId) : null; })}
-          </div>)}
+          </div>)}<YMas n={encimados.length} de={12} />
         </div>}
         {porLigar.slice(0, 60).map(p => renglonDePersona(p, ""))}
         {porLigar.length > 60 && <div className="text-xs text-muted">Y {porLigar.length - 60} más: aparecen al ir contestando.</div>}
@@ -284,7 +285,8 @@ export default function RayaAlCosto({ data, add, upd, sello, historico, datosRef
           <button className="btn-ghost text-sm" style={{ marginTop: 6, padding: "8px 0" }} aria-expanded={!!ver.yaDichas} onClick={() => setVer(v => ({ ...v, yaDichas: !v.yaDichas }))}>{personas.filter(p => ligadas.has(p.nombre)).length} ya dichas {ver.yaDichas ? "▾" : "▸"}</button>
           {ver.yaDichas && <>
             <input className="inp" placeholder="Buscar un nombre de la raya…" aria-label="Buscar un nombre ya dicho" value={buscaDicha} onChange={e => setBuscaDicha(e.target.value)} />
-            {personas.filter(p => ligadas.has(p.nombre) && (!buscaDicha.trim() || `${p.nombre} ${nombreDe(ligadas.get(p.nombre).trabajadorId)}`.toUpperCase().includes(buscaDicha.trim().toUpperCase()))).slice(0, 20).map(p => <div key={p.nombre}>{renglonDePersona(p, ligadas.get(p.nombre).trabajadorId)}</div>)}
+            {(() => { const dichas = personas.filter(p => ligadas.has(p.nombre) && (!buscaDicha.trim() || `${p.nombre} ${nombreDe(ligadas.get(p.nombre).trabajadorId)}`.toUpperCase().includes(buscaDicha.trim().toUpperCase())));
+              return <>{dichas.slice(0, 20).map(p => <div key={p.nombre}>{renglonDePersona(p, ligadas.get(p.nombre).trabajadorId)}</div>)}<YMas n={dichas.length} de={20} que="(búscalos por su nombre)" /></>; })()}
           </>}
         </>}
       </>}

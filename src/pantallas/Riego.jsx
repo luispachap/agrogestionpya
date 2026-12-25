@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { fmt, fmtN, unico, fechaDicha, periodoCorto } from "../calculos.js";
 import { corregirEvento } from "../eventos.js";
-import { today, quienDe, BuscarEnLista } from "../piezas.jsx";
+import { today, quienDe, BuscarEnLista, YMas } from "../piezas.jsx";
 import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
 import { fichaDePozo, datosDeFicha, pozosDe, pozoDeParcela, nuevoRiego, riegosDe, ultimoRiego, nuevoReciboCFE, recibosDe, cruzarConCFE, gastoDelRecibo, egresoDelRecibo } from "../riego.js";
 
@@ -99,7 +99,7 @@ function Riego({ data, add, upd, session, onClose, parcelaInicial = "" }) {
           </div>)}
           {riegos.length > 0 && <>
             <div className="card-title" style={{ marginTop: 12 }}>Riegos anotados</div>
-            {riegos.slice(0, 30).map(r => <div key={r.id} className="text-xs" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}><b>{fechaDicha(r.fecha)}</b> · {r.parcela} · {r.pozo} · {fmtN(r.horas)} h{r.litros !== null ? ` · ${fmtN(r.litros)} L` : ""}{r.lamina !== null ? ` · ${r.lamina} mm` : ""}{r.kwh !== null ? ` · ${fmtN(r.kwh)} kWh` : ""}{r.costo !== null ? ` · ${fmt(r.costo)}` : ""}{r.faltan.length ? <span className="text-muted"> · falta {r.faltan.join(", ")}</span> : null}</div>)}
+            {riegos.slice(0, 30).map(r => <div key={r.id} className="text-xs" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}><b>{fechaDicha(r.fecha)}</b> · {r.parcela} · {r.pozo} · {fmtN(r.horas)} h{r.litros !== null ? ` · ${fmtN(r.litros)} L` : ""}{r.lamina !== null ? ` · ${r.lamina} mm` : ""}{r.kwh !== null ? ` · ${fmtN(r.kwh)} kWh` : ""}{r.costo !== null ? ` · ${fmt(r.costo)}` : ""}{r.faltan.length ? <span className="text-muted"> · falta {r.faltan.join(", ")}</span> : null}</div>)}<YMas n={riegos.length} de={30} />
           </>}
         </div>}
 

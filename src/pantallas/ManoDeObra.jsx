@@ -9,7 +9,7 @@ import { cortesVigentes, instanteDeCorte as instanteDeCortePara } from "../corte
 import { tiempoEsperando } from "../espera.js";
 import { fmt, fmtN, sumarDinero, fechaLocal, diaConNombre, fechaCorta, fechaDicha, mesEnPalabras } from "../calculos";
 import { personasDeRayaLigadas, llaveDeNombre } from "../costoRaya.js";
-import { today, nombreEjecutorAct, quienesChecan, horaCorta, quienDe, ReglasDelRancho } from "../piezas.jsx";
+import { today, nombreEjecutorAct, quienesChecan, horaCorta, quienDe, ReglasDelRancho, YMas } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
 
 // Quién trabajó, dónde, cuánto tiempo, haciendo qué y cuánto costó. Todo sale
@@ -154,7 +154,7 @@ function ManoDeObra({ data, add, session, onClose }) {
               <div className="mo-act"><span>Entre una tarea y la siguiente</span><span className="text-muted">{veces(e.porMomento.entre_tareas.veces)}</span><b>{horasDe(e.porMomento.entre_tareas.minutos)}</b></div>
               <div className="mo-act" style={{ fontWeight: 700 }}><span>Lo que un plan hecho de víspera podría ahorrar</span><span>{horasDe(e.esperando.minutos)}</span><b>{fmt(e.esperando.monto)}</b></div>
               <div className="text-xs text-muted" style={{ marginTop: 4 }}>{e.esperando.confirmado.minutos ? `${horasDe(e.esperando.confirmado.minutos)} aclarado como espera; ` : ""}{horasDe(e.esperando.sinAclarar.minutos)} sin aclarar (puede ser trabajo que no se anotó).</div>
-              {e.porPersona.slice(0, 8).map(x => <div key={x.trabajadorId} className="mo-act"><span>{nombre(x.trabajadorId)}</span><span className="text-muted">{veces(x.veces)}</span><b>{horasDe(x.minutos)}</b></div>)}
+              {e.porPersona.slice(0, 8).map(x => <div key={x.trabajadorId} className="mo-act"><span>{nombre(x.trabajadorId)}</span><span className="text-muted">{veces(x.veces)}</span><b>{horasDe(x.minutos)}</b></div>)}<YMas n={e.porPersona.length} de={8} />
               <div className="text-xs text-muted" style={{ marginTop: 8 }}>Aparte, y sin contar como espera: {horasDe(e.porMomento.al_final.minutos)} después de su última tarea y antes de salir, {horasDe(e.porMomento.comida.minutos)} en la comida entre cortes, y {horasDe(e.conOtraCausa.minutos)} con otra causa (descanso, traslado, mantenimiento). {e.dice} No cambia pagos ni costos.</div>
             </div>
           );

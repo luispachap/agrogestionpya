@@ -7,7 +7,7 @@ import { catalogoEn as catalogoDeActividades, porLigar as actividadesPorLigar, g
 import { organizacionEn, superiorDe, crearUnidad, cambiarUnidad, cerrarUnidad, nombrarResponsable, quitarResponsable, adscribir, quitarAdscripcion, apoyar, cancelarHecho, historialDe as historialDeOrg, estructuraProvisional, CLASES as CLASES_DE_UNIDAD, OPERACION as OPERACION_ORG, LO_QUE_NO_ES as LO_QUE_NO_ES_EL_MAPA, T_UNIDAD as T_UNIDAD_ORG } from "../organizacion.js";
 import { fechaLarga } from "../icons.jsx";
 import { fechaDicha } from "../calculos";
-import { today, puedeOp, seOfrece, PorValidar } from "../piezas.jsx";
+import { today, puedeOp, seOfrece, PorValidar, YMas } from "../piezas.jsx";
 
 /* ════════════ ARRANQUE LIMPIO ════════════ */
 // Con qué se abre la operación: cuentas nuevas, inventario por conteo físico,
@@ -194,7 +194,7 @@ function Organizacion({ data, add, upd, session, onClose }) {
                   {puede && fecha !== hoy && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Los cambios se capturan viendo el día de hoy (cada cambio lleva su propia fecha «desde»).</div>}
                   {f && (f.unidadId === u.id || (f.modo === "unidad" && f.dependeDe === u.id)) && formulario}
                   <div className="text-xs text-muted" style={{ marginTop: 8, fontWeight: 700 }}>Lo que ha pasado con esta unidad</div>
-                  {historialDeOrg(eventos, { unidadId: u.id }).slice(0, 6).map(h => <div key={h.evento} className="text-xs" style={{ padding: "2px 0", textDecoration: h.cancelado ? "line-through" : undefined }}>{h.vale} · {h.dice}{h.motivo ? ` — «${h.motivo}»` : ""}</div>)}
+                  {historialDeOrg(eventos, { unidadId: u.id }).slice(0, 6).map(h => <div key={h.evento} className="text-xs" style={{ padding: "2px 0", textDecoration: h.cancelado ? "line-through" : undefined }}>{h.vale} · {h.dice}{h.motivo ? ` — «${h.motivo}»` : ""}</div>)}<YMas n={historialDeOrg(eventos, { unidadId: u.id }).length} de={6} />
                 </div>
               )}
             </div>

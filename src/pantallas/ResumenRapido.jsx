@@ -3,7 +3,7 @@
 // ciegas (no enseña lo que dice el sistema hasta aplicar) y el pronóstico dice en qué se basa.
 import { useMemo, useState } from "react";
 import { fmt, sumarDias, diaConNombre } from "../calculos.js";
-import { GraficaBarras } from "../piezas.jsx";
+import { GraficaBarras, YMas } from "../piezas.jsx";
 import { elDiaDeHoy, avisosDeBodega, calendarioDelMes, rankingsDelPeriodo, pronosticoDe, ventasPorDia, UMBRALES } from "../resumenBodega.js";
 import { resultadoDeLaBodega } from "../cuentaBodega.js";
 import { contarExistencia, existenciasDeBodega, clientesDeBodega } from "../bodega.js";
@@ -110,7 +110,7 @@ function Calendario({ eventos, hoy, mes, setMes, diaSel, setDiaSel }) {
         <div className="text-xs text-muted">Sale de {detalle.base} {diasDe(sel.fecha)} anteriores. Es un promedio, no una meta.</div>
         {detalle.suelen.length > 0 && <div style={{ marginTop: 6 }}><div className="text-xs text-muted" style={{ fontWeight: 700 }}>SUELEN VENIR ESE DÍA</div>
           {detalle.suelen.slice(0, 12).map(c => <div key={c.clienteId} className="flex-b text-sm" style={{ padding: "2px 0" }}><span>{nombres.get(c.clienteId) || "Cliente que ya no está"}</span>
-            <span className="text-xs text-muted">{sel.fecha === hoy && vinieronHoy.has(c.clienteId) ? "ya vino hoy" : `${c.veces} de ${detalle.base}`}</span></div>)}</div>}
+            <span className="text-xs text-muted">{sel.fecha === hoy && vinieronHoy.has(c.clienteId) ? "ya vino hoy" : `${c.veces} de ${detalle.base}`}</span></div>)}<YMas n={detalle.suelen.length} de={12} /></div>}
       </> : <div className="text-sm text-muted">Sin pronóstico: hacen falta al menos {UMBRALES.minimoParaPronostico} {diasDe(sel.fecha)} con ventas y hay {detalle.base}.</div>)}
       {!sel.real && !detalle && <div className="text-sm text-muted">No hay ventas registradas ese día.</div>}
     </div>}
@@ -136,8 +136,8 @@ function Graficas({ eventos, hoy, conCosto, abierto, abre }) {
       {!r.porDia.length ? <div className="text-sm text-muted" style={{ marginTop: 8 }}>No hay ventas en esos días.</div> : <>
         <div className="text-xs text-muted" style={{ fontWeight: 700, margin: "10px 0 4px" }}>VENTA POR DÍA</div><GraficaBarras datos={r.porDia} formato={fmt} maxBarras={31} />
         {util.some(x => x.valor > 0) && <><div className="text-xs text-muted" style={{ fontWeight: 700, margin: "12px 0 4px" }}>UTILIDAD POR DÍA{conCosto ? "" : " (LO DE TERCEROS)"}</div><GraficaBarras datos={util} formato={fmt} maxBarras={31} color="var(--gold)" /></>}
-        <div className="text-xs text-muted" style={{ fontWeight: 700, margin: "12px 0 4px" }}>VENTA POR PRODUCTO</div><GraficaBarras datos={r.porProducto} formato={fmt} maxBarras={10} />
-        {r.clientes.length > 0 && <><div className="text-xs text-muted" style={{ fontWeight: 700, margin: "12px 0 4px" }}>MEJORES CLIENTES</div><GraficaBarras datos={r.clientes} formato={fmt} maxBarras={10} color="var(--gold)" /></>}
+        <div className="text-xs text-muted" style={{ fontWeight: 700, margin: "12px 0 4px" }}>VENTA POR PRODUCTO</div><GraficaBarras datos={r.porProducto} formato={fmt} maxBarras={10} suma />
+        {r.clientes.length > 0 && <><div className="text-xs text-muted" style={{ fontWeight: 700, margin: "12px 0 4px" }}>MEJORES CLIENTES</div><GraficaBarras datos={r.clientes} formato={fmt} maxBarras={10} color="var(--gold)" suma /></>}
         {r.general > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Al cliente general (mostrador): {fmt(r.general)}.</div>}
       </>}
     </>}

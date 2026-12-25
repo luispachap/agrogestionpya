@@ -46,7 +46,7 @@ export default function RendimientoParcelas({ data, onClose }) {
         {deParcela.length >= 2 && (
           <div className="card">
             <div className="card-title">Comparativa de parcelas · {ciclo}</div>
-            <GraficaBarras datos={deParcela.map(f => ({ label: f.parcela, valor: Math.round(f.kg) }))} unidad=" kg" />
+            <GraficaBarras datos={deParcela.map(f => ({ label: f.parcela, valor: Math.round(f.kg) }))} unidad=" kg" suma />
             {deParcela.some(f => f.kgHa) && (
               <div style={{ marginTop: 12 }}>
                 <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Rendimiento por hectárea (kg/ha) — la comparación justa:</div>

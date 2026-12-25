@@ -15,7 +15,7 @@ import { fmt, fmtN } from "../calculos";
 import { loQueSeDebe } from "../deudas.js";
 import { dichoDeSusNotas } from "../ivaDeFacturas.js";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
-import { resultadoDe, flujoDe, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useRenglonesConCiclo } from "../piezas.jsx";
+import { resultadoDe, flujoDe, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useRenglonesConCiclo, YMas } from "../piezas.jsx";
 import { quizaYaContado, ingresosQuizaDobles } from "../dineroMovido.js";
 import { salidasDe } from "../salidas.js";
 import { aplicarOps, opsDelGasto, OpcionFiado, SiEsFiado } from "../partes/deudas.jsx";
@@ -272,7 +272,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                   <option value="">¿Qué pasó con esto?</option>{Object.entries(DESTINOS_DE_INSUMO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   {enUso(data.maquinaria).length > 0 && <optgroup label="Fue para una máquina o vehículo">{enUso(data.maquinaria).map(m => <option key={m.id} value={`m:${m.id}`}>{m.nombre}</option>)}</optgroup>}
                 </select>
-              </div>)}
+              </div>)}<YMas n={insumosPorClasificar(data.egresos).length} de={30} />
               <div className="text-xs text-muted" style={{ marginTop: 6 }}>Si entró al almacén, además hay que darle entrada ahí (con su cantidad) para que la existencia y el costo promedio lo sepan. Si fue para una parcela o un vehículo en particular, corrígelo en el gasto.</div>
             </div>}
             {(() => { const p = pendientesDeCaja(data.cajachica || [], { egresos: data.egresos || [], eventos: data.eventos || [] }); return (p.porClasificar.length + p.porLigar.length) > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
@@ -296,7 +296,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
               {data.calculosQueNoCuadran.slice(0, 30).map(r => <div key={r.id} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
                 <div className="text-sm"><b>{r.tipo || "Actividad"}</b> · {fechaDicha(r.fecha)}{r.parcelaId ? ` · ${(data.parcelas || []).find(x => x.id === r.parcelaId)?.nombre || "parcela"}` : ""}</div>
                 {r.difiere.map(d => <div key={d.campo} className="text-xs text-muted">{({ costoMO: "Mano de obra", costoMaq: "Máquina", costoInsumos: "Insumos", costoTotal: "Total" })[d.campo]}: la pantalla guardó {fmt(d.guardado)}; con lo capturado da <b>{fmt(d.calculado)}</b> ({d.con})</div>)}
-              </div>)}
+              </div>)}<YMas n={data.calculosQueNoCuadran.length} de={30} />
             </div>}
             {/* Los ciclos (Luis, 18 dic): cada costo e ingreso en su ciclo, de src/ciclosDelRancho.js. */}
             <CiclosDelRancho data={data} />

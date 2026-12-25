@@ -177,7 +177,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
 - **LOS CICLOS DE LA RAYA LLEGAN AL CALENDARIO SIN PARTIRSE NI ESCOGERSE (23 dic).** «Chile» a secas, con dos chiles en el catálogo, es el
   que salió por la báscula de ESA parcela ESE año (`cultivoDelCiclo`); si no salió ninguno, la pantalla pregunta cuál. El mismo
   cultivo en dos tramos (la raya calla en agosto y vuelve en octubre, cuando se corta) es una siembra (`juntarTramos`), y dos días de
-  otro cultivo en medio no son otra (`cabeEnOtro`).
+  otro cultivo en medio no son otra (`cabeEnOtro`). Lo que falta (`ciclosQueFaltan`) lo mete «Meter todo» y lo ofrece el propio Calendario
+  (24 dic: cuatro parcelas de chile estaban en la raya, en la báscula y en Finanzas, y ahí no).
 - **LA DISPERSIÓN QUE NO VIENE EN LA RAYA (Luis, 12 dic: «sí, mételas»).** La raya trae sólo el efectivo. En «De la raya al
   costo» se dice (pegando una lista: nombre como en la raya, importe por semana, desde) a quién se le dispersa además por
   transferencia: evento `dispersion_de_raya` (`decirDispersionDeRaya`, `dispersionesDeRaya`; vale lo último por persona y

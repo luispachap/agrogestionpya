@@ -27,7 +27,7 @@ import { Ic } from "../icons.jsx";
 import { fmt, fmtN, sumarDinero, sumarDias, vivos, diaConNombre, diasConNombre, periodoEnPalabras } from "../calculos";
 import { esReferencia } from "../archivos.js";
 import { enlaceDeArchivo } from "../almacenArchivos.js";
-import { LOGO_AGRO, today, quienesChecan, horaCorta, quienDe, puedeOp, seOfrece, PorValidar, ReglasDelRancho, PestanasConMas, rangoSemanaNomina, Foto } from "../piezas.jsx";
+import { LOGO_AGRO, today, quienesChecan, horaCorta, quienDe, puedeOp, seOfrece, PorValidar, ReglasDelRancho, PestanasConMas, rangoSemanaNomina, Foto, YMas } from "../piezas.jsx";
 
 /* ════════════ PAGOS AL PERSONAL: piezas ════════════ */
 // Registrar una entrega de dinero. No genera costo: el costo nació al trabajar.
@@ -545,10 +545,10 @@ function PanelCostoPersonal({ data, add, session }) {
           {ge !== 0 && <div className="mo-act"><span>Gasto laboral general<div className="text-xs text-muted">no se reparte a las parcelas; sale en el cierre de mes como gasto general</div></span><span /><b>{fmt(ge)}</b></div>}
           {(rep !== 0 || pen !== 0 || fu !== 0 || ge !== 0) && <button className="acc-link" onClick={() => setAbre(abre === f ? null : f)}>{abre === f ? "Ocultar el detalle" : "Ver de dónde sale cada importe"}</button>}
           {abre === f && <>
-            {Object.entries(porParcela).map(([id, m]) => <div key={id} className="text-xs" style={{ marginTop: 6 }}><b>{parcela(id)}: {fmt(m)}</b>{partes.filter(p => p.parcelaId === id).slice(0, 40).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {p.explica} · {p.base}</div>)}</div>)}
-            {pend.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}><b>Pendiente</b>{pend.slice(0, 60).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {p.que} — {p.porque}</div>)}</div>}
-            {noProd.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}><b>No es de producción</b>{noProd.slice(0, 60).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {p.que}</div>)}</div>}
-            {gral.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}><b>Gasto laboral general</b>{gral.slice(0, 60).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {fechaDicha(p.fecha)} · {p.que}</div>)}</div>}
+            {Object.entries(porParcela).map(([id, m]) => <div key={id} className="text-xs" style={{ marginTop: 6 }}><b>{parcela(id)}: {fmt(m)}</b>{partes.filter(p => p.parcelaId === id).slice(0, 40).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {p.explica} · {p.base}</div>)}<YMas n={partes.filter(p => p.parcelaId === id).length} de={40} /></div>)}
+            {pend.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}><b>Pendiente</b>{pend.slice(0, 60).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {p.que} — {p.porque}</div>)}<YMas n={pend.length} de={60} /></div>}
+            {noProd.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}><b>No es de producción</b>{noProd.slice(0, 60).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {p.que}</div>)}<YMas n={noProd.length} de={60} /></div>}
+            {gral.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}><b>Gasto laboral general</b>{gral.slice(0, 60).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {fechaDicha(p.fecha)} · {p.que}</div>)}<YMas n={gral.length} de={60} /></div>}
           </>}
         </div>);
     })}

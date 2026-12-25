@@ -17,7 +17,7 @@ import {
   aCentavos, aPesos, sumarDinero, multiplicarDinero, repartirDinero, fmt,
   numeroALetras,
   fechaLocal, mesLocal, sumarDias, mesAnterior, diasEntre,
-  saldoCredito, diasParaVencer, cubetaVencimiento,
+  saldoCredito, diasParaVencer, cubetaVencimiento, CUBETAS_VENCIMIENTO,
   estaCancelado, vivos, marcarCancelado, ganaAlSincronizar,
   formatearTelefonoMX, totalCosecha, calcularCostoManoObra, sellarSueldoDelDia, distKm,
   sueldoVigente, anotarCambioDeSueldo, remuneracionDevengada, distribuirCosto,
@@ -149,6 +149,10 @@ test("el_mes_anterior_a_enero_es_diciembre_del_ano_pasado", () => {
 
 /* ════════════ LOS CRÉDITOS SABEN CUÁNDO VENCEN ════════════ */
 
+test("lo_que_se_paga_con_cosecha_sale_aparte_en_la_antiguedad_no_como_deuda_sin_fecha", () => {   // 24 dic: Proveedores decía «no se sabe cuándo vence» de lo mismo que abajo decía «se le paga con cosecha»
+  assert.equal(cubetaVencimiento({ monto: 5, formaPago: "cosecha" }, "2026-09-08"), "con cosecha"); assert.ok(CUBETAS_VENCIMIENTO.includes("con cosecha"));
+  assert.equal(cubetaVencimiento({ monto: 5, formaPago: "cosecha", vencimiento: "2026-09-01" }, "2026-09-08"), "1-30", "si se pactó un día, ese día manda"); assert.equal(cubetaVencimiento({ monto: 5, formaPago: "dinero" }, "2026-09-08"), "sin fecha");
+});
 test("un_credito_sin_fecha_de_vencimiento_no_se_disfraza_de_vigente", () => {
   // Un saldo sin fecha no es una deuda, es un número. No puede caer en
   // "por vencer", porque eso lo pintaría de tranquilo sin haberlo mirado.

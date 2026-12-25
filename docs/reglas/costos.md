@@ -246,6 +246,8 @@ imaginario donde todo el dinero es del mismo dueño.
   **no propone**: depende del caso, y ahí es donde se equivocaría.
   Quien ya dijo de qué cultivo, parcela, siembra o máquina fue un gasto ya dijo que es del rancho (`destinoDe`): no se vuelve a
   preguntar (24 dic: los costales del chile contaban en el chile y aquí seguían «por marcar»). Lo marcado como personal manda.
+  «Por marcar» junta lo que falta decir (`queFaltaDecir`): si es del rancho o personal y, habiendo bolsas dadas de alta, de cuál
+  salió. Antes la bolsa sólo se podía decir antes de marcar: la cuenta entre socios decía «hay $1,000 sin bolsa» y no había dónde.
 - **Lo personal no se borra: se marca y se excluye**, para que el estado de
   cuenta siga cuadrando contra el banco.
 - **Un traspaso entre bolsas propias no es ingreso ni gasto** — contarlo así
@@ -380,7 +382,7 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
   confirmada en dos teléfonos sin señal deja una.
 - **Lo entregado se le baja a TODO lo que se le debe a ese cliente**, de lo más viejo a lo más nuevo (una entrega se puede partir en
   dos); lo de más queda a la vista en la última. Una deuda que se paga con cosecha no tiene fecha de vencimiento que le falte
-  (`leFaltaVencimiento`): no se reclama en los avisos.
+  (`leFaltaVencimiento`): no se reclama en los avisos, y en la antigüedad de Proveedores va aparte, «Se paga con cosecha» (`cubetaVencimiento`).
 - **Corregir una salida por báscula le cambia el identificador** (`corregirEvento`): lo ya cobrado o ya bajado con el de antes sigue
   siendo suyo (`idsDeSalida`). Contaba la venta dos veces, o la ofrecía completa otra vez.
 - **La nómina se dice con su nombre** en Resultados (`desgloseDeManoDeObra`): en efectivo, por transferencia, estimada, registrada en
