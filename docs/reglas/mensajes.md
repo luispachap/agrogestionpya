@@ -221,6 +221,7 @@ dice con los que hay (`noHay`), nunca se contesta con otras fechas. Un trabajo o
 
 **LO QUE SE PREGUNTÓ Y NO TODO LO DEMÁS (25 dic).** «¿Cuánto EFECTIVO salió?» y «¿cuánto transferimos?» salen de cada movimiento (`loQueSeMovioEn`), con lo que no dice con
 qué se pagó aparte; «flujo de efectivo» es todo el dinero. «¿Qué vende más la bodega?» y «¿cuánto ajo vendió?», del detalle por producto (`delProducto`).
+Lo sembrado de un año o de un ciclo que ya pasó son las parcelas donde estuvo (`loDeAntes`), no lo que hay en la tierra; y la última lluvia, su día.
 
 **LO SEMBRADO Y CUÁNDO SE HIZO UN TRABAJO (`src/deLoSembrado.js`, 25 dic).** «¿Qué hay sembrado?», «¿dónde hay ajo?», «¿cuántas hectáreas?», «¿qué hay en
 Rancho 4?» y «¿cuándo se sembró?» salen de `enLaTierra`, `hectareasDe` y `sembradoEl` (lo mismo que los inicios y Parcelas); lo que la raya trae sembrado y falta poner en

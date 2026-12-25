@@ -220,6 +220,9 @@ test("la_lluvia_compara_el_mismo_tramo_de_los_dos_anos_y_dice_que_es_una_estimac
   assert.match(r.texto, /2026: 42\.5 mm en 2 días con lluvia/); assert.match(r.texto, /2025: 60 mm en 1 día con lluvia/);
   assert.match(r.texto, /17\.5 mm menos/); assert.match(r.texto, /estimación por modelo/);
   assert.equal(decirLluvia({ hoy: HOY, este: { ok: false, dias: [], dice: "No hay señal." }, pasado: { ok: true, dias: [] } }).texto, "No hay señal.");
+  // «¿Cuándo llovió la última vez?» contestaba cuánto llevaba lloviendo en el año.
+  for (const frase of ["¿Cuándo fue la última lluvia?", "¿Cuándo llovió?", "¿Hace cuánto que no llueve?"]) assert.match(decirLluvia({ hoy: HOY, frase, donde: "el rancho de ejemplo", este: { ok: true, dias: [dia("2026-07-01", 12), dia("2026-07-02", 0), dia("2026-08-01", 30.5), dia("2026-08-02", 0.05)] }, pasado: { ok: true, dias: [dia("2025-07-01", 60)] } }).texto, /^La última lluvia en el rancho de ejemplo fue el sábado 1 de agosto de 2026 \(hace 130 días\): 30\.5 mm\. El archivo del clima llega al \d+ \w+ 2026\.\n/, frase);
+  assert.equal(entenderPregunta("¿Hace cuánto que no llueve?").consulta, "lluvia"); assert.equal(entenderPregunta("¿Cuánto frijol cosechamos?").consulta, "rendimiento"); assert.equal(entenderPregunta("¿Cuántos kilos de chile cosechamos?").consulta, "rendimiento");
   assert.equal(periodosDeLluvia("2026-01-03"), null);
   // De unas fechas («en noviembre»), ésas y las mismas de un año antes; y lo que el archivo todavía no trae, se dice (25 dic: contestaba lo de todo el año).
   const nov = periodosDeLluvia(HOY, "¿Cuánto llovió en noviembre?"); assert.deepEqual([nov.este, nov.pasado], [{ desde: "2026-11-01", hasta: "2026-11-30" }, { desde: "2025-11-01", hasta: "2025-11-30" }]);

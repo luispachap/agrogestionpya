@@ -3766,11 +3766,11 @@
   {
    "n": 325,
    "modulo": "Mensajes",
-   "que": "El asistente contestaba de más: «¿cuánto efectivo salió?» traía también las transferencias; «¿cuánto costó el corte del chile?», el de dos ciclos junto; y a «¿qué se vendió más en la bodega?» o «¿cuánto ajo vendió?», lo de todos los productos",
+   "que": "El asistente contestaba otra cosa de la preguntada: «¿cuánto efectivo salió?» traía también las transferencias; «¿cuánto costó el corte del chile?», el de dos ciclos junto; «¿cuántas hectáreas de ajo hubo el año pasado?», las de ahorita; «¿cuándo fue la última lluvia?», cuánto lleva lloviendo en el año; y «¿qué se vendió más en la bodega?», el total de todo",
    "nivel": "P3",
    "estado": "corregido",
    "publicado": false,
-   "nota": "Lo que salió en efectivo o por transferencia sale de cada movimiento del flujo, y dice cuánto no trae con qué se pagó. Un trabajo de un cultivo sin decir fechas, ciclo por ciclo. Lo de la bodega, por producto; si el mes no trae su detalle, se dice."
+   "nota": "Lo que salió en efectivo o por transferencia sale de cada movimiento del flujo, y dice cuánto no trae con qué se pagó. Un trabajo de un cultivo sin decir fechas, ciclo por ciclo. Lo de un año o un ciclo que ya pasó, las parcelas donde estuvo. Lo de la bodega, por producto; si el mes no trae su detalle, se dice."
   }
  ],
  "no_se_pudo": [

@@ -40,7 +40,7 @@ import { rendimientoPorBascula } from "./rendimiento.js";
 import { hoyEnElRancho, decirDeLaGente, porqueSinRegistro, esDescanso, trabajadoEntre } from "./hoy.js";
 import { gastosComoSePagaron, resultadoDe, flujoDe } from "./cuentas.js";
 import { faltaLaBodega, DICE_SIN_LA_BODEGA } from "./bodegaYRancho.js";
-import { resumenDelPeriodo, ATRASO_DIAS } from "./climaHistorico.js";
+import { resumenDelPeriodo, ATRASO_DIAS, LLUVIA_QUE_CUENTA } from "./climaHistorico.js";
 
 export { normalP, parcelaDicha, periodoDicho };
 const fechaEnPalabras = (f, hoy = "") => `${diaConNombre(f)} de ${MESES[Number(f.slice(5, 7)) - 1]}${hoy && f.slice(0, 4) !== hoy.slice(0, 4) ? ` de ${f.slice(0, 4)}` : ""}`;
@@ -281,7 +281,7 @@ C.cuentas = {
 C.rendimiento = {
   nombre: "Lo que salió por báscula, de un año contra el anterior", pantallas: ["rendimiento-parcelas", "salidas"], irA: "rendimiento-parcelas", ejemplo: "Compárame el rendimiento de este año contra el pasado",
   nombra: /^rendimientos?\b/,
-  entiende: (n) => /\b(rendimiento|rindio|rindieron|kilos por hectarea|cuantos kilos|toneladas)\b/.test(n) || (/\bcuant[oa]s? (\w+ ){0,2}(dio|dieron|salio|salieron|sacamos|sacaron)\b/.test(n) && !/\b(salio|salieron) (el|la|los|las|lo)\b/.test(n) && !/\b(dinero|efectivo|aguinaldos?|prestamos?|adelantos?|abonos?|transferencias?|bonos?|vacaciones|prestaciones)\b/.test(n)),
+  entiende: (n) => /\b(rendimiento|rindio|rindieron|kilos por hectarea|cuantos kilos|toneladas)\b/.test(n) || (/\bcuant[oa]s? (\w+ ){0,3}(cosechamos|cosecharon|cosecho|cosechado|levantamos)\b/.test(n) && !/\b(cost|cuest|gast|vend)/.test(n)) || (/\bcuant[oa]s? (\w+ ){0,2}(dio|dieron|salio|salieron|sacamos|sacaron)\b/.test(n) && !/\b(salio|salieron) (el|la|los|las|lo)\b/.test(n) && !/\b(dinero|efectivo|aguinaldos?|prestamos?|adelantos?|abonos?|transferencias?|bonos?|vacaciones|prestaciones)\b/.test(n)),
   responde: ({ frase, data, hoy }) => {
     const dicha = deQueHabla(frase, data, hoy), anio = hoy.slice(0, 4), antes = String(Number(anio) - 1); if (dicha.varias) return CUAL(dicha);
     // «Al Sr Fulano»: las suyas. «Por báscula» no es el nombre de nadie.
@@ -557,7 +557,7 @@ C.venta = {
 C.resultado = {
   nombre: "Cómo vamos: lo vendido contra lo que costó", pantallas: ["contabilidad", "reportes"], irA: "contabilidad", ejemplo: "¿Cómo vamos este año?",
   nombra: /^(utilidad(es)?|ganancias?|perdidas|resultados?)\b/,
-  entiende: (n) => /\bgan(amos|ancias?)\b|(?<!\b(?:de|del|el|un|nuestro) )\bganado\b(?! (?:hay|tenemos))|\butilidad(es)?\b|\bperdi(mos|das?|do)\b|\bresultado (del|de este|de la|de esta) (ano|mes|semana|rancho)\b|\bcomo (vamos|va el rancho)( (este|esta|el|en el|en este|en esta|en lo que va del|de) (ano|mes|semana|dinero|ciclo|temporada)\b.*)?$|\bcomo (vamos|va|van|nos fue|salimos) (con|en) \w|\bcomo van? (?!((el|los) )?dias?\b|todo\b|hoy\b|(la|las) cosas?\b|el rancho\b)\w|\bcuanto (nos |me |les )?(ha |han )?(dejo|dejado|deja|dejan|dejaron)\b/.test(n),
+  entiende: (n) => /\bgan(amos|ancias?)\b|(?<!\b(?:de|del|el|un|nuestro) )\bganado\b(?! (?:hay|tenemos))|\butilidad(es)?\b|\bperdi(mos|das?|do)\b|\bresultado (del|de este|de la|de esta) (ano|mes|semana|rancho)\b|\bcomo (vamos|va el rancho)( (este|esta|el|en el|en este|en esta|en lo que va del|de) (ano|mes|semana|dinero|ciclo|temporada)\b.*)?$|\bcompar\w*\b.*\b(ciclos?|temporadas?)\b|\bcomo (vamos|va|van|nos fue|salimos) (con|en) \w|\bcomo van? (?!((el|los) )?dias?\b|todo\b|hoy\b|(la|las) cosas?\b|el rancho\b)\w|\bcuanto (nos |me |les )?(ha |han )?(dejo|dejado|deja|dejan|dejaron)\b/.test(n),
   responde: ({ frase, data, hoy, rol, costoDe }) => {
     const h = deQueHabla(frase, data, hoy); if (h.varias) return CUAL(h);
     if (h.parcela || h.cultivos || h.ciclos) { const x = comoVa(h, { q: cuando(h, frase, hoy), hoy, data, costoDe, porHa: /\bpor (hectarea|ha)\b/.test(normalP(frase)) }), sin = SIN_BODEGA(data, rol); return { ...x, texto: [x.texto, sin].filter(Boolean).join("\n") }; }
@@ -575,7 +575,7 @@ const LO_QUE_VIENE = (n) => /\b(clima|pronostico|llover|llovera)\b/.test(n) && !
 C.lluvia = {
   nombre: "La lluvia de este año contra la del pasado", pantallas: ["chat"], irA: null, ejemplo: "Compárame la lluvia de este año contra la del año pasado", pide: (n) => (LO_QUE_VIENE(n) ? null : "lluvia"),
   nombra: /^lluvias?\b/,
-  entiende: (n) => /\b(lluvia|lluvias|llovio|llovido|llover|temporal|clima|pronostico|llovera)\b/.test(n),
+  entiende: (n) => /\b(lluvia|lluvias|llovio|llovido|llover|llueve|temporal|clima|pronostico|llovera)\b/.test(n),
   responde: () => ({ texto: "El clima de hoy y de los días que vienen está en el inicio, con la probabilidad de lluvia de cada día." }),
 };
 // Lo sembrado y cuándo se hizo un trabajo (deLoSembrado.js). Van casi al último: lo que otra consulta entiende (el riego, una aplicación, un pago) lo contesta ésa.
@@ -620,6 +620,11 @@ export function decirLluvia({ hoy, frase = "", donde, este, pasado }) {
   if (!p) return { sinDatos: true, texto: "El archivo del clima va unos días atrás y de este año todavía no tiene nada." };
   if (!este?.ok || !pasado?.ok) return { sinDatos: true, texto: (este && !este.ok ? este.dice : pasado?.dice) || "No se pudo traer la lluvia." };
   const a = resumenDelPeriodo(este.dias, p.este), b = resumenDelPeriodo(pasado.dias, p.pasado), ES_ESTIMACION = "Es una estimación por modelo para ese punto (archivo histórico de Open-Meteo), no un pluviómetro del rancho.";
+  // «¿Cuándo llovió?», «¿cuándo fue la última lluvia?»: ese día. (Contestaba cuánto lleva lloviendo en el año.)
+  if (/\b(cuando|que dia|hace cuanto|ultima (lluvia|vez))\b/.test(normalP(frase))) {
+    const u = [...pasado.dias, ...este.dias].filter(d => d.mm >= LLUVIA_QUE_CUENTA && d.dia <= p.este.hasta).sort((x, y) => x.dia.localeCompare(y.dia)).at(-1), llega = `El archivo del clima llega al ${fechaDicha(p.este.hasta)}.`;
+    return u ? { texto: [`La última lluvia en ${donde || "el rancho"} fue el ${diaConNombre(u.dia)} de ${mesEnPalabras(u.dia.slice(0, 7))} (${hace(u.dia, hoy)}): ${fmtN(u.mm)} mm. ${llega}`, ES_ESTIMACION].join("\n") } : { sinDatos: true, texto: `En lo que trae el archivo no hay ningún día con lluvia. ${llega}` };
+  }
   if (p.dicho) {
     const una = (x) => (x.lluviaMm === null ? "el archivo no trae datos" : `${fmtN(x.lluviaMm)} mm en ${cuantos(x.diasConLluvia, "día", "días")} con lluvia`);
     return { sinDatos: a.lluviaMm === null, texto: [`${Dice(p.dicho).replace(/,$/, "")}, en ${donde || "el rancho"}: ${una(a)}.${p.este.hasta < p.dicho.hasta ? ` El archivo llega al ${fechaDicha(p.este.hasta)}.` : ""}`, `En las mismas fechas de ${p.antes}: ${una(b)}.`, ES_ESTIMACION].join("\n") };

@@ -12,6 +12,7 @@ import { Alza } from "./calculos.js";
 const CICLO = "(?:ciclos?|temporadas?)", CON_PALABRA = new RegExp(`\\b${CICLO}\\b`);
 const RANGO = /\b20(\d{2}) ?(?:[-–—/]|al?) ?(?:20)?(\d{2})\b/, RANGO_CORTO = /\b(\d{2}) ?[-–—/] ?(\d{2})\b(?! de )/, ANIO_DEL_CICLO = new RegExp(`\\b${CICLO} (?:del? )?(20\\d{2})\\b`), ANIO_PEGADO = /^(?:del? )?(20\d{2})\b/;
 const PASADO = new RegExp(`\\b${CICLO} (?:agricolas? )?(?:pasad[oa]s?|anterior(?:es)?|que paso)\\b`), ESTE = new RegExp(`\\b(?:este|esta|presente|nuev[oa]) ${CICLO}\\b|\\b${CICLO} (?:agricola )?(?:actual|nuev[oa]|en curso|que va)\\b`);
+const COMPARA = /\b(contra|versus|vs|compar\w*)\b/;   // «contra el ciclo pasado»: los dos
 const junta = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l.at(-1)}`), anioDe = (nombre) => Math.max(0, ...[...String(nombre).matchAll(/20\d{2}/g)].map(x => Number(x[0])));
 // Los cultivos, como se dijeron: «maíz» y no «maíz blanco y maíz amarillo».
 export const comoSeDijo = (l) => { const uno = [...new Set(l.map(c => c.split(" ")[0]))]; return (l.length > 1 && uno.length === 1 ? uno[0] : junta(l)).toLowerCase(); };
@@ -43,8 +44,8 @@ export function cicloDicho(n, sigue, h, data, hoy) {
     const hay = todos.slice(0, 6).map(c => c.nombre); return { noHay: `No hay nada registrado de ${deQue ? `${Alza(deQue)} ${dicho}` : `un ciclo ${dicho}`}${en}.${hay.length ? ` ${deQue ? `De ${deQue}` : "Los que"}${deQue ? "" : " sí"} hay${en}: ${junta(hay)}.` : ""}` };
   }
   const cual = PASADO.test(n) ? 1 : 0, noHay = { noHay: cual ? `No hay un ciclo anterior registrado${deQue ? ` de ${deQue}` : ""}${en}.` : `No hay ningún ciclo registrado${deQue ? ` de ${deQue}` : ""}${en}.` };
-  if (h.cultivos) { const por = new Map(); for (const c of todos) por.set(c.cultivo, [...(por.get(c.cultivo) || []), c]); const son = [...por.values()].map(l => l[cual]).filter(Boolean); return son.length ? da(son) : noHay; }
-  if (h.parcela) { const l = [...todos].sort((x, y) => y.enParcela.get(h.parcela.id).localeCompare(x.enParcela.get(h.parcela.id))); return l[cual] ? da([l[cual]]) : noHay; }
+  if (h.cultivos) { const por = new Map(); for (const c of todos) por.set(c.cultivo, [...(por.get(c.cultivo) || []), c]); const son = [...por.values()].flatMap(l => (COMPARA.test(n) ? l.slice(0, 2) : [l[cual]])).filter(Boolean); return son.length ? da(son) : noHay; }
+  if (h.parcela) { const l = [...todos].sort((x, y) => y.enParcela.get(h.parcela.id).localeCompare(x.enParcela.get(h.parcela.id))), son = COMPARA.test(n) ? l.slice(0, 2) : l.slice(cual, cual + 1); return son.length ? da(son) : noHay; }
   // Todo el rancho: los que siguen, o el último que terminó de cada cultivo.
   const fin = new Map(analisisDe(data, { hoy }).ciclos.map(c => [c.clave, c.terminado])), vistos = new Set(), son = todos.filter(c => (cual ? fin.get(c.clave) === true && !vistos.has(c.cultivo) && vistos.add(c.cultivo) : fin.get(c.clave) === false));
   return son.length ? da(son, cual ? "el último ciclo terminado de cada cultivo" : "los ciclos en proceso", { deCadaCultivo: true }) : noHay;
