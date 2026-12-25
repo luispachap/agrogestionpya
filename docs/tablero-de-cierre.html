@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 334 defectos encontrados, 334 corregidos, 4 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 335 defectos encontrados, 335 corregidos, 5 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>334</b><span>defectos encontrados al usarlos: 334 corregidos y vueltos a probar (4 sin publicar), 0 abiertos</span></div>
+      <div><b>335</b><span>defectos encontrados al usarlos: 335 corregidos y vueltos a probar (5 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -526,6 +526,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">332</td><td>Pagos al personal</td><td>Al pagar la semana no se decía a quién le falta un día por explicar: a ocho personas con vacaciones puestas hasta el miércoles y el sábado sin decir, «Pagar a todos» les proponía un día menos, y sólo su renglón de más abajo decía «1 sin explicar». Lo mismo si el sábado todavía no se registraba<div class="nota">El total de la semana, «Pagar a todos» y la hoja que se firma dicen qué días no van en la cuenta y de quién. En la tabla del día y en Asistencia se pregunta «¿Siguen de vacaciones?» una vez por todos; lo contesta una persona. En Asistencia, quien no tiene nada varios días seguidos y las ausencias iguales de una persona van en un renglón.</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">333</td><td>Pagos al personal</td><td>Con «Pagar a todos» abierto, lo que se pusiera más abajo en la misma pantalla (un abono a un préstamo, un pago aparte) no le llegaba a la lista: el total ya lo descontaba y a esa persona se le pagaba completo<div class="nota">La lista se arma cada vez de lo que hay y conserva sólo lo que la persona escribió. Con un abono escrito y sin poner, no registra los pagos y dice de quién es.</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">334</td><td>Mensajes</td><td>Al preguntar «¿cuánto se le debe a los proveedores?» el asistente contestaba lo que la gente le debe al rancho; «¿cuánto le falta a Fulano por pagar?», las deudas del rancho; «¿quién trabajó en Rancho 1 esta semana?», la semana de todos; y no sabía «¿alcanza para la raya?», que es el nombre de una pantalla, ni qué falta por registrar antes de pagar<div class="nota">«Se le debe a…» es lo que debe el rancho, y se contesta de quien se pregunta. El préstamo de una persona, con en qué se quedó; quién anduvo en una parcela, con sus días. Si alcanza, cuánto dinero hay, qué falta por registrar y cuánta gente trabaja aquí salen de las mismas cuentas de sus pantallas. «¿A quién le falta pagarle?» los dice a todos.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">335</td><td>El día</td><td>De un día que ya acabó y se pintó sólo hasta la 1, «Ponerles entrada y salida» dejaba a todos con salida a la 1: salían nueve «salieron antes» por decidir uno por uno, y lo que se pintara después de la tarde ya no contaba<div class="nota">Si en la última parte del día no hay nadie pintado, primero se pregunta si todos salieron a esa hora. Si no, no se pone nada y se dice cómo pintar lo que falta (<code>faltaPintarLoUltimo</code>).</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 

@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (334: 334 corregidos, 4 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (335: 335 corregidos, 5 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -443,6 +443,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 332 | Pagos al personal | Al pagar la semana no se decía a quién le falta un día por explicar: a ocho personas con vacaciones puestas hasta el miércoles y el sábado sin decir, «Pagar a todos» les proponía un día menos, y sólo su renglón de más abajo decía «1 sin explicar». Lo mismo si el sábado todavía no se registraba | P1 | Corregido **sin publicar**: El total de la semana, «Pagar a todos» y la hoja que se firma dicen qué días no van en la cuenta y de quién. En la tabla del día y en Asistencia se pregunta «¿Siguen de vacaciones?» una vez por todos; lo contesta una persona. En Asistencia, quien no tiene nada varios días seguidos y las ausencias iguales de una persona van en un renglón. |
 | 333 | Pagos al personal | Con «Pagar a todos» abierto, lo que se pusiera más abajo en la misma pantalla (un abono a un préstamo, un pago aparte) no le llegaba a la lista: el total ya lo descontaba y a esa persona se le pagaba completo | P1 | Corregido **sin publicar**: La lista se arma cada vez de lo que hay y conserva sólo lo que la persona escribió. Con un abono escrito y sin poner, no registra los pagos y dice de quién es. |
 | 334 | Mensajes | Al preguntar «¿cuánto se le debe a los proveedores?» el asistente contestaba lo que la gente le debe al rancho; «¿cuánto le falta a Fulano por pagar?», las deudas del rancho; «¿quién trabajó en Rancho 1 esta semana?», la semana de todos; y no sabía «¿alcanza para la raya?», que es el nombre de una pantalla, ni qué falta por registrar antes de pagar | P2 | Corregido **sin publicar**: «Se le debe a…» es lo que debe el rancho, y se contesta de quien se pregunta. El préstamo de una persona, con en qué se quedó; quién anduvo en una parcela, con sus días. Si alcanza, cuánto dinero hay, qué falta por registrar y cuánta gente trabaja aquí salen de las mismas cuentas de sus pantallas. «¿A quién le falta pagarle?» los dice a todos. |
+| 335 | El día | De un día que ya acabó y se pintó sólo hasta la 1, «Ponerles entrada y salida» dejaba a todos con salida a la 1: salían nueve «salieron antes» por decidir uno por uno, y lo que se pintara después de la tarde ya no contaba | P1 | Corregido **sin publicar**: Si en la última parte del día no hay nadie pintado, primero se pregunta si todos salieron a esa hora. Si no, no se pone nada y se dice cómo pintar lo que falta (`faltaPintarLoUltimo`). |
 
 ## Lo que no se pudo ejecutar y por qué
 

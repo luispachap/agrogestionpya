@@ -3852,6 +3852,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "«Se le debe a…» es lo que debe el rancho, y se contesta de quien se pregunta. El préstamo de una persona, con en qué se quedó; quién anduvo en una parcela, con sus días. Si alcanza, cuánto dinero hay, qué falta por registrar y cuánta gente trabaja aquí salen de las mismas cuentas de sus pantallas. «¿A quién le falta pagarle?» los dice a todos."
+  },
+  {
+   "n": 335,
+   "modulo": "El día",
+   "que": "De un día que ya acabó y se pintó sólo hasta la 1, «Ponerles entrada y salida» dejaba a todos con salida a la 1: salían nueve «salieron antes» por decidir uno por uno, y lo que se pintara después de la tarde ya no contaba",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Si en la última parte del día no hay nadie pintado, primero se pregunta si todos salieron a esa hora. Si no, no se pone nada y se dice cómo pintar lo que falta (`faltaPintarLoUltimo`)."
   }
  ],
  "no_se_pudo": [

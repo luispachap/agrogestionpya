@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { marcar } from "./checador.js";
 import { manoDeObra, cambiarAjuste, cambiarHorario, cambiarDescansos, descansosDe, aclararTiempo, asignar } from "./cuadrillas.js";
 import { sumarDinero, sumarDias } from "./calculos.js";
-import { losMismosDe, cortesVigentes, pintar, borrarCelda, tablaDelDia, celdasDelDia, valorDe, instanteDeCorte, seFueAntes, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, llaveDePincel, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, hayQuePreguntarSiTermino } from "./cortes.js";
+import { faltaPintarLoUltimo, losMismosDe, cortesVigentes, pintar, borrarCelda, tablaDelDia, celdasDelDia, valorDe, instanteDeCorte, seFueAntes, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, llaveDePincel, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, hayQuePreguntarSiTermino } from "./cortes.js";
 import { experienciaObservada, catalogoEn } from "./actividades.js";
 
 const ENC = { id: "enc1", nombre: "ENCARGADO", rol: "encargado" };
@@ -362,4 +362,15 @@ test("los_mismos_de_ayer_son_los_que_estaban_pintados_y_todavia_no_estan_en_la_t
   assert.deepEqual(nombres([ANA, BETO, { id: "t-caro", nombre: "CARO" }]), ["ANA", "BETO"], "Caro no estuvo ese día"); assert.deepEqual(nombres([BETO]), ["BETO"], "Ana ya está en la tabla de hoy");
   evs = [...evs, ...borrarCelda({ trabajadorIds: [ANA.id], fecha: D, corteId: "c1", cortes: cortesVigentes(evs), quien: ENC, capturado: cap() }).eventos]; assert.deepEqual(nombres([ANA, BETO]), ["BETO"], "a quien se le borró lo pintado no estuvo");
   assert.deepEqual([nombres([ANA], "2026-11-18"), losMismosDe(evs, { faltan: [ANA] }), losMismosDe(evs, {})], [[], [], []]);
+});
+
+// 25 dic: un miércoles se pintó hasta la 1 y nadie volvió a pintar la tarde. Al ponerles entrada y salida quedaban los nueve con salida a la 1 («salieron
+// antes», uno por uno) y lo que se pintara después ya no contaba.
+test("si_nadie_esta_pintado_en_la_ultima_parte_del_dia_se_pregunta_antes_de_ponerles_la_salida", () => {
+  const F = "2026-11-24", cortes = cortesVigentes([]), pinta = (evs, ids, corteId) => [...evs, ...pintar({ eventos: evs, trabajadorIds: ids, fecha: F, corteId, cortes, parcelaId: "p1", actividad: "Riego", quien: ENC, capturado: "2026-11-24T23:30:00.000Z", azar: (++n) / 1e6 }).eventos];
+  let evs = pinta(pinta([], ["t1", "t2"], "c1"), ["t1", "t2"], "c2"); const de = (e, mas = {}) => faltaPintarLoUltimo({ celdas: celdasDelDia(e, { fecha: F }), personas: ["t1", "t2", "t3"], fecha: F, cortes, ahora: "2026-11-25T14:00:00.000Z", ...mas });
+  const x = de(evs); assert.equal(x.hasta, "13:00"); assert.deepEqual(x.faltan.map(c => c.nombre), ["14–17"]); assert.equal(x.antes.nombre, "10–13");
+  assert.equal(de(evs, { ahora: "2026-11-24T20:00:00.000Z" }), null, "a media tarde todavía no acaba el día: ésa es otra pregunta");
+  assert.equal(de(pinta(evs, ["t3"], "c3")), null, "si a alguien sí se le pintó, los demás salieron antes: no se pregunta por todos");
+  assert.equal(de([]), null); const solo = de(pinta([], ["t1"], "c1")); assert.equal(solo.hasta, "10:00"); assert.deepEqual(solo.faltan.map(c => c.nombre), ["10–13", "14–17"]);
 });

@@ -46,7 +46,8 @@ with sync_playwright() as p:
     def tic(): reloj["ms"] += 40; return datetime.datetime.fromtimestamp(reloj["ms"] / 1000, datetime.timezone.utc)
     nube.reloj = lambda: tic() if reloj["ms"] else datetime.datetime.now(datetime.timezone.utc)
     def hora(pg): reloj["ms"] = max(reloj["ms"] or 0, pg.evaluate("() => Date.now()"))
-    def dialogo(d): d.accept(MOTIVO) if d.type == "prompt" else d.accept()
+    acepta, preguntado = {"si": True}, []
+    def dialogo(d): preguntado.append(d.message); d.accept(MOTIVO) if d.type == "prompt" else d.accept() if acepta["si"] else d.dismiss()
     def aparato(cuenta, hh="07:00"):
         ctx = b.new_context(viewport={"width": 390, "height": 820}, timezone_id="America/Mexico_City", service_workers="block", device_scale_factor=2 if FOTOS else 1)
         ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort()); ctx.route(N.NUBE + "/**", nube)
@@ -202,6 +203,18 @@ with sync_playwright() as p:
     n0 = len(evs(A, "aclaracion")); A.get_by_role("button", name="10–11 y 15–16 fueron descanso", exact=True).click(); A.wait_for_timeout(600)
     caso("un solo toque aclara los dos descansos: 9.5 de sus 11.5 horas a la parcela ($330.44) y los descansos quedan aparte, como la comida", len(evs(A, "aclaracion")) == n0 + 2 and abs(costo_de(A, "p2", MANANA) - 330.44) < 0.02, [len(evs(A, "aclaracion")) - n0, costo_de(A, "p2", MANANA)])
     foto(A, "04-horario-nuevo")
+    # ══ SE PINTÓ HASTA LA 1 Y NADIE VOLVIÓ A PINTAR LA TARDE (25 dic): antes de ponerles la salida, se pregunta ══
+    MARTES = "2026-11-17"; dia(A, MARTES); marcas = lambda: [e for e in evs(A, "marca") if e["fecha"] == MARTES]
+    for n in ("CARO INVENTADA", "DANI INVENTADA"):
+        o = [x for x in A.get_by_label("Agregar a alguien a este día").locator("option").all_inner_texts() if x.startswith(n)][0]; A.get_by_label("Agregar a alguien a este día").select_option(label=o); A.wait_for_timeout(200)
+    pincel(A, "PARCELA DOS", "Riego")
+    for c in ("7–10", "10–13"): A.get_by_label(f"Pintar a todos en {c}").click(); A.wait_for_timeout(300)
+    poner = A.get_by_role("button", name="Ponerles entrada y salida a los 2 que no checaron"); preguntado.clear(); acepta["si"] = False; poner.click(); A.wait_for_timeout(700)
+    caso("si nadie está pintado en la última parte del día, pregunta si salieron a la 1 antes de ponerles la salida", len(preguntado) == 1 and "De 14–17 no hay nadie pintado. ¿Todos salieron a las 13:00?" in preguntado[0], preguntado)
+    caso("si dicen que no, no pone nada y dice qué hacer", not marcas() and "No se puso nada: falta pintar 14–17. Si siguieron en lo mismo, toca «Repetir en 14–17 lo de 10–13»" in cuerpo(A), [len(marcas()), cuerpo(A)[-700:]])
+    acepta["si"] = True; preguntado.clear(); A.get_by_role("button", name="Repetir en 14–17 lo de 10–13").click(); A.wait_for_timeout(400); poner.click(); A.wait_for_timeout(900)
+    caso("ya pintada la tarde no pregunta (sólo el porqué) y salen a las 5, con su día completo", len(preguntado) == 1 and "¿Por qué se pone a mano" in preguntado[0] and sorted((e["datos"]["sentido"], e["cuando"][11:16]) for e in marcas()) == [("entrada", "13:00")] * 2 + [("salida", "23:00")] * 2, [preguntado, [(e["datos"]["sentido"], e["cuando"]) for e in marcas()]])
+    dia(A, MANANA)
     # ══ LO PUSE POR ERROR (Migue, 23 dic): borrarlo y quitarlo ══
     nom = [n for n in A.get_by_label("Agregar a alguien a este día").locator("option").all_inner_texts() if "INVENTAD" in n]
     if nom:

@@ -250,6 +250,15 @@ export function hayQuePreguntarSiTermino({ celdas, trabajadorIds = [], fecha, co
   return trabajadorIds.filter(id => { const p = cortes.filter(c => valorDe(celdas, id, c.id)); return p.length > 0 && instanteDeCorte(fecha, p[p.length - 1].hasta) <= ahora; });
 }
 
+// El día ya acabó y en su última parte no hay NADIE pintado: ¿salieron antes, o falta pintarla? (25 dic: el miércoles se pintó hasta la 1 y nadie volvió a
+// pintar la tarde; al ponerles las marcas quedaban los nueve con salida a la 1, y lo que se pintara después ya no contaba.) Lo contesta una persona.
+//   personas: todos los de la tabla. → { hasta: "13:00", antes: el último corte pintado, faltan: los que siguen } o null
+export function faltaPintarLoUltimo({ celdas, personas = [], fecha, cortes = [], ahora }) {
+  if (!cortes.length || ahora < instanteDeCorte(fecha, cortes[cortes.length - 1].hasta)) return null;
+  let k = cortes.length - 1; while (k >= 0 && !personas.some(id => valorDe(celdas, id, cortes[k].id))) k--;
+  return k < 0 || k === cortes.length - 1 ? null : { hasta: cortes[k].hasta, antes: cortes[k], faltan: cortes.slice(k + 1) };
+}
+
 // EL DESTAJO DE UN EXTERNO (prestador independiente: tarifa × unidades, su pago incluye todo). Es el mismo renglón que
 // guardaba «Registro de varios», para que Aprobar externos, Pagos y los reportes lo lean igual.
 export function actividadDeExterno({ id, externo, fecha, parcelaId, actividad, siembraId = null, tarifa, unidades, hectareas = 0, nota = "", quien }) {

@@ -10,7 +10,7 @@ import { festivoEn } from "../festivos.js";
 import { DiaFestivo, NoSeTrabajo, comoEstaEn } from "../partes/festivo.jsx";
 import { SiguenDeVacaciones } from "../partes/vacaciones.jsx";
 import { estadoDeSemana } from "../cierres.js";
-import { losMismosDe, horarioDe, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, diaParaCopiar, hayQuePreguntarSiTermino } from "../cortes.js";
+import { losMismosDe, horarioDe, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, diaParaCopiar, hayQuePreguntarSiTermino, faltaPintarLoUltimo } from "../cortes.js";
 import { traerPronostico, planDelDia } from "../clima.js";
 import { planDelDia as planMandadoDe, quitarAsignacion, cambiarAsignacion } from "../asignaciones.js";
 import { experienciaObservada, catalogoEn as catalogoDeActividades } from "../actividades.js";
@@ -235,6 +235,14 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
   };
   // Quien se pintó y no checó: su entrada y salida por lo pintado, con motivo (la marca a mano de siempre).
   const ponerMarcas = async (ids) => {
+    // Si a nadie se le pintó la última parte de un día que ya acabó, puede que falte pintarla: con la salida puesta, lo que se pinte después ya no cuenta.
+    const corto = faltaPintarLoUltimo({ celdas: t.celdas, personas: t.filas.map(f => f.persona.id), fecha, cortes, ahora: new Date().toISOString() });
+    if (corto) {
+      const falta = juntar(corto.faltan.map(c => c.nombre)), hora = corto.hasta.replace(/^0/, "");
+      if (!(await preguntar(`De ${falta} no hay nadie pintado. ¿${ids.length === 1 ? `${nombrePersona(ids[0])} salió` : "Todos salieron"} a las ${hora}?\n\nSí: se ${ids.length === 1 ? "le" : "les"} pone su salida a esa hora.\nNo: no se pone nada todavía; primero se pinta lo que falta.`))) {
+        setDice(`No se puso nada: falta pintar ${falta}. Si siguieron en lo mismo, toca «Repetir en ${corto.faltan[0].nombre} lo de ${corto.antes.nombre}» y luego pon las entradas y salidas.`); return;
+      }
+    }
     // El porqué que esta persona usó la última vez va escrito de entrada: lo confirma o lo cambia, no lo teclea a diario.
     const motivo = (await pedirTexto(`¿Por qué se pone a mano la entrada y salida de ${ids.length === 1 ? nombrePersona(ids[0]) : `${ids.length} personas`}? (por ejemplo: «ese rancho no tiene checador»)`, ultimoMotivoDeMarcas(data.eventos, session.id) || "Todavía no se checa en el rancho"));
     if (motivo == null) return;
