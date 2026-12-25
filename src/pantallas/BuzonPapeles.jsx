@@ -472,7 +472,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
               <div className="card-title">¿Qué de esto entró al almacén?</div>
               <div className="text-xs text-muted mb-3">
                 El egreso ya quedó. Esto es aparte: dice cuánto entró a la bodega y a qué costo.
-                Nada se carga solo — desmarca lo que no haya entrado.{alAlmacen.filas.some(f => f.conLoDemas) ? " El costo es lo que se pagó por cada cosa: lleva su parte del IVA y del descuento del papel." : ""}
+                Nada se carga solo — desmarca lo que no haya entrado.{alAlmacen.filas.some(f => f.conLoDemas) ? (seRecuperaElIva(data.eventos) ? " El costo es lo que se pagó por cada cosa, sin el IVA que se recupera." : " El costo es lo que se pagó por cada cosa: lleva su parte del IVA y del descuento del papel.") : ""}
               </div>
               {alAlmacen.filas.map((f, idx) => (
                 <div key={idx} className="card" style={{ padding: 10, marginBottom: 8 }}>

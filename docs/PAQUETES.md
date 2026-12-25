@@ -51,7 +51,7 @@ FIN | renglones: 2 | suma: 100900.50
 | `entregado` | `a`\*, `monto` | Le baja a las deudas de ese cliente lo que ya se le entregó por báscula, de la más vieja a la más nueva. `monto` es para comprobar: si ya no es el mismo, no entra. |
 | `abono` | `a`\*, `monto`\*, `fecha`\*, `de` (el concepto de la deuda), `factura` (folio fiscal), `nota` | Dinero que se le pagó de una deuda: la más vieja, o la que diga `de` o `factura`. |
 | `gasto` | `concepto`\*, `monto`\*, `fecha`\*, `categoria`\* (servicios, maquinaria, refacciones, mano de obra externa, transporte, insumos, administrativo, financiero, otro), `proveedor`, `pago` (efectivo, transferencia, cheque, fiado), `vence`, `parcela`, `maquina`, `cultivo`, `destino` (inventario, produccion, general, otro), `factura` (folio fiscal) | Un gasto. Con `factura`, la misma no entra dos veces aunque se suba en XML. **Fiado**: no salió dinero; nace su deuda con ese `proveedor`. Uno de `insumos` sin `destino`, parcela, cultivo ni máquina queda por clasificar y todavía no cuenta en los costos. |
-| `ingreso` | `concepto`\*, `monto`\*, `fecha`\*, `categoria`\* (venta de cosecha, subproducto, apoyo, otro), `cliente`, `pago` (efectivo, transferencia, cheque), `parcela`, `cultivo`, `cantidad`, `unidad` | Dinero que entró. Si se parece a algo que ya cuenta (una salida por báscula, una venta de la bodega), se dice y no entra solo. |
+| `ingreso` | `concepto`\*, `monto`\*, `fecha`\*, `categoria`\* (venta de cosecha, subproducto, apoyo, devolución de IVA, otro), `cliente`, `pago` (efectivo, transferencia, cheque), `parcela`, `cultivo`, `cantidad`, `unidad` | Dinero que entró. Si se parece a algo que ya cuenta (una salida por báscula, una venta de la bodega), se dice y no entra solo. |
 | `caja de la raya` | `dice`\* (como está escrito en la raya), `monto`\*, `fecha`\* (la de esa semana), `fue`\* (venta, fondo, prestamo), `cultivo` | Qué fue un dinero que entró a la caja de la raya. |
 | `nombre de la raya` | `nombre`\*, `es`\* (la persona de la app, o `ya no trabaja aquí`) | Quién es un nombre de la raya. |
 | `trabajo de la raya` | `de`\* (como sale en la raya, o `los que no traen sus días`), `del`\*, `al`\* (fechas), `actividad`, `parcela`, `cultivo`, `donde` (bodega, general) | En qué y dónde trabajó lo que la raya no dice (una cuadrilla, quien cobró sin días escritos, un día sin lugar). Sólo llena lo que falta y no cambia un peso. Con `parcela` va a esa parcela; con `cultivo` solo, a ese cultivo sin decir parcela; con `donde: bodega`, a la bodega de ese cultivo. |
@@ -62,7 +62,7 @@ FIN | renglones: 2 | suma: 100900.50
 | `entro a trabajar` | `persona`\*, `fecha`\* | Desde cuándo trabaja alguien: de ahí salen su aguinaldo y sus vacaciones. |
 | `cancelar` | `que`\* (gasto, ingreso, deuda, registro), `id`\*, `monto`, `motivo`\* | Cancela UN registro, con su motivo. El `monto` tiene que ser el suyo: es la prueba de que es ése. No se borra. |
 | `nota` | `texto`\*, `fecha`, `parcela` | Una nota en la bitácora de campo. |
-| `regla` | `regla`\* (su clave en `AJUSTES`, `src/cuadrillas.js`), `vale`\* | Cambia una regla del rancho. |
+| `regla` | `regla`\* (su clave en `AJUSTES`, `src/cuadrillas.js`), `vale`\* | Cambia una regla del rancho. La del IVA de las facturas: `iva_facturas`, `costo` o `recupera`. |
 
 ## Lo que la app contesta de cada renglón
 

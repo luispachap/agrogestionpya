@@ -94,6 +94,8 @@ const COSAS = [
   ["cancelar una prueba", { op: "cancelar", que: "gasto", id: "eg9", monto: 4800, motivo: "Era de prueba" }, [0, -4800, 0, -4800, 0], /Se cancela el gasto de \$4,800 del 1 nov 2026: Prueba/],
   ["una nota", { op: "nota", texto: "Se revisó la cuenta del chile", parcela: "San Felipe 4" }, [0, 0, 0, 0, 0], /Nota en la bitácora/],
   ["una regla del rancho", { op: "regla", regla: "descanso_cortes", vale: "aparte" }, null, /Siempre son descanso/],
+  ["qué se hace con el IVA", { op: "regla", regla: "iva_facturas", vale: "recupera" }, [0, 0, 0, 0, 0], /qué se hace con su IVA: Se recupera, no es costo \(hoy: Es parte del costo\)/],
+  ["una devolución de IVA", { op: "ingreso", concepto: "Devolución de octubre", monto: 900, fecha: "2026-11-15", categoria: "devolución de IVA" }, [900, 0, 900, 0, 0], /Devolución de octubre/],
 ];
 const cosa = (que) => COSAS.find(x => x[0] === que)[1];
 for (const [que, renglon, mueve, dice] of COSAS) test(`se_mete_una_vez_se_dice_antes_y_se_deshace_completo: ${que}`, () => {
