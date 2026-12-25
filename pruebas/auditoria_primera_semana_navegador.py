@@ -153,6 +153,7 @@ with sync_playwright() as p:
     caso("y dice, una vez por día, los días de esta semana que nadie registró: lunes 7 y martes 8, cada uno con su botón", "nadie tiene nada registrado estos días" in th and h.get_by_role("button", name="Registrar el lunes 7").count() == 1 and h.get_by_role("button", name="Registrar el martes 8").count() == 1, th)
     caso("la tarjeta se ve sin deslizar al abrir la app y trae su ✕ como las otras del inicio", h.bounding_box()["y"] + 60 < 820 and h.get_by_label("Quitar «El trabajo de hoy» de mi inicio").count() == 1, h.bounding_box())
     caso("mientras falte algo del trabajo (aquí, dos días atrasados), las preguntas quedan plegadas en un renglón: lo primero es lo de hoy", A.locator(".preg-plegada").count() == 1 and "¿Qué hay sembrado" not in cuerpo(A), cuerpo(A)[:500])
+    caso("lo último que se hizo dice que fue hoy, dónde y cuántos anduvieron, en un renglón", "ALAMOS 1 · hoy · 23 personas" in cuerpo(A), cuerpo(A)[-400:])
     caso("y el inicio sigue cabiendo en menos de dos pantallas", A.evaluate("document.documentElement.scrollHeight") < 1640, A.evaluate("document.documentElement.scrollHeight"))
     foto(A, "01-inicio-el-trabajo-de-hoy")
 
