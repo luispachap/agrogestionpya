@@ -161,7 +161,7 @@ export function Facturas({ data, docs, lista, dicho, setDicho, add, upd, anotar,
       {(lista.n > 0 || rev.hacer > 0) && <div className="captura-pie">
         {falla && <div className="text-sm" role="alert" style={{ color: "var(--red)" }}>{falla}</div>}
         <button className="btn btn-accent" style={{ width: "100%" }} disabled={!rev.hacer || ocupado} onClick={meter}>{rev.nuevas ? `Meter ${facturas(rev.nuevas)} (${fmt(rev.monto)})` : rev.hacer ? `Guardar lo de ${facturas(rev.hacer)}` : "Falta decir para qué fueron"}</button>
-        <div className="text-xs text-muted" style={{ textAlign: "center", marginTop: 4 }}>{[rev.propuestas && `${rev.propuestas} como la vez pasada`, rev.faltan && `${rev.faltan === 1 ? "falta" : "faltan"} ${rev.faltan} por contestar (${fmt(rev.montoQueFalta)})`].filter(Boolean).join(" · ") || "Todas contestadas."}</div>
+        <div className="text-xs text-muted" style={{ textAlign: "center", marginTop: 4 }}>{[rev.propuestas && `${rev.propuestas} como la vez pasada`, rev.descartar && `${rev.descartar} no ${rev.descartar === 1 ? "va" : "van"} a contar`, rev.faltan && `${rev.faltan === 1 ? "falta" : "faltan"} ${rev.faltan} por contestar (${fmt(rev.montoQueFalta)})`].filter(Boolean).join(" · ") || "Todas contestadas."}</div>
       </div>}
     </div>}
 

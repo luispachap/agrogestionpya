@@ -321,6 +321,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                     <div className="li-sub" style={estiloCancelado(g)}>{g.fecha} · {g.cliente || "—"}{p ? ` · ${p.nombre}` : ""}</div>
                     {cicloDeVenta.get(g.id) ? <div className="li-sub" style={estiloCancelado(g)}>Ciclo: {cicloDeVenta.get(g.id)}</div> : null}
                     {g.cantidad > 0 && <div className="li-sub" style={estiloCancelado(g)}>{fmtN(g.cantidad)} {g.unidad}</div>}
+                    {(data.ivaRegresado || []).some(x => x.id === g.id) && <div className="li-sub">Es IVA que regresó: ese dinero entró y no es ingreso, porque no fue costo.</div>}
                     <SelloCancelado registro={g} seccion="ingresos" reactivar={reactivar} />
                   </div>
                   <div className="li-right">

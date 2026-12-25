@@ -340,14 +340,15 @@ se rompe y el estado no entra. La aritmética atrapa lo que el ojo no.
   la bandeja. **Por qué:** quien sube el ZIP con los XML del año tenía que abrir y confirmar cada uno (300 facturas, 600 toques) y, sin fecha de
   inicio declarada, todas se iban al histórico, que es sólo consulta: el costo del año traía pura nómina y ni un gasto de fertilizante, diésel o
   luz. Ahora salen POR PROVEEDOR, de más dinero a menos; un menú dice para qué fue lo suyo (una parcela, un cultivo, el almacén, uso general, una
-  máquina, no es del rancho, la cancelaron) y con un botón entran todas. **Qué no se rompe:**
+  máquina, no es del rancho, es de la bodega, la cancelaron) y con un botón entran todas. **Qué no se rompe:**
   - Cada una entra EN SU FECHA, sea de antes o de después del inicio; también la que ya se había mandado al histórico (documento incorporado sin
     gasto: ahí no cuenta) y la de un gasto que alguien canceló.
   - **CUÁNTO CUENTA: el total de la factura**, que es lo que se le paga al proveedor: con su IVA y ya sin lo retenido (eso se le paga al SAT y
     cuenta cuando se le paga). Es lo mismo que al confirmarla una por una y lo que sale en el banco. El gasto guarda aparte `iva`, `ieps` y
     `retenido`. **Si el rancho recupera el IVA, lo dice ahí mismo en su regla** y el costo va sin él; el dinero no cambia (`costos.md`).
   - **No se adivina.** Lo que no se contesta se queda pendiente. «Como la vez pasada» (lo último que se dijo de ese proveedor en un gasto que
-    cuenta, por RFC o por nombre) es PROPUESTA, se ve que lo es y vale hasta tocar Meter. Lo que está a nombre de un RFC que no es de los
+    cuenta, por RFC o por nombre) es PROPUESTA, se ve que lo es y vale hasta tocar Meter. De quien no tiene ningún gasto que cuente y ya se dijo que no
+    es del rancho o que es de la bodega, se propone eso: lo de la casa sale cada mes. Que cancelaran una no dice nada de las que siguen. Lo que está a nombre de un RFC que no es de los
     titulares va aparte y sin proponer. Lo contestado a medias se guarda en el aparato (`dichoQueSigue`).
   - **A crédito (PPD) el dinero no ha salido:** gasto y deuda juntos (`gastoFiado`). Del comprobante de pago (CFDI tipo P: `pagosDelComprobante`,
     `Pago` → `DoctoRelacionado`) salen los abonos (`abonarDeuda`), en su fecha: nunca es otro gasto. El que llega después de su factura sale en

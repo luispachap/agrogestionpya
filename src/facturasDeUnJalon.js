@@ -39,8 +39,9 @@ import { cancelarEvento, estaVigente } from "./eventos.js";
 import { enUso, rotuloDeParcela } from "./facilidad.js";
 import { esDerivado } from "./repetidos.js";
 
-// Lo que se contesta de una factura que no cuenta, y el motivo con que queda descartada (o cancelado su gasto).
-export const NO_CUENTA = { ajena: "No es del rancho", cancelada: "La factura se canceló" }, MOTIVO_AJENA = NO_CUENTA.ajena;
+// Lo que se contesta de una factura que no cuenta, y el motivo con que queda descartada (o cancelado su gasto). Lo de la bodega va en las cuentas de la
+// bodega: se dice con su nombre para poder encontrarlo, y aquí no cuenta.
+export const NO_CUENTA = { ajena: "No es del rancho", bodega: "Es de la bodega", cancelada: "La factura se canceló" }, MOTIVO_AJENA = NO_CUENTA.ajena;
 const FOLIO = (u) => String(u || "").toUpperCase(), bajo = (u) => String(u || "").toLowerCase(), cent = (m) => Math.round((Number(m) || 0) * 100);
 const junta = (m, k, x) => { if (!m.has(k)) m.set(k, []); m.get(k).push(x); }, S = (l) => sumarDinero(l.map(x => Number(x) || 0));
 const porClave = (l, de) => { const m = new Map(); for (const x of l) { const k = de(x); if (k) junta(m, k, x); } return m; }, porImporte = (l, de) => porClave(l, x => Math.max(0, cent(de(x))));
@@ -92,8 +93,9 @@ function fichasPorFactura(proveedores) {
   return (emisor) => { const suyas = nombre.get(sinRazonSocial(emisor.nombre)) || []; return rfc.get(emisor.rfc) || fichaDeProveedor(emisor.nombre, proveedores) || (suyas.length === 1 && !(suyas[0].rfc && emisor.rfc) ? suyas[0] : null); };
 }
 // COMO LA VEZ PASADA: lo último que se dijo de cada proveedor, en un gasto suyo que siga contando. «Lo último» es cuándo se dijo, no la
-// fecha de la factura. No se propone una parcela o una máquina que ya no se usa.
-function loUltimoDicho(egresos, { parcelas, cultivos, maquinaria }) {
+// fecha de la factura. No se propone una parcela o una máquina que ya no se usa. De quien no tiene ningún gasto que cuente y ya se dijo que no es
+// del rancho (o que es de la bodega), se propone eso: el súper de la casa sale cada mes. Que cancelaran una no dice nada de las que siguen.
+function loUltimoDicho(egresos, { parcelas, cultivos, maquinaria }, descartadas = []) {
   const hay = valoresDe(menuDeDestinos({ parcelas, cultivos, maquinaria })), m = new Map();
   for (const e of delRancho(egresos)) {
     const claves = clavesDe(e.rfcEmisor, e.proveedor); if (!claves.length || esConsumoDeAlmacen(e)) continue;
@@ -101,7 +103,10 @@ function loUltimoDicho(egresos, { parcelas, cultivos, maquinaria }) {
     const cuando = [e.clasificadoPor?.fecha || e._importado?.importado || e.fecha, e.fecha, e.id].join("|");
     for (const k of claves) if (!m.has(k) || cuando > m.get(k).cuando) m.set(k, { valor, cuando, fecha: e.fecha || "", concepto: e.concepto || "" });
   }
-  return m;
+  const deMotivo = new Map([["ajena", NO_CUENTA.ajena], ["bodega", NO_CUENTA.bodega]].map(([k, t]) => [t, k])), fuera = new Map();
+  for (const { doc, emisor, fecha, concepto } of descartadas) { const valor = deMotivo.get(doc.motivo); if (!valor) continue;
+    const cuando = [doc.descartado, fecha, doc.id].join("|"); for (const k of clavesDe(emisor.rfc, emisor.nombre)) if (!m.has(k) && (!fuera.has(k) || cuando > fuera.get(k).cuando)) fuera.set(k, { valor, cuando, fecha: fecha || "", concepto: concepto || "" }); }
+  return new Map([...fuera, ...m]);
 }
 // Los pagos que dicen los comprobantes de pago, por folio de la factura que pagan. El identificador sale del comprobante y su renglón.
 function pagosPorFactura(facturas) {
@@ -174,7 +179,7 @@ export function facturasPorMeter({ documentos = [], egresos = [], creditos = [],
   const porId = new Map(egresos.map(e => [e.id, e])), viva = new Map(vivos(creditos).map(c => [c.id, c]));
   for (const e of egresos) if (e.uuid) (estaCancelado(e) ? cancelado : gastoDe).set(FOLIO(e.uuid), e);
   for (const c of viva.values()) { const u = FOLIO(c.uuid || porId.get(c.egresoId)?.uuid); if (u) deudaDe.set(u, c); }
-  const pagosDe = pagosPorFactura(facturas), ultimo = loUltimoDicho(egresos, { parcelas, cultivos, maquinaria }), fichaDe = fichasPorFactura(proveedores), notasDe = new Map();
+  const pagosDe = pagosPorFactura(facturas), ultimo = loUltimoDicho(egresos, { parcelas, cultivos, maquinaria }, facturas.filter(f => f.tipo === "ingreso" && f.doc.estado === "descartado")), fichaDe = fichasPorFactura(proveedores), notasDe = new Map();
   // Las que el proveedor cambió por otra: ya no valen. Si la nueva se descartó, la de antes se vuelve a ofrecer.
   const cambiadas = new Set(facturas.filter(f => f.tipo === "ingreso" && f.doc.estado !== "descartado").flatMap(f => (f.sustituye || []).filter(u => u !== f.uuid)));
   const nada = () => ({ n: 0, monto: 0 }), fuera = { notas: nada(), cambiadas: nada(), otraMoneda: { n: 0, por: {} }, emitidas: nada(), nomina: nada(), entreTitulares: nada(), otros: nada() }, suma = (x, m) => { x.n++; x.monto = sumarDinero(x.monto, m); }, salen = [], descartadas = []; let sinBajar = 0;

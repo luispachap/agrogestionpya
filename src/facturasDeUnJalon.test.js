@@ -117,7 +117,7 @@ test("como_la_vez_pasada_se_propone_lo_ultimo_que_se_dijo_de_ese_proveedor", () 
 });
 
 test("el_menu_trae_lo_que_el_rancho_usa_hoy_y_no_las_parcelas_que_ya_no_se_trabajan", () => {
-  const m = menuDeDestinos(BASE); assert.deepEqual([m.sueltas.map(x => x[0]), m.noCuenta], [["general", "almacen"], [["ajena", MOTIVO_AJENA], ["cancelada", "La factura se canceló"]]]); assert.deepEqual(m.grupos.map(g => [g.que, g.opciones.map(o => o[0])]), [["cultivo", ["cultivo:Ajo", "cultivo:Chile mirasol"]], ["parcela", ["parcela:p1"]], ["maquina", ["maquina:m1"]]]);
+  const m = menuDeDestinos(BASE); assert.deepEqual([m.sueltas.map(x => x[0]), m.noCuenta], [["general", "almacen"], [["ajena", MOTIVO_AJENA], ["bodega", "Es de la bodega"], ["cancelada", "La factura se canceló"]]]); assert.deepEqual(m.grupos.map(g => [g.que, g.opciones.map(o => o[0])]), [["cultivo", ["cultivo:Ajo", "cultivo:Chile mirasol"]], ["parcela", ["parcela:p1"]], ["maquina", ["maquina:m1"]]]);
   assert.deepEqual(menuDeDestinos({}).grupos, [], "sin catálogos no salen grupos vacíos");
 });
 
@@ -264,6 +264,20 @@ test("lo_que_no_es_del_rancho_se_descarta_con_su_motivo_y_se_puede_regresar", ()
   const v = regresarDescartadas(l.descartadas[0].facturas, { ...d, quien: QUIEN, cuando: CUANDO }); guarda(d, v); assert.equal(lista(d).n, 3); assert.equal(meter(d, { [clave(FERRE)]: { destino: "ajena" } }).descartadas, 2, "y se puede volver a decir"); assert.equal(lista(d).n, 1);
 });
 
+// 24 dic: las del año traen también lo de la bodega y lo de la casa. Se dice una vez por proveedor, y el mes que sigue ya viene propuesto.
+test("lo_de_la_bodega_se_dice_con_su_nombre_y_no_cuenta_en_el_rancho", () => {
+  const d = subir(rancho(), { n: 1, total: 700 }), antes = resultadoDe(normalizeData(d)).egresos; assert.ok(menuDeDestinos(d).noCuenta.some(([k, t]) => k === "bodega" && t === "Es de la bodega"));
+  const r = meter(d, { [clave(FERTI)]: { destino: "bodega" } }); assert.ok(r.ok, r.dice); assert.equal(gastos(d).length, 0); assert.equal(resultadoDe(normalizeData(d)).egresos, antes); assert.deepEqual(lista(d).descartadas.map(g => g.facturas[0].motivo), ["Es de la bodega"]);
+});
+test("de_quien_nunca_ha_sido_del_rancho_se_propone_lo_mismo_la_vez_siguiente", () => {
+  const dice = (d, p) => de(lista(d), p)?.propuesto?.valor || "";
+  const d = subir(rancho(), { n: 1 }, { n: 2, de: GASO }, { n: 3, de: LUZ }, { n: 4, de: FERRE }); meter(d, { [clave(FERTI)]: { destino: "bodega" }, [clave(GASO)]: { destino: "ajena" }, [clave(LUZ)]: { destino: "cancelada" }, [clave(FERRE)]: { destino: "general" } });
+  subir(d, { n: 11, fecha: "2026-04-10" }, { n: 12, de: GASO, fecha: "2026-04-10" }, { n: 13, de: LUZ, fecha: "2026-04-10" }, { n: 14, de: FERRE, fecha: "2026-04-10" });
+  assert.deepEqual([FERTI, GASO, LUZ, FERRE].map(p => dice(d, p)), ["bodega", "ajena", "", "general"], "que cancelaron una no dice nada de las demás"); assert.equal(de(lista(d), GASO).propuesto.fecha, "2026-03-10");
+  const r = meter(d, {}); assert.ok(r.ok, r.dice); assert.deepEqual([gastos(d).length, lista(d).n], [2, 1], "lo propuesto vale al tocar el botón: dos se descartan, una es gasto y la que no se sabe se queda");
+  // Si ese proveedor sí tiene algo que cuenta, una que no era del rancho no contesta por las demás.
+  const m = subir(rancho(), { n: 21, de: GASO }, { n: 22, de: GASO, fecha: "2026-04-01" }); meter(m, { [clave(GASO)]: { destino: "maquina:m1" }, [U(22)]: { destino: "ajena" } }); subir(m, { n: 23, de: GASO, fecha: "2026-05-01" }); assert.equal(dice(m, GASO), "maquina:m1");
+});
 test("a_nombre_de_otro_rfc_va_aparte_y_sin_proponer", () => {
   const ya = { id: "e", fecha: "2026-01-01", monto: 1, concepto: "x", categoria: "servicios", rfcEmisor: FERTI.rfc, uuid: "u" }, d = subir(rancho({ egresos: [ya] }), { n: 1 }, { n: 2, a: AJENO, total: 300 }), l = lista(d);
   assert.deepEqual([l.n, l.proveedores[0].n, l.aparte.map(g => [g.nombre, g.n, g.monto, g.propuesto, g.aNombreDe])], [1, 1, [[FERTI.nombre, 1, 300, null, ["RANCHO DE PRUEBA"]]]]); assert.equal(revisarDicho(l, {}).nuevas, 1, "la propuesta es sólo para las suyas");

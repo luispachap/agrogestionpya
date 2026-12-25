@@ -163,6 +163,15 @@ with sync_playwright() as p:
     caso("y no se vuelve a ofrecer", "Facturas (" not in pest().inner_text() and pg.get_by_role("button", name="Descartadas: 3 facturas").count() == 1, texto()[:500])
     ir("bitacora"); tx = texto(); caso("la bitácora dice qué se canceló, por qué y quién", tx.count("No es del rancho") >= 3 and "La cambió la factura A-20" in tx and "LUIS DE PRUEBA" in tx, tx[:700])
 
+    # ── Lo de la casa y lo de la bodega vienen en el mismo ZIP: se dice una vez ──
+    CASA, BODE = ("SUP010101GG7", "SUPER DE LA CASA DE PRUEBA"), ("ARP010101HH8", "ARPILLAS DE PRUEBA"); ir("importar"); pie = lambda: pg.locator(".captura-pie").inner_text()
+    subir([zip_de("lo demás.zip", {"30.xml": xml(30, CASA, "2026-08-01", 640, "DESPENSA"), "31.xml": xml(31, BODE, "2026-08-02", 3100, "ARPILLA")})]); pest().click(); pg.wait_for_timeout(500)
+    del_prov(CASA[1]).get_by_label("Para qué fue lo de").select_option(value="ajena"); del_prov(BODE[1]).get_by_label("Para qué fue lo de").select_option(label="Es de la bodega"); pg.wait_for_timeout(300)
+    caso("lo que no cuenta se dice antes de guardar", meter.inner_text() == "Guardar lo de 2 facturas" and "2 no van a contar" in pie(), pie()); meter.click(); pg.wait_for_timeout(900); caso("y no mueve ninguna cuenta del rancho", pg.evaluate(CUENTAS) == k and pg.get_by_role("button", name="Descartadas: 5 facturas").count() == 1, [pg.evaluate(CUENTAS), texto()[:500]])
+    subir([zip_de("el mes que sigue.zip", {"32.xml": xml(32, CASA, "2026-09-01", 700, "DESPENSA"), "33.xml": xml(33, BODE, "2026-09-02", 900, "ARPILLA")})]); pest().click(); pg.wait_for_timeout(500); tx = texto()
+    caso("la vez siguiente ya viene propuesto, y se ve que es propuesta", "Propuesta: No es del rancho, como la vez pasada (1 ago 2026)" in tx and "Propuesta: Es de la bodega, como la vez pasada (2 ago 2026)" in tx and "2 como la vez pasada · 2 no van a contar" in pie(), [pie(), tx[:1500]]); foto("07b-lo-que-no-es-del-rancho")
+    meter.click(); pg.wait_for_timeout(900); caso("con un toque quedan dichas", pg.evaluate(CUENTAS) == k and pg.get_by_role("button", name="Descartadas: 7 facturas").count() == 1, texto()[:500])
+
     # ── Las demás pantallas dicen lo mismo ──
     ir("contabilidad"); pg.locator(".tab-pill", has_text="Resultados").first.click(); pg.wait_for_timeout(600); tx = texto(); caso("Resultados enseña ese costo", "$33,851.25" in tx, tx[:900]); foto("08-resultados")
     # ── El IVA: es costo mientras el rancho no diga que lo recupera ──
@@ -175,6 +184,7 @@ with sync_playwright() as p:
     f = pg.locator(".card", has=pg.locator(".card-title", has_text="Nuevo Ingreso")).last; campo = lambda t: f.locator(".form-group", has=pg.locator("label", has_text=t)).locator("input, select").first
     campo("Concepto").fill("Devolución del SAT"); campo("Categoría").select_option(value="devolucion_iva"); campo("Monto total").fill("300"); f.get_by_role("button", name="Guardar Ingreso").click(); pg.wait_for_timeout(900); e = pg.evaluate(ES)
     caso("cuando el SAT lo regresa, entra dinero y no es ingreso: baja lo que falta por recuperar", antes_i[2] == 317.24 and e == [antes_i[0], round(antes_i[1] + 300, 2), 17.24], [antes_i, e])
+    pg.locator(".tab-pill", has_text="Ingresos").first.click(); pg.wait_for_timeout(500); caso("en Ingresos ese renglón dice por qué no es ingreso", "Es IVA que regresó: ese dinero entró y no es ingreso" in texto(), texto()[:900])
     pg.locator(".tab-pill", has_text="Resultados").first.click(); pg.wait_for_timeout(600); tx = texto(); caso("y Resultados lo cuenta completo", "Aparte van $317.24 de IVA de 1 factura: el rancho lo recupera, así que no es costo. Ya regresaron $300 y faltan $17.24." in tx, tx[:1700]); foto("08c-iva-aparte")
     ir("importar"); pest().click(); pg.wait_for_timeout(500); regla.select_option(value="costo"); guardar(); caso("la regla se puede regresar, y todo queda como estaba; lo que regresó ya es ingreso", pg.evaluate(CUENTAS) == k and pg.evaluate(ES)[0] == round(antes_i[0] + 300, 2), [pg.evaluate(CUENTAS), pg.evaluate(ES)])
     ir("deudas"); tx = texto(); caso("Deudas enseña lo que se le debe a ese proveedor", "FERTILIZANTES INVENTADOS" in tx and "$6,000" in tx, tx[:700]); foto("09-deudas")
