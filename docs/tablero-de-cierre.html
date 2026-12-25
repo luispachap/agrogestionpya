@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 358 defectos encontrados, 358 corregidos, 24 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 362 defectos encontrados, 362 corregidos, 28 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>358</b><span>defectos encontrados al usarlos: 358 corregidos y vueltos a probar (24 sin publicar), 0 abiertos</span></div>
+      <div><b>362</b><span>defectos encontrados al usarlos: 362 corregidos y vueltos a probar (28 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -550,6 +550,10 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">356</td><td>Mensajes</td><td>«¿Cuánto le hemos vendido a la bodega?» empezaba con todo lo que ella vendió, y «¿cuánto nos compró?» daba lo que ella les compró a sus proveedores<div class="nota">Las tres maneras de decirlo dan lo mismo: lo que la bodega le tomó al rancho, lo que está en Ingresos.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">357</td><td>Mensajes</td><td>«¿Cuánto guajillo se vendió?» daba lo vendido de todo, y «¿cuánto ajo se vendió?» decía que nada con la bodega vendiéndolo<div class="nota">Se busca la clase dicha y, a quien puede ver la bodega, se le dice aparte lo que ella vendió de eso.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">358</td><td>Mensajes</td><td>Los kilos de un libro de la bodega que no trae su importe se juntaban con el dinero de los demás: el kilo parecía más barato, y de 2025 no se sabía nada por producto<div class="nota">Los kilos sin importe van aparte (<code>kilosSinImporte</code>); si el año entero viene así, se contesta en kilos.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">359</td><td>Mensajes</td><td>Al preguntar por alguien que no está, se contestaba lo de otra persona que sólo comparte el apellido<div class="nota">El nombre que se dijo se compara entero (<code>esOtraPersona</code>); si dos se llaman igual de parecido, no se escoge a uno.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">360</td><td>Mensajes</td><td>De un cliente o un proveedor de la bodega, por su nombre, se decía que no había nada registrado; y «¿quién le debe más a la bodega?» contestaba la cuenta con el rancho<div class="nota">Se dice lo que él le debe o lo que ella le debe, sólo a quien puede ver la bodega. Lo comprado a cada proveedor sale de los meses completos de sus libros.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">361</td><td>Mensajes</td><td>La bodega contra el año pasado daba sólo lo del año pasado; y lo vendido a crédito, por transferencia o en efectivo decía que no vendió nada con ese nombre<div class="nota">Compara los mismos días de los dos años; y cómo se cobró sale de sus libros, con lo que no se sabe aparte.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">362</td><td>Reporte de la bodega</td><td>En Todo lo del periodo de la bodega, contado y crédito no sumaban lo vendido, ni lo del rancho con lo comprado a otros, y nada lo decía; la nota del reporte aseguraba que sí<div class="nota">Se enseña lo que falta y por qué: los días en que el programa y el libro no dicen lo mismo, lo anotado de más en el libro y lo que no dice de quién era (<code>noSuma</code>, <code>noDiceDeQuien</code>).</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 

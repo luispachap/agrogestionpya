@@ -317,10 +317,26 @@ function loDeOtraCosa(que, h, { q, hoy, data, costoDe }) {
 
 // ─── A quién ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // La persona o el proveedor que se nombra: el que tiene todas sus palabras en la pregunta o, si no, una que sólo es suya («¿cuánto le debemos a Semillas?»).
-export function aQuien(frase, nombres = []) {
-  const n = new Set(normalP(frase).split(" ")), l = [...new Set(nombres.filter(Boolean))].map(nombre => ({ nombre, w: normalP(nombre).split(" ").filter(x => x.length > 3) })).filter(x => x.w.length);
-  const todas = l.filter(x => x.w.every(y => n.has(y))).sort((a, b) => b.w.length - a.w.length)[0]; if (todas) return todas.nombre;
-  const una = l.filter(x => x.w.some(y => n.has(y) && l.filter(z => z.w.includes(y)).length === 1)); return una.length === 1 ? una[0].nombre : null;
+// Si dos se llaman igual de parecido a lo que se dijo, `null`: no se escoge a uno (25 dic).
+export function losQueSeLlaman(frase, nombres = []) {
+  const n = new Set(normalP(frase).split(" ")), l = [...new Set(nombres.filter(Boolean))].map(nombre => { const todo = normalP(nombre).split(" "); return { nombre, todo, w: todo.filter(x => x.length > 3), van: todo.filter(y => n.has(y)).length }; }).filter(x => x.w.length);
+  const enteros = l.filter(x => x.w.every(y => n.has(y))), mejor = (l1, de) => { const m = Math.max(...l1.map(de)); return l1.filter(x => de(x) === m); };
+  if (enteros.length) return mejor(mejor(mejor(enteros, x => x.w.length), x => x.van), x => -x.todo.length).map(x => x.nombre);
+  const una = l.filter(x => x.w.some(y => n.has(y) && l.filter(z => z.w.includes(y)).length === 1) && !esOtraPersona(frase, x.nombre)); return una.length === 1 ? [una[0].nombre] : [];
+}
+export const aQuien = (frase, nombres) => { const l = losQueSeLlaman(frase, nombres); return l.length === 1 ? l[0] : null; };
+// EL NOMBRE QUE SE DIJO, ENTERO: a «¿cuánto debe Miguel Fulano?» se contestaba lo de Milagros Fulano, que sólo comparte el apellido (25 dic). ¿Trae la pregunta, pegada a lo
+// que coincide, otra palabra con mayúscula que no es de él? Escrito todo con minúsculas, la de antes, si no es un verbo, un artículo ni un título.
+const ANTES_DE_UN_NOMBRE = new Set("el la los las de del al con por para que y o le les se nos me lo ya no si debe deben debia debemos debo pago pague pagamos pagaron pagado pagarle presto preste prestamos prestaron prestado abono abonado abonamos toca tocan gana gano ganado cobra cobro vino vinieron falta falto faltado trabaja trabajo trabajado hizo hecho anda anduvo esta estuvo checo llego entro salio dio dimos dieron dado doy damos dar darle vendio vendimos vendido compro compramos comprado comprar trae tiene lleva queda quedan corresponde mando entrego entregamos fue sigue hoy ayer antier ahora ahorita dia dias semana mes ano".split(" "));
+export function esOtraPersona(frase, nombre) {
+  const suyas = new Set(normalP(nombre).split(" ")), w = String(frase || "").replace(SIGNOS, " ").trim().split(/\s+/), n = w.map(normalP), con = w.slice(1).some(x => /^\p{Lu}/u.test(x)), deNombre = (i) => i > 0 && i < w.length && /^\p{Lu}/u.test(w[i]) && !TITULOS.has(n[i]) && !DE_TODO.has(n[i]);
+  for (let i = 0; i < w.length; i++) {
+    if (n[i].length < 3 || !suyas.has(n[i])) continue;
+    if (!con) { if (i > 0 && /^[a-z]{3,}$/.test(n[i - 1]) && !suyas.has(n[i - 1]) && !ANTES_DE_UN_NOMBRE.has(n[i - 1]) && !TITULOS.has(n[i - 1]) && !DE_TODO.has(n[i - 1])) return true; continue; }
+    for (let j = i - 1; deNombre(j); j--) if (!suyas.has(n[j])) return true;
+    for (let j = i + 1; deNombre(j); j++) if (!suyas.has(n[j])) return true;
+  }
+  return false;
 }
 // «¿Qué debemos hacer hoy?», «¿cuándo debemos fertilizar?»: lo que toca hacer, no una deuda (25 dic: contestaba lo que se le debe a los proveedores).
 export const TOCA_HACER = /\bdeb(o|e|en|emos|eria|erian|eriamos) (?!(pagar|abonar|liquidar|saldar|cobrar|entregar|dar)(le|les|se|lo|la)*\b)[a-z]+[aei]r(le|les|se|lo|la|los|las|nos)*\b/;

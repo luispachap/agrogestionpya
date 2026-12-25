@@ -21,6 +21,15 @@ import { nombresDeProductos, comoSuena } from "./productosDeBodega.js";
 export const FUENTES = { app: "de la app", programa: "del programa anterior", excel: "del libro de Excel" };
 // Lo vendido de lo que todavía no se sabe cómo se cobró, dicho una vez para el Resumen y para la hoja.
 export const faltaCobro = (t, dinero = fmt) => (t?.sinCobro ? `De ${dinero(t.sinCobro.monto)} vendidos en ${t.sinCobro.dias} ${t.sinCobro.dias === 1 ? "día" : "días"} (${periodoCorto(t.sinCobro.desde, t.sinCobro.hasta)}) todavía no se sabe cómo se cobró: el libro de Excel no los trae completos.` : "");
+// LO QUE FALTA PARA QUE CONTADO Y CRÉDITO SUMEN LO VENDIDO (25 dic: en la pantalla y en el reporte no sumaban y nada lo decía). `dif`: los días en que el programa y el
+// libro no dicen lo mismo de lo vendido (lo cobrado es del libro). `otro`: lo demás; negativo si el libro anotó más a crédito que la venta. Lo de los días que
+// el libro no trae completos va aparte (`sinCobro`).
+export function noSuma(h) {
+  const t = h?.total || {}; if (t.ventas == null || t.contado == null) return { dif: 0, otro: 0 };
+  const dif = sumarDinero(h.difiere.programa, -h.difiere.libro), otro = sumarDinero(t.ventas, -t.contado, -(t.creditos || 0), -(t.sinCobro?.monto || 0), -dif); return { dif, otro: Math.abs(otro) > 5 ? otro : 0 };
+}
+// Lo vendido que ninguna fuente dice si era del rancho o comprado a otros: los libros de Excel no lo dicen (25 dic: del año, los renglones sumaban la mitad de lo vendido).
+export const noDiceDeQuien = (h) => (h.deQuien.rancho == null && h.deQuien.terceros == null ? 0 : Math.max(0, sumarDinero(h.total.ventas || 0, -(h.deQuien.rancho || 0), -(h.deQuien.terceros || 0))));
 export const soloDeLaApp = (h) => h.tramos.every(t => t.clave === "app") && !h.meses.some(y => y.otrosDe.includes("excel") || y.delResumen.length);
 const CONCEPTOS = ["compras", "pagos", "gastos", "sueldos", "lonches", "efectivo", "transferencia", "creditos", "abonos", "ranchoPrestamo", "ranchoCompra", "ranchoAbono"];
 const r3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;

@@ -100,7 +100,8 @@ test("los_dias_del_libro_llenan_el_calendario_solo_donde_no_hay_nada_mejor", () 
 
 // Luis, 21 dic: «ya quedó lo de la bodega pero lo separa… quiero que quede homogéneo». El libro, el programa anterior y
 // la app van en UNA serie mes por mes; cada día se cuenta una vez y nada de esto entra a las cuentas de hoy.
-import { historiaDeLaBodega } from "./historiaBodega.js";
+import { historiaDeLaBodega, noSuma, noDiceDeQuien } from "./historiaBodega.js";
+import { sumarDinero } from "./calculos.js";
 import { SECCIONES, seccionesVigentes } from "./reporteBodega.js";
 import { guardarProducto, ponerPrecio, prepararVenta, registrarGasto, guardarProveedor, registrarCompra } from "./bodega.js";
 test("el_libro_el_programa_y_la_app_van_en_una_sola_serie_y_cada_dia_se_cuenta_una_vez", () => {
@@ -127,7 +128,7 @@ test("el_libro_el_programa_y_la_app_van_en_una_sola_serie_y_cada_dia_se_cuenta_u
   // fiado (100) más lo que abonaron (40). Así se compara con la app, que lleva lo recibido (23 dic).
   assert.equal(jun.contado + jun.creditos + (h.difiere.programa - h.difiere.libro), jun.ventas, "de contado y a crédito suman lo vendido, menos lo que el programa dice de más"); assert.equal(jun.efectivo + jun.transferencia, jun.contado + jun.abonos);
   assert.equal(jun.efectivo, 29 * 940 + 2000, "el día de la app, lo cobrado es lo de la app; los del libro, lo que de verdad se recibió");
-  assert.deepEqual(h.difiere, { dias: 1, programa: 1234, libro: 1000, lista: [{ fecha: "2026-06-05", programa: 1234, libro: 1000 }] }, "el día 5 el programa y el libro no dicen lo mismo: se dice, no se corrige");
+  assert.equal(sumarDinero(h.deQuien.rancho || 0, h.deQuien.terceros || 0, noDiceDeQuien(h)), jun.ventas, "lo del rancho, lo comprado a otros y lo que no dice de quién era suman lo vendido"); assert.deepEqual(noSuma(h), { dif: 234, otro: 0 }, "lo que falta para que contado y crédito sumen lo vendido es ese día"); assert.deepEqual(h.difiere, { dias: 1, programa: 1234, libro: 1000, lista: [{ fecha: "2026-06-05", programa: 1234, libro: 1000 }] }, "el día 5 el programa y el libro no dicen lo mismo: se dice, no se corrige");
   assert.deepEqual(h.libroOmitido, ["2026-06"], "con ventas en la app ese mes, los productos del libro no se suman encima");
   assert.equal(h.productos.length, 1); assert.equal(h.productos[0].importe, 2000);
   assert.equal(h.proveedores.find(p => p.proveedor === "Proveedor uno").compras, 3000, "y los proveedores del libro tampoco, si la app ya tiene compras ese mes");
@@ -137,6 +138,8 @@ test("el_libro_el_programa_y_la_app_van_en_una_sola_serie_y_cada_dia_se_cuenta_u
   const hoja = hojaDeLaBodega(rep), t = hoja.secciones.map(x => x.titulo), sec = hoja.secciones.find(x => x.titulo === SECCIONES.historia);
   assert.ok(sec && !t.some(x => /programa anterior|reportes mensuales de Excel|^Excel:/.test(x)), t.join(" | "));
   assert.equal(sec.tabla.total[3].dinero, jun.ventas); assert.equal(sec.tabla.filas.length, 1);
+  // 25 dic: la nota de «cómo se cobró» aseguraba que contado y crédito suman lo vendido, y ese día no: lo cobrado es el del libro y lo vendido, el del programa.
+  { const c = hoja.secciones.find(x => /cómo se cobró/.test(x.titulo)); assert.match(c.notas[0], /^De contado y a crédito suman lo vendido, menos \$234 de 1 día en que el programa y el libro no dicen lo mismo\./); }
   assert.match(sec.notas.join(" "), /no dicen lo mismo/); assert.match(sec.notas.join(" "), /de la app, del programa anterior y del libro de Excel/);
   assert.deepEqual(seccionesVigentes(["excel", "antes", "nada"]), ["historia"]);
 });
@@ -156,7 +159,10 @@ test("lo_vendido_es_lo_de_contado_mas_lo_fiado_mas_lo_que_todavia_no_se_sabe_com
   assert.match(cobro.notas.join(" "), /De \$1,600 vendidos en 2 días \(del 3 al 4 dic 2026\) todavía no se sabe cómo se cobró: el libro de Excel no los trae completos\./);
   assert.equal(historiaDeLaBodega(evs, { desde: "2026-12-01", hasta: "2026-12-02", hoy: "2026-12-05" }).total.sinCobro, null);
   // Un día en que el libro anotó más a crédito que lo vendido: no se corrige ni sale contado negativo, se dice.
-  const raro = historiaDeLaBodega([ev("bod_mes_excel", "2026-12-03", { mes: "2026-11", hasta: "2026-11-16", dias: [{ dia: 16, fecha: "2026-11-16", ventas: 800, creditos: 1000, abonos: 0, transferencia: 300 }] })], { desde: "2026-11-01", hasta: "2026-11-30", hoy: "2026-12-05" });
+  const suyo = [ev("bod_mes_excel", "2026-12-03", { mes: "2026-11", hasta: "2026-11-16", dias: [{ dia: 16, fecha: "2026-11-16", ventas: 800, creditos: 1000, abonos: 0, transferencia: 300 }] })], raro = historiaDeLaBodega(suyo, { desde: "2026-11-01", hasta: "2026-11-30", hoy: "2026-12-05" });
+  assert.match(hojaDeLaBodega(reporteDeLaBodega(suyo, { desde: "2026-11-01", hasta: "2026-11-30", hoy: "2026-12-05" })).secciones.find(x => /cómo se cobró/.test(x.titulo)).notas[0], /^De contado y a crédito suman \$200 más que lo vendido: así está anotado en el libro\./);
+  assert.match(cobro.notas[0], /^De contado y a crédito suman lo vendido\. Efectivo/, "lo que falta es lo de los días sin decir cómo se cobraron, y se dice abajo");
+  assert.deepEqual(noSuma(raro), { dif: 0, otro: -200 }); assert.deepEqual(noSuma(h), { dif: 0, otro: 0 });
   assert.equal(raro.total.contado, 0); assert.deepEqual(raro.avisos.filter(a => /crédito/.test(a.dice)), [{ mes: "2026-11", dice: "el 16 nov 2026 anotó más a crédito ($1,000) que lo vendido ($800); no se corrige." }]);
 });
 

@@ -4068,6 +4068,42 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Los kilos sin importe van aparte (`kilosSinImporte`); si el año entero viene así, se contesta en kilos."
+  },
+  {
+   "n": 359,
+   "modulo": "Mensajes",
+   "que": "Al preguntar por alguien que no está, se contestaba lo de otra persona que sólo comparte el apellido",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El nombre que se dijo se compara entero (`esOtraPersona`); si dos se llaman igual de parecido, no se escoge a uno."
+  },
+  {
+   "n": 360,
+   "modulo": "Mensajes",
+   "que": "De un cliente o un proveedor de la bodega, por su nombre, se decía que no había nada registrado; y «¿quién le debe más a la bodega?» contestaba la cuenta con el rancho",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se dice lo que él le debe o lo que ella le debe, sólo a quien puede ver la bodega. Lo comprado a cada proveedor sale de los meses completos de sus libros."
+  },
+  {
+   "n": 361,
+   "modulo": "Mensajes",
+   "que": "La bodega contra el año pasado daba sólo lo del año pasado; y lo vendido a crédito, por transferencia o en efectivo decía que no vendió nada con ese nombre",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Compara los mismos días de los dos años; y cómo se cobró sale de sus libros, con lo que no se sabe aparte."
+  },
+  {
+   "n": 362,
+   "modulo": "Reporte de la bodega",
+   "que": "En Todo lo del periodo de la bodega, contado y crédito no sumaban lo vendido, ni lo del rancho con lo comprado a otros, y nada lo decía; la nota del reporte aseguraba que sí",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se enseña lo que falta y por qué: los días en que el programa y el libro no dicen lo mismo, lo anotado de más en el libro y lo que no dice de quién era (`noSuma`, `noDiceDeQuien`)."
   }
  ],
  "no_se_pudo": [

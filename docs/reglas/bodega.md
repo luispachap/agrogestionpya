@@ -151,6 +151,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   completos, con sus fechas), y efectivo + transferencia = `contado` + `abonos`. En el libro, la casilla TRANSFERENCIA es lo que los
   clientes abonaron por transferencia (sale de la misma lista de créditos y abonos): es abono, no venta. Un libro mandado a medio día
   trae lo fiado de un día sin su venta: ese día no se sabe cómo se cobró. Si un día anotó más crédito que venta se dice en los avisos.
+  Y donde no suma se dice cuánto y por qué, igual en la pantalla, el reporte y el asistente (`noSuma`, 25 dic: de mayo faltaban los del día en que el programa
+  y el libro no dicen lo mismo, y la nota aseguraba que cuadraba). De quién era lo vendido también suma: lo que los libros no dicen va en su renglón (`noDiceDeQuien`).
+  Los kilos que un libro trae sin importe se llevan aparte (`kilosSinImporte`): juntos con el dinero de otros meses, el kilo parecía más barato.
 - **PASAR UN RESPALDO MÁS NUEVO PONE AL DÍA LO DE ANTES (Luis, 20 dic).** Se pasó tres veces (14, 15 y 19 dic) y cada vez
   sólo entraba lo nuevo: una nota pagada allá entre un paso y otro seguía debiéndose, una que bajó seguía con lo de antes,
   un proveedor ya pagado seguía saliendo y el mes a medias quedaba a medias. Ahora cada paso deja su FOTO

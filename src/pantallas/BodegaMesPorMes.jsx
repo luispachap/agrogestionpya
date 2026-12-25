@@ -4,7 +4,7 @@
 // reporte (`historiaDeLaBodega`); aquí sólo se enseña.
 import { useMemo, useState } from "react";
 import { fmt, sumarDinero, periodoCorto } from "../calculos.js";
-import { historiaDeLaBodega, soloDeLaApp, FUENTES } from "../historiaBodega.js";
+import { historiaDeLaBodega, soloDeLaApp, FUENTES, noSuma, noDiceDeQuien } from "../historiaBodega.js";
 import { mesEnPalabras } from "../reportesPdf.js";
 
 const lista = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}` : l[0] || "");
@@ -14,16 +14,18 @@ const Fila = ({ t, v, sub, fuerte }) => <div className="flex-b text-sm" style={{
 // El periodo escogido, con todo lo que se sabe de él. No sale si todo está en la app: ahí el resultado de abajo ya lo dice completo.
 export function TodoLoDelPeriodo({ historia: h }) {
   if (!h.meses.length || soloDeLaApp(h)) return null;
-  const t = h.total, gastos = [["gastos", t.gastos], ["sueldos", t.sueldos], ["lonches", t.lonches]].filter(([, v]) => v), q = h.deQuien;
+  const t = h.total, gastos = [["gastos", t.gastos], ["sueldos", t.sueldos], ["lonches", t.lonches]].filter(([, v]) => v), q = h.deQuien, k = noSuma(h), sinDecir = noDiceDeQuien(h);
   return (<div aria-label="Todo lo del periodo">
     <div className="text-xs text-muted" style={{ marginTop: 10, fontWeight: 700 }}>TODO LO DEL PERIODO</div>
     {t.ventas != null && <Fila t="Vendido" v={fmt(t.ventas)} sub={t.tickets != null ? `${t.tickets} tickets${t.sinTickets ? " (el libro no dice cuántos)" : ""}` : ""} fuerte />}
     {q.rancho != null && <Fila t="Producto del rancho" v={fmt(q.rancho)} />}
     {q.terceros != null && <Fila t="Producto comprado a otros" v={fmt(q.terceros)} />}
-    {q.sinDecir > 1 && <Fila t="No dice de quién era" v={fmt(q.sinDecir)} />}
+    {sinDecir > 1 && <Fila t="No dice de quién era" sub={sinDecir > (q.sinDecir || 0) + 1 ? "los libros de Excel no lo dicen" : ""} v={fmt(sinDecir)} />}
     {t.contado != null && <Fila t="Vendido de contado" v={fmt(t.contado)} />}
     {t.creditos > 0 && <Fila t="Vendido a crédito" v={fmt(t.creditos)} />}
     {t.sinCobro && <Fila t="No se sabe cómo se cobró" sub={periodoCorto(t.sinCobro.desde, t.sinCobro.hasta)} v={fmt(t.sinCobro.monto)} />}
+    {Math.abs(k.dif) > 1 && <Fila t="No cuadran el programa y el libro" sub={`${h.difiere.dias} ${h.difiere.dias === 1 ? "día" : "días"}`} v={fmt(k.dif)} />}
+    {k.otro !== 0 && <Fila t={k.otro < 0 ? "Anotado de más en el libro" : "Anotado de menos en el libro"} v={fmt(k.otro)} />}
     {t.abonos > 0 && <Fila t="Los clientes abonaron de lo que debían" v={fmt(t.abonos)} />}
     {t.efectivo != null && <Fila t="Se recibió en efectivo" sub="de contado y abonos" v={fmt(t.efectivo)} />}
     {t.transferencia != null && <Fila t="Se recibió por transferencia" sub="de contado y abonos" v={fmt(t.transferencia)} />}

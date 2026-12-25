@@ -250,6 +250,9 @@ personal. De la bodega hay cuatro cosas distintas: lo que ella vendió, gastó, 
 rancho le vendió (`loQueLeTomo`); el dinero que va y viene (`entreLaBodegaYElRancho`); y lo que el rancho trabajó EN ella (`C.gasto`). Preguntando por lo vendido de un producto, lo del rancho y
 aparte lo de la bodega (`tambienEnLaBodega`), sólo a quien la puede ver. **Los kilos que un libro trae sin importe nunca se juntan con el dinero** (`pesosYKilos`).
 
+**EL NOMBRE QUE SE DIJO, ENTERO (25 dic).** De alguien que no está registrado no se contesta lo de otro que sólo comparte el apellido (`esOtraPersona`, en `aQuien` y en `quienDelPersonal`); si dos se
+parecen igual a lo dicho, no se escoge a uno. Un cliente o un proveedor de la bodega se busca por su nombre (`conLaBodegaDe`, `leComproA`) sólo para quien la puede ver.
+
 **LO SEMBRADO Y CUÁNDO SE HIZO UN TRABAJO (`src/deLoSembrado.js`, 25 dic).** «¿Qué hay sembrado?», «¿dónde hay ajo?», «¿cuántas hectáreas?», «¿qué hay en
 Rancho 4?» y «¿cuándo se sembró?» salen de `enLaTierra`, `hectareasDe` y `sembradoEl` (lo mismo que los inicios y Parcelas); lo que la raya trae sembrado y falta poner en
 el Calendario se dice aparte. «¿Cuándo se deshierbó Don José 2?» busca el trabajo por cómo empieza su nombre entre los registrados (`loHecho`, también lo pintado

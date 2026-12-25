@@ -2,7 +2,7 @@
 // y de una persona sólo sabía lo que se le pagó y lo que debe. No hace cuentas suyas: lo que le toca sale de `semanaDePago`, la de Pagos al personal,
 // y lo que hizo, de `trabajosDe`, lo mismo que ve ella en «Mis días». De quien no hay nada registrado no se dice que faltó: no se sabe. Puro.
 import { fmt, sumarDias, sumarDinero, diaConNombre, diasConNombre, diaDeLaSemana, sueldoVigente, Alza, fechaDicha, vivos } from "./calculos.js";
-import { normalP, parcelaDicha, periodoDicho, juntar, cuantos, MESES } from "./deQueSePregunta.js";
+import { normalP, parcelaDicha, periodoDicho, juntar, cuantos, MESES, esOtraPersona } from "./deQueSePregunta.js";
 import { semanaDePago, personalDeLaSemana } from "./semanaDePago.js";
 import { CLASES_AUSENCIA, ausenciasDe } from "./pagos.js";
 import { festivoEn } from "./festivos.js";
@@ -47,7 +47,7 @@ export function quienDelPersonal(frase, data = {}) {
   const p = parcelaDicha(frase, data.parcelas).parcela, w = new Set(normalP(frase).split(" ")); for (const x of p ? normalP(p.nombre).split(" ") : []) w.delete(x);   // «Don José 1» es la parcela
   // Dicho completo, es ése («M de Zutano» y no «Zutano Dos»): si no, se volvía a preguntar cuál.
   const gente = personalDeLaSemana(data).filter(x => x?.nombre), f = ` ${normalP(frase)} `, enteros = gente.filter(x => f.includes(` ${normalP(x.nombre)} `)).sort((a, b) => b.nombre.length - a.nombre.length || (a.activo === false) - (b.activo === false)); if (enteros.length) return { persona: enteros[0] };
-  const l = gente.map(x => ({ x, suyas: normalP(x.nombre).split(" ").filter(y => y.length > 2 && !/^(don|dona|del|las|los)$/.test(y)) })).map(o => ({ ...o, van: o.suyas.filter(y => w.has(y)).length })).filter(o => o.van);
+  const l = gente.map(x => ({ x, suyas: normalP(x.nombre).split(" ").filter(y => y.length > 2 && !/^(don|dona|del|las|los)$/.test(y)) })).map(o => ({ ...o, van: o.suyas.filter(y => w.has(y)).length })).filter(o => o.van && !esOtraPersona(frase, o.x.nombre));
   const max = Math.max(0, ...l.map(o => o.van)), mejores = l.filter(o => o.van === max), activos = mejores.filter(o => o.x.activo !== false && !o.x._porBaja), son = activos.length ? activos : mejores;
   return son.length === 1 ? { persona: son[0].x } : son.length ? { varias: son.map(o => o.x.nombre) } : {};
 }

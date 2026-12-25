@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (358: 358 corregidos, 24 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (362: 362 corregidos, 28 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -467,6 +467,10 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 356 | Mensajes | «¿Cuánto le hemos vendido a la bodega?» empezaba con todo lo que ella vendió, y «¿cuánto nos compró?» daba lo que ella les compró a sus proveedores | P2 | Corregido **sin publicar**: Las tres maneras de decirlo dan lo mismo: lo que la bodega le tomó al rancho, lo que está en Ingresos. |
 | 357 | Mensajes | «¿Cuánto guajillo se vendió?» daba lo vendido de todo, y «¿cuánto ajo se vendió?» decía que nada con la bodega vendiéndolo | P2 | Corregido **sin publicar**: Se busca la clase dicha y, a quien puede ver la bodega, se le dice aparte lo que ella vendió de eso. |
 | 358 | Mensajes | Los kilos de un libro de la bodega que no trae su importe se juntaban con el dinero de los demás: el kilo parecía más barato, y de 2025 no se sabía nada por producto | P2 | Corregido **sin publicar**: Los kilos sin importe van aparte (`kilosSinImporte`); si el año entero viene así, se contesta en kilos. |
+| 359 | Mensajes | Al preguntar por alguien que no está, se contestaba lo de otra persona que sólo comparte el apellido | P2 | Corregido **sin publicar**: El nombre que se dijo se compara entero (`esOtraPersona`); si dos se llaman igual de parecido, no se escoge a uno. |
+| 360 | Mensajes | De un cliente o un proveedor de la bodega, por su nombre, se decía que no había nada registrado; y «¿quién le debe más a la bodega?» contestaba la cuenta con el rancho | P2 | Corregido **sin publicar**: Se dice lo que él le debe o lo que ella le debe, sólo a quien puede ver la bodega. Lo comprado a cada proveedor sale de los meses completos de sus libros. |
+| 361 | Mensajes | La bodega contra el año pasado daba sólo lo del año pasado; y lo vendido a crédito, por transferencia o en efectivo decía que no vendió nada con ese nombre | P2 | Corregido **sin publicar**: Compara los mismos días de los dos años; y cómo se cobró sale de sus libros, con lo que no se sabe aparte. |
+| 362 | Reporte de la bodega | En Todo lo del periodo de la bodega, contado y crédito no sumaban lo vendido, ni lo del rancho con lo comprado a otros, y nada lo decía; la nota del reporte aseguraba que sí | P2 | Corregido **sin publicar**: Se enseña lo que falta y por qué: los días en que el programa y el libro no dicen lo mismo, lo anotado de más en el libro y lo que no dice de quién era (`noSuma`, `noDiceDeQuien`). |
 
 ## Lo que no se pudo ejecutar y por qué
 

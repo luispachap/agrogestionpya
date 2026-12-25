@@ -15,7 +15,7 @@ import {
   ventasDe, cobrosDe, gastosDe, comprasDe, pagosAProveedoresDe, catalogoDeBodega, costosAlSalir, ventasPorCobrar, saldosDeProveedores,
   existenciasDeBodega, cierresGuardados, avisoDeLoDeAntes, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_SALDO_RANCHO, T_CORTE_ANTERIOR,
 } from "./bodega.js";
-import { historiaDeLaBodega, soloDeLaApp, FUENTES, faltaCobro } from "./historiaBodega.js";
+import { historiaDeLaBodega, soloDeLaApp, FUENTES, faltaCobro, noSuma } from "./historiaBodega.js";
 import { resultadoDeLaBodega, cuentaConElRancho, costosDelRancho, costoDelRanchoEn, llaveDeRancho, CLASES_DE_CUENTA } from "./cuentaBodega.js";
 import { mesEnPalabras } from "./reportesPdf.js";
 
@@ -366,10 +366,13 @@ export function hojaDeLaBodega(rep) {
         ...(x.alInicio && x.alCierre ? [`Según el informe de cada libro: el inventario valía ${oNo(x.alInicio.inventarioInicial)} al empezar ${mesEnPalabras(x.alInicio.mes)} y ${oNo(x.alCierre.inventarioFinal)} al cerrar ${mesEnPalabras(x.alCierre.mes)}; a proveedores se les debía ${oNo(x.alInicio.provSaldoInicial)} y ${oNo(x.alCierre.provSaldoFinal)}${x.alCierre.clientesSaldoFinal != null ? `; los clientes debían ${oNo(x.alInicio.clientesSaldoInicial)} y ${oNo(x.alCierre.clientesSaldoFinal)}` : ""}.`] : []),
         ...(x.productosNoSuman.length ? [`En el libro de ${lista(x.productosNoSuman.map(mesEnPalabras))}, lo vendido producto por producto no suma la venta del mes: se enseña como viene.`] : []),
         ...x.avisos.slice(0, 12).map(a => `${mesEnPalabras(a.mes)}, en su libro: ${a.dice}`)] });
+    // Contado y crédito suman lo vendido, salvo donde el programa y el libro no dicen lo mismo o donde el libro anotó más a crédito que la venta: se dice cuánto (25 dic).
+    const { dif, otro } = noSuma(x);
+    const salvo = `${otro < 0 ? `${fmtT(-otro)} más que lo vendido: así está anotado en el libro` : "lo vendido"}${Math.abs(dif) > 1 ? `${otro < 0 ? "; y" : ","} ${dif > 0 ? "menos" : "más"} ${fmtT(Math.abs(dif))} de ${x.difiere.dias} ${x.difiere.dias === 1 ? "día" : "días"} en que el programa y el libro no dicen lo mismo` : ""}`;
     if (x.hayCobro) SA.push({ titulo: "Mes por mes: cómo se cobró", sub: true,
       tabla: { columnas: [{ t: "Mes" }, { t: "De contado", num: true }, { t: "A crédito", num: true }, { t: "Abonaron", num: true }, { t: "Efectivo recibido", num: true }, { t: "Transferencia recibida", num: true }],
         filas: x.meses.map(y => [mesDe(y), v(y.contado), v(y.creditos), v(y.abonos), v(y.efectivo), v(y.transferencia)]), total: ["Total", v(t.contado), v(t.creditos), v(t.abonos), v(t.efectivo), v(t.transferencia)] },
-      notas: ["De contado y a crédito suman lo vendido. Efectivo y transferencia son lo que se recibió: lo de contado más lo que los clientes abonaron de sus notas.",
+      notas: [`De contado y a crédito suman ${salvo}. Efectivo y transferencia son lo que se recibió: lo de contado más lo que los clientes abonaron de sus notas.`,
         ...(faltaCobro(t, fmtT) ? [faltaCobro(t, fmtT)] : []),
         ...(x.meses.some(y => y.delResumen.includes("formas")) ? [`De ${lista(x.meses.filter(y => y.delResumen.includes("formas")).map(y => mesEnPalabras(y.mes)))} sólo hay el resumen del programa anterior: ahí efectivo y transferencia son sólo las ventas, sin los abonos.`] : [])] });
     const dq = x.deQuien;
