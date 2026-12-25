@@ -24,7 +24,7 @@
   {
    "que": "Reglas y cálculos",
    "con": "npm test",
-   "resultado": "3031 de 3031"
+   "resultado": "3139 de 3139"
   },
   {
    "que": "La base, armada desde cero y atacada por perfil",
@@ -44,7 +44,7 @@
   {
    "que": "Todo junto: lo anterior, compilación y 123 recorridos en navegador",
    "con": "sh pruebas/todo.sh",
-   "resultado": "Batería 111 (25 dic) sobre `0acf07c`: 3031 reglas, 226 ataques a la base, las cinco funciones del servidor sin red, el respaldo local (26), 483 módulos compilados y 123 recorridos"
+   "resultado": "Batería 112 (25 dic) sobre `f2cbb95`: 3139 reglas, 226 ataques a la base, las cinco funciones del servidor sin red, el respaldo local (26), 486 módulos compilados y 123 recorridos; de los 226 ataques a la base falló uno por cómo estaba escrita la prueba (usaba el mismo identificador para tres mensajes): se corrigió en `3831954`, que no cambia la app, y se repitieron los 226"
   },
   {
    "que": "Producción cerrada sin sesión",
@@ -59,7 +59,7 @@
   {
    "que": "Lo publicado es exactamente lo probado, byte por byte",
    "con": "pruebas/real_identico.py",
-   "resultado": "115 de 115 archivos idénticos a `0acf07c`"
+   "resultado": "114 de 114 archivos idénticos a `3831954`"
   },
   {
    "que": "Producción igual a la base probada",
@@ -4012,7 +4012,7 @@
    "que": "«¿Ya se pagó?» no se entendía y «¿ya le pagué a Fulano?» contestaba cuánto se le pagó en todo el mes, no lo de la semana",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Dice si ya, si falta o si fue una parte, con lo que le falta a cada quien: la misma cuenta de Pagos al personal."
   },
   {
@@ -4021,7 +4021,7 @@
    "que": "A quien se le paga con cosecha le salía «no hay ningún pago registrado», y «¿cuánto hemos pagado de deudas?» contestaba lo que se debe",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Lo abonado con cosecha se dice aparte del dinero (`abonadoEn`): no sale del flujo."
   },
   {
@@ -4030,7 +4030,7 @@
    "que": "«¿Cuánto nos han prestado?» contestaba lo prestado al personal, y «¿cuándo fue la última venta?», el total vendido",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Lo que nos dieron en dinero sale de las deudas recibidas en dinero; la última venta dice su día."
   },
   {
@@ -4039,7 +4039,7 @@
    "que": "Lo que la bodega gastó, compró o les debe a sus proveedores se contestaba con lo que el rancho trabajó en ella o con la cuenta entre los dos",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Sale de sus libros. Cuánto ganó no se sabe: no traen lo que costó cada cosa."
   },
   {
@@ -4048,7 +4048,7 @@
    "que": "«¿Cuánto le hemos vendido a la bodega?» empezaba con todo lo que ella vendió, y «¿cuánto nos compró?» daba lo que ella les compró a sus proveedores",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Las tres maneras de decirlo dan lo mismo: lo que la bodega le tomó al rancho, lo que está en Ingresos."
   },
   {
@@ -4057,7 +4057,7 @@
    "que": "«¿Cuánto guajillo se vendió?» daba lo vendido de todo, y «¿cuánto ajo se vendió?» decía que nada con la bodega vendiéndolo",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se busca la clase dicha y, a quien puede ver la bodega, se le dice aparte lo que ella vendió de eso."
   },
   {
@@ -4066,7 +4066,7 @@
    "que": "Los kilos de un libro de la bodega que no trae su importe se juntaban con el dinero de los demás: el kilo parecía más barato, y de 2025 no se sabía nada por producto",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Los kilos sin importe van aparte (`kilosSinImporte`); si el año entero viene así, se contesta en kilos."
   },
   {
@@ -4075,7 +4075,7 @@
    "que": "Al preguntar por alguien que no está, se contestaba lo de otra persona que sólo comparte el apellido",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "El nombre que se dijo se compara entero (`esOtraPersona`); si dos se llaman igual de parecido, no se escoge a uno."
   },
   {
@@ -4084,7 +4084,7 @@
    "que": "De un cliente o un proveedor de la bodega, por su nombre, se decía que no había nada registrado; y «¿quién le debe más a la bodega?» contestaba la cuenta con el rancho",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se dice lo que él le debe o lo que ella le debe, sólo a quien puede ver la bodega. Lo comprado a cada proveedor sale de los meses completos de sus libros."
   },
   {
@@ -4093,7 +4093,7 @@
    "que": "La bodega contra el año pasado daba sólo lo del año pasado; y lo vendido a crédito, por transferencia o en efectivo decía que no vendió nada con ese nombre",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Compara los mismos días de los dos años; y cómo se cobró sale de sus libros, con lo que no se sabe aparte."
   },
   {
@@ -4102,7 +4102,7 @@
    "que": "En Todo lo del periodo de la bodega, contado y crédito no sumaban lo vendido, ni lo del rancho con lo comprado a otros, y nada lo decía; la nota del reporte aseguraba que sí",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se enseña lo que falta y por qué: los días en que el programa y el libro no dicen lo mismo, lo anotado de más en el libro y lo que no dice de quién era (`noSuma`, `noDiceDeQuien`)."
   },
   {
@@ -4111,7 +4111,7 @@
    "que": "Lo gastado en gente en un cultivo o en una parcela decía que nada dice «gente», y «¿qué parcela ha gastado más en deshierbe?» daba el de todo el rancho",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "La mano de obra, los insumos y las máquinas salen de lo que trae cada renglón; y una cosa se reparte entre parcelas o cultivos."
   },
   {
@@ -4120,7 +4120,7 @@
    "que": "A «¿quién ha trabajado más días?» se contestaba quién no tenía registro, y lo pagado de aguinaldo era lo que se había generado",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Son los mismos días que enseña Equipo; el aguinaldo dice cómo va su pago."
   },
   {
@@ -4129,7 +4129,7 @@
    "que": "En Mano de obra, lo que falta por aclarar salía como un renglón más y ya estaba dentro de Fuera de parcelas: las partes sumaban más que el total, y abajo decía que suman exacto",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se enseña como parte de lo que está fuera de parcelas, junto con lo que no dice en qué parcela fue. Se comprobó en las 52 semanas del año."
   },
   {
@@ -4138,7 +4138,7 @@
    "que": "«Cuánto se dio de raya la semana pasada» contestaba que nada salió por báscula; y «qué hizo la gente hoy», «préstamo de Fulano» o «falta algo por registrar», escritos sin signos, no se entendían",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Lo dado de raya, nómina o sueldos es lo pagado a la gente. Con una cantidad sigue siendo un registro, no una pregunta."
   },
   {
@@ -4147,7 +4147,7 @@
    "que": "Al preguntar cuánto se le paga a alguien, «el sábado» era el sábado pasado: contestaba lo que ganó ese día o lo que ya se le había pagado; y en sábado, «¿cuánto le toca hoy?» decía que nada",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "En presente es la raya que viene, la misma cuenta de Pagos al personal. «Le pagué» y las fechas de antes siguen siendo lo que ya se dio."
   },
   {
@@ -4156,7 +4156,7 @@
    "que": "«¿A quién ya le pagué?» contestaba lo pagado a todos en el mes; «¿cuánto le transfiero a Fulano?», lo de todos; y «¿cuánto fue la raya pasada?», la de esta semana",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se contesta con los nombres y lo de cada quien. También a quién se le transfiere, cuánto le toca a cada uno y quién debe de préstamo y en qué se quedó."
   },
   {
@@ -4165,7 +4165,7 @@
    "que": "Al preguntar «del 1 al 15», «el 23», «la quincena pasada», «hace 8 días» o «la semana antepasada» se contestaba lo de todo el mes; y «desde el lunes», sólo lo del lunes",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Las fechas se entienden como se digan, en todas las preguntas. «En Rancho 4 de enero a marzo» ya no se lee como el 4 de enero."
   },
   {
@@ -4174,7 +4174,7 @@
    "que": "El riego, lo aplicado, lo prestado y lo que se hizo en una parcela no hacían caso de las fechas que se decían; y de vacaciones contestaba que no hay de nadie habiendo de otros días",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Una prueba cruza 31 preguntas con 17 maneras de decir la fecha: contesta de esas fechas o dice que no la sabe."
   },
   {
@@ -4183,7 +4183,7 @@
    "que": "«¿Quién trabajó en el ajo esta semana?» contestaba lo de toda la gente, y «¿qué se ha hecho en el ajo?» preguntaba de qué parcela",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "De un cultivo se dice lo de ese cultivo, en sus parcelas y en la bodega. De uno que aquí no se ha sembrado se dice que no hay, en vez de contestar con los demás."
   },
   {
@@ -4192,7 +4192,7 @@
    "que": "«¿Qué hay que pagar el 31?» contestaba que ese día nadie vino, y «¿se trabajó el jueves?» o «¿vinieron ayer?» no se entendían",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Lo que hay que pagar son las deudas y la raya; si se trabajó un día se contesta con quién vino."
   },
   {
@@ -4201,7 +4201,7 @@
    "que": "Lo contado al asistente con «ayer», «el lunes», «el 23» o «hace 3 días» se guardaba con la fecha de hoy, sin decirlo",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Queda con su día y la tarjeta lo dice; «fue ayer» corrige lo último que propuso. Un tramo como «la semana pasada» se pregunta."
   },
   {
@@ -4210,7 +4210,7 @@
    "que": "«Compramos 2 llantas a 3000 pesos» se proponía como un gasto de $2, y «para Rancho 4 mil pesos de urea», de $4,000",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Cuántos se compraron se multiplica por su precio, y el número de la parcela no se junta con lo que sigue. Dos importes, o «2 llantas de 3000», se preguntan."
   },
   {
@@ -4219,7 +4219,7 @@
    "que": "El dinero que entra («nos depositaron 20 mil pesos»), el que se mete a la caja, el abono de un préstamo y el de una deuda se proponían como un gasto",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Ya no: dice que no es un gasto y en qué pantalla se registra, con su botón."
   },
   {
@@ -4228,7 +4228,7 @@
    "que": "Un trabajo contado sin decir las horas se guardaba y no contaba ni para el costo ni para el pago, sin avisar",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Las horas se entienden («ocho horas», «de 7 a 10 y de 11 a 3») y, si no se dijeron, se preguntan. Queda con el nombre de su actividad y no como «Trabajo de campo»."
   },
   {
@@ -4237,7 +4237,7 @@
    "que": "Al contar un trabajo o una cosecha de dos parcelas se registraba sólo en la primera",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se pregunta en cuál fue; si fue en varias, se cuentan una por una."
   },
   {
@@ -4246,7 +4246,7 @@
    "que": "Nombrar una parcela que se llama como la gente le ponía ese trabajo a una persona que nadie nombró",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "El nombre de la parcela se aparta antes de buscar a la gente, igual que al dictar el plan del día."
   },
   {
@@ -4255,7 +4255,7 @@
    "que": "Una venta, lo sacado del almacén, lo empacado o «se cortó la luz» se proponían como cosecha; y «hace falta regar», como una solicitud de compra",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Cada cosa se propone por lo que es. Lo que hay por hacer se manda a Tareas."
   },
   {
@@ -4264,7 +4264,7 @@
    "que": "Quién faltó, un permiso, a qué hora se salió, un riego, una siembra o una máquina que ya quedó se guardaban como nota, sin decir que así no cuentan",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Lo que todavía no se registra hablando se dice, con un botón que abre su pantalla (El día, en el día que se dijo)."
   },
   {
@@ -4273,7 +4273,7 @@
    "que": "El gasto contado perdía la parcela que se dijo, y la luz, un flete o un seguro quedaban como insumo por clasificar, sin contar en el resultado",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Guarda su parcela (si fue una) y su categoría cuando la frase la dice; la tarjeta lo enseña antes de guardar."
   },
   {
@@ -4282,7 +4282,7 @@
    "que": "«Le presté 500 a Fulano» volvía a preguntar cuánto, y lo que trabajó una sola persona no se entendía como trabajo",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "También se entiende lo escrito a la carrera: «gasolina 500», «préstamo Fulano 500»."
   },
   {
@@ -4291,7 +4291,7 @@
    "que": "«Cosechamos 40 arpillas» preguntaba cuánto se cosechó",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Las arpillas, rejas, rollos, metros y galones ya se leen con su cantidad."
   },
   {
@@ -4300,7 +4300,7 @@
    "que": "«El jueves 17» se leía como el jueves más cercano, al preguntar y al contar",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Es el 17. Si el día y el número no cuadran, se pregunta."
   },
   {
@@ -4309,7 +4309,7 @@
    "que": "«Presté 1500 a Fulano, a pagar el sábado» se quedaba como nota (visto en el uso real), y «se puede agregar la actividad de…», también",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Es una solicitud de préstamo de hoy, con su importe y su persona, y un botón para autorizarla. Para cuándo se paga no es de cuándo fue. Lo que falta en la lista de actividades se manda a Organización."
   },
   {
@@ -4318,7 +4318,7 @@
    "que": "Un trabajo contado al asistente y confirmado por la administración no le contaba a nadie: ni en el pago de quien trabajó ni en el costo de la parcela",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Se guardaba a nombre de quien lo confirmó, y lo de un administrador no cuenta. Ahora va a nombre de quien trabajó y dice quién lo capturó. En la operación real nadie había confirmado uno: no hay nada que corregir."
   },
   {
@@ -4327,7 +4327,7 @@
    "que": "Lo cosechado que se contaba quedaba en un registro aparte, sin su fecha: 40 cajas se leían como 40 kilos y se perdía al sincronizar",
    "nivel": "P1",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Entra a la cosecha de su parcela, con su día y su unidad, igual que si se capturara en Cosechas."
   },
   {
@@ -4336,7 +4336,7 @@
    "que": "Una parcela con cosecha anotada en cajas y en kilos sumaba las dos cifras como si fueran lo mismo",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Cada unidad por su lado: lo que está en otra se dice aparte. Toneladas y kilos sí se juntan, convertidos."
   },
   {
@@ -4345,7 +4345,7 @@
    "que": "Cómo se pagó, dicho en la misma frase, no se entendía, y lo pagado de la caja chica no bajaba de la caja",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "«500 de gasolina de la caja chica» deja el gasto y su salida de la caja; «fiado», «en efectivo» y «por transferencia» quedan en el gasto."
   },
   {
@@ -4354,7 +4354,7 @@
    "que": "Lo mismo confirmado en dos teléfonos sin señal quedaba registrado dos veces",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "El identificador sale de la propuesta: es un registro, no dos."
   },
   {
@@ -4363,7 +4363,7 @@
    "que": "Una nota de crédito, un recibo de nómina o una factura que emitió el rancho se volvían un gasto",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Papeles lee ahora qué clase de comprobante es, igual que la importación y Mensajes: dice qué es y no propone gasto."
   },
   {
@@ -4372,7 +4372,7 @@
    "que": "La misma factura costaba distinto según por dónde entrara: por Papeles y por Mensajes perdía su IVA, a nombre de quién venía y de qué era",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Las tres puertas usan el mismo lector y arman el mismo gasto."
   },
   {
@@ -4381,7 +4381,7 @@
    "que": "Una factura a crédito quedaba como pagada por Papeles y por Mensajes, y Deudas no la pedía",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Queda como fiada, se dice, y Deudas pide capturar lo que se debe."
   },
   {
@@ -4390,7 +4390,7 @@
    "que": "La urea con su flete en la misma factura quedaba como transporte y nadie preguntaba si entró al almacén",
    "nivel": "P3",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Con material en la factura, o con algo que no se reconoce junto a su flete, queda por clasificar."
   },
   {
@@ -4399,7 +4399,7 @@
    "que": "«Usar mi ubicación» enseñaba «NaNkm» en todas las parcelas, y si el teléfono no daba la ubicación la app suponía una en Sonora",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Usa la ubicación escrita en la parcela o el centro de su límite en el mapa. De la que no se sabe no se inventa, y si no se sabe de ninguna no se ofrece el botón."
   },
   {
@@ -4408,7 +4408,7 @@
    "que": "Lo cosechado de una siembra salía distinto en Cosechas y en Comparar variedades: ésta dejaba fuera los ajustes y los cortes sin siembra, y con dos variedades en una parcela contaba el mismo corte en las dos",
    "nivel": "P2",
    "estado": "corregido",
-   "publicado": false,
+   "publicado": true,
    "nota": "Una sola cuenta para las tres pantallas. Lo que no dice de cuál siembra es se reparte por las hectáreas de cada una, como los costos. Lo cosechado de una semana ya trae sus ajustes, y se dice."
   }
  ],
@@ -4434,7 +4434,7 @@
   {
    "que": "La app en app.agroselectos.com",
    "estado": "publicado",
-   "detalle": "Versión `0acf07c` (25 dic, 11:05 am; antes de poner entradas y salidas se pregunta si todos se fueron al terminar lo pintado, y si no, se dice cómo repetir la tarde; cada gasto general sale con su nombre y lo general del rancho ya no se le carga a la bodega; Variedades dice qué cultivos de la raya faltan en el Calendario; el resumen semanal cuenta días y personas; lo que falla se dice en palabras; lo que se debe dice si se paga con cosecha; y el asistente ya no confunde el gas con el ganado, cuánto con cuántos ni el dinero de la bodega con los kilos. Del 335 al 351 de los defectos. Batería 111 completa: 123 recorridos). Antes, `47207be`: 25 dic, 9:50 am; antes de pagar se dice qué días no van en la cuenta y de quién, en el total, en la hoja que se firma y en «Pagar a todos»; «¿Siguen de vacaciones?» se contesta una vez por todos; con «Pagar a todos» abierto, el abono que se ponga abajo ya le llega; lo que contestan los botones de abajo de la tabla del día se ve; y el asistente contesta si alcanza, qué falta por registrar, quién anduvo en una parcela y el préstamo de cada quien. Del 331 al 334 de los defectos. Batería 110 completa: 123 recorridos). Antes, `c1e1b0f`: 25 dic, 8:27 am; en Pagos al personal, un abono a préstamo escrito y sin poner ya no baja el total ni sale en la hoja que se firma, y se pregunta antes de pagar; «Pagar a todos» dice lo que debe cada quien y en qué quedó, y pregunta en su renglón por quien se llama igual que en la raya de la semana pasada; el día festivo y «No se trabajó» preguntan aparte por quien no tiene nada en toda la semana; el asistente dice a quién le falta pagarle y cuánto se ocupa en efectivo y por transferencia; y de las vacaciones se dicen los días del año que ya cumplió cada quien. Del 327 al 330 de los defectos. Batería 109 completa: 123 recorridos). Antes, `d7ee388`: 25 dic, 7:21 de la mañana; al asistente se le pregunta un ciclo por su nombre, qué hay sembrado, cuándo se sembró o cuándo se hizo un trabajo, y lo de una sola persona (lo que le toca, qué hizo, si vino, sus vacaciones, a qué hora checó); la fecha de siembra es la de cuando se sembró y no la del primer día que se trabajó la tierra; cada producto de la bodega sale en un solo renglón, venga del Excel o del programa; la misma actividad lleva un solo nombre; el domingo no se pregunta por la gente y el lunes el inicio abre la tabla del sábado; lo que se manda con mala señal sube una sola vez y ya no dice que no hay ninguna cuenta ligada; y el Calendario dice en cada mes qué cultivo hay. Del 316 al 326 de los defectos. Batería 108 completa: 123 recorridos). Antes, `901f7e2`: 25 dic, 4:52 de la mañana; el asistente contesta lo que se le pregunta y no lo de todo el rancho: por un trabajo dicho con su verbo, por kilo, por hectárea, por unas fechas, cuándo se pagó, a quién se le debe y quién le debe a la bodega, el aguinaldo de cada quien y quién faltó en la semana; los avisos ya dicen «1 renglón» o «3 renglones» y no «renglón(es)»; Mis días le enseña al trabajador lo mismo que ve quien paga, con sus abonos, retenciones y bonos; la cuadrilla ve lo que registró su encargado; y el horómetro se revisa contra la última lectura, venga de donde venga. Del 303 al 315 de los defectos. Batería 106 completa: 123 recorridos (dos con nota: el de identidad entre teléfonos falló una vez y pasó al repetirlo solo —es un defecto que ya traía la versión anterior, la cola que se mandaba dos veces a la vez, y queda corregido para la siguiente—; el del mapa esperaba un aviso con su texto de antes: corregido el recorrido, 14 de 14 sobre este mismo código)). Antes, `94ba29e`: 25 dic, 3:10 de la mañana; «Pagar a todos» trae la transferencia de la semana pasada de cada quien aunque se haya pagado con la raya de Excel; con todos pagados la app ya no pide más, y ¿Alcanza? cuenta también lo de las cuadrillas, los préstamos autorizados, los bonos, los finiquitos, los socios y lo que se quedó sin pagar de una semana anterior; la hoja de Excel de una semana que ya está en la app no cuenta doble; el pase de lista, Jornadas, Personal, el riego y las aplicaciones saben de lo que trae la raya; Inventario enseña todos los movimientos del almacén; el asistente contesta por cultivo, parcela y actividad, y quién hizo tal cosa. Del 283 al 302 de los defectos. Batería 105 completa: 123 recorridos; dos fallaron por un caso cada uno (el inicio medía un punto de más, y un texto que el recorrido esperaba como antes): corregidos en `94ba29e`, la que se publicó, con la parte corta otra vez (12 recorridos)). Antes, `44f46d2`: 25 dic, 1:07 de la mañana; el reporte por parcela separa la bodega por cultivo; cada persona sale una vez y con el nombre de su ficha; lo pagado a destajo ya no cuenta como personas; el resultado por ciclo, su papel y el diseñador dicen lo general del rancho y suman lo mismo que Finanzas; en la bodega lo cobrado suma lo vendido y se dice hasta qué día llega su libro; el asistente contesta de la bodega, de quién vino, de qué se hizo cualquier día y de cuánto se le pagó a alguien; el Calendario ofrece los cultivos que trae la raya y ahí no estaban; ninguna lista se corta sin decirlo; las fechas y el dinero se dicen igual en toda la app. Del 260 al 282 de los defectos. Batería 104 completa: 123 recorridos (dos se repitieron con el recorrido corregido: uno esperaba la fecha escrita de otro modo y el otro leía la tarjeta del festivo, porque ya era 25 de diciembre)). Antes, `fd0c7ab`: 24 dic, 10:55 de la noche; el costo de la semana ya no trae de golpe lo que se genera cada día del mes; al asistente se le pregunta por parcela, por cultivo, por persona y por cualquier fecha, y contesta de eso y no de todo el rancho; «esta semana», «7 días» y «30 días» son los mismos días en todas las pantallas; en ¿Cómo vamos? se ve también la semana pasada; lo del rancho vendido en el punto de venta llega a su cultivo y a su ciclo. Del 247 al 259 de los defectos. Batería 103 completa: 123 recorridos; uno se repitió solo y pasó 46 de 46: su aparato no pintó a tiempo con la máquina cargada, no falló ninguna comprobación). Antes, `135a6d4`: 24 dic, 9:20 de la noche; el rancho dice una vez si recupera el IVA de sus facturas o si es parte del costo, y todas las cuentas le hacen caso; cada nota de crédito —un descuento, una devolución, un anticipo aplicado— le baja a su factura y a su deuda; la bandeja de papeles ya no deja por atender lo que no espera nada; lo que se hace después de las seis de la tarde ya no sale con la fecha del día siguiente. Del 241 al 246 de los defectos. Batería 102 completa: 122 recorridos; dos se repitieron solos y pasaron, y los dos están explicados: uno leía un aparato nuevo antes de que acabara de bajar, y el otro esperaba los nombres del festivo en un orden que no estaba fijo). Antes, `4146062`: 24 dic en la noche; las facturas de un jalón: se sube el ZIP del año, se dice una vez para qué fue lo de cada proveedor y entran todas, cada una en su fecha, las de crédito con su deuda y sus pagos; cancelar y corregir un movimiento se lleva a su otra mitad —la deuda, el embarque, el almacén, la caja chica—; un abono dice con qué se pagó; la semilla propia cuesta una sola vez; lo que se usó antes de saber su precio le cuesta a su ciclo; una tabla de más de mil renglones se baja completa. Del 216 al 240 de los defectos. Batería 100 completa: 122 recorridos, todos a la primera. Antes, `259b452`: 24 dic en la tarde; «Meter lo de Claude», sólo en la cuenta de Luis: pega lo que Claude le da, lo revisa, entra de un toque y se deshace; las deudas que se pagan con cosecha, con lo que ya se entregó; «¿Dónde trabajaron?» para las cuadrillas y para quien cobró sin sus días escritos; Naranjo 2 ya no se cobra en Naranjo 1; la semana que ya se pagó con la raya no se vuelve a pedir; la misma semana en la raya y en la bitácora cuenta una vez; lo que va en camino a la nube queda anotado y no se pierde al cerrar la app; eliminar un movimiento sí lo elimina y no toca otra cosecha; lo que falta cobrar dice lo mismo en todos lados; los envíos y los libros de la bodega se corrigen al volver a subirlos. Del 165 al 215 de los defectos. Batería 99 completa: 121 recorridos; dos pedían algo que cambió a propósito y uno leía antes de haber entrado: corregidos en la prueba y repetidos). Antes, `9318923`: 24 dic; la nómina, la caja de la raya, la báscula y la bodega cuentan igual en el flujo, en resultados, en los ciclos y en el inicio de cada perfil; el aguinaldo del año completo y el que trae la hoja; las vacaciones de la raya no cuentan dos veces; quién es cada persona de la raya; la bitácora enseña lo cancelado y lo corregido; a cada máquina, su costo por hora y decir que ya no la tienen. Batería 94 completa: 118 recorridos, dos corregidos en la prueba y repetidos; lo de maquinaria, con la parte corta. Antes, `f3c4db1`: 23 dic; el día festivo y el que nadie trabajó se pagan de un toque, el descanso entre cortes se dice una vez, el aguinaldo de todos en una hoja, el costo por hectárea ya no sale de menos y se le pueden poner sus hectáreas a una parcela que ya no se trabaja, salario mínimo 2027, la refacción va a la cuenta de su máquina desde Papeles, el inicio, Finanzas y hablada, y el inicio recuerda bajar la copia. Batería 93 completa: 120 comprobaciones, con un caso de `entrega` corregido en la prueba y repetido. Antes, `1c87584`: 23 dic; Maquinaria y vehículos como centros de costo; la hoja para firmar ya no trae a quien no trabaja aquí, y «quitar» sí saca de la tabla a quien se puso por error. Batería 91 completa: 114 pruebas de navegador. Antes, `aeffb25`: 23 dic; el horario de la tabla por cortes se escribe y vale desde un día, «Ayer» a la mano desde el inicio, la tabla y «+ Registrar», y el pagaré ya trae el lugar y a la orden de quién. Batería 89 completa: 113 pruebas de navegador; el pagaré, con la parte corta. Antes, `bc89390`: 22 dic; cuentas de la bodega y diseñador revisadas a fondo: 6 errores corregidos y un cobro ya se puede cancelar; Vite 8, cero avisos de seguridad; `App.jsx` partido de 5,400 a 1,600 renglones. Batería 88: las 113 pruebas de navegador, en dos partes porque la máquina se reinició a la mitad. Antes, `b1ce65c`: 22 dic; revisión a fondo de las cuentas de pagos, costos y almacén: 18 errores corregidos, cada uno con su prueba, y semanas inventadas al azar donde lo que se le debe a la gente es igual a lo que va al costo; la raya y la app se comparan por persona y día. Batería 86 completa. Antes, `2af93c1`: 22 dic; revisión completa: «De la raya al costo» ya no puede tronar al llegar las primeras rayas; todo aviso y pregunta va dentro de la app; la IA usa Sonnet 5.6 y lleva lugar para pensar y dice si salió cortada; librería de Excel corregida; revisor de código en la batería. Antes, `72d0e50`: 21 dic; el clima ya no se queda en el pronóstico del primer día; los envíos de una cosecha se suben de un Excel como salidas con peso ya neto; la bitácora de actividades para nómina del rancho ya se lee y llega al costo; sin internet la cuenta que ya estaba dentro sigue dentro y la puerta ya no dice contraseña incorrecta; lo pagado en el programa anterior entre un paso y otro ya no se debe y el reporte de la bodega dice no se sabe antes del corte; en la raya lo escrito manda sobre el cultivo; reportes en PDF con el formato de Agroselectos, diseñador de reportes con jornadas, insumos y quién; la raya leída con el contexto de la semana; Para decidir: costo por hectárea, rentabilidad, comparar ciclos y presupuesto, con ciclos completos, en proceso o incompletos y lo omitido estimado aparte)"
+   "detalle": "Versión `3831954` (25 dic, 3:15 pm; el asistente contesta de los días, de la persona, del producto y del cliente que se le preguntan; lo que se le cuenta queda en su día, con su cantidad y con cómo se pagó, y ya cuenta para el pago, el costo y la cosecha; lo que no se registra hablando lo dice y lleva a su pantalla; una factura es la misma por Importar documentos, Papeles o Mensajes; lo cosechado de una siembra es una sola cifra; y usar mi ubicación ya no inventa dónde está nadie. Del 352 al 396 de los defectos. Batería 112 completa: 123 recorridos; de los 226 ataques a la base falló uno por cómo estaba escrita la prueba (usaba el mismo identificador para tres mensajes): se corrigió en `3831954`, que no cambia la app, y se repitieron los 226). Antes, `0acf07c`: 25 dic, 11:05 am; antes de poner entradas y salidas se pregunta si todos se fueron al terminar lo pintado, y si no, se dice cómo repetir la tarde; cada gasto general sale con su nombre y lo general del rancho ya no se le carga a la bodega; Variedades dice qué cultivos de la raya faltan en el Calendario; el resumen semanal cuenta días y personas; lo que falla se dice en palabras; lo que se debe dice si se paga con cosecha; y el asistente ya no confunde el gas con el ganado, cuánto con cuántos ni el dinero de la bodega con los kilos. Del 335 al 351 de los defectos. Batería 111 completa: 123 recorridos). Antes, `47207be`: 25 dic, 9:50 am; antes de pagar se dice qué días no van en la cuenta y de quién, en el total, en la hoja que se firma y en «Pagar a todos»; «¿Siguen de vacaciones?» se contesta una vez por todos; con «Pagar a todos» abierto, el abono que se ponga abajo ya le llega; lo que contestan los botones de abajo de la tabla del día se ve; y el asistente contesta si alcanza, qué falta por registrar, quién anduvo en una parcela y el préstamo de cada quien. Del 331 al 334 de los defectos. Batería 110 completa: 123 recorridos). Antes, `c1e1b0f`: 25 dic, 8:27 am; en Pagos al personal, un abono a préstamo escrito y sin poner ya no baja el total ni sale en la hoja que se firma, y se pregunta antes de pagar; «Pagar a todos» dice lo que debe cada quien y en qué quedó, y pregunta en su renglón por quien se llama igual que en la raya de la semana pasada; el día festivo y «No se trabajó» preguntan aparte por quien no tiene nada en toda la semana; el asistente dice a quién le falta pagarle y cuánto se ocupa en efectivo y por transferencia; y de las vacaciones se dicen los días del año que ya cumplió cada quien. Del 327 al 330 de los defectos. Batería 109 completa: 123 recorridos). Antes, `d7ee388`: 25 dic, 7:21 de la mañana; al asistente se le pregunta un ciclo por su nombre, qué hay sembrado, cuándo se sembró o cuándo se hizo un trabajo, y lo de una sola persona (lo que le toca, qué hizo, si vino, sus vacaciones, a qué hora checó); la fecha de siembra es la de cuando se sembró y no la del primer día que se trabajó la tierra; cada producto de la bodega sale en un solo renglón, venga del Excel o del programa; la misma actividad lleva un solo nombre; el domingo no se pregunta por la gente y el lunes el inicio abre la tabla del sábado; lo que se manda con mala señal sube una sola vez y ya no dice que no hay ninguna cuenta ligada; y el Calendario dice en cada mes qué cultivo hay. Del 316 al 326 de los defectos. Batería 108 completa: 123 recorridos). Antes, `901f7e2`: 25 dic, 4:52 de la mañana; el asistente contesta lo que se le pregunta y no lo de todo el rancho: por un trabajo dicho con su verbo, por kilo, por hectárea, por unas fechas, cuándo se pagó, a quién se le debe y quién le debe a la bodega, el aguinaldo de cada quien y quién faltó en la semana; los avisos ya dicen «1 renglón» o «3 renglones» y no «renglón(es)»; Mis días le enseña al trabajador lo mismo que ve quien paga, con sus abonos, retenciones y bonos; la cuadrilla ve lo que registró su encargado; y el horómetro se revisa contra la última lectura, venga de donde venga. Del 303 al 315 de los defectos. Batería 106 completa: 123 recorridos (dos con nota: el de identidad entre teléfonos falló una vez y pasó al repetirlo solo —es un defecto que ya traía la versión anterior, la cola que se mandaba dos veces a la vez, y queda corregido para la siguiente—; el del mapa esperaba un aviso con su texto de antes: corregido el recorrido, 14 de 14 sobre este mismo código)). Antes, `94ba29e`: 25 dic, 3:10 de la mañana; «Pagar a todos» trae la transferencia de la semana pasada de cada quien aunque se haya pagado con la raya de Excel; con todos pagados la app ya no pide más, y ¿Alcanza? cuenta también lo de las cuadrillas, los préstamos autorizados, los bonos, los finiquitos, los socios y lo que se quedó sin pagar de una semana anterior; la hoja de Excel de una semana que ya está en la app no cuenta doble; el pase de lista, Jornadas, Personal, el riego y las aplicaciones saben de lo que trae la raya; Inventario enseña todos los movimientos del almacén; el asistente contesta por cultivo, parcela y actividad, y quién hizo tal cosa. Del 283 al 302 de los defectos. Batería 105 completa: 123 recorridos; dos fallaron por un caso cada uno (el inicio medía un punto de más, y un texto que el recorrido esperaba como antes): corregidos en `94ba29e`, la que se publicó, con la parte corta otra vez (12 recorridos)). Antes, `44f46d2`: 25 dic, 1:07 de la mañana; el reporte por parcela separa la bodega por cultivo; cada persona sale una vez y con el nombre de su ficha; lo pagado a destajo ya no cuenta como personas; el resultado por ciclo, su papel y el diseñador dicen lo general del rancho y suman lo mismo que Finanzas; en la bodega lo cobrado suma lo vendido y se dice hasta qué día llega su libro; el asistente contesta de la bodega, de quién vino, de qué se hizo cualquier día y de cuánto se le pagó a alguien; el Calendario ofrece los cultivos que trae la raya y ahí no estaban; ninguna lista se corta sin decirlo; las fechas y el dinero se dicen igual en toda la app. Del 260 al 282 de los defectos. Batería 104 completa: 123 recorridos (dos se repitieron con el recorrido corregido: uno esperaba la fecha escrita de otro modo y el otro leía la tarjeta del festivo, porque ya era 25 de diciembre)). Antes, `fd0c7ab`: 24 dic, 10:55 de la noche; el costo de la semana ya no trae de golpe lo que se genera cada día del mes; al asistente se le pregunta por parcela, por cultivo, por persona y por cualquier fecha, y contesta de eso y no de todo el rancho; «esta semana», «7 días» y «30 días» son los mismos días en todas las pantallas; en ¿Cómo vamos? se ve también la semana pasada; lo del rancho vendido en el punto de venta llega a su cultivo y a su ciclo. Del 247 al 259 de los defectos. Batería 103 completa: 123 recorridos; uno se repitió solo y pasó 46 de 46: su aparato no pintó a tiempo con la máquina cargada, no falló ninguna comprobación). Antes, `135a6d4`: 24 dic, 9:20 de la noche; el rancho dice una vez si recupera el IVA de sus facturas o si es parte del costo, y todas las cuentas le hacen caso; cada nota de crédito —un descuento, una devolución, un anticipo aplicado— le baja a su factura y a su deuda; la bandeja de papeles ya no deja por atender lo que no espera nada; lo que se hace después de las seis de la tarde ya no sale con la fecha del día siguiente. Del 241 al 246 de los defectos. Batería 102 completa: 122 recorridos; dos se repitieron solos y pasaron, y los dos están explicados: uno leía un aparato nuevo antes de que acabara de bajar, y el otro esperaba los nombres del festivo en un orden que no estaba fijo). Antes, `4146062`: 24 dic en la noche; las facturas de un jalón: se sube el ZIP del año, se dice una vez para qué fue lo de cada proveedor y entran todas, cada una en su fecha, las de crédito con su deuda y sus pagos; cancelar y corregir un movimiento se lleva a su otra mitad —la deuda, el embarque, el almacén, la caja chica—; un abono dice con qué se pagó; la semilla propia cuesta una sola vez; lo que se usó antes de saber su precio le cuesta a su ciclo; una tabla de más de mil renglones se baja completa. Del 216 al 240 de los defectos. Batería 100 completa: 122 recorridos, todos a la primera. Antes, `259b452`: 24 dic en la tarde; «Meter lo de Claude», sólo en la cuenta de Luis: pega lo que Claude le da, lo revisa, entra de un toque y se deshace; las deudas que se pagan con cosecha, con lo que ya se entregó; «¿Dónde trabajaron?» para las cuadrillas y para quien cobró sin sus días escritos; Naranjo 2 ya no se cobra en Naranjo 1; la semana que ya se pagó con la raya no se vuelve a pedir; la misma semana en la raya y en la bitácora cuenta una vez; lo que va en camino a la nube queda anotado y no se pierde al cerrar la app; eliminar un movimiento sí lo elimina y no toca otra cosecha; lo que falta cobrar dice lo mismo en todos lados; los envíos y los libros de la bodega se corrigen al volver a subirlos. Del 165 al 215 de los defectos. Batería 99 completa: 121 recorridos; dos pedían algo que cambió a propósito y uno leía antes de haber entrado: corregidos en la prueba y repetidos). Antes, `9318923`: 24 dic; la nómina, la caja de la raya, la báscula y la bodega cuentan igual en el flujo, en resultados, en los ciclos y en el inicio de cada perfil; el aguinaldo del año completo y el que trae la hoja; las vacaciones de la raya no cuentan dos veces; quién es cada persona de la raya; la bitácora enseña lo cancelado y lo corregido; a cada máquina, su costo por hora y decir que ya no la tienen. Batería 94 completa: 118 recorridos, dos corregidos en la prueba y repetidos; lo de maquinaria, con la parte corta. Antes, `f3c4db1`: 23 dic; el día festivo y el que nadie trabajó se pagan de un toque, el descanso entre cortes se dice una vez, el aguinaldo de todos en una hoja, el costo por hectárea ya no sale de menos y se le pueden poner sus hectáreas a una parcela que ya no se trabaja, salario mínimo 2027, la refacción va a la cuenta de su máquina desde Papeles, el inicio, Finanzas y hablada, y el inicio recuerda bajar la copia. Batería 93 completa: 120 comprobaciones, con un caso de `entrega` corregido en la prueba y repetido. Antes, `1c87584`: 23 dic; Maquinaria y vehículos como centros de costo; la hoja para firmar ya no trae a quien no trabaja aquí, y «quitar» sí saca de la tabla a quien se puso por error. Batería 91 completa: 114 pruebas de navegador. Antes, `aeffb25`: 23 dic; el horario de la tabla por cortes se escribe y vale desde un día, «Ayer» a la mano desde el inicio, la tabla y «+ Registrar», y el pagaré ya trae el lugar y a la orden de quién. Batería 89 completa: 113 pruebas de navegador; el pagaré, con la parte corta. Antes, `bc89390`: 22 dic; cuentas de la bodega y diseñador revisadas a fondo: 6 errores corregidos y un cobro ya se puede cancelar; Vite 8, cero avisos de seguridad; `App.jsx` partido de 5,400 a 1,600 renglones. Batería 88: las 113 pruebas de navegador, en dos partes porque la máquina se reinició a la mitad. Antes, `b1ce65c`: 22 dic; revisión a fondo de las cuentas de pagos, costos y almacén: 18 errores corregidos, cada uno con su prueba, y semanas inventadas al azar donde lo que se le debe a la gente es igual a lo que va al costo; la raya y la app se comparan por persona y día. Batería 86 completa. Antes, `2af93c1`: 22 dic; revisión completa: «De la raya al costo» ya no puede tronar al llegar las primeras rayas; todo aviso y pregunta va dentro de la app; la IA usa Sonnet 5.6 y lleva lugar para pensar y dice si salió cortada; librería de Excel corregida; revisor de código en la batería. Antes, `72d0e50`: 21 dic; el clima ya no se queda en el pronóstico del primer día; los envíos de una cosecha se suben de un Excel como salidas con peso ya neto; la bitácora de actividades para nómina del rancho ya se lee y llega al costo; sin internet la cuenta que ya estaba dentro sigue dentro y la puerta ya no dice contraseña incorrecta; lo pagado en el programa anterior entre un paso y otro ya no se debe y el reporte de la bodega dice no se sabe antes del corte; en la raya lo escrito manda sobre el cultivo; reportes en PDF con el formato de Agroselectos, diseñador de reportes con jornadas, insumos y quién; la raya leída con el contexto de la semana; Para decidir: costo por hectárea, rentabilidad, comparar ciclos y presupuesto, con ciclos completos, en proceso o incompletos y lo omitido estimado aparte)"
   },
   {
    "que": "Lo leído de cada conversación en la base (hoja 61)",
