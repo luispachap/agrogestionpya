@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (313: 313 corregidos, 11 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (314: 314 corregidos, 12 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -422,6 +422,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 311 | Mensajes | Tres respuestas del asistente eran de otra cosa: a «¿Qué se regó ayer?» daba el último riego de cada parcela; a «¿Cuánto le debemos a X?» sólo lo que X debe de su préstamo; y a «¿Cuánto se vendió de ajo en la bodega?» la venta de todo, sin decirlo | P3 | Corregido **sin publicar**: El riego contesta lo de esas fechas; a quien trabaja se le dice lo que le falta recibir de su semana, con la cuenta de Pagos al personal; y de un producto de la bodega se dice que la cuenta es de todos. |
 | 312 | Mensajes | El asistente sabía quién faltó un día, pero no «¿Quién faltó esta semana?», que es lo que se pregunta para pagar | P3 | Corregido **sin publicar**: Sale de la semana de cada quien, la de Pagos al personal: las faltas, de quién no hay nada y qué días, a quién le faltan sus entradas y salidas, vacaciones y permisos, y qué días nadie registró. |
 | 313 | Mensajes | El asistente se saltaba una parte de la pregunta sin decirlo: a «¿Cuánto gastó Fulano?» daba lo de todo el rancho; a «¿A cuánto se vendió el chile?», el total y no el precio; a «¿Qué debemos de fertilizante?», la última aplicación; a «¿Qué debemos hacer hoy?», las deudas; y no entendía «¿Qué hicieron en noviembre?» | P3 | Corregido **sin publicar**: Dice lo que no se sabe (quién hizo cada gasto; una parcela, un cultivo o la empresa no son alguien), da el precio por kilo de cada clase, busca la deuda por su concepto, no toma por deuda lo que toca hacer y entiende un mes por su nombre o unas fechas. |
+| 314 | Mensajes | Al asistente: «¿Cuándo se pagó la raya?» contestaba cuánto y no cuándo; «¿Cuándo pagamos la luz?», lo pagado a la gente; «¿Cuánto se pagó de renta?», que no había pagos «a nombre de renta»; «¿A cuánto nos sale el kilo de chile?», que ningún gasto dice «kilo»; y «¿Cuánto deja por hectárea?», sin la hectárea | P3 | Corregido **sin publicar**: Cuándo se contesta con la fecha de la última vez; el costo por kilo es el de Para decidir (costo del ciclo entre lo que ha salido por báscula) y por hectárea, con las hectáreas del ciclo o de la parcela; si no se sabe, lo dice. |
 
 ## Lo que no se pudo ejecutar y por qué
 

@@ -55,7 +55,7 @@ with sync_playwright() as p:
     caso("se reciben y leen las dos facturas: la de después del arranque como gasto, la de antes al histórico", len(rec) == 2 and est["factura nueva.xml"]["n"] == {"egresos": 1} and est["factura vieja.xml"]["n"] == {"historico": 1}, est)
     caso("mientras nadie confirma, no hay ningún gasto", len(egresos(A)) == 0)
     A.get_by_label("Escoger archivos para importar").set_input_files([f_nueva]); A.wait_for_timeout(1500)
-    caso("el mismo archivo no se recibe dos veces", len(de(A, "doc_recibido")) == 2 and "ya se habían recibido antes" in A.locator("body").inner_text())
+    caso("el mismo archivo no se recibe dos veces", len(de(A, "doc_recibido")) == 2 and "1 archivo ya se había recibido antes: no se recibió otra vez" in A.locator("body").inner_text())
     A.get_by_label("Abrir factura nueva.xml").click(); A.wait_for_timeout(400); foto(A, "01-propuesta")
     A.get_by_role("button", name="Incorporar lo marcado").click(); A.wait_for_timeout(600)
     eg = egresos(A)

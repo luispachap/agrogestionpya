@@ -87,7 +87,7 @@ with sync_playwright() as p:
     m = pg.locator(".modal-sheet").inner_text()
     caso("se dice cuánto se pagó, que es sólo el efectivo y que no es un pago de hoy", "Lo PAGADO en las 2 semanas: 6 pagos por $6,400" in m and "lo dispersado por transferencia no viene aquí" in m and "no es un pago de hoy" in m, plano(m)[:900])
     caso("la semana cuya suma escrita no da se dice, sin corregir ninguna", "las personas suman $3,700 y la hoja dice $2,900" in m, plano(m)[:1500])
-    caso("la caja y los préstamos entran tal cual, y «DE RAYAS» no se cuenta otra vez", "movimientos de la caja" in m and "«DE RAYAS» es la suma de la raya" in m and "renglones de préstamos" in m)
+    caso("la caja y los préstamos entran tal cual, y «DE RAYAS» no se cuenta otra vez", ("movimientos de la caja" in m or "1 movimiento de la caja" in m) and "«DE RAYAS» es la suma de la raya" in m and ("renglones de préstamos" in m or "1 renglón de préstamos" in m), plano(m)[:2500])
     pg.get_by_role("button", name="Agregar una nota sobre este documento").click(); pg.get_by_label("Nota sobre este documento").fill("El pago que viene aquí es sólo el efectivo; la dispersión va aparte.")
     pg.get_by_role("button", name="Guardar la nota").click(); pg.wait_for_timeout(500)
     caso("al documento se le puede dejar una nota, con quién y cuándo, sin cambiar lo leído", "Nota: El pago que viene aquí es sólo el efectivo" in pg.locator(".modal-sheet").inner_text() and len(de(pg, "doc_nota")) == 1)

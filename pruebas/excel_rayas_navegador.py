@@ -72,7 +72,7 @@ with sync_playwright() as p:
     m = pg.locator(".modal-sheet").inner_text()
     caso("los catálogos del Excel entran como referencia histórica, con su periodo y vigencia por confirmar", "REFERENCIA histórica" in m and "del 30 sep al 13 oct 2024" in m and "vigencia por confirmar" in m, plano(m)[:600])
     caso("se dice que los trabajadores y los sueldos de esa hoja no se leen", "Los trabajadores y los sueldos de esa hoja NO se leen" in m and "3219" not in m and "4579" not in m and "PERSONA INVENTADA UNO" not in m)
-    caso("las semanas entran como rayas, sin pagos ni actividades, y el cultivo con #N/A se dice", "NO se crean pagos ni actividades" in m and "no traen cultivo (en el Excel venía vacío o con error #N/A" in m, plano(m)[:900])
+    caso("las semanas entran como rayas, sin pagos ni actividades, y el cultivo con #N/A se dice", "NO se crean pagos ni actividades" in m and "1 día no trae cultivo (en el Excel venía vacío o con error #N/A" in m, plano(m)[:900])
     caso("la clave A07 se pregunta, y el Excel se ofrece como pista con su procedencia", pg.get_by_label("Qué significa A07").count() == 1 and "esta clave era una actividad: «Desgranar»" in m and "Lista de Rayas inventada.xlsx (del 30 sep al 13 oct 2024)" in m and "Vigencia por confirmar" in m, plano(m)[600:1700])
     caso("importar el Excel no define ninguna clave por sí solo", len(de(pg, "clave_aprendida")) == 0)
     pg.get_by_label("Usar Desgranar").first.click(); pg.wait_for_timeout(200)

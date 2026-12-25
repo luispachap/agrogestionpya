@@ -3663,6 +3663,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Dice lo que no se sabe (quién hizo cada gasto; una parcela, un cultivo o la empresa no son alguien), da el precio por kilo de cada clase, busca la deuda por su concepto, no toma por deuda lo que toca hacer y entiende un mes por su nombre o unas fechas."
+  },
+  {
+   "n": 314,
+   "modulo": "Mensajes",
+   "que": "Al asistente: «¿Cuándo se pagó la raya?» contestaba cuánto y no cuándo; «¿Cuándo pagamos la luz?», lo pagado a la gente; «¿Cuánto se pagó de renta?», que no había pagos «a nombre de renta»; «¿A cuánto nos sale el kilo de chile?», que ningún gasto dice «kilo»; y «¿Cuánto deja por hectárea?», sin la hectárea",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cuándo se contesta con la fecha de la última vez; el costo por kilo es el de Para decidir (costo del ciclo entre lo que ha salido por báscula) y por hectárea, con las hectáreas del ciclo o de la parcela; si no se sabe, lo dice."
   }
  ],
  "no_se_pudo": [

@@ -129,7 +129,7 @@ with sync_playwright() as p:
     A.get_by_label("Escoger archivos para importar").set_input_files(str(d / "portal.zip"))
     A.wait_for_function("() => !document.body.innerText.includes('Leyendo ')", timeout=60000); A.wait_for_timeout(800)
     rec = de(A, "doc_recibido"); nuevo = [e for e in rec if e["datos"]["nombre"] == f"{U3}.xml"]
-    caso("un ZIP subido a mano se abre: entra la factura nueva (con su carpeta) y la repetida no", len(rec) == 3 and len(nuevo) == 1 and nuevo[0]["datos"].get("ruta") == "portal.zip/otra" and "ya se habían recibido antes" in A.locator("body").inner_text(), [(e["datos"]["nombre"], e["datos"].get("ruta")) for e in rec])
+    caso("un ZIP subido a mano se abre: entra la factura nueva (con su carpeta) y la repetida no", len(rec) == 3 and len(nuevo) == 1 and nuevo[0]["datos"].get("ruta") == "portal.zip/otra" and "ya se había recibido antes" in A.locator("body").inner_text(), [(e["datos"]["nombre"], e["datos"].get("ruta")) for e in rec])
     # El cruce del mes contra lo capturado.
     A.locator(".tab-pill", has_text="Cruce con lo capturado").click(); A.wait_for_timeout(500)
     tx = plano(A.locator("body").inner_text()); foto(A, "04-cruce")
