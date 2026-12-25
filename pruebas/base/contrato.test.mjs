@@ -248,7 +248,8 @@ test("la_indicacion_de_fertirriego_que_confirma_cada_perfil_en_el_chat_la_acepta
     const quien = CUENTA_DE[rol];
     const de = { id: `00000000-0000-0000-0000-00000000000${{ luis: 1, encargado: 3, agronomo: 4 }[quien]}`, nombre: `Prueba ${quien}`, rol };
     const mensaje = { id: idComoLosReales("msj"), canal: "chat", de, cuando: "2026-11-24T18:00:00.000Z", texto: "" };
-    const propuesta = { id: "p-fert", tipo: "fertirriego", deQue: "foto", confiable: true, falta: [], resumen: "Fertirriego de prueba",
+    const propuesta = { id: `${mensaje.id}:papel`, tipo: "fertirriego",   // como lo arma la app: de ahí sale el identificador de la indicación
+      deQue: "foto", confiable: true, falta: [], resumen: "Fertirriego de prueba",
       indicacion: { parcelaId: "p1", parcelaNombre: "San Felipe 4", cultivo: "Ajo", superficie: 2, productos: [{ nombre: "PRODUCTO DE PRUEBA", dosis: "1 L/ha" }], resumen: "Fertirriego de prueba", deQuien: "Prueba agronomo" } };
     const r = confirmarDelChat({ mensaje, propuesta, quien: de, hoy: "2026-11-24", cuando: "2026-11-24T18:00:00.000Z" });
     if (!r.ok) { fallas.push(`fertirriego · ${rol}: el chat no lo deja (${r.dice})`); continue; }
