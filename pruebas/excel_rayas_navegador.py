@@ -70,10 +70,10 @@ with sync_playwright() as p:
     pg.wait_for_function("() => !document.body.innerText.includes('Leyendo ')", timeout=90000); pg.wait_for_timeout(800)
     pg.get_by_label("Abrir Lista de Rayas inventada.xlsx").click(); pg.wait_for_timeout(600)
     m = pg.locator(".modal-sheet").inner_text()
-    caso("los catálogos del Excel entran como referencia histórica, con su periodo y vigencia por confirmar", "REFERENCIA histórica" in m and "2024-09-30 a 2024-10-13" in m and "vigencia por confirmar" in m, plano(m)[:600])
+    caso("los catálogos del Excel entran como referencia histórica, con su periodo y vigencia por confirmar", "REFERENCIA histórica" in m and "del 30 sep al 13 oct 2024" in m and "vigencia por confirmar" in m, plano(m)[:600])
     caso("se dice que los trabajadores y los sueldos de esa hoja no se leen", "Los trabajadores y los sueldos de esa hoja NO se leen" in m and "3219" not in m and "4579" not in m and "PERSONA INVENTADA UNO" not in m)
     caso("las semanas entran como rayas, sin pagos ni actividades, y el cultivo con #N/A se dice", "NO se crean pagos ni actividades" in m and "no traen cultivo (en el Excel venía vacío o con error #N/A" in m, plano(m)[:900])
-    caso("la clave A07 se pregunta, y el Excel se ofrece como pista con su procedencia", pg.get_by_label("Qué significa A07").count() == 1 and "esta clave era una actividad: «Desgranar»" in m and "Lista de Rayas inventada.xlsx (2024-09-30 a 2024-10-13)" in m and "Vigencia por confirmar" in m, plano(m)[600:1700])
+    caso("la clave A07 se pregunta, y el Excel se ofrece como pista con su procedencia", pg.get_by_label("Qué significa A07").count() == 1 and "esta clave era una actividad: «Desgranar»" in m and "Lista de Rayas inventada.xlsx (del 30 sep al 13 oct 2024)" in m and "Vigencia por confirmar" in m, plano(m)[600:1700])
     caso("importar el Excel no define ninguna clave por sí solo", len(de(pg, "clave_aprendida")) == 0)
     pg.get_by_label("Usar Desgranar").first.click(); pg.wait_for_timeout(200)
     caso("«Usar» sólo llena la respuesta: falta que la persona la guarde", pg.get_by_label("Qué significa A07").input_value() == "Desgranar" and len(de(pg, "clave_aprendida")) == 0)
@@ -102,7 +102,7 @@ with sync_playwright() as p:
     # vigencia: «en esas fechas sí», sin decir qué significa hoy
     pg.get_by_label("Confirmar A16 como Regar sólo en esas fechas").click(); pg.wait_for_timeout(400)
     ev = de(pg, "clave_aprendida"); t = pg.locator("body").inner_text()
-    caso("una referencia se puede confirmar sólo para sus fechas: hoy la clave sigue sin confirmar", ev[-1]["datos"]["clave"] == "A16" and ev[-1]["datos"].get("desde") == "2024-09-30" and ev[-1]["datos"].get("hasta") == "2024-10-13" and "A16 · hoy: sin confirmar" in t and "Del 2024-09-30 al 2024-10-13: «Regar»" in t, ev[-1]["datos"])
+    caso("una referencia se puede confirmar sólo para sus fechas: hoy la clave sigue sin confirmar", ev[-1]["datos"]["clave"] == "A16" and ev[-1]["datos"].get("desde") == "2024-09-30" and ev[-1]["datos"].get("hasta") == "2024-10-13" and "A16 · hoy: sin confirmar" in t and "Del 30 sep al 13 oct 2024: «Regar»" in t, ev[-1]["datos"])
     # la parcela de cada ubicación: pendiente hasta que alguien lo dice
     caso("cada ubicación está «por decir» su parcela, y R51 no se pregunta aparte de RA51", "¿Qué parcela de hoy es cada ubicación?" in t and pg.get_by_label("Parcela de RA51").count() == 1 and pg.get_by_label("Parcela de R51").count() == 0 and pg.get_by_label("Parcela de SF4").input_value() == "", plano(t)[:300])
     pg.get_by_label("Parcela de SF4").select_option("varias"); pg.wait_for_timeout(300)
@@ -115,14 +115,14 @@ with sync_playwright() as p:
     tab(pg, "Bandeja"); pg.get_by_label("Escoger archivos para importar").set_input_files([str(d / "libreta lunes.csv")])
     pg.wait_for_function("() => !document.body.innerText.includes('Leyendo ')", timeout=60000); pg.wait_for_timeout(800)
     pg.get_by_label("Abrir libreta lunes.csv").click(); pg.wait_for_timeout(600); m = pg.locator(".modal-sheet").inner_text()
-    caso("un día que ya llegó por otro papel se avisa antes de incorporar", "1 día(s) de este documento ya están en el histórico por otra fuente (2024-09-30; de Lista de Rayas inventada.xlsx)" in m and "el día cuenta una sola vez" in m, plano(m)[:700])
+    caso("un día que ya llegó por otro papel se avisa antes de incorporar", "1 día(s) de este documento ya están en el histórico por otra fuente (30 sep 2024; de Lista de Rayas inventada.xlsx)" in m and "el día cuenta una sola vez" in m, plano(m)[:700])
     if pg.get_by_role("button", name="Marcar todos").count(): pg.get_by_role("button", name="Marcar todos").click()
     pg.get_by_role("button", name="Incorporar lo marcado").click(); pg.wait_for_timeout(1200)
     if pg.locator(".modal-sheet").count(): pg.locator(".modal-sheet").get_by_label("Cerrar documento").click(); pg.wait_for_timeout(300)
     nuevas = [x for x in de(pg, "historico_lote")[-1]["datos"]["renglones"] if x["clase"] == "raya"]
     caso("cada renglón guarda lo que se entendió al incorporarlo y de qué otro papel ya había ese día", len(nuevas) == 2 and nuevas[0]["leido"]["actividad"] == {"clave": "A07", "significado": "Desgranar"} and nuevas[0]["otraFuente"] == ["Lista de Rayas inventada.xlsx"] and nuevas[1]["leido"]["actividad"]["significado"] == "Regar" and nuevas[1]["leido"]["cultivo"] is None, nuevas[:2])
     tab(pg, "Histórico"); t = pg.locator("body").inner_text()
-    caso("el histórico enseña el día con dos papeles y los compara sin juntarlos", "Días que llegaron por más de un papel (1)" in t and "lunes 2024-09-30" in t and "1/1 (un papel no dice cuál)" in t and "RA51 1/1" in t and "EL51" not in t.split("Histórico importado")[0] and "Personas que podrían ser la misma: 1 (por confirmar)" in t, plano(t)[:900])
+    caso("el histórico enseña el día con dos papeles y los compara sin juntarlos", "Días que llegaron por más de un papel (1)" in t and "lunes 30 sep 2024" in t and "1/1 (un papel no dice cuál)" in t and "RA51 1/1" in t and "EL51" not in t.split("Histórico importado")[0] and "Personas que podrían ser la misma: 1 (por confirmar)" in t, plano(t)[:900])
     caso("importar la libreta no creó gastos, pagos ni personas", pg.evaluate("() => window.__agroDatos.egresos.length + (window.__agroDatos.eventos || []).filter(e => /^pago_|^asignacion|^cuadrilla_dia|^recibo/.test(e.tipo)).length") == 0)
     tab(pg, "Claves de las rayas")
     # volver a subir el mismo archivo no duplica

@@ -1,6 +1,6 @@
 // La pantalla «AdminInventario» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { unico } from "../calculos.js";
+import { unico, fechaDicha } from "../calculos.js";
 import { useState } from "react";
 import { gastosDeLaMismaCompra, ligarEntradaAGasto } from "../resultado.js";
 import { esRegreso, costoAFinanzas, revisarArticulo } from "../almacen.js";
@@ -210,7 +210,7 @@ function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
                 <div className="li-sub">
                   {e.esConteo ? "Conteo" : (Number(e.cantidad) || 0) < 0 ? "Salida" : "Entrada"}
                   {" · "}{fmtN(e.cantidad)} {inv?.unidad || e.unidad || ""}
-                  {e.proveedor ? ` · ${e.proveedor}` : ""} · {e.fecha}
+                  {e.proveedor ? ` · ${e.proveedor}` : ""} · {fechaDicha(e.fecha)}
                 </div>
               </div>
               <div className="li-right">
@@ -221,10 +221,10 @@ function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
                   </div>
                 )}
               </div>
-              {suGasto && <div className="text-xs text-muted" style={{ flexBasis: "100%", marginTop: 4 }}>Es la misma compra que el gasto «{suGasto.concepto}» del {suGasto.fecha}: el dinero se cuenta una vez{e.ligadoPor?.nombre ? ` (lo dijo ${e.ligadoPor.nombre})` : ""}.</div>}
+              {suGasto && <div className="text-xs text-muted" style={{ flexBasis: "100%", marginTop: 4 }}>Es la misma compra que el gasto «{suGasto.concepto}» del {fechaDicha(suGasto.fecha)}: el dinero se cuenta una vez{e.ligadoPor?.nombre ? ` (lo dijo ${e.ligadoPor.nombre})` : ""}.</div>}
               {mismas.length > 0 && <div style={{ flexBasis: "100%", marginTop: 6 }}>
                 <div className="text-xs" style={{ color: "var(--gold)" }}>Parece la misma compra que {mismas.length === 1 ? "un gasto ya capturado" : "alguno de estos gastos"}. Si lo es, dilo: así el dinero no sale dos veces en el flujo. Si son dos compras distintas, no hagas nada.</div>
-                {mismas.map(g => <div key={g.id} className="flex-b" style={{ marginTop: 4, gap: 8 }}><span className="text-xs">{g.concepto} · {g.fecha} · {fmt(g.monto)}{g.cajachicaId ? " · de caja chica" : ""}</span><button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Es la misma compra que ${g.concepto}`} onClick={() => esLaMisma(g)}>Es la misma compra</button></div>)}
+                {mismas.map(g => <div key={g.id} className="flex-b" style={{ marginTop: 4, gap: 8 }}><span className="text-xs">{g.concepto} · {fechaDicha(g.fecha)} · {fmt(g.monto)}{g.cajachicaId ? " · de caja chica" : ""}</span><button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Es la misma compra que ${g.concepto}`} onClick={() => esLaMisma(g)}>Es la misma compra</button></div>)}
               </div>}
             </div>
           );
@@ -235,7 +235,7 @@ function AdminInventario({ data, add, upd, del, setInv, session = {} }) {
           return (
             <div key={`${a.id}-${idx}`} className="list-item">
               <div className="li-icon" style={{ background: "rgba(224,82,82,.1)" }}><Ic e={inv?.emoji || i.emoji || "📦"} /></div>
-              <div className="li-body"><div className="li-title">{inv?.nombre || i.nombre || "—"}</div><div className="li-sub">{p?.nombre} · {a.tipo} · {a.fecha}</div></div>
+              <div className="li-body"><div className="li-title">{inv?.nombre || i.nombre || "—"}</div><div className="li-sub">{p?.nombre} · {a.tipo} · {fechaDicha(a.fecha)}</div></div>
               <div className="li-right"><div className="li-val text-red">-{fmtN(i.cantidad)} {inv?.unidad || i.unidad}</div></div>
             </div>
           );

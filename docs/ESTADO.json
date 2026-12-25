@@ -3177,6 +3177,33 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Salen en el orden de la lista"
+  },
+  {
+   "n": 260,
+   "modulo": "Toda la app",
+   "que": "La misma fecha se decía de dos maneras: en unas pantallas «24 dic 2026» y en otras como se guarda, «2026-12-24» (la semana de Pagos al personal, Finanzas, recibos, vales, préstamos y los avisos: 270 lugares)",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola manera en toda la app; en un pagaré y una remisión va completa. Hay regla que lo vigila y el recorrido lo revisa ya pintado."
+  },
+  {
+   "n": 261,
+   "modulo": "Toda la app",
+   "que": "Los avisos y las explicaciones decían el dinero sin su signo («De ese bono quedan 300», «Son 1250 lo que debe») y los meses como se guardan («2026-11»)",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Llevan su signo y sus centavos cuando los hay, y el mes en palabras."
+  },
+  {
+   "n": 262,
+   "modulo": "Punto de venta",
+   "que": "Al pasar un respaldo del programa anterior de la bodega, una venta de después de las 6 de la tarde quedaba en el día siguiente, y la del último día del mes, en el mes siguiente",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Toma el día del rancho. En el respaldo que se pasó no había ninguna venta de noche: nada de lo ya registrado cambia."
   }
  ],
  "no_se_pudo": [

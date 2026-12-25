@@ -1,7 +1,7 @@
 // La pantalla «GestionAplicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha } from "../calculos.js";
 import { useState, useEffect } from "react";
 import { revisarAntesDeAplicar, DIAS_MISMO_INGREDIENTE, climaDelDia, climaEnPalabras, loDichoDeAplicacion } from "../antesDeAplicar.js";
 import { leerPronosticoGuardado, traerPronostico, describirEdad } from "../clima.js";
@@ -176,7 +176,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
           <div className="card">
             <div className="flex-b mb-2">
               <div className="font-bold font-syne" style={{ fontSize: 16 }}>{a.tipo}</div>
-              <span className="badge badge-green">{a.fecha}</span>
+              <span className="badge badge-green">{fechaDicha(a.fecha)}</span>
             </div>
             <div className="confirm-row"><span className="cr-label">Parcela</span><span className="cr-val">{p?.nombre || "—"}</span></div>
             <div className="confirm-row"><span className="cr-label">Cultivo</span><span className="cr-val">{a.cultivo || "—"}</span></div>
@@ -226,7 +226,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
             conInsumo.forEach(pr => {
               // El costo con que salió; de una aplicación de antes con un solo producto, el del gasto que cargó. Si no se sabe, entra sin precio (por valuar), no al de hoy.
               const cu = pr.costoUnit ?? (conInsumo.length === 1 && eg[0] ? (Number(eg[0].monto) || 0) / pr.total : null);
-              setInv(pr.insumoId, pr.total, { concepto: `Regresa: se canceló la aplicación del ${a.fecha}`, regreso: true, ...(cu > 0 ? { costoUnit: cu } : {}), fecha: today() });
+              setInv(pr.insumoId, pr.total, { concepto: `Regresa: se canceló la aplicación del ${fechaDicha(a.fecha)}`, regreso: true, ...(cu > 0 ? { costoUnit: cu } : {}), fecha: today() });
             });
             setDetalle(null);
           }}><Ic e="⚠️" /> Cancelar aplicación</button>}
@@ -367,7 +367,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
               return <div className="card" aria-label="Antes de aplicar" style={{ padding: 12, marginTop: 12, border: `1px solid ${color}` }}>
                 <div className="card-title">Antes de aplicar</div>
                 {rv.clima && <div className="text-sm" style={{ marginBottom: 6 }}><b>Clima:</b> {rv.clima.porque}{pron?.guardadoEn ? <span className="text-xs text-muted"> ({describirEdad({ guardadoEn: pron.guardadoEn }).dice})</span> : null}</div>}
-                {rv.ingrediente.map(x => <div key={x.ingrediente} className="text-sm" style={{ marginBottom: 6 }}><b>Mismo ingrediente:</b> {x.ingrediente} ya se aplicó en esta parcela hace {x.diasAtras} día(s) ({x.fechaAnterior}, {x.productoAnterior || x.tipoAnterior}). Repetir el mismo modo de acción seguido ayuda a que la plaga se haga resistente; revisa si es lo que se quiere.</div>)}
+                {rv.ingrediente.map(x => <div key={x.ingrediente} className="text-sm" style={{ marginBottom: 6 }}><b>Mismo ingrediente:</b> {x.ingrediente} ya se aplicó en esta parcela hace {x.diasAtras} día(s) ({fechaDicha(x.fechaAnterior)}, {x.productoAnterior || x.tipoAnterior}). Repetir el mismo modo de acción seguido ayuda a que la plaga se haga resistente; revisa si es lo que se quiere.</div>)}
                 {rv.dosis.map(d => <div key={d.producto} className="text-sm" style={{ marginBottom: 6 }}><b>Dosis:</b> {d.comparable ? `${d.producto} va a ${d.dosis} ${d.unidad}, ${d.veces} veces la recomendada (${d.recomendada} ${d.unidadRec}).` : `${d.producto} va en ${d.unidad} y la recomendada está en ${d.unidadRec}: no se pueden comparar.`}</div>)}
                 {rv.sinIngrediente.length > 0 && <div className="text-xs text-muted">Sin ingrediente activo anotado: {rv.sinIngrediente.join(", ")}. De esos no se puede revisar si se repite.</div>}
                 <div className="text-xs text-muted" style={{ marginTop: 4 }}>Sólo avisa: la aplicación se guarda igual. El mismo ingrediente se busca en los últimos {DIAS_MISMO_INGREDIENTE} días (provisional, lo dice Fito).</div>
@@ -424,7 +424,7 @@ function GestionAplicaciones({ data, add, upd, del, setInv, session, onClose, di
             <div key={a.id} className="card ap-fila" style={{ cursor: "pointer" }} onClick={() => setDetalle(a.id)}>
               <div className="flex-b mb-2">
                 <div className="font-bold">{a.tipo}</div>
-                <span className="text-xs text-muted">{a.fecha}</span>
+                <span className="text-xs text-muted">{fechaDicha(a.fecha)}</span>
               </div>
               <div className="text-sm text-muted">{[`${p?.emoji || ""} ${p?.nombre || "—"}`.trim(), a.cultivo, Number(a.superficie) > 0 ? `${a.superficie} ha` : "sin hectáreas (no descontó producto)"].filter(Boolean).join(" · ")}</div>
               {a.clima && <div className="text-xs text-muted" aria-label="Clima de ese día">Ese día: {climaEnPalabras(a.clima)} <span>(pronóstico)</span></div>}

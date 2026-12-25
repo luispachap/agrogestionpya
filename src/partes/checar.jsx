@@ -2,7 +2,7 @@
 import { pedirTexto, preguntar } from "../avisar.js";
 import { useState, useEffect, useRef } from "react";
 import { ajusteVigente } from "../cuadrillas.js";
-import { fmt, fechaLocal } from "../calculos";
+import { fmt, fechaLocal, fechaDicha } from "../calculos";
 import { ranchosEnUso, esLaNave } from "../facilidad.js";
 import { nombreDeModalidad, today, quienesChecan, horaCorta, quienDe, tocaAlChecar, LectorQR, TocaHoy, LOGO_AGRO, nombreDeCategoria, DibujoQR } from "../piezas.jsx";
 import { Ic } from "../icons.jsx";
@@ -37,7 +37,7 @@ export function AprobacionExternos({ data, upd, onBack, session }) {
               : <span style={{ fontSize: 12, background: "rgba(220,50,50,.12)", color: "var(--red)", borderRadius: 6, padding: "2px 8px" }}><Ic e="❌" /> Rechazado</span>
           )}
         </div>
-        <div className="text-sm text-muted">{ext?.nombre || a.registradoPor?.nombre || "Externo"} · {p?.nombre || "Parcela"} · {a.fecha}</div>
+        <div className="text-sm text-muted">{ext?.nombre || a.registradoPor?.nombre || "Externo"} · {p?.nombre || "Parcela"} · {fechaDicha(a.fecha)}</div>
         <div className="text-sm" style={{ marginTop: 4 }}>
           Pago: <b>{nombreDeModalidad(a.modalidadPago)}</b> · MO: <b>${(a.costoMO || 0).toLocaleString("es-MX")}</b> · Total: <b>${(a.costoTotal || 0).toLocaleString("es-MX")}</b>
         </div>
@@ -223,7 +223,7 @@ export function Credenciales({ data, upd, session, onClose }) {
                 <label style={{ flex: 1, display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                   <input type="checkbox" disabled={!t.credencial?.codigo} checked={!!sel[t.id]} onChange={e => setSel(x => ({ ...x, [t.id]: e.target.checked }))} />
                   <span className="mn-tx"><span className="mn-n">{t.nombre}</span>
-                    <span className="mn-s">{t.credencial?.codigo ? `Emitida el ${fechaLocal(new Date(t.credencial.emitida))}${(t.credencialesAnteriores || []).length ? ` · van ${(t.credencialesAnteriores || []).length + 1}` : ""}` : String(t.pin ?? "").trim() ? "Sin credencial: checa con PIN" : "Sin credencial ni PIN: todavía no puede checar"}</span></span>
+                    <span className="mn-s">{t.credencial?.codigo ? `Emitida el ${fechaDicha(t.credencial.emitida)}${(t.credencialesAnteriores || []).length ? ` · van ${(t.credencialesAnteriores || []).length + 1}` : ""}` : String(t.pin ?? "").trim() ? "Sin credencial: checa con PIN" : "Sin credencial ni PIN: todavía no puede checar"}</span></span>
                 </label>
                 {puedeEmitir && <button className="btn btn-outline btn-sm" onClick={() => (t.credencial?.codigo ? otra(t) : emitir(t))}>{t.credencial?.codigo ? "Emitir otra" : "Emitir"}</button>}
               </div>

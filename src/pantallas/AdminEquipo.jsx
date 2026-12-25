@@ -2,7 +2,7 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { dejarDeUsar, volverAUsar } from "../facilidad.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha } from "../calculos.js";
 import { useState, useMemo } from "react";
 import { revisarAlta } from "../acceso.js";
 import { trabajoPorPersona, nombresSinDueno } from "../porPersona.js";
@@ -123,7 +123,7 @@ function AdminEquipo({ data, add, upd, del, onBack, onNav, session = { role: "ad
             <div className="text-xs text-muted" style={{ marginBottom: 6 }}>No salen en las listas ni entran con su PIN. Lo que trabajaron y lo que deben sigue contando.</div>
             {data.trabajadores.filter(t => t.activo === false).map(t => (
               <div key={t.id} className="list-item">
-                <div className="li-body"><div className="li-title">{t.nombre}</div><div className="li-sub">{t.fuera?.desde ? `Desde el ${t.fuera.desde}` : ""}{t.fuera?.motivo ? ` · ${t.fuera.motivo}` : ""}{t.fuera?.por ? ` · lo dijo ${t.fuera.por}` : ""}</div></div>
+                <div className="li-body"><div className="li-title">{t.nombre}</div><div className="li-sub">{t.fuera?.desde ? `Desde el ${fechaDicha(t.fuera.desde)}` : ""}{t.fuera?.motivo ? ` · ${t.fuera.motivo}` : ""}{t.fuera?.por ? ` · lo dijo ${t.fuera.por}` : ""}</div></div>
                 <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`${t.nombre} volvió a trabajar aquí`} onClick={() => { const r = volverAUsar(t, { quien: session, hoy: today() }); if (r.ok) upd("trabajadores", r.registro); }}>Volvió</button>
               </div>
             ))}
@@ -172,8 +172,8 @@ function AdminEquipo({ data, add, upd, del, onBack, onNav, session = { role: "ad
                 <div className="li-body">
                   <div className="li-title">{e.nombre}</div>
                   <div className="li-sub">Encargado / Capataz · PIN {e.pin}</div>
-                  <div className="li-sub">Asistencia: {calendarioActivo(e, today()) ? `por calendario desde el ${calendarioActivo(e, today()).desde}` : "por lo que registre o cheque"} · {session.role === "admin" && <button className="acc-link" onClick={() => { setCal({ id: e.id, fecha: today() }); setCalDice(""); }}>{calendarioActivo(e, today()) ? "Quitar calendario" : "Pagar por calendario"}</button>}</div>
-                  {calendarioActivo(e, today())?.activo && <div className="li-sub">Lo activó {calendarioActivo(e, today()).activo.por} el {calendarioActivo(e, today()).activo.el}</div>}
+                  <div className="li-sub">Asistencia: {calendarioActivo(e, today()) ? `por calendario desde el ${fechaDicha(calendarioActivo(e, today()).desde)}` : "por lo que registre o cheque"} · {session.role === "admin" && <button className="acc-link" onClick={() => { setCal({ id: e.id, fecha: today() }); setCalDice(""); }}>{calendarioActivo(e, today()) ? "Quitar calendario" : "Pagar por calendario"}</button>}</div>
+                  {calendarioActivo(e, today())?.activo && <div className="li-sub">Lo activó {calendarioActivo(e, today()).activo.por} el {fechaDicha(calendarioActivo(e, today()).activo.el)}</div>}
                   {cal?.id === e.id && <div style={{ marginTop: 6 }}>
                     <label className="form-label" htmlFor={`cal-${e.id}`}>{calendarioActivo(e, today()) ? "Último día que se le paga por calendario" : "Desde qué día se le paga por calendario"}</label>
                     <div style={{ display: "flex", gap: 8 }}><input id={`cal-${e.id}`} type="date" className="inp" value={cal.fecha} onChange={x => setCal(c => ({ ...c, fecha: x.target.value }))} />
@@ -259,7 +259,7 @@ function AdminEquipo({ data, add, upd, del, onBack, onNav, session = { role: "ad
           <>
             {data.incidencias.filter(i => i.estado === "pendiente").length === 0 && <div className="alert alert-green"><span className="alert-icon"><Ic e="✅" /></span><div className="alert-body"><div className="alert-title">Sin incidencias pendientes</div></div></div>}
             {data.incidencias.filter(i => i.estado !== "pendiente").length > 0 && <details style={{ marginBottom: 10 }}><summary className="text-xs text-muted" style={{ cursor: "pointer" }}>Ya atendidas ({data.incidencias.filter(i => i.estado !== "pendiente").length})</summary>
-              {data.incidencias.filter(i => i.estado !== "pendiente").map(inc => <div key={inc.id} className="text-xs text-muted" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}>{inc.desc || inc.descripcion} · {inc.fecha}{inc.resueltaPor ? ` · atendida por ${inc.resueltaPor}` : ""}</div>)}
+              {data.incidencias.filter(i => i.estado !== "pendiente").map(inc => <div key={inc.id} className="text-xs text-muted" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}>{inc.desc || inc.descripcion} · {fechaDicha(inc.fecha)}{inc.resueltaPor ? ` · atendida por ${inc.resueltaPor}` : ""}</div>)}
             </details>}
             {data.incidencias.filter(i => i.estado === "pendiente").map(inc => {
               const quien = data.trabajadores.find(t => t.id === inc.trabajadorId)?.nombre || data.cuadrillas.find(c => c.id === inc.trabajadorId)?.nombre || (data.encargados || []).find(e => e.id === inc.trabajadorId)?.nombre || "—";
@@ -268,7 +268,7 @@ function AdminEquipo({ data, add, upd, del, onBack, onNav, session = { role: "ad
               return (
                 <div key={inc.id} className={`alert alert-${inc.prioridad === "alta" ? "red" : "gold"}`} style={{ marginBottom: 10 }}>
                   <span className="alert-icon"><Ic e={icon[inc.tipo] || "⚠️"} /></span>
-                  <div className="alert-body"><div className="alert-title">{inc.desc || inc.descripcion}</div><div className="alert-desc">{quien} · {inc.fecha} · {inc.prioridad}</div></div>
+                  <div className="alert-body"><div className="alert-title">{inc.desc || inc.descripcion}</div><div className="alert-desc">{quien} · {fechaDicha(inc.fecha)} · {inc.prioridad}</div></div>
                   <div style={{ display: "flex", gap: 4 }}>
                     <button className="btn-ghost" style={{ padding: 2, fontSize: 13 }} onClick={() => setEditItem({ seccion: "incidencias", registro: inc, titulo: "Incidencia", campos: camposInc })}><Ic e="✏️" /></button>
                     <button className="btn btn-accent btn-sm" aria-label="Marcar como atendida" onClick={() => upd("incidencias", { ...inc, estado: "resuelta", resueltaPor: session?.nombre || "", resueltaEn: new Date().toISOString() })}>✓</button>
@@ -279,7 +279,7 @@ function AdminEquipo({ data, add, upd, del, onBack, onNav, session = { role: "ad
             {data.incidencias.filter(i => i.estado === "resuelta").map(inc => (
               <div key={inc.id} className="list-item">
                 <div className="li-icon" style={{ background: "rgba(132,192,1,.1)" }}><Ic e="✅" /></div>
-                <div className="li-body"><div className="li-title">{String(inc.desc || inc.descripcion || "").slice(0, 48)}</div><div className="li-sub">{inc.fecha} · resuelta</div></div>
+                <div className="li-body"><div className="li-title">{String(inc.desc || inc.descripcion || "").slice(0, 48)}</div><div className="li-sub">{fechaDicha(inc.fecha)} · resuelta</div></div>
                 <div style={{ display: "flex", gap: 6 }}>
                   <button className="btn-ghost" style={{ padding: 4, fontSize: 13 }} onClick={() => upd("incidencias", { ...inc, estado: "pendiente" })}><Ic e="↩️" /></button>
                   <button className="btn-ghost" style={{ padding: 4, fontSize: 13, color: "var(--red)" }} onClick={() => del("incidencias", inc.id)}><Ic e="🗑" /></button>

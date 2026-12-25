@@ -3,7 +3,7 @@
 // cobrar. Todavía no hay caja, cobranza, compras ni inventario: se dice en la pantalla para que nadie lo dé por hecho.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pedirTexto, avisar } from "../avisar.js";
-import { fmt, sumarDinero, sumarDias, diaConNombre, delRancho } from "../calculos.js";
+import { fmt, sumarDinero, sumarDias, diaConNombre, delRancho, fechaDicha } from "../calculos.js";
 import { periodosDelInicio } from "../periodos.js";
 import { cuentaConElRancho, resultadoDeLaBodega, porCanal, decirCostoDelRancho, costosDelRancho, costoDelRanchoEn, llaveDeRancho, CLASES_DE_CUENTA } from "../cuentaBodega.js";
 import { LLAVES } from "../supabase.js";
@@ -442,7 +442,7 @@ function PorCobrar({ eventos, hoy, add, sello, puede, setHecho, dice, setDice, c
     if (!r.ok) { setDice(r.dice); return; }
     add("eventos", r.evento); setF(null); setDice(""); setHecho(`Cobrado: ${fmt(r.evento.datos.monto)} de ${r.evento.datos.cliente} en ${MEDIOS_DE_COBRO[r.evento.datos.medio].toLowerCase()}, a ${r.evento.datos.partes.length} nota${r.evento.datos.partes.length === 1 ? "" : "s"}.`);
   };
-  const estado = (c) => `Estado de cuenta de ${c.cliente}\n${c.notas.map(v => `${v.fecha}  ${v.folio}  ${fmt(v.falta)}${v.cobrado ? ` (de ${fmt(v.total)})` : ""}`).join("\n")}\nTOTAL ${fmt(c.debe)}`;
+  const estado = (c) => `Estado de cuenta de ${c.cliente}\n${c.notas.map(v => `${fechaDicha(v.fecha)}  ${v.folio}  ${fmt(v.falta)}${v.cobrado ? ` (de ${fmt(v.total)})` : ""}`).join("\n")}\nTOTAL ${fmt(c.debe)}`;
   const mandar = async (c) => { const t = estado(c); try { if (navigator.share) { await navigator.share({ title: `Estado de cuenta de ${c.cliente}`, text: t }); return; } } catch { return; } try { await navigator.clipboard.writeText(t); avisar("El estado de cuenta quedó copiado: pégalo en WhatsApp."); } catch { avisar("Este aparato no dejó copiarlo."); } };
   const reparto = enReparto(eventos, hoy);
   const regreso = (v, como) => {

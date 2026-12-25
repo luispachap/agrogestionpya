@@ -81,9 +81,9 @@ with sync_playwright() as p:
     ir(pg, "nomina"); tab(pg, "Asistencia")
     t = pg.locator("body").inner_text()
     vino = pg.locator(".card", has_text="Vinieron, pero falta decir en qué trabajaron")
-    caso("quien fue marcada presente en el pase de lista sale como que vino, sin pago todavía", vino.count() == 1 and "ANA DE PRUEBA" in vino.inner_text() and "2026-11-24" in vino.inner_text(), plano(t)[:300])
+    caso("quien fue marcada presente en el pase de lista sale como que vino, sin pago todavía", vino.count() == 1 and "ANA DE PRUEBA" in vino.inner_text() and "24 nov 2026" in vino.inner_text(), plano(t)[:300])
     no = pg.locator(".card", has_text="No vinieron y nadie ha dicho por qué")
-    caso("y ese día ya no aparece entre los que no vinieron", no.count() == 0 or "2026-11-24" not in no.inner_text())
+    caso("y ese día ya no aparece entre los que no vinieron", no.count() == 0 or "24 nov 2026" not in no.inner_text())
 
     # ── 5 · Los avisos de doble captura ──
     ir(pg, "home"); ir(pg, "contabilidad")

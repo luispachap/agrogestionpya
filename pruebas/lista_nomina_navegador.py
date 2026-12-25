@@ -94,7 +94,7 @@ with sync_playwright() as p:
     tab(pg, "De la raya al costo"); t = pg.locator("body").inner_text()
     caso("lo dispersado de la lista cuenta EXACTO en el costo de esa semana", "1,000 exacta, de las listas de nómina" in t or "$1,000 exacta, de las listas de nómina" in t, plano(t)[:900])
     pg.get_by_role("button", name="Listas de nómina firmadas").click(); pg.wait_for_timeout(300); t = pg.locator("body").inner_text()
-    caso("las listas metidas se ven por semana, con faltas y horas", "2026-01-05 al 2026-01-10" in t and "faltas 3" in t, plano(t)[:900])
+    caso("las listas metidas se ven por semana, con faltas y horas", "del 5 al 10 ene 2026" in t and "faltas 3" in t, plano(t)[:900])
     ir(pg, "personal"); tab(pg, "Préstamos"); t = pg.locator("body").inner_text()
     caso("en Préstamos se ve lo que dicen las listas (abono, préstamo nuevo y lo escrito a mano), sin volverlo deuda", "Según las listas de nómina firmadas" in t and "abonó $200" in t and "nuevo $1,000" in t and "Debo 31" in t, plano(t)[:900])
     caso("ninguna pantalla tronó", not g["trono"](pg) and not errs, errs[:2])

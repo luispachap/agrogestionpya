@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { revisarArticulo } from "../almacen.js";
-import { fmt, fmtN, unico } from "../calculos";
+import { fmt, fmtN, unico, fechaDicha } from "../calculos";
 import { posibleDuplicado } from "../compras.js";
 import { today } from "../piezas.jsx";
 import { aplicarOps, opsDelGasto, OpcionFiado, SiEsFiado, puedeFiado } from "../partes/deudas.jsx";
@@ -98,7 +98,7 @@ export default function AgronomoCompras({ data, add, upd, del, setInv, session, 
           <div className="form-group"><label className="form-label">Fecha</label><input type="date" className="inp" value={compraForm.fecha} onChange={e => setCompraForm(f => ({ ...f, fecha: e.target.value }))} max={today()} /></div>
           {puedeFiado(session) && <div className="form-group"><label className="form-label" htmlFor="ci-met">¿Cómo se pagó?</label><select id="ci-met" className="inp" value={compraForm.metodo} onChange={e => setCompraForm(f => ({ ...f, metodo: e.target.value }))}><option value="">Ya se pagó</option>{OpcionFiado({ session })}</select></div>}
           <SiEsFiado metodo={compraForm.metodo} vencimiento={compraForm.vencimiento} desde={compraForm.fecha} falta={!compraForm.proveedor.trim()} onVencimiento={v => setCompraForm(f => ({ ...f, vencimiento: v }))} data={data} gastos={[{ ...compraForm, monto: compraForm.costoTotal }]} yaEstaba={compraForm.yaEstaba} onYaEstaba={v => setCompraForm(f => ({ ...f, yaEstaba: v }))} />
-          {repetida.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay algo capturado por ese mismo importe en esos días ({repetida.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es lo mismo, no lo registres otra vez: se contaría dos veces.</div>}
+          {repetida.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay algo capturado por ese mismo importe en esos días ({repetida.slice(0, 3).map(x => `${x.donde} del ${fechaDicha(x.fecha)}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es lo mismo, no lo registres otra vez: se contaría dos veces.</div>}
           <div className="captura-pie">{falta && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginBottom: 8 }}>{falta}</div>}
             <button className="btn btn-accent" onClick={registrarCompra}>Registrar compra</button></div>
         </div>

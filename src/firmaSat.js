@@ -5,6 +5,7 @@
 // Devuelve { ok, firma } o { ok: false, dice }. `firma` trae lo público (RFC, nombre, vigencia, certificado) y dos
 // funciones: `digerir(texto)` (SHA-1 en base64) y `firmar(texto)` (RSA-SHA1 en base64). La llave privada sólo existe
 // dentro de esas funciones.
+import { fechaDicha } from "./calculos.js";
 
 const cargarForge = async () => { const m = await import("node-forge"); return m.default || m; };
 
@@ -38,7 +39,7 @@ export async function abrirFirma({ cer, key, contrasena, hoy = new Date() }) {
   } catch { return { ok: false, dice: "La contraseña no abre el .key, o el .key no es de una e.firma." }; }
   if (llave.n.compareTo(cert.publicKey.n) !== 0) return { ok: false, dice: "El .key no es pareja de ese .cer: son de e.firmas distintas." };
   const vence = cert.validity.notAfter, desde = cert.validity.notBefore;
-  if (vence < hoy) return { ok: false, dice: `La e.firma venció el ${vence.toISOString().slice(0, 10)}. Hay que renovarla con el SAT.` };
+  if (vence < hoy) return { ok: false, dice: `La e.firma venció el ${fechaDicha(vence.toISOString())}. Hay que renovarla con el SAT.` };
   if (desde > hoy) return { ok: false, dice: "La e.firma todavía no está vigente." };
   const rfc = rfcDe(cert.subject.attributes);
   if (!rfc) return { ok: false, dice: "El certificado no dice su RFC: ¿es de una e.firma del SAT?" };

@@ -309,6 +309,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - Corrida de ajo — el módulo crítico
 
 ### Menú, inicio, tutoriales, facilidad de captura, teléfono angosto, impresos y gráficas → `docs/reglas/pantallas.md`
+- UNA FECHA SE DICE IGUAL EN TODA LA APP: «24 dic 2026», nunca «2026-12-24» (`fechaDicha`, `periodoCorto`, `fechaCompleta`); el dinero de un aviso lleva su signo (`fmt`)
 - Últimas actividades del inicio
 - `src/porExplicar.js` `<LoQueFaltaExplicar>`, tarjeta `explicar` del inicio del ad…
 - `src/tutoriales.js` + `<TutorialDePantalla>`: TUTORIALES .

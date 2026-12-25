@@ -578,9 +578,9 @@ test("no_se_contesta_por_un_dia_que_el_pronostico_no_alcanzo_a_mirar", () => {
   // lluvia justo en el borde de los 15 mm, ese día decide si se prende la bomba.
   const r = riegoNecesario({ pronostico: TRES_DIAS_BUENOS, ultimoRiego: "2026-09-01", hoy: D1, cadaDias: 7 });
   assert.equal(r.diasFueraDelPronostico, 1);
-  assert.match(r.porque, /Del 2026-09-08 al 2026-09-10 se esperan/);
+  assert.match(r.porque, /Del 8 al 10 sep 2026 se esperan/);
   assert.ok(!/al 2026-09-11 se esperan/.test(r.porque), r.porque);
-  assert.match(r.avisos.join(" "), /2026-09-11/);
+  assert.match(r.avisos.join(" "), /del 11 sep 2026 nadie miró nada/);
   assert.match(r.avisos.join(" "), /nadie miró nada/);
 });
 

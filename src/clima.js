@@ -76,7 +76,7 @@
 //  Sus pruebas están en src/clima.test.js.
 // ============================================================
 
-import { fechaLocal, sumarDias, diasEntre } from "./calculos.js";
+import { fechaLocal, sumarDias, diasEntre, Alza, fechaDicha, periodoCorto } from "./calculos.js";
 
 /* ════════════ UN DATO QUE FALTA NO ES UN CERO ════════════ */
 
@@ -477,7 +477,7 @@ function revisarHora(h, todas, reglas) {
       : `${ll.llueve.lluviaProb}% de probabilidad`;
     razones.push(`va a llover a las ${horaEnPalabras(ll.llueve.h)} (${q}) y la lluvia de las siguientes ${reglas.horasSinLluvia} horas lo lava: el gasto se pierde`);
   } else if (!ll.completo) {
-    faltantes.push(`el pronóstico se acaba ${ll.ultimaVista ? `a las ${horaEnPalabras(ll.ultimaVista.h)} del ${ll.ultimaVista.dia}` : "antes"}, así que no se sabe si va a llover dentro de las siguientes ${reglas.horasSinLluvia} horas`);
+    faltantes.push(`el pronóstico se acaba ${ll.ultimaVista ? `a las ${horaEnPalabras(ll.ultimaVista.h)} del ${fechaDicha(ll.ultimaVista.dia)}` : "antes"}, así que no se sabe si va a llover dentro de las siguientes ${reglas.horasSinLluvia} horas`);
   } else if (ll.enBlanco > 0) {
     faltantes.push(`de las ${reglas.horasSinLluvia} hora(s) que siguen a las ${horaEnPalabras(h.h)}, ${ll.enBlanco} vienen sin dato de lluvia (la primera, las ${horaEnPalabras(ll.primeraEnBlanco.h)}), así que no se sabe si se lava`);
   } else if (ll.probMax !== null && ll.probMax >= UMBRALES.probabilidadQueSeAvisa) {
@@ -610,7 +610,7 @@ export function sePuedeAplicar({ pronostico, cuando, tipo = "fumigar", hoy = nul
   if (pedidas.horas.length === 0) {
     return {
       ...base,
-      porque: `El pronóstico no llega a ${pedidas.etiqueta || "esa fecha"} (va del ${p.desde} al ${p.hasta}), así que de esa hora no se sabe nada.`,
+      porque: `El pronóstico no llega a ${pedidas.etiqueta || "esa fecha"} (va ${periodoCorto(p.desde, p.hasta)}), así que de esa hora no se sabe nada.`,
     };
   }
 
@@ -700,7 +700,7 @@ export function ventanasParaAplicar(pronostico, dias = 3, opciones = {}) {
     const viejo = diasEntre(ultimo, hoy);
     return {
       ok: false, tipo, ventanas: [], dias: [], bloquea: false, vencido: true,
-      dice: `Este pronóstico va del ${primero} al ${ultimo} y hoy es ${hoy}: ya se venció` +
+      dice: `Este pronóstico va ${periodoCorto(primero, ultimo)} y hoy es ${fechaDicha(hoy)}: ya se venció` +
         (viejo === null ? "" : ` hace ${viejo} día(s)`) +
         `. Las horas buenas de esos días ya pasaron y no se ofrecen como si fueran las de mañana. Baja el pronóstico otra vez cuando haya señal.`,
     };
@@ -718,7 +718,7 @@ export function ventanasParaAplicar(pronostico, dias = 3, opciones = {}) {
   // qué día es hoy no se puede hacer: se dicen los días con su nombre.
   const cuales = hoy
     ? `los próximos ${elegidos.length} día(s)`
-    : `los días que trae el pronóstico (del ${elegidos[0]} al ${elegidos[elegidos.length - 1]})`;
+    : `los días que trae el pronóstico (${periodoCorto(elegidos[0], elegidos[elegidos.length - 1])})`;
 
   return {
     ok: true,
@@ -993,7 +993,7 @@ export function riegoNecesario({
       porque: `${p.porque} Sin pronóstico no se sabe si la lluvia va a hacer el trabajo del riego.` +
         (diasSinRiego === null
           ? " Tampoco se sabe cuándo se regó por última vez."
-          : ` Lo que sí se sabe: la última vez que se regó fue hace ${diasSinRiego} día(s), el ${ultimoRiego}.`),
+          : ` Lo que sí se sabe: la última vez que se regó fue hace ${diasSinRiego} día(s), el ${fechaDicha(ultimoRiego)}.`),
     };
   }
 
@@ -1031,22 +1031,22 @@ export function riegoNecesario({
     avisos.push(`De ${sinDato} de los ${enLaVentana.length} días que se miraron no se sabe la lluvia, así que ${mm === null ? "no hay" : "esos milímetros son"} una cuenta incompleta.`);
   }
   if (fuera.length > 0 && enLaVentana.length > 0) {
-    avisos.push(`Se preguntó del ${dia} al ${hasta}, pero el pronóstico sólo llega al ${cubiertos[cubiertos.length - 1]}: del ${fuera.join(", ")} nadie miró nada.`);
+    avisos.push(`Se preguntó ${periodoCorto(dia, hasta)}, pero el pronóstico sólo llega al ${fechaDicha(cubiertos[cubiertos.length - 1])}: del ${fuera.map(fechaDicha).join(", ")} nadie miró nada.`);
   }
   if (parciales.length > 0) {
     avisos.push(`De ${parciales.length} día(s) sólo se midieron algunas horas de lluvia (${parciales.map((d) => `${d.dia}: ${d.horasConLluvia} de 24`).join("; ")}), así que esos milímetros son un piso, no el total del día.`);
   }
   if (enLaVentana.length === 0) {
-    avisos.push(`El pronóstico no llega del ${dia} al ${hasta} (va del ${p.desde} al ${p.hasta}).`);
+    avisos.push(`El pronóstico no llega ${dia === hasta ? `al ${fechaDicha(dia)}` : periodoCorto(dia, hasta)} (va ${periodoCorto(p.desde, p.hasta)}).`);
   }
 
   // Todo lo que se afirme sobre la lluvia se dice del rango QUE SÍ SE MIRÓ, no
   // del que se preguntó.
   const rangoVisto = cubiertos.length
-    ? `Del ${dia} al ${cubiertos[cubiertos.length - 1]}`
-    : `Del ${dia} al ${hasta}`;
+    ? Alza(periodoCorto(dia, cubiertos[cubiertos.length - 1]))
+    : Alza(periodoCorto(dia, hasta));
   const recorte = (fuera.length > 0 && cubiertos.length > 0)
-    ? ` (se preguntó hasta el ${hasta}; de ${fuera.length} día(s) el pronóstico no alcanza)`
+    ? ` (se preguntó hasta el ${fechaDicha(hasta)}; de ${fuera.length} día(s) el pronóstico no alcanza)`
     : "";
   const piso = parciales.length > 0
     ? ` De ${parciales.length} día(s) sólo se midieron algunas horas: esos milímetros son un piso.`
@@ -1054,18 +1054,18 @@ export function riegoNecesario({
 
   const cuandoSeRego = diasSinRiego === null
     ? "No se sabe cuándo se regó por última vez"
-    : `Se regó hace ${diasSinRiego} día(s), el ${ultimoRiego}`;
+    : `Se regó hace ${diasSinRiego} día(s), el ${fechaDicha(ultimoRiego)}`;
 
   // ── Viene bastante agua: eso sí se puede afirmar, venga de donde venga el
   //    calendario de riego. Lo que NO se hace es ordenar que no se riegue.
   if (mm !== null && mm >= mmQueSustituyenUnRiego) {
     if (diasSinRiego !== null && cada !== null && diasSinRiego > cada + dias) {
-      avisos.push(`Ojo: lleva ${diasSinRiego} día(s) sin riego y la lluvia buena llega hasta el ${masMojado?.dia}. Puede que la planta no aguante hasta entonces — eso lo ves tú en el suelo, no el pronóstico.`);
+      avisos.push(`Ojo: lleva ${diasSinRiego} día(s) sin riego y la lluvia buena llega hasta el ${fechaDicha(masMojado?.dia)}. Puede que la planta no aguante hasta entonces — eso lo ves tú en el suelo, no el pronóstico.`);
     }
     return {
       ...datos, necesario: false, avisos,
       porque: `${rangoVisto} se esperan ${mm} mm${recorte}` +
-        (masMojado ? `, el grueso el ${masMojado.dia} (${masMojado.lluviaMm} mm)` : "") +
+        (masMojado ? `, el grueso el ${fechaDicha(masMojado.dia)} (${masMojado.lluviaMm} mm)` : "") +
         `. Arriba de ${mmQueSustituyenUnRiego} mm la lluvia moja como un riego, así que regar hoy sería tirar agua y diésel.${piso} ${cuandoSeRego}. Tú ves el suelo; el pronóstico nomás dice el agua que viene.`,
     };
   }
@@ -1269,7 +1269,7 @@ export async function traerPronostico({ lat, lon, dias = 7, segundos = 12, ahora
     // (21 dic) Un pronóstico que empieza en un día que ya pasó NO es de hoy, lo entregue quien lo entregue (una copia
     // guardada por el camino lo hizo pasar por recién bajado durante dos semanas). No se guarda ni se sella como fresco.
     const primerDia = datos.daily?.time?.[0] || (datos.hourly?.time?.[0] || "").slice(0, 10);
-    if (primerDia && primerDia < sumarDias(fechaLocal(ahora ? new Date(ahora) : new Date()), -1)) throw new Error(`llegó un pronóstico que empieza el ${primerDia}, no hoy`);
+    if (primerDia && primerDia < sumarDias(fechaLocal(ahora ? new Date(ahora) : new Date()), -1)) throw new Error(`llegó un pronóstico que empieza el ${fechaDicha(primerDia)}, no hoy`);
 
     const cuando = ahora || new Date().toISOString();
     guardarPronostico(datos, { lat, lon, ahora: cuando });

@@ -76,7 +76,7 @@ test("el_aguinaldo_se_va_generando_dia_con_dia_15_dias_de_sueldo_por_año", () =
   assert.equal(suma(ag, () => true), 4845);
   assert.equal(suma(ag, r => r.previo), 181 * 15, "lo de enero a junio es anterior al sistema: no va al costo");
   assert.equal(suma(ag, r => !r.previo), 142 * 15);
-  assert.match(ag[0].explica, /31 días de 2026-01 × 15 días al año × 365/);
+  assert.match(ag[0].explica, /31 días de enero de 2026 × 15 días al año × \$365/);
 });
 
 test("si_el_sistema_empezo_a_medio_mes_solo_va_al_costo_lo_generado_desde_ese_dia", () => {

@@ -2,7 +2,7 @@
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { useState, useEffect, useMemo } from "react";
 import { loCanceladoOCorregido } from "../loCorregido.js";
-import { fmt } from "../calculos";
+import { fmt, diaYHora } from "../calculos";
 import { mandarFallos, leerFallos, fallosDeEsteAparato } from "../fallosRed.js";
 import { resumenDeFallos, CLASES as CLASES_DE_FALLO } from "../fallos.js";
 import { permisosVivos } from "../piezas.jsx";
@@ -35,7 +35,6 @@ function FallosDeLaApp() {
   const aqui = fallosDeEsteAparato();
   const porMandarAqui = aqui.filter(f => (f.veces || 1) > (f.mandadas || 0)).length;
   const grupos = resumenDeFallos(estado.ok ? estado.filas : aqui.map(f => ({ ...f, cuando: f.ultima || f.cuando })));
-  const dia = (s) => { try { return new Date(s).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return String(s || ""); } };
   return (
     <div>
       <div className="text-xs text-muted mb-3" style={{ paddingLeft: 4 }}>
@@ -51,8 +50,8 @@ function FallosDeLaApp() {
           <div className="li-body">
             <div className="li-title" style={{ whiteSpace: "normal" }}>{CLASES_DE_FALLO[g.clase] || g.clase}{g.donde ? ` · ${g.donde}` : ""}</div>
             <div className="li-sub" style={{ whiteSpace: "normal" }}>{g.mensaje}</div>
-            <div className="li-sub">{g.veces} {g.veces === 1 ? "vez" : "veces"}{g.cuentas > 1 ? ` · ${g.cuentas} cuentas` : ""} · última {dia(g.ultima)}{g.paginas.length ? ` · en ${g.paginas.slice(0, 3).join(", ")}` : ""}{g.perfiles.length ? ` · ${g.perfiles.join(", ")}` : ""}</div>
-            {abierto === g.huella && <pre className="text-xs text-muted" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", marginTop: 8 }}>{`fallo ${g.huella} · desde ${dia(g.primera)}\nversión: ${g.versiones.join(", ") || "—"}\n${g.pila || "(sin rastro)"}`}</pre>}
+            <div className="li-sub">{g.veces} {g.veces === 1 ? "vez" : "veces"}{g.cuentas > 1 ? ` · ${g.cuentas} cuentas` : ""} · última {diaYHora(g.ultima)}{g.paginas.length ? ` · en ${g.paginas.slice(0, 3).join(", ")}` : ""}{g.perfiles.length ? ` · ${g.perfiles.join(", ")}` : ""}</div>
+            {abierto === g.huella && <pre className="text-xs text-muted" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", marginTop: 8 }}>{`fallo ${g.huella} · desde ${diaYHora(g.primera)}\nversión: ${g.versiones.join(", ") || "—"}\n${g.pila || "(sin rastro)"}`}</pre>}
           </div>
         </div>
       ))}
@@ -61,7 +60,7 @@ function FallosDeLaApp() {
 }
 
 // A la hora del rancho: se guarda en UTC y aquí se leía tal cual (seis horas adelantada).
-const cuandoFue = (s) => { if (!s) return ""; if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const d = new Date(s); return Number.isNaN(d.getTime()) ? String(s) : d.toLocaleString("es-MX", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); };
+const cuandoFue = (s) => diaYHora(s) || String(s || "");
 function Bitacora({ data, session, onClose }) {
   const [filtro, setFiltro] = useState("");
   const [vista, setVista] = useState("bitacora");

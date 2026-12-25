@@ -11,7 +11,7 @@
 //  Todavía NO se reparte ese costo a las parcelas: con qué criterio (por viaje,
 //  por persona, por hora) es una regla del rancho que no se ha decidido.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, delRancho } from "./calculos.js";
+import { sumarDinero, delRancho, fechaDicha, fmt } from "./calculos.js";
 
 // ¿Es combustible? Por su categoría o por cómo se llama. Sirve para saber si al costo real de una máquina le falta lo principal.
 export const esCombustible = (categoria, nombre) => categoria === "combustible" || /di[eé]sel|gasolina|combustible|magna|premium/i.test(String(nombre || ""));
@@ -105,7 +105,7 @@ export function repartirVehiculos({ vehiculos = [], costos = [], trabajo = [], c
       if (!(depMes > 0) && !f.sin_depreciacion) faltan.push("la depreciación (no está capturada en la ficha de la máquina, ni dice que no se deprecia)");
       const incompleta = faltan.length > 0;
       const comun = { ...base, modo: "cuota", aplicado: cuota, diferencia: visto, diferenciaVista: visto, incompleta, faltan, tratamiento: tratamientoDiferencia, noProduccion: 0, detalleNoProduccion: [] };
-      const cuenta = `Costo real ${base.costoReal} (operador ${v.operador}, combustible y refacciones del almacén ${v.almacen}, mantenimiento y otros gastos ${v.gastos}, depreciación ${depreciacion}) contra ${cuota} ya aplicados por cuota por hora a las actividades.`;
+      const cuenta = `Costo real ${fmt(base.costoReal)} (operador ${fmt(v.operador)}, combustible y refacciones del almacén ${fmt(v.almacen)}, mantenimiento y otros gastos ${fmt(v.gastos)}, depreciación ${fmt(depreciacion)}) contra ${fmt(cuota)} ya aplicados por cuota por hora a las actividades.`;
       const nada = { partes: [], pendientes: [], repartido: 0, pendiente: 0, cuadra: true };
       if (base.costoReal <= 0) return { ...comun, ...nada, diferencia: 0, sinReal: true,
         dice: `Aplicó ${cuota} por cuota y este mes no tiene ningún costo real capturado. No se saca diferencia: que no haya papeles no quiere decir que costó cero.` };
@@ -137,8 +137,8 @@ export function repartirVehiculos({ vehiculos = [], costos = [], trabajo = [], c
       const pesos = [...llaves.map(k => porParcela.get(k)), ...cultivos.map(k => porCultivo.get(k)), general, sinDecir].map(x => Math.round(x * 100));
       const signo = diferencia < 0 ? -1 : 1, m = repartirDinero(Math.abs(diferencia), pesos).map(x => x * signo);
       const partes = llaves.map((parcelaId, i) => ({ parcelaId, monto: m[i], origen: "diferencia", fecha: fin, vehiculoId: v.vehiculoId, vehiculo: v.nombre, base: `en proporción a la cuota aplicada (${porParcela.get(parcelaId)} de ${cuota})`,
-        explica: `${v.nombre}: ${sobre.toLowerCase()}. ${cuenta} La diferencia (${diferencia}) se reparte a las parcelas que usaron la máquina, en la proporción en que se les aplicó la cuota; a ésta se le habían aplicado ${porParcela.get(parcelaId)} de ${cuota}.${aviso}` })).filter(p => p.monto !== 0);
-      const pendientes = cultivos.map((c, i) => ({ monto: m[llaves.length + i], origen: "diferencia", fecha: fin, porque: `${v.nombre} trabajó en la bodega de ${c} (${porCultivo.get(c)} de ${cuota} de cuota). Es producción, pero no es de una parcela: esa parte de la diferencia queda a la vista, sin repartir.` })).filter(p => p.monto !== 0);
+        explica: `${v.nombre}: ${sobre.toLowerCase()}. ${cuenta} La diferencia (${fmt(diferencia)}) se reparte a las parcelas que usaron la máquina, en la proporción en que se les aplicó la cuota; a ésta se le habían aplicado ${fmt(porParcela.get(parcelaId))} de ${fmt(cuota)}.${aviso}` })).filter(p => p.monto !== 0);
+      const pendientes = cultivos.map((c, i) => ({ monto: m[llaves.length + i], origen: "diferencia", fecha: fin, porque: `${v.nombre} trabajó en la bodega de ${c} (${fmt(porCultivo.get(c))} de ${fmt(cuota)} de cuota). Es producción, pero no es de una parcela: esa parte de la diferencia queda a la vista, sin repartir.` })).filter(p => p.monto !== 0);
       const mGeneral = m[llaves.length + cultivos.length] || 0, mSinDecir = m[llaves.length + cultivos.length + 1] || 0;
       if (mSinDecir !== 0) pendientes.push({ monto: mSinDecir, origen: "diferencia", fecha: fin, porque: `Parte de la cuota de ${v.nombre} se aplicó en actividades que no dicen parcela ni bodega (${sinDecir} de ${cuota}): esa parte de la diferencia no tiene a dónde ir hasta que se diga.` });
       const detalleNoProduccion = mGeneral !== 0 ? [{ mes: fin.slice(0, 7), fecha: fin, vehiculo: v.nombre, vehiculoId: v.vehiculoId, monto: mGeneral, general: true, categoria: "maquinaria_no_productiva", que: `${v.nombre}: uso general del rancho, no de producción (${general} de ${cuota} de cuota). Esa parte de la diferencia no se le carga a ninguna parcela.` }] : [];
@@ -173,14 +173,14 @@ export function repartirVehiculos({ vehiculos = [], costos = [], trabajo = [], c
       if (conDestino.length === 0) { pendientes.push({ monto, origen: "operador", fecha, porque: "Ese día llevó gente, pero no hay trabajo registrado de esa cuadrilla: no se sabe a qué parcela benefició." }); continue; }
       const pesos = conDestino.map(t => (criterioTraslado === "viajes" ? 1 : criterioTraslado === "parejo" ? t.destinos.length : t.destinos.reduce((s, d) => s + d.personas, 0) || t.personas || 1));
       const m = repartirDinero(monto, pesos); const mm = repartirDinero(min, pesos);
-      conDestino.forEach((t, i) => { minutosDeViaje.set(t, mm[i]); carga(m[i], criterioTraslado === "parejo" ? t.destinos.map(d => ({ ...d, personas: 1 })) : t.destinos, "operador", `Traslado del ${fecha} (${t.cuadrilla})`, fecha,
+      conDestino.forEach((t, i) => { minutosDeViaje.set(t, mm[i]); carga(m[i], criterioTraslado === "parejo" ? t.destinos.map(d => ({ ...d, personas: 1 })) : t.destinos, "operador", `Traslado del ${fechaDicha(fecha)} (${t.cuadrilla})`, fecha,
         `Ese día el operador costó ${enPesos(monto)} llevando gente${conDestino.length > 1 ? `, repartido entre ${conDestino.length} viajes` : ""}.`); });
     }
     // 2 · Lo compartido, entre todos los usos del periodo.
     const compartido = sumarDinero(v.almacen, v.gastos, depreciacion);
     const usos = [
-      ...viajes.map(t => ({ clase: "viaje", fecha: t.fecha, que: `Viaje del ${t.fecha} (${t.cuadrilla})`, destinos: t.destinos, minutos: minutosDeViaje.get(t) || 0, km: Number(t.km) > 0 ? Number(t.km) : null })),
-      ...opOtros.map(r => ({ clase: "uso", fecha: r.fecha, que: `${r.que} del ${r.fecha}`, destinos: r.beneficiaId ? [{ parcelaId: r.beneficiaId, personas: 1 }] : [], sinParcela: !r.beneficiaId, minutos: r.minutos || 0, km: null })),
+      ...viajes.map(t => ({ clase: "viaje", fecha: t.fecha, que: `Viaje del ${fechaDicha(t.fecha)} (${t.cuadrilla})`, destinos: t.destinos, minutos: minutosDeViaje.get(t) || 0, km: Number(t.km) > 0 ? Number(t.km) : null })),
+      ...opOtros.map(r => ({ clase: "uso", fecha: r.fecha, que: `${r.que} del ${fechaDicha(r.fecha)}`, destinos: r.beneficiaId ? [{ parcelaId: r.beneficiaId, personas: 1 }] : [], sinParcela: !r.beneficiaId, minutos: r.minutos || 0, km: null })),
     ];
     if (compartido > 0) {
       const peso = (u) => (criterioVehiculo === "viajes" ? 1 : criterioVehiculo === "km" ? u.km : criterioVehiculo === "periodo" ? 1 : u.minutos);
@@ -198,7 +198,7 @@ export function repartirVehiculos({ vehiculos = [], costos = [], trabajo = [], c
       }
     }
     // El operador en usos que no son traslado de personal: a su parcela si se dijo, y si no, no es de producción.
-    for (const r of opOtros) { if (r.beneficiaId) partes.push({ parcelaId: r.beneficiaId, monto: r.monto, origen: "operador", fecha: r.fecha, vehiculoId: v.vehiculoId, vehiculo: v.nombre, base: `${r.que} del ${r.fecha}`, explica: `${v.nombre}: el tiempo del operador en "${r.que}", que se dijo que fue para esta parcela.` }); else noProduccion = sumarDinero(noProduccion, r.monto); }
+    for (const r of opOtros) { if (r.beneficiaId) partes.push({ parcelaId: r.beneficiaId, monto: r.monto, origen: "operador", fecha: r.fecha, vehiculoId: v.vehiculoId, vehiculo: v.nombre, base: `${r.que} del ${fechaDicha(r.fecha)}`, explica: `${v.nombre}: el tiempo del operador en "${r.que}", que se dijo que fue para esta parcela.` }); else noProduccion = sumarDinero(noProduccion, r.monto); }
     const repartido = sumarDinero(partes.map(p => p.monto)); const pendiente = sumarDinero(pendientes.map(p => p.monto));
     return { ...base, modo: "reparto", criterioTraslado, criterioVehiculo, partes, pendientes, noProduccion, repartido, pendiente, usos: usos.length,
       cuadra: sumarDinero(repartido, pendiente, noProduccion) === base.costoReal };

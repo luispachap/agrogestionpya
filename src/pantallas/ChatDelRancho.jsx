@@ -8,7 +8,7 @@ import { entenderPregunta, contestar as contestarPregunta, periodosDeLluvia, dec
 import { traerHistorico } from "../climaHistorico.js";
 import { dondePedirClima } from "../climaInicio.js";
 import { FUNCIONES } from "../menu.js";
-import { unico, diaCorto } from "../calculos.js";
+import { unico, diaCorto, fechaDicha } from "../calculos.js";
 import { PANTALLAS_DE } from "../menu.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -362,7 +362,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
             const folio = String(lect?.campos?.uuid || "").toUpperCase(), cf = leerCfdi(xml);
             const ya = folio ? (data.egresos || []).find(e => String(e.uuid || "").toUpperCase() === folio) : null;
             const mios = (data.titulares || []).map(t => String(t.rfc || "").toUpperCase()).filter(Boolean);
-            if (ya) delArchivo = `Esa factura ya está registrada: ${ya.concepto || ya.proveedor || "gasto"} del ${ya.fecha}${ya.cancelado ? " (está cancelada)" : ""}. No propuse otro gasto.`;
+            if (ya) delArchivo = `Esa factura ya está registrada: ${ya.concepto || ya.proveedor || "gasto"} del ${fechaDicha(ya.fecha)}${ya.cancelado ? " (está cancelada)" : ""}. No propuse otro gasto.`;
             else if (cf.ok && cf.tipo === "nomina") delArchivo = "Es un recibo de nómina timbrado. No crea ningún pago: los pagos se registran en Pagos al personal. Quedó guardado aquí.";
             else if (cf.ok && cf.tipo === "pago") delArchivo = "Es un complemento de pago, no una compra nueva. No propuse ningún gasto; quedó guardado aquí.";
             else if (cf.ok && cf.tipo === "egreso") delArchivo = "Es una nota de crédito (devuelve o descuenta), no un gasto nuevo. No propuse nada; quedó guardada aquí.";
@@ -572,7 +572,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
           </div>
         )}
         {pr.monto != null && <div className="text-xs">Monto: {fmt(pr.monto)}</div>}
-        {pr.deQue === "archivo" && <div className="text-xs">{pr.proveedor ? `De: ${pr.proveedor}. ` : ""}{pr.campos?.fecha ? `Fecha de la factura: ${pr.campos.fecha}. ` : ""}{(pr.renglones || []).map(x => x?.concepto).filter(Boolean).slice(0, 2).join(" · ")}</div>}
+        {pr.deQue === "archivo" && <div className="text-xs">{pr.proveedor ? `De: ${pr.proveedor}. ` : ""}{pr.campos?.fecha ? `Fecha de la factura: ${fechaDicha(pr.campos.fecha)}. ` : ""}{(pr.renglones || []).map(x => x?.concepto).filter(Boolean).slice(0, 2).join(" · ")}</div>}
         {pr.deQue === "archivo" && pr.campos?.uuid && <div className="text-xs text-muted">Folio fiscal …{String(pr.campos.uuid).slice(-12)}. Sale del XML: los datos son exactos.</div>}
         {(pr.personas || []).length > 0 && <div className="text-xs">Gente: {pr.personas.map(x => x.nombre).join(", ")}</div>}
         {(pr.falta || []).length > 0 && (

@@ -11,7 +11,7 @@
 // El cruce con CFE avisa, no acusa: si lo calculado con las horas no se acerca a lo cobrado, puede haber horas sin
 // anotar, una bomba que gasta de más o un riego no registrado. No corrige nada.
 import { nuevoEvento, vigentes } from "./eventos.js";
-import { sumarDinero, multiplicarDinero, vivos } from "./calculos.js";
+import { sumarDinero, multiplicarDinero, vivos, periodoCorto } from "./calculos.js";
 
 export const T_POZO = "pozo_ficha", T_RIEGO = "riego", T_RECIBO_CFE = "recibo_cfe";
 // Lo que se aparta lo calculado de lo cobrado antes de avisar (PROVISIONAL: la bomba no siempre trabaja a su potencia).
@@ -104,5 +104,5 @@ export function gastoDelRecibo(recibo, egresos = []) {
   const m = Number(recibo?.datos?.importe) || 0, vivo = vivos(egresos), dias = (f) => Math.abs(Date.parse(`${f}T12:00:00Z`) - Date.parse(`${recibo.datos.hasta}T12:00:00Z`)) / 864e5;
   return vivo.find(e => e.reciboCfeId === recibo.id) || (m > 0 ? vivo.find(e => !e.reciboCfeId && Math.abs((Number(e.monto) || 0) - m) < 0.005 && e.fecha && dias(e.fecha) <= 45) : null) || null;
 }
-export const egresoDelRecibo = (recibo, pozo, { fecha, quien = null } = {}) => ({ id: `eg-cfe-${recibo.id}`, fecha, concepto: `Luz del pozo ${pozo || ""} (CFE), del ${recibo.datos.desde} al ${recibo.datos.hasta}`.replace(/\s+/g, " "), categoria: "servicios", parcelaId: null, monto: Number(recibo.datos.importe) || 0, proveedor: "CFE", metodo: "transferencia", reciboCfeId: recibo.id, ...(quien ? { registradoPor: quien } : {}) });
+export const egresoDelRecibo = (recibo, pozo, { fecha, quien = null } = {}) => ({ id: `eg-cfe-${recibo.id}`, fecha, concepto: `Luz del pozo ${pozo || ""} (CFE), ${periodoCorto(recibo.datos.desde, recibo.datos.hasta)}`.replace(/\s+/g, " "), categoria: "servicios", parcelaId: null, monto: Number(recibo.datos.importe) || 0, proveedor: "CFE", metodo: "transferencia", reciboCfeId: recibo.id, ...(quien ? { registradoPor: quien } : {}) });
 export const totalLuz = (riegos) => sumarDinero(riegos.map(r => r.costo || 0));

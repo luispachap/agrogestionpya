@@ -1,5 +1,6 @@
 // La pantalla «HojaDeFito» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { fechaDicha } from "../calculos.js";
 import { avisar } from "../avisar.js";
 import { useState, useRef } from "react";
 import { leerPdf } from "../pdf.js";
@@ -326,7 +327,7 @@ function HojaDeFito({ data, add, upd, session, onClose }) {
                 <div className="font-bold text-sm">{i.parcelaNombre || "(sin parcela)"}</div>
                 <span className={`badge${i.estado === "hecha" ? " badge-green" : ""}`}>{i.estado}</span>
               </div>
-              <div className="text-xs text-muted mt-1">{i.fecha} · {i.resumen}</div>
+              <div className="text-xs text-muted mt-1">{fechaDicha(i.fecha)} · {i.resumen}</div>
               {i.noEntro && (
                 <div className="text-xs" style={{ color: "var(--red)", marginTop: 4 }}>
                   No entró: {i.porqueNoEntro}

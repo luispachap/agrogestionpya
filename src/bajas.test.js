@@ -32,7 +32,7 @@ test("en_un_despido_sin_causa_se_propone_liquidacion_pero_las_indemnizaciones_qu
   const p = propone("despido_injustificado");
   assert.equal(p.tipo, "liquidacion");
   // salario integrado: $365 + (15 días de aguinaldo + 25 % de 16 días de vacaciones) ÷ 365 = $384 por día
-  assert.equal(p.integrado, 384); assert.equal(de(p, "indemnizacion_3m").monto, 90 * 384); assert.equal(de(p, "indemnizacion_3m").aplica, "revisar"); assert.match(de(p, "indemnizacion_3m").explica, /salario integrado de 384 por día/); assert.match(de(p, "indemnizacion_3m").explica, /otras percepciones fijas/);
+  assert.equal(p.integrado, 384); assert.equal(de(p, "indemnizacion_3m").monto, 90 * 384); assert.equal(de(p, "indemnizacion_3m").aplica, "revisar"); assert.match(de(p, "indemnizacion_3m").explica, /salario integrado de \$384 por día/); assert.match(de(p, "indemnizacion_3m").explica, /otras percepciones fijas/);
   assert.equal(de(p, "veinte_dias").aplica, "revisar"); assert.match(de(p, "veinte_dias").explica, /NO procede en todo despido/);
   assert.equal(de(p, "veinte_dias").sugerido, false, "en un despido los veinte días NO entran de entrada"); assert.equal(de(p, "indemnizacion_3m").sugerido, true);
   assert.equal(de(p, "veinte_dias").monto, Math.round(20 * (994 / 365) * 384 * 100) / 100, "pero la cifra queda a la vista por si proceden");
@@ -105,9 +105,9 @@ test("la_prima_de_antiguedad_usa_el_salario_minimo_oficial_del_dia_de_la_baja_y_
   // Ana gana $1,000 por día: tope de dos salarios mínimos. En 2026 el general es $315.04 → $630.08; en 2025 era $278.80 → $557.60.
   const RICA = { ...ANA, sueldo_dia: 1000, historialSueldo: [{ desde: "2020-01-01", sueldo_dia: 1000, anterior: 1000 }] };
   const en = (fecha) => de(proponerBaja({ persona: RICA, causa: "despido_justificado", fecha, cuenta: cuenta(RICA), minimo: salarioMinimoEn(fecha, "general", []) }), "prima_antiguedad");
-  assert.match(en("2026-11-19").explica, /× 630\.08 \(el tope de dos salarios mínimos; el salario mínimo general vigente el 2026-11-19 es 315\.04 \(.*CONASAMI.*\)\)/);
-  assert.match(en("2025-11-19").explica, /× 557\.6 \(el tope/, "una baja con fecha de 2025 usa el mínimo de 2025, no el de hoy");
-  assert.match(en("2027-01-15").explica, /× 696\.24 \(el tope/, "y desde el 1 de enero de 2027, el de 2027 ($348.12)");
+  assert.match(en("2026-11-19").explica, /× \$630\.08 \(el tope de dos salarios mínimos; el salario mínimo general vigente el 19 nov 2026 es \$315\.04 \(.*CONASAMI.*\)\)/);
+  assert.match(en("2025-11-19").explica, /× \$557\.60 \(el tope/, "una baja con fecha de 2025 usa el mínimo de 2025, no el de hoy");
+  assert.match(en("2027-01-15").explica, /× \$696\.24 \(el tope/, "y desde el 1 de enero de 2027, el de 2027 ($348.12)");
   const falta = en("2028-01-15");
   assert.equal(falta.monto, null); assert.equal(falta.aplica, "revisar"); assert.match(falta.explica, /Falta capturar el salario mínimo oficial de 2028/);
 });
@@ -156,7 +156,7 @@ test("las_indemnizaciones_usan_las_percepciones_de_su_ficha_y_avisan_si_el_salar
   const CON = { ...ANA, percepciones: { revisado: "2026-11-01", por: "Luis", lista: [{ id: "a", nombre: "Despensa", clase: "despensa", tipo: "fija", monto: 700, periodo: "semana", desde: "2025-01-01" }] } };
   const p = proponerBaja({ persona: CON, causa: "despido_injustificado", fecha: DIA, cuenta: cuenta(CON), minimo: SM(300) });
   assert.equal(p.integrado, 484); assert.equal(p.integradoCompleto, true); assert.equal(de(p, "indemnizacion_3m").monto, 90 * 484);
-  assert.match(de(p, "indemnizacion_3m").explica, /despensa 100 \(700 por semana, entre 7/); assert.equal(de(p, "indemnizacion_3m").aplica, "revisar", "completo o no, la indemnización se revisa y se autoriza");
+  assert.match(de(p, "indemnizacion_3m").explica, /despensa \$100 \(\$700 por semana, entre 7/); assert.equal(de(p, "indemnizacion_3m").aplica, "revisar", "completo o no, la indemnización se revisa y se autoriza");
   assert.ok(!p.avisos.some(a => /es un piso/.test(a)));
   assert.ok(propone("despido_injustificado").avisos.some(a => /El salario integrado es un piso: nadie ha revisado/.test(a)));
   assert.ok(!propone("renuncia").avisos.some(a => /es un piso/.test(a)), "en un finiquito no hay indemnización: no estorba");
@@ -170,7 +170,7 @@ test("la_prima_de_antiguedad_de_quien_cobra_por_semana_usa_la_semana_entre_siete
   const pa = de(p, "prima_antiguedad");
   assert.equal(pa.aplica, "si", "renuncia con 15 años o más");
   // 500 está entre el mínimo (300) y el doble (600): la base es su diario de ley, 3,500 ÷ 7.
-  assert.match(pa.explica, /años × 500 \(/, pa.explica);
+  assert.match(pa.explica, /años × \$500 \(/, pa.explica);
   const conSeis = proponerBaja({ persona: { ...BETO, sueldo_semana: undefined, historialSueldo: [{ desde: "2010-01-01", sueldo_dia: 583.33, anterior: 583.33 }] }, causa: "renuncia", fecha: DIA, cuenta: cuenta(BETO), minimo: SM(300) });
   assert.ok(de(conSeis, "prima_antiguedad").monto > pa.monto, "con 583.33 por día saldría más: la base ya no es la semana entre seis");
 });

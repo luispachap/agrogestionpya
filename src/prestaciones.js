@@ -34,7 +34,7 @@
 //  lleve lo laboral, ni calcula impuestos ni cuotas.
 // ════════════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, negado } from "./eventos.js";
-import { sumarDinero, sueldoVigente, sumarDias } from "./calculos.js";
+import { sumarDinero, sueldoVigente, sumarDias, fechaDicha, periodoCorto, fmt, mesEnPalabras } from "./calculos.js";
 
 export const T_DETERMINADA = "prestacion_determinada", T_PAGO_PRESTACION = "pago_prestacion", T_SALDO_INICIAL = "prestacion_saldo_inicial";
 // Lo que se le descontó de lo que debía cubre su prestación, pero no es dinero que haya salido: el flujo no lo cuenta.
@@ -106,10 +106,10 @@ export function condicionesDe(persona, reglas = {}, remuneraciones = []) {
     if (propia > 0) return { monto: propia, origen: "la base de su ficha", estimado: false };
     // Quien cobra por semana: la base es su salario diario de LEY, la semana entre 7 (Luis, 23 nov), no la parte del
     // día que se le paga (semana entre 6) ni la que cayó en la fecha.
-    if (fijo) { const v = sueldoVigente(persona, fecha); return { monto: v.deLey ?? v.sueldo, origen: `${v.semana ? `su sueldo de la semana (${v.semana}) entre 7, su salario diario` : "su sueldo por día"}${v.origen === "historial" ? " de esa fecha" : " de hoy (no hay historial de esa fecha)"}`, estimado: v.estimado === true }; }
+    if (fijo) { const v = sueldoVigente(persona, fecha); return { monto: v.deLey ?? v.sueldo, origen: `${v.semana ? `su sueldo de la semana (${fmt(v.semana)}) entre 7, su salario diario` : "su sueldo por día"}${v.origen === "historial" ? " de esa fecha" : " de hoy (no hay historial de esa fecha)"}`, estimado: v.estimado === true }; }
     const p = promedioDiario(remuneraciones, fecha, nProm);
-    if (p.monto == null) return { monto: null, origen: "", estimado: true, revisar: `no hay días trabajados registrados hasta el ${fecha} con qué promediar lo que gana` };
-    return { monto: p.monto, origen: `el promedio de sus últimos ${p.dias} días trabajados (${p.desde} a ${p.hasta})`, estimado: p.dias < nProm, revisar: p.dias < nProm ? `el promedio sale de sólo ${p.dias} día${p.dias === 1 ? "" : "s"} trabajado${p.dias === 1 ? "" : "s"}; se piden ${nProm}` : "" };
+    if (p.monto == null) return { monto: null, origen: "", estimado: true, revisar: `no hay días trabajados registrados hasta el ${fechaDicha(fecha)} con qué promediar lo que gana` };
+    return { monto: p.monto, origen: `el promedio de sus últimos ${p.dias} días trabajados (${periodoCorto(p.desde, p.hasta)})`, estimado: p.dias < nProm, revisar: p.dias < nProm ? `el promedio sale de sólo ${p.dias} día${p.dias === 1 ? "" : "s"} trabajado${p.dias === 1 ? "" : "s"}; se piden ${nProm}` : "" };
   };
   return {
     ingreso: persona?.fechaIngreso || null, sinPrestaciones: f.sin === true, sinPorque: limpio(f.sinPorque), falta, fijo,
@@ -142,7 +142,7 @@ function generar(cond, concepto, p, desde, hasta) {
     const b = menor(finDeMes(a), hasta), dias = diasDeAaB(a, b), base = cond.baseDe(concepto === "aguinaldo" ? "aguinaldo" : "vacaciones", b);
     const porAnio = concepto === "aguinaldo" ? cond.aguinaldoDias : concepto === "vacaciones" ? cond.vacDias(p.n) : cond.vacDias(p.n) * cond.primaPct / 100;
     filas.push({ mes: a.slice(0, 7), fecha: b, dias, monto: base.monto == null ? null : base.monto * porAnio * dias / 365, estimado: base.estimado, revisar: base.revisar || "",
-      explica: base.monto == null ? "" : `${dias} día${dias === 1 ? "" : "s"} de ${a.slice(0, 7)} × ${centavos(porAnio)} días al año × ${base.monto} (${base.origen}) ÷ 365` });
+      explica: base.monto == null ? "" : `${dias} día${dias === 1 ? "" : "s"} de ${mesEnPalabras(a)} × ${centavos(porAnio)} días al año × ${fmt(base.monto)} (${base.origen}) ÷ 365` });
     a = sumarDias(b, 1);
   }
   return filas;
@@ -211,7 +211,7 @@ export function provisionDe(persona, eventos, { inicio: corte, inicioAguinaldo =
   const loDicho = () => determinadasDe(eventos, persona.id).filter(d => CONCEPTOS_PRESTACION[d.datos.concepto] && desdeElCorte(d)).map(d => {
     const ini = saldosInicialesDe(eventos, persona.id).find(x => x.datos.concepto === d.datos.concepto && x.datos.periodo === d.datos.periodo && x.datos.monto != null), antes = ini ? ini.datos.monto : 0;
     return { personaId: persona.id, nombre: persona.nombre, concepto: d.datos.concepto, periodo: d.datos.periodo, mes: diaDelAjuste(d).slice(0, 7), fecha: diaDelAjuste(d), monto: centavos(d.datos.monto - antes), dias: 0, estimado: false, previo: false, ajuste: true, ev: d.id,
-      explica: `Se determinó en ${d.datos.monto}${ini ? `; ya había ${antes} de saldo inicial` : ""}. La app no le había generado nada antes: entra completo` }; }).filter(r => r.monto !== 0);
+      explica: `Se determinó en ${fmt(d.datos.monto)}${ini ? `; ya había ${fmt(antes)} de saldo inicial` : ""}. La app no le había generado nada antes: entra completo` }; }).filter(r => r.monto !== 0);
   if (cond.sinPrestaciones) return { renglones: loDicho(), porRevisar: [], cond, porque: `En su ficha dice que no genera prestaciones aquí${cond.sinPorque ? `: ${cond.sinPorque}` : " (y no dice por qué: hay que revisarlo)"}.` };
   if (cond.falta.length) return { renglones: loDicho(), porRevisar: [], cond, porque: `Pendiente de revisión: falta ${cond.falta.join(" y ")}. Mientras tanto no se calcula nada; eso no quiere decir que sea cero.` };
   // Con una baja registrada, deja de generar el último día de trabajo.
@@ -242,7 +242,7 @@ export function provisionDe(persona, eventos, { inicio: corte, inicioAguinaldo =
         const despues = sumarDinero(mios.filter(r => !r.previo).map(r => r.monto)), antesCalc = sumarDinero(mios.filter(r => r.previo).map(r => r.monto));
         const antes = ini ? ini.datos.monto : antesCalc, dif = centavos(det.datos.monto - antes - despues);
         if (dif !== 0) renglones.push({ ...base, mes: diaDelAjuste(det).slice(0, 7), fecha: diaDelAjuste(det), monto: dif, dias: 0, estimado: false, previo: false, ajuste: true, ev: det.id,
-          explica: `Se determinó en ${det.datos.monto}; ya había ${antes} de antes del corte (${ini ? "saldo inicial capturado" : "calculado por la app: no hay saldo inicial capturado"}) y ${despues} generados después: la diferencia es el ajuste` });
+          explica: `Se determinó en ${fmt(det.datos.monto)}; ya había ${fmt(antes)} de antes del corte (${ini ? "saldo inicial capturado" : "calculado por la app: no hay saldo inicial capturado"}) y ${fmt(despues)} generados después: la diferencia es el ajuste` });
       }
     }
   }
@@ -263,7 +263,7 @@ export function proponer(persona, concepto, periodo, corte, reglas, remuneracion
   const porAnio = concepto === "aguinaldo" ? cond.aguinaldoDias : concepto === "vacaciones" ? cond.vacDias(p.n) : cond.vacDias(p.n) * cond.primaPct / 100;
   const monto = centavos(base.monto * porAnio * dias / enElAnio);
   return { ok: true, monto, dias: centavos(porAnio * dias / enElAnio), base: base.monto, estimado: base.estimado, revisar: base.revisar || "",
-    explica: `${centavos(porAnio)} días por año completo × ${dias} de ${enElAnio} días del periodo × ${base.monto} (${base.origen})` };
+    explica: `${centavos(porAnio)} días por año completo × ${dias} de ${enElAnio} días del periodo × ${fmt(base.monto)} (${base.origen})` };
 }
 
 export function determinar({ permitido, eventos, persona, concepto, periodo, corte, monto, dias = null, base = null, calculo = "", autorizo, quien, cuando, capturado, fecha, azar }) {
@@ -293,7 +293,7 @@ export function pagarPrestacion({ permitido, eventos, persona, concepto, periodo
   const debe = det ? det.datos.monto : ini.datos.monto;
   const ya = sumarDinero(pagosDePrestacion(eventos, persona.id).filter(p => p.datos.concepto === concepto && p.datos.periodo === String(periodo)).map(p => p.datos.monto));
   const avisos = [];
-  if (sumarDinero(ya, m) > debe + 0.004) avisos.push(`Con este pago van ${sumarDinero(ya, m)} entregados y lo que se debía son ${debe}. Se registra igual; revisa que no sea un pago doble.`);
+  if (sumarDinero(ya, m) > debe + 0.004) avisos.push(`Con este pago van ${fmt(sumarDinero(ya, m))} entregados y lo que se debía son ${fmt(debe)}. Se registra igual; revisa que no sea un pago doble.`);
   if (!comprobante) avisos.push("Quedó sin comprobante.");
   return { ok: true, avisos, evento: nuevoEvento({ tipo: T_PAGO_PRESTACION, cuando, capturado, fecha, quien, azar, origen: (det || ini).id, relacion: "paga", datos: { personaId: persona.id, nombre: limpio(persona.nombre), concepto, periodo: String(periodo), monto: centavos(m), medio, ...(comprobante ? { comprobante } : {}), nota: limpio(nota) } }) };
 }
@@ -343,7 +343,7 @@ export function cuentaDe(persona, eventos, { inicio, inicioAguinaldo = null, hoy
     for (const f of filas.filter(f => f.propio)) {
       const x = conceptos[f.clave];
       if (f.ajuste !== 0) renglones.push({ personaId: persona.id, nombre: persona.nombre, concepto: f.clave, periodo: "baja", mes: baja.datos.fecha.slice(0, 7), fecha: baja.datos.fecha, monto: f.ajuste, dias: 0, estimado: false, previo: false, ajuste: true, ev: baja.id,
-        explica: `Al terminar la relación se determinó en ${f.monto} y ya había ${f.yaGenerado} generados: la diferencia es el ajuste` });
+        explica: `Al terminar la relación se determinó en ${fmt(f.monto)} y ya había ${fmt(f.yaGenerado)} generados: la diferencia es el ajuste` });
       x.ajustes = sumarDinero(x.ajustes, f.ajuste); x.alCosto = sumarDinero(x.alCosto, f.ajuste); x.enBaja = f.monto; x.pendiente = 0;   // lo que se le debe ya está en la baja
     }
     const pagado = sumarDinero(pagosBaja.map(p => p.datos.monto));

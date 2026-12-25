@@ -7,7 +7,7 @@ import { estadoDelAlmacen, costoDeConsumos } from "../movimientos.js";
 import { costoDeVehiculos, indirectoPorParcela } from "../vehiculos.js";
 import { cortesVigentes, instanteDeCorte as instanteDeCortePara } from "../cortes.js";
 import { tiempoEsperando } from "../espera.js";
-import { fmt, fmtN, sumarDinero, fechaLocal, diaConNombre, fechaCorta } from "../calculos";
+import { fmt, fmtN, sumarDinero, fechaLocal, diaConNombre, fechaCorta, fechaDicha, mesEnPalabras } from "../calculos";
 import { personasDeRayaLigadas, llaveDeNombre } from "../costoRaya.js";
 import { today, nombreEjecutorAct, quienesChecan, horaCorta, quienDe, ReglasDelRancho } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
@@ -75,8 +75,8 @@ function ManoDeObra({ data, add, session, onClose }) {
     if (e.tipo === "marca") return { titulo: `${base} · ${e.datos.sentido}`, linea: `${e.datos.via === "qr" ? "Con credencial" : e.datos.via === "pin" ? "Con PIN" : e.datos.via === "remoto" ? `Directo a ${e.datos.lugar?.nombre || "campo"}` : `A mano: "${e.datos.motivo || ""}"`} · ${quienFue}` };
     if (e.tipo === "asignacion") return { titulo: `${base} · asignado a ${e.datos.bodega ? parcela(`b:${e.datos.bodega}`) : e.datos.vehiculoId ? (e.datos.vehiculo || "un vehículo") : parcela(e.datos.parcelaId)}`, linea: `${e.datos.actividad}${e.datos.cuadrilla ? ` · ${e.datos.cuadrilla}` : ""} · junto con ${e.datos.trabajadorIds.length - 1} más · ${quienFue}` };
     if (e.tipo === "destajo") return { titulo: `${base} · destajo`, linea: `${e.datos.produccion ? "Con lo que hizo cada quien" : `${fmtN(e.datos.cantidad)} ${e.datos.unidad} entre ${e.datos.trabajadorIds.length}${e.datos.parejo ? ", repartido parejo" : ""}`} · a ${fmt(e.datos.tarifa)} por ${e.datos.unidad} · ${quienFue}` };
-    if (e.tipo === "cuadrilla_dia") return { titulo: `${e.fecha} · ${e.datos.cuadrilla} en ${parcela(e.datos.parcelaId)}`, linea: `${e.datos.actividad} · ${e.datos.modalidad === "precio" ? e.datos.precio.personas : pagosDe(e).length} persona(s) · ${e.datos.modalidad === "dia" ? "pago por día" : e.datos.modalidad === "precio" ? `precio por el trabajo: ${fmt(e.datos.precio.monto)}` : `destajo a ${fmt(e.datos.destajo.tarifa)} por ${e.datos.destajo.unidad}${e.datos.destajo.parejo ? `, repartido parejo (lo autorizó ${e.datos.destajo.autorizoParejo})` : ""}`}${e.datos.responsable ? ` · responsable: ${e.datos.responsable}` : ""} · ${quienFue}` };
-    if (e.tipo === "traslado_cuadrilla") return { titulo: `${e.fecha} · transporte de ${e.datos.cuadrilla}`, linea: `${e.datos.tipo === "flete" ? `Flete externo de ${fmt(e.datos.monto)}` : e.datos.tipo === "propio" ? `Vehículo propio: ${e.datos.vehiculo}` : "Sin transporte"} · ${quienFue}` };
+    if (e.tipo === "cuadrilla_dia") return { titulo: `${fechaDicha(e.fecha)} · ${e.datos.cuadrilla} en ${parcela(e.datos.parcelaId)}`, linea: `${e.datos.actividad} · ${e.datos.modalidad === "precio" ? e.datos.precio.personas : pagosDe(e).length} persona(s) · ${e.datos.modalidad === "dia" ? "pago por día" : e.datos.modalidad === "precio" ? `precio por el trabajo: ${fmt(e.datos.precio.monto)}` : `destajo a ${fmt(e.datos.destajo.tarifa)} por ${e.datos.destajo.unidad}${e.datos.destajo.parejo ? `, repartido parejo (lo autorizó ${e.datos.destajo.autorizoParejo})` : ""}`}${e.datos.responsable ? ` · responsable: ${e.datos.responsable}` : ""} · ${quienFue}` };
+    if (e.tipo === "traslado_cuadrilla") return { titulo: `${fechaDicha(e.fecha)} · transporte de ${e.datos.cuadrilla}`, linea: `${e.datos.tipo === "flete" ? `Flete externo de ${fmt(e.datos.monto)}` : e.datos.tipo === "propio" ? `Vehículo propio: ${e.datos.vehiculo}` : "Sin transporte"} · ${quienFue}` };
     if (e.tipo === "aclaracion") return { titulo: `Aclarado: ${CAUSAS_SIN_ASIGNAR[e.datos.causa] || e.datos.causa}`, linea: `${e.datos.nota ? `"${e.datos.nota}" · ` : ""}${quienFue}` };
     return { titulo: `${base} · ${e.tipo}`, linea: quienFue };
   };
@@ -84,7 +84,7 @@ function ManoDeObra({ data, add, session, onClose }) {
     <button key={i} className="jor-fila" onClick={() => setRastro(p)}>
       <span className="mn-tx" style={{ flex: 1 }}>
         <span className="mn-n">{vista === "parcela" ? nombre(p.trabajadorId) : parcela(p.parcelaId)}</span>
-        <span className="mn-s">{p.fecha !== rango.desde || rango.desde !== rango.hasta ? `${p.fecha} · ` : ""}{p.actividad || (p.sinHoras ? "no checó salida" : p.causa ? CAUSAS_SIN_ASIGNAR[p.causa] : "sin asignar, por aclarar")} · {p.modalidad === "flete" ? "transporte" : p.modalidad === "destajo" ? `${fmtN(p.unidades)} ${p.unidad}` : p.deActividad ? "" : p.deCuadrilla ? "su día" : horasDe(p.minutos)}{p.deActividad ? "" : " · "}{modalidad[p.modalidad]}</span>
+        <span className="mn-s">{p.fecha !== rango.desde || rango.desde !== rango.hasta ? `${fechaDicha(p.fecha)} · ` : ""}{p.actividad || (p.sinHoras ? "no checó salida" : p.causa ? CAUSAS_SIN_ASIGNAR[p.causa] : "sin asignar, por aclarar")} · {p.modalidad === "flete" ? "transporte" : p.modalidad === "destajo" ? `${fmtN(p.unidades)} ${p.unidad}` : p.deActividad ? "" : p.deCuadrilla ? "su día" : horasDe(p.minutos)}{p.deActividad ? "" : " · "}{modalidad[p.modalidad]}</span>
       </span>
       <b>{fmt(p.monto)}</b><span className="mn-fl">›</span>
     </button>
@@ -128,7 +128,7 @@ function ManoDeObra({ data, add, session, onClose }) {
           <div className="card">
             <div className="card-title">Capturado como actividad</div>
             {aMano.slice().sort((x, y) => (y.fecha || "").localeCompare(x.fecha || "")).slice(0, 40).map(a => (
-              <div key={a.id} className="mo-act"><span>{a.tipo || "Actividad"} · {parcela(a.parcelaId)}<div className="text-xs text-muted">{a.fecha} · {a.trabajadorNombre || a.registradoPor?.nombre || nombreEjecutorAct(data, a.registradoPor)}{a.cuadrilla_personas ? ` · ${a.cuadrilla_personas} personas` : ""}</div></span><span /><b>{fmt(a.costoMO)}</b></div>
+              <div key={a.id} className="mo-act"><span>{a.tipo || "Actividad"} · {parcela(a.parcelaId)}<div className="text-xs text-muted">{fechaDicha(a.fecha)} · {a.trabajadorNombre || a.registradoPor?.nombre || nombreEjecutorAct(data, a.registradoPor)}{a.cuadrilla_personas ? ` · ${a.cuadrilla_personas} personas` : ""}</div></span><span /><b>{fmt(a.costoMO)}</b></div>
             ))}
             {aMano.length > 40 && <div className="text-xs text-muted">Y {aMano.length - 40} más en el periodo (suman en el total de arriba).</div>}
             <div className="text-xs text-muted" style={{ marginTop: 8 }}>Es lo que se tecleó en una actividad. Si ese mismo día la persona checó, cuenta lo del checador y esto no se suma (una sola fuente por día).</div>
@@ -169,8 +169,8 @@ function ManoDeObra({ data, add, session, onClose }) {
         {(cq.pendientes.length > 0 || cq.propios.length > 0) && (
           <div className="card">
             <div className="card-title">Transporte de cuadrillas</div>
-            {cq.pendientes.map((x, i) => <div key={"p" + i} className="jor-marca" style={{ color: "var(--gold)" }}><b>{x.cuadrilla}</b> · {x.fecha} · {fmt(x.monto)}<div className="text-xs text-muted">{x.dice}</div></div>)}
-            {cq.propios.map((x, i) => <div key={"v" + i} className="jor-marca"><b>{x.cuadrilla}</b> · {x.fecha} · {x.vehiculo || "vehículo propio"}{x.personas ? ` · ${x.personas} personas` : ""}<div className="text-xs text-muted">No lleva importe aquí: su costo sale del combustible, mantenimiento y operador de ese vehículo.</div></div>)}
+            {cq.pendientes.map((x, i) => <div key={"p" + i} className="jor-marca" style={{ color: "var(--gold)" }}><b>{x.cuadrilla}</b> · {fechaDicha(x.fecha)} · {fmt(x.monto)}<div className="text-xs text-muted">{x.dice}</div></div>)}
+            {cq.propios.map((x, i) => <div key={"v" + i} className="jor-marca"><b>{x.cuadrilla}</b> · {fechaDicha(x.fecha)} · {x.vehiculo || "vehículo propio"}{x.personas ? ` · ${x.personas} personas` : ""}<div className="text-xs text-muted">No lleva importe aquí: su costo sale del combustible, mantenimiento y operador de ese vehículo.</div></div>)}
           </div>
         )}
         {vehiculos.length > 0 && (
@@ -195,7 +195,7 @@ function ManoDeObra({ data, add, session, onClose }) {
             <div className="text-xs text-muted" style={{ marginBottom: 10 }}>Es el mismo dinero del historial del vehículo, visto desde las parcelas: no es un gasto más. Se reparte por mes completo (lo de cada mes entre los usos de ese mes), así que aquí sale todo el mes aunque arriba estés viendo un día.</div>
             {repartos.map(v => (
               <div key={`${v.vehiculoId}-${v.mes}`} style={{ marginBottom: 12 }}>
-                <div className="flex-b"><b>{v.nombre} · {v.mes}</b><b>{fmt(v.costoReal)}</b></div>
+                <div className="flex-b"><b>{v.nombre} · {mesEnPalabras(v.mes)}</b><b>{fmt(v.costoReal)}</b></div>
                 {v.depreciacion > 0 && <div className="mo-act"><span>Incluye depreciación del periodo (calculada, no pagada)</span><span /><b>{fmt(v.depreciacion)}</b></div>}
                 {v.modo === "cuota" ? <div className="text-sm" style={{ marginTop: 4 }}>{v.dice}</div> : <>
                   <div className="mo-act"><span>Repartido a parcelas</span><span /><b>{fmt(v.repartido)}</b></div>
@@ -229,7 +229,7 @@ function ManoDeObra({ data, add, session, onClose }) {
             <div className="card-title" style={{ color: "var(--gold)" }}>Por revisar ({r.avisos.length + dobles.length})</div>
             {/* Lo mismo de varias personas el mismo día se dice una vez, con sus nombres. */}
             {[...r.avisos.reduce((m, a) => { const k = `${a.fecha}|${a.dice}`; if (!m.has(k)) m.set(k, { fecha: a.fecha, dice: a.dice, ids: [] }); m.get(k).ids.push(a.trabajadorId); return m; }, new Map()).values()].map((g, i) => <div key={i} className="jor-marca"><b>{diaConNombre(g.fecha).split(" ")[0]} {fechaCorta(g.fecha)}</b> · {[...new Set(g.ids)].map(nombre).sort().join(", ")}<div className="text-xs text-muted">{g.dice}</div></div>)}
-            {dobles.map((d, i) => <div key={"d" + i} className="jor-marca"><b>{nombre(d.trabajadorId)}</b> · {d.fecha}<div className="text-xs text-muted">Ese día también tiene una actividad tecleada a mano en {parcela(d.parcelaId)}. No se cuenta dos veces: manda lo del checador. Conviene cancelar la tecleada para que no confunda.</div></div>)}
+            {dobles.map((d, i) => <div key={"d" + i} className="jor-marca"><b>{nombre(d.trabajadorId)}</b> · {fechaDicha(d.fecha)}<div className="text-xs text-muted">Ese día también tiene una actividad tecleada a mano en {parcela(d.parcelaId)}. No se cuenta dos veces: manda lo del checador. Conviene cancelar la tecleada para que no confunda.</div></div>)}
           </div>
         )}
 
@@ -265,7 +265,7 @@ function ManoDeObra({ data, add, session, onClose }) {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) { setRastro(null); setAclara(null); } }}>
           <div className="modal-sheet">
             <div className="flex-b" style={{ marginBottom: 6 }}><span className="card-title" style={{ marginBottom: 0 }}>De dónde sale {fmt(rastro.monto)}</span><button className="acc-link" onClick={() => { setRastro(null); setAclara(null); }}>Cerrar</button></div>
-            <div className="text-sm" style={{ marginBottom: 10 }}>{nombre(rastro.trabajadorId)} · {parcela(rastro.parcelaId)} · {rastro.fecha}</div>
+            <div className="text-sm" style={{ marginBottom: 10 }}>{nombre(rastro.trabajadorId)} · {parcela(rastro.parcelaId)} · {fechaDicha(rastro.fecha)}</div>
             {rastro.evs.map(id => { const d = decir(id); return <div key={id} className="jor-marca"><b>{d.titulo}</b><div className="text-xs text-muted">{d.linea}</div></div>; })}
             <div className="text-xs text-muted" style={{ marginTop: 10 }}>
               {rastro.deActividad ? (rastro.deActividad._deRaya ? <>De la raya: {rastro.deActividad._deRaya.documento}, hoja {rastro.deActividad._deRaya.hoja}, renglón {rastro.deActividad._deRaya.renglon}. Esa semana se le pagaron {fmt(rastro.deActividad._deRaya.pagoSemana)} en efectivo{rastro.deActividad._deRaya.dispersion ? ` y ${fmt(rastro.deActividad._deRaya.dispersion)} por transferencia${rastro.deActividad._deRaya.estimado ? " (estimado)" : ""}` : ""}, y se reparten entre los días que trae escritos.{rastro.deActividad._deRaya.porque ? ` ${rastro.deActividad._deRaya.porque}` : ""}</> : "Se capturó a mano como una actividad de ese día.") : rastro.modalidad === "precio" ? "Cuadrilla, precio por el trabajo: una cantidad acordada por todo, pagada al grupo. No se le reparte a cada persona." : rastro.vehiculoId ? "Tiempo operando el vehículo: la parte de su día que le toca a ese rato. Sale de lo que ya gana." : rastro.deCuadrilla && rastro.modalidad === "dia" ? "Cuadrilla, pago por día: lo que se acordó con esta persona por ese día." : rastro.modalidad === "dia" ? "Cobra por día: su día se reparte entre lo que hizo, según el tiempo en cada cosa." : rastro.modalidad === "hora" ? `Cobra por hora: sólo el tiempo que se sabe, sobre un día de ${ajusteVigente(data.eventos, "horas_jornada").valor} horas.` : rastro.parejo ? "Destajo: sólo se sabía el total del grupo y se repartió parejo." : rastro.modalidad === "flete" ? `Flete externo repartido: ${CRITERIOS_FLETE[rastro.criterio] || ""}.` : "Destajo: lo que hizo esta persona por el precio de cada unidad."}

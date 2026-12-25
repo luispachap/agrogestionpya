@@ -62,7 +62,7 @@
 // ============================================================
 
 import { normalizar } from "./lectura.js";
-import { fechaLocal, sumarDias } from "./calculos.js";
+import { fechaLocal, sumarDias, fechaDicha } from "./calculos.js";
 import { numeroDicho, aQuienesSeRefiere, deQueParcela, partirEnDichos } from "./voz.js";
 
 // Un dato que falta NO es un cero. Number(null) da 0, y un cero se suma y
@@ -695,7 +695,7 @@ export function chocanLasTareas(tareas) {
         if (a.hora && b.hora && a.hora === b.hora) {
           choques.push({
             tipo: "persona", persona, tareas: [a, b], hora: a.hora,
-            dice: `${persona.nombre} quedó en dos tareas a las ${a.hora} del ${a.fecha}` +
+            dice: `${persona.nombre} quedó en dos tareas a las ${a.hora} del ${fechaDicha(a.fecha)}` +
               (mismoLugar ? "" : `: una en ${a.parcela?.nombre || "un lugar que no se dijo"} y otra en ${b.parcela?.nombre || "un lugar que no se dijo"}`) +
               ". Una persona no se parte en dos: dinos cuál de las dos es.",
           });
@@ -704,7 +704,7 @@ export function chocanLasTareas(tareas) {
         if ((!a.hora || !b.hora) && a.parcela && b.parcela && !mismoLugar) {
           porRevisar.push({
             tipo: "persona sin hora", persona, tareas: [a, b],
-            dice: `${persona.nombre} tiene dos tareas el ${a.fecha}, en ${a.parcela.nombre} y en ${b.parcela.nombre}. ` +
+            dice: `${persona.nombre} tiene dos tareas el ${fechaDicha(a.fecha)}, en ${a.parcela.nombre} y en ${b.parcela.nombre}. ` +
               "No se dijo la hora de al menos una, así que NO se sabe si chocan: puede que le dé tiempo a las dos.",
           });
         }
@@ -737,7 +737,7 @@ export function chocanLasTareas(tareas) {
         if (a.hora && b.hora && a.hora === b.hora) {
           choques.push({
             tipo: "maquina", maquina, fecha, tareas: [a, b], hora: a.hora,
-            dice: `El ${maquina.nombre} quedó con ${nombres.join(" y ")} a las ${a.hora} del ${fecha}. ` +
+            dice: `El ${maquina.nombre} quedó con ${nombres.join(" y ")} a las ${a.hora} del ${fechaDicha(fecha)}. ` +
               "Un tractor no se parte en dos: dinos con cuál de los dos se queda.",
           });
           continue;
@@ -745,7 +745,7 @@ export function chocanLasTareas(tareas) {
         if (!a.hora || !b.hora) {
           porRevisar.push({
             tipo: "maquina sin hora", maquina, fecha, tareas: [a, b],
-            dice: `El ${maquina.nombre} quedó con ${nombres.join(" y ")} el ${fecha}. ` +
+            dice: `El ${maquina.nombre} quedó con ${nombres.join(" y ")} el ${fechaDicha(fecha)}. ` +
               "No se dijo la hora de al menos una, así que NO se sabe si se empalman: puede que uno lo use en la mañana y el otro en la tarde.",
           });
         }

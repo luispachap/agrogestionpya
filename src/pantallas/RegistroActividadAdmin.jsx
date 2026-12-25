@@ -1,7 +1,7 @@
 // La pantalla «RegistroActividadAdmin» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha } from "../calculos.js";
 import { useState, useEffect } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos";
@@ -322,7 +322,7 @@ function RegistroActividadAdmin({ data, add, upd, setInv, session, onClose, parc
                   <select className="inp" value={form.siembraId} onChange={e => setForm(f => ({ ...f, siembraId: e.target.value }))}>
                     <option value="">Automático (según la fecha)</option>
                     {activas.map(s => (
-                      <option key={s.id} value={s.id}>{s.cultivoNombre}{s.variedadNombre ? ` · ${s.variedadNombre}` : ""} (desde {s.fechaSiembra})</option>
+                      <option key={s.id} value={s.id}>{s.cultivoNombre}{s.variedadNombre ? ` · ${s.variedadNombre}` : ""} (desde {fechaDicha(s.fechaSiembra)})</option>
                     ))}
                     <option value="__repartir__">Repartir entre todas (proporcional)</option>
                   </select>

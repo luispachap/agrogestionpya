@@ -5,7 +5,7 @@ import { cambioPermitido, cancelarEvento } from "../eventos.js";
 import { ajusteVigente } from "../cuadrillas.js";
 import { entregar, cerrar as cerrarEntrega, seQueda, consumirDirecto, transferir, resolver as resolverAlmacen, estadoDelAlmacen, porCerrar, porRevisar, costoDeConsumos, textoDeArticulo, leerArticulo, CAUSAS_BAJA, NAVE as ALMACEN_PRINCIPAL } from "../movimientos.js";
 import { DE_FABRICA as ACTIVIDADES_DE_FABRICA } from "../actividades.js";
-import { fmt, fmtN, sumarDias } from "../calculos";
+import { fmt, fmtN, sumarDias, fechaDicha } from "../calculos";
 import { today, Foto, horaCorta, quienDe, LectorQR, DibujoQR, ReglasDelRancho, RecepcionDeCompras } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
 
@@ -123,8 +123,8 @@ function EntregasAlmacen({ data, add, upd, session, onNav, onClose }) {
     <div key={l.id} className="card" style={NIVEL[l.nivel] && l.nivel !== "en_uso" ? { borderColor: NIVEL[l.nivel][1] } : undefined}>
       <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>{l.recibe.nombre}</span><b>{fmtN(l.saldo)} {l.unidad}</b></div>
       <div className="text-sm" style={{ margin: "2px 0 4px" }}>{l.articulo}{l.herramienta ? " · herramienta" : ""} · {l.herramienta ? "prestada" : decirDestino(l.destino)}</div>
-      <div className="text-xs text-muted">{l.dias === 0 ? `Desde hoy a las ${horaCorta(l.desde)}` : `Lo trae desde hace ${l.dias} día(s) (${l.fecha})`}{l.cantidad !== l.saldo ? ` · se le entregaron ${fmtN(l.cantidad)}` : ""} · lo entregó {l.entrego}{l.revisadoHoy ? " · revisado hoy" : ""}</div>
-      {NIVEL[l.nivel] && <div className="text-xs" style={{ color: NIVEL[l.nivel][1], marginTop: 4 }}>{l.nivel === "en_uso" ? `Sigue en uso: se vuelve a preguntar el ${l.proxima}` : NIVEL[l.nivel][0]}</div>}
+      <div className="text-xs text-muted">{l.dias === 0 ? `Desde hoy a las ${horaCorta(l.desde)}` : `Lo trae desde hace ${l.dias} día(s) (${fechaDicha(l.fecha)})`}{l.cantidad !== l.saldo ? ` · se le entregaron ${fmtN(l.cantidad)}` : ""} · lo entregó {l.entrego}{l.revisadoHoy ? " · revisado hoy" : ""}</div>
+      {NIVEL[l.nivel] && <div className="text-xs" style={{ color: NIVEL[l.nivel][1], marginTop: 4 }}>{l.nivel === "en_uso" ? `Sigue en uso: se vuelve a preguntar el ${fechaDicha(l.proxima)}` : NIVEL[l.nivel][0]}</div>}
       {l.usadoAct > 0 && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Ya reportó en sus actividades {fmtN(l.usadoAct)} {l.unidad}: eso ya está contado, no hay que cerrarlo otra vez.</div>}
       <div className="jor-acc">
         <button onClick={() => { setCierre({ lote: l, usado: "", devuelto: "", pasaCant: "", pasaA: "", pasaOtro: "", bajaCant: "", bajaCausa: "", bajaNota: "", bajaValor: "", bajaFoto: null, destino: "", destinoId: "", actividad: "" }); setDice(""); setListo(null); }}>{l.herramienta ? "Regresó o cambió de manos" : "Cerrar: se usó o regresó"}</button>
@@ -227,7 +227,7 @@ function EntregasAlmacen({ data, add, upd, session, onNav, onClose }) {
             <div key={`${x.clase}-${x.ev}`} className="card" style={{ borderColor: "var(--gold)" }}>
               <div className="card-title" style={{ marginBottom: 4 }}>{x.clase === "sin_existencia" ? "Salió sin que alcanzara la existencia" : x.clase === "de_mas" ? "Dos cierres de la misma entrega" : x.clase === "conteos_distintos" ? "Dos conteos que no coinciden" : x.clase === "conteo_cambio" ? "La diferencia de un conteo cambió" : "Cierre sin su entrega"}</div>
               <div className="text-sm">{x.dice}</div>
-              <div className="text-xs text-muted" style={{ marginTop: 4 }}>{x.fecha}{x.quien ? ` · ${x.quien}` : ""}</div>
+              <div className="text-xs text-muted" style={{ marginTop: 4 }}>{fechaDicha(x.fecha)}{x.quien ? ` · ${x.quien}` : ""}</div>
               {quien.rol === "admin" ? <div className="jor-acc"><button onClick={() => { setRevisa({ item: x, texto: "", titulo: "Qué se revisó" }); setDice(""); }}>Dejar escrito qué se revisó</button></div> : <div className="text-xs text-muted" style={{ marginTop: 6 }}>Lo revisa un administrador.</div>}
             </div>
           ))}
@@ -237,7 +237,7 @@ function EntregasAlmacen({ data, add, upd, session, onNav, onClose }) {
             <div key={b.ev} className="card">
               <div className="flex-b"><b>{fmtN(b.cantidad)} {b.unidad} de {b.articulo}</b><b>{b.valor != null ? fmt(b.valor) : "sin valor"}</b></div>
               <div className="text-sm" style={{ margin: "2px 0" }}>{CAUSAS_BAJA[b.causa] || b.causa} · la traía {b.responsable}</div>
-              <div className="text-xs text-muted">{b.fecha} · lo anotó {b.quien}{b.nota ? ` · "${b.nota}"` : ""}</div>
+              <div className="text-xs text-muted">{fechaDicha(b.fecha)} · lo anotó {b.quien}{b.nota ? ` · "${b.nota}"` : ""}</div>
               {b.evidencia && <Foto src={b.evidencia} alt="evidencia" style={{ width: "100%", borderRadius: 10, marginTop: 8, maxHeight: 180, objectFit: "cover" }} />}
               {b.resuelta ? <div className="text-xs" style={{ marginTop: 6 }}>Revisado por {b.resuelta.por}: "{b.resuelta.texto}"</div>
                 : quien.rol === "admin" ? <div className="jor-acc"><button onClick={() => { setRevisa({ item: b, texto: "", titulo: "Qué se decidió" }); setDice(""); }}>Dejar escrito qué se decidió</button></div>
@@ -249,19 +249,19 @@ function EntregasAlmacen({ data, add, upd, session, onNav, onClose }) {
             <div className="card">
               <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Costos que cambiaron después</span><b>{data.ajustesValuacion.total > 0 ? "+" : ""}{fmt(data.ajustesValuacion.total)}</b></div>
               <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>El costo con que se capturó cada consumo no se toca. Esto es la diferencia contra lo que hoy se sabe, y en los reportes sale aparte como "ajustes posteriores".</div>
-              {data.ajustesValuacion.lista.slice(-15).map(a => <div key={a.ev} className="text-xs" style={{ marginBottom: 6 }}><b>{a.diferencia > 0 ? "+" : ""}{fmt(a.diferencia)}</b> · {a.fecha} · {fmtN(a.cantidad)} {a.unidad} de {a.articulo}: {a.original == null ? "sin costo" : fmt(a.original)} → {fmt(a.recalculado)}. {a.porque}</div>)}
+              {data.ajustesValuacion.lista.slice(-15).map(a => <div key={a.ev} className="text-xs" style={{ marginBottom: 6 }}><b>{a.diferencia > 0 ? "+" : ""}{fmt(a.diferencia)}</b> · {fechaDicha(a.fecha)} · {fmtN(a.cantidad)} {a.unidad} de {a.articulo}: {a.original == null ? "sin costo" : fmt(a.original)} → {fmt(a.recalculado)}. {a.porque}</div>)}
             </div>
           )}
           {(revisar.relojes.length > 0 || revisar.conteosSinHora.length > 0) && (
             <div className="card">
               <div className="card-title">La hora de los teléfonos</div>
               {revisar.relojes.length > 0 && <div className="text-sm" style={{ marginBottom: 6 }}>{revisar.relojes.length} movimiento(s) se capturaron en un teléfono con la hora mal puesta. Se acomodaron con la hora del servidor, no con la del teléfono.</div>}
-              {revisar.relojes.slice(-8).map(x => <div key={x.ev} className="text-xs text-muted" style={{ marginBottom: 4 }}>{x.fecha} · {x.quien}{x.articulo ? ` · ${x.articulo}` : ""}: su teléfono iba {x.nota} {x.minutos >= 120 ? `${Math.round(x.minutos / 60)} horas` : `${x.minutos} minutos`}.</div>)}
+              {revisar.relojes.slice(-8).map(x => <div key={x.ev} className="text-xs text-muted" style={{ marginBottom: 4 }}>{fechaDicha(x.fecha)} · {x.quien}{x.articulo ? ` · ${x.articulo}` : ""}: su teléfono iba {x.nota} {x.minutos >= 120 ? `${Math.round(x.minutos / 60)} horas` : `${x.minutos} minutos`}.</div>)}
               {revisar.conteosSinHora.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{revisar.conteosSinHora.length} conteo(s) todavía no tienen la hora comprobada: se hicieron sin señal en un teléfono que no había cotejado su hora. Se confirma solo cuando ese teléfono tenga señal.</div>}
             </div>
           )}
-          {revisar.empalmes.length > 0 && <div className="card"><div className="card-title">Capturado dos veces, contado una</div>{revisar.empalmes.slice(-10).map((x, k) => <div key={k} className="text-xs text-muted" style={{ marginBottom: 4 }}>{x.fecha} · {fmtN(x.cantidad)} {x.unidad} de {x.articulo}: {x.quien} lo reportó en su actividad y también se cerró en su entrega.</div>)}</div>}
-          {revisar.resueltas.length > 0 && <div className="card"><div className="card-title">Ya revisado</div>{revisar.resueltas.slice(-10).map(x => <div key={`${x.clase}-${x.ev}`} className="text-xs text-muted" style={{ marginBottom: 6 }}>{x.fecha} · {x.dice} — <b>{x.resuelta.por}:</b> "{x.resuelta.texto}"</div>)}</div>}
+          {revisar.empalmes.length > 0 && <div className="card"><div className="card-title">Capturado dos veces, contado una</div>{revisar.empalmes.slice(-10).map((x, k) => <div key={k} className="text-xs text-muted" style={{ marginBottom: 4 }}>{fechaDicha(x.fecha)} · {fmtN(x.cantidad)} {x.unidad} de {x.articulo}: {x.quien} lo reportó en su actividad y también se cerró en su entrega.</div>)}</div>}
+          {revisar.resueltas.length > 0 && <div className="card"><div className="card-title">Ya revisado</div>{revisar.resueltas.slice(-10).map(x => <div key={`${x.clase}-${x.ev}`} className="text-xs text-muted" style={{ marginBottom: 6 }}>{fechaDicha(x.fecha)} · {x.dice} — <b>{x.resuelta.por}:</b> "{x.resuelta.texto}"</div>)}</div>}
         </>}
       </div>
 

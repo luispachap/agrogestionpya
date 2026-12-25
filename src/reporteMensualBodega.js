@@ -6,7 +6,7 @@
 //     sus días se DICE en `avisos` y no se corrige.
 //   · Subir el mismo mes otra vez no duplica (identificador por mes y último día con venta); uno más completo manda.
 //   · Los nombres (proveedores) viven en los datos, que sólo ven administración, Dirección y la bodega; nunca en el código.
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, fmt } from "./calculos.js";
 import { vigentes, nuevoEvento } from "./eventos.js";
 
 export const T_MES_EXCEL = "bod_mes_excel";
@@ -150,7 +150,7 @@ export function leerReporteMensual(hojas = [], { nombre = "" } = {}) {
   for (const h of hojas) { const n = String(h.nombre).trim(); if (!/^\d{1,2}$/.test(n)) continue; const dia = Number(n); if (dia < 1 || dia > tope) continue;
     const d = leerDia(h.filas), base = porDia.get(dia) || { dia };
     for (const k of ["efectivo", "transferencia", "creditos", "abonos", "comision"]) if (d[k] != null) base[k] = d[k];
-    if (d.ventas != null && base.ventas != null && Math.abs(d.ventas - base.ventas) > 1) avisos.push(`El día ${dia} dice ${d.ventas} en su hoja y ${base.ventas} en el concentrado: se toma el del concentrado.`);
+    if (d.ventas != null && base.ventas != null && Math.abs(d.ventas - base.ventas) > 1) avisos.push(`El día ${dia} dice ${fmt(d.ventas)} en su hoja y ${fmt(base.ventas)} en el concentrado: se toma el del concentrado.`);
     if (base.ventas == null && d.ventas != null) base.ventas = d.ventas;
     porDia.set(dia, base);
     if ((base.ventas || 0) > 0) for (const p of d.productos) { const z = productos.get(p.nombre) || { nombre: p.nombre, kilos: 0, importe: null, entrada: 0, merma: 0, dias: 0 };
@@ -165,7 +165,7 @@ export function leerReporteMensual(hojas = [], { nombre = "" } = {}) {
   for (const [k, que] of [["ventas", "La venta del mes"], ["provCompra", "Las compras a proveedores"], ["provAbono", "Los abonos a proveedores"], ["sueldos", "Los sueldos"], ["lonches", "Los lonches"], ["gastos", "Los gastos"], ["ranchoAbono", "Los abonos al rancho"]])
     if (informe[k] != null && total[k] != null && Math.abs(informe[k] - total[k]) > 1) avisos.push(`${que}: el informe dice ${informe[k]} y sus días suman ${total[k]}.`);
   const conImporte = [...productos.values()].some(p => p.importe != null), sumaProd = conImporte ? [...productos.values()].reduce((s, p) => sumarDinero(s, p.importe || 0), 0) : null;
-  if (sumaProd != null && total.ventas > 0 && Math.abs(sumaProd - total.ventas) > total.ventas * 0.005) avisos.push(`Lo vendido producto por producto suma ${sumaProd} y la venta del mes es ${total.ventas}: se enseña como viene.`);
+  if (sumaProd != null && total.ventas > 0 && Math.abs(sumaProd - total.ventas) > total.ventas * 0.005) avisos.push(`Lo vendido producto por producto suma ${fmt(sumaProd)} y la venta del mes es ${fmt(total.ventas)}: se enseña como viene.`);
   const proveedores = leerProveedores(hoja(hojas, "PROVEEDORES"), mes);
   return { ok: true, nombre, mes, hasta, completo: hasta === `${mes}-${dd(tope)}` || conVenta.length >= tope - 2, dias, total, informe,
     productos: [...productos.values()].filter(p => p.kilos > 0 || p.importe > 0 || p.merma > 0 || p.entrada > 0).sort((a, b) => (b.importe || 0) - (a.importe || 0) || b.kilos - a.kilos), productosSuman: sumaProd,

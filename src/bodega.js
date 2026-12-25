@@ -19,7 +19,7 @@
 //  Quien manda en la bodega vende, cambia precios y cancela sin pedir autorización: todo queda con su nombre.
 // ═════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, sinRepetir, cancelarEvento, estaVigente } from "./eventos.js";
-import { sumarDinero, multiplicarDinero, sumarDias } from "./calculos.js";
+import { sumarDinero, multiplicarDinero, sumarDias, fechaDicha, fmt } from "./calculos.js";
 
 export const T_PRODUCTO = "bod_producto", T_PRECIO = "bod_precio", T_CLIENTE = "bod_cliente", T_VENTA = "bod_venta", T_NEGOCIO = "bod_negocio";
 // Etapa 2 (13 dic): cobrar lo que quedó debiendo, entregar, los gastos y la caja del día.
@@ -126,7 +126,7 @@ export function ponerPrecio({ eventos = [], productoId, precio, fecha, quien, cu
   const v = numero(precio);
   if (!(v > 0)) return { ok: false, dice: `Falta el precio por kilo de ${p.nombre}.` };
   const antes = precioEn(eventos, productoId, fecha);
-  if (antes.precio === centavos(v)) return { ok: false, igual: true, dice: `${p.nombre} ya está a ${centavos(v)}.` };
+  if (antes.precio === centavos(v)) return { ok: false, igual: true, dice: `${p.nombre} ya está a ${fmt(v)}.` };
   return { ok: true, evento: nuevoEvento({ tipo: T_PRECIO, cuando, fecha, quien, azar, datos: { productoId, nombre: p.nombre, precio: centavos(v), fecha, antes: antes.precio } }) };
 }
 
@@ -224,7 +224,7 @@ export function prepararVenta({ eventos = [], renglones = [], clienteId = CLIENT
     if (!(x.kilos > 0)) return { ok: false, dice: `Faltan los kilos de ${producto.nombre}.` };
     if (x.precio == null) return { ok: false, dice: dia.precio == null ? `${producto.nombre} no tiene precio: ponlo en Precios del día o escríbelo en la venta.` : `El precio de ${producto.nombre} no puede quedar en cero.` };
     if (dia.precio != null && !dia.deHoy) x.precioDe = dia.desde;        // se vendió con el precio que venía de antes
-    if (dia.precio != null && x.precio < dia.precio) avisos.push(`${producto.nombre} va ${sumarDinero(dia.precio, -x.precio)} por kilo abajo del precio del día.`);
+    if (dia.precio != null && x.precio < dia.precio) avisos.push(`${producto.nombre} va ${fmt(sumarDinero(dia.precio, -x.precio))} por kilo abajo del precio del día.`);
     hechos.push(x);
   }
   // Lo que hay y lo que costó: se AVISA, nunca se bloquea (el producto ya está en la báscula).
@@ -234,11 +234,11 @@ export function prepararVenta({ eventos = [], renglones = [], clienteId = CLIENT
     const e = hay.find(y => y.productoId === id); if (!e) continue;
     if (e.seSabe && k > e.kilos + 0.0005) avisos.push(`De ${e.nombre} hay ${Math.max(e.kilos, 0)} kg anotados y se venden ${Math.round(k * 1000) / 1000}: la existencia queda en negativo.`);
     const barato = hechos.find(x => x.productoId === id && e.costo != null && x.precio < e.costo);
-    if (barato) avisos.push(`${e.nombre} se vende a ${barato.precio} y costó ${e.costo} en promedio: va abajo del costo.`);
+    if (barato) avisos.push(`${e.nombre} se vende a ${fmt(barato.precio)} y costó ${fmt(e.costo)} en promedio: va abajo del costo.`);
   }
   const total = hechos.reduce((s, x) => sumarDinero(s, x.importe), 0);
   const con = pagaCon === "" || pagaCon == null ? null : numero(pagaCon);
-  if (con != null && formaPago === "efectivo" && !(con >= total)) return { ok: false, dice: `Paga con menos de lo que es: son ${total}.` };
+  if (con != null && formaPago === "efectivo" && !(con >= total)) return { ok: false, dice: `Paga con menos de lo que es: son ${fmt(total)}.` };
   const datos = {
     folio: folioSiguiente(eventos, fecha, aparato), clienteId: cliente.id, cliente: cliente.nombre, renglones: hechos, total,
     kilos: Math.round(hechos.reduce((s, x) => s + x.kilos, 0) * 1000) / 1000, formaPago, entrega, quienLleva: limpio(quienLleva), nota: limpio(nota), aparato: String(aparato || ""),
@@ -441,7 +441,7 @@ export function cobrar({ eventos = [], clienteId, ventaIds = null, monto, medio,
   notas.sort((a, b) => a.fecha.localeCompare(b.fecha) || String(a.cuando).localeCompare(String(b.cuando)));
   if (!notas.length) return { ok: false, dice: "Ese cliente no tiene notas por cobrar." };
   const debe = notas.reduce((s, v) => sumarDinero(s, v.falta), 0);
-  if (m > debe + 0.004) return { ok: false, dice: `Son ${debe} lo que debe de esas notas; ${centavos(m - debe)} sobran.` };
+  if (m > debe + 0.004) return { ok: false, dice: `Son ${fmt(debe)} lo que debe de esas notas; ${fmt(m - debe)} sobran.` };
   let resta = centavos(m); const partes = [];
   for (const v of notas) { if (resta <= 0) break; const p = Math.min(resta, v.falta); partes.push({ ventaId: v.id, folio: v.folio, monto: centavos(p) }); resta = sumarDinero(resta, -p); }
   return { ok: true, evento: nuevoEvento({ tipo: T_COBRO, cuando, fecha, quien, azar, datos: { clienteId, cliente: notas[0].cliente, monto: centavos(m), medio, partes, nota: limpio(nota) } }) };
@@ -513,7 +513,7 @@ export function gastosDe(eventos = [], { desde, hasta } = {}) {
       if (e.tipo === T_GASTO) return { ...comun, ...e.datos, id: e.id };
       const adelanto = e.tipo === T_ADELANTO;
       return { ...comun, categoria: CATEGORIA_NOMINA, monto: adelanto ? e.datos.monto : e.datos.neto, origen: e.datos.origen, pagado: true, _deNomina: adelanto ? "adelanto" : "pago",
-        comentario: adelanto ? `Adelanto a ${e.datos.nombre}${e.datos.comentario ? `: ${e.datos.comentario}` : ""}` : `${e.datos.nombre}, semana del ${e.datos.semana}` };
+        comentario: adelanto ? `Adelanto a ${e.datos.nombre}${e.datos.comentario ? `: ${e.datos.comentario}` : ""}` : `${e.datos.nombre}, semana del ${fechaDicha(e.datos.semana)}` };
     }).filter(g => g.monto > 0 || g._deNomina !== "pago");
 }
 // Las categorías que se ofrecen: primero las que la bodega más usa, luego las de siempre.
@@ -628,7 +628,7 @@ export function cerrarCaja({ eventos = [], contado, comentario = "", quien, cuan
   const n = numero(contado);
   if (!(n >= 0) || String(contado ?? "").trim() === "") return { ok: false, dice: "Falta el efectivo contado." };
   const diferencia = sumarDinero(n, -c.esperado);
-  if (Math.abs(diferencia) > 0.004 && limpio(comentario).length < 3) return { ok: false, dice: `Hay una diferencia de ${diferencia}: escribe en el comentario qué pasó (o que no se sabe).` };
+  if (Math.abs(diferencia) > 0.004 && limpio(comentario).length < 3) return { ok: false, dice: `Hay una diferencia de ${fmt(diferencia)}: escribe en el comentario qué pasó (o que no se sabe).` };
   const version = cierresDe(eventos).filter(e => e.datos.fecha === fecha).length + 1;
   return { ok: true, evento: nuevoEvento({ tipo: T_CIERRE, cuando, fecha, quien, azar, datos: {
     fecha, version, fondo: c.fondo.monto, esperado: c.esperado, contado: centavos(n), diferencia, comentario: limpio(comentario),
@@ -767,7 +767,7 @@ export function pagarAProveedor({ eventos = [], proveedorId, monto, medio, nota 
   if (!MEDIOS_DE_PAGO_A_PROVEEDOR[medio]) return { ok: false, dice: "Falta con qué se le paga." };
   const debe = saldoDeProveedor(eventos, proveedorId);
   if (!(debe > 0)) return { ok: false, dice: `A ${proveedor.nombre} no se le debe nada.` };
-  if (m > debe + 0.004) return { ok: false, dice: `Es más de lo que se le debe: son ${debe}.` };
+  if (m > debe + 0.004) return { ok: false, dice: `Es más de lo que se le debe: son ${fmt(debe)}.` };
   return { ok: true, evento: nuevoEvento({ tipo: T_PAGO_PROVEEDOR, cuando, fecha, quien, azar, datos: { proveedorId, proveedor: proveedor.nombre, monto: centavos(m), medio, nota: limpio(nota), quedaDebiendo: sumarDinero(debe, -m) } }) };
 }
 // A cuánto se le ha comprado un producto, compra por compra (el histórico de compra).
@@ -873,7 +873,7 @@ export function movimientosDe(eventos = [], productoId, cuantos = 30) {
   for (const e of sinRepetir(eventos)) {
     const vivo = estaVigente(e), base = { id: e.id, fecha: e.fecha, cuando: e.cuando, quien: e.quien?.nombre || "", cancelado: !vivo, _evento: e };
     if (e.tipo === T_VENTA) for (const r of e.datos.renglones || []) { if (r.productoId === productoId) l.push({ ...base, clase: "venta", kilos: -r.kilos, dice: `Venta ${e.datos.folio} · ${e.datos.cliente}` }); }
-    else if (e.tipo === T_COMPRA) for (const r of e.datos.renglones || []) { if (r.productoId === productoId) l.push({ ...base, clase: "compra", kilos: r.kilos, dice: `Compra a ${e.datos.proveedor} a ${r.precio} el kilo` }); }
+    else if (e.tipo === T_COMPRA) for (const r of e.datos.renglones || []) { if (r.productoId === productoId) l.push({ ...base, clase: "compra", kilos: r.kilos, dice: `Compra a ${e.datos.proveedor} a ${fmt(r.precio)} el kilo` }); }
     else if (e.datos?.productoId !== productoId) continue;
     else if (e.tipo === T_ENTRADA) l.push({ ...base, clase: "entrada", kilos: e.datos.kilos, dice: `Llegó del rancho${e.datos.origen ? ` (${e.datos.origen})` : ""}` });
     else if (e.tipo === T_AJUSTE) l.push({ ...base, clase: "ajuste", kilos: e.datos.kilos, dice: `${CAUSAS_DE_AJUSTE[e.datos.causa]?.nombre || "Ajuste"}${e.datos.nota ? `: ${e.datos.nota}` : ""}` });

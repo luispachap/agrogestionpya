@@ -7,7 +7,7 @@
 // el registro del INIFAP: es una estimación para ese punto, y se dice. Tiene unos cinco días de atraso.
 // Reglas: sin lugar no se pide; un dato que no vino es «no se sabe», no cero; sólo DICE cómo estuvo — nunca por qué
 // pasó algo en el cultivo (eso lo decide quien sabe, viendo las dos cosas juntas). No guarda nada.
-import { sumarDias } from "./calculos.js";
+import { sumarDias, fechaDicha } from "./calculos.js";
 
 export const FUENTE_HISTORICO = "Open-Meteo, archivo histórico (reanálisis ERA5)";
 export const ATRASO_DIAS = 5;
@@ -77,8 +77,8 @@ export function resumenEnPalabras(r) {
   p.push(r.lluviaMm === null ? "lluvia: no se sabe" : `${r.lluviaMm} mm de lluvia en ${r.diasConLluvia} día${r.diasConLluvia === 1 ? "" : "s"}`);
   if (r.heladas !== null) p.push(r.heladas ? `${r.heladas} día${r.heladas === 1 ? "" : "s"} con helada` : "sin heladas");
   if (r.diasDeCalor !== null && r.diasDeCalor) p.push(`${r.diasDeCalor} día${r.diasDeCalor === 1 ? "" : "s"} de ${UMBRAL_CALOR}° o más`);
-  if (r.minima) p.push(`lo más frío ${g0(r.minima.grados)} el ${r.minima.dia}`);
-  if (r.maxima) p.push(`lo más caliente ${g0(r.maxima.grados)} el ${r.maxima.dia}`);
+  if (r.minima) p.push(`lo más frío ${g0(r.minima.grados)} el ${fechaDicha(r.minima.dia)}`);
+  if (r.maxima) p.push(`lo más caliente ${g0(r.maxima.grados)} el ${fechaDicha(r.maxima.dia)}`);
   if (r.sinDato) p.push(`${r.sinDato} día${r.sinDato === 1 ? "" : "s"} sin dato`);
   return p.join(" · ");
 }

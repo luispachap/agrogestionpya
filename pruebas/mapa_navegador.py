@@ -74,7 +74,7 @@ with sync_playwright() as p:
     caso("guardar deja un evento con el contorno, de dónde salió y la superficie medida", len(ev) == 1 and d["de"] == {"tipo": "parcela", "id": "p1"} and d["fuente"] == "dibujado" and len(d["anillo"]) == 4 and 11250 < d["m2"] < 11500, {k: v for k, v in d.items() if k != "anillo"})
     t = pg.locator(".mp-pagina").inner_text(); f = pg.locator(".mp-hoja").inner_text()
     caso("el mapa ya cuenta una parcela con límite y sus hectáreas medidas", "1 de 2 parcelas con límite" in t and "ha medidas" in t, plano(t)[:200])
-    caso("la ficha enseña cultivo y ciclo vigente, y sólo lo de ese ciclo", "PARCELA UNO" in f and "RANCHO INVENTADO" in f and "Ajo" in f and "Morado" in f and "Ciclo vigente desde el 01/10/2026" in f and "Riegos\n2" in f and "último 02/11/2026" in f and "Fertilizaciones\n1" in f and "Actividades\n3" in f, plano(f)[:900])
+    caso("la ficha enseña cultivo y ciclo vigente, y sólo lo de ese ciclo", "PARCELA UNO" in f and "RANCHO INVENTADO" in f and "Ajo" in f and "Morado" in f and "Ciclo vigente desde el 1 oct 2026" in f and "Riegos\n2" in f and "último 2 nov 2026" in f and "Fertilizaciones\n1" in f and "Actividades\n3" in f, plano(f)[:900])
     caso("lo que no hay se dice «sin registros», y el dinero sale de lo ya registrado", "Aplicaciones\nSin registros" in f and "$1,520" in f and "$1,200" in f, plano(f)[300:900])
     caso("la superficie capturada y la medida se enseñan las dos: no cambia sola", "La parcela dice 1 ha y el límite mide 1.14 ha" in f and pg.evaluate("() => window.__agroDatos.parcelas.find(p => p.id === 'p1').hectareas") == 1, plano(f)[200:520])
     pg.get_by_role("button", name="Usar la medida del mapa").click(); pg.wait_for_timeout(400)
@@ -138,7 +138,7 @@ with sync_playwright() as p:
     if os.environ.get("FOTO"):
         pg.screenshot(path=os.environ["FOTO"]); fi.evaluate("e => e.scrollTo(0, 520)"); pg.wait_for_timeout(200); pg.screenshot(path=os.environ["FOTO"].replace(".png", "b.png")); fi.evaluate("e => e.scrollTo(0, 0)")
     fi.get_by_role("tab", name="Lo que se ha hecho").click(); pg.wait_for_timeout(300); th = plano(pg.get_by_label("Lista de lo que se ha hecho").inner_text())
-    caso("«Lo que se ha hecho» trae el trabajo de la parcela, lo más nuevo primero", th.index("02/11/2026") < th.index("05/10/2026") and "Fertilización" in th, th[:500])
+    caso("«Lo que se ha hecho» trae el trabajo de la parcela, lo más nuevo primero", th.index("2 nov 2026") < th.index("5 oct 2026") and "Fertilización" in th, th[:500])
     fi.get_by_role("tab", name="Resumen").click(); pg.wait_for_timeout(300); te = plano(pg.get_by_label("Cómo está hoy").inner_text())
     caso("el resumen dice cómo está hoy: días desde la siembra, y sin revisión ni riego registrados lo dice", "51 días desde la siembra" in te and "Sin revisión registrada" in te and "Sin riego registrado" in te, te)
     caso("y desde el resumen se llega a los resultados de un toque", fi.get_by_label("Ver los resultados de la parcela").count() == 1)

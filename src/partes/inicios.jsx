@@ -1,7 +1,7 @@
 // EL INICIO DE CADA PERFIL, con sus tarjetas (docs/reglas/pantallas.md).
 import { ajusteVigente } from "../cuadrillas.js";
 import { porCerrar, avisosPara } from "../movimientos.js";
-import { fmtN, fmt, sumarDinero, fechaLocal, periodoCorto, vivos } from "../calculos";
+import { fmtN, fmt, sumarDinero, fechaLocal, periodoCorto, vivos, fechaDicha } from "../calculos";
 import { loQueSeDebe } from "../deudas.js";
 import { cifrasDelInicio, gastosComoSePagaron } from "../cuentas.js";
 import { loQueFaltaCobrar } from "../dineroMovido.js";
@@ -324,7 +324,7 @@ export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd 
             return (
               <div key={a.id} className="list-item">
                 <div className="li-icon"><Ic e="🧪" /></div>
-                <div className="li-body"><div className="li-title">{a.tipo} · {p?.nombre || "—"}</div><div className="li-sub">{a.fecha} · {(a.productos || []).length} producto(s)</div></div>
+                <div className="li-body"><div className="li-title">{a.tipo} · {p?.nombre || "—"}</div><div className="li-sub">{fechaDicha(a.fecha)} · {(a.productos || []).length} producto(s)</div></div>
               </div>
             );
           })}
@@ -336,7 +336,7 @@ export function AgronomoHome({ data, session, onNav, onLogout, online, add, upd 
             {tareasMias.slice(0, 4).map(t => (
               <div key={t.id} className="list-item">
                 <div className="li-icon"><Ic e="📋" /></div>
-                <div className="li-body"><div className="li-title">{t.titulo}</div><div className="li-sub">{t.fecha}</div></div>
+                <div className="li-body"><div className="li-title">{t.titulo}</div><div className="li-sub">{fechaDicha(t.fecha)}</div></div>
               </div>
             ))}
           </div>

@@ -15,7 +15,7 @@
 //  Sus pruebas están en src/maquinaria.test.js.
 // ============================================================
 
-import { sumarDinero, multiplicarDinero, diasEntre } from "./calculos.js";
+import { sumarDinero, multiplicarDinero, diasEntre, fechaDicha } from "./calculos.js";
 
 // Un número, o null si NO se capturó.
 //
@@ -186,7 +186,7 @@ export function serviciosPendientes({ horometroActual, fechaLectura, hoy, servic
   if (antiguedad !== null && antiguedad > 30) {
     return {
       sabe: false, antiguedad,
-      dice: `La última lectura del horómetro es de hace ${antiguedad} días (${fechaLectura}). Con eso no se puede decir qué servicio toca: haría falta una lectura nueva.`,
+      dice: `La última lectura del horómetro es de hace ${antiguedad} días (${fechaDicha(fechaLectura)}). Con eso no se puede decir qué servicio toca: haría falta una lectura nueva.`,
       pendientes: [],
     };
   }

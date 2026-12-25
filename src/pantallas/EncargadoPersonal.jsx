@@ -1,7 +1,7 @@
 // La pantalla «EncargadoPersonal» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha, periodoCorto, fechaCompleta } from "../calculos.js";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { pagareDe, inicioDelPagare } from "../pagare.js";
@@ -44,9 +44,9 @@ function Pagare({ prestamo, persona, titulares, onCerrar }) {
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}><img src={LOGO_AGROSELECTOS} alt="" style={{ height: 44 }} /><div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 2, color: "#1f3a1e" }}>PAGARÉ</div></div>
             <div style={{ textAlign: "right" }}><div>No. {p.numero || "—"}</div><div style={{ fontSize: 16, fontWeight: 700 }}>Bueno por {p.bueno}</div></div>
           </div>
-          <p style={{ textAlign: "right", margin: "14px 0 10px" }}>En {p.lugar}, a {p.fecha}.</p>
+          <p style={{ textAlign: "right", margin: "14px 0 10px" }}>En {p.lugar}, a {fechaCompleta(p.fecha)}.</p>
           <p style={{ textAlign: "justify", margin: "0 0 10px" }} aria-label="Texto del pagaré">{p.texto}</p>
-          <p style={{ margin: "0 0 4px" }}><b>Vencimiento:</b> {p.vence}.</p>
+          <p style={{ margin: "0 0 4px" }}><b>Vencimiento:</b> {fechaCompleta(p.vence)}.</p>
           <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginTop: 8 }}>
             <div style={{ flex: "1 1 240px" }}>
               <div><b>Nombre de quien suscribe:</b> {p.suscriptor}</div>
@@ -185,9 +185,9 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
             {(() => { const x = prestamosDeListas(data.eventos || [], data.trabajadores || []).find(p => p.trabajadorId && p.trabajadorId === antes.trabajadorId); if (!x) return null;
               return <div className="text-xs" style={{ border: "1px solid var(--border-soft)", borderRadius: 8, padding: 8, marginBottom: 8 }}>
                 <b>Según las listas de nómina firmadas:</b>
-                {x.semanas.map((w, i) => <div key={i}>{w.desde} al {w.hasta}: {w.abono ? `abonó ${fmt(w.abono)}` : "sin abono"}{w.nuevo ? ` · préstamo nuevo ${fmt(w.nuevo)}` : ""}{w.aMano ? ` · a mano: «${w.aMano}»` : ""}</div>)}
+                {x.semanas.map((w, i) => <div key={i}>{periodoCorto(w.desde, w.hasta)}: {w.abono ? `abonó ${fmt(w.abono)}` : "sin abono"}{w.nuevo ? ` · préstamo nuevo ${fmt(w.nuevo)}` : ""}{w.aMano ? ` · a mano: «${w.aMano}»` : ""}</div>)}
                 <div className="text-muted" style={{ marginTop: 4 }}>La app no saca de aquí lo que debe: lo dices tú. La foto de la última lista sirve de evidencia.</div>
-                {x.ultima?.foto && <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => setAntes(f => ({ ...f, evidencia: x.ultima.foto, fechaCorte: x.ultima.hasta, nota: f.nota || `Lista de nómina del ${x.ultima.desde} al ${x.ultima.hasta}` }))}>Usar la foto de esa lista y su fecha</button>}
+                {x.ultima?.foto && <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={() => setAntes(f => ({ ...f, evidencia: x.ultima.foto, fechaCorte: x.ultima.hasta, nota: f.nota || `Lista de nómina ${periodoCorto(x.ultima.desde, x.ultima.hasta)}` }))}>Usar la foto de esa lista y su fecha</button>}
               </div>; })()}
             <div className="form-group"><label className="form-label" htmlFor="ant-m">Cuánto debía al corte ($)</label><input id="ant-m" type="number" inputMode="decimal" className="inp" value={antes.monto} onChange={e => setAntes(f => ({ ...f, monto: e.target.value }))} /></div>
             <div className="form-group"><label className="form-label" htmlFor="ant-f">Fecha de corte</label><input id="ant-f" type="date" className="inp" value={antes.fechaCorte} onChange={e => setAntes(f => ({ ...f, fechaCorte: e.target.value }))} /></div>
@@ -206,7 +206,7 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
           <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Lo que las listas dicen de préstamos: lo descontado cada semana, los préstamos nuevos y lo escrito a mano. No es deuda en la app hasta que se anota en «Lo que ya debían» o se entrega un préstamo.</div>
           {l.map((x, i) => <div key={i} className="text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
             <b>{x.nombre}</b>{!x.trabajadorId ? <span className="text-xs" style={{ color: "var(--gold)" }}> · sin decir quién es</span> : null}
-            <div className="text-xs">{x.semanas.map(w => `${w.desde}: ${w.abono ? `abonó ${fmt(w.abono)}` : "—"}${w.nuevo ? `, nuevo ${fmt(w.nuevo)}` : ""}${w.aMano ? `, «${w.aMano}»` : ""}`).join(" · ")}</div>
+            <div className="text-xs">{x.semanas.map(w => `${fechaDicha(w.desde)}: ${w.abono ? `abonó ${fmt(w.abono)}` : "—"}${w.nuevo ? `, nuevo ${fmt(w.nuevo)}` : ""}${w.aMano ? `, «${w.aMano}»` : ""}`).join(" · ")}</div>
           </div>)}
         </div></div>; })()}
       {tab === "prestamos" && !antes && antesDice && <div className="section-pad"><div className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{antesDice}</div></div></div>}
@@ -236,7 +236,7 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
                   <div className="li-body">
                     <div className="li-title">{a.tipo}</div>
                     <div className="li-sub">{quien || "—"} · {p?.nombre || "—"}</div>
-                    <div className="li-sub">{a.fecha} · {a.horas_trab || 0}h</div>
+                    <div className="li-sub">{fechaDicha(a.fecha)} · {a.horas_trab || 0}h</div>
                   </div>
                   <div className="li-right"><span className="badge badge-green">✓</span></div>
                 </div>
@@ -257,12 +257,12 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
                   <div className="flex-b mb-2">
                     <div>
                       <div className="font-bold text-sm">{trab?.nombre || "—"}</div>
-                      <div className="text-xs text-muted">{pr.motivo} · {pr.fecha}</div>
+                      <div className="text-xs text-muted">{pr.motivo} · {fechaDicha(pr.fecha)}</div>
                     </div>
                     <span className={`badge badge-${estaCancelado(pr) || pr.estado === "rechazado" ? "red" : pr.estado === "pagado" ? "green" : "gold"}`}>{estaCancelado(pr) ? "Cancelado" : pr.estado === "pagado" ? "✓ Pagado" : pr.estado === "solicitado" ? "Solicitado" : pr.estado === "autorizado" ? "Autorizado" : pr.estado === "rechazado" ? "No autorizado" : "Debe"}</span>
                   </div>
                   {pr.saldoInicial && <div className="text-xs text-muted" style={{ marginBottom: 6 }}>
-                    <div>Debía {fmt(pr.solicitado)} al {pr.saldoInicial.fechaCorte}, antes de la app · responde {pr.saldoInicial.responsable} · lo anotó {pr.saldoInicial.anoto}</div>
+                    <div>Debía {fmt(pr.solicitado)} al {fechaDicha(pr.saldoInicial.fechaCorte)}, antes de la app · responde {pr.saldoInicial.responsable} · lo anotó {pr.saldoInicial.anoto}</div>
                     {pr.autorizacion?.abonoSemanal ? <div>Abono acordado: {fmt(pr.autorizacion.abonoSemanal)} por semana</div> : null}
                     {pr.autorizacion?.condiciones ? <div>{pr.autorizacion.condiciones}</div> : null}
                     {pr.saldoInicial.evidencia ? <div style={{ marginTop: 4 }}><Foto src={pr.saldoInicial.evidencia} alt="Evidencia de lo que debía" style={{ height: 64, borderRadius: 6 }} /></div> : <div style={{ color: "var(--gold)" }}>Sin evidencia</div>}
@@ -276,9 +276,9 @@ function EncargadoPersonal({ data, add, upd, del, cancelar, reactivar, session }
                   </div>}
                   {pr._deEventos && !pr.saldoInicial && <div className="text-xs text-muted" style={{ marginBottom: 6 }}>
                     <div>Solicitó {pr.solicito}: {fmt(pr.solicitado)}</div>
-                    {pr.autorizacion && <div>Autorizó {pr.autorizacion.por} el {pr.autorizacion.fecha}: {fmt(pr.autorizado)}{pr.autorizacion.condiciones ? ` · ${pr.autorizacion.condiciones}` : ""}</div>}
-                    {pr.rechazo && <div>No se autorizó ({pr.rechazo.por}, {pr.rechazo.fecha}): {pr.rechazo.motivo}</div>}
-                    {pr.entregas.map(e => <div key={e.ev}>Entregado el {e.fecha}: {fmt(e.monto)} en {(MEDIOS_DE_PAGO[e.medio] || e.medio).toLowerCase()}{e.recibe ? ` · recibió ${e.recibe}` : ""}{e.comprobante ? "" : " · sin comprobante"}</div>)}
+                    {pr.autorizacion && <div>Autorizó {pr.autorizacion.por} el {fechaDicha(pr.autorizacion.fecha)}: {fmt(pr.autorizado)}{pr.autorizacion.condiciones ? ` · ${pr.autorizacion.condiciones}` : ""}</div>}
+                    {pr.rechazo && <div>No se autorizó ({pr.rechazo.por}, {fechaDicha(pr.rechazo.fecha)}): {pr.rechazo.motivo}</div>}
+                    {pr.entregas.map(e => <div key={e.ev}>Entregado el {fechaDicha(e.fecha)}: {fmt(e.monto)} en {(MEDIOS_DE_PAGO[e.medio] || e.medio).toLowerCase()}{e.recibe ? ` · recibió ${e.recibe}` : ""}{e.comprobante ? "" : " · sin comprobante"}</div>)}
                     {pr.estado === "solicitado" && <div style={{ color: "var(--gold)" }}>Falta que lo autoricen. Todavía no es deuda.</div>}
                     {pr.porEntregar > 0 && <div style={{ color: "var(--gold)" }}>Autorizado y sin entregar: {fmt(pr.porEntregar)}. Eso todavía no se debe.</div>}
                   </div>}

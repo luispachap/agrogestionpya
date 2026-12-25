@@ -1,7 +1,7 @@
 // EL RIEGO CON SUS POZOS (src/riego.js). Regar = parcela + horas de bomba (el pozo sale de la parcela). Lo demás se
 // calcula: litros, lámina, kWh y luz. Los pozos con su ficha, y el recibo de CFE cruzado contra las horas anotadas.
 import { useMemo, useState } from "react";
-import { fmt, fmtN, unico } from "../calculos.js";
+import { fmt, fmtN, unico, fechaDicha, periodoCorto } from "../calculos.js";
 import { corregirEvento } from "../eventos.js";
 import { today, quienDe, BuscarEnLista } from "../piezas.jsx";
 import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
@@ -99,7 +99,7 @@ function Riego({ data, add, upd, session, onClose, parcelaInicial = "" }) {
           </div>)}
           {riegos.length > 0 && <>
             <div className="card-title" style={{ marginTop: 12 }}>Riegos anotados</div>
-            {riegos.slice(0, 30).map(r => <div key={r.id} className="text-xs" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}><b>{r.fecha}</b> · {r.parcela} · {r.pozo} · {fmtN(r.horas)} h{r.litros !== null ? ` · ${fmtN(r.litros)} L` : ""}{r.lamina !== null ? ` · ${r.lamina} mm` : ""}{r.kwh !== null ? ` · ${fmtN(r.kwh)} kWh` : ""}{r.costo !== null ? ` · ${fmt(r.costo)}` : ""}{r.faltan.length ? <span className="text-muted"> · falta {r.faltan.join(", ")}</span> : null}</div>)}
+            {riegos.slice(0, 30).map(r => <div key={r.id} className="text-xs" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}><b>{fechaDicha(r.fecha)}</b> · {r.parcela} · {r.pozo} · {fmtN(r.horas)} h{r.litros !== null ? ` · ${fmtN(r.litros)} L` : ""}{r.lamina !== null ? ` · ${r.lamina} mm` : ""}{r.kwh !== null ? ` · ${fmtN(r.kwh)} kWh` : ""}{r.costo !== null ? ` · ${fmt(r.costo)}` : ""}{r.faltan.length ? <span className="text-muted"> · falta {r.faltan.join(", ")}</span> : null}</div>)}
           </>}
         </div>}
 
@@ -145,10 +145,10 @@ function Riego({ data, add, upd, session, onClose, parcelaInicial = "" }) {
             <button className="btn btn-accent" onClick={guardarRecibo}>Guardar recibo</button>
           </div>}
           {cruces.map((c, i) => <div key={i} className="card" aria-label="Cruce con CFE" style={{ borderColor: c.cuadra === false ? "var(--gold)" : undefined }}>
-            <div className="text-sm"><b>{c.pozo}</b> · del {c.desde} al {c.hasta}</div>
+            <div className="text-sm"><b>{c.pozo}</b> · {periodoCorto(c.desde, c.hasta)}</div>
             <div className="text-sm">{c.dice}</div>
             {/* Si lo que se pagó no está como gasto, la luz no está en los costos: se dice, y quien lleva el dinero lo registra aquí. */}
-            {c.importe > 0 && (c.gasto ? <div className="text-xs text-muted" style={{ marginTop: 4 }}>Su gasto está registrado: {fmt(c.gasto.monto)}, el {c.gasto.fecha}.</div>
+            {c.importe > 0 && (c.gasto ? <div className="text-xs text-muted" style={{ marginTop: 4 }}>Su gasto está registrado: {fmt(c.gasto.monto)}, el {fechaDicha(c.gasto.fecha)}.</div>
               : <div className="text-xs" style={{ marginTop: 4, color: "var(--gold)" }}>Estos {fmt(c.importe)} no están como gasto del rancho.{llevaDinero && <> <button className="btn btn-outline btn-sm" style={{ width: "auto", marginTop: 4 }} onClick={() => { const q = quienDe(session); const eg = egresoDelRecibo(c.recibo, c.pozo, { fecha: c.hasta > today() ? today() : c.hasta, quien: { tipo: q.rol || session.role, id: q.id, nombre: q.nombre } }); add("egresos", (data.egresos || []).some(e => e.id === eg.id) ? { ...eg, id: `${eg.id}-${unico()}` } : eg); }}>Registrarlo como gasto</button></>}</div>)}
           </div>)}
         </>}

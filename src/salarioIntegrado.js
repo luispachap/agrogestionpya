@@ -32,7 +32,7 @@
 //  Una percepción que se deja de dar NO se borra: se le pone `hasta`, para
 //  que un cálculo con fecha anterior siga saliendo igual.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, sueldoVigente } from "./calculos.js";
+import { sumarDinero, sueldoVigente, fechaDicha, periodoCorto, fmt } from "./calculos.js";
 
 export const PERIODOS = { dia: { nombre: "por día", dias: 1 }, semana: { nombre: "por semana", dias: 7 }, mes: { nombre: "por mes", dias: 30 }, anio: { nombre: "por año", dias: 365 } };
 export const CLASES_PERCEPCION = { bono: "Bono o gratificación", despensa: "Despensa o ayuda para alimentos", habitacion: "Habitación o ayuda de renta", transporte: "Ayuda de transporte", comision: "Comisión", premio: "Premio de asistencia o puntualidad", especie: "Prestación en especie", otra: "Otra percepción" };
@@ -85,13 +85,13 @@ export function integrar({ cond, diario, n, fecha, persona = null, remuneracione
     if (p.tipo !== "variable") {
       if (acabo || (p.desde && p.desde > fecha)) continue;
       if (p.monto == null) { falta.push(`falta el valor de «${p.nombre}»`); continue; }
-      pon(`fija:${p.id}`, p.nombre, p.monto / PERIODOS[p.periodo].dias, `${p.monto} ${PERIODOS[p.periodo].nombre}, entre ${PERIODOS[p.periodo].dias}; la recibe desde el ${p.desde}`);
+      pon(`fija:${p.id}`, p.nombre, p.monto / PERIODOS[p.periodo].dias, `${fmt(p.monto)} ${PERIODOS[p.periodo].nombre}, entre ${PERIODOS[p.periodo].dias}; la recibe desde el ${fechaDicha(p.desde)}`);
     } else {
       if (acabo) continue;
       if (p.monto == null || !p.al) { falta.push(`falta el total de «${p.nombre}» en sus últimos ${DIAS_VARIABLE} días trabajados`); continue; }
-      if (p.al > fecha) { falta.push(`el total de «${p.nombre}» está sumado al ${p.al}, después del ${fecha}`); continue; }
-      if (diasEntre(p.al, fecha) > VIEJO) falta.push(`el total de «${p.nombre}» está sumado al ${p.al}: ya no son sus últimos ${DIAS_VARIABLE} días trabajados`);
-      pon(`variable:${p.id}`, p.nombre, p.monto / DIAS_VARIABLE, `${p.monto} en sus últimos ${DIAS_VARIABLE} días trabajados al ${p.al}, entre ${DIAS_VARIABLE}`);
+      if (p.al > fecha) { falta.push(`el total de «${p.nombre}» está sumado al ${fechaDicha(p.al)}, después del ${fechaDicha(fecha)}`); continue; }
+      if (diasEntre(p.al, fecha) > VIEJO) falta.push(`el total de «${p.nombre}» está sumado al ${fechaDicha(p.al)}: ya no son sus últimos ${DIAS_VARIABLE} días trabajados`);
+      pon(`variable:${p.id}`, p.nombre, p.monto / DIAS_VARIABLE, `${fmt(p.monto)} en sus últimos ${DIAS_VARIABLE} días trabajados al ${fechaDicha(p.al)}, entre ${DIAS_VARIABLE}`);
     }
   }
   // Lo variable que la app ya tiene: lo que ganó por encima de su sueldo por día en sus últimos días trabajados.
@@ -104,7 +104,7 @@ export function integrar({ cond, diario, n, fecha, persona = null, remuneracione
       // semana ÷ 6 cada día y su base es semana ÷ 7. Restar la base hacía pasar esa diferencia por ingreso variable (17 % de más).
       const v = persona ? sueldoVigente(persona, fecha) : null, extra = prom - (v?.semana ? Math.max(diario, v.promedio) : diario);
       if (extra > 0.005) {
-        pon("variable:registrado", "Lo que ganó por encima de su sueldo por día", extra, `promedio de ${centavos(prom)} en sus últimos ${dias.length} días trabajados (${dias[0].fecha} a ${dias[dias.length - 1].fecha}), menos su sueldo por día`);
+        pon("variable:registrado", "Lo que ganó por encima de su sueldo por día", extra, `promedio de ${fmt(prom)} en sus últimos ${dias.length} días trabajados (${periodoCorto(dias[0].fecha, dias[dias.length - 1].fecha)}), menos su sueldo por día`);
         if (dias.length < DIAS_VARIABLE) falta.push(`lo variable sale de sólo ${dias.length} día${dias.length === 1 ? "" : "s"} trabajado${dias.length === 1 ? "" : "s"}; la ley pide ${DIAS_VARIABLE}`);
       }
     }
@@ -120,7 +120,7 @@ export function integrar({ cond, diario, n, fecha, persona = null, remuneracione
     if (dudosos.length) falta.push(`tiene ${dudosos.length} bono(s) por ${sumarDinero(dudosos.map(b => b.monto))} que nadie ha dicho si cuentan para el salario integrado (${dudosos.map(b => limpio(b.motivo) || "sin motivo").join("; ")}): no se integraron; decídelo en Pagos al personal → Bonos`);
     if (mios.length) {
       const total = sumarDinero(mios.map(b => b.monto)), entre = dias.length || DIAS_VARIABLE;
-      pon("variable:bonos", "Incentivos y bonos que integran", total / entre, `${total} en ${mios.length} bono(s) del ${desde} al ${fecha}, entre ${entre} días ${dias.length ? "trabajados" : "(no hay días trabajados registrados: se usó 30)"}`);
+      pon("variable:bonos", "Incentivos y bonos que integran", total / entre, `${fmt(total)} en ${mios.length} bono(s) ${periodoCorto(desde, fecha)}, entre ${entre} días ${dias.length ? "trabajados" : "(no hay días trabajados registrados: se usó 30)"}`);
       if (!dias.length) falta.push("sus bonos se repartieron entre 30 días porque no hay días trabajados registrados");
       else if (dias.length < DIAS_VARIABLE && !falta.some(f => /la ley pide/.test(f))) falta.push(`sus bonos se promediaron con sólo ${dias.length} días trabajados; la ley pide ${DIAS_VARIABLE}`);
     }
@@ -131,5 +131,5 @@ export function integrar({ cond, diario, n, fecha, persona = null, remuneracione
   const monto = sumarDinero(partes.map(p => p.porDia));
   const otras = partes.filter(p => !["cuota", "aguinaldo", "prima"].includes(p.clave));
   return { monto, factor: Math.round((monto / diario) * 10000) / 10000, cuota: diario, partes, completo: falta.length === 0, falta,
-    explica: `salario integrado de ${monto} por día: ${partes.map(p => `${p.nombre.toLowerCase()} ${p.porDia} (${p.base})`).join(" + ")}.${otras.length ? "" : " No tiene otras percepciones anotadas."}${falta.length ? ` Es un piso, no la cifra final — por revisar: ${falta.join("; ")}.` : " Su ficha se revisó el " + per.revisado + (per.por ? ` (${per.por})` : "") + "."}` };
+    explica: `salario integrado de ${fmt(monto)} por día: ${partes.map(p => `${p.nombre.toLowerCase()} ${fmt(p.porDia)} (${p.base})`).join(" + ")}.${otras.length ? "" : " No tiene otras percepciones anotadas."}${falta.length ? ` Es un piso, no la cifra final — por revisar: ${falta.join("; ")}.` : " Su ficha se revisó el " + fechaDicha(per.revisado) + (per.por ? ` (${per.por})` : "") + "."}` };
 }

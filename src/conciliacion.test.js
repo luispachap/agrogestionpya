@@ -23,7 +23,7 @@ test("lo_que_se_genera_cada_mes_es_costo_de_ese_mes_y_explica_que_se_paga_despue
   const m = mundo([], "2026-11-19").mes("2026-10");
   const ag = fila(m, "aguinaldo");
   assert.equal(ag.generado, 465, "31 días de octubre × 15 días al año × $365 ÷ 365"); assert.equal(ag.pagado, 0); assert.equal(ag.alCosto, 465);
-  assert.match(ag.porque[0], /porque trabajó ese mes/); assert.match(ag.porque[1], /Todavía no se paga: queda como obligación por 1845/);
+  assert.match(ag.porque[0], /porque trabajó ese mes/); assert.match(ag.porque[1], /Todavía no se paga: queda como obligación por \$1,845/);
   assert.equal(m.cuadra, true, "lo que la conciliación llama costo es lo que entró a los costos"); assert.equal(m.enCostos, m.alCosto); assert.deepEqual(m.problemas, []);
 });
 
@@ -35,9 +35,9 @@ test("pagar_no_es_costo_el_mes_del_pago_dice_a_que_costo_anterior_corresponde", 
   const w = mundo([d, p], "2026-12-20");
   const nov = fila(w.mes("2026-11"), "aguinaldo"), dic = fila(w.mes("2026-12"), "aguinaldo");
   assert.equal(nov.generado, 450); assert.equal(nov.ajuste, 5, "sólo la diferencia contra lo ya generado"); assert.equal(nov.porPagar, 5015, "se le debe lo determinado completo, también lo de antes del corte");
-  assert.match(nov.porque.join(" "), /se determinó en firme y sólo va al costo la diferencia/); assert.match(nov.porque.join(" "), /Su pago vino después: 5015 el 2026-12-18/);
+  assert.match(nov.porque.join(" "), /se determinó en firme y sólo va al costo la diferencia/); assert.match(nov.porque.join(" "), /Su pago vino después: \$5,015 el 18 dic 2026/);
   assert.equal(dic.alCosto, 0, "en diciembre ya no genera (está determinado) y el pago no es costo"); assert.equal(dic.pagado, 5015); assert.equal(dic.porPagar, 0);
-  assert.match(dic.porque[0], /El pago NO es costo de 2026-12: corresponde a lo que ya estaba en el costo de 2026-07 a 2026-11/);
+  assert.match(dic.porque[0], /^Se pagaron \$5,015 en diciembre de 2026\. El pago NO es costo de diciembre de 2026: corresponde a lo que ya estaba en el costo de julio a noviembre de 2026/);
   // el costo de la operación nueva es lo generado desde el corte más el ajuste, ni un peso más por haberla pagado
   const todo = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map(m => w.mes(m));
   assert.equal(sumarDinero(todo.map(m => fila(m, "aguinaldo")?.alCosto || 0)), 2300, "5,015 determinados − 2,715 de antes del corte");
@@ -82,7 +82,7 @@ test("si_los_costos_del_rancho_traen_otra_cifra_la_conciliacion_lo_dice_y_un_pag
   const p1 = pagarPrestacion({ eventos: [d], persona: ANA, concepto: "aguinaldo", periodo: "2026", monto: 5015, medio: "efectivo", quien: ADMIN, cuando: c("2026-12-18"), fecha: "2026-12-18", azar: az() }).evento;
   const p2 = { ...p1, id: "otro-pago", datos: { ...p1.datos, monto: 500 } };
   const dic = mundo([d, p1, p2], "2026-12-20").mes("2026-12");
-  assert.match(dic.problemas.find(p => p.clase === "pagado_de_mas").dice, /rebasa lo que se debía por 500/);
+  assert.match(dic.problemas.find(p => p.clase === "pagado_de_mas").dice, /rebasa lo que se debía por \$500/);
 });
 
 test("un_ajuste_negativo_clasificado_fuera_de_produccion_no_desaparece_de_los_costos", () => {

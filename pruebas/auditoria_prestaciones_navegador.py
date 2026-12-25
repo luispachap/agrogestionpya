@@ -92,7 +92,7 @@ with sync_playwright() as p:
     # ══ 2. Prestaciones: corte, saldo inicial, determinar y pagar ══
     tab(A, "Prestaciones")
     A.get_by_label(re.compile("fecha de corte")).fill("2026-07-01"); A.locator(".form-group", has_text="fecha de corte").get_by_role("button", name="Guardar").click(); A.wait_for_timeout(800)
-    caso("la fecha de corte queda declarada (como regla, con quién)", A.get_by_text("Fecha de corte: 2026-07-01").count() == 1)
+    caso("la fecha de corte queda declarada (como regla, con quién)", A.get_by_text("Fecha de corte: 1 jul 2026").count() == 1)
     a = plano(tarjeta(A, "ANA INVENTADA").inner_text())
     caso("Ana ya genera aguinaldo desde el corte, con su cuenta a la vista", "generado después" in a and "aguinaldo" in a.lower(), a[:400])
     tarjeta(A, "ANA INVENTADA").get_by_role("button", name="Saldo inicial").click()

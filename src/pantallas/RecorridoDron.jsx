@@ -1,7 +1,7 @@
 // La pantalla «RecorridoDron» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha, periodoCorto, Alza } from "../calculos.js";
 import { useState, useRef, useMemo } from "react";
 import { limitesDe, conPoligonos } from "../mapa.js";
 import { recorrido, parcelasSinVolar, compararVuelos, guardarObservacion, resumenDeParcela, TIPOS_OCURRENCIA } from "../dron.js";
@@ -218,7 +218,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
                         <div className="font-bold text-sm">{v.parcelaNombre}</div>
                         <span className="badge">{v.cuantas} foto(s)</span>
                       </div>
-                      <div className="text-xs text-muted">{v.fecha}</div>
+                      <div className="text-xs text-muted">{fechaDicha(v.fecha)}</div>
                       <div style={{ display: "flex", gap: 4, overflowX: "auto", marginTop: 8 }}>
                         {v.fotos.slice(0, 8).map(f => <Foto key={f.id} src={f.dataUrl} alt="" style={{ height: 54, borderRadius: 4 }} />)}
                       </div>
@@ -289,7 +289,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
           {linea.map(v => (
             <div key={v.id} className="card" style={{ padding: 12 }}>
               <div className="flex-b">
-                <div className="font-bold text-sm">{v.fecha}</div>
+                <div className="font-bold text-sm">{fechaDicha(v.fecha)}</div>
                 <span className="badge">{v.cuantas} foto(s)</span>
               </div>
               <div className="text-xs text-muted">{v.dice}</div>
@@ -302,7 +302,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
           {/* Los dos últimos vuelos, lado a lado. */}
           {comparacion?.comparable && (
             <div className="card" style={{ padding: 12 }}>
-              <div className="card-title">Del {comparacion.antes.fecha} al {comparacion.despues.fecha}</div>
+              <div className="card-title">{Alza(periodoCorto(comparacion.antes.fecha, comparacion.despues.fecha))}</div>
               <div className="text-xs text-muted">{comparacion.dice}</div>
               <div className="text-xs text-muted mt-1" style={{ fontStyle: "italic" }}>{comparacion.porqueNoHayPorcentaje}</div>
               {comparacion.pares.slice(0, 5).map((par, i) => (
@@ -332,7 +332,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
               {[...resumen.observaciones.todas].reverse().map(o => (
                 <div key={o.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
                   <div className="text-xs text-muted">
-                    {o.fecha} · {o.quien || "sin nombre"}
+                    {fechaDicha(o.fecha)} · {o.quien || "sin nombre"}
                     {o.origen === "ia" && <span className="badge" style={{ marginLeft: 6 }}>opinión de la IA</span>}
                   </div>
                   <div className="text-sm">{o.texto}</div>

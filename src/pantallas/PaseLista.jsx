@@ -1,7 +1,7 @@
 // La pantalla «PaseLista» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { unico, periodoCorto } from "../calculos.js";
+import { unico, periodoCorto, fechaDicha } from "../calculos.js";
 import { useState } from "react";
 import { catalogoEn as catalogoDeActividades } from "../actividades.js";
 import { Ic } from "../icons.jsx";
@@ -177,7 +177,7 @@ function PaseLista({ data, add, upd, session, onClose }) {
                 <label key={k} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", fontSize: 14, cursor: "pointer" }}>
                   <input type="checkbox" checked={!!selFalt[k]} onChange={() => setSelFalt(s => ({ ...s, [k]: !s[k] }))} />
                   <span style={{ flex: 1 }}>{t.nombre}</span>
-                  <span className="text-muted text-xs">{fecha}</span>
+                  <span className="text-muted text-xs">{fechaDicha(fecha)}</span>
                 </label>
               );
             })}

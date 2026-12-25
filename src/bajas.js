@@ -40,7 +40,7 @@
 //  Lo que se le deba de sus semanas se paga en Pagos al personal: aquí no se repite.
 // ════════════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, negado } from "./eventos.js";
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, fechaDicha, fmt } from "./calculos.js";
 import { CONCEPTOS_PRESTACION, condicionesDe } from "./prestaciones.js";
 import { integrar } from "./salarioIntegrado.js";
 
@@ -83,32 +83,32 @@ export function proponerBaja({ persona, causa, fecha, cuenta, reglas = {}, remun
     const x = cuenta?.conceptos?.[c], rev = (x?.porRevisar || []).length > 0 || x?.estimado;
     conceptos.push({ clave: c, nombre: CONCEPTOS_DE_BAJA[c] + (c === "aguinaldo" ? " proporcional" : c === "vacaciones" ? " no disfrutadas" : ""), aplica: rev ? "revisar" : "si", sugerido: true, monto: x ? Math.max(0, x.pendiente) : null, yaGenerado: x ? x.pendiente : 0,
       fundamento: c === "aguinaldo" ? "art. 87" : c === "vacaciones" ? "arts. 76 y 79" : "art. 80",
-      explica: x ? `Lo que tiene pendiente en su cuenta al ${fecha} (saldo inicial + generado − pagado${c === "vacaciones" ? " − disfrutado" : ""}).${rev ? " Parte de su cuenta está por revisar." : ""}` : "No hay cuenta de prestaciones calculada." });
+      explica: x ? `Lo que tiene pendiente en su cuenta al ${fechaDicha(fecha)} (saldo inicial + generado − pagado${c === "vacaciones" ? " − disfrutado" : ""}).${rev ? " Parte de su cuenta está por revisar." : ""}` : "No hay cuenta de prestaciones calculada." });
   }
   // 2. Prima de antigüedad: 12 días por año. Su salario por día, nunca menos que el mínimo ni más que el doble (el mínimo de ESE día).
   const sm = Number(minimo?.monto) > 0 ? Number(minimo.monto) : null;
   const paBase = sm != null && base.monto != null ? Math.min(Math.max(base.monto, sm), 2 * sm) : null;
   const procedePA = ["despido_justificado", "despido_injustificado", "rescision_trabajador", "incapacidad", "muerte"].includes(causa) ? "si" : causa === "renuncia" ? (completos >= 15 ? "si" : "no") : "revisar";
-  const dondeSm = sm != null ? `el salario mínimo ${minimo.zona === "frontera" ? "de la frontera norte" : "general"} vigente el ${fecha} es ${sm}${minimo.fuente ? ` (${minimo.fuente})` : ""}` : "";
+  const dondeSm = sm != null ? `el salario mínimo ${minimo.zona === "frontera" ? "de la frontera norte" : "general"} vigente el ${fechaDicha(fecha)} es ${fmt(sm)}${minimo.fuente ? ` (${minimo.fuente})` : ""}` : "";
   conceptos.push({ clave: "prima_antiguedad", nombre: CONCEPTOS_DE_BAJA.prima_antiguedad, fundamento: "arts. 162, 485 y 486", yaGenerado: 0, sugerido: procedePA !== "no",
     aplica: procedePA === "no" ? "no" : paBase == null ? "revisar" : procedePA,
     monto: procedePA === "no" || paBase == null ? null : centavos(12 * anios * paBase),
     explica: procedePA === "no" ? `En una renuncia se paga con 15 años o más de servicio; lleva ${completos}.`
       : paBase == null ? (sinBase || `${minimo?.dice || "Falta el salario mínimo vigente ese día."} La ley topa esta prima al doble del salario mínimo, y sin ese dato no se propone una cifra.`)
-      : `12 días × ${centavos(anios)} años × ${paBase} (${paBase < base.monto ? "el tope de dos salarios mínimos" : paBase > base.monto ? "el salario mínimo, porque su salario por día es menor" : base.origen}; ${dondeSm}).${procedePA === "revisar" ? " En esta causa hay que revisar si procede." : ""}` });
+      : `12 días × ${centavos(anios)} años × ${fmt(paBase)} (${paBase < base.monto ? "el tope de dos salarios mínimos" : paBase > base.monto ? "el salario mínimo, porque su salario por día es menor" : base.origen}; ${dondeSm}).${procedePA === "revisar" ? " En esta causa hay que revisar si procede." : ""}` });
   // 3. Indemnizaciones: sólo cuando la terminación es responsabilidad del patrón, con salario integrado, y siempre por revisar.
   const esLiq = def.da === "liquidacion", determinado = cond.relacion === "temporada" || cond.relacion === "eventual";
   conceptos.push({ clave: "indemnizacion_3m", nombre: CONCEPTOS_DE_BAJA.indemnizacion_3m, fundamento: "arts. 48, 50 y 89", yaGenerado: 0, aplica: esLiq ? "revisar" : "no", sugerido: esLiq, monto: esLiq && sdi.monto != null ? centavos(90 * sdi.monto) : null,
-    explica: !esLiq ? "Sólo cuando la terminación es responsabilidad del patrón." : sinBase || `90 días × ${sdi.monto}. Se usa el ${sdi.explica} Procede si no hay reinstalación.` });
+    explica: !esLiq ? "Sólo cuando la terminación es responsabilidad del patrón." : sinBase || `90 días × ${fmt(sdi.monto)}. Se usa el ${sdi.explica} Procede si no hay reinstalación.` });
   const porque20 = causa === "rescision_trabajador" ? "Cuando es el trabajador quien da por terminada la relación por causa del patrón, la ley sí los prevé (art. 52)."
     : "NO procede en todo despido: la ley los prevé cuando el patrón no reinstala en los casos del art. 49 (menos de un año de antigüedad, trabajo de confianza, contacto directo y permanente con el patrón, trabajo eventual). Por eso la app no los incluye de entrada: si en este caso proceden, márcalos.";
   conceptos.push({ clave: "veinte_dias", nombre: CONCEPTOS_DE_BAJA.veinte_dias, fundamento: "arts. 49, 50, 52 y 89", yaGenerado: 0, aplica: esLiq ? "revisar" : "no", sugerido: causa === "rescision_trabajador",
     monto: esLiq && sdi.monto != null && !determinado ? centavos(20 * anios * sdi.monto) : null,
     explica: !esLiq ? "Sólo cuando la terminación es responsabilidad del patrón." : sinBase
       || (determinado ? `${porque20} Además su relación de trabajo está registrada como de ${cond.relacion === "temporada" ? "temporada" : "obra o tiempo determinado"}: ahí la cuenta no son veinte días por año sino la del art. 50 fracción I, y la app no la propone.`
-        : `20 días × ${centavos(anios)} años × ${sdi.monto} (salario integrado). ${porque20}`) });
+        : `20 días × ${centavos(anios)} años × ${fmt(sdi.monto)} (salario integrado). ${porque20}`) });
   if (causa === "incapacidad") conceptos.push({ clave: "un_mes", nombre: CONCEPTOS_DE_BAJA.un_mes, fundamento: "arts. 54 y 89", yaGenerado: 0, aplica: "revisar", sugerido: true, monto: sdi.monto != null ? centavos(30 * sdi.monto) : null,
-    explica: sinBase || `30 días × ${sdi.monto}. Se usa el ${sdi.explica} Es para la incapacidad que NO viene de un riesgo de trabajo; si viene de uno, lo que corresponde es otra cosa y la app no lo calcula.` });
+    explica: sinBase || `30 días × ${fmt(sdi.monto)}. Se usa el ${sdi.explica} Es para la incapacidad que NO viene de un riesgo de trabajo; si viene de uno, lo que corresponde es otra cosa y la app no lo calcula.` });
   const avisos = ["Lo que se le deba de sus semanas trabajadas se paga en Pagos al personal: aquí no se repite.", "Esto es una propuesta para revisar, no una determinación: los importes valen cuando una persona los confirma y dice quién autoriza."];
   if (causa === "muerte") avisos.push("Se paga a sus beneficiarios. Si fue por un riesgo de trabajo corresponden otras indemnizaciones que la app no calcula.");
   if (esLiq) avisos.push("Si el caso llega a juicio pueden correr salarios vencidos; la app no los calcula.");
@@ -156,7 +156,7 @@ export function pagarBaja({ permitido, eventos, baja, monto, medio, recibe = "",
   if (!(m > 0)) return { ok: false, dice: "Falta cuánto se entregó." };
   if (!limpio(medio)) return { ok: false, dice: "Falta por qué medio se pagó." };
   const ya = sumarDinero(pagosDeBaja(eventos, baja.id).map(p => p.datos.monto)), avisos = [];
-  if (sumarDinero(ya, m) > baja.datos.total + 0.004) avisos.push(`Con este pago van ${sumarDinero(ya, m)} entregados y el total son ${baja.datos.total}. Se registra igual; revisa que no sea un pago doble.`);
+  if (sumarDinero(ya, m) > baja.datos.total + 0.004) avisos.push(`Con este pago van ${fmt(sumarDinero(ya, m))} entregados y el total son ${fmt(baja.datos.total)}. Se registra igual; revisa que no sea un pago doble.`);
   if (!comprobante) avisos.push("Quedó sin comprobante.");
   return { ok: true, avisos, evento: nuevoEvento({ tipo: T_PAGO_BAJA, cuando, fecha, quien, azar, origen: baja.id, relacion: "paga", datos: { bajaId: baja.id, personaId: baja.datos.personaId, nombre: baja.datos.nombre, monto: m, medio, recibe: limpio(recibe), ...(comprobante ? { comprobante } : {}), nota: limpio(nota) } }) };
 }

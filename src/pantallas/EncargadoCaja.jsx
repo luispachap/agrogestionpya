@@ -1,6 +1,6 @@
 // La pantalla «EncargadoCaja» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { unico } from "../calculos.js";
+import { unico, fechaDicha } from "../calculos.js";
 import { useState } from "react";
 import { CLASES_DE_SALIDA, ORDEN_DE_CLASES, nombreDeClase, claseDeSalida, revisarSalida, egresoDeCaja, estadoDeSalida, pendientesDeCaja, eventosParaLigar, revisarLiga, saldoDeCaja } from "../caja.js";
 import { Ic } from "../icons.jsx";
@@ -27,7 +27,7 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
   const pend = pendientesDeCaja(data.cajachica || [], ctx);
   const quien = { rol: session.role || "encargado", id: session.id, nombre: session.nombre || "" };
   const nombreDe = (id) => [...(data.trabajadores || []), ...(data.encargados || [])].find(t => t.id === id)?.nombre || "";
-  const etiquetaDe = (e) => { const n = e.nombre || nombreDe(e.trabajadorId); return `${e.fecha} · ${fmt(e.monto)}${n ? " · " + n : ""}`; };
+  const etiquetaDe = (e) => { const n = e.nombre || nombreDe(e.trabajadorId); return `${fechaDicha(e.fecha)} · ${fmt(e.monto)}${n ? " · " + n : ""}`; };
   const nombreDeParcela = (id) => (data.parcelas || []).find(p => p.id === id)?.nombre || "";
 
   const guardar = () => {
@@ -161,7 +161,7 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
               <div className="li-icon" style={{ background: c.tipo === "entrada" ? "rgba(132,192,1,.12)" : "rgba(224,82,82,.1)" }}><Ic e={c.tipo === "entrada" ? "⬇️" : "⬆️"} /></div>
               <div className="li-body">
                 <div className="li-title" style={estiloCancelado(c)}>{c.concepto}</div>
-                <div className="li-sub" style={estiloCancelado(c)}>{c.fecha}{c.tipo === "salida" ? ` · ${nombreDeClase(claseDeSalida(c))}${c.parcelaId && nombreDeParcela(c.parcelaId) ? " · " + nombreDeParcela(c.parcelaId) : ""}${c.vehiculoId ? ` · ${(data.maquinaria || []).find(m => m.id === c.vehiculoId)?.nombre || "máquina"}` : ""}` : " · Fondo recibido"}</div>
+                <div className="li-sub" style={estiloCancelado(c)}>{fechaDicha(c.fecha)}{c.tipo === "salida" ? ` · ${nombreDeClase(claseDeSalida(c))}${c.parcelaId && nombreDeParcela(c.parcelaId) ? " · " + nombreDeParcela(c.parcelaId) : ""}${c.vehiculoId ? ` · ${(data.maquinaria || []).find(m => m.id === c.vehiculoId)?.nombre || "máquina"}` : ""}` : " · Fondo recibido"}</div>
                 {(() => {
                   // Lo que falta decir de esta salida se resuelve aquí mismo, sin tocar su importe ni su fecha.
                   const e = !estaCancelado(c) && estadoDeSalida(c, ctx);

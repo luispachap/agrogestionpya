@@ -1,9 +1,9 @@
 // LO QUE SE VE EN EL MAPA DE CADA PARCELA Y DE CADA CICLO (Luis, 21 dic: «que salga en el mapa los resultados y la
 // información completa de cada parcela»). Sólo PINTA lo que arma `mapaResultados.js` (las cuentas de «Para decidir») y lo
 // que ya dicen la página de la parcela, Visitas, Riego y la reentrada. No calcula ni escribe nada.
-import { fmt, fmtN } from "./calculos.js";
+import { fmt, fmtN, fechaDicha, periodoCorto } from "./calculos.js";
 
-const DIA = (f) => (f ? String(f).slice(0, 10).split("-").reverse().join("/") : "—");
+const DIA = (f) => fechaDicha(f) || "—";
 const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const mesCorto = (m) => `${MES[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`;
 const ha = (n) => `${(Math.round(n * 100) / 100).toLocaleString("es-MX", { maximumFractionDigits: 2 })} ha`;
@@ -48,7 +48,7 @@ export function ResultadosDeLaParcela({ res, cicloK, onCiclo, onVerCiclo }) {
     <div className="mp-hoja-titulo">{c.nombre}{c.estado ? ` · ${c.estadoDice.toLowerCase()}` : ""}</div>
     {c.estado === "incompleto" && <div className="mp-ojo" role="note">Este ciclo está capturado a medias ({c.porque.join("; ")}): lo de abajo es sólo lo registrado, no todo lo que costó.</div>}
     <div className="mp-datos">
-      <Cifra t="Costó" v={dinero(c.costo)} s={c.primero ? `registros del ${DIA(c.primero)} al ${DIA(c.ultimo)}` : ""} />
+      <Cifra t="Costó" v={dinero(c.costo)} s={c.primero ? `registros ${periodoCorto(c.primero, c.ultimo)}` : ""} />
       <Cifra t="Por hectárea" v={c.porHa != null ? dinero(c.porHa) : "No se sabe"} s={c.porHa != null ? `${ha(c.ha)}${c.haDe ? ` (${c.haDe})` : ""}` : "faltan las hectáreas"} />
       <Cifra t="Salió por báscula" v={c.kg ? `${fmtN(Math.round(c.kg))} kg` : "Sin salidas"} s={c.kgHa != null ? `${fmtN(c.kgHa)} kg por hectárea` : c.kg ? "sin hectáreas no hay por hectárea" : ""} />
       <Cifra t="Valió la cosecha" v={c.valorCosecha != null ? dinero(c.valorCosecha) : c.ingresos ? dinero(c.ingresos) : "No se sabe"} s={c.valorCosecha != null ? (c.sinPrecioKg ? `${fmtN(Math.round(c.sinPrecioKg))} kg sin precio no cuentan` : "kilos por su precio") : c.ingresos ? "ventas registradas" : "sin báscula con precio ni ventas"} />
@@ -92,7 +92,7 @@ export function ElCicloEnElMapa({ ciclos, resumen, onCiclo, onParcela, capas, ca
       {ciclos.map(c => <option key={c.clave} value={c.clave}>{c.nombre}{c.enCurso ? " · en curso" : ""}{c.estado === "incompleto" ? " · a medias" : ""}</option>)}</select>
     {r.estado === "incompleto" && <div className="mp-ojo" role="note">Este ciclo está capturado a medias ({r.porque.join("; ")}): las cifras son sólo lo registrado.</div>}
     <div className="mp-datos" style={{ marginTop: 8 }}>
-      <Cifra t="Costó" v={dinero(r.costo)} s={r.primero ? `del ${DIA(r.primero)} al ${DIA(r.ultimo)}` : ""} />
+      <Cifra t="Costó" v={dinero(r.costo)} s={r.primero ? periodoCorto(r.primero, r.ultimo) : ""} />
       <Cifra t="Por hectárea" v={r.porHa != null ? dinero(r.porHa) : "No se sabe"} s={r.ha != null ? ha(r.ha) : r.faltanHa.length ? `faltan hectáreas de ${r.faltanHa.slice(0, 3).join(", ")}${r.faltanHa.length > 3 ? ` y ${r.faltanHa.length - 3} más` : ""}` : ""} />
       <Cifra t="Salió por báscula" v={r.kg ? `${fmtN(Math.round(r.kg))} kg` : "Sin salidas"} s={r.kgHa != null ? `${fmtN(r.kgHa)} kg por hectárea` : ""} />
       <Cifra t={r.utilidad != null && r.utilidad < 0 ? "Faltó" : "Dejó"} v={r.utilidad != null ? dinero(Math.abs(r.utilidad)) : "No se sabe"} tono={r.utilidad == null ? null : r.utilidad >= 0 ? "safe" : "danger"} s={r.utilidad != null ? `la cosecha valió ${dinero(r.valorCosecha != null ? r.valorCosecha : r.ingresos)}` : "sin báscula con precio ni ventas"} />

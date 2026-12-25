@@ -1,7 +1,7 @@
 // La pantalla «CorridaAjo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, pedirTexto, preguntar } from "../avisar.js";
-import { origenDeLaMesa, calidadPorOrigen, tendenciaDeCalidad, unico } from "../calculos.js";
+import { origenDeLaMesa, calidadPorOrigen, tendenciaDeCalidad, unico, fechaDicha } from "../calculos.js";
 import { useState, useEffect, useRef } from "react";
 import { LLAVES } from "../supabase";
 import { leerCorridaViva, guardarCorridaViva, borrarCorridaViva, quitarDeLaCorrida } from "../corridaViva.js";
@@ -585,7 +585,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
               <div style={{ fontSize: 12, color: "#888", marginBottom: 8 }}>{labelCalibre(e.calibre)} · corrida {folioCorrida}</div>
               <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: 2, color: "#1f3a1e", fontFamily: "monospace", margin: "10px 0" }}>{e.codigo}</div>
               <div style={{ fontSize: 15, margin: "10px 0" }}><b>{fmtN(e.cajas)} cajas</b> · {e.cultivo}{e.neto ? ` · ${fmtN(e.neto)} kg neto` : ""}</div>
-              <div style={{ fontSize: 12, color: "#666" }}>Fecha: {e.fecha}</div>
+              <div style={{ fontSize: 12, color: "#666" }}>Fecha: {fechaDicha(e.fecha)}</div>
               {parc.length > 0 && <div style={{ fontSize: 12, color: "#666", marginTop: 6 }}>Origen: {parc.join(", ")}</div>}
             </div>
           ) : <div className="text-muted text-sm">No se encontró la estiba.</div>}
@@ -1098,7 +1098,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
                   <tbody>
                     {muestreos.map(m => (
                       <tr key={m.id} style={{ borderTop: "1px solid rgba(255,255,255,.06)" }}>
-                        <td style={{ padding: 5 }}>{m.fecha}{m.hora ? ` ${m.hora}` : ""}</td>
+                        <td style={{ padding: 5 }}>{fechaDicha(m.fecha)}{m.hora ? ` ${m.hora}` : ""}</td>
                         <td style={{ textAlign: "center", padding: 5 }}>{m.calibre}</td>
                         <td style={{ textAlign: "right", padding: 5 }}>{fmtN(parseFloat(m.totalCabezas) || 0)}</td>
                         <td style={{ textAlign: "right", padding: 5, fontWeight: 700, color: (m.pctBueno || 0) >= 0.9 ? "var(--safe)" : "var(--gold)" }}>{((m.pctBueno || 0) * 100).toFixed(1)}%</td>
@@ -1156,7 +1156,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
                 <div className="card-title">Registrado hoy y antes</div>
                 {registrosAparte.map(r => (
                   <div key={r.id} className="flex-b" style={{ padding: "6px 0", borderTop: "1px solid rgba(255,255,255,.06)" }}>
-                    <span className="text-sm">{r.fecha} · {r.categoria}{r.nota ? ` · ${r.nota}` : ""}</span>
+                    <span className="text-sm">{fechaDicha(r.fecha)} · {r.categoria}{r.nota ? ` · ${r.nota}` : ""}</span>
                     <span className="text-sm text-muted">{fmtN(r.cajas)} cajas{r.kilos ? ` · ${fmtN(r.kilos)} kg` : ""}</span>
                   </div>
                 ))}
@@ -1229,7 +1229,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
                 if (!hist.length) return <div className="text-sm text-muted">Aún no hay corridas guardadas.</div>;
                 return hist.map(h => (
                   <div key={h.id} className="flex-b" style={{ padding: "6px 0", borderTop: "1px solid rgba(255,255,255,.06)" }}>
-                    <span className="text-sm">{h.fecha} · {(h.estibas || []).length} estibas</span>
+                    <span className="text-sm">{fechaDicha(h.fecha)} · {(h.estibas || []).length} estibas</span>
                     <span className="text-sm text-muted">{h.estado}</span>
                   </div>
                 ));
@@ -1249,7 +1249,7 @@ function CorridaAjo({ data, add, upd, session, onClose }) {
                     const tot = lects.length ? (lects[lects.length - 1].total || 0) : 0;
                     return (
                       <div key={v.id} className="flex-b" style={{ padding: "6px 0", borderTop: "1px solid rgba(255,255,255,.06)" }}>
-                        <span className="text-sm">{v.fecha} · {v.parcela || "sin parcela"}</span>
+                        <span className="text-sm">{fechaDicha(v.fecha)} · {v.parcela || "sin parcela"}</span>
                         <span className="text-sm text-muted">{fmtN(tot)} cajas · {lects.length} lecturas</span>
                       </div>
                     );

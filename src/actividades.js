@@ -17,6 +17,7 @@
 //     Un requisito interno jamás sustituye a uno legal: son renglones distintos y no hay campo para «sustituye a».
 //   · NADA de esto restringe todavía ninguna asignación (`RESTRICCIONES_ACTIVAS`): es el catálogo, no la puerta.
 //   · Lo captura sólo quien tiene el permiso otorgado, y lo valida la base (hoja 52), igual que la organización.
+import { fechaDicha } from "./calculos.js";
 import { nuevoEvento, vigentes, negado } from "./eventos.js";
 
 export const T_ACTIVIDAD = "act_actividad", T_EQUIVALENCIA = "act_equivalencia", T_REQUISITO = "act_requisito";
@@ -120,7 +121,7 @@ export function catalogoEn(eventos, fecha) {
     else if (d.activo === false) reqs.delete(d.requisitoId);
     else reqs.set(d.requisitoId, { id: d.requisitoId, actividadId: d.actividadId, clase: d.clase, descripcion: d.descripcion, norma: d.norma || "", aplicabilidad: d.clase === "legal" ? d.aplicabilidad || "por_validar" : null, validadoPor: d.validadoPor || "", validadoEl: d.validadoEl || "", vigenteDesde: d.vigenteDesde || "", vigenteHasta: d.vigenteHasta || "", vencido: !!(d.vigenteHasta && d.vigenteHasta < fecha), obliga: d.clase === "interno" ? !!d.obliga : false, desde: d.desde, evento: e.id });
   }
-  const estado = (r) => (r.vencido ? `Su vigencia terminó el ${r.vigenteHasta}: hay que revisarlo` : r.clase === "legal" ? (r.aplicabilidad === "validada" ? "Norma documentada y validada" : "Por validar: falta documentar la norma y que alguien confirme que aplica. Mientras tanto no autoriza a nadie a hacer este trabajo ni lo impide") : r.clase === "interno" ? (r.obliga ? "El rancho lo pide como obligatorio" : "El rancho lo recomienda") : "Recomendación");
+  const estado = (r) => (r.vencido ? `Su vigencia terminó el ${fechaDicha(r.vigenteHasta)}: hay que revisarlo` : r.clase === "legal" ? (r.aplicabilidad === "validada" ? "Norma documentada y validada" : "Por validar: falta documentar la norma y que alguien confirme que aplica. Mientras tanto no autoriza a nadie a hacer este trabajo ni lo impide") : r.clase === "interno" ? (r.obliga ? "El rancho lo pide como obligatorio" : "El rancho lo recomienda") : "Recomendación");
   const lista = [...acts.values()].map(a => ({ umbral: UMBRAL_PROVISIONAL, umbralPropio: false, ...a, requisitos: [...reqs.values()].filter(r => r.actividadId === a.id).map(r => ({ ...r, estado: estado(r),
     // ¿Restringiría, el día que las restricciones se enciendan? Lo legal sólo con su norma validada; la experiencia, nunca.
     restringiria: r.vencido ? false : r.clase === "legal" ? r.aplicabilidad === "validada" : r.clase === "interno" ? r.obliga : false, restringeHoy: false })) }))

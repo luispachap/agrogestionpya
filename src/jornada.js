@@ -16,6 +16,7 @@
 //   · Cerrar la jornada es una FOTO con su versión: quién la cerró, qué quedó sin hacer y por qué (el porqué lo
 //     dice una persona, no la app), y qué pasa a mañana. Reabrir pide motivo y deja la foto anterior.
 //   · Nada de aquí crea rayas, pagos ni costos: ningún módulo de dinero lee la jornada ni su cierre.
+import { fechaDicha } from "./calculos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { momentoDe } from "./movimientos.js";
 import { jornadasDe } from "./checador.js";
@@ -74,7 +75,7 @@ export function jornadaDe({ fecha, indicaciones = [], eventos = [], incidencias 
     const queCambio = !nueva ? [] : ["asignadoA", "parcelaId", "hora", "fecha", "resumen"].filter(k => (nueva[k] ?? "") !== (i[k] ?? ""));
     return { id: i.id, clase: i.estado === "cambiada" ? "cambiada" : "quitada", personaId: id, nombre: nombreDe(personas, id) || (id ? "Alguien que ya no está en el catálogo" : "Sin persona"), dice: sinDiaRelativo(i.resumen), parcelaId: i.parcelaId || "", donde: nombreDe(parcelas, i.parcelaId),
       por: i.cambio?.por || "", porId: i.cambio?.porId || null, cuando: i.cambio?.cuando || "", motivo: i.cambio?.motivo || "",
-      nuevaId: nueva?.id || null, queCambio, ahora: !nueva ? "" : nueva.fecha !== fecha ? `Se pasó al ${nueva.fecha}.` : queCambio.includes("asignadoA") ? `Ahora la tiene ${nombreDe(personas, nueva.asignadoA) || "otra persona"}${queCambio.includes("parcelaId") ? ` en ${nombreDe(parcelas, nueva.parcelaId) || "otro lugar"}` : ""}.` : queCambio.includes("parcelaId") ? `Ahora va a ${nombreDe(parcelas, nueva.parcelaId) || "otro lugar"}.` : queCambio.includes("hora") ? `Ahora es a las ${nueva.hora || "otra hora"}.` : "Se cambió la indicación.",
+      nuevaId: nueva?.id || null, queCambio, ahora: !nueva ? "" : nueva.fecha !== fecha ? `Se pasó al ${fechaDicha(nueva.fecha)}.` : queCambio.includes("asignadoA") ? `Ahora la tiene ${nombreDe(personas, nueva.asignadoA) || "otra persona"}${queCambio.includes("parcelaId") ? ` en ${nombreDe(parcelas, nueva.parcelaId) || "otro lugar"}` : ""}.` : queCambio.includes("parcelaId") ? `Ahora va a ${nombreDe(parcelas, nueva.parcelaId) || "otro lugar"}.` : queCambio.includes("hora") ? `Ahora es a las ${nueva.hora || "otra hora"}.` : "Se cambió la indicación.",
       trabajoAhi: ahi.length ? { minutos: min, dice: `Alcanzó a trabajar ${horas(min)} ${nombreDe(parcelas, i.parcelaId) ? `en ${nombreDe(parcelas, i.parcelaId)}` : "ahí"}.` } : null };
   }).sort((x, y) => String(x.cuando).localeCompare(String(y.cuando)) || x.nombre.localeCompare(y.nombre, "es"));
   // Lo que se trabajó sin estar en el plan: gente sin tarea, o en una parcela que el plan no decía. Donde el plan

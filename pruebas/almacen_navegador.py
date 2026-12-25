@@ -163,7 +163,7 @@ with sync_playwright() as p:
     u.get_by_role("button", name="Sigue con ANA").click(); pg.wait_for_timeout(300)
     pg.get_by_label("Próxima revisión").fill("2026-11-25"); pg.get_by_role("button", name="Sigue en uso").click(); pg.wait_for_timeout(300)
     rv = de(pg, "alm_revision")
-    caso("'sigue en uso' con fecha no es consumo ni devolución, y deja de preguntar hasta ese día", len(rv) == 1 and rv[0]["datos"].get("proxima") == "2026-11-25" and len(de(pg, "alm_devolucion")) == 2 and pg.locator(".tab-pill", has_text="Por cerrar").inner_text().strip() == "Por cerrar" and pg.get_by_text("se vuelve a preguntar el 2026-11-25").count() == 1)
+    caso("'sigue en uso' con fecha no es consumo ni devolución, y deja de preguntar hasta ese día", len(rv) == 1 and rv[0]["datos"].get("proxima") == "2026-11-25" and len(de(pg, "alm_devolucion")) == 2 and pg.locator(".tab-pill", has_text="Por cerrar").inner_text().strip() == "Por cerrar" and pg.get_by_text("se vuelve a preguntar el 25 nov 2026").count() == 1)
     tab(pg, "Por revisar")
     caso("la baja queda esperando que un administrador decida, y dice que no descuenta nada", pg.locator(".tab-pill", has_text="Por revisar (1)").count() == 1 and pg.get_by_text("La baja no descuenta nada a nadie").count() == 1 and "la traía ANA DE PRUEBA" in pg.locator(".card", has_text="PALA DE PRUEBA").inner_text())
     pg.get_by_role("button", name="Dejar escrito qué se decidió").click(); pg.get_by_label("Qué se revisó o decidió").fill("ACCIDENTE, SIN RESPONSABILIDAD"); pg.locator(".modal-sheet").get_by_role("button", name="Guardar").click(); pg.wait_for_timeout(300)

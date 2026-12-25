@@ -20,7 +20,7 @@
 // usuarios del programa no se lee nada (traen su contraseña cifrada); nada se pasa dos veces (identificadores fijos, y
 // lo que ya existe con ese nombre se respeta). Los nombres viven en los DATOS, nunca en este código.
 import { nuevoEvento } from "./eventos.js";
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, fmt, diaDe, fechaDicha } from "./calculos.js";
 import { T_PRODUCTO, T_PRECIO, T_CLIENTE, T_PROVEEDOR, T_NOTA_ANTERIOR, T_SALDO_PROVEEDOR, T_HISTORICO, T_SALDO_RANCHO, T_CLIENTE_ANTES, T_DIA_ANTES, T_CORTE_ANTERIOR, CLIENTE_GENERAL,
   catalogoDeBodega, clientesDeBodega, proveedoresDeBodega, precioEn } from "./bodega.js";
 
@@ -30,7 +30,8 @@ const pegado = (s) => llave(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const centavos = (n) => Math.round(num(n) * 100) / 100;
 const kilos = (n) => Math.round(num(n) * 1000) / 1000;
-const dia = (s) => String(s || "").slice(0, 10);
+const dia = (s) => diaDe(s) || "";      // su hora viene en la de Londres: una venta de las 8 de la noche es de ese día, no del siguiente
+const suMes = (s) => dia(s).slice(0, 7);
 const esLista = (x) => Array.isArray(x);
 
 export const PARTES = { catalogo: "Productos y su precio de hoy", clientes: "Clientes", proveedores: "Proveedores", notas: "Lo que deben los clientes", saldos: "Lo que se debe a proveedores", cuentaRancho: "La cuenta con el rancho, con el saldo del programa", historico: "Lo vendido antes, por mes", historia: "Qué compraba cada cliente (para proponerlo al vender)", dias: "Lo vendido cada día (para el calendario y el pronóstico)" };
@@ -107,7 +108,7 @@ export function leerRespaldo(obj, { ranchos = null } = {}) {
     const debe = sumarDinero(num(s.total), -(abonado.get(s.id) || 0));
     if (!(debe > 0.004)) continue;
     const nombre = limpio(s.customer?.name);
-    if (esGeneral(nombre) || !nombre) { avisos.push(`La nota ${s.folio} del ${dia(s.createdAt)} está sin pagar y no dice de qué cliente es: no se pasa.`); continue; }
+    if (esGeneral(nombre) || !nombre) { avisos.push(`La nota ${s.folio} del ${fechaDicha(dia(s.createdAt))} está sin pagar y no dice de qué cliente es: no se pasa.`); continue; }
     if (!clienteDe.has(llave(nombre))) { const x = { clave: pegado(nombre), nombre, telefono: limpio(s.customer?.phone), activo: true }; clienteDe.set(llave(nombre), x); clientes.push(x); }
     notas.push({ ventaAnterior: s.id, folio: s.folio, fecha: dia(s.createdAt), clienteClave: clienteDe.get(llave(nombre)).clave, cliente: nombre, total: centavos(s.total), debe });
   }
@@ -163,20 +164,20 @@ export function leerRespaldo(obj, { ranchos = null } = {}) {
     proveedores.push(x);
     const debe = sumarDinero(c, -p);
     if (debe > 0.004) saldos.push({ proveedorClave: x.clave, proveedor: x.nombre, debe });
-    else if (debe < -0.004) avisos.push(`A ${x.nombre} el programa le tiene pagado ${centavos(-debe)} de más: no se pasa como saldo; hay que verlo con él.`);
+    else if (debe < -0.004) avisos.push(`A ${x.nombre} el programa le tiene pagado ${fmt(-debe)} de más: no se pasa como saldo; hay que verlo con él.`);
   }
   saldos.sort((a, b) => b.debe - a.debe);
 
   // Lo vendido, mes por mes y de quién era. El importe de cada kilo es el precio de su renglón en esa venta.
   const ventas = new Map(d.sales.map(s => [s.id, s])), deshechos = new Set((d.inventoryMovements || []).map(m => m.reverseOf).filter(Boolean));
   const meses = new Map(), mesDe = (m) => { if (!meses.has(m)) meses.set(m, { mes: m, ventas: 0, tickets: 0, porForma: {}, gastos: 0, rancho: { kilos: 0, importe: 0 }, terceros: { kilos: 0, importe: 0 }, sinOrigen: 0, productos: new Map() }); return meses.get(m); };
-  for (const s of d.sales) { const x = mesDe(String(s.createdAt).slice(0, 7)); x.ventas = sumarDinero(x.ventas, num(s.total)); x.tickets++; const f = llave(s.paymentMethod) || "otro"; x.porForma[f] = sumarDinero(x.porForma[f] || 0, num(s.total)); }
-  for (const g of d.expenses || []) { const x = mesDe(String(g.date || g.createdAt).slice(0, 7)); x.gastos = sumarDinero(x.gastos, num(g.amount)); }
+  for (const s of d.sales) { const x = mesDe(suMes(s.createdAt)); x.ventas = sumarDinero(x.ventas, num(s.total)); x.tickets++; const f = llave(s.paymentMethod) || "otro"; x.porForma[f] = sumarDinero(x.porForma[f] || 0, num(s.total)); }
+  for (const g of d.expenses || []) { const x = mesDe(suMes(g.date || g.createdAt)); x.gastos = sumarDinero(x.gastos, num(g.amount)); }
   for (const m of d.inventoryMovements || []) {
     if (m.type !== "Venta" || m.reverseOf || deshechos.has(m.id)) continue;
     const s = ventas.get(m.saleId); if (!s) continue;
     const suyos = (s.items || []).filter(i => llave(i.productSnapshot?.name) === llave(m.itemName)), k = suyos.reduce((t, i) => t + num(i.qty), 0);
-    const precio = k > 0 ? suyos.reduce((t, i) => t + num(i.total), 0) / k : 0, x = mesDe(String(s.createdAt).slice(0, 7));
+    const precio = k > 0 ? suyos.reduce((t, i) => t + num(i.total), 0) / k : 0, x = mesDe(suMes(s.createdAt));
     for (const u of m.lotUsages || []) {
       const o = esRancho(lote.get(u.lotId)?.provider) ? "rancho" : "terceros";
       x[o].kilos = kilos(x[o].kilos + num(u.qty)); x[o].importe = centavos(x[o].importe + num(u.qty) * precio);

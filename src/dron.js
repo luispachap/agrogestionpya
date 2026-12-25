@@ -79,7 +79,7 @@
 //  Sus pruebas están en src/dron.test.js.
 // ============================================================
 
-import { fechaLocal, diasEntre, sumarDias, distKm } from "./calculos.js";
+import { fechaLocal, diasEntre, sumarDias, distKm, Alza, fechaDicha, periodoCorto } from "./calculos.js";
 
 // Un dato que falta NO es un cero. Number(null) da 0, y un 0 en una latitud
 // es un punto en el Golfo de Guinea: una parcela sin coordenadas capturadas
@@ -456,10 +456,10 @@ export function lineaDelTiempo(fotos, parcelaId, { parcelas } = {}) {
       vueloAnterior: anterior,
       diasDesdeElAnterior: desde,
       dice: anterior === null
-        ? `${dia}: ${cuantas} foto(s). Es el primer vuelo registrado de esta parcela.`
+        ? `${fechaDicha(dia)}: ${cuantas} foto(s). Es el primer vuelo registrado de esta parcela.`
         : desde === null
-          ? `${dia}: ${cuantas} foto(s). Hubo un vuelo antes, el ${anterior}, pero no se pudo calcular cuántos días pasaron entre uno y otro.`
-          : `${dia}: ${cuantas} foto(s), ${desde} día(s) después del vuelo anterior.`,
+          ? `${fechaDicha(dia)}: ${cuantas} foto(s). Hubo un vuelo antes, el ${fechaDicha(anterior)}, pero no se pudo calcular cuántos días pasaron entre uno y otro.`
+          : `${fechaDicha(dia)}: ${cuantas} foto(s), ${desde} día(s) después del vuelo anterior.`,
     };
   });
 
@@ -479,8 +479,8 @@ export function lineaDelTiempo(fotos, parcelaId, { parcelas } = {}) {
     dice: (vuelos.length === 0
       ? "De esta parcela no hay ni un vuelo registrado. No es que esté bien ni mal: es que no se ha visto."
       : vuelos.length === 1
-        ? `Un solo vuelo, el ${vuelos[0].fecha}. Con uno no hay comparación todavía; con el segundo empieza a servir.`
-        : `${vuelos.length} vuelos, del ${vuelos[0].fecha} al ${vuelos[vuelos.length - 1].fecha}.`) + cola,
+        ? `Un solo vuelo, el ${fechaDicha(vuelos[0].fecha)}. Con uno no hay comparación todavía; con el segundo empieza a servir.`
+        : `${vuelos.length} vuelos, ${periodoCorto(vuelos[0].fecha, vuelos[vuelos.length - 1].fecha)}.`) + cola,
   };
 }
 
@@ -566,7 +566,7 @@ export function parcelasSinVolar({ fotos, parcelas, hoy, cada = 30 }) {
     if (dias === null) {
       return {
         ...comun, ultimoVuelo: ultimo, dias: null, proximoSugerido: null, estado: "no se sabe",
-        dice: `${nombre}: hay vuelos —el último dice "${ultimo}"—, pero no se pudo calcular cuántos días han pasado${dia ? "" : ", porque la fecha de hoy que se pasó no se pudo leer"}. Así que NO se puede decir si va al día ni si va tarde.${colaDudosas}`,
+        dice: `${nombre}: hay vuelos —el último dice "${fechaDicha(ultimo)}"—, pero no se pudo calcular cuántos días han pasado${dia ? "" : ", porque la fecha de hoy que se pasó no se pudo leer"}. Así que NO se puede decir si va al día ni si va tarde.${colaDudosas}`,
       };
     }
     if (ritmo === null) {
@@ -580,7 +580,7 @@ export function parcelasSinVolar({ fotos, parcelas, hoy, cada = 30 }) {
       return {
         ...comun, ultimoVuelo: ultimo, dias, proximoSugerido: proximo, estado: "sin volar",
         // Los días y ya. Ni una palabra de por qué.
-        dice: `${nombre}: hace ${dias} días que nadie la vuela, y se dijo que cada ${ritmo}. Último vuelo: ${ultimo}.${colaDudosas}${colaSinMirar}`,
+        dice: `${nombre}: hace ${dias} días que nadie la vuela, y se dijo que cada ${ritmo}. Último vuelo: ${fechaDicha(ultimo)}.${colaDudosas}${colaSinMirar}`,
       };
     }
     return {
@@ -682,13 +682,13 @@ export function compararVuelos(vueloA, vueloB, { toleranciaM = 40 } = {}) {
       }
       if (mejor >= 0 && mejorM !== null && mejorM <= toleranciaM) {
         usadas.add(mejor);
-        pares.push({ antes: a, despues: gpsB[mejor], metros: mejorM, emparejadoPor: "lugar", dice: `Mismo punto (a ${mejorM} m), ${antes.fecha} contra ${despues.fecha}.` });
+        pares.push({ antes: a, despues: gpsB[mejor], metros: mejorM, emparejadoPor: "lugar", dice: `Mismo punto (a ${mejorM} m), ${fechaDicha(antes.fecha)} contra ${fechaDicha(despues.fecha)}.` });
       } else {
-        sinPar.push({ foto: a, de: "antes", dice: `De este punto no hay foto parecida en el vuelo del ${despues.fecha}.` });
+        sinPar.push({ foto: a, de: "antes", dice: `De este punto no hay foto parecida en el vuelo del ${fechaDicha(despues.fecha)}.` });
       }
     }
     for (let j = 0; j < gpsB.length; j++) {
-      if (!usadas.has(j)) sinPar.push({ foto: gpsB[j], de: "después", dice: `De este punto no hay foto parecida en el vuelo del ${antes.fecha}.` });
+      if (!usadas.has(j)) sinPar.push({ foto: gpsB[j], de: "después", dice: `De este punto no hay foto parecida en el vuelo del ${fechaDicha(antes.fecha)}.` });
     }
   } else {
     const n = Math.min((antes.fotos || []).length, (despues.fotos || []).length);
@@ -723,7 +723,7 @@ export function compararVuelos(vueloA, vueloB, { toleranciaM = 40 } = {}) {
       "No se calcula ningún porcentaje de cambio: dos fotos no lo miden. Distinta altura, distinta hora y distinta luz mueven el color más que la planta. Para medir de verdad hace falta un vuelo de fotogrametría con ortomosaico y NDVI calibrado, que es un servicio aparte.",
     dice: (dias === null
       ? `${pares.length} par(es) de fotos para ver lado a lado. A alguno de los dos vuelos le falta la fecha, así que no se puede decir cuántos días pasaron.`
-      : `Del ${antes.fecha} al ${despues.fecha}: ${dias} día(s), ${pares.length} par(es) de fotos para ver lado a lado` +
+      : `${Alza(periodoCorto(antes.fecha, despues.fecha))}: ${dias} día(s), ${pares.length} par(es) de fotos para ver lado a lado` +
         `${porGps ? " del mismo punto" : ", emparejadas por orden"}.` +
         (sinPar.length > 0 ? ` ${sinPar.length} foto(s) se quedaron sin par.` : "")) + colaSinGps,
   };
@@ -855,7 +855,7 @@ export function prepararRevision({ vuelo, parcela, bitacora, aplicaciones, tope 
     `Parcela: ${contexto.parcela || "sin nombre"}${contexto.hectareas !== null ? ` (${contexto.hectareas} ha)` : ""}.`,
     `Cultivo: ${contexto.cultivo || "NO SE CAPTURÓ."}`,
     contexto.fechaSiembra
-      ? `Sembrada el ${contexto.fechaSiembra}${diasDeSembrado !== null ? `, o sea ${diasDeSembrado} días antes de este vuelo.` : "."}`
+      ? `Sembrada el ${fechaDicha(contexto.fechaSiembra)}${diasDeSembrado !== null ? `, o sea ${diasDeSembrado} días antes de este vuelo.` : "."}`
       : siembraCruda
         ? `Fecha de siembra: viene como "${String(siembraCruda)}" y no se pudo leer, así que NO se sabe de cuándo es.`
         : "Fecha de siembra: NO SE CAPTURÓ.",
@@ -1024,7 +1024,7 @@ export function resumenDeParcela({ parcela, fotos, observaciones, hoy, cada = 30
   if (linea.cuantosVuelos === 0) {
     partes.push(`De ${parcela?.nombre || "esta parcela"} no hay ni un vuelo. No es que esté bien ni mal: es que no se ha visto.`);
   } else {
-    partes.push(`${linea.cuantosVuelos} vuelo(s), el último el ${linea.ultimo}${dias !== null ? ` (hace ${dias} día(s))` : ""}.`);
+    partes.push(`${linea.cuantosVuelos} vuelo(s), el último el ${fechaDicha(linea.ultimo)}${dias !== null ? ` (hace ${dias} día(s))` : ""}.`);
     if (dias === null) partes.push("No se pudo calcular cuántos días han pasado desde entonces, así que no se dice si va al día.");
     if (ritmo !== null && dias !== null && dias > ritmo) partes.push(`Lleva más de los ${ritmo} días que se dijeron.`);
     if (linea.cuantosVuelos === 1) partes.push("Con un solo vuelo todavía no hay con qué comparar.");

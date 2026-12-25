@@ -13,7 +13,7 @@
 // LA FICHA DE LA PARCELA (`parcela_ficha`): tipo de suelo y si es campo abierto, malla o invernadero. Es un evento (el
 // agrónomo da de alta eventos; de la parcela sólo corrige hectáreas y cultivo), el último vale y los anteriores quedan.
 // Lo que no se ha dicho es «sin decir», nunca un tipo supuesto.
-import { EN_DESCANSO } from "./calculos.js";
+import { EN_DESCANSO, fechaDicha } from "./calculos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { cultivoEn } from "./ciclos.js";
 import { visitasDe, T_VISITA } from "./visitas.js";
@@ -75,7 +75,7 @@ export function rutaDeRevision({ parcelas = [], siembras = [], eventos = [], hoy
     const deHoy = visitas.find(v => v.parcelaId === p.id && v.clase === "rutina" && v.fecha === hoy) || null;
     const hechaHoy = !!u && u.fecha === hoy;
     let orden, porque, toca;
-    if (pedida) { orden = 0; toca = true; porque = `El satélite señaló ${pedida.faltan} punto${pedida.faltan === 1 ? "" : "s"} por ver${pedida.lectura?.dia ? ` (pasada del ${pedida.lectura.dia})` : ""}.`; }
+    if (pedida) { orden = 0; toca = true; porque = `El satélite señaló ${pedida.faltan} punto${pedida.faltan === 1 ? "" : "s"} por ver${pedida.lectura?.dia ? ` (pasada del ${fechaDicha(pedida.lectura.dia)})` : ""}.`; }
     else if (hechaHoy) { orden = 4; toca = false; porque = `Revisada hoy${u.quien ? ` por ${u.quien}` : ""}.`; }
     else if (!u) { orden = 1; toca = true; porque = "No tiene ninguna revisión registrada."; }
     else if (dias >= cada) { orden = 2; toca = true; porque = `Lleva ${dias} días sin revisión registrada (se revisa cada ${cada}).`; }

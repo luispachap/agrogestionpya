@@ -13,7 +13,7 @@
 //     equipo sale «sin equipo»; una unidad sin responsable sale «sin responsable». No se supone.
 //   · Lo que está por confirmar se dice: `provisional`.
 import { nuevoEvento, sinRepetir, estaVigente, vigentes, cancelarEvento, negado, validacionDe } from "./eventos.js";
-import { sumarDias } from "./calculos.js";
+import { sumarDias, fechaDicha, periodoCorto } from "./calculos.js";
 
 export const T_UNIDAD = "org_unidad", T_UNIDAD_CAMBIO = "org_unidad_cambio", T_UNIDAD_CIERRE = "org_unidad_cierre";
 export const T_CARGO = "org_cargo", T_CARGO_FIN = "org_cargo_fin";
@@ -149,7 +149,7 @@ export function cerrarUnidad({ eventos = [], unidadId, hasta, motivo, quien, cua
   const hijas = org.unidades.filter(x => x.dependeDe === unidadId);
   if (hijas.length) return { ok: false, dice: `Primero di de quién van a depender: ${hijas.map(x => x.nombre).join(", ")}.` };
   if (u.miembros.length) return { ok: false, dice: `Todavía tiene ${u.miembros.length} persona(s). Primero di a qué equipo pasan.` };
-  return { ok: true, evento: hecho(T_UNIDAD_CIERRE, { unidadId, hasta, motivo: texto(motivo), nombre: u.nombre, responsable: u.responsable ? { id: u.responsable.personaId, nombre: u.responsable.nombre } : null }, { quien, cuando, hoy, id }), dice: `«${u.nombre}» queda cerrada desde el ${sumarDias(hasta, 1)}. Su historial se conserva.` };
+  return { ok: true, evento: hecho(T_UNIDAD_CIERRE, { unidadId, hasta, motivo: texto(motivo), nombre: u.nombre, responsable: u.responsable ? { id: u.responsable.personaId, nombre: u.responsable.nombre } : null }, { quien, cuando, hoy, id }), dice: `«${u.nombre}» queda cerrada desde el ${fechaDicha(sumarDias(hasta, 1))}. Su historial se conserva.` };
 }
 
 // Nombrar responsable. Si ya había uno, deja de serlo ese día (queda en el historial). Por defecto es «por confirmar».
@@ -164,7 +164,7 @@ export function nombrarResponsable({ eventos = [], unidadId, persona: p, desde, 
   const confirma = !!previo && previo.personaId === quienEs.id;
   if (previo && !confirma && !texto(motivo)) return { ok: false, dice: `Di por qué cambia el responsable (hoy es ${previo.nombre}).` };
   return { ok: true, evento: hecho(T_CARGO, { unidadId, persona: quienEs, desde, provisional: !!provisional, motivo: texto(motivo), ...(confirma ? { confirma: true } : {}), anterior: previo && !confirma ? { id: previo.personaId, nombre: previo.nombre, desde: previo.desde } : null }, { quien, cuando, hoy, id }),
-    dice: confirma ? `Confirmado: ${quienEs.nombre} responde por ${u.nombre}.` : `${quienEs.nombre} responde por ${u.nombre} desde el ${desde}${provisional ? " (por confirmar)" : ""}. Esto no le da permisos en el sistema.` };
+    dice: confirma ? `Confirmado: ${quienEs.nombre} responde por ${u.nombre}.` : `${quienEs.nombre} responde por ${u.nombre} desde el ${fechaDicha(desde)}${provisional ? " (por confirmar)" : ""}. Esto no le da permisos en el sistema.` };
 }
 
 export function quitarResponsable({ eventos = [], unidadId, hasta, motivo, quien, cuando, hoy, id, permitido } = {}) {
@@ -173,7 +173,7 @@ export function quitarResponsable({ eventos = [], unidadId, hasta, motivo, quien
   const u = organizacionEn(eventos, hasta).porId.get(unidadId);
   if (!u?.responsable) return { ok: false, dice: "Esa unidad no tiene responsable en esa fecha." };
   if (!texto(motivo)) return { ok: false, dice: "Di por qué deja de ser responsable." };
-  return { ok: true, evento: hecho(T_CARGO_FIN, { unidadId, hasta, motivo: texto(motivo), persona: { id: u.responsable.personaId, nombre: u.responsable.nombre } }, { quien, cuando, hoy, id }), dice: `${u.nombre} queda sin responsable desde el ${sumarDias(hasta, 1)}.` };
+  return { ok: true, evento: hecho(T_CARGO_FIN, { unidadId, hasta, motivo: texto(motivo), persona: { id: u.responsable.personaId, nombre: u.responsable.nombre } }, { quien, cuando, hoy, id }), dice: `${u.nombre} queda sin responsable desde el ${fechaDicha(sumarDias(hasta, 1))}.` };
 }
 
 // El equipo habitual de una persona: uno a la vez. Pasar a otro deja el anterior con sus fechas.
@@ -186,7 +186,7 @@ export function adscribir({ eventos = [], persona: p, unidadId, desde, motivo = 
   const previo = org.dePersona(quienEs.id).equipo;
   if (previo?.unidadId === unidadId) return { ok: false, dice: `${quienEs.nombre} ya está en ${u.nombre}.` };
   if (previo && !texto(motivo)) return { ok: false, dice: `Di por qué cambia de equipo (hoy está en ${previo.nombre}).` };
-  return { ok: true, evento: hecho(T_ADSCRIPCION, { persona: quienEs, unidadId, desde, motivo: texto(motivo), anterior: previo ? { unidadId: previo.unidadId, nombre: previo.nombre, desde: previo.desde } : null }, { quien, cuando, hoy, id }), dice: `${quienEs.nombre} queda en ${u.nombre} desde el ${desde}.` };
+  return { ok: true, evento: hecho(T_ADSCRIPCION, { persona: quienEs, unidadId, desde, motivo: texto(motivo), anterior: previo ? { unidadId: previo.unidadId, nombre: previo.nombre, desde: previo.desde } : null }, { quien, cuando, hoy, id }), dice: `${quienEs.nombre} queda en ${u.nombre} desde el ${fechaDicha(desde)}.` };
 }
 
 export function quitarAdscripcion({ eventos = [], personaId, hasta, motivo, quien, cuando, hoy, id, permitido } = {}) {
@@ -195,7 +195,7 @@ export function quitarAdscripcion({ eventos = [], personaId, hasta, motivo, quie
   const eq = organizacionEn(eventos, hasta).dePersona(personaId).equipo;
   if (!eq) return { ok: false, dice: "Esa persona no tiene equipo en esa fecha." };
   if (!texto(motivo)) return { ok: false, dice: "Di por qué sale del equipo." };
-  return { ok: true, evento: hecho(T_ADSCRIPCION_FIN, { personaId, hasta, motivo: texto(motivo), de: { unidadId: eq.unidadId, nombre: eq.nombre } }, { quien, cuando, hoy, id }), dice: `Queda sin equipo desde el ${sumarDias(hasta, 1)}.` };
+  return { ok: true, evento: hecho(T_ADSCRIPCION_FIN, { personaId, hasta, motivo: texto(motivo), de: { unidadId: eq.unidadId, nombre: eq.nombre } }, { quien, cuando, hoy, id }), dice: `Queda sin equipo desde el ${fechaDicha(sumarDias(hasta, 1))}.` };
 }
 
 // Colaborar un tiempo con otro equipo. NO cambia el equipo habitual, y no asigna trabajo ni horas: sólo lo dice.
@@ -208,7 +208,7 @@ export function apoyar({ eventos = [], persona: p, unidadId, desde, hasta, motiv
   if (!u) return { ok: false, dice: "Esa unidad no existe en esa fecha." };
   if (org.dePersona(quienEs.id).equipo?.unidadId === unidadId) return { ok: false, dice: `${quienEs.nombre} ya es de ${u.nombre}: no hace falta apoyo.` };
   if (!texto(motivo)) return { ok: false, dice: "Di para qué es el apoyo." };
-  return { ok: true, evento: hecho(T_APOYO, { persona: quienEs, unidadId, desde, hasta, motivo: texto(motivo) }, { quien, cuando, hoy, id }), dice: `${quienEs.nombre} apoya a ${u.nombre} del ${desde} al ${hasta}. Su equipo habitual no cambia.` };
+  return { ok: true, evento: hecho(T_APOYO, { persona: quienEs, unidadId, desde, hasta, motivo: texto(motivo) }, { quien, cuando, hoy, id }), dice: `${quienEs.nombre} apoya a ${u.nombre} ${periodoCorto(desde, hasta)}. Su equipo habitual no cambia.` };
 }
 
 // Un hecho capturado por error se cancela, con motivo: queda tachado en el historial y deja de contar.
@@ -227,7 +227,7 @@ export function historialDe(eventos, { unidadId, personaId } = {}) {
     case T_CARGO_FIN: return `${P(e)} dejó de ser responsable de ${U(d.unidadId)}.`;
     case T_ADSCRIPCION: return `${P(e)} quedó en ${U(d.unidadId)}${d.anterior ? ` (antes, en ${d.anterior.nombre})` : ""}.`;
     case T_ADSCRIPCION_FIN: return `Salió de ${d.de?.nombre || "su equipo"}.`;
-    default: return `${P(e)} apoya a ${U(d.unidadId)} hasta el ${d.hasta}.`;
+    default: return `${P(e)} apoya a ${U(d.unidadId)} hasta el ${fechaDicha(d.hasta)}.`;
   } };
   const toca = (e) => { const d = e.datos; if (unidadId) return d.unidadId === unidadId || d.dependeDe === unidadId || d.antes?.dependeDe === unidadId; if (personaId) return d.persona?.id === personaId || d.personaId === personaId || d.anterior?.id === personaId; return true; };
   return todas.filter(toca).sort((a, b) => String(b.capturado).localeCompare(String(a.capturado))).map(e => ({ evento: e.id, tipo: e.tipo, vale: e.datos.hasta ? sumarDias(e.datos.hasta, 1) : e.datos.desde, registrado: e.capturado, quien: e.quien?.nombre || "", dice: dice(e), motivo: e.datos.motivo || "", retroactivo: !!e.datos.retroactivo, validacion: validacionDe(e),

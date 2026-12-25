@@ -31,7 +31,7 @@ test("sin_lectura_no_hay_mensajes_y_el_dia_supuesto_se_dice", () => {
   assert.deepEqual(mensajesDeLaCaptura({ campos: { mensajes: "no es lista" } }), { mensajes: [], saltados: [] });
   assert.equal(cuandoDe({ fecha: "2026-12-05", hora: "18:40" }, "x"), "2026-12-05T18:40:00-06:00");
   assert.equal(cuandoDe({ fecha: null }, "respaldo"), "respaldo");
-  assert.match(decirDelGrupo({ quien: "Pepe", fecha: "2026-12-06", hora: "07:05" }), /Lo dijo Pepe en el grupo el 2026-12-06 a las 07:05\.$/);
+  assert.match(decirDelGrupo({ quien: "Pepe", fecha: "2026-12-06", hora: "07:05" }), /Lo dijo Pepe en el grupo el 6 dic 2026 a las 07:05\.$/);
   assert.match(decirDelGrupo({ quien: null, fechaSupuesta: true }), /no se ve el nombre.*revísalo/);
 });
 

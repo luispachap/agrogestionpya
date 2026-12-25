@@ -277,7 +277,7 @@ test("al_cerrar_una_diferencia_pide_su_comentario_y_el_fondo_de_manana_es_lo_con
   const { ev, ajo6 } = base();
   assert.match(cerrarCaja({ eventos: ev, contado: 100, ...at(D1) }).dice, /con cuánto efectivo empezó/);
   mete(ev, ponerFondo({ monto: 1000, ...at(D1, "13:00") })); mete(ev, vender(ev, { renglones: [{ productoId: ajo6, kilos: 10 }] }));
-  assert.match(cerrarCaja({ eventos: ev, contado: 1700, ...at(D1, "23:00") }).dice, /diferencia de -70/);
+  assert.match(cerrarCaja({ eventos: ev, contado: 1700, ...at(D1, "23:00") }).dice, /diferencia de -\$70/);
   const c = mete(ev, cerrarCaja({ eventos: ev, contado: 1700, comentario: "Faltó cambio, no se sabe", ...at(D1, "23:00") }));
   assert.deepEqual([c.datos.esperado, c.datos.contado, c.datos.diferencia, c.datos.version], [1770, 1700, -70, 1]);
   assert.deepEqual(fondoDe(ev, D2), { monto: 1700, de: "cierre", fecha: D1 });

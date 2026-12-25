@@ -21,7 +21,7 @@
 //  `ver_cuenta_socios`. Ningún otro teléfono baja estos hechos, así que no hay pantalla que esconder.
 // ═════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, negado } from "./eventos.js";
-import { sumarDinero, sumarDias, diaDeLaSemana } from "./calculos.js";
+import { sumarDinero, sumarDias, diaDeLaSemana, fechaDicha, fmt } from "./calculos.js";
 
 export const T_SUELDO_SOCIO = "socio_sueldo", T_PAGO_SOCIO = "socio_pago", T_DESCUENTO_SOCIO = "socio_descuento";
 export const TIPOS_DE_SOCIO = [T_SUELDO_SOCIO, T_PAGO_SOCIO, T_DESCUENTO_SOCIO];
@@ -56,7 +56,7 @@ export function ponerSueldo({ permitido, eventos = [], nombre, monto, desde, cue
   const socioId = idDeSocio(n), antes = vigentes(eventos).filter(e => e.tipo === T_SUELDO_SOCIO && e.datos.socioId === socioId).sort(ordenDe);
   if (!antes.length && m === 0) return { ok: false, dice: "Para dar de alta a alguien, su sueldo tiene que ser mayor que cero." };
   const vigente = sueldoDeLaSemana(antes, desde);
-  if (antes.length && vigente === m) return { ok: false, dice: `${n} ya gana ${m} por semana desde esa fecha.` };
+  if (antes.length && vigente === m) return { ok: false, dice: `${n} ya gana ${fmt(m)} por semana desde esa fecha.` };
   return { ok: true, evento: nuevoEvento({ tipo: T_SUELDO_SOCIO, cuando, fecha, quien, azar, datos: { socioId, nombre: n, monto: m, desde, ...(cuentaId ? { cuentaId } : {}), antes: antes.length ? vigente : null } }) };
 }
 
@@ -68,7 +68,7 @@ export function pagarASocio({ permitido, eventos = [], socioId, monto, medio = "
   const m = centavos(monto);
   if (!(m > 0)) return { ok: false, dice: "Falta cuánto se le entregó." };
   if (!MEDIOS_DE_PAGO_SOCIO[medio]) return { ok: false, dice: "Falta cómo se le pagó." };
-  const avisos = m > c.debe + 0.004 ? [c.debe > 0 ? `Se le deben ${c.debe}; los otros ${centavos(m - c.debe)} quedan como adelanto.` : `No se le debía nada: los ${m} quedan como adelanto.`] : [];
+  const avisos = m > c.debe + 0.004 ? [c.debe > 0 ? `Se le deben ${fmt(c.debe)}; los otros ${fmt(m - c.debe)} quedan como adelanto.` : `No se le debía nada: los ${fmt(m)} quedan como adelanto.`] : [];
   return { ok: true, avisos, evento: nuevoEvento({ tipo: T_PAGO_SOCIO, cuando, fecha, quien, azar, datos: { socioId, nombre: c.nombre, monto: m, medio, nota: limpio(nota) } }) };
 }
 
@@ -125,7 +125,7 @@ export function cuentasDeSocios(eventos = [], hoy, { tambienEnCurso = false } = 
 // Para los costos: un renglón por semana ya generada, el sábado, como gasto general de administración.
 export const renglonesDeSocios = (eventos = [], hoy) => cuentasDeSocios(eventos, hoy).flatMap(c => c.semanas.filter(s => !s.enCurso && s.generado !== 0).map(s => ({
   personaId: c.socioId, nombre: c.nombre, fecha: s.sabado, monto: s.generado, concepto: CONCEPTO_DE_COSTO, que: "Sueldo de socio",
-  detalle: `semana del ${s.lunes}${s.descontado ? ` (sueldo ${s.sueldo}, descuento ${s.descontado})` : ""}`, evs: [] })));
+  detalle: `semana del ${fechaDicha(s.lunes)}${s.descontado ? ` (sueldo ${fmt(s.sueldo)}, descuento ${fmt(s.descontado)})` : ""}`, evs: [] })));
 
 // LA PREGUNTA DEL SÁBADO: de cada socio, su semana más vieja que sigue sin pagar (ya llegó su sábado).
 export const semanasPorPagar = (eventos = [], hoy) => cuentasDeSocios(eventos, hoy).filter(c => c.pendientes.length)

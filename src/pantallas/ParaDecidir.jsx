@@ -2,7 +2,7 @@
 // parcelas caras, qué actividades movieron el costo y el presupuesto de la siguiente temporada. La cuenta es de
 // src/analisis.js (sobre los mismos renglones de los reportes); aquí sólo se escoge y se pinta. Lo que falta se dice.
 import { useState, useMemo } from "react";
-import { fmt } from "../calculos";
+import { fmt, periodoCorto } from "../calculos";
 import { useRenglonesConCiclo, HojaPdf, today, quienDe } from "../piezas.jsx";
 import { contestar } from "../preguntas.js";
 import { avisar } from "../avisar.js";
@@ -11,7 +11,6 @@ import { parcelasCaras, porQueNoPromedian, presupuestoDe, estimacionDeLoFaltante
 import { MOMENTOS_DEL_CICLO } from "../ciclosDelRancho.js";
 
 const n = (x, d = 0) => x == null ? "—" : Number(x).toLocaleString("es-MX", { maximumFractionDigits: d });
-const fechaCorta = (f) => f ? new Date(f + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "—";
 
 // Las parcelas con un día suelto de ese cultivo: su costo cuenta en el ciclo, sus hectáreas no (`PARTE_SUELTA`).
 
@@ -27,7 +26,7 @@ export function hojaParaDecidir(a, { ciclo, presupuesto, todos = false }) {
     filas: ciclo.parcelas.map(p => [p.suelta ? `${p.nombre} (${p.enTierra ? "casi sin costo" : "trabajos sueltos"})` : p.nombre, p.ha == null ? "falta" : n(p.ha, 2), $(p.costo), $(p.porHa), n(p.kg), n(p.kgHa), $(p.valorCosecha), $(p.utilidad), $(p.utilidadHa)]) } });
   for (const cu of a.cultivos) for (const c of (todos ? cu.comparacionesTodas : cu.comparaciones)) secciones.push({ titulo: `${c.despues} contra ${c.antes}`, sub: true, tabla: {
     columnas: [{ t: "Actividad" }, { t: c.antes, num: true }, { t: c.despues, num: true }, { t: "Cambio", num: true }],
-    filas: [...c.subieron, ...c.bajaron].map(x => [x.actividad, $(x.antes), $(x.despues), $(x.cambio)]), total: ["Total " + (c.porHa ? "por hectárea" : ""), $(c.totalAntes), $(c.totalDespues), $(c.cambio)] }, notas: [`Comparado ${c.base}. Registros de ${c.antes}: ${c.tramoAntes.desde} a ${c.tramoAntes.hasta}; de ${c.despues}: ${c.tramoDespues.desde} a ${c.tramoDespues.hasta}.`] });
+    filas: [...c.subieron, ...c.bajaron].map(x => [x.actividad, $(x.antes), $(x.despues), $(x.cambio)]), total: ["Total " + (c.porHa ? "por hectárea" : ""), $(c.totalAntes), $(c.totalDespues), $(c.cambio)] }, notas: [`Comparado ${c.base}. Registros de ${c.antes}: ${periodoCorto(c.tramoAntes.desde, c.tramoAntes.hasta)}; de ${c.despues}: ${periodoCorto(c.tramoDespues.desde, c.tramoDespues.hasta)}.`] });
   if (presupuesto?.ok) secciones.push({ titulo: `Presupuesto · ${presupuesto.cultivo}`, tabla: {
     columnas: [{ t: "Actividad" }, { t: "Por hectárea", num: true }, { t: presupuesto.hectareas ? `${n(presupuesto.hectareas, 2)} ha` : "Total", num: true }],
     filas: presupuesto.renglones.map(r => [r.actividad, $(r.porHa), $(r.total)]), total: ["Total", $(presupuesto.porHa), $(presupuesto.total)] }, notas: [presupuesto.dice] });
@@ -115,7 +114,7 @@ export default function ParaDecidir({ data, upd, session }) {
       {a.cultivos.flatMap(cu => (todos ? cu.comparacionesTodas : cu.comparaciones).map(c => <div key={c.antes + c.despues} className="dis-grupo" style={{ marginBottom: 8 }}>
         <div className="flex-b"><b>{c.despues} contra {c.antes}</b><span className={c.cambio > 0 ? "" : "text-muted"}>{c.pct == null ? "" : `${c.pct > 0 ? "+" : ""}${c.pct}%`}</span></div>
         <div className="text-xs text-muted">{fmt(c.totalAntes)} → {fmt(c.totalDespues)} {c.base}</div>
-        <div className="text-xs text-muted">Hay registros de {c.antes} del {fechaCorta(c.tramoAntes.desde)} al {fechaCorta(c.tramoAntes.hasta)} y de {c.despues} del {fechaCorta(c.tramoDespues.desde)} al {fechaCorta(c.tramoDespues.hasta)}: si uno tiene pocas semanas capturadas, la comparación no es pareja.</div>
+        <div className="text-xs text-muted">Hay registros de {c.antes} {periodoCorto(c.tramoAntes.desde, c.tramoAntes.hasta)} y de {c.despues} {periodoCorto(c.tramoDespues.desde, c.tramoDespues.hasta)}: si uno tiene pocas semanas capturadas, la comparación no es pareja.</div>
         {c.subieron.length > 0 && <div className="text-xs">Subieron: {c.subieron.map(x => `${x.actividad} +${fmt(x.cambio)}`).join(" · ")}</div>}
         {c.bajaron.length > 0 && <div className="text-xs text-muted">Bajaron: {c.bajaron.map(x => `${x.actividad} ${fmt(x.cambio)}`).join(" · ")}</div>}
       </div>))}

@@ -1,7 +1,7 @@
 // La pantalla «Consignaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, saldoCredito, sumarDinero, vivos } from "../calculos";
@@ -111,7 +111,7 @@ function Consignaciones({ data, add, upd, session, onClose }) {
             <div className="flex-b">
               <div>
                 <div className="font-bold">{emb.folio}</div>
-                <div className="text-xs text-muted">{emb.fecha} · {emb.cliente || "Sin cliente"} · {emb.destino || "—"}</div>
+                <div className="text-xs text-muted">{fechaDicha(emb.fecha)} · {emb.cliente || "Sin cliente"} · {emb.destino || "—"}</div>
               </div>
               <div style={{ textAlign: "right" }}>
                 <div className="font-bold text-accent">{fmtN(emb.totalNeto)} kg</div>

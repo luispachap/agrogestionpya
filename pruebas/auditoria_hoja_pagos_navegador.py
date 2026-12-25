@@ -111,7 +111,7 @@ with sync_playwright() as p:
     A.get_by_role("button", name="Guardar lo que debía").click(); A.wait_for_timeout(1500)
     si = de(A, "prestamo_saldo_inicial"); pr = prestamos(A, "ANA INVENTADA"); t = plano(tarjeta(A, "ANA INVENTADA").inner_text()) if pr else ""
     caso("queda como deuda de antes de la app, sellada por la base: $1,900 al 14 de noviembre", len(si) == 1 and si[0].get("_validacion") == "autorizado" and len(pr) == 1 and pr[0]["monto"] == 1900 and pr[0].get("deAntes") and pr[0]["estado"] == "activo", [x.get("_validacion") for x in si])
-    caso("la tarjeta lo dice: debía $1,900 al 2026-11-14, quién responde, abono acordado y la evidencia", "Debía $1,900 al 2026-11-14, antes de la app" in t and "responde ADMIN DE PRUEBA" in t and "Abono acordado: $300 por semana" in t and "Sin evidencia" not in t, t[:500])
+    caso("la tarjeta lo dice: debía $1,900 al 2026-11-14, quién responde, abono acordado y la evidencia", "Debía $1,900 al 14 nov 2026, antes de la app" in t and "responde ADMIN DE PRUEBA" in t and "Abono acordado: $300 por semana" in t and "Sin evidencia" not in t, t[:500])
     caso("la foto de la hoja no viaja dentro del registro", str(si[0]["datos"].get("evidencia", "")).startswith("archivo:") if si else False, str(si[0]["datos"].get("evidencia"))[:30] if si else "")
     c = A.evaluate(CUENTAS); caso("no es dinero que sale: salió antes de la app", c["sale"] == 0 and c["entra"] == 0, c)
     A.get_by_role("button", name="Lo que ya debían").click(); A.wait_for_timeout(300)

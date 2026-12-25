@@ -12,12 +12,13 @@
 //   · que nada suene a diagnóstico: dice cuánto cambió, no por qué.
 //  La cuenta vive en `satelite.js`; la red, en `lectorSatelite.js`.
 // ============================================================
+import { fechaDicha } from "./calculos.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { puntosParaVisitar, nuevaVisita } from "./visitas.js";
 import { INDICES, ESTADOS, ADVERTENCIAS, CREDITO, RESOLUCION_M, calcularIndice, pintarIndice, pintarColor, guardarLectura, lecturasDe, serieDe, compararFechas, periodoDeAnalisis, sirveParaSerie } from "./satelite.js";
 import { buscarEscenas, leerRecorte } from "./lectorSatelite.js";
 
-const DIA = (f) => (f ? f.split("-").reverse().join("/") : "—");
+const DIA = (f) => fechaDicha(f) || "—";
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const corto = (f) => `${Number(f.slice(8, 10))} ${MESES[Number(f.slice(5, 7)) - 1]}`;
 const VISTAS = [["ndvi", "Vigor"], ["ndmi", "Humedad"], ["color", "Color real"]];

@@ -16,7 +16,7 @@ test("la_ruta_pone_primero_lo_que_pidio_el_satelite_luego_lo_nunca_revisado_y_lu
   const sat = nuevaVisita({ parcelaId: "pc", lectura: { dia: "2026-12-06" }, puntos: [{ n: 1, tipo: "bajo", lat: 23, lng: -102.9 }, { n: 2, tipo: "sano", lat: 23.001, lng: -102.9 }], quien: Q, cuando: "2026-12-07T15:00:00Z", fecha: "2026-12-07", azar: "s1" }).evento;
   const r = rutaDeRevision({ parcelas: PARCELAS, eventos: [sat, ...revision("pa", "2026-11-25"), ...revision("pc", "2026-12-08")], hoy: HOY });
   assert.deepEqual(r.lista.map(x => x.parcela), ["Parcela C", "Parcela B", "Parcela A"]);
-  assert.match(r.lista[0].porque, /El satélite señaló 2 puntos por ver \(pasada del 2026-12-06\)/); assert.equal(r.lista[0].visitaPedida, sat.id);
+  assert.match(r.lista[0].porque, /El satélite señaló 2 puntos por ver \(pasada del 6 dic 2026\)/); assert.equal(r.lista[0].visitaPedida, sat.id);
   assert.match(r.lista[1].porque, /No tiene ninguna revisión registrada/);
   assert.match(r.lista[2].porque, /Lleva 14 días sin revisión registrada \(se revisa cada 7\)/);
   assert.equal(r.tocan, 3);

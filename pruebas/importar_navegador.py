@@ -66,7 +66,7 @@ with sync_playwright() as p:
     g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
     ir(pg, "importar")
     t = pg.locator("body").inner_text()
-    caso("la pantalla dice desde cuándo es operación y que lo anterior entra como histórico", "Importar documentos" in t and "La operación arrancó el 2026-11-20" in t and "nada entra a la operación hasta que tú lo confirmes" in t, plano(t)[:300])
+    caso("la pantalla dice desde cuándo es operación y que lo anterior entra como histórico", "Importar documentos" in t and "La operación arrancó el 20 nov 2026" in t and "nada entra a la operación hasta que tú lo confirmes" in t, plano(t)[:300])
     pg.get_by_label("Escoger archivos para importar").set_input_files(todos)
     pg.wait_for_function("() => !document.body.innerText.includes('Leyendo ')", timeout=60000); pg.wait_for_timeout(800)
     rec = de(pg, "doc_recibido"); lei = de(pg, "doc_leido"); t = pg.locator("body").inner_text()

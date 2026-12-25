@@ -28,7 +28,7 @@
 //  Sus pruebas están en src/vigilancia.test.js.
 // ============================================================
 
-import { sumarDinero, fechaLocal, diasEntre, mesLocal, fmt, saldoCredito, estaCancelado, fechaCorta, mesEnPalabras } from "./calculos.js";
+import { sumarDinero, fechaLocal, diasEntre, mesLocal, fmt, saldoCredito, estaCancelado, fechaCorta, mesEnPalabras, fechaDicha } from "./calculos.js";
 import { vigentes } from "./eventos.js";
 import { cuentasDeMaquinas } from "./equipos.js";
 
@@ -91,7 +91,7 @@ export function alcanzaPara({ bolsas, compromisos, hoy, diasParaEnvejecer = 15 }
         ? `De ${b.nombre} no se sabe el saldo.`
         : dias === null ? `${b.nombre}: ${fmt(saldo)}, sin fecha de corte.`
         : dias === 0 ? `${b.nombre}: ${fmt(saldo)}, al día de hoy.`
-        : `${b.nombre}: ${fmt(saldo)} al ${b.saldoAl}, hace ${dias} día(s).`,
+        : `${b.nombre}: ${fmt(saldo)} al ${fechaDicha(b.saldoAl)}, hace ${dias} día(s).`,
     };
   });
 
@@ -154,7 +154,7 @@ export function loQueDejoDeAparecer({ rutinas, hoy }) {
     if (dias > cada) {
       return {
         ...r, ultima, dias, estado: "no apareció",
-        dice: `${r.que} lleva ${dias} días sin aparecer, y debería ser cada ${cada}. Última vez: ${ultima}.`,
+        dice: `${r.que} lleva ${dias} días sin aparecer, y debería ser cada ${cada}. Última vez: ${fechaDicha(ultima)}.`,
       };
     }
     return { ...r, ultima, dias, estado: "al día", dice: `${r.que}: al día (hace ${dias} día(s)).` };

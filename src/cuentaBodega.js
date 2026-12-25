@@ -20,7 +20,7 @@
 //  Nada de esto entra a las cuentas del rancho (resultado.js, flujo, cierre de mes): son vistas. Hay prueba.
 // ═════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes } from "./eventos.js";
-import { sumarDinero, multiplicarDinero } from "./calculos.js";
+import { sumarDinero, multiplicarDinero, fechaDicha } from "./calculos.js";
 import {
   T_RETIRO, T_AJUSTE, ventasDe, cobrosDe, gastosDe, comprasDe, pagosAProveedoresDe, catalogoDeBodega, costosAlSalir,
   existenciasDeBodega,
@@ -82,7 +82,7 @@ export function cuentaConElRancho(eventos = [], { hasta = "" } = {}) {
   // El saldo con que se empezó (Luis, 14 dic: «deja el saldo del programa»): vale el último dicho. Con signo: positivo,
   // la bodega le debía al rancho; negativo, el rancho ya tenía dinero de la bodega.
   const inicial = vigentes(eventos).filter(e => e.tipo === T_SALDO_RANCHO).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)) || a.id.localeCompare(b.id)).pop();
-  if (inicial) pon(inicial.datos.corte, "inicial", inicial.datos.saldo, `Saldo al ${inicial.datos.corte}, como lo llevaba el programa anterior`, inicial.id);
+  if (inicial) pon(inicial.datos.corte, "inicial", inicial.datos.saldo, `Saldo al ${fechaDicha(inicial.datos.corte)}, como lo llevaba el programa anterior`, inicial.id);
   const ventas = ventasDe(eventos).filter(v => !v.cancelada), porId = new Map(ventas.map(v => [v.id, v]));
   for (const v of ventas) {
     const suyo = delRanchoEn(v), deContado = v.formaPago === "efectivo" || v.formaPago === "transferencia";

@@ -1,7 +1,7 @@
 // La pantalla «AgronomoIndicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, formatearTelefonoMX } from "../calculos";
@@ -188,7 +188,7 @@ function AgronomoIndicaciones({ data, add, upd, del, setInv, session, onClose })
                 <div className="font-bold">{t.titulo}</div>
                 <span className={`badge badge-${t.estado === "completada" ? "green" : t.prioridad === "alta" ? "red" : "gold"}`}>{t.estado === "completada" ? "Hecha" : t.prioridad}</span>
               </div>
-              <div className="text-sm text-muted">{quien?.nombre || "—"}{p ? ` · ${p.nombre}` : ""} · {t.fecha}</div>
+              <div className="text-sm text-muted">{quien?.nombre || "—"}{p ? ` · ${p.nombre}` : ""} · {fechaDicha(t.fecha)}</div>
               {t.detalle && <div className="text-sm" style={{ marginTop: 6 }}>{t.detalle}</div>}
               {t.insumoId && (() => {
                 const ins = (data.inventario || []).find(i => i.id === t.insumoId);

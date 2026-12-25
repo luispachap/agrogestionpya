@@ -31,7 +31,7 @@
 //  conservan y se enseñan aparte, tal cual, sin sumarse a nada.
 // ════════════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, negado } from "./eventos.js";
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, periodoCorto, fmt } from "./calculos.js";
 
 export const T_BONO = "bono_personal", T_PAGO_BONO = "pago_bono";
 export const CLASES_DE_BONO = { extraordinario: "Bono extraordinario (de una sola vez)", productividad: "Incentivo de productividad", otro: "Otro bono" };
@@ -59,7 +59,7 @@ export function otorgarBono({ permitido, eventos = [], persona, clase, motivo, m
   if (limpio(autorizo).length < 3) return { ok: false, dice: "Falta quién lo autoriza." };
   if (!TRATAMIENTOS_DE_BONO[tratamiento]) return { ok: false, dice: "Falta decir cómo se trata su costo." };
   const antes = bonosDe(eventos).filter(b => b.personaId === persona.id && b.clase === clase && b.desde === desde && b.hasta === hasta), avisos = [];
-  if (antes.some(b => b.monto === m)) return { ok: false, dice: `${limpio(persona.nombre)} ya tiene ese mismo bono (${m}, del ${desde} al ${hasta}). Si de verdad son dos, cambia el motivo y el periodo de uno; si fue un error, no hace falta capturarlo otra vez.` };
+  if (antes.some(b => b.monto === m)) return { ok: false, dice: `${limpio(persona.nombre)} ya tiene ese mismo bono (${fmt(m)}, ${periodoCorto(desde, hasta)}). Si de verdad son dos, cambia el motivo y el periodo de uno; si fue un error, no hace falta capturarlo otra vez.` };
   if (antes.length) avisos.push(`Ya tenía otro bono de esa clase en ese mismo periodo (${antes.map(b => b.monto).join(", ")}). Se guarda; revisa que no sea el mismo.`);
   return { ok: true, avisos, evento: nuevoEvento({ tipo: T_BONO, cuando, fecha, quien, azar, datos: { personaId: persona.id, nombre: limpio(persona.nombre), clase, motivo: limpio(motivo), monto: m, desde, hasta, autorizo: limpio(autorizo), tratamiento,
     integra: integraDe(integra), ...(evidencia ? { evidencia } : {}) } }) };
@@ -71,7 +71,7 @@ export function pagarBono({ permitido, eventos = [], bono, monto, medio = "efect
   if (!b) return { ok: false, dice: "Ese bono no está vigente." };
   const m = centavos(monto);
   if (!(m > 0)) return { ok: false, dice: "Falta cuánto se entregó." };
-  if (m > b.pendiente + 0.004) return { ok: false, dice: `De ese bono quedan ${b.pendiente} por pagar. No se registra un pago mayor.` };
+  if (m > b.pendiente + 0.004) return { ok: false, dice: `De ese bono quedan ${fmt(b.pendiente)} por pagar. No se registra un pago mayor.` };
   return { ok: true, evento: nuevoEvento({ tipo: T_PAGO_BONO, cuando, fecha, quien, azar, datos: { bonoId: b.id, personaId: b.personaId, nombre: b.nombre, monto: m, medio, recibe: limpio(recibe), nota: limpio(nota) } }) };
 }
 
@@ -99,7 +99,7 @@ export const NOMBRE_DE_ESTADO = { pendiente: "Por pagar", parcial: "Pagado en pa
 
 // Para los costos: un renglón por bono, el último día del periodo que premia.
 export const renglonesDeBonos = (eventos = []) => bonosDe(eventos).map(b => ({ personaId: b.personaId, nombre: b.nombre, fecha: b.hasta, monto: b.monto, concepto: b.clase, tratamiento: b.tratamiento, evs: [b.id],
-  que: CLASES_DE_BONO[b.clase], detalle: `${b.motivo} · del ${b.desde} al ${b.hasta} · autorizó ${b.autorizo}` }));
+  que: CLASES_DE_BONO[b.clase], detalle: `${b.motivo} · ${periodoCorto(b.desde, b.hasta)} · autorizó ${b.autorizo}` }));
 
 // Para el salario integrado: lo que de sus bonos cuenta, dentro de una ventana de fechas.
 export const bonosQueIntegran = (eventos = [], personaId, desde, hasta) => bonosDe(eventos).filter(b => b.personaId === personaId && b.integra === "si" && b.hasta >= desde && b.hasta <= hasta);

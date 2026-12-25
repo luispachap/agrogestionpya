@@ -57,7 +57,7 @@ test("un_pronostico_que_empieza_en_un_dia_que_ya_paso_no_se_da_por_recien_bajado
   try {
     con("2026-12-07");
     const viejo = await traerPronostico({ lat: 23, lon: -102, ahora: "2026-12-21T18:00:00.000Z" });
-    assert.equal(viejo.ok, false); assert.equal(viejo.fresco, false); assert.match(viejo.dice, /empieza el 2026-12-07/);
+    assert.equal(viejo.ok, false); assert.equal(viejo.fresco, false); assert.match(viejo.dice, /empieza el 7 dic 2026/);
     con("2026-12-21");
     const bueno = await traerPronostico({ lat: 23, lon: -102, ahora: "2026-12-21T18:00:00.000Z" });
     assert.equal(bueno.ok, true);

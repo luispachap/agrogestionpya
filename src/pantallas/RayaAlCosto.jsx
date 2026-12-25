@@ -2,7 +2,7 @@
 // rayas importadas llegue a su parcela y a su ciclo: qué parcela es cada lugar, qué ciclos hubo y quién es cada persona.
 // La cuenta la hace src/costoRaya.js (en normalizeData); aquí sólo se enseña y se contesta.
 import { useMemo, useState } from "react";
-import { fmt, unico, sumarDinero, revisarParcela, periodoCorto } from "../calculos.js";
+import { fmt, unico, sumarDinero, revisarParcela, periodoCorto, fechaDicha } from "../calculos.js";
 import { today } from "../inicial.js";
 import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcelas } from "../claves.js";
 import { ciclosDeLaRaya, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer, dispersionesDeRaya, decirDispersionDeRaya, leerDispersionesPegadas } from "../costoRaya.js";
@@ -199,7 +199,7 @@ export default function RayaAlCosto({ data, add, upd, sello, historico, datosRef
         <button className="btn-ghost" style={{ width: "100%", textAlign: "left" }} aria-expanded={!!ver.listas} onClick={() => setVer(v => ({ ...v, listas: !v.listas }))}><b>Listas de nómina firmadas</b> · {listas.length} semana{listas.length === 1 ? "" : "s"} <span aria-hidden="true">{ver.listas ? "▾" : "▸"}</span></button>
         <div className="text-xs text-muted">Lo dispersado que dicen estas listas cuenta EXACTO en el costo de esa semana (manda sobre lo estimado). Faltas y horas son de referencia.</div>
         {ver.listas && listas.slice().reverse().map(l => <div key={l.id} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0", marginTop: 6 }}>
-          <div className="text-sm"><b>{l.desde} al {l.hasta}</b> · {l.renglones.length} personas · disperso {fmt(l.totales?.disperso || 0)} · efectivo {fmt(l.totales?.efectivo || 0)} · faltas {l.renglones.reduce((s, r) => s + (r.faltas || 0), 0)}</div>
+          <div className="text-sm"><b>{periodoCorto(l.desde, l.hasta)}</b> · {l.renglones.length} personas · disperso {fmt(l.totales?.disperso || 0)} · efectivo {fmt(l.totales?.efectivo || 0)} · faltas {l.renglones.reduce((s, r) => s + (r.faltas || 0), 0)}</div>
           <div style={{ overflowX: "auto" }}><table className="text-xs" style={{ borderCollapse: "collapse", minWidth: 520, width: "100%", marginTop: 4 }}>
             <thead><tr>{["Persona", "Disperso", "Efectivo", "Préstamo", "Faltas", "Horas"].map(h => <th key={h} style={{ textAlign: "left", padding: "2px 6px" }}>{h}</th>)}</tr></thead>
             <tbody>{l.renglones.map((r, i) => <tr key={i}><td style={{ padding: "2px 6px" }}>{nombreDe.get(r.trabajadorId) || r.nombre}{!r.trabajadorId ? " ·?" : ""}</td><td style={{ padding: "2px 6px" }}>{r.disperso == null ? "—" : fmt(r.disperso)}</td><td style={{ padding: "2px 6px" }}>{r.efectivo == null ? "—" : fmt(r.efectivo)}</td><td style={{ padding: "2px 6px" }}>{r.prestamo ? fmt(r.prestamo) : ""}</td><td style={{ padding: "2px 6px" }}>{r.faltas ?? ""}</td><td style={{ padding: "2px 6px" }}>{r.horas ?? ""}</td></tr>)}</tbody>
@@ -213,7 +213,7 @@ export default function RayaAlCosto({ data, add, upd, sello, historico, datosRef
       {ver.disp && <div style={{ marginTop: 8 }}>
         <div className="text-xs text-muted">La raya trae sólo el efectivo. A quien además se le dispersa por transferencia, di cuánto por semana y desde qué semana: se suma al costo de sus días, marcado como <b>estimado</b> (se supone igual cada semana). No es un pago ni mueve dinero.</div>
         {dispersiones.map(x => <div key={x.nombre + x.desde} className="text-sm" style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}>
-          <span style={{ flex: 1 }}>{x.escrito} · <b>{fmt(x.monto)}</b> por semana{x.desde ? ` · desde ${x.desde}` : " · todo el año"}</span>
+          <span style={{ flex: 1 }}>{x.escrito} · <b>{fmt(x.monto)}</b> por semana{x.desde ? ` · desde ${fechaDicha(x.desde)}` : " · todo el año"}</span>
           <button className="btn-ghost" style={{ minHeight: 40 }} aria-label={`Quitar la dispersión de ${x.escrito}`} onClick={() => quitarDispersion(x)}>Quitar</button>
         </div>)}
         <label className="form-label" htmlFor="rc-disp" style={{ marginTop: 10 }}>Pegar la lista: un renglón por persona, «NOMBRE, importe por semana, desde» (la fecha es opcional)</label>

@@ -223,7 +223,7 @@ export function registrarPago({ permitido, a, desde, hasta, monto, medio, recibe
   if (!MEDIOS_DE_PAGO[medio]) return { ok: false, dice: "Falta por qué medio se pagó." };
   if (a.tipo === "cuadrilla" && !limpio(recibe)) return { ok: false, dice: "Falta el nombre del responsable que recibió el dinero." };
   const avisos = [];
-  if (corresponde != null && m > corresponde + 0.004) avisos.push(`Se están entregando ${m} y de esa semana quedaban ${corresponde} pendientes. Se registra igual; revisa que no sea un pago doble.`);
+  if (corresponde != null && m > corresponde + 0.004) avisos.push(`Se están entregando ${fmt(m)} y de esa semana quedaban ${fmt(corresponde)} pendientes. Se registra igual; revisa que no sea un pago doble.`);
   if (!comprobante) avisos.push("Quedó sin comprobante. Se puede pagar así, pero no hay con qué probar la entrega.");
   return { ok: true, avisos, evento: nuevoEvento({ tipo: T_PAGO, cuando, fecha, quien, azar, datos: { a: { tipo: a.tipo, id: a.id, nombre: limpio(a.nombre) }, desde, hasta, monto: Math.round(m * 100) / 100, medio, recibe: limpio(recibe), ...(comprobante ? { comprobante } : {}), nota: limpio(nota), ...(ademas ? { ademas: true } : {}) } }) };
 }

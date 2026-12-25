@@ -1,7 +1,7 @@
 // La pantalla «GestionCiclos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
-import { unico, diaCorto } from "../calculos.js";
+import { unico, diaCorto, periodoCorto, fechaDicha } from "../calculos.js";
 import { cosechadoEntre } from "../porCiclo.js";
 import { esSoloConsumo } from "../movimientos.js";
 import { useState } from "react";
@@ -57,7 +57,7 @@ function GestionCiclos({ data, add, upd, del, session, onClose }) {
             <div className="stat-card wide">
               <div className="stat-label">Resultado de la temporada</div>
               <div className="stat-val" style={{ fontSize: 26, color: r.utilidad >= 0 ? "var(--safe)" : "var(--red)" }}>{fmt(r.utilidad)}</div>
-              <div className="stat-sub">{ciclo.fechaInicio} → {ciclo.fechaFin || "en curso"}</div>
+              <div className="stat-sub">{ciclo.fechaFin ? periodoCorto(ciclo.fechaInicio, ciclo.fechaFin) : `desde el ${fechaDicha(ciclo.fechaInicio)}, en curso`}</div>
             </div>
           </div>
           <div className="stat-row">
@@ -128,7 +128,7 @@ function GestionCiclos({ data, add, upd, del, session, onClose }) {
               <div className="flex-b mb-2">
                 <div>
                   <div className="font-bold font-syne" style={{ fontSize: 15 }}>{c.nombre}</div>
-                  <div className="text-xs text-muted">{c.fechaInicio} → {c.fechaFin || "en curso"}</div>
+                  <div className="text-xs text-muted">{c.fechaFin ? periodoCorto(c.fechaInicio, c.fechaFin) : `desde el ${fechaDicha(c.fechaInicio)}, en curso`}</div>
                 </div>
                 <span className={`badge badge-${c.estado === "activo" ? "green" : "gray"}`}>{c.estado === "activo" ? "Activo" : "Cerrado"}</span>
               </div>

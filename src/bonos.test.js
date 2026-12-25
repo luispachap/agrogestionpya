@@ -38,7 +38,7 @@ test("otorgar_es_el_costo_pagar_no_y_el_estado_de_pago_se_calcula", () => {
   const p1 = pagarBono({ permitido: true, eventos: [a], bono: a, monto: 200, quien: ADMIN, cuando: c("2026-11-21"), fecha: "2026-11-21", azar: az() });
   assert.ok(p1.ok, p1.dice);
   assert.deepEqual([bonosDe([a, p1.evento])[0].estado, bonosDe([a, p1.evento])[0].pendiente], ["parcial", 300]);
-  assert.match(pagarBono({ permitido: true, eventos: [a, p1.evento], bono: a, monto: 301, quien: ADMIN, cuando: c("2026-11-22"), fecha: "2026-11-22" }).dice, /quedan 300/);
+  assert.match(pagarBono({ permitido: true, eventos: [a, p1.evento], bono: a, monto: 301, quien: ADMIN, cuando: c("2026-11-22"), fecha: "2026-11-22" }).dice, /quedan \$300/);
   const p2 = pagarBono({ permitido: true, eventos: [a, p1.evento], bono: a, monto: 300, quien: ADMIN, cuando: c("2026-12-01"), fecha: "2026-12-01", azar: az() }).evento;
   assert.equal(bonosDe([a, p1.evento, p2])[0].estado, "pagado");
   const r = renglonesDeBonos([a, p1.evento, p2]);

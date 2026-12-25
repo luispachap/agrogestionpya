@@ -1,6 +1,6 @@
 // La pantalla «ImportarDocumentos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { unico, diaConNombre } from "../calculos.js";
+import { unico, diaConNombre, fechaDicha, periodoCorto, Alza } from "../calculos.js";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase, supabaseListo, LLAVES } from "../supabase";
 import { ESTADOS as ESTADOS_DOC, CLASES as CLASES_DOC, CAMPOS_DE, NOMBRE_DE_CAMPO, esBasura, proponer, refrescar, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, eventoDeAprendizaje, bandejaDe, historicoDe, aprendidosDe, resumenDeBandeja, resumenDelHistorico } from "../importacion.js";
@@ -87,8 +87,8 @@ function ClaveGuardada({ c, usos, onGuardar }) {
   const [dice, setDice] = useState("");
   return (<div style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
     <div className="flex-b text-sm"><span><b>{c.clave}</b> · {c.clase === "ignorar" ? "se ignora" : c.significado || (c.soloPeriodos ? "hoy: sin confirmar" : "—")}{c.grupo ? <span className="text-muted"> · grupo {c.grupo}</span> : null}</span><button className="btn-ghost" aria-label={`Corregir ${c.clave}`} onClick={() => { setEdita(x => !x); setQue(c.significado); setClase(c.clase); setGrupo(c.grupo || ""); setDice(""); }}>{edita ? "Cancelar" : "Corregir"}</button></div>
-    <div className="text-xs text-muted">{c.deArranque ? "Lo dijo Luis al arrancar" : c.soloPeriodos ? "Confirmada sólo para unas fechas; fuera de ellas se sigue preguntando" : `Lo guardó ${c.quien || "alguien"} el ${c.fecha}`}{usos ? ` · sale ${usos} ${usos === 1 ? "vez" : "veces"} en lo ya importado` : ""}{c.anteriores.length ? ` · antes decía: ${c.anteriores.map(a => `«${a.significado || "se ignora"}»`).join(", ")}` : ""}{c.mismaQue ? ` · es otra forma de escribir ${c.mismaQue}${c.denominacionDe ? ` (así venía en ${c.denominacionDe})` : ""}` : ""}{c.puedeSer ? " · puede ser más de un lugar: no se escoge, se pregunta" : ""}</div>
-    {(c.periodos || []).map((x, i) => <div key={i} className="text-xs" style={{ color: "var(--gold)" }}>Del {x.desde || "…"} al {x.hasta || "…"}: «{x.significado}»{x.quien ? ` · lo confirmó ${x.quien}` : ""}</div>)}
+    <div className="text-xs text-muted">{c.deArranque ? "Lo dijo Luis al arrancar" : c.soloPeriodos ? "Confirmada sólo para unas fechas; fuera de ellas se sigue preguntando" : `Lo guardó ${c.quien || "alguien"} el ${fechaDicha(c.fecha)}`}{usos ? ` · sale ${usos} ${usos === 1 ? "vez" : "veces"} en lo ya importado` : ""}{c.anteriores.length ? ` · antes decía: ${c.anteriores.map(a => `«${a.significado || "se ignora"}»`).join(", ")}` : ""}{c.mismaQue ? ` · es otra forma de escribir ${c.mismaQue}${c.denominacionDe ? ` (así venía en ${c.denominacionDe})` : ""}` : ""}{c.puedeSer ? " · puede ser más de un lugar: no se escoge, se pregunta" : ""}</div>
+    {(c.periodos || []).map((x, i) => <div key={i} className="text-xs" style={{ color: "var(--gold)" }}>{x.desde && x.hasta ? Alza(periodoCorto(x.desde, x.hasta)) : `Del ${fechaDicha(x.desde) || "…"} al ${fechaDicha(x.hasta) || "…"}`}: «{x.significado}»{x.quien ? ` · lo confirmó ${x.quien}` : ""}</div>)}
     {edita && <><select className="inp" style={{ marginTop: 6 }} aria-label={`Qué es ${c.clave}`} value={clase} onChange={e => setClase(e.target.value)}>{Object.entries(CLASES_DE_CLAVE).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
       <input className="inp" style={{ marginTop: 6 }} aria-label={`Nuevo significado de ${c.clave}`} value={que} onChange={e => setQue(e.target.value)} />
       {clase === "ubicacion" && <input className="inp" style={{ marginTop: 6 }} aria-label={`Grupo de ${c.clave}`} placeholder="Grupo (opcional): San Felipe, Ranchos 50s…" value={grupo} onChange={e => setGrupo(e.target.value)} />}
@@ -154,7 +154,7 @@ function DescargaSat({ hoy, recibir, ocupado, irABandeja }) {
       hechos.add(id); cambiar(s.clave, { bajados: [...hechos] });
     }
     cambiar(s.clave, { estado: "bajada", dice: null });
-    setDice({ ok: true, texto: `Listo: lo del SAT (${s.desde} a ${s.hasta}) ya está en la bandeja. Nada se registra hasta que lo confirmes.` });
+    setDice({ ok: true, texto: `Listo: lo del SAT (${periodoCorto(s.desde, s.hasta)}) ya está en la bandeja. Nada se registra hasta que lo confirmes.` });
   };
   // Preguntarle al SAT cómo va cada solicitud que no ha terminado.
   const revisar = async () => {
@@ -164,7 +164,7 @@ function DescargaSat({ hoy, recibir, ocupado, irABandeja }) {
     revisandoRef.current = true;
     try {
       for (const s of pendientes) {
-        setTrabajando(`Preguntando al SAT por ${s.desde} a ${s.hasta}…`);
+        setTrabajando(`Preguntando al SAT (${periodoCorto(s.desde, s.hasta)})…`);
         const v = await sat.verificar(s.idSolicitud);
         if (!v.ok) { cambiar(s.clave, { estado: v.estado && ["error", "rechazada", "vencida"].includes(v.estado) ? "error" : s.estado, dice: v.dice }); if (v.estado) setDice({ ok: false, texto: v.dice }); continue; }
         if (v.sinComprobantes) { cambiar(s.clave, { estado: "sin_comprobantes", numero: 0, dice: null }); continue; }
@@ -219,7 +219,7 @@ function DescargaSat({ hoy, recibir, ocupado, irABandeja }) {
         </div>
       </>}
       {publica && <>
-        <div className="flex-b" style={{ marginBottom: 8 }}><div className="text-sm"><b>{publica.rfc}</b>{publica.nombre ? ` · ${publica.nombre}` : ""}<div className="text-xs text-muted">e.firma abierta en este aparato · vence el {publica.vence}</div></div><button className="btn-ghost" onClick={olvidar}>Olvidarla</button></div>
+        <div className="flex-b" style={{ marginBottom: 8 }}><div className="text-sm"><b>{publica.rfc}</b>{publica.nombre ? ` · ${publica.nombre}` : ""}<div className="text-xs text-muted">e.firma abierta en este aparato · vence el {fechaDicha(publica.vence)}</div></div><button className="btn-ghost" onClick={olvidar}>Olvidarla</button></div>
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>{Object.entries(NOMBRE_DE_TIPO).map(([k, t]) => <button key={k} className={`tab-pill${tipo === k ? " active" : ""}`} aria-pressed={tipo === k} onClick={() => setTipo(k)}>{t}</button>)}</div>
         <div style={{ display: "flex", gap: 8 }}><div style={{ flex: 1 }}><label className="text-xs text-muted">Desde</label><input className="inp" type="date" aria-label="Desde" value={desde} onChange={e => setDesde(e.target.value)} /></div><div style={{ flex: 1 }}><label className="text-xs text-muted">Hasta</label><input className="inp" type="date" aria-label="Hasta" value={hasta} onChange={e => setHasta(e.target.value)} /></div></div>
         <div className="text-xs text-muted" style={{ marginTop: 4 }}>De entrada, el mes pasado completo. Sólo se piden los XML vigentes (los cancelados el SAT no los entrega como XML).</div>
@@ -234,7 +234,7 @@ function DescargaSat({ hoy, recibir, ocupado, irABandeja }) {
       <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Lo que se ha pedido desde este aparato</span>{publica && mias.some(s => ["pedida", "aceptada", "en_proceso", "terminada"].includes(s.estado)) && <button className="btn-ghost" disabled={!!trabajando} onClick={revisar}>Preguntar cómo va</button>}</div>
       {mias.length === 0 && <div className="text-sm text-muted" style={{ padding: "10px 0" }}>Todavía nada.</div>}
       {mias.map(s => <div key={s.clave} style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}>
-        <div className="flex-b text-sm"><b>{s.tipo === "emitidos" ? "Emitidas" : "Recibidas"} · {s.desde} a {s.hasta}</b><span className="text-xs" style={{ color: s.estado === "error" ? "var(--red)" : s.estado === "bajada" ? "var(--safe)" : "var(--gold)" }}>{ESTADO_EN_PALABRAS[s.estado] || s.estado}</span></div>
+        <div className="flex-b text-sm"><b>{s.tipo === "emitidos" ? "Emitidas" : "Recibidas"} · {periodoCorto(s.desde, s.hasta)}</b><span className="text-xs" style={{ color: s.estado === "error" ? "var(--red)" : s.estado === "bajada" ? "var(--safe)" : "var(--gold)" }}>{ESTADO_EN_PALABRAS[s.estado] || s.estado}</span></div>
         <div className="text-xs text-muted">{s.rfc}{s.numero != null ? ` · ${s.numero} comprobante(s)` : ""}{s.paquetes?.length ? ` · ${s.paquetes.length} paquete(s)` : ""}{s.dice ? ` · ${s.dice}` : ""}</div>
         {s.estado === "bajada" && <button className="btn-ghost" style={{ marginTop: 4 }} onClick={irABandeja}>Ver en la bandeja</button>}
         {!publica && ["pedida", "aceptada", "en_proceso", "terminada"].includes(s.estado) && <div className="text-xs text-muted">Para saber cómo va, abre la e.firma de {s.rfc}.</div>}
@@ -353,7 +353,7 @@ function CruceConLoCapturado({ data, upd, session, docs, inicio, irAFacturas }) 
 function NotaDelDocumento({ doc, guardar }) {
   const [abierta, setAbierta] = useState(false), [texto, setTexto] = useState(""), [dice, setDice] = useState("");
   return (<div style={{ margin: "4px 0 8px" }}>
-    {doc.nota && <div className="text-sm" style={{ borderLeft: "3px solid var(--accent)", paddingLeft: 8 }}>Nota: {doc.nota.texto} <span className="text-xs text-muted">— {doc.nota.quien} el {doc.nota.fecha}</span></div>}
+    {doc.nota && <div className="text-sm" style={{ borderLeft: "3px solid var(--accent)", paddingLeft: 8 }}>Nota: {doc.nota.texto} <span className="text-xs text-muted">— {doc.nota.quien} el {fechaDicha(doc.nota.fecha)}</span></div>}
     {!abierta ? <button className="btn-ghost" onClick={() => { setTexto(doc.nota?.texto || ""); setAbierta(true); }}>{doc.nota ? "Cambiar la nota" : "Agregar una nota sobre este documento"}</button>
       : <div style={{ marginTop: 4 }}>
         <textarea className="inp" rows={2} aria-label="Nota sobre este documento" placeholder="Lo que sabes y el papel no dice. Por ejemplo: el pago que viene aquí es sólo el efectivo." value={texto} onChange={e => setTexto(e.target.value)} />
@@ -598,7 +598,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
     if (!r.ok) return r;
     for (const e of r.eventos) add("eventos", e);
     const { doc, resultado } = abierto; olvidarPropuesta(LLAVES.importacion, doc.id); setAbierto(null);
-    setAviso([`Lista de nómina metida (${r.eventos[0].datos.desde} al ${r.eventos[0].datos.hasta}, ${r.eventos[0].datos.renglones.length} personas). Lo dispersado ya cuenta exacto en «De la raya al costo»; los préstamos se ven en Personal → Préstamos.`]);
+    setAviso([`Lista de nómina metida (${periodoCorto(r.eventos[0].datos.desde, r.eventos[0].datos.hasta)}, ${r.eventos[0].datos.renglones.length} personas). Lo dispersado ya cuenta exacto en «De la raya al costo»; los préstamos se ven en Personal → Préstamos.`]);
     void resultado; return r;
   };
   const descartar = () => {
@@ -640,7 +640,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
           {avance && <div style={{ marginTop: 10 }}><div className="text-sm">Leyendo {avance.hechas + 1} de {avance.total}: {avance.actual}</div><div className="progress"><div className="progress-fill green" style={{ width: `${Math.round(avance.hechas / avance.total * 100)}%` }} /></div><div className="text-xs text-muted" style={{ marginTop: 4 }}>Si se cierra la app a la mitad, lo ya recibido no se pierde: al volver se sigue con lo que falte.</div></div>}
           {!ini.sabido && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}>Falta señal para saber la fecha de inicio de operaciones. Sin ella no se puede separar lo histórico de lo de hoy.</div>}
           {ini.sabido && !ini.inicio && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}>Las facturas se meten en "Facturas": cuentan como gasto en su fecha, sean de cuando sean. Lo demás, mientras no se declare la fecha de inicio de operaciones (en Arranque), entra como histórico; de ahí sólo cuenta la raya.</div>}
-          {ini.sabido && ini.inicio && <div className="text-xs text-muted" style={{ marginTop: 8 }}>La operación arrancó el {ini.inicio}. Las facturas se meten en "Facturas": cuentan como gasto en su fecha, sean de antes o de después. De lo demás, lo anterior entra como histórico (sólo cuenta la raya) y lo posterior se propone como gasto por confirmar.</div>}
+          {ini.sabido && ini.inicio && <div className="text-xs text-muted" style={{ marginTop: 8 }}>La operación arrancó el {fechaDicha(ini.inicio)}. Las facturas se meten en "Facturas": cuentan como gasto en su fecha, sean de antes o de después. De lo demás, lo anterior entra como histórico (sólo cuenta la raya) y lo posterior se propone como gasto por confirmar.</div>}
           {aviso.map((a, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginTop: 6 }}>{a}</div>)}
           {candidatos.length > 0 && !avance && <div className="text-xs text-muted" style={{ marginTop: 8 }}>{candidatos.length} documento(s) no se pudieron leer gratis (fotos, escaneos u hojas desordenadas). Se pueden leer con IA, uno por uno o todos, en la pestaña «Lectura con IA».</div>}
           {(pendientesDeLeer.length > 0 || conError.length > 0) && !avance && <div className="acc-row" style={{ marginTop: 8 }}>
@@ -742,7 +742,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
                   </select>
                   <input className="inp" style={{ marginTop: 4 }} aria-label={`Nota de ${c.clave}`} placeholder="Nota (hace falta si son varias o ya no existe)" value={notaLiga[c.clave] || ""} onChange={e => setNotaLiga(x => ({ ...x, [c.clave]: e.target.value }))} />
                   {notaLiga[`dice:${c.clave}`] && <div className="text-xs" style={{ color: "var(--red)" }}>{notaLiga[`dice:${c.clave}`]}</div>}
-                  {l && <div className="text-xs text-muted">Lo dijo {l.quien || "alguien"} el {l.fecha}{l.nota ? ` · ${l.nota}` : ""}{l.anteriores.length ? ` · antes: ${l.anteriores.map(a => a.tipo === "parcela" ? (parcelas.find(p => p.id === a.parcelaId)?.nombre || "otra parcela") : TIPOS_DE_LIGA[a.tipo]).join(", ")}` : ""}</div>}
+                  {l && <div className="text-xs text-muted">Lo dijo {l.quien || "alguien"} el {fechaDicha(l.fecha)}{l.nota ? ` · ${l.nota}` : ""}{l.anteriores.length ? ` · antes: ${l.anteriores.map(a => a.tipo === "parcela" ? (parcelas.find(p => p.id === a.parcelaId)?.nombre || "otra parcela") : TIPOS_DE_LIGA[a.tipo]).join(", ")}` : ""}</div>}
                 </div>); })}
             </div>); })()}
           {[["actividad", "Actividades"], ["ubicacion", "Ubicaciones"], ["general", "Trabajo general (sin rancho específico)"], ["cultivo", "Cultivos"], ["nota", "Anotaciones"], ["ignorar", "Se ignoran"]].map(([k, titulo]) => { const de = lista.filter(c => c.clase === k); if (!de.length && k !== "actividad") return null;
@@ -758,7 +758,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
         {diasConVarias.slice(0, 30).map(d => { const [a, b] = d.fuentes, c = cotejar({ nombre: a.documento, renglones: a.renglones }, { nombre: b.documento, renglones: b.renglones }, catalogo, referencias);
           const dif = [...c.actividades, ...c.ubicaciones, ...c.cultivos].filter(x => !["coincide", "compatible: un papel no dice cuál", "mismo cultivo, clasificado distinto"].includes(x.estado));
           return (<div key={d.fecha} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
-            <div className="text-sm font-bold">{d.dia} {d.fecha}</div>
+            <div className="text-sm font-bold">{d.dia} {fechaDicha(d.fecha)}</div>
             <div className="text-xs text-muted">A: {a.documento} ({a.renglones.length} renglones) · B: {b.documento} ({b.renglones.length}){d.fuentes.length > 2 ? ` · y ${d.fuentes.length - 2} papel(es) más` : ""}</div>
             <div className="text-xs">Actividades: {c.actividades.map(x => `${x.clave} ${x.enA}/${x.enB}`).join(" · ") || "—"}</div>
             <div className="text-xs">Lugares: {c.ubicaciones.map(x => `${x.clave} ${x.enA}/${x.enB}${x.estado.startsWith("compatible") ? " (un papel no dice cuál)" : ""}`).join(" · ") || "—"}</div>
@@ -789,7 +789,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
       {abierto && <div className="modal-overlay" onClick={() => setAbierto(null)}><div className="modal-sheet" onClick={e => e.stopPropagation()}>
         <div className="flex-b mb-3"><div className="font-syne font-bold" style={{ fontSize: 16, wordBreak: "break-word" }}>{abierto.doc.nombre}</div><button className="btn-ghost" aria-label="Cerrar documento" onClick={() => setAbierto(null)} style={{ fontSize: 20 }}>✕</button></div>
         <div className="text-sm" style={{ color: colorDe(abierto.doc.estado) }}>{ESTADOS_DOC[abierto.doc.estado]}</div>
-        <div className="text-xs text-muted" style={{ marginBottom: 8 }}>{queDiceLaBandeja(abierto.doc, facturas) || abierto.doc.resumen || abierto.doc.error}{abierto.doc.recibio ? ` · lo subió ${abierto.doc.recibio} el ${abierto.doc.fecha}` : ""}{abierto.doc.incorporo ? ` · lo incorporó ${abierto.doc.incorporo}` : ""}{abierto.doc.motivo ? ` · ${abierto.doc.motivo}` : ""}</div>
+        <div className="text-xs text-muted" style={{ marginBottom: 8 }}>{queDiceLaBandeja(abierto.doc, facturas) || abierto.doc.resumen || abierto.doc.error}{abierto.doc.recibio ? ` · lo subió ${abierto.doc.recibio} el ${fechaDicha(abierto.doc.fecha)}` : ""}{abierto.doc.incorporo ? ` · lo incorporó ${abierto.doc.incorporo}` : ""}{abierto.doc.motivo ? ` · ${abierto.doc.motivo}` : ""}</div>
         <NotaDelDocumento doc={docs.find(x => x.id === abierto.doc.id) || abierto.doc} guardar={(texto) => { const r = anotarDocumento({ doc: abierto.doc, texto, ...sello() }); if (r.ok) add("eventos", r.evento); return r; }} />
         {(abierto.resultado?.excepciones || abierto.doc.excepciones || []).map((x, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginBottom: 6 }}>{x}</div>)}
         {abierto.doc.estado === "propuesto" && !abierto.resultado && <div className="text-sm" style={{ color: "var(--gold)" }}>Las propuestas de este documento se quedaron en el aparato donde se subió. Ábrelo ahí, o vuelve a leerlo aquí.</div>}

@@ -81,7 +81,7 @@
 //  Sus pruebas están en src/chat.test.js.
 // ============================================================
 
-import { fechaLocal, sumarDinero, fmt, diaDe } from "./calculos.js";
+import { fechaLocal, sumarDinero, fmt, diaDe, fechaDicha } from "./calculos.js";
 import { entenderLoDicho } from "./voz.js";
 import { leerFertiriego, validarFertiriego, indicacionDesdeHoja } from "./fertiriego.js";
 
@@ -165,7 +165,7 @@ export function origenDe(mensaje) {
     completo: falta.length === 0,
     falta,
     dice: falta.length === 0
-      ? `Lo mandó ${m.de?.nombre || m.de?.id} el ${dia}.`
+      ? `Lo mandó ${m.de?.nombre || m.de?.id} el ${fechaDicha(dia)}.`
       : `De este mensaje no se sabe ${falta.join(", ni ")}. Un movimiento sin su origen no se puede aclarar después: revísalo antes de confirmarlo.`,
   };
 }

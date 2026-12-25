@@ -136,7 +136,7 @@ with sync_playwright() as p:
     F.locator('[aria-label="Hoja UNO"]').get_by_role("button", name="No guardar").click(); F.wait_for_timeout(300)
     tarjeta.locator("summary", has_text="Fecha por fecha").click(); F.wait_for_timeout(200); tarjeta.get_by_label("Usar lo del 2024-09-18 como orden").click(); F.wait_for_timeout(600)
     rg = F.locator('[aria-label="Renglones de la orden"]').inner_text() if F.locator('[aria-label="Renglones de la orden"]').count() else ""
-    caso("una fecha de la bitácora se copia a la orden nueva (20 kg/ha × 4 ha = 80 kg) para revisarla; no se guarda sola", "PARCELA UNO · Fosfonitrato" in rg and "80 kg" in rg and "N. Calcio" in rg and "Se copió lo del 2024-09-18" in F.locator("[role=status]").first.inner_text(), rg[:300])
+    caso("una fecha de la bitácora se copia a la orden nueva (20 kg/ha × 4 ha = 80 kg) para revisarla; no se guarda sola", "PARCELA UNO · Fosfonitrato" in rg and "80 kg" in rg and "N. Calcio" in rg and "Se copió lo del 18 sep 2024" in F.locator("[role=status]").first.inner_text(), rg[:300])
     n_ord = len(ev("nutri_orden")); tab(F, "Mi bitácora")
     tarjeta.get_by_label("Quitar la bitácora de PARCELA UNO 2024-25").click(); F.wait_for_timeout(400)
     F.locator(".dialogo-app").get_by_label("Tu respuesta").fill("ERA DE OTRA PARCELA"); F.locator(".dialogo-app").get_by_role("button", name="Guardar respuesta").click(); F.wait_for_timeout(2500)

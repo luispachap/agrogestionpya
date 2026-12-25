@@ -6,7 +6,7 @@ import { festivoEn, festivosEntre } from "../festivos.js";
 import { ANTES as FESTIVO_ANTES } from "../diaFestivo.js";
 import { DiaFestivo, NoSeTrabajo, comoEstaEn } from "../partes/festivo.jsx";
 import { AguinaldoDeTodos } from "../partes/aguinaldo.jsx";
-import { unico, fechaCorta } from "../calculos.js";
+import { unico, fechaCorta, fechaDicha, periodoCorto, Alza, mesEnPalabras } from "../calculos.js";
 import { paraElBanco } from "../sobres.js";
 import { useState, useEffect, useMemo } from "react";
 import { cambioPermitido, cancelarEvento, vigentes } from "../eventos.js";
@@ -24,7 +24,7 @@ import { T_BONO, CLASES_DE_BONO, TRATAMIENTOS_DE_BONO, NOMBRE_DE_ESTADO as ESTAD
 import { ZONAS as ZONAS_SM, catalogoDe as catalogoSM, salarioMinimoEn, capturarSalarioMinimo, alertaDeSalarioMinimo } from "../salariosMinimos.js";
 import { CAUSAS_DE_BAJA, NOMBRE_DE as NOMBRE_DE_BAJA, proponerBaja, registrarBaja, pagarBaja } from "../bajas.js";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDinero, fechaLocal, sumarDias, vivos, diaConNombre, diasConNombre, periodoEnPalabras } from "../calculos";
+import { fmt, fmtN, sumarDinero, sumarDias, vivos, diaConNombre, diasConNombre, periodoEnPalabras } from "../calculos";
 import { esReferencia } from "../archivos.js";
 import { enlaceDeArchivo } from "../almacenArchivos.js";
 import { LOGO_AGRO, today, quienesChecan, horaCorta, quienDe, puedeOp, seOfrece, PorValidar, ReglasDelRancho, PestanasConMas, rangoSemanaNomina, Foto } from "../piezas.jsx";
@@ -70,15 +70,15 @@ function ModalPago({ a, desde, hasta, pendiente, descuento = 0, ademas = false, 
 const renglonesDeRecibo = (d, entrego, emitido) => [
   { t: "AGROSELECTOS P&A", tam: 14, negrita: true },
   { t: d.clase === "cuadrilla" ? "CONSTANCIA DE ENTREGA AL RESPONSABLE DE CUADRILLA" : "RECIBO INTERNO DE PAGO", tam: 11, negrita: true },
-  `${CLASES_DE_PERSONAL[d.clase]} · semana del ${d.desde} al ${d.hasta} · versión ${d.version}${d.sustituye ? ` (sustituye a la ${d.sustituye}: ${d.motivo})` : ""}`,
+  `${CLASES_DE_PERSONAL[d.clase]} · semana ${periodoCorto(d.desde, d.hasta)} · versión ${d.version}${d.sustituye ? ` (sustituye a la ${d.sustituye}: ${d.motivo})` : ""}`,
   { t: `${d.clase === "cuadrilla" ? "Cuadrilla" : "Nombre"}: ${d.a.nombre}${d.responsable ? ` · Responsable: ${d.responsable}` : ""}`, negrita: true, espacio: 8 },
   { t: "Día · Concepto y cómo se calculó · Importe", negrita: true, espacio: 8 },
-  ...d.conceptos.map(c => `${c.fecha} · ${c.que}${c.como ? ` (${c.como})` : ""} · ${fmt(c.monto)}`),
+  ...d.conceptos.map(c => `${fechaDicha(c.fecha)} · ${c.que}${c.como ? ` (${c.como})` : ""} · ${fmt(c.monto)}`),
   { t: `Lo que corresponde: ${fmt(d.saldo.corresponde)}`, negrita: true, espacio: 8 },
   ...(d.saldo.descuentos > 0 ? [`Retención y abonos a préstamo: - ${fmt(d.saldo.descuentos)}`] : []),
   `Entregado: ${fmt(d.saldo.entregado)}`,
   { t: `Pendiente: ${fmt(d.saldo.pendiente)}`, negrita: true },
-  ...((d.pagos || []).length ? [{ t: `Entregas: ${d.pagos.map(p => `${p.fecha}: ${fmt(p.monto)} en ${(MEDIOS_DE_PAGO[p.medio] || p.medio).toLowerCase()}${p.recibe ? `, recibió ${p.recibe}` : ""}${p.comprobante ? " (con comprobante)" : " (sin comprobante)"}`).join(" · ")}`, espacio: 8 }] : []),
+  ...((d.pagos || []).length ? [{ t: `Entregas: ${d.pagos.map(p => `${fechaDicha(p.fecha)}: ${fmt(p.monto)} en ${(MEDIOS_DE_PAGO[p.medio] || p.medio).toLowerCase()}${p.recibe ? `, recibió ${p.recibe}` : ""}${p.comprobante ? " (con comprobante)" : " (sin comprobante)"}`).join(" · ")}`, espacio: 8 }] : []),
   ...((d.autorizaciones || []).length ? [`Autorizaciones: ${d.autorizaciones.join(" · ")}`] : []),
   { t: `Recibí: ______________________________        Entregó: ${entrego}`, espacio: 34 },
   { t: `${d.leyenda} Emitido el ${emitido} por ${entrego}.`, tam: 8, espacio: 14 },
@@ -135,16 +135,16 @@ function CierreSemana({ data, add, session, ini, fin, renglones }) {
     <div className="card" style={s.estado === "cerrada" ? { borderColor: "var(--accent)" } : undefined}>
       <div className="flex-b"><div className="card-title" style={{ marginBottom: 0 }}>{s.estado === "cerrada" ? `Cálculo cerrado · versión ${s.cierre.version}` : s.estado === "reabierta" ? "Semana reabierta" : "Semana abierta"}</div><span className="font-bold">{fmt(s.estado === "cerrada" ? s.cierre.datos.total : total)}</span></div>
       {s.estado === "abierta" && <div className="text-xs text-muted" style={{ margin: "6px 0 10px" }}>Cerrar guarda cómo quedó el cálculo de la semana. No registra ningún pago: los pagos se confirman después, aparte.</div>}
-      {s.estado === "reabierta" && <div className="text-xs text-muted" style={{ margin: "6px 0 10px" }}>La reabrió {ultimaReap.quien?.nombre} el {ultimaReap.fecha}: {ultimaReap.datos.motivo}. La versión {s.cierre.version} se conserva.</div>}
-      {s.estado === "cerrada" && <div className="text-xs text-muted" style={{ margin: "6px 0 10px" }}>Lo cerró {s.cierre.quien?.nombre} el {s.cierre.fecha}{s.cierre.datos.motivo ? ` · ${s.cierre.datos.motivo}` : ""}.</div>}
+      {s.estado === "reabierta" && <div className="text-xs text-muted" style={{ margin: "6px 0 10px" }}>La reabrió {ultimaReap.quien?.nombre} el {fechaDicha(ultimaReap.fecha)}: {ultimaReap.datos.motivo}. La versión {s.cierre.version} se conserva.</div>}
+      {s.estado === "cerrada" && <div className="text-xs text-muted" style={{ margin: "6px 0 10px" }}>Lo cerró {s.cierre.quien?.nombre} el {fechaDicha(s.cierre.fecha)}{s.cierre.datos.motivo ? ` · ${s.cierre.datos.motivo}` : ""}.</div>}
       {dif.hay && <div style={{ borderLeft: "3px solid var(--gold)", paddingLeft: 10, marginBottom: 10 }}>
         <div className="text-sm font-bold">Después del cierre cambió {fmt(dif.total)}</div>
         {dif.lista.map(x => <div key={`${x.a.tipo}${x.a.id}`} className="text-xs text-muted">{x.a.nombre}: al cerrar eran {fmt(x.era)}, hoy son {fmt(x.es)}</div>)}
-        {historialDeDecisiones(data.eventos || [], { desde: ini, hasta: fin }).filter(d => (d.capturado > s.cierre.capturado && d.estado !== "por_validar" && d.estado !== "rechazada") || (d.cancelada && d.cancelada.cuando > s.cierre.capturado)).map(d => <div key={d.ev} className="text-xs" style={{ marginTop: 2 }}>Después del cierre, {d.cancelada && d.cancelada.cuando > s.cierre.capturado ? `${d.cancelada.por} canceló una decisión («${d.cancelada.motivo}»)` : `${d.quien} decidió «${PAGO_DE_JORNADA[d.pago] || d.pago}» («${d.motivo}»)`} sobre el día {d.fecha}.</div>)}
+        {historialDeDecisiones(data.eventos || [], { desde: ini, hasta: fin }).filter(d => (d.capturado > s.cierre.capturado && d.estado !== "por_validar" && d.estado !== "rechazada") || (d.cancelada && d.cancelada.cuando > s.cierre.capturado)).map(d => <div key={d.ev} className="text-xs" style={{ marginTop: 2 }}>Después del cierre, {d.cancelada && d.cancelada.cuando > s.cierre.capturado ? `${d.cancelada.por} canceló una decisión («${d.cancelada.motivo}»)` : `${d.quien} decidió «${PAGO_DE_JORNADA[d.pago] || d.pago}» («${d.motivo}»)`} sobre el día {fechaDicha(d.fecha)}.</div>)}
         <div className="text-xs text-muted">El cierre no se cambia solo. O se reabre y se cierra otra vez, o esta diferencia queda a la vista como ajuste.</div>
       </div>}
       {s.estado === "cerrada" && (s.confirmacion
-        ? <div className="text-sm" style={{ marginBottom: 10 }}>Pagos confirmados por {s.confirmacion.quien?.nombre} el {s.confirmacion.fecha}: entregado {fmt(s.confirmacion.datos.entregado)}{s.confirmacion.datos.pendiente > 0 ? ` · quedó pendiente ${fmt(s.confirmacion.datos.pendiente)}` : ""}{s.confirmacion.datos.nota ? ` · ${s.confirmacion.datos.nota}` : ""}</div>
+        ? <div className="text-sm" style={{ marginBottom: 10 }}>Pagos confirmados por {s.confirmacion.quien?.nombre} el {fechaDicha(s.confirmacion.fecha)}: entregado {fmt(s.confirmacion.datos.entregado)}{s.confirmacion.datos.pendiente > 0 ? ` · quedó pendiente ${fmt(s.confirmacion.datos.pendiente)}` : ""}{s.confirmacion.datos.nota ? ` · ${s.confirmacion.datos.nota}` : ""}</div>
         : <div className="text-sm" style={{ marginBottom: 10, color: "var(--gold)" }}>Los pagos de esta semana todavía no se han confirmado.</div>)}
       {puede && s.estado !== "cerrada" && <>
         {s.estado === "reabierta" && <input className="inp" aria-label="Qué cambió en este cierre" placeholder="Qué cambió respecto al cierre anterior" value={motivo} onChange={e => setMotivo(e.target.value)} style={{ marginBottom: 8 }} />}
@@ -159,9 +159,9 @@ function CierreSemana({ data, add, session, ini, fin, renglones }) {
       {!puede && <div className="text-xs text-muted">La semana la cierra quien tiene ese permiso. Lo asigna un administrador a una cuenta, en Arranque, en Cuentas.</div>}
       {dice && <div className="text-sm" style={{ color: "var(--red)", marginTop: 8 }}>{dice}</div>}
       {(s.cierres.length > 0) && <button className="acc-link" style={{ marginTop: 8 }} onClick={() => setHist(h => !h)}>{hist ? "Ocultar historial" : "Ver historial del cierre"}</button>}
-      {hist && [...s.cierres.map(c => ({ cuando: c.cuando, dice: `Cierre versión ${c.version}: ${fmt(c.datos.total)} · ${c.quien?.nombre} · ${c.fecha}${c.datos.motivo ? ` · ${c.datos.motivo}` : ""}` })),
-        ...s.reaperturas.map(c => ({ cuando: c.cuando, dice: `Reapertura: ${c.datos.motivo} · ${c.quien?.nombre} · ${c.fecha}` })),
-        ...s.confirmaciones.map(c => ({ cuando: c.cuando, dice: `Confirmación de pagos: entregado ${fmt(c.datos.entregado)}, pendiente ${fmt(c.datos.pendiente)} · ${c.quien?.nombre} · ${c.fecha}` }))]
+      {hist && [...s.cierres.map(c => ({ cuando: c.cuando, dice: `Cierre versión ${c.version}: ${fmt(c.datos.total)} · ${c.quien?.nombre} · ${fechaDicha(c.fecha)}${c.datos.motivo ? ` · ${c.datos.motivo}` : ""}` })),
+        ...s.reaperturas.map(c => ({ cuando: c.cuando, dice: `Reapertura: ${c.datos.motivo} · ${c.quien?.nombre} · ${fechaDicha(c.fecha)}` })),
+        ...s.confirmaciones.map(c => ({ cuando: c.cuando, dice: `Confirmación de pagos: entregado ${fmt(c.datos.entregado)}, pendiente ${fmt(c.datos.pendiente)} · ${c.quien?.nombre} · ${fechaDicha(c.fecha)}` }))]
         .sort((a, b) => a.cuando.localeCompare(b.cuando)).map((h, k) => <div key={k} className="text-xs text-muted">{h.dice}</div>)}
     </div>
   );
@@ -186,10 +186,10 @@ function SalariosMinimos({ data, add, session }) {
       <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Los fija cada año la Comisión Nacional de los Salarios Mínimos y se publican en el Diario Oficial. Cada cálculo usa el vigente en su fecha, no el de hoy. Al rancho le toca: <b>{ZONAS_SM[zona]}</b>.</div>
       {hoyVale.monto == null
         ? <div className="text-sm" style={{ color: "var(--gold)", marginBottom: 8 }}>{hoyVale.dice} Mientras tanto, lo que dependa de él (la prima de antigüedad) queda por revisar.</div>
-        : <div className="mo-act"><span><b>Vigente hoy</b><div className="text-xs text-muted">desde el {hoyVale.desde} · {hoyVale.fuente}</div></span><span /><b>{fmt(hoyVale.monto)}</b></div>}
+        : <div className="mo-act"><span><b>Vigente hoy</b><div className="text-xs text-muted">desde el {fechaDicha(hoyVale.desde)} · {hoyVale.fuente}</div></span><span /><b>{fmt(hoyVale.monto)}</b></div>}
       {filas.map(c => (
         <div key={c.desde} className="mo-act">
-          <span>Desde el {c.desde}<div className="text-xs text-muted">frontera norte {fmt(c.frontera)} · {c.fuente}{c.porConfirmar ? " · anunciado, falta el DOF" : ""}{c.origen === "capturado" ? ` · lo capturó ${c.por} el ${c.capturado}${c.liga ? ` · ${c.liga}` : ""}${c.evidencia ? " · con la publicación guardada" : ""}` : c.verificado === "tabla" ? " · cotejado con la tabla de la Comisión" : ""}{c.anteriores.length ? ` · antes decía ${c.anteriores.map(a => fmt(a.general)).join(", ")}` : ""}</div></span><span /><b>{fmt(c.general)}</b>
+          <span>Desde el {fechaDicha(c.desde)}<div className="text-xs text-muted">frontera norte {fmt(c.frontera)} · {c.fuente}{c.porConfirmar ? " · anunciado, falta el DOF" : ""}{c.origen === "capturado" ? ` · lo capturó ${c.por} el ${fechaDicha(c.capturado)}${c.liga ? ` · ${c.liga}` : ""}${c.evidencia ? " · con la publicación guardada" : ""}` : c.verificado === "tabla" ? " · cotejado con la tabla de la Comisión" : ""}{c.anteriores.length ? ` · antes decía ${c.anteriores.map(a => fmt(a.general)).join(", ")}` : ""}</div></span><span /><b>{fmt(c.general)}</b>
         </div>))}
       {cat.length > 3 && <button className="acc-link" onClick={() => setTodo(!todo)}>{todo ? "Ver sólo los últimos" : `Ver los ${cat.length} años`}</button>}
       {avisos.map((a, k) => <div key={k} className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>{a}</div>)}
@@ -224,7 +224,7 @@ function PanelPrestaciones({ data, add, upd, session, abrir = null, onIr }) {
   const ponBaja = (cambio) => setBj(b => { const n = { ...b, ...cambio }; const p = propuestaDe(n); return { ...n, filas: p?.ok ? p.conceptos.map(k => ({ clave: k.clave, incluir: k.sugerido ?? k.aplica !== "no", monto: k.monto == null ? "" : String(k.monto), nota: "" })) : [] }; });
   const propB = bj ? propuestaDe(bj) : null;
   const renglonesDeBaja = (d) => [{ t: "AGROSELECTOS P&A", tam: 14, negrita: true }, { t: `${NOMBRE_DE_BAJA[d.da].split(" (")[0].toUpperCase()} — CÁLCULO INTERNO`, tam: 11, negrita: true },
-    { t: `${d.nombre} · ${CAUSAS_DE_BAJA[d.causa].nombre}${d.detalle ? ` (${d.detalle})` : ""} · último día de trabajo: ${d.fecha}`, espacio: 8 },
+    { t: `${d.nombre} · ${CAUSAS_DE_BAJA[d.causa].nombre}${d.detalle ? ` (${d.detalle})` : ""} · último día de trabajo: ${fechaDicha(d.fecha)}`, espacio: 8 },
     ...(d.bases ? [`Bases del cálculo: salario por día ${d.bases.salarioDia == null ? "sin dato" : fmt(d.bases.salarioDia)} · salario integrado ${d.bases.salarioIntegrado == null ? "sin dato" : fmt(d.bases.salarioIntegrado)}${d.bases.salarioIntegrado != null && d.bases.integradoCompleto === false ? " (piso: faltaba información)" : ""} · salario mínimo vigente ese día ${d.bases.salarioMinimo == null ? "sin dato" : fmt(d.bases.salarioMinimo)} · ${d.bases.anios} años de servicio`] : []),
     ...((d.bases?.partes || []).length ? [`Salario integrado, por partes: ${d.bases.partes.map(x => `${x.nombre} ${fmt(x.porDia)} (${x.base})`).join(" + ")}`] : []),
     ...((d.bases?.falta || []).length ? [`Información que faltaba al calcular: ${d.bases.falta.join("; ")}`] : []),
@@ -232,7 +232,7 @@ function PanelPrestaciones({ data, add, upd, session, abrir = null, onIr }) {
     ...d.conceptos.map(k => `${k.nombre}${k.nota ? ` (${k.nota})` : ""}: ${fmt(k.monto)} · propuesto ${k.propuesto == null ? "sin cifra" : fmt(k.propuesto)}${k.fundamento ? ` · ${k.fundamento}` : ""}${k.aplica === "revisar" ? " · marcado por revisar" : ""}${k.explica ? ` · ${k.explica}` : ""}`),
     { t: `Total: ${fmt(d.total)}`, negrita: true, espacio: 8 }, `Autorizó: ${d.autorizo}`,
     { t: "Recibí de conformidad: ______________________________", espacio: 34 },
-    { t: `Documento interno de AgroGestión. Es el cálculo con que se determinó esta terminación; no sustituye el recibo, el convenio ni los comprobantes que la ley pida. Emitido el ${hoy} por ${session.nombre || ""}.`, tam: 8, espacio: 14 }];
+    { t: `Documento interno de AgroGestión. Es el cálculo con que se determinó esta terminación; no sustituye el recibo, el convenio ni los comprobantes que la ley pida. Emitido el ${fechaDicha(hoy)} por ${session.nombre || ""}.`, tam: 8, espacio: 14 }];
   const guardarBaja = () => {
     const r = registrarBaja({ permitido: puedeOp("determinar_prestaciones"), eventos: data.eventos, persona: bj.persona, causa: bj.causa, ultimoDia: bj.ultimoDia, detalle: bj.detalle, conceptos: bj.filas.filter(f => f.incluir).map(f => ({ clave: f.clave, monto: f.monto, nota: f.nota })),
       propuesta: propB?.ok ? propB : null, autorizo: bj.autorizo, evidencias: bj.fotos, pdf: (d) => pdfComoDataUrl(renglonesDeBaja(d)), quien, cuando: new Date().toISOString(), fecha: hoy });
@@ -283,7 +283,7 @@ function PanelPrestaciones({ data, add, upd, session, abrir = null, onIr }) {
   const N = CONCEPTOS_DE_SALDO;
   return (<>
     <div className="text-xs text-muted mb-2" style={{ paddingLeft: 4 }}>Aguinaldo, vacaciones y prima vacacional se van generando día con día; nadie los captura. Lo que cada quien ya traía antes de la fecha de corte se captura como saldo inicial (con su fundamento y su evidencia) y no se carga a las parcelas de hoy. Determinar o pagar después no vuelve a cargar nada al costo. La ley es el mínimo; cada persona puede tener mejores condiciones. Es control interno: no sustituye la revisión de quien lleve las obligaciones con el personal.</div>
-    <div className="card" style={pr.corteDeclarado ? undefined : { borderColor: "var(--gold)" }}><div className="text-sm">{pr.corteDeclarado ? `Fecha de corte: ${pr.inicio}. De ese día en adelante el costo de las prestaciones es de AgroGestión; lo anterior es saldo inicial.` : `Todavía no se ha declarado la fecha de corte. Mientras tanto, las vacaciones y su prima se llevan desde el primer día con registros (${fechaCorta(pr.inicio)})${pr.inicioAguinaldo !== pr.inicio ? `, y el aguinaldo desde que la app tiene la nómina (${fechaCorta(pr.inicioAguinaldo)}), porque se paga completo al final del año` : " y el aguinaldo también"}. Se declara abajo, en las reglas.`}</div></div>
+    <div className="card" style={pr.corteDeclarado ? undefined : { borderColor: "var(--gold)" }}><div className="text-sm">{pr.corteDeclarado ? `Fecha de corte: ${fechaDicha(pr.inicio)}. De ese día en adelante el costo de las prestaciones es de AgroGestión; lo anterior es saldo inicial.` : `Todavía no se ha declarado la fecha de corte. Mientras tanto, las vacaciones y su prima se llevan desde el primer día con registros (${fechaCorta(pr.inicio)})${pr.inicioAguinaldo !== pr.inicio ? `, y el aguinaldo desde que la app tiene la nómina (${fechaCorta(pr.inicioAguinaldo)}), porque se paga completo al final del año` : " y el aguinaldo también"}. Se declara abajo, en las reglas.`}</div></div>
     {avisos.map((a, k) => <div key={k} className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{a}</div></div>)}
     {pr.repetidas.length > 0 && <div className="card" style={{ borderColor: "var(--red)" }}><div className="text-sm">Hay {pr.repetidas.length} registro(s) repetidos para el mismo periodo (se capturaron en dos aparatos). Cuenta el más reciente; hay que cancelar el otro.</div></div>}
     <AguinaldoDeTodos data={data} add={add} session={session} abierto={abrir === "aguinaldo"} onNav={onIr} />
@@ -291,14 +291,14 @@ function PanelPrestaciones({ data, add, upd, session, abrir = null, onIr }) {
     {pr.cuentas.map(c => { const lista = Object.keys(N).map(k => [k, c.conceptos[k]]).filter(([k, x]) => k !== "otra" || x.saldoInicial !== 0 || x.pagado !== 0); const porRev = c.porRevisar.filter(r => !r.previo); return (
       <div key={c.personaId} className="card" style={{ padding: 14 }}>
         <div className="flex-b"><div><div className="font-bold">{c.nombre}{c.tipo === "encargado" ? " · encargado" : ""}</div>
-          <div className="text-xs text-muted">{c.cond.ingreso ? `Ingresó el ${c.cond.ingreso} · ${c.antiguedad} año${c.antiguedad === 1 ? "" : "s"} cumplido${c.antiguedad === 1 ? "" : "s"}` : "Sin fecha de ingreso"} · {RELACIONES[c.cond.relacion]}{!c.cond.fijo ? " · cobra por lo que hace: su base es el promedio de lo que gana" : ""}</div></div>
+          <div className="text-xs text-muted">{c.cond.ingreso ? `Ingresó el ${fechaDicha(c.cond.ingreso)} · ${c.antiguedad} año${c.antiguedad === 1 ? "" : "s"} cumplido${c.antiguedad === 1 ? "" : "s"}` : "Sin fecha de ingreso"} · {RELACIONES[c.cond.relacion]}{!c.cond.fijo ? " · cobra por lo que hace: su base es el promedio de lo que gana" : ""}</div></div>
           <div style={{ textAlign: "right" }}><div className="li-val">{fmt(sumarDinero(lista.map(([, x]) => x.pendiente)))}</div><div className="text-xs text-muted">pendiente</div></div></div>
         {c.porque && <div className="text-sm" style={{ color: "var(--gold)", marginTop: 6 }}>{c.porque}</div>}
         {c.liquidacion && <div style={{ marginTop: 8, padding: 10, border: "1px solid var(--accent)", borderRadius: 10 }}>
           <div className="mo-act"><span><b>{NOMBRE_DE_BAJA[c.liquidacion.evento.datos.da].split(" (")[0]}</b> · {CAUSAS_DE_BAJA[c.liquidacion.evento.datos.causa].nombre.toLowerCase()}</span><span /><b>{fmt(c.liquidacion.total)}</b></div>
-          <div className="text-xs text-muted">Último día de trabajo: {c.liquidacion.evento.datos.fecha} · autorizó {c.liquidacion.evento.datos.autorizo} · pagado {fmt(c.liquidacion.pagado)} · pendiente {fmt(c.liquidacion.pendiente)}{(c.liquidacion.evento.datos.evidencias || []).length ? ` · ${c.liquidacion.evento.datos.evidencias.length} documento(s)` : " · sin documentos"}</div>
+          <div className="text-xs text-muted">Último día de trabajo: {fechaDicha(c.liquidacion.evento.datos.fecha)} · autorizó {c.liquidacion.evento.datos.autorizo} · pagado {fmt(c.liquidacion.pagado)} · pendiente {fmt(c.liquidacion.pendiente)}{(c.liquidacion.evento.datos.evidencias || []).length ? ` · ${c.liquidacion.evento.datos.evidencias.length} documento(s)` : " · sin documentos"}</div>
           {c.liquidacion.filas.map(f => <div key={f.clave} className="text-xs">{f.nombre}{f.nota ? ` (${f.nota})` : ""}: {fmt(f.monto)}{f.propio ? ` · ya generado ${fmt(f.yaGenerado)} · al costo sólo ${fmt(f.ajuste)}` : " · costo nuevo de ese día"}{f.aplica === "revisar" ? " · estaba por revisar" : ""}</div>)}
-          {c.liquidacion.pagos.map(p => <div key={p.id} className="text-xs text-muted">Pago del {p.fecha}: {fmt(p.datos.monto)} en {(MEDIOS_DE_PAGO[p.datos.medio] || p.datos.medio).toLowerCase()}{p.datos.recibe ? ` · recibió ${p.datos.recibe}` : ""}{p.datos.comprobante ? "" : " · sin comprobante"}</div>)}
+          {c.liquidacion.pagos.map(p => <div key={p.id} className="text-xs text-muted">Pago del {fechaDicha(p.fecha)}: {fmt(p.datos.monto)} en {(MEDIOS_DE_PAGO[p.datos.medio] || p.datos.medio).toLowerCase()}{p.datos.recibe ? ` · recibió ${p.datos.recibe}` : ""}{p.datos.comprobante ? "" : " · sin comprobante"}</div>)}
           <ArchivoPDF src={c.liquidacion.evento.datos.pdf} nombre={`baja-${c.nombre}-${c.liquidacion.evento.datos.fecha}.pdf`.replace(/\s+/g, "-")} />
           {puedePagar && c.liquidacion.pendiente > 0 && <button className="btn btn-outline btn-sm" style={{ width: "100%" }} onClick={() => { setPb({ c, monto: String(c.liquidacion.pendiente), medio: "efectivo", recibe: c.nombre }); setDice(""); }}>Registrar pago de la baja</button>}
         </div>}
@@ -308,11 +308,11 @@ function PanelPrestaciones({ data, add, upd, session, abrir = null, onIr }) {
             <div className="mo-act"><span>{N[k]}{x.estimado ? " · por revisar" : ""}</span><span /><b>{fmt(x.pendiente)}</b></div>
             <div className="text-xs text-muted">saldo inicial {fmt(x.saldoInicial)}{k !== "otra" ? ` · generado después ${fmt(x.generado)}` : ""}{x.ajustes !== 0 ? ` · ajustes ${fmt(x.ajustes)}` : ""}{x.determinado > 0 ? ` · determinado ${fmt(x.determinado)}` : ""}{x.disfrutado > 0 ? ` · disfrutado ${fmt(x.disfrutado)}` : ""} · pagado {fmt(x.pagado)}</div>
             {x.saldoInicial === 0 && x.referenciaAntes > 0 && <div className="text-xs text-muted">Antes del corte, con sus condiciones de hoy, se habrían generado {fmt(x.referenciaAntes)}. Es sólo una referencia: no es saldo mientras nadie lo capture.</div>}
-            {x.iniciales.map(d => <div key={d.id} className="mo-act"><span className="text-xs">Saldo inicial · {nombreDePeriodo(d.datos.periodo)}: {d.datos.monto != null ? fmt(d.datos.monto) : ""}{d.datos.dias != null ? ` ${d.datos.dias} día(s)` : ""} al {d.datos.corte} · responde {d.datos.responsable}{d.datos.evidencia ? "" : " · sin evidencia"}<div className="text-muted">{d.datos.fundamento}</div></span><span />{puedePagar && d.datos.monto > 0 && !x.determinadas.some(z => z.datos.periodo === d.datos.periodo) && <button className="acc-link" onClick={() => { setPago({ persona: fichaDe(c).persona, d, monto: "", medio: "efectivo", nota: "" }); setDice(""); }}>Pagar</button>}</div>)}
-            {x.determinadas.map(d => <div key={d.id} className="mo-act"><span className="text-xs">{nombreDePeriodo(d.datos.periodo)}: {fmt(d.datos.monto)} al {d.datos.corte} · autorizó {d.datos.autorizo}</span><span />{puedePagar && <button className="acc-link" onClick={() => { setPago({ persona: fichaDe(c).persona, d, monto: "", medio: "efectivo", nota: "" }); setDice(""); }}>Pagar</button>}</div>)}
+            {x.iniciales.map(d => <div key={d.id} className="mo-act"><span className="text-xs">Saldo inicial · {nombreDePeriodo(d.datos.periodo)}: {d.datos.monto != null ? fmt(d.datos.monto) : ""}{d.datos.dias != null ? ` ${d.datos.dias} día(s)` : ""} al {fechaDicha(d.datos.corte)} · responde {d.datos.responsable}{d.datos.evidencia ? "" : " · sin evidencia"}<div className="text-muted">{d.datos.fundamento}</div></span><span />{puedePagar && d.datos.monto > 0 && !x.determinadas.some(z => z.datos.periodo === d.datos.periodo) && <button className="acc-link" onClick={() => { setPago({ persona: fichaDe(c).persona, d, monto: "", medio: "efectivo", nota: "" }); setDice(""); }}>Pagar</button>}</div>)}
+            {x.determinadas.map(d => <div key={d.id} className="mo-act"><span className="text-xs">{nombreDePeriodo(d.datos.periodo)}: {fmt(d.datos.monto)} al {fechaDicha(d.datos.corte)} · autorizó {d.datos.autorizo}</span><span />{puedePagar && <button className="acc-link" onClick={() => { setPago({ persona: fichaDe(c).persona, d, monto: "", medio: "efectivo", nota: "" }); setDice(""); }}>Pagar</button>}</div>)}
           </div>))}
         {c.dias && <div className="text-xs text-muted" style={{ marginTop: 8 }}>Vacaciones: corre su año {c.dias.anioEnCurso} de servicio; al cumplirlo ({c.dias.cumple}) son {c.dias.delAnioEnCurso} días. Ha tomado {c.dias.tomados}{c.dias.deLaRaya > 0 ? ` (${c.dias.deLaRaya === c.dias.tomados ? "lo dice" : `${c.dias.deLaRaya} lo${c.dias.deLaRaya === 1 ? "" : "s"} dice`} la raya)` : ""}. {c.dias.pendientes == null ? "No se sabe cuántos días traía pendientes de antes: se capturan como saldo inicial de vacaciones." : `Le quedan ${c.dias.pendientes} día(s) por disfrutar.`}</div>}
-        {abre === c.personaId && c.renglones.filter(r => !r.previo).map((r, k) => <div key={k} className="text-xs text-muted">{r.mes} · {N[r.concepto]}{r.ajuste ? " (ajuste)" : ""}: {fmt(r.monto)} — {r.explica}{r.revisar ? ` · por revisar: ${r.revisar}` : ""}</div>)}
+        {abre === c.personaId && c.renglones.filter(r => !r.previo).map((r, k) => <div key={k} className="text-xs text-muted">{Alza(mesEnPalabras(r.mes))} · {N[r.concepto]}{r.ajuste ? " (ajuste)" : ""}: {fmt(r.monto)} — {r.explica}{r.revisar ? ` · por revisar: ${r.revisar}` : ""}</div>)}
         <div className="jor-acc">
           {!c.porque && <button onClick={() => setAbre(abre === c.personaId ? null : c.personaId)}>{abre === c.personaId ? "Ocultar la cuenta" : "Ver mes por mes"}</button>}
           {admin && <button onClick={() => abrirCond(c)}>{c.cond.ingreso ? "Condiciones" : "Poner fecha de ingreso"}</button>}
@@ -403,7 +403,7 @@ function PanelPrestaciones({ data, add, upd, session, abrir = null, onIr }) {
       <div className="card-title">Saldo inicial de {ini.persona.nombre}</div>
       <div className="text-xs text-muted" style={{ marginBottom: 10 }}>Lo que ya se le debía antes de la fecha de corte. No se carga a ninguna parcela ni vuelve a contar como costo: sólo se reconoce que se debe.</div>
       <select className="inp" aria-label="De qué es el saldo" value={ini.concepto} onChange={e => setIni(d => ({ ...d, concepto: e.target.value, periodo: "" }))} style={{ marginBottom: 8 }}><option value="">¿De qué es?</option>{Object.entries(N).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-      {periodos(ini).length > 0 && <select className="inp" aria-label="Periodo del saldo" value={periodos(ini).some(p => p.periodo === ini.periodo) ? ini.periodo : ""} onChange={e => setIni(d => ({ ...d, periodo: e.target.value }))} style={{ marginBottom: 8 }}><option value="">Un periodo que sigue corriendo…</option>{periodos(ini).map(p => <option key={p.periodo} value={p.periodo}>{nombreDePeriodo(p.periodo)} ({p.ini} a {p.fin})</option>)}</select>}
+      {periodos(ini).length > 0 && <select className="inp" aria-label="Periodo del saldo" value={periodos(ini).some(p => p.periodo === ini.periodo) ? ini.periodo : ""} onChange={e => setIni(d => ({ ...d, periodo: e.target.value }))} style={{ marginBottom: 8 }}><option value="">Un periodo que sigue corriendo…</option>{periodos(ini).map(p => <option key={p.periodo} value={p.periodo}>{nombreDePeriodo(p.periodo)} ({periodoCorto(p.ini, p.fin)})</option>)}</select>}
       <div className="form-group"><label className="form-label" htmlFor="si-per">Periodo (si ya cerró, escríbelo: «año 2025», «año de servicio 2»)</label><input id="si-per" className="inp" value={ini.periodo} onChange={e => setIni(d => ({ ...d, periodo: e.target.value }))} /></div>
       <div className="form-group"><label className="form-label" htmlFor="si-monto">Importe ($)</label><input id="si-monto" className="inp" type="number" inputMode="decimal" value={ini.monto} onChange={e => setIni(d => ({ ...d, monto: e.target.value }))} /></div>
       {ini.concepto === "vacaciones" && <div className="form-group"><label className="form-label" htmlFor="si-dias">Días de vacaciones pendientes</label><input id="si-dias" className="inp" type="number" inputMode="decimal" value={ini.dias} onChange={e => setIni(d => ({ ...d, dias: e.target.value }))} /></div>}
@@ -418,7 +418,7 @@ function PanelPrestaciones({ data, add, upd, session, abrir = null, onIr }) {
       <div className="card-title">Determinar una prestación de {det.persona.nombre}</div>
       <div className="text-xs text-muted" style={{ marginBottom: 10 }}>Aquí se dice cuánto es en definitiva. Al costo sólo se agrega la diferencia contra el saldo inicial y lo que ya se había generado.</div>
       <select className="inp" aria-label="Qué prestación" value={det.concepto} onChange={e => setDet(d => ({ ...d, concepto: e.target.value, periodo: "" }))} style={{ marginBottom: 8 }}><option value="">¿Qué prestación?</option>{Object.entries(CONCEPTOS_PRESTACION).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-      <select className="inp" aria-label="De qué periodo" value={det.periodo} onChange={e => setDet(d => ({ ...d, periodo: e.target.value }))} style={{ marginBottom: 8 }}><option value="">¿De qué periodo?</option>{periodos(det).map(p => <option key={p.periodo} value={p.periodo}>{nombreDePeriodo(p.periodo)} ({p.ini} a {p.fin})</option>)}</select>
+      <select className="inp" aria-label="De qué periodo" value={det.periodo} onChange={e => setDet(d => ({ ...d, periodo: e.target.value }))} style={{ marginBottom: 8 }}><option value="">¿De qué periodo?</option>{periodos(det).map(p => <option key={p.periodo} value={p.periodo}>{nombreDePeriodo(p.periodo)} ({periodoCorto(p.ini, p.fin)})</option>)}</select>
       <div className="form-group"><label className="form-label" htmlFor="pd-corte">Calculado hasta el día</label><input id="pd-corte" type="date" className="inp" value={det.corte} onChange={e => setDet(d => ({ ...d, corte: e.target.value }))} /></div>
       {propuesta && (propuesta.ok ? <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Con sus condiciones saldrían {fmt(propuesta.monto)}: {propuesta.explica}.{propuesta.revisar ? ` Por revisar: ${propuesta.revisar}.` : propuesta.estimado ? " Se usó su sueldo de hoy porque no hay historial de esa fecha." : ""} <button className="acc-link" onClick={() => setDet(d => ({ ...d, monto: String(propuesta.monto) }))}>Usar esa cifra</button></div> : <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>{propuesta.dice}</div>)}
       <div className="form-group"><label className="form-label" htmlFor="pd-monto">Importe determinado ($)</label><input id="pd-monto" className="inp" type="number" inputMode="decimal" value={det.monto} onChange={e => setDet(d => ({ ...d, monto: e.target.value }))} /></div>
@@ -492,9 +492,9 @@ function PanelBonos({ data, add, session }) {
     </div>
     {bonos.map(b => <div key={b.id} className="card" style={b.estado === "pagado" ? undefined : { borderColor: "var(--gold)" }}>
       <div className="flex-b"><b>{b.nombre}</b><b>{fmt(b.monto)}</b></div>
-      <div className="text-xs text-muted">{CLASES_DE_BONO[b.clase]} · {b.motivo} · del {b.desde} al {b.hasta} · autorizó {b.autorizo} · otorgó {b.otorgo} el {b.fecha}</div>
+      <div className="text-xs text-muted">{CLASES_DE_BONO[b.clase]} · {b.motivo} · {periodoCorto(b.desde, b.hasta)} · autorizó {b.autorizo} · otorgó {b.otorgo} el {fechaDicha(b.fecha)}</div>
       <div className="text-xs text-muted">Costo: {TRATAMIENTOS_DE_BONO[b.tratamiento].toLowerCase()}</div>
-      <div className="text-xs" style={{ color: b.integra === "revisar" ? "var(--gold)" : "var(--muted)" }}>Salario integrado: {INTEGRA[b.integra].toLowerCase()}{b.integraPor ? ` · lo decidió ${b.integraPor.quien} el ${b.integraPor.fecha}: ${b.integraPor.fundamento}` : ""}</div>
+      <div className="text-xs" style={{ color: b.integra === "revisar" ? "var(--gold)" : "var(--muted)" }}>Salario integrado: {INTEGRA[b.integra].toLowerCase()}{b.integraPor ? ` · lo decidió ${b.integraPor.quien} el ${fechaDicha(b.integraPor.fecha)}: ${b.integraPor.fundamento}` : ""}</div>
       {puede && (rev?.id === b.id
         ? <div style={{ marginTop: 6 }}>
             <select className="inp" aria-label="Decisión sobre el salario integrado" value={rev.integra} onChange={e => setRev(x => ({ ...x, integra: e.target.value }))}><option value="">¿Cuenta o no cuenta?</option><option value="si">{INTEGRA.si}</option><option value="no">{INTEGRA.no}</option></select>
@@ -503,7 +503,7 @@ function PanelBonos({ data, add, session }) {
             <div className="acc-row" style={{ marginTop: 6 }}><button onClick={decidir}>Guardar la decisión</button><button onClick={() => { setRev(null); setDice(""); }}>Cancelar</button></div>
           </div>
         : <div className="acc-row" style={{ marginTop: 4 }}><button onClick={() => { setRev({ id: b.id, integra: "", fundamento: "" }); setPago(null); setDice(""); }}>{b.integra === "revisar" ? "Decidir si cuenta para el salario integrado" : "Cambiar esa decisión"}</button></div>)}
-      <div className="mo-act" style={{ marginTop: 4 }}><span>{ESTADO_DE_BONO[b.estado]}{b.pagos.length ? <div className="text-xs text-muted">{b.pagos.map(p => `${fmt(p.monto)} el ${p.fecha} (${p.medio})`).join(" · ")}</div> : null}</span><span /><b>{b.estado === "pagado" ? "" : `faltan ${fmt(b.pendiente)}`}</b></div>
+      <div className="mo-act" style={{ marginTop: 4 }}><span>{ESTADO_DE_BONO[b.estado]}{b.pagos.length ? <div className="text-xs text-muted">{b.pagos.map(p => `${fmt(p.monto)} el ${fechaDicha(p.fecha)} (${p.medio})`).join(" · ")}</div> : null}</span><span /><b>{b.estado === "pagado" ? "" : `faltan ${fmt(b.pendiente)}`}</b></div>
       {puede && b.estado !== "pagado" && (pago?.bono.id === b.id
         ? <div style={{ marginTop: 6 }}>
             <div style={{ display: "flex", gap: 6 }}><input className="inp" type="number" inputMode="decimal" aria-label="Cuánto se le entregó del bono" value={pago.monto} onChange={e => setPago(x => ({ ...x, monto: e.target.value }))} /><select className="inp" aria-label="Medio de pago del bono" value={pago.medio} onChange={e => setPago(x => ({ ...x, medio: e.target.value }))} style={{ width: 140 }}><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="cheque">Cheque</option></select></div>
@@ -548,7 +548,7 @@ function PanelCostoPersonal({ data, add, session }) {
             {Object.entries(porParcela).map(([id, m]) => <div key={id} className="text-xs" style={{ marginTop: 6 }}><b>{parcela(id)}: {fmt(m)}</b>{partes.filter(p => p.parcelaId === id).slice(0, 40).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {p.explica} · {p.base}</div>)}</div>)}
             {pend.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}><b>Pendiente</b>{pend.slice(0, 60).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {p.que} — {p.porque}</div>)}</div>}
             {noProd.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}><b>No es de producción</b>{noProd.slice(0, 60).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {p.que}</div>)}</div>}
-            {gral.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}><b>Gasto laboral general</b>{gral.slice(0, 60).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {p.fecha} · {p.que}</div>)}</div>}
+            {gral.length > 0 && <div className="text-xs" style={{ marginTop: 6 }}><b>Gasto laboral general</b>{gral.slice(0, 60).map((p, k) => <div key={k} className="text-muted">{fmt(p.monto)} · {fechaDicha(p.fecha)} · {p.que}</div>)}</div>}
           </>}
         </div>);
     })}
@@ -584,12 +584,12 @@ function ReciboInterno({ a, clase, desde, hasta, conceptos, saldo, pagos, autori
             <img src={LOGO_AGRO} alt="Agroselectos" style={{ width: 44, height: 44, objectFit: "contain", margin: "0 auto 4px" }} />
             <div style={{ fontWeight: 800, fontSize: 16, color: "#1f3a1e" }}>AGROSELECTOS P&A</div>
             <div style={{ fontSize: 13, fontWeight: 700 }}>{d.clase === "cuadrilla" ? "CONSTANCIA DE ENTREGA AL RESPONSABLE DE CUADRILLA" : "RECIBO INTERNO DE PAGO"}</div>
-            <div style={{ fontSize: 12, color: "#555" }}>{CLASES_DE_PERSONAL[d.clase]} · semana del {d.desde} al {d.hasta}{d.version ? ` · versión ${d.version}${d.sustituye ? ` (sustituye a la ${d.sustituye}: ${d.motivo})` : ""}` : " · SIN EMITIR"}</div>
+            <div style={{ fontSize: 12, color: "#555" }}>{CLASES_DE_PERSONAL[d.clase]} · semana {periodoCorto(d.desde, d.hasta)}{d.version ? ` · versión ${d.version}${d.sustituye ? ` (sustituye a la ${d.sustituye}: ${d.motivo})` : ""}` : " · SIN EMITIR"}</div>
           </div>
           <div style={{ fontSize: 13, marginBottom: 8 }}><b>{d.clase === "cuadrilla" ? "Cuadrilla" : "Nombre"}:</b> {d.a.nombre}{d.responsable ? <> · <b>Responsable:</b> {d.responsable}</> : null}</div>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
             <thead><tr style={{ background: "#f0f0e8" }}><th style={{ ...celda, textAlign: "left" }}>Día</th><th style={{ ...celda, textAlign: "left" }}>Concepto y cómo se calculó</th><th style={{ ...celda, textAlign: "right" }}>Importe</th></tr></thead>
-            <tbody>{d.conceptos.map((c, k) => <tr key={k}><td style={celda}>{c.fecha}</td><td style={celda}>{c.que}{c.como ? <div style={{ color: "#666", fontSize: 11 }}>{c.como}</div> : null}</td><td style={{ ...celda, textAlign: "right" }}>{fmt(c.monto)}</td></tr>)}</tbody>
+            <tbody>{d.conceptos.map((c, k) => <tr key={k}><td style={celda}>{fechaDicha(c.fecha)}</td><td style={celda}>{c.que}{c.como ? <div style={{ color: "#666", fontSize: 11 }}>{c.como}</div> : null}</td><td style={{ ...celda, textAlign: "right" }}>{fmt(c.monto)}</td></tr>)}</tbody>
             <tfoot>
               <tr style={{ fontWeight: 700 }}><td colSpan="2" style={celda}>Lo que corresponde</td><td style={{ ...celda, textAlign: "right" }}>{fmt(d.saldo.corresponde)}</td></tr>
               {d.saldo.descuentos > 0 && <tr><td colSpan="2" style={celda}>Retención y abonos a préstamo</td><td style={{ ...celda, textAlign: "right" }}>− {fmt(d.saldo.descuentos)}</td></tr>}
@@ -597,13 +597,13 @@ function ReciboInterno({ a, clase, desde, hasta, conceptos, saldo, pagos, autori
               <tr style={{ fontWeight: 700, background: "#f0f0e8" }}><td colSpan="2" style={celda}>Pendiente</td><td style={{ ...celda, textAlign: "right" }}>{fmt(d.saldo.pendiente)}</td></tr>
             </tfoot>
           </table>
-          {d.pagos.length > 0 && <div style={{ fontSize: 12, marginTop: 8 }}><b>Entregas:</b> {d.pagos.map(p => `${p.fecha}: ${fmt(p.monto)} en ${(MEDIOS_DE_PAGO[p.medio] || p.medio).toLowerCase()}${p.recibe ? `, recibió ${p.recibe}` : ""}${p.comprobante ? " (con comprobante)" : " (sin comprobante)"}`).join(" · ")}</div>}
+          {d.pagos.length > 0 && <div style={{ fontSize: 12, marginTop: 8 }}><b>Entregas:</b> {d.pagos.map(p => `${fechaDicha(p.fecha)}: ${fmt(p.monto)} en ${(MEDIOS_DE_PAGO[p.medio] || p.medio).toLowerCase()}${p.recibe ? `, recibió ${p.recibe}` : ""}${p.comprobante ? " (con comprobante)" : " (sin comprobante)"}`).join(" · ")}</div>}
           {(d.autorizaciones || []).length > 0 && <div style={{ fontSize: 12, marginTop: 6 }}><b>Autorizaciones:</b> {d.autorizaciones.join(" · ")}</div>}
           <div style={{ display: "flex", gap: 20, marginTop: 34, fontSize: 12 }}>
             <div style={{ flex: 1, borderTop: "1px solid #333", paddingTop: 4, textAlign: "center" }}>Recibí: {d.clase === "cuadrilla" ? (d.responsable || "responsable") : d.a.nombre}</div>
             <div style={{ flex: 1, borderTop: "1px solid #333", paddingTop: 4, textAlign: "center" }}>Entregó: {rec?.quien?.nombre || session.nombre || ""}</div>
           </div>
-          <div style={{ fontSize: 10.5, color: "#555", marginTop: 14, borderTop: "1px solid #ddd", paddingTop: 6 }}>{d.leyenda}{rec ? ` Emitido el ${rec.fecha} por ${rec.quien?.nombre || ""}.` : ""}</div>
+          <div style={{ fontSize: 10.5, color: "#555", marginTop: 14, borderTop: "1px solid #ddd", paddingTop: 6 }}>{d.leyenda}{rec ? ` Emitido el ${fechaDicha(rec.fecha)} por ${rec.quien?.nombre || ""}.` : ""}</div>
         </div>
         {emitidos.length > 0 && <div className="jor-acc" style={{ marginBottom: 10 }}>{emitidos.map(e => <button key={e.id} onClick={() => setVer(e.id)} style={ver === e.id ? { borderColor: "var(--accent)" } : undefined}>Versión {e.datos.version}</button>)}<button onClick={() => setVer(null)} style={!ver ? { borderColor: "var(--accent)" } : undefined}>Como está hoy</button></div>}
         {!rec && <>
@@ -638,7 +638,7 @@ function PagosCuadrillas({ data, add, session, ini, fin, abrirRecibo }) {
           <div className="text-xs text-muted" style={{ marginBottom: 6 }}>{c.a.tipo === "independiente" ? "Trabajador temporal independiente: se le paga directo" : `Cuadrilla · se le entrega a ${c.responsable || "su responsable"}${c.integrantes.length ? ` · vinieron ${c.integrantes.join(", ")}` : ""}`}</div>
           <div className="mo-act"><span>Entregado</span><span /><b>{fmt(s.entregado)}</b></div>
           <div className="mo-act"><span>Pendiente</span><span /><b style={{ color: s.pendiente > 0 ? "var(--gold)" : undefined }}>{fmt(s.pendiente)}</b></div>
-          {pagos.map(p => <div key={p.id} className="text-xs text-muted">{p.fecha}: {fmt(p.datos.monto)} en {MEDIOS_DE_PAGO[p.datos.medio].toLowerCase()}{p.datos.recibe ? `, recibió ${p.datos.recibe}` : ""}{p.datos.comprobante ? "" : " · sin comprobante"}</div>)}
+          {pagos.map(p => <div key={p.id} className="text-xs text-muted">{fechaDicha(p.fecha)}: {fmt(p.datos.monto)} en {MEDIOS_DE_PAGO[p.datos.medio].toLowerCase()}{p.datos.recibe ? `, recibió ${p.datos.recibe}` : ""}{p.datos.comprobante ? "" : " · sin comprobante"}</div>)}
           {c.a.tipo === "cuadrilla" && s.entregado > 0 && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Lo entregado al responsable no dice que cada integrante ya cobró: eso lo reparte él.</div>}
           <div className="jor-acc">
             {seOfrece(session, "autorizar_pagos") && <button onClick={() => setPago({ c, s })}>Registrar entrega</button>}
@@ -682,7 +682,7 @@ function PanelAsistencia({ data, add, upd, session, ini, fin, semanas, mo, cerra
     if (!r.ok) { setDice(r.dice); return; }
     if (cambioPermitido(jus.evento, r.anterior)) upd("eventos", r.anterior); add("eventos", r.nuevo); setJus(null); setDice("");
   };
-  const cuandoDe = (iso) => `${fechaLocal(new Date(iso))}, ${horaCorta(iso)}`;
+  const cuandoDe = (iso) => `${fechaDicha(iso)}, ${horaCorta(iso)}`;
   const cancelarDec = async (id) => {
     if (cerrada) { avisar(SEMANA_CERRADA); return; }
     const motivo = (await pedirTexto("¿Por qué se cancela esta decisión? Queda escrito con tu nombre.")); if (!motivo || !motivo.trim()) return;
@@ -700,7 +700,7 @@ function PanelAsistencia({ data, add, upd, session, ini, fin, semanas, mo, cerra
         <div className="card-title">Dos decisiones distintas para el mismo día</div>
         <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Dos personas decidieron cómo se paga la misma salida, cada una en su teléfono. Las dos están guardadas y se está aplicando la última. Pónganse de acuerdo y cancelen la que no vale.</div>
         {enc.map(c => <div key={`${c.trabajadorId}-${c.fecha}`} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
-          <div className="text-sm"><b>{nombreDe(c.trabajadorId)}</b> · {c.fecha}</div>
+          <div className="text-sm"><b>{nombreDe(c.trabajadorId)}</b> · {fechaDicha(c.fecha)}</div>
           {c.decisiones.map(d => <div key={d.ev} className="flex-b" style={{ gap: 8, marginTop: 4 }}>
             <span className="text-xs">{PAGO_DE_JORNADA[d.pago] || d.pago}{d.ev === c.vale ? " (es la que se está aplicando)" : ""} — {d.quien}, {cuandoDe(d.capturado)}: «{d.motivo}»</span>
             {seOfrece(session, "decidir_asistencia") && <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={`Cancelar la decisión de ${d.quien}`} onClick={() => cancelarDec(d.ev)}>Cancelar ésta</button>}
@@ -712,7 +712,7 @@ function PanelAsistencia({ data, add, upd, session, ini, fin, semanas, mo, cerra
       <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Todas las que se han tomado esta semana, también las canceladas. Ninguna se borra.</div>
       {historial.map(d => <div key={d.ev} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
         <div className="flex-b" style={{ gap: 8 }}>
-          <span className="text-sm" style={d.estado === "cancelada" ? { textDecoration: "line-through", opacity: .7 } : null}><b>{nombreDeQuien(d.trabajadorId)}</b> · {d.fecha} · {PAGO_DE_JORNADA[d.pago] || d.pago}</span>
+          <span className="text-sm" style={d.estado === "cancelada" ? { textDecoration: "line-through", opacity: .7 } : null}><b>{nombreDeQuien(d.trabajadorId)}</b> · {fechaDicha(d.fecha)} · {PAGO_DE_JORNADA[d.pago] || d.pago}</span>
           {d.estado === "vigente" && seOfrece(session, "decidir_asistencia") && <button className="acc-link" style={{ flex: "0 0 auto" }} aria-label={`Cancelar la decisión del ${d.fecha} de ${nombreDeQuien(d.trabajadorId)} tomada por ${d.quien}`} onClick={() => cancelarDec(d.ev)}>Cancelar</button>}
         </div>
         <div className="text-xs text-muted">La tomó {d.quien || "—"} el {cuandoDe(d.capturado)}: «{d.motivo}»</div>
@@ -722,12 +722,12 @@ function PanelAsistencia({ data, add, upd, session, ini, fin, semanas, mo, cerra
     {mo.salidasPorRevisar.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
       <div className="card-title">Salieron antes: por revisar</div>
       <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Mientras nadie decida, su día se paga completo. No hay descuento automático.</div>
-      {mo.salidasPorRevisar.map(c => <div key={`${c.trabajadorId}-${c.fecha}`} className="mo-act"><span>{c.nombre}<div className="text-xs text-muted">{c.fecha} · estuvo {horasDe(c.minutos)}</div></span><span />{seOfrece(session, "decidir_asistencia") ? <button className="acc-link" onClick={() => { setDec({ caso: c, situacion: "", pago: "", motivo: "" }); setDice(""); }}>Decidir</button> : <span className="text-xs text-muted">lo decide quien tiene ese permiso</span>}</div>)}
+      {mo.salidasPorRevisar.map(c => <div key={`${c.trabajadorId}-${c.fecha}`} className="mo-act"><span>{c.nombre}<div className="text-xs text-muted">{fechaDicha(c.fecha)} · estuvo {horasDe(c.minutos)}</div></span><span />{seOfrece(session, "decidir_asistencia") ? <button className="acc-link" onClick={() => { setDec({ caso: c, situacion: "", pago: "", motivo: "" }); setDice(""); }}>Decidir</button> : <span className="text-xs text-muted">lo decide quien tiene ese permiso</span>}</div>)}
     </div>}
     {presentes.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
       <div className="card-title">Vinieron, pero falta decir en qué trabajaron</div>
       <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Alguien los marcó presentes en el pase de lista, pero no checaron ni tienen actividad ese día. El pase de lista no dice en qué parcela trabajaron, así que todavía no tienen pago ni costo. Se resuelve registrando su actividad de ese día (o, si no trabajaron, diciendo qué pasó).</div>
-      {presentes.map(x => <div key={`${x.t.id}-${x.fecha}`} className="mo-act"><span>{x.t.nombre}<div className="text-xs text-muted">{x.fecha} · presente en el pase de lista</div></span><span /><button className="acc-link" onClick={() => { setAus({ trabajadorId: x.t.id, desde: x.fecha, hasta: x.fecha, clase: "", paga: "", causa: "", autorizo: "" }); setDice(""); }}>No trabajó: decir qué pasó</button></div>)}
+      {presentes.map(x => <div key={`${x.t.id}-${x.fecha}`} className="mo-act"><span>{x.t.nombre}<div className="text-xs text-muted">{fechaDicha(x.fecha)} · presente en el pase de lista</div></span><span /><button className="acc-link" onClick={() => { setAus({ trabajadorId: x.t.id, desde: x.fecha, hasta: x.fecha, clase: "", paga: "", causa: "", autorizo: "" }); setDice(""); }}>No trabajó: decir qué pasó</button></div>)}
     </div>}
     {festivos.map(f => <DiaFestivo key={f} dia={comoEstaEn(data, f)} data={data} add={add} upd={upd} session={session} siempre />)}
     <DiasSinRegistrar hoy={hoy} hoySinNada={nadie.has(hoy)} atrasados={atrasados} sinMarcas={sinMarcas} abrirTabla={abrirTabla} sinTrabajo={cerrada ? null : { data, add, session }} />
@@ -735,12 +735,12 @@ function PanelAsistencia({ data, add, upd, session, ini, fin, semanas, mo, cerra
     {sinRegistro.length > 0 && <div className="card">
       <div className="card-title">No vinieron y nadie ha dicho por qué</div>
       <div className="text-xs text-muted" style={{ marginBottom: 8 }}>No es una falta todavía: es una pregunta. Esos días no tienen pago hasta que se diga qué pasó.</div>
-      {sinRegistro.map(x => <div key={`${x.t.id}-${x.fecha}`} className="mo-act"><span>{x.t.nombre}<div className="text-xs text-muted">{x.fecha}</div>
+      {sinRegistro.map(x => <div key={`${x.t.id}-${x.fecha}`} className="mo-act"><span>{x.t.nombre}<div className="text-xs text-muted">{fechaDicha(x.fecha)}</div>
         {abrirTabla && <button className="acc-link text-xs" style={{ padding: 0 }} aria-label={`${x.t.nombre} sí vino el ${diaConNombre(x.fecha)}: registrar su día en la tabla`} onClick={() => abrirTabla(x.fecha)}>Sí vino: registrar su día</button>}</span><span /><button className="acc-link" onClick={() => { setAus({ trabajadorId: x.t.id, desde: x.fecha, hasta: x.fecha, clase: "", paga: "", causa: "", autorizo: "" }); setDice(""); }}>Decir qué pasó</button></div>)}
     </div>}
     {ausencias.length > 0 && <div className="card">
       <div className="card-title">Ausencias de la semana</div>
-      {ausencias.map(e => <div key={e.id} className="mo-act"><span>{nombre(e.datos.trabajadorId)} · {CLASES_AUSENCIA[e.datos.clase].nombre}<div className="text-xs text-muted">{e.fecha} · {e.datos.paga ? "se paga" : "no se paga"}{e.datos.causa ? ` · ${e.datos.causa}` : ""}{e.datos.autorizo ? ` · autorizó ${e.datos.autorizo}` : ""}{e.origen ? " · corregida: antes era falta" : ""}</div></span><span />{e.datos.clase === "falta" ? <button className="acc-link" onClick={() => { setJus({ evento: e, causa: "", paga: "", autorizo: "" }); setDice(""); }}>Justificar</button> : <span />}</div>)}
+      {ausencias.map(e => <div key={e.id} className="mo-act"><span>{nombre(e.datos.trabajadorId)} · {CLASES_AUSENCIA[e.datos.clase].nombre}<div className="text-xs text-muted">{fechaDicha(e.fecha)} · {e.datos.paga ? "se paga" : "no se paga"}{e.datos.causa ? ` · ${e.datos.causa}` : ""}{e.datos.autorizo ? ` · autorizó ${e.datos.autorizo}` : ""}{e.origen ? " · corregida: antes era falta" : ""}</div></span><span />{e.datos.clase === "falta" ? <button className="acc-link" onClick={() => { setJus({ evento: e, causa: "", paga: "", autorizo: "" }); setDice(""); }}>Justificar</button> : <span />}</div>)}
     </div>}
     <div className="card">
       <div className="card-title">Quién viene los sábados</div>
@@ -761,7 +761,7 @@ function PanelAsistencia({ data, add, upd, session, ini, fin, semanas, mo, cerra
       <div style={{ display: "flex", gap: 8 }}><button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setAus(null)}>No</button><button className="btn btn-accent" style={{ flex: 1 }} onClick={guardarAus}>Guardar</button></div>
     </div></div>}
     {dec && <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setDec(null); }}><div className="modal-sheet">
-      <div className="card-title">{dec.caso.nombre} · {dec.caso.fecha}</div>
+      <div className="card-title">{dec.caso.nombre} · {fechaDicha(dec.caso.fecha)}</div>
       <div className="text-sm text-muted" style={{ marginBottom: 10 }}>Estuvo {horasDe(dec.caso.minutos)}. Su día es de {fmt(dec.caso.sueldo)}.</div>
       <select className="inp" aria-label="Qué pasó" value={dec.situacion} onChange={e => setDec(d => ({ ...d, situacion: e.target.value, pago: d.pago || (["terminada", "autorizada"].includes(e.target.value) ? "completo" : "") }))} style={{ marginBottom: 8 }}><option value="">¿Qué pasó?</option>{Object.entries(SITUACIONES_SALIDA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       <select className="inp" aria-label="Cómo se paga" value={dec.pago} onChange={e => setDec(d => ({ ...d, pago: e.target.value }))} style={{ marginBottom: 8 }}><option value="">¿Cómo se paga ese día?</option>{Object.entries(PAGO_DE_JORNADA).filter(([k]) => k !== "festivo" || festivoEn(dec.caso.fecha)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
@@ -770,7 +770,7 @@ function PanelAsistencia({ data, add, upd, session, ini, fin, semanas, mo, cerra
       <div style={{ display: "flex", gap: 8 }}><button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setDec(null)}>No</button><button className="btn btn-accent" style={{ flex: 1 }} onClick={guardarDec}>Guardar decisión</button></div>
     </div></div>}
     {jus && <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setJus(null); }}><div className="modal-sheet">
-      <div className="card-title">Justificar la falta de {nombre(jus.evento.datos.trabajadorId)} del {jus.evento.fecha}</div>
+      <div className="card-title">Justificar la falta de {nombre(jus.evento.datos.trabajadorId)} del {fechaDicha(jus.evento.fecha)}</div>
       <div className="text-sm text-muted" style={{ marginBottom: 10 }}>La falta no se borra: queda corregida, y se ve qué era antes.</div>
       <input className="inp" aria-label="Justificación" placeholder="Justificación" value={jus.causa} onChange={e => setJus(j => ({ ...j, causa: e.target.value }))} style={{ marginBottom: 8 }} />
       <input className="inp" aria-label="Quién la aceptó" placeholder="Quién la aceptó" value={jus.autorizo} onChange={e => setJus(j => ({ ...j, autorizo: e.target.value }))} style={{ marginBottom: 8 }} />
@@ -799,9 +799,9 @@ function PanelHoras({ data, add, session, ini, fin }) {
         <div className="mo-act"><span>Registradas</span><span className="text-muted">{c.dias.length} día(s)</span><b>{horasDe(c.registradas)}</b></div>
         <div className="mo-act"><span>Reconocidas</span><span /><b>{horasDe(c.reconocidas)}</b></div>
         <div className="mo-act"><span>Sin tratar</span><span /><b style={{ color: c.sinTratar > 0 ? "var(--gold)" : undefined }}>{horasDe(c.sinTratar)}</b></div>
-        {c.reconocimientos.map(x => <div key={x.ev} className="text-xs text-muted">{x.desde} al {x.hasta}: {x.horas} h · {x.tratamiento} · autorizó {x.autorizo}</div>)}
+        {c.reconocimientos.map(x => <div key={x.ev} className="text-xs text-muted">{periodoCorto(x.desde, x.hasta)}: {x.horas} h · {x.tratamiento} · autorizó {x.autorizo}</div>)}
         <div className="jor-acc"><button onClick={() => setAbre(abre === t.id ? null : t.id)}>{abre === t.id ? "Ocultar fechas" : "Ver fechas"}</button>{seOfrece(session, "decidir_asistencia") && <button onClick={() => { setRec({ trabajadorId: t.id, desde: r.desde, hasta: r.hasta > hoy ? hoy : r.hasta, horas: "", tratamiento: "", autorizo: "" }); setDice(""); }}>Reconocer horas</button>}</div>
-        {abre === t.id && c.dias.map(d => <div key={d.fecha} className="text-xs text-muted">{d.fecha}: {horasDe(d.minutos)}{d.provisional ? " (sigue adentro)" : ""}</div>)}
+        {abre === t.id && c.dias.map(d => <div key={d.fecha} className="text-xs text-muted">{fechaDicha(d.fecha)}: {horasDe(d.minutos)}{d.provisional ? " (sigue adentro)" : ""}</div>)}
       </div>
     ))}
     {rec && <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setRec(null); }}><div className="modal-sheet">
@@ -972,7 +972,7 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = nu
   const CORTO = { vacaciones: "vacaciones", festivo: "festivo", permiso: "permiso", descanso: "descanso", justificada: "justificado" };
   const sinTrabajarDe = (r) => porClase(r).map(([c, k]) => (porClase(r).length > 1 ? `${CORTO[c] || c} (${k})` : CORTO[c] || c)).join(" y ");
   const diasDeLaHoja = (r) => [...(r.dias || !porClase(r).length ? [String(r.dias)] : []), ...porClase(r).map(([c, k]) => `${k} ${CORTO[c] || c}`)].join(" + ");
-  const abrirReciboDe = (r) => setRecibo({ a: r.a, clase: "planta", conceptos: conceptosDe(r), saldo: r.saldo, pagos: r.pagos, autorizaciones: r.sem.dias.filter(d => d.autorizo).map(d => `${d.fecha}: ${d.autorizo}`), responsable: "" });
+  const abrirReciboDe = (r) => setRecibo({ a: r.a, clase: "planta", conceptos: conceptosDe(r), saldo: r.saldo, pagos: r.pagos, autorizaciones: r.sem.dias.filter(d => d.autorizo).map(d => `${fechaDicha(d.fecha)}: ${d.autorizo}`), responsable: "" });
   if (recibo) return <ReciboInterno {...recibo} desde={ini} hasta={fin} data={data} add={add} session={session} onClose={() => setRecibo(null)} />;
   const totalMO = renglones.reduce((s, r) => s + r.mo, 0);
   const totalRet = renglones.reduce((s, r) => s + r.retencion, 0);
@@ -989,7 +989,7 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = nu
   const aplicarDescuento = (r) => {
     if (r.descuento <= 0) { avisar("Captura un descuento mayor a cero"); return; }
     // Cada abono es un movimiento propio, con la semana a la que pertenece: de ahí lo toma el cálculo de la semana.
-    const ab = abonar({ permitido: puedeOp("autorizar_pagos"), prestamos: vivos(data.prestamos).filter(x => x.trabajadorId === r.p.id && x.estado === "activo"), monto: r.descuento, semana: { desde: ini, hasta: fin }, nota: `Pago de la semana ${ini} a ${fin}`, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
+    const ab = abonar({ permitido: puedeOp("autorizar_pagos"), prestamos: vivos(data.prestamos).filter(x => x.trabajadorId === r.p.id && x.estado === "activo"), monto: r.descuento, semana: { desde: ini, hasta: fin }, nota: `Pago de la semana ${periodoCorto(ini, fin)}`, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
     if (!ab.ok) { avisar(ab.dice); return; }
     ab.eventos.forEach(e => add("eventos", e));
     setDesc(d => ({ ...d, [r.p.id]: "" }));
@@ -1096,7 +1096,7 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = nu
           <button className="btn-num" onClick={() => setOffset(o => o - 1)}>‹</button>
           <div style={{ textAlign: "center" }}>
             <div className="font-bold text-sm">{offset === 0 ? "Esta semana" : offset === -1 ? "Semana pasada" : `Hace ${-offset} semanas`}</div>
-            <div className="text-xs text-muted">{ini} al {fin}</div>
+            <div className="text-xs text-muted">{periodoCorto(ini, fin)}</div>
           </div>
           <button className="btn-num" onClick={() => setOffset(o => Math.min(0, o + 1))} disabled={offset >= 0}>›</button>
         </div>
@@ -1174,7 +1174,7 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = nu
             </div>
             <div className="mo-act"><span>Entregado</span><span /><b>{fmt(r.saldo.entregado)}</b></div>
             <div className="mo-act"><span>Pendiente</span><span /><b style={{ color: r.saldo.pendiente > 0 ? "var(--gold)" : r.saldo.pendiente < 0 ? "var(--red)" : undefined }}>{fmt(r.saldo.pendiente)}</b></div>
-            {r.pagos.map(x => <div key={x.id} className="text-xs text-muted">{x.fecha}: {fmt(x.datos.monto)} en {MEDIOS_DE_PAGO[x.datos.medio].toLowerCase()}{x.deRaya ? " · en la raya de Excel" : x.datos.comprobante ? "" : conLista ? " · con la lista firmada" : " · sin comprobante"}</div>)}
+            {r.pagos.map(x => <div key={x.id} className="text-xs text-muted">{fechaDicha(x.fecha)}: {fmt(x.datos.monto)} en {MEDIOS_DE_PAGO[x.datos.medio].toLowerCase()}{x.deRaya ? " · en la raya de Excel" : x.datos.comprobante ? "" : conLista ? " · con la lista firmada" : " · sin comprobante"}</div>)}
             {prestar?.id === r.p.id && <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
               <div className="text-sm font-bold" style={{ marginBottom: 4 }}>Prestarle a {r.p.nombre}</div>
               <div className="text-xs text-muted" style={{ marginBottom: 6 }}>En un paso: queda pedido, autorizado y entregado a tu nombre. La deuda nace aquí; el abono acordado sólo se sugiere al pagar, nunca se descuenta solo.</div>
@@ -1188,8 +1188,8 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = nu
               {prestar.dice && <div className="text-sm" style={{ color: "var(--red)", marginBottom: 6 }}>{prestar.dice}</div>}
               <div className="gap-row"><button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => setPrestar(null)}>No</button><button className="btn btn-accent btn-sm" style={{ flex: 1 }} onClick={guardarPrestamo}>Guardar el préstamo</button></div>
             </div>}
-            {verDias === r.p.id && r.sem.dias.filter(d => d.estado !== "futuro").map(d => <div key={d.fecha} className="text-xs text-muted">{d.fecha}: {ETQ_DIA[d.estado]}{d.clase ? ` (${CLASES_AUSENCIA[d.clase].nombre.toLowerCase()})` : ""}{d.monto ? ` · ${fmt(d.monto)}` : ""}</div>)}
-            {verDias === r.p.id && (r.enRaya?.trabajos || []).map((x, k) => <div key={`raya-${k}`} className="text-xs text-muted">{x.fecha}: {x.que} · {fmt(x.monto)} · de la raya de Excel</div>)}
+            {verDias === r.p.id && r.sem.dias.filter(d => d.estado !== "futuro").map(d => <div key={d.fecha} className="text-xs text-muted">{fechaDicha(d.fecha)}: {ETQ_DIA[d.estado]}{d.clase ? ` (${CLASES_AUSENCIA[d.clase].nombre.toLowerCase()})` : ""}{d.monto ? ` · ${fmt(d.monto)}` : ""}</div>)}
+            {verDias === r.p.id && (r.enRaya?.trabajos || []).map((x, k) => <div key={`raya-${k}`} className="text-xs text-muted">{fechaDicha(x.fecha)}: {x.que} · {fmt(x.monto)} · de la raya de Excel</div>)}
             <div className="jor-acc">
               <button onClick={() => setVerDias(verDias === r.p.id ? null : r.p.id)}>{verDias === r.p.id ? "Ocultar días" : "Ver día por día"}</button>
               {seOfrece(session, "autorizar_pagos") && r.saldo.neto > 0 && <button onClick={() => { setPagoA(r); setAvisosPago([]); }}>Registrar pago</button>}

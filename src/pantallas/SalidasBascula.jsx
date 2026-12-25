@@ -4,7 +4,7 @@
 import { pedirTexto } from "../avisar.js";
 import { useEffect, useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN } from "../calculos.js";
+import { fmt, fmtN, fechaDicha } from "../calculos.js";
 import { cultivoDeLaCosecha } from "../ciclos.js";
 import { today, quienDe, Foto, BuscarEnLista, siembraEnFecha } from "../piezas.jsx";
 import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
@@ -210,7 +210,7 @@ function SalidasBascula({ data, add, upd, anotar, session, onClose, hojaInicial 
             {propuestaHoja.yaEstan.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{propuestaHoja.yaEstan.length} envío(s) ya estaban: no se repiten.</div>}
             {propuestaHoja.cambian.length > 0 && <div className="card" aria-label="Lo que cambió en la hoja" style={{ marginTop: 8, borderColor: "var(--gold)" }}>
               <div className="text-sm font-bold">{propuestaHoja.cambian.length === 1 ? "Un envío que ya estaba dice" : `${propuestaHoja.cambian.length} envíos que ya estaban dicen`} otra cosa en esta hoja</div>
-              {propuestaHoja.cambian.map(c => <div key={c.salida.id} className="text-sm" style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}><div className="flex-b" style={{ gap: 8 }}><span style={{ minWidth: 0 }}>{c.envio.parcela} · {c.salida.fecha}</span><b>{c.salida.importe != null ? fmt(c.salida.importe) : "sin precio"} → {c.importe != null ? fmt(c.importe) : "sin precio"}</b></div>
+              {propuestaHoja.cambian.map(c => <div key={c.salida.id} className="text-sm" style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}><div className="flex-b" style={{ gap: 8 }}><span style={{ minWidth: 0 }}>{c.envio.parcela} · {fechaDicha(c.salida.fecha)}</span><b>{c.salida.importe != null ? fmt(c.salida.importe) : "sin precio"} → {c.importe != null ? fmt(c.importe) : "sin precio"}</b></div>
                 {c.dice.map((d, i) => <div key={i} className="text-xs text-muted">{d}</div>)}</div>)}
               <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={ponerLoDeLaHoja}>Ponerlos como dice la hoja</button>
               <div className="text-xs text-muted" style={{ marginTop: 4 }}>Queda guardado cómo estaban. Lo ya cobrado y lo que se le bajó a una deuda sigue siendo de ese envío.</div>
@@ -225,7 +225,7 @@ function SalidasBascula({ data, add, upd, anotar, session, onClose, hojaInicial 
         {tab === "lista" && <>
           {salidas.length === 0 && <div className="text-sm text-muted" style={{ textAlign: "center", padding: "24px 0" }}>Todavía no hay salidas por báscula.</div>}
           {salidas.map(s => <div key={s.id} className="card" aria-label={`Salida ${s.fecha} ${s.cultivo}`}>
-            <div className="flex-b"><b>{s.cultivo} · {parcela(s.parcelaId)?.nombre || "parcela"}</b><span className="text-sm">{s.fecha}</span></div>
+            <div className="flex-b"><b>{s.cultivo} · {parcela(s.parcelaId)?.nombre || "parcela"}</b><span className="text-sm">{fechaDicha(s.fecha)}</span></div>
             <div className="text-sm">{s.sinBascula ? "Peso dicho (sin báscula)" : "Báscula"}: <b>{s.neto === null ? "no cuadra" : `${fmtN(s.neto)} kg`}</b>{s.cliente ? ` · ${s.cliente}` : ""}{s.importe !== null ? ` · ${fmt(s.importe)}` : ""}</div>
             <div className="text-xs text-muted">{s.categorias.map(c => `${c.categoria} ${fmtN(c.kg)} kg${c.precioKg ? ` a ${fmt(c.precioKg)}` : ""}`).join(" · ") || "Sin clasificar"}{s.sinClasificar > 0 ? ` · sin clasificar ${fmtN(s.sinClasificar)} kg` : ""}</div>
             {s.nota && <div className="text-xs text-muted">{s.nota}</div>}

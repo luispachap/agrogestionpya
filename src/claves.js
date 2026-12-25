@@ -23,6 +23,7 @@
 //    duda para que lo vea una persona, no se le asigna un papel.
 // ============================================================
 
+import { periodoCorto } from "./calculos.js";
 import { recordar } from "./recordar.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 
@@ -259,7 +260,7 @@ export function parecidasDe(clave, referencias = new Map()) {
   const k = normalizarClave(clave).clave; if (k.length < 2 || referencias.has(k)) return [];
   return [...referencias.entries()].filter(([otra]) => otra.length <= 6 && aUna(k, otra)).flatMap(([otra, lista]) => lista.filter(r => !r.aliasDe).map(r => ({ ...r, parecida: true, estado: "parecida", claveDeLaReferencia: otra })));
 }
-export const decirFuente = (f) => `${f.documento || "un documento anterior"}${f.desde ? ` (${f.desde}${f.hasta && f.hasta !== f.desde ? ` a ${f.hasta}` : ""})` : ""}`;
+export const decirFuente = (f) => `${f.documento || "un documento anterior"}${f.desde ? ` (${periodoCorto(f.desde, f.hasta)})` : ""}`;
 // Comparar un conjunto de claves vistas (las de una libreta, por ejemplo) contra las referencias: qué coincide, qué no está.
 export function compararConReferencias(claves = [], referencias = new Map(), catalogo = new Map()) {
   return [...new Set(claves.map(c => normalizarClave(c).clave).filter(Boolean))].map(k => ({ clave: k, enCatalogo: catalogo.get(k) || null, sugerencias: sugerenciasDe(k, referencias, catalogo) }));

@@ -1,7 +1,7 @@
 // La pantalla «GestionCosechas» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, pedirTexto } from "../avisar.js";
-import { unico, idDeCosecha, cancelarRegistroDeCosecha } from "../calculos.js";
+import { unico, idDeCosecha, cancelarRegistroDeCosecha, fechaDicha } from "../calculos.js";
 import { cultivoDeLaCosecha, cultivoDeParcela } from "../ciclos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
@@ -59,7 +59,7 @@ function GestionCosechas({ data, add, upd, del, session, onClose }) {
               {porBascula.map(b => <div key={`${b.cultivo}${b.anio}`} className="text-xs text-muted" aria-label={`Por báscula de ${p.nombre}`}>Por báscula: {b.cultivo} {b.anio}, {fmtN(b.kg)} kg en {b.salidas} salida{b.salidas === 1 ? "" : "s"}{b.kgHa ? ` · ${fmtN(b.kgHa)} kg/ha` : ""}</div>)}
               {r.total > 0 && (
                 <div className="flex-b text-xs" style={{ marginTop: 4 }}>
-                  <span className="text-muted">Costo/{r.unidad}{r.temporadaVigente ? ` (temporada desde ${r.temporadaVigente.desde})` : ""}: <span className="font-bold text-accent">{fmt(r.costoPorUnidad)}</span></span>
+                  <span className="text-muted">Costo/{r.unidad}{r.temporadaVigente ? ` (temporada desde ${fechaDicha(r.temporadaVigente.desde)})` : ""}: <span className="font-bold text-accent">{fmt(r.costoPorUnidad)}</span></span>
                   <span className="text-accent" style={{ fontWeight: 700 }}>Ver detalle ›</span>
                 </div>
               )}
@@ -175,7 +175,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
             <div className="card-title">Por temporada</div>
             <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Lo que costó cada temporada, con la preparación de la tierra, entre lo que se cosechó en ella. Es el mismo costo que en su reporte.</div>
             {r.temporadas.map(t => <div key={t.id} className="flex-b text-sm" style={{ padding: "4px 0", borderTop: "1px solid var(--border-soft)" }}>
-              <span>{t.cultivo}{t.variedad ? ` ${t.variedad}` : ""} · {t.desde}{t.hasta ? ` a ${t.hasta}` : " (en curso)"}</span>
+              <span>{t.cultivo}{t.variedad ? ` ${t.variedad}` : ""} · {fechaDicha(t.desde)}{t.hasta ? ` a ${fechaDicha(t.hasta)}` : " (en curso)"}</span>
               <span className="text-muted">{t.cantidad > 0 ? `${fmtN(t.cantidad)} ${r.unidad} · ${fmt(t.costoPorUnidad)}/${r.unidad}` : `${fmt(t.costo)} sin cosecha todavía`}</span>
             </div>)}
           </div>}
@@ -264,7 +264,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
               <div className="li-icon"><Ic e={reg.registradoPor?.tipo === "cuadrilla" ? "👥" : "👷"} /></div>
               <div className="li-body">
                 <div className="li-title" style={reg.cancelado ? { textDecoration: "line-through", opacity: .6 } : null}>{nombreEjecutor(reg.registradoPor)}</div>
-                <div className="li-sub">{reg.fecha}{reg.nota ? ` · ${reg.nota}` : ""}</div>
+                <div className="li-sub">{fechaDicha(reg.fecha)}{reg.nota ? ` · ${reg.nota}` : ""}</div>
                 {reg.cancelado && <div className="li-sub" style={{ color: "var(--red)" }}>Cancelado por {reg.cancelado.por || "—"}: «{reg.cancelado.motivo}». No cuenta.</div>}
               </div>
               <div className="li-right" style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -282,7 +282,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
             {cos.usosSemilla.map(u => (
               <div key={u.id} className="list-item">
                 <div className="li-icon"><Ic e="🌱" /></div>
-                <div className="li-body"><div className="li-title" style={u.cancelado ? { textDecoration: "line-through", opacity: .6 } : null}>{u.nota || "Semilla"}</div><div className="li-sub">{u.fecha}</div>
+                <div className="li-body"><div className="li-title" style={u.cancelado ? { textDecoration: "line-through", opacity: .6 } : null}>{u.nota || "Semilla"}</div><div className="li-sub">{fechaDicha(u.fecha)}</div>
                   {u.cancelado && <div className="li-sub" style={{ color: "var(--red)" }}>Lo quitó {u.cancelado.por || "—"}: «{u.cancelado.motivo}». No cuenta.</div>}</div>
                 <div className="li-right" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <div className="li-val" style={u.cancelado ? { textDecoration: "line-through", opacity: .6 } : null}>{fmtN(u.cantidad)} {r.unidad}</div>
@@ -301,7 +301,7 @@ function CosechaDetalle({ data, parcelaId, add, upd, session, onClose }) {
                 <div className="li-icon" style={{ background: "rgba(74,159,212,.12)" }}><Ic e="⚖️" /></div>
                 <div className="li-body">
                   <div className="li-title">{aj.motivo}</div>
-                  <div className="li-sub">{aj.fecha} · {aj.ajustadoPor?.nombre || "—"}</div>
+                  <div className="li-sub">{fechaDicha(aj.fecha)} · {aj.ajustadoPor?.nombre || "—"}</div>
                 </div>
                 <div className="li-right"><div className="li-val" style={{ color: aj.delta >= 0 ? "var(--safe)" : "var(--red)" }}>{aj.delta >= 0 ? "+" : ""}{fmtN(aj.delta)}</div></div>
               </div>

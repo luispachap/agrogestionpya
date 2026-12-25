@@ -2,7 +2,7 @@
 // lo aplicado y lo que falta, por nutriente; la orden de la semana con su lista de compra en bultos; lo que trae cada
 // producto, y los análisis. Lo aplicado sale de las aplicaciones de siempre: aquí no se vuelve a capturar.
 import { useMemo, useState } from "react";
-import { fmtN, unico, sumarDias } from "../calculos.js";
+import { fmtN, unico, sumarDias, fechaDicha, periodoCorto } from "../calculos.js";
 import { today, quienDe, siembraEnFecha, Foto } from "../piezas.jsx";
 import { cargarXlsx } from "../excelLoader.js";
 import { pedirTexto } from "../avisar.js";
@@ -107,7 +107,7 @@ function Nutricion({ data, add, upd, session, onClose }) {
     guardar(retiroDeBitacora({ parcelaId: g.parcelaId, ciclo: g.ciclo, motivo, ...ahora() }), `Se quitaron las ${g.entradas.length} fechas de la bitácora de ${nombreDe(g.parcelaId)}, ciclo ${g.ciclo}. Queda anotado quién lo quitó y por qué; se puede volver a subir.`);
   };
   const confirmarDelArchivo = (x) => { const c = delArchivo[normal(x.nombre)] || x.sugerida?.composicion; if (c) guardar(composicionDeProducto({ nombre: x.nombre, composicion: c, deSugerencia: true, ...ahora() }), `${x.nombre}: quedó con ${traeTexto(c)}. Lo de la bitácora con ese producto ya cuenta.`); };
-  const usarComoOrden = (e) => { setOrden(o => ({ ...o, renglones: [...o.renglones, ...renglonesDesdeBitacora(e)] })); setTab("orden"); setDice(""); setHecho(`Se copió lo del ${e.dia} (${nombreDe(e.parcelaId)}) a la orden nueva. Revísala, cambia lo que haga falta y guárdala.`); };
+  const usarComoOrden = (e) => { setOrden(o => ({ ...o, renglones: [...o.renglones, ...renglonesDesdeBitacora(e)] })); setTab("orden"); setDice(""); setHecho(`Se copió lo del ${fechaDicha(e.dia)} (${nombreDe(e.parcelaId)}) a la orden nueva. Revísala, cambia lo que haga falta y guárdala.`); };
 
   /* Lo que llevo: una tarjeta por parcela con su ciclo de hoy */
   const tarjetas = useMemo(() => parcelas.map(p => {
@@ -185,8 +185,8 @@ function Nutricion({ data, add, upd, session, onClose }) {
           </div>}
           {conAlgo.length === 0 && <div className="card"><div className="text-sm">Todavía no hay nada que enseñar. Las unidades salen solas de las aplicaciones que se registran (Aplicaciones), cuando se sabe qué trae cada producto. Aquí se pone la meta de cada parcela.</div></div>}
           {conAlgo.map(t => <div key={t.p.id} className="card ancha" aria-label={`Nutrición de ${t.p.nombre}`}>
-            <div className="flex-b"><b>{t.p.nombre}</b><span className="text-xs text-muted">{t.ciclo ? `${t.ciclo.cultivoNombre}${t.ciclo.fechaSiembra ? ` · desde ${t.ciclo.fechaSiembra}` : ""}` : "sin ciclo en el Calendario: cuenta todo lo aplicado"}</span></div>
-            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>{t.aplicado.hectareas ? `${fmtN(t.aplicado.hectareas)} ha` : "sin hectáreas: no se puede sacar por hectárea"} · {t.aplicado.aplicaciones} aplicaci{t.aplicado.aplicaciones === 1 ? "ón" : "ones"} con nutrientes{t.meta ? ` · meta: ${FUENTES_DE_META.find(f => f.id === t.meta.fuente)?.nombre || ""}` : " · sin meta"}{t.suelo ? ` · suelo del ${t.suelo.fechaMuestra}` : ""}</div>
+            <div className="flex-b"><b>{t.p.nombre}</b><span className="text-xs text-muted">{t.ciclo ? `${t.ciclo.cultivoNombre}${t.ciclo.fechaSiembra ? ` · desde ${fechaDicha(t.ciclo.fechaSiembra)}` : ""}` : "sin ciclo en el Calendario: cuenta todo lo aplicado"}</span></div>
+            <div className="text-xs text-muted" style={{ marginBottom: 6 }}>{t.aplicado.hectareas ? `${fmtN(t.aplicado.hectareas)} ha` : "sin hectáreas: no se puede sacar por hectárea"} · {t.aplicado.aplicaciones} aplicaci{t.aplicado.aplicaciones === 1 ? "ón" : "ones"} con nutrientes{t.meta ? ` · meta: ${FUENTES_DE_META.find(f => f.id === t.meta.fuente)?.nombre || ""}` : " · sin meta"}{t.suelo ? ` · suelo del ${fechaDicha(t.suelo.fechaMuestra)}` : ""}</div>
             <table style={{ width: "100%", fontSize: 14, borderCollapse: "collapse" }}>
               <thead><tr className="text-xs text-muted" style={{ textAlign: "right" }}><th style={{ textAlign: "left", fontWeight: 500 }}>Por hectárea</th><th style={{ fontWeight: 500 }}>Meta</th><th style={{ fontWeight: 500 }}>Suelo</th><th style={{ fontWeight: 500 }}>Llevo</th><th style={{ fontWeight: 500 }}>Falta</th></tr></thead>
               <tbody>{t.filas.map(f => <tr key={f.id} style={{ textAlign: "right", borderTop: "1px solid var(--border)" }}>
@@ -204,7 +204,7 @@ function Nutricion({ data, add, upd, session, onClose }) {
               <button className="btn btn-outline btn-sm" onClick={() => setVerCiclos(v => v === t.p.id ? "" : t.p.id)}>Comparar ciclos</button>
             </div>
             {verCiclos === t.p.id && (() => { const cs = compararCiclos({ siembras: data.siembras || [], aplicaciones, composiciones, inventario, parcela: t.p }); return cs.length < 2 ? <div className="text-xs text-muted" style={{ marginTop: 6 }}>Todavía no hay dos ciclos de esta parcela con aplicaciones registradas para comparar.</div> :
-              <div style={{ marginTop: 6 }}>{cs.map(c => <div key={c.siembraId} className="text-xs" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}><b>{c.cultivo} {c.desde}</b> · {NUTRIENTES.map(n => `${n.corto} ${c.porNutriente[n.id].porHa ?? "—"}`).join(" · ")} (por ha)</div>)}</div>; })()}
+              <div style={{ marginTop: 6 }}>{cs.map(c => <div key={c.siembraId} className="text-xs" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}><b>{c.cultivo} {fechaDicha(c.desde)}</b> · {NUTRIENTES.map(n => `${n.corto} ${c.porNutriente[n.id].porHa ?? "—"}`).join(" · ")} (por ha)</div>)}</div>; })()}
           </div>)}
           {fm && <div className="card captura" aria-label="Meta del ciclo">
             <div className="card-title">Meta de {nombreDe(fm.parcelaId)}</div>
@@ -222,7 +222,7 @@ function Nutricion({ data, add, upd, session, onClose }) {
           {puede && !ordenSubida && <div className="flex-b" style={{ padding: "0 4px 8px", gap: 8 }}><span className="text-xs text-muted">¿La llevas en Excel, con un cuadro por parcela?</span>
             <label className="btn btn-outline btn-sm" style={{ display: "inline-flex", cursor: "pointer", flex: "0 0 auto" }}>{leyendo ? "Leyendo…" : "Subir mi orden de Excel"}<input type="file" accept=".xlsx,.xls" aria-label="Archivo de la orden" style={{ display: "none" }} onChange={e => { leerExcel(e.target.files?.[0]); e.target.value = ""; }} /></label></div>}
           {puede && ordenSubida && ordenSubida.ordenes.map((o, k) => { const has = hectareasDeLaHoja(o.bloques, parcelas); return <div key={o.hoja} className="card ancha" aria-label={`Orden de Excel ${o.hoja}`}>
-            <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Tu hoja «{o.hoja}»</span><span className="text-xs text-muted">{o.bloques.length} cuadro{o.bloques.length === 1 ? "" : "s"} con dosis{o.vacios ? ` · ${o.vacios} sin nada` : ""}{o.fecha ? ` · ${o.fecha}` : ""}</span></div>
+            <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Tu hoja «{o.hoja}»</span><span className="text-xs text-muted">{o.bloques.length} cuadro{o.bloques.length === 1 ? "" : "s"} con dosis{o.vacios ? ` · ${o.vacios} sin nada` : ""}{o.fecha ? ` · ${fechaDicha(o.fecha)}` : ""}</span></div>
             <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>De «{ordenSubida.archivo}». Sólo se pasa lo que trae dosis. Las existencias de la hoja no se leen: las lleva el almacén.</div>
             <div className="orden-xl">
               {o.bloques.map((b, i) => <div key={i} className="orden-xl-c" aria-label={`Cuadro de ${b.parcelaEscrita || "sin nombre"}`}>
@@ -266,7 +266,7 @@ function Nutricion({ data, add, upd, session, onClose }) {
           </div>}
           {ordenes.length === 0 && <div className="card"><div className="text-sm">Todavía no hay ninguna orden guardada.</div></div>}
           {ordenes.slice(0, 8).map((o, k) => { const t = totalesDeOrden(o, ctx), c = listaDeCompra(o, ctx), txt = textoDeCompra(o, c); return <div key={o.id} className="card ancha" aria-label={`Orden del ${o.semana}`}>
-            <div className="flex-b"><b>Semana del {o.semana}</b><span className="text-xs text-muted">{o.quien}</span></div>
+            <div className="flex-b"><b>Semana del {fechaDicha(o.semana)}</b><span className="text-xs text-muted">{o.quien}</span></div>
             {t.renglones.map((r, i) => <div key={i} className="flex-b text-sm" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}><span>{r.parcela} · {r.nombre} <span className="text-xs text-muted">{fmtN(r.dosis)} kg/ha{r.hectareas ? ` × ${fmtN(r.hectareas)} ha` : ""}</span></span><b>{r.total === null ? "sin hectáreas" : `${fmtN(r.total)} kg`}</b></div>)}
             <div className="card-title" style={{ marginTop: 10 }}>Lo que hay que comprar</div>
             {c.grupos.map(g => <div key={g.id}><div className="text-xs text-muted" style={{ marginTop: 6, textTransform: "uppercase" }}>{g.nombre}</div>
@@ -321,7 +321,7 @@ function Nutricion({ data, add, upd, session, onClose }) {
           </div>}
           {subida && subida.bitacoras.map((b, i) => <div key={b.hoja} className="card captura ancha" aria-label={`Hoja ${b.hoja}`} style={{ borderColor: "var(--gold)" }}>
             <div className="flex-b"><b>Hoja «{b.hoja}»</b><span className="text-xs text-muted">{subida.archivo}</span></div>
-            <div className="text-sm">{b.renglones.length} fecha{b.renglones.length === 1 ? "" : "s"} con fertilizante, del {b.desde} al {b.hasta}.</div>
+            <div className="text-sm">{b.renglones.length} fecha{b.renglones.length === 1 ? "" : "s"} con fertilizante, {periodoCorto(b.desde, b.hasta)}.</div>
             <div className="text-xs text-muted" style={{ margin: "4px 0" }}>{b.productos.map(x => `${x.nombre}${Object.keys(x.composicion).length ? ` (${traeTexto(x.composicion)})` : ""}`).join(" · ")}</div>
             {b.noEntendido.map(x => <div key={x.columna} className="text-xs" style={{ color: "var(--gold)" }}>No se importa: {x.dice}</div>)}
             {b.sinFecha.length > 0 && <div className="text-xs" style={{ color: "var(--gold)" }}>{b.sinFecha.length} renglón(es) sin fecha legible no se importan (renglón {b.sinFecha.map(x => x.renglon).join(", ")} del Excel).</div>}
@@ -344,7 +344,7 @@ function Nutricion({ data, add, upd, session, onClose }) {
           {subida?.noSon?.length > 0 && <div className="card"><div className="text-xs text-muted">Hojas del archivo que no son bitácora y no se leyeron: {subida.noSon.map(x => `«${x.hoja}»`).join(", ")}.</div></div>}
           {ciclosBit.length === 0 && !subida && <div className="card"><div className="text-sm">Todavía no hay nada de tu bitácora. Al subirla vas a ver aquí, por parcela y por ciclo, las unidades por hectárea que aplicaste, y vas a poder copiar lo de una fecha a la orden de esta semana.</div></div>}
           {ciclosBit.map(g => <div key={g.parcelaId + g.ciclo} className="card ancha" aria-label={`Bitácora de ${nombreDe(g.parcelaId)} ${g.ciclo}`}>
-            <div className="flex-b"><b>{nombreDe(g.parcelaId)} · ciclo {g.ciclo}</b><span className="text-xs text-muted">{g.entradas.length} fechas · {g.desde} a {g.hasta}</span></div>
+            <div className="flex-b"><b>{nombreDe(g.parcelaId)} · ciclo {g.ciclo}</b><span className="text-xs text-muted">{g.entradas.length} fechas · {periodoCorto(g.desde, g.hasta)}</span></div>
             <table aria-label="Unidades por hectárea del ciclo" style={{ width: "100%", fontSize: 14, borderCollapse: "collapse", marginTop: 6 }}>
               <thead><tr className="text-xs text-muted">{nutrientesConAlgo(g.porHa).map(n => <th key={n.id} style={{ fontWeight: 500, textAlign: "right" }}>{n.corto}</th>)}</tr></thead>
               <tbody><tr>{nutrientesConAlgo(g.porHa).map(n => <td key={n.id} style={{ textAlign: "right", padding: "4px 0" }}><b>{fmtN(g.porHa[n.id])}</b></td>)}</tr></tbody>
@@ -358,14 +358,14 @@ function Nutricion({ data, add, upd, session, onClose }) {
               {!cl && <button className="btn btn-outline btn-sm" onClick={() => verClima(g)}>Ver cómo estuvo el clima en esas fechas</button>}
               {cl?.cargando && <div className="text-xs text-muted">Trayendo el clima de entonces…</div>}
               {cl && !cl.cargando && !cl.ok && <div className="flex-b" style={{ gap: 8 }}><span className="text-xs" style={{ color: "var(--gold)" }}>{cl.dice}</span><button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} onClick={() => verClima(g)}>Reintentar</button></div>}
-              {cl?.ok && <><div className="text-sm"><b>El clima del {g.desde} al {g.hasta}:</b> {resumenEnPalabras(resumenDelPeriodo(cl.dias, { desde: g.desde, hasta: g.hasta }))}.</div>
+              {cl?.ok && <><div className="text-sm"><b>El clima {periodoCorto(g.desde, g.hasta)}:</b> {resumenEnPalabras(resumenDelPeriodo(cl.dias, { desde: g.desde, hasta: g.hasta }))}.</div>
                 <div className="text-xs text-muted" style={{ marginTop: 2 }}>En «Fecha por fecha» sale cómo estuvo cada día que regaste. Es una estimación para {cl.de || "ese lugar"} ({FUENTE_HISTORICO}), no una estación del rancho; sólo dice cómo estuvo, no por qué pasó algo.</div></>}
             </div>; })()}
             <details style={{ marginTop: 6 }}><summary className="text-xs text-muted" style={{ cursor: "pointer", padding: "6px 0" }}>Kilos por hectárea de cada producto en el ciclo</summary>
               {g.productos.map(x => <div key={x.nombre} className="flex-b text-sm" style={{ padding: "3px 0" }}><span>{x.nombre} <span className="text-xs text-muted">· {x.veces} ve{x.veces === 1 ? "z" : "ces"}</span></span><b>{fmtN(x.kgHa)} kg/ha</b></div>)}</details>
             <details><summary className="text-xs text-muted" style={{ cursor: "pointer", padding: "6px 0" }}>Fecha por fecha</summary>
               {g.entradas.map(e => <div key={e.id} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
-                <div className="flex-b text-sm"><b>{e.dia}</b>{e.horas ? <span className="text-xs text-muted">{fmtN(e.horas)} h de riego</span> : null}</div>
+                <div className="flex-b text-sm"><b>{fechaDicha(e.dia)}</b>{e.horas ? <span className="text-xs text-muted">{fmtN(e.horas)} h de riego</span> : null}</div>
                 <div className="text-xs text-muted">{e.productos.map(x => `${x.nombre} ${fmtN(x.dosis)}`).join(" · ")} (kg/ha)</div>
                 {(() => { const cl = climaDe[g.parcelaId + g.ciclo], c = cl?.ok ? climaDeLaFecha(cl.dias, e.dia) : null; return c ? <div className="text-xs" style={{ marginTop: 2 }} aria-label={`Clima del ${e.dia}`}>Ese día: {fechaEnPalabras(c)}</div> : null; })()}
                 {puede && <button className="btn btn-outline btn-sm" style={{ marginTop: 4 }} aria-label={`Usar lo del ${e.dia} como orden`} onClick={() => usarComoOrden(e)}>Usar como orden de esta semana</button>}

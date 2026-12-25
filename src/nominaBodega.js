@@ -12,7 +12,7 @@
 // que debe de adelantos sólo se PROPONE. Un bono lleva motivo. Una semana se le paga una vez a cada quien (para
 // corregir, se cancela con su porqué y se vuelve a pagar). El recibo dice que NO sustituye un CFDI de nómina.
 import { nuevoEvento, vigentes, estaVigente } from "./eventos.js";
-import { sumarDinero, sumarDias, diaDeLaSemana } from "./calculos.js";
+import { sumarDinero, sumarDias, diaDeLaSemana, fmt } from "./calculos.js";
 import { T_EMPLEADO, T_ADELANTO, T_NOMINA } from "./bodega.js";
 
 const limpio = (s) => String(s || "").trim().replace(/\s+/g, " ");
@@ -82,7 +82,7 @@ export function pagarNomina({ eventos = [], empleadoId, semana, extras = 0, moti
   if (bo > 0 && limpio(motivoBono).length < 3) return { ok: false, dice: "Un bono lleva su motivo." };
   if (deTipo(eventos, T_NOMINA).some(e => e.datos.empleadoId === empleadoId && e.datos.semana === semana)) return { ok: false, dice: `A ${p.nombre} ya se le pagó esa semana. Para corregirlo, cancela ese pago con su porqué y vuelve a pagarle.` };
   const debe = adelantosPendientes(eventos).get(empleadoId) || 0;
-  if (ad > debe + 0.001) return { ok: false, dice: ad > 0 && debe <= 0 ? `${p.nombre} no debe adelantos.` : `${p.nombre} sólo debe $${debe} de adelantos.` };
+  if (ad > debe + 0.001) return { ok: false, dice: ad > 0 && debe <= 0 ? `${p.nombre} no debe adelantos.` : `${p.nombre} sólo debe ${fmt(debe)} de adelantos.` };
   const c = cuentaDeNomina({ sueldo: p.sueldoSemana, extras: ex, descuento: de, bono: bo, adelanto: ad });
   if (c.neto < 0) return { ok: false, dice: "Los descuentos son más que lo que gana esa semana." };
   return { ok: true, evento: nuevoEvento({ tipo: T_NOMINA, cuando, fecha, quien, azar, datos: {

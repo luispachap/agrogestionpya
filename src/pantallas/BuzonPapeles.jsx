@@ -4,7 +4,7 @@ import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { useState, useRef, useEffect } from "react";
 import { leerPdf } from "../pdf.js";
 import { Ic } from "../icons.jsx";
-import { fmt, diaCorto } from "../calculos";
+import { fmt, diaCorto, fechaDicha } from "../calculos";
 import { leerPapel, aprenderDeLaConfirmacion, CAMPOS_ESPERADOS, EXPLICA_FUENTE } from "../lectorPapeles";
 import { tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables, emparejarConInventario, costoUnitarioDe, costosDelPapel, aNumero, costoPromedio, papelesParecidos, avisoDeParecidos, loQueFalta, sigueAplicado, sePuedeRevisarOtraVez, revisionNueva } from "../lectura.js";
 import { lecturaYaHecha, sha256Hex, partirDataUrl } from "../archivos.js";
@@ -279,7 +279,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
       const parecidos = avisoDeParecidos(papelesParecidos(lec.campos, { lecturas: data.lecturas, egresos: data.egresos, exceptoLectura: lec.id }));
       const aviso = [
         parecidos ? parecidos + "\n" : "",
-        `Se va a registrar un EGRESO de ${fmt(b.monto)} del ${b.fecha}, a nombre de ${b.proveedor || "sin proveedor"}.`,
+        `Se va a registrar un EGRESO de ${fmt(b.monto)} del ${fechaDicha(b.fecha)}, a nombre de ${b.proveedor || "sin proveedor"}.`,
         b.tieneComprobanteFiscal ? "Tiene folio fiscal." : "NO trae folio fiscal: queda registrado como gasto sin comprobante fiscal, que es distinto de no registrarlo.",
         detalle ? `\nLo que trae el papel:\n${detalle}` : "",
         rs.porque ? `\n${rs.porque}` : "",
@@ -638,7 +638,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
             <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Si lo que traen llegó a la bodega, dale entrada para que el almacén lo tenga en existencia y con su precio. Si no entró al almacén, se dice en Finanzas → Resultados.</div>
             {porEntrar.map(l => { const e = egresoDe(l); return (
               <div key={l.id} className="list-item">
-                <div className="li-body"><div className="li-title">{l.campos?.emisor || e?.proveedor || "Papel"}</div><div className="li-sub">{e?.fecha} · {fmt(e?.monto)} · {renglonesAplicables(l).sirven.length} renglón(es)</div></div>
+                <div className="li-body"><div className="li-title">{l.campos?.emisor || e?.proveedor || "Papel"}</div><div className="li-sub">{fechaDicha(e?.fecha)} · {fmt(e?.monto)} · {renglonesAplicables(l).sirven.length} renglón(es)</div></div>
                 <button className="btn btn-outline btn-sm" style={{ width: "auto" }} aria-label={`Dar entrada al almacén: ${l.campos?.emisor || "papel"}`} onClick={() => abrirAlmacenDe(l)}>Dar entrada</button>
               </div>); })}
           </div>}
@@ -648,7 +648,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
                 <div className="font-bold text-sm">{l.campos?.emisor || l.nombreArchivo || "Papel sin identificar"}</div>
                 <span className={`badge badge-${l.estado === "no se pudo leer" ? "red" : "gold"}`}>{l.estado}</span>
               </div>
-              <div className="text-xs text-muted">{l.fecha} · {l.tipo}{aNumero(l.campos?.total) ? ` · ${fmt(aNumero(l.campos.total))}` : ""}</div>
+              <div className="text-xs text-muted">{fechaDicha(l.fecha)} · {l.tipo}{aNumero(l.campos?.total) ? ` · ${fmt(aNumero(l.campos.total))}` : ""}</div>
               {loQueFalta(l).length > 0 && (
                 <div className="text-xs" style={{ color: "var(--red)", marginTop: 3 }}>Falta: {loQueFalta(l).map(etiquetaCampo).join(", ")}</div>
               )}

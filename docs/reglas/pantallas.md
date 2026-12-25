@@ -2,6 +2,13 @@
 
 Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una regla nueva del área se escribe aquí.
 
+- **UNA FECHA SE DICE IGUAL EN TODA LA APP (24 dic).** Unas pantallas decían «24 dic 2026» y otras la enseñaban como se
+  guarda, «2026-12-24» (la semana de Pagos al personal, Finanzas, recibos, vales, préstamos: 270 lugares). Se guarda en
+  crudo y se DICE con `fechaDicha` (también una marca de tiempo: da el día del rancho), `periodoCorto` para un tramo
+  («del 21 al 27 dic 2026»: ya trae su «del» o su «el»), `mesEnPalabras` para un mes y `fechaCompleta` en un documento
+  que se firma. No se tocan llaves, identificadores, nombres de archivo, valores de un campo, el archivo de CONTPAQi ni
+  lo que se le escribe a la IA. **El dinero de un aviso o de una explicación va con `fmt`**: «quedan $300», no «quedan
+  300». Lo vigila `src/fechasDichas.test.js`, y `recorrido_navegador.py` lo revisa ya pintado en todos los perfiles.
 - **Últimas actividades del inicio** (`ultimasActividades`, `acomodoRaya.js`): salen de `actividadesContables`, así que
   también lo de la raya; un renglón por día, lugar y actividad, con su nombre y cuántas personas.
 - **`src/porExplicar.js`** (`<LoQueFaltaExplicar>`, tarjeta `explicar` del inicio del administrador): lo pendiente de

@@ -122,7 +122,7 @@ with sync_playwright() as p:
     A.get_by_role("button", name="Asignar cultivo").last.click(); A.wait_for_timeout(300)
     caso("sin escoger cultivo no se siembra nada", len(datos(A)["siembras"]) == 0 and any("Elige un cultivo" in d for d in A.dialogos))
     campo(A, "Cultivo").select_option(index=1); A.wait_for_timeout(400); t = cuerpo(A)
-    caso("al escoger el cultivo dice cómo se va a llamar la temporada y cuándo se estima la cosecha", 'Se nombrará "Ajo 2026-2027"' in t and "cosecha estimada 2027-04-29" in t, t[-600:])
+    caso("al escoger el cultivo dice cómo se va a llamar la temporada y cuándo se estima la cosecha", 'Se nombrará "Ajo 2026-2027"' in t and "cosecha estimada 29 abr 2027" in t, t[-600:])
     campo(A, "Variedad").select_option(label="GARRA INVENTADA"); campo(A, "Superficie de esta siembra").fill("3.5")
     A.get_by_role("button", name="Asignar cultivo").last.click(); A.wait_for_timeout(700); S = datos(A)["siembras"]; foto(A, "03-calendario")
     caso("la siembra queda con su parcela, cultivo, variedad, superficie y fechas", len(S) == 1 and S[0]["parcelaId"] == p1 and S[0]["cultivoId"] == C0[0]["id"] and S[0]["variedadNombre"] == "GARRA INVENTADA" and S[0]["fechaSiembra"] == "2026-09-01" and S[0]["fechaCosechaEstimada"] == "2027-04-29" and S[0]["superficie"] == 3.5 and S[0]["estado"] == "activa", S)
@@ -138,7 +138,7 @@ with sync_playwright() as p:
     ir(A, "panel-parcelas"); t = cuerpo(A)
     caso("Estado de parcelas enseña la parcela con su temporada", "PARCELA UNO" in t and "Ajo 2026-2027" in t, t[:400])
     A.locator(".card", has_text="PARCELA UNO").first.click(); A.wait_for_timeout(500); t = cuerpo(A); foto(A, "04-estado-de-parcela")
-    caso("su detalle dice en qué día del ciclo va y cuándo se sembró", "Día 79 del ciclo" in t and "Sembrado 2026-09-01" in t and "3.5 ha" in t, t[:500])
+    caso("su detalle dice en qué día del ciclo va y cuándo se sembró", "Día 79 del ciclo" in t and "Sembrado 1 sep 2026" in t and "3.5 ha" in t, t[:500])
     subio(A)
 
     # ══ 5. Cosechas: lo anotan dos personas, cada una en su teléfono ══

@@ -10,7 +10,7 @@
 // · El día sale de la captura («hoy», «ayer» o la fecha que enseña el chat), contado desde el día en que se mandó la
 //   captura. Si la captura no lo enseña, se toma ese día y se DICE: puede ser de antes.
 // · Fotos, audios y stickers no se inventan: se dicen y se saltan.
-import { sumarDias } from "./calculos.js";
+import { sumarDias, fechaDicha } from "./calculos.js";
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/, HORA = /^(\d{1,2}):(\d{2})/;
 const SIN_TEXTO = /^\[(foto|audio|sticker|video|imagen|documento)\]$/i;
@@ -50,6 +50,6 @@ export const quienLoDijo = (g, quienMando) => (g?.quien && g.quien !== "yo" ? `$
 
 export function decirDelGrupo(g) {
   if (!g) return "";
-  const cuando = [g.fecha ? `el ${g.fecha}` : "", g.hora ? `a las ${g.hora}` : ""].filter(Boolean).join(" ");
+  const cuando = [g.fecha ? `el ${fechaDicha(g.fecha)}` : "", g.hora ? `a las ${g.hora}` : ""].filter(Boolean).join(" ");
   return `Lo dijo ${g.quien === "yo" ? "quien tomó la captura" : g.quien || "alguien (no se ve el nombre)"} en el grupo${cuando ? ` ${cuando}` : ""}${g.fechaSupuesta ? " (la captura no enseña el día: se tomó el día en que se mandó; revísalo)" : ""}.`;
 }

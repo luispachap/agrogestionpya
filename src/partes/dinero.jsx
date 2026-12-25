@@ -4,7 +4,7 @@
 import { faltaLaBodega, DICE_SIN_LA_BODEGA } from "../bodegaYRancho.js";
 import { useState, useMemo } from "react";
 import { aguinaldoPorRegistrar } from "./aguinaldo.jsx";
-import { fmt, fmtN, sumarDinero, periodoEnPalabras, fechaCorta } from "../calculos";
+import { fmt, fmtN, sumarDinero, periodoEnPalabras, fechaCorta, fechaDicha } from "../calculos";
 import { LLAVES } from "../supabase";
 import { avisar } from "../avisar.js";
 import { periodosDelInicio, periodoDe, PERIODO_DE_FABRICA } from "../periodos.js";
@@ -187,6 +187,6 @@ export function LoQueCuentaSinCapturar({ data, lado, resultado, periodo, irA }) 
     {mo > 0 && <Fila t="Nómina y mano de obra" sub="de la raya, de la asistencia y de las cuadrillas" v={mo} />}
     {chicos.length > 0 && <><Fila t="Gastos chicos de la caja de la raya" sub={`${chicos.length} renglones: gas, grúas, refacciones, lonches`} v={sumarDinero(chicos.map(e => e.monto))} />
       <button className="btn btn-outline btn-sm" style={{ width: "auto", marginTop: 4 }} aria-expanded={abre} onClick={() => setAbre(x => !x)}>{abre ? "Esconder" : "Ver uno por uno"}</button>
-      {abre && <div style={{ marginTop: 6 }}>{chicos.map(e => <Fila key={e.id} chico t={`${e.fecha} · ${e.concepto}`} v={e.monto} />)}</div>}</>}
+      {abre && <div style={{ marginTop: 6 }}>{chicos.map(e => <Fila key={e.id} chico t={`${fechaDicha(e.fecha)} · ${e.concepto}`} v={e.monto} />)}</div>}</>}
     <Nota>El pago a la gente no se captura como gasto: su costo ya cuenta el día que trabajó y el dinero sale en el flujo.</Nota></div>;
 }

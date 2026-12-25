@@ -4,7 +4,7 @@ import { cosechadoEntre } from "../porCiclo.js";
 import { esSoloConsumo } from "../movimientos.js";
 import { useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, sumarDinero, delRancho, estaCritico, periodoCorto, Alza } from "../calculos";
+import { fmt, sumarDinero, delRancho, estaCritico, periodoCorto, Alza, fechaDicha } from "../calculos";
 import { periodosDelInicio } from "../periodos.js";
 import { costoDe, ingresosDe, vendidoDe, gastadoDe, dineroDe, today, GraficaBarras, useCiclosDelRancho } from "../piezas.jsx";
 
@@ -123,7 +123,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
             {ingSem.map(g => (
               <div key={g.id} className="list-item">
                 <div className="li-icon" style={{ background: "rgba(132,192,1,.12)" }}><Ic e="📈" /></div>
-                <div className="li-body"><div className="li-title">{g.concepto}</div><div className="li-sub">{g.fecha} · {g.cliente || "—"}</div></div>
+                <div className="li-body"><div className="li-title">{g.concepto}</div><div className="li-sub">{fechaDicha(g.fecha)} · {g.cliente || "—"}</div></div>
                 <div className="li-right"><div className="li-val" style={{ color: "var(--safe)" }}>{fmt(g.monto)}</div></div>
               </div>
             ))}

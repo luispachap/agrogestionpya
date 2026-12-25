@@ -41,7 +41,7 @@
 //  Sus pruebas están en src/banco.test.js.
 // ============================================================
 
-import { aCentavos, aPesos, sumarDinero } from "./calculos.js";
+import { aCentavos, aPesos, sumarDinero, fechaDicha, fmt } from "./calculos.js";
 import { normalizar, aNumero, aFecha } from "./lectura.js";
 
 /* ════════════ LA CUENTA, ENMASCARADA ════════════ */
@@ -191,7 +191,7 @@ export function validarEstado({ saldoInicial, saldoFinal, movimientos, descartad
 
   let porque;
   if (renglonMalo) {
-    porque = `El renglón ${renglonMalo.i + 1} (${renglonMalo.fecha} · ${renglonMalo.concepto || "sin concepto"}) rompe la cadena: con saldo anterior de ${renglonMalo.saldoAnterior}, abono ${renglonMalo.abono} y cargo ${renglonMalo.cargo}, debería quedar en ${renglonMalo.saldoQueDeberia}, pero dice ${renglonMalo.saldoQueDice}. Este archivo NO entra: pide otro al banco.`;
+    porque = `El renglón ${renglonMalo.i + 1} (${fechaDicha(renglonMalo.fecha)} · ${renglonMalo.concepto || "sin concepto"}) rompe la cadena: con saldo anterior de ${fmt(renglonMalo.saldoAnterior)}, abono ${fmt(renglonMalo.abono)} y cargo ${fmt(renglonMalo.cargo)}, debería quedar en ${fmt(renglonMalo.saldoQueDeberia)}, pero dice ${fmt(renglonMalo.saldoQueDice)}. Este archivo NO entra: pide otro al banco.`;
   } else if (cuadraGlobal === false) {
     porque = `Los renglones encadenan bien, pero el total no cuadra: ${si} + ${totalAbonos} − ${totalCargos} da ${calculado}, y el estado dice ${sf}. Este archivo NO entra.`;
   } else if (cuadraGlobal === null) {
@@ -273,7 +273,7 @@ export function proponerConciliacion({ movimiento, candidatos, yaConciliados = [
   }
   return {
     hay: false, esSalida,
-    porque: `Ningún ${esSalida ? "egreso" : "ingreso"} capturado cuadra con este movimiento de ${monto}. Puede que falte capturarlo.`,
+    porque: `Ningún ${esSalida ? "egreso" : "ingreso"} capturado cuadra con este movimiento de ${fmt(monto)}. Puede que falte capturarlo.`,
   };
 }
 

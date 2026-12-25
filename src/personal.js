@@ -14,7 +14,7 @@
 //  No todos los conceptos llevan el mismo trato, y ninguno se fuerza.
 //  El tiempo «por aclarar» nunca se reparte solo: sigue siendo una pregunta.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, repartirDinero, sueldoVigente, sumarDias, diaDe } from "./calculos.js";
+import { sumarDinero, repartirDinero, sueldoVigente, sumarDias, diaDe, fechaDicha, fmt, mesEnPalabras } from "./calculos.js";
 import { leToca, porCalendario } from "./pagos.js";
 
 export const CONCEPTOS_PERSONAL = {
@@ -101,11 +101,11 @@ export function pagadoSinActividad({ personas = [], partes = [], actividades = [
 export function repartirPorActividades(item, base) {
   const b = base.get(`${item.personaId}|${item.fecha.slice(0, 7)}`);
   const total = b ? sumarDinero([...b.values()]) : 0;
-  if (!(total > 0)) return { partes: [], porque: `${item.nombre || "Esa persona"} no tiene actividades en parcelas en ${item.fecha.slice(0, 7)} con qué medir el reparto.` };
+  if (!(total > 0)) return { partes: [], porque: `${item.nombre || "Esa persona"} no tiene actividades en parcelas en ${mesEnPalabras(item.fecha)} con qué medir el reparto.` };
   const ids = [...b.keys()], signo = item.monto < 0 ? -1 : 1;
   const montos = repartirDinero(Math.abs(item.monto), ids.map(id => b.get(id)));
   return { porque: "", partes: ids.map((parcelaId, i) => ({ parcelaId, fecha: item.fecha, monto: signo * montos[i], personaId: item.personaId, concepto: item.concepto, evs: item.evs || [], estimado: !!item.estimado, ...(item.dias ? { dias: item.dias } : {}),
-    base: `en proporción al costo de sus actividades de ${item.fecha.slice(0, 7)}: ${b.get(parcelaId)} de ${total}`, explica: item.explica })).filter(p => p.monto !== 0) };
+    base: `en proporción al costo de sus actividades de ${mesEnPalabras(item.fecha)}: ${fmt(b.get(parcelaId))} de ${fmt(total)}`, explica: item.explica })).filter(p => p.monto !== 0) };
 }
 
 // Arma una fuente de indirectos con la política de cada concepto.
@@ -124,7 +124,7 @@ function armar({ fuente, nombre, items, base, politica, texto, categoriaGeneral 
   return { fuente, nombre, partes, pendientes, noProduccion: fuera, detalleNoProduccion: detalle };
 }
 export const fuentePersonal = ({ items, base, politica }) => armar({ fuente: "personal", nombre: "Personal: pagado sin actividad en parcela", items, base, politica,
-  texto: (it) => `${it.nombre || "Alguien"} · ${CONCEPTOS_PERSONAL[it.concepto] || it.concepto} del ${it.fecha}${it.causa ? ` (${it.causa})` : ""}` });
+  texto: (it) => `${it.nombre || "Alguien"} · ${CONCEPTOS_PERSONAL[it.concepto] || it.concepto} del ${fechaDicha(it.fecha)}${it.causa ? ` (${it.causa})` : ""}` });
 // `renglones`: los de `renglonesAlCosto` de prestaciones.js. Todos llevan la misma política (`ind_prestaciones`).
 export const fuentePrestaciones = ({ renglones, base, politica }) => armar({ fuente: "prestaciones", nombre: "Prestaciones (aguinaldo, vacaciones y prima)", items: renglones, base, politica: () => politica,
   texto: (it) => `${it.nombre || "Alguien"} · ${it.que} · ${it.detalle}` });

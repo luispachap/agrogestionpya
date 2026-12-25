@@ -1,7 +1,7 @@
 // La pantalla «SolicitudesCompra» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha } from "../calculos.js";
 import { useState } from "react";
 import { movimientoDeSiempre, instanteDe } from "../movimientos.js";
 import { revisarArticulo } from "../almacen.js";
@@ -110,7 +110,7 @@ function SolicitudesCompra({ data, add, upd, del, setInv, aplicarLote, session, 
           <div className="card">
             <div className="flex-b mb-2">
               <span className={`badge badge-${badgeColor(s.estado)}`}>{estadoLabel(s.estado)}</span>
-              <span className="text-xs text-muted">{s.fecha}</span>
+              <span className="text-xs text-muted">{fechaDicha(s.fecha)}</span>
             </div>
             <div className="text-sm text-muted">Solicitó: {s.creadaPor?.nombre || "—"} ({s.creadaPor?.rol || "—"})</div>
             {s.paraCuando && <div className="text-sm mt-1">📅 Para: {s.paraCuando}</div>}
@@ -299,7 +299,7 @@ function SolicitudesCompra({ data, add, upd, del, setInv, aplicarLote, session, 
               <div key={s.id} className="card" style={{ cursor: "pointer" }} onClick={() => setVerSolic(s)}>
                 <div className="flex-b mb-1">
                   <span className={`badge badge-${badgeColor(s.estado)}`}>{estadoLabel(s.estado)}</span>
-                  <span className="text-xs text-muted">{s.fecha}</span>
+                  <span className="text-xs text-muted">{fechaDicha(s.fecha)}</span>
                 </div>
                 <div className="font-bold">{s.items?.length || 0} producto(s)</div>
                 <div className="text-sm text-muted" style={{ marginTop: 2 }}>

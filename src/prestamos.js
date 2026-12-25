@@ -18,7 +18,7 @@
 //  valida la base con la cuenta que las sube (hoja 39).
 // ════════════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, negado, corregirEvento } from "./eventos.js";
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, fechaDicha, fmt } from "./calculos.js";
 
 export const T_SOLICITUD = "prestamo_solicitud", T_AUTORIZACION = "prestamo_autorizacion", T_RECHAZO = "prestamo_rechazo", T_ENTREGA = "prestamo_entrega", T_SALDO_INICIAL = "prestamo_saldo_inicial";
 export const ESTADOS_DE_PRESTAMO = { solicitado: "Solicitado: falta que lo autoricen", rechazado: "No se autorizó", autorizado: "Autorizado: falta entregar el dinero", activo: "Entregado: debe", pagado: "Pagado" };
@@ -115,7 +115,7 @@ export function saldoInicialDePrestamo({ permitido, eventos = [], trabajador, mo
   const ab = abonoSemanal === "" || abonoSemanal == null ? null : peso(abonoSemanal);
   if (ab != null && !(ab > 0)) return { ok: false, dice: "El abono por semana, si se dice, es mayor a cero." };
   const ya = vigentes(eventos).find(e => e.tipo === T_SALDO_INICIAL && e.datos.trabajadorId === trabajador.id);
-  if (ya) return { ok: false, dice: `${limpio(trabajador.nombre)} ya tiene anotado lo que debía al ${ya.datos.fechaCorte} (${ya.datos.monto}). Si esa cifra está mal, se corrige ésa, con su motivo.` };
+  if (ya) return { ok: false, dice: `${limpio(trabajador.nombre)} ya tiene anotado lo que debía al ${fechaDicha(ya.datos.fechaCorte)} (${fmt(ya.datos.monto)}). Si esa cifra está mal, se corrige ésa, con su motivo.` };
   const avisos = evidencia ? [] : ["Quedó sin evidencia: conviene agregar la foto de la hoja firmada."];
   return { ok: true, avisos, evento: nuevoEvento({ tipo: T_SALDO_INICIAL, cuando, fecha, quien, azar,
     datos: { trabajadorId: trabajador.id, nombre: limpio(trabajador.nombre), monto: m, fechaCorte, responsable: limpio(responsable), ...(evidencia ? { evidencia } : {}), abonoSemanal: ab, nota: limpio(nota) } }) };

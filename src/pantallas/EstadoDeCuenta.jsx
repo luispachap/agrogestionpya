@@ -10,7 +10,7 @@ import {
 import { dineroDe } from "../piezas.jsx";
 import { leerPdf, comoHoja } from "../pdf.js";
 import { Ic } from "../icons.jsx";
-import { fmt, sumarDinero, vivos } from "../calculos";
+import { fmt, sumarDinero, vivos, fechaDicha } from "../calculos";
 import { leerConIA } from "../lectorPapeles";
 
 /* ════════════ EL ESTADO DE CUENTA DEL BANCO ════════════ */
@@ -72,7 +72,7 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
   // deducible que hay que registrar como tal. Lo grave no es que exista, es
   // que nadie sepa que existe.
   const explicarSinComprobante = async (mov) => {
-    const t = (await pedirTexto(`¿Qué fue este movimiento de ${fmt(mov.cargo > 0 ? mov.cargo : mov.abono)} del ${mov.fecha}?\n\n${mov.concepto}\n\nEscríbelo aunque no haya comprobante: "retiro para la raya", "préstamo a Fito". Un gasto sin factura no es un problema a esconder — lo grave es que nadie sepa que existe.`));
+    const t = (await pedirTexto(`¿Qué fue este movimiento de ${fmt(mov.cargo > 0 ? mov.cargo : mov.abono)} del ${fechaDicha(mov.fecha)}?\n\n${mov.concepto}\n\nEscríbelo aunque no haya comprobante: "retiro para la raya", "préstamo a Fito". Un gasto sin factura no es un problema a esconder — lo grave es que nadie sepa que existe.`));
     if (!t || !t.trim()) return;
     anotarEnMovimiento(mov, { explicacion: t.trim() });
   };
@@ -253,7 +253,7 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
                 {previa.movimientos.slice(0, 8).map((m, i) => (
                   <div key={i} className="flex-b text-sm" style={{ marginBottom: 3, opacity: validacion.renglonMalo && i > validacion.renglonMalo.i ? .5 : 1 }}>
                     <span className="text-muted" style={{ flex: 1, color: validacion.renglonMalo?.i === i ? "var(--red)" : undefined }}>
-                      {m.fecha} · {(m.concepto || "—").slice(0, 28)}
+                      {fechaDicha(m.fecha)} · {(m.concepto || "—").slice(0, 28)}
                     </span>
                     <span style={{ color: m.cargo > 0 ? "var(--red)" : "var(--safe)" }}>
                       {m.cargo > 0 ? `−${fmt(m.cargo)}` : `+${fmt(m.abono)}`}
@@ -315,7 +315,7 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
                 <div className="flex-b">
                   <div style={{ flex: 1 }}>
                     <div className="font-bold text-sm">{m.concepto || "Sin concepto"}</div>
-                    <div className="text-xs text-muted">{m.fecha} · {m.banco}</div>
+                    <div className="text-xs text-muted">{fechaDicha(m.fecha)} · {m.banco}</div>
                   </div>
                   <span className="li-val" style={{ color: esSalida ? "var(--red)" : "var(--safe)" }}>
                     {esSalida ? `−${fmt(m.cargo)}` : `+${fmt(m.abono)}`}
@@ -338,7 +338,7 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
                   <div className="gap-row" style={{ flexWrap: "wrap" }}>
                     {p.propuestas.map((pp, j) => (
                       <button key={j} className="btn btn-outline btn-sm" onClick={() => conciliar(m, pp.candidato)}>
-                        {pp.candidato.concepto || pp.candidato.proveedor} ({pp.candidato.fecha})
+                        {pp.candidato.concepto || pp.candidato.proveedor} ({fechaDicha(pp.candidato.fecha)})
                       </button>
                     ))}
                   </div>
@@ -379,7 +379,7 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
             <div key={i} className="list-item">
               <div className="li-body">
                 <div className="li-title">{m.concepto || "Sin concepto"}</div>
-                <div className="li-sub">{m.fecha} · {m.banco}</div>
+                <div className="li-sub">{fechaDicha(m.fecha)} · {m.banco}</div>
               </div>
               <div className="li-right"><div className="li-val" style={{ color: "var(--red)" }}>{fmt(m.monto)}</div></div>
             </div>

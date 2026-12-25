@@ -65,7 +65,7 @@ with sync_playwright() as p:
     caso("al empezar dice qué hacer y de dónde sale la imagen", "toca dentro de una parcela" in t.lower() and "Copernicus Sentinel" in t and "el fondo es otra" in t, plano(t)[:400])
     tocar(pg, 60, 72); t = hoja(pg)
     caso("tocar la parcela A propone su orilla con su superficie", "Propuesta:" in t and abs(haDe(t) - M["A"]) / M["A"] < 0.06, [plano(t)[:200], round(M["A"], 2)])
-    caso("dice de qué fecha es la imagen: la reciente con poca nube (no la nublada), comparada con otras del año", "Sentinel-2 del 14/11/2026 (3.2 % de nubes), comparada con 2 fecha(s) más del último año" in t, plano(t)[:220])
+    caso("dice de qué fecha es la imagen: la reciente con poca nube (no la nublada), comparada con otras del año", "Sentinel-2 del 14 nov 2026 (3.2 % de nubes), comparada con 2 fecha(s) más del último año" in t, plano(t)[:220])
     caso("dice que es una propuesta a ±10 m y que se revisa", "imágenes de 10 m" in t and "Revísala" in t)
     caso("se pidió el catálogo y un recorte por fecha (la reciente y la más limpia de cada trimestre), con las cinco bandas", pedidos["catalogo"] == 1 and pedidos["recorte"] == 3 and sorted(pedidos["items"]) == ["S2A_VARITA_20260820", "S2C_VARITA_20260510", "S2C_VARITA_20261114"] and pedidos["assets"] == 5 and not pedidos["otros"], pedidos)
     caso("lo propuesto se dibuja punteado en el mapa", pg.locator(".mp-pagina path[stroke-dasharray='8 6']").count() == 1)
@@ -78,7 +78,7 @@ with sync_playwright() as p:
     caso("de la parcela escogida dice que sus hectáreas no cambian solas", "La parcela dice 1 ha; no cambia sola" in hoja(pg), plano(hoja(pg))[-300:])
     pg.get_by_role("button", name="Es ésta: guardar").click(); pg.wait_for_timeout(600)
     ev = de(pg, "limite_geo"); d0 = ev[0]["datos"] if ev else {}
-    caso("se guardó el límite de PARCELA UNO como «propuesto por la imagen», con la fecha de la imagen", len(ev) == 1 and d0["de"] == {"tipo": "parcela", "id": "p1"} and d0["fuente"] == "varita" and "imágenes Sentinel-2 de 3 fechas (14/11/2026, 20/08/2026, 10/05/2026)" in d0.get("nota", "") and abs(d0["m2"] / 1e4 - M["A"]) / M["A"] < 0.06, d0 and {k: d0.get(k) for k in ("fuente", "nota", "m2")})
+    caso("se guardó el límite de PARCELA UNO como «propuesto por la imagen», con la fecha de la imagen", len(ev) == 1 and d0["de"] == {"tipo": "parcela", "id": "p1"} and d0["fuente"] == "varita" and "imágenes Sentinel-2 de 3 fechas (14 nov 2026, 20 ago 2026, 10 may 2026)" in d0.get("nota", "") and abs(d0["m2"] / 1e4 - M["A"]) / M["A"] < 0.06, d0 and {k: d0.get(k) for k in ("fuente", "nota", "m2")})
     p1 = pg.evaluate("() => window.__agroDatos.parcelas.find(p => p.id === 'p1')")
     caso("las hectáreas capturadas de la parcela no cambiaron", p1["hectareas"] == 1, p1.get("hectareas"))
     caso("después de guardar sigue la varita, lista para otra parcela", "Toca otra parcela" in hoja(pg) and pg.locator("[aria-label='Varita']").count() == 1)

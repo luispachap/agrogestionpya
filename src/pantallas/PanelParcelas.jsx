@@ -3,7 +3,7 @@
 import { avisar, preguntar } from "../avisar.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmtN, estaCritico, periodoCorto, fechaCorta } from "../calculos";
+import { fmtN, estaCritico, periodoCorto, fechaCorta, fechaDicha } from "../calculos";
 import { ultimoCicloPorParcela } from "../porCiclo.js";
 import { cultivoDelCatalogo } from "../acomodoRaya.js";
 import { siembraDeRaya, naceDeLaRaya } from "../siembras.js";
@@ -66,7 +66,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
           <div className="card" aria-label="La parcela">
             <div className="font-syne font-bold" style={{ fontSize: 17 }}>{pr?.si && nombreDeSiembra(data, pr.si).includes(cab.cultivo || "\u0000") ? nombreDeSiembra(data, pr.si) : `${cab.cultivo || "Sin cultivo dicho"}${pr?.si ? ` · ${nombreDeSiembra(data, pr.si)}` : ""}`}</div>
             <div className="text-xs text-muted" style={{ marginTop: 4 }}>
-              {[cab.rancho, pr ? (naceDeLaRaya(pr.si) ? diaDelCiclo(pr.si, pr) : `Día ${pr.diasTranscurridos} del ciclo`) : "", cab.hectareas != null ? `${fmtN(cab.hectareas)} ha` : "sin hectáreas", cab.siembra?.fechaSiembra ? `Sembrado ${cab.siembra.fechaSiembra}` : ""].filter(Boolean).join(" · ")}
+              {[cab.rancho, pr ? (naceDeLaRaya(pr.si) ? diaDelCiclo(pr.si, pr) : `Día ${pr.diasTranscurridos} del ciclo`) : "", cab.hectareas != null ? `${fmtN(cab.hectareas)} ha` : "sin hectáreas", cab.siembra?.fechaSiembra ? `Sembrado ${fechaDicha(cab.siembra.fechaSiembra)}` : ""].filter(Boolean).join(" · ")}
             </div>
             {cab.deDonde === "anotado" && <div className="text-xs text-muted" style={{ marginTop: 4 }}>El cultivo es el anotado en la parcela: no hay un ciclo en el Calendario.</div>}
             {cab.deDonde === "nadie" && <div className="text-xs" style={{ marginTop: 6, color: "var(--gold)" }}>Falta decir qué hay sembrado aquí.{puedeCalendario && onNav ? <> <button className="acc-link" style={{ padding: 0 }} onClick={() => onNav("calendario")}>Decirlo en el Calendario</button></> : null}</div>}
@@ -108,7 +108,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
               </div>
               {vista.slice(0, verTodo ? vista.length : 12).map(x => (
                 <div key={x.id} className="parcela-renglon">
-                  <div className="flex-b"><span className="text-sm font-bold">{x.que}</span><span className="text-xs text-muted">{x.fecha}</span></div>
+                  <div className="flex-b"><span className="text-sm font-bold">{x.que}</span><span className="text-xs text-muted">{fechaDicha(x.fecha)}</span></div>
                   {(x.detalle || (veDinero && x.costo)) ? <div className="text-xs text-muted">{[x.detalle, veDinero && x.costo ? fmt(x.costo) : ""].filter(Boolean).join(" · ")}</div> : null}
                 </div>
               ))}
@@ -150,7 +150,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
                     <div className="text-xs text-muted" style={{ marginTop: 4 }}>Avance estimado por fechas (no se capturó superficie)</div>
                   )}
                   {e.fuenteAvance === "manual" && (
-                    <div className="text-xs" style={{ color: "var(--accent)", marginTop: 4 }}>✓ Reportado en campo{e.avManual?.fecha ? ` · ${e.avManual.fecha}` : ""}</div>
+                    <div className="text-xs" style={{ color: "var(--accent)", marginTop: 4 }}>✓ Reportado en campo{e.avManual?.fecha ? ` · ${fechaDicha(e.avManual.fecha)}` : ""}</div>
                   )}
                   {pr.si.estado === "activa" && session && ["admin", "encargado", "agronomo", "dueno", "finanzas"].includes(session.role) && (
                     <button className="btn-ghost text-xs" style={{ color: "var(--accent)", fontWeight: 700, marginTop: 6, padding: 0 }}
@@ -390,7 +390,7 @@ function BitacoraParcela({ data, add, del, parcelaId, session, onClose, embedded
           <div key={n.id} className="card" style={{ borderLeft: `3px solid var(--${ti.color === "gray" ? "muted" : ti.color === "red" ? "red" : ti.color === "green" ? "safe" : ti.color === "gold" ? "gold" : "accent"})` }}>
             <div className="flex-b mb-1">
               <span className="text-sm font-bold">{ti.emoji} {ti.label}</span>
-              <span className="text-xs text-muted">{n.fecha}</span>
+              <span className="text-xs text-muted">{fechaDicha(n.fecha)}</span>
             </div>
             <div className="text-sm" style={{ lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{textoDeNota(n)}</div>
             <div className="flex-b" style={{ marginTop: 8 }}>

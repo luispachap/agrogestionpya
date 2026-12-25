@@ -18,14 +18,14 @@ test("un_permiso_pagado_es_costo_indirecto_de_personal_y_no_una_actividad_en_la_
   assert.equal(items.length, 1); assert.equal(items[0].concepto, "permiso"); assert.equal(items[0].monto, 400); assert.equal(items[0].causa, "cita");
   const f = fuentePersonal({ items, base: baseDePersonas({ partes }), politica });
   assert.deepEqual(f.partes.map(p => [p.parcelaId, p.monto]), [["p1", 300], ["p2", 100]], "en proporción a lo que costaron SUS actividades ese mes");
-  assert.match(f.partes[0].explica, /Ana · Permiso pagado del 2026-11-18 \(cita\)/); assert.match(f.partes[0].base, /300 de 400/);
+  assert.match(f.partes[0].explica, /Ana · Permiso pagado del 18 nov 2026 \(cita\)/); assert.match(f.partes[0].base, /\$300 de \$400/);
   assert.equal(juntarFuentes([f]).repartido, 400, "lo repartido suma exacto el día pagado");
 });
 
 test("si_esa_persona_no_tiene_actividades_ese_mes_el_importe_queda_pendiente_no_se_fuerza", () => {
   const { items } = pagadoSinActividad({ personas: [ANA], partes: [], ausencias: [aus("2026-11-18", "descanso")], hoy: "2026-11-21" });
   const f = fuentePersonal({ items, base: baseDePersonas({ partes: [] }), politica });
-  assert.equal(f.partes.length, 0); assert.equal(f.pendientes[0].monto, 400); assert.match(f.pendientes[0].porque, /no tiene actividades en parcelas en 2026-11/);
+  assert.equal(f.partes.length, 0); assert.equal(f.pendientes[0].monto, 400); assert.match(f.pendientes[0].porque, /no tiene actividades en parcelas en noviembre de 2026/);
 });
 
 test("una_falta_no_cuesta_las_vacaciones_no_entran_aqui_y_el_dia_que_si_trabajo_no_se_cuenta_dos_veces", () => {

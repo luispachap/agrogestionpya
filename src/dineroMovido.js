@@ -22,7 +22,7 @@
 //   · Lo fiado es gasto el día que se compró y no es dinero que salió: sale al abonarle a su deuda (src/deudas.js).
 //   · Nada de esto se guarda: se calcula de lo registrado. Los renglones armados aquí llevan `_de` y no se editan.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
-import { sumarDinero, sumarDias, vivos, delRancho, periodoCorto, fmt, saldoCredito, nombreDelProveedor } from "./calculos.js";
+import { sumarDinero, sumarDias, vivos, delRancho, periodoCorto, fmt, saldoCredito, nombreDelProveedor, fechaDicha } from "./calculos.js";
 import { costoAFinanzas } from "./almacen.js";
 import { vigentes } from "./eventos.js";
 import { salidasDeCajaAlFlujo } from "./caja.js";
@@ -68,9 +68,9 @@ export function loQueFaltaCobrar({ eventos = [], ingresos = [], creditos = [], e
 // quita: se dice, antes de guardarlo y después, para que una persona lo ligue o lo cancele.
 export function quizaYaContado(g, { salidas = [], bodega = null, ingresos = [] } = {}) {
   if (!(n(g?.monto) > 0) || !g.fecha || g.salidaId || g.embarqueId) return [];
-  const sale = ventasPorBascula(salidas, ingresos).filter(x => x.venta != null && (igual(x.venta, g.monto) || (x.falta > 0 && igual(x.falta, g.monto))) && cerca(x.salida.fecha, g.fecha, 15)).map(x => ({ de: "bascula", id: x.salida.id, dice: `la salida por báscula de ${x.salida.cultivo} del ${x.salida.fecha}${x.salida.cliente ? ` a ${x.salida.cliente}` : ""}` }));
+  const sale = ventasPorBascula(salidas, ingresos).filter(x => x.venta != null && (igual(x.venta, g.monto) || (x.falta > 0 && igual(x.falta, g.monto))) && cerca(x.salida.fecha, g.fecha, 15)).map(x => ({ de: "bascula", id: x.salida.id, dice: `la salida por báscula de ${x.salida.cultivo} del ${fechaDicha(x.salida.fecha)}${x.salida.cliente ? ` a ${x.salida.cliente}` : ""}` }));
   const b = (bodega?.entrego || []).find(x => igual(x.monto, g.monto) && cerca(x.fecha, g.fecha, 3));
-  return b ? sale.concat({ de: "bodega", id: b.id, dice: `lo que la bodega ya dice que entregó el ${b.fecha}` }) : sale;
+  return b ? sale.concat({ de: "bodega", id: b.id, dice: `lo que la bodega ya dice que entregó el ${fechaDicha(b.fecha)}` }) : sale;
 }
 export const ingresosQuizaDobles = ({ ingresos = [], salidas = [], bodega = null } = {}) => delRancho(ingresos).map(g => ({ ingreso: g, con: quizaYaContado(g, { salidas, bodega, ingresos }) })).filter(x => x.con.length);
 

@@ -94,7 +94,7 @@ test("un_animal_en_retiro_NO_se_puede_vender_y_se_dice_hasta_cuando", () => {
   assert.equal(r.puede, false);
   assert.equal(r.estado, "en retiro");
   assert.equal(r.venderDesde, "2026-09-29");
-  assert.ok(r.dice.includes("NO se puede vender hasta el 2026-09-29"));
+  assert.ok(r.dice.includes("NO se puede vender hasta el 29 sep 2026"));
 });
 
 test("un_tratamiento_sin_retiro_capturado_NO_dice_que_ya_se_puede_vender", () => {

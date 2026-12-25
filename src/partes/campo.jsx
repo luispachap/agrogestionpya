@@ -2,7 +2,7 @@
 // se abre sin señal.
 import { cultivoDeParcela } from "../ciclos.js";
 import { revisarHorometro, compararConsumo } from "../maquinaria.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha, periodoCorto } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { fmtN, distKm, fmt, sumarDinero, vivos, fechaCorta, diasConNombre } from "../calculos";
 import { trabajosDe } from "../porPersona.js";
@@ -523,7 +523,7 @@ export function TrabHistorial({ data, add, upd, session, onLogout }) {
         <div className="card" style={{ background: "rgba(228,178,63,.08)", border: "1px solid rgba(228,178,63,.25)" }}>
           <div className="stat-label">Esta semana me corresponde</div>
           <div style={{ fontSize: 32, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--accent)" }}>{fmt(semMia.corresponde)}</div>
-          <div className="text-sm text-muted mt-1">{semMia.trabajados} día(s) trabajado(s) · del {semMia.ini} al {semMia.fin}</div>
+          <div className="text-sm text-muted mt-1">{semMia.trabajados} día(s) trabajado(s) · {periodoCorto(semMia.ini, semMia.fin)}</div>
           <div className="flex-b text-sm mt-2" style={{ paddingTop: 8, borderTop: "1px solid var(--border)" }}><span className="text-muted">Ya me entregaron</span><span className="font-bold">{fmt(semMia.entregado)}</span></div>
           <div className="flex-b text-sm" style={{ marginTop: 4 }}><span className="text-muted">Falta por entregar</span><span className="font-bold">{fmt(Math.max(0, semMia.pendiente))}</span></div>
           <div className="text-xs text-muted" style={{ marginTop: 6 }}>Sale de lo registrado (checador, actividades y permisos pagados). Es la misma cuenta que ve quien paga; si algo no cuadra, díselo a tu encargado.</div>
@@ -923,7 +923,7 @@ export function CuadHistorial({ data, upd, session, onLogout }) {
               <div className="li-icon"><Ic e={p?.foto ? <Foto src={p.foto} alt="" /> : p?.emoji || "👥"} /></div>
               <div className="li-body">
                 <div className="li-title">{a.tipo}</div>
-                <div className="li-sub">{p?.nombre} · {a.fecha} · {mod}</div>
+                <div className="li-sub">{p?.nombre} · {fechaDicha(a.fecha)} · {mod}</div>
               </div>
               <div className="li-right"><span className="badge badge-green">✓ Registrado</span></div>
             </div>
@@ -1192,7 +1192,7 @@ export function ExternoHistorial({ data, session, onLogout }) {
                 <div className="li-icon" style={{ fontSize: 22 }}><Ic e="🧑‍🌾" /></div>
                 <div className="li-body">
                   <div className="li-title">{a.tipo} {estadoBadge(a.estado)}</div>
-                  <div className="li-sub">{p?.nombre || "Parcela"} · {a.fecha}</div>
+                  <div className="li-sub">{p?.nombre || "Parcela"} · {fechaDicha(a.fecha)}</div>
                   {a.observaciones ? <div className="li-sub text-muted" style={{ fontStyle: "italic" }}>{a.observaciones}</div> : null}
                 </div>
                 <div className="li-right">
@@ -1358,7 +1358,7 @@ export function TrabCompras({ data, add, setInv, session, online, onLogout }) {
                 <div className="li-icon"><Ic e="🧾" /></div>
                 <div className="li-body">
                   <div className="li-title">{c.descripcion}</div>
-                  <div className="li-sub">{c.fecha} · {fmt(c.monto)}</div>
+                  <div className="li-sub">{fechaDicha(c.fecha)} · {fmt(c.monto)}</div>
                 </div>
                 <div className="li-right">
                   <span className={`badge badge-${c.estado === "aprobada" ? "green" : c.estado === "rechazada" ? "red" : "gold"}`}>

@@ -21,7 +21,7 @@
 //      una persona lo aceptó tal cual, lo corrigió o lo descartó.
 // ════════════════════════════════════════════════════════════════════════
 import { aNumero, aFecha, normalizar } from "./lectura.js";
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, periodoCorto, fmt } from "./calculos.js";
 import { T_DOC, bandejaDe, proponer } from "./importacion.js";
 import { vigentes } from "./eventos.js";
 import { listaDeLectura } from "./listaNomina.js";
@@ -114,13 +114,13 @@ export function revisarLectura(lectura, { cortada = false } = {}) {
     const importes = r.map(x => aNumero(x.importe)).filter(x => x != null);
     if (total > 0 && importes.length >= 2 && importes.length === r.length) {
       const suma = sumarDinero(importes), sub = aNumero(l.subtotal);
-      if (Math.abs(suma - total) > 0.05 && !(sub > 0 && Math.abs(suma - sub) <= 0.05)) motivos.push(`Los renglones suman ${suma} y el total leído es ${total}: hay que comparar contra el papel.`);
+      if (Math.abs(suma - total) > 0.05 && !(sub > 0 && Math.abs(suma - sub) <= 0.05)) motivos.push(`Los renglones suman ${fmt(suma)} y el total leído es ${fmt(total)}: hay que comparar contra el papel.`);
     }
   } else {
     if (r.length === 0) motivos.push("No trae ningún renglón.");
     const sinImporte = ["nomina", "gastos"].includes(l.clase) ? r.filter(x => !(aNumero(x.importe) > 0)).length : 0;
     if (sinImporte) motivos.push(`${sinImporte} renglón(es) sin importe legible: no se proponen.`);
-    if (total > 0 && r.length) { const suma = sumarDinero(r.map(x => aNumero(x.importe) || 0)); if (Math.abs(suma - total) > 0.05) motivos.push(`Los renglones suman ${suma} y el total del documento dice ${total}.`); }
+    if (total > 0 && r.length) { const suma = sumarDinero(r.map(x => aNumero(x.importe) || 0)); if (Math.abs(suma - total) > 0.05) motivos.push(`Los renglones suman ${fmt(suma)} y el total del documento dice ${fmt(total)}.`); }
   }
   return { confiable: motivos.length === 0, sirve: true, motivos: [...new Set(motivos)].slice(0, 12) };
 }
@@ -182,7 +182,7 @@ export function resultadoConIA(doc, respuesta, contexto = {}) {
     const motivos = [...(respuesta.cortada ? ["El documento es largo y la lectura se cortó: pueden faltar renglones."] : []), ...(respuesta.lectura.confianza === "alta" ? [] : [`La IA dijo que su confianza es ${respuesta.lectura.confianza || "baja"}.`]), ...(respuesta.lectura.no_se_leyo || []).map(x => `No se alcanzó a leer: ${t(x)}.`)];
     const ojo = lista.renglones.filter(r => r.mirar.length).length;
     const resultado = { estado: lista.renglones.length ? "propuesto" : "por_revisar", clase: "lista_nomina", lista, periodo: lista.periodo.ok ? { desde: lista.periodo.desde, hasta: lista.periodo.hasta } : null, propuestas: [], descartadas: [], excepciones: motivos, hojas: [], uuid: null, total: 0,
-      resumen: `Leído con IA · Lista de nómina${lista.periodo.ok ? ` del ${lista.periodo.desde} al ${lista.periodo.hasta}` : ""} · ${lista.renglones.length} personas${ojo ? ` · ${ojo} para revisar` : ""}` };
+      resumen: `Leído con IA · Lista de nómina${lista.periodo.ok ? ` ${periodoCorto(lista.periodo.desde, lista.periodo.hasta)}` : ""} · ${lista.renglones.length} personas${ojo ? ` · ${ojo} para revisar` : ""}` };
     return { resultado, ia: { ...base, modo: "documento", clase: "lista_nomina", confianza: respuesta.lectura.confianza || "", confiable: !motivos.length && !ojo, sirve: lista.renglones.length > 0, revision: motivos } };
   }
   const rev = revisarLectura(respuesta.lectura, { cortada: !!respuesta.cortada });

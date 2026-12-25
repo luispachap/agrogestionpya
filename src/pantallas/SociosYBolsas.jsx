@@ -3,7 +3,7 @@
 import { avisar } from "../avisar.js";
 import { useMemo, useState } from "react";
 import { destinoDe, esTraspaso, libroDelRancho, cuentaCorriente, proponerDestino, comprobantesPorTitular, TIPOS_BOLSA } from "../socios.js";
-import { fmt, sumarDinero, vivos } from "../calculos";
+import { fmt, sumarDinero, vivos, fechaDicha } from "../calculos";
 import { esConsumoDeAlmacen } from "../resultado.js";
 import { dineroDe } from "../piezas.jsx";
 
@@ -127,7 +127,7 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
                 <div className="flex-b">
                   <div style={{ flex: 1 }}>
                     <div className="font-bold text-sm">{m.concepto}</div>
-                    <div className="text-xs text-muted">{m.fecha} · {m.proveedor || m.cliente || "—"} · {nombreBolsa(m.bolsaId)}</div>
+                    <div className="text-xs text-muted">{fechaDicha(m.fecha)} · {m.proveedor || m.cliente || "—"} · {nombreBolsa(m.bolsaId)}</div>
                   </div>
                   <span className="li-val">{fmt(m.monto)}</span>
                 </div>

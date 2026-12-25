@@ -436,6 +436,11 @@ export const mesEnPalabras = (m) => { const x = /^(\d{4})-(\d{2})/.exec(String(m
 export const fechaCorta = (f) => (/^\d{4}-\d{2}-\d{2}$/.test(String(f || "")) ? `${Number(f.slice(8))} ${NOMBRE_DEL_MES[Number(f.slice(5, 7))].slice(0, 3)} ${f.slice(0, 4)}` : "");
 // Lo mismo, de algo guardado con su hora: "24 dic 2026", y con la hora de aquí: "24 dic 2026, 7:59 p.m.".
 export const diaCorto = (cuando) => fechaCorta(diaDe(cuando));
+// UNA FECHA, COMO SE DICE (24 dic). Unas pantallas decían «24 dic 2026» y otras la enseñaban como se guarda, «2026-12-24». Toda fecha que se pinta pasa por aquí
+// (o por `periodoCorto` si es un tramo, o `fechaCompleta` en un documento); lo que no es fecha se queda como viene.
+export const fechaDicha = (f) => diaCorto(f) || String(f ?? "");
+// «24 de diciembre de 2026», para un pagaré o una remisión.
+export const fechaCompleta = (f) => { const d = diaDe(f); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${Number(d.slice(8))} de ${NOMBRE_DEL_MES[Number(d.slice(5, 7))]} de ${d.slice(0, 4)}` : String(f ?? ""); };
 export const diaYHora = (cuando) => { const d = diaCorto(cuando); return !d || /^\d{4}-\d{2}-\d{2}$/.test(String(cuando)) ? d : `${d}, ${new Date(cuando).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}`; };
 export const periodoCorto = (desde, hasta) => {
   const a = fechaCorta(desde), b = fechaCorta(hasta || desde); if (!a || !b) return a || b;

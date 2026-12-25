@@ -45,7 +45,7 @@ test("un_ticket_leido_por_la_ia_entra_por_el_mismo_camino_como_un_gasto_por_conf
 
 test("la_aritmetica_la_hace_la_app_y_lo_dudoso_queda_por_revisar", () => {
   assert.equal(revisarLectura(TICKET).confiable, true);
-  assert.match(revisarLectura({ ...TICKET, total: "384.00" }).motivos.join(" "), /suman 348 y el total leído es 384/);
+  assert.match(revisarLectura({ ...TICKET, total: "384.00" }).motivos.join(" "), /suman \$348 y el total leído es \$384/);
   assert.equal(revisarLectura({ ...TICKET, subtotal: "348.00", total: "403.68" }).confiable, true, "si los renglones suman el subtotal, la diferencia es el IVA");
   assert.match(revisarLectura({ ...TICKET, total: "", no_se_leyo: ["total"] }).motivos.join(" "), /No se leyó el total/);
   assert.match(revisarLectura({ ...TICKET, fecha: "" }).motivos.join(" "), /fecha/);
@@ -127,6 +127,6 @@ test("una_lista_de_nomina_leida_con_ia_no_va_a_proponer_sino_a_su_tabla_para_rev
   assert.equal(r.resultado.estado, "propuesto");
   assert.equal(r.resultado.propuestas.length, 0, "no son gastos ni renglones del histórico");
   assert.deepEqual([r.resultado.lista.periodo.desde, r.resultado.lista.renglones.length], ["2026-11-16", 2]);
-  assert.match(r.resultado.resumen, /Lista de nómina del 2026-11-16 al 2026-11-21 · 2 personas · 1 para revisar/);
+  assert.match(r.resultado.resumen, /Lista de nómina del 16 al 21 nov 2026 · 2 personas · 1 para revisar/);
   assert.equal(r.ia.confiable, false);
 });

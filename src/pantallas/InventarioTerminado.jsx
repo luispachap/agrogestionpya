@@ -1,7 +1,7 @@
 // La pantalla «InventarioTerminado» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmtN, conExistenciaDeLote } from "../calculos";
@@ -140,7 +140,7 @@ function InventarioTerminado({ data, add, upd, session, onClose }) {
                     {(t.movimientos || []).slice().reverse().map(m => (
                       <div key={m.id} className="flex-b" style={{ fontSize: 12.5, padding: "4px 0", borderBottom: "1px solid var(--border)" }}>
                         <span style={{ flex: 1 }}>
-                          <Ic e={m.tipo === "entrada" ? "📥" : m.tipo === "salida" ? "📤" : "✏️"} /> {m.fecha}
+                          <Ic e={m.tipo === "entrada" ? "📥" : m.tipo === "salida" ? "📤" : "✏️"} /> {fechaDicha(m.fecha)}
                           {m.nota ? <span className="text-muted"> · {m.nota}</span> : null}
                         </span>
                         <span className="font-bold" style={{ whiteSpace: "nowrap", marginLeft: 8, color: m.tipo === "salida" ? "var(--red)" : "var(--accent)" }}>

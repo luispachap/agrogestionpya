@@ -9,7 +9,7 @@
 // con su porqué y sus tickets quedan libres). **Aquí no se timbra, no se calculan impuestos y no se mueve dinero**:
 // los importes son los del ticket. Ningún módulo de dinero lee esto (hay prueba).
 import { nuevoEvento, vigentes, estaVigente } from "./eventos.js";
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, fechaDicha } from "./calculos.js";
 import { T_FISCALES, T_FACTURA_PEDIDA, T_FACTURA_HECHA, ventasDe, clientesDeBodega, CLIENTE_GENERAL } from "./bodega.js";
 
 const limpio = (s) => String(s || "").trim().replace(/\s+/g, " ");
@@ -123,6 +123,6 @@ export function facturadoPorEmisor(eventos = [], anio) {
 export function textoDeSolicitud(p, { dinero = (n) => `$${Number(n).toFixed(2)}` } = {}) {
   const f = p.fiscales || {};
   const arriba = [`FACTURA PARA ${f.razon}`, `RFC ${f.rfc} · CP ${f.cp} · Régimen ${f.regimen}${REGIMENES[f.regimen] ? ` (${REGIMENES[f.regimen]})` : ""} · Uso ${f.uso}${USOS[f.uso] ? ` (${USOS[f.uso]})` : ""}`, f.correo ? `Mandar a: ${f.correo}` : ""].filter(Boolean);
-  const abajo = [...(p.conceptos || []).map(c => `${c.nombre}: ${c.kilos} kg a ${dinero(c.precio)} = ${dinero(c.importe)}`), `Total: ${dinero(p.total)}`, `Tickets: ${(p.tickets || []).map(t => `${t.folio} (${t.fecha})`).join(", ")}`, p.nota ? `Nota: ${p.nota}` : ""].filter(Boolean);
+  const abajo = [...(p.conceptos || []).map(c => `${c.nombre}: ${c.kilos} kg a ${dinero(c.precio)} = ${dinero(c.importe)}`), `Total: ${dinero(p.total)}`, `Tickets: ${(p.tickets || []).map(t => `${t.folio} (${fechaDicha(t.fecha)})`).join(", ")}`, p.nota ? `Nota: ${p.nota}` : ""].filter(Boolean);
   return [...arriba, "", ...abajo].join("\n");
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { merma as registrarMerma, contar as registrarConteo, estadoDelAlmacen, resumenDeAjustes, CAUSAS_AJUSTE, NAVE as ALMACEN_PRINCIPAL } from "../movimientos.js";
 import { compararConteo, loQueFaltaContar, CAUSAS_MERMA } from "../almacen.js";
-import { fmt, fmtN } from "../calculos";
+import { fmt, fmtN, fechaDicha } from "../calculos";
 import { today, quienDe } from "../piezas.jsx";
 
 // «Dile a la app» ya no es una pantalla aparte: es la conversación con AgroGestión dentro de Mensajes
@@ -132,7 +132,7 @@ function AlmacenVales({ data, add, session, onClose }) {
           </div>
           {resumen.lista.slice().reverse().slice(0, 30).map(a => (
             <div key={a.ev} className="card"><div className="flex-b"><b>{a.articulo}</b><b style={{ color: a.diferencia < 0 ? "var(--red)" : undefined }}>{a.diferencia > 0 ? "+" : ""}{fmtN(a.diferencia)} {a.unidad}</b></div>
-              <div className="text-xs text-muted">{a.fecha} · {a.lugar === ALMACEN_PRINCIPAL ? "Almacén principal" : a.lugar} · {a.clase === "conteo" ? `conteo: había ${fmtN(a.calculado)}, se contaron ${fmtN(a.contado)}` : "merma"} · {CAUSAS_AJUSTE[a.causa] || a.causa} · {a.quien}{a.nota ? ` · "${a.nota}"` : ""}</div></div>
+              <div className="text-xs text-muted">{fechaDicha(a.fecha)} · {a.lugar === ALMACEN_PRINCIPAL ? "Almacén principal" : a.lugar} · {a.clase === "conteo" ? `conteo: había ${fmtN(a.calculado)}, se contaron ${fmtN(a.contado)}` : "merma"} · {CAUSAS_AJUSTE[a.causa] || a.causa} · {a.quien}{a.nota ? ` · "${a.nota}"` : ""}</div></div>
           ))}
         </>}
       </div>

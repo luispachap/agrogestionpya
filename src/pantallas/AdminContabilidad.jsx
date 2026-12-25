@@ -1,7 +1,7 @@
 // La pantalla «AdminContabilidad» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, pedirTexto } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha } from "../calculos.js";
 import { cultivoDeLaCosecha } from "../ciclos.js";
 import { quizaRepetidos, marcarDistintos } from "../repetidos.js";
 import { useState, useRef, useEffect, useMemo } from "react";
@@ -181,7 +181,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
               <button className="btn btn-outline btn-sm" style={{ flex: "0 0 auto" }} aria-label={egForm.ticket ? "Cambiar el comprobante" : "Adjuntar el comprobante"} onClick={() => egFileRef.current?.click()}><Ic e="📷" /> {egForm.ticket ? "Cambiar comprobante" : "Comprobante"}</button></div>
             <div className="form-group"><label className="form-label">Concepto</label><input className="inp" placeholder="Ej: Pago de electricidad" value={egForm.concepto} onChange={e => setEgForm(f => ({ ...f, concepto: e.target.value }))} /></div>
             <div className="inp-row"><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Monto ($)</label><input type="number" className="inp" value={egForm.monto || ""} onChange={e => setEgForm(f => ({ ...f, monto: e.target.value }))} /></div><div className="form-group" style={{ flex: 1, minWidth: 0 }}><label className="form-label">Fecha</label><input type="date" className="inp" value={egForm.fecha} onChange={e => setEgForm(f => ({ ...f, fecha: e.target.value }))} /></div></div>
-            {(() => { const d = posibleDuplicado({ fecha: egForm.fecha, monto: egForm.monto }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [], cajachica: data.cajachica || [] }); return d.length ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay algo capturado por ese mismo importe en esos días ({d.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es lo mismo, no lo captures otra vez: se contaría dos veces.</div> : null; })()}
+            {(() => { const d = posibleDuplicado({ fecha: egForm.fecha, monto: egForm.monto }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [], cajachica: data.cajachica || [] }); return d.length ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo: ya hay algo capturado por ese mismo importe en esos días ({d.slice(0, 3).map(x => `${x.donde} del ${fechaDicha(x.fecha)}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es lo mismo, no lo captures otra vez: se contaría dos veces.</div> : null; })()}
             <div className="form-group"><label className="form-label">Categoría</label>
               <select className="inp" value={egForm.categoria} onChange={e => setEgForm(f => ({ ...f, categoria: e.target.value }))}>
                 {CATEGORIAS_DE_EGRESO.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -265,7 +265,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
               <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Insumos por clasificar</span><b>{fmt(resultado.porClasificar.monto)}</b></div>
               <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>Estos gastos dicen «insumos» y nadie ha dicho qué pasó con ellos. No se supone que entraron al almacén: mientras tanto no cuentan como gasto ni como inventario (en el flujo sí, si el dinero ya salió). Di qué fue cada uno.</div>
               {insumosPorClasificar(data.egresos).slice(0, 30).map(e => <div key={e.id} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
-                <div className="text-sm">{e.concepto || "Gasto de insumos"} · <b>{fmt(e.monto)}</b><div className="text-xs text-muted">{e.fecha}{e.proveedor ? ` · ${e.proveedor}` : ""}{e.registradoPor?.nombre ? ` · lo capturó ${e.registradoPor.nombre}` : ""}</div></div>
+                <div className="text-sm">{e.concepto || "Gasto de insumos"} · <b>{fmt(e.monto)}</b><div className="text-xs text-muted">{fechaDicha(e.fecha)}{e.proveedor ? ` · ${e.proveedor}` : ""}{e.registradoPor?.nombre ? ` · lo capturó ${e.registradoPor.nombre}` : ""}</div></div>
                 <select className="inp" aria-label={`Qué fue ${e.concepto || "este gasto"}`} value="" onChange={ev => { const v = ev.target.value; if (!v) return; const clasificadoPor = { id: session.id, nombre: session.nombre || "", fecha: today() };
                   if (v.startsWith("m:")) { const g = gastoDeMaquina(e, (data.maquinaria || []).find(m => m.id === v.slice(2))); avisar(g.dice); if (g.ok) upd("egresos", { ...g.egreso, clasificadoPor }); return; }
                   upd("egresos", { ...e, destinoInsumo: v, clasificadoPor }); }}>
@@ -285,7 +285,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
               <div className="card-title">Capturas que parecen repetidas ({rep.length})</div>
               <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Coinciden en fecha, importe o cantidad y concepto. Puede ser el mismo hecho capturado en dos teléfonos, o dos hechos iguales: la app no lo sabe y no quita nada sola. Si sobra uno, se cancela en su pantalla; si son dos de verdad, dilo y el aviso se va.</div>
               {rep.map(g => <div key={g.llave} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
-                <div className="flex-b" style={{ gap: 8 }}><span className="text-sm"><b>{g.nombre}</b> · {g.dice} · {g.fecha}{g.importe > 0 ? ` · ${fmt(g.importe)}` : ""}</span><span className="text-sm" style={{ flex: "0 0 auto" }}>{g.registros.length} veces</span></div>
+                <div className="flex-b" style={{ gap: 8 }}><span className="text-sm"><b>{g.nombre}</b> · {g.dice} · {fechaDicha(g.fecha)}{g.importe > 0 ? ` · ${fmt(g.importe)}` : ""}</span><span className="text-sm" style={{ flex: "0 0 auto" }}>{g.registros.length} veces</span></div>
                 <div className="text-xs text-muted">Capturó: {g.registros.map(r => r.quien || "sin nombre").join(" · ")}. Se revisa en {g.donde}.</div>
                 {(session.role === "admin" || session.role === "finanzas") && <button className="btn btn-outline btn-sm" style={{ marginTop: 4 }} aria-label={`Son distintos: ${g.dice}`} onClick={() => marcarDistintos(g, data[g.coleccion] || [], { id: session.id, nombre: session.nombre || "" }, today()).forEach(r => upd(g.coleccion, r))}>Son distintos</button>}
               </div>)}
@@ -294,7 +294,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
               <div className="card-title">Importes que se volvieron a calcular ({data.calculosQueNoCuadran.length})</div>
               <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Lo que la pantalla guardó no coincide con lo que se capturó (tarifa, personas, unidades, horas, el costo de cada insumo). Las cuentas usan lo capturado; lo que guardó la pantalla se conserva y se enseña aquí. Casi siempre es un error de la app que ya se corrigió.</div>
               {data.calculosQueNoCuadran.slice(0, 30).map(r => <div key={r.id} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
-                <div className="text-sm"><b>{r.tipo || "Actividad"}</b> · {r.fecha}{r.parcelaId ? ` · ${(data.parcelas || []).find(x => x.id === r.parcelaId)?.nombre || "parcela"}` : ""}</div>
+                <div className="text-sm"><b>{r.tipo || "Actividad"}</b> · {fechaDicha(r.fecha)}{r.parcelaId ? ` · ${(data.parcelas || []).find(x => x.id === r.parcelaId)?.nombre || "parcela"}` : ""}</div>
                 {r.difiere.map(d => <div key={d.campo} className="text-xs text-muted">{({ costoMO: "Mano de obra", costoMaq: "Máquina", costoInsumos: "Insumos", costoTotal: "Total" })[d.campo]}: la pantalla guardó {fmt(d.guardado)}; con lo capturado da <b>{fmt(d.calculado)}</b> ({d.con})</div>)}
               </div>)}
             </div>}
@@ -309,7 +309,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
             {(() => { const d = ingresosQuizaDobles({ ingresos: data.ingresos || [], salidas: salidasDe(data.eventos || []), bodega: data.conLaBodega }); return d.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }} aria-label="Ingresos que quizá se cuentan dos veces">
               <div className="card-title">Quizá se cuentan dos veces ({d.length})</div>
               <div className="text-xs text-muted" style={{ marginBottom: 6 }}>El importe y la fecha coinciden con algo que ya cuenta. Si es el mismo dinero, cancela el de aquí; si son dos ventas de verdad, déjalo.</div>
-              {d.map(x => <div key={x.ingreso.id} className="text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "4px 0" }}>{x.ingreso.concepto} · {fmt(x.ingreso.monto)} · {x.ingreso.fecha}<div className="text-xs text-muted">coincide con {x.con.map(c => c.dice).join(" y con ")}</div></div>)}
+              {d.map(x => <div key={x.ingreso.id} className="text-sm" style={{ borderTop: "1px solid var(--border-soft)", padding: "4px 0" }}>{x.ingreso.concepto} · {fmt(x.ingreso.monto)} · {fechaDicha(x.ingreso.fecha)}<div className="text-xs text-muted">coincide con {x.con.map(c => c.dice).join(" y con ")}</div></div>)}
             </div>; })()}
             {(data.ingresos || []).filter(enElPeriodo).length === 0 && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "32px 0" }}>Sin ingresos capturados a mano{periodo.desde ? " en ese periodo" : ""}. Usa "+ Movimiento".</div>}
             {[...(data.ingresos || [])].filter(enElPeriodo).sort((a, b) => b.fecha.localeCompare(a.fecha)).map(g => {
@@ -319,7 +319,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                   <div className="li-icon" style={{ background: "rgba(132,192,1,.12)" }}><Ic e="📈" /></div>
                   <div className="li-body">
                     <div className="li-title" style={estiloCancelado(g)}>{g.concepto}</div>
-                    <div className="li-sub" style={estiloCancelado(g)}>{g.fecha} · {g.cliente || "—"}{p ? ` · ${p.nombre}` : ""}</div>
+                    <div className="li-sub" style={estiloCancelado(g)}>{fechaDicha(g.fecha)} · {g.cliente || "—"}{p ? ` · ${p.nombre}` : ""}</div>
                     {cicloDeVenta.get(g.id) ? <div className="li-sub" style={estiloCancelado(g)}>Ciclo: {cicloDeVenta.get(g.id)}</div> : null}
                     {g.cantidad > 0 && <div className="li-sub" style={estiloCancelado(g)}>{fmtN(g.cantidad)} {g.unidad}</div>}
                     {(data.ivaRegresado || []).some(x => x.id === g.id) && <div className="li-sub">Es IVA que regresó: ese dinero entró y no es ingreso, porque no fue costo.</div>}
@@ -346,7 +346,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                   <div className="flex-b">
                     <div style={{ flex: 1 }}>
                       <div className="font-bold text-sm" style={estiloCancelado(e)}>{e.concepto}</div>
-                      <div className="text-xs text-muted" style={{ marginTop: 2, ...estiloCancelado(e) }}>{e.fecha} · {e.proveedor || "—"} · {p ? p.nombre : (data.maquinaria || []).find(m => m.id === e.vehiculoId)?.nombre || e.cultivo || "General"}</div>
+                      <div className="text-xs text-muted" style={{ marginTop: 2, ...estiloCancelado(e) }}>{fechaDicha(e.fecha)} · {e.proveedor || "—"} · {p ? p.nombre : (data.maquinaria || []).find(m => m.id === e.vehiculoId)?.nombre || e.cultivo || "General"}</div>
                       {e.notas?.length > 0 && <div className="text-xs text-muted" style={estiloCancelado(e)}>La factura {dichoDeSusNotas(e.notas, e.totalFactura)}</div>}
                       <SelloCancelado registro={e} seccion="egresos" reactivar={reactivar} />
                     </div>
@@ -374,7 +374,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                   <div className="flex-b mb-2">
                     <div style={{ flex: 1 }}>
                       <div className="font-bold text-sm">{c.descripcion}</div>
-                      <div className="text-xs text-muted" style={{ marginTop: 2 }}>{c.fecha} · {trab} · {c.proveedor || "—"}</div>
+                      <div className="text-xs text-muted" style={{ marginTop: 2 }}>{fechaDicha(c.fecha)} · {trab} · {c.proveedor || "—"}</div>
                     </div>
                     <div className="li-val text-red">{fmt(c.monto)}</div>
                   </div>
@@ -385,7 +385,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                   )}
                   {c.ticket && <Foto src={c.ticket} alt="ticket" style={{ width: "100%", borderRadius: 10, marginBottom: 8, maxHeight: 200, objectFit: "cover" }} />}
                   {c.estado === "aprobada" && esParaAlmacen(c) && (() => { const e = estadoDeCompra(c, data.almacen?.recibidas || []); return <div className="text-xs" style={{ marginBottom: 8, color: e.estado === "completa" ? "var(--safe)" : "var(--gold)" }}>{e.estado === "por_recibir" ? "Falta confirmar que la mercancía llegó al almacén." : e.estado === "por_valuar" ? `Recibida. Pendiente de valoración: falta el precio de ${e.sinValuar} artículo(s).` : `Recibida y valuada: ${fmt(e.inventario)} al inventario${e.gasto ? ` y ${fmt(e.gasto)} de gasto (lo que no era mercancía)` : ""}.`}</div>; })()}
-                  {c.estado === "pendiente" && (() => { const d = posibleDuplicado({ id: c.id, fecha: c.fecha, monto: c.monto }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [], cajachica: data.cajachica || [] }); return d.length ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo antes de aprobar: ya hay algo por ese mismo importe en esos días ({d.slice(0, 3).map(x => `${x.donde} del ${x.fecha}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es la misma compra, recházala: se contaría dos veces.</div> : null; })()}
+                  {c.estado === "pendiente" && (() => { const d = posibleDuplicado({ id: c.id, fecha: c.fecha, monto: c.monto }, { compras: data.compras || [], egresos: data.egresos || [], entradas_inv: data.entradas_inv || [], cajachica: data.cajachica || [] }); return d.length ? <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 8 }}>Ojo antes de aprobar: ya hay algo por ese mismo importe en esos días ({d.slice(0, 3).map(x => `${x.donde} del ${fechaDicha(x.fecha)}${x.que ? `: ${x.que}` : ""}`).join("; ")}). Si es la misma compra, recházala: se contaría dos veces.</div> : null; })()}
                   {c.estado === "pendiente" ? (
                     <div className="gap-row">
                       <button className="btn btn-accent btn-sm" style={{ flex: 1 }} onClick={() => {

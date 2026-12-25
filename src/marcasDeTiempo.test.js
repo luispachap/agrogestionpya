@@ -10,6 +10,7 @@ import { antecedentes, deDondeSalio } from "./mensajeria.js";
 import { proponerAplicacion } from "./lectura.js";
 import { proponer } from "./importacion.js";
 import { revisarRespaldo, sobreDeRespaldo } from "./espacio.js";
+import { leerRespaldo } from "./respaldoPos.js";
 
 process.env.TZ = "America/Mexico_City";
 const NOCHE = "2026-12-25T01:59:00.000Z";      // las 7:59 de la noche del 24, en el rancho
@@ -32,9 +33,16 @@ test("el_papel_que_ya_se_aplico_y_el_archivo_repetido_dicen_el_dia_en_que_paso",
   assert.equal(revisarRespaldo(sobreDeRespaldo({ trabajadores: [] }, "de-prueba", NOCHE), "de-prueba").dice, "Respaldo de este espacio, del 24 dic 2026.");
 });
 
+test("una_venta_de_la_noche_del_programa_anterior_de_la_bodega_es_de_ese_dia", () => {
+  const venta = (id, folio, createdAt) => ({ id, folio, createdAt, customer: { name: "Cliente Inventado" }, items: [], total: 100, paymentMethod: "Credito", collectionStatus: "Credito" });
+  const r = leerRespaldo({ app: "x", exportedAt: "2026-12-27T01:00:00.000Z", data: { products: [], customers: [{ id: "c", name: "Cliente Inventado" }], suppliers: [], sales: [venta("v1", 1, "2026-12-25T01:59:00.000Z"), venta("v2", 2, "2026-12-25T18:00:00.000Z"), venta("v0", 3, "2026-12-01T02:00:00.000Z")], expenses: [{ createdAt: "2026-12-01T02:30:00.000Z", amount: 40 }] } });
+  assert.equal(r.hasta, "2026-12-26", "el respaldo sacado a las 7 de la noche del 26 llega hasta el 26"); assert.deepEqual(r.dias.map(x => [x.fecha, x.tickets]), [["2026-11-30", 1], ["2026-12-24", 1], ["2026-12-25", 1]]); assert.deepEqual(r.notas.map(n => n.fecha).sort(), ["2026-11-30", "2026-12-24", "2026-12-25"]);
+  assert.deepEqual(r.historico.map(x => [x.mes, x.tickets, x.gastos]), [["2026-11", 1, 40], ["2026-12", 2, 0]], "la noche del 30 de noviembre es de noviembre");
+});
+
 // Que no vuelva: a una marca de tiempo no se le corta el día (ni el mes, ni la hora). En el clima, `cuando` es la hora de aquí que manda el pronóstico.
 test("a_ninguna_marca_de_tiempo_se_le_corta_el_dia", () => {
-  const raiz = fileURLToPath(new URL(".", import.meta.url)), mal = [], CORTA = /\b(cuando|canceladoEn|_actualizado|capturadoEn|recibido|registradoEn|reactivadoEn)\b[^;,?]{0,40}\.slice\(0, ?(7|10|16)\)|new Date\(\)\.toISOString\(\)\.slice\(0, ?(7|10)\)/;
+  const raiz = fileURLToPath(new URL(".", import.meta.url)), mal = [], CORTA = /\b(cuando|createdAt|exportedAt|canceladoEn|_actualizado|capturadoEn|recibido|registradoEn|reactivadoEn)\b[^;,?]{0,40}\.slice\(0, ?(7|10|16)\)|new Date\(\)\.toISOString\(\)\.slice\(0, ?(7|10)\)/;
   const ve = (dir) => { for (const x of readdirSync(dir, { withFileTypes: true })) { const p = `${dir}${x.name}`; if (x.isDirectory()) ve(`${p}/`); else if (/\.jsx?$/.test(x.name) && !/\.test\.js$/.test(x.name) && x.name !== "clima.js") readFileSync(p, "utf8").split("\n").forEach((l, i) => { if (!/^\s*\/\//.test(l) && CORTA.test(l)) mal.push(`${p.slice(raiz.length)}:${i + 1}`); }); } };
   ve(raiz); assert.deepEqual(mal, []);
 });

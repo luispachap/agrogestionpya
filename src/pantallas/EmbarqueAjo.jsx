@@ -1,7 +1,7 @@
 // La pantalla «EmbarqueAjo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, fechaCompleta } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmtN, numeroALetras, conExistenciaDeLote } from "../calculos";
@@ -348,7 +348,7 @@ function FormatoSalida({ emb, emisor }) {
         </div>
       </div>
       <div style={{ fontSize: 11.5, lineHeight: 1.5, marginBottom: 8 }}>
-        <div><b>Fecha y lugar de expedición:</b> {emb.fecha}, {dom2}</div>
+        <div><b>Fecha y lugar de expedición:</b> {fechaCompleta(emb.fecha)}, {dom2}</div>
         <div><b>Cliente:</b> {emb.cliente || "—"}</div>
         <div><b>Destino:</b> {emb.destino || "—"}</div>
         {emb.descVehiculo && <div><b>Datos del vehículo:</b> {emb.descVehiculo}</div>}

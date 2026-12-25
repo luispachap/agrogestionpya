@@ -20,7 +20,7 @@
 //  Sus pruebas están en src/lectura.test.js.
 // ============================================================
 
-import { aCentavos, aPesos, estaCancelado, diaCorto } from "./calculos.js";
+import { aCentavos, aPesos, estaCancelado, diaCorto, fechaDicha } from "./calculos.js";
 
 /* ════════════ TEXTO ════════════ */
 
@@ -776,13 +776,13 @@ export function ventanasDeSeguridad({ aplicaciones, inventario, hoy }) {
     const entrada = f.entrarDesde === null
       ? { estado: "no se sabe", dice: `De "${f.producto}" no se capturó el tiempo de reentrada. NO quiere decir que ya se pueda entrar: quiere decir que no se sabe. Búscalo en la etiqueta.` }
       : (dia && dia < f.entrarDesde)
-        ? { estado: "no entrar", dice: `No entrar a la parcela hasta el ${f.entrarDesde} (por "${f.producto}", aplicado el ${f.fecha}).` }
-        : { estado: "libre", dice: `Se puede entrar desde el ${f.entrarDesde}.` };
+        ? { estado: "no entrar", dice: `No entrar a la parcela hasta el ${fechaDicha(f.entrarDesde)} (por "${f.producto}", aplicado el ${fechaDicha(f.fecha)}).` }
+        : { estado: "libre", dice: `Se puede entrar desde el ${fechaDicha(f.entrarDesde)}.` };
     const corte = f.cortarDesde === null
       ? { estado: "no se sabe", dice: `De "${f.producto}" no se capturó la carencia al corte. No se puede decir que ya se pueda cortar.` }
       : (dia && dia < f.cortarDesde)
-        ? { estado: "no cortar", dice: `No cortar hasta el ${f.cortarDesde} (por "${f.producto}", aplicado el ${f.fecha}).` }
-        : { estado: "libre", dice: `Se puede cortar desde el ${f.cortarDesde}.` };
+        ? { estado: "no cortar", dice: `No cortar hasta el ${fechaDicha(f.cortarDesde)} (por "${f.producto}", aplicado el ${fechaDicha(f.fecha)}).` }
+        : { estado: "libre", dice: `Se puede cortar desde el ${fechaDicha(f.cortarDesde)}.` };
     return { ...f, entrada, corte };
   };
 
@@ -816,7 +816,7 @@ export function seguridadDeParcela({ parcelaId, aplicaciones, inventario, hoy, r
   const azules = v.filas.filter(f => f.entrada.estado === "no se sabe" && f.fecha >= desde && f.fecha <= hoy);
   const unicos = (l) => [...new Set(l)];
   return {
-    noEntrar: rojas.length ? { hasta, productos: unicos(rojas.map(f => f.producto)), dice: `No entrar hasta el ${hasta}: se aplicó ${unicos(rojas.map(f => f.producto)).join(", ")}.` } : null,
+    noEntrar: rojas.length ? { hasta, productos: unicos(rojas.map(f => f.producto)), dice: `No entrar hasta el ${fechaDicha(hasta)}: se aplicó ${unicos(rojas.map(f => f.producto)).join(", ")}.` } : null,
     noSeSabe: azules.length ? { productos: unicos(azules.map(f => f.producto)), fecha: azules.map(f => f.fecha).sort().pop(), dice: `Aquí se aplicó ${unicos(azules.map(f => f.producto)).join(", ")} y no se sabe cuánto hay que esperar para entrar. Pregunta antes de entrar.` } : null,
   };
 }

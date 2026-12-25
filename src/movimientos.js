@@ -33,7 +33,7 @@
 //    de una persona, y queda escrita aparte.
 // ════════════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, reglasDe } from "./eventos.js";
-import { multiplicarDinero, sumarDinero } from "./calculos.js";
+import { multiplicarDinero, sumarDinero, fechaDicha } from "./calculos.js";
 
 export const NAVE = "Nave";
 export const T = { entrada: "alm_entrada", retiro: "alm_retiro", consumo: "alm_consumo", devolucion: "alm_devolucion", traspaso: "alm_traspaso", transferencia: "alm_transferencia",
@@ -448,7 +448,7 @@ export function ajustesDeValuacion(estado, { desde, hasta } = {}) {
     const tardias = estado.compras.filter(k => k.articuloId === c.articuloId && k.t <= c.t && k.capturado > c.capturado);
     lista.push({ ev: c.ev, articuloId: c.articuloId, articulo: c.articulo, unidad: c.unidad, cantidad: c.cantidad, fecha: c.fecha, destino: c.destino, enActividad: c.enActividad, actividadId: c.actividadId,
       original, recalculado, diferencia: Math.round((recalculado - (original || 0)) * 100) / 100, compras: tardias.map(k => k.ev),
-      porque: original == null ? "Cuando se capturó, el artículo no tenía costo. Ahora ya se sabe cuánto costaba." : tardias.length ? `Después se capturó una compra del ${tardias[tardias.length - 1].fecha}, anterior a este consumo, que cambia lo que costaba ese día.` : "Se capturó con un costo distinto al que tenía el artículo ese día (se registró después, o se corrigió el costo)." });
+      porque: original == null ? "Cuando se capturó, el artículo no tenía costo. Ahora ya se sabe cuánto costaba." : tardias.length ? `Después se capturó una compra del ${fechaDicha(tardias[tardias.length - 1].fecha)}, anterior a este consumo, que cambia lo que costaba ese día.` : "Se capturó con un costo distinto al que tenía el artículo ese día (se registró después, o se corrigió el costo)." });
   }
   return { lista, total: sumarDinero(lista.map(a => a.diferencia)) };
 }

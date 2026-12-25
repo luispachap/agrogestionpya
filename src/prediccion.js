@@ -88,7 +88,7 @@
 // ============================================================
 
 import {
-  fechaLocal, sumarDias, diasEntre, sumarDinero, fmt, fmtN, vivos,
+  fechaLocal, sumarDias, diasEntre, sumarDinero, fmt, fmtN, vivos, fechaDicha, periodoCorto,
 } from "./calculos.js";
 import { costoDeSalida } from "./almacen.js";
 import { normalizar } from "./lectura.js";
@@ -259,14 +259,14 @@ export function ritmoDeConsumo({
     const d = diasEntre(ultima, dia);
     return {
       ...base, hasta: ultima, cuantas: 0,
-      porque: `No ha salido nada de bodega en los últimos ${ventana} días. La última salida fue el ${ultima}, hace ${d} día(s). Con lo de antes no se puede decir a qué ritmo se está gastando HOY.${notaAvisos}`,
+      porque: `No ha salido nada de bodega en los últimos ${ventana} días. La última salida fue el ${fechaDicha(ultima)}, hace ${d} día(s). Con lo de antes no se puede decir a qué ritmo se está gastando HOY.${notaAvisos}`,
     };
   }
 
   if (dentro.length === 1) {
     return {
       ...base, cuantas: 1, desde: dentro[0].fecha, hasta: dentro[0].fecha,
-      porque: `Sólo hay una salida en los últimos ${ventana} días (${dentro[0].fecha}, ${cant(dentro[0].cantidad)}). Con una sola salida no hay ritmo; con la siguiente ya se sabe.${notaAvisos}`,
+      porque: `Sólo hay una salida en los últimos ${ventana} días (${fechaDicha(dentro[0].fecha)}, ${cant(dentro[0].cantidad)}). Con una sola salida no hay ritmo; con la siguiente ya se sabe.${notaAvisos}`,
     };
   }
 
@@ -301,7 +301,7 @@ export function ritmoDeConsumo({
     menor, mayor, tramoCorto,
     renglones: cuenta, descartadas, hayCapturasIncompletas,
     porque:
-      `Salieron ${cant(total)} en ${dias} día(s) (${dentro.length} salidas, de ${desde} a ${hasta}): ${cant(porDia)} al día.` +
+      `Salieron ${cant(total)} en ${dias} día(s) (${dentro.length} salidas, ${periodoCorto(desde, hasta)}): ${cant(porDia)} al día.` +
       (irregular
         ? ` Ojo: las salidas no son parejas —van de ${cant(menor)} a ${cant(mayor)}—, así que esto es un promedio de cosas distintas y la fecha que salga de aquí puede moverse.`
         : "") +
@@ -401,7 +401,7 @@ export function cuandoSeAcaba({ insumo, ritmo, hoy }) {
   return {
     sabe: true, dias, fecha: sumarDias(dia, dias), existencia: hay, porDia,
     yaSeAcabo: false,
-    porque: `Hay ${cant(hay)}${unidad} y se van ${cant(porDia)} al día: alcanza para ${dias} día(s) más, o sea hasta el ${sumarDias(dia, dias)}.`,
+    porque: `Hay ${cant(hay)}${unidad} y se van ${cant(porDia)} al día: alcanza para ${dias} día(s) más, o sea hasta el ${fechaDicha(sumarDias(dia, dias))}.`,
   };
 }
 
@@ -487,10 +487,10 @@ export function aTiempoDePedir({ insumo, ritmo, hoy, diasDeEntrega }) {
     fechaDePedir, diasParaPedir, yaEsTarde,
     diasDeEntrega: entrega, entregaSupuesta,
     dice: (yaEsTarde
-      ? `YA se pasó la fecha de pedir ${nombre}: había que pedirlo el ${fechaDePedir} y hoy es ${dia}, ${-diasParaPedir} día(s) después. Se acaba el ${acaba.fecha} y el proveedor tarda ${entrega} día(s), así que si se pide hoy va a haber ${-diasParaPedir} día(s) sin producto.`
+      ? `YA se pasó la fecha de pedir ${nombre}: había que pedirlo el ${fechaDicha(fechaDePedir)} y hoy es ${fechaDicha(dia)}, ${-diasParaPedir} día(s) después. Se acaba el ${fechaDicha(acaba.fecha)} y el proveedor tarda ${entrega} día(s), así que si se pide hoy va a haber ${-diasParaPedir} día(s) sin producto.`
       : diasParaPedir === 0
-        ? `Hoy es el día de pedir ${nombre}: se acaba el ${acaba.fecha} y el proveedor tarda ${entrega} día(s).`
-        : `Hay que pedir ${nombre} antes del ${fechaDePedir} (faltan ${diasParaPedir} día(s)). Se acaba el ${acaba.fecha} y el proveedor tarda ${entrega} día(s).`)
+        ? `Hoy es el día de pedir ${nombre}: se acaba el ${fechaDicha(acaba.fecha)} y el proveedor tarda ${entrega} día(s).`
+        : `Hay que pedir ${nombre} antes del ${fechaDicha(fechaDePedir)} (faltan ${diasParaPedir} día(s)). Se acaba el ${fechaDicha(acaba.fecha)} y el proveedor tarda ${entrega} día(s).`)
       + (notaEntrega ? ` ${notaEntrega}` : ""),
   };
 }
@@ -796,7 +796,7 @@ export function pararaLaOperacion({
           (costo?.sabe ? `, unos ${fmt(costo.costoTotal)}.` : ". No hay costo registrado, así que no se sabe cuánto costaría reponerlos.") +
           (diasPlan > 1 ? ` El trabajo es de ${diasPlan} día(s) y con esto alcanza para ${diasQueAguanta}: se pararía el día ${Math.min(diasPlan, diasQueAguanta + 1)}.` : "") +
           (gastoAntes !== null ? ` (Se descontaron ${cant(gastoAntes)} de lo que se gasta a diario en los ${hastaQueEmpieza} día(s) que faltan para empezar.)` : "") +
-          (noSePudoProyectar ? ` Y ése es el faltante de HOY: de este insumo no hay ritmo capturado, así que no se pudo descontar lo que se gaste entre hoy y el ${fechaPlan}; ese día puede faltar más.` : "") +
+          (noSePudoProyectar ? ` Y ése es el faltante de HOY: de este insumo no hay ritmo capturado, así que no se pudo descontar lo que se gaste entre hoy y el ${fechaDicha(fechaPlan)}; ese día puede faltar más.` : "") +
           letraChica + notaJuntos,
     };
   });

@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 // por eso una pantalla puede salir a su propio archivo y traer de aquí lo que necesita.
 import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./avisar.js";
 import { comoSeInstala, hayAvisoDeInstalar, alCambiarInstalacion, pedirInstalacion, estaInstalada, estadoEnLaBarra, PERFIL_EN_LA_BARRA } from "./instalar.js";
-import { unico, idDeCosecha, revisarCultivo } from "./calculos.js";
+import { unico, idDeCosecha, revisarCultivo, fechaDicha } from "./calculos.js";
 import { nombreSiembra, anioSiembra } from "./siembras.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "./eventos.js";
@@ -612,7 +612,7 @@ export function IgualQueLaUltima({ ultima, onUsar }) {
   return (
     <button type="button" className="igual-ultima" onClick={onUsar}>
       <span className="iu-t">Igual que la última vez</span>
-      <span className="iu-s">{ultima.tipo} en {ultima.parcela}{ultima.fecha ? ` · ${ultima.fecha.slice(8, 10)}/${ultima.fecha.slice(5, 7)}` : ""}</span>
+      <span className="iu-s">{ultima.tipo} en {ultima.parcela}{ultima.fecha ? ` · ${fechaDicha(ultima.fecha)}` : ""}</span>
     </button>
   );
 }
@@ -634,7 +634,7 @@ export function AvisoReentrada({ data, parcelaId, nombre = "" }) {
   const s = seguridadDeParcela({ parcelaId, aplicaciones: data.aplicaciones, inventario: data.inventario, hoy: today() });
   if (!s.noEntrar && !s.noSeSabe) return null;
   return (<>
-    {s.noEntrar && <div className="reentrada reentrada-roja"><Ic e="⚠️" /> {nombre ? `${nombre}: ` : ""}{s.noEntrar.dice.replace(s.noEntrar.hasta, fechaLarga(new Date(`${s.noEntrar.hasta}T12:00:00`)).toLowerCase())}</div>}
+    {s.noEntrar && <div className="reentrada reentrada-roja"><Ic e="⚠️" /> {nombre ? `${nombre}: ` : ""}{s.noEntrar.dice.replace(fechaDicha(s.noEntrar.hasta), fechaLarga(new Date(`${s.noEntrar.hasta}T12:00:00`)).toLowerCase())}</div>}
     {s.noSeSabe && <div className="reentrada reentrada-azul"><Ic e="ℹ️" /> {nombre ? `${nombre}: ` : ""}{s.noSeSabe.dice}</div>}
   </>);
 }
@@ -712,7 +712,7 @@ export function PorValidar({ data, tipos, nota }) {
   const todo = data.sinValidar || { pendientes: [], rechazados: [] }, es = (e) => !tipos || tipos.includes(e.tipo);
   const s = { pendientes: todo.pendientes.filter(es), rechazados: todo.rechazados.filter(es) };
   if (s.pendientes.length === 0 && s.rechazados.length === 0) return null;
-  const que = (e) => `${nombreDeHecho(e.tipo)} del ${e.fecha}${e.datos?.monto != null ? ` · ${fmt(e.datos.monto)}` : ""}${e.datos?.a?.nombre || e.datos?.nombre ? ` · ${e.datos?.a?.nombre || e.datos?.nombre}` : ""} · lo capturó ${e.quien?.nombre || "alguien"}`;
+  const que = (e) => `${nombreDeHecho(e.tipo)} del ${fechaDicha(e.fecha)}${e.datos?.monto != null ? ` · ${fmt(e.datos.monto)}` : ""}${e.datos?.a?.nombre || e.datos?.nombre ? ` · ${e.datos?.a?.nombre || e.datos?.nombre}` : ""} · lo capturó ${e.quien?.nombre || "alguien"}`;
   const recientes = [...s.rechazados].sort((a, b) => b.capturado.localeCompare(a.capturado)).slice(0, 20);
   return (<>
     {s.pendientes.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}>
@@ -844,7 +844,7 @@ export function ReglasDelRancho({ data, add, session, claves }) {
                 : <input id={`regla-${clave}`} className="inp" type="number" inputMode="numeric" min={AJUSTES[clave].minimo} max={AJUSTES[clave].maximo} value={valores[clave] ?? v.valor} onChange={e => setValores(x => ({ ...x, [clave]: e.target.value }))} />}
               <button className="btn btn-outline btn-sm" disabled={valores[clave] == null || String(valores[clave]) === String(v.valor)} onClick={() => guardar(clave)}>Guardar</button>
             </div>
-            <div className="text-xs text-muted" style={{ marginTop: 4 }}>{v.evento ? `Lo puso ${v.por} el ${fechaLocal(new Date(v.desde))}.` : AJUSTES[clave].tipo === "fecha" ? "Todavía no se ha declarado." : "Es el valor con el que viene."}</div>
+            <div className="text-xs text-muted" style={{ marginTop: 4 }}>{v.evento ? `Lo puso ${v.por} el ${fechaDicha(v.desde)}.` : AJUSTES[clave].tipo === "fecha" ? "Todavía no se ha declarado." : "Es el valor con el que viene."}</div>
           </div>
         );
       })}
@@ -892,7 +892,7 @@ export function RecepcionDeCompras({ data, add, session = {} }) {
       {porRecibir.length > 0 && <>
         <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Ya están aprobadas. Falta que alguien confirme que la mercancía llegó, y cuánto. Si no se sabe el precio de cada cosa, déjalo vacío: queda pendiente de valoración, no en cero.</div>
         {porRecibir.map(({ c, e }) => <div key={c.id} style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}>
-          <div className="text-sm"><b>{c.descripcion}</b> · {c.fecha} · {fmt(c.monto)}{c.proveedor ? ` · ${c.proveedor}` : ""}</div>
+          <div className="text-sm"><b>{c.descripcion}</b> · {fechaDicha(c.fecha)} · {fmt(c.monto)}{c.proveedor ? ` · ${c.proveedor}` : ""}</div>
           <div className="text-xs" style={{ color: sg.noRecibidas.find(x => x.compraId === c.id)?.nivel === "escala" ? "var(--red)" : "var(--muted)" }}>{etiqueta(sg.noRecibidas.find(x => x.compraId === c.id))}</div>
           {e.partidas.filter(p => p.recibida == null).map(p => { const k = `${c.id}|${p.i}`; return (
             <div key={k} style={{ display: "flex", gap: 6, alignItems: "flex-end", marginTop: 6 }}>
@@ -906,7 +906,7 @@ export function RecepcionDeCompras({ data, add, session = {} }) {
         <div className="text-sm font-bold" style={{ marginTop: 8 }}>Pendiente de valoración</div>
         <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Ya están en el almacén y se pueden usar, pero no se sabe cuánto costaron. Mientras tanto no le cargan costo a nadie; al poner el precio, lo que ya se haya usado se ajusta solo, aparte y con su causa.</div>
         {porValuar.map(p => <div key={p.ev} style={{ display: "flex", gap: 6, alignItems: "flex-end", marginTop: 6 }}>
-          <span className="text-sm" style={{ flex: 1 }}>{fmtN(p.cantidad)} {p.unidad} de {p.articulo}<div className="text-xs text-muted">{p.fecha} · recibió {p.recibio}{seg("sin_precio", p.ev) ? ` · sin precio desde hace ${seg("sin_precio", p.ev).dias} día(s)` : ""}</div></span>
+          <span className="text-sm" style={{ flex: 1 }}>{fmtN(p.cantidad)} {p.unidad} de {p.articulo}<div className="text-xs text-muted">{fechaDicha(p.fecha)} · recibió {p.recibio}{seg("sin_precio", p.ev) ? ` · sin precio desde hace ${seg("sin_precio", p.ev).dias} día(s)` : ""}</div></span>
           <label className="text-xs text-muted" style={{ width: 120 }}>Precio por {p.unidad || "unidad"} ($)<input className="inp" type="number" inputMode="decimal" aria-label={`Precio por valuar de ${p.articulo}`} value={f[p.ev]?.precio ?? ""} onChange={ev => pon(p.ev, { precio: ev.target.value })} /></label>
           {puede && <button className="btn btn-accent btn-sm" aria-label={`Valuar ${p.articulo}`} onClick={() => valua(p)}>Guardar precio</button>}
         </div>)}

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { cosechaPorTemporada, siembraNueva } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
 import { estadoDeSiembra } from "../siembras.js";
-import { fmtN, sumarDias, totalCosecha, usoDeSiembra } from "../calculos";
+import { fmtN, sumarDias, totalCosecha, usoDeSiembra, fechaDicha } from "../calculos";
 import { today, nombreSiembra, nombreDeSiembra, rangoSiembra, etapaActual, progresoSiembra, siembraEnFecha, EditorRegistro, ReportarAvanceModal } from "../piezas.jsx";
 
 /* ════════════ CALENDARIO DE CULTIVOS — ADMIN ════════════ */
@@ -111,7 +111,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
             </div>
             <div className="text-sm text-muted mb-2">{data.parcelas.find(p => p.id === si.parcelaId)?.nombre}</div>
             {si._segunRaya && <div className="text-xs mb-2" style={{ color: "var(--gold)" }} aria-label="De dónde salió esta siembra">{si.estado === "activa" ? "Lo dice la raya: se ha trabajado aquí y su ciclo no ha terminado, así que sigue en la tierra." : "Lo dice la raya."} Las fechas son de trabajo, no de siembra ni de cosecha. Si no es así, corrígelo aquí y vale lo que tú digas.</div>}
-            <div className="confirm-row"><span className="cr-label">Siembra</span><span className="cr-val">{si.fechaSiembra}</span></div>
+            <div className="confirm-row"><span className="cr-label">Siembra</span><span className="cr-val">{fechaDicha(si.fechaSiembra)}</span></div>
             <div className="confirm-row"><span className="cr-label">Cosecha estimada</span><span className="cr-val">{si.fechaCosechaEstimada || "—"}</span></div>
             {si.fechaCosechaReal && <div className="confirm-row"><span className="cr-label">Cosecha real</span><span className="cr-val">{si.fechaCosechaReal}</span></div>}
             {si.variedadNombre && <div className="confirm-row"><span className="cr-label">Variedad</span><span className="cr-val"><Ic e="🧬" /> {si.variedadNombre}</span></div>}
@@ -183,7 +183,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
               if (!f) return;
               // Una fecha mal escrita partía los costos del ciclo: todo se calcula entre la siembra y esta fecha.
               if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || isNaN(new Date(`${f}T12:00:00`).getTime())) { avisar("Escribe la fecha como AAAA-MM-DD, por ejemplo " + today() + "."); return; }
-              if (f < si.fechaSiembra) { avisar(`La cosecha no puede ser antes de la siembra (${si.fechaSiembra}).`); return; }
+              if (f < si.fechaSiembra) { avisar(`La cosecha no puede ser antes de la siembra (${fechaDicha(si.fechaSiembra)}).`); return; }
               upd("siembras", { ...si, estado: "finalizada", fechaCosechaReal: f }); setDetalleSiembra(null);
             }}><Ic e="🌾" /> Marcar como cosechada</button>
           )}
@@ -334,7 +334,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
                       const fs = `${anio}-${String(celda.mes + 1).padStart(2, "0")}-01`;
                       const fc = cosechaEstimada(fs, celdaForm.cultivoId);
                       const cul = (data.cultivos || []).find(c => c.id === celdaForm.cultivoId);
-                      return `Se nombrará "${nombreSiembra({ cultivoNombre: cul?.nombre, fechaSiembra: fs, fechaCosechaEstimada: fc })}" · cosecha estimada ${fc}`;
+                      return `Se nombrará "${nombreSiembra({ cultivoNombre: cul?.nombre, fechaSiembra: fs, fechaCosechaEstimada: fc })}" · cosecha estimada ${fechaDicha(fc)}`;
                     })()}
                   </div>
                 </div>

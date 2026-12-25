@@ -8,7 +8,7 @@ import { supabase, supabaseListo } from "../supabase";
 import { revisarAlta, pinesOcupados } from "../acceso.js";
 import { permisosDeTodos, cambiarPermiso } from "../dataApi";
 import { Ic } from "../icons.jsx";
-import { fmt, fechaLocal } from "../calculos";
+import { fmt, fechaDicha } from "../calculos";
 import { enUso } from "../facilidad.js";
 import { revisarConteoInicial, revisarSaldoInicial, queFalta, proponerPines } from "../arranque.js";
 import { today, quienDe, LoQueFaltaDeLasParcelas } from "../piezas.jsx";
@@ -151,7 +151,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
     const renglones = articulos.filter(a => contados[a.id] !== undefined && contados[a.id] !== "").map(a => ({ insumoId: a.id, contado: contados[a.id] }));
     const rev = revisarConteoInicial({ ...conteo, renglones });
     if (!rev.ok) { setMsg({ tipo: "err", txt: rev.dice }); return; }
-    if (!(await preguntar(`Se va a registrar el conteo físico de ${renglones.length} artículo(s) en "${conteo.ubicacion}", contado por ${conteo.responsable} el ${conteo.fecha}.\n\nLa existencia de cada uno quedará en lo contado. ¿Lo registro?`))) return;
+    if (!(await preguntar(`Se va a registrar el conteo físico de ${renglones.length} artículo(s) en "${conteo.ubicacion}", contado por ${conteo.responsable} el ${fechaDicha(conteo.fecha)}.\n\nLa existencia de cada uno quedará en lo contado. ¿Lo registro?`))) return;
     for (const r of renglones) {
       const a = articulos.find(x => x.id === r.insumoId);
       const contado = Number(r.contado), antes = Number(a.existencia) || 0, delta = Math.round((contado - antes) * 1000) / 1000;
@@ -181,7 +181,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
     const rev = revisarSaldoInicial(saldo);
     if (!rev.ok) { setMsg({ tipo: "err", txt: rev.dice }); return; }
     const b = bolsas.find(x => x.id === saldo.bolsaId);
-    if (b.saldoInicial && !(await preguntar(`${b.nombre} ya tiene un saldo inicial (${fmt(b.saldoInicial.monto)} al ${b.saldoInicial.fechaCorte}). ¿Lo reemplazo? El anterior queda en la bitácora.`))) return;
+    if (b.saldoInicial && !(await preguntar(`${b.nombre} ya tiene un saldo inicial (${fmt(b.saldoInicial.monto)} al ${fechaDicha(b.saldoInicial.fechaCorte)}). ¿Lo reemplazo? El anterior queda en la bitácora.`))) return;
     if (rev.sinEvidencia && !(await preguntar(`${rev.dice}\n\n¿Lo guardo así?`))) return;
     upd("bolsas", { ...b, saldoInicial: {
       monto: rev.centavos / 100, fechaCorte: saldo.fechaCorte, responsable: saldo.responsable.trim(),
@@ -189,7 +189,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
       capturadoPor: quien, capturadoEl: new Date().toISOString(),
     } });
     add("auditoria", { fecha: today(), accion: "saldo inicial", tabla: "bolsas", registroId: b.id, quien: session.nombre, rol: session.role, cuando: new Date().toISOString(),
-      detalle: `${b.nombre}: ${fmt(rev.centavos / 100)} al ${saldo.fechaCorte}${rev.sinEvidencia ? " (sin evidencia)" : ""}`, anterior: b.saldoInicial ? { monto: b.saldoInicial.monto, fechaCorte: b.saldoInicial.fechaCorte } : null });
+      detalle: `${b.nombre}: ${fmt(rev.centavos / 100)} al ${fechaDicha(saldo.fechaCorte)}${rev.sinEvidencia ? " (sin evidencia)" : ""}`, anterior: b.saldoInicial ? { monto: b.saldoInicial.monto, fechaCorte: b.saldoInicial.fechaCorte } : null });
     setSaldo(s => ({ ...s, bolsaId: "", monto: "", evidencia: null, evidenciaNombre: "" }));
     setMsg({ tipo: "ok", txt: `Saldo inicial de ${b.nombre} guardado.` });
   };
@@ -206,13 +206,13 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
   const declarar = async () => {
     if (!inicio.fecha) { setMsg({ tipo: "err", txt: "Falta la fecha." }); return; }
     const aviso = faltantes.length ? `Todavía falta:\n· ${faltantes.join("\n· ")}\n\nPuedes declarar el inicio así; lo que falte se captura después y quedará con su propia fecha.\n\n` : "";
-    if (!(await preguntar(`${aviso}Vas a declarar el ${inicio.fecha} como fecha oficial de inicio de operaciones.\n\nSe declara UNA sola vez y ya no se puede cambiar. ¿Continuar?`))) return;
+    if (!(await preguntar(`${aviso}Vas a declarar el ${fechaDicha(inicio.fecha)} como fecha oficial de inicio de operaciones.\n\nSe declara UNA sola vez y ya no se puede cambiar. ¿Continuar?`))) return;
     if ((await pedirTexto("Para confirmar, escribe la palabra:\n\nINICIO")) !== "INICIO") { setMsg({ tipo: "err", txt: "No se declaró (no se escribió INICIO)." }); return; }
     const { error } = await supabase.rpc("declarar_inicio", { p_fecha: inicio.fecha, p_nota: inicio.nota.trim() || null });
     if (error) { setMsg({ tipo: "err", txt: `No se pudo declarar: ${error.message}` }); return; }
     // Se refleja de una vez en pantalla; la relectura sólo lo confirma.
     setOp(o => ({ ...(o || {}), inicio_operaciones: inicio.fecha, nota: inicio.nota.trim() || null }));
-    setMsg({ tipo: "ok", txt: `Inicio de operaciones declarado: ${inicio.fecha}.` }); refrescar();
+    setMsg({ tipo: "ok", txt: `Inicio de operaciones declarado: ${fechaDicha(inicio.fecha)}.` }); refrescar();
   };
 
   const ROLES_INVITAR = [["encargado", "Encargado"], ["finanzas", "Finanzas"], ["agronomo", "Agrónomo"], ["bodega", "Bodega (punto de venta)"], ["dueno", "Dirección"], ["admin", "Administración del rancho"], ["superadmin", "Superadministrador"]];
@@ -269,7 +269,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
             {paso((data.trabajadores || []).length > 0 && (data.parcelas || []).length > 0, "Catálogos", `${enUso(data.parcelas).length} parcela(s) · ${enUso(data.trabajadores).filter(t => !t._porBaja).length} trabajador(es) · ${articulos.length} artículo(s) de almacén`)}
             {paso(articulos.length > 0 && articulos.every(a => yaContados.has(a.id)), "Inventario inicial por conteo físico", articulos.length ? `${articulos.filter(a => yaContados.has(a.id)).length} de ${articulos.length} artículos contados` : "Primero hay que dar de alta los artículos")}
             {paso(bolsas.length > 0 && bolsas.every(b => b.saldoInicial), "Saldos iniciales", bolsas.length ? `${bolsas.filter(b => b.saldoInicial).length} de ${bolsas.length} cuentas o cajas` : "Primero hay que dar de alta las cuentas en Socios y bolsas")}
-            {paso(!!op?.inicio_operaciones, "Fecha oficial de inicio", op?.inicio_operaciones ? `Desde el ${op.inicio_operaciones}${op.nota ? ` — ${op.nota}` : ""}` : "Sin declarar")}
+            {paso(!!op?.inicio_operaciones, "Fecha oficial de inicio", op?.inicio_operaciones ? `Desde el ${fechaDicha(op.inicio_operaciones)}${op.nota ? ` — ${op.nota}` : ""}` : "Sin declarar")}
           </div>
         )}
 
@@ -303,7 +303,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
                 {Object.entries(OPERACIONES).filter(([op]) => p.rol === "superadmin" ? SOLO_OTORGADOS.includes(op) : p.rol === "admin" ? (SOLO_OTORGADOS.includes(op) || FUERA_DEL_ADMINISTRADOR.includes(op)) : true).map(([op, texto]) => { const tiene = permisosOp.find(x => x.usuario === p.id && x.operacion === op && !x.revocado); return (
                   <label key={op} className="text-xs" style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
                     <input type="checkbox" aria-label={`${p.nombre}: ${texto}`} checked={!!tiene} onChange={async e => { const r = await cambiarPermiso(p.id, op, e.target.checked); if (!r.ok) setMsg({ tipo: "err", txt: `No se pudo cambiar el permiso (${r.mensaje}).` }); refrescar(); }} />
-                    <span>{texto}{tiene ? <span className="text-muted"> · desde el {fechaLocal(new Date(tiene.otorgado))}, lo dio {perfiles.find(x => x.id === tiene.otorgado_por)?.nombre || "un administrador"}</span> : null}</span>
+                    <span>{texto}{tiene ? <span className="text-muted"> · desde el {fechaDicha(tiene.otorgado)}, lo dio {perfiles.find(x => x.id === tiene.otorgado_por)?.nombre || "un administrador"}</span> : null}</span>
                   </label>); })}
               </div>)}
               {invitaciones.filter(i => !i.usada_el && !i.cancelada).map(i => (
@@ -360,7 +360,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
             </div>
             {bolsas.filter(b => b.saldoInicial).map(b => (
               <div key={b.id} className="card" style={{ padding: 12 }}>
-                <div className="font-bold text-sm">{b.nombre}: {fmt(b.saldoInicial.monto)} al {b.saldoInicial.fechaCorte}</div>
+                <div className="font-bold text-sm">{b.nombre}: {fmt(b.saldoInicial.monto)} al {fechaDicha(b.saldoInicial.fechaCorte)}</div>
                 <div className="text-xs text-muted">Capturó {b.saldoInicial.responsable}{b.saldoInicial.sinEvidencia ? " · SIN evidencia" : " · con evidencia"}</div>
               </div>
             ))}
@@ -371,7 +371,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
           <div className="card">
             <div className="card-title">Fecha oficial de inicio de operaciones</div>
             {op?.inicio_operaciones ? (
-              <div className="text-sm">Declarada: <b>{op.inicio_operaciones}</b>{op.nota ? ` — ${op.nota}` : ""}. Ya no se cambia.</div>
+              <div className="text-sm">Declarada: <b>{fechaDicha(op.inicio_operaciones)}</b>{op.nota ? ` — ${op.nota}` : ""}. Ya no se cambia.</div>
             ) : !esSuper ? (
               <div className="text-sm text-muted">Sólo un superadministrador, entrando con su correo y contraseña, puede declararla.</div>
             ) : (

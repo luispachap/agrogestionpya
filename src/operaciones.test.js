@@ -86,7 +86,7 @@ test("con_lo_que_quedo_pendiente_se_sugiere_continuar_y_solo_se_estima_gente_si_
   const av = (dia, cantidad, personas, pendiente = null) => ev.push(registrarAvance({ parcelaId: "sf4", parcelas, actividad: "Deshierbe", cantidad, unidad: "reguladores", personas, pendiente, quien: q, cuando: `${dia}T20:00:00.000Z`, fecha: dia, azar: ev.length / 100 }).evento);
   av("2026-11-20", 2, 7, { texto: "mañana terminar lo que falta" });
   let s = sugerenciasDeContinuidad(ev, "2026-11-21", parcelas);
-  assert.equal(s.length, 1); assert.match(s[0].dice, /El 2026-11-20 trabajaron 7 persona\(s\) en deshierbe en San Felipe 4: avanzaron 2 reguladores y quedó pendiente \(«mañana terminar lo que falta»\)\. Conviene considerar gente para continuar\./);
+  assert.equal(s.length, 1); assert.match(s[0].dice, /El 20 nov 2026 trabajaron 7 persona\(s\) en deshierbe en San Felipe 4: avanzaron 2 reguladores y quedó pendiente \(«mañana terminar lo que falta»\)\. Conviene considerar gente para continuar\./);
   assert.equal(s[0].estimacion, null); assert.match(s[0].sinEstimar, /No se dijo cuánto quedó pendiente/); assert.equal(s[0].seBasaEn.length, 1);
   ev.length = 0; av("2026-11-18", 2, 8); av("2026-11-19", 1, 4); av("2026-11-20", 2, 7, { texto: "quedaron dos", cantidad: 2, unidad: "reguladores" });
   s = sugerenciasDeContinuidad(ev, "2026-11-21", parcelas);

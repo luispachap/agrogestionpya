@@ -331,7 +331,7 @@ test("una_compra_anterior_capturada_tarde_no_altera_el_costo_original_y_deja_el_
     assert.equal(costoDeConsumos(s).total, 2320, "el costo original NO se altera: sigue en 4 × $580");
     const a = ajustesDeValuacion(s);
     assert.equal(a.lista.length, 1); assert.equal(a.lista[0].original, 2320); assert.equal(a.lista[0].recalculado, 3472, "con la compra de las 9, ese día costaba $868"); assert.equal(a.total, 1152);
-    assert.deepEqual(a.lista[0].compras, [tardia.id], "y dice qué compra lo causó"); assert.match(a.lista[0].porque, /compra del 2026-11-19, anterior a este consumo/);
+    assert.deepEqual(a.lista[0].compras, [tardia.id], "y dice qué compra lo causó"); assert.match(a.lista[0].porque, /compra del 19 nov 2026, anterior a este consumo/);
   }
 });
 

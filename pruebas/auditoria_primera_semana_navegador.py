@@ -348,7 +348,7 @@ with sync_playwright() as p:
     ir(B, "nomina"); t = cuerpo(B)
     caso("Pagos abre en la semana nueva (un día trabajado) y la anterior sigue ahí, cerrada, un toque atrás", "ANA INVENTADA | 1 día trabajado | $400" in t and "Semana abierta" in t, t[:500])
     B.locator(".btn-num", has_text="‹").click(); B.wait_for_timeout(600); t = cuerpo(B)
-    caso("«Semana pasada»: la del 7 al 13, cerrada y con sus pagos confirmados", "Semana pasada" in t and "2026-12-07 al 2026-12-13" in t and "Cálculo cerrado · versión 1" in t and "Pagos confirmados" in t, t[:500])
+    caso("«Semana pasada»: la del 7 al 13, cerrada y con sus pagos confirmados", "Semana pasada" in t and "del 7 al 13 dic 2026" in t and "Cálculo cerrado · versión 1" in t and "Pagos confirmados" in t, t[:500])
     caso("lo del lunes subió y la base no rechazó nada", subio(B) and not nube.detalle, nube.detalle[:3])
 
     # ══════════ 7 · FINANZAS: VE LO MISMO, SIN UN BOTÓN QUE NO PUEDE ABRIR ══════════

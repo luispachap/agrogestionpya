@@ -21,7 +21,7 @@
 //   · Nada se cuenta dos veces: si la salida ya tiene su gasto o su evento, la caja no la vuelve a sumar.
 //   · La caja no crea préstamos ni pagos: ésos necesitan permiso y se registran en su pantalla.
 // ════════════════════════════════════════════════════════════════════════
-import { vivos, estaCancelado } from "./calculos.js";
+import { vivos, estaCancelado, fmt } from "./calculos.js";
 import { vigentes } from "./eventos.js";
 
 export const CLASES_DE_SALIDA = {
@@ -120,7 +120,7 @@ export function revisarLiga(mov, eventoId, ctx = {}) {
   const clase = claseDeSalida(mov);
   const e = eventosParaLigar(clase, { ...ctx, propio: mov.id }).find(x => x.id === eventoId);
   if (!e) return "Ese registro no se puede ligar: no existe, está cancelado, no está autorizado o ya está ligado a otra salida.";
-  if (Math.abs(e.monto - (Number(mov.monto) || 0)) > 0.004) return `Los importes no coinciden: de la caja salieron ${Number(mov.monto) || 0} y ese registro es por ${e.monto}. No se liga algo que no cuadra.`;
+  if (Math.abs(e.monto - (Number(mov.monto) || 0)) > 0.004) return `Los importes no coinciden: de la caja salieron ${fmt(mov.monto)} y ese registro es por ${fmt(e.monto)}. No se liga algo que no cuadra.`;
   return "";
 }
 

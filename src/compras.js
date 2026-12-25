@@ -19,7 +19,7 @@
 //      cosa: el total queda como «por valuar», ni gasto ni inventario.
 //  La entrada al almacén que nace de la compra NO es otra compra ni otro gasto.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, vivos } from "./calculos.js";
+import { sumarDinero, vivos, fmt } from "./calculos.js";
 
 const n = (x) => Number(x) || 0;
 export const esParaAlmacen = (compra) => !!compra?.afectaInventario && (compra.items || []).some(i => i.insumoId);
@@ -37,7 +37,7 @@ export function estadoDeCompra(compra, recibidas = []) {
   const sinRecibir = partidas.filter(p => p.recibida == null).length, sinValuar = partidas.filter(p => p.recibida != null && p.valor == null).length;
   const inventario = sumarDinero(partidas.map(p => p.valor || 0)), avisos = [];
   const completo = sinRecibir === 0 && sinValuar === 0;
-  if (completo && inventario > monto + 0.004) avisos.push(`Lo valuado (${inventario}) es más que el total del comprobante (${monto}). Revisa los precios: la diferencia no salió de esta compra.`);
+  if (completo && inventario > monto + 0.004) avisos.push(`Lo valuado (${fmt(inventario)}) es más que el total del comprobante (${fmt(monto)}). Revisa los precios: la diferencia no salió de esta compra.`);
   for (const p of partidas.filter(p => p.difiere)) avisos.push(`De ${p.nombre} se anotaron ${p.pedida} y llegaron ${p.recibida}.`);
   return { estado: sinRecibir ? "por_recibir" : sinValuar ? "por_valuar" : "completa", paraAlmacen: true, partidas, sinRecibir, sinValuar, inventario,
     // Lo que del comprobante no es mercancía (un flete, algo que no entra al almacén): gasto. Sólo se sabe con todo valuado.

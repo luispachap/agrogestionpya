@@ -14,7 +14,7 @@ test("sin_revisar_su_ficha_el_salario_integrado_es_un_piso_y_queda_por_revisar",
   assert.equal(r.monto, 384, "cuota 365 + 15 de aguinaldo + 4 de prima vacacional"); assert.equal(r.completo, false);
   assert.match(r.falta[0], /nadie ha revisado en su ficha/); assert.match(r.explica, /Es un piso, no la cifra final/);
   const ok = sdi(con([]));
-  assert.equal(ok.monto, 384); assert.equal(ok.completo, true, "revisada y sin nada más: ya no falta información"); assert.match(ok.explica, /Su ficha se revisó el 2026-11-01 \(Luis\)/);
+  assert.equal(ok.monto, 384); assert.equal(ok.completo, true, "revisada y sin nada más: ya no falta información"); assert.match(ok.explica, /Su ficha se revisó el 1 nov 2026 \(Luis\)/);
 });
 
 test("las_percepciones_fijas_se_llevan_a_un_dia_segun_su_periodo_semana_entre_7_mes_entre_30", () => {

@@ -15,7 +15,7 @@
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Ic } from "./icons.jsx";
-import { fmt, fechaLocal, sumarDias, unico, revisarParcela } from "./calculos.js";
+import { fmt, fechaLocal, sumarDias, unico, revisarParcela, fechaDicha } from "./calculos.js";
 import { guardarLimite, quitarLimite, limitesDe, limiteDe, revisarAnillo, superficieDe, cajaDe, fichaDeParcela, resumenDelMapa, leerArchivoGeografico, sugerirParcela, colorDeCultivo, FUENTES_DE_LIMITE, metrosPorGrado, centroDe } from "./mapa.js";
 import { orillaDesde, cajaAlrededor, pasadasParaLaVarita, TOLERANCIA, BANDAS_DE_LA_VARITA, LADO_M } from "./varita.js";
 import { buscarEscenas, leerRecorte } from "./lectorSatelite.js";
@@ -39,7 +39,7 @@ export const CAPAS_BASE = {
 };
 const ha = (n) => `${(Math.round(n * 100) / 100).toLocaleString("es-MX", { maximumFractionDigits: 2 })} ha`;
 const esPunto = (x) => x && x.lat !== "" && x.lat != null && x.lng !== "" && x.lng != null && Number.isFinite(Number(x.lat)) && Number.isFinite(Number(x.lng));
-const DIA = (f) => (f ? f.split("-").reverse().join("/") : "—");
+const DIA = (f) => fechaDicha(f) || "—";
 
 export default function MapaAgricola({ data, add, upd, session, onClose, onNav, onIrCon }) {
   const L = typeof window !== "undefined" ? window.L : null;

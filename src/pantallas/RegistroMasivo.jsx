@@ -1,7 +1,7 @@
 // La pantalla «RegistroMasivo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, fechaDicha } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt } from "../calculos";
@@ -364,7 +364,7 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
             <div className="confirm-card">
               <div className="confirm-row"><span className="cr-label"><Ic e="📍" /> Parcela</span><span className="cr-val">{parcelaSel?.nombre}</span></div>
               <div className="confirm-row"><span className="cr-label"><Ic e="⚡" /> Actividad</span><span className="cr-val">{tipo}</span></div>
-              <div className="confirm-row"><span className="cr-label"><Ic e="📅" /> Fecha</span><span className="cr-val">{fecha}</span></div>
+              <div className="confirm-row"><span className="cr-label"><Ic e="📅" /> Fecha</span><span className="cr-val">{fechaDicha(fecha)}</span></div>
               {maquinariaId && <div className="confirm-row"><span className="cr-label"><Ic e="🚜" /> Maquinaria</span><span className="cr-val">{data.maquinaria.find(m => m.id === maquinariaId)?.nombre}</span></div>}
             </div>
             {seleccionados.length > 0 && (

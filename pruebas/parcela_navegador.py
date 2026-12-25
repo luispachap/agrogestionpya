@@ -37,7 +37,7 @@ with sync_playwright() as p:
     abrir_parcela(A, "PARCELA INVENTADA")
     t = A.locator("body").inner_text()
     caso("tocar una parcela abre SU página con su nombre arriba", "PARCELA INVENTADA" in A.locator(".top-bar h2").first.inner_text(), A.locator(".top-bar h2").all_inner_texts())
-    caso("la cabeza dice cultivo, rancho, hectáreas y día desde la siembra", "Ajo" in t and "RANCHO INVENTADO" in t and "4 ha" in t and "del ciclo" in t and "Sembrado 2026-10-01" in t, t[:300])
+    caso("la cabeza dice cultivo, rancho, hectáreas y día desde la siembra", "Ajo" in t and "RANCHO INVENTADO" in t and "4 ha" in t and "del ciclo" in t and "Sembrado 1 oct 2026" in t, t[:300])
     lo = A.get_by_label("Lo que se ha hecho")
     caso("lo que se ha hecho junta trabajo, aplicación y nota, lo más nuevo primero y sin lo de otra parcela",
          [x.split("\n")[0] for x in lo.locator(".parcela-renglon").all_inner_texts()] == ["Fungicida", "Deshierbe", "Nota · observación"] and "Barbecho" not in lo.inner_text(), lo.locator(".parcela-renglon").all_inner_texts())

@@ -6,7 +6,7 @@ import { OPERACION_DE, OPERACIONES } from "../eventos.js";
 import { catalogoEn as catalogoDeActividades, porLigar as actividadesPorLigar, guardarActividad, ligarTexto as ligarTextoDeActividad, ponerRequisito, AMBITOS as AMBITOS_DE_ACTIVIDAD, CLASES_DE_REQUISITO } from "../actividades.js";
 import { organizacionEn, superiorDe, crearUnidad, cambiarUnidad, cerrarUnidad, nombrarResponsable, quitarResponsable, adscribir, quitarAdscripcion, apoyar, cancelarHecho, historialDe as historialDeOrg, estructuraProvisional, CLASES as CLASES_DE_UNIDAD, OPERACION as OPERACION_ORG, LO_QUE_NO_ES as LO_QUE_NO_ES_EL_MAPA, T_UNIDAD as T_UNIDAD_ORG } from "../organizacion.js";
 import { fechaLarga } from "../icons.jsx";
-import { fechaLocal } from "../calculos";
+import { fechaDicha } from "../calculos";
 import { today, puedeOp, seOfrece, PorValidar } from "../piezas.jsx";
 
 /* ════════════ ARRANQUE LIMPIO ════════════ */
@@ -176,8 +176,8 @@ function Organizacion({ data, add, upd, session, onClose }) {
               <div className="text-xs text-muted">{u.miembros.length} persona(s){u.apoyos.length ? ` · ${u.apoyos.length} de apoyo` : ""}</div>
               {abierta === u.id && (
                 <div style={{ marginTop: 8, borderTop: "1px solid var(--border-soft)", paddingTop: 8 }}>
-                  {u.miembros.map(m => <div key={m.personaId} className="flex-b text-sm" style={{ padding: "3px 0", gap: 8 }}><span>{m.nombre} <span className="text-xs text-muted">· desde {m.desde}</span></span>{puede && fecha === hoy && <button className="btn-ghost text-xs" onClick={() => abre("sale", { personaId: m.personaId, unidadId: u.id })}>Sacar</button>}</div>)}
-                  {u.apoyos.map(a => <div key={a.evento} className="text-sm" style={{ padding: "3px 0" }}>{a.nombre} <span className="text-xs text-muted">· de apoyo hasta el {a.hasta}: {a.motivo}</span></div>)}
+                  {u.miembros.map(m => <div key={m.personaId} className="flex-b text-sm" style={{ padding: "3px 0", gap: 8 }}><span>{m.nombre} <span className="text-xs text-muted">· desde {fechaDicha(m.desde)}</span></span>{puede && fecha === hoy && <button className="btn-ghost text-xs" onClick={() => abre("sale", { personaId: m.personaId, unidadId: u.id })}>Sacar</button>}</div>)}
+                  {u.apoyos.map(a => <div key={a.evento} className="text-sm" style={{ padding: "3px 0" }}>{a.nombre} <span className="text-xs text-muted">· de apoyo hasta el {fechaDicha(a.hasta)}: {a.motivo}</span></div>)}
                   {u.miembros.length === 0 && u.apoyos.length === 0 && <div className="text-xs text-muted">Nadie adscrito a esta unidad.</div>}
                   {puede && fecha === hoy && (
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
@@ -219,9 +219,9 @@ function Organizacion({ data, add, upd, session, onClose }) {
           {gente.map(g => { const d = org.dePersona(g.id), s = superiorDe(org, g.id); return (
             <div key={g.id} className="card org-persona" style={{ padding: 12 }}>
               <div className="text-sm"><b>{g.nombre}</b></div>
-              <div className="text-xs" style={{ marginTop: 2, color: d.equipo ? undefined : "var(--gold)" }}>{d.equipo ? `Equipo: ${d.equipo.nombre} (desde ${d.equipo.desde})` : "Sin equipo"}</div>
+              <div className="text-xs" style={{ marginTop: 2, color: d.equipo ? undefined : "var(--gold)" }}>{d.equipo ? `Equipo: ${d.equipo.nombre} (desde ${fechaDicha(d.equipo.desde)})` : "Sin equipo"}</div>
               {d.respondePor.length > 0 && <div className="text-xs">Responde por: {d.respondePor.map(u => `${u.nombre}${u.provisional ? " (por confirmar)" : ""}`).join(", ")}</div>}
-              {d.apoya.length > 0 && <div className="text-xs">Apoya a: {d.apoya.map(a => `${a.nombre} hasta el ${a.hasta}`).join(", ")}</div>}
+              {d.apoya.length > 0 && <div className="text-xs">Apoya a: {d.apoya.map(a => `${a.nombre} hasta el ${fechaDicha(a.hasta)}`).join(", ")}</div>}
               <div className="text-xs text-muted">Depende de: {s.dice}</div>
             </div>
           ); })}
@@ -261,7 +261,7 @@ function Organizacion({ data, add, upd, session, onClose }) {
                       {a.requisitos.map(r => (
                         <div key={r.id} className="org-requisito" style={{ padding: "4px 0" }}>
                           <div className="text-sm">{r.descripcion}</div>
-                          <div className="text-xs text-muted">{CLASES_DE_REQUISITO[r.clase].nombre} · {r.estado}{r.norma ? ` · ${r.norma}` : ""}{r.validadoPor ? ` · validó: ${r.validadoPor}${r.validadoEl ? ` el ${r.validadoEl}` : ""}` : ""}{r.vigenteDesde || r.vigenteHasta ? ` · vigencia: ${r.vigenteDesde || "…"} a ${r.vigenteHasta || "sin fecha de término"}` : ""}</div>
+                          <div className="text-xs text-muted">{CLASES_DE_REQUISITO[r.clase].nombre} · {r.estado}{r.norma ? ` · ${r.norma}` : ""}{r.validadoPor ? ` · validó: ${r.validadoPor}${r.validadoEl ? ` el ${fechaDicha(r.validadoEl)}` : ""}` : ""}{r.vigenteDesde || r.vigenteHasta ? ` · vigencia: ${fechaDicha(r.vigenteDesde) || "…"} a ${fechaDicha(r.vigenteHasta) || "sin fecha de término"}` : ""}</div>
                           {puede && <div style={{ display: "flex", gap: 8 }}><button className="btn-ghost text-xs" style={{ textDecoration: "underline" }} onClick={() => { setDice(null); setFa({ modo: "requisito", requisitoId: r.id, actividadId: a.id, clase: r.clase, descripcion: r.descripcion, norma: r.norma, validada: r.aplicabilidad === "validada", validadoPor: r.validadoPor, vigenteDesde: r.vigenteDesde, vigenteHasta: r.vigenteHasta, obliga: r.obliga, motivo: "" }); }}>Cambiar</button><button className="btn-ghost text-xs" style={{ textDecoration: "underline" }} onClick={() => { setDice(null); setFa({ modo: "quitar-requisito", requisitoId: r.id, actividadId: a.id, motivo: "" }); }}>Quitar</button></div>}
                         </div>
                       ))}
@@ -289,7 +289,7 @@ function Organizacion({ data, add, upd, session, onClose }) {
             {historialDeOrg(eventos).map(h => (
               <div key={h.evento} className="org-hecho" style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}>
                 <div className="text-sm" style={{ textDecoration: h.cancelado ? "line-through" : undefined }}>{h.dice}</div>
-                <div className="text-xs text-muted">Vale desde el {h.vale} · lo registró {h.quien || "alguien"} el {fechaLocal(new Date(h.registrado))}{h.retroactivo ? " · se capturó después de la fecha en que vale" : ""}{h.motivo ? ` — «${h.motivo}»` : ""}</div>
+                <div className="text-xs text-muted">Vale desde el {fechaDicha(h.vale)} · lo registró {h.quien || "alguien"} el {fechaDicha(h.registrado)}{h.retroactivo ? " · se capturó después de la fecha en que vale" : ""}{h.motivo ? ` — «${h.motivo}»` : ""}</div>
                 {h.validacion === "pendiente" && <div className="text-xs" style={{ color: "var(--gold)" }}>Por validar: todavía no llega a la base, así que aún no cuenta.</div>}
                 {h.validacion === "rechazado" && <div className="text-xs" style={{ color: "var(--red)" }}>Rechazado por la base: la cuenta que lo subió no tenía el permiso. No cuenta.</div>}
                 {h.cancelado ? <div className="text-xs" style={{ color: "var(--gold)" }}>Tachado por {h.cancelado.por}: «{h.cancelado.motivo}»</div> : puede && <button className="btn-ghost text-xs" style={{ textDecoration: "underline" }} onClick={() => error(h)}>Fue un error</button>}

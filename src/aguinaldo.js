@@ -16,7 +16,7 @@
 // ════════════════════════════════════════════════════════════════════════
 import { proponer, determinar, pagarPrestacion, determinadasDe, pagosDePrestacion, T_DETERMINADA, T_PAGO_PRESTACION } from "./prestaciones.js";
 import { sinValidar } from "./eventos.js";
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, fechaDicha } from "./calculos.js";
 import { faltaDeLaHoja } from "./aguinaldoDeHoja.js";
 
 // De qué año se habla: en noviembre y diciembre, el del año; en enero y febrero, el que acaba de pasar. Los demás meses no sale.
@@ -91,10 +91,9 @@ export function pagarAguinaldo({ hoja, ids, montos = {}, dia, hoy, medio, compro
 
 // La lista para que firmen, con el formato de los reportes. Una columna para la firma.
 export function hojaParaFirmar(h, { dinero = (x) => ({ dinero: x }) } = {}) {
-  const [a, m, d] = String(h.corte).split("-"), corte = `${d}/${m}/${a}`;
   return { titulo: `Aguinaldo ${h.anio}`, periodo: `Del 1 de enero al 31 de diciembre de ${h.anio}`, estado: "lista para firmar",
     secciones: [{ titulo: "Recibí mi aguinaldo", tabla: { firma: true, columnas: [{ t: "Nombre" }, { t: "Días", num: true }, { t: "Salario diario", num: true }, { t: "Aguinaldo", num: true }, { t: "Firma" }],
       filas: h.filas.map(f => [f.nombre, f.dias ?? "", f.base != null ? dinero(f.base) : "", dinero(f.monto ?? f.propuesto ?? 0), ""]), total: ["Total", "", "", dinero(h.total), ""] },
-      notas: [`Días contados hasta el ${corte}. El salario diario es el sueldo de la semana entre 7. Importes antes de retenciones.`] }],
+      notas: [`Días contados hasta el ${fechaDicha(h.corte)}. El salario diario es el sueldo de la semana entre 7. Importes antes de retenciones.`] }],
     notas: ["Lista interna: no sustituye el CFDI de nómina."] };
 }

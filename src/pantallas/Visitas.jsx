@@ -8,7 +8,7 @@ import { visitasDe, nuevaMuestra, nuevoDiagnostico, nuevaHipotesis, revisarFoto,
 import { rutaDeRevision, nuevaRutina, idDeRutina, nuevaFicha, fichasDe, fichaEnPalabras, SUELOS, AMBIENTES, GUIA_DE_RUTINA } from "../rutina.js";
 import { expedientesDeLaSemana, textoDelExpediente, nuevaRecomendacion, nuevaRevision, recomendacionesDe, DECISIONES } from "../expediente.js";
 import { fotosParaMandar, pedirOpinion } from "../expedienteRed.js";
-import { diaConNombre } from "../calculos.js";
+import { diaConNombre, fechaDicha } from "../calculos.js";
 
 const ESTADO = { por_visitar: "Falta ir", por_revisar: "Falta el diagnóstico", con_diagnostico: "Con diagnóstico", sin_novedad: "Sin novedad" };
 // Qué foto toca, en orden: lo que la persona tiene que ver para que la foto sirva.
@@ -141,12 +141,12 @@ function Visitas({ data, add, session, onClose }) {
   if (v) return (<div>
     <div className="top-bar"><button className="btn-ghost" onClick={() => { setAbierta(null); setDice(""); }} aria-label="Regresar">‹</button><h2>Visita · {parcela(v.parcelaId)}</h2></div>
     <div className="section-pad">
-      <div className="card"><div className="text-sm">{v.clase === "rutina" ? `Revisión de rutina del ${diaConNombre(v.fecha)}, la empezó ${v.pidio}` : `La pidió ${v.pidio} el ${v.fecha}${v.lectura?.dia ? `, por la pasada del satélite del ${v.lectura.dia}` : ""}`}. {ESTADO[v.estado]}.</div>
+      <div className="card"><div className="text-sm">{v.clase === "rutina" ? `Revisión de rutina del ${diaConNombre(v.fecha)}, la empezó ${v.pidio}` : `La pidió ${v.pidio} el ${fechaDicha(v.fecha)}${v.lectura?.dia ? `, por la pasada del satélite del ${fechaDicha(v.lectura.dia)}` : ""}`}. {ESTADO[v.estado]}.</div>
         {v.clase !== "rutina" && <div className="text-xs text-muted">El satélite sólo dijo dónde ver: lo que tiene la planta lo dice quien la ve.</div>}</div>
       {v.puntos.map(p => <div key={p.n} className="card" aria-label={`Punto ${p.n}`}>
         <div className="flex-b"><b>{p.tipo === "rutina" ? "Lo que se vio" : `${p.n}. ${p.tipo === "sano" ? "Punto sano" : "Zona más baja"}`}</b>{p.muestras.length ? <span className="text-xs">listo</span> : <button className="btn btn-accent btn-sm" onClick={() => setPunto(p)}>Ir a este punto</button>}</div>
         {p.muestras.map(m => <div key={m.id} style={{ marginTop: 6 }}>
-          <div className="text-xs text-muted">{m.quien} · {m.fecha}{p.tipo === "rutina" ? (m.donde ? " · con ubicación" : " · sin ubicación") : m.donde ? ` · a ${Math.round(distanciaM(m.donde, p))} m del punto` : " · sin ubicación"}</div>
+          <div className="text-xs text-muted">{m.quien} · {fechaDicha(m.fecha)}{p.tipo === "rutina" ? (m.donde ? " · con ubicación" : " · sin ubicación") : m.donde ? ` · a ${Math.round(distanciaM(m.donde, p))} m del punto` : " · sin ubicación"}</div>
           <div className="text-sm">{m.vio.map(k => LO_QUE_SE_VE[k]).join(", ")}{m.nota ? ` · ${m.nota}` : ""}</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>{m.fotos.map((f, i) => <Foto key={i} src={f} alt="" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8 }} />)}</div>
           {m.hipotesis.map((h, i) => <div key={i} className="text-xs" style={{ marginTop: 6, borderLeft: "3px solid var(--border)", paddingLeft: 8 }} aria-label="Sugerencia de la IA">
@@ -160,7 +160,7 @@ function Visitas({ data, add, session, onClose }) {
       </div>)}
       <div className="card" aria-label="Diagnóstico">
         <div className="card-title">Diagnóstico</div>
-        {v.diagnostico ? <div className="text-sm">{v.diagnostico.dice} <span className="text-xs text-muted">— {v.diagnostico.quien}, {v.diagnostico.fecha}</span></div> : <div className="text-sm text-muted">Todavía no hay.</div>}
+        {v.diagnostico ? <div className="text-sm">{v.diagnostico.dice} <span className="text-xs text-muted">— {v.diagnostico.quien}, {fechaDicha(v.diagnostico.fecha)}</span></div> : <div className="text-sm text-muted">Todavía no hay.</div>}
         {puedeDiagnosticar && <><textarea className="inp" rows={3} style={{ marginTop: 6 }} aria-label="Escribir el diagnóstico" value={diag} onChange={e => setDiag(e.target.value)} placeholder="Lo que tiene, y lo que se va a hacer" />
           {dice && <div className="text-xs" role="alert" style={{ color: "var(--red)" }}>{dice}</div>}
           <button className="btn btn-accent btn-sm" style={{ marginTop: 6 }} onClick={guardarDiag}>{v.diagnostico ? "Cambiar diagnóstico" : "Guardar diagnóstico"}</button></>}
@@ -247,7 +247,7 @@ function Visitas({ data, add, session, onClose }) {
       {!deSatelite.length && <div className="text-sm text-muted" style={{ textAlign: "center", padding: "24px 0" }}>No hay visitas. Se piden desde el satélite de una parcela (Mapa → la parcela → Satélite → «¿Dónde conviene ir a ver?»).</div>}
       {[...deSatelite, ...deRutinaConAlgo].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).map(x => <button key={x.id} className="card" style={{ width: "100%", textAlign: "left" }} aria-label={`${x.clase === "rutina" ? "Revisión de" : "Visita a"} ${parcela(x.parcelaId)}`} onClick={() => setAbierta(x.id)}>
         <div className="flex-b"><b>{parcela(x.parcelaId)}</b><span className="text-xs">{ESTADO[x.estado]}</span></div>
-        <div className="text-xs text-muted">{x.fecha} · {x.clase === "rutina" ? "revisión de rutina" : `${x.puntos.length} puntos${x.faltan ? ` · faltan ${x.faltan}` : ""}`}</div>
+        <div className="text-xs text-muted">{fechaDicha(x.fecha)} · {x.clase === "rutina" ? "revisión de rutina" : `${x.puntos.length} puntos${x.faltan ? ` · faltan ${x.faltan}` : ""}`}</div>
       </button>)}
     </div>
   </div>);

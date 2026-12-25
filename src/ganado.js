@@ -23,7 +23,7 @@
 //  Sus pruebas están en src/ganado.test.js.
 // ============================================================
 
-import { sumarDinero, diasEntre, fechaLocal } from "./calculos.js";
+import { sumarDinero, diasEntre, fechaLocal, fechaDicha, fmt } from "./calculos.js";
 
 // Un número, o null si NO se capturó. `Number(null)` vale 0, y un peso de
 // cero kilos no es lo mismo que un animal sin pesar.
@@ -125,7 +125,7 @@ export function puedeVenderse({ tratamientos, hoy }) {
     const ultimo = bloquean.reduce((a, b) => (a.venderDesde > b.venderDesde ? a : b));
     return {
       puede: false, estado: "en retiro", venderDesde: ultimo.venderDesde, sinDato,
-      dice: `NO se puede vender hasta el ${ultimo.venderDesde}, por "${ultimo.producto || "un tratamiento"}" aplicado el ${ultimo.fecha}.`,
+      dice: `NO se puede vender hasta el ${fechaDicha(ultimo.venderDesde)}, por "${ultimo.producto || "un tratamiento"}" aplicado el ${fechaDicha(ultimo.fecha)}.`,
     };
   }
   if (sinDato.length > 0) {
@@ -253,7 +253,7 @@ export function costoPorKilo({ gastos, kilosProducidos }) {
   return {
     porKilo: Math.round((total / kg) * 100) / 100,
     total, kilos: kg, completo: true, falta: [],
-    dice: `${total} de gastos entre ${kg} kilos.`,
+    dice: `${fmt(total)} de gastos entre ${kg} kilos.`,
   };
 }
 

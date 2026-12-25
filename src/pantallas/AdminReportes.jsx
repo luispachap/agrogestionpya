@@ -5,7 +5,7 @@ import { costoCompleto, capturadoDespues } from "../indirectos.js";
 import { cerrarMes, reabrirMes, estadoDeMes, ajustesPosteriores } from "../cierreMes.js";
 import { conciliarMes } from "../conciliacion.js";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, sumarDinero, sumarDias, periodoCorto, fechaCorta } from "../calculos";
+import { fmt, fmtN, sumarDinero, sumarDias, periodoCorto, fechaCorta, fechaDicha, mesEnPalabras } from "../calculos";
 import { estadoDeSiembra } from "../siembras.js";
 import { porCiclo, cuentasDe, analisisDe, directoYAjustes, porUnidad } from "../porCiclo.js";
 import { costoDe, today, nombreDeSiembra, reporteSiembra, quienDe, puedeOp, seOfrece, PorValidar, CiclosDelRancho, useCiclosDelRancho, useRenglonesConCiclo, BotonPdf, HojaPdf } from "../piezas.jsx";
@@ -54,10 +54,10 @@ function DosCifras({ c, data, ingreso, superficie, hasta }) {
       {tarde && tarde.total !== 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{fmt(tarde.total)} de lo indirecto se capturó después de que terminó el periodo. Cuando terminó, lo indirecto decía {fmt(tarde.original)}.</div>}
       {c.hayMas && <button className="acc-link" style={{ marginTop: 8 }} onClick={() => setAbierto(x => !x)}>{abierto ? "Ocultar" : "Ver de dónde sale cada importe"}</button>}
       {abierto && <>
-        {c.ajustesLista.map(a => <div key={a.ev} className="text-xs" style={{ marginTop: 8 }}><b>{a.diferencia > 0 ? "+" : ""}{fmt(a.diferencia)}</b> · {fmtN(a.cantidad)} {a.unidad} de {a.articulo} del {a.fecha}: se capturó en {a.original == null ? "sin costo" : fmt(a.original)} y hoy se sabe que eran {fmt(a.recalculado)}. {a.porque} <span className="text-muted">La cifra original no se cambió.</span></div>)}
+        {c.ajustesLista.map(a => <div key={a.ev} className="text-xs" style={{ marginTop: 8 }}><b>{a.diferencia > 0 ? "+" : ""}{fmt(a.diferencia)}</b> · {fmtN(a.cantidad)} {a.unidad} de {a.articulo} del {fechaDicha(a.fecha)}: se capturó en {a.original == null ? "sin costo" : fmt(a.original)} y hoy se sabe que eran {fmt(a.recalculado)}. {a.porque} <span className="text-muted">La cifra original no se cambió.</span></div>)}
         {c.renglones.map((r, k) => (
           <div key={k} style={{ marginTop: 8 }}>
-            <button className="mo-act" style={{ width: "100%", background: "none", border: 0, color: "inherit", textAlign: "left", padding: 0 }} onClick={() => setCual(cual === k ? null : k)}><span className="text-sm">{r.fecha} · {r.vehiculo || r.nombreFuente}<div className="text-xs text-muted">{r.base}</div></span><span className="text-muted">{cual === k ? "−" : "?"}</span><b>{fmt(r.monto)}</b></button>
+            <button className="mo-act" style={{ width: "100%", background: "none", border: 0, color: "inherit", textAlign: "left", padding: 0 }} onClick={() => setCual(cual === k ? null : k)}><span className="text-sm">{fechaDicha(r.fecha)} · {r.vehiculo || r.nombreFuente}<div className="text-xs text-muted">{r.base}</div></span><span className="text-muted">{cual === k ? "−" : "?"}</span><b>{fmt(r.monto)}</b></button>
             {cual === k && <div className="text-xs text-muted" style={{ marginTop: 4 }}>{r.explica}{r.deUnTotalDe ? ` A la parcela ${parcela(r.parcelaId)} le tocaron ${fmt(r.deUnTotalDe)}; a esta siembra, su parte.` : ""} Es el mismo dinero que ya está en el historial de su origen: no es un gasto más.</div>}
           </div>
         ))}
@@ -232,7 +232,7 @@ function CierreDeMes({ data, add, session }) {
   return (<>
     <div className="card" style={s.estado === "cerrado" ? { borderColor: "var(--accent)" } : undefined}>
       <div className="flex-b" style={{ gap: 8, flexWrap: "wrap" }}><div className="card-title" style={{ marginBottom: 0 }}>Cierre de mes</div><BotonPdf quien={session?.nombre || ""} armar={() => hojaDelCierre(s.estado === "cerrado" ? { ...costo, ...s.cierre.datos } : costo, ciclosDelMes, { mes, estado: s.estado, nombreGasto: (k) => NOMBRE_DE_GASTO[k] || k })} /><input type="month" className="inp" aria-label="Mes que se cierra" style={{ width: 150 }} value={mes} max={hoy.slice(0, 7)} onChange={e => { setMes(e.target.value || mesPasado); setDice(""); setAvisos([]); setVer(null); }} /></div>
-      <div className="text-xs text-muted" style={{ margin: "6px 0 10px" }}>{s.estado === "cerrado" ? `Cerrado · versión ${s.cierre.version} · lo cerró ${s.cierre.quien?.nombre} el ${s.cierre.fecha}${s.cierre.datos.motivo ? ` · ${s.cierre.datos.motivo}` : ""}. Abajo están las cifras de ese día.` : s.estado === "reabierto" ? `Reabierto por ${s.reaperturas[s.reaperturas.length - 1].quien?.nombre}: ${s.reaperturas[s.reaperturas.length - 1].datos.motivo}. La versión ${s.cierre.version} se conserva.` : "Abierto. Estas cifras se calculan de lo registrado y todavía pueden moverse; cerrar guarda cómo quedaron."}</div>
+      <div className="text-xs text-muted" style={{ margin: "6px 0 10px" }}>{s.estado === "cerrado" ? `Cerrado · versión ${s.cierre.version} · lo cerró ${s.cierre.quien?.nombre} el ${fechaDicha(s.cierre.fecha)}${s.cierre.datos.motivo ? ` · ${s.cierre.datos.motivo}` : ""}. Abajo están las cifras de ese día.` : s.estado === "reabierto" ? `Reabierto por ${s.reaperturas[s.reaperturas.length - 1].quien?.nombre}: ${s.reaperturas[s.reaperturas.length - 1].datos.motivo}. La versión ${s.cierre.version} se conserva.` : "Abierto. Estas cifras se calculan de lo registrado y todavía pueden moverse; cerrar guarda cómo quedaron."}</div>
       {costo.rancho === 0 && s.estado !== "cerrado" ? <div className="text-sm text-muted">Ese mes no tiene costos ni gastos registrados.</div> : s.estado === "cerrado" ? tabla(s.cierre.datos.renglones, s.cierre.datos) : tabla(costo.renglones, costo)}
       {(() => { const de = (data.costoRaya?.actividades || []).filter(x => (x.fecha || "").slice(0, 7) === mes); if (!de.length) return null;
         const t = sumarDinero(de.map(x => x.costoTotal)), sin = sumarDinero(de.filter(x => !x.parcelaId && !x.esBodega).map(x => x.costoTotal));
@@ -257,7 +257,7 @@ function CierreDeMes({ data, add, session }) {
       </>}
       {dice && <div className="text-sm" style={{ color: "var(--red)", marginTop: 8 }}>{dice}</div>}
       {s.cierres.length > 1 && <div style={{ marginTop: 8 }}>{s.cierres.slice(0, -1).map(c => <button key={c.id} className="acc-link" style={{ marginRight: 10 }} onClick={() => setVer(ver === c.id ? null : c.id)}>{ver === c.id ? "Ocultar" : "Ver"} la versión {c.version}</button>)}</div>}
-      {foto && <div style={{ marginTop: 8, opacity: 0.85 }}><div className="text-xs text-muted">Versión {foto.version} · {foto.quien?.nombre} · {foto.fecha}{foto.datos.motivo ? ` · ${foto.datos.motivo}` : ""}</div>{tabla(foto.datos.renglones, foto.datos)}</div>}
+      {foto && <div style={{ marginTop: 8, opacity: 0.85 }}><div className="text-xs text-muted">Versión {foto.version} · {foto.quien?.nombre} · {fechaDicha(foto.fecha)}{foto.datos.motivo ? ` · ${foto.datos.motivo}` : ""}</div>{tabla(foto.datos.renglones, foto.datos)}</div>}
     </div>
     <CiclosDelRancho data={data} mes={mes} titulo="Este mes por ciclo" />
     <ConciliacionDelPersonal conc={conc} alCerrar={s.estado === "cerrado" ? s.cierre.datos.personal : null} />
@@ -271,7 +271,7 @@ function ConciliacionDelPersonal({ conc, alCerrar }) {
   if (!conc.filas.length && !conc.problemas.length) return null;
   return (
     <div className="card" style={conc.problemas.length ? { borderColor: "var(--gold)" } : undefined}>
-      <div className="card-title">Conciliación de prestaciones y bajas · {conc.mes}</div>
+      <div className="card-title">Conciliación de prestaciones y bajas · {mesEnPalabras(conc.mes)}</div>
       <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Una prestación es costo del mes en que se gana, no del mes en que se paga. Aquí se ve qué entró al costo este mes, qué se pagó (que no es costo) y qué se queda debiendo.</div>
       <div className="mo-act"><span>Entró al costo este mes<div className="text-xs text-muted">se generó {fmt(conc.generado)} · ajustes al determinar {fmt(conc.ajustes)} · costo nuevo por bajas {fmt(conc.nuevo)}</div></span><span /><b>{fmt(conc.alCosto)}</b></div>
       <div className="mo-act"><span>Se pagó este mes<div className="text-xs text-muted">no es costo: baja lo que se debe</div></span><span /><b>{fmt(conc.pagado)}</b></div>
@@ -285,7 +285,7 @@ function ConciliacionDelPersonal({ conc, alCerrar }) {
           {abre === k && <div className="text-xs text-muted">
             {f.porque.map((t, i) => <div key={i} style={{ marginTop: 3 }}>{t}</div>)}
             <div style={{ marginTop: 6 }}><b>Movimientos del mes</b></div>
-            {f.movimientos.map((m, i) => <div key={i}>{m.fecha} · {CLASE_DE_MOVIMIENTO[m.clase] || m.clase} · {m.costo !== 0 ? `${fmt(m.costo)} al costo` : `${fmt(m.pago)} pagados`}{m.explica ? ` · ${m.explica}` : ""}</div>)}
+            {f.movimientos.map((m, i) => <div key={i}>{fechaDicha(m.fecha)} · {CLASE_DE_MOVIMIENTO[m.clase] || m.clase} · {m.costo !== 0 ? `${fmt(m.costo)} al costo` : `${fmt(m.pago)} pagados`}{m.explica ? ` · ${m.explica}` : ""}</div>)}
           </div>}
         </div>); })}
     </div>);

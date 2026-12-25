@@ -379,7 +379,7 @@ test("avisa_con_los_dias_de_entrega_por_delante_no_el_dia_que_se_acaba", () => {
   assert.equal(p.diasDeEntrega, 3);
   assert.equal(p.entregaSupuesta, false);
   assert.equal(p.yaEsTarde, false);
-  assert.ok(p.dice.includes("antes del 2026-10-29"));
+  assert.ok(p.dice.includes("antes del 29 oct 2026"));
 });
 
 test("YA_se_paso_la_fecha_de_pedirlo_se_dice_sin_rodeos", () => {

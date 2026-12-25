@@ -1,5 +1,6 @@
 // La pantalla «Ganado» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { fechaDicha } from "../calculos.js";
 import { avisar, pedirTexto } from "../avisar.js";
 import { useState } from "react";
 import {
@@ -87,7 +88,7 @@ function Ganado({ data, add, upd, session, onClose }) {
             {a.raza && <div className="confirm-row"><span className="cr-label">Raza</span><span className="cr-val">{a.raza}</span></div>}
             {a.origen && <div className="confirm-row"><span className="cr-label">Origen</span><span className="cr-val">{a.origen}</span></div>}
             <div className="confirm-row"><span className="cr-label">Potrero</span><span className="cr-val">{potreros.find(p => p.id === a.potreroId)?.nombre || "sin potrero"}</span></div>
-            {a.baja && <div className="text-xs" style={{ color: "var(--red)", marginTop: 6 }}>Baja el {a.baja.fecha}: {a.baja.motivo}{a.baja.causa ? ` — ${a.baja.causa}` : ""}</div>}
+            {a.baja && <div className="text-xs" style={{ color: "var(--red)", marginTop: 6 }}>Baja el {fechaDicha(a.baja.fecha)}: {a.baja.motivo}{a.baja.causa ? ` — ${a.baja.causa}` : ""}</div>}
           </div>
 
           <div className="card">
@@ -96,7 +97,7 @@ function Ganado({ data, add, upd, session, onClose }) {
             {misPesajes.length > 0 && (
               <div className="mt-2">
                 {[...misPesajes].sort((x, y) => String(y.fecha).localeCompare(String(x.fecha))).map(pp => (
-                  <div key={pp.id} className="flex-b text-sm"><span className="text-muted">{pp.fecha}</span><span>{pp.kg} kg</span></div>
+                  <div key={pp.id} className="flex-b text-sm"><span className="text-muted">{fechaDicha(pp.fecha)}</span><span>{pp.kg} kg</span></div>
                 ))}
               </div>
             )}
@@ -113,7 +114,7 @@ function Ganado({ data, add, upd, session, onClose }) {
             {misTratos.length === 0 && <div className="text-sm text-muted">Sin tratamientos registrados.</div>}
             {[...misTratos].sort((x, y) => String(y.fecha).localeCompare(String(x.fecha))).map(t => (
               <div key={t.id} style={{ marginBottom: 6 }}>
-                <div className="flex-b text-sm"><span>{t.producto}</span><span className="text-muted">{t.fecha}</span></div>
+                <div className="flex-b text-sm"><span>{t.producto}</span><span className="text-muted">{fechaDicha(t.fecha)}</span></div>
                 <div className="text-xs" style={{ color: t.retiroDias == null ? "var(--gold)" : "var(--muted)" }}>
                   {t.retiroDias == null
                     ? "Sin tiempo de retiro capturado — búscalo en el frasco."

@@ -2,7 +2,7 @@
 // teléfono (gratis, sin IA), se comprueba con su propia aritmética y queda el día con lo que decía. Sólo los totales: los
 // nombres de clientes y proveedores del reporte NO se guardan.
 import { useMemo, useState } from "react";
-import { fmt } from "../calculos.js";
+import { fmt, fechaDicha } from "../calculos.js";
 import { today, quienDe } from "../piezas.jsx";
 import { leerReporteDeCaja, nuevoCorte, cortesDe } from "../reporteCaja.js";
 import { esDeBodega, catalogoDeBodega } from "../bodega.js";
@@ -24,8 +24,8 @@ function CajaBodega({ data, add, session, onClose }) {
       const r = leerReporteDeCaja(p.renglones || []);
       if (!r.ok) { setDice(r.dice); setLeyendo(false); return; }
       const c = nuevoCorte({ reporte: r.reporte, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
-      if (cortes.some(x => x.id === c.evento.id)) { setDice(`El reporte del ${r.reporte.desde} ya estaba.`); setLeyendo(false); return; }
-      add("eventos", c.evento); setDice(`Listo: el reporte del ${r.reporte.desde}.`);
+      if (cortes.some(x => x.id === c.evento.id)) { setDice(`El reporte del ${fechaDicha(r.reporte.desde)} ya estaba.`); setLeyendo(false); return; }
+      add("eventos", c.evento); setDice(`Listo: el reporte del ${fechaDicha(r.reporte.desde)}.`);
     } catch (e) { setDice(`No se pudo leer el PDF (${e?.message || e}).`); }
     setLeyendo(false);
   };
@@ -43,7 +43,7 @@ function CajaBodega({ data, add, session, onClose }) {
       {!veBodega && !cortes.length && <div className="text-sm text-muted" style={{ textAlign: "center", padding: "24px 0" }}>{["dueno", "admin"].includes(session?.role) ? "Todavía no hay nada registrado de la bodega." : "Lo que se vende en la bodega sólo lo ven la administración y Dirección: a tu perfil no le llega. Aquí salen los reportes de caja que suba la administración, y todavía no hay."}</div>}
       {veBodega && cortes.length > 0 && <h3 className="parte-titulo">Reportes de caja del programa anterior</h3>}
       {cortes.map(c => { const mal = c.cuentas.filter(x => !x.cuadra); return <div key={c.id} className="card" aria-label={`Corte del ${c.desde}`} style={{ borderColor: mal.length || c.cxc?.cuadra === false ? "var(--gold)" : undefined }}>
-        <div className="flex-b"><b>{c.desde}{c.hasta !== c.desde ? ` a ${c.hasta}` : ""}</b><span className="text-sm">Ventas {fmt(c.ventasBrutas)}</span></div>
+        <div className="flex-b"><b>{fechaDicha(c.desde)}{c.hasta !== c.desde ? ` a ${fechaDicha(c.hasta)}` : ""}</b><span className="text-sm">Ventas {fmt(c.ventasBrutas)}</span></div>
         <div className="text-xs text-muted">Efectivo {fmt(c.ventasEfectivo || 0)} · transferencia {fmt(c.ventasTransferencia || 0)} · crédito {fmt(c.creditoDetalle || 0)} · abonos {fmt((c.abonosEfectivo || 0) + (c.abonosTransferencia || 0))}{c.tickets ? ` · ${c.tickets} tickets` : ""}</div>
         <div className="text-xs text-muted">Por cobrar {fmt(c.cuentasPorCobrar || 0)} · se debe a proveedores {fmt(c.saldoProveedores || 0)} · caja contada {fmt(c.efectivoContado || 0)} (esperado {fmt(c.efectivoEsperado || 0)})</div>
         {mal.map((x, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginTop: 4 }}>No cuadra: {x.que}. El reporte dice {fmt(x.dice)} y con sus propias cifras da {fmt(x.esperado)} ({x.diferencia > 0 ? "+" : ""}{fmt(x.diferencia)}). {x.explica}</div>)}

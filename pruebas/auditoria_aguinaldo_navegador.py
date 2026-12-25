@@ -48,7 +48,7 @@ with sync_playwright() as p:
     A.get_by_label(re.compile("fecha de corte")).fill("2026-07-01"); A.locator(".form-group", has_text="fecha de corte").get_by_role("button", name="Guardar").click(); A.wait_for_timeout(800)
     tarjeta(A, "CARLOS INVENTADO").get_by_role("button", name="Ver mes por mes").click(); A.wait_for_timeout(400)
     c = plano(tarjeta(A, "CARLOS INVENTADO").inner_text())
-    caso("el aguinaldo de julio de quien cobra $3,500 por semana sale de 500 por día (la semana entre 7), y lo dice", "2026-07 · Aguinaldo: $636.99" in c and "× 500 (su sueldo de la semana (3500) entre 7, su salario diario" in c, c[:900])
+    caso("el aguinaldo de julio de quien cobra $3,500 por semana sale de 500 por día (la semana entre 7), y lo dice", "Julio de 2026 · Aguinaldo: $636.99" in c and "× $500 (su sueldo de la semana ($3,500) entre 7, su salario diario" in c, c[:900])
     caso("y no de 583.33 (la semana entre 6, que es su día de pago y de costo)", "583.33 (" not in c, c[:600])
     tarjeta(A, "CARLOS INVENTADO").get_by_role("button", name="Determinar").click()
     A.get_by_label("Qué prestación").select_option("aguinaldo"); A.get_by_label("De qué periodo").select_option("2026"); A.wait_for_timeout(300)
