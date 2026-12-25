@@ -1,0 +1,212 @@
+// DE QUÉ Y DE CUÁNDO SE PREGUNTA (24 dic). Al asistente se le entendía la pregunta (gasto, venta, cómo vamos) pero no de QUÉ: «¿cuánto llevamos gastado en
+// Rancho 4?» contestaba lo de todo el rancho; «¿cuánto rindió el frijol?», los kilos del chile; y «¿cuánto ganamos con el chile?», que el rancho perdía. Aquí
+// se reconoce lo preguntado y se contesta con la cuenta de su pantalla:
+//   · una PARCELA  su costo completo del cierre (`costoDe`), lo vendido ahí, y en qué;
+//   · un CULTIVO   por su ciclo, como en Reportes y Para decidir; si se dijeron fechas, lo de esas fechas. Es costo directo: lo indirecto es por parcela;
+//   · otra cosa    las líneas de Finanzas que la nombran (mano de obra, insumos, maquinaria), o los trabajos y gastos que la dicen. Si no hay, se dice.
+// Lo de todo el rancho sólo se contesta cuando se pregunta por todo. Y de las fechas que se dijeron: un día, del 1 al 15, de enero a marzo, desde octubre,
+// los últimos tres meses. Puro: no guarda nada.
+import { fmt, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, delRancho, periodoCorto } from "./calculos.js";
+import { porCiclo, cuentasDe, analisisDe } from "./porCiclo.js";
+import { nombreDelCultivo } from "./ciclosDelRancho.js";
+import { vendidoDe, gastadoDe, resultadoDe } from "./cuentas.js";
+
+const SIGNOS = /[¿?¡!.,;:«»"']/g;
+const sinAcentos = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const normalP = (t) => sinAcentos(t).replace(SIGNOS, " ").replace(/\s+/g, " ").trim();
+export const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+export const finDeMes = (mes) => { const [a, m] = mes.split("-").map(Number); return `${mes}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, "0")}`; };
+export const mesEnPalabras = (mes) => `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
+export const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
+export const Alza = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
+const dos = (n) => String(n).padStart(2, "0"), juntar = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l.at(-1)}`);
+
+// ─── De qué parcela ───────────────────────────────────────────────────────────────────────────────────────────────
+// Sólo cuando lo dicho casa con UNA: «Rancho 1» no es «Rancho 10», y «la 53» es la que lleva ese número. Con dos posibles no se escoge.
+export function parcelaDicha(frase, parcelas = []) {
+  const n = ` ${normalP(frase)} `;
+  const exactas = (parcelas || []).filter(p => { const nom = normalP(p.nombre); return nom && new RegExp(` ${nom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![0-9a-z])`).test(n); });
+  // La más larga gana («San Felipe 4» sobre una que se llamara «San Felipe»).
+  if (exactas.length) { const max = Math.max(...exactas.map(p => normalP(p.nombre).length)), mejores = exactas.filter(p => normalP(p.nombre).length === max); return mejores.length === 1 ? { parcela: mejores[0] } : { varias: mejores.map(p => p.nombre) }; }
+  const m = / (?:la|el|del|al|en) (\d{1,3}) (?!de |dias?|semanas?|meses|al? \d)/.exec(n);
+  if (m) { const c = (parcelas || []).filter(p => normalP(p.nombre).split(" ").includes(m[1]) && normalP(p.nombre).split(" ").length <= 2); if (c.length === 1) return { parcela: c[0] }; if (c.length > 1) return { varias: c.map(p => p.nombre) }; }
+  // Dicha a medias («Naranjo», «Don José»): si hay una sola, ésa; si hay varias, se pregunta cuál. «El rancho» a secas es todo el rancho, no Rancho 1.
+  const medias = (parcelas || []).map(p => ({ p, base: normalP(p.nombre).replace(/ (\d+|[a-z])$/, "") })).filter(x => x.base.length > 3 && !/^ranchos?$/.test(x.base) && n.includes(` ${x.base} `)), largo = Math.max(0, ...medias.map(x => x.base.length)), son = medias.filter(x => x.base.length === largo).map(x => x.p);
+  return son.length === 1 ? { parcela: son[0] } : son.length ? { varias: son.map(p => p.nombre) } : {};
+}
+
+// ─── De qué fechas ────────────────────────────────────────────────────────────────────────────────────────────────
+const LETRAS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12, quince: 15, veinte: 20, treinta: 30 };
+const SEMANA = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"], M = `(${MESES.join("|")})`, A = "(?: del?(?: ano)? (20\\d{2}))?";
+const menosMeses = (f, n) => { const [a, m, d] = f.split("-").map(Number), t = a * 12 + m - 1 - n, mes = `${Math.floor(t / 12)}-${dos(t % 12 + 1)}`, fin = finDeMes(mes); return `${mes}-${dos(Math.min(d, Number(fin.slice(8))))}`; };
+// «Este mes» si no se dice otra cosa (`deFabrica`). Un mes por su nombre es el del año que se diga o, si no, el más reciente que ya pasó o está corriendo.
+// (24 dic: «el año pasado» contestaba lo de éste; «desde octubre», sólo octubre; «el 15 de diciembre», todo diciembre.)
+export function periodoDicho(frase, hoy) {
+  const n = normalP(frase), anio = Number(hoy.slice(0, 4)), mesHoy = hoy.slice(0, 7), lunes = sumarDias(hoy, 1 - diaDeLaSemana(hoy)), dia = Number(hoy.slice(8)), num = (m) => MESES.indexOf(m) + 1;
+  const deDias = (que, a, b) => ({ desde: a, hasta: b, dice: `${que} (del ${diaConNombre(a)} al ${diaConNombre(b)})` }), alDia = (mes) => (mes === mesHoy ? ` (al ${dia})` : ""), hastaHoy = (f) => (f > hoy ? hoy : f);
+  const pasado = /\bano (pasado|anterior)\b/.test(n) ? anio - 1 : null, escrito = Number(/\b(20\d{2})\b/.exec(n)?.[1]) || null, suAnio = escrito || pasado;
+  const elMes = (m, a = suAnio) => `${a || (`${anio}-${dos(m)}` > mesHoy ? anio - 1 : anio)}-${dos(m)}`;
+  // Días dichos: «del 1 al 15 de diciembre», «del 28 de noviembre al 5 de diciembre», «el 15 de diciembre».
+  const r = new RegExp(`\\b(\\d{1,2})(?: de ${M}${A})? al? (\\d{1,2}) de ${M}${A}`).exec(n), u = !r && new RegExp(`\\b(\\d{1,2}) de ${M}${A}`).exec(n);
+  if (r) { const fin = elMes(num(r[5]), Number(r[6]) || suAnio), ini = r[2] ? (r[3] ? `${r[3]}-${dos(num(r[2]))}` : `${Number(fin.slice(0, 4)) - (num(r[2]) > num(r[5]) ? 1 : 0)}-${dos(num(r[2]))}`) : fin, a = `${ini}-${dos(r[1])}`, b = `${fin}-${dos(r[4])}`; if (a <= b && b <= finDeMes(fin)) return { desde: a, hasta: b, dice: periodoCorto(a, b) }; }
+  if (u) { const mes = elMes(num(u[2]), Number(u[3]) || suAnio), f = `${mes}-${dos(u[1])}`; if (f <= finDeMes(mes)) return { desde: f, hasta: f, dice: periodoCorto(f, f) }; }
+  const ult = new RegExp(`\\bultim[oa]s? (?:(\\d{1,3}|${Object.keys(LETRAS).join("|")}) )?(dia|semana|mes|ano)(?:s|es)?\\b`).exec(n);
+  if (ult) { const c = Number(ult[1]) || LETRAS[ult[1]] || 1, de = ult[2]; if (c > 0) return { desde: de === "dia" ? sumarDias(hoy, 1 - c) : de === "semana" ? sumarDias(hoy, 1 - 7 * c) : sumarDias(menosMeses(hoy, de === "ano" ? 12 * c : c), 1), hasta: hoy, dice: `en ${de === "semana" ? "las últimas" : "los últimos"} ${de === "mes" && c === 1 ? "30 días" : `${c === 1 && de !== "dia" ? (de === "ano" ? "doce meses" : "7 días") : `${c} ${{ dia: "días", semana: "semanas", mes: "meses", ano: "años" }[de]}`}`}`.replace("las últimas 7 días", "los últimos 7 días") }; }
+  // Meses por su nombre: uno, un tramo («de enero a marzo») o desde uno hasta hoy.
+  const dichos = [...n.matchAll(new RegExp(`\\b${M}\\b`, "g"))].map(x => num(x[1]));
+  if (dichos.length > 1 && dichos[0] !== dichos.at(-1)) {
+    const fin = elMes(dichos.at(-1)), ini = `${Number(fin.slice(0, 4)) - (dichos[0] > dichos.at(-1) ? 1 : 0)}-${dos(dichos[0])}`;
+    return { desde: `${ini}-01`, hasta: hastaHoy(finDeMes(fin)), dice: `de ${ini.slice(0, 4) === fin.slice(0, 4) ? MESES[dichos[0] - 1] : mesEnPalabras(ini)} a ${mesEnPalabras(fin)}${alDia(fin)}` };
+  }
+  if (dichos.length) {
+    const mes = elMes(dichos[0]), m = MESES[dichos[0] - 1];
+    if (new RegExp(`\\b(desde|a partir de|a partir del mes de) (?:el mes de |principios de |inicios de )?${m}\\b|\\b${m}${A} (para aca|a la fecha|a hoy|hasta hoy|hasta la fecha|hasta ahorita)\\b`).test(n)) return { desde: `${mes}-01`, hasta: hoy, dice: `desde ${mesEnPalabras(mes)}` };
+    return { mes, desde: `${mes}-01`, hasta: mes === mesHoy ? hoy : finDeMes(mes), dice: `en ${mesEnPalabras(mes)}${alDia(mes)}` };
+  }
+  if (suAnio && suAnio !== anio) return { desde: `${suAnio}-01-01`, hasta: `${suAnio}-12-31`, dice: `en todo ${suAnio}` };
+  if (suAnio || /\b(este|el|del|en el) ano\b|\ben lo que va del ano\b|\banual\b/.test(n)) return { desde: `${anio}-01-01`, hasta: hoy, dice: `en lo que va de ${anio}` };
+  if (/\bmes (pasado|anterior)\b/.test(n)) { const fin = sumarDias(`${mesHoy}-01`, -1), mes = fin.slice(0, 7); return { mes, desde: `${mes}-01`, hasta: fin, dice: `en ${mesEnPalabras(mes)}` }; }
+  if (/\bsemana (pasada|anterior)\b/.test(n)) return deDias("la semana pasada", sumarDias(lunes, -7), sumarDias(lunes, -1));
+  if (/\b(esta|la) semana\b/.test(n)) return deDias("esta semana", lunes, hoy);
+  const unDia = (que, d) => ({ desde: d, hasta: d, dice: `${que}, ${diaConNombre(d)}` });
+  if (/\b(antier|anteayer|antes de ayer)\b/.test(n)) return unDia("antier", sumarDias(hoy, -2));
+  if (/\bayer\b/.test(n)) return unDia("ayer", sumarDias(hoy, -1));
+  if (/\bhoy\b/.test(n)) return { desde: hoy, hasta: hoy, dice: "hoy" };
+  const s = SEMANA.findIndex(d => new RegExp(`\\bel (?:pasado )?${d}\\b`).test(n)); if (s >= 0) { const atras = (diaDeLaSemana(hoy) - s - 1 + 7) % 7 || 7, d = sumarDias(hoy, -atras); return { desde: d, hasta: d, dice: `el ${diaConNombre(d)}` }; }
+  return { mes: mesHoy, desde: `${mesHoy}-01`, hasta: hoy, dice: `en ${mesEnPalabras(mesHoy)} (al ${dia})`, ...(/\b(este|del|el) mes\b/.test(n) ? {} : { deFabrica: true }) };
+}
+// Al empezar el año, «este año» son unos días: lo que se pregunta sin decir de cuándo se contesta también con lo de antes.
+export const vaEmpezando = (hoy) => diasEntre(`${hoy.slice(0, 4)}-01-01`, hoy) < 60;
+// Lo de una parcela sin decir de cuándo: el año que va o, si apenas empieza, los últimos doce meses.
+export const elAnio = (hoy) => (vaEmpezando(hoy) ? { desde: sumarDias(hoy, -364), hasta: hoy, dice: "en los últimos doce meses" } : periodoDicho("este año", hoy));
+export const Dice = (p) => `${Alza(p.dice)}${p.dice.includes(",") ? "," : ""}`;
+
+// ─── De qué cultivo, y de qué otra cosa ───────────────────────────────────────────────────────────────────────────
+const raiz = (w) => { const r = w.replace(/(es|s|e)$/, "").replace(/c$/, "z"); return r === "tomat" ? "jitomat" : r; };
+// Los cultivos del rancho que se nombran, en singular o en plural («chiles», «frijoles»). «Maíz» es el amarillo y el blanco; «maíz amarillo», sólo ése.
+function cultivosDichos(w, data) {
+  const nombres = [...new Set([...porCiclo(data).renglones.map(r => r.cultivo), ...(data.siembras || []).map(s => nombreDelCultivo(s.cultivoNombre)), ...(data.cultivos || []).map(c => nombreDelCultivo(c.nombre))].filter(Boolean))];
+  const l = nombres.flatMap(nombre => { const c = normalP(nombre).split(" ").map(raiz), i = w.findIndex(x => raiz(x) === c[0]); return i < 0 ? [] : [{ nombre, i, largo: c.every((x, k) => raiz(w[i + k] || "") === x) ? c.length : 1 }]; });
+  const max = Math.max(0, ...l.map(x => x.largo)); return l.filter(x => x.largo === max);
+}
+const ANTES = new Set(["en", "de", "del", "con", "por", "para", "a", "al"]), ARTICULOS = new Set("el la los las lo un una unos unas este esta estos estas ese esa mi su nuestro nuestra puro pura solo".split(" "));
+const DE_TODO = new Set([...MESES, ...SEMANA, ...Object.keys(LETRAS), ..."que cual cuanto cuanta todo toda todos todas total general rancho ranchos agroselectos campo negocio empresa mes meses semana semanas ano anos dia dias hoy ayer antier fecha momento temporada ciclo ciclos periodo dinero pesos gasto gastos gastado costo costos costado venta ventas vendido ingreso ingresos utilidad utilidades ganancia ganancias perdida perdidas resultado resultados produccion parcela parcelas cultivo cultivos hectarea hectareas cada nosotros ahora ahorita aca aqui favor promedio pasado pasada anterior ultimo ultimos ultima ultimas inicio inicios principio principios partir manera verdad".split(" ")]);
+export const deTodos = (w) => DE_TODO.has(normalP(w)) || /^(gente|personal|trabajadores|clientes|proveedores|bodega|quien|quienes|banco)$/.test(normalP(w));
+// Lo que se nombra después de «en», «de», «con»… y no es una fecha, una parcela, un cultivo ni «todo». La palabra, como se escribió.
+function otraCosa(frase, w, usadas) {
+  const o = String(frase || "").replace(SIGNOS, " ").trim().split(/\s+/);
+  for (let i = 0; i < w.length; i++) {
+    const verbo = /^(cost|cuest|dej|vas?$|van$)/.test(w[i]) && ARTICULOS.has(w[i + 1]); if (!ANTES.has(w[i]) && !verbo) continue;
+    let j = i + 1; while (ARTICULOS.has(w[j])) j++;
+    if (!w[j] || !/^[a-z]{3,}$/.test(w[j]) || DE_TODO.has(w[j]) || usadas.has(j)) continue;
+    return w[j] === "mano" ? "mano de obra" : o[j];
+  }
+  return null;
+}
+// { parcela } · { varias } · { cultivos: [nombres] } · { otra } — o varias a la vez («semilla de ajo», «el riego de Rancho 4»). Vacío: de todo el rancho.
+export function deQueHabla(frase, data = {}) {
+  const p = parcelaDicha(frase, data.parcelas); if (p.varias) return p;
+  const w = normalP(frase).split(" "), nombre = p.parcela ? normalP(p.parcela.nombre).split(" ") : [], usadas = new Set(w.flatMap((x, i) => (nombre.includes(x) ? [i] : [])));
+  // La parcela «Alfalfa» no es además el cultivo: se contesta de la parcela, y se dice.
+  const c = cultivosDichos(w.map((x, i) => (usadas.has(i) ? "" : x)), data), tocaya = cultivosDichos(nombre, data).length > 0;
+  for (const x of c) for (let k = 0; k < x.largo; k++) usadas.add(x.i + k);
+  // Sin el nombre de la parcela, para leer las fechas: «Don José 1 de enero a marzo» no es el primero de enero.
+  const sinNombre = p.parcela ? ` ${normalP(frase)} `.replace(` ${normalP(p.parcela.nombre)} `, " ").trim() : "";
+  const otra = otraCosa(frase, w, usadas); return { ...p, ...(sinNombre ? { sinNombre } : {}), ...(tocaya ? { tocaya } : {}), ...(c.length ? { cultivos: c.map(x => x.nombre) } : {}), ...(otra ? { otra } : {}) };
+}
+// De qué fechas, ya sabiendo de qué se habla.
+export const cuando = (h, frase, hoy) => periodoDicho(h.sinNombre || frase, hoy);
+export const deTodo = (h) => !h.parcela && !h.cultivos && !h.otra;
+const donde = (h) => `${h.cultivos ? ` en ${juntar(h.cultivos)}` : ""}${h.parcela ? ` en ${h.tocaya ? "la parcela " : ""}${h.parcela.nombre}` : ""}`;
+const Inicio = (p, h) => { const d = donde(h); return `${Alza(p.dice)}${d || p.dice.includes(",") ? "," : ""}${d}`; };
+const esDe = (h, p = null) => (r) => (!h.parcela || r.parcelaId === h.parcela.id) && (!h.cultivos || h.cultivos.includes(r.cultivo)) && (!p || (r.fecha >= p.desde && r.fecha <= p.hasta));
+const enQue = (q) => { const l = q.porActividad.filter(a => a.total > 0); return l.length ? `En qué: ${l.slice(0, 3).map(a => `${a.tipo} ${fmt(a.total)}`).join(", ")}${l.length > 3 ? "…" : "."}` : ""; };
+const vaOFue = (p, hoy) => (p.hasta < hoy ? "fueron" : "van");
+const INDIRECTO = "Es el costo directo; lo indirecto (prestaciones, permisos, vehículos) se reparte por parcela, no por cultivo.";
+
+// Los ciclos de lo que se nombró, del más nuevo al más viejo, con su cuenta y lo que les falta por capturar.
+function ciclosDe(data, h, hoy) {
+  const m = new Map(), como = new Map(analisisDe(data, { hoy }).ciclos.map(c => [c.clave, c]));
+  for (const r of porCiclo(data).renglones) if (r.ciclo && esDe(h)(r)) { const x = m.get(r.ciclo.clave) || { clave: r.ciclo.clave, nombre: r.ciclo.nombre, l: [], desde: r.fecha, hasta: r.fecha }; m.set(x.clave, x); x.l.push(r); if (r.fecha < x.desde) x.desde = r.fecha; if (r.fecha > x.hasta) x.hasta = r.fecha; }
+  return [...m.values()].map(x => ({ ...x, ...cuentasDe(x.l), falta: como.get(x.clave)?.estado === "incompleto" ? como.get(x.clave).porqueIncompleto : [] })).sort((a, b) => b.hasta.localeCompare(a.hasta));
+}
+const ojo = (c) => (c.falta.length ? `· Ojo, le puede faltar costo (${c.falta[0]}).` : "");
+// Lo vendido que no dice de qué cultivo es: casi siempre, lo que tomó la bodega (su libro no lo dice). Sin esto, el ajo parece puro costo.
+const sinCultivoDicho = (data, p = null) => {
+  const l = porCiclo(data).renglones.filter(r => r.tipo === "ingreso" && !r.cultivo && (!p || (r.fecha >= p.desde && r.fecha <= p.hasta))), S = (x) => sumarDinero(x.map(r => r.monto)), m = S(l), bodega = S(l.filter(r => String(r.id).startsWith("bodega-")));
+  return m > 0 ? `Aparte hay ${fmt(m)} vendidos que no dicen de qué cultivo${bodega === m ? ": es lo que tomó la bodega" : bodega > 0 ? `; de eso, ${fmt(bodega)} es lo que tomó la bodega` : ""}.` : "";
+};
+
+// ─── Lo gastado ───────────────────────────────────────────────────────────────────────────────────────────────────
+export function gastadoEn(h, { q, hoy, data, costoDe }) {
+  if (h.otra) return loDeOtraCosa("gasto", h, { q, hoy, data, costoDe });
+  if (h.cultivos && q.deFabrica) {
+    const l = ciclosDe(data, h, hoy).filter(c => c.total > 0); if (!l.length) return { sinDatos: true, texto: `No hay ningún costo registrado${donde(h)}.` };
+    return { irA: "reportes", texto: [...l.slice(0, 3).flatMap(c => [`${c.nombre}${h.parcela ? ` en ${h.parcela.nombre}` : ""} (${periodoCorto(c.desde, c.hasta)}): ${fmt(c.total)} de costo directo.`, `· ${enQue(c)}`, ojo(c)]), INDIRECTO].filter(x => x && x !== "· ").join("\n") };
+  }
+  const p = q.deFabrica ? elAnio(hoy) : q, d = cuentasDe(porCiclo(data).renglones.filter(esDe(h, p)));
+  if (h.cultivos) return d.total > 0 ? { irA: "reportes", texto: [`${Inicio(p, h)} ${vaOFue(p, hoy)} ${fmt(d.total)} de costo directo.`, enQue(d), INDIRECTO].filter(Boolean).join("\n") } : { sinDatos: true, texto: `No hay ningún costo registrado ${p.dice}${donde(h)}.` };
+  const k = costoDe({ desde: p.desde, hasta: p.hasta }), r = k.renglones.find(x => x.parcelaId === h.parcela.id); if (!(r?.completo > 0)) return { sinDatos: true, texto: `No hay ningún costo registrado ${p.dice}${donde(h)}.` };
+  const por = [...d.costos.reduce((m, x) => m.set(x.cultivo || "sin cultivo dicho", sumarDinero(m.get(x.cultivo || "sin cultivo dicho") || 0, x.monto)), new Map())].sort((a, b) => b[1] - a[1]);
+  return { irA: "reportes", texto: [`${Inicio(p, h)} ${vaOFue(p, hoy)} ${fmt(r.completo)}${r.indirecto > 0 ? `: ${fmt(r.directo)} de lo trabajado y lo usado ahí, y ${fmt(r.indirecto)} de lo indirecto que le toca` : " de costo"}.`, enQue(d), por.length > 1 ? `Por cultivo: ${por.map(([c, m]) => `${c} ${fmt(m)}`).join(", ")}.` : "", k.pendiente > 0 ? `En esas fechas hay ${fmt(k.pendiente)} de costos indirectos del rancho sin repartir: no están en ninguna parcela.` : ""].filter(Boolean).join("\n") };
+}
+// Por hectárea, los ciclos de ese cultivo, como en Para decidir.
+export function porHectareaDe(h, { hoy, data, numero }) {
+  const l = analisisDe(data, { hoy }).ciclos.filter(c => h.cultivos.includes(nombreDelCultivo(c.cultivo)) && c.costo > 0).sort((a, b) => b.ultimo.localeCompare(a.ultimo)); if (!l.length) return { sinDatos: true, texto: `No hay ningún costo registrado${donde(h)}.` };
+  return { texto: [...l.slice(0, 3).map(c => `${c.nombre}: ${fmt(c.costo)}${c.porHa ? ` en ${numero(c.ha)} ha = ${fmt(Math.round(c.porHa))} por hectárea` : ` (faltan las hectáreas${c.faltanHa.length ? ` de ${juntar(c.faltanHa)}` : ""}: por hectárea no se sabe)`}`), INDIRECTO].join("\n") };
+}
+// ─── Lo vendido ───────────────────────────────────────────────────────────────────────────────────────────────────
+export function vendidoEn(h, { q, hoy, data }) {
+  if (h.otra) return loDeOtraCosa("venta", h, { q, hoy, data });
+  if (h.cultivos && q.deFabrica) {
+    const l = ciclosDe(data, h, hoy).filter(c => c.ingresoTotal > 0), aparte = sinCultivoDicho(data); if (!l.length) return { sinDatos: true, texto: `No hay ninguna venta registrada${donde(h).replace(/^ en/, " de")}.${aparte ? ` ${aparte}` : ""}` };
+    return { texto: [...l.slice(0, 3).map(c => `${c.nombre}${h.parcela ? ` en ${h.parcela.nombre}` : ""}: ${fmt(c.ingresoTotal)} vendidos.`), aparte, "Es lo vendido, se haya cobrado o no."].filter(Boolean).join("\n") };
+  }
+  const p = q.deFabrica ? elAnio(hoy) : q, d = cuentasDe(porCiclo(data).renglones.filter(esDe(h, p))), aparte = h.cultivos ? sinCultivoDicho(data, p) : "";
+  return d.ingresoTotal > 0 ? { texto: [`${Inicio(p, h)} ${vaOFue(p, hoy)} ${fmt(d.ingresoTotal)} de ventas.`, aparte, "Es lo vendido, se haya cobrado o no."].filter(Boolean).join("\n") } : { sinDatos: true, texto: `No hay ninguna venta registrada ${p.dice}${donde(h)}.${aparte ? ` ${aparte}` : ""}` };
+}
+// ─── Cómo va ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// Lo que todavía no vende no «pierde», y sin costo registrado no se sabe si ganó.
+const contra = (vendido, costo) => [`· Se vendió ${fmt(vendido)}`, costo > 0 ? `· Costó ${fmt(costo)}` : "· De lo que costó no hay nada registrado: no se sabe si quedó algo", costo > 0 ? (vendido >= costo ? `A favor: ${fmt(sumarDinero(vendido, -costo))}` : `En contra: ${fmt(sumarDinero(costo, -vendido))}`) : ""].filter(Boolean);
+export function comoVa(h, { q, hoy, data, costoDe }) {
+  if (h.cultivos && q.deFabrica) {
+    const l = ciclosDe(data, h, hoy).filter(c => c.total > 0 || c.ingresoTotal > 0); if (!l.length) return { sinDatos: true, texto: `No hay ventas ni costos registrados${donde(h).replace(/^ en/, " de")}.` };
+    return { irA: "reportes", texto: [...l.slice(0, 3).flatMap(c => { const n = `${c.nombre}${h.parcela ? ` en ${h.parcela.nombre}` : ""}`; return c.ingresoTotal > 0 ? [`${n}:`, ...contra(c.ingresoTotal, c.total), ojo(c)] : [`${n}: lleva ${fmt(c.total)} de costo directo y no tiene ventas a su nombre.`]; }), sinCultivoDicho(data), INDIRECTO].filter(Boolean).join("\n") };
+  }
+  const p = q.deFabrica ? elAnio(hoy) : q, d = cuentasDe(porCiclo(data).renglones.filter(esDe(h, p))), costo = h.cultivos ? d.total : costoDe({ desde: p.desde, hasta: p.hasta }).renglones.find(x => x.parcelaId === h.parcela.id)?.completo || 0;
+  if (!(d.ingresoTotal > 0) && !(costo > 0)) return { sinDatos: true, texto: `No hay ventas ni costos registrados ${p.dice}${donde(h)}.` };
+  return { irA: "reportes", texto: (d.ingresoTotal > 0 ? [`${Inicio(p, h)}:`, ...contra(d.ingresoTotal, costo), h.cultivos ? INDIRECTO : ""] : [`${Inicio(p, h)} ${vaOFue(p, hoy)} ${fmt(costo)} de costo${h.cultivos ? " directo" : ""} y no hay ventas registradas.`]).filter(Boolean).join("\n") };
+}
+
+// ─── Otra cosa: mano de obra, insumos, diésel, luz, el deshierbe ──────────────────────────────────────────────────
+// Las líneas de Finanzas que la nombran, con su nombre de ahí. Lo demás se busca en los trabajos y en los gastos.
+const LINEAS = [[/^(mano|nominas?|rayas?|sueldos?|salarios?|personal|gente|trabajador(es)?)\b/, ["mo", "personal", "prestaciones", "bonos", "bajas"]], [/^insumos?$/, ["insumos", "insumos_directos", "ajustes_insumos", "consumo_general", "ajustes_generales"]], [/^(maquinaria|maquinas?|tractor(es)?|vehiculos?)$/, ["maq_cuota", "vehiculos"]], [/^(prestacion(es)?|aguinaldos?|vacaciones)$/, ["prestaciones"]], [/^(bonos?|incentivos?)$/, ["bonos"]], [/^mermas?$/, ["mermas"]]];
+const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+function loDeOtraCosa(que, h, { q, hoy, data, costoDe }) {
+  const n = normalP(h.otra), dice = `«${h.otra}»`, p = q.deFabrica && !deTodo({ ...h, otra: null }) ? elAnio(hoy) : q, suyo = !deTodo({ ...h, otra: null }), r = resultadoDe(data, { desde: p.desde, hasta: p.hasta });
+  const lineas = [], busca = new RegExp(`\\b${raiz(n.split(" ")[0]).replace(/[^a-z0-9]/g, "")}`), S = (l) => sumarDinero(l.map(x => Number(x.monto) || 0));
+  if (que === "gasto" && !suyo) {
+    const claves = LINEAS.find(([re]) => re.test(n))?.[1]; if (claves) lineas.push(...r.lineas.filter(l => claves.includes(l.clave) && l.monto).map(l => `· ${l.nombre}: ${fmt(l.monto)}`));
+    if (/^bodegas?$/.test(n)) { const c = costoDe({ desde: p.desde, hasta: p.hasta }), g = (c.generales?.porCategoria || []).filter(x => /bodega/.test(x.categoria)); if (c.bodega?.total > 0) lineas.push(`· Trabajo de bodega: ${fmt(c.bodega.total)}`); for (const x of g) if (x.monto > 0) lineas.push(`· ${Alza(String(x.categoria).replace(/_/g, " "))}: ${fmt(x.monto)}`); }
+  }
+  if (que === "venta" && !suyo) lineas.push(...r.lineasIngreso.filter(l => busca.test(normalP(l.nombre))).map(l => `· ${l.nombre}: ${fmt(l.monto)}`));
+  if (!lineas.length) {
+    // Un trabajo puede venir en varios renglones (repartido entre dos siembras): se cuenta una vez.
+    const t = que === "gasto" ? porCiclo(data).renglones.filter(x => x.tipo === "costo" && x.fuente && esDe(h, p)(x) && busca.test(normalP(x.actividad))) : [];
+    const g = vivos(delRancho(que === "gasto" ? gastadoDe(data) : vendidoDe(data))).filter(x => esDe({ parcela: h.parcela, cultivos: h.cultivos }, p)({ ...x, cultivo: nombreDelCultivo(x.cultivo) }) && busca.test(normalP([x.concepto, x.categoria, x.proveedor, x.cliente, x.metodo, x.notas || x.nota].filter(Boolean).join(" ").replace(/_/g, " "))));
+    if (t.length) lineas.push(`· Trabajos de ${dice}: ${fmt(S(t))} en ${cuantos(new Set(t.map(x => x.id)).size, "registro", "registros")}`);
+    if (g.length) lineas.push(que === "gasto" ? `· Gastos que dicen ${dice}: ${fmt(S(g))} en ${cuantos(g.length, "gasto", "gastos")}` : `· Lo vendido que dice ${dice}: ${fmt(S(g))} en ${cuantos(g.length, "venta", "ventas")}`);
+  }
+  const total = suyo ? (que === "gasto" ? gastadoEn : vendidoEn)({ ...h, otra: null }, { q: p, hoy, data, costoDe }).texto.split("\n")[0]
+    : que === "gasto" ? `Todo el rancho, en esas fechas: ${fmt(costoDe({ desde: p.desde, hasta: p.hasta }).rancho)} entre costo y gasto.` : `Todo lo vendido en esas fechas: ${fmt(r.ingresos)}.`;
+  if (!lineas.length) return { sinDatos: true, texto: `${Inicio(p, h)} no hay ${que === "gasto" ? "ningún trabajo ni gasto" : "ninguna venta"} que diga ${dice}.\n${total}` };
+  return { texto: [`${Inicio(p, h)}, de ${dice}:`.replace(",,", ","), ...lineas, total].join("\n") };
+}
+
+// ─── A quién ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// La persona o el proveedor que se nombra: el que tiene todas sus palabras en la pregunta o, si no, una que sólo es suya («¿cuánto le debemos a Semillas?»).
+export function aQuien(frase, nombres = []) {
+  const n = new Set(normalP(frase).split(" ")), l = [...new Set(nombres.filter(Boolean))].map(nombre => ({ nombre, w: normalP(nombre).split(" ").filter(x => x.length > 3) })).filter(x => x.w.length);
+  const todas = l.filter(x => x.w.every(y => n.has(y))).sort((a, b) => b.w.length - a.w.length)[0]; if (todas) return todas.nombre;
+  const una = l.filter(x => x.w.some(y => n.has(y) && l.filter(z => z.w.includes(y)).length === 1)); return una.length === 1 ? una[0].nombre : null;
+}

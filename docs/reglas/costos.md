@@ -451,6 +451,8 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
 - **`src/bodegaYRancho.js`**: lo que la bodega le tomó, le entregó y le debe al rancho. Cuenta DESDE que la app tiene la nómina del
   rancho (`inicioDeCostos`); lo de antes se dice y no infla la utilidad. A quien la base no le manda lo de la bodega (finanzas,
   agrónomo, encargado: hoja 65) se le dice que su resultado va sin eso (`faltaLaBodega`), también en ¿Cómo vamos?.
+  Lo que se vende en el punto de venta de la app llega **con su cultivo** (24 dic: el producto lo dice, «AJO #10», «CHILE GUAJILLO»), y así cuenta en su ciclo;
+  el libro de Excel no dice qué producto fue y se queda sin cultivo, dicho aparte.
 
 **UN SOLO MOTOR POR CICLO: `src/porCiclo.js` (23 dic).** Finanzas, Reportes, ¿Cómo vamos?, el mapa, Variedades y cada siembra leen de
 ahí (`ciclosDe`, `analisisDe`, `reporteSiembra`, `reportesPorVariedad`, `cosechadoEntre`, `ultimoCicloPorParcela`): el reporte de una

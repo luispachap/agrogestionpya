@@ -28,7 +28,9 @@ export function hojaDeCiclos(R0, { nombreParcela = (id) => id, periodo = "Todo l
   }
   if (R.sinCultivo.costo || R.sinCultivo.ingresos) filas.push(["De ningún ciclo (general, ausencias…)", "", $(R.sinCultivo.costo), $(R.sinCultivo.ingresos), $(sumarDinero(R.sinCultivo.ingresos, -R.sinCultivo.costo))]);
   secciones.push({ titulo: "Resumen", tabla: { columnas: [{ t: "Ciclo" }, { t: "Fechas" }, { t: "Costo", num: true }, { t: "Ingresos", num: true }, { t: "Resultado", num: true }], filas,
-    total: ["Total", "", $(R.costo), $(R.ingresos), $(R.utilidad)] } });
+    total: ["Total", "", $(R.costo), $(R.ingresos), $(R.utilidad)] },
+    // Sin esto el ajo parece puro costo: lo que tomó la bodega entra al total y a ningún ciclo.
+    ...(R.sinCultivo.deLaBodega > 0 ? { notas: [`De lo que no es de ningún ciclo, ${fmtPdf(R.sinCultivo.deLaBodega)} de ingresos es lo que tomó la bodega: su libro no dice de qué cultivo fue, y el resultado de cada ciclo va sin eso.`] } : {}) });
   // 2. Por momento: preparación, campo, cosecha, postcosecha.
   secciones.push({ titulo: "Costo por momento del ciclo", tabla: { columnas: [{ t: "Ciclo" }, ...MOM.map(k => ({ t: MOMENTOS_DEL_CICLO[k], num: true })), { t: "Total", num: true }],
     filas: R.ciclos.map(c => [c.nombre, ...MOM.map(k => $(c.momentos[k])), $(c.costo)]) } });

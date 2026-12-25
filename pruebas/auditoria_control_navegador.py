@@ -148,7 +148,12 @@ with sync_playwright() as p:
     ir(A, "aldia"); tx = cuerpo(A)
     caso("¿Alcanza? usa ese saldo con su fecha de corte", "CAJA DEL RANCHO: $8,000 al 2026-11-15, hace 4 día(s)" in tx, tx[:700])
     caso("subió", subio(A))
-    C = aparato(ADM); d2 = C.evaluate("() => ({ ex: window.__agroDatos.inventario.find(i => i.id === 'i-urea').existencia, s: (window.__agroDatos.bolsas.find(b => b.id === 'b-caja').saldoInicial || {}).monto, t: window.__agroDatos.trabajadores.length })")
+    C = aparato(ADM)
+    # Dentro ya está, pero un aparato nuevo todavía baja: se espera a que llegue lo que se va a leer, no un rato fijo (24 dic, con la máquina cargada).
+    for _ in range(80):
+        if C.evaluate("() => (window.__agroDatos.inventario || []).some(i => i.id === 'i-urea') && (window.__agroDatos.bolsas || []).some(b => b.id === 'b-caja')"): break
+        C.wait_for_timeout(500)
+    d2 = C.evaluate("() => ({ ex: window.__agroDatos.inventario.find(i => i.id === 'i-urea').existencia, s: (window.__agroDatos.bolsas.find(b => b.id === 'b-caja').saldoInicial || {}).monto, t: window.__agroDatos.trabajadores.length })")
     caso("en otro teléfono: la urea en 40, la caja con $8,000 y los tres trabajadores", d2 == {"ex": 40, "s": 8000, "t": 3}, d2)
     caso("ninguna pantalla tronó", not errs, errs[:3])
     caso("la nube no rechazó ningún registro por identificador ocupado", not nube.ocupados, nube.ocupados[:3])

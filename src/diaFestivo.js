@@ -25,15 +25,15 @@ import { sueldoVigente, sumarDinero, sumarDias, diaConNombre } from "./calculos.
 export function comoEstaElDia({ fecha, personas = [], eventos = [], actividades = [], asistencia = [] }) {
   const { gente, por } = registradosPorDia({ personas, eventos, actividades, asistencia, desde: fecha, hasta: fecha });
   const algo = por.get(fecha) || new Set(), aus = ausenciasDe(eventos, { desde: fecha, hasta: fecha }), conAus = new Set(aus.map(e => e.datos.trabajadorId)), dec = decisionesDeJornada(eventos);
-  const deLaGente = new Set(gente.map(p => p.id));
+  // En el orden de la lista: los registros se guardan en el mismo instante y salían en cualquier orden (24 dic).
+  const lugar = new Map(gente.map((p, i) => [p.id, i])), deClase = (c) => aus.filter(e => e.datos.clase === c && lugar.has(e.datos.trabajadorId)).sort((a, b) => lugar.get(a.datos.trabajadorId) - lugar.get(b.datos.trabajadorId));
   // Cómo se paga un día se decide sobre su JORNADA (que checó o que se le pintó el día). A quien sólo se le tecleó una
   // actividad en otra pantalla, o hizo un destajo, esa decisión no le movería el pago: se le da como bono, y se dice.
   const conJornada = new Set(vigentes(eventos).filter(e => e.fecha === fecha && (e.tipo === TIPO_MARCA || e.tipo === TIPO_ASIGNACION)).flatMap(e => [e.datos?.trabajadorId, ...(e.datos?.trabajadorIds || [])]));
   return {
     fecha, festivo: festivoEn(fecha),
     faltan: gente.filter(p => !algo.has(p.id) && leToca(p, fecha) && (!p.fechaIngreso || p.fechaIngreso <= fecha)),
-    puestos: aus.filter(e => e.datos.clase === "festivo" && deLaGente.has(e.datos.trabajadorId)),
-    vacaciones: aus.filter(e => e.datos.clase === "vacaciones" && deLaGente.has(e.datos.trabajadorId)),
+    puestos: deClase("festivo"), vacaciones: deClase("vacaciones"),
     trabajaron: gente.filter(p => algo.has(p.id) && !conAus.has(p.id)).map(p => {
       const sueldo = sueldoVigente(p, fecha).sueldo, porDia = (p.modalidadPago || "dia") === "dia" && conJornada.has(p.id);
       return { persona: p, porDia, sueldo, doble: porDia ? sumarDinero(sueldo, sueldo) : null, decidido: dec.get(`${p.id}|${fecha}`)?.datos.pago || null };

@@ -185,6 +185,17 @@ test("cuando_la_bodega_venda_en_la_app_sus_libros_dejan_de_contar_para_el_rancho
   assert.deepEqual(mueve({ eventos: [venta, libros] }), da(900 + 700, 0, 1000, 0), "del 12, el libro; del 20 en adelante, lo vendido en la app");
 });
 
+// 24 dic: el ticket de la bodega dice «AJO #10», y a las cuentas del rancho llegaba como producto sin cultivo: el ciclo del ajo, puro costo.
+test("lo_que_la_bodega_vende_del_rancho_en_la_app_dice_su_cultivo_y_llega_a_su_ciclo", () => {
+  const r = (nombre, categoria, clase, importe) => ({ productoId: nombre, nombre, categoria, clase, kilos: 1, precio: importe, importe }), venta = (folio, renglones) => ev("bod_venta", "2026-11-20", { folio, clienteId: "c", cliente: "Cliente", formaPago: "efectivo", total: S(renglones.map(x => x.importe)), renglones });
+  const eventos = [venta("F1", [r("AJO #10", "AJOS", "rancho", 700), r("CHILE GUAJILLO", "CHILES SECOS", "rancho", 300), r("AJO #9 (comprado)", "AJOS", "terceros", 999)]), venta("F2", [r("AJO #6", "AJOS", "rancho", 1000), r("COSTALES", "OTROS", "rancho", 50)])], d = armar({ eventos });
+  assert.deepEqual(mueve({ eventos }).vende, 2050); assert.deepEqual(d.ingresosContables.filter(x => x._de === "bodega").map(x => [x.cultivo, x.monto]).sort(), [["", 50], ["Ajo", 1700], ["Chile", 300]]);
+  const c = ciclosDe(d).ciclos; assert.equal(c.find(x => x.clave === "Ajo|2026").ingresos, 1700, "el ajo que se vende en noviembre es del que se cosechó este año"); assert.equal(c.find(x => x.cultivo === "Chile").ingresos, 300);
+  assert.equal(new Set(d.ingresosContables.map(x => x.id)).size, d.ingresosContables.length, "cada renglón con su identificador");
+  // Lo del libro de Excel no dice de qué cultivo: se queda aparte, y se dice que es de la bodega.
+  const l = ciclosDe(armar({ eventos: [libro({ ranchoCompra: 900 })], ingresos: [{ id: "g1", fecha: D, monto: 40, concepto: "Chatarra", categoria: "otro_ingreso" }] })).sinCultivo; assert.deepEqual([l.ingresos, l.deLaBodega], [940, 900]);
+});
+
 test("decir_que_fue_una_venta_lo_que_entro_a_la_raya_lo_vuelve_ingreso_y_decir_que_era_del_rancho_lo_quita_del_flujo", () => {
   const l = lote([caja("DE TOMATILLOS", 620, "entrada")]), renglon = armar({ eventos: [l] }).cajaRaya.porDecir[0];
   const dicho = (que, cultivo) => decirQueEntro({ renglon, que, cultivo, quien: ADM, cuando: a("2026-12-01"), fecha: "2026-12-01", azar: az() }).evento;

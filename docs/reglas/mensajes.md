@@ -128,7 +128,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   suficientes pues se dice»).** En la conversación con AgroGestión una PREGUNTA se contesta con lo ya registrado:
   lo gastado de un mes y en qué (`costoDe`, la cuenta del cierre), por hectárea por parcela, la última aplicación de
   una parcela, el último riego, los pendientes y de quién son, lo que se debe y lo por cobrar, lo que salió por
-  báscula de un año contra el anterior, lo de hoy, cuánto se vendió, cómo vamos (24 dic), y la lluvia de este año contra la del pasado (archivo histórico;
+  báscula de un año contra el anterior, lo de hoy, cuánto se vendió, cómo vamos, lo que se le pagó a la gente (el flujo de efectivo; 24 dic), y la lluvia de este año contra la del pasado (archivo histórico;
   necesita el rancho ubicado). Reglas: **la cuenta la hace la app con la función de su pantalla** (aquí no se suma
   dinero por otro lado y ningún modelo calcula ni redacta una cifra: entender es con reglas, sin IA); **lo que no hay
   se dice** («no hay nada registrado», nunca un cero); **a cada quien sólo lo que ya puede ver** (cada consulta dice de
@@ -138,9 +138,15 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   Y las reglas de registro no encontraron nada; «cuando acabe el riego, que pasen al 4» es una instrucción. La que no
   se sabe contestar lo dice y enseña las que sí. La respuesta lleva botón a su pantalla (`consulta.irA`). **Se contesta de las fechas que se dijeron** (`periodoDicho`; 24 dic: «el año
   pasado» contestaba lo de éste y «la semana pasada», lo del mes): esta semana o la pasada, ayer, un mes, un año. Los primeros dos meses del año, lo
-  que se pregunta sin decir de cuándo trae también lo de antes. **Una
+  que se pregunta sin decir de cuándo trae también lo de antes. **Y se contesta DE LO QUE SE PREGUNTÓ** (`src/deQueSePregunta.js`; 24 dic: «¿cuánto llevamos
+  gastado en Rancho 4?» contestaba lo de todo el rancho; «¿cuánto ganamos con el chile?», que el rancho perdía; «¿cuánto rindió el frijol?», los kilos del
+  chile): de una parcela, su costo del cierre; de un cultivo, sus ciclos como en Reportes (costo directo, y se dice); de otra cosa («diésel», «mano de
+  obra», «deshierbe»), las líneas de Finanzas que la nombran o los trabajos y gastos que la dicen, y si no hay, que no hay; de un proveedor o una persona,
+  sólo lo suyo; el riego y las aplicaciones de un cultivo, los de sus parcelas. Una parcela dicha a medias («Naranjo») pregunta cuál. Lo del rancho completo sólo cuando se pregunta por todo (`deTodo`). Lo vendido que no
+  dice de qué cultivo es (casi todo, lo que tomó la bodega) se dice aparte: si no, el ajo parece puro costo. Fechas: también un día, del 1 al 15, de enero
+  a marzo, desde octubre y los últimos tantos días. **Una
   consulta nueva se agrega a `C` y a `ORDEN`, con sus `pantallas` y su prueba, y usa la función que su pantalla ya
-  tiene.** Las de ganado no están (Luis: «sin meternos tanto a la ganadería»). Recorrido: `dicho_navegador` (65).
+  tiene.** Las de ganado no están (Luis: «sin meternos tanto a la ganadería»). Recorridos: `dicho_navegador` (67) y `auditoria_cambio_de_anio`.
 - **LA FACTURA EN LA CONVERSACIÓN (9 dic).** Un XML de CFDI adjunto en Mensajes se abre en el aparato (`leerPapel` con
   `textoArchivo`, sin IA) y viaja como `m.papel.lectura` (chat.js lo trata igual que la foto leída; `deQue:
   "archivo"`): sale la propuesta del gasto con total, proveedor, fecha y folio, y al confirmar queda el gasto con

@@ -2,6 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { esPregunta, entenderPregunta, parcelaDicha, periodoDicho, contestar, decirLluvia, periodosDeLluvia, loQueSeSabeContestar, CONSULTAS } from "./consultas.js";
+import { costoDe } from "./cuentas.js";
+import { nuevaSalida } from "./salidas.js";
+import { nuevoRiego, fichaDePozo } from "./riego.js";
+import { nuevoEvento } from "./eventos.js";
 
 const HOY = "2026-12-09";
 const ADMIN = ["contabilidad", "reportes", "aplicaciones", "riego", "tareas", "eldia", "indicaciones", "deudas", "consignaciones", "rendimiento-parcelas", "salidas", "operacion", "resumen", "chat"];
@@ -207,4 +211,125 @@ test("se_le_puede_preguntar_cuanto_se_vendio_como_vamos_y_quien_nos_debe", () =>
 test("lo_que_se_nos_debe_incluye_lo_prestado_al_personal_a_quien_puede_verlo", () => {
   const data = { prestamos: [{ id: "q1", trabajadorId: "t1", monto: 1000, abonado: 300, estado: "activo" }, { id: "q2", trabajadorId: "t1", monto: 200, estado: "activo" }, { id: "q3", trabajadorId: "t2", monto: 500, abonado: 500, estado: "pagado" }, { id: "q4", trabajadorId: "t3", monto: 50, estado: "activo", cancelado: true }, { id: "q5", trabajadorId: "t4", monto: 90, estado: "solicitado" }] };
   assert.match(pregunta("¿Quién nos debe?", data, { pantallasDelRol: [...ADMIN, "nomina"] }).texto, /Prestado al personal: \$900 a 1 persona\./); assert.doesNotMatch(pregunta("¿Quién nos debe?", data).texto, /Prestado/);
+});
+
+// ─── De qué se pregunta (24 dic): una parcela, un cultivo u otra cosa. «¿Cuánto llevamos gastado en Rancho 4?» contestaba lo de todo el rancho ───────
+const RANCHO = {
+  parcelas: [{ id: "p53", nombre: "El 53", hectareas: 10 }, { id: "p4", nombre: "Rancho 4", hectareas: 5 }],
+  cultivos: [{ id: "c1", nombre: "Chile mirasol" }, { id: "c2", nombre: "Ajo" }, { id: "c3", nombre: "Frijol" }],
+  siembras: [{ id: "s1", parcelaId: "p53", cultivoNombre: "Chile mirasol", fechaSiembra: "2026-04-10", fechaCosechaReal: "2026-11-30", estado: "cosechada", superficie: 10 }, { id: "s2", parcelaId: "p4", cultivoNombre: "Ajo", fechaSiembra: "2026-10-01", fechaCosechaEstimada: "2027-05-30", estado: "activa", superficie: 5 }],
+  actividades: [{ id: "a1", fecha: "2026-06-10", parcelaId: "p53", tipo: "Deshierbe", costoMO: 3000, costoInsumos: 0, costoMaq: 0, costoTotal: 3000 }, { id: "a2", fecha: "2026-12-03", parcelaId: "p4", tipo: "Riego", costoMO: 700, costoInsumos: 0, costoMaq: 0, costoTotal: 700 }],
+  ingresos: [{ id: "g1", fecha: "2026-11-10", monto: 9000, categoria: "venta_cosecha", concepto: "Chile", cultivo: "Chile mirasol", parcelaId: "p53" }, { id: "g2", fecha: "2026-06-20", monto: 50000, categoria: "venta_cosecha", concepto: "Ajo", cultivo: "Ajo", parcelaId: "p4" }, { id: "g3", fecha: "2026-12-02", monto: 500, categoria: "otro_ingreso", concepto: "Chatarra" }],
+  egresos: [{ id: "e1", fecha: "2026-12-04", monto: 4000, categoria: "combustible", concepto: "Diésel de la bomba" }, { id: "e2", fecha: "2026-11-04", monto: 900, categoria: "servicios", concepto: "Luz" }],
+};
+const deRancho = (f, extra = {}) => pregunta(f, RANCHO, { costoDe: (per) => costoDe(RANCHO, per), ...extra });
+const TODO = /\$8,600|\$59,500|\$4,700/;   // lo de todo el rancho: nunca como respuesta de una cosa
+
+test("lo_que_se_pregunta_de_una_parcela_se_contesta_de_esa_parcela_y_no_de_todo_el_rancho", () => {
+  const g = deRancho("¿Cuánto llevamos gastado en El 53?").texto; assert.match(g, /^En lo que va de 2026, en El 53 van \$3,000/); assert.match(g, /Deshierbe \$3,000/); assert.doesNotMatch(g, TODO); assert.doesNotMatch(g, /Rancho 4/);
+  assert.match(deRancho("¿Cuánto gastamos en Rancho 4 este mes?").texto, /^En diciembre de 2026 \(al 9\), en Rancho 4 van \$700/);
+  assert.match(deRancho("¿Cuánto vendimos en El 53 este año?").texto, /en El 53 van \$9,000/);
+  const r = deRancho("¿Cuánto ganamos en El 53?").texto; assert.match(r, /en El 53[^]*Se vendió \$9,000[^]*Costó \$3,000[^]*A favor: \$6,000/); assert.doesNotMatch(r, TODO);
+  const nada = deRancho("¿Cuánto gastamos en El 53 este mes?"); assert.equal(nada.sinDatos, true); assert.match(nada.texto, /^No hay ningún costo registrado en diciembre de 2026 \(al 9\) en El 53\./);
+});
+test("lo_que_se_pregunta_de_un_cultivo_se_contesta_por_su_ciclo", () => {
+  const g = deRancho("¿Cuánto nos ha costado el chile?").texto; assert.match(g, /Chile 2026[^]*\$3,000 de costo directo/); assert.doesNotMatch(g, TODO); assert.match(g, /indirecto/);
+  assert.match(deRancho("¿Cuánto vendimos de chiles?").texto, /Chile 2026[^]*\$9,000/); assert.doesNotMatch(deRancho("¿Cuánto vendimos de chiles?").texto, /\$50,000|\$59,500/);
+  assert.match(deRancho("¿Cuánto ganamos con el chile?").texto, /Chile 2026[^]*Se vendió \$9,000[^]*Costó \$3,000[^]*A favor: \$6,000/); assert.match(deRancho("¿Cómo vamos con el chile?").texto, /Chile 2026[^]*A favor: \$6,000/);
+  // El ajo tiene dos ciclos: el que ya se vendió y el que va. Cada uno por su lado, el más nuevo primero, y al que apenas va no se le dice que pierde.
+  const ajo = deRancho("¿Cómo vamos con el ajo?").texto; assert.match(ajo, /Ajo 2026-2027[^]*Ajo 2025-2026/); assert.match(ajo, /Ajo 2026-2027[^]*no tiene ventas a su nombre/); assert.doesNotMatch(ajo, /En contra/);
+  assert.match(deRancho("¿Cuánto gastamos en ajo este mes?").texto, /^En diciembre de 2026 \(al 9\), en Ajo van \$700/);
+  const f = deRancho("¿Cuánto vendimos de frijol?"); assert.equal(f.sinDatos, true); assert.match(f.texto, /Frijol/); assert.doesNotMatch(f.texto, TODO);
+  assert.match(deRancho("¿Cuánto gastamos de ajo en Rancho 4 este mes?").texto, /en Ajo en Rancho 4 van \$700/);
+});
+test("lo_de_otra_cosa_se_busca_en_lo_capturado_y_si_no_se_sabe_separar_se_dice", () => {
+  const d = deRancho("¿Cuánto gastamos en diesel este mes?").texto; assert.match(d, /«diesel»[^]*\$4,000 en 1 gasto/); assert.match(d, /Todo el rancho[^]*\$4,700/);
+  assert.match(deRancho("¿Cuánto nos ha costado la luz este mes?").texto, /no hay ningún trabajo ni gasto que diga «luz»/); assert.match(deRancho("¿Cuánto vendimos de chatarra?").texto, /«chatarra»[^]*\$500 en 1 venta/);
+  assert.match(deRancho("¿Cuánto gastamos en mano de obra este mes?").texto, /Nómina y mano de obra en parcelas y bodega: \$700/); assert.match(deRancho("¿Cuánto gastamos en la raya este mes?").texto, /Nómina y mano de obra[^]*\$700/);
+  // Lo que no pregunta por nada en particular sigue siendo de todo el rancho.
+  for (const f of ["¿Cuánto llevo gastado este mes y en qué?", "¿Cuánto llevamos gastado en total en lo que va del mes?", "¿Cuánto se ha gastado en el rancho?", "¿Cuánto llevamos gastado en diciembre?", "¿Cuánto hemos gastado hasta la fecha?"]) assert.match(deRancho(f).texto, /^En diciembre de 2026 \(al 9\) el rancho lleva \$4,700/, f);
+});
+test("los_kilos_de_un_cultivo_no_se_contestan_con_los_de_otro", () => {
+  const sale = nuevaSalida({ datos: { cultivo: "Chile mirasol", parcelaId: "p53", cliente: "Cliente de prueba", pesadas: [{ bruto: 3000, tara: 1000 }], categorias: [] }, quien: { id: "u1", nombre: "Persona de prueba" }, cuando: "2026-11-05T18:00:00Z", fecha: "2026-11-05", id: "sal-1" }).evento, data = { ...RANCHO, eventos: [sale] };
+  assert.match(pregunta("¿Cuántos kilos de chile salieron?", data).texto, /2,000 kg/); const f = pregunta("¿Cuánto rindió el frijol?", data); assert.equal(f.sinDatos, true); assert.match(f.texto, /de Frijol/); assert.doesNotMatch(f.texto, /2,000/);
+});
+test("lo_que_se_le_debe_a_alguien_por_su_nombre_es_solo_lo_de_el", () => {
+  const creditos = [{ id: "k1", proveedor: "Fertilizantes del Norte", monto: 10000, abonado: 0, fecha: "2026-11-01", vencimiento: "2027-01-15" }, { id: "k2", proveedor: "Semillas Inventadas", monto: 7000, abonado: 0, fecha: "2026-11-01", vencimiento: "2027-01-20" }];
+  const r = pregunta("¿Cuánto le debemos a Fertilizantes del Norte?", { creditos }).texto; assert.match(r, /Fertilizantes del Norte[^]*\$10,000/); assert.doesNotMatch(r, /\$17,000|\$7,000/); assert.match(pregunta("¿Cuánto debemos?", { creditos }).texto, /\$17,000/);
+});
+test("lo_que_falta_por_pagar_esta_semana_trae_a_la_gente_a_quien_puede_verlo", () => {
+  const porPagarDeLaSemana = () => [{ de: "raya", concepto: "Raya de la semana (estimada con los sueldos)", monto: "12500" }, { de: "luz", concepto: "Luz de los pozos", monto: "" }, { de: "deuda", concepto: "Una deuda", monto: "900" }];
+  const r = pregunta("¿Cuánto falta por pagar esta semana?", {}, { pantallasDelRol: [...ADMIN, "nomina"], porPagarDeLaSemana }).texto; assert.match(r, /Raya de la semana \(estimada con los sueldos\): \$12,500/); assert.doesNotMatch(r, /Luz de los pozos|Una deuda/);
+  assert.doesNotMatch(pregunta("¿Cuánto falta por pagar esta semana?", {}, { porPagarDeLaSemana }).texto, /12,500/);
+});
+test("de_enero_a_marzo_y_los_ultimos_tres_meses_no_se_contestan_con_un_solo_mes", () => {
+  const p = (f, hoy = HOY) => { const x = periodoDicho(f, hoy); return [x.desde, x.hasta, x.dice]; };
+  assert.deepEqual(p("¿cuánto gastamos de enero a marzo?"), ["2026-01-01", "2026-03-31", "de enero a marzo de 2026"]); assert.deepEqual(p("¿cuánto gastamos entre noviembre y diciembre?"), ["2026-11-01", HOY, "de noviembre a diciembre de 2026 (al 9)"]);
+  assert.deepEqual(p("¿cuánto gastamos de noviembre a enero?", "2027-02-10"), ["2026-11-01", "2027-01-31", "de noviembre de 2026 a enero de 2027"]);
+  assert.deepEqual(p("¿cuánto gastamos en los últimos 15 días?").slice(0, 2), ["2026-11-25", HOY]); assert.deepEqual(p("¿cuánto gastamos en los últimos tres meses?").slice(0, 2), ["2026-09-10", HOY]);
+  assert.match(pregunta("¿Cuánto gastamos ayer?").texto, /ayer, martes 8\.$/); assert.match(pregunta("¿Cuánto gastamos ayer?", {}, { costoDe: costoLleno }).texto, /^Ayer, martes 8, fueron/);
+});
+test("lo_vendido_que_no_dice_de_que_cultivo_se_dice_y_de_donde_es", () => {
+  const data = { ...RANCHO, ingresosContables: [...RANCHO.ingresos, { id: "bodega-libro:2026-11-12:compra", _de: "bodega", fecha: "2026-11-12", monto: 8000, categoria: "venta_bodega", concepto: "Producto del rancho que compró la bodega (de su libro)", cultivo: "" }] };
+  const con = (f) => pregunta(f, data, { costoDe: (per) => costoDe(data, per) }).texto;
+  assert.match(con("¿Cómo vamos con el ajo?"), /Aparte hay \$8,500 vendidos que no dicen de qué cultivo; de eso, \$8,000 es lo que tomó la bodega\./); assert.match(con("¿Cuánto vendimos de frijol?"), /\$8,500/); assert.doesNotMatch(con("¿Cuánto vendimos en El 53 este año?"), /Aparte/);
+});
+test("lo_que_costo_el_riego_no_se_contesta_con_cuando_se_rego_y_lo_de_por_hectarea_de_un_cultivo_es_de_ese_cultivo", () => {
+  assert.equal(entenderPregunta("¿Cuánto nos ha costado el riego de Rancho 4?").consulta, "gasto"); assert.match(deRancho("¿Cuánto nos ha costado el riego de Rancho 4?").texto, /«riego»[^]*\$700 en 1 registro/); assert.equal(entenderPregunta("¿Cuándo fue el último riego de Rancho 4?").consulta, "riego");
+  assert.equal(entenderPregunta("¿Cuánto hemos gastado en aplicaciones y en qué?").consulta, "gasto");
+  const h = deRancho("¿Cuánto llevamos gastado por hectárea en el chile?").texto; assert.match(h, /Chile 2026: \$3,000 en 10 ha = \$300 por hectárea/); assert.doesNotMatch(h, /Rancho 4/);
+});
+test("de_una_parcela_se_dice_lo_indirecto_que_todavia_no_se_reparte", () => {
+  const r = pregunta("¿Cuánto llevamos gastado en El 53?", RANCHO, { costoDe: (per) => ({ ...costoDe(RANCHO, per), pendiente: 1200 }) }).texto; assert.match(r, /\$1,200 de costos indirectos del rancho sin repartir/);
+});
+test("cuanto_debe_alguien_se_contesta_de_el_y_si_no_debe_nada_se_dice", () => {
+  const data = { trabajadores: [{ id: "t1", nombre: "Persona Inventada" }], prestamos: [{ id: "q1", trabajadorId: "t1", monto: 1000, abonado: 300, estado: "activo" }] }, con = { pantallasDelRol: [...ADMIN, "nomina"] };
+  assert.equal(pregunta("¿Cuánto debe Persona Inventada?", data, con).texto, "Persona Inventada debe $700 de lo que se le prestó."); assert.match(pregunta("¿Cuánto debe Fulano?", data, con).texto, /^A nombre de «Fulano» no hay nada registrado\./); assert.doesNotMatch(pregunta("¿Cuánto nos debe la gente?", data, con).texto, /A nombre de/);
+});
+test("una_parcela_dicha_a_medias_pregunta_cual_y_el_rancho_a_secas_es_todo_el_rancho", () => {
+  const parcelas = [{ id: "n1", nombre: "Naranjo 1" }, { id: "n2", nombre: "Naranjo 2" }, { id: "j1", nombre: "Don José 1" }, { id: "j2", nombre: "Don José 2" }, { id: "g1", nombre: "Güero 1" }, { id: "p1", nombre: "Rancho 1" }, { id: "p4", nombre: "Rancho 4" }, { id: "p53", nombre: "El 53" }];
+  assert.deepEqual(parcelaDicha("¿Cuánto llevamos gastado en Naranjo?", parcelas), { varias: ["Naranjo 1", "Naranjo 2"] }); assert.deepEqual(parcelaDicha("¿cuándo regamos en don jose?", parcelas), { varias: ["Don José 1", "Don José 2"] }); assert.equal(parcelaDicha("¿cuándo regamos el Güero?", parcelas).parcela.id, "g1");
+  assert.equal(parcelaDicha("¿cuándo regamos Don José 2?", parcelas).parcela.id, "j2"); assert.deepEqual(parcelaDicha("¿Cuánto se ha gastado en el rancho?", parcelas), {}); assert.deepEqual(parcelaDicha("¿cuándo regamos?", parcelas), {});
+  assert.match(pregunta("¿Cuánto llevamos gastado en Naranjo?", { parcelas }).texto, /^¿De cuál: Naranjo 1 o Naranjo 2\?/);
+});
+test("como_va_el_chile_y_cuanto_nos_dejo_se_entienden_y_como_va_la_siembra_no_se_contesta_con_todo_el_rancho", () => {
+  for (const f of ["¿Cómo va el chile?", "¿Cuánto nos ha dejado el chile?", "¿Cuánto dejó el chile?"]) assert.match(deRancho(f).texto, /Chile 2026[^]*A favor: \$6,000/, f);
+  assert.match(deRancho("¿Cómo va la siembra?").texto, /Lo de «siembra» no lo sé separar/); assert.equal(entenderPregunta("¿Cómo va el riego?").consulta, "riego"); assert.equal(entenderPregunta("¿Cómo va el día?").consulta, null); assert.match(deRancho("¿Cómo va el rancho?").texto, /En lo que va de 2026/);
+});
+test("a_quien_ve_el_dinero_se_le_dice_que_tambien_puede_preguntar_de_un_cultivo_de_una_parcela_o_de_otras_fechas", () => {
+  const f = "¿De qué color es el tractor?"; assert.match(pregunta(f).texto, /de un cultivo, de una parcela o de otras fechas/); assert.doesNotMatch(pregunta(f, {}, { pantallasDelRol: AGRONOMO }).texto, /cultivo, de una parcela|gast/);
+});
+test("cuando_se_aplico_o_se_rego_un_cultivo_se_contesta_de_ese_cultivo", () => {
+  const Q = { id: "u1", nombre: "Persona de prueba" }, ev = (r) => r.evento, riego = (parcelaId, fecha) => ev(nuevoRiego({ parcelaId, pozoId: pozo.id, horas: 5, quien: Q, cuando: `${fecha}T18:00:00Z`, fecha })), pozo = ev(fichaDePozo({ nombre: "Pozo de prueba", parcelaIds: ["p53", "p4"], lps: 10, lpsDe: "aforo", quien: Q, cuando: "2026-04-01T18:00:00Z", fecha: "2026-04-01" }));
+  const data = { ...RANCHO, eventos: [pozo, riego("p53", "2026-11-20"), riego("p4", "2026-12-05")], aplicaciones: [{ id: "a1", fecha: "2026-11-02", parcelaId: "p53", cultivo: "Chile mirasol", tipo: "Fumigación", productos: [] }, { id: "a3", fecha: "2026-12-08", parcelaId: "p4", cultivo: "Ajo", tipo: "Herbicida", productos: [] }] };
+  const a = pregunta("¿Cuándo aplicamos en el chile?", data).texto; assert.match(a, /^En Chile, la última aplicación registrada fue el lunes 2 de noviembre/); assert.doesNotMatch(a, /Rancho 4/); assert.match(pregunta("¿Cuándo aplicamos en el frijol?", data).texto, /No hay ninguna aplicación registrada en Frijol\./);
+  const r = pregunta("¿Cuándo regamos el ajo?", data).texto; assert.match(r, /Rancho 4: el sábado 5 de diciembre/); assert.doesNotMatch(r, /El 53/); assert.match(pregunta("¿Cuándo regamos el frijol?", data).texto, /Ninguna parcela tiene Frijol sembrado hoy/);
+});
+// «¿Cuánto le pagamos a la gente?» sale del flujo de efectivo: el dinero que de verdad salió, con sus nombres de Finanzas.
+test("lo_que_se_le_pago_a_la_gente_sale_del_flujo_y_no_se_confunde_con_lo_que_falta", () => {
+  const pago = (id, fecha, monto, tipo = "pago_personal") => nuevoEvento({ id, tipo, cuando: `${fecha}T18:00:00Z`, fecha, quien: { id: "u1", nombre: "Persona de prueba" }, azar: 0.5, datos: { a: { tipo: "trabajador", id: "t1", nombre: "Persona Uno" }, trabajadorId: "t1", desde: fecha, hasta: fecha, monto, medio: "efectivo" } });
+  const eventos = [pago("a", "2026-12-04", 3500), pago("b", "2026-12-05", 1500), pago("c", "2026-12-08", 700)], con = { pantallasDelRol: [...ADMIN, "nomina"] }, r = (f) => pregunta(f, { eventos }, con).texto;
+  assert.match(r("¿Cuánto le pagamos a la gente la semana pasada?"), /^La semana pasada \(del lunes 30 al domingo 6\) se le pagaron \$5,000 a la gente:\n· Nómina \(Pagos al personal\): \$5,000/); assert.match(r("¿Cuánto fue la raya de esta semana?"), /\$700/);
+  assert.match(r("¿Cuánto pagamos de sueldos en noviembre?"), /^No hay ningún pago a la gente registrado en noviembre de 2026\./); assert.match(r("¿Cuánto falta por pagarle a la gente?"), /Por pagar/); assert.match(r("¿Cuánto le pagamos a Chonito esta semana?"), /una sola persona[^]*Mano de obra/);
+  assert.equal(pregunta("¿Cuánto le pagamos a la gente?", { eventos }).clase, "sin_permiso"); assert.equal(entenderPregunta("Le pagamos a Juan 500"), null);
+});
+test("el_numero_de_una_parcela_no_se_toma_por_un_dia", () => {
+  const parcelas = [{ id: "j1", nombre: "Don José 1" }], pedido = []; const f = (q) => { pedido.length = 0; pregunta(q, { parcelas }, { costoDe: (per) => { pedido.push([per.desde, per.hasta]); return costoVacio(); } }); return pedido[0]; };
+  assert.deepEqual(f("¿Cuánto gastamos en Don José 1 de enero a marzo?"), ["2026-01-01", "2026-03-31"]); assert.deepEqual(f("¿Cuánto gastamos en Don José 1 de noviembre?"), ["2026-11-01", "2026-11-30"]); assert.deepEqual(f("¿Cuánto gastamos en Don José 1 el 3 de noviembre?"), ["2026-11-03", "2026-11-03"]);
+});
+test("una_parcela_que_se_llama_como_un_cultivo_se_contesta_como_parcela_y_se_dice", () => {
+  const data = { ...RANCHO, parcelas: [...RANCHO.parcelas, { id: "alf", nombre: "Alfalfa", hectareas: 2 }], cultivos: [...RANCHO.cultivos, { id: "c4", nombre: "Alfalfa" }] }, costo = () => ({ ...costoVacio(), renglones: [{ parcelaId: "alf", nombre: "Alfalfa", directo: 0, indirecto: 767.81, completo: 767.81 }], completo: 767.81 });
+  assert.match(pregunta("¿Cuánto gastamos en Alfalfa la semana pasada?", data, { costoDe: costo }).texto, /^La semana pasada \(del lunes 30 al domingo 6\), en la parcela Alfalfa fueron \$767\.81/); assert.match(deRancho("¿Cuánto gastamos en El 53 este año?").texto, /, en El 53 van/);
+});
+test("lo_que_contesta_de_cada_parcela_suma_el_cierre_y_lo_de_cada_cultivo_suma_los_ciclos", () => {
+  const pesos = (f) => { const r = deRancho(f), m = /\$([\d,.]*\d)/.exec(r.texto); return r.sinDatos ? 0 : Number(m[1].replace(/,/g, "")); }, S = (l) => Math.round(l.reduce((a, b) => a + b, 0) * 100) / 100;
+  for (const [que, per] of [["este año", { desde: "2026-01-01", hasta: HOY }], ["este mes", { desde: "2026-12-01", hasta: HOY }], ["de mayo a julio", { desde: "2026-05-01", hasta: "2026-07-31" }]]) {
+    assert.equal(S(RANCHO.parcelas.map(p => pesos(`¿Cuánto gastamos en ${p.nombre} ${que}?`))), costoDe(RANCHO, per).completo, que);
+    assert.equal(S(["ajo", "chile", "frijol"].map(c => pesos(`¿Cuánto gastamos en ${c} ${que}?`))), S(RANCHO.actividades.filter(a => a.fecha >= per.desde && a.fecha <= per.hasta).map(a => a.costoTotal)), que);
+  }
+});
+test("la_raya_de_esta_semana_que_todavia_no_se_paga_dice_cuanto_falta", () => {
+  const con = { pantallasDelRol: [...ADMIN, "nomina"], porPagarDeLaSemana: () => [{ de: "raya", concepto: "Raya de la semana (estimada con los sueldos)", monto: "12500" }, { de: "luz", concepto: "Luz de los pozos", monto: "" }] };
+  for (const f of ["¿Cuánto es la raya de esta semana?", "¿Cuánto es la raya de la semana?"]) { const r = pregunta(f, {}, con).texto; assert.match(r, /esta semana \(del lunes 7 al miércoles 9\)/); assert.match(r, /Falta por pagar: raya de la semana \(estimada con los sueldos\) \$12,500\./, f); }
+  assert.doesNotMatch(pregunta("¿Cuánto le pagamos a la gente la semana pasada?", {}, con).texto, /12,500/);
 });

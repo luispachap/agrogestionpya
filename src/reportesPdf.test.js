@@ -38,3 +38,7 @@ test("el_pdf_del_cierre_dice_el_mes_en_palabras_y_su_total_es_el_del_rancho", ()
 test("los_importes_del_pdf_van_con_signo_y_centavos_solo_cuando_los_hay", () => {
   assert.equal(fmtPdf(1500), "$1,500"); assert.equal(fmtPdf(-20.5), "−$20.50"); assert.equal(mesEnPalabras("2026-12"), "diciembre de 2026");
 });
+test("el_papel_por_ciclo_dice_que_lo_que_tomo_la_bodega_no_esta_en_ningun_ciclo", () => {
+  const R = ciclosDelRancho([{ id: "a", tipo: "costo", monto: 1000, fecha: "2026-03-02", cultivo: "Ajo", que: { manoDeObra: 1000 }, momento: { momento: "cultivo" } }, { id: "bodega-libro:2026-03-05:compra", tipo: "ingreso", monto: 700, fecha: "2026-03-05", cultivo: "" }]);
+  const nota = hojaDeCiclos(R).secciones[0].notas?.join(" ") || ""; assert.match(nota, /\$700[^]*tomó la bodega[^]*no dice de qué cultivo/); assert.equal(hojaDeCiclos({ ...R, sinCultivo: { ...R.sinCultivo, deLaBodega: 0 } }).secciones[0].notas, undefined);
+});

@@ -26,6 +26,7 @@
 //  existe. Un dato que falta no es un cero: lo de antes queda en `antes`, se enseña y no entra a ninguna cuenta.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
 import { sumarDinero } from "./calculos.js";
+import { cultivoDeRaya } from "./cultivos.js";
 import { mesesDeExcel } from "./reporteMensualBodega.js";
 import { ventasDe } from "./bodega.js";
 import { cuentaConElRancho } from "./cuentaBodega.js";
@@ -50,9 +51,10 @@ export function dineroConLaBodega(eventos = [], { desde = null } = {}) {
     if (n(d.ranchoPrestamo) > 0) presto.push({ id: `bodega-libro:${d.fecha}:prestamo`, fecha: d.fecha, monto: n(d.ranchoPrestamo), de: "libro" });
   }
   if (corte) {
+    // Cada día, por cultivo: el producto dice cuál es («AJO #10», «CHILE GUAJILLO»), y así lo vendido llega a su ciclo (24 dic). El libro de Excel no lo dice.
     const porDia = new Map();
-    for (const v of ventas) for (const r of v.renglones || []) if (r.clase === "rancho") porDia.set(v.fecha, sumarDinero(porDia.get(v.fecha) || 0, r.importe));
-    for (const [fecha, monto] of porDia) if (monto > 0) vendido.push({ id: `bodega-app:${fecha}:venta`, fecha, monto, de: "app" });
+    for (const v of ventas) for (const r of v.renglones || []) if (r.clase === "rancho") { const cultivo = cultivoDeRaya(r.nombre) || cultivoDeRaya(r.categoria), k = `${v.fecha}|${cultivo}`, x = porDia.get(k) || { fecha: v.fecha, cultivo, monto: 0 }; x.monto = sumarDinero(x.monto, r.importe); porDia.set(k, x); }
+    for (const { fecha, cultivo, monto } of porDia.values()) if (monto > 0) vendido.push({ id: `bodega-app:${fecha}:venta${cultivo ? `:${cultivo}` : ""}`, fecha, monto, de: "app", ...(cultivo ? { cultivo } : {}) });
     for (const m of cuentaConElRancho(deBodega).movimientos) {
       if (m.clase === "transferencia" || m.clase === "efectivo") entrego.push({ id: `bodega-app:${m.id}:entrego`, fecha: m.fecha, monto: -m.monto, de: "app", dice: m.dice, ...(m.clase === "transferencia" ? { porTransferencia: -m.monto } : {}) });
       else if (m.clase === "pagado") presto.push({ id: `bodega-app:${m.id}:presto`, fecha: m.fecha, monto: m.monto, de: "app", dice: m.dice });

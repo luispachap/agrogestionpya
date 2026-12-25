@@ -1892,6 +1892,7 @@ export function CiclosDelRancho({ data, mes = null, parcelaId = null, titulo = "
       ))}
       {(R.sinCultivo.costo !== 0 || R.sinCultivo.ingresos !== 0) && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}>
         <b>Lo que no es de ningún ciclo: {fmt(R.sinCultivo.costo)}{R.sinCultivo.ingresos ? ` de costos y ${fmt(R.sinCultivo.ingresos)} de ingresos` : ""}.</b>{" "}
+        {R.sinCultivo.deLaBodega > 0 && <>De esos ingresos, {fmt(R.sinCultivo.deLaBodega)} es lo que tomó la bodega: su libro no dice de qué cultivo fue.{" "}</>}
         {Object.entries(R.sinCultivo.apartados || {}).filter(([k, v]) => v && k !== "ventas").sort((a, b) => b[1] - a[1]).map(([k, v]) => `${APARTADOS[k].charAt(0).toLowerCase()}${APARTADOS[k].slice(1)} ${fmt(v)}`).join(" · ")}. No se reparte entre los ciclos.
       </div>}
       {R.fijas.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{R.fijas.length === 1 ? "Una parcela no tiene" : `${R.fijas.length} parcelas no tienen`} ningún ciclo registrado ({R.fijas.slice(0, 6).map(p => p.nombre).join(", ")}): se usa el cultivo anotado en la parcela para todas sus fechas.</div>}

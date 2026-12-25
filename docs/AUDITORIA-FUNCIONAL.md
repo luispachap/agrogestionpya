@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (253: 253 corregidos, 13 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (256: 256 corregidos, 16 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -362,6 +362,9 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 251 | Rayas de Excel | La semana que cruza el año, si su título dice los dos años, no se podía leer | P2 | Corregido **sin publicar**: Se lee con uno o con los dos |
 | 252 | Aguinaldo | El aguinaldo que se deja dicho pasando el año cargaba su diferencia al año nuevo | P2 | Corregido **sin publicar**: Es costo del año que se ganó |
 | 253 | Parcelas | Cosechas decía "En descanso" con el ajo ya sembrado, y el pase de lista, la caja chica y las indicaciones no decían el cultivo: leían lo anotado en la ficha y no el Calendario | P2 | Corregido **sin publicar**: Todas dicen lo que está sembrado; si no hay nada, lo anotado |
+| 254 | Mensajes | Al preguntarle a la app por una parcela, un cultivo, un proveedor o cualquier cosa en particular, contestaba lo de todo el rancho; los kilos del frijol, con los del chile; y "desde octubre" o "el 15 de diciembre", con el mes entero | P2 | Corregido **sin publicar**: Contesta de lo que se preguntó y de esas fechas, con la cuenta de su pantalla; si no lo sabe separar, lo dice |
+| 255 | Punto de venta | Lo del rancho que se venda en el punto de venta de la app llegaba a Finanzas sin decir de qué cultivo: el ciclo del ajo habría salido como puro costo | P2 | Corregido **sin publicar**: El producto dice su cultivo y la venta cuenta en su ciclo |
+| 256 | Inicio | En los primeros días del año, la semana del inicio decía "del 28/12 al 02/01" sin decir de qué año | P3 | Corregido **sin publicar**: Dice sus dos fechas completas |
 
 ## Lo que no se pudo ejecutar y por qué
 

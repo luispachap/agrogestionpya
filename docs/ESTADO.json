@@ -3123,6 +3123,33 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Todas dicen lo que está sembrado; si no hay nada, lo anotado"
+  },
+  {
+   "n": 254,
+   "modulo": "Mensajes",
+   "que": "Al preguntarle a la app por una parcela, un cultivo, un proveedor o cualquier cosa en particular, contestaba lo de todo el rancho; los kilos del frijol, con los del chile; y \"desde octubre\" o \"el 15 de diciembre\", con el mes entero",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Contesta de lo que se preguntó y de esas fechas, con la cuenta de su pantalla; si no lo sabe separar, lo dice"
+  },
+  {
+   "n": 255,
+   "modulo": "Punto de venta",
+   "que": "Lo del rancho que se venda en el punto de venta de la app llegaba a Finanzas sin decir de qué cultivo: el ciclo del ajo habría salido como puro costo",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El producto dice su cultivo y la venta cuenta en su ciclo"
+  },
+  {
+   "n": 256,
+   "modulo": "Inicio",
+   "que": "En los primeros días del año, la semana del inicio decía \"del 28/12 al 02/01\" sin decir de qué año",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Dice sus dos fechas completas"
   }
  ],
  "no_se_pudo": [

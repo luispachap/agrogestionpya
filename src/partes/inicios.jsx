@@ -1,7 +1,7 @@
 // EL INICIO DE CADA PERFIL, con sus tarjetas (docs/reglas/pantallas.md).
 import { ajusteVigente } from "../cuadrillas.js";
 import { porCerrar, avisosPara } from "../movimientos.js";
-import { fmtN, fmt, sumarDinero, fechaLocal, vivos } from "../calculos";
+import { fmtN, fmt, sumarDinero, fechaLocal, periodoCorto, vivos } from "../calculos";
 import { loQueSeDebe } from "../deudas.js";
 import { cifrasDelInicio, gastosComoSePagaron } from "../cuentas.js";
 import { loQueFaltaCobrar } from "../dineroMovido.js";
@@ -216,7 +216,7 @@ export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, onlin
               </select>
             </div>
             <div className="stat-val" style={{ fontSize: 28, color: utilidad >= 0 ? "var(--money)" : "var(--red)" }}>{fmt(utilidad)}</div>
-            <div className="stat-sub">Ingresos {fmt(totalIngresos)} · Egresos {fmt(totalEgresos)}{periodo.desde ? ` · del ${periodo.desde.slice(8)}/${periodo.desde.slice(5, 7)} al ${periodo.hasta.slice(8)}/${periodo.hasta.slice(5, 7)}${periodo.desde.slice(0, 4) !== fechaLocal().slice(0, 4) ? ` de ${periodo.desde.slice(0, 4)}` : ""}` : ""}</div>
+            <div className="stat-sub">Ingresos {fmt(totalIngresos)} · Egresos {fmt(totalEgresos)}{periodo.desde ? ` · ${periodoCorto(periodo.desde, periodo.hasta)}` : ""}</div>
           </div>
         </div>
         <div className="stat-row">

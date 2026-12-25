@@ -289,7 +289,7 @@ export function renglonesConCiclo(registros = [], { siembras = [] } = {}) {
 }
 
 export function ciclosDelRancho(registros = [], { siembras = [], mes = null, renglones = null } = {}) {
-  const ciclos = new Map(), sinCultivo = { costo: 0, ingresos: 0, n: 0, enBodega: 0, general: 0, sinLugar: 0, conParcela: 0, apartados: {} };
+  const ciclos = new Map(), sinCultivo = { costo: 0, ingresos: 0, deLaBodega: 0, n: 0, enBodega: 0, general: 0, sinLugar: 0, conParcela: 0, apartados: {} };
   let costo = 0, ingresos = 0;
   for (const r of renglones || renglonesConCiclo(registros, { siembras })) {
     if (mes && String(r.fecha).slice(0, 7) !== mes) continue;
@@ -299,6 +299,7 @@ export function ciclosDelRancho(registros = [], { siembras = [], mes = null, ren
     if (!c) {
       sinCultivo[campo] = sumarDinero(sinCultivo[campo], r.monto); sinCultivo.n++;
       if (campo === "costo") { const k = r.general ? "general" : r.parcelaId ? "conParcela" : r.enBodega ? "enBodega" : "sinLugar"; sinCultivo[k] = sumarDinero(sinCultivo[k], r.monto); }
+      if (campo === "ingresos" && String(r.id).startsWith("bodega-")) sinCultivo.deLaBodega = sumarDinero(sinCultivo.deLaBodega, r.monto);
       const ap = apartadoDe(r); sinCultivo.apartados[ap] = sumarDinero(sinCultivo.apartados[ap] || 0, r.monto);
       continue;
     }

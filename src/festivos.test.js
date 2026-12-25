@@ -112,3 +112,7 @@ test("lo_del_festivo_llega_al_costo_completo_y_cuadra_con_lo_que_se_paga", () =>
   assert.deepEqual(d.indirectos.partes.filter(x => x.concepto === "festivo").map(x => [x.personaId, x.parcelaId, x.monto]), [["t2", "p2", 583.33]], "su festivo va a donde trabajó ese mes");
   assert.deepEqual(d.indirectos.pendientes.filter(x => x.concepto === "festivo").map(x => x.personaId), ["t3", "t4"], "de quien no tiene trabajo ese mes queda a la vista, no se inventa parcela");
 });
+test("a_quien_se_le_puso_el_festivo_sale_en_el_orden_de_la_lista_y_no_en_el_de_los_registros", () => {
+  const { eventos } = ponerDiaSinTrabajo({ dia: como([]), ...sello() }), nombres = (l) => como(l).puestos.map(e => e.datos.trabajadorId), orden = gente.map(p => p.id).filter(id => eventos.some(e => e.datos.trabajadorId === id));
+  assert.ok(eventos.length > 2); assert.deepEqual(nombres(eventos), orden); assert.deepEqual(nombres([...eventos].reverse()), orden); assert.deepEqual(nombres([eventos.at(-1), ...eventos.slice(0, -1)]), orden);
+});
