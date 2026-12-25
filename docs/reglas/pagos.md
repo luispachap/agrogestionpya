@@ -260,6 +260,9 @@ asistente le restaban lo pagado al sueldo completo de todos, y ya con todos paga
 - **La lista de «Pagar a todos» se arma cada vez de lo que hay** (`conLoEscrito`). Se guardaba al abrirla: con ella abierta, el abono, el pago o la ausencia que
   se pusiera abajo no le llegaba, y a esa persona se le pagaba completo. Se conserva sólo lo que la persona escribió; el efectivo que nadie tocó es lo que
   falte. Con un abono escrito y sin poner, tampoco registra. **Una lista de dinero nunca se guarda en el estado de la pantalla: se calcula.**
+- **En Asistencia, una cosa se dice en un renglón** (`enTramos`, `ausenciasJuntas`). De quien no hay nada cuatro días seguidos o más, un renglón con sus fechas (y la
+  hoja se abre con ese periodo); las ausencias iguales de una persona, también. Con cuatro personas así y ocho de vacaciones eran más de setenta renglones. Pocos
+  días sueltos, cada falta y lo corregido van aparte: se resuelven uno por uno.
 - **¿Siguen de vacaciones?** (`src/vacacionesQueSiguen.js`, `partes/vacaciones.jsx`; en la tabla de ese día y en Asistencia). De quien el último día en que
   hay algo suyo fue de vacaciones y ese día no tiene nada, se pregunta una vez por todos; se quita a quien ya regresó y con un toque quedan los demás, con
   quién lo dijo. El festivo o el descanso puesto a todos no dice que alguien regresó. No pone nada sola, y en un festivo de ley no pregunta.

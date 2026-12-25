@@ -119,7 +119,7 @@ export default function RayaAlCosto({ data, add, upd, sello, historico, datosRef
     const pr = quienPodriaSer(p.escrito, trabajadores), pago = porLoQueCobra(p.nombre, { historial, trabajadores, ligadas }), parecen = pr.length ? pr : pago.ids;
     const valor = quienEs[p.nombre] ?? (hoy || (parecen.length === 1 ? parecen[0] : ""));
     return (<div key={p.nombre} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
-      <div className="text-sm"><b>{p.escrito}</b> · {p.semanas} semanas · {fmt(p.total)} · {periodoCorto(p.desde, p.hasta)}</div>
+      <div className="text-sm"><b>{p.escrito}</b> · {p.semanas} {p.semanas === 1 ? "semana" : "semanas"} · {fmt(p.total)} · {periodoCorto(p.desde, p.hasta)}</div>
       {!hoy && pago.ids.length > 0 && pago.ids.length <= 4 && <div className="text-xs" style={{ color: "var(--gold)" }}>Cobraba {fmt(pago.cobra)} a la semana, como {pago.ids.map(nombreDe).join(", ").replace(/, ([^,]*)$/, " y $1")}{pago.ids.length === 1 ? "" : " (uno de ellos)"}, y sus semanas no se enciman.</div>}
       {!hoy && pago.estorban.filter(e => pr.includes(e.id)).map(e => <div key={e.id} className="text-xs" style={{ color: "var(--gold)" }}>Cobraba lo mismo que {nombreDe(e.id)} ({fmt(pago.cobra)} a la semana), pero {e.nombres.join(" y ")} está dicho como {nombreDe(e.id)} y sale en las mismas semanas con otro pago: uno de los dos no es. Abajo se corrige.</div>)}
       <div style={{ display: "flex", gap: 6, marginTop: 4 }}>

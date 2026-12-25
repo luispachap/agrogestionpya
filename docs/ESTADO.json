@@ -3833,7 +3833,7 @@
    "nivel": "P1",
    "estado": "corregido",
    "publicado": false,
-   "nota": "El total de la semana, «Pagar a todos» y la hoja que se firma dicen qué días no van en la cuenta y de quién. En la tabla del día y en Asistencia se pregunta «¿Siguen de vacaciones?» una vez por todos; lo contesta una persona."
+   "nota": "El total de la semana, «Pagar a todos» y la hoja que se firma dicen qué días no van en la cuenta y de quién. En la tabla del día y en Asistencia se pregunta «¿Siguen de vacaciones?» una vez por todos; lo contesta una persona. En Asistencia, quien no tiene nada varios días seguidos y las ausencias iguales de una persona van en un renglón."
   },
   {
    "n": 333,

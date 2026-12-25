@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cancelarEvento } from "./eventos.js";
-import { registrarAusencia, justificarFalta, ausenciasDe, semanaDe, leToca, cuentasDeCuadrillas, registrarPago, pagosA, saldoDe, emitirRecibo, recibosDe, reciboAlDia, reconocerHoras, cuentaDeHoras, rastroDe, LEYENDA_CUADRILLA, registrarPagoEnPartes, entregadoPorMedio, deudaAlCierre, prestadoEnLaSemana } from "./pagos.js";
+import { registrarAusencia, justificarFalta, ausenciasDe, semanaDe, leToca, cuentasDeCuadrillas, registrarPago, pagosA, saldoDe, emitirRecibo, recibosDe, reciboAlDia, reconocerHoras, cuentaDeHoras, rastroDe, LEYENDA_CUADRILLA, registrarPagoEnPartes, entregadoPorMedio, deudaAlCierre, prestadoEnLaSemana, enTramos, ausenciasJuntas } from "./pagos.js";
 import { saldoInicialDePrestamo, prestarDeUnaVez, prestamosDe } from "./prestamos.js";
 import { flujoDeEfectivo } from "./resultado.js";
 import { manoDeObra, asignar, TIPO_DECISION } from "./cuadrillas.js";
@@ -319,4 +319,20 @@ test("el_sueldo_por_dia_de_la_semana_es_el_mismo_que_dice_su_ficha", async () =>
   const { necesidadDeLaSemana } = await import("./pagos.js"), p = { id: "a", nombre: "Uno", activo: true, sueldo_semana: 1000, sueldo_dia: 166.67, historialSueldo: [{ desde: "2026-01-01", sueldo_dia: 166.67, sueldo_semana: 1000, dias: [1, 2, 3, 4, 5, 6] }] };
   const [r] = necesidadDeLaSemana({ trabajadores: [p], desde: "2026-12-21", hasta: "2026-12-27" }).renglones; assert.deepEqual([r.dias, r.sueldo, r.monto], [6, 166.67, 1000]);
   assert.equal(necesidadDeLaSemana({ trabajadores: [{ ...p, id: "b", sueldo_semana: 0, historialSueldo: [{ desde: "2026-01-01", sueldo_dia: 300 }] }], desde: "2026-12-21", hasta: "2026-12-27" }).renglones[0].sueldo, 300);
+});
+
+// 25 dic: cuatro personas sin nada en toda la semana eran 24 renglones, con dos botones cada uno, para decir una sola cosa de cada quien.
+test("quien_no_tiene_nada_varios_dias_seguidos_va_en_un_renglon_y_uno_o_dos_dias_van_aparte", () => {
+  const A = { id: "a", nombre: "Ana" }, B = { id: "b", nombre: "Beto" }, d = (t, ...dias) => dias.map(f => ({ t, fecha: `2026-12-${f}` })), va = (l) => enTramos(l).map(x => [x.t.id, x.desde.slice(8), x.hasta.slice(8), x.dias]);
+  assert.deepEqual(va([...d(A, 21, 22, 23, 24, 25, 26), ...d(B, 22)]), [["a", "21", "26", 6], ["b", "22", "22", 1]]);
+  assert.deepEqual(va([...d(A, 21, 22, 23), ...d(B, 21, 22, 24, 25)]), [["a", "21", "21", 1], ["a", "22", "22", 1], ["a", "23", "23", 1], ["b", "21", "21", 1], ["b", "22", "22", 1], ["b", "24", "24", 1], ["b", "25", "25", 1]], "con pocos días cada uno pudo ser por otra cosa");
+  assert.deepEqual(va([...d(A, 21, 22, 23, 24, 26)]), [["a", "21", "24", 4], ["a", "26", "26", 1]], "un día que sí está dicho parte el tramo: no se le pone otra cosa encima"); assert.deepEqual(enTramos([]), []);
+});
+
+// 25 dic: ocho personas de vacaciones una semana eran cuarenta y tantos renglones iguales.
+test("las_ausencias_iguales_de_una_persona_se_dicen_en_un_renglon_con_sus_dias", () => {
+  const una = (trabajadorId, fecha, datos = {}, mas = {}) => ({ id: `${trabajadorId}-${fecha}`, fecha: `2026-12-${fecha}`, datos: { trabajadorId, clase: "vacaciones", paga: true, causa: "", autorizo: "Luis", ...datos }, ...mas }), dice = (l) => ausenciasJuntas(l).map(g => [g.eventos.map(e => e.id).join(), g.dias]);
+  assert.deepEqual(dice([una("a", "21"), una("b", "21"), una("a", "22"), una("a", "24")]), [["a-21,a-22,a-24", ["2026-12-21", "2026-12-22", "2026-12-24"]], ["b-21", ["2026-12-21"]]], "junta los suyos aunque vengan revueltos");
+  assert.equal(dice([una("a", "21"), una("a", "22", { clase: "permiso", causa: "Cita" }), una("a", "23", { autorizo: "Otra persona" })]).length, 3, "otra clase, otra causa u otro que autorizó va aparte");
+  assert.equal(dice([una("a", "21", { clase: "falta", paga: false }), una("a", "22", { clase: "falta", paga: false })]).length, 2, "cada falta se justifica por su lado"); assert.equal(dice([una("a", "21"), una("a", "22", {}, { origen: "x" })]).length, 2, "la que se corrigió lo dice");
 });

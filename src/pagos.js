@@ -195,6 +195,19 @@ export function diasSinNadie({ desde, hasta, hoy, minimo = 3, ...resto } = {}) {
   return diasEntre(desde, hasta > hoy ? hoy : hasta).filter(f => !por.has(f) && gente.filter(p => leToca(p, f) && (!p.fechaIngreso || p.fechaIngreso <= f)).length >= minimo);
 }
 
+// LAS AUSENCIAS IGUALES DE UNA PERSONA, EN UN RENGLÓN (25 dic: ocho de vacaciones una semana eran cuarenta renglones): la misma clase, causa, pago y quien la
+// autorizó. Una falta va sola (se justifica una por una) y la que se corrigió también (lo dice). → [{ e, eventos, dias }]
+export function ausenciasJuntas(ausencias = []) {
+  const por = new Map(); for (const e of ausencias) { const d = e.datos, k = d.clase === "falta" || e.origen ? e.id : JSON.stringify([d.trabajadorId, d.clase, !!d.paga, d.causa || "", d.autorizo || ""]); if (!por.has(k)) por.set(k, []); por.get(k).push(e); }
+  return [...por.values()].map(l => { const eventos = [...l].sort((a, b) => a.fecha.localeCompare(b.fecha)); return { e: eventos[0], eventos, dias: eventos.map(x => x.fecha) }; });
+}
+// LOS DÍAS SEGUIDOS SIN NADA DE UNA PERSONA, EN UN RENGLÓN (25 dic): de quien no hay nada cuatro días seguidos o más se dice una vez, no una por día. Con pocos
+// días cada uno pudo ser por otra cosa y va solo. `lista`: [{ t, fecha }], por persona y en orden. → [{ t, desde, hasta, dias }]
+export function enTramos(lista = [], minimo = 4) {
+  const juntos = []; for (const x of lista) { const u = juntos[juntos.length - 1]; if (u && u.t.id === x.t.id && sumarDias(u.fechas[u.fechas.length - 1], 1) === x.fecha) u.fechas.push(x.fecha); else juntos.push({ t: x.t, fechas: [x.fecha] }); }
+  return juntos.flatMap(({ t, fechas }) => (fechas.length >= minimo ? [{ t, desde: fechas[0], hasta: fechas[fechas.length - 1], dias: fechas.length }] : fechas.map(f => ({ t, desde: f, hasta: f, dias: 1 }))));
+}
+
 // ── Cuadrillas y temporales: a quién se le entrega ─────────────────────────
 // Una cuadrilla = una cuenta, la de su responsable. Un temporal independiente =
 // su propia cuenta. `partes`: los pagos que salen de `costoDeCuadrillas`.
