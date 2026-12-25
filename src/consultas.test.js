@@ -1058,3 +1058,12 @@ test("quien_trabajo_mas_dias_y_el_aguinaldo_pagado_se_contestan", () => {
   for (const f of ["¿Quién ha trabajado más días este mes?", "¿Quién trabajó más días en diciembre?", "¿Quién ha venido más este mes?"]) assert.equal(r(f).texto, "En diciembre de 2026 (al 9), los días registrados de cada quien, de más a menos:\n· Zutano: 3 días\n· Beltrano: 2 días\nDe Mengano no hay ninguno.", f);
   for (const f of ["¿Cuánto llevamos de aguinaldo pagado?", "¿Cuánto hemos pagado de aguinaldo?", "¿Cuánto aguinaldo se ha pagado?"]) assert.equal(entenderPregunta(f)?.consulta, "aguinaldo", f);
 });
+// 25 dic, como se escribe en el teléfono: «cuanto se dio de raya la semana pasada» contestaba que nada salió por báscula, y «que hizo la gente hoy» no se entendía.
+test("lo_que_se_pregunta_sin_acentos_ni_signos_sobre_la_gente_y_la_raya_se_entiende", () => {
+  for (const f of ["cuanto se dio de raya la semana pasada", "¿Cuánto dimos de nómina en noviembre?", "¿Cuánto se dio de sueldos la semana pasada?"]) assert.equal(entenderPregunta(f)?.consulta, "pagado", f); assert.equal(entenderPregunta("¿Cuánto dio El 53?")?.consulta, "rendimiento");
+  for (const f of ["que hizo la gente hoy", "¿Qué hizo la gente ayer?", "que anda haciendo la gente", "¿Qué están haciendo?", "¿Qué hizo el personal esta semana?"]) assert.equal(entenderPregunta(f)?.consulta, "hoy", f);
+  const con = { pantallasDelRol: [...ADMIN, "nomina", "mano-obra"], ahora: `${HOY}T18:00:00Z` }, data = { parcelas: PARCELAS, trabajadores: [{ id: "t1", nombre: "Beltrano", activo: true, sueldo_dia: 300 }], prestamos: [{ id: "p", trabajadorId: "t1", monto: 500, abonado: 0, estado: "activo" }] };
+  assert.equal(pregunta("que anda haciendo la gente", data, con).texto, pregunta("¿Qué se ha hecho hoy?", data, con).texto); for (const f of ["cuanto se le paga a beltrano", "¿Cuánto se le paga a Beltrano?"]) assert.match(pregunta(f, data, con).texto, /^Beltrano, esta semana/, f);
+  for (const f of ["prestamo de beltrano", "el préstamo de Beltrano"]) assert.match(pregunta(f, data, con).texto, /^Beltrano debe \$500/, f); assert.equal(entenderPregunta("préstamo de 500 a Beltrano"), null, "eso es un registro"); assert.equal(entenderPregunta("prestamo de beltrano 500"), null);
+  for (const f of ["falta algo por registrar", "falta registrar algo?", "ya falta algo por capturar"]) assert.equal(entenderPregunta(f)?.consulta, "registrar", f);
+});

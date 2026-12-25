@@ -336,7 +336,7 @@ function kilosPorBascula({ frase, data, hoy }) {
 C.rendimiento = {
   nombre: "Lo que salió por báscula, de un año contra el anterior", pantallas: ["rendimiento-parcelas", "salidas"], irA: "rendimiento-parcelas", ejemplo: "Compárame el rendimiento de este año contra el pasado",
   nombra: /^rendimientos?\b/,
-  entiende: (n) => /\b(rendimiento|rindio|rindieron|kilos por hectarea|cuantos kilos|toneladas)\b/.test(n) || (/\bcuant[oa]s? (\w+ ){0,3}(cosechamos|cosecharon|cosecho|cosechado|levantamos)\b/.test(n) && !/\b(cost|cuest|gast|vend)/.test(n)) || (/\bcuant[oa]s? (\w+ ){0,2}(dio|dieron|salio|salieron|sacamos|sacaron)\b/.test(n) && !/\b(salio|salieron) (el|la|los|las|lo)\b/.test(n) && !/\b(dinero|efectivo|aguinaldos?|prestamos?|adelantos?|abonos?|transferencias?|bonos?|vacaciones|prestaciones)\b/.test(n)),
+  entiende: (n) => /\b(rendimiento|rindio|rindieron|kilos por hectarea|cuantos kilos|toneladas)\b/.test(n) || (/\bcuant[oa]s? (\w+ ){0,3}(cosechamos|cosecharon|cosecho|cosechado|levantamos)\b/.test(n) && !/\b(cost|cuest|gast|vend)/.test(n)) || (/\bcuant[oa]s? (\w+ ){0,2}(dio|dieron|salio|salieron|sacamos|sacaron)\b/.test(n) && !/\b(salio|salieron) (el|la|los|las|lo)\b/.test(n) && !/\b(rayas?|nominas?|sueldos?|salarios?|dinero|efectivo|aguinaldos?|prestamos?|adelantos?|abonos?|transferencias?|bonos?|vacaciones|prestaciones)\b/.test(n)),
   // Preguntando por lo VENDIDO, lo que de eso vendió la bodega va aparte.
   responde: (x) => { const r = kilosPorBascula(x), mas = /\bvend/.test(normalP(x.frase)) ? tambienEnLaBodega(deQueHabla(x.frase, x.data, x.hoy), { ...x, p: periodoDicho(x.frase, x.hoy) }) : ""; return mas ? { ...r, sinDatos: false, texto: `${r.texto}\n${mas}` } : r; },
 };
@@ -352,7 +352,7 @@ function quienHizo(n) {
   return { dicho: m[1] + m[2], raices: [m[1], m[1].replace(/e([^aeiou]+)$/, "ie$1"), m[1].replace(/o([^aeiou]+)$/, "ue$1")], que: m[3] && !/^(ayer|antier|anteayer|lunes|martes|miercoles|jueves|viernes|sabado|domingo|pasado)$/.test(m[3]) ? m[3] : "" };
 }
 // «¿Qué se hizo la semana pasada?»: varios días, juntos por trabajo y lugar, con cuántos días y cuántos fueron el día que más (25 dic: sólo sabía de un día).
-const DE_VARIOS_DIAS = new RegExp(`\\b(esta|la) semana\\b|\\beste mes\\b|\\bel mes pasado\\b|\\bultimos? \\d+ dias\\b|\\ben (${MESES.join("|")})\\b|\\bdel \\d{1,2} (de [a-z]+ )?al \\d{1,2} de [a-z]+\\b`), QUE_SE_HIZO = /\bque (se (les? )?(hizo|ha hecho|trabajo|ha trabajado)|(les? )?(hicieron|hicimos|han hecho|hemos hecho))\b/, HECHO_AHI = (n) => QUE_SE_HIZO.test(n) && /\b(en|al?) \w/.test(n) && !DE_UN_DIA.test(n) && !DE_VARIOS_DIAS.test(n);
+const DE_VARIOS_DIAS = new RegExp(`\\b(esta|la) semana\\b|\\beste mes\\b|\\bel mes pasado\\b|\\bultimos? \\d+ dias\\b|\\ben (${MESES.join("|")})\\b|\\bdel \\d{1,2} (de [a-z]+ )?al \\d{1,2} de [a-z]+\\b`), QUE_SE_HIZO = /\bque (se (les? )?(hizo|ha hecho|trabajo|ha trabajado)|(les? )?(hicieron|hicimos|han hecho|hemos hecho)|(hizo|ha hecho) (la gente|el personal))\b/, HECHO_AHI = (n) => QUE_SE_HIZO.test(n) && /\b(en|al?) \w/.test(n) && !DE_UN_DIA.test(n) && !DE_VARIOS_DIAS.test(n);
 // «¿Qué se ha hecho en Rancho 4?», sin decir cuándo: lo de su último ciclo, desde el primer día.
 function loHechoAhi({ frase, data, hoy }) {
   const h = deQueHabla(frase, data, hoy); if (h.varias) return CUAL(h); if (!h.parcela) return { sinDatos: true, texto: "¿De qué parcela o de qué días? Por ejemplo: «¿Qué se ha hecho en Rancho 4?» o «¿Qué se hizo la semana pasada?»." };
@@ -418,12 +418,13 @@ function quienesEnLugar(p, { frase, data, hoy }) {
 // Lo que se pregunta como de ahorita, sin decir el día, es de hoy: «¿quién anda en la bodega?», «¿quién no vino?» (25 dic). Se le pone el día y se contesta igual.
 function deAhorita(n) {
   if (DE_VARIOS_DIAS.test(n) || DE_UN_DIA.test(n)) return "";
+  const h = n.match(/\bque (?:andan?|estan?) haciendo(?: la gente| el personal)?( en \w.*)?$/); if (h) return `que se ha hecho hoy${h[1] || ""}`;
   const m = n.match(/\b(?:quien(?:es)?|cuant[oa]s|cuant[oa]s? (?:personas|gente|trabajadores)) (?:andan?|estan?|hay)( trabajando)?( ahorita| ahora)?( en (?!vacacion|incapacidad|permiso|su casa)\w.*)?$/); if (m && (m[1] || m[3])) return m[3] ? `quien anduvo hoy${m[3].replace(/ (ahorita|ahora)$/, "")}` : "quien vino hoy";
   return /\bquien(es)? (no )?(vino|vinieron|falto|faltaron|llego|llegaron)( a trabajar)?$/.test(n) ? `${n} hoy` : "";
 }
 C.hoy = {
   nombre: "Lo que se hizo un día y quién vino", pantallas: ["eldia", "operacion", "resumen"], irA: "eldia", ejemplo: "¿Qué se ha hecho hoy?",
-  entiende: (n) => !!quienHizo(n) || !!deAhorita(n) || MAS_DIAS.test(n) || HECHO_AHI(n) || (DE_VARIOS_DIAS.test(n) && (QUE_SE_HIZO.test(n) || VINO_O_FALTO.test(n) || ANDUVO.test(n))) || DE_UN_DIA.test(n) && ANDUVO.test(n) || DE_UN_DIA.test(n) && /\b(que se (hizo|ha hecho|trabajo)|que (hicieron|hicimos|paso|hay)|(quien|quienes|cuantos|cuant[oa]s? (gente|personas|trabajadores)) (no )?(vino|vinieron|falto|faltaron|trabajo|trabajaron|llego|llegaron|checo|checaron|hubo|anduvo|anduvieron)|como va|como vamos|en que (se )?(anda|andan|anduvo|anduvieron|trabajo|trabajaron|estuvo|estuvieron))\b/.test(n),
+  entiende: (n) => !!quienHizo(n) || !!deAhorita(n) || MAS_DIAS.test(n) || HECHO_AHI(n) || (DE_VARIOS_DIAS.test(n) && (QUE_SE_HIZO.test(n) || VINO_O_FALTO.test(n) || ANDUVO.test(n))) || DE_UN_DIA.test(n) && ANDUVO.test(n) || DE_UN_DIA.test(n) && /\b(que se (hizo|ha hecho|trabajo)|que (hizo|ha hecho) (la gente|el personal)|que (hicieron|hicimos|paso|hay)|(quien|quienes|cuantos|cuant[oa]s? (gente|personas|trabajadores)) (no )?(vino|vinieron|falto|faltaron|trabajo|trabajaron|llego|llegaron|checo|checaron|hubo|anduvo|anduvieron)|como va|como vamos|en que (se )?(anda|andan|anduvo|anduvieron|trabajo|trabajaron|estuvo|estuvieron))\b/.test(n),
   responde: ({ frase: dicho, data, hoy, ahora, rolPuede }) => {
     if (HECHO_AHI(normalP(dicho))) return loHechoAhi({ frase: dicho, data, hoy });
     if (MAS_DIAS.test(normalP(dicho))) return losQueMasDias(periodoDicho(dicho, hoy), data);
@@ -513,7 +514,7 @@ function aUnProveedor(frase, { data, hoy, p, rolPuede }) {
 C.pagado = {
   nombre: "Lo que se le pagó a la gente", pantallas: ["nomina"], irA: "nomina", ejemplo: "¿Cuánto le pagamos a la gente la semana pasada?",
   nombra: /^(pagos|nominas?|rayas?)\b/,
-  entiende: (n) => LO_QUE_SE_VA_A_PAGAR.test(n) || CUANTO_ES_LA_RAYA.test(n) || !!preguntaDeLaRaya(n) || FALTA_PAGAR.test(n) || CUANDO_SE_PAGO.test(n) || LE_HEMOS_DADO.test(n) || /\bcuanto (se )?(dio|dieron|dimos|entregamos|entrego|repartimos|repartio) (de|en) (los |las )?(aguinaldos?|prestaciones|vacaciones|bonos?|primas?)\b/.test(n) || (/\b(pagamos|pagaron|pagado|pago|pague)\b/.test(n) && /\b((a|al|de|en|la) |por transferencia\b|(pagamos|pagaron|pague|se pago) (hoy|ayer|antier|est[ea]|el (lunes|martes|miercoles|jueves|viernes|sabado|domingo))\b)/.test(n) && !/\bpor (pagar|cobrar)|\bfalta/.test(n) && !pagoDeUnaCosa(n)),
+  entiende: (n) => LO_QUE_SE_VA_A_PAGAR.test(n) || CUANTO_ES_LA_RAYA.test(n) || !!preguntaDeLaRaya(n) || FALTA_PAGAR.test(n) || CUANDO_SE_PAGO.test(n) || LE_HEMOS_DADO.test(n) || /\bcuanto (se )?(dio|dieron|dimos|entregamos|entrego|repartimos|repartio) (de|en) (los |las |la )?(rayas?|nominas?|sueldos?|salarios?|aguinaldos?|prestaciones|vacaciones|bonos?|primas?)\b/.test(n) || (/\b(pagamos|pagaron|pagado|pago|pague)\b/.test(n) && /\b((a|al|de|en|la) |por transferencia\b|(pagamos|pagaron|pague|se pago) (hoy|ayer|antier|est[ea]|el (lunes|martes|miercoles|jueves|viernes|sabado|domingo))\b)/.test(n) && !/\bpor (pagar|cobrar)|\bfalta/.test(n) && !pagoDeUnaCosa(n)),
   responde: ({ frase, data, hoy, ahora, rolPuede, porPagarDeLaSemana, aguinaldo }) => {
     const suya = loDeLaRaya(frase, { data, hoy, ahora }); if (suya) return suya;   // a quién le falta, y cuánto en efectivo y por transferencia
     const sinPagar = FALTA_PAGAR.test(normalP(frase)), h = deQueHabla(frase, data), porVenir = sinPagar || LO_QUE_SE_VA_A_PAGAR.test(normalP(frase)) || (CUANTO_ES_LA_RAYA.test(normalP(frase)) && periodoDicho(frase, hoy).deFabrica), p = porVenir ? periodoDicho(sinPagar && /\bpasad[ao]\b/.test(normalP(frase)) ? "la semana pasada" : "esta semana", hoy) : cuando(h, frase, hoy), n = normalP(h.otra || ""), aLaGente = porVenir || !h.otra || /^(gente|rayas?|nominas?|personal|trabajador(es)?|sueldos?|salarios?)$/.test(n);
@@ -785,7 +786,7 @@ C.vacaciones = {
 // Lo de una persona (deUnaPersona.js). Va al último: sólo se escoge si nadie más la entiende, o si se nombra a alguien del personal (`contestar`).
 // QUÉ FALTA POR REGISTRAR DE LA SEMANA (src/deLaRaya.js), con los nombres y los días.
 C.registrar = {
-  nombre: "Qué falta por registrar de la semana", pantallas: ["nomina", "eldia"], irA: "eldia", ejemplo: "¿Qué falta por registrar?",
+  nombre: "Qué falta por registrar de la semana", pantallas: ["nomina", "eldia"], irA: "eldia", ejemplo: "¿Qué falta por registrar?", nombra: /^(ya )?faltan? (algo |nada |dias? )?(por |de )?(registr|captur|anot|apunt)/,
   entiende: (n) => preguntaQueFalta(n), responde: ({ frase, data, hoy, ahora }) => loQueFaltaRegistrar(frase, { data, hoy, ahora }),
 };
 // CUÁNTA GENTE TRABAJA AQUÍ, y quiénes (los que siguen: sin los dados de baja).
@@ -799,7 +800,7 @@ C.gente = {
 };
 C.persona = {
   nombre: "Lo que le toca a una persona, qué hizo y si vino", pantallas: ["nomina", "mano-obra", "eldia", "operacion"], irA: "mano-obra", ejemplo: "¿Qué hizo Fulano esta semana?",
-  nombra: /^(las )?(vacaciones|antiguedad) del? (?!.*(\d|\b(hoy|ayer|antier|manana|semana|mes|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b))/,
+  nombra: /^(las |el |los )?(vacaciones|antiguedad|prestamos?) del? (?!.*(\d|\b(hoy|ayer|antier|manana|semana|mes|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b))/,
   entiende: sobreUno,
   responde: ({ frase, data, hoy, ahora, rolPuede }) => loDeUnaPersona(frase, { data, hoy, ahora, veLosPagos: rolPuede("nomina") }),
 };

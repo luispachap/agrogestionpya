@@ -4131,6 +4131,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Se enseña como parte de lo que está fuera de parcelas, junto con lo que no dice en qué parcela fue. Se comprobó en las 52 semanas del año."
+  },
+  {
+   "n": 366,
+   "modulo": "Mensajes",
+   "que": "«Cuánto se dio de raya la semana pasada» contestaba que nada salió por báscula; y «qué hizo la gente hoy», «préstamo de Fulano» o «falta algo por registrar», escritos sin signos, no se entendían",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo dado de raya, nómina o sueldos es lo pagado a la gente. Con una cantidad sigue siendo un registro, no una pregunta."
   }
  ],
  "no_se_pudo": [

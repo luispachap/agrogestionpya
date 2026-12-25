@@ -13,13 +13,13 @@ import { jornadasDe } from "./checador.js";
 import { diasQueLeTocan } from "./prestaciones.js";
 import { acuerdoDe } from "./prestamos.js";
 
-const LE_TOCA = /\bcuanto (le |se le )(toca|tocan|corresponde|falta)\b|\bcuanto (les? )?(doy|damos|(voy|vamos|van|va) a (dar|pagar)(les?)?) a\b|\bcuanto ha[y] que (darle|pagarle) a\b|\bcuanto (gano|ha ganado|lleva ganado|va ganando)\b/, SU_SUELDO = /\bsueldo de\b|\bcuanto (gana|cobra)\b/;
+const LE_TOCA = /\bcuanto (le |se le )(toca|tocan|corresponde|falta)\b|\bcuanto (les? )?(doy|damos|(voy|vamos|van|va) a (dar|pagar)(les?)?) a\b|\bcuanto ha[y] que (darle|pagarle) a\b|\bcuanto (se )?les? pagan? a\b|\bcuanto (gano|ha ganado|lleva ganado|va ganando)\b/, SU_SUELDO = /\bsueldo de\b|\bcuanto (gana|cobra)\b/;
 const QUE_HIZO = /\b(que|en que|donde) (hizo|ha hecho|anduvo|anda|estuvo|trabajo|ha trabajado|andaba)\b|\bdonde esta\b|\bcuanto (trabajo|ha trabajado)\b|\bcuant[oa]s dias (trabajo|ha trabajado|lleva|vino|falto|ha faltado|ha venido)\b/, SI_VINO = /^(y )?(ya |si )?(?!(quien|quienes|cuant\w+|que|en|cuando|donde|como|a)\b)(\w+ ){0,3}(vino|falto|trabajo|checo|llego)\b/;
 // (25 dic: «¿desde cuándo trabaja Fulano?» contestaba el último día de «Trabajo general», y «¿cuántos días de vacaciones le quedan?», quién estaba de vacaciones.)
 const DESDE_CUANDO = /\bdesde cuando (trabaja|chambea|esta|anda|viene)\b|\bcuando (entro|empezo|comenzo) (a (trabajar|chambear)|al rancho|aqui|con nosotros)\b|\bcuant[oa]s? (anos|tiempo|meses) (tiene|lleva)\b|\bcuanto (tiene|lleva) (\w+ ){0,3}(trabajando|chambeando|aqui|en el rancho|con nosotros)\b|\bantiguedad\b|\bfecha de ingreso\b/, A_QUE_HORA = /\ba que horas? (llego|entro|salio|se fue|checo|empezo|termino)\b/;
 const SUS_VACACIONES = /\bvacaciones\b/, ESTA_DE_VACACIONES = /\b(esta|anda|sigue|salio)\b.*\bvacaciones\b/;
 // SU PRÉSTAMO: lo que se le prestó, lo que lleva abonado, lo que debe y en qué se quedó. «Falta por pagarLE a Fulano» es lo que se le debe a él.
-const SU_PRESTAMO = /\ble falt(a|an) (a .+ )?(por |de )?pagar\b|\bles? (he |hemos |han |ha )?prest(e|amos|aron|o|ado)\b|\bcuando (empieza|empezara|comienza|va) a pagar\b|\bpag(o|a|ado)\b.*\bsus? prestamos?\b|\bcuanto (ha|lleva) abonado\b/;
+const SU_PRESTAMO = /\ble falt(a|an) (a .+ )?(por |de )?pagar\b|\bles? (he |hemos |han |ha )?prest(e|amos|aron|o|ado)\b|\bcuando (empieza|empezara|comienza|va) a pagar\b|\bpag(o|a|ado)\b.*\bsus? prestamos?\b|\bcuanto (ha|lleva) abonado\b|^(el |los )?prestamos? del? [a-z]/;
 export const suPrestamo = (n) => SU_PRESTAMO.test(n);
 // «¿Ya le pagué a Fulano?», «¿ya cobró Fulano?» (25 dic: contestaba cuánto se le pagó en todo el mes): lo de su semana, y arriba si ya, si falta o si fue una parte.
 const YA_SE_LE_PAGO = /\bya (?:se )?(?:les? |nos )?(?:pag(?:o|ue|amos|aron|aste)|(?:he|hemos|han|ha) pagado)\b.* a \w|\bya (?:cobr(?:o|aron)|(?:ha|han) cobrado)\b/;

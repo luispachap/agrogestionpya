@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (365: 365 corregidos, 31 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (366: 366 corregidos, 32 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -474,6 +474,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 363 | Mensajes | Lo gastado en gente en un cultivo o en una parcela decía que nada dice «gente», y «¿qué parcela ha gastado más en deshierbe?» daba el de todo el rancho | P2 | Corregido **sin publicar**: La mano de obra, los insumos y las máquinas salen de lo que trae cada renglón; y una cosa se reparte entre parcelas o cultivos. |
 | 364 | Mensajes | A «¿quién ha trabajado más días?» se contestaba quién no tenía registro, y lo pagado de aguinaldo era lo que se había generado | P3 | Corregido **sin publicar**: Son los mismos días que enseña Equipo; el aguinaldo dice cómo va su pago. |
 | 365 | Mano de obra | En Mano de obra, lo que falta por aclarar salía como un renglón más y ya estaba dentro de Fuera de parcelas: las partes sumaban más que el total, y abajo decía que suman exacto | P2 | Corregido **sin publicar**: Se enseña como parte de lo que está fuera de parcelas, junto con lo que no dice en qué parcela fue. Se comprobó en las 52 semanas del año. |
+| 366 | Mensajes | «Cuánto se dio de raya la semana pasada» contestaba que nada salió por báscula; y «qué hizo la gente hoy», «préstamo de Fulano» o «falta algo por registrar», escritos sin signos, no se entendían | P3 | Corregido **sin publicar**: Lo dado de raya, nómina o sueldos es lo pagado a la gente. Con una cantidad sigue siendo un registro, no una pregunta. |
 
 ## Lo que no se pudo ejecutar y por qué
 
