@@ -175,20 +175,28 @@ export function entregasDeLaRaya(entregas = [], eventos = []) {
 //   sinDecir   de quien nadie ha dicho quién es      cuadrillas   lo de las cuadrillas      personas, documentos   para decirlo
 // Una raya a caballo entre dos semanas es de la semana donde cae su día de en medio: de una sola.
 export function pagadoConLaRaya(data, { desde, hasta }) {
-  const por = new Map(), documentos = new Set(), fechas = new Set(), deQuien = new Map(); let total = 0, sinDecir = 0, cuadrillas = 0, personas = 0;
+  const por = new Map(), documentos = new Set(), fechas = new Set(), deQuien = new Map(); let total = 0, sinDecir = 0, cuadrillas = 0, personas = 0; const dispersadoSinDecir = [];
   const deEn = (x) => { const d = x.semana?.desde || x.fecha, h = x.semana?.hasta || x.fecha; if (!d || !h) return false; const m = sumarDias(d, Math.floor((Date.parse(h) - Date.parse(d)) / 1728e5)); return desde <= m && m <= hasta; };
   const suyas = (data.costoRaya?.entregas || []).filter(x => x.clase === "nomina" && deEn(x));
   for (const e of suyas.length ? entregasDeLaRaya(suyas, data.eventos || []).cuentan : []) {
     const ganado = sumarDinero(e.efectivo, e.transferencia); if (!(ganado > 0)) continue;
     total = sumarDinero(total, ganado); if (e.documento) documentos.add(e.documento);
     if (e.cuadrilla) { cuadrillas = sumarDinero(cuadrillas, ganado); continue; }
-    personas++; if (!e.trabajadorId) { sinDecir = sumarDinero(sinDecir, ganado); continue; }
+    personas++; if (!e.trabajadorId) { sinDecir = sumarDinero(sinDecir, ganado); if (e.transferencia > 0) dispersadoSinDecir.push({ nombre: e.nombre, transferencia: e.transferencia }); continue; }
     const u = por.get(e.trabajadorId) || { ganado: 0, abono: 0, pagos: [], toco: 0, trabajos: [] }, pago = (medio, monto) => { if (monto > 0) u.pagos.push({ id: `${e.id}:${medio}`, fecha: e.fecha, deRaya: true, datos: { monto, medio, documento: e.documento } }); };
     u.ganado = sumarDinero(u.ganado, ganado); u.abono = sumarDinero(u.abono, e.abono); pago("efectivo", Math.max(0, sumarDinero(e.efectivo, -e.abono))); pago("transferencia", e.transferencia); por.set(e.trabajadorId, u); deQuien.set(`${e.documento}|${e.hoja}|${e.renglon}`, u);
   }
   if (total > 0) for (const a of data.costoRaya.actividades || []) { const r = a._deRaya; if (!r || !deEn({ semana: r.semana, fecha: a.fecha })) continue; fechas.add(a.fecha);
     const u = deQuien.get(`${r.documento}|${r.hoja}|${r.renglon}`); if (u) { u.toco = sumarDinero(u.toco, a.costoMO); u.trabajos.push({ fecha: a.fecha, que: a.tipo, monto: a.costoMO }); } }
-  return { total, por, sinDecir, cuadrillas, personas, fechas, documentos: [...documentos] };
+  return { total, por, sinDecir, dispersadoSinDecir, cuadrillas, personas, fechas, documentos: [...documentos] };
+}
+
+// Cómo se le pagó a cada quien esa semana, en la app o con la raya de Excel, para proponer la transferencia de la siguiente en «Pagar a todos»
+// (25 dic: sólo se veía lo de la app, y la primera semana que se iba a pagar ahí salía toda en efectivo). La raya no repite a quien ya tiene
+// su pago en la app. `sinDecir`: a quién se le dispersó ahí y nadie ha dicho quién es: se dice su nombre, no se le adivina a nadie.
+export function comoSePago(data, { desde, hasta }) {
+  const r = pagadoConLaRaya(data, { desde, hasta });
+  return { pagos: [...vigentes(data.eventos || []).filter(e => e.tipo === "pago_personal" && e.datos.desde === desde), ...[...r.por].flatMap(([id, u]) => u.pagos.map(p => ({ ...p, datos: { ...p.datos, a: { id } } })))], sinDecir: r.dispersadoSinDecir };
 }
 
 //   ingresos, egresos   los capturados (los de la caja de la raya y la báscula NO: ésos entran por su lado)

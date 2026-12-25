@@ -3393,6 +3393,33 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Contesta cada cosa de lo suyo, con la cuenta de su pantalla. Se probaron otras cien frases con lo del rancho."
+  },
+  {
+   "n": 284,
+   "modulo": "Pagos al personal",
+   "que": "Pagar a todos decía que proponía la transferencia de la semana pasada, y si esa semana se había pagado con la raya de Excel proponía todo en efectivo",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "También lee la raya. A quien se le dispersó ahí con un nombre sin ligar se le nombra. Salió al ensayar el primer sábado que se va a pagar en la app."
+  },
+  {
+   "n": 285,
+   "modulo": "Finanzas",
+   "que": "Ya con todos pagados, ¿Alcanza?, el inicio de Finanzas, ¿Cómo vamos? y el asistente seguían pidiendo dinero para la raya: el sueldo de quien no vino y lo abonado a préstamos. Y no contaban las cuadrillas registradas ni un finiquito, un bono o un préstamo autorizado por entregar",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola cuenta de la semana de pago (src/semanaDePago.js), la misma de Pagos al personal."
+  },
+  {
+   "n": 286,
+   "modulo": "De la raya al costo",
+   "que": "El pago de una persona que en la raya venía sin sus días escritos costaba completo aunque la app ya trajera sus días de esa semana: contaba dos veces",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Sólo cuenta lo que pase de lo registrado. En lo del rancho había un día así."
   }
  ],
  "no_se_pudo": [

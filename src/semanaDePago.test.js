@@ -1,0 +1,97 @@
+// La semana de pago de cada quien es UNA cuenta: Pagos al personal, ¿Alcanza?, el inicio de Finanzas, ¿Cómo vamos? y el asistente dicen lo mismo.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { normalizeData } from "./normalizar.js";
+import { nuevoEvento } from "./eventos.js";
+import { registrarAusencia } from "./pagos.js";
+import { semanaDePago, loQueFaltaDeLaSemana, loDemasPorEntregar } from "./semanaDePago.js";
+import { loQueHayQuePagar } from "./vigilancia.js";
+import { registrarCuadrilla } from "./eventuales.js";
+
+const ADM = { id: "u1", nombre: "Administración", rol: "admin" }, SEM = { desde: "2026-11-16", hasta: "2026-11-22" }, DIAS = ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21"];
+let k = 0; const ev = (tipo, fecha, datos) => nuevoEvento({ tipo, cuando: `${fecha}T18:00:00Z`, fecha, quien: ADM, azar: (++k) / 1e6, datos });
+const persona = (id, nombre, sueldo_dia, mas = {}) => ({ id, nombre, sueldo_dia, activo: true, modalidadPago: "dia", sinPrestaciones: true, ...mas });
+const GENTE = [persona("t1", "Persona Uno", 500), persona("t2", "Persona Dos", 400), persona("t3", "Persona Tres", 300)];
+const trabajo = (id, dias) => dias.map(f => ({ id: `${id}-${f}`, fecha: f, parcelaId: "p1", tipo: "Riego", registradoPor: { tipo: "trabajador", id }, costoMO: GENTE.find(p => p.id === id).sueldo_dia, costoTotal: GENTE.find(p => p.id === id).sueldo_dia }));
+const pago = (id, monto, mas = {}) => ev("pago_personal", "2026-11-21", { a: { tipo: "trabajador", id, nombre: id }, ...SEM, monto, medio: "efectivo", ...mas });
+const falta = (id, fecha) => registrarAusencia({ trabajadorId: id, desde: fecha, clase: "falta", quien: ADM, cuando: `${fecha}T18:00:00Z`, capturado: `${fecha}T18:00:00Z`, azar: (++k) / 1e6 }).eventos;
+const armar = ({ actividades = [], eventos = [], ...mas } = {}) => normalizeData(structuredClone({ parcelas: [{ id: "p1", nombre: "El 53" }], trabajadores: GENTE, actividades, eventos, ...mas }));
+const el = (d, hoy) => loQueFaltaDeLaSemana(d, { ...SEM, hoy, ahora: `${hoy}T23:00:00Z` });
+
+test("lo_que_falta_pagar_de_la_semana_empieza_en_el_sueldo_de_todos_y_se_va_ajustando_con_lo_registrado", () => {
+  const lunes = el(armar(), "2026-11-16"); assert.deepEqual([lunes.total, lunes.pagado, lunes.falta, lunes.estimado], [7200, 0, 7200, true], "nada registrado: cada quien con su sueldo por los días que le toca");
+  const miercoles = el(armar({ actividades: [...trabajo("t1", DIAS.slice(0, 3)), ...trabajo("t2", DIAS.slice(0, 3))] }), "2026-11-18"); assert.equal(miercoles.falta, 7200, "lo registrado más lo que falta de la semana");
+  const uno = miercoles.personas.find(p => p.id === "t1"); assert.deepEqual([uno.registrado, uno.porRegistrar.length, uno.estimado, uno.falta], [1500, 3, 1500, 3000]);
+  // Una falta sin pago ya registrada no se pide.
+  const conFalta = armar({ actividades: [...trabajo("t1", DIAS), ...trabajo("t2", DIAS.slice(0, 5))], eventos: falta("t2", DIAS[5]) }); assert.equal(el(conFalta, "2026-11-21").falta, 3000 + 2000 + 1800, "de quien no hay nada registrado se sigue contando su sueldo mientras falte pagarle a alguien");
+});
+
+test("ya_con_todos_pagados_no_se_sigue_pidiendo_el_sueldo_de_quien_no_vino", () => {
+  const actividades = [...trabajo("t1", DIAS), ...trabajo("t2", DIAS.slice(0, 5))], menos = falta("t2", DIAS[5]), hoy = "2026-11-21";
+  const listo = el(armar({ actividades, eventos: [...menos, pago("t1", 3000), pago("t2", 2000)] }), hoy); assert.deepEqual([listo.total, listo.pagado, listo.falta, listo.estimado], [5000, 5000, 0, false], "decía que faltaban $2,200");
+  // Una parte el viernes por transferencia: falta lo demás.
+  const parte = el(armar({ actividades, eventos: [...menos, pago("t1", 1000, { medio: "transferencia" })] }), hoy); assert.equal(parte.falta, 2000 + 2000 + 1800);
+  // Lo que abonó a su préstamo no se le entrega: tampoco se pide.
+  const abono = ev("abono_prestamo", hoy, { prestamoId: "s", trabajadorId: "t1", monto: 500, semana: SEM }), prestamos = [{ id: "s", trabajadorId: "t1", monto: 900, estado: "activo", fecha: "2026-11-01" }];
+  const conAbono = el(armar({ actividades, prestamos, eventos: [...menos, abono, pago("t1", 2500), pago("t2", 2000)] }), hoy); assert.deepEqual([conAbono.pagado, conAbono.descuentos, conAbono.falta], [4500, 500, 0], "decía que faltaban $2,700");
+  // Que a uno le hayan quedado a deber $50 no regresa el sueldo de los que no vinieron.
+  assert.equal(el(armar({ actividades, eventos: [...menos, pago("t1", 2950), pago("t2", 2000)] }), hoy).falta, 50);
+  // A quien se le dio de más no le tapa lo que le falta a otro.
+  assert.equal(el(armar({ actividades, eventos: [...menos, pago("t1", 3900)] }), hoy).personas.find(p => p.id === "t2").falta, 2000);
+});
+
+test("un_dia_que_nadie_ha_registrado_se_cuenta_para_todos_aunque_ya_se_haya_pagado_lo_demas", () => {
+  const actividades = [...trabajo("t1", DIAS.slice(0, 5)), ...trabajo("t2", DIAS.slice(0, 5))];
+  const r = el(armar({ actividades, eventos: [pago("t1", 2500), pago("t2", 2000)] }), "2026-11-21"); assert.deepEqual([r.falta, r.estimado], [500 + 400 + 300, true], "falta capturar el sábado");
+  const l = loQueHayQuePagar({ raya: r })[0]; assert.deepEqual([l.concepto, l.monto, l.estimado], ["Raya de la semana (por registrar: sábado 21)", "1200", true], "con todos pagados, decir por qué falta");
+});
+
+test("pagos_al_personal_y_lo_que_falta_de_la_semana_salen_de_la_misma_cuenta", () => {
+  const d = armar({ actividades: trabajo("t1", DIAS), eventos: [pago("t1", 1200)] }), s = semanaDePago(d, { ...SEM, hoy: "2026-11-21", ahora: "2026-11-21T23:00:00Z" }), c = s.de({ ...d.trabajadores[0], _tipo: "planta" });
+  assert.deepEqual([c.mo, c.saldo.entregado, c.saldo.pendiente, c.dias], [3000, 1200, 1800, 6]); assert.equal(el(d, "2026-11-21").personas.find(p => p.id === "t1").falta, c.saldo.pendiente);
+  const l = loQueHayQuePagar({ raya: el(d, "2026-11-21") }).find(x => x.de === "raya"); assert.deepEqual([l.monto, l.concepto], ["1800", "Raya de la semana (lo que falta entregar)"]);
+  assert.equal(loQueHayQuePagar({ raya: el(armar(), "2026-11-16") })[0].concepto, "Raya de la semana (estimada con los sueldos)");
+});
+
+// La semana que se pagó con la raya de Excel y se subió: es ese mismo dinero.
+const HOJA = { documento: "raya inventada.xlsx", hoja: "SEMANA 47", semana: { desde: "2026-11-16", hasta: "2026-11-21" } };
+const pagoRaya = (renglon, contraparte, monto, mas = {}) => ({ ...HOJA, clase: "raya_pago", renglon, fecha: "2026-11-21", llave: `p:${renglon}`, contraparte, monto, abono: 0, ...mas });
+const raya = (...renglones) => [ev("historico_lote", "2026-11-22", { docId: "doc1", documento: HOJA.documento, renglones }), ev("persona_de_raya", "2026-11-22", { nombre: "PERSONA UNO", escrito: "PERSONA UNO", trabajadorId: "t1" })];
+
+test("la_semana_que_se_pago_con_la_raya_de_excel_no_se_vuelve_a_pedir_ni_a_quien_falta_decir_quien_es", () => {
+  const actividades = [...trabajo("t1", DIAS), ...trabajo("t2", DIAS.slice(0, 5))], hoy = "2026-11-22";
+  const r = el(armar({ actividades, eventos: raya(pagoRaya(5, "PERSONA UNO", 3000, { abono: 500 }), pagoRaya(6, "PERSONA SIN LIGAR", 2000)) }), hoy);
+  assert.deepEqual([r.pagado, r.enLaRaya, r.descuentos, r.falta], [4500, 5000, 500, 0], "a la persona dos se le pagó con un nombre que nadie ha ligado");
+  // Si además se registró su pago en la app, es el mismo dinero; y lo que se pagó otra semana no cuenta para ésta.
+  const doble = el(armar({ actividades, eventos: [...raya(pagoRaya(5, "PERSONA UNO", 3000)), pago("t1", 3000), pago("t2", 9999, { desde: "2026-11-09", hasta: "2026-11-15" })] }), hoy); assert.deepEqual([doble.pagado, doble.personas.find(p => p.id === "t1").falta, doble.personas.find(p => p.id === "t2").falta], [3000, 0, 2400]);
+});
+
+test("lo_de_las_cuadrillas_va_aparte_y_no_le_quita_nada_a_lo_que_falta_del_personal", () => {
+  const cq = registrarCuadrilla({ cuadrillaId: "q1", cuadrilla: "Cuadrilla inventada", responsable: "R", parcelaId: "p1", actividad: "Cosechar", modalidad: "dia", integrantes: [{ nombre: "Uno", pagoDia: 350 }, { nombre: "Dos", pagoDia: 350 }], quien: ADM, cuando: "2026-11-18T18:00:00Z", fecha: "2026-11-18", azar: 0.4 }).evento, hoy = "2026-11-21";
+  const actividades = [...trabajo("t1", DIAS), ...trabajo("t2", DIAS), ...trabajo("t3", DIAS)], solo = el(armar({ actividades, eventos: [cq] }), hoy); assert.deepEqual([solo.falta, solo.cuadrillas], [7200, { corresponde: 700, entregado: 0, falta: 700 }]);
+  const pagada = pago("x", 500, { a: { tipo: "cuadrilla", id: "cq:q1", nombre: "Cuadrilla inventada" }, recibe: "R" }), con = el(armar({ actividades, eventos: [cq, pagada] }), hoy); assert.deepEqual([con.falta, con.pagado, con.cuadrillas.falta], [7200, 0, 200]);
+  const enRaya = el(armar({ actividades, eventos: [cq, ...raya(pagoRaya(8, "Cuadrilla inventada", 700))] }), hoy); assert.deepEqual([enRaya.falta, enRaya.cuadrillas.falta], [7200, 0], "se pagó con la raya");
+  assert.deepEqual(loQueHayQuePagar({ raya: solo }).map(x => [x.de, x.monto]).slice(0, 2), [["raya", "7200"], ["cuadrillas", "700"]]);
+});
+
+test("quien_cobra_a_destajo_cuenta_por_lo_que_hizo_y_no_se_le_inventa_un_sueldo", () => {
+  const trabajadores = [GENTE[0], { ...GENTE[1], modalidadPago: "destajo" }, GENTE[2]], r = el(armar({ trabajadores, actividades: trabajo("t2", DIAS.slice(0, 2)) }), "2026-11-17"); assert.equal(r.personas.find(p => p.id === "t2").falta, 800); assert.deepEqual(r.sinEstimar.map(x => x.id), ["t2"]);
+});
+
+// 25 dic: ¿Alcanza? podía contestar que alcanzaba con un finiquito o un préstamo ya autorizado por entregar: la app lo sabía y no lo contaba.
+test("lo_que_ya_se_le_debe_entregar_a_alguien_cuenta_para_saber_si_alcanza", () => {
+  const hoy = "2026-11-21", de = (eventos, mas = {}) => loDemasPorEntregar(armar({ eventos, ...mas }), hoy).map(x => [x.de, x.monto]);
+  assert.deepEqual(de([]), []);
+  const sol = { ...ev("prestamo_solicitud", hoy, { trabajadorId: "t1", monto: 1500, motivo: "x" }), id: "sol-1" }, aut = ev("prestamo_autorizacion", hoy, { solicitudId: "sol-1", monto: 1500, autorizo: "A" }), entrega = (monto) => ev("prestamo_entrega", hoy, { solicitudId: "sol-1", trabajadorId: "t1", monto, medio: "efectivo" });
+  assert.deepEqual(de([sol]), [], "nada más pedido: todavía no se debe"); assert.deepEqual(de([sol, aut]), [["prestamos", 1500]]); assert.deepEqual(de([sol, aut, entrega(500)]), [["prestamos", 1000]]); assert.deepEqual(de([sol, aut, entrega(1500)]), []);
+  const bono = { ...ev("bono_personal", hoy, { personaId: "t1", nombre: "Persona Uno", clase: "otro", motivo: "x", monto: 800, desde: hoy, hasta: hoy, tratamiento: "general", integra: "no" }), id: "bono-1" };
+  assert.deepEqual(de([bono]), [["bonos", 800]]); assert.deepEqual(de([bono, ev("pago_bono", hoy, { bonoId: "bono-1", personaId: "t1", monto: 800, medio: "efectivo" })]), []);
+  const sueldo = ev("socio_sueldo", "2026-11-16", { socioId: "s1", nombre: "Socio", monto: 3000, desde: "2026-11-16" }), aSocio = (monto) => ev("socio_pago", hoy, { socioId: "s1", nombre: "Socio", monto, medio: "efectivo" });
+  assert.deepEqual(loDemasPorEntregar(armar({ eventos: [sueldo] }), "2026-11-18").map(x => [x.de, x.monto]), [["socios", 3000]], "el de esta semana, aunque no llegue el sábado"); assert.deepEqual(de([sueldo, aSocio(1000)]), [["socios", 2000]]); assert.deepEqual(de([sueldo, aSocio(3000)]), []);
+  // Un finiquito y una prima ya dicha.
+  const conCuenta = { trabajadores: [persona("t1", "Persona Uno", 500, { sinPrestaciones: false, fechaIngreso: "2024-01-08" })] }, baja = { ...ev("baja_personal", hoy, { personaId: "t1", nombre: "Persona Uno", causa: "renuncia", fecha: hoy, total: 5000, conceptos: [{ clave: "aguinaldo", nombre: "Aguinaldo", monto: 5000 }] }), id: "baja-1" };
+  assert.deepEqual(de([baja], conCuenta), [["bajas", 5000]]); assert.deepEqual(de([baja, ev("pago_baja", hoy, { bajaId: "baja-1", personaId: "t1", monto: 5000, medio: "efectivo" })], conCuenta), []);
+  const prima = ev("prestacion_determinada", hoy, { personaId: "t1", nombre: "Persona Uno", concepto: "prima", periodo: "s3", monto: 900, autorizo: "A" }); assert.deepEqual(de([prima], conCuenta), [["prima", 900]]); assert.deepEqual(de([prima, ev("pago_prestacion", hoy, { personaId: "t1", concepto: "prima", periodo: "s3", monto: 900, medio: "efectivo" })], conCuenta), []);
+  // Y sale en la lista con su nombre.
+  const l = loQueHayQuePagar({ raya: { falta: 0 }, demas: loDemasPorEntregar(armar({ eventos: [sol, aut, bono] }), hoy) }); assert.deepEqual(l.map(x => [x.concepto, x.monto]).slice(1, 3), [["Préstamos autorizados por entregar", "1500"], ["Bonos por pagar", "800"]]);
+});

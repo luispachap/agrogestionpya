@@ -10,6 +10,7 @@ import { archivosPorCompletar } from "../historicoLotes.js";
 import { avisar } from "../avisar.js";
 import { today, quienDe, seOfrece, puedeOp, HojaPdf, calcProyeccionSemanal } from "../piezas.jsx";
 import { loQueHayQuePagar } from "../vigilancia.js";
+import { loDemasPorEntregar } from "../semanaDePago.js";
 
 const n2 = (x) => Number(x).toLocaleString("es-MX", { maximumFractionDigits: 2 });
 const cuantas = (k) => `${k} persona${k === 1 ? "" : "s"}`;
@@ -20,7 +21,7 @@ export const aguinaldoEn = (data, hoy, corte) => {
 };
 
 // Lo que hay que pagar esta semana, para ¿Alcanza? y el inicio de Finanzas: la misma lista en los dos (24 dic).
-export const loDeEstaSemana = (data) => loQueHayQuePagar({ raya: calcProyeccionSemanal(data), eventos: data.eventos || [], aguinaldo: aguinaldoEn(data, today()), creditos: data.creditos || [], nombreDe: (c) => nombreDelProveedor(c, data.proveedores) });
+export const loDeEstaSemana = (data) => loQueHayQuePagar({ raya: calcProyeccionSemanal(data), demas: loDemasPorEntregar(data, today()), aguinaldo: aguinaldoEn(data, today()), creditos: data.creditos || [], nombreDe: (c) => nombreDelProveedor(c, data.proveedores) });
 
 // Lo que la hoja de la semana dice que se dio y nadie ha registrado. `salio`: lo que de verdad se entregó (sin lo descontado de lo que
 // debían ni lo que la hoja deja pendiente); eso ya está en el flujo. Lo dicen Finanzas → Resultados e Importar documentos (23 dic).

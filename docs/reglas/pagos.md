@@ -240,6 +240,21 @@ nombre también sale quien ya no, dicho así.
 Mientras no se registre lo que trae la hoja, lo dicen el inicio, Pagos al personal, Importar documentos y Finanzas → Resultados
 (`aguinaldoPorRegistrar`): cuánto trae, cuánto ya salió en el flujo (sin lo descontado ni lo pendiente) y a dónde se registra.
 
+**LA SEMANA DE PAGO ES UNA SOLA CUENTA (25 dic; `src/semanaDePago.js`).** Lo que le corresponde a cada quien, lo que no se le entrega (retención y
+abonos), lo entregado y lo que falta lo hacía la pantalla de Pagos al personal para ella sola; ¿Alcanza?, el inicio de Finanzas, ¿Cómo vamos? y el
+asistente le restaban lo pagado al sueldo completo de todos, y ya con todos pagados seguían pidiendo los días de quien no vino y lo abonado a un préstamo.
+- `semanaDePago(data, …).de(persona)` es la cuenta de cada quien; la pantalla sólo le agrega el descuento que se está escribiendo.
+- `loQueFaltaDeLaSemana`: lo registrado sin entregar, más el sueldo de los días que faltan por registrar (los que vienen, el que nadie capturó, el de quien
+  está pintado sin entrada ni salida). De quien no tiene nada un día en que los demás sí, se cuenta su sueldo mientras no se le haya pagado a la mayoría;
+  después no. Una falta sin pago ya registrada no se pide. Con todos pagados, si algo falta se dice por qué («por registrar: sábado 26»).
+- **¿Alcanza?, el inicio de Finanzas y el asistente leen la misma lista** (`loDeEstaSemana`): la raya, las cuadrillas (lo registrado, aparte), lo demás que
+  ya se le debe a alguien (`loDemasPorEntregar`: préstamos autorizados, bonos, primas, finiquitos, sueldo de los socios), el aguinaldo dicho y sin pagar,
+  y las deudas que se vencen. Lo nuevo que se le quede a deber a una persona se agrega ahí.
+- **«Pagar a todos» propone la transferencia de la semana pasada, se haya pagado en la app o con la raya de Excel** (`comoSePago`). A quien se le dispersó en
+  la raya con un nombre que nadie ha ligado se le nombra: no se le adivina a nadie.
+- **Un pago de la raya sin días escritos no cuesta otra vez lo que la app ya trae de esa semana**: de quien se sabe quién es, sólo cuenta lo que pase de lo
+  registrado; de una cuadrilla o de quien nadie ha ligado, si esa semana la app trae a alguien que podría ser, no se cuenta y se dice.
+
 **LA SEMANA QUE YA SE PAGÓ CON LA RAYA DE EXCEL (24 dic; `pagadoConLaRaya` en `src/dineroMovido.js`).** El sábado se paga con la hoja y se sube: el flujo
 decía que ese dinero salió, y Pagos al personal, ¿Alcanza? y el inicio de Finanzas seguían pidiendo la semana completa. Es una sola
 cuenta, la misma lista que el flujo (`entregasDeLaRaya`), y no se resta dos veces lo que además se registró en la app:
@@ -251,7 +266,5 @@ cuenta, la misma lista que el flujo (`entregasDeLaRaya`), y no se resta dos vece
 - **«Pagar a todos» no propone a quien ya viene pagado.** Si a alguien se le da algo ADEMÁS (la diferencia), su pago lleva `ademas` y cuentan los dos;
   sin esa marca, el pago de la app y el renglón de la raya son el mismo dinero.
 - **Una raya a caballo entre dos semanas es de una sola**: la de su día de en medio.
-- **¿Alcanza? y el inicio de Finanzas leen la misma lista** (`loDeEstaSemana`): lo que falta de la raya (sin contar cuadrillas, que tampoco están en el
-  estimado), el aguinaldo dicho y sin pagar, y las deudas que se vencen. El inicio decía «abonos a proveedores» y no los sumaba.
 - **El aguinaldo como un renglón de la raya («PAGO DE AGUINALDO»)** no es costo otra vez para quien lo fue generando (`aguinaldoGenerado`): su cuenta lo da
   por pagado. El de quien no tiene cuenta, o el de un año que la app no llevó (en enero se paga el del año pasado), sí es costo ese día.

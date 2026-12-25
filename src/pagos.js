@@ -81,7 +81,7 @@ export function necesidadDeLaSemana({ trabajadores = [], encargados = [], desde,
     const vienen = dias.filter(f => (!p.fechaIngreso || f >= p.fechaIngreso) && (clase === "encargado" && porCalendario(p, f) ? true : leToca(p, f)));
     const montos = vienen.map(f => sueldoVigente(p, f)), ultimo = montos.at(-1) || sueldoVigente(p, hasta), sueldo = ultimo.promedio ?? ultimo.sueldo;   // el de su ficha: el sábado se lleva los centavos que sobran de la semana
     if (!(sueldo > 0)) { sinEstimar.push({ id: p.id, nombre: p.nombre, clase, porque: "no tiene sueldo por día en su ficha" }); continue; }
-    renglones.push({ id: p.id, nombre: p.nombre, clase, dias: vienen.length, sueldo, monto: sumarDinero(montos.map(m => m.sueldo)), estimado: montos.some(m => m.estimado) });
+    renglones.push({ id: p.id, nombre: p.nombre, clase, dias: vienen.length, fechas: vienen, sueldo, monto: sumarDinero(montos.map(m => m.sueldo)), estimado: montos.some(m => m.estimado) });
   }
   const suma = (c) => sumarDinero(renglones.filter(r => r.clase === c).map(r => r.monto));
   return { desde, hasta, renglones, sinEstimar, trabajadores: suma("trabajador"), encargados: suma("encargado"), total: sumarDinero(renglones.map(r => r.monto)) };
@@ -123,6 +123,8 @@ export const ausenciasDe = (eventos, { desde, hasta } = {}) => vigentes(eventos)
 //         "actividades" (lo de antes: sólo cuenta lo que registró; no se pregunta).
 // `asistencia`: el pase de lista a mano. NO da pago por sí solo (no dice en qué trabajó), pero quien fue marcado presente
 // no puede salir como «no vino»: sale como presente sin detalle (`presentesSinDetalle`).
+// Cómo se cuenta la semana de cada quien: la planta checa; un encargado, por su calendario si lo tiene o por lo que registró.
+export const modoDeSemana = (p, esEncargado) => (!esEncargado ? "checador" : (p?.calendario || []).length ? "calendario" : "actividades");
 export function semanaDe({ trabajador, desde, hasta, hoy, devengado = [], actividades = [], ausencias = [], asistencia = [], modo = "checador" }) {
   const dias = diasEntre(desde, hasta).map(fecha => {
     const dev = devengado.filter(d => d.trabajadorId === trabajador.id && d.fecha === fecha);
@@ -248,9 +250,9 @@ export function registrarPagoEnPartes({ partes = [], corresponde = null, azar, .
 // efectivo»). Se propone, por persona, lo que se le dispersó la semana pasada como transferencia (sin pasar de lo que
 // falta) y el resto en efectivo; una persona lo revisa y lo registra todo con un toque. NO toca los abonos a préstamo:
 // esos se aplican antes, en el renglón de cada quien, y nunca se descuentan solos.
-//   renglones: [{ a, pendiente }] · anteriores: pagos de la semana anterior (eventos pago_personal)
+//   renglones: [{ a, pendiente }] · anteriores: pagos de la semana anterior (`comoSePago`: los de la app, y los de la raya de Excel, que sólo traen de quién son)
 export function propuestaDePagos(renglones = [], { anteriores = [] } = {}) {
-  const transfPrevia = (a) => sumarDinero(anteriores.filter(p => p.datos?.a?.id === a.id && p.datos?.a?.tipo === a.tipo && p.datos?.medio === "transferencia").map(p => p.datos.monto));
+  const transfPrevia = (a) => sumarDinero(anteriores.filter(p => p.datos?.a?.id === a.id && (!p.datos.a.tipo || p.datos.a.tipo === a.tipo) && p.datos.medio === "transferencia").map(p => p.datos.monto));
   return renglones.filter(r => r.pendiente > 0.004).map(r => {
     const antes = transfPrevia(r.a), transferencia = antes > 0 ? Math.min(antes, r.pendiente) : 0;
     return { a: r.a, pendiente: r.pendiente, transferencia, efectivo: sumarDinero(r.pendiente, -transferencia), deLaSemanaPasada: antes > 0, recortada: antes > r.pendiente + 0.004 };

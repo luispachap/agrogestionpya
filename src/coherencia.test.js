@@ -19,13 +19,14 @@ import { ciclosDe, analisisDe, porCiclo, reporteSiembra } from "./porCiclo.js";
 import { registrarCuadrilla } from "./eventuales.js";
 import { nuevaSalida, salidasDe } from "./salidas.js";
 import { ligarPersonaDeRaya } from "./costoRaya.js";
-import { ventasPorBascula, quizaYaContado, ingresosQuizaDobles, pagadoConLaRaya, loQueFaltaCobrar, NOMBRE_DE_FLUJO } from "./dineroMovido.js";
+import { ventasPorBascula, quizaYaContado, ingresosQuizaDobles, pagadoConLaRaya, comoSePago, loQueFaltaCobrar, NOMBRE_DE_FLUJO } from "./dineroMovido.js";
 import { contestar } from "./consultas.js";
 import { entregasPorBajar, bajarDeLasDeudas, deudaNueva, deudasDeLaHoja } from "./deudas.js";
 import { desgloseDeManoDeObra } from "./resultado.js";
 import { faltaLaBodega } from "./bodegaYRancho.js";
 import { fichaDeParcela } from "./mapa.js";
 import { loQueHayQuePagar } from "./vigilancia.js";
+import { propuestaDePagos } from "./pagos.js";
 import { candidatosDelBanco, proponerConciliacion } from "./banco.js";
 import { movimientosContables } from "./polizas.js";
 import { decirQueEntro } from "./cajaRaya.js";
@@ -352,12 +353,13 @@ test("en_las_polizas_lo_que_se_le_entrega_a_quien_ya_habia_adelantado_baja_su_de
   const sin = saca({}); assert.deepEqual(sin.movimientos, []); assert.deepEqual(sin.fuera.map(x => [x.que, x.monto]).sort((a, b) => a[1] - b[1]), [["ventas que se fueron a pagar una deuda (no entró dinero)", 90000], ["créditos y sus abonos", 100000]], "sin esa cuenta no se inventa: se dice");
 });
 
-test("lo_que_hay_que_pagar_en_la_semana_sale_solo_y_lo_ya_pagado_no_se_pide_otra_vez", () => {
-  const raya = { desde: "2026-11-09", hasta: "2026-11-15", total: 10000 }, pago = (monto, desde = "2026-11-09") => ev("pago_personal", "2026-11-14", { a: { tipo: "trabajador", id: "t1" }, desde, hasta: "2026-11-14", monto, medio: "efectivo" });
+test("lo_que_hay_que_pagar_en_la_semana_sale_solo_y_lo_ya_pagado_no_se_pide_otra_vez", () => {   // cuánto falta de la raya sale de `loQueFaltaDeLaSemana` (semanaDePago.test.js)
+  const raya = { desde: "2026-11-09", hasta: "2026-11-15", falta: 7500, estimado: true };
   const creditos = [{ id: "a", concepto: "Fertilizante", monto: 5000, abonos: [{ id: "x", monto: 1000 }], vencimiento: "2026-11-12", estado: "activo" }, { id: "b", concepto: "Otra", monto: 900, vencimiento: "2027-01-01", estado: "activo" }, { id: "c", concepto: "Cancelada", monto: 700, vencimiento: "2026-11-01", cancelado: true }];
-  const l = loQueHayQuePagar({ raya, eventos: [pago(2500), pago(9999, "2026-11-02")], aguinaldo: { anio: 2026, falta: 800 }, creditos });
+  const l = loQueHayQuePagar({ raya, aguinaldo: { anio: 2026, falta: 800 }, creditos });
   assert.deepEqual(l.map(x => [x.de, x.monto]), [["raya", "7500"], ["luz", ""], ["aguinaldo", "800"], ["deuda", "4000"]]); assert.match(l[3].concepto, /Fertilizante \(se venció el 12 nov 2026\)/);
-  assert.deepEqual(loQueHayQuePagar({ raya, eventos: [pago(10000)] }).map(x => x.monto), ["", ""], "ya pagada");
+  assert.deepEqual(loQueHayQuePagar({ raya: { ...raya, falta: 0 } }).map(x => x.monto), ["", ""], "ya pagada");
+  assert.deepEqual(loQueHayQuePagar({ raya: { ...raya, falta: 200, estimado: false, cuadrillas: { falta: 900 } } }).map(x => [x.concepto, x.monto]).slice(0, 2), [["Raya de la semana (lo que falta entregar)", "200"], ["Cuadrillas y temporales (lo registrado)", "900"]]);
 });
 
 /* ════════════ CUENTAS QUE NO TENÍAN PRUEBA CON SU NOMBRE (23 dic) ════════════ */
@@ -429,13 +431,35 @@ test("lo_que_ya_se_pago_con_la_raya_de_excel_no_se_vuelve_a_pedir_ni_a_pagar", (
   const liga = ev("persona_de_raya", "2026-11-20", { nombre: "PERSONA UNO", escrito: "PERSONA UNO", trabajadorId: "t1" }), semana = { desde: "2026-11-09", hasta: "2026-11-15" }, raya = [liga, lote([diaRaya(5, "2026-11-10", "A16 SF4"), pagoRaya(5, 2000), pagoRaya(6, 700, { contraparte: "PERSONA SIN LIGAR" })])], d = armar({ eventos: raya });
   const p = pagadoConLaRaya(d, semana); assert.deepEqual([p.total, p.por.get("t1").ganado, p.personas, p.sinDecir, p.documentos], [2700, 2000, 2, 700, ["raya inventada.xlsx"]]); assert.equal(p.total, flujoDe(d, semana).detalle.nomina_raya, "lo mismo que dice el flujo");
   assert.deepEqual([pagadoConLaRaya(d, { desde: "2026-11-16", hasta: "2026-11-22" }).total, pagadoConLaRaya(armar(), semana).total], [0, 0]);
-  const falta = (enLaRaya) => loQueHayQuePagar({ raya: { ...semana, total: 3000, enLaRaya }, eventos: d.eventos }).find(x => x.de === "raya").monto; assert.deepEqual([falta(0), falta(p.total), falta(5000)], ["3000", "300", ""]);
-  // Lo que se le pagó a una cuadrilla no le quita nada a lo que falta de los de planta: en esa cuenta no estaba.
-  assert.equal(loQueHayQuePagar({ raya: { ...semana, total: 3000 }, eventos: [ev("pago_personal", "2026-11-14", { a: { tipo: "cuadrilla", id: "c1", nombre: "Cuadrilla" }, ...semana, monto: 1200, medio: "efectivo", recibe: "x" })] })[0].monto, "3000");
   // Si además se le registró su pago en la app, es el mismo dinero: no se resta dos veces.
   const pago = (mas) => ev("pago_personal", "2026-11-14", { a: { tipo: "trabajador", id: "t1", nombre: "Persona Uno" }, ...semana, monto: 2000, medio: "efectivo", ...mas }), doble = armar({ eventos: [...raya, pago({})] }); assert.equal(pagadoConLaRaya(doble, semana).por.get("t1"), undefined);
   // Y lo que se le da ADEMÁS de lo que ya decía la raya (la diferencia) sí es otro dinero.
   const ademas = armar({ eventos: [...raya, pago({ monto: 150, ademas: true })] }); assert.equal(pagadoConLaRaya(ademas, semana).por.get("t1").ganado, 2000); assert.equal(flujoDe(ademas, semana).egresos, 2850);
+});
+
+// 25 dic: la primera semana que se iba a pagar en la app, «Pagar a todos» proponía todo en efectivo: la semana pasada se pagó con la raya de Excel y
+// ahí venía la transferencia de cada quien.
+test("la_transferencia_de_la_semana_pasada_se_propone_aunque_se_haya_pagado_con_la_raya_de_excel", () => {
+  const liga = ev("persona_de_raya", "2026-11-20", { nombre: "PERSONA UNO", escrito: "PERSONA UNO", trabajadorId: "t1" }), pasada = { desde: "2026-11-09", hasta: "2026-11-15" }, uno = { tipo: "trabajador", id: "t1", nombre: "Persona Uno" };
+  const raya = [liga, lote([diaRaya(5, "2026-11-10", "A16 SF4"), pagoRaya(5, 1605, { dispersion: 2395 }), pagoRaya(6, 700, { dispersion: 2500, contraparte: "PERSONA SIN LIGAR" }), pagoRaya(7, 900, { contraparte: "OTRA SIN LIGAR" })])];
+  const propone = (eventos, sem = pasada) => { const r = comoSePago(armar({ eventos }), sem), [x] = propuestaDePagos([{ a: uno, pendiente: 4000 }], { anteriores: r.pagos }); return [x.transferencia, x.efectivo, r.sinDecir.map(q => [q.nombre, q.transferencia])]; };
+  assert.deepEqual(propone(raya), [2395, 1605, [["PERSONA SIN LIGAR", 2500]]], "y de quien nadie ha dicho quién es se dice su nombre: no se le adivina a nadie");
+  assert.deepEqual(propone(raya, { desde: "2026-11-02", hasta: "2026-11-08" }), [0, 4000, []]);
+  // Si esa semana la app ya le registró su pago, manda lo de la app (y no se suman los dos).
+  const pago = (monto, medio) => ev("pago_personal", "2026-11-14", { a: uno, ...pasada, monto, medio }); assert.deepEqual(propone([...raya, pago(1000, "transferencia"), pago(3000, "efectivo")]).slice(0, 2), [1000, 3000]);
+});
+
+// 25 dic: con los días ya en la app, en la hoja de Excel puede venir sólo cuánto se le pagó. Ese pago entraba completo como costo del último día, además de los días.
+test("un_pago_de_la_raya_sin_dias_escritos_no_cuesta_otra_vez_lo_que_la_app_ya_trae_de_esa_semana", () => {
+  const liga = ev("persona_de_raya", "2026-11-20", { nombre: "PERSONA UNO", escrito: "PERSONA UNO", trabajadorId: "t1" }), semana = { desde: "2026-11-09", hasta: "2026-11-15" };
+  const dia = (id, fecha, mas = {}) => ({ id, fecha, parcelaId: "p1", tipo: "Riego", registradoPor: { tipo: "trabajador", id: "t1" }, costoMO: 400, costoTotal: 400, ...mas }), actividades = [dia("a1", "2026-11-10"), dia("a2", "2026-11-11")];
+  const con = (monto, mas = {}) => { const d = armar({ eventos: [liga, lote([pagoRaya(5, monto, mas)])], actividades }), r = resultadoDe(d, semana); medir(d); return [r.lineas.find(l => l.clave === "mo").monto, pagadoConLaRaya(d, semana).por.get("t1")?.toco ?? null, flujoDe(d, semana).egresos]; };
+  assert.deepEqual(con(1000), [1000, 200, 1000], "de los $1,000, $800 son los dos días que ya están: decía $1,800"); assert.deepEqual(con(800), [800, 0, 800]); assert.deepEqual(con(300, { dispersion: 500 }), [800, 0, 800], "con lo dispersado");
+  assert.deepEqual(con(700), [800, 0, 700], "se le pagó menos de lo registrado: el costo es lo que trabajó");
+  // De quien nadie ha dicho quién es, si esos días la app trae a alguien sin ligar: puede ser el mismo. No se cuenta y se dice por qué.
+  const sin = armar({ eventos: [lote([pagoRaya(5, 1000)])], actividades }); assert.equal(resultadoDe(sin, semana).lineas.find(l => l.clave === "mo").monto, 800); assert.match(sin.costoRaya.noContado[0].porque, /di quién es esta persona/);
+  // Otra semana, sin nada en la app: cuesta lo que se pagó, como siempre.
+  assert.equal(resultadoDe(armar({ eventos: [liga, lote([pagoRaya(5, 1000)])] }), semana).lineas.find(l => l.clave === "mo").monto, 1000);
 });
 
 test("una_semana_que_solo_esta_en_la_raya_trae_lo_que_le_toco_a_cada_quien_y_lo_que_ya_registro_la_app_no_se_suma_otra_vez", () => {

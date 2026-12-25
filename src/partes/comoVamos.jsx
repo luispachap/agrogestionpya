@@ -1,7 +1,7 @@
 // ¿CÓMO VAMOS? y lo que viene la próxima semana.
 import { perezosa } from "../perezosa.jsx";
 import { PARTES_DE_COMO_VAMOS } from "../menu.js";
-import { fmt, periodoCorto, sumarDinero } from "../calculos";
+import { fmt, periodoCorto, diasConNombre } from "../calculos";
 import { calcProyeccionSemanal } from "../piezas.jsx";
 import { Ic } from "../icons.jsx";
 
@@ -34,10 +34,30 @@ export function ComoVamos({ data, rol, onClose }) {
   );
 }
 
+// De cada quien: lo que ya está registrado y, de los días que faltan, su sueldo. Y lo que ya se le entregó.
+const dias = (n) => `${n} ${n === 1 ? "día" : "días"}`;
+const comoSale = (r) => [r.dias > 0 && `${dias(r.dias)} ${r.dias === 1 ? "registrado" : "registrados"}: ${fmt(r.registrado)}`, r.porRegistrar.length > 0 && `${r.dias > 0 ? (r.porRegistrar.length === 1 ? "falta " : "faltan ") : ""}${dias(r.porRegistrar.length)} a ${fmt(r.sueldo)}`].filter(Boolean).join(" · ") + (r.sueldoEstimado ? " · sueldo estimado" : "");
+function GenteDeLaSemana({ personas, titulo, subtotal, icono, total }) {
+  if (!personas.length) return null;
+  return (
+    <div className="card">
+      <div className="card-title">{titulo}</div>
+      <div className="text-xs text-muted mb-2">{personas.length === 1 ? "1 persona" : `${personas.length} personas`}</div>
+      {personas.map(r => (
+        <div key={r.id} className="list-item">
+          <div className="li-icon"><Ic e={icono} /></div>
+          <div className="li-body"><div className="li-title">{r.nombre}</div><div className="li-sub">{comoSale(r)}</div>
+            {r.pagado > 0 && <div className="li-sub">{r.falta > 0 ? `Ya se le dieron ${fmt(r.pagado)}: faltan ${fmt(r.falta)}` : "Ya se le pagó"}</div>}</div>
+          <div className="li-right"><div className="li-val">{fmt(r.total)}</div></div>
+        </div>
+      ))}
+      <div className="flex-b" style={{ paddingTop: 10, borderTop: "1px solid var(--border)", marginTop: 6 }}><span className="font-bold">{subtotal}</span><span className="font-bold">{fmt(total)}</span></div>
+    </div>
+  );
+}
+
 export function ProyeccionSemanal({ incrustado, data, onClose }) {
   const p = calcProyeccionSemanal(data);
-  const trabActivos = p.renglones.filter(r => r.clase === "trabajador");
-  const encActivos = p.renglones.filter(r => r.clase === "encargado");
 
   return (
     <div>
@@ -47,42 +67,21 @@ export function ProyeccionSemanal({ incrustado, data, onClose }) {
       </div>)}
       <div className={incrustado ? undefined : "section-pad"}>
         <div className="card" style={{ background: "rgba(245,166,35,.08)", border: "1px solid rgba(245,166,35,.3)" }}>
-          <div className="stat-label">Total estimado para la semana</div>
+          <div className="stat-label">{p.estimado ? "Total estimado para la semana" : "Total de la semana"}</div>
           <div style={{ fontSize: 32, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--gold)" }}>{fmt(p.total)}</div>
-          <div className="text-xs text-muted mt-1">Pago al personal de la semana {periodoCorto(p.desde, p.hasta)}, con el sueldo de cada quien por los días que le toca venir. Es una estimación para planear el dinero; lo que corresponde de verdad sale de lo registrado, en Pagos al personal.</div>
-          {p.enLaRaya > 0 && <div className="text-sm mt-2">Ya se pagaron {fmt(p.enLaRaya)} con la raya de Excel{p.total > p.enLaRaya ? `: faltarían ${fmt(sumarDinero(p.total, -p.enLaRaya))}` : ""}.</div>}
+          <div className="text-xs text-muted mt-1">Pago al personal de la semana {periodoCorto(p.desde, p.hasta)}: lo que ya está registrado{p.estimado ? " y, de los días que faltan por registrar, el sueldo de cada quien. Es una estimación para planear el dinero" : ""}. Lo que le corresponde a cada quien se ve en Pagos al personal.</div>
+          {p.pagado > 0 && <div className="text-sm mt-2">Ya se pagaron <b>{fmt(p.pagado)}</b>{p.enLaRaya > 0 ? " (con la raya de Excel)" : ""}{p.descuentos > 0 ? ` y ${fmt(p.descuentos)} se quedan de sus abonos y retenciones` : ""}: {p.falta > 0 ? <>faltan <b>{fmt(p.falta)}</b>{p.porRegistrar.length > 0 ? `, con lo que está por registrar (${diasConNombre(p.porRegistrar)})` : ""}</> : "no falta nada"}.</div>}
         </div>
 
-        <div className="card">
-          <div className="card-title">Rayas de trabajadores</div>
-          <div className="text-xs text-muted mb-2">{trabActivos.length} trabajador(es) activos</div>
-          {trabActivos.map(t => (
-            <div key={t.id} className="list-item">
-              <div className="li-icon"><Ic e="👷" /></div>
-              <div className="li-body"><div className="li-title">{t.nombre}</div><div className="li-sub">{fmt(t.sueldo)}/día × {t.dias} día(s){t.estimado ? " · sueldo estimado" : ""}</div></div>
-              <div className="li-right"><div className="li-val">{fmt(t.monto)}</div></div>
-            </div>
-          ))}
-          <div className="flex-b" style={{ paddingTop: 10, borderTop: "1px solid var(--border)", marginTop: 6 }}>
-            <span className="font-bold">Subtotal rayas</span>
-            <span className="font-bold">{fmt(p.rayasSemana)}</span>
-          </div>
-        </div>
-
-        {encActivos.length > 0 && (
+        <GenteDeLaSemana personas={p.personas.filter(r => r.clase === "trabajador")} titulo="Rayas de trabajadores" subtotal="Subtotal rayas" icono="👷" total={p.trabajadores} />
+        <GenteDeLaSemana personas={p.personas.filter(r => r.clase === "encargado")} titulo="Sueldo de encargados" subtotal="Subtotal encargados" icono="🧰" total={p.encargados} />
+        {p.cuadrillas.corresponde > 0 && (
           <div className="card">
-            <div className="card-title">Sueldo de encargados</div>
-            {encActivos.map(e => (
-              <div key={e.id} className="list-item">
-                <div className="li-icon"><Ic e="🧰" /></div>
-                <div className="li-body"><div className="li-title">{e.nombre}</div><div className="li-sub">{fmt(e.sueldo)}/día × {e.dias} día(s)</div></div>
-                <div className="li-right"><div className="li-val">{fmt(e.monto)}</div></div>
-              </div>
-            ))}
-            <div className="flex-b" style={{ paddingTop: 10, borderTop: "1px solid var(--border)", marginTop: 6 }}>
-              <span className="font-bold">Subtotal encargados</span>
-              <span className="font-bold">{fmt(p.sueldoEncargados)}</span>
-            </div>
+            <div className="card-title">Cuadrillas y temporales</div>
+            <div className="flex-b text-sm"><span>Lo registrado de esta semana</span><b>{fmt(p.cuadrillas.corresponde)}</b></div>
+            {p.cuadrillas.entregado > 0 && <div className="flex-b text-sm"><span>Ya se entregaron</span><span>{fmt(p.cuadrillas.entregado)}</span></div>}
+            <div className="flex-b text-sm"><span>Falta por entregar</span><b>{fmt(p.cuadrillas.falta)}</b></div>
+            <div className="text-xs text-muted mt-2">Va aparte del total de arriba. Se le entrega a cada responsable, en Pagos al personal.</div>
           </div>
         )}
 
@@ -112,9 +111,9 @@ export function ProyeccionSemanal({ incrustado, data, onClose }) {
           </div>
         )}
 
-        <div className="text-xs text-muted" style={{ textAlign: "center", padding: "8px 0" }}>
-          Las cuadrillas eventuales no están aquí: se pagan por lo que se registre de cada día.
-        </div>
+        {!(p.cuadrillas.corresponde > 0) && <div className="text-xs text-muted" style={{ textAlign: "center", padding: "8px 0" }}>
+          Las cuadrillas eventuales se pagan por lo que se registre de cada día: esta semana no hay nada de ellas.
+        </div>}
       </div>
     </div>
   );

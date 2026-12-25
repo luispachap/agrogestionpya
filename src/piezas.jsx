@@ -18,7 +18,7 @@ import { indirectoDe, costoCompleto } from "./indirectos.js";
 import { alternarInicio, masUsadas, ancladasConDatos, ENFOQUES, faltaEnfoque, elegirEnfoque, TARJETAS, estaQuitada, quitarTarjeta, ponerTarjeta, PANTALLAS_DE } from "./menu.js";
 import { supabaseListo, LLAVES } from "./supabase";
 import { revisarAlta } from "./acceso.js";
-import { necesidadDeLaSemana } from "./pagos.js";
+import { loQueFaltaDeLaSemana } from "./semanaDePago.js";
 import { estadoDeCompra, esParaAlmacen, seguimientoDeCompras } from "./compras.js";
 import { parteDe, cosechaPorTemporada, inventarioDeCosecha, cultivoDeLaCosecha } from "./ciclos.js";
 import { ciclosDeParcela, cultivosDichos, nombreDelCultivo, MOMENTOS_DEL_CICLO as MOMENTOS_CICLO, APARTADOS } from "./ciclosDelRancho.js";
@@ -31,7 +31,6 @@ import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
 import { fmt, fmtN, fechaCorta, diaCorto, sumarDinero, loQueSeEnsena, periodoCorto, fechaLocal, sumarDias, diasParaVencer, cubetaVencimiento, estaCancelado, delRancho, idDeLote, conExistenciaDeLote } from "./calculos";
 import { loQueSeDebe } from "./deudas.js";
-import { pagadoConLaRaya } from "./dineroMovido.js";
 import { seguridadDeParcela } from "./lectura.js";
 import { esReferencia } from "./archivos.js";
 import { enlaceDeArchivo } from "./almacenArchivos.js";
@@ -1386,19 +1385,12 @@ export function ResultadoDelAnio({ data, rol }) {
 
 /* Calcula el dinero estimado que se necesitará en los próximos 7 días */
 export function calcProyeccionSemanal(data) {
-  // La semana de pago en curso (lunes a domingo). Cada quien con su sueldo vigente por los días que le toca venir, sólo los
-  // activos (antes: todos —también los dados de baja— por seis días fijos, y quien cobra a destajo contaba como cero).
+  // La semana de pago en curso (lunes a domingo): lo registrado de cada quien, y el sueldo de los días que faltan por registrar; y de
+  // eso, lo que ya se entregó. Es la cuenta de Pagos al personal (src/semanaDePago.js).
   const hoy = today(), lunes = sumarDias(hoy, -((new Date(hoy + "T12:00:00Z").getUTCDay() + 6) % 7));
-  const n = necesidadDeLaSemana({ trabajadores: data.trabajadores || [], encargados: data.encargados || [], desde: lunes, hasta: sumarDias(lunes, 6) });
-  const rayasSemana = n.trabajadores, sueldoEncargados = n.encargados;
-  // Abonos a proveedores: saldo de créditos activos (lo que se debe)
-  const deudaProveedores = loQueSeDebe(data.creditos).total;
-  // Compras pendientes aprobadas
-  const comprasPendientes = (data.compras || []).filter(c => c.estado === "pendiente").length;
-  const total = n.total;
-  // Lo de esa semana que ya se pagó con la raya de Excel (sin las cuadrillas, que tampoco están en el estimado).
-  const r = pagadoConLaRaya(data, { desde: n.desde, hasta: n.hasta }), enLaRaya = sumarDinero(r.total, -r.cuadrillas);
-  return { rayasSemana, sueldoEncargados, deudaProveedores, comprasPendientes, total, enLaRaya, renglones: n.renglones, sinEstimar: n.sinEstimar, desde: n.desde, hasta: n.hasta };
+  const n = loQueFaltaDeLaSemana(data, { desde: lunes, hasta: sumarDias(lunes, 6), hoy, ahora: new Date().toISOString() });
+  // Lo que se le debe a proveedores, y las compras del personal que faltan aprobar.
+  return { ...n, deudaProveedores: loQueSeDebe(data.creditos).total, comprasPendientes: (data.compras || []).filter(c => c.estado === "pendiente").length };
 }
 
 /* ════════════ MODAL: REPORTAR AVANCE DE FASE ════════════ */

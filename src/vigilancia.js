@@ -28,7 +28,7 @@
 //  Sus pruebas están en src/vigilancia.test.js.
 // ============================================================
 
-import { sumarDinero, fechaLocal, diasEntre, mesLocal, fmt, saldoCredito, estaCancelado, fechaCorta, mesEnPalabras, fechaDicha } from "./calculos.js";
+import { sumarDinero, fechaLocal, diasEntre, mesLocal, fmt, saldoCredito, estaCancelado, fechaCorta, mesEnPalabras, fechaDicha, diasConNombre } from "./calculos.js";
 import { vigentes } from "./eventos.js";
 import { cuentasDeMaquinas } from "./equipos.js";
 
@@ -41,14 +41,17 @@ function num(v) {
 /* ════════════ 1 · ¿ALCANZA PARA EL SÁBADO? ════════════ */
 
 // LO QUE HAY QUE PAGAR ESTA SEMANA, de lo que la app ya sabe (23 dic: la pantalla pedía la raya a mano, y en ¿Cómo vamos? ya
-// estaba calculada): el pago al personal con el sueldo de cada quien, menos lo que ya se le pagó de esa semana; el aguinaldo
-// dicho y sin pagar; y las deudas que se vencen de aquí al domingo o ya se vencieron. Se puede cambiar o quitar en la pantalla.
-// `raya.enLaRaya`: lo que esa semana ya se pagó con la raya de Excel (`pagadoConLaRaya`, dineroMovido.js).
-export function loQueHayQuePagar({ raya = null, eventos = [], aguinaldo = null, creditos = [], nombreDe = () => "" } = {}) {
-  const l = [];
-  const pagado = raya ? sumarDinero(vigentes(eventos).filter(e => e.tipo === "pago_personal" && e.datos?.a?.tipo !== "cuadrilla" && (e.datos?.desde || "") >= raya.desde && (e.datos?.hasta || "9999") <= raya.hasta).map(e => Number(e.datos.monto) || 0)) : 0;
-  const falta = raya ? Math.max(0, sumarDinero(raya.total || 0, -pagado, -(raya.enLaRaya || 0))) : 0;
-  l.push({ de: "raya", concepto: falta > 0 ? "Raya de la semana (estimada con los sueldos)" : "Raya de la semana", monto: falta > 0 ? String(falta) : "" });
+// estaba calculada): lo que falta entregarle al personal y a las cuadrillas (`raya`: lo que devuelve `loQueFaltaDeLaSemana`,
+// src/semanaDePago.js, la misma cuenta de Pagos al personal); lo demás que ya se le debe a alguien (`demas`: `loDemasPorEntregar`,
+// ahí mismo); el aguinaldo dicho y sin pagar; y las deudas que se vencen de aquí
+// al domingo o ya se vencieron. Se puede cambiar o quitar en la pantalla.
+export function loQueHayQuePagar({ raya = null, demas = [], aguinaldo = null, creditos = [], nombreDe = () => "" } = {}) {
+  const l = [], falta = raya?.falta || 0, deCuadrillas = raya?.cuadrillas?.falta || 0;
+  // Ya pagados los demás, lo que falta son los días que nadie ha registrado: se dice cuáles (si no, «¿por qué me sigue pidiendo?»).
+  const deQue = !(falta > 0) ? "" : !raya.estimado ? " (lo que falta entregar)" : raya.pagado > 0 && raya.porRegistrar?.length ? ` (por registrar: ${diasConNombre(raya.porRegistrar)})` : " (estimada con los sueldos)";
+  l.push({ de: "raya", concepto: `Raya de la semana${deQue}`, monto: falta > 0 ? String(falta) : "", ...(falta > 0 && raya.estimado ? { estimado: true } : {}) });
+  if (deCuadrillas > 0) l.push({ de: "cuadrillas", concepto: "Cuadrillas y temporales (lo registrado)", monto: String(deCuadrillas) });
+  for (const x of demas) l.push({ ...x, monto: String(x.monto) });
   l.push({ de: "luz", concepto: "Luz de los pozos", monto: "" });
   const porDar = sumarDinero(aguinaldo?.falta || 0, aguinaldo?.faltaSegunHoja || 0);   // lo dicho sin pagar y lo que la hoja de la semana deja pendiente
   if (porDar > 0) l.push({ de: "aguinaldo", concepto: `Aguinaldo de ${aguinaldo.anio} (falta pagar)`, monto: String(porDar) });

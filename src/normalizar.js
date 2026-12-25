@@ -13,7 +13,7 @@ import { costoDeCuadrillas, actividadesDeCuadrillas, unaSolaFuente } from "./eve
 import { ajustesDeValuacion, estadoDelAlmacen, actividadesDeAlmacen, salidasParaPrediccion, conExistenciaReal } from "./movimientos.js";
 import { vehiculosPorMes, fuenteVehiculos, consumosConAjustes } from "./vehiculos.js";
 import { juntarFuentes, capDeHoy, enSusSemanas } from "./indirectos.js";
-import { ausenciasDe, saldosDePrestamos, T_ABONO } from "./pagos.js";
+import { ausenciasDe, saldosDePrestamos, semanaDe, modoDeSemana, T_ABONO } from "./pagos.js";
 import { baseDePersonas, pagadoSinActividad, fuentePersonal, fuentePrestaciones, fuenteBajas, fuenteBonos, fuenteSocios } from "./personal.js";
 import { renglonesDeSocios } from "./cuentaSocios.js";
 import {
@@ -187,7 +187,12 @@ export function normalizeData(d) {
   const __conCuenta = new Set([...(fix.trabajadores || []), ...(fix.encargados || [])].filter(p => { const c = condicionesDe(p); return !c.sinPrestaciones && !c.falta.length; }).map(p => p.id));
   // Y su aguinaldo, si viene como un renglón de la raya, desde que la app lleva la cuenta de ese año (en enero se paga el del año pasado).
   const __aguDesde = corteDePrestaciones({ eventos: fix.eventos, actividades: fix.actividades, declarado: ajusteVigente(fix.eventos, "prest_corte").valor, hoy: today(), inicioDeCostos: __hist.reduce((m, h) => { const f = h.clase === "raya_pago" ? h.semana?.desde || h.fecha : ""; return f && (!m || f < m) ? f : m; }, "") }).aguinaldo;
-  fix.costoRaya = __hist.length ? costoDeLaRaya({ yaGenerada: (id, fecha) => __conCuenta.has(id) && fecha >= __corteP.inicio, aguinaldoGenerado: (id, fecha) => { const a = anioDelAguinaldo(fecha); return !!a && __conCuenta.has(id) && `${a}-12-31` >= __aguDesde; }, historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: ausenciasDe(fix.eventos) }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos), trabajoDicho: ((t) => (nombre, fecha, sinDias) => trabajoDichoDe(t, nombre, fecha, sinDias))(trabajosDichos(fix.eventos)) }) : null;
+  // Lo que la app ya trae de una persona en una semana: lo mismo que «le corresponde» en Pagos al personal. Es para el pago de la raya que no trae días.
+  const __ausencias = ausenciasDe(fix.eventos), __semanas = new Map(), __encargados = new Set((fix.encargados || []).map(p => p.id));
+  const __yaEnLaSemana = (id, { desde, hasta }) => { const k = `${id}|${desde}|${hasta}`, p = __semanas.has(k) ? null : quienesChecan(fix).find(x => x.id === id);
+    if (!__semanas.has(k)) __semanas.set(k, p ? semanaDe({ trabajador: p, desde, hasta, hoy: today(), devengado: __moEv.devengado, actividades: fix.actividadesContables, ausencias: __ausencias, asistencia: fix.asistencia || [], modo: modoDeSemana(p, __encargados.has(id)) }).corresponde : 0);
+    return __semanas.get(k); };
+  fix.costoRaya = __hist.length ? costoDeLaRaya({ yaEnLaSemana: __yaEnLaSemana, yaGenerada: (id, fecha) => __conCuenta.has(id) && fecha >= __corteP.inicio, aguinaldoGenerado: (id, fecha) => { const a = anioDelAguinaldo(fecha); return !!a && __conCuenta.has(id) && `${a}-12-31` >= __aguDesde; }, historico: __hist, catalogo: catalogoDeClaves(fix.eventos), ligas: ligasDeParcelas(fix.eventos), parcelas: fix.parcelas || [], siembras: fix.siembras || [], deLaApp: manoDeObraDeLaApp({ actividades: fix.actividadesContables, partes: __moEv.partes, ausencias: __ausencias }), personas: personasDeRayaLigadas(fix.eventos), dispersiones: dispersionesDeRaya(fix.eventos), dispersadoExacto: dispersadoDeLaLista(fix.eventos), trabajoDicho: ((t) => (nombre, fecha, sinDias) => trabajoDichoDe(t, nombre, fecha, sinDias))(trabajosDichos(fix.eventos)) }) : null;
   if (fix.costoRaya) fix.actividadesContables = fix.actividadesContables.concat(fix.costoRaya.actividades);
   // Lo que la raya dice que está sembrado y nadie ha dado de alta: Parcelas lo ofrece de un toque.
   fix.siembrasPorDar = fix.costoRaya ? siembrasQueFaltan(fix.costoRaya.ciclos, fix.siembras, { hoy: today() }) : [];

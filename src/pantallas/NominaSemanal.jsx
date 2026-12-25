@@ -9,12 +9,12 @@ import { AguinaldoDeTodos } from "../partes/aguinaldo.jsx";
 import { unico, fechaCorta, fechaDicha, periodoCorto, Alza, mesEnPalabras } from "../calculos.js";
 import { paraElBanco } from "../sobres.js";
 import { useState, useEffect, useMemo } from "react";
-import { cambioPermitido, cancelarEvento, vigentes } from "../eventos.js";
+import { cambioPermitido, cancelarEvento } from "../eventos.js";
 import { manoDeObra, decisionesEncontradas, historialDeDecisiones, SEMANA_CERRADA, decidirJornada, PAGO_DE_JORNADA, ajusteVigente, horasDe } from "../cuadrillas.js";
 import { costoDeCuadrillas } from "../eventuales.js";
-import { registrarAusencia, justificarFalta, ausenciasDe, semanaDe, leToca, DIAS_DE_SIEMPRE, cuentasDeCuadrillas, pagosA, saldoDe, emitirRecibo, recibosDe, reciboAlDia, reconocerHoras, cuentaDeHoras, CLASES_AUSENCIA, SITUACIONES_SALIDA, MEDIOS_DE_PAGO, CLASES_DE_PERSONAL, LEYENDA_RECIBO, LEYENDA_CUADRILLA, abonar, abonosDeSemana, registrarPagoEnPartes, entregadoPorMedio, deudaAlCierre, prestadoEnLaSemana, diasSinNadie, propuestaDePagos, registrarPagosDeTodos, guardarListaFirmada, listasFirmadasDe, T_PAGO } from "../pagos.js";
-import { pagadoConLaRaya } from "../dineroMovido.js";
-import { pintadosSinMarcas } from "../cortes.js";
+import { registrarAusencia, justificarFalta, ausenciasDe, leToca, DIAS_DE_SIEMPRE, cuentasDeCuadrillas, pagosA, saldoDe, emitirRecibo, recibosDe, reciboAlDia, reconocerHoras, cuentaDeHoras, CLASES_AUSENCIA, SITUACIONES_SALIDA, MEDIOS_DE_PAGO, CLASES_DE_PERSONAL, LEYENDA_RECIBO, LEYENDA_CUADRILLA, abonar, registrarPagoEnPartes, entregadoPorMedio, deudaAlCierre, prestadoEnLaSemana, propuestaDePagos, registrarPagosDeTodos, guardarListaFirmada, listasFirmadasDe } from "../pagos.js";
+import { pagadoConLaRaya, comoSePago } from "../dineroMovido.js";
+import { semanaDePago, personalDeLaSemana } from "../semanaDePago.js";
 import { CONCEPTOS_PRESTACION, proponer as proponerPrestacion, determinar as determinarPrestacion, pagarPrestacion, nombreDePeriodo, periodosDe as periodosDePrestacion, capturarSaldoInicial, CONCEPTOS_DE_SALDO, RELACIONES } from "../prestaciones.js";
 import { estadoDeSemana, cerrarSemana, reabrirSemana, diferenciasDelCierre, confirmarPagos } from "../cierres.js";
 import { pdfComoDataUrl } from "../pdfSimple.js";
@@ -818,7 +818,7 @@ function PanelHoras({ data, add, session, ini, fin }) {
 
 // PAGAR A TODOS DE UN JALÓN: por persona, la transferencia (de entrada, lo dispersado la semana pasada) y el efectivo (lo
 // que falta). Se revisa y se registra con un toque; cada persona queda con sus pagos. Los abonos a préstamo no se tocan aquí.
-function PagarATodos({ filas: iniciales, desde, hasta, add, session, onClose }) {
+function PagarATodos({ filas: iniciales, sinDecir = [], desde, hasta, add, session, onClose }) {
   const [filas, setFilas] = useState(iniciales), [dice, setDice] = useState("");
   const cambia = (i, campo, v) => setFilas(fs => fs.map((f, k) => { if (k !== i) return f; const n = Math.max(0, Number(v) || 0);
     return campo === "transferencia" ? { ...f, transferencia: v, efectivo: f.efectivoTocado ? f.efectivo : String(Math.max(0, sumarDinero(f.pendiente, -n))) } : { ...f, efectivo: v, efectivoTocado: true }; }));
@@ -833,6 +833,7 @@ function PagarATodos({ filas: iniciales, desde, hasta, add, session, onClose }) 
     <div className="card captura" role="region" aria-label="Pagar a todos">
       <div className="card-title">Pagar a todos</div>
       <div className="text-xs text-muted" style={{ marginBottom: 8 }}>De entrada, a cada quien la transferencia que se le dispersó la semana pasada y el resto en efectivo. Cambia lo que no sea igual. Los abonos a préstamo se aplican antes en el renglón de cada quien; aquí no se descuenta nada.</div>
+      {sinDecir.length > 0 && <div className="text-sm" style={{ marginBottom: 8, color: "var(--gold)" }}>En la raya de la semana pasada también se le dispersó a {sinDecir.map(x => `${x.nombre} (${fmt(x.transferencia)})`).join(", ")}, y falta decir quién es: si está en esta lista, escribe su transferencia.</div>}
       {filas.map((f, i) => <div key={f.a.id} style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}>
         <div className="flex-b text-sm"><b>{f.a.nombre}</b><span className="text-muted">falta {fmt(f.pendiente)}</span></div>
         <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
@@ -893,23 +894,11 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = nu
     r.eventos.forEach(e => add("eventos", e)); setPrestar(null);
   };
 
-  // Personal con sueldo: trabajadores de planta + encargados
-  const personas = [
-    ...(data.trabajadores || []).map(t => ({ ...t, _tipo: "planta" })),
-    ...(data.encargados || []).map(e => ({ ...e, _tipo: "encargado" })),
-  ];
-
-  // Lo que salió del checador esa semana (incluye el tiempo sin asignar y el de vehículos, que no están en ninguna parcela).
-  const moSemana = useMemo(() => manoDeObra(data.eventos, quienesChecan(data), { desde: ini, hasta: fin, hoy: today(), ahora: new Date().toISOString() }), [data.eventos, data.trabajadores, data.encargados, ini, fin]);
-  const ausSemana = ausenciasDe(data.eventos, { desde: ini, hasta: fin });
+  // La cuenta de la semana de cada quien (src/semanaDePago.js): la misma que leen ¿Alcanza?, el inicio de Finanzas, ¿Cómo vamos? y el asistente.
   // UN DÍA QUE NADIE REGISTRÓ no son veintitrés personas que «no vinieron»: se dice una vez por día y lleva a su tabla.
   // Lo mismo quien está PINTADO y no tiene entrada ni salida: no es que no vino, le faltan sus marcas.
-  const hoyN = today();
-  const conLaRaya = useMemo(() => pagadoConLaRaya(data, { desde: ini, hasta: fin }), [data, ini, fin]);
-  const nadie = useMemo(() => new Set(diasSinNadie({ personas: data.trabajadores, eventos: data.eventos, actividades: data.actividades, asistencia: data.asistencia, desde: ini, hasta: fin, hoy: hoyN }).filter(f => !conLaRaya.fechas.has(f))), [data.eventos, data.trabajadores, data.actividades, data.asistencia, ini, fin, hoyN, conLaRaya]);
-  const sinMarcas = useMemo(() => { const m = new Map(), gente = (data.trabajadores || []).filter(t => t && t.activo !== false && !t._porBaja), ahora = new Date().toISOString();
-    for (let f = ini; f <= fin && f <= hoyN; f = sumarDias(f, 1)) { const ids = pintadosSinMarcas(data.eventos, { fecha: f, personas: gente, hoy: hoyN, ahora, actividades: data.actividades }); if (ids.length) m.set(f, new Set(ids)); }
-    return m; }, [data.eventos, data.trabajadores, data.actividades, ini, fin, hoyN]);
+  const hoyN = today(), semana = useMemo(() => semanaDePago(data, { desde: ini, hasta: fin, hoy: hoyN, ahora: new Date().toISOString() }), [data, ini, fin, hoyN]);
+  const { mo: moSemana, raya: conLaRaya, nadie, sinMarcas } = semana;
   const atrasados = [...nadie].filter(f => f < hoyN).sort(), hoySinNada = nadie.has(hoyN);
   // Los festivos de ley de esa semana (desde tres días antes): se descansó, o a quién se le paga el doble.
   const festivos = festivosEntre(ini, fin).map(f => f.fecha).filter(f => f <= sumarDias(hoyN, FESTIVO_ANTES));
@@ -917,43 +906,18 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = nu
   const ETQ_DIA = { calendario: "día de su calendario", trabajo: "trabajó", ausencia_pagada: "ausencia pagada", ausencia_sin_pago: "ausencia sin pago", sin_registro: "no vino: falta decir por qué", no_le_toca: "no le toca", futuro: "" };
   // Renglón de nómina de una persona en la semana
   const renglon = (p) => {
-    // actividadesContables trae el costoMO ya repartido por día (la misma lógica
-    // de los reportes): 3 actividades en un día = UN sueldo diario, no tres.
-    const acts = (data.actividadesContables || data.actividades || []).filter(a =>
-      a.registradoPor?.id === p.id && a.fecha >= ini && a.fecha <= fin);
-    // UNA sola cuenta de lo que corresponde: día por día, del checador, de lo tecleado antes, o de una ausencia que se paga.
-    const enRaya = conLaRaya.por.get(p.id) || null, enSuRaya = new Set((enRaya?.trabajos || []).map(x => x.fecha));
-    const semApp = semanaDe({ trabajador: p, desde: ini, hasta: fin, hoy: today(), devengado: moSemana.devengado, actividades: data.actividadesContables || data.actividades || [], ausencias: ausSemana, asistencia: data.asistencia || [],
-      modo: p._tipo === "planta" ? "checador" : (p.calendario || []).length ? "calendario" : "actividades" });
-    // Y los días que sólo están en la raya de Excel (`pagadoConLaRaya`): sin ellos, una semana pagada con la raya decía «le corresponde $0,
-    // pendiente −$1,950» (24 dic). Los que ya registró la app no se suman otra vez.
-    const sem = enSuRaya.size ? { ...semApp, sinRegistro: semApp.sinRegistro.filter(f => !enSuRaya.has(f)), dias: semApp.dias.filter(d => d.estado !== "sin_registro" || !enSuRaya.has(d.fecha)) } : semApp;
-    const mo = sumarDinero(sem.corresponde, enRaya?.toco || 0), dias = sem.trabajados + enSuRaya.size;
+    const c = semana.de(p);
     const prestamos = vivos(data.prestamos).filter(x => x.trabajadorId === p.id && x.estado === "activo");
     const saldoPrestamo = prestamos.reduce((s, x) => s + Math.max(0, (x.monto || 0) - (x.abonado || 0)), 0);
     // Para la hoja que se firma: lo que se le prestó esta semana, lo que debía al cerrarla y el abono que se acordó.
     const prestado = prestadoEnLaSemana(vivos(data.prestamos), p.id, ini, fin), debeAlCierre = deudaAlCierre(vivos(data.prestamos), p.id, fin), acordado = abonoAcordado(prestamos);
-    // Retención del trabajador (porcentaje sobre lo ganado). Es COSTO de la
-    // empresa de todos modos, pero no se le entrega al trabajador.
-    const retPct = parseFloat(p.retencion_pct) || 0;
-    const retencion = Math.round(mo * retPct / 100 * 100) / 100;
-    const a = { tipo: p._tipo === "encargado" ? "encargado" : "trabajador", id: p.id, nombre: p.nombre };
-    // Si esa semana ya se le pagó con la raya de Excel, eso ES su pago (`pagadoConLaRaya`): antes la semana salía entera por pagar (24 dic).
-    const pagos = [...pagosA(data.eventos, a, { desde: ini, hasta: fin }), ...(enRaya?.pagos || [])];
-    // Lo que no se le entrega aunque lo ganó: la retención y los abonos a su préstamo de ESTA semana.
-    // El abono vive en el préstamo con su semana: da igual si el pago se registró antes o después.
-    const abonosSem = abonosDeSemana(data.eventos, vivos(data.prestamos), p.id, ini, fin);
-    const enPrestamos = abonosSem.length ? sumarDinero(abonosSem.map(x => x.monto)) : sumarDinero(pagos.map(x => x.datos.descuento || 0));
-    // El abono que traía la raya y nadie registró en Préstamos: tampoco se le entregó.
-    const abonoEnRaya = Math.max(0, sumarDinero(enRaya?.abono || 0, -enPrestamos)), yaDescontado = sumarDinero(enPrestamos, abonoEnRaya);
-    const descuento = Math.min(parseFloat(desc[p.id]) || 0, saldoPrestamo, Math.max(0, mo - retencion - yaDescontado));
-    const saldo = saldoDe({ corresponde: mo, descuentos: sumarDinero(retencion, yaDescontado, descuento), pagos });
-    const faltanMarcas = sem.sinRegistro.filter(f => sinMarcas.get(f)?.has(p.id));
-    const sinExplicar = sem.sinRegistro.filter(f => !nadie.has(f) && !faltanMarcas.includes(f));
-    return { p, a, acts, mo, dias, sem, sinExplicar, faltanMarcas, pagos, enRaya, saldo, saldoPrestamo, prestado, debeAlCierre, acordado, porMedio: entregadoPorMedio(pagos), retPct, retencion, descuento, yaDescontado, neto: mo - retencion - yaDescontado - descuento };
+    // El descuento que se está escribiendo aquí y todavía no se aplica.
+    const descuento = Math.min(parseFloat(desc[p.id]) || 0, saldoPrestamo, Math.max(0, c.mo - c.retencion - c.yaDescontado));
+    const saldo = descuento > 0 ? saldoDe({ corresponde: c.mo, descuentos: sumarDinero(c.saldo.descuentos, descuento), pagos: c.pagos }) : c.saldo;
+    return { ...c, saldo, saldoPrestamo, prestado, debeAlCierre, acordado, porMedio: entregadoPorMedio(c.pagos), descuento, neto: c.mo - c.retencion - c.yaDescontado - descuento };
   };
 
-  const todos = personas.map(renglon);
+  const todos = personalDeLaSemana(data).map(renglon);
   // Lo que entra al cierre de la semana: planta, encargados, y las cuentas de cuadrillas y temporales.
   const cqSemana = useMemo(() => cuentasDeCuadrillas(costoDeCuadrillas(data.eventos, { desde: ini, hasta: fin, criterioFlete: ajusteVigente(data.eventos, "criterio_flete").valor }).partes, { desde: ini, hasta: fin }), [data.eventos, ini, fin]);
   const paraCierre = todos.filter(r => r.mo > 0 || r.pagos.length > 0).map(r => ({ a: r.a, corresponde: r.mo, descuentos: r.saldo.descuentos, neto: r.saldo.neto, entregado: r.saldo.entregado, pendiente: r.saldo.pendiente }))
@@ -978,10 +942,10 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = nu
   const totalRet = renglones.reduce((s, r) => s + r.retencion, 0);
   const totalDesc = renglones.reduce((s, r) => s + r.descuento + r.yaDescontado, 0);
   const totalNeto = renglones.reduce((s, r) => s + r.neto, 0);
+  const yaEntregado = sumarDinero(renglones.map(r => r.saldo.entregado)), porEntregar = sumarDinero(renglones.map(r => Math.max(0, r.saldo.pendiente)));
   // Para «Pagar a todos»: a quién le falta (sin contar un descuento escrito y todavía no aplicado) y lo pagado la semana pasada.
   // (Quien ya viene pagado en la raya no se propone: si le falta algo, se le registra a él solo.)
   const conPendiente = renglones.filter(r => !r.enRaya).map(r => ({ a: r.a, pendiente: sumarDinero(r.saldo.pendiente, r.descuento) })).filter(x => x.pendiente > 0.004);
-  const semanaPasada = vigentes(data.eventos).filter(e => e.tipo === T_PAGO && e.datos.desde === sumarDias(ini, -7));
   const conLista = listasFirmadasDe(data.eventos, ini, fin).length > 0;
 
   // Aplica el descuento como abono a los préstamos del trabajador (el más viejo primero).
@@ -1117,15 +1081,16 @@ function NominaSemanal({ data, add, upd, session, onClose, onIr = null, irA = nu
             {totalRet > 0 && <div className="flex-b"><span className="text-muted text-sm">Total retenciones (se queda en la empresa)</span><span>− {fmt(totalRet)}</span></div>}
             {totalDesc > 0 && <div className="flex-b"><span className="text-muted text-sm">Total descuentos a préstamos</span><span>− {fmt(totalDesc)}</span></div>}
             <div className="flex-b" style={{ marginTop: 6 }}><span className="font-bold">TOTAL A PAGAR</span><span className="font-bold text-accent" style={{ fontSize: 20 }}>{fmt(totalNeto)}</span></div>
+            {yaEntregado > 0 && !(conLaRaya.total > 0) && <div className="flex-b text-sm" style={{ marginTop: 2 }}><span>Ya se entregaron {fmt(yaEntregado)}</span><b>{porEntregar > 0.004 ? `faltan ${fmt(porEntregar)}` : "nada pendiente de lo registrado"}</b></div>}
             <div className="text-xs text-muted">{renglones.length === 1 ? "1 persona" : `${renglones.length} personas`} en la lista de esta semana.</div>
             {conLaRaya.total > 0 && <div className="text-sm" style={{ marginTop: 6 }}>Ya se pagaron <b>{fmt(conLaRaya.total)}</b> con la raya de Excel ({conLaRaya.documentos.join(", ")}): {[conLaRaya.por.size > 0 && `${conLaRaya.por.size} de esta lista`, conLaRaya.sinDecir > 0 && `${fmt(conLaRaya.sinDecir)} de quien falta decir quién es`, conLaRaya.cuadrillas > 0 && `${fmt(conLaRaya.cuadrillas)} de cuadrillas`].filter(Boolean).join(", ")}.
               {conLaRaya.sinDecir > 0 && onIr && session?.role === "admin" && <button className="acc-link" style={{ display: "block", padding: "6px 0", minHeight: 36 }} onClick={() => onIr("importar", { tab: "personas" })}>Decir quién es cada quien ›</button>}</div>}
             <button className="btn btn-accent mt-2" style={{ width: "100%" }} onClick={() => setVerImprimir(true)}><Ic e="🖨️" /> Hoja para firmar</button>
-            {seOfrece(session, "autorizar_pagos") && !deUnJalon && conPendiente.length > 1 && <button className="btn btn-outline mt-2" style={{ width: "100%" }} onClick={() => { setAvisosPago([]); setDeUnJalon(propuestaDePagos(conPendiente, { anteriores: semanaPasada }).map(f => ({ ...f, transferencia: f.transferencia ? String(f.transferencia) : "", efectivo: String(f.efectivo) }))); }}>Pagar a todos ({conPendiente.length})</button>}
+            {seOfrece(session, "autorizar_pagos") && !deUnJalon && conPendiente.length > 1 && <button className="btn btn-outline mt-2" style={{ width: "100%" }} onClick={() => { const antes = comoSePago(data, { desde: sumarDias(ini, -7), hasta: sumarDias(fin, -7) }); setAvisosPago([]); setDeUnJalon({ sinDecir: antes.sinDecir, filas: propuestaDePagos(conPendiente, { anteriores: antes.pagos }).map(f => ({ ...f, transferencia: f.transferencia ? String(f.transferencia) : "", efectivo: String(f.efectivo) })) }); }}>Pagar a todos ({conPendiente.length})</button>}
             <ListaFirmada data={data} add={add} session={session} desde={ini} hasta={fin} />
           </div>
         )}
-        {deUnJalon && <PagarATodos filas={deUnJalon} desde={ini} hasta={fin} add={add} session={session} onClose={(av) => { setDeUnJalon(null); setAvisosPago(av || []); }} />}
+        {deUnJalon && <PagarATodos filas={deUnJalon.filas} sinDecir={deUnJalon.sinDecir} desde={ini} hasta={fin} add={add} session={session} onClose={(av) => { setDeUnJalon(null); setAvisosPago(av || []); }} />}
         <CierreSemana data={data} add={add} session={session} ini={ini} fin={fin} renglones={paraCierre} />
         {avisosPago.map((a, k) => <div key={k} className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{a}</div></div>)}
         <div className="text-xs text-muted mb-2" style={{ paddingLeft: 4 }}>

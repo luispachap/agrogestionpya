@@ -480,7 +480,7 @@ export function FinanzasHome({ data, session, onNav, onLogout }) {
 
         {/* Lo que se necesita esta semana */}
         <div className="card" style={{ background: "rgba(245,166,35,.08)", border: "1px solid rgba(245,166,35,.3)" }}>
-          <div className="stat-label">Se necesita esta semana (estimado)</div>
+          <div className="stat-label">Se necesita esta semana{porPagar.some(x => x.estimado) ? " (estimado)" : ""}</div>
           <div style={{ fontSize: 30, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--gold)" }}>{fmt(sumarDinero(porPagar.map(x => x.monto)))}</div>
           {porPagar.map((x, i) => <div key={i} className="flex-b text-xs text-muted" style={{ marginTop: 3, gap: 8 }}><span>{x.concepto}</span><span>{fmt(x.monto)}</span></div>)}
           {!porPagar.length && <div className="text-xs text-muted mt-1">Lo que la app sabe de esta semana ya está pagado.</div>}
