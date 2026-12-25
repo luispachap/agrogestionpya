@@ -34,6 +34,9 @@ test("cuanto_efectivo_se_ocupa_descuenta_lo_que_se_transfirio_la_semana_pasada_c
   for (const f of ["¿Cuánto efectivo necesito para la raya?", "¿Cuánto hay que transferir?", "¿Cuánto vamos a dispersar?", "¿Cuánto ocupo en efectivo para el sábado?"]) assert.equal(di(f, { eventos: antes }), cual, f);
   assert.equal(di("¿Cuánto efectivo necesito para la raya?"), `${S} faltan $7,200 por entregar. La semana pasada no se transfirió nada: en efectivo es todo.`);
   assert.equal(di("¿Cuánto hay que transferir?", { eventos: [...antes, pago("t1", 3000), pago("t2", 2400), pago("t3", 1800)] }), "De lo que la app sabe, no falta nada por pagar esta semana.");
+  // De quien no hay nada en toda la semana va contado su sueldo, y se dice: puede que no esté viniendo.
+  const sinTres = [...trabajo("t1", DIAS), ...trabajo("t2", DIAS)]; assert.match(di("¿Cuánto efectivo necesito para la raya?", { actividades: sinTres, eventos: antes }), /En efectivo: \$3,400\nVa contado el sueldo de Persona Tres \(\$1,800\): no tiene nada registrado esta semana\.$/);
+  assert.match(di("¿Cuánto efectivo necesito para la raya?", { actividades: trabajo("t1", DIAS), eventos: antes }), /\nVa contado el sueldo de Persona Dos y Persona Tres \(\$4,200\): no tienen nada registrado esta semana\.$/); assert.doesNotMatch(di("¿Cuánto efectivo necesito para la raya?", { eventos: antes }), /Va contado/);
   assert.match(di("¿Cuánto efectivo necesito para la raya?", { actividades: [], eventos: antes }), /^Esta semana \(del lunes 16 al sábado 21\) faltan \$7,200 por entregar, contando con los sueldos lo que falta por registrar:/);
 });
 test("las_preguntas_del_sabado_se_entienden_y_no_se_llevan_otras", () => {

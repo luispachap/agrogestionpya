@@ -15,19 +15,22 @@ export const preguntaDeLaRaya = (frase) => { const n = normalP(frase); return DE
 
 export function loDeLaRaya(frase, { data, hoy, ahora }) {
   const que = preguntaDeLaRaya(frase); if (!que) return null;
-  const p = periodoDicho(/\bpasad[ao]\b/.test(normalP(frase)) ? "la semana pasada" : "esta semana", hoy), sem = { desde: p.desde, hasta: sumarDias(p.desde, 6), hoy, ahora: ahora || new Date().toISOString() }, f = loQueFaltaDeLaSemana(data, sem);
+  const p = periodoDicho(/\bpasad[ao]\b/.test(normalP(frase)) ? "la semana pasada" : "esta semana", hoy), sem = { desde: p.desde, hasta: sumarDias(p.desde, 6), hoy, ahora: ahora || new Date().toISOString() }, f = loQueFaltaDeLaSemana(data, sem), s = semanaDePago(data, sem);
+  // Un día se sabe si de alguien hay algo; los que vienen, los que nadie registró y los pintados sin marcas, todavía no.
+  const seSabe = (d) => !(d > hoy || s.nadie.has(d) || s.sinMarcas.has(d));
   if (que === "medio") {
     if (!(f.falta > 0.004)) return { texto: `De lo que la app sabe, no falta nada por pagar ${p.dice.split(" (")[0]}.` };
     const antes = comoSePago(data, { desde: sumarDias(sem.desde, -7), hasta: sumarDias(sem.hasta, -7) }), por = propuestaDePagos(f.personas.map(x => ({ a: { id: x.id, tipo: x.clase, nombre: x.nombre }, pendiente: x.falta })), { anteriores: antes.pagos }).filter(x => x.transferencia > 0), T = sumarDinero(por.map(x => x.transferencia));
     const inicio = `${Alza(p.dice)} faltan ${fmt(f.falta)} por entregar${f.estimado ? ", contando con los sueldos lo que falta por registrar" : ""}`, sinDecir = antes.sinDecir.filter(x => x.transferencia > 0.004), cuadrillas = f.cuadrillas?.falta > 1 ? `Aparte, a las cuadrillas: ${fmt(f.cuadrillas.falta)}.` : "";
+    const nadaDe = f.personas.filter(x => !(x.registrado > 0) && !(x.pagado > 0) && x.falta > 0.004 && x.porRegistrar.some(seSabe)), contados = nadaDe.length ? `Va contado el sueldo de ${juntar(nadaDe.map(x => x.nombre))} (${fmt(sumarDinero(nadaDe.map(x => x.falta)))}): no ${nadaDe.length === 1 ? "tiene" : "tienen"} nada registrado ${p.dice.split(" (")[0]}.` : "";   // puede que no estén viniendo
     const nota = sinDecir.length ? `En la raya de esa semana también se le dispersó a ${juntar(sinDecir.map(x => `${x.nombre} (${fmt(x.transferencia)})`))} y falta decir quién es: va contado en el efectivo.` : "";
-    if (!(T > 0)) return { texto: [`${inicio}. La semana pasada no se transfirió nada${sinDecir.length ? " a nadie de la lista" : ""}: en efectivo es todo.`, nota, cuadrillas].filter(Boolean).join("\n") };
-    return { texto: [`${inicio}:`, `· Por transferencia, lo mismo que la semana pasada: ${fmt(T)} a ${cuantos(por.length, "persona", "personas")}`, `· En efectivo: ${fmt(sumarDinero(f.falta, -T))}`, nota, cuadrillas].filter(Boolean).join("\n") };
+    if (!(T > 0)) return { texto: [`${inicio}. La semana pasada no se transfirió nada${sinDecir.length ? " a nadie de la lista" : ""}: en efectivo es todo.`, contados, nota, cuadrillas].filter(Boolean).join("\n") };
+    return { texto: [`${inicio}:`, `· Por transferencia, lo mismo que la semana pasada: ${fmt(T)} a ${cuantos(por.length, "persona", "personas")}`, `· En efectivo: ${fmt(sumarDinero(f.falta, -T))}`, contados, nota, cuadrillas].filter(Boolean).join("\n") };
   }
-  const s = semanaDePago(data, sem), cuentas = personalDeLaSemana(data).filter(Boolean).map(x => ({ nombre: x.nombre, id: x.id, c: s.de(x) })), pagados = cuentas.filter(x => x.c.saldo.entregado > 0);
+  const cuentas = personalDeLaSemana(data).filter(Boolean).map(x => ({ nombre: x.nombre, id: x.id, c: s.de(x) })), pagados = cuentas.filter(x => x.c.saldo.entregado > 0);
   const deben = cuentas.filter(x => x.c.saldo.pendiente > (x.c.enRaya ? 1 : 0.004) && !x.c.quizaEnLaHoja).map(x => ({ nombre: x.nombre, falta: x.c.saldo.pendiente })).sort((a, b) => b.falta - a.falta || a.nombre.localeCompare(b.nombre, "es")), total = sumarDinero(deben.map(x => x.falta)), todos = new Set([...pagados, ...cuentas.filter(x => x.c.saldo.pendiente > 0.004)].map(x => x.id)).size;
   // Lo que falta registrar no se le debe a nadie todavía: se dice aparte, con los sueldos.
-  const seSabe = (d) => !(d > hoy || s.nadie.has(d) || s.sinMarcas.has(d)), dias = f.porRegistrar.filter(d => !seSabe(d)), deQuien = f.personas.filter(x => x.porRegistrar.some(seSabe)).map(x => x.nombre), mas = sumarDinero(f.personas.map(x => x.estimado));
+  const dias = f.porRegistrar.filter(d => !seSabe(d)), deQuien = f.personas.filter(x => x.porRegistrar.some(seSabe)).map(x => x.nombre), mas = sumarDinero(f.personas.map(x => x.estimado));
   const faltaRegistrar = mas > 0.004 ? `${[dias.length ? `Falta registrar el ${diasConNombre(dias)}` : "", deQuien.length ? `${dias.length ? "y" : "De"} ${dias.length ? "de " : ""}${juntar(deQuien)} no hay nada registrado algunos días` : ""].filter(Boolean).join(", ")}: con los sueldos son ${fmt(mas)}${total > 0 || pagados.length ? " más" : ""}.` : "";
   const lista = [...deben.slice(0, 12).map(x => `· ${x.nombre}: ${fmt(x.falta)}`), deben.length > 12 ? `· Y ${deben.length - 12} más` : ""];
   if (!deben.length) return { sinDatos: !pagados.length, texto: [pagados.length ? `A nadie: de lo registrado ${p.dice} ya se entregó todo, ${fmt(sumarDinero(pagados.map(x => x.c.saldo.entregado)))} a ${cuantos(pagados.length, "persona", "personas")}.` : `${Alza(p.dice)} no hay nada registrado que pagar.`, faltaRegistrar].filter(Boolean).join("\n") };
