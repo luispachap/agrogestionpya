@@ -3528,6 +3528,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Dice cuándo fue según el trabajo registrado, y que no dice con qué producto. Lo anotado en Aplicaciones, con su producto y su dosis, va primero."
+  },
+  {
+   "n": 299,
+   "modulo": "Pase de lista y Jornadas",
+   "que": "Una semana con su raya de Excel adentro salía en blanco en el Pase de lista y sin marca en Jornadas, como si nadie hubiera venido",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Los días de la raya salen con quien los trabajó; los nombres que falta decir de quién son se dicen arriba."
   }
  ],
  "no_se_pudo": [

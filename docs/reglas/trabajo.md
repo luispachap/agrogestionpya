@@ -269,5 +269,7 @@ Dirección «nadie ha checado» y el del encargado «Presentes hoy 0». Ahora ha
   Resumen semanal, tampoco los cuenta). Los días que ya trae la hoja no salen en el inicio como olvidados (`diasDeLaRaya`).
 - `src/diaDeCadaQuien.js`: qué pasó con cada persona cada día (trabajó y está dicho, está en la tabla, palomeado sin decir en qué,
   vacaciones, falta…). Lo leen Pase de lista, Jornadas, los avisos y «Mis días». Quien trabajó en la bodega ya tiene su día dicho.
+  **Lo de la raya de Excel también se sabe (25 dic, `raya`)**: una semana con su raya adentro salía en blanco, como si nadie hubiera venido. De quien ya se
+  ligó sale su día (y si se le pagó sin trabajar, por qué); los nombres sin ligar se dicen arriba (`sinLigar`).
 Lo pintado por error y borrado no cuenta como registro. En Jornadas «Checaron» son los que checaron; de los demás se dice lo que se sabe.
 El Checador no ofrece ranchos de los que ya no se trabaja ninguna parcela (`ranchosEnUso`) ni la nave dos veces (`esLaNave`).

@@ -33,13 +33,14 @@ function PaseLista({ data, add, upd, session, onClose }) {
   const trabajadores = (data.trabajadores || []).filter(t => t.activo !== false);
 
   // Qué se sabe del día de cada quien, de donde esté registrado (src/diaDeCadaQuien.js).
-  const D = diaDeCadaQuien({ asistencia: data.asistencia, actividades: data.actividades, partes: data.manoDeObraEventos?.partes, eventos: data.eventos || [], dias: dias.filter(f => f <= hoy) });
+  const D = diaDeCadaQuien({ asistencia: data.asistencia, actividades: data.actividades, partes: data.manoDeObraEventos?.partes, eventos: data.eventos || [], raya: data.costoRaya?.actividades, dias: dias.filter(f => f <= hoy) });
 
   const togglePresente = (tid, f) => {
     if (f > hoy) return; // no se pasa lista al futuro
     const ya = D.palomeado(tid, f), est = D.estado(tid, f);
     if (est === "dicho") { avisar(`De ese día ya está dicho: ${D.nombreDeClase(tid, f) || "una ausencia"}. Se cambia en Pagos al personal → Asistencia.`); return; }
     if (est === "en-tabla" && !ya) { avisar("Ese día ya está en la tabla (El día → Por cortes). Sólo falta su entrada y su salida: se ponen ahí mismo."); return; }
+    if (!ya && D.enRaya(tid, f).length) { avisar(`Ese día ya viene en la raya de Excel: ${[...new Set(D.enRaya(tid, f).map(a => a.tipo))].join(", ")}. No hace falta palomearlo.`); return; }
     if (!ya && D.checo(tid, f)) { avisar("Esa asistencia viene del checador (checó su entrada). Si está mal, se corrige en Jornadas, con su motivo."); return; }
     if (ya) upd("asistencia", { ...ya, presente: !ya.presente });
     else add("asistencia", { id: `as${unico()}${Math.floor(Math.random() * 999)}`, fecha: f, trabajadorId: tid, presente: true, registradoPor: session.id });
@@ -124,6 +125,7 @@ function PaseLista({ data, add, upd, session, onClose }) {
           {hayDe("por-decir") && <> · <b>?</b> checó y no se ha dicho en qué trabajó (se dice en la tabla del día)</>}
           {D.clases.map(c => <span key={c}> · <b>{LETRA[c] || "A"}</b> {(CLASES_AUSENCIA[c]?.nombre || "ausencia").toLowerCase()}</span>)}
         </div>
+        {D.sinLigar.length > 0 && <div className="text-xs mb-2" style={{ paddingLeft: 4, color: "var(--gold)" }}>En la raya de esa semana falta decir de quién {D.sinLigar.length === 1 ? "es un nombre" : `son ${D.sinLigar.length} nombres`}: {D.sinLigar.join(", ")}. Mientras, sus días no salen aquí.</div>}
 
         {hecho > 0 && (
           <div className="card" style={{ background: "rgba(228,178,63,.08)", border: "1px solid rgba(228,178,63,.25)" }}>

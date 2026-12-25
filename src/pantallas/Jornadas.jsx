@@ -20,11 +20,12 @@ function Jornadas({ data, add, upd, session, onNav, onClose }) {
   const nombre = (id) => trabajadores.find(t => t.id === id)?.nombre || "Trabajador que no está en este aparato";
   const r = resumenDeAsistencia(data.eventos, trabajadores, { fecha, hoy, ahora: new Date().toISOString() });
   // De quien no checó, lo que ya está registrado de su día en otra pantalla.
-  const D = diaDeCadaQuien({ asistencia: data.asistencia, actividades: data.actividades, partes: data.manoDeObraEventos?.partes, eventos: data.eventos || [], dias: [fecha] });
+  const D = diaDeCadaQuien({ asistencia: data.asistencia, actividades: data.actividades, partes: data.manoDeObraEventos?.partes, eventos: data.eventos || [], raya: data.costoRaya?.actividades, dias: [fecha] });
   const parcelaDe = (v) => (v.parcelaId ? (data.parcelas || []).find(p => p.id === v.parcelaId)?.nombre || "" : v.bodega ? "bodega" : v.vehiculo || "");
   const loQueSeSabe = (id) => { const e = D.estado(id, fecha);
     if (e === "dicho") return D.nombreDeClase(id, fecha);
     if (e === "en-tabla") return `En la tabla del día: ${[...new Set(D.enLaTabla(id, fecha).map(v => [v.actividad, parcelaDe(v)].filter(Boolean).join(", ")))].join("; ")}. Le falta su entrada y su salida.`;
+    if (e === "ok" && D.enRaya(id, fecha).length) return `En la raya de Excel: ${[...new Set(D.enRaya(id, fecha).map(a => [a.tipo, parcelaDe({ parcelaId: a.parcelaId, bodega: a.esBodega })].filter(Boolean).join(", ")))].join("; ")}.`;
     return e === "ok" ? "Su trabajo de ese día está capturado a mano." : e === "sin-actividad" ? "Está palomeado; falta decir en qué trabajó." : e === "falta" ? "Se marcó que no vino." : ""; };
   const todasLasMarcas = (tid) => (data.eventos || []).filter(e => e.tipo === "marca" && e.fecha === fecha && e.datos?.trabajadorId === tid).sort((a, b) => a.cuando.localeCompare(b.cuando));
   const aIso = (hhmm) => new Date(`${fecha}T${hhmm}:00`).toISOString();

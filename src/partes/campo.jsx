@@ -297,7 +297,7 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
               const hace7 = (() => { const d = new Date(hoyB + "T12:00:00"); d.setDate(d.getDate() - 7); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
               // La misma cuenta que Pase de lista (diaDeCadaQuien.js): un día puesto en la tabla o en la bodega ya está dicho.
               const suyos = (data.asistencia || []).filter(a => a.trabajadorId === session.id && a.presente && a.fecha >= hace7 && a.fecha <= hoyB), dias = [...new Set(suyos.map(a => a.fecha))].sort();
-              const diasSin = dias.length ? diasSinDecir(diaDeCadaQuien({ asistencia: suyos, actividades: data.actividades, partes: data.manoDeObraEventos?.partes, eventos: data.eventos || [], dias }), [{ id: session.id }], dias).map(x => x.fecha) : [];
+              const diasSin = dias.length ? diasSinDecir(diaDeCadaQuien({ asistencia: suyos, actividades: data.actividades, partes: data.manoDeObraEventos?.partes, eventos: data.eventos || [], raya: data.costoRaya?.actividades, dias }), [{ id: session.id }], dias).map(x => x.fecha) : [];
               return diasSin.length > 0 ? (
                 <div className="card" style={{ background: "rgba(245,166,35,.1)", border: "1px solid rgba(245,166,35,.35)", marginBottom: 12 }}>
                   <div className="text-sm font-bold" style={{ color: "var(--gold)" }}>⚠️ Tienes {diasSin.length} día{diasSin.length > 1 ? "s" : ""} que aún no {diasSin.length > 1 ? "entran" : "entra"} a tu raya</div>
