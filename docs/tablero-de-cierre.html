@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 327 defectos encontrados, 327 corregidos, 12 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 328 defectos encontrados, 328 corregidos, 13 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>327</b><span>defectos encontrados al usarlos: 327 corregidos y vueltos a probar (12 sin publicar), 0 abiertos</span></div>
+      <div><b>328</b><span>defectos encontrados al usarlos: 328 corregidos y vueltos a probar (13 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -519,6 +519,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">325</td><td>Mensajes</td><td>El asistente contestaba otra cosa de la preguntada: «¿cuánto efectivo salió?» traía también las transferencias; «¿cuánto costó el corte del chile?», el de dos ciclos junto; «¿cuántas hectáreas de ajo hubo el año pasado?», las de ahorita; «¿cuándo fue la última lluvia?», cuánto lleva lloviendo en el año; y «¿qué se vendió más en la bodega?», el total de todo<div class="nota">Lo que salió en efectivo o por transferencia sale de cada movimiento del flujo, y dice cuánto no trae con qué se pagó. Un trabajo de un cultivo sin decir fechas, ciclo por ciclo. Lo de un año o un ciclo que ya pasó, las parcelas donde estuvo. Lo de la bodega, por producto; si el mes no trae su detalle, se dice.</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">326</td><td>De la raya al costo</td><td>La misma actividad salía con dos nombres en los reportes: Empaque y Empacar, Limpieza y Limpiar, Arreglar maquinaria y Reparar maquinaria, según si la raya la trae con su clave o escrita con letra<div class="nota">Lo leído por su texto también pasa por el nombre del catálogo (<code>nombreDelDia</code>). Sólo cambia el nombre: los ciclos, los apartados y el resultado dan lo mismo.</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">327</td><td>Pagos al personal</td><td>De los días de vacaciones de cada quien se decía sólo cuántos le tocan al cumplir el año que corre, no los del año que ya cumplió, que son los que puede tomar; y la fecha salía como «2027-07-07»<div class="nota">Una sola frase para Pagos al personal y para el asistente (<code>diasQueLeTocan</code>), con las fechas como en toda la app. No cambia ninguna cuenta.</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">328</td><td>Pagos al personal</td><td>El abono a un préstamo que se escribía en el renglón de alguien, sin tocar «Abonar a préstamo», bajaba el total a pagar, salía en la hoja que se firma y en el cierre de la semana, y el préstamo seguía igual; y «Pagar a todos» pagaba completo sin decir que esa persona debe ni en qué se quedó<div class="nota">Escrito y sin poner no cuenta en ningún lado; antes de sacar la hoja o de pagar se pregunta si se pone, y no se cierra la semana con algo escrito. «Pagar a todos» dice lo que debe cada quien y lo que se escribió al autorizar su préstamo. Sigue sin descontarse nada solo.</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 

@@ -154,7 +154,7 @@ with sync_playwright() as p:
     au = evs(D, "ausencia", JUE)
     caso("con su porqué, queda para los cuatro de una vez como descanso pagado", len(au) == 4 and all(e["datos"]["clase"] == "descanso" and e["datos"]["causa"] == "Nochebuena" and e["datos"]["autorizo"] == "ADMIN DE PRUEBA" for e in au), au[:1])
     c = cuerpo(D)
-    caso("a Beto le corresponden lunes, jueves y viernes; a Ana lo mismo y además el doble del festivo", "BETO INVENTADO | 1 día trabajado · 2 de festivo (1) y descanso (1)" in c.replace("descanso (1) y festivo (1)", "festivo (1) y descanso (1)") and "$1,749.99" in c and "$2,916.65" in c, c[600:1500])
+    caso("a Beto le corresponden lunes, jueves y viernes; a Ana lo mismo y además el doble del festivo", "BETO INVENTADO | 1 día trabajado · 1 festivo y 1 de descanso" in c.replace("1 de descanso y 1 festivo", "1 festivo y 1 de descanso") and "$1,749.99" in c and "$2,916.65" in c, c[600:1500])
     caso("los cuatro suman lo que dice arriba", "$8,166.62" in c, c[300:700])
     boton(D, "Hoja para firmar").click(); D.wait_for_timeout(600); h = cuerpo(D); foto(D, "04-hoja")
     caso("la hoja que se firma dice los días trabajados y los que se pagan sin trabajar", re.search(r"ANA INVENTADA \|? ?\t?2 \+ 1 descanso", h.replace("\t", " ")) is not None or "2 + 1 descanso" in h, h[:900])

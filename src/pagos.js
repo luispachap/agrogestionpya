@@ -255,7 +255,7 @@ export function propuestaDePagos(renglones = [], { anteriores = [] } = {}) {
   const transfPrevia = (a) => sumarDinero(anteriores.filter(p => p.datos?.a?.id === a.id && (!p.datos.a.tipo || p.datos.a.tipo === a.tipo) && p.datos.medio === "transferencia").map(p => p.datos.monto));
   return renglones.filter(r => r.pendiente > 0.004).map(r => {
     const antes = transfPrevia(r.a), transferencia = antes > 0 ? Math.min(antes, r.pendiente) : 0;
-    return { a: r.a, pendiente: r.pendiente, transferencia, efectivo: sumarDinero(r.pendiente, -transferencia), deLaSemanaPasada: antes > 0, recortada: antes > r.pendiente + 0.004 };
+    return { a: r.a, pendiente: r.pendiente, debe: r.debe || 0, acuerdo: r.acuerdo || "", transferencia, efectivo: sumarDinero(r.pendiente, -transferencia), deLaSemanaPasada: antes > 0, recortada: antes > r.pendiente + 0.004 };
   });
 }
 // Registrar los pagos de todos. Cada persona queda con SUS pagos (uno por medio), como si se hubieran registrado uno por
@@ -316,6 +316,12 @@ export function saldoDe({ corresponde, descuentos = 0, pagos = [] }) {
   const pendiente = Math.round((neto - entregado) * 100) / 100;
   return { corresponde, descuentos, neto, entregado, pendiente, estado: entregado === 0 ? (neto > 0 ? "sin_pagar" : "nada") : pendiente > 0.004 ? "parcial" : pendiente < -0.004 ? "de_mas" : "pagado" };
 }
+
+// UN ABONO ESCRITO Y SIN PONER NO ES UN ABONO (25 dic). Lo que se escribía en el renglón de alguien bajaba el total a pagar, salía en la hoja que se
+// firma y en el cierre, y el préstamo seguía igual; y «Pagar a todos» pagaba completo. Cuenta hasta que se pone (`abonar`). Aquí sólo se limita, en
+// centavos: ni más de lo que debe, ni más de lo que le queda de lo que ganó.
+export const abonoPorPoner = (escrito, { mo = 0, retencion = 0, yaDescontado = 0, saldoPrestamo = 0 } = {}) =>
+  Math.max(0, Math.min(Math.round((Number(escrito) || 0) * 100) / 100, saldoPrestamo, Math.max(0, sumarDinero(mo, -retencion, -yaDescontado))));
 
 // ── Abonos a un préstamo: cada uno es un movimiento ────────────────────────
 // El saldo de un préstamo NO se escribe: se calcula de sus abonos. Cada abono es

@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (327: 327 corregidos, 12 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (328: 328 corregidos, 13 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -436,6 +436,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 325 | Mensajes | El asistente contestaba otra cosa de la preguntada: «¿cuánto efectivo salió?» traía también las transferencias; «¿cuánto costó el corte del chile?», el de dos ciclos junto; «¿cuántas hectáreas de ajo hubo el año pasado?», las de ahorita; «¿cuándo fue la última lluvia?», cuánto lleva lloviendo en el año; y «¿qué se vendió más en la bodega?», el total de todo | P3 | Corregido **sin publicar**: Lo que salió en efectivo o por transferencia sale de cada movimiento del flujo, y dice cuánto no trae con qué se pagó. Un trabajo de un cultivo sin decir fechas, ciclo por ciclo. Lo de un año o un ciclo que ya pasó, las parcelas donde estuvo. Lo de la bodega, por producto; si el mes no trae su detalle, se dice. |
 | 326 | De la raya al costo | La misma actividad salía con dos nombres en los reportes: Empaque y Empacar, Limpieza y Limpiar, Arreglar maquinaria y Reparar maquinaria, según si la raya la trae con su clave o escrita con letra | P3 | Corregido **sin publicar**: Lo leído por su texto también pasa por el nombre del catálogo (`nombreDelDia`). Sólo cambia el nombre: los ciclos, los apartados y el resultado dan lo mismo. |
 | 327 | Pagos al personal | De los días de vacaciones de cada quien se decía sólo cuántos le tocan al cumplir el año que corre, no los del año que ya cumplió, que son los que puede tomar; y la fecha salía como «2027-07-07» | P3 | Corregido **sin publicar**: Una sola frase para Pagos al personal y para el asistente (`diasQueLeTocan`), con las fechas como en toda la app. No cambia ninguna cuenta. |
+| 328 | Pagos al personal | El abono a un préstamo que se escribía en el renglón de alguien, sin tocar «Abonar a préstamo», bajaba el total a pagar, salía en la hoja que se firma y en el cierre de la semana, y el préstamo seguía igual; y «Pagar a todos» pagaba completo sin decir que esa persona debe ni en qué se quedó | P1 | Corregido **sin publicar**: Escrito y sin poner no cuenta en ningún lado; antes de sacar la hoja o de pagar se pregunta si se pone, y no se cierra la semana con algo escrito. «Pagar a todos» dice lo que debe cada quien y lo que se escribió al autorizar su préstamo. Sigue sin descontarse nada solo. |
 
 ## Lo que no se pudo ejecutar y por qué
 

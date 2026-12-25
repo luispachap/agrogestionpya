@@ -2,7 +2,8 @@
 // comprobante de la semana. Nada se descuenta solo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { propuestaDePagos, registrarPagosDeTodos, registrarPago, guardarListaFirmada, listasFirmadasDe, pagosA, saldoDe } from "./pagos.js";
+import { acuerdoDe } from "./prestamos.js";
+import { abonoPorPoner, propuestaDePagos, registrarPagosDeTodos, registrarPago, guardarListaFirmada, listasFirmadasDe, pagosA, saldoDe } from "./pagos.js";
 
 const ADMIN = { id: "u1", nombre: "Luis", rol: "admin" }, ENC = { id: "enc1", nombre: "Encargado", rol: "encargado" };
 const ANA = { tipo: "trabajador", id: "t-ana", nombre: "Ana" }, BETO = { tipo: "trabajador", id: "t-beto", nombre: "Beto" }, CHUY = { tipo: "trabajador", id: "t-chuy", nombre: "Chuy" };
@@ -21,6 +22,25 @@ test("se_propone_la_transferencia_de_la_semana_pasada_y_el_resto_en_efectivo", (
 test("si_esta_semana_se_le_debe_menos_que_lo_dispersado_la_transferencia_no_pasa_de_lo_que_falta", () => {
   const p = propuestaDePagos([{ a: ANA, pendiente: 1200 }], { anteriores: [pago(ANA, 2000, "transferencia")] });
   assert.deepEqual([p[0].transferencia, p[0].efectivo, p[0].recortada], [1200, 0, true]);
+});
+
+// 25 dic: lo que se escribía en el renglón bajaba el total, salía en la hoja que se firma y en el cierre, y el préstamo seguía igual; y aquí se pagaba completo.
+test("un_abono_escrito_y_sin_poner_no_pasa_de_lo_que_debe_ni_de_lo_que_gano", () => {
+  const gano = { mo: 583.33, retencion: 0, yaDescontado: 0, saldoPrestamo: 2000 };
+  assert.equal(abonoPorPoner("300", gano), 300);
+  assert.equal(abonoPorPoner("300.005", gano), 300.01, "en centavos");
+  assert.equal(abonoPorPoner("900", gano), 583.33, "no más de lo que ganó");
+  assert.equal(abonoPorPoner("900", { ...gano, retencion: 83.33, yaDescontado: 200 }), 300, "ni de lo que le queda después de su retención y de lo ya abonado");
+  assert.equal(abonoPorPoner("900", { ...gano, saldoPrestamo: 150 }), 150, "ni de lo que debe");
+  for (const nada of ["", null, undefined, "-50", "x", "0"]) assert.equal(abonoPorPoner(nada, gano), 0);
+});
+test("en_pagar_a_todos_se_dice_lo_que_debe_cada_quien_y_en_que_quedo", () => {
+  const p = propuestaDePagos([{ a: ANA, pendiente: 3500, debe: 1500, acuerdo: "El sábado, de sus vacaciones" }, { a: BETO, pendiente: 3200 }]);
+  assert.deepEqual(p.map(x => [x.debe, x.acuerdo, x.efectivo]), [[1500, "El sábado, de sus vacaciones", 3500], [0, "", 3200]], "se dice; no se descuenta solo");
+  const deuda = (condiciones, abonoSemanal = null, mas = {}) => ({ estado: "activo", monto: 1000, abonado: 0, autorizacion: { condiciones, abonoSemanal }, ...mas });
+  assert.equal(acuerdoDe([deuda("Empieza a pagar en mayo"), deuda("Empieza a pagar en mayo"), deuda(" Lo rebaja del aguinaldo. ")]), "Empieza a pagar en mayo · Lo rebaja del aguinaldo", "cada cosa una vez");
+  assert.equal(acuerdoDe([deuda("Se paga en 2 semanas", 500)]), "Se paga en 2 semanas", "lo de por semana ya lo dice «Abono acordado»");
+  assert.equal(acuerdoDe([deuda("Ya acabó", null, { estado: "pagado" }), deuda("Todo abonado", null, { abonado: 1000 }), deuda(""), { estado: "activo", monto: 5 }]), "", "de lo que ya no debe no se dice nada");
 });
 
 test("registrar_los_de_todos_deja_a_cada_quien_sus_pagos_por_medio_y_su_pendiente_en_cero", () => {

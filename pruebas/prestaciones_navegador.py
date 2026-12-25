@@ -52,7 +52,8 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 390, "height": 800}, timezone_id="America/Mexico_City", accept_downloads=True)
     ctx.route("**/*", lambda r: r.continue_() if "localhost" in r.request.url else r.abort())
     pg = ctx.new_page(); errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept()); _preguntas.conectar(pg, lambda d: d.accept())
+    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept())
+    contesta = {"si": True, "oyo": []}; _preguntas.conectar(pg, lambda d: (contesta["oyo"].append(d.message), d.accept() if contesta["si"] else d.dismiss()))
     pg.clock.install(time="2026-11-19T07:00:00-06:00")     # jueves; la semana es del lunes 16 al domingo 22
     g["sembrar"](pg); g["entrar"](pg, "Admin", "7391"); pg.wait_for_timeout(400)
 
@@ -113,7 +114,24 @@ with sync_playwright() as p:
     caso("a Beto le corresponden $800 (su día y su permiso) y debe $1,000", "$800" in bt.inner_text() and "Debe $1,000" in bt.inner_text())
     bt.get_by_role("button", name="Registrar pago").click()
     pg.get_by_label("Cuánto se entregó ($)").fill("500"); modal(pg).get_by_role("button", name="Registrar pago").click(); pg.wait_for_timeout(400)
-    bt = tarjeta(pg, "BETO DE PRUEBA"); bt.get_by_placeholder("Descuento").fill("200"); bt.get_by_role("button", name="Abonar a préstamo").click(); pg.wait_for_timeout(400)
+    # Un abono ESCRITO y sin poner no es un abono (25 dic): bajaba el total, salía en la hoja que se firma y en el cierre, y «Pagar a todos» pagaba completo.
+    total = lambda: plano(pg.get_by_role("region", name="Total de la semana").inner_text()); antes = re.search(r"TOTAL A PAGAR \| (\S+)", total()).group(1)
+    bt = tarjeta(pg, "BETO DE PRUEBA"); bt.get_by_placeholder("Descuento").fill("200"); pg.wait_for_timeout(200); t = plano(bt.inner_text())
+    caso("escrito y sin poner, el neto y el total siguen igual, y dice cómo quedaría", "Neto a pagar | $800" in t and "Pendiente | $300" in t and "Todavía no está puesto" in t and "le faltan por recibir $100 y queda debiendo $800" in t and f"TOTAL A PAGAR | {antes}" in total(), [antes, t[:700], total()[:300]])
+    caso("y el total de la semana dice a quién le falta que se le ponga", "todavía no está puesto: BETO DE PRUEBA ($200)" in total(), total()[:500])
+    contesta.update(si=False, oyo=[])
+    pg.get_by_role("button", name="Hoja para firmar").click(); pg.wait_for_timeout(300); hoja = pg.locator(".printable").count()
+    pg.get_by_role("button", name="Pagar a todos (3)").click(); pg.wait_for_timeout(300); jalon = pg.get_by_role("region", name="Pagar a todos").count()
+    tarjeta(pg, "BETO DE PRUEBA").get_by_role("button", name="Registrar pago").click(); pg.wait_for_timeout(300)
+    caso("antes de sacar la hoja, de pagar a todos y de pagarle a él, lo pregunta; con «No» no sigue y no abona", len(contesta["oyo"]) == 3 and all("BETO DE PRUEBA ($200)" in x and "¿Se pone ahora?" in x for x in contesta["oyo"]) and hoja == 0 and jalon == 0 and modal(pg).count() == 0 and not de(pg, "abono_prestamo"), [contesta["oyo"], hoja, jalon, modal(pg).count()])
+    pg.get_by_role("button", name="Cerrar el cálculo de la semana").click(); pg.wait_for_timeout(300)
+    caso("y con algo escrito sin poner no se cierra el cálculo: dice qué falta", not de(pg, "cierre_semana") and "Ponlo con “Abonar a préstamo” en su renglón, o borra la cantidad, y cierra." in pg.locator("body").inner_text(), len(de(pg, "cierre_semana")))
+    contesta.update(si=True, oyo=[]); pg.get_by_role("button", name="Pagar a todos (3)").click(); pg.wait_for_timeout(500)
+    pt = pg.get_by_role("region", name="Pagar a todos"); t = plano(pt.inner_text()) if pt.count() else ""
+    caso("con «Sí» queda puesto y «Pagar a todos» ya lo trae descontado: a Beto le faltan $100 y debe $800", len(contesta["oyo"]) == 1 and len(de(pg, "abono_prestamo")) == 1 and "BETO DE PRUEBA | falta $100 | Debe $800 de préstamo" in t and pt.get_by_label("Efectivo de BETO DE PRUEBA").input_value() == "100", [contesta["oyo"], t[:600]])
+    caso("a quien no debe no se le dice nada de préstamos", t.count("de préstamo.") == 1 and t.count("Ponerle un abono") == 1, t[:600])
+    pt.get_by_role("button", name="Ponerle un abono").click(); pg.wait_for_timeout(400)
+    caso("«Ponerle un abono» lleva a su renglón, con el cursor en la cantidad; no registra ningún pago", pg.get_by_role("region", name="Pagar a todos").count() == 0 and pg.evaluate("() => document.activeElement?.id") == "abono-t-beto" and len(de(pg, "pago_personal")) == 1, pg.evaluate("() => document.activeElement?.id"))
     bt = tarjeta(pg, "BETO DE PRUEBA").inner_text(); pr = guardado(pg, "prestamos")[0]
     caso("el abono hecho DESPUÉS del pago cuenta en la misma semana: neto $600, entregado $500, pendiente $100", "$600" in bt and "$500" in bt and "$100" in bt and "abonado esta semana $200" in bt, plano(bt)[:300])
     ab = de(pg, "abono_prestamo")

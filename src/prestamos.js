@@ -151,6 +151,9 @@ export function prestarDeUnaVez({ permitidoAutorizar, permitidoEntregar, trabaja
   return { ok: true, eventos: [s.evento, a.evento, e.evento], avisos: e.avisos || [], abonoSemanal };
 }
 
+// En qué quedó cada préstamo que todavía debe, como lo escribió quien lo autorizó («empieza a pagar en mayo»). Se dice al pagar: quien paga no tiene por qué acordarse.
+export const acuerdoDe = (prestamos = []) => [...new Set((prestamos || []).filter(p => p.estado === "activo" && sumarDinero(p.monto || 0, -(p.abonado || 0)) > 0.004)
+  .map(p => String(p.autorizacion?.condiciones || "").trim().replace(/\.+$/, "")).filter(Boolean))].join(" · ");
 // El abono que se acordó por semana, para SUGERIRLO al pagar (nunca se aplica solo): de cada préstamo que todavía debe,
 // su abono acordado sin pasar de lo que falta.
 export function abonoAcordado(prestamos = []) {

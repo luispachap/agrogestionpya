@@ -243,7 +243,13 @@ Mientras no se registre lo que trae la hoja, lo dicen el inicio, Pagos al person
 **LA SEMANA DE PAGO ES UNA SOLA CUENTA (25 dic; `src/semanaDePago.js`).** Lo que le corresponde a cada quien, lo que no se le entrega (retención y
 abonos), lo entregado y lo que falta lo hacía la pantalla de Pagos al personal para ella sola; ¿Alcanza?, el inicio de Finanzas, ¿Cómo vamos? y el
 asistente le restaban lo pagado al sueldo completo de todos, y ya con todos pagados seguían pidiendo los días de quien no vino y lo abonado a un préstamo.
-- `semanaDePago(data, …).de(persona)` es la cuenta de cada quien; la pantalla sólo le agrega el descuento que se está escribiendo.
+- `semanaDePago(data, …).de(persona)` es la cuenta de cada quien; la pantalla la enseña tal cual.
+- **Un abono escrito y sin poner no es un abono** (`abonoPorPoner`). Lo que se escribía en el renglón de alguien bajaba el total a pagar, salía en la hoja que
+  se firma y en el cierre, y el préstamo seguía igual; y «Pagar a todos» pagaba completo sin decirlo. Mientras no se toque «Abonar a préstamo» no cuenta en
+  ningún lado: el renglón dice cómo quedaría y el total, a quién le falta. Antes de sacar la hoja, de «Pagar a todos» o de «Registrar pago» se pregunta si se
+  pone; con «No» no sigue. Con algo escrito sin poner no se cierra el cálculo.
+- **«Pagar a todos» dice lo que debe cada quien y en qué quedó** (`acuerdoDe`: lo que se escribió al autorizar el préstamo, «el sábado, de sus vacaciones»), con
+  «Ponerle un abono» para ir a su renglón. No descuenta nada: quien paga no tiene por qué acordarse, y la app no decide.
 - `loQueFaltaDeLaSemana`: lo registrado sin entregar, más el sueldo de los días que faltan por registrar (los que vienen, el que nadie capturó, el de quien
   está pintado sin entrada ni salida). De quien no tiene nada un día en que los demás sí, se cuenta su sueldo mientras no se le haya pagado a la mayoría;
   después no. Una falta sin pago ya registrada no se pide. Con todos pagados, si algo falta se dice por qué («por registrar: sábado 26»); cerrado el cálculo

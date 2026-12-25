@@ -3789,6 +3789,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Una sola frase para Pagos al personal y para el asistente (`diasQueLeTocan`), con las fechas como en toda la app. No cambia ninguna cuenta."
+  },
+  {
+   "n": 328,
+   "modulo": "Pagos al personal",
+   "que": "El abono a un préstamo que se escribía en el renglón de alguien, sin tocar «Abonar a préstamo», bajaba el total a pagar, salía en la hoja que se firma y en el cierre de la semana, y el préstamo seguía igual; y «Pagar a todos» pagaba completo sin decir que esa persona debe ni en qué se quedó",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Escrito y sin poner no cuenta en ningún lado; antes de sacar la hoja o de pagar se pregunta si se pone, y no se cierra la semana con algo escrito. «Pagar a todos» dice lo que debe cada quien y lo que se escribió al autorizar su préstamo. Sigue sin descontarse nada solo."
   }
  ],
  "no_se_pudo": [
