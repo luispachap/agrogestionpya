@@ -5,7 +5,7 @@ un encargado; que una sospecha no se guarda como hecho; que un préstamo dicho n
 aparece al día siguiente en «El día» como sugerencia.
 Uso:  npx vite --port 5173 &   →   python3 pruebas/dicho_navegador.py"""
 import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).parent / "apoyo")); import dialogos as _preguntas
-import pathlib, sys
+import pathlib, re, sys
 from playwright.sync_api import sync_playwright
 aqui = pathlib.Path(__file__).parent
 g = {"__file__": str(aqui / "recorrido_navegador.py")}
