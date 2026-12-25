@@ -29,6 +29,7 @@ import { riegosDe, pozosDe, ultimoRiego, trabajosDeRiego, riegosSinParcela } fro
 import { porCiclo } from "./porCiclo.js";
 import { leFaltaVencimiento } from "./deudas.js";
 import { semanaDePago } from "./semanaDePago.js";
+import { sobreUno, LE_TOCA, quienDelPersonal, nombreDicho, loDeUnaPersona, diasDeCadaQuien } from "./deUnaPersona.js";
 import { CLASES_AUSENCIA } from "./pagos.js";
 import { salidasDe, estadisticaPorCategoria } from "./salidas.js";
 import { rendimientoPorBascula } from "./rendimiento.js";
@@ -326,11 +327,11 @@ function loDeVariosDias(p, { frase, data, hoy }) {
 // quien no hay nada no se dice que faltó: no se sabe.
 const VINO_O_FALTO = /\bquien(es)? (no )?(han? )?(vino|vinieron|venido|falto|faltaron|faltado|trabajo|trabajaron|trabajado)\b/;
 function quienesEnVariosDias(p, { data, hoy, ahora }) {
-  const s = semanaDePago(data, { desde: p.desde, hasta: p.hasta, hoy, ahora: ahora || new Date().toISOString() }), d = Dice(p).replace(/,$/, ""), cuales = (l) => (l.length > 4 ? cuantos(l.length, "día", "días") : diasConNombre(l));
+  const s = diasDeCadaQuien(data, { desde: p.desde, hasta: p.hasta, hoy, ahora: ahora || new Date().toISOString() }), d = Dice(p).replace(/,$/, ""), cuales = (l) => (l.length > 4 ? cuantos(l.length, "día", "días") : diasConNombre(l));
   // Los mismos días de varios se dicen una vez: «Beto y Caro (lunes 7 y martes 8); Dani (martes 8)».
   const con = (titulo, cs, dias) => { const por = new Map(); for (const c of cs) { const k = cuales(dias(c)); por.set(k, [...(por.get(k) || []), c.p.nombre]); } return por.size ? `· ${titulo}: ${[...por].sort((a, b) => b[1].length - a[1].length).map(([k, l]) => `${juntar(l)} (${k})`).join("; ")}` : ""; };
   const cuentas = (data.trabajadores || []).filter(t => t && t.activo !== false && !t._porBaja).map(t => s.de({ ...t, _tipo: "planta" })).sort((a, b) => String(a.p.nombre).localeCompare(String(b.p.nombre), "es")), ausente = (c) => c.sem.dias.filter(x => x.estado.startsWith("ausencia"));
-  const deLaHoja = cuentas.filter(c => c.restoDeLaHoja > 0), quiza = cuentas.filter(c => c.quizaEnLaHoja && !c.dias), sin = cuentas.filter(c => c.sinExplicar.length && !deLaHoja.includes(c) && !quiza.includes(c)), sinMarcas = cuentas.filter(c => c.faltanMarcas.length), nadie = [...s.nadie].filter(f => f >= p.desde && f <= hoy).sort();
+  const deLaHoja = cuentas.filter(c => c.restoDeLaHoja > 0), quiza = cuentas.filter(c => c.quizaEnLaHoja && !c.dias), sin = cuentas.filter(c => c.sinExplicar.length && !deLaHoja.includes(c) && !quiza.includes(c)), sinMarcas = cuentas.filter(c => c.faltanMarcas.length), nadie = s.nadie;
   if (!cuentas.some(c => c.dias || c.restoDeLaHoja > 0 || c.faltanMarcas.length || ausente(c).length)) return { sinDatos: true, irA: "resumen", texto: `${d} nadie tiene nada registrado. Eso no quiere decir que nadie fue.` };
   const clases = [...new Set(cuentas.flatMap(c => ausente(c).map(x => x.clase)))], suyos = (k) => con(CLASES_AUSENCIA[k]?.nombre || "Ausencia", cuentas.filter(c => ausente(c).some(x => x.clase === k)), c => ausente(c).filter(x => x.clase === k).map(x => x.fecha));
   const linea = (titulo, l) => (l?.length ? `· ${titulo}: ${juntar(l)}` : ""), completos = cuentas.filter(c => c.dias && !sin.includes(c) && !deLaHoja.includes(c) && !sinMarcas.includes(c) && !quiza.includes(c) && !ausente(c).length);
@@ -542,8 +543,14 @@ C.lluvia = {
   entiende: (n) => /\b(lluvia|lluvias|llovio|llovido|llover|temporal|clima|pronostico|llovera)\b/.test(n),
   responde: () => ({ texto: "El clima de hoy y de los días que vienen está en el inicio, con la probabilidad de lluvia de cada día." }),
 };
+// Lo de una persona (deUnaPersona.js). Va al último: sólo se escoge si nadie más la entiende, o si se nombra a alguien del personal (`contestar`).
+C.persona = {
+  nombre: "Lo que le toca a una persona, qué hizo y si vino", pantallas: ["nomina", "mano-obra", "eldia", "operacion"], irA: "mano-obra", ejemplo: "¿Cuánto le toca a Fulano esta semana?",
+  entiende: sobreUno,
+  responde: ({ frase, data, hoy, ahora }) => loDeUnaPersona(frase, { data, hoy, ahora }),
+};
 export const CONSULTAS = C;
-const ORDEN = ["bodega", "lluvia", "riego", "aplicacion", "costoHa", "flujo", "aguinaldo", "cuentas", "pendientes", "rendimiento", "hoy", "gasto", "pagado", "venta", "resultado"];
+const ORDEN = ["bodega", "lluvia", "riego", "aplicacion", "costoHa", "flujo", "aguinaldo", "cuentas", "pendientes", "rendimiento", "hoy", "gasto", "pagado", "venta", "resultado", "persona"];
 
 const unAnioAntes = ({ desde, hasta }) => { const f = (x) => { const y = `${Number(x.slice(0, 4)) - 1}${x.slice(4)}`; return y.endsWith("-02-29") ? `${y.slice(0, 8)}28` : y; }; return { desde: f(desde), hasta: f(hasta) }; };
 // Los dos periodos que se piden para la lluvia: del 1 de enero a lo último que tiene el archivo, este año y el pasado; o las fechas que se dijeron
@@ -589,14 +596,16 @@ export const loQueSeSabeContestar = (rolPuede = () => true) => ORDEN.map(k => C[
 
 // `pantallasDelRol`: las que ese perfil puede abrir. `costoDe({ desde, hasta })`: la cuenta del cierre, la misma de Finanzas.
 export function contestar(pregunta, { data, hoy, ahora = null, pantallasDelRol = [], costoDe, rol = "", porPagarDeLaSemana = null, aguinaldo = null }) {
-  const rolPuede = (p) => pantallasDelRol.includes(p);
+  const rolPuede = (p) => pantallasDelRol.includes(p), n = normalP(pregunta?.frase || "");
+  // «¿Cuánto ha ganado Fulano?» es de él, no el resultado del rancho; y si no se nombra a nadie, no es de una persona.
+  if (pregunta && [null, "persona", "hoy", "resultado", "gasto"].includes(pregunta.consulta) && sobreUno(n)) { const q = quienDelPersonal(pregunta.frase, data || {}); if (q.persona || q.varias) pregunta = { ...pregunta, consulta: "persona" }; else if (pregunta.consulta === "persona" && !nombreDicho(pregunta.frase)) pregunta = { ...pregunta, consulta: null }; }
   if (!pregunta?.consulta) {
     const sabe = loQueSeSabeContestar(rolPuede);
     return { ok: false, clase: "no_se", texto: ["Esa pregunta todavía no la sé contestar. Las que sí:", ...sabe.map(c => `· ${c.ejemplo}`), ...(C.gasto.pantallas.some(rolPuede) ? ["Lo gastado, lo vendido y cómo vamos también se pregunta de un cultivo, de una parcela o de otras fechas: «¿Cuánto gastamos en el chile en noviembre?»."] : []), "Para dejar un registro, dímelo como siempre («Compramos…», «Terminamos…»)."].join("\n") };
   }
   const c = C[pregunta.consulta];
-  if (!c.pantallas.some(rolPuede)) return { ok: false, clase: "sin_permiso", consulta: pregunta.consulta, texto: "Eso no lo puedo contestar con tu perfil: sale de una pantalla que no tienes. Pídeselo a la administración." };
-  const pide = c.pide?.(normalP(pregunta.frase)); if (pide) return { ok: true, consulta: pregunta.consulta, pide, irA: null, texto: "" };
+  if (!c.pantallas.some(rolPuede) || (pregunta.consulta === "persona" && LE_TOCA.test(n) && !rolPuede("nomina"))) return { ok: false, clase: "sin_permiso", consulta: pregunta.consulta, texto: "Eso no lo puedo contestar con tu perfil: sale de una pantalla que no tienes. Pídeselo a la administración." };
+  const pide = c.pide?.(n); if (pide) return { ok: true, consulta: pregunta.consulta, pide, irA: null, texto: "" };
   try {
     const r = c.responde({ frase: pregunta.frase, data: data || {}, hoy, ahora, costoDe, rolPuede, rol, porPagarDeLaSemana, aguinaldo });
     return { ok: true, consulta: pregunta.consulta, sinDatos: !!r.sinDatos, irA: [r.irA, c.irA].find(x => x && rolPuede(x)) || c.pantallas.find(rolPuede) || null, texto: r.texto };

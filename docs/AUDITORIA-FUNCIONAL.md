@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (315: 315 corregidos, 13 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (316: 316 corregidos, 14 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -424,6 +424,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 313 | Mensajes | El asistente se saltaba una parte de la pregunta sin decirlo: a «¿Cuánto gastó Fulano?» daba lo de todo el rancho; a «¿A cuánto se vendió el chile?», el total y no el precio; a «¿Qué debemos de fertilizante?», la última aplicación; a «¿Qué debemos hacer hoy?», las deudas; y no entendía «¿Qué hicieron en noviembre?» | P3 | Corregido **sin publicar**: Dice lo que no se sabe (quién hizo cada gasto; una parcela, un cultivo o la empresa no son alguien), da el precio por kilo de cada clase, busca la deuda por su concepto, no toma por deuda lo que toca hacer y entiende un mes por su nombre o unas fechas. |
 | 314 | Mensajes | Al asistente: «¿Cuándo se pagó la raya?» contestaba cuánto y no cuándo; «¿Cuándo pagamos la luz?», lo pagado a la gente; «¿Cuánto se pagó de renta?», que no había pagos «a nombre de renta»; «¿A cuánto nos sale el kilo de chile?», que ningún gasto dice «kilo»; y «¿Cuánto deja por hectárea?», sin la hectárea | P3 | Corregido **sin publicar**: Cuándo se contesta con la fecha de la última vez; el costo por kilo es el de Para decidir (costo del ciclo entre lo que ha salido por báscula) y por hectárea, con las hectáreas del ciclo o de la parcela; si no se sabe, lo dice. |
 | 315 | Mensajes | Al asistente: «¿Cuánto falta por cobrar de la bodega?» contestaba lo prestado al personal; «¿Cuántos kilos salieron en noviembre?», los del año; «¿Cuánto costó desgranar?», «¿Cuánto diésel se ha gastado?» y «¿Cuánto gasta el tractor?», lo de todo el rancho; «¿Va a llover?» y «¿Cuánto llovió en noviembre?», la lluvia del año; y «¿Cuánto le hemos pagado a un proveedor?», que no había nada a su nombre | P3 | Corregido **sin publicar**: Lo de la bodega sale de sus notas a crédito; los kilos y la lluvia, de las fechas dichas; un trabajo se entiende por su verbo y la cosa se toma antes o después de «gastar»; lo del proveedor son sus gastos, compras y abonos; el pronóstico está en el inicio. También entiende «¿a quién le prestamos?», «¿cuánto ocupamos para el sábado?» y «¿cuánta gente vino?». |
+| 316 | Mensajes | El asistente no sabía nada de una sola persona («¿Cuánto le toca a Fulano?», «¿Qué hizo ayer?», «¿Vino?»), y a «¿Quién vino en noviembre?» decía que el lunes 30 nadie tenía nada registrado: ese día es de la raya que se pagó el 5 de diciembre | P3 | Corregido **sin publicar**: Lo que le toca sale de la cuenta de Pagos al personal y lo que hizo, de sus trabajos registrados; si dos se llaman igual, pregunta cuál. Unas fechas que no son una semana se cuentan semana por semana (`diasDeCadaQuien`). |
 
 ## Lo que no se pudo ejecutar y por qué
 

@@ -1,0 +1,70 @@
+// LO DE UNA SOLA PERSONA, preguntado al asistente (25 dic): «¿cuánto le toca a Fulano?», «¿qué hizo ayer?», «¿vino?». Es lo que se pregunta el sábado
+// y de una persona sólo sabía lo que se le pagó y lo que debe. No hace cuentas suyas: lo que le toca sale de `semanaDePago`, la de Pagos al personal,
+// y lo que hizo, de `trabajosDe`, lo mismo que ve ella en «Mis días». De quien no hay nada registrado no se dice que faltó: no se sabe. Puro.
+import { fmt, sumarDias, sumarDinero, diasConNombre, diaDeLaSemana, Alza } from "./calculos.js";
+import { normalP, parcelaDicha, periodoDicho, juntar, cuantos } from "./deQueSePregunta.js";
+import { semanaDePago, personalDeLaSemana } from "./semanaDePago.js";
+import { CLASES_AUSENCIA } from "./pagos.js";
+import { trabajosDe, loHecho } from "./porPersona.js";
+import { lugarDeActividad } from "./acomodoRaya.js";
+import { catalogoDeClaves } from "./claves.js";
+
+export const LE_TOCA = /\bcuanto (le |se le )(toca|tocan|corresponde|falta|queda)\b|\bcuanto (gano|gana|ha ganado|lleva ganado|va ganando|cobra)\b/;
+const QUE_HIZO = /\b(que|en que|donde) (hizo|ha hecho|anduvo|anda|estuvo|trabajo|ha trabajado|andaba)\b|\bcuanto (trabajo|ha trabajado)\b|\bcuant[oa]s dias (trabajo|ha trabajado|lleva|vino|falto|ha faltado|ha venido)\b/, SI_VINO = /^(y )?(ya |si )?(vino|falto|trabajo|checo|llego)\b/;
+export const sobreUno = (n) => LE_TOCA.test(n) || QUE_HIZO.test(n) || SI_VINO.test(n);
+
+// LOS DÍAS DE CADA QUIEN ENTRE DOS FECHAS CUALESQUIERA. `semanaDePago` cuenta una semana de pago, con su raya entera; pedirle un mes dejaba fuera los días de la
+// raya que queda a caballo: el lunes 30 de noviembre, que se pagó el 5 de diciembre, salía «nadie tiene nada registrado». Se cuenta semana por semana y de cada
+// una se toman sólo sus días. Lo que la raya pagó sin decir de qué días es del mes donde cae la mitad de esa semana.
+export function diasDeCadaQuien(data, { desde, hasta, hoy, ahora }) {
+  const lunes = sumarDias(desde, 1 - diaDeLaSemana(desde)), ss = [], en = (f) => f >= desde && f <= hasta;
+  for (let d = lunes; d <= hasta && d <= hoy; d = sumarDias(d, 7)) ss.push({ medio: sumarDias(d, 3), s: semanaDePago(data, { desde: d, hasta: sumarDias(d, 6), hoy, ahora }) });
+  return { nadie: ss.flatMap(({ s }) => [...s.nadie]).filter(en).sort(), de: (p) => {
+    const cs = ss.map(({ medio, s }) => ({ suya: en(medio) || ss.length === 1, c: s.de(p) })), dias = cs.flatMap(({ c }) => c.sem.dias).filter(d => en(d.fecha)), enSuRaya = cs.flatMap(({ c }) => [...c.enSuRaya]).filter(en), junta = (k) => cs.flatMap(({ c }) => c[k]).filter(en);
+    return { p, sem: { dias }, dias: dias.filter(d => d.estado === "trabajo").length + enSuRaya.length, sinExplicar: junta("sinExplicar"), faltanMarcas: junta("faltanMarcas"), restoDeLaHoja: sumarDinero(cs.filter(x => x.suya).map(({ c }) => c.restoDeLaHoja)), quizaEnLaHoja: cs.find(({ c }) => c.quizaEnLaHoja)?.c.quizaEnLaHoja || null, semana: cs.length === 1 ? cs[0].c : null };
+  } };
+}
+
+// A quién se nombra, de los que cobran sueldo: { persona } · { varias } si a dos les queda («Jesús») · {} si a nadie.
+export function quienDelPersonal(frase, data = {}) {
+  const p = parcelaDicha(frase, data.parcelas).parcela, w = new Set(normalP(frase).split(" ")); for (const x of p ? normalP(p.nombre).split(" ") : []) w.delete(x);   // «Don José 1» es la parcela
+  const l = personalDeLaSemana(data).filter(x => x?.nombre).map(x => ({ x, suyas: normalP(x.nombre).split(" ").filter(y => y.length > 2 && !/^(don|dona|del|las|los)$/.test(y)) })).map(o => ({ ...o, van: o.suyas.filter(y => w.has(y)).length })).filter(o => o.van);
+  const max = Math.max(0, ...l.map(o => o.van)), mejores = l.filter(o => o.van === max), activos = mejores.filter(o => o.x.activo !== false && !o.x._porBaja), son = activos.length ? activos : mejores;
+  return son.length === 1 ? { persona: son[0].x } : son.length ? { varias: son.map(o => o.x.nombre) } : {};
+}
+// El nombre que se dijo, como se escribió, cuando no es de nadie del personal.
+export const nombreDicho = (frase) => /(?:^|\s)(?:a|vino|falt[oó]|trabaj[oó]|hizo|estuvo|anduvo|anda|gan[oó]|gana|ganado|ganando|checó|lleg[oó]|hecho|cobra)\s+((?:don |doña )?\p{Lu}\p{L}+(?: \p{Lu}\p{L}+)?)/u.exec(String(frase || "").replace(/[¿?¡!.,;:«»"']/g, " "))?.[1] || "";
+
+export function loDeUnaPersona(frase, { data, hoy, ahora }) {
+  const n = normalP(frase), q = quienDelPersonal(frase, data); if (q.varias) return { texto: `¿De quién: ${q.varias.join(" o ")}? Pregúntalo con su nombre completo.` };
+  if (!q.persona) return { sinDatos: true, texto: `En el personal no hay nadie que se llame «${nombreDicho(frase)}».` };
+  // Sin decir de cuándo: si vino, hoy; lo demás, esta semana. Una semana se cuenta entera, como se paga.
+  const dicho = periodoDicho(frase, hoy), p = dicho.deFabrica ? periodoDicho(SI_VINO.test(n) ? "hoy" : "esta semana", hoy) : dicho, unDia = p.desde === p.hasta, semana = diaDeLaSemana(p.desde) === 1 && p.hasta <= sumarDias(p.desde, 6) && !unDia, largo = p.hasta > sumarDias(p.desde, 100);
+  const s = diasDeCadaQuien(data, { desde: largo ? sumarDias(hoy, 1) : p.desde, hasta: p.hasta, hoy, ahora: ahora || new Date().toISOString() }), c = s.de(q.persona), nombre = q.persona.nombre, parcela = (id) => (data.parcelas || []).find(x => x.id === id)?.nombre;   // (de medio año no se dice día por día quién no tiene registro)
+  const suyas = trabajosDe(q.persona.id, { actividades: data.actividadesContables || data.actividades || [], eventos: data.eventos || [] }).filter(a => a.fecha >= p.desde && a.fecha <= p.hasta && a.fecha <= hoy);
+  const hechos = loHecho({ actividades: suyas, catalogo: catalogoDeClaves(data.eventos || []), hasta: hoy, cuantas: Infinity }).map(x => ({ ...x, donde: lugarDeActividad(x, parcela) }));
+  const cuales = (l) => (l.length > 6 ? cuantos(l.length, "día", "días") : diasConNombre([...l].sort())), nadie = s.nadie, nadieDice = nadie.length ? `· ${nadie.length > 6 ? cuantos(nadie.length, "día", "días") : `El ${diasConNombre(nadie)}`} nadie tiene nada registrado.` : "";
+  const ausentes = c.sem.dias.filter(d => d.estado.startsWith("ausencia") && d.fecha <= p.hasta), clases = [...new Set(ausentes.map(d => d.clase))].map(k => `· ${CLASES_AUSENCIA[k]?.nombre || "Ausencia"}: ${cuales(ausentes.filter(d => d.clase === k).map(d => d.fecha))}`);
+  const dudas = [c.faltanMarcas.length ? `· En la tabla, sin entrada ni salida: ${cuales(c.faltanMarcas)}. Todavía no ${c.faltanMarcas.length === 1 ? "le cuenta" : "le cuentan"}.` : "", c.sinExplicar.length && !(c.restoDeLaHoja > 0) ? `· Sin ningún registro: ${cuales(c.sinExplicar)}. No se sabe si vino.` : "", nadieDice];
+
+  if (unDia) {
+    const en = (x) => `${x.tipo}${x.donde === "Sin parcela" ? "" : ` (${x.donde})`}`, d = c.sem.dias.find(x => x.fecha === p.desde), siNo = SI_VINO.test(n), falto = /^(y )?(ya |si )?falto\b/.test(n), con = (vino, texto) => ({ texto: siNo ? `${vino !== falto ? "Sí" : "No"}: ${texto}` : Alza(texto) });
+    if (hechos.length) return con(true, `${p.dice}, ${nombre} trabajó en ${juntar([...new Set(hechos.map(en))])}.`);
+    if (d?.estado.startsWith("ausencia")) return con(false, `${p.dice}, ${nombre} tiene ${(CLASES_AUSENCIA[d.clase]?.nombre || "una ausencia").toLowerCase()}.`);
+    if (d?.estado === "trabajo" || d?.estado === "calendario") return con(true, `${p.dice}, ${nombre} tiene su día contado${d.estado === "calendario" ? " por su calendario" : ""}, sin decir en qué trabajó.`);
+    if (c.faltanMarcas.length) return { texto: `${Alza(p.dice)}, ${nombre} está en la tabla del día, sin entrada ni salida.` };
+    if (nadie.length) return { sinDatos: true, texto: `${Alza(p.dice)} nadie tiene nada registrado. No se sabe si ${nombre} vino.` };
+    return { sinDatos: true, texto: `De ${nombre} no hay nada registrado ${p.dice}. No se sabe si vino.` };
+  }
+  const inicio = `${nombre}, ${p.dice}:`, resto = c.restoDeLaHoja > 0 ? LE_TOCA.test(n) ? `· De eso, la raya le pagó ${fmt(c.restoDeLaHoja)} sin decir de qué días.` : "· La raya le pagó algo sin decir de qué días." : "", quiza = c.quizaEnLaHoja ? "· La raya trae un pago a ese nombre y falta decir si es la misma persona." : "";
+  if (LE_TOCA.test(n)) {
+    // Una semana, como se paga: lo que le toca, lo que ya recibió y lo que falta. De otras fechas, lo que ganó en esos días, igual que en Mano de obra → Por persona.
+    const k = semana ? c.semana : null, gano = k ? k.mo : sumarDinero(suyas.map(a => Number(a.costoMO) || 0)), dias = k ? k.dias : new Set(suyas.filter(a => !a._ausencia && !a._deRaya?.sinDias && Number(a.costoMO) > 0).map(a => a.fecha)).size, x = k?.saldo;
+    const l = k ? [x.entregado > 0 ? `· Ya se le entregaron ${fmt(x.entregado)}` : "", k.yaDescontado > 0 ? `· Abonó ${fmt(k.yaDescontado)} a su préstamo` : "", k.retencion > 0 ? `· Se le retuvieron ${fmt(k.retencion)}` : "", x.pendiente > 0.004 ? `· Le faltan por recibir ${fmt(x.pendiente)}` : x.entregado > 0 ? "· No le falta nada de lo registrado" : ""] : [];
+    const bonos = sumarDinero((data.bonos || []).filter(b => b.personaId === q.persona.id && b.pendiente > 0.004).map(b => b.pendiente));
+    return { sinDatos: !(gano > 0), irA: "nomina", texto: [gano > 0 ? `${inicio} ${k ? (p.hasta < hoy ? "le tocaron" : "le tocan") : "ganó"} ${fmt(gano)}${dias ? ` por ${cuantos(dias, "día", "días")}` : ""}.` : `${inicio} no hay nada registrado que le toque.`, ...l, bonos > 0 ? `· De bonos se le deben ${fmt(bonos)}` : "", ...clases, resto, quiza, ...dudas].filter(Boolean).join("\n") };
+  }
+  const por = new Map(); for (const x of hechos) { const k = `${x.tipo}${x.donde === "Sin parcela" ? "" : ` en ${x.donde}`}`; por.set(k, new Set([...(por.get(k) || []), x.fecha])); }
+  const dias = largo ? new Set(hechos.map(x => x.fecha)).size : c.dias;
+  return { sinDatos: !hechos.length && !dias, texto: [`${inicio} ${dias ? `${cuantos(dias, "día", "días")} de trabajo` : "ningún día de trabajo registrado"}.`, ...[...por].sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0], "es")).slice(0, 8).map(([k, d]) => `· ${k}: ${cuales([...d])}`), por.size > 8 ? `· Y ${por.size - 8} más` : "", ...clases, resto, quiza, ...dudas].filter(Boolean).join("\n") };
+}

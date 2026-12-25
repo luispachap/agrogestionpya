@@ -204,3 +204,7 @@ cada gasto; una parcela, un cultivo o la empresa no son nadie), un producto que 
 «¿Cuándo?» se contesta con una fecha (`ultimaVez` lo pagado a la gente, `cuandoFue` una cosa); «el kilo», con el costo por kilo de Para decidir (`porKiloDe`); «por hectárea», con sus hectáreas.
 Un trabajo se dice también con su verbo («sembrar» busca «siembra»; «sacar estacas», las dos: `seBusca`), y la cosa puede ir antes («cuánto diésel se ha gastado»). Los kilos y la
 lluvia son de las fechas que se digan. Lo que le deben a la bodega son sus notas a crédito (`cuentasPorCobrar`), no los préstamos del personal.
+**LO DE UNA SOLA PERSONA (`src/deUnaPersona.js`, 25 dic).** «¿Cuánto le toca a Fulano?» es la cuenta de Pagos al personal (`semanaDePago`: lo que le toca, lo entregado, su abono y lo que
+falta) y sólo la contesta a quien ve esa pantalla; «¿qué hizo?», «¿vino?», de `trabajosDe` y de los estados de su día. De quien no hay nada no se dice que faltó. Si a dos les queda el
+nombre, se pregunta cuál. `contestar` escoge esta consulta si se nombra a alguien del personal, aunque otra también la entienda («¿cuánto ha ganado Fulano?» no es el resultado del rancho). Un
+mes se cuenta semana por semana (`diasDeCadaQuien`): `semanaDePago` toma la raya entera, y la que queda a caballo dejaba fuera sus primeros días.
