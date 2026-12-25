@@ -14,7 +14,7 @@
 //  no mueve dinero ni crea préstamos (para eso están sus pantallas). Una semana se puede volver a meter (otra foto u
 //  otra revisión): vale la última y la de antes se queda.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, fechaLocal } from "./calculos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { llaveDeNombre, quienPodriaSer, personasDeRayaLigadas } from "./costoRaya.js";
 
@@ -34,7 +34,7 @@ export function leerPeriodo(texto, hoy = "") {
   const mesA = MESES[(m[2] || m[4] || "").slice(0, 3)], mesB = MESES[(m[4] || "").slice(0, 3)];
   if (!mesA || !mesB) return { ok: false, escrito: String(texto || "").trim() };
   let anio = m[5] ? Number(m[5].length === 2 ? `20${m[5]}` : m[5]) : null, sinAnio = !anio;
-  if (!anio) { const h = /^\d{4}-\d{2}-\d{2}$/.test(hoy) ? hoy : new Date().toISOString().slice(0, 10); anio = Number(h.slice(0, 4)); if (fechaValida(anio, mesB, Number(m[3])) > h) anio -= 1; }
+  if (!anio) { const h = /^\d{4}-\d{2}-\d{2}$/.test(hoy) ? hoy : fechaLocal(); anio = Number(h.slice(0, 4)); if (fechaValida(anio, mesB, Number(m[3])) > h) anio -= 1; }
   const desde = fechaValida(mesA > mesB ? anio - 1 : anio, mesA, Number(m[1])), hasta = fechaValida(anio, mesB, Number(m[3]));
   if (!desde || !hasta || desde > hasta) return { ok: false, escrito: String(texto || "").trim() };
   return { ok: true, desde, hasta, sinAnio, escrito: String(texto || "").trim() };

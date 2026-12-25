@@ -17,7 +17,7 @@
 // ════════════════════════════════════════════════════════════════════════
 import { cicloDelAjo, esAjo, COSECHA_DESDE_MES } from "./cicloAgricola.js";
 import { siembraNueva } from "./ciclos.js";
-import { fechaLocal, periodoCorto } from "./calculos.js";
+import { fechaLocal, periodoCorto, diaDe } from "./calculos.js";
 
 export const RECIENTE_DIAS = 45;
 const esFecha = (f) => /^\d{4}-\d{2}-\d{2}$/.test(String(f || ""));
@@ -67,7 +67,7 @@ const sinTocar = (s) => !!s.deLaRaya && s.estado === "cosechada" && s.fechaSiemb
 export function siembrasAlDia(siembras = [], { hoy = fechaLocal() } = {}) {
   return siembras.map(s => {
     if (!s || !sinTocar(s) || !esAjo(s.cultivoNombre || "")) return s;
-    const k = cicloDeAjoDe(s.fechaSiembra, s.fechaCosechaReal), alta = String(s._actualizado || "").slice(0, 10);
+    const k = cicloDeAjoDe(s.fechaSiembra, s.fechaCosechaReal), alta = diaDe(s._actualizado) || "";
     // Cuando se dio de alta su ciclo ya había pasado: ahí la raya trae hasta la cosecha y sus fechas están bien.
     if (!k || (esFecha(alta) ? alta : hoy) > k.hasta) return s;
     // Si ya se sembró otra cosa en esa parcela, el ajo no puede seguir ahí: terminó cuando empezó lo otro.

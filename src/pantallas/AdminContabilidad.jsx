@@ -13,6 +13,7 @@ import { CATEGORIAS_DE_INGRESO, CATEGORIAS_DE_EGRESO } from "../categoriasDeDine
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN } from "../calculos";
 import { loQueSeDebe } from "../deudas.js";
+import { dichoDeSusNotas } from "../ivaDeFacturas.js";
 import { rotuloDeParcela, enUso } from "../facilidad.js";
 import { resultadoDe, flujoDe, today, estiloCancelado, SelloCancelado, BotonCancelar, reporteCosechaParcela, Foto, RecepcionDeCompras, CiclosDelRancho, useRenglonesConCiclo } from "../piezas.jsx";
 import { quizaYaContado, ingresosQuizaDobles } from "../dineroMovido.js";
@@ -346,6 +347,7 @@ function AdminContabilidad({ data, add, upd, del, cancelar, reactivar, setInv, o
                     <div style={{ flex: 1 }}>
                       <div className="font-bold text-sm" style={estiloCancelado(e)}>{e.concepto}</div>
                       <div className="text-xs text-muted" style={{ marginTop: 2, ...estiloCancelado(e) }}>{e.fecha} · {e.proveedor || "—"} · {p ? p.nombre : (data.maquinaria || []).find(m => m.id === e.vehiculoId)?.nombre || e.cultivo || "General"}</div>
+                      {e.notas?.length > 0 && <div className="text-xs text-muted" style={estiloCancelado(e)}>La factura {dichoDeSusNotas(e.notas, e.totalFactura)}</div>}
                       <SelloCancelado registro={e} seccion="egresos" reactivar={reactivar} />
                     </div>
                     <div style={{ textAlign: "right" }}>

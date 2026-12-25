@@ -7,7 +7,7 @@ import { borrarAlmacenDeEventos } from "../almacenEventos.js";
 import { supabaseListo, ESPACIO, LLAVES } from "../supabase";
 import { abrirRestauracion, leerRestauraciones, directorioDeCuentas, subirColeccion } from "../dataApi";
 import { Ic } from "../icons.jsx";
-import { vivos } from "../calculos";
+import { vivos, diaCorto } from "../calculos";
 import { conSelloOriginal } from "../filas.js";
 import { loDeAntes, sobreDeRespaldo, revisarRespaldo, soloLoCapturado, LLAVES_ANTERIORES } from "../espacio.js";
 import { INITIAL, today, lsGet, TABLAS_NUBE, permisosVivos, quienDe } from "../piezas.jsx";
@@ -144,7 +144,7 @@ function RespaldoDatos({ data, crudos, setData, add, session, pendientes = 0, on
           {supabaseListo && <div className="form-group"><label className="form-label" htmlFor="motivo-restauracion">Por qué se restaura</label>
             <input id="motivo-restauracion" className="inp" aria-label="Por qué se restaura" placeholder="Ej: se perdieron los registros del 19 de noviembre" value={motivo} onChange={e => setMotivo(e.target.value)} />
             <div className="text-xs text-muted" style={{ marginTop: 4 }}>Restaurar no cambia quién autorizó cada pago o cierre: lo conserva, y deja anotado quién restauró, cuándo y por qué.</div></div>}
-          {restauraciones.length > 0 && <div className="text-xs text-muted mb-3 restauraciones-hechas"><b>Restauraciones hechas:</b>{restauraciones.map((r, i) => <div key={i}>{String(r.desde).slice(0, 10)} · «{r.motivo}» · {r.eventos} evento(s) recuperaron su autorización</div>)}</div>}
+          {restauraciones.length > 0 && <div className="text-xs text-muted mb-3 restauraciones-hechas"><b>Restauraciones hechas:</b>{restauraciones.map((r, i) => <div key={i}>{diaCorto(r.desde)} · «{r.motivo}» · {r.eventos} evento(s) recuperaron su autorización</div>)}</div>}
           {supabaseListo && permisosVivos() && permisosVivos().rol !== "superadmin" ? <div className="text-sm text-muted">Restaurar un respaldo lo abre un superadministrador (queda anotado quién y por qué).</div> : <>
           <input ref={fileRef} type="file" accept="application/json,.json" onChange={importar} style={{ display: "none" }} />
           <button className="btn btn-outline" disabled={subiendo} onClick={() => fileRef.current && fileRef.current.click()}><Ic e="📤" /> {subiendo ? "Subiendo a la nube…" : "Elegir archivo de respaldo"}</button></>}

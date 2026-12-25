@@ -18,6 +18,7 @@
 //    y deja sus propuestas debajo del mensaje.
 // ============================================================
 import { nuevoEvento, vigentes } from "./eventos.js";
+import { diaDe, diaYHora } from "./calculos.js";
 import { aclarar, naturalezaDe, formaDePagoDicha, preparar, esOperativo } from "./operaciones.js";
 
 export const T_CONVERSACION = "conversacion", T_CAMBIO = "conversacion_cambio";
@@ -331,7 +332,7 @@ export function hallazgosDe({ mensajes = [], conversaciones = [], registros = {}
 export function antecedentes(hallazgos, { parcelaId = "", tema = "", texto = "", desde = "", hasta = "", estado = "" } = {}) {
   const q = plano(texto).trim();
   return (hallazgos || []).filter(h => (!parcelaId || h.parcelaId === parcelaId) && (!tema || h.tema === tema) && (!estado || h.estado === estado)
-    && (!desde || String(h.cuando || "").slice(0, 10) >= desde) && (!hasta || String(h.cuando || "").slice(0, 10) <= hasta)
+    && (!desde || (diaDe(h.cuando) || "") >= desde) && (!hasta || (diaDe(h.cuando) || "") <= hasta)
     && (!q || plano([h.interpretado.que, ...h.dicho.map(d => `${d.texto} ${d.quien}`)].join(" ")).includes(q)));
 }
 export const temasDe = (hallazgos) => [...new Set((hallazgos || []).map(h => h.tema))].sort();
@@ -339,7 +340,7 @@ export const temasDe = (hallazgos) => [...new Set((hallazgos || []).map(h => h.t
 // «¿De dónde sacaste esto?», en palabras y por capas. No mezcla lo dicho con lo interpretado.
 export function deDondeSalio(h) {
   return {
-    dicho: h.dicho.map(d => ({ ...d, linea: `${d.quien || "Alguien"}${d.cuando ? `, ${String(d.cuando).slice(0, 16).replace("T", " ")} UTC` : ""}, en ${d.enConversacion}${d.aclara ? ` (${d.aclara})` : ""}: «${d.texto}»` })),
+    dicho: h.dicho.map(d => ({ ...d, linea: `${d.quien || "Alguien"}${d.cuando ? `, ${diaYHora(d.cuando)}` : ""}, en ${d.enConversacion}${d.aclara ? ` (${d.aclara})` : ""}: «${d.texto}»` })),
     interpretado: [`AgroGestión lo entendió como: ${h.interpretado.que}.`, h.interpretado.porque, ...h.interpretado.deAclaraciones.map(x => `De una aclaración: ${x}.`),
       h.interpretado.sobre ? `Lo relacionó con lo que dijo ${h.interpretado.sobre.dijo || "alguien"}: «${h.interpretado.sobre.frase}».` : "", h.interpretado.heredado.includes("parcela") ? "La parcela no se dijo en este mensaje: se tomó del mensaje con que se relacionó." : "",
       h.interpretado.momento === "ejecutado" ? "Es lo EJECUTADO de algo que antes se dijo como por hacer." : ""].filter(Boolean),

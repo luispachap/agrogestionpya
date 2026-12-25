@@ -1,7 +1,7 @@
 // La pantalla «GestionCiclos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, diaCorto } from "../calculos.js";
 import { cosechadoEntre } from "../porCiclo.js";
 import { esSoloConsumo } from "../movimientos.js";
 import { useState } from "react";
@@ -86,7 +86,7 @@ function GestionCiclos({ data, add, upd, del, session, onClose }) {
           ) : (
             <button className="btn btn-outline" onClick={async () => { const motivo = (await pedirTexto("¿Por qué se reabre esta temporada?")); if (motivo == null) return; const r = reabrirTemporada(ciclo, { motivo, quien: session?.nombre || "—", cuando: new Date().toISOString() }); if (!r.ok) { avisar(r.dice); return; } upd("ciclos", r.ciclo); }}>Reabrir temporada</button>
           )}
-          {(ciclo.historial || []).length > 0 && <div className="text-xs text-muted mt-2" aria-label="Historial de la temporada">{ciclo.historial.map((h, i) => <div key={i}>{h.que === "cerrada" ? "Cerrada" : "Reabierta"} por {h.quien} el {String(h.cuando || "").slice(0, 10)}{h.motivo ? ` — ${h.motivo}` : ""}</div>)}</div>}
+          {(ciclo.historial || []).length > 0 && <div className="text-xs text-muted mt-2" aria-label="Historial de la temporada">{ciclo.historial.map((h, i) => <div key={i}>{h.que === "cerrada" ? "Cerrada" : "Reabierta"} por {h.quien} el {diaCorto(h.cuando)}{h.motivo ? ` — ${h.motivo}` : ""}</div>)}</div>}
           <button className="btn btn-danger mt-2" onClick={async () => { if ((await preguntar("¿Eliminar esta temporada? No borra los movimientos, solo la temporada."))) { del("ciclos", ciclo.id); setDetalle(null); } }}><Ic e="🗑" /> Eliminar temporada</button>
         </div>
         {editCiclo && (

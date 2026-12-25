@@ -1,7 +1,7 @@
 // Pruebas del IVA de las facturas (src/ivaDeFacturas.js). La cuenta completa, con todas las pantallas, está en coherencia.test.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gastosAlCosto, ingresosAlResultado, ivaApartado, seRecuperaElIva } from "./ivaDeFacturas.js";
+import { gastosAlCosto, ingresosAlResultado, ivaApartado, seRecuperaElIva, dichoDeSusNotas } from "./ivaDeFacturas.js";
 import { costosDelPapel, proponerAplicacion } from "./lectura.js";
 import { gastosDeLaMismaCompra } from "./resultado.js";
 import { cambiarAjuste } from "./cuadrillas.js";
@@ -50,4 +50,8 @@ test("el_gasto_que_nace_de_un_papel_guarda_su_iva", () => {
 test("una_entrada_al_almacen_capturada_sin_iva_tambien_puede_ser_la_misma_compra", () => {
   const e = factura({ categoria: "insumos", destinoInsumo: "inventario" }), entrada = (costo_total) => ({ id: "x1", insumoId: "a", fecha: "2026-11-13", cantidad: 10, costo_unit: costo_total / 10, costo_total });
   assert.equal(gastosDeLaMismaCompra(entrada(1160), { egresos: [e] }).length, 1); assert.equal(gastosDeLaMismaCompra(entrada(1000), { egresos: [e] }).length, 1, "la misma, sin su IVA"); assert.equal(gastosDeLaMismaCompra(entrada(1100), { egresos: [e] }).length, 0);
+});
+
+test("lo_que_bajo_una_nota_de_credito_se_dice_con_cuanto_era_la_factura", () => {
+  assert.equal(dichoDeSusNotas([{ monto: 116 }], 1160), "era de $1,160; su nota de crédito le bajó $116"); assert.equal(dichoDeSusNotas([{ monto: 100 }, { monto: 16.5 }], 1160), "era de $1,160; sus 2 notas de crédito le bajaron $116.50"); assert.equal(dichoDeSusNotas([], 1160), "");
 });

@@ -20,7 +20,7 @@
 //  Sus pruebas están en src/lectura.test.js.
 // ============================================================
 
-import { aCentavos, aPesos, estaCancelado } from "./calculos.js";
+import { aCentavos, aPesos, estaCancelado, diaCorto } from "./calculos.js";
 
 /* ════════════ TEXTO ════════════ */
 
@@ -551,7 +551,7 @@ export function proponerAplicacion(lectura) {
   if (yaSeAplico(lectura)) {
     return {
       puede: false, yaAplicada: true,
-      porque: `Este papel ya se aplicó como ${lectura.aplicado.seccion} el ${(lectura.aplicado.cuando || "").slice(0, 10)}. Aplicarlo otra vez duplicaría el movimiento.`,
+      porque: `Este papel ya se aplicó como ${lectura.aplicado.seccion} el ${diaCorto(lectura.aplicado.cuando)}. Aplicarlo otra vez duplicaría el movimiento.`,
     };
   }
   const plan = APLICACION_POR_TIPO[lectura.tipo];

@@ -29,7 +29,7 @@ import { ajustesPorDestino, almacenEnDinero, vendidoDe, gastadoDe, resultadoDe, 
 import { yaEsCosto } from "./resultado.js";
 import { loQueLeToca } from "./asignaciones.js";
 import { Ic, fechaLarga } from "./icons.jsx";
-import { fmt, fmtN, fechaCorta, sumarDinero, periodoCorto, fechaLocal, sumarDias, diasParaVencer, cubetaVencimiento, estaCancelado, delRancho, idDeLote, conExistenciaDeLote } from "./calculos";
+import { fmt, fmtN, fechaCorta, diaCorto, sumarDinero, periodoCorto, fechaLocal, sumarDias, diasParaVencer, cubetaVencimiento, estaCancelado, delRancho, idDeLote, conExistenciaDeLote } from "./calculos";
 import { loQueSeDebe } from "./deudas.js";
 import { pagadoConLaRaya } from "./dineroMovido.js";
 import { seguridadDeParcela } from "./lectura.js";
@@ -194,7 +194,7 @@ export const estiloCancelado = (r) => estaCancelado(r)
 // Renglón que explica una cancelación. Va debajo del movimiento tachado.
 export function SelloCancelado({ registro, seccion, reactivar }) {
   if (!estaCancelado(registro)) return null;
-  const cuando = (registro.canceladoEn || "").slice(0, 10);
+  const cuando = diaCorto(registro.canceladoEn);
   return (
     <div className="li-sub" style={{ color: "var(--red)", marginTop: 2 }}>
       <Ic e="⚠️" /> Cancelado{registro.canceladoPor && registro.canceladoPor !== "—" ? ` por ${registro.canceladoPor}` : ""}

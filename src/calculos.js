@@ -132,6 +132,16 @@ export const fechaLocal = (d = new Date()) => {
   return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
 };
 
+// El día (de aquí) en que pasó algo guardado con su hora. Un "2026-09-08" pelón YA es un día de aquí: pasarlo por `new Date()` lo leería como la
+// medianoche de Londres y en el rancho retrocedería uno. A una marca de tiempo nunca se le corta el día (`marcasDeTiempo.test.js`).
+export function diaDe(cuando) {
+  if (!cuando) return null;
+  const s = String(cuando);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : fechaLocal(d);
+}
+
 // Mes local en formato YYYY-MM.
 export const mesLocal = (d = new Date()) => fechaLocal(d).slice(0, 7);
 
@@ -424,6 +434,9 @@ export const periodoEnPalabras = (desde, hasta) => {
 // "agosto de 2026": un mes dicho, no como se guarda ("2026-08").
 export const mesEnPalabras = (m) => { const x = /^(\d{4})-(\d{2})/.exec(String(m || "")); return x && NOMBRE_DEL_MES[Number(x[2])] ? `${NOMBRE_DEL_MES[Number(x[2])]} de ${x[1]}` : ""; };
 export const fechaCorta = (f) => (/^\d{4}-\d{2}-\d{2}$/.test(String(f || "")) ? `${Number(f.slice(8))} ${NOMBRE_DEL_MES[Number(f.slice(5, 7))].slice(0, 3)} ${f.slice(0, 4)}` : "");
+// Lo mismo, de algo guardado con su hora: "24 dic 2026", y con la hora de aquí: "24 dic 2026, 7:59 p.m.".
+export const diaCorto = (cuando) => fechaCorta(diaDe(cuando));
+export const diaYHora = (cuando) => { const d = diaCorto(cuando); return !d || /^\d{4}-\d{2}-\d{2}$/.test(String(cuando)) ? d : `${d}, ${new Date(cuando).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}`; };
 export const periodoCorto = (desde, hasta) => {
   const a = fechaCorta(desde), b = fechaCorta(hasta || desde); if (!a || !b) return a || b;
   if (desde === (hasta || desde)) return `el ${a}`;

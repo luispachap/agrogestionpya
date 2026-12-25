@@ -362,12 +362,20 @@ se rompe y el estado no entra. La aritmética atrapa lo que el ojo no.
     chica, una compra del personal, una entrada al almacén: `posibleDuplicado`; no se mete). Si contestan que es otra, el gasto lo guarda
     (`distintoDe`) y lo de la caja de la raya sigue contando: sin eso, `gastosDeOtrasPantallas` da por el mismo uno igual a tres días o menos.
   - **Lo que ya se explicó y no espera nada no está «por atender»** (`laBandeja`, `sinPendiente`; 24 dic): los comprobantes de pago, las notas de
-    crédito, la que cambiaron por otra, lo de un titular a otro, los recibos de nómina y lo que no trae importe. Metidas las del año, la bandeja se
+    crédito que van con su factura, la que cambiaron por otra, lo de un titular a otro, los recibos de nómina y lo que no trae importe. Metidas las del año, la bandeja se
     quedaba con decenas de ésas para siempre. Se CALCULA y no se guarda: si llega la factura de un pago, vuelve a haber qué hacer y sale en Facturas.
   - **La que el proveedor cambió por otra** (relación «04» del CFDI: `sustituye`) no se ofrece: vale la nueva. Si la de antes ya estaba metida, al
     entrar la nueva aquélla se cancela con su deuda; si a esa deuda alguien le abonó a mano, la nueva espera y se dice. El XML no dice si a una
     la cancelaron después: lo contesta una persona («La factura se canceló»).
-  - No entran, y se dice cuántas y por cuánto: notas de crédito (se dice además en su proveedor; no bajan un gasto solas), otra moneda, lo que
+  - **LA NOTA DE CRÉDITO LE BAJA A SU FACTURA** (24 dic; `aplicaA` del CFDI, `bajarNotas`, `aplicarNotas`): un descuento, una devolución o la aplicación
+    de un anticipo. Sin bajarla, lo pagado con anticipo contaba dos veces (la factura del anticipo y la del total). El gasto queda en lo que de verdad
+    costó, dice cuánto era (`totalFactura`) y qué le bajó (`notas`), y su deuda baja igual (`corregirConEl`). A mano se suele anotar lo que de
+    verdad se pagó: la compra que ya estaba se busca por las dos cantidades, y a la que se anotó ya sin el descuento no se le baja otra vez. A la que está por meter le baja antes y se
+    ve en la lista y en el botón; a la que ya es gasto, con «Restar la nota». La que dice varias se reparte entre ellas por lo que vale cada una; la que
+    devuelve todo deja su factura en cero y no se mete. **No baja sola, y se dice por qué**: no dice de cuál es, esa factura no está aquí, es mayor, a
+    su gasto alguien ya le corrigió el importe, o la compra ya entró al almacén (el costo se corrige allá). La leída antes de esto se vuelve a leer.
+  - **Ligar una factura a su gasto le anota su IVA** (`ligarFactura`, 24 dic): si el rancho lo recupera, cuenta igual que una que entró por su XML.
+  - No entran, y se dice cuántas y por cuánto: las notas de crédito que no se pudieron restar (se dice además en su proveedor), otra moneda, lo que
     emitió el rancho, recibos de nómina y lo que un titular le factura a otro (es dinero que cambia de bolsa).
   - **Lo que se descartó no vuelve a salir** por subir otra vez el ZIP del año, ni en el mismo archivo ni en otro (`facturasDeLaBandeja`): se
     regresa a mano, en «Descartadas».

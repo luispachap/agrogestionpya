@@ -148,7 +148,7 @@ test("de_un_hallazgo_se_puede_preguntar_de_donde_salio_y_se_separa_lo_dicho_lo_i
   const maleza = hs.find(h => /maleza/.test(h.dicho[0].texto)), compra = hs.find(h => h.tipo === "gasto");
   assert.deepEqual([maleza.tema, maleza.estado, maleza.parcelaId, maleza.dicho[0].quien, maleza.dicho[0].enConversacion], ["observación de campo", "interpretado", "sf4", "Miguel de Prueba", "Campo"]);
   const r1 = deDondeSalio(maleza);
-  assert.match(r1.dicho[0].linea, /Miguel de Prueba, 2026-11-21 18:00 UTC, en Campo: «Vimos mucha maleza en San Felipe 4\.»/);
+  assert.match(r1.dicho[0].linea, /Miguel de Prueba, 21 nov 2026, 12:00 p\.m\., en Campo: «Vimos mucha maleza en San Felipe 4\.»/);
   assert.equal(r1.confirmado, "Nadie lo ha confirmado: es sólo una interpretación."); assert.equal(r1.registrado, "No quedó registrado en ningún módulo.");
   const r2 = deDondeSalio(compra);
   assert.deepEqual([compra.estado, r2.dicho.length, r2.dicho[1].quien, r2.dicho[1].aclara], ["registrado", 2, "Miguel de Prueba", "¿Cuánto costó?"]);

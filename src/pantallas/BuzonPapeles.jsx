@@ -4,7 +4,7 @@ import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { useState, useRef, useEffect } from "react";
 import { leerPdf } from "../pdf.js";
 import { Ic } from "../icons.jsx";
-import { fmt } from "../calculos";
+import { fmt, diaCorto } from "../calculos";
 import { leerPapel, aprenderDeLaConfirmacion, CAMPOS_ESPERADOS, EXPLICA_FUENTE } from "../lectorPapeles";
 import { tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables, emparejarConInventario, costoUnitarioDe, costosDelPapel, aNumero, costoPromedio, papelesParecidos, avisoDeParecidos, loQueFalta, sigueAplicado, sePuedeRevisarOtraVez, revisionNueva } from "../lectura.js";
 import { lecturaYaHecha, sha256Hex, partirDataUrl } from "../archivos.js";
@@ -185,7 +185,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
         const r0 = {
           tipo: previa.tipo, campos: previa.campos || previa.leido || {}, transcripcion: previa.transcripcion || "",
           renglones: previa.renglones || [], noSeLeyo: previa.noSeLeyo || [], fuente: previa.fuente,
-          pasos: [{ paso: "ya leído", dice: `Esta misma foto ya está en el buzón (del ${(previa.capturadoEn || previa.fecha || "").slice(0, 10)}). Se usó lo que ya se había leído: no se volvió a mandar a la IA.` }],
+          pasos: [{ paso: "ya leído", dice: `Esta misma foto ya está en el buzón (del ${diaCorto(previa.capturadoEn || previa.fecha)}). Se usó lo que ya se había leído: no se volvió a mandar a la IA.` }],
         };
         setLectura(r0); setTipoElegido(r0.tipo && r0.tipo !== "por identificar" ? r0.tipo : "ticket"); setBorrador(r0.campos);
         return;

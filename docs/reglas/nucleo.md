@@ -48,6 +48,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   nace con `reloj.desfase` (hora del servidor − hora del teléfono, medida con
   `hora_del_servidor()`). El orden usa la hora corregida, y nada puede pasar
   después de que el servidor lo recibió. Toda corrección sale en `relojes`.
+- **EL DÍA DE UNA MARCA DE TIEMPO ES EL DEL RANCHO** (24 dic; `diaDe`, `diaCorto`, `diaYHora`, en calculos.js). Lo guardado lleva hora de Londres: a
+  las 6 de la tarde allá ya es mañana. Cortándole el día a la marca, lo cancelado en la noche decía la fecha del día siguiente, buscar en Mensajes
+  «hasta el 24» dejaba fuera lo de esa noche, y a quien se dio de baja en la noche se le contaba un día más. `marcasDeTiempo.test.js` no deja que vuelva.
 - **`src/integridad.js`: LO DICHO MANDA SOBRE LO CALCULADO (Luis, 8 dic: «que si hay un error en la programación el
   registro siga intacto y cuando se resuelva siga todo bien»).** Toda captura guarda lo que la persona dijo (tarifa,
   personas, unidades, flete, horas, el costo de cada insumo de ese día, el precio por hora de la máquina usado:

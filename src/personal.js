@@ -14,7 +14,7 @@
 //  No todos los conceptos llevan el mismo trato, y ninguno se fuerza.
 //  El tiempo «por aclarar» nunca se reparte solo: sigue siendo una pregunta.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, repartirDinero, sueldoVigente, sumarDias } from "./calculos.js";
+import { sumarDinero, repartirDinero, sueldoVigente, sumarDias, diaDe } from "./calculos.js";
 import { leToca, porCalendario } from "./pagos.js";
 
 export const CONCEPTOS_PERSONAL = {
@@ -53,7 +53,7 @@ export function baseDePersonas({ partes = [], actividades = [] }) {
 //   sinCuenta    de quién NO se puede calcular su cuenta de prestaciones (le falta la fecha de ingreso, o su ficha dice que
 //                no genera). Sus vacaciones no se fueron generando como costo, así que cuentan el día que se pagan: si no,
 //                era dinero que se entregaba y no aparecía en ningún costo.
-export const ultimoDiaDe = (p) => p?.fechaBaja || (p?.activo === false ? p?.fuera?.desde || String(p?._actualizado || "").slice(0, 10) : "") || "";
+export const ultimoDiaDe = (p) => p?.fechaBaja || (p?.activo === false ? p?.fuera?.desde || diaDe(p?._actualizado) : "") || "";
 export function pagadoSinActividad({ personas = [], partes = [], actividades = [], ausencias = [], hoy, sinCuenta = new Set() }) {
   const items = [], sinSueldo = [];
   const porId = new Map(personas.map(p => [p.id, p]));

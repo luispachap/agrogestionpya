@@ -5,7 +5,7 @@
 //     lados igual, porque sale de una sola lista (`gastosAlCosto`, que lee normalizar.js para Resultados, el cierre, los ciclos y las máquinas).
 //   · Lo que venía retenido no va aquí: se le paga al SAT aparte y ese pago es su propio gasto.
 //   · Cuando el SAT lo regresa, ese dinero entra y no es ingreso: le baja a lo que falta por recuperar (`ingresosAlResultado`).
-import { sumarDinero, estaCancelado } from "./calculos.js";
+import { sumarDinero, estaCancelado, fmt } from "./calculos.js";
 import { ajusteVigente } from "./cuadrillas.js";
 
 const RFC = (x) => String(x || "").trim().toUpperCase();
@@ -27,3 +27,5 @@ export function ingresosAlResultado(ingresos = [], eventos = []) {
 export function ivaApartado(gastos = [], regresaron = []) {
   const l = gastos.filter(e => e?._iva > 0), monto = sumarDinero(l.map(e => e._iva)), regreso = sumarDinero(regresaron.map(g => Number(g.monto) || 0)); return { monto, n: l.length, regreso, falta: sumarDinero(monto, -regreso) };
 }
+// Lo que una nota de crédito le bajó a su factura (`notas` y `totalFactura` en el gasto; facturasDeUnJalon.js), dicho igual en todas las pantallas.
+export const dichoDeSusNotas = (notas = [], era = 0) => (notas.length ? `era de ${fmt(era)}; ${notas.length === 1 ? "su nota de crédito le bajó" : `sus ${notas.length} notas de crédito le bajaron`} ${fmt(sumarDinero(notas.map(q => q.monto)))}` : "");

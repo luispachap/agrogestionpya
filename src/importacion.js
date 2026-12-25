@@ -37,7 +37,7 @@
 //      ni cuentas; el RFC de una persona se guarda enmascarado.
 // ════════════════════════════════════════════════════════════════════════
 import { normalizar, aNumero, aFecha } from "./lectura.js";
-import { sumarDinero, sumarDias, fmt } from "./calculos.js";
+import { sumarDinero, sumarDias, fmt, diaCorto } from "./calculos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { catalogoDeClaves, normalizarClave, formaDe, partirClaves, relacionDeRenglon, clavesPorPreguntar, CLASE_REFERENCIA, canonica } from "./claves.js";
 import { leerCatalogos, leerRayaSemanal, periodoDelLibro } from "./excelRayas.js";
@@ -126,7 +126,10 @@ export function leerCfdi(xml) {
   if (r.moneda && r.moneda !== "MXN" && r.moneda !== "XXX") r.avisos.push(`Está en ${r.moneda}, no en pesos: el importe no se convierte solo.`);
   if (tipo === "pago") r.pagos = pagosDelComprobante(t); else Object.assign(r, impuestosDe(t));
   // La que se hizo para cambiar otra que salió mal trae escrito cuál (relación «04»): la otra ya no vale.
-  r.sustituye = bloques(t, "CfdiRelacionados").filter(b => b.de.tiporelacion === "04").flatMap(b => etiquetas(b.dentro, "CfdiRelacionado").map(x => (x.uuid || "").toUpperCase())).filter(Boolean);
+  const relacion = (cual) => [...new Set(bloques(t, "CfdiRelacionados").filter(b => cual(b.de.tiporelacion)).flatMap(b => etiquetas(b.dentro, "CfdiRelacionado").map(x => (x.uuid || "").toUpperCase())).filter(Boolean))];
+  r.sustituye = relacion(c => c === "04");
+  // Una nota de crédito (descuento, devolución, aplicación de un anticipo) dice a cuál factura le baja: el SAT pide ponerlo.
+  if (tipo === "egreso") r.aplicaA = relacion(c => c !== "04");
   const nom = etiquetas(t, "Nomina")[0];
   if (nom || tipo === "nomina") {
     r.tipo = "nomina";
@@ -145,7 +148,7 @@ export function resumenCfdi(c, clase = null) {
   return { uuid: String(c.uuid).toUpperCase(), tipo: c.tipo || "otro", clase: clase || null, fecha: c.fecha || null, serie: c.serie || "", folio: c.folio || "", total: c.total ?? null, subtotal: c.subtotal ?? null,
     moneda: c.moneda || "MXN", metodoPago: c.metodoPago || "", formaPago: c.formaPago || "",
     emisor: { rfc: rfc(c.emisor), nombre: nom(c.emisor) }, receptor: { rfc: rfc(c.receptor), nombre: c.tipo === "nomina" ? "" : nom(c.receptor) },
-    concepto: (c.conceptos || []).map(x => x.concepto).filter(Boolean).slice(0, 3).join(" · ").slice(0, 120), ...(c.tipo === "pago" ? { pagos: c.pagos || [] } : c.tipo === "nomina" ? {} : { iva: c.iva || 0, ...(c.ieps ? { ieps: c.ieps } : {}), ...(c.retenido ? { retenido: c.retenido } : {}), ...(c.sustituye?.length ? { sustituye: c.sustituye } : {}) }) };
+    concepto: (c.conceptos || []).map(x => x.concepto).filter(Boolean).slice(0, 3).join(" · ").slice(0, 120), ...(c.tipo === "pago" ? { pagos: c.pagos || [] } : c.tipo === "nomina" ? {} : { iva: c.iva || 0, ...(c.ieps ? { ieps: c.ieps } : {}), ...(c.retenido ? { retenido: c.retenido } : {}), ...(c.sustituye?.length ? { sustituye: c.sustituye } : {}), ...(c.tipo === "egreso" ? { aplicaA: c.aplicaA || [] } : {}) }) };
 }
 // EL GASTO QUE LE TOCA A UNA FACTURA RECIBIDA. Lo arman igual la bandeja (una por una) y «Facturas» (de un jalón, con el resumen que se
 // guardó al leerla: el detalle de renglones sólo está en el aparato donde se subió). EL IMPORTE ES EL TOTAL DE LA FACTURA, lo que se le paga
@@ -410,7 +413,7 @@ export function proponer(doc, contexto = {}) {
   const base = { clase: "desconocido", periodo: null, propuestas: [], descartadas: [], excepciones: [], hojas: [] };
   // 1. El mismo archivo, otra vez.
   const gemelo = documentos.find(d => d.id !== doc.id && d.huella && d.huella === doc.huella && d.estado !== "error");
-  if (gemelo) return { ...base, estado: "duplicado", duplicadoDe: gemelo.id, resumen: `Es el mismo archivo que «${gemelo.nombre}», que ya se había recibido${gemelo.recibido ? ` el ${String(gemelo.recibido).slice(0, 10)}` : ""}.` };
+  if (gemelo) return { ...base, estado: "duplicado", duplicadoDe: gemelo.id, resumen: `Es el mismo archivo que «${gemelo.nombre}», que ya se había recibido${gemelo.recibido ? ` el ${diaCorto(gemelo.recibido)}` : ""}.` };
   if (doc.formato === "imagen" || doc.escaneado) return { ...base, estado: "necesita_lectura", resumen: doc.escaneado ? "Es un PDF escaneado (una foto dentro de un PDF): no trae texto que se pueda leer aquí." : "Es una imagen: los lectores gratuitos no la leen. El original queda guardado; se puede leer con IA (si tú lo pides) o capturar a mano en Papeles." };
   if (doc.formato === "word_viejo") return { ...base, estado: "por_revisar", excepciones: ["Es un Word del formato antiguo (.doc), que no se puede abrir aquí. Guárdalo como .docx o como PDF y vuelve a subirlo."], resumen: "Word del formato antiguo: no se pudo abrir." };
 

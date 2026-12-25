@@ -8,7 +8,7 @@ import { entenderPregunta, contestar as contestarPregunta, periodosDeLluvia, dec
 import { traerHistorico } from "../climaHistorico.js";
 import { dondePedirClima } from "../climaInicio.js";
 import { FUNCIONES } from "../menu.js";
-import { unico } from "../calculos.js";
+import { unico, diaCorto } from "../calculos.js";
 import { PANTALLAS_DE } from "../menu.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -978,7 +978,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
             <div key={h.id} className="card msj-hallazgo" style={{ padding: 12 }}>
               <div className="flex-b"><div className="text-sm font-bold">{h.tema}</div><span className={`badge${h.estado === "registrado" ? " badge-green" : h.estado === "interpretado" ? " badge-gold" : ""}`}>{h.estado}</span></div>
               <div className="text-sm" style={{ margin: "4px 0" }}>{h.interpretado.que}</div>
-              <div className="text-xs text-muted">{h.dicho[0].quien || "Alguien"}{h.cuando ? ` · ${String(h.cuando).slice(0, 10)}` : ""}{h.parcelaId ? ` · ${(data.parcelas || []).find(p => p.id === h.parcelaId)?.nombre || ""}` : ""}</div>
+              <div className="text-xs text-muted">{h.dicho[0].quien || "Alguien"}{h.cuando ? ` · ${diaCorto(h.cuando)}` : ""}{h.parcelaId ? ` · ${(data.parcelas || []).find(p => p.id === h.parcelaId)?.nombre || ""}` : ""}</div>
               <button className="btn btn-outline btn-sm mt-2" onClick={() => setRastro(rastro === h.id ? null : h.id)}>{rastro === h.id ? "Cerrar" : "¿De dónde salió?"}</button>
               {r && (
                 <div className="msj-rastro" style={{ marginTop: 8 }}>
@@ -1021,7 +1021,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
             <div className="card-title">Consultas que se han hecho</div>
             {consultas.length === 0 && <div className="text-xs text-muted">Nadie ha abierto una conversación ajena.</div>}
             {consultas.map((c, k) => { const cv = todasLasConversaciones(data.eventos || []).find(x => x.id === c.conversacion); const quien = cuentas.find(x => x.id === c.usuario); return (
-              <div key={k} className="text-xs" style={{ padding: "5px 0", borderBottom: "1px solid var(--border)" }}>{quien?.nombre || "Una cuenta"} abrió «{cv ? (cv.clase === "directa" ? cv.miembros.map(nombreDeMiembro).join(" y ") : cv.nombre) : c.conversacion}» el {String(c.desde).slice(0, 10)}. Motivo: {c.motivo}</div>
+              <div key={k} className="text-xs" style={{ padding: "5px 0", borderBottom: "1px solid var(--border)" }}>{quien?.nombre || "Una cuenta"} abrió «{cv ? (cv.clase === "directa" ? cv.miembros.map(nombreDeMiembro).join(" y ") : cv.nombre) : c.conversacion}» el {diaCorto(c.desde)}. Motivo: {c.motivo}</div>
             ); })}
           </div>
         </div>

@@ -81,7 +81,7 @@
 //  Sus pruebas están en src/chat.test.js.
 // ============================================================
 
-import { fechaLocal, sumarDinero, fmt } from "./calculos.js";
+import { fechaLocal, sumarDinero, fmt, diaDe } from "./calculos.js";
 import { entenderLoDicho } from "./voz.js";
 import { leerFertiriego, validarFertiriego, indicacionDesdeHoja } from "./fertiriego.js";
 
@@ -103,13 +103,7 @@ function num(v) {
 //
 // Y un "2026-09-08" pelón YA es un día local: pasarlo por `new Date()` lo
 // leería como medianoche UTC y en el rancho retrocedería al día anterior.
-export function diaDe(cuando) {
-  if (!cuando) return null;
-  const s = String(cuando);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const d = new Date(s);
-  return isNaN(d.getTime()) ? null : fechaLocal(d);
-}
+export { diaDe };
 
 // Horas entre dos marcas de tiempo. Una duración sí se puede sacar en UTC:
 // no depende de en qué día caiga. Devuelve null cuando falta alguna — que no

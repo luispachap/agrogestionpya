@@ -15,6 +15,8 @@
 //  Lo viejo no se toca: se queda en el teléfono, y se puede descargar.
 // ════════════════════════════════════════════════════════════════════════
 
+import { diaCorto } from "./calculos.js";
+
 // Las llaves de ANTES. Sólo se nombran aquí para poder decir "éstas no se
 // tocan" y para ofrecer descargarlas. Ninguna otra parte de la app las usa.
 export const LLAVES_ANTERIORES = ["agro_v7", "agro_pending_v7", "agro_fallidas_v1", "agro_session_v1", "agro_reset_token"];
@@ -140,5 +142,5 @@ export function revisarRespaldo(obj, espacio) {
     return { entra: false, dice: `Este respaldo es de otro espacio ("${r.espacio}") y aquí se trabaja en "${espacio}". No se mezclan: así los datos de prueba no llegan a la operación.` };
   }
   const { _respaldo, ...datos } = obj;
-  return { entra: true, datos, dice: `Respaldo de este espacio, del ${String(r.cuando || "").slice(0, 10)}.` };
+  return { entra: true, datos, dice: `Respaldo de este espacio, del ${diaCorto(r.cuando)}.` };
 }

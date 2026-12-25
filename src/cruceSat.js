@@ -146,7 +146,7 @@ export function ligarFactura(factura, registro, { quien = null, fecha = "", crit
   if (registro.uuid && String(registro.uuid).toUpperCase() !== factura.uuid) return { ok: false, dice: "Ese registro ya tiene otra factura." };
   const importe = factura.direccion === "emitida" ? (registro.montoBruto ?? registro.monto) : registro.monto;
   if (centavos(importe) !== centavos(factura.total)) return { ok: false, dice: "El importe ya no cuadra con la factura: revísalo antes de ligar." };
-  const contraparte = factura.direccion === "emitida" ? { rfcReceptor: factura.receptor.rfc } : { rfcEmisor: factura.emisor.rfc, aNombreDe: factura.receptor.rfc, tieneComprobanteFiscal: true };
+  const contraparte = factura.direccion === "emitida" ? { rfcReceptor: factura.receptor.rfc } : { rfcEmisor: factura.emisor.rfc, aNombreDe: factura.receptor.rfc, tieneComprobanteFiscal: true, ...Object.fromEntries(["iva", "ieps", "retenido"].filter(k => factura[k] > 0).map(k => [k, factura[k]])) };   // con su IVA: cuenta igual que una que entró por su XML
   return { ok: true, cambio: { uuid: factura.uuid, ...contraparte, ...(registro.sinFactura ? { sinFactura: null } : {}),
     ligadoAlSat: { por: quien?.nombre || "", rol: quien?.rol || "", fecha, criterio: criterio || "lo dijo una persona" } } };
 }
