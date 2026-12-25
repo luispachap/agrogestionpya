@@ -70,7 +70,7 @@ def libro(ruta):
 EXTRA = {"ranchos": [{"id": "r0", "nombre": "Rancho"}, {"id": "r4", "nombre": "Rancho 4", "clave": "RA4"}, {"id": "rc", "nombre": "Carretera"}, {"id": "rc2", "nombre": "Carretera 2", "clave": "CA2"}, {"id": "rd", "nombre": "Don José"}, {"id": "rd3", "nombre": "Don José 3", "clave": "DJ3"}],
          "parcelas": [{"id": "p4", "nombre": "Rancho 4", "ranchoId": "r0", "hectareas": 10}, {"id": "p9", "nombre": "Otra", "ranchoId": "r0", "hectareas": 5},
                       {"id": "pc1", "nombre": "Carretera 1", "ranchoId": "rc", "hectareas": 4}, {"id": "pc2", "nombre": "Carretera 2", "ranchoId": "rc", "hectareas": 4}, {"id": "pd3", "nombre": "Don José 3", "ranchoId": "rd", "hectareas": 6}],
-         "cultivos": [{"id": "c-ajo", "nombre": "Ajo", "duracionDias": 200}]}
+         "cultivos": [{"id": "c-ajo", "nombre": "Ajo", "duracionDias": 200}, {"id": "c-chile", "nombre": "Chile", "duracionDias": 150}]}
 d = pathlib.Path(tempfile.mkdtemp()); libro(d / "rayas 2026 inventadas.xlsx")
 with sync_playwright() as p:
     br = p.chromium.launch()
@@ -134,11 +134,11 @@ with sync_playwright() as p:
     S = datos(pg, "d.siembras.map(s => [s.parcelaId, s.cultivoNombre, s.fechaSiembra, s.fechaCosechaReal])")
     caso("Meter todo dejó el ciclo de Ajo en Rancho 4 en el Calendario con las fechas de la raya", ["p4", "Ajo", "2026-01-05", "2026-01-17"] in S, S)
     caso("y ya no lo vuelve a ofrecer", "Ya hay un ciclo de Ajo en esas fechas" in t, plano(t)[-900:])
-    # Lo que la raya trae y el Calendario no tiene, se ofrece en el Calendario mismo (24 dic): el ajo de NA1, que se supo después de Meter todo.
+    # Lo que la raya trae y el Calendario no tiene, se ofrece en el Calendario mismo (24 dic): el chile de NA1, que se supo dónde fue después de Meter todo.
     ir(pg, "calendario"); t = plano(pg.get_by_label("Cultivos que trae la raya y aquí no están").inner_text()); antes_s = datos(pg, "d.siembras.length")
-    caso("el Calendario dice qué trae la raya que ahí no está, con su parcela y sus fechas dichas", "La raya trae 1 cultivo que aquí no está" in t and "Naranjo 1" in t and "Ajo" in t and "2026-01" not in t, t)
-    pg.get_by_label("Poner Ajo en Naranjo 1").click(); pg.wait_for_timeout(600); S = datos(pg, "d.siembras.map(s => [s.parcelaId, s.cultivoNombre])")
-    caso("al ponerlo queda en el Calendario una sola vez y ya no se ofrece", S.count([nueva["id"], "Ajo"]) == 1 and len(S) == antes_s + 1 and pg.get_by_label("Cultivos que trae la raya y aquí no están").count() == 0, S)
+    caso("el Calendario dice qué trae la raya que ahí no está, con su parcela y sus fechas dichas", "La raya trae 1 cultivo que aquí no está" in t and "Naranjo 1" in t and "Chile" in t and "2026-01" not in t, t)
+    pg.get_by_label("Poner Chile en Naranjo 1").click(); pg.wait_for_timeout(600); S = datos(pg, "d.siembras.map(s => [s.parcelaId, s.cultivoNombre])")
+    caso("al ponerlo queda en el Calendario una sola vez y ya no se ofrece", S.count([nueva["id"], "Chile"]) == 1 and len(S) == antes_s + 1 and pg.get_by_label("Cultivos que trae la raya y aquí no están").count() == 0, S)
     ir(pg, "importar"); tab(pg, "De la raya al costo")
     # Las personas: una que ya no trabaja se da de alta como baja; el costo no cambia.
     pg.get_by_role("button", name="¿Quién es cada persona de la raya?").click(); pg.wait_for_timeout(300)
