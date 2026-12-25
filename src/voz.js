@@ -303,6 +303,7 @@ export function loQueSiEs(clase, { frase, numeros = [], personas = [], parcelas 
     const quien = /\bfaltan?\s+(?:don |dona |el |la )?([a-z]+)/.exec(t)?.[1];
     if (quien && personas.some(p => normalizar(p.nombre).toLowerCase().split(/\s+/).includes(quien))) return es("nota", "Suena a quién no vino, no a algo que comprar.");
     if (POR_HACER.test(t)) return es("nota", "Es algo por hacer, no algo que comprar.");
+    if (/\bactividad\b/.test(t)) return es("nota", "Falta en la lista de actividades, no es algo que comprar.");
   }
   if (clase.tipo === "nota" && !clase.empate && !POR_HACER.test(t) && !viene) {
     const dinero = numeros.filter(n => n.unidad === "pesos" || (!n.unidad && !ARTICULOS_.includes(String(n.dicho).trim()))), horas = horasDichas(t, numeros);
@@ -474,7 +475,7 @@ export function entenderLoDicho({ texto, personas, parcelas, insumos, hoy, activ
       base.paraQuien = clase.tipo === "necesidad" ? "quien compra" : "el encargado";
     }
     // «Le presté 500 a Fulano»: el único número es cuánto se prestó. (Que es un préstamo lo decide `preparar`.)
-    if (base.monto == null && ["nota", "actividad", "gasto"].includes(clase.tipo) && /(?<!\p{L})(prest[eéoó]|prestamos|pr[eé]stamo|prestad[oa]s?|adelant[eéoó]|adelantamos)(?!\p{L})/iu.test(frase)) { const son = numeros.filter(x => x.valor > 0 && (!x.unidad || /^pesos?$/.test(x.unidad)) && !/^una?o?$/.test(String(x.dicho).trim())); if (son.length === 1) base.monto = son[0].valor; }
+    if (base.monto == null && ["nota", "actividad", "gasto"].includes(clase.tipo) && /(?<!\p{L})(prest[eéoó]|prestamos|prestaron|pr[eé]stamo|prestad[oa]s?|adelant[eéoó]|adelantamos)(?!\p{L})/iu.test(frase)) { const son = numeros.filter(x => x.valor > 0 && (!x.unidad || /^pesos?$/.test(x.unidad)) && !/^una?o?$/.test(String(x.dicho).trim())); if (son.length === 1) base.monto = son[0].valor; }
     // «Trabajó 3 días», «esta semana»: cada día es un registro. No se guarda todo en uno.
     const variosDias = clase.tipo === "actividad" && /\b(esta|toda la) semana\b|\b(\d+|dos|tres|cuatro|cinco|seis|varios|todos los) dias\b/.test(normalizar(sinFecha).toLowerCase());
     if ((cuando.cual || variosDias) && ["gasto", "actividad", "cosecha", "avance"].includes(clase.tipo)) base.falta.push("qué día fue");

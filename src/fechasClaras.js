@@ -78,12 +78,15 @@ export const preguntaCuando = (n) => /\b(cuando|hace cuanto|cuanto (tiempo|hace)
 
 // EL DÍA DE LO QUE SE REGISTRA HABLANDO (25 dic): «ayer compramos…», «el lunes regaron…», «hace 3 días». { fecha } si se dijo UN día que ya pasó; { cual: true } si fueron varios o
 // un tramo («la semana pasada»: se pregunta qué día); {} si no se dijo, y entonces es del día del mensaje; { viene: true } si está por hacer: no lleva día de antes.
-const VIENE = /(?<!\b(?:en|de|por) la )\bmanana\b|\b(proxim[oa]|que viene|ha[y] que|tenemos que|tengo que|vamos a|voy a|van? a|falta por)\b/, UN_TRAMO = new RegExp(`\\b(?:del )?\\d{1,2}(?: de ${MES}${DE_ANIO})? al \\d{1,2} de ${MES}|\\b(?:la|el|esta|este) (?:semana|quincena|mes|ano) (?:pasad[oa]|antepasad[oa]|anterior)\\b|\\b(?:del |el |de )?(?:${DIAS.join("|")}) (?:al?|y(?: el)?) (?:${DIAS.join("|")})\\b`);
+const VIENE = /(?<!\b(?:en|de|por) la )\bmanana\b|\b(proxim[oa]|que viene|ha[y] que|tenemos que|tengo que|vamos a|voy a|van? a|falta por|[a-z]{3,}(?:ar|er|ir)(?:le|les|lo|la|los|las))\b/, UN_TRAMO = new RegExp(`\\b(?:del )?\\d{1,2}(?: de ${MES}${DE_ANIO})? al \\d{1,2} de ${MES}|\\b(?:la|el|esta|este) (?:semana|quincena|mes|ano) (?:pasad[oa]|antepasad[oa]|anterior)\\b|\\b(?:del |el |de )?(?:${DIAS.join("|")}) (?:al?|y(?: el)?) (?:${DIAS.join("|")})\\b`);
 // «El jueves 16» cuando el 16 fue miércoles: no se escoge cuál de los dos quiso decir.
 const NO_CUADRA = new RegExp(`\\b(?:${DIAS.join("|")}) \\d{1,2}\\b(?!\\s*${QUE_SE_CUENTA}\\b| de ${MES})`);
 const UN_DIA = new RegExp(`\\b(?:(hoy|ayer|anoche|antier|anteayer)|el (?:pasado )?(${DIAS.join("|")})|(?:el )?(\\d{1,2}) de ${MES}(?: del? (20\\d\\d))?)\\b`, "g");
+// PARA CUÁNDO no es de cuándo: «presté 1500 a Fulano, a pagar el sábado» es de hoy, y «compramos urea para el lunes», también.
+const PLAZO = R(`\\b(?:a pagar(?:lo|la|los|las|me|nos)?|por pagar|(?:me |nos |se )?(?:lo |la |los |las |les? )?(?:pagan?|pagar[aá]n?|descuentan?|descontar[aá]n?|abonan?|devuelven?)|(?:descontar|cobrar|pagar)(?:le|les|se)?(?:lo|la|los|las)?|para|vencen?|a m[aá]s tardar|antes)\\s+(?:(?:el |la |este |del? )?(?:pr[oó]xim[oa] )?${DIA}(?: que viene)?|(?:el |del )(?:d[ií]a )?\\d{1,2}(?: de ${MES}${DE_ANIO})?|la (?:pr[oó]xima )?(?:semana|quincena)(?: que viene)?|el (?:mes que viene|fin de semana))(?![a-z\\d])`);
+const sinPlazo = (t) => String(t ?? "").replace(PLAZO, " ");
 export function diaDeLoDicho(frase, hoy = fechaLocal(), parcelas = []) {
-  const n = normalP(conFechasClaras(frase, hoy, parcelas)); if (VIENE.test(n)) return { viene: true };
+  const n = normalP(conFechasClaras(sinPlazo(frase), hoy, parcelas)); if (VIENE.test(n)) return { viene: true };
   if (UN_TRAMO.test(n) || NO_CUADRA.test(n)) return { cual: true };
   const anio = Number(hoy.slice(0, 4)), dias = new Set();
   for (const [, suelto, semana, num, mes, a] of n.matchAll(UN_DIA)) {
@@ -98,6 +101,6 @@ export function soloDiceElDia(texto, hoy = fechaLocal()) {
   const claro = normalP(conFechasClaras(conEl.replace(/^el (lunes|martes|miercoles|jueves|viernes|sabado|domingo) (\d{1,2})\b/, "el $2"), hoy)); return esPuraFecha(claro) || /^anoche$/.test(claro) ? diaDeLoDicho(claro, hoy).fecha || null : null;
 }
 // La frase sin su fecha, para leer los números: el 23 de «el 23 compramos 1200» no es el importe. Si no trae fecha, igual que venía.
-export function sinElDia(frase, hoy = fechaLocal(), parcelas = []) {
-  const t = conFechasClaras(frase, hoy, parcelas), q = t.replace(R(`\\b(?:el |del )?\\d{1,2}(?: de ${MES}${DE_ANIO})? al \\d{1,2} de ${MES}${DE_ANIO}|\\b(?:el |del )?\\d{1,2} de ${MES}${DE_ANIO}|\\b(?:el )?${DIA} \\d{1,2}\\b(?!\\s*${QUE_SE_CUENTA}\\b)`), " ").replace(/\s{2,}/g, " ").trim(); return q === t ? frase : q;
+export function sinElDia(dicha, hoy = fechaLocal(), parcelas = []) {
+  const frase = sinPlazo(dicha), t = conFechasClaras(frase, hoy, parcelas), q = t.replace(R(`\\b(?:el |del )?\\d{1,2}(?: de ${MES}${DE_ANIO})? al \\d{1,2} de ${MES}${DE_ANIO}|\\b(?:el |del )?\\d{1,2} de ${MES}${DE_ANIO}|\\b(?:el )?${DIA} \\d{1,2}\\b(?!\\s*${QUE_SE_CUENTA}\\b)`), " ").replace(/\s{2,}/g, " ").trim(); return q === t ? frase : q;
 }

@@ -4302,6 +4302,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Es el 17. Si el día y el número no cuadran, se pregunta."
+  },
+  {
+   "n": 385,
+   "modulo": "Mensajes",
+   "que": "«Presté 1500 a Fulano, a pagar el sábado» se quedaba como nota (visto en el uso real), y «se puede agregar la actividad de…», también",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Es una solicitud de préstamo de hoy, con su importe y su persona, y un botón para autorizarla. Para cuándo se paga no es de cuándo fue. Lo que falta en la lista de actividades se manda a Organización."
   }
  ],
  "no_se_pudo": [

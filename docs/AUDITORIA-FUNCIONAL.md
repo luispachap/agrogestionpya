@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (384: 384 corregidos, 33 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (385: 385 corregidos, 34 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -493,6 +493,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 382 | Mensajes | «Le presté 500 a Fulano» volvía a preguntar cuánto, y lo que trabajó una sola persona no se entendía como trabajo | P3 | Corregido **sin publicar**: También se entiende lo escrito a la carrera: «gasolina 500», «préstamo Fulano 500». |
 | 383 | Mensajes | «Cosechamos 40 arpillas» preguntaba cuánto se cosechó | P3 | Corregido **sin publicar**: Las arpillas, rejas, rollos, metros y galones ya se leen con su cantidad. |
 | 384 | Mensajes | «El jueves 17» se leía como el jueves más cercano, al preguntar y al contar | P3 | Corregido **sin publicar**: Es el 17. Si el día y el número no cuadran, se pregunta. |
+| 385 | Mensajes | «Presté 1500 a Fulano, a pagar el sábado» se quedaba como nota (visto en el uso real), y «se puede agregar la actividad de…», también | P2 | Corregido **sin publicar**: Es una solicitud de préstamo de hoy, con su importe y su persona, y un botón para autorizarla. Para cuándo se paga no es de cuándo fue. Lo que falta en la lista de actividades se manda a Organización. |
 
 ## Lo que no se pudo ejecutar y por qué
 

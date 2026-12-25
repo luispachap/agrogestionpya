@@ -23,7 +23,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   20 mil pesos» se proponía como un GASTO; por «cajas de», una venta era cosecha, y por «falta», «hace falta regar» era una compra. Lo decide el resto de la frase:
   - **De qué es** (`loQueSiEs`, voz.js): se corrige con lo que se contó, la parcela y la gente nombrada. Lo escrito a la carrera también («gasolina 500», «Fulano Rancho 4 8 horas»).
   - **Su día** (`diaDeLoDicho`, fechasClaras.js): «ayer», «el lunes», «el jueves 17», «hace 3 días» son la `fecha` del registro, y la tarjeta la dice cuando no es la de hoy; las frases que siguen son del mismo
-    día. Un tramo («la semana pasada») o un día que no cuadra («el jueves 16» si el 16 fue miércoles) se pregunta. «Fue ayer» corrige la última propuesta. Lo que está por hacer no lleva día de antes.
+    día. Un tramo («la semana pasada») o un día que no cuadra («el jueves 16» si el 16 fue miércoles) se pregunta. «Fue ayer» corrige la última propuesta. Lo que está por hacer no lleva día de antes, y PARA cuándo no es DE cuándo («presté 1500 a Fulano, a pagar el sábado» es de hoy).
   - **Sus números** (`numerosDichos`, `hechosDeCompra`): se leen SIN la fecha y SIN el nombre de la parcela («en Rancho 4 ocho horas» no son 12). Un plural pegado al número es cuántos y no dinero («2 llantas a 3000»
     son $6,000, no $2); lo que trae cada uno («tambos de 200 litros») no es cuántos. Dos importes, o «2 llantas de 3000», se preguntan: no se escoge uno.
   - **Un trabajo** lleva quién, UNA parcela y sus horas («de 7 a 10 y de 11 a 3», `horasDichas`): sin horas no cuenta ni para el costo ni para el pago, así que se preguntan. Queda con el nombre de su actividad

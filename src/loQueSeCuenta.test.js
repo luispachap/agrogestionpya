@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { entenderLoDicho } from "./voz.js";
 import { preparar, aclarar, ejecutar, decirPropuesta, POR_CONECTAR } from "./operaciones.js";
 import { FUNCIONES, PANTALLAS_DE } from "./menu.js";
-import { propuestasDeLaPlatica } from "./mensajeria.js";
+import { propuestasDeLaPlatica, respuestaDelAsistente } from "./mensajeria.js";
 
 const personas = [{ id: "t1", nombre: "Beltrano", activo: true }, { id: "t2", nombre: "Zutano", activo: true }], parcelas = [{ id: "p4", nombre: "Rancho 4" }, { id: "p53", nombre: "El 53" }];
 const p = (texto) => preparar({ mensaje: { id: "m1", de: { id: "u", nombre: "Uno", rol: "admin" }, cuando: "2026-12-26T18:00:00.000Z" }, entendido: entenderLoDicho({ texto, personas, parcelas, insumos: [], hoy: "2026-12-26" }) }).propuestas[0];
@@ -112,4 +112,17 @@ test("comprar_herbicida_es_un_gasto_y_no_una_aplicacion", () => { assert.deepEqu
 test("entre_personas_la_platica_sigue_siendo_platica", () => {
   const queda = (f) => propuestasDeLaPlatica(entenderLoDicho({ texto: f, personas, parcelas, insumos: [], hoy: "2026-12-26" }).propuestas).length;
   for (const f of ["Ya terminamos", "Ya vino el de la luz", "Ahorita paso", "Dame permiso", "Ya salió el sol", "Pasé por tu casa", "Me puse la chamarra"]) assert.equal(queda(f), 0, f); for (const f of ["Beltrano faltó ayer", "Le di 200 a Beltrano", "Beltrano quiere 500 prestados", "Vendimos 300 kilos de chile"]) assert.equal(queda(f), 1, f);
+});
+// Dos mensajes de verdad del 23 de diciembre que se quedaron como nota: un préstamo dicho sin «le», con el día en que lo pagan, y una actividad que faltaba en la lista.
+test("preste_1500_a_fulano_a_pagar_el_sabado_es_un_prestamo_de_hoy", () => {
+  for (const f of ["Preste 1500 a Beltrano, a pagar el sábado", "Presté 1500 a Beltrano, me los paga el sábado", "Se prestaron 1500 a Beltrano", "Prestamos 1500 a Beltrano para el lunes", "Beltrano pidió 1500 prestados, los paga el 28", "Beltrano pidió prestado 1500, se le descuentan el sábado", "Le presté 1500 a Beltrano, a pagar el 28 de diciembre"]) { const x = p(f); assert.deepEqual([x.tipo, x.datos.monto, x.datos.personas.map(q => q.nombre).join(), x.datos.fecha, x.falta], ["prestamo", 1500, "Beltrano", "2026-12-26", []], f); }
+  assert.equal(p("Ayer presté 1500 a Beltrano, a pagar el sábado").datos.fecha, "2026-12-25"); assert.match(respuestaDelAsistente({ plan: preparar({ mensaje: { id: "m1", de: { id: "u", nombre: "Uno", rol: "admin" }, cuando: "2026-12-26T18:00:00.000Z" }, entendido: entenderLoDicho({ texto: "Preste 1500 a Beltrano, a pagar el sábado", personas, parcelas, insumos: [], hoy: "2026-12-26" }) }) }), /todavía no es deuda/);
+  assert.equal(p("Preste 1500 a Beltrano").pantalla, "personal", "con su botón, para autorizarlo y registrar la entrega"); assert.match(p("Preste 1500 a Beltrano").aviso, /«Préstamos y actividades»/);
+  // Comprado para otro día sigue siendo de hoy, y «para el 53» es la parcela.
+  assert.equal(p("Compramos 3 bultos de urea en 1500 pesos para el lunes").datos.fecha, "2026-12-26"); assert.equal(p("Compramos 3 bultos de urea en 1500 pesos para el 53").datos.parcelaNombre, "El 53");
+});
+test("lo_que_una_persona_debe_o_paga_y_lo_que_falta_en_la_lista_dice_a_donde_va", () => {
+  va("nomina", ["Beltrano pagó sus 1500", "Beltrano pagó su préstamo", "Descuéntale 1500 a Beltrano", "Hay que cobrarle 500 a Zutano", "Cobrarle 1500 a Beltrano el sábado", "Beltrano pagó los 1500", "Beltrano pagó 1500 pesos", "Ya pagó Beltrano"], /«Abonar a préstamo»/); va("personal", ["Beltrano me debe 500", "Beltrano nos debe 500 pesos", "Beltrano debe 1500"], /«le presté 500 a Fulano»/);
+  assert.equal(p("Descontarle a Beltrano 1500 el sábado").datos.fecha, "2026-12-26", "lo que se va a hacer el sábado no es del sábado pasado"); assert.equal(p("Beltrano debe regar Rancho 4").pantalla, null); assert.notEqual(p("Beltrano pagó 500 de gasolina").pantalla, "nomina");
+  va("organizacion", ["Se puede agregar la actividad de encostalar", "Falta la actividad de encostalar", "Agrega la actividad Encostalar"], /actividad/);
 });
