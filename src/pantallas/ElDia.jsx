@@ -1,5 +1,6 @@
 // La pantalla «ElDia» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { porQue } from "../porQue.js";
 import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { unico, enPlural, juntar } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -534,7 +535,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
         upd("ranchos", { ...r, lat: pos.coords.latitude, lng: pos.coords.longitude, coordenadasDe: "teléfono", coordenadasEl: today() });
         avisar(`Listo: ${r.nombre} quedó en ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}. Ya se puede pedir el clima.`);
       },
-      (err) => avisar(`No se pudo tomar la ubicación (${err.message}).`)
+      (err) => avisar(`No se pudo tomar la ubicación (${porQue(err)}).`)
     );
   };
 

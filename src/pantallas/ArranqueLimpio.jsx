@@ -1,5 +1,6 @@
 // La pantalla «ArranqueLimpio» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { porQue } from "../porQue.js";
 import { useState, useEffect, useCallback } from "react";
 import { OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "../eventos.js";
 import { preguntar, pedirTexto } from "../avisar.js";
@@ -109,7 +110,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
     if (!supabaseListo) { setOpFalla("Este teléfono no está conectado a la nube."); return; }
     try {
       const { data: o, error } = await supabase.from("operacion").select("espacio, inicio_operaciones, declarado_el, nota").maybeSingle();
-      if (error) { setOpFalla(`No se pudo leer el estado de la operación (${error.message}).`); return; }
+      if (error) { setOpFalla(`No se pudo leer el estado de la operación (${porQue(error)}).`); return; }
       // Lo declarado aquí mismo no se pisa con una lectura anterior a declararlo.
       setOp(prev => ({ ...(o || {}), inicio_operaciones: (o && o.inicio_operaciones) || (prev && prev.inicio_operaciones) || null })); setOpFalla("");
       if (esSuper) {
@@ -120,7 +121,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
         setInvitaciones(i.data || []); setPerfiles(p.data || []);
         const po = await permisosDeTodos(); if (po.ok) setPermisosOp(po.permisos);
       }
-    } catch (e) { setOpFalla(`No se pudo leer el estado de la operación (${e?.message || "sin señal"}).`); }
+    } catch (e) { setOpFalla(`No se pudo leer el estado de la operación (${porQue(e, "sin señal")}).`); }
   }, [esSuper]);
   useEffect(() => { refrescar(); }, [refrescar]);
 
@@ -131,7 +132,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo) || !inv.nombre.trim()) { setMsg({ tipo: "err", txt: "Falta el nombre o el correo no es válido." }); return; }
     if (inv.rol === "superadmin" && !(await preguntar(`Vas a invitar a ${inv.nombre} como SUPERADMINISTRADOR: podrá todo lo que puedes tú. ¿Seguro?`))) return;
     const { error } = await supabase.from("invitaciones").insert({ correo, nombre: inv.nombre.trim(), rol: inv.rol, invitado_por: session.id });
-    if (error) { setMsg({ tipo: "err", txt: /duplicate/i.test(error.message) ? "Ese correo ya tiene una invitación." : `No se pudo invitar: ${error.message}` }); return; }
+    if (error) { setMsg({ tipo: "err", txt: /duplicate/i.test(error.message) ? "Ese correo ya tiene una invitación." : `No se pudo invitar: ${porQue(error)}` }); return; }
     setMsg({ tipo: "ok", txt: `Listo. Dile a ${inv.nombre} que abra la app, toque "Es mi primera vez" y cree su cuenta con ${correo}.` });
     setInvitaciones(l => [{ correo, nombre: inv.nombre.trim(), rol: inv.rol, usada_el: null, cancelada: false }, ...l]);
     setInv_({ correo: "", nombre: "", rol: "encargado" });
@@ -209,7 +210,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
     if (!(await preguntar(`${aviso}Vas a declarar el ${fechaDicha(inicio.fecha)} como fecha oficial de inicio de operaciones.\n\nSe declara UNA sola vez y ya no se puede cambiar. ¿Continuar?`))) return;
     if ((await pedirTexto("Para confirmar, escribe la palabra:\n\nINICIO")) !== "INICIO") { setMsg({ tipo: "err", txt: "No se declaró (no se escribió INICIO)." }); return; }
     const { error } = await supabase.rpc("declarar_inicio", { p_fecha: inicio.fecha, p_nota: inicio.nota.trim() || null });
-    if (error) { setMsg({ tipo: "err", txt: `No se pudo declarar: ${error.message}` }); return; }
+    if (error) { setMsg({ tipo: "err", txt: `No se pudo declarar: ${porQue(error)}` }); return; }
     // Se refleja de una vez en pantalla; la relectura sólo lo confirma.
     setOp(o => ({ ...(o || {}), inicio_operaciones: inicio.fecha, nota: inicio.nota.trim() || null }));
     setMsg({ tipo: "ok", txt: `Inicio de operaciones declarado: ${fechaDicha(inicio.fecha)}.` }); refrescar();
@@ -228,7 +229,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
     if (motivo == null) return;
     if (motivo.trim().length < 5) { setMsg({ tipo: "err", txt: "Escribe por qué se cambia el perfil (al menos unas palabras)." }); return; }
     const { data: hecho, error } = await supabase.from("perfiles").update({ rol }).eq("id", p.id).select("id");
-    if (error || !hecho || hecho.length !== 1) { setMsg({ tipo: "err", txt: `No se pudo cambiar el perfil${error ? ` (${error.message})` : ""}.` }); return; }
+    if (error || !hecho || hecho.length !== 1) { setMsg({ tipo: "err", txt: `No se pudo cambiar el perfil${error ? ` (${porQue(error)})` : ""}.` }); return; }
     add("auditoria", { fecha: today(), tabla: "perfiles", registroId: p.id, accion: "cambio_perfil", quien: session.nombre || session.id, rol: session.role, cuando: new Date().toISOString(), antes: { nombre: p.nombre, rol: p.rol }, despues: { rol }, motivo: motivo.trim() });
     setMsg({ tipo: "ok", txt: `${p.nombre} ahora es ${NOMBRE_DE_PERFIL[rol] || rol}. En su teléfono cambia al volver a abrir la app.` });
     setPerfilNuevo(v => ({ ...v, [p.id]: undefined })); refrescar();

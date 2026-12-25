@@ -7,6 +7,7 @@
 // el registro del INIFAP: es una estimación para ese punto, y se dice. Tiene unos cinco días de atraso.
 // Reglas: sin lugar no se pide; un dato que no vino es «no se sabe», no cero; sólo DICE cómo estuvo — nunca por qué
 // pasó algo en el cultivo (eso lo decide quien sabe, viendo las dos cosas juntas). No guarda nada.
+import { porQue } from "./porQue.js";
 import { sumarDias, fechaDicha } from "./calculos.js";
 
 export const FUENTE_HISTORICO = "Open-Meteo, archivo histórico (reanálisis ERA5)";
@@ -103,6 +104,6 @@ export async function traerHistorico({ lat, lon, desde, hasta, hoy = null, segun
     if (!i.ok) return { ok: false, dias: [], dice: i.dice };
     const sale = { ok: true, dias: i.dias, dice: "", fuente: FUENTE_HISTORICO };
     yaPedido.set(url, sale); return sale;
-  } catch (e) { return { ok: false, dias: [], dice: `No se pudo traer el clima de entonces (${e?.name === "AbortError" ? "tardó demasiado" : e?.message || "sin señal"}). No cambia nada de lo guardado.` }; }
+  } catch (e) { return { ok: false, dias: [], dice: `No se pudo traer el clima de entonces (${porQue(e, "sin señal")}). No cambia nada de lo guardado.` }; }
 }
 export const olvidarHistorico = () => yaPedido.clear();

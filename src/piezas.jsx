@@ -1,3 +1,4 @@
+import { porQue } from "./porQue.js";
 import { faltaLaBodega, DICE_SIN_LA_BODEGA } from "./bodegaYRancho.js";
 import { NOMBRE_DE_HECHO, nombreDeHecho } from "./nombresDeHechos.js";
 import { INITIAL, today, quienesChecan } from "./inicial.js";
@@ -1078,7 +1079,7 @@ export function ClimaDelInicio({ data, upd, puedeUbicar = false }) {
     setDice("Tomando la ubicación…");
     navigator.geolocation.getCurrentPosition(
       (pos) => { upd("ranchos", { ...r, lat: pos.coords.latitude, lng: pos.coords.longitude, coordenadasDe: "teléfono", coordenadasEl: hoy }); setDice(""); },
-      (err) => setDice(`No se pudo tomar la ubicación (${err.message}).`));
+      (err) => setDice(`No se pudo tomar la ubicación (${porQue(err)}).`));
   };
   const titulo = <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}><Ic e="🌦" /> El clima</span>{tarjeta.boton}</div>;
   if (!donde) return (

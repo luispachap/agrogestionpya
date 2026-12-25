@@ -1,5 +1,6 @@
 // La pantalla «GestionAplicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { porQue } from "../porQue.js";
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { unico, fechaDicha, cuantos, enPlural } from "../calculos.js";
 import { useState, useEffect, useMemo } from "react";
@@ -56,7 +57,7 @@ function descargarTexto(texto, a) {
     document.body.removeChild(el);
     URL.revokeObjectURL(url);
   } catch (e) {
-    avisar("No se pudo generar el archivo: " + e.message);
+    avisar("No se pudo generar el archivo: " + porQue(e));
   }
 }
 

@@ -1,3 +1,4 @@
+import { porQue } from "./porQue.js";
 import { avisar, preguntar, pedirTexto } from "./avisar.js";
 import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcupado, enPlural } from "./calculos.js";
 import { porExplicar } from "./porExplicar.js";
@@ -1332,8 +1333,8 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           <div className="sync-bar" style={{ background: "rgba(232,90,82,.12)", color: "var(--red)", cursor: "pointer" }}
                onClick={() => avisar(
                  avisosLectura.fallas[0].tabla === "todo"
-                   ? `No se pudo leer nada de la nube (${avisosLectura.fallas[0].mensaje}).\n\nLo que estás viendo es SOLO lo que este aparato tenía guardado. Los totales pueden estar incompletos.`
-                   : `No se pudieron leer estas tablas de la nube:\n\n${avisosLectura.fallas.map(f => `• ${f.tabla} — ${f.mensaje}`).join("\n")}\n\nLos totales que dependan de ellas están calculados SIN esos datos. No es que estén en cero: es que no se pudieron leer.`
+                   ? `No se pudo leer nada de la nube (${porQue(avisosLectura.fallas[0].mensaje)}).\n\nLo que estás viendo es SOLO lo que este aparato tenía guardado. Los totales pueden estar incompletos.`
+                   : `No se pudieron leer estas tablas de la nube:\n\n${avisosLectura.fallas.map(f => `• ${f.tabla} — ${porQue(f.mensaje)}`).join("\n")}\n\nLos totales que dependan de ellas están calculados SIN esos datos. No es que estén en cero: es que no se pudieron leer.`
                )}>
             <span><Ic e="⚠️" /></span>
             <span>{avisosLectura.fallas[0].tabla === "todo"

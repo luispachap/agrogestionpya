@@ -1,4 +1,5 @@
 // LA ENTRADA: con qué se entra y qué se ve antes de entrar (docs/reglas/acceso.md).
+import { porQue } from "../porQue.js";
 import { pedirTexto } from "../avisar.js";
 import { unico } from "../calculos.js";
 import { useState, useEffect, useRef } from "react";
@@ -86,7 +87,7 @@ export function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosLi
       const { data: { session: ses } } = await supabase.auth.getSession();
       if (!ses) { setOlvide("pedir"); setError("Ese enlace ya se usó o caducó. Pide otro."); return; }
       const { error: e } = await supabase.auth.updateUser({ password: nuevaPwd.a });
-      if (e) { setError(/different|same/i.test(e.message) ? "Esa es la contraseña que ya tenías. Escribe una distinta." : /weak|least|short/i.test(e.message) ? "Esa contraseña es muy fácil de adivinar. Escribe otra." : `No se pudo cambiar: ${e.message}`); return; }
+      if (e) { setError(/different|same/i.test(e.message) ? "Esa es la contraseña que ya tenías. Escribe una distinta." : /weak|least|short/i.test(e.message) ? "Esa contraseña es muy fácil de adivinar. Escribe otra." : `No se pudo cambiar: ${porQue(e)}`); return; }
       const correo = ses.user?.email || "";
       // Se cierra la sesión en TODOS los aparatos de esa cuenta: quien tuviera la contraseña vieja ya no entra.
       try { await supabase.auth.signOut({ scope: "global" }); } catch { /* ignorar */ }
@@ -101,7 +102,7 @@ export function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosLi
     setCargando(true);
     try {
       const { error: e } = await supabase.auth.resend({ type: "signup", email: correo, options: { emailRedirectTo: window.location.origin } });
-      if (e) setError(/rate|seconds|limit/i.test(e.message) ? "Se acaba de mandar uno. Espera un minuto y vuelve a intentar." : `No se pudo mandar: ${e.message}`);
+      if (e) setError(/rate|seconds|limit/i.test(e.message) ? "Se acaba de mandar uno. Espera un minuto y vuelve a intentar." : `No se pudo mandar: ${porQue(e)}`);
       else { setError(""); setAviso(`Listo: se mandó otro correo de confirmación a ${correo}. Revisa también la carpeta de spam.`); }
     } catch { setError("No se pudo conectar. Intenta de nuevo."); }
     finally { setCargando(false); }
@@ -120,7 +121,7 @@ export function LoginScreen({ data, add, upd, onLogin, vinculo = null, eventosLi
         email: correo, password: nuevo.pwd,
         options: { data: { nombre: nuevo.nombre.trim() }, emailRedirectTo: window.location.origin },
       });
-      if (e) { setError(/registered|already/i.test(e.message) ? "Ya existe una cuenta con ese correo. Entra con ella." : `No se pudo crear la cuenta: ${e.message}`); return; }
+      if (e) { setError(/registered|already/i.test(e.message) ? "Ya existe una cuenta con ese correo. Entra con ella." : `No se pudo crear la cuenta: ${porQue(e)}`); return; }
       setCrear(false); setBusq(correo); setPwd(""); setNuevo({ nombre: "", correo: "", pwd: "", pwd2: "" });
       setAviso(r?.session
         ? "Cuenta creada. Escribe tu contraseña para entrar."

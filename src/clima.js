@@ -76,6 +76,7 @@
 //  Sus pruebas están en src/clima.test.js.
 // ============================================================
 
+import { porQue } from "./porQue.js";
 import { fechaLocal, sumarDias, diasEntre, Alza, fechaDicha, periodoCorto, enPlural } from "./calculos.js";
 
 /* ════════════ UN DATO QUE FALTA NO ES UN CERO ════════════ */
@@ -1281,7 +1282,7 @@ export async function traerPronostico({ lat, lon, dias = 7, segundos = 12, ahora
   } catch (e) {
     const motivo = (e && e.name === "AbortError")
       ? `no contestó en ${segundos} segundos`
-      : (e && e.message) || "no se pudo conectar";
+      : porQue(e);
     const g = leerPronosticoGuardado();
     if (!g) {
       return {

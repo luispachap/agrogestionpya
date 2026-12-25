@@ -32,6 +32,7 @@
 
 /* ════════════ SACAR EL TEXTO ════════════ */
 
+import { porQue } from "./porQue.js";
 import { enPlural } from "./calculos.js";
 let _pdfjs = null;
 
@@ -50,7 +51,7 @@ async function cargarLector() {
   } catch (e) {
     return {
       ok: false,
-      dice: `No se pudo cargar el lector de PDF (${e?.message || e}). Necesita señal la primera vez; después ya funciona sin internet. Mientras tanto puedes subir el Excel, el CSV o una foto.`,
+      dice: `No se pudo cargar el lector de PDF (${porQue(e)}). Necesita señal la primera vez; después ya funciona sin internet. Mientras tanto puedes subir el Excel, el CSV o una foto.`,
     };
   }
 }
@@ -151,7 +152,7 @@ export async function leerPdf(file, { maxPaginas = 40 } = {}) {
         : null,
     };
   } catch (e) {
-    return { ok: false, motivo: "no_se_pudo", dice: `No se pudo abrir el PDF (${e?.message || e}). Puedes subir el Excel, el CSV o una foto.` };
+    return { ok: false, motivo: "no_se_pudo", dice: `No se pudo abrir el PDF (${porQue(e)}). Puedes subir el Excel, el CSV o una foto.` };
   }
 }
 
@@ -170,7 +171,7 @@ export async function paginasComoImagenes(file, { maxPaginas = 3, lado = 1568, c
       imagenes.push({ tipoMedio: "image/jpeg", base64: lienzo.toDataURL("image/jpeg", calidad).split(",")[1] });
     }
     return { ok: true, imagenes, paginasTotales: doc.numPages };
-  } catch (e) { return { ok: false, dice: `No se pudo preparar el PDF para leerlo (${e?.message || e}).` }; }
+  } catch (e) { return { ok: false, dice: `No se pudo preparar el PDF para leerlo (${porQue(e)}).` }; }
 }
 
 /* ════════════ DE RENGLONES A COLUMNAS ════════════ */

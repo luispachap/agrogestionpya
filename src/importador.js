@@ -10,6 +10,7 @@
 //  (hace falta la lectura con IA, que es un gasto y la autoriza Luis): ésos
 //  se guardan y se dicen, no se inventan.
 // ════════════════════════════════════════════════════════════════════════
+import { porQue } from "./porQue.js";
 import { cargarXlsx } from "./excelLoader.js";
 import { sha256Hex } from "./archivos.js";
 import { supabase, supabaseListo } from "./supabase";
@@ -32,7 +33,7 @@ export async function abrirArchivo(file) {
   if (formato === "otro") return { ...base, error: "Ese tipo de archivo no se puede abrir aquí. Se aceptan XML, Excel, CSV, PDF, Word (.docx) e imágenes." };
   if (file.size > TOPE_DE_LECTURA) return { ...base, error: `Pesa ${(file.size / 1048576).toFixed(1)} MB y aquí se abren archivos de hasta ${TOPE_DE_LECTURA / 1048576} MB. Pártelo en varios o súbelo desde una computadora.` };
   let bytes;
-  try { bytes = new Uint8Array(await file.arrayBuffer()); } catch (e) { return { ...base, error: `No se pudo leer el archivo (${e?.message || e}).` }; }
+  try { bytes = new Uint8Array(await file.arrayBuffer()); } catch (e) { return { ...base, error: `No se pudo leer el archivo (${porQue(e)}).` }; }
   const doc = { ...base, huella: sha256Hex(bytes), tipo: file.type || MIME[formato] || "application/octet-stream", _bytes: bytes };
   try {
     if (formato === "imagen" || formato === "word_viejo") return doc;
@@ -60,7 +61,7 @@ export async function abrirArchivo(file) {
       if (e.i >= 0) { const alineadas = pdf.columnasPorPosicion(r.filas[e.i], r.filas.slice(e.i + 1)); if (alineadas) hojas.push({ nombre: "Tabla del PDF", filas: [crudas[e.i], ...alineadas].slice(0, TOPE_DE_RENGLONES) }); }
       return { ...doc, hojas, texto: (r.texto || "").slice(0, 40000), aviso: r.recortado || "" };
     }
-  } catch (e) { return { ...doc, error: `No se pudo abrir (${e?.message || e}).` }; }
+  } catch (e) { return { ...doc, error: `No se pudo abrir (${porQue(e)}).` }; }
   return doc;
 }
 
@@ -80,7 +81,7 @@ export async function expandirZips(lista) {
     if (formatoDe(f.name, f.type) !== "zip") { archivos.push(f); continue; }
     if (f.size > TOPE_DE_LECTURA * 5) { notas.push(`${f.name}: pesa ${(f.size / 1048576).toFixed(1)} MB; aquí se abren ZIP de hasta ${TOPE_DE_LECTURA * 5 / 1048576} MB.`); continue; }
     let r;
-    try { r = await abrirZip(new Uint8Array(await f.arrayBuffer())); } catch (e) { r = { error: `no se pudo abrir (${e?.message || e})` }; }
+    try { r = await abrirZip(new Uint8Array(await f.arrayBuffer())); } catch (e) { r = { error: `no se pudo abrir (${porQue(e)})` }; }
     if (r.error && !r.archivos?.length) { notas.push(`${f.name}: ${r.error}`); continue; }
     const base = [(f.webkitRelativePath || "").replace(/[^/]*$/, "").replace(/\/$/, ""), f.name].filter(Boolean).join("/");
     let dentro = 0;
@@ -109,10 +110,10 @@ export async function pedirAlSat({ paso, sobre, token }) {
     const { data, error } = await supabase.functions.invoke("sat-descarga", { body: { paso, sobre, token } });
     if (error) {
       let cuerpo = null; try { cuerpo = await error.context?.json?.(); } catch { /* sin cuerpo */ }
-      return cuerpo?.error ? cuerpo : { error: "fallo", dice: `No se pudo hablar con el SAT (${error.message}).` };
+      return cuerpo?.error ? cuerpo : { error: "fallo", dice: `No se pudo hablar con el SAT (${porQue(error)}).` };
     }
     return data || { error: "fallo", dice: "El servidor no contestó nada." };
-  } catch (e) { return { error: "fallo", dice: `No se pudo hablar con el SAT (${e?.message || e}).` }; }
+  } catch (e) { return { error: "fallo", dice: `No se pudo hablar con el SAT (${porQue(e)}).` }; }
 }
 
 /* ──── Lo que se queda en el aparato mientras se confirma ──── */
@@ -137,7 +138,7 @@ export function imagenParaIA(blob, { lado = 1568, calidad = 0.82 } = {}) {
         lienzo.width = Math.max(1, Math.round(img.naturalWidth * e)); lienzo.height = Math.max(1, Math.round(img.naturalHeight * e));
         lienzo.getContext("2d").drawImage(img, 0, 0, lienzo.width, lienzo.height);
         ok({ ok: true, imagen: { tipoMedio: "image/jpeg", base64: lienzo.toDataURL("image/jpeg", calidad).split(",")[1] } });
-      } catch (err) { ok({ ok: false, dice: `No se pudo preparar la imagen (${err?.message || err}).` }); }
+      } catch (err) { ok({ ok: false, dice: `No se pudo preparar la imagen (${porQue(err)}).` }); }
       finally { URL.revokeObjectURL(url); }
     };
     img.onerror = () => { URL.revokeObjectURL(url); ok({ ok: false, dice: "Este aparato no pudo abrir la imagen (¿es un formato que el navegador no conoce, como HEIC?). Conviértela a JPG y vuelve a subirla." }); };
@@ -157,10 +158,10 @@ export async function pedirInterpretacion(pedido) {
     const { data, error } = await supabase.functions.invoke("interpretar-documento", { body: pedido });
     if (error) {
       let cuerpo = null; try { cuerpo = await error.context?.json?.(); } catch { /* sin cuerpo */ }
-      return cuerpo?.error ? cuerpo : { error: "fallo", dice: `No se pudo pedir la lectura con IA (${error.message}).` };
+      return cuerpo?.error ? cuerpo : { error: "fallo", dice: `No se pudo pedir la lectura con IA (${porQue(error)}).` };
     }
     return data || { error: "fallo", dice: "El servidor no contestó nada." };
-  } catch (e) { return { error: "fallo", dice: `No se pudo pedir la lectura con IA (${e?.message || e}).` }; }
+  } catch (e) { return { error: "fallo", dice: `No se pudo pedir la lectura con IA (${porQue(e)}).` }; }
 }
 export async function leerPresupuestoIA() {
   if (import.meta.env.DEV && typeof window !== "undefined" && window.__agroPresupuestoIA) return typeof window.__agroPresupuestoIA === "function" ? window.__agroPresupuestoIA() : window.__agroPresupuestoIA;

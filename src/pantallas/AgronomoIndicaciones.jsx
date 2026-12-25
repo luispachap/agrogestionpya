@@ -1,5 +1,6 @@
 // La pantalla «AgronomoIndicaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { porQue } from "../porQue.js";
 import { avisar, preguntar } from "../avisar.js";
 import { unico, fechaDicha } from "../calculos.js";
 import { useState } from "react";
@@ -259,7 +260,7 @@ function CompletarIndicacionModal({ tarea, data, add, upd, setInv, session, onCl
       if (onCompletado) onCompletado(r);
       onClose();
     } catch (e) {
-      avisar("No se pudo registrar: " + (e.message || e));
+      avisar("No se pudo registrar: " + porQue(e));
       setGuardando(false);
     }
   };

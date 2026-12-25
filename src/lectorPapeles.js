@@ -1,3 +1,4 @@
+import { porQue } from "./porQue.js";
 import { unico } from "./calculos.js";
 // ============================================================
 //  AgroGestión — El lector de papeles (la cascada, de gratis a caro)
@@ -63,7 +64,7 @@ export async function leerQR(imagenDataUrl) {
     const bruto = codigos[0].rawValue;
     return { hay: true, contenido: bruto, uuid: uuidDeQR(bruto), formato: codigos[0].format };
   } catch (e) {
-    return { hay: false, porque: `No se pudo leer el código (${e?.message || e}).` };
+    return { hay: false, porque: `No se pudo leer el código (${porQue(e)}).` };
   }
 }
 
@@ -116,7 +117,7 @@ export function leerXmlCFDI(textoXml) {
       avisos: [],
     };
   } catch (e) {
-    return { ok: false, dice: `No se pudo abrir el XML (${e?.message || e}).` };
+    return { ok: false, dice: `No se pudo abrir el XML (${porQue(e)}).` };
   }
 }
 
@@ -139,14 +140,14 @@ export async function leerConIA({ imagenBase64, tipoMedio, tipo, pistaEmisor, ni
       body: { imagenBase64, tipoMedio, tipo, pistaEmisor, nivel, operacion, origen },
     });
     if (error) {
-      return { ok: false, motivo: "fallo", dice: `No se pudo leer con IA (${error.message}). Puedes capturar a mano; la foto se guarda igual.` };
+      return { ok: false, motivo: "fallo", dice: `No se pudo leer con IA (${porQue(error)}). Puedes capturar a mano; la foto se guarda igual.` };
     }
     if (!data || data.error) {
       return { ok: false, motivo: data?.error || "fallo", dice: data?.dice || "No se pudo leer la foto." };
     }
     return { ok: true, ...data };
   } catch (e) {
-    return { ok: false, motivo: "fallo", dice: `No se pudo leer con IA (${e?.message || e}). Puedes capturar a mano; la foto se guarda igual.` };
+    return { ok: false, motivo: "fallo", dice: `No se pudo leer con IA (${porQue(e)}). Puedes capturar a mano; la foto se guarda igual.` };
   }
 }
 

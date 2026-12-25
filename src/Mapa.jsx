@@ -13,6 +13,7 @@
 //  cambiar ese renglón. Más adelante entran aquí, como capas, las imágenes de
 //  satélite por fecha y los levantamientos de dron (docs/MAPA.md).
 // ============================================================
+import { fallaDicha } from "./porQue.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Ic } from "./icons.jsx";
 import { fmt, fechaLocal, sumarDias, unico, revisarParcela, fechaDicha, enPlural } from "./calculos.js";
@@ -275,7 +276,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
       const rec = recs[0], res = orillaDesde(recs, { lat, lng }, { tolerancia: TOLERANCIA[tol] });
       setVara(x => (x && x.turno === turno ? { ...x, recs, rec, res, tol, fase: res.ok ? "propuesta" : "no", dice: res.ok ? "" : res.dice,
         nueva: x.nueva ? { ...x.nueva, hectareas: res.ok ? String(Math.round(res.ha * 100) / 100) : x.nueva.hectareas } : null } : x));
-    } catch (err) { setVara(x => (x && x.turno === turno ? { ...x, fase: "no", dice: err?.message || "No se pudo bajar la imagen de satélite." } : x)); }
+    } catch (err) { setVara(x => (x && x.turno === turno ? { ...x, fase: "no", dice: fallaDicha(err, "No se pudo bajar la imagen de satélite.") } : x)); }
   }
   const tocarRef = useRef(null); tocarRef.current = tocarConVarita;
   const otraTolerancia = (tol) => { const v = varaRef.current; if (v?.punto) { setVara(x => ({ ...x, tol })); tocarConVarita(v.punto[0], v.punto[1], tol); } };

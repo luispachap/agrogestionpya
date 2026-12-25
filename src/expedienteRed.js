@@ -1,5 +1,6 @@
 // Mandar el expediente de una parcela a la IA (la función del servidor `opinion-agronomica`). Sólo cuando una persona lo
 // pide. Las fotos se ACHICAN en el teléfono antes de mandarse (lado mayor de 1,024 puntos): pesan y cuestan menos.
+import { porQue } from "./porQue.js";
 import { supabase, supabaseListo } from "./supabase.js";
 import { contenidoDeArchivo } from "./almacenArchivos.js";
 
@@ -30,11 +31,11 @@ export async function pedirOpinion({ expediente, fotos = [], nivel = "economico"
   try {
     const { data, error } = await supabase.functions.invoke("opinion-agronomica", { body: { expediente, fotos, nivel, origen } });
     if (error) {
-      let dice = error.message;
+      let dice = `No se pudo pedir (${porQue(error)}). No se guardó nada.`;
       try { const c = await error.context?.json?.(); if (c?.dice) dice = c.dice; } catch { /* se queda el mensaje */ }
       return { ok: false, dice: dice || "La IA no contestó. No se guardó nada." };
     }
     if (!data?.ok) return { ok: false, dice: data?.dice || "La IA no contestó. No se guardó nada." };
     return data;
-  } catch (e) { return { ok: false, dice: `No se pudo pedir (${e?.message || e}). No se guardó nada.` }; }
+  } catch (e) { return { ok: false, dice: `No se pudo pedir (${porQue(e)}). No se guardó nada.` }; }
 }

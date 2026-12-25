@@ -35,6 +35,7 @@
 // ============================================================
 
 // Los tags que interesan, por su número en la especificación EXIF.
+import { porQue } from "./porQue.js";
 const TAG_GPS_IFD = 0x8825;
 const TAG_EXIF_IFD = 0x8769;
 const TAG_FECHA_ORIGINAL = 0x9003;   // DateTimeOriginal: cuándo se DISPARÓ
@@ -56,7 +57,7 @@ export async function leerExif(archivo) {
     const buf = await archivo.arrayBuffer();
     return desdeBytes(new DataView(buf));
   } catch (e) {
-    return vacio(`No se pudo abrir la foto (${e?.message || e}).`);
+    return vacio(`No se pudo abrir la foto (${porQue(e)}).`);
   }
 }
 
@@ -71,7 +72,7 @@ export function leerExifDeDataUrl(dataUrl) {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return desdeBytes(new DataView(bytes.buffer));
   } catch (e) {
-    return vacio(`No se pudo leer la imagen guardada (${e?.message || e}).`);
+    return vacio(`No se pudo leer la imagen guardada (${porQue(e)}).`);
   }
 }
 

@@ -1,5 +1,6 @@
 // La pantalla «RespaldoDatos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { porQue } from "../porQue.js";
 import { preguntar } from "../avisar.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { estaVigente } from "../eventos.js";
@@ -45,7 +46,7 @@ function RespaldoDatos({ data, crudos, setData, add, session, pendientes = 0, on
       if (add && session) { const r = registrarCopia({ registros, porSubir: pendientes, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() }); if (r.ok) add("eventos", r.evento); }
       setMsg({ tipo: "ok", txt: pendientes > 0 ? enPlural(`Respaldo descargado. Ojo: este aparato tiene ${pendientes} registro(s) que todavía no sube(n) a la nube; va(n) dentro del respaldo.`) : "Respaldo descargado. Guárdalo fuera del teléfono (correo, computadora o memoria)." });
     } catch (e) {
-      setMsg({ tipo: "err", txt: "No se pudo exportar: " + e.message });
+      setMsg({ tipo: "err", txt: "No se pudo exportar: " + porQue(e) });
     }
   };
 
@@ -78,7 +79,7 @@ function RespaldoDatos({ data, crudos, setData, add, session, pendientes = 0, on
         }
         for (const c of TABLAS_NUBE) {
           if (!Array.isArray(obj[c]) || obj[c].length === 0) continue;
-          try { subidos += await subirColeccion(c, c === "eventos" ? obj[c].map(conSelloOriginal) : obj[c], { soloFaltantes: true }); } catch (err) { subidos += err?.subidos || 0; fallas.push(`${c} (${err?.message || "sin detalle"})`); }
+          try { subidos += await subirColeccion(c, c === "eventos" ? obj[c].map(conSelloOriginal) : obj[c], { soloFaltantes: true }); } catch (err) { subidos += err?.subidos || 0; fallas.push(`${c} (${porQue(err, "sin detalle")})`); }
         }
         setSubiendo(false);
         setMsg(fallas.length === 0

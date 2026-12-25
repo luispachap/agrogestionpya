@@ -3,6 +3,7 @@
 // (DecompressionStream «deflate-raw»). Nunca truena: lo que no se puede abrir se dice en `noSeAbrieron`, con su porqué.
 // No abre ZIP con contraseña ni ZIP de más de 4 GB (ZIP64): los dice.
 
+import { porQue } from "./porQue.js";
 const u16 = (b, i) => b[i] | (b[i + 1] << 8);
 const u32 = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
 
@@ -46,7 +47,7 @@ export async function abrirZip(bytes, { tope = 200 * 1024 * 1024, maxArchivos = 
       else { noSeAbrieron.push({ nombre: completo, porque: `usa una compresión que aquí no se abre (${metodo})` }); continue; }
       if (contenido.length !== tamano) { noSeAbrieron.push({ nombre: completo, porque: "salió de otro tamaño del que dice el ZIP (¿dañado?)" }); continue; }
       archivos.push({ nombre, ruta, bytes: contenido });
-    } catch (e) { noSeAbrieron.push({ nombre: completo, porque: `no se pudo descomprimir (${e?.message || e})` }); }
+    } catch (e) { noSeAbrieron.push({ nombre: completo, porque: `no se pudo descomprimir (${porQue(e)})` }); }
   }
   if (total > maxArchivos) noSeAbrieron.push({ nombre: "…", porque: `el ZIP trae ${total} archivos y aquí se abren hasta ${maxArchivos} de una vez` });
   return { archivos, noSeAbrieron };

@@ -1,4 +1,5 @@
 // La parte de los avisos que toca red y navegador: suscribir este aparato, probar y guardar preferencias.
+import { porQue } from "./porQue.js";
 import { supabase, supabaseListo } from "./supabase.js";
 import { CLASES_DE_AVISO, estadoDelAparato } from "./avisos.js";
 
@@ -32,9 +33,9 @@ export async function activarAvisos() {
     if (!sus) sus = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aBytes(llave) });
     const j = sus.toJSON();
     const { error } = await supabase.rpc("guardar_suscripcion", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_aparato: String(navigator.userAgent || "").slice(0, 120) });
-    if (error) return { ok: false, dice: `No se pudo guardar la suscripción (${error.message}).` };
+    if (error) return { ok: false, dice: `No se pudo guardar la suscripción (${porQue(error)}).` };
     return { ok: true, dice: "Listo: este teléfono ya recibe avisos de AgroGestión." };
-  } catch (err) { return { ok: false, dice: `El teléfono no pudo suscribirse a los avisos (${err?.message || "sin detalle"}). Suele pasar sin servicios de Google o en modo incógnito.` }; }
+  } catch (err) { return { ok: false, dice: `El teléfono no pudo suscribirse a los avisos (${porQue(err, "sin detalle")}). Suele pasar sin servicios de Google o en modo incógnito.` }; }
 }
 
 // Al cerrar sesión o al apagarlos: este aparato deja de recibir los avisos de esta cuenta.
@@ -49,7 +50,7 @@ export async function desactivarAvisos() {
 export async function avisoDePrueba() {
   if (!supabaseListo) return { ok: false, dice: "Sin conexión a la base." };
   const { data, error } = await supabase.functions.invoke("avisar", { body: { prueba: true } });
-  if (error) return { ok: false, dice: `El servidor no pudo mandar la prueba (${error.message}).` };
+  if (error) return { ok: false, dice: `El servidor no pudo mandar la prueba (${porQue(error)}).` };
   return data?.enviados > 0 ? { ok: true, dice: "Se mandó. Cierra AgroGestión y bloquea el teléfono: debe llegar en unos segundos." } : { ok: false, dice: "No hay ningún aparato suscrito a tu cuenta. Activa primero los avisos en este teléfono." };
 }
 

@@ -1,5 +1,6 @@
 // La pantalla «HojaDeFito» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { porQue } from "../porQue.js";
 import { fechaDicha } from "../calculos.js";
 import { avisar } from "../avisar.js";
 import { useState, useRef } from "react";
@@ -84,7 +85,7 @@ function HojaDeFito({ data, add, upd, session, onClose }) {
       }
       setHoja(leerFertiriego(texto.split(/\r?\n/)));
     } catch (err) {
-      setError(`No se pudo leer el archivo (${err?.message || err}).`);
+      setError(`No se pudo leer el archivo (${porQue(err)}).`);
     } finally {
       setLeyendo(false);
       if (fileRef.current) fileRef.current.value = "";

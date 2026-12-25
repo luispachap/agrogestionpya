@@ -3888,6 +3888,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "El día que el año pasado no se abrió (sin venta, y los tres de antes y de después con venta) no se pronostica y se dice por qué. Con un año pasado a medias no se supone nada."
+  },
+  {
+   "n": 339,
+   "modulo": "Toda la app",
+   "que": "Sin señal, los avisos traían el mensaje del navegador en inglés: el inicio decía «No se pudo bajar el pronóstico (Failed to fetch)», y lo mismo al leer un papel, tomar la ubicación o bajar lo de la nube",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cada aviso dice por qué en palabras: no hay señal, tardó demasiado, el teléfono no dio permiso, la sesión se venció (`porQue`). Una prueba vigila que ninguno vuelva a traer el mensaje técnico."
   }
  ],
  "no_se_pudo": [

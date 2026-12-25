@@ -321,6 +321,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/tutoriales.js` + `<TutorialDePantalla>`: TUTORIALES .
 - LO QUE CONTESTA UN BOTÓN SE TIENE QUE VER (`useDicho`, piezas.jsx): si su renglón queda fuera de la vista, se dice en el aviso de la app
 - `src/avisar.js`: LA APP AVISA Y PREGUNTA DENTRO DE LA APP .
+- POR QUÉ FALLÓ, EN PALABRAS (`src/porQue.js`): un aviso nunca enseña `e.message` (hay prueba)
 - Las imágenes de las ayudas: UNA POR PASO
 - LO QUE VA PEGADO ARRIBA, Y EL TELÉFONO ANGOSTO .
 - BARRIDO DE TODAS LAS PANTALLAS EN EL TELÉFONO ANGOSTO .

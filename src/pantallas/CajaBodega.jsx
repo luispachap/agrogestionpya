@@ -1,6 +1,7 @@
 // LOS REPORTES DE CAJA DE LA BODEGA (src/reporteCaja.js). Se sube el PDF que manda el punto de venta; se lee en el
 // teléfono (gratis, sin IA), se comprueba con su propia aritmética y queda el día con lo que decía. Sólo los totales: los
 // nombres de clientes y proveedores del reporte NO se guardan.
+import { porQue } from "../porQue.js";
 import { useMemo, useState } from "react";
 import { fmt, fechaDicha } from "../calculos.js";
 import { today, quienDe } from "../piezas.jsx";
@@ -26,7 +27,7 @@ function CajaBodega({ data, add, session, onClose }) {
       const c = nuevoCorte({ reporte: r.reporte, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
       if (cortes.some(x => x.id === c.evento.id)) { setDice(`El reporte del ${fechaDicha(r.reporte.desde)} ya estaba.`); setLeyendo(false); return; }
       add("eventos", c.evento); setDice(`Listo: el reporte del ${fechaDicha(r.reporte.desde)}.`);
-    } catch (e) { setDice(`No se pudo leer el PDF (${e?.message || e}).`); }
+    } catch (e) { setDice(`No se pudo leer el PDF (${porQue(e)}).`); }
     setLeyendo(false);
   };
   return (<div>

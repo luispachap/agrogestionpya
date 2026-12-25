@@ -12,6 +12,7 @@
 //
 //  Nunca se borra la copia del teléfono antes de confirmar que subió.
 // ════════════════════════════════════════════════════════════════════════
+import { porQue } from "./porQue.js";
 import { supabase, supabaseListo } from "./supabase";
 import { leerReferencia, partirDataUrl, revisarArchivo } from "./archivos.js";
 
@@ -115,10 +116,10 @@ export async function subirArchivosPendientes({ lleno = false } = {}) {
       const { error } = await supabase.storage.from(BODEGA).upload(f.ruta, f.blob, { contentType: f.tipo, upsert: false });
       // "Ya existe" es una buena noticia: alguien más subió esta misma foto.
       const yaEstaba = error && (String(error.statusCode) === "409" || /exist|duplicate/i.test(error.message || ""));
-      if (error && !yaEstaba) { res.faltan++; res.motivo = error.message || "no se pudo subir"; continue; }
+      if (error && !yaEstaba) { res.faltan++; res.motivo = porQue(error, "no se pudo subir"); continue; }
       await pedir(cajon("readwrite").put({ ...f, subido: true, subidoEl: new Date().toISOString() }));
       res.subidos++;
-    } catch (e) { res.faltan++; res.motivo = e?.message || "sin señal"; }
+    } catch (e) { res.faltan++; res.motivo = porQue(e, "sin señal"); }
   }
   return res;
 }

@@ -1,5 +1,6 @@
 // La pantalla «ExportarContPAQi» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { porQue } from "../porQue.js";
 import { avisar } from "../avisar.js";
 import { useState } from "react";
 import { exportarPolizas } from "../excelLoader";
@@ -36,7 +37,7 @@ function ExportarContPAQi({ data, upd, add, session, onClose }) {
     const { movimientos, por, fuera } = armar(desde || "2000-01-01", hasta || today());
     if (movimientos.length === 0) { avisar("No hay movimientos en ese rango de fechas."); return; }
     try { setResultado({ ...(await exportarPolizas(movimientos, { nombreEmpresa: "Agroselectos P&A" })), por, fuera }); }
-    catch (e) { avisar(navigator.onLine === false ? "Para armar el Excel por primera vez hace falta señal." : "No se pudo armar el Excel: " + (e?.message || e)); }
+    catch (e) { avisar(navigator.onLine === false ? "Para armar el Excel por primera vez hace falta señal." : "No se pudo armar el Excel: " + porQue(e)); }
   };
 
   const faltanCuentas = !cfg.cuentaEgresos && !cfg.cuentaIngresos && !cfg.cuentaManoObra;

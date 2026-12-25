@@ -12,6 +12,7 @@
 //   · que nada suene a diagnóstico: dice cuánto cambió, no por qué.
 //  La cuenta vive en `satelite.js`; la red, en `lectorSatelite.js`.
 // ============================================================
+import { fallaDicha } from "./porQue.js";
 import { fechaDicha, enPlural } from "./calculos.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { puntosParaVisitar, nuevaVisita } from "./visitas.js";
@@ -85,7 +86,7 @@ export default function PanelSatelite({ L, mapa, parcela, limite, desdeDelCiclo,
         }));
       }
       if (vivo.current) setAvance(null);
-    } catch (e) { if (vivo.current) { setFalla(e.message || "No se pudieron leer las imágenes."); setAvance(null); setEscenas(x => x || []); } }
+    } catch (e) { if (vivo.current) { setFalla(fallaDicha(e, "No se pudieron leer las imágenes.")); setAvance(null); setEscenas(x => x || []); } }
   };
   useEffect(() => { cargar(); return () => { vuelta.current++; quitarCapa(); onCapa?.(null); }; }, [parcela.id, limite.evento]);   // eslint-disable-line
 

@@ -1,5 +1,6 @@
 // La pantalla «EstadoDeCuenta» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { porQue } from "../porQue.js";
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { useState, useRef, useMemo } from "react";
 import { leerHojaCruda } from "../excelLoader";
@@ -110,7 +111,7 @@ function EstadoDeCuenta({ data, add, upd, session, onClose }) {
       }));
       setPrevia({ archivo: f.name, movimientos: movs, descartadas, aviso: hoja.porque, encabezados: hoja.encabezados });
     } catch (err) {
-      setPrevia({ error: true, porque: `No se pudo abrir el archivo (${err?.message || err}). Pídele al banco el Excel o el CSV de movimientos.` });
+      setPrevia({ error: true, porque: `No se pudo abrir el archivo (${porQue(err)}). Pídele al banco el Excel o el CSV de movimientos.` });
     } finally { setCargando(false); }
   };
 

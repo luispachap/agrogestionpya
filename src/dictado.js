@@ -20,6 +20,7 @@
 //  evidencia de lo que alguien dijo.
 // ============================================================
 
+import { porQue } from "./porQue.js";
 /* ════════════ ¿ESTE TELÉFONO PUEDE OÍR? ════════════ */
 
 export function comoPuedeOir() {
@@ -77,7 +78,7 @@ export function dictar({ onParcial, onListo, onError, idioma = "es-MX" }) {
   };
   rec.onend = () => onListo?.(definitivo.trim());
 
-  try { rec.start(); } catch (e) { onError?.(`No se pudo empezar a oír (${e?.message || e}).`); }
+  try { rec.start(); } catch (e) { onError?.(`No se pudo empezar a oír (${porQue(e)}).`); }
   return {
     detener: () => { try { rec.stop(); } catch { /* ya estaba detenido */ } },
   };
@@ -113,7 +114,7 @@ export async function grabar({ onError }) {
       }),
     };
   } catch (e) {
-    onError?.(`No se pudo prender el micrófono (${e?.message || e}).`);
+    onError?.(`No se pudo prender el micrófono (${porQue(e)}).`);
     return null;
   }
 }

@@ -1,5 +1,6 @@
 // La pantalla «ImportarDocumentos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { porQue } from "../porQue.js";
 import { unico, diaConNombre, fechaDicha, conFechasDichas, periodoCorto, Alza, enPlural } from "../calculos.js";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase, supabaseListo, LLAVES } from "../supabase";
@@ -133,7 +134,7 @@ function DescargaSat({ hoy, recibir, ocupado, irABandeja }) {
       if (!r.ok) { setDice({ ok: false, texto: r.dice }); return; }
       firmaRef.current = r.firma; conexionRef.current = conexionSat(r.firma, pedirAlSat);
       setPublica({ rfc: r.firma.rfc, nombre: r.firma.nombre, vence: r.firma.vence }); setCer(null); setKey(null);
-    } catch (e) { setDice({ ok: false, texto: `No se pudo abrir la e.firma (${e?.message || e}).` }); }
+    } catch (e) { setDice({ ok: false, texto: `No se pudo abrir la e.firma (${porQue(e)}).` }); }
     finally { setAbriendo(false); }
   };
   const olvidar = () => { firmaRef.current = null; conexionRef.current = null; setPublica(null); setDice({ ok: true, texto: "La e.firma se olvidó en este aparato." }); };

@@ -1,5 +1,6 @@
 // LAS VISITAS A PUNTOS DE UNA PARCELA (src/visitas.js). Las propone el satélite; quien va toma las fotos guiadas en cada
 // punto (el teléfono revisa antes de guardar si salió borrosa u oscura), dice lo que vio, y Fito escribe su diagnóstico.
+import { porQue } from "../porQue.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { contenidoDeArchivo } from "../almacenArchivos.js";
 import { leerConIA } from "../lectorPapeles.js";
@@ -79,7 +80,7 @@ function Visitas({ data, add, session, onClose }) {
       if (!r.ok) { setDice(r.dice || "La IA no contestó. No se guardó nada."); setMandando(null); return; }
       const ev = nuevaRecomendacion({ expediente: { ...x, fotos: listas }, respuesta: r, nivel, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
       if (ev.ok) { add("eventos", ev.evento); setDice(faltaron ? `Listo. ${faltaron} foto${faltaron === 1 ? "" : "s"} no viaj${faltaron === 1 ? "ó" : "aron"}: todavía no están en este aparato ni en la nube.` : ""); } else setDice(ev.dice);
-    } catch (e) { setDice(`No se pudo mandar (${e?.message || e}). No se guardó nada.`); }
+    } catch (e) { setDice(`No se pudo mandar (${porQue(e)}). No se guardó nada.`); }
     setMandando(null);
   };
   const decidir = (rec, n, decision, texto = "") => {
@@ -99,7 +100,7 @@ function Visitas({ data, add, session, onClose }) {
       if (!r.ok) { setDice(r.dice); setPidiendo(null); return; }
       const h = nuevaHipotesis({ visitaId: v.id, muestraId: m.id, lectura: r, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() });
       if (h.ok) add("eventos", h.evento); else setDice(h.dice);
-    } catch (e) { setDice(`No se pudo pedir a la IA (${e?.message || e}).`); }
+    } catch (e) { setDice(`No se pudo pedir a la IA (${porQue(e)}).`); }
     setPidiendo(null);
   };
   const guardarDiag = () => { const r = nuevoDiagnostico({ visitaId: v.id, dice: diag, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() }); if (!r.ok) { setDice(r.dice); return; } add("eventos", r.evento); setDiag(""); setDice(""); };
