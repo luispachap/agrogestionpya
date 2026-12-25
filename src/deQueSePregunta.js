@@ -97,7 +97,7 @@ export const deTodos = (w) => DE_TODO.has(normalP(w)) || /^(gente|personal|traba
 function otraCosa(frase, w, usadas) {
   const o = String(frase || "").replace(SIGNOS, " ").trim().split(/\s+/);
   for (let i = 0; i < w.length; i++) {
-    const verbo = /^(cost|cuest|dej|sali|sale|vas?$|van$)/.test(w[i]) && ARTICULOS.has(w[i + 1]); if (!ANTES.has(w[i]) && !verbo) continue;
+    const verbo = /^(cost|cuest|dej|sali|sale|vend|vas?$|van$)/.test(w[i]) && ARTICULOS.has(w[i + 1]); if (!ANTES.has(w[i]) && !verbo) continue;
     let j = i + 1; while (ARTICULOS.has(w[j]) || TITULOS.has(w[j])) j++;
     if (!w[j] || !/^[a-z]{3,}$/.test(w[j]) || DE_TODO.has(w[j]) || usadas.has(j)) continue;
     return w[j] === "mano" ? "mano de obra" : o[j];
@@ -253,4 +253,13 @@ export function aQuien(frase, nombres = []) {
   const n = new Set(normalP(frase).split(" ")), l = [...new Set(nombres.filter(Boolean))].map(nombre => ({ nombre, w: normalP(nombre).split(" ").filter(x => x.length > 3) })).filter(x => x.w.length);
   const todas = l.filter(x => x.w.every(y => n.has(y))).sort((a, b) => b.w.length - a.w.length)[0]; if (todas) return todas.nombre;
   const una = l.filter(x => x.w.some(y => n.has(y) && l.filter(z => z.w.includes(y)).length === 1)); return una.length === 1 ? una[0].nombre : null;
+}
+// «¿Cuánto gastó Migue?»: quién. Un nombre con mayúscula, o alguien que se sabe quién es; «el rancho», «hoy» o «en noviembre» no son nadie (25 dic: se saltaba el
+// nombre y contestaba lo de todo el rancho).
+const NO_ES_NADIE = new RegExp(`^(el|la|los|las|lo|en|de|del|por|para|con|hoy|ayer|antier|mas|menos|todos?|todas?|este|esta|cada|se|su|un|una|al|a|y|usted|${MESES.join("|")})$`);
+export function quienDicho(frase, data = {}) {
+  const m = /(?:^|[^\p{L}])(?:gast[oó]|vendi[oó])\s+([\p{L} ]+)/iu.exec(String(frase || "")); if (!m) return "";
+  const w = m[1].trim().split(/\s+/), con = (x) => /^\p{Lu}/u.test(x || "") && !NO_ES_NADIE.test(normalP(x)); if (!w[0] || NO_ES_NADIE.test(normalP(w[0]))) return "";
+  if (con(w[0])) return [w[0], ...(con(w[1]) ? [w[1]] : [])].join(" ");
+  const sabidos = [...(data.titulares || []), ...(data.trabajadores || []), ...(data.encargados || [])].map(x => normalP(x?.nombre).split(" ")[0]); return w[0].length > 3 && sabidos.some(x => x && x.startsWith(normalP(w[0]))) ? w[0] : "";
 }

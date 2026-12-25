@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (312: 312 corregidos, 10 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (313: 313 corregidos, 11 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -421,6 +421,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 310 | Mensajes | El asistente contestaba las deudas del rancho a «¿Cuánto se debe de aguinaldo?», no sabía «¿Ya se pagó?» ni «¿A quién le falta?», y a «¿Cuánto me sale la hectárea de ajo?» le daba el costo de todo el ajo | P2 | Corregido **sin publicar**: Del aguinaldo contesta con la hoja de todos de Pagos al personal → Prestaciones; la hectárea, por hectárea. |
 | 311 | Mensajes | Tres respuestas del asistente eran de otra cosa: a «¿Qué se regó ayer?» daba el último riego de cada parcela; a «¿Cuánto le debemos a X?» sólo lo que X debe de su préstamo; y a «¿Cuánto se vendió de ajo en la bodega?» la venta de todo, sin decirlo | P3 | Corregido **sin publicar**: El riego contesta lo de esas fechas; a quien trabaja se le dice lo que le falta recibir de su semana, con la cuenta de Pagos al personal; y de un producto de la bodega se dice que la cuenta es de todos. |
 | 312 | Mensajes | El asistente sabía quién faltó un día, pero no «¿Quién faltó esta semana?», que es lo que se pregunta para pagar | P3 | Corregido **sin publicar**: Sale de la semana de cada quien, la de Pagos al personal: las faltas, de quién no hay nada y qué días, a quién le faltan sus entradas y salidas, vacaciones y permisos, y qué días nadie registró. |
+| 313 | Mensajes | El asistente se saltaba una parte de la pregunta sin decirlo: a «¿Cuánto gastó Fulano?» daba lo de todo el rancho; a «¿A cuánto se vendió el chile?», el total y no el precio; a «¿Qué debemos de fertilizante?», la última aplicación; y no entendía «¿Qué hicieron en noviembre?» | P3 | Corregido **sin publicar**: Dice lo que no se sabe (quién hizo cada gasto), da el precio por kilo de cada clase, busca la deuda por su concepto y entiende un mes por su nombre o unas fechas. |
 
 ## Lo que no se pudo ejecutar y por qué
 

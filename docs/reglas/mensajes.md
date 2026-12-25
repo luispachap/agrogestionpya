@@ -199,4 +199,5 @@ nadie le ha dicho cuánto. Contestaba con las deudas del rancho. Lo que se gener
 el último riego de cada parcela. «¿Cuánto LE debemos a X?», de quien trabaja aquí, es lo que le falta recibir de su semana (`semanaDePago`), y aparte lo que
 él debe. De un producto en la bodega se da la venta de todos diciendo que es de todos, y dónde se ve la de ése. «¿Quién faltó esta semana?» sale de la semana de
 cada quien (`quienesEnVariosDias`): las faltas dichas, de quién no hay nada (no se dice que faltó: no se sabe), a quién le faltan sus entradas y salidas, los
-permisos, y los días que nadie registró.
+permisos, y los días que nadie registró. Lo que se nombra y no se puede tomar en cuenta se dice: «gastó Fulano» (`quienDicho`: lo registrado no dice quién hizo
+cada gasto), un producto que no se vende, una deuda que no hay. «¿A cuánto se vendió?» es el precio por kilo de cada clase (`aCuantoSeVendio`), no el total.

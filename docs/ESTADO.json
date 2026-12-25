@@ -3654,6 +3654,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Sale de la semana de cada quien, la de Pagos al personal: las faltas, de quién no hay nada y qué días, a quién le faltan sus entradas y salidas, vacaciones y permisos, y qué días nadie registró."
+  },
+  {
+   "n": 313,
+   "modulo": "Mensajes",
+   "que": "El asistente se saltaba una parte de la pregunta sin decirlo: a «¿Cuánto gastó Fulano?» daba lo de todo el rancho; a «¿A cuánto se vendió el chile?», el total y no el precio; a «¿Qué debemos de fertilizante?», la última aplicación; y no entendía «¿Qué hicieron en noviembre?»",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Dice lo que no se sabe (quién hizo cada gasto), da el precio por kilo de cada clase, busca la deuda por su concepto y entiende un mes por su nombre o unas fechas."
   }
  ],
  "no_se_pudo": [

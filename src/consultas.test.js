@@ -605,3 +605,29 @@ test("quien_falto_en_la_semana_sale_de_la_semana_de_cada_quien", () => {
   // De una semana sin nada no se dice que faltaron todos.
   const nada = pregunta("¿Quién faltó la semana pasada?", data, con); assert.equal(nada.sinDatos, true); assert.match(nada.texto, /^La semana pasada \(del lunes 30 al domingo 6\) nadie tiene nada registrado\. Eso no quiere decir que nadie fue\.$/);
 });
+// 25 dic, preguntándole con los datos del rancho: cuatro respuestas que se saltaban una parte de la pregunta sin decirlo.
+test("lo_que_no_se_sabe_de_la_pregunta_se_dice_y_no_se_contesta_con_lo_de_todo_el_rancho", () => {
+  const data = { titulares: [{ id: "tM", nombre: "Persona Socia" }], egresos: [{ id: "e1", fecha: "2026-12-02", monto: 900, concepto: "Clavos", categoria: "general", destino: "rancho" }] }, con = { costoDe: costoLleno, pantallasDelRol: [...ADMIN, "socios"] };
+  for (const f of ["¿Cuánto gastó Fulano?", "¿Cuánto gastó Persona Socia este mes?"]) { const r = pregunta(f, data, con); assert.equal(r.sinDatos, true, f); assert.match(r.texto, /^Lo registrado no dice quién hizo cada gasto: de «(Fulano|Persona Socia)» no lo sé\. Lo que puso cada socio de su bolsa está en Banco y socios → Socios\.$/, f); }
+  assert.equal(pregunta("¿Cuánto gastó persona socia?", data, con).sinDatos, true, "un socio, aunque lo escriban en minúsculas");
+  assert.equal(pregunta("¿Cuánto vendió Fulano?", data, con).texto, "Lo registrado no dice quién hizo cada venta: de «Fulano» no lo sé.");
+  for (const f of ["¿Cuánto vendió el rancho?", "¿Cuánto se vendió hoy?"]) assert.doesNotMatch(pregunta(f, data, con).texto, /no dice quién hizo/, f);
+  for (const f of ["¿Cuánto gastó el rancho?", "¿Cuánto se gastó hoy?", "¿Cuánto se gastó en noviembre?", "¿Cuánto se gastó?"]) assert.doesNotMatch(pregunta(f, data, con).texto, /no dice quién hizo/, f);
+});
+test("a_cuanto_se_vendio_es_el_precio_por_kilo_y_no_el_total", () => {
+  const venta = (id, categorias, mas = {}) => nuevaSalida({ id, datos: { fecha: "2026-12-02", cultivo: "Chile mirasol", parcelaId: "p53", cliente: "Sr Beltrano", pesadas: [{ neto: categorias.reduce((s, c) => s + c.kg, 0), sinBascula: true }], categorias, ...mas }, quien: { id: "a", nombre: "A", rol: "admin" }, cuando: "2026-12-02T18:00:00Z", fecha: "2026-12-02", azar: Number(id.slice(1)) / 100 }).evento;
+  const data = { eventos: [venta("s1", [{ categoria: "Primera", kg: 100, precioKg: 90 }, { categoria: "Segunda", kg: 50, precioKg: 40 }]), venta("s2", [{ categoria: "Primera", kg: 100, precioKg: 80 }, { categoria: "Segunda", kg: 30 }])], siembras: [{ id: "si", parcelaId: "p53", cultivoNombre: "Chile mirasol", fechaSiembra: "2026-05-01" }] };
+  for (const f of ["¿A cuánto se vendió el chile?", "¿A cómo se vendió el chile?"]) assert.equal(pregunta(f, data).texto, "Chile, por báscula, en lo que va de 2026:\n· Primera: $85 el kilo en promedio (200 kg)\n· Segunda: $40 el kilo (50 kg, y 30 kg sin precio)", f);
+  assert.match(pregunta("¿A cuánto se vendió el ajo?", { ...data, cultivos: [{ id: "a", nombre: "Ajo" }] }).texto, /^No hay ninguna venta por báscula de Ajo con su precio por kilo en lo que va de 2026\./);
+  assert.match(pregunta("¿A cuánto se vendió la sandía?", data).texto, /^No hay ninguna venta por báscula de «sandía» con su precio/); assert.equal(pregunta("¿A cuánto se vendió la segunda?", data).texto, "Lo vendido, por báscula, en lo que va de 2026:\n· Segunda: $40 el kilo (50 kg, y 30 kg sin precio)"); assert.match(pregunta("¿Cuánto se vendió la sandía?", data).texto, /sandía/);
+});
+test("que_debemos_de_algo_es_de_las_deudas_y_no_de_las_aplicaciones", () => {
+  const data = { creditos: [{ id: "c1", proveedor: "Agroinsumos", concepto: "Fertilizante a crédito", monto: 9000, abonos: [], estado: "activo", fecha: "2026-11-01" }, { id: "c2", proveedor: "Ferretería", concepto: "Alambre", monto: 500, abonos: [], estado: "activo", fecha: "2026-11-01" }] };
+  const r = pregunta("¿Qué debemos de fertilizante?", data); assert.equal(r.consulta, "cuentas"); assert.equal(r.texto, "De «fertilizante» se debe $9,000 en 1 deuda:\n· Agroinsumos, Fertilizante a crédito: $9,000");
+  assert.match(pregunta("¿Cuánto debemos de semilla?", data).texto, /^No hay ninguna deuda que diga «semilla»\. Lo que sí hay:\nPor pagar: \$9,500 en 2 deudas\./); assert.match(pregunta("¿Cuánto debemos de este mes?", data).texto, /^Por pagar/);
+});
+test("que_se_hizo_y_quien_vino_tambien_se_preguntan_de_un_mes_por_su_nombre_o_de_unas_fechas", () => {
+  const data = { trabajadores: [{ id: "t1", nombre: "Anita", sueldo_dia: 400, activo: true }], actividadesContables: [{ id: "1", fecha: "2026-11-20", parcelaId: "p4", tipo: "Cultivar", registradoPor: { tipo: "trabajador", id: "t1" }, costoTotal: 1, costoMO: 1 }] };
+  for (const f of ["¿Qué hicieron en Rancho 4 en noviembre?", "¿Qué se hizo en Rancho 4 del 15 al 25 de noviembre?"]) { const r = pregunta(f, data); assert.equal(r?.consulta, "hoy", f); assert.match(r.texto, /en Rancho 4:\n· Cultivar: 1 día, 1 persona$/, f); }
+  assert.equal(pregunta("¿Quién vino en noviembre?", data)?.consulta, "hoy");
+});
