@@ -48,6 +48,12 @@ test("lo_ultimo_que_se_hizo_trae_lo_de_la_tabla_del_dia_aunque_le_falten_las_hor
   assert.deepEqual(loHecho({ actividades, eventos, hasta: "2026-12-25", cuantas: 1 }).map(x => [x.tipo, x.personas, x.quienes]), [["Aflojar hule", 2, undefined]]); assert.deepEqual(loHecho(), []);
 });
 
+test("descansar_o_cobrar_no_es_algo_que_se_hizo", () => {
+  const de = (id, tipo, mas = {}) => ({ id, fecha: "2026-12-25", tipo, trabajadorNombre: id, costoMO: 5, costoTotal: 5, _deRaya: {}, ...mas });
+  const actividades = [de("a", "Riego", { parcelaId: "p1" }), de("b", "Vacaciones", { _ausencia: "Vacaciones" }), de("c", "Día festivo", { _ausencia: "Día festivo" }), de("d", "Pago sin días escritos", { _deRaya: { sinDias: true } }), de("e", "Aguinaldo"), de("f", "Cuadrilla", { _cuenta: { personas: 12 } })];
+  assert.deepEqual(loHecho({ actividades, cuantas: Infinity }).map(x => x.tipo).sort(), ["Cuadrilla", "Riego"]);
+});
+
 // 25 dic: Aplicaciones decía «sin aplicaciones registradas» y el inicio del agrónomo «0 este mes», con setenta y ocho días de fumigar y fertilizar en la raya.
 test("fumigar_o_fertilizar_en_el_trabajo_tambien_es_una_aplicacion_aunque_no_diga_con_que", () => {
   const de = (id, fecha, parcelaId, tipo, mas = {}) => ({ id, fecha, parcelaId, tipo, trabajadorNombre: "ALGUIEN", _deRaya: {}, costoMO: 5, costoTotal: 5, ...mas });

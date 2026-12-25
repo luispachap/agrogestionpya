@@ -20,7 +20,7 @@ import { pagadoConLaRaya } from "./dineroMovido.js";
 import { llaveDeNombre } from "./costoRaya.js";
 import { estadoDeSemana } from "./cierres.js";
 import { vigentes } from "./eventos.js";
-import { T_PAGO, T_ABONO, semanaDe, modoDeSemana, ausenciasDe, diasSinNadie, pagosA, abonosDeSemana, saldoDe, cuentasDeCuadrillas, necesidadDeLaSemana } from "./pagos.js";
+import { T_PAGO, T_ABONO, T_AUSENCIA, semanaDe, modoDeSemana, ausenciasDe, diasSinNadie, pagosA, abonosDeSemana, saldoDe, cuentasDeCuadrillas, necesidadDeLaSemana } from "./pagos.js";
 
 const YA_SE_SABE = new Set(["trabajo", "calendario", "ausencia_pagada", "ausencia_sin_pago"]);
 // El personal con sueldo: de planta y encargados.
@@ -75,7 +75,10 @@ function lasCuadrillas(data, { desde, hasta, raya }) {
 export function semanasSinPagar(data, { hoy, ahora, semanas = 4 } = {}) {
   const lunes = sumarDias(hoy, -((new Date(`${hoy}T12:00:00Z`).getUTCDay() + 6) % 7)), sale = [];
   for (let k = 1; k <= semanas; k++) {
-    const desde = sumarDias(lunes, -7 * k), hasta = sumarDias(desde, 6), s = semanaDePago(data, { desde, hasta, hoy, ahora });
+    const desde = sumarDias(lunes, -7 * k), hasta = sumarDias(desde, 6), enEsa = (x) => x.fecha >= desde && x.fecha <= hasta;
+    // Una semana que sólo trae la raya de Excel no tiene nada por pagar: no se hace la cuenta de cada quien.
+    if (!(data.actividadesContables || []).some(a => !a._deRaya && enEsa(a)) && !(data.eventos || []).some(e => e.tipo === T_AUSENCIA && enEsa(e))) continue;
+    const s = semanaDePago(data, { desde, hasta, hoy, ahora });
     const debe = personalDeLaSemana(data).filter(Boolean).map(p => s.de(p)).filter(c => c.saldo.pendiente > 1), cuadrillas = lasCuadrillas(data, s).falta;
     const falta = Math.max(0, sumarDinero(sumarDinero(debe.map(c => c.saldo.pendiente)), -s.raya.sinDecir));
     if (falta > 1 || cuadrillas > 1) sale.push({ desde, hasta, falta: falta > 1 ? falta : 0, cuantas: falta > 1 ? debe.filter(c => !(c.quizaEnLaHoja?.ganado >= c.saldo.pendiente)).length : 0, cuadrillas });
@@ -119,7 +122,7 @@ export function loQueFaltaDeLaSemana(data, { desde, hasta, hoy, ahora }) {
 // que alcanzaba con un finiquito o un préstamo ya autorizado por entregar). El aguinaldo va por su lado (`aguinaldoEn`), y las vacaciones se pagan en su semana.
 export function loDemasPorEntregar(data, hoy) {
   const l = [], S = (xs) => sumarDinero(xs.map(x => Math.max(0, Number(x) || 0))), pon = (de, concepto, monto) => { if (monto > 0.004) l.push({ de, concepto, monto }); }, cuentas = data.prestaciones?.cuentas || [];
-  for (const s of semanasSinPagar(data, { hoy, ahora: new Date().toISOString() })) pon("semanas", `Semana ${periodoCorto(s.desde, s.hasta)}, sin pagar`, sumarDinero(s.falta, s.cuadrillas));
+  for (const s of semanasSinPagar(data, { hoy, ahora: new Date().toISOString() })) l.push({ de: "semanas", concepto: `Semana ${periodoCorto(s.desde, s.hasta)}, sin pagar`, monto: sumarDinero(s.falta, s.cuadrillas), desde: s.desde, hasta: s.hasta });
   pon("prestamos", "Préstamos autorizados por entregar", S(vivos(data.prestamos).filter(p => p._deEventos).map(p => p.porEntregar)));
   pon("bonos", "Bonos por pagar", S((data.bonos || []).map(b => b.pendiente)));
   // La prima vacacional que ya se dijo cuánto es, menos lo que se le ha pagado de ese año. Con una baja, va dentro de su finiquito.

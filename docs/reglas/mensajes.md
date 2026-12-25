@@ -185,3 +185,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   qué); si la otra mitad ya estaba (el gasto de esa deuda, la salida por cobrar de ese pago) se pregunta si es el mismo y se LIGA
   (`mismo`); del cambio a una ficha el hecho guarda sólo ese dato, nunca lo que gana ni su PIN, y un identificador que trae un nombre
   escrito va en clave (`refDe`); no se deshace en un teléfono que no ha bajado todo; cancelar y reactivar salen en la bitácora.
+
+**CUÁNTO FALTA PAGAR Y QUÉ SE HIZO EN LA SEMANA (25 dic; `src/consultas.js`).** «¿Cuánto falta de pagar?» es lo que falta de esta semana y lo que se
+quedó sin pagar de las anteriores, con la lista de ¿Alcanza?; «…de la semana pasada», sólo lo de ella. «Falta POR pagar», sin decir de quién, es
+todo lo que se debe. «¿Qué se hizo la semana pasada?» (o este mes, o en una parcela) junta los días por trabajo y lugar con `loHecho`: cuántos
+días y cuántos fueron el día que más; lo pagado sin decir qué días se dice aparte.

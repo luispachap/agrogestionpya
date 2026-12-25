@@ -55,9 +55,11 @@ export function pintadoSinHoras({ actividades = [], eventos = [], conBodega = fa
 }
 // LO ÚLTIMO QUE SE HIZO, de donde esté registrado y lo más nuevo primero: «Últimas actividades» del inicio y Personal → Actividades. Lo que ya cuenta
 // (`ultimasActividades`) y lo que está en la tabla del día y todavía no tiene su entrada y su salida (`sinHoras`, sin costo), hasta el día `hasta`: lo pintado para mañana no se ha hecho.
+// Unas vacaciones, un festivo, un pago sin días escritos o el aguinaldo cuestan (están en Movimientos y en los reportes), pero no son algo que se hizo.
+const seHizo = (a) => !!a && !esSoloConsumo(a) && !a._ausencia && !a._deRaya?.sinDias && !/^aguinaldo$/i.test(a.tipo || "");
 export function loHecho({ actividades = [], eventos = [], catalogo = new Map(), hasta = "", cuantas = 4, quien = null, nombre = null } = {}) {
   const pintado = pintadoSinHoras({ actividades, eventos, conBodega: true, nombre }).filter(x => !hasta || x.fecha <= hasta);
-  const l = [...pintado.map(({ actividad, ...x }) => ({ ...x, id: `tab:${x.fecha}|${x.parcelaId || x.cultivoBodega}|${actividad}`, tipo: actividad, costoTotal: 0, sinHoras: true })), ...ultimasActividades(actividades.filter(a => !esSoloConsumo(a)), { catalogo, cuantas: Infinity, quien })];
+  const l = [...pintado.map(({ actividad, ...x }) => ({ ...x, id: `tab:${x.fecha}|${x.parcelaId || x.cultivoBodega}|${actividad}`, tipo: actividad, costoTotal: 0, sinHoras: true })), ...ultimasActividades(actividades.filter(seHizo), { catalogo, cuantas: Infinity, quien })];
   return l.sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, cuantas);
 }
 // FUMIGAR O FERTILIZAR EN EL TRABAJO REGISTRADO, SIN DECIR CON QUÉ: la raya y la tabla del día traen el día, la parcela y quiénes, no el producto. Un renglón por día y

@@ -3582,6 +3582,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Dice que todavía no se sabe, y cuánto de lo que tomó la bodega no dice de qué cultivo fue."
+  },
+  {
+   "n": 305,
+   "modulo": "Mensajes",
+   "que": "El asistente no entendía «¿Cuánto falta de pagar?» ni «¿Qué se hizo la semana pasada?», teniendo las dos cuentas en la app",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Contesta lo que falta de la semana y lo que se quedó sin pagar de las anteriores, y el trabajo de varios días junto por lugar."
   }
  ],
  "no_se_pudo": [
