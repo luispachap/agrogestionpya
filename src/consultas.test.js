@@ -822,3 +822,10 @@ test("lo_del_prestamo_de_una_persona_se_contesta_de_su_prestamo", () => {
   assert.equal(pregunta("¿Cuánto le presté a Persona Uno?", data).clase, "sin_permiso"); assert.equal(entenderPregunta("¿Cuánto falta por pagar?").consulta, "cuentas"); assert.equal(entenderPregunta("¿A quién le prestamos?").consulta, "cuentas");
   assert.match(pregunta("¿Cuánto falta por pagarle a Persona Uno?", data, con).texto, /no hay nada registrado que se le deba|no hay nada registrado que le toque/, "eso es lo que se le debe a él, no su préstamo");
 });
+
+// 25 dic: el flujo decía que salieron $4,800 en gasolina para el almacén, y a «¿cuánto se gastó en gasolina?» se contestaba que nada, sin decirlo.
+test("lo_comprado_para_el_almacen_se_dice_aunque_todavia_no_sea_gasto", () => {
+  const data = { inventario: [{ id: "i1", nombre: "Gasolina" }, { id: "i2", nombre: "Urea" }], entradas_inv: [{ id: "e1", insumoId: "i1", fecha: "2026-12-03", cantidad: 200, costo_total: 4800 }, { id: "e2", insumoId: "i2", fecha: "2026-12-04", cantidad: 10, costo_total: 900 }, { id: "e3", insumoId: "i1", fecha: "2026-10-04", cantidad: 1, costo_total: 25 }] };
+  assert.match(pregunta("¿Cuánto se gastó en gasolina este mes?", data).texto, /no hay ningún trabajo ni gasto que diga «gasolina»\.[^]*\nPara el almacén se compró en esas fechas: \$4,800\. Cuenta como gasto cuando se usa\.$/);
+  assert.doesNotMatch(pregunta("¿Cuánto se gastó en diésel este mes?", data).texto, /almacén/); assert.doesNotMatch(pregunta("¿Cuánto se gastó en gasolina en Rancho 4 este mes?", data).texto, /almacén/, "lo del almacén no es de una parcela");
+});

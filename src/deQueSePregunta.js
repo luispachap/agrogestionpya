@@ -10,7 +10,7 @@ import { fmt, fmtN, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, 
 import { ultimosDias, ultimosMeses } from "./periodos.js";
 import { porCiclo, cuentasDe, analisisDe, vendidoSinCultivo } from "./porCiclo.js";
 import { nombreDelCultivo, apartadoDe, APARTADOS } from "./ciclosDelRancho.js";
-import { vendidoDe, gastadoDe, resultadoDe, fueraDeLosCiclos } from "./cuentas.js";
+import { vendidoDe, gastadoDe, resultadoDe, fueraDeLosCiclos, dineroDe } from "./cuentas.js";
 import { cicloDicho } from "./deQueCiclo.js";
 
 const SIGNOS = /[¿?¡!.,;:«»"']/g;
@@ -285,8 +285,10 @@ function loDeOtraCosa(que, h, { q, hoy, data, costoDe }) {
   const enCiclos = h.deCadaCultivo ? sumarDinero(ciclosDe(data, { ...h, otra: null }, hoy).map(c => (que === "gasto" ? c.total : c.ingresoTotal))) : 0;
   const total = h.deCadaCultivo ? `${Alza(h.diceCiclos)} ${/^los/.test(h.diceCiclos) ? "llevan" : "suma"} ${fmt(enCiclos)} de ${que === "gasto" ? "costo directo" : "ventas"}.` : suyo ? (que === "gasto" ? gastadoEn : vendidoEn)({ ...h, otra: null }, { q: p, hoy, data, costoDe }).texto.split("\n")[0]
     : que === "gasto" ? `Todo el rancho, en esas fechas: ${fmt(costoDe({ desde: p.desde, hasta: p.hasta }).rancho)} entre costo y gasto.` : `Todo lo vendido en esas fechas: ${fmt(r.ingresos)}.`;
-  if (!l.length) return { sinDatos: !deAntes, texto: [`${Inicio(p, h)} no hay ${que === "gasto" ? "ningún trabajo ni gasto" : "ninguna venta"} que diga ${dice}.`, deAntes ? `${Alza(a.dice)} sí: ${fmt(delAnio)}.` : total].join("\n") };
-  return { texto: [`${Inicio(p, h)}, de ${dice}:`.replace(",,", ","), ...l.map(x => x.dice), total, deAntes ? `${Alza(a.dice)}, de ${dice}: ${fmt(delAnio)}.` : ""].filter(Boolean).join("\n") };
+  // Lo que se compró de eso para el almacén: el dinero ya salió (está en el flujo) y todavía no es gasto (25 dic: se contestaba que nada, sin decirlo).
+  const busca = seBusca(h), comprado = que === "gasto" && !suyo ? sumarDinero(dineroDe(data).movs.filter(m => m.clase === "almacen" && m.fecha >= p.desde && m.fecha <= p.hasta && busca.test(normalP(`${m.concepto || ""} ${m.quien || ""}`))).map(m => m.monto)) : 0, almacen = comprado > 0 ? `Para el almacén se compró en esas fechas: ${fmt(comprado)}. Cuenta como gasto cuando se usa.` : "";
+  if (!l.length) return { sinDatos: !deAntes && !almacen, texto: [`${Inicio(p, h)} no hay ${que === "gasto" ? "ningún trabajo ni gasto" : "ninguna venta"} que diga ${dice}.`, deAntes ? `${Alza(a.dice)} sí: ${fmt(delAnio)}.` : total, almacen].filter(Boolean).join("\n") };
+  return { texto: [`${Inicio(p, h)}, de ${dice}:`.replace(",,", ","), ...l.map(x => x.dice), total, deAntes ? `${Alza(a.dice)}, de ${dice}: ${fmt(delAnio)}.` : "", almacen].filter(Boolean).join("\n") };
 }
 
 // ─── A quién ──────────────────────────────────────────────────────────────────────────────────────────────────────

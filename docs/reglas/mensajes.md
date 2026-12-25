@@ -198,6 +198,7 @@ al personal antes de pagar (`loQueNoVa`); no lleva dinero y también se le conte
 **«SE LE debe a…» es lo que debe el rancho** (contestaba lo que la gente nos debe): a los proveedores, sus deudas; a la gente, su semana; sin decir a quién, todo.
 «¿Quién trabajó en Rancho 1 esta semana?» (`quienesEnLugar`) son los de esa parcela con sus días, no la semana de todos. «¿Cuánto le falta a Fulano por pagar?», «¿cuánto le
 presté?» y «¿cuándo empieza a pagar?» son SU préstamo (`suPrestamo`, deUnaPersona.js), con lo que se quedó; «¿cuánto falta por pagarLE a Fulano?», lo que se le debe a él.
+**Lo comprado para el almacén se dice** al preguntar lo gastado en una cosa («¿cuánto se gastó en gasolina?»): el dinero ya salió —está en el flujo— y todavía no es gasto; se contestaba que nada.
 
 **DEL AGUINALDO SE CONTESTA CON SU HOJA (25 dic; `C.aguinaldo`).** «¿Cuánto se debe?», «¿ya se pagó?», «¿a quién le falta?» y «¿cuánto le toca a X?» salen de
 la hoja de todos (`aguinaldoEn`, la de Pagos al personal → Prestaciones): lo pagado, lo que falta, lo que trae la hoja de la semana sin registrar y a quién
