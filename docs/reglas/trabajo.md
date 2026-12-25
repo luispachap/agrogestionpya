@@ -269,6 +269,8 @@ Dirección «nadie ha checado» y el del encargado «Presentes hoy 0». Ahora ha
   **De un día que sólo está en la raya de Excel (25 dic), la raya dice quién y en qué**: cada quien con el nombre de su ficha si ya se ligó, y si no como lo
   escribió la hoja; una cuadrilla cuenta por los que eran. Una ausencia pagada no es un trabajo, ni un pago que no dice de qué días (`trabajadoEntre`, en el
   Resumen semanal, tampoco los cuenta). Los días que ya trae la hoja no salen en el inicio como olvidados (`diasDeLaRaya`).
+  **A quien no le toca trabajar ese día no se le echa de menos (25 dic, `descanso`)**: el domingo se dice «es domingo: a nadie le toca trabajar», y en un festivo, que lo es;
+  no se pide registrar el día ni se cuenta a nadie «sin ningún registro». A quien sí trabaja los domingos (sus días de asistencia) se le sigue esperando.
 - `src/diaDeCadaQuien.js`: qué pasó con cada persona cada día (trabajó y está dicho, está en la tabla, palomeado sin decir en qué,
   vacaciones, falta…). Lo leen Pase de lista, Jornadas, los avisos y «Mis días». Quien trabajó en la bodega ya tiene su día dicho.
   **Lo de la raya de Excel también se sabe (25 dic, `raya`)**: una semana con su raya adentro salía en blanco, como si nadie hubiera venido. De quien ya se

@@ -1,10 +1,11 @@
 // LO DE UNA SOLA PERSONA, preguntado al asistente (25 dic): «¿cuánto le toca a Fulano?», «¿qué hizo ayer?», «¿vino?». Es lo que se pregunta el sábado
 // y de una persona sólo sabía lo que se le pagó y lo que debe. No hace cuentas suyas: lo que le toca sale de `semanaDePago`, la de Pagos al personal,
 // y lo que hizo, de `trabajosDe`, lo mismo que ve ella en «Mis días». De quien no hay nada registrado no se dice que faltó: no se sabe. Puro.
-import { fmt, sumarDias, sumarDinero, diasConNombre, diaDeLaSemana, sueldoVigente, Alza } from "./calculos.js";
+import { fmt, sumarDias, sumarDinero, diaConNombre, diasConNombre, diaDeLaSemana, sueldoVigente, Alza } from "./calculos.js";
 import { normalP, parcelaDicha, periodoDicho, juntar, cuantos } from "./deQueSePregunta.js";
 import { semanaDePago, personalDeLaSemana } from "./semanaDePago.js";
 import { CLASES_AUSENCIA } from "./pagos.js";
+import { festivoEn } from "./festivos.js";
 import { trabajosDe, loHecho } from "./porPersona.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
@@ -25,6 +26,9 @@ export function diasDeCadaQuien(data, { desde, hasta, hoy, ahora }) {
     return { p, sem: { dias }, dias: dias.filter(d => d.estado === "trabajo").length + enSuRaya.length, sinExplicar: junta("sinExplicar"), faltanMarcas: junta("faltanMarcas"), restoDeLaHoja: sumarDinero(cs.filter(x => x.suya).map(({ c }) => c.restoDeLaHoja)), quizaEnLaHoja: cs.find(({ c }) => c.quizaEnLaHoja)?.c.quizaEnLaHoja || null, semana: cs.length === 1 ? cs[0].c : null };
   } };
 }
+
+// Los días que nadie registró, en una frase. Un festivo de ley no es un olvido: se dice que lo es, como en el inicio.
+export const decirNadie = (nadie) => { const l = nadie.filter(f => !festivoEn(f)); return [l.length ? `${l.length > 6 ? cuantos(l.length, "día", "días") : `El ${diasConNombre(l)}`} nadie tiene nada registrado.` : "", ...nadie.filter(f => festivoEn(f)).map(f => `El ${diaConNombre(f)} es festivo: ${festivoEn(f).nombre}.`)].filter(Boolean).join(" "); };
 
 // A quién se nombra, de los que cobran sueldo: { persona } · { varias } si a dos les queda el nombre · {} si a nadie.
 export function quienDelPersonal(frase, data = {}) {
@@ -47,7 +51,7 @@ export function loDeUnaPersona(frase, { data, hoy, ahora }) {
   const s = diasDeCadaQuien(data, { desde: largo ? sumarDias(hoy, 1) : p.desde, hasta: p.hasta, hoy, ahora: ahora || new Date().toISOString() }), c = s.de(q.persona), nombre = q.persona.nombre, parcela = (id) => (data.parcelas || []).find(x => x.id === id)?.nombre;   // (de medio año no se dice día por día quién no tiene registro)
   const suyas = trabajosDe(q.persona.id, { actividades: data.actividadesContables || data.actividades || [], eventos: data.eventos || [] }).filter(a => a.fecha >= p.desde && a.fecha <= p.hasta && a.fecha <= hoy);
   const hechos = loHecho({ actividades: suyas, catalogo: catalogoDeClaves(data.eventos || []), hasta: hoy, cuantas: Infinity }).map(x => ({ ...x, donde: lugarDeActividad(x, parcela) }));
-  const cuales = (l) => (l.length > 6 ? cuantos(l.length, "día", "días") : diasConNombre([...l].sort())), nadie = s.nadie, nadieDice = nadie.length ? `· ${nadie.length > 6 ? cuantos(nadie.length, "día", "días") : `El ${diasConNombre(nadie)}`} nadie tiene nada registrado.` : "";
+  const cuales = (l) => (l.length > 6 ? cuantos(l.length, "día", "días") : diasConNombre([...l].sort())), nadie = s.nadie, nadieDice = nadie.length ? `· ${decirNadie(nadie)}` : "";
   const ausentes = c.sem.dias.filter(d => d.estado.startsWith("ausencia") && d.fecha <= p.hasta), clases = [...new Set(ausentes.map(d => d.clase))].map(k => `· ${CLASES_AUSENCIA[k]?.nombre || "Ausencia"}: ${cuales(ausentes.filter(d => d.clase === k).map(d => d.fecha))}`);
   const dudas = [c.faltanMarcas.length ? `· En la tabla, sin entrada ni salida: ${cuales(c.faltanMarcas)}. Todavía no ${c.faltanMarcas.length === 1 ? "le cuenta" : "le cuentan"}.` : "", c.sinExplicar.length && !(c.restoDeLaHoja > 0) ? `· Sin ningún registro: ${cuales(c.sinExplicar)}. No se sabe si vino.` : "", nadieDice];
 
@@ -58,6 +62,7 @@ export function loDeUnaPersona(frase, { data, hoy, ahora }) {
     if (d?.estado === "trabajo" || d?.estado === "calendario") return con(true, `${p.dice}, ${nombre} tiene su día contado${d.estado === "calendario" ? " por su calendario" : ""}, sin decir en qué trabajó.`);
     if (c.faltanMarcas.length) return { texto: `${Alza(p.dice)}, ${nombre} está en la tabla del día, sin entrada ni salida.` };
     if (nadie.length) return { sinDatos: true, texto: `${Alza(p.dice)} nadie tiene nada registrado. No se sabe si ${nombre} vino.` };
+    if (d?.estado === "no_le_toca") return { sinDatos: true, texto: p.hasta < hoy ? `${Alza(p.dice)}, a ${nombre} no le tocaba trabajar, y no hay nada registrado ese día.` : `Hoy a ${nombre} no le toca trabajar, y no hay nada registrado.` };
     return { sinDatos: true, texto: `De ${nombre} no hay nada registrado ${p.dice}. No se sabe si vino.` };
   }
   const inicio = `${nombre}, ${p.dice}:`, resto = c.restoDeLaHoja > 0 ? LE_TOCA.test(n) ? `· De eso, la raya le pagó ${fmt(c.restoDeLaHoja)} sin decir de qué días.` : "· La raya le pagó algo sin decir de qué días." : "", quiza = c.quizaEnLaHoja ? "· La raya trae un pago a ese nombre y falta decir si es la misma persona." : "";

@@ -3,8 +3,8 @@
 // dice tal cual. Lo que no se registró no es un cero: es «no hay nada registrado hoy». De quien no checó no se dice
 // «no vino»: se dice «sin registro de entrada».
 import { resumenDelDia } from "./checador.js";
-import { vivos, sumarDinero, sumarDias, diaDeLaSemana } from "./calculos.js";
-import { registradosPorDia, diasSinNadie, ausenciasDe, CLASES_AUSENCIA } from "./pagos.js";
+import { vivos, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre } from "./calculos.js";
+import { registradosPorDia, diasSinNadie, ausenciasDe, leToca, CLASES_AUSENCIA } from "./pagos.js";
 import { pintadosSinMarcas, conSoloLaEntradaPuesta, cortesVigentes, instanteDeCorte, celdasDelDia } from "./cortes.js";
 import { estadoDeSemana } from "./cierres.js";
 import { vigentes } from "./eventos.js";
@@ -19,8 +19,12 @@ const nombreDe = (lista, id) => (lista || []).find(x => x.id === id)?.nombre || 
 export const porqueSinRegistro = (g) => (g.festivo ? `es festivo: ${g.festivo}` : "no se sabe si vinieron");
 const mayuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : "");
 export const decirDeLaGenteEnUna = (g) => mayuscula(decirDeLaGente(g).filter(x => g.conAlgo || !x.startsWith("nadie")).join(" · "));
+// EL DÍA QUE A NADIE LE TOCA TRABAJAR, casi siempre el domingo: «domingo», o vacío. A nadie se le echa de menos (25 dic: cada domingo el inicio de Dirección iba a
+// decir «22 sin ningún registro, no se sabe si vinieron», y una alarma falsa enseña a no hacerles caso).
+const descansoEn = (gente, fecha) => (gente.length && !gente.some(p => leToca(p, fecha)) ? diaConNombre(fecha).split(" ")[0] : "");
+export const esDescanso = (g) => `es ${g.descanso}: a nadie le ${g.pasado ? "tocaba" : "toca"} trabajar`;
 export const decirDeLaGente = (g) => [
-  g.checaron ? `${g.checaron} ${g.checaron === 1 ? "checó" : "checaron"} entrada${g.pasado ? "" : ` (${g.adentro} ${g.adentro === 1 ? "sigue" : "siguen"} adentro)`}` : g.deLaRaya ? "" : g.pasado ? "nadie checó entrada" : "nadie ha checado entrada",
+  g.checaron ? `${g.checaron} ${g.checaron === 1 ? "checó" : "checaron"} entrada${g.pasado ? "" : ` (${g.adentro} ${g.adentro === 1 ? "sigue" : "siguen"} adentro)`}` : g.deLaRaya ? "" : g.descanso ? esDescanso(g) : g.pasado ? "nadie checó entrada" : "nadie ha checado entrada",
   g.deLaRaya ? `${g.deLaRaya} ${g.deLaRaya === 1 ? "trabajó" : "trabajaron"} según la raya` : "",
   g.sinMarcas ? `${g.sinMarcas} en la tabla del día sin su entrada y su salida` : "", g.sinChecarConActividad ? `${g.sinChecarConActividad} con trabajo registrado sin checar` : "",
   g.porRevisar ? `${g.porRevisar} con marcas por revisar` : "", ...(g.explicados || []).map(x => `${x.clase.toLowerCase()}: ${x.cuantos}`), g.sinRegistro ? `${g.sinRegistro} sin ningún registro (${porqueSinRegistro(g)})` : ""].filter(Boolean);
@@ -75,14 +79,14 @@ export function hoyEnElRancho({ eventos = [], trabajadores = [], encargados = []
   const activos = (trabajadores || []).filter(p => p && p.activo !== false && !p._porBaja), conAlgo = registradosPorDia({ personas: activos, eventos, actividades: deHoy, asistencia, desde: hoy, hasta: hoy }).por.get(hoy) || new Set();
   for (const [id] of enRaya) if (activos.some(p => p.id === id)) conAlgo.add(id);
   // Quien se llama igual que alguien de la raya que nadie ha ligado: puede ser él. No se dice que no hay nada de él.
-  const quiza = new Set([...sinLigar.keys()].map(k => llaveDeNombre(k.slice(5)))), sinNada = activos.filter(p => !conAlgo.has(p.id) && !quiza.has(llaveDeNombre(p.nombre)));
+  const quiza = new Set([...sinLigar.keys()].map(k => llaveDeNombre(k.slice(5)))), sinNada = activos.filter(p => leToca(p, hoy) && !conAlgo.has(p.id) && !quiza.has(llaveDeNombre(p.nombre)));
   // De quien no trabajó pero ya se dijo por qué: cuántos de cada cosa (vacaciones, permiso…).
   const porque = new Map(); for (const e of ausenciasDe(eventos, { desde: hoy, hasta: hoy })) { const id = e.datos?.trabajadorId; if (!checaron.has(id) && !conActividad.has(id) && !pintados.has(id) && activos.some(p => p.id === id)) porque.set(id, CLASES_AUSENCIA[e.datos.clase]?.nombre || "Ausencia"); }
   for (const [id, ausencia] of enRaya) if (ausencia && !porque.has(id) && !checaron.has(id) && !conActividad.has(id) && !pintados.has(id) && activos.some(p => p.id === id)) porque.set(id, ausencia);
   const explicados = [...porque.values()].reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map()), nombres = (l) => l.map(p => p.nombre || "Sin nombre").sort((a, b) => a.localeCompare(b, "es"));
   return {
     gente: {
-      total: activos.length, festivo: festivoEn(hoy)?.nombre || "", conAlgo: conAlgo.size, sinMarcas: [...pintados].filter(id => !checaron.has(id)).length, explicados: [...explicados].map(([clase, cuantos]) => ({ clase, cuantos })),
+      total: activos.length, descanso: conAlgo.size || sinLigar.size ? "" : descansoEn(activos, hoy), festivo: festivoEn(hoy)?.nombre || "", conAlgo: conAlgo.size, sinMarcas: [...pintados].filter(id => !checaron.has(id)).length, explicados: [...explicados].map(([clase, cuantos]) => ({ clase, cuantos })),
       adentro: dia.adentro.length, salieron: dia.salieron.length, porRevisar: dia.porRevisar.length, checaron: checaron.size,
       sinChecarConActividad: [...conActividad].filter(id => !checaron.has(id)).length,
       sinRegistro: sinNada.length, pasado: hoy < deVerdad, deLaRaya: [...deLaRaya].filter(([id]) => !checaron.has(id) && !conActividad.has(id)).reduce((s, [, n]) => s + n, 0),
@@ -153,6 +157,8 @@ export function elTrabajoDeHoy({ eventos = [], personas = [], actividades = [], 
     conAlgoHoy: (por.get(hoy) || new Set()).size,
     sinMarcasHoy: sinMarcas(hoy),
     hoySinNada: sinNadie.includes(hoy),
+    // Por qué puede no haber nada hoy sin que falte nada: es domingo, o festivo de ley.
+    descanso: (por.get(hoy) || new Set()).size ? "" : descansoEn(gente, hoy), festivo: festivoEn(hoy)?.nombre || "",
     atrasados: sinNadie.filter(f => f < hoy && !festivoEn(f) && !enLaRaya.has(f)),
     sinMarcasAntes: antes.filter(f => !enLaRaya.has(f)).map(f => ({ fecha: f, cuantos: sinMarcas(f) })).filter(x => x.cuantos > 0),
     // Hoy sólo se dice cuando ya acabó el último corte: antes es lo normal (la salida va al final).

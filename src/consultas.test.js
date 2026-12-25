@@ -746,3 +746,8 @@ test("un_mes_se_cuenta_por_sus_dias_aunque_la_raya_quede_a_caballo", () => {   /
   assert.equal(r("¿Qué hizo Beltrano en noviembre?").split("\n").slice(0, 2).join("\n"), "Beltrano, en noviembre de 2026: 1 día de trabajo.\n· Riego en El 53: lunes 30"); assert.match(r("¿Cuánto ganó Beltrano en noviembre?"), /^Beltrano, en noviembre de 2026: ganó \$350 por 1 día\./);
   assert.match(r("¿Cuánto ganó Beltrano en diciembre?"), /^Beltrano, en diciembre de 2026 \(al 9\): ganó \$350 por 1 día\./); assert.match(r("¿Cuánto ganó Beltrano la semana pasada?"), /le tocaron \$700 por 2 días\.\n· Ya se le entregaron \$700/);
 });
+test("en_domingo_no_se_pregunta_por_quien_no_vino", () => {
+  const data = { trabajadores: [{ id: "t1", nombre: "Beltrano", activo: true, sueldo_dia: 400 }, { id: "t2", nombre: "Zutano", activo: true, sueldo_dia: 400 }] }, con = { hoy: "2026-12-28", pantallasDelRol: [...ADMIN, "nomina"], ahora: "2026-12-28T18:00:00Z" }, r = (f) => pregunta(f, data, con).texto;
+  for (const f of ["¿Quién trabajó el domingo?", "¿Quién vino ayer?"]) assert.match(r(f), /Con registro ese día: nadie\.\nEs domingo: a nadie le tocaba trabajar\.$/, f); assert.match(r("¿Quién faltó el domingo?"), /Es domingo: a nadie le tocaba trabajar\.$/); assert.doesNotMatch(r("¿Quién faltó el domingo?"), /no se sabe|Beltrano/);
+  assert.match(r("¿Qué se hizo ayer?"), /^Ayer, domingo 27, no hay nada registrado\. Es domingo: a nadie le tocaba trabajar\.$/); assert.equal(r("¿Vino Beltrano ayer?"), "Ayer, domingo 27, a Beltrano no le tocaba trabajar, y no hay nada registrado ese día."); assert.match(r("¿Quién vino hoy?"), /no se sabe si vinieron/);
+});

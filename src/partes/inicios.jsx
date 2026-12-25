@@ -105,7 +105,7 @@ function useTrabajoDeHoy(data) {
   return t && t.gente > 0 ? t : null;
 }
 // Si la tarjeta tiene algo que pedir (hoy sin registrar, días atrasados o gente sin entrada ni salida).
-const faltaAlgoDeHoy = (t) => !!t && (t.hoySinNada || t.conAlgoHoy === 0 || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 || t.atrasados.length > 0 || t.atrasadosDeAntes.length > 0 || t.sinMarcasAntes.length > 0 || t.sinSalidaAntes.length > 0);
+const faltaAlgoDeHoy = (t) => !!t && ((!t.descanso && !t.festivo && (t.hoySinNada || t.conAlgoHoy === 0)) || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 || t.atrasados.length > 0 || t.atrasadosDeAntes.length > 0 || t.sinMarcasAntes.length > 0 || t.sinSalidaAntes.length > 0);
 // `sinPagar`: lo que se quedó sin pagar de semanas anteriores (semanasSinPagar): al empezar otra semana, nadie lo decía.
 function ElTrabajoDeHoy({ t, onIr, conPagos = true, sinPagar = [] }) {
   const tarjeta = useTarjetaDelInicio("hoy");
@@ -115,13 +115,13 @@ function ElTrabajoDeHoy({ t, onIr, conPagos = true, sinPagar = [] }) {
   const abrir = (fecha) => onIr("eldia", { tab: "cortes", fecha });
   // AYER siempre a la mano (Migue, 22 dic: «para cargar lo de ayer, ¿cómo le hago?»): aunque ya tenga algo registrado.
   const ayer = sumarDias(hoy, -1), yaSale = [...t.atrasados, ...t.atrasadosDeAntes, ...t.sinMarcasAntes.map(x => x.fecha), ...t.sinSalidaAntes.map(x => x.fecha)].includes(ayer);
-  const nadaHoy = t.hoySinNada || t.conAlgoHoy === 0;
+  const nadaHoy = t.hoySinNada || t.conAlgoHoy === 0, libre = !nadaHoy ? "" : t.descanso ? `Hoy es ${t.descanso}: a nadie le toca trabajar.` : t.festivo ? `Hoy es festivo: ${t.festivo}.` : "", urge = nadaHoy && !libre;   // en domingo o en festivo no hay nada que reclamar
   const atrasados = t.atrasados;
   return (
-    <div className="card" role="region" aria-label="El trabajo de hoy" ref={tarjeta.ref} style={nadaHoy ? { borderColor: "var(--accent)" } : undefined}>
+    <div className="card" role="region" aria-label="El trabajo de hoy" ref={tarjeta.ref} style={urge ? { borderColor: "var(--accent)" } : undefined}>
       <div className="tarjeta-cab" style={{ marginBottom: 2 }}><div className="tarjeta-cab-tx"><div className="card-title" style={{ margin: 0 }}>El trabajo de hoy</div></div>{tarjeta.boton}</div>
-      <div className="text-sm" style={{ marginBottom: 8 }}>{nadaHoy ? "Hoy todavía no hay nada registrado." : `Hoy hay registro de ${t.conAlgoHoy} de ${t.gente} personas.`}{t.sinMarcasHoy > 0 ? ` A ${t.sinMarcasHoy === 1 ? "una" : t.sinMarcasHoy} le${t.sinMarcasHoy === 1 ? "" : "s"} falta su entrada y su salida: sin eso su día no cuenta.` : ""}{t.sinSalidaHoy > 0 ? ` A ${t.sinSalidaHoy === 1 ? "una" : t.sinSalidaHoy} le${t.sinSalidaHoy === 1 ? "" : "s"} falta su salida: sin ella, mañana su costo de hoy ya no llega a la parcela.` : ""}</div>
-      <button className={`btn ${nadaHoy || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 ? "btn-accent" : "btn-outline"}`} style={{ width: "100%" }} onClick={() => abrir(hoy)}>{nadaHoy ? "Registrar el trabajo de hoy" : "Abrir la tabla de hoy"}</button>
+      <div className="text-sm" style={{ marginBottom: 8 }}>{libre ? `${libre} Si alguien vino, se registra igual.` : nadaHoy ? "Hoy todavía no hay nada registrado." : `Hoy hay registro de ${t.conAlgoHoy} de ${t.gente} personas.`}{t.sinMarcasHoy > 0 ? ` A ${t.sinMarcasHoy === 1 ? "una" : t.sinMarcasHoy} le${t.sinMarcasHoy === 1 ? "" : "s"} falta su entrada y su salida: sin eso su día no cuenta.` : ""}{t.sinSalidaHoy > 0 ? ` A ${t.sinSalidaHoy === 1 ? "una" : t.sinSalidaHoy} le${t.sinSalidaHoy === 1 ? "" : "s"} falta su salida: sin ella, mañana su costo de hoy ya no llega a la parcela.` : ""}</div>
+      <button className={`btn ${urge || t.sinMarcasHoy > 0 || t.sinSalidaHoy > 0 ? "btn-accent" : "btn-outline"}`} style={{ width: "100%" }} onClick={() => abrir(hoy)}>{nadaHoy ? "Registrar el trabajo de hoy" : "Abrir la tabla de hoy"}</button>
       {!yaSale && <button className="btn btn-outline" style={{ width: "100%", marginTop: 6 }} onClick={() => abrir(ayer)}>Abrir la tabla de ayer ({diaConNombre(ayer)})</button>}
       {atrasados.length > 0 && <div style={{ marginTop: 10 }} role="group" aria-label="Días de esta semana sin registrar">
         <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Esta semana nadie tiene nada registrado {atrasados.length === 1 ? "este día" : "estos días"}. Si se trabajó, se registra igual que hoy; si no se trabajó, en esa misma tabla se dice por qué:</div>
@@ -366,7 +366,7 @@ function HoyEnElRancho({ data }) {
     <div className="card ancha" aria-label="Hoy en el rancho">
       <div className="card-title">Hoy en el rancho</div>
       <div className="text-xs text-muted mb-3">{fechaLarga(new Date())} · lo que se ha registrado hasta ahora. Lo que no aparece aquí no es que no pasó: es que nadie lo ha registrado.</div>
-      {renglon("Gente", g.conAlgo ? `Hay registro de ${g.conAlgo} de ${g.total} personas` : "Nadie ha checado entrada hoy", decirDeLaGenteEnUna(g))}
+      {renglon("Gente", g.conAlgo ? `Hay registro de ${g.conAlgo} de ${g.total} personas` : g.descanso ? decirDeLaGenteEnUna(g) : "Nadie ha checado entrada hoy", g.descanso ? "" : decirDeLaGenteEnUna(g))}
       {renglon("Trabajo", h.trabajos.length ? `${h.trabajos.length} ${h.trabajos.length === 1 ? "frente" : "frentes"} de trabajo` : "No hay trabajo registrado hoy",
         h.trabajos.slice(0, 6).map(t => `${t.actividad} en ${t.parcela}${t.personas ? ` (${t.personas})` : ""}`).join(" · ") + (h.trabajos.length > 6 ? ` · y ${h.trabajos.length - 6} más` : ""))}
       {renglon("Gastos capturados", h.gastos.cuantos ? `${fmt(h.gastos.total)} en ${h.gastos.cuantos}` : "Ninguno capturado hoy", h.gastos.lista.slice(0, 3).map(x => `${x.concepto || "sin concepto"} ${fmt(x.monto)}`).join(" · "))}

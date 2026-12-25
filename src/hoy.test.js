@@ -71,6 +71,18 @@ test("en_un_festivo_de_ley_se_dice_que_es_festivo_a_quien_no_tiene_registro", ()
   assert.equal(decirDeLaGenteEnUna(gente("2026-12-25")), "2 sin ningún registro (es festivo: Navidad)"); assert.equal(decirDeLaGenteEnUna(gente("2026-12-24")), "2 sin ningún registro (no se sabe si vinieron)");
 });
 
+// 25 dic: cada domingo el inicio de Dirección iba a decir «nadie ha checado · 22 sin ningún registro (no se sabe si vinieron)», y el de la administración, que
+// faltaba registrar el día. Al que no le toca trabajar ese día no se le espera.
+test("a_quien_no_le_toca_trabajar_ese_dia_no_se_le_echa_de_menos", () => {
+  const DOMINGO = "2026-12-27", personas = [{ id: "t1", nombre: "Uno", activo: true }, { id: "t2", nombre: "Dos", activo: true }], de = (trabajadores, fecha = DOMINGO, eventos = []) => hoyEnElRancho({ trabajadores, eventos, hoy: fecha, ahora: `${fecha}T18:00:00.000Z` }).gente, casa = (gente, fecha = DOMINGO, eventos = []) => elTrabajoDeHoy({ personas: gente, eventos, hoy: fecha, ahora: `${fecha}T18:00:00.000Z` });
+  assert.equal(de(personas).sinRegistro, 0); assert.deepEqual(de(personas).quienes.sin, []); assert.equal(decirDeLaGenteEnUna(de(personas)), "Es domingo: a nadie le toca trabajar"); assert.equal(casa(personas).descanso, "domingo");
+  // Quien sí trabaja los domingos (el velador) sí se espera; y si alguien vino, se dice.
+  const velador = [...personas, { id: "t3", nombre: "Tres", activo: true, diasAsistencia: [6, 7] }]; assert.equal(decirDeLaGenteEnUna(de(velador)), "1 sin ningún registro (no se sabe si vinieron)"); assert.deepEqual(de(velador).quienes.sin, ["Tres"]); assert.equal(casa(velador).descanso, "");
+  const vino = [{ id: "m1", tipo: "marca", estado: "vigente", cuando: `${DOMINGO}T14:00:00.000Z`, fecha: DOMINGO, datos: { trabajadorId: "t1", sentido: "entrada", via: "pin" } }]; assert.equal(de(personas, DOMINGO, vino).conAlgo, 1); assert.equal(decirDeLaGenteEnUna(de(personas, DOMINGO, vino)), "1 checó entrada (1 sigue adentro)");
+  // Entre semana todo sigue igual, y el festivo se dice también en el trabajo de hoy.
+  assert.equal(de(personas, "2026-12-28").sinRegistro, 2); assert.equal(casa(personas, "2026-12-28").descanso, ""); assert.equal(casa(personas, "2026-12-25").festivo, "Navidad"); assert.equal(casa(personas, "2026-12-28").festivo, "");
+});
+
 // 25 dic: «¿qué se hizo el 15 de diciembre?» contestaba «registro de 0 de 22, nadie checó, no se sabe si vinieron», y abajo cada trabajo con «0 personas»: ese
 // día sólo está en la raya, y la raya sí dice quién lo hizo.
 test("un_dia_que_solo_esta_en_la_raya_dice_quien_trabajo_y_en_que", () => {

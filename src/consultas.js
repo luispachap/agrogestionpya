@@ -29,11 +29,11 @@ import { riegosDe, pozosDe, ultimoRiego, trabajosDeRiego, riegosSinParcela } fro
 import { porCiclo } from "./porCiclo.js";
 import { leFaltaVencimiento } from "./deudas.js";
 import { semanaDePago } from "./semanaDePago.js";
-import { sobreUno, deDinero, quienDelPersonal, nombreDicho, loDeUnaPersona, diasDeCadaQuien } from "./deUnaPersona.js";
+import { sobreUno, deDinero, quienDelPersonal, nombreDicho, loDeUnaPersona, diasDeCadaQuien, decirNadie } from "./deUnaPersona.js";
 import { CLASES_AUSENCIA } from "./pagos.js";
 import { salidasDe, estadisticaPorCategoria } from "./salidas.js";
 import { rendimientoPorBascula } from "./rendimiento.js";
-import { hoyEnElRancho, decirDeLaGente, porqueSinRegistro, trabajadoEntre } from "./hoy.js";
+import { hoyEnElRancho, decirDeLaGente, porqueSinRegistro, esDescanso, trabajadoEntre } from "./hoy.js";
 import { gastosComoSePagaron, resultadoDe, flujoDe } from "./cuentas.js";
 import { faltaLaBodega, DICE_SIN_LA_BODEGA } from "./bodegaYRancho.js";
 import { resumenDelPeriodo, ATRASO_DIAS } from "./climaHistorico.js";
@@ -337,7 +337,7 @@ function quienesEnVariosDias(p, { data, hoy, ahora }) {
   const linea = (titulo, l) => (l?.length ? `· ${titulo}: ${juntar(l)}` : ""), completos = cuentas.filter(c => c.dias && !sin.includes(c) && !deLaHoja.includes(c) && !sinMarcas.includes(c) && !quiza.includes(c) && !ausente(c).length);
   return { irA: "resumen", texto: [`${d}, de ${cuantos(cuentas.length, "persona", "personas")}:`, clases.includes("falta") ? suyos("falta") : "", con("Sin ningún registro algún día (no se sabe si vinieron)", sin, c => c.sinExplicar), con("En la tabla, sin entrada ni salida", sinMarcas, c => c.faltanMarcas),
     ...clases.filter(k => k !== "falta").map(suyos), linea("La raya les pagó algo sin decir qué días", deLaHoja.map(c => c.p.nombre)), linea("La raya trae su nombre y falta decir si es la misma persona", quiza.map(c => c.p.nombre)),
-    linea("Con todos los días que se han registrado", completos.map(c => c.p.nombre)), nadie.length ? `${nadie.length > 4 ? `${cuantos(nadie.length, "día", "días")}` : `El ${diasConNombre(nadie)}`} nadie tiene nada registrado.` : ""].filter(Boolean).join("\n") };
+    linea("Con todos los días que se han registrado", completos.map(c => c.p.nombre)), decirNadie(nadie)].filter(Boolean).join("\n") };
 }
 C.hoy = {
   nombre: "Lo que se hizo un día y quién vino", pantallas: ["eldia", "operacion", "resumen"], irA: "eldia", ejemplo: "¿Qué se ha hecho hoy?",
@@ -360,13 +360,15 @@ C.hoy = {
       return { texto: [`${Dice(p).replace(/,$/, "")}:`, ...l.map(t => `· ${t.actividad}${dondeFue(t)}: ${t.nombres.length ? juntar(t.nombres) : cuantos(t.personas || t.registros, "persona", "personas")}`)].join("\n") };
     }
     const g = h.gente, deEseDia = esHoy ? "hoy" : "ese día", encima = esHoy ? [] : [`${Dice(p).replace(/,$/, "")}:`];
+    const libre = g.descanso ? `${Alza(esDescanso(g))}.` : "";   // el domingo no se pregunta quién faltó
     if (PIDE_QUIEN.test(n) && g.total) {
       const q = g.quienes, no = [...q.explicados.map(x => `· ${x.clase}: ${juntar(x.nombres)}`), q.sin.length ? `· Sin ningún registro (${porqueSinRegistro(g)}): ${juntar(q.sin)}` : ""].filter(Boolean);
+      if (libre) return { texto: [...encima, PIDE_LOS_QUE_NO.test(n) ? "" : `Con registro ${deEseDia}: nadie.`, libre].filter(Boolean).join("\n") };
       if (PIDE_LOS_QUE_NO.test(n)) return { texto: [...encima, no.length ? `De ${g.total} personas, no hay trabajo registrado de:` : `Hay registro de las ${g.total} personas.`, ...no].join("\n") };
       return { texto: [...encima, `Con registro ${deEseDia}: ${q.con.length ? juntar(q.con) : esHoy ? "nadie todavía" : "nadie"}.`, ...no].join("\n") };
     }
     const dinero = rolPuede("contabilidad");
-    if (!h.hayAlgo && !(dinero && (h.gastos.cuantos || h.ventas.cuantos || h.pagos.cuantos))) return { sinDatos: true, texto: esHoy ? "Hoy no hay nada registrado todavía: nadie ha checado, ni hay trabajo ni aplicaciones capturadas. Eso no quiere decir que nadie vino." : `${Dice(p)} no hay nada registrado. Eso no quiere decir que nadie vino.` };
+    if (!h.hayAlgo && !(dinero && (h.gastos.cuantos || h.ventas.cuantos || h.pagos.cuantos))) return { sinDatos: true, texto: libre ? `${Dice(p)} no hay nada registrado. ${libre}` : esHoy ? "Hoy no hay nada registrado todavía: nadie ha checado, ni hay trabajo ni aplicaciones capturadas. Eso no quiere decir que nadie vino." : `${Dice(p)} no hay nada registrado. Eso no quiere decir que nadie vino.` };
     const lineas = [...encima, `Gente: hay registro de ${g.conAlgo} de ${g.total}; ${decirDeLaGente(g).join("; ")}.`];
     if (h.trabajos.length) lineas.push("Trabajo registrado:", ...h.trabajos.slice(0, 6).map(t => `· ${t.actividad}${dondeFue(t)}: ${cuantos(t.personas, "persona", "personas")}`), h.trabajos.length > 6 ? `· Y ${h.trabajos.length - 6} más` : "");
     else lineas.push(esHoy ? "Trabajo: nada registrado todavía." : "Trabajo: nada registrado.");
