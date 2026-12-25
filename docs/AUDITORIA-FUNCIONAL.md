@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (269: 269 corregidos, 10 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (270: 270 corregidos, 11 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -378,6 +378,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 267 | Inicio | El mismo trabajo de la bodega se llamaba de cuatro modos: «Bodega» en el inicio de Dirección en la mañana y «Sin parcela» en cuanto la gente checaba su salida (a medio día, en dos renglones), «Bodega (general)» en la tabla del día y «General» en Movimientos | P2 | Corregido **sin publicar**: Un solo nombre, el de la tabla del día (`nombreDeBodega`), y un solo renglón tenga o no sus marcas. |
 | 268 | Reportes | En los reportes agrupados por parcela (el «Reporte completo por parcela» y los demás) todo el trabajo de bodega salía junto con el nombre del primer cultivo: «Bodega · Frijol» con lo del ajo, el chile y el frijol; igual lo que no dice su parcela | P1 | Corregido **sin publicar**: Cada cultivo tiene su renglón. Los totales del reporte estaban bien: era el nombre del renglón. Una regla revisa cada forma de agrupar, renglón por renglón. |
 | 269 | Reportes | En el diseñador de reportes, por persona, la misma persona salía dos veces: la de la raya con su apellido y la de la app con su apodo, aunque ya se hubiera dicho quién es; y lo que alguien capturó por sí mismo salía «sin persona dicha» | P2 | Corregido **sin publicar**: Se dice con el nombre de su ficha, y lo de cada quien cuadra con su ficha. Si la raya trae un nombre igual al de una ficha y nadie ha dicho que es la misma, salen aparte y dice que falta decir quién es. |
+| 270 | Reportes | Lo pagado a destajo contaba como personas: «300X12» (trescientas cajas a doce pesos) eran 300 jornadas y «150X40» de una cuadrilla, 150 personas en Movimientos. En los reportes con jornadas la mano de obra por jornada salía muy por debajo o muy por arriba de lo que cuesta un día | P2 | Corregido **sin publicar**: Un precio que no paga el día de una persona son piezas. De un destajo de cuadrilla, un flete o un pago a un grupo no se inventa cuántos eran: no suma jornadas y el reporte dice cuánto dinero es. |
 
 ## Lo que no se pudo ejecutar y por qué
 

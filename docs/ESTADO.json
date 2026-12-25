@@ -3267,6 +3267,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Se dice con el nombre de su ficha, y lo de cada quien cuadra con su ficha. Si la raya trae un nombre igual al de una ficha y nadie ha dicho que es la misma, salen aparte y dice que falta decir quién es."
+  },
+  {
+   "n": 270,
+   "modulo": "Reportes",
+   "que": "Lo pagado a destajo contaba como personas: «300X12» (trescientas cajas a doce pesos) eran 300 jornadas y «150X40» de una cuadrilla, 150 personas en Movimientos. En los reportes con jornadas la mano de obra por jornada salía muy por debajo o muy por arriba de lo que cuesta un día",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Un precio que no paga el día de una persona son piezas. De un destajo de cuadrilla, un flete o un pago a un grupo no se inventa cuántos eran: no suma jornadas y el reporte dice cuánto dinero es."
   }
  ],
  "no_se_pudo": [

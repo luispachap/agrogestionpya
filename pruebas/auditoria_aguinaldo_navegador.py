@@ -54,7 +54,7 @@ with sync_playwright() as p:
     A.get_by_label("Qué prestación").select_option("aguinaldo"); A.get_by_label("De qué periodo").select_option("2026"); A.wait_for_timeout(300)
     m = plano(modal(A).inner_text())
     # Calculado hasta hoy (19 nov): 15 días × 323 de 365 × $500 = $6,636.99.
-    caso("al determinar el aguinaldo 2026 propone, hasta hoy, 15 días × 323/365 × $500 = $6,636.99, sin imponerlo", "saldrían $6,636.99" in m and "× 500 (su sueldo de la semana (3500) entre 7" in m, m[:500])
+    caso("al determinar el aguinaldo 2026 propone, hasta hoy, 15 días × 323/365 × $500 = $6,636.99, sin imponerlo", "saldrían $6,636.99" in m and "× $500 (su sueldo de la semana ($3,500) entre 7" in m, m[:500])
     ctx.close()
 
     # ══ EL DE TODOS, EN UNA HOJA (23 dic): cinco personas, una sin fecha de ingreso y una que ya no trabaja ══

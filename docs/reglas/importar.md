@@ -208,7 +208,10 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   de foto y las de 2024 siguen como antes. «De la raya al costo» tiene el mismo «Acomodar todo así» para lo que llegue
   después (una parcela dada de alta ahí, por ejemplo). En la raya: **«17X350» es una cuadrilla** (17 personas a 350 el
   día) y «49X40 12X12» destajo: lo pagado del renglón se reparte entre sus días en ESA proporción (`importeDelDia`; sólo
-  la primera opción de «17X350 O 19X350»; «35O» es 350); **GO = mantenimiento** («TRAC ALTO» dice qué tractor:
+  la primera opción de «17X350 O 19X350»; «35O» es 350); **un precio que no paga el día de una persona (menos de
+  $100) son piezas** aunque venga solo: «300X12» son cajas y «150X40» lo que hizo una cuadrilla (24 dic: contaban como 300 y
+  150 personas, y la mano de obra por jornada de la cosecha del ajo no quería decir nada; `MINIMO_DE_UN_DIA`). Del destajo de una
+  cuadrilla, de un flete o de un pago de golpe no se sabe cuántos eran: no suma jornadas y el reporte dice cuánto dinero es; **GO = mantenimiento** («TRAC ALTO» dice qué tractor:
   `trabajoGeneralDe`) **y GA = ganado** van a general, no a una parcela; el cultivo que Luis ya dijo en «Claves de las
   rayas» (MA = Maíz amarillo, TR = Jitomate…) manda sobre cómo empieza la palabra (`cultivoConCatalogo`). Papeles ya deja
   escoger un Excel y dice que va en Importar. Recorrido: `raya_costo` (25).

@@ -119,3 +119,12 @@ test("en_el_reporte_por_persona_cada_quien_sale_una_vez_y_con_el_nombre_de_su_fi
   const g = armarReporte(renglonesConCiclo(registrosDe(data), { siembras }), { periodo: "todo", agrupar: ["persona"] }, { hoy: "2026-12-24" }).grupos.map(x => [x.nombre, x.costo]);
   assert.deepEqual(g, [["Cuadrilla Uno", 6], ["Encargado Uno", 7], ["Inés", 10], ["INES (raya, falta decir quién es)", 90], ["Otra Persona", 5], ["Perla", 800], ["Sin persona dicha", 4]], "de quien nadie ha dicho quién es no se adivina");
 });
+
+test("lo_pagado_a_destajo_o_por_un_grupo_no_inventa_jornadas_y_el_reporte_lo_dice", () => {
+  const raya = (id, mo, cuenta, mas = {}) => act(id, "2026-03-02", "Corte", mo, { trabajadorNombre: "Persona Uno", _deRaya: { dia: "x", ...(cuenta ? { cuenta } : {}) }, ...mas });
+  const rs = renglonesConCiclo(registrosDe({ actividadesContables: [raya("a", 500), raya("b", 5950, { personas: 17, precio: 350 }), raya("c", 3600, { piezas: [{ n: 300, precio: 12 }] }), raya("d", 240, { piezas: [{ n: 6, precio: 40 }] }), raya("e", 400, { piezas: [{ n: 10, precio: 40 }] }, { trabajadorNombre: "Cuadrilla Prueba" }),
+    raya("f", 783.33, { personas: 1, precio: 783.33 }, { tipo: "Flete de cuadrilla" }), raya("g", 8500), { ...raya("h", 350), _deRaya: { dia: "x", ausencia: "vacaciones" } }] }), { siembras });
+  const una = (id) => rs.find(r => r.id === id).jornadas; assert.deepEqual(["a", "b", "c", "d", "e", "f", "g", "h"].map(una), [1, 17, 0, 1, 0, 0, 0, 0], "un día, la cuadrilla de 17, 300 cajas, el destajo de uno, el de una cuadrilla, el flete, un pago que no es el día de una persona, y vacaciones");
+  const rep = armarReporte(rs, { periodo: "todo", agrupar: ["actividad"], extras: ["jornadas", "porJornada"] }, { hoy: "2026-12-24" });
+  assert.equal(rep.total.jornadas, 19); assert.equal(rep.total.porJornada, Math.round((500 + 5950 + 240) / 19 * 100) / 100); assert.ok(hojaDelDiseno(rep).notas.some(n => /\$13,283\.33 de mano de obra se pagaron a destajo, por flete o a un grupo sin decir cuántos eran: no suman jornadas\./.test(n)), hojaDelDiseno(rep).notas.join(" · "));
+});

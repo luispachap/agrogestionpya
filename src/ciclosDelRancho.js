@@ -28,7 +28,7 @@ import { naceDeLaRaya } from "./siembras.js";
 import { cicloDelAjo, momentoDe, MOMENTOS } from "./cicloAgricola.js";
 import { cultivoConCatalogo, nombreDeCultivo } from "./costoRaya.js";
 import { cultivoParecido } from "./textoDeRaya.js";
-import { quienLoHizo } from "./porPersona.js";
+import { quienLoHizo, esCuadrilla, TOPE_DE_UN_DIA } from "./porPersona.js";
 
 export const SEPARACION_DIAS = 60, PREPARACION_DIAS = 150;
 // Cómo se llama cada momento en la tarjeta de ciclos: aquí la preparación es de semilla Y de tierras.
@@ -63,9 +63,13 @@ export function cultivoEscrito(texto, catalogo = new Map()) {
 
 // Jornadas = días de una persona. Una cuadrilla dice cuántas personas; con horas, ocho horas son una jornada. Un corte de la bitácora es
 // su parte del día (`peso`): los tres de un día son una jornada, no tres (24 dic).
+// De lo pagado a destajo («300X12»: cajas a $12), por un flete o de golpe a un grupo no se sabe cuántas personas fueron: cero, y el reporte dice cuánto dinero
+// es. El destajo de uno solo, si cabe en lo que gana una persona, sí es su día.
 function jornadasDe(a, mo) {
-  if (!(mo > 0) || a._deRaya?.ausencia || a._deRaya?.sinDias) return 0;
-  const parte = Number(a._deRaya?.peso) || 1, p = Number(a._deRaya?.cuenta?.personas || a.cuadrilla_personas) || 0; if (p > 0 || parte < 1) return Math.round((p || 1) * parte * 10000) / 10000;
+  if (!(mo > 0) || a._deRaya?.ausencia || a._deRaya?.sinDias || /^flete\b/i.test(a.tipo || "")) return 0;
+  const parte = Number(a._deRaya?.peso) || 1;
+  if (a._deRaya && !(a._deRaya.cuenta?.personas > 0) && (mo > TOPE_DE_UN_DIA || (a._deRaya.cuenta?.piezas && esCuadrilla(a.trabajadorNombre)))) return 0;
+  const p = Number(a._deRaya?.cuenta?.personas || a.cuadrilla_personas) || 0; if (p > 0 || parte < 1) return Math.round((p || 1) * parte * 10000) / 10000;
   const h = Number(a.horas_trab || a.horas) || 0; if (h > 0 && !a._deRaya) return Math.round((h / 8) * 100) / 100;
   return 1;
 }

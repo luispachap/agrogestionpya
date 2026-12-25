@@ -48,3 +48,8 @@ test("la_bodega_se_llama_igual_en_todas_las_pantallas_y_lo_general_de_la_raya_no
   const todos = ["src", "src/pantallas", "src/partes"].flatMap(d => readdirSync(d).filter(f => /\.jsx?$/.test(f) && !/\.test\./.test(f)).map(f => `${d}/${f}`));
   const otros = todos.filter(f => f !== "src/cuadrillas.js" && /"Bodega \(general\)"|`Bodega · \$\{/.test(readFileSync(f, "utf8"))); assert.deepEqual(otros, [], "el nombre de la bodega lo dice nombreDeBodega");
 });
+
+test("en_movimientos_lo_de_un_destajo_dice_cuantas_piezas_y_no_cuantas_personas", async () => {
+  const { trabajoPorDia } = await import("./acomodoRaya.js"), nota = (cuenta) => trabajoPorDia([{ id: "a", fecha: "2026-10-01", tipo: "Corte", costoTotal: 10, trabajadorNombre: "Persona Uno", _deRaya: { cuenta } }])[0].personas[0].nota;
+  assert.equal(nota({ personas: 17, precio: 350 }), "17 personas"); assert.equal(nota({ piezas: [{ n: 300, precio: 12 }] }), "300 a $12"); assert.equal(nota({ piezas: [{ n: 49, precio: 40 }, { n: 12, precio: 12.5 }] }), "49 a $40 y 12 a $12.50"); assert.equal(nota({ personas: 1, precio: 783.33 }), "");
+});

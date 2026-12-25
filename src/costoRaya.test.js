@@ -135,6 +135,13 @@ test("una_cuadrilla_escrita_17x350_y_un_destajo_49x40_reparten_lo_pagado_en_esa_
   assert.equal(sumarDinero(r.actividades.map(a => a.costoTotal)), 9000);
 });
 
+// 24 dic: «300X12+FLETE» (cajas a $12) y «150X40» de una cuadrilla salían como 300 y 150 personas: días de trabajo que nadie hizo.
+test("tantas_piezas_a_tanto_no_son_tantas_personas", () => {
+  const cuenta = (texto, monto) => costoDeLaRaya({ historico: [pago(5, monto), dia(5, "2026-01-05", texto)], catalogo: cat, ligas, parcelas }).actividades[0]._deRaya.cuenta;
+  assert.deepEqual(cuenta("A08 SF3 AJO 300X12+FLETE", 3600), { piezas: [{ n: 300, precio: 12 }], escrito: 3600 }); assert.deepEqual(cuenta("A08 SF3 AJO 150X40", 6000), { piezas: [{ n: 150, precio: 40 }], escrito: 6000 });
+  assert.deepEqual(cuenta("A08 SF3 AJO 3X200", 600), { personas: 3, precio: 200, escrito: 600 }); assert.deepEqual(cuenta("A08 SF3 AJO 17X350", 5950), { personas: 17, precio: 350, escrito: 5950 });
+});
+
 test("arreglar_un_tractor_y_lo_del_ganado_van_a_general_y_dicen_que_tractor", () => {
   // Luis, 10 dic: «cuando dice reparar estaban reparando algo; TRAC ALTO es un tractor alto».
   assert.deepEqual(trabajoGeneralDe({ actividad: "GO1", escrito: { actividad: "GO1 TRAC ALTO CON CAVINA" } }), { que: "mantenimiento", maquina: "Tractor alto con cabina" });

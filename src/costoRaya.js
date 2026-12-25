@@ -47,6 +47,8 @@ export function claseDeDia(r) {
 
 // Lo que el día dice que costó (Luis, 10 dic: «cuando dice 10x350 es una cuadrilla: tantas personas a tanto diario»;
 // «49X40 12X12» es destajo: tantas piezas a tanto). Sólo la PRIMERA opción de «17X350 O 19X350»; «35O» es 350.
+// El día de una persona nunca cuesta menos de esto: «300X12» son cajas a $12 y «150X40» lo que hizo una cuadrilla, no 300 ni 150 personas (24 dic).
+const MINIMO_DE_UN_DIA = 100;
 export function importeDelDia(d) {
   const t = plano(d?.escrito?.actividad || d?.observacion || "").replace(/(\d)O(?=\d|\b)/g, "$10").split(/\s+O\s+/)[0];
   const partes = [...t.matchAll(/(\d+)\s*[X×*]\s*\$?(\d+(?:\.\d+)?)/g)].map(m => ({ n: Number(m[1]), precio: Number(m[2]) })).filter(x => x.n > 0 && x.precio > 0);
@@ -375,7 +377,7 @@ export function costoDeLaRaya({ historico = [], catalogo = new Map(), ligas = ne
       }
       if (clase === "pagado_sin_trabajo") return renglon(d.fecha, partes[i], { parcelaId: null, _ausencia: ausencia }, d, `Se pagó sin trabajar en una parcela (${d.observacion || d.escrito?.actividad || d.actividad}).`);
       const x = destinoDe(d, { ...ctx, semana: suyos }), im = importes[i];
-      if (im.partes.length) x.destino._cuenta = im.partes.length === 1 ? { personas: im.partes[0].n, precio: im.partes[0].precio, escrito: im.monto } : { piezas: im.partes, escrito: im.monto };
+      if (im.partes.length) x.destino._cuenta = im.partes.length === 1 && im.partes[0].precio >= MINIMO_DE_UN_DIA ? { personas: im.partes[0].n, precio: im.partes[0].precio, escrito: im.monto } : { piezas: im.partes, escrito: im.monto };
       renglon(d.fecha, partes[i], x.destino, d, x.porque);
       if (d !== d0) { const a = actividades[actividades.length - 1]; a._deRaya.escrito = d0.escrito?.actividad || d0.observacion || ""; a._deRaya.leidoComo = d._leidoComo; }
     });

@@ -9,7 +9,7 @@
 // Las cifras son las de siempre: cada renglón con su ciclo sale de `renglonesConCiclo` (la misma cuenta de la tarjeta de
 // ciclos y del cierre). Aquí sólo se FILTRA y se AGRUPA, en centavos exactos; la suma de los grupos es el total (hay prueba).
 // No escribe nada. El diseño se puede guardar en el aparato para volverlo a sacar (`LLAVES` lo guarda la pantalla).
-import { sumarDinero, sumarDias } from "./calculos.js";
+import { sumarDinero, sumarDias, fmt } from "./calculos.js";
 import { ultimosMeses } from "./periodos.js";
 import { MOMENTOS_DEL_CICLO, APARTADOS, apartadoDe } from "./ciclosDelRancho.js";
 import { mesEnPalabras } from "./reportesPdf.js";
@@ -102,12 +102,13 @@ export function armarReporte(renglones = [], diseno = DISENO_INICIAL, { hoy, nom
   if (niveles.includes("concepto")) rs = rs.flatMap(porConcepto);
   const val = (r, dim) => dim === "concepto" ? r._concepto : valorDe(r, dim, { nombreParcela });
   const ex = new Set(d.extras || []);
-  const vacio = () => ({ costo: 0, ingresos: 0, n: 0, jornadas: 0, manoDeObraJ: 0, _aplicado: new Map(), ...(d.conceptos ? Object.fromEntries(Object.keys(CONCEPTOS).map(k => [k, 0])) : {}) });
+  const vacio = () => ({ costo: 0, ingresos: 0, n: 0, jornadas: 0, manoDeObraJ: 0, sinJornadas: 0, _aplicado: new Map(), ...(d.conceptos ? Object.fromEntries(Object.keys(CONCEPTOS).map(k => [k, 0])) : {}) });
   const sumar = (t, r) => {
     if (r.tipo === "ingreso") t.ingresos = sumarDinero(t.ingresos, r.monto);
     else {
       t.costo = sumarDinero(t.costo, r.monto); if (d.conceptos) for (const k of Object.keys(CONCEPTOS)) if (r.que?.[k]) t[k] = sumarDinero(t[k], r.que[k]);
       if (r.jornadas) { t.jornadas = Math.round((t.jornadas + r.jornadas) * 1e6) / 1e6; t.manoDeObraJ = sumarDinero(t.manoDeObraJ, r.que?.manoDeObra || 0); }
+      else if (r.que?.manoDeObra && !r.ausencia && !r.sinDias) t.sinJornadas = sumarDinero(t.sinJornadas, r.que.manoDeObra);
       for (const z of r.insumos || []) { const k = `${z.nombre.toUpperCase()}|${z.unidad}`, y = t._aplicado.get(k) || { nombre: z.nombre, unidad: z.unidad, cantidad: 0, costo: 0, sinPrecio: 0 };
         y.cantidad = Math.round((y.cantidad + z.cantidad) * 1000) / 1000; if (z.costo == null) y.sinPrecio++; else y.costo = sumarDinero(y.costo, z.costo); t._aplicado.set(k, y); }
     }
@@ -218,7 +219,10 @@ export function hojaDelDiseno(rep) {
   } else { secciones.push({ titulo: "Total", tabla: { columnas: [{ t: "" }, ...cab], filas: [], total: ["Total", ...cifras(rep.total)] } }); if (ex.has("insumos")) secciones.push(...tablaInsumos(rep.total, "Lo aplicado")); }
   const notas = [`${rep.n} ${rep.n === 1 ? "renglón" : "renglones"} registrados en el periodo. ${rep.cuadra ? "Los grupos suman exacto el total." : "OJO: los grupos no suman el total."}`,
     "Cada costo está en el ciclo que le toca (el ajo de agosto a julio por momento; los demás cultivos una temporada al año). Es el costo directo."];
-  if (ex.has("jornadas") || ex.has("porJornada")) notas.push("Una jornada es el día de una persona: cada día de la raya es una; los cortes de un mismo día suman una; una cuadrilla escrita «17X350» son 17; lo registrado con horas, ocho horas son una. Las ausencias pagadas no son jornadas.");
+  if (ex.has("jornadas") || ex.has("porJornada")) {
+    notas.push("Una jornada es el día de una persona: cada día de la raya es una; los cortes de un mismo día suman una; una cuadrilla escrita «17X350» son 17; lo registrado con horas, ocho horas son una. Las ausencias pagadas no son jornadas.");
+    if (rep.total.sinJornadas > 0) notas.push(`${fmt(rep.total.sinJornadas)} de mano de obra se pagaron a destajo, por flete o a un grupo sin decir cuántos eran: no suman jornadas.`);
+  }
   if (ex.has("insumos")) notas.push("Lo aplicado sale de las aplicaciones y actividades con producto del almacén, con el costo con que salió ese día. «Sin precio» es que el producto no tenía costo: no vale cero.");
   return { titulo: rep.titulo, periodo: rep.periodo + (rep.filtros.length ? ` · ${rep.filtros.join(" · ")}` : ""), secciones, notas };
 }
