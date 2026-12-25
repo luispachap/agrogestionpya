@@ -197,4 +197,6 @@ nadie le ha dicho cuánto. Contestaba con las deudas del rancho. Lo que se gener
 
 **SE CONTESTA LO QUE SE PREGUNTÓ, Y LO QUE NO SE TOMÓ EN CUENTA SE DICE (25 dic).** «¿Qué se regó ayer?» o «esta semana» es lo de esas fechas (`regadoEn`), no
 el último riego de cada parcela. «¿Cuánto LE debemos a X?», de quien trabaja aquí, es lo que le falta recibir de su semana (`semanaDePago`), y aparte lo que
-él debe. De un producto en la bodega se da la venta de todos diciendo que es de todos, y dónde se ve la de ése.
+él debe. De un producto en la bodega se da la venta de todos diciendo que es de todos, y dónde se ve la de ése. «¿Quién faltó esta semana?» sale de la semana de
+cada quien (`quienesEnVariosDias`): las faltas dichas, de quién no hay nada (no se dice que faltó: no se sabe), a quién le faltan sus entradas y salidas, los
+permisos, y los días que nadie registró.

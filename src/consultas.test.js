@@ -10,6 +10,7 @@ import { T_SALDO_RANCHO } from "./bodega.js";
 import { normalizeData } from "./normalizar.js";
 import { hojaDeAguinaldo, decirAguinaldo, pagarAguinaldo } from "./aguinaldo.js";
 import { conSueldoSemanal } from "./calculos.js";
+import { registrarAusencia } from "./pagos.js";
 
 const HOY = "2026-12-09";
 const ADMIN = ["contabilidad", "reportes", "aplicaciones", "riego", "tareas", "eldia", "indicaciones", "deudas", "consignaciones", "rendimiento-parcelas", "salidas", "operacion", "resumen", "chat"];
@@ -590,4 +591,17 @@ test("a_quien_trabaja_se_le_debe_lo_de_su_semana_y_se_dice_junto_a_lo_que_debe",
 test("lo_que_no_se_encontro_se_repite_como_lo_escribio_la_persona", () => {   // decía «rego», sin su acento
   const data = { trabajadores: [{ id: "t1", nombre: "Persona Uno", activo: true }], actividadesContables: [{ id: "1", fecha: "2026-12-07", parcelaId: "p53", tipo: "Limpieza", registradoPor: { tipo: "trabajador", id: "t1" }, costoTotal: 1 }] };
   assert.match(pregunta("¿Quién regó el lunes?", data).texto, /no hay trabajo registrado que diga «regó»\. Lo registrado: Limpieza\./);
+});
+// 25 dic: «¿Quién faltó esta semana?», la pregunta del sábado, no la sabía; de un día sí.
+test("quien_falto_en_la_semana_sale_de_la_semana_de_cada_quien", () => {
+  const gente = [["t1", "Anita"], ["t2", "Beto"], ["t3", "Caro"], ["t4", "Dani"], ["t5", "Elsa"]].map(([id, nombre]) => ({ id, nombre, sueldo_dia: 400, activo: true, modalidadPago: "dia" })), act = (id, f) => ({ id: `${id}-${f}`, fecha: f, parcelaId: "p53", tipo: "Riego", registradoPor: { tipo: "trabajador", id }, costoMO: 400, costoTotal: 400 });
+  const actividades = [...["2026-12-07", "2026-12-08"].flatMap(f => [act("t1", f), act("t2", f)]), act("t3", "2026-12-08"), act("t4", "2026-12-07")], quien = { id: "u", nombre: "U", rol: "admin" }, au = (id, f, clase, k) => registrarAusencia({ trabajadorId: id, desde: f, clase, causa: "Trámite", autorizo: "Rodolfo", quien, cuando: `${f}T18:00:00Z`, capturado: `${f}T18:00:00Z`, azar: k }).eventos;
+  const data = normalizeData(structuredClone({ parcelas: PARCELAS, trabajadores: gente, actividades, eventos: [...au("t4", "2026-12-08", "falta", 0.51), ...au("t5", "2026-12-07", "permiso", 0.52), ...au("t5", "2026-12-08", "permiso", 0.53)] })), con = { ahora: `${HOY}T18:00:00Z`, pantallasDelRol: ADMIN };
+  for (const f of ["¿Quién faltó esta semana?", "¿Quiénes vinieron esta semana?", "¿Quién no vino esta semana?"]) assert.equal(pregunta(f, data, con)?.consulta, "hoy", f);
+  assert.equal(pregunta("¿Quién faltó esta semana?", data, con).texto, "Esta semana (del lunes 7 al miércoles 9), de 5 personas:\n· Falta sin justificar: Dani (martes 8)\n· Sin ningún registro algún día (no se sabe si vinieron): Caro (lunes 7)\n· Permiso autorizado: Elsa (lunes 7 y martes 8)\n· Con todos los días que se han registrado: Anita y Beto\nEl miércoles 9 nadie tiene nada registrado.");
+  // Los mismos días de varios se dicen una vez.
+  const varios = normalizeData(structuredClone({ parcelas: PARCELAS, trabajadores: gente, actividades: actividades.filter(a => a.registradoPor.id === "t1"), eventos: [...au("t4", "2026-12-08", "falta", 0.51), ...au("t5", "2026-12-08", "falta", 0.53)] }));
+  assert.match(pregunta("¿Quién faltó esta semana?", varios, con).texto, /· Falta sin justificar: Dani y Elsa \(martes 8\)\n· Sin ningún registro algún día \(no se sabe si vinieron\): Beto y Caro \(lunes 7 y martes 8\); Dani y Elsa \(lunes 7\)\n/);
+  // De una semana sin nada no se dice que faltaron todos.
+  const nada = pregunta("¿Quién faltó la semana pasada?", data, con); assert.equal(nada.sinDatos, true); assert.match(nada.texto, /^La semana pasada \(del lunes 30 al domingo 6\) nadie tiene nada registrado\. Eso no quiere decir que nadie fue\.$/);
 });

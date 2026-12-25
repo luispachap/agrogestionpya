@@ -3645,6 +3645,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "El riego contesta lo de esas fechas; a quien trabaja se le dice lo que le falta recibir de su semana, con la cuenta de Pagos al personal; y de un producto de la bodega se dice que la cuenta es de todos."
+  },
+  {
+   "n": 312,
+   "modulo": "Mensajes",
+   "que": "El asistente sabía quién faltó un día, pero no «¿Quién faltó esta semana?», que es lo que se pregunta para pagar",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Sale de la semana de cada quien, la de Pagos al personal: las faltas, de quién no hay nada y qué días, a quién le faltan sus entradas y salidas, vacaciones y permisos, y qué días nadie registró."
   }
  ],
  "no_se_pudo": [
