@@ -8,6 +8,8 @@ import { nuevoRiego, fichaDePozo } from "./riego.js";
 import { nuevoEvento } from "./eventos.js";
 import { T_SALDO_RANCHO } from "./bodega.js";
 import { normalizeData } from "./normalizar.js";
+import { hojaDeAguinaldo, decirAguinaldo, pagarAguinaldo } from "./aguinaldo.js";
+import { conSueldoSemanal } from "./calculos.js";
 
 const HOY = "2026-12-09";
 const ADMIN = ["contabilidad", "reportes", "aplicaciones", "riego", "tareas", "eldia", "indicaciones", "deudas", "consignaciones", "rendimiento-parcelas", "salidas", "operacion", "resumen", "chat"];
@@ -538,4 +540,27 @@ test("cuanto_falta_pagar_se_entiende_y_lo_de_la_semana_pasada_es_lo_que_se_quedo
 test("lo_que_se_le_va_a_pagar_a_la_gente_el_sabado_es_lo_que_falta_de_esta_semana", () => {   // no se entendía, y «el sábado» se leía como el que ya pasó
   const con = { pantallasDelRol: [...ADMIN, "nomina"], porPagarDeLaSemana: () => [{ de: "raya", concepto: "Raya de la semana (estimada con los sueldos)", monto: "12500" }] };
   for (const f of ["¿Cuánto le vamos a pagar a la gente el sábado?", "¿Cuánto hay que pagar de raya el sábado?", "cuánto le toca a la gente el sábado"]) { const r = pregunta(f, {}, con); assert.equal(r.consulta, "pagado", f); assert.match(r.texto, /esta semana[^]*Falta por pagar: raya de la semana \(estimada con los sueldos\) \$12,500/, f); }
+});
+
+// 25 dic: «¿Cuánto se debe de aguinaldo?» contestaba las deudas del rancho, y «¿a quién le falta el aguinaldo?» o «¿ya se pagó?» no las sabía.
+test("del_aguinaldo_se_contesta_con_la_hoja_de_todos_y_no_con_las_deudas", () => {
+  const gente = [["t1", "Anita Inventada"], ["t2", "Beto Inventado"], ["t3", "Caro Inventada"]].map(([id, nombre]) => conSueldoSemanal({ id, nombre, sueldo_semana: 3500, activo: true, fechaIngreso: "2020-01-06" })), quien = { id: "adm", nombre: "Admin", rol: "admin" };
+  let azar = 0.3; const sello = () => ({ quien, cuando: `${HOY}T18:00:00.000Z`, autorizo: "Admin", azar: (azar += 0.01) }), hoja = (eventos = []) => hojaDeAguinaldo({ anio: 2026, personas: gente, eventos, reglas: { aguinaldoDias: 15, primaPct: 25, vacExtra: 0, diasPromedio: 30 } });
+  const data = { creditos: [{ id: "c1", proveedor: "Agroinsumos", monto: 9000, abonos: [], estado: "activo", fecha: "2026-11-01" }] }, r = (f, h) => pregunta(f, data, { pantallasDelRol: [...ADMIN, "nomina"], aguinaldo: () => h });
+  // Nadie lo ha dicho: lo que tocaría por ley, y dónde se dice.
+  for (const f of ["¿Cuánto se debe de aguinaldo?", "¿Cuánto falta de aguinaldo?", "¿Ya se pagó el aguinaldo?", "¿A quién le falta el aguinaldo?", "cuánto es de aguinaldo"]) { const x = r(f, hoja()); assert.equal(x?.consulta, "aguinaldo", f); assert.match(x.texto, /^El aguinaldo de 2026, de 3 personas:\n· Sin decir cuánto se le dio a nadie\. Por ley les tocan \$22,500\.\nSe dice y se paga en Pagos al personal → Prestaciones\.$/, f); assert.doesNotMatch(x.texto, /Agroinsumos/); assert.equal(x.irA, "nomina"); }
+  // Uno pagado, otro dicho y sin pagar, y uno sin decir.
+  const dos = decirAguinaldo({ filas: hoja().filas.filter(f => f.id !== "t3"), anio: 2026, corte: "2026-12-31", eventos: [], fecha: HOY, ...sello() }).eventos, paga = pagarAguinaldo({ hoja: hoja(dos), ids: new Set(["t1"]), dia: HOY, hoy: HOY, medio: "efectivo", eventos: dos, ...sello() }).eventos, h = hoja([...dos, ...paga]);
+  assert.equal(r("¿Cuánto falta de aguinaldo?", h).texto, "El aguinaldo de 2026, de 3 personas:\n· Pagado: $7,500 a 1 persona\n· Falta por pagar: $7,500 a Beto Inventado\n· Sin decir cuánto se le dio a Caro Inventada. Por ley le tocan $7,500.\nSe dice y se paga en Pagos al personal → Prestaciones.");
+  // El de una persona.
+  assert.equal(r("¿Cuánto le toca de aguinaldo a Beto?", h).texto, "El aguinaldo de 2026 de Beto Inventado es de $7,500 y falta pagárselo."); assert.equal(r("¿Ya se le pagó el aguinaldo a Anita?", h).texto, "El aguinaldo de 2026 de Anita Inventada es de $7,500 y ya se le pagó."); assert.equal(r("¿Cuánto le toca de aguinaldo a Caro?", h).texto, "Del aguinaldo de 2026 de Caro Inventada nadie ha dicho cuánto se le dio. Por ley le tocan $7,500.");
+  // Fuera de temporada, o sin nadie con prestaciones: se dice dónde se lleva. Lo que se fue generando en el costo sigue siendo del gasto.
+  assert.match(r("¿Cuánto falta de aguinaldo?", null).texto, /Pagos al personal → Prestaciones/); assert.equal(r("¿Cuánto llevamos gastado en aguinaldo?", h).consulta, "gasto");
+  // «¿Cuánto dimos de aguinaldo?» mira los pagos; si no hay ninguno, también dice cómo va.
+  assert.match(r("¿Cuánto dimos de aguinaldo?", hoja()).texto, /^No hay ningún pago de «aguinaldo» registrado[^]*Sin decir cuánto se le dio a nadie/);
+});
+// 25 dic: «¿Cuánto me sale la hectárea de ajo?» contestaba el costo de todo el ajo, sin dividirlo; «¿cuánto cuesta la hectárea?» no la sabía.
+test("cuanto_cuesta_la_hectarea_es_por_hectarea", () => {
+  for (const f of ["¿Cuánto me sale la hectárea de ajo?", "¿Cuánto cuesta la hectárea de ajo?", "¿Cuánto nos cuesta cada hectárea en El 53?", "¿Cuánto llevamos por hectárea de ajo?"]) assert.equal(entenderPregunta(f).consulta, "costoHa", f);
+  for (const f of ["¿Cuántos kilos salieron por hectárea?", "¿Cuánto rindió la hectárea de ajo?"]) assert.notEqual(entenderPregunta(f).consulta, "costoHa", f);
 });

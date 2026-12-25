@@ -190,3 +190,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
 quedó sin pagar de las anteriores, con la lista de ¿Alcanza?; «…de la semana pasada», sólo lo de ella. «Falta POR pagar», sin decir de quién, es
 todo lo que se debe. «¿Qué se hizo la semana pasada?» (o este mes, o en una parcela) junta los días por trabajo y lugar con `loHecho`: cuántos
 días y cuántos fueron el día que más; lo pagado sin decir qué días se dice aparte.
+
+**DEL AGUINALDO SE CONTESTA CON SU HOJA (25 dic; `C.aguinaldo`).** «¿Cuánto se debe?», «¿ya se pagó?», «¿a quién le falta?» y «¿cuánto le toca a X?» salen de
+la hoja de todos (`aguinaldoEn`, la de Pagos al personal → Prestaciones): lo pagado, lo que falta, lo que trae la hoja de la semana sin registrar y a quién
+nadie le ha dicho cuánto. Contestaba con las deudas del rancho. Lo que se genera en el costo es de «gasto», y lo pagado en otras fechas, de «pagado».

@@ -3627,6 +3627,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "La última lectura es una y se ve en la ficha de la máquina."
+  },
+  {
+   "n": 310,
+   "modulo": "Mensajes",
+   "que": "El asistente contestaba las deudas del rancho a «¿Cuánto se debe de aguinaldo?», no sabía «¿Ya se pagó?» ni «¿A quién le falta?», y a «¿Cuánto me sale la hectárea de ajo?» le daba el costo de todo el ajo",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Del aguinaldo contesta con la hoja de todos de Pagos al personal → Prestaciones; la hectárea, por hectárea."
   }
  ],
  "no_se_pudo": [

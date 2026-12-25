@@ -106,7 +106,7 @@ C.gasto = {
 C.costoHa = {
   nombre: "Lo gastado por hectárea en cada parcela", pantallas: ["contabilidad", "reportes"], irA: "reportes", ejemplo: "¿Cuánto llevamos gastado por hectárea en El 53?",
   nombra: /^(gastos?|costos?) por (hectarea|ha)\b/,
-  entiende: (n) => /por hectarea|por ha\b/.test(n) && /\b(gast|cost|llev)/.test(n),
+  entiende: (n) => /\b(por|la|cada|una) (hectarea|ha)\b/.test(n) && /\b(gast|cost|cuest|llev|sale\b)/.test(n) && !/\b(kilos?|toneladas?|cajas?|rindio|rinde)\b/.test(n),
   responde: ({ frase, data, hoy, costoDe }) => {
     const dicha = deQueHabla(frase, data), q = cuando(dicha, frase, hoy), p = q.deFabrica ? elAnio(hoy) : q, c = costoDe({ desde: p.desde, hasta: p.hasta });
     if (dicha.varias) return CUAL(dicha);
@@ -315,6 +315,30 @@ C.hoy = {
 
 // Lo que se le va a pagar («¿cuánto hay que pagar de raya el sábado?») es lo que falta de esta semana: el sábado que viene, no el que pasó.
 const LO_QUE_SE_VA_A_PAGAR = /\b(vamos a|ha[y] que|toca|tocara) (pagar|pagarles?|darles?)\b.*\b(gente|rayas?|nominas?|personal|trabajadores)\b|\bcuanto (le|les) (toca|va a tocar|vamos a dar) a (la gente|los trabajadores)\b/;
+// EL AGUINALDO: la hoja de todos de Pagos al personal → Prestaciones (`hojaDeAguinaldo`), que da quien llama. 25 dic: «¿cuánto se debe de aguinaldo?» contestaba
+// las deudas del rancho, y «¿a quién le falta?» no la sabía. Lo que se fue generando en el costo es de `gasto`, y los pagos de otras fechas, de `pagado`.
+const deQuienes = (l) => { const n = l.map(f => f.nombre); return n.length > 7 ? `${n.slice(0, 6).join(", ")} y ${n.length - 6} más` : n.length > 1 ? `${n.slice(0, -1).join(", ")} y ${n.at(-1)}` : n[0]; };
+const comoVaElAguinaldo = (h) => {
+  const sin = h.sinDecir.filter(f => !f.deHoja), deHoja = h.porRegistrar?.filas || [], pagados = h.filas.filter(f => f.pagado > 0).length, l = [];
+  if (pagados) l.push(`· Pagado: ${fmt(h.pagado)} a ${cuantos(pagados, "persona", "personas")}`);
+  if (h.falta > 0) l.push(`· Falta por pagar: ${fmt(h.falta)} a ${deQuienes(h.porPagar)}`);
+  if (deHoja.length) l.push(`· La hoja de la semana trae lo que se le dio a ${cuantos(deHoja.length, "persona", "personas")}, ${fmt(h.porRegistrar.total)}, y falta registrarlo`);
+  if (sin.length) l.push(`· Sin decir cuánto se le dio a ${sin.length === h.filas.length ? "nadie" : deQuienes(sin)}.${h.propuestoSinDecir > 0 ? ` Por ley ${sin.length === 1 ? "le" : "les"} tocan ${fmt(h.propuestoSinDecir)}.` : ""}`);
+  return l.length === (pagados ? 1 : 0) ? [...l, "· No falta nada por pagar ni por registrar."] : l;
+};
+C.aguinaldo = {
+  nombre: "El aguinaldo de la gente", pantallas: ["nomina"], irA: "nomina", ejemplo: "¿Cuánto falta de aguinaldo?",
+  nombra: /^aguinaldos?\b/,
+  entiende: (n) => /\baguinaldos?\b/.test(n) && /\b(faltan?|debe[ns]?|debemos|tocan?|es|son|sera|ya|quien(es)?|pendientes?)\b/.test(n) && !/\b(gast\w*|cost\w*|gener\w*)\b/.test(n),
+  responde: ({ frase, aguinaldo }) => {
+    const h = aguinaldo?.(), donde = "Se dice y se paga en Pagos al personal → Prestaciones."; if (!h?.filas?.length) return { sinDatos: true, texto: "El aguinaldo de cada quien se dice y se paga en Pagos al personal → Prestaciones, de noviembre a febrero." };
+    const quien = aQuien(frase, h.filas.map(f => f.nombre)), f = quien && h.filas.find(x => x.nombre === quien);
+    if (f) return { texto: f.det ? `El aguinaldo de ${h.anio} de ${f.nombre} es de ${fmt(f.monto)} y ${f.falta <= 0 ? "ya se le pagó" : f.pagado > 0 ? `le faltan ${fmt(f.falta)}` : "falta pagárselo"}.`
+      : f.deHoja ? `La hoja de la semana dice que a ${f.nombre} se le dieron ${fmt(f.deHoja.monto)} de aguinaldo de ${h.anio}, y falta registrarlo. ${donde}`
+      : `Del aguinaldo de ${h.anio} de ${f.nombre} nadie ha dicho cuánto se le dio.${f.propuesto != null ? ` Por ley le tocan ${fmt(f.propuesto)}.` : ""}` };
+    return { texto: [`El aguinaldo de ${h.anio}, de ${cuantos(h.filas.length, "persona", "personas")}:`, ...comoVaElAguinaldo(h), donde].join("\n") };
+  },
+};
 // Lo que se le pagó a la gente: el dinero que salió, del flujo de efectivo, con los nombres que tiene ahí.
 // «¿Cuánto falta de pagar?» (25 dic: la pregunta del sábado, y no la sabía). «Falta POR pagar», sin decir de quién, es todo lo que se debe: la contesta `cuentas`.
 const FALTA_PAGAR = /\bfaltan? (de |que (le|les) |para )?(pagar|pagarles?|paguemos|darles?)\b/;
@@ -322,7 +346,7 @@ C.pagado = {
   nombre: "Lo que se le pagó a la gente", pantallas: ["nomina"], irA: "nomina", ejemplo: "¿Cuánto le pagamos a la gente la semana pasada?",
   nombra: /^(pagos|nominas?|rayas?)\b/,
   entiende: (n) => LO_QUE_SE_VA_A_PAGAR.test(n) || FALTA_PAGAR.test(n) || /\bcuanto (se )?(dio|dieron|dimos|entregamos|entrego|repartimos|repartio) (de|en) (los |las )?(aguinaldos?|prestaciones|vacaciones|bonos?|primas?)\b/.test(n) || (/\b(pagamos|pagaron|pagado|pago|pague)\b/.test(n) && /\b((a|al|de|en|la) |por transferencia\b)/.test(n) && !/\bpor (pagar|cobrar)|\bfalta/.test(n) && !pagoDeUnaCosa(n)) || /\bcuanto (fue|es|salio) (de )?la (raya|nomina)\b/.test(n),
-  responde: ({ frase, data, hoy, porPagarDeLaSemana }) => {
+  responde: ({ frase, data, hoy, porPagarDeLaSemana, aguinaldo }) => {
     const sinPagar = FALTA_PAGAR.test(normalP(frase)), h = deQueHabla(frase, data), porVenir = sinPagar || LO_QUE_SE_VA_A_PAGAR.test(normalP(frase)), p = porVenir ? periodoDicho(sinPagar && /\bpasad[ao]\b/.test(normalP(frase)) ? "la semana pasada" : "esta semana", hoy) : cuando(h, frase, hoy), n = normalP(h.otra || ""), aLaGente = porVenir || !h.otra || /^(gente|rayas?|nominas?|personal|trabajador(es)?|sueldos?|salarios?)$/.test(n);
     if (!aLaGente) {
       // De una persona o de las cuadrillas: los mismos pagos del flujo, los que llevan su nombre («Cuadrilla X · flete» es de Cuadrilla X).
@@ -331,7 +355,8 @@ C.pagado = {
       if (/^(transferencias?|efectivo|aguinaldos?|vacaciones|primas?|bonos?|bajas?|finiquitos?|prestacion(es)?)$/.test(n)) {
         const re = new RegExp(`\\b${n.replace(/(es|s)$/, "")}`), esas = dineroQueSeMovio(datosDelDinero(data, hoy)).movs.filter(m => m.grupo === "nomina" && m.lado === "sale" && re.test(normalP(`${CLASES_DE_DINERO[m.clase]?.nombre || ""} ${m.concepto || ""} ${m.medio || ""}`)));
         const l = esas.filter(m => m.fecha >= p.desde && m.fecha <= p.hasta), u = esas.map(m => m.fecha).filter(f => f <= hoy).sort().at(-1), por = new Map(); for (const m of l) por.set(m.clase, sumarDinero(por.get(m.clase) || 0, m.monto));
-        if (!l.length) return { sinDatos: true, texto: `No hay ningún pago de «${h.otra}» registrado ${p.dice}.${u ? ` El último fue el ${fechaDicha(u)}.` : ""}` };
+        const suyo = /^aguinaldos?$/.test(n) && p.hasta >= sumarDias(hoy, -60) ? aguinaldo?.() : null;   // el de este año: también cómo va
+        if (!l.length) return { sinDatos: true, texto: [`No hay ningún pago de «${h.otra}» registrado ${p.dice}.${u ? ` El último fue el ${fechaDicha(u)}.` : ""}`, ...(suyo?.filas.length ? [`Del aguinaldo de ${suyo.anio}, de ${cuantos(suyo.filas.length, "persona", "personas")}:`, ...comoVaElAguinaldo(suyo)] : [])].join("\n") };
         return { texto: [`${Dice(p)} se pagaron ${fmt(sumarDinero(l.map(m => m.monto)))} de «${h.otra}»:`, ...[...por].sort((a, b) => b[1] - a[1]).map(([k, m]) => `· ${Alza(CLASES_DE_DINERO[k].nombre)}: ${fmt(m)}`), "Es el dinero que salió esos días, no lo que se trabajó."].join("\n") };
       }
       const quien = todas ? "" : aQuien(frase, [...(data.trabajadores || []).map(t => t.nombre), ...movs.map(de)]), a = todas ? "a las cuadrillas" : `a ${quien}`;
@@ -420,7 +445,7 @@ C.lluvia = {
   responde: () => ({ texto: "" }),
 };
 export const CONSULTAS = C;
-const ORDEN = ["bodega", "lluvia", "riego", "aplicacion", "costoHa", "flujo", "cuentas", "pendientes", "rendimiento", "hoy", "gasto", "pagado", "venta", "resultado"];
+const ORDEN = ["bodega", "lluvia", "riego", "aplicacion", "costoHa", "flujo", "aguinaldo", "cuentas", "pendientes", "rendimiento", "hoy", "gasto", "pagado", "venta", "resultado"];
 
 // Los dos periodos que se piden para la lluvia: del 1 de enero a lo último que tiene el archivo, este año y el pasado.
 export function periodosDeLluvia(hoy) {
@@ -457,7 +482,7 @@ export function entenderPregunta(frase) {
 export const loQueSeSabeContestar = (rolPuede = () => true) => ORDEN.map(k => C[k]).filter(c => c.pantallas.some(rolPuede));
 
 // `pantallasDelRol`: las que ese perfil puede abrir. `costoDe({ desde, hasta })`: la cuenta del cierre, la misma de Finanzas.
-export function contestar(pregunta, { data, hoy, ahora = null, pantallasDelRol = [], costoDe, rol = "", porPagarDeLaSemana = null }) {
+export function contestar(pregunta, { data, hoy, ahora = null, pantallasDelRol = [], costoDe, rol = "", porPagarDeLaSemana = null, aguinaldo = null }) {
   const rolPuede = (p) => pantallasDelRol.includes(p);
   if (!pregunta?.consulta) {
     const sabe = loQueSeSabeContestar(rolPuede);
@@ -467,7 +492,7 @@ export function contestar(pregunta, { data, hoy, ahora = null, pantallasDelRol =
   if (!c.pantallas.some(rolPuede)) return { ok: false, clase: "sin_permiso", consulta: pregunta.consulta, texto: "Eso no lo puedo contestar con tu perfil: sale de una pantalla que no tienes. Pídeselo a la administración." };
   if (c.pide) return { ok: true, consulta: pregunta.consulta, pide: c.pide, irA: null, texto: "" };
   try {
-    const r = c.responde({ frase: pregunta.frase, data: data || {}, hoy, ahora, costoDe, rolPuede, rol, porPagarDeLaSemana });
+    const r = c.responde({ frase: pregunta.frase, data: data || {}, hoy, ahora, costoDe, rolPuede, rol, porPagarDeLaSemana, aguinaldo });
     return { ok: true, consulta: pregunta.consulta, sinDatos: !!r.sinDatos, irA: [r.irA, c.irA].find(x => x && rolPuede(x)) || c.pantallas.find(rolPuede) || null, texto: r.texto };
   } catch { return { ok: false, clase: "fallo", consulta: pregunta.consulta, texto: "No pude sacar esa cuenta. No cambió nada; se ve en su pantalla." }; }
 }
