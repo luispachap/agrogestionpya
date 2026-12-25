@@ -361,6 +361,9 @@ se rompe y el estado no entra. La aritmética atrapa lo que el ojo no.
     (`deudaDeEseGasto`; el gasto entra en ESA deuda), o dinero que ya cuenta por otro lado (la caja de la raya, el flete de un envío, la caja
     chica, una compra del personal, una entrada al almacén: `posibleDuplicado`; no se mete). Si contestan que es otra, el gasto lo guarda
     (`distintoDe`) y lo de la caja de la raya sigue contando: sin eso, `gastosDeOtrasPantallas` da por el mismo uno igual a tres días o menos.
+  - **Lo que ya se explicó y no espera nada no está «por atender»** (`laBandeja`, `sinPendiente`; 24 dic): los comprobantes de pago, las notas de
+    crédito, la que cambiaron por otra, lo de un titular a otro, los recibos de nómina y lo que no trae importe. Metidas las del año, la bandeja se
+    quedaba con decenas de ésas para siempre. Se CALCULA y no se guarda: si llega la factura de un pago, vuelve a haber qué hacer y sale en Facturas.
   - **La que el proveedor cambió por otra** (relación «04» del CFDI: `sustituye`) no se ofrece: vale la nueva. Si la de antes ya estaba metida, al
     entrar la nueva aquélla se cancela con su deuda; si a esa deuda alguien le abonó a mano, la nueva espera y se dice. El XML no dice si a una
     la cancelaron después: lo contesta una persona («La factura se canceló»).

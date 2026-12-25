@@ -52,7 +52,7 @@ export const ESTADOS = {
   propuesto: "Leído: con propuestas por confirmar",
   incorporado: "Incorporado",
   duplicado: "Duplicado: ya estaba",
-  sin_uso: "Leído: no trae nada que incorporar",
+  sin_uso: "Nada que hacer: no trae nada que meter",
   descartado: "Descartado por una persona",
   error: "No se pudo abrir",
 };

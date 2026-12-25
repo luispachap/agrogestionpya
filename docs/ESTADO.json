@@ -3033,6 +3033,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Se compara también contra el importe sin IVA; sigue decidiendo una persona"
+  },
+  {
+   "n": 244,
+   "modulo": "Importar documentos",
+   "que": "Después de meter las facturas del año, los comprobantes de pago, las notas de crédito y las que cambiaron por otra se quedaban en la bandeja como «por atender», sin nada que atender",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Pasan a «Duplicados y sin uso» con su porqué; si llega la factura de un pago, vuelve a haber qué hacer"
   }
  ],
  "no_se_pudo": [
@@ -3518,14 +3527,14 @@
   {
    "nombre": "Las facturas de un jalón (Importar documentos → Facturas)",
    "estado": "PARCIAL",
-   "prueba": "auditoria_facturas (75) · facturasDeUnJalon.test (48)",
+   "prueba": "auditoria_facturas (77) · facturasDeUnJalon.test (49)",
    "probado": "Con datos inventados: el ZIP del año se junta por proveedor, se dice una vez para qué fue lo de cada uno y cada factura entra como gasto en su fecha; la que es a crédito queda en Deudas con los pagos que digan sus comprobantes; la que ya estaba capturada se pregunta y sólo se liga; la que cambia a otra la cancela; notas de crédito, dólares, otro RFC y emitidas no entran solas; lo que se dijo mal se corrige por proveedor; 400 facturas de 60 proveedores sin trabarse; lo que es de la bodega o de la casa se dice una vez y la siguiente ya viene propuesto.",
    "falta": "Meter las facturas de verdad de 2026."
   },
   {
    "nombre": "Qué se hace con el IVA de las facturas (Importar documentos → Facturas, Reglas del rancho)",
    "estado": "PARCIAL",
-   "prueba": "ivaDeFacturas.test (6) · coherencia.test · auditoria_facturas (75)",
+   "prueba": "ivaDeFacturas.test (6) · coherencia.test · auditoria_facturas (77)",
    "probado": "Con datos inventados: de fábrica el IVA es parte del costo; si el rancho dice que lo recupera, el costo baja ese IVA en Resultados, el cierre, los ciclos, las máquinas y las pólizas, y el dinero que salió sigue igual; la devolución del SAT entra al flujo y no es ingreso; la regla se puede regresar.",
    "falta": "Que Luis diga cuál de las dos es la del rancho. Mientras, cuenta el total."
   }

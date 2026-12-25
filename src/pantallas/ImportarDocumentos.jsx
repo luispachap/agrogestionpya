@@ -15,7 +15,7 @@ import { cruceDelMes, mesesConMovimiento, ligarFactura, sinFacturaDicho } from "
 import { fmt, fmtN, mesEnPalabras, fechaCorta } from "../calculos";
 import { aguinaldoPorRegistrar } from "../partes/aguinaldo.jsx";
 import { Facturas, FacturasPorMeter } from "../partes/facturas.jsx";
-import { facturasPorMeter, dichoQueSigue, leFaltaLectura, historicoSinMetidas, queDiceLaBandeja } from "../facturasDeUnJalon.js";
+import { facturasPorMeter, dichoQueSigue, leFaltaLectura, historicoSinMetidas, queDiceLaBandeja, laBandeja } from "../facturasDeUnJalon.js";
 import RayaAlCosto from "./RayaAlCosto.jsx";
 import ListaDeNomina from "./ListaDeNomina.jsx";
 import { renglonesDelHistorico, archivosPorCompletar, CLASE_HISTORICA, cuentaEnElRancho } from "../historicoLotes.js";
@@ -615,12 +615,12 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
     abrir({ ...d, estado: r2.estado, resumen: r2.res?.resumen || "", error: r2.error || "", excepciones: r2.res?.excepciones || [] });
   };
 
-  const res = resumenDeBandeja(docs);
+  const vista = laBandeja(docs, facturas), res = resumenDeBandeja(vista);     // lo que «Facturas» ya explicó no cuenta como por atender
   const pe = estadoDelPresupuesto(presu), mi = useMemo(() => metricasDeIA(data.eventos), [data.eventos]);
   const candidatos = docs.filter(d => necesitaIA(d) && d.original && !d.ia);
   const costoDeCandidatos = candidatos.reduce((s, d) => s + costoMaximo("economico", { imagenes: d.formato === "imagen" ? 1 : d.formato === "pdf" && d.estado === "necesita_lectura" ? 3 : 0, caracteres: d.formato === "imagen" ? 0 : 6000 }), 0);
   const FILTROS = { atender: ["propuesto", "por_revisar", "necesita_lectura", "error", "recibido"], incorporado: ["incorporado"], duplicado: ["duplicado", "sin_uso", "descartado"], todos: null };
-  const lista = docs.filter(d => !FILTROS[filtro] || FILTROS[filtro].includes(d.estado));
+  const lista = vista.filter(d => !FILTROS[filtro] || FILTROS[filtro].includes(d.estado));
   const colorDe = (e) => ({ propuesto: "var(--accent)", incorporado: "var(--safe)", por_revisar: "var(--gold)", necesita_lectura: "var(--gold)", error: "var(--red)" })[e] || "var(--muted)";
   const pendientesDeLeer = docs.filter(d => d.estado === "recibido"), conError = docs.filter(d => d.estado === "error");
   const rh = resumenDelHistorico(historicoSinMetidas(historico, egresos)), mesesH = [...new Set(rh.map(x => x.mes))].sort().reverse();

@@ -182,7 +182,8 @@ export function facturasPorMeter({ documentos = [], egresos = [], creditos = [],
   const pagosDe = pagosPorFactura(facturas), ultimo = loUltimoDicho(egresos, { parcelas, cultivos, maquinaria }, facturas.filter(f => f.tipo === "ingreso" && f.doc.estado === "descartado")), fichaDe = fichasPorFactura(proveedores), notasDe = new Map();
   // Las que el proveedor cambió por otra: ya no valen. Si la nueva se descartó, la de antes se vuelve a ofrecer.
   const cambiadas = new Set(facturas.filter(f => f.tipo === "ingreso" && f.doc.estado !== "descartado").flatMap(f => (f.sustituye || []).filter(u => u !== f.uuid)));
-  const nada = () => ({ n: 0, monto: 0 }), fuera = { notas: nada(), cambiadas: nada(), otraMoneda: { n: 0, por: {} }, emitidas: nada(), nomina: nada(), entreTitulares: nada(), otros: nada() }, suma = (x, m) => { x.n++; x.monto = sumarDinero(x.monto, m); }, salen = [], descartadas = []; let sinBajar = 0;
+  // Lo que aquí se explica y no espera nada de nadie, con su porqué: la bandeja no lo cuenta como por atender (`laBandeja`).
+  const sinPendiente = new Map(), nada = () => ({ n: 0, monto: 0 }), fuera = { notas: nada(), cambiadas: nada(), otraMoneda: { n: 0, por: {} }, emitidas: nada(), nomina: nada(), entreTitulares: nada(), otros: nada() }, suma = (x, m) => { x.n++; x.monto = sumarDinero(x.monto, m); }, salen = [], descartadas = []; let sinBajar = 0;
 
   for (const f of facturas) {
     if (f.tipo === "pago" || gastoDe.has(f.uuid)) continue;                        // el comprobante de pago va con su factura; la que ya es gasto, ya entró
@@ -191,13 +192,14 @@ export function facturasPorMeter({ documentos = [], egresos = [], creditos = [],
     const quedo = mala ? [] : docs.flatMap(d => d.registros || []).filter(r => r.sec === "egresos").map(r => porId.get(r.id)); if (quedo.some(e => e && !estaCancelado(e))) continue; if (quedo.some(e => !e)) { sinBajar++; continue; }
     const x = { uuid: f.uuid, fecha: f.fecha || "", total, folio: [f.serie, f.folio].filter(Boolean).join("-"), concepto: f.concepto || "", iva: f.iva || 0, retenido: f.retenido || 0, emisor: f.emisor, proveedor: fichaDe(f.emisor)?.nombre || f.emisor.nombre || "", receptor: f.receptor, direccion: f.direccion, resumen: f, docId: f.doc.id, docs,
       credito: f.metodoPago === "PPD", pagos: pagosDe.get(f.uuid) || [], deuda: deudaDe.get(f.uuid) || null, cancelado: cancelado.get(f.uuid)?.motivoCancelacion || "", historico: f.doc.estado === "incorporado" && !cancelado.has(f.uuid), motivo: f.doc.motivo, parecida: null, candidatos: [], distintas: [], cambia: (f.sustituye || []).map(u => gastoDe.get(u)).find(Boolean) || null };
-    if (f.direccion === "nomina") { if (!mala) suma(fuera.nomina, total); }
+    const noEspera = (porque) => sinPendiente.set(f.uuid, porque);
+    if (f.direccion === "nomina") { noEspera("recibo de nómina: lo que se paga al personal ya cuenta"); if (!mala) suma(fuera.nomina, total); }
     else if (f.direccion === "emitida") { if (!mala) suma(fuera.emitidas, total); }
-    else if (f.tipo === "egreso") { if (!mala) { suma(fuera.notas, total); const k = clavesDe(f.emisor.rfc, f.emisor.nombre)[0]; if (!notasDe.has(k)) notasDe.set(k, nada()); suma(notasDe.get(k), total); } }
-    else if (f.tipo !== "ingreso" || !(total > 0) || !x.fecha) { if (!mala) suma(fuera.otros, total); }
+    else if (f.tipo === "egreso") { noEspera("no baja el gasto sola"); if (!mala) { suma(fuera.notas, total); const k = clavesDe(f.emisor.rfc, f.emisor.nombre)[0]; if (!notasDe.has(k)) notasDe.set(k, nada()); suma(notasDe.get(k), total); } }
+    else if (f.tipo !== "ingreso" || !(total > 0) || !x.fecha) { noEspera("no trae importe: no es un gasto"); if (!mala) suma(fuera.otros, total); }
     else if (f.moneda && f.moneda !== "MXN") { if (!mala) { fuera.otraMoneda.n++; fuera.otraMoneda.por[f.moneda] = sumarDinero(fuera.otraMoneda.por[f.moneda] || 0, total); } }
-    else if (mio.has(f.emisor.rfc)) { if (!mala) suma(fuera.entreTitulares, total); }
-    else if (cambiadas.has(f.uuid)) { if (!mala) suma(fuera.cambiadas, total); }
+    else if (mio.has(f.emisor.rfc)) { noEspera("de un titular a otro: no es un gasto del rancho"); if (!mala) suma(fuera.entreTitulares, total); }
+    else if (cambiadas.has(f.uuid)) { noEspera("el proveedor la cambió por otra: cuenta la nueva"); if (!mala) suma(fuera.cambiadas, total); }
     else (mala ? descartadas : salen).push(x);
   }
   marcarParecidas(salen, { egresos, creditos, proveedores, cajaRaya, cajachica, envios: envios_bodega, compras, entradas_inv });
@@ -226,17 +228,24 @@ export function facturasPorMeter({ documentos = [], egresos = [], creditos = [],
     const c = e.creditoId && viva.get(e.creditoId); if (!c) continue;               // se capturó como pagada: ese dinero ya salió
     const q = pagosQueFaltan(c, l), con = (p) => ({ ...p, creditoId: c.id, nombre: e.proveedor || p.nombre, concepto: e.concepto || "" }); pagos.porAnotar.push(...q.faltan.map(con)); pagos.noCaben.push(...q.noCaben.map(con));
   }
+  // Un comprobante de pago nunca se mete solo: va con su factura. Sólo se queda por atender el que trae algo por anotar en Deudas, o por volver a leer.
+  const anotar = new Set(pagos.porAnotar.map(p => p.comprobante)); for (const f of facturas) if (f.tipo === "pago" && !anotar.has(f.uuid) && !leFaltaLectura(f.doc)) sinPendiente.set(f.uuid, f.direccion === "emitida" ? "es de una venta del rancho" : (f.pagos || []).some(p => conocida.has(FOLIO(p.uuid)) || gastoDe.has(FOLIO(p.uuid))) ? "va con la factura que pagó" : "su factura no está aquí: súbela y se anota solo");
   const pendientes = new Set(salen.map(f => f.uuid)), porReleer = documentos.filter(d => leFaltaLectura(d) && (d.cfdi?.tipo !== "ingreso" || pendientes.has(FOLIO(d.cfdi.uuid))));
-  return { proveedores: suyas, aparte, n: suyas.reduce((t, g) => t + g.n, 0), monto: S(suyas.map(g => g.monto)), nAparte: aparte.reduce((t, g) => t + g.n, 0), montoAparte: S(aparte.map(g => g.monto)), fuera, descartadas: juntas(descartadas), pagos, porReleer, sinBajar, sinTitulares: !propios.length, docsDe, pendientes };
+  return { proveedores: suyas, aparte, n: suyas.reduce((t, g) => t + g.n, 0), monto: S(suyas.map(g => g.monto)), nAparte: aparte.reduce((t, g) => t + g.n, 0), montoAparte: S(aparte.map(g => g.monto)), fuera, descartadas: juntas(descartadas), pagos, porReleer, sinBajar, sinTitulares: !propios.length, docsDe, pendientes, sinPendiente };
 }
+// LA BANDEJA COMO SE ENSEÑA (24 dic). Metidas las del año, los comprobantes de pago, las notas de crédito y lo que «Facturas» ya explicó se quedaban «por
+// atender» para siempre, sin nada que atender. Se calcula y no se guarda: si llega la factura de aquel pago, vuelve a haber qué hacer y se dice.
+export const laBandeja = (documentos = [], lista = null) => (!lista?.sinPendiente.size ? documentos : documentos.map(d => (["propuesto", "por_revisar"].includes(d.estado) && lista.sinPendiente.has(FOLIO(d.cfdi?.uuid || d.uuid)) ? { ...d, estado: "sin_uso" } : d)));
 // LO QUE DICE LA BANDEJA de cada factura: de quién es, de cuándo, por cuánto y dónde se mete. Su resumen decía «1 renglón(es) al histórico» mientras arriba
 // se pedía meterla. "" = que diga lo de siempre (lo que no es factura, la ya metida, la descartada).
 export function queDiceLaBandeja(doc, lista) {
   const c = doc?.cfdi; if (!c || !lista || ["error", "descartado", "incorporado", "duplicado"].includes(doc.estado)) return "";
   const de = c.emisor?.nombre || c.emisor?.rfc || "Proveedor sin nombre", dia = c.fecha ? ` · ${fechaCorta(c.fecha)}` : "";
   if (lista.pendientes.has(FOLIO(c.uuid))) return `${de}${dia} · ${fmt(c.total)} · se mete en "Facturas"`;
-  if (doc.clase === "cfdi_pago") return `Comprobante de pago de ${de}${dia} · va con la factura que pagó`;
-  return c.tipo === "egreso" && doc.clase === "cfdi_gasto" ? `Nota de crédito de ${de}${dia} · ${fmt(c.total)} · no baja el gasto sola` : "";
+  const porque = lista.sinPendiente.get(FOLIO(c.uuid));
+  if (doc.clase === "cfdi_pago") return `Comprobante de pago de ${de}${dia} · ${porque || "va con la factura que pagó"}`;
+  if (c.tipo === "egreso" && doc.clase === "cfdi_gasto") return `Nota de crédito de ${de}${dia} · ${fmt(c.total)} · no baja el gasto sola`;
+  return porque ? `${de}${dia} · ${fmt(c.total)} · ${porque}` : "";
 }
 
 /* ════════════ 3 · LO QUE SE HA CONTESTADO ════════════ */

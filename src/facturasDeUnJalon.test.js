@@ -2,8 +2,8 @@
 // una en su fecha y una sola vez. Todo es inventado: nombres, RFC, folios y cantidades.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leerCfdi, proponer, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, bandejaDe, historicoDe } from "./importacion.js";
-import { facturasPorMeter, revisarDicho, loDicho, meterFacturas, dichoDeLoMetido, facturasMetidas, cambiarDestino, quitarDeLasCuentas, regresarDescartadas, anotarPagos, conDestino, destinoDeGasto, menuDeDestinos, dichoQueSigue, leFaltaLectura, queDiceLaBandeja, historicoSinMetidas, MOTIVO_AJENA } from "./facturasDeUnJalon.js";
+import { leerCfdi, proponer, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, bandejaDe, historicoDe, resumenDeBandeja } from "./importacion.js";
+import { facturasPorMeter, revisarDicho, loDicho, meterFacturas, dichoDeLoMetido, facturasMetidas, cambiarDestino, quitarDeLasCuentas, regresarDescartadas, anotarPagos, conDestino, destinoDeGasto, menuDeDestinos, dichoQueSigue, leFaltaLectura, queDiceLaBandeja, laBandeja, historicoSinMetidas, MOTIVO_AJENA } from "./facturasDeUnJalon.js";
 import { normalizeData } from "./normalizar.js";
 import { resultadoDe, costoDe, flujoDe, dineroDe } from "./cuentas.js";
 import { registrosDe } from "./ciclosDelRancho.js";
@@ -446,6 +446,19 @@ test("en_la_bandeja_cada_factura_dice_de_quien_es_por_cuanto_y_donde_se_mete_y_n
   assert.equal(dice(4), 'GASOLINERA DE PRUEBA SA DE CV · 2 may 2026 · $800.50 · se mete en "Facturas"', "también la que está a nombre de otro: ahí se dice si fue del rancho");
   const { l } = lista(); assert.equal(queDiceLaBandeja({ nombre: "hoja.xlsx", estado: "propuesto", resumen: "Lista de raya" }, l), "", "lo que no es factura dice lo de siempre");
   const primera = bandejaDe(d.eventos).find(x => x.nombre === "1.xml"); assert.equal(queDiceLaBandeja({ ...primera, estado: "incorporado" }, l), "", "la ya metida, también"); assert.equal(queDiceLaBandeja(primera, null), "", "mientras se lee un montón todavía no hay lista");
+});
+// 24 dic: metidas las del año, la bandeja se quedaba con todos los comprobantes de pago y las notas de crédito como «por atender», y no había nada que atender.
+test("lo_que_facturas_ya_explico_y_no_espera_nada_no_se_queda_por_atender_en_la_bandeja", () => {
+  const d = subir(rancho({ egresos: [{ id: "g1", fecha: "2026-04-01", monto: 450, concepto: "Balero", categoria: "refacciones", proveedor: FERRE.nombre }] }), { n: 1 }, { n: 2, metodo: "PPD", total: 900 }, { n: 3, pagos: [{ fecha: "2026-04-01", de: [[U(2), 900]] }] }, { n: 4, pagos: [{ fecha: "2026-01-05", de: [[U(900), 700]] }] }, { n: 5, tipo: "E", total: 50 },
+    { n: 6, total: 80, de: LUZ }, { n: 7, total: 85, de: LUZ, relacion: ["04", U(6)] }, { n: 8, moneda: "USD", de: GASO }, { n: 9, de: { rfc: OTRO_TITULAR, nombre: "TITULAR DOS" } }, { n: 10, tipo: "T", total: 0 }, { n: 11, metodo: "PPD", total: 450, fecha: "2026-04-01", de: FERRE }, { n: 12, de: FERRE, pagos: [{ fecha: "2026-04-02", de: [[U(11), 450]] }] });
+  const ver = () => laBandeja(bandejaDe(d.eventos), lista(d)), porAtender = () => ver().filter(x => x.estado === "propuesto").map(x => x.cfdi.uuid).sort(), dice = (n) => queDiceLaBandeja(ver().find(x => x.cfdi.uuid === U(n)), lista(d));
+  assert.deepEqual(porAtender(), [1, 2, 7, 8, 11].map(U), "de entrada, sólo lo que hay que contestar o capturar"); assert.equal(resumenDeBandeja(ver()).porAtender, 5);
+  assert.match(dice(5), /Nota de crédito de .* · no baja el gasto sola/); assert.match(dice(6), /el proveedor la cambió por otra: cuenta la nueva/); assert.match(dice(9), /de un titular a otro: no es un gasto/); assert.match(dice(10), /no trae importe/); assert.match(dice(4), /Comprobante de pago de .* · su factura no está aquí/); assert.match(dice(3), /va con la factura que pagó/);
+  const r = meter(d, { [clave(FERTI)]: { destino: "general" }, [clave(LUZ)]: { destino: "general" }, [clave(FERRE)]: { destino: "general", mismas: true } }); assert.ok(r.ok, r.dice);
+  assert.deepEqual(porAtender(), [U(8)], "después de meterlas sólo queda la que está en dólares, que se captura a mano");
+  // Se calcula, no se guarda: si llega la factura de aquel pago, ya hay algo que hacer y se dice en Facturas; y lo descartado sigue descartado.
+  assert.equal(bandejaDe(d.eventos).find(x => x.cfdi.uuid === U(5)).estado, "propuesto"); assert.deepEqual(laBandeja(bandejaDe(d.eventos), null).filter(x => x.estado === "sin_uso"), []);
+  subir(d, { n: 900, metodo: "PPD", total: 700, fecha: "2025-12-20" }); assert.match(dice(4), /va con la factura que pagó/); assert.ok(porAtender().includes(U(900)));
 });
 test("en_el_historico_ya_no_sale_como_solo_consulta_la_factura_que_ya_es_gasto", () => {
   const d = subir(rancho(), { n: 1, alHistorico: true }, { n: 2, alHistorico: true, total: 50, de: GASO }); assert.equal(historicoSinMetidas(historicoDe(d.eventos), d.egresos).length, 2); meter(d, { [clave(FERTI)]: { destino: "general" } });
