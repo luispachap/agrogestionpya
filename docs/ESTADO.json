@@ -3699,6 +3699,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "A quien no le toca trabajar ese día (según sus días de asistencia) no se le echa de menos: se dice que es domingo, o que es festivo, y que si alguien vino se registra igual. Quien sí trabaja los domingos se sigue esperando."
+  },
+  {
+   "n": 318,
+   "modulo": "Sincronización",
+   "que": "Al despertar el teléfono con algo por subir y la entrada por renovar, todo lo de la cola se mandaba dos veces al mismo tiempo (y lo que la base no aceptaba se contaba doble en «sin subir»). Y si la nube no contestaba la lectura que se hace antes de subir lo atrasado, la cola entera se quedaba detenida varios minutos",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Una sola pasada de la cola a la vez (`unaALaVez`): el candado se cierra antes de esperar la cuenta, no después, y se abre aunque la pasada truene. Leer un solo registro tiene el mismo límite de 40 segundos que guardarlo. Lo encontró la batería: una falla que salía a veces."
+  },
+  {
+   "n": 319,
+   "modulo": "Calendario de cultivos",
+   "que": "El calendario de cultivos no decía qué cultivo había en cada mes (el mismo dibujo en todos), el mes en que uno se levantaba y otro se sembraba sólo enseñaba uno, lo sembrado después del día 28 no salía ese mes, y a todo lo que está en la tierra le ponía «0%» de avance",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cada mes dice los cultivos que tuvo la parcela, en su orden (`siembrasDelMes`), y cada uno se abre tocándolo. Sin las fases del cultivo no hay avance que medir: se dice desde cuándo se trabaja o el día que lleva, igual que en Parcelas (`cuantoLleva`)."
   }
  ],
  "no_se_pudo": [

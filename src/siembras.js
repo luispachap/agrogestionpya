@@ -17,7 +17,7 @@
 // ════════════════════════════════════════════════════════════════════════
 import { cicloDelAjo, esAjo, COSECHA_DESDE_MES } from "./cicloAgricola.js";
 import { siembraNueva } from "./ciclos.js";
-import { fechaLocal, periodoCorto, diaDe } from "./calculos.js";
+import { fechaLocal, periodoCorto, fechaCorta, diaDe } from "./calculos.js";
 
 export const RECIENTE_DIAS = 45;
 const esFecha = (f) => /^\d{4}-\d{2}-\d{2}$/.test(String(f || ""));
@@ -61,6 +61,9 @@ export function siembraDeRaya(c, cultivo, { hoy = fechaLocal(), quien = null, id
 
 // Su fecha es el primer día que se trabajó, no el día en que se sembró (si alguien la corrige, ya es la de siembra).
 export const naceDeLaRaya = (s) => !!s?.deLaRaya && s.deLaRaya.desde === s.fechaSiembra;
+// Cuánto lleva, dicho igual en Parcelas y en el Calendario: «día 133» se cuenta desde que se sembró; de la raya sólo se sabe desde cuándo se trabaja.
+export const cuantoLleva = (s, hoy = fechaLocal()) => (!esFecha(s?.fechaSiembra) ? "sin fecha de siembra" : naceDeLaRaya(s) ? `se trabaja desde el ${fechaCorta(s.fechaSiembra)}`
+  : s.fechaSiembra > hoy ? `se siembra el ${fechaCorta(s.fechaSiembra)}` : `día ${dias(s.fechaSiembra, hoy)}`);
 
 // La que dejó «Meter todo» y nadie ha tocado: cosechada justo el último día escrito.
 const sinTocar = (s) => !!s.deLaRaya && s.estado === "cosechada" && s.fechaSiembra === s.deLaRaya.desde && s.fechaCosechaReal === s.deLaRaya.hasta;

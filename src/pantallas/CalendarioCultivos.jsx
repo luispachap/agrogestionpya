@@ -3,14 +3,14 @@
 import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { enUso } from "../facilidad.js";
 import { useState, useMemo } from "react";
-import { cosechaPorTemporada, siembraNueva } from "../ciclos.js";
+import { cosechaPorTemporada, siembraNueva, siembrasDelMes } from "../ciclos.js";
 import { Ic } from "../icons.jsx";
-import { estadoDeSiembra } from "../siembras.js";
+import { estadoDeSiembra, cuantoLleva, naceDeLaRaya } from "../siembras.js";
 import { ciclosQueFaltan } from "../acomodoRaya.js";
 import { salidasDe } from "../salidas.js";
 import { cuantos } from "../deQueSePregunta.js";
 import { fmtN, sumarDias, totalCosecha, usoDeSiembra, fechaDicha, periodoCorto, enPlural } from "../calculos";
-import { today, nombreSiembra, nombreDeSiembra, rangoSiembra, etapaActual, progresoSiembra, siembraEnFecha, EditorRegistro, ReportarAvanceModal } from "../piezas.jsx";
+import { today, nombreSiembra, nombreDeSiembra, etapaActual, progresoSiembra, siembraEnFecha, EditorRegistro, ReportarAvanceModal } from "../piezas.jsx";
 
 /* ════════════ CALENDARIO DE CULTIVOS — ADMIN ════════════ */
 /* Planea qué cultivo va en qué parcela y cuándo. Cada siembra es un ciclo. */
@@ -41,18 +41,6 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
     // Por el calendario local. Aquí el resultado ya salía bien, pero se pasa
     // por el mismo helper que los demás para que nadie repita el tropiezo.
     return sumarDias(fechaSiembra, cul.duracionDias || 120);
-  };
-
-  // ¿Qué siembra ocupa una parcela en un mes/año dado?
-  const siembraEnMes = (parcelaId, mes, anioRef) => {
-    // Primer día del mes y último día
-    const ini = `${anioRef}-${String(mes + 1).padStart(2, "0")}-01`;
-    const fin = `${anioRef}-${String(mes + 1).padStart(2, "0")}-28`;
-    return (data.siembras || []).find(s => {
-      if (s.parcelaId !== parcelaId) return false;
-      const { ini: si, fin: sf } = rangoSiembra(s);
-      return si <= fin && sf >= ini; // se traslapan
-    });
   };
 
   // Crear una siembra desde una celda (mes/parcela)
@@ -119,6 +107,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
             {si._segunRaya && <div className="text-xs mb-2" style={{ color: "var(--gold)" }} aria-label="De dónde salió esta siembra">{si.estado === "activa" ? "Lo dice la raya: se ha trabajado aquí y su ciclo no ha terminado, así que sigue en la tierra." : "Lo dice la raya."} Las fechas son de trabajo, no de siembra ni de cosecha. Si no es así, corrígelo aquí y vale lo que tú digas.</div>}
             <div className="confirm-row"><span className="cr-label">Siembra</span><span className="cr-val">{fechaDicha(si.fechaSiembra)}</span></div>
             <div className="confirm-row"><span className="cr-label">Cosecha estimada</span><span className="cr-val">{fechaDicha(si.fechaCosechaEstimada) || "—"}</span></div>
+            {si.estado === "activa" && !(pr?.totalEtapas > 0) && !naceDeLaRaya(si) && <div className="confirm-row"><span className="cr-label">Lleva</span><span className="cr-val">{cuantoLleva(si)}</span></div>}
             {si.fechaCosechaReal && <div className="confirm-row"><span className="cr-label">Cosecha real</span><span className="cr-val">{fechaDicha(si.fechaCosechaReal)}</span></div>}
             {si.variedadNombre && <div className="confirm-row"><span className="cr-label">Variedad</span><span className="cr-val"><Ic e="🧬" /> {si.variedadNombre}</span></div>}
             {si.semilla && si.semilla.origen === "propia" && (() => {
@@ -132,7 +121,8 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
             )}
           </div>
 
-          {ea && si.estado === "activa" && (
+          {/* Sin las fases del cultivo no hay avance que medir: decía «Etapa actual: —» y «0%» de lo que ya está en la tierra (25 dic). */}
+          {ea && si.estado === "activa" && pr?.totalEtapas > 0 && (
             <div className="card" style={{ background: "rgba(228,178,63,.06)", border: "1px solid rgba(228,178,63,.2)" }}>
               <div className="card-title">Etapa actual del cultivo</div>
               <div className="font-syne font-bold" style={{ fontSize: 18 }}>{ea.etapa}</div>
@@ -146,7 +136,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
             </div>
           )}
 
-          {cultivo && cultivo.fenologia && pr && (
+          {cultivo && pr?.totalEtapas > 0 && (
             <div className="card">
               <div className="card-title">Avance por fase — {cultivo.nombre}</div>
               <div className="text-xs text-muted mb-3">El avance se calcula solo, pero puedes reportar a mano lo que se ve en campo (emergencia, brotación, etc.).</div>
@@ -266,21 +256,24 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
                 <tr key={p.id}>
                   <td className="cal-parcela">{p.emoji} {p.nombre}</td>
                   {MESES_CORTO.map((m, mi) => {
-                    const si = siembraEnMes(p.id, mi, anio);
-                    const cul = si ? (data.cultivos || []).find(c => c.id === si.cultivoId) : null;
-                    // ¿es el mes de siembra o cosecha?
-                    const esSiembra = si && si.fechaSiembra && si.fechaSiembra.slice(0, 7) === `${anio}-${String(mi + 1).padStart(2, "0")}`;
-                    const fc = si && (si.fechaCosechaReal || si.fechaCosechaEstimada);
-                    const esCosecha = fc && fc.slice(0, 7) === `${anio}-${String(mi + 1).padStart(2, "0")}`;
+                    // El mes en que uno se levanta y otro se siembra tiene los dos: cada uno se abre tocándolo.
+                    const delMes = siembrasDelMes(data.siembras, p.id, anio, mi + 1), esteMes = `${anio}-${String(mi + 1).padStart(2, "0")}`;
                     return (
                       <td key={mi} className="cal-celda"
-                        style={{ background: si ? "rgba(228,178,63,.14)" : "transparent", cursor: "pointer" }}
-                        onClick={() => { if (si) { setDetalleSiembra(si.id); } else { setCelda({ parcelaId: p.id, mes: mi }); setCeldaForm(FC0); } }}>
-                        {si ? (
+                        style={{ background: delMes.length ? "rgba(228,178,63,.14)" : "transparent", cursor: "pointer" }}
+                        onClick={() => { if (delMes.length) { setDetalleSiembra(delMes[0].id); } else { setCelda({ parcelaId: p.id, mes: mi }); setCeldaForm(FC0); } }}>
+                        {delMes.length ? (
                           <div className="cal-cell-content">
-                            <span style={{ fontSize: 15 }}>{cul?.emoji || <Ic e="🌱" />}</span>
-                            {esSiembra && <span className="cal-tag" style={{ background: "var(--accent)" }}>S</span>}
-                            {esCosecha && <span className="cal-tag" style={{ background: "var(--gold)" }}>C</span>}
+                            {delMes.map(si => { const cul = (data.cultivos || []).find(c => c.id === si.cultivoId); return (
+                              <span key={si.id} title={nombreDeSiembra(data, si)} style={{ display: "inline-flex", flexDirection: "column", alignItems: "center" }} onClick={(e) => { e.stopPropagation(); setDetalleSiembra(si.id); }}>
+                                <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
+                                  <span style={{ fontSize: 15 }}>{cul?.emoji || <Ic e="🌱" />}</span>
+                                  {String(si.fechaSiembra || "").slice(0, 7) === esteMes && <span className="cal-tag" style={{ background: "var(--accent)" }}>S</span>}
+                                  {String(si.fechaCosechaReal || si.fechaCosechaEstimada || "").slice(0, 7) === esteMes && <span className="cal-tag" style={{ background: "var(--gold)" }}>C</span>}
+                                </span>
+                                {/* Con el mismo dibujo en todos los cultivos no se sabía cuál era: se dice su nombre. */}
+                                <span style={{ fontSize: 10, lineHeight: 1.1, whiteSpace: "nowrap" }}>{String(si.cultivoNombre || "").split(" ")[0]}</span>
+                              </span>); })}
                           </div>
                         ) : <span style={{ color: "var(--border)", fontSize: 16 }}>+</span>}
                       </td>
@@ -311,11 +304,13 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
                 <div className="font-bold">{cul?.emoji} {nombreDeSiembra(data, s)}</div>
                 <span className="text-xs text-muted">{data.parcelas.find(p => p.id === s.parcelaId)?.nombre}</span>
               </div>
-              <div className="flex-b text-xs mb-1">
-                <span className="text-muted">{ea?.etapa || "—"}</span>
-                <span className="font-bold text-accent">{pr ? Math.round(pr.avanceGeneral) : 0}%</span>
-              </div>
-              <div className="progress"><div className="progress-fill green" style={{ width: `${pr ? pr.avanceGeneral : 0}%` }} /></div>
+              {pr?.totalEtapas > 0 ? <>
+                <div className="flex-b text-xs mb-1">
+                  <span className="text-muted">{ea?.etapa || "—"}</span>
+                  <span className="font-bold text-accent">{Math.round(pr.avanceGeneral)}%</span>
+                </div>
+                <div className="progress"><div className="progress-fill green" style={{ width: `${pr.avanceGeneral}%` }} /></div>
+              </> : <div className="text-xs text-muted">{cuantoLleva(s)}</div>}
             </div>
           );
         })}

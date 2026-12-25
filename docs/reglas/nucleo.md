@@ -153,6 +153,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   perfil, Luis decide qué se le da.
 - **La cola reintenta sola** cada 30 s mientras haya algo (`CADA_CUANTO_REINTENTAR_MS`), y una falla de RED no gasta
   intentos (`esFallaDeRed`): sólo un rechazo de la base cuenta para apartar un registro.
+  **Una sola pasada a la vez** (`unaALaVez`, `src/enFila.js`, 25 dic): el candado se cierra ANTES de esperar nada. Se cerraba después de
+  preguntar por la cuenta, y al despertar el teléfono (los dos relojes de la cola vencidos juntos, la entrada por renovar) entraban dos y todo
+  se mandaba doble. La lectura de un registro antes de subirlo (`rescate`) también tiene límite: muda, detenía la cola entera.
 - **LO DE UN MISMO REGISTRO SUBE EN ORDEN (`src/enFila.js`, 24 dic).** Cada guardado salía a la nube en cuanto se hacía: si una pantalla
   guardaba dos veces seguidas el mismo registro iban los dos al mismo tiempo, y con mala señal el primero podía llegar al último (la deuda
   cancelada revivía en los demás teléfonos). Lo de un registro va uno tras otro; lo de otros no se espera; y si el anterior se fue a la
@@ -173,7 +176,8 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   · **Lo que este teléfono tiene pendiente no lo pisa la bajada** (`mezclarConNube(…, { pendiente })`): lo que está en la cola o en camino gana
   hasta que suba.
   · **Lo guardado no espera para siempre** (`src/limiteDeRed.js`): a los 40 segundos (más según el tamaño) se corta y pasa a la cola. Con una
-  raya de señal un guardado se quedaba «en camino» y todo lo de ese registro formado detrás. Sólo para guardar y borrar: bajar puede tardar.
+  raya de señal un guardado se quedaba «en camino» y todo lo de ese registro formado detrás. Sólo para guardar, borrar y leer UN registro: bajar
+  puede tardar.
 - **DOS PERSONAS CORRIGEN EL MISMO REGISTRO DE DINERO: SE JUNTA CAMPO POR CAMPO (`src/campos.js`, 24 dic).** En ingresos, egresos, préstamos, caja
   chica, créditos y aplicaciones, cada campo lleva la hora en que cambió (`_campos`): uno corrige el monto y otro el concepto, y quedan los
   dos. Antes ganaba entero el último y se perdía lo del otro sin decirlo. Un campo que se debe mover con otro se agrega en `campos.js`.

@@ -47,7 +47,7 @@ import { Ic, aplicarTemaGuardado } from "./icons.jsx";
 // probarlos sin abrir la app: ver src/calculos.test.js y "npm test".
 import { fmt, sumarDinero, fechaLocal, sumarDias, estaCancelado, anotarCambioDeSueldo, sellarSueldoDelDia, sueldoDeAlta, conSueldoSemanal } from "./calculos";
 import { dondeSeCancela, cancelarConLoSuyo, reactivarConLoSuyo } from "./suOtraMitad.js";
-import { enFila } from "./enFila.js";
+import { enFila, unaALaVez } from "./enFila.js";
 import { libretaDeCamino } from "./camino.js";
 // Las fotos y los PDF viven fuera de los registros (teléfono + almacén privado).
 import { sacarArchivos, estadoDeConsumo, sha256Hex } from "./archivos.js";
@@ -205,7 +205,7 @@ function useOffline() {
   // La última pasada de la cola no pudo subir todo: la franja dice que se está reintentando, no «Sincronizando…» sin fin.
   const [reintentando, setReintentando] = useState(false);
   const [sinCuenta, setSinCuenta] = useState(false);
-  const procesandoRef = useRef(false);
+  const pasadaRef = useRef(null); if (!pasadaRef.current) pasadaRef.current = unaALaVez();
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
   const MAX_INTENTOS = 5; // tras 5 fallos seguidos, se aparta a "fallidas" (no se borra)
@@ -232,9 +232,9 @@ function useOffline() {
   // - Las que se envían con éxito se quitan.
   // - Las que fallan suman un intento; tras MAX_INTENTOS se APARTAN a "fallidas"
   //   (no se borran) para que la cola no se atasque, pero sin perder nada.
-  // Usa un ref como candado para no reentrar (evita disparos dobles de React).
-  const procesarCola = useCallback(async () => {
-    if (!supabaseListo || !online || procesandoRef.current) return;
+  // Una sola pasada a la vez (src/enFila.js): la que ya va es la que manda, y otra no repite lo suyo.
+  const procesarCola = useCallback(() => pasadaRef.current(async () => {
+    if (!supabaseListo || !online) return;
     // Sin una cuenta ligada la base rechaza todo: intentar sólo quemaba los
     // cinco intentos y apartaba el registro. Mejor esperar a que haya cuenta.
     const conCuenta = await hayCuentaLigada();
@@ -246,7 +246,6 @@ function useOffline() {
     const actuales = pendingRef.current || [];
     if (actuales.length === 0) return;
 
-    procesandoRef.current = true;
     const exitosas = new Set();
     const nuevosIntentos = new Map(); // id -> intentos nuevos
     const aApartar = [];             // operaciones que superaron el máximo
@@ -269,11 +268,12 @@ function useOffline() {
       }
     }
     const idsApartados = new Set(aApartar.map(o => o.id));
-    // Quitar de pending: las exitosas y las apartadas. A las demás, subir contador.
-    setPending(p => p
+    // Quitar de pending: las exitosas y las apartadas. A las demás, subir contador. El espejo también, sin esperar a que la pantalla se pinte.
+    const loQueSigue = (p) => p
       .filter(op => !exitosas.has(op.id) && !idsApartados.has(op.id))
-      .map(op => nuevosIntentos.has(op.id) ? { ...op, intentos: nuevosIntentos.get(op.id) } : op)
-    );
+      .map(op => nuevosIntentos.has(op.id) ? { ...op, intentos: nuevosIntentos.get(op.id) } : op);
+    pendingRef.current = loQueSigue(pendingRef.current || []);
+    setPending(loQueSigue);
     // Guardar las apartadas (sin perderlas)
     if (aApartar.length > 0) { setFallidas(f => [...f, ...aApartar]); mandarFallos(); }
     setReintentando(sinRespuesta || nuevosIntentos.size > aApartar.filter(o => !o.ocupado).length);
@@ -281,8 +281,7 @@ function useOffline() {
       setJustSynced(true);
       setTimeout(() => setJustSynced(false), 4000);
     }
-    procesandoRef.current = false;
-  }, [online, setPending, setFallidas]);
+  }), [online, setPending, setFallidas]);
 
   // Reintentar las operaciones apartadas: las regresa a la cola con contador en cero.
   const reintentarFallidas = useCallback(() => {

@@ -72,3 +72,13 @@ test("lo_que_salio_por_bascula_ya_no_esta_disponible_y_el_rendimiento_es_de_la_u
   const mas = inventarioDeCosecha({ ...base, cosecha: { unidad: "kg", registros: [{ id: "r", fecha: "2026-11-01", cantidad: 1500 }] }, ingresos: [], envios: [] }); assert.deepEqual([mas.disponible, mas.porAnotar], [0, 500]);
   const cajas = inventarioDeCosecha({ ...base, cosecha: { unidad: "cajas", registros: [{ id: "r", fecha: "2026-11-01", cantidad: 10 }] }, ingresos: [], envios: [] }); assert.deepEqual([cajas.vendido, cajas.porBascula, cajas.kgSinConvertir], [0, 0, 2000], "kilos y cajas no se restan");
 });
+
+// EL CALENDARIO, MES POR MES (25 dic). Enseñaba un solo cultivo por mes: el mes en que se levantaba el ajo y se sembraba el maíz sólo salía el ajo, y lo
+// sembrado después del día 28 no salía ese mes.
+import { siembrasDelMes } from "./ciclos.js";
+test("el_mes_en_que_un_cultivo_se_acaba_y_otro_empieza_trae_los_dos_y_en_su_orden", () => {
+  const maiz = { id: "m", parcelaId: "p1", cultivoNombre: "Maíz", fechaSiembra: "2026-05-29", fechaCosechaReal: "2026-09-26" }, ajo = { id: "a", parcelaId: "p1", cultivoNombre: "Ajo", fechaSiembra: "2025-12-31", fechaCosechaReal: "2026-05-16" };
+  const S = [maiz, ajo, { id: "x", parcelaId: "p1", cultivoNombre: "Chile", fechaSiembra: "2026-05-01", fechaCosechaEstimada: "2026-10-01", estado: "cancelada" }, { id: "o", parcelaId: "p2", cultivoNombre: "Frijol", fechaSiembra: "2026-05-10" }], de = (a, m) => siembrasDelMes(S, "p1", a, m).map(s => s.id).join("");
+  assert.deepEqual([de(2025, 11), de(2025, 12), de(2026, 1), de(2026, 5), de(2026, 6), de(2026, 9), de(2026, 10)], ["", "a", "a", "am", "m", "m", ""], "lo que entra el último día del mes también es de ese mes; lo cancelado, no");
+  assert.deepEqual([siembrasDelMes(S, "p2", 2026, 4).length, siembrasDelMes(S, "p2", 2027, 2).length], [0, 1], "sin fecha de cosecha, sigue");
+});

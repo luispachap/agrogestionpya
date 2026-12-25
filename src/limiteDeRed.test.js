@@ -15,6 +15,11 @@ test("lo_que_no_es_guardar_un_registro_no_tiene_ese_tope", async () => {
   const vio = [], pedir = conTope((u) => { vio.push(u); return new Promise(r => setTimeout(() => r("ok"), 40)); }, 10);
   for (const [u, method] of [["https://nube.prueba/rest/v1/eventos?select=*", "GET"], ["https://nube.prueba/storage/v1/object/comprobantes/x.jpg", "POST"], ["https://nube.prueba/rest/v1/rpc/restaurar", "POST"], ["https://nube.prueba/functions/v1/leer-papel", "POST"]]) assert.equal(await pedir(u, { method, body: "x" }), "ok", u);
 });
+// Lo que sale tarde (de la cola) lee primero lo que tiene la nube de ESE registro: si esa lectura se queda muda, la cola entera se quedaba detenida.
+test("leer_un_solo_registro_antes_de_subirlo_tambien_se_corta_y_la_cola_no_se_queda_detenida", async () => {
+  const pedir = conTope(muda(), 15); await assert.rejects(pedir("https://nube.prueba/rest/v1/egresos?select=*&id=eq.eg1", { method: "GET" }), (e) => esFallaDeRed(e));
+  await assert.rejects(pedir("https://nube.prueba/rest/v1/egresos?select=*&id=eq.eg1"), (e) => esFallaDeRed(e), "sin decir el modo también es leer");
+});
 test("un_envio_que_pesa_tiene_mas_tiempo", async () => {
   const pedir = conTope((u, i) => new Promise((ok, mal) => { const t = setTimeout(() => ok("ok"), 60); i.signal.addEventListener("abort", () => { clearTimeout(t); mal(new Error("cortado")); }); }), 20);
   assert.equal(await pedir(U, { method: "POST", body: "x".repeat(800) }), "ok"); await assert.rejects(pedir(U, { method: "POST", body: "x" }));

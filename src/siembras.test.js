@@ -1,7 +1,7 @@
 // Las siembras que salieron de la raya y cómo se llama cada ciclo (src/siembras.js; Luis, 23 dic). Datos inventados.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { siembrasAlDia, siembraDeRaya, siembrasQueFaltan, mismoCiclo, nombreSiembra, anioSiembra, estadoDeSiembra, sigueEnLaTierra, juntarTramos, cabeEnOtro, naceDeLaRaya } from "./siembras.js";
+import { siembrasAlDia, siembraDeRaya, siembrasQueFaltan, mismoCiclo, nombreSiembra, anioSiembra, estadoDeSiembra, sigueEnLaTierra, juntarTramos, cabeEnOtro, naceDeLaRaya, cuantoLleva } from "./siembras.js";
 import { ciclosDeLaRaya } from "./costoRaya.js";
 import { normalizeData } from "./normalizar.js";
 import { ciclosDelRancho, registrosDe } from "./ciclosDelRancho.js";
@@ -108,4 +108,12 @@ test("el_chile_a_secas_de_la_raya_y_el_chile_mirasol_del_calendario_son_el_mismo
   const c = { cultivo: "Chile", desde: "2026-01-23", hasta: "2026-11-07" }, s = { cultivoNombre: "Chile mirasol", fechaSiembra: "2026-01-23", fechaCosechaReal: "2026-11-07" };
   assert.equal(mismoCiclo(s, c), true); assert.equal(mismoCiclo({ ...s, cultivoNombre: "Frijol" }, c), false); assert.equal(mismoCiclo({ ...s, cultivoNombre: "Chilean" }, c), false);
   assert.equal(naceDeLaRaya({ fechaSiembra: "2026-01-23", deLaRaya: { desde: "2026-01-23" } }), true); assert.equal(naceDeLaRaya({ fechaSiembra: "2026-01-20", deLaRaya: { desde: "2026-01-23" } }), false, "si la corrigieron ya es la de siembra"); assert.equal(naceDeLaRaya(s), false);
+});
+
+test("cuanto_lleva_una_siembra_se_dice_por_lo_que_se_sabe_de_su_fecha", () => {
+  const hoy = "2026-12-24";
+  assert.equal(cuantoLleva({ fechaSiembra: "2026-10-01" }, hoy), "día 84");
+  assert.equal(cuantoLleva({ fechaSiembra: "2026-08-12", deLaRaya: { desde: "2026-08-12", hasta: "2026-12-05" } }, hoy), "se trabaja desde el 12 ago 2026", "la raya no dice cuándo se sembró, sino desde cuándo se trabaja");
+  assert.equal(cuantoLleva({ fechaSiembra: "2027-01-02" }, hoy), "se siembra el 2 ene 2027", "nunca «día -9»");
+  assert.equal(cuantoLleva({}, hoy), "sin fecha de siembra");
 });

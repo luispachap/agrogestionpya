@@ -68,7 +68,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - Despliegue
 - `pruebas/entrega_navegador.py` es LA prueba de entrega
 - EL CONTRATO APP–BASE .
-- La cola reintenta sola
+- La cola reintenta sola, en UNA pasada a la vez (`unaALaVez`)
 - LO DE UN MISMO REGISTRO SUBE EN ORDEN (`src/enFila.js`), Y LO QUE VA EN CAMINO QUEDA ANOTADO (`src/camino.js`)
 - VALE LO ÚLTIMO QUE ALGUIEN TOCÓ (`_tocado`), Y LO DE DINERO SE JUNTA CAMPO POR CAMPO (`src/campos.js`); UN GUARDADO NO ESPERA SIN FIN (`src/limiteDeRed.js`)
 - Lo de otros aparatos se vuelve a bajar

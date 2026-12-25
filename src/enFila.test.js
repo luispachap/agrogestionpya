@@ -2,7 +2,7 @@
 // Lo que se cuida: que lo último que se dijo sea lo que quede en la nube, aunque la primera subida se tarde más que la segunda.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { enFila } from "./enFila.js";
+import { enFila, unaALaVez } from "./enFila.js";
 
 const espera = (ms) => new Promise(r => setTimeout(r, ms));
 // Una nube que se tarda lo que se le diga, y una cola como la del teléfono.
@@ -44,4 +44,20 @@ test("lo_que_se_acaba_de_formar_en_la_cola_ya_cuenta_aunque_la_pantalla_todavia_
 test("lo_que_se_borra_tambien_espera_su_turno", async () => {
   const orden = [], subir = enFila({ mandar: async (op, sec, x) => { await espera(op === "add" ? 30 : 0); orden.push(op); }, encolar: () => {} });
   await Promise.all([subir("add", "bitacora", { id: "b1" }), subir("del", "bitacora", "b1")]); assert.deepEqual(orden, ["add", "del"]);
+});
+
+// LA COLA SE MANDA EN UNA SOLA PASADA A LA VEZ (25 dic). Al despertar el teléfono, los dos relojes de la cola se vencen juntos y la primera pasada
+// se queda esperando a que la cuenta renueve su entrada: la segunda se metía y todo iba dos veces (y lo apartado salía dos veces como «sin subir»).
+test("mientras_una_pasada_de_la_cola_espera_la_cuenta_otra_no_vuelve_a_mandar_lo_mismo", async () => {
+  const pasada = unaALaVez(), mandados = []; let cuentaLista; const cuenta = new Promise(r => { cuentaLista = r; });
+  const mandarLaCola = async () => { await cuenta; mandados.push("eg1"); await espera(5); };
+  const una = pasada(mandarLaCola), otra = pasada(mandarLaCola); cuentaLista(); await Promise.all([una, otra]);
+  assert.deepEqual(mandados, ["eg1"]);
+  await pasada(mandarLaCola); assert.deepEqual(mandados, ["eg1", "eg1"], "acabada una, la siguiente sí entra");
+});
+
+test("si_una_pasada_de_la_cola_truena_la_siguiente_si_entra", async () => {
+  const pasada = unaALaVez(); let entro = 0;
+  await assert.rejects(pasada(async () => { throw new Error("algo que nadie esperaba"); }), /nadie esperaba/);
+  await pasada(async () => { entro++; }); assert.equal(entro, 1, "la cola no se queda cerrada para siempre");
 });

@@ -33,3 +33,10 @@ export function enFila({ mandar, encolar, hayEnCola = () => false, enLinea = () 
     return va;
   };
 }
+
+/** La cola se manda en UNA pasada a la vez. El candado se cierra antes de esperar nada (renovar la cuenta puede tardar, y mientras se vence el otro reloj
+    de la cola) y se abre aunque la pasada truene: si no, nada volvería a subir hasta cerrar la app. */
+export function unaALaVez() {
+  let va = false;
+  return async (pasada) => { if (va) return; va = true; try { return await pasada(); } finally { va = false; } };
+}

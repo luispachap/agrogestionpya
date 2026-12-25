@@ -6,7 +6,7 @@ import { Ic } from "../icons.jsx";
 import { fmtN, estaCritico, periodoCorto, fechaCorta, fechaDicha, EN_DESCANSO, enPlural } from "../calculos";
 import { ultimoCicloPorParcela } from "../porCiclo.js";
 import { cultivoDelCatalogo } from "../acomodoRaya.js";
-import { siembraDeRaya, naceDeLaRaya } from "../siembras.js";
+import { siembraDeRaya, cuantoLleva } from "../siembras.js";
 import { PANTALLAS_DE } from "../menu.js";
 import PanelOperacion from "./PanelOperacion.jsx";
 import { loQuePaso, loUltimoAqui, cabezaDeParcela, cuantosPorClase, textoDeNota, CLASES } from "../laParcela.js";
@@ -15,9 +15,6 @@ import { fmt } from "../calculos";
 import { today, nombreSiembra, nombreDeSiembra, siembraActiva, etapaActual, reporteSiembra, progresoSiembra, Foto, ReportarAvanceModal, LoQueFaltaDeLasParcelas, CiclosDelRancho } from "../piezas.jsx";
 
 /* ════════════ PANEL DE ESTADO DE PARCELAS — ADMIN ════════════ */
-// «Día 133» se cuenta desde que se sembró. De una siembra que salió de la raya sólo se sabe desde cuándo se trabaja (23 dic).
-const diaDelCiclo = (si, pr) => (naceDeLaRaya(si) ? `se trabaja desde el ${fechaCorta(si.fechaSiembra)}` : `día ${pr.diasTranscurridos}`);
-
 /* Vista visual del avance de cada parcela: etapa fenológica, progreso
    de cada actividad (real vs esperado) y señal de atraso. */
 function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, abrir }) {
@@ -66,7 +63,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
           <div className="card" aria-label="La parcela">
             <div className="font-syne font-bold" style={{ fontSize: 17 }}>{pr?.si && nombreDeSiembra(data, pr.si).includes(cab.cultivo || "\u0000") ? nombreDeSiembra(data, pr.si) : `${cab.cultivo || "Sin cultivo dicho"}${pr?.si ? ` · ${nombreDeSiembra(data, pr.si)}` : ""}`}</div>
             <div className="text-xs text-muted" style={{ marginTop: 4 }}>
-              {[cab.rancho, pr ? (naceDeLaRaya(pr.si) ? diaDelCiclo(pr.si, pr) : `Día ${pr.diasTranscurridos} del ciclo`) : "", cab.hectareas != null ? `${fmtN(cab.hectareas)} ha` : "sin hectáreas", cab.siembra?.fechaSiembra ? `Sembrado ${fechaDicha(cab.siembra.fechaSiembra)}` : ""].filter(Boolean).join(" · ")}
+              {[cab.rancho, pr ? cuantoLleva(pr.si).replace(/^día (\d+)$/, "Día $1 del ciclo") : "", cab.hectareas != null ? `${fmtN(cab.hectareas)} ha` : "sin hectáreas", cab.siembra?.fechaSiembra ? `Sembrado ${fechaDicha(cab.siembra.fechaSiembra)}` : ""].filter(Boolean).join(" · ")}
             </div>
             {cab.deDonde === "anotado" && <div className="text-xs text-muted" style={{ marginTop: 4 }}>El cultivo es el anotado en la parcela: no hay un ciclo en el Calendario.</div>}
             {cab.deDonde === "descanso" && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Se dijo que aquí no hay nada sembrado por ahora. Cuando se siembre, se dice en el Calendario.</div>}
@@ -264,7 +261,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
                   {p.foto ? <Foto src={p.foto} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: "cover" }} /> : <span style={{ fontSize: 26 }}>{pr.cultivo?.emoji || p.emoji}</span>}
                   <div>
                     <div className="font-bold">{p.nombre}</div>
-                    <div className="text-xs text-muted">{[nombreDeSiembra(data, si), ea?.etapa === "—" ? "" : ea?.etapa, diaDelCiclo(si, pr)].filter(Boolean).join(" · ")}</div>
+                    <div className="text-xs text-muted">{[nombreDeSiembra(data, si), ea?.etapa === "—" ? "" : ea?.etapa, cuantoLleva(si)].filter(Boolean).join(" · ")}</div>
                   </div>
                 </div>
                 {/* Sin las fases del cultivo no hay avance que medir: decía «0% · A tiempo» de todas (23 dic). */}

@@ -30,6 +30,12 @@ export function siembrasEn(siembras = [], parcelaId, fecha) {
   if (!parcelaId || !fecha) return [];
   return siembras.filter(s => s.parcelaId === parcelaId && cuenta(s) && (() => { const { ini, fin } = rangoDeSiembra(s); return fecha >= ini && fecha <= fin; })());
 }
+// Las siembras que ocupan la parcela algún día de ese mes (1 a 12), de la que va de salida a la que entra: el mes en que se levanta el ajo y se
+// siembra el maíz tiene las dos.
+export function siembrasDelMes(siembras = [], parcelaId, anio, mes) {
+  const ini = `${anio}-${String(mes).padStart(2, "0")}-01`, fin = sumarDias(`${sumarDias(ini, 31).slice(0, 7)}-01`, -1);
+  return siembras.filter(s => s.parcelaId === parcelaId && cuenta(s) && rangoDeSiembra(s).ini <= fin && rangoDeSiembra(s).fin >= ini).sort((a, b) => rangoDeSiembra(a).ini.localeCompare(rangoDeSiembra(b).ini));
+}
 // ¿Qué cultivo tenía esa parcela ese día?  estado: "uno" | "varios" | "sin_ciclo"
 export function cultivoEn(siembras, parcelaId, fecha) {
   const en = siembrasEn(siembras, parcelaId, fecha), cultivos = [...new Set(en.map(s => s.cultivoNombre || "").filter(Boolean))];

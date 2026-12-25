@@ -458,6 +458,8 @@ sumando por su lado las tablas de antes (`ingresos`, `egresos`, `actividades`, `
 - **POR HECTÁREA ES POR LO QUE SE SEMBRÓ (24 dic; `hectareasDe`, `ciclos.js`).** La superficie que dice el Calendario; dos variedades se suman, sin pasar de
   la parcela; si a una no se le dijo, las de la parcela. La usan Para decidir, los ciclos y el rendimiento (`rendimiento.js`): una dividía entre lo
   sembrado y otra entre toda la parcela. Y qué tiene una parcela se dice con `cultivoDeParcela` (el Calendario; si no, lo anotado), no con `p.cultivo`.
+  Qué tuvo en un MES son todas las siembras que la ocuparon algún día de ese mes (`siembrasDelMes`, 25 dic): el mes en que se levanta el ajo
+  y se siembra el maíz tiene las dos. Cuánto lleva una siembra se dice con `cuantoLleva` (`siembras.js`); un avance, sólo si el cultivo tiene fases.
 - **EL 1 DE ENERO (24 dic).** «Resultado del año» empieza de cero y el que acaba de cerrar se ve de un toque. Una fecha nunca se vuelve a armar con el año
   de hoy (la utilidad por día de la bodega ponía el 30 de diciembre en el año que entra): viaja completa.
 - **LA COSECHA VALE LO QUE EL CLIENTE PAGÓ:** si liquidó una salida por otro total, ése (`analisisDe`), en Finanzas, en Para decidir y en el mapa.
