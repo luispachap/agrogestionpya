@@ -191,6 +191,23 @@ with sync_playwright() as p:
     caso("dicho, el inicio ya no pregunta por él; en la tabla de ese día sí se le puede poner", fest(K, "Año Nuevo").count() == 0)
     tabla(K, ANO); f = fest(K, "Año Nuevo"); K.acepta = True; n = len(K.dialogos); boton(f, "Se descansó: ponerlo para DANI INVENTADO").click(); K.wait_for_timeout(600)
     caso("si siempre sí le toca, se le pone a él solo, sin volver a preguntar", len(evs(K, "ausencia", ANO)) == 4 and not [1 for k, m, _ in K.dialogos[n:] if k == "confirm"], K.dialogos[n:]); subio(K)
+    # ══ 5c · ¿Siguen de vacaciones? (25 dic: a ocho personas con vacaciones puestas hasta el miércoles, el sábado se les pagaba un día menos sin decirlo) ══
+    tabla(K, "2027-01-02"); sig = K.get_by_role("region", name="¿Siguen de vacaciones el sábado 2?"); ts = plano(sig.inner_text()) if sig.count() else ""
+    caso("la tabla pregunta por los que estaban de vacaciones el último día registrado (el festivo puesto a todos no cuenta) y ese día no tienen nada", "El martes 29 estaban de vacaciones y el sábado 2 no tienen nada registrado" in ts and all(n in ts for n in ("ANA INVENTADA", "BETO INVENTADO", "CARO INVENTADA")) and "DANI INVENTADO" not in ts, ts)
+    boton(sig, "CARO INVENTADA").click(); K.wait_for_timeout(200); boton(sig, "Sí: ponerles vacaciones el sábado 2 (2)").click(); K.wait_for_timeout(600); au = evs(K, "ausencia", "2027-01-02")
+    caso("se quita a quien ya regresó y con un toque quedan los otros dos, con quién lo dijo", sorted(e["datos"]["trabajadorId"] for e in au) == ["t-ana", "t-beto"] and all(e["datos"]["clase"] == "vacaciones" and e["datos"]["autorizo"] == "ADMIN DE PRUEBA" for e in au) and "Quedan de vacaciones el sábado 2: ANA INVENTADA y BETO INVENTADO" in cuerpo(K), [(e["datos"]["trabajadorId"], e["datos"]["clase"]) for e in au])
+    ir(K, "nomina"); tot = plano(K.get_by_role("region", name="Total de la semana").inner_text())
+    caso("Pagos dice que falta decir qué pasó con dos personas, y que no va en el total", "Falta decir qué pasó algún día con 2 personas: no va en este total." in tot, tot)
+    boton(K, "Hoja para firmar").click(); K.wait_for_timeout(500); h = cuerpo(K); boton(K, "Volver").click(); K.wait_for_timeout(300)
+    caso("la hoja que se firma también lo avisa, con sus nombres y sus días", "A CARO INVENTADA no le cuenta el sábado 2: nadie ha dicho qué pasó ese día." in h and "A DANI INVENTADO no le cuentan el lunes 28, martes 29 y sábado 2: nadie ha dicho qué pasó esos días." in h, h[:900])
+    boton(K, "Pagar a todos (4)").click(); K.wait_for_timeout(500); jal = K.get_by_role("region", name="Pagar a todos"); tj = plano(jal.inner_text()) if jal.count() else ""; foto(K, "05-pagar-a-todos")
+    caso("«Pagar a todos» lo dice antes de pagar: los días de nadie, los de cada quien, y en su renglón", "esto no va en la cuenta" in tj and "El miércoles 30 y jueves 31 no están registrados: no van en la cuenta de nadie." in tj and "CARO INVENTADA | falta $1,749.99 | No va el sábado 2: falta decir qué pasó." in tj and boton(jal, "Abrir la tabla del jueves 31").count() == 1, tj[:1300])
+    # Con la lista abierta, lo que se registre abajo le llega (se quedaba con lo de antes y pagaba de más).
+    ta = K.locator(".card", has=K.locator(".font-bold", has_text="ANA INVENTADA")).last; boton(ta, "Registrar pago").click(); K.wait_for_timeout(400)
+    K.get_by_label("Cuánto se entregó ($)").fill("1000"); boton(K.locator(".modal-sheet"), "Registrar pago").click(); K.wait_for_timeout(700); tj = plano(jal.inner_text()) if jal.count() else ""
+    caso("a Ana se le dieron $1,000 aparte con la lista abierta: en la lista ya sólo le falta el resto, y ése es el que se propone", "ANA INVENTADA | falta $1,333.34" in tj and jal.get_by_label("Efectivo de ANA INVENTADA").input_value() == "1333.34", tj[:1500])
+    boton(jal, "Registrar los pagos de 4").click(); K.wait_for_timeout(900); pp = {}; [pp.__setitem__(e["datos"]["a"]["id"], round(pp.get(e["datos"]["a"]["id"], 0) + e["datos"]["monto"], 2)) for e in evs(K, "pago_personal") if e["datos"]["desde"] == "2026-12-28"]
+    caso("y al registrar a todos, a cada quien se le entregó lo suyo, ni un peso de más", pp == {"t-ana": 2333.34, "t-beto": 2333.34, "t-caro": 1749.99, "t-dani": 583.33}, pp); subio(K)
     for pg, n in ((A, "tabla"), (B, "maquinaria"), (C, "tabla de Navidad"), (D, "recibo"), (G, "asistencia")):
         caso(f"a 390 px nada se sale de lado ({n})", pg.evaluate("document.documentElement.scrollWidth") <= 391, pg.evaluate("document.documentElement.scrollWidth"))
     # ══ 6 · Diciembre de 2027: vuelve el recordatorio del salario mínimo del año que viene ══

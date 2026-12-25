@@ -18,9 +18,7 @@ import { registradosPorDia, ausenciasDe, registrarAusencia, leToca, T_AUSENCIA }
 import { decidirJornada, decisionesDeJornada, TIPO_ASIGNACION } from "./cuadrillas.js";
 import { TIPO_MARCA } from "./checador.js";
 import { corregirEvento, cancelarEvento, vigentes } from "./eventos.js";
-import { sueldoVigente, sumarDinero, sumarDias, diaConNombre, diaDeLaSemana } from "./calculos.js";
-
-export const juntos = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`);
+import { sueldoVigente, sumarDinero, sumarDias, diaConNombre, diaDeLaSemana, juntar } from "./calculos.js";
 
 // DE QUIÉN NO HAY NADA EN TODA LA SEMANA, aunque de los demás sí (25 dic): ponerle ese día es pagárselo, y puede que no esté viniendo. Se dice y se
 // pregunta por ellos aparte. Un festivo o un descanso que se puso a todos no dice que alguien esté viniendo; con un solo día registrado todavía no se sabe.
@@ -64,7 +62,7 @@ export function ponerDiaSinTrabajo({ dia, causa = "", menos = [], quien, cuando,
     if (!r.ok) return r;
     eventos.push(...r.eventos);
   }
-  return { ok: true, eventos, dice: `Listo: el ${diaConNombre(fecha)} queda como ${festivo ? `festivo (${festivo.nombre})` : "descanso pagado"} para ${eventos.length === 1 ? "una persona" : `${eventos.length} personas`}. Se les paga su día y no se le carga a ninguna parcela.${fuera.length ? ` A ${juntos(fuera)} no se ${fuera.length === 1 ? "le" : "les"} puso.` : ""}` };
+  return { ok: true, eventos, dice: `Listo: el ${diaConNombre(fecha)} queda como ${festivo ? `festivo (${festivo.nombre})` : "descanso pagado"} para ${eventos.length === 1 ? "una persona" : `${eventos.length} personas`}. Se les paga su día y no se le carga a ninguna parcela.${fuera.length ? ` A ${juntar(fuera)} no se ${fuera.length === 1 ? "le" : "les"} puso.` : ""}` };
 }
 // Siempre sí se trabajó: se quita a todos, con motivo. Queda cancelado, no borrado.
 export function quitarDiaSinTrabajo({ dia, motivo, quien, cuando, semanaCerrada = false }) {

@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (331: 331 corregidos, 5 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (333: 333 corregidos, 7 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -440,6 +440,8 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 329 | Mensajes | A «¿a quién le falta pagarle?» el asistente contestaba la cifra de todos juntos y no los nombres; «¿cuánto es de raya?», «¿cuánto se va a pagar hoy?» y «¿cuánto hay que transferir?» no las sabía; y al decir lo que le toca a alguien no decía que debe un préstamo ni en qué se quedó | P2 | Corregido **sin publicar**: Salen de la misma cuenta de Pagos al personal y de lo que propone «Pagar a todos» (`src/deLaRaya.js`). Lo que falta registrar se dice aparte, con los sueldos. |
 | 330 | Pagos al personal | La tarjeta del día festivo y «No se trabajó: pagarles su día» le ponían ese día pagado también a quien no tiene nada registrado en toda la semana, sin decirlo: con la semana de Navidad, a cuatro personas | P1 | Corregido **sin publicar**: Se dice quiénes son y se pregunta por ellos aparte; con «No» se les pone sólo a los demás. Lo decide una persona, como siempre. |
 | 331 | El día | Con veintidós personas en la tabla del día, lo que contestaban los botones de abajo (copiar un día, repetir un corte, poner entradas y salidas) salía arriba, fuera de la vista: al copiar a media mañana sólo se copiaba el primer corte y no se veía por qué | P2 | Corregido **sin publicar**: Si el renglón no se ve, lo mismo se dice en el aviso de la app. Al copiar un día se dice junto lo que ya se copió y los cortes que todavía no empiezan. |
+| 332 | Pagos al personal | Al pagar la semana no se decía a quién le falta un día por explicar: a ocho personas con vacaciones puestas hasta el miércoles y el sábado sin decir, «Pagar a todos» les proponía un día menos, y sólo su renglón de más abajo decía «1 sin explicar». Lo mismo si el sábado todavía no se registraba | P1 | Corregido **sin publicar**: El total de la semana, «Pagar a todos» y la hoja que se firma dicen qué días no van en la cuenta y de quién. En la tabla del día y en Asistencia se pregunta «¿Siguen de vacaciones?» una vez por todos; lo contesta una persona. |
+| 333 | Pagos al personal | Con «Pagar a todos» abierto, lo que se pusiera más abajo en la misma pantalla (un abono a un préstamo, un pago aparte) no le llegaba a la lista: el total ya lo descontaba y a esa persona se le pagaba completo | P1 | Corregido **sin publicar**: La lista se arma cada vez de lo que hay y conserva sólo lo que la persona escribió. Con un abono escrito y sin poner, no registra los pagos y dice de quién es. |
 
 ## Lo que no se pudo ejecutar y por qué
 

@@ -155,6 +155,8 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/porPersona.js`: lo que trabajó cada persona, de donde esté registrado
 - LA SEMANA QUE YA SE PAGÓ CON LA RAYA DE EXCEL (`pagadoConLaRaya`): no se vuelve a pedir ni a pagar
 - LA SEMANA DE PAGO ES UNA SOLA CUENTA (`src/semanaDePago.js`): lo que falta entregar, igual en Pagos, ¿Alcanza?, inicio y asistente
+- ANTES DE PAGAR SE DICE QUÉ DÍAS NO VAN EN LA CUENTA Y DE QUIÉN (`loQueNoVa`); la lista de «Pagar a todos» se arma cada vez de lo que hay (`conLoEscrito`), nunca se guarda al abrirla
+- ¿SIGUEN DE VACACIONES? (`src/vacacionesQueSiguen.js`): se pregunta una vez por todos, no se pone solo
 - UN ABONO ESCRITO Y SIN PONER NO ES UN ABONO (`abonoPorPoner`); «Pagar a todos» dice lo que debe cada quien y en qué quedó
 
 ### Costo directo y completo, resultado, ciclos, reportes, maquinaria, caja, banco y varios RFC → `docs/reglas/costos.md`

@@ -252,6 +252,17 @@ asistente le restaban lo pagado al sueldo completo de todos, y ya con todos paga
   pone; con «No» no sigue. Con algo escrito sin poner no se cierra el cálculo.
 - **«Pagar a todos» dice lo que debe cada quien y en qué quedó** (`acuerdoDe`: lo que se escribió al autorizar el préstamo, «el sábado, de sus vacaciones»), con
   «Ponerle un abono» para ir a su renglón. No descuenta nada: quien paga no tiene por qué acordarse, y la app no decide.
+- **Antes de pagar se dice qué días NO van en la cuenta, y de quién** (`loQueNoVa`, semanaDePago.js; 25 dic). Ensayando la primera raya que se paga en la
+  app: a ocho personas con vacaciones puestas hasta el miércoles, y el sábado sin decir, «Pagar a todos» les proponía un día menos y sólo su renglón de más
+  abajo decía «1 sin explicar». Ahora lo dicen el total de la semana, la lista (arriba y en el renglón de cada quien) y la hoja que se firma: los días que
+  nadie registró (también hoy), los que tienen gente pintada sin entrada ni salida, a quién no le cuenta cuál día y quién no tiene nada en la semana. No
+  impide pagar: lo dice y lleva a resolverlo. En una semana pagada con la raya de Excel no se pregunta.
+- **La lista de «Pagar a todos» se arma cada vez de lo que hay** (`conLoEscrito`). Se guardaba al abrirla: con ella abierta, el abono, el pago o la ausencia que
+  se pusiera abajo no le llegaba, y a esa persona se le pagaba completo. Se conserva sólo lo que la persona escribió; el efectivo que nadie tocó es lo que
+  falte. Con un abono escrito y sin poner, tampoco registra. **Una lista de dinero nunca se guarda en el estado de la pantalla: se calcula.**
+- **¿Siguen de vacaciones?** (`src/vacacionesQueSiguen.js`, `partes/vacaciones.jsx`; en la tabla de ese día y en Asistencia). De quien el último día en que
+  hay algo suyo fue de vacaciones y ese día no tiene nada, se pregunta una vez por todos; se quita a quien ya regresó y con un toque quedan los demás, con
+  quién lo dijo. El festivo o el descanso puesto a todos no dice que alguien regresó. No pone nada sola, y en un festivo de ley no pregunta.
 - `loQueFaltaDeLaSemana`: lo registrado sin entregar, más el sueldo de los días que faltan por registrar (los que vienen, el que nadie capturó, el de quien
   está pintado sin entrada ni salida). De quien no tiene nada un día en que los demás sí, se cuenta su sueldo mientras no se le haya pagado a la mayoría;
   después no. Una falta sin pago ya registrada no se pide. Con todos pagados, si algo falta se dice por qué («por registrar: sábado 26»); cerrado el cálculo

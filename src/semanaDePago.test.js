@@ -5,7 +5,7 @@ import { normalizeData } from "./normalizar.js";
 import { nuevoEvento } from "./eventos.js";
 import { sumarDinero } from "./calculos.js";
 import { registrarAusencia } from "./pagos.js";
-import { semanaDePago, loQueFaltaDeLaSemana, loDemasPorEntregar, semanasSinPagar, miSemana } from "./semanaDePago.js";
+import { semanaDePago, loQueFaltaDeLaSemana, loDemasPorEntregar, semanasSinPagar, miSemana, loQueNoVa } from "./semanaDePago.js";
 import { otorgarBono } from "./bonos.js";
 import { loQueHayQuePagar } from "./vigilancia.js";
 import { registrarCuadrilla } from "./eventuales.js";
@@ -144,4 +144,21 @@ test("quien_trabaja_ve_la_misma_cuenta_de_su_semana_que_quien_le_paga", () => {
   const bono = (id, monto) => otorgarBono({ permitido: true, eventos: [], persona: { id, nombre: id }, clase: "productividad", motivo: "Meta de la semana", monto, desde: SEM.desde, hasta: hoy, autorizo: "Rodolfo", tratamiento: "general", integra: "no", quien: ADM, cuando: `${hoy}T18:00:00Z`, fecha: hoy, azar: (++k) / 1e6 }).evento;
   const conBono = armar({ actividades, eventos: [bono("t1", 500), bono("t2", 800)] }); assert.deepEqual(ve(conBono).bonos.map(b => [b.motivo, b.monto, b.pendiente]), [["Meta de la semana", 500, 500]]);
   assert.deepEqual([ve(conBono, "nadie").falta, ve(conBono, "nadie").bonos.length], [0, 0]);
+});
+
+test("antes_de_pagar_se_dice_que_dias_no_van_en_la_cuenta_y_de_quien", () => {
+  // Al ensayar la primera raya: ocho personas con vacaciones puestas hasta el miércoles y el sábado sin decir. «Pagar a todos» les proponía un día menos y no lo decía.
+  const que = (mas, hoy = "2026-11-21") => { const d = armar(mas), s = semanaDePago(d, { ...SEM, hoy, ahora: `${hoy}T23:00:00Z` }); return loQueNoVa(s, d.trabajadores.map(p => s.de({ ...p, _tipo: "planta" })), { hoy }); };
+  const T = (a, b, c) => [...trabajo("t1", DIAS.slice(0, a)), ...trabajo("t2", DIAS.slice(0, b)), ...trabajo("t3", DIAS.slice(0, c))];
+  const x = que({ actividades: T(6, 5, 0) });
+  assert.deepEqual(x.dePersonas, ["A Persona Dos no le cuenta el sábado 21: nadie ha dicho qué pasó ese día.", "Persona Tres no tiene nada registrado esta semana: no se le paga nada."]);
+  assert.deepEqual([x.deTodos, x.cuantas], [[], 2]); assert.equal(x.de("t2"), "No va el sábado 21: falta decir qué pasó."); assert.equal(x.de("t1"), "");
+  // A quienes les falta lo mismo se les junta; a cada quien, sus días.
+  assert.deepEqual(que({ actividades: T(6, 5, 5) }).dePersonas, ["A Persona Dos y Persona Tres no les cuenta el sábado 21: nadie ha dicho qué pasó ese día."]);
+  assert.deepEqual(que({ actividades: T(6, 4, 6) }).dePersonas, ["A Persona Dos no le cuentan el viernes 20 y sábado 21: nadie ha dicho qué pasó esos días."]);
+  // Dicho lo que pasó (aunque sea una falta sin pago), ya no se pregunta.
+  assert.deepEqual(que({ actividades: T(6, 5, 6), eventos: falta("t2", DIAS[5]) }).dePersonas, []);
+  // El sábado a media mañana, antes de registrar el día: a nadie le cuenta, y se dice una vez, no por persona.
+  const sinHoy = que({ actividades: T(5, 5, 5) }); assert.deepEqual([sinHoy.deTodos, sinHoy.dePersonas, sinHoy.dias], [["Hoy (sábado 21) todavía no está registrado: no va en la cuenta de nadie."], [], ["2026-11-21"]]);
+  const atrasado = que({ actividades: T(4, 4, 4) }); assert.deepEqual(atrasado.deTodos, ["Hoy (sábado 21) todavía no está registrado: no va en la cuenta de nadie.", "El viernes 20 no está registrado: no va en la cuenta de nadie."]);
 });

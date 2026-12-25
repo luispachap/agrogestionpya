@@ -11,7 +11,8 @@
 //  No guarda nada y no registra ningún pago: se calcula de lo registrado.
 // ════════════════════════════════════════════════════════════════════════
 import { quienesChecan } from "./inicial.js";
-import { sumarDinero, sumarDias, vivos, sueldoVigente, periodoCorto } from "./calculos.js";
+import { sumarDinero, sumarDias, vivos, sueldoVigente, periodoCorto, juntar, diaConNombre, diasConNombre } from "./calculos.js";
+import { festivoEn } from "./festivos.js";
 import { manoDeObra, ajusteVigente } from "./cuadrillas.js";
 import { pintadosSinMarcas } from "./cortes.js";
 import { costoDeCuadrillas } from "./eventuales.js";
@@ -61,6 +62,30 @@ export function semanaDePago(data, { desde, hasta, hoy, ahora }) {
     return { p, a, acts, mo: corresponde, dias, sem, enSuRaya, sinExplicar, faltanMarcas, pagos, enRaya, deLaHoja, restoDeLaHoja, quizaEnLaHoja: deLaHoja ? null : raya.sinLigar.find(x => llaveDeNombre(x.nombre) === llaveDeNombre(p.nombre)) || null, retPct, retencion, yaDescontado, saldo: saldoDe({ corresponde, descuentos: sumarDinero(retencion, yaDescontado), pagos }) };
   };
   return { desde, hasta, hoy, mo, ausencias, raya, nadie, sinMarcas, de };
+}
+
+// LO QUE NO VA EN LA CUENTA, dicho antes de pagar (25 dic; al ensayar la primera raya que se paga en la app): a ocho personas con vacaciones puestas hasta
+// el miércoles, y el sábado sin decir, «Pagar a todos» les proponía un día menos y no lo decía. `cuentas`: las de `semana.de(p)` de quien sale en la lista.
+//   deTodos      los días que a nadie le cuentan (nadie los registró) o que les falta la entrada y la salida      dias     los que nadie registró, para abrir su tabla
+//   dePersonas   a quiénes no les cuenta cuál día, y quiénes no tienen nada en la semana      cuantas   cuántas personas son      de(id)   lo de una, para su renglón
+// La semana que se pagó con la raya de Excel no se pregunta: ésa ya se pagó.
+export function loQueNoVa(semana, cuentas, { hoy }) {
+  const nada = { deTodos: [], dias: [], dePersonas: [], cuantas: 0, de: () => "" }; if (semana.raya.personas > 0 || semana.raya.pagadosEnLaApp.size > 0) return nada;
+  const uno = (l, a, b) => (l.length === 1 ? a : b), dias = [...semana.nadie].filter(f => f <= hoy).sort(), atrasados = dias.filter(f => f !== hoy && !festivoEn(f));
+  const deTodos = [
+    ...(dias.includes(hoy) && !festivoEn(hoy) ? [`Hoy (${diaConNombre(hoy)}) todavía no está registrado: no va en la cuenta de nadie.`] : []),
+    ...(atrasados.length ? [`El ${diasConNombre(atrasados)} no ${uno(atrasados, "está registrado: no va", "están registrados: no van")} en la cuenta de nadie.`] : []),
+    ...dias.filter(f => festivoEn(f)).map(f => `El ${diaConNombre(f)} es descanso de ley (${festivoEn(f).nombre}) y falta ponerlo: no va en la cuenta de nadie.`),
+    ...[...semana.sinMarcas.keys()].sort().map(f => { const k = semana.sinMarcas.get(f).size; return `El ${diaConNombre(f)} hay ${k === 1 ? "1 persona pintada" : `${k} personas pintadas`} en la tabla sin entrada ni salida: ese día todavía no ${k === 1 ? "le" : "les"} cuenta.`; }),
+  ];
+  const con = cuentas.filter(c => c.sinExplicar.length > 0), tieneAlgo = (c) => c.saldo.entregado > 0 || c.faltanMarcas.length > 0 || c.sem.dias.some(d => YA_SE_SABE.has(d.estado)), sinNada = con.filter(c => !tieneAlgo(c)), grupos = new Map();
+  for (const c of con) if (tieneAlgo(c)) { const k = c.sinExplicar.join(); if (!grupos.has(k)) grupos.set(k, { dias: c.sinExplicar, quienes: [] }); grupos.get(k).quienes.push(c.p.nombre); }
+  const dePersonas = [
+    ...[...grupos.values()].map(g => `A ${juntar(g.quienes)} no ${uno(g.quienes, "le", "les")} ${uno(g.dias, "cuenta", "cuentan")} el ${diasConNombre(g.dias)}: nadie ha dicho qué pasó ${uno(g.dias, "ese día", "esos días")}.`),
+    ...(sinNada.length ? [`${juntar(sinNada.map(c => c.p.nombre))} no ${uno(sinNada, "tiene", "tienen")} nada registrado esta semana: no se ${uno(sinNada, "le", "les")} paga nada.`] : []),
+  ];
+  const de = (id) => { const c = cuentas.find(x => x.p.id === id), f = c ? [...c.sinExplicar, ...c.faltanMarcas].sort() : []; return f.length ? `No ${uno(f, "va", "van")} el ${diasConNombre(f)}: ${c.faltanMarcas.length && !c.sinExplicar.length ? "le falta su entrada y su salida" : "falta decir qué pasó"}.` : ""; };
+  return { deTodos, dias, dePersonas, cuantas: con.length, de };
 }
 
 // LO DE UNA PERSONA, para ella («Mis días»): la misma cuenta de quien le paga. Hacía la suya aparte, y a quien abonó a su préstamo o tiene retención

@@ -261,6 +261,11 @@ export function propuestaDePagos(renglones = [], { anteriores = [], sinDecir = [
     return { a: r.a, quiza: antes > 0 ? null : quizaDe(r), pendiente: r.pendiente, debe: r.debe || 0, acuerdo: r.acuerdo || "", transferencia, efectivo: sumarDinero(r.pendiente, -transferencia), deLaSemanaPasada: antes > 0, recortada: antes > r.pendiente + 0.004 };
   });
 }
+// La lista con lo que la persona escribió encima (`escrito`: { id: { transferencia?, efectivo? } }, sólo lo que tocó). Lo propuesto se arma cada vez de lo
+// que hay: con la lista abierta, un abono, un pago o una ausencia puestos después le llegan (25 dic: pagaba lo de antes). El efectivo que nadie tocó es
+// lo que falte después de la transferencia.
+export const conLoEscrito = (filas = [], escrito = {}) => filas.map(f => { const e = escrito[f.a.id] || {}, t = e.transferencia ?? (f.transferencia ? String(f.transferencia) : "");
+  return { ...f, transferencia: t, efectivo: e.efectivo ?? String(Math.max(0, sumarDinero(f.pendiente, -Math.max(0, Number(t) || 0)))) }; });
 // Registrar los pagos de todos. Cada persona queda con SUS pagos (uno por medio), como si se hubieran registrado uno por
 // uno: la base valida cada uno con la cuenta de quien los registra. Una fila en cero se salta.
 export function registrarPagosDeTodos({ filas = [], desde, hasta, permitido, quien, cuando, fecha, azar }) {

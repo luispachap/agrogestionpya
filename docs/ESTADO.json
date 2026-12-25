@@ -3825,6 +3825,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Si el renglón no se ve, lo mismo se dice en el aviso de la app. Al copiar un día se dice junto lo que ya se copió y los cortes que todavía no empiezan."
+  },
+  {
+   "n": 332,
+   "modulo": "Pagos al personal",
+   "que": "Al pagar la semana no se decía a quién le falta un día por explicar: a ocho personas con vacaciones puestas hasta el miércoles y el sábado sin decir, «Pagar a todos» les proponía un día menos, y sólo su renglón de más abajo decía «1 sin explicar». Lo mismo si el sábado todavía no se registraba",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "El total de la semana, «Pagar a todos» y la hoja que se firma dicen qué días no van en la cuenta y de quién. En la tabla del día y en Asistencia se pregunta «¿Siguen de vacaciones?» una vez por todos; lo contesta una persona."
+  },
+  {
+   "n": 333,
+   "modulo": "Pagos al personal",
+   "que": "Con «Pagar a todos» abierto, lo que se pusiera más abajo en la misma pantalla (un abono a un préstamo, un pago aparte) no le llegaba a la lista: el total ya lo descontaba y a esa persona se le pagaba completo",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La lista se arma cada vez de lo que hay y conserva sólo lo que la persona escribió. Con un abono escrito y sin poner, no registra los pagos y dice de quién es."
   }
  ],
  "no_se_pudo": [

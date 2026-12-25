@@ -6,7 +6,7 @@
 //   · otra cosa    las líneas de Finanzas que la nombran (mano de obra, insumos, maquinaria), o los trabajos y gastos que la dicen. Si no hay, se dice.
 // Lo de todo el rancho sólo se contesta cuando se pregunta por todo. Y de las fechas que se dijeron: un día, del 1 al 15, de enero a marzo, desde octubre,
 // los últimos tres meses. Puro: no guarda nada.
-import { fmt, fmtN, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, delRancho, periodoCorto, Alza, cuantos } from "./calculos.js";
+import { fmt, fmtN, sumarDinero, sumarDias, diaDeLaSemana, diaConNombre, vivos, delRancho, periodoCorto, Alza, cuantos, juntar } from "./calculos.js";
 import { ultimosDias, ultimosMeses } from "./periodos.js";
 import { porCiclo, cuentasDe, analisisDe, vendidoSinCultivo } from "./porCiclo.js";
 import { nombreDelCultivo, apartadoDe, APARTADOS } from "./ciclosDelRancho.js";
@@ -21,7 +21,6 @@ export const finDeMes = (mes) => { const [a, m] = mes.split("-").map(Number); re
 export const mesEnPalabras = (mes) => `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
 export const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
 const dos = (n) => String(n).padStart(2, "0");
-export const juntar = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l.at(-1)}`);
 
 // ─── De qué parcela ───────────────────────────────────────────────────────────────────────────────────────────────
 // Sólo cuando lo dicho casa con UNA: «Rancho 1» no es «Rancho 10», y «la 53» es la que lleva ese número. Con dos posibles no se escoge.
@@ -237,7 +236,7 @@ const MOMENTOS_DICHOS = [[/^cosech(as?|ar)$/, "cosecha", "Cosecha"], [/^(postcos
 const PRESTACIONES_DICHAS = [[/^aguinaldos?$/, "aguinaldo", "Aguinaldo que se generó"], [/^vacaciones$/, "vacaciones", "Vacaciones que se generaron"], [/^primas?$/, "prima", "Prima vacacional que se generó"]];
 // Y lo que en Finanzas no es de ningún ciclo, con su nombre de ahí.
 const APARTADOS_DICHOS = [[/^(mantenimientos?|reparacion(es)?|composturas?)$/, "mantenimiento"], [/^(ganado|vacas?|pasturas?|becerros?)$/, "ganado"], [/^(ausencias?|incapacidad(es)?|permisos?|festivos?)$/, "ausencia"]];
-export { cuantos };
+export { cuantos, juntar };
 // Los trabajos y los gastos (o las ventas) que dicen una cosa en unas fechas. Un trabajo puede venir en varios renglones (repartido entre dos siembras).
 // («Sembrar» se busca también como «siembra»; «regar», como «riego»; de dos palabras, «sacar estacas», tienen que estar las dos.)
 function seBusca(h) {

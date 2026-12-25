@@ -2,19 +2,19 @@
 // misma en el inicio de la administración (desde tres días antes), en la tabla de ese día y en Pagos al personal. No pone ni
 // paga nada sola: propone, dice cuánto es, y lo toca una persona.
 import { useMemo } from "react";
-import { fmt, sumarDinero, sumarDias, diaConNombre, diaDeLaSemana } from "../calculos.js";
-import { comoEstaElDia, festivosPorDecir, faltaDecir, juntos, ponerDiaSinTrabajo, quitarDiaSinTrabajo, vacacionesPorFestivo, decidirFestivoTrabajado } from "../diaFestivo.js";
+import { fmt, sumarDinero, sumarDias, diaConNombre, diaDeLaSemana, juntar } from "../calculos.js";
+import { comoEstaElDia, festivosPorDecir, faltaDecir, ponerDiaSinTrabajo, quitarDiaSinTrabajo, vacacionesPorFestivo, decidirFestivoTrabajado } from "../diaFestivo.js";
 import { cambioPermitido } from "../eventos.js";
 import { estadoDeSemana } from "../cierres.js";
 import { diasDeLaRaya } from "../hoy.js";
 import { avisar, pedirTexto, preguntar } from "../avisar.js";
 import { today, quienDe, seOfrece, puedeOp } from "../piezas.jsx";
 
-const quienes = (l) => (l.length <= 4 ? juntos(l) : `${l.length} personas`);
+const quienes = (l) => (l.length <= 4 ? juntar(l) : `${l.length} personas`);
 // De quien no hay nada en toda la semana se pregunta aparte: a quiénes NO se les pone. (Contestar que no, o cerrar el cuadro, los deja fuera.)
 const aQuienesNo = async (dia) => {
   const s = dia.sinSemana || []; if (!s.length) return [];
-  return (await preguntar(`De ${juntos(s.map(p => p.nombre))} no hay nada registrado en toda la semana. ¿También se ${s.length === 1 ? "le" : "les"} paga ese día? Con “No” se les pone sólo a los demás.`)) ? [] : s.map(p => p.id);
+  return (await preguntar(`De ${juntar(s.map(p => p.nombre))} no hay nada registrado en toda la semana. ¿También se ${s.length === 1 ? "le" : "les"} paga ese día? Con “No” se les pone sólo a los demás.`)) ? [] : s.map(p => p.id);
 };
 const lunesDe = (f) => sumarDias(f, 1 - diaDeLaSemana(f));
 export const semanaCerradaDe = (data, fecha) => estadoDeSemana(data.eventos || [], lunesDe(fecha), sumarDias(lunesDe(fecha), 6)).estado === "cerrada";
@@ -56,7 +56,7 @@ export function DiaFestivo({ dia, data, add, upd, session, siempre = false }) {
       {cerrada && <div className="text-xs text-muted">Esa semana ya está cerrada: para cambiar algo de ese día hay que reabrirla (con motivo).</div>}
       {faltan.length > 0 && !cerrada && <>
         <div className="text-sm" style={{ marginBottom: 8 }}>{antes ? "Es descanso de ley: si no se trabaja, cada quien cobra su día igual. Se puede dejar puesto desde hoy; si alguien sí viene, se le quita sólo a él." : `${faltan.length <= 4 ? quienes(faltan.map(p => p.nombre)) : `${faltan.length} personas`} no ${faltan.length === 1 ? "tiene" : "tienen"} nada registrado ese día. Es descanso de ley: se ${faltan.length === 1 ? "le" : "les"} paga su día igual.`}</div>
-        {sinSemana.length > 0 && faltan.length > sinSemana.length && <div className="text-xs" style={{ marginBottom: 8, color: "var(--gold)" }}>De {juntos(sinSemana.map(p => p.nombre))} no hay nada registrado en toda la semana: al tocarlo se pregunta si también a {sinSemana.length === 1 ? "esa persona" : "ellos"}.</div>}
+        {sinSemana.length > 0 && faltan.length > sinSemana.length && <div className="text-xs" style={{ marginBottom: 8, color: "var(--gold)" }}>De {juntar(sinSemana.map(p => p.nombre))} no hay nada registrado en toda la semana: al tocarlo se pregunta si también a {sinSemana.length === 1 ? "esa persona" : "ellos"}.</div>}
         <button className="btn btn-accent" style={{ width: "100%" }} onClick={poner}>{antes ? "Dejarlo puesto" : "Se descansó: ponerlo"} {faltan.length === 1 ? `para ${faltan[0].nombre}` : `para las ${faltan.length} personas`}</button>
       </>}
       {vacaciones.length > 0 && !cerrada && <div style={{ marginTop: 10 }}>

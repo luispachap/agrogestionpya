@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { acuerdoDe } from "./prestamos.js";
-import { abonoPorPoner, propuestaDePagos, registrarPagosDeTodos, registrarPago, guardarListaFirmada, listasFirmadasDe, pagosA, saldoDe } from "./pagos.js";
+import { abonoPorPoner, propuestaDePagos, conLoEscrito, registrarPagosDeTodos, registrarPago, guardarListaFirmada, listasFirmadasDe, pagosA, saldoDe } from "./pagos.js";
 
 const ADMIN = { id: "u1", nombre: "Luis", rol: "admin" }, ENC = { id: "enc1", nombre: "Encargado", rol: "encargado" };
 const ANA = { tipo: "trabajador", id: "t-ana", nombre: "Ana" }, BETO = { tipo: "trabajador", id: "t-beto", nombre: "Beto" }, CHUY = { tipo: "trabajador", id: "t-chuy", nombre: "Chuy" };
@@ -44,6 +44,18 @@ test("en_pagar_a_todos_se_dice_lo_que_debe_cada_quien_y_en_que_quedo", () => {
 });
 
 // Quien viene en la raya con un nombre que nadie ha ligado: si uno de la lista se llama igual, se pregunta en SU renglón; no se le pone solo.
+// 25 dic: con la lista de «Pagar a todos» abierta, el abono que se le ponía abajo a alguien no le llegaba: el total de la semana ya lo descontaba y aquí se le pagaba completo.
+test("con_la_lista_abierta_un_abono_o_un_pago_puesto_despues_le_llega_y_lo_que_se_escribio_se_respeta", () => {
+  const anteriores = [pago(ANA, 2000, "transferencia")], lista = (deAna, deBeto, escrito) => conLoEscrito(propuestaDePagos([{ a: ANA, pendiente: deAna }, { a: BETO, pendiente: deBeto }], { anteriores }), escrito).map(f => [f.a.nombre, f.pendiente, f.transferencia, f.efectivo]);
+  assert.deepEqual(lista(3500, 3200, {}), [["Ana", 3500, "2000", "1500"], ["Beto", 3200, "", "3200"]]);
+  assert.deepEqual(lista(2000, 3200, {}), [["Ana", 2000, "2000", "0"], ["Beto", 3200, "", "3200"]], "a Ana se le puso un abono de $1,500 con la lista abierta");
+  assert.deepEqual(lista(3500, 0, {}), [["Ana", 3500, "2000", "1500"]], "a Beto ya se le pagó aparte: sale de la lista");
+  // La transferencia escrita se queda, y el efectivo que nadie tocó es lo que falte. El efectivo escrito no se mueve: su renglón dice que ya no cuadra.
+  assert.deepEqual(lista(3500, 3200, { [BETO.id]: { transferencia: "1200" } })[1], ["Beto", 3200, "1200", "2000"]);
+  assert.deepEqual(lista(3500, 3000, { [BETO.id]: { transferencia: "1200" } })[1], ["Beto", 3000, "1200", "1800"]);
+  assert.deepEqual(lista(3500, 3000, { [BETO.id]: { efectivo: "3200" } })[1], ["Beto", 3000, "", "3200"]);
+  assert.deepEqual(lista(3500, 3200, { [ANA.id]: { transferencia: "" } })[0], ["Ana", 3500, "", "3500"], "borrarla es pagarle todo en efectivo, no volver a la propuesta");
+});
 test("a_quien_se_llama_igual_que_en_la_raya_se_le_pregunta_y_no_se_le_pone_solo", () => {
   const llave = (n) => String(n).toUpperCase().trim(), sinDecir = [{ nombre: "BETO", transferencia: 2516.6 }, { nombre: "OTRO", transferencia: 900 }], filas = [{ a: ANA, pendiente: 3500 }, { a: BETO, pendiente: 3200 }, { a: CHUY, pendiente: 1000 }];
   const p = propuestaDePagos(filas, { sinDecir, llave });

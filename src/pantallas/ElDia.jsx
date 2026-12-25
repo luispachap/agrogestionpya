@@ -1,14 +1,14 @@
 // La pantalla «ElDia» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, pedirTexto, preguntar } from "../avisar.js";
-import { unico, enPlural } from "../calculos.js";
-import { juntar } from "../deQueSePregunta.js";
+import { unico, enPlural, juntar } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { estaVigente, cancelarEvento } from "../eventos.js";
 import { registrarAusencia, ausenciasDe, CLASES_AUSENCIA } from "../pagos.js";
 import { anotarTareas, aclararTiempo, cambiarHorario, cambiarDescansos, descansosDe, BODEGA_GENERAL, nombreDeBodega } from "../cuadrillas.js";
 import { festivoEn } from "../festivos.js";
 import { DiaFestivo, NoSeTrabajo, comoEstaEn } from "../partes/festivo.jsx";
+import { SiguenDeVacaciones } from "../partes/vacaciones.jsx";
 import { estadoDeSemana } from "../cierres.js";
 import { horarioDe, pintar as pintarCorte, borrarCelda, tablaDelDia, celdasDelDia, valorDe as valorDeCelda, instanteDeCorte as instanteDeCortePara, seFueAntes, llaveDePincel, mismoPincel, propuestaDelPlan, marcasPorLoPintado, actividadDeExterno, pintadosCon, paraPintarEnGrupo, conSoloLaEntradaPuesta, ultimoMotivoDeMarcas, diaParaCopiar, hayQuePreguntarSiTermino } from "../cortes.js";
 import { traerPronostico, planDelDia } from "../clima.js";
@@ -306,6 +306,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
         {semanaCerrada && <div className="text-xs" style={{ color: "var(--red)", marginTop: 4 }}>Esa semana está cerrada: para pintar hay que reabrirla (con motivo).</div>}
       </div>
       {festivoEn(fecha) && <DiaFestivo dia={comoEstaEn(data, fecha)} data={data} add={add} upd={upd} session={session} siempre />}
+      <SiguenDeVacaciones key={`vac-${fecha}`} fecha={fecha} data={data} add={add} session={session} />
       <HorarioDelDia data={data} add={add} session={session} hoy={hoy} abrir={abrirHorario} />
       {pendientes.length > 0 && <div className="card">
         <div className="card-title">Lo que quedó pendiente, como pincel</div>

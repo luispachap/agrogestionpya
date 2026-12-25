@@ -482,7 +482,9 @@ export const periodoCorto = (desde, hasta) => {
 };
 // Con la primera letra en mayúscula, para empezar un renglón.
 export const Alza = (t) => { const x = String(t || ""); return x.charAt(0).toUpperCase() + x.slice(1); };
-export const diasConNombre = (fechas) => { const l = (fechas || []).map(diaConNombre).filter(Boolean); return l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`; };
+// Varias cosas en una frase: «Ana», «Ana y Beto», «Ana, Beto y Carlos».
+export const juntar = (l) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`);
+export const diasConNombre = (fechas) => juntar((fechas || []).map(diaConNombre).filter(Boolean));
 // El calendario con que se repartía su semana en ese renglón del historial (si no lo dice, el de hoy): pasar a alguien de
 // seis a cinco días no cambia lo que ya ganó.
 const conSuCalendario = (t, r) => (Array.isArray(r?.dias) && r.dias.length ? { ...t, diasAsistencia: r.dias } : t);

@@ -130,6 +130,10 @@ with sync_playwright() as p:
     pt = pg.get_by_role("region", name="Pagar a todos"); t = plano(pt.inner_text()) if pt.count() else ""
     caso("con «Sí» queda puesto y «Pagar a todos» ya lo trae descontado: a Beto le faltan $100 y debe $800", len(contesta["oyo"]) == 1 and len(de(pg, "abono_prestamo")) == 1 and "BETO DE PRUEBA | falta $100 | Debe $800 de préstamo" in t and pt.get_by_label("Efectivo de BETO DE PRUEBA").input_value() == "100", [contesta["oyo"], t[:600]])
     caso("a quien no debe no se le dice nada de préstamos", t.count("de préstamo.") == 1 and t.count("Ponerle un abono") == 1, t[:600])
+    # Con la lista ya abierta también: escrito y sin poner, no se paga (antes sólo se preguntaba al abrirla).
+    tarjeta(pg, "BETO DE PRUEBA").get_by_placeholder("Descuento").fill("40"); pg.wait_for_timeout(200); pt.get_by_role("button", name=re.compile("^Registrar los pagos")).click(); pg.wait_for_timeout(300)
+    caso("con la lista abierta, un abono escrito y sin poner detiene el pago de todos y dice de quién", len(de(pg, "pago_personal")) == 1 and "todavía no está puesto: BETO DE PRUEBA ($40)" in pt.inner_text(), plano(pt.inner_text())[-400:])
+    tarjeta(pg, "BETO DE PRUEBA").get_by_placeholder("Descuento").fill(""); pg.wait_for_timeout(200)
     pt.get_by_role("button", name="Ponerle un abono").click(); pg.wait_for_timeout(400)
     caso("«Ponerle un abono» lleva a su renglón, con el cursor en la cantidad; no registra ningún pago", pg.get_by_role("region", name="Pagar a todos").count() == 0 and pg.evaluate("() => document.activeElement?.id") == "abono-t-beto" and len(de(pg, "pago_personal")) == 1, pg.evaluate("() => document.activeElement?.id"))
     bt = tarjeta(pg, "BETO DE PRUEBA").inner_text(); pr = guardado(pg, "prestamos")[0]
