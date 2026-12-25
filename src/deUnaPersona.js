@@ -18,7 +18,10 @@ const QUE_HIZO = /\b(que|en que|donde) (hizo|ha hecho|anduvo|anda|estuvo|trabajo
 // (25 dic: «¿desde cuándo trabaja Fulano?» contestaba el último día de «Trabajo general», y «¿cuántos días de vacaciones le quedan?», quién estaba de vacaciones.)
 const DESDE_CUANDO = /\bdesde cuando (trabaja|chambea|esta|anda|viene)\b|\bcuando (entro|empezo|comenzo) (a (trabajar|chambear)|al rancho|aqui|con nosotros)\b|\bcuant[oa]s? (anos|tiempo|meses) (tiene|lleva)\b|\bcuanto (tiene|lleva) (\w+ ){0,3}(trabajando|chambeando|aqui|en el rancho|con nosotros)\b|\bantiguedad\b|\bfecha de ingreso\b/, A_QUE_HORA = /\ba que horas? (llego|entro|salio|se fue|checo|empezo|termino)\b/;
 const SUS_VACACIONES = /\bvacaciones\b/, ESTA_DE_VACACIONES = /\b(esta|anda|sigue|salio)\b.*\bvacaciones\b/;
-export const deDinero = (n) => LE_TOCA.test(n) || SU_SUELDO.test(n) || (SUS_VACACIONES.test(n) && !ESTA_DE_VACACIONES.test(n));   // esto sólo a quien ve los pagos
+// SU PRÉSTAMO: lo que se le prestó, lo que lleva abonado, lo que debe y en qué se quedó. «Falta por pagarLE a Fulano» es lo que se le debe a él.
+const SU_PRESTAMO = /\ble falt(a|an) (a .+ )?(por |de )?pagar\b|\bles? (he |hemos |han |ha )?prest(e|amos|aron|o|ado)\b|\bcuando (empieza|empezara|comienza|va) a pagar\b|\bpag(o|a|ado)\b.*\bsus? prestamos?\b/;
+export const suPrestamo = (n) => SU_PRESTAMO.test(n);
+export const deDinero = (n) => LE_TOCA.test(n) || SU_PRESTAMO.test(n) || SU_SUELDO.test(n) || (SUS_VACACIONES.test(n) && !ESTA_DE_VACACIONES.test(n));   // esto sólo a quien ve los pagos
 export const sobreUno = (n) => deDinero(n) || QUE_HIZO.test(n) || SI_VINO.test(n) || DESDE_CUANDO.test(n) || A_QUE_HORA.test(n) || ESTA_DE_VACACIONES.test(n);
 
 // LOS DÍAS DE CADA QUIEN ENTRE DOS FECHAS CUALESQUIERA. `semanaDePago` cuenta una semana de pago, con su raya entera; pedirle un mes dejaba fuera los días de la
@@ -87,9 +90,18 @@ function aQueHora(p, frase, { data, hoy, ahora }) {
   return { texto: js.length === 1 && en.desde === en.hasta ? `${p.nombre}, ${cuando}: ${una(js[0])}.`.replace(/\.\.$/, ".") : [`${p.nombre}, ${cuando}:`, ...js.slice(-7).map(j => `· ${Alza(diaConNombre(j.fecha))}: ${una(j)}`)].join("\n") };
 }
 
+function loPrestado(p, data) {
+  const suyos = vivos(data.prestamos).filter(x => x.trabajadorId === p.id && ["activo", "pagado"].includes(x.estado)), S = (l, de) => sumarDinero(l.map(x => Number(x[de]) || 0)), siguen = suyos.filter(x => x.estado === "activo" && sumarDinero(Number(x.monto) || 0, -(Number(x.abonado) || 0)) > 0.004);
+  if (!suyos.length) return { sinDatos: true, irA: "nomina", texto: `A ${p.nombre} no se le ha prestado nada, de lo registrado.` };
+  if (!siguen.length) return { irA: "nomina", texto: `${p.nombre} no debe nada: ya abonó los ${fmt(S(suyos, "monto"))} que se le prestaron.` };
+  const monto = S(siguen, "monto"), abonado = S(siguen, "abonado"), quedo = acuerdoDe(siguen);
+  return { irA: "nomina", texto: [`${p.nombre} debe ${fmt(sumarDinero(monto, -abonado))}${abonado > 0.004 ? ` de ${fmt(monto)} que se le prestaron. Ha abonado ${fmt(abonado)}` : " que se le prestaron; todavía no ha abonado"}.`, `${quedo ? `Se quedó en: ${quedo.replace(/\.$/, "")}. ` : ""}No se le descuenta solo.`].join("\n") };
+}
+
 export function loDeUnaPersona(frase, { data, hoy, ahora, veLosPagos = true }) {
   const n = normalP(frase), q = quienDelPersonal(frase, data); if (q.varias) return { texto: `¿De quién: ${q.varias.join(" o ")}? Pregúntalo con su nombre completo.` };
   if (!q.persona) return { sinDatos: true, texto: `En el personal no hay nadie que se llame «${nombreDicho(frase)}».` };
+  if (SU_PRESTAMO.test(n)) return loPrestado(q.persona, data);
   if (A_QUE_HORA.test(n)) return aQueHora(q.persona, frase, { data, hoy, ahora });
   if (SUS_VACACIONES.test(n)) return susVacaciones(q.persona, n, { data, hoy, veLosPagos });
   if (DESDE_CUANDO.test(n) && !LE_TOCA.test(n) && !QUE_HIZO.test(n)) return desdeCuando(q.persona, hoy);

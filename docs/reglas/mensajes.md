@@ -196,6 +196,8 @@ días y cuántos fueron el día que más; lo pagado sin decir qué días se dice
 alcanza. «¿Qué falta por registrar?» y «¿qué me falta para pagar?» (`loQueFaltaRegistrar`, deLaRaya.js) dicen los mismos días y las mismas personas que Pagos
 al personal antes de pagar (`loQueNoVa`); no lleva dinero y también se le contesta a quien lleva el día. «¿Cuántos trabajadores hay?» dice cuántos y quiénes.
 **«SE LE debe a…» es lo que debe el rancho** (contestaba lo que la gente nos debe): a los proveedores, sus deudas; a la gente, su semana; sin decir a quién, todo.
+«¿Quién trabajó en Rancho 1 esta semana?» (`quienesEnLugar`) son los de esa parcela con sus días, no la semana de todos. «¿Cuánto le falta a Fulano por pagar?», «¿cuánto le
+presté?» y «¿cuándo empieza a pagar?» son SU préstamo (`suPrestamo`, deUnaPersona.js), con lo que se quedó; «¿cuánto falta por pagarLE a Fulano?», lo que se le debe a él.
 
 **DEL AGUINALDO SE CONTESTA CON SU HOJA (25 dic; `C.aguinaldo`).** «¿Cuánto se debe?», «¿ya se pagó?», «¿a quién le falta?» y «¿cuánto le toca a X?» salen de
 la hoja de todos (`aguinaldoEn`, la de Pagos al personal → Prestaciones): lo pagado, lo que falta, lo que trae la hoja de la semana sin registrar y a quién

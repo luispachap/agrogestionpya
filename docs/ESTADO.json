@@ -3847,11 +3847,11 @@
   {
    "n": 334,
    "modulo": "Mensajes",
-   "que": "Al preguntar «¿cuánto se le debe a los proveedores?» el asistente contestaba lo que la gente le debe al rancho; «¿cuánto se le debe a la gente?», lo mismo; y no sabía «¿alcanza para la raya?», que es el nombre de una pantalla, ni qué falta por registrar antes de pagar",
+   "que": "Al preguntar «¿cuánto se le debe a los proveedores?» el asistente contestaba lo que la gente le debe al rancho; «¿cuánto le falta a Fulano por pagar?», las deudas del rancho; «¿quién trabajó en Rancho 1 esta semana?», la semana de todos; y no sabía «¿alcanza para la raya?», que es el nombre de una pantalla, ni qué falta por registrar antes de pagar",
    "nivel": "P2",
    "estado": "corregido",
    "publicado": false,
-   "nota": "«Se le debe a…» es lo que debe el rancho, y se contesta de quien se pregunta. Si alcanza, cuánto dinero hay, qué falta por registrar y cuánta gente trabaja aquí salen de las mismas cuentas de sus pantallas. «¿A quién le falta pagarle?» los dice a todos."
+   "nota": "«Se le debe a…» es lo que debe el rancho, y se contesta de quien se pregunta. El préstamo de una persona, con en qué se quedó; quién anduvo en una parcela, con sus días. Si alcanza, cuánto dinero hay, qué falta por registrar y cuánta gente trabaja aquí salen de las mismas cuentas de sus pantallas. «¿A quién le falta pagarle?» los dice a todos."
   }
  ],
  "no_se_pudo": [
