@@ -1,7 +1,7 @@
 // LO DE UNA SOLA PERSONA, preguntado al asistente (25 dic): «¿cuánto le toca a Fulano?», «¿qué hizo ayer?», «¿vino?». Es lo que se pregunta el sábado
 // y de una persona sólo sabía lo que se le pagó y lo que debe. No hace cuentas suyas: lo que le toca sale de `semanaDePago`, la de Pagos al personal,
 // y lo que hizo, de `trabajosDe`, lo mismo que ve ella en «Mis días». De quien no hay nada registrado no se dice que faltó: no se sabe. Puro.
-import { fmt, sumarDias, sumarDinero, diasConNombre, diaDeLaSemana, Alza } from "./calculos.js";
+import { fmt, sumarDias, sumarDinero, diasConNombre, diaDeLaSemana, sueldoVigente, Alza } from "./calculos.js";
 import { normalP, parcelaDicha, periodoDicho, juntar, cuantos } from "./deQueSePregunta.js";
 import { semanaDePago, personalDeLaSemana } from "./semanaDePago.js";
 import { CLASES_AUSENCIA } from "./pagos.js";
@@ -9,9 +9,10 @@ import { trabajosDe, loHecho } from "./porPersona.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
 
-export const LE_TOCA = /\bcuanto (le |se le )(toca|tocan|corresponde|falta|queda)\b|\bcuanto (gano|gana|ha ganado|lleva ganado|va ganando|cobra)\b/;
+const LE_TOCA = /\bcuanto (le |se le )(toca|tocan|corresponde|falta)\b|\bcuanto (gano|ha ganado|lleva ganado|va ganando)\b/, SU_SUELDO = /\bsueldo de\b|\bcuanto (gana|cobra)\b/;
 const QUE_HIZO = /\b(que|en que|donde) (hizo|ha hecho|anduvo|anda|estuvo|trabajo|ha trabajado|andaba)\b|\bcuanto (trabajo|ha trabajado)\b|\bcuant[oa]s dias (trabajo|ha trabajado|lleva|vino|falto|ha faltado|ha venido)\b/, SI_VINO = /^(y )?(ya |si )?(vino|falto|trabajo|checo|llego)\b/;
-export const sobreUno = (n) => LE_TOCA.test(n) || QUE_HIZO.test(n) || SI_VINO.test(n);
+export const deDinero = (n) => LE_TOCA.test(n) || SU_SUELDO.test(n);   // esto sólo a quien ve los pagos
+export const sobreUno = (n) => deDinero(n) || QUE_HIZO.test(n) || SI_VINO.test(n);
 
 // LOS DÍAS DE CADA QUIEN ENTRE DOS FECHAS CUALESQUIERA. `semanaDePago` cuenta una semana de pago, con su raya entera; pedirle un mes dejaba fuera los días de la
 // raya que queda a caballo: el lunes 30 de noviembre, que se pagó el 5 de diciembre, salía «nadie tiene nada registrado». Se cuenta semana por semana y de cada
@@ -40,6 +41,7 @@ export const nombreDicho = (frase) => /(?:^|\s)(?:a|vino|falt[oó]|trabaj[oó]|h
 export function loDeUnaPersona(frase, { data, hoy, ahora }) {
   const n = normalP(frase), q = quienDelPersonal(frase, data); if (q.varias) return { texto: `¿De quién: ${q.varias.join(" o ")}? Pregúntalo con su nombre completo.` };
   if (!q.persona) return { sinDatos: true, texto: `En el personal no hay nadie que se llame «${nombreDicho(frase)}».` };
+  if (SU_SUELDO.test(n)) { const v = sueldoVigente(q.persona, hoy); return v.sueldo > 0 ? { irA: "nomina", texto: `${q.persona.nombre} gana ${v.semana ? `${fmt(v.semana)} por semana (${fmt(v.promedio)} al día)` : `${fmt(v.sueldo)} al día`}.` } : { sinDatos: true, texto: `De ${q.persona.nombre} falta decir su sueldo.` }; }
   // Sin decir de cuándo: si vino, hoy; lo demás, esta semana. Una semana se cuenta entera, como se paga.
   const dicho = periodoDicho(frase, hoy), p = dicho.deFabrica ? periodoDicho(SI_VINO.test(n) ? "hoy" : "esta semana", hoy) : dicho, unDia = p.desde === p.hasta, semana = diaDeLaSemana(p.desde) === 1 && p.hasta <= sumarDias(p.desde, 6) && !unDia, largo = p.hasta > sumarDias(p.desde, 100);
   const s = diasDeCadaQuien(data, { desde: largo ? sumarDias(hoy, 1) : p.desde, hasta: p.hasta, hoy, ahora: ahora || new Date().toISOString() }), c = s.de(q.persona), nombre = q.persona.nombre, parcela = (id) => (data.parcelas || []).find(x => x.id === id)?.nombre;   // (de medio año no se dice día por día quién no tiene registro)

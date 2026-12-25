@@ -29,7 +29,7 @@ import { riegosDe, pozosDe, ultimoRiego, trabajosDeRiego, riegosSinParcela } fro
 import { porCiclo } from "./porCiclo.js";
 import { leFaltaVencimiento } from "./deudas.js";
 import { semanaDePago } from "./semanaDePago.js";
-import { sobreUno, LE_TOCA, quienDelPersonal, nombreDicho, loDeUnaPersona, diasDeCadaQuien } from "./deUnaPersona.js";
+import { sobreUno, deDinero, quienDelPersonal, nombreDicho, loDeUnaPersona, diasDeCadaQuien } from "./deUnaPersona.js";
 import { CLASES_AUSENCIA } from "./pagos.js";
 import { salidasDe, estadisticaPorCategoria } from "./salidas.js";
 import { rendimientoPorBascula } from "./rendimiento.js";
@@ -604,7 +604,7 @@ export function contestar(pregunta, { data, hoy, ahora = null, pantallasDelRol =
     return { ok: false, clase: "no_se", texto: ["Esa pregunta todavía no la sé contestar. Las que sí:", ...sabe.map(c => `· ${c.ejemplo}`), ...(C.gasto.pantallas.some(rolPuede) ? ["Lo gastado, lo vendido y cómo vamos también se pregunta de un cultivo, de una parcela o de otras fechas: «¿Cuánto gastamos en el chile en noviembre?»."] : []), "Para dejar un registro, dímelo como siempre («Compramos…», «Terminamos…»)."].join("\n") };
   }
   const c = C[pregunta.consulta];
-  if (!c.pantallas.some(rolPuede) || (pregunta.consulta === "persona" && LE_TOCA.test(n) && !rolPuede("nomina"))) return { ok: false, clase: "sin_permiso", consulta: pregunta.consulta, texto: "Eso no lo puedo contestar con tu perfil: sale de una pantalla que no tienes. Pídeselo a la administración." };
+  if (!c.pantallas.some(rolPuede) || (pregunta.consulta === "persona" && deDinero(n) && !rolPuede("nomina"))) return { ok: false, clase: "sin_permiso", consulta: pregunta.consulta, texto: "Eso no lo puedo contestar con tu perfil: sale de una pantalla que no tienes. Pídeselo a la administración." };
   const pide = c.pide?.(n); if (pide) return { ok: true, consulta: pregunta.consulta, pide, irA: null, texto: "" };
   try {
     const r = c.responde({ frase: pregunta.frase, data: data || {}, hoy, ahora, costoDe, rolPuede, rol, porPagarDeLaSemana, aguinaldo });
