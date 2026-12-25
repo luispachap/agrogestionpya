@@ -152,6 +152,12 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   algo que registrar**: una cantidad («gastos de gasolina 2500»), una lista con dos puntos, o más de doce palabras; ante la duda no lo es, porque contestar de más
   estorba y dejar de anotar algo se pierde. Y de deudas se contesta lo que se preguntó: «¿quién nos debe?» es lo de ellos, con nombres; «¿cuánto debemos?», lo
   nuestro; lo de la misma persona va sumado (`porNombre`).
+  **SE CONTESTA LO QUE SE PREGUNTÓ (24 dic; se probaron unas noventa frases con lo del rancho).** Lo de la bodega (`C.bodega`) es lo que ella
+  vendió, de la serie de «Mes por mes», y lo que se deben ella y el rancho, de `cuentaConElRancho`: nunca lo que le tomó al rancho ni las
+  cuentas por cobrar. A «¿quién?» se contesta con nombres: a quién se le vendió (`aQuienSeVendio`), quién vino o de quién no hay registro
+  (`h.gente.quienes`; de quien no checó no se dice que faltó), cuánto se le pagó a uno o a las cuadrillas (los pagos del flujo que llevan
+  su nombre). Lo de un día sirve para hoy, ayer, el lunes o el 3 de diciembre. De una cosa («renta», «diésel», «deshierbe») sin decir de
+  cuándo, este mes y además lo del año. «La cosecha del chile» son los trabajos de ese momento del ciclo, no uno que se llame así.
 - **LA FACTURA EN LA CONVERSACIÓN (9 dic).** Un XML de CFDI adjunto en Mensajes se abre en el aparato (`leerPapel` con
   `textoArchivo`, sin IA) y viaja como `m.papel.lectura` (chat.js lo trata igual que la foto leída; `deQue:
   "archivo"`): sale la propuesta del gasto con total, proveedor, fecha y folio, y al confirmar queda el gasto con

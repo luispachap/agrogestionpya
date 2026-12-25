@@ -1,5 +1,5 @@
 // QUIÉN PODRÍA SER, POR LO QUE COBRA Y CUÁNDO (23 dic). Las rayas de 2026 traen a la gente por su nombre y la bitácora de nómina, desde
-// el 16 de noviembre, por como se le dice: el mismo trabajador tiene dos nombres y su historia quedaba partida («Chonito, 25 días» en
+// el 16 de noviembre, por como se le dice: el mismo trabajador tiene dos nombres y su historia quedaba partida («Fulanito, 25 días» en
 // un año completo). Un apodo no se parece al nombre, pero la semana que se paga es la misma y las semanas de uno empiezan donde acaban
 // las del otro. Aquí sólo se PROPONE, con su porqué; quién es lo dice una persona.
 import { llaveDeNombre } from "./costoRaya.js";

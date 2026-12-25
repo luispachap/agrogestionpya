@@ -1,7 +1,7 @@
 // La pantalla «ManoDeObra» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { useState, useMemo } from "react";
-import { aclararTiempo, CAUSAS_SIN_ASIGNAR, manoDeObra, agrupar, capturasDobles, ajusteVigente, horasDe, acumular } from "../cuadrillas.js";
+import { aclararTiempo, CAUSAS_SIN_ASIGNAR, manoDeObra, agrupar, capturasDobles, ajusteVigente, horasDe, acumular, nombreDeBodega } from "../cuadrillas.js";
 import { costoDeCuadrillas, pagosDe, CRITERIOS_FLETE } from "../eventuales.js";
 import { estadoDelAlmacen, costoDeConsumos } from "../movimientos.js";
 import { costoDeVehiculos, indirectoPorParcela } from "../vehiculos.js";
@@ -62,7 +62,7 @@ function ManoDeObra({ data, add, session, onClose }) {
     if (String(id).startsWith("n|")) return String(id).slice(2) || "Sin nombre";
     return [...(data.trabajadores || []), ...(data.encargados || [])].find(t => t.id === id)?.nombre || partesTec.find(p => p.trabajadorId === id)?.persona || "Sin ficha en este aparato";
   };
-  const parcela = (id) => (!id ? "Fuera de parcelas" : String(id).startsWith("b:") ? (String(id).slice(2) === "__general__" ? "Bodega (general)" : `Bodega · ${String(id).slice(2)}`) : String(id).startsWith("v:") ? `${(data.maquinaria || []).find(m => m.id === String(id).slice(2))?.nombre || "Vehículo"} (operador)` : (data.parcelas || []).find(p => p.id === id)?.nombre || "Parcela que no está en este aparato");
+  const parcela = (id) => (!id ? "Fuera de parcelas" : String(id).startsWith("b:") ? nombreDeBodega(String(id).slice(2)) : String(id).startsWith("v:") ? `${(data.maquinaria || []).find(m => m.id === String(id).slice(2))?.nombre || "Vehículo"} (operador)` : (data.parcelas || []).find(p => p.id === id)?.nombre || "Parcela que no está en este aparato");
   const grupos = vista === "parcela" ? agrupar(todas, ["parcelaId"]) : agrupar(todas, ["trabajadorId"]);
   const adicionales = acumular(r.horasAdicionales, "trabajadorId");
   const etiquetas = (g) => <>{g.provisional && <span className="jor-etq">sigue adentro</span>}{g.estimado && <span className="jor-etq">sueldo estimado</span>}</>;

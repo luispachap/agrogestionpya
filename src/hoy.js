@@ -9,13 +9,14 @@ import { pintadosSinMarcas, conSoloLaEntradaPuesta, cortesVigentes, instanteDeCo
 import { estadoDeSemana } from "./cierres.js";
 import { vigentes } from "./eventos.js";
 import { esSoloConsumo } from "./movimientos.js";
+import { nombreDeBodega } from "./cuadrillas.js";
 
 const nombreDe = (lista, id) => (lista || []).find(x => x.id === id)?.nombre || "";
 // Lo de la gente en palabras, para el inicio de Dirección y para quien se lo pregunta al asistente.
 const mayuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : "");
 export const decirDeLaGenteEnUna = (g) => mayuscula(decirDeLaGente(g).filter(x => g.conAlgo || !x.startsWith("nadie")).join(" · "));
 export const decirDeLaGente = (g) => [
-  g.checaron ? `${g.checaron} ${g.checaron === 1 ? "checó" : "checaron"} entrada (${g.adentro} ${g.adentro === 1 ? "sigue" : "siguen"} adentro)` : "nadie ha checado entrada",
+  g.checaron ? `${g.checaron} ${g.checaron === 1 ? "checó" : "checaron"} entrada${g.pasado ? "" : ` (${g.adentro} ${g.adentro === 1 ? "sigue" : "siguen"} adentro)`}` : g.pasado ? "nadie checó entrada" : "nadie ha checado entrada",
   g.sinMarcas ? `${g.sinMarcas} en la tabla del día sin su entrada y su salida` : "", g.sinChecarConActividad ? `${g.sinChecarConActividad} con trabajo registrado sin checar` : "",
   g.porRevisar ? `${g.porRevisar} con marcas por revisar` : "", ...(g.explicados || []).map(x => `${x.clase.toLowerCase()}: ${x.cuantos}`), g.sinRegistro ? `${g.sinRegistro} sin ningún registro (no se sabe si vinieron)` : ""].filter(Boolean);
 
@@ -24,27 +25,29 @@ export const decirDeLaGente = (g) => [
 // de 18 de 22 personas» y el de Dirección «nadie ha checado» y «no hay trabajo registrado hoy»). Lo pintado en la tabla es
 // trabajo registrado aunque todavía no tenga su entrada y su salida —eso se dice aparte—, y de quien está de vacaciones o con
 // permiso sí hay registro: su día ya está explicado.
-export function hoyEnElRancho({ eventos = [], trabajadores = [], encargados = [], actividades = [], asistencia = [], parcelas = [], egresos = [], ingresos = [], movido = [], incidencias = [], aplicaciones = [], hoy, ahora } = {}) {
-  const dia = resumenDelDia(eventos, trabajadores, { fecha: hoy, hoy, ahora });
+export function hoyEnElRancho({ eventos = [], trabajadores = [], encargados = [], actividades = [], asistencia = [], parcelas = [], egresos = [], ingresos = [], movido = [], incidencias = [], aplicaciones = [], hoy, ahora, deVerdad = hoy } = {}) {
+  // `hoy` es el día que se mira; `deVerdad`, el de hoy cuando se mira otro («¿qué se hizo ayer?»): quien no checó su salida ayer no «sigue adentro».
+  const dia = resumenDelDia(eventos, trabajadores, { fecha: hoy, hoy: deVerdad, ahora });
   const checaron = new Set(dia.jornadas.map(j => j.trabajadorId));
   const deHoy = (actividades || []).filter(a => a && a.fecha === hoy && !a.cancelado && a.estado !== "rechazado" && !esSoloConsumo(a));
   const grupos = new Map();
   const conActividad = new Set();
-  for (const a of deHoy) {
-    const quien = a.trabajadorId || a.registradoPor?.id || null;
-    if (quien) conActividad.add(quien);
-    const k = `${a.parcelaId || ""}|${a.tipo || a.actividad || ""}`;
-    const g = grupos.get(k) || { parcelaId: a.parcelaId || null, parcela: nombreDe(parcelas, a.parcelaId) || (a.parcelaId ? "Parcela que no está en este aparato" : "Sin parcela"), actividad: a.tipo || a.actividad || "Sin decir", personas: new Set(), registros: 0 };
+  // El lugar se dice con el mismo nombre venga de la tabla o de lo ya trabajado, y así queda en un solo renglón.
+  const lugarDe = (v) => (v.parcelaId ? nombreDe(parcelas, v.parcelaId) || "Parcela que no está en este aparato" : v.bodega ? nombreDeBodega(v.bodega === true ? "" : v.bodega) : v.vehiculoId ? v.vehiculo || "Un vehículo" : "Sin parcela");
+  const pon = (v, actividad, quien) => {
+    const k = `${v.parcelaId || (v.bodega ? `b:${v.bodega}` : v.vehiculoId || "")}|${actividad || ""}`, g = grupos.get(k) || { parcelaId: v.parcelaId || null, parcela: lugarDe(v), actividad: actividad || "Sin decir", personas: new Set(), registros: 0 };
     if (quien) g.personas.add(quien); g.registros++; grupos.set(k, g);
+  };
+  for (const a of deHoy) {
+    const quien = a.trabajadorId || a.registradoPor?.id || null; if (quien) conActividad.add(quien);
+    pon({ parcelaId: a.parcelaId, bodega: a.esBodega ? a.cultivoBodega || true : "" }, a.tipo || a.actividad, quien);
   }
-  // Lo pintado de quien todavía no tiene marcas (con marcas, sus actividades ya salieron de ahí).
+  // Lo pintado de quien todavía no tiene marcas (con marcas, sus actividades ya salieron de ahí; lo hecho a una máquina no es actividad y sale de la tabla).
   const pintados = new Set();
   for (const [k, cel] of celdasDelDia(eventos, { fecha: hoy })) {
-    const id = k.split("|")[0], v = cel.valor; if (!v || conActividad.has(id)) continue;
-    pintados.add(id);
-    const lugar = v.parcelaId ? nombreDe(parcelas, v.parcelaId) || "Parcela que no está en este aparato" : v.bodega ? "Bodega" : v.vehiculoId ? v.vehiculo || "Un vehículo" : "Sin parcela", kg = `${v.parcelaId || (v.bodega ? "bodega" : v.vehiculoId || "")}|${v.actividad || ""}`;
-    const g = grupos.get(kg) || { parcelaId: v.parcelaId || null, parcela: lugar, actividad: v.actividad || "Sin decir", personas: new Set(), registros: 0 };
-    g.personas.add(id); g.registros++; grupos.set(kg, g);
+    const id = k.split("|")[0], v = cel.valor; if (!v || (conActividad.has(id) && !v.vehiculoId)) continue;
+    if (!conActividad.has(id)) pintados.add(id);
+    pon(v, v.actividad, id);
   }
   const trabajos = [...grupos.values()].map(g => ({ parcelaId: g.parcelaId, parcela: g.parcela, actividad: g.actividad, personas: g.personas.size, registros: g.registros }))
     .sort((a, b) => b.personas - a.personas || a.parcela.localeCompare(b.parcela));
@@ -55,13 +58,15 @@ export function hoyEnElRancho({ eventos = [], trabajadores = [], encargados = []
   const activos = (trabajadores || []).filter(p => p && p.activo !== false && !p._porBaja), conAlgo = registradosPorDia({ personas: activos, eventos, actividades: deHoy, asistencia, desde: hoy, hasta: hoy }).por.get(hoy) || new Set();
   // De quien no trabajó pero ya se dijo por qué: cuántos de cada cosa (vacaciones, permiso…).
   const porque = new Map(); for (const e of ausenciasDe(eventos, { desde: hoy, hasta: hoy })) { const id = e.datos?.trabajadorId; if (!checaron.has(id) && !conActividad.has(id) && !pintados.has(id) && activos.some(p => p.id === id)) porque.set(id, CLASES_AUSENCIA[e.datos.clase]?.nombre || "Ausencia"); }
-  const explicados = [...porque.values()].reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map());
+  const explicados = [...porque.values()].reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map()), nombres = (l) => l.map(p => p.nombre || "Sin nombre").sort((a, b) => a.localeCompare(b, "es"));
   return {
     gente: {
       total: activos.length, conAlgo: conAlgo.size, sinMarcas: [...pintados].filter(id => !checaron.has(id)).length, explicados: [...explicados].map(([clase, cuantos]) => ({ clase, cuantos })),
       adentro: dia.adentro.length, salieron: dia.salieron.length, porRevisar: dia.porRevisar.length, checaron: checaron.size,
       sinChecarConActividad: [...conActividad].filter(id => !checaron.has(id)).length,
-      sinRegistro: activos.filter(p => !conAlgo.has(p.id)).length,
+      sinRegistro: activos.filter(p => !conAlgo.has(p.id)).length, pasado: hoy < deVerdad,
+      // Con sus nombres, para quien pregunta «¿quién vino?».
+      quienes: { con: nombres(activos.filter(p => conAlgo.has(p.id) && !porque.has(p.id))), explicados: [...explicados.keys()].map(clase => ({ clase, nombres: nombres(activos.filter(p => porque.get(p.id) === clase)) })), sin: nombres(activos.filter(p => !conAlgo.has(p.id))) },
     },
     trabajos,
     gastos: dinero(egresos), ventas: dinero(ingresos),

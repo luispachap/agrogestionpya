@@ -182,6 +182,12 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   actividad, momento), hasta cuatro niveles de agrupación, tres de detalle y qué cuenta (costos, ingresos, columnas por
   concepto). `armarReporte` dice si los grupos suman exacto el total (`cuadra`). Los diseños se guardan en el aparato
   (`LLAVES.reportesGuardados`) y salen en PDF con `hojaDelDiseno` + `HojaPdf`. «Sin cultivo» va siempre al final.
+  **La clave de un grupo junta EXACTAMENTE lo que dice su nombre (24 dic):** por parcela, toda la bodega iba con una sola clave y el
+  nombre del primer renglón, y el «Reporte completo por parcela» decía «Bodega · Frijol $1.5 millones» con lo del ajo y el chile.
+  Si el nombre trae el cultivo, la clave también; `disenador.test.js` lo revisa en cada forma de agrupar, renglón por renglón.
+  **Por persona se dice el nombre de su ficha** (`quienLoHizo` en `porPersona.js`, el mismo criterio que Mano de obra y la ficha):
+  el que en la raya va con su apellido y en la app con su apodo es uno solo, si alguien ya dijo quién es. Un nombre de la raya igual al de una ficha y sin decir quién es sale
+  aparte, «(raya, falta decir quién es)»: no se juntan solos.
   Recorrido: `pruebas/ciclo_ajo_navegador.py` (24).
 - **`src/analisis.js` + Reportes → «Para decidir» (`pantallas/ParaDecidir.jsx`; Luis, 19 dic: costo real por hectárea,
   rentabilidad por parcela, comparar ciclos, parcelas caras, actividades que disparan el costo y presupuesto).** Lee los

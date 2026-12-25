@@ -5,7 +5,7 @@ import { unico } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { estaVigente, cancelarEvento } from "../eventos.js";
 import { registrarAusencia, ausenciasDe, CLASES_AUSENCIA } from "../pagos.js";
-import { anotarTareas, aclararTiempo, cambiarHorario, cambiarDescansos, descansosDe, BODEGA_GENERAL } from "../cuadrillas.js";
+import { anotarTareas, aclararTiempo, cambiarHorario, cambiarDescansos, descansosDe, BODEGA_GENERAL, nombreDeBodega } from "../cuadrillas.js";
 import { festivoEn } from "../festivos.js";
 import { DiaFestivo, NoSeTrabajo, comoEstaEn } from "../partes/festivo.jsx";
 import { estadoDeSemana } from "../cierres.js";
@@ -106,8 +106,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
   const faltan = personas.filter(p => !t.filas.some(f => f.persona.id === p.id)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
   const nombrePersona = (id) => personas.find(p => p.id === id)?.nombre || (data.trabajadores || []).find(p => p.id === id)?.nombre || "—";
   const maquina = (id) => (data.maquinaria || []).find(m => m.id === id);
-  const deBodega = (b) => (b === BODEGA_GENERAL ? "Bodega (general)" : `Bodega · ${b}`);
-  const donde = (v) => (v?.bodega ? deBodega(v.bodega) : v?.vehiculoId ? `${v.vehiculo || maquina(v.vehiculoId)?.nombre || "Vehículo"}${v.beneficiaId ? ` → ${nombreParcela(v.beneficiaId)}` : ""}` : nombreParcela(v?.parcelaId));
+  const donde = (v) => (v?.bodega ? nombreDeBodega(v.bodega) : v?.vehiculoId ? `${v.vehiculo || maquina(v.vehiculoId)?.nombre || "Vehículo"}${v.beneficiaId ? ` → ${nombreParcela(v.beneficiaId)}` : ""}` : nombreParcela(v?.parcelaId));
   const catalogo = catalogoDeActividades(data.eventos, hoy);
   const esVehiculo = nuevo.donde.startsWith("v:"), esBodega = nuevo.donde.startsWith("b:");
   const actividades = [...new Set([...catalogo.nombres(esVehiculo ? ["vehiculo", "campo"] : esBodega ? ["bodega", "campo", "general"] : ["campo"]), ...(data.eventos || []).filter(e => e.tipo === "asignacion").map(e => e.datos.actividad)])].filter(Boolean).sort((a, b) => a.localeCompare(b));

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { armarReporte, hojaDelDiseno, opcionesDe, periodoDe } from "./disenador.js";
 import { renglonesConCiclo, registrosDe } from "./ciclosDelRancho.js";
+import { ligarPersonaDeRaya } from "./costoRaya.js";
 
 const act = (id, fecha, tipo, mo, extra = {}) => ({ id, fecha, tipo, costoMO: mo, ...extra });
 const siembras = [{ id: "s1", parcelaId: "p1", cultivoNombre: "Ajo", fechaSiembra: "2025-10-01", fechaCosechaReal: "2026-05-31" }];
@@ -92,4 +93,29 @@ test("en_cada_ciclo_primero_todas_las_actividades_juntas_y_despues_por_parcela",
   const h = hojaDelDiseno(rep), titulos = h.secciones.map(x => x.titulo);
   const i = titulos.findIndex(t => /todas las actividades juntas/.test(t)), j = titulos.findIndex(t => /por parcela/.test(t));
   assert.ok(i > 0 && j > i, titulos.join(" | "));
+});
+
+// 24 dic: por parcela, todo el trabajo de bodega salía junto con el nombre del primer renglón: «Bodega · Frijol» con lo del ajo, el chile y el frijol.
+// Un grupo no puede llevar un nombre que sólo es de una parte de lo que junta: se revisa cada dimensión, renglón por renglón.
+test("ningun_grupo_del_reporte_lleva_el_nombre_de_una_parte_de_lo_que_junta", () => {
+  const filas = renglonesConCiclo(registrosDe({ actividadesContables: [
+    act("a", "2026-01-10", "Seleccionar", 10, { esBodega: true, cultivoBodega: "Frijol", trabajadorNombre: "ANA" }), act("b", "2026-01-11", "Seleccionar", 700, { esBodega: true, cultivoBodega: "Ajo", trabajadorNombre: "Ana" }),
+    act("c", "2026-01-12", "Moler", 30, { esBodega: true, cultivoBodega: "" }), act("d", "2026-01-13", "Corte", 5, { cultivo: "Chile" }), act("e", "2026-01-14", "Corte", 6, { cultivo: "Maíz" }), act("f", "2026-01-15", "Trabajo", 7, {}), act("g", "2026-01-16", "Reparar", 9, { esBodega: true, cultivoBodega: "__general__" }),
+    act("h", "2026-01-17", "Riego", 11, { parcelaId: "p1" })], ingresos: [{ id: "i", fecha: "2026-01-15", monto: 9, cultivo: "Ajo" }, { id: "j", fecha: "2026-01-15", monto: 8, cultivo: "Chile" }] }), { siembras });
+  const por = (dim, l = filas) => armarReporte(l, { periodo: "todo", agrupar: [dim] }, { hoy: "2026-12-18", nombreParcela }).grupos;
+  assert.deepEqual(por("parcela").filter(g => /Bodega/.test(g.nombre)).map(g => [g.nombre, g.costo]), [["Bodega", 30], ["Bodega · Ajo", 700], ["Bodega · Frijol", 10]]);
+  for (const dim of ["ciclo", "cultivo", "parcela", "actividad", "momento", "persona", "mes", "semana"]) for (const g of por(dim)) {
+    const suyos = filas.filter(r => { const solo = por(dim, [r])[0]; return solo.clave === g.clave; });
+    assert.ok(suyos.length > 0, `${dim}: ${g.nombre}`); for (const r of suyos) assert.equal(por(dim, [r])[0].nombre, g.nombre, `${dim}: un renglón de «${por(dim, [r])[0].nombre}» está en «${g.nombre}»`);
+  }
+});
+
+// 24 dic: por persona, la misma persona salía dos veces, con su apodo y con su apellido; en Mano de obra y en su ficha ya era uno solo, porque alguien dijo quién es el de la raya.
+test("en_el_reporte_por_persona_cada_quien_sale_una_vez_y_con_el_nombre_de_su_ficha", () => {
+  const liga = ligarPersonaDeRaya({ nombre: "PERSONA APELLIDO", trabajadorId: "t1", trabajadores: [{ id: "t1", nombre: "Perla" }], quien: { id: "u1", nombre: "X" }, cuando: "2026-12-20T18:00:00Z", fecha: "2026-12-20", azar: 0.1 }).evento;
+  const data = { eventos: [liga], trabajadores: [{ id: "t1", nombre: "Perla" }, { id: "t2", nombre: "Inés" }], encargados: [{ id: "e1", nombre: "Encargado Uno" }], cuadrillas: [{ id: "c1", nombre: "Cuadrilla Uno" }], actividadesContables: [
+    act("a", "2026-03-02", "Corte", 500, { trabajadorNombre: "Persona Apellido", _deRaya: { dia: "x" } }), act("b", "2026-12-21", "Corte", 300, { trabajadorId: "t1", trabajadorNombre: "Perla", _deEventos: ["x"] }), act("c", "2026-03-02", "Corte", 90, { trabajadorNombre: "INES", _deRaya: { dia: "x" } }), act("d", "2026-12-21", "Corte", 10, { registradoPor: { tipo: "trabajador", id: "t2" } }),
+    act("e", "2026-12-21", "Corte", 7, { registradoPor: { tipo: "encargado", id: "e1" } }), act("f", "2026-12-21", "Corte", 6, { registradoPor: { tipo: "cuadrilla", id: "c1" } }), act("g", "2026-03-04", "Corte", 5, { trabajadorNombre: "OTRA PERSONA", _deRaya: { dia: "x" } }), act("h", "2026-12-21", "Uso del almacén", 0, { costoInsumos: 4, registradoPor: { tipo: "almacen", id: "u1", nombre: "Quien entregó" } })] };
+  const g = armarReporte(renglonesConCiclo(registrosDe(data), { siembras }), { periodo: "todo", agrupar: ["persona"] }, { hoy: "2026-12-24" }).grupos.map(x => [x.nombre, x.costo]);
+  assert.deepEqual(g, [["Cuadrilla Uno", 6], ["Encargado Uno", 7], ["Inés", 10], ["INES (raya, falta decir quién es)", 90], ["Otra Persona", 5], ["Perla", 800], ["Sin persona dicha", 4]], "de quien nadie ha dicho quién es no se adivina");
 });

@@ -13,6 +13,7 @@ import { sumarDinero, sumarDias } from "./calculos.js";
 import { ultimosMeses } from "./periodos.js";
 import { MOMENTOS_DEL_CICLO, APARTADOS, apartadoDe } from "./ciclosDelRancho.js";
 import { mesEnPalabras } from "./reportesPdf.js";
+import { nombreDeBodega } from "./cuadrillas.js";
 
 export const DIMENSIONES = {
   ciclo: "Ciclo", cultivo: "Cultivo", parcela: "Parcela o lugar", actividad: "Actividad", momento: "Momento del ciclo", mes: "Mes", semana: "Semana", concepto: "Concepto", persona: "Persona",
@@ -46,17 +47,18 @@ export const PERIODOS = ["semana", "mes", "mes_pasado", "tres_meses", "anio", "a
 const diaCorto = (f) => { const [y, m, d] = String(f || "").split("-"); return d ? `${Number(d)} ${MESES[Number(m) - 1]} ${y}` : ""; };
 const lunesDe = (f) => sumarDias(f, -((new Date(`${f}T12:00:00`).getDay() + 6) % 7));
 
-// El valor de un renglón en una dimensión: { clave, nombre, orden }.
+// El valor de un renglón en una dimensión: { clave, nombre, orden }. La clave junta EXACTAMENTE lo que dice el nombre: si el nombre trae el cultivo, la clave
+// también (24 dic: el «Reporte completo por parcela» decía «Bodega · Frijol» con lo de todos los cultivos, porque así se llamaba el primer renglón).
 function valorDe(r, dim, { nombreParcela }) {
   switch (dim) {
     case "ciclo": return r.ciclo ? { clave: r.ciclo.clave, nombre: r.ciclo.nombre, orden: `${r.cultivo}|${r.ciclo.orden}` } : sinCultivo(r);
     case "cultivo": return r.cultivo && r.ciclo ? { clave: r.cultivo, nombre: r.cultivo, orden: r.cultivo } : sinCultivo(r);
-    case "persona": { const n = String(r.persona || "").trim(); return n ? { clave: n.toUpperCase(), nombre: n.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()), orden: n.toUpperCase() } : { clave: "~", nombre: r.tipo === "ingreso" ? "Ventas" : "Sin persona dicha", orden: "\uffff" }; }
+    case "persona": { const n = String(r.persona || "").trim(); return n ? { clave: n.toUpperCase(), nombre: n === n.toUpperCase() ? n.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()) : n, orden: n.toUpperCase() } : r.tipo === "ingreso" ? { clave: "~v", nombre: "Ventas", orden: "\uffffv" } : { clave: "~", nombre: "Sin persona dicha", orden: "\uffff" }; }
     case "parcela": {
       if (r.parcelaId) { const n = nombreParcela(r.parcelaId); return { clave: r.parcelaId, nombre: n, orden: n }; }
-      if (r.enBodega && !r.general) return { clave: "~bodega", nombre: r.cultivo ? `Bodega · ${r.cultivo}` : "En bodega", orden: "\uffff0" };
+      if (r.enBodega && !r.general) return { clave: `~bodega|${r.cultivo || ""}`, nombre: nombreDeBodega(r.cultivo), orden: `\uffff0${r.cultivo || ""}` };
       if (r.general || r.ausencia || r.sinDias) { const a = apartadoDe(r); return { clave: `~${a}`, nombre: APARTADOS[a], orden: `\uffff1${a}` }; }
-      return { clave: "~", nombre: r.tipo === "ingreso" ? "Ventas sin parcela" : r.cultivo ? `Sin parcela dicha · ${r.cultivo}` : "Sin parcela dicha", orden: "\uffff2" };
+      return r.tipo === "ingreso" ? { clave: "~v", nombre: "Ventas sin parcela", orden: "\uffff3" } : { clave: `~|${r.cultivo || ""}`, nombre: r.cultivo ? `Sin parcela dicha · ${r.cultivo}` : "Sin parcela dicha", orden: `\uffff2${r.cultivo || ""}` };
     }
     case "actividad": { const a = r.tipo === "ingreso" ? "Ventas" : (r.actividad || "Sin actividad dicha"); return { clave: a, nombre: a, orden: a }; }
     case "momento": { if (r.tipo === "ingreso") return { clave: "~venta", nombre: "Ventas", orden: "~" }; const k = MOMENTOS_DEL_CICLO[r.momento] ? r.momento : "cultivo"; return { clave: k, nombre: MOMENTOS_DEL_CICLO[k], orden: String(Object.keys(MOMENTOS_DEL_CICLO).indexOf(k)) }; }

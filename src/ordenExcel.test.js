@@ -47,7 +47,7 @@ test("la_parcela_solo_se_propone_cuando_lo_escrito_casa_con_una", () => {
   assert.equal(proponerParcela("CANAL", PARCELAS), "ca");
   assert.equal(proponerParcela("SF3", PARCELAS), "sf3");
   assert.equal(proponerParcela("GÜERO(52)", PARCELAS), null);   // hay dos Güeros: lo dice la persona
-  assert.equal(proponerParcela("CARR. CHONITO", PARCELAS), null);
+  assert.equal(proponerParcela("CARR. FULANITO", PARCELAS), null);
   assert.equal(proponerParcela("R10", PARCELAS), null);         // «Rancho 10» no es «Rancho 1»
   assert.equal(proponerParcela("", PARCELAS), null);
 });

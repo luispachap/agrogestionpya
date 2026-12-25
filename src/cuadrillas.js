@@ -187,6 +187,8 @@ export function cambiarAjuste({ permitido, clave, valor, quien, cuando, fecha, a
 // ahí, o BODEGA_GENERAL si no es de ninguno. Ese rato NO es de una parcela: llega al costo como trabajo de bodega de su
 // cultivo (o como gasto general), igual que la actividad de bodega tecleada de siempre (`esBodega`, `cultivoBodega`).
 export const BODEGA_GENERAL = "__general__";
+// Cómo se llama ese lugar, igual en todas las pantallas (24 dic: el mismo trabajo decía «Bodega», «Bodega (general)», «General» y «Sin parcela»).
+export const nombreDeBodega = (cultivo) => (cultivo === BODEGA_GENERAL ? "Bodega (general)" : cultivo ? `Bodega · ${cultivo}` : "Bodega");
 export const tieneDestino = (x) => !!(x && (x.parcelaId || x.vehiculoId || x.bodega));
 export function asignar({ trabajadorIds, parcelaId, vehiculoId = null, vehiculo = "", beneficiaId = null, bodega = "", actividad, cuadrilla = "", desde, fecha, quien, capturado, azar }) {
   const ids = unicos(trabajadorIds);

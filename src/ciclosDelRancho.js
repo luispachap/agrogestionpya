@@ -28,6 +28,7 @@ import { naceDeLaRaya } from "./siembras.js";
 import { cicloDelAjo, momentoDe, MOMENTOS } from "./cicloAgricola.js";
 import { cultivoConCatalogo, nombreDeCultivo } from "./costoRaya.js";
 import { cultivoParecido } from "./textoDeRaya.js";
+import { quienLoHizo } from "./porPersona.js";
 
 export const SEPARACION_DIAS = 60, PREPARACION_DIAS = 150;
 // Cómo se llama cada momento en la tarjeta de ciclos: aquí la preparación es de semilla Y de tierras.
@@ -92,7 +93,7 @@ export function apartadoDe(r) {
 
 // Lo que se cuenta, con la forma que este módulo lee. Las mismas fuentes que «Resultado por cultivo».
 export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
-  const r = [];
+  const r = [], quien = quienLoHizo(data);
   for (const a of data.actividadesContables || data.actividades || []) {
     if (!a || a.cancelado || a._cancelado) continue;
     const mo = Number(a.costoMO) || 0, maq = Number(a.costoMaq) || 0, ins = Number(a.costoInsumos) || 0, monto = sumarDinero(mo, maq, ins);
@@ -107,7 +108,7 @@ export function registrosDe(data = {}, { catalogo = new Map() } = {}) {
       ...(dr?.ausencia ? { ausencia: dr.ausencia } : {}), ...(dr?.sinDias ? { sinDias: true } : {}),
       actividad: a.tipo || "", momento: momentoDe(a), fuente: { tipo: a.tipo, _deRaya: { cultivoEscrito: a._deRaya?.cultivoEscrito || "" } }, deRaya: !!a._deRaya,
       // Para el reporte completo: quién, cuántas jornadas (días de una persona; una cuadrilla «17X350» son 17) y qué insumos.
-      persona: a.trabajadorNombre || a.trabajador || "", jornadas: jornadasDe(a, mo), insumos: insumosDe(a.insumos),
+      persona: quien(a), jornadas: jornadasDe(a, mo), insumos: insumosDe(a.insumos),
       escrito: dr?.escrito || "", porque: dr?.porque || dr?.corregida?.porque || "" });
   }
   const aplicaciones = new Map((data.aplicaciones || []).map(x => [x.id, x]));

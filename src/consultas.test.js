@@ -6,6 +6,8 @@ import { costoDe } from "./cuentas.js";
 import { nuevaSalida } from "./salidas.js";
 import { nuevoRiego, fichaDePozo } from "./riego.js";
 import { nuevoEvento } from "./eventos.js";
+import { T_SALDO_RANCHO } from "./bodega.js";
+import { normalizeData } from "./normalizar.js";
 
 const HOY = "2026-12-09";
 const ADMIN = ["contabilidad", "reportes", "aplicaciones", "riego", "tareas", "eldia", "indicaciones", "deudas", "consignaciones", "rendimiento-parcelas", "salidas", "operacion", "resumen", "chat"];
@@ -169,6 +171,24 @@ test("de_quien_no_checo_no_se_dice_que_no_vino", () => {
   assert.doesNotMatch(r.texto, /no vino\b|faltaron|faltó/);
 });
 
+// «¿Quiénes vinieron?» se contestaba con cuántos, y «¿qué se hizo ayer?» no se entendía (24 dic).
+test("a_quien_pregunta_quien_se_le_dicen_los_nombres_y_lo_de_ayer_tambien_se_contesta", () => {
+  const t = (id, nombre, mas = {}) => ({ id, nombre, activo: true, ...mas }), AYER = "2026-12-08", quien = { id: "u", nombre: "U", rol: "admin" }, ev = (tipo, fecha, datos, azar) => nuevoEvento({ tipo, cuando: `${fecha}T15:00:00Z`, fecha, quien, azar, datos });
+  const data = { trabajadores: [t("t1", "Persona Uno"), t("t2", "Persona Dos"), t("t3", "Persona Tres"), t("t4", "Persona Cuatro"), t("t5", "Ya No Está", { activo: false })], actividades: [{ id: "a", fecha: AYER, parcelaId: "p53", tipo: "Deshierbe", trabajadorId: "t1", registradoPor: { tipo: "trabajador", id: "t1" } }],
+    eventos: [ev("ausencia", AYER, { trabajadorId: "t2", clase: "vacaciones" }, 0.1), ev("marca", AYER, { trabajadorId: "t4", sentido: "entrada" }, 0.2), ev("ausencia", HOY, { trabajadorId: "t3", clase: "permiso" }, 0.3)] };
+  const r = (f) => pregunta(f, data).texto, que = r("¿Qué se hizo ayer?");
+  assert.match(que, /^Ayer, martes 8:\nGente: hay registro de 3 de 4/); assert.match(que, /· Deshierbe en El 53: 1 persona/); assert.doesNotMatch(que, /adentro|\bhoy\b/i); assert.match(que, /1 con marcas por revisar/, "entró y no checó su salida");
+  assert.match(r("¿Quiénes vinieron ayer?"), /Con registro ese día: Persona Cuatro y Persona Uno\./); const falto = r("¿Quién faltó ayer?");
+  assert.match(falto, /· Vacaciones: Persona Dos/); assert.match(falto, /· Sin ningún registro \(no se sabe si vinieron\): Persona Tres/); assert.doesNotMatch(falto, /Persona Uno|Persona Cuatro|Ya No Está|faltaron|faltó/);
+  assert.match(r("quien falto hoy"), /· Permiso autorizado: Persona Tres/); assert.match(r("¿Quiénes vinieron hoy?"), /Con registro hoy: nadie todavía\./); assert.match(r("¿Qué se hizo el lunes?"), /^El lunes 7 no hay nada registrado\. Eso no quiere decir que nadie vino\./);
+  for (const f of ["qué se hizo ayer", "que hicieron ayer", "¿Cuántos trabajaron ayer?", "¿En qué anda la gente hoy?"]) assert.equal(entenderPregunta(f)?.consulta, "hoy", f); assert.equal(entenderPregunta("ayer se hizo el riego de Rancho 4"), null); assert.equal(entenderPregunta("¿Cuánto se le pagó a la gente ayer?").consulta, "pagado");
+});
+test("lo_de_una_cosa_sin_decir_de_cuando_trae_tambien_lo_del_ano", () => {
+  const data = normalizeData({ parcelas: PARCELAS, egresos: [{ id: "e1", fecha: "2026-03-05", monto: 4000, categoria: "renta", concepto: "Renta de tierra" }, { id: "e2", fecha: "2026-12-02", monto: 300, categoria: "combustible", concepto: "Diésel" }, { id: "e3", fecha: "2026-10-02", monto: 700, categoria: "combustible", concepto: "Diésel" }], _seed_encargado: true, _seed_proveedores: true, _seed_ciclos: true, _seed_cultivos: true, _seed_siembras: true });
+  const p = (f) => contestar(entenderPregunta(f), { data, hoy: HOY, pantallasDelRol: ADMIN, rol: "admin", costoDe: (per) => costoDe(data, per) });
+  const renta = p("¿Cuánto pagamos de renta?"); assert.equal(renta.sinDatos, false); assert.match(renta.texto, /^En diciembre de 2026 \(al 9\) no hay ningún trabajo ni gasto que diga «renta»\.\nEn lo que va de 2026 sí: \$4,000\./);
+  assert.match(p("¿Cuánto llevamos gastado en diésel?").texto, /\$300 en 1 gasto[^]*En lo que va de 2026, de «diésel»: \$1,000\./); assert.doesNotMatch(p("¿Cuánto gastamos en diésel en octubre?").texto, /En lo que va/); assert.equal(p("¿Cuánto gastamos en cohetes?").sinDatos, true);
+});
 test("una_pregunta_que_no_se_sabe_contestar_lo_dice_y_ensena_las_que_si_segun_el_perfil", () => {
   const r = contestar(entenderPregunta("¿De qué color es el tractor?"), { data: {}, hoy: HOY, pantallasDelRol: AGRONOMO, costoDe: costoVacio });
   assert.equal(r.ok, false); assert.equal(r.clase, "no_se");
@@ -240,6 +260,33 @@ test("quien_nos_debe_dice_quien_y_cuanto_debemos_dice_solo_lo_nuestro", () => {
   const nos = pregunta("¿Quién nos debe?", data, con).texto; assert.match(nos, /^Por cobrar: nada pendiente/); assert.match(nos, /Prestado al personal: \$1,600 a 2 personas \(Persona Dos \$900, Persona Uno \$700\)\./); assert.doesNotMatch(nos, /Por pagar|Acreedor/);
   const debemos = pregunta("¿Cuánto debemos?", data, con).texto; assert.match(debemos, /^Por pagar: \$700 en 1 deuda\./); assert.doesNotMatch(debemos, /Por cobrar|Prestado/);
   const las2 = pregunta("Dime las cuentas por cobrar y por pagar", data, con).texto; assert.match(las2, /Por pagar: \$700[^]*Por cobrar: nada pendiente[^]*Prestado al personal/);
+});
+// LA BODEGA (24 dic): «ventas de la bodega de noviembre» contestaba lo que la bodega le tomó al rancho, no lo que vendió; y «¿cuánto nos debe la bodega?», que nada.
+const deLaBodega = (saldo) => [nuevoEvento({ tipo: "bod_mes_excel", cuando: "2026-12-01T18:00:00Z", fecha: "2026-12-01", quien: { id: "u", nombre: "U", rol: "admin" }, azar: 0.1, datos: { mes: "2026-11", hasta: "2026-11-30", dias: [{ dia: 12, fecha: "2026-11-12", ventas: 5000, transferencia: 0, ranchoCompra: 1200 }, { dia: 13, fecha: "2026-11-13", ventas: 3000, transferencia: 0 }] } }),
+  ...(saldo == null ? [] : [nuevoEvento({ tipo: T_SALDO_RANCHO, cuando: "2026-12-02T18:00:00Z", fecha: "2026-12-02", quien: { id: "u", nombre: "U", rol: "admin" }, azar: 0.2, datos: { saldo, corte: "2026-12-01" } })])];
+test("las_ventas_de_la_bodega_son_lo_que_ella_vendio_no_lo_que_le_tomo_al_rancho", () => {
+  const con = { pantallasDelRol: [...ADMIN, "pos", "caja-bodega"], rol: "admin" }, data = { eventos: deLaBodega(), conLaBodega: { hay: true, vendido: [{ id: "x", fecha: "2026-11-12", monto: 1200 }], entrego: [], presto: [] } };
+  for (const f of ["¿Cuánto vendió la bodega en noviembre?", "ventas de la bodega de noviembre", "¿Cuánto se vendió en la bodega en noviembre?"]) { const r = pregunta(f, data, con); assert.equal(r.consulta, "bodega", f); assert.match(r.texto, /^En noviembre de 2026 la bodega vendió \$8,000 en 2 días\./, f); assert.match(r.texto, /le tomó al rancho: \$1,200/); }
+  const hoy = pregunta("¿Cuánto se vendió hoy en la bodega?", data, con); assert.equal(hoy.sinDatos, true); assert.match(hoy.texto, /^No hay ventas de la bodega registradas hoy\. Lo último que hay es del 13 nov 2026\./);
+  assert.equal(pregunta("ventas de la bodega", data, { pantallasDelRol: ["contabilidad"], rol: "admin" }).clase, "sin_permiso");
+  assert.match(pregunta("ventas de la bodega", {}, { pantallasDelRol: ["caja-bodega"], rol: "finanzas" }).texto, /ese dato no le llega a tu perfil/); assert.equal(entenderPregunta("¿Cuánto gastamos en la bodega?").consulta, "gasto");
+});
+test("lo_que_se_deben_la_bodega_y_el_rancho_sale_de_su_cuenta", () => {
+  const con = { pantallasDelRol: [...ADMIN, "pos"], rol: "admin" }, de = (f, saldo) => pregunta(f, { eventos: deLaBodega(saldo) }, con);
+  assert.match(de("¿Cuánto nos debe la bodega?", 900).texto, /^La bodega le debe al rancho \$900\./); assert.match(de("¿Cuánto nos debe la bodega?", -700).texto, /^La bodega no le debe nada al rancho: es al revés, el rancho tiene \$700 que son de la bodega\./);
+  assert.match(de("¿Cuánto le debemos a la bodega?", -700).texto, /^El rancho tiene \$700 que son de la bodega\./); assert.match(de("cuánto le debemos al rancho", 900).texto, /^La bodega le debe al rancho \$900\./); assert.match(de("¿Cuánto nos debe la bodega?", 0).texto, /^Están a mano/);
+  assert.match(de("¿Cuánto nos debe la bodega?", 900).texto, /1 dic 2026/, "dice de cuándo es el saldo con que empezó"); assert.equal(de("¿Cuánto nos debe la bodega?", 900).irA, "pos"); assert.match(de("¿Cuánto nos debe la bodega?").texto, /^No hay nada registrado/);
+});
+test("a_quien_se_le_vendio_dice_a_quien_y_la_cosecha_es_lo_que_se_hace_al_cosechar", () => {
+  const eventos = [nuevaSalida({ datos: { cultivo: "Chile", parcelaId: "p53", cliente: "Comprador inventado", pesadas: [{ bruto: 3000, tara: 1000, ticket: "x" }], categorias: [{ categoria: "Primera", kg: 2000, precioKg: 10 }] }, quien: { id: "u", nombre: "U", rol: "admin" }, cuando: "2026-11-12T18:00:00Z", fecha: "2026-11-12", azar: 0.3 }).evento].filter(Boolean);
+  const data = normalizeData({ parcelas: PARCELAS, eventos, actividades: [{ id: "a1", fecha: "2026-10-02", parcelaId: "p53", tipo: "Corte", cultivo: "Chile", registradoPor: { tipo: "externo", id: "x" }, costoMO: 700, costoTotal: 700 }, { id: "a2", fecha: "2026-09-02", parcelaId: "p53", tipo: "Deshierbe", cultivo: "Chile", registradoPor: { tipo: "externo", id: "x" }, costoMO: 90, costoTotal: 90 }], siembras: [{ id: "s", parcelaId: "p53", cultivoNombre: "Chile", fechaSiembra: "2026-04-01", fechaCosechaReal: "2026-11-30" }], _seed_encargado: true, _seed_proveedores: true, _seed_ciclos: true, _seed_cultivos: true, _seed_siembras: true });
+  const p = (f) => contestar(entenderPregunta(f), { data, hoy: HOY, pantallasDelRol: ADMIN, rol: "admin", costoDe: (per) => costoDe(data, per) }).texto;
+  assert.match(p("¿A quién le vendimos chile?"), /Comprador inventado \$20,000/); assert.doesNotMatch(p("¿A quién le vendimos chile?"), /«quién»/); assert.match(p("¿A quién le vendimos en noviembre?"), /Comprador inventado \$20,000/);
+  const c = p("¿Cuánto costó la cosecha del chile?"); assert.match(c, /Cosecha \(Corte\): \$700/); assert.doesNotMatch(c, /ningún trabajo ni gasto/);
+});
+test("como_va_una_parcela_y_cuanto_llevamos_de_un_trabajo_se_entienden_sin_articulo", () => {
+  assert.equal(entenderPregunta("¿Cómo va Rancho 4?").consulta, "resultado"); assert.equal(entenderPregunta("como va el 53").consulta, "resultado"); assert.equal(entenderPregunta("¿Cómo va todo?").consulta, null); assert.equal(entenderPregunta("¿Cuánto llevamos de deshierbe?").consulta, "gasto"); assert.equal(entenderPregunta("¿Cuánto pagamos de renta?").consulta, "gasto");
+  assert.equal(entenderPregunta("¿Cuánto le pagamos a la gente?").consulta, "pagado"); assert.equal(entenderPregunta("¿Cuánto pagamos de sueldos?").consulta, "pagado"); assert.equal(entenderPregunta("¿Cuánto pagamos de raya en noviembre?").consulta, "pagado");
 });
 test("lo_que_se_le_debe_a_la_misma_persona_se_dice_una_vez_y_sumado", () => {
   const cr = (id, monto, mas = {}) => ({ id, proveedor: "Acreedor inventado", concepto: "Semilla", monto, fecha: "2026-10-01", formaPago: "cosecha", abonos: [], ...mas });
@@ -348,8 +395,14 @@ test("lo_que_se_le_pago_a_la_gente_sale_del_flujo_y_no_se_confunde_con_lo_que_fa
   const pago = (id, fecha, monto, tipo = "pago_personal") => nuevoEvento({ id, tipo, cuando: `${fecha}T18:00:00Z`, fecha, quien: { id: "u1", nombre: "Persona de prueba" }, azar: 0.5, datos: { a: { tipo: "trabajador", id: "t1", nombre: "Persona Uno" }, trabajadorId: "t1", desde: fecha, hasta: fecha, monto, medio: "efectivo" } });
   const eventos = [pago("a", "2026-12-04", 3500), pago("b", "2026-12-05", 1500), pago("c", "2026-12-08", 700)], con = { pantallasDelRol: [...ADMIN, "nomina"] }, r = (f) => pregunta(f, { eventos }, con).texto;
   assert.match(r("¿Cuánto le pagamos a la gente la semana pasada?"), /^La semana pasada \(del lunes 30 al domingo 6\) se le pagaron \$5,000 a la gente:\n· Nómina \(Pagos al personal\): \$5,000/); assert.match(r("¿Cuánto fue la raya de esta semana?"), /\$700/);
-  assert.match(r("¿Cuánto pagamos de sueldos en noviembre?"), /^No hay ningún pago a la gente registrado en noviembre de 2026\./); assert.match(r("¿Cuánto falta por pagarle a la gente?"), /Por pagar/); assert.match(r("¿Cuánto le pagamos a Chonito esta semana?"), /una sola persona[^]*Mano de obra/);
+  assert.match(r("¿Cuánto pagamos de sueldos en noviembre?"), /^No hay ningún pago a la gente registrado en noviembre de 2026\./); assert.match(r("¿Cuánto falta por pagarle a la gente?"), /Por pagar/); assert.match(r("¿Cuánto le pagamos a Fulanito esta semana?"), /^No hay ningún pago a nombre de «Fulanito»\.[^]*Mano de obra/);
   assert.equal(pregunta("¿Cuánto le pagamos a la gente?", { eventos }).clase, "sin_permiso"); assert.equal(entenderPregunta("Le pagamos a Juan 500"), null);
+});
+test("lo_que_se_le_pago_a_una_persona_o_a_las_cuadrillas_tambien_se_contesta", () => {
+  const pago = (id, fecha, monto, a) => nuevoEvento({ id, tipo: "pago_personal", cuando: `${fecha}T18:00:00Z`, fecha, quien: { id: "u1", nombre: "Persona de prueba" }, azar: 0.5, datos: { a, desde: fecha, hasta: fecha, monto, medio: "efectivo" } }), uno = { tipo: "trabajador", id: "t1", nombre: "Persona Uno" }, dos = { tipo: "trabajador", id: "t2", nombre: "Beltrano Dos" }, c1 = { tipo: "cuadrilla", id: "c1", nombre: "Cuadrilla Norte" }, c2 = { tipo: "cuadrilla", id: "c2", nombre: "Cuadrilla Sur" };
+  const eventos = [pago("a", "2026-12-04", 3500, uno), pago("b", "2026-12-05", 1500, dos), pago("c", "2026-12-05", 900, c1), pago("d", "2026-12-05", 100, c2), pago("e", "2026-11-05", 40, c2)], r = (f) => pregunta(f, { eventos }, { pantallasDelRol: [...ADMIN, "nomina"] }).texto;
+  assert.match(r("¿Cuánto le pagamos a Beltrano la semana pasada?"), /^La semana pasada \(del lunes 30 al domingo 6\) se le pagaron \$1,500 a Beltrano Dos:/); assert.match(r("¿Cuánto le pagamos a las cuadrillas la semana pasada?"), /se les pagaron \$1,000 a las cuadrillas:\n· Cuadrilla Norte: \$900\n· Cuadrilla Sur: \$100/);
+  assert.match(r("¿Cuánto le pagamos a la Norte la semana pasada?"), /\$900 a Cuadrilla Norte/); assert.match(r("¿Cuánto le pagamos a Beltrano esta semana?"), /^No hay ningún pago a Beltrano Dos registrado esta semana[^]*El último fue el 5 dic 2026\./);
 });
 test("el_numero_de_una_parcela_no_se_toma_por_un_dia", () => {
   const parcelas = [{ id: "j1", nombre: "Don José 1" }], pedido = []; const f = (q) => { pedido.length = 0; pregunta(q, { parcelas }, { costoDe: (per) => { pedido.push([per.desde, per.hasta]); return costoVacio(); } }); return pedido[0]; };

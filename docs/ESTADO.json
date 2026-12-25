@@ -3222,6 +3222,51 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Contesta sólo lo que se preguntó, con nombres, y lo de la misma persona sumado."
+  },
+  {
+   "n": 265,
+   "modulo": "Mensajes",
+   "que": "Al asistente, «ventas de la bodega de noviembre» contestaba lo que la bodega le tomó al rancho y no lo que vendió, y a «¿cuánto nos debe la bodega?» decía que no había nada pendiente, teniendo su cuenta en el Punto de venta",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Lo vendido sale de la misma serie de «Mes por mes» y lo que se deben, de la cuenta de la bodega con el rancho; si no hay nada en esas fechas dice de qué día es lo último."
+  },
+  {
+   "n": 266,
+   "modulo": "Mensajes",
+   "que": "El asistente contestaba otra cosa o no entendía: «¿a quién le vendimos chile?» (ninguna venta que diga «quién»), «¿cuánto pagamos de renta?» (los pagos a la gente), «¿quiénes vinieron?» (cuántos, sin decir quiénes), «¿qué se hizo ayer?», «¿cuánto le pagamos a las cuadrillas?», «¿cómo va Rancho 4?»",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Contesta con nombres; lo de una persona o de las cuadrillas sale de los mismos pagos del flujo; lo de una cosa sin decir de cuándo trae también lo del año; la cosecha son los trabajos que se hacen al cosechar."
+  },
+  {
+   "n": 267,
+   "modulo": "Inicio",
+   "que": "El mismo trabajo de la bodega se llamaba de cuatro modos: «Bodega» en el inicio de Dirección en la mañana y «Sin parcela» en cuanto la gente checaba su salida (a medio día, en dos renglones), «Bodega (general)» en la tabla del día y «General» en Movimientos",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Un solo nombre, el de la tabla del día (`nombreDeBodega`), y un solo renglón tenga o no sus marcas."
+  },
+  {
+   "n": 268,
+   "modulo": "Reportes",
+   "que": "En los reportes agrupados por parcela (el «Reporte completo por parcela» y los demás) todo el trabajo de bodega salía junto con el nombre del primer cultivo: «Bodega · Frijol» con lo del ajo, el chile y el frijol; igual lo que no dice su parcela",
+   "nivel": "P1",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cada cultivo tiene su renglón. Los totales del reporte estaban bien: era el nombre del renglón. Una regla revisa cada forma de agrupar, renglón por renglón."
+  },
+  {
+   "n": 269,
+   "modulo": "Reportes",
+   "que": "En el diseñador de reportes, por persona, la misma persona salía dos veces: la de la raya con su apellido y la de la app con su apodo, aunque ya se hubiera dicho quién es; y lo que alguien capturó por sí mismo salía «sin persona dicha»",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se dice con el nombre de su ficha, y lo de cada quien cuadra con su ficha. Si la raya trae un nombre igual al de una ficha y nadie ha dicho que es la misma, salen aparte y dice que falta decir quién es."
   }
  ],
  "no_se_pudo": [

@@ -12,6 +12,7 @@ import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcela
 import { ciclosDeLaRaya, lugarDe, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer } from "./costoRaya.js";
 import { siembraDeRaya, mismoCiclo, juntarTramos, cabeEnOtro } from "./siembras.js";
 import { salidasDe } from "./salidas.js";
+import { BODEGA_GENERAL, nombreDeBodega } from "./cuadrillas.js";
 
 const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const partes = (t) => { const x = plano(t); return { letras: x.replace(/\d+/g, ""), num: (x.match(/\d+/) || [""])[0] }; };
@@ -172,7 +173,7 @@ export function dichoDelAcomodo(a) {
 // LAS ÚLTIMAS ACTIVIDADES DEL INICIO también enseñan lo que salió de la raya (Luis, 10 dic: «lo que ya está hecho de las
 // rayas debería aparecer como últimas actividades… en parte es de este ciclo de ajos»). Un renglón por día, lugar y
 // actividad (la raya trae uno por persona y día), con cuántas personas y lo que costó; la clave se dice con su nombre.
-export const lugarDeActividad = (a, nombreParcela = () => "") => (a.parcelaId && nombreParcela(a.parcelaId)) || (a.esBodega ? (a.cultivoBodega === "__general__" ? "General" : `Bodega${a.cultivoBodega ? ` · ${a.cultivoBodega}` : ""}`) : "Sin parcela");
+export const lugarDeActividad = (a, nombreParcela = () => "") => (a.parcelaId && nombreParcela(a.parcelaId)) || (a.esBodega ? ((a._deRaya || a.deRaya) && a.cultivoBodega === BODEGA_GENERAL ? "General" : nombreDeBodega(a.cultivoBodega)) : "Sin parcela");
 const nombreDeTipo = (tipo, deRaya, catalogo) => { const sig = deRaya ? catalogo.get(tipo)?.significado : null; return (sig ? sig.charAt(0).toUpperCase() + sig.slice(1).toLowerCase() : tipo) || "Trabajo"; };
 // Las mismas juntas (día, lugar y actividad), con quiénes: es lo que enseña Movimientos al tocar «Ver todo».
 export function trabajoPorDia(actividades = [], { catalogo = new Map(), quien = () => "" } = {}) {
@@ -180,7 +181,7 @@ export function trabajoPorDia(actividades = [], { catalogo = new Map(), quien = 
   for (const a of actividades) {
     if (!a?.fecha || a.cancelado || !(Number(a.costoTotal) > 0)) continue;
     const k = `${a.fecha}|${a.parcelaId || (a.esBodega ? `bodega:${a.cultivoBodega || ""}` : "sin")}|${a.tipo || ""}`;
-    let x = g.get(k); if (!x) { x = { id: k, fecha: a.fecha, tipo: nombreDeTipo(a.tipo, !!a._deRaya, catalogo), parcelaId: a.parcelaId || null, esBodega: !!a.esBodega, cultivoBodega: a.cultivoBodega || "", costoTotal: 0, personas: [] }; g.set(k, x); }
+    let x = g.get(k); if (!x) { x = { id: k, fecha: a.fecha, tipo: nombreDeTipo(a.tipo, !!a._deRaya, catalogo), parcelaId: a.parcelaId || null, esBodega: !!a.esBodega, cultivoBodega: a.cultivoBodega || "", deRaya: !!a._deRaya, costoTotal: 0, personas: [] }; g.set(k, x); }
     x.costoTotal = sumarDinero(x.costoTotal, Number(a.costoTotal) || 0);
     const q = a.trabajadorNombre || quien(a) || "", ya = q && x.personas.find(p => p.quien === q);
     if (ya) ya.monto = sumarDinero(ya.monto, a.costoTotal); else x.personas.push({ id: a.id, quien: q, monto: Number(a.costoTotal) || 0, nota: a._deRaya?.cuenta?.personas > 1 ? `${a._deRaya.cuenta.personas} personas` : "" });

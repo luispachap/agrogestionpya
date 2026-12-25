@@ -41,10 +41,19 @@ test("direccion_ve_el_mismo_dia_que_la_administracion", () => {
     ev("v1", "ausencia", { trabajadorId: "t4", clase: "vacaciones", paga: true })];
   const base = { eventos, trabajadores, parcelas: [{ id: "p1", nombre: "Norte" }], hoy: HOY, ahora: `${HOY}T20:00:00.000Z` }, r = hoyEnElRancho(base), g = r.gente, adm = elTrabajoDeHoy({ eventos, personas: trabajadores, hoy: HOY, ahora: base.ahora });
   assert.deepEqual([g.conAlgo, g.total], [adm.conAlgoHoy, adm.gente]); assert.deepEqual([g.conAlgo, g.total, g.checaron, g.sinMarcas, g.sinRegistro], [4, 5, 1, 2, 1]); assert.equal(adm.sinMarcasHoy, g.sinMarcas);
-  assert.deepEqual(r.trabajos.map(t => [t.actividad, t.parcela, t.personas]), [["Deshierbe", "Norte", 2], ["Moler", "Bodega", 1]]); assert.deepEqual(g.explicados, [{ clase: "Vacaciones", cuantos: 1 }]);
+  assert.deepEqual(r.trabajos.map(t => [t.actividad, t.parcela, t.personas]), [["Deshierbe", "Norte", 2], ["Moler", "Bodega · Ajo", 1]]); assert.deepEqual(g.explicados, [{ clase: "Vacaciones", cuantos: 1 }]);
   assert.equal(decirDeLaGenteEnUna(g), "1 checó entrada (1 sigue adentro) · 2 en la tabla del día sin su entrada y su salida · vacaciones: 1 · 1 sin ningún registro (no se sabe si vinieron)");
 });
 
+// 24 dic: el mismo trabajo decía «Bodega» en la mañana y «Sin parcela» en cuanto la gente tenía su salida; a medio día salía en dos renglones.
+test("lo_de_la_bodega_se_dice_igual_tenga_o_no_sus_marcas", () => {
+  const ev = (id, tipo, datos) => ({ id, tipo, estado: "vigente", cuando: `${HOY}T13:00:00.000Z`, capturado: `${HOY}T14:00:00.000Z`, fecha: HOY, quien: { id: "u1", nombre: "ADMIN DE PRUEBA" }, datos });
+  const trabajadores = ["Ana", "Beto", "Caro"].map((n, i) => ({ id: `t${i + 1}`, nombre: `${n} de prueba`, activo: true }));
+  const actividades = [{ id: "x1", fecha: HOY, parcelaId: null, esBodega: true, cultivoBodega: "Ajo", tipo: "Encostalar", registradoPor: { tipo: "trabajador", id: "t1" } }, { id: "x2", fecha: HOY, parcelaId: null, esBodega: true, cultivoBodega: "__general__", tipo: "Reparar", registradoPor: { tipo: "trabajador", id: "t1" } }];
+  const eventos = [ev("a1", "asignacion", { trabajadorIds: ["t1", "t2"], corte: "c1", bodega: "Ajo", actividad: "Encostalar" }), ev("a2", "asignacion", { trabajadorIds: ["t1"], corte: "c2", vehiculoId: "v1", vehiculo: "Tractor rojo", actividad: "Reparar" }), ev("a3", "asignacion", { trabajadorIds: ["t3"], corte: "c1", bodega: "__general__", actividad: "Reparar" })];
+  const r = hoyEnElRancho({ hoy: HOY, ahora: `${HOY}T20:00:00.000Z`, trabajadores, actividades, eventos });
+  assert.deepEqual(r.trabajos.map(t => [t.actividad, t.parcela, t.personas]), [["Encostalar", "Bodega · Ajo", 2], ["Reparar", "Bodega (general)", 2], ["Reparar", "Tractor rojo", 1]]);
+});
 test("a_quien_se_pinto_por_error_y_se_borro_no_se_le_registro_nada", () => {
   const ev = (id, tipo, minuto, datos) => ({ id, tipo, estado: "vigente", cuando: `${HOY}T13:00:00.000Z`, capturado: `${HOY}T14:${minuto}:00.000Z`, fecha: HOY, quien: { id: "u1", nombre: "ADMIN DE PRUEBA" }, datos: { corte: "c1", ...datos } });
   const personas = [{ id: "t1", nombre: "Ana", activo: true }, { id: "t2", nombre: "Beto", activo: true }];

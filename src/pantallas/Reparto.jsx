@@ -1,7 +1,7 @@
 // La pantalla «Reparto» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { useState, useEffect } from "react";
-import { asignar, terminar, anotarTareas, repartoActual } from "../cuadrillas.js";
+import { asignar, terminar, anotarTareas, repartoActual, nombreDeBodega } from "../cuadrillas.js";
 import { catalogoEn as catalogoDeActividades } from "../actividades.js";
 import { fmt, fmtN } from "../calculos";
 import { today, AvisoReentrada, horaCorta, quienDe } from "../piezas.jsx";
@@ -89,7 +89,7 @@ function Reparto({ data, add, session, onNav, onClose }) {
         {r.grupos.map(g => (
           <div key={g.clave} className="card">
             <div className="flex-b" style={{ marginBottom: 2 }}>
-              <span className="card-title" style={{ marginBottom: 0 }}>{g.bodega ? (g.bodega === "__general__" ? "Bodega (general)" : `Bodega · ${g.bodega}`) : g.vehiculoId ? (g.vehiculo || "Vehículo") : parcela(g.parcelaId)?.nombre || "Parcela que no está en este aparato"}</span>
+              <span className="card-title" style={{ marginBottom: 0 }}>{g.bodega ? nombreDeBodega(g.bodega) : g.vehiculoId ? (g.vehiculo || "Vehículo") : parcela(g.parcelaId)?.nombre || "Parcela que no está en este aparato"}</span>
               <span className="text-sm text-muted">{g.vehiculoId ? "en vehículo · " : ""}{g.miembros.length}</span>
             </div>
             <div className="text-sm" style={{ marginBottom: 10 }}>{g.actividad}{g.cuadrilla ? ` · ${g.cuadrilla}` : ""}</div>

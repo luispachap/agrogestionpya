@@ -114,6 +114,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
     queda «por aclarar» y `actividadesDeManoDeObra` lo devuelve como la actividad de bodega de siempre (`esBodega`,
     `cultivoBodega`, sin parcela), así que el cierre de mes y los ciclos lo cuentan sin otra cuenta. En la tabla por cortes
     es un pincel («Bodega · Ajo», «Bodega (general)»; llave `b:<cultivo>` en el lugar de la parcela).
+    **Su nombre lo dice `nombreDeBodega`** («Bodega · Ajo», «Bodega (general)») en la tabla, Reparto, Mano de obra, Movimientos, los
+    reportes y el inicio, tenga o no sus marcas la gente (24 dic: en el inicio de Dirección el mismo trabajo pasaba de «Bodega» a «Sin
+    parcela» al checar la salida). Lo «general» que viene de la raya (veladores, pastura) no es la bodega: se queda como «General».
   - **Vacaciones como pincel**: tocar el NOMBRE deja la `ausencia` de clase `vacaciones` de siempre (de ese día, autoriza
     quien la pone); no se pinta en grupo, no encima de trabajo pintado, y a quien la tiene no se le pinta trabajo.
     «quitar» la cancela con motivo.
