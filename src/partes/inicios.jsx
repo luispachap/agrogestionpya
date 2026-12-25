@@ -228,7 +228,7 @@ export function AdminHome({ data, alertas, onNav, onIr, onLogout, pending, onlin
         </div>
         <div className="stat-row">
           <div className="stat-card"><div className="stat-label">Costo directo de campo</div><div className="stat-val" style={{ fontSize: 18 }}>{fmt(directo)}</div><div className="stat-sub">{fmtN(trabajos)} trabajos en las parcelas</div></div>
-          <div className="stat-card"><div className="stat-label">Conexión</div><div className="stat-val" style={{ fontSize: 15, color: online ? "var(--safe)" : "var(--red)" }}>{online ? <><span className="dot-live" /> Online</> : <><span className="dot-live off" /> Offline</>}</div>{pending.length > 0 && <div className="stat-sub">{pending.length} por sync</div>}</div>
+          <div className="stat-card"><div className="stat-label">Conexión</div><div className="stat-val" style={{ fontSize: 15, color: online ? "var(--safe)" : "var(--red)" }}>{online ? <><span className="dot-live" /> Con señal</> : <><span className="dot-live off" /> Sin señal</>}</div>{pending.length > 0 && <div className="stat-sub">{pending.length} por sync</div>}</div>
         </div>
         <LoQueFaltaExplicar data={data} onIr={onIr || onNav} />
         <ClimaDelInicio data={data} upd={upd} puedeUbicar />

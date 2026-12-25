@@ -156,6 +156,7 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   **Una sola pasada a la vez** (`unaALaVez`, `src/enFila.js`, 25 dic): el candado se cierra ANTES de esperar nada. Se cerraba después de
   preguntar por la cuenta, y al despertar el teléfono (los dos relojes de la cola vencidos juntos, la entrada por renovar) entraban dos y todo
   se mandaba doble. La lectura de un registro antes de subirlo (`rescate`) también tiene límite: muda, detenía la cola entera.
+  Y no alcanzar a renovar la entrada por mala señal no es que falte la cuenta (`comoEstaLaCuenta`): se dice «no hubo respuesta» y se reintenta.
 - **LO DE UN MISMO REGISTRO SUBE EN ORDEN (`src/enFila.js`, 24 dic).** Cada guardado salía a la nube en cuanto se hacía: si una pantalla
   guardaba dos veces seguidas el mismo registro iban los dos al mismo tiempo, y con mala señal el primero podía llegar al último (la deuda
   cancelada revivía en los demás teléfonos). Lo de un registro va uno tras otro; lo de otros no se espera; y si el anterior se fue a la

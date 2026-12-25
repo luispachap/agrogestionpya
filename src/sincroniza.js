@@ -121,6 +121,10 @@ export function esFallaDeRed(e) {
 }
 export const CADA_CUANTO_REINTENTAR_MS = 30 * 1000;
 
+// CÓMO ESTÁ LA CUENTA DE ESTE TELÉFONO (25 dic). «lista»: hay cuenta y su entrada vale. «sin_respuesta»: la cuenta sigue en este teléfono pero no se alcanzó a renovar su entrada (mala señal al
+// despertar); no falta nada, se reintenta sola. «ninguna»: aquí no hay cuenta, y eso sí se le pide a alguien.
+export const comoEstaLaCuenta = ({ conSesion, guardada }) => (conSesion ? "lista" : guardada ? "sin_respuesta" : "ninguna");
+
 // ¿Se intenta subir ahora? Subir sin cuenta ligada sólo sirve para que la
 // base lo rechace y la app lo cuente como "falló": cinco rechazos y el
 // registro se apartaba. Ahora, sin cuenta, la cola ESPERA sin gastar intentos.

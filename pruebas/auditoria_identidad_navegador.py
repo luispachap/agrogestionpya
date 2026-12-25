@@ -169,7 +169,13 @@ with sync_playwright() as p:
     caso("(preparación) los dos gastos nacieron con el MISMO identificador y distinta marca de nacimiento", gA["id"] == gC["id"] and gA.get("_nace") and gC.get("_nace") and gA["_nace"] != gC["_nace"], [gA["id"], gC["id"], gA.get("_nace"), gC.get("_nace")])
     nube.caida = False
     A.clock.resume(); A.wait_for_timeout(300); avanza(A, 2 / 60); subio(A)
-    C.clock.resume(); C.wait_for_timeout(300); avanza(C, 2 / 60); subio(C, 20); C.wait_for_timeout(1500)
+    # Y al segundo se le venció la entrada mientras dormía: al despertar, los dos relojes de la cola se vencen juntos mientras la cuenta se renueva. Antes entraban
+    # las dos pasadas y todo iba dos veces (lo apartado salía doble); así fallaba este recorrido «a veces» (25 dic, `unaALaVez`).
+    vencer = lambda pg: pg.evaluate("() => { let n = 0; for (const k of Object.keys(localStorage)) if (/auth-token$/.test(k)) { const s = JSON.parse(localStorage.getItem(k)); s.expires_at = 1; localStorage.setItem(k, JSON.stringify(s)); n++; } return n; }")
+    vencida = vencer(C)
+    caso("(preparación) al segundo teléfono se le venció la entrada con algo por subir", vencida == 1 and C.evaluate(COLA) == 1, [vencida, C.evaluate(COLA)])
+    nube.tarda_renovar = 0.4
+    C.clock.resume(); C.wait_for_timeout(300); avanza(C, 2 / 60); subio(C, 20); C.wait_for_timeout(1500); nube.tarda_renovar = 0
     n = nube.t["egresos"][gA["id"]]; dn = n.get("datos") or {}
     caso("en la nube queda el PRIMERO, intacto: $111, no los $99,999 del segundo", float(n.get("monto") or dn.get("monto") or 0) == 111 and (n.get("concepto") or dn.get("concepto")) == "GASTO DE UN TELEFONO INVENTADO", [n.get("monto"), n.get("concepto"), dn.get("_nace")])
     # Desde el 24 dic, lo que sale tarde (de la cola) primero LEE lo que tiene la nube: el teléfono ve que ese identificador ya es de otro y ni lo manda, así
@@ -193,6 +199,13 @@ with sync_playwright() as p:
     caso("el reubicado dice de qué identificador venía, conserva su autor y ya no hay nada «sin subir»", mov.get("_reubicadoDe") == gA["id"] and mov["id"] != gA["id"] and (mov.get("registradoPor") or {}).get("nombre") == "ADMIN DE PRUEBA" and "sin subir" not in C.locator("body").inner_text(), [mov["id"], mov.get("_reubicadoDe")])
     caso("y en la nube están los dos, cada uno con su identificador", len([1 for k, v in nube.t["egresos"].items() if "TELEFONO INVENTADO" in str(v)]) == 2)
 
+    # ══ 6. Despertar con mala señal: la entrada se venció y no se alcanza a renovar. No es que falte la cuenta (25 dic) ══
+    nube.caida = True; egreso(C, "GASTO AL DESPERTAR INVENTADO", 50); vencer(C)
+    for _ in range(5): avanza(C, 1 / 60)
+    t = plano(C.locator("body").inner_text())
+    caso("al despertar con mala señal dice que no hubo respuesta y que se reintenta solo, no que falte una cuenta", "No hubo respuesta" in t and "ninguna cuenta" not in t, t[:300])
+    nube.caida = False; avanza(C, 2 / 60)
+    caso("y en cuanto contesta renueva su entrada y sube", subio(C) and any("GASTO AL DESPERTAR INVENTADO" in str(v) for v in nube.t["egresos"].values()))
     caso("ninguna pantalla tronó", not errs, errs[:3])
     b.close()
 print(f"\n{sum(res)} de {len(res)}")

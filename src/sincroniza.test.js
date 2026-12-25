@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola, tocaBajarMensajes, mensajesQueFaltan } from "./sincroniza.js";
+import { mezclarConNube, planDeSubida, comoEstaLaCuenta, puedeLigarTelefono, vinculoDe, abrePantallasSola, tocaBajarMensajes, mensajesQueFaltan } from "./sincroniza.js";
 import { marcarCancelado } from "./calculos.js";
 import { reactivado } from "./deudas.js";
 
@@ -33,6 +33,13 @@ test("en_los_dos_lados_gana_el_mas_reciente_y_el_empate_es_de_lo_local", () => {
 test("si_la_nube_trae_una_tabla_vacia_lo_local_no_se_toca", () => {
   const local = { trabajadores: [{ id: "t1" }] };
   assert.deepEqual(mezclarConNube(local, { trabajadores: [] }).datos.trabajadores, [{ id: "t1" }]);
+});
+
+// 25 dic: al despertar el teléfono con mala señal no se alcanzaba a renovar la entrada, y arriba decía «ninguna cuenta está ligada aquí».
+test("no_poder_renovar_la_entrada_por_mala_senal_no_es_que_falte_la_cuenta", () => {
+  assert.equal(comoEstaLaCuenta({ conSesion: true, guardada: "u1" }), "lista");
+  assert.equal(comoEstaLaCuenta({ conSesion: false, guardada: "u1" }), "sin_respuesta", "la cuenta sigue en el teléfono: se reintenta sola");
+  assert.equal(comoEstaLaCuenta({ conSesion: false, guardada: null }), "ninguna");
 });
 
 test("sin_cuenta_ligada_la_cola_espera_y_lo_dice_en_vez_de_gastar_intentos", () => {

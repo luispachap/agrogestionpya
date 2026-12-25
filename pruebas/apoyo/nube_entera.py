@@ -159,6 +159,7 @@ class Nube:
         c = self.quien(r)
         if ruta == "/auth/v1/token":
             k = self.porCorreo.get(cuerpo.get("email"))
+            if cuerpo.get("refresh_token") and getattr(self, "tarda_renovar", 0): time.sleep(self.tarda_renovar)   # renovar la entrada con mala señal
             if cuerpo.get("refresh_token"): k = next((x for x in self.cuentas.values() if x["sesion"]["refresh_token"] == cuerpo["refresh_token"]), None)
             if k and cuerpo.get("refresh_token") and k.get("cerrada"): k = None
             if k and (cuerpo.get("refresh_token") or cuerpo.get("password") == k.get("clave", "contrasena-larga-1")):

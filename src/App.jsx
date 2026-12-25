@@ -55,7 +55,7 @@ import { abrirAlmacen, almacenListo, guardarEnTelefono, subirArchivosPendientes,
 import { CSS } from "./estilos.js";
 import { marcarEspacio } from "./espacio.js";
 import { registrarFallo, mandarFallos, vigilarFallos, contextoDeFallos } from "./fallosRed.js";
-import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, tocaBajarMensajes, mensajesQueFaltan, mezclarConNube, planDeSubida, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
+import { esFallaDeRed, CADA_CUANTO_REINTENTAR_MS, tocaBajar, tocaBajarMensajes, mensajesQueFaltan, mezclarConNube, planDeSubida, comoEstaLaCuenta, puedeLigarTelefono, vinculoDe, abrePantallasSola } from "./sincroniza.js";
 import { escucharInstalacion } from "./instalar.js";
 import { BarraDeLaApp, resultadoDe, costoDe, flujoDe, INITIAL, today, lsGet, lsSet, useLS, TABLAS_NUBE, atrasInterno, recienCapturadas, quienDe, ponerPermisos, MenuCtx, TutorialDePantalla, AvisosDeLaApp, DialogosDeLaApp } from "./piezas.jsx";
 import { perezosa, precargar, bajarTodas } from "./perezosa.jsx";
@@ -237,9 +237,9 @@ function useOffline() {
     if (!supabaseListo || !online) return;
     // Sin una cuenta ligada la base rechaza todo: intentar sólo quemaba los
     // cinco intentos y apartaba el registro. Mejor esperar a que haya cuenta.
-    const conCuenta = await hayCuentaLigada();
-    setSinCuenta(!conCuenta);
-    if (!conCuenta) return;
+    const cuenta = comoEstaLaCuenta({ conSesion: await hayCuentaLigada(), guardada: cuentaGuardadaEnElAparato() });
+    setSinCuenta(cuenta === "ninguna");
+    if (cuenta !== "lista") { setReintentando(cuenta === "sin_respuesta"); return; }
     // La cola se lee de un espejo, no "espiando" dentro de setPending: eso
     // sólo funcionaba por casualidad y dejó de leer en cuanto hubo otra
     // actualización pendiente (la cola parecía vacía y nada subía).

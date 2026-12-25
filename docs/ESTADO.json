@@ -3703,11 +3703,11 @@
   {
    "n": 318,
    "modulo": "Sincronización",
-   "que": "Al despertar el teléfono con algo por subir y la entrada por renovar, todo lo de la cola se mandaba dos veces al mismo tiempo (y lo que la base no aceptaba se contaba doble en «sin subir»). Y si la nube no contestaba la lectura que se hace antes de subir lo atrasado, la cola entera se quedaba detenida varios minutos",
+   "que": "Al despertar el teléfono con algo por subir y la entrada por renovar, todo lo de la cola se mandaba dos veces al mismo tiempo (y lo que la base no aceptaba se contaba doble en «sin subir»). Y si la nube no contestaba la lectura que se hace antes de subir lo atrasado, la cola entera se quedaba detenida varios minutos. Con mala señal al despertar, además, decía que «ninguna cuenta está ligada aquí», y sí estaba",
    "nivel": "P2",
    "estado": "corregido",
    "publicado": false,
-   "nota": "Una sola pasada de la cola a la vez (`unaALaVez`): el candado se cierra antes de esperar la cuenta, no después, y se abre aunque la pasada truene. Leer un solo registro tiene el mismo límite de 40 segundos que guardarlo. Lo encontró la batería: una falla que salía a veces."
+   "nota": "Una sola pasada de la cola a la vez (`unaALaVez`): el candado se cierra antes de esperar la cuenta, no después, y se abre aunque la pasada truene. Leer un solo registro tiene el mismo límite de 40 segundos que guardarlo. Si la cuenta sigue en el teléfono y sólo no se alcanzó a renovar su entrada, se dice que no hubo respuesta y se reintenta sola (`comoEstaLaCuenta`). Lo encontró la batería: una falla que salía a veces."
   },
   {
    "n": 319,
