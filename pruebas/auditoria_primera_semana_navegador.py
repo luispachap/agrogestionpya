@@ -49,7 +49,9 @@ def inicio(pg): hora(pg); pg.evaluate("p => window.__agroIr(p)", "movimientos");
 cuerpo = lambda pg: plano(pg.locator("body").inner_text())
 datos = lambda pg: pg.evaluate("() => window.__agroDatos")
 evs = lambda pg, tipo, fecha=None: [e for e in datos(pg)["eventos"] if e["tipo"] == tipo and (fecha is None or e.get("fecha") == fecha) and e.get("estado", "vigente") == "vigente"]
-dice = lambda pg: " ".join(x for x in pg.locator("[role=alert]").all_inner_texts() if x.strip())
+# Lo que contesta un botón de abajo sale en su renglón (arriba) y, si ese renglón no se ve, también en el aviso de la app: es lo mismo, se lee una vez.
+dice = lambda pg: " ".join(dict.fromkeys(x.replace("✕", "").strip() for x in pg.locator("[role=alert]").all_inner_texts() if x.strip()))
+porque = lambda pg: ([d for d in pg.dialogos if d[0] == "prompt"] or [("", "", "")])[-1][2]      # el motivo que traía escrito la última pregunta
 COLA = "() => JSON.parse(localStorage.getItem('agro_cola_v8:localhost') || '[]').length"
 def subio(pg, seg=60):
     for _ in range(seg * 2):
@@ -184,7 +186,7 @@ with sync_playwright() as p:
     caso("no hay que armar los pinceles otra vez: ofrece copiar lo del miércoles 9, que es el día registrado más cercano", copiar.count() == 1 and copiar.inner_text() == "Copiar lo del miércoles 9", copiar.all_inner_texts())
     toca(A, copiar, 800); poner_marcas(A, 23)
     caso(f"el lunes atrasado queda igual que el miércoles en {A.toques} toques: 5 o menos (eran 13: fecha, gente, pincel, tres cortes y marcas)",
-         A.toques <= 5 and pintados(A, LUN) == (23, 69) and marcas(A, LUN) == Counter({("entrada", "13:00"): 23, ("salida", "23:00"): 23}) and A.dialogos[-1][2] == "todavia no hay checador en el rancho", [A.toques, pintados(A, LUN), marcas(A, LUN)])
+         A.toques <= 5 and pintados(A, LUN) == (23, 69) and marcas(A, LUN) == Counter({("entrada", "13:00"): 23, ("salida", "23:00"): 23}) and porque(A) == "todavia no hay checador en el rancho", [A.toques, pintados(A, LUN), marcas(A, LUN)])
     inicio(A); h = hoy_(A)
     caso("de vuelta en el inicio, ya sólo falta el martes", h.get_by_role("button", name="Registrar el lunes 7").count() == 0 and h.get_by_role("button", name="Registrar el martes 8").count() == 1 and "este día" in h.inner_text(), plano(h.inner_text()))
     A.toques = 0; toca(A, h.get_by_role("button", name="Registrar el martes 8"), 900)
@@ -345,7 +347,7 @@ with sync_playwright() as p:
     copiar = B.get_by_role("button", name=re.compile("^Copiar lo de"))
     caso("los lunes «ayer» fue domingo y no hay nada: el botón ofrece copiar lo del sábado 12", copiar.inner_text() == "Copiar lo del sábado 12", copiar.all_inner_texts())
     toca(B, copiar, 800); poner_marcas(B, 23)
-    caso(f"EL LUNES, IGUAL QUE EL SÁBADO, DESDE EL INICIO: {B.toques} toques (5 o menos; antes había que armar el pincel otra vez: 13)", B.toques <= 5 and pintados(B, LUN2) == (23, 69) and sum(marcas(B, LUN2).values()) == 46 and B.dialogos[-1][2] == "todavia no hay checador en el rancho", [B.toques, pintados(B, LUN2), marcas(B, LUN2)])
+    caso(f"EL LUNES, IGUAL QUE EL SÁBADO, DESDE EL INICIO: {B.toques} toques (5 o menos; antes había que armar el pincel otra vez: 13)", B.toques <= 5 and pintados(B, LUN2) == (23, 69) and sum(marcas(B, LUN2).values()) == 46 and porque(B) == "todavia no hay checador en el rancho", [B.toques, pintados(B, LUN2), marcas(B, LUN2)])
     ir(B, "nomina"); t = cuerpo(B)
     caso("Pagos abre en la semana nueva (un día trabajado) y la anterior sigue ahí, cerrada, un toque atrás", "ANA INVENTADA | 1 día trabajado | $400" in t and "Semana abierta" in t, t[:500])
     B.locator(".btn-num", has_text="‹").click(); B.wait_for_timeout(600); t = cuerpo(B)

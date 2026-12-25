@@ -81,9 +81,12 @@ with sync_playwright() as p:
     # ══ Ausencias: una pregunta, no una falta automática ══
     ir(pg, "nomina"); tab(pg, "Asistencia")
     sin = pg.locator(".card", has_text="No vinieron y nadie ha dicho por qué")
-    caso("quien no vino aparece como pregunta, no como falta: Beto lunes a jueves y Ana lunes a miércoles", sin.count() == 1 and sin.inner_text().count("BETO DE PRUEBA") == 4 and sin.inner_text().count("ANA DE PRUEBA") == 3 and len(de(pg, "ausencia")) == 0, sin.inner_text()[:80].replace("\n", " | "))
+    ts = " | ".join(x.strip() for x in sin.inner_text().splitlines() if x.strip()) if sin.count() else ""
+    caso("quien no vino aparece como pregunta, no como falta: Ana lunes a miércoles, y Beto, que lleva cuatro días seguidos, en un solo renglón", ts.count("ANA DE PRUEBA") == 3 and ts.count("BETO DE PRUEBA") == 1 and "BETO DE PRUEBA | 4 días seguidos: del lunes 16 al jueves 19" in ts and len(de(pg, "ausencia")) == 0, ts[:500])
     fila = lambda fecha: sin.locator(".mo-act", has_text="BETO DE PRUEBA").filter(has_text=dicha(fecha))
-    fila("2026-11-16").get_by_role("button", name="Decir qué pasó").click()
+    sin.locator(".mo-act", has_text="BETO DE PRUEBA").get_by_role("button", name="Decir qué pasó").click(); pg.wait_for_timeout(200)
+    caso("al decir qué pasó vienen puestos los cuatro días, y se puede contestar de uno solo", [pg.get_by_label(x, exact=True).input_value() for x in ("Desde", "Hasta")] == ["2026-11-16", "2026-11-19"], [pg.get_by_label(x, exact=True).input_value() for x in ("Desde", "Hasta")])
+    pg.get_by_label("Hasta", exact=True).fill("2026-11-16")
     pg.get_by_label("Qué fue").select_option("permiso"); modal(pg).get_by_role("button", name="Guardar").click(); pg.wait_for_timeout(200)
     caso("un permiso pide causa y quién lo autorizó", modal(pg).get_by_text("Falta decir quién lo autorizó").count() == 1)
     pg.get_by_label("Causa").fill("CITA MEDICA DE PRUEBA"); pg.get_by_label("Quién autorizó").fill("RODOLFO DE PRUEBA"); modal(pg).get_by_role("button", name="Guardar").click(); pg.wait_for_timeout(400)
