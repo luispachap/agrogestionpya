@@ -43,7 +43,7 @@ const SEMANA = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "
 // (24 dic: «el año pasado» contestaba lo de éste; «desde octubre», sólo octubre; «el 15 de diciembre», todo diciembre.)
 export function periodoDicho(frase, hoy) {
   const n = normalP(frase), anio = Number(hoy.slice(0, 4)), mesHoy = hoy.slice(0, 7), lunes = sumarDias(hoy, 1 - diaDeLaSemana(hoy)), dia = Number(hoy.slice(8)), num = (m) => MESES.indexOf(m) + 1;
-  const deDias = (que, a, b) => ({ desde: a, hasta: b, dice: `${que} (del ${diaConNombre(a)} al ${diaConNombre(b)})` }), alDia = (mes) => (mes === mesHoy ? ` (al ${dia})` : ""), hastaHoy = (f) => (f > hoy ? hoy : f);
+  const deDias = (que, a, b) => ({ desde: a, hasta: b, dice: `${que} (${a === b ? diaConNombre(a) : `del ${diaConNombre(a)} al ${diaConNombre(b)}`})` }), alDia = (mes) => (mes === mesHoy ? ` (al ${dia})` : ""), hastaHoy = (f) => (f > hoy ? hoy : f);
   const pasado = /\bano (pasado|anterior)\b/.test(n) ? anio - 1 : null, escrito = Number(/\b(20\d{2})\b/.exec(n)?.[1]) || null, suAnio = escrito || pasado;
   const elMes = (m, a = suAnio) => `${a || (`${anio}-${dos(m)}` > mesHoy ? anio - 1 : anio)}-${dos(m)}`;
   // Días dichos: «del 1 al 15 de diciembre», «del 28 de noviembre al 5 de diciembre», «el 15 de diciembre».

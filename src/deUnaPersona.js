@@ -26,7 +26,7 @@ export function diasDeCadaQuien(data, { desde, hasta, hoy, ahora }) {
   } };
 }
 
-// A quién se nombra, de los que cobran sueldo: { persona } · { varias } si a dos les queda («Jesús») · {} si a nadie.
+// A quién se nombra, de los que cobran sueldo: { persona } · { varias } si a dos les queda el nombre · {} si a nadie.
 export function quienDelPersonal(frase, data = {}) {
   const p = parcelaDicha(frase, data.parcelas).parcela, w = new Set(normalP(frase).split(" ")); for (const x of p ? normalP(p.nombre).split(" ") : []) w.delete(x);   // «Don José 1» es la parcela
   // Dicho completo, es ése («M de Zutano» y no «Zutano Dos»): si no, se volvía a preguntar cuál.
@@ -43,7 +43,7 @@ export function loDeUnaPersona(frase, { data, hoy, ahora }) {
   if (!q.persona) return { sinDatos: true, texto: `En el personal no hay nadie que se llame «${nombreDicho(frase)}».` };
   if (SU_SUELDO.test(n)) { const v = sueldoVigente(q.persona, hoy); return v.sueldo > 0 ? { irA: "nomina", texto: `${q.persona.nombre} gana ${v.semana ? `${fmt(v.semana)} por semana (${fmt(v.promedio)} al día)` : `${fmt(v.sueldo)} al día`}.` } : { sinDatos: true, texto: `De ${q.persona.nombre} falta decir su sueldo.` }; }
   // Sin decir de cuándo: si vino, hoy; lo demás, esta semana. Una semana se cuenta entera, como se paga.
-  const dicho = periodoDicho(frase, hoy), p = dicho.deFabrica ? periodoDicho(SI_VINO.test(n) ? "hoy" : "esta semana", hoy) : dicho, unDia = p.desde === p.hasta, semana = diaDeLaSemana(p.desde) === 1 && p.hasta <= sumarDias(p.desde, 6) && !unDia, largo = p.hasta > sumarDias(p.desde, 100);
+  const dicho = periodoDicho(frase, hoy), p = dicho.deFabrica ? periodoDicho(SI_VINO.test(n) ? "hoy" : "esta semana", hoy) : dicho, deSemana = /\bsemana\b/.test(p.dice), unDia = p.desde === p.hasta && !deSemana, semana = deSemana || (diaDeLaSemana(p.desde) === 1 && p.hasta <= sumarDias(p.desde, 6) && !unDia), largo = p.hasta > sumarDias(p.desde, 100);
   const s = diasDeCadaQuien(data, { desde: largo ? sumarDias(hoy, 1) : p.desde, hasta: p.hasta, hoy, ahora: ahora || new Date().toISOString() }), c = s.de(q.persona), nombre = q.persona.nombre, parcela = (id) => (data.parcelas || []).find(x => x.id === id)?.nombre;   // (de medio año no se dice día por día quién no tiene registro)
   const suyas = trabajosDe(q.persona.id, { actividades: data.actividadesContables || data.actividades || [], eventos: data.eventos || [] }).filter(a => a.fecha >= p.desde && a.fecha <= p.hasta && a.fecha <= hoy);
   const hechos = loHecho({ actividades: suyas, catalogo: catalogoDeClaves(data.eventos || []), hasta: hoy, cuantas: Infinity }).map(x => ({ ...x, donde: lugarDeActividad(x, parcela) }));
@@ -51,7 +51,7 @@ export function loDeUnaPersona(frase, { data, hoy, ahora }) {
   const ausentes = c.sem.dias.filter(d => d.estado.startsWith("ausencia") && d.fecha <= p.hasta), clases = [...new Set(ausentes.map(d => d.clase))].map(k => `· ${CLASES_AUSENCIA[k]?.nombre || "Ausencia"}: ${cuales(ausentes.filter(d => d.clase === k).map(d => d.fecha))}`);
   const dudas = [c.faltanMarcas.length ? `· En la tabla, sin entrada ni salida: ${cuales(c.faltanMarcas)}. Todavía no ${c.faltanMarcas.length === 1 ? "le cuenta" : "le cuentan"}.` : "", c.sinExplicar.length && !(c.restoDeLaHoja > 0) ? `· Sin ningún registro: ${cuales(c.sinExplicar)}. No se sabe si vino.` : "", nadieDice];
 
-  if (unDia) {
+  if (unDia && !LE_TOCA.test(n)) {
     const en = (x) => `${x.tipo}${x.donde === "Sin parcela" ? "" : ` (${x.donde})`}`, d = c.sem.dias.find(x => x.fecha === p.desde), siNo = SI_VINO.test(n), falto = /^(y )?(ya |si )?falto\b/.test(n), con = (vino, texto) => ({ texto: siNo ? `${vino !== falto ? "Sí" : "No"}: ${texto}` : Alza(texto) });
     if (hechos.length) return con(true, `${p.dice}, ${nombre} trabajó en ${juntar([...new Set(hechos.map(en))])}.`);
     if (d?.estado.startsWith("ausencia")) return con(false, `${p.dice}, ${nombre} tiene ${(CLASES_AUSENCIA[d.clase]?.nombre || "una ausencia").toLowerCase()}.`);
