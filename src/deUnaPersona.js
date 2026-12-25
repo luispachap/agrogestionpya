@@ -28,7 +28,9 @@ export function diasDeCadaQuien(data, { desde, hasta, hoy, ahora }) {
 // A quién se nombra, de los que cobran sueldo: { persona } · { varias } si a dos les queda («Jesús») · {} si a nadie.
 export function quienDelPersonal(frase, data = {}) {
   const p = parcelaDicha(frase, data.parcelas).parcela, w = new Set(normalP(frase).split(" ")); for (const x of p ? normalP(p.nombre).split(" ") : []) w.delete(x);   // «Don José 1» es la parcela
-  const l = personalDeLaSemana(data).filter(x => x?.nombre).map(x => ({ x, suyas: normalP(x.nombre).split(" ").filter(y => y.length > 2 && !/^(don|dona|del|las|los)$/.test(y)) })).map(o => ({ ...o, van: o.suyas.filter(y => w.has(y)).length })).filter(o => o.van);
+  // Dicho completo, es ése («M de Zutano» y no «Zutano Dos»): si no, se volvía a preguntar cuál.
+  const gente = personalDeLaSemana(data).filter(x => x?.nombre), f = ` ${normalP(frase)} `, enteros = gente.filter(x => f.includes(` ${normalP(x.nombre)} `)).sort((a, b) => b.nombre.length - a.nombre.length || (a.activo === false) - (b.activo === false)); if (enteros.length) return { persona: enteros[0] };
+  const l = gente.map(x => ({ x, suyas: normalP(x.nombre).split(" ").filter(y => y.length > 2 && !/^(don|dona|del|las|los)$/.test(y)) })).map(o => ({ ...o, van: o.suyas.filter(y => w.has(y)).length })).filter(o => o.van);
   const max = Math.max(0, ...l.map(o => o.van)), mejores = l.filter(o => o.van === max), activos = mejores.filter(o => o.x.activo !== false && !o.x._porBaja), son = activos.length ? activos : mejores;
   return son.length === 1 ? { persona: son[0].x } : son.length ? { varias: son.map(o => o.x.nombre) } : {};
 }
