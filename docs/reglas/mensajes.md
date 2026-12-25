@@ -191,6 +191,12 @@ quedó sin pagar de las anteriores, con la lista de ¿Alcanza?; «…de la seman
 todo lo que se debe. «¿Qué se hizo la semana pasada?» (o este mes, o en una parcela) junta los días por trabajo y lugar con `loHecho`: cuántos
 días y cuántos fueron el día que más; lo pagado sin decir qué días se dice aparte.
 
+**SI ALCANZA, CUÁNTO DINERO HAY Y QUÉ FALTA POR REGISTRAR (25 dic).** «¿Alcanza para la raya?» y «¿cuánto dinero hay?» (`src/siAlcanza.js`) son la pantalla
+¿Alcanza?: los mismos saldos con su fecha (`saldosDeBolsas`) y la misma respuesta (`alcanzaPara`); sin saber el saldo, o con uno viejo, nunca contesta que
+alcanza. «¿Qué falta por registrar?» y «¿qué me falta para pagar?» (`loQueFaltaRegistrar`, deLaRaya.js) dicen los mismos días y las mismas personas que Pagos
+al personal antes de pagar (`loQueNoVa`); no lleva dinero y también se le contesta a quien lleva el día. «¿Cuántos trabajadores hay?» dice cuántos y quiénes.
+**«SE LE debe a…» es lo que debe el rancho** (contestaba lo que la gente nos debe): a los proveedores, sus deudas; a la gente, su semana; sin decir a quién, todo.
+
 **DEL AGUINALDO SE CONTESTA CON SU HOJA (25 dic; `C.aguinaldo`).** «¿Cuánto se debe?», «¿ya se pagó?», «¿a quién le falta?» y «¿cuánto le toca a X?» salen de
 la hoja de todos (`aguinaldoEn`, la de Pagos al personal → Prestaciones): lo pagado, lo que falta, lo que trae la hoja de la semana sin registrar y a quién
 nadie le ha dicho cuánto. Contestaba con las deudas del rancho. Lo que se genera en el costo es de «gasto», y lo pagado en otras fechas, de «pagado».

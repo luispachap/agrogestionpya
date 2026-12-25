@@ -3,7 +3,7 @@
 // por entregar, de `loQueFaltaDeLaSemana`, la de ¿Alcanza?; y lo de transferencia, de lo mismo que propone «Pagar a todos» (`propuestaDePagos`). Puro.
 import { fmt, sumarDias, sumarDinero, diasConNombre, Alza } from "./calculos.js";
 import { normalP, periodoDicho, cuantos, juntar } from "./deQueSePregunta.js";
-import { semanaDePago, loQueFaltaDeLaSemana, personalDeLaSemana } from "./semanaDePago.js";
+import { semanaDePago, loQueFaltaDeLaSemana, personalDeLaSemana, loQueNoVa } from "./semanaDePago.js";
 import { propuestaDePagos } from "./pagos.js";
 import { comoSePago } from "./dineroMovido.js";
 
@@ -12,6 +12,17 @@ const A_QUIEN = /\bquien(es)? (nos )?(les? )?falt(a|an|o|aron) (de |que )?(les? 
 const EN_QUE = /\bcuanto (les? |se )?((va|van|vamos|voy|ha[y]|toca|tengo|tenemos|falta) (a |que |de )?)?(transferir|dispersar|depositar)(les?)?\b|\bcuanto (les? )?(transfiero|disperso|deposito)\b|\bcuanto\b.*\b(ocup|necesit|hace falta|sac[ao]|retir)\w*\b.*\befectivo\b|\bcuanto\b.*\befectivo\b.*\b(ocup|necesit|hace falta|sac[ao]|retir)\w*\b/;
 const DE_OTRA_COSA = /\b(aguinaldos?|prestamos?|deudas?|facturas?|bodega|clientes?|proveedor(es)?|renta|luz|vacaciones|primas?|bonos?)\b/;
 export const preguntaDeLaRaya = (frase) => { const n = normalP(frase); return DE_OTRA_COSA.test(n) ? null : A_QUIEN.test(n) ? "quien" : EN_QUE.test(n) ? "medio" : null; };
+
+// QUÉ FALTA POR REGISTRAR DE LA SEMANA (25 dic): lo primero que se ocupa saber antes de pagar. Es lo que dice Pagos al personal (`loQueNoVa`); no lleva dinero,
+// así que también se le contesta a quien lleva el día.
+const REG = "(registr|captur|anot|apunt)\\w*", QUE_FALTA = new RegExp(`\\bque (cosas? |dias? )?(me |nos )?faltan? (por |de |que )?${REG}\\b|\\bfaltan? (algo|nada|dias?|algun dia) (por |de |que )?${REG}\\b|\\bque (me |nos )?falta para (poder )?(pagar|pagarles?|la raya|cerrar la semana)\\b|\\bque dias? no (se |se ha |se han |hemos |han )?${REG}\\b`);
+export const preguntaQueFalta = (frase) => QUE_FALTA.test(normalP(frase));
+export function loQueFaltaRegistrar(frase, { data, hoy, ahora }) {
+  const p = periodoDicho(/\bpasad[ao]\b/.test(normalP(frase)) ? "la semana pasada" : "esta semana", hoy), s = semanaDePago(data, { desde: p.desde, hasta: sumarDias(p.desde, 6), hoy, ahora: ahora || new Date().toISOString() });
+  if (s.raya.personas > 0) return { texto: `${Alza(p.dice)} ya se pagó con la raya de Excel.` };
+  const x = loQueNoVa(s, personalDeLaSemana(data).filter(q => q && q.activo !== false && !q._porBaja).map(q => s.de(q)), { hoy }), l = [...x.deTodos, ...x.dePersonas];
+  return { sinDatos: false, texto: l.length ? [`${Alza(p.dice)} falta:`, ...l.map(t => `· ${t}`)].join("\n") : `${Alza(p.dice)} no falta nada por registrar.` };
+}
 
 export function loDeLaRaya(frase, { data, hoy, ahora }) {
   const que = preguntaDeLaRaya(frase); if (!que) return null;
@@ -32,7 +43,7 @@ export function loDeLaRaya(frase, { data, hoy, ahora }) {
   // Lo que falta registrar no se le debe a nadie todavía: se dice aparte, con los sueldos.
   const dias = f.porRegistrar.filter(d => !seSabe(d)), deQuien = f.personas.filter(x => x.porRegistrar.some(seSabe)).map(x => x.nombre), mas = sumarDinero(f.personas.map(x => x.estimado));
   const faltaRegistrar = mas > 0.004 ? `${[dias.length ? `Falta registrar el ${diasConNombre(dias)}` : "", deQuien.length ? `${dias.length ? "y" : "De"} ${dias.length ? "de " : ""}${juntar(deQuien)} no hay nada registrado algunos días` : ""].filter(Boolean).join(", ")}: con los sueldos son ${fmt(mas)}${total > 0 || pagados.length ? " más" : ""}.` : "";
-  const lista = [...deben.slice(0, 12).map(x => `· ${x.nombre}: ${fmt(x.falta)}`), deben.length > 12 ? `· Y ${deben.length - 12} más` : ""];
+  const lista = deben.map(x => `· ${x.nombre}: ${fmt(x.falta)}`);   // todos: se pregunta a quién
   if (!deben.length) return { sinDatos: !pagados.length, texto: [pagados.length ? `A nadie: de lo registrado ${p.dice} ya se entregó todo, ${fmt(sumarDinero(pagados.map(x => x.c.saldo.entregado)))} a ${cuantos(pagados.length, "persona", "personas")}.` : `${Alza(p.dice)} no hay nada registrado que pagar.`, faltaRegistrar].filter(Boolean).join("\n") };
   const encabezado = pagados.length ? `${Alza(p.dice)} ${deben.length === 1 ? "falta 1" : `faltan ${deben.length}`} de ${cuantos(todos, "persona", "personas")}, ${fmt(total)}:` : `${Alza(p.dice)} todavía no está registrado el pago de nadie. De lo registrado ${deben.length === 1 ? "le tocan" : "les tocan"} ${fmt(total)} a ${cuantos(deben.length, "persona", "personas")}:`;
   return { texto: [encabezado, ...lista, faltaRegistrar].filter(Boolean).join("\n") };

@@ -441,7 +441,7 @@ test("lo_que_se_le_pago_a_la_gente_sale_del_flujo_y_no_se_confunde_con_lo_que_fa
   const pago = (id, fecha, monto, tipo = "pago_personal") => nuevoEvento({ id, tipo, cuando: `${fecha}T18:00:00Z`, fecha, quien: { id: "u1", nombre: "Persona de prueba" }, azar: 0.5, datos: { a: { tipo: "trabajador", id: "t1", nombre: "Persona Uno" }, trabajadorId: "t1", desde: fecha, hasta: fecha, monto, medio: "efectivo" } });
   const eventos = [pago("a", "2026-12-04", 3500), pago("b", "2026-12-05", 1500), pago("c", "2026-12-08", 700)], con = { pantallasDelRol: [...ADMIN, "nomina"] }, r = (f) => pregunta(f, { eventos }, con).texto;
   assert.match(r("¿Cuánto le pagamos a la gente la semana pasada?"), /^La semana pasada \(del lunes 30 al domingo 6\) se le pagaron \$5,000 a la gente:\n· Nómina \(Pagos al personal\): \$5,000/); assert.match(r("¿Cuánto fue la raya de esta semana?"), /\$700/);
-  assert.match(r("¿Cuánto pagamos de sueldos en noviembre?"), /^No hay ningún pago a la gente registrado en noviembre de 2026\./); assert.match(r("¿Cuánto falta por pagarle a la gente?"), /Por pagar/); assert.match(r("¿Cuánto le pagamos a Fulanito esta semana?"), /^No hay ningún pago a nombre de «Fulanito»\.[^]*Mano de obra/);
+  assert.match(r("¿Cuánto pagamos de sueldos en noviembre?"), /^No hay ningún pago a la gente registrado en noviembre de 2026\./); assert.equal(r("¿Cuánto falta por pagarle a la gente?"), "A la gente no se le debe nada, de lo registrado.", "lo de los proveedores no es de la gente"); assert.match(r("¿Cuánto le pagamos a Fulanito esta semana?"), /^No hay ningún pago a nombre de «Fulanito»\.[^]*Mano de obra/);
   assert.equal(pregunta("¿Cuánto le pagamos a la gente?", { eventos }).clase, "sin_permiso"); assert.equal(entenderPregunta("Le pagamos a Juan 500"), null);
 });
 test("lo_que_se_le_pago_a_una_persona_o_a_las_cuadrillas_tambien_se_contesta", () => {
@@ -780,4 +780,23 @@ test("en_domingo_no_se_pregunta_por_quien_no_vino", () => {
   const data = { trabajadores: [{ id: "t1", nombre: "Beltrano", activo: true, sueldo_dia: 400 }, { id: "t2", nombre: "Zutano", activo: true, sueldo_dia: 400 }] }, con = { hoy: "2026-12-28", pantallasDelRol: [...ADMIN, "nomina"], ahora: "2026-12-28T18:00:00Z" }, r = (f) => pregunta(f, data, con).texto;
   for (const f of ["¿Quién trabajó el domingo?", "¿Quién vino ayer?"]) assert.match(r(f), /Con registro ese día: nadie\.\nEs domingo: a nadie le tocaba trabajar\.$/, f); assert.match(r("¿Quién faltó el domingo?"), /Es domingo: a nadie le tocaba trabajar\.$/); assert.doesNotMatch(r("¿Quién faltó el domingo?"), /no se sabe|Beltrano/);
   assert.match(r("¿Qué se hizo ayer?"), /^Ayer, domingo 27, no hay nada registrado\. Es domingo: a nadie le tocaba trabajar\.$/); assert.equal(r("¿Vino Beltrano ayer?"), "Ayer, domingo 27, a Beltrano no le tocaba trabajar, y no hay nada registrado ese día."); assert.match(r("¿Quién vino hoy?"), /no se sabe si vinieron/);
+});
+
+// 25 dic: «¿Cuánto SE LE debe a los proveedores?» contestaba lo que la gente le debe al rancho.
+test("se_le_debe_a_alguien_es_lo_que_debe_el_rancho_y_a_la_gente_se_le_debe_su_semana", () => {
+  const data = { creditos: [{ id: "c1", proveedor: "Semillas Uno", concepto: "x", monto: 5000, fecha: "2026-12-01", vencimiento: "2026-12-20", abonos: [] }], trabajadores: [{ id: "t1", nombre: "Persona Uno" }], prestamos: [{ id: "q1", trabajadorId: "t1", monto: 700, estado: "activo" }] };
+  const raya = [{ de: "raya", concepto: "Raya de la semana (lo que falta entregar)", monto: "7200" }], con = { pantallasDelRol: [...ADMIN, "nomina"], porPagarDeLaSemana: () => raya };
+  for (const f of ["¿Cuánto se le debe a los proveedores?", "¿Qué se le debe a los proveedores?", "¿Cuánto le debemos a los proveedores?"]) { const t = pregunta(f, data, con).texto; assert.match(t, /^Por pagar: \$5,000 en 1 deuda\./, f); assert.doesNotMatch(t, /Prestado|Por cobrar|a la gente/, f); }
+  for (const f of ["¿Se le debe algo a alguien?", "¿A quién se le debe?", "¿A quién le debemos?"]) { const t = pregunta(f, data, con).texto; assert.match(t, /^Por pagar: \$5,000[^]*De esta semana, a la gente:\n· Raya de la semana \(lo que falta entregar\): \$7,200$/, f); }
+  for (const f of ["¿Cuánto se le debe a la gente?", "¿Cuánto le debemos al personal?", "¿Qué les debemos a los trabajadores?"]) assert.equal(pregunta(f, data, con).texto, "De esta semana, a la gente:\n· Raya de la semana (lo que falta entregar): $7,200", f);
+  assert.equal(pregunta("¿Cuánto se le debe a la gente?", data, { ...con, porPagarDeLaSemana: () => [] }).texto, "A la gente no se le debe nada, de lo registrado.");
+  assert.match(pregunta("¿Cuánto se le debe a la gente?", data).texto, /con tu perfil/, "quien no ve los pagos al personal");
+  assert.match(pregunta("¿Quién le debe al rancho?", data, con).texto, /Prestado al personal: \$700/, "y lo de ellos sigue siendo lo de ellos");
+});
+
+test("cuanta_gente_trabaja_aqui_dice_cuantos_y_quienes", () => {
+  const data = { trabajadores: [{ id: "a", nombre: "Persona Uno" }, { id: "b", nombre: "Persona Dos", activo: true }, { id: "c", nombre: "Ya No Viene", activo: false }, { id: "d", nombre: "De Baja", _porBaja: true }], encargados: [{ id: "e", nombre: "Encargado Uno" }, { id: "f", nombre: "Encargado Antes", activo: false }] };
+  for (const f of ["¿Cuántos trabajadores hay?", "¿Cuánta gente tenemos?", "¿Cuántas personas trabajan aquí?", "¿Quiénes trabajan en el rancho?", "¿Cuántos trabajadores tenemos en el rancho?", "¿Cuántos somos?"]) { const r = pregunta(f, data, { pantallasDelRol: ["equipo"] }); assert.equal(r?.consulta, "gente", f); assert.equal(r.texto, "Trabajan aquí 2 personas y 1 encargado:\nPersona Dos y Persona Uno.\nEncargado: Encargado Uno.", f); }
+  assert.equal(pregunta("¿Cuántos trabajadores hay?", {}, { pantallasDelRol: ["equipo"] }).texto, "Todavía no hay nadie dado de alta en Personal.");
+  for (const f of ["¿Cuánta gente vino hoy?", "¿Cuántos trabajadores vinieron ayer?", "¿Cuánta gente trabajó en Rancho 4?", "¿Quiénes trabajaron el lunes?"]) assert.notEqual(entenderPregunta(f)?.consulta, "gente", f);
 });

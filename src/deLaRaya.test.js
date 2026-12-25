@@ -28,6 +28,11 @@ test("a_quien_le_falta_pagarle_dice_los_nombres", () => {
   // De la semana pasada, lo que se quedó sin pagar de ella.
   const pasada = GENTE.flatMap(p => trabajo(p.id, ["2026-11-09", "2026-11-10"])); assert.match(di("¿A quién le faltó pagarle la semana pasada?", { actividades: pasada, eventos: [pago("t1", 1000, "efectivo", ANTES), pago("t2", 800, "efectivo", ANTES)] }), /^La semana pasada \(del lunes 9 al domingo 15\) falta 1 de 3 personas, \$600:\n· Persona Tres: \$600/);
 });
+// 25 dic, al ensayar la raya de 17 personas: «· Y 5 más» deja sin contestar a quién.
+test("a_quien_le_falta_pagarle_dice_a_todos_aunque_sean_muchos", () => {
+  const muchos = Array.from({ length: 17 }, (_, i) => ({ id: `m${i}`, nombre: `Persona Número ${i + 1}`, sueldo_dia: 100 + i, activo: true, modalidadPago: "dia", sinPrestaciones: true })), actividades = muchos.map(p => ({ id: `a-${p.id}`, fecha: DIAS[0], parcelaId: "p1", tipo: "Riego", registradoPor: { tipo: "trabajador", id: p.id }, costoMO: p.sueldo_dia, costoTotal: p.sueldo_dia }));
+  const t = di("¿A quién le falta pagarle?", { trabajadores: muchos, actividades }); for (const p of muchos) assert.ok(t.includes(`· ${p.nombre}: `), p.nombre); assert.doesNotMatch(t, /· Y \d+ más/);
+});
 test("cuanto_efectivo_se_ocupa_descuenta_lo_que_se_transfirio_la_semana_pasada_como_en_pagar_a_todos", () => {
   const antes = [pago("t1", 2000, "transferencia", ANTES), pago("t1", 1000, "efectivo", ANTES), pago("t2", 2400, "efectivo", ANTES), pago("t3", 5000, "transferencia", ANTES)];
   const cual = `${S} faltan $7,200 por entregar:\n· Por transferencia, lo mismo que la semana pasada: $3,800 a 2 personas\n· En efectivo: $3,400`;
@@ -47,4 +52,14 @@ test("las_preguntas_del_sabado_se_entienden_y_no_se_llevan_otras", () => {
   for (const f of ["¿Quién falta?", "¿Quién faltó hoy?", "¿A quién le falta el aguinaldo?", "¿Quién nos falta por pagar?", "¿Cuánto falta por pagar?", "¿Cuánto transferimos la semana pasada?", "¿Cuánto efectivo salió esta semana?", "¿Cuánto hay que pagar de luz?"]) assert.equal(preguntaDeLaRaya(entenderPregunta(f).frase), null, f);
   assert.equal(entenderPregunta("¿A quién le falta el aguinaldo?").consulta, "aguinaldo"); assert.notEqual(entenderPregunta("¿Cuánto vamos a pagar de renta?").consulta, "pagado"); assert.equal(entenderPregunta("¿Cuánto transferimos la semana pasada?").consulta, "flujo");
   assert.equal(contestar(entenderPregunta("¿A quién le falta pagarle?"), { ...con, pantallasDelRol: ["operacion"] }).clase, "sin_permiso", "sólo a quien ve los pagos");
+});
+
+// 25 dic: es lo primero que se ocupa saber antes de pagar, y no lo sabía contestar. Dice lo mismo que Pagos al personal (`loQueNoVa`).
+test("que_falta_por_registrar_dice_los_dias_y_de_quien_como_en_pagos_al_personal", () => {
+  const r = (f, d = {}, pantallas = ["nomina"]) => { const e = entenderPregunta(f); return e && contestar(e, { data: armar(d), hoy: HOY, ahora: `${HOY}T23:00:00Z`, pantallasDelRol: pantallas, rol: "admin" }); };
+  const actividades = [...trabajo("t1", DIAS.slice(0, 5)), ...trabajo("t2", DIAS.slice(0, 3))], dice = `${S} falta:\n· Hoy (sábado 21) todavía no está registrado: no va en la cuenta de nadie.\n· A Persona Dos no le cuentan el jueves 19 y viernes 20: nadie ha dicho qué pasó esos días.\n· Persona Tres no tiene nada registrado esta semana: no se le paga nada.`;
+  for (const f of ["¿Qué falta por registrar?", "¿Qué días faltan por registrar?", "¿Qué me falta para pagar la raya?", "¿Falta algo por capturar?", "¿Qué día no se registró?", "qué falta por registrar"]) { const x = r(f, { actividades }); assert.equal(x?.consulta, "registrar", f); assert.equal(x.texto, dice, f); }
+  assert.equal(r("¿Qué falta por registrar?", { actividades }, ["eldia"]).texto, dice, "también a quien lleva el día"); assert.equal(r("¿Qué falta por registrar?", { actividades }, ["parcelas"]).clase, "sin_permiso");
+  assert.equal(r("¿Qué falta por registrar?").texto, `${S} no falta nada por registrar.`);
+  for (const f of ["¿Qué falta por hacer?", "¿Cuánto falta por pagar?", "¿Falta riego en Rancho 4?"]) assert.notEqual(entenderPregunta(f)?.consulta, "registrar", f);
 });

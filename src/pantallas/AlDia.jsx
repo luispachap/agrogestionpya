@@ -1,8 +1,8 @@
 // La pantalla «AlDia» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { useMemo, useState } from "react";
-import { alcanzaPara, rutinasDelRancho, contraElAnoPasado, mismosDias } from "../vigilancia.js";
-import { normalizarNombre, today, costoDe, ingresosDe, empiezanLosRegistros } from "../piezas.jsx";
+import { alcanzaPara, saldosDeBolsas, rutinasDelRancho, contraElAnoPasado, mismosDias } from "../vigilancia.js";
+import { today, costoDe, ingresosDe, empiezanLosRegistros } from "../piezas.jsx";
 import { loDeEstaSemana } from "../partes/aguinaldo.jsx";
 
 /* ════════════ QUE EL DUEÑO SE ENTERE A TIEMPO ════════════ */
@@ -18,31 +18,8 @@ function AlDia({ data, onClose }) {
   // quitar o cambiar.
   const [compromisos, setCompromisos] = useState(() => loDeEstaSemana(data));
 
-  // Las bolsas con su saldo: de los estados de cuenta confiables sale el
-  // saldo del banco, con SU FECHA DE CORTE — de ahí, y sólo de ahí.
-  const bolsasConSaldo = (data.bolsas || []).map(b => {
-    const estados = (data.estados_cuenta || [])
-      // Primero el que se subió diciendo de qué bolsa era; los de antes (sin bolsa dicha), por el nombre del banco en el de la bolsa.
-      .filter(e => e.confiable && (e.bolsaId ? e.bolsaId === b.id : (normalizarNombre(e.banco || "") && normalizarNombre(b.nombre).includes(normalizarNombre(e.banco)))))
-      .sort((a, c) => String(c.periodo).localeCompare(String(a.periodo)));
-    const ult = estados[0];
-    const movs = ult?.movimientos || [];
-    const alCorte = movs.length ? movs[movs.length - 1].fecha : null;
-    // Sin estado de cuenta todavía, vale el saldo inicial capturado en el
-    // arranque (con su fecha de corte). En cuanto haya un estado más
-    // reciente que ese corte, manda el estado.
-    const ini = b.saldoInicial;
-    if (ini && (!ult || !alCorte || ini.fechaCorte > alCorte)) return { nombre: b.nombre, saldo: ini.monto, saldoAl: ini.fechaCorte };
-    return {
-      nombre: b.nombre,
-      saldo: ult ? ult.saldoFinal : null,
-      // La fecha del último movimiento del estado: de ahí sale el "saldo al día X".
-      saldoAl: alCorte,
-    };
-  });
-
   const respuesta = alcanzaPara({
-    bolsas: bolsasConSaldo,
+    bolsas: saldosDeBolsas(data),   // cada una con su fecha de corte
     compromisos: compromisos.filter(c => parseFloat(c.monto) > 0).map(c => ({ ...c, monto: parseFloat(c.monto) })),
   });
   const rutinas = rutinasDelRancho({ data });

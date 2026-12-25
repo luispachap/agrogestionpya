@@ -61,6 +61,17 @@ export function loQueHayQuePagar({ raya = null, demas = [], aguinaldo = null, cr
   return l;
 }
 
+// EL SALDO DE CADA BOLSA, con SU FECHA DE CORTE: de su último estado de cuenta confiable y sólo de ahí; sin estado, el saldo inicial que se capturó en el
+// arranque (en cuanto haya un estado más reciente que ese corte, manda el estado). De la que no se sabe, `null`. La misma en ¿Alcanza? y en el asistente.
+const llano = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+export const saldosDeBolsas = (data) => (data?.bolsas || []).map(b => {
+  // Primero el estado que se subió diciendo de qué bolsa era; los de antes (sin bolsa dicha), por el nombre del banco en el de la bolsa.
+  const ult = (data.estados_cuenta || []).filter(e => e.confiable && (e.bolsaId ? e.bolsaId === b.id : (llano(e.banco) && llano(b.nombre).includes(llano(e.banco))))).sort((a, c) => String(c.periodo).localeCompare(String(a.periodo)))[0];
+  const alCorte = ult?.movimientos?.length ? ult.movimientos[ult.movimientos.length - 1].fecha : null, ini = b.saldoInicial;
+  if (ini && (!ult || !alCorte || ini.fechaCorte > alCorte)) return { nombre: b.nombre, saldo: ini.monto, saldoAl: ini.fechaCorte };
+  return { nombre: b.nombre, saldo: ult ? ult.saldoFinal : null, saldoAl: alCorte };
+});
+
 export const RESPUESTAS = ["alcanza", "falta", "no sé tu saldo"];
 
 // Contesta con una palabra, y con la letra chica pegada: de dónde salió cada

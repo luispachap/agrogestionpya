@@ -3843,6 +3843,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "La lista se arma cada vez de lo que hay y conserva sólo lo que la persona escribió. Con un abono escrito y sin poner, no registra los pagos y dice de quién es."
+  },
+  {
+   "n": 334,
+   "modulo": "Mensajes",
+   "que": "Al preguntar «¿cuánto se le debe a los proveedores?» el asistente contestaba lo que la gente le debe al rancho; «¿cuánto se le debe a la gente?», lo mismo; y no sabía «¿alcanza para la raya?», que es el nombre de una pantalla, ni qué falta por registrar antes de pagar",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "«Se le debe a…» es lo que debe el rancho, y se contesta de quien se pregunta. Si alcanza, cuánto dinero hay, qué falta por registrar y cuánta gente trabaja aquí salen de las mismas cuentas de sus pantallas. «¿A quién le falta pagarle?» los dice a todos."
   }
  ],
  "no_se_pudo": [
