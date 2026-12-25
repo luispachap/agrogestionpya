@@ -55,7 +55,7 @@ with sync_playwright() as p:
     caso("la utilidad del inicio es la misma que la de Finanzas", "$7,950" in heroe and "$7,950" in res_t, plano(heroe) + " /// " + plano(res_t)[:400])
     caso("el estado de resultados desglosa de dónde sale cada costo", "Nómina y mano de obra en parcelas y bodega" in res_t and "$850" in res_t and "Compras del personal que no son mercancía" in res_t and "Gastos generales capturados" in res_t and "Costos de producción" in res_t and "Gastos generales" in res_t)
     cul = pg.get_by_label("Resultado por ciclo").inner_text()
-    caso("el trabajo general de bodega no se le reparte a ningún cultivo: se dice aparte", "trabajo general del rancho $150" in cul and "No se reparte entre los ciclos" in cul, plano(cul)[:300])
+    caso("el trabajo general de bodega no se le reparte a ningún cultivo: se dice aparte", "trabajo general de la bodega $150" in cul and "No se reparte entre los ciclos" in cul, plano(cul)[:300])
     costo_ajo = pg.evaluate("() => { const d = window.__agroDatos; return (d.actividadesContables || d.actividades).filter(a => a.parcelaId === 'p1' || (a.esBodega && a.cultivoBodega === 'Ajo')).reduce((s, a) => s + a.costoTotal, 0); }")
     caso("al cultivo sólo le cuenta lo suyo ($700): parcela y su bodega", costo_ajo == 700 and "$700" in cul and "$850" not in cul, plano(cul)[:300])
 
@@ -71,7 +71,7 @@ with sync_playwright() as p:
     pg.get_by_label("Mes que se cierra").fill("2026-11"); pg.wait_for_timeout(400)
     cm = pg.locator(".card", has_text="Cierre de mes").first.inner_text()
     caso("el trabajo de bodega de un cultivo entra como costo directo, sin subirle a ninguna parcela", "en bodega Ajo $300" in cm and "en parcelas $0" in cm, plano(cm)[:500])
-    caso("el trabajo general de bodega y la compra del personal salen como gastos generales", "trabajos generales de bodega $150" in cm and "compras hechas por el personal $300" in cm and "servicios $900" in cm, plano(cm)[300:800])
+    caso("el trabajo general de bodega y la compra del personal salen como gastos generales", "trabajo general de la bodega $150" in cm and "compras hechas por el personal $300" in cm and "servicios $900" in cm, plano(cm)[300:800])
     caso("el total del rancho de noviembre ya no sale corto: $1,650", "$1,650" in cm.split("Total de costos y gastos del rancho")[1][:80], plano(cm.split("Total de costos y gastos del rancho")[1])[:120])
     pg.get_by_label("Mes que se cierra").fill("2026-10"); pg.wait_for_timeout(400)
     cm = pg.locator(".card", has_text="Cierre de mes").first.inner_text()

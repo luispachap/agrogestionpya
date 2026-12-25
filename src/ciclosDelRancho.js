@@ -28,7 +28,7 @@ import { naceDeLaRaya } from "./siembras.js";
 import { cicloDelAjo, momentoDe, MOMENTOS } from "./cicloAgricola.js";
 import { cultivoConCatalogo, nombreDeCultivo } from "./costoRaya.js";
 import { cultivoParecido } from "./textoDeRaya.js";
-import { queGeneralEs } from "./cuadrillas.js";
+import { queGeneralEs, NOMBRE_DE_LO_GENERAL } from "./cuadrillas.js";
 import { quienLoHizo, esCuadrilla, TOPE_DE_UN_DIA } from "./porPersona.js";
 
 export const SEPARACION_DIAS = 60, PREPARACION_DIAS = 150;
@@ -80,9 +80,9 @@ function insumosDe(lista) {
 // POR QUÉ un renglón no tiene ciclo, dicho como se entiende (Luis, 18 dic: «revisa lo que pones como que no tiene
 // categoría»). Cada costo sin cultivo cae en UNO de estos apartados; ninguno se reparte entre los ciclos.
 export const APARTADOS = {
-  mantenimiento: "Mantenimiento y reparaciones", ganado: "Ganado y pastura", general: "Trabajo general del rancho",
+  ...NOMBRE_DE_LO_GENERAL,
   ausencia: "Ausencias pagadas (vacaciones, incapacidad, festivos)", personal: "Pagos al personal sin día escrito (aguinaldo…)",
-  bodega: "Trabajo general de la bodega", parcela: "En una parcela sin cultivo dicho esas fechas", sinLugar: "Sin lugar ni cultivo escrito",
+  parcela: "En una parcela sin cultivo dicho esas fechas", sinLugar: "Sin lugar ni cultivo escrito",
   compras: "Insumos comprados para producción que no dicen para qué cultivo", ventas: "Ventas e ingresos sin cultivo dicho",
 };
 export function apartadoDe(r) {

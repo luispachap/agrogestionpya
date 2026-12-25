@@ -8,6 +8,7 @@ import { loHecho, quienLoHizo } from "./porPersona.js";
 import { lugarDeActividad } from "./acomodoRaya.js";
 import { catalogoDeClaves } from "./claves.js";
 import { sumarDinero } from "./calculos.js";
+import { BODEGA_GENERAL, NOMBRE_DE_LO_GENERAL, nombreDeBodega, queGeneralEs } from "./cuadrillas.js";
 
 export function loTrabajado(data = {}, { desde, hasta, hoy = hasta, suyo = null } = {}) {
   const actividades = data.actividadesContables || data.actividades || [], eventos = data.eventos || [], parcela = (id) => (data.parcelas || []).find(x => x.id === id)?.nombre, fichas = new Map([...(data.trabajadores || []), ...(data.encargados || [])].map(t => [t.id, t.nombre]));
@@ -26,4 +27,15 @@ export function loTrabajado(data = {}, { desde, hasta, hoy = hasta, suyo = null 
   const nadieDijo = sin.filter(a => !a._deRaya.dicho);
   const lista = [...por.values()].map(({ fechas, ...g }) => ({ ...g, dias: new Set(fechas).size })).sort((a, b) => b.total - a.total || b.dias - a.dias).map(({ total, ...g }) => g);
   return { lista, dias: porDia.size, gente: Math.max(0, ...[...porDia.values()].map(d => Math.max(d.sueltos, [...d.nombres.values()].reduce((s, n) => s + n, 0)))), sinHoras: [...new Set(sinHoras)].sort(), sinDias: { cuantos: nadieDijo.length, monto: sumarDinero(nadieDijo.map(a => a.costoTotal || 0)) } };
+}
+
+// DÓNDE FUE LA MANO DE OBRA de unas actividades (la pantalla «Mano de obra»). Lo general del rancho —supervisar, el chofer, el taller, el ganado— no es la
+// bodega, y lo que se pagó sin trabajarse va en su renglón. Las partes suman exacto el total; `resto` es lo que no dice en dónde.
+const suGeneral = (a) => { const que = queGeneralEs(a); return que && que !== "bodega" ? que : ""; };
+export const llaveDeLugar = (a) => a.parcelaId || (a.esBodega ? (suGeneral(a) ? `g:${suGeneral(a)}` : `b:${a.cultivoBodega || BODEGA_GENERAL}`) : null);
+export const nombreDeLugar = (k) => { const [cual, x] = [String(k || "").slice(0, 2), String(k || "").slice(2)]; return cual === "b:" ? nombreDeBodega(x) : cual === "g:" ? NOMBRE_DE_LO_GENERAL[x] || "General" : null; };
+export function dondeSeTrabajo(actividades = []) {
+  const S = (l) => sumarDinero(l.map(a => Number(a.costoMO) || 0)), de = (f) => S(actividades.filter(f)), total = S(actividades), parcelas = de(a => a.parcelaId), bodega = de(a => !a.parcelaId && a.esBodega && !suGeneral(a)), ausencias = de(a => !a.parcelaId && !a.esBodega && a._deRaya?.ausencia);
+  const general = Object.keys(NOMBRE_DE_LO_GENERAL).map(que => ({ que, nombre: NOMBRE_DE_LO_GENERAL[que], monto: de(a => !a.parcelaId && suGeneral(a) === que) })).filter(x => x.monto);
+  return { total, parcelas, bodega, general, ausencias, resto: sumarDinero(total, -parcelas, -bodega, -ausencias, ...general.map(x => -x.monto)) };
 }

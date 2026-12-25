@@ -12,7 +12,7 @@ import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcela
 import { ciclosDeLaRaya, lugarDe, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer } from "./costoRaya.js";
 import { siembraDeRaya, mismoCiclo, juntarTramos, cabeEnOtro } from "./siembras.js";
 import { salidasDe } from "./salidas.js";
-import { BODEGA_GENERAL, nombreDeBodega } from "./cuadrillas.js";
+import { BODEGA_GENERAL, nombreDeBodega, queGeneralEs } from "./cuadrillas.js";
 
 const plano = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const partes = (t) => { const x = plano(t); return { letras: x.replace(/\d+/g, ""), num: (x.match(/\d+/) || [""])[0] }; };
@@ -188,7 +188,9 @@ export function dichoDelAcomodo(a) {
 // LAS ÚLTIMAS ACTIVIDADES DEL INICIO también enseñan lo que salió de la raya (Luis, 10 dic: «lo que ya está hecho de las
 // rayas debería aparecer como últimas actividades… en parte es de este ciclo de ajos»). Un renglón por día, lugar y
 // actividad (la raya trae uno por persona y día), con cuántas personas y lo que costó; la clave se dice con su nombre.
-export const lugarDeActividad = (a, nombreParcela = () => "") => (a.parcelaId && nombreParcela(a.parcelaId)) || (a.esBodega ? ((a._deRaya || a.deRaya) && a.cultivoBodega === BODEGA_GENERAL ? "General" : nombreDeBodega(a.cultivoBodega)) : "Sin parcela");
+// Lo general de la raya no es la bodega, salvo que ella misma diga que fue ahí. (`deBodega`: ya venía junto, con su respuesta.)
+const generalDeBodega = (a) => a.deBodega ?? (a._deRaya ? queGeneralEs(a) === "bodega" : !a.deRaya), enCual = (a) => `bodega:${a.cultivoBodega || ""}${a.cultivoBodega === BODEGA_GENERAL && !generalDeBodega(a) ? ":rancho" : ""}`;
+export const lugarDeActividad = (a, nombreParcela = () => "") => (a.parcelaId && nombreParcela(a.parcelaId)) || (a.esBodega ? (a.cultivoBodega === BODEGA_GENERAL && !generalDeBodega(a) ? "General" : nombreDeBodega(a.cultivoBodega)) : "Sin parcela");
 const nombreDeTipo = (tipo, deRaya, catalogo) => { const sig = deRaya ? catalogo.get(tipo)?.significado : null; return (sig ? sig.charAt(0).toUpperCase() + sig.slice(1).toLowerCase() : tipo) || "Trabajo"; };
 // «17 personas» de una cuadrilla por día; de un destajo, cuántas piezas y a cuánto.
 const deCuantos = (cuenta) => (cuenta?.piezas ? cuenta.piezas.map(p => `${p.n} a ${fmt(p.precio)}`).join(" y ") : cuenta?.personas > 1 ? `${cuenta.personas} personas` : "");
@@ -197,8 +199,8 @@ export function trabajoPorDia(actividades = [], { catalogo = new Map(), quien = 
   const g = new Map();
   for (const a of actividades) {
     if (!a?.fecha || a.cancelado || !(Number(a.costoTotal) > 0)) continue;
-    const k = `${a.fecha}|${a.parcelaId || (a.esBodega ? `bodega:${a.cultivoBodega || ""}` : "sin")}|${a.tipo || ""}`;
-    let x = g.get(k); if (!x) { x = { id: k, fecha: a.fecha, tipo: nombreDeTipo(a.tipo, !!a._deRaya, catalogo), parcelaId: a.parcelaId || null, esBodega: !!a.esBodega, cultivoBodega: a.cultivoBodega || "", deRaya: !!a._deRaya, costoTotal: 0, personas: [] }; g.set(k, x); }
+    const k = `${a.fecha}|${a.parcelaId || (a.esBodega ? enCual(a) : "sin")}|${a.tipo || ""}`;
+    let x = g.get(k); if (!x) { x = { id: k, fecha: a.fecha, tipo: nombreDeTipo(a.tipo, !!a._deRaya, catalogo), parcelaId: a.parcelaId || null, esBodega: !!a.esBodega, cultivoBodega: a.cultivoBodega || "", deRaya: !!a._deRaya, ...(a.esBodega ? { deBodega: generalDeBodega(a) } : {}), costoTotal: 0, personas: [] }; g.set(k, x); }
     x.costoTotal = sumarDinero(x.costoTotal, Number(a.costoTotal) || 0);
     const q = quien(a) || a.trabajadorNombre || "", ya = q && x.personas.find(p => p.quien === q);
     if (ya) ya.monto = sumarDinero(ya.monto, a.costoTotal); else x.personas.push({ id: a.id, quien: q, monto: Number(a.costoTotal) || 0, nota: deCuantos(a._deRaya?.cuenta) });
@@ -210,7 +212,7 @@ export function ultimasActividades(actividades = [], { catalogo = new Map(), cua
   const g = new Map();
   for (const a of actividades) {
     if (!a?.fecha || a.cancelado || a.estado === "rechazado") continue;
-    const donde = a.parcelaId || (a.esBodega ? `bodega:${a.cultivoBodega || ""}` : "sin");
+    const donde = a.parcelaId || (a.esBodega ? enCual(a) : "sin");
     const k = `${a.fecha}|${donde}|${a.tipo || ""}`, x = g.get(k) || { ...a, id: k, costoTotal: 0, gente: new Map(), quienes: new Set(), deRaya: !!a._deRaya };
     x.costoTotal = sumarDinero(x.costoTotal, Number(a.costoTotal) || 0);
     // Cuántos fueron: cada persona una vez, y un grupo por los que eran. (25 dic: de lo hecho en la app no se contaba, y la parcela decía el nombre del primero con el dinero de todos.)

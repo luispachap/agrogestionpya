@@ -1,7 +1,8 @@
 // La pantalla «ManoDeObra» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { useState, useMemo } from "react";
-import { aclararTiempo, CAUSAS_SIN_ASIGNAR, manoDeObra, agrupar, capturasDobles, ajusteVigente, horasDe, acumular, nombreDeBodega } from "../cuadrillas.js";
+import { aclararTiempo, CAUSAS_SIN_ASIGNAR, manoDeObra, agrupar, capturasDobles, ajusteVigente, horasDe, acumular } from "../cuadrillas.js";
+import { dondeSeTrabajo, llaveDeLugar, nombreDeLugar } from "../loTrabajado.js";
 import { costoDeCuadrillas, pagosDe, CRITERIOS_FLETE } from "../eventuales.js";
 import { estadoDelAlmacen, costoDeConsumos } from "../movimientos.js";
 import { costoDeVehiculos, indirectoPorParcela } from "../vehiculos.js";
@@ -41,9 +42,9 @@ function ManoDeObra({ data, add, session, onClose }) {
   const partesTec = useMemo(() => {
     const ligadas = personasDeRayaLigadas(data.eventos || []);
     return tecleadas.map(a => { const nombreDe = a.trabajadorNombre || a.registradoPor?.nombre || nombreEjecutorAct(data, a.registradoPor);
-      return { trabajadorId: (a._deRaya ? ligadas.get(llaveDeNombre(nombreDe))?.trabajadorId : a.trabajadorId || a.registradoPor?.id) || `n|${nombreDe}`, persona: nombreDe, fecha: a.fecha, parcelaId: a.parcelaId || (a.esBodega ? `b:${a.cultivoBodega || "__general__"}` : null), actividad: a.tipo || "Actividad", monto: Number(a.costoMO) || 0, minutos: 0, modalidad: a._deRaya ? "raya" : "tecleada", deActividad: a, evs: [] }; });
+      return { trabajadorId: (a._deRaya ? ligadas.get(llaveDeNombre(nombreDe))?.trabajadorId : a.trabajadorId || a.registradoPor?.id) || `n|${nombreDe}`, persona: nombreDe, fecha: a.fecha, parcelaId: llaveDeLugar(a), actividad: a.tipo || "Actividad", monto: Number(a.costoMO) || 0, minutos: 0, modalidad: a._deRaya ? "raya" : "tecleada", deActividad: a, evs: [] }; });
   }, [tecleadas, data.eventos, data.trabajadores]);
-  const totalTecleado = sumarDinero(tecleadas.map(a => Number(a.costoMO) || 0)), tecleadoAParcelas = sumarDinero(tecleadas.filter(a => a.parcelaId).map(a => Number(a.costoMO) || 0)), tecleadoABodega = sumarDinero(tecleadas.filter(a => !a.parcelaId && a.esBodega).map(a => Number(a.costoMO) || 0)), aBodega = sumarDinero(r.totalABodega, tecleadoABodega);
+  const tec = useMemo(() => dondeSeTrabajo(tecleadas), [tecleadas]), totalTecleado = tec.total, aBodega = sumarDinero(r.totalABodega, tec.bodega);
   // Las cuadrillas eventuales entran al mismo reporte: lo que cobró cada persona y el flete externo repartido.
   const cq = useMemo(() => costoDeCuadrillas(data.eventos, { desde: rango.desde, hasta: rango.hasta, criterioFlete: ajusteVigente(data.eventos, "criterio_flete").valor }), [data.eventos, rango.desde, rango.hasta]);
   const partesCq = cq.partes.map(p => ({ ...p, trabajadorId: `cq|${p.cuadrillaId}|${p.persona || "~flete"}`, minutos: null, deCuadrilla: true }));
@@ -62,7 +63,7 @@ function ManoDeObra({ data, add, session, onClose }) {
     if (String(id).startsWith("n|")) return String(id).slice(2) || "Sin nombre";
     return [...(data.trabajadores || []), ...(data.encargados || [])].find(t => t.id === id)?.nombre || partesTec.find(p => p.trabajadorId === id)?.persona || "Sin ficha en este aparato";
   };
-  const parcela = (id) => (!id ? "Fuera de parcelas" : String(id).startsWith("b:") ? nombreDeBodega(String(id).slice(2)) : String(id).startsWith("v:") ? `${(data.maquinaria || []).find(m => m.id === String(id).slice(2))?.nombre || "Vehículo"} (operador)` : (data.parcelas || []).find(p => p.id === id)?.nombre || "Parcela que no está en este aparato");
+  const parcela = (id) => (!id ? "Fuera de parcelas" : nombreDeLugar(id) ? nombreDeLugar(id) : String(id).startsWith("v:") ? `${(data.maquinaria || []).find(m => m.id === String(id).slice(2))?.nombre || "Vehículo"} (operador)` : (data.parcelas || []).find(p => p.id === id)?.nombre || "Parcela que no está en este aparato");
   const grupos = vista === "parcela" ? agrupar(todas, ["parcelaId"]) : agrupar(todas, ["trabajadorId"]);
   const adicionales = acumular(r.horasAdicionales, "trabajadorId");
   const etiquetas = (g) => <>{g.provisional && <span className="jor-etq">sigue adentro</span>}{g.estimado && <span className="jor-etq">sueldo estimado</span>}</>;
@@ -110,8 +111,8 @@ function ManoDeObra({ data, add, session, onClose }) {
           <div className="stat-val" style={{ fontSize: 30 }}>{fmt(sumarDinero(r.total, cq.totalPagos, totalTecleado))}</div>
           {(cq.total > 0 || totalTecleado > 0) && <div className="text-xs text-muted">Con el checador {fmt(r.total)}{cq.total > 0 ? ` · cuadrillas ${fmt(cq.totalPagos)}` : ""}{totalRaya > 0 ? ` · de la raya ${fmt(totalRaya)}` : ""}{totalAMano > 0 ? ` · capturado como actividad ${fmt(totalAMano)}` : ""}{cq.totalFlete > 0 ? ` · más ${fmt(cq.totalFlete)} de flete externo` : ""}</div>}
           <div className="mo-dos">
-            <div><div className="stat-label">Cargado a parcelas</div><b>{fmt(sumarDinero(r.totalAParcelas, cq.total, tecleadoAParcelas))}</b>{(r.minutosAParcelas > 0 || !totalRaya) && <div className="text-xs text-muted">{horasDe(r.minutosAParcelas)} de planta</div>}</div>
-            <div><div className="stat-label">Fuera de parcelas</div><b>{fmt(sumarDinero(r.totalSinAsignar, totalTecleado, -tecleadoAParcelas, -tecleadoABodega))}</b>{(r.minutosSinAsignar > 0 || !totalRaya) && <div className="text-xs text-muted">{horasDe(r.minutosSinAsignar)}</div>}</div>
+            <div><div className="stat-label">Cargado a parcelas</div><b>{fmt(sumarDinero(r.totalAParcelas, cq.total, tec.parcelas))}</b>{(r.minutosAParcelas > 0 || !totalRaya) && <div className="text-xs text-muted">{horasDe(r.minutosAParcelas)} de planta</div>}</div>
+            <div><div className="stat-label">Fuera de parcelas</div><b>{fmt(sumarDinero(r.totalSinAsignar, tec.resto))}</b>{(r.minutosSinAsignar > 0 || !totalRaya) && <div className="text-xs text-muted">{horasDe(r.minutosSinAsignar)}</div>}</div>
           </div>
           {r.totalSinAsignar > 0 && (
             <div style={{ marginTop: 12 }}>
@@ -120,8 +121,10 @@ function ManoDeObra({ data, add, session, onClose }) {
             </div>
           )}
           {aBodega > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>En la bodega (no es de una parcela)</span><b>{fmt(aBodega)}</b></div>}
+          {tec.general.map(g => <div key={g.que} className="mo-act" style={{ marginTop: 10 }}><span>{g.nombre}</span><b>{fmt(g.monto)}</b></div>)}
+          {tec.ausencias > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>Vacaciones, incapacidades y festivos que pagó la raya</span><b>{fmt(tec.ausencias)}</b></div>}
           {r.totalAVehiculos > 0 && <div className="mo-act" style={{ marginTop: 10 }}><span>Operando vehículos</span><span className="text-muted">{horasDe(r.porVehiculo.reduce((n, v) => n + v.minutos, 0))}</span><b>{fmt(r.totalAVehiculos)}</b></div>}
-          <div className="text-xs text-muted" style={{ marginTop: 8 }}>Las partes suman exacto. Es sólo lo trabajado: las vacaciones, los festivos y los permisos que se pagan están en Pagos al personal. Tiempo sin asignar no quiere decir tiempo perdido: quiere decir que falta aclararlo. No se reparte entre las parcelas para que cuadre.</div>
+          <div className="text-xs text-muted" style={{ marginTop: 8 }}>Las partes suman exacto. {tec.ausencias > 0 ? "De lo registrado en la app es sólo lo trabajado; la raya trae además lo que pagó sin trabajarse, en su renglón." : "Es sólo lo trabajado: las vacaciones, los festivos y los permisos que se pagan están en Pagos al personal."} Tiempo sin asignar no quiere decir tiempo perdido: quiere decir que falta aclararlo. No se reparte entre las parcelas para que cuadre.</div>
         </div>
 
         {aMano.length > 0 && (

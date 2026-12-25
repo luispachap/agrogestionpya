@@ -160,6 +160,10 @@ with sync_playwright() as p:
     if pg.locator("button", has_text="Cierre de mes").count(): pg.locator("button", has_text="Cierre de mes").first.click(); pg.wait_for_timeout(400)
     pg.get_by_label("Mes que se cierra").fill("2026-01"); pg.wait_for_timeout(500); t = pg.locator("body").inner_text()
     caso("el cierre de enero enseña cuánto de su mano de obra sale de la raya y que es sólo el efectivo", "salen de la RAYA importada" in t and "$6,400" in t and "Rancho 4" in t, plano(t)[:1600])
+    # 25 dic: lo general del rancho («A23 GEN») salía como trabajo de la bodega en el cierre y en Mano de obra.
+    caso("el cierre le dice por su nombre al trabajo general del rancho, y no se lo carga a la bodega", "trabajo general del rancho $300" in t and "en bodega Ajo $300" in t and "trabajo general de la bodega" not in t, plano(t)[:1600])
+    ir(pg, "mano-obra"); pg.locator(".tab-pill", has_text="Otras fechas").click(); pg.wait_for_timeout(300); pg.get_by_label("Desde").fill("2026-01-01"); pg.wait_for_timeout(300); pg.get_by_label("Hasta").fill("2026-01-31"); pg.wait_for_timeout(700); t = pg.locator("body").inner_text(); mo = plano(t)
+    caso("Mano de obra: la bodega sólo con lo suyo, lo general del rancho aparte y lo que se pagó sin trabajarse en su renglón", all(x in mo for x in ("$6,400", "En la bodega (no es de una parcela) | $300", "Trabajo general del rancho | $300", "Vacaciones, incapacidades y festivos que pagó la raya | $1,200")) and "Bodega (general)" not in mo and "Es sólo lo trabajado:" not in mo, mo[:1500])
     caso("ninguna pantalla tronó", not g["trono"](pg) and not errs, errs[:2])
     br.close()
 print(f"\n{sum(res)}/{len(res)} pasan"); sys.exit(0 if all(res) else 1)

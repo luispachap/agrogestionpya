@@ -53,7 +53,7 @@ test("el_chile_a_secas_de_la_raya_es_el_que_salio_por_la_bascula_de_esa_parcela_
 test("la_bodega_se_llama_igual_en_todas_las_pantallas_y_lo_general_de_la_raya_no_es_la_bodega", async () => {
   const { trabajoPorDia, lugarDeActividad } = await import("./acomodoRaya.js"), { readdirSync, readFileSync } = await import("node:fs");
   const de = (mas) => lugarDeActividad(trabajoPorDia([{ id: "a", fecha: "2026-10-01", tipo: "Reparar", costoTotal: 10, esBodega: true, ...mas }])[0], () => "");
-  assert.equal(de({ cultivoBodega: "__general__", _deRaya: { ref: "x" } }), "General"); assert.equal(de({ cultivoBodega: "__general__" }), "Bodega (general)"); assert.equal(de({ cultivoBodega: "Ajo" }), "Bodega · Ajo"); assert.equal(lugarDeActividad({ esBodega: false }), "Sin parcela");
+  assert.equal(de({ cultivoBodega: "__general__", _deRaya: { ref: "x" } }), "General"); assert.equal(de({ cultivoBodega: "__general__" }), "Bodega (general)"); assert.equal(de({ cultivoBodega: "__general__", _deRaya: { lugar: "BOD", general: { que: "bodega" } } }), "Bodega (general)", "la raya que dice que fue en la bodega (25 dic)"); assert.equal(de({ cultivoBodega: "Ajo" }), "Bodega · Ajo"); assert.equal(lugarDeActividad({ esBodega: false }), "Sin parcela");
   const todos = ["src", "src/pantallas", "src/partes"].flatMap(d => readdirSync(d).filter(f => /\.jsx?$/.test(f) && !/\.test\./.test(f)).map(f => `${d}/${f}`));
   const otros = todos.filter(f => f !== "src/cuadrillas.js" && /"Bodega \(general\)"|`Bodega · \$\{/.test(readFileSync(f, "utf8"))); assert.deepEqual(otros, [], "el nombre de la bodega lo dice nombreDeBodega");
 });
